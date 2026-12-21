@@ -1,3 +1,4 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { createHash, randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,7 +14,7 @@ import type {
   TimelineEntry
 } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
-import { createMarketAnalysisRepository } from './marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 
 const asOf = '2026-09-25T08:30:00.000Z'

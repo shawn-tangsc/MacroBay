@@ -1,14 +1,15 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { createMarketAnalysisRepository } from './marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { migrateAnalysisSchema } from '@platform/ai/analysis-run/store/migration'
 import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
-import { createWorkLogStore, type WorkLogStore } from './workLogStore'
+import { createWorkLogStore, type WorkLogStore } from '@platform/agent-hall'
 import {
   createWorkLogWritePoints, withWorkLogTransaction, workLogActorForTrigger
-} from './workLogWritePoints'
+} from '@platform/agent-hall'
 import { recordRunLog } from '@platform/agent-hall/runtime/workLogRunLogTestHelper'
 
 /**

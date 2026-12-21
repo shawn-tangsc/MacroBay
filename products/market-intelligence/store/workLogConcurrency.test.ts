@@ -1,3 +1,4 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 /**
  * 产品真实 store 上的「三路并发」验收（设计 §9.6 验收第 4 条）。
  *
@@ -10,7 +11,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { WorkLogEntryInput } from '@platform/agent-hall/contracts/workLog'
 import { appendVersioned } from '@platform/agent-hall/runtime/versionedAppend'
-import { createWorkLogStore } from './workLogStore'
+import { createWorkLogStore } from '@platform/agent-hall'
 
 let database: DatabaseSync
 

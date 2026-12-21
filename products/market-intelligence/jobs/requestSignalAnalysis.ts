@@ -30,7 +30,7 @@ import { interpretationKindForGroup } from '@platform/ai/analysis-run/run/interp
 import { signalWakeCooldownPolicy } from '@platform/ai/analysis-run/run/signalWakeCooldownPolicy'
 import { isSignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
 import { queuedSignalEvidence, type SignalWithWindow } from '@capabilities/intelligence'
-import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import type { MarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
 const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } = analysisRunJobIds('market-intelligence')
 

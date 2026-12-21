@@ -1,3 +1,4 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import type { IpcMain } from 'electron'
 import { DatabaseSync } from 'node:sqlite'
 
@@ -10,7 +11,7 @@ import { IpcChannels } from '@platform/desktop/ipc/channels'
 import { registerAgentHallIpc } from '@platform/desktop/main/ipc/agentHallIpc'
 
 import { resetHallStreamLanguageForTests, setHallStreamLanguage } from '@capabilities/event-watch'
-import { createWorkLogStore } from './workLogStore'
+import { createWorkLogStore } from '@platform/agent-hall'
 import { hallStreamLineTextOf } from '@platform/agent-hall/runtime/workLogStreamLine'
 
 const TITLE_RAT = 'pages.intelligence.portal.dashboard.workLog.title.rat.aiAction'

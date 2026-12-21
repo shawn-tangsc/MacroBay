@@ -1,8 +1,9 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { createWorkLogStore } from './workLogStore'
+import { createWorkLogStore } from '@platform/agent-hall'
 import { isReportableWorkLogOf } from '@platform/agent-hall/read/workLogListFilter'
 
 /**

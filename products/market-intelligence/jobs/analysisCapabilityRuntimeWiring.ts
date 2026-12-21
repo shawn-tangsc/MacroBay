@@ -33,7 +33,7 @@ import type { IntelligencePipeline } from '@capabilities/data-sources'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { safeSourceHealth, toSourceHealthFlag } from '../public-query/marketAnalysisContextSupport'
 import { pushDivergenceFacts } from '../public-query/marketAnalysisContextProjection'
-import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import type { MarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { configureMarketWatchAnalysisRuntime } from './marketWatchRuntimeWiring'
 
 /**

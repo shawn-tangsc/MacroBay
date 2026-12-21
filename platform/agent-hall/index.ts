@@ -20,6 +20,29 @@ export {
   type WorkRecordResult,
   type WorkRecordStorePort
 } from './runtime/records'
+export { withWorkRecordTransaction as withWorkLogTransaction } from './store/workLogHelpers'
+export { workLogActorForTrigger, workLogActorOfRoleKey } from './contracts/workLogActorResolution'
+export {
+  currentWorkLogStoreExtension,
+  registerWorkLogStoreExtension,
+  resetWorkLogStoreExtensionForTests,
+  type WorkLogDetailReaders,
+  type WorkLogDetailResolvers,
+  type WorkLogStoreExtension,
+  type WorkLogStorePort
+} from './contracts/workLogStoreExtension'
+export {
+  currentWorkLogWritePointExtension,
+  registerWorkLogWritePointExtension,
+  resetWorkLogWritePointExtensionForTests,
+  type WorkLogBriefingContent,
+  type WorkLogBriefingLatest,
+  type WorkLogBriefingRecord,
+  type WorkLogEventWatchWritePoints,
+  type WorkLogWritePointExtension
+} from './contracts/workLogWritePointExtension'
+export { createWorkLogStore, type WorkLogStore, type WorkLogStoreOptions } from './store/workLogStoreFactory'
+export { createWorkLogWritePoints, type WorkLogWritePoints, type RunLogRow } from './store/workLogWritePoints'
 
 export {
   registerActorDeclarations,

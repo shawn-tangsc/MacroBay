@@ -1,6 +1,7 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { describe, expect, it, vi } from 'vitest'
 
-import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import {
   createManualMacroGroupEnsurer,
   createManualMacroReadsFor

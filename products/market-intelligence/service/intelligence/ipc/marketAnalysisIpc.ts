@@ -6,7 +6,7 @@ import { MARKET_ANALYSIS_IPC_METHODS, isNewsInterpretationReadInput, isNewsInter
 import { macroCalendarEventContextReaders, macroCalendarEventContextFromReads, type MacroCalendarEventContextQuerySources } from '@capabilities/event-watch'
 import { projectMacroCalendar } from '../../../public-query/marketAnalysisContextProjection'
 import { isMarketAnalysisCalendarEventContextInput, isMarketAnalysisSettingsPatchInput, type MarketAnalysisCalendarEventContextInput } from '../../../contracts/marketAnalysisIpcContracts'
-import type { MarketAnalysisRepository } from '../../../store/marketAnalysisRepository'
+import type { MarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun, type EventGroup } from '@capabilities/briefing/browser'
 
 const PRODUCT_ID = 'market-intelligence'

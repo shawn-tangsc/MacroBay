@@ -1,3 +1,4 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { describe, expect, it } from 'vitest'
 
 import { createHash } from 'node:crypto'
@@ -7,7 +8,7 @@ import type { EventGroup, EvidenceSnapshot } from '@capabilities/briefing/browse
 import { moduleSignalPolicy, type ModuleSignal, type SignalWindow } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { projectSignalAnalysisStates } from '@platform/ai/analysis-run/run/signalAnalysisState'
-import { createMarketAnalysisRepository } from './marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 
 const at = '2026-11-06T10:30:00.000Z'
 const window: SignalWindow = { unit: 'buckets', amount: 1, bucketMs: 15 * 60_000, upperBoundMs: 15 * 60_000 }

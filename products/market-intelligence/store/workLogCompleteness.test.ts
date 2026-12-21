@@ -1,10 +1,11 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
 import { POST_RUN_SOURCE_IPC_METHODS } from '@capabilities/we-media'
 import { migrateAnalysisSchema } from '@platform/ai/analysis-run/store/migration'
-import { createWorkLogStore } from './workLogStore'
+import { createWorkLogStore } from '@platform/agent-hall'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '@platform/agent-hall/read/workLogFacts'
 
 /**

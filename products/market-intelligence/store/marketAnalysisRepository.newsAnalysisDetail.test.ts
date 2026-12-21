@@ -1,8 +1,9 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import type { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { createMarketAnalysisRepository } from './marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 import { recordRunLog } from '@platform/agent-hall/runtime/workLogRunLogTestHelper'
 
@@ -22,6 +23,17 @@ import { recordRunLog } from '@platform/agent-hall/runtime/workLogRunLogTestHelp
 const T0 = '2026-12-13T01:00:00.000Z'
 const T1 = '2026-12-13T01:02:00.000Z'
 const RUN_ID = 'run-news-detail-1'
+
+type DetailWithNews = ReturnType<
+  ReturnType<typeof createMarketAnalysisRepository>['workLogRead']['detail']
+> & Readonly<{ newsAnalysisDetail?: import('@capabilities/intelligence').NewsAnalysisDetail }>
+
+function detailOf(
+  repository: ReturnType<typeof createMarketAnalysisRepository>,
+  workKey: string
+): DetailWithNews {
+  return repository.workLogRead.detail(workKey) as DetailWithNews
+}
 const ITEM_ID = 'item-binance-square-news:397762332201691'
 
 const JUDGEMENT = Object.freeze({
@@ -90,7 +102,7 @@ describe('殿详情：申猴新闻分析投影接上装配', () => {
       isDeepReviewTransferred: runId => runId === RUN_ID
     }, true)
 
-    const detail = repository.workLogRead.detail(workKeyOf(sqlite.database))
+    const detail = detailOf(repository, workKeyOf(sqlite.database))
     expect(detail.newsAnalysisDetail?.object?.title).toBe('参议院即将在停摆期限前数小时审议资金法案')
     // 没给市场/受众时「影响哪些市场 · 谁最关心」整行缺席，不拼空句。
     expect(detail.newsAnalysisDetail?.verdict).toBeUndefined()
@@ -103,7 +115,7 @@ describe('殿详情：申猴新闻分析投影接上装配', () => {
     const sqlite = createMarketAnalysisSqlite(':memory:')
     const repository = succeededRepository(sqlite, {}, true)
 
-    const detail = repository.workLogRead.detail(workKeyOf(sqlite.database))
+    const detail = detailOf(repository, workKeyOf(sqlite.database))
     expect(detail.newsAnalysisDetail).toBeUndefined()
     expect(detail.items.at(-1)?.deepReviewTransferred).toBeUndefined()
     sqlite.close()
@@ -113,7 +125,7 @@ describe('殿详情：申猴新闻分析投影接上装配', () => {
     const sqlite = createMarketAnalysisSqlite(':memory:')
     const repository = succeededRepository(sqlite, { newsJudgementOf: () => JUDGEMENT }, false)
 
-    const detail = repository.workLogRead.detail(workKeyOf(sqlite.database))
+    const detail = detailOf(repository, workKeyOf(sqlite.database))
     expect(detail.newsAnalysisDetail).toBeUndefined()
     sqlite.close()
   })
@@ -125,7 +137,7 @@ describe('殿详情：申猴新闻分析投影接上装配', () => {
       isDeepReviewTransferred: () => false
     }, true)
 
-    const detail = repository.workLogRead.detail(workKeyOf(sqlite.database))
+    const detail = detailOf(repository, workKeyOf(sqlite.database))
     expect(detail.items.at(-1)?.deepReviewTransferred).toBeUndefined()
     sqlite.close()
   })
@@ -137,7 +149,7 @@ describe('殿详情：申猴新闻分析投影接上装配', () => {
       magnitudeOf: () => ({ score: 18, magnitude: 7,systemic: false, sensitivity: 'medium' })
     }, true)
 
-    const detail = repository.workLogRead.detail(workKeyOf(sqlite.database))
+    const detail = detailOf(repository, workKeyOf(sqlite.database))
     expect(detail.newsAnalysisDetail?.why).toEqual({ score: 18, magnitude: 7,systemic: false, sensitivity: 'medium', audience: '矿企' })
     // 2026-12-13 口径：结论行只留「影响哪些市场」，受众单独成块，不重复。
     expect(detail.newsAnalysisDetail?.audienceText).toBe('矿企')
@@ -159,7 +171,7 @@ describe('殿详情：申猴新闻分析投影接上装配', () => {
         failed: []
       })
     }, true)
-    const detail = repository.workLogRead.detail(workKeyOf(sqlite.database))
+    const detail = detailOf(repository, workKeyOf(sqlite.database))
     expect(detail.newsAnalysisDetail?.scoringComposition?.rows.map(row => row.field)).toEqual([
       'title_zh', 'fact_text', 'event_kind', 'entity', 'magnitude', 'systemic', 'sensitivity', 'audience', 'deep_read'
     ])

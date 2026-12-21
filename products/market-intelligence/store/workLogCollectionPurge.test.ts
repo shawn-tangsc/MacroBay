@@ -1,10 +1,11 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { DatabaseSync } from 'node:sqlite'
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { recordWork } from '@platform/agent-hall'
 
 import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
-import { createWorkLogStore } from './workLogStore'
+import { createWorkLogStore } from '@platform/agent-hall'
 import {
   PURGED_COLLECT_WORK_LOG_TABLE,
   purgeMistakenCollectionWorkLogs

@@ -21,8 +21,27 @@ import { dragonWorkLogContentOfRun } from '@capabilities/macro-research'
 import { capitalWorkLogRunContentProvider } from '@capabilities/funds-ledger'
 import { analysisWorkLogContentOfRun } from '@capabilities/derivatives'
 import { fearGreedWorkLogContentOfRun } from '@capabilities/sentiment'
-import { newsWorkLogRunContentProvider } from '@capabilities/intelligence'
-import { marketStateWorkLogContentOfRun } from '@capabilities/market-watch'
+import {
+  moduleSignalEvidenceAdapter,
+  mostSevereSkippedEvidence,
+  newsAnalysisDetailOf,
+  newsWorkLogRunContentProvider,
+  parseSignalEvidence,
+  signalEvidenceJson
+} from '@capabilities/intelligence'
+import {
+  marketStateRefusalWorkLogContent,
+  marketStateRuleWorkLogContent,
+  marketStateWorkLogContentOfRun,
+  workLogObjectOf,
+  workLogSummaryOf
+} from '@capabilities/market-watch'
+import { triggerRuleNames } from '@capabilities/market-watch/browser'
+import { sourceCatalogReader as productSourceCatalogReader } from '@capabilities/data-sources/browser'
+import { briefingWriteDecision, buildBriefingWorkRecord } from '@capabilities/briefing'
+import { eventWatchWorkLogWritePoints } from '@capabilities/event-watch'
+import { SignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
+import { ANALYSIS_MODULE_ID_MISMATCH_ERROR, signalModuleIdOfTriggerKey } from '@capabilities/briefing/browser'
 import { sessionOpenWorkLogRunContentProvider } from '@capabilities/market-open'
 import type { DatabaseSync } from 'node:sqlite'
 import { registerWorkLogDetailProjection } from '@platform/agent-hall/contracts/detailProjection'
@@ -30,7 +49,16 @@ import { analysisConclusionRetentionPolicy } from '@platform/ai/analysis-run/ret
 import { marketStateDetailOf } from '@capabilities/market-watch'
 import { sessionSlotCatchUpOf } from '@capabilities/market-open'
 import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
-import type { WorkLogStore } from '../../../store/workLogStore'
+import {
+  registerWorkLogStoreExtension,
+  registerWorkLogWritePointExtension,
+  type WorkLogDetail,
+  type WorkLogDetailReaders,
+  type WorkLogStore
+} from '@platform/agent-hall'
+import { registerMarketAnalysisRepositoryExtension } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
+import { analysisModelVocabulary } from '../../../analysis-runtime/analysisModelVocabulary'
+import { analysisRunLineOf } from '../../../analysis-runtime/analysisTriggerSourcePolicy'
 import { resolveProductOrSentimentTextKey, resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
 import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
 
@@ -135,6 +163,41 @@ export function registerProductWorkLogActorResolver(): void {
 
 registerProductWorkLogActorResolver()
 
+function decorateProductWorkLogDetail(input: Readonly<{
+  database: DatabaseSync
+  detail: WorkLogDetail
+  readers: WorkLogDetailReaders
+}>): WorkLogDetail {
+  const rowDetail = (input.detail as { rowDetail?: { marketStateDetail?: unknown } }).rowDetail
+  const marketStateDetail = rowDetail?.marketStateDetail
+  const baseDetail: WorkLogDetail = marketStateDetail === undefined
+    ? input.detail
+    : Object.freeze({ ...input.detail, marketStateDetail }) as WorkLogDetail
+  const latest = baseDetail.items.at(-1)
+  const judgementOf = input.readers.newsJudgementOf
+  if (baseDetail.bodyState !== 'ok' || latest === undefined || judgementOf === undefined) return baseDetail
+  const runId = latest.detailRef.runId
+  if (typeof runId !== 'string' || runId === '') return baseDetail
+  let newsAnalysisDetail: unknown
+  try {
+    const magnitudeOf = input.readers.magnitudeOf
+    newsAnalysisDetail = newsAnalysisDetailOf(input.database, runId, {
+      catalog: productSourceCatalogReader,
+      vocabulary: analysisModelVocabulary,
+      triggerRuleNames,
+      ...(latest.tokens === undefined ? {} : { tokens: latest.tokens }),
+      judgementOf: judgementOf as Parameters<typeof newsAnalysisDetailOf>[2]['judgementOf'],
+      ...(magnitudeOf === undefined ? {} : { magnitudeOf: magnitudeOf as Parameters<typeof newsAnalysisDetailOf>[2]['magnitudeOf'] }),
+      ...(input.readers.materialsOf === undefined ? {} : { materialsOf: input.readers.materialsOf as Parameters<typeof newsAnalysisDetailOf>[2]['materialsOf'] })
+    })
+  } catch {
+    newsAnalysisDetail = undefined
+  }
+  return newsAnalysisDetail === undefined
+    ? baseDetail
+    : Object.freeze({ ...baseDetail, newsAnalysisDetail }) as WorkLogDetail
+}
+
 export function ensureProductAgentHallPorts(
   store: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary' | 'completeness'>
 ): void {
@@ -176,3 +239,41 @@ export function ensureProductAgentHallPorts(
     activity: () => currentWorkLogActivity()?.snapshot()
   })
 }
+
+registerWorkLogStoreExtension({
+  configureDetail: configureProductWorkLogDetailProjection,
+  decorateDetail: ({ database, detail, readers }) => decorateProductWorkLogDetail({ database, detail, readers }),
+  ensurePorts: ensureProductAgentHallPorts
+})
+
+registerWorkLogWritePointExtension({
+  objectOf: workLogObjectOf,
+  summaryOf: workLogSummaryOf,
+  ruleContentOf: ({ database, ledgerId, triggerRuleId }) => marketStateRuleWorkLogContent(database, ledgerId, triggerRuleId),
+  refusalContentOf: (input) => marketStateRefusalWorkLogContent(input),
+  briefing: {
+    buildRecord: buildBriefingWorkRecord,
+    writeDecision: (latest) => briefingWriteDecision(latest)
+  },
+  eventWatch: {
+    broadcastSaved: eventWatchWorkLogWritePoints.broadcastSaved,
+    backfillBusinessRows: eventWatchWorkLogWritePoints.backfillBusinessRows,
+    webBackfillRecorded: eventWatchWorkLogWritePoints.webBackfillRecorded,
+    interpretationRecorded: eventWatchWorkLogWritePoints.interpretationRecorded
+  }
+})
+
+registerMarketAnalysisRepositoryExtension({
+  signalEvidence: {
+    adapter: moduleSignalEvidenceAdapter,
+    parse: parseSignalEvidence,
+    json: signalEvidenceJson,
+    mostSevereSkipped: (queued: unknown) => mostSevereSkippedEvidence(queued as Parameters<typeof mostSevereSkippedEvidence>[0])
+  },
+  rewriteRefusedError: () => new SignalLedgerError(signalLedgerErrorCodes.rewriteRefused),
+  triggerPolicy: {
+    moduleIdOfTriggerKey: signalModuleIdOfTriggerKey,
+    mismatchError: ANALYSIS_MODULE_ID_MISMATCH_ERROR,
+    analysisRunLineOf
+  }
+})

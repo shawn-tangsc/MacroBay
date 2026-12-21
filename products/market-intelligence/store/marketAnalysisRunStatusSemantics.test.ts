@@ -1,8 +1,9 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { createMarketAnalysisRepository } from './marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 import { createWorkLogReader } from '@platform/agent-hall/read/workLogReader'
 

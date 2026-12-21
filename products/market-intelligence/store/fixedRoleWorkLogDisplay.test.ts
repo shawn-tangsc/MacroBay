@@ -21,7 +21,7 @@ import { WORK_LOG_FIXED_ROLE_KEYS } from '@platform/i18n/workLogFixedRoleCopy'
 
 import { productTextKeys, resolveProductTextKey } from '../desktop/shared/i18n/productTextTable'
 import { ensureProductAgentHallPorts } from '../service/intelligence/agent-hall/registerProductAgentHallPorts'
-import { createWorkLogStore, type WorkLogStore } from './workLogStore'
+import { createWorkLogStore, type WorkLogStore } from '@platform/agent-hall'
 
 const OLD_PRODUCT_KEYS = [
   'pages.intelligence.portal.dashboard.workLog.hall.channelReply',

@@ -1,3 +1,6 @@
+import {
+  WORK_LOG_BODY_RETENTION_DAYS
+} from '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -9,7 +12,7 @@ import { workLogPolicy, type WorkLogEntryInput } from '@platform/agent-hall/cont
 import type { ZodiacActorKey } from '@products/market-intelligence/catalogs/zodiacActorKeys'
 import { capabilityWorkLogActorDeclarations, capabilityWorkLogActorOf } from '@platform/agent-hall/contracts/capabilityWorkLogActors'
 import { migrateAnalysisSchema } from '@platform/ai/analysis-run/store/migration'
-import { createWorkLogStore, WORK_LOG_BODY_RETENTION_DAYS } from './workLogStore'
+import { createWorkLogStore } from '@platform/agent-hall'
 import { isReportableWorkLogOf } from '@platform/agent-hall/read/workLogListFilter'
 
 /**

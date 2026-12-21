@@ -1,10 +1,11 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { expect, it } from 'vitest'
 import type { AgentFact } from '@capabilities/briefing/browser'
 import { createAnalysisSignificanceGate } from '../analysis-runtime/analysisSignificanceGate'
 import { projectPreviousBaseline } from '@capabilities/macro-research'
 import { projectTriggerStatus } from '@capabilities/market-open'
 import { signalEvidenceOptions } from '@capabilities/intelligence'
-import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { queryMacroRoute } from '@capabilities/macro-research'
 import { phaseForNewTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
 

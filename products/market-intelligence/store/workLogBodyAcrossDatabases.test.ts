@@ -1,9 +1,10 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { createWorkLogWritePoints } from './workLogWritePoints'
-import { createWorkLogStore } from './workLogStore'
+import { createWorkLogWritePoints } from '@platform/agent-hall'
+import { createWorkLogStore } from '@platform/agent-hall'
 
 /**
  * 殿行展开读正文（用户 2026-12-11）：殿行在**分析库**、解读表在**日历库**。

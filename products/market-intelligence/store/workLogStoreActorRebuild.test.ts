@@ -1,10 +1,11 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
 import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
 import { zodiacActorKeys } from '@products/market-intelligence/catalogs/zodiacActorKeys'
-import { createWorkLogStore } from './workLogStore'
+import { createWorkLogStore } from '@platform/agent-hall'
 
 /**
  * 老库的 CHECK 是**建表那一刻固化**的：契约里加了 `chief`（小道童的自测上报）不会改到已经建好的表，

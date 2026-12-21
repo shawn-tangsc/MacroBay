@@ -1,9 +1,10 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
 import { migrateAnalysisSchema } from '@platform/ai/analysis-run/store/migration'
-import { createWorkLogStore } from './workLogStore'
+import { createWorkLogStore } from '@platform/agent-hall'
 
 /**
  * 「不继续」是完成的一种，不是「没跑」（用户 2026-12-11）：

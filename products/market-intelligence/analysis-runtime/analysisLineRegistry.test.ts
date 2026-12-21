@@ -1,3 +1,4 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { createHash } from 'node:crypto'
 
 import { describe, expect, it, vi } from 'vitest'
@@ -14,7 +15,7 @@ import { toSummaryParagraphs } from '@capabilities/intelligence'
 import { analysisConclusionPushPolicy } from '@capabilities/briefing'
 import { sourceAgentIdOfRun } from './marketRuntimeLine'
 import { marketRuntimeLine } from './marketRuntimeLine'
-import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 
 const asOf = '2026-09-25T08:30:00.000Z'
 const later = '2026-09-25T08:31:00.000Z'

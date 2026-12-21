@@ -13,7 +13,7 @@ import {
 } from '../catalogs/notificationEventKeys'
 import { buildAnalysisFailureNoticeRequest, decideAttemptAbandoned } from '@platform/ai/analysis-run/run/failureNotices'
 import { analysisRunLineOf } from '../analysis-runtime/analysisTriggerSourcePolicy'
-import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import type { MarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
 const { run: RUN_MARKET_ANALYSIS_JOB } = analysisRunJobIds('market-intelligence')
 

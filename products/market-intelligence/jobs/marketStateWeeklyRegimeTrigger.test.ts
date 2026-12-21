@@ -1,3 +1,4 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { describe, expect, it, vi } from 'vitest'
 
 import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/analysis-runtime/analysisDshRoles'
@@ -6,7 +7,7 @@ import { createAnalysisSignificanceGate } from '../analysis-runtime/analysisSign
 import { analysisSignificancePolicy } from '../analysis-runtime/analysisSignificanceGate'
 import { sessionProfileIdForRun } from '../analysis-runtime/analysisSessionProfiles'
 import { startScheduledWeeklyRegime, weeklyRegimeMergeKeyOf, type WeeklyRegimeRequest } from '@capabilities/market-watch'
-import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 
 /**
  * 周档的入队一跳（技术方案 184 §1.2）。

@@ -1,3 +1,4 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -6,7 +7,7 @@ import { expect, it } from 'vitest'
 import { moduleSignalPolicy, signalWindow, type ModuleSignal } from '@capabilities/briefing/browser'
 import { parseSignalEvidence, queuedSignalEvidence, skippedSignalEvidence } from '@capabilities/intelligence'
 import { isSignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
-import { createMarketAnalysisRepository } from './marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 
 const asOf = '2026-10-09T12:00:00.000Z'
 const eventGroupId = 'mi-eg-ledger'

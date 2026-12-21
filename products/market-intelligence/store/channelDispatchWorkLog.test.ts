@@ -1,3 +1,4 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 /**
  * 祖师爷频道应答 → 统一工作记录（2026-12-18）：真实 store + 真实运行时回调 + 真实协调器，
  * 模拟一条频道消息应答后，工作记录有 start → 终态（成功/失败带原因），且事件叫醒读方。
@@ -11,7 +12,7 @@ import { createChannelDispatchWorkLog, channelDispatchWorkKey } from '@platform/
 import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 import { resetWorkRecordRuntimeForTests } from '@platform/agent-hall/runtime/records'
 
-import { createWorkLogStore } from './workLogStore'
+import { createWorkLogStore } from '@platform/agent-hall'
 
 const claim = {
   workItemId: 'work-a',

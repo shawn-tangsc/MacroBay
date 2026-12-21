@@ -1,3 +1,4 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -9,7 +10,7 @@ import { readDshRunUsages, setDshProcessAccess } from '@platform/ai/agent/capabi
 import { beginAgentTask } from '@platform/agent-hall/ai/agentTaskHandle'
 
 import { registerAnalysisRunTaskHandle, clearAnalysisRunTaskHandlesForTests } from '@platform/ai/analysis-run/run/taskHandles'
-import { createMarketAnalysisRepository } from './marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 import { createRunLogRecorder } from '@platform/ai/analysis-run/store/runLog'
 import { runUsageInputsOf, type RunCallUsage } from '@platform/agent-hall/read/workLogRunTokens'

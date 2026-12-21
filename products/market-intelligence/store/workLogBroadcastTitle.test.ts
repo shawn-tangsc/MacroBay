@@ -1,10 +1,11 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
 import { workLogText } from '@platform/i18n/workLogText'
-import { createWorkLogStore } from './workLogStore'
-import { createWorkLogWritePoints } from './workLogWritePoints'
+import { createWorkLogStore } from '@platform/agent-hall'
+import { createWorkLogWritePoints } from '@platform/agent-hall'
 
 /**
  * 殿上「丑牛那一行」的标题键归属（Chief 2026-12-11）。

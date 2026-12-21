@@ -1,9 +1,10 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { createWorkLogStore } from './workLogStore'
-import { createWorkLogWritePoints } from './workLogWritePoints'
+import { createWorkLogStore } from '@platform/agent-hall'
+import { createWorkLogWritePoints } from '@platform/agent-hall'
 
 /**
  * W5 启动对账补记播报行（2026-12-11 真库事故）：同一批播报在殿上出现了**两行**——

@@ -1,3 +1,4 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { DatabaseSync } from 'node:sqlite'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -5,7 +6,7 @@ import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/run
 import type { JobContext, JobHandler, JobRuntime } from '@platform/jobs'
 
 import type { IntelligencePipeline } from '../../../tools/test-setup/intelligencePipelineTestSupport'
-import { createWorkLogStore, type WorkLogStore } from '../store/workLogStore'
+import { createWorkLogStore, type WorkLogStore } from '@platform/agent-hall'
 import { INTELLIGENCE_COLLECT_SOURCE_JOB, createSourceCollectionStreamLineDeps, registerIntelligenceJobs, sourceCollectionActorOf, beginSourceCollectionStreamLine } from '@capabilities/data-sources'
 import type { HallStreamLanguage } from '@platform/agent-hall'
 import { agentRoles } from '../catalogs/agentRoleCatalog'

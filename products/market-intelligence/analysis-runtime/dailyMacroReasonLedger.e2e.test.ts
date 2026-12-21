@@ -1,3 +1,4 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { describe, expect, it } from 'vitest'
 
 import type { EventGroup, EvidenceSnapshot } from '@capabilities/briefing/browser'
@@ -8,7 +9,7 @@ import { createAnalysisSignificanceGate } from './analysisSignificanceGate'
 import { analysisSignificancePolicy } from './analysisSignificanceGate'
 import { dailyMacroTriggerPolicy } from '@capabilities/market-watch/browser'
 import { analysisLedgerRowForRun as marketAnalysisLedgerRowForRun } from '@platform/ai/analysis-run/run/analysisLedgerLink'
-import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 
 /**
  * 2026-12-15 那次「已完成、手机没收到」的完整链条（真 SQLite，不 mock 仓储）：

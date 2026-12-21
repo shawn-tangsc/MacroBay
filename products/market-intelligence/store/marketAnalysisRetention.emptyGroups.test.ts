@@ -1,7 +1,8 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { EventGroup } from '@capabilities/briefing/browser'
-import { createMarketAnalysisRepository } from './marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 
 /**
  * 空组清扫的门槛（2026-12-14 真机）。

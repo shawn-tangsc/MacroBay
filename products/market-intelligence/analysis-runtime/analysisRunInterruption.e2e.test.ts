@@ -1,3 +1,4 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { createHash } from 'node:crypto'
 
 import { expect, it } from 'vitest'
@@ -7,7 +8,7 @@ import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash
 import { createNewsInterpretationReader } from '@capabilities/intelligence'
 import { sourceCatalogReader as productSourceCatalogReader } from '@capabilities/data-sources/browser'
 import { createAnalysisRunService } from './analysisLines'
-import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 
 /**
  * 判据（用户 2026-11-17 现场）：跑一次运行 → 中途杀掉应用 → 重开 → 那条新闻的「AI 解读」

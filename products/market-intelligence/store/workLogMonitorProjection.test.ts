@@ -1,3 +1,4 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
@@ -5,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { groupTaskMonitorStates } from '@platform/ai/agent/capabilities/groupTask'
 
 import { workLogMonitorStates, type WorkLogMonitorState } from '@platform/agent-hall/read/workLogShapes'
-import { createWorkLogStore } from './workLogStore'
+import { createWorkLogStore } from '@platform/agent-hall'
 
 /**
  * 殿读口的监看投影（用户 2026-12-14）：`payload.monitor` 由兜底监看写回，

@@ -1,3 +1,4 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { expect, it } from 'vitest'
 
 import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '@capabilities/briefing/browser'
@@ -5,7 +6,7 @@ import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { createAnalysisRunService } from './analysisLines'
 import { createAnalysisFailedRunReader as createAnalysisFailedRunReaderWithPolicy } from '@platform/ai/analysis-run/store/failedRunRead'
-import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 
 const createAnalysisFailedRunReader = (repository: Parameters<typeof createAnalysisFailedRunReaderWithPolicy>[0]) =>
   createAnalysisFailedRunReaderWithPolicy(repository, { errorCodes: MARKET_ANALYSIS_ERROR_CODES })
