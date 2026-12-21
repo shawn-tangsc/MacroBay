@@ -495,5 +495,5 @@ export * from './signals'
 
 export { getIntelligenceAdapter, listIntelligenceAdapters } from './adapters/adapterRegistry'
 
-export { configureIntelligenceRuntime, configureIntelligenceRuntimeForTests, configuredIntelligenceRuntime, intelligenceRuntimeConfigured } from './analysis/intelligenceRuntime'
+export { configureIntelligenceRuntime, configureIntelligenceRuntimeForTests, configuredIntelligenceRuntime, intelligenceRuntimeConfigured, syncIntelligenceSquareHotTopics } from './analysis/intelligenceRuntime'
 export type { IntelligenceIpcServicePorts } from './ipc/registerIntelligenceIpc'

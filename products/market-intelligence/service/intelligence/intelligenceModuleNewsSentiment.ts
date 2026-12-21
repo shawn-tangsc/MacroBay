@@ -3,24 +3,11 @@ import { join } from 'node:path'
 import { newsSentimentStorageReasonOfMessage, type NewsSentimentStorageReason } from '@capabilities/intelligence'
 import { newsBudgetLimits } from '@capabilities/intelligence'
 import { createNewsSentimentSettingsJsonStorage, createNewsSentimentSettingsStore } from '@capabilities/intelligence'
-import { createNewsSentimentLocalAsk, type NewsSentimentLocalTextInvoke } from '@capabilities/intelligence'
-import { runSquareHotTopicsDailySummary, runSquareHotTopicsPatrol } from '@capabilities/intelligence'
 import { createNewsSentimentSqliteStore, newsSentimentStoragePolicy } from '@capabilities/intelligence'
 import { createNewsSentimentServices } from '@capabilities/intelligence'
 import { readNewsSentimentAutoAnalysis } from '@capabilities/intelligence'
 import { resolveNewsSentimentModel } from '@capabilities/intelligence'
-import type { JobRuntime } from '@platform/jobs'
-
 import type { NewsSentimentSettings, NewsSentimentSettingsView } from '@capabilities/intelligence'
-import { createSquareHotTopicsCollector, type PlatformPageRead } from '@capabilities/intelligence'
-import { createSquareHotTopicsJob, SQUARE_HOT_TOPICS_SOURCE_ID } from '@capabilities/intelligence'
-import { createAnalysisInvocation } from '@platform/ai/analysis-run/run/invocation'
-import { buildAnalysisTaskMessages } from '@capabilities/intelligence'
-import { resolveAnalysisAuthorRuntime } from '@platform/ai/agent/capabilities/runtime'
-import { analysisRoleForTrigger } from '../../catalogs/agentRoleCatalog'
-import { processSquareHotTopicsBatch, type SquareHotTopicsAskPort } from '@capabilities/intelligence'
-import { createSquareHotTopicsStore, squareHotTopicsStoragePolicy } from '@capabilities/intelligence'
-import { setSquareHotTopicsReader } from '@capabilities/intelligence'
 import type { IntelligenceModulePlatformHooks } from './intelligenceModuleContracts'
 
 /**
@@ -63,10 +50,6 @@ export function createIntelligenceNewsSentiment(input: {
   hooks: IntelligenceModulePlatformHooks
   /** 见 `NewsSentimentAutoAnalysisRead`：卡片上「未触发：原因」的读口，缺省则那一行不出现。 */
   readAutoAnalysis?: Parameters<typeof createNewsSentimentServices>[1]['readAutoAnalysis']
-  /** 平台注入的无头读页面（广场热门话题采集用）；缺省时那条采集按 `window-failed` 报码。 */
-  readPlatformPage?: PlatformPageRead
-  /** 作业运行时：热门话题的 30 分钟调度挂在它上面；缺省则只读不采集。 */
-  jobRuntime?: JobRuntime
 }) {
   const {
     dataDir, pipeline, structuredModelInvocation,
@@ -119,117 +102,6 @@ export function createIntelligenceNewsSentiment(input: {
       return readNewsSentimentSettings()
     }
   }
-  /**
-   * 币安广场热门话题：独立库 + 30 分钟调度（用户 2026-12-06 定），
-   * **跟随 `binance-square-news` 源开关**：源启用时注册、停用时注销——读者关掉那个站点，
-   * 就不该还有隐藏窗口替他去开它。handler 里复查开关只是第二道防线。
-   */
-  const squareHotTopicsStore = createSquareHotTopicsStore(join(dataDir, squareHotTopicsStoragePolicy.fileName))
-  const squareHotTopicsCollector = createSquareHotTopicsCollector({
-    readPage: input.readPlatformPage,
-    now: () => new Date().toISOString(),
-    publish: (capture) => squareHotTopicsStore.replaceCapture(capture)
-  })
-  /**
-   * 热点线第二段：批量分类与三段解读都走**申猴**（`news-sentiment` 角色），一批一次调用。
-   * 注入两个 port，处理层不认识 DSH；DSH 起不来时 port 返回具名码，所有待判话题留 pending。
-   */
-  // 用与分析线同一枚「申猴」角色：DSH 运行时按生肖 bot 的 agentId 取，`news-sentiment` 是模块 id 不是角色键。
-  const hotTopicsRole = analysisRoleForTrigger('signal.news-sentiment.strong-story', 'news-sentiment')
-  const hotTopicsInvocation = createAnalysisInvocation({
-    resolveRuntime: async () => hotTopicsRole === undefined ? undefined : await resolveAnalysisAuthorRuntime(hotTopicsRole.agentId),
-    timeoutMs: 90_000,
-    buildTaskMessages: buildAnalysisTaskMessages
-  })
-  // 封闭字段（币种/事件类/重要性/受众）走本地评分模型，复用评分链同一份模型解析与 invokeText；
-  // 「为什么值得看」与三段解读是判断，走申猴。用户 2026-12-09：不许让分类问题占申猴。
-  const askLocal = createNewsSentimentLocalAsk({
-    getSettings: () => newsSentimentSettingsStore.getSettings(),
-    ...(structuredModelInvocation.invokeText === undefined ? {} : {
-      invokeText: async (request: Parameters<NewsSentimentLocalTextInvoke>[0]) => {
-        const result = await structuredModelInvocation.invokeText!(request)
-        if (!result.ok) return { ok: false as const, errorCode: result.errorCode }
-        return 'text' in result ? { ok: true as const, text: result.text } : { ok: false as const, errorCode: 'model-unavailable' }
-      }
-    })
-  })
-  // 逐问纯文本；判断类（why/解读）每问一次 DSH 文本调用，代码拼记录（不许要 JSON）。
-  const askAgent: SquareHotTopicsAskPort = async (messages) => {
-    const result = await hotTopicsInvocation.invokeText({
-      taskId: `square-hot-topics:${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
-      messages: messages.map((message) => ({ role: message.role, content: message.content })),
-      timeoutMs: 90_000
-    })
-    return result.ok ? { ok: true, text: result.text } : { ok: false, code: result.errorCode }
-  }
-  const squareHotTopicsJob = input.jobRuntime === undefined ? undefined : createSquareHotTopicsJob({
-    productId: 'market-intelligence',
-    jobRuntime: input.jobRuntime,
-    collect: () => squareHotTopicsCollector.collect(),
-    process: async () => {
-      const log = (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) =>
-        hooks?.log?.(level, message, fields)
-      // 第一段：本地分类/打分（封闭字段）。「为什么值得看」与三段解读不在这里逐条叫申猴——
-      // 交给下面的巡榜一轮一次调用；这里给一个 not-requested 口，避免逐话题烧云端。
-      const notRequested: SquareHotTopicsAskPort = async () => ({ ok: false, code: 'not-requested' })
-      const processed = await processSquareHotTopicsBatch({
-        store: squareHotTopicsStore,
-        askLocal,
-        askAgent: notRequested,
-        now: () => new Date().toISOString(),
-        log
-      })
-      // 第二段：巡榜（无变化且无值得深读 → 零调用，只落摘要；否则一轮一次申猴）。
-      // 本地模型这一轮不可用时把码带过去：那一行的判读是「没判」，不是「没变化」。
-      await runSquareHotTopicsPatrol({
-        store: squareHotTopicsStore,
-        askAgent,
-        now: () => new Date().toISOString(),
-        log,
-        ...(processed.localFailure === undefined ? {} : { localModelFailure: processed.localFailure })
-      })
-      // 第三段：每日三次综述（8/12/18，读者时区；按本地日期+时段去重、落库可读、不推送）。
-      await runSquareHotTopicsDailySummary({
-        store: squareHotTopicsStore,
-        askAgent,
-        now: () => new Date().toISOString(),
-        timeZone: hooks.getTimeZone(),
-        log
-      })
-    },
-    isEnabled: async () => (await profileStore?.resolveProfile(SQUARE_HOT_TOPICS_SOURCE_ID))?.enabled === true,
-    // 注册表状态与注册失败都要留痕：2026-12-06 那次一次没跑，日志里一个字都没有。
-    log: (entry) => hooks?.log?.(entry.level, entry.message, entry.fields),
-    /** 从没抓到过、或上一次成功已过一个周期：注册完立刻补一次。 */
-    catchUpDue: () => {
-      const latest = squareHotTopicsStore.readLatest(new Date().toISOString())
-      return latest === undefined || latest.stale
-    }
-  })
-  squareHotTopicsJob?.start()
-  // 启动完成后按**当前**开关落一次注册表——不能只在「开关变化」时才 sync（冷启动会永远不注册）。
-  // 两件事**各包各自的 catch**（2026-12-06 第二次事故）：上一版一个大 catch 把 catchUp 的异常
-  // 也一起吞了，注释却写着「sync 已经写过日志」——补跑失败因此从头到尾没有落痕。
-  void (async () => {
-    try {
-      await squareHotTopicsJob?.sync()
-    } catch {
-      // `sync()` 注册失败时自己已经写过 state=failed 的日志；这里只保证不拖住启动。
-    }
-    try {
-      await squareHotTopicsJob?.catchUp()
-    } catch (error) {
-      // 补跑本身在 job 里已经记过结局；这一层兜的是「连 catchUp 调用都抛了」的最外层。
-      hooks?.log?.('warn', 'Square hot topics catch-up failed', {
-        marker: 'mi.square-hot-topics.capture',
-        state: 'failed',
-        reason: error instanceof Error ? error.name : 'Error'
-      })
-    }
-  })()
-  /* 工具读的是这一份库（晚绑定：工具在模块组装之前就注册了）。 */
-  setSquareHotTopicsReader((now) => squareHotTopicsStore.readLatest(now))
-
   // 一份可更新的出口：读者重建把库换成新的以后，IPC / Agent 读到的是同一份新服务。
   const newsSentimentExposure = {
     settingsStore: newsSentimentSettingsStore,
@@ -248,36 +120,6 @@ export function createIntelligenceNewsSentiment(input: {
      与路径。库没打开时前两件是 undefined——这里不伪造空实现。 */
   return {
     newsSentimentExposure,
-    /** 源开关变化时由装配处调它：注册/注销那条 30 分钟定义。 */
-    squareHotTopics: Object.freeze({
-      sync: async () => { await squareHotTopicsJob?.sync() },
-      collect: () => squareHotTopicsCollector.collect(),
-      /** 巡榜/综述只读视图（IPC 用）：change_json 在这里解析成数组，界面不再碰字符串。 */
-      readPatrol: () => ({
-        rounds: squareHotTopicsStore.listPatrolRounds().map((round) => {
-          let change: { newTopics: string[]; dropped: string[]; surges: string[] } = { newTopics: [], dropped: [], surges: [] }
-          try {
-            const parsed = JSON.parse(round.changeJson) as Partial<typeof change>
-            change = {
-              newTopics: Array.isArray(parsed.newTopics) ? parsed.newTopics : [],
-              dropped: Array.isArray(parsed.dropped) ? parsed.dropped : [],
-              surges: Array.isArray(parsed.surges) ? parsed.surges : []
-            }
-          } catch {
-            change = { newTopics: [], dropped: [], surges: [] }
-          }
-          return {
-            at: round.at,
-            change,
-            agentCalled: round.agentCalled,
-            ...(round.interpretation === undefined ? {} : { interpretation: round.interpretation }),
-            postWorthySnapshot: round.postWorthySnapshot,
-            ...(round.failureCode === undefined ? {} : { failureCode: round.failureCode })
-          }
-        }),
-        dailySummaries: squareHotTopicsStore.listDailySummaries()
-      })
-    }),
     assembleNewsSentiment,
     newsSentimentFilePath,
     newsSentimentStore,

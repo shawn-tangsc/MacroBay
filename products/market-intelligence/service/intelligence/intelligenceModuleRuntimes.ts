@@ -30,6 +30,7 @@ import { registerMarketAnalysisRuntime } from '../../jobs/registerMarketAnalysis
 import { createModelNetworkReadinessGate } from '@platform/ai/analysis-run/run/modelNetworkReadiness'
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB, enqueueIntelligencePipelineJobs, intelligenceDataChangedTarget, registerIntelligenceDataChangedEvents, registerIntelligenceJobs } from '@capabilities/data-sources'
 import { createWorkLogNewsJudgement, rebuildNewsSentimentStorage, setNewsSentimentAnalysisPorts, createNewsSentimentAnalysisPorts, createNewsAnalysisBaselineStore, newsAnalysisBaselinePolicy, setNewsSentimentAnalysisTrigger, setNewsSentimentEscalationTrigger, newsSentimentEventTriggers, createNewsSentimentSignalQuery, newsSentimentEscalationHandoff, newsSentimentSignalReaders } from '@capabilities/intelligence'
+import { syncIntelligenceSquareHotTopics } from '@capabilities/intelligence'
 import { INTELLIGENCE_PRODUCT_ID } from './intelligenceModuleContracts'
 
 import { getSource } from '@capabilities/data-sources/browser'
@@ -508,7 +509,7 @@ export function createIntelligenceRuntimes(input: {
     onSourceEnabledChanged: async (sourceId) => {
       await hooks?.onSourceEnabledChanged?.(sourceId)
       // 币安广场源开关 → 热门话题那条 30 分钟调度：开则注册、关则注销（读者关掉站点就不该还有窗口）。
-      if (sourceId === 'binance-square-news') await input.newsSentiment?.squareHotTopics?.sync()
+      if (sourceId === 'binance-square-news') await syncIntelligenceSquareHotTopics()
     },
     requestGovernanceQueue,
     ...(hooks?.platformFetch ? { platformFetch: hooks.platformFetch as typeof fetch } : {})

@@ -281,9 +281,7 @@ export function getIntelligenceModule(
       pipeline,
       structuredModelInvocation,
       profileStore,
-      hooks,
-      ...(hooks.readPlatformPage === undefined ? {} : { readPlatformPage: hooks.readPlatformPage }),
-      jobRuntime
+      hooks
     })
     /* 表面读它；重建与作业依赖都在 M5 那个工厂里消费整份。 */
     const { newsSentimentExposure } = newsSentiment

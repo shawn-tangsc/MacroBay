@@ -136,6 +136,11 @@ export async function syncIntelligenceSquareHotTopics(): Promise<void> {
   await configuredSelf?.squareHotTopicsJob?.sync()
 }
 
+/** 源开关变化时由装配处调它：重算广场热点那条 30 分钟调度的启停。 */
+export async function syncIntelligenceSquareHotTopics(): Promise<void> {
+  await configuredSelf?.squareHotTopicsJob?.sync()
+}
+
 export function configuredNewsRetentionStore(): Pick<NewsSentimentStore, 'purgeBefore'> | undefined {
   return testInput?.newsStore?.() ?? configuredSelf?.newsStore()
 }

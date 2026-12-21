@@ -84,7 +84,6 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   // 快照的价值是「缺/多皆空」，不是「恰好我记得的那几条」。
   'market-intelligence.marketStateWeekly',
   'market-intelligence.refreshMacroCalendar.webEvidence',
-  'platform.groupTaskMonitor',
   'market-intelligence.calendar-integrity-audit',
   // 日历发布分析：发布时写待跑行、到点由一分钟扫描入队（2026-11-27 接上）。
   'market-intelligence.calendarReleaseAnalysis',
@@ -105,9 +104,6 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   'market-intelligence.collect-policy-path',
   'market-intelligence.collect-realmarketapi-dxy',
   'market-intelligence.collectSource',
-  // 广场热门话题采集（2026-12-06，`bdb7ae908`）：30 分钟一条，注册在 boot 主 runtime 上。
-  // 那条线提交时漏了这里，快照把它当「多出来的一个 handler」报出来——补登记，不是放宽断言。
-  'market-intelligence.collectSquareHotTopics',
   'market-intelligence.dailyBriefing',
   // 每日宏观（2026-12-08 用户定）：辰龙每天 22:15Z 一次，UTC 日桶。
   'market-intelligence.dailyMacroAnalysis',

@@ -27,6 +27,7 @@ import { DASHBOARD_SOURCE_CONNECTION_IPC_METHOD } from '@capabilities/data-sourc
 import { configureDataSourcesRuntime, SOURCE_REGISTRY_READ_PORT } from '@capabilities/data-sources'
 import { calendarOfficialFeedsProjectionPort } from '@capabilities/event-watch'
 import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
+import { capabilityAssembly } from '@capabilities/generated/capabilityAssembly'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { crossAssetMethods } from '@capabilities/market-watch/browser'
 import * as crossAssetStorage from '@capabilities/market-watch'
@@ -56,6 +57,26 @@ const bootServices = (
   })
   registerServices({ getTimeZone: () => 'Asia/Shanghai', ...deps })
 }
+
+/**
+ * 统一装配已接管的通道：产品 bootstrap 不再注册它们，平台装配按各自 manifest 注册。
+ * data-sources 例外——本文件 `bootServices` 在调 `registerServices` 前已配置它自己的 IPC；
+ * we-media 的 postRunSource 目前未写 manifest `ipc`，这里显式补上。
+ */
+const PLATFORM_OWNED_METHODS = new Set<string>([
+  ...['derivatives', 'funds-ledger', 'intelligence'].flatMap((capabilityId) => {
+    const entry = capabilityAssembly.find((candidate) => candidate.capabilityId === capabilityId) as
+      | Readonly<{ ipcChannels?: readonly string[] }>
+      | undefined
+    return entry?.ipcChannels ?? []
+  }),
+  'intelligence.postRunSource'
+])
+
+const productOwnedServiceRoutes = (): readonly string[] =>
+  marketIntelligenceProductManifest.serviceRoutes
+    .map(({ method }) => method)
+    .filter((method) => !PLATFORM_OWNED_METHODS.has(method))
 
 beforeEach(() => {
   // Each test bootstraps the product once, with its own platform fetch. The module is a process
@@ -359,7 +380,7 @@ describe('market-intelligence product bootstrap', () => {
     })
 
     expect(() => registry.seal(
-      marketIntelligenceProductManifest.serviceRoutes.map(({ method }) => ({
+      productOwnedServiceRoutes().map((method) => ({
         productId: marketIntelligenceProductManifest.id,
         method
       }))
@@ -380,7 +401,6 @@ describe('market-intelligence product bootstrap', () => {
     expect(marketIntelligenceProductManifest.serviceRoutes.map(({ method }) => method)).toContain(
       INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFearGreedSnapshot
     )
-    expect(registeredMethods).toContain(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFundingRateHistory)
     expect(marketIntelligenceProductManifest.serviceRoutes.map(({ method }) => method)).toContain(
       INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFundingRateHistory
     )
@@ -400,7 +420,6 @@ describe('market-intelligence product bootstrap', () => {
       registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), platformFetch: fetch
     })
 
-    expect(registeredMethods).toContain(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)
     expect(marketIntelligenceProductManifest.serviceRoutes.map(({ method }) => method)).toContain(
       INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot
     )
