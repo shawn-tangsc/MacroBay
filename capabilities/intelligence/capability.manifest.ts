@@ -89,7 +89,7 @@ export type IntelligenceCapabilityManifest = Readonly<{
 export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Object.freeze({
   runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureIntelligenceRuntime' }) }),
   id: 'intelligence',
-  version: 9,
+  version: 10,
   name: Object.freeze({ 'zh-CN': '情报黑市', 'en-US': 'Intelligence' }),
   dependsOn: Object.freeze([
     'briefing', 'market-open', 'sentiment', 'funds-ledger', 'derivatives', 'market-watch', 'event-watch'
@@ -127,10 +127,30 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
       tool: Object.freeze({ module: './tools/explainFigure.ts', export: 'explainFigureTool' }),
       handler: Object.freeze({ module: './tools/explainFigure.ts', export: 'handleExplainFigure' })
     }),
-    Object.freeze({ id: 'get_daily_pulse', access: 'public' as const }),
-    Object.freeze({ id: 'get_evidence_excerpt', access: 'public' as const }),
-    Object.freeze({ id: 'get_intelligence_timeline', access: 'public' as const }),
-    Object.freeze({ id: 'get_latest_conclusion', access: 'public' as const }),
+    Object.freeze({
+      id: 'get_daily_pulse',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/intelligenceReadTools.ts', export: 'dailyPulseTool' }),
+      handler: Object.freeze({ module: './tools/intelligenceReadTools.ts', export: 'handleGetDailyPulseTool' })
+    }),
+    Object.freeze({
+      id: 'get_evidence_excerpt',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/intelligenceQueryTools.ts', export: 'evidenceExcerptTool' }),
+      handler: Object.freeze({ module: './tools/intelligenceQueryTools.ts', export: 'handleGetEvidenceExcerptTool' })
+    }),
+    Object.freeze({
+      id: 'get_intelligence_timeline',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/intelligenceReadTools.ts', export: 'intelligenceTimelineTool' }),
+      handler: Object.freeze({ module: './tools/intelligenceReadTools.ts', export: 'handleGetIntelligenceTimelineTool' })
+    }),
+    Object.freeze({
+      id: 'get_latest_conclusion',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/intelligenceReadTools.ts', export: 'latestConclusionTool' }),
+      handler: Object.freeze({ module: './tools/intelligenceReadTools.ts', export: 'handleGetLatestConclusionTool' })
+    }),
     Object.freeze({
       id: 'get_news_material',
       access: 'public' as const,
@@ -143,15 +163,60 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
       tool: Object.freeze({ module: './tools/newsTools.ts', export: 'newsSentimentItemTool' }),
       handler: Object.freeze({ module: './tools/newsTools.ts', export: 'handleGetNewsSentimentItem' })
     }),
-    Object.freeze({ id: 'get_source_health', access: 'public' as const }),
-    Object.freeze({ id: 'query_impact_timeline', access: 'public' as const }),
+    Object.freeze({
+      id: 'get_source_health',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/intelligenceQueryTools.ts', export: 'sourceHealthTool' }),
+      handler: Object.freeze({ module: './tools/intelligenceQueryTools.ts', export: 'handleGetSourceHealthTool' })
+    }),
+    Object.freeze({
+      id: 'query_impact_timeline',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/intelligenceQueryTools.ts', export: 'queryImpactTimelineTool' }),
+      handler: Object.freeze({ module: './tools/intelligenceQueryTools.ts', export: 'handleQueryImpactTimelineTool' })
+    }),
     Object.freeze({
       id: 'query_news_sentiment',
       access: 'public' as const,
       tool: Object.freeze({ module: './tools/newsTools.ts', export: 'queryNewsSentimentTool' }),
       handler: Object.freeze({ module: './tools/newsTools.ts', export: 'handleQueryNewsSentiment' })
     }),
-    Object.freeze({ id: 'query_related_events', access: 'public' as const })
+    Object.freeze({
+      id: 'query_related_events',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/intelligenceQueryTools.ts', export: 'queryRelatedEventsTool' }),
+      handler: Object.freeze({ module: './tools/intelligenceQueryTools.ts', export: 'handleQueryRelatedEventsTool' })
+    }),
+    Object.freeze({
+      id: 'get_operations_health',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/intelligenceSourceOpsTools.ts', export: 'operationsHealthTool' }),
+      handler: Object.freeze({ module: './tools/intelligenceSourceOpsTools.ts', export: 'handleGetOperationsHealthTool' })
+    }),
+    Object.freeze({
+      id: 'list_intelligence_sources',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/intelligenceSourceOpsTools.ts', export: 'listSourcesTool' }),
+      handler: Object.freeze({ module: './tools/intelligenceSourceOpsTools.ts', export: 'handleListIntelligenceSourcesTool' })
+    }),
+    Object.freeze({
+      id: 'get_source_detail',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/intelligenceSourceOpsTools.ts', export: 'sourceDetailTool' }),
+      handler: Object.freeze({ module: './tools/intelligenceSourceOpsTools.ts', export: 'handleGetSourceDetailTool' })
+    }),
+    Object.freeze({
+      id: 'get_translation_status',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/intelligenceSourceOpsTools.ts', export: 'translationStatusTool' }),
+      handler: Object.freeze({ module: './tools/intelligenceSourceOpsTools.ts', export: 'handleGetTranslationStatusTool' })
+    }),
+    Object.freeze({
+      id: 'describe_intelligence_capabilities',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/describeCapabilitiesTool.ts', export: 'describeCapabilitiesTool' }),
+      handler: Object.freeze({ module: './tools/describeCapabilitiesTool.ts', export: 'handleDescribeIntelligenceCapabilitiesTool' })
+    })
   ]),
   cards: Object.freeze([
     Object.freeze({ id: 'news-sentiment', component: './ui/news-sentiment/NewsSentimentCard' })

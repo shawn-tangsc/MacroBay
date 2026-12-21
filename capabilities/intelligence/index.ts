@@ -351,6 +351,10 @@ export {
   type IntelligenceTimelineServicePort,
   type LatestConclusionReadDeps
 } from './tools/intelligenceReadHandlers'
+export { setIntelligenceQueryToolsPort, type IntelligenceQueryToolsPort } from './tools/intelligenceQueryTools'
+export { setIntelligenceReadToolsPort, type IntelligenceReadToolsPort } from './tools/intelligenceReadTools'
+export { setIntelligenceSourceOpsToolsPort, type IntelligenceSourceOpsToolsPort } from './tools/intelligenceSourceOpsTools'
+export { setIntelligenceCapabilitiesCatalogPort, type IntelligenceCapabilitiesCatalogPort } from './tools/describeCapabilitiesTool'
 export {
   dailyPulseInputSchema,
   dailyPulseOutputSchema,
