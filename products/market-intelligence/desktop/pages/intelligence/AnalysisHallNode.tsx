@@ -1,10 +1,6 @@
 import type { ReactElement } from 'react'
 
 import { HallOutlet } from '@platform/agent-hall/desktop/HallOutlet'
-// 业务详情页的注册由产品页面模块自己加载（壳不 import 产品、不替产品加载业务注册）。
-import './agentHallDetailModules'
-// 头像 URL 表在这里求值；首页冷启动另由 manifest 的 rendererBootModules 保证（壳启动时求值）。
-import './agentHallAvatars'
 
 /**
  * 殿挂进布局的那一块（2026-12-11）：抽屉（≤1303）与右栏（>1303）都用同一份节点。
