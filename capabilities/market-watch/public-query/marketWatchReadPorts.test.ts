@@ -5,11 +5,12 @@ import {
   configureMarketWatchRuntime,
   type MarketStateAnalysisPorts
 } from '../analysis/marketStateSnapshot'
+import { marketWatchCapabilityManifest } from '../capability.manifest'
 import type { DivergenceLegReader } from '../divergence/marketDivergenceQuery'
 import { recordCrossAssetFailure } from './crossAssetFailureReason'
 import {
-  dashboardFeedStatus, getCrossAssetQueryFailure, queryCrossAssetSnapshot, queryMacroMarketSnapshot,
-  queryMarketDivergence
+  dashboardFeedStatus, getCrossAssetQueryFailure, marketWatchReadPorts, queryCrossAssetSnapshot,
+  queryMacroMarketSnapshot, queryMarketDivergence
 } from './marketWatchReadPorts'
 
 const AS_OF = '2026-07-08T10:30:00.000Z'
@@ -51,6 +52,18 @@ afterEach(() => {
 })
 
 describe('market-watch public read ports · cross asset', () => {
+  it('manifest.readPorts 指向 marketWatchReadPorts，导出对象含跨能力要用的三个读口', () => {
+    expect(marketWatchCapabilityManifest.readPorts).toEqual({
+      module: './public-query/marketWatchReadPorts.ts',
+      export: 'marketWatchReadPorts'
+    })
+    expect(marketWatchReadPorts).toMatchObject({
+      queryCrossAssetSnapshot: expect.any(Function),
+      getCrossAssetQueryFailure: expect.any(Function),
+      queryMarketDivergence: expect.any(Function)
+    })
+  })
+
   it('answers unconfigured as not-wired instead of a bare undefined', async () => {
     await expect(queryCrossAssetSnapshot({ range: '24h', asOf: AS_OF, knowledgeAt: AS_OF })).resolves.toBeUndefined()
     expect(getCrossAssetQueryFailure()).toBe('not-wired')
