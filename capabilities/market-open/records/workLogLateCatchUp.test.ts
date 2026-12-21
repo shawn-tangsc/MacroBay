@@ -1,10 +1,18 @@
 import { DatabaseSync } from 'node:sqlite'
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
-import { projectTriggerStatus, type TriggerStatusRow } from '@capabilities/market-open'
-import { signalEvidenceOptions } from '../signals/moduleSignalEvidence'
-import { createWorkLogStore } from './workLogStore'
+import { type AnalysisSessionSlot } from '@capabilities/shared-contracts'
+import {
+  registerWorkLogDetailProjection,
+  resetWorkLogDetailProjectionForTests
+} from '@platform/agent-hall/contracts/detailProjection'
+import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
+import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
+
+import { sessionSlotCatchUpOf } from '../analysis/slotCatchUp'
+import { projectTriggerStatus, type TriggerStatusRow } from '../analysis/triggerStatusProjection'
+import { roosterActorDeclaration } from './roosterRecord'
 
 /**
  * 殿行「迟到补跑」是**读口现算**的（Chief 2026-12-15 拍口子）：
@@ -12,13 +20,36 @@ import { createWorkLogStore } from './workLogStore'
  * `slotCatchUpOf` 算——与时间轴那一行共用同一函数与时区来源，换时区两边一起变。
  *
  * 这也意味着 a0c3beec6 写下的旧行（只有布尔）不能再被信任：缺 `queuedAt` 就不画这一格。
+ *
+ * 迁移自产品 `store/workLogLateCatchUp.test.ts`：读口与写库归平台 `agent-hall`，
+ * 场次迟到判据归本能力包 `sessionSlotCatchUpOf`；用例直接建平台 store 并注册本能力的
+ * `sessionSlotDelayed` 投影端口（产品 `registerProductAgentHallPorts` 那一行的同一实现），
+ * 时间轴那行用本能力 `projectTriggerStatus` 对拍——不依赖产品代码与产品信号选项。
  */
 
 const WORK_KEY = 'run:mi-ar-1'
 
+// 平台 store 写一行时顺带写一条流水；本用例不测文案，只让解析器不抛（键原样返回）。
+configureHallStreamTextResolvers({
+  productOrSentiment: (_language, key) => key,
+  product: (_language, key) => key
+})
+
+/** 测试只用到端口必填的保留期，正文保留期不在本用例断言范围。 */
+const TEST_BODY_RETENTION_DAYS = 90
+
+/** 产品装配里的同一行：场次延迟判据只用本能力的 `sessionSlotCatchUpOf`。 */
+function registerSessionSlotDelayedPort(): void {
+  registerWorkLogDetailProjection({
+    sessionSlotDelayed: input =>
+      sessionSlotCatchUpOf(input.session as AnalysisSessionSlot, input.queuedAt, input.timeZone)?.slotDelayed,
+    bodyRetentionDays: TEST_BODY_RETENTION_DAYS
+  })
+}
+
 function storeWith(timeZone: string) {
-  const store = createWorkLogStore(withRunsTable(), { readerTimeZoneOf: () => timeZone })
-  return store
+  registerSessionSlotDelayedPort()
+  return createWorkLogStoreCore(withRunsTable(), { readerTimeZoneOf: () => timeZone })
 }
 
 /**
@@ -41,7 +72,7 @@ function appendRooster(store: ReturnType<typeof storeWith>, payload: Readonly<Re
     status: 'succeeded',
     occurredAt: '2026-12-15T00:00:30.000Z',
     recordedAt: '2026-12-15T00:00:30.000Z',
-    titleKey: 'pages.intelligence.portal.dashboard.workLog.title.rooster.aiAction',
+    titleKey: roosterActorDeclaration.titleKeys[0]!,
     titleParams: { object: '亚洲盘 · BTC/ETH' },
     detailRef: { runId: 'mi-ar-1' },
     payload,
@@ -61,6 +92,8 @@ function lateCatchUpOf(store: ReturnType<typeof storeWith>): unknown {
   return store.detail(WORK_KEY).items.at(-1)?.computedFields?.lateCatchUp
 }
 
+afterEach(() => resetWorkLogDetailProjectionForTests())
+
 describe('殿行迟到补跑：读口现算，与时间轴同一函数', () => {
   it('同一跑换读者时区，殿与时间轴一起变（上海 30 秒内＝否，纽约 11 小时＝是）', () => {
     // 亚洲开盘 08:00：00:00:30Z 在上海是 08:00:30（30 秒，容忍内＝否）；
@@ -70,7 +103,7 @@ describe('殿行迟到补跑：读口现算，与时间轴同一函数', () => {
     for (const [timeZone, expected] of [['Asia/Shanghai', false], ['America/New_York', true]] as const) {
       const store = storeWith(timeZone)
       appendRooster(store, { session: 'asia', queuedAt })
-      const projected = projectTriggerStatus([queuedRow(triggerKey, queuedAt)], { id: 'mi-ar-1', triggerKey, queuedAt }, timeZone, signalEvidenceOptions())
+      const projected = projectTriggerStatus([queuedRow(triggerKey, queuedAt)], { id: 'mi-ar-1', triggerKey, queuedAt }, timeZone)
       expect(projected?.slotDelayed, `${timeZone} 时间轴`).toBe(expected)
       expect(lateCatchUpOf(store), `${timeZone} 殿与时间轴不一致`).toBe(expected)
     }
@@ -88,7 +121,8 @@ describe('殿行迟到补跑：读口现算，与时间轴同一函数', () => {
   })
 
   it('没有读者时区就不算（不知道 ≠ 准时）：这一格缺席', () => {
-    const store = createWorkLogStore(withRunsTable())
+    registerSessionSlotDelayedPort()
+    const store = createWorkLogStoreCore(withRunsTable())
     appendRooster(store, { session: 'asia', queuedAt: '2026-12-15T00:00:30.000Z' })
     expect(store.detail(WORK_KEY).items.at(-1)?.computedFields).toBeUndefined()
   })
