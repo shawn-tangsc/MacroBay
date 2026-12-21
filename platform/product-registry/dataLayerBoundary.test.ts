@@ -128,7 +128,7 @@ export function capabilityProductViolations(
       || path === 'capabilities/generated/capabilityJobs.ts'
     const generatedAssembly = path === 'capabilities/generated/capabilityAssembly.ts'
     const scanned = generatedDeclarations
-      ? sanctionedJobIds.replace(/"id":\s*"[a-z0-9-]+\.[A-Za-z0-9_-]+"/gu, '"id": "<job-id>"')
+      ? sanctionedJobIds.replace(/"id":\s*"[a-z0-9-]+\.[A-Za-z0-9_.-]+"/gu, '"id": "<job-id>"')
       : generatedAssembly
         ? sanctionedJobIds.replace(/"[a-z0-9-]+\.[A-Za-z0-9_.:-]+"/gu, '"<declared-id>"')
         : sanctionedJobIds

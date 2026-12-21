@@ -126,6 +126,13 @@ export * from './ipc/futuresCrowdingQueryIpc'
 /* B1-derivatives-2：funding 域分析投影装配；产品传自己的读口服务对象实参。 */
 export { projectFundingDomain } from './analysis/fundingDomainContext'
 export type { FundingDomainQueryService } from './contracts/fundingDomainQueryService'
+export {
+  createDerivativesReadPorts,
+  configureDerivativesReadPorts,
+  derivativesReadPorts,
+  derivativesReadPortsConfigured,
+  type DerivativesReadPortInput
+} from './public-query/derivativesReadPorts'
 
 /* 合约驾驶舱的服务侧：采集、读数拼装与运行期（W1）。 */
 export {

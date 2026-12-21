@@ -8,7 +8,7 @@ export const capabilityRegistry = [
     id: "briefing",
     declaration: {
       "id": "briefing",
-      "version": 4,
+      "version": 5,
       "name": {
         "zh-CN": "日报社",
         "en-US": "Daily briefing"
@@ -67,7 +67,7 @@ export const capabilityRegistry = [
     id: "derivatives",
     declaration: {
       "id": "derivatives",
-      "version": 7,
+      "version": 8,
       "name": {
         "zh-CN": "合约赌坊",
         "en-US": "Contract desk"

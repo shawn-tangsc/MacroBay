@@ -36,7 +36,13 @@ export type DerivativesCapabilityManifest = Readonly<{
   internalTools?: readonly CapabilityEntrypointDeclaration[]
   jobs?: readonly Readonly<{ id: string }>[]
   analysis?: CapabilityAnalysisDeclaration
-  runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
+  runtime?: Readonly<{
+    configure: Readonly<{ module: string; export: string }>
+    /** 本能力 configure 时要读的能力读口 id；生成装配校验其存在且已启用。 */
+    reads?: readonly string[]
+  }>
+  /** 进程内公开读口对象（§4.1.20.2）：本包 `index.ts` 导出 `derivativesReadPorts`。 */
+  readPorts?: Readonly<{ module: string; export: string }>
 }>
 
 export type DerivativesCardDeclaration = Readonly<{ id: string; component: string }>
@@ -61,9 +67,15 @@ export type DerivativesSettingDeclaration = Readonly<{
 }>
 
 export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Object.freeze({
-  runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureDerivativesRuntime' }) }),
+  runtime: Object.freeze({
+    configure: Object.freeze({ module: './index.ts', export: 'configureDerivativesRuntime' }),
+    /** 统一端口下的读口依赖；data-sources 的 querySourceHealth 可选，不列。 */
+    reads: Object.freeze(['event-watch', 'funds-ledger', 'market-watch'])
+  }),
+  /** 公开读口：嵌套 `funding: FundingDomainQueryService`，不拍平。 */
+  readPorts: Object.freeze({ module: './index.ts', export: 'derivativesReadPorts' }),
   id: 'derivatives',
-  version: 7,
+  version: 8,
   name: Object.freeze({ 'zh-CN': '合约赌坊', 'en-US': 'Contract desk' }),
   /**
    * 公开读口依赖：market-watch（驾驶舱现价 + 分析快照的跨资产/背离）、funds-ledger（资本域）、
