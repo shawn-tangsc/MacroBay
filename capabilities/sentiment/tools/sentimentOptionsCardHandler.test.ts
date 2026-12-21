@@ -4,7 +4,7 @@ import {
   handleGetSentimentOptionsCard,
   setSentimentOptionsCardTimeZoneReader,
   setSentimentOptionsCardToolReader
-} from '@capabilities/sentiment'
+} from './dashboardFactTools'
 
 /**
  * 情绪期权合并卡的时区口径（2026-12-05）：**只有一个来源**。
