@@ -28,6 +28,7 @@ import { computeEtfCumulativeFlow, type CapitalConditionsSnapshotResult } from '
 import type { FearGreedSnapshotResult, OptionSkewCardSection, SentimentOptionsCardQueryInput, SentimentOptionsCardResult } from '../contracts'
 import { readSentimentLegs, projectSentiment } from '../public-query/sentimentFactProjection'
 import { registerSentimentQueryIpc } from '../ipc/sentimentQueryIpc'
+import { setFearGreedSnapshotToolReader, setSentimentOptionsCardToolReader } from '../tools/dashboardFactTools'
 
 /**
  * 恐惧贪婪（寅虎）的分析快照装配（§4.1.14 裁定 C：能力经「本能力 + dependsOn 公开入口」取数）。
@@ -70,15 +71,6 @@ export type SentimentRuntimePorts = Readonly<{
    * 缺省用 `mi-es-${randomUUID()}`，测试可注入固定值。
    */
   idFactory?: () => string
-}>
-
-/** 过渡契约：产品旧装配 `analysisCapabilityRuntimeWiring` 仍按定制形调用，装配删除后移除。 */
-export type SentimentLegacyRuntimePorts = Readonly<{
-  now: () => string
-  idFactory: () => string
-  schemaVersion: EvidenceSnapshot['schemaVersion']
-  policyVersion: string
-  reads: SentimentReadPorts
 }>
 
 type ConfiguredSentimentRuntime = Readonly<{
@@ -191,32 +183,31 @@ function unifiedReads(readPorts: CapabilityRuntimePorts['readPorts']): Sentiment
 
 let configuredRuntime: ConfiguredSentimentRuntime | undefined
 
-/** 产品/平台装配在启动时调用一次；传 `undefined` 只供用例清理。 */
-export function configureSentimentRuntime(
-  ports: SentimentRuntimePorts | SentimentLegacyRuntimePorts | undefined
-): void {
+/** 平台装配在启动时调用一次（只收统一 `CapabilityRuntimePorts`）；传 `undefined` 只供用例清理。 */
+export function configureSentimentRuntime(ports: SentimentRuntimePorts | undefined): void {
   if (ports === undefined) {
     configuredRuntime = undefined
+    setFearGreedSnapshotToolReader(undefined)
+    setSentimentOptionsCardToolReader(undefined)
     return
   }
-  if ('readPorts' in ports) {
-    const reads = unifiedReads(ports.readPorts)
-    configuredRuntime = {
-      now: ports.now,
-      idFactory: ports.idFactory ?? (() => `mi-es-${globalThis.crypto.randomUUID()}`),
-      schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
-      policyVersion: SENTIMENT_ANALYSIS_POLICY_VERSION,
-      reads
-    }
-    if (ports.productId !== undefined && ports.ipc !== undefined) {
-      registerSentimentQueryIpc(ports.productId, ports.ipc.register, () => ({
-        queryFearGreedSnapshot: (input) => reads.queryFearGreedSnapshot(input),
-        querySentimentOptionsCard: (input) => reads.querySentimentOptionsCard!(input)
-      }))
-    }
-    return
+  const reads = unifiedReads(ports.readPorts)
+  configuredRuntime = {
+    now: ports.now,
+    idFactory: ports.idFactory ?? (() => `mi-es-${globalThis.crypto.randomUUID()}`),
+    schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
+    policyVersion: SENTIMENT_ANALYSIS_POLICY_VERSION,
+    reads
   }
-  configuredRuntime = ports
+  // 工具与快照共用同一份能力读口；时区仍由产品装配注入（timeZone 不在本能力读口里）。
+  setFearGreedSnapshotToolReader(input => reads.queryFearGreedSnapshot(input as Readonly<{ asOf: string }>))
+  setSentimentOptionsCardToolReader(input => reads.querySentimentOptionsCard!(input as SentimentOptionsCardQueryInput))
+  if (ports.productId !== undefined && ports.ipc !== undefined) {
+    registerSentimentQueryIpc(ports.productId, ports.ipc.register, () => ({
+      queryFearGreedSnapshot: (input) => reads.queryFearGreedSnapshot(input),
+      querySentimentOptionsCard: (input) => reads.querySentimentOptionsCard!(input)
+    }))
+  }
 }
 
 export function sentimentRuntimeConfigured(): boolean {

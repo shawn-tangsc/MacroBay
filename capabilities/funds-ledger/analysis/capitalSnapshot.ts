@@ -24,6 +24,7 @@ import type { CapitalConditionsSnapshotResult } from '../contracts/capitalCondit
 import { capitalConditionsSnapshotPolicy } from '../contracts/capitalConditionsQueryContracts'
 import { projectCapital } from '../public-query/capitalFactProjection'
 import { registerCapitalConditionsQueryIpc } from '../ipc/capitalConditionsQueryIpc'
+import { setCapitalConditionsToolReader } from '../tools/dashboardFactTools'
 
 /**
  * 资金面（未羊）的分析快照装配（§4.1.14 裁定 C：能力经「本能力 + dependsOn 公开入口」取数）。
@@ -65,15 +66,6 @@ export type FundsLedgerRuntimePorts = Readonly<{
    * 缺省用 `mi-es-${randomUUID()}`，测试可注入固定值。
    */
   idFactory?: () => string
-}>
-
-/** 过渡契约：产品旧装配 `analysisCapabilityRuntimeWiring` 仍按定制形调用，装配删除后移除。 */
-export type FundsLedgerLegacyRuntimePorts = Readonly<{
-  now: () => string
-  idFactory: () => string
-  schemaVersion: EvidenceSnapshot['schemaVersion']
-  policyVersion: string
-  reads: CapitalSnapshotReadPorts
 }>
 
 type ConfiguredFundsLedgerRuntime = Readonly<{
@@ -162,35 +154,32 @@ function unifiedReads(readPorts: CapabilityRuntimePorts['readPorts']): CapitalSn
 
 let configuredRuntime: ConfiguredFundsLedgerRuntime | undefined
 
-/** 产品/平台装配在启动时调用一次；传 `undefined` 只供用例清理。 */
-export function configureFundsLedgerRuntime(
-  ports: FundsLedgerRuntimePorts | FundsLedgerLegacyRuntimePorts | undefined
-): void {
+/** 平台装配在启动时调用一次（只收统一 `CapabilityRuntimePorts`）；传 `undefined` 只供用例清理。 */
+export function configureFundsLedgerRuntime(ports: FundsLedgerRuntimePorts | undefined): void {
   if (ports === undefined) {
     configuredRuntime = undefined
+    setCapitalConditionsToolReader(undefined)
     return
   }
-  if ('readPorts' in ports) {
-    const reads = unifiedReads(ports.readPorts)
-    configuredRuntime = {
-      now: ports.now,
-      idFactory: ports.idFactory ?? (() => `mi-es-${globalThis.crypto.randomUUID()}`),
-      schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
-      policyVersion: FUNDS_LEDGER_ANALYSIS_POLICY_VERSION,
-      reads
-    }
-    if (ports.productId !== undefined && ports.ipc !== undefined) {
-      const log = ports.log
-      registerCapitalConditionsQueryIpc(
-        ports.productId,
-        ports.ipc.register,
-        () => ({ queryCapitalConditionsSnapshot: (input) => reads.queryCapitalConditionsSnapshot(input) }),
-        log === undefined ? undefined : (fields) => log('warn', 'MI_CAPITAL_READ_UNAVAILABLE', fields)
-      )
-    }
-    return
+  const reads = unifiedReads(ports.readPorts)
+  configuredRuntime = {
+    now: ports.now,
+    idFactory: ports.idFactory ?? (() => `mi-es-${globalThis.crypto.randomUUID()}`),
+    schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
+    policyVersion: FUNDS_LEDGER_ANALYSIS_POLICY_VERSION,
+    reads
   }
-  configuredRuntime = ports
+  // 工具与快照共用同一份能力读口（参数形状已由工具侧规范化）。
+  setCapitalConditionsToolReader(input => reads.queryCapitalConditionsSnapshot(input as Readonly<{ asOf: string }>))
+  if (ports.productId !== undefined && ports.ipc !== undefined) {
+    const log = ports.log
+    registerCapitalConditionsQueryIpc(
+      ports.productId,
+      ports.ipc.register,
+      () => ({ queryCapitalConditionsSnapshot: (input) => reads.queryCapitalConditionsSnapshot(input) }),
+      log === undefined ? undefined : (fields) => log('warn', 'MI_CAPITAL_READ_UNAVAILABLE', fields)
+    )
+  }
 }
 
 export function fundsLedgerRuntimeConfigured(): boolean {
