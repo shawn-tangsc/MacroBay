@@ -4,7 +4,7 @@ import {
   marketIntelligenceEvidenceInputSchema,
   marketIntelligenceQueryOutputSchema,
   marketIntelligenceTimeBoundInputSchema
-} from './capabilitySchemas'
+} from '@platform/ai/product-tools/capabilitySchemas'
 import {
   eventWatchCalendarCapabilities,
   releaseLookupCapabilities
@@ -39,7 +39,7 @@ import {
   sourceDetailOutputSchema,
   translationStatusInputSchema,
   translationStatusOutputSchema
-} from './readCapabilitySchemas'
+} from '@platform/ai/product-tools/readCapabilitySchemas'
 import {
   configureCrossAssetInterfaceInputSchema,
   configureCrossAssetInterfaceOutputSchema,

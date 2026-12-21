@@ -1,5 +1,5 @@
 import type { IntelligenceAgentCapability } from '@platform/ai/product-tools/capabilityTypes'
-import { agentRosterInputSchema, agentRosterOutputSchema } from './capabilitySchemas'
+import { agentRosterInputSchema, agentRosterOutputSchema } from '@platform/ai/product-tools/capabilitySchemas'
 
 const READ_OUTPUT_BYTES = 64 * 1024
 
