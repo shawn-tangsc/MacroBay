@@ -113,7 +113,6 @@ export const configureTranslationInputSchema = {
       additionalProperties: false,
       properties: {
         timeRange: { type: 'string', enum: ['24h', '7d', '30d', 'all'] },
-        sourceIds: { type: 'array', maxItems: 100, items: { type: 'string' } },
         sourceGroup: { type: 'string', 'x-maxStringLength': 120 },
         scope: { type: 'string', 'x-maxStringLength': 120 },
         symbol: { type: 'string', 'x-maxStringLength': 60 },
