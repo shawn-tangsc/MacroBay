@@ -9,9 +9,8 @@ import { currentAgentHallCopyPort, registerAgentHallCopyPort } from '@platform/a
 import { capabilityRegistryAgentRoster } from '@platform/agent-hall/contracts/capabilityRoster'
 import { registerCapabilitySurfacesPort } from '@platform/agent-hall/contracts/capabilitySurfaces'
 import { currentHallSurfacesPort } from '@platform/agent-hall/contracts/surfaces'
-import { ensureProductActorDirectory } from './actorDirectory'
 
-import { currentPostRunSourceReader } from '@capabilities/we-media'
+import { createHallRecordVerdictPort, currentPostRunSourceReader } from '@capabilities/we-media'
 import { currentWorkLogActivity } from '@platform/agent-hall/read/workLogActivity'
 import { registerWorkLogRunContentProviders } from '@platform/agent-hall/contracts/workLogRunContent'
 import { registerWorkLogActorResolver } from '@platform/agent-hall/contracts/workLogActorResolution'
@@ -34,7 +33,6 @@ import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
 import type { WorkLogStore } from '../../../store/workLogStore'
 import { resolveProductOrSentimentTextKey, resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
 import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
-import { createHallRecordVerdictPort } from './hallVerdict'
 
 // 流水行文案的产品解析器在装配期注入（平台读口只认端口）。
 configureHallStreamTextResolvers({ productOrSentiment: resolveProductOrSentimentTextKey, product: resolveProductTextKey })
@@ -140,7 +138,6 @@ registerProductWorkLogActorResolver()
 export function ensureProductAgentHallPorts(
   store: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary' | 'completeness'>
 ): void {
-  ensureProductActorDirectory()
   registerProductWorkLogRunContent()
   // C7-1：能力注册表的 surfaces 声明装配成殿的入口端口（缺 component/title 的由适配器跳过）。
   if (currentHallSurfacesPort() === undefined) registerCapabilitySurfacesPort()

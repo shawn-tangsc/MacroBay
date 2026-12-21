@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { PostRunSource } from '@capabilities/we-media'
-import { hallVerdictOf, type HallVerdictSources } from './hallVerdict'
+import { hallVerdictOf, type HallVerdictSources } from './verdict'
 
 const post = (state: string, attempts: ReadonlyArray<{ result: string }> = []): PostRunSource =>
   ({

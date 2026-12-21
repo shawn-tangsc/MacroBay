@@ -1,4 +1,5 @@
 import type { LocalizedText } from '../../product-manifest'
+import { capabilityRegistryAgentRoster } from './capabilityRoster'
 
 /**
  * 工作记录里的**执行者名字表**（C3 显示侧）：只给行内/活动条/详情取名与取色，不占殿的岗位格。
@@ -20,13 +21,25 @@ export type AgentDirectoryPort = Readonly<{ list: () => readonly AgentDirectoryE
 
 let registered: AgentDirectoryPort | undefined
 
+/** 能力注册表是唯一显示名册来源；未显式注册时直接由它派生（22 只全量）。 */
+const capabilityDirectoryPort: AgentDirectoryPort = Object.freeze({
+  list: () => capabilityRegistryAgentRoster.list().map((agent) => Object.freeze({
+    agentId: agent.agentId,
+    title: agent.title,
+    ...(agent.roleTitle === undefined ? {} : { roleTitle: agent.roleTitle }),
+    ...(agent.color === undefined ? {} : { color: agent.color }),
+    ...(agent.ownerAgentId === undefined ? {} : { ownerAgentId: agent.ownerAgentId }),
+    order: agent.order
+  }))
+})
+
 export function registerAgentDirectory(port: AgentDirectoryPort): void {
   if (registered !== undefined) throw new Error('agent-hall: actor directory already registered')
   registered = port
 }
 
 export function currentAgentDirectory(): AgentDirectoryPort | undefined {
-  return registered
+  return registered ?? capabilityDirectoryPort
 }
 
 export function resetAgentDirectoryForTests(): void {
