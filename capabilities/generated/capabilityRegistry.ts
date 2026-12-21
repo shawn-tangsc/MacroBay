@@ -1151,7 +1151,16 @@ export const capabilityRegistry = [
           "description": "看恐惧贪婪指数与期权偏斜：情绪换档或走极端时说明它对持仓的含义。"
         }
       ],
-      "entrypoints": [],
+      "entrypoints": [
+        {
+          "id": "query_sentiment_snapshot",
+          "access": "public"
+        },
+        {
+          "id": "query_sentiment_series",
+          "access": "public"
+        }
+      ],
       "internalTools": [
         {
           "id": "get_fear_greed_snapshot",
@@ -1189,6 +1198,11 @@ export const capabilityRegistry = [
           "id": "fear-greed-detail",
           "kind": "drawer",
           "primary": true
+        }
+      ],
+      "jobs": [
+        {
+          "id": "market-intelligence.collect-option-skew"
         }
       ],
       "texts": {

@@ -29,9 +29,10 @@
     与 `deribit-options`（站点 `deribit`）。
   - `settings`：`fear-greed-sources`（恐惧与防跌溢价），绑定上面两条源项，组件
     `./settings/FearGreedSourcesSettings.tsx`。
-  - `entrypoints`：空；`internalTools`：`get_fear_greed_snapshot`、`get_sentiment_options_card`
-    （均 `internal`，带 tool/handler 声明；不认领产品的 `get_daily_pulse` / `get_latest_conclusion` /
-    `get_evidence_excerpt`）。
+  - `entrypoints`：`query_sentiment_snapshot`、`query_sentiment_series`（均 `public`）；`internalTools`：
+    `get_fear_greed_snapshot`、`get_sentiment_options_card`（均 `internal`，带 tool/handler 声明；不认领
+    产品的 `get_daily_pulse` / `get_latest_conclusion` / `get_evidence_excerpt`）。
+  - `jobs`：`OPTION_SKEW_COLLECT_JOB_ID`（期权偏斜采集作业，平台生成装配注册）。
   - `analysis`：`hooks` 指向 `./analysis/hooks.ts` 的 `sentimentAnalysisHookContributions`（槽位 + base 四方法）。
   - `cards`：`sentiment-options` → `./ui/market-sentiment/SentimentOptionsCard`。
   - `surfaces`：`fear-greed-detail`（`drawer`，`primary`；内容由 `registerFearGreedDetail` 注册到平台殿抽屉）。

@@ -11,5 +11,9 @@ export const capabilityJobs = [
     {
       "id": "market-intelligence.calendarReleaseAnalysis",
       "capabilityId": "event-watch"
+    },
+    {
+      "id": "market-intelligence.collect-option-skew",
+      "capabilityId": "sentiment"
     }
   ] as const satisfies readonly CapabilityJobRegistryEntry[]

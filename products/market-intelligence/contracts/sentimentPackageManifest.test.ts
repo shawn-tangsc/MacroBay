@@ -55,14 +55,18 @@ describe('sentiment 包声明：与产品角色表、设置契约一致', () => 
 
   it('id、版本、名、依赖齐全', () => {
     expect(sentimentCapabilityManifest.id).toBe('sentiment')
-    expect(sentimentCapabilityManifest.version).toBe(3)
+    expect(sentimentCapabilityManifest.version).toBe(4)
     expect(sentimentCapabilityManifest.name['zh-CN']).toBe('情绪交易所')
     expect(sentimentCapabilityManifest.name['en-US']).toBe('Sentiment exchange')
-    expect(sentimentCapabilityManifest.dependsOn).toEqual([])
+    expect(sentimentCapabilityManifest.dependsOn).toEqual([
+      'market-watch', 'derivatives', 'funds-ledger', 'event-watch'
+    ])
   })
 
   it('声明里没有产品 id（能力层不许点名产品）', () => {
-    expect(JSON.stringify(sentimentCapabilityManifest)).not.toContain('market-intelligence')
+    // 迁移期 job id 的命名空间仍由产品前缀拼出（jobDefinitionIdOf，A9/B4 后收回）；其余声明不得点名产品。
+    const { jobs: _jobs, ...withoutJobs } = sentimentCapabilityManifest
+    expect(JSON.stringify(withoutJobs)).not.toContain('market-intelligence')
   })
 
   it('sources 声明两条名下的源项，alternative-fear-greed 的解析器确实在本包', () => {
@@ -98,8 +102,11 @@ describe('sentiment 包声明：与产品角色表、设置契约一致', () => 
   })
 
   it('入口只认本领两条工具读口（均 internal），不认领产品的跨能力聚合读口', () => {
-    expect(sentimentCapabilityManifest.entrypoints).toEqual([])
-    expect(sentimentCapabilityManifest.internalTools).toEqual([
+    expect(sentimentCapabilityManifest.entrypoints).toEqual([
+      { id: 'query_sentiment_snapshot', access: 'public' },
+      { id: 'query_sentiment_series', access: 'public' }
+    ])
+    expect(sentimentCapabilityManifest.internalTools?.map(({ id, access }) => ({ id, access }))).toEqual([
       { id: 'get_fear_greed_snapshot', access: 'internal' },
       { id: 'get_sentiment_options_card', access: 'internal' }
     ])

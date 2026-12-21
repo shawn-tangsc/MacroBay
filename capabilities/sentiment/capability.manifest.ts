@@ -20,6 +20,7 @@
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
 import type { CapabilityAnalysisDeclaration, CapabilityEntrypointDeclaration } from '@platform/capability-registry/types'
 import { sentimentSourceEntries } from './sources/entries'
+import { OPTION_SKEW_COLLECT_JOB_ID } from './option-skew/optionSkewJobId'
 import {
   SENTIMENT_TIGER_AGENT_ID, sentimentAgentDeclarations, type SentimentAgentDeclaration
 } from './agents/roles'
@@ -36,10 +37,12 @@ export type SentimentCapabilityManifest = Readonly<{
   settings: readonly SentimentSettingDeclaration[]
   entrypoints: readonly SentimentEntrypointDeclaration[]
   internalTools?: readonly SentimentEntrypointDeclaration[]
+  jobs?: readonly Readonly<{ id: string }>[]
   analysis?: CapabilityAnalysisDeclaration
   cards: readonly SentimentCardDeclaration[]
   surfaces: readonly SentimentSurfaceDeclaration[]
   texts?: Readonly<{ module: string }>
+  runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
 }>
 
 export type SentimentSourceDeclaration = CapabilitySourceEntry
@@ -67,6 +70,7 @@ export type SentimentSurfaceDeclaration = Readonly<{
 }>
 
 export const sentimentCapabilityManifest: SentimentCapabilityManifest = Object.freeze({
+  runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureSentimentRuntime' }) }),
   id: 'sentiment',
   version: 4,
   name: Object.freeze({ 'zh-CN': '情绪交易所', 'en-US': 'Sentiment exchange' }),
@@ -86,7 +90,10 @@ export const sentimentCapabilityManifest: SentimentCapabilityManifest = Object.f
       sources: Object.freeze(['alternative-fear-greed', 'deribit-options'])
     })
   ]),
-  entrypoints: Object.freeze([]),
+  entrypoints: Object.freeze([
+    Object.freeze({ id: 'query_sentiment_snapshot', access: 'public' as const }),
+    Object.freeze({ id: 'query_sentiment_series', access: 'public' as const })
+  ]),
   internalTools: Object.freeze([
     Object.freeze({
       id: 'get_fear_greed_snapshot',
@@ -101,6 +108,7 @@ export const sentimentCapabilityManifest: SentimentCapabilityManifest = Object.f
       handler: Object.freeze({ module: './tools/dashboardFactTools.ts', export: 'handleGetSentimentOptionsCard' })
     })
   ]),
+  jobs: Object.freeze([Object.freeze({ id: OPTION_SKEW_COLLECT_JOB_ID })]),
   analysis: Object.freeze({
     hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'sentimentAnalysisHookContributions' }),
     hooksSwitch: Object.freeze({ module: './analysis/hooksSwitch.ts', export: 'sentimentAnalysisHooksSwitch' })
