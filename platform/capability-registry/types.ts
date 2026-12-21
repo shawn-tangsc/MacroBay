@@ -66,6 +66,15 @@ export type CapabilityEntrypointDeclaration = Readonly<{
   tool?: CapabilityToolDeclaration | CapabilityModuleRef
 }>
 
+/** 工具在能力发现清单里的展示分组；缺省归 `query`。 */
+export type CapabilityDiscoveryDomain =
+  | 'query'
+  | 'source-config'
+  | 'calendar'
+  | 'translation'
+  | 'cross-asset'
+  | 'operations'
+
 export type CapabilityToolDeclaration = Readonly<{
   description: string
   title?: LocalizedText
@@ -79,6 +88,8 @@ export type CapabilityToolDeclaration = Readonly<{
   requiresApproval: ProductAgentToolApprovalMode
   /** 迁移期保留现网 handlerId 后缀；缺省取 entrypoint id。 */
   handlerKey?: string
+  /** 能力发现清单（describe_capabilities）里的分组；不写住这里就得在产品再抄一份映射。 */
+  discoveryDomain?: CapabilityDiscoveryDomain
 }>
 
 export type CapabilityCardDeclaration = Readonly<{

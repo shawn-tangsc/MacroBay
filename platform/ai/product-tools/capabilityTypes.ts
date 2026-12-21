@@ -1,13 +1,8 @@
 import type { ProductAgentToolHandlerContext } from './productAgentToolBootstrapContracts'
 import type { LocalizedText } from '../../product-manifest'
+import type { CapabilityDiscoveryDomain } from '../../capability-registry/types'
 
-export type CapabilityDomain =
-  | 'query'
-  | 'source-config'
-  | 'calendar'
-  | 'translation'
-  | 'cross-asset'
-  | 'operations'
+export type CapabilityDomain = CapabilityDiscoveryDomain
 
 export type CapabilityKind = 'read' | 'write' | 'discovery' | 'handoff'
 

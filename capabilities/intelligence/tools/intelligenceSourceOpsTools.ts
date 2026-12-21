@@ -41,7 +41,8 @@ export const operationsHealthTool: CapabilityToolDeclaration = Object.freeze({
   requiresApproval: 'never',
   timeoutMs: 5_000,
   maxOutputBytes: READ_OUTPUT_BYTES,
-  handlerKey: 'get-operations-health'
+  handlerKey: 'get-operations-health',
+  discoveryDomain: 'operations'
 })
 
 export const listSourcesTool: CapabilityToolDeclaration = Object.freeze({
@@ -56,7 +57,8 @@ export const listSourcesTool: CapabilityToolDeclaration = Object.freeze({
   requiresApproval: 'never',
   timeoutMs: 10_000,
   maxOutputBytes: READ_OUTPUT_BYTES,
-  handlerKey: 'list-intelligence-sources'
+  handlerKey: 'list-intelligence-sources',
+  discoveryDomain: 'source-config'
 })
 
 export const sourceDetailTool: CapabilityToolDeclaration = Object.freeze({
@@ -71,7 +73,8 @@ export const sourceDetailTool: CapabilityToolDeclaration = Object.freeze({
   requiresApproval: 'never',
   timeoutMs: 10_000,
   maxOutputBytes: READ_OUTPUT_BYTES,
-  handlerKey: 'get-source-detail'
+  handlerKey: 'get-source-detail',
+  discoveryDomain: 'source-config'
 })
 
 export const translationStatusTool: CapabilityToolDeclaration = Object.freeze({
@@ -86,7 +89,8 @@ export const translationStatusTool: CapabilityToolDeclaration = Object.freeze({
   requiresApproval: 'never',
   timeoutMs: 10_000,
   maxOutputBytes: READ_OUTPUT_BYTES,
-  handlerKey: 'get-translation-status'
+  handlerKey: 'get-translation-status',
+  discoveryDomain: 'translation'
 })
 
 export type IntelligenceTranslationStatusPort = Readonly<{

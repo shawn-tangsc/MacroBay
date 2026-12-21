@@ -28,7 +28,8 @@ export const describeCapabilitiesTool: CapabilityToolDeclaration = Object.freeze
   requiresApproval: 'never',
   timeoutMs: 5_000,
   maxOutputBytes: 64 * 1024,
-  handlerKey: 'describe-intelligence-capabilities'
+  handlerKey: 'describe-intelligence-capabilities',
+  discoveryDomain: 'operations'
 })
 
 export type IntelligenceCapabilitiesCatalogPort = Readonly<{

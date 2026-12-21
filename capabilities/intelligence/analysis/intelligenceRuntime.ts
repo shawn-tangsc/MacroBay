@@ -16,6 +16,11 @@ import { configureNewsSentimentProductId } from '../news-sentiment/newsSentiment
 import { registerIntelligenceIpc, type IntelligenceIpcServicePorts } from '../ipc/registerIntelligenceIpc'
 import { createIntelligenceSelfRuntime, type IntelligenceSelfRuntime } from '../application/intelligenceSelfRuntime'
 import { installIntelligenceReadPortForRuntime } from '../public-query/intelligenceReadPorts'
+import {
+  buildPlatformCapabilityCatalog,
+  CAPABILITY_DISCOVERY_DOMAIN_ORDER
+} from '@platform/ai/product-tools/capabilityCatalog'
+import { setIntelligenceCapabilitiesCatalogPort } from '../tools/describeCapabilitiesTool'
 
 /**
  * intelligence 能力运行时端口的唯一持有处（§4.1.20.6 ①）。
@@ -85,12 +90,19 @@ export function configureIntelligenceRuntime(ports: IntelligenceRuntimePorts | u
     configuredSelf = undefined
     configureNewsSentimentProductId(undefined)
     installIntelligenceReadPortForRuntime(undefined)
+    setIntelligenceCapabilitiesCatalogPort(undefined)
     return
   }
   configuredPorts = ports
   configuredSelf = createIntelligenceSelfRuntime(ports)
   configureNewsSentimentProductId(ports.productId)
   installIntelligenceReadPortForRuntime(configuredSelf.readPort)
+  // 能力清单由平台从生成的 capabilityTools 构建；不再由产品目录表注入。
+  setIntelligenceCapabilitiesCatalogPort({
+    getAppLanguage: ports.getAppLanguage,
+    domainOrder: CAPABILITY_DISCOVERY_DOMAIN_ORDER,
+    capabilities: () => buildPlatformCapabilityCatalog({ productId: ports.productId })
+  })
   syncIpc()
 }
 
@@ -117,6 +129,11 @@ export function configureIntelligenceRuntimeForTests(input: IntelligenceRuntimeT
 
 export function intelligenceRuntimeConfigured(): boolean {
   return configuredSelf !== undefined || testInput !== undefined
+}
+
+/** 源开关变化时由装配处调它：重算广场热点那条 30 分钟调度的启停。 */
+export async function syncIntelligenceSquareHotTopics(): Promise<void> {
+  await configuredSelf?.squareHotTopicsJob?.sync()
 }
 
 export function configuredNewsRetentionStore(): Pick<NewsSentimentStore, 'purgeBefore'> | undefined {

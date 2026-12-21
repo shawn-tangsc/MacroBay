@@ -28,7 +28,8 @@ export const configureIntelligenceSourceTool: CapabilityToolDeclaration = Object
   requiresApproval: 'always',
   timeoutMs: 10_000,
   maxOutputBytes: 64 * 1024,
-  handlerKey: 'configure-intelligence-source'
+  handlerKey: 'configure-intelligence-source',
+  discoveryDomain: 'source-config'
 })
 
 export const operateIntelligenceSourceTool: CapabilityToolDeclaration = Object.freeze({
@@ -43,7 +44,8 @@ export const operateIntelligenceSourceTool: CapabilityToolDeclaration = Object.f
   requiresApproval: 'always',
   timeoutMs: 15_000,
   maxOutputBytes: 64 * 1024,
-  handlerKey: 'operate-intelligence-source'
+  handlerKey: 'operate-intelligence-source',
+  discoveryDomain: 'operations'
 })
 
 export const configureTranslationTool: CapabilityToolDeclaration = Object.freeze({
@@ -58,7 +60,8 @@ export const configureTranslationTool: CapabilityToolDeclaration = Object.freeze
   requiresApproval: 'always',
   timeoutMs: 15_000,
   maxOutputBytes: 64 * 1024,
-  handlerKey: 'configure-translation'
+  handlerKey: 'configure-translation',
+  discoveryDomain: 'translation'
 })
 
 export const requestSourceCredentialTool: CapabilityToolDeclaration = Object.freeze({
@@ -73,5 +76,6 @@ export const requestSourceCredentialTool: CapabilityToolDeclaration = Object.fre
   requiresApproval: 'always',
   timeoutMs: 5_000,
   maxOutputBytes: 64 * 1024,
-  handlerKey: 'request-source-credential'
+  handlerKey: 'request-source-credential',
+  discoveryDomain: 'source-config'
 })

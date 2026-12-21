@@ -42,7 +42,8 @@ export const dashboardFeedStatusTool: CapabilityToolDeclaration = Object.freeze(
   requiresApproval: 'never',
   timeoutMs: 5_000,
   maxOutputBytes: 64 * 1024,
-  handlerKey: 'get-dashboard-feed-status'
+  handlerKey: 'get-dashboard-feed-status',
+  discoveryDomain: 'operations'
 })
 
 let boundReader: (() => Promise<readonly DashboardFeedSourceStatus[]>) | undefined

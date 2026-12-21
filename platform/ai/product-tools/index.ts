@@ -9,6 +9,10 @@ export {
   setPlatformAgentRosterSources,
   type PlatformAgentRosterSources
 } from './platformAgentTools'
+export {
+  CAPABILITY_DISCOVERY_DOMAIN_ORDER,
+  buildPlatformCapabilityCatalog
+} from './capabilityCatalog'
 export { canonicalJsonHash } from './productAgentToolHash'
 export { ProductAgentToolError, isProductAgentToolError } from './productAgentToolErrors'
 export { buildProductAgentToolRuntimeName, resolveProductToolRuntimeName } from './productAgentToolRuntimeNames'

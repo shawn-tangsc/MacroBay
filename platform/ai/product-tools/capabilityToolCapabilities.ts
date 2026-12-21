@@ -19,7 +19,7 @@ export function buildCapabilityAgentToolCapabilities(input: Readonly<{
 }>): readonly IntelligenceAgentCapability[] {
   return input.tools.map((tool) => ({
     id: tool.toolName,
-    domain: input.domainOf?.(tool.toolName) ?? 'query',
+    domain: tool.metadata.discoveryDomain ?? input.domainOf?.(tool.toolName) ?? 'query',
     kind: tool.metadata.readOnly ? 'read' : 'write',
     title: tool.metadata.title ?? { 'zh-CN': tool.toolName, 'en-US': tool.toolName },
     description: tool.metadata.description,
