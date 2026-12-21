@@ -3,7 +3,20 @@ import { describe, expect, it, vi } from 'vitest'
 const platformFetch = vi.hoisted(() => vi.fn())
 vi.mock('@platform/network/platformFetch', () => ({ getPlatformFetch: platformFetch }))
 
-import { createDashboardSourceConnectionService } from './dashboardSourceConnectionService'
+import { createDashboardSourceConnectionService as createBase } from '@capabilities/data-sources'
+import { macroCalendarTransportPolicy } from '@capabilities/event-watch/browser'
+import { parseStablecoinCapitalSnapshot } from '@capabilities/funds-ledger'
+
+function createDashboardSourceConnectionService() {
+  return createBase({
+    transportPolicy: {
+      requestTimeoutMs: macroCalendarTransportPolicy.requestTimeoutMs,
+      responseAcceptedMaxBytes: macroCalendarTransportPolicy.responseAcceptedMaxBytes,
+      redirectMode: macroCalendarTransportPolicy.redirectMode
+    },
+    parseStablecoinCore: parseStablecoinCapitalSnapshot
+  })
+}
 
 describe('dashboardSourceConnectionService', () => {
   it('makes exactly one fixed Alternative.me request and returns only the compact success state', async () => {

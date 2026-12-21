@@ -36,7 +36,7 @@ import { registerIntelligenceIpc } from '../ipc/registerIntelligenceIpc'
 import { createEnabledCalendarFeeds, createEnabledZeroXRouterFeeds } from '@capabilities/event-watch'
 import { registerIntelligencePublicQueryIpc } from '../ipc/registerIntelligencePublicQueryIpc'
 import { registerIntelligenceSourcesIpc } from '../ipc/registerIntelligenceSourcesIpc'
-import { createSyncAuditStoreIfAvailable, registerDashboardSourceConnectionIpc, registerSyncRunIpc, withSyncAudit } from '@capabilities/data-sources'
+import { createDashboardSourceConnectionService, createSyncAuditStoreIfAvailable, registerDashboardSourceConnectionIpc, registerSyncRunIpc, withSyncAudit } from '@capabilities/data-sources'
 import { registerIntelligenceTranslationIpc } from '../ipc/registerIntelligenceTranslationIpc'
 import { wireCalendarReadings, wireMacroCalendarEventInterpretation } from '../wiring/calendarReadings'
 import { wireZeroXRouterCalendarSchedule } from '@capabilities/event-watch'
@@ -100,7 +100,8 @@ import {
   setMacroRatesSnapshotToolReader,
   setPolicyPathToolReader
 } from '@capabilities/macro-research'
-import { createDashboardSourceConnectionService } from '../application/dashboardSourceConnectionService'
+import { macroCalendarTransportPolicy } from '@capabilities/event-watch/browser'
+import { parseStablecoinCapitalSnapshot } from '@capabilities/funds-ledger'
 import { createBlsApiCompatibilityHost } from '@capabilities/event-watch/browser'
 import type { BlsApiCompatibilityProbe } from '@capabilities/event-watch/browser'
 import { createBlsEmploymentMvpEvidence } from '@capabilities/event-watch'
@@ -455,7 +456,14 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   registerIntelligenceIpc(register, deps.jobRuntime, intelligenceModule, calendarReminder, () => getNotificationRuntime().resolvePushChannels(), { ...macroCalendarJobs, ...(deps.log === undefined ? {} : { log: deps.log }) })
   registerIntelligencePublicQueryIpc(register, deps.jobRuntime, intelligenceModule)
   registerIntelligenceSourcesIpc(auditedRegister, deps.jobRuntime, intelligenceModule, { onProfilesChanged: async () => { await zeroXRouterSchedule.syncSchedule(); await narwhalCalendarAssembly.syncSchedule() } })
-  registerDashboardSourceConnectionIpc('market-intelligence', register, createDashboardSourceConnectionService())
+  registerDashboardSourceConnectionIpc('market-intelligence', register, createDashboardSourceConnectionService({
+    transportPolicy: {
+      requestTimeoutMs: macroCalendarTransportPolicy.requestTimeoutMs,
+      responseAcceptedMaxBytes: macroCalendarTransportPolicy.responseAcceptedMaxBytes,
+      redirectMode: macroCalendarTransportPolicy.redirectMode
+    },
+    parseStablecoinCore: parseStablecoinCapitalSnapshot
+  }))
   registerIntelligenceTranslationIpc(register, deps.jobRuntime, intelligenceModule)
   registerMarketAnalysisIpc(register, intelligenceModule.marketAnalysisRuntime.repository, {
     // The same two queries the analysis macro route reads, so an event's context matches it.
