@@ -24,7 +24,7 @@ import {
 import { buildEvidenceFingerprint } from '@platform/ai/analysis-run/freeze/hash'
 import { buildSwitchedAnalysisSnapshot } from '@platform/ai/analysis-run/run/switchedAnalysisSnapshot'
 import { capabilityAnalysisHooksSwitches } from '@capabilities/generated/analysisHooksSwitches'
-import { createProductAnalysisHookRegistry } from './analysisHooksAssembly'
+import { createProductAnalysisHookRegistry } from '@capabilities/briefing'
 
 type PipelineItem = ReturnType<IntelligencePipeline['listItems']>[number]
 

@@ -279,3 +279,11 @@ export {
 export type { MarketAnalysisDomainAccessMatrix } from './analysis/analysisSourceAccess'
 
 export { buildMarketAnalysisContext } from './analysis/analysisContextQuery'
+export {
+  buildSwitchedAnalysisSnapshot,
+  createProductAnalysisHookRegistry,
+  createProductHooksRunDriver,
+  promptInputForHooks,
+  validationResultForLine,
+  type HooksPromptFrozen
+} from './analysis/analysisHooksAssembly'

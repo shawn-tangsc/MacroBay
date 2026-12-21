@@ -12,7 +12,7 @@
 
 import type { AnalysisRun } from '@platform/ai/analysis-run/contracts/analysisRun'
 import type { EvidenceSnapshot, SnapshotChange } from '@platform/ai/analysis-run/contracts/analysisEvidence'
-import type { AnalysisProseLanguage } from '@platform/ai/analysis-run/contracts/analysisOutput'
+import type { AnalysisOutputRedaction, AnalysisProseLanguage } from '@platform/ai/analysis-run/contracts/analysisOutput'
 import type {
   AnalysisCapabilityHooks,
   AnalysisHookRegistry,
@@ -54,11 +54,20 @@ import {
   isMarketReactionFact,
   marketReactionFactCoverageIncomplete
 } from '@capabilities/market-watch'
-import type { AnalysisLineValidationResult } from './analysisLines'
+import type { AnalysisLineValidationResult as PlatformAnalysisLineValidationResult } from '@platform/ai/analysis-run/line/contracts'
+import type { AnalysisContentNote } from '@platform/ai/analysis-run/run/contentNotes'
 import type { AnalysisSessionInput } from '@platform/ai/analysis-run/contracts/sessionInput'
-import { analysisModelVocabulary } from '../catalogs/analysisModelVocabulary'
+import type { MarketAnalysisReadableNames } from '@platform/ai/analysis-run/contracts/analysisReadableText'
 import type { SignificanceSignal } from '@platform/ai/analysis-run/run/significanceChangeMatcher'
 import type { AnalysisRuleNotApplicable } from '@platform/ai/analysis-run/validation/rules'
+
+type AnalysisLineValidationResult = PlatformAnalysisLineValidationResult<
+  unknown,
+  Readonly<{ summary: string; change: string; causalChain: string }>,
+  AnalysisOutputRedaction,
+  AnalysisRuleNotApplicable,
+  AnalysisContentNote
+>
 
 type SwitchedIdentity = Readonly<{ capabilityId: string; analysisId: string }>
 
@@ -110,6 +119,7 @@ export function promptInputForHooks(input: Readonly<{
   significanceSignals?: readonly unknown[]
   spec: AnalysisPromptSpec
   timeZone: string
+  vocabulary: MarketAnalysisReadableNames
 }>): Omit<BuildAnalysisPromptInput, 'spec'> {
   const { frozen, context } = input
   const snapshot = frozen.withChange
@@ -137,7 +147,7 @@ export function promptInputForHooks(input: Readonly<{
         }
       }),
       ...(significanceSignals.length > 0 ? {
-        triggers: platformDescribeSignificanceSignals(significanceSignals as readonly SignificanceSignal[], analysisModelVocabulary, {
+        triggers: platformDescribeSignificanceSignals(significanceSignals as readonly SignificanceSignal[], input.vocabulary, {
           'provider-surprise': 'provider 日历的发布显著偏离市场预期（来源未验证，非官方值）'
         })
       } : {})
@@ -146,7 +156,7 @@ export function promptInputForHooks(input: Readonly<{
   return {
     snapshot,
     language,
-    vocabulary: analysisModelVocabulary,
+    vocabulary: input.vocabulary,
     ...(input.spec.outputSchemaVersion === 1
       ? { news: newsPromptInputOf(snapshot, language, input.timeZone) }
       : {}),

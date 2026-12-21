@@ -57,7 +57,7 @@ import {
   createProductAnalysisHookRegistry,
   promptInputForHooks,
   validationResultForLine
-} from './analysisHooksAssembly'
+} from '@capabilities/briefing'
 import { buildAuthorMessages } from '@platform/ai/analysis-run/run/authorMessages'
 
 export { createProductAnalysisHookRegistry }
@@ -489,6 +489,7 @@ export function createAnalysisRuntime(
       context,
       spec,
       timeZone: deps.timeZone(),
+      vocabulary: analysisModelVocabulary,
       ...(significanceSignals === undefined ? {} : { significanceSignals })
     }),
     validationResultOf: ({ verdict, context }) => validationResultForLine(verdict, {
