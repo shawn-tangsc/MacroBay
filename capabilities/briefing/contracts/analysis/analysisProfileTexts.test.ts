@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest'
 import { analysisProfileTexts } from '@capabilities/briefing/browser'
 import { analysisProfilesByCategory, analysisProfilesByModuleId } from '@capabilities/briefing/browser'
 
-const root = join(__dirname, '../../..')
+const root = join(__dirname, '../../../..')
 const profileDirs = [
   'capabilities/market-watch/analysis/profiles', 'capabilities/macro-research/analysis/profiles',
   'capabilities/sentiment/analysis/profiles', 'capabilities/funds-ledger/analysis/profiles',
