@@ -25,7 +25,7 @@ import { net } from 'electron'
 
 import { getIntelligenceModule, resetIntelligenceModuleForTests, type IntelligenceModulePlatformHooks } from './intelligenceModule'
 import type { CapitalConditionsPlatformFetch } from '@capabilities/funds-ledger'
-import { intelligenceCollectJobId } from './application/sourceRuntimeOrchestrator'
+import { intelligenceCollectJobId } from '@capabilities/data-sources'
 import { INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB } from '@capabilities/data-sources'
 import { RECOVER_MARKET_ANALYSIS_RUNS_JOB, FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB } from './jobs/marketAnalysisJobIds'
 import { dailyMacroTriggerPolicy, isScheduledSlotTriggerKey } from '@capabilities/market-watch/browser'

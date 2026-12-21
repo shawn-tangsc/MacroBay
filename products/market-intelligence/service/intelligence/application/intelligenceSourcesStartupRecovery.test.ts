@@ -10,7 +10,7 @@ import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } fr
 import './sourceRegistryConfiguration.ts'
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
-import { intelligenceCollectJobId } from './sourceRuntimeOrchestrator'
+import { intelligenceCollectJobId } from '@capabilities/data-sources'
 import type { IntelligencePipeline } from './intelligencePipeline'
 import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
 

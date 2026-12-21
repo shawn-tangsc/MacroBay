@@ -28,7 +28,7 @@ import { createJobRuntime } from '@platform/jobs'
 import { net } from 'electron'
 
 import {allSources } from './application/providerRegistry'
-import { intelligenceCollectJobId } from './application/sourceRuntimeOrchestrator'
+import { intelligenceCollectJobId } from '@capabilities/data-sources'
 import { createIntelligenceStores } from './intelligenceModuleStores'
 import { createIntelligenceMarketData } from './intelligenceModuleMarketData'
 import { resolveFactSource } from '@capabilities/briefing/browser'

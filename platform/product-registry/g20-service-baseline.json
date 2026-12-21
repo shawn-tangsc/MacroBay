@@ -24,7 +24,6 @@
     "products/market-intelligence/service/intelligence/analysis-runtime/analysisTriggerSourcePolicy.ts",
     "products/market-intelligence/service/intelligence/application/intelligencePipeline.ts",
     "products/market-intelligence/service/intelligence/application/providerRegistry.ts",
-    "products/market-intelligence/service/intelligence/application/sourceRuntimeOrchestrator.ts",
     "products/market-intelligence/service/intelligence/jobs/analysisFreezeTriggerGuard.ts",
     "products/market-intelligence/service/intelligence/jobs/analysisRunEnqueue.ts",
     "products/market-intelligence/service/intelligence/jobs/analysisRuntimeChangeResolver.ts",

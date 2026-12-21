@@ -30,7 +30,7 @@ import { resetIntelligenceModuleForTests } from './intelligence/intelligenceModu
  */
 /**
  * **覆盖边界（读这条守卫的人先看这段）**：
- * 它只断言「注册到 **boot 主 job runtime** 上的 handler 集合」。`sourceRuntimeOrchestrator.ts:6` 的
+ * 它只断言「注册到 **boot 主 job runtime** 上的 handler 集合」。能力包 `sourceRuntimeOrchestrator.ts:6` 的
  * `market-intelligence.streamWorker` 注册在 **worker runtime** 上，不在下面这 29 个里——
  * 这里全绿不等于「全产品 handler 一个不少」，那条另一处另有它的守卫。
  *

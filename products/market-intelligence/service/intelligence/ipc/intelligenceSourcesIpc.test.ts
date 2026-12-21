@@ -11,7 +11,7 @@ import {createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentia
 import { createIntelligencePipeline } from '../application/intelligencePipeline'
 import {createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import { createDefaultProfileForDefinition, createIntelligenceSourcesService } from '../application/intelligenceSourcesService'
-import { createSourceRuntimeOrchestrator, intelligenceCollectJobId } from '../application/sourceRuntimeOrchestrator'
+import { createSourceRuntimeOrchestrator, intelligenceCollectJobId } from '@capabilities/data-sources'
 import { MACRO_MARKET_COLLECT_JOB_ID } from '@capabilities/market-watch'
 import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
 import { resolveRuntimeConfig } from '../application/sourceServices'
@@ -217,7 +217,7 @@ describe('intelligenceSources service', () => {
   it('connects stream sources through the worker runtime on runNow', async () => {
     const jobRuntime = createJobRuntime()
     const workerRuntime = createManagedWorkerRuntime()
-    const orchestrator = createSourceRuntimeOrchestrator({ jobRuntime, workerRuntime })
+    const orchestrator = createSourceRuntimeOrchestrator({ jobRuntime, workerRuntime, productId: 'market-intelligence' })
 
     const definition = getIntelligenceSourceDefinition('coindesk-rss')!
     const config = resolveRuntimeConfig({
@@ -540,7 +540,8 @@ describe('intelligenceSources service', () => {
     // beside the job that already fetches DXY, and no `realmarketapi-dxy-v1` adapter exists to serve it.
     const schedules: unknown[] = []
     const orchestrator = createSourceRuntimeOrchestrator({
-      jobRuntime: { setSchedule: (definition: unknown) => { schedules.push(definition) }, removeSchedule: () => undefined } as never
+      jobRuntime: { setSchedule: (definition: unknown) => { schedules.push(definition) }, removeSchedule: () => undefined } as never,
+      productId: 'market-intelligence'
     })
     const config = resolveRuntimeConfig({
       definition: getIntelligenceSourceDefinition('realmarketapi-market')!,
