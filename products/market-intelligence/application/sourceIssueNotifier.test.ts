@@ -9,15 +9,30 @@ import { createNotificationRuntime, type NotificationStorage } from '@platform/n
 
 import { marketIntelligenceProductNotifications } from '../productNotifications'
 import {
-  createSourceIssueNotifier,
-  decideSourceIssue,
-  decideSourceIssues,
+  createSourceIssueNotifier as createBaseSourceIssueNotifier,
   NEWS_SILENCE_MS,
   resolveSilenceWindow,
   silenceWindowFor,
   SOURCE_ISSUE_FAILURE_THRESHOLD,
   WEEKDAY_SILENCE_MS
-} from './sourceIssueNotifier'
+} from '@capabilities/data-sources'
+import {
+  decideSourceIssueWithMacroFreshness as decideSourceIssue,
+  decideSourceIssuesWithMacroFreshness as decideSourceIssues,
+  resolveMacroFreshnessWindowMs
+} from '@capabilities/macro-research'
+import './sourceRegistryConfiguration.ts'
+
+function createSourceIssueNotifier(
+  deps: Omit<Parameters<typeof createBaseSourceIssueNotifier>[0], 'productId' | 'resolveFreshnessWindowMs'>
+) {
+  return createBaseSourceIssueNotifier({
+    ...deps,
+    productId: 'market-intelligence',
+    resolveFreshnessWindowMs: (sourceId, adapterConfig) =>
+      resolveMacroFreshnessWindowMs(sourceId, adapterConfig as Record<string, unknown> | undefined)
+  })
+}
 
 const HOUR = 60 * 60 * 1000
 const NOW = '2026-11-03T00:00:00.000Z'
