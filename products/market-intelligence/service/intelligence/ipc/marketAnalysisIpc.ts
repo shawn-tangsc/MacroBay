@@ -4,7 +4,7 @@ import { analysisRunDisplayStatusOf } from '@platform/ai/analysis-run/run/runFai
 
 import { MARKET_ANALYSIS_IPC_METHODS, isNewsInterpretationReadInput, isNewsInterpretationRequestInput, type NewsInterpretationReadResult, type NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
 import { macroCalendarEventContextReaders, macroCalendarEventContextFromReads, type MacroCalendarEventContextQuerySources } from '@capabilities/event-watch'
-import { projectMacroCalendar } from '../public-query/marketAnalysisContextProjection'
+import { projectMacroCalendar } from '../../../public-query/marketAnalysisContextProjection'
 import { isMarketAnalysisCalendarEventContextInput, isMarketAnalysisSettingsPatchInput, type MarketAnalysisCalendarEventContextInput } from '../../../contracts/marketAnalysisIpcContracts'
 import type { MarketAnalysisRepository } from '../../../store/marketAnalysisRepository'
 import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun, type EventGroup } from '@capabilities/briefing/browser'

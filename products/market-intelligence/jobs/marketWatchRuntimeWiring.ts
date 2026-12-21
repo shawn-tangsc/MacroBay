@@ -1,7 +1,7 @@
 import { configureMarketWatchRuntime } from '@capabilities/market-watch'
 import { MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/briefing/browser'
 
-import type { MarketIntelligencePublicQueryService } from '../service/intelligence/public-query/publicQueryService'
+import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 
 /**
  * 市场状态 buildSnapshot 的运行时读口装配（§4.1.14 裁定 C）：产品装配只调用一次。

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { configureMarketWatchRuntime, buildMarketStateSnapshot } from '@capabilities/market-watch'
 import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
-import { buildMarketAnalysisContext } from '../service/intelligence/public-query/marketAnalysisContextQuery'
+import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
 
 const AS_OF = '2026-12-20T00:00:00.000Z'
 const macroSnapshot = {

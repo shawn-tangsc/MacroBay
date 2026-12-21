@@ -1,7 +1,7 @@
 import { buildSourceCoverageAsOf } from '@capabilities/shared-contracts'
 import { DEFAULT_SOURCE_FRESHNESS_MS, isSourceStaleAsOf } from '@capabilities/macro-research'
 import { isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
-import { productSourceCatalogReader, productSourceItemReader } from '../application/sourceRegistryPorts'
+import { productSourceCatalogReader, productSourceItemReader } from './sourceRegistryPorts'
 
 import type { AnalysisRunPort, NotificationEventPort, SignalLedgerPort } from '@capabilities/intelligence'
 import type { NotificationAction } from '@platform/notifications/contracts/notificationContracts'

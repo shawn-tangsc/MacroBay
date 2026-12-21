@@ -8,9 +8,9 @@ import {
   MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS
 } from '@capabilities/briefing/browser'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
-import type { MarketIntelligencePublicQueryService } from '../service/intelligence/public-query/publicQueryService'
+import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
-import { buildMarketAnalysisContext } from '../service/intelligence/public-query/marketAnalysisContextQuery'
+import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { appendAnalysisEventEvidence } from '@capabilities/intelligence'
 import { appendAnalysisNewsSentiment, newsSentimentSince, type AnalysisNewsSentimentQuery } from '@capabilities/intelligence'

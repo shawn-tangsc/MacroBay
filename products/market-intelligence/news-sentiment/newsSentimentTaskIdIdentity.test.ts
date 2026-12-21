@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { NEWS_ADMISSION_TASK_ID_PREFIX, NEWS_SENTIMENT_TASK_ID_PREFIX } from './newsSentimentScoringService'
+import { NEWS_ADMISSION_TASK_ID_PREFIX, NEWS_SENTIMENT_TASK_ID_PREFIX } from '../application/newsSentimentScoringService'
 
 /**
  * P4 身份值级断言（2026-12-19）。

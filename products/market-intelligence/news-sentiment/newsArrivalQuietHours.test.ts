@@ -9,7 +9,7 @@ import { isCenterRecord } from '@platform/notifications/runtime/notificationRunt
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from '@products/market-intelligence/catalogs/notificationApprovals'
 import { marketIntelligenceProductNotifications } from '../productNotifications'
 import { buildNewsArrivalRequest, type NewsArrivalNoticeInput } from '@capabilities/intelligence'
-import { createNewsSentimentNotificationEvent } from './newsSentimentPortAdapters'
+import { createNewsSentimentNotificationEvent } from '../application/newsSentimentPortAdapters'
 
 /**
  * 判据④（R40 §2）：**免打扰时段一条桌面都不弹**，而同一条在免打扰外照发。

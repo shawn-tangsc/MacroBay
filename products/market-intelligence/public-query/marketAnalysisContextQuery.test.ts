@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { JobRuntime } from '@platform/jobs'
-import type { IntelligenceModule } from '../intelligenceModule'
-import type { CrossAssetOps, MacroCalendarOps } from '../../../agent-capabilities/operationFacades'
+import type { IntelligenceModule } from '../service/intelligence/intelligenceModule'
+import type { CrossAssetOps, MacroCalendarOps } from '../agent-capabilities/operationFacades'
 
-import { marketIntelligenceProductManifest } from '../../../product.manifest'
-import { marketIntelligenceProductAgentTools } from '../../../productAgentTools'
+import { marketIntelligenceProductManifest } from '../product.manifest'
+import { marketIntelligenceProductAgentTools } from '../productAgentTools'
 import { marketIntelligenceSkills } from '@products/market-intelligence/catalogs/agentSkills'
-import { intelligenceAgentCapabilities } from '../../../agent-capabilities/capabilityCatalog'
-import { allIntelligenceAgentCapabilities } from '../../../agent-capabilities/capabilityToolCatalog'
+import { intelligenceAgentCapabilities } from '../agent-capabilities/capabilityCatalog'
+import { allIntelligenceAgentCapabilities } from '../agent-capabilities/capabilityToolCatalog'
 import { capabilityTools } from '@capabilities/generated/capabilityTools'
 import {
   MARKET_ANALYSIS_CROSS_ASSET_INSTRUMENTS,
@@ -31,7 +31,7 @@ import {
 import type { MarketAnalysisDomainObservation } from './marketAnalysisContextProjection'
 import { resolveTriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import { computeSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
-import { registerIntelligenceAgentToolHandlers } from '../../../agent-capabilities/handlerRegistry'
+import { registerIntelligenceAgentToolHandlers } from '../agent-capabilities/handlerRegistry'
 import {
   marketCalendarPublicPolicy,
   type MarketCalendarEvent,

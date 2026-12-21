@@ -30,9 +30,9 @@ import { fact, observation, safeProject, safeQuery, type MarketAnalysisDomainObs
 import type { WebEvidenceLookup } from '@platform/ai/analysis-run/evidence/webEvidence'
 
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
-import type { MarketIntelligencePublicQueryService } from '../service/intelligence/public-query/publicQueryService'
-import { safeSourceHealth, toSourceHealthFlag } from '../service/intelligence/public-query/marketAnalysisContextSupport'
-import { pushDivergenceFacts } from '../service/intelligence/public-query/marketAnalysisContextProjection'
+import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
+import { safeSourceHealth, toSourceHealthFlag } from '../public-query/marketAnalysisContextSupport'
+import { pushDivergenceFacts } from '../public-query/marketAnalysisContextProjection'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { configureMarketWatchAnalysisRuntime } from './marketWatchRuntimeWiring'
 

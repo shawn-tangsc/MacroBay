@@ -10,7 +10,7 @@ import type { EventGroup } from '@capabilities/briefing/browser'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import { createInMemoryMarketAnalysisSettingsStorage, createMarketAnalysisSettingsStore } from '@platform/settings/store/marketAnalysisSettingsStore'
 import { createMarketAnalysisSettingsService } from '@platform/settings/store/marketAnalysisSettingsService'
-import type { MarketIntelligencePublicQueryService } from '../service/intelligence/public-query/publicQueryService'
+import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
 import { registerMarketAnalysisRuntime } from './registerMarketAnalysisRuntime'
 

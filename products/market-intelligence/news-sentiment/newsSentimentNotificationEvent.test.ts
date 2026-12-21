@@ -5,7 +5,7 @@ import {
   OPEN_SENTIMENT_ACTION_KEY
 } from '@products/market-intelligence/catalogs/notificationEventKeys'
 
-import { createNewsSentimentNotificationEvent } from './newsSentimentPortAdapters'
+import { createNewsSentimentNotificationEvent } from '../application/newsSentimentPortAdapters'
 
 /**
  * P5 值级断言（2026-12-19）：到达提醒的事件身份由产品注入，

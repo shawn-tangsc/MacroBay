@@ -5,7 +5,7 @@ import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-t
 
 import { explainFigureTool, handleExplainFigure } from '@capabilities/intelligence'
 import { handleGetMarketAnalysisContext, setMarketAnalysisContextToolReader } from '@capabilities/market-watch'
-import { buildMarketAnalysisContext } from '../service/intelligence/public-query/marketAnalysisContextQuery'
+import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
 import type { MarketAnalysisContextInput } from '@capabilities/briefing/browser'
 import type {
   EvidenceExcerptQueryInput,
