@@ -1,34 +1,13 @@
 import type { OptionSkewStoreRead } from '@capabilities/sentiment'
-import { randomUUID } from 'node:crypto'
 
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
 import '../application/sourceRegistryConfiguration.ts'
-import type { IntelligenceImpact } from '@capabilities/intelligence'
-import type { IntelligenceItem } from '@capabilities/intelligence'
-import type { IntelligenceSentimentHorizon } from '@capabilities/intelligence'
 import type {IntelligenceSourceDefinition } from '@capabilities/data-sources'
-import type { IntelligenceSentimentAggregate } from '@capabilities/intelligence'
-import {
-  compareIsoTime,
-  isVisibleAsOf,
-  isWithinEventTimeWindow,
-  normalizeMaxItems,
-  normalizeTimeWindow,
-  VISIBLE_AT
-} from '@capabilities/intelligence'
 import { crossAssetNotWired, crossAssetRejected, crossAssetThrew, readCrossAssetFailure, recordCrossAssetFailure } from '@capabilities/market-watch'
 import { parseCrossAssetSnapshot, type CrossAssetRange, type CrossAssetSnapshot } from '@capabilities/market-watch/browser'
-import { buildEvidenceRef, buildEvidenceExcerpt } from '@capabilities/intelligence'
+import { createIntelligenceReadPort } from '@capabilities/intelligence'
 import {
-  aggregateMatchesQueryFilters,
-  impactMatchesQueryFilters,
-  itemMatchesImpactFilters
-} from '@capabilities/intelligence'
-import {
-  MARKET_INTELLIGENCE_QUERY_CAVEATS,
-  MARKET_INTELLIGENCE_QUERY_SCHEMA_VERSION,
-  MARKET_INTELLIGENCE_QUERY_TYPES,
   type AgentSafeEvidenceRef,
   type FundingRateHistoryQueryInput,
   type FundingRateHistoryResult,
@@ -53,14 +32,6 @@ import {
   type SentimentSnapshotData,
   type SourceHealthData
 } from '@capabilities/intelligence/browser'
-import {
-  buildSentimentSnapshotData,
-  buildSentimentSeriesData,
-  buildRelatedEventsData,
-  buildImpactTimelineData,
-  parseIdList,
-  parseJsonRecord
-} from '@capabilities/intelligence'
 import { queryFearGreedSnapshot, querySentimentOptionsCard } from '@capabilities/sentiment'
 import type { DvolIndex, DvolReadResult } from '@capabilities/sentiment/browser'
 import { queryFundingRateHistoryAsync, queryOpenInterestHistoryAsync } from '@capabilities/derivatives'
@@ -82,9 +53,6 @@ type ModuleSignalProducer = SharedModuleSignalProducer<ModuleSignalModuleId>
 import type { NewsSentimentView } from '@capabilities/intelligence'
 import type { NewsSentimentQuery } from '@capabilities/intelligence'
 import type { FundingRateHistoryStore, PerpetualPositioningStore } from '@capabilities/derivatives'
-import { impactMatchesScope, itemMatchesScope, normalizeQueryScope, type ResolvedQueryScope } from '@capabilities/intelligence'
-import { buildQueryResultHash } from '@capabilities/intelligence'
-import { buildSourceCoverageAsOf, summarizeSourceCoverage } from '@capabilities/shared-contracts'
 import type { createCapitalConditionsSnapshotQueryService } from '@capabilities/funds-ledger'
 import type { MacroEconomicCalendarMonthResult } from '@capabilities/event-watch'
 import type {
@@ -298,6 +266,12 @@ export function createMarketIntelligencePublicQueryService(
     ...(input.marketCalendarQuery === undefined ? {} : { marketCalendarQuery: input.marketCalendarQuery })
   })
   const macroReadPort = createMacroReadPort()
+  // 情报六条读口归 intelligence（§4.1.20.2）：这里只保留装配，策略与源目录由能力读口注入。
+  const intelligenceReadPort = createIntelligenceReadPort({
+    pipeline: input.pipeline,
+    listSourceDefinitions,
+    sourceCoveragePolicy
+  })
   let crossAssetQuery: CrossAssetQuery | undefined
   let newsSentimentQuery: { query: (input: NewsSentimentQuery) => Promise<NewsSentimentView> } | undefined
   let optionSkewReader: (() => OptionSkewStoreRead) | undefined
@@ -306,115 +280,7 @@ export function createMarketIntelligencePublicQueryService(
   let btcDayCloseReader: ((day: string, asOfMs: number) => Readonly<{ value: number; observedAt: string }> | undefined) | undefined
 
   const service = {
-    querySentimentSnapshot: (queryInput) =>
-      executeQuery({
-        queryType: MARKET_INTELLIGENCE_QUERY_TYPES.sentimentSnapshot,
-        queryInput,
-        pipeline: input.pipeline,
-        listSourceDefinitions,
-        buildData: ({ aggregates, items, scope, filters, asOf, caveats }) =>
-          buildSentimentSnapshotData({ aggregates, items, scope, filters, asOf, caveats })
-      }),
-    querySentimentSeries: (queryInput) =>
-      executeQuery({
-        queryType: MARKET_INTELLIGENCE_QUERY_TYPES.sentimentSeries,
-        queryInput,
-        pipeline: input.pipeline,
-        listSourceDefinitions,
-        buildData: ({ aggregates, items, scope, filters, timeWindow, maxItems, asOf, caveats }) =>
-          buildSentimentSeriesData({ aggregates, items, scope, filters, timeWindow, maxItems, asOf, caveats })
-      }),
-    queryRelatedEvents: (queryInput) =>
-      executeQuery({
-        queryType: MARKET_INTELLIGENCE_QUERY_TYPES.relatedEvents,
-        queryInput,
-        pipeline: input.pipeline,
-        listSourceDefinitions,
-        buildData: ({ items, impacts, scope, filters, timeWindow, maxItems, asOf }) =>
-          buildRelatedEventsData({
-            items,
-            impacts,
-            scope,
-            filters,
-            timeWindow,
-            maxItems,
-            asOf,
-            pipeline: input.pipeline
-          })
-      }),
-    queryImpactTimeline: (queryInput) =>
-      executeQuery({
-        queryType: MARKET_INTELLIGENCE_QUERY_TYPES.impactTimeline,
-        queryInput,
-        pipeline: input.pipeline,
-        listSourceDefinitions,
-        buildData: ({ items, impacts, scope, filters, timeWindow, maxItems, asOf }) =>
-          buildImpactTimelineData({
-            items,
-            impacts,
-            scope,
-            filters,
-            timeWindow,
-            maxItems,
-            asOf,
-            pipeline: input.pipeline
-          })
-      }),
-    getSourceHealth: (queryInput) =>
-      executeQuery({
-        queryType: MARKET_INTELLIGENCE_QUERY_TYPES.sourceHealth,
-        queryInput,
-        pipeline: input.pipeline,
-        listSourceDefinitions,
-        buildData: ({ sourceCoverage }) => ({
-          sources: sourceCoverage,
-          summary: summarizeSourceCoverage(sourceCoverage)
-        })
-      }),
-    getEvidenceExcerpt: async (queryInput) => {
-      const asOf = queryInput.asOf.trim()
-      const items = input.pipeline.listItems()
-      const { item, rawRecord } = resolveEvidenceTarget(input.pipeline, queryInput, items, asOf)
-      const excerpt = buildEvidenceExcerpt({
-        item,
-        rawRecord,
-        asOf,
-        maxExcerptChars: queryInput.maxExcerptChars
-      })
-      const caveats: MarketIntelligenceQueryCaveat[] = []
-      if (!excerpt) {
-        caveats.push(MARKET_INTELLIGENCE_QUERY_CAVEATS.evidenceNotVisibleAsOf)
-      }
-      const sourceCoverage = buildSourceCoverageAsOf({
-        definitions: listSourceDefinitions(),
-        runtimeStates: input.pipeline.listRuntimeStatesAsOf(asOf),
-        items,
-        asOf,
-        includedSourceIds: item ? new Set([item.sourceId]) : undefined
-      }, sourceCoveragePolicy)
-      return buildEnvelope({
-        queryType: MARKET_INTELLIGENCE_QUERY_TYPES.evidenceExcerpt,
-        asOf,
-        scope: {},
-        timeWindow: { to: asOf },
-        confidence: excerpt ? 0.8 : 0,
-        caveats,
-        sourceCoverage,
-        evidenceRefs: excerpt ? [excerpt.evidenceRef] : [],
-        data: excerpt ?? {
-          evidenceRef: {
-            evidenceRefId: queryInput.itemId ?? queryInput.evidenceRefId ?? 'unknown',
-            sourceId: item?.sourceId ?? 'unknown',
-            schemaVersion: MARKET_INTELLIGENCE_QUERY_SCHEMA_VERSION,
-            detectedAt: asOf,
-            visibleAt: asOf,
-            rendererSafeSummary: '',
-            caveats: [MARKET_INTELLIGENCE_QUERY_CAVEATS.evidenceNotVisibleAsOf]
-          },
-          title: item?.title ?? ''
-        }
-      })
-    },
+    ...intelligenceReadPort,
     queryFearGreedSnapshot: async (queryInput) => queryFearGreedSnapshot({ ...queryInput, pipeline: input.pipeline }),
     querySentimentOptionsCard: async (queryInput) => querySentimentOptionsCard({
       ...queryInput,
@@ -549,223 +415,4 @@ function divergenceReader(service: MarketIntelligencePublicQueryService, asOf: s
       return readSentimentLeg(view)
     }
   }
-}
-
-type QueryContext = {
-  items: IntelligenceItem[]
-  impacts: IntelligenceImpact[]
-  aggregates: IntelligenceSentimentAggregate[]
-  scope: ResolvedQueryScope
-  filters?: MarketIntelligenceQueryFilters
-  timeWindow: ReturnType<typeof normalizeTimeWindow>
-  maxItems: number
-  asOf: string
-  caveats: MarketIntelligenceQueryCaveat[]
-  sourceCoverage: ReturnType<typeof buildSourceCoverageAsOf>
-}
-
-async function executeQuery<TData>(input: {
-  queryType: MarketIntelligenceQueryType
-  queryInput: MarketIntelligenceTimeBoundQueryInput
-  pipeline: IntelligencePipeline
-  listSourceDefinitions: () => IntelligenceSourceDefinition[]
-  buildData: (context: QueryContext) => TData
-}): Promise<MarketIntelligenceQueryResult<TData>> {
-  const timeWindow = normalizeTimeWindow(input.queryInput)
-  const maxItemsResult = normalizeMaxItems(input.queryInput.maxItems)
-  const scope = normalizeQueryScope(input.queryInput.scope)
-  const caveats: MarketIntelligenceQueryCaveat[] = [...timeWindow.caveats, ...scope.caveats]
-  if (maxItemsResult.truncated) {
-    caveats.push(MARKET_INTELLIGENCE_QUERY_CAVEATS.maxItemsTruncated)
-  }
-
-  const asOf = timeWindow.asOf
-  const items = input.pipeline
-    .listItems()
-    .filter((item) => isVisibleAsOf(VISIBLE_AT.item(item), asOf))
-  const impacts = input.pipeline
-    .listImpacts()
-    .filter((impact) => isVisibleAsOf(VISIBLE_AT.impact(impact), asOf))
-  const aggregates = input.pipeline
-    .listSentimentAggregates()
-    .filter((aggregate) => isVisibleAsOf(VISIBLE_AT.sentimentAggregate(aggregate), asOf))
-
-  const includedSourceIds = new Set(items.map((item) => item.sourceId))
-  const sourceCoverage = buildSourceCoverageAsOf({
-    definitions: input.listSourceDefinitions(),
-    runtimeStates: input.pipeline.listRuntimeStatesAsOf(asOf),
-    items,
-    asOf,
-    includedSourceIds
-  }, sourceCoveragePolicy)
-
-  if (sourceCoverage.every((entry) => entry.productionState !== 'fresh' && !entry.includedInResult)) {
-    caveats.push(MARKET_INTELLIGENCE_QUERY_CAVEATS.insufficientSourceCoverage)
-  }
-
-  const data = input.buildData({
-    items,
-    impacts,
-    aggregates,
-    scope,
-    filters: input.queryInput.filters,
-    timeWindow,
-    maxItems: maxItemsResult.value,
-    asOf,
-    caveats,
-    sourceCoverage
-  })
-
-  const evidenceRefs = collectEvidenceRefs(data)
-  const confidence = computeConfidence(sourceCoverage, caveats)
-
-  return buildEnvelope({
-    queryType: input.queryType,
-    asOf,
-    scope: input.queryInput.scope ?? {},
-    timeWindow: {
-      from: timeWindow.from,
-      to: timeWindow.to,
-      lookbackWindowMs: timeWindow.lookbackWindowMs
-    },
-    confidence,
-    caveats: [...new Set(caveats)] as MarketIntelligenceQueryCaveat[],
-    sourceCoverage,
-    evidenceRefs,
-    data
-  })
-}
-
-function buildEnvelope<TData>(input: {
-  queryType: MarketIntelligenceQueryType
-  asOf: string
-  scope: MarketIntelligenceQueryScope
-  timeWindow: MarketIntelligenceQueryResult<TData>['timeWindow']
-  confidence: number
-  caveats: MarketIntelligenceQueryCaveat[]
-  sourceCoverage: ReturnType<typeof buildSourceCoverageAsOf>
-  evidenceRefs: AgentSafeEvidenceRef[]
-  data: TData
-}): MarketIntelligenceQueryResult<TData> {
-  const queryId = randomUUID()
-  const servedAt = new Date().toISOString()
-  const hashInput = {
-    schemaVersion: MARKET_INTELLIGENCE_QUERY_SCHEMA_VERSION,
-    queryType: input.queryType,
-    asOf: input.asOf,
-    scope: input.scope,
-    timeWindow: input.timeWindow,
-    confidence: input.confidence,
-    caveats: input.caveats,
-    sourceCoverage: input.sourceCoverage,
-    evidenceRefs: input.evidenceRefs,
-    data: input.data
-  }
-
-  return {
-    schemaVersion: MARKET_INTELLIGENCE_QUERY_SCHEMA_VERSION,
-    queryId,
-    queryType: input.queryType,
-    asOf: input.asOf,
-    servedAt,
-    resultHash: buildQueryResultHash(hashInput),
-    scope: input.scope,
-    timeWindow: input.timeWindow,
-    confidence: input.confidence,
-    caveats: input.caveats,
-    sourceCoverage: input.sourceCoverage,
-    evidenceRefs: input.evidenceRefs,
-    data: input.data
-  }
-}
-
-
-
-function collectEvidenceRefs(data: unknown): AgentSafeEvidenceRef[] {
-  const refs: AgentSafeEvidenceRef[] = []
-  if (!data || typeof data !== 'object') return refs
-
-  const record = data as Record<string, unknown>
-  if (Array.isArray(record.events)) {
-    for (const event of record.events) {
-      if (event && typeof event === 'object' && Array.isArray((event as { evidenceRefs?: unknown }).evidenceRefs)) {
-        refs.push(...((event as { evidenceRefs: AgentSafeEvidenceRef[] }).evidenceRefs ?? []))
-      }
-    }
-  }
-  if (Array.isArray(record.impacts)) {
-    for (const impact of record.impacts) {
-      if (impact && typeof impact === 'object' && Array.isArray((impact as { evidenceRefs?: unknown }).evidenceRefs)) {
-        refs.push(...((impact as { evidenceRefs: AgentSafeEvidenceRef[] }).evidenceRefs ?? []))
-      }
-    }
-  }
-  if (record.evidenceRef && typeof record.evidenceRef === 'object') {
-    refs.push(record.evidenceRef as AgentSafeEvidenceRef)
-  }
-
-  const deduped = new Map<string, AgentSafeEvidenceRef>()
-  for (const ref of refs) {
-    deduped.set(ref.evidenceRefId, ref)
-  }
-  return [...deduped.values()]
-}
-
-function computeConfidence(
-  sourceCoverage: ReturnType<typeof buildSourceCoverageAsOf>,
-  caveats: MarketIntelligenceQueryCaveat[]
-): number {
-  if (caveats.includes(MARKET_INTELLIGENCE_QUERY_CAVEATS.sentimentNotComputedAsOf)) return 0
-  if (caveats.includes(MARKET_INTELLIGENCE_QUERY_CAVEATS.insufficientSourceCoverage)) return 0.2
-  const included = sourceCoverage.filter((entry) => entry.includedInResult)
-  if (included.length === 0) return 0.3
-  const average = included.reduce((sum, entry) => sum + entry.confidence, 0) / included.length
-  return Number(average.toFixed(2))
-}
-
-function resolveEvidenceTarget(
-  pipeline: IntelligencePipeline,
-  queryInput: EvidenceExcerptQueryInput,
-  items: IntelligenceItem[],
-  asOf: string
-): { item?: IntelligenceItem; rawRecord?: ReturnType<IntelligencePipeline['listRawRecordSummaries']>[number] } {
-  if (queryInput.itemId) {
-    return { item: items.find((entry) => entry.itemId === queryInput.itemId) }
-  }
-
-  if (queryInput.evidenceRefId) {
-    const item = items.find((entry) => entry.itemId === queryInput.evidenceRefId)
-    if (item) return { item }
-    const rawRecord = pipeline
-      .listRawRecordSummaries()
-      .find(
-        (entry) =>
-          entry.rawRecordId === queryInput.evidenceRefId && isVisibleAsOf(VISIBLE_AT.rawRecord(entry), asOf)
-      )
-    if (rawRecord) return { rawRecord }
-  }
-
-  if (queryInput.impactId) {
-    const impact = pipeline
-      .listImpacts()
-      .find((entry) => entry.impactId === queryInput.impactId && isVisibleAsOf(VISIBLE_AT.impact(entry), asOf))
-    if (impact) {
-      return { item: items.find((entry) => entry.itemId === impact.itemId) }
-    }
-  }
-
-  if (queryInput.clusterId) {
-    const cluster = pipeline
-      .listClusters()
-      .find(
-        (entry) =>
-          entry.clusterId === queryInput.clusterId && isVisibleAsOf(entry.lastDetectedAt, asOf)
-      )
-    const item =
-      (cluster ? items.find((entry) => entry.itemId === cluster.primaryItemId) : undefined) ??
-      items.find((entry) => entry.clusterId === queryInput.clusterId)
-    if (item) return { item }
-  }
-
-  return {}
 }
