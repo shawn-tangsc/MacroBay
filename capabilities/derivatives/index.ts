@@ -74,13 +74,13 @@ export { positioningNarrativeSectionLabels, positioningProfile } from './analysi
 export { derivativesAnalysisHookContributions } from './analysis/hooks'
 export {
   buildPositioningSnapshot,
-  configureDerivativesRuntime,
   derivativesRuntimeConfigured,
   positioningSnapshotDomains,
   positioningSnapshotReadCapabilities,
   type DerivativesReadPorts,
   type DerivativesRuntimePorts
 } from './analysis/positioningSnapshot'
+export { configureDerivativesRuntime } from './entry/configureDerivativesRuntime'
 export {
   buildPositioningPrompt,
   matchPositioningTrigger,

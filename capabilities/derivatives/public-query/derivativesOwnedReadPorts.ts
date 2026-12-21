@@ -1,0 +1,178 @@
+import { join } from 'node:path'
+
+import type { DataSourcesReadPorts } from '@capabilities/data-sources'
+import { zeroXRouterSourcePolicy } from '@capabilities/data-sources/browser'
+import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
+
+import { createCockpitExtrasQuery } from '../cockpit/cockpitExtrasRuntime'
+import type { CockpitRemoteRequest } from '../cockpit/cockpitRemote'
+import { createCockpitRuntime } from '../cockpit/cockpitRuntime'
+import { createBinanceLongShortRatioRead } from '../futures-crowding/binanceLongShortRatio'
+import { createFuturesCrowdingRead } from '../futures-crowding/futuresCrowdingRead'
+import { createFuturesCrowdingReader } from '../futures-crowding/futuresCrowdingReader'
+import { createFuturesCrowdingSnapshotQuery } from '../futures-crowding/futuresCrowdingSnapshotQuery'
+import { createFundingRateHistorySqliteStore, fundingRateHistoryStoragePolicy } from '../store/fundingRateHistoryStore'
+import { createFuturesCrowdingSqliteStore, futuresCrowdingStoragePolicy } from '../store/futuresCrowdingStore'
+import { createPerpetualPositioningSqliteStore, perpetualPositioningStoragePolicy } from '../store/perpetualPositioningStore'
+import type { DerivativesReadPortInput } from './derivativesReadPorts'
+
+/**
+ * derivatives 自建读口（§4.1.19 ① / §4.1.20.6）：平台统一端口下由本能力自己按 `ports.dataDir`
+ * 打开存储、按 `ports.platformFetch` 建请求、按 `ports.readPorts` 取跨能力读数，不再由产品把
+ * 现成实现传进 `configureDerivativesReadPorts`。
+ *
+ * 跨能力只走 `ports.readPorts`（不 import 别的能力包）：
+ * - `data-sources`：0xRouter 源档案与凭据（`crossAssetProfiles` / `sourceCredentials`）；
+ * - `sentiment`：恐惧贪婪日频快照（`queryFearGreedSnapshot`），喂驾驶舱情绪段。
+ *
+ * 失败语义与产品旧实现逐项一致：
+ * - 0xRouter 没配凭据 / 传输失败都归到「读不到」（原因码由包内读口分类）；
+ * - 存储打不开：合约拥挤度库按可选能力降级（记日志、退回现取），其余库直接打开；
+ * - 未绑定的可选读口不在结果里，`createDerivativesQueryReadServices` 回显式 unavailable。
+ */
+export type DerivativesOwnedReadPortPorts = Pick<CapabilityRuntimePorts, 'dataDir' | 'platformFetch' | 'readPorts'>
+  & Readonly<{ log?: CapabilityRuntimePorts['log'] }>
+
+type SentimentReadPortShape = Readonly<{
+  queryFearGreedSnapshot?: (input: Readonly<{ asOf: string }>) => Promise<
+    | Readonly<{ state: 'available'; score: number; observedAt: string }>
+    | Readonly<{ state: 'empty' }>
+    | Readonly<{ state: 'unavailable'; failureCode?: string }>
+  >
+}>
+
+function openFuturesCrowdingStore(
+  dataDir: string,
+  log: CapabilityRuntimePorts['log']
+): ReturnType<typeof createFuturesCrowdingSqliteStore> | undefined {
+  try {
+    const store = createFuturesCrowdingSqliteStore(join(dataDir, futuresCrowdingStoragePolicy.databaseFileName))
+    const pruned = store.prune(Date.now() - futuresCrowdingStoragePolicy.retentionDays * 24 * 60 * 60 * 1_000)
+    if (pruned.ratioRows > 0 || pruned.snapshotBuckets > 0) log?.('info', 'MI_FUTURES_CROWDING_PRUNED', pruned)
+    return store
+  } catch (error) {
+    log?.('warn', 'MI_FUTURES_CROWDING_STORE_UNAVAILABLE', { reason: String(error).slice(0, 200) })
+    return undefined
+  }
+}
+
+export function createDerivativesOwnedReadPorts(ports: DerivativesOwnedReadPortPorts): DerivativesReadPortInput {
+  const log = ports.log
+
+  const dataSources = (): Partial<DataSourcesReadPorts> | undefined => {
+    try {
+      const port = ports.readPorts.get<DataSourcesReadPorts>('data-sources')
+      if (port === undefined) return undefined
+      // 未配置的 data-sources 读口在 getter 上抛具名错；这里按「没有凭据」处理。
+      const crossAssetProfiles = port.crossAssetProfiles
+      const sourceCredentials = port.sourceCredentials
+      return { crossAssetProfiles, sourceCredentials }
+    } catch {
+      return undefined
+    }
+  }
+
+  const zeroXRouterApiKey = async (): Promise<string> => {
+    try {
+      const port = dataSources()
+      if (port?.crossAssetProfiles === undefined || port.sourceCredentials === undefined) return ''
+      const profile = await port.crossAssetProfiles.resolveProfile(zeroXRouterSourcePolicy.sourceId)
+      const credential = profile.credentialRef === undefined
+        ? null
+        : await port.sourceCredentials.getByRef(profile.credentialRef)
+      return credential?.apiKey ?? ''
+    } catch {
+      return ''
+    }
+  }
+
+  const request: CockpitRemoteRequest = async ({ url, apiKey, maximumBodyBytes }) => {
+    if (apiKey === '') return { ok: false, reason: 'credential-not-configured' }
+    try {
+      const response = await ports.platformFetch(url, { headers: { 'X-My-Token': apiKey, accept: 'application/json' } })
+      if (!response.ok) return { ok: false, reason: `http-${response.status}` }
+      const body = await response.text()
+      // 足迹图一次约 1.78MB、鲸鱼快照约 521KB：默认给 4MB 上限，超了按读不到处理。
+      if (body.length > (maximumBodyBytes ?? 4 * 1024 * 1024)) return { ok: false, reason: 'response-too-large' }
+      return { ok: true, body }
+    } catch {
+      return { ok: false, reason: 'request-failed' }
+    }
+  }
+
+  const binanceRatioRead = createBinanceLongShortRatioRead({
+    request: async ({ url }) => {
+      try {
+        const response = await ports.platformFetch(url, { headers: { accept: 'application/json' } })
+        if (!response.ok) return { ok: false, reason: `http-${response.status}` }
+        return { ok: true, body: await response.text() }
+      } catch {
+        return { ok: false, reason: 'request-failed' }
+      }
+    }
+  })
+
+  const futuresCrowdingRead = createFuturesCrowdingRead({
+    getApiKey: zeroXRouterApiKey,
+    request,
+    ...(log === undefined ? {} : {
+      log: (entry) => log('warn', entry.marker, {
+        endpoint: entry.endpoint,
+        reasonCode: entry.reasonCode,
+        ...(entry.detail === undefined ? {} : { detail: entry.detail })
+      })
+    })
+  })
+
+  const futuresCrowdingStore = openFuturesCrowdingStore(ports.dataDir, log)
+  const futuresCrowdingReader = futuresCrowdingStore === undefined
+    ? undefined
+    : createFuturesCrowdingReader({
+        read: futuresCrowdingRead,
+        store: futuresCrowdingStore,
+        ratioPrimary: (input) => binanceRatioRead.ratios(input)
+      })
+  const futuresCrowding = futuresCrowdingReader ?? futuresCrowdingRead
+
+  const fundingRateHistoryStore = createFundingRateHistorySqliteStore(
+    join(ports.dataDir, fundingRateHistoryStoragePolicy.fileName)
+  )
+  const perpetualPositioningStore = createPerpetualPositioningSqliteStore(
+    join(ports.dataDir, perpetualPositioningStoragePolicy.fileName)
+  )
+
+  const cockpitRuntime = createCockpitRuntime({
+    dataDir: ports.dataDir,
+    apiKey: zeroXRouterApiKey,
+    request,
+    positioning: perpetualPositioningStore,
+    ...(futuresCrowdingStore === undefined ? {} : { ratioStore: futuresCrowdingStore }),
+    fundingStore: fundingRateHistoryStore,
+    sentiment: async ({ asOf }) => {
+      const sentiment = ports.readPorts.get<SentimentReadPortShape>('sentiment')
+      if (sentiment?.queryFearGreedSnapshot === undefined) return undefined
+      try {
+        const read = await sentiment.queryFearGreedSnapshot({ asOf })
+        return read.state === 'available' ? { score: read.score, asOf: read.observedAt } : undefined
+      } catch {
+        return undefined
+      }
+    },
+    ...(log === undefined ? {} : { log })
+  })
+
+  const cockpitExtrasQuery = createCockpitExtrasQuery(cockpitRuntime.store)
+  const futuresCrowdingSnapshot = createFuturesCrowdingSnapshotQuery(futuresCrowdingStore)
+
+  return {
+    fundingRateHistoryStore,
+    perpetualPositioningStore,
+    hasFuturesCrowding: () => true,
+    ...(futuresCrowdingSnapshot === undefined ? {} : { queryFuturesCrowdingSnapshot: futuresCrowdingSnapshot }),
+    ...(cockpitRuntime.read === undefined ? {} : { queryCockpitReadings: cockpitRuntime.read }),
+    ...(cockpitExtrasQuery === undefined ? {} : { queryCockpitExtras: cockpitExtrasQuery }),
+    queryLongShortRatio: (input) => futuresCrowding.ratios(input),
+    queryLiquidationMapReference: (input) => futuresCrowding.liquidationMap(input),
+    queryFootprintDensity: (input) => futuresCrowding.footprint(input)
+  }
+}

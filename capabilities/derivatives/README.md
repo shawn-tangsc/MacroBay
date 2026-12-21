@@ -27,7 +27,8 @@
   - 平台：jobs 运行时、存储底座、模型调用、通知、留痕机制、平台设置；共享 7 文件由殿开发统一写；
   - 其他能力：不 import `sentiment`（双向 0 import）；`fearGreedSnapshotPolicy` 在包内 0 命中，情绪档位只经
     `contracts/sentimentBucketPort.ts` 注入；
-  - 本包**没有** `jobs/`、`health/`、`entry/` 目录：采集作业的注册与运行仍由产品
+  - 本包有 `entry/`（`configureDerivativesRuntime.ts`：生产装配入口，统一端口下按 `ports.dataDir` 自建读口）；
+    **没有** `jobs/`、`health/` 目录：采集作业的注册与运行仍由产品
     `registerIntelligenceJobs.ts` / `service/bootstrap.ts` 接线，源级健康在 data-sources；
     `manifest.jobs` 已声明合约拥挤度三条采集作业 id，`manifest.entrypoints` 已声明两个工具入口与八条公开读口
     （读口 id 对齐 `contracts/publicQueryMethods.ts` 的按需读方法，实现经本包 `index.ts` 导出）。
@@ -71,7 +72,9 @@
   （`registerDerivativesQueryIpc` 组合 7 条通道，含 `fundingQueryIpc.ts` 的资金费率/持仓历史 handler）；
   `contracts/fundingDomainQueryService.ts` 的最小结构接口；`public-query/derivativesReadPorts.ts` 的
   `derivativesReadPorts` / `configureDerivativesReadPorts` / `derivativesReadPortsConfigured`（manifest
-  `readPorts` 的导出对象）；`signals/` 的两条通知出站；
+  `readPorts` 的导出对象）与 `public-query/derivativesOwnedReadPorts.ts`（按统一端口自建读口：存储按
+  `ports.dataDir`、传输按 `ports.platformFetch`、跨能力走 `ports.readPorts`）；`entry/configureDerivativesRuntime.ts`
+  是生产装配入口（先调 `analysis/positioningSnapshot.ts` 的运行时核心，再绑定自建读口，渲染层闭包不经它）；`signals/` 的两条通知出站；
   `analysis/hooks.ts` 的分析钩子贡献；`analysis/positioningSnapshot.ts` 的 `buildPositioningSnapshot` /
   `configureDerivativesRuntime` 与运行时类型；manifest 与戌狗声明。
 - `browser.ts` —— 浏览器安全入口，暴露纯契约与 `analysis/positioningProfile`（见上表）。
@@ -221,7 +224,14 @@
 注册接线：统一端口带 `productId`/`ipc` 时，`configureDerivativesRuntime` 已自注册全部 7 条通道；
 产品 `ipc/registerIntelligencePublicQueryIpc.ts` 里的 derivatives 段（funding/OI handler、cockpit/crowding 调用）
 与 `service/bootstrap.ts:461` 的壳由 殿开发 在同批删除，避免重复注册（`productIpcRegistry.register` 重名会抛错）。
-产品侧 stores/读口到 `configureDerivativesReadPorts` 的接线位置（当前 HEAD）：`products/market-intelligence/service/intelligence/intelligenceModuleMarketData.ts:98`（`fundingRateHistoryStore`）、`:108`（`perpetualPositioningStore`）；`products/market-intelligence/service/intelligence/intelligenceModuleRuntimes.ts:299`（`queryFuturesCrowdingSnapshot`）、`:341-351`（`publicQueryService` 的 funding/OI、`cockpitRuntime.read`、`cockpitExtrasQuery`、`futuresCrowding` 读口）；建议在 `:352` 后一次性绑定 `configureDerivativesReadPorts`。产品壳待删：`ipc/registerIntelligencePublicQueryIpc.ts:8-12`（derivatives 导入）、`:123-146`（funding/OI/cockpit/crowding 注册段）与 `service/bootstrap.ts:461`；同批切到平台统一装配时避免与 configure 自注册重名。
+统一端口路径下，`entry/configureDerivativesRuntime.ts` 已按 `ports.dataDir` / `ports.platformFetch` / `ports.readPorts`
+自建合约拥挤度三项、驾驶舱读数与抽屉三块、合约拥挤度快照读口并绑定到 `configureDerivativesReadPorts`；产品侧
+显式传读口的 `products/market-intelligence/service/intelligence/intelligenceModuleRuntimes.ts:361-372`
+（`configureDerivativesReadPorts({...})` 调用）与 `products/market-intelligence/public-query/publicQueryService.ts` 里的
+`queryLongShortRatio` / `queryLiquidationMapReference` / `queryFootprintDensity` / `queryCockpitReadings` /
+`queryCockpitExtras` / `hasFuturesCrowding` / `queryFuturesCrowdingSnapshot`（成员声明 :88-104、输入 :213-217、构造 :272-290）
+待 AI 助手/产品线随 `publicQueryService.ts` 清理删除；删后统一路径即由本包自建读口供 IPC 与 `readPorts.funding` 使用。
+产品壳待删：`ipc/registerIntelligencePublicQueryIpc.ts:8-12`（derivatives 导入）、`:123-146`（funding/OI/cockpit/crowding 注册段）与 `service/bootstrap.ts:461`；同批切到平台统一装配时避免与 configure 自注册重名。
 
 ### `sources/` —— G11-4 源项解析器与夹具
 
@@ -342,7 +352,11 @@
 
 ### `jobs/` / `health/` / `entry/`
 
-- 都没有建：定时采集与运行注册仍由产品 `sourceCollectionStreamLine.ts` / `service/bootstrap.ts` 接线；源级健康/连接测试/运行记录在
+- `entry/configureDerivativesRuntime.ts`：manifest `runtime.configure` 的生产装配入口（`index.ts` 转出）：统一
+  `CapabilityRuntimePorts` 时调用 `analysis/positioningSnapshot.ts` 的运行时核心，并在带 `dataDir` / `platformFetch`
+  时用 `public-query/derivativesOwnedReadPorts.ts` 自建本能力读口后绑定；单独成文件是为了不让渲染层闭包（经
+  `analysis/hooks.ts` -> `positioningSnapshot.ts`）碰到 node 模块。
+- `jobs/`、`health/` 仍未建：定时采集与运行注册仍由产品 `sourceCollectionStreamLine.ts` / `service/bootstrap.ts` 接线；源级健康/连接测试/运行记录在
   `capabilities/data-sources/`，本包不造第二套；`manifest.jobs` 已声明合约拥挤度三条采集作业 id，
   `manifest.entrypoints` 已声明工具入口与公开读口（见「入口与声明」），现有 IPC 方法仍由产品注册表按方法 id 路由。
 
@@ -352,7 +366,7 @@
 |---|---|---|---|
 | `SentimentBucketPolicy`（`registerSentimentBucketPolicy` / `sentimentBucketPolicy`，形状在 `contracts/sentimentBucketPort.ts`） | 恐惧贪婪五档边界（`sentiment` 那只刻度归情绪能力）；驾驶舱只做分数→档位映射 | **必需端口**：抛 `sentiment-bucket-policy-unregistered` | **永久**（绑定来源：产品 `application/dataSourcePortBindings.ts` 暂以 `fearGreedSnapshotPolicy` 同值注入；`sentiment` 建包后改由它提供，derivatives 不 import sentiment） |
 | `openSourcesSettings`（导航注入：`PositioningPanel` 的 `onOpenSources`、`CockpitDrawer` 的 `openSourcesSettings`） | 打开产品现有数据源抽屉；包内只调 prop，不认识 `menuId` / `productId` | 未绑时该入口不渲染（不是灰按钮） | **永久**（产品挂载位负责接） |
-| `configureDerivativesReadPorts({ fundingRateHistoryStore, perpetualPositioningStore, hasFuturesCrowding, queryFuturesCrowdingSnapshot, queryCockpitReadings, queryCockpitExtras, queryLongShortRatio, queryLiquidationMapReference, queryFootprintDensity })`（`public-query/derivativesReadPorts.ts`） | 给 manifest `readPorts` 的 `derivativesReadPorts.funding` 与 IPC handler 绑定本包存储/读口；未绑定的项回显式 `unavailable`，不伪造空读数 | 未配置时 funding/OI/拥挤度/cockpit handler 全回显式 `unavailable`，`hasFuturesCrowding()` 为 false | 产品侧把 stores/读口传进来的接线行归产品线/殿开发落（行号见下）；生成物 `capabilityReadPorts.ts`/`capabilityAssembly.ts`/`capabilityRegistry.ts` 由殿开发重生成后收进 |
+| `configureDerivativesReadPorts({ fundingRateHistoryStore, perpetualPositioningStore, hasFuturesCrowding, queryFuturesCrowdingSnapshot, queryCockpitReadings, queryCockpitExtras, queryLongShortRatio, queryLiquidationMapReference, queryFootprintDensity })`（`public-query/derivativesReadPorts.ts`） | 给 manifest `readPorts` 的 `derivativesReadPorts.funding` 与 IPC handler 绑定本包存储/读口；统一端口下由 `entry/configureDerivativesRuntime.ts` 调 `createDerivativesOwnedReadPorts` 自建并绑定（产品不再传实现）；未绑定的项回显式 `unavailable`，不伪造空读数 | 未配置时 funding/OI/拥挤度/cockpit handler 全回显式 `unavailable`，`hasFuturesCrowding()` 为 false | 永久机制；产品侧 `intelligenceModuleRuntimes.ts:361-372` 的显式调用与 `publicQueryService.ts` 对应成员随公共读口清理删除（见上） |
 
 包内对 data-sources 只有只读复用（`@capabilities/data-sources/ui` 的通用行控件），不反向修改，也不被 data-sources import。
 
