@@ -7,7 +7,7 @@ import {
   type MarketIntelligenceQueryCaveat,
   type SourceCoverageAsOf
 } from '@capabilities/intelligence/browser'
-import { compareIsoTime, isVisibleAsOf, VISIBLE_AT } from './asOfVisibility'
+import { compareIsoTime, isVisibleAsOf, VISIBLE_AT } from '@capabilities/intelligence'
 import { DEFAULT_SOURCE_FRESHNESS_MS, isSourceStaleAsOf } from '@capabilities/macro-research'
 import { isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 

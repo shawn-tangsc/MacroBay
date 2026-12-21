@@ -7,7 +7,7 @@ import {
   MARKET_INTELLIGENCE_QUERY_CAVEATS,
   type MarketIntelligenceQueryCaveat,
   type MarketIntelligenceTimeBoundQueryInput
-} from '@capabilities/intelligence/browser'
+} from '../browser'
 import {
   normalizeTimeWindow as normalizeSharedTimeWindow,
   type NormalizedTimeWindow as SharedNormalizedTimeWindow,

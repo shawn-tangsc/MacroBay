@@ -15,16 +15,15 @@ import {
   normalizeMaxItems,
   normalizeTimeWindow,
   VISIBLE_AT
-} from './asOfVisibility'
+} from '@capabilities/intelligence'
 import { crossAssetNotWired, crossAssetRejected, crossAssetThrew, readCrossAssetFailure, recordCrossAssetFailure } from '@capabilities/market-watch'
 import { parseCrossAssetSnapshot, type CrossAssetRange, type CrossAssetSnapshot } from '@capabilities/market-watch/browser'
-import { buildEvidenceRef } from './evidenceSnapshotBuilder'
-import { buildEvidenceExcerpt } from './evidenceSnapshotBuilder'
+import { buildEvidenceRef, buildEvidenceExcerpt } from '@capabilities/intelligence'
 import {
   aggregateMatchesQueryFilters,
   impactMatchesQueryFilters,
   itemMatchesImpactFilters
-} from './queryFilters'
+} from '@capabilities/intelligence'
 import {
   MARKET_INTELLIGENCE_QUERY_CAVEATS,
   MARKET_INTELLIGENCE_QUERY_SCHEMA_VERSION,
@@ -60,7 +59,7 @@ import {
   buildImpactTimelineData,
   parseIdList,
   parseJsonRecord
-} from './publicQueryDataBuilders'
+} from '@capabilities/intelligence'
 import { queryFearGreedSnapshot, querySentimentOptionsCard } from '@capabilities/sentiment'
 import type { DvolIndex, DvolReadResult } from '@capabilities/sentiment/browser'
 import { queryFundingRateHistoryAsync, queryOpenInterestHistoryAsync } from '@capabilities/derivatives'
@@ -80,8 +79,8 @@ type ModuleSignalProducer = SharedModuleSignalProducer<ModuleSignalModuleId>
 import type { NewsSentimentView } from '@capabilities/intelligence'
 import type { NewsSentimentQuery } from '@capabilities/intelligence'
 import type { FundingRateHistoryStore, PerpetualPositioningStore } from '@capabilities/derivatives'
-import { impactMatchesScope, itemMatchesScope, normalizeQueryScope, type ResolvedQueryScope } from './queryScopeResolver'
-import { buildQueryResultHash } from './resultHash'
+import { impactMatchesScope, itemMatchesScope, normalizeQueryScope, type ResolvedQueryScope } from '@capabilities/intelligence'
+import { buildQueryResultHash } from '@capabilities/intelligence'
 import { buildSourceCoverageAsOf, summarizeSourceCoverage } from './sourceCoverageAsOf'
 import type { createCapitalConditionsSnapshotQueryService } from '@capabilities/funds-ledger'
 import type { MacroEconomicCalendarMonthResult } from '@capabilities/event-watch'
@@ -96,7 +95,7 @@ import type { MacroMarketSnapshot } from '@capabilities/market-watch'
 import type { MacroRatesSnapshot } from '@capabilities/macro-research'
 import type { MarketCalendarPage } from '@capabilities/event-watch/browser'
 import type { MarketCalendarFreshness } from '@capabilities/event-watch/browser'
-import { createMarketCalendarReadSurface, type MarketCalendarBinding } from './marketCalendarReadSurface'
+import { createMarketCalendarReadSurface, type MarketCalendarBinding } from '@capabilities/event-watch'
 import type { UsEquityTradingDayClosures } from '@capabilities/event-watch/browser'
 import type { PolicyPathContextRead } from '@capabilities/macro-research'
 

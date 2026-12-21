@@ -1,6 +1,6 @@
 import { canonicalJsonHash } from '@platform/ai/product-tools/productAgentToolHash'
 
-import type { MarketIntelligenceQueryResult } from '@capabilities/intelligence/browser'
+import type { MarketIntelligenceQueryResult } from '../browser'
 
 export type QueryResultHashInput = Omit<MarketIntelligenceQueryResult<unknown>, 'resultHash' | 'servedAt' | 'queryId'>
 

@@ -1,7 +1,6 @@
-import type { IntelligencePipeline } from '../application/intelligencePipeline'
-import type { IntelligenceImpact } from '@capabilities/intelligence'
-import type { IntelligenceItem } from '@capabilities/intelligence'
-import type { IntelligenceSentimentAggregate } from '@capabilities/intelligence'
+import type { IntelligenceImpact } from '../schema/intelligenceImpact'
+import type { IntelligenceItem } from '../schema/intelligenceItem'
+import type { IntelligenceSentimentAggregate } from '../schema/intelligenceSentiment'
 import { compareIsoTime, isVisibleAsOf, isWithinEventTimeWindow, normalizeTimeWindow, VISIBLE_AT } from './asOfVisibility'
 import { buildEvidenceRef } from './evidenceSnapshotBuilder'
 import {
@@ -19,8 +18,13 @@ import {
   type RelatedEventsData,
   type SentimentSeriesData,
   type SentimentSnapshotData
-} from '@capabilities/intelligence/browser'
+} from '../browser'
 import { impactMatchesScope, itemMatchesScope, type ResolvedQueryScope } from './queryScopeResolver'
+
+/** 构建四个查询数据形状只需要读条目；不让能力包反向依赖产品 pipeline。 */
+type IntelligencePipeline = Readonly<{
+  listItems(): readonly IntelligenceItem[]
+}>
 
 /**
  * The four query data shapes, built from pipeline rows.

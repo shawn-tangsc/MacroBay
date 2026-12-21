@@ -9,7 +9,7 @@ import {
   MARKET_INTELLIGENCE_QUERY_SCHEMA_VERSION,
   type AgentSafeEvidenceRef,
   type EvidenceExcerptResult
-} from '@capabilities/intelligence/browser'
+} from '../browser'
 import {
   buildEvidenceExcerpt as buildSharedEvidenceExcerpt,
   buildEvidenceRef as buildSharedEvidenceRef,

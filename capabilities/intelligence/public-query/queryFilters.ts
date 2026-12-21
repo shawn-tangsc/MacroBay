@@ -1,7 +1,7 @@
-import type { IntelligenceImpact } from '@capabilities/intelligence'
-import type { IntelligenceItem } from '@capabilities/intelligence'
-import type { IntelligenceSentimentAggregate } from '@capabilities/intelligence'
-import type { MarketIntelligenceQueryFilters } from '@capabilities/intelligence/browser'
+import type { IntelligenceImpact } from '../schema/intelligenceImpact'
+import type { IntelligenceItem } from '../schema/intelligenceItem'
+import type { IntelligenceSentimentAggregate } from '../schema/intelligenceSentiment'
+import type { MarketIntelligenceQueryFilters } from '../browser'
 
 function hasFilters(filters?: MarketIntelligenceQueryFilters): filters is MarketIntelligenceQueryFilters {
   if (!filters) return false
