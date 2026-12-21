@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { configureMarketWatchRuntime, buildMarketStateSnapshot } from '@capabilities/market-watch'
+import { configureMarketWatchAnalysisPorts, configureMarketWatchRuntime, buildMarketStateSnapshot } from '@capabilities/market-watch'
 import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
 import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
 
@@ -32,7 +32,7 @@ afterEach(() => configureMarketWatchRuntime(undefined))
 
 describe('market-state snapshot golden (same run vs product context)', () => {
   it('matches the product snapshot facts, evidence refs and missing domains for the same read fixture', async () => {
-    configureMarketWatchRuntime({
+    configureMarketWatchAnalysisPorts({
       now: () => AS_OF,
       idFactory: () => 'mi-es-golden-1',
       schemaVersion: 3,

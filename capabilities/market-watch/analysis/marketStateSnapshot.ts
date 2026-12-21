@@ -1,8 +1,10 @@
 import type { AnalysisRunContext } from '@platform/ai/analysis-run/contracts/hooks'
 import type { AgentEvidenceRef, EvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analysisEvidence'
+import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 import { prepareSnapshot } from '@platform/ai/analysis-run/run/snapshotPreparation'
 import { fact, mergeDomainObservation, observation, type AnalysisDomain, type MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 import {
+  MARKET_ANALYSIS_CONTRACT_POLICY,
   MARKET_ANALYSIS_CONTEXT_CAVEATS,
   type AgentFact
 } from '@capabilities/briefing/browser'
@@ -54,7 +56,8 @@ export type MarketStateReadPorts = Readonly<{
   dashboardFeedStatus?: Pick<DashboardFeedStatusQuery, 'status'>
 }>
 
-export type MarketStateRuntimePorts = Readonly<{
+/** 过渡期产品装配注入面（旧读取接线）；统一装配切走后删除。 */
+export type MarketStateAnalysisPorts = Readonly<{
   now: () => string
   idFactory: () => string
   schemaVersion: EvidenceSnapshot['schemaVersion']
@@ -62,20 +65,74 @@ export type MarketStateRuntimePorts = Readonly<{
   reads: MarketStateReadPorts
 }>
 
-let configuredRuntime: MarketStateRuntimePorts | undefined
+const MARKET_WATCH_ANALYSIS_POLICY_VERSION = 'cryptoMarketAnalysisTriggerPolicy.v1'
 
-/** 产品/平台装配在启动时调用一次；传 `undefined` 只供用例清理。 */
-export function configureMarketWatchRuntime(ports: MarketStateRuntimePorts | undefined): void {
+/** 从统一端口里取 event-watch 的日历读口（§4.1.20.2：跨能力只走 readPorts）。 */
+export type EventWatchCalendarReadPort = Readonly<{
+  queryMarketCalendarMonth: (input: unknown) => MarketCalendarPage
+}>
+
+/** 平台统一 `CapabilityRuntimePorts` 的窄口（本能力实际用到的字段）。 */
+export type MarketStatePlatformPorts = Readonly<{
+  now: CapabilityRuntimePorts['now']
+  readPorts?: CapabilityRuntimePorts['readPorts']
+  analysisRepository?: CapabilityRuntimePorts['analysisRepository']
+  log?: CapabilityRuntimePorts['log']
+}>
+
+let configuredRuntime: MarketStateAnalysisPorts | undefined
+let configuredPlatformRuntime: MarketStateAnalysisPorts | undefined
+
+function calendarReadOf(ports: MarketStatePlatformPorts): MarketStateReadPorts['queryMarketCalendarMonth'] {
+  const eventWatch = ports.readPorts?.get<EventWatchCalendarReadPort>('event-watch')
+  if (typeof eventWatch?.queryMarketCalendarMonth === 'function') {
+    return input => eventWatch.queryMarketCalendarMonth(input)
+  }
+  return () => ({ state: 'unavailable', failureCode: 'query-unavailable' } as MarketCalendarPage)
+}
+
+/**
+ * 平台自动装配按统一 `CapabilityRuntimePorts` 的窄口调用（§4.1.20.6）。
+ *
+ * 读别的能力只走 `ports.readPorts.get(...)`；平台字段走 `ports.*`。本能力自己的跨资产 / 宏观
+ * 市场 / 背离读口尚未并入 configure（缺的端口见 README「统一端口缺字段」），这里先 fail-closed。
+ */
+export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | undefined): void {
+  if (ports === undefined) {
+    configuredPlatformRuntime = undefined
+    configuredRuntime = undefined
+    return
+  }
+  configuredPlatformRuntime = {
+    now: ports.now,
+    // CapabilityRuntimePorts 目前没有 newId/idFactory；先由能力自生，等平台端口补 newId 后改取。
+    idFactory: () => `mi-es-${globalThis.crypto.randomUUID()}`,
+    schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
+    policyVersion: MARKET_WATCH_ANALYSIS_POLICY_VERSION,
+    reads: {
+      queryCrossAssetSnapshot: async () => undefined,
+      getCrossAssetQueryFailure: () => 'not-wired',
+      queryMacroMarketSnapshot: () => undefined,
+      queryMarketCalendarMonth: calendarReadOf(ports)
+    }
+  }
+}
+
+/**
+ * 过渡期产品装配入口（`analysisCapabilityRuntimeWiring`）：旧读口接线按原形注入。
+ * 平台自动装配接管后删；`configureMarketWatchRuntime` 不再接收这组定制 `reads`。
+ */
+export function configureMarketWatchAnalysisPorts(ports: MarketStateAnalysisPorts | undefined): void {
   configuredRuntime = ports
 }
 
 export function marketWatchRuntimeConfigured(): boolean {
-  return configuredRuntime !== undefined
+  return configuredPlatformRuntime !== undefined || configuredRuntime !== undefined
 }
 
 /** 包内读口（`public-query/marketWatchReadPorts.ts`）取同一次注入的读口实例；不经公开入口导出。 */
 export function configuredMarketWatchReads(): MarketStateReadPorts | undefined {
-  return configuredRuntime?.reads
+  return (configuredPlatformRuntime ?? configuredRuntime)?.reads
 }
 
 const UNCONFIGURED_ERROR = 'analysis-read-runtime-unconfigured'
@@ -208,7 +265,7 @@ function sortFacts(facts: readonly AgentFact[]): readonly AgentFact[] {
 }
 
 export async function buildMarketStateSnapshot(input: AnalysisRunContext): Promise<EvidenceSnapshot> {
-  const runtime = configuredRuntime
+  const runtime = configuredPlatformRuntime ?? configuredRuntime
   if (runtime === undefined) throw new Error(UNCONFIGURED_ERROR)
   const asOf = input.now
   const eventGroupId = input.run.eventGroupId

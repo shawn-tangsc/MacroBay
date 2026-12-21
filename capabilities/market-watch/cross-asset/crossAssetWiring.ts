@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 
 import { createPlatformWebSocketFactory } from '@platform/network/platformWebSocket'
+import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
@@ -64,6 +65,29 @@ type CrossAssetWiringModule = Readonly<{
     requestGroupCorrection: ReturnType<Parameters<typeof startMarketStateWeeklyRegime>[0]['requestGroupCorrection']>
     setCrossAssetQuery: (query: any) => unknown
   }>
+}>
+
+/**
+ * crossAsset 装配对统一端口的收口（§4.1.20.6）。
+ *
+ * 平台能力全部从 `CapabilityRuntimePorts` 取；跨能力/平台 AI 仍缺的字段显式列在
+ * `services` 里，未进入统一端口前由产品过渡注入（缺字段归属见 README「统一端口缺字段」）。
+ */
+export type CrossAssetCapabilityPorts = Readonly<{
+  productId: CapabilityRuntimePorts['productId']
+  dataDir: CapabilityRuntimePorts['dataDir']
+  jobRuntime: CapabilityRuntimePorts['jobRuntime']
+  platformFetch?: CapabilityRuntimePorts['platformFetch']
+  getNetworkSettings?: CapabilityRuntimePorts['getNetworkSettings']
+  createPlatformWebSocket?: CapabilityRuntimePorts['createPlatformWebSocket']
+  log?: CapabilityRuntimePorts['log']
+  getTimeZone?: CapabilityRuntimePorts['getTimeZone']
+  ipc: Pick<CapabilityRuntimePorts['ipc'], 'register'>
+  notifications?: Pick<CapabilityRuntimePorts['notifications'], 'submit'>
+  readPorts: CapabilityRuntimePorts['readPorts']
+  /** 过渡：源档案/凭据/治理队列（data-sources）、宏观行情 store（market-watch 自建）、信号登记与 AR 账本库（平台 AR）、简报回填（briefing）。 */
+  services: CrossAssetWiringModule
+  installBriefBackfill?: (store: NonNullable<ReturnType<typeof createCrossAssetStore>>, client: ReturnType<typeof createBinanceCrossAssetClient>) => unknown
 }>
 
 type CrossAssetQueryInput = Parameters<ReturnType<typeof createCrossAssetSnapshotQuery>['query']>[0]
@@ -275,5 +299,32 @@ export function wireCrossAsset(input: Readonly<{
 
   return Object.freeze({
     crossAssetConfiguration, crossAssetStore, crossAssetRuntime, crossAssetIndexRuntime
+  })
+}
+
+/**
+ * 统一端口的 crossAsset 入口（平台装配/本能力 configure 的落点）。
+ *
+ * 目前仍需 `services` 过渡块：data-sources 的源档案/凭据/请求治理、平台 AR 的账本库与
+ * 信号登记口、briefing 的回填口尚未进 `CapabilityRuntimePorts`；缺字段补齐后删除 `services`。
+ */
+export function wireCrossAssetFromRuntimePorts(input: CrossAssetCapabilityPorts) {
+  const submitNotification = input.notifications?.submit
+  return wireCrossAsset({
+    register: input.ipc.register,
+    deps: {
+      jobRuntime: input.jobRuntime,
+      ...(input.platformFetch === undefined ? {} : { platformFetch: input.platformFetch }),
+      ...(input.getNetworkSettings === undefined ? {} : { getNetworkSettings: input.getNetworkSettings }),
+      ...(input.log === undefined ? {} : { log: input.log })
+    },
+    intelligenceModule: {
+      ...input.services,
+      ...(submitNotification === undefined ? {} : { submitNotification })
+    },
+    productId: input.productId,
+    productDataDir: input.dataDir,
+    ...(input.installBriefBackfill === undefined ? {} : { installBriefBackfill: input.installBriefBackfill }),
+    ...(input.getTimeZone === undefined ? {} : { readerTimeZone: input.getTimeZone })
   })
 }

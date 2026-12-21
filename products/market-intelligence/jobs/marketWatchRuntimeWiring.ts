@@ -1,4 +1,4 @@
-import { configureMarketWatchRuntime } from '@capabilities/market-watch'
+import { configureMarketWatchAnalysisPorts } from '@capabilities/market-watch'
 import { MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/briefing/browser'
 
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
@@ -12,7 +12,7 @@ export function configureMarketWatchAnalysisRuntime(input: Readonly<{
   idFactory: () => string
   publicQueryService: MarketIntelligencePublicQueryService
 }>): void {
-  configureMarketWatchRuntime({
+  configureMarketWatchAnalysisPorts({
     now: input.now,
     idFactory: input.idFactory,
     schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,

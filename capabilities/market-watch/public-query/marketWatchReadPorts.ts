@@ -56,6 +56,15 @@ export function getCrossAssetQueryFailure(): CrossAssetFailureReason | null {
   return readCrossAssetFailure()
 }
 
+/** 本能力进程内读口聚合对象（manifest `readPorts` 指向这里，供其他能力 `ports.readPorts.get('market-watch')` 取用）。 */
+export const marketWatchReadPorts = Object.freeze({
+  queryCrossAssetSnapshot,
+  getCrossAssetQueryFailure,
+  queryMarketDivergence,
+  queryMacroMarketSnapshot,
+  dashboardFeedStatus
+})
+
 /**
  * 背离规则本体：六条腿的读取器由平台查询分发拼好后传入（各腿归各自能力），这里不反向 import 它们。
  */

@@ -45,6 +45,26 @@
 - **`skills/market-state/SKILL.md`** — 子鼠的 instructions、可查读口（`get_cross_asset_snapshot`
   等）、状态表达与写法规则；产品 `contracts/agentSkills.ts` 指向这里。
 
+## 统一端口（§4.1.20.6）与缺字段
+
+`configureMarketWatchRuntime(ports)` 收统一 `CapabilityRuntimePorts` 的窄口（`now` / `readPorts` /
+`analysisRepository` / `log`）：跨能力日历经 `ports.readPorts.get('event-watch')` 在调用时取；
+`marketWatchReadPorts` 作为本包 `readPorts` 导出，供别的能力 `ports.readPorts.get('market-watch')`。
+产品旧读口接线暂经 `configureMarketWatchAnalysisPorts` 过渡，统一装配切走后删除。
+
+crossAsset 装配的统一端口入口是 `wireCrossAssetFromRuntimePorts`（平台字段取
+`CapabilityRuntimePorts`）；产品 bootstrap 目前仍调旧的 `wireCrossAsset` 过渡壳。以下字段尚未进入
+统一端口，迁移时按 owner 补齐后删 `services` 过渡块：
+
+- **data-sources**：跨资产源档案 `crossAssetProfiles`（`getProfile`/`resolveProfile`）、凭据
+  `sourceCredentials.getByRef`、请求治理队列 `requestGovernanceQueue`；
+- **平台 AR**：`marketAnalysisRuntime.database` 与 `repository.latestQueuedReadingScenarioIndex` /
+  `requestGroupCorrection` / `setCrossAssetQuery`，以及模块信号 producer 登记口
+  （`addModuleSignalProducer` / `setCrossAssetQuery`）；
+- **briefing**：`installBriefBackfill`（跨资产库建好后回填简报素材）；
+- **平台**：`newId` / `idFactory`（当前快照 id 由能力自生）；平台 AR 保留期 job 的跨站登记
+  （`registerMarketRetention`，按设计归 data-sources configure + 平台 AR）。
+
 ## 目录与关键文件
 
 ### `contracts/` — 纯契约（形状、枚举、策略常量）

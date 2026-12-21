@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { AnalysisRun } from '@platform/ai/analysis-run/contracts/analysisRun'
+import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
 import {
   buildMarketStateSnapshot,
+  configureMarketWatchAnalysisPorts,
   configureMarketWatchRuntime,
-  type MarketStateRuntimePorts
+  type MarketStateAnalysisPorts
 } from './marketStateSnapshot'
 
 const AS_OF = '2026-12-20T00:00:00.000Z'
@@ -23,7 +25,7 @@ function run(): AnalysisRun {
   }
 }
 
-function runtime(): MarketStateRuntimePorts {
+function runtime(): MarketStateAnalysisPorts {
   return {
     now: () => AS_OF,
     idFactory: () => 'mi-es-market-state-1',
@@ -58,13 +60,39 @@ function runtime(): MarketStateRuntimePorts {
 afterEach(() => configureMarketWatchRuntime(undefined))
 
 describe('buildMarketStateSnapshot', () => {
+  it('accepts unified CapabilityRuntimePorts and reads the calendar through ports.readPorts', async () => {
+    const calls: unknown[] = []
+    const ports = {
+      now: () => AS_OF,
+      readPorts: {
+        get: (capabilityId: string) => capabilityId === 'event-watch'
+          ? {
+              queryMarketCalendarMonth: (input: unknown) => {
+                calls.push(input)
+                return { state: 'unavailable', failureCode: 'query-unavailable' }
+              }
+            }
+          : undefined
+      }
+    } as unknown as CapabilityRuntimePorts
+
+    configureMarketWatchRuntime(ports)
+    const snapshot = await buildMarketStateSnapshot({ run: run(), now: AS_OF, timeZone: 'Asia/Shanghai' })
+
+    expect(calls).toEqual([{ month: '2026-12', asOf: AS_OF, includeEstimates: true, locale: 'zh' }])
+    expect(snapshot.schemaVersion).toBe(3)
+    expect(snapshot.policyVersion).toBe('cryptoMarketAnalysisTriggerPolicy.v1')
+    expect(snapshot.createdAt).toBe(AS_OF)
+    expect(snapshot.caveats).toEqual(expect.arrayContaining(['macro-calendar-unavailable', 'query-unavailable']))
+  })
+
   it('throws a named error when the read runtime is not configured', async () => {
     await expect(buildMarketStateSnapshot({ run: run(), now: AS_OF, timeZone: 'Asia/Shanghai' }))
       .rejects.toThrow('analysis-read-runtime-unconfigured')
   })
 
   it('assembles the market-state facts from its own public reads and hashes them with the platform rule', async () => {
-    configureMarketWatchRuntime(runtime())
+    configureMarketWatchAnalysisPorts(runtime())
     const snapshot = await buildMarketStateSnapshot({ run: run(), now: AS_OF, timeZone: 'Asia/Shanghai' })
     expect(snapshot.id).toBe('mi-es-market-state-1')
     expect(snapshot.eventGroupId).toBe('mi-eg-1')

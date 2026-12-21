@@ -14,7 +14,7 @@ import {
   validateMarketStateOutput
 } from './marketStateBase'
 import { isMarketReactionFact, marketReactionFactCoverageIncomplete } from './marketReactionEvidencePolicy'
-import { buildMarketStateSnapshot, configureMarketWatchRuntime } from './marketStateSnapshot'
+import { buildMarketStateSnapshot, configureMarketWatchAnalysisPorts, configureMarketWatchRuntime } from './marketStateSnapshot'
 import { nextWeeklyRegimeDueAt } from './weeklyRegimeDueAt'
 import { weeklyRegimePredictionOf } from './weeklyRegimePrediction'
 
@@ -234,7 +234,7 @@ describe('market-watch S2 golden：buildSnapshot 字段与哈希', () => {
     }
     const calendarUnavailable = { state: 'unavailable', failureCode: 'query-unavailable' }
     const queryCrossAssetSnapshot = async () => undefined
-    configureMarketWatchRuntime({
+    configureMarketWatchAnalysisPorts({
       now: () => AS_OF_SNAP,
       idFactory: () => 'mi-es-golden-1',
       schemaVersion: 3,

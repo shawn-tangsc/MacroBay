@@ -12,7 +12,7 @@ import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/brow
 
 import { marketWatchAnalysisHookContributions } from './hooks'
 import { isMarketReactionFact, marketReactionFactCoverageIncomplete } from './marketReactionEvidencePolicy'
-import { configureMarketWatchRuntime } from './marketStateSnapshot'
+import { configureMarketWatchAnalysisPorts, configureMarketWatchRuntime } from './marketStateSnapshot'
 
 /**
  * S2 切前独立对拍：走平台 `createHooksAnalysisRunDriver`（而不是直接调渲染函数），
@@ -197,7 +197,7 @@ describe('market-watch S2 切前独立对拍（createHooksAnalysisRunDriver）',
       caveats: []
     }
     const calendarUnavailable = { state: 'unavailable', failureCode: 'query-unavailable' }
-    configureMarketWatchRuntime({
+    configureMarketWatchAnalysisPorts({
       now: () => AS_OF_SNAP,
       idFactory: () => 'mi-es-golden-1',
       schemaVersion: 3,

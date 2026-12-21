@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { AnalysisCapabilityHooks, AnalysisRunContext, AnalysisValidateContext } from '@platform/ai/analysis-run/contracts/hooks'
 import { createAnalysisHookRegistry, mergeAnalysisHookSlots, selectAnalysisCapabilityHookBase } from '@platform/ai/analysis-run/run/hookRegistry'
-import { configureMarketWatchRuntime } from './marketStateSnapshot'
+import { configureMarketWatchAnalysisPorts, configureMarketWatchRuntime } from './marketStateSnapshot'
 import { marketWatchAnalysisHookContributions } from './hooks'
 
 const AS_OF = '2026-12-20T00:00:00.000Z'
@@ -58,7 +58,7 @@ describe('market-watch base 四方法经 AnalysisHookRegistry 合并后的运行
       sections: expect.any(Array)
     })
 
-    configureMarketWatchRuntime({
+    configureMarketWatchAnalysisPorts({
       now: () => AS_OF,
       idFactory: () => 'mi-es-runtime-assert',
       schemaVersion: 3,

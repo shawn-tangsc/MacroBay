@@ -45,6 +45,8 @@ export type MarketWatchCapabilityManifest = Readonly<{
   analysis?: CapabilityAnalysisDeclaration
   jobs?: readonly Readonly<{ id: string }>[]
   ipc?: readonly MarketWatchIpcDeclaration[]
+  /** 进程内公开读口对象（manifest `readPorts`，§4.1.20.6）。 */
+  readPorts?: Readonly<{ module: string; export: string }>
   runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
 }>
 
@@ -64,6 +66,10 @@ export type MarketWatchSourceDeclaration = CapabilitySourceEntry
 
 export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Object.freeze({
   runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureMarketWatchRuntime' }) }),
+  readPorts: Object.freeze({
+    module: './public-query/marketWatchReadPorts.ts',
+    export: 'marketWatchReadPorts'
+  }),
   id: 'market-watch',
   version: 9,
   name: Object.freeze({ 'zh-CN': '行情观察台', 'en-US': 'Market watch' }),

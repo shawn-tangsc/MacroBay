@@ -119,12 +119,15 @@ export * from './analysis/analysisSessionProfiles.marketStateWeekly'
 export * from './analysis/marketStateWorkRecord'
 export {
   buildMarketStateSnapshot,
+  configureMarketWatchAnalysisPorts,
   configureMarketWatchRuntime,
   marketStateSnapshotDomains,
   marketStateSnapshotReadCapabilities,
   marketWatchRuntimeConfigured,
+  type MarketStateAnalysisPorts,
+  type MarketStatePlatformPorts,
   type MarketStateReadPorts,
-  type MarketStateRuntimePorts
+  type EventWatchCalendarReadPort
 } from './analysis/marketStateSnapshot'
 export * from './analysis/marketStateSignificance'
 export * from './analysis/marketStateTriggerKeys'
@@ -233,4 +236,8 @@ export * from './contracts/marketWatchIpcMethods'
 
 export { registerTraceabilityOwners } from './analysis/traceabilityOwners'
 
-export { wireCrossAsset } from './cross-asset/crossAssetWiring'
+export {
+  wireCrossAsset,
+  wireCrossAssetFromRuntimePorts,
+  type CrossAssetCapabilityPorts
+} from './cross-asset/crossAssetWiring'
