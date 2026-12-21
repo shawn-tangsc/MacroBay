@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createNewsMaterialStore } from '@capabilities/intelligence'
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '@products/market-intelligence/catalogs/notificationEventKeys'
+import { createNewsMaterialStore } from '../store/newsMaterialStore'
+import { INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../contracts/intelligenceIdentity'
 import { createNewsArrivalNotifier } from './analysisNewsPushMagnitudeWiring'
 
 const ITEM = 'item-a'
@@ -43,7 +43,7 @@ describe('createNewsArrivalNotifier（到达提醒改读素材表，2026-12-19�
 
     expect(submit).toHaveBeenCalledTimes(1)
     const request = submit.mock.calls[0]![0] as Record<string, unknown>
-    expect(request.eventTypeId).toBe(MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.newsItemArrived)
+    expect(request.eventTypeId).toBe(INTELLIGENCE_NOTIFICATION_EVENT_IDS.newsItemArrived)
     expect(JSON.stringify(request)).toContain('SEC Approves Spot Ethereum ETF Options')
   })
 
@@ -77,5 +77,19 @@ describe('createNewsArrivalNotifier（到达提醒改读素材表，2026-12-19�
     await throwing(notice())
 
     expect(submit).not.toHaveBeenCalled()
+  })
+
+  it('显式注入的 notificationEvent 仍可覆盖默认事件身份', async () => {
+    const store = materialsWith({ magnitude_score: 33, magnitude_s1: 3, magnitude_s5: 3 })
+    const submit = vi.fn(async (_request: unknown) => ({ kind: 'accepted' as const }))
+    const custom = { eventTypeId: 'custom.news.arrived', action: undefined } as never
+
+    await createNewsArrivalNotifier({
+      newsMaterials: () => store,
+      submit,
+      notificationEvent: () => custom
+    })(notice())
+
+    expect((submit.mock.calls[0]![0] as Record<string, unknown>).eventTypeId).toBe('custom.news.arrived')
   })
 })

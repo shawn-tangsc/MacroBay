@@ -39,7 +39,7 @@ import {
 } from '@capabilities/data-sources'
 import { handleConfigureTranslation as handleConfigureTranslationCapability } from '@capabilities/data-sources'
 import { intelligenceWriteActionRules } from './writeCapabilitySchemas'
-import type { ReadHandlerDeps } from './readHandlers'
+import type { ReadHandlerDeps } from './readHandlerContracts'
 import { DOMAIN_ORDER } from './readHandlerContracts'
 import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
 import { allAgentRoles } from '../catalogs/agentRoleCatalog'

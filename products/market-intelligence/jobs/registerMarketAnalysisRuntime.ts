@@ -64,7 +64,7 @@ import { analysisLedgerRowForRun } from '@platform/ai/analysis-run/run/analysisL
 import { createAnalysisRunHousekeeping } from '@platform/ai/analysis-run'
 import { join } from 'node:path'
 import { createNewsDeepReviewRecorder, createNewsDeepReviewStoreOrUndefined, createNewsReadingHistoryLookup, createNewsMaterialStoreOrUndefined, readNewsMaterialsOf } from '@capabilities/intelligence'
-import { createMaterialFirstMagnitudeOf, createNewsArrivalNotifier, createNewsMaterialWriter } from './analysisNewsPushMagnitudeWiring'
+import { createMaterialFirstMagnitudeOf, createNewsArrivalNotifier, createNewsMaterialWriter } from '@capabilities/intelligence'
 import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
 import { MARKET_OPEN_SESSION_SLOTS_JOB } from '@capabilities/market-open'
 const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, run: RUN_MARKET_ANALYSIS_JOB } = analysisRunJobIds('market-intelligence')

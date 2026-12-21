@@ -19,7 +19,7 @@ import { setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnost
 import { createMarketAnalysisSettingsJsonStorage, createMarketAnalysisSettingsStore } from '@platform/settings/store/marketAnalysisSettingsStore'
 import { createMarketAnalysisSettingsService } from '@platform/settings/store/marketAnalysisSettingsService'
 import { createAnalysisWebEvidenceLookup } from '@platform/ai/analysis-run/evidence/webEvidenceLookup'
-import { createNewsDetailMagnitudeOf, createNewsPushMagnitudeOf } from '../../jobs/analysisNewsPushMagnitudeWiring'
+import { createNewsDetailMagnitudeOf, createNewsPushMagnitudeOf } from '@capabilities/intelligence'
 import { registerMarketAnalysisRuntime } from '../../jobs/registerMarketAnalysisRuntime'
 import { createModelNetworkReadinessGate } from '@platform/ai/analysis-run/run/modelNetworkReadiness'
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB, enqueueIntelligencePipelineJobs, intelligenceDataChangedTarget, registerIntelligenceDataChangedEvents, registerIntelligenceJobs } from '@capabilities/data-sources'

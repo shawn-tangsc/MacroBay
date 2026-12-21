@@ -3,6 +3,7 @@ import type { NewsMagnitude } from '../news-sentiment/newsSentimentMagnitude'
 import { readNewsMagnitudeOf, readNewsMagnitudeOfMaterials, type NewsMagnitudeStore } from '../news-sentiment/newsSentimentMagnitudeReader'
 import { notifyNewsArrival, type NewsArrivalNoticeInput } from '../news-sentiment/newsArrivalNotice'
 import type { NotificationEventPort } from '../contracts/newsSentimentPorts'
+import { createNewsSentimentNotificationEvent } from '../news-sentiment/newsSentimentIdentity'
 import { readNewsMaterialsOf, type NewsMaterialStore, type NewsMaterials } from '../store/newsMaterialStore'
 import type { NewsMaterialRow } from '../contracts/newsMaterialFields'
 
@@ -65,17 +66,19 @@ export function createMaterialFirstMagnitudeOf(
  * 说不清「这条有多大」的提醒不该发；发失败也不许把一次成功的判读算失败（`notifyNewsArrival` 内已吞）。
  *
  * `newsMaterials` 是门面不是实例：评分/素材库会重建换实例，缓存构造那一刻的指针会变成「第一次好用、之后永远空」。
- * 通知事件身份（eventTypeId 与动作）是产品侧的表，由装配方经 `notificationEvent` 注入。
+ * 通知事件身份（eventTypeId 与动作）默认取能力内按注入 productId 派生的 `createNewsSentimentNotificationEvent`
+ * （旧产品包装壳已并入此处，§4.1.19 ①）；测试或特殊装配可显式传 `notificationEvent` 覆盖。
  */
 export type NewsArrivalFromMaterials = (notice: NewsArrivalNoticeInput) => Promise<void>
 
 export type NewsArrivalNotifierDeps = Readonly<{
   newsMaterials: () => NewsMaterialStore | undefined
   submit: ((request: NotificationSubmitRequest) => Promise<unknown>) | undefined
-  notificationEvent: () => NotificationEventPort
+  notificationEvent?: () => NotificationEventPort
 }>
 
 export function createNewsArrivalNotifier(input: NewsArrivalNotifierDeps): NewsArrivalFromMaterials {
+  const notificationEvent = input.notificationEvent ?? createNewsSentimentNotificationEvent
   return async (notice) => {
     const store = input.newsMaterials()
     if (store === undefined) return
@@ -89,7 +92,7 @@ export function createNewsArrivalNotifier(input: NewsArrivalNotifierDeps): NewsA
       input.submit,
       notice,
       readNewsMagnitudeOfMaterials(materials),
-      input.notificationEvent()
+      notificationEvent()
     )
   }
 }
