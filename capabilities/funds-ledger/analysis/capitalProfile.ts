@@ -72,3 +72,15 @@ export const capitalProfile: SessionProfile = Object.freeze({
  * 5. **动作固定收尾**：第 5 问是全文最后一段的操作建议（建议／避免各一行，不写数字与价位）；
  *    芯片只给方向（置信度已从读者可见处去掉）。
  */
+
+/** 资金面档四段的读者标题（与产品对话原型同字；四段顺序对照 `capitalProfile.narrative`）。 */
+export const capitalNarrativeSectionLabels = Object.freeze({
+  'zh-CN': Object.freeze({ previous: '钱在往哪走', judgement: '是持续还是一次性', expectation: '背离与接下来', plan: '怎么做' }),
+  'en-US': Object.freeze({ previous: 'Where the money is going', judgement: 'Persistent or one-off', expectation: 'Divergence and what to watch', plan: 'What to do' })
+})
+
+/** 资金面平静日短版的标题（结论 / 论据 / 判断 / 操作建议）。 */
+export const capitalQuietNarrativeSectionLabels = Object.freeze({
+  'zh-CN': Object.freeze({ previous: '结论', judgement: '论据', expectation: '判断', plan: '操作建议' }),
+  'en-US': Object.freeze({ previous: 'The call', judgement: 'Evidence', expectation: 'What is likely', plan: 'What to do' })
+})
