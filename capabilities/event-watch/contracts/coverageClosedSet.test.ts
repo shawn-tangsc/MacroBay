@@ -12,7 +12,7 @@ import { marketCalendarPublicPolicy } from './marketCalendarQueryContracts'
  * 抽屉里那些行会**悄悄消失**——没人会收到红色。这条守卫要求「新增档位」与「补齐消费点」同笔发生：
  * 加档位而不改消费侧 → 下面的闭集断言红；消费侧自己写死字面量而不走闭集 → 也红。
  */
-const COVERAGE_CONSUMER = 'products/market-intelligence/desktop/pages/intelligence/useCalendarMonthReleases.ts'
+const COVERAGE_CONSUMER = 'capabilities/event-watch/ui/calendar-page/useCalendarMonthReleases.ts'
 
 describe('the coverage closed set', () => {
   it('is defined once, as the two levels the product actually has', () => {

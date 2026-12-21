@@ -170,8 +170,10 @@
   （0xRouter 自动刷新→标准行回填的水位线/单飞编排）、`calendarInterpretationWiring.ts`（解读装配、
   onReady 推送/回执/作者、DSH 运行时与发布到点 runner；WorkLog 写点工厂与 DSH 运行时解析经端口注入）、
   `calendarJobsDomain.ts`（value-filled 推送闸、发布时刻覆盖层缓存包装、殿写点 fallback）、
-  `calendarStandardRowTitle.ts`（标准表行标题三档取名）。产品旧路径为薄转发/薄装配壳；`calendarReadings`
-  的其余装配与 `calendarJobs` 的其余注入保留在产品。
+  `calendarStandardRowTitle.ts`（标准表行标题三档取名）、`calendarReadingsWiring.ts`（读侧装配，
+  接收 `dataDir`/`hooks`/`intelligenceModule` port）、`calendarJobsWiring.ts`（作业装配，平台工作记录与采集流水）、
+  `calendarInterpretationWiring.ts`（解读装配，默认 WorkLog 写点与 DSH 运行时解析）。产品 `wiring/calendar*`
+  旧路径已删除。
 
 ### `ipc/`
 
@@ -332,9 +334,8 @@
 
 ## 端口、临时件与到期断言
 
-端口形状与注册在 `application/calendarPorts.ts`；产品侧绑定在
-`products/market-intelligence/service/intelligence/application/calendarPortBindings.ts`
-（随 `dataSourcePortBindings` 调用）。
+端口形状与注册在 `application/calendarPorts.ts`；运行时绑定在
+`application/installCalendarPorts.ts`（由产品 `application/dataSourcePortBindings.ts` 调用）。
 
 | 端口 | 语义 | 未绑时 | 到期 |
 |---|---|---|---|
@@ -359,11 +360,11 @@
 | 留产品的部分 | 在哪 | 到期条件 |
 |---|---|---|
 | 产品文案表（含日历与设置文案） | `products/market-intelligence/desktop/shared/i18n/**` | settings-hub 切换（S10/S9）后删已迁旧键；包内设置文案已自持（`settings/calendarSettingsText.ts`） |
-| 装配与作业/IPC 注册接线 | `service/wiring/calendar*`（组合根实现已迁入本包 `macro-calendar/calendarStartupMigration.ts`、`calendarStandardRowsNarwhal.ts`、`landedReleaseSyncJob.ts`、`zeroXRouterCalendarSchedule.ts`、`calendarInterpretationWiring.ts`、`calendarJobsDomain.ts`、`calendarStandardRowTitle.ts`；产品只剩三份 host 装配：`calendarReadings.ts` 的其余装配（官网页补录单例与时间补齐取证口已内联）、`calendarJobs.ts` 的注入与 `calendarInterpretation.ts` 的产品 WorkLog/DSH 角色注入，测试也只留 `calendarJobs.test.ts`）、`service/bootstrap.ts`、`service/intelligence/application/calendarPortBindings.ts` | 作业/端口随平台注册表切换（C4/C5/C7）；**handler 本体在能力包 `ipc/`，产品只留 productId 绑定的注册调用；能力侧客户端走 `invokeRegisteredMethod`** |
-| 日历域旧路径转发壳与产品侧小件 | `products/.../service/intelligence/macro-calendar/` **已清空删除**（剩余转发壳全部退场；`macroCalendarScheduleJobRuntime` 的注入移到 `wiring/calendarJobs.ts`，测试迁回本包 `macro-calendar/`）；产品侧 `jobs/sourceCollectionStreamLine.ts`、`public-query/asOfVisibility.ts`（能力通过端口/再导出复用）；页面挂载组件 `pages/intelligence/AnalysisDashboardCalendarCard.tsx` 仍因布局文件 500 行上限暂留 | `AnalysisDashboardCalendarCard` 随布局拆块后并入挂载位；产品工作日志/采集流水迁移后，能力端口换成平台实现 |
+| 装配与作业/IPC 注册接线 | 日历组合根已迁入本包 `macro-calendar/`（`calendarStartupMigration.ts`、`calendarStandardRowsNarwhal.ts`、`landedReleaseSyncJob.ts`、`zeroXRouterCalendarSchedule.ts`、`calendarReadingsWiring.ts`、`calendarJobsWiring.ts`、`calendarInterpretationWiring.ts`、`calendarJobsDomain.ts`、`calendarStandardRowTitle.ts`）、端口绑定在 `application/installCalendarPorts.ts`；产品只剩 `service/bootstrap.ts`（传 `dataDir`/`hooks`/`intelligenceModule` port）与 `service/intelligence/application/*` 的跨域装配 | 作业/端口随平台注册表切换（C4/C5/C7）；**handler 本体在能力包 `ipc/`，产品只留 productId 绑定的注册调用；能力侧客户端走 `invokeRegisteredMethod`** |
+| 日历域旧路径转发壳与产品侧小件 | `products/.../service/intelligence/macro-calendar/` **已清空删除**（剩余转发壳全部退场；`macroCalendarScheduleJobRuntime` 的注入移到 `macro-calendar/calendarJobsWiring.ts`，测试迁回本包 `macro-calendar/`）；产品侧 `jobs/sourceCollectionStreamLine.ts`、`public-query/asOfVisibility.ts`（能力通过端口/再导出复用）；页面挂载组件 `pages/intelligence/AnalysisDashboardCalendarCard.tsx` 仍因布局文件 500 行上限暂留 | `AnalysisDashboardCalendarCard` 随布局拆块后并入挂载位；产品工作日志/采集流水迁移后，能力端口换成平台实现 |
 | 页面、抽屉组合与挂载位 | `desktop/pages/intelligence/*`（`MacroIndicatorDrawer`、`macroIndicatorDrawerSlots`、`CryptoIntelligenceDashboard`、`calendarDashboardInjectedProps` 等）及产品看板行；日历域 UI（含 `CalendarDayDetailLayers`、`calendarMinicalWithPush`、看板日历卡）的实现已搬进 `ui/`，旧路径为转发壳 | C5/C7 页面迁入能力包/壳后收缩；产品只保留入口与挂载位 |
 | 旧设置入口与旧容器 | `desktop/settings/intelligence-notification/NotificationDrawerScreen.tsx` 日历块、`desktop/settings/intelligence-sources/dashboardSourceModules.ts`（日历格与 `OFFICIAL_CALENDAR_COVERAGE` 旧副本）、`sourcesUiRuntime.ts`（`sourceRowAction` 映射）、data-sources 的 `BusinessSettingsView` 通用展示件 | S9/S10 设置抽屉切换后删旧容器与旧副本；本轮旧屏照常可用 |
-| 日历 Work record（W5/W7/W8）产品写点与注入 | `products/.../store/workLogWritePoints.ts` 的 `broadcastSaved`、`backfillBusinessRows` 的 broadcast 分支、`webBackfillRecorded`、`interpretationRecorded` 仍由产品实现/注入；`service/wiring/calendarReadings.ts`、`wiring/calendarJobs.ts`、`bootstrap.ts` 仍把产品 `workLogWrites` 传进本包 `wireCalendarBroadcastWorkLog` / `wireMacroCalendarEventInterpretation` / `macroCalendarScheduleJobRuntime`；`calendarEvidenceTaskRecord` 的 `{ database, workLog }` 与 `workLog.setInterpretationBodyReader` 仍由产品装配给；`buildWorkRecord` 尚待装配接进 hooks 驱动 | 殿开发装配批将上述写点改为委托/注入 `eventWatchWorkLogWritePoints`（或删除产品实现），装配须先以平台 `configureWorkRecordRuntime` 配置工作记录存储；Agent 框架把 `base.buildWorkRecord` 接进运行器后，产品 `workLogWritePoints` 的 W5/W7/W8 与 `workLogWrites` 注入随之回收 |
+| 日历 Work record（W5/W7/W8）产品写点与注入 | `products/.../store/workLogWritePoints.ts` 的 `broadcastSaved`、`backfillBusinessRows` 的 broadcast 分支、`webBackfillRecorded`、`interpretationRecorded` 仍由产品实现/注入；`service/bootstrap.ts` 仍把产品 `workLogWrites` 传进本包 `wireCalendarBroadcastWorkLog` / `wireMacroCalendarEventInterpretation` / `calendarJobsWiring`；`calendarEvidenceTaskRecord` 的 `{ database, workLog }` 与 `workLog.setInterpretationBodyReader` 仍由产品装配给；`buildWorkRecord` 尚待装配接进 hooks 驱动 | 殿开发装配批将上述写点改为委托/注入 `eventWatchWorkLogWritePoints`（或删除产品实现），装配须先以平台 `configureWorkRecordRuntime` 配置工作记录存储；Agent 框架把 `base.buildWorkRecord` 接进运行器后，产品 `workLogWritePoints` 的 W5/W7/W8 与 `workLogWrites` 注入随之回收 |
 | 通知事件登记与批准表 | 产品 `product.manifest.ts` / `contracts/notificationEventKeys.ts` / `contracts/notificationApprovals.ts`（`market-intelligence.calendar.*` 等） | 平台/能力注册表接通知事件登记后（C4/C7 侧），事件 id 常量已由 `application/eventWatchIdentity.ts` 收口 |
 | 产品 IPC 客户端旧路径转发壳 | `desktop/shared/ipc/` 下的 `macroEconomicCalendarClient.ts`、`macroCalendarProviderClient.ts`、`macroCalendarBackfillClient.ts`、`marketCalendarClient.ts`、`macroIndicatorClient.ts`、`intelligenceReminderClient.ts`、`calendarBroadcastRetryClient.ts`、`calendarPushUpcomingReadback.ts`、`oxCalendarTaskClient.ts`；以及 `desktop/shared/macroEconomicCalendarConsensusPolicy.ts`、`desktop/shared/i18n/text/settings/macroCalendar.ts` | 实现已迁入 `ui/read/` 与 `i18n/`；旧路径只做转发壳，随旧屏在 S10/S9 退出 |
 | 界面非阻塞备注（2026-12-18） | `MiniReleaseCalendar` 的 `push` 由产品挂载处注入（`calendarMinicalWithPush.tsx` / `useCalendarPushUpcoming`） | 不传不报错，但会静默没有播报按钮；随挂载位迁移解决 |

@@ -9,7 +9,7 @@
  */
 
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
-import type { CapabilityAnalysisDeclaration, CapabilityNotificationsDeclaration } from '@platform/capability-registry/types'
+import type { CapabilityAnalysisDeclaration, CapabilityEntrypointDeclaration, CapabilityNotificationsDeclaration } from '@platform/capability-registry/types'
 import { eventWatchSourceEntries } from './sources/entries'
 import {
   eventWatchAgentDeclarations, type EventWatchAgentDeclaration, EVENT_WATCH_OX_AGENT_ID
@@ -40,18 +40,20 @@ export type EventWatchCapabilityManifest = Readonly<{
   /** 能力设置面（S0 契约：`component` 在 `./settings/` 下，文件名即导出名，经 `ui/index.ts` 转出）。 */
   settings: readonly EventWatchSettingDeclaration[]
   /** 读者/智能体可调用的入口（读写归属见产品能力目录；声明只记公开读口）。 */
-  entrypoints: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
+  entrypoints: readonly CapabilityEntrypointDeclaration[]
   /** 渲染层卡片组件（组件本体已在 `./ui/calendar/`；挂载位置仍归产品）。 */
   cards: readonly Readonly<{ id: string; component: string }>[]
   /** 抽屉面（正文由产品挂载为 slot；本包提供壳）。 */
   surfaces: readonly Readonly<{ id: string; kind: 'drawer'; primary?: boolean }>[]
-  internalTools?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
+  internalTools?: readonly CapabilityEntrypointDeclaration[]
   jobs: readonly Readonly<{ id: string }>[]
   notifications?: CapabilityNotificationsDeclaration
   analysis?: CapabilityAnalysisDeclaration
+  runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
 }>
 
 export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object.freeze({
+  runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureEventWatchRuntime' }) }),
   id: 'event-watch',
   version: 4,
   name: Object.freeze({ 'zh-CN': '事件监听台', 'en-US': 'Event Watch' }),
@@ -85,10 +87,26 @@ export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object
     })
   ]),
   entrypoints: Object.freeze([
-    Object.freeze({ id: 'query_macro_calendar', access: 'public' as const })
+    Object.freeze({
+      id: 'query_macro_calendar',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/calendarCapabilities.ts', export: 'queryMacroCalendarTool' }),
+      handler: Object.freeze({ module: './tools/readCalendarHandlers.ts', export: 'handleQueryMacroCalendar' })
+    })
   ]),
   internalTools: Object.freeze([
-    Object.freeze({ id: 'get_calendar_state', access: 'internal' as const })
+    Object.freeze({
+      id: 'get_calendar_state',
+      access: 'internal' as const,
+      tool: Object.freeze({ module: './tools/calendarCapabilities.ts', export: 'getCalendarStateTool' }),
+      handler: Object.freeze({ module: './tools/readCalendarHandlers.ts', export: 'handleGetCalendarState' })
+    }),
+    Object.freeze({
+      id: 'operate_macro_calendar',
+      access: 'internal' as const,
+      tool: Object.freeze({ module: './tools/calendarCapabilities.ts', export: 'operateMacroCalendarTool' }),
+      handler: Object.freeze({ module: './tools/calendarWriteHandlers.ts', export: 'handleOperateMacroCalendar' })
+    })
   ]),
   cards: Object.freeze([
     Object.freeze({ id: 'market-calendar', component: './ui/calendar/MarketCalendarCard' })
