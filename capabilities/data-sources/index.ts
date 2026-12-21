@@ -84,10 +84,29 @@ export { settleNormalizedRecord, type NormalizedRecordOutcome } from './applicat
 export { probeSourceConnection, type SourceConnectionProbeDeps, type SourceConnectionProbePorts, type SourceConnectionTestResult } from './application/sourceConnectivity'
 export { createIntelligenceDataChangedEmitter, type DataChangedEmitterDeps, type DataChangedTarget } from './application/intelligenceDataChangedEmitter'
 export { EMPTY_DATA_CHANGED_TARGET, createIntelligenceDataChangedTargetResolver, type DataChangedJobMapDeps } from './application/dataChangedJobMap'
+export { REGISTERED_DATA_CHANGED_HANDLER_IDS, intelligenceDataChangedTarget } from './jobs/dataChangedJobMap'
 export { registerIntelligenceDataChangedEvents } from './application/registerIntelligenceDataChanged'
 export type { SourceCollectionStreamLine, SourceCollectionStreamLineDeps, SourceCollectionStreamOutcome } from './application/sourceCollectionStreamLine'
 export { beginSourceCollectionStreamLine } from './application/sourceCollectionStreamLine'
+export {
+  NO_SOURCE_COLLECTION_STREAM_LINE_DEPS,
+  createSourceCollectionStreamLineDeps,
+  sourceCollectionActorOf,
+  sourceCollectionNameOf
+} from './application/sourceCollectionActor'
 export { RAW_RECORD_RECOVERY_INTERVAL_MS, rawRecordRecoveryDefinition, registerRawRecordRecoveryJob, type RawRecordRecoveryDeps, type RawRecordRecoveryRegistration, type RawRecordRecoveryRunResult } from './application/rawRecordRecoveryJob'
+export {
+  INTELLIGENCE_RAW_RECORD_RECOVERY_JOB_TITLE,
+  intelligenceRawRecordRecoveryJobDefinition,
+  intelligenceRawRecordStartupRecoveryJobDefinition
+} from './jobs/jobDefinitions'
+export {
+  registerIntelligenceJobs,
+  type CapitalConditionsRefreshLog,
+  type IntelligenceJobsDeps,
+  type IntelligenceNewsSentimentJobDeps,
+  type IntelligencePipelineJobTitleOf
+} from './jobs/registerIntelligenceJobs'
 export { normalizePublishedAt, stripCdata, stripHtmlFragments } from './application/publishedAtNormalizer'
 export { createRawRecordStore } from './application/rawRecordStore'
 export type { SourceCollectionCounts, SourceCollectionDeps, SourceCollectionResult } from './application/sourceCollectionRun'
