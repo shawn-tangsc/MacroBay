@@ -60,6 +60,7 @@ type MarketWatchReadPort = Readonly<{
 type DerivativesReadPort = Readonly<{ funding?: FundingDomainQueryService }> & Partial<FundingDomainQueryService>
 type FundsLedgerReadPort = Readonly<{ queryCapitalConditionsSnapshot?: (input: Readonly<{ asOf: string }>) => Promise<CapitalConditionsSnapshotResult> }>
 type EventWatchReadPort = Readonly<{ queryMarketCalendarMonth?: IntelligenceNewsReadPorts['queryMarketCalendarMonth'] }>
+type MacroResearchReadPort = Readonly<{ projectMacroDomain?: IntelligenceNewsReadPorts['macroDomain'] }>
 
 const UNAVAILABLE_FUNDING: FundingDomainQueryService = Object.freeze({
   queryFundingRateHistory: async () => ({ state: 'unavailable' as const, failureCode: 'funding-rate-history-query-unavailable' as const }),
@@ -131,7 +132,6 @@ export function intelligenceRuntimeConfigured(): boolean {
   return configuredSelf !== undefined || testInput !== undefined
 }
 
-
 /** 源开关变化时由装配处调它：重算广场热点那条 30 分钟调度的启停。 */
 export async function syncIntelligenceSquareHotTopics(): Promise<void> {
   await configuredSelf?.squareHotTopicsJob?.sync()
@@ -188,6 +188,8 @@ export function configuredIntelligenceRuntime(): IntelligenceResolvedRuntime | u
   const fundsLedger = lookup<FundsLedgerReadPort>('funds-ledger')
   const sentimentPort = lookup<Partial<SentimentLegService>>('sentiment')
   const eventWatch = lookup<EventWatchReadPort>('event-watch')
+  const macroResearch = lookup<MacroResearchReadPort>('macro-research')
+  const macroDomain = test?.macroDomain ?? macroResearch?.projectMacroDomain
   const own = {
     listItems: testOwn?.listItems ?? selfReads?.listItems ?? (() => []),
     readItem: testOwn?.readItem ?? selfReads?.readItem,
@@ -215,7 +217,7 @@ export function configuredIntelligenceRuntime(): IntelligenceResolvedRuntime | u
     queryCapitalConditionsSnapshot: fundsLedger?.queryCapitalConditionsSnapshot ?? (async () => UNAVAILABLE_CAPITAL),
     sentiment: sentimentOf(sentimentPort),
     ...(eventWatch?.queryMarketCalendarMonth === undefined ? {} : { queryMarketCalendarMonth: eventWatch.queryMarketCalendarMonth }),
-    ...(test?.macroDomain === undefined ? {} : { macroDomain: test.macroDomain }),
+    ...(macroDomain === undefined ? {} : { macroDomain }),
     ...(ports?.log === undefined ? {} : { logDiagnostic: (line: string) => ports.log?.('info', 'intelligence-analysis-diagnostic', { line }) }),
     ...(ports?.webEvidence === undefined ? {} : { webEvidence: ports.webEvidence })
   }
