@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createProductIpcRegistry } from '../../../../../platform/desktop/ipc/productIpcRegistry'
+import { createProductIpcRegistry } from '@platform/desktop/ipc/productIpcRegistry'
 import { registerCrossAssetIpc } from './registerCrossAssetIpc'
 import { crossAssetMethods } from '@capabilities/market-watch/browser'
 

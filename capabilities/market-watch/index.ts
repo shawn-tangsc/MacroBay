@@ -210,3 +210,5 @@ export {
 } from './macro-market/realMarketApiConnectionProbe'
 
 export { sourceOwnedJobDefinitions, sourceOwnedJobSourceId, syncSourceOwnedJobSchedules, type SourceOwnedJobDefinition } from './jobs/sourceOwnedJobSchedules'
+
+export { registerCrossAssetIpc } from './ipc/registerCrossAssetIpc'

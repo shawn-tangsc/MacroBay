@@ -1,9 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createCrossAssetSourceConfiguration } from '@capabilities/market-watch/browser'
 import { crossAssetPolicy } from '@capabilities/market-watch/browser'
-import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
-import '../application/sourceRegistryConfiguration.ts'
-import { createDefaultSourceProfile, resolveRuntimeConfig } from '../application/sourceServices'
+import { configureSourceRegistry, createConfiguredProviderRegistry, createSourceCatalog, currentSourceRegistry } from '@capabilities/data-sources/browser'
+import { createDefaultSourceProfile as createDefaultSourceProfileBase, resolveRuntimeConfig as resolveRuntimeConfigBase } from '@capabilities/data-sources'
+import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
+
+configureSourceRegistry({ sourceCatalogEntries, providerSourceItems })
+const allSources = () => createConfiguredProviderRegistry().allSources()
+const sourceItemReader = { get: (id: string) => allSources().find(source => source.sourceId === id), all: () => allSources() }
+const sourceCatalog = createSourceCatalog(currentSourceRegistry().sourceCatalogEntries)
+const getIntelligenceSourceDefinition = (sourceId: string) => sourceCatalog.get(sourceId)
+const listIntelligenceSourceDefinitions = () => sourceCatalog.list()
+const createDefaultSourceProfile = (definition: Parameters<typeof createDefaultSourceProfileBase>[0]) => createDefaultSourceProfileBase(definition, sourceItemReader)
+const resolveRuntimeConfig = (input: Parameters<typeof resolveRuntimeConfigBase>[0]) => resolveRuntimeConfigBase(input, sourceItemReader)
 
 describe('cross-asset existing Binance source configuration', () => {
   it('uses the single existing source identity without changing funding defaults or presets', () => {
