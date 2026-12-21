@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
+import {
+  createNotificationEventCatalog
+} from '../contracts/notificationEventCatalog'
+import {
+  PLATFORM_NOTIFICATION_APPROVALS,
+  PLATFORM_NOTIFICATION_EVENTS
+} from '../contracts/platformNotificationEvents'
+import { planNotificationSubmit } from '../runtime/notificationSubmitPlan'
 import type { InterfaceFailureKind } from './failureReporting'
 import {
   interfaceFailureRequest,
@@ -33,7 +41,7 @@ describe('AI 模型调用失败：只在最终失败时报一次', () => {
     const request = modelCallFailureRequest({ final: true, kind: 'no-result', provider: '示例供应商', model: '示例模型', occurredAt: at })
     expect(request).not.toBeNull()
     expect(request?.eventTypeId).toBe('platform.ai.model-call-failed')
-    expect(request?.titleParams).toEqual({ provider: '示例供应商' })
+    expect(request?.titleParams).toEqual({ service: '示例供应商' })
     expect(request?.bodyParams).toEqual({ model: '示例模型' })
     // 键里带日期：一天一条、次数由平台合并累加。
     expect(request?.dedupeVars).toEqual({ builder: 'template', vars: { service: '示例供应商', date: '2026-12-11' } })
@@ -61,5 +69,35 @@ describe('接口调用失败：真实失败才算，没有新内容不算', () =
     expect(request?.titleParams).toEqual({ endpoint: '新加坡零售销售' })
     expect(request?.dedupeVars).toEqual({ builder: 'template', vars: { endpoint: '新加坡零售销售', date: '2026-12-11' } })
     expect(JSON.stringify(request)).not.toMatch(/https?:|\b\d{3}\b/)
+  })
+})
+
+describe('两条失败事件不被提交计划器拒收', () => {
+  // 实测缺陷：声明写了 requiresUserAction: true，两个 producer 却交 actions: []，
+  // 计划器按 missing-action 整条拒收，读者永远收不到这两类失败通知。
+  const catalog = createNotificationEventCatalog({
+    sources: [{ productId: 'platform', events: PLATFORM_NOTIFICATION_EVENTS, approval: PLATFORM_NOTIFICATION_APPROVALS }]
+  })
+  const settings = {
+    desktopEnabled: true, toastEnabled: true, popupEnabled: false,
+    push: { channelId: 'channel-1' }, retentionDays: 30, defaultSnoozeMinutes: 60
+  }
+
+  it('submits both through the real catalog and lands as new records with a named open action', () => {
+    const requests = [
+      modelCallFailureRequest({ final: true, kind: 'no-result', provider: '示例供应商', model: '示例模型', occurredAt: at }),
+      interfaceFailureRequest({ final: true, kind: 'network', endpoint: 'example.test', occurredAt: at })
+    ]
+    for (const request of requests) {
+      expect(request).not.toBeNull()
+      if (request === null) continue
+      const plan = planNotificationSubmit({
+        catalog, settings, desktopSupported: true, now: at, timeZone: 'UTC', request
+      })
+      expect(plan.kind, request.eventTypeId).toBe('new')
+      expect(request.actions).toHaveLength(1)
+      expect(request.actions[0]).toMatchObject({ kind: 'open', labelKey: 'notification.action.open-settings' })
+      expect(request.actions[0]?.deeplink?.settingsSectionId).toBeTruthy()
+    }
   })
 })

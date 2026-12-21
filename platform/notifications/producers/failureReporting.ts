@@ -14,6 +14,14 @@ import type { NotificationSubmitRequest } from '../contracts/notificationContrac
  * - 一条链路一天一条、次数累加（由去重键保证，键里带日期）；
  * - 文案只用显示名，不印端点、密钥、状态码。
  */
+/**
+ * 两条事件的声明都带 `requiresUserAction: true`：提交计划器要求至少一个动作，动作还必须
+ * 有名字、有应用内落点（`kind: 'open'` 才会被中心画成按钮）。模型调用失败去模型设置查
+ * 供应商与模型；接口调用失败去基础设置查代理。两者都用平台通用动作文案「去设置」。
+ */
+const MODEL_SETTINGS_DEEPLINK = { scope: 'platform' as const, settingsSectionId: 'models' }
+const PREFERENCES_DEEPLINK = { scope: 'platform' as const, settingsSectionId: 'preferences' }
+
 export type ModelCallFailureKind = 'no-result' | 'empty-output' | 'auth' | 'quota'
 export type InterfaceFailureKind = 'network' | 'timeout' | 'non-2xx' | 'unparseable' | 'no-new-content'
 
@@ -55,9 +63,15 @@ export function modelCallFailureRequest(input: ModelCallFailure & { occurredAt: 
     eventTypeId: 'platform.ai.model-call-failed',
     // 键里带日期：同一条链路一天一条、次数累加（合并由平台做，这里不自己数）。
     dedupeVars: { builder: 'template', vars: { service: input.provider, date: input.occurredAt.slice(0, 10) } },
-    titleParams: { provider: input.provider },
+    // 标题模板是 `AI 模型调用失败：{service?}`：参数名必须与模板槽一致，否则供应商名被整格丢掉。
+    titleParams: { service: input.provider },
     bodyParams: { model: input.model },
-    actions: [],
+    actions: [{
+      id: 'open-model-settings',
+      labelKey: 'notification.action.open-settings',
+      kind: 'open',
+      deeplink: MODEL_SETTINGS_DEEPLINK
+    }],
     occurredAt: input.occurredAt
   }
 }
@@ -68,7 +82,12 @@ export function interfaceFailureRequest(input: InterfaceFailure & { occurredAt: 
     eventTypeId: 'platform.interface.call-failed',
     dedupeVars: { builder: 'template', vars: { endpoint: input.endpoint, date: input.occurredAt.slice(0, 10) } },
     titleParams: { endpoint: input.endpoint },
-    actions: [],
+    actions: [{
+      id: 'open-network-settings',
+      labelKey: 'notification.action.open-settings',
+      kind: 'open',
+      deeplink: PREFERENCES_DEEPLINK
+    }],
     occurredAt: input.occurredAt
   }
 }
