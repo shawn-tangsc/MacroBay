@@ -1,49 +1,106 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
-import { configureMarketWatchAnalysisPorts, configureMarketWatchRuntime, buildMarketStateSnapshot } from '@capabilities/market-watch'
-import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
+import {
+  buildMarketStateSnapshot,
+  configureMarketWatchRuntime,
+  createMacroMarketStore,
+  macroMarketStoragePolicy,
+  marketWatchReadPorts
+} from '@capabilities/market-watch'
 import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
 
+vi.mock('electron', () => ({ net: { fetch: () => Promise.reject(new Error('offline-in-test')) } }))
+
 const AS_OF = '2026-12-20T00:00:00.000Z'
-const macroSnapshot = {
-  state: 'available' as const,
-  asOf: AS_OF,
-  readings: [
-    { seriesId: macroMarketSnapshotPublicPolicy.dollarIndexPreference[0]!, level: 104.2, atMs: Date.parse(AS_OF), returns: { '24h': 0.42 } },
-    { seriesId: macroMarketSnapshotPublicPolicy.series.gold, level: 2_650, atMs: Date.parse(AS_OF), returns: { '24h': 0.8, '7d': 2.1 } }
-  ],
-  caveats: []
-}
 const calendarUnavailable = { state: 'unavailable', failureCode: 'query-unavailable' } as never
-const queryCrossAssetSnapshot = async () => undefined
+const tempDirs: string[] = []
+
+function unifiedPorts(dataDir: string): CapabilityRuntimePorts {
+  const jobRuntime = new Proxy(
+    { listSchedules: () => [], listRuns: () => [] },
+    { get: (target, key) => (target as Record<string, unknown>)[key as string] ?? vi.fn(async () => undefined) }
+  )
+  return {
+    productId: 'market-intelligence',
+    dataDir,
+    now: () => AS_OF,
+    newId: () => 'golden-1',
+    jobRuntime,
+    platformFetch: async () => { throw new Error('offline-in-test') },
+    getNetworkSettings: async () => ({}),
+    getTimeZone: () => 'UTC',
+    ipc: { register: () => undefined },
+    notifications: { submit: async () => ({ accepted: true }) },
+    readPorts: {
+      get: (capabilityId: string) => {
+        if (capabilityId === 'data-sources') {
+          return {
+            crossAssetProfiles: {
+              getProfile: async () => undefined,
+              resolveProfile: async (sourceId: string) => ({ sourceId, enabled: false, credentialRef: null })
+            },
+            sourceCredentials: { getByRef: async () => null },
+            requestGovernanceQueue: { enqueue: async () => undefined, close: () => undefined }
+          }
+        }
+        if (capabilityId === 'event-watch') {
+          return { queryMarketCalendarMonth: () => calendarUnavailable }
+        }
+        if (capabilityId === 'briefing') return { installBriefBackfill: () => undefined }
+        return undefined
+      }
+    },
+    analysisRepository: {
+      getEventGroup: () => undefined,
+      listRuns: () => [],
+      listEventGroups: () => [],
+      appendEventGroup: () => undefined,
+      latestQueuedReadingScenarioIndex: () => undefined
+    } as never
+  } as unknown as CapabilityRuntimePorts
+}
+
 const service = {
   queryCapitalConditionsSnapshot: async () => ({ state: 'unavailable' }),
   queryFearGreedSnapshot: async () => ({ state: 'unavailable' }),
   queryFundingRateHistory: async () => ({ state: 'unavailable' }),
   queryOpenInterestHistory: async () => ({ state: 'unavailable' }),
-  queryCrossAssetSnapshot,
-  queryMacroMarketSnapshot: () => macroSnapshot,
+  queryCrossAssetSnapshot: (input: Parameters<typeof marketWatchReadPorts.queryCrossAssetSnapshot>[0]) =>
+    marketWatchReadPorts.queryCrossAssetSnapshot(input),
+  queryMacroMarketSnapshot: () => marketWatchReadPorts.queryMacroMarketSnapshot(),
   queryMarketCalendarMonth: () => calendarUnavailable,
-  queryMarketDivergence: async () => ({ state: 'unavailable' }),
+  queryMarketDivergence: async () => ({ state: 'unavailable' }) as never,
   getSourceHealth: async () => undefined
 } as never
 
-afterEach(() => configureMarketWatchRuntime(undefined))
+afterEach(() => {
+  configureMarketWatchRuntime(undefined)
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
 
 describe('market-state snapshot golden (same run vs product context)', () => {
   it('matches the product snapshot facts, evidence refs and missing domains for the same read fixture', async () => {
-    configureMarketWatchAnalysisPorts({
-      now: () => AS_OF,
-      idFactory: () => 'mi-es-golden-1',
-      schemaVersion: 3,
-      policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
-      reads: {
-        queryCrossAssetSnapshot,
-        queryMacroMarketSnapshot: () => macroSnapshot,
-        queryMarketCalendarMonth: () => calendarUnavailable,
-        queryMarketDivergence: async () => ({ state: 'unavailable' }) as never
-      }
-    })
+    const dataDir = mkdtempSync(join(tmpdir(), 'mw-product-golden-'))
+    tempDirs.push(dataDir)
+    const at = Date.parse(AS_OF)
+    const store = createMacroMarketStore(join(dataDir, macroMarketStoragePolicy.fileName))
+    try {
+      store.append([
+        { series: 'dxy-real', atMs: at - 86_400_000, value: 100, observedAtMs: at - 86_400_000 },
+        { series: 'dxy-real', atMs: at, value: 104.2, observedAtMs: at },
+        { series: 'xau-usd', atMs: at - 7 * 86_400_000, value: 2000, observedAtMs: at - 7 * 86_400_000 },
+        { series: 'xau-usd', atMs: at - 86_400_000, value: 2500, observedAtMs: at - 86_400_000 },
+        { series: 'xau-usd', atMs: at, value: 2650, observedAtMs: at }
+      ])
+    } finally {
+      store.close()
+    }
+    configureMarketWatchRuntime(unifiedPorts(dataDir))
     const product = await buildMarketAnalysisContext({ eventGroupId: 'mi-eg-golden', asOf: AS_OF }, service)
     expect(product.state).toBe('available')
     if (product.state !== 'available') return

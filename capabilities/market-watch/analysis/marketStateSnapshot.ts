@@ -34,6 +34,7 @@ import { registerMarketWatchIpcHandlers, resetMarketWatchIpcRegistration } from 
 import { MARKET_WATCH_PRODUCT_ID } from '../macro-market/marketWatchIdentity'
 import { configureMarketWatchReadPortLookup } from '../public-query/marketWatchReadRuntime'
 import { configureMarketWatchRetentionStores } from '../public-query/marketWatchRetentionPorts'
+import { configureMarketWatchRuntimeAccess } from '../public-query/marketWatchRuntimeAccess'
 import { queryMarketDivergenceFromReadPorts } from '../public-query/divergenceReadPortQuery'
 import { setMarketDivergenceToolReader } from '../tools/marketDivergenceTool'
 import { wireCrossAssetFromRuntimePorts, type CrossAssetCapabilityPorts } from '../cross-asset/crossAssetWiring'
@@ -63,15 +64,6 @@ export type MarketStateReadPorts = Readonly<{
   dashboardFeedStatus?: Pick<DashboardFeedStatusQuery, 'status'>
 }>
 
-/** 过渡期产品装配注入面（旧读取接线）；统一装配切走后删除。 */
-export type MarketStateAnalysisPorts = Readonly<{
-  now: () => string
-  idFactory: () => string
-  schemaVersion: EvidenceSnapshot['schemaVersion']
-  policyVersion: string
-  reads: MarketStateReadPorts
-}>
-
 const MARKET_WATCH_ANALYSIS_POLICY_VERSION = 'cryptoMarketAnalysisTriggerPolicy.v1'
 
 /** 从统一端口里取 event-watch 的日历读口（§4.1.20.2：跨能力只走 readPorts）。 */
@@ -82,9 +74,17 @@ export type EventWatchCalendarReadPort = Readonly<{
 /** 平台统一 `CapabilityRuntimePorts` 的窄口（本能力实际用到的字段）。 */
 export type MarketStatePlatformPorts = CrossAssetCapabilityPorts
 
-let configuredRuntime: MarketStateAnalysisPorts | undefined
-let configuredPlatformRuntime: MarketStateAnalysisPorts | undefined
+type MarketStateRuntime = Readonly<{
+  now: () => string
+  idFactory: () => string
+  schemaVersion: EvidenceSnapshot['schemaVersion']
+  policyVersion: string
+  reads: MarketStateReadPorts
+}>
+
+let configuredPlatformRuntime: MarketStateRuntime | undefined
 let configuredDispose: (() => void) | undefined
+let configuredUnregisterDisposer: (() => void) | undefined
 
 function calendarReadOf(ports: MarketStatePlatformPorts): MarketStateReadPorts['queryMarketCalendarMonth'] {
   const eventWatch = ports.readPorts?.get<EventWatchCalendarReadPort>('event-watch')
@@ -97,17 +97,19 @@ function calendarReadOf(ports: MarketStatePlatformPorts): MarketStateReadPorts['
 /**
  * 平台自动装配按统一 `CapabilityRuntimePorts` 的窄口调用（§4.1.20.6）。
  *
- * 读别的能力只走 `ports.readPorts.get(...)`；平台字段走 `ports.*`。本能力自己的跨资产 / 宏观
- * 市场 / 背离读口尚未并入 configure（缺的端口见 README「统一端口缺字段」），这里先 fail-closed。
+ * 读别的能力只走 `ports.readPorts.get(...)`；平台字段走 `ports.*`。跨资产 / 宏观市场 / 背离
+ * 读口均在这里从统一端口自建的 store 与运行期得到；未配置时公开读口按各自 failure-code fail-closed。
  */
 export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | undefined): void {
   configuredDispose?.()
   configuredDispose = undefined
+  configuredUnregisterDisposer?.()
+  configuredUnregisterDisposer = undefined
   if (ports === undefined) {
     configuredPlatformRuntime = undefined
-    configuredRuntime = undefined
     configureMarketWatchReadPortLookup(undefined)
     configureMarketWatchRetentionStores(undefined)
+    configureMarketWatchRuntimeAccess(undefined)
     configureMarketWatchSignalProducers(undefined)
     setMarketDivergenceToolReader(undefined)
     resetMarketWatchIpcRegistration()
@@ -129,7 +131,12 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
     throw error
   }
   configuredDispose = wired.dispose
-  configuredRuntime = undefined
+  configuredUnregisterDisposer = ports.registerDisposer?.(async () => { wired.dispose() })
+  configureMarketWatchRuntimeAccess({
+    ...(wired.crossAssetRuntime === undefined ? {} : { runtime: wired.crossAssetRuntime }),
+    configuration: wired.crossAssetConfiguration,
+    ...(wired.crossAssetStore === undefined ? {} : { store: wired.crossAssetStore })
+  })
   const readPorts = ports.readPorts
   configuredPlatformRuntime = {
     now: ports.now,
@@ -152,23 +159,13 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
   setMarketDivergenceToolReader(input => queryMarketDivergenceFromReadPorts(readPorts, input as Readonly<{ asOf: string }>))
 }
 
-/**
- * 过渡期产品装配入口（`analysisCapabilityRuntimeWiring`）：旧读口接线按原形注入。
- * 平台自动装配接管后删；`configureMarketWatchRuntime` 不再接收这组定制 `reads`。
- */
-export function configureMarketWatchAnalysisPorts(ports: MarketStateAnalysisPorts | undefined): void {
-  configuredRuntime = ports
-  const divergence = ports?.reads.queryMarketDivergence
-  setMarketDivergenceToolReader(divergence === undefined ? undefined : input => divergence(input as Readonly<{ asOf: string }>))
-}
-
 export function marketWatchRuntimeConfigured(): boolean {
-  return configuredPlatformRuntime !== undefined || configuredRuntime !== undefined
+  return configuredPlatformRuntime !== undefined
 }
 
 /** 包内读口（`public-query/marketWatchReadPorts.ts`）取同一次注入的读口实例；不经公开入口导出。 */
 export function configuredMarketWatchReads(): MarketStateReadPorts | undefined {
-  return (configuredPlatformRuntime ?? configuredRuntime)?.reads
+  return configuredPlatformRuntime?.reads
 }
 
 const UNCONFIGURED_ERROR = 'analysis-read-runtime-unconfigured'
@@ -301,7 +298,7 @@ function sortFacts(facts: readonly AgentFact[]): readonly AgentFact[] {
 }
 
 export async function buildMarketStateSnapshot(input: AnalysisRunContext): Promise<EvidenceSnapshot> {
-  const runtime = configuredPlatformRuntime ?? configuredRuntime
+  const runtime = configuredPlatformRuntime
   if (runtime === undefined) throw new Error(UNCONFIGURED_ERROR)
   const asOf = input.now
   const eventGroupId = input.run.eventGroupId

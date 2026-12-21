@@ -30,12 +30,12 @@ export type MarketWatchCrossAssetIpcState = Readonly<{
 let crossAssetState: MarketWatchCrossAssetIpcState | undefined
 const configuredProducts = new Set<string>()
 
-/** `wireCrossAsset` 建好跨资产运行时/查询/配置后登记（晚绑定）。 */
+/** 统一装配建好跨资产运行时/查询/配置后登记（晚绑定）。 */
 export function configureMarketWatchCrossAssetIpcState(state: MarketWatchCrossAssetIpcState | undefined): void {
   crossAssetState = state
 }
 
-/** 这条产品是否已由本能力的 configure 自注册过 IPC（给旧 wireCrossAsset 跳过重复注册用）。 */
+/** 这条产品是否已由本能力的 configure 自注册过 IPC（内部装配避免重复登记）。 */
 export function marketWatchIpcConfiguredFor(productId: string): boolean {
   return configuredProducts.has(productId)
 }

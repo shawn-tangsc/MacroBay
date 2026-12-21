@@ -1,10 +1,15 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
-  configureMarketWatchAnalysisPorts,
+  configuredMarketWatchReads,
   configureMarketWatchRuntime,
-  type MarketStateAnalysisPorts
+  type MarketStateReadPorts
 } from '../analysis/marketStateSnapshot'
+import { unifiedRuntimePorts } from '../analysis/__fixtures__/unifiedRuntimePorts'
 import { marketWatchCapabilityManifest } from '../capability.manifest'
 import type { DivergenceLegReader } from '../divergence/marketDivergenceQuery'
 import { recordCrossAssetFailure } from './crossAssetFailureReason'
@@ -13,7 +18,10 @@ import {
   queryMacroMarketSnapshot, queryMarketDivergence
 } from './marketWatchReadPorts'
 
+vi.mock('electron', () => ({ net: { fetch: () => Promise.reject(new Error('offline-in-test')) } }))
+
 const AS_OF = '2026-07-08T10:30:00.000Z'
+const tempDirs: string[] = []
 
 function crossAssetSnapshot() {
   const now = Date.parse(AS_OF)
@@ -31,25 +39,20 @@ function crossAssetSnapshot() {
   }
 }
 
-function runtime(reads: Partial<MarketStateAnalysisPorts['reads']> = {}): MarketStateAnalysisPorts {
-  return {
-    now: () => AS_OF,
-    idFactory: () => 'mi-es-1',
-    schemaVersion: 3,
-    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
-    reads: {
-      queryCrossAssetSnapshot: async () => undefined,
-      queryMacroMarketSnapshot: () => undefined,
-      queryMarketCalendarMonth: () => ({ state: 'unavailable' } as never),
-      ...reads
-    }
-  }
+/** 统一运行时先自建读口，再按用例覆盖需要观察的那一格（不改生产入口）。 */
+function configureRuntime(overrides: Partial<MarketStateReadPorts> = {}): void {
+  const dataDir = mkdtempSync(join(tmpdir(), 'mw-readports-'))
+  tempDirs.push(dataDir)
+  configureMarketWatchRuntime(unifiedRuntimePorts({ dataDir, asOf: AS_OF }))
+  const reads = configuredMarketWatchReads()
+  if (reads === undefined) throw new Error('test runtime was not configured')
+  Object.assign(reads as unknown as Record<string, unknown>, overrides)
 }
 
 afterEach(() => {
   configureMarketWatchRuntime(undefined)
-  configureMarketWatchAnalysisPorts(undefined)
   recordCrossAssetFailure(null)
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
 describe('market-watch public read ports · cross asset', () => {
@@ -70,25 +73,25 @@ describe('market-watch public read ports · cross asset', () => {
     expect(getCrossAssetQueryFailure()).toBe('not-wired')
   })
 
-  it('delegates to the injected read instance, forwards knowledgeAt, and validates the shape it returns', async () => {
+  it('delegates to the capability read instance, forwards knowledgeAt, and validates the shape it returns', async () => {
     const queryCrossAssetSnapshotRead = vi.fn(async () => crossAssetSnapshot())
-    configureMarketWatchAnalysisPorts(runtime({ queryCrossAssetSnapshot: queryCrossAssetSnapshotRead }))
+    configureRuntime({ queryCrossAssetSnapshot: queryCrossAssetSnapshotRead })
     await expect(queryCrossAssetSnapshot({ range: '1h', asOf: AS_OF, knowledgeAt: AS_OF }))
       .resolves.toMatchObject({ mode: 'historical', range: '1h' })
     expect(queryCrossAssetSnapshotRead).toHaveBeenCalledWith({ range: '1h', asOf: AS_OF, knowledgeAt: AS_OF })
     expect(getCrossAssetQueryFailure()).toBeNull()
   })
 
-  it('keeps a throwing or malformed injected read as its own failure reason', async () => {
-    configureMarketWatchAnalysisPorts(runtime({
+  it('keeps a throwing or malformed read as its own failure reason', async () => {
+    configureRuntime({
       queryCrossAssetSnapshot: async () => { throw new Error('store-unavailable') }
-    }))
+    })
     await expect(queryCrossAssetSnapshot({ range: '1h', asOf: AS_OF, knowledgeAt: AS_OF })).resolves.toBeUndefined()
     expect(getCrossAssetQueryFailure()).toBe('threw:store-unavailable')
 
-    configureMarketWatchAnalysisPorts(runtime({
+    configureRuntime({
       queryCrossAssetSnapshot: async () => ({ schemaVersion: 1, mode: 'historical' }) as never
-    }))
+    })
     await expect(queryCrossAssetSnapshot({ range: '1h', asOf: AS_OF, knowledgeAt: AS_OF })).resolves.toBeUndefined()
     expect(getCrossAssetQueryFailure()).toMatch(/^rejected:/u)
   })
@@ -127,35 +130,33 @@ describe('market-watch public read ports · divergence', () => {
     })
   })
 
-  it('uses the legacy injected divergence reader when no unified read-port lookup is configured', async () => {
-    const legacyQuery = vi.fn(async () => ({ state: 'available' as const, asOf, rows: [], withheld: [], escalated: false }))
-    configureMarketWatchAnalysisPorts(runtime({ queryMarketDivergence: legacyQuery }))
-    await expect(queryMarketDivergence({ asOf })).resolves.toEqual({
-      state: 'available', asOf, rows: [], withheld: [], escalated: false
+  it('reads the legs from the unified read-port lookup when no explicit reader is passed', async () => {
+    configureRuntime()
+    await expect(queryMarketDivergence({ asOf })).resolves.toMatchObject({
+      state: 'unavailable', reason: 'all-legs-missing'
     })
-    expect(legacyQuery).toHaveBeenCalledWith({ asOf })
   })
 })
 
 describe('market-watch public read ports · macro market snapshot and dashboard feed status', () => {
-  it('reads the macro market snapshot through the injected read instance', () => {
+  it('reads the macro market snapshot through the capability read instance', () => {
     const snapshot = { state: 'available' as const, asOf: AS_OF, readings: [], caveats: [] }
-    configureMarketWatchAnalysisPorts(runtime({ queryMacroMarketSnapshot: () => snapshot }))
+    configureRuntime({ queryMacroMarketSnapshot: () => snapshot })
     expect(queryMacroMarketSnapshot()).toBe(snapshot)
   })
 
   it('fails closed for the macro snapshot when the instance is missing or throws', () => {
     expect(queryMacroMarketSnapshot()).toBeUndefined()
-    configureMarketWatchAnalysisPorts(runtime({ queryMacroMarketSnapshot: () => { throw new Error('store down') } }))
+    configureRuntime({ queryMacroMarketSnapshot: () => { throw new Error('store down') } })
     expect(queryMacroMarketSnapshot()).toBeUndefined()
   })
 
-  it('answers the dashboard feed status from its injected query and rejects a non-empty payload', async () => {
-    configureMarketWatchAnalysisPorts(runtime({
+  it('answers the dashboard feed status from its read instance and rejects a non-empty payload', async () => {
+    configureRuntime({
       dashboardFeedStatus: {
         status: async () => [{ sourceId: 'twelve-data-market' as const, enabled: true, hasCredential: true }]
       }
-    }))
+    })
     await expect(dashboardFeedStatus({})).resolves.toEqual({
       state: 'available',
       sources: [{ sourceId: 'twelve-data-market', enabled: true, hasCredential: true }]
@@ -167,9 +168,9 @@ describe('market-watch public read ports · macro market snapshot and dashboard 
 
   it('answers unavailable when the dashboard feed status instance is not wired or throws', async () => {
     await expect(dashboardFeedStatus({})).resolves.toEqual({ state: 'unavailable', reason: 'notes-unreadable' })
-    configureMarketWatchAnalysisPorts(runtime({
+    configureRuntime({
       dashboardFeedStatus: { status: async () => { throw new Error('notes unreadable') } }
-    }))
+    })
     await expect(dashboardFeedStatus({})).resolves.toEqual({ state: 'unavailable', reason: 'notes-unreadable' })
   })
 })

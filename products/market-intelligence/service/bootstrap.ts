@@ -13,21 +13,11 @@ import { createEvidenceTaskRecorder } from '@capabilities/event-watch'
 import { app } from 'electron'
 import { createPlatformWebSocketFactory } from '@platform/network/platformWebSocket'
 import type { NetworkSettings } from '@platform/settings/schema/appSettings'
-import { createCrossAssetStore, crossAssetStoragePolicy } from '@capabilities/market-watch'
 import { setNewsSentimentLogSink, wireNewsWorkflow } from '@capabilities/intelligence'
 import { registerMarketRetention } from '@capabilities/data-sources'
-import { createCrossAssetRuntime } from '@capabilities/market-watch'
-import { createBinanceCrossAssetClient } from '@capabilities/market-watch'
-import { createBinanceCrossAssetStream } from '@capabilities/market-watch'
-import { createCrossAssetSourceConfiguration } from '@capabilities/market-watch'
-import { createCrossAssetSnapshotQuery } from '@capabilities/market-watch'
-import { createCrossAssetIndexRuntime } from '@capabilities/market-watch'
-import { crossAssetPolicy } from '@capabilities/market-watch'
-import { installBriefMarketBackfill } from '@capabilities/briefing'
 import { createZodiacHallWriter } from '@capabilities/event-watch'
 import { createOxDivisionMemberFileStorage, createOxDivisionMemberStore } from '@capabilities/event-watch'
 import { recordDragonHallEntry } from '@capabilities/macro-research'
-import { registerCrossAssetIpc } from '@capabilities/market-watch'
 import { currentReaderTimeZone, getIntelligenceModule, getIntelligenceProductDataDir, INTELLIGENCE_PRODUCT_ID } from './intelligence/intelligenceModule'
 import { getModulePlatformHooks } from './intelligence/intelligenceModuleEnvironment'
 import { webSearchHooksOf } from '@platform/ai/web-search'
@@ -40,15 +30,12 @@ import { wireZeroXRouterCalendarSchedule } from '@capabilities/event-watch'
 import { scheduleHistoricalValueFill } from '@capabilities/event-watch'
 import { createNarwhalStandardRowsWriter, startCalendarStandardRows } from '@capabilities/event-watch'
 import { wireMacroIndicatorReadings } from '@capabilities/macro-research'
-import { wireCrossAsset } from '@capabilities/market-watch'
 import { registerTranslationRecordsCache } from '@capabilities/data-sources'
 import { analysisManualEntryWiring, registerMarketAnalysisIpc } from './intelligence/ipc/marketAnalysisIpc'
 import type { ProductAgentPlatformDeps } from '@platform/desktop/main/productAgentPlatformWiring'
 import { mountSignalAnalysisReader } from '@platform/ai/analysis-run/run/mountSignalAnalysisReader'
 import { registerIntelligenceAgentToolHandlers } from '../agent-capabilities/handlerRegistry'
 import type { MacroCalendarWriteOps as MacroCalendarOps } from '@capabilities/event-watch'
-import type { CrossAssetSnapshotToolPort, CrossAssetWriteHandlerDeps } from '@capabilities/market-watch'
-type CrossAssetOps = CrossAssetWriteHandlerDeps['crossAssetOps'] & Pick<CrossAssetSnapshotToolPort, 'readLeaseState'>
 import { createMacroCalendarJobsWiring, createMacroCalendarScheduleBackend, wireCalendarReadings, wireMacroCalendarEventInterpretation } from '@capabilities/event-watch'
 import { landedFilterReader, registerCalendarEventReminder } from '@capabilities/event-watch'
 import { createCalendarReminderSettingsStore } from '@capabilities/event-watch'
@@ -64,7 +51,7 @@ import { createPolicyPathRuntime } from '@capabilities/macro-research'
 import { createMacroEconomicCalendarQueryService } from '@capabilities/event-watch'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
-import { createBtcDayCloseReader, OPTION_SKEW_COLLECT_JOB_ID, wireOptionSkew } from '@capabilities/sentiment'
+import { OPTION_SKEW_COLLECT_JOB_ID, wireOptionSkew } from '@capabilities/sentiment'
 import { allSources } from '@capabilities/data-sources/browser'
 import { syncOfficialStandardRows } from '@capabilities/event-watch'
 import { createStandardMonthPageReader } from '@capabilities/event-watch'
@@ -84,7 +71,7 @@ import { configureEventWatchIpc } from '@capabilities/event-watch'
 import { createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProviderProfileStore } from '@capabilities/event-watch'
 import { createMacroCalendarWriteActions } from '@capabilities/event-watch'
 import { registerAskBotWorkflow } from '@platform/ai/agent/capabilities/askBot'
-import { createMacroMarketSnapshotQuery, setMacroMarketSnapshotToolReader } from '@capabilities/market-watch'
+import { createMacroMarketSnapshotQuery, marketWatchCrossAssetOps, marketWatchReadPorts, setMacroMarketSnapshotToolReader } from '@capabilities/market-watch'
 import { createMacroHistoryAsOfQuery } from '@capabilities/briefing'
 import { registerProvenanceIpc } from '@platform/ai/analysis-run/provenance/registerProvenanceIpc'
 import { registerTraceabilityOwners } from '@capabilities/market-watch'
@@ -251,12 +238,9 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     isEnabled: async () => (await intelligenceModule.sourceProfileStore.resolveProfile('deribit-options')).enabled,
     // DVOL 与偏斜同一组采集、同一份存储：读口在这里一起接上，「未接」与「没有读数」才分得开。
     // 卡底那句的 BTC 日收盘也在这里接：日界归跨资产 `closeAtUtcDay`，`asOfMs` 每次查询由卡带进来，这里不固化时刻。
-    onReady: (parts) => { intelligenceModule.publicQueryService.setOptionSkewReader(() => parts.readSnapshot()); intelligenceModule.publicQueryService.setDvolReader(parts.readDvol); intelligenceModule.publicQueryService.setBtcDayCloseReader(createBtcDayCloseReader(() => crossAssetStore)); intelligenceModule.sourcesService.setOptionSkewProbe(() => parts.probe()); readOptionSkewFetchFailureCode = parts.readLastFetchFailureCode }
+    onReady: (parts) => { intelligenceModule.publicQueryService.setOptionSkewReader(() => parts.readSnapshot()); intelligenceModule.publicQueryService.setDvolReader(parts.readDvol); intelligenceModule.publicQueryService.setBtcDayCloseReader(marketWatchReadPorts.readBtcDayClose); intelligenceModule.sourcesService.setOptionSkewProbe(() => parts.probe()); readOptionSkewFetchFailureCode = parts.readLastFetchFailureCode }
   })
   sourceEnableListeners.set('deribit-options', () => optionSkewWiring.sync({ collectNow: true }))
-  const {
-    crossAssetConfiguration, crossAssetStore, crossAssetRuntime, crossAssetIndexRuntime
-  } = wireCrossAsset({ register, deps, intelligenceModule, productId: 'market-intelligence', installBriefBackfill: installBriefMarketBackfill, productDataDir: getIntelligenceProductDataDir(), readerTimeZone: () => currentReaderTimeZone() })
   // 保留期：每日一跑与启动各看一眼；macro / crossAsset / 分析仓 / 舆情库由 data-sources 在作业执行时
   // 经统一端口读口晚取（market-watch 的 retentionStores、平台 analysisRepository、intelligence 的
   // newsRetentionTarget），原始记录库仍由产品装配传入它现有的 store。
@@ -428,9 +412,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   deps.registerProductDisposer?.(async () => {
     // The gold stream closes first: it must not survive the module whose store it reports against.
     await intelligenceModule.macroMarketLive.dispose()
-    crossAssetIndexRuntime?.dispose()
-    await crossAssetRuntime?.dispose()
-    crossAssetStore?.close()
     narwhalCalendarAssembly.dispose()
     blsScheduleAndValuesScheduler.dispose()
     await marketCalendar.dispose()
@@ -622,16 +603,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
         : null
     }
   }
-  const crossAssetOps: CrossAssetOps = {
-    acquire: async () => (crossAssetRuntime ? crossAssetRuntime.acquire() : { state: 'unavailable' as const }),
-    renew: async (leaseId) => (crossAssetRuntime ? crossAssetRuntime.renew(leaseId) : { state: 'unavailable' as const }),
-    release: async (leaseId) => (crossAssetRuntime ? crossAssetRuntime.release(leaseId) : { state: 'unavailable' as const }),
-    refresh: async (leaseId) => (crossAssetRuntime ? crossAssetRuntime.refresh(leaseId) : { state: 'unavailable' as const }),
-    testInterface: async () => (crossAssetRuntime ? crossAssetRuntime.testInterface() : { state: 'unavailable' as const }),
-    cancelInterfaceTest: async () => (crossAssetRuntime ? crossAssetRuntime.cancelInterfaceTest() : ({ state: 'unavailable' as const })),
-    readConfiguration: () => crossAssetConfiguration.read(),
-    readLeaseState: async () => crossAssetRuntime?.leaseState() ?? 'unknown'
-  }
+  const crossAssetOps = marketWatchCrossAssetOps()
   configureEventWatchIpc({
     productId: INTELLIGENCE_PRODUCT_ID,
     ipc: { register },

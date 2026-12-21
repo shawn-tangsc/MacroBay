@@ -1,4 +1,3 @@
-import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 import type { createCrossAssetRuntime } from '@capabilities/market-watch'
 import type { createCrossAssetSnapshotQuery } from '@capabilities/market-watch/browser'
 import type { createCrossAssetSourceConfiguration } from '@capabilities/market-watch/browser'
@@ -44,9 +43,4 @@ export function createCrossAssetIpcHandlers(deps: CrossAssetIpcDeps): Readonly<R
     }
   }
   return Object.freeze(handlers)
-}
-
-export function registerCrossAssetIpc(register: ProductIpcRegistrar, deps: CrossAssetIpcDeps & { productId: string }) {
-  const handlers = createCrossAssetIpcHandlers(deps)
-  for (const [method, handler] of Object.entries(handlers)) register(deps.productId, method, handler)
 }

@@ -15,7 +15,6 @@ import { createCrossAssetRuntime } from '@capabilities/market-watch'
 import { createCrossAssetSnapshotQuery } from '@capabilities/market-watch/browser'
 import { createCrossAssetSourceConfiguration } from '@capabilities/market-watch/browser'
 import { createCrossAssetStore, crossAssetStoragePolicy } from '@capabilities/market-watch'
-import { registerCrossAssetIpc } from '@capabilities/market-watch'
 import { crossAssetPolicy } from '@capabilities/market-watch/browser'
 import { attachMarketStateRangeBreakSignals } from '@capabilities/market-watch'
 import { attachMarketStateReadingChangeSignals } from '@capabilities/market-watch'
@@ -38,6 +37,7 @@ import { notifySourceRefusal } from '@capabilities/market-watch'
 import { createSourceRefusalRegistry } from '@capabilities/market-watch/browser'
 import type { SourceProfileStore } from '@capabilities/data-sources'
 import { configureMarketWatchCrossAssetIpcState, marketWatchIpcConfiguredFor } from '../ipc/marketWatchIpcRuntime'
+import { createCrossAssetIpcHandlers } from '../ipc/registerCrossAssetIpc'
 import { configureMarketWatchRetentionStores } from '../public-query/marketWatchRetentionPorts'
 import { createMacroMarketStore, macroMarketStoragePolicy } from '../macro-market/macroMarketStore'
 import { createMacroMarketRuntime } from '../macro-market/macroMarketRuntime'
@@ -91,8 +91,8 @@ type CrossAssetWiringLegacyServices = CrossAssetWiringModule & Readonly<{
 /**
  * crossAsset 装配对统一端口的收口（§4.1.20.6）。
  *
- * 平台能力全部从 `CapabilityRuntimePorts` 取；跨能力/平台 AI 仍缺的字段显式列在
- * `services` 里，未进入统一端口前由产品过渡注入（缺字段归属见 README「统一端口缺字段」）。
+ * 平台字段与跨能力读口全部从 `CapabilityRuntimePorts` 取（跨能力只经 `readPorts.get(...)`）；
+ * 不再接受产品 `IntelligenceModule` 或 `services` 形注入。
  */
 export type CrossAssetCapabilityPorts = Readonly<{
   productId: CapabilityRuntimePorts['productId']
@@ -110,6 +110,7 @@ export type CrossAssetCapabilityPorts = Readonly<{
   readPorts: CapabilityRuntimePorts['readPorts']
   analysisRepository: CapabilityRuntimePorts['analysisRepository']
   analysisCommands?: CapabilityRuntimePorts['analysisCommands']
+  registerDisposer?: CapabilityRuntimePorts['registerDisposer']
 }>
 
 type BriefingReadPort = Readonly<{
@@ -137,7 +138,7 @@ const readingChangeTriggerKeys = Object.freeze([
   `signal.market-state.${readingChangeRuleIds.noMatch}`
 ])
 
-export function wireCrossAsset(input: Readonly<{
+function wireCrossAsset(input: Readonly<{
   register: ProductIpcRegistrar
   deps: CrossAssetWiringDeps
   intelligenceModule: CrossAssetWiringLegacyServices
@@ -242,7 +243,10 @@ export function wireCrossAsset(input: Readonly<{
     log: (event, fields) => input.deps.log?.('info', event, { ...(fields ?? {}) })
   }) : undefined
   if (!marketWatchIpcConfiguredFor(input.productId)) {
-    registerCrossAssetIpc(input.register, { productId: input.productId, now: Date.now, runtime: crossAssetRuntime, query: crossAssetQuery, configuration: crossAssetConfiguration })
+    const handlers = createCrossAssetIpcHandlers({
+      now: Date.now, runtime: crossAssetRuntime, query: crossAssetQuery, configuration: crossAssetConfiguration
+    })
+    for (const [method, handler] of Object.entries(handlers)) input.register(input.productId, method, handler)
   }
   configureMarketWatchCrossAssetIpcState({
     ...(crossAssetRuntime === undefined ? {} : { runtime: crossAssetRuntime }),

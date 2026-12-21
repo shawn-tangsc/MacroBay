@@ -1,9 +1,16 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { AnalysisCapabilityHooks, AnalysisRunContext, AnalysisValidateContext } from '@platform/ai/analysis-run/contracts/hooks'
 import { createAnalysisHookRegistry, mergeAnalysisHookSlots, selectAnalysisCapabilityHookBase } from '@platform/ai/analysis-run/run/hookRegistry'
-import { configureMarketWatchAnalysisPorts, configureMarketWatchRuntime } from './marketStateSnapshot'
+import { configureMarketWatchRuntime } from './marketStateSnapshot'
 import { marketWatchAnalysisHookContributions } from './hooks'
+import { unifiedRuntimePorts } from './__fixtures__/unifiedRuntimePorts'
+
+vi.mock('electron', () => ({ net: { fetch: () => Promise.reject(new Error('offline-in-test')) } }))
 
 const AS_OF = '2026-12-20T00:00:00.000Z'
 
@@ -58,29 +65,27 @@ describe('market-watch base 四方法经 AnalysisHookRegistry 合并后的运行
       sections: expect.any(Array)
     })
 
-    configureMarketWatchAnalysisPorts({
-      now: () => AS_OF,
-      idFactory: () => 'mi-es-runtime-assert',
-      schemaVersion: 3,
-      policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
-      reads: {
-        queryCrossAssetSnapshot: async () => undefined,
-        queryMacroMarketSnapshot: () => undefined,
-        queryMarketCalendarMonth: () => ({ state: 'unavailable', failureCode: 'query-unavailable' } as never)
-      }
-    })
-    const snapshot = await resolved.buildSnapshot(context())
-    expect(snapshot).toMatchObject({
-      id: 'mi-es-runtime-assert',
-      eventGroupId: 'mi-eg-1',
-      profileId: 'crypto-market-analysis-v1'
-    })
+    const dataDir = mkdtempSync(join(tmpdir(), 'mw-base-runtime-'))
+    try {
+      configureMarketWatchRuntime(unifiedRuntimePorts({
+        dataDir, asOf: AS_OF, newId: () => 'runtime-assert'
+      }))
+      const snapshot = await resolved.buildSnapshot(context())
+      expect(snapshot).toMatchObject({
+        id: 'mi-es-runtime-assert',
+        eventGroupId: 'mi-eg-1',
+        profileId: 'crypto-market-analysis-v1'
+      })
 
-    const verdict = await resolved.validateOutput({
-      ...context(),
-      snapshot,
-      output: {}
-    } as AnalysisValidateContext)
-    expect(verdict).toMatchObject({ ok: false, errorCode: 'analysis-invalid-output-schema' })
+      const verdict = await resolved.validateOutput({
+        ...context(),
+        snapshot,
+        output: {}
+      } as AnalysisValidateContext)
+      expect(verdict).toMatchObject({ ok: false, errorCode: 'analysis-invalid-output-schema' })
+    } finally {
+      configureMarketWatchRuntime(undefined)
+      rmSync(dataDir, { recursive: true, force: true })
+    }
   })
 })

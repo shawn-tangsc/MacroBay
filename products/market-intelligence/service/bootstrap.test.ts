@@ -30,7 +30,6 @@ import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generat
 import { capabilityAssembly } from '@capabilities/generated/capabilityAssembly'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { crossAssetMethods } from '@capabilities/market-watch/browser'
-import * as crossAssetStorage from '@capabilities/market-watch'
 
 /**
  * 这个文件的每个用例都要一整套端口。`getTimeZone` 是**必填**的（排程与日界都据它），
@@ -70,6 +69,7 @@ const PLATFORM_OWNED_METHODS = new Set<string>([
       | undefined
     return entry?.ipcChannels ?? []
   }),
+  ...Object.values(crossAssetMethods),
   'intelligence.postRunSource',
   'intelligence.coreIndicatorSources.read',
   'intelligence.coreIndicatorSources.set'
@@ -119,19 +119,6 @@ function resetTempDir(): void {
 }
 
 describe('market-intelligence product bootstrap', () => {
-  it('isolates a cross-asset database open failure without losing the existing product routes', async () => {
-    const open = vi.spyOn(crossAssetStorage, 'createCrossAssetStore').mockImplementationOnce(() => { throw Error('private filesystem error') })
-    const registry = createProductIpcRegistry()
-    const disposers: (() => Promise<void> | void)[] = []
-    try {
-      expect(() => bootServices({ register: registry.register, jobRuntime: createJobRuntime(), eventBusRuntime: createEventBusRuntime(),
-        registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), platformFetch: vi.fn(),
-        registerProductDisposer: handler => { disposers.push(handler); return () => undefined } })).not.toThrow()
-      const methods = registry.seal().map(item => item.method)
-      expect(methods).toContain(marketCalendarPublicPolicy.methods.query)
-      expect(await registry.invoke('market-intelligence', crossAssetMethods.query, { range: '1h' })).toEqual({ state: 'unavailable' })
-    } finally { open.mockRestore(); for (const dispose of disposers) await dispose() }
-  })
   /**
    * **平台的只读检索必须透传进模块 hooks**（2026-12-10 真因）：以前只转了「供应商就绪」这一个判断，
    * `searchWeb` 一次都没进来，`releaseSearchAccessFromHooks` 永远走「宿主没给口子」，
@@ -158,23 +145,6 @@ describe('market-intelligence product bootstrap', () => {
     } finally { resetIntelligenceModuleForTests() }
   })
 
-  it('registers all cross-asset methods without network startup and keeps queries read-only', async () => {
-    const registry = createProductIpcRegistry()
-    const fetch = vi.fn()
-    const dispose: (() => Promise<void> | void)[] = []
-    bootServices({ register: registry.register, jobRuntime: createJobRuntime(), eventBusRuntime: createEventBusRuntime(),
-      registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), platformFetch: fetch,
-      getNetworkSettings: async () => ({ proxyMode: 'none', proxyUrl: '', proxyBypassRules: '' }),
-      registerProductDisposer: handler => { dispose.push(handler); return () => undefined } })
-    try {
-      const methods = registry.seal().map(item => item.method)
-      expect(methods).toEqual(expect.arrayContaining(Object.values(crossAssetMethods)))
-      expect(marketIntelligenceProductManifest.serviceRoutes.map(item => item.method)).toEqual(expect.arrayContaining(Object.values(crossAssetMethods)))
-      const snapshot = await registry.invoke('market-intelligence', crossAssetMethods.query, { range: '1h' })
-      expect(snapshot).toMatchObject({ mode: 'current', range: '1h' })
-      expect(fetch).not.toHaveBeenCalled()
-    } finally { for (const handler of dispose) await handler() }
-  })
   it('registers manual market query and refresh without issuing a startup market request', () => {
     const fetch = vi.fn()
     const methods: string[] = []

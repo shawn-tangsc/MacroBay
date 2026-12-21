@@ -15,6 +15,7 @@ import { configuredMarketWatchReads } from '../analysis/marketStateSnapshot'
 import { queryMarketDivergenceFromReadPorts } from './divergenceReadPortQuery'
 import { configuredMarketWatchReadPortLookup } from './marketWatchReadRuntime'
 import { marketWatchRetentionStores } from './marketWatchRetentionPorts'
+import { readMarketWatchBtcDayClose } from './marketWatchRuntimeAccess'
 import { queryMarketWatchModuleSignals } from '../signals/marketWatchSignalProducers'
 
 /**
@@ -71,7 +72,9 @@ export const marketWatchReadPorts = Object.freeze({
   /** 保留期目标（`retain-market-history` 作业晚取）：调用时才读当前已登记的 store 与缺站原因。 */
   retentionStores: marketWatchRetentionStores,
   /** 本能力自建的模块信号 producer 查询（平台/分析扫描经 readPorts 取，不再由产品注入）。 */
-  queryModuleSignals: queryMarketWatchModuleSignals
+  queryModuleSignals: queryMarketWatchModuleSignals,
+  /** 某一天（UTC）的 BTC 收盘读口（情绪合并卡用）：读能力自建的跨资产 store。 */
+  readBtcDayClose: readMarketWatchBtcDayClose
 })
 
 /**
@@ -84,10 +87,6 @@ export async function queryMarketDivergence(input: Readonly<{
   if (input.read !== undefined) return queryMarketDivergenceAsync({ asOf: input.asOf, read: input.read })
   const lookup = configuredMarketWatchReadPortLookup()
   if (lookup !== undefined) return queryMarketDivergenceFromReadPorts(lookup, { asOf: input.asOf })
-  // 过渡：旧路径此刻只由 `configureMarketWatchAnalysisPorts` 注入了 reads，没有统一 readPorts
-  // 查找口；用它自己那份背离读取器兜底，别把明明已接的读口答成 all-legs-missing。
-  const legacyRead = configuredMarketWatchReads()?.queryMarketDivergence
-  if (legacyRead !== undefined) return legacyRead({ asOf: input.asOf })
   return divergenceUnavailable('all-legs-missing')
 }
 

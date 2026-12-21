@@ -13,8 +13,6 @@ import type { JobRuntime } from '@platform/jobs'
 import { createEventBusRuntime } from '@platform/message-bus'
 
 import { registerServices } from './bootstrap'
-import { CROSS_ASSET_INDEX_COLLECT_JOB_ID } from '@capabilities/market-watch'
-import { crossAssetPolicy } from '@capabilities/market-watch/browser'
 import { resetIntelligenceModuleForTests } from './intelligence/intelligenceModule'
 
 /**
@@ -67,12 +65,6 @@ function inertJobRuntime(onRegister: (handlerId: string) => void): JobRuntime {
   } as unknown as JobRuntime
 }
 
-/**
- * 采集档位按联合类型取出来再比：策略对象是 `as const`，字段类型被收窄成字面量
- * `'unsupported-by-plan'`，直接和 `'scheduled'` 比会被 TS 判成「两类型不相交」。
- */
-const crossAssetIndexCollection = crossAssetPolicy.index.collection as 'scheduled' | 'unsupported-by-plan'
-
 const EXPECTED_HANDLER_IDS: readonly string[] = [
   'market-intelligence.analysisSessionSlots',
   'market-intelligence.archiveCompaction',
@@ -80,22 +72,14 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   // AI 解读的「补生成」作业已撤（用户 2026-12-15：「我不需要你补生成」）：
   // 自动解读改由「发布到点」那条链触发（播报那一拍），不再有独立作业——这一格里不该出现它。
   'market-intelligence.calendar-event-reminder',
-  // 下面三条是**HEAD 上已注册**、而这份快照当初漏登记的（2026-12-15 补）：
+  // 下面两条是**HEAD 上已注册**、而这份快照当初漏登记的（2026-12-15 补）：
   // 快照的价值是「缺/多皆空」，不是「恰好我记得的那几条」。
-  'market-intelligence.marketStateWeekly',
   'market-intelligence.refreshMacroCalendar.webEvidence',
   'market-intelligence.calendar-integrity-audit',
   // 日历发布分析：发布时写待跑行、到点由一分钟扫描入队（2026-11-27 接上）。
   'market-intelligence.calendarReleaseAnalysis',
-  /**
-   * 纳指真实指数的采集作业**跟着策略开关走**，不手抄 id：今天套餐不含 USTEC
-   * （`collection: 'unsupported-by-plan'`，`cf2474277`），装配就 deliberately 不注册它；
-   * 换到能采 USTEC 的套餐后把 `collection` 改回 `'scheduled'`，作业与这条期望一起回来。
-   *
-   * 读同一处开关而不是删掉这一行：删掉之后，将来恢复采集时没人会想起把期望加回来，
-   * 这条守卫就永久少盯一个 handler。恢复路径的形状另有 `crossAssetIndexRuntime.test.ts` 钉着。
-   */
-  ...(crossAssetIndexCollection === 'scheduled' ? [CROSS_ASSET_INDEX_COLLECT_JOB_ID] : []),
+  // market-watch 的周档与跨资产指数作业归能力 `runtime.configure`（平台生成装配注册），
+  // 产品 bootstrap 不再注册它们，因此不在这份产品侧快照里。
   // 合约拥挤度落库（2026-12-07）：三个能力各一个每小时定义，读者关掉哪项就摘掉哪个。
   'market-intelligence.collect-futures-crowding-footprint',
   'market-intelligence.collect-futures-crowding-liquidation',

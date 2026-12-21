@@ -31,7 +31,7 @@
 - **`ui/index.ts`** — 渲染层组件入口（`@capabilities/market-watch/ui`）。只做转出，不写组件、
   不做注册：面板与图表件、hooks/store、`DashboardCellState`、读口客户端类型、`i18n` 表与
   `settings/QuotesSourceSettings`（文件名即导出名，设置中心按 manifest 的 `component` 懒加载）。
-- **`capability.manifest.ts`** — 能力包声明（当前 version 8，纯数据）：`id: 'market-watch'`、
+- **`capability.manifest.ts`** — 能力包声明（当前 version 9，纯数据）：`id: 'market-watch'`、
   `name` 两语、`dependsOn: ['event-watch']`（取公开入口 `/browser` 读日历）、`agents`（唯一真源
   `agents/roles.ts`）、`sources`（四个源项，后两条带 `parser` 指针）、`texts: { module: './i18n/index.ts' }`、
   `settings`（`quotes`，`./settings/QuotesSourceSettings.tsx`，`sources` 两条）、
@@ -62,19 +62,19 @@
 - `ports.ipc.register` 自注册 manifest 11 条 IPC；周档与判读变化的账本读口走
   `ports.analysisRepository`，按组纠偏走 `ports.analysisCommands`（缺省时具名 fail-closed）。
 
-产品旧读口接线暂经 `configureMarketWatchAnalysisPorts` 过渡，统一装配切走后删除。
-
 - **IPC 自注册**：`configureMarketWatchRuntime` 收到 `ports.ipc` 时经 `ports.ipc.register` 注册
   manifest 声明的 11 条通道（8 条 cross-asset + 宏观市场快照 + 看板来源状态 + 背离公开查询）。
-  cross-asset runtime/query/configuration 由 `wireCrossAsset` 晚绑定登记，handler 每次调用现取；
-  若同一产品已由 configure 注册，旧 `wireCrossAsset` 不再重复注册 cross-asset 通道。
+  cross-asset runtime/query/configuration 由统一装配 `wireCrossAssetFromRuntimePorts` 晚绑定登记，
+  handler 每次调用现取。
 - **保留期目标**：`marketWatchReadPorts.retentionStores()` 晚取 `{ macroStore?, crossAssetStore?,
-  skipReasons }`；`wireCrossAsset` 建好 store 后登记。`crossAssetStore` 打不开时
+  skipReasons }`；统一装配建好 store 后登记。`crossAssetStore` 打不开时
   `skipReasons.crossAsset = 'cross-asset-store-unavailable'`（`macro` 缺席记 `store-unavailable`），
   调用方在 `retain-market-history` 作业执行/启动时调用，不在 configure 时求值。
 
-crossAsset 装配的统一端口入口是 `wireCrossAssetFromRuntimePorts`（只收统一端口，无 `services` 过渡块）；
-产品 bootstrap 的旧 `wireCrossAsset` 过渡壳等殿开发切 `platformCapabilities` 时删。
+crossAsset 装配的唯一公开入口是 `wireCrossAssetFromRuntimePorts`（只收统一端口，无 `services` 块）；
+产品 bootstrap 的 `wireCrossAsset` 旧接线、`jobs/marketWatchRuntimeWiring.ts` 与
+`configureMarketWatchAnalysisPorts` 过渡入口已删除。产品工具的跨资产动作与情绪卡的 BTC 日收盘
+各自经 `marketWatchCrossAssetOps` / `marketWatchReadPorts.readBtcDayClose` 晚取能力自建的运行期。
 `capabilities/generated/capabilityReadPorts.ts` 的读口条目由生成器产出（殿开发重生成后生效）。
 
 ## 目录与关键文件
@@ -139,10 +139,10 @@ crossAsset 装配的统一端口入口是 `wireCrossAssetFromRuntimePorts`（只
   `crossAssetIndexSession.ts`、`crossAssetIndexRuntime.ts`、`crossAssetIndexJob.ts`、
   `crossAssetRuntime.ts`、`crossAssetLegSession.ts`、`crossAssetSourceConfiguration.ts`、
   `crossAssetInterfaceTest.ts`。
-- `crossAssetWiring.ts`（+ `crossAssetSignalMount.test.ts`）— 跨资产装配入口（2026-12-21 从产品
+- `crossAssetWiring.ts`（+ `crossAssetSignalMount.test.ts`）— 跨资产装配（2026-12-21 从产品
   `wiring/crossAsset.ts` 迁入）：源配置、库、Binance 客户端、指数运行时、快照查询、IPC 与三条
-  市场状态信号 producer 的挂载；产品侧模块以结构端口传入，`productId` 由调用方传，保留期注册在
-  产品 bootstrap。由 `index.ts` 导出 `wireCrossAsset`。
+  市场状态信号 producer 的挂载；公开入口只有 `wireCrossAssetFromRuntimePorts`，旧的产品结构端口
+  装配只作包内实现细节，不再导出。
 
 ### `market-candles/` — K 线
 
@@ -158,9 +158,11 @@ crossAsset 装配的统一端口入口是 `wireCrossAssetFromRuntimePorts`（只
 
 ### `public-query/` — 公开读口与域投影
 
-- `marketWatchReadPorts.ts`（+ `.test.ts`）— 5 个公开读口的稳定入口：跨资产快照（调用
-  `configureMarketWatchRuntime(ports).reads` 注入的读口实例并复核形状）、跨资产失败原因、背离规则
-  （六腿由平台查询分发拼好传入）、美元/黄金宏观市场快照、看板来源状态；不导出晚绑定 setter。
+- `marketWatchReadPorts.ts`（+ `.test.ts`）— 公开读口稳定入口：跨资产快照（读能力自建运行期并复核
+  形状）、跨资产失败原因、背离规则（六腿由平台查询分发拼好传入）、美元/黄金宏观市场快照、看板
+  来源状态、BTC 日收盘读口、模块信号查询与保留期目标；不导出晚绑定 setter。
+- `marketWatchRuntimeAccess.ts` — 统一配置建立后的跨资产动作/配置/BTC 日收盘晚绑定访问口，
+  供产品工具与情绪卡读取，不另建 store/runtime。
 - `crossAssetFailureReason.ts`（+ `.test.ts`）— 跨资产读失败原因（未接线 / 抛错 / 校验拒）。
 - `crossAssetFactProjection.ts`（+ `.test.ts`）— 跨资产快照 → 价格与相对收益事实。
 - `crossAssetDomainCaveats.ts`、`crossAssetDiagnostics.ts` — 域 caveat 与跨资产诊断日志。
@@ -172,7 +174,8 @@ crossAsset 装配的统一端口入口是 `wireCrossAssetFromRuntimePorts`（只
 ### `ipc/` — 本包拥有的 IPC handler
 
 - `registerCrossAssetIpc.ts`（+ `.test.ts`）— `createCrossAssetIpcHandlers(deps)` 按方法名拆出 8 条
-  cross-asset handler；`registerCrossAssetIpc` 仍按原签名逐条注册。
+  cross-asset handler；旧 `registerCrossAssetIpc` 整条注册入口已删除，11 条通道由 configure 经
+  `ports.ipc.register` 统一自注册。
 - `macroMarketIpc.ts`（+ `.test.ts`）— `createMacroMarketSnapshotIpcHandler` 与
   `createDashboardFeedStatusIpcHandler` 两条读 IPC handler（以及 `registerMacroMarketReadIpc`
   注册入口）；原注册壳在 `capabilities/macro-research/ipc/registerMacroMarketIpc.ts`，撤旧由
@@ -276,10 +279,13 @@ crossAsset 装配的统一端口入口是 `wireCrossAssetFromRuntimePorts`（只
   （`contracts/marketStateNotificationEvents`）、分析编排
   （`contracts/marketAnalysisContracts`、`analysisTriggerSourcePolicy`）。**到期条件：上述契约/端口
   迁出或开放后随 ⑤ 收口**。
-- **IPC 注册与产品装配**：`cross-asset/registerCrossAssetIpc.ts`、
-  `macro-market/ipc/registerMacroMarketIpc.ts`、`bootstrap.ts`、`intelligenceModule*.ts`、
+- **IPC 注册与产品装配**：`macro-market/ipc/registerMacroMarketIpc.ts`、`bootstrap.ts`、`intelligenceModule*.ts`、
   看板挂载页（`CryptoIntelligenceDashboard.tsx` 等）。产品绑定部分（IPC、页面挂载、共享 7 文件）
-  留产品/由殿开发落，不在能力包内。**到期条件：C3 名册与装配切换、C8 删旧。**
+  留产品/由殿开发落，不在能力包内。产品 bootstrap 目前仍经 `registerMacroMarketIpc` /
+  `registerIntelligencePublicQueryIpc` 注册 `intelligence.macro.marketSnapshot.query`、
+  `intelligence.macro.dashboardFeedStatus.query`、`intelligence.queryMarketDivergence` 三条与能力
+  自注册重叠的通道，须在 `platformCapabilities` 加入 `market-watch` 的同批删除。
+  **到期条件：C3 名册与装配切换、C8 删旧。**
 - **宏观序列半（不归本包）**：`macroMarketSeries.ts` 的 rates/daily/treasury 三族、
   `treasuryTgaHistory.ts`、`macroMarketMetricWindowSink.ts`、`macro-rates/*` 归
   `capabilities/macro-research`（W3 辰龙），产品旧路径为转发壳或未动。

@@ -6,14 +6,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AnalysisRun } from '@platform/ai/analysis-run/contracts/analysisRun'
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
-import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
 import { marketWatchReadPorts } from '../public-query/marketWatchReadPorts'
 import {
   buildMarketStateSnapshot,
-  configureMarketWatchAnalysisPorts,
-  configureMarketWatchRuntime,
-  type MarketStateAnalysisPorts
+  configureMarketWatchRuntime
 } from './marketStateSnapshot'
+import { seedMacroMarket } from './__fixtures__/unifiedRuntimePorts'
 
 vi.mock('electron', () => ({ net: { fetch: () => Promise.reject(new Error('offline-in-test')) } }))
 
@@ -74,38 +72,6 @@ function run(): AnalysisRun {
   }
 }
 
-function runtime(): MarketStateAnalysisPorts {
-  return {
-    now: () => AS_OF,
-    idFactory: () => 'mi-es-market-state-1',
-    schemaVersion: 3,
-    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
-    reads: {
-      queryCrossAssetSnapshot: async () => undefined,
-      queryMacroMarketSnapshot: () => ({
-        state: 'available',
-        asOf: AS_OF,
-        readings: [
-          {
-            seriesId: macroMarketSnapshotPublicPolicy.dollarIndexPreference[0]!,
-            level: 104.2,
-            atMs: Date.parse(AS_OF),
-            returns: { '24h': 0.42 }
-          },
-          {
-            seriesId: macroMarketSnapshotPublicPolicy.series.gold,
-            level: 2_650,
-            atMs: Date.parse(AS_OF),
-            returns: { '24h': 0.8, '7d': 2.1 }
-          }
-        ],
-        caveats: []
-      }),
-      queryMarketCalendarMonth: () => ({ state: 'unavailable', failureCode: 'query-unavailable' } as never)
-    }
-  }
-}
-
 afterEach(() => configureMarketWatchRuntime(undefined))
 
 describe('buildMarketStateSnapshot', () => {
@@ -140,35 +106,49 @@ describe('buildMarketStateSnapshot', () => {
   })
 
   it('assembles the market-state facts from its own public reads and hashes them with the platform rule', async () => {
-    configureMarketWatchAnalysisPorts(runtime())
-    const snapshot = await buildMarketStateSnapshot({ run: run(), now: AS_OF, timeZone: 'Asia/Shanghai' })
-    expect(snapshot.id).toBe('mi-es-market-state-1')
-    expect(snapshot.eventGroupId).toBe('mi-eg-1')
-    expect(snapshot.asOf).toBe(AS_OF)
-    expect(snapshot.profileId).toBe('crypto-market-analysis-v1')
-    expect(snapshot.policyVersion).toBe('cryptoMarketAnalysisTriggerPolicy.v1')
+    const dataDir = mkdtempSync(join(tmpdir(), 'mw-unified-facts-'))
+    const at = Date.parse(AS_OF)
+    try {
+      seedMacroMarket(dataDir, [
+        { series: 'dxy-real', atMs: at - 86_400_000, value: 100, observedAtMs: at - 86_400_000 },
+        { series: 'dxy-real', atMs: at, value: 104.2, observedAtMs: at },
+        { series: 'xau-usd', atMs: at - 7 * 86_400_000, value: 2500, observedAtMs: at - 7 * 86_400_000 },
+        { series: 'xau-usd', atMs: at - 86_400_000, value: 2628, observedAtMs: at - 86_400_000 },
+        { series: 'xau-usd', atMs: at, value: 2650, observedAtMs: at }
+      ])
+      configureMarketWatchRuntime(unifiedPorts(dataDir, () => ({ state: 'unavailable', failureCode: 'query-unavailable' })))
+      const snapshot = await buildMarketStateSnapshot({ run: run(), now: AS_OF, timeZone: 'Asia/Shanghai' })
+      expect(snapshot.id).toBe('mi-es-id-1')
+      expect(snapshot.eventGroupId).toBe('mi-eg-1')
+      expect(snapshot.asOf).toBe(AS_OF)
+      expect(snapshot.profileId).toBe('crypto-market-analysis-v1')
+      expect(snapshot.policyVersion).toBe('cryptoMarketAnalysisTriggerPolicy.v1')
 
-    const macro = snapshot.facts.filter(entry => entry.domain === 'macro')
-    expect(macro.find(entry => entry.metric === 'dollar-index-level')?.value).toBe(104.2)
-    expect(macro.find(entry => entry.metric === 'dollar-index-return-24h')?.value).toBe(0.42)
-    expect(macro.find(entry => entry.metric === 'gold-price-usd-oz')?.value).toBe(2_650)
-    expect(macro.find(entry => entry.metric === 'gold-return-7d')?.value).toBe(2.1)
-    expect(macro.every(entry => entry.evidenceRefId !== null)).toBe(true)
-    expect(snapshot.missingDomains).toEqual(['capital', 'sentiment', 'funding', 'cross-asset'])
-    expect(snapshot.caveats).toEqual(expect.arrayContaining(['query-unavailable', 'macro-calendar-unavailable']))
-    expect([...snapshot.facts]).toEqual([...snapshot.facts].sort((a, b) =>
-      ['macro', 'cross-asset', 'capital', 'sentiment', 'funding'].indexOf(a.domain)
-      - ['macro', 'cross-asset', 'capital', 'sentiment', 'funding'].indexOf(b.domain)
-      || (b.observedAt ?? '').localeCompare(a.observedAt ?? '')
-      || a.factId.localeCompare(b.factId)))
-    expect(snapshot.snapshotHash).toBe(buildAnalysisSnapshotHash({
-      profileId: snapshot.profileId,
-      asOf: snapshot.asOf,
-      dataCutoff: snapshot.dataCutoff,
-      facts: snapshot.facts,
-      missingDomains: snapshot.missingDomains,
-      caveats: snapshot.caveats,
-      evidenceRefs: snapshot.evidenceRefs
-    }))
+      const macro = snapshot.facts.filter(entry => entry.domain === 'macro')
+      expect(macro.find(entry => entry.metric === 'dollar-index-level')?.value).toBe(104.2)
+      expect(macro.find(entry => entry.metric === 'dollar-index-return-24h')?.value).toBeCloseTo(4.2, 10)
+      expect(macro.find(entry => entry.metric === 'gold-price-usd-oz')?.value).toBe(2_650)
+      expect(macro.find(entry => entry.metric === 'gold-return-7d')?.value).toBeCloseTo(6, 10)
+      expect(macro.every(entry => entry.evidenceRefId !== null)).toBe(true)
+      expect(snapshot.missingDomains).toEqual(['capital', 'sentiment', 'funding', 'cross-asset'])
+      expect(snapshot.caveats).toEqual(expect.arrayContaining(['query-unavailable', 'macro-calendar-unavailable']))
+      expect([...snapshot.facts]).toEqual([...snapshot.facts].sort((a, b) =>
+        ['macro', 'cross-asset', 'capital', 'sentiment', 'funding'].indexOf(a.domain)
+        - ['macro', 'cross-asset', 'capital', 'sentiment', 'funding'].indexOf(b.domain)
+        || (b.observedAt ?? '').localeCompare(a.observedAt ?? '')
+        || a.factId.localeCompare(b.factId)))
+      expect(snapshot.snapshotHash).toBe(buildAnalysisSnapshotHash({
+        profileId: snapshot.profileId,
+        asOf: snapshot.asOf,
+        dataCutoff: snapshot.dataCutoff,
+        facts: snapshot.facts,
+        missingDomains: snapshot.missingDomains,
+        caveats: snapshot.caveats,
+        evidenceRefs: snapshot.evidenceRefs
+      }))
+    } finally {
+      configureMarketWatchRuntime(undefined)
+      rmSync(dataDir, { recursive: true, force: true })
+    }
   })
 })

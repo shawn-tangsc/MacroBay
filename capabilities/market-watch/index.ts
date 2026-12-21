@@ -119,12 +119,10 @@ export * from './analysis/analysisSessionProfiles.marketStateWeekly'
 export * from './analysis/marketStateWorkRecord'
 export {
   buildMarketStateSnapshot,
-  configureMarketWatchAnalysisPorts,
   configureMarketWatchRuntime,
   marketStateSnapshotDomains,
   marketStateSnapshotReadCapabilities,
   marketWatchRuntimeConfigured,
-  type MarketStateAnalysisPorts,
   type MarketStatePlatformPorts,
   type MarketStateReadPorts,
   type EventWatchCalendarReadPort
@@ -220,6 +218,11 @@ export * from './public-query/marketWatchSourceAccess'
 export * from './public-query/divergenceFactProjection'
 export * from './public-query/marketWatchRetentionPorts'
 export * from './public-query/divergenceReadPortQuery'
+export {
+  marketWatchCrossAssetOps,
+  readMarketWatchBtcDayClose,
+  type MarketWatchCrossAssetOps
+} from './public-query/marketWatchRuntimeAccess'
 
 export {
   isSafeRealMarketApiKey,
@@ -240,7 +243,6 @@ export * from './contracts/marketWatchIpcMethods'
 export { registerTraceabilityOwners } from './analysis/traceabilityOwners'
 
 export {
-  wireCrossAsset,
   wireCrossAssetFromRuntimePorts,
   type CrossAssetCapabilityPorts
 } from './cross-asset/crossAssetWiring'

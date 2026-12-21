@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-21T00:02:00.000Z",
-  "note": "product context (pre) vs capability buildSnapshot (post) for the same read fixture; facts/evidenceRefs/missingDomains/profileId/asOf/dataCutoff are compared, caveats differ by reverse-dependency capability/assembly caveats (see product caveats - capability caveats).",
+  "note": "product context vs capability buildSnapshot for the same read fixture; capability snapshot re-recorded after the unified runtime seeded its own macro/cross-asset store, product caveats add the reverse-dependency/assembly caveats.",
   "product": {
     "facts": [
       {
@@ -24,7 +24,7 @@
         "domain": "macro",
         "subject": "gold",
         "metric": "gold-return-24h",
-        "value": 0.8,
+        "value": 6.000000000000005,
         "unit": "percent",
         "sourceId": "twelve-data-market",
         "sourceLabel": "twelve-data-market",
@@ -40,7 +40,7 @@
         "domain": "macro",
         "subject": "gold",
         "metric": "gold-return-7d",
-        "value": 2.1,
+        "value": 32.49999999999999,
         "unit": "percent",
         "sourceId": "twelve-data-market",
         "sourceLabel": "twelve-data-market",
@@ -72,7 +72,7 @@
         "domain": "macro",
         "subject": "usd-index",
         "metric": "dollar-index-return-24h",
-        "value": 0.42,
+        "value": 4.200000000000004,
         "unit": "percent",
         "sourceId": "twelve-data-market",
         "sourceLabel": "twelve-data-market",
@@ -107,7 +107,7 @@
         "detectedAt": "2026-12-20T00:00:00.000Z",
         "computedAt": "2026-12-20T00:00:00.000Z",
         "visibleAt": "2026-12-20T00:00:00.000Z",
-        "excerptHash": "query-50cd289b"
+        "excerptHash": "query-abf89f93"
       },
       {
         "evidenceRefId": "query:twelve-data-market:macro:gold:gold-price-usd-oz:2026-12-20T00:00:00.000Z:2",
@@ -131,7 +131,7 @@
         "detectedAt": "2026-12-20T00:00:00.000Z",
         "computedAt": "2026-12-20T00:00:00.000Z",
         "visibleAt": "2026-12-20T00:00:00.000Z",
-        "excerptHash": "query-bc60f76d"
+        "excerptHash": "query-060efdf6"
       },
       {
         "evidenceRefId": "query:twelve-data-market:macro:gold:gold-return-7d:2026-12-20T00:00:00.000Z:4",
@@ -143,7 +143,7 @@
         "detectedAt": "2026-12-20T00:00:00.000Z",
         "computedAt": "2026-12-20T00:00:00.000Z",
         "visibleAt": "2026-12-20T00:00:00.000Z",
-        "excerptHash": "query-0573c8f9"
+        "excerptHash": "query-c87fa16e"
       }
     ],
     "missingDomains": [
@@ -152,20 +152,20 @@
       "funding",
       "cross-asset"
     ],
+    "caveats": [
+      "cross-asset-legs-missing",
+      "macro-calendar-unavailable",
+      "provider-observation-page-unavailable",
+      "provider-time-series",
+      "query-empty",
+      "query-unavailable",
+      "futures-crowding-not-configured",
+      "source-health-unavailable"
+    ],
     "profileId": "crypto-market-analysis-v1",
     "asOf": "2026-12-20T00:00:00.000Z",
     "dataCutoff": "2026-12-20T00:00:00.000Z",
-    "caveats": [
-      "provider-observation-page-unavailable",
-      "macro-calendar-unavailable",
-      "provider-time-series",
-      "futures-crowding-not-configured",
-      "not-comparable",
-      "cross-asset-read-failed",
-      "source-health-unavailable",
-      "query-unavailable"
-    ],
-    "snapshotHash": null
+    "snapshotHash": "1b332e9207ee58d3ab26569790fe437ae5134edfd226e352d91fcff9c6776db8"
   },
   "capability": {
     "facts": [
@@ -190,7 +190,7 @@
         "domain": "macro",
         "subject": "gold",
         "metric": "gold-return-24h",
-        "value": 0.8,
+        "value": 6.000000000000005,
         "unit": "percent",
         "sourceId": "twelve-data-market",
         "sourceLabel": "twelve-data-market",
@@ -206,7 +206,7 @@
         "domain": "macro",
         "subject": "gold",
         "metric": "gold-return-7d",
-        "value": 2.1,
+        "value": 32.49999999999999,
         "unit": "percent",
         "sourceId": "twelve-data-market",
         "sourceLabel": "twelve-data-market",
@@ -238,7 +238,7 @@
         "domain": "macro",
         "subject": "usd-index",
         "metric": "dollar-index-return-24h",
-        "value": 0.42,
+        "value": 4.200000000000004,
         "unit": "percent",
         "sourceId": "twelve-data-market",
         "sourceLabel": "twelve-data-market",
@@ -273,7 +273,7 @@
         "detectedAt": "2026-12-20T00:00:00.000Z",
         "computedAt": "2026-12-20T00:00:00.000Z",
         "visibleAt": "2026-12-20T00:00:00.000Z",
-        "excerptHash": "query-50cd289b"
+        "excerptHash": "query-abf89f93"
       },
       {
         "evidenceRefId": "query:twelve-data-market:macro:gold:gold-price-usd-oz:2026-12-20T00:00:00.000Z:2",
@@ -297,7 +297,7 @@
         "detectedAt": "2026-12-20T00:00:00.000Z",
         "computedAt": "2026-12-20T00:00:00.000Z",
         "visibleAt": "2026-12-20T00:00:00.000Z",
-        "excerptHash": "query-bc60f76d"
+        "excerptHash": "query-060efdf6"
       },
       {
         "evidenceRefId": "query:twelve-data-market:macro:gold:gold-return-7d:2026-12-20T00:00:00.000Z:4",
@@ -309,7 +309,7 @@
         "detectedAt": "2026-12-20T00:00:00.000Z",
         "computedAt": "2026-12-20T00:00:00.000Z",
         "visibleAt": "2026-12-20T00:00:00.000Z",
-        "excerptHash": "query-0573c8f9"
+        "excerptHash": "query-c87fa16e"
       }
     ],
     "missingDomains": [
@@ -319,16 +319,16 @@
       "cross-asset"
     ],
     "caveats": [
-      "cross-asset-read-failed",
+      "cross-asset-legs-missing",
       "macro-calendar-unavailable",
-      "not-comparable",
       "provider-observation-page-unavailable",
       "provider-time-series",
+      "query-empty",
       "query-unavailable"
     ],
     "profileId": "crypto-market-analysis-v1",
     "asOf": "2026-12-20T00:00:00.000Z",
     "dataCutoff": "2026-12-20T00:00:00.000Z",
-    "snapshotHash": "a6bbbfc857f51bfae22b536426d79263b143a86cc59738f81faa692d416ca72d"
+    "snapshotHash": "6f8d7a001223297a4aa8869dcfd12886d623ad682bd5a9b1bf0f1bc45065b0cd"
   }
 }

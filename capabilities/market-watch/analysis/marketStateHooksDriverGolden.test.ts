@@ -1,6 +1,8 @@
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { analysisOutputValidationPolicy } from '@capabilities/shared-contracts'
 import { marketAnalysisDirectionCopy } from '@platform/ai/analysis-run/prompt/directionCopy'
@@ -8,11 +10,13 @@ import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash
 import { compareGoldenMessages } from '@platform/ai/analysis-run/run/goldenConformance'
 import { assembleAnalysisCapabilityHooks, createAnalysisHookRegistry } from '@platform/ai/analysis-run/run/hookRegistry'
 import { createHooksAnalysisRunDriver } from '@platform/ai/analysis-run/run/hooksAnalysisDriver'
-import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
 
 import { marketWatchAnalysisHookContributions } from './hooks'
 import { isMarketReactionFact, marketReactionFactCoverageIncomplete } from './marketReactionEvidencePolicy'
-import { configureMarketWatchAnalysisPorts, configureMarketWatchRuntime } from './marketStateSnapshot'
+import { configureMarketWatchRuntime } from './marketStateSnapshot'
+import { seedMacroMarket, unifiedRuntimePorts } from './__fixtures__/unifiedRuntimePorts'
+
+vi.mock('electron', () => ({ net: { fetch: () => Promise.reject(new Error('offline-in-test')) } }))
 
 /**
  * S2 切前独立对拍：走平台 `createHooksAnalysisRunDriver`（而不是直接调渲染函数），
@@ -133,9 +137,12 @@ function createDriver() {
   return { registry, driver }
 }
 
+const tempDirs: string[] = []
+
 afterEach(() => {
   activeCase = undefined
   configureMarketWatchRuntime(undefined)
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
 describe('market-watch S2 切前独立对拍（createHooksAnalysisRunDriver）', () => {
@@ -187,28 +194,19 @@ describe('market-watch S2 切前独立对拍（createHooksAnalysisRunDriver）',
   })
 
   it('buildSnapshot 与 golden snapshot 对拍：字段/哈希相等，与产品旧快照同字段', async () => {
-    const macroSnapshot = {
-      state: 'available' as const,
-      asOf: AS_OF_SNAP,
-      readings: [
-        { seriesId: macroMarketSnapshotPublicPolicy.dollarIndexPreference[0]!, level: 104.2, atMs: Date.parse(AS_OF_SNAP), returns: { '24h': 0.42 } },
-        { seriesId: macroMarketSnapshotPublicPolicy.series.gold, level: 2650, atMs: Date.parse(AS_OF_SNAP), returns: { '24h': 0.8, '7d': 2.1 } }
-      ],
-      caveats: []
-    }
-    const calendarUnavailable = { state: 'unavailable', failureCode: 'query-unavailable' }
-    configureMarketWatchAnalysisPorts({
-      now: () => AS_OF_SNAP,
-      idFactory: () => 'mi-es-golden-1',
-      schemaVersion: 3,
-      policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
-      reads: {
-        queryCrossAssetSnapshot: async () => undefined,
-        queryMacroMarketSnapshot: () => macroSnapshot,
-        queryMarketCalendarMonth: () => calendarUnavailable as never,
-        queryMarketDivergence: async () => ({ state: 'unavailable' }) as never
-      }
-    })
+    const dataDir = mkdtempSync(join(tmpdir(), 'mw-golden-hooks-'))
+    tempDirs.push(dataDir)
+    const at = Date.parse(AS_OF_SNAP)
+    seedMacroMarket(dataDir, [
+      { series: 'dxy-real', atMs: at - 86_400_000, value: 100, observedAtMs: at - 86_400_000 },
+      { series: 'dxy-real', atMs: at, value: 104.2, observedAtMs: at },
+      { series: 'xau-usd', atMs: at - 7 * 86_400_000, value: 2000, observedAtMs: at - 7 * 86_400_000 },
+      { series: 'xau-usd', atMs: at - 86_400_000, value: 2500, observedAtMs: at - 86_400_000 },
+      { series: 'xau-usd', atMs: at, value: 2650, observedAtMs: at }
+    ])
+    configureMarketWatchRuntime(unifiedRuntimePorts({
+      dataDir, asOf: AS_OF_SNAP, newId: () => 'golden-1'
+    }))
     const { registry } = createDriver()
     const hooks = registry.resolve({ triggerKey: 'signal.market-state.sharp-move-btc' })!.hooks
     const snapshot = await hooks.buildSnapshot({

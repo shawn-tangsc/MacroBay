@@ -1,11 +1,12 @@
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { MarketAnalysisReadableNames } from '@platform/ai/analysis-run/contracts/analysisReadableText'
 import type { AnalysisValidateContext } from '@platform/ai/analysis-run/contracts/hooks'
 import { buildAnalysisMessages as buildPlatformMessages } from '@platform/ai/analysis-run/prompt/buildPrompt'
-import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
 
 import {
   MARKET_STATE_OUTPUT_CONTRACT_EXTENSION,
@@ -14,9 +15,12 @@ import {
   validateMarketStateOutput
 } from './marketStateBase'
 import { isMarketReactionFact, marketReactionFactCoverageIncomplete } from './marketReactionEvidencePolicy'
-import { buildMarketStateSnapshot, configureMarketWatchAnalysisPorts, configureMarketWatchRuntime } from './marketStateSnapshot'
+import { buildMarketStateSnapshot, configureMarketWatchRuntime } from './marketStateSnapshot'
+import { seedMacroMarket, unifiedRuntimePorts } from './__fixtures__/unifiedRuntimePorts'
 import { nextWeeklyRegimeDueAt } from './weeklyRegimeDueAt'
 import { weeklyRegimePredictionOf } from './weeklyRegimePrediction'
+
+vi.mock('electron', () => ({ net: { fetch: () => Promise.reject(new Error('offline-in-test')) } }))
 
 /**
  * §4.1.15 S2 切前/切后 golden 对拍（market-watch，第 2 位）。
@@ -102,7 +106,12 @@ function buildPostMessages(c: GoldenCase) {
   }))
 }
 
-afterEach(() => configureMarketWatchRuntime(undefined))
+const tempDirs: string[] = []
+
+afterEach(() => {
+  configureMarketWatchRuntime(undefined)
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
 
 describe('market-watch S2 golden：buildPrompt 收口与 messages 对拍', () => {
   it('buildPrompt 只交领域材料：sections、领域 systemRules、领域 outputContract 扩展示例，不再塞整份 schema', async () => {
@@ -223,29 +232,19 @@ describe('market-watch S2 golden：validateOutput 逐项对拍', () => {
 
 describe('market-watch S2 golden：buildSnapshot 字段与哈希', () => {
   it('同读入下与产品旧快照字段相等，能力快照字段/哈希与 golden 相等', async () => {
-    const macroSnapshot = {
-      state: 'available' as const,
-      asOf: AS_OF_SNAP,
-      readings: [
-        { seriesId: macroMarketSnapshotPublicPolicy.dollarIndexPreference[0]!, level: 104.2, atMs: Date.parse(AS_OF_SNAP), returns: { '24h': 0.42 } },
-        { seriesId: macroMarketSnapshotPublicPolicy.series.gold, level: 2650, atMs: Date.parse(AS_OF_SNAP), returns: { '24h': 0.8, '7d': 2.1 } }
-      ],
-      caveats: []
-    }
-    const calendarUnavailable = { state: 'unavailable', failureCode: 'query-unavailable' }
-    const queryCrossAssetSnapshot = async () => undefined
-    configureMarketWatchAnalysisPorts({
-      now: () => AS_OF_SNAP,
-      idFactory: () => 'mi-es-golden-1',
-      schemaVersion: 3,
-      policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
-      reads: {
-        queryCrossAssetSnapshot,
-        queryMacroMarketSnapshot: () => macroSnapshot,
-        queryMarketCalendarMonth: () => calendarUnavailable as never,
-        queryMarketDivergence: async () => ({ state: 'unavailable' }) as never
-      }
-    })
+    const dataDir = mkdtempSync(join(tmpdir(), 'mw-golden-snapshot-'))
+    tempDirs.push(dataDir)
+    const at = Date.parse(AS_OF_SNAP)
+    seedMacroMarket(dataDir, [
+      { series: 'dxy-real', atMs: at - 86_400_000, value: 100, observedAtMs: at - 86_400_000 },
+      { series: 'dxy-real', atMs: at, value: 104.2, observedAtMs: at },
+      { series: 'xau-usd', atMs: at - 7 * 86_400_000, value: 2000, observedAtMs: at - 7 * 86_400_000 },
+      { series: 'xau-usd', atMs: at - 86_400_000, value: 2500, observedAtMs: at - 86_400_000 },
+      { series: 'xau-usd', atMs: at, value: 2650, observedAtMs: at }
+    ])
+    configureMarketWatchRuntime(unifiedRuntimePorts({
+      dataDir, asOf: AS_OF_SNAP, newId: () => 'golden-1'
+    }))
     const snapshot = await buildMarketStateSnapshot({
       run: { eventGroupId: 'mi-eg-golden', triggerKey: 'signal.market-state.sharp-move-btc', analysisKind: 'market' } as never,
       now: AS_OF_SNAP,
