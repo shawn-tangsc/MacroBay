@@ -486,3 +486,5 @@ export * from './public-query/queryScopeResolver'
 export * from './public-query/resultHash'
 export * from './public-query/publicQueryDataBuilders'
 export * from './signals'
+
+export { getIntelligenceAdapter, listIntelligenceAdapters } from './adapters/adapterRegistry'

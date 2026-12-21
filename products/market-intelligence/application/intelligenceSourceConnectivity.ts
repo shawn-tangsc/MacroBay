@@ -11,7 +11,7 @@ import {
 } from '@capabilities/data-sources'
 import { resolveMacroProbeTarget } from '@capabilities/macro-research'
 
-import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
+import { getIntelligenceAdapter } from '@capabilities/intelligence'
 import { isMacroSourceId } from '@capabilities/macro-research/browser'
 import { productSourceCatalogReader } from './sourceRegistryPorts'
 

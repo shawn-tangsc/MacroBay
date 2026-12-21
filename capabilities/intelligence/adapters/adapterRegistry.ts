@@ -1,6 +1,5 @@
-import '../application/dataSourcePortBindings'
 import { htmlPagePollerAdapter } from '@capabilities/data-sources'
-import { binanceSquareNewsAdapter } from '@capabilities/intelligence'
+import { binanceSquareNewsAdapter } from '../square-hot-topics/binanceSquareNews'
 import { metricRestApiAdapter } from '@capabilities/data-sources'
 import { restApiPollerAdapter } from '@capabilities/data-sources'
 import { rssPollerAdapter } from '@capabilities/data-sources'

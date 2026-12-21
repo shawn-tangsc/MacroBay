@@ -52,7 +52,7 @@ import {
   type IntelligencePipelineBindings,
   type IntelligencePipeline as CapabilityIntelligencePipeline
 } from '@capabilities/data-sources'
-import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
+import { getIntelligenceAdapter } from '@capabilities/intelligence'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
 import './sourceRegistryConfiguration.ts'
 import { productSourceCatalogReader, productSourceItemReader } from './sourceRegistryPorts'

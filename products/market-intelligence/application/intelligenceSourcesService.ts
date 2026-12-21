@@ -30,7 +30,7 @@ import {
 } from '@capabilities/macro-research'
 import { cryptoEtfSourcePolicy, probeCryptoEtfConnection } from '@capabilities/funds-ledger'
 
-import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
+import { getIntelligenceAdapter } from '@capabilities/intelligence'
 import { probeIntelligenceSourceConnection } from './intelligenceSourceConnectivity'
 import { projectJobRegistration } from './sourceJobRegistration'
 import './sourceServices'
