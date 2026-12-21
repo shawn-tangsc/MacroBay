@@ -12,9 +12,8 @@ import { createNotificationRuntime } from './notificationRuntime'
  * 1. **不同故事连着来，一条都不许被条数挡住**——50 个不同故事全部进入投递；
  * 2. **同一条故事再来一次仍被去重**——那是「同一件事只说一遍」，不是配额，保留。
  *
- * 如果有人在声明里补回 `channelDailyLimit` / `dailyLimit`，第 1 条不会红（那要由
- * `notificationNoCountCap.test.ts` 的声明守卫挡），所以这里也顺手把「当日额度用完」这类
- * 拒绝码列为不出现——两种挡法都不能回来。
+ * `channelDailyLimit` / `dailyLimit` 已从声明类型删除，声明上写不出这两个字段；这里仍把
+ * 「当日额度用完」这类拒绝码列为不出现——两种挡法都不能回来。
  */
 const clock = { now: () => new Date('2026-12-13T09:00:00.000Z'), timeZone: () => 'UTC' }
 
