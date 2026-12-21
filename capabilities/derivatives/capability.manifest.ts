@@ -17,6 +17,7 @@ import { derivativesSourceEntries } from './sources/entries'
 import {
   DERIVATIVES_DOG_AGENT_ID, derivativesAgentDeclarations, type DerivativesAgentDeclaration
 } from './agents/roles'
+import { FUTURES_CROWDING_JOB_IDS } from './contracts/derivativesIdentity'
 
 export { DERIVATIVES_DOG_AGENT_ID, derivativesAgentDeclarations, type DerivativesAgentDeclaration }
 
@@ -33,7 +34,9 @@ export type DerivativesCapabilityManifest = Readonly<{
   texts?: Readonly<{ module: string }>
   entrypoints?: readonly CapabilityEntrypointDeclaration[]
   internalTools?: readonly CapabilityEntrypointDeclaration[]
+  jobs?: readonly Readonly<{ id: string }>[]
   analysis?: CapabilityAnalysisDeclaration
+  runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
 }>
 
 export type DerivativesCardDeclaration = Readonly<{ id: string; component: string }>
@@ -58,6 +61,7 @@ export type DerivativesSettingDeclaration = Readonly<{
 }>
 
 export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Object.freeze({
+  runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureDerivativesRuntime' }) }),
   id: 'derivatives',
   version: 6,
   name: Object.freeze({ 'zh-CN': '合约赌坊', 'en-US': 'Contract desk' }),
@@ -87,6 +91,15 @@ export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Obje
     })
   ]),
   sources: derivativesSourceEntries,
+  /**
+   * 合约拥挤度三项采集作业 id（多空比 / 足迹图 / 清算地图）：定义本体在本包
+   * `futures-crowding/futuresCrowdingCollector.ts`，迁移期 id 沿用产品前缀，平台生成装配读这份清单。
+   */
+  jobs: Object.freeze([
+    Object.freeze({ id: FUTURES_CROWDING_JOB_IDS.ratio }),
+    Object.freeze({ id: FUTURES_CROWDING_JOB_IDS.footprint }),
+    Object.freeze({ id: FUTURES_CROWDING_JOB_IDS.liquidation })
+  ]),
   /** 源项配置（S4）：positioning 四格 + quotes 的 BTC/ETH/纳指三格。 */
   settings: Object.freeze([
     Object.freeze({

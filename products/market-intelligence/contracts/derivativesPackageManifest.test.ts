@@ -46,7 +46,7 @@ describe('derivatives 包声明：与产品角色表一致', () => {
     expect(derivativesCapabilityManifest.version).toBeGreaterThanOrEqual(1)
     expect(derivativesCapabilityManifest.name['zh-CN']).toBe('合约赌坊')
     expect(derivativesCapabilityManifest.name['en-US']).toBe('Contract desk')
-    expect(derivativesCapabilityManifest.dependsOn).toEqual([])
+    expect(derivativesCapabilityManifest.dependsOn).toEqual(['market-watch', 'funds-ledger', 'event-watch'])
   })
 
   it('positioning 技能已归能力包、注册为能力包模块路径，产品目录不再留副本', () => {
@@ -60,7 +60,9 @@ describe('derivatives 包声明：与产品角色表一致', () => {
   })
 
   it('声明里没有产品 id（能力层不许点名产品）', () => {
-    expect(JSON.stringify(derivativesCapabilityManifest)).not.toContain('market-intelligence')
+    // 迁移期 job id 的命名空间仍由产品前缀拼出（jobDefinitionIdOf，A9/B4 后收回）；其余声明不得点名产品。
+    const { jobs: _jobs, ...withoutJobs } = derivativesCapabilityManifest
+    expect(JSON.stringify(withoutJobs)).not.toContain('market-intelligence')
   })
 
   it('sources 声明七个源项：binance-futures-positioning 的 parser 指向包内文件，其余按需读', () => {

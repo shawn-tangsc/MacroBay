@@ -171,6 +171,17 @@ export const capabilityRegistry = [
           "primary": true
         }
       ],
+      "jobs": [
+        {
+          "id": "market-intelligence.collect-futures-crowding-ratio"
+        },
+        {
+          "id": "market-intelligence.collect-futures-crowding-footprint"
+        },
+        {
+          "id": "market-intelligence.collect-futures-crowding-liquidation"
+        }
+      ],
       "texts": {
         "module": "./i18n/index.ts"
       },
@@ -325,6 +336,10 @@ export const capabilityRegistry = [
       "internalTools": [
         {
           "id": "get_calendar_state",
+          "access": "internal"
+        },
+        {
+          "id": "operate_macro_calendar",
           "access": "internal"
         }
       ],
@@ -835,7 +850,7 @@ export const capabilityRegistry = [
     id: "market-open",
     declaration: {
       "id": "market-open",
-      "version": 4,
+      "version": 5,
       "name": {
         "zh-CN": "开盘钟楼",
         "en-US": "Market bell"
@@ -883,6 +898,11 @@ export const capabilityRegistry = [
             "get_source_health"
           ],
           "description": "三个开盘到点各看一次：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作；不等信号、不追涨跌。"
+        }
+      ],
+      "jobs": [
+        {
+          "id": "market-intelligence.analysisSessionSlots"
         }
       ],
       "analysis": {

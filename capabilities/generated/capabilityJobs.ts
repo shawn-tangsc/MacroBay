@@ -9,8 +9,24 @@ export const capabilityJobs = [
       "capabilityId": "briefing"
     },
     {
+      "id": "market-intelligence.collect-futures-crowding-ratio",
+      "capabilityId": "derivatives"
+    },
+    {
+      "id": "market-intelligence.collect-futures-crowding-footprint",
+      "capabilityId": "derivatives"
+    },
+    {
+      "id": "market-intelligence.collect-futures-crowding-liquidation",
+      "capabilityId": "derivatives"
+    },
+    {
       "id": "market-intelligence.calendarReleaseAnalysis",
       "capabilityId": "event-watch"
+    },
+    {
+      "id": "market-intelligence.analysisSessionSlots",
+      "capabilityId": "market-open"
     },
     {
       "id": "market-intelligence.collect-option-skew",
