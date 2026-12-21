@@ -182,7 +182,7 @@
 | `positioningSnapshot.ts` | `buildPositioningSnapshot` 与 `configureDerivativesRuntime(ports)`：未配置抛 `analysis-read-runtime-unconfigured`；按裁定 C 从本能力与 dependsOn（market-watch / funds-ledger / event-watch）公开读口组装证据快照，`sentiment` / `macro-research` 反向依赖如实进 `missingDomains` | 运行时由产品/平台装配注入一次；golden 与产品同输入 `buildMarketAnalysisContext` 字段对拍（fixture 在 `analysis/__fixtures__/positioningSnapshot.golden.json`） |
 | `positioningSnapshotProjection.ts` | 快照域投影：宏观日历、资本（稳定币/ETF/背离）、查询证据补齐、事实排序与缺口码 | 产品现行投影的迁入口径；等对应能力公开投影后再改引 |
 | `positioningWorkRecord.ts` | `buildPositioningWorkRecord`：hooks 驱动的 work record 内容（只认持仓/费率，从本次 `snapshot.facts` 与 `output.conclusion.summary` 走纯 `analysisWorkLogContent`；返回 actor/workKey/titleKey/titleParams/moduleId/detailRef/payload） | W2；与 `analysisWorkLogContentOfRun` 共用读数解析与缺口归一化；写库/W2-W3 写点与 trigger 账本键仍归平台/产品装配 |
-| `positioningProfile.test.ts`、`openInterestSignalsFromHistory.test.ts`、`fundingSignFlipSignals.test.ts`、`openInterestFacts.test.ts`、`fundingDomainProjection.crowding.test.ts`、`fundingDomainContext.test.ts`、`hooks.test.ts`、`positioningBase.test.ts`、`positioningSnapshot.test.ts`、`positioningGolden.test.ts`、`positioningWorkRecord.test.ts` | 包内守卫：profile 配置不变式、持仓/费率信号映射、持仓事实/拥挤度投影逐值、funding 域装配与失败收敛、分析钩子身份/槽位/base 方法、快照未配置错误与 golden 逐字段、排序与平台哈希、S2 切前 golden 夹具、buildWorkRecord 与 provider 内容一致 | 信号用例由产品随迁；`openInterestFacts.test.ts` 的投影半与 `fundingDomainProjection.crowding.test.ts` 由产品上下文用例随迁；依赖产品提示词的 `openInterestFacts.prompt.test.ts` 留产品；`__fixtures__/golden/` 为 S2 切前实跑夹具，`__fixtures__/positioningSnapshotRuntime.json` 为 buildSnapshot 读入夹具（产品 `analysisHooksDriverGolden` 四项对拍复用） |
+| `positioningProfile.test.ts`、`positioningDialogue.test.ts`、`openInterestSignalsFromHistory.test.ts`、`fundingSignFlipSignals.test.ts`、`openInterestFacts.test.ts`、`fundingDomainProjection.crowding.test.ts`、`fundingDomainContext.test.ts`、`hooks.test.ts`、`positioningBase.test.ts`、`positioningSnapshot.test.ts`、`positioningGolden.test.ts`、`analysisHooksDriverGolden.test.ts`、`positioningWorkRecord.test.ts`、`analysisWorkLogContent.test.ts`、`analysisWorkLogContentOfRun.test.ts`、`store/positioningWorkLogWiring.test.ts`、`tools/readDashboardFactHandlers.asOf.test.ts` | 包内守卫：profile 配置不变式与对话守卫（平台 `runSessionDialogueForProfile`）、持仓/费率信号映射、持仓事实/拥挤度投影逐值、funding 域装配与失败收敛、分析钩子身份/槽位/base 方法、快照未配置错误与 golden 逐字段、排序与平台哈希、S2 切前 golden 夹具、hooks 驱动四项对拍、buildWorkRecord 与 provider 内容一致、信号写侧殿行内容与 dashboard fact handler asOf 规范化 | 信号用例由产品随迁；`openInterestFacts.test.ts` 的投影半与 `fundingDomainProjection.crowding.test.ts` 由产品上下文用例随迁；依赖产品提示词的 `openInterestFacts.prompt.test.ts` 留产品；`__fixtures__/golden/` 为 S2 切前实跑夹具，`__fixtures__/positioningSnapshotRuntime.json` 为 buildSnapshot 读入夹具，`__fixtures__/goldenVocabulary.json` 为合并词表夹具（本包 `analysisHooksDriverGolden.test.ts` 四项对拍用） |
 
 **留产品、不进包的配套文件与到期**：
 
@@ -259,8 +259,11 @@
   `positioningAxisTicks.ts`、`positioningTooltip.ts`、`positioningWindow.ts`、`positioningCardStatusTone.ts`、
   `positioningLiquidationMarkers.ts`、`positioningLiquidationNote.ts`、`positioningNotes.ts`、
   `positioningText.ts`（文本形状）、`usePositioningReadings.ts`（读数 hook）；`PositioningPanel.css`。
-- 同目录测试：`positioningRatioModel.test.ts`；其余定位可见面回归用例在产品侧
-  `desktop/features/industry/positioning/*.test.tsx`。
+- 同目录测试：`positioningRatioModel.test.ts`、`positioningAxisTicks.test.ts`、`positioningChartGeometry.test.ts`、
+  `positioningFootprintModel.test.ts`、`positioningTooltip.test.ts`、`positioningVisualGuards.test.ts`、
+  `positioningChartLabelToken.test.ts`、`usePositioningReadings.test.ts` 与 `PositioningPanel.*` / `PositioningFootprintChart.*` /
+  `PositioningRatioChart.*` / `positioningCardStatusLight.test.tsx` / `positioningEntryLinks.test.tsx`；
+  `desktop/features/industry/positioning/` 产品目录已清零。
 
 #### `ui/read/` —— 按需读 client 与 hooks（渲染层自持）
 
@@ -398,25 +401,24 @@
   intelligenceOpenInterestClient}.ts`（实现与用例已迁入本包 `ui/read/`，产品旧路径壳已在 B4/A9 删除，
   `pages/intelligence/index.tsx` 直接经 `@capabilities/derivatives/ui` 取）。
   这些是产品看板/通知的读口接线；到期随产品页与通用信号/通知机制收口。
-- **产品侧回归用例**：`desktop/features/industry/cockpit` 与 `positioning` 的 UI 用例、
+- **产品侧回归用例**：`desktop/features/industry/{cockpit,positioning}` 的 UI 用例、
   `desktop/features/industry/shared/signalAnalysisSentence.test.ts` 已迁入本包 `ui/{cockpit,positioning,analysis}/`；
-  产品侧只剩产品装配/契约/集成回归：`desktop/pages/intelligence/positioningFigureRowGate.test.ts`、
-  `service/intelligence/store/positioningWorkLogWiring.test.ts`、
-  `analysis-runtime/analysisSessionProfilesPositioning.test.ts`、
-  `contracts/derivativesPackageManifest.test.ts`，以及共享信号/通知/工具 asOf 集成用例
-  （`signals/moduleSignalQuery.test.ts`、`signalNotificationMerging.test.ts`、`signalNotificationSentences.test.ts`、
-  `agent-capabilities/readDashboardFactHandlers.asOf.test.ts` 等）。它们测产品装配，留在产品侧；搬可见面时不得删。
-- **产品旧路径转发壳（B4/A9 后剩余）**：桌面 UI/hooks/clients 的旧壳
-  `desktop/features/industry/cockpit/useCockpitQuote.ts`、
-  `desktop/pages/intelligence/{useDashboardOpenInterest,useDashboardFundingRateHistory,futuresCrowdingRowState}.ts`、
-  `desktop/shared/ipc/{intelligenceFundingRateHistoryClient,intelligenceOpenInterestClient}.ts` 已删除；
-  `useCockpitQuote` 的产品默认客户端兜底迁入页面，`useDashboardOpenInterest` 的 `moduleSignalClient` 默认值由页面显式传入
-  （原壳专属用例随壳删除，能力 hook 用例保留在 `capabilities/derivatives/ui/read/`）。
-  仍留的读口/装配转发壳只有 `service/intelligence/public-query/{fundingRateHistoryQuery,openInterestHistoryQuery}.ts`、
-  `service/intelligence/ipc/{cockpitQueryIpc,futuresCrowdingQueryIpc}.ts`（绑定产品 id）与
+  `store/positioningWorkLogWiring.test.ts`、`analysis/analysisSessionProfilesPositioning.test.ts`、
+  `agent-capabilities/readDashboardFactHandlers.asOf.test.ts`、`analysisHooksDriverGolden.test.ts` 已分别迁入
+  `store/`、`analysis/positioningDialogue.test.ts`、`tools/`、`analysis/`。产品侧只剩：
+  `desktop/pages/intelligence/positioningFigureRowGate.test.ts`、`contracts/derivativesPackageManifest.test.ts`、
+  以及共享信号/通知集成用例（`signals/signalNotificationMerging.test.ts`、`signalNotificationSentences.test.ts`）。
+  它们测产品装配/跨层契约，留在产品侧；搬可见面时不得删。
+- **产品旧路径转发壳（B4/A9 后剩余）**：无 derivatives 专属转发壳。桌面 UI/hooks/clients、读口
+  `service/intelligence/public-query/{fundingRateHistoryQuery,openInterestHistoryQuery}.ts`、IPC
+  `service/intelligence/ipc/{cockpitQueryIpc,futuresCrowdingQueryIpc}.ts`、信号旧壳
   `service/intelligence/signals/{openInterestSignalNotifier,fundingSignFlipNotifier,openInterestSignals,fundingSignFlipSignals}.ts`
-  （转出本包 `signals/` / `browser` 实现，消费方是共享装配与测试）；`fundingDomainContext.ts` 是直接删除而非转发壳。
-  共享装配壳到期随公共查询/通知机制收口；桌面旧路径清理批已删以上 UI/hook/client 壳。
+  均已删除；`fundingDomainContext.ts` 直接删除而非转发壳。当前产品侧只剩跨域共享装配/读模型：
+  `agent-capabilities/handlerRegistry.ts`（注入 reader setter）、`jobs/analysisCapabilityRuntimeWiring.ts`
+  （`configureDerivativesRuntime`）、`application/dataSourcePortBindings.ts`（parser 注册）、
+  `service/intelligence/{intelligenceModuleMarketData,intelligenceModuleRuntimes}.ts`、
+  `service/intelligence/agent-hall/registerProductAgentHallPorts.ts`、`service/intelligence/public-query/{marketAnalysisContextQuery,publicQueryService}.ts`
+  （公共读模型/运行时装配，归产品/平台装配线收口）。
 - **设置入口**：`settings-hub` 抽屉壳与生成装载表已在能力层；产品侧设置抽屉仍停在旧壳（`ConfigSettingsDrawer` /
   `DashboardSettingsDrawer`，`sourcesDataPanel` 为空），尚未挂到 `settings-hub`。本包 `settings/` 已声明但
   **未由产品旧抽屉挂载**；与旧业务设置屏的等价由产品 `derivativesSettingsEquivalence.test.tsx` 钉住（旧屏代码已在 S9 撤出）。
