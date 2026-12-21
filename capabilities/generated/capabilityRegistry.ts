@@ -831,6 +831,11 @@ export const capabilityRegistry = [
           "component": "./ui/policy-path/PolicyPathSurface"
         }
       ],
+      "jobs": [
+        {
+          "id": "market-intelligence.dailyMacroAnalysis"
+        }
+      ],
       "texts": {
         "module": "./i18n/index.ts"
       },

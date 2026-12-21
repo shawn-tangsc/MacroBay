@@ -29,6 +29,10 @@ export const capabilityJobs = [
       "capabilityId": "market-open"
     },
     {
+      "id": "market-intelligence.dailyMacroAnalysis",
+      "capabilityId": "macro-research"
+    },
+    {
       "id": "market-intelligence.collect-option-skew",
       "capabilityId": "sentiment"
     }

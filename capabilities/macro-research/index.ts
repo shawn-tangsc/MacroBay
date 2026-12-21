@@ -91,6 +91,7 @@ export * from './signals/attachModuleSignals'
 export * from './analysis/providerReleaseSurprisePolicy'
 
 export { macroResearchAgentRoles } from './agents/roles'
+export { DAILY_MACRO_ANALYSIS_JOB } from './contracts/jobIds'
 
 export { macroResearchActorDeclaration } from './contracts/workLogActorDeclaration'
 
@@ -152,5 +153,6 @@ export * from './public-query/macroMarketFactProjection'
 export * from './public-query/macroRatesFactProjection'
 export * from './public-query/macroRouteQuery'
 export * from './public-query/macroFactBudget'
+export * from './public-query/macroReadPort'
 export * from './jobs/manualDailyMacro'
 export * from './jobs/manualMacroRead'

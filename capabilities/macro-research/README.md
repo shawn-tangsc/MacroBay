@@ -64,6 +64,7 @@
   - `runtime.configure`：`./index.ts` 的 `configureMacroResearchRuntime`；`entrypoints` 两条只读公共工具
     `get_macro_rates_snapshot`（`./tools/macroRatesSnapshotTool.ts`）与 `get_policy_path`
     （`./tools/policyPathTool.ts`）；
+  - `jobs`：`DAILY_MACRO_ANALYSIS_JOB`（每日宏观兜底，迁移期沿用产品旧前缀，声明见 `contracts/jobIds.ts`）；
   - `dependsOn`：`['briefing', 'derivatives', 'event-watch', 'funds-ledger', 'intelligence', 'market-watch', 'sentiment']`
     （经公开入口取，G7 无环；后三枚为 `buildSnapshot` 的同口径五域上下文补齐）。
 
@@ -117,6 +118,8 @@
 - `macroRatesSnapshotContracts.ts`：宏观利率快照（读数、利差、caveat、公共策略）与解析/形状守卫。
 - `macroResearchIdentity.ts`：作业与请求身份里的产品标识唯一来源（`MACRO_RESEARCH_PRODUCT_ID`、
   `macroResearchJobId`、`POLICY_PATH_JOB_ID`）；源码不写产品 id 字面量，值由片段拼出，C3/C6 切注册表时收口。
+- `jobIds.ts`：本包自有作业 id 声明——`DAILY_MACRO_ANALYSIS_JOB`（`jobDefinitionIdOf('market-intelligence',
+  'dailyMacroAnalysis')`，迁移期字符串不变）；产品 `jobs/marketAnalysisJobIds.ts` 从本包公开入口转出。
 
 ### `policy-path/`
 

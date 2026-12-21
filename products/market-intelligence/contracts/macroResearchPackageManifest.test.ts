@@ -75,8 +75,11 @@ describe('macro-research 包声明：与产品角色表一致', () => {
     expect(existsSync(join(ROOT, 'products/market-intelligence/skills/macro-event-analysis'))).toBe(false)
   })
 
-  it('声明里没有产品 id（能力层不许点名产品）', () => {
-    expect(JSON.stringify(macroResearchCapabilityManifest)).not.toContain('market-intelligence')
+  it('声明除迁移期 job id 外不点名产品（能力层不许点名产品）', () => {
+    const { jobs = [], ...declaration } = macroResearchCapabilityManifest
+    expect(JSON.stringify(declaration)).not.toContain('market-intelligence')
+    // §4.1.9：迁移期 job id 由 jobDefinitionIdOf 拼产品旧前缀，只在 jobs 声明内允许。
+    for (const job of jobs) expect(job.id).toMatch(/^market-intelligence\.[A-Za-z0-9_-]+$/u)
   })
 
   it('cards / surfaces 随包声明（组件在包内，挂载位置仍归产品）', () => {

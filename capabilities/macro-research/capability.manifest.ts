@@ -25,6 +25,7 @@ import { macroResearchSourceEntries } from './sources/entries'
 import {
   MACRO_RESEARCH_DRAGON_AGENT_ID, macroResearchAgentDeclarations, type MacroResearchAgentDeclaration
 } from './agents/roles'
+import { DAILY_MACRO_ANALYSIS_JOB } from './contracts/jobIds'
 
 export { MACRO_RESEARCH_DRAGON_AGENT_ID, macroResearchAgentDeclarations, type MacroResearchAgentDeclaration }
 
@@ -49,8 +50,10 @@ export type MacroResearchCapabilityManifest = Readonly<{
   surfaces: readonly MacroResearchSurfaceDeclaration[]
   texts?: Readonly<{ module: string }>
   analysis?: CapabilityAnalysisDeclaration
+  jobs?: readonly Readonly<{ id: string }>[]
   entrypoints?: readonly CapabilityEntrypointDeclaration[]
   internalTools?: readonly CapabilityEntrypointDeclaration[]
+  runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
 }>
 
 export type MacroResearchSurfaceDeclaration = Readonly<{
@@ -64,6 +67,7 @@ export type MacroResearchSurfaceDeclaration = Readonly<{
 export type MacroResearchSourceDeclaration = CapabilitySourceEntry
 
 export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = Object.freeze({
+  runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureMacroResearchRuntime' }) }),
   id: 'macro-research',
   version: 4,
   name: Object.freeze({ 'zh-CN': '宏观研究所', 'en-US': 'Macro research' }),
@@ -74,6 +78,7 @@ export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = 
     hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'macroResearchAnalysisHookContributions' }),
     hooksSwitch: Object.freeze({ module: './analysis/hooksSwitch.ts', export: 'macroResearchAnalysisHooksSwitch' })
   }),
+  jobs: Object.freeze([Object.freeze({ id: DAILY_MACRO_ANALYSIS_JOB })]),
   entrypoints: Object.freeze([
     Object.freeze({
       id: 'get_macro_rates_snapshot',
