@@ -4,7 +4,7 @@ import { assembleSignalAnalysisRead } from '../store/signalAnalysisRead'
 
 /**
  * 平台 AR 查询分发：把各能力经 `readPorts` 暴露的只读查询汇成一个统一对象，
- * 替代产品 `public-query/` 里的服务壳。平台不 import 能力，返回类型按结构开放（unknown），
+ * 替代产品旧的查询服务壳。平台不 import 能力，返回类型按结构开放（unknown），
  * 领域结果类型由调用方（产品/能力）自行收窄。
  */
 export type CapabilityQueryDispatch = Readonly<{

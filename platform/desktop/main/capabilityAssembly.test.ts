@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { createCapabilityAssembly, runCapabilityAssembly, type CapabilityRuntimePorts } from './capabilityAssembly'
+import {
+  currentCapabilityQueryDispatch,
+  resetCapabilityQuerySignalProducersForTests
+} from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
 
 const basePorts = {
   productId: 'demo',
@@ -130,5 +134,14 @@ describe('runCapabilityAssembly transitional entry', () => {
       legacyConfigureRuntime: legacy
     })).rejects.toThrow('capability-assembly-invalid')
     expect(legacy).not.toHaveBeenCalled()
+  })
+
+  it('registers the capability query dispatch on configure and clears it on dispose', async () => {
+    resetCapabilityQuerySignalProducersForTests()
+    const assembly = createCapabilityAssembly([{ capabilityId: 'alpha' }], [])
+    const instance = await assembly.configure(['alpha'], basePorts)
+    expect(currentCapabilityQueryDispatch()).toBeDefined()
+    instance.dispose?.()
+    expect(currentCapabilityQueryDispatch()).toBeUndefined()
   })
 })

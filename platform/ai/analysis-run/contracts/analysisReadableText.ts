@@ -5,7 +5,7 @@
  * `cross-asset`, `macro-calendar-consensus-unavailable`) that must be named for a reader.
  * The names themselves are copy: the renderer reads them from the product i18n registry
  * (`desktop/shared/i18n/productText.ts`) and the model prompt reads its own Chinese
- * vocabulary (`service/intelligence/analysis/analysisModelVocabulary.ts`), because the main
+ * vocabulary (now `products/market-intelligence/catalogs/analysisModelVocabulary.ts`), because the main
  * process must not import renderer code. This module owns only the shape and the mechanics,
  * so neither layer can invent a second way to say the same field.
  *

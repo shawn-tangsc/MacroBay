@@ -90,7 +90,7 @@ describe('A0-3 过渡态到期断言（A9 删干净）', () => {
 
   it('产品适配器已接平台运行引擎并注册能力 hooks', () => {
     const adapter = readFileSync(
-      join(REPO_ROOT, 'products/market-intelligence/analysis-runtime/analysisRuntime.ts'),
+      join(REPO_ROOT, 'products/market-intelligence/catalogs/analysisRuntime.ts'),
       'utf8'
     )
     expect(adapter).toContain('createAnalysisRunEngine')

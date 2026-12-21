@@ -1,5 +1,5 @@
 /**
- * ISO 时刻比较与有效性：从产品 `public-query/asOfVisibility` 移入（E2 闭包端口化），
+ * ISO 时刻比较与有效性：从产品旧查询适配层移入（E2 闭包端口化），
  * 现下沉到平台纯契约，各能力与平台读口共用同一判据。
  */
 function parseIsoTimeMs(value: string | undefined): number | null {
