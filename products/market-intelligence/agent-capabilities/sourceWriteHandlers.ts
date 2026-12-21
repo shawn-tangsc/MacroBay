@@ -2,8 +2,8 @@ import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
 import {sourceRequiresCredential, type IntelligenceCollectionPreset, type IntelligenceRetentionMode, type IntelligenceScopePolicy } from '@capabilities/data-sources'
 import type {SaveIntelligenceSourceProfileInput } from '@capabilities/data-sources'
 import { ProductToolGuardError, type ToolCallContext } from '@platform/ai/product-tools/capabilityTypes'
-import type { WriteHandlerDeps } from './writeAudit'
-import { runAuditedWrite } from './writeAudit'
+import type { WriteHandlerDeps } from './handlerRegistry'
+import { runAuditedWrite } from '@platform/ai/product-tools/writeAudit'
 import { readRevisionSnapshot, readSourceSnapshot } from './writeState'
 
 const CONFIGURE_CAPABILITY = { id: 'configure_intelligence_source', domain: 'source-config' } as const

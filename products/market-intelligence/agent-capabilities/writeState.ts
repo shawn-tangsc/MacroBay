@@ -6,7 +6,8 @@ import {
   computeCrossAssetRevision,
   computeTranslationRevision
 } from '@platform/ai/product-tools/configurationRevision'
-import type { WriteHandlerDeps, WriteSnapshot } from './writeAudit'
+import type { WriteSnapshot } from '@platform/ai/product-tools/writeAudit'
+import type { WriteHandlerDeps } from './handlerRegistry'
 
 export type SourceConfigurationState = {
   revision: string

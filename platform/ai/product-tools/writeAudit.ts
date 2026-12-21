@@ -1,20 +1,10 @@
-import type { JobRuntime } from '@platform/jobs'
+import type { AgentChangeLog, AgentChangeLogOutcome } from './agentChangeLog'
+import type { IntelligenceAgentCapability, ToolCallContext } from './capabilityTypes'
 
-import type { IntelligenceModule } from '../service/intelligence/intelligenceModule'
-
-import type { AgentChangeLog, AgentChangeLogOutcome } from '@platform/ai/product-tools/agentChangeLog'
-import type { IntelligenceAgentCapability, ToolCallContext } from '@platform/ai/product-tools/capabilityTypes'
-import type { CrossAssetOps, MacroCalendarOps } from './operationFacades'
-
-/** Everything a write handler may reach; produced once per registration. */
-export type WriteHandlerDeps = {
-  jobRuntime: JobRuntime
-  intelligenceModule: IntelligenceModule
-  macroCalendarOps: MacroCalendarOps
-  crossAssetOps: CrossAssetOps
-  /** Lazily opens the product's audit store; a test may hand back its own instance. */
+/** Minimal dependency of the audit mechanism; callers may pass a richer deps object. */
+export type WriteAuditDeps = Readonly<{
   openChangeLog: () => AgentChangeLog
-}
+}>
 
 /** A configuration view plus the revision it was read at. */
 export type WriteSnapshot = {
@@ -41,7 +31,7 @@ const AUDIT_WARNING = 'Configuration change could not be recorded in the audit l
  * post-state could not be read.
  */
 export async function runAuditedWrite(input: {
-  deps: WriteHandlerDeps
+  deps: WriteAuditDeps
   context: ToolCallContext
   capability: Pick<IntelligenceAgentCapability, 'id' | 'domain'>
   action: string
@@ -102,7 +92,7 @@ async function readPostState(read: () => Promise<WriteSnapshot>): Promise<WriteS
 }
 
 async function record(input: {
-  deps: WriteHandlerDeps
+  deps: WriteAuditDeps
   context: ToolCallContext
   capability: Pick<IntelligenceAgentCapability, 'id' | 'domain'>
   action: string

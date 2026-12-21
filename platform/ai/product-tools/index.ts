@@ -40,6 +40,7 @@ export {
 } from './sensitivePatterns'
 export { guardProductToolOutput } from './sensitiveDataGuard'
 export { sanitizeSafeView } from './safeView'
+export { runAuditedWrite, type ChangedFields, type WriteAuditDeps, type WriteSnapshot } from './writeAudit'
 export { wrapProductToolHandler, isGuardedHandler, type WrapProductToolHandlerOptions } from './wrapProductToolHandler'
 export { canonicalAsOfOf, requireCanonicalAsOf, readWithNormalizedAsOf } from './readAsOfTool'
 export { toMcpReadTools } from './mcpReadTools'

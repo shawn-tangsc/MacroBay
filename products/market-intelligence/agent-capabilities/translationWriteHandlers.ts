@@ -1,7 +1,7 @@
 import type {IntelligenceTranslationSettings, TranslateIntelligenceItemsJobInput } from '@capabilities/data-sources'
 import type { ToolCallContext } from '@platform/ai/product-tools/capabilityTypes'
-import type { WriteHandlerDeps } from './writeAudit'
-import { runAuditedWrite } from './writeAudit'
+import type { WriteHandlerDeps } from './handlerRegistry'
+import { runAuditedWrite } from '@platform/ai/product-tools/writeAudit'
 import { readTranslationSnapshot } from './writeState'
 
 const TRANSLATION_CAPABILITY = { id: 'configure_translation', domain: 'translation' } as const

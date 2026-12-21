@@ -19,6 +19,7 @@ import { createAgentChangeLog, type AgentChangeLog } from '@platform/ai/product-
 import { currentReaderTimeZone, getIntelligenceProductDataDir } from '../service/intelligence/intelligenceModule'
 import { registerIntelligenceProductTools } from '../product-tools/registerIntelligenceProductTools'
 import { isGuardedHandler, wrapProductToolHandler } from '@platform/ai/product-tools/wrapProductToolHandler'
+import { runAuditedWrite } from '@platform/ai/product-tools/writeAudit'
 import type { CrossAssetOps, MacroCalendarOps } from './operationFacades'
 import { handleConfigureCrossAssetInterface } from '@capabilities/market-watch'
 import {
@@ -34,8 +35,6 @@ import {
   handleRequestSourceCredential
 } from './sourceWriteHandlers'
 import { handleConfigureTranslation } from './translationWriteHandlers'
-import type { WriteHandlerDeps } from './writeAudit'
-import { runAuditedWrite } from './writeAudit'
 import {
   readCalendarProviderSnapshot,
   readCalendarReleaseTimeSnapshot,
@@ -84,6 +83,16 @@ import {
 } from '@capabilities/intelligence'
 
 const PRODUCT_ID = 'market-intelligence'
+
+/** Everything a write handler may reach; produced once per registration. */
+export type WriteHandlerDeps = {
+  jobRuntime: JobRuntime
+  intelligenceModule: IntelligenceModule
+  macroCalendarOps: MacroCalendarOps
+  crossAssetOps: CrossAssetOps
+  /** Lazily opens the product's audit store; a test may hand back its own instance. */
+  openChangeLog: () => AgentChangeLog
+}
 
 export type IntelligenceAgentToolHandlerDeps = {
   jobRuntime: JobRuntime
