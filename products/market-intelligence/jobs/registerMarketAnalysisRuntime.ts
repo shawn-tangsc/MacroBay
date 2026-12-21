@@ -69,7 +69,7 @@ import { MARKET_OPEN_SESSION_SLOTS_JOB } from '@capabilities/market-open'
 const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, run: RUN_MARKET_ANALYSIS_JOB } = analysisRunJobIds('market-intelligence')
 const ANALYSIS_SESSION_SLOTS_JOB = MARKET_OPEN_SESSION_SLOTS_JOB
 import { createGroupCorrectionRequestForProduct, createInitialAnalysisRequestForProduct } from '@platform/desktop/main/analysisRunCapabilityWiring'
-import { marketAnalysisInitialRequestIdentity } from '../contracts/analysisRunRequestIdentity'
+import { marketAnalysisInitialRequestIdentity } from '../catalogs/analysisRunRequestIdentity'
 import { DAILY_MACRO_ANALYSIS_JOB, startScheduledDailyMacro } from '@capabilities/macro-research'
 import { createSignalAnalysisRequest, type SignalAnalysisService } from './requestSignalAnalysis'
 export { buildMarketAnalysisVerificationObservations } from '@capabilities/market-watch'

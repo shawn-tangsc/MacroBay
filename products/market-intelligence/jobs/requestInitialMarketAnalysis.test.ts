@@ -9,7 +9,7 @@ import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash
 import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
 const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } = analysisRunJobIds('market-intelligence')
 import { createInitialAnalysisRequestForProduct } from '@platform/desktop/main/analysisRunCapabilityWiring'
-import { marketAnalysisInitialRequestIdentity } from '../contracts/analysisRunRequestIdentity'
+import { marketAnalysisInitialRequestIdentity } from '../catalogs/analysisRunRequestIdentity'
 import { resolveTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
 
 const createInitialMarketAnalysisRequest = (deps: Record<string, unknown>) =>

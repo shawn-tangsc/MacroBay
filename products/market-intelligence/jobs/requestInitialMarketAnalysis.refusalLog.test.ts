@@ -5,7 +5,7 @@ import type { IntelligenceItem } from '@capabilities/intelligence'
 import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
 import type { AnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/requestInitialMarketAnalysis'
 import { createGroupCorrectionRequestForProduct, createInitialAnalysisRequestForProduct } from '@platform/desktop/main/analysisRunCapabilityWiring'
-import { marketAnalysisInitialRequestIdentity } from '../contracts/analysisRunRequestIdentity'
+import { marketAnalysisInitialRequestIdentity } from '../catalogs/analysisRunRequestIdentity'
 import { resolveTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
 
 const createGroupCorrectionRequest = (deps: Record<string, unknown>) =>
