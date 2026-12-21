@@ -24,6 +24,7 @@ import { impactMatchesScope, itemMatchesScope, type ResolvedQueryScope } from '.
 /** 构建四个查询数据形状只需要读条目；不让能力包反向依赖产品 pipeline。 */
 type IntelligencePipeline = Readonly<{
   listItems(): readonly IntelligenceItem[]
+  listImpacts(): readonly IntelligenceImpact[]
 }>
 
 /**
