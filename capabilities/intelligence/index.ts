@@ -488,3 +488,5 @@ export * from './public-query/publicQueryDataBuilders'
 export * from './signals'
 
 export { getIntelligenceAdapter, listIntelligenceAdapters } from './adapters/adapterRegistry'
+
+export { configureIntelligenceRuntime, configuredIntelligenceRuntime, intelligenceRuntimeConfigured } from './analysis/intelligenceRuntime'
