@@ -3,15 +3,11 @@ import { resolve } from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-// `registerIntelligenceIpc` 在模块加载时取 `app.getPath`；守卫只跑注册、不碰磁盘。
 vi.mock('electron', () => ({ app: { getPath: () => resolve(process.cwd(), '.tmp-manifest-guard') } }))
-
-import { createProductIpcRegistry } from '@platform/desktop/ipc/productIpcRegistry'
 
 import { DAILY_BRIEFING_IPC_METHODS } from '@capabilities/briefing'
 import { MACRO_INDICATOR_IPC_METHODS } from '@capabilities/event-watch'
 import { POST_RUN_SOURCE_IPC_METHODS } from '@capabilities/we-media'
-import { registerIntelligenceIpc } from './ipc/registerIntelligenceIpc'
 import { marketIntelligenceProductManifest } from './product.manifest'
 import { capabilityTools } from '@capabilities/generated/capabilityTools'
 import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
@@ -108,7 +104,7 @@ describe('market-intelligence product manifest', () => {
     // 页面现已不再 import 任何 `shared/ipc/*` 路径：格级启用客户端也改从
     // `@capabilities/data-sources/ui` 直接引用（只读 `read` / `readSelection`）。
     // `intelligenceSentimentOptionsCardClient` 只有一个 `query`：入参 `asOf` / `timeZone` /
-    // `windowDays`，走 `registerIntelligencePublicQueryIpc.ts` 的 `querySentimentOptionsCard`，
+    // `windowDays`，走 sentiment 能力的 `querySentimentOptionsCard`，
     // 读已落库的恐惧贪婪点与期权偏斜点、算好分位与方向后返回卡片 section——不写任何 store。
     // 列表顺序跟着页面 import 顺序，`toEqual` 因此能同时钉住「谁进了白名单」和「有没有别人混进来」。
     // `intelligenceMacroSeriesReadingsClient` 只有一个只读 `query`：按序列键与窗口读 FRED 日频收盘
@@ -177,50 +173,6 @@ describe('market-intelligence product IPC baseline', () => {
     expect(declared.filter((method) => !registered.has(method))).toEqual([])
   })
 
-  /**
-   * 2026-11-06 22:55 的事故（`3224c49`）：`registerIntelligenceIpc` 里新注册了两个通道，
-   * 清单没同步，`seal()` 拒绝启动——用户看到 `product-runtime-method-baseline-mismatch`。
-   * 上面的用例只核对清单自己的常量，抓不到"注册了但没登记"；这条跑**真实注册**再对清单。
-   */
-  it('declares every method registerIntelligenceIpc actually registers', () => {
-    const registry = createProductIpcRegistry()
-    registerIntelligenceIpc(registry.register, {} as never)
-
-    const registered = registry.seal().map(({ method }) => method)
-    const declared = new Set<string>(marketIntelligenceProductManifest.serviceRoutes.map(({ method }) => method))
-    expect(registered.filter((method) => !declared.has(method))).toEqual([])
-  })
-})
-
-/**
- * 源码守卫：这一族的字符串**只许在契约文件里出现一次**。
- *
- * 常量 + manifest spread 仍然能被绕过——下一个人写
- * `register(PRODUCT_ID, 'intelligence.newThing', …)`，清单照样没有它，运行时比对也就
- * 只在应用启动那一刻才红；这条让「注册了没登记」在写的当时就红。反向用例证明它真会红。
- */
-describe('market-intelligence IPC method literals', () => {
-  const registrarPath = resolve(
-    process.cwd(),
-    'products/market-intelligence/ipc/registerIntelligenceIpc.ts'
-  )
-
-  function handWrittenMethodNames(source: string): string[] {
-    return [...source.matchAll(/['"](intelligence\.[^'"]+)['"]/g)].map((match) => match[1]!)
-  }
-
-  it('keeps every method name in the contract table, not in the registrar', () => {
-    const source = readFileSync(registrarPath, 'utf8')
-    // 先证明读到的是那个真文件：它必须已经在用常量表，空文件或改名都过不了这一关。
-    expect(source).toContain('INTELLIGENCE_IPC_METHODS.sendAnalysisConclusion')
-    expect(handWrittenMethodNames(source)).toEqual([])
-  })
-
-  it('flags a handwritten name put back into the registrar (reverse case)', () => {
-    const source = readFileSync(registrarPath, 'utf8')
-    const withLiteral = `${source}\nregister(PRODUCT_ID, 'intelligence.rogueChannel', async () => undefined)\n`
-    expect(handWrittenMethodNames(withLiteral)).toEqual(['intelligence.rogueChannel'])
-  })
 })
 
 /**

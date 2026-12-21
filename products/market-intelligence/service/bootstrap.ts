@@ -20,9 +20,8 @@ import { currentReaderTimeZone, getIntelligenceModule, getIntelligenceProductDat
 import { getModulePlatformHooks } from './intelligence/intelligenceModuleEnvironment'
 import { webSearchHooksOf } from '@platform/ai/web-search'
 import { chainSourceToggle } from '@capabilities/data-sources'
-import { getIntelligenceService, registerIntelligenceIpc } from '../ipc/registerIntelligenceIpc'
+import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
 import { createEnabledCalendarFeeds, createEnabledZeroXRouterFeeds } from '@capabilities/event-watch'
-import { registerIntelligencePublicQueryIpc } from '../ipc/registerIntelligencePublicQueryIpc'
 import { configureDataSourcesServicePorts, createSyncAuditStoreIfAvailable, enqueueIntelligencePipelineJobs, registerSyncRunIpc, withSyncAudit } from '@capabilities/data-sources'
 import { wireZeroXRouterCalendarSchedule } from '@capabilities/event-watch'
 import { scheduleHistoricalValueFill } from '@capabilities/event-watch'
@@ -403,8 +402,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   // the failure, so no service has to grow a logging dependency for it.
   const auditedRegister = syncAudit ? withSyncAudit(register, syncAudit) : register
 
-  registerIntelligenceIpc(register, intelligenceModule, () => getNotificationRuntime().resolvePushChannels())
-  registerIntelligencePublicQueryIpc(register, deps.jobRuntime, intelligenceModule)
   configureDataSourcesServicePorts({
     sourcesService: intelligenceModule.sourcesService,
     translationService: intelligenceModule.translationService,
@@ -426,7 +423,9 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     requestInitialAnalysis: intelligenceModule.marketAnalysisRuntime.requestInitialAnalysis,
     ...analysisManualEntryWiring(intelligenceModule.marketAnalysisRuntime),
     getAnalysisSettings: intelligenceModule.marketAnalysisRuntime.getSettings,
-    updateAnalysisSettings: intelligenceModule.marketAnalysisRuntime.updateSettings
+    updateAnalysisSettings: intelligenceModule.marketAnalysisRuntime.updateSettings,
+    sendConclusion: (input) => intelligenceModule.marketAnalysisRuntime.sendConclusion(input),
+    queryModuleSignalRead: (input) => intelligenceModule.publicQueryService.queryModuleSignalRead(input)
   })
   // 「这条信号分析过没有」的读口：装配层这里挂一次，卡片才有状态可显示。漏挂不会报错，只会
   // 让每张卡都显示「这次没查到」，所以这一处有专门的用例断言它真的被调用。
