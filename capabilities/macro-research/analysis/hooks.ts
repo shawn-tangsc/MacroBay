@@ -132,7 +132,7 @@ export const macroResearchAnalysisHookContributions = Object.freeze([
         })
       ]),
       dialogue: Object.freeze({
-        profiles: Object.freeze([ustRatesProfile.id])
+        profiles: Object.freeze([ustRatesProfile])
       }),
       agentRole: () => Object.freeze({
         agentId: MACRO_RESEARCH_DRAGON_AGENT_ID,

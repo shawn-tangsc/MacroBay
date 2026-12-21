@@ -96,7 +96,7 @@ describe('derivatives analysis hook contributions', () => {
       expect(slots.profiles).toEqual([
         expect.objectContaining({ id: 'positioning', moduleIds: [contribution.analysisId] })
       ])
-      expect(slots.dialogue?.profiles).toEqual(['positioning'])
+      expect((slots.dialogue?.profiles ?? []).map(profile => typeof profile === 'string' ? profile : profile.id)).toEqual(['positioning'])
       expect(slots.agentRole?.({} as never)).toEqual({ agentId: 'zodiac-dog', roleKey: 'open-interest' })
       // 产品侧目前没有 derivatives 专属内容校验 / 自审规则，这两个槽位本批不声明。
       expect(slots.contentChecks).toBeUndefined()

@@ -79,7 +79,7 @@ describe('sentiment analysis hook contribution', () => {
     expect(slots.profiles).toEqual([
       { id: fearGreedProfile.id, triggerKeys: ['signal.fear-greed.'], moduleIds: ['fear-greed'] }
     ])
-    expect(slots.dialogue?.profiles).toEqual([fearGreedProfile.id])
+    expect((slots.dialogue?.profiles ?? []).map(profile => typeof profile === 'string' ? profile : profile.id)).toEqual([fearGreedProfile.id])
     expect(slots.agentRole?.()).toMatchObject({
       agentId: SENTIMENT_TIGER_AGENT_ID,
       roleKey: 'fear-greed'

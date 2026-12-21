@@ -79,7 +79,7 @@ export const marketOpenAnalysisHookContributions = Object.freeze([
           promptVersion: '09-session-open@1'
         })
       ]),
-      dialogue: Object.freeze({ profiles: Object.freeze([sessionOpenProfile.id]) }),
+      dialogue: Object.freeze({ profiles: Object.freeze([sessionOpenProfile]) }),
       agentRole: () => Object.freeze({
         agentId: MARKET_OPEN_ROOSTER_AGENT_ID,
         roleKey: 'scheduledOpen'

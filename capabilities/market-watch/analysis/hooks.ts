@@ -105,7 +105,7 @@ export const marketWatchAnalysisHookContributions = Object.freeze([
         })
       ]),
       dialogue: Object.freeze({
-        profiles: Object.freeze([marketStateProfile.id, marketStateWeeklyProfile.id])
+        profiles: Object.freeze([marketStateProfile, marketStateWeeklyProfile])
       }),
       agentRole: () => Object.freeze({
         agentId: MARKET_WATCH_RAT_AGENT_ID,

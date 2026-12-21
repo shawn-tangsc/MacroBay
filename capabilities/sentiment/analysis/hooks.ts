@@ -70,7 +70,7 @@ export const sentimentAnalysisHookContributions = Object.freeze([
         })
       ]),
       dialogue: Object.freeze({
-        profiles: Object.freeze([fearGreedProfile.id])
+        profiles: Object.freeze([fearGreedProfile])
       }),
       agentRole: () => Object.freeze({
         agentId: SENTIMENT_TIGER_AGENT_ID,

@@ -167,7 +167,7 @@ describe('event-watch analysis hook contribution', () => {
     const slots = eventWatchAnalysisHookContributions[0]!.slots
     expect(slots.profiles?.map(item => item.id)).toEqual(['calendar-event'])
     expect(slots.profiles?.[0]?.moduleIds).toEqual(['macro-calendar'])
-    expect(slots.dialogue?.profiles).toEqual(['calendar-event'])
+    expect((slots.dialogue?.profiles ?? []).map(profile => typeof profile === 'string' ? profile : profile.id)).toEqual(['calendar-event'])
     expect(await slots.agentRole?.()).toMatchObject({
       agentId: 'zodiac-ox',
       roleKey: 'calendarBroadcast'

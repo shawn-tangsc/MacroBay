@@ -97,7 +97,7 @@ describe('macro-research analysis hook contribution', () => {
       moduleIds: ['ust-rates'],
       promptVersion: '02-ust-rates-policy-path@1'
     })
-    expect(slots.dialogue?.profiles).toEqual(['ust-rates'])
+    expect((slots.dialogue?.profiles ?? []).map(profile => typeof profile === 'string' ? profile : profile.id)).toEqual(['ust-rates'])
     expect(await slots.agentRole?.({} as never)).toMatchObject({ agentId: 'zodiac-dragon', roleKey: 'macro-calendar' })
   })
 

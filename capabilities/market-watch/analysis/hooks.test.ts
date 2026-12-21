@@ -74,7 +74,7 @@ describe('market-watch analysis hook contribution exemplar', () => {
     expect(readable?.metric?.['price-return-15m']?.['zh-CN']).toBe('15 分钟价格收益')
     expect((await slots.caveats?.())?.map(item => item.code)).toContain('cross-asset-read-failed')
     expect(slots.profiles?.map(item => item.id)).toEqual(['market-state', 'market-state-weekly'])
-    expect(slots.dialogue?.profiles).toEqual(['market-state', 'market-state-weekly'])
+    expect((slots.dialogue?.profiles ?? []).map(profile => typeof profile === 'string' ? profile : profile.id)).toEqual(['market-state', 'market-state-weekly'])
     expect(slots.agentRole?.()).toMatchObject({ agentId: 'zodiac-rat', roleKey: 'market-state' })
   })
 

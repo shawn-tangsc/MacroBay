@@ -78,7 +78,7 @@ function slotsFor(triggerPrefix: string, moduleId: 'open-interest' | 'funding-ra
         promptVersion: POSITIONING_PROMPT_VERSION
       })
     ]),
-    dialogue: Object.freeze({ profiles: Object.freeze([positioningProfile.id]) }),
+    dialogue: Object.freeze({ profiles: Object.freeze([positioningProfile]) }),
     agentRole: () => Object.freeze({
       agentId: DERIVATIVES_DOG_AGENT_ID,
       roleKey: 'open-interest'

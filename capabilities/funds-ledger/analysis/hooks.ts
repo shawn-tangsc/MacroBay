@@ -118,7 +118,7 @@ export const fundsLedgerAnalysisHookContributions = Object.freeze([
         })
       ]),
       dialogue: Object.freeze({
-        profiles: Object.freeze([capitalProfile.id, capitalQuietProfile.id])
+        profiles: Object.freeze([capitalProfile, capitalQuietProfile])
       }),
       agentRole: () => Object.freeze({
         agentId: FUNDS_LEDGER_GOAT_AGENT_ID,

@@ -105,7 +105,7 @@ describe('funds-ledger analysis hook contribution', () => {
       moduleIds: ['capital', 'etf-flows']
     })
     expect(slots.profiles?.[1]?.triggerKeys).toBeUndefined()
-    expect(slots.dialogue?.profiles).toEqual(['capital', 'capital-quiet'])
+    expect((slots.dialogue?.profiles ?? []).map(profile => typeof profile === 'string' ? profile : profile.id)).toEqual(['capital', 'capital-quiet'])
     expect(slots.agentRole?.({} as never)).toMatchObject({ agentId: 'zodiac-goat', roleKey: 'capital' })
   })
 

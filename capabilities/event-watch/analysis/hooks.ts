@@ -98,7 +98,7 @@ export const eventWatchAnalysisHookContributions = Object.freeze([
         })
       ]),
       dialogue: Object.freeze({
-        profiles: Object.freeze([calendarEventQuestionSet.id])
+        profiles: Object.freeze([calendarEventProfile])
       }),
       selfReview: calendarSelfReview,
       agentRole: () => Object.freeze({

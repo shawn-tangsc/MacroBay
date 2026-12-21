@@ -100,7 +100,7 @@ describe('market-open 能力分析钩子贡献', () => {
       triggerKeys: [...SESSION_OPEN_KEYS],
       promptVersion: '09-session-open@1'
     })
-    expect(slots.dialogue?.profiles).toEqual([sessionOpenProfile.id])
+    expect((slots.dialogue?.profiles ?? []).map(profile => typeof profile === 'string' ? profile : profile.id)).toEqual([sessionOpenProfile.id])
     expect(slots.agentRole?.()).toMatchObject({
       agentId: MARKET_OPEN_ROOSTER_AGENT_ID,
       roleKey: 'scheduledOpen'
