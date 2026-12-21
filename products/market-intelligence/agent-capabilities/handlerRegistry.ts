@@ -13,12 +13,11 @@ import type {
 } from '@platform/ai/product-tools/capabilityTypes'
 import { createAgentChangeLog, type AgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
 import { currentReaderTimeZone, getIntelligenceProductDataDir } from '../service/intelligence/intelligenceModule'
-import { setPlatformAgentRosterSources } from '@platform/ai/product-tools'
+import { buildPlatformCapabilityCatalog, setPlatformAgentRosterSources } from '@platform/ai/product-tools'
 import type { MacroCalendarWriteOps as MacroCalendarOps } from '@capabilities/event-watch'
 import type { CrossAssetSnapshotToolPort, CrossAssetWriteHandlerDeps } from '@capabilities/market-watch'
 type CrossAssetOps = CrossAssetWriteHandlerDeps['crossAssetOps'] & Pick<CrossAssetSnapshotToolPort, 'readLeaseState'>
 import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
-import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
 import { allAgentRoles } from '../catalogs/agentRoleCatalog'
 import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
 import type { MarketAnalysisContextInput } from '@capabilities/briefing/browser'
@@ -40,7 +39,6 @@ import {
   handleGetDailyPulseWithDeps,
   handleGetIntelligenceTimelineWithDeps,
   handleGetLatestConclusionWithDeps,
-  setIntelligenceCapabilitiesCatalogPort,
   setIntelligenceQueryToolsPort,
   setIntelligenceReadToolsPort,
   setIntelligenceSourceOpsToolsPort,
@@ -52,15 +50,6 @@ import {
 import { allSources } from '@capabilities/data-sources/browser'
 
 const PRODUCT_ID = 'market-intelligence'
-
-const DOMAIN_ORDER: readonly import('@platform/ai/product-tools/capabilityTypes').CapabilityDomain[] = [
-  'query',
-  'source-config',
-  'calendar',
-  'translation',
-  'cross-asset',
-  'operations'
-]
 
 /** Everything a write handler may reach; produced once per registration. */
 export type WriteHandlerDeps = {
@@ -97,13 +86,12 @@ export function registerIntelligenceAgentToolHandlers(
   _register: (registration: ProductAgentToolHandlerRegistration) => void,
   deps: IntelligenceAgentToolHandlerDeps
 ): void {
-  const getAppLanguage = deps.getAppLanguage ?? (async () => 'zh-CN' as const)
-
   setMarketAnalysisContextToolReader(async (input) =>
     buildMarketAnalysisContext(input as MarketAnalysisContextInput, deps.intelligenceModule.publicQueryService))
   setPlatformAgentRosterSources({
     roles: allAgentRoles,
-    catalog: allIntelligenceAgentCapabilities
+    // 能力目录由平台从生成的 capabilityTools 构建；不再读产品目录表。
+    catalog: buildPlatformCapabilityCatalog({ productId: PRODUCT_ID })
   })
 
   // One audit store per registration, opened on the first write that needs it rather than at boot.
@@ -234,10 +222,5 @@ export function registerIntelligenceAgentToolHandlers(
       }
     },
     get translationStatus() { return deps.intelligenceModule.translationService }
-  })
-  setIntelligenceCapabilitiesCatalogPort({
-    getAppLanguage,
-    domainOrder: DOMAIN_ORDER,
-    capabilities: () => allIntelligenceAgentCapabilities
   })
 }
