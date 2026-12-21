@@ -49,9 +49,6 @@ type CrossAssetWiringDeps = Readonly<{
 }>
 
 type CrossAssetWiringModule = Readonly<{
-  crossAssetProfiles: Pick<SourceProfileStore, 'getProfile' | 'resolveProfile'>
-  requestGovernanceQueue: Parameters<typeof createBinanceCrossAssetClient>[0]['requestGovernanceQueue']
-  sourceCredentials: Readonly<{ getByRef: Parameters<typeof createCrossAssetIndexRuntime>[0]['getCredential'] }>
   macroMarket: Pick<MacroMarketRuntime, 'store'>
   submitNotification?: NonNullable<Parameters<typeof notifySourceRefusal>[0]>
   publicQueryService: Readonly<{
@@ -65,6 +62,19 @@ type CrossAssetWiringModule = Readonly<{
     requestGroupCorrection: ReturnType<Parameters<typeof startMarketStateWeeklyRegime>[0]['requestGroupCorrection']>
     setCrossAssetQuery: (query: any) => unknown
   }>
+}>
+
+/** data-sources 读口提供的跨资产装配端口（只经 `readPorts.get('data-sources')` 取）。 */
+type CrossAssetDataSourceReadPort = Readonly<{
+  crossAssetProfiles?: Pick<SourceProfileStore, 'getProfile' | 'resolveProfile'>
+  requestGovernanceQueue?: Parameters<typeof createBinanceCrossAssetClient>[0]['requestGovernanceQueue']
+  sourceCredentials?: Readonly<{ getByRef: Parameters<typeof createCrossAssetIndexRuntime>[0]['getCredential'] }>
+}>
+
+type CrossAssetWiringLegacyServices = CrossAssetWiringModule & Readonly<{
+  crossAssetProfiles: Pick<SourceProfileStore, 'getProfile' | 'resolveProfile'>
+  requestGovernanceQueue: Parameters<typeof createBinanceCrossAssetClient>[0]['requestGovernanceQueue']
+  sourceCredentials: Readonly<{ getByRef: Parameters<typeof createCrossAssetIndexRuntime>[0]['getCredential'] }>
 }>
 
 /**
@@ -85,7 +95,7 @@ export type CrossAssetCapabilityPorts = Readonly<{
   ipc: Pick<CapabilityRuntimePorts['ipc'], 'register'>
   notifications?: Pick<CapabilityRuntimePorts['notifications'], 'submit'>
   readPorts: CapabilityRuntimePorts['readPorts']
-  /** 过渡：源档案/凭据/治理队列（data-sources）、宏观行情 store（market-watch 自建）、信号登记与 AR 账本库（平台 AR）、简报回填（briefing）。 */
+  /** 过渡：宏观行情 store（market-watch 自建）、信号登记与 AR 账本库（平台 AR）。 */
   services: CrossAssetWiringModule
 }>
 
@@ -117,7 +127,7 @@ const readingChangeTriggerKeys = Object.freeze([
 export function wireCrossAsset(input: Readonly<{
   register: ProductIpcRegistrar
   deps: CrossAssetWiringDeps
-  intelligenceModule: CrossAssetWiringModule
+  intelligenceModule: CrossAssetWiringLegacyServices
   productId: string
   productDataDir: string
   /** 简报回补接线（由调用方注入，避免 market-watch 与 briefing 的入口互相 import）。 */
@@ -318,6 +328,14 @@ export function wireCrossAssetFromRuntimePorts(input: CrossAssetCapabilityPorts)
   const submitNotification = input.notifications?.submit
   // 跨能力只走 ports.readPorts.get：briefing 读口暴露 installBriefBackfill（不 import briefing 实现）。
   const installBriefBackfill = input.readPorts.get<BriefingReadPort>('briefing')?.installBriefBackfill
+  const dataSources = input.readPorts.get<CrossAssetDataSourceReadPort>('data-sources')
+  if (
+    dataSources?.crossAssetProfiles === undefined
+    || dataSources.sourceCredentials === undefined
+    || dataSources.requestGovernanceQueue === undefined
+  ) {
+    throw new Error('market-watch:data-sources-read-port-missing')
+  }
   return wireCrossAsset({
     register: input.ipc.register,
     deps: {
@@ -328,6 +346,9 @@ export function wireCrossAssetFromRuntimePorts(input: CrossAssetCapabilityPorts)
     },
     intelligenceModule: {
       ...input.services,
+      crossAssetProfiles: dataSources.crossAssetProfiles,
+      sourceCredentials: dataSources.sourceCredentials,
+      requestGovernanceQueue: dataSources.requestGovernanceQueue,
       ...(submitNotification === undefined ? {} : { submitNotification })
     },
     productId: input.productId,

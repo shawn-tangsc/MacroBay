@@ -53,11 +53,11 @@
 产品旧读口接线暂经 `configureMarketWatchAnalysisPorts` 过渡，统一装配切走后删除。
 
 crossAsset 装配的统一端口入口是 `wireCrossAssetFromRuntimePorts`（平台字段取
-`CapabilityRuntimePorts`）；产品 bootstrap 目前仍调旧的 `wireCrossAsset` 过渡壳。以下字段尚未进入
-统一端口，迁移时按 owner 补齐后删 `services` 过渡块：
+`CapabilityRuntimePorts`）；产品 bootstrap 目前仍调旧的 `wireCrossAsset` 过渡壳。源档案、凭据与
+请求治理队列经 `readPorts.get('data-sources')` 取（data-sources 读口提供 `crossAssetProfiles`、
+`sourceCredentials`、`requestGovernanceQueue`）。以下字段尚未进入统一端口，迁移时按 owner 补齐后
+删 `services` 过渡块：
 
-- **data-sources**：跨资产源档案 `crossAssetProfiles`（`getProfile`/`resolveProfile`）、凭据
-  `sourceCredentials.getByRef`、请求治理队列 `requestGovernanceQueue`；
 - **平台 AR**：`marketAnalysisRuntime.database` 与 `repository.latestQueuedReadingScenarioIndex` /
   `requestGroupCorrection` / `setCrossAssetQuery`，以及模块信号 producer 登记口
   （`addModuleSignalProducer` / `setCrossAssetQuery`）；

@@ -99,6 +99,11 @@ it('resolves installBriefBackfill from the briefing read port on the unified pat
   try {
     const installBriefBackfill = vi.fn()
     const { input } = fakeWireInput()
+    const sourcePorts = input.intelligenceModule as unknown as {
+      crossAssetProfiles: unknown
+      sourceCredentials: unknown
+      requestGovernanceQueue: unknown
+    }
     const wire = wireCrossAssetFromRuntimePorts({
       productId: 'market-intelligence',
       dataDir,
@@ -107,8 +112,17 @@ it('resolves installBriefBackfill from the briefing read port on the unified pat
       ipc: { register: input.register },
       getTimeZone: () => 'UTC',
       readPorts: {
-        get: (capabilityId: string) =>
-          capabilityId === 'briefing' ? { installBriefBackfill } : undefined
+        get: (capabilityId: string) => {
+          if (capabilityId === 'briefing') return { installBriefBackfill }
+          if (capabilityId === 'data-sources') {
+            return {
+              crossAssetProfiles: sourcePorts.crossAssetProfiles,
+              sourceCredentials: sourcePorts.sourceCredentials,
+              requestGovernanceQueue: sourcePorts.requestGovernanceQueue
+            }
+          }
+          return undefined
+        }
       },
       services: input.intelligenceModule as never
     } as never)
@@ -116,6 +130,23 @@ it('resolves installBriefBackfill from the briefing read port on the unified pat
     expect(wire.crossAssetStore).toBeDefined()
     expect(installBriefBackfill).toHaveBeenCalledTimes(1)
     expect(installBriefBackfill.mock.calls[0]?.[0]).toBe(wire.crossAssetStore)
+  } finally {
+    rmSync(dataDir, { recursive: true, force: true })
+  }
+})
+
+it('fails closed when the data-sources read port is missing on the unified path', () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'mi-wire-cross-asset-no-ds-'))
+  try {
+    const { input } = fakeWireInput()
+    expect(() => wireCrossAssetFromRuntimePorts({
+      productId: 'market-intelligence',
+      dataDir,
+      jobRuntime: input.deps.jobRuntime,
+      ipc: { register: input.register },
+      readPorts: { get: () => undefined },
+      services: input.intelligenceModule as never
+    } as never)).toThrow('market-watch:data-sources-read-port-missing')
   } finally {
     rmSync(dataDir, { recursive: true, force: true })
   }
