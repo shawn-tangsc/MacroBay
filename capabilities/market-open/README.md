@@ -25,13 +25,14 @@
 | `ui/index.ts` | **有**（`@capabilities/market-open/ui`） | 只转出头像资源（`ui/assets/rooster.png` → `MARKET_OPEN_AGENT_AVATAR_URL` / `marketOpenAgentAvatarUrls`）；能力卡片与可见面尚未做（等界面设计出原型、用户点头后另建并声明 `cards`） |
 | `settings/` | **无** | 读者无可配设置：三场时刻固定、分析总开关是产品级设置 |
 | `sources/` / `store/` / `entry/` | **无** | 本能力不采数、不拥有数据表、没有自己的工具入口（读数由五个能力包公开入口给，工具 handler 仍产品） |
-| manifest `jobs` / `texts` | **未声明** | 盘口的 job 定义（`jobs/sessionSlotJobDefinition.ts` 的 `marketOpenSessionSlotsJobDefinition`）已在本包，产品 `jobs/registerMarketAnalysisJobs.ts` 调它注册/排程；manifest `jobs` 声明与平台注册等平台按 manifest 接管；文案仍留产品 i18n |
+| manifest `jobs` | **已声明**（`MARKET_OPEN_SESSION_SLOTS_JOB`，迁移期 id `<productId>.analysisSessionSlots`） | 盘口的 job 定义（`jobs/sessionSlotJobDefinition.ts` 的 `marketOpenSessionSlotsJobDefinition`）在本包；平台 `capabilityJobs` 按声明注册，产品 `jobs/registerMarketAnalysisJobs.ts` 现阶段仍调定义注册/排程 |
+| manifest `texts` | **未声明** | 文案仍留产品 i18n |
 
 ### 关键文件
 
 - `index.ts` —— **唯一运行时公开入口**（主进程/服务）：按层转出 `analysis/`、`jobs/`、`records/` 的纯判定与
   记录内容、manifest 与酉鸡角色声明、读数归属表、能力分析钩子贡献数组。不导出 `.tsx`/CSS、不被包内文件 import。
-- `capability.manifest.ts` —— `id: 'market-open'`、`version: 4`、name（开盘钟楼 / Market bell）、summary；
+- `capability.manifest.ts` —— `id: 'market-open'`、`version: 5`、name（开盘钟楼 / Market bell）、summary；
   `dependsOn`：`briefing`（导读正文）与五个读数能力（`market-watch`、`derivatives`、`funds-ledger`、`sentiment`、`event-watch`）；
   `agents` 取 `./agents/roles.ts`；`analysis.hooks` 指向 `./analysis/hooks.ts` 的 `marketOpenAnalysisHookContributions`。
   **无** `sources`（本包不采数）、**无** `settings`（读者无可配设置）、

@@ -43,7 +43,13 @@ describe('market-open 的公开入口', () => {
       if (/from\s+['"][^'"]*products\//u.test(source) || /from\s+['"]@products\//u.test(source)) {
         offenders.push(`${file.replace(`${PACKAGE_ROOT}/`, '')} imports products`)
       }
-      if (/market-intelligence/u.test(source)) offenders.push(`${file.replace(`${PACKAGE_ROOT}/`, '')} names market-intelligence`)
+      // §4.1.9：拥有 handler/job 的能力包用 `jobDefinitionIdOf(namespace, suffix)` 声明迁移期 id，
+      // 只豁免这一处调用；job id 字符串由平台装配注入的产品命名空间解析（与平台 G2 同一把尺子）。
+      const sanctionedJobIds = source.replace(
+        /jobDefinitionIdOf\(\s*(['"])[^'"]+\1\s*,\s*(['"])[^'"]+\2\s*\)/gu,
+        'jobDefinitionIdOf(...)'
+      )
+      if (/market-intelligence/u.test(sanctionedJobIds)) offenders.push(`${file.replace(`${PACKAGE_ROOT}/`, '')} names market-intelligence`)
     }
     expect(offenders, offenders.join('\n')).toEqual([])
   })

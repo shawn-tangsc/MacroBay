@@ -64,6 +64,7 @@ export {
   type SessionSlotCheckSources
 } from './jobs/sessionSlotChecks'
 export { marketOpenSessionSlotsJobDefinition } from './jobs/sessionSlotJobDefinition'
+export { MARKET_OPEN_SESSION_SLOTS_JOB } from './jobs/jobIds'
 
 /* ④ 记录内容：盘口成功行的 payload、摘要缺口句、酉鸡的记录结构声明。 */
 export { SESSION_OPEN_SUMMARY_MISSING, sessionOpenWorkLogSummary } from './records/sessionOpenWorkLog'

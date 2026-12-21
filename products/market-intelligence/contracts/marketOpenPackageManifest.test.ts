@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { marketOpenCapabilityManifest } from '@capabilities/market-open'
+import { MARKET_OPEN_SESSION_SLOTS_JOB, marketOpenCapabilityManifest } from '@capabilities/market-open'
 
 import { allAgentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 
@@ -41,7 +41,7 @@ describe('market-open 包声明：与产品角色表一致', () => {
 
   it('id、版本、名、依赖齐全，且不含设置面与假入口', () => {
     expect(marketOpenCapabilityManifest.id).toBe('market-open')
-    expect(marketOpenCapabilityManifest.version).toBe(4)
+    expect(marketOpenCapabilityManifest.version).toBe(5)
     expect(marketOpenCapabilityManifest.name['zh-CN']).toBe('开盘钟楼')
     expect(marketOpenCapabilityManifest.name['en-US']).toBe('Market bell')
     expect([...marketOpenCapabilityManifest.dependsOn].sort()).toEqual(
@@ -58,7 +58,15 @@ describe('market-open 包声明：与产品角色表一致', () => {
     expect(readFileSync(join(root, 'capabilities/shared-skills/plain-speech/SKILL.md'), 'utf8').length).toBeGreaterThan(1000)
   })
 
-  it('声明里没有产品 id（能力层不许点名产品）', () => {
-    expect(JSON.stringify(marketOpenCapabilityManifest)).not.toContain('market-intelligence')
+  it('声明里没有产品 id（能力层不许点名产品）；迁移期 job id 前缀除外', () => {
+    // §4.1.9/§4.1.19：job 声明的 id 迁移期沿用产品旧前缀（<productId>.<suffix>），
+    // 命名空间由平台生成装配注入；除 `jobs[].id` 外 manifest 不得出现产品 id。
+    const jobs = marketOpenCapabilityManifest.jobs ?? []
+    expect(jobs.map(job => job.id)).toEqual([MARKET_OPEN_SESSION_SLOTS_JOB])
+    const withoutJobIds = {
+      ...marketOpenCapabilityManifest,
+      jobs: jobs.map(job => ({ id: '<job-id>' }))
+    }
+    expect(JSON.stringify(withoutJobIds)).not.toContain('market-intelligence')
   })
 })
