@@ -74,9 +74,11 @@ export function HomeHeaderActions(): React.ReactElement {
       variant="text"
     />
     <HallPostGenerationButton
+      failedText={resolve(`${TEXT_PREFIX}.postGenerationFailed`)}
       label={resolve(`${TEXT_PREFIX}.postGeneration`)}
       notWiredText={resolve(`${TEXT_PREFIX}.postGenerationNotWired`)}
       runningText={resolve(`${TEXT_PREFIX}.postGenerationRunning`)}
+      submittedText={resolve(`${TEXT_PREFIX}.postGenerationSubmitted`)}
     />
     {/* 首页没有空态块与错误横幅：这一行是唯一能说清「跑没跑、为什么没跑」的地方，
         交给壳放在页头下沿之外的内容区第一行（产品独立挂载时仍就地渲染）。 */}
