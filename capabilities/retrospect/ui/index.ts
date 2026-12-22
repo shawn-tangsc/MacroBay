@@ -3,4 +3,3 @@ export { ExchangeConnectionPanel, type ExchangeConnectionPanelProps } from '../s
 export { retrospectConnectionClient, type RetrospectConnectionClient } from './read/connectionClient'
 export { PortfolioContent, type PortfolioContentProps } from './portfolio/PortfolioContent'
 export { PortfolioDrawer, type PortfolioDrawerProps } from './portfolio/PortfolioDrawer'
-export { PortfolioPage } from './portfolio/PortfolioPage'

@@ -12,7 +12,8 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import type { ExchangeSlotView, RetrospectStateView } from '../../contracts/connectionState'
 import { RETROSPECT_READ_METHODS } from '../../contracts/methods'
-import { PortfolioDrawer, PortfolioPage } from '../index'
+import * as retrospectUi from '../index'
+import { PortfolioDrawer } from '../index'
 
 const roots: Root[] = []
 const disposers: Array<() => void> = []
@@ -50,7 +51,8 @@ function slotOf(overrides: Readonly<Partial<ExchangeSlotView>> & Readonly<{ exch
     lastError: null,
     lastSnapshotAt: null,
     lastResyncAt: null,
-    ...overrides
+    ...overrides,
+    exchangeId
   }
 }
 
@@ -119,28 +121,24 @@ function buttonByText(host: ParentNode, text: string): HTMLButtonElement {
   return button
 }
 
-describe('午马驾驶舱入口（B2-A：外壳、空态、未同步）', () => {
-  it('无连接：隐藏页显示首次空态，不自动跳设置；CTA 走 N2 helper 定位首个未配置连接；标题焦点与只读说明齐全', async () => {
+describe('午马驾驶舱抽屉（首页节点 / 殿里 / 顶部按钮同一只）', () => {
+  it('无连接：抽屉显示首次空态，不自动跳设置；CTA 走 N2 helper 定位首个未配置连接；可见标题为 h2', async () => {
     const state = stateOf([slotOf({ exchangeId: 'binance' }), slotOf({ exchangeId: 'okx' })])
     stubGetState(state)
     const requests = captureSettings()
-    const host = await mount(<PortfolioPage />)
+    const host = await mount(<PortfolioDrawer onClose={() => undefined} />)
     await waitFor(() => host.textContent?.includes('还没有连接交易所账户。') ?? false)
     expect(requests).toHaveLength(0)
-    const heading = host.querySelector('h1')
-    expect(heading?.textContent).toBe('午马 · 持仓复盘')
-    expect(heading?.getAttribute('tabindex')).toBe('-1')
-    expect(document.activeElement).toBe(heading)
+    expect(host.querySelector('h2')?.textContent).toBe('午马 · 持仓复盘')
+    expect(host.querySelector('h1')).toBeNull()
+    expect(host.querySelector('[data-side-drawer]')).not.toBeNull()
+    expect(host.querySelector('[aria-label="关闭抽屉"]')).not.toBeNull()
     expect(host.textContent).toContain('只读账户 · 未连接')
     expect(host.textContent).toContain('连接后，这里会显示你的持仓、交易和复盘。')
     expect(host.textContent).toContain('只读连接 · 不会下单、撤单或转账')
-    // 不出现假数据/空表/0/示例
     expect(host.textContent).not.toContain('当前没有持仓。')
     expect(host.textContent).not.toContain('BTC')
     expect(host.textContent).not.toContain('0.00')
-    // 隐藏页不是抽屉：无遮罩、无关闭键
-    expect(host.querySelector('[data-side-drawer]')).toBeNull()
-    expect(host.querySelector('[aria-label="关闭抽屉"]')).toBeNull()
     await act(async () => buttonByText(host, '连接交易所账户').click())
     expect(requests).toEqual([{ entry: 'module:retrospect', settingId: 'exchange-connections', focusTarget: 'binance' }])
   })
@@ -152,7 +150,7 @@ describe('午马驾驶舱入口（B2-A：外壳、空态、未同步）', () => 
     ])
     stubGetState(state)
     const requests = captureSettings()
-    const host = await mount(<PortfolioPage />)
+    const host = await mount(<PortfolioDrawer onClose={() => undefined} />)
     await waitFor(() => host.textContent?.includes('还没有成功同步') ?? false)
     expect(host.textContent).toContain('只读账户 · OKX（欧易）')
     expect(host.textContent).toContain('配置好连接并启用后，同步一次账户数据，这里会显示持仓。')
@@ -168,27 +166,20 @@ describe('午马驾驶舱入口（B2-A：外壳、空态、未同步）', () => 
     }])
   })
 
-  it('抽屉与隐藏页同源：同一份内容、标题层级 h2/h1 不同；抽屉关闭回调生效；无连接不直接跳设置', async () => {
-    const state = stateOf([slotOf({ exchangeId: 'binance' }), slotOf({ exchangeId: 'okx' })])
+  it('关闭回调生效；隐藏页已退役：ui 入口不再导出 PortfolioPage，抽屉是唯一外壳', async () => {
+    expect('PortfolioPage' in retrospectUi).toBe(false)
+    expect('PortfolioDrawer' in retrospectUi).toBe(true)
+    expect('PortfolioContent' in retrospectUi).toBe(true)
+    const state = stateOf([slotOf({ exchangeId: 'binance' })])
     stubGetState(state)
     const requests = captureSettings()
     const onClose = vi.fn()
-    const drawerHost = await mount(<PortfolioDrawer onClose={onClose} />)
-    await waitFor(() => drawerHost.textContent?.includes('还没有连接交易所账户。') ?? false)
-    expect(drawerHost.querySelector('h2')?.textContent).toBe('午马 · 持仓复盘')
-    expect(drawerHost.querySelector('h1')).toBeNull()
-    expect(drawerHost.querySelector('[data-side-drawer]')).not.toBeNull()
+    const host = await mount(<PortfolioDrawer onClose={onClose} />)
+    await waitFor(() => host.textContent?.includes('还没有连接交易所账户。') ?? false)
+    expect(host.querySelector('.retrospect-portfolio__content')).not.toBeNull()
     expect(requests).toHaveLength(0)
-    await act(async () => drawerHost.querySelector<HTMLButtonElement>('[aria-label="关闭抽屉"]')!.click())
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="关闭抽屉"]')!.click())
     expect(onClose).toHaveBeenCalledTimes(1)
-
-    const pageHost = await mount(<PortfolioPage />)
-    await waitFor(() => pageHost.textContent?.includes('还没有连接交易所账户。') ?? false)
-    expect(pageHost.querySelector('h1')?.textContent).toBe('午马 · 持仓复盘')
-    const drawerBody = drawerHost.querySelector('.retrospect-portfolio__content')?.textContent
-    const pageBody = pageHost.querySelector('.retrospect-portfolio__content')?.textContent
-    expect(drawerBody).toBeTruthy()
-    expect(pageBody).toBe(drawerBody)
   })
 
   it('读取连接状态失败：错误态可重试，不画成无连接空态', async () => {
@@ -199,10 +190,11 @@ describe('午马驾驶舱入口（B2-A：外壳、空态、未同步）', () => 
       if (attempts === 1) throw new Error('state unreadable')
       return state
     })
-    const host = await mount(<PortfolioPage />)
+    const host = await mount(<PortfolioDrawer onClose={() => undefined} />)
     await waitFor(() => host.querySelector('[data-state="error"]') !== null)
     expect(host.textContent).not.toContain('还没有连接交易所账户。')
     await act(async () => buttonByText(host, '重试').click())
+    await flush()
     await waitFor(() => host.textContent?.includes('还没有连接交易所账户。') ?? false)
     expect(attempts).toBe(2)
   })

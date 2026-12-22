@@ -11,8 +11,8 @@
 `runtime` / `ipc`，含出口 IP 诊断读）、两所完整只读 `ExchangeDefinition` 与 5 项探针、`connections.json` /
 `health.json` / 平台 secrets 凭据存储、`settings/ExchangeConnectionPanel` 与两语文案、
 `contracts/methods.ts` + 读 client；B2-A 落 manifest v5（`surfaces.portfolio-cockpit`）、
-`ui/portfolio` 的 `PortfolioContent`/`PortfolioDrawer`/`PortfolioPage`（首次空态/未同步/错误态），
-角色行与工作记录声明 `enabled: true`（首页午马节点不再「未启用」、可点开隐藏页）；B2-2 落账户快照契约/两所快照解析（含 OKX 交易+资金账户与张数×面值）、`portfolio_snapshots` 存储、按连接/按币种聚合与同口径合计/新鲜度；B2-3 落 manifest v6（`getPortfolioSnapshot` 读口 14 方法、`jobs`、`surfaces.data.entrypoints`）、`portfolioService`、`instrument_metadata` TTL 24h 缓存、`jobs/snapshotJob` 按连接排期；仍不声明
+`ui/portfolio` 的 `PortfolioContent`/`PortfolioDrawer`（首次空态/未同步/错误态；首页节点/殿里/顶部按钮统一打开同一只抽屉，不再有整页隐藏页），
+角色行与工作记录声明 `enabled: true`（首页午马节点不再「未启用」、可点开同一只驾驶舱抽屉）；B2-2 落账户快照契约/两所快照解析（含 OKX 交易+资金账户与张数×面值）、`portfolio_snapshots` 存储、按连接/按币种聚合与同口径合计/新鲜度；B2-3 落 manifest v6（`getPortfolioSnapshot` 读口 14 方法、`jobs`、`surfaces.data.entrypoints`）、`portfolioService`、`instrument_metadata` TTL 24h 缓存、`jobs/snapshotJob` 按连接排期；仍不声明
 `cards / entrypoints / internalTools / sources`，不出现产品顶部触发按钮（随 B2-E）。
 
 ## 管什么 / 不管什么
@@ -48,7 +48,7 @@
 | `application/connectionStore.ts`、`healthStore.ts`、`credentialStore.ts` | `connections.json`（两条连接、全局默认+单连接覆盖、原子写、损坏留 `.corrupt-*` fail-closed）、`health.json`（最近校验/错误/时刻，无密钥）、平台 secrets 凭据存储（`platform/retrospect/exchange-credentials` 命名空间、`exchange-<connectionId>-<fieldId>` 引用、掩码与单字段 reveal）。 |
 | `application/connectionService.ts`、`connectionServiceTypes.ts`、`egressIpProbe.ts`、`entry/configureRetrospectRuntime.ts` | **连接服务（唯一写入者）**与运行时装配：状态/目录读取、保存连接、写/显/测凭据、启停、策略、交易同步、刷新快照/重同步（B1 只发起只读请求并记录本次请求时刻，不落持仓/交易账本、不声称已更新）、清凭证（只删该连接、停用、另一条不受影响）；出口 IP 诊断读（无参、只读、并发去重、不落盘/不写日志/不进连接状态/证据包/模型输入，失败返回 `unavailable`）；写命令先过 `resolveWriteTarget`；凭据变更作废旧测试；按 manifest `ipc` 注册方法，不写产品 id。运行时数据根为 `ports.dataDir/retrospect`（能力自有子目录）；出口 IP 有平台 `probeEgressIp` 端口就用它，没有则用平台 `detectEgressIp` + `ports.platformFetch` 兜底。 |
 | `settings/ExchangeConnectionPanel.tsx`、`EgressIpRow.tsx`、`exchangeConnectionPanelModel.ts`、`.css` | **配置面**（经 `ui/index.ts` 转出）：两卡（`aria-pressed` + 勾）、待接入 6 行只读、全局默认策略、单连接表单与掩码/显隐/复制、必填校验与测试/保存/启用规则、失败原因、带写权限警示、5 项检查、同步策略/交易同步/实时档轮询说明、刷新/重同步（禁用原因）、清除确认与一次性提示；两所凭据段内显示同一应用级出口 IP 三态（只在打开设置面/主动刷新/重试时取，不后台探测，不加复制按钮，不显示内网/回环地址）；`focusTarget` 由配置面解释（`connectionId`/`exchangeId`/`<connectionId>:trade-sync`）。 |
-| `ui/portfolio/` | **驾驶舱入口同源内容（B2-A）**：`PortfolioContent`（唯一内容实现：无连接首次空态与去配置 CTA 走 settings-hub helper、已配置未同步态、读失败可重试）、`PortfolioDrawer`（`SideDrawer` 520，`surfaces.portfolio-cockpit`）、`PortfolioPage`（隐藏页路由级全屏 760 单框 pane，无遮罩/无关闭，进入焦点落 `h1`）；共享页头/页脚与 `getState` 读取，只在打开时取一次。 |
+| `ui/portfolio/` | **驾驶舱抽屉（B2-A，首页节点/殿里/顶部按钮同源）**：`PortfolioContent`（唯一内容实现：无连接首次空态与去配置 CTA 走 settings-hub helper、已配置未同步态、读失败可重试）、`PortfolioDrawer`（`SideDrawer` 520，`surfaces.portfolio-cockpit`，关闭按 `returnFocusTo` 回触发元素）；共享页头/页脚与 `getState` 读取，只在打开时取一次。 |
 | `i18n/tables.ts`、`index.ts` | 两语可见文案表（键集相等由 `i18n/index.test.ts` 钉住）；时刻由平台 `useShellTimeFormat` 按读者设置时区格式化。B1 只读触发的成功态只说请求/检查（`上次快照请求` / `上次重同步请求`），不声称已落库或已更新；交易同步只存开关，开启后如实显示「还没有同步」。 |
 | `ui/read/connectionClient.ts`、`ui/index.ts`、`ui/agentAvatar.ts`、`ui/assets/horse.png` | 渲染层入口：读 client（`invokeRegisteredMethod('retrospect.*')`，不写产品 id；含 `getPortfolioSnapshot`）、配置面转出、午马头像资源。 |
 | 测试文件 | `capability.manifest.test.ts`（身份/声明纪律/旧定位 0 残留）、`entry.test.ts`、`contracts/states.test.ts`、`domain/*.test.ts`、`sources/exchanges/exchanges.test.ts`（两所探针/错误映射/只读守卫反向红/标的折实）、`application/connectionService.test.ts`（内存 vault/假 fetch/临时根：密钥 0 明文、缺字段、两所独立、清凭证、损坏文件）、`entry/configureRetrospectRuntime.test.ts`、`settings/ExchangeConnectionPanel.test.tsx`（happy-dom + 真服务桩桥：焦点/表单/掩码/复制/确认框/英文时区）、`i18n/index.test.ts`。 |

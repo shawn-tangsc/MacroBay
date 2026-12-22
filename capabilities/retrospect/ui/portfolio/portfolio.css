@@ -1,35 +1,4 @@
-/* 午马驾驶舱/隐藏页（B2-A）：只引用主题 token，不写色值；间距走 4/6/8/10/12/16 主档。 */
-.retrospect-portfolio-page {
-  display: flex;
-  justify-content: center;
-  height: 100%;
-  overflow: auto;
-  padding: 16px;
-  background: var(--bg);
-}
-
-.retrospect-portfolio-page__pane {
-  width: 100%;
-  max-width: 760px;
-  align-self: flex-start;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
-}
-
-.retrospect-portfolio__header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 16px 16px 12px;
-  border-bottom: 1px solid var(--border);
-}
-
+/* 午马驾驶舱抽屉（B2-A）：只引用主题 token，不写色值；间距走 4/6/8/10/12/16 主档。 */
 .retrospect-portfolio__identity {
   display: flex;
   align-items: center;
@@ -70,30 +39,11 @@
   line-height: var(--line-meta);
 }
 
-.retrospect-portfolio__body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 0;
-  overflow: auto;
-  padding: 16px;
-}
-
-.retrospect-portfolio-page .retrospect-portfolio__body {
-  overflow: visible;
-}
-
 .retrospect-portfolio__content {
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-height: 0;
-}
-
-.retrospect-portfolio__page-footer {
-  display: flex;
-  padding: 6px 16px;
-  border-top: 1px solid var(--border);
 }
 
 .retrospect-portfolio__footer {

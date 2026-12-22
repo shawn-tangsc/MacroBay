@@ -72,7 +72,7 @@ export const retrospectCapabilityManifest: RetrospectCapabilityManifest = Object
   ipc: Object.freeze(RETROSPECT_B1_METHODS.map((method) => Object.freeze({ id: method, channel: method }))),
   /** B2-C：每连接账户快照任务（运行期按连接生成定义并注册/注销）。 */
   jobs: Object.freeze([Object.freeze({ id: RETROSPECT_SNAPSHOT_JOB_ID })]),
-  /** B2-A：驾驶舱抽屉唯一实现（与隐藏页 `PortfolioPage`、殿里 `SurfaceHost` 同源）。 */
+  /** B2-A：驾驶舱抽屉唯一实现（首页节点、殿里 `SurfaceHost`、产品顶部按钮同一只抽屉）。 */
   surfaces: Object.freeze([
     Object.freeze({
       id: 'portfolio-cockpit',
