@@ -16,6 +16,9 @@ import type {
   SnapshotParseContext
 } from '../../contracts/exchangeDefinition'
 import type { DerivativePosition, SpotBalance } from '../../contracts/portfolioSnapshot'
+import {
+  nextBinanceFillCursor, parseBinanceFills, parseBinanceIncome, parseBinanceOrders
+} from './binanceTradeParsers'
 import { absMoney, addNullable, isZeroMoney, moneyOf } from './parseUtils'
 
 const SPOT = 'https://api.binance.com'
@@ -28,17 +31,41 @@ const endpoint = (input: Omit<ReadOnlyEndpoint, 'method'> & { method?: 'GET' | '
 })
 
 const SPOT_ACCOUNT = endpoint({ id: 'binance.spot-account', kind: 'account-balance', origin: SPOT, path: '/api/v3/account' })
-const SPOT_FILLS = endpoint({ id: 'binance.spot-fills', kind: 'fills', origin: SPOT, path: '/api/v3/myTrades', needsInstrument: true })
+const SPOT_FILLS = endpoint({
+  id: 'binance.spot-fills', kind: 'fills', origin: SPOT, path: '/api/v3/myTrades', needsInstrument: true,
+  accountScope: 'spot', marketKind: 'spot', paging: {
+    limitParam: 'limit', limit: 1000, startParam: 'startTime', endParam: 'endTime',
+    cursorParam: 'fromId', windowOnlyFirstPage: true, nextCursor: nextBinanceFillCursor
+  }
+})
 const DERIVATIVE_ACCOUNT = endpoint({ id: 'binance.derivative-account', kind: 'positions', origin: FUTURES, path: '/fapi/v2/account' })
 const POSITION_RISK = endpoint({ id: 'binance.position-risk', kind: 'positions', origin: FUTURES, path: '/fapi/v3/positionRisk' })
 const COIN_M_POSITIONS = endpoint({ id: 'binance.coin-m-positions', kind: 'positions', origin: COIN_M, path: '/dapi/v1/positionRisk' })
-const DERIVATIVE_FILLS = endpoint({ id: 'binance.derivative-fills', kind: 'fills', origin: FUTURES, path: '/fapi/v1/userTrades', needsInstrument: true })
-const INCOME = endpoint({ id: 'binance.income', kind: 'income', origin: FUTURES, path: '/fapi/v1/income' })
+const DERIVATIVE_FILLS = endpoint({
+  id: 'binance.derivative-fills', kind: 'fills', origin: FUTURES, path: '/fapi/v1/userTrades',
+  needsInstrument: true, accountScope: 'derivative', marketKind: 'derivative', paging: {
+    limitParam: 'limit', limit: 1000, startParam: 'startTime', endParam: 'endTime',
+    cursorParam: 'fromId', windowOnlyFirstPage: true, nextCursor: nextBinanceFillCursor
+  }
+})
+const INCOME = endpoint({
+  id: 'binance.income', kind: 'income', origin: FUTURES, path: '/fapi/v1/income',
+  accountScope: 'derivative', marketKind: 'derivative', paging: {
+    limitParam: 'limit', limit: 1000, startParam: 'startTime', endParam: 'endTime',
+    pageParam: 'page', pageStart: 1
+  }
+})
 const PERMISSION_PROBE = endpoint({ id: 'binance.permission-probe', kind: 'permission-probe', origin: SPOT, path: '/sapi/v1/account/apiRestrictions' })
-const INSTRUMENTS_SPOT = endpoint({ id: 'binance.instruments-spot', kind: 'instruments', origin: SPOT, path: '/api/v3/exchangeInfo' })
-const INSTRUMENTS_FUTURES = endpoint({ id: 'binance.instruments-futures', kind: 'instruments', origin: FUTURES, path: '/fapi/v1/exchangeInfo' })
-const ORDERS_SPOT = endpoint({ id: 'binance.orders-spot', kind: 'orders', origin: SPOT, path: '/api/v3/allOrders', needsInstrument: true })
-const ORDERS_FUTURES = endpoint({ id: 'binance.orders-futures', kind: 'orders', origin: FUTURES, path: '/fapi/v1/allOrders', needsInstrument: true })
+const INSTRUMENTS_SPOT = endpoint({ id: 'binance.instruments-spot', kind: 'instruments', access: 'public', origin: SPOT, path: '/api/v3/exchangeInfo' })
+const INSTRUMENTS_FUTURES = endpoint({ id: 'binance.instruments-futures', kind: 'instruments', access: 'public', origin: FUTURES, path: '/fapi/v1/exchangeInfo' })
+const ORDERS_SPOT = endpoint({
+  id: 'binance.orders-spot', kind: 'orders', origin: SPOT, path: '/api/v3/allOrders', needsInstrument: true,
+  accountScope: 'spot', marketKind: 'spot'
+})
+const ORDERS_FUTURES = endpoint({
+  id: 'binance.orders-futures', kind: 'orders', origin: FUTURES, path: '/fapi/v1/allOrders', needsInstrument: true,
+  accountScope: 'derivative', marketKind: 'derivative'
+})
 const LISTEN_KEY_SPOT = endpoint({ id: 'binance.listen-key-spot', kind: 'session-key', method: 'POST', origin: SPOT, path: '/api/v3/userDataStream' })
 const LISTEN_KEY_FUTURES = endpoint({ id: 'binance.listen-key-futures', kind: 'session-key', method: 'POST', origin: FUTURES, path: '/fapi/v1/listenKey' })
 
@@ -48,10 +75,11 @@ const WRITE_PERMISSION_FIELDS = [
 ] as const
 
 function buildRequest(endpointDef: ReadOnlyEndpoint, input: ExchangeRequestInput): BuiltExchangeRequest {
-  if (endpointDef.kind === 'instruments') {
-    const publicParams = new URLSearchParams()
-    for (const [key, value] of Object.entries(endpointDef.query ?? {})) publicParams.set(key, value)
-    const queryText = publicParams.toString()
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(endpointDef.query ?? {})) params.set(key, value)
+  for (const [key, value] of Object.entries(input.query ?? {})) params.set(key, value)
+  if (endpointDef.access === 'public') {
+    const queryText = params.toString()
     return {
       method: 'GET',
       url: `${endpointDef.origin}${endpointDef.path}${queryText === '' ? '' : `?${queryText}`}`,
@@ -61,8 +89,6 @@ function buildRequest(endpointDef: ReadOnlyEndpoint, input: ExchangeRequestInput
   const apiKey = input.credentials.apiKey
   const apiSecret = input.credentials.apiSecret
   if (apiKey === undefined || apiSecret === undefined) throw new Error('binance-missing-credentials')
-  const params = new URLSearchParams()
-  for (const [key, value] of Object.entries(endpointDef.query ?? {})) params.set(key, value)
   if (endpointDef.needsInstrument === true) {
     const symbol = input.nativeInstrumentId ?? 'BTCUSDT'
     params.set('symbol', symbol)
@@ -379,6 +405,11 @@ export const binanceExchangeDefinition: ExchangeDefinition = Object.freeze({
     permissionCodes: Object.freeze(['-2015'])
   }),
   probeInstrumentId: 'BTCUSDT',
+  tradeData: Object.freeze({
+    parseFills: parseBinanceFills,
+    parseIncome: parseBinanceIncome,
+    parseOrders: parseBinanceOrders
+  }),
   buildRequest,
   errorCodeOf
 })

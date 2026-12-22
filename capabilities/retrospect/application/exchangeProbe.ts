@@ -52,13 +52,20 @@ export async function callReadEndpoint(input: Readonly<{
   nowMs: number
   fetchImpl: typeof fetch
   afterCredentialProbe?: boolean
+  /** 成交/收入同步按标的请求时传入；缺省退回定义表的探针标的。 */
+  nativeInstrumentId?: string
+  /** 动态查询参数（时间窗口/分页）；只由同步服务从定义生成。 */
+  query?: Readonly<Record<string, string>>
 }>): Promise<EndpointCallResult> {
   let request
   try {
+    const nativeInstrumentId = input.nativeInstrumentId
+      ?? (input.endpoint.needsInstrument === true ? input.definition.probeInstrumentId : undefined)
     request = input.definition.buildRequest(input.endpoint, {
       credentials: input.credentials,
       nowMs: input.nowMs,
-      ...(input.endpoint.needsInstrument === true ? { nativeInstrumentId: input.definition.probeInstrumentId } : {})
+      ...(nativeInstrumentId === undefined ? {} : { nativeInstrumentId }),
+      ...(input.query === undefined ? {} : { query: input.query })
     })
   } catch {
     return Object.freeze({

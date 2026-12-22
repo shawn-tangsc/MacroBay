@@ -466,4 +466,31 @@ describe('retrospect 连接服务（B1）', () => {
     expect(Number.isNaN(Date.parse(result.checkedAt))).toBe(false)
     expect(readdirSync(dir).filter((name) => !name.startsWith('retrospect.sqlite'))).toEqual([])
   })
+
+  it('开启交易同步触发首次窗口回补；resyncTrades 交给交易服务真实重建（不再只读触发）', async () => {
+    const dir = tmpDir()
+    const calls: Array<[string, string]> = []
+    const service = createRetrospectService({
+      dataDir: dir,
+      secretVault: createMemoryVault(),
+      fetch: okxFetch().fetchImpl,
+      tradeServiceFactory: () => ({
+        syncConnectionTrades: async (connectionId, mode) => {
+          calls.push([connectionId, mode])
+          return { ok: true as const }
+        },
+        close: () => undefined
+      })
+    })
+    await service.saveConnection({ exchangeId: 'okx' })
+    await service.testConnection({ exchangeId: 'okx', fields: OKX_FIELDS })
+    await service.setCredentials({ connectionId: 'okx-primary', fields: OKX_FIELDS })
+    await service.setConnectionEnabled({ connectionId: 'okx-primary', enabled: true })
+    const toggled = await service.setTradeSyncEnabled({ connectionId: 'okx-primary', enabled: true })
+    expect(toggled.ok).toBe(true)
+    expect(calls).toContainEqual(['okx-primary', 'backfill'])
+    const resynced = await service.resyncTrades({ connectionId: 'okx-primary' })
+    expect(resynced.ok).toBe(true)
+    expect(calls).toContainEqual(['okx-primary', 'resync'])
+  })
 })

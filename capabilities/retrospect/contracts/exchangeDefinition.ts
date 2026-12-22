@@ -12,12 +12,30 @@ import type {
   SpotBalance
 } from './portfolioSnapshot'
 import type { ConnectionFailureCode, ReasonCode } from './states'
+import type { ExchangeTradeParsing } from './tradeParsing'
 
 export const READ_ONLY_ENDPOINT_KINDS = [
   'account-balance', 'positions', 'fills', 'orders', 'income',
   'instruments', 'permission-probe', 'session-key'
 ] as const
 export type ReadOnlyEndpointKind = (typeof READ_ONLY_ENDPOINT_KINDS)[number]
+
+export type EndpointAccess = 'public' | 'private'
+
+/** 成交/收入端点的通用分页配置（数据只在适配器定义表，通用服务不写交易所常量）。 */
+export type TradeEndpointPaging = Readonly<{
+  limitParam: string
+  limit: number
+  startParam?: string
+  endParam?: string
+  /** 页码分页：从 pageStart 开始。 */
+  pageParam?: string
+  pageStart?: number
+  /** 游标分页：下一页参数由 nextCursor 从上一页原始响应取出。 */
+  cursorParam?: string
+  windowOnlyFirstPage?: boolean
+  nextCursor?: (raw: unknown) => string | null
+}>
 
 export type ReadOnlyEndpoint = Readonly<{
   id: string
@@ -30,6 +48,13 @@ export type ReadOnlyEndpoint = Readonly<{
   query?: Readonly<Record<string, string>>
   /** 需要从标的元数据取一个原生符号/instId 作为查询参数。 */
   needsInstrument?: boolean
+  /** 公开元数据端点不签名、不带凭据；缺省视为 private。 */
+  access?: EndpointAccess
+  /** 成交/收入端点所属账户范围与市场类型（供同步服务匹配标的与重建）。 */
+  accountScope?: string
+  marketKind?: InstrumentMarketKind
+  /** 成交/收入端点的分页方式。 */
+  paging?: TradeEndpointPaging
 }>
 
 export type CredentialFieldDefinition = Readonly<{
@@ -110,6 +135,8 @@ export type ExchangeRequestInput = Readonly<{
   credentials: Readonly<Record<string, string>>
   nowMs: number
   nativeInstrumentId?: string
+  /** 动态查询参数（时间窗口/分页/标的），由同步服务按定义生成，不含凭据。 */
+  query?: Readonly<Record<string, string>>
 }>
 
 export type BuiltExchangeRequest = Readonly<{
@@ -153,6 +180,8 @@ export type ExchangeDefinition = Readonly<{
     }>
     stream?: Readonly<{ endpoints: readonly ReadOnlyEndpoint[] }>
   }>
+  /** 成交/收入/订单解析器（适配器吸收两所字段差异；默认按行 payload 原样留档）。 */
+  tradeData: ExchangeTradeParsing
   rateLimit: Readonly<{ requestsPerWindow: number; windowMs: number; backoffMs: readonly number[] }>
   errorMapping: ExchangeErrorMapping
   /** 探针用的原生标的（来自该所元数据口径；通用代码不写死）。 */

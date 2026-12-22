@@ -19,6 +19,9 @@ import type {
 import type { DerivativePosition, SpotBalance } from '../../contracts/portfolioSnapshot'
 import { convertContractsToBaseQuantity } from '../../domain/instrument'
 import { multiplyMoney } from '../../domain/money'
+import {
+  nextOkxBillCursor, parseOkxFills, parseOkxIncome, parseOkxOrders
+} from './okxTradeParsers'
 import { absMoney, addNullable, isZeroMoney, moneyOf, subtractNullable } from './parseUtils'
 
 const ORIGIN = 'https://www.okx.com'
@@ -31,20 +34,44 @@ const endpoint = (input: Omit<ReadOnlyEndpoint, 'method' | 'origin'>): ReadOnlyE
 
 const SPOT_BALANCE = endpoint({ id: 'okx.account-balance', kind: 'account-balance', path: '/api/v5/account/balance' })
 const ASSET_BALANCES = endpoint({ id: 'okx.asset-balances', kind: 'account-balance', path: '/api/v5/asset/balances' })
-const SPOT_FILLS = endpoint({ id: 'okx.spot-fills-history', kind: 'fills', path: '/api/v5/trade/fills-history', query: Object.freeze({ instType: 'SPOT' }) })
+const SPOT_FILLS = endpoint({
+  id: 'okx.spot-fills-history', kind: 'fills', path: '/api/v5/trade/fills-history',
+  query: Object.freeze({ instType: 'SPOT' }), accountScope: 'spot', marketKind: 'spot', paging: {
+    limitParam: 'limit', limit: 100, startParam: 'begin', endParam: 'end',
+    cursorParam: 'after', nextCursor: nextOkxBillCursor
+  }
+})
 const POSITIONS = endpoint({ id: 'okx.positions', kind: 'positions', path: '/api/v5/account/positions', query: Object.freeze({ instType: 'SWAP' }) })
-const DERIVATIVE_FILLS = endpoint({ id: 'okx.derivative-fills-history', kind: 'fills', path: '/api/v5/trade/fills-history', query: Object.freeze({ instType: 'SWAP' }) })
-const INCOME = endpoint({ id: 'okx.bills-archive', kind: 'income', path: '/api/v5/account/bills-archive' })
+const DERIVATIVE_FILLS = endpoint({
+  id: 'okx.derivative-fills-history', kind: 'fills', path: '/api/v5/trade/fills-history',
+  query: Object.freeze({ instType: 'SWAP' }), accountScope: 'derivative', marketKind: 'derivative', paging: {
+    limitParam: 'limit', limit: 100, startParam: 'begin', endParam: 'end',
+    cursorParam: 'after', nextCursor: nextOkxBillCursor
+  }
+})
+const INCOME = endpoint({
+  id: 'okx.bills-archive', kind: 'income', path: '/api/v5/account/bills-archive', paging: {
+    limitParam: 'limit', limit: 100, startParam: 'begin', endParam: 'end',
+    cursorParam: 'after', nextCursor: nextOkxBillCursor
+  }
+})
 const PERMISSION_PROBE = endpoint({ id: 'okx.account-config', kind: 'permission-probe', path: '/api/v5/account/config' })
-const INSTRUMENTS_SPOT = endpoint({ id: 'okx.instruments-spot', kind: 'instruments', path: '/api/v5/public/instruments', query: Object.freeze({ instType: 'SPOT' }) })
-const INSTRUMENTS_SWAP = endpoint({ id: 'okx.instruments-swap', kind: 'instruments', path: '/api/v5/public/instruments', query: Object.freeze({ instType: 'SWAP' }) })
-const ORDERS_SPOT = endpoint({ id: 'okx.orders-history-spot', kind: 'orders', path: '/api/v5/trade/orders-history', query: Object.freeze({ instType: 'SPOT' }) })
-const ORDERS_SWAP = endpoint({ id: 'okx.orders-history-swap', kind: 'orders', path: '/api/v5/trade/orders-history', query: Object.freeze({ instType: 'SWAP' }) })
+const INSTRUMENTS_SPOT = endpoint({ id: 'okx.instruments-spot', kind: 'instruments', access: 'public', path: '/api/v5/public/instruments', query: Object.freeze({ instType: 'SPOT' }) })
+const INSTRUMENTS_SWAP = endpoint({ id: 'okx.instruments-swap', kind: 'instruments', access: 'public', path: '/api/v5/public/instruments', query: Object.freeze({ instType: 'SWAP' }) })
+const ORDERS_SPOT = endpoint({
+  id: 'okx.orders-history-spot', kind: 'orders', path: '/api/v5/trade/orders-history',
+  query: Object.freeze({ instType: 'SPOT' }), accountScope: 'spot', marketKind: 'spot'
+})
+const ORDERS_SWAP = endpoint({
+  id: 'okx.orders-history-swap', kind: 'orders', path: '/api/v5/trade/orders-history',
+  query: Object.freeze({ instType: 'SWAP' }), accountScope: 'derivative', marketKind: 'derivative'
+})
 
 function buildRequest(endpointDef: ReadOnlyEndpoint, input: ExchangeRequestInput): BuiltExchangeRequest {
-  if (endpointDef.kind === 'instruments') {
-    const params = new URLSearchParams()
-    for (const [key, value] of Object.entries(endpointDef.query ?? {})) params.set(key, value)
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(endpointDef.query ?? {})) params.set(key, value)
+  for (const [key, value] of Object.entries(input.query ?? {})) params.set(key, value)
+  if (endpointDef.access === 'public') {
     const query = params.toString()
     return {
       method: 'GET',
@@ -58,8 +85,6 @@ function buildRequest(endpointDef: ReadOnlyEndpoint, input: ExchangeRequestInput
   if (apiKey === undefined || apiSecret === undefined || passphrase === undefined) {
     throw new Error('okx-missing-credentials')
   }
-  const params = new URLSearchParams()
-  for (const [key, value] of Object.entries(endpointDef.query ?? {})) params.set(key, value)
   if (endpointDef.needsInstrument === true && input.nativeInstrumentId !== undefined) {
     params.set('instId', input.nativeInstrumentId)
   }
@@ -407,6 +432,11 @@ export const okxExchangeDefinition: ExchangeDefinition = Object.freeze({
     permissionCodes: Object.freeze(['50109'])
   }),
   probeInstrumentId: 'BTC-USDT-SWAP',
+  tradeData: Object.freeze({
+    parseFills: parseOkxFills,
+    parseIncome: parseOkxIncome,
+    parseOrders: parseOkxOrders
+  }),
   buildRequest,
   errorCodeOf
 })

@@ -1,0 +1,383 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { afterEach, describe, expect, it } from 'vitest'
+
+import type { ExchangeDefinition, InstrumentMeta } from '../contracts/exchangeDefinition'
+import type { ExecutionRecord } from '../contracts/tradeLedger'
+import { reconstructTrades } from '../domain/tradeReconstruction'
+import { binanceExchangeDefinition } from '../sources/exchanges/binance'
+import { okxExchangeDefinition } from '../sources/exchanges/okx'
+import { createTradeLedgerStore } from './tradeLedgerStore'
+import { createTradeService } from './tradeService'
+import { syncConnectionTradeData } from './tradeSyncService'
+
+const dirs: string[] = []
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+function fileOf(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'retrospect-sync-'))
+  dirs.push(dir)
+  return join(dir, 'retrospect.sqlite')
+}
+
+function fakeResponse(body: unknown, status = 200): Response {
+  return {
+    ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(body)
+  } as unknown as Response
+}
+
+const NOW_1 = '2026-12-23T00:00:00.000Z'
+const NOW_2 = '2026-12-23T01:00:00.000Z'
+const NOW_3 = '2026-12-23T02:00:00.000Z'
+const DAY_MS = 24 * 60 * 60 * 1_000
+
+const BINANCE_INSTRUMENTS: readonly InstrumentMeta[] = [
+  { exchangeId: 'binance', nativeInstrumentId: 'BTCUSDT', marketKind: 'spot', baseAsset: 'BTC', quoteAsset: 'USDT', settlementAsset: null, contractSize: null },
+  { exchangeId: 'binance', nativeInstrumentId: 'ETHUSDT', marketKind: 'derivative', baseAsset: 'ETH', quoteAsset: 'USDT', settlementAsset: 'USDT', contractSize: null },
+  { exchangeId: 'binance', nativeInstrumentId: 'SOLUSDT', marketKind: 'derivative', baseAsset: 'SOL', quoteAsset: 'USDT', settlementAsset: 'USDT', contractSize: null }
+]
+
+const OKX_INSTRUMENTS: readonly InstrumentMeta[] = [
+  { exchangeId: 'okx', nativeInstrumentId: 'ETH-USDT', marketKind: 'spot', baseAsset: 'ETH', quoteAsset: 'USDT', settlementAsset: null, contractSize: null },
+  { exchangeId: 'okx', nativeInstrumentId: 'ETH-USDT-SWAP', marketKind: 'derivative', baseAsset: 'ETH', quoteAsset: 'USDT', settlementAsset: 'USDT', contractSize: '0.1' },
+  { exchangeId: 'okx', nativeInstrumentId: 'SOL-USDT-SWAP', marketKind: 'derivative', baseAsset: 'SOL', quoteAsset: 'USDT', settlementAsset: 'USDT', contractSize: '1' }
+]
+
+type Call = { url: URL }
+
+function binanceFetch(options: Readonly<{ failIncome?: boolean }> = {}): { fetchImpl: typeof fetch; calls: Call[] } {
+  const calls: Call[] = []
+  const fetchImpl = (async (input: RequestInfo | URL) => {
+    const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url)
+    calls.push({ url })
+    if (url.pathname === '/api/v3/myTrades') {
+      return fakeResponse([{
+        symbol: 'BTCUSDT', id: 11, orderId: 1, price: '30000', qty: '0.1', quoteQty: '3000',
+        commission: '0.003', commissionAsset: 'USDT', time: Date.parse('2026-12-01T00:00:00.000Z'),
+        isBuyer: true, isMaker: false
+      }])
+    }
+    if (url.pathname === '/fapi/v1/userTrades') {
+      if (url.searchParams.get('symbol') === 'ETHUSDT') {
+        return fakeResponse([
+          {
+            symbol: 'ETHUSDT', id: 21, orderId: 2, side: 'BUY', price: '100', qty: '1', quoteQty: '100',
+            realizedPnl: '0', marginAsset: 'USDT', commission: '1', commissionAsset: 'USDT',
+            time: Date.parse('2026-12-01T00:00:00.000Z'), positionSide: 'LONG', maker: false
+          },
+          {
+            symbol: 'ETHUSDT', id: 22, orderId: 3, side: 'SELL', price: '120', qty: '0.4', quoteQty: '48',
+            realizedPnl: '8', marginAsset: 'USDT', commission: '0.5', commissionAsset: 'USDT',
+            time: Date.parse('2026-12-01T02:00:00.000Z'), positionSide: 'LONG', maker: false
+          }
+        ])
+      }
+      if (url.searchParams.get('symbol') === 'SOLUSDT') {
+        return fakeResponse([{
+          symbol: 'SOLUSDT', id: 23, orderId: 4, side: 'SELL', price: '50', qty: '1',
+          realizedPnl: '5', marginAsset: 'USDT', commission: '0.05', commissionAsset: 'USDT',
+          time: Date.parse('2026-12-02T00:00:00.000Z'), positionSide: 'LONG', maker: false
+        }])
+      }
+      return fakeResponse([])
+    }
+    if (url.pathname === '/fapi/v1/income') {
+      if (options.failIncome === true) return fakeResponse({ code: -1001, msg: 'unavailable' }, 503)
+      return fakeResponse([
+        {
+          symbol: 'ETHUSDT', incomeType: 'FUNDING_FEE', income: '-0.2', asset: 'USDT',
+          time: Date.parse('2026-12-01T03:00:00.000Z'), tranId: 31
+        },
+        {
+          symbol: '', incomeType: 'WELCOME_BONUS', income: '5', asset: 'USDT',
+          time: Date.parse('2026-12-01T04:00:00.000Z'), tranId: 32
+        }
+      ])
+    }
+    throw new Error(`unexpected request ${url.pathname}`)
+  }) as unknown as typeof fetch
+  return { fetchImpl, calls }
+}
+
+function okxFetch(): { fetchImpl: typeof fetch; calls: Call[] } {
+  const calls: Call[] = []
+  const fetchImpl = (async (input: RequestInfo | URL) => {
+    const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url)
+    calls.push({ url })
+    if (url.pathname === '/api/v5/trade/fills-history') {
+      const instType = url.searchParams.get('instType')
+      if (instType === 'SPOT') {
+        return fakeResponse({ code: '0', data: [{
+          side: 'buy', fillSz: '0.1', fillPx: '2000', fee: '-0.01', feeCcy: 'USDT', billId: 'b1',
+          instType: 'SPOT', instId: 'ETH-USDT', posSide: 'net', tradeId: 't1', execType: 'T',
+          ts: String(Date.parse('2026-12-01T00:00:00.000Z'))
+        }] })
+      }
+      return fakeResponse({ code: '0', data: [
+        {
+          side: 'buy', fillSz: '10', fillPx: '100', fee: '-0.1', feeCcy: 'USDT', billId: 'b2',
+          instType: 'SWAP', instId: 'ETH-USDT-SWAP', posSide: 'long', tradeId: 't2', execType: 'T',
+          ts: String(Date.parse('2026-12-01T00:00:00.000Z'))
+        },
+        {
+          side: 'sell', fillSz: '4', fillPx: '120', fee: '-0.04', feeCcy: 'USDT', billId: 'b3',
+          instType: 'SWAP', instId: 'ETH-USDT-SWAP', posSide: 'long', tradeId: 't3', execType: 'T',
+          ts: String(Date.parse('2026-12-01T02:00:00.000Z'))
+        },
+        {
+          side: 'sell', fillSz: '1', fillPx: '50', fee: '-0.01', feeCcy: 'USDT', billId: 'b4',
+          instType: 'SWAP', instId: 'SOL-USDT-SWAP', posSide: 'long', tradeId: 't4', execType: 'T',
+          ts: String(Date.parse('2026-12-02T00:00:00.000Z'))
+        }
+      ] })
+    }
+    if (url.pathname === '/api/v5/account/bills-archive') {
+      return fakeResponse({ code: '0', data: [
+        {
+          billId: 'i1', instType: 'SWAP', instId: 'ETH-USDT-SWAP', ccy: 'USDT', type: '8', subType: '173',
+          amt: '-0.05', ts: String(Date.parse('2026-12-01T03:00:00.000Z'))
+        },
+        {
+          billId: 'i2', ccy: 'USDT', type: '99', subType: '0', amt: '1',
+          ts: String(Date.parse('2026-12-01T04:00:00.000Z'))
+        }
+      ] })
+    }
+    throw new Error(`unexpected request ${url.pathname}`)
+  }) as unknown as typeof fetch
+  return { fetchImpl, calls }
+}
+
+describe('交易同步服务（B3-2）', () => {
+  it('币安 30 天回补：窗口参数、部分平仓、窗口跨越 needs-review、未归属收入、游标与运行记录', async () => {
+    const ledger = createTradeLedgerStore(fileOf())
+    const { fetchImpl, calls } = binanceFetch()
+    const outcome = await syncConnectionTradeData({
+      connectionId: 'binance-primary', exchangeId: 'binance', definition: binanceExchangeDefinition,
+      credentials: { apiKey: 'k', apiSecret: 's' }, instruments: BINANCE_INSTRUMENTS, ledger,
+      fetchImpl, nowIso: NOW_1, mode: 'backfill'
+    })
+    expect(outcome.status).toBe('succeeded')
+    expect(outcome.applied).toBe(true)
+    expect(outcome.counts).toEqual({ fetched: 6, inserted: 6, duplicates: 0 })
+    const nowMs = Date.parse(NOW_1)
+    const windowStart = String(nowMs - 30 * DAY_MS)
+    const spotFill = calls.find((call) => call.url.pathname === '/api/v3/myTrades')!
+    expect(spotFill.url.searchParams.get('symbol')).toBe('BTCUSDT')
+    expect(spotFill.url.searchParams.get('startTime')).toBe(windowStart)
+    expect(spotFill.url.searchParams.get('endTime')).toBe(String(nowMs))
+    expect(spotFill.url.searchParams.get('limit')).toBe('1000')
+    expect(calls.some((call) => call.url.pathname === '/api/v3/myTrades'
+      && call.url.searchParams.get('symbol') !== 'BTCUSDT')).toBe(false)
+
+    const trades = ledger.readTrades('binance-primary')
+    expect(trades).toHaveLength(3)
+    const eth = trades.find((trade) => trade.nativeInstrumentId === 'ETHUSDT')!
+    expect(eth.status).toBe('open')
+    expect(eth.quantities).toEqual({ opened: '1', closed: '0.4', remaining: '0.6' })
+    expect(eth.realizedPnl).toMatchObject({ asset: 'USDT', gross: '8', fees: '1.5', funding: '-0.2', net: '6.3', availability: 'available' })
+    expect(eth.unrealizedPnl).toMatchObject({ amount: null, availability: 'missing' })
+    const spot = trades.find((trade) => trade.nativeInstrumentId === 'BTCUSDT')!
+    expect(spot.status).toBe('open')
+    expect(spot.quantities.opened).toBe('0.1')
+    const sol = trades.find((trade) => trade.nativeInstrumentId === 'SOLUSDT')!
+    expect(sol.status).toBe('needs-review')
+    expect(sol.reasonCodes).toContain('history-window-truncated')
+    expect(sol.realizedPnl.gross).toBeNull()
+
+    expect(ledger.readUnassignedIncome('binance-primary')).toHaveLength(1)
+    expect(ledger.readUnassignedIncome('binance-primary')[0]?.reasonCode).toBe('unsupported-income-type')
+    expect(ledger.readRawRecords('binance-primary')).toHaveLength(6)
+    expect(ledger.readCursor('binance-primary', 'binance', 'trades')?.cursor).toBe(NOW_1)
+    expect(ledger.readCursor('binance-primary', 'binance', 'income')?.cursor).toBe(NOW_1)
+    expect(ledger.listSyncRuns('binance-primary')).toMatchObject([
+      { kind: 'backfill', status: 'succeeded', failureReasonCode: null }
+    ])
+    ledger.close()
+  })
+
+  it('重同步幂等且不涨版本、不动另一连接；失败不覆盖旧交易也不推进游标', async () => {
+    const ledger = createTradeLedgerStore(fileOf())
+    const first = binanceFetch()
+    await syncConnectionTradeData({
+      connectionId: 'binance-primary', exchangeId: 'binance', definition: binanceExchangeDefinition,
+      credentials: { apiKey: 'k', apiSecret: 's' }, instruments: BINANCE_INSTRUMENTS, ledger,
+      fetchImpl: first.fetchImpl, nowIso: NOW_1, mode: 'backfill'
+    })
+    const eth = ledger.readTrades('binance-primary').find((trade) => trade.nativeInstrumentId === 'ETHUSDT')!
+    const otherExecution: ExecutionRecord = {
+      executionId: 'okx-1', connectionId: 'okx-primary', exchangeId: 'okx', exchangeRecordId: 'x1',
+      rawRecordKey: 'x1', accountScope: 'derivative', marketKind: 'derivative',
+      nativeInstrumentId: 'ETH-USDT-SWAP', instrumentId: 'okx:ETH-USDT-SWAP', quoteAsset: 'USDT',
+      side: 'buy', positionSide: 'long', baseQuantity: '1', price: '100', quoteQuantity: null,
+      fee: '0.1', feeAsset: 'USDT', feeType: 'taker', realizedPnl: null, realizedPnlAsset: null,
+      occurredAt: '2026-12-01T00:00:00.000Z', source: 'rest-backfill'
+    }
+    ledger.upsertExecutions([otherExecution])
+    const otherResult = reconstructTrades({
+      connectionId: 'okx-primary', exchangeId: 'okx', windowStart: '2026-12-01T00:00:00.000Z',
+      executions: [otherExecution], incomeEntries: [], now: NOW_1
+    })
+    ledger.applyReconstruction({
+      connectionId: 'okx-primary', exchangeId: 'okx', windowStart: null, result: otherResult, appliedAt: NOW_1
+    })
+
+    const second = binanceFetch()
+    const resynced = await syncConnectionTradeData({
+      connectionId: 'binance-primary', exchangeId: 'binance', definition: binanceExchangeDefinition,
+      credentials: { apiKey: 'k', apiSecret: 's' }, instruments: BINANCE_INSTRUMENTS, ledger,
+      fetchImpl: second.fetchImpl, nowIso: NOW_2, mode: 'resync'
+    })
+    expect(resynced.status).toBe('succeeded')
+    expect(resynced.counts).toEqual({ fetched: 6, inserted: 0, duplicates: 6 })
+    expect(ledger.readTrade(eth.tradeId)?.version).toBe(1)
+    expect(ledger.readTradeVersions(eth.tradeId)).toHaveLength(1)
+    expect(ledger.readTrades('binance-primary')).toHaveLength(3)
+    expect(ledger.readTrades('okx-primary')).toHaveLength(1)
+    expect(ledger.readCursor('binance-primary', 'binance', 'trades')?.cursor).toBe(NOW_2)
+
+    const failing = binanceFetch({ failIncome: true })
+    const failed = await syncConnectionTradeData({
+      connectionId: 'binance-primary', exchangeId: 'binance', definition: binanceExchangeDefinition,
+      credentials: { apiKey: 'k', apiSecret: 's' }, instruments: BINANCE_INSTRUMENTS, ledger,
+      fetchImpl: failing.fetchImpl, nowIso: NOW_3, mode: 'resync'
+    })
+    expect(failed.status).toBe('failed')
+    expect(failed.applied).toBe(false)
+    expect(failed.reasonCodes).toContain('exchange-unavailable')
+    expect(ledger.readTrades('binance-primary')).toHaveLength(3)
+    expect(ledger.readTrades('okx-primary')).toHaveLength(1)
+    expect(ledger.readTrade(eth.tradeId)?.version).toBe(1)
+    expect(ledger.readCursor('binance-primary', 'binance', 'trades')?.cursor).toBe(NOW_2)
+    expect(ledger.listSyncRuns('binance-primary').at(-1)).toMatchObject({
+      kind: 'resync', status: 'failed', failureReasonCode: 'exchange-unavailable'
+    })
+    ledger.close()
+  })
+
+  it('增量从上次游标开始（不是重新拉 30 天）；成功后游标前移', async () => {
+    const ledger = createTradeLedgerStore(fileOf())
+    const first = binanceFetch()
+    await syncConnectionTradeData({
+      connectionId: 'binance-primary', exchangeId: 'binance', definition: binanceExchangeDefinition,
+      credentials: { apiKey: 'k', apiSecret: 's' }, instruments: BINANCE_INSTRUMENTS, ledger,
+      fetchImpl: first.fetchImpl, nowIso: NOW_1, mode: 'backfill'
+    })
+    const incremental = binanceFetch()
+    const outcome = await syncConnectionTradeData({
+      connectionId: 'binance-primary', exchangeId: 'binance', definition: binanceExchangeDefinition,
+      credentials: { apiKey: 'k', apiSecret: 's' }, instruments: BINANCE_INSTRUMENTS, ledger,
+      fetchImpl: incremental.fetchImpl, nowIso: NOW_2, mode: 'incremental'
+    })
+    expect(outcome.status).toBe('succeeded')
+    expect(incremental.calls.every((call) => call.url.searchParams.get('startTime') === String(Date.parse(NOW_1)))).toBe(true)
+    expect(incremental.calls.every((call) => call.url.searchParams.get('endTime') === String(Date.parse(NOW_2)))).toBe(true)
+    expect(ledger.readCursor('binance-primary', 'binance', 'trades')?.cursor).toBe(NOW_2)
+    expect(ledger.readTrades('binance-primary')).toHaveLength(3)
+    ledger.close()
+  })
+
+  it('OKX：成交历史与账单解析、张数×面值、资金费归因、未归属收入与窗口跨越', async () => {
+    const ledger = createTradeLedgerStore(fileOf())
+    const { fetchImpl, calls } = okxFetch()
+    const outcome = await syncConnectionTradeData({
+      connectionId: 'okx-primary', exchangeId: 'okx', definition: okxExchangeDefinition,
+      credentials: { apiKey: 'k', apiSecret: 's', passphrase: 'p' }, instruments: OKX_INSTRUMENTS,
+      ledger, fetchImpl, nowIso: NOW_1, mode: 'backfill'
+    })
+    expect(outcome.status).toBe('succeeded')
+    const fillsCalls = calls.filter((call) => call.url.pathname === '/api/v5/trade/fills-history')
+    expect(fillsCalls.map((call) => call.url.searchParams.get('instType')).sort()).toEqual(['SPOT', 'SWAP'])
+    for (const call of fillsCalls) {
+      expect(call.url.searchParams.get('limit')).toBe('100')
+      expect(call.url.searchParams.get('begin')).toBe(String(Date.parse(NOW_1) - 30 * DAY_MS))
+    }
+    const trades = ledger.readTrades('okx-primary')
+    expect(trades).toHaveLength(3)
+    const eth = trades.find((trade) => trade.nativeInstrumentId === 'ETH-USDT-SWAP')!
+    expect(eth.status).toBe('open')
+    expect(eth.quantities).toEqual({ opened: '1', closed: '0.4', remaining: '0.6' })
+    expect(eth.realizedPnl).toMatchObject({ gross: '8', fees: '0.14', funding: '-0.05', net: '7.81', availability: 'available' })
+    const spot = trades.find((trade) => trade.nativeInstrumentId === 'ETH-USDT')!
+    expect(spot.quantities.opened).toBe('0.1')
+    const sol = trades.find((trade) => trade.nativeInstrumentId === 'SOL-USDT-SWAP')!
+    expect(sol.status).toBe('needs-review')
+    expect(sol.reasonCodes).toContain('history-window-truncated')
+    expect(ledger.readUnassignedIncome('okx-primary')).toHaveLength(1)
+    expect(ledger.readUnassignedIncome('okx-primary')[0]?.reasonCode).toBe('unsupported-income-type')
+    ledger.close()
+  })
+
+  it('游标分页：满页后带 fromId 取下一页，后续页不再带窗口参数；三条成交全部入库', async () => {
+    const ledger = createTradeLedgerStore(fileOf())
+    const baseSpotFill = binanceExchangeDefinition.sync.endpoints.fills[0]!
+    const pagedDefinition: ExchangeDefinition = {
+      ...binanceExchangeDefinition,
+      sync: {
+        ...binanceExchangeDefinition.sync,
+        endpoints: {
+          fills: [{
+            ...baseSpotFill,
+            paging: { ...baseSpotFill.paging!, limit: 2 }
+          }],
+          income: []
+        }
+      }
+    }
+    const calls: Call[] = []
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url)
+      calls.push({ url })
+      const fromId = url.searchParams.get('fromId')
+      const item = (id: number, time: string) => ({
+        symbol: 'BTCUSDT', id, orderId: id, price: '30000', qty: '0.1', quoteQty: '3000',
+        commission: '0.003', commissionAsset: 'USDT', time: Date.parse(time), isBuyer: true, isMaker: false
+      })
+      if (fromId === null) return fakeResponse([item(1, '2026-12-01T00:00:00.000Z'), item(2, '2026-12-01T01:00:00.000Z')])
+      if (fromId === '3') return fakeResponse([item(3, '2026-12-01T02:00:00.000Z')])
+      return fakeResponse([])
+    }) as unknown as typeof fetch
+    const outcome = await syncConnectionTradeData({
+      connectionId: 'binance-primary', exchangeId: 'binance', definition: pagedDefinition,
+      credentials: { apiKey: 'k', apiSecret: 's' }, instruments: [BINANCE_INSTRUMENTS[0]!],
+      ledger, fetchImpl, nowIso: NOW_1, mode: 'backfill'
+    })
+    expect(outcome.status).toBe('succeeded')
+    expect(calls).toHaveLength(2)
+    expect(calls[0]?.url.searchParams.get('startTime')).not.toBeNull()
+    expect(calls[1]?.url.searchParams.get('fromId')).toBe('3')
+    expect(calls[1]?.url.searchParams.get('startTime')).toBeNull()
+    expect(ledger.listExecutions('binance-primary')).toHaveLength(3)
+    expect(ledger.readTrades('binance-primary')[0]?.quantities.opened).toBe('0.3')
+    ledger.close()
+  })
+
+  it('停用/交易同步关闭/缺凭据时返回原因且零外部请求', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'retrospect-sync-gate-'))
+    dirs.push(dir)
+    const record = {
+      connectionId: 'binance-primary', exchangeId: 'binance', displayName: 'Binance', enabled: true,
+      credentialRef: { ownerType: 'platform' as const, ownerId: 'retrospect' as const, namespace: 'exchange-credentials' as const },
+      syncPolicy: null, tradeSyncEnabled: false, createdAt: NOW_1, updatedAt: NOW_1
+    }
+    let current = record
+    let fetchCalls = 0
+    const service = createTradeService({
+      dataDir: dir, now: () => NOW_1,
+      fetchImpl: (async () => { fetchCalls += 1; return fakeResponse({}) }) as unknown as typeof fetch,
+      connectionStore: { read: async () => ({ schemaVersion: 1, syncDefaults: { policy: 'balanced' as const }, connections: [current] }), write: async () => undefined } as never,
+      credentialStore: { readFields: async () => ({ ok: false as const, errorCode: 'invalid-credentials' as const }) } as never,
+      writeHealth: async () => undefined
+    })
+    expect(await service.syncConnectionTrades('binance-primary', 'resync')).toEqual({ ok: false, errorCode: 'not-enabled' })
+    current = { ...record, tradeSyncEnabled: true }
+    expect(await service.syncConnectionTrades('binance-primary', 'resync')).toEqual({ ok: false, errorCode: 'invalid-credentials' })
+    current = { ...record, tradeSyncEnabled: true, enabled: false }
+    expect(await service.syncConnectionTrades('binance-primary', 'resync')).toEqual({ ok: false, errorCode: 'not-enabled' })
+    expect(fetchCalls).toBe(0)
+    service.close()
+  })
+})

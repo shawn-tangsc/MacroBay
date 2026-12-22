@@ -37,20 +37,22 @@ describe('retrospect 两语文案表', () => {
     }
   })
 
-  it('B1 只读触发的成功态只说请求/检查，不声称持仓或交易已落库/已更新', () => {
+  it('快照仍只说请求；重同步按真实窗口重建表述，不声称窗口外被清除', () => {
     expect(retrospectText['zh-CN']['retrospect.settings.lastSnapshot']).toContain('请求')
-    expect(retrospectText['zh-CN']['retrospect.settings.lastResync']).toContain('请求')
+    expect(retrospectText['zh-CN']['retrospect.settings.lastResync']).not.toContain('请求')
     expect(retrospectText['en-US']['retrospect.settings.lastSnapshot']).toContain('request')
-    expect(retrospectText['en-US']['retrospect.settings.lastResync']).toContain('request')
+    expect(retrospectText['en-US']['retrospect.settings.lastResync']).not.toContain('request')
     for (const language of ['zh-CN', 'en-US'] as const) {
       for (const key of ['retrospect.settings.lastSnapshot', 'retrospect.settings.lastResync', 'retrospect.settings.neverSynced']) {
         const value = retrospectText[language][key] ?? ''
         expect(value, `${language}:${key}`).not.toMatch(/已落库|已更新|已保存|stored|updated|saved/iu)
       }
-      // B1 重同步只是只读请求，不得说「重建交易账本/收入归属」
-      expect(retrospectText[language]['retrospect.settings.resyncBody'] ?? '', `${language}:resyncBody`)
-        .not.toMatch(/重建|账本|归因|rebuild|ledger|attribution/iu)
-      // B1 交易同步只存开关，不得说「已同步最近 30 天」
+      // 重同步是真实窗口重建：须写明 30 天窗口与窗口外保留，不声称清空窗口外。
+      const resyncBody = retrospectText[language]['retrospect.settings.resyncBody'] ?? ''
+      expect(resyncBody, `${language}:resyncBody`).toMatch(language === 'zh-CN' ? /30 天/u : /30 days/u)
+      expect(resyncBody, `${language}:resyncBody`).toMatch(language === 'zh-CN' ? /重建/u : /rebuild/iu)
+      expect(resyncBody, `${language}:resyncBody`).not.toMatch(/清空|清除全部|clear all/iu)
+      // 交易同步开关文案不得声称已同步最近 30 天（由状态区如实显示）
       for (const key of ['retrospect.settings.tradeSyncOn', 'retrospect.settings.tradeSyncNever']) {
         expect(retrospectText[language][key] ?? '', `${language}:${key}`)
           .not.toMatch(/已同步最近 30 天|last 30 days synced/iu)

@@ -20,6 +20,7 @@ import type {
 import type { EgressIpResult } from '../contracts/egressIp'
 import type { PortfolioSnapshotView } from '../contracts/portfolioSnapshot'
 import type { PortfolioService, PortfolioServiceDeps } from './portfolioService'
+import type { TradeService, TradeServiceDeps } from './tradeService'
 import type { ConnectionHealthRecord } from './healthStore'
 
 /** 健康状态唯一串行写口：两条连接可并行取数，但 health.json 的读改写只走这一条队列。 */
@@ -40,6 +41,8 @@ export type RetrospectServiceDeps = Readonly<{
   probeEgressIp?: (timeoutMs?: number) => Promise<EgressIpResult>
   /** 主进程装配注入的持仓服务工厂（SQLite 存储只在主进程加载；非运行时构造不提供）。 */
   portfolioServiceFactory?: (deps: PortfolioServiceDeps) => PortfolioService
+  /** 主进程装配注入的交易同步服务工厂（SQLite 账本只在主进程加载）。 */
+  tradeServiceFactory?: (deps: TradeServiceDeps) => TradeService
 }>
 
 export type RetrospectService = Readonly<{

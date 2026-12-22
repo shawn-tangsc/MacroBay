@@ -83,6 +83,15 @@ export function exchangeEndpointViolations(endpoint: ReadOnlyEndpoint): readonly
   }
   if (!endpoint.origin.startsWith('https://')) violations.push(`端点 ${endpoint.id} 源站不是 https`)
   if (!endpoint.path.startsWith('/')) violations.push(`端点 ${endpoint.id} 路径必须以 / 开头`)
+  if (endpoint.access !== undefined && endpoint.access !== 'public' && endpoint.access !== 'private') {
+    violations.push(`端点 ${endpoint.id} access 不合法：${String(endpoint.access)}`)
+  }
+  if (endpoint.kind === 'instruments' && endpoint.access !== 'public') {
+    violations.push(`标的元数据端点 ${endpoint.id} 必须标 access: public`)
+  }
+  if (endpoint.kind !== 'instruments' && endpoint.access === 'public') {
+    violations.push(`仅标的元数据端点可公开，${endpoint.id}（${endpoint.kind}）不得标 public`)
+  }
   return violations
 }
 
@@ -129,6 +138,14 @@ export function exchangeDefinitionViolations(definition: ExchangeDefinition): re
   }
   if (typeof definition.errorCodeOf !== 'function') {
     violations.push(`交易所 ${definition.exchangeId} 缺少 errorCodeOf`)
+  }
+  if (
+    definition.tradeData === undefined
+    || typeof definition.tradeData.parseFills !== 'function'
+    || typeof definition.tradeData.parseIncome !== 'function'
+    || typeof definition.tradeData.parseOrders !== 'function'
+  ) {
+    violations.push(`交易所 ${definition.exchangeId} 缺少成交/收入/订单解析器`)
   }
   const errorMapping = definition.errorMapping as unknown
   if (

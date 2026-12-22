@@ -17,6 +17,7 @@ import {
 import type { SyncPolicy } from '../contracts/states'
 import { createRetrospectService, type RetrospectService } from '../application/connectionService'
 import { createPortfolioService } from '../application/portfolioService'
+import { createTradeService } from '../application/tradeService'
 import {
   registerRetrospectSnapshotHandler,
   syncRetrospectSnapshotSchedules
@@ -167,6 +168,7 @@ export function configureRetrospectRuntime(
     fetch: ports.platformFetch,
     now: ports.now,
     portfolioServiceFactory: createPortfolioService,
+    tradeServiceFactory: createTradeService,
     ...(ports.probeEgressIp === undefined ? {} : { probeEgressIp: ports.probeEgressIp }),
     ...(ports.log === undefined ? {} : { log: ports.log })
   })

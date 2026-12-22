@@ -36,8 +36,10 @@ import {
   type HealthDocument
 } from './healthStore'
 import { buildConnectionState, healthFromProbe } from './connectionStateView'
+import { runTradeReadOnlyResyncFallback } from './tradeReadFallback'
 import { createEgressIpProbe } from './egressIpProbe'
 import type { PortfolioService } from './portfolioService'
+import type { TradeService } from './tradeService'
 import type { RetrospectService, RetrospectServiceDeps } from './connectionServiceTypes'
 
 export type { RetrospectService, RetrospectServiceDeps } from './connectionServiceTypes'
@@ -120,6 +122,16 @@ export function createRetrospectService(deps: RetrospectServiceDeps): Retrospect
     credentialStore,
     writeHealth,
     readState: buildState
+  })
+  const tradeService: TradeService | undefined = deps.tradeServiceFactory?.({
+    dataDir: deps.dataDir,
+    catalog,
+    now,
+    fetchImpl: deps.fetch,
+    ...(deps.log === undefined ? {} : { log: deps.log }),
+    connectionStore,
+    credentialStore,
+    writeHealth
   })
 
   return {
@@ -381,6 +393,11 @@ export function createRetrospectService(deps: RetrospectServiceDeps): Retrospect
         connection.connectionId === record.connectionId ? updated : connection)
       await connectionStore.write({ ...document, connections: Object.freeze(connections) })
       log('info', 'retrospect.trade-sync.toggled', { connectionId: record.connectionId, enabled: input.enabled })
+      if (input.enabled && tradeService !== undefined) {
+        void tradeService.syncConnectionTrades(record.connectionId, 'backfill').catch(() => {
+          log('warn', 'retrospect.trades.backfill-failed', { connectionId: record.connectionId })
+        })
+      }
       return stateResult()
     }),
 
@@ -429,43 +446,21 @@ export function createRetrospectService(deps: RetrospectServiceDeps): Retrospect
     },
 
     resyncTrades: (input) => serial(async () => {
-      const document = await connectionStore.read()
-      const record = findRecord(document, input.connectionId)
-      if (record === undefined) return { ok: false, errorCode: 'connection-not-found' as const }
-      const resolved = resolveWriteTarget(catalog, record.exchangeId)
-      if (!resolved.ok) return { ok: false, errorCode: resolved.errorCode }
-      if (!record.enabled) return { ok: false, errorCode: 'not-enabled' as const }
-      if (!record.tradeSyncEnabled) return { ok: false, errorCode: 'not-enabled' as const }
-      const definition = resolved.entry.definition
-      const read = await credentialStore.readFields(record.connectionId, definition)
-      if (!read.ok) {
-        return read.missingFields === undefined
-          ? { ok: false, errorCode: read.errorCode }
-          : { ok: false, errorCode: read.errorCode, missingFields: read.missingFields }
+      if (tradeService !== undefined) {
+        const outcome = await tradeService.syncConnectionTrades(input.connectionId, 'resync')
+        return outcome.ok ? stateResult() : outcome
       }
-      const checkedAt = now()
-      const nowMs = Number.isFinite(Date.parse(checkedAt)) ? Date.parse(checkedAt) : Date.now()
-      const failure = await runReadOnlyEndpoints({
-        definition,
-        endpoints: [...definition.sync.endpoints.fills, ...definition.sync.endpoints.income],
-        credentials: read.fields,
-        nowMs,
-        fetchImpl: deps.fetch
+      const outcome = await runTradeReadOnlyResyncFallback({
+        connectionId: input.connectionId,
+        connectionStore,
+        credentialStore,
+        catalog,
+        now,
+        fetchImpl: deps.fetch,
+        writeHealth,
+        ...(deps.log === undefined ? {} : { log: deps.log })
       })
-      if (failure !== null) {
-        await writeHealth(record.connectionId, (previous) => Object.freeze({
-          ...(previous ?? emptyConnectionHealth(record.exchangeId, definition.permissionChecks.map((check) => check.id))),
-          lastError: Object.freeze({ code: failure as ReasonCode, at: checkedAt })
-        }))
-        return { ok: false, errorCode: failure }
-      }
-      await writeHealth(record.connectionId, (previous) => Object.freeze({
-        ...(previous ?? emptyConnectionHealth(record.exchangeId, definition.permissionChecks.map((check) => check.id))),
-        lastResyncAt: checkedAt,
-        lastError: null
-      }))
-      log('info', 'retrospect.trades.read-check-passed', { connectionId: record.connectionId, exchangeId: record.exchangeId })
-      return stateResult()
+      return outcome.ok ? stateResult() : outcome
     }),
 
     clearCredentials: (input) => serial(async () => {
