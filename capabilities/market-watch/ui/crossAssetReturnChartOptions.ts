@@ -1,6 +1,6 @@
 import type { ComposeOption } from 'echarts/core'
 import type { LineSeriesOption } from 'echarts/charts'
-import type { DataZoomComponentOption, GridComponentOption, MarkLineComponentOption, MarkPointComponentOption, TooltipComponentOption } from 'echarts/components'
+import type { GridComponentOption, MarkLineComponentOption, MarkPointComponentOption, TooltipComponentOption } from 'echarts/components'
 
 import type { CrossAssetChartFonts, CrossAssetChartPalette } from './crossAssetChartTheme'
 
@@ -10,14 +10,14 @@ import type { CrossAssetChartFonts, CrossAssetChartPalette } from './crossAssetC
  * 为什么是纯函数：用例直接断 option（几条线、断点在哪、虚线在哪一格、浮层写什么），不用去读
  * SVG/canvas 内部结构——那种断言只是在测「某个 class 出现过」，改一次实现就假绿一次。
  *
- * 口径不变：`values` 是**已经算好的同起点收益率**（距整段窗口起点的百分比），放大只是换视窗，
- * 一个数都不重算；竖轴由 ECharts 按可见区间自动定标。
+ * 口径不变：`values` 是**已经算好的同起点收益率**（距整段窗口起点的百分比）；这张图只做鼠标悬停
+ * 读数，不提供放大、缩小或拖动视窗——那些内建交互会拦截页面与宿主的手势。
  */
 
 /** 只组合这张图用到的系列与组件：按需注册，不整包引 ECharts。 */
 export type CrossAssetChartOption = ComposeOption<
   LineSeriesOption | GridComponentOption | TooltipComponentOption | MarkLineComponentOption
-  | MarkPointComponentOption | DataZoomComponentOption
+  | MarkPointComponentOption
 >
 
 export type CrossAssetChartPoint = number | null
@@ -53,8 +53,6 @@ export type CrossAssetChartInput = Readonly<{
   /** 浮层头：每一格的完整时刻。 */
   instants: readonly string[]
   series: readonly CrossAssetChartSeriesInput[]
-  /** 视窗百分比（0–100），由组件的 `dataZoom` 状态给。 */
-  zoom: Readonly<{ start: number; end: number }>
   theme: Readonly<{ palette: CrossAssetChartPalette; fonts: CrossAssetChartFonts }>
   copy: CrossAssetChartCopy
   /** 这一窗要标的换人（每对至多一枚，已由快照收敛）。空数组与缺席同义：不画、不留占位。 */
@@ -67,9 +65,6 @@ export function formatReturnPercent(value: number): string {
   const magnitude = Math.abs(value) < .01 ? '<0.01' : Math.abs(value).toFixed(2)
   return `${value < 0 ? '−' : '+'}${magnitude}%`
 }
-
-/** 视窗最少留三个格：再窄下去线就是一根竖线，读者也认不出它对应哪一段。 */
-export const CROSS_ASSET_MIN_ZOOM_SPAN = 2
 
 /**
  * 绘图区的内边距（px）。**这是唯一出处**：选项里的 `grid` 用它，事件竖线按它把百分比换算成数据区里的
@@ -84,7 +79,7 @@ function escapeHtml(text: string): string {
 }
 
 export function crossAssetChartOption(input: CrossAssetChartInput): CrossAssetChartOption {
-  const { labels, instants, series, zoom, theme, copy, crossings = [] } = input
+  const { labels, instants, series, theme, copy, crossings = [] } = input
   const { palette, fonts } = theme
 
   return {
@@ -103,28 +98,15 @@ export function crossAssetChartOption(input: CrossAssetChartInput): CrossAssetCh
     },
     yAxis: {
       type: 'value',
-      // 竖轴按**可见区间**自动定标：放大以后形状才摊得开（不重算的话五条还是压在一条平线上）。
+      // 竖轴按整段窗口自动定标；这里没有视窗缩放。
       scale: false,
       axisLabel: { color: palette.muted, fontSize: fonts.meta, formatter: (value: number) => formatReturnPercent(value) },
       splitLine: { lineStyle: { color: palette.grid } }
     },
     /**
-     * 缩放：**只认捏合**（浏览器把触控板两指捏合送成带 `ctrlKey` 的 wheel）。
-     * 两指平移、鼠标滚轮都不带它，那是「滚页面」，图上不许拦——拦了就是页面滚不动、图反而乱缩
-     * （用户 2026-11-27 真机报的「你这啥呀」）。
+     * 这张图只留鼠标悬停读数：不注册 `dataZoom`，所以滚轮、捏合、按住拖动都不归图，
+     * 页面滚动、抽屉拖动和别处的交互不会被它吞掉。
      */
-    dataZoom: [{
-      type: 'inside',
-      xAxisIndex: 0,
-      start: zoom.start,
-      end: zoom.end,
-      zoomOnMouseWheel: 'ctrl',
-      moveOnMouseMove: true,
-      moveOnMouseWheel: false,
-      // 视窗外的点被过滤掉，竖轴才会跟着可见区间重算。
-      filterMode: 'filter',
-      minValueSpan: CROSS_ASSET_MIN_ZOOM_SPAN
-    }],
     tooltip: {
       trigger: 'axis',
       axisPointer: { type: 'line', lineStyle: { color: palette.muted, width: 1, type: 'dashed' } },

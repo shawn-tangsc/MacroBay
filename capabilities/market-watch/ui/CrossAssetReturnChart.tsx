@@ -5,7 +5,7 @@ import { OFFLINE_CHART_SIZE, measureChartHost } from './crossAssetChartSize'
 import { Button } from 'antd'
 import * as echarts from 'echarts/core'
 import { LineChart } from 'echarts/charts'
-import { DataZoomComponent, GridComponent, MarkLineComponent, MarkPointComponent, TooltipComponent } from 'echarts/components'
+import { GridComponent, MarkLineComponent, MarkPointComponent, TooltipComponent } from 'echarts/components'
 import { SVGRenderer } from 'echarts/renderers'
 import { crossAssetContractPolicy } from '@capabilities/market-watch/browser'
 import type { CrossAssetId, CrossAssetMacroProxyId, CrossAssetSnapshot } from '@capabilities/market-watch/browser'
@@ -13,12 +13,12 @@ import type { CrossAssetEventLine } from './crossAssetEventLines'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
-import { crossAssetChartOption, formatReturnPercent, CROSS_ASSET_CHART_GRID, CROSS_ASSET_MIN_ZOOM_SPAN } from './crossAssetReturnChartOptions'
+import { crossAssetChartOption, formatReturnPercent, CROSS_ASSET_CHART_GRID } from './crossAssetReturnChartOptions'
 import { placeEventLabels, eventLabelBandHeight, EVENT_LABEL_ROW_PX } from './crossAssetEventLabelLayout'
 import { CrossAssetEventLabelBand } from './CrossAssetEventLabelBand'
 import { readCrossAssetChartFonts, readCrossAssetChartPalette } from './crossAssetChartTheme'
 import { crossingMarksOf, latestCrossingSentence as latestCrossingSentenceOf } from './crossAssetChartCrossings'
-import { linePercentInWindow, type Zoom } from './crossAssetChartWindow'
+import { linePercentInWindow } from './crossAssetChartWindow'
 import {
   chartLinesHiddenBy, crossAssetChartLines, isCryptoLine, linesWithoutComparableData, pointsOfLine, type CrossAssetChartLineId, type LineId
 } from './crossAssetChartLines'
@@ -32,13 +32,13 @@ const CRYPTO_LINES = ['index', 'btc', 'eth'] as const satisfies readonly CrossAs
 const MACRO_LINES = ['dxy', 'gold'] as const satisfies readonly CrossAssetMacroProxyId[]
 
 /**
- * 注册集合**钉死在这里**：这张图只用折线、网格、浮层、标线与缩放，加 SVG 渲染器，不整包引 ECharts。
+ * 注册集合**钉死在这里**：这张图只用折线、网格、浮层与标线，加 SVG 渲染器，不整包引 ECharts。
  * 用例按这个数组逐个比对（多注册一个、少注册一个、换成 `import *` 都会红）。
  *
  * 为什么用 SVG 渲染器：这个 workspace 跑在 Electron 里，也要在 happy-dom 的用例里渲染，SVG 两种环境
  * 都不需要 canvas。
  */
-export const CHART_MODULES = [LineChart, GridComponent, TooltipComponent, MarkLineComponent, MarkPointComponent, DataZoomComponent, SVGRenderer] as const
+export const CHART_MODULES = [LineChart, GridComponent, TooltipComponent, MarkLineComponent, MarkPointComponent, SVGRenderer] as const
 
 echarts.use([...CHART_MODULES])
 
@@ -46,20 +46,6 @@ echarts.use([...CHART_MODULES])
  * 量不到容器尺寸时（离屏首帧、用例环境，`clientWidth` 为 0）先按这个尺寸画一份，布局一出现就换成真值。
  * 它**不是**图框高度：高度由 CSS 的地板与行高决定，这里只是给「量不出来」那一刻一个能画的画布。
  */
-/**
- * 触控板两指横滑 → 视窗平移多少。**纯函数**，好用例钉方向与夹边。
- *
- * 口径与浏览器的滚动容器一致：`deltaX` 正数（自然滚动下两指往左）看到更晚的数据，`start` 变大；
- * 一次滑动的位移按「占绘图区宽度的比例 × 当前视窗宽度」折算，所以缩得越紧、同样一滑走得越少。
- * 视窗已经是整段（`span >= 100`）时没有可移的，原样返回——那时读者的手势应该是捏合放大。
- */
-export function panWindowByWheel(zoom: Zoom, deltaX: number, width: number): Zoom {
-  const span = zoom.end - zoom.start
-  if (span >= 100 || width <= 0 || !Number.isFinite(deltaX)) return zoom
-  const start = Math.min(Math.max(0, zoom.start + deltaX / width * span), 100 - span)
-  return { start, end: start + span }
-}
-
 type Text = {
   chart: string; assets: Record<CrossAssetId, string>; macroAssets: Record<CrossAssetMacroProxyId, string>
   noData: string; forming: string
@@ -77,8 +63,8 @@ type Text = {
   eventLineIdentityUnconfirmed: string
 }
 
-/** 视窗：百分比（0–100）。ECharts 的 `dataZoom` 与「从哪一格画到哪一格」都用这套坐标。 */
-const FULL_ZOOM: Zoom = { start: 0, end: 100 }
+/** 整段视窗：这张图不缩放，事件竖线与曲线始终按整段窗口对齐。 */
+const FULL_WINDOW = { start: 0, end: 100 } as const
 
 /** 数据缺席时给渲染层用的空曲线：读的是它，不是 `undefined.index`。 */
 const EMPTY_CURVES: CrossAssetSnapshot['curves'] = { index: [], btc: [], eth: [] }
@@ -119,15 +105,13 @@ export function CrossAssetReturnChart({ curves: curvesProp, macroCurves, forming
    * 轴刻度用紧凑口径：同日 `HH:mm`、跨日 `MM-DD HH:mm`，不带时区——几个刻度各印一遍 `GMT+8` 会互相压字。
    *
    * **必须 `useCallback`**：它进 `labels` 的 memo，而 `labels` 是重建图表的依赖之一。每次渲染换个身份
-   * 就等于每次渲染都 `dispose` 再 `init` 一遍 ECharts——拖动在第一帧就被掐断、横滑一格重建一次
-   * （用户 2026-11-27 真机：「放大后左右滑动不能移动窗口」）。
+   * 就等于每次渲染都 `dispose` 再 `init` 一遍 ECharts——悬停读数与数据更新都会重建整张图。
    */
   const formatTick = useCallback(
     (instant: string): string => formatShellClock(instant, { timeZone }) ?? formatTime(instant),
     [formatTime, timeZone]
   )
   const [hidden, setHidden] = useState<readonly LineId[]>([])
-  const [zoom, setZoom] = useState<Zoom>(FULL_ZOOM)
   /** 键盘读数停在第几格（ECharts 的浮层由指针驱动，键盘得自己记位置）。 */
   const [inspected, setInspected] = useState<number | null>(null)
   const hostRef = useRef<HTMLDivElement | null>(null)
@@ -140,8 +124,6 @@ export function CrossAssetReturnChart({ curves: curvesProp, macroCurves, forming
   /** 绘图区实宽：竖线名字挂左还是右要靠它算「左边还剩多少」。量不到时用离屏兜底宽。 */
   const [plotWidth, setPlotWidth] = useState(0)
   const chartRef = useRef<echarts.ECharts | null>(null)
-  /** 缩放状态的最新值：ECharts 的 `datazoom` 回调闭包拿不到 React state 的新值。 */
-  const zoomRef = useRef<Zoom>(FULL_ZOOM)
 
   /**
    * 数据的三态在这一个地方定：缺席 = 读不到（什么都不画，错误态归调用点）；调用点说 `empty`
@@ -242,22 +224,18 @@ export function CrossAssetReturnChart({ curves: curvesProp, macroCurves, forming
       }
     })
     created.setOption(crossAssetChartOption({
-      labels, instants, series, zoom: zoomRef.current,
+      labels, instants, series,
       theme: { palette, fonts }, copy: { noData: text.noData, forming: text.forming },
       crossings: crossingMarks
     }), true)
     /**
      * **每画完一帧就把竖线摆一次**（用户 2026-11-27：「socket 小范围动的时候，曲线跟着走了、事件竖线没跟着走」）。
      *
-     * 竖线是 HTML 按钮，位置原先是 React 按 `datazoom` 回调给的状态摆的：那条路要等一次 setState + 一次
-     * 渲染，落在库的渲染循环之外——库为了跟手会把它自己那一帧按 `animation` 追过去，两边的窗口于是差一帧，
-     * 看起来就是曲线在动、线钉着。挂在 `zr` 的 `rendered` 上，读的是**库当下的视窗**，线于是跟曲线同一帧。
+     * 竖线是 HTML 按钮，位置按整段窗口百分比摆；每画完一帧同步一次，数据推进时它与曲线同帧更新。
      */
     const syncEventLines = (): void => {
       const track = trackRef.current
       if (track === null) return
-      const viewport = (created.getOption().dataZoom as unknown as Zoom[] | undefined)?.[0]
-      if (viewport === undefined) return
       const first = grid[0]
       const last = grid[grid.length - 1]
       if (first === undefined || last === undefined) return
@@ -266,7 +244,7 @@ export function CrossAssetReturnChart({ curves: curvesProp, macroCurves, forming
       // 一次算完所有线的百分比再统一排布：行是**互相**让出来的，逐条各算各的必然压在一起。
       const nodes = [...track.querySelectorAll<HTMLElement>('[data-event-marker]')]
       const entries = nodes.flatMap((node) => {
-        const percent = linePercentInWindow({ atMs: Number(node.dataset.eventMarker), firstMs: first, lastMs: last, zoom: viewport })
+        const percent = linePercentInWindow({ atMs: Number(node.dataset.eventMarker), firstMs: first, lastMs: last, zoom: FULL_WINDOW })
         return percent === undefined ? [] : [{ node, percent, label: node.dataset.eventLabel ?? '' }]
       })
       const placements = placeEventLabels(entries.map(entry => ({ leftPercent: entry.percent, label: entry.label })), layout)
@@ -283,16 +261,6 @@ export function CrossAssetReturnChart({ curves: curvesProp, macroCurves, forming
         chip.style.top = `${placement.row * EVENT_LABEL_ROW_PX}px`
       })
     }
-    // 读者捏合 / 拖动时 ECharts 自己改视窗；这里把状态接回来（事件竖线、`data-zoom` 要跟着动）。
-    created.on('datazoom', () => {
-      const [current] = created.getOption().dataZoom as unknown as { start: number; end: number }[]
-      if (current === undefined) return
-      const next = { start: current.start, end: current.end }
-      zoomRef.current = next
-      setZoom(next)
-      // 库改视窗就是在这一帧改的：线当场跟上，不等 React 那次渲染（用户 2026-11-27 报的差一帧）。
-      syncEventLines()
-    })
     /**
      * 容器尺寸变了（窗口缩放、抽屉推开、首次布局晚于这次 effect）就重量一次再画：ECharts 不会自己
      * 跟着 DOM 走。`ResizeObserver` 缺席时（用例环境）退回一次 `requestAnimationFrame`。
@@ -320,53 +288,12 @@ export function CrossAssetReturnChart({ curves: curvesProp, macroCurves, forming
     chartRef.current = null
   }, [])
 
-  const applyZoom = (next: Zoom): void => {
-    zoomRef.current = next
-    setZoom(next)
-    chartRef.current?.dispatchAction({ type: 'dataZoom', start: next.start, end: next.end })
-  }
-  /**
-   * 触控板上「左右滑动移窗口」：两指横滑（wheel 只带 deltaX）。
-   *
-   * 为什么自己接而不用 ECharts 的 `moveOnMouseWheel`：那条一开，**竖向**滚轮也会平移图，
-   * 页面就滚不动了（用户 2026-11-27 报过「整页滑不动、图反而乱缩」）。这里按轴区分：
-   * 竖向留给页面、捏合（`ctrlKey`）留给 ECharts、只有横向被这条吃掉。
-   * 监听器必须 `passive: false`（React 的合成 wheel 是被动的，调不动 `preventDefault`）。
-   */
-  useEffect(() => {
-    const element = plotRef.current
-    if (element === null) return undefined
-    const onWheel = (event: WheelEvent): void => {
-      // 捏合缩放由 ECharts 的 `dataZoom` 负责（键盘与它共用同一份视窗状态）。
-      if (event.ctrlKey) return
-      // 竖向（或斜着但以竖向为主）是滚页面：一个字节都不碰。
-      if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return
-      // 横向手势归这张图：先吃掉，别让宿主把它当成「侧滑返回」。整段时没有可移的，但也不放行。
-      event.preventDefault()
-      const next = panWindowByWheel(zoomRef.current, event.deltaX, element.clientWidth)
-      if (next !== zoomRef.current) applyZoom(next)
-    }
-    element.addEventListener('wheel', onWheel, { passive: false })
-    return () => element.removeEventListener('wheel', onWheel)
-    // `applyZoom` 只碰 ref 与 setState，第一帧那份就够了；重建监听器反而会漏事件。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  /** 键盘缩放：以视窗中心为锚，最少留三格（与 ECharts 的 `minValueSpan` 同一个口径）。 */
-  const zoomBy = (factor: number): void => {
-    const current = zoomRef.current
-    const minSpan = grid.length < 2 ? 50 : 100 / (grid.length - 1) * CROSS_ASSET_MIN_ZOOM_SPAN
-    const span = Math.min(100, Math.max(minSpan, (current.end - current.start) * factor))
-    const center = (current.start + current.end) / 2
-    const start = Math.min(Math.max(0, center - span / 2), 100 - span)
-    applyZoom({ start, end: start + span })
-  }
   /** 事件竖线按视窗摆位：视窗外的整条不画（画出来会挤在图边）。 */
   const eventPercent = (atMs: number): number | undefined => {
     const first = grid[0]
     const last = grid[grid.length - 1]
     if (first === undefined || last === undefined) return undefined
-    return linePercentInWindow({ atMs, firstMs: first, lastMs: last, zoom })
+    return linePercentInWindow({ atMs, firstMs: first, lastMs: last, zoom: FULL_WINDOW })
   }
   /**
    * 事件竖线要落在 ECharts 的**数据区**里，不是整块绘图区：库在左右各留了内边距（`CROSS_ASSET_CHART_GRID`），
@@ -432,35 +359,18 @@ export function CrossAssetReturnChart({ curves: curvesProp, macroCurves, forming
         text={text} formatTime={formatTime} {...(onSelectEvent === undefined ? {} : { onSelectEvent })} />
       <div className="mi-cross-asset__chart-frame">
         {/*
-          一次手势只归一个东西：从图上按下去的拖动是**平移视窗**，不许再被外面那层「拖抽屉」接走——
-          窄档里那一层挂在整页的 `pointerdown` 上，横向拖过阈值就把 AI 结论抽屉拉开（用户 2026-11-27：
-          「这个拖动的事件和旁边抽屉拖动的事件重复了」）。停在这里的是 React 的冒泡，ECharts 自己那层
-          原生监听在更里面，平移照旧。
+          图本身不接拖动、滚轮、捏合或双击：不拦 pointerdown、不 preventDefault，页面滚动与宿主
+          抽屉的手势照常从图上传过去。鼠标移动只用于 ECharts 的悬停浮层。
         */}
         <div className="mi-cross-asset__plot" data-cross-asset-plot role="group" aria-label={text.chart} tabIndex={0} ref={plotRef}
-          data-zoom={zoom.start > 0 || zoom.end < 100 ? 'true' : 'false'}
-          onPointerDown={event => event.stopPropagation()}
-          onDoubleClick={() => applyZoom(FULL_ZOOM)}
           onKeyDown={event => {
-            if (event.key === '+' || event.key === '=') { event.preventDefault(); zoomBy(1 / 1.15); return }
-            if (event.key === '-') { event.preventDefault(); zoomBy(1.15); return }
-            if (event.key === '0') { event.preventDefault(); applyZoom(FULL_ZOOM); return }
-            if (event.shiftKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
-              event.preventDefault()
-              const span = zoomRef.current.end - zoomRef.current.start
-              const shift = (event.key === 'ArrowLeft' ? -1 : 1) * span * .2
-              const start = Math.min(Math.max(0, zoomRef.current.start + shift), 100 - span)
-              applyZoom({ start, end: start + span })
-              return
-            }
             if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); inspect((inspected ?? 0) + (event.key === 'ArrowLeft' ? -1 : 1)); return }
             if (event.key === 'Home' || event.key === 'End') { event.preventDefault(); inspect(event.key === 'Home' ? 0 : grid.length - 1) }
           }}>
           {/*
-            绘图区交给 ECharts：折线、竖轴刻度、浮层翻边、捏合缩放与拖动平移都是它现成的那一套——
-            上一版自己算浮层位置与刻度，真机上「浮层比图还大、刻度压在曲线上」，用户 2026-11-27 报的
-            就是那个。事件竖线仍是**我们的按钮**（可聚焦、带读屏名、点了打开事件详情），摆在一条缩到
-            数据区的轨道里（见 `drawnEvents` 上面那段），所以它跟曲线同一套坐标，缩放时一起动。
+            绘图区交给 ECharts：折线、竖轴刻度与浮层翻边是它现成的那一套；这张图只开启悬停读数，
+            不注册缩放/平移组件，也不监听滚轮或拖动。事件竖线仍是**我们的按钮**（可聚焦、带读屏名、
+            点了打开事件详情），摆在一条缩到数据区的轨道里（见 `drawnEvents` 上面那段）。
           */}
           <div ref={hostRef} className="mi-cross-asset__plot-canvas" aria-hidden="true" />
           {/* 竖线只是标记：位置与曲线同一套坐标，每画完一帧由 `syncEventLines` 摆一次。名字在上面那条带子里。 */}

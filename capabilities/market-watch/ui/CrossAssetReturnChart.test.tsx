@@ -4,7 +4,7 @@ import * as echarts from 'echarts/core'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 
-import { CHART_MODULES, CrossAssetReturnChart, chartLinesHiddenBy, panWindowByWheel } from '@capabilities/market-watch/ui'
+import { CHART_MODULES, CrossAssetReturnChart, chartLinesHiddenBy } from '@capabilities/market-watch/ui'
 import { eventLabelWidth, placeEventLabels, eventLabelBandHeight, EVENT_LABEL_FONT_PX, EVENT_LABEL_ROW_PX } from '@capabilities/market-watch/ui'
 import { CROSS_ASSET_CHART_GRID, crossAssetChartOption } from '@capabilities/market-watch/ui'
 import type { CrossAssetEventLine } from '@capabilities/market-watch/ui'
@@ -111,9 +111,9 @@ describe('相对强弱换人的图例与图下那句', () => {
 describe('cross-asset return chart', () => {
   it('registers exactly the modules it uses, no more', () => {
     // 多注册一个、少注册一个、换成 `import *` 都会红：按需注册才不会把整包 ECharts 拖进来。
-    // 七件：折线、网格、浮层、竖线、**菱形标记**（相对强弱换人）、缩放、SVG 渲染器。
-    expect(CHART_MODULES).toHaveLength(7)
-    expect(new Set(CHART_MODULES).size).toBe(7)
+    // 六件：折线、网格、浮层、竖线、**菱形标记**（相对强弱换人）、SVG 渲染器；不注册缩放。
+    expect(CHART_MODULES).toHaveLength(6)
+    expect(new Set(CHART_MODULES).size).toBe(6)
   })
 
   it('renders one plot and one legend button per listed line, and hides a line from the legend', async () => {
@@ -176,21 +176,20 @@ describe('cross-asset return chart', () => {
     } finally { await chart.unmount() }
   })
 
-  it('zooms with the keyboard and resets with 0 or a double click', async () => {
-    const chart = await mount()
+  it('offers no zoom controls or gestures: the viewport stays on the full window', async () => {
+    const chart = await mount({ events: [lineAt(Date.parse(points[20]!.at), '靠后那条')] })
     try {
-      expect(chart.plot.getAttribute('data-zoom')).toBe('false')
+      const markerLeft = (): number => Number.parseFloat(chart.host.querySelector<HTMLElement>('.mi-cross-asset__event-line')!.style.left)
+      const before = markerLeft()
+      expect(chart.plot.hasAttribute('data-zoom')).toBe(false)
       await chart.key('+')
-      expect(chart.plot.getAttribute('data-zoom')).toBe('true')
+      await chart.key('-')
       await chart.key('0')
-      expect(chart.plot.getAttribute('data-zoom')).toBe('false')
-      await chart.key('+')
       await act(async () => chart.plot.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
-      expect(chart.plot.getAttribute('data-zoom')).toBe('false')
-      // Shift+方向键是平移：视窗挪动后仍然处于「放大」状态。
-      await chart.key('+')
       await chart.key('ArrowRight', true)
-      expect(chart.plot.getAttribute('data-zoom')).toBe('true')
+      expect(markerLeft()).toBeCloseTo(before, 5)
+      const instance = echarts.getInstanceByDom(chart.host.querySelector('.mi-cross-asset__plot-canvas')!)!
+      expect((instance.getOption() as { dataZoom?: unknown }).dataZoom).toBeUndefined()
     } finally { await chart.unmount() }
   })
 
@@ -242,7 +241,7 @@ describe('cross-asset return chart', () => {
   it('draws the axes with the grid the option exports, so the plot area has one definition', () => {
     // 事件竖线的 `calc` 与 ECharts 的 `grid` 用的是同一组内边距；两边各写一份就会错开。
     const option = crossAssetChartOption({
-      labels: ['a', 'b'], instants: ['a', 'b'], zoom: { start: 0, end: 100 },
+      labels: ['a', 'b'], instants: ['a', 'b'],
       series: [{ id: 'btc', name: 'BTC', color: '#fff', values: [0, 1] }],
       theme: { palette: { text: '', muted: '', grid: '', surface: '', lines: { index: '', btc: '', eth: '', dxy: '', gold: '' } }, fonts: { body: 12, meta: 11 } },
       copy: { noData: '无数据', forming: '实时未闭合' }
@@ -276,19 +275,14 @@ describe('cross-asset return chart', () => {
     } finally { await act(async () => root.unmount()); host.remove() }
   })
 
-  it('moves the line on the frame the chart draws, without waiting for a React render', async () => {
-    // 用户 2026-11-27：「socket 小范围动的时候，曲线跟着走了、事件竖线没跟着走」。竖线原先是 React 按
-    // `datazoom` 回调的状态摆的——那要等一次 setState + 一次渲染，落在库的渲染循环之外，库为了跟手会把
-    // 自己那一帧追过去，于是两边差一帧。现在库每画完一帧就按**它当下的视窗**把线摆一次。
-    // 这条用例故意不套 `act`：React 的 state 还没刷，DOM 却必须已经是新窗口的位置——只有「每帧同步」做得到。
+  it('leaves event lines anchored to the full window when a stale dataZoom action is dispatched', async () => {
     const chart = await mount({ events: [lineAt(Date.parse(points[20]!.at), '靠后那条')] })
     try {
       const marker = chart.host.querySelector<HTMLElement>('.mi-cross-asset__event-line')!
       expect(Number.parseFloat(marker.style.left)).toBeCloseTo(20 / 24 * 100, 4)
       const instance = echarts.getInstanceByDom(chart.host.querySelector('.mi-cross-asset__plot-canvas')!)!
       instance.dispatchAction({ type: 'dataZoom', start: 70, end: 90 })
-      // 同一件事落在 70–90 的新视窗里：(83.33 − 70) / 20 = 66.67%。
-      expect(Number.parseFloat(marker.style.left)).toBeCloseTo((20 / 24 * 100 - 70) / 20 * 100, 4)
+      expect(Number.parseFloat(marker.style.left)).toBeCloseTo(20 / 24 * 100, 4)
     } finally { await chart.unmount() }
   })
 
@@ -301,10 +295,7 @@ describe('cross-asset return chart', () => {
     expect(eventLabelWidth('美联储议息会议决议与新闻发布会全文')).toBeGreaterThan(eventLabelWidth(chinese))
   })
 
-  it('takes a drag that starts on the plot, so the surrounding drawer swipe cannot grab the same gesture', async () => {
-    // 2026-11-27 真机（窄档）：「这个拖动的事件和旁边抽屉拖动的事件重复了」——页面那层把整页的
-    // pointerdown 当成「拖抽屉」的起点，横向拖过阈值就把 AI 结论抽屉拉开，同一次拖动于是被两个东西接走。
-    // 图必须自己把手势收住：按在图上的 pointerdown 不再冒泡到外面那层。
+  it('lets pointerdown and wheel events bubble, so the chart never steals surrounding gestures', async () => {
     const outer = vi.fn()
     const host = document.createElement('div')
     const container = document.createElement('div')
@@ -317,75 +308,41 @@ describe('cross-asset return chart', () => {
       const plot = container.querySelector<HTMLElement>('[data-cross-asset-plot]')!
       const plotDown = new MouseEvent('pointerdown', { bubbles: true, cancelable: true })
       await act(async () => { plot.dispatchEvent(plotDown) })
-      expect(outer).not.toHaveBeenCalled()
-      // 同样的按下落在图外面，外面那层照旧收得到：证明收住的是「图上的这一下」，不是把整页都堵死。
-      const outside = container.querySelector<HTMLElement>('.mi-cross-asset__legend')!
-      await act(async () => { outside.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true })) })
       expect(outer).toHaveBeenCalledTimes(1)
+      const wheel = wheelEvent({ deltaX: 80, deltaY: 0 })
+      await act(async () => { plot.dispatchEvent(wheel) })
+      expect(wheel.defaultPrevented).toBe(false)
     } finally { await act(async () => root.unmount()); container.remove() }
   })
 
-  it('keeps one chart instance across zoom and inspection, so a gesture is never rebuilt mid-way', async () => {
-    // 2026-11-27 真机：「放大后左右滑动不能移动窗口」。根因不在手势，而在**每渲染一次就重建图表**：
-    // 轴刻度的格式化函数每次渲染换个身份 → `labels` 的 memo 每次失效 → 画图那个 effect 每次重跑，
-    // `dispose` + `init` 一遍。拖动属于 ECharts 的实例状态，第一帧重建就等于把手指底下的拖动掐断。
+  it('keeps one chart instance across inspection, so keyboard readout never rebuilds the plot', async () => {
     const chart = await mount({ events: [lineAt(Date.parse(points[18]!.at), '靠后那条')] })
     try {
       const before = chart.host.querySelector('[data-cross-asset-plot] svg')
       expect(before).not.toBeNull()
-      // 缩放、键盘读数都是纯状态变化：图上那一个 svg 节点必须还是同一个。
-      await chart.key('+')
-      expect(chart.host.querySelector('[data-cross-asset-plot] svg')).toBe(before)
       await chart.key('ArrowRight')
       expect(chart.host.querySelector('[data-cross-asset-plot] svg')).toBe(before)
-      await chart.key('0')
+      await chart.key('End')
       expect(chart.host.querySelector('[data-cross-asset-plot] svg')).toBe(before)
     } finally { await chart.unmount() }
   })
 
-  it('pans the window on a two-finger horizontal swipe, with the direction a scroll container has', () => {
-    // 位移按「占绘图区宽度的比例 × 当前视窗宽度」折算：800px 宽、视窗 20–60 时横滑 80px = 4 个百分点。
-    expect(panWindowByWheel({ start: 20, end: 60 }, 80, 800)).toEqual({ start: 24, end: 64 })
-    // 走反方向同理，并且两端夹住：视窗不许跑到 0 之前或 100 之后。
-    expect(panWindowByWheel({ start: 20, end: 60 }, -80, 800)).toEqual({ start: 16, end: 56 })
-    expect(panWindowByWheel({ start: 0, end: 40 }, -80, 800)).toEqual({ start: 0, end: 40 })
-    expect(panWindowByWheel({ start: 60, end: 100 }, 80, 800)).toEqual({ start: 60, end: 100 })
-    // 整段都看得见时没有可移的：那时读者的手势该是捏合放大，不是平移。
-    expect(panWindowByWheel({ start: 0, end: 100 }, 80, 800)).toEqual({ start: 0, end: 100 })
-    // 量不到宽度（离屏）时不做除零的傻事。
-    expect(panWindowByWheel({ start: 20, end: 60 }, 80, 0)).toEqual({ start: 20, end: 60 })
-  })
-
-  it('takes the horizontal swipe for the chart and leaves the vertical one to the page', async () => {
-    // 2026-11-27 用户报「不能左右滑动来移动窗口」：两指横滑以前没有出口（ECharts 的 moveOnMouseWheel
-    // 一开就会连竖向滚轮一起吃掉，页面就滚不动了）。这条断的是**轴之分**：横向被这张图吃掉、竖向与捏合放行。
-    // 挑靠后那一格：缩放是以视窗中心为锚的，正中那一点**不动**（它的百分比恒为 50），量不出平移。
+  it('leaves vertical, horizontal and pinch wheel gestures to the page with no zoom', async () => {
     const chart = await mount({ events: [lineAt(Date.parse(points[18]!.at), '靠后那条')] })
     try {
-      // 量不到宽度的环境里平移会被跳过，这里给它一个真实宽度。
       Object.defineProperty(chart.plot, 'clientWidth', { configurable: true, value: 800 })
-      expect(chart.plot.clientWidth).toBe(800)
-      const vertical = wheelEvent({ deltaX: 0, deltaY: -40 })
-      chart.plot.dispatchEvent(vertical)
-      expect(vertical.defaultPrevented, '竖向是滚页面').toBe(false)
-      const pinch = wheelEvent({ deltaX: 0, deltaY: -40, ctrlKey: true })
-      chart.plot.dispatchEvent(pinch)
-      expect(pinch.defaultPrevented, '捏合归 ECharts').toBe(false)
-      // 整段时横滑没有可移的，但仍然归这张图，不让宿主把它当侧滑返回。
-      const fullRange = wheelEvent({ deltaX: 80, deltaY: 0 })
-      chart.plot.dispatchEvent(fullRange)
-      expect(fullRange.defaultPrevented).toBe(true)
-      // 放大一段之后横滑真的挪窗：事件竖线（按视窗百分比摆）跟着往右走。
-      await chart.key('+')
-      const before = Number.parseFloat(chart.host.querySelector<HTMLElement>('.mi-cross-asset__event-line')!.style.left)
-      // 放大之后它确实离开了正中（否则下面的比较什么也证明不了）。
-      expect(before).toBeGreaterThan(60)
-      const swipe = wheelEvent({ deltaX: 80, deltaY: 0 })
-      // 派发事件要把 React 的更新冲掉（`act` 之外派发，DOM 还停在上一帧）。
-      await act(async () => { chart.plot.dispatchEvent(swipe) })
-      expect(swipe.defaultPrevented).toBe(true)
-      const after = Number.parseFloat(chart.host.querySelector<HTMLElement>('.mi-cross-asset__event-line')!.style.left)
-      expect(after).toBeLessThan(before)
+      const marker = chart.host.querySelector<HTMLElement>('.mi-cross-asset__event-line')!
+      const before = Number.parseFloat(marker.style.left)
+      const canvas = chart.host.querySelector<HTMLElement>('.mi-cross-asset__plot-canvas')!
+      for (const event of [
+        wheelEvent({ deltaX: 0, deltaY: -40 }),
+        wheelEvent({ deltaX: 80, deltaY: 0 }),
+        wheelEvent({ deltaX: 0, deltaY: -40, ctrlKey: true })
+      ]) {
+        await act(async () => { canvas.dispatchEvent(event) })
+        expect(event.defaultPrevented).toBe(false)
+      }
+      expect(Number.parseFloat(marker.style.left)).toBeCloseTo(before, 5)
     } finally { await chart.unmount() }
   })
 })

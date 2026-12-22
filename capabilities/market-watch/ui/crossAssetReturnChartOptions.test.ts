@@ -24,7 +24,6 @@ function option(overrides: Partial<CrossAssetChartInput> = {}) {
       { id: 'index', name: '纳斯达克 100', color: '#1', values: [0, 0.5, -0.25, 0.75] },
       { id: 'btc', name: 'BTC', color: '#2', values: [0, null, -0.5, 1.25], formingIndex: 3 }
     ],
-    zoom: { start: 0, end: 100 },
     theme, copy,
     ...overrides
   })
@@ -95,19 +94,11 @@ describe('同起点收益率图的选项', () => {
     expect(both.match(/BTC/gu)).toHaveLength(1)
   })
 
-  it('zooms on a pinch only: the wheel stays with the page, and the window never gets narrower than three cells', () => {
-    const zoom = (option().dataZoom as readonly Record<string, unknown>[])[0]!
-    // 只认捏合（浏览器把两指捏合送成 ctrl+wheel）；两指平移与滚轮不带它，那是「滚页面」。
-    expect(zoom.zoomOnMouseWheel).toBe('ctrl')
-    expect(zoom.moveOnMouseWheel).toBe(false)
-    // 拖动平移：读者按住拖就是挪视窗。
-    expect(zoom.moveOnMouseMove).toBe(true)
-    // 视窗外的点被过滤掉，竖轴才会跟着可见区间重算。
-    expect(zoom.filterMode).toBe('filter')
-    expect(zoom.minValueSpan).toBe(2)
-    // 初始视窗由组件状态给（0–100 = 整段）。
-    expect(zoom.start).toBe(0)
-    expect(zoom.end).toBe(100)
+  it('offers hover tooltips only and registers no zoom/pan dataZoom component', () => {
+    const built = option() as unknown as { dataZoom?: unknown; tooltip?: { trigger?: string }; series?: readonly { roam?: unknown }[] }
+    expect(built.dataZoom).toBeUndefined()
+    expect(built.tooltip?.trigger).toBe('axis')
+    expect(built.series?.every(series => series.roam === undefined)).toBe(true)
   })
 })
 
