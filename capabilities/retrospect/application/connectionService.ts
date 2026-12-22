@@ -15,6 +15,7 @@ import type { ExchangeDefinition } from '../contracts/exchangeDefinition'
 import type {
   ClearCredentialsInput,
   ConnectionTestView,
+  PermissionCheckView,
   RetrospectStateView,
   RevealCredentialInput,
   SaveConnectionInput,
