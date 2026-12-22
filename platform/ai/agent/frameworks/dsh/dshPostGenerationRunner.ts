@@ -10,6 +10,21 @@
  * 频道那条路（`generate_post` 工具）**必须显式给**：不猜、不自己挑一条新闻；
  * 殿里那颗按钮不给（`runner()`），仍按本线原口径取新闻库里最新一条。
  */
+/**
+ * 这一单来自候选池时，巳蛇挑中的候选原文与各自 `userRequest`（逐字，不摘要不改写）：
+ * 进群开场词与记录 payload；11 棒步骤表不变。没有候选来源（旧 generate_post/按钮）不传。
+ */
+export type PostGenerationSeedCandidate = Readonly<{
+  candidateId: string
+  pool: 'material' | 'view'
+  /** 在本单里的位置：主素材 / 补充素材 / 观点。 */
+  role: 'primary' | 'supplementary' | 'view'
+  title?: string
+  text: string
+  url?: string
+  userRequest?: string
+}>
+
 export type PostGenerationRequest = Readonly<{
   title: string
   body: string
@@ -35,6 +50,11 @@ export type PostGenerationRequest = Readonly<{
    * **原样**逐字带进任务说明：不摘要、不改写、不截断；没说不传（不写「无要求」占位）。
    */
   readerMessage?: string
+  /**
+   * 巳蛇从候选池挑出的素材/观点（S4）：候选 id、池、位置、原文、标题/链接与 `userRequest` 原话。
+   * 只进开场词与记录；不改变 11 棒步骤表。没有候选来源时不传。
+   */
+  seedCandidates?: readonly PostGenerationSeedCandidate[]
   /**
    * 单号出口（2026-12-13 用户：要能查「这单怎么样了」）：在**写第一条记录之前**回调，
    * 调用方拿它建「票据 → workKey」映射；不参与任何判定。

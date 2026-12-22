@@ -36,6 +36,7 @@ import { POST_WRITER_ID_BY_STYLE } from '../agents/writerStyles'
 import { postWorkLogActorOf } from '../contracts/actorDeclaration'
 import type { PostWorkLogAppendPort, PostWorkLogStorePort } from '../contracts/workLogPort'
 import { goalOf } from './postGenerationGoal'
+import { seedCandidatesPayloadOf } from './postGenerationSeeds'
 import { readJudgementOf } from './postGenerationJudgement'
 import { PUBLISH_VERDICT_PATTERN, draftReadyOf, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
 import { channelMaterialOf, materialSourceOf, materialUsableOf, type PostGenerationMaterial } from './postGenerationMaterial'
@@ -174,7 +175,7 @@ export function createPostGenerationRunner(input: Readonly<{
         { actor: stepActor(snake), deliverable: '审标题：**审前先读 `plain-speech`（说人话），照方法论 5.6 审**；过 / 不过：改标题（只退标题，最多一轮）', minChars: 4 }
       ],
       // 卡名当标题时开场词先说一句（不改写标题）；没有说明就只给开场词。
-      goal: [materialNote === '' ? '' : `素材说明：${materialNote}`, goalOf(material, { canglin, snake, writer: molin }, judgement, request?.readerMessage, nowDate().toISOString())].filter((line) => line !== '').join('\n'),
+      goal: [materialNote === '' ? '' : `素材说明：${materialNote}`, goalOf(material, { canglin, snake, writer: molin }, judgement, request?.readerMessage, nowDate().toISOString(), request?.seedCandidates)].filter((line) => line !== '').join('\n'),
       // 一步 3 分钟；推送由本文件跑完后自己发（运行时不再认识推送）。
       deadlineMs: input.deadlineMs ?? 180_000,
       stallMs: input.stallMs ?? 25 * 60_000, // 静默上限（2026-12-14 真机：稿写完了却被 10 分钟判超时）,
@@ -413,6 +414,8 @@ export function createPostGenerationRunner(input: Readonly<{
       members: workflow.members.map((member) => member.name),
       // 读者自己说的话：单独一个键（2026-12-14「分开存」），不并进 news。
       ...(request?.readerMessage === undefined ? {} : { reader: Object.freeze({ message: request.readerMessage }) }),
+      // 候选池来源（S4）：主素材/补充素材/观点与各自 userRequest 原话；旧入口没有这个键。
+      ...seedCandidatesPayloadOf(request?.seedCandidates),
       // 交接按**步骤顺序**写（同一个人出现多步），不按成员表顺序；写手那几步写真名，不写占位。
       handover: (workflow.steps ?? []).map((step) => step.actor.name).join(' → '),
       // 成品快照（契约 §4.3）：只从结构化字段来，老记录回落旧解析（详见 postGenerationPostOf）。

@@ -287,6 +287,34 @@ describe('生成帖子：新线走群任务运行时', () => {
       .toMatchObject({ state: 'none', channel: 'phone', at: null, reason: 'no-channel' })
   })
 
+  it('候选池来源：seedCandidates 与 userRequest 原话进开场词与记录 payload，11 棒顺序不变', async () => {
+    const { db, store } = seededStore()
+    const rooms = fakeRooms(1)
+    setGroupTaskRooms(rooms.client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read' })
+    const seedCandidates = [
+      {
+        candidateId: 'cand-primary', pool: 'material' as const, role: 'primary' as const,
+        title: '主素材标题', text: '主素材原文', url: 'https://example.com/a', userRequest: '用户原话：别写太猛'
+      },
+      { candidateId: 'cand-view', pool: 'view' as const, role: 'view' as const, text: '观点原文' }
+    ]
+    const result = await runner({
+      title: material.title, body: material.body, source: 'quoted', seedCandidates
+    })
+    expect(result.ok, result.detail).toBe(true)
+    expect(rooms.posts).toHaveLength(1)
+    expect(rooms.posts[0]).toContain('本单从候选池挑出')
+    expect(rooms.posts[0]).toContain('主素材原文')
+    expect(rooms.posts[0]).toContain('用户原话：别写太猛')
+    expect(rooms.posts[0]).toContain('观点原文')
+
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    expect(payload.seedCandidates).toEqual(seedCandidates)
+    expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+  })
+
   it('只给一个链接 → 照样建群跑，记录写 source: external，开场带「素材链接」让苍鳞去抓', async () => {
     const { db, store } = seededStore()
     const rooms = fakeRooms(1)
