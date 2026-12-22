@@ -12,6 +12,7 @@ import { PositioningChartBody } from '../../positioning/PositioningChart'
 import { DogDetailPanelHead } from './DogDetailPanelHead'
 import { DogDetailSlot } from './DogDetailSlot'
 import { dogDetailSignalWord } from './DogDetailSignalText'
+import { dogDetailPanelTones } from './DogDetailTone'
 import { positioningStateLabelKeys } from '../../positioning/positioningAsset'
 
 /**
@@ -21,6 +22,7 @@ import { positioningStateLabelKeys } from '../../positioning/positioningAsset'
 export function DogDetailOiPanel(): React.JSX.Element {
   const { resolve, text: copy } = useDerivativesText()
   const readings = useDogDetail()
+  const tones = dogDetailPanelTones(readings)
   const notConnected = resolve('cockpit.notConnected')
   const missingValue = resolve('positioning.missingValue')
   const noRecord = resolve('cockpitDrawer.extrasEmpty')
@@ -40,6 +42,7 @@ export function DogDetailOiPanel(): React.JSX.Element {
     <div className="panel" id="m-oi">
       <DogDetailPanelHead
         title={resolve('cockpitDrawer.sectionSeries')}
+        tone={tones.series}
         action={(
           <span id="rangeSeg" className="zd-seg-anchor zd-seg-small">
             <Segmented

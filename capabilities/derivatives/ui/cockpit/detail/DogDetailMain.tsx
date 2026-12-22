@@ -22,12 +22,14 @@ import {
   formatMovePct, formatPrice, formatUsd
 } from './dogDetailModel'
 import { DogDetailSlot, slotKindOf } from './DogDetailSlot'
+import { dogDetailPanelTones } from './DogDetailTone'
 
 /** 戌狗详情主体：左舞台（场景 / 值班 / 本职 / 成交密集带）+ 右驾驶舱 + 两列名单。 */
 export function DogDetailMain(): React.JSX.Element {
   const { resolve, text: copy } = useDerivativesText()
   const formatTime = useShellTimeFormat()
   const readings = useDogDetail()
+  const tones = dogDetailPanelTones(readings)
   const runtime = readings.runtime
   const runtimeRunning = runtime?.running === true
   const statusText = runtime === undefined
@@ -83,6 +85,7 @@ export function DogDetailMain(): React.JSX.Element {
           <div className="panel" id="m-vp">
             <DogDetailPanelHead
               title={resolve('positioning.footprintTitle')}
+              tone={tones.footprint}
               action={canLayer ? (
                 <label className="toggle"><span>{layerLabel}</span>{layerSwitch}</label>
               ) : (
@@ -118,7 +121,7 @@ export function DogDetailMain(): React.JSX.Element {
       <section className="cockpit" id="cockpit">
         <DogDetailOiPanel />
         <div className="panel" id="m-liqmap">
-          <DogDetailPanelHead title={resolve('cockpitDrawer.anchorMap')} meta={resolve('cockpitDrawer.heatmapEstimate')} />
+          <DogDetailPanelHead title={resolve('cockpitDrawer.anchorMap')} meta={resolve('cockpitDrawer.heatmapEstimate')} tone={tones.map} />
           {zones !== undefined && mapPrice !== undefined ? (
             <div className="liq-top">
               {zones.below === undefined ? <span /> : (
@@ -170,7 +173,7 @@ export function DogDetailMain(): React.JSX.Element {
           <div className="note">{resolve('dogDetail.mapCaption')}</div>
         </div>
         <div className="panel" id="m-heat">
-          <DogDetailPanelHead title={resolve('cockpitDrawer.anchorHeatmap')} meta={resolve('cockpitDrawer.heatmapEstimate')} />
+          <DogDetailPanelHead title={resolve('cockpitDrawer.anchorHeatmap')} meta={resolve('cockpitDrawer.heatmapEstimate')} tone={tones.heatmap} />
           <div className="chart">
             {(() => {
               if (readings.extrasLoading) return <div className="zd-slot-state"><DogDetailSlot kind="loading" /></div>
@@ -203,7 +206,7 @@ export function DogDetailMain(): React.JSX.Element {
           </div>
         </div>
         <div className="panel" id="m-hist">
-          <DogDetailPanelHead title={resolve('cockpitDrawer.anchorLiquidationBars')} />
+          <DogDetailPanelHead title={resolve('cockpitDrawer.anchorLiquidationBars')} tone={tones.liquidations} />
           <div className="chart">
             {(() => {
               if (readings.extrasLoading) return <div className="zd-slot-state"><DogDetailSlot kind="loading" /></div>
@@ -230,7 +233,7 @@ export function DogDetailMain(): React.JSX.Element {
           ) : null}
         </div>
         <div className="panel" id="m-lsr">
-          <DogDetailPanelHead title={resolve('positioning.ratioTitle')} />
+          <DogDetailPanelHead title={resolve('positioning.ratioTitle')} tone={tones.ratios} />
           <div className="chart">
             {(() => {
               const kind = slotKindOf(ratioState.state)

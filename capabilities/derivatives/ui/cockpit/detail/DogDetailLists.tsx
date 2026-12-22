@@ -6,11 +6,13 @@ import { useDogDetail } from './DogDetailContext'
 import { formatPrice, formatUsd } from './dogDetailModel'
 import { DogDetailPanelHead } from './DogDetailPanelHead'
 import { DogDetailSlot, slotKindOf } from './DogDetailSlot'
+import { dogDetailPanelTones } from './DogDetailTone'
 
 /** 实时爆仓列表（最近一批、单所样本）——固定外框、内部纵向滚动，行高不变。空与读失败分开。 */
 export function DogDetailLiveList(): React.JSX.Element {
   const { resolve } = useDerivativesText()
   const readings = useDogDetail()
+  const tones = dogDetailPanelTones(readings)
   const loading = readings.extrasLoading
   const state = readings.extras.liquidationOrders
   const rows = loading ? undefined : state.state === 'available' && state.value.length > 0 ? state.value : undefined
@@ -19,7 +21,7 @@ export function DogDetailLiveList(): React.JSX.Element {
     : undefined
   return (
     <div className="panel left-list" id="m-live">
-      <DogDetailPanelHead title={resolve('cockpitDrawer.anchorOrders')} />
+      <DogDetailPanelHead title={resolve('cockpitDrawer.anchorOrders')} tone={tones.orders} />
       <div className="list-sub">{resolve('cockpitDrawer.ordersScope')}</div>
       {rows === undefined ? (
         <div className="liq-list">
@@ -52,6 +54,7 @@ export function DogDetailLiveList(): React.JSX.Element {
 export function DogDetailWhaleList(): React.JSX.Element {
   const { resolve } = useDerivativesText()
   const readings = useDogDetail()
+  const tones = dogDetailPanelTones(readings)
   const loading = readings.extrasLoading
   const { bands, top } = readings.extras.whale
   const bandsRows = loading ? undefined : bands.state === 'available' && bands.value.length > 0 ? bands.value : undefined
@@ -61,7 +64,7 @@ export function DogDetailWhaleList(): React.JSX.Element {
   const hasRows = bandsRows !== undefined || topRows !== undefined
   return (
     <div className="panel left-list" id="m-whale">
-      <DogDetailPanelHead title={resolve('cockpitDrawer.anchorWhale')} />
+      <DogDetailPanelHead title={resolve('cockpitDrawer.anchorWhale')} tone={tones.whales} />
       <div className="list-sub">{resolve('cockpitDrawer.whaleScope')}</div>
       <div className="whale" {...(hasRows ? { tabIndex: 0 } : {})} aria-label={resolve('cockpitDrawer.anchorWhale')}>
         {loading ? (

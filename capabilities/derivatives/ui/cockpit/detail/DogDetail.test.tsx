@@ -821,3 +821,71 @@ describe('用户真机 2026-12-23：旧图撑满与容器重画', () => {
     ])).toBe(true)
   })
 })
+
+describe('用户 2026-12-23：面板标题灯统一用平台 CardStatusLight 且 tone 随数据状态', () => {
+  const PANEL_IDS = ['m-oi', 'm-liqmap', 'm-heat', 'm-hist', 'm-lsr', 'm-vp', 'm-live', 'm-whale'] as const
+  const tonesOf = (host: HTMLElement): Record<string, string | null> =>
+    Object.fromEntries(PANEL_IDS.map((id) => {
+      const head = host.querySelector(`#${id} .panel-h`)
+      expect(head, `#${id} 没有面板头`).not.toBeNull()
+      const light = head!.querySelector('[data-card-status-light]')
+      expect(light, `#${id} 面板头没有用平台 CardStatusLight`).not.toBeNull()
+      expect(head!.querySelector('.lights, .glow'), `#${id} 还留着手写标题灯`).toBeNull()
+      return [id, light!.getAttribute('data-card-status-light')]
+    }))
+
+  it('正常数据下八块面板头都是 CardStatusLight 且 tone=ok', async () => {
+    const host = await mount()
+    expect(tonesOf(host)).toEqual({
+      'm-oi': 'ok', 'm-liqmap': 'ok', 'm-heat': 'ok', 'm-hist': 'ok',
+      'm-lsr': 'ok', 'm-vp': 'ok', 'm-live': 'ok', 'm-whale': 'ok'
+    })
+  })
+
+  it('读失败时八块面板头都是 bad（复用 cockpitSectionTone 的口径）', async () => {
+    const failedExtras: CockpitExtraProps = {
+      asOf: AS_OF,
+      liquidationBars: { state: 'unavailable', asOf: AS_OF, failureCode: 'test-read-failed' },
+      liquidationOrders: { state: 'unavailable', asOf: AS_OF, failureCode: 'test-read-failed' },
+      whale: {
+        scope: 'hyperliquid-only',
+        bands: { state: 'unavailable', asOf: AS_OF, failureCode: 'test-read-failed' },
+        top: { state: 'unavailable', asOf: AS_OF, failureCode: 'test-read-failed' }
+      },
+      liquidationHeatmap: { state: 'unavailable', asOf: AS_OF, failureCode: 'test-read-failed' }
+    }
+    const host = await mount({
+      ...HOST,
+      positioning: { state: 'unavailable', cause: 'query-failed', onReload: () => undefined } as unknown as typeof POSITIONING,
+      funding: { state: 'unavailable' } as unknown as typeof FUNDING,
+      ratio: { state: { state: 'unavailable' }, reload: () => undefined } as unknown as typeof RATIO,
+      footprint: { state: { state: 'unavailable' }, reload: () => undefined } as unknown as typeof FOOTPRINT,
+      liquidation: { state: { state: 'unavailable' }, reload: () => undefined } as unknown as typeof LIQUIDATION,
+      extras: failedExtras
+    })
+    expect(tonesOf(host)).toEqual({
+      'm-oi': 'bad', 'm-liqmap': 'bad', 'm-heat': 'bad', 'm-hist': 'bad',
+      'm-lsr': 'bad', 'm-vp': 'bad', 'm-live': 'bad', 'm-whale': 'bad'
+    })
+  })
+
+  it('旧数据/降级取 warn，确实没有取 muted', async () => {
+    const host = await mount({
+      ...HOST,
+      extras: {
+        ...EXTRAS,
+        liquidationBars: { state: 'available', asOf: AS_OF, stale: true, value: EXTRAS.liquidationBars.state === 'available' ? EXTRAS.liquidationBars.value : [] },
+        liquidationHeatmap: { state: 'available', asOf: AS_OF, stale: true, value: EXTRAS.liquidationHeatmap!.state === 'available' ? EXTRAS.liquidationHeatmap!.value : { priceBands: [], bucketAt: [], cells: [] } },
+        whale: {
+          scope: 'hyperliquid-only',
+          bands: { state: 'empty', asOf: AS_OF },
+          top: { state: 'empty', asOf: AS_OF }
+        }
+      }
+    })
+    const tones = tonesOf(host)
+    expect(tones['m-hist']).toBe('warn')
+    expect(tones['m-heat']).toBe('warn')
+    expect(tones['m-whale']).toBe('muted')
+  })
+})
