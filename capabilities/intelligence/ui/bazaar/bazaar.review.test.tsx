@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * 复核修改的定向判据：隐藏页签暂停、忙态热点状态、情报条离场节点复用、打字机首拍/900ms/45ms、
+ * 复核修改的定向判据：隐藏页签暂停、忙态热点状态、情报条离场节点复用、
  * SVG 几何/抽屉头形态、热点空串解读回退巡榜。
  */
 import { act, createElement } from 'react'

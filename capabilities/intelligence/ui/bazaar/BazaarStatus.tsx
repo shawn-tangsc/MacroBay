@@ -4,6 +4,7 @@ import { LoadingState } from '@platform/ui/components/loading'
 import { StateView, STATE_VIEW_ACTION_KEYS, useStateViewText } from '@platform/ui/components/state'
 
 import type { BazaarResolveText } from './bazaarModel'
+import { relaunchApp } from '../read/appRelaunch'
 
 /** 等待态：平台唯一 LoadingState；label 走平台 ui.state.loading。 */
 export function BazaarLoading(props: Readonly<{
@@ -46,7 +47,7 @@ export function BazaarErrorState(props: Readonly<{
         reasonCode="needs-restart"
         size="md"
         productReason={productReason}
-        action={{ labelKey: STATE_VIEW_ACTION_KEYS.restart_app, onSelect: props.onRetry }}
+        action={{ labelKey: STATE_VIEW_ACTION_KEYS.restart_app, onSelect: () => { relaunchApp() } }}
       />
     )
   }

@@ -94,7 +94,7 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(Object.keys(bazaarText['zh-CN'].source)).toHaveLength(7)
   })
 
-  it('静态快照来自 v2 真实导出：热点 10 / 舆情 60 / 有判读 11 / 巡榜 2，且不夹带预格式化时刻', () => {
+  it('测试夹具保留 v2 真实导出样本：热点 10 / 舆情 60 / 有判读 11 / 巡榜 2，且不夹带预格式化时刻', () => {
     const snapshot = bazaarFixtureSnapshot
     expect(snapshot.hotTopics).toHaveLength(10)
     expect(snapshot.news).toHaveLength(60)

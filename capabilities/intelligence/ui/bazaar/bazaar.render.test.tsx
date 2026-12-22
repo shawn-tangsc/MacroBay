@@ -486,11 +486,29 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
     act(() => { root?.unmount() })
     root = null
 
-    const newer = await renderPage({ listState: 'unavailable', unavailableReason: 'version-newer' })
+    const calls = {
+      query: [] as { asOf: string; window: 'all' | '1h' | '4h' | '24h' | '7d'; scope?: string; limit?: number }[]
+    }
+    const newer = await renderPage({ listState: 'unavailable', unavailableReason: 'version-newer', calls })
     expect(newer.querySelector('.news-list')?.textContent).toContain(resolveStateViewText('zh-CN', 'ui.state.error.reason.needs-restart'))
     const newerButtons = [...newer.querySelectorAll('.news-list button')].map((node) => node.textContent)
     expect(newerButtons).toContain('重启应用')
     expect(newerButtons).not.toContain('重试')
+    const queryCountBefore = calls.query.length
+    const relaunch = vi.fn()
+    const host = globalThis as unknown as { window: { platform?: unknown } }
+    const previousPlatform = host.window.platform
+    host.window.platform = { app: { relaunch } }
+    try {
+      const restart = [...newer.querySelectorAll<HTMLButtonElement>('.news-list button')]
+        .find((node) => node.textContent === '重启应用')
+      await click(restart)
+      expect(relaunch).toHaveBeenCalledTimes(1)
+      expect(calls.query.length).toBe(queryCountBefore)
+    } finally {
+      if (previousPlatform === undefined) delete host.window.platform
+      else host.window.platform = previousPlatform
+    }
   })
 
   it('内部英文异常句与裸 SQLite 码不原样上中文界面，回落到平台 unreadable 句', async () => {
