@@ -489,7 +489,7 @@ describe('产品原因句入口（§17：只覆盖原因句，参数必须走到
     expect(html.indexOf('TypeError: fetch failed')).toBeGreaterThan(detailsIndex)
 
     // ② 标题、原因句、动作位都不含它。
-    const title = /<strong class="state-view__title">([^<]*)<\/strong>/.exec(html)?.[1] ?? ''
+    const title = /<strong class="state-view__title"[^>]*>([^<]*)<\/strong>/.exec(html)?.[1] ?? ''
     const reason = /<span class="state-view__reason"[^>]*>([^<]*)<\/span>/.exec(html)?.[1] ?? ''
     const action = /<button[^>]*class="state-view__action"[^>]*>([^<]*)<\/button>/.exec(html)?.[1] ?? ''
     expect([title, reason, action].join('')).not.toContain('TypeError')
@@ -574,6 +574,128 @@ describe('产品原因句入口（§17：只覆盖原因句，参数必须走到
     const onNormal: StateViewProps = { state: 'normal', resolveText: key, productReason: { key: 'mi.a', resolve: productResolve } }
     // @ts-expect-error `loading` 的句子归 LoadingState，同样没有这一格。
     const onLoading: StateViewProps = { state: 'loading', resolveText: key, productReason: { key: 'mi.a', resolve: productResolve } }
+
+    expect(onNormal).toBeDefined()
+    expect(onLoading).toBeDefined()
+  })
+})
+
+describe('能力态标题/动作文案覆盖（§12：只覆盖这两格，回落必可判）', () => {
+  const TEMPLATES: Record<string, string> = {
+    'sample.title.readOnly': '只读权限不足',
+    'sample.action.clear': '重新获取'
+  }
+  const productResolve = (dictKey: string, params?: Record<string, string>): string =>
+    (TEMPLATES[dictKey] ?? '').replace(/\{(\w+)\}/g, (_whole, name: string) => params?.[name] ?? `{${name}}`)
+
+  it('productTitle replaces only the title, leaving the reason path untouched', () => {
+    const html = markup({
+      state: 'permission',
+      reasonCode: 'not-granted',
+      resolveText: key,
+      productTitle: { key: 'sample.title.readOnly', resolve: productResolve },
+      productReason: { key: 'sample.reason.kept', resolve: () => '原因仍是能力句' }
+    })
+
+    expect(html).toContain('data-title-source="product"')
+    expect(/class="state-view__title"[^>]*>([^<]*)</.exec(html)?.[1]).toBe('只读权限不足')
+    expect(html).toContain('data-reason-source="product"')
+    expect(html).toContain('原因仍是能力句')
+    // 动作仍归平台闭集（没传 productActionLabel 时按钮文案就是平台键解析结果）。
+    expect(html).not.toContain('data-action-source="product"')
+  })
+
+  it('falls back to the platform title and marks source=platform for missing key, empty text and a throw', () => {
+    const cases = [
+      () => '',
+      () => '   ',
+      () => {
+        throw new Error('product table exploded')
+      }
+    ]
+    for (const resolve of cases) {
+      const html = markup({
+        state: 'empty',
+        reasonCode: 'not-yet',
+        resolveText: key,
+        productTitle: { key: 'sample.title.missing', resolve }
+      })
+
+      expect(html).toContain('data-title-source="platform"')
+      expect(/class="state-view__title"[^>]*>([^<]*)</.exec(html)?.[1]).toBe('ui.state.empty')
+    }
+  })
+
+  it('productActionLabel changes only the button copy; onSelect still fires', async () => {
+    const onSelect = vi.fn()
+    const host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    await act(async () => {
+      root!.render(
+        <StateView
+          state="empty"
+          reasonCode="never-created"
+          resolveText={key}
+          action={{ labelKey: 'ui.state.action.create', onSelect }}
+          productActionLabel={{ key: 'sample.action.clear', resolve: productResolve }}
+        />
+      )
+    })
+
+    const button = host.querySelector('button')!
+    expect(button.textContent).toBe('重新获取')
+    expect(button.getAttribute('data-action-source')).toBe('product')
+    await act(async () => {
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    expect(onSelect).toHaveBeenCalledTimes(1)
+  })
+
+  it('falls back for the action label too, with data-action-source=platform', () => {
+    for (const productActionLabel of [
+      { key: 'sample.action.missing', resolve: () => '' },
+      { key: 'sample.action.missing', resolve: () => '   ' },
+      {
+        key: 'sample.action.boom',
+        resolve: () => {
+          throw new Error('boom')
+        }
+      }
+    ]) {
+      const html = markup({
+        state: 'empty',
+        reasonCode: 'never-created',
+        resolveText: key,
+        action: { labelKey: 'ui.state.action.create', onSelect: () => undefined },
+        productActionLabel
+      })
+
+      expect(html).toContain('data-action-source="platform"')
+      expect(/<button[^>]*class="state-view__action"[^>]*>([^<]*)<\/button>/.exec(html)?.[1]).toBe(
+        'ui.state.action.create'
+      )
+    }
+  })
+
+  it('keeps the default platform source markers when neither new prop is passed', () => {
+    const html = markup({
+      state: 'error',
+      reasonCode: 'unreadable',
+      resolveText: key,
+      action: { labelKey: 'ui.state.action.retry', onSelect: () => undefined }
+    })
+
+    expect(html).toContain('data-title-source="platform"')
+    expect(html).toContain('data-action-source="platform"')
+    expect(html).toContain('data-reason-source="platform"')
+  })
+
+  it('only offers the new props on the four settled states', () => {
+    // @ts-expect-error `normal` 没有标题格，传 `productTitle` 不成立。
+    const onNormal: StateViewProps = { state: 'normal', resolveText: key, productTitle: { key: 'sample.title.readOnly', resolve: productResolve } }
+    // @ts-expect-error `loading` 的句子归 LoadingState，同样没有标题/动作格。
+    const onLoading: StateViewProps = { state: 'loading', resolveText: key, productActionLabel: { key: 'sample.action.clear', resolve: productResolve } }
 
     expect(onNormal).toBeDefined()
     expect(onLoading).toBeDefined()

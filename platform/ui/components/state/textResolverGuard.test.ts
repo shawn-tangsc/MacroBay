@@ -57,29 +57,32 @@ describe('解析器不许吃掉键', () => {
  * 键形状也对，但它把 `params` 吃掉了——界面上直接露出 `{moment}`。守卫只管能机械判的那半边：
  * 键必须带产品前缀、传了 `params` 就必须让 `resolve` 有第二个参数。
  */
-const PRODUCT_REASON_BLOCK = /productReason=\{\{([\s\S]*?)\}\}/g
+/** §12 把同一形状扩到了标题与动作文案：三处入口共用一把尺子量。 */
+const PRODUCT_COPY_PROPS = ['productReason', 'productTitle', 'productActionLabel'] as const
+const PRODUCT_REASON_BLOCK = /(productReason|productTitle|productActionLabel)=\{\{([\s\S]*?)\}\}/g
 const PRODUCT_PREFIX = /^[a-z][a-z0-9]*\./
 const TWO_PARAM_ARROW = /resolve:\s*\(\s*[A-Za-z_$][\w$]*\s*,\s*[A-Za-z_$][\w$]*\s*\)/
 
 export function productReasonOffenders(file: string, text: string): string[] {
   const offenders: string[] = []
   for (const match of codeOnly(text).matchAll(PRODUCT_REASON_BLOCK)) {
-    const block = match[1] ?? ''
+    const prop = match[1] ?? 'productReason'
+    const block = match[2] ?? ''
     const keyMatch = block.match(/\bkey:\s*'([^']+)'/)
     if (!keyMatch) {
-      offenders.push(`${file}: productReason 没有字面键，判断不了前缀`)
+      offenders.push(`${file}: ${prop} 没有字面键，判断不了前缀`)
       continue
     }
     const dictKey = keyMatch[1] ?? ''
     if (dictKey.startsWith('ui.')) {
-      offenders.push(`${file}: 产品原因句不能借用平台前缀（${dictKey}）`)
+      offenders.push(`${file}: ${prop} 不能借用平台前缀（${dictKey}）`)
     } else if (!PRODUCT_PREFIX.test(dictKey)) {
-      offenders.push(`${file}: 产品原因句的键没有产品前缀（${dictKey}）`)
+      offenders.push(`${file}: ${prop} 的键没有产品前缀（${dictKey}）`)
     }
     const passesParams = /\bparams:/.test(block)
     // 传了参数却给一个单参箭头：参数在解析器里被吃掉，界面上会露出 {占位}。
     if (passesParams && /resolve:\s*\(/.test(block) && !TWO_PARAM_ARROW.test(block)) {
-      offenders.push(`${file}: 传了 params，但 resolve 只有一个参数，参数会被吃掉`)
+      offenders.push(`${file}: ${prop} 传了 params，但 resolve 只有一个参数，参数会被吃掉`)
     }
   }
   return offenders
@@ -104,5 +107,19 @@ describe('产品原因句：键带前缀、参数不被吃掉（§17）', () => 
     expect(productReasonOffenders('prefix.tsx', platformPrefix).length).toBe(1)
     expect(productReasonOffenders('plain.tsx', noPrefix).length).toBe(1)
     expect(productReasonOffenders('eats.tsx', eatsParams).length).toBe(1)
+  })
+
+  it('applies the same prefix and params rules to productTitle and productActionLabel', () => {
+    for (const prop of PRODUCT_COPY_PROPS) {
+      const good = `${prop}={{ key: 'sample.title.readOnly', params: { name: value }, resolve: (k, p) => t(k, p) }}`
+      const platformPrefix = `${prop}={{ key: 'ui.state.empty', resolve: (k, p) => t(k, p) }}`
+      const noPrefix = `${prop}={{ key: 'readOnly', resolve: (k, p) => t(k, p) }}`
+      const eatsParams = `${prop}={{ key: 'sample.title.readOnly', params: { name: value }, resolve: (k) => t(k) }}`
+
+      expect(productReasonOffenders('good.tsx', good), prop).toEqual([])
+      expect(productReasonOffenders('prefix.tsx', platformPrefix).length, prop).toBe(1)
+      expect(productReasonOffenders('plain.tsx', noPrefix).length, prop).toBe(1)
+      expect(productReasonOffenders('eats.tsx', eatsParams).length, prop).toBe(1)
+    }
   })
 })

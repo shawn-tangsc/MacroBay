@@ -124,6 +124,10 @@ type StateViewBase = {
   className?: string
   /** 产品原因句入口（§17）；只覆盖原因句这一格，`normal` / `loading` 传了编译不过。 */
   productReason?: ProductReason
+  /** 能力/产品标题覆盖（§12）；只覆盖标题格，`normal` / `loading` 传了编译不过。 */
+  productTitle?: ProductCopy
+  /** 能力/产品动作文案覆盖（§12）；只覆盖 action 按钮可见文案，点击行为不变。 */
+  productActionLabel?: ProductCopy
 }
 
 /**
@@ -168,12 +172,29 @@ export type ProductReason = {
 }
 
 /**
+ * 能力/产品文案覆盖入口（§12）：形状沿用 `ProductReason`，标题与动作文案各用一格。
+ * 同一套规则：键必须带能力/产品前缀，缺键/空串/抛错一律回落平台句，节点用 `data-*-source` 标明。
+ */
+export type ProductCopy = ProductReason
+
+/**
  * 每个 `reasonCode` 单独一分支（§13）：它们不只是「哪些值合法」，还决定 `action` 与 `details`
  * 的归属。写成 `state + Exclude<code>` 的联合会把「这个码能不能带动作」这一层丢掉。
  */
 export type StateViewProps =
-  | (StateViewBase & { state: 'normal'; children: ReactNode; productReason?: never })
-  | (StateViewBase & { state: 'loading'; productReason?: never })
+  | (StateViewBase & {
+      state: 'normal'
+      children: ReactNode
+      productReason?: never
+      productTitle?: never
+      productActionLabel?: never
+    })
+  | (StateViewBase & {
+      state: 'loading'
+      productReason?: never
+      productTitle?: never
+      productActionLabel?: never
+    })
   | (StateViewBase & { state: 'empty'; reasonCode: 'never-created'; action?: StateViewAction })
   | (StateViewBase & { state: 'empty'; reasonCode: 'filtered-out'; action?: StateViewAction })
   | (StateViewBase & { state: 'empty'; reasonCode: 'no-target-bound'; action?: StateViewAction })
@@ -284,6 +305,22 @@ function rootClassName(state: StateViewState, className?: string): string {
   return ['state-view', `state-view--${state}`, className].filter(Boolean).join(' ')
 }
 
+type ResolvedCopy = { text: string; source: 'product' | 'platform' }
+
+/** 能力文案一格的解析：缺键/空串/抛错一律回落平台句，并留下走的是哪一路的标记。 */
+function resolveProductCopy(copy: ProductCopy | undefined, platformText: string): ResolvedCopy {
+  if (copy === undefined) return { text: platformText, source: 'platform' }
+  try {
+    const candidate = copy.resolve(copy.key, copy.params)
+    if (typeof candidate === 'string' && candidate.trim() !== '') {
+      return { text: candidate, source: 'product' }
+    }
+  } catch {
+    // 能力解析器抛错不该把整屏打成白屏：回落平台句，并让 data-*-source 说出这件事。
+  }
+  return { text: platformText, source: 'platform' }
+}
+
 /**
  * 一个组件装六态。所有可见文字都是键解析出来的；所有图标都来自上面那张表。
  * `normal` 只渲染 `children`，不套壳、不留标题/原因/动作的位置（不是空占位）。
@@ -314,19 +351,16 @@ export function StateView(props: StateViewProps): ReactElement {
   const platformReason = resolveText(keys.reason)
   // 产品句只在 productReason 存在时生效，且必须问得出一句非空的话；否则回落平台句。
   const productReason = 'productReason' in props ? props.productReason : undefined
-  let reasonText = platformReason
-  let reasonSource = 'platform'
-  if (productReason !== undefined) {
-    try {
-      const candidate = productReason.resolve(productReason.key, productReason.params)
-      if (typeof candidate === 'string' && candidate.trim() !== '') {
-        reasonText = candidate
-        reasonSource = 'product'
-      }
-    } catch {
-      // 产品解析器抛错不该把整屏打成白屏：回落平台句，并让 data-reason-source 说出这件事。
-    }
-  }
+  const reason = resolveProductCopy(productReason, platformReason)
+  const title = resolveProductCopy(
+    'productTitle' in props ? props.productTitle : undefined,
+    resolveText(keys.title)
+  )
+  const action = props.action
+  const actionLabel = resolveProductCopy(
+    'productActionLabel' in props ? props.productActionLabel : undefined,
+    action === undefined ? '' : resolveText(action.labelKey)
+  )
   // `details` 只挂在 error 上（判别联合已挡住别的态传它），收成局部量给 JSX 收窄。
   const details = state === 'error' ? props.details : undefined
   // 空正文等于没有详情：不渲染那个折叠区，而不是渲染一个空框。
@@ -349,9 +383,11 @@ export function StateView(props: StateViewProps): ReactElement {
       <span
         className="state-view__live"
         {...(state === 'error' ? { role: 'status', 'aria-live': 'polite' } : {})}>
-        <strong className="state-view__title">{resolveText(keys.title)}</strong>
-        <span className="state-view__reason" data-reason-source={reasonSource}>
-          {reasonText}
+        <strong className="state-view__title" data-title-source={title.source}>
+          {title.text}
+        </strong>
+        <span className="state-view__reason" data-reason-source={reason.source}>
+          {reason.text}
         </span>
       </span>
       {hasDetails ? (
@@ -362,9 +398,13 @@ export function StateView(props: StateViewProps): ReactElement {
             : <pre className="state-view__details-text">{detailsBody}</pre>}
         </details>
       ) : null}
-      {props.action === undefined ? null : (
-        <button type="button" className="state-view__action" onClick={props.action.onSelect}>
-          {resolveText(props.action.labelKey)}
+      {action === undefined ? null : (
+        <button
+          type="button"
+          className="state-view__action"
+          data-action-source={actionLabel.source}
+          onClick={action.onSelect}>
+          {actionLabel.text}
         </button>
       )}
     </div>

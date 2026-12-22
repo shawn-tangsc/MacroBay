@@ -5,6 +5,7 @@ export type {
   EmptyReasonCode,
   ErrorReasonCode,
   PermissionReasonCode,
+  ProductCopy,
   ProductReason,
   StateViewAction,
   StateViewProps,
