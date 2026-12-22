@@ -56,8 +56,12 @@ export function OxWorkbenchClock(props: Readonly<{ text: OxWorkbenchText['clock'
   }, [])
   const pceAngle = 8
   const rateAngle = 180
+  const cpiAngle = 90
+  const payrollsAngle = 270
   const pcePos = ringPoint(pceAngle, NAME_R)
   const ratePos = ringPoint(rateAngle, NAME_R)
+  const cpiPos = ringPoint(cpiAngle, NAME_R)
+  const payrollsPos = ringPoint(payrollsAngle, NAME_R)
   const ticks = []
   for (let a = 0; a < 360; a += 15) {
     if (a === 240) continue
@@ -89,6 +93,8 @@ export function OxWorkbenchClock(props: Readonly<{ text: OxWorkbenchText['clock'
               {ticks}
               <path className="mi-clock__arrow is-pce" d={arrowPath(pceAngle)} />
               <path className="mi-clock__arrow is-rate" d={arrowPath(rateAngle)} />
+              <path className="mi-clock__arrow is-cpi" d={arrowPath(cpiAngle)} />
+              <path className="mi-clock__arrow is-payrolls" d={arrowPath(payrollsAngle)} />
             </svg>
             <div className="mi-clock__core">
               <span className="mi-clock__row1">
@@ -104,6 +110,12 @@ export function OxWorkbenchClock(props: Readonly<{ text: OxWorkbenchText['clock'
             </div>
             <div className="mi-clock__category" data-category="rate" style={{ left: ratePos.x + 'px', top: ratePos.y + 'px' }}>
               <span className="mi-clock__category-name">{text.catRate}</span>
+            </div>
+            <div className="mi-clock__category" data-category="cpi" style={{ left: cpiPos.x + 'px', top: cpiPos.y + 'px' }}>
+              <span className="mi-clock__category-name">{text.cpi}</span>
+            </div>
+            <div className="mi-clock__category" data-category="payrolls" style={{ left: payrollsPos.x + 'px', top: payrollsPos.y + 'px' }}>
+              <span className="mi-clock__category-name">{text.payrolls}</span>
             </div>
           </div>
         </div>

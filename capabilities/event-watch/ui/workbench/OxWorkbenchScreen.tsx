@@ -102,7 +102,6 @@ export function OxWorkbenchScreen(): ReactElement {
             </div>
           </div>
           <div className="top-right">
-            <div className="toggle" title={t.top.toggle}><span className="sw"><i /></span>{t.top.toggle}</div>
             <div className="last-act">{t.top.lastAction} <b>{t.top.lastTime}</b></div>
           </div>
         </header>

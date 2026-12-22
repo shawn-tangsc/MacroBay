@@ -8,7 +8,7 @@ export type OxQueueRow = Readonly<{
   dayLabel: string
   region: string
   name: string
-  priority: 'p1' | 'p2' | 'phi'
+  priority: 'p1' | 'p2' | 'phi' | null
   status: 'wait' | 'done'
   note: string
   link: boolean
@@ -17,8 +17,9 @@ export type OxQueueRow = Readonly<{
 function priorityOf(event: OxWorkbenchEvent): OxQueueRow['priority'] {
   if (event.tier === 1) return 'p1'
   if (event.tier === 2) return 'p2'
-  if (event.importance === 'high') return 'phi'
-  return 'p2'
+  // 未分级（没进分级表 / 没有码）不是二级；来源重要性高才标「高」，其余不挂标签
+  if (event.tier === undefined && event.importance === 'high') return 'phi'
+  return null
 }
 
 function fill(template: string, params: Readonly<Record<string, string | number>>): string {
@@ -43,6 +44,8 @@ export function queueRowsOf(
   const today = calendarDisplayDate(nowIso, timeZone)
   const endMs = nowMs + 24 * 60 * 60 * 1_000
   return events
+    // 只显示重要的发布：一二级指标 + 高重要性事件；没分级/低重要性/三级不混进队列
+    .filter((event) => event.tier === 1 || event.tier === 2 || event.importance === 'high')
     .filter((event): event is OxWorkbenchEvent & { scheduledAt: string } => {
       if (event.scheduledAt === undefined) return false
       const at = Date.parse(event.scheduledAt)

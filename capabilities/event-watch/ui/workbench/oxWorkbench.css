@@ -186,9 +186,9 @@
 .ox-workbench .cal-cell li.struct::before{background:#7eb6ff}
 .ox-workbench .cal-cell li.exp::before{background:#7eb6ff}
 .ox-workbench .cal-cell li.hol::before{background:#ff6b7a}
-.ox-workbench .tabs{display:flex;gap:14px;padding:8px 14px 4px;flex:0 0 auto}
-.ox-workbench .tabs button{font-size:12px;color:var(--muted);padding:2px 0;border-bottom:2px solid transparent}
-.ox-workbench .tabs button.on{color:var(--text);font-weight:650;border-bottom-color:var(--lime)}
+
+
+
 .ox-workbench .ev-body,.ox-workbench .log-body{padding:6px 12px 10px;display:flex;flex-direction:column;gap:6px;flex:1 1 auto;min-height:0}
 .ox-workbench .ev-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid rgba(140,160,255,.12);background:rgba(12,10,26,.5);flex:1 1 0;min-height:0}
 .ox-workbench .ev-row .k{font-size:11px;color:#c9cdea;padding:2px 8px;border-radius:6px;border:1px solid rgba(140,160,255,.22);flex:0 0 auto}
@@ -585,3 +585,5 @@
 .ox-workbench .ev-detail .evd-row{width:100%;min-height:36px;text-align:left;color:inherit}
 /* 两列都去掉旧版按序号跨行的摆位 */
 .ox-workbench .ev-detail > .evd-a, .ox-workbench .ev-detail > .evd-b{grid-column:auto;grid-row:auto}
+
+.ox-workbench .q-row .pri.pri-empty{border-color:transparent;background:transparent}

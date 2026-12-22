@@ -114,3 +114,5 @@
 @media (prefers-reduced-motion: reduce){
   .ox-workbench .mi-clock__orbit{animation:none !important;transform:rotate(180deg)}
 }
+
+.ox-workbench .mi-clock{border-color:transparent !important;border-radius:0 !important}

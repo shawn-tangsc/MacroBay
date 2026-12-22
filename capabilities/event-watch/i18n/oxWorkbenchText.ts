@@ -50,7 +50,8 @@ export const oxWorkbenchText = {
     calendar: {
       titleTemplate: '{year} 年 {month} 月 · 发布日历',
       legend: ['已发布', '待发布', '今天', '节假日', '一级指标', '市场结构日', '重要到期'],
-      nav: ['‹', '›', '回到本月', '刷新', '配置日历', '未来 24 小时发到手机'],
+      nav: ['‹', '›', '回到本月', '刷新', '未来 24 小时发到手机'],
+      pushBusy: '发送中…', pushSent: '已发到手机', pushEmpty: '未来 24 小时没有可发的发布', pushFailed: '发送失败',
       regionLabel: '区域', regionAll: '全部',
       regions: ['美国 22', '欧元区 5', '英国 4', '日本 3', '加拿大 4', '澳大利亚 2'],
       dows: ['一', '二', '三', '四', '五', '六', '日'],
@@ -58,6 +59,7 @@ export const oxWorkbenchText = {
     },
     events: {
       titleTemplate: '{day} · 当日事件清单',
+      tabsAria: '事件来源',
       tabs: { standard: '标准表（{count}）', unmapped: '未入标准表（{count}）' },
       groupTier1: '一级指标 · {count} 条', groupTier2: '二级指标 · {count} 条', groupHigh: '高重要性事件 · {count} 条',
       groupRest: '其余 {count} 条',
@@ -123,7 +125,8 @@ export const oxWorkbenchText = {
     calendar: {
       titleTemplate: '{monthName} {year} · Release calendar',
       legend: ['Released', 'Scheduled', 'Today', 'Holiday', 'Tier 1', 'Structure day', 'Key expiry'],
-      nav: ['‹', '›', 'This month', 'Refresh', 'Configure', 'Next 24h to phone'],
+      nav: ['‹', '›', 'This month', 'Refresh', 'Next 24h to phone'],
+      pushBusy: 'Sending…', pushSent: 'Sent to phone', pushEmpty: 'Nothing to send in the next 24h', pushFailed: 'Send failed',
       regionLabel: 'Region', regionAll: 'All',
       regions: ['US 22', 'Euro area 5', 'UK 4', 'Japan 3', 'Canada 4', 'Australia 2'],
       dows: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
@@ -131,6 +134,7 @@ export const oxWorkbenchText = {
     },
     events: {
       titleTemplate: '{day} · Day event list',
+      tabsAria: 'Event source',
       tabs: { standard: 'Standard ({count})', unmapped: 'Not in standard ({count})' },
       groupTier1: 'Tier 1 · {count}', groupTier2: 'Tier 2 · {count}', groupHigh: 'High importance · {count}',
       groupRest: 'Other {count}',

@@ -35,6 +35,7 @@ describe('丑牛 · 事件工作台：形状与口径', () => {
     expect(source).toContain('onSelectDay')
     expect(readFileSync(join(DIR, 'oxWorkbenchModel.ts'), 'utf8')).toContain("key: 'tier1'")
     expect(readFileSync(join(DIR, 'useOxWorkbenchLive.ts'), 'utf8')).toContain('macroEconomicCalendarClient.queryMonth')
+    expect(readFileSync(join(DIR, 'oxWorkbenchModel.ts'), 'utf8')).toContain("event.tier === 1 || event.tier === 2 || event.importance === 'high'")
   })
 
   it('主页动效与巳蛇/申猴一致：粒子网、beam、圈速、减少动效与停动都在', () => {

@@ -1,5 +1,9 @@
 import { useState, type ReactElement } from 'react'
 
+import { Tabs } from '@platform/ui/components/tabs'
+
+import { macroEconomicCalendarClient } from '../read/macroEconomicCalendarClient'
+
 import { useOxWorkbenchText } from './oxWorkbenchTextRuntime'
 import { calendarItemVisible, dayGroupsOf, dayTitleOf, eventsOfDay, monthCells, monthTitleOf } from './oxWorkbenchModel'
 import type { OxQueueRow } from './oxWorkbenchModel'
@@ -23,7 +27,7 @@ export function OxWorkbenchQueuePanel(props: Readonly<{ rows: readonly OxQueueRo
             <div className="t">{r.dayLabel ? <small>{r.dayLabel}</small> : null}{r.time}</div>
             <div className="reg">{r.region}</div>
             <div className="nm" title={r.name}>{r.name}</div>
-            <div className={`pri ${r.priority}`}>{q.priority[r.priority]}</div>
+            <div className={`pri${r.priority === null ? ' pri-empty' : ' ' + r.priority}`}>{r.priority === null ? '' : q.priority[r.priority]}</div>
             <div className={`st ${r.status}`}>{q.status[r.status]}</div>
             <div className="note" title={r.note}>{r.note}</div>
             {r.link ? <button className="link" type="button" onClick={props.onOpen}>{q.link}</button> : null}
@@ -55,6 +59,15 @@ export function OxWorkbenchCalendarPanel(props: Readonly<{
   const t = useOxWorkbenchText()
   const c = t.calendar
   const legendTones = ['pub', 'pend', 'tod', 'hol', 'p1', 'struct', 'exp'] as const
+  const [pushState, setPushState] = useState<'idle' | 'busy' | 'sent' | 'empty' | 'failed'>('idle')
+  const pushUpcoming = (): void => {
+    if (pushState === 'busy') return
+    setPushState('busy')
+    void macroEconomicCalendarClient.pushUpcomingToPhone().then((result) => {
+      setPushState(result.state === 'sent' ? 'sent' : result.state === 'empty' ? 'empty' : 'failed')
+    }).catch(() => { setPushState('failed') })
+  }
+  const pushLabel = pushState === 'busy' ? c.pushBusy : pushState === 'sent' ? c.pushSent : pushState === 'empty' ? c.pushEmpty : pushState === 'failed' ? c.pushFailed : c.nav[4]
   const cells = monthCells(props.month)
   const visible = props.events.filter(calendarItemVisible)
   return (
@@ -71,8 +84,7 @@ export function OxWorkbenchCalendarPanel(props: Readonly<{
           <button type="button" className="sq" onClick={props.onNext} aria-label={c.nav[1]}>{c.nav[1]}</button>
           <button type="button" className="btn" onClick={props.onThisMonth}>{c.nav[2]}</button>
           <button type="button" className="btn" onClick={props.onRefresh}>{c.nav[3]}</button>
-          <button type="button" className="btn">{c.nav[4]}</button>
-          <button type="button" className="btn hi">{c.nav[5]}</button>
+          <button type="button" className="btn hi" onClick={pushUpcoming} disabled={pushState === 'busy'}>{pushLabel}</button>
         </div>
       </div>
       <div className="cal-regions">
@@ -125,71 +137,84 @@ export function OxWorkbenchEventsPanel(props: Readonly<{
   const unmappedDay = props.unmapped.filter((item) => item.day === props.day)
   const groups = dayGroupsOf(props.events, props.day, props.timeZone, t)
   const fill = (template: string, n: number): string => template.replace('{count}', String(n))
+  const resolveTabText = (key: string): string => {
+    if (key === 'oxWorkbench.events.tabStandard') return e.tabs.standard
+    if (key === 'oxWorkbench.events.tabUnmapped') return e.tabs.unmapped
+    if (key === 'oxWorkbench.events.tabsAria') return e.tabsAria
+    return key
+  }
+  const standardPanel = (
+    <div className="ev-detail">
+      {props.state === 'loading' && count === 0 ? <div className="evd-col evd-col-only"><div className="ox-wb-empty">{e.loading}</div></div> : null}
+      {props.state === 'error' && count === 0 ? <div className="evd-col evd-col-only"><div className="ox-wb-empty">{e.unreadable}</div></div> : null}
+      {props.state === 'ready' && count === 0 ? <div className="evd-col evd-col-only"><div className="ox-wb-empty">{e.empty}</div></div> : null}
+      {count > 0 ? (
+        <>
+          <div className="evd-col evd-col-a">
+            {groups.filter((group) => group.key === 'tier1' || group.key === 'tier2').map((group) => (
+              <div className="evd-group" key={group.key}>
+                <div className="evd-h">{group.title}</div>
+                {group.rows.map((row) => (
+                  <button className="evd-row" type="button" key={row.key} onClick={(event) => props.onOpen(event.currentTarget)}>
+                    <span className="t">{row.time}</span>
+                    <span className="c">{row.region}</span>
+                    <span className="n"><i className={`dot ${row.status === 'released' ? 'g' : 'o'}`} /><b>{row.name}</b></span>
+                    <span className="k">{row.kind}</span>
+                    <span className="s">{row.status === 'released' ? e.statusReleased : e.statusScheduled}</span>
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+          <div className="evd-col evd-col-b">
+            {groups.filter((group) => group.key === 'high' || group.key === 'rest').map((group) => (
+              <div className="evd-group" key={group.key}>
+                <div className="evd-h">{group.title}</div>
+                {group.rows.map((row) => (
+                  <button className="evd-row" type="button" key={row.key} onClick={(event) => props.onOpen(event.currentTarget)}>
+                    <span className="t">{row.time}</span>
+                    <span className="c">{row.region}</span>
+                    <span className="n"><i className={`dot ${row.status === 'released' ? 'g' : 'o'}`} /><b>{row.name}</b></span>
+                    <span className="k">{row.kind}</span>
+                    <span className="s">{row.status === 'released' ? e.statusReleased : e.statusScheduled}</span>
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+        </>
+      ) : null}
+    </div>
+  )
+  const unmappedPanel = (
+    <div className="ev-detail">
+      <div className="evd-col evd-col-only">
+        {unmappedDay.length === 0 ? <div className="ox-wb-empty">{e.empty}</div> : unmappedDay.map((row) => (
+          <button className="evd-row" type="button" key={row.key} onClick={(event) => props.onOpen(event.currentTarget)}>
+            <span className="t">{row.time ?? e.timeUnknown}</span>
+            <span className="c">{row.countryName ?? t.queue.unknownRegion}</span>
+            <span className="n"><i className="dot o" /><b>{row.title}</b></span>
+            <span className="k">{row.kind === 'financial-event' ? e.kind.financial : row.kind === 'central-bank-activity' ? e.kind.centralBank : row.kind === 'economic-indicator' ? e.kind.economic : row.kind}</span>
+            <span className="s" />
+          </button>
+        ))}
+      </div>
+    </div>
+  )
   return (
     <section className="panel ev-panel" id="evPanel">
       <div className="panel-h"><h2>{dayTitleOf(props.day, e.titleTemplate)}</h2></div>
-      <div className="tabs">
-        <button type="button" className={tab === 'standard' ? 'on' : ''} onClick={() => setTab('standard')}>{fill(e.tabs.standard, count)}</button>
-        <button type="button" className={tab === 'unmapped' ? 'on' : ''} onClick={() => setTab('unmapped')}>{fill(e.tabs.unmapped, unmappedDay.length)}</button>
-      </div>
-      <div className="ev-detail">
-        {tab === 'unmapped' ? (unmappedDay.length === 0
-          ? <div className="evd-col evd-col-only"><div className="ox-wb-empty">{e.empty}</div></div>
-          : <div className="evd-col evd-col-only">
-            {unmappedDay.map((row) => (
-              <button className="evd-row" type="button" key={row.key} onClick={(event) => props.onOpen(event.currentTarget)}>
-                <span className="t">{row.time ?? e.timeUnknown}</span>
-                <span className="c">{row.countryName ?? t.queue.unknownRegion}</span>
-                <span className="n"><i className="dot o" /><b>{row.title}</b></span>
-                <span className="k">{row.kind === 'financial-event' ? e.kind.financial : row.kind === 'central-bank-activity' ? e.kind.centralBank : row.kind === 'economic-indicator' ? e.kind.economic : row.kind}</span>
-                <span className="s" />
-              </button>
-            ))}
-          </div>) : null}
-        {tab === 'standard' ? (
-          <>
-            {props.state === 'loading' && count === 0 ? <div className="evd-col evd-col-only"><div className="ox-wb-empty">{e.loading}</div></div> : null}
-            {props.state === 'error' && count === 0 ? <div className="evd-col evd-col-only"><div className="ox-wb-empty">{e.unreadable}</div></div> : null}
-            {props.state === 'ready' && count === 0 ? <div className="evd-col evd-col-only"><div className="ox-wb-empty">{e.empty}</div></div> : null}
-            {count > 0 ? (
-              <>
-                <div className="evd-col evd-col-a">
-                  {groups.filter((group) => group.key === 'tier1' || group.key === 'tier2').map((group) => (
-                    <div className="evd-group" key={group.key}>
-                      <div className="evd-h">{group.title}</div>
-                      {group.rows.map((row) => (
-                        <button className="evd-row" type="button" key={row.key} onClick={(event) => props.onOpen(event.currentTarget)}>
-                          <span className="t">{row.time}</span>
-                          <span className="c">{row.region}</span>
-                          <span className="n"><i className={`dot ${row.status === 'released' ? 'g' : 'o'}`} /><b>{row.name}</b></span>
-                          <span className="k">{row.kind}</span>
-                          <span className="s">{row.status === 'released' ? e.statusReleased : e.statusScheduled}</span>
-                        </button>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-                <div className="evd-col evd-col-b">
-                  {groups.filter((group) => group.key === 'high' || group.key === 'rest').map((group) => (
-                    <div className="evd-group" key={group.key}>
-                      <div className="evd-h">{group.title}</div>
-                      {group.rows.map((row) => (
-                        <button className="evd-row" type="button" key={row.key} onClick={(event) => props.onOpen(event.currentTarget)}>
-                          <span className="t">{row.time}</span>
-                          <span className="c">{row.region}</span>
-                          <span className="n"><i className={`dot ${row.status === 'released' ? 'g' : 'o'}`} /><b>{row.name}</b></span>
-                          <span className="k">{row.kind}</span>
-                          <span className="s">{row.status === 'released' ? e.statusReleased : e.statusScheduled}</span>
-                        </button>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              </>
-            ) : null}
-          </>
-        ) : null}
-      </div>
+      <Tabs
+        items={[
+          { value: 'standard', labelKey: 'oxWorkbench.events.tabStandard', labelParams: { count: String(count) } },
+          { value: 'unmapped', labelKey: 'oxWorkbench.events.tabUnmapped', labelParams: { count: String(unmappedDay.length) } }
+        ]}
+        value={tab}
+        onChange={(value) => setTab(value === 'unmapped' ? 'unmapped' : 'standard')}
+        ariaLabelKey="oxWorkbench.events.tabsAria"
+        resolveText={resolveTabText}
+        panels={{ standard: standardPanel, unmapped: unmappedPanel }}
+      />
     </section>
   )
 }
