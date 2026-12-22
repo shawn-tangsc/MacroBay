@@ -37,7 +37,7 @@ const OLD_POSITIONING = [
 ] as const
 
 const DECLARATION_FIELDS_NOT_IN_B0 = [
-  'cards', 'surfaces', 'jobs', 'entrypoints', 'internalTools', 'texts', 'settings', 'sources'
+  'cards', 'surfaces', 'jobs', 'entrypoints', 'internalTools', 'sources'
 ] as const
 
 function productionSourceFiles(dir: string, out: string[] = []): readonly string[] {
@@ -52,10 +52,10 @@ function productionSourceFiles(dir: string, out: string[] = []): readonly string
 }
 
 describe('午马 v2 身份与声明（B0）', () => {
-  it('manifest 升到 v2，名称/summary 按新定位重写，旧定位 0 残留', () => {
+  it('manifest 升到 v3（B0 v2 + B1 settings/texts/runtime/ipc），名称/summary 按新定位重写，旧定位 0 残留', () => {
     const manifest = retrospectCapabilityManifest
     expect(manifest.id).toBe('retrospect')
-    expect(manifest.version).toBe(2)
+    expect(manifest.version).toBe(3)
     expect(manifest.name).toEqual({ 'zh-CN': '持仓复盘台', 'en-US': 'Position review desk' })
     const summary = JSON.stringify(manifest.summary)
     expect(summary).toContain('币安')
@@ -95,11 +95,17 @@ describe('午马 v2 身份与声明（B0）', () => {
     expect(agent.roleTitle).toEqual({ 'zh-CN': '持仓复盘', 'en-US': 'Position review' })
   })
 
-  it('B0 不提前声明 cards/surfaces/jobs/entrypoints/internalTools/texts/settings/sources', () => {
+  it('B1 声明 settings/texts/runtime/ipc；仍不提前声明 cards/surfaces/jobs/entrypoints/internalTools/sources', () => {
     const declared = new Set(Object.keys(retrospectCapabilityManifest))
     for (const field of DECLARATION_FIELDS_NOT_IN_B0) {
-      expect(declared.has(field), `B0 不该声明 ${field}`).toBe(false)
+      expect(declared.has(field), `B1 不该声明 ${field}`).toBe(false)
     }
+    expect(retrospectCapabilityManifest.settings).toEqual([{
+      id: 'exchange-connections',
+      title: { 'zh-CN': '交易所账户与同步', 'en-US': 'Exchange accounts and sync' },
+      component: './settings/ExchangeConnectionPanel.tsx'
+    }])
+    expect(retrospectCapabilityManifest.ipc.length).toBeGreaterThan(0)
   })
 })
 

@@ -1,0 +1,147 @@
+/**
+ * 午马能力运行时装配（B1）：构造连接服务并把 B1 方法按 manifest `ipc` 声明注册到平台 IPC。
+ *
+ * - 数据根由平台装配注入（`<userData>/capabilities/retrospect/` 由产品 bootstrap 传入），能力不找 userData；
+ * - 出网只用平台注入的 `ports.platformFetch`；密钥只用平台 `ports.secretVault`；
+ * - 能力包不写产品 id；产品路由由 `productServiceRoutes` 从能力入口取常量展开。
+ */
+import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
+
+import type { RetrospectCommandErrorCode } from '../contracts/connectionState'
+import {
+  RETROSPECT_CONFIG_METHODS,
+  RETROSPECT_READ_METHODS
+} from '../contracts/methods'
+import type { SyncPolicy } from '../contracts/states'
+import { createRetrospectService, type RetrospectService } from '../application/connectionService'
+
+function recordOf(payload: unknown): Record<string, unknown> | undefined {
+  return typeof payload === 'object' && payload !== null && !Array.isArray(payload)
+    ? payload as Record<string, unknown>
+    : undefined
+}
+
+function stringOf(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? value : undefined
+}
+
+function stringRecordOf(value: unknown): Record<string, string> | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
+  const result: Record<string, string> = {}
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof item !== 'string') return undefined
+    result[key] = item
+  }
+  return result
+}
+
+function badInput(): Readonly<{ ok: false; errorCode: RetrospectCommandErrorCode }> {
+  return Object.freeze({ ok: false, errorCode: 'unknown' as const })
+}
+
+function syncPolicyOf(value: unknown): SyncPolicy | null | 'invalid' {
+  if (value === null || value === undefined) return null
+  if (value === 'manual' || value === 'balanced' || value === 'realtime') return value
+  return 'invalid'
+}
+
+function invoke(input: Readonly<{
+  ports: CapabilityRuntimePorts
+  service: RetrospectService
+}>): void {
+  const { ports, service } = input
+  const register = (method: string, handler: (payload: unknown) => unknown): void => {
+    ports.ipc.register(ports.productId, method, handler)
+  }
+  register(RETROSPECT_READ_METHODS.getState, () => service.getState())
+  register(RETROSPECT_READ_METHODS.getExchangeCatalog, () => service.getExchangeCatalog())
+  register(RETROSPECT_CONFIG_METHODS.saveConnection, async (payload) => {
+    const record = recordOf(payload)
+    const exchangeId = stringOf(record?.exchangeId)
+    if (record === undefined || exchangeId === undefined) return badInput()
+    const displayName = record.displayName === undefined ? undefined : stringOf(record.displayName)
+    return service.saveConnection({ exchangeId, ...(displayName === undefined ? {} : { displayName }) })
+  })
+  register(RETROSPECT_CONFIG_METHODS.setCredentials, async (payload) => {
+    const record = recordOf(payload)
+    const connectionId = stringOf(record?.connectionId)
+    const fields = stringRecordOf(record?.fields)
+    if (record === undefined || connectionId === undefined || fields === undefined) return badInput()
+    return service.setCredentials({ connectionId, fields })
+  })
+  register(RETROSPECT_CONFIG_METHODS.revealCredential, async (payload) => {
+    const record = recordOf(payload)
+    const connectionId = stringOf(record?.connectionId)
+    const fieldId = stringOf(record?.fieldId)
+    if (record === undefined || connectionId === undefined || fieldId === undefined) return badInput()
+    return service.revealCredential({ connectionId, fieldId })
+  })
+  register(RETROSPECT_CONFIG_METHODS.testConnection, async (payload) => {
+    const record = recordOf(payload)
+    if (record === undefined) return badInput()
+    const connectionId = stringOf(record.connectionId)
+    const exchangeId = stringOf(record.exchangeId)
+    const fields = record.fields === undefined ? undefined : stringRecordOf(record.fields)
+    if (record.fields !== undefined && fields === undefined) return badInput()
+    if (connectionId === undefined && exchangeId === undefined) return badInput()
+    return service.testConnection({
+      ...(connectionId === undefined ? {} : { connectionId }),
+      ...(exchangeId === undefined ? {} : { exchangeId }),
+      ...(fields === undefined ? {} : { fields })
+    })
+  })
+  register(RETROSPECT_CONFIG_METHODS.setConnectionEnabled, async (payload) => {
+    const record = recordOf(payload)
+    const connectionId = stringOf(record?.connectionId)
+    if (record === undefined || connectionId === undefined || typeof record.enabled !== 'boolean') return badInput()
+    return service.setConnectionEnabled({ connectionId, enabled: record.enabled })
+  })
+  register(RETROSPECT_CONFIG_METHODS.setSyncPolicy, async (payload) => {
+    const record = recordOf(payload)
+    if (record === undefined) return badInput()
+    const connectionId = record.connectionId === undefined ? undefined : stringOf(record.connectionId)
+    if (record.connectionId !== undefined && connectionId === undefined) return badInput()
+    const policy = syncPolicyOf(record.policy)
+    if (policy === 'invalid') return { ok: false, errorCode: 'invalid-sync-policy' as const }
+    return service.setSyncPolicy({
+      ...(connectionId === undefined ? {} : { connectionId }),
+      policy
+    })
+  })
+  register(RETROSPECT_CONFIG_METHODS.setTradeSyncEnabled, async (payload) => {
+    const record = recordOf(payload)
+    const connectionId = stringOf(record?.connectionId)
+    if (record === undefined || connectionId === undefined || typeof record.enabled !== 'boolean') return badInput()
+    return service.setTradeSyncEnabled({ connectionId, enabled: record.enabled })
+  })
+  register(RETROSPECT_CONFIG_METHODS.refreshSnapshot, async (payload) => {
+    const record = recordOf(payload)
+    const connectionId = stringOf(record?.connectionId)
+    if (record === undefined || connectionId === undefined) return badInput()
+    return service.refreshSnapshot({ connectionId })
+  })
+  register(RETROSPECT_CONFIG_METHODS.resyncTrades, async (payload) => {
+    const record = recordOf(payload)
+    const connectionId = stringOf(record?.connectionId)
+    if (record === undefined || connectionId === undefined) return badInput()
+    return service.resyncTrades({ connectionId })
+  })
+  register(RETROSPECT_CONFIG_METHODS.clearCredentials, async (payload) => {
+    const record = recordOf(payload)
+    const connectionId = stringOf(record?.connectionId)
+    if (record === undefined || connectionId === undefined) return badInput()
+    return service.clearCredentials({ connectionId })
+  })
+}
+
+export function configureRetrospectRuntime(ports: CapabilityRuntimePorts | undefined): void {
+  if (ports === undefined) return
+  const service = createRetrospectService({
+    dataDir: ports.dataDir,
+    ...(ports.secretVault === undefined ? {} : { secretVault: ports.secretVault }),
+    fetch: ports.platformFetch,
+    now: ports.now,
+    ...(ports.log === undefined ? {} : { log: ports.log })
+  })
+  invoke({ ports, service })
+}

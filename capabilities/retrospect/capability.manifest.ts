@@ -14,6 +14,7 @@
 import {
   RETROSPECT_HORSE_AGENT_ID, retrospectAgentDeclarations, type RetrospectAgentDeclaration
 } from './agents/roles'
+import { RETROSPECT_B1_METHODS } from './contracts/methods'
 
 export { RETROSPECT_HORSE_AGENT_ID, retrospectAgentDeclarations, type RetrospectAgentDeclaration }
 
@@ -24,11 +25,19 @@ export type RetrospectCapabilityManifest = Readonly<{
   summary: Readonly<{ 'zh-CN': string; 'en-US': string }>
   dependsOn: readonly string[]
   agents: readonly RetrospectAgentDeclaration[]
+  settings: readonly Readonly<{
+    id: string
+    title: Readonly<{ 'zh-CN': string; 'en-US': string }>
+    component: string
+  }>[]
+  texts: Readonly<{ module: string }>
+  runtime: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
+  ipc: readonly Readonly<{ id: string; channel: string }>[]
 }>
 
 export const retrospectCapabilityManifest: RetrospectCapabilityManifest = Object.freeze({
   id: 'retrospect',
-  version: 2,
+  version: 3,
   name: Object.freeze({ 'zh-CN': '持仓复盘台', 'en-US': 'Position review desk' }),
   summary: Object.freeze({
     'zh-CN': '只读接入读者自己的交易所账户（币安、OKX），查看当前持仓与敞口、进行中与已平仓交易，并对单笔已平仓交易做复盘；不交易。',
@@ -36,7 +45,20 @@ export const retrospectCapabilityManifest: RetrospectCapabilityManifest = Object
   }),
   /** v1 不接情报/行情，不与其它能力包有 import。 */
   dependsOn: Object.freeze([]),
-  agents: retrospectAgentDeclarations
+  agents: retrospectAgentDeclarations,
+  /** B1：配置面挂 settings-hub「模块设置 → 持仓复盘台」，不写 sources。 */
+  settings: Object.freeze([
+    Object.freeze({
+      id: 'exchange-connections',
+      title: Object.freeze({ 'zh-CN': '交易所账户与同步', 'en-US': 'Exchange accounts and sync' }),
+      component: './settings/ExchangeConnectionPanel.tsx'
+    })
+  ]),
+  texts: Object.freeze({ module: './i18n/index.ts' }),
+  runtime: Object.freeze({
+    configure: Object.freeze({ module: './entry/configureRetrospectRuntime.ts', export: 'configureRetrospectRuntime' })
+  }),
+  ipc: Object.freeze(RETROSPECT_B1_METHODS.map((method) => Object.freeze({ id: method, channel: method })))
 })
 
 export { retrospectAgentRoles } from './agents/roles'

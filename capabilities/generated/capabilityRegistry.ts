@@ -1216,7 +1216,7 @@ export const capabilityRegistry = [
     id: "retrospect",
     declaration: {
       "id": "retrospect",
-      "version": 2,
+      "version": 3,
       "name": {
         "zh-CN": "持仓复盘台",
         "en-US": "Position review desk"
@@ -1226,6 +1226,16 @@ export const capabilityRegistry = [
         "en-US": "Read-only access to the reader's own exchange accounts (Binance, OKX): current positions and exposure, open and closed trades, and a review of a single closed trade; never trades."
       },
       "dependsOn": [],
+      "settings": [
+        {
+          "id": "exchange-connections",
+          "title": {
+            "zh-CN": "交易所账户与同步",
+            "en-US": "Exchange accounts and sync"
+          },
+          "component": "./settings/ExchangeConnectionPanel.tsx"
+        }
+      ],
       "agents": [
         {
           "id": "zodiac-horse",
@@ -1246,7 +1256,10 @@ export const capabilityRegistry = [
           "tools": [],
           "description": "只读接入读者自己的币安、OKX 账户，看当前持仓与敞口、已平仓交易，并对单笔已平仓交易做复盘；不交易。"
         }
-      ]
+      ],
+      "texts": {
+        "module": "./i18n/index.ts"
+      }
     }
   },
   {
