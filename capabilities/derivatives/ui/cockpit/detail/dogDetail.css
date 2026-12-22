@@ -843,3 +843,6 @@
   flex:1 1 auto;
   min-height:0;
 }
+
+/* 常驻循环动效（9 处 infinite）在减少动效偏好下停动。 */
+@media (prefers-reduced-motion: reduce){ .zd-root, .zd-root *{ animation: none !important; transition: none !important } }
