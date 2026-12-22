@@ -8,19 +8,25 @@ import { describe, expect, it } from 'vitest'
  * standard at all.
  */
 const repoRoot = resolve(import.meta.dirname, '../../../..')
-const sourceRoots = ['apps/desktop-shell/src/renderer/src', 'products', 'platform']
+const sourceRoots = ['apps/desktop-shell/src/renderer/src', 'products', 'platform', 'capabilities/we-media']
 const standardCss = 'platform/ui/components/loading/loadingState.css'
 
 /**
  * 设计稿动画的**具名例外**（不是放行名单）：用户 2026-12-17 确认的首页静态视觉稿把星座脉冲
  * （`mbh-pulse`）与在线点闪烁（`mbh-blink`）画进了设计，要求「1:1 照设计、零发挥」；
  * 它们不是加载提示，也不是可删的装饰。例外必须写理由，且样式表必须带 `prefers-reduced-motion`
- * 停动降级——缺了降级就不算合法例外。
+ * 停动降级——缺了降级就不算合法例外。两条动效守卫（常驻 infinite、常驻 rotate(360deg)）都认这份
+ * 例外表：设计定稿的常驻装饰同样不是加载提示，降级条件相同。
  */
 const DESIGNED_MOTION_EXCEPTIONS: ReadonlyArray<{ path: string; reason: string }> = [
   {
     path: 'apps/desktop-shell/src/renderer/src/shell/home/home.css',
     reason: '首页静态视觉稿的星座脉冲/在线点闪烁（2026-12-17 用户确认，1:1 照设计），带 prefers-reduced-motion 停动'
+  },
+  {
+    path: 'capabilities/we-media/ui/newsroom/newsroom.css',
+    reason:
+      '巳蛇·新闻编辑部 22:48 设计稿的常驻装饰动效 1:1（轨道/光晕/状态点脉冲，用户 2026-12-22 定样式与动画不改设计），带 prefers-reduced-motion 停动'
   }
 ]
 function walk(root: string, extensions: readonly string[]): string[] {
@@ -92,6 +98,7 @@ describe('the loading standard', () => {
         return /rotate\(\s*360deg\s*\)/.test(css) && /\binfinite\b/.test(css)
       })
       .map(relative)
+      .filter((path) => !DESIGNED_MOTION_EXCEPTIONS.some((exception) => exception.path === path))
 
     expect(rotating.sort()).toEqual([standardCss])
   })
