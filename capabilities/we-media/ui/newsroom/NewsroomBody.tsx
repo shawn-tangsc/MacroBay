@@ -35,6 +35,7 @@ export function NewsroomBody(props: NewsroomBodyProps): ReactElement {
           resolveText={resolveText}
           reducedMotion={reducedMotion}
           paused={!reads.active}
+          onRetryRuntime={reads.retryRuntime}
         />
         <section className="mid">
           <CandidatePools resolveText={resolveText} />
@@ -58,7 +59,7 @@ export function NewsroomBody(props: NewsroomBodyProps): ReactElement {
         <section className="panel detail" id="detail">
           <PostDetailPanel
             view={reads.detail}
-            onRetry={reads.retryDetail}
+            onRetry={reads.detail.state === 'board-unavailable' ? reads.retryBoard : reads.retryDetail}
             resolveText={resolveText}
             time={time}
           />

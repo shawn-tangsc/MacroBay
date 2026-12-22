@@ -54,12 +54,34 @@ function chipsOf(t: NewsroomResolveText, time: NewsroomTime, post: NewsroomPostD
 export function PostDetailPanel(props: PostDetailPanelProps): ReactElement {
   const { view, onRetry, resolveText: t, time } = props
   if (view.state === 'empty') {
-    return <div className="detail-empty">{t(newsroomKey('detail.empty'))}</div>
+    return (
+      <div className="detail-body detail-state">
+        <StateView
+          state="empty"
+          reasonCode="nothing-in-window"
+          size="sm"
+          productReason={{ key: 'pages.weMedia.newsroom.detail.empty', resolve: t }}
+        />
+      </div>
+    )
   }
   if (view.state === 'loading') {
     return (
       <div className="detail-body detail-state">
         <LoadingState label={t(newsroomKey('loading'))} size="sm" />
+      </div>
+    )
+  }
+  if (view.state === 'board-unavailable') {
+    return (
+      <div className="detail-body detail-state">
+        <StateView
+          state="error"
+          reasonCode="unreadable"
+          size="sm"
+          action={{ labelKey: 'ui.state.action.retry', onSelect: onRetry }}
+          productReason={{ key: 'pages.weMedia.newsroom.detail.listError', resolve: t }}
+        />
       </div>
     )
   }

@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 
+import { RefreshCw } from 'lucide-react'
+
+import { IconButton } from '@platform/ui/components/icon-button'
 import { LoadingState } from '@platform/ui/components/loading'
 
 import snakeStage from './assets/snake-stage.png'
@@ -23,6 +26,7 @@ export type StagePanelProps = Readonly<{
   resolveText: NewsroomResolveText
   reducedMotion: boolean
   paused?: boolean
+  onRetryRuntime: () => void
 }>
 
 function passClassOf(who: 'snake' | 'cang' | 'mo'): string {
@@ -39,7 +43,7 @@ function whoClassOf(who: 'snake' | 'cang' | 'mo'): string {
 
 /** 左舞台：立绘 + 全息 + 交接卡 + 巳蛇状态行 + 小道童调度行 + 6 工位（真实运行态驱动）。 */
 export function StagePanel(props: StagePanelProps): ReactElement {
-  const { runtime, resolveText: t, reducedMotion, paused = false } = props
+  const { runtime, resolveText: t, reducedMotion, paused = false, onRetryRuntime } = props
   const running = runtime.state === 'running'
   const latest = running ? runtime.latest : undefined
   const stepIndex = latest?.currentStep?.index
@@ -120,6 +124,16 @@ export function StagePanel(props: StagePanelProps): ReactElement {
         <span className="dot" />
         <span className="who-mini">{t(newsroomKey('role.snake'))}</span>
         <span id="snakeStatus">{editorStatus}</span>
+        {runtime.state === 'unavailable' ? (
+          <IconButton
+            className="editor-retry"
+            icon={RefreshCw}
+            size="sm"
+            ariaLabelKey="pages.weMedia.newsroom.action.retryRun"
+            resolveText={t}
+            onSelect={onRetryRuntime}
+          />
+        ) : null}
       </div>
 
       <div className="dispatch" id="dispatch">

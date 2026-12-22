@@ -27,6 +27,7 @@ export type NewsroomReads = Readonly<{
   onSelectPublished: (row: NewsroomBoardRow) => void
   retryBoard: () => void
   retryDetail: () => void
+  retryRuntime: () => void
 }>
 
 function boardErrorOf(): NewsroomBoardState { return { state: 'error' } }
@@ -44,7 +45,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
   const [board, setBoard] = useState<NewsroomBoardState>({ state: 'loading' })
   const [runtime, setRuntime] = useState<NewsroomRuntimeView>({ state: 'loading' })
   const [selection, setSelection] = useState<NewsroomSelection>({ kind: 'none' })
-  const [detail, setDetail] = useState<PostDetailView>({ state: 'empty' })
+  const [detail, setDetail] = useState<PostDetailView>({ state: 'loading' })
   const [boardReload, setBoardReload] = useState(0)
   const [runtimeReload, setRuntimeReload] = useState(0)
   const [detailReload, setDetailReload] = useState(0)
@@ -108,6 +109,14 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
   }, [board])
 
   useEffect(() => {
+    if (board.state === 'loading') {
+      setDetail({ state: 'loading' })
+      return undefined
+    }
+    if (board.state === 'error') {
+      setDetail({ state: 'board-unavailable' })
+      return undefined
+    }
     if (selection.kind === 'none') {
       setDetail({ state: 'empty' })
       return undefined
@@ -131,7 +140,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
       setDetail({ state: 'post', post: mapped, activeStep: -1 })
     }).catch(() => { if (alive) setDetail({ state: 'error' }) })
     return () => { alive = false }
-  }, [client, selection, detailReload, listEpoch])
+  }, [client, selection, detailReload, listEpoch, board.state])
 
   const onSelectWriting = useCallback((row: NewsroomBoardRow): void => {
     setSelection({ kind: 'writing', id: row.postId })
@@ -144,6 +153,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     setRuntimeReload((value) => value + 1)
   }, [])
   const retryDetail = useCallback((): void => { setDetailReload((value) => value + 1) }, [])
+  const retryRuntime = useCallback((): void => { setRuntimeReload((value) => value + 1) }, [])
 
   const writing: NewsroomListState = useMemo(() => {
     if (board.state === 'loading') return { state: 'loading' }
@@ -178,6 +188,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     onSelectWriting,
     onSelectPublished,
     retryBoard,
-    retryDetail
+    retryDetail,
+    retryRuntime
   })
 }

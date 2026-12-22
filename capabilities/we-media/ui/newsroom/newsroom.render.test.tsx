@@ -175,6 +175,8 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     await settle()
     expect(el.querySelectorAll('#writingGrid .loading-state')).toHaveLength(1)
     expect(el.querySelectorAll('#pubList .loading-state')).toHaveLength(1)
+    expect(el.querySelectorAll('#detail .loading-state')).toHaveLength(1)
+    expect(el.querySelector('#detail')?.textContent ?? '').not.toContain('点选在编订单或已发成帖')
     expect(el.querySelectorAll('.top .loading-spinner')).toHaveLength(2)
     expect(el.textContent ?? '').not.toContain('IDLE')
     expect(el.textContent ?? '').not.toContain('BUSY')
@@ -191,6 +193,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('.brand h1')?.textContent).toContain('巳蛇 · 新闻编辑部')
     expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('IDLE · 班组待命')
     expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('发帖库 · 2 已发 / 2 在编')
+    expect(el.querySelector('.top .pills .pill.state')?.textContent ?? '').toContain('IDLE')
 
     expect(el.querySelectorAll('#writingGrid .hot-card')).toHaveLength(2)
     expect(el.querySelector('#writingGrid .hot-card .kind')?.textContent).toBe('drafting')
@@ -224,6 +227,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelectorAll('.ws.is-busy')).toHaveLength(0)
     expect(el.querySelectorAll('.ws.on-chain')).toHaveLength(0)
     expect(el.querySelector('.handoff')).toBeNull()
+    expect(el.querySelector('.editor-status button')).toBeNull()
     const svgs = Array.from(el.querySelectorAll('.ws .glyph svg.zodiac-svg'))
     expect(svgs).toHaveLength(6)
     expect(svgs.every((svg) => svg.getAttribute('aria-hidden') === 'true' && svg.getAttribute('focusable') === 'false')).toBe(true)
@@ -251,7 +255,8 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     await settle()
 
     // 没有已发：不自动选中，显示点选提示。
-    expect(el.querySelector('#detail .detail-empty')?.textContent).toBe('点选在编订单或已发成帖，查看详情')
+    expect(el.querySelector('#detail .state-view')?.getAttribute('data-state')).toBe('empty')
+    expect(el.querySelector('#detail .state-view')?.textContent ?? '').toContain('点选在编订单或已发成帖，查看详情')
     expect(el.querySelector('#pubList .state-view')?.getAttribute('data-state')).toBe('empty')
     expect(el.querySelector('#pubList')?.textContent ?? '').toContain('还没有已发成帖')
 
@@ -312,6 +317,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('#detail .step.on .sid')?.textContent).toBe('【三候选】')
     expect(el.querySelector('#detail .step.on .who')?.textContent).toBe('墨鳞')
     expect(el.querySelector('.handoff .card')?.className).not.toContain('pass-')
+    expect(el.querySelector('.editor-status button')).toBeNull()
   })
 
   it('有运行单但当前棒未记录：仍 BUSY，不猜、不显示交接卡，苍墨可带链后缀', async () => {
@@ -329,11 +335,23 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
   })
 
   it('运行状态读不到：单独态，不写待命/没有/BUSY，不高亮、不显示交接卡', async () => {
-    const el = renderPage(clientOf({
-      rows: [publishedA],
-      details: new Map([[publishedA.postId, sourceOf(publishedA, { bodyText: '已发正文' })]]),
-      runtime: { state: 'unavailable', reasonCode: 'runtime-unavailable' }
-    }))
+    let runtimeCalls = 0
+    let boardCalls = 0
+    const board = vi.fn(async () => {
+      boardCalls += 1
+      return { state: 'available' as const, rows: [publishedA], counts: { drafting: 0, published: 1 } }
+    })
+    const runtime = vi.fn(async () => {
+      runtimeCalls += 1
+      return runtimeCalls === 1
+        ? { state: 'unavailable' as const, reasonCode: 'runtime-unavailable' }
+        : { state: 'available' as const, orders: [] }
+    })
+    const el = renderPage({
+      listBoard: board,
+      postDetail: async () => sourceOf(publishedA, { bodyText: '已发正文' }),
+      listRuntime: runtime
+    })
     await settle()
     const statusText = el.querySelector('#snakeStatus')?.textContent ?? ''
     expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('运行状态读不到')
@@ -348,6 +366,18 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(bodyText).not.toContain('待命中 · 没有运行中的单')
     expect(bodyText).not.toContain('IDLE')
     expect(bodyText).not.toContain('BUSY')
+    const retry = el.querySelector('.editor-status button') as HTMLButtonElement | null
+    expect(retry).not.toBeNull()
+    expect(retry?.getAttribute('aria-label')).toBe('重试读取运行状态')
+    const beforeDetail = el.querySelector('#detail')?.textContent
+    act(() => { retry!.click() })
+    await settle()
+    expect(runtimeCalls).toBe(2)
+    expect(boardCalls).toBe(1)
+    expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('IDLE · 班组待命')
+    expect(el.querySelector('.editor-status button')).toBeNull()
+    expect(el.querySelector('#detail')?.textContent).toBe(beforeDetail)
+    expect(el.querySelector('.top .pills .pill.state')?.textContent ?? '').toContain('IDLE')
   })
 
   it('列表读不到（错误+重试，不画空），详情读不到同样错误+重试，重试成功显示真值', async () => {

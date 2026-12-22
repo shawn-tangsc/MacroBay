@@ -103,6 +103,7 @@ export type NewsroomPostDetail = Readonly<{
 export type PostDetailView =
   | Readonly<{ state: 'empty' }>
   | Readonly<{ state: 'loading' }>
+  | Readonly<{ state: 'board-unavailable' }>
   | Readonly<{ state: 'error' }>
   | Readonly<{ state: 'post'; post: NewsroomPostDetail; activeStep: number }>
 
@@ -121,7 +122,7 @@ export function postDetailFromSource(source: PostRunSource, fallbackUpdatedAt = 
     boardState,
     title: post.version.title,
     bodyText,
-    bodyChars: typeof post.bodyChars === 'number' ? post.bodyChars : [...bodyText].length,
+    bodyChars: post.bodyChars,
     ...(post.groupName === undefined ? {} : { groupName: post.groupName }),
     ...(writerName === undefined ? {} : { writerName }),
     updatedAt: typeof post.updatedAt === 'number' ? new Date(post.updatedAt).toISOString() : fallbackUpdatedAt,

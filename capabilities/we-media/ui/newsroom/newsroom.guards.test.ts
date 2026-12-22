@@ -163,6 +163,24 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(newsroomText['zh-CN'].detail.chipWriting).toBe('drafting')
     expect(newsroomText['zh-CN'].pill.idle).toBe('IDLE · 班组待命')
     expect(newsroomText['zh-CN'].pool.notConnected).toBe('候选数据暂未接入，接入后显示')
+    // D3：S1 只保留候选池实际消费的 5 个键（S2 再接前 49 个键已删净）。
+    expect(Object.keys(newsroomText['zh-CN'].pool).sort()).toEqual([
+      'materialSub', 'materialTitle', 'notConnected', 'viewSub', 'viewTitle'
+    ])
+    expect(Object.keys(newsroomText['en-US'].pool).sort()).toEqual([
+      'materialSub', 'materialTitle', 'notConnected', 'viewSub', 'viewTitle'
+    ])
+  })
+
+  it('D5：字数只由服务侧给（契约必带 bodyChars，界面不算）；D6：idle/读不到的 pill 有静态点', () => {
+    const contract = readFileSync(join(REPO_ROOT, 'capabilities/we-media/contracts/publishBoard.ts'), 'utf8')
+    expect(contract).toContain('bodyChars: number')
+    expect(contract).not.toContain('bodyChars?: number')
+    const model = readFileSync(join(NEWSROOM_DIR, 'newsroomModel.ts'), 'utf8')
+    expect(model).toContain('bodyChars: post.bodyChars')
+    expect(model).not.toContain('[...bodyText].length')
+    const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
+    expect(css).toContain('.we-newsroom .pill.state::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--nr-muted);margin-right:6px}')
   })
 
   it('新建的可见文案键都在本屏命名空间下（不写产品之外的零散文案）', () => {
