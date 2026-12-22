@@ -62,6 +62,7 @@ export function definitionEndpoints(definition: ExchangeDefinition): readonly Re
     ...definition.permissionChecks.flatMap((check) => [...check.endpoints]),
     definition.instrumentMetadata.endpoints.spot,
     definition.instrumentMetadata.endpoints.derivative,
+    ...definition.snapshot.map((source) => source.endpoint),
     ...definition.sync.endpoints.fills,
     ...definition.sync.endpoints.income,
     ...(definition.sync.endpoints.orders ?? []),
@@ -109,6 +110,18 @@ export function exchangeDefinitionViolations(definition: ExchangeDefinition): re
   }
   if (typeof definition.instrumentMetadata.parser !== 'function') {
     violations.push(`交易所 ${definition.exchangeId} 缺少标的元数据解析器`)
+  }
+  if (!Array.isArray(definition.snapshot) || definition.snapshot.length === 0) {
+    violations.push(`交易所 ${definition.exchangeId} 缺少账户快照来源`)
+  } else {
+    for (const source of definition.snapshot) {
+      if (typeof source.parse !== 'function') {
+        violations.push(`交易所 ${definition.exchangeId} 快照来源 ${source.accountScope} 缺少解析器`)
+      }
+      if (source.accountScope.trim() === '') {
+        violations.push(`交易所 ${definition.exchangeId} 快照来源缺少账户范围`)
+      }
+    }
   }
   if (typeof definition.buildRequest !== 'function') {
     violations.push(`交易所 ${definition.exchangeId} 缺少 buildRequest`)

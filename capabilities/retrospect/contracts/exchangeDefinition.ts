@@ -6,7 +6,12 @@
  * 两所名字、端点和解析器只住在 `sources/exchanges/`，通用代码不写死交易所或市场常量。
  */
 import type { LocalizedText } from '@platform/product-manifest'
-import type { ConnectionFailureCode } from './states'
+import type {
+  AccountSnapshotAccount,
+  DerivativePosition,
+  SpotBalance
+} from './portfolioSnapshot'
+import type { ConnectionFailureCode, ReasonCode } from './states'
 
 export const READ_ONLY_ENDPOINT_KINDS = [
   'account-balance', 'positions', 'fills', 'orders', 'income',
@@ -74,6 +79,31 @@ export type InstrumentMeta = Readonly<{
   contractSize: string | null
 }>
 
+/** 快照解析上下文：标的元数据来自该所的 metadata 端点（缺失时解析器不得猜）。 */
+export type SnapshotParseContext = Readonly<{
+  exchangeId: string
+  accountScope: string
+  wallet?: string
+  instruments: readonly InstrumentMeta[]
+}>
+
+export type ParsedSnapshotAccount = Readonly<{
+  status: 'ok' | 'unavailable'
+  balances?: readonly SpotBalance[]
+  positions?: readonly DerivativePosition[]
+  summary?: AccountSnapshotAccount['summary']
+  missingReasons: readonly ReasonCode[]
+}>
+
+/** 一个账户快照来源：固定只读端点 + 该所解析器；同一端点可被多个来源共用（抓取去重）。 */
+export type AccountSnapshotSourceDefinition = Readonly<{
+  accountScope: string
+  wallet?: string
+  kind: 'balances' | 'positions' | 'summary'
+  endpoint: ReadOnlyEndpoint
+  parse: (raw: unknown, context: SnapshotParseContext) => ParsedSnapshotAccount
+}>
+
 export type ExchangeRequestInput = Readonly<{
   credentials: Readonly<Record<string, string>>
   nowMs: number
@@ -108,6 +138,8 @@ export type ExchangeDefinition = Readonly<{
     endpoints: Readonly<Record<InstrumentMarketKind, ReadOnlyEndpoint>>
     parser: (raw: unknown, marketKind: InstrumentMarketKind) => readonly InstrumentMeta[]
   }>
+  /** 两所账户快照来源（现货钱包 / 合约账户 / 钱包子来源）；只读端点。 */
+  snapshot: readonly AccountSnapshotSourceDefinition[]
   sync: Readonly<{
     realtime: 'stream' | 'polling'
     backfillWindowDays: number

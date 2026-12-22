@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest'
+
+import type { ExchangeDefinition, InstrumentMeta, SnapshotParseContext } from '../../contracts/exchangeDefinition'
+import { binanceExchangeDefinition } from './binance'
+import { okxExchangeDefinition } from './okx'
+
+const BINANCE_INSTRUMENTS: readonly InstrumentMeta[] = [
+  { exchangeId: 'binance', nativeInstrumentId: 'BTCUSDT', marketKind: 'spot', baseAsset: 'BTC', quoteAsset: 'USDT', settlementAsset: null, contractSize: null },
+  { exchangeId: 'binance', nativeInstrumentId: 'ETHUSDT', marketKind: 'derivative', baseAsset: 'ETH', quoteAsset: 'USDT', settlementAsset: 'USDT', contractSize: '1' }
+]
+
+const OKX_INSTRUMENTS: readonly InstrumentMeta[] = [
+  { exchangeId: 'okx', nativeInstrumentId: 'BTC-USDT', marketKind: 'spot', baseAsset: 'BTC', quoteAsset: 'USDT', settlementAsset: null, contractSize: null },
+  { exchangeId: 'okx', nativeInstrumentId: 'ETH-USDT-SWAP', marketKind: 'derivative', baseAsset: 'ETH', quoteAsset: 'USDT', settlementAsset: 'USDT', contractSize: '0.1' }
+]
+
+function sourceOf(definition: ExchangeDefinition, input: Readonly<{ kind: string; accountScope: string; wallet?: string }>) {
+  const source = definition.snapshot.find((item) =>
+    item.kind === input.kind && item.accountScope === input.accountScope && item.wallet === input.wallet)
+  if (source === undefined) throw new Error(`missing source ${input.accountScope}/${input.kind}/${input.wallet ?? ''}`)
+  return source
+}
+
+function contextOf(definition: ExchangeDefinition, instruments: readonly InstrumentMeta[], source: {
+  accountScope: string; wallet?: string
+}): SnapshotParseContext {
+  return {
+    exchangeId: definition.exchangeId,
+    accountScope: source.accountScope,
+    ...(source.wallet === undefined ? {} : { wallet: source.wallet }),
+    instruments
+  }
+}
+
+describe('两所账户快照解析（B2-2）', () => {
+  it('币安现货：free+locked 求和、零余额跳过、按元数据给现货符号；缺字段不给 0', () => {
+    const source = sourceOf(binanceExchangeDefinition, { kind: 'balances', accountScope: 'spot' })
+    const parsed = source.parse({
+      balances: [
+        { asset: 'BTC', free: '0.20000000', locked: '0.04542000' },
+        { asset: 'ETH', free: '0', locked: '0.00000000' },
+        { asset: 'DOGE', free: '1.5' }
+      ]
+    }, contextOf(binanceExchangeDefinition, BINANCE_INSTRUMENTS, source))
+    expect(parsed.status).toBe('ok')
+    expect(parsed.balances?.map((item) => item.asset)).toEqual(['BTC', 'DOGE'])
+    expect(parsed.balances?.[0]).toMatchObject({
+      asset: 'BTC', nativeInstrumentId: 'BTCUSDT', free: '0.2', locked: '0.04542', total: '0.24542',
+      valuation: null, valuationAvailability: 'unavailable'
+    })
+    expect(parsed.balances?.[1]).toMatchObject({ asset: 'DOGE', total: null, free: '1.5', locked: null })
+    expect(parsed.missingReasons).toContain('missing-field')
+  })
+
+  it('币安合约：方向由 positionSide 或 signed positionAmt 决定、名义取绝对值、摘要与元数据映射', () => {
+    const source = sourceOf(binanceExchangeDefinition, { kind: 'positions', accountScope: 'derivative' })
+    const parsed = source.parse({
+      totalMarginBalance: '6284.73',
+      totalUnrealizedProfit: '58.87',
+      positions: [
+        {
+          symbol: 'ETHUSDT', positionAmt: '-1.5', positionSide: 'BOTH', entryPrice: '3000', markPrice: '3100',
+          liquidationPrice: '3200', notional: '-4650', initialMargin: '500', unrealizedProfit: '-150',
+          leverage: '10', marginAsset: 'USDT'
+        },
+        { symbol: 'ETHUSDT', positionAmt: '0', positionSide: 'BOTH' }
+      ]
+    }, contextOf(binanceExchangeDefinition, BINANCE_INSTRUMENTS, source))
+    expect(parsed.summary).toEqual({ equity: '6284.73', equityAsset: 'USDT', unrealizedPnl: '58.87' })
+    expect(parsed.positions).toHaveLength(1)
+    expect(parsed.positions?.[0]).toMatchObject({
+      nativeInstrumentId: 'ETHUSDT', positionSide: 'short', quantity: '1.5', quantityUnit: 'base',
+      nativeQuantity: '1.5', nativeQuantityUnit: 'base', baseAsset: 'ETH', settlementAsset: 'USDT',
+      notional: '4650', initialMargin: '500', unrealizedPnl: '-150', leverage: '10', marginAsset: 'USDT',
+      availability: 'available'
+    })
+  })
+
+  it('OKX 交易账户/资金账户两个钱包分别解析；零余额跳过、资金账户可用量可回算', () => {
+    const trading = sourceOf(okxExchangeDefinition, { kind: 'balances', accountScope: 'spot', wallet: 'trading' })
+    const funding = sourceOf(okxExchangeDefinition, { kind: 'balances', accountScope: 'spot', wallet: 'funding' })
+    const tradingParsed = trading.parse({
+      code: '0',
+      data: [{ details: [
+        { ccy: 'BTC', cashBal: '0.14320000', availBal: '0.1432', frozenBal: '0', eq: '0.1432' },
+        { ccy: 'ETH', cashBal: '0', availBal: '0', frozenBal: '0' }
+      ] }]
+    }, contextOf(okxExchangeDefinition, OKX_INSTRUMENTS, trading))
+    expect(tradingParsed.balances).toHaveLength(1)
+    expect(tradingParsed.balances?.[0]).toMatchObject({
+      asset: 'BTC', nativeInstrumentId: 'BTC-USDT', free: '0.1432', locked: '0', total: '0.1432',
+      valuation: null, valuationAvailability: 'unavailable'
+    })
+    const fundingParsed = funding.parse({
+      code: '0',
+      data: [{ ccy: 'BTC', bal: '0.04', availBal: '0.04', frozenBal: '0' }]
+    }, contextOf(okxExchangeDefinition, OKX_INSTRUMENTS, funding))
+    expect(fundingParsed.balances?.[0]).toMatchObject({ asset: 'BTC', total: '0.04', free: '0.04' })
+  })
+
+  it('OKX 合约：张数 × 面值折算基础资产并保留原始张数；摘要取 USDT 详情', () => {
+    const summarySource = sourceOf(okxExchangeDefinition, { kind: 'summary', accountScope: 'derivative' })
+    const summaryParsed = summarySource.parse({
+      code: '0',
+      data: [{ totalEq: '999', details: [{ ccy: 'USDT', eq: '3284.17', upl: '24.97' }] }]
+    }, contextOf(okxExchangeDefinition, OKX_INSTRUMENTS, summarySource))
+    expect(summaryParsed.summary).toEqual({ equity: '3284.17', equityAsset: 'USDT', unrealizedPnl: '24.97' })
+
+    const positionsSource = sourceOf(okxExchangeDefinition, { kind: 'positions', accountScope: 'derivative' })
+    const parsed = positionsSource.parse({
+      code: '0',
+      data: [{
+        instId: 'ETH-USDT-SWAP', pos: '15', posSide: 'long', avgPx: '3000', markPx: '3100', liqPx: '2500',
+        notionalUsd: '4650', imr: '310', upl: '150', lever: '10'
+      }]
+    }, contextOf(okxExchangeDefinition, OKX_INSTRUMENTS, positionsSource))
+    expect(parsed.positions).toHaveLength(1)
+    expect(parsed.positions?.[0]).toMatchObject({
+      nativeInstrumentId: 'ETH-USDT-SWAP', positionSide: 'long', quantity: '1.5', quantityUnit: 'base',
+      nativeQuantity: '15', nativeQuantityUnit: 'contract', contractSize: '0.1', baseAsset: 'ETH',
+      settlementAsset: 'USDT', notional: '4650', availability: 'available'
+    })
+  })
+
+  it('OKX 合约元数据缺失：不猜面值/币种，数量留空并标 instrument-metadata-unavailable', () => {
+    const source = sourceOf(okxExchangeDefinition, { kind: 'positions', accountScope: 'derivative' })
+    const parsed = source.parse({
+      code: '0',
+      data: [{ instId: 'BTC-USDT-SWAP', pos: '-5', posSide: 'net', markPx: '60000', notionalUsd: '3000', upl: '-20' }]
+    }, contextOf(okxExchangeDefinition, [], source))
+    expect(parsed.positions?.[0]).toMatchObject({
+      positionSide: 'short', quantity: null, quantityUnit: null, nativeQuantity: '5',
+      nativeQuantityUnit: 'contract', baseAsset: null, contractSize: null, availability: 'unavailable'
+    })
+    expect(parsed.positions?.[0]?.missingReasons).toContain('instrument-metadata-unavailable')
+    expect(parsed.missingReasons).toContain('instrument-metadata-unavailable')
+  })
+})

@@ -11,10 +11,15 @@ import type {
   ExchangeDefinition,
   ExchangeRequestInput,
   InstrumentMeta,
+  ParsedSnapshotAccount,
   PermissionProfile,
-  ReadOnlyEndpoint
+  ReadOnlyEndpoint,
+  SnapshotParseContext
 } from '../../contracts/exchangeDefinition'
+import type { DerivativePosition, SpotBalance } from '../../contracts/portfolioSnapshot'
+import { convertContractsToBaseQuantity } from '../../domain/instrument'
 import { multiplyMoney } from '../../domain/money'
+import { absMoney, addNullable, isZeroMoney, moneyOf, subtractNullable } from './parseUtils'
 
 const ORIGIN = 'https://www.okx.com'
 
@@ -134,6 +139,163 @@ function parseInstruments(raw: unknown, marketKind: 'spot' | 'derivative'): read
   return Object.freeze(items)
 }
 
+function okxRows(raw: unknown): readonly unknown[] {
+  const data = typeof raw === 'object' && raw !== null ? (raw as { data?: unknown }).data : undefined
+  return Array.isArray(data) ? data : []
+}
+
+function okxSpotInstrumentOf(context: SnapshotParseContext, asset: string): string | null {
+  return context.instruments.find((item) => item.marketKind === 'spot' && item.baseAsset === asset)?.nativeInstrumentId ?? null
+}
+
+function parseOkxTradingBalances(raw: unknown, context: SnapshotParseContext): ParsedSnapshotAccount {
+  const account = okxRows(raw)[0]
+  const details = typeof account === 'object' && account !== null
+    ? (account as { details?: unknown }).details
+    : undefined
+  const rows = Array.isArray(details) ? details : []
+  const balances: SpotBalance[] = []
+  let missingField = false
+  for (const row of rows) {
+    if (typeof row !== 'object' || row === null) continue
+    const item = row as Record<string, unknown>
+    if (typeof item.ccy !== 'string' || item.ccy.trim() === '') continue
+    const free = moneyOf(item.availBal)
+    const locked = moneyOf(item.frozenBal)
+    let total = moneyOf(item.cashBal) ?? moneyOf(item.eq)
+    if (total === null) total = addNullable(free, locked)
+    if (total === null && free === null && locked === null) continue
+    if (isZeroMoney(total)) continue
+    if (total === null) missingField = true
+    balances.push(Object.freeze({
+      asset: item.ccy,
+      nativeInstrumentId: okxSpotInstrumentOf(context, item.ccy),
+      free,
+      locked,
+      total,
+      valuation: null,
+      valuationAvailability: 'unavailable' as const
+    }))
+  }
+  return {
+    status: 'ok',
+    balances: Object.freeze(balances),
+    summary: null,
+    missingReasons: missingField ? ['missing-field'] : []
+  }
+}
+
+function parseOkxFundingBalances(raw: unknown, context: SnapshotParseContext): ParsedSnapshotAccount {
+  const rows = okxRows(raw)
+  const balances: SpotBalance[] = []
+  let missingField = false
+  for (const row of rows) {
+    if (typeof row !== 'object' || row === null) continue
+    const item = row as Record<string, unknown>
+    if (typeof item.ccy !== 'string' || item.ccy.trim() === '') continue
+    const free = moneyOf(item.availBal)
+    const locked = moneyOf(item.frozenBal)
+    let total = moneyOf(item.bal)
+    if (total === null) total = addNullable(free, locked)
+    const available = free ?? (total !== null && locked !== null ? subtractNullable(total, locked) : null)
+    if (total === null && available === null && locked === null) continue
+    if (isZeroMoney(total)) continue
+    if (total === null) missingField = true
+    balances.push(Object.freeze({
+      asset: item.ccy,
+      nativeInstrumentId: okxSpotInstrumentOf(context, item.ccy),
+      free: available,
+      locked,
+      total,
+      valuation: null,
+      valuationAvailability: 'unavailable' as const
+    }))
+  }
+  return {
+    status: 'ok',
+    balances: Object.freeze(balances),
+    summary: null,
+    missingReasons: missingField ? ['missing-field'] : []
+  }
+}
+
+function parseOkxDerivativeSummary(raw: unknown): ParsedSnapshotAccount {
+  const account = okxRows(raw)[0]
+  const details = typeof account === 'object' && account !== null
+    ? (account as { details?: unknown }).details
+    : undefined
+  const rows = Array.isArray(details) ? details : []
+  const marginRow = rows.find((row) =>
+    typeof row === 'object' && row !== null && (row as { ccy?: unknown }).ccy === 'USDT') as Record<string, unknown> | undefined
+  const equity = moneyOf(marginRow?.eq) ?? (typeof account === 'object' && account !== null
+    ? moneyOf((account as Record<string, unknown>).totalEq)
+    : null)
+  const summary = {
+    equity,
+    equityAsset: 'USDT',
+    unrealizedPnl: marginRow === undefined ? null : moneyOf(marginRow.upl)
+  }
+  return {
+    status: 'ok',
+    summary,
+    missingReasons: equity === null ? ['missing-field'] : []
+  }
+}
+
+function parseOkxPositions(raw: unknown, context: SnapshotParseContext): ParsedSnapshotAccount {
+  const rows = okxRows(raw)
+  const positions: DerivativePosition[] = []
+  const missingReasons = new Set<'missing-field' | 'instrument-metadata-unavailable'>()
+  for (const row of rows) {
+    if (typeof row !== 'object' || row === null) continue
+    const item = row as Record<string, unknown>
+    if (typeof item.instId !== 'string' || item.instId.trim() === '') continue
+    const pos = moneyOf(item.pos)
+    if (pos === null || isZeroMoney(pos)) continue
+    const negative = pos.startsWith('-')
+    const rawQuantity = absMoney(pos)
+    const side: 'long' | 'short' = item.posSide === 'short' ? 'short'
+      : item.posSide === 'long' ? 'long'
+        : negative ? 'short' : 'long'
+    const meta = context.instruments.find((candidate) =>
+      candidate.marketKind === 'derivative' && candidate.nativeInstrumentId === item.instId) ?? null
+    const contractSize = meta?.contractSize ?? null
+    const baseQuantity = contractSize === null ? null : convertContractsToBaseQuantity(rawQuantity, contractSize)
+    const positionMissing: ('instrument-metadata-unavailable' | 'missing-field')[] = []
+    if (meta === null || baseQuantity === null) positionMissing.push('instrument-metadata-unavailable')
+    for (const reason of positionMissing) missingReasons.add(reason)
+    positions.push(Object.freeze({
+      instrumentId: meta?.nativeInstrumentId ?? null,
+      nativeInstrumentId: item.instId,
+      positionSide: side,
+      quantity: baseQuantity,
+      quantityUnit: baseQuantity === null ? null : 'base' as const,
+      nativeQuantity: rawQuantity,
+      nativeQuantityUnit: 'contract' as const,
+      baseAsset: meta?.baseAsset ?? null,
+      quoteAsset: meta?.quoteAsset ?? null,
+      settlementAsset: meta?.settlementAsset ?? meta?.quoteAsset ?? null,
+      contractSize,
+      entryPrice: moneyOf(item.avgPx),
+      markPrice: moneyOf(item.markPx),
+      liquidationPrice: moneyOf(item.liqPx),
+      notional: moneyOf(item.notionalUsd),
+      initialMargin: moneyOf(item.imr),
+      unrealizedPnl: moneyOf(item.upl),
+      leverage: moneyOf(item.lever),
+      marginAsset: meta?.settlementAsset ?? meta?.quoteAsset ?? null,
+      availability: baseQuantity === null ? 'unavailable' as const : 'available' as const,
+      missingReasons: Object.freeze(positionMissing)
+    }))
+  }
+  return {
+    status: 'ok',
+    positions: Object.freeze(positions),
+    summary: null,
+    missingReasons: Object.freeze([...missingReasons])
+  }
+}
+
 export const okxExchangeDefinition: ExchangeDefinition = Object.freeze({
   exchangeId: 'okx',
   displayName: Object.freeze({ 'zh-CN': 'OKX（欧易）', 'en-US': 'OKX' }),
@@ -168,6 +330,34 @@ export const okxExchangeDefinition: ExchangeDefinition = Object.freeze({
     endpoints: Object.freeze({ spot: INSTRUMENTS_SPOT, derivative: INSTRUMENTS_SWAP }),
     parser: parseInstruments
   }),
+  snapshot: Object.freeze([
+    Object.freeze({
+      accountScope: 'spot',
+      wallet: 'trading',
+      kind: 'balances' as const,
+      endpoint: SPOT_BALANCE,
+      parse: parseOkxTradingBalances
+    }),
+    Object.freeze({
+      accountScope: 'spot',
+      wallet: 'funding',
+      kind: 'balances' as const,
+      endpoint: ASSET_BALANCES,
+      parse: parseOkxFundingBalances
+    }),
+    Object.freeze({
+      accountScope: 'derivative',
+      kind: 'summary' as const,
+      endpoint: SPOT_BALANCE,
+      parse: parseOkxDerivativeSummary
+    }),
+    Object.freeze({
+      accountScope: 'derivative',
+      kind: 'positions' as const,
+      endpoint: POSITIONS,
+      parse: parseOkxPositions
+    })
+  ]),
   sync: Object.freeze({
     realtime: 'polling' as const,
     backfillWindowDays: 30,
