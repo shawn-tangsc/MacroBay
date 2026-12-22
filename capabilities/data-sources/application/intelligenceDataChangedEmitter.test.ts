@@ -27,10 +27,10 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function run(overrides: Partial<Pick<JobRunRecord, 'productId' | 'handlerId' | 'payload' | 'result'>> = {}) {
+function run(overrides: Partial<Pick<JobRunRecord, 'capabilityId' | 'handlerId' | 'payload' | 'result'>> = {}) {
   return {
     run: {
-      productId: PRODUCT,
+      capabilityId: PRODUCT,
       handlerId: 'example.collectSource',
       payload: { sourceId: 'example-source' },
       result: { counts: { total: 1, succeeded: 1, failed: 0, skipped: 0 } },
@@ -40,7 +40,7 @@ function run(overrides: Partial<Pick<JobRunRecord, 'productId' | 'handlerId' | '
 }
 
 function emitter() {
-  return createIntelligenceDataChangedEmitter({ productId: PRODUCT, resolveTarget, emit })
+  return createIntelligenceDataChangedEmitter({ capabilityId: PRODUCT, resolveTarget, emit })
 }
 
 describe('intelligence.dataChanged 发射器', () => {
@@ -68,7 +68,7 @@ describe('intelligence.dataChanged 发射器', () => {
 
   it('ignores runs from other products', () => {
     const fire = emitter()
-    fire(run({ productId: 'other-product' }))
+    fire(run({ capabilityId: 'other-capability' }))
     vi.advanceTimersByTime(10_000)
     expect(emit).not.toHaveBeenCalled()
   })

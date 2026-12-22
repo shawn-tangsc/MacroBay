@@ -8,7 +8,7 @@ import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { platformText } from '../../../i18n/platformText'
-import { formatJobSchedule, formatJobTimestamp, resolveJobSourceName } from './scheduledJobFormat'
+import { formatJobSchedule, formatJobTimestamp } from './scheduledJobFormat'
 import { useResourceJobSchedules } from './useResourceJobSchedules'
 
 /**
@@ -102,7 +102,7 @@ export function ScheduledJobsSettingsPage({ language }: { language: AppLanguage 
                     return (
                       <tr key={job.id} className="task-automation-row">
                         <td title={jobTitle}><span className="task-automation-name">{jobTitle}</span></td>
-                        <td>{resolveJobSourceName(controller.productNames, job.productId, labels.product)}</td>
+                        <td>{job.capabilityName?.[language] ?? labels.product}</td>
                         <td className="task-automation-mono">{formatJobSchedule(job.trigger, labels.schedule)}</td>
                         <td className="task-automation-mono">
                           {formatJobTimestamp(job.nextRunAt, language, timeZone) ?? labels.emptyValue}

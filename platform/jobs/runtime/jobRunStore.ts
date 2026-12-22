@@ -16,7 +16,7 @@ export type CreateRunInput = {
   definitionId: string
   handlerId: string
   owner: JobRunRecord['owner']
-  productId?: string
+  capabilityId?: string
   title: string
   trigger: JobRunRecord['trigger']
   payload: unknown
@@ -68,7 +68,7 @@ export function createJobRunStore(): JobRunStore {
         definitionId: input.definitionId,
         handlerId: input.handlerId,
         owner: input.owner,
-        productId: input.productId,
+        capabilityId: input.capabilityId,
         title: input.title,
         status: 'queued',
         trigger: input.trigger,
@@ -230,7 +230,7 @@ function matchesRunQuery(run: JobRunRecord, query: JobRunQuery): boolean {
   if (query.createdFrom !== undefined && run.createdAt < query.createdFrom) return false
   if (query.createdTo !== undefined && run.createdAt >= query.createdTo) return false
   if (query.owner && run.owner !== query.owner) return false
-  if (query.productId && run.productId !== query.productId) return false
+  if (query.capabilityId && run.capabilityId !== query.capabilityId) return false
   if (query.handlerId && run.handlerId !== query.handlerId) return false
   if (query.definitionId && run.definitionId !== query.definitionId) return false
   if (query.definitionIdPrefix && !run.definitionId.startsWith(query.definitionIdPrefix)) return false

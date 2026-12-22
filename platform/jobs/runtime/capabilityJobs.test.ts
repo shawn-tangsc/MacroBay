@@ -31,15 +31,15 @@ describe('capability job declarations', () => {
   ]
 
   it('builds a scheduled definition with platform defaults from the manifest declaration', () => {
-    expect(capabilityJobDefinitionOf(entries[0]!, { productId: 'prod' })).toEqual({
-      id: 'cap.alpha', owner: 'product', productId: 'prod', handlerId: 'cap.alpha',
+    expect(capabilityJobDefinitionOf(entries[0]!)).toEqual({
+      id: 'cap.alpha', owner: 'capability', capabilityId: 'alpha', handlerId: 'cap.alpha',
       title: 'Alpha', trigger: { kind: 'interval', intervalMs: 1000, anchor: 'lastStart' },
       payload: {}, audience: 'user'
     })
   })
 
   it('resolves handlers only for enabled capabilities and reports declarations without handlers', async () => {
-    const resolved = await resolveCapabilityJobRegistrations(entries, ['alpha'], { productId: 'prod' })
+    const resolved = await resolveCapabilityJobRegistrations(entries, ['alpha'])
     expect(resolved.registrations.map((entry) => entry.definition.id)).toEqual(['cap.alpha'])
     expect(resolved.registrations[0]!.handler).toBe(handler)
     expect(resolved.skippedJobIds).toEqual(['cap.alpha.no-handler'])
@@ -47,7 +47,7 @@ describe('capability job declarations', () => {
 
   it('registers resolved jobs and applies/removes all schedules as one switch', async () => {
     const { handlers, scheduled, removed, jobRuntime } = runtimeOf()
-    const result = await registerDeclaredCapabilityJobs(jobRuntime, entries, ['alpha'], { productId: 'prod' })
+    const result = await registerDeclaredCapabilityJobs(jobRuntime, entries, ['alpha'])
     expect([...handlers.keys()]).toEqual(['cap.alpha'])
     result.applySchedules(true)
     expect(scheduled.map((definition) => definition.id)).toEqual(['cap.alpha'])

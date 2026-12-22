@@ -23,8 +23,8 @@ describe('projectJobSchedules', () => {
       listSchedules: () => [
         definition({
           id: 'sample-product.source.feed-a',
-          owner: 'product',
-          productId: 'sample-product',
+          owner: 'capability',
+          capabilityId: 'sample-product',
           title: 'Crypto news collection',
           trigger: { kind: 'cron', expression: '0 * * * *', timezone: 'Asia/Shanghai' },
           payload: { credentialRef: 'vault://sample-product/feed', workspacePath: '/tmp/profile/secret' },
@@ -37,8 +37,9 @@ describe('projectJobSchedules', () => {
     expect(views).toEqual([{
       id: 'sample-product.source.feed-a',
       title: 'Crypto news collection',
-      owner: 'product',
-      productId: 'sample-product',
+      owner: 'capability',
+      capabilityId: 'sample-product',
+      capabilityName: null,
       trigger: { kind: 'cron', expression: '0 * * * *', timezone: 'Asia/Shanghai' },
       registered: true,
       nextRunAt: '2026-07-17T10:00:00.000Z',

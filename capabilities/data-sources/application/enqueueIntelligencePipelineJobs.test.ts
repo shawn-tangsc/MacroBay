@@ -14,7 +14,6 @@ import {
 } from './enqueueIntelligencePipelineJobs'
 
 const identity: IntelligencePipelineEnqueueIdentity = {
-  productId: 'example-product',
   titleOf: (handlerId) => `Example ${handlerId.split('.').pop() ?? handlerId}`
 }
 
@@ -40,7 +39,8 @@ describe('enqueueIntelligencePipelineJobs', () => {
 
     expect(enqueued).toHaveLength(1)
     expect(enqueued[0]?.id).toBe('market-intelligence.translateItems.coindesk-rss')
-    expect(enqueued[0]?.productId).toBe('example-product')
+    expect(enqueued[0]?.capabilityId).toBe('data-sources')
+    expect(enqueued[0]?.owner).toBe('capability')
     expect(enqueued[0]?.title).toBe('Example translateItems')
     // The run log's source filter reads `payload.sourceId`; dropping it hides the whole batch.
     expect(enqueued[0]?.payload).toEqual({

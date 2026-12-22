@@ -4,6 +4,7 @@ import type { AnalysisRun } from '@platform/ai/analysis-run'
 import { jobDefinitionIdOf } from '@platform/jobs/contracts/jobIds'
 import { currentSourceRegistry } from '../application/sourceRegistry'
 import { SYNC_RUN_LOAD_CAP, SYNC_RUN_LIMITS, type SyncAuditEntry, type SyncRunAction, type SyncRunAnalysis, type SyncRunAnalysisResult, type SyncRunOutcome, type SyncRunQuery, type SyncRunCounts, type SyncRunRow, type SyncRunWindow } from '../contracts/syncRunRecords'
+import { LEGACY_JOB_DEFINITION_NAMESPACE } from '@capabilities/shared-contracts'
 export { syncRunsCsv } from '../contracts/syncRunRecords'
 
 type CatalogEntry = Readonly<{
@@ -42,46 +43,46 @@ export type SyncRunAnalysisLookup = Readonly<{
  * a list of mystery job ids.
  */
 export const syncRunHandlerCatalog: Readonly<Record<string, CatalogEntry>> = {
-  [jobDefinitionIdOf('market-intelligence', 'collectSource')]: { taskLabel: '情报源采集', action: 'collect' },
-  [jobDefinitionIdOf('market-intelligence', 'refreshMacroCalendar')]: { taskLabel: '官方日历排期', action: 'collect', sourceId: 'macro-calendar-fed', sourceLabel: '美联储官方日历' },
-  [`${jobDefinitionIdOf('market-intelligence', 'refreshMacroCalendar')}.manual.macro-calendar-fed`]: { taskLabel: '官方日历排期（手动）', action: 'refresh', sourceId: 'macro-calendar-fed', sourceLabel: '美联储官方日历' },
-  [`${jobDefinitionIdOf('market-intelligence', 'refreshMacroCalendar')}.manual.macro-calendar-bea`]: { taskLabel: '官方日历排期（手动）', action: 'refresh', sourceId: 'macro-calendar-bea', sourceLabel: 'BEA 官方发布' },
-  [jobDefinitionIdOf('market-intelligence', 'refreshBeaOfficialReleases')]: { taskLabel: 'BEA 官方发布值', action: 'collect', sourceId: 'macro-calendar-bea', sourceLabel: 'BEA 官方发布' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'collectSource')]: { taskLabel: '情报源采集', action: 'collect' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshMacroCalendar')]: { taskLabel: '官方日历排期', action: 'collect', sourceId: 'macro-calendar-fed', sourceLabel: '美联储官方日历' },
+  [`${jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshMacroCalendar')}.manual.macro-calendar-fed`]: { taskLabel: '官方日历排期（手动）', action: 'refresh', sourceId: 'macro-calendar-fed', sourceLabel: '美联储官方日历' },
+  [`${jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshMacroCalendar')}.manual.macro-calendar-bea`]: { taskLabel: '官方日历排期（手动）', action: 'refresh', sourceId: 'macro-calendar-bea', sourceLabel: 'BEA 官方发布' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshBeaOfficialReleases')]: { taskLabel: 'BEA 官方发布值', action: 'collect', sourceId: 'macro-calendar-bea', sourceLabel: 'BEA 官方发布' },
   /* 日历高档事件的 AI 解读补生成（R36 #34）：模型写字，不是分析、也不是采集；
      不登记的话运行日志这一格会直接显示裸 handler id。 */
-  [jobDefinitionIdOf('market-intelligence', 'calendar-event-interpretation')]: { taskLabel: '日历高档事件解读补生成', action: 'other' },
-  [jobDefinitionIdOf('market-intelligence', 'syncBlsScheduleAndValues')]: { taskLabel: 'BLS 日程与数值', action: 'collect', sourceId: 'macro-calendar-bls', sourceLabel: 'BLS 官方日历' },
-  [`${jobDefinitionIdOf('market-intelligence', 'refreshMarketCalendar')}.economic-data`]: { taskLabel: '市场日历 · 经济数据', action: 'collect', sourceId: 'macro-calendar-0xrouter-economic-data', sourceLabel: '市场日历 · 经济数据' },
-  [`${jobDefinitionIdOf('market-intelligence', 'refreshMarketCalendar')}.financial-events`]: { taskLabel: '市场日历 · 金融事件', action: 'collect', sourceId: 'macro-calendar-0xrouter-financial-events', sourceLabel: '市场日历 · 金融事件' },
-  [`${jobDefinitionIdOf('market-intelligence', 'refreshMarketCalendar')}.central-bank-activities`]: { taskLabel: '市场日历 · 央行活动', action: 'collect', sourceId: 'macro-calendar-0xrouter-central-bank-activities', sourceLabel: '市场日历 · 央行活动' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'calendar-event-interpretation')]: { taskLabel: '日历高档事件解读补生成', action: 'other' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'syncBlsScheduleAndValues')]: { taskLabel: 'BLS 日程与数值', action: 'collect', sourceId: 'macro-calendar-bls', sourceLabel: 'BLS 官方日历' },
+  [`${jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshMarketCalendar')}.economic-data`]: { taskLabel: '市场日历 · 经济数据', action: 'collect', sourceId: 'macro-calendar-0xrouter-economic-data', sourceLabel: '市场日历 · 经济数据' },
+  [`${jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshMarketCalendar')}.financial-events`]: { taskLabel: '市场日历 · 金融事件', action: 'collect', sourceId: 'macro-calendar-0xrouter-financial-events', sourceLabel: '市场日历 · 金融事件' },
+  [`${jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshMarketCalendar')}.central-bank-activities`]: { taskLabel: '市场日历 · 央行活动', action: 'collect', sourceId: 'macro-calendar-0xrouter-central-bank-activities', sourceLabel: '市场日历 · 央行活动' },
   /* Narwhal：一个端点、两条作业（当日 tick 与 30 天日扫），归属都落在「拥有作业的那一条事件身份」上。
      三条 0xRouter 条目等它们退役时同笔删除，现在保留 —— 否则仍在跑的旧作业会变成没有标签的裸 id。 */
-  [`${jobDefinitionIdOf('market-intelligence', 'refreshNarwhalCalendarTick')}.automatic`]: { taskLabel: '市场日历 · Narwhal 当日刷新', action: 'collect', sourceId: 'macro-calendar-narwhal-economic-data', sourceLabel: '市场日历（Narwhal）' },
+  [`${jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshNarwhalCalendarTick')}.automatic`]: { taskLabel: '市场日历 · Narwhal 当日刷新', action: 'collect', sourceId: 'macro-calendar-narwhal-economic-data', sourceLabel: '市场日历（Narwhal）' },
   /* 休市与法定假日（R47）：一年两次请求的年表，同样按源归属，否则运行日志只剩裸 handler id。 */
-  [jobDefinitionIdOf('market-intelligence', 'refreshNarwhalHolidays')]: { taskLabel: '市场日历 · 休市与假日（Narwhal）', action: 'collect', sourceId: 'macro-calendar-narwhal-holidays', sourceLabel: 'Narwhal 休市日历' },
-  [`${jobDefinitionIdOf('market-intelligence', 'refreshNarwhalCalendarSweep')}.automatic`]: { taskLabel: '市场日历 · Narwhal 日扫（30 天）', action: 'collect', sourceId: 'macro-calendar-narwhal-economic-data', sourceLabel: '市场日历（Narwhal）' },
-  [jobDefinitionIdOf('market-intelligence', 'collect-macro-market')]: { taskLabel: '宏观行情', action: 'collect', sourceId: 'realmarketapi-market', sourceLabel: 'RealMarketAPI 宏观行情' },
-  [jobDefinitionIdOf('market-intelligence', 'collect-cross-asset-index')]: { taskLabel: '纳指指数', action: 'collect', sourceId: 'realmarketapi-market', sourceLabel: 'RealMarketAPI 宏观行情' },
-  [jobDefinitionIdOf('market-intelligence', 'collect-realmarketapi-dxy')]: { taskLabel: '美元指数', action: 'collect', sourceId: 'realmarketapi-market', sourceLabel: 'RealMarketAPI 宏观行情' },
-  [jobDefinitionIdOf('market-intelligence', 'collect-binance-xau')]: { taskLabel: 'Binance 黄金合约', action: 'collect', sourceId: 'binance-xau-futures', sourceLabel: 'Binance XAU 永续' },
-  [jobDefinitionIdOf('market-intelligence', 'collect-binance-xau-spot')]: { taskLabel: 'Binance 黄金现货', action: 'collect', sourceId: 'binance-xau-spot', sourceLabel: 'Binance XAU 现货' },
-  [jobDefinitionIdOf('market-intelligence', 'collect-policy-path')]: { taskLabel: 'Fed 决议盘口', action: 'collect', sourceId: 'policy-path-market', sourceLabel: 'Fed 决议盘口' },
-  [jobDefinitionIdOf('market-intelligence', 'runMarketAnalysis')]: { taskLabel: 'AI 分析', action: 'analysis', producesAnalysis: true },
-  [jobDefinitionIdOf('market-intelligence', 'freezeMarketAnalysisSnapshot')]: { taskLabel: '分析快照', action: 'analysis' },
-  [jobDefinitionIdOf('market-intelligence', 'dailyBriefing')]: { taskLabel: '每日简报', action: 'analysis' },
-  [jobDefinitionIdOf('market-intelligence', 'translateItems')]: { taskLabel: '翻译任务', action: 'other' },
-  [jobDefinitionIdOf('market-intelligence', 'scoreNewsSentiment')]: { taskLabel: '舆情评分', action: 'analysis' },
-  [jobDefinitionIdOf('market-intelligence', 'enrichNewsDocuments')]: { taskLabel: '舆情正文', action: 'collect' },
-  [jobDefinitionIdOf('market-intelligence', 'normalizeRawRecords')]: { taskLabel: '原始记录归一', action: 'other' },
-  [jobDefinitionIdOf('market-intelligence', 'recoverPendingRawRecords')]: { taskLabel: '原始记录回捞', action: 'other' },
-  [jobDefinitionIdOf('market-intelligence', 'assessChangedItems')]: { taskLabel: '变更判定', action: 'analysis' },
-  [jobDefinitionIdOf('market-intelligence', 'groupMarketAnalysisChange')]: { taskLabel: '变更分组', action: 'analysis' },
-  [jobDefinitionIdOf('market-intelligence', 'recoverMarketAnalysisRuns')]: { taskLabel: '分析恢复', action: 'analysis' },
-  [jobDefinitionIdOf('market-intelligence', 'sweepStalledAnalysisRuns')]: { taskLabel: '分析收尸', action: 'analysis' },
-  [jobDefinitionIdOf('market-intelligence', 'analysisSessionSlots')]: { taskLabel: '分析盘口', action: 'analysis' },
-  [jobDefinitionIdOf('market-intelligence', 'verifyMarketAnalysisPredictions')]: { taskLabel: '预测校验', action: 'analysis' },
-  [jobDefinitionIdOf('market-intelligence', 'refreshSentimentAggregates')]: { taskLabel: '舆情汇总', action: 'analysis' },
-  [jobDefinitionIdOf('market-intelligence', 'retain-market-history')]: { taskLabel: '历史保留', action: 'other' }
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshNarwhalHolidays')]: { taskLabel: '市场日历 · 休市与假日（Narwhal）', action: 'collect', sourceId: 'macro-calendar-narwhal-holidays', sourceLabel: 'Narwhal 休市日历' },
+  [`${jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshNarwhalCalendarSweep')}.automatic`]: { taskLabel: '市场日历 · Narwhal 日扫（30 天）', action: 'collect', sourceId: 'macro-calendar-narwhal-economic-data', sourceLabel: '市场日历（Narwhal）' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'collect-macro-market')]: { taskLabel: '宏观行情', action: 'collect', sourceId: 'realmarketapi-market', sourceLabel: 'RealMarketAPI 宏观行情' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'collect-cross-asset-index')]: { taskLabel: '纳指指数', action: 'collect', sourceId: 'realmarketapi-market', sourceLabel: 'RealMarketAPI 宏观行情' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'collect-realmarketapi-dxy')]: { taskLabel: '美元指数', action: 'collect', sourceId: 'realmarketapi-market', sourceLabel: 'RealMarketAPI 宏观行情' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'collect-binance-xau')]: { taskLabel: 'Binance 黄金合约', action: 'collect', sourceId: 'binance-xau-futures', sourceLabel: 'Binance XAU 永续' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'collect-binance-xau-spot')]: { taskLabel: 'Binance 黄金现货', action: 'collect', sourceId: 'binance-xau-spot', sourceLabel: 'Binance XAU 现货' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'collect-policy-path')]: { taskLabel: 'Fed 决议盘口', action: 'collect', sourceId: 'policy-path-market', sourceLabel: 'Fed 决议盘口' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'runMarketAnalysis')]: { taskLabel: 'AI 分析', action: 'analysis', producesAnalysis: true },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'freezeMarketAnalysisSnapshot')]: { taskLabel: '分析快照', action: 'analysis' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'dailyBriefing')]: { taskLabel: '每日简报', action: 'analysis' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'translateItems')]: { taskLabel: '翻译任务', action: 'other' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'scoreNewsSentiment')]: { taskLabel: '舆情评分', action: 'analysis' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'enrichNewsDocuments')]: { taskLabel: '舆情正文', action: 'collect' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'normalizeRawRecords')]: { taskLabel: '原始记录归一', action: 'other' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'recoverPendingRawRecords')]: { taskLabel: '原始记录回捞', action: 'other' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'assessChangedItems')]: { taskLabel: '变更判定', action: 'analysis' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'groupMarketAnalysisChange')]: { taskLabel: '变更分组', action: 'analysis' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'recoverMarketAnalysisRuns')]: { taskLabel: '分析恢复', action: 'analysis' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'sweepStalledAnalysisRuns')]: { taskLabel: '分析收尸', action: 'analysis' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'analysisSessionSlots')]: { taskLabel: '分析盘口', action: 'analysis' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'verifyMarketAnalysisPredictions')]: { taskLabel: '预测校验', action: 'analysis' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshSentimentAggregates')]: { taskLabel: '舆情汇总', action: 'analysis' },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'retain-market-history')]: { taskLabel: '历史保留', action: 'other' }
 }
 
 const auditActionLabels: Readonly<Record<string, string>> = {

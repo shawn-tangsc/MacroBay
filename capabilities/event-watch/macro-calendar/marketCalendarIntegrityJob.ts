@@ -27,8 +27,8 @@ export const CALENDAR_INTEGRITY_INTERVAL_MS = 24 * 60 * 60_000
 export function calendarIntegrityDefinition(): Readonly<Record<string, unknown>> {
   return {
     id: CALENDAR_INTEGRITY_JOB_ID,
-    owner: 'product' as const,
-    productId: CALENDAR_PRODUCT_ID,
+    owner: 'capability' as const,
+    capabilityId: 'event-watch',
     handlerId: CALENDAR_INTEGRITY_JOB_ID,
     title: { 'zh-CN': '日历数据一致性巡检', 'en-US': 'Calendar data integrity check' },
     audience: 'internal' as const,

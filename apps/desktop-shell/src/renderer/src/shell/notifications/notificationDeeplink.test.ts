@@ -145,8 +145,7 @@ describe('the resolved page key exists in the registry main actually serves', ()
 
   it('lands on the route path the generator publishes, not on a hand-written key', () => {
     const entries = productMenuEntries.filter(
-      (entry) => entry.productId === briefing.productId
-        || (entry.notificationNamespace ?? entry.productId) === briefing.productId
+      (entry) => (entry.notificationNamespace ?? entry.productId) === briefing.productId
     )
     expect(entries).toHaveLength(1)
     expect(resolveNotificationNavigation(briefing, productMenuEntries)).toEqual({ navKey: entries[0]!.routePath })

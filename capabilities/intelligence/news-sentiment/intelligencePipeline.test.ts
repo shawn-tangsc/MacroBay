@@ -460,7 +460,7 @@ describe('intelligencePipeline', () => {
       }
     })
     const jobRuntime = createJobRuntime()
-    registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline })
+    registerIntelligenceJobs(jobRuntime, { pipeline })
 
     const alternativeRun = await jobRuntime.enqueueDefinition(collectDefinition(alternative.sourceId))
     await alternativePersistenceEntered.promise
@@ -539,7 +539,7 @@ describe('intelligencePipeline', () => {
         }
       })
       const jobRuntime = createJobRuntime()
-      registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline })
+      registerIntelligenceJobs(jobRuntime, { pipeline })
 
       const alternativeRun = await jobRuntime.enqueueDefinition(collectDefinition(alternative.sourceId))
       const binanceRun = await jobRuntime.enqueueDefinition(collectDefinition(spot.sourceId))
@@ -958,8 +958,8 @@ function createPipeline(now?: () => string) {
 function collectDefinition(sourceId: string) {
   return {
     id: `market-intelligence.collect:${sourceId}`,
-    owner: 'product' as const,
-    productId: 'market-intelligence',
+    owner: 'capability' as const,
+    capabilityId: 'data-sources',
     handlerId: 'market-intelligence.collectSource',
     title: `Collect ${sourceId}`,
     trigger: { kind: 'manual' as const },

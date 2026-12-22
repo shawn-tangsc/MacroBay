@@ -1,4 +1,4 @@
-import type { JobOwner, JobRuntime } from '@platform/jobs'
+import type { JobRuntime } from '@platform/jobs'
 
 /**
  * 分析运行入队机制（平台）：把冻结作业排上去、等冻结边界、回报结果。
@@ -42,8 +42,6 @@ export type AnalysisRunFreezeEnqueueInput = Readonly<{
 export type AnalysisRunFreezeJobBinding = Readonly<{
   handlerId: string
   definitionIdPrefix: string
-  owner: JobOwner
-  productId: string
   titleOf: (input: Readonly<{ analysisPhase: string }>) => string
 }>
 
@@ -82,8 +80,7 @@ export function createAnalysisRunEnqueuer(
     try {
       const job = await deps.jobRuntime.enqueueDefinition({
         id: `${deps.job.definitionIdPrefix}${input.eventGroupId}`,
-        owner: deps.job.owner,
-        productId: deps.job.productId,
+        owner: 'platform',
         handlerId: deps.job.handlerId,
         title: deps.job.titleOf({ analysisPhase: input.analysisPhase }),
         trigger: { kind: 'manual' },

@@ -38,8 +38,8 @@ export const CALENDAR_EVENT_UPCOMING_EVENT_ID = CALENDAR_NOTIFICATION_EVENT_IDS.
 export function calendarEventReminderDefinition(): Readonly<Record<string, unknown>> {
   return {
     id: CALENDAR_EVENT_REMINDER_JOB_ID,
-    owner: 'product' as const,
-    productId: CALENDAR_PRODUCT_ID,
+    owner: 'capability' as const,
+    capabilityId: 'event-watch',
     handlerId: CALENDAR_EVENT_REMINDER_JOB_ID,
     // 作业名必须双语（`job-title-localization-contract.md`）：运行日志与定时任务页都直接显示它，
     // 单写英文等于界面上出现内部名。

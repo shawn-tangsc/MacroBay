@@ -25,8 +25,7 @@ export type SourceReadHandlerSourcesPort = Readonly<{
 }>
 
 export type ReadSourceHandlerDeps = Readonly<{
-  /** 当前产品 id（由装配注入，能力不写死产品名）；用于过滤本产品登记的任务与排期。 */
-  productId: string
+  /** 作业归属已改 capabilityId：这里统计所有能力自有任务与排期（平台内部任务不计）。 */
   jobRuntime: Pick<JobRuntime, 'listRecentRuns' | 'listSchedules'>
   sources: SourceReadHandlerSourcesPort
 }>
@@ -48,7 +47,7 @@ export async function handleGetOperationsHealth(
   const health = await deps.sources.getOperationsHealth()
   const ownedRuns = deps.jobRuntime
     .listRecentRuns(RUN_SAMPLE_LIMIT)
-    .filter((run) => run.productId === deps.productId || run.handlerId.startsWith(`${deps.productId}.`))
+    .filter((run) => run.owner === 'capability')
   const running = ownedRuns.filter((run) => run.status === 'running')
   const nowMs = Date.now()
   const lastJobAt = running
@@ -71,7 +70,7 @@ export async function handleGetOperationsHealth(
     operations: {
       registeredSchedules: deps.jobRuntime
         .listSchedules()
-        .filter((definition) => definition.productId === deps.productId || definition.id.startsWith(`${deps.productId}.`)).length,
+        .filter((definition) => definition.owner === 'capability').length,
       runningJobs: running.length,
       ...(lastJobAt ? { lastJobAt } : {}),
       stuck: failedSource || stuckRun

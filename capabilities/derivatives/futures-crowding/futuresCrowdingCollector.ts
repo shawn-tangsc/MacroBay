@@ -188,8 +188,8 @@ export function createFuturesCrowdingCollector(deps: Readonly<{
        */
       const definition: ScheduledJobDefinition = {
         id: jobId,
-        owner: 'product',
-        productId: futuresCrowdingCollectionPolicy.productId,
+        owner: 'capability',
+        capabilityId: 'derivatives',
         handlerId: jobId,
         title: `Collect futures crowding: ${kind}`,
         audience: 'user',

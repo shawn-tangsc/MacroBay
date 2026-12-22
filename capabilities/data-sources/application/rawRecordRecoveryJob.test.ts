@@ -54,12 +54,10 @@ const TITLE = { 'zh-CN': '补齐待归一化的原始记录', 'en-US': 'Recover 
 
 function registrationOf() {
   return {
-    productId: 'test-product',
     definitionId: 'test-product.recover-pending-raw-records',
     title: TITLE,
     enqueueJobs: (runtime: Pick<JobRuntime, 'enqueueDefinition'>, jobIds: readonly string[], payload: Record<string, unknown>) =>
       enqueueIntelligencePipelineJobs(runtime, jobIds, payload, {
-        productId: 'test-product',
         titleOf: (handlerId) => `Test ${handlerId.split('.').pop() ?? handlerId}`
       })
   }
@@ -68,7 +66,6 @@ function registrationOf() {
 describe('rawRecordRecoveryJob', () => {
   it('is a ten-minute interval job with a bilingual title, so the job list never shows an internal name', () => {
     const definition = rawRecordRecoveryDefinition({
-      productId: 'test-product',
       definitionId: 'test-product.recover-pending-raw-records',
       title: TITLE
     })

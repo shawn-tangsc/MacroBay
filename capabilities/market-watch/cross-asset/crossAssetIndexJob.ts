@@ -26,7 +26,7 @@ export function crossAssetIndexJobDefinitions(
    */
   if (collection !== 'scheduled') return []
   const definition = {
-    id: CROSS_ASSET_INDEX_COLLECT_JOB_ID, owner: 'product' as const, productId: PRODUCT_ID,
+    id: CROSS_ASSET_INDEX_COLLECT_JOB_ID, owner: 'capability' as const, capabilityId: 'market-watch',
     handlerId: CROSS_ASSET_INDEX_COLLECT_JOB_ID, title: 'Collect the real Nasdaq 100 index',
     audience: 'user' as const,
     trigger: { kind: 'interval' as const, intervalMs: crossAssetPolicy.index.intervalMs, anchor: 'lastComplete' as const },

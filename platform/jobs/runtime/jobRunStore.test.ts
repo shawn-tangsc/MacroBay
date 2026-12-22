@@ -9,8 +9,8 @@ describe('jobRunStore', () => {
     const run = store.createRun({
       definitionId: 'job-1',
       handlerId: 'handler-1',
-      owner: 'product',
-      productId: 'sample-product',
+      owner: 'capability',
+      capabilityId: 'sample-product',
       title: 'Test Job',
       trigger: { kind: 'manual' },
       payload: { id: 1 },
@@ -51,8 +51,8 @@ describe('jobRunStore', () => {
     const run = store.createRun({
       definitionId: 'job-1',
       handlerId: 'handler-1',
-      owner: 'product',
-      productId: 'sample-product',
+      owner: 'capability',
+      capabilityId: 'sample-product',
       title: 'Queued at restart',
       trigger: { kind: 'manual' },
       payload: {},
@@ -61,7 +61,7 @@ describe('jobRunStore', () => {
     const finished = store.createRun({
       definitionId: 'job-2',
       handlerId: 'handler-1',
-      owner: 'product',
+      owner: 'capability',
       title: 'Already finished',
       trigger: { kind: 'manual' },
       payload: {},
@@ -156,8 +156,8 @@ describe('jobRunStore', () => {
     store.markFailed(second.id, 'failed')
     store.createRun({
       ...baseInput('product-job'),
-      owner: 'product',
-      productId: 'sample-product',
+      owner: 'capability',
+      capabilityId: 'sample-product',
       payload: { taskId: 'task-1' }
     })
 

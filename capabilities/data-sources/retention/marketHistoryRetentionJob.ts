@@ -96,7 +96,7 @@ export function registerMarketHistoryRetentionJob(
 ): void {
   jobRuntime.registerHandler(MARKET_HISTORY_RETENTION_JOB_ID, async () => { await run() })
   const definition = {
-    id: MARKET_HISTORY_RETENTION_JOB_ID, owner: 'product' as const, productId: PRODUCT_ID,
+    id: MARKET_HISTORY_RETENTION_JOB_ID, owner: 'capability' as const, capabilityId: 'data-sources',
     handlerId: MARKET_HISTORY_RETENTION_JOB_ID, title: 'Retain market history',
     audience: 'internal' as const,
     trigger: { kind: 'interval' as const, intervalMs: marketHistoryRetentionPolicy.intervalMs, anchor: 'lastComplete' as const },

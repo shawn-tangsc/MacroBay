@@ -18,7 +18,7 @@ function queuedRun(definition: JobDefinition): JobRunRecord {
     definitionId: definition.id,
     handlerId: definition.handlerId,
     owner: definition.owner,
-    productId: definition.productId,
+    capabilityId: definition.capabilityId,
     title: jobTitleText(definition.title),
     status: 'queued',
     trigger: definition.trigger,
@@ -57,8 +57,8 @@ describe('BEA official-release job runtime', () => {
     expect(fixture.registerHandler).toHaveBeenCalledWith(beaOfficialReleaseJobPolicy.handlerId, expect.any(Function))
     expect(fixture.setSchedule).toHaveBeenCalledWith(expect.objectContaining({
       id: beaOfficialReleaseJobPolicy.definitionId,
-      owner: 'product',
-      productId: 'market-intelligence',
+      owner: 'capability',
+      capabilityId: 'event-watch',
       handlerId: beaOfficialReleaseJobPolicy.handlerId,
       trigger: { kind: 'interval', intervalMs: beaOfficialReleaseJobPolicy.schedulerIntervalMs, anchor: 'lastComplete' }
     }))

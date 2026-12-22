@@ -373,7 +373,6 @@ export function configureDataSourcesServicePorts(ports: DataSourcesServicePorts 
 function registerSourceJobs(ports: DataSourcesRuntimePorts): void {
   if (registeredSourceJobs || ports.jobRuntime === undefined || ports.dataDir === undefined) return
   registerDataSourceSourceJobs({
-    productId: ports.productId,
     dataDir: ports.dataDir,
     archiveBaseDir: join(ports.dataDir, 'intelligence-archive'),
     jobRuntime: ports.jobRuntime,
@@ -469,7 +468,7 @@ export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | und
   }
   registerSourceJobs(ports)
   // 采集写了库 → intelligence.dataChanged 的运行终态发射器：能力自己挂到平台扇出上（幂等）。
-  registerIntelligenceDataChangedEvents(ports.productId, { resolveTarget: intelligenceDataChangedTarget })
+  registerIntelligenceDataChangedEvents(ports.productId, 'data-sources', { resolveTarget: intelligenceDataChangedTarget })
   configuredRuntime = Object.freeze({
     productId: ports.productId,
     providerRegistry,

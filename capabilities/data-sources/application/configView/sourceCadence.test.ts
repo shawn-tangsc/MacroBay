@@ -15,8 +15,8 @@ import { frequencyReadoutView, readSourceCadence } from './sourceCadence'
 function schedule(overrides: Readonly<Partial<JobScheduleView>> & Readonly<{ id: string }>): JobScheduleView {
   return {
     title: { text: 'Collect' } as never,
-    owner: 'product',
-    productId: 'market-intelligence',
+    owner: 'capability',
+    capabilityId: 'data-sources',
     trigger: { kind: 'interval', intervalMs: 900_000, anchor: 'lastComplete' },
     registered: true,
     nextRunAt: null,

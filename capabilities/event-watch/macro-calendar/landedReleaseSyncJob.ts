@@ -139,8 +139,8 @@ export function createLandedReleaseSyncJob(deps: Readonly<{
     async enqueueNow() {
       const definition: JobDefinition = {
         id: landedReleaseSyncJobPolicy.definitionId,
-        owner: 'product',
-        productId: CALENDAR_PRODUCT_ID,
+        owner: 'capability',
+        capabilityId: 'event-watch',
         handlerId: landedReleaseSyncJobPolicy.handlerId,
         title: landedReleaseSyncJobPolicy.title,
         // 一次性运行：**没有 `audience`**——它不进调度表，读者既配置不了也停不了（契约这么规定的）。

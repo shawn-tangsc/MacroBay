@@ -28,8 +28,6 @@ export function wireDailyBriefingJobs(deps: Readonly<{
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
   /** 通知端口；缺省表示未装配运行时，排期照常、只是不报「时区无效」。 */
   submitNotification?: DailyBriefingNoticeSubmit
-  /** 平台装配按 `product.manifest.id` 传入；缺省保留迁移期调用方的旧值。 */
-  productId?: string
 }>): (timeZone: string) => Promise<void> {
   // 一期因为时区读不出来被暂停时，读者不会自己发现（自动生成静默停了）。一天一条由去重键判。
   const onPaused = (): void => {
@@ -95,13 +93,12 @@ export function wireDailyBriefingJobs(deps: Readonly<{
     getLocale: deps.getLocale,
     timeZone: deps.timeZone,
     getPeriods: () => deps.periods.getPeriods(),
-    onPaused,
-    ...(deps.productId === undefined ? {} : { productId: deps.productId })
+    onPaused
   })
   // 启动即看一次：昨天到今天之间错过的，就在这里补。
   catchUp()
   return async (timeZone) => {
-    applyDailyBriefingSchedules(deps.jobRuntime, await deps.periods.getPeriods(), timeZone, onPaused, deps.productId)
+    applyDailyBriefingSchedules(deps.jobRuntime, await deps.periods.getPeriods(), timeZone, onPaused)
     // 重排之后再看一次：换时区可能把某一期推进"今天已过点"的状态。
     catchUp()
   }

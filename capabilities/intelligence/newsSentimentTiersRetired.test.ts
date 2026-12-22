@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest'
  * - **只看代码**：整行注释（`//`、`*`、`/*`）不算命中——历史说明里提到旧名字不构成消费者，
  *   但代码里任何一处引用都会红。
  */
-const ROOT = join(process.cwd(), 'products', 'market-intelligence')
+const ROOT = join(process.cwd(), 'products', 'crypto')
 const RETIRED = /newsSentimentTiers|NewsSentimentTier|DEFAULT_NEWS_PUSH_THRESHOLD|meetsTierThreshold|isAlertWorthy/u
 
 function sourceFiles(dir: string, out: string[] = []): string[] {

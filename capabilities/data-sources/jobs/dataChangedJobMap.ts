@@ -10,6 +10,7 @@
  * 的用例会检查表内每个 id 都有登记。
  */
 import { jobDefinitionIdOf } from '@platform/jobs/contracts/jobIds'
+import { LEGACY_JOB_DEFINITION_NAMESPACE } from '@capabilities/shared-contracts'
 
 import {
   createIntelligenceDataChangedTargetResolver
@@ -39,14 +40,14 @@ import {
 export type { DataChangedTarget }
 
 /** 其它能力包拥有的作业 id（迁移期字符串，与各 owner 的契约一致；见文件头）。 */
-const MACRO_MARKET_COLLECT_JOB_ID = jobDefinitionIdOf('market-intelligence', 'collect-macro-market')
-const REAL_MARKET_API_DXY_COLLECT_JOB_ID = jobDefinitionIdOf('market-intelligence', 'collect-realmarketapi-dxy')
-const BINANCE_XAU_COLLECT_JOB_ID = jobDefinitionIdOf('market-intelligence', 'collect-binance-xau')
-const CROSS_ASSET_INDEX_COLLECT_JOB_ID = jobDefinitionIdOf('market-intelligence', 'collect-cross-asset-index')
-const OPTION_SKEW_COLLECT_JOB_ID = jobDefinitionIdOf('market-intelligence', 'collect-option-skew')
-const DAILY_BRIEFING_JOB = jobDefinitionIdOf('market-intelligence', 'dailyBriefing')
-const CALENDAR_EVENT_REMINDER_JOB_ID = jobDefinitionIdOf('market-intelligence', 'calendar-event-reminder')
-const MARKET_HISTORY_RETENTION_JOB_ID = jobDefinitionIdOf('market-intelligence', 'retain-market-history')
+const MACRO_MARKET_COLLECT_JOB_ID = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'collect-macro-market')
+const REAL_MARKET_API_DXY_COLLECT_JOB_ID = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'collect-realmarketapi-dxy')
+const BINANCE_XAU_COLLECT_JOB_ID = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'collect-binance-xau')
+const CROSS_ASSET_INDEX_COLLECT_JOB_ID = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'collect-cross-asset-index')
+const OPTION_SKEW_COLLECT_JOB_ID = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'collect-option-skew')
+const DAILY_BRIEFING_JOB = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'dailyBriefing')
+const CALENDAR_EVENT_REMINDER_JOB_ID = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'calendar-event-reminder')
+const MARKET_HISTORY_RETENTION_JOB_ID = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'retain-market-history')
 
 const DASHBOARD: readonly PanelId[] = ['dashboard']
 const CALENDAR: readonly PanelId[] = ['economic-calendar']
@@ -77,9 +78,9 @@ const BY_HANDLER_ID: Readonly<Record<string, DataChangedTarget>> = {
   [OPTION_SKEW_COLLECT_JOB_ID]: { panels: DASHBOARD, sources: ['deribit-options'] },
   [MARKET_HISTORY_RETENTION_JOB_ID]: NONE,
   // 日历侧：经济日历面板。
-  [jobDefinitionIdOf('market-intelligence', 'refreshMacroCalendar')]: { panels: CALENDAR, sources: [] },
-  [jobDefinitionIdOf('market-intelligence', 'syncBlsScheduleAndValues')]: { panels: CALENDAR, sources: [] },
-  [jobDefinitionIdOf('market-intelligence', 'refreshBeaOfficialReleases')]: { panels: CALENDAR, sources: [] },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshMacroCalendar')]: { panels: CALENDAR, sources: [] },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'syncBlsScheduleAndValues')]: { panels: CALENDAR, sources: [] },
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshBeaOfficialReleases')]: { panels: CALENDAR, sources: [] },
   [CALENDAR_EVENT_REMINDER_JOB_ID]: NONE,
   // 只写日报/归档/维护，不在这两个面板里读。
   [DAILY_BRIEFING_JOB]: NONE,
@@ -91,7 +92,7 @@ const BY_HANDLER_ID: Readonly<Record<string, DataChangedTarget>> = {
 
 /** 动态 handler：市场日历按 feed 派生 `${base}.${feedKey}`，前缀认。 */
 const BY_HANDLER_PREFIX = [
-  [jobDefinitionIdOf('market-intelligence', 'refreshMarketCalendar'), { panels: CALENDAR, sources: [] }]
+  [jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshMarketCalendar'), { panels: CALENDAR, sources: [] }]
 ] as const satisfies readonly (readonly [string, DataChangedTarget])[]
 
 /** 一次运行的影响面：未登记的 handler 返回 `undefined`，由调用方**抛错**（不许静默跳过）。 */
@@ -114,7 +115,7 @@ export const REGISTERED_DATA_CHANGED_HANDLER_IDS: readonly string[] = [
   CROSS_ASSET_INDEX_COLLECT_JOB_ID,
   OPTION_SKEW_COLLECT_JOB_ID,
   MARKET_HISTORY_RETENTION_JOB_ID,
-  jobDefinitionIdOf('market-intelligence', 'refreshMacroCalendar'),
-  jobDefinitionIdOf('market-intelligence', 'syncBlsScheduleAndValues'),
-  jobDefinitionIdOf('market-intelligence', 'refreshBeaOfficialReleases')
+  jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshMacroCalendar'),
+  jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'syncBlsScheduleAndValues'),
+  jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshBeaOfficialReleases')
 ]

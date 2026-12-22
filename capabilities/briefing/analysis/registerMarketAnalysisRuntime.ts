@@ -403,7 +403,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       },
       // 恢复补排的运行也要带着读者选的模型入队（冷启动竞态的根因就在这里）。
     })
-  }, { productId: input.identity.productId, definitionIdPrefix: 'market-analysis:', sessionSlotsDefinition: marketOpenSessionSlotsJobDefinition(input.identity.productId), dailyMacroJobId: DAILY_MACRO_ANALYSIS_JOB, calendarReleaseAnalysisDefinition: calendarReleaseAnalysisScanDefinition(),
+  }, { productId: input.identity.productId, definitionIdPrefix: 'market-analysis:', sessionSlotsDefinition: marketOpenSessionSlotsJobDefinition(), dailyMacroJobId: DAILY_MACRO_ANALYSIS_JOB, dailyMacroCapabilityId: 'macro-research', calendarReleaseAnalysisDefinition: calendarReleaseAnalysisScanDefinition(),
     isRegisteredTriggerKey, ownsAttemptRow: isSignalTriggerKey }, { startRecovery: false })
 
   /**

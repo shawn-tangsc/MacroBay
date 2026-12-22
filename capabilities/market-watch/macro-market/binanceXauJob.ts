@@ -17,7 +17,7 @@ function jobIdOf(market: BinanceXauMarket): string {
 export function binanceXauJobDefinitions(market: BinanceXauMarket): readonly Readonly<Record<string, unknown>>[] {
   const id = jobIdOf(market)
   const definition = {
-    id, owner: 'product' as const, productId: MARKET_WATCH_PRODUCT_ID,
+    id, owner: 'capability' as const, capabilityId: 'market-watch',
     handlerId: BINANCE_XAU_COLLECT_JOB_ID,
     title: market === 'futures' ? 'Collect Binance XAU perpetual' : 'Collect Binance XAU spot',
     audience: 'user' as const,

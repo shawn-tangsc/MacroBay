@@ -37,9 +37,8 @@ export type RawRecordRecoveryDeps = Readonly<{
   pendingRawRecordCount?: () => number
 }>
 
-/** 调度定义与下游入队都带注册方身份：产品 id、定义 id、标题与作业标题归装配方。 */
+/** 调度定义与下游入队都不带产品 id：归属能力 id（data-sources），定义 id、标题归装配方。 */
 export type RawRecordRecoveryRegistration = Readonly<{
-  productId: string
   definitionId: string
   title: Readonly<Record<string, string>>
   enqueueJobs: (
@@ -50,12 +49,12 @@ export type RawRecordRecoveryRegistration = Readonly<{
 }>
 
 export function rawRecordRecoveryDefinition(
-  registration: Pick<RawRecordRecoveryRegistration, 'productId' | 'definitionId' | 'title'>
+  registration: Pick<RawRecordRecoveryRegistration, 'definitionId' | 'title'>
 ): Readonly<Record<string, unknown>> {
   return {
     id: registration.definitionId,
-    owner: 'product' as const,
-    productId: registration.productId,
+    owner: 'capability' as const,
+    capabilityId: 'data-sources',
     handlerId: INTELLIGENCE_RECOVER_PENDING_RAW_RECORDS_JOB,
     // 作业名必须双语：运行日志与定时任务页直接显示它，单写英文等于界面上出现内部名。
     title: registration.title,

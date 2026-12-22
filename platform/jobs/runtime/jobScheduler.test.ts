@@ -358,8 +358,8 @@ describe('jobScheduler', () => {
 function createDefinition(overrides: Partial<JobDefinition>): JobDefinition {
   return {
     id: 'job-default',
-    owner: 'product',
-    productId: 'sample-product',
+    owner: 'capability',
+    capabilityId: 'sample-product',
     handlerId: 'handler',
     title: 'Job',
     trigger: { kind: 'manual' },

@@ -6,6 +6,7 @@
  * 回捞作业注册时自行 `setSchedule`；其余流水线作业由事件/读者动作入队（不排期）。
  */
 import { jobDefinitionIdOf } from '@platform/jobs/contracts/jobIds'
+import { LEGACY_JOB_DEFINITION_NAMESPACE } from '@capabilities/shared-contracts'
 
 import { INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB } from '../contracts/jobIds'
 import { rawRecordRecoveryDefinition } from '../application/rawRecordRecoveryJob'
@@ -18,12 +19,10 @@ export const INTELLIGENCE_RAW_RECORD_RECOVERY_JOB_TITLE = Object.freeze({
 
 /** 回捞作业定义：定义 id 与标题由装配方身份派生/传入，handler id 归本包契约。 */
 export function intelligenceRawRecordRecoveryJobDefinition(
-  productId: string,
   input: Readonly<{ definitionId?: string; title?: Readonly<Record<string, string>> }> = {}
 ) {
   return rawRecordRecoveryDefinition({
-    productId,
-    definitionId: input.definitionId ?? jobDefinitionIdOf(productId, 'recover-pending-raw-records'),
+    definitionId: input.definitionId ?? jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'recover-pending-raw-records'),
     title: input.title ?? INTELLIGENCE_RAW_RECORD_RECOVERY_JOB_TITLE
   })
 }
@@ -33,11 +32,11 @@ export function intelligenceRawRecordRecoveryJobDefinition(
  * 与回捞共用 `normalizeRawRecords` handler，但以 `startup` 触发、不排期；它只在启动链里
  * 入队一次并等待终态，所以定义 id 是独立的。
  */
-export function intelligenceRawRecordStartupRecoveryJobDefinition(productId: string) {
+export function intelligenceRawRecordStartupRecoveryJobDefinition() {
   return {
-    id: `${productId}.startup-recover-pending-raw-records`,
-    owner: 'product' as const,
-    productId,
+    id: `${LEGACY_JOB_DEFINITION_NAMESPACE}.startup-recover-pending-raw-records`,
+    owner: 'capability' as const,
+    capabilityId: 'data-sources',
     handlerId: INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB,
     title: 'Recover pending intelligence raw records',
     trigger: { kind: 'startup' as const },

@@ -11,6 +11,7 @@
 import type { HallStreamLanguage } from '@platform/agent-hall'
 import { jobDefinitionIdOf } from '@platform/jobs/contracts/jobIds'
 import type { JobRuntime } from '@platform/jobs'
+import { LEGACY_JOB_DEFINITION_NAMESPACE } from '@capabilities/shared-contracts'
 
 import type { IntelligenceArchiveService } from '../application/intelligenceArchiveService'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
@@ -77,8 +78,6 @@ export type IntelligenceNewsSentimentJobDeps = Readonly<{
 export type CapitalConditionsRefreshLog = Readonly<{ level: 'info' | 'warn'; message: string }>
 
 export type IntelligenceJobsDeps = Readonly<{
-  /** 作业归属的产品 id（迁移期作业定义命名空间由它拼出；能力层不写死）。 */
-  productId: string
   pipeline: IntelligencePipeline
   archiveService?: Pick<IntelligenceArchiveService, 'compactSource'>
   replayService?: Pick<IntelligenceReplayService, 'replayWindow'>
@@ -120,9 +119,8 @@ function defaultSourceDefinitionOf(sourceId: string): Readonly<{ provides?: read
 }
 
 export function registerIntelligenceJobs(jobRuntime: JobRuntime, deps: IntelligenceJobsDeps): void {
-  const { pipeline, archiveService, replayService, translationService, productId } = deps
+  const { pipeline, archiveService, replayService, translationService } = deps
   const identity = {
-    productId,
     titleOf: deps.jobTitleOf ?? defaultJobTitleOf
   }
   const enqueueJobs = (runtime: Pick<JobRuntime, 'enqueueDefinition'>, jobIds: readonly string[], payload: Record<string, unknown>) =>
@@ -140,8 +138,7 @@ export function registerIntelligenceJobs(jobRuntime: JobRuntime, deps: Intellige
       ? {}
       : { pendingRawRecordCount: () => deps.rawRecordStore!.listUnprocessed().length })
   }, {
-    productId,
-    definitionId: deps.rawRecordRecoveryDefinitionId ?? jobDefinitionIdOf(productId, 'recover-pending-raw-records'),
+    definitionId: deps.rawRecordRecoveryDefinitionId ?? jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'recover-pending-raw-records'),
     title: INTELLIGENCE_RAW_RECORD_RECOVERY_JOB_TITLE,
     enqueueJobs
   })

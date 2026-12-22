@@ -6,8 +6,6 @@ import type { TranslateIntelligenceItemsJobInput } from '../schema/intelligenceT
 
 export type TranslationQueueOwner = Readonly<{
   jobRuntime: JobRuntime
-  /** 作业归属的产品 id（迁移期由产品装配注入；能力包不写产品 id 字面量）。 */
-  productId: string
 }>
 
 /**
@@ -40,8 +38,8 @@ async function enqueueTranslationJob(
   const itemCount = input.itemIds?.length ?? input.clusterIds?.length ?? input.translationIds?.length ?? 1
   await owner.jobRuntime.enqueueDefinition({
     id: translationJobDefinitionId(input.sourceId),
-    owner: 'product',
-    productId: owner.productId,
+    owner: 'capability',
+    capabilityId: 'data-sources',
     handlerId: INTELLIGENCE_TRANSLATE_ITEMS_JOB,
     title: 'Translate intelligence items',
     trigger: { kind: 'manual' },

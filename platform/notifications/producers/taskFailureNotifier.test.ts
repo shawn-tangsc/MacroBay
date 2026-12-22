@@ -29,7 +29,7 @@ function run(overrides: Partial<JobRunRecord> = {}): JobRunRecord {
 const SNAPSHOT = { 'zh-CN': '央行利率决议采集', 'en-US': 'Central bank rate decision' }
 
 function notifier(overrides: {
-  taskNameSnapshot?: (input: { definitionId: string; productId?: string }) =>
+  taskNameSnapshot?: (input: { definitionId: string }) =>
     { 'zh-CN': string; 'en-US': string } | undefined
 } = {}) {
   const submit = vi.fn<(request: NotificationSubmitRequest) => Promise<unknown>>(async () => undefined)
@@ -126,12 +126,19 @@ describe('task failure notifier', () => {
     expect(JSON.stringify(request)).not.toContain('x'.repeat(200))
   })
 
-  it('uses the handler id as producerId: the ownership table claims handlers, not period-bearing definition ids', async () => {
+  it('uses the handler id as producerId and lands on platform task automation, not a product page', async () => {
     const { submit, notify } = notifier()
-    await notify({ run: run({ owner: 'product', productId: 'sample-product' }), cause: 'executed' })
+    await notify({ run: run({ owner: 'capability', capabilityId: 'sample-capability' }), cause: 'executed' })
     const request = submit.mock.calls[0]?.[0] as NotificationSubmitRequest
     // 让渡表是 manifest 里的静态表：definitionId 天天新一期就 claim 不上，handler 才稳定。
     expect(request.producerId).toBe('handler-1')
     expect(request.producerId).not.toBe('definition-1')
+    expect(request.deeplink).toMatchObject({
+      scope: 'platform',
+      settingsSectionId: 'task-automation',
+      entityType: 'job-definition',
+      entityId: 'definition-1'
+    })
+    expect(request.deeplink).not.toHaveProperty('productId')
   })
 })

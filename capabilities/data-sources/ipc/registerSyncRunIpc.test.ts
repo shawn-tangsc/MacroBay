@@ -164,7 +164,7 @@ describe('sync run analysis column', () => {
       handlerId: 'market-intelligence.translateItems'
     })
     expect(runQueries.at(-1)).toMatchObject({
-      productId: 'market-intelligence',
+      owner: 'capability',
       newestFirst: true,
       limit: 500,
       handlerId: 'market-intelligence.translateItems'

@@ -203,7 +203,7 @@ export function createIntelligenceTranslationService(deps: IntelligenceTranslati
     },
 
     async queueMissing(input: TranslateIntelligenceItemsJobInput): Promise<SafeTranslationJobSummary> {
-      const queuedCount = await enqueueTranslationBatches({ jobRuntime: deps.jobRuntime, productId: deps.productId }, input, deps.pipeline.listItems())
+      const queuedCount = await enqueueTranslationBatches({ jobRuntime: deps.jobRuntime }, input, deps.pipeline.listItems())
       lastJobAt = new Date().toISOString()
       lastJobSummary = `Queued ${queuedCount} translation work item(s).`
       return {
@@ -220,7 +220,7 @@ export function createIntelligenceTranslationService(deps: IntelligenceTranslati
     async maybeEnqueueForNewItems(itemIds: string[]): Promise<void> {
       const settings = await deps.storage.readSettings()
       if (!settings.autoTranslateEnabled || itemIds.length === 0) return
-      await enqueueTranslationBatches({ jobRuntime: deps.jobRuntime, productId: deps.productId }, {
+      await enqueueTranslationBatches({ jobRuntime: deps.jobRuntime }, {
         itemIds,
         reason: 'new-item'
       }, deps.pipeline.listItems())

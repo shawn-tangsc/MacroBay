@@ -151,7 +151,6 @@ function bindIntelligenceToolPorts(ports: IntelligenceRuntimePorts, self: Intell
   })
   setIntelligenceSourceOpsToolsPort({
     sourceRead: {
-      productId: ports.productId,
       jobRuntime: ports.jobRuntime,
       sources: {
         getOperationsHealth: () => service.getOperationsHealth(),

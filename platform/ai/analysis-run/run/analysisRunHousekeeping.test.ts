@@ -20,7 +20,7 @@ const JOB_IDS = analysisRunJobIds('market-intelligence')
 function terminalFreezeRun(attemptLedgerId: string): JobRunRecord {
   return {
     id: `job-${attemptLedgerId}`, definitionId: `analysis:${attemptLedgerId}`,
-    handlerId: JOB_IDS.freezeSnapshot, owner: 'product', productId: 'market-intelligence',
+    handlerId: JOB_IDS.freezeSnapshot, owner: 'capability', capabilityId: 'market-intelligence',
     title: 'Freeze signal analysis snapshot', status: 'failed', trigger: { kind: 'manual' },
     payload: { eventGroupId: 'mi-eg-1', triggerKey: 'signal.market-state.sharp-move', attemptLedgerId },
     attempt: 1, maxAttempts: 1, createdAt: '2026-11-30T15:14:33.000Z',

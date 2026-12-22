@@ -46,8 +46,8 @@ export function createBlsScheduleAndValuesScheduler(deps: Readonly<{
   function automaticDefinition(): ScheduledJobDefinition {
     return {
       id: policy.definitionId,
-      owner: 'product',
-      productId: CALENDAR_PRODUCT_ID,
+      owner: 'capability',
+      capabilityId: 'event-watch',
       handlerId: policy.handlerId,
       title: policy.title,
       audience: 'user' as const,

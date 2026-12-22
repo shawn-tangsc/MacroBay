@@ -127,8 +127,8 @@ export function createNarwhalCalendarScheduler(deps: Readonly<{
 function maybeDefinition(policy: typeof narwhalCalendarTickPolicy | typeof narwhalCalendarSweepPolicy): ScheduledJobDefinition {
   return {
     id: policy.definitionId,
-    owner: 'product',
-    productId: CALENDAR_PRODUCT_ID,
+    owner: 'capability',
+    capabilityId: 'event-watch',
     handlerId: policy.handlerId,
     title: { 'zh-CN': '市场日历 · Narwhal', 'en-US': 'Market calendar · Narwhal' },
     audience: policy.audience,

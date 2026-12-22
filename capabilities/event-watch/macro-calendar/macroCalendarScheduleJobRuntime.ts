@@ -84,7 +84,7 @@ const safeJobFailureMessage = 'Macro calendar schedule run failed.'
  * 变成一个假的“运行失败”。
  */
 const jobRecordFields = {
-  id: true, definitionId: true, handlerId: true, owner: true, productId: true, title: true,
+  id: true, definitionId: true, handlerId: true, owner: true, capabilityId: true, title: true,
   status: true, trigger: true, payload: true, concurrencyKey: true, attempt: true, maxAttempts: true,
   createdAt: true, startedAt: true, completedAt: true, lastError: true, progress: true, result: true,
   logs: true
@@ -348,8 +348,8 @@ function definition(
 ) {
   return {
     id,
-    owner: 'product' as const,
-    productId: CALENDAR_PRODUCT_ID,
+    owner: 'capability' as const,
+    capabilityId: 'event-watch',
     handlerId,
     title: 'Refresh macro calendar schedules',
     audience: 'user' as const,
@@ -417,7 +417,7 @@ function validateJobRun(
     if (!isPlainRecord(value) || !hasKnownFields(value) || !hasRequiredFields(value)) return undefined
     const record = value as Record<string, unknown>
     if (typeof record.id !== 'string' || record.id.trim().length === 0 || (expected.runId && record.id !== expected.runId)) return undefined
-    if (record.definitionId !== expected.definitionId || record.handlerId !== macroCalendarScheduleJobPolicy.handlerId || record.owner !== 'product' || record.productId !== CALENDAR_PRODUCT_ID || record.title !== 'Refresh macro calendar schedules') return undefined
+    if (record.definitionId !== expected.definitionId || record.handlerId !== macroCalendarScheduleJobPolicy.handlerId || record.owner !== 'capability' || record.capabilityId !== 'event-watch' || record.title !== 'Refresh macro calendar schedules') return undefined
     if (expected.status && record.status !== expected.status) return undefined
     if (!['queued', 'running', 'completed', 'failed', 'cancelled'].includes(record.status as string)) return undefined
     if (!isExactPayload(record.trigger, [{ kind: expected.triggerKind }])) return undefined
@@ -447,7 +447,7 @@ function hasKnownFields(value: Record<string, unknown>): boolean {
 
 function hasRequiredFields(value: Record<string, unknown>): boolean {
   try {
-    return ['id', 'definitionId', 'handlerId', 'owner', 'productId', 'title', 'status', 'trigger', 'payload', 'concurrencyKey', 'attempt', 'maxAttempts', 'createdAt', 'logs'].every((field) => Object.hasOwn(value, field))
+    return ['id', 'definitionId', 'handlerId', 'owner', 'capabilityId', 'title', 'status', 'trigger', 'payload', 'concurrencyKey', 'attempt', 'maxAttempts', 'createdAt', 'logs'].every((field) => Object.hasOwn(value, field))
   } catch {
     return false
   }

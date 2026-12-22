@@ -141,7 +141,7 @@ export function createManagedWorkerRuntime(): ManagedWorkerRuntime {
       definitionId: definition.id,
       handlerId: definition.handlerId,
       owner: definition.owner,
-      productId: definition.productId,
+      capabilityId: definition.capabilityId,
       title: definition.title,
       payload: definition.payload,
       concurrencyKey: definition.concurrencyKey,

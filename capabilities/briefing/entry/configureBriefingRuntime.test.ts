@@ -118,7 +118,7 @@ describe('briefing runtime configure (unified CapabilityRuntimePorts)', () => {
     const [definition] = runtime!.listSchedules()
     expect(definition?.id).toBe(`${DAILY_BRIEFING_JOB}.default`)
     expect(definition?.handlerId).toBe(DAILY_BRIEFING_JOB)
-    expect(definition?.productId).toBe('capsule-test')
+    expect(definition?.capabilityId).toBe('briefing')
     expect(definition?.trigger).toEqual({ kind: 'cron', expression: '0 7 * * *', timezone: 'Asia/Shanghai' })
     expect(listeners).toHaveLength(1)
   })

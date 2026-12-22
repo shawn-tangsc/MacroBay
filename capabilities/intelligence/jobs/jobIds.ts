@@ -1,4 +1,5 @@
 import { jobDefinitionIdOf } from '@platform/jobs/contracts/jobIds'
+import { LEGACY_JOB_DEFINITION_NAMESPACE } from '@capabilities/shared-contracts'
 
 /**
  * intelligence 作业 id（§4.1.20.1；迁移期沿用产品命名空间，平台装配后收回）。
@@ -6,11 +7,11 @@ import { jobDefinitionIdOf } from '@platform/jobs/contracts/jobIds'
  * 单独成文件的原因：manifest 会被渲染层经角色目录间接导入，不能拖入
  * `@capabilities/data-sources` 的 node 运行时；这里只依赖平台纯契约模块。
  */
-export const SQUARE_HOT_TOPICS_JOB_ID = jobDefinitionIdOf('market-intelligence', 'collectSquareHotTopics')
+export const SQUARE_HOT_TOPICS_JOB_ID = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'collectSquareHotTopics')
 
-export const INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB = jobDefinitionIdOf('market-intelligence', 'enrichNewsDocuments')
-export const INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB = jobDefinitionIdOf('market-intelligence', 'scoreNewsSentiment')
-export const INTELLIGENCE_ASSESS_CHANGED_ITEMS_JOB = jobDefinitionIdOf('market-intelligence', 'assessChangedItems')
-export const INTELLIGENCE_REFRESH_SENTIMENT_AGGREGATES_JOB = jobDefinitionIdOf('market-intelligence', 'refreshSentimentAggregates')
-export const INTELLIGENCE_REEVALUATE_CLUSTERS_JOB = jobDefinitionIdOf('market-intelligence', 'reevaluateClusters')
-export const INTELLIGENCE_REEVALUATE_SENTIMENT_SCOPES_JOB = jobDefinitionIdOf('market-intelligence', 'reevaluateSentimentScopes')
+export const INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'enrichNewsDocuments')
+export const INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'scoreNewsSentiment')
+export const INTELLIGENCE_ASSESS_CHANGED_ITEMS_JOB = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'assessChangedItems')
+export const INTELLIGENCE_REFRESH_SENTIMENT_AGGREGATES_JOB = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshSentimentAggregates')
+export const INTELLIGENCE_REEVALUATE_CLUSTERS_JOB = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'reevaluateClusters')
+export const INTELLIGENCE_REEVALUATE_SENTIMENT_SCOPES_JOB = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'reevaluateSentimentScopes')

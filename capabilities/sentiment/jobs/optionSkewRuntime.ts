@@ -262,8 +262,8 @@ export function createOptionSkewRuntime(deps: {
     }
     deps.jobRuntime.setSchedule({
       id: deps.jobId,
-      owner: 'product',
-      productId: deps.productId,
+      owner: 'capability',
+      capabilityId: 'sentiment',
       handlerId: deps.jobId,
       title: 'Collect the BTC option skew',
       audience: 'user',

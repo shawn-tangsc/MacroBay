@@ -324,8 +324,6 @@ export function createSignalAnalysisRequestForProduct<
     freezeJob: Object.freeze({
       handlerId: analysisRunJobIds(wiring.productId).freezeSnapshot,
       definitionIdPrefix: wiring.freezeDefinitionIdPrefix,
-      owner: 'product' as const,
-      productId: wiring.productId,
       title: wiring.freezeTitle
     })
   })

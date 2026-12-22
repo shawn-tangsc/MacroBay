@@ -396,7 +396,7 @@ function createHarness(
   const enqueueStartup = vi.fn(async () => ({ id: 'startup-run' }))
   const exactRun = (status: typeof terminalStatus, providerId = 'macro-calendar-fed') => ({
     id: 'manual-run', definitionId: `${macroCalendarScheduleJobPolicy.handlerId}.manual.${providerId}`,
-    handlerId: macroCalendarScheduleJobPolicy.handlerId, owner: 'product', productId: 'market-intelligence',
+    handlerId: macroCalendarScheduleJobPolicy.handlerId, owner: 'capability', capabilityId: 'event-watch',
     title: 'Refresh macro calendar schedules', status, trigger: { kind: 'manual' }, payload: { providerId },
     concurrencyKey: macroCalendarScheduleJobPolicy.handlerId, attempt: 1, maxAttempts: 1,
     createdAt: '2026-08-04T00:00:00.000Z', logs: [],

@@ -45,8 +45,7 @@ export function createIntelligenceSourcesService(deps: IntelligenceSourcesServic
   const sourceItems = defaults.sourceItems
   const orchestrator = createSourceRuntimeOrchestrator({
     jobRuntime: deps.jobRuntime,
-    workerRuntime: deps.workerRuntime,
-    productId: deps.productId
+    workerRuntime: deps.workerRuntime
   })
   const credentialStore = deps.credentialStore ?? createIntelligenceCredentialStore(createInMemoryIntelligenceCredentialStorage())
 

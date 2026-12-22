@@ -258,8 +258,8 @@ export function registerNarwhalHolidaysJob(
     }
     jobRuntime.setSchedule({
       id: policy.definitionId,
-      owner: 'product',
-      productId: CALENDAR_PRODUCT_ID,
+      owner: 'capability',
+      capabilityId: 'event-watch',
       handlerId: policy.handlerId,
       title: policy.title,
       audience: 'user',

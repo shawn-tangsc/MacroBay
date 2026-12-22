@@ -15,7 +15,6 @@ import { registerIntelligenceJobs } from './registerIntelligenceJobs'
 
 /** data-sources 的采集/流水线作业：经统一端口注册，依赖从能力读口晚绑定。 */
 export function registerDataSourceSourceJobs(input: Readonly<{
-  productId: string
   dataDir: string
   archiveBaseDir: string
   jobRuntime: JobRuntime
@@ -37,8 +36,8 @@ export function registerDataSourceSourceJobs(input: Readonly<{
     enqueueJob: async (jobId, payload) => {
       await input.jobRuntime.enqueueDefinition({
         id: `${jobId}:${String(payload.sourceId ?? 'global')}:${Date.now()}`,
-        owner: 'product',
-        productId: input.productId,
+        owner: 'capability',
+        capabilityId: 'data-sources',
         handlerId: jobId,
         title: `Intelligence ${jobId.split('.').pop()}`,
         trigger: { kind: 'manual' },
@@ -47,7 +46,6 @@ export function registerDataSourceSourceJobs(input: Readonly<{
     }
   })
   const jobDeps: Parameters<typeof registerIntelligenceJobs>[1] = {
-    productId: input.productId,
     pipeline,
     rawRecordStore,
     archiveService,

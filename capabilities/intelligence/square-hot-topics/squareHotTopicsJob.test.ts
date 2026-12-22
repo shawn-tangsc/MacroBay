@@ -53,7 +53,6 @@ describe('squareHotTopicsJob', () => {
     // 结果「任务一次都没跑过」而日志里一个字都没有。这里钉两条：值合法、失败会写日志。
     const { runtime, schedules, logs } = jobRuntimeWithLogs()
     const job = createSquareHotTopicsJob({
-      productId: PRODUCT_ID,
       jobRuntime: runtime,
       collect: async () => ({ state: 'failed', reason: 'parse-empty' }),
       isEnabled: async () => true,
@@ -67,7 +66,6 @@ describe('squareHotTopicsJob', () => {
   it('logs skipped instead of staying silent when the source is off at startup', async () => {
     const { runtime, schedules, logs } = jobRuntimeWithLogs()
     const job = createSquareHotTopicsJob({
-      productId: PRODUCT_ID,
       jobRuntime: runtime,
       collect: async () => ({ state: 'failed', reason: 'parse-empty' }),
       isEnabled: async () => false,
@@ -82,7 +80,6 @@ describe('squareHotTopicsJob', () => {
     const { runtime } = jobRuntime()
     const process = vi.fn(async () => {})
     const captured = createSquareHotTopicsJob({
-      productId: PRODUCT_ID,
       jobRuntime: runtime,
       collect: async () => ({ state: 'captured', itemCount: 10, capturedAt: '2026-12-09T00:00:00.000Z' }),
       process,
@@ -93,7 +90,6 @@ describe('squareHotTopicsJob', () => {
     expect(process).toHaveBeenCalledTimes(1)
 
     const failed = createSquareHotTopicsJob({
-      productId: PRODUCT_ID,
       jobRuntime: runtime,
       collect: async () => ({ state: 'failed', reason: 'parse-empty' }),
       process,
@@ -108,7 +104,6 @@ describe('squareHotTopicsJob', () => {
     // 2026-12-06 第二次事故：`return deps.collect()` 把 {state:'failed', reason} 丢掉，日志零行。
     const { runtime, logs } = jobRuntimeWithLogs()
     const job = createSquareHotTopicsJob({
-      productId: PRODUCT_ID,
       jobRuntime: runtime,
       collect: async () => ({ state: 'failed', reason: 'waf-blocked' }),
       isEnabled: async () => true,
@@ -122,7 +117,6 @@ describe('squareHotTopicsJob', () => {
   it('logs a thrown catch-up by name and does not take the startup chain down', async () => {
     const { runtime, logs } = jobRuntimeWithLogs()
     const job = createSquareHotTopicsJob({
-      productId: PRODUCT_ID,
       jobRuntime: runtime,
       collect: async () => { throw new TypeError('boom') },
       isEnabled: async () => true,
@@ -137,17 +131,17 @@ describe('squareHotTopicsJob', () => {
     const { runtime } = jobRuntimeWithLogs()
     const collect = vi.fn(async () => ({ state: 'captured' as const, itemCount: 10, capturedAt: '2026-12-06T15:00:00.000Z' }))
     const job = createSquareHotTopicsJob({
-      productId: PRODUCT_ID, jobRuntime: runtime, collect, isEnabled: async () => true, catchUpDue: () => true })
+      jobRuntime: runtime, collect, isEnabled: async () => true, catchUpDue: () => true })
     await job.catchUp()
     expect(collect).toHaveBeenCalledTimes(1)
     // 已有新鲜数据时不重复抓。
     const fresh = createSquareHotTopicsJob({
-      productId: PRODUCT_ID, jobRuntime: runtime, collect, isEnabled: async () => true, catchUpDue: () => false })
+      jobRuntime: runtime, collect, isEnabled: async () => true, catchUpDue: () => false })
     await fresh.catchUp()
     expect(collect).toHaveBeenCalledTimes(1)
     // 源关着时连补抓都不发生（不会建窗）。
     const off = createSquareHotTopicsJob({
-      productId: PRODUCT_ID, jobRuntime: runtime, collect, isEnabled: async () => false, catchUpDue: () => true })
+      jobRuntime: runtime, collect, isEnabled: async () => false, catchUpDue: () => true })
     await off.catchUp()
     expect(collect).toHaveBeenCalledTimes(1)
   })
@@ -156,7 +150,7 @@ describe('squareHotTopicsJob', () => {
     let enabled = true
     const { runtime, schedules } = jobRuntime()
     const job = createSquareHotTopicsJob({
-      productId: PRODUCT_ID, jobRuntime: runtime, collect: async () => ({ state: 'failed', reason: 'parse-empty' }), isEnabled: async () => enabled })
+      jobRuntime: runtime, collect: async () => ({ state: 'failed', reason: 'parse-empty' }), isEnabled: async () => enabled })
 
     await job.sync()
     expect(schedules.size).toBe(1)
@@ -175,7 +169,7 @@ describe('squareHotTopicsJob', () => {
     const collect = vi.fn(async () => ({ state: 'captured' as const, itemCount: 3, capturedAt: '2026-12-06T06:00:00.000Z' }))
     const { runtime, handlers } = jobRuntime()
     const job = createSquareHotTopicsJob({
-      productId: PRODUCT_ID, jobRuntime: runtime, collect, isEnabled: async () => false })
+      jobRuntime: runtime, collect, isEnabled: async () => false })
     job.start()
     const handler = handlers.get(SQUARE_HOT_TOPICS_JOB_ID)!
     await handler({}, jobContext([]))
@@ -186,7 +180,6 @@ describe('squareHotTopicsJob', () => {
     const logged: string[] = []
     const { runtime, handlers } = jobRuntime()
     const job = createSquareHotTopicsJob({
-      productId: PRODUCT_ID,
       jobRuntime: runtime,
       collect: async () => ({ state: 'failed', reason: 'waf-blocked' }),
       isEnabled: async () => true

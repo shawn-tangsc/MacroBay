@@ -142,8 +142,8 @@ export function createPolicyPathRuntime(deps: {
     }
     deps.jobRuntime.setSchedule({
         id: policyPathRuntimePolicy.jobId,
-        owner: 'product',
-        productId: policyPathRuntimePolicy.productId,
+        owner: 'capability',
+        capabilityId: 'macro-research',
         handlerId: policyPathRuntimePolicy.jobId,
         title: 'Collect the policy path odds',
         audience: 'user' as const,

@@ -12,7 +12,7 @@ const PRODUCT_ID = MARKET_WATCH_PRODUCT_ID
  */
 export function realMarketApiDxyJobDefinitions(): readonly Readonly<Record<string, unknown>>[] {
   const definition = {
-    id: REAL_MARKET_API_DXY_COLLECT_JOB_ID, owner: 'product' as const, productId: PRODUCT_ID,
+    id: REAL_MARKET_API_DXY_COLLECT_JOB_ID, owner: 'capability' as const, capabilityId: 'market-watch',
     handlerId: REAL_MARKET_API_DXY_COLLECT_JOB_ID, title: 'Collect the real dollar index',
     audience: 'user' as const,
     trigger: { kind: 'interval' as const, intervalMs: realMarketApiPolicy.intervalMs, anchor: 'lastComplete' as const },

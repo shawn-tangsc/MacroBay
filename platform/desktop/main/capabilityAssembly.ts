@@ -200,8 +200,6 @@ export async function runCapabilityAssembly(input: Readonly<{
     const commonCapabilities = capabilityAssembly
       .filter((entry) => 'kind' in entry && entry.kind === 'common')
       .map((entry) => entry.capabilityId)
-    await registerDeclaredCapabilityJobs(input.jobRuntime, capabilityJobs, [...input.enabledCapabilities, ...commonCapabilities], {
-      ...(input.productId === undefined ? {} : { productId: input.productId })
-    })
+    await registerDeclaredCapabilityJobs(input.jobRuntime, capabilityJobs, [...input.enabledCapabilities, ...commonCapabilities])
   }
 }

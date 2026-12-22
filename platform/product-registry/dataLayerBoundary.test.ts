@@ -202,6 +202,12 @@ export function dataSourceReverseImportViolations(files: readonly ScannedFile[])
     if (!isUnder(path, DATA_SOURCES_ROOT)) continue
     for (const { line, specifier } of importsWithMultiline(source, path)) {
       const target = resolveSpecifier(path, specifier)
+      // §4.1.22（2026-12-22 架构师裁定）：shared-contracts 是无依赖的公共契约层，不是能力包；
+      // data-sources → shared-contracts 放行，其他能力包（别名/相对路径）仍按 G11 判红。
+      const sharedContracts = specifier === '@capabilities/shared-contracts'
+        || specifier.startsWith('@capabilities/shared-contracts/')
+        || (target !== undefined && isUnder(target, 'capabilities/shared-contracts'))
+      if (sharedContracts) continue
       const namesCapability = specifier.startsWith('@capabilities/') || specifier.startsWith('@capabilities')
       const targetIsOtherCapability = target !== undefined && isUnder(target, CAPABILITY_ROOT) && !isUnder(target, DATA_SOURCES_ROOT)
       const relativeEscapes = specifier.startsWith('.') && target !== undefined && !isUnder(target, DATA_SOURCES_ROOT)
@@ -960,7 +966,9 @@ describe('data-sources never reaches into another capability package (G11)', () 
       { path: 'capabilities/data-sources/application/bad.ts', source: fromSpecifier('@capabilities/event-watch') },
       { path: 'capabilities/data-sources/application/bad2.ts', source: fromSpecifier('../../event-watch/calendarFeedRegistry') },
       { path: 'capabilities/data-sources/application/ok.ts', source: fromSpecifier('@capabilities/data-sources') },
-      { path: 'capabilities/data-sources/application/ok2.ts', source: fromSpecifier('./sourceCatalog') }
+      { path: 'capabilities/data-sources/application/ok2.ts', source: fromSpecifier('./sourceCatalog') },
+      { path: 'capabilities/data-sources/application/ok3.ts', source: fromSpecifier('@capabilities/shared-contracts') },
+      { path: 'capabilities/data-sources/application/ok4.ts', source: fromSpecifier('../../shared-contracts/jobDefinitionNamespace') }
     ])
     expect(offenders).toEqual([
       'capabilities/data-sources/application/bad.ts:1 imports @capabilities/event-watch（data-sources 不得反向 import 能力包，G11）',

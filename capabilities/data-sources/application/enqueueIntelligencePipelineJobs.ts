@@ -1,7 +1,7 @@
 /**
  * 情报流水线作业的入队机制：同一份 payload，按各个作业的语义裁成对应形状后入队。
  *
- * 能力层不知道调用方属于哪个产品：`productId` 与作业标题由装配方注入。作业 id 全部来自
+ * 作业归属读能力 id（data-sources），作业标题由装配方注入。作业 id 全部来自
  * 本包 `contracts/jobIds`（迁移期沿用旧字符串，零变化）。
  */
 import type { JobRuntime } from '@platform/jobs'
@@ -12,11 +12,11 @@ import {
   INTELLIGENCE_REFRESH_SENTIMENT_AGGREGATES_JOB,
   INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB,
   INTELLIGENCE_TRANSLATE_ITEMS_JOB,
-  translationJobDefinitionId
+  translationJobDefinitionId,
+  capabilityIdOfPipelineJob
 } from '../contracts/jobIds'
 
 export type IntelligencePipelineEnqueueIdentity = Readonly<{
-  productId: string
   /** 每个 handler 的作业标题（文案归装配方，能力层不写死）。 */
   titleOf: (handlerId: string) => string
 }>
@@ -67,8 +67,8 @@ export async function enqueueIntelligencePipelineJobs(
     }
     await jobRuntime.enqueueDefinition({
       id: definitionId,
-      owner: 'product',
-      productId: identity.productId,
+      owner: 'capability',
+      capabilityId: capabilityIdOfPipelineJob(handlerId),
       handlerId,
       title: identity.titleOf(handlerId),
       trigger: { kind: 'manual' },

@@ -1,6 +1,6 @@
 import type { JobRuntime } from './jobRuntime'
 import type { CapabilityJobRegistration, CapabilityJobRegistryEntry } from '../contracts/capabilityJobs'
-import type { JobAudience, JobOwner, JobTrigger, ScheduledJobDefinition } from '../contracts/jobTypes'
+import type { JobAudience, JobTrigger, ScheduledJobDefinition } from '../contracts/jobTypes'
 import type { JobTitle } from './jobTitle'
 
 /** 按能力声明注册 job：handler 与 schedule 一次挂到 `JobRuntime`；启用/停用只走 `applySchedules`。 */
@@ -24,10 +24,8 @@ export function registerCapabilityJobs(
   }
 }
 
-/** 平台装配给能力 job 声明补的默认值（能力声明只写业务字段，产品身份由平台端口注入）。 */
+/** 平台装配给能力 job 声明补的默认值（能力声明只写业务字段；归属由生成清单的 capabilityId 给）。 */
 export type CapabilityJobRegistrationDefaults = Readonly<{
-  owner?: JobOwner
-  productId?: string
   audience?: JobAudience
   trigger?: JobTrigger
   title?: JobTitle
@@ -41,8 +39,8 @@ export function capabilityJobDefinitionOf(
 ): ScheduledJobDefinition {
   return {
     id: entry.id,
-    owner: defaults.owner ?? 'product',
-    ...(defaults.productId === undefined ? {} : { productId: defaults.productId }),
+    owner: 'capability',
+    capabilityId: entry.capabilityId,
     handlerId: entry.handlerId ?? entry.id,
     title: entry.title ?? defaults.title ?? entry.id,
     trigger: entry.trigger ?? defaults.trigger ?? { kind: 'manual' },

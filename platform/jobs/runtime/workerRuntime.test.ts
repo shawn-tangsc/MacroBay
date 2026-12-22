@@ -212,8 +212,8 @@ describe('managedWorkerRuntime', () => {
     await expect(
       runtime.setDesiredWorker({
         id: 'worker-1',
-        owner: 'product',
-        productId: 'demo-product',
+        owner: 'capability',
+        capabilityId: 'demo-product',
         handlerId: 'missing',
         title: 'Missing',
         payload: {},
@@ -384,8 +384,8 @@ function baseInput() {
   return {
     definitionId: 'worker-1',
     handlerId: 'handler-1',
-    owner: 'product' as const,
-    productId: 'demo-product',
+    owner: 'capability' as const,
+    capabilityId: 'demo-product',
     title: 'Worker',
     payload: {}
   }
@@ -398,8 +398,8 @@ function workerDefinition(
 ) {
   return {
     id,
-    owner: 'product' as const,
-    productId: 'demo-product',
+    owner: 'capability' as const,
+    capabilityId: 'demo-product',
     handlerId,
     title: id,
     payload: { id },

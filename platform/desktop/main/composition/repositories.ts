@@ -20,6 +20,7 @@ import { getPlatformFetch } from '../../../network/platformFetch'
 import { testModelProviderConnection } from '../../../ai/providers/providerConnection'
 import { createInUseModelPatrolRuntime } from '../../../ai/providers/inUseModelPatrolRuntime'
 import { createJobRunSqliteStore } from '../../../jobs'
+import { capabilityJobs } from '@capabilities/generated/capabilityJobs'
 import { listChannelAgentModelIds } from '../channelAgentDirectory'
 
 import type { createPlatformCore } from './platformCore'
@@ -67,7 +68,11 @@ const qqRuntimeRepository = new QqRuntimeRepository(agentDatabase)
 const discordRuntimeRepository = new DiscordRuntimeRepository(agentDatabase)
 const wechatEnrollmentRepository = new WechatEnrollmentRepository(agentDatabase)
 const wechatRuntimeRepository = new WechatRuntimeRepository(agentDatabase)
-const jobRunStore = createJobRunSqliteStore(join(userDataPath, 'platform', 'jobs.sqlite'))
+const jobRunStore = createJobRunSqliteStore(join(userDataPath, 'platform', 'jobs.sqlite'), {
+  capabilityIdsByDefinitionId: Object.fromEntries(
+    capabilityJobs.map((entry) => [entry.id, entry.capabilityId])
+  )
+})
 const channelCredentialVault = createElectronChannelCredentialVault({
   directory: join(userDataPath, 'platform', 'channel-secrets'),
   safeStorage

@@ -1,4 +1,5 @@
 import type { JobRuntime } from '@platform/jobs'
+import { LEGACY_JOB_DEFINITION_NAMESPACE } from '@capabilities/shared-contracts'
 
 import { squareHotTopicsPolicy } from '../contracts/squareHotTopics'
 import type { SquareHotTopicsRunResult } from './squareHotTopicsCollector'
@@ -26,8 +27,6 @@ export const squareHotTopicsJobPolicy = Object.freeze({
 export const SQUARE_HOT_TOPICS_JOB_SUFFIX = 'collectSquareHotTopics'
 
 export type SquareHotTopicsJobDeps = Readonly<{
-  /** 注册方自己的产品 id；与后缀一起拼出调度 id，能力包不内置产品名。 */
-  productId: string
   jobRuntime: Pick<JobRuntime, 'setSchedule' | 'removeSchedule' | 'registerHandler'>
   collect: () => Promise<SquareHotTopicsRunResult>
   isEnabled: () => Promise<boolean>
@@ -50,7 +49,7 @@ function outcomeMessage(result: SquareHotTopicsRunResult): string {
 }
 
 export function createSquareHotTopicsJob(deps: SquareHotTopicsJobDeps) {
-  const jobId = `${deps.productId}.${SQUARE_HOT_TOPICS_JOB_SUFFIX}`
+  const jobId = `${LEGACY_JOB_DEFINITION_NAMESPACE}.${SQUARE_HOT_TOPICS_JOB_SUFFIX}`
 
   /** 结局落痕（补跑这条没有 `context.log`，走 deps.log；字段给排查用）。 */
   const logOutcome = (level: 'info' | 'warn', result: SquareHotTopicsRunResult): void => {
@@ -95,8 +94,8 @@ export function createSquareHotTopicsJob(deps: SquareHotTopicsJobDeps) {
       try {
         deps.jobRuntime.setSchedule({
           id: jobId,
-          owner: 'product',
-          productId: deps.productId,
+          owner: 'capability',
+          capabilityId: 'intelligence',
           handlerId: jobId,
           title: 'Collect Binance Square hot topics',
           // 平台只收 'user' | 'internal'（`assertAudience`）。它与其它采集作业同档：读者能在作业列表看到。

@@ -71,6 +71,8 @@ export type AnalysisRunJobWiring = Readonly<{
   sessionSlotsDefinition: ScheduledJobDefinition
   /** 每日宏观兜底作业 id（macro-research 能力）。 */
   dailyMacroJobId: string
+  /** 每日宏观兜底作业的归属能力（job_runs.capability_id）。 */
+  dailyMacroCapabilityId: string
   /** 日历发布分析到点扫描定义（event-watch 能力）。 */
   calendarReleaseAnalysisDefinition: ScheduledJobDefinition
   /** 冻结入口承认的触发键：不是开关，是 fail-closed 的闸门。 */
@@ -215,25 +217,25 @@ export function registerAnalysisRunJobs(
     console.log(JSON.stringify({ marker: 'MI_ANALYSIS_JOBS_UNSCHEDULED', reason: 'jobRuntime.setSchedule missing' }))
   }
   const verificationDefinition = {
-    id: ids.verifyPredictions, owner: 'product', productId: config.productId,
+    id: ids.verifyPredictions, owner: 'platform' as const,
     handlerId: ids.verifyPredictions, title: 'Verify market analysis predictions',
     audience: 'user' as const,
     trigger: { kind: 'interval', intervalMs: POLICY.verificationIntervalMs, anchor: 'lastComplete' }, payload: {}
   } as const
   const dailyMacroDefinition = {
-    id: dailyMacroJobId, owner: 'product', productId: config.productId,
+    id: dailyMacroJobId, owner: 'capability' as const, capabilityId: config.dailyMacroCapabilityId,
     handlerId: dailyMacroJobId, title: 'Daily macro reading',
     audience: 'user' as const,
     trigger: { kind: 'interval', intervalMs: 15 * 60_000, anchor: 'lastComplete' }, payload: {}
   } as const
   const stalledSweepDefinition = {
-    id: ids.sweepStalledRuns, owner: 'product', productId: config.productId,
+    id: ids.sweepStalledRuns, owner: 'platform' as const,
     handlerId: ids.sweepStalledRuns, title: 'Sweep stalled market analysis runs',
     audience: 'user' as const,
     trigger: { kind: 'interval', intervalMs: POLICY.stalledSweepIntervalMs, anchor: 'lastComplete' }, payload: {}
   } as const
   const recoveryDefinition = {
-    id: ids.recoverRuns, owner: 'product', productId: config.productId,
+    id: ids.recoverRuns, owner: 'platform' as const,
     handlerId: ids.recoverRuns, title: 'Recover market analysis runs',
     audience: 'user' as const,
     trigger: { kind: 'startup' }, payload: {}
@@ -293,7 +295,7 @@ export function registerAnalysisRunJobs(
   async function enqueue(handlerId: string, payload: Record<string, unknown>, id: string, eventGroupId?: string): Promise<string> {
     if (handlerId === ids.run && !eventGroupId) throw new Error('analysis-invalid-job-result')
     const run = await jobRuntime.enqueueDefinition({
-      id: `${config.definitionIdPrefix}${id}`, owner: 'product', productId: config.productId, handlerId,
+      id: `${config.definitionIdPrefix}${id}`, owner: 'platform', handlerId,
       title: handlerId.split('.').pop() ?? handlerId, trigger: { kind: 'manual' }, payload,
       redact: value => redactAnalysisRunPayload(handlerId, value, ids),
       ...(handlerId === ids.run ? {

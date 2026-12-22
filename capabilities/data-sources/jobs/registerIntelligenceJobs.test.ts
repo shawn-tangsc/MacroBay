@@ -339,8 +339,8 @@ describe('registerIntelligenceJobs', () => {
   })
 })
 
-function registerTestJobs(jobRuntime: JobRuntime, deps: Omit<IntelligenceJobsDeps, 'productId'>): void {
-  registerIntelligenceJobs(jobRuntime, { productId: 'test-product', sourceDefinitionOf: () => undefined, ...deps })
+function registerTestJobs(jobRuntime: JobRuntime, deps: IntelligenceJobsDeps): void {
+  registerIntelligenceJobs(jobRuntime, { sourceDefinitionOf: () => undefined, ...deps })
 }
 
 function createContext(jobRunId: string, extra?: { result?: JobContext['result'] }): JobContext {

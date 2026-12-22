@@ -1,4 +1,4 @@
-import type { JobOwner, JobRuntime } from '@platform/jobs'
+import type { JobRuntime } from '@platform/jobs'
 
 import {
   analysisRunEnqueuePolicy,
@@ -17,8 +17,6 @@ export type { AnalysisRunFreezeEnqueueOutcome }
 export type AnalysisRunEnqueueJobIdentity = Readonly<{
   handlerId: string
   definitionIdPrefix: string
-  owner: JobOwner
-  productId: string
   titleOf: (input: Readonly<{ analysisPhase: string }>) => string
 }>
 
@@ -75,8 +73,6 @@ export function createAnalysisRunEnqueuerForProduct(
     job: {
       handlerId: analysisRunJobIds(deps.productId).freezeSnapshot,
       definitionIdPrefix: deps.definitionIdPrefix,
-      owner: 'product',
-      productId: deps.productId,
       titleOf: deps.titleOf
     }
   })

@@ -36,7 +36,7 @@ function history(failed: number, tail: JobRunRecord['status'][] = []): JobRunRec
 
 function notifier(overrides: {
   runs?: JobRunRecord[]
-  taskNameSnapshot?: (input: { definitionId: string; productId?: string }) =>
+  taskNameSnapshot?: (input: { definitionId: string }) =>
     { 'zh-CN': string; 'en-US': string } | undefined
 } = {}) {
   const submit = vi.fn<(request: NotificationSubmitRequest) => Promise<unknown>>(async () => undefined)

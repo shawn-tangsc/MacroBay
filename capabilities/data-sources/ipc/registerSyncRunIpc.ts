@@ -35,7 +35,8 @@ export function registerSyncRunIpc(
       // 1. 窗口 —— 否则取回的 500 条只覆盖 3.6 小时（这个产品一天 4,940 条 run）；
       // 2. 续取 —— 窗口对了也装不进一页，500 条上限仍然会截断。
       const loaded = loadWindowRuns(jobRuntime, {
-        productId,
+        // 作业归属改 capabilityId 后，同步运行记录统计所有能力自有任务（排除平台内部任务）。
+        owner: 'capability',
         newestFirst: true,
         limit: SYNC_RUN_LIMITS.maximumLimit,
         // 任务筛在服务端做：`idx_job_runs_handler_id` 已在，稀疏任务不必和采集抢前 500 条的名额。
@@ -53,7 +54,7 @@ export function registerSyncRunIpc(
         : []
       // A notification's target may be older than the newest page the list reads; fetch that one
       // task row on its own so the link can still locate it instead of reporting "not found".
-      const focused = focusedJobRun(jobRuntime, query, analysisLookup, productId)
+      const focused = focusedJobRun(jobRuntime, query, analysisLookup)
       const focusedRow = focused ? projectSyncRun(focused, analysisLookup) : undefined
       const rows = dedupeById([
         ...jobRows,
@@ -77,7 +78,7 @@ export function registerSyncRunIpc(
   const readAggregates = (): SyncRunAggregateResult => {
     try {
       const { fromDay, toDay } = syncRunAggregateDayWindow(Date.parse(now()))
-      return projectDailyAggregates(jobRuntime.listRunAggregates({ fromDay, toDay, definitionIdPrefix: `${productId}.` }))
+      return projectDailyAggregates(jobRuntime.listRunAggregates({ fromDay, toDay, definitionIdPrefix: `${INTELLIGENCE_JOB_NAMESPACE}.` }))
     } catch {
       return { state: 'unavailable', reason: 'aggregates-unavailable', rows: [] }
     }
@@ -124,8 +125,7 @@ type SyncRunRowLike = ReturnType<typeof projectSyncRun>
 function focusedJobRun(
   jobRuntime: Pick<JobRuntime, 'getRun' | 'listRuns'>,
   query: SyncRunQuery,
-  lookup: SyncRunAnalysisLookup | undefined,
-  productId: string
+  lookup: SyncRunAnalysisLookup | undefined
 ): JobRunRecord | undefined {
   const analysisRunId = query.analysisRunId
   if (!analysisRunId || !lookup) return undefined
@@ -136,7 +136,6 @@ function focusedJobRun(
     if (linked) return linked
   }
   return jobRuntime.listRuns({
-    productId,
     payload: { analysisRunId },
     newestFirst: true,
     limit: 1

@@ -10,6 +10,7 @@ import { createIntelligenceDataChangedEmitter, type DataChangedTarget } from './
 
 type RegisteredEmitter = Readonly<{
   productId: string
+  capabilityId: string
   resolveTarget: (input: Readonly<{ handlerId: string; payload?: unknown }>) => DataChangedTarget | undefined
   listener: RunTerminalListener
 }>
@@ -26,18 +27,20 @@ const registeredEmitters: RegisteredEmitter[] = []
  */
 export function registerIntelligenceDataChangedEvents(
   productId: string,
+  capabilityId: string,
   deps: Readonly<{
     resolveTarget: (input: Readonly<{ handlerId: string; payload?: unknown }>) => DataChangedTarget | undefined
   }>
 ): void {
-  const existing = registeredEmitters.find(entry => entry.productId === productId && entry.resolveTarget === deps.resolveTarget)
+  const existing = registeredEmitters.find(entry =>
+    entry.productId === productId && entry.capabilityId === capabilityId && entry.resolveTarget === deps.resolveTarget)
   if (existing !== undefined && runTerminalListeners().includes(existing.listener)) return
   const listener = createIntelligenceDataChangedEmitter({
-    productId,
+    capabilityId,
     resolveTarget: deps.resolveTarget,
     emit: (payload) => { emitProductIpcEvent(productId, INTELLIGENCE_DATA_CHANGED_EVENT, payload) }
   })
-  const entry: RegisteredEmitter = { productId, resolveTarget: deps.resolveTarget, listener }
+  const entry: RegisteredEmitter = { productId, capabilityId, resolveTarget: deps.resolveTarget, listener }
   if (existing === undefined) registeredEmitters.push(entry)
   else registeredEmitters[registeredEmitters.indexOf(existing)] = entry
   registerProductRunTerminalListener(listener)

@@ -136,8 +136,8 @@ describe('jobRuntime', () => {
 
     const definition = {
       id: 'job-echo',
-      owner: 'product' as const,
-      productId: 'sample-product',
+      owner: 'capability' as const,
+      capabilityId: 'sample-product',
       handlerId: 'echo',
       title: 'Echo',
       trigger: { kind: 'manual' as const },
@@ -221,8 +221,8 @@ describe('jobRuntime', () => {
 
     const definition = {
       id: 'job-queued-at-restart',
-      owner: 'product' as const,
-      productId: 'sample-product',
+      owner: 'capability' as const,
+      capabilityId: 'sample-product',
       handlerId: 'noop',
       title: 'Queued',
       trigger: { kind: 'manual' as const },
@@ -716,8 +716,8 @@ describe('jobRuntime', () => {
     })
     await runtime.enqueueDefinition({
       id: 'product-job',
-      owner: 'product',
-      productId: 'sample-product',
+      owner: 'capability',
+      capabilityId: 'sample-product',
       handlerId: 'noop',
       title: 'Product job',
       trigger: { kind: 'manual' },

@@ -1,8 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 
-import { productIdentityAliases } from '@platform/product-identity/productIdentityAliases'
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
-import { migrateJobRunProductIds } from './jobRunProductIdMigration'
 
 import type {
   JobLogEntry,
@@ -24,7 +22,7 @@ type JobRunRow = {
   definition_id: string
   handler_id: string
   owner: JobRunRecord['owner']
-  product_id: string | null
+  capability_id: string | null
   title: string
   status: JobStatus
   trigger_json: string
@@ -68,18 +66,26 @@ export type JobRunSqliteRepository = {
   close: () => void
 }
 
-export function createJobRunSqliteRepository(path: string): JobRunSqliteRepository {
+export type JobRunSqliteRepositoryOptions = Readonly<{
+  /** definitionId → 归属能力 id（来自生成的 capabilityJobs）；只用于旧行回填，认不出的留空。 */
+  capabilityIdsByDefinitionId?: Readonly<Record<string, string>>
+}>
+
+export function createJobRunSqliteRepository(
+  path: string,
+  options: JobRunSqliteRepositoryOptions = {}
+): JobRunSqliteRepository {
   const db = openSqliteDatabase(path)
   db.exec('pragma foreign_keys = on;')
   db.exec('pragma synchronous = full;')
   applySchema(db)
-  migrateJobRunProductIds(db, productIdentityAliases())
+  backfillJobRunCapabilityIds(db, options.capabilityIdsByDefinitionId ?? {})
 
   return {
     upsertRun(run) {
       db.prepare(
         `insert into job_runs (
-          id, definition_id, handler_id, owner, product_id, title, status, trigger_json, payload_json,
+          id, definition_id, handler_id, owner, capability_id, title, status, trigger_json, payload_json,
           concurrency_key, attempt, max_attempts, created_at, started_at, completed_at, last_error, progress_json,
           result_json, logs_json
         ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -87,7 +93,7 @@ export function createJobRunSqliteRepository(path: string): JobRunSqliteReposito
           definition_id = excluded.definition_id,
           handler_id = excluded.handler_id,
           owner = excluded.owner,
-          product_id = excluded.product_id,
+          capability_id = excluded.capability_id,
           title = excluded.title,
           status = excluded.status,
           trigger_json = excluded.trigger_json,
@@ -107,7 +113,7 @@ export function createJobRunSqliteRepository(path: string): JobRunSqliteReposito
         run.definitionId,
         run.handlerId,
         run.owner,
-        run.productId ?? null,
+        run.capabilityId ?? null,
         run.title,
         run.status,
         stringifyJson(run.trigger),
@@ -128,7 +134,7 @@ export function createJobRunSqliteRepository(path: string): JobRunSqliteReposito
       const row = db
         .prepare(
           `select
-             id, definition_id, handler_id, owner, product_id, title, status, trigger_json, payload_json,
+             id, definition_id, handler_id, owner, capability_id, title, status, trigger_json, payload_json,
              concurrency_key, attempt, max_attempts, created_at, started_at, completed_at, last_error,
              progress_json, result_json, logs_json
            from job_runs
@@ -314,6 +320,30 @@ function applySchema(db: DatabaseSync): void {
   if (!columns.includes('result_json')) {
     db.exec('alter table job_runs add column result_json text')
   }
+  if (!columns.includes('capability_id')) {
+    db.exec('alter table job_runs add column capability_id text')
+  }
+  db.exec('create index if not exists idx_job_runs_capability_id on job_runs(capability_id, id desc)')
+}
+
+/**
+ * 旧运行行回填（2026-12-22 定）：`job_runs` 以前挂 `product_id`，现在归属读 `capability_id`。
+ * 不删旧列；按 `definition_id` 对照生成的 capabilityJobs 回填，认不出的留空。
+ *
+ * `owner` 的旧值 `product` 同时归一为 `capability`（历史只有能力作业标 product，
+ * 平台任务一直是 platform），这样新查询按 `owner` 过滤时不会漏掉旧行。
+ */
+export function backfillJobRunCapabilityIds(
+  db: DatabaseSync,
+  capabilityIdsByDefinitionId: Readonly<Record<string, string>>
+): void {
+  db.exec("update job_runs set owner = 'capability' where owner = 'product'")
+  const update = db.prepare(
+    'update job_runs set capability_id = ? where capability_id is null and definition_id = ?'
+  )
+  for (const [definitionId, capabilityId] of Object.entries(capabilityIdsByDefinitionId)) {
+    update.run(capabilityId, definitionId)
+  }
 }
 
 function queryRows(db: DatabaseSync, query: JobRunQuery, limit: number): JobRunRow[] {
@@ -324,9 +354,9 @@ function queryRows(db: DatabaseSync, query: JobRunQuery, limit: number): JobRunR
     where.push('owner = ?')
     params.push(query.owner)
   }
-  if (query.productId) {
-    where.push('product_id = ?')
-    params.push(query.productId)
+  if (query.capabilityId) {
+    where.push('capability_id = ?')
+    params.push(query.capabilityId)
   }
   if (query.handlerId) {
     where.push('handler_id = ?')
@@ -400,7 +430,7 @@ function queryRows(db: DatabaseSync, query: JobRunQuery, limit: number): JobRunR
   const rows = db
     .prepare(
       `select
-         id, definition_id, handler_id, owner, product_id, title, status, trigger_json, payload_json,
+         id, definition_id, handler_id, owner, capability_id, title, status, trigger_json, payload_json,
          concurrency_key, attempt, max_attempts, created_at, started_at, completed_at, last_error,
          progress_json, result_json, logs_json
        from job_runs
@@ -417,7 +447,7 @@ function mapJobRun(row: JobRunRow): JobRunRecord {
     definitionId: row.definition_id,
     handlerId: row.handler_id,
     owner: row.owner,
-    productId: row.product_id ?? undefined,
+    capabilityId: row.capability_id ?? undefined,
     title: row.title,
     status: row.status,
     trigger: cloneJson(parseJson(row.trigger_json)) as JobRunRecord['trigger'],

@@ -9,7 +9,7 @@ export const MACRO_MARKET_PRODUCT_ID = MARKET_WATCH_PRODUCT_ID
 /** A five-minute clock: the plan decides which of those ticks actually spends a credit. */
 export function macroMarketJobDefinitions(): readonly Readonly<Record<string, unknown>>[] {
   const definition = {
-    id: MACRO_MARKET_COLLECT_JOB_ID, owner: 'product' as const, productId: MACRO_MARKET_PRODUCT_ID,
+    id: MACRO_MARKET_COLLECT_JOB_ID, owner: 'capability' as const, capabilityId: 'market-watch',
     handlerId: MACRO_MARKET_COLLECT_JOB_ID, title: 'Collect the macro market series',
     audience: 'user' as const,
     trigger: { kind: 'interval' as const, intervalMs: macroMarketPolicy.creditBudget.jobIntervalMinutes * 60_000, anchor: 'lastComplete' as const },

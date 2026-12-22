@@ -6,7 +6,7 @@ export type CreateWorkerRunInput = {
   definitionId: string
   handlerId: string
   owner: WorkerRunRecord['owner']
-  productId?: string
+  capabilityId?: string
   title: string
   payload: unknown
   concurrencyKey?: string
@@ -49,7 +49,7 @@ export function createWorkerRunStore(): WorkerRunStore {
         definitionId: input.definitionId,
         handlerId: input.handlerId,
         owner: input.owner,
-        productId: input.productId,
+        capabilityId: input.capabilityId,
         title: input.title,
         status: 'starting',
         payload: input.payload,

@@ -354,7 +354,6 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     return result.ok ? { ok: true, text: result.text } : { ok: false, code: result.errorCode }
   }
   const squareHotTopicsJob = createSquareHotTopicsJob({
-    productId: ports.productId,
     jobRuntime: ports.jobRuntime,
     collect: () => squareHotTopicsCollector.collect(),
     process: async () => {
@@ -508,7 +507,6 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     queries: readPort,
     enqueuePipelineJobs: async (jobIds, payload) => {
       await enqueueIntelligencePipelineJobs(ports.jobRuntime, jobIds, payload === undefined ? {} : { ...payload }, {
-        productId: ports.productId,
         titleOf: (handlerId) => `Intelligence ${handlerId.split('.').pop() ?? handlerId}`
       })
     }

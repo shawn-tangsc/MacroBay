@@ -1,4 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { JobRunRecord } from '../contracts/jobTypes'
@@ -92,10 +95,10 @@ describe('jobRunSqliteRepository', () => {
     const repository = createRepository()
     for (let index = 0; index < 90; index += 1) {
       repository.upsertRun(runFixture({ id: `run-${String(index).padStart(3, '0')}`, definitionId: 'scope_%\\job',
-        payload: { match: index % 30 === 0 }, productId: 'test-product' }))
+        payload: { match: index % 30 === 0 }, capabilityId: 'test-product' }))
     }
     repository.upsertRun(runFixture({ id: 'run-z', definitionId: 'scope-other', payload: { match: true } }))
-    const query = { definitionIdPrefix: 'scope_%\\', productId: 'test-product', payload: { match: true }, limit: 1 }
+    const query = { definitionIdPrefix: 'scope_%\\', capabilityId: 'test-product', payload: { match: true }, limit: 1 }
     const first = repository.listRunPage(query)
     const second = repository.listRunPage({ ...query, cursor: first.nextCursor })
     const third = repository.listRunPage({ ...query, cursor: second.nextCursor })
@@ -108,7 +111,7 @@ describe('jobRunSqliteRepository', () => {
     const repository = createRepository()
     const ids = ['run-1', 'run-10', 'run-9', 'run-sqlite-1', 'run-sqlite-10', 'run-sqlite-2']
     for (const id of ids) repository.upsertRun(runFixture({ id, owner: 'platform' }))
-    repository.upsertRun(runFixture({ id: 'run-sqlite-3', owner: 'product' }))
+    repository.upsertRun(runFixture({ id: 'run-sqlite-3', owner: 'capability' }))
     const collected: string[] = []
     let cursor: string | null = null
     do {
@@ -186,8 +189,8 @@ describe('jobRunSqliteRepository', () => {
       runFixture({
         id: 'run-3',
         definitionId: 'product-job',
-        owner: 'product',
-        productId: 'sample-product',
+        owner: 'capability',
+        capabilityId: 'sample-product',
         status: 'completed',
         payload: { taskId: 'task-1', agentId: 'agent-1' }
       })
@@ -242,7 +245,7 @@ function runFixture(input: Partial<JobRunRecord> & { id: string }): JobRunRecord
     definitionId: input.definitionId ?? 'platform.agent.task.task-1',
     handlerId: input.handlerId ?? 'agent-task',
     owner: input.owner ?? 'platform',
-    productId: input.productId,
+    capabilityId: input.capabilityId,
     title: input.title ?? 'Agent task',
     status: input.status ?? 'queued',
     trigger: input.trigger ?? { kind: 'manual' },
@@ -282,5 +285,51 @@ describe('job run ordering beyond the sequence width', () => {
     expect(first.runs.map((run) => run.id)).toEqual(['run-sqlite-10004', 'run-sqlite-10003'])
     const second = repository.listRunPage({ limit: 2, newestFirst: true, cursor: first.nextCursor })
     expect(second.runs.map((run) => run.id)).toEqual(['run-sqlite-10002', 'run-sqlite-10001'])
+  })
+})
+
+describe('job run capability backfill', () => {
+  it('backfills legacy rows by definition id, leaves unknown definitions empty and keeps old columns', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'job-run-capability-'))
+    const path = join(directory, 'jobs.sqlite')
+    try {
+      const legacy = new DatabaseSync(path)
+      legacy.exec(`create table job_runs (
+        id text primary key, definition_id text not null, handler_id text not null, owner text not null,
+        product_id text, title text not null, status text not null, trigger_json text not null,
+        payload_json text not null, concurrency_key text, attempt integer not null, max_attempts integer not null,
+        created_at text not null, started_at text, completed_at text, last_error text, progress_json text,
+        logs_json text not null
+      )`)
+      const insert = legacy.prepare(`insert into job_runs
+        (id, definition_id, handler_id, owner, product_id, title, status, trigger_json, payload_json,
+         attempt, max_attempts, created_at, logs_json)
+        values (?, ?, ?, 'product', 'market-intelligence', 'Legacy', 'completed', '{}', '{}', 1, 1, ?, '[]')`)
+      insert.run('run-known', 'market-intelligence.collectSource', 'market-intelligence.collectSource', '2026-01-01T00:00:00.000Z')
+      insert.run('run-unknown', 'retired.job', 'retired.job', '2026-01-02T00:00:00.000Z')
+      legacy.close()
+
+      const repository = createJobRunSqliteRepository(path, {
+        capabilityIdsByDefinitionId: { 'market-intelligence.collectSource': 'data-sources' }
+      })
+      repositories.push(repository)
+      expect(repository.getRun('run-known')).toMatchObject({
+        owner: 'capability',
+        capabilityId: 'data-sources'
+      })
+      expect(repository.getRun('run-unknown')).toMatchObject({ owner: 'capability' })
+      expect(repository.getRun('run-unknown')?.capabilityId).toBeUndefined()
+      expect(repository.listRunPage({ capabilityId: 'data-sources' }).runs.map((run) => run.id)).toEqual(['run-known'])
+
+      const raw = new DatabaseSync(path)
+      const preserved = raw.prepare('select product_id, capability_id from job_runs where id = ?').get('run-known') as
+        { product_id?: string; capability_id?: string }
+      expect(preserved).toEqual({ product_id: 'market-intelligence', capability_id: 'data-sources' })
+      raw.close()
+      repository.close()
+      repositories.splice(repositories.indexOf(repository), 1)
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
   })
 })

@@ -235,8 +235,8 @@ export function calendarReleaseAnalysisScanDefinition() {
   return {
     // 定义 id 与 handlerId 一致（与另外四个分析作业同一个约定）：排期与运行记录按同一个名字聚合。
     id: CALENDAR_RELEASE_ANALYSIS_JOB,
-    owner: 'product' as const,
-    productId: CALENDAR_PRODUCT_ID,
+    owner: 'capability' as const,
+    capabilityId: 'event-watch',
     handlerId: CALENDAR_RELEASE_ANALYSIS_JOB,
     // 作业名必须双语：运行日志与定时任务页直接显示它。
     title: { 'zh-CN': '日历发布分析到点开跑', 'en-US': 'Run calendar release analysis when due' },

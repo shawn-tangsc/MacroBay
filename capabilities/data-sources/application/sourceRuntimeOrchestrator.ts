@@ -3,8 +3,9 @@ import type { JobRuntime, ManagedWorkerRuntime } from '@platform/jobs'
 import { jobDefinitionIdOf } from '@platform/jobs/contracts/jobIds'
 import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
 import { INTELLIGENCE_COLLECT_SOURCE_JOB, sourceCollectJobDefinitionId, sourceCollectWorkerId } from '../contracts/jobIds'
+import { LEGACY_JOB_DEFINITION_NAMESPACE } from '@capabilities/shared-contracts'
 
-const STREAM_HANDLER_ID = jobDefinitionIdOf('market-intelligence', 'streamWorker')
+const STREAM_HANDLER_ID = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'streamWorker')
 
 /** 源采集作业定义 id 的唯一拼装机制在 `@capabilities/data-sources`（迁移期旧字符串，零变化）。 */
 export const intelligenceCollectJobId = sourceCollectJobDefinitionId
@@ -20,8 +21,6 @@ export type SourceRuntimeOrchestrator = {
 export function createSourceRuntimeOrchestrator(deps: {
   jobRuntime: JobRuntime
   workerRuntime?: ManagedWorkerRuntime
-  /** 作业/worker 归属的产品 id（迁移期由产品装配注入；能力包不写产品 id 字面量）。 */
-  productId: string
 }): SourceRuntimeOrchestrator {
   let streamHandlerRegistered = false
 
@@ -49,8 +48,8 @@ export function createSourceRuntimeOrchestrator(deps: {
         ensureStreamHandler()
         void deps.workerRuntime?.setDesiredWorker({
           id: intelligenceWorkerId(config.sourceId),
-          owner: 'product',
-          productId: deps.productId,
+          owner: 'capability',
+          capabilityId: 'data-sources',
           handlerId: STREAM_HANDLER_ID,
           title: config.sourceName,
           payload: { sourceId: config.sourceId },
@@ -74,7 +73,7 @@ export function createSourceRuntimeOrchestrator(deps: {
 
       const intervalMs = (config.pollingIntervalSec ?? 900) * 1000
       const jobId = intelligenceCollectJobId(config.sourceId)
-      deps.jobRuntime.setSchedule(buildCollectJobDefinition(config, deps.productId, {
+      deps.jobRuntime.setSchedule(buildCollectJobDefinition(config, {
         kind: 'interval',
         intervalMs,
         anchor: 'lastComplete'
@@ -95,8 +94,8 @@ export function createSourceRuntimeOrchestrator(deps: {
         } else {
           await deps.workerRuntime?.setDesiredWorker({
             id: workerId,
-            owner: 'product',
-            productId: deps.productId,
+            owner: 'capability',
+            capabilityId: 'data-sources',
             handlerId: STREAM_HANDLER_ID,
             title: config.sourceName,
             payload: { sourceId: config.sourceId },
@@ -115,7 +114,7 @@ export function createSourceRuntimeOrchestrator(deps: {
         return { action: 'restarted-worker' }
       }
 
-      await deps.jobRuntime.enqueueDefinition(buildCollectJobDefinition(config, deps.productId, { kind: 'manual' }))
+      await deps.jobRuntime.enqueueDefinition(buildCollectJobDefinition(config, { kind: 'manual' }))
       return { action: 'queued-job' }
     }
   }
@@ -123,19 +122,18 @@ export function createSourceRuntimeOrchestrator(deps: {
 
 function buildCollectJobDefinition(
   config: IntelligenceSourceConfig,
-  productId: string,
   trigger: { kind: 'manual' } | { kind: 'interval'; intervalMs: number; anchor: 'lastStart' | 'lastComplete' }
 ) {
   return {
     id: intelligenceCollectJobId(config.sourceId),
-    owner: 'product' as const,
-    productId,
+    owner: 'capability' as const,
+    capabilityId: 'data-sources',
     handlerId: INTELLIGENCE_COLLECT_SOURCE_JOB,
     title: `Collect ${config.sourceName}`,
     audience: 'user' as const,
     trigger,
     payload: { sourceId: config.sourceId },
-    concurrencyKey: `${productId}:${config.sourceId}`,
+    concurrencyKey: `${LEGACY_JOB_DEFINITION_NAMESPACE}:${config.sourceId}`,
     retryPolicy: {
       maxAttempts: 3,
       backoff: 'exponential' as const,

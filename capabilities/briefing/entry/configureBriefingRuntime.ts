@@ -448,8 +448,7 @@ export function configureBriefingRuntime(ports: CapabilityRuntimePorts | undefin
     timeZone: ports.getTimeZone,
     periods: briefingPeriodsSource,
     ...(ports.log === undefined ? {} : { log: ports.log }),
-    submitNotification: ports.notifications.submit,
-    productId: ports.productId
+    submitNotification: ports.notifications.submit
   })
   const offSettings = ports.onSettingsCommitted?.((change) => {
     if (change.changedKeys.includes('timeZone')) void rescheduleForDisplayTimeZone(ports.getTimeZone())

@@ -8,6 +8,7 @@
 import { jobDefinitionIdOf } from '@platform/jobs/contracts/jobIds'
 
 import { sourceCollectJobDefinitionId } from '../contracts/jobIds'
+import { LEGACY_JOB_DEFINITION_NAMESPACE } from '@capabilities/shared-contracts'
 
 export type JobAwareSource = Readonly<{
   sourceId: string
@@ -36,18 +37,18 @@ export const EMPTY_SOURCE_JOB_OWNERSHIP: SourceJobOwnership = Object.freeze({
  */
 export const DEFAULT_SOURCE_JOB_OWNERSHIP: SourceJobOwnership = Object.freeze({
   owned: Object.freeze({
-    'deribit-options': Object.freeze([jobDefinitionIdOf('market-intelligence', 'collect-option-skew')]),
-    'macro-calendar-narwhal-holidays': Object.freeze([`${jobDefinitionIdOf('market-intelligence', 'refreshNarwhalHolidays')}.automatic`])
+    'deribit-options': Object.freeze([jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'collect-option-skew')]),
+    'macro-calendar-narwhal-holidays': Object.freeze([`${jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshNarwhalHolidays')}.automatic`])
   }),
   additional: Object.freeze({
     'macro-calendar-narwhal-economic-data': Object.freeze([
-      `${jobDefinitionIdOf('market-intelligence', 'refreshNarwhalCalendarTick')}.automatic`,
-      `${jobDefinitionIdOf('market-intelligence', 'refreshNarwhalCalendarSweep')}.automatic`
+      `${jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshNarwhalCalendarTick')}.automatic`,
+      `${jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshNarwhalCalendarSweep')}.automatic`
     ]),
-    'macro-calendar-0xrouter-economic-data': Object.freeze([`${jobDefinitionIdOf('market-intelligence', 'refreshMarketCalendar')}.automatic.economic-data`]),
-    'macro-calendar-0xrouter-financial-events': Object.freeze([`${jobDefinitionIdOf('market-intelligence', 'refreshMarketCalendar')}.automatic.financial-events`]),
-    'macro-calendar-0xrouter-central-bank-activities': Object.freeze([`${jobDefinitionIdOf('market-intelligence', 'refreshMarketCalendar')}.automatic.central-bank-activities`]),
-    'macro-calendar-bls': Object.freeze([`${jobDefinitionIdOf('market-intelligence', 'syncBlsScheduleAndValues')}.automatic`])
+    'macro-calendar-0xrouter-economic-data': Object.freeze([`${jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshMarketCalendar')}.automatic.economic-data`]),
+    'macro-calendar-0xrouter-financial-events': Object.freeze([`${jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshMarketCalendar')}.automatic.financial-events`]),
+    'macro-calendar-0xrouter-central-bank-activities': Object.freeze([`${jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'refreshMarketCalendar')}.automatic.central-bank-activities`]),
+    'macro-calendar-bls': Object.freeze([`${jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'syncBlsScheduleAndValues')}.automatic`])
   })
 })
 

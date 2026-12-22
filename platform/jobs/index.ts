@@ -15,7 +15,12 @@ export {
   type JobScheduleView
 } from './runtime/jobScheduleView'
 export { createJobScheduleQueryService, type JobScheduleQueryService } from './runtime/jobScheduleQueryService'
-export { createJobRunSqliteRepository, type JobRunSqliteRepository } from './runtime/jobRunSqliteRepository'
+export {
+  backfillJobRunCapabilityIds,
+  createJobRunSqliteRepository,
+  type JobRunSqliteRepository,
+  type JobRunSqliteRepositoryOptions
+} from './runtime/jobRunSqliteRepository'
 export { createJobRunSqliteStore, type JobRunSqliteStore } from './runtime/jobRunSqliteStore'
 export {
   jobRunRetentionPolicy,

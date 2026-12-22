@@ -55,8 +55,8 @@ function isoWeek(at: Date): number {
 export function marketStateWeeklyDefinition(input: Readonly<{ timeZone: string }>): ScheduledJobDefinition<Record<string, never>> {
   return {
     id: marketStateWeeklyPolicy.definitionId,
-    owner: 'product',
-    productId: marketStateWeeklyPolicy.productId,
+    owner: 'capability',
+    capabilityId: 'market-watch',
     handlerId: marketStateWeeklyPolicy.jobId,
     title: marketStateWeeklyPolicy.title,
     audience: 'user',

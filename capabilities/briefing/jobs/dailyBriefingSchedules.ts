@@ -1,6 +1,5 @@
 import type { JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
 
-import { BRIEFING_PRODUCT_ID } from '../contracts/briefingIdentity'
 import {
   dailyBriefingGenerationCronExpression,
   type DailyBriefingPeriod
@@ -20,7 +19,6 @@ export type DailyBriefingScheduleSync = Readonly<{
 }>
 
 const dailyBriefingSchedulePolicy = Object.freeze({
-  productId: BRIEFING_PRODUCT_ID,
   title: 'Generate the daily briefing'
 })
 
@@ -39,14 +37,12 @@ export function dailyBriefingPeriodDefinitionId(periodId: string): string {
  */
 export function dailyBriefingScheduleDefinition(
   period: DailyBriefingPeriod,
-  readerTimeZone: string,
-  /** 平台装配按 `product.manifest.id` 传入；缺省保留迁移期调用方的旧值。 */
-  productId: string = dailyBriefingSchedulePolicy.productId
+  readerTimeZone: string
 ): ScheduledJobDefinition<DailyBriefingSchedulePayload> {
   return {
     id: dailyBriefingPeriodDefinitionId(period.id),
-    owner: 'product',
-    productId,
+    owner: 'capability',
+    capabilityId: 'briefing',
     handlerId: DAILY_BRIEFING_JOB_ID,
     title: period.name ? `${dailyBriefingSchedulePolicy.title} · ${period.name}` : `${dailyBriefingSchedulePolicy.title} · ${period.id}`,
     audience: 'user',
@@ -75,7 +71,6 @@ export function syncDailyBriefingSchedules(
   periods: readonly DailyBriefingPeriod[],
   readerTimeZone: string,
   timeZoneIssue: (generationTimeZone: string | undefined) => 'unparseable' | undefined,
-  productId?: string
 ): DailyBriefingScheduleSync {
   const desired = new Map<string, ScheduledJobDefinition<DailyBriefingSchedulePayload>>()
   const paused: string[] = []
@@ -88,7 +83,7 @@ export function syncDailyBriefingSchedules(
     }
     desired.set(
       dailyBriefingPeriodDefinitionId(period.id),
-      dailyBriefingScheduleDefinition(period, readerTimeZone, productId)
+      dailyBriefingScheduleDefinition(period, readerTimeZone)
     )
   }
 

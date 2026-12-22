@@ -87,7 +87,6 @@ const translationService = {
 function bindPort() {
   setIntelligenceSourceOpsToolsPort({
     sourceRead: {
-      productId: 'market-intelligence',
       jobRuntime: { listRecentRuns: () => [], listSchedules: () => [] } as unknown as JobRuntime,
       sources: {
         getOperationsHealth: async () => ({ sources: [{ runtimeStatus: 'healthy', consecutiveFailures: 0 }] }),

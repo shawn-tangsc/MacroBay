@@ -78,8 +78,8 @@ function definitionFor(feed: CalendarFeed): ScheduledJobDefinition {
   const policy = zeroXRouterCalendarSchedulerPolicy
   return {
     id: `${policy.definitionId}.${feed.key}`,
-    owner: 'product',
-    productId: CALENDAR_PRODUCT_ID,
+    owner: 'capability',
+    capabilityId: 'event-watch',
     handlerId: `${policy.handlerId}.${feed.key}`,
     title: feed.title,
     audience: 'user' as const,

@@ -1,4 +1,4 @@
-import type { JobOwner, JobRuntime } from '@platform/jobs'
+import type { JobRuntime } from '@platform/jobs'
 
 import type { AnalysisKind } from '../contracts/analysisKinds'
 import type { AnalysisPhase, AnalysisRun } from '../contracts/analysisRun'
@@ -123,8 +123,6 @@ export type SignalAnalysisRepositoryPort<TGroupType extends string = string> = R
 export type SignalAnalysisFreezeJob = Readonly<{
   handlerId: string
   definitionIdPrefix: string
-  owner: JobOwner
-  productId: string
   title: string
 }>
 
@@ -317,8 +315,7 @@ export function createSignalAnalysisRequest<
     try {
       const job = await deps.jobRuntime.enqueueDefinition({
         id: `${deps.freezeJob.definitionIdPrefix}${group.id}`,
-        owner: deps.freezeJob.owner,
-        productId: deps.freezeJob.productId,
+        owner: 'platform',
         handlerId: deps.freezeJob.handlerId,
         title: deps.freezeJob.title,
         trigger: { kind: 'manual' },
