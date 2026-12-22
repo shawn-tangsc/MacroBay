@@ -45,6 +45,8 @@ import { setDashboardFeedStatusToolReader } from '../tools/dashboardFeedStatusTo
 import { setMacroMarketSnapshotToolReader } from '../tools/macroMarketSnapshotTool'
 import { createPriceCandlesAccess } from '../market-candles/priceCandlesAccess'
 import { setPriceCandlesToolAccess } from '../tools/priceCandlesTool'
+import type { UsEquityTradingDayClosures } from '@capabilities/event-watch/browser'
+import { registerMarketCandlesRetentionJob } from '../market-candles/marketCandlesRetentionJob'
 import { wireCrossAssetFromRuntimePorts, type CrossAssetCapabilityPorts } from '../cross-asset/crossAssetWiring'
 import { configureMarketWatchSignalProducers } from '../signals/marketWatchSignalProducers'
 import { registerTraceabilityOwners } from './traceabilityOwners'
@@ -132,6 +134,7 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
   const newId = ports.newId
   // 口径溯源的 owner 属本能力；平台机制只拿 ref id，策略值与函数引用在装配期从这里注入。
   registerTraceabilityOwners()
+  registerMarketCandlesRetentionJob(ports.jobRuntime, { dataDir: () => ports.dataDir })
   // 先登记 IPC（配置了统一 ipc 时），wireCrossAsset 之后不会再重复注册 cross-asset 8 条。
   registerMarketWatchIpcHandlers({
     register: ports.ipc.register,
@@ -203,10 +206,16 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
   } else {
     const crossAssetProfiles = dataSources.crossAssetProfiles
     const sourceCredentials = dataSources.sourceCredentials
+    const eventWatch = ports.readPorts.get<{
+      readUsEquityTradingDayClosures?: (years: readonly number[]) => UsEquityTradingDayClosures | undefined
+    }>('event-watch')
     setPriceCandlesToolAccess(createPriceCandlesAccess({
       dataDir: () => ports.dataDir,
       profileStore: crossAssetProfiles,
-      credentialStore: { getByRef: async credentialRef => (await sourceCredentials.getByRef(credentialRef)) ?? null }
+      credentialStore: { getByRef: async credentialRef => (await sourceCredentials.getByRef(credentialRef)) ?? null },
+      ...(eventWatch?.readUsEquityTradingDayClosures === undefined
+        ? {}
+        : { readTradingDayClosures: eventWatch.readUsEquityTradingDayClosures })
     }))
   }
 }

@@ -1041,7 +1041,7 @@ export const capabilityRegistry = [
     id: "market-watch",
     declaration: {
       "id": "market-watch",
-      "version": 9,
+      "version": 10,
       "name": {
         "zh-CN": "行情观察台",
         "en-US": "Market watch"
@@ -1117,6 +1117,18 @@ export const capabilityRegistry = [
           }
         },
         {
+          "id": "get_market_quote",
+          "access": "public",
+          "tool": {
+            "module": "./tools/marketQuoteTool.ts",
+            "export": "marketQuoteTool"
+          },
+          "handler": {
+            "module": "./tools/marketQuoteTool.ts",
+            "export": "handleGetMarketQuote"
+          }
+        },
+        {
           "id": "get_dashboard_feed_status",
           "access": "public",
           "tool": {
@@ -1162,6 +1174,14 @@ export const capabilityRegistry = [
           "handler": {
             "module": "./public-query/marketWatchReadPorts.ts",
             "export": "queryMarketDivergence"
+          }
+        },
+        {
+          "id": "queryUsEquityQuote",
+          "access": "public",
+          "handler": {
+            "module": "./public-query/marketWatchReadPorts.ts",
+            "export": "queryUsEquityQuote"
           }
         },
         {
@@ -1216,6 +1236,9 @@ export const capabilityRegistry = [
       "jobs": [
         {
           "id": "market-intelligence.marketStateWeekly"
+        },
+        {
+          "id": "market-intelligence.retain-market-candles"
         }
       ],
       "texts": {

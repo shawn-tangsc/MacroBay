@@ -15,6 +15,7 @@ import { crossAssetIndexJobDefinitions } from '../cross-asset/crossAssetIndexJob
 import { macroMarketJobDefinitions } from '../macro-market/macroMarketJob'
 import { realMarketApiDxyJobDefinitions } from '../macro-market/realMarketApiDxyJob'
 import { binanceXauJobDefinitions } from '../macro-market/binanceXauJob'
+import { marketCandlesRetentionJobDefinitions } from '../market-candles/marketCandlesRetentionJob'
 
 export type { SourceOwnedJobDefinition }
 
@@ -25,7 +26,10 @@ export type { SourceOwnedJobDefinition }
  * 排期表里也就没有那一项——不是「排了但空跑」。
  */
 export const sourceOwnedJobDefinitions = createSourceOwnedJobDefinitions({
-  'twelve-data-market': { interval: macroMarketJobDefinitions() },
+  'twelve-data-market': {
+    interval: macroMarketJobDefinitions(),
+    optional: [marketCandlesRetentionJobDefinitions()]
+  },
   'realmarketapi-market': {
     interval: realMarketApiDxyJobDefinitions(),
     // 纳指真实指数已停采（套餐不含 USTEC）：这里为空，排期表里也就没有它。

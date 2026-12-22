@@ -110,9 +110,9 @@ describe('price candles: 按需取数', () => {
       store, client, now: () => NOW, credential: () => 'k',
       limiter: createMarketCandlesRateLimiter({ store, now: () => NOW }),
     })
-    const bad = await service.get({ symbol: 'AAPL', interval: '1d', fromMs: NOW - DAY, toMs: NOW })
-    const badInterval = await service.get({ symbol: 'QQQ', interval: '5min', fromMs: NOW - DAY, toMs: NOW })
-    expect(bad.failureCode).toBe('instrument-unsupported')
+    const bad = await service.get({ symbol: 'IBM', interval: '1d', fromMs: NOW - DAY, toMs: NOW })
+    const badInterval = await service.get({ symbol: 'QQQ', interval: '15m', fromMs: NOW - DAY, toMs: NOW })
+    expect(bad.failureCode).toBe('symbol-not-in-pool')
     expect(badInterval.failureCode).toBe('interval-unsupported')
     expect(calls).toBe(0)
     store.close()

@@ -2,7 +2,8 @@ import type { MarketCandle } from './marketCandlesStore'
 import type { MarketCandlesFailureCode, MarketCandlesProvider } from './marketCandlesProviderPolicy'
 
 /**
- * Twelve Data 的日线拉取。只做一件事：把一段区间取回来、变成 `MarketCandle`。
+ * Twelve Data 的 K 线拉取（美股个股 `1d` / `5m`）。只做一件事：把一段区间取回来、
+ * 变成 `MarketCandle`。
  *
  * 不在这里做限流、不在这里落库、不在这里判断「该不该取」——那些在上层。
  * 错误一律映射成 `MarketCandlesFailureCode`：调用方拿到的永远是「哪一类失败」，
@@ -15,6 +16,15 @@ export type CandleFetchOutcome =
 type Fetcher = (url: string) => Promise<Readonly<{ status: number; body: unknown }>>
 
 const DAY_MS = 86_400_000
+const FIVE_MINUTES_MS = 5 * 60_000
+const UTC_DATETIME = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/
+
+const providerIntervalOf = (interval: string): string | undefined => {
+  if (interval === '1d') return '1day'
+  if (interval === '5m') return '5min'
+  return undefined
+}
 
 function mapHttpFailure(status: number): MarketCandlesFailureCode {
   if (status === 401 || status === 403) return 'credential-invalid'
@@ -36,20 +46,45 @@ function codeOfBody(body: unknown): MarketCandlesFailureCode | undefined {
   return 'provider-unavailable'
 }
 
+function openMsOf(datetime: string, interval: string): number | undefined {
+  if (interval === '1d') {
+    const match = DATE_ONLY.exec(datetime)
+    if (match) {
+      const atMs = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+      return Number.isFinite(atMs) ? atMs : undefined
+    }
+  }
+  const match = UTC_DATETIME.exec(datetime)
+  if (!match) return undefined
+  const atMs = Date.UTC(
+    Number(match[1]), Number(match[2]) - 1, Number(match[3]),
+    Number(match[4]), Number(match[5]), Number(match[6] ?? 0)
+  )
+  if (!Number.isFinite(atMs)) return undefined
+  if (interval === '5m' && atMs % FIVE_MINUTES_MS !== 0) return undefined
+  return atMs
+}
+
 export function createTwelveDataCandlesClient(input: Readonly<{
   fetch: Fetcher
   now: () => number
 }>) {
   const sendRequest = input.fetch
 
-  async function fetchDaily(prepared: Readonly<{
+  async function fetchCandles(prepared: Readonly<{
     provider: MarketCandlesProvider
     symbol: string
+    interval: string
     outputSize: number
     credential: string
   }>): Promise<CandleFetchOutcome> {
+    const providerInterval = providerIntervalOf(prepared.interval)
+    if (providerInterval === undefined || !prepared.provider.intervals.includes(prepared.interval)) {
+      return { ok: false, code: 'interval-unsupported' }
+    }
     const url = `${prepared.provider.baseUrl}/time_series?symbol=${encodeURIComponent(prepared.symbol)}` +
-      `&interval=1day&outputsize=${prepared.outputSize}&apikey=${encodeURIComponent(prepared.credential)}`
+      `&interval=${providerInterval}&outputsize=${prepared.outputSize}&timezone=UTC` +
+      `&apikey=${encodeURIComponent(prepared.credential)}`
     let response: Awaited<ReturnType<Fetcher>>
     try {
       response = await sendRequest(url)
@@ -71,16 +106,20 @@ export function createTwelveDataCandlesClient(input: Readonly<{
       const row = raw as Record<string, unknown>
       const datetime = typeof row['datetime'] === 'string' ? row['datetime'] : undefined
       if (datetime === undefined) continue
-      const openMs = Date.parse(`${datetime}T00:00:00Z`)
-      if (!Number.isFinite(openMs)) continue
-      // 未收盘的那一根不进「已收盘」表：今天这根收盘前出现是正常的，不许当缺口去反复外呼。
-      if (openMs >= startOfTodayMs) continue
+      const openMs = openMsOf(datetime.trim(), prepared.interval)
+      if (openMs === undefined) continue
+      // 未收盘的那一根不进「已收盘」表：日线是今天这根，5m 是还没走完的那根。
+      if (prepared.interval === '1d') {
+        if (openMs >= startOfTodayMs) continue
+      } else if (openMs + FIVE_MINUTES_MS > nowMs) {
+        continue
+      }
       const numbers = ['open', 'high', 'low', 'close'].map(key => Number(row[key]))
       if (numbers.some(value => !Number.isFinite(value))) continue
       const volumeRaw = Number(row['volume'])
       candles.push({
         symbol: prepared.symbol,
-        interval: '1d',
+        interval: prepared.interval,
         openMs,
         sourceId: prepared.provider.providerId,
         open: numbers[0]!, high: numbers[1]!, low: numbers[2]!, close: numbers[3]!,
@@ -89,10 +128,20 @@ export function createTwelveDataCandlesClient(input: Readonly<{
       })
     }
     candles.sort((left, right) => left.openMs - right.openMs)
-    return { ok: true, candles, delayed: false }
+    return { ok: true, candles, delayed: !prepared.provider.realtime }
   }
 
-  return { fetchDaily }
+  /** 兼容旧调用：日线只是 `fetchCandles` 的一个区间。 */
+  async function fetchDaily(prepared: Readonly<{
+    provider: MarketCandlesProvider
+    symbol: string
+    outputSize: number
+    credential: string
+  }>): Promise<CandleFetchOutcome> {
+    return fetchCandles({ ...prepared, interval: '1d' })
+  }
+
+  return { fetchCandles, fetchDaily }
 }
 
 export type TwelveDataCandlesClient = ReturnType<typeof createTwelveDataCandlesClient>

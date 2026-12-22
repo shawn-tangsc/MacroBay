@@ -31,14 +31,15 @@
 - **`ui/index.ts`** — 渲染层组件入口（`@capabilities/market-watch/ui`）。只做转出，不写组件、
   不做注册：面板与图表件、hooks/store、`DashboardCellState`、读口客户端类型、`i18n` 表与
   `settings/QuotesSourceSettings`（文件名即导出名，设置中心按 manifest 的 `component` 懒加载）。
-- **`capability.manifest.ts`** — 能力包声明（当前 version 9，纯数据）：`id: 'market-watch'`、
+- **`capability.manifest.ts`** — 能力包声明（当前 version 10，纯数据）：`id: 'market-watch'`、
   `name` 两语、`dependsOn: ['event-watch']`（取公开入口 `/browser` 读日历）、`agents`（唯一真源
   `agents/roles.ts`）、`sources`（四个源项，后两条带 `parser` 指针）、`texts: { module: './i18n/index.ts' }`、
   `settings`（`quotes`，`./settings/QuotesSourceSettings.tsx`，`sources` 两条）、
   `cards`（`cross-asset-observation` → `./ui/CrossAssetObservationPanel`）。
   version 8 补 `jobs`（周档平台调度）与 5 个公开读口 `entrypoints`（`queryCrossAssetSnapshot` /
-  `getCrossAssetQueryFailure` / `queryMarketDivergence` / `queryMacroMarketSnapshot` /
+  `getCrossAssetQueryFailure` / `queryMarketDivergence` / `queryUsEquityQuote` / `queryMacroMarketSnapshot` /
   `dashboardFeedStatus`，handler 指向 `public-query/marketWatchReadPorts.ts`，不写 `tool`）。
+  jobs 另有 `market-intelligence.retain-market-candles`（5m 保留期清理，源关闭时从排期移除）。
 - **`agents/roles.ts`** — 子鼠声明数据（`MARKET_WATCH_RAT_AGENT_ID = 'zodiac-rat'`，`lead`，标题
   `子鼠`，角色名 `行情观察台`，`color: 'sky'`，`order: 100`，`skills: ['market-state']`）。角色行由本包唯一声明，
   漂移由产品侧 `marketWatchPackageManifest.test.ts` 对齐。
@@ -100,6 +101,30 @@ crossAsset 装配的唯一公开入口是 `wireCrossAssetFromRuntimePorts`（只
   + 来源状态）；`CapabilityManifest` 的 `ipc` 字段落地前先放这里，由 manifest 引用。
 - 跨资产/行情/背离/来源状态契约经 `browser.ts` 转出；`jobIds.ts` 与 `marketWatchIpcMethods.ts`
   只走主入口（服务端/装配期用）。
+
+### 美股个股行情（2026-12-23，数据层 + 读口，未接展示面）
+
+- **源**：复用 `twelve-data-market`（不改 providerSites / generated 的手写内容；两语文案沿用现有）。
+  只扩 `sources/entries.ts` 的 readinessNote 与 adapterConfig（`quoteEndpoint`、
+  `usEquitySymbols`、`usEquityIntervals`）。`massive` 的 key 未拿到、未实测，**不登记**。
+- **股票池**：`market-candles/usEquityUniverse.ts` 纯数据闭集（10 只：AAPL/MSFT/NVDA/GOOGL/AMZN/META/
+  TSLA/AVGO/QQQ/SPY，带交易所、个股/ETF、两语名称）；池外回 `symbol-not-in-pool`。本轮不是设置项。
+- **历史窗口**：复用 `get_price_candles`、`mi_candle_versions` 与 provider 级持久化限流器；粒度加 `5m`
+  （回溯 7 个自然日、单次最多 500 根、只给已收盘根）与 `1d`（回溯 400 自然日）。5m 保留 120 天，
+  `retain-market-candles` 作业按批清理；1d 不删。
+- **报价**：新增工具 `get_market_quote` 与公开读口 `queryUsEquityQuote`（同一按需链）；单只报价、
+  不落 K 线表，只在 `market_candles_meta` 留最新一条与取得时刻。TTL：交易时钟内 60 秒，
+  休市/假日 6 小时。`state` 由 `evaluateEquityQuoteFreshness` 一处判：live（源声明实时 && 盘中 &&
+  时刻≤刷新间隔）/ delayed（延时内或休市返回最近收盘，带 `delayReason`）/ stale（该更新没更新或
+  源不给时刻）/ unavailable（无值 + failureCode）。`change`/`changePercent` 按价格与昨收本地统一算。
+- **交易时段**：`usEquitySessionAt` 纯函数按 America/New_York 判 pre-market / regular / after-hours /
+  closed / closed-holiday / unknown；日历只读 `@capabilities/event-watch/browser` 的交易日与
+  closures（含半日市早收/假日），读不到或时刻不合法 → unknown，不猜。附 `closureKind`、
+  `earlyClose`、`calendarBasis`。
+- **不做**：本轮不做定时采集 job（Twelve Data 800/天额度已被合成美元采集占住，只剩约 158/天），
+  报价与 5m/1d 全部按需拉取；不接展示面、不改辰龙看板、不动 C 类事件口径；不新增源设置界面。
+- **AI 分析 / 每日简报纳入**：均为 **exclude**（按需报价与历史是查询工具，不是冻结事实；将来要当
+  证据时逐条按 contextual 提 include；简报将来要加「美股收盘」行时另提 include）。
 
 ### `macro-market/` — `macro-market` 行情半（bar 族、采集、快照、存储、拒绝、session）
 

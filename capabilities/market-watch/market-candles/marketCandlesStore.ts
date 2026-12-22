@@ -16,6 +16,8 @@ export const marketCandlesStoragePolicy = Object.freeze({
   fileName: 'market-candles.sqlite',
   schemaVersion: 1,
   batchLimit: 256,
+  /** 保留期按区间分档：日线不删（一年约 365 行/品种），5m 留 120 天（与 07 §3.7 同数字）。 */
+  retentionDays: Object.freeze({ '1d': null, '5m': 120 } as const)
 } as const)
 
 export type MarketCandle = Readonly<{
@@ -140,9 +142,30 @@ export function createMarketCandlesStore(filePath: string) {
       .run(key, value)
   }
 
+  /**
+   * 删除某个区间早于 `beforeMs` 的已收盘 K 线，一次最多 `limit` 行（批删）。
+   * 只删给定区间：清 5m 时 1d 一行不动；空表返回 0。返回本次删除行数与剩余最早一根的时刻。
+   */
+  function deleteIntervalBefore(interval: string, beforeMs: number, limit: number = marketCandlesStoragePolicy.batchLimit): Readonly<{
+    deleted: number
+    oldestKeptAtMs: number | null
+  }> {
+    const safeLimit = Math.max(1, Math.floor(limit))
+    const result = database.prepare(
+      'delete from mi_candle_versions where rowid in (select rowid from mi_candle_versions where interval = ? and open_ms < ? limit ?)'
+    ).run(interval, beforeMs, safeLimit)
+    const row = database.prepare('select min(open_ms) as open_ms from mi_candle_versions where interval = ?')
+      .get(interval) as { open_ms: number | null } | undefined
+    const oldest = row?.open_ms
+    return Object.freeze({
+      deleted: Number(result.changes),
+      oldestKeptAtMs: oldest === null || oldest === undefined ? null : Number(oldest)
+    })
+  }
+
   function close(): void { database.close() }
 
-  return { appendClosed, readRange, latestOpenMs, meta, setMeta, close }
+  return { appendClosed, readRange, latestOpenMs, meta, setMeta, deleteIntervalBefore, close }
 }
 
 export type MarketCandlesStore = ReturnType<typeof createMarketCandlesStore>

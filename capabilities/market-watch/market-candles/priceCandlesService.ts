@@ -27,9 +27,8 @@ export type PriceCandlesResult = Readonly<{
 
 export const priceCandlesPolicy = Object.freeze({
   providerId: 'twelve-data-market',
-  /** 日线在一天里最多重取一次：TTL 内同一区间再问不打第三方。 */
+  /** 同一区间在 TTL 内再问不打第三方（日线与 5m 共用这一档，保护 800/天 的免费额度）。 */
   refreshAfterMs: 6 * 60 * 60 * 1000,
-  maxOutputSize: 400,
 } as const)
 
 export function createPriceCandlesService(input: Readonly<{
@@ -96,8 +95,9 @@ export function createPriceCandlesService(input: Readonly<{
         localBefore.candles.length > 0 ? 'partial' : 'unavailable', verdict.code)
     }
 
-    const fetched = await input.client.fetchDaily({
-      provider, symbol: input2.symbol, outputSize: priceCandlesPolicy.maxOutputSize, credential,
+    const fetched = await input.client.fetchCandles({
+      provider, symbol: input2.symbol, interval: input2.interval,
+      outputSize: provider.maxOutputSize[input2.interval] ?? 400, credential,
     })
     if (!fetched.ok) {
       return resultOf(input2.symbol, input2.interval, input2.fromMs, input2.toMs,

@@ -17,6 +17,8 @@ import { configuredMarketWatchReadPortLookup } from './marketWatchReadRuntime'
 import { marketWatchRetentionStores } from './marketWatchRetentionPorts'
 import { readMarketWatchBtcDayClose } from './marketWatchRuntimeAccess'
 import { queryMarketWatchModuleSignals } from '../signals/marketWatchSignalProducers'
+import { getBoundPriceCandlesAccess } from '../tools/priceCandlesTool'
+import type { EquityQuoteResult } from '../market-candles/usEquityQuote'
 
 /**
  * market-watch 的公开读口（§4.1.19 ①）：跨资产快照、背离、美元/黄金宏观市场快照、看板来源状态。
@@ -62,11 +64,19 @@ export function getCrossAssetQueryFailure(): CrossAssetFailureReason | null {
   return readCrossAssetFailure()
 }
 
+/** 美股个股报价的公开读口：与工具共用同一条已绑定的按需数据链；未接线返回 undefined。 */
+export async function queryUsEquityQuote(symbol: string): Promise<EquityQuoteResult | undefined> {
+  const access = getBoundPriceCandlesAccess()
+  if (access === undefined) return undefined
+  return access.quote(symbol)
+}
+
 /** 本能力进程内读口聚合对象（manifest `readPorts` 指向这里，供其他能力 `ports.readPorts.get('market-watch')` 取用）。 */
 export const marketWatchReadPorts = Object.freeze({
   queryCrossAssetSnapshot,
   getCrossAssetQueryFailure,
   queryMarketDivergence,
+  queryUsEquityQuote,
   queryMacroMarketSnapshot,
   dashboardFeedStatus,
   /** 保留期目标（`retain-market-history` 作业晚取）：调用时才读当前已登记的 store 与缺站原因。 */

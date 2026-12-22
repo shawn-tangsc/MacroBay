@@ -95,6 +95,11 @@ export * from './market-candles/marketCandlesStore'
 export * from './market-candles/priceCandlesAccess'
 export * from './market-candles/priceCandlesService'
 export * from './market-candles/twelveDataCandlesClient'
+export * from './market-candles/twelveDataQuoteClient'
+export * from './market-candles/usEquityQuote'
+export * from './market-candles/usEquitySession'
+export * from './market-candles/usEquityUniverse'
+export * from './market-candles/marketCandlesRetentionJob'
 export * from './divergence/marketDivergenceQuery'
 export * from './divergence/priceLegReading'
 export * from './signals/marketStateRelativeStrength'
@@ -171,8 +176,11 @@ export {
 export {
   handleGetPriceCandles,
   priceCandlesTool,
-  setPriceCandlesToolAccess
+  setPriceCandlesToolAccess,
+  getBoundPriceCandlesAccess
 } from './tools/priceCandlesTool'
+export { handleGetMarketQuote, marketQuoteTool } from './tools/marketQuoteTool'
+export { queryUsEquityQuote } from './public-query/marketWatchReadPorts'
 export {
   dashboardFeedStatusTool,
   handleGetDashboardFeedStatus,

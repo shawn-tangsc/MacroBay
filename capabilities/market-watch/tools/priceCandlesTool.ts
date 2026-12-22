@@ -2,14 +2,15 @@ import type { CapabilityToolDeclaration } from '@platform/capability-registry/ty
 
 import type { PriceCandlesAccess } from '../market-candles/priceCandlesAccess'
 import type { PriceCandlesResult } from '../market-candles/priceCandlesService'
+import { usEquitySymbols } from '../market-candles/usEquityUniverse'
 
 const priceCandlesInputSchema = {
   type: 'object',
   required: ['symbol', 'interval', 'from', 'to'],
   additionalProperties: false,
   properties: {
-    symbol: { type: 'string', enum: ['QQQ'] },
-    interval: { type: 'string', enum: ['1d'] },
+    symbol: { type: 'string', enum: [...usEquitySymbols] },
+    interval: { type: 'string', enum: ['1d', '5m'] },
     from: { type: 'string', format: 'date-time' },
     to: { type: 'string', format: 'date-time' }
   }
@@ -50,8 +51,10 @@ const priceCandlesOutputSchema = {
 
 export const priceCandlesTool: CapabilityToolDeclaration = Object.freeze({
   description:
-    '按需取一段已收盘的日线（拉取式缓存，唯一触发是这次提问）：本批只支持 QQQ 的 1d，'
-    + '区间由 from/to 指定，最多回溯 400 个自然日，超出回 before-retention 而不是静默截断。'
+    '按需取一段已收盘的美股个股 K 线（拉取式缓存，唯一触发是这次提问）：品种闭集见登记表（10 只，'
+    + '池外回 symbol-not-in-pool），粒度 1d（回溯 400 个自然日）与 5m（回溯 7 个自然日、单次最多 500 根），'
+    + '区间由 from/to 指定，超出回 before-retention 而不是静默截断。'
+    + '5m 只给已收盘的根，最新未收盘那根不进表也不返回（此刻的价走报价口）；'
     + '同一区间在缓存有效期内再问不会再次请求第三方；今天这根未收盘的不出现，也不算缺口，不因此外呼。'
     + 'state=partial 表示给了本地旧段但这次没补上，一定同时带 failureCode 与 fetchedAt；'
     + 'candles 为空且 failureCode=no-bars-in-range 才是「这段本来没有」，'
@@ -78,6 +81,11 @@ let boundAccess: PriceCandlesAccess | undefined
 /** 产品装配处的晚绑定端口：存取数链路由产品按数据目录与凭据端注入，包内不 import 产品。 */
 export function setPriceCandlesToolAccess(access: PriceCandlesAccess | undefined): void {
   boundAccess = access
+}
+
+/** 报价工具与公开读口共用同一条已绑定的按需数据链。 */
+export function getBoundPriceCandlesAccess(): PriceCandlesAccess | undefined {
+  return boundAccess
 }
 
 export async function handleGetPriceCandles(input: unknown): Promise<unknown> {

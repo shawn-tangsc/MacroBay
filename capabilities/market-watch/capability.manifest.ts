@@ -15,7 +15,7 @@ import type { CapabilityAnalysisDeclaration, CapabilityEntrypointDeclaration, Ca
 import { crossAssetMethods } from '@capabilities/shared-contracts'
 import { marketWatchSourceEntries } from './sources/entries'
 import { marketWatchNotificationEvents } from './notifications/events'
-import { MARKET_STATE_WEEKLY_JOB_ID } from './contracts/jobIds'
+import { MARKET_CANDLES_RETENTION_JOB_ID, MARKET_STATE_WEEKLY_JOB_ID } from './contracts/jobIds'
 import { macroMarketSnapshotPublicPolicy } from './contracts/macroMarketSnapshotContracts'
 import { dashboardFeedStatusPublicPolicy } from './contracts/dashboardFeedStatusContracts'
 import { MARKET_WATCH_PUBLIC_QUERY_METHODS } from './contracts/publicQueryMethods'
@@ -71,7 +71,7 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
     export: 'marketWatchReadPorts'
   }),
   id: 'market-watch',
-  version: 9,
+  version: 10,
   name: Object.freeze({ 'zh-CN': '行情观察台', 'en-US': 'Market watch' }),
   /** `macroLegSessionCalendar` 取 `@capabilities/event-watch/browser`（同层走公开入口）。 */
   dependsOn: Object.freeze(['event-watch']),
@@ -87,7 +87,8 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
    * 走 data-sources 的 `sourceOwnedJobSchedules` 按源增删，不在 manifest 重复声明。
    */
   jobs: Object.freeze([
-    Object.freeze({ id: MARKET_STATE_WEEKLY_JOB_ID })
+    Object.freeze({ id: MARKET_STATE_WEEKLY_JOB_ID }),
+    Object.freeze({ id: MARKET_CANDLES_RETENTION_JOB_ID })
   ]),
   /**
    * 本包拥有的 11 条现网 IPC 通道（§4.1.20.3 新形 `{ id, channel }[]`）：
@@ -126,6 +127,12 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
       handler: Object.freeze({ module: './tools/priceCandlesTool.ts', export: 'handleGetPriceCandles' })
     }),
     Object.freeze({
+      id: 'get_market_quote',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/marketQuoteTool.ts', export: 'marketQuoteTool' }),
+      handler: Object.freeze({ module: './tools/marketQuoteTool.ts', export: 'handleGetMarketQuote' })
+    }),
+    Object.freeze({
       id: 'get_dashboard_feed_status',
       access: 'public' as const,
       tool: Object.freeze({ module: './tools/dashboardFeedStatusTool.ts', export: 'dashboardFeedStatusTool' }),
@@ -159,6 +166,14 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
       handler: Object.freeze({
         module: './public-query/marketWatchReadPorts.ts',
         export: 'queryMarketDivergence'
+      })
+    }),
+    Object.freeze({
+      id: 'queryUsEquityQuote',
+      access: 'public' as const,
+      handler: Object.freeze({
+        module: './public-query/marketWatchReadPorts.ts',
+        export: 'queryUsEquityQuote'
       })
     }),
     Object.freeze({

@@ -3,11 +3,15 @@ import { join } from 'node:path'
 import { INTELLIGENCE_DEFAULT_USER_AGENT } from '@capabilities/data-sources'
 import { intelligenceHttpRequest } from '@capabilities/data-sources'
 import type { SourceProfileStore } from '@capabilities/data-sources'
+import type { UsEquityTradingDayClosures } from '@capabilities/event-watch/browser'
 import { createMarketCandlesRateLimiter } from './marketCandlesRateLimiter'
 import { createMarketCandlesStore, marketCandlesStoragePolicy } from './marketCandlesStore'
 import { marketCandlesProviders } from './marketCandlesProviderPolicy'
 import { createPriceCandlesService, type PriceCandlesResult } from './priceCandlesService'
 import { createTwelveDataCandlesClient } from './twelveDataCandlesClient'
+import { createTwelveDataQuoteClient } from './twelveDataQuoteClient'
+import { createUsEquityQuoteService, equityQuotePolicy, type EquityQuoteResult } from './usEquityQuote'
+import { usEquitySessionAt } from './usEquitySession'
 
 /**
  * 把「按需取一段 K 线」接到模块表面上的那一层。
@@ -27,6 +31,7 @@ export type PriceCandlesRange = Readonly<{
 
 export type PriceCandlesAccess = Readonly<{
   get: (range: PriceCandlesRange) => Promise<PriceCandlesResult>
+  quote: (symbol: string) => Promise<EquityQuoteResult>
 }>
 
 const provider = marketCandlesProviders['twelve-data-market']!
@@ -38,6 +43,8 @@ export function createPriceCandlesAccess(input: Readonly<{
   /** 只取 apiKey：凭据记录的其他字段不进这一层，也不进任何日志。 */
   credentialStore: { getByRef: (credentialRef: string) => Promise<Readonly<{ apiKey?: string }> | null> }
   now?: () => number
+  /** 交易日历表（含半日市早收/假日）；读不到或抛错时时段按 unknown，不猜。 */
+  readTradingDayClosures?: (years: readonly number[]) => UsEquityTradingDayClosures | undefined
   /** Test seam：生产走 `intelligenceHttpRequest`（代理 + 出网守卫），用例里换掉这一口。 */
   fetch?: (url: string) => Promise<Readonly<{ status: number; body: unknown }>>
 }>): PriceCandlesAccess {
@@ -46,28 +53,27 @@ export function createPriceCandlesAccess(input: Readonly<{
   const storeOf = (): ReturnType<typeof createMarketCandlesStore> =>
     (store ??= createMarketCandlesStore(join(typeof input.dataDir === 'function' ? input.dataDir() : input.dataDir, marketCandlesStoragePolicy.fileName)))
 
-  const client = createTwelveDataCandlesClient({
-    now,
-    fetch: input.fetch ?? (async (url) => {
-      const response = await intelligenceHttpRequest(
-        {
-          url,
-          method: 'GET',
-          headers: { Accept: 'application/json', 'User-Agent': INTELLIGENCE_DEFAULT_USER_AGENT },
-          timeoutMs: 8_000
-        },
-        // 一次提问最多打一次：重试会把免费额度与「一次提问一次外呼」的判据一起打掉。
-        { retryPolicy: { maxAttempts: 1 }, redactHeaders: ['authorization', 'x-api-key'] }
-      )
-      let body: unknown
-      try {
-        body = JSON.parse(response.bodyText) as unknown
-      } catch {
-        body = undefined
-      }
-      return { status: response.status, body }
-    })
+  const fetchJson = input.fetch ?? (async (url: string) => {
+    const response = await intelligenceHttpRequest(
+      {
+        url,
+        method: 'GET',
+        headers: { Accept: 'application/json', 'User-Agent': INTELLIGENCE_DEFAULT_USER_AGENT },
+        timeoutMs: 8_000
+      },
+      // 一次提问最多打一次：重试会把免费额度与「一次提问一次外呼」的判据一起打掉。
+      { retryPolicy: { maxAttempts: 1 }, redactHeaders: ['authorization', 'x-api-key'] }
+    )
+    let body: unknown
+    try {
+      body = JSON.parse(response.bodyText) as unknown
+    } catch {
+      body = undefined
+    }
+    return { status: response.status, body }
   })
+  const client = createTwelveDataCandlesClient({ now, fetch: fetchJson })
+  const quoteClient = createTwelveDataQuoteClient({ fetch: fetchJson })
 
   async function get(range: PriceCandlesRange): Promise<PriceCandlesResult> {
     const profile = await input.profileStore.resolveProfile(provider.providerId)
@@ -91,5 +97,26 @@ export function createPriceCandlesAccess(input: Readonly<{
     }).get(range)
   }
 
-  return { get }
+  async function quote(symbol: string): Promise<EquityQuoteResult> {
+    const quoteProvider = marketCandlesProviders[equityQuotePolicy.providerId]!
+    const profile = await input.profileStore.resolveProfile(quoteProvider.providerId)
+    const credentialRef = profile.credentialRef ?? quoteProvider.credentialRef
+    const credential = credentialRef
+      ? (await input.credentialStore.getByRef(credentialRef as never))?.apiKey
+      : undefined
+    const opened = storeOf()
+    return createUsEquityQuoteService({
+      store: opened,
+      client: quoteClient,
+      limiter: createMarketCandlesRateLimiter({ store: opened, now }),
+      credential: () => credential,
+      now,
+      sourceEnabled: profile.enabled !== false,
+      sessionOf: atMs => usEquitySessionAt(atMs, {
+        ...(input.readTradingDayClosures === undefined ? {} : { readClosures: input.readTradingDayClosures })
+      })
+    }).quote(symbol)
+  }
+
+  return { get, quote }
 }

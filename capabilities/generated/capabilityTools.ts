@@ -36,14 +36,15 @@ import { policyPathTool as capabilityToolMetadata29 } from "@capabilities/macro-
 import { crossAssetSnapshotTool as capabilityToolMetadata30 } from "@capabilities/market-watch/tools/crossAssetSnapshotTool"
 import { marketAnalysisContextTool as capabilityToolMetadata31 } from "@capabilities/market-watch/tools/marketAnalysisContextTool"
 import { priceCandlesTool as capabilityToolMetadata32 } from "@capabilities/market-watch/tools/priceCandlesTool"
-import { dashboardFeedStatusTool as capabilityToolMetadata33 } from "@capabilities/market-watch/tools/dashboardFeedStatusTool"
-import { macroMarketSnapshotTool as capabilityToolMetadata34 } from "@capabilities/market-watch/tools/macroMarketSnapshotTool"
-import { configureCrossAssetInterfaceTool as capabilityToolMetadata35 } from "@capabilities/market-watch/tools/crossAssetWriteTool"
-import { marketDivergenceTool as capabilityToolMetadata36 } from "@capabilities/market-watch/tools/marketDivergenceTool"
-import { querySentimentSnapshotTool as capabilityToolMetadata37 } from "@capabilities/sentiment/tools/sentimentQueryTools"
-import { querySentimentSeriesTool as capabilityToolMetadata38 } from "@capabilities/sentiment/tools/sentimentQueryTools"
-import { fearGreedSnapshotTool as capabilityToolMetadata39 } from "@capabilities/sentiment/tools/dashboardFactTools"
-import { sentimentOptionsCardTool as capabilityToolMetadata40 } from "@capabilities/sentiment/tools/dashboardFactTools"
+import { marketQuoteTool as capabilityToolMetadata33 } from "@capabilities/market-watch/tools/marketQuoteTool"
+import { dashboardFeedStatusTool as capabilityToolMetadata34 } from "@capabilities/market-watch/tools/dashboardFeedStatusTool"
+import { macroMarketSnapshotTool as capabilityToolMetadata35 } from "@capabilities/market-watch/tools/macroMarketSnapshotTool"
+import { configureCrossAssetInterfaceTool as capabilityToolMetadata36 } from "@capabilities/market-watch/tools/crossAssetWriteTool"
+import { marketDivergenceTool as capabilityToolMetadata37 } from "@capabilities/market-watch/tools/marketDivergenceTool"
+import { querySentimentSnapshotTool as capabilityToolMetadata38 } from "@capabilities/sentiment/tools/sentimentQueryTools"
+import { querySentimentSeriesTool as capabilityToolMetadata39 } from "@capabilities/sentiment/tools/sentimentQueryTools"
+import { fearGreedSnapshotTool as capabilityToolMetadata40 } from "@capabilities/sentiment/tools/dashboardFactTools"
+import { sentimentOptionsCardTool as capabilityToolMetadata41 } from "@capabilities/sentiment/tools/dashboardFactTools"
 
 export type GeneratedCapabilityTool = Readonly<{
   capabilityId: string
@@ -259,50 +260,56 @@ export const capabilityTools = [
   },
   {
     capabilityId: "market-watch",
-    toolName: "get_dashboard_feed_status",
+    toolName: "get_market_quote",
     metadata: capabilityToolMetadata33,
+    loadHandler: () => import("@capabilities/market-watch/tools/marketQuoteTool").then((module) => module.handleGetMarketQuote)
+  },
+  {
+    capabilityId: "market-watch",
+    toolName: "get_dashboard_feed_status",
+    metadata: capabilityToolMetadata34,
     loadHandler: () => import("@capabilities/market-watch/tools/dashboardFeedStatusTool").then((module) => module.handleGetDashboardFeedStatus)
   },
   {
     capabilityId: "market-watch",
     toolName: "get_macro_market_snapshot",
-    metadata: capabilityToolMetadata34,
+    metadata: capabilityToolMetadata35,
     loadHandler: () => import("@capabilities/market-watch/tools/macroMarketSnapshotTool").then((module) => module.handleGetMacroMarketSnapshot)
   },
   {
     capabilityId: "market-watch",
     toolName: "configure_cross_asset_interface",
-    metadata: capabilityToolMetadata35,
+    metadata: capabilityToolMetadata36,
     loadHandler: () => import("@capabilities/market-watch/tools/marketWatchToolHandlers").then((module) => module.handleConfigureCrossAssetInterfaceTool)
   },
   {
     capabilityId: "market-watch",
     toolName: "get_market_divergence",
-    metadata: capabilityToolMetadata36,
+    metadata: capabilityToolMetadata37,
     loadHandler: () => import("@capabilities/market-watch/tools/marketDivergenceTool").then((module) => module.handleGetMarketDivergence)
   },
   {
     capabilityId: "sentiment",
     toolName: "query_sentiment_snapshot",
-    metadata: capabilityToolMetadata37,
+    metadata: capabilityToolMetadata38,
     loadHandler: () => import("@capabilities/sentiment/tools/sentimentQueryTools").then((module) => module.handleQuerySentimentSnapshot)
   },
   {
     capabilityId: "sentiment",
     toolName: "query_sentiment_series",
-    metadata: capabilityToolMetadata38,
+    metadata: capabilityToolMetadata39,
     loadHandler: () => import("@capabilities/sentiment/tools/sentimentQueryTools").then((module) => module.handleQuerySentimentSeries)
   },
   {
     capabilityId: "sentiment",
     toolName: "get_fear_greed_snapshot",
-    metadata: capabilityToolMetadata39,
+    metadata: capabilityToolMetadata40,
     loadHandler: () => import("@capabilities/sentiment/tools/dashboardFactTools").then((module) => module.handleGetFearGreedSnapshot)
   },
   {
     capabilityId: "sentiment",
     toolName: "get_sentiment_options_card",
-    metadata: capabilityToolMetadata40,
+    metadata: capabilityToolMetadata41,
     loadHandler: () => import("@capabilities/sentiment/tools/dashboardFactTools").then((module) => module.handleGetSentimentOptionsCard)
   }
 ] as const satisfies readonly GeneratedCapabilityTool[]
