@@ -6,25 +6,8 @@ import { fillOpenedVersionRow, openPostRow, setPostStateRow } from './publishBoa
 import { listPublishBoardPosts } from './publishBoardList'
 import type { PostBoardListData } from '../contracts/postBoardList'
 import { writerDisplayName } from '../agents/writerNames'
-import type { CandidateBoardData, CandidateBoardInput, CandidateDetail } from '../contracts/candidate'
 import { createCandidateSchema } from './candidateSchema'
-import { readCandidateBoard, readCandidateDetail } from './candidateRead'
-import {
-  decideCandidate,
-  discardCandidate,
-  expireCandidates,
-  retryCandidate,
-  submitCandidate
-} from './candidateWrite'
-import type {
-  CandidateDecideInput,
-  CandidateDecideResult,
-  CandidateDiscardResult,
-  CandidateExpireResult,
-  CandidateRetryResult,
-  CandidateSubmitInput,
-  CandidateSubmitResult
-} from '../contracts/candidateWrite'
+import { createCandidateStorePort, type CandidateStorePort } from './candidateStore'
 import {
   publishPostStates,
   toBoardState,
@@ -146,7 +129,7 @@ export function createPublishBoardSchema(database: DatabaseSync): void {
   createCandidateSchema(database)
 }
 
-export type PublishBoardStore = Readonly<{
+type PublishBoardStoreBase = Readonly<{
   createPost: (input: CreatePostInput) => void
   /** 开单即落行＋v1 空版本（2026-12-13：进行中的单在库里什么都没有，抽屉只能「数据未上报」）。 */
   openPost: (input: Readonly<{ id: string; at?: number; originRef?: string }>) => 'opened' | 'existing'
@@ -178,20 +161,6 @@ export type PublishBoardStore = Readonly<{
   listPosts: (input?: Readonly<{ limit?: number }>) => readonly PublishPostSummary[]
   /** 发帖两列（在编订单 / 已发成帖）只读列表：只返 writing / published，按更新时间倒序。 */
   listBoardPosts: () => PostBoardListData
-  /** 候选两池只读（S2，服务时钟派生 validityState；读口不含已过期）。 */
-  candidateBoard: (input?: CandidateBoardInput) => CandidateBoardData
-  /** 候选详情只读（任意状态；不存在 = null）。 */
-  candidateDetail: (id: string) => CandidateDetail | null
-  /** S3 入池唯一写口（pending_gate + submit 留痕；幂等）。 */
-  submitCandidate: (input: CandidateSubmitInput) => CandidateSubmitResult
-  /** S3 初判决定（CAS pending_gate；shape 校验）。 */
-  decideCandidate: (input: CandidateDecideInput) => CandidateDecideResult
-  /** S3 丢弃/作废（只允许未成单候选）。 */
-  discardCandidate: (input: Readonly<{ candidateId: string; reason: string; decidedBy?: string; decidedByKind?: 'agent' | 'user' | 'module' | 'system' }>) => CandidateDiscardResult
-  /** S3 判定未成重试（gate_failed → pending_gate）。 */
-  retryCandidate: (input: Readonly<{ candidateId: string; reason?: string; decidedBy?: string }>) => CandidateRetryResult
-  /** S3 到期移出（pooled 且 valid_until <= now → expired + decision expire）。 */
-  expireCandidates: () => CandidateExpireResult
   /** 所有已落库的群名（一帖一群判重名用：同题材两单不许同名）。 */
   listGroupNames: () => readonly string[]
   /** 本单换群名（重放遇到旧命名群 `一帖·…` 时另建新群，旧群一个字节不动）。 */
@@ -211,6 +180,8 @@ export type PublishBoardStore = Readonly<{
   attemptsOf: (postId: string, version?: number) => readonly PublishAttemptView[]
   attemptsByJudgment: (judgmentRef: string) => readonly PublishAttemptView[]
 }>
+
+export type PublishBoardStore = PublishBoardStoreBase & CandidateStorePort
 
 export function createPublishBoardStore(database: DatabaseSync, now: () => number = () => Date.now()): PublishBoardStore {
   createPublishBoardSchema(database)
@@ -311,33 +282,7 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
       return listPublishBoardPosts(database)
     },
 
-    candidateBoard(input = {}) {
-      return readCandidateBoard(database, input, now())
-    },
-
-    candidateDetail(id) {
-      return readCandidateDetail(database, id, now())
-    },
-
-    submitCandidate(input) {
-      return submitCandidate(database, input, now())
-    },
-
-    decideCandidate(input) {
-      return decideCandidate(database, input, now())
-    },
-
-    discardCandidate(input) {
-      return discardCandidate(database, input, now())
-    },
-
-    retryCandidate(input) {
-      return retryCandidate(database, input, now())
-    },
-
-    expireCandidates() {
-      return expireCandidates(database, now())
-    },
+    ...createCandidateStorePort(database, now),
 
     listGroupNames() {
       const rows = database.prepare(

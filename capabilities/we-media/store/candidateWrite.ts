@@ -199,7 +199,7 @@ export function decideCandidate(
       database.exec('commit')
       return Object.freeze({ ok: false, reason: 'conflict', currentStatus: row.status })
     }
-    if (row.gate_session_id !== null && row.gate_session_id !== sessionId) {
+    if (row.gate_session_id !== sessionId) {
       database.exec('commit')
       return Object.freeze({ ok: false, reason: 'session-mismatch', currentStatus: row.status })
     }
@@ -260,11 +260,11 @@ export function decideCandidate(
           set status = ?, can_write = ?, validity_kind = ?, validity_hours = ?, valid_until = ?,
               status_reason = ?, validity_reason = ?, status_by = ?, status_at = ?, judged_at = ?,
               gate_session_id = null, gate_claimed_at = null, updated_at = ?
-        where id = ? and status = 'pending_gate'`
+        where id = ? and status = 'pending_gate' and gate_session_id = ?`
     ).run(
       target, canWrite, validityKind, validityHours ?? null, validUntil ?? null,
       statusReason ?? null, validityReason ?? null, input.decidedBy ?? 'zodiac-snake', nowMs, judgedAt ?? null,
-      nowMs, input.candidateId
+      nowMs, input.candidateId, sessionId
     )
     if (Number(changed.changes) !== 1) {
       database.exec('rollback')

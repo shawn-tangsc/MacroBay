@@ -1670,6 +1670,43 @@ export const capabilityRegistry = [
           "component": "./ui/newsroom/NewsroomSurface",
           "primary": true
         }
+      ],
+      "jobs": [
+        {
+          "id": "we-media.candidate-gate",
+          "title": {
+            "zh-CN": "候选初读",
+            "en-US": "Candidate gate"
+          },
+          "audience": "internal",
+          "trigger": {
+            "kind": "manual"
+          },
+          "handler": {
+            "module": "./candidates/candidateGateJob.ts",
+            "export": "handleCandidateGateJob"
+          },
+          "concurrencyKey": "we-media.candidate-gate",
+          "timeoutMs": 60000
+        },
+        {
+          "id": "we-media.candidate-expiry",
+          "title": {
+            "zh-CN": "候选到期移出",
+            "en-US": "Candidate expiry"
+          },
+          "audience": "internal",
+          "trigger": {
+            "kind": "interval",
+            "intervalMs": 60000,
+            "anchor": "lastComplete"
+          },
+          "handler": {
+            "module": "./candidates/candidateExpiryJob.ts",
+            "export": "handleCandidateExpiryJob"
+          },
+          "timeoutMs": 60000
+        }
       ]
     }
   }

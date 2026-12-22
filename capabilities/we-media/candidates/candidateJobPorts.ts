@@ -1,0 +1,39 @@
+import type { CandidateDetail } from '../contracts/candidate'
+
+type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly<Record<string, unknown>>) => void
+
+/**
+ * 候选初读/到期作业的端口：由 `wirePostBoard` 在打开帖子库后接线。
+ * 作业 handler 不直接认识 SQLite、不重新打开库、不另造队列；所有写入仍走 `store` 的 CAS 方法。
+ */
+export type CandidateJobPort = Readonly<{
+  /** 队列入队 `we-media.candidate-gate`（manual）：写入后、判定后、失败清扫后各叫一次。 */
+  enqueueGate: () => Promise<void>
+  hasInFlightGate: () => boolean
+  claimNextGate: (sessionId: string) => Readonly<{ candidate: CandidateDetail; attempts: number }> | null
+  failGate: (input: Readonly<{ candidateId: string; reason: string; sessionId?: string }>) => boolean
+  sweepGateTimeouts: (timeoutMs: number) => number
+  expireCandidates: () => number
+  log?: LogFn
+}>
+
+let currentPort: CandidateJobPort | undefined
+
+export function setCandidateJobPort(port: CandidateJobPort | undefined): void {
+  currentPort = port
+}
+
+export function currentCandidateJobPort(): CandidateJobPort | undefined {
+  return currentPort
+}
+
+/** 入队初读作业；没接线/入队失败如实记日志，不阻断已经提交/判定的这次写入。 */
+export function requestCandidateGate(): void {
+  const port = currentPort
+  if (port === undefined) return
+  void port.enqueueGate().catch((error: unknown) => {
+    port.log?.('warn', 'candidate-gate-enqueue-failed', {
+      message: error instanceof Error ? error.message : String(error)
+    })
+  })
+}

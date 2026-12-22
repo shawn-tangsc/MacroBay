@@ -1,4 +1,5 @@
 import type { WorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
+import type { JobRuntime } from '@platform/jobs'
 import { setPostGenerationProgressReader, setPostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
 
 import { registerPostCapabilityWiring } from './registerPostCapabilityWiring'
@@ -30,6 +31,7 @@ type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<s
 export function wirePostAskBotWorkflow(input: Readonly<{
   workLog: Pick<WorkLogStoreCore, 'appendWorkLog' | 'detail' | 'list' | 'statusSummary'>
   dataDir: string
+  jobRuntime?: JobRuntime
   log?: LogFn
   /** 推手机（生成帖子与兜底收口用）：不传就只写记录、不推——不假装推过。 */
   submitNotification?: (request: import('@platform/notifications/contracts/notificationSubmitContracts').NotificationSubmitRequest) => Promise<unknown>
@@ -54,6 +56,7 @@ export function wirePostAskBotWorkflow(input: Readonly<{
   wirePostBoard({
     workLog: input.workLog,
     dataDir: input.dataDir,
+    ...(input.jobRuntime === undefined ? {} : { jobRuntime: input.jobRuntime }),
     ...(input.log === undefined ? {} : { log: input.log })
   })
   /**

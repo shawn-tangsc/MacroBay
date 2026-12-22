@@ -12,10 +12,15 @@
  * - `texts` 暂不声明：文案过渡期仍留产品 `productText`，由注入的解析器给组件（§11.4.5）。
  */
 
-import type { CapabilityAgentDeclaration, CapabilityNotificationsDeclaration } from '@platform/capability-registry/types'
+import type { CapabilityAgentDeclaration, CapabilityJobDeclaration, CapabilityNotificationsDeclaration } from '@platform/capability-registry/types'
 import { agentDeclarationFromRole } from '@capabilities/shared-contracts'
 import { weMediaLeadRole, weMediaRoleRows } from './agents/roles'
 import { weMediaNotificationEvents } from './notifications/events'
+import {
+  CANDIDATE_EXPIRY_INTERVAL_MS,
+  WE_MEDIA_CANDIDATE_EXPIRY_JOB,
+  WE_MEDIA_CANDIDATE_GATE_JOB
+} from './contracts/candidateJobIds'
 export { weMediaNotificationEvents } from './notifications/events'
 
 /** 七条身份行从这里转出：产品只认这一个数据入口（G3 已放行，只许数据与类型）。 */
@@ -48,6 +53,7 @@ export type WeMediaCapabilityManifest = Readonly<{
   entrypoints: readonly WeMediaEntrypoint[]
   surfaces: readonly WeMediaSurface[]
   notifications?: CapabilityNotificationsDeclaration
+  jobs: readonly CapabilityJobDeclaration[]
   runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
 }>
 
@@ -58,6 +64,30 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
   name: Object.freeze({ 'zh-CN': '新闻编辑部', 'en-US': 'Newsroom' }),
   dependsOn: Object.freeze(['intelligence']),
   notifications: Object.freeze({ events: weMediaNotificationEvents }),
+  /**
+   * 候选作业（S3，@platform/jobs）：
+   * - candidate-gate：manual 串行，入池/判定/失败清扫后 enqueueManual；handler 由平台生成物懒加载注册；
+   * - candidate-expiry：interval 60s，做到期移出 + 初读占用超时清扫，不叫醒巳蛇。
+   */
+  jobs: Object.freeze([
+    Object.freeze({
+      id: WE_MEDIA_CANDIDATE_GATE_JOB,
+      title: Object.freeze({ 'zh-CN': '候选初读', 'en-US': 'Candidate gate' }),
+      audience: 'internal' as const,
+      trigger: Object.freeze({ kind: 'manual' as const }),
+      handler: Object.freeze({ module: './candidates/candidateGateJob.ts', export: 'handleCandidateGateJob' }),
+      concurrencyKey: WE_MEDIA_CANDIDATE_GATE_JOB,
+      timeoutMs: 60_000
+    }),
+    Object.freeze({
+      id: WE_MEDIA_CANDIDATE_EXPIRY_JOB,
+      title: Object.freeze({ 'zh-CN': '候选到期移出', 'en-US': 'Candidate expiry' }),
+      audience: 'internal' as const,
+      trigger: Object.freeze({ kind: 'interval' as const, intervalMs: CANDIDATE_EXPIRY_INTERVAL_MS, anchor: 'lastComplete' as const }),
+      handler: Object.freeze({ module: './candidates/candidateExpiryJob.ts', export: 'handleCandidateExpiryJob' }),
+      timeoutMs: 60_000
+    })
+  ]),
   /** 七条身份行与产品角色表同源：`capability.manifest.ts` 是数据入口，产品从这里取。 */
   agents: weMediaRoleRows.map((row) => agentDeclarationFromRole(
     row,

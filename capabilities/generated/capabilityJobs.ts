@@ -159,5 +159,38 @@ export const capabilityJobs = [
   {
     "id": "market-intelligence.collect-option-skew",
     "capabilityId": "sentiment"
+  },
+  {
+    "id": "we-media.candidate-gate",
+    "title": {
+      "zh-CN": "候选初读",
+      "en-US": "Candidate gate"
+    },
+    "audience": "internal",
+    "trigger": {
+      "kind": "manual"
+    },
+    "concurrencyKey": "we-media.candidate-gate",
+    "timeoutMs": 60000,
+    "capabilityId": "we-media"
+,
+    loadHandler: () => import("@capabilities/we-media/candidates/candidateGateJob").then((module) => module.handleCandidateGateJob)
+  },
+  {
+    "id": "we-media.candidate-expiry",
+    "title": {
+      "zh-CN": "候选到期移出",
+      "en-US": "Candidate expiry"
+    },
+    "audience": "internal",
+    "trigger": {
+      "kind": "interval",
+      "intervalMs": 60000,
+      "anchor": "lastComplete"
+    },
+    "timeoutMs": 60000,
+    "capabilityId": "we-media"
+,
+    loadHandler: () => import("@capabilities/we-media/candidates/candidateExpiryJob").then((module) => module.handleCandidateExpiryJob)
   }
 ] as const satisfies readonly CapabilityJobRegistryEntry[]

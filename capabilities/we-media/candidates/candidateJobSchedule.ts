@@ -1,0 +1,47 @@
+import type { JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
+
+import {
+  CANDIDATE_EXPIRY_INTERVAL_MS,
+  WE_MEDIA_CANDIDATE_EXPIRY_JOB,
+  WE_MEDIA_CANDIDATE_GATE_JOB
+} from '../contracts/candidateJobIds'
+
+/**
+ * 候选作业的调度定义（@platform/jobs；不另造本地定时器）。
+ * - gate：manual，写入/判定/失败清扫后 enqueueManual；handler 自身串行且一次只判一条；
+ * - expiry：interval 60s，同时做到期移出与初读占用超时清扫。
+ */
+export function candidateGateJobDefinition(): ScheduledJobDefinition<Record<string, never>> {
+  return {
+    id: WE_MEDIA_CANDIDATE_GATE_JOB,
+    owner: 'capability',
+    capabilityId: 'we-media',
+    handlerId: WE_MEDIA_CANDIDATE_GATE_JOB,
+    title: { 'zh-CN': '候选初读', 'en-US': 'Candidate gate' },
+    audience: 'internal',
+    trigger: { kind: 'manual' },
+    payload: {},
+    concurrencyKey: WE_MEDIA_CANDIDATE_GATE_JOB,
+    timeoutMs: 60_000
+  }
+}
+
+export function candidateExpiryJobDefinition(): ScheduledJobDefinition<Record<string, never>> {
+  return {
+    id: WE_MEDIA_CANDIDATE_EXPIRY_JOB,
+    owner: 'capability',
+    capabilityId: 'we-media',
+    handlerId: WE_MEDIA_CANDIDATE_EXPIRY_JOB,
+    title: { 'zh-CN': '候选到期移出', 'en-US': 'Candidate expiry' },
+    audience: 'internal',
+    trigger: { kind: 'interval', intervalMs: CANDIDATE_EXPIRY_INTERVAL_MS, anchor: 'lastComplete' },
+    payload: {},
+    timeoutMs: 60_000
+  }
+}
+
+/** 装配：把两条定义挂进平台调度表（manual 定义也必须在表里，enqueueManual 才找得到它）。 */
+export function applyCandidateJobSchedules(jobRuntime: JobRuntime): void {
+  jobRuntime.setSchedule(candidateGateJobDefinition())
+  jobRuntime.setSchedule(candidateExpiryJobDefinition())
+}

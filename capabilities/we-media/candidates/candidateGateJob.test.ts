@@ -1,0 +1,228 @@
+import { DatabaseSync } from 'node:sqlite'
+
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { createPublishBoardStore } from '../store/publishBoardStore'
+import { setCandidateJobPort, type CandidateJobPort } from './candidateJobPorts'
+import { runCandidateGateJob } from './candidateGateJob'
+import { runCandidateExpiryJob } from './candidateExpiryJob'
+import { createCandidateToolPort, setCandidateToolPort } from './candidateToolPorts'
+import { handleDecidePostCandidate, handleRetryPostCandidate, handleSubmitPostCandidate } from './toolHandlers'
+
+const NOW = 40_000_000_000
+const HOUR = 3_600_000
+const MINUTE = 60_000
+
+function seeded() {
+  const database = new DatabaseSync(':memory:')
+  const state = { now: NOW }
+  const store = createPublishBoardStore(database, () => state.now)
+  return { database, store, state }
+}
+
+function submit(store: ReturnType<typeof createPublishBoardStore>, state: { now: number }, key: string, extra: Record<string, unknown> = {}): string {
+  state.now += 1_000
+  const result = store.submitCandidate({
+    pool: 'material', contentKind: 'text', text: `候选 ${key}`,
+    providerKind: 'agent', providerId: 'intelligence', providerLabel: '申猴',
+    sourceKind: 'news', sourceRef: key, sourceLabel: key, idempotencyKey: key,
+    ...extra
+  })
+  if (!result.ok) throw new Error(result.detail)
+  return result.candidate.id
+}
+
+function jobPortOf(store: ReturnType<typeof createPublishBoardStore>, enqueued: { count: number }): CandidateJobPort {
+  return {
+    enqueueGate: async () => { enqueued.count += 1 },
+    hasInFlightGate: () => store.inFlightGateId() !== undefined,
+    claimNextGate: (sessionId) => store.claimNextPendingGate(sessionId),
+    failGate: (failure) => store.failGateCandidate(failure),
+    sweepGateTimeouts: (timeoutMs) => store.sweepTimedOutGates(timeoutMs),
+    expireCandidates: () => store.expireCandidates().expired
+  }
+}
+
+function fakeLog() {
+  const entries: Array<{ level: string; message: string; metadata?: Record<string, unknown> }> = []
+  return {
+    entries,
+    log: async (entry: { level: 'debug' | 'info' | 'warn' | 'error'; message: string; metadata?: Record<string, unknown> }) => {
+      entries.push(entry)
+    }
+  }
+}
+
+afterEach(() => {
+  setCandidateJobPort(undefined)
+  setCandidateToolPort(undefined)
+})
+
+describe('S3 候选初读作业（we-media.candidate-gate）', () => {
+  it('FIFO：取最老 pending_gate、CAS 占用 + gate_session_id、一次只判一条；判定后再叫下一条', async () => {
+    const { database, store, state } = seeded()
+    const first = submit(store, state, 'first')
+    const second = submit(store, state, 'second')
+    const calls: Array<{ botName: string; text: string; idempotencyKey: string }> = []
+    const wake = async (input: { botName: string; text: string; idempotencyKey: string }) => {
+      calls.push(input)
+      return { ok: true as const, botId: 'snake-bot', attempts: 1 }
+    }
+    const { log } = fakeLog()
+    const enqueued = { count: 0 }
+    const port = jobPortOf(store, enqueued)
+
+    await runCandidateGateJob({ log }, { port, wake: wake as never })
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.botName).toBe('巳蛇 · 新闻编辑部')
+    expect(calls[0]!.text).toContain(`candidateId：${first}`)
+    expect(calls[0]!.text).toContain('gateSessionId：')
+    expect(calls[0]!.idempotencyKey).toBe(`we-media.candidate-gate:${first}:1`)
+    const firstSession = (database.prepare('select gate_session_id from we_media_candidate where id = ?').get(first) as { gate_session_id: string }).gate_session_id
+    expect(calls[0]!.text).toContain(firstSession)
+    expect(store.candidateDetail(second)?.status).toBe('pending_gate')
+    expect((database.prepare('select gate_session_id from we_media_candidate where id = ?').get(second) as { gate_session_id: string | null }).gate_session_id).toBeNull()
+
+    // 已有在判会话：再次入队不占用第二条。
+    await runCandidateGateJob({ log }, { port, wake: wake as never })
+    expect(calls).toHaveLength(1)
+    expect((database.prepare('select gate_session_id from we_media_candidate where id = ?').get(second) as { gate_session_id: string | null }).gate_session_id).toBeNull()
+
+    // 会话不匹配拒绝；会话匹配才落库并清占用；然后才轮到下一条。
+    expect(store.decideCandidate({
+      candidateId: first, sessionId: 'wrong-session', outcome: 'accept', canWrite: 'writable', validityKind: 'none'
+    })).toMatchObject({ ok: false, reason: 'session-mismatch' })
+    expect(store.decideCandidate({
+      candidateId: first, sessionId: firstSession, outcome: 'accept', canWrite: 'writable', validityKind: 'none', reason: '可写'
+    })).toEqual({ ok: true, status: 'pooled' })
+    expect((database.prepare('select gate_session_id from we_media_candidate where id = ?').get(first) as { gate_session_id: string | null }).gate_session_id).toBeNull()
+    // 重复判定 / 并发只一次成功。
+    expect(store.decideCandidate({
+      candidateId: first, sessionId: firstSession, outcome: 'accept', canWrite: 'writable', validityKind: 'none'
+    })).toMatchObject({ ok: false, reason: 'conflict', currentStatus: 'pooled' })
+
+    await runCandidateGateJob({ log }, { port, wake: wake as never })
+    expect(calls).toHaveLength(2)
+    expect(calls[1]!.text).toContain(`candidateId：${second}`)
+    expect(calls[1]!.idempotencyKey).toBe(`we-media.candidate-gate:${second}:1`)
+  })
+
+  it('图片不可读直接 gate_failed（不叫醒），并按队列继续下一条', async () => {
+    const { store, state } = seeded()
+    const image = submit(store, state, 'image', {
+      contentKind: 'image', text: '', imageRef: 'blob-ref', imageState: 'failed', imageError: 'image-download-not-wired'
+    })
+    const text = submit(store, state, 'text-only')
+    const calls: string[] = []
+    const wake = async (input: { text: string }) => { calls.push(input.text); return { ok: true as const, botId: 'snake-bot', attempts: 1 } }
+    await runCandidateGateJob({ log: fakeLog().log }, { port: jobPortOf(store, { count: 0 }), wake: wake as never })
+    expect(calls).toHaveLength(1)
+    expect(calls[0]).toContain(`candidateId：${text}`)
+    const failed = store.candidateDetail(image)!
+    expect(failed.status).toBe('gate_failed')
+    expect(failed.statusReason).toBe('image-unreadable')
+    expect(failed.recentDecision).toMatchObject({ kind: 'gate', outcome: 'failed', decidedByKind: 'system', decidedBy: 'candidate-gate' })
+    expect(store.candidateDetail(text)?.status).toBe('pending_gate')
+  })
+
+  it('叫醒失败 → gate_failed（可重试）、入队下一条；retry 回 pending_gate 后可再次初读（attempt 递增）', async () => {
+    const { store, state } = seeded()
+    const id = submit(store, state, 'wake-fail')
+    const enqueued = { count: 0 }
+    const port = jobPortOf(store, enqueued)
+    setCandidateJobPort(port)
+    const failWake = async () => ({ ok: false as const, code: 'bot-not-found', attempts: 1 })
+    await runCandidateGateJob({ log: fakeLog().log }, { port, wake: failWake as never })
+    expect(enqueued.count).toBe(1)
+    expect(store.candidateDetail(id)).toMatchObject({ status: 'gate_failed', statusReason: 'wake-failed' })
+    expect(store.retryCandidate({ candidateId: id, reason: '重试' })).toEqual({ ok: true, status: 'pending_gate' })
+    expect(store.candidateDetail(id)?.status).toBe('pending_gate')
+
+    const keys: string[] = []
+    const okWake = async (input: { idempotencyKey: string }) => {
+      keys.push(input.idempotencyKey)
+      return { ok: true as const, botId: 'snake-bot', attempts: 1 }
+    }
+    await runCandidateGateJob({ log: fakeLog().log }, { port, wake: okWake as never })
+    expect(keys).toEqual([`we-media.candidate-gate:${id}:2`])
+  })
+
+  it('到期 job 清扫初读占用超时：超过 10 分钟 → gate_failed(timeout)、清占用、入队下一条、不叫醒', async () => {
+    const { database, store, state } = seeded()
+    const id = submit(store, state, 'timeout')
+    const wakeCalls = { count: 0 }
+    const wake = async () => { wakeCalls.count += 1; return { ok: true as const, botId: 'snake-bot', attempts: 1 } }
+    const enqueued = { count: 0 }
+    const port = jobPortOf(store, enqueued)
+    await runCandidateGateJob({ log: fakeLog().log }, { port, wake: wake as never })
+    expect(wakeCalls.count).toBe(1)
+    state.now += 10 * MINUTE + 1
+    await runCandidateExpiryJob({ log: fakeLog().log }, { port })
+    expect(wakeCalls.count).toBe(1)
+    expect(enqueued.count).toBe(1)
+    const detail = store.candidateDetail(id)!
+    expect(detail.status).toBe('gate_failed')
+    expect(detail.statusReason).toBe('timeout')
+    expect((database.prepare('select gate_session_id, gate_claimed_at, gate_last_error from we_media_candidate where id = ?').get(id) as Record<string, unknown>))
+      .toMatchObject({ gate_session_id: null, gate_claimed_at: null, gate_last_error: 'timeout' })
+    expect(detail.recentDecision).toMatchObject({ kind: 'gate', outcome: 'failed', reason: 'timeout', decidedByKind: 'system' })
+    expect(store.retryCandidate({ candidateId: id })).toEqual({ ok: true, status: 'pending_gate' })
+  })
+
+  it('到期 job 移出 pooled 到期候选：expired + expired_at + decision(expire, system)；不碰 picked/used/不设，不叫醒', async () => {
+    const { database, store, state } = seeded()
+    const accepted = (key: string, validUntil: number | undefined): string => {
+      const id = submit(store, state, key)
+      const sessionId = `sess-${key}`
+      const claimed = store.claimNextPendingGate(sessionId)
+      expect(claimed?.candidate.id).toBe(id)
+      const decision = store.decideCandidate({
+        candidateId: id, sessionId, outcome: 'accept', canWrite: 'writable',
+        validityKind: validUntil === undefined ? 'none' : 'until_next_release',
+        ...(validUntil === undefined ? {} : { validUntil })
+      })
+      expect(decision).toEqual({ ok: true, status: 'pooled' })
+      return id
+    }
+    const due = accepted('due', NOW + HOUR)
+    const future = accepted('future', NOW + 10 * HOUR)
+    const none = accepted('none', undefined)
+    const picked = accepted('picked', NOW + HOUR)
+    database.prepare(`update we_media_candidate set status = 'picked', picked_post_id = 'post-1' where id = ?`).run(picked)
+    const used = accepted('used', NOW + HOUR)
+    database.prepare(`update we_media_candidate set status = 'used', used_at = ? where id = ?`).run(state.now, used)
+    state.now += HOUR + 1
+    const wakeCalls = { count: 0 }
+    const wake = async () => { wakeCalls.count += 1; return { ok: true as const, botId: 'snake-bot', attempts: 1 } }
+    void wake
+    const enqueued = { count: 0 }
+    await runCandidateExpiryJob({ log: fakeLog().log }, { port: jobPortOf(store, enqueued) })
+    expect(wakeCalls.count).toBe(0)
+    expect(store.candidateDetail(due)).toMatchObject({ status: 'expired', expiredAt: state.now })
+    expect(store.candidateDetail(due)?.recentDecision).toMatchObject({ kind: 'expire', decidedByKind: 'system' })
+    expect(store.candidateDetail(future)?.status).toBe('pooled')
+    expect(store.candidateDetail(none)?.status).toBe('pooled')
+    expect(store.candidateDetail(picked)?.status).toBe('picked')
+    expect(store.candidateDetail(used)?.status).toBe('used')
+    expect(enqueued.count).toBe(0)
+  })
+
+  it('工具链写入/判定/重试成功后入队初读作业（只经单一写口）', async () => {
+    const { store } = seeded()
+    const enqueued = { count: 0 }
+    setCandidateJobPort(jobPortOf(store, enqueued))
+    setCandidateToolPort(createCandidateToolPort(store))
+    const submitted = await handleSubmitPostCandidate({
+      pool: 'material', contentKind: 'text', text: '工具投递正文', submittedBy: 'intelligence'
+    }) as { ok: true; candidateId: string }
+    expect(enqueued.count).toBe(1)
+    const claimed = store.claimNextPendingGate('sess-tool')
+    expect(claimed?.candidate.id).toBe(submitted.candidateId)
+    await expect(handleDecidePostCandidate({
+      candidateId: submitted.candidateId, gateSessionId: 'sess-tool', outcome: 'failed', reason: '读不到'
+    })).resolves.toEqual({ ok: true, status: 'gate_failed' })
+    expect(enqueued.count).toBe(2)
+    await expect(handleRetryPostCandidate({ candidateId: submitted.candidateId, reason: '重试' })).resolves.toEqual({ ok: true, status: 'pending_gate' })
+    expect(enqueued.count).toBe(3)
+  })
+})

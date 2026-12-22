@@ -8,6 +8,7 @@ import type { PostNewsReadPort } from '../contracts/newsPort'
 import { registerCandidateIpc } from '../ipc/candidateIpc'
 import { registerPostBoardListIpc } from '../ipc/postBoardIpc'
 import { registerPostRunSourceIpc } from '../ipc/postRunSourceIpc'
+import { applyCandidateJobSchedules } from '../candidates/candidateJobSchedule'
 import { wirePostGenerationStack } from './wirePostGenerationStack'
 import { wirePostAskBotWorkflow } from './wirePostAskBotWorkflow'
 
@@ -38,6 +39,7 @@ function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
   wirePostAskBotWorkflow({
     workLog: ports.workLog,
     dataDir: ports.dataDir,
+    jobRuntime: ports.jobRuntime,
     ...withLog,
     ...(ports.submitNotification === undefined ? {} : { submitNotification: ports.submitNotification }),
     ...(ports.newsReadPort === undefined ? {} : { newsReadPort: ports.newsReadPort })
@@ -47,6 +49,7 @@ function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
     registerPostBoardListIpc(ports.productId, ports.registerIpc)
     registerCandidateIpc(ports.productId, ports.registerIpc)
   }
+  applyCandidateJobSchedules(ports.jobRuntime)
 }
 
 /**

@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 
+import type { JobRuntime } from '@platform/jobs'
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 import { createPublishBoardStore, type PublishBoardStore } from '../store/publishBoardStore'
@@ -8,6 +9,8 @@ import { createPostRunSourceReader, setPostRunSourceReader } from '../contracts/
 import { createPostBoardListReader, setPostBoardListReader } from '../contracts/postBoardListReader'
 import { createCandidateReader, setCandidateReader } from '../contracts/candidateReader'
 import { createCandidateToolPort, setCandidateToolPort } from '../candidates/candidateToolPorts'
+import { setCandidateJobPort } from '../candidates/candidateJobPorts'
+import { WE_MEDIA_CANDIDATE_GATE_JOB } from '../contracts/candidateJobIds'
 import { setPublishChannelPostRecordHook } from '@platform/desktop/main/mcp/tools/publishChannelPostTool'
 import { setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
 import { postGenerationSenderHeadOf } from '../workflow/postGenerationNotifier'
@@ -53,6 +56,7 @@ export function createPublishBoardStoreIfAvailable(dataDir: string, log?: LogFn)
 export function wirePostBoard(input: Readonly<{
   workLog: Pick<PostWorkLogStorePort, 'appendWorkLog' | 'detail' | 'list'>
   dataDir: string
+  jobRuntime?: JobRuntime
   log?: LogFn
 }>): void {
   const board = createPublishBoardStoreIfAvailable(input.dataDir, input.log)
@@ -111,4 +115,16 @@ export function wirePostBoard(input: Readonly<{
   setCandidateReader(board === undefined ? undefined : createCandidateReader(board))
   // S3 候选工具的唯一写口/读口（供平台 MCP/agent 工具调用）；库打不开＝工具报未接线。
   setCandidateToolPort(board === undefined ? undefined : createCandidateToolPort(board))
+  // 候选初读/到期作业端口（@platform/jobs）：写/判定/重试成功后 enqueueManual；不另造定时器。
+  setCandidateJobPort(board === undefined || input.jobRuntime === undefined
+    ? undefined
+    : {
+        enqueueGate: async () => { await input.jobRuntime!.enqueueManual(WE_MEDIA_CANDIDATE_GATE_JOB) },
+        hasInFlightGate: () => board.inFlightGateId() !== undefined,
+        claimNextGate: (sessionId) => board.claimNextPendingGate(sessionId),
+        failGate: (failure) => board.failGateCandidate(failure),
+        sweepGateTimeouts: (timeoutMs) => board.sweepTimedOutGates(timeoutMs),
+        expireCandidates: () => board.expireCandidates().expired,
+        ...(input.log === undefined ? {} : { log: input.log })
+      })
 }

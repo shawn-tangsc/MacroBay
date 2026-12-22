@@ -1,0 +1,174 @@
+import type { DatabaseSync } from 'node:sqlite'
+
+import type { CandidateStatus } from '../contracts/candidate'
+
+/**
+ * 初读作业的存储操作（S3）：FIFO 占用、超时/失败清扫、会话查询。
+ * 每次状态变化都只经 CAS（status + gate_session_id），不原地覆盖已判结论；
+ * 失败只是“这次处理没成”（gate_failed，可重试），不是内容结论。
+ */
+export type GateClaim = Readonly<{
+  id: string
+  contentKind: string
+  imageState: string
+  imageError?: string
+  attempts: number
+}>
+
+type GateCandidateRow = {
+  id: string
+  content_kind: string
+  image_state: string
+  image_error: string | null
+  gate_attempts: number
+}
+
+function rollback(database: DatabaseSync): void {
+  try {
+    database.exec('rollback')
+  } catch {
+    // 事务已结束（例如触发器自动回滚）时忽略；错误仍由调用方上抛。
+  }
+}
+
+/** 当前有没有一条待初读已被占用（gate_session_id 非空）：有就返回它的 id，没有返回 undefined。 */
+export function inFlightGateId(database: DatabaseSync): string | undefined {
+  const row = database.prepare(
+    `select id from we_media_candidate
+      where status = 'pending_gate' and gate_session_id is not null
+      order by gate_claimed_at asc, id asc limit 1`
+  ).get() as { id: string } | undefined
+  return row?.id
+}
+
+/** CAS 占用最老的待初读候选（entered_at asc, id asc）：写 gate_session_id/gate_claimed_at/gate_attempts+1。 */
+export function claimNextPendingGate(
+  database: DatabaseSync,
+  sessionId: string,
+  nowMs: number
+): GateClaim | null {
+  database.exec('begin immediate')
+  try {
+    const row = database.prepare(
+      `select id, content_kind, image_state, image_error, gate_attempts
+         from we_media_candidate
+        where status = 'pending_gate' and gate_session_id is null
+        order by entered_at asc, id asc limit 1`
+    ).get() as GateCandidateRow | undefined
+    if (row === undefined) {
+      database.exec('commit')
+      return null
+    }
+    const changed = database.prepare(
+      `update we_media_candidate
+          set gate_session_id = ?, gate_claimed_at = ?, gate_attempts = gate_attempts + 1,
+              gate_last_attempt_at = ?, updated_at = ?
+        where id = ? and status = 'pending_gate' and gate_session_id is null`
+    ).run(sessionId, nowMs, nowMs, nowMs, row.id)
+    if (Number(changed.changes) !== 1) {
+      database.exec('rollback')
+      return null
+    }
+    database.exec('commit')
+    return Object.freeze({
+      id: row.id,
+      contentKind: row.content_kind,
+      imageState: row.image_state,
+      ...(row.image_error === null ? {} : { imageError: row.image_error }),
+      attempts: row.gate_attempts + 1
+    })
+  } catch (error) {
+    rollback(database)
+    throw error
+  }
+}
+
+function failGateRow(
+  database: DatabaseSync,
+  row: Readonly<{ id: string; sessionId: string | null }>,
+  reason: string,
+  nowMs: number
+): boolean {
+  const changed = database.prepare(
+    `update we_media_candidate
+        set status = 'gate_failed', status_reason = ?, status_by = 'candidate-gate', status_at = ?,
+            gate_last_error = ?, gate_last_attempt_at = coalesce(gate_last_attempt_at, ?),
+            gate_session_id = null, gate_claimed_at = null, updated_at = ?
+      where id = ? and status = 'pending_gate' and gate_session_id is ?`
+  ).run(reason, nowMs, reason, nowMs, nowMs, row.id, row.sessionId)
+  if (Number(changed.changes) !== 1) return false
+  database.prepare(
+    `insert into we_media_candidate_decision (
+      candidate_id, kind, from_status, to_status, outcome, reason,
+      decided_by_kind, decided_by, session_id, decided_at
+    ) values (?, 'gate', 'pending_gate', 'gate_failed', 'failed', ?, 'system', 'candidate-gate', ?, ?)`
+  ).run(row.id, reason, row.sessionId, nowMs)
+  return true
+}
+
+/**
+ * 初读运行失败（叫醒失败/图片读不到/超时）：CAS 置 gate_failed、清占用、留 decision(gate, failed)。
+ * sessionId 给了就必须与库内一致；不一致或已被判走则 0 行，返回 false。
+ */
+export function failGateCandidate(
+  database: DatabaseSync,
+  input: Readonly<{ candidateId: string; reason: string; sessionId?: string }>,
+  nowMs: number
+): boolean {
+  database.exec('begin immediate')
+  try {
+    const row = database.prepare(
+      `select gate_session_id from we_media_candidate where id = ? and status = 'pending_gate'`
+    ).get(input.candidateId) as { gate_session_id: string | null } | undefined
+    if (row === undefined) {
+      database.exec('commit')
+      return false
+    }
+    if (input.sessionId !== undefined && row.gate_session_id !== input.sessionId) {
+      database.exec('commit')
+      return false
+    }
+    const done = failGateRow(database, { id: input.candidateId, sessionId: row.gate_session_id }, input.reason, nowMs)
+    database.exec('commit')
+    return done
+  } catch (error) {
+    rollback(database)
+    throw error
+  }
+}
+
+/** 扫超时占用：pending_gate 且 gate_claimed_at 超过 timeoutMs → gate_failed(timeout) + 清占用。 */
+export function sweepTimedOutGates(database: DatabaseSync, timeoutMs: number, nowMs: number): number {
+  database.exec('begin immediate')
+  try {
+    const rows = database.prepare(
+      `select id, gate_session_id from we_media_candidate
+        where status = 'pending_gate' and gate_claimed_at is not null and gate_claimed_at <= ?
+        order by entered_at asc, id asc`
+    ).all(nowMs - timeoutMs) as unknown as ReadonlyArray<{ id: string; gate_session_id: string | null }>
+    let failed = 0
+    for (const row of rows) {
+      if (failGateRow(database, { id: row.id, sessionId: row.gate_session_id }, 'timeout', nowMs)) failed += 1
+    }
+    database.exec('commit')
+    return failed
+  } catch (error) {
+    rollback(database)
+    throw error
+  }
+}
+
+/** 读候选当前状态与初读会话（read/decide 校验 gateSessionId 用）。 */
+export function gateStateOf(
+  database: DatabaseSync,
+  candidateId: string
+): Readonly<{ status: CandidateStatus; gateSessionId?: string }> | undefined {
+  const row = database.prepare(
+    `select status, gate_session_id from we_media_candidate where id = ?`
+  ).get(candidateId) as { status: CandidateStatus; gate_session_id: string | null } | undefined
+  if (row === undefined) return undefined
+  return Object.freeze({
+    status: row.status,
+    ...(row.gate_session_id === null ? {} : { gateSessionId: row.gate_session_id })
+  })
+}

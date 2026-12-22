@@ -1,0 +1,43 @@
+import type { JobContext } from '@platform/jobs'
+
+import { CANDIDATE_GATE_TIMEOUT_MS } from '../contracts/candidateJobIds'
+import { currentCandidateJobPort, type CandidateJobPort } from './candidateJobPorts'
+
+type JobLog = Pick<JobContext, 'log'>
+
+/**
+ * `we-media.candidate-expiry`（interval 60s）：
+ * ① 到期移出：pooled 且 valid_until <= now → expired + expired_at + decision(expire, system)；
+ * ② 初读占用超时清扫：pending_gate 占用超过 10 分钟 → gate_failed(timeout) + 清占用，
+ *    并重新入队初读作业去判下一条（超时只是处理失败，不是不写/不收）。
+ * 全程不叫醒巳蛇；不碰 picked/used；不删候选与留痕。
+ */
+export async function runCandidateExpiryJob(context: JobLog, deps: Readonly<{ port?: CandidateJobPort }> = {}): Promise<void> {
+  const port = deps.port ?? currentCandidateJobPort()
+  if (port === undefined) {
+    await context.log({ level: 'warn', message: 'candidate expiry: port not wired' })
+    return
+  }
+  const expired = port.expireCandidates()
+  const timedOut = port.sweepGateTimeouts(CANDIDATE_GATE_TIMEOUT_MS)
+  if (timedOut > 0) {
+    try {
+      await port.enqueueGate()
+    } catch (error) {
+      port.log?.('warn', 'candidate-gate-enqueue-failed', {
+        message: error instanceof Error ? error.message : String(error)
+      })
+    }
+  }
+  if (expired > 0 || timedOut > 0) {
+    await context.log({
+      level: 'info',
+      message: 'candidate expiry: swept',
+      metadata: { expired, timedOut }
+    })
+  }
+}
+
+export async function handleCandidateExpiryJob(_payload: unknown, context: JobContext): Promise<void> {
+  await runCandidateExpiryJob(context)
+}

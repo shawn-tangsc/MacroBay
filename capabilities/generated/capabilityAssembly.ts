@@ -28,5 +28,5 @@ export const capabilityAssembly = [
   { capabilityId: "retrospect", jobIds: ["retrospect.snapshot-refresh"], ipcChannels: ["retrospect.getState","retrospect.getExchangeCatalog","retrospect.getEgressIp","retrospect.getPortfolioSnapshot","retrospect.saveConnection","retrospect.setCredentials","retrospect.revealCredential","retrospect.testConnection","retrospect.setConnectionEnabled","retrospect.setSyncPolicy","retrospect.setTradeSyncEnabled","retrospect.refreshSnapshot","retrospect.resyncTrades","retrospect.clearCredentials"], configureRuntime: configureRetrospectRuntime },
   { capabilityId: "sentiment", jobIds: ["market-intelligence.collect-option-skew"], ipcChannels: ["intelligence.queryFearGreedSnapshot","intelligence.querySentimentOptionsCard"], configureRuntime: configureSentimentRuntime },
   { capabilityId: "trading-desk" },
-  { capabilityId: "we-media", configureRuntime: configureWeMediaRuntime }
+  { capabilityId: "we-media", jobIds: ["we-media.candidate-gate","we-media.candidate-expiry"], configureRuntime: configureWeMediaRuntime }
 ] as const satisfies readonly CapabilityAssemblyEntry[]
