@@ -104,6 +104,41 @@ const flushMicrotasks = async (): Promise<void> => {
   for (let i = 0; i < 8; i += 1) await Promise.resolve()
 }
 
+type HotEdge = { x1: number; y1: number; cx: number; cy: number; x2: number; y2: number }
+
+function installHotEdgeRecorder(): HotEdge[] {
+  const hotEdges: HotEdge[] = []
+  let current: Partial<HotEdge> = {}
+  const gradient = { addColorStop: () => undefined }
+  const context = new Proxy({}, {
+    get(_target, prop) {
+      if (prop === 'moveTo') {
+        return (x: number, y: number): void => { current = { ...current, x1: x, y1: y } }
+      }
+      if (prop === 'quadraticCurveTo') {
+        return (cx: number, cy: number, x2: number, y2: number): void => {
+          current = { ...current, cx, cy, x2, y2 }
+        }
+      }
+      if (prop === 'setLineDash') {
+        return (dash: readonly number[]): void => {
+          if (dash[0] === 5 && dash[1] === 6) {
+            hotEdges.push({
+              x1: current.x1 ?? 0, y1: current.y1 ?? 0, cx: current.cx ?? 0,
+              cy: current.cy ?? 0, x2: current.x2 ?? 0, y2: current.y2 ?? 0
+            })
+          }
+        }
+      }
+      if (prop === 'createRadialGradient') return () => gradient
+      return () => undefined
+    },
+    set() { return true }
+  })
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => context) as unknown as HTMLCanvasElement['getContext'])
+  return hotEdges
+}
+
 let handles: Array<{ destroy: () => void }> = []
 
 beforeEach(() => {
@@ -283,36 +318,7 @@ describe('首页挂载：装饰包与真实流程', () => {
     // 只记录 sleep，不立刻推进下一轮，方便观察飞行结束后的边。
     vi.spyOn(globalThis, 'setTimeout').mockImplementation((() => 1) as unknown as typeof setTimeout)
 
-    type HotEdge = { x1: number; y1: number; cx: number; cy: number; x2: number; y2: number }
-    const hotEdges: HotEdge[] = []
-    let current: Partial<HotEdge> = {}
-    const gradient = { addColorStop: () => undefined }
-    const context = new Proxy({}, {
-      get(_target, prop) {
-        if (prop === 'moveTo') {
-          return (x: number, y: number): void => { current = { ...current, x1: x, y1: y } }
-        }
-        if (prop === 'quadraticCurveTo') {
-          return (cx: number, cy: number, x2: number, y2: number): void => {
-            current = { ...current, cx, cy, x2, y2 }
-          }
-        }
-        if (prop === 'setLineDash') {
-          return (dash: readonly number[]): void => {
-            if (dash[0] === 5 && dash[1] === 6) {
-              hotEdges.push({
-                x1: current.x1 ?? 0, y1: current.y1 ?? 0, cx: current.cx ?? 0,
-                cy: current.cy ?? 0, x2: current.x2 ?? 0, y2: current.y2 ?? 0
-              })
-            }
-          }
-        }
-        if (prop === 'createRadialGradient') return () => gradient
-        return () => undefined
-      },
-      set() { return true }
-    })
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => context) as unknown as HTMLCanvasElement['getContext'])
+    const hotEdges = installHotEdgeRecorder()
 
     const host = createHost()
     handles.push(mount(host))
@@ -331,5 +337,35 @@ describe('首页挂载：装饰包与真实流程', () => {
     for (const callback of frames.splice(0)) callback(now)
     await flushMicrotasks()
     expect(hotEdges).toHaveLength(0)
+  })
+
+  it('飞行中图因上下线变化重建时，在飞的装饰虚线被带进新图', async () => {
+    stubMotionPreference(false)
+    let now = 0
+    const frames: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      frames.push(callback)
+      return frames.length
+    })
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation((() => 1) as unknown as typeof setTimeout)
+    const hotEdges = installHotEdgeRecorder()
+    const host = createHost()
+    const scene = mount(host)
+    handles.push(scene)
+    for (const callback of frames.splice(0)) callback(now)
+    await flushMicrotasks()
+    expect(hotEdges.length).toBeGreaterThan(0)
+
+    // 离线席位转在线 → 图签名变化、graph 被重建；在飞的装饰边应被带进新图。
+    hotEdges.length = 0
+    scene.update({
+      ...SCREEN,
+      roles: SCREEN.roles.map((role) => role.id === 'sleep' ? { ...role, status: 'active' } : role)
+    })
+    now += 16
+    for (const callback of frames.splice(0)) callback(now)
+    await flushMicrotasks()
+    expect(hotEdges.length).toBeGreaterThan(0)
   })
 })

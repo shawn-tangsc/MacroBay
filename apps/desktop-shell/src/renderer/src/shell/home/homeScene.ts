@@ -31,9 +31,10 @@ import {
   flyBezierPacket,
   flyPacket,
   pickDecorativeFlight,
+  reattachDecorativeEdges,
   shouldRunDecorativeFlight,
   spawnDecorativePacket,
-  withoutDecorativeEdges
+  stripDecorativeEdges
 } from './homeSceneFlows'
 import type { ResolvedHomeFlow, ResolvedHomeScreen, ResolvedRoleStatus } from './homeScreenText'
 
@@ -178,10 +179,6 @@ export function mountHomeScene(
     return packet
   }
 
-  const clearDecorEdges = (): void => {
-    if (graph !== null) graph.edges = withoutDecorativeEdges(graph.edges)
-  }
-
   const animateFlow = async (flow: ResolvedHomeFlow): Promise<void> => {
     if (graph === null) return
 
@@ -271,7 +268,7 @@ export function mountHomeScene(
     flowLoopToken += 1
     if (graph !== null) {
       graph.particles = []
-      graph.edges = withoutDecorativeEdges(graph.edges)
+      stripDecorativeEdges(graph)
     }
     packetsLayer.replaceChildren()
   }
@@ -283,7 +280,7 @@ export function mountHomeScene(
       if (currentScreen.flows.length > 0) {
         // 真实 flow 优先：装饰包立刻让位。
         clearDecorativePackets(packetsLayer)
-        clearDecorEdges()
+        stripDecorativeEdges(graph)
         await animateFlow(currentScreen.flows[index % currentScreen.flows.length] as ResolvedHomeFlow)
         index += 1
       } else {
@@ -293,7 +290,7 @@ export function mountHomeScene(
           : null
         if (flight !== null) {
           clearDecorativePackets(packetsLayer)
-          clearDecorEdges()
+          stripDecorativeEdges(graph)
           const edge = graph === null ? undefined : decorativeEdgeOf(flight)
           if (graph !== null && edge !== undefined) graph.edges.push(edge)
           const packet = spawnDecorativePacket(packetsLayer)
@@ -462,10 +459,12 @@ export function mountHomeScene(
     // 3) 角色上下线与对外连线变了才重建图；重建不动节点、自旋角与 startedAt。
     const nextGraphSignature = graphSignatureFor(next)
     if (graph !== null && nextGraphSignature !== graphSignature) {
+      const carriedDecorEdges = graph.edges.filter((edge) => edge.decor === true)
       graphSignature = nextGraphSignature
       graph = buildSceneGraph({ nodes: nodes.states, width, height, screen: next, random })
       graph.width = width
       graph.height = height
+      reattachDecorativeEdges(graph, carriedDecorEdges)
       if (reducedMotion) renderStillFrame()
     } else if (graph === null) {
       graphSignature = nextGraphSignature

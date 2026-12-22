@@ -5,7 +5,7 @@
  * 选对与曲线在这里是纯函数，供 `homeScene*` 用例直接验证，不依赖真实随机或计时器。
  */
 import type { ResolvedHomeRole, ResolvedRoleStatus } from './homeScreenText'
-import type { SceneEdge } from './homeScenePaint'
+import type { SceneEdge, SceneGraph } from './homeScenePaint'
 
 export type HomeScenePoint = Readonly<{ x: number; y: number }>
 
@@ -112,6 +112,17 @@ export function decorativeEdgeOf(flight: HomeSceneDecorativeFlight): SceneEdge {
 /** 只移除装饰跳飞的临时边，真实流程自己的 temp 边原样保留。 */
 export function withoutDecorativeEdges(edges: readonly SceneEdge[]): SceneEdge[] {
   return edges.filter((edge) => edge.decor !== true)
+}
+
+export function stripDecorativeEdges(graph: SceneGraph | null): void {
+  if (graph !== null) graph.edges = withoutDecorativeEdges(graph.edges)
+}
+
+/** 图因上下线/外链变化重建时，把在飞的装饰边带进新图（节点坐标未变，飞完仍按原对象移除）。 */
+export function reattachDecorativeEdges(graph: SceneGraph, carried: readonly SceneEdge[]): void {
+  for (const edge of carried) {
+    if (edge.decor === true) graph.edges.push(edge)
+  }
 }
 
 /** 装饰包视觉：沿用 `.mbh-packet` / `.mbh-dot`，没有 `.mbh-lbl`、没有可见文字。 */
