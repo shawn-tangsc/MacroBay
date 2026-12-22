@@ -175,13 +175,28 @@ describe('readNewsAnalysisForItem：成功投影只含本屏消费字段', () =>
     expect(JSON.stringify(result)).not.toContain('未知')
   })
 
-  it('成功 run 但投影为空（摘要无判读、量级与拆解都缺）→ none，不返回空壳 available', async () => {
+  it('有成功 run、读成功但投影里没有任何可画块 → empty（与「无 run / 无摘要」的 none 分开）', async () => {
     const result = await readNewsAnalysisForItem(deps({
       summaryForRun: () => summaryOf(undefined),
       judgementOf: () => ({ titleZh: '标题' }),
       magnitudeOf: () => undefined
     }), ITEM)
-    expect(result).toEqual({ state: 'none' })
+    expect(result).toEqual({ state: 'empty' })
+  })
+
+  it('有成功 run 但摘要里判读的每块都是空串 → 投影无可画块，仍 empty 不是 available', async () => {
+    const blank = interpretation({
+      what: { evidenceRefId: `news:${ITEM}`, actor: '', action: '   ', whyRelated: '', stance: 'neutral' },
+      reading: { checks: [], contradiction: false, verdict: 'unrelated' },
+      outlook: { direction: 'neutral', mechanism: '', watchFor: [], invalidation: { refKind: 'instant', at: asOf }, economicImpactText: '', invalidationText: '' },
+      deepReview: undefined
+    })
+    const result = await readNewsAnalysisForItem(deps({
+      summaryForRun: () => summaryOf(blank),
+      judgementOf: () => ({ titleZh: '标题' }),
+      magnitudeOf: () => undefined
+    }), ITEM)
+    expect(result).toEqual({ state: 'empty' })
   })
 })
 

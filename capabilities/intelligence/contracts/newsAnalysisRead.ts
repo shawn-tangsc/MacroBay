@@ -61,10 +61,17 @@ export type NewsAnalysisDetailView = Readonly<{
 }>
 
 /**
- * 读口三态：`available` 有可展示的投影；`none` 确实没有（无成功 run / 无摘要 / 投影为空）；
- * `failed` 读不到（存储或依赖异常），由界面落块级错误态，不吞成「暂无」。
+ * 读口四态（Chief 2026-12-23 裁定，拆开「没有判读」与「读到了但没内容」）：
+ * - `available`：有可展示的投影（`detail` 至少有一个字段）；
+ * - `none`：确实没有可读判读——无成功 run 或无摘要（没读过 / 摘要已被保留策略删掉）；
+ * - `empty`：有成功 run 且读成功，但投影里没有任何可画块（`why` / `audienceText` /
+ *   `economicImpactText` / `extracted` / `checks` / `invalidationText` / `deepReview` /
+ *   `whatText` / `transmission` 全空）。界面只为它画「已发布但无可画块」的玻璃卡，
+ *   不把「没读过」的 `none` 混进来；
+ * - `failed`：读不到（存储或依赖异常，带 `reason`），由界面落块级错误态，不吞成「暂无」。
  */
 export type NewsAnalysisReadView =
   | Readonly<{ state: 'available'; detail: NewsAnalysisDetailView }>
   | Readonly<{ state: 'none' }>
+  | Readonly<{ state: 'empty' }>
   | Readonly<{ state: 'failed'; reason?: string }>

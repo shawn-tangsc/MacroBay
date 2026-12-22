@@ -19,7 +19,9 @@ export type { NewsAnalysisJudgementSource, NewsAnalysisMagnitudeSource } from '.
  * - 「最近成功 run」复用 `analysisNewsInterpretationRead` 的查找（不另写第二份判据）；
  * - 字段拼法复用 `newsAnalysisCoreOf` 纯投影（与殿详情同一实现）；
  * - 不建新表、不新增 IPC、不读界面句子、不重算事实；
- * - 无成功 run / 无摘要 / 投影为空 → `none`；存储或依赖异常 → `failed`（不抛给界面吞成空）。
+ * - 无成功 run / 无摘要 → `none`；
+ * - 有成功 run、读成功但投影没有任何可画块 → `empty`（与 `none` 分开）；
+ * - 存储或依赖异常 → `failed`（不抛给界面吞成空）。
  */
 export type NewsAnalysisReadDependencies = Readonly<{
   repository: Readonly<{
@@ -72,7 +74,7 @@ export async function readNewsAnalysisForItem(
       ...(deps.materialsOf === undefined ? {} : { materialsOf: deps.materialsOf })
     })
     const detail = detailViewOf(core)
-    return detail === undefined ? { state: 'none' } : { state: 'available', detail }
+    return detail === undefined ? { state: 'empty' } : { state: 'available', detail }
   } catch (error) {
     return { state: 'failed', reason: error instanceof Error ? error.message : String(error) }
   }
