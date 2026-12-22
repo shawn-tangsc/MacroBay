@@ -133,3 +133,7 @@ export { createOxDivisionClient, type OxDivisionClient } from './read/oxDivision
 export * from './ox-division/OxDivisionBlock'
 export * from './ox-division/oxDivisionText'
 export { EVENT_WATCH_AGENT_AVATAR_URL, eventWatchAgentAvatarUrls } from './agentAvatar'
+
+export { OxWorkbenchPageEntry } from './workbench/OxWorkbenchPageEntry'
+export { OxWorkbenchScreen } from './workbench/OxWorkbenchScreen'
+export { OxWorkbenchSurface, type OxWorkbenchSurfaceProps } from './workbench/OxWorkbenchSurface'

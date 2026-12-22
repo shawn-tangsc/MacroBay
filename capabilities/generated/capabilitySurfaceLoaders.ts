@@ -3,6 +3,7 @@
 
 export const capabilitySurfaceLoaders = {
   "derivatives/contract-cockpit-drawer": () => import("@capabilities/derivatives/ui").then((module) => module.DogDetailDrawer),
+  "event-watch/ox-workbench": () => import("@capabilities/event-watch/ui").then((module) => module.OxWorkbenchSurface),
   "intelligence/bazaar": () => import("@capabilities/intelligence/ui").then((module) => module.BazaarSurface),
   "macro-research/policy-path-drawer": () => import("@capabilities/macro-research/ui").then((module) => module.PolicyPathSurface),
   "retrospect/portfolio-cockpit": () => import("@capabilities/retrospect/ui").then((module) => module.PortfolioDrawer),

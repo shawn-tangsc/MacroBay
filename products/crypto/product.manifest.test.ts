@@ -66,6 +66,16 @@ describe('market-intelligence product manifest', () => {
         hidden: true,
         capabilityId: 'we-media',
         module: './desktop/pages/we-media-newsroom'
+      },
+      {
+        // 丑牛 · 事件工作台：路由级隐藏页，与殿里 full 抽屉共用同一份 OxWorkbenchScreen。
+        id: 'ox-workbench',
+        title: { 'zh-CN': '丑牛 · 事件工作台', 'en-US': 'Ox · Event Workbench' },
+        icon: 'activity',
+        order: 55,
+        hidden: true,
+        capabilityId: 'event-watch',
+        module: './desktop/pages/ox-workbench'
       }
     ])
 
@@ -91,6 +101,12 @@ describe('market-intelligence product manifest', () => {
       hidden: true,
       capabilityId: 'we-media',
       routePath: '/crypto/we-media-newsroom'
+    })
+    expect(productMenuEntries.find((entry) => entry.id === 'crypto.ox-workbench')).toMatchObject({
+      productId: 'crypto',
+      hidden: true,
+      capabilityId: 'event-watch',
+      routePath: '/crypto/ox-workbench'
     })
     expect(productMenuEntries
       .filter((entry) => entry.productId === 'crypto' && (!('hidden' in entry) || entry.hidden !== true))

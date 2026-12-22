@@ -71,6 +71,17 @@ export const cryptoProductManifest = {
         hidden: true,
         capabilityId: 'we-media',
         module: './desktop/pages/we-media-newsroom'
+      },
+      {
+        // 丑牛 · 事件工作台（2026-12-23 用户定）：完整工作台，页签页与殿里 full 抽屉共用同一份内容；
+        // 隐藏页只由首页丑牛节点按 capabilityId 打开。
+        id: 'ox-workbench',
+        title: { 'zh-CN': '丑牛 · 事件工作台', 'en-US': 'Ox · Event Workbench' },
+        icon: 'activity',
+        order: 55,
+        hidden: true,
+        capabilityId: 'event-watch',
+        module: './desktop/pages/ox-workbench'
       }
     ],
     /* 首页真实模式的页头动作（§9.12，用户 2026-12-18 真机）：立即分析 + 生成帖子。

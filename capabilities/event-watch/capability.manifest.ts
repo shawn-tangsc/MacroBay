@@ -69,7 +69,7 @@ export type EventWatchCapabilityManifest = Readonly<{
   /** 渲染层卡片组件（组件本体已在 `./ui/calendar/`；挂载位置仍归产品）。 */
   cards: readonly Readonly<{ id: string; component: string }>[]
   /** 抽屉面（正文由产品挂载为 slot；本包提供壳）。 */
-  surfaces: readonly Readonly<{ id: string; kind: 'drawer'; primary?: boolean }>[]
+  surfaces: readonly Readonly<{ id: string; kind: 'drawer'; primary?: boolean; title?: Readonly<{ 'zh-CN': string; 'en-US': string }>; component?: string }>[]
   internalTools?: readonly CapabilityEntrypointDeclaration[]
   jobs: readonly Readonly<{ id: string }>[]
   ipc?: readonly EventWatchIpcDeclaration[]
@@ -171,7 +171,14 @@ export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object
     Object.freeze({ id: 'market-calendar', component: './ui/calendar/MarketCalendarCard' })
   ]),
   surfaces: Object.freeze([
-    Object.freeze({ id: 'calendar-event-detail', kind: 'drawer' as const, primary: true })
+    Object.freeze({ id: 'calendar-event-detail', kind: 'drawer' as const }),
+    Object.freeze({
+      id: 'ox-workbench',
+      kind: 'drawer' as const,
+      title: Object.freeze({ 'zh-CN': '丑牛 · 事件工作台', 'en-US': 'Ox · Event Workbench' }),
+      component: './ui/workbench/OxWorkbenchSurface',
+      primary: true
+    })
   ])
 })
 

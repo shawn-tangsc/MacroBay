@@ -360,7 +360,16 @@ export const capabilityRegistry = [
       "surfaces": [
         {
           "id": "calendar-event-detail",
+          "kind": "drawer"
+        },
+        {
+          "id": "ox-workbench",
           "kind": "drawer",
+          "title": {
+            "zh-CN": "丑牛 · 事件工作台",
+            "en-US": "Ox · Event Workbench"
+          },
+          "component": "./ui/workbench/OxWorkbenchSurface",
           "primary": true
         }
       ],

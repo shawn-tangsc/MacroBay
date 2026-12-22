@@ -1,0 +1,116 @@
+.ox-workbench .mi-clock{
+  --mi-clock-time-past: #875d81;
+  --mi-clock-time-future: #222f4a;
+  --mi-clock-action-inset: 8px;
+  --mi-clock-overlay-z: 100;
+  --mi-clock-flow: #d8ff62;
+  --mi-clock-name-ink: #f4f9ff;
+  --mi-clock-cat-rate: #b994ff;
+  --mi-clock-cat-cpi: #63d8d2;
+  --mi-clock-cat-payrolls: #ef9ecb;
+  --mi-clock-cat-pce: #7fb8f5;
+  --text: #e8eefc;
+  --muted: #8b93b3;
+  --muted-strong: #b6bfd8;
+  --accent: #ffd36b;
+  --caution: #ffd36b;
+  --border: rgba(140,160,200,.28);
+  --border-strong: rgba(160,180,210,.45);
+  --surface-raised: rgba(18,28,48,.92);
+  --font-meta: 11px;
+  --line-meta: 1.25;
+  --font-body: 12px;
+  --line-body: 1.35;
+  --font-metric-md: 30px;
+  isolation: isolate;
+  position: relative;
+  width: 252px;
+  height: 248px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+.ox-workbench .mi-clock__rim{
+  position: absolute;
+  left: -8.7px; top: -10.7px;
+  width: 267.4px; height: 267.4px;
+  pointer-events: none; user-select: none; z-index: 0;
+}
+.ox-workbench .mi-clock__svg{
+  position: absolute; inset: 0; width: 252px; height: 248px;
+  pointer-events: none; color: var(--muted-strong); z-index: 1;
+}
+.ox-workbench .mi-clock__svg circle[stroke='currentColor'],.ox-workbench .mi-clock__svg line{ fill: none; stroke: currentColor; }
+.ox-workbench .mi-clock__svg .mi-clock__now{ fill: #7CFF6B; stroke: none; }
+.ox-workbench .mi-clock__tick{ stroke: var(--muted-strong); stroke-width: 2; opacity: .75; }
+.ox-workbench .mi-clock__svg .mi-clock__ring{ display: none; }
+.ox-workbench .mi-clock__flow{ position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  mask-image: conic-gradient(from 0deg,
+    rgba(0,0,0,1) 0deg var(--mi-clock-flow-break-from),
+    rgba(0,0,0,0) var(--mi-clock-flow-break-from) var(--mi-clock-flow-break-to),
+    rgba(0,0,0,1) var(--mi-clock-flow-break-to) 360deg); }
+.ox-workbench .mi-clock__orbit{ position: absolute; inset: 0;
+  background: var(--mi-clock-flow-gradient);
+  mask-image: radial-gradient(circle at var(--mi-clock-center-x, 50%) var(--mi-clock-center-y, 50%),
+    rgba(0,0,0,0) 0 var(--mi-clock-flow-in),
+    rgba(0,0,0,1) var(--mi-clock-flow-in) var(--mi-clock-flow-out),
+    rgba(0,0,0,0) var(--mi-clock-flow-out) 100%);
+  transform-origin: var(--mi-clock-center-x, 50%) var(--mi-clock-center-y, 50%);
+  animation:ox-wb-clock-mi-clock-spin 8s linear 1 forwards; }
+.ox-workbench .mi-clock__orbit.is-glow{
+  mask-image: radial-gradient(circle at var(--mi-clock-center-x, 50%) var(--mi-clock-center-y, 50%),
+    rgba(0,0,0,0) 0 var(--mi-clock-glow-in),
+    rgba(0,0,0,1) var(--mi-clock-glow-in) var(--mi-clock-glow-out),
+    rgba(0,0,0,0) var(--mi-clock-glow-out) 100%);
+  filter: blur(var(--mi-clock-glow-blur)); opacity: var(--mi-clock-glow-opacity); }
+@keyframes ox-wb-clock-mi-clock-spin{ to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce){.ox-workbench .mi-clock__orbit{ animation:none; transform: rotate(180deg); }}
+.ox-workbench .mi-clock__core{
+  position: absolute; left: 126px; top: 124px; transform: translate(-50%, -50%);
+  width: 106px; height: 80px; display: grid; align-content: center; gap: 1px;
+  justify-items: center; text-align: center; z-index: 2;
+}
+.ox-workbench .mi-clock__row1{ display: flex; align-items: baseline; gap: 5px; justify-content: center; max-width: 100%; min-width: 0; line-height: 1.4; }
+.ox-workbench .mi-clock__name{ min-width: 48px; max-width: 100%; overflow: visible; text-overflow: clip; white-space: nowrap;
+  font-size: var(--font-body); font-weight: 600; line-height: 1.4; color: var(--muted-strong); }
+.ox-workbench .mi-clock__badge{ flex: none; white-space: nowrap; font-size: var(--font-meta); color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: 999px; padding: 0 5px; }
+.ox-workbench .mi-clock__value{ margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--font-metric-md); line-height: 1.05; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--text); }
+.ox-workbench .mi-clock__facts{ max-width: 100%; overflow: visible; text-overflow: clip; white-space: nowrap;
+  font-size: var(--font-meta); line-height: var(--line-meta); color: var(--muted); font-variant-numeric: tabular-nums; }
+.ox-workbench .mi-clock__facts b{ color: var(--text); font-weight: 600; }
+.ox-workbench .mi-clock__label{ max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--font-meta); line-height: 1.2; color: var(--muted); }
+.ox-workbench .mi-clock__arrow{ stroke: none; }
+.ox-workbench .mi-clock__arrow.is-rate{ fill: var(--mi-clock-cat-rate); }
+.ox-workbench .mi-clock__arrow.is-cpi{ fill: var(--mi-clock-cat-cpi); }
+.ox-workbench .mi-clock__arrow.is-payrolls{ fill: var(--mi-clock-cat-payrolls); }
+.ox-workbench .mi-clock__arrow.is-pce{ fill: var(--mi-clock-cat-pce); }
+.ox-workbench .mi-clock__category{ position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; z-index: 4; }
+.ox-workbench .mi-clock__category-name{ margin: 0; font: inherit; border-radius: 7px; padding: 0 5px; height: 16px;
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  border: 1px solid var(--border);
+  background:
+    linear-gradient(180deg, rgba(200,240,255,.20) 0%, rgba(200,240,255,0) 38%),
+    linear-gradient(180deg, rgba(18,48,78,.74) 0%, rgba(8,22,42,.85) 52%, rgba(4,12,28,.92) 100%);
+  box-shadow: inset 0 1px 0 rgba(210,242,255,.38), inset 0 -1px 2px rgba(0,14,30,.55);
+  font-size: var(--font-meta); font-weight: 600; line-height: 1; letter-spacing: .02em;
+  color: var(--mi-clock-name-ink); text-shadow: 0 0 4px rgba(160,220,255,.28), 0 1px 1px rgba(0,0,0,.5);
+  white-space: nowrap; cursor: default; }
+.ox-workbench .mi-clock__category[data-category='rate'] .mi-clock__category-name{ border-color: var(--mi-clock-cat-rate); }
+.ox-workbench .mi-clock__category[data-category='cpi'] .mi-clock__category-name{ border-color: var(--mi-clock-cat-cpi); }
+.ox-workbench .mi-clock__category[data-category='payrolls'] .mi-clock__category-name{ border-color: var(--mi-clock-cat-payrolls); }
+.ox-workbench .mi-clock__category[data-category='pce'] .mi-clock__category-name{ border-color: var(--mi-clock-cat-pce); }
+.ox-workbench .mi-clock__foot{ position: absolute; left: 12px; right: 12px; bottom: 1px; height: 14px;
+  display: flex; align-items: center; gap: 6px; line-height: 1; font-size: var(--font-meta); color: var(--muted); z-index: var(--mi-clock-overlay-z, 100); }
+.ox-workbench .mi-clock__foot .chip{
+  display: inline-flex; align-items: center; height: 14px; padding: 0 5px; border-radius: 999px;
+  border: 1px solid rgba(99,216,210,.45); color: #9ee8e4; font-size: 10px; background: rgba(20,40,60,.55);
+}
+.ox-workbench .mi-clock__foot .chip.is-payrolls{ border-color: rgba(239,158,203,.45); color: #f3c0dc; }
+@media (prefers-reduced-motion: reduce){
+  .ox-workbench .mi-clock__orbit{animation:none !important;transform:rotate(180deg)}
+}
