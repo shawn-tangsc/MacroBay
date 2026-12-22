@@ -225,6 +225,7 @@ export {
 } from './news-sentiment/newsSentimentFieldScoring'
 export { bodyGateFor } from './news-sentiment/newsSentimentBodyGate'
 export { newsSentimentEventTriggers } from './news-sentiment/newsSentimentEventTriggers'
+export { bindNewsSentimentAnalysisRuntime, type NewsSentimentAnalysisBindingInput } from './news-sentiment/newsSentimentRuntimeBinding'
 export { createNewsSentimentSignalQuery } from './news-sentiment/newsSentimentSignals'
 export { createWorkLogNewsJudgement } from './news-sentiment/workLogNewsJudgementInjection'
 export { createNewsSentimentEnrichmentService } from './news-sentiment/newsSentimentEnrichmentService'

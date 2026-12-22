@@ -5,7 +5,9 @@ import { currentCapabilityQueryDispatch } from '@platform/ai/analysis-run/query/
 import { createMarketAnalysisSettingsService } from '@platform/settings/store/marketAnalysisSettingsService'
 import { createMarketAnalysisSettingsJsonStorage, createMarketAnalysisSettingsStore } from '@platform/settings/store/marketAnalysisSettingsStore'
 import { createModelNetworkReadinessGate } from '@platform/ai/analysis-run/run/modelNetworkReadiness'
+import { setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
 import {
+  bindNewsSentimentAnalysisRuntime,
   configuredIntelligenceNewsAccess,
   configuredIntelligenceRuntime,
   createNewsAnalysisBaselineStore,
@@ -40,6 +42,8 @@ registerPlatformAnalysisRuntimeFactory((ports) => {
   } catch {
     baseline = undefined
   }
+  // 平台分析诊断日志（旧 intelligenceModuleRuntimes 同一处接线；新闻三轮/推送诊断都从这里出）。
+  setAnalysisDiagnosticLog(ports.log)
   const runtime = registerMarketAnalysisRuntime({
     vocabulary: analysisModelVocabulary,
     identity: marketAnalysisInitialRequestIdentity,
@@ -78,6 +82,16 @@ registerPlatformAnalysisRuntimeFactory((ports) => {
       ...(ports.log === undefined ? {} : { log: ports.log })
     })
   }) as MarketAnalysisRuntime
+
+  // 新闻线的四处晚绑定：判定落库即排、升级即排、卡片自动分析读口、舆情信号列表。
+  // 旧 `intelligenceModuleRuntimes` 被 191065d4d 删除后这四处在 HEAD 上无人调用，导致新新闻只进内存
+  // 待冲队列、不建组不入分析队；恢复为在 AR 运行时建出后立即挂上（能力包持有判定与读口接线）。
+  bindNewsSentimentAnalysisRuntime({
+    repository: runtime.repository,
+    requestAnalysis: runtime.requestSignalAnalysis,
+    ...(baseline === undefined ? {} : { baseline }),
+    ...(ports.log === undefined ? {} : { log: ports.log })
+  })
 
   return {
     runtime,
