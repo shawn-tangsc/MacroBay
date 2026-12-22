@@ -20,7 +20,8 @@ export type NewsroomScreenProps = Readonly<{
 }>
 
 /**
- * 巳蛇 · 新闻编辑部 — 整屏（页面宿主形态，保留给日后复用）。
+ * 巳蛇 · 新闻编辑部 — 整屏形态：隐藏页主入口 `NewsroomPageEntry` 与殿里头像的
+ * `NewsroomSurface` 共用这一份；只换外壳（页签页 / SideDrawer），内容与状态同一份。
  *
  * 结构：`.app` 两行（顶栏 + `.main`）；殿里头像打开的 surface 形态由 `NewsroomSurface`
  * 用同一份 `NewsroomTopBar` + `NewsroomBody` 放进平台 `SideDrawer`。

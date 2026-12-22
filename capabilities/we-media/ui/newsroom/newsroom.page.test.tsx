@@ -62,7 +62,7 @@ describe('巳蛇 · 新闻编辑部隐藏页入口', () => {
     expect(el.querySelector('.we-newsroom button[aria-label*="关闭"]')).toBeNull()
   })
 
-  it('页签不活动时 data-paused=true（usePageActive 暂停时钟与动画）', async () => {
+  it('页签不活动时 data-paused=true（usePageActive 暂停动画与取数）', async () => {
     host = document.createElement('div')
     document.body.appendChild(host)
     root = createRoot(host)

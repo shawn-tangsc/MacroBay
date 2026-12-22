@@ -188,7 +188,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('.top')?.textContent ?? '').not.toContain('0 已发')
   })
 
-  it('真实两列 + 默认选最新已发 + 详情字段 + 候选未接入 + 6 蛇形头像', async () => {
+  it('真实两列 + 默认选最新已发 + 详情字段 + 候选示例 + 6 蛇形头像', async () => {
     const { rows, details } = detailedRows()
     const client = clientOf({ rows, details })
     const el = renderPage(client)
@@ -505,6 +505,11 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('#matPool')?.textContent ?? '').not.toContain('入库 8/9')
     expect(el.querySelectorAll('#viewPool .cand')).toHaveLength(9)
     expect(el.querySelector('.view-panel .panel-h .meta')?.textContent).toBe('示例 · 入库 8/9')
+    const viewSample = el.querySelector('#viewPool .cand') as HTMLButtonElement
+    act(() => { viewSample.click() })
+    await settle()
+    expect(el.querySelector('#detail .cd-demo')?.getAttribute('data-reason')).toBe('empty')
+    expect(el.querySelector('#detail .cd-demo .icon-button, #detail .cd-demo button')).not.toBeNull()
     const retry = el.querySelector('#matPool .state-view__action') as HTMLButtonElement
     act(() => { retry.click() })
     await settle()

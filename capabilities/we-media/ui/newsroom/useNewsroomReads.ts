@@ -28,7 +28,7 @@ export type NewsroomReads = Readonly<{
   selectedId?: string
   onSelectWriting: (row: NewsroomBoardRow) => void
   onSelectPublished: (row: NewsroomBoardRow) => void
-  onSelectCandidate: (pool: NewsroomPoolKind, index: number) => void
+  onSelectCandidate: (pool: NewsroomPoolKind, index: number, reason?: 'not-wired' | 'empty') => void
   onSelectRealCandidate: (pool: NewsroomPoolKind, index: number, id: string) => void
   candidatePools: Readonly<{ material: CandidatePoolState; view: CandidatePoolState }>
   candidateDetail: CandidateDetailState
@@ -224,8 +224,8 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
   const onSelectPublished = useCallback((row: NewsroomBoardRow): void => {
     setSelection({ kind: 'published', id: row.postId })
   }, [])
-  const onSelectCandidate = useCallback((pool: NewsroomPoolKind, index: number): void => {
-    setSelection({ kind: 'candidate', pool, index })
+  const onSelectCandidate = useCallback((pool: NewsroomPoolKind, index: number, reason: 'not-wired' | 'empty' = 'not-wired'): void => {
+    setSelection({ kind: 'candidate', pool, index, sampleReason: reason })
   }, [])
   const onSelectRealCandidate = useCallback((pool: NewsroomPoolKind, index: number, id: string): void => {
     setSelection({ kind: 'candidate', pool, index, id })

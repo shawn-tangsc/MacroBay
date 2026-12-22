@@ -25,6 +25,7 @@ import { NEWSROOM_DEMO_CANDIDATES } from './newsroomDemoCandidates'
 export type CandidateDetailBodyProps = Readonly<{
   pool: NewsroomPoolKind
   index: number
+  sampleReason?: 'not-wired' | 'empty'
   resolveText: NewsroomResolveText
 }>
 
@@ -33,7 +34,7 @@ export type CandidateDetailBodyProps = Readonly<{
  * 左列全文 + 图片/链接占位 + 用户口头要求；右列 2×2 字段格 + 巳蛇初读块 + 积累说明。
  */
 export function CandidateDetailBody(props: CandidateDetailBodyProps): ReactElement {
-  const { pool, index, resolveText: t } = props
+  const { pool, index, sampleReason = 'not-wired', resolveText: t } = props
   const snapshot = NEWSROOM_DEMO_CANDIDATES
   const isMaterial = pool === 'material'
   const items = isMaterial ? snapshot.pools.material : snapshot.pools.view
@@ -54,9 +55,9 @@ export function CandidateDetailBody(props: CandidateDetailBodyProps): ReactEleme
       <div className="kicker">
         {t(newsroomKey(isMaterial ? 'pool.detail.kickerMaterial' : 'pool.detail.kickerView'))}
       </div>
-      <div className="cand-note cd-demo">
+      <div className="cand-note cd-demo" data-reason={sampleReason}>
         <span>{t(newsroomKey('pool.demoBadge'))}</span>
-        {helpTrigger({ text: t(newsroomKey('pool.demoNote')) })}
+        {helpTrigger({ text: sampleReason === 'empty' ? t(newsroomKey('pool.demoEmptyLabel')) : t(newsroomKey('pool.demoNote')) })}
       </div>
       <div className="cd-cols">
         <div className="cd-main">

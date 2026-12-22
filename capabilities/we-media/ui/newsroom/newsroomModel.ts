@@ -71,7 +71,7 @@ export type NewsroomSelection =
   | Readonly<{ kind: 'none' }>
   | Readonly<{ kind: 'writing'; id: string }>
   | Readonly<{ kind: 'published'; id: string }>
-  | Readonly<{ kind: 'candidate'; pool: NewsroomPoolKind; index: number; id?: string }>
+  | Readonly<{ kind: 'candidate'; pool: NewsroomPoolKind; index: number; id?: string; sampleReason?: 'not-wired' | 'empty' }>
 
 export type NewsroomPoolKind = 'material' | 'view'
 

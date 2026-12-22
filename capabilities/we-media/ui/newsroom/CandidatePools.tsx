@@ -34,7 +34,7 @@ export type CandidatePoolsProps = Readonly<{
   material: CandidatePoolState
   view: CandidatePoolState
   selection: NewsroomSelection
-  onSelect: (pool: NewsroomPoolKind, index: number) => void
+  onSelect: (pool: NewsroomPoolKind, index: number, reason?: 'not-wired' | 'empty') => void
   onSelectReal: (pool: NewsroomPoolKind, index: number, id: string) => void
   onRetry: (pool: NewsroomPoolKind) => void
   resolveText: NewsroomResolveText
@@ -71,10 +71,11 @@ function realValidityText(row: CandidateBoardRow, t: NewsroomResolveText, time: 
 function DemoCards(props: Readonly<{
   pool: NewsroomPoolKind
   selection: NewsroomSelection
-  onSelect: (pool: NewsroomPoolKind, index: number) => void
+  onSelect: (pool: NewsroomPoolKind, index: number, reason?: 'not-wired' | 'empty') => void
+  reason: 'not-wired' | 'empty'
   resolveText: NewsroomResolveText
 }>): ReactElement {
-  const { pool, selection, onSelect, resolveText: t } = props
+  const { pool, selection, onSelect, reason, resolveText: t } = props
   const items = pool === 'material' ? NEWSROOM_DEMO_CANDIDATES.pools.material : NEWSROOM_DEMO_CANDIDATES.pools.view
   const isActive = (index: number): boolean =>
     selection.kind === 'candidate' && selection.pool === pool && selection.id === undefined && selection.index === index
@@ -93,7 +94,7 @@ function DemoCards(props: Readonly<{
             aria-pressed={active}
             data-pool={pool}
             data-i={index}
-            onClick={() => { onSelect(pool, index) }}
+            onClick={() => { onSelect(pool, index, reason) }}
           >
             <div className="cand-top">
               <span className="cand-no">{poolNumberText(pool, index, t)}</span>
@@ -200,7 +201,7 @@ function Panel(props: Readonly<{
   pool: NewsroomPoolKind
   state: CandidatePoolState
   selection: NewsroomSelection
-  onSelect: (pool: NewsroomPoolKind, index: number) => void
+  onSelect: (pool: NewsroomPoolKind, index: number, reason?: 'not-wired' | 'empty') => void
   onSelectReal: (pool: NewsroomPoolKind, index: number, id: string) => void
   onRetry: (pool: NewsroomPoolKind) => void
   resolveText: NewsroomResolveText
@@ -223,7 +224,7 @@ function Panel(props: Readonly<{
         <div className="meta">{meta}</div>
       </div>
       {state.state === 'sample' ? (
-        <div className="cand-note">
+        <div className="cand-note" data-reason={state.reason}>
           <span>{t(newsroomKey('pool.demoBadge'))}</span>
           {helpTrigger({ text: state.reason === 'empty' ? t(newsroomKey('pool.demoEmptyLabel')) : t(newsroomKey('pool.demoNote')) })}
         </div>
@@ -250,7 +251,7 @@ function Panel(props: Readonly<{
             />
           )
         ) : state.state === 'sample' ? (
-          <DemoCards pool={pool} selection={selection} onSelect={onSelect} resolveText={t} />
+          <DemoCards pool={pool} reason={state.reason} selection={selection} onSelect={onSelect} resolveText={t} />
         ) : (
           <RealCards pool={pool} items={state.items} selection={selection} onSelectReal={onSelectReal} resolveText={t} time={time} />
         )}

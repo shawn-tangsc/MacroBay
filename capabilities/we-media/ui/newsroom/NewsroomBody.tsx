@@ -84,6 +84,7 @@ export function NewsroomBody(props: NewsroomBodyProps): ReactElement {
               <CandidateDetailBody
                 pool={reads.selection.pool}
                 index={reads.selection.index}
+                sampleReason={reads.selection.sampleReason ?? 'not-wired'}
                 resolveText={resolveText}
               />
             )
