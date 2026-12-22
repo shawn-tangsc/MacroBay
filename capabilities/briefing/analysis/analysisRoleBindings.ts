@@ -11,6 +11,15 @@ import { capabilityAnalysisRoleProjection } from '@capabilities/generated/capabi
 import { capabilityAnalysisHookContributions } from '@capabilities/generated/capabilityAnalysisHooks'
 import { createAnalysisRoleResolver } from '@platform/ai/analysis-run/run/role'
 import {
+  configureAnalysisAuthors,
+  registerAnalysisAuthorForRole
+} from '@platform/ai/analysis-run/run/authors'
+import { resolveAnalysisAuthorRuntime } from '@platform/ai/agent/capabilities/runtime'
+import {
+  analysisAllowedToolsFor,
+  buildAnalysisTaskMessages
+} from '@capabilities/intelligence'
+import {
   configureSessionProfiles,
   configuredSessionProfileIdForRun,
   configuredSessionProfileIdOf,
@@ -38,8 +47,39 @@ const analysisRoleResolver = createAnalysisRoleResolver({
   moduleBeforeSignal: ['macro-calendar']
 })
 
+export const analysisAuthorZodiacKeys = analysisRoleResolver.authorZodiacKeys
 export const analysisModuleZodiac = analysisRoleResolver.moduleZodiac
+export const analysisRoleForZodiacKey = analysisRoleResolver.roleForZodiacKey
 export const analysisRoleForTrigger = analysisRoleResolver.roleForTrigger
+
+/**
+ * 分析作者（DSH 生肖 bot）登记（2026-12-22 线上故障恢复）：
+ * 191065d4d 删掉产品 service 层时，`intelligenceModule` 里这段 `configureAnalysisAuthors` +
+ * 按角色 `registerAnalysisAuthorForRole` 一起被带走，`analysisAuthorFor` 恒为 undefined，
+ * 引擎于是退回直连模型供应商（4xx）——所有分析都记成失败。作者表与角色/工具/任务消息都归
+ * 能力与平台装配层：这里在角色绑定加载时登记一次，运行时解析 `resolveAnalysisAuthorRuntime`
+ * 仍是调用时惰性执行，启动不拉起 DSH。
+ */
+function configureAuthorRegistrations(): void {
+  configureAnalysisAuthors({
+    roleForZodiacKey: analysisRoleForZodiacKey,
+    roleForTrigger: analysisRoleForTrigger,
+    allowedToolsFor: analysisAllowedToolsFor,
+    buildTaskMessages: buildAnalysisTaskMessages
+  })
+  for (const zodiacKey of analysisAuthorZodiacKeys) {
+    registerAnalysisAuthorForRole({
+      zodiacKey,
+      timeoutMs: 600_000,
+      resolveRuntime: async (role) => {
+        const runtime = await resolveAnalysisAuthorRuntime(role.agentId)
+        return runtime === undefined ? undefined : { port: runtime.port, botId: runtime.botId }
+      }
+    })
+  }
+}
+
+configureAuthorRegistrations()
 
 const sessionProfileObjects = sessionProfilesFromContributions(capabilityAnalysisHookContributions)
 const collectedDialogueMappings = sessionProfileMappingsFromContributions(capabilityAnalysisHookContributions)
