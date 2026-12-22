@@ -53,15 +53,13 @@
 .mi-analysis-conclusion-card__attempt-failure-reason { color: var(--muted); }
 
 /* 方向标记：受控词表 + 语义色；无标记的结论保持中性，不做猜测着色。 */
-.mi-analysis-conclusion__direction { display: inline-flex; align-items: center; margin-right: 6px; padding: 1px 8px; border: 1px solid color-mix(in srgb, var(--mi-conclusion-direction) 45%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--mi-conclusion-direction) 14%, transparent); color: var(--mi-conclusion-direction); font-size: 10px; font-weight: 700; letter-spacing: .06em; white-space: nowrap; vertical-align: middle; }
 /* 正文语言与界面不同时的一句事实：muted、行内；「重新生成」是同一行里的文字动作。 */
 .mi-analysis-timeline__conclusion[data-direction="bullish"], .mi-analysis-conclusion-card__body[data-direction="bullish"] { border-left-color: var(--mi-conclusion-positive); }
 .mi-analysis-timeline__conclusion[data-direction="bearish"], .mi-analysis-conclusion-card__body[data-direction="bearish"] { border-left-color: var(--mi-conclusion-negative); }
 .mi-analysis-timeline__conclusion[data-direction="range"], .mi-analysis-timeline__conclusion[data-direction="mixed"], .mi-analysis-conclusion-card__body[data-direction="range"], .mi-analysis-conclusion-card__body[data-direction="mixed"] { border-left-color: var(--mi-conclusion-caution); }
-/* 方向标记已用 CSS 变量注入，所以 h3 只在带标记的结论区着色；无标记时保持中性。 */
+/* 方向标记已随旧结论组件退役，h3 只在带标记的结论区着色；无标记时保持中性。 */
 /* The direction colour marks the badge and the left stripe only. Painting the whole
    body in it made a bearish conclusion a wall of red text. */
-.mi-analysis-timeline__conclusion[data-direction]:not([data-direction="none"]) { border-left: 2px solid var(--mi-conclusion-direction); padding-left: 12px; }
 .mi-analysis-timeline__conclusion h3 { color: var(--text-strong); }
 
 /*
@@ -250,7 +248,7 @@
 /* The rationale is the main content, so it always gets its own full-width line. Keeping it in a
    1fr column beside the horizon/pill/confidence squeezed it into a one-word-per-line strip. */
 .mi-analysis-directions li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px;
-  padding: 6px 8px; border-left: 2px solid var(--mi-conclusion-direction, var(--border)); border-radius: 4px; background: var(--surface-2, transparent); }
+  padding: 6px 8px; border-left: 2px solid var(--border); border-radius: 4px; background: var(--surface-2, transparent); }
 .mi-analysis-directions__horizon { color: var(--muted-strong); font-size: 11px; white-space: nowrap; }
 /* Inherits the conclusion's direction pill; only the layout bits are local, so one vocabulary
    keeps one visual language. */
@@ -556,7 +554,7 @@
 .mi-analysis-timeline__entry > .mi-analysis-timeline__badge {
   display: grid; place-items: center; flex: none;
   width: var(--mi-badge-box, 26px); height: var(--mi-badge-box, 26px);
-  border: 1.5px solid color-mix(in srgb, var(--mi-badge-color, var(--border)) 55%, var(--border));
+  border: 1.5px solid var(--border);
   /* 正圆用 50%：徽记不是胶囊那一档（999px 只给已登记的胶囊），方盒正好切成圆。 */
   border-radius: 50%;
   /* 照片由盒子裁进框里（圆/方/虚线圈全由盒子给，图自己不切角）：界面设计 2026-12-06 签字。 */
