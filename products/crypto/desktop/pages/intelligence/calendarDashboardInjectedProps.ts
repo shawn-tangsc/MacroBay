@@ -4,13 +4,13 @@
  * 单独放一处只为一件事：`CryptoIntelligenceDashboard.tsx` 已经顶到文件体积上限，而这一块是
  * 纯声明、没有任何运行时依赖——搬家不改行为，改的人也不用在 480 行里翻自己的那一行。
  */
-import type { SettingsHubEntryId } from '@capabilities/settings-hub/ui'
 import type { CellEnabledIo } from '@capabilities/data-sources/ui'
 import type { CrossAssetEventLine } from '@capabilities/market-watch/ui'
 import type { createCrossAssetObservationClient } from '@capabilities/market-watch/ui'
 import type { DashboardFeedStatusClient } from '@capabilities/market-watch/ui'
 import type { MacroMarketSnapshotClient } from '@capabilities/market-watch/ui'
 import type { MacroRatesSnapshotClient } from '@capabilities/macro-research/ui'
+import type { SettingsHubPageRequest } from './settingsHubEntry'
 
 export type CalendarDashboardInjectedProps = { collectCapitalConditionsSources?: () => Promise<void>; crossAssetClient?: ReturnType<typeof createCrossAssetObservationClient>; macroMarketClient?: MacroMarketSnapshotClient; macroRatesClient?: MacroRatesSnapshotClient; dashboardFeedStatusClient?: DashboardFeedStatusClient; conclusionSlot?: (node: HTMLDivElement | null) => void; policySlot?: HTMLDivElement | null
   /**
@@ -28,10 +28,11 @@ export type CalendarDashboardInjectedProps = { collectCapitalConditionsSources?:
    * 不传 = 全都启用：看板在设置那条链路接上之前行为一字不变。
    */
   cellEnabledIo?: CellEnabledIo
-  /** 页面层请求打开 settings-hub 的入口（`sources` / `runLog` / `module:<capabilityId>`）。 */
-  initialSettingsEntry?: SettingsHubEntryId
-  /** 每次页面层请求打开都递增；计数一变就打开一次（布尔表达不了「已经开着又点了一次」）。 */
-  openSettingsRequest?: number
+  /** 页面层设置中心请求（带 entry/settingId/focusTarget 与重建抽屉用的 key）。 */
+  settingsHubRequest?: SettingsHubPageRequest
+  /** 页面层设置抽屉是否打开（宿主请求或页面入口由页面层置位；关闭由本层回调回传）。 */
+  settingsHubOpen?: boolean
+  onSettingsHubClose?: () => void
   /** 本层开的模态抽屉（设置 / 关键指标 / 政策详情）开着没有，报给布局：圆钮 z 比它们高，不报就是第二层入口。 */
   onModalLayerChange?: (open: boolean) => void
 }

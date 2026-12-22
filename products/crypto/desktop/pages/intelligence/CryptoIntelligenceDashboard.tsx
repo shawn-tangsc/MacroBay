@@ -79,9 +79,9 @@ import { cardZodiacIdentityFor } from '@platform/ai/analysis-run/ui/cardZodiacId
 import { useCoalescedRevision } from './useCoalescedRevision'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { usePolicyPathReading } from '@capabilities/macro-research/ui'
-import { SettingsHubMount } from './SettingsHubMount'
 import { dashboardCrossAssetText, type CryptoDashboardText } from './cryptoDashboardText'
 import type { CalendarDashboardInjectedProps } from './calendarDashboardInjectedProps'
+import { SettingsHubMount } from './SettingsHubMount'
 
 const defaultCrossAssetClient = createCrossAssetObservationClient()
 
@@ -100,7 +100,7 @@ type Props = { text: CryptoDashboardText; locale?: 'zh-CN' | 'en-US'; briefingEn
   /** 「接下来要看的」那块（layout 用同一次 cardData 构造后注入），透传给抽屉。 */
   calendarBlock?: React.ReactNode }
 
-export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEnabled = true, onOpenBriefing, client, fundingRateClient, openInterestClient, divergenceClient, capitalConditionsClient, leadReadingsClient, sentimentOptionsClient, now, onConfigureSources, onManageSource, openIndicatorDrawerRequest, calendarBlock, collectCapitalConditionsSources, crossAssetClient, macroMarketClient, macroRatesClient, dashboardFeedStatusClient, conclusionSlot, policySlot, calendarEventTitles, readCalendarMonth, onSelectChartEvent, initialSettingsEntry, openSettingsRequest, cellEnabledIo, onModalLayerChange }: Props & CalendarDashboardInjectedProps): React.ReactElement {
+export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEnabled = true, onOpenBriefing, client, fundingRateClient, openInterestClient, divergenceClient, capitalConditionsClient, leadReadingsClient, sentimentOptionsClient, now, onConfigureSources, onManageSource, openIndicatorDrawerRequest, calendarBlock, collectCapitalConditionsSources, crossAssetClient, macroMarketClient, macroRatesClient, dashboardFeedStatusClient, conclusionSlot, policySlot, calendarEventTitles, readCalendarMonth, onSelectChartEvent, settingsHubRequest, settingsHubOpen, onSettingsHubClose, cellEnabledIo, onModalLayerChange }: Props & CalendarDashboardInjectedProps): React.ReactElement {
   const resolveProductKey = useProductTextKey()
   const formatTime = useShellTimeFormat()
   // 格级启用：先算出「哪些格读、哪些格不读」，再决定要不要调各 client（关掉的格一次请求都不发）。
@@ -205,15 +205,6 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
   const [cockpitAsset, setCockpitAsset] = useState<'btc' | 'eth'>('btc')
   const [cockpitDrawerOpen, setCockpitDrawerOpen] = useState(false)
   const cockpitEntry = useRef<HTMLButtonElement | null>(null)
-  // TODO(0.4.3-settings-drawer): 数据接入后删除——静态版配置抽屉的临时开关。
-  const [settingsDrawerOpen, setSettingsDrawerOpen] = useState(false)
-  // 页面层的入口（日报页 / 日历 / 门户）通过计数请求打开某��屏：计数一变就打开一次。
-  const lastOpenRequest = useRef(openSettingsRequest ?? 0)
-  useEffect(() => {
-    if (openSettingsRequest === undefined || openSettingsRequest === lastOpenRequest.current) return
-    lastOpenRequest.current = openSettingsRequest
-    setSettingsDrawerOpen(true)
-  }, [openSettingsRequest])
   // 抽屉关窗前的检查：只有日报那一屏报脏（分析屏的「取消」已经能放弃改动，先不接）。
   const positioningState = useDashboardOpenInterest({
     client: openInterestClient,
@@ -295,7 +286,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
     if ((openIndicatorDrawerRequest?.seq ?? 0) > 0) setIndicatorDrawerOpen(true)
   }, [openIndicatorDrawerRequest])
   // 这三层是本层开的：任一开着就报给布局（圆钮压在上面就是第二层入口）。
-  const dashboardModalOpen = settingsDrawerOpen || indicatorDrawerOpen || policyDrawer.open
+  const dashboardModalOpen = settingsHubOpen === true || indicatorDrawerOpen || policyDrawer.open
   useEffect(() => { onModalLayerChange?.(dashboardModalOpen) }, [dashboardModalOpen, onModalLayerChange])
   // 抽屉的「现在」在**每次打开时**取一次：每渲染都取会让按月的读跟着重读同一份快照。
   const drawerNow = useMemo(() => now().toISOString(), [now, indicatorDrawerOpen])
@@ -366,10 +357,11 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
 
       {/* 设置抽屉：壳与各模块设置面都在 `@capabilities/settings-hub/ui`，产品只保留挂载位。 */}
       <SettingsHubMount
-        open={settingsDrawerOpen}
-        requestKey={openSettingsRequest ?? 0}
-        {...(initialSettingsEntry === undefined ? {} : { initialEntry: initialSettingsEntry })}
-        onClose={() => setSettingsDrawerOpen(false)} />
+        open={settingsHubOpen === true}
+        requestKey={settingsHubRequest?.key ?? 0}
+        {...(settingsHubRequest === undefined ? {} : { initialEntry: settingsHubRequest.entry })}
+        {...(settingsHubRequest?.focusTarget === undefined ? {} : { initialFocusTarget: settingsHubRequest.focusTarget })}
+        onClose={() => onSettingsHubClose?.()} />
 
       {/* 左栏顶部一排两块（用户 2026-11-15）：钟表 336 固定 + 利率数学期望占满剩余。
           间距只有 8，这一排不带左右内距；AI 结论已搬到右栏（下面那个 portal）。 */}

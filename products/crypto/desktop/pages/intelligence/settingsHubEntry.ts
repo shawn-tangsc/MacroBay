@@ -1,4 +1,7 @@
-import type { SettingsHubEntryId } from '@capabilities/settings-hub/ui'
+import type { SettingsHubEntryId, SettingsHubOpenRequest } from '@capabilities/settings-hub/ui'
+
+/** 页面层一次设置中心打开请求：带重建抽屉用的 key 与目标入口/聚焦目标。 */
+export type SettingsHubPageRequest = SettingsHubOpenRequest & Readonly<{ key: number }>
 
 /**
  * 壳层「去设置」导航 → 设置中心入口。

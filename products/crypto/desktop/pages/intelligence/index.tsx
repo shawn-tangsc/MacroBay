@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 
 import { ErrorBoundary } from '@platform/ui/components/error-boundary'
 
@@ -12,8 +12,9 @@ import { runCapitalConditionsSourceNow } from '../../features/industry/capital-c
 import { cellEnabledClient } from '@capabilities/data-sources/ui'
 import { CryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
 import { DailyBriefingPage } from '@capabilities/briefing/ui'
-import { settingsHubEntryFromShellNavigation } from './settingsHubEntry'
-import type { SettingsHubEntryId } from '@capabilities/settings-hub/ui'
+import { settingsHubEntryFromShellNavigation, type SettingsHubPageRequest } from './settingsHubEntry'
+import { openSettingsHub as openSettingsHubRequest, type SettingsHubEntryId } from '@capabilities/settings-hub/ui'
+import { SettingsHubHost } from './SettingsHubMount'
 import { DailyBriefingGeneratedBanner } from '@capabilities/briefing/ui'
 import { openWebSearchSettings } from '../../shared/navigation/productShellNavigation'
 import { MarketAnalysisDashboardLayout } from './MarketAnalysisDashboardLayout'
@@ -88,14 +89,25 @@ function IntelligencePageBody(): React.ReactElement {
   const language = useShellLanguage()
   const text = productText[language].pages.intelligence.portal
   const now = useCallback(() => new Date(), [])
-  /** 设置中心（settings-hub）的打开请求：入口在别的视图里，抽屉挂在看板这一层。 */
-  const [settingsHubRequest, setSettingsHubRequest] = useState(0)
-  const [settingsHubEntry, setSettingsHubEntry] = useState<SettingsHubEntryId>('sources')
-  const openSettingsHub = (entry: SettingsHubEntryId = 'sources'): void => {
-    setSettingsHubEntry(entry)
-    setSettingsHubRequest((value) => value + 1)
+  const [settingsHubRequest, setSettingsHubRequest] = useState<SettingsHubPageRequest | undefined>(undefined)
+  const [settingsHubOpen, setSettingsHubOpen] = useState(false)
+  const settingsHubRequestKey = useRef(0)
+  const handleSettingsHubRequest = useCallback((request: Readonly<{ entry: SettingsHubEntryId; settingId?: string; focusTarget?: string }>): void => {
+    settingsHubRequestKey.current += 1
+    setSettingsHubRequest({
+      key: settingsHubRequestKey.current,
+      entry: request.entry,
+      ...(request.settingId === undefined ? {} : { settingId: request.settingId }),
+      ...(request.focusTarget === undefined ? {} : { focusTarget: request.focusTarget })
+    })
+    setSettingsHubOpen(true)
     setActiveView('dashboard')
-  }
+  }, [])
+  const closeSettingsHub = useCallback(() => { setSettingsHubOpen(false) }, [])
+  /** 设置中心入口：经产品根宿主打开的同一只 settings-hub 抽屉（壳层与模块设置面都在 settings-hub）。 */
+  const openSettingsHub = useCallback((entry: SettingsHubEntryId = 'sources'): void => {
+    openSettingsHubRequest({ entry })
+  }, [])
 
   /** 壳层的「去设置」跳转：只认自己的产品与已知落点，映射到 settings-hub 的入口。 */
   useEffect(() => {
@@ -218,8 +230,9 @@ function IntelligencePageBody(): React.ReactElement {
           now={now}
           onConfigureSources={() => openSettingsHub('sources')}
           onManageSource={() => openSettingsHub('sources')}
-          initialSettingsEntry={settingsHubEntry}
-          openSettingsRequest={settingsHubRequest}
+          onSettingsHubClose={closeSettingsHub}
+          settingsHubOpen={settingsHubOpen}
+          settingsHubRequest={settingsHubRequest}
           openIndicatorDrawerRequest={calendarDrawerRequest}
           /* 时钟卡上面的「近 30 天仓位变化期」走这一份月读：**必须在这里交给它**，
              少这一行，卡里那条读口就是 undefined，环上的小方点与 ⓘ 清单永远为空
@@ -230,6 +243,8 @@ function IntelligencePageBody(): React.ReactElement {
         </MarketAnalysisDashboardLayout>
         </ErrorBoundary>
       )}
+      {/* 产品根宿主：dashboard 与 briefing 两个视图共用；宿主挂载期间 openSettingsHub 返回 true。 */}
+      <SettingsHubHost onRequest={handleSettingsHubRequest} />
     </div>
   )
 }
