@@ -40,7 +40,7 @@ export type NewsroomReads = Readonly<{
 }>
 
 function boardErrorOf(): NewsroomBoardState { return { state: 'error' } }
-function runtimeOf(orders: readonly { workKey: string; occurredAt: string; title?: string; currentStep?: { index: number; name: string }; stepData?: string; payloadUnavailable?: true }[]): NewsroomRuntimeView {
+function runtimeOf(orders: readonly { workKey: string; occurredAt: string; title?: string; currentStep?: { index: number; name: string }; payloadUnavailable?: true }[]): NewsroomRuntimeView {
   if (orders.length === 0) return { state: 'idle' }
   return { state: 'running', count: orders.length, latest: orders[0]! }
 }

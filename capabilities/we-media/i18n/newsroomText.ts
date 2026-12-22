@@ -67,11 +67,7 @@ export const newsroomText = {
       chainSuffix: ' · 本单 11 棒',
       statusBusy: '忙',
       statusIdle: '待命',
-      post: { bai: '选题', cang: '素材', qing: '快讯', mo: '观点评论', jin: '盘口', yin: '深评' },
-      labels: {
-        sameOrder: '本单',
-        thisStep: '本棒'
-      }
+      post: { bai: '选题', cang: '素材', qing: '快讯', mo: '观点评论', jin: '盘口', yin: '深评' }
     },
     steps: {
       initial: { name: '初判', action: '定值不值发、挑版面与身份' },
@@ -287,11 +283,7 @@ export const newsroomText = {
       chainSuffix: ' · this order · 11 steps',
       statusBusy: 'Busy',
       statusIdle: 'Standing by',
-      post: { bai: 'Topics', cang: 'Material', qing: 'Flash', mo: 'Commentary', jin: 'Order book', yin: 'Deep review' },
-      labels: {
-        sameOrder: 'This order',
-        thisStep: 'This step'
-      }
+      post: { bai: 'Topics', cang: 'Material', qing: 'Flash', mo: 'Commentary', jin: 'Order book', yin: 'Deep review' }
     },
     steps: {
       initial: { name: 'First review', action: 'Decide whether it is worth posting; pick layout and identity' },

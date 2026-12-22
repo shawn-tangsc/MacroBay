@@ -71,19 +71,6 @@ function currentStepOf(payload: Record<string, unknown>): NewsroomCurrentStep | 
   return Object.freeze({ index, name })
 }
 
-function stepDataOf(payload: Record<string, unknown>, currentStep: NewsroomCurrentStep | undefined): string | undefined {
-  if (currentStep === undefined) return undefined
-  const steps = payload.steps
-  if (!Array.isArray(steps)) return undefined
-  for (const entry of steps) {
-    const step = objectOf(entry)
-    if (step === undefined || step.index !== currentStep.index) continue
-    const data = textOf(step.data)
-    if (data !== undefined) return data
-  }
-  return undefined
-}
-
 function orderOf(workKey: string, occurredAt: string, payload: Record<string, unknown> | undefined, payloadUnavailable: boolean): NewsroomRunningOrder {
   if (payload === undefined) {
     return Object.freeze({ workKey, occurredAt, ...(payloadUnavailable ? { payloadUnavailable: true as const } : {}) })
@@ -91,13 +78,11 @@ function orderOf(workKey: string, occurredAt: string, payload: Record<string, un
   const news = objectOf(payload.news)
   const title = news === undefined ? undefined : textOf(news.title)
   const currentStep = currentStepOf(payload)
-  const stepData = stepDataOf(payload, currentStep)
   return Object.freeze({
     workKey,
     occurredAt,
     ...(title === undefined ? {} : { title }),
     ...(currentStep === undefined ? {} : { currentStep }),
-    ...(stepData === undefined ? {} : { stepData })
   })
 }
 

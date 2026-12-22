@@ -82,8 +82,6 @@ export type NewsroomRunningOrder = Readonly<{
   occurredAt: string
   title?: string
   currentStep?: NewsroomCurrentStep
-  /** 当前棒这一步的真实交付原文（工位忙态只显示它）。 */
-  stepData?: string
   payloadUnavailable?: true
 }>
 

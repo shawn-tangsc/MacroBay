@@ -150,7 +150,7 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(css).toContain('.side-drawer__header:has(> .we-nr-top)')
     // 状态性动画只在真实运行/忙态（数据属性/类）下跑，不再常驻。
     expect(css).toContain(".we-newsroom-body[data-run-state='running'] .editor-status .dot")
-    expect(css).toContain('.ws.is-busy .meter > i')
+    expect(css).not.toContain('.ws .meter')
   })
 
   it('文案表两语键集相等、无空句、英文无中文；七态标签 drafting 不再透出 writing', () => {
@@ -251,6 +251,26 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
       expect(source).not.toContain("row.sourceLabel ??")
       expect(source).not.toContain("candidate.sourceLabel ??")
     }
+  })
+
+  it('班组工位收紧（用户 04:54）：只留 ws-top 头部，无 ws-lines/meter/固定行高/crew.labels', () => {
+    const station = readFileSync(join(NEWSROOM_DIR, 'CrewStation.tsx'), 'utf8')
+    expect(station).not.toContain('ws-lines')
+    expect(station).not.toContain('meter')
+    expect(station).not.toContain('lines')
+    const board = readFileSync(join(NEWSROOM_DIR, 'CrewBoard.tsx'), 'utf8')
+    expect(board).not.toContain('CrewLine')
+    expect(board).not.toContain('crew.labels')
+    const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
+    expect(css).not.toContain('.ws-lines')
+    expect(css).not.toContain('.ws .meter')
+    expect(css).not.toContain('grid-auto-rows:140px')
+    expect(css).not.toContain('grid-auto-rows:168px')
+    expect(css).toContain('grid-auto-rows:auto')
+    expect(css).not.toContain('nr-loadBar')
+    expect(css).not.toContain('nr-blink')
+    expect('labels' in newsroomText['zh-CN'].crew).toBe(false)
+    expect('labels' in newsroomText['en-US'].crew).toBe(false)
   })
 
   it('入口走殿里头像 surface（newsroom / primary），不走左侧菜单且旧 post-run 已替换', () => {

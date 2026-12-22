@@ -3,12 +3,11 @@ import type { ReactElement } from 'react'
 import { LoadingSpinner } from '@platform/ui/components/loading'
 
 import { CrewStation } from './CrewStation'
-import { NEWSROOM_CREW, type CrewLine } from './newsroomCrewModel'
+import { NEWSROOM_CREW } from './newsroomCrewModel'
 import {
   newsroomKey,
   stepOf,
   type NewsroomResolveText,
-  type NewsroomRunningOrder,
   type NewsroomRuntimeView
 } from './newsroomModel'
 
@@ -21,8 +20,7 @@ export type CrewBoardProps = Readonly<{
 export function CrewBoard(props: CrewBoardProps): ReactElement {
   const { runtime, resolveText: t } = props
   const running = runtime.state === 'running'
-  const latest: NewsroomRunningOrder | undefined = running ? runtime.latest : undefined
-  const currentStep = latest?.currentStep
+  const currentStep = running ? runtime.latest.currentStep : undefined
   const owner = currentStep === undefined ? undefined : stepOf(currentStep.index).who
   const busyIds = new Set<string>(owner === 'cang' || owner === 'mo' ? [owner] : [])
   const busyCount = busyIds.size
@@ -43,21 +41,12 @@ export function CrewBoard(props: CrewBoardProps): ReactElement {
       <div className="crew-grid">
         {NEWSROOM_CREW.map((member, index) => {
           const busy = busyIds.has(member.id)
-          const lines: readonly CrewLine[] = busy && latest !== undefined
-            ? [
-              { labelKey: newsroomKey('crew.labels.sameOrder'), value: latest.title ?? t(newsroomKey('detail.titleEmpty')) },
-              ...(latest.stepData === undefined
-                ? []
-                : [{ labelKey: newsroomKey('crew.labels.thisStep'), value: latest.stepData }])
-            ]
-            : []
           return (
             <CrewStation
               key={member.id}
               member={member}
               memberIndex={index}
               status={t(newsroomKey(busy ? 'crew.statusBusy' : 'crew.statusIdle'))}
-              lines={lines}
               busy={busy}
               showChainSuffix={running && member.kind === 'chain'}
               resolveText={t}

@@ -17,6 +17,3 @@ export const NEWSROOM_CREW: readonly NewsroomCrewMember[] = Object.freeze([
   Object.freeze({ id: 'jin' as const, kind: 'desk' as const }),
   Object.freeze({ id: 'yin' as const, kind: 'desk' as const })
 ])
-
-export type CrewLine = Readonly<{ labelKey: string; value: string }>
-export type CrewContent = Readonly<{ status: string; lines: readonly CrewLine[] }>

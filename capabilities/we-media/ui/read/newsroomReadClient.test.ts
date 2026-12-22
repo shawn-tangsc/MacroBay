@@ -40,7 +40,7 @@ describe('新闻编辑部读口', () => {
     if (result.state !== 'available') return
     expect(result.orders.map((order) => order.workKey)).toEqual(['postgen:newer', 'postgen:older'])
     expect(result.orders[0]).toMatchObject({ title: '新单标题', currentStep: { index: 0, name: '初判' } })
-    expect(result.orders[1]).toMatchObject({ title: '旧单标题', currentStep: { index: 2, name: '三候选' }, stepData: '本步真实原文' })
+    expect(result.orders[1]).toMatchObject({ title: '旧单标题', currentStep: { index: 2, name: '三候选' } })
     expect(hall.detail).not.toHaveBeenCalled()
   })
 

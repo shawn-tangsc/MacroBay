@@ -325,7 +325,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     const runningDraft = row({ postId: 'postgen:run-1', boardState: 'drafting', title: '', bodyChars: 0, updatedAt: '2026-12-22T14:00:00.000Z' })
     const order: NewsroomRunningOrder = {
       workKey: 'postgen:run-1', occurredAt: '2026-12-22T13:00:00.000Z', title: '运行单真实标题',
-      currentStep: { index: 2, name: '三候选' }, stepData: '本步真实交付原文'
+      currentStep: { index: 2, name: '三候选' }
     }
     const el = renderPage(clientOf({
       rows: [runningDraft],
@@ -343,12 +343,17 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     const busy = el.querySelector('.ws[data-id="mo"]')
     expect(busy?.getAttribute('data-busy')).toBe('true')
     expect(busy?.textContent ?? '').toContain('忙')
-    expect(busy?.textContent ?? '').toContain('运行单真实标题')
-    expect(busy?.textContent ?? '').toContain('本步真实交付原文')
+    expect(busy?.querySelector('.ws-top')).not.toBeNull()
+    expect(busy?.querySelector('.ws-lines, .meter')).toBeNull()
     expect(el.querySelector('.ws[data-id="mo"]')?.textContent ?? '').toContain('本单 11 棒')
     expect(el.querySelector('.ws[data-id="cang"]')?.getAttribute('data-busy')).toBe('false')
     expect(el.querySelector('.ws[data-id="cang"]')?.textContent ?? '').toContain('本单 11 棒')
     expect(el.querySelector('.ws[data-id="bai"]')?.textContent ?? '').not.toContain('本单 11 棒')
+    expect(el.querySelectorAll('.ws-lines, .ws .meter')).toHaveLength(0)
+    for (const station of Array.from(el.querySelectorAll('.ws'))) {
+      expect(station.children).toHaveLength(1)
+      expect(station.firstElementChild?.classList.contains('ws-top')).toBe(true)
+    }
     expect(el.querySelector('#detail .flow')).toBeNull()
 
     const card = el.querySelector('#writingGrid .hot-card') as HTMLButtonElement
