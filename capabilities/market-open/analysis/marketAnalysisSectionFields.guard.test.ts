@@ -164,7 +164,7 @@ function storedSummary(): AnalysisSummary {
   repository.enqueueRun(run('mi-ar-shape-1', eventGroupId))
   repository.claimRun('mi-ar-shape-1', asOf)
   const written = summary(eventGroupId)
-  repository.commitSuccessfulAnalysis({ runId: 'mi-ar-shape-1', summary: written, predictions: [] })
+  repository.commitSuccessfulAnalysis({ runId: 'mi-ar-shape-1', summary: written })
   // 读回来的是**库里真正那一行**的 payload_json，不是测试里手搓的形状。
   const stored = repository.getSummary(written.id)
   if (!stored) throw new Error('summary-not-persisted')

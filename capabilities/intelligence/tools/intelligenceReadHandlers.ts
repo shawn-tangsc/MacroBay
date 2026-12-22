@@ -259,15 +259,13 @@ export async function handleGetDailyPulseWithDeps(
 
 export type LatestConclusionReadDeps = Readonly<{
   repository: Readonly<{
-    listTimeline: (input: Readonly<{ limit: number }>) => Readonly<{
-      items: readonly Readonly<{
-        occurredAt: string
-        summaryRef: string | null
-        direction?: string | null
-        status: string
-        kind: string
-      }>[]
-    }>
+    listConclusions: (input: Readonly<{ limit: number }>) => readonly Readonly<{
+      occurredAt: string
+      summaryRef: string | null
+      direction?: string | null
+      status: string
+      kind: string
+    }>[]
     getSummary: (summaryId: string) => Readonly<{
       id: string
       createdAt: string
@@ -298,8 +296,8 @@ export async function handleGetLatestConclusionWithDeps(
   if (typeof asOf !== 'string' || !Number.isFinite(Date.parse(asOf))) throw new Error('latest-conclusion-invalid-as-of')
   const repository = deps.repository
   const boundary = Date.parse(asOf)
-  const page = repository.listTimeline({ limit: 50 })
-  const latest = selectLatestPublishedEntry(page.items.filter((entry) => {
+  const entries = repository.listConclusions({ limit: 50 })
+  const latest = selectLatestPublishedEntry(entries.filter((entry) => {
     const at = Date.parse(entry.occurredAt)
     return Number.isFinite(at) && at <= boundary
   }))

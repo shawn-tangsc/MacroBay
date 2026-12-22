@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { WORK_LOG_ANALYSIS_SUMMARY_KEY, workLogPolicy } from '@platform/agent-hall/contracts/workLog'
 
-import type { AnalysisSummary, Prediction } from '../contracts/analysisOutput'
+import type { AnalysisSummary, Prediction, TimelineEntry } from '../contracts/analysisOutput'
 
 /**
  * 结论正文的新落点读口（S5 §9.5）：`AnalysisSummary` 整份在成功那条工作记录行的
@@ -148,6 +148,49 @@ export function predictionsOfConclusion(database: DatabaseSync, summaryId: strin
     } as Prediction)
   })
   return entries
+}
+
+/**
+ * 最近若干条成功结论（旧 `listTimeline` 的替代读口）：只从工作记录的结论成功行派生，
+ * 字段形状与旧 `TimelineEntry` 一致（`analysis` / `published` / `summaryRef` / `direction`）。
+ * 旧时间轴/摘要表退役后，日报、立即分析与 agent 读口都读这一个落点。
+ */
+export function recentConclusionEntries(
+  database: DatabaseSync,
+  input: Readonly<{ limit?: number }> = {}
+): readonly TimelineEntry[] {
+  const requested = Number.isSafeInteger(input.limit) ? Number(input.limit) : 50
+  const limit = Math.max(1, Math.min(100, requested))
+  const rows = database
+    .prepare(
+      `select id, event_group_id, run_id, occurred_at, title_key, payload_json
+         from ${workLogPolicy.table}
+        where status = 'succeeded'
+          and json_extract(payload_json, '$.${WORK_LOG_ANALYSIS_SUMMARY_KEY}.id') is not null
+        order by occurred_at desc, id desc limit ?`
+    )
+    .all(limit) as Row[]
+  return rows.map(conclusionEntryOf)
+}
+
+function conclusionEntryOf(row: Row): TimelineEntry {
+  const payload = JSON.parse(String(row.payload_json)) as Readonly<Record<string, unknown>>
+  const summary = payload[WORK_LOG_ANALYSIS_SUMMARY_KEY] as Readonly<Record<string, unknown>> | undefined
+  const conclusion = summary?.conclusion as Readonly<Record<string, unknown>> | undefined
+  return {
+    id: String(row.id),
+    schemaVersion: 1,
+    eventGroupId: String(row.event_group_id ?? ''),
+    analysisRunId: row.run_id === null || row.run_id === undefined ? null : String(row.run_id),
+    kind: 'analysis',
+    status: 'published',
+    occurredAt: String(row.occurred_at),
+    summaryRef: typeof summary?.id === 'string' ? summary.id : null,
+    safeTitle: String(row.title_key),
+    safeExcerpt: typeof conclusion?.summary === 'string' ? conclusion.summary : null,
+    direction: (conclusion?.direction as TimelineEntry['direction']) ?? null,
+    version: typeof summary?.version === 'number' ? summary.version : 0
+  }
 }
 
 function parseConclusion(row: Row | undefined): AnalysisSummary | undefined {

@@ -51,9 +51,9 @@ describe('intelligence tool runtime binding', () => {
       platformFetch: vi.fn(async () => new Response('{}')),
       structuredModelInvocation: { invoke: vi.fn(async () => ({})) },
       analysisRepository: {
-        listTimeline: () => ({ items: [] }),
+        listConclusions: () => [],
         getSummary: () => undefined,
-        listPredictions: () => []
+        predictionsOfConclusion: () => []
       },
       readPorts: { get: () => undefined },
       getAppLanguage: async () => 'zh-CN',

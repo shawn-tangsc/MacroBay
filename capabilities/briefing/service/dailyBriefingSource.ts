@@ -42,9 +42,9 @@ export type NewsQuery = Readonly<{ query: (input: NewsSentimentQuery) => Promise
 
 /** 产品分析仓库在这条链上用到的五个读口（产品实现按结构注入）。 */
 export type BriefingAnalysisRepository = Readonly<{
-  listTimeline: (input: Readonly<{ eventGroupId?: string; cursor?: string | null; limit?: number }>) => Readonly<{ items: readonly TimelineItem[]; nextCursor?: string | null }>
+  listConclusions: (input?: Readonly<{ limit?: number }>) => readonly TimelineItem[]
   getSummary: (summaryId: string) => AnalysisSummary | undefined
-  listPredictions: (summaryId: string) => readonly Prediction[]
+  predictionsOfConclusion: (summaryId: string) => readonly Prediction[]
   getRun: (runId: string) => AnalysisRun | undefined
   getSnapshot: (snapshotId: string) => EvidenceSnapshot | undefined
 }>
@@ -347,7 +347,7 @@ async function readEnabled(deps: DailyBriefingSourceDeps): Promise<DailyBriefing
 
 function readTimeline(deps: DailyBriefingSourceDeps): readonly TimelineItem[] {
   try {
-    return deps.repository.listTimeline({ limit: 50 }).items
+    return deps.repository.listConclusions({ limit: 50 })
   } catch {
     return Object.freeze([])
   }
@@ -367,7 +367,7 @@ async function readConclusion(
     if (!latest?.summaryRef) return null
     const summary: AnalysisSummary | undefined = deps.repository.getSummary(latest.summaryRef)
     if (!summary) return null
-    const predictions: readonly Prediction[] = deps.repository.listPredictions(latest.summaryRef)
+    const predictions: readonly Prediction[] = deps.repository.predictionsOfConclusion(latest.summaryRef)
     const run = latest.analysisRunId ? deps.repository.getRun(latest.analysisRunId) : undefined
     const snapshot = run?.snapshotId ? deps.repository.getSnapshot(run.snapshotId) : undefined
     return Object.freeze({

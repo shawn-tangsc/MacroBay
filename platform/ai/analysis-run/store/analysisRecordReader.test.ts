@@ -128,7 +128,7 @@ function seed(repository: MarketAnalysisRepository): void {
 function publish(repository: MarketAnalysisRepository, value: AnalysisRun): void {
   expect(repository.claimRun(value.id, later)).toBe(true)
   const record = summary(`mi-as-${value.id}`, value.id, value.analysisKind as AnalysisKind)
-  repository.commitSuccessfulAnalysis({ runId: value.id, summary: record, predictions: [], timeline: timeline(record.id, value.id) })
+  repository.commitSuccessfulAnalysis({ runId: value.id, summary: record, timeline: timeline(record.id, value.id) })
 }
 
 it('refuses a run or a summary written without an analysis kind', () => {
@@ -148,11 +148,11 @@ it('refuses a run or a summary written without an analysis kind', () => {
     const bareSummary = { ...summary('mi-as-bare', queued.id, 'market') } as Record<string, unknown>
     delete bareSummary.analysisKind
     expect(() => repository.commitSuccessfulAnalysis({
-      runId: queued.id, summary: bareSummary as unknown as AnalysisSummary, predictions: [], timeline: timeline('mi-as-bare', queued.id)
+      runId: queued.id, summary: bareSummary as unknown as AnalysisSummary, timeline: timeline('mi-as-bare', queued.id)
     })).toThrow('storage-analysis-kind-missing')
     expect(() => repository.commitSuccessfulAnalysis({
       runId: queued.id, summary: { ...summary('mi-as-null', queued.id, 'market'), analysisKind: null } as unknown as AnalysisSummary,
-      predictions: [], timeline: timeline('mi-as-null', queued.id)
+      timeline: timeline('mi-as-null', queued.id)
     })).toThrow('storage-analysis-kind-missing')
     // 拒绝之后没有留下半条记录：摘要没写，运行仍是 running。
     expect(repository.getSummaryForRun(queued.id)).toBeUndefined()
@@ -173,12 +173,12 @@ it('reports an unknown kind as invalid, never as a missing one', () => {
     expect(repository.claimRun(queued.id, later)).toBe(true)
     expect(() => repository.commitSuccessfulAnalysis({
       runId: queued.id, summary: { ...summary('mi-as-bogus', queued.id, 'market'), analysisKind: 'newsx' } as unknown as AnalysisSummary,
-      predictions: [], timeline: timeline('mi-as-bogus', queued.id)
+      timeline: timeline('mi-as-bogus', queued.id)
     })).toThrow('storage-analysis-kind-invalid')
     // 真的没传仍是 missing：两个串不许互借。
     expect(() => repository.commitSuccessfulAnalysis({
       runId: queued.id, summary: { ...summary('mi-as-null', queued.id, 'market'), analysisKind: null } as unknown as AnalysisSummary,
-      predictions: [], timeline: timeline('mi-as-null', queued.id)
+      timeline: timeline('mi-as-null', queued.id)
     })).toThrow('storage-analysis-kind-missing')
   } finally {
     repository.close()

@@ -313,7 +313,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       .then(() => undefined)
       .catch(async (error: unknown) => {
         if (!String((error as Error)?.message ?? error).includes('analysis-not-eligible')) throw error
-        const newest = repository.listTimeline({ limit: 1 }).items[0]
+        const newest = repository.listConclusions({ limit: 1 })[0]
         if (!newest) throw error
         await requestGroupCorrection(newest.eventGroupId, resolveTriggerKey('session-slot', 'refresh', instant.slot))
       }),
@@ -394,7 +394,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   void syncAnalysisSchedules().catch(() => undefined)
 
   const startRecovery = async (): Promise<void> => {
-    await input.jobRuntime.enqueueStartup(`${input.identity.productId}.recoverMarketAnalysisRuns`).then(() => undefined).catch(() => undefined)
+    await input.jobRuntime.enqueueStartup(analysisRunJobIds(input.identity.productId).recoverRuns).then(() => undefined).catch(() => undefined)
     // The staleness floor's 6-hour startup catch-up used to live here. The session slot tick owns
     // that job now: it runs on its own startup instance, and it decides what is owed from the opens
     // rather than from "the newest conclusion is old", which is what makes it able to catch up a

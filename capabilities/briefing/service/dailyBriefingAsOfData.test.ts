@@ -130,9 +130,9 @@ async function packetWith(input: Readonly<{
   const macroHistory = createMacroHistoryAsOfQuery({ macroMarket: macroStore(input.macroPoints) })
   const deps: DailyBriefingSourceDeps = {
     repository: {
-      listTimeline: () => ({ items: [], nextCursor: null }),
+      listConclusions: () => [],
       getSummary: () => undefined,
-      listPredictions: () => [],
+      predictionsOfConclusion: () => [],
       getRun: () => undefined,
       getSnapshot: () => undefined
     } as never,

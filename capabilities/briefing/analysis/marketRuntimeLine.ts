@@ -1,6 +1,6 @@
-import { MARKET_ANALYSIS_CONTRACT_POLICY, type AnalysisRun, type AnalysisSummary, type Prediction, type TimelineEntry } from '@capabilities/briefing/browser'
+import { MARKET_ANALYSIS_CONTRACT_POLICY, type AnalysisRun, type AnalysisSummary, type TimelineEntry } from '@capabilities/briefing/browser'
 import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
-import { agentRoles, analysisModuleZodiac, MARKET_STATE_WEEKLY_TRIGGER_PREFIX } from './analysisRoleBindings'
+import { agentRoles, analysisModuleZodiac } from './analysisRoleBindings'
 import {
   sourceAgentIdOfBot as platformSourceAgentIdOfBot,
   sourceAgentIdOfModule as platformSourceAgentIdOfModule,
@@ -40,13 +40,10 @@ import { repairableRejection } from '@platform/ai/analysis-run/prompt/analysisMo
 import { validateAnalysisModelOutput, type ValidatedAnalysisModelOutput } from '@capabilities/market-open'
 import {
   buildAnalysisSummary as platformBuildAnalysisSummary,
-  buildPredictionRecords as platformBuildPredictionRecords,
   buildPublishedTimeline as platformBuildPublishedTimeline,
   type AnalysisRecordBuilderPolicy
 } from '@platform/ai/analysis-run/run/recordBuilders'
 import { nextSummaryVersionOf } from '@platform/ai/analysis-run/run/summaryVersion'
-import { weeklyRegimePredictionOf } from '@capabilities/market-watch'
-import { nextWeeklyRegimeDueAt } from '@capabilities/market-watch'
 
 /**
  * 市场线（R39 §2）。
@@ -81,15 +78,6 @@ function buildAnalysisSummary(
   proseLanguage?: 'zh-CN' | 'en-US'
 ): AnalysisSummary {
   return platformBuildAnalysisSummary(run, output, version, createdAt, idFactory, marketRecordPolicy, proseLanguage)
-}
-
-function buildPredictionRecords(
-  summary: AnalysisSummary,
-  output: ValidatedAnalysisModelOutput,
-  createdAt: string,
-  idFactory: () => string
-): Prediction[] {
-  return platformBuildPredictionRecords(summary, output, createdAt, idFactory, marketRecordPolicy)
 }
 
 function buildPublishedTimeline(
@@ -134,24 +122,9 @@ export const marketRuntimeLine: AnalysisLine = Object.freeze({
      */
     // 版本规则在 `analysisSummaryVersion` 一处（同组 max + 1，不读指针）。
     const summary = buildAnalysisSummary(run, validated, nextSummaryVersionOf(deps.repository, run.eventGroupId, group.currentSummaryId), deps.now, deps.idFactory, deps.proseLanguage)
-    const predictions = [...buildPredictionRecords(summary, validated, deps.now, deps.idFactory)]
-    /**
-     * 周档另写一行（技术方案 186 §1）：条件不是模型写的，是派生谓词「到期那一刻档位是否仍是这一档」。
-     * 到期时刻取市场状态的纯函数（这里**不算 08:00**：自己算就会在上海与纽约各错一次、改时区还会漂），
-     * 档位取判读状态机（**不读正文**）。四态只写 `created`，其余三种不写并把原因留成一行——
-     * 「周档没进台账」必须事后查得到，不许静默。
-     */
-    if (run.triggerKey.startsWith(MARKET_STATE_WEEKLY_TRIGGER_PREFIX)) {
-      const weekly = weeklyRegimePredictionOf({
-        summary, run, createdAt: deps.now, idFactory: deps.idFactory,
-        dueAt: nextWeeklyRegimeDueAt(deps.now, deps.timeZone ?? 'UTC') ?? '',
-        regime: deps.readRegime?.({ asOf: deps.now })
-      })
-      if (weekly.kind === 'created') predictions.push(weekly.prediction)
-      else reportPushDiagnostic(deps.logPushDiagnostic, { marker: 'MI_WEEKLY_REGIME_PREDICTION_SKIPPED', runId: run.id, stage: 'ledger', reason: weekly.kind })
-    }
+    // 预测行随预测表退役（S5 §9.2）：不再构造、不再落库；失效条件已随结论 payload 保存。
     const timeline = buildPublishedTimeline(run, summary, deps.idFactory)
-    deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary, predictions, timeline })
+    deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary, timeline })
     // 殿里那条指针在结论落库之后写：写失败只记日志，不影响这条结论。
     deps.recordDragonHall?.({ run, summary })
     

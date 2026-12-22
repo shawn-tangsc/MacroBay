@@ -23,7 +23,6 @@ export type AnalysisLineRepository<
   commitSuccessfulAnalysis: (input: Readonly<{
     runId: string
     summary: TSummary
-    predictions: readonly TPrediction[]
     timeline?: TTimeline
     recordGroupPointer?: boolean
   }>) => void

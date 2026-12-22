@@ -184,23 +184,23 @@ export function configureBriefingRuntime(ports: CapabilityRuntimePorts | undefin
   const capitalConditionsHistoryHttp = createCapitalConditionsHttpClient({ platformFetch: ports.platformFetch })
 
   const analysisRepo = ports.analysisRepository as unknown as Readonly<{
-    listTimeline?: (input: Readonly<{ eventGroupId?: string; cursor?: string | null; limit?: number }>) => Readonly<{ items: readonly never[]; nextCursor?: string | null }>
+    listConclusions?: (input?: Readonly<{ limit?: number }>) => readonly never[]
     getSummary?: (id: string) => never
-    listPredictions?: (id: string) => readonly never[]
+    predictionsOfConclusion?: (id: string) => readonly never[]
     getRun?: (id: string) => never
     getSnapshot?: (id: string) => never
     workLogWrites?: BriefingPosterWorkLogWrites
   }>
   const repository: BriefingAnalysisRepository = {
-    listTimeline: (input) => {
+    listConclusions: (input) => {
       try {
-        return (analysisRepo.listTimeline?.(input) ?? { items: [] }) as never
+        return (analysisRepo.listConclusions?.(input) ?? []) as never
       } catch {
-        return { items: [] }
+        return []
       }
     },
     getSummary: (id) => { try { return analysisRepo.getSummary?.(id) as never } catch { return undefined } },
-    listPredictions: (id) => { try { return (analysisRepo.listPredictions?.(id) ?? []) as never } catch { return [] } },
+    predictionsOfConclusion: (id) => { try { return (analysisRepo.predictionsOfConclusion?.(id) ?? []) as never } catch { return [] } },
     getRun: (id) => { try { return analysisRepo.getRun?.(id) as never } catch { return undefined } },
     getSnapshot: (id) => { try { return analysisRepo.getSnapshot?.(id) as never } catch { return undefined } }
   }

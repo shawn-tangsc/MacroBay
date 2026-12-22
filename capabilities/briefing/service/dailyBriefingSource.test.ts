@@ -165,16 +165,15 @@ function deps(overrides: {
 } = {}): DailyBriefingSourceDeps {
   return {
     repository: {
-      listTimeline: () => ({
-        items: [{
+      listConclusions: () => ([
+        {
           id: 'mi-tl-1', schemaVersion: 1, eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', kind: 'analysis',
           status: 'published', occurredAt: '2026-10-30T00:00:00.000Z', summaryRef: 'mi-as-1',
           safeTitle: '分析已发布', safeExcerpt: null, direction: 'bearish', version: 1
-        }],
-        nextCursor: null
-      }),
+        }
+      ]),
       getSummary: () => summary,
-      listPredictions: () => [],
+      predictionsOfConclusion: () => [],
       getRun: () => ({ snapshotId: 'snap-1' }),
       getSnapshot: () => ({ evidenceRefs: [{ evidenceRefId: 'ev-1', sourceId: 's', sourceLabel: 'Source', itemId: 'n1', occurredAt: null, publishedAt: null, detectedAt: null, computedAt: null, visibleAt: '2026-10-30T00:00:00.000Z', excerptHash: 'h' }] })
     } as never,

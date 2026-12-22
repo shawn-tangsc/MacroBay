@@ -106,7 +106,7 @@ describe('intelligence S2 golden（切前实跑落盘）', () => {
     }
   })
 
-  it('落库 summary/predictions/timeline、推送与回执、work record 与切前实跑逐项相等', async () => {
+  it('落库 summary/timeline、推送与回执、work record 与切前实跑逐项相等', async () => {
     const catalog = createSourceCatalog(currentSourceRegistry().sourceCatalogEntries)
     const line = createNewsAnalysisLine({
       catalog: catalog as never,
@@ -143,10 +143,11 @@ describe('intelligence S2 golden（切前实跑落盘）', () => {
 
     expect(committed[0]).toMatchObject({
       summary: persistGolden.summary,
-      predictions: persistGolden.predictions,
       timeline: persistGolden.timeline,
       recordGroupPointer: persistGolden.recordGroupPointer
     })
+    // 预测行随预测表退役（S5）：落库入参不再带 predictions，正文在结论 payload 里。
+    expect(committed[0]).not.toHaveProperty('predictions')
     expect(notices[0]).toEqual(noticesGolden.push)
     expect(arrivals[0]).toEqual(noticesGolden.arrival)
     expect(deep[0]).toEqual(noticesGolden.deepReview)

@@ -147,7 +147,7 @@ it('成功结论写进工作记录 payload，run_id / event_group_id / conclusio
   repository.appendSnapshot(snapshot())
   repository.enqueueRun(run())
   expect(repository.claimRun('mi-ar-1', asOf)).toBe(true)
-  repository.commitSuccessfulAnalysis({ runId: 'mi-ar-1', summary: summary(), predictions: [] })
+  repository.commitSuccessfulAnalysis({ runId: 'mi-ar-1', summary: summary() })
 
   const row = storage.database
     .prepare(`select run_id, event_group_id, conclusion_version, payload_json from ${AGENT_HALL_WORK_LOG_TABLE} where run_id = ?`)

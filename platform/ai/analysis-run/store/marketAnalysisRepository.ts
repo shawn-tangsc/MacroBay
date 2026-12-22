@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { statSync } from 'node:fs'
 import type { DatabaseSync } from 'node:sqlite'
 
@@ -33,9 +33,13 @@ import { migrateAnalysisSchema } from './migration'
 import { createRequestRefusalStore } from './requestRefusalStore'
 import { createSignalLedgerWrites, type SignalLedgerEvidenceCodec } from './signalLedgerStore'
 import { conclusionPayloadOf, createRunLogRecorder, type AnalysisRunLogRow } from './runLog'
-import { currentConclusionIdOf, predictionsOfConclusion, readAnalysisSummaryById, readAnalysisSummaryByRun } from './conclusionStore'
+import {
+  currentConclusionIdOf,
+  predictionsOfConclusion as conclusionPredictionsOf,
+  readAnalysisSummaryById, readAnalysisSummaryByRun, recentConclusionEntries
+} from './conclusionStore'
 import { withWorkRecordTransaction as withWorkLogTransaction } from '@platform/agent-hall/store/workLogHelpers'
-import { WORK_LOG_ANALYSIS_SUMMARY_KEY, workLogPolicy } from '@platform/agent-hall/contracts/workLog'
+import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
 import { runUsageInputsOf } from '@platform/agent-hall/read/workLogRunTokens'
 import type { AnalysisFailedRunPage } from './failedRunRepository'
 import { failureEpisodeFor } from './failureEpisode'
@@ -49,7 +53,6 @@ import {
 export type { MarketAnalysisArchiveMetadata } from './records'
 
 const MARKET_ANALYSIS_SCHEMA_VERSION = 8
-const CURSOR_TTL_MS = 15 * 60 * 1000
 
 // 两个冻结失败原因码搬到 `analysisFreezeReasonCodes`（体积门禁：本文件已到 500 行上限）。
 import { signalTriggerRetryPolicy } from '../freeze/reasonCodes'
@@ -57,8 +60,7 @@ export { classifyFreezeFailure, classifyFreezeFailureDetailed, signalFreezeFailu
 
 export const marketAnalysisStoragePolicy = Object.freeze({
   owner: 'platform/ai/analysis-run/store',
-  schemaVersion: MARKET_ANALYSIS_SCHEMA_VERSION,
-  cursorTtlMs: CURSOR_TTL_MS
+  schemaVersion: MARKET_ANALYSIS_SCHEMA_VERSION
 })
 
 /** 存储层对外形状的默认束；能力/产品用自己的收窄契约实例化它，平台实现只认这把形状。 */
@@ -176,14 +178,12 @@ function createRepository<T extends AnalysisStoreTypes>(
   runUsagesOf?: (runId: string) => readonly import('@platform/agent-hall/read/workLogRunTokens').RunCallUsage[] | undefined
 ) {
   const { analysisIo, records, retry } = stores
-  const timelinePageItems = input.timelinePageItems
   // 六个写点共用的推导（谁 / 哪条链 / 第几行）。W1 在 `signalLedgerStore` 里用同一个实例。
   const workLogPoints = input.createWorkLogWritePoints({
     database: sqlite.database,
     workLog: stores.workLog,
     ...(input.newsJudgementOf === undefined ? {} : { newsJudgementOf: input.newsJudgementOf })
   })
-  const cursors = new Map<string, Readonly<{ eventGroupId?: string; occurredAt: string; id: string; expiresAt: number }>>()
   const runLog = createRunLogRecorder({ database: sqlite.database, workLogPoints, runUsageInputsOf: (runId) => runUsageInputsOf(sqlite.database, runId, runUsagesOf?.(runId)) })
   // `current_summary_id` 指针退役（S5 §9.5）：组的当前结论 = 这一组最新一条 succeeded 日志行的结论。
   const withCurrentConclusion = <TGroup extends Readonly<{ id: string }>>(group: TGroup): TGroup =>
@@ -301,7 +301,7 @@ function createRepository<T extends AnalysisStoreTypes>(
      * `timeline` 与 `recordGroupPointer` 是两条线的差别：市场线写时间轴并把摘要挂成组的当前结论；
      * 新闻线两样都不写（组上没有市场摘要，新闻解读只活在抽屉里）。预测行由调用方给，新闻线传空。
      */
-    commitSuccessfulAnalysis(value: Readonly<{ runId: string; summary: T['summary']; predictions: readonly T['prediction'][]; timeline?: T['timeline']; recordGroupPointer?: boolean; archive?: MarketAnalysisArchiveMetadata }>) {
+    commitSuccessfulAnalysis(value: Readonly<{ runId: string; summary: T['summary']; timeline?: T['timeline']; recordGroupPointer?: boolean; archive?: MarketAnalysisArchiveMetadata }>) {
       const database = sqlite.database
       database.exec('begin immediate')
       try {
@@ -316,11 +316,8 @@ function createRepository<T extends AnalysisStoreTypes>(
         const snapshot = fromSnapshot(snapshotRow)
         validateSummaryReferences(value.summary, snapshot)
         validateArchiveMetadata(value.archive)
-        // 结论正文与预测行都不再落旧表（S5 §9.5）：正文进工作记录 payload，预测由结论的
-        // scenarios + invalidation 派生。引用校验保留，坏输入依旧当场拒。
-        for (const predictionValue of value.predictions) {
-          if (predictionValue.summaryId !== value.summary.id || Date.parse(predictionValue.horizonEnd) <= Date.parse(predictionValue.horizonStart)) throw new Error('analysis-prediction-invalid')
-        }
+        // 结论正文落工作记录 payload（S5 §9.5）：旧摘要/预测/时间轴表都不再写；预测由结论的
+        // scenarios + invalidation 派生。时间轴引用仍照旧校验，坏输入当场拒。
         if (value.timeline) {
           if (value.timeline.eventGroupId !== run.eventGroupId || value.timeline.analysisRunId !== run.id || value.timeline.summaryRef !== value.summary.id) throw new Error('analysis-timeline-reference-invalid')
         }
@@ -333,40 +330,15 @@ function createRepository<T extends AnalysisStoreTypes>(
         throw error
       }
     },
-    listTimeline(input: Readonly<{ eventGroupId?: string; cursor?: string | null; limit?: number }>): MarketAnalysisTimelinePage<T['timeline']> {
-      const limit = Number.isSafeInteger(input.limit) ? Math.max(1, Math.min(timelinePageItems, input.limit!)) : timelinePageItems
-      let position: Readonly<{ occurredAt: string; id: string }> | undefined
-      if (input.cursor) {
-        const context = cursors.get(input.cursor)
-        if (!context || context.expiresAt < Date.now() || context.eventGroupId !== input.eventGroupId) throw new Error('analysis-invalid-cursor')
-        position = context
-        cursors.delete(input.cursor)
-      }
-      const filters = [
-        "status = 'succeeded'",
-        `json_extract(payload_json, '$.${WORK_LOG_ANALYSIS_SUMMARY_KEY}.id') is not null`,
-        input.eventGroupId ? 'event_group_id = ?' : '',
-        position ? '(occurred_at < ? or (occurred_at = ? and id < ?))' : ''
-      ].filter(Boolean)
-      const where = `where ${filters.join(' and ')}`
-      const parameters = [
-        ...(input.eventGroupId ? [input.eventGroupId] : []),
-        ...(position ? [position.occurredAt, position.occurredAt, position.id] : []),
-        limit + 1
-      ]
-      const rows = sqlite.database.prepare(`select id, event_group_id, run_id, occurred_at, title_key, payload_json from ${workLogPolicy.table} ${where} order by occurred_at desc, id desc limit ?`).all(...parameters) as Row[]
-      const items = rows.slice(0, limit).map((row) => timelineItemOf(row) as unknown as T['timeline'])
-      const hasMore = rows.length > limit
-      const nextCursor = hasMore ? randomUUID() : null
-      const last = items.at(-1)
-      if (nextCursor && last) cursors.set(nextCursor, { eventGroupId: input.eventGroupId, occurredAt: last.occurredAt, id: last.id, expiresAt: Date.now() + marketAnalysisStoragePolicy.cursorTtlMs })
-      return { items, nextCursor }
+    /** 最近若干条已发布结论（旧时间轴读口的替代，见 `recentConclusionEntries`）。 */
+    listConclusions(input: Readonly<{ limit?: number }> = {}) {
+      return recentConclusionEntries(sqlite.database, input) as unknown as readonly T['timeline'][]
     },
     getSummary(id: string) { return readAnalysisSummaryById(sqlite.database, id) as T['summary'] | undefined },
     getSummaryForRun(analysisRunId: string) { return readAnalysisSummaryByRun(sqlite.database, analysisRunId) as T['summary'] | undefined },
     /** 组里已写过的最大版本（S5 §9.5：取工作记录里的 `conclusion_version`）。 */
     latestSummaryVersion(eventGroupId: string) { const row = sqlite.database.prepare(`select max(conclusion_version) as version from ${workLogPolicy.table} where event_group_id=?`).get(eventGroupId) as Row | undefined; return Number(row?.version ?? 0) },
-    listPredictions(summaryId: string) { return predictionsOfConclusion(sqlite.database, summaryId) as unknown as readonly T['prediction'][] },
+    predictionsOfConclusion(summaryId: string) { return conclusionPredictionsOf(sqlite.database, summaryId) as unknown as readonly T['prediction'][] },
     // 触发账本的四个写入处搬到 `signalLedgerStore`：那句 SQL 与殿的 W1 必须在一起，
     // 而本文件贴着 500 行硬线（搬出后账本与日志仍是同一笔事务）。
     ...createSignalLedgerWrites<T['signalEvidence']>(sqlite.database, workLogPoints, input.signalEvidence, input.rewriteRefusedError),
@@ -460,26 +432,6 @@ function createRepository<T extends AnalysisStoreTypes>(
 
 
 
-/** 旧时间轴读口（S5 后）＝工作记录里带结论的成功行；字段与旧 `TimelineEntry` 同形。 */
-function timelineItemOf(row: Row): TimelineEntry {
-  const payload = JSON.parse(String(row.payload_json)) as Readonly<Record<string, unknown>>
-  const summary = payload[WORK_LOG_ANALYSIS_SUMMARY_KEY] as Readonly<Record<string, unknown>> | undefined
-  const conclusion = summary?.conclusion as Readonly<Record<string, unknown>> | undefined
-  return {
-    id: String(row.id),
-    schemaVersion: 1,
-    eventGroupId: String(row.event_group_id ?? ''),
-    analysisRunId: row.run_id === null || row.run_id === undefined ? null : String(row.run_id),
-    kind: 'analysis',
-    status: 'published',
-    occurredAt: String(row.occurred_at),
-    summaryRef: typeof summary?.id === 'string' ? summary.id : null,
-    safeTitle: String(row.title_key),
-    safeExcerpt: typeof conclusion?.summary === 'string' ? conclusion.summary : null,
-    direction: (conclusion?.direction as TimelineEntry['direction']) ?? null,
-    version: typeof summary?.version === 'number' ? summary.version : 0
-  }
-}
 function exists(sqlite: MarketAnalysisSqlite, table: string, id: string): boolean { return Boolean(sqlite.database.prepare(`select 1 from ${table} where id=?`).get(id)) }
 function json(value: unknown): string { return canonicalizeAnalysisJson(value) }
 

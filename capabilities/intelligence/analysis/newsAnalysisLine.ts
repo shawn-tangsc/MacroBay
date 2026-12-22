@@ -1,4 +1,4 @@
-import type { AnalysisRun, AnalysisSummary, EvidenceSnapshot, NewsInterpretationParagraphs, Prediction, TimelineEntry } from '@capabilities/briefing/browser'
+import type { AnalysisRun, AnalysisSummary, EvidenceSnapshot, NewsInterpretationParagraphs, TimelineEntry } from '@capabilities/briefing/browser'
 import type {
   NewsInterpretationBody, NewsInterpretationRecord
 } from '@capabilities/briefing/browser'
@@ -44,7 +44,6 @@ export type NewsAnalysisPersistDeps = Readonly<{
     commitSuccessfulAnalysis: (input: Readonly<{
       runId: string
       summary: AnalysisSummary
-      predictions: readonly Prediction[]
       timeline?: TimelineEntry
       recordGroupPointer?: boolean
     }>) => void
@@ -238,7 +237,7 @@ export function createNewsAnalysisLine(options: NewsAnalysisLineOptions): NewsAn
     // 市场面那三件仍不碰——预测、组当前结论指针、会话摘要（`recordGroupPointer: false`）。
     const timeline = platformBuildPublishedTimeline(run, summary, deps.idFactory, newsRecordPolicy,
       newsTitle === undefined || newsTitle.length === 0 ? '舆情解读' : newsTitle)
-    deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary, predictions: [], timeline, recordGroupPointer: false })
+    deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary, timeline, recordGroupPointer: false })
     // 素材行（用户 2026-12-13）：按字段存，深评取素材直接 select，不再从整段原文里解析。
     // 写失败只记一行诊断——素材是附加物，不许把一次成功的判读变成失败。
     let materialsWritten = false

@@ -166,7 +166,7 @@ export function registerAnalysisRunIpc(input: AnalysisRunIpcRegistration): void 
         : await sessions.requestInitialAnalysis(undefined, retryRunId, 'refresh', 'manual', { moduleId })
     } catch (error) {
       if (!String((error as Error)?.message ?? error).includes('analysis-not-eligible')) throw error
-      const newest = repository.listTimeline({ limit: 1 }).items[0]
+      const newest = repository.listConclusions({ limit: 1 })[0]
       if (!newest || !sessions.requestGroupCorrection) throw error
       // 按组重跑也要带上读者选的那一档：模块信号与定时盘口建的组没有条目，走的正是这一条。
       return moduleId === undefined

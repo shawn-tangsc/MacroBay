@@ -153,15 +153,13 @@ describe('intelligence 读工具：get_daily_pulse', () => {
 describe('intelligence 读工具：get_latest_conclusion', () => {
   function repository(): LatestConclusionReadDeps['repository'] {
     return {
-      listTimeline: () => ({
-        items: [
-          { occurredAt: '2026-12-10T13:00:00.000Z', summaryRef: 's-future', status: 'published', kind: 'analysis' },
-          {
-            occurredAt: '2026-12-10T10:00:00.000Z', summaryRef: 's-1', status: 'published', kind: 'analysis',
-            direction: 'bearish'
-          }
-        ]
-      }),
+      listConclusions: () => [
+        { occurredAt: '2026-12-10T13:00:00.000Z', summaryRef: 's-future', status: 'published', kind: 'analysis' },
+        {
+          occurredAt: '2026-12-10T10:00:00.000Z', summaryRef: 's-1', status: 'published', kind: 'analysis',
+          direction: 'bearish'
+        }
+      ],
       getSummary: (summaryId) => summaryId === 's-1' ? {
         id: 's-1',
         createdAt: '2026-12-10T10:00:00.000Z',
@@ -195,7 +193,7 @@ describe('intelligence 读工具：get_latest_conclusion', () => {
 
   it('没有已发布条目与摘要缺失分别给空态 caveat', async () => {
     const empty = await handleGetLatestConclusionWithDeps({ asOf: '2026-12-10T09:00:00.000Z' }, {
-      repository: { ...repository(), listTimeline: () => ({ items: [] }) }
+      repository: { ...repository(), listConclusions: () => [] }
     })
     expect(empty).toEqual({ state: 'empty', asOf: '2026-12-10T09:00:00.000Z', caveats: ['no-published-conclusion'] })
     const missing = await handleGetLatestConclusionWithDeps({ asOf: AS_OF }, {
