@@ -50,37 +50,6 @@ export const bazaarText = {
       importance: '重要性 {n}',
       discussing: '讨论 {n}'
     },
-    terminal: {
-      separator: '：',
-      qing: {
-        source: '原文来源',
-        topic: '话题',
-        discussing: '讨论数',
-        link: '原链接',
-        handover: '交原文包',
-        excerpt: '正文摘录',
-        body: '正文',
-        chars: '全文字数',
-        sourceHot: '币安广场热榜 · 排名 {rank}',
-        sourceLine: '{source} · {time}',
-        linkHot: '币安广场话题页 · 已取',
-        linkGot: '{host} · 已取',
-        bodyFailed: '没有正文（没抓到）',
-        bodyShort: '没有正文（太短）',
-        toMo: '→ 墨尾'
-      },
-      mo: {
-        kind: '事件类',
-        importance: '重要性',
-        draft: '草稿',
-        fact: '事实',
-        magnitude: '量级',
-        magnitudeValue: '{n}/10',
-        audience: '谁最关心',
-        handover: '交草稿',
-        toMonkey: '→ 申猴终审'
-      }
-    },
     hot: {
       title: '热点追踪',
       subtitle: '币安广场热榜 · 与舆情流水分开',
@@ -123,7 +92,6 @@ export const bazaarText = {
       excerptTitle: '正文摘录（库内原文前 {n} 字，全文 {m} 字）',
       excerptTitleNoFull: '正文摘录（库内原文前 {n} 字）',
       emptyBody: '库内暂无正文与解读。',
-      linkTitle: '原链接',
       whyTitle: '为什么值得分析',
       magnitudeLabel: '量级',
       magnitudeValue: '{n}/10',
@@ -228,37 +196,6 @@ export const bazaarText = {
       importance: 'Importance {n}',
       discussing: 'Discussions {n}'
     },
-    terminal: {
-      separator: ': ',
-      qing: {
-        source: 'Source',
-        topic: 'Topic',
-        discussing: 'Discussions',
-        link: 'Original link',
-        handover: 'Hand off source pack',
-        excerpt: 'Body excerpt',
-        body: 'Body',
-        chars: 'Full-text characters',
-        sourceHot: 'Binance Square hot board · rank {rank}',
-        sourceLine: '{source} · {time}',
-        linkHot: 'Binance Square topic page · fetched',
-        linkGot: '{host} · fetched',
-        bodyFailed: 'No body (could not be fetched)',
-        bodyShort: 'No body (too short)',
-        toMo: '→ Mowei'
-      },
-      mo: {
-        kind: 'Event kind',
-        importance: 'Importance',
-        draft: 'Draft',
-        fact: 'Facts',
-        magnitude: 'Magnitude',
-        magnitudeValue: '{n}/10',
-        audience: 'Who cares most',
-        handover: 'Hand off draft',
-        toMonkey: '→ Monkey final review'
-      }
-    },
     hot: {
       title: 'Hot topics',
       subtitle: 'Binance Square hot board · separate from Sentiment',
@@ -301,7 +238,6 @@ export const bazaarText = {
       excerptTitle: 'Body excerpt (first {n} chars of the stored original, {m} in total)',
       excerptTitleNoFull: 'Body excerpt (first {n} chars of the stored original)',
       emptyBody: 'No body or interpretation stored for this item.',
-      linkTitle: 'Original link',
       whyTitle: 'Why it was analysed',
       magnitudeLabel: 'Magnitude',
       magnitudeValue: '{n}/10',

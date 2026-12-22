@@ -8,6 +8,7 @@ import { BazaarPage, BazaarScreen } from './BazaarScreen'
 import { BazaarSurface } from './BazaarSurface'
 import { BazaarTopBar } from './BazaarTopBar'
 import { DeputyBadge } from './DeputyBadge'
+import { NewsDetail } from './NewsDetail'
 import { applyBazaarTraitPose, bazaarEyePose, bazaarTraitPose } from './bazaarTraitMotion'
 import { resolveBazaarKeyText } from './bazaarTextRuntime'
 import { makeBazaarTime } from './bazaarTime'
@@ -106,7 +107,11 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(detail).toContain('解读 · 事实')
     expect(detail).toContain('解读 · 市场影响')
     expect(detail).toContain('正文摘录（库内原文前 420 字，全文 4948 字）')
-    expect(detail).toContain('原链接')
+    const titleLink = el.querySelector('.detail-body h3 a')
+    expect(titleLink?.getAttribute('href')).toBe(bazaarStaticSnapshot.news.find((item) => item.analyzed)!.url)
+    expect(titleLink?.getAttribute('target')).toBe('_blank')
+    expect(titleLink?.getAttribute('rel')).toBe('noreferrer')
+    expect(detail).not.toContain('原链接')
     expect(detail).toContain('为什么值得分析')
     const evidence = el.querySelector('.analysis-card--evidence')
     expect(evidence?.textContent).toContain('为什么值得分析')
@@ -142,12 +147,8 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     act(() => { vi.advanceTimersByTime(3400) })
     expect(el.querySelector('.slip.front .st')?.textContent).toBe(bazaarStaticSnapshot.hotTopics[0]!.tag)
     expect(el.querySelector('.monkey-status')?.textContent).toContain('申猴盯热点')
-    // 青尾 0ms 先出、墨尾 900ms 后才出字。
-    act(() => { vi.advanceTimersByTime(45) })
-    expect(el.querySelector('.dep.qing .term .ln')?.textContent ?? '').not.toBe('')
-    expect(el.querySelectorAll('.dep.mo .term .ln')).toHaveLength(0)
-    act(() => { vi.advanceTimersByTime(900) })
-    expect(el.querySelectorAll('.dep.mo .term .ln').length).toBeGreaterThan(0)
+    // 副手卡不再有终端文字区，也没有打字机定时器。
+    expect(el.querySelectorAll('.dep .term')).toHaveLength(0)
   })
 
   it('无 idle 分支：开页即忙碌，源码与文案表里没有空闲键', () => {
@@ -224,7 +225,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(raf).not.toHaveBeenCalled()
     const frontTitle = el.querySelector('.slip.front .st')?.textContent
     expect(frontTitle).toBe(bazaarStaticSnapshot.news[0]!.title)
-    expect([...el.querySelectorAll('.dep .term .ln')].length).toBeGreaterThan(0)
+    expect(el.querySelector('.dep .term')).toBeNull()
     act(() => { vi.advanceTimersByTime(7000) })
     expect(el.querySelector('.slip.front .st')?.textContent).toBe(frontTitle)
     act(() => { root?.unmount() })
@@ -281,7 +282,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     }
   })
 
-  it('轮播推进只重置终端打字，不重挂头像/状态点/扫描条与 trait 动画循环', () => {
+  it('轮播推进不重挂头像/状态点/扫描条与 trait 动画循环', () => {
     const raf = vi.fn((_cb: FrameRequestCallback) => 1)
     const caf = vi.fn()
     vi.stubGlobal('requestAnimationFrame', raf)
@@ -313,8 +314,29 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     // trait 动画的 rAF 循环没有被取消或重新启动。
     expect(raf.mock.calls.length).toBe(rafCallsBefore)
     expect(caf.mock.calls.length).toBe(cafCallsBefore)
-    // 打字机确实随新条目重置（墨尾 900ms 延迟前还没有行）。
-    expect(el.querySelectorAll('.dep.mo .term .ln')).toHaveLength(0)
+    // 卡片内不再有终端文字区。
+    expect(el.querySelectorAll('.dep .term')).toHaveLength(0)
+  })
+
+  it('新闻详情标题绑定原文链接；无 url 时标题是普通文字不可点', () => {
+    const target = bazaarStaticSnapshot.news.find((item) => item.analyzed)!
+    const withUrl = renderElement(createElement(NewsDetail, {
+      item: target, resolveText: resolveZh, time: timeUtc
+    }))
+    const anchor = withUrl.querySelector('h3 a')
+    expect(anchor?.textContent).toBe(target.title)
+    expect(anchor?.getAttribute('href')).toBe(target.url)
+    expect(anchor?.getAttribute('target')).toBe('_blank')
+    expect(anchor?.getAttribute('rel')).toBe('noreferrer')
+    expect(withUrl.textContent).not.toContain('原链接')
+    act(() => { root?.unmount() })
+    root = null
+    const noUrl = renderElement(createElement(NewsDetail, {
+      item: { ...target, url: null }, resolveText: resolveZh, time: timeUtc
+    }))
+    expect(noUrl.querySelector('h3')?.textContent).toBe(target.title)
+    expect(noUrl.querySelector('h3 a')).toBeNull()
+    expect(noUrl.textContent).not.toContain('原链接')
   })
 
   it('角色特征动画：申猴尾巴/双耳摆动与视线眨眼按相位变化，减少动效回静止', () => {

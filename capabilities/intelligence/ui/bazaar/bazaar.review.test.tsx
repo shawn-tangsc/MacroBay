@@ -141,22 +141,19 @@ describe('申猴 · 情报黑市复核修改', () => {
     expect(status).not.toContain('##')
   })
 
-  it('忙态连推 6×3400ms：热点 4 行 mo 切到未判读新闻 1 行不越界崩溃（终端进度按条目重置）', () => {
+  it('忙态连推 6×3400ms：热点切到未判读新闻不崩溃，卡片无终端区', () => {
     const el = renderElement(pageElement())
     for (let step = 0; step < 5; step += 1) {
       act(() => { vi.advanceTimersByTime(3400) })
     }
     expect(el.querySelector('.slip.front')?.classList.contains('hot')).toBe(true)
     act(() => { vi.advanceTimersByTime(2300) })
-    expect(el.querySelectorAll('.dep.mo .term .ln')).toHaveLength(4)
+    expect(el.querySelectorAll('.dep .term')).toHaveLength(0)
     act(() => { vi.advanceTimersByTime(1100) })
     const sortedNews = [...bazaarStaticSnapshot.news].sort((left, right) =>
       left.publishedAt < right.publishedAt ? 1 : left.publishedAt > right.publishedAt ? -1 : 0)
     expect(el.querySelector('.slip.front .st')?.textContent).toBe(sortedNews[3]?.title)
-    act(() => { vi.advanceTimersByTime(1000) })
-    const moLines = el.querySelectorAll('.dep.mo .term .ln')
-    expect(moLines).toHaveLength(1)
-    expect(moLines[0]?.textContent).toContain('→ 申猴终审')
+    expect(el.querySelectorAll('.dep .term')).toHaveLength(0)
   })
 
   it('情报条离场过渡复用旧 front 节点/key（同一 DOM 节点从 front 换成 out），650ms 后移除', () => {
@@ -197,42 +194,20 @@ describe('申猴 · 情报黑市复核修改', () => {
     expect(newFront?.textContent).toContain(single.news[0]!.title)
   })
 
-  it('打字机：首拍前不画 label/caret；墨尾 900ms 延迟前为空；45ms 每拍前进 3 字；完成一行下一次拍才画下一行', () => {
-    const lines = [
-      { label: 'L', value: 'abcdef' },
-      { label: 'M', value: 'ghij' }
-    ]
-    const resolveText = (key: string): string => (key.endsWith('separator') ? '：' : key)
+  it('副手卡上下叠放：无终端节点、无打字机定时器，保留头像/名字/岗位码/标题/扫描条', () => {
     const el = renderElement(createElement(DeputyTerminal, {
-      who: 'mo', name: '墨尾', role: '', status: '', title: '',
-      lines, animate: true, reducedMotion: true, slot: 1, delayMs: 900, resolveText
+      who: 'mo', name: '墨尾', role: '提炼 · zodiac-monkey-digest', status: '正在提炼', title: '当前标题',
+      animate: false, reducedMotion: true, slot: 1
     }))
-    const term = el.querySelector('.term')!
-    expect(term.querySelectorAll('.ln')).toHaveLength(0)
-    expect(term.querySelector('.caret')).toBeNull()
-
-    act(() => { vi.advanceTimersByTime(899) })
-    expect(term.querySelectorAll('.ln')).toHaveLength(0)
-
-    act(() => { vi.advanceTimersByTime(1) })
-    expect(term.querySelectorAll('.ln')).toHaveLength(1)
-    expect(term.textContent).toBe('L：abc')
-    expect(term.querySelector('.caret')).not.toBeNull()
-
-    act(() => { vi.advanceTimersByTime(44) })
-    expect(term.textContent).toBe('L：abc')
-    act(() => { vi.advanceTimersByTime(1) })
-    expect(term.querySelectorAll('.ln')).toHaveLength(1)
-    expect(term.textContent).toBe('L：abcdef')
-    expect(term.querySelector('.caret')).toBeNull()
-
-    act(() => { vi.advanceTimersByTime(45) })
-    expect(term.querySelectorAll('.ln')).toHaveLength(2)
-    expect(term.textContent).toBe('L：abcdefM：ghi')
-    expect(term.querySelector('.caret')).not.toBeNull()
-    act(() => { vi.advanceTimersByTime(45) })
-    expect(term.textContent).toBe('L：abcdefM：ghij')
-    expect(term.querySelector('.caret')).toBeNull()
+    expect(el.querySelectorAll('.dep')).toHaveLength(1)
+    expect(el.querySelector('.term')).toBeNull()
+    expect(el.querySelector('.caret')).toBeNull()
+    expect(el.querySelector('.badge')).not.toBeNull()
+    expect(el.querySelector('.who .n')?.textContent).toContain('墨尾')
+    expect(el.querySelector('.who .r')?.textContent).toBe('提炼 · zodiac-monkey-digest')
+    expect(el.querySelector('.dep-title')?.textContent).toBe('当前标题')
+    expect(el.querySelector('.meter > i')).not.toBeNull()
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('热点解读为空串时回退最新巡榜（不是只认 null）', () => {

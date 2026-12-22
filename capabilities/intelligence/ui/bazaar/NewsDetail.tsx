@@ -204,7 +204,13 @@ export function NewsDetail({ item, resolveText: t, time }: NewsDetailProps): Rea
   return (
     <>
       <div className="kicker">{t(bazaarKey('news.kicker'))}</div>
-      <h3>{item.title}</h3>
+      {item.url ? (
+        <h3>
+          <a className="title-link" href={item.url} target="_blank" rel="noreferrer">{item.title}</a>
+        </h3>
+      ) : (
+        <h3>{item.title}</h3>
+      )}
       <div className="detail-chips">
         {source === '' ? null : <span className="chip">{source}</span>}
         {sourceLine === '' ? null : <span className="chip">{t(bazaarKey('news.published'), { time: sourceLine })}</span>}
@@ -231,11 +237,6 @@ export function NewsDetail({ item, resolveText: t, time }: NewsDetailProps): Rea
       ) : null}
       {(item.reason ?? '') === '' && fact === '' && bodyExcerpt === '' ? (
         <div className="section"><p className="muted">{t(bazaarKey('news.emptyBody'))}</p></div>
-      ) : null}
-      {item.url ? (
-        <Section title={t(bazaarKey('news.linkTitle'))}>
-          <p><a href={item.url} target="_blank" rel="noreferrer">{item.url}</a></p>
-        </Section>
       ) : null}
       {cards.length > 0 ? (
         <div className="analysis-cards">

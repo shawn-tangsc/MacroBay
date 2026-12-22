@@ -1,4 +1,4 @@
-import { useMemo, type ReactElement } from 'react'
+import type { ReactElement } from 'react'
 
 import {
   bazaarKey,
@@ -8,7 +8,6 @@ import {
   type BazaarDeckItem,
   type BazaarResolveText
 } from './bazaarModel'
-import { bazaarMoLines, bazaarQingLines, type BazaarTerminalLine } from './bazaarTerminal'
 import { DeputyTerminal } from './DeputyTerminal'
 import { StageCanvas } from './StageCanvas'
 import type { BazaarTime } from './bazaarTime'
@@ -25,8 +24,6 @@ export type StagePanelProps = Readonly<{
   resolveText: BazaarResolveText
   time: BazaarTime
 }>
-
-const EMPTY_LINES: readonly BazaarTerminalLine[] = Object.freeze([])
 
 function SlipContent(props: Readonly<{
   item: BazaarDeckItem
@@ -117,14 +114,6 @@ export function StagePanel(props: StagePanelProps): ReactElement {
   const length = deckItems.length
   const current = length === 0 ? undefined : deckItems[deckIndex % length]
   const title = current === undefined ? '' : current.kind === 'hot' ? current.item.tag : current.item.title
-  const qingLines = useMemo(
-    () => (current !== undefined ? bazaarQingLines(current, t, time) : EMPTY_LINES),
-    [current, t, time]
-  )
-  const moLines = useMemo(
-    () => (current !== undefined ? bazaarMoLines(current, t) : EMPTY_LINES),
-    [current, t]
-  )
   const animating = !reducedMotion && active
   const status = current === undefined
     ? ''
@@ -167,12 +156,9 @@ export function StagePanel(props: StagePanelProps): ReactElement {
           role={t(bazaarKey('stage.roleQing'))}
           status={qingStatus}
           title={title}
-          lines={qingLines}
           animate={animating}
           reducedMotion={reducedMotion}
           slot={0}
-          delayMs={0}
-          resolveText={t}
         />
         <DeputyTerminal
           who="mo"
@@ -180,12 +166,9 @@ export function StagePanel(props: StagePanelProps): ReactElement {
           role={t(bazaarKey('stage.roleMo'))}
           status={moStatus}
           title={title}
-          lines={moLines}
           animate={animating}
           reducedMotion={reducedMotion}
           slot={1}
-          delayMs={900}
-          resolveText={t}
         />
       </div>
     </aside>
