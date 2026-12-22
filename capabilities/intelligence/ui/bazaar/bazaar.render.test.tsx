@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { bazaarFixtureSnapshot } from './bazaarFixtureData'
 import { createBazaarFixtureClients } from './bazaar.fixtures'
+import { resolveStateViewText } from '@platform/ui/components/state'
 import { BazaarPage, BazaarScreen } from './BazaarScreen'
 import { BazaarSurface } from './BazaarSurface'
 import { BazaarTopBar } from './BazaarTopBar'
@@ -471,6 +472,51 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
     expect(missing.querySelector('.detail-empty')?.textContent).toBe('这条新闻已经不在了')
   })
 
+  it('列表 unavailableReason 三种原因分别处理：version-newer 无重试，corrupt/unavailable 可重试', async () => {
+    const unavailable = await renderPage({ listState: 'unavailable', unavailableReason: 'unavailable' })
+    const unreadableText = resolveStateViewText('zh-CN', 'ui.state.error.reason.unreadable')
+    expect(unavailable.querySelector('.news-list')?.textContent).toContain(unreadableText)
+    expect([...unavailable.querySelectorAll('.news-list button')].map((node) => node.textContent)).toContain('重试')
+    act(() => { root?.unmount() })
+    root = null
+
+    const corrupt = await renderPage({ listState: 'unavailable', unavailableReason: 'corrupt-quarantined' })
+    expect(corrupt.querySelector('.news-list')?.textContent).toContain(unreadableText)
+    expect([...corrupt.querySelectorAll('.news-list button')].map((node) => node.textContent)).toContain('重试')
+    act(() => { root?.unmount() })
+    root = null
+
+    const newer = await renderPage({ listState: 'unavailable', unavailableReason: 'version-newer' })
+    expect(newer.querySelector('.news-list')?.textContent).toContain(resolveStateViewText('zh-CN', 'ui.state.error.reason.needs-restart'))
+    const newerButtons = [...newer.querySelectorAll('.news-list button')].map((node) => node.textContent)
+    expect(newerButtons).toContain('重启应用')
+    expect(newerButtons).not.toContain('重试')
+  })
+
+  it('内部英文异常句与裸 SQLite 码不原样上中文界面，回落到平台 unreadable 句', async () => {
+    const fixture = createBazaarFixtureClients()
+    for (const message of ['Product IPC bridge is unavailable.', 'News sentiment request failed.', 'SQLITE_BUSY: database is locked']) {
+      const el = await renderElement(createElement(BazaarPage, {
+        client: { ...fixture.client, query: async () => { throw new Error(message) } },
+        boardClient: fixture.boardClient,
+        resolveText: resolveZh, time: timeUtc
+      }))
+      const text = el.querySelector('.news-list')?.textContent ?? ''
+      expect(text).toContain(resolveStateViewText('zh-CN', 'ui.state.error.reason.unreadable'))
+      expect(text).not.toContain(message)
+      act(() => { root?.unmount() })
+      root = null
+    }
+    const fixtureHot = createBazaarFixtureClients()
+    const hot = await renderElement(createElement(BazaarPage, {
+      client: fixtureHot.client,
+      boardClient: { getBoard: async () => { throw new Error('Square hot topics board response is malformed.') } },
+      resolveText: resolveZh, time: timeUtc
+    }))
+    expect(hot.querySelector('.hot-grid')?.textContent).not.toContain('Square hot topics board response is malformed.')
+    expect(hot.querySelector('.hot-grid')?.textContent).toContain(resolveStateViewText('zh-CN', 'ui.state.error.reason.unreadable'))
+  })
+
   it('读失败把脱敏后的实际原因传进 {reason}（列表/热点/详情/分析/巡榜）', async () => {
     const fixture = createBazaarFixtureClients()
     const listFailed = await renderElement(createElement(BazaarPage, {
@@ -592,7 +638,8 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
     const el = await renderElement(createElement(NewsFlowPanel, {
       items, state: 'available', newestAt: items[0]!.publishedAt, window: 'all',
       onWindowChange: () => undefined, selectedId: null, onSelect: () => undefined,
-      onRetry: () => undefined, failureReason: null, resolveText: resolveZh, time: shanghai
+      onRetry: () => undefined, failureReason: null, failureNeedsRestart: false,
+      resolveText: resolveZh, time: shanghai
     }))
     expect([...el.querySelectorAll('.daysep')].map((node) => node.textContent))
       .toEqual(['12 月 23 日', '12 月 22 日'])

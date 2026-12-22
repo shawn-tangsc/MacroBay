@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactElement } from 'react'
 
 import { usePageActive } from '@platform/ui/shell/PageActivationContext'
+import { resolveStateViewText } from '@platform/ui/components/state'
 
 import {
   buildBazaarDeckItems,
@@ -123,10 +124,14 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
   const hasSelectable = (live.news.state === 'available' && live.news.items.length > 0)
     || (live.hot.state === 'available' && live.hot.items.length > 0)
   const nothingReadable = live.news.state === 'unavailable' || live.hot.state === 'unavailable'
-  const listFailureReason = bazaarFailureReason({ reason: live.news.reason, message: live.news.message })
-  const hotFailureReason = bazaarFailureReason({ message: live.hot.message })
-  const patrolFailureReason = bazaarFailureReason({ message: live.patrol.message })
-  const detailFailureReason = bazaarFailureReason({ message: live.detail.message })
+  const failureTexts = {
+    unreadable: resolveStateViewText(time.language, 'ui.state.error.reason.unreadable'),
+    needsRestart: resolveStateViewText(time.language, 'ui.state.error.reason.needs-restart')
+  }
+  const listFailure = bazaarFailureReason({ reason: live.news.reason, message: live.news.message }, failureTexts)
+  const hotFailure = bazaarFailureReason({ message: live.hot.message }, failureTexts)
+  const patrolFailure = bazaarFailureReason({ message: live.patrol.message }, failureTexts)
+  const detailFailure = bazaarFailureReason({ message: live.detail.message }, failureTexts)
 
   const main = (
     <div className="main">
@@ -147,7 +152,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
           state={live.hot.state}
           capturedAt={live.hot.capturedAt}
           expired={live.hot.expired}
-          failureReason={hotFailureReason}
+          failureReason={hotFailure.reason}
           onRetry={live.retryHot}
           selectedRank={selection.kind === 'hot' ? selection.rank : null}
           onSelect={(rank) => setSelection({ kind: 'hot', rank })}
@@ -163,7 +168,8 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
           selectedId={selection.kind === 'news' ? selection.id : null}
           onSelect={(id) => setSelection({ kind: 'news', id })}
           onRetry={live.retryNews}
-          failureReason={listFailureReason}
+          failureReason={listFailure.reason}
+          failureNeedsRestart={listFailure.needsRestart}
           resolveText={resolveText}
           time={time}
         />
@@ -179,8 +185,8 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
         nothingReadable={nothingReadable}
         onRetryPatrol={live.retryPatrol}
         onRetryNewsDetail={live.retryDetail}
-        patrolFailureReason={patrolFailureReason}
-        detailFailureReason={detailFailureReason}
+        patrolFailureReason={patrolFailure.reason}
+        detailFailureReason={detailFailure.reason}
         resolveText={resolveText}
         time={time}
       />

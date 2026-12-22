@@ -25,6 +25,7 @@ export type NewsFlowPanelProps = Readonly<{
   onSelect: (id: string) => void
   onRetry: () => void
   failureReason: string | null
+  failureNeedsRestart: boolean
   resolveText: BazaarResolveText
   time: BazaarTime
 }>
@@ -47,7 +48,10 @@ function groupByDay(items: readonly BazaarNewsItem[], time: BazaarTime, resolveT
 
 /** 中列下半：舆情流水（窗口五档服务侧筛选 + 按读者时区日键分组的新闻行）。 */
 export function NewsFlowPanel(props: NewsFlowPanelProps): ReactElement {
-  const { items, state, newestAt, window, onWindowChange, selectedId, onSelect, onRetry, failureReason, resolveText: t, time } = props
+  const {
+    items, state, newestAt, window, onWindowChange, selectedId, onSelect, onRetry,
+    failureReason, failureNeedsRestart, resolveText: t, time
+  } = props
   const reason = failureReason ?? resolveStateViewText(time.language, 'ui.state.error.reason.unreadable')
   const metaText = state === 'available' && newestAt !== null
     ? t(bazaarKey('news.meta'), {
@@ -89,6 +93,7 @@ export function NewsFlowPanel(props: NewsFlowPanelProps): ReactElement {
             reasonParams={{ reason }}
             resolveText={t}
             onRetry={onRetry}
+            needsRestart={failureNeedsRestart}
           />
         ) : null}
         {state === 'empty' ? (

@@ -117,6 +117,7 @@ export type BazaarFixtureOptions = Readonly<{
   snapshot?: BazaarStaticSnapshot
   /** 模拟读口：'ok' 正常；'unavailable' 列表/详情/热点读失败；'not-captured' 热点未抓取。 */
   listState?: 'ok' | 'unavailable'
+  unavailableReason?: 'unavailable' | 'version-newer' | 'corrupt-quarantined'
   windowEmpty?: boolean
   hotState?: 'ok' | 'unavailable' | 'not-captured'
   detailMissing?: boolean
@@ -140,7 +141,7 @@ export function createBazaarFixtureClients(options: BazaarFixtureOptions = {}) {
           window: input.window,
           items: [],
           caveats: [],
-          unavailableReason: 'unavailable' as const
+          unavailableReason: (options.unavailableReason ?? 'unavailable') as 'unavailable' | 'version-newer' | 'corrupt-quarantined'
         }
       }
       if (options.windowEmpty === true) {

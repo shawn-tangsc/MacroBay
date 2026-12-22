@@ -256,8 +256,8 @@
 .mi-bazaar .news-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 
 .mi-bazaar .hot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:9px 12px 11px;overflow:auto}
-.mi-bazaar .hot-state{grid-column:1/-1;min-height:506px;display:flex;align-items:center;justify-content:center}
-.mi-bazaar .hot-grid > .loading-state.hot-state{min-height:506px}
+.mi-bazaar .hot-state{grid-column:1/-1;min-height:486px;display:flex;align-items:center;justify-content:center}
+.mi-bazaar .hot-grid > .loading-state.hot-state{min-height:486px}
 .mi-bazaar .detail-state{height:100%;display:flex;align-items:center;justify-content:center;padding:16px}
 .mi-bazaar .hot-card{text-align:left;padding:8px 10px;border-radius:11px;cursor:pointer;background:var(--bz-c24);border:1px solid var(--bz-c17);
   transition:border-color .15s,transform .15s,box-shadow .15s}
@@ -414,27 +414,27 @@
 }
 /* 热点状态槽按 10 条榜常态高度预留，避免加载落定上下跳（不新增骨架卡）。 */
 @container (min-width:1241px) and (max-width:1360px) and (max-height:940px){
-  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:523px}
+  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:503px}
 }
 @container (max-width:1240px) and (min-height:941px){
-  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:488px}
+  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:468px}
 }
 @container (max-width:1036px) and (min-height:941px){
-  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:523px}
+  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:503px}
 }
 @container (max-width:1240px) and (max-height:940px){
-  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:436px}
+  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:416px}
 }
 @container (max-width:900px) and (max-height:940px){
-  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:483px}
+  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:463px}
 }
 @container (max-width:640px){
-  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:265px}
+  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:245px}
   .mi-bazaar .detail-state{min-height:260px}
   .mi-bazaar .detail > .loading-state{min-height:260px}
 }
 @container (max-width:420px){
-  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:241px}
+  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:221px}
 }
 
 

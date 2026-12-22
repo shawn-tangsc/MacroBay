@@ -221,7 +221,7 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     }
   })
 
-  it('原稿 v1 断点：≤1240 两列 470px + 详情落底 620px；≤940 高 scene 39cqh；1080 内容区约 1036 仍两列', () => {
+  it('原稿 v1 断点：≤1240 两列 470px + 详情落底 620px；≤1240 且 ≤940 高 560/620 短宿主；1080 内容区约 1036 仍两列', () => {
     const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
     const twoCol = cssBlock(css, '@container (max-width:1240px)')
     expect(twoCol).toContain('grid-template-columns:470px minmax(0,1fr)')

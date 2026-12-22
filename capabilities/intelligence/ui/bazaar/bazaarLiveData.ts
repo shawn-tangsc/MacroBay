@@ -164,21 +164,53 @@ export function mapBazaarNewsDetail(
   }
 }
 
-/** 把读口/异常的 message 脱敏成读者可读原因；内部码或无 message 返回 null，由调用方给兜底句。 */
-export function bazaarFailureReason(input: Readonly<{
-  reason?: string | null
-  message?: string | null
-}>): string | null {
-  const raw = input.message?.trim() ?? ''
+export type BazaarFailure = Readonly<{
+  reason: string
+  /** 存储版本比当前应用新：重试无用，走 needs-restart。 */
+  needsRestart: boolean
+}>
+
+export type BazaarFailureText = Readonly<{
+  unreadable: string
+  needsRestart: string
+}>
+
+function sanitizeFailureMessage(message: string | null | undefined): string | null {
+  const raw = message?.trim() ?? ''
   if (raw === '') return null
   const stripped = raw.replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/u, '').trim()
   if (stripped === '') return null
   if (stripped.includes('news-sentiment-storage-')
-    || stripped.includes('Square hot topics board is unavailable')
-    || stripped.includes('News sentiment is unavailable')) {
+    || stripped.startsWith('news-sentiment-')
+    || stripped.includes('Product IPC bridge is unavailable')
+    || stripped.includes('News sentiment request failed')
+    || stripped.includes('News sentiment is unavailable')
+    || stripped.includes('Square hot topics board')
+    || /\bSQLITE_[A-Z0-9_]+\b/u.test(stripped)) {
     return null
   }
   return stripped.length > 160 ? `${stripped.slice(0, 157)}…` : stripped
+}
+
+/**
+ * 读失败 → 读者可读原因与动作。
+ * - 三种 `unavailableReason` 分开：version-newer 走 needs-restart（重试无用），
+ *   corrupt-quarantined / unavailable 走可重试的 unreadable；
+ * - 异常 message 先脱敏（剥 IPC 包装、内部串与裸 SQLite 码回落到平台 unreadable 句），
+ *   保留外部可读原因（如 database locked）并截到 160 字。
+ */
+export function bazaarFailureReason(
+  input: Readonly<{ reason?: string | null; message?: string | null }>,
+  texts: BazaarFailureText
+): BazaarFailure {
+  if (input.reason === 'version-newer') {
+    return { reason: texts.needsRestart, needsRestart: true }
+  }
+  if (input.reason === 'corrupt-quarantined' || input.reason === 'unavailable') {
+    return { reason: texts.unreadable, needsRestart: false }
+  }
+  const sanitized = sanitizeFailureMessage(input.message)
+  return { reason: sanitized ?? texts.unreadable, needsRestart: false }
 }
 
 export function mapBazaarHotBoard(view: SquareHotTopicsBoardView): BazaarLiveHot {

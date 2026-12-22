@@ -104,7 +104,7 @@ afterEach(() => {
 })
 
 describe('申猴 · 情报黑市复核修改', () => {
-  it('隐藏页签（usePageActive=false）时粒子网/打字机/轮播全停；切回活动页签恢复', async () => {
+  it('隐藏页签（usePageActive=false）时粒子网/轮播全停；切回活动页签恢复', async () => {
     const raf = vi.fn((_cb: FrameRequestCallback) => 1)
     const caf = vi.fn()
     vi.stubGlobal('requestAnimationFrame', raf)

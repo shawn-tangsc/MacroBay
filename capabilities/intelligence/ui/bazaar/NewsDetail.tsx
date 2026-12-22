@@ -255,8 +255,13 @@ export function NewsDetail({ item, resolveText: t, time, onRetryAnalysis }: News
           <BazaarErrorState
             reasonKey={bazaarKey('state.analysisUnavailable')}
             reasonParams={{
-              reason: bazaarFailureReason({ message: item.analysisFailureReason })
-                ?? resolveStateViewText(time.language, 'ui.state.error.reason.unreadable')
+              reason: bazaarFailureReason(
+                { message: item.analysisFailureReason },
+                {
+                  unreadable: resolveStateViewText(time.language, 'ui.state.error.reason.unreadable'),
+                  needsRestart: resolveStateViewText(time.language, 'ui.state.error.reason.needs-restart')
+                }
+              ).reason
             }}
             resolveText={t}
             onRetry={() => { onRetryAnalysis?.() }}
