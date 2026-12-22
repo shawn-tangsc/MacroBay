@@ -102,6 +102,48 @@ describe('detectEgressIp', () => {
     expect(calls.map((call) => call.url)).toEqual(EGRESS_IP_ENDPOINTS.map((endpoint) => endpoint.url))
   })
 
+  it('accepts public IPv4 and IPv6 addresses', async () => {
+    const cases: ReadonlyArray<readonly [string, 'ipv4' | 'ipv6']> = [
+      ['8.8.8.8', 'ipv4'],
+      ['172.15.0.1', 'ipv4'],
+      ['172.32.0.1', 'ipv4'],
+      ['2606:4700:4700::1111', 'ipv6'],
+      ['2001:db8::1', 'ipv6']
+    ]
+    for (const [ip, family] of cases) {
+      const { fetch } = createFetch([jsonResponse({ ip })])
+      const result = await detectEgressIp({ fetch, now: () => 't' })
+      expect(result, ip).toEqual({ state: 'available', ip, family, checkedAt: 't' })
+    }
+  })
+
+  it('rejects private, loopback, link-local and unspecified addresses as invalid-response', async () => {
+    const rejected = [
+      '192.168.1.10',
+      '10.0.0.1',
+      '127.0.0.1',
+      '172.16.0.1',
+      '172.31.255.255',
+      '169.254.1.1',
+      '0.0.0.0',
+      '::1',
+      'fe80::1',
+      'fc00::1',
+      'fd12:3456::1',
+      '::',
+      '::ffff:192.168.1.1'
+    ]
+    for (const ip of rejected) {
+      const { fetch, calls } = createFetch([
+        () => jsonResponse({ ip }),
+        () => jsonResponse({ ip })
+      ])
+      const result = await detectEgressIp({ fetch, now: () => 't' })
+      expect(result, ip).toEqual({ state: 'unavailable', reason: 'invalid-response', checkedAt: 't' })
+      expect(calls, ip).toHaveLength(2)
+    }
+  })
+
   it('stops after a valid primary result without calling the fallback', async () => {
     const { fetch, calls } = createFetch([jsonResponse({ ip: IPV4 })])
     await detectEgressIp({ fetch })

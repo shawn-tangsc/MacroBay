@@ -1,4 +1,4 @@
-import { isIP } from 'node:net'
+import { BlockList, isIP } from 'node:net'
 
 import type { ResolvedProxyEndpoint, ResolvedProxyRoute } from './proxySelfTest'
 
@@ -14,6 +14,24 @@ export const EGRESS_IP_TIMEOUT_MS = 3_000
 
 const MAX_RESPONSE_BYTES = 4096
 const ACCEPT_HEADER = 'application/json'
+
+/**
+ * 出口 IP 不能是内网/回环/链路本地/未指定地址（交易所白名单看不到这些地址）：
+ * 回显服务可能因网络中间层或错误配置返回这类地址，平台侧自己拒绝，不把判断只交给回显服务。
+ * 规则与界面层二次过滤同源；IPv4 映射地址由 BlockList 按内嵌 IPv4 判定。
+ */
+const NON_PUBLIC_ADDRESSES = new BlockList()
+// IPv4：未指定 0/8、私网 10/8 / 172.16/12 / 192.168/16、回环 127/8、链路本地 169.254/16。
+NON_PUBLIC_ADDRESSES.addSubnet('0.0.0.0', 8, 'ipv4')
+NON_PUBLIC_ADDRESSES.addSubnet('10.0.0.0', 8, 'ipv4')
+NON_PUBLIC_ADDRESSES.addSubnet('172.16.0.0', 12, 'ipv4')
+NON_PUBLIC_ADDRESSES.addSubnet('192.168.0.0', 16, 'ipv4')
+NON_PUBLIC_ADDRESSES.addSubnet('127.0.0.0', 8, 'ipv4')
+NON_PUBLIC_ADDRESSES.addSubnet('169.254.0.0', 16, 'ipv4')
+// IPv6：未指定 / 回环 / IPv4 兼容 ::/96、链路本地 fe80::/10、唯一本地 fc00::/7。
+NON_PUBLIC_ADDRESSES.addSubnet('::', 96, 'ipv6')
+NON_PUBLIC_ADDRESSES.addSubnet('fe80::', 10, 'ipv6')
+NON_PUBLIC_ADDRESSES.addSubnet('fc00::', 7, 'ipv6')
 
 export type EgressIpFailureCode =
   | 'proxy-error'
@@ -150,9 +168,9 @@ function parseEchoPayload(text: string): AttemptOutcome {
   const ip = (parsed as { ip?: unknown }).ip
   if (typeof ip !== 'string') return failed('invalid-response')
   const version = isIP(ip)
-  if (version === 4) return { ok: true, ip, family: 'ipv4' }
-  if (version === 6) return { ok: true, ip, family: 'ipv6' }
-  return failed('invalid-response')
+  if (version !== 4 && version !== 6) return failed('invalid-response')
+  if (NON_PUBLIC_ADDRESSES.check(ip, version === 4 ? 'ipv4' : 'ipv6')) return failed('invalid-response')
+  return { ok: true, ip, family: version === 4 ? 'ipv4' : 'ipv6' }
 }
 
 async function requestEndpoint(
