@@ -111,6 +111,7 @@ export function CandidateDetailRealBody(props: CandidateDetailRealBodyProps): Re
     ? t(newsroomKey('dash'))
     : time.instant(isoOf(candidate.judgedAt))
   const title = candidate.text.trim() !== '' ? candidate.text : (candidate.title ?? candidate.url ?? '')
+  const userRequest = candidate.userRequest !== undefined && candidate.userRequest.trim() !== '' ? candidate.userRequest : undefined
   return (
     <div className={`detail-body cand-detail${isMaterial ? '' : ' is-view'}`}>
       <div className="kicker">{t(newsroomKey(isMaterial ? 'pool.detail.kickerMaterial' : 'pool.detail.kickerView'))}</div>
@@ -153,14 +154,14 @@ export function CandidateDetailRealBody(props: CandidateDetailRealBodyProps): Re
               </div>
             </div>
           ) : null}
-          {candidate.providerKind === 'user' ? (
+          {userRequest !== undefined ? (
             <div className="section cd-ureq">
               <h4>{t(newsroomKey('pool.ureq.label'))}</h4>
               <div className="ureq-ph">
                 <span className="ph-ico">❝</span>
                 <div>
                   <b>{t(newsroomKey('pool.ureq.blockTitle'))}</b>
-                  <span>{candidate.userRequest ?? t(newsroomKey('pool.ureq.blockBody'))}</span>
+                  <span>{userRequest}</span>
                 </div>
               </div>
             </div>

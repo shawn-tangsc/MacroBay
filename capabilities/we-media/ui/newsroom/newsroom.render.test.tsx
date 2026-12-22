@@ -434,7 +434,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
       imageState: 'none', writable: true, validityState: 'ok', createdAt: 1_767_000_000_000, updatedAt: 1_767_000_000_000
     }
     const viewRow: CandidateBoardRow = {
-      ...realRow, id: 'cand-real-v', pool: 'view', text: '真实观点正文', providerKind: 'user', userRequest: '别写太猛',
+      ...realRow, id: 'cand-real-v', pool: 'view', text: '真实观点正文', providerKind: 'agent', userRequest: '别写太猛',
       status: 'rejected', canWrite: 'unwritable', validityKind: 'none', validUntil: undefined, writable: false, validityState: 'not_stored'
     }
     const boardFor = (pool?: string) => ({
@@ -453,10 +453,13 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
       ],
       recentDecision: { id: 1, candidateId: realRow.id, kind: 'gate', outcome: 'accept', canWrite: 'writable', validityKind: 'duration', validityHours: 24, validUntil: 1_767_300_000_000, reason: '值得写', decidedByKind: 'agent', decidedBy: 'zodiac-snake', decidedAt: 1_767_000_000_000 }
     }
+    const viewDetail: CandidateDetail = { ...viewRow, decisions: [], recentDecision: null }
     const candidateBoard = vi.fn(async (input?: { pool?: string }) => boardFor(input?.pool))
     const el = renderPage(clientOf({
       rows: [], candidateBoard,
-      candidateDetail: async (id) => id === realRow.id ? { state: 'available', candidate: detail } : { state: 'available', candidate: null }
+      candidateDetail: async (id) => id === realRow.id
+        ? { state: 'available', candidate: detail }
+        : id === viewRow.id ? { state: 'available', candidate: viewDetail } : { state: 'available', candidate: null }
     }))
     await settle()
     expect(candidateBoard).toHaveBeenCalledWith({ pool: 'material' })
@@ -473,6 +476,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('#matPool .cand .cand-meta')?.textContent ?? '').toContain('入池')
     expect(el.querySelector('#viewPool .cand.rejected .cand-st')?.textContent).toBe('初读不写')
     expect(el.querySelector('#viewPool .cand-ureq .v')?.textContent).toBe('别写太猛')
+    expect(el.querySelector('#matPool .cand-ureq')).toBeNull()
     const card = el.querySelector('#matPool .cand') as HTMLButtonElement
     act(() => { card.click() })
     await settle()
@@ -482,6 +486,10 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('#detail .cd-intake')?.textContent ?? '').toContain('理由')
     expect(el.querySelector('#detail .cd-intake')?.textContent ?? '').toContain('值得写')
     expect(el.querySelector('#detail .flow')).toBeNull()
+    expect(el.querySelector('#detail .cd-ureq')).toBeNull()
+    act(() => { (el.querySelector('#viewPool .cand') as HTMLButtonElement).click() })
+    await settle()
+    expect(el.querySelector('#detail .cd-ureq')?.textContent ?? '').toContain('别写太猛')
   })
 
   it('S2 来源状态卡面与详情同源：unavailable 显示来源读不到、absent 显示来源未记录、ok 显示 label', async () => {

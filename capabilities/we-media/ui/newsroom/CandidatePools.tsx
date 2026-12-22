@@ -149,6 +149,7 @@ function RealCards(props: Readonly<{
         const state = rejected ? poolReadNoText(t) : poolStateText(pool, t)
         const life = lifeOf(row.validityState)
         const title = row.text.trim() !== '' ? row.text : (row.title ?? row.url ?? '')
+        const userRequest = row.userRequest !== undefined && row.userRequest.trim() !== '' ? row.userRequest : undefined
         return (
           <button
             key={row.id}
@@ -175,10 +176,10 @@ function RealCards(props: Readonly<{
               <span className="ttl">{t(newsroomKey('pool.intake.validityValue'), { ttl: realValidityText(row, t, time) })}</span>
               <span className={`life ${lifeClassOf(life)}`}>{lifeText(life, t)}</span>
             </div>
-            {row.providerKind === 'user' ? (
+            {userRequest !== undefined ? (
               <div className="cand-ureq">
                 <span className="k">{t(newsroomKey('pool.ureq.label'))}</span>
-                <span className="v">{row.userRequest ?? t(newsroomKey('pool.ureq.cardValue'))}</span>
+                <span className="v">{userRequest}</span>
               </div>
             ) : null}
             <div className="cand-src">
