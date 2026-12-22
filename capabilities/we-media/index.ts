@@ -133,6 +133,15 @@ export { wirePostRevise } from './entry/wirePostRevise'
 export { wirePostGenerationStack } from './entry/wirePostGenerationStack'
 export { createPostRunSourceIpcHandler, registerPostRunSourceIpc } from './ipc/postRunSourceIpc'
 export * from './contracts/postRunSourceIpcMethods'
+export { createPostBoardListIpcHandler, registerPostBoardListIpc } from './ipc/postBoardIpc'
+export * from './contracts/postBoardList'
+export * from './contracts/postBoardListIpcMethods'
+export {
+  createPostBoardListReader,
+  currentPostBoardListReader,
+  setPostBoardListReader,
+  type PostBoardListReader
+} from './contracts/postBoardListReader'
 export {
   WE_MEDIA_NOTIFICATION_EVENT_IDS,
   WE_MEDIA_PRODUCT_ID

@@ -52,6 +52,8 @@ export { registerSnakeHallDetailContent } from './postRunDetail/registerSnakeHal
 export { setPostDetailClient, currentPostDetailClient, type PostDetailClient } from './postDetailClient'
 export { registerPostAgentDirectory, postAgentInfoOf, postAgentIdByTitle, isPostAgentName, type PostAgentInfo } from '../agents/agentDirectory'
 export { createPostRunSourceClient, type PostRunSourceClient } from './read/postRunSourceClient'
+export { createPostBoardListClient, type PostBoardListClient } from './read/postBoardClient'
+export type { PostBoardListResult, PostBoardListRow } from '../contracts/postBoardList'
 export * from './agentAvatar'
 
 // ── 巳蛇 · 新闻编辑部（静态还原阶段；数据阶段换成真实快照类型）──────────────

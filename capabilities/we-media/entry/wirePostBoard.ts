@@ -5,6 +5,7 @@ import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 import { createPublishBoardStore, type PublishBoardStore } from '../store/publishBoardStore'
 import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 import { createPostRunSourceReader, setPostRunSourceReader } from '../contracts/postRunSourceReader'
+import { createPostBoardListReader, setPostBoardListReader } from '../contracts/postBoardListReader'
 import { setPublishChannelPostRecordHook } from '@platform/desktop/main/mcp/tools/publishChannelPostTool'
 import { setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
 import { postGenerationSenderHeadOf } from '../workflow/postGenerationNotifier'
@@ -102,4 +103,6 @@ export function wirePostBoard(input: Readonly<{
   })
   // 只读那一半登记在这里（殿抽屉读正文／留痕／投递尝试）：IPC 那边按 `workLog.postRunSource` 取。
   setPostRunSourceReader(board === undefined ? undefined : createPostRunSourceReader(board))
+  // 发帖两列只读列表同一份端口：帖子库打不开＝读不到（不画成空列表）。
+  setPostBoardListReader(board === undefined ? undefined : createPostBoardListReader(board))
 }

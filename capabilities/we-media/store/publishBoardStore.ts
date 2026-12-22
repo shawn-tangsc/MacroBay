@@ -3,6 +3,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { migratePostCircleColumns, migratePublishBoardColumns } from './publishBoardMigrations'
 
 import { fillOpenedVersionRow, openPostRow, setPostStateRow } from './publishBoardOpenedPost'
+import { listPublishBoardPosts } from './publishBoardList'
+import type { PostBoardListData } from '../contracts/postBoardList'
 import {
   publishPostStates,
   toBoardState,
@@ -153,6 +155,8 @@ export type PublishBoardStore = Readonly<{
     sourceLinks?: readonly string[]
   }>) => 'written' | 'existing'
   listPosts: (input?: Readonly<{ limit?: number }>) => readonly PublishPostSummary[]
+  /** 发帖两列（在编订单 / 已发成帖）只读列表：只返 writing / published，按更新时间倒序。 */
+  listBoardPosts: () => PostBoardListData
   /** 所有已落库的群名（一帖一群判重名用：同题材两单不许同名）。 */
   listGroupNames: () => readonly string[]
   /** 本单换群名（重放遇到旧命名群 `一帖·…` 时另建新群，旧群一个字节不动）。 */
@@ -268,6 +272,10 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
       return rows.map((row) => summaryOf(row))
     },
 
+    listBoardPosts() {
+      return listPublishBoardPosts(database)
+    },
+
     listGroupNames() {
       const rows = database.prepare(
         'select group_name from publish_post where group_name is not null and group_name <> \'\''
@@ -316,7 +324,7 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
 
     getPost(postId, version) {
       const post = database.prepare(
-        'select id, state, current_version, origin_ref, audience_text, group_name, group_fallback from publish_post where id = ?'
+        'select id, state, current_version, origin_ref, audience_text, group_name, group_fallback, updated_at from publish_post where id = ?'
       ).get(postId) as Record<string, unknown> | undefined
       if (post === undefined) return null
       const wanted = version ?? Number(post.current_version)
@@ -332,6 +340,7 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
         groupName: optionalString(post.group_name),
         groupRoomId: optionalString(post.group_room_id),
         groupFallback: Number(post.group_fallback ?? 0) === 1 ? 1 : 0,
+        updatedAt: Number(post.updated_at),
         state: post.state as PublishPostState,
         boardState: toBoardState(post.state as PublishPostState),
         currentVersion: Number(post.current_version),

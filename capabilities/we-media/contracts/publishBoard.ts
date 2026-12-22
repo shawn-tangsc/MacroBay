@@ -128,6 +128,8 @@ export type PublishPostSummary = Readonly<{
 }>
 
 export type PublishPostView = PublishPostSummary & Readonly<{
+  /** 最近更新时间（ms，additive，S1 详情读口用）；旧调用方可不读。 */
+  updatedAt?: number
   audienceText?: string
   version: Readonly<{
     version: number
