@@ -1,10 +1,10 @@
 {
   "note": "字体号字面量总数，只降不升。脚本 scripts/check-font-size-literals.mts 自己数的；口径见其文件头（CSS 声明 + ts/tsx 内联，测试不计）。",
-  "total": 985,
+  "total": 970,
   "byRoot": {
     "apps": 546,
     "platform": 27,
-    "products": 340,
-    "capabilities": 72
+    "products": 117,
+    "capabilities": 280
   }
 }

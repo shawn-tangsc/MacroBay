@@ -288,6 +288,10 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
   // 三种变化句各有各的边界（判据在 `comparisonTextOf` 一处）：有基准按差值说；
   // 没有基准且点数 < 3 说「刚开市」；有历史只是不够 24 小时就**不说**，别自相矛盾。
   const deltaText = comparisonTextOf(series, text)
+  const chartLatest = delta === undefined ? {} : { changeBp: delta }
+  const calendarBlockNode = calendarBlock === undefined
+    ? null
+    : <div data-drawer-calendar-block>{calendarBlock}</div>
   // 平台 `Drawer` 的 modal 档：遮罩、锁焦点、点遮罩关闭、Esc、关闭后焦点回位都是它的能力，
   // 不再在非模态壳上补一套手写的行为。
   return <Drawer
@@ -336,7 +340,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
               ? <ExpectationChart points={points} {...(series.following ? { following: series.following } : {})}
                 {...(series.currentMeetingDate ? { meetingDates: [series.currentMeetingDate, ...(series.following ? [series.following.meetingDate] : [])] } : {})}
                 events={eventMarks} height={plotHeight} width={plotWidth}
-                latest={delta === undefined ? {} : { changeBp: delta }}
+                latest={chartLatest}
                 text={expectationChartText(text, policyText.shortOutcomes, locale)} />
               : points.length
                 // 有数据、只是还没量到格子：什么都不画，容器自己占位。别把它画成「没有数据」。
@@ -382,7 +386,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
       {/* 右列直接复用日历页的当日事件列表（用户 2026-11-13）：三种状态分开，谁也不冒充另一种。 */}
       <div className="mk-col-r" ref={dayListRef}>
         {/* 块在上：同一份 calendarData 渲染出来的节点，抽屉不复制写法、也不再读一次。 */}
-        {calendarBlock === undefined ? null : <div data-drawer-calendar-block>{calendarBlock}</div>}
+        {calendarBlockNode}
         {backfillEntry.row}
         {/* 「丑牛事业部」：日历卡正下方、同列同宽（用户 2026-12-10，Chief 定宿位）。 */}
         <OxDivisionBlock locale={locale} backfillText={calendarText as unknown as EconomicCalendarText} />

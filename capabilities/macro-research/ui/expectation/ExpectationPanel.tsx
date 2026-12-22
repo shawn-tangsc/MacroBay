@@ -67,6 +67,7 @@ export function ExpectationPanel({ locale, policyText, policyReading, releaseEve
   const plotHeight = Math.max(0, size.height)
   const delta = series.delta
   const deltaText = comparisonTextOf(series, text)
+  const chartLatest = delta === undefined ? {} : { changeBp: delta }
   return <section className="mk-dash-expectation" style={{ height }} aria-label={text.title}>
     <header className="mk-dash-expectation__head">
       <h2>{text.rateTitle}</h2>
@@ -83,7 +84,7 @@ export function ExpectationPanel({ locale, policyText, policyReading, releaseEve
         ? <ExpectationChart points={series.points} {...(series.following ? { following: series.following } : {})}
           {...(series.currentMeetingDate ? { meetingDates: [series.currentMeetingDate, ...(series.following ? [series.following.meetingDate] : [])] } : {})}
           events={series.eventMarks} height={plotHeight} width={plotWidth}
-          latest={delta === undefined ? {} : { changeBp: delta }}
+          latest={chartLatest}
           text={expectationChartText(text, policyText.shortOutcomes, locale)} />
         : series.points.length > 0 ? null
           : policyReading
