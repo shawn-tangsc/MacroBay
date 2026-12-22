@@ -1228,7 +1228,7 @@ export const capabilityRegistry = [
     id: "retrospect",
     declaration: {
       "id": "retrospect",
-      "version": 5,
+      "version": 6,
       "name": {
         "zh-CN": "持仓复盘台",
         "en-US": "Position review desk"
@@ -1278,7 +1278,15 @@ export const capabilityRegistry = [
             "en-US": "Horse · Position review"
           },
           "component": "./ui/portfolio/PortfolioDrawer",
-          "primary": true
+          "primary": true,
+          "data": {
+            "entrypoints": ["get_portfolio_snapshot"]
+          }
+        }
+      ],
+      "jobs": [
+        {
+          "id": "retrospect.snapshot-refresh"
         }
       ],
       "texts": {

@@ -38,8 +38,8 @@ const OLD_POSITIONING = [
   'get_source_health'
 ] as const
 
-const DECLARATION_FIELDS_NOT_IN_B2_A = [
-  'cards', 'jobs', 'entrypoints', 'internalTools', 'sources'
+const DECLARATION_FIELDS_NOT_IN_B2_C = [
+  'cards', 'entrypoints', 'internalTools', 'sources'
 ] as const
 
 function productionSourceFiles(dir: string, out: string[] = []): readonly string[] {
@@ -54,10 +54,10 @@ function productionSourceFiles(dir: string, out: string[] = []): readonly string
 }
 
 describe('午马 v2 身份与声明（B0）', () => {
-  it('manifest 升到 v5（B2-A 增加 surfaces），名称/summary 按新定位重写，旧定位 0 残留', () => {
+  it('manifest 升到 v6（B2-A surfaces + B2-B 读口 + B2-C 任务），名称/summary 按新定位重写，旧定位 0 残留', () => {
     const manifest = retrospectCapabilityManifest
     expect(manifest.id).toBe('retrospect')
-    expect(manifest.version).toBe(5)
+    expect(manifest.version).toBe(6)
     expect(manifest.name).toEqual({ 'zh-CN': '持仓复盘台', 'en-US': 'Position review desk' })
     const summary = JSON.stringify(manifest.summary)
     expect(summary).toContain('币安')
@@ -103,10 +103,10 @@ describe('午马 v2 身份与声明（B0）', () => {
     expect(retrospectActorDeclaration.explicitlyExcluded).toContain('B2')
   })
 
-  it('B2-A 声明 surfaces.portfolio-cockpit；仍不提前声明 cards/jobs/entrypoints/internalTools/sources', () => {
+  it('B2-C 声明 surfaces.portfolio-cockpit + jobs；仍不提前声明 cards/entrypoints/internalTools/sources', () => {
     const declared = new Set(Object.keys(retrospectCapabilityManifest))
-    for (const field of DECLARATION_FIELDS_NOT_IN_B2_A) {
-      expect(declared.has(field), `B2-A 不该声明 ${field}`).toBe(false)
+    for (const field of DECLARATION_FIELDS_NOT_IN_B2_C) {
+      expect(declared.has(field), `B2-C 不该声明 ${field}`).toBe(false)
     }
     expect(retrospectCapabilityManifest.settings).toEqual([{
       id: 'exchange-connections',
@@ -120,13 +120,16 @@ describe('午马 v2 身份与声明（B0）', () => {
       kind: 'drawer',
       title: { 'zh-CN': '午马 · 持仓复盘', 'en-US': 'Horse · Position review' },
       component: './ui/portfolio/PortfolioDrawer',
-      primary: true
+      primary: true,
+      data: { entrypoints: ['get_portfolio_snapshot'] }
     }])
+    expect(retrospectCapabilityManifest.jobs).toEqual([{ id: 'retrospect.snapshot-refresh' }])
   })
 
-  it('B1 方法 13 条：出口 IP 是独立诊断读，进入读方法常量与 manifest ipc', () => {
+  it('B2 方法 14 条：出口 IP 与持仓快照读进入读方法常量与 manifest ipc', () => {
     expect(RETROSPECT_READ_METHODS.getEgressIp).toBe('retrospect.getEgressIp')
-    expect(RETROSPECT_B1_METHODS).toHaveLength(13)
+    expect(RETROSPECT_READ_METHODS.getPortfolioSnapshot).toBe('retrospect.getPortfolioSnapshot')
+    expect(RETROSPECT_B1_METHODS).toHaveLength(14)
     expect([...RETROSPECT_B1_METHODS].sort()).toEqual([...retrospectCapabilityManifest.ipc.map((item) => item.channel)].sort())
   })
 })

@@ -37,6 +37,7 @@ import {
 } from './healthStore'
 import { buildConnectionState, healthFromProbe } from './connectionStateView'
 import { createEgressIpProbe } from './egressIpProbe'
+import type { PortfolioService } from './portfolioService'
 import type { RetrospectService, RetrospectServiceDeps } from './connectionServiceTypes'
 
 export type { RetrospectService, RetrospectServiceDeps } from './connectionServiceTypes'
@@ -104,11 +105,27 @@ export function createRetrospectService(deps: RetrospectServiceDeps): Retrospect
     now,
     ...(deps.probeEgressIp === undefined ? {} : { probeEgressIp: deps.probeEgressIp })
   })
+  const portfolioService: PortfolioService | undefined = deps.portfolioServiceFactory?.({
+    dataDir: deps.dataDir,
+    catalog,
+    now,
+    fetchImpl: deps.fetch,
+    ...(deps.log === undefined ? {} : { log: deps.log }),
+    connectionStore,
+    healthStore,
+    credentialStore,
+    readState: buildState
+  })
 
   return {
     getState: () => serial(buildState),
 
     getEgressIp,
+
+    getPortfolioSnapshot: (input) => {
+      if (portfolioService === undefined) return Promise.reject(new Error('portfolio-service-unavailable'))
+      return portfolioService.getPortfolioSnapshot(input)
+    },
 
     getExchangeCatalog: () => serial(async () => toExchangeCatalogView([...catalog].sort((left, right) =>
       left.order - right.order || left.exchangeId.localeCompare(right.exchangeId)))),
@@ -362,46 +379,49 @@ export function createRetrospectService(deps: RetrospectServiceDeps): Retrospect
       return stateResult()
     }),
 
-    refreshSnapshot: (input) => serial(async () => {
-      const document = await connectionStore.read()
-      const record = findRecord(document, input.connectionId)
-      if (record === undefined) return { ok: false, errorCode: 'connection-not-found' as const }
-      const resolved = resolveWriteTarget(catalog, record.exchangeId)
-      if (!resolved.ok) return { ok: false, errorCode: resolved.errorCode }
-      if (!record.enabled) return { ok: false, errorCode: 'not-enabled' as const }
-      const definition = resolved.entry.definition
-      const read = await credentialStore.readFields(record.connectionId, definition)
-      if (!read.ok) {
-        return read.missingFields === undefined
-          ? { ok: false, errorCode: read.errorCode }
-          : { ok: false, errorCode: read.errorCode, missingFields: read.missingFields }
+    refreshSnapshot: async (input) => {
+      if (portfolioService !== undefined) {
+        const outcome = await portfolioService.refreshSnapshot(input.connectionId)
+        return outcome.ok ? stateResult() : outcome
       }
-      const checkedAt = now()
-      const nowMs = Number.isFinite(Date.parse(checkedAt)) ? Date.parse(checkedAt) : Date.now()
-      const failure = await runReadOnlyEndpoints({
-        definition,
-        endpoints: definition.permissionChecks
-          .filter((item) => item.id === 'spot-account' || item.id === 'derivative-account')
-          .flatMap((check) => [...check.endpoints]),
-        credentials: read.fields,
-        nowMs,
-        fetchImpl: deps.fetch
-      })
-      if (failure !== null) {
+      return serial(async () => {
+        const document = await connectionStore.read()
+        const record = findRecord(document, input.connectionId)
+        if (record === undefined) return { ok: false, errorCode: 'connection-not-found' as const }
+        const resolved = resolveWriteTarget(catalog, record.exchangeId)
+        if (!resolved.ok) return { ok: false, errorCode: resolved.errorCode }
+        if (!record.enabled) return { ok: false, errorCode: 'not-enabled' as const }
+        const definition = resolved.entry.definition
+        const read = await credentialStore.readFields(record.connectionId, definition)
+        if (!read.ok) return { ok: false, errorCode: read.errorCode }
+        const checkedAt = now()
+        const nowMs = Number.isFinite(Date.parse(checkedAt)) ? Date.parse(checkedAt) : Date.now()
+        const failure = await runReadOnlyEndpoints({
+          definition,
+          endpoints: definition.permissionChecks
+            .filter((item) => item.id === 'spot-account' || item.id === 'derivative-account')
+            .flatMap((check) => [...check.endpoints]),
+          credentials: read.fields,
+          nowMs,
+          fetchImpl: deps.fetch
+        })
+        const emptyHealth = emptyConnectionHealth(record.exchangeId, definition.permissionChecks.map((check) => check.id))
+        if (failure !== null) {
+          await writeHealth(record.connectionId, (previous) => Object.freeze({
+            ...(previous ?? emptyHealth),
+            lastError: Object.freeze({ code: failure as ReasonCode, at: checkedAt })
+          }))
+          return { ok: false, errorCode: failure }
+        }
         await writeHealth(record.connectionId, (previous) => Object.freeze({
-          ...(previous ?? emptyConnectionHealth(record.exchangeId, definition.permissionChecks.map((check) => check.id))),
-          lastError: Object.freeze({ code: failure as ReasonCode, at: checkedAt })
+          ...(previous ?? emptyHealth),
+          lastSnapshotAt: checkedAt,
+          lastError: null
         }))
-        return { ok: false, errorCode: failure }
-      }
-      await writeHealth(record.connectionId, (previous) => Object.freeze({
-        ...(previous ?? emptyConnectionHealth(record.exchangeId, definition.permissionChecks.map((check) => check.id))),
-        lastSnapshotAt: checkedAt,
-        lastError: null
-      }))
-      log('info', 'retrospect.snapshot.read-check-passed', { connectionId: record.connectionId, exchangeId: record.exchangeId })
-      return stateResult()
-    }),
+        log('info', 'retrospect.snapshot.read-check-passed', { connectionId: record.connectionId, exchangeId: record.exchangeId })
+        return stateResult()
+      })
+    },
 
     resyncTrades: (input) => serial(async () => {
       const document = await connectionStore.read()

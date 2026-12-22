@@ -18,6 +18,8 @@ import type {
   TestConnectionInput
 } from '../contracts/connectionState'
 import type { EgressIpResult } from '../contracts/egressIp'
+import type { PortfolioSnapshotView } from '../contracts/portfolioSnapshot'
+import type { PortfolioService, PortfolioServiceDeps } from './portfolioService'
 
 export type RetrospectServiceDeps = Readonly<{
   dataDir: string
@@ -29,6 +31,8 @@ export type RetrospectServiceDeps = Readonly<{
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly<Record<string, unknown>>) => void
   /** 可选的出口 IP 探测端口（桌面装配注入）；未注入时用平台同一 helper + `fetch` 兜底。 */
   probeEgressIp?: (timeoutMs?: number) => Promise<EgressIpResult>
+  /** 主进程装配注入的持仓服务工厂（SQLite 存储只在主进程加载；非运行时构造不提供）。 */
+  portfolioServiceFactory?: (deps: PortfolioServiceDeps) => PortfolioService
 }>
 
 export type RetrospectService = Readonly<{
@@ -36,6 +40,8 @@ export type RetrospectService = Readonly<{
   getExchangeCatalog: () => Promise<readonly ExchangeCatalogViewEntry[]>
   /** 出口 IP 诊断读：只读、无参、不落盘/不写日志、不阻塞写队列；失败返回 unavailable。 */
   getEgressIp: () => Promise<EgressIpResult>
+  /** 持仓读口：按连接或不带（全部）+ 按币种汇总标来源；不落盘、不写日志。 */
+  getPortfolioSnapshot: (input?: Readonly<{ connectionId?: string }>) => Promise<PortfolioSnapshotView>
   saveConnection: (input: SaveConnectionInput) => Promise<ServiceResult<RetrospectStateView>>
   setCredentials: (input: SetCredentialsInput) => Promise<ServiceResult<RetrospectStateView>>
   revealCredential: (input: RevealCredentialInput) => Promise<ServiceResult<Readonly<{ value: string }>>>

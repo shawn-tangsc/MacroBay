@@ -19,6 +19,7 @@ export * from './contracts/methods'
 export * from './contracts/connectionState'
 export * from './contracts/egressIp'
 export * from './contracts/portfolioSnapshot'
+export * from './contracts/jobs'
 export * from './domain/money'
 export * from './domain/freshness'
 export * from './domain/exchangeCatalog'
@@ -27,6 +28,11 @@ export * from './domain/instrument'
 export * from './domain/portfolioConnections'
 export * from './domain/portfolioAggregation'
 export { exchangeCatalog, listExchanges } from './sources/exchanges/catalog'
+export {
+  buildRetrospectJobDefinitions,
+  desiredSnapshotSchedules,
+  snapshotJobDefinition
+} from './jobs/snapshotJob'
 export {
   createRetrospectService,
   type RetrospectService,

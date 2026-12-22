@@ -227,3 +227,6 @@ export type PortfolioAggregation = Readonly<{
   coinGroups: readonly PortfolioCoinGroup[]
   unmapped: readonly PortfolioUnmappedPosition[]
 }>
+
+/** `getPortfolioSnapshot` 读口返回：聚合视图 + 读取时刻（UTC）。 */
+export type PortfolioSnapshotView = PortfolioAggregation & Readonly<{ readAt: string }>

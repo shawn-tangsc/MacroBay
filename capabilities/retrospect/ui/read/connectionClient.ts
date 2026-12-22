@@ -6,6 +6,7 @@ import { invokeRegisteredMethod } from '@platform/desktop/ipc/invokeRegisteredMe
 
 import type { ExchangeCatalogViewEntry } from '../../contracts/exchangeCatalog'
 import type { EgressIpResult } from '../../contracts/egressIp'
+import type { PortfolioSnapshotView } from '../../contracts/portfolioSnapshot'
 import type {
   ClearCredentialsInput,
   ConnectionTestView,
@@ -28,6 +29,7 @@ export type RetrospectConnectionClient = Readonly<{
   getState: () => Promise<RetrospectStateView>
   getExchangeCatalog: () => Promise<readonly ExchangeCatalogViewEntry[]>
   getEgressIp: () => Promise<EgressIpResult>
+  getPortfolioSnapshot: (input?: Readonly<{ connectionId?: string }>) => Promise<PortfolioSnapshotView>
   saveConnection: (input: SaveConnectionInput) => Promise<ServiceResult<RetrospectStateView>>
   setCredentials: (input: SetCredentialsInput) => Promise<ServiceResult<RetrospectStateView>>
   revealCredential: (input: RevealCredentialInput) => Promise<ServiceResult<Readonly<{ value: string }>>>
@@ -45,6 +47,8 @@ export const retrospectConnectionClient: RetrospectConnectionClient = Object.fre
   getExchangeCatalog: async () =>
     await invokeRegisteredMethod(RETROSPECT_READ_METHODS.getExchangeCatalog) as readonly ExchangeCatalogViewEntry[],
   getEgressIp: async () => await invokeRegisteredMethod(RETROSPECT_READ_METHODS.getEgressIp) as EgressIpResult,
+  getPortfolioSnapshot: async (input) =>
+    await invokeRegisteredMethod(RETROSPECT_READ_METHODS.getPortfolioSnapshot, input ?? {}) as PortfolioSnapshotView,
   saveConnection: async (input) =>
     await invokeRegisteredMethod(RETROSPECT_CONFIG_METHODS.saveConnection, input) as ServiceResult<RetrospectStateView>,
   setCredentials: async (input) =>

@@ -63,6 +63,8 @@ export async function fetchAccountSnapshot(input: Readonly<{
   now: () => string
   /** 可选：已缓存的标的元数据；不给则本次顺带取两份 metadata 端点。 */
   instruments?: readonly InstrumentMeta[]
+  /** 元数据缓存陈旧且刷新失败：沿用旧缓存/不猜，快照标 partial 并带 instrument-metadata-unavailable。 */
+  metadataMissing?: boolean
   snapshotId?: string
 }>): Promise<AccountSnapshot> {
   const fetchedAt = input.now()
@@ -147,6 +149,7 @@ export async function fetchAccountSnapshot(input: Readonly<{
   }
 
   const okCount = accounts.filter((account) => account.status === 'ok').length
+  if (input.metadataMissing === true) missingReasons.add('instrument-metadata-unavailable')
   const status: AccountSnapshotStatus = okCount === 0
     ? 'unavailable'
     : okCount === accounts.length && missingReasons.size === 0

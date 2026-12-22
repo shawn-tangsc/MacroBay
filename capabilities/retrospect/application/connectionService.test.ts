@@ -220,7 +220,8 @@ describe('retrospect 连接服务（B1）', () => {
     const stateJson = JSON.stringify(saved.value)
     for (const secret of Object.values(OKX_FIELDS)) expect(stateJson).not.toContain(secret)
     const files = readdirSync(dir)
-    expect(files).toEqual(['connections.json', 'health.json'])
+    expect(files.filter((name) => !name.startsWith('retrospect.sqlite')).sort())
+      .toEqual(['connections.json', 'health.json'])
     for (const file of files) {
       const raw = readFileSync(join(dir, file), 'utf8')
       for (const secret of Object.values(OKX_FIELDS)) expect(raw).not.toContain(secret)
@@ -442,7 +443,7 @@ describe('retrospect 连接服务（B1）', () => {
     release!(expected)
     await expect(first).resolves.toEqual(expected)
     await expect(second).resolves.toEqual(expected)
-    expect(readdirSync(dir)).toEqual(['connections.json'])
+    expect(readdirSync(dir).filter((name) => !name.startsWith('retrospect.sqlite'))).toEqual(['connections.json'])
     expect(logs).toEqual(['retrospect.connection.saved'])
     // 无跨请求缓存：同一时刻的并发去重结束后，再调一次重新探测。
     void service.getEgressIp()
@@ -463,6 +464,6 @@ describe('retrospect 连接服务（B1）', () => {
     if (result.state !== 'unavailable') throw new Error('expected unavailable')
     expect(['proxy-error', 'network-error', 'timeout', 'rate-limited', 'invalid-response']).toContain(result.reason)
     expect(Number.isNaN(Date.parse(result.checkedAt))).toBe(false)
-    expect(readdirSync(dir)).toEqual([])
+    expect(readdirSync(dir).filter((name) => !name.startsWith('retrospect.sqlite'))).toEqual([])
   })
 })

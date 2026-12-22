@@ -116,4 +116,29 @@ describe('retrospect 运行时装配（B1）', () => {
       checkedAt: '2026-12-22T12:00:00.000Z'
     })
   })
+
+  it('jobRuntime 存在时注册快照 handler；start 按当前状态同步排期（无启用连接时零定义）', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'retrospect-runtime-'))
+    dirs.push(dir)
+    const registered = new Map<string, (payload: unknown) => unknown>()
+    const handlers = new Map<string, unknown>()
+    const schedules = new Map<string, unknown>()
+    const lifecycle = configureRetrospectRuntime({
+      productId: 'test-product',
+      dataDir: dir,
+      now: () => '2026-12-22T12:00:00.000Z',
+      platformFetch: fakeFetch(),
+      ipc: { register: (_p: string, method: string, handler: (payload: unknown) => unknown) => { registered.set(method, handler) }, emit: () => undefined },
+      jobRuntime: {
+        registerHandler: (id: string, handler: unknown) => { handlers.set(id, handler) },
+        setSchedule: (definition: { id: string }) => { schedules.set(definition.id, definition) },
+        removeSchedule: (id: string) => { schedules.delete(id) },
+        listSchedules: () => [...schedules.values()]
+      }
+    } as unknown as CapabilityRuntimePorts)
+    expect(handlers.has('retrospect.snapshot-refresh')).toBe(true)
+    expect(registered.has('retrospect.getPortfolioSnapshot')).toBe(true)
+    await lifecycle!.start()
+    expect(schedules.size).toBe(0)
+  })
 })

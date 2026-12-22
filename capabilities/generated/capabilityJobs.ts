@@ -149,6 +149,10 @@ export const capabilityJobs = [
     "capabilityId": "market-watch"
   },
   {
+    "id": "retrospect.snapshot-refresh",
+    "capabilityId": "retrospect"
+  },
+  {
     "id": "market-intelligence.collect-option-skew",
     "capabilityId": "sentiment"
   }

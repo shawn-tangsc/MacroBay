@@ -15,6 +15,11 @@ import {
 } from '../contracts/methods'
 import type { SyncPolicy } from '../contracts/states'
 import { createRetrospectService, type RetrospectService } from '../application/connectionService'
+import { createPortfolioService } from '../application/portfolioService'
+import {
+  registerRetrospectSnapshotHandler,
+  syncRetrospectSnapshotSchedules
+} from '../jobs/snapshotJob'
 
 function recordOf(payload: unknown): Record<string, unknown> | undefined {
   return typeof payload === 'object' && payload !== null && !Array.isArray(payload)
@@ -49,22 +54,37 @@ function syncPolicyOf(value: unknown): SyncPolicy | null | 'invalid' {
 function invoke(input: Readonly<{
   ports: CapabilityRuntimePorts
   service: RetrospectService
+  onChanged?: () => Promise<void>
 }>): void {
   const { ports, service } = input
   const register = (method: string, handler: (payload: unknown) => unknown): void => {
     ports.ipc.register(ports.productId, method, handler)
   }
+  const registerMutation = (method: string, handler: (payload: unknown) => unknown): void => {
+    register(method, async (payload) => {
+      const result = await handler(payload)
+      if (input.onChanged !== undefined) await input.onChanged()
+      return result
+    })
+  }
   register(RETROSPECT_READ_METHODS.getState, () => service.getState())
   register(RETROSPECT_READ_METHODS.getExchangeCatalog, () => service.getExchangeCatalog())
   register(RETROSPECT_READ_METHODS.getEgressIp, () => service.getEgressIp())
-  register(RETROSPECT_CONFIG_METHODS.saveConnection, async (payload) => {
+  register(RETROSPECT_READ_METHODS.getPortfolioSnapshot, async (payload) => {
+    const record = recordOf(payload)
+    if (record === undefined || record.connectionId === undefined) return service.getPortfolioSnapshot({})
+    const connectionId = stringOf(record.connectionId)
+    if (connectionId === undefined) return badInput()
+    return service.getPortfolioSnapshot({ connectionId })
+  })
+  registerMutation(RETROSPECT_CONFIG_METHODS.saveConnection, async (payload) => {
     const record = recordOf(payload)
     const exchangeId = stringOf(record?.exchangeId)
     if (record === undefined || exchangeId === undefined) return badInput()
     const displayName = record.displayName === undefined ? undefined : stringOf(record.displayName)
     return service.saveConnection({ exchangeId, ...(displayName === undefined ? {} : { displayName }) })
   })
-  register(RETROSPECT_CONFIG_METHODS.setCredentials, async (payload) => {
+  registerMutation(RETROSPECT_CONFIG_METHODS.setCredentials, async (payload) => {
     const record = recordOf(payload)
     const connectionId = stringOf(record?.connectionId)
     const fields = stringRecordOf(record?.fields)
@@ -92,13 +112,13 @@ function invoke(input: Readonly<{
       ...(fields === undefined ? {} : { fields })
     })
   })
-  register(RETROSPECT_CONFIG_METHODS.setConnectionEnabled, async (payload) => {
+  registerMutation(RETROSPECT_CONFIG_METHODS.setConnectionEnabled, async (payload) => {
     const record = recordOf(payload)
     const connectionId = stringOf(record?.connectionId)
     if (record === undefined || connectionId === undefined || typeof record.enabled !== 'boolean') return badInput()
     return service.setConnectionEnabled({ connectionId, enabled: record.enabled })
   })
-  register(RETROSPECT_CONFIG_METHODS.setSyncPolicy, async (payload) => {
+  registerMutation(RETROSPECT_CONFIG_METHODS.setSyncPolicy, async (payload) => {
     const record = recordOf(payload)
     if (record === undefined) return badInput()
     const connectionId = record.connectionId === undefined ? undefined : stringOf(record.connectionId)
@@ -128,7 +148,7 @@ function invoke(input: Readonly<{
     if (record === undefined || connectionId === undefined) return badInput()
     return service.resyncTrades({ connectionId })
   })
-  register(RETROSPECT_CONFIG_METHODS.clearCredentials, async (payload) => {
+  registerMutation(RETROSPECT_CONFIG_METHODS.clearCredentials, async (payload) => {
     const record = recordOf(payload)
     const connectionId = stringOf(record?.connectionId)
     if (record === undefined || connectionId === undefined) return badInput()
@@ -136,15 +156,32 @@ function invoke(input: Readonly<{
   })
 }
 
-export function configureRetrospectRuntime(ports: CapabilityRuntimePorts | undefined): void {
-  if (ports === undefined) return
+export function configureRetrospectRuntime(
+  ports: CapabilityRuntimePorts | undefined
+): Readonly<{ start: () => Promise<void>; dispose: () => void }> | undefined {
+  if (ports === undefined) return undefined
   const service = createRetrospectService({
     dataDir: join(ports.dataDir, 'retrospect'),
     ...(ports.secretVault === undefined ? {} : { secretVault: ports.secretVault }),
     fetch: ports.platformFetch,
     now: ports.now,
+    portfolioServiceFactory: createPortfolioService,
     ...(ports.probeEgressIp === undefined ? {} : { probeEgressIp: ports.probeEgressIp }),
     ...(ports.log === undefined ? {} : { log: ports.log })
   })
-  invoke({ ports, service })
+  const jobRuntime = ports.jobRuntime
+  const syncSchedules = async (): Promise<void> => {
+    if (jobRuntime === undefined) return
+    try {
+      await syncRetrospectSnapshotSchedules(service, jobRuntime)
+    } catch {
+      ports.log?.('warn', 'retrospect.snapshot.schedule-sync-failed')
+    }
+  }
+  invoke({ ports, service, onChanged: syncSchedules })
+  if (jobRuntime !== undefined) registerRetrospectSnapshotHandler(service, jobRuntime)
+  return {
+    start: syncSchedules,
+    dispose: () => undefined
+  }
 }

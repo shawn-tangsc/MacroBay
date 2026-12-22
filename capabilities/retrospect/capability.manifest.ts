@@ -16,6 +16,7 @@ import {
   RETROSPECT_HORSE_AGENT_ID, retrospectAgentDeclarations, type RetrospectAgentDeclaration
 } from './agents/roles'
 import { RETROSPECT_B1_METHODS } from './contracts/methods'
+import { RETROSPECT_SNAPSHOT_JOB_ID } from './contracts/jobs'
 
 export { RETROSPECT_HORSE_AGENT_ID, retrospectAgentDeclarations, type RetrospectAgentDeclaration }
 
@@ -34,18 +35,20 @@ export type RetrospectCapabilityManifest = Readonly<{
   texts: Readonly<{ module: string }>
   runtime: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
   ipc: readonly Readonly<{ id: string; channel: string }>[]
+  jobs: readonly Readonly<{ id: string }>[]
   surfaces: readonly Readonly<{
     id: string
     kind: 'drawer'
     title: Readonly<{ 'zh-CN': string; 'en-US': string }>
     component: string
     primary?: boolean
+    data?: Readonly<{ entrypoints?: readonly string[] }>
   }>[]
 }>
 
 export const retrospectCapabilityManifest: RetrospectCapabilityManifest = Object.freeze({
   id: 'retrospect',
-  version: 5,
+  version: 6,
   name: Object.freeze({ 'zh-CN': '持仓复盘台', 'en-US': 'Position review desk' }),
   summary: Object.freeze({
     'zh-CN': '只读接入读者自己的交易所账户（币安、OKX），查看当前持仓与敞口、进行中与已平仓交易，并对单笔已平仓交易做复盘；不交易。',
@@ -67,6 +70,8 @@ export const retrospectCapabilityManifest: RetrospectCapabilityManifest = Object
     configure: Object.freeze({ module: './entry/configureRetrospectRuntime.ts', export: 'configureRetrospectRuntime' })
   }),
   ipc: Object.freeze(RETROSPECT_B1_METHODS.map((method) => Object.freeze({ id: method, channel: method }))),
+  /** B2-C：每连接账户快照任务（运行期按连接生成定义并注册/注销）。 */
+  jobs: Object.freeze([Object.freeze({ id: RETROSPECT_SNAPSHOT_JOB_ID })]),
   /** B2-A：驾驶舱抽屉唯一实现（与隐藏页 `PortfolioPage`、殿里 `SurfaceHost` 同源）。 */
   surfaces: Object.freeze([
     Object.freeze({
@@ -74,7 +79,8 @@ export const retrospectCapabilityManifest: RetrospectCapabilityManifest = Object
       kind: 'drawer' as const,
       title: Object.freeze({ 'zh-CN': '午马 · 持仓复盘', 'en-US': 'Horse · Position review' }),
       component: './ui/portfolio/PortfolioDrawer',
-      primary: true
+      primary: true,
+      data: Object.freeze({ entrypoints: Object.freeze(['get_portfolio_snapshot']) })
     })
   ])
 })
