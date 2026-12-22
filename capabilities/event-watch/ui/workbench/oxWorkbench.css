@@ -558,3 +558,14 @@
 .ox-wb-drawer-body{height:100%;overflow:hidden}
 
 .ox-workbench{color:var(--text);font-family:var(--font)}
+
+/* 独立滚动：队列 / 日历 / 当日事件 / 工作记录各自在面板内滚动，不再整页滚动或互相撑开 */
+.ox-workbench .queue-body{overflow-y:auto;min-height:0}
+.ox-workbench .ev-detail{overflow-y:auto;min-height:0}
+.ox-workbench .log-body{overflow-y:auto;min-height:0}
+.ox-workbench .cal-grid{overflow-y:auto;min-height:0}
+.ox-workbench .ox-wb-empty{padding:14px;color:var(--muted);font-size:12px}
+/* 日历可按天选择：格子是按钮，选中日高亮 */
+.ox-workbench button.cal-cell{cursor:pointer;text-align:left;color:inherit}
+.ox-workbench button.cal-cell.out{cursor:default}
+.ox-workbench .cal-cell.sel{border-color:rgba(200,255,110,.85);box-shadow:0 0 0 1px rgba(200,255,110,.55),0 0 18px rgba(180,220,80,.22);background:linear-gradient(160deg,rgba(110,130,40,.38),rgba(60,80,25,.32))}

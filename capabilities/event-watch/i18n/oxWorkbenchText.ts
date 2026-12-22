@@ -30,7 +30,9 @@ export const oxWorkbenchText = {
       catPce: 'PCE', catRate: '利率', more: '另有 CPI · 非农 · 利率', cpi: 'CPI', payrolls: '非农'
     },
     queue: {
-      title: '今天的发布队列', hint: '一场一行：时刻 → 现在在哪一步 → 一句话结论。没跑的写理由',
+      title: '未来 24 小时发布队列', hint: '按时间排序：时刻 → 还有多久',
+      empty: '未来 24 小时没有已录入的发布', loading: '正在读取…', unreadable: '读不到日历', unknownRegion: '—',
+      hoursMinutes: '还有 {hours} 小时 {minutes} 分钟', minutesOnly: '还有 {minutes} 分钟', underMinute: '还有不到 1 分钟',
       link: '看解读', tip: '点开一场看解读全文、证据与留痕',
       deps: ['铁角 · 取证 · 补共识中 · 美国 · 核心 PCE（11月）· 下次 01:30', '弯角 · 校验 · 待命'],
       tomorrow: '明日',
@@ -46,7 +48,7 @@ export const oxWorkbenchText = {
       ]
     },
     calendar: {
-      title: '2026 年 12 月 · 发布日历',
+      titleTemplate: '{year} 年 {month} 月 · 发布日历',
       legend: ['已发布', '待发布', '今天', '节假日', '一级指标', '市场结构日', '重要到期'],
       nav: ['‹', '›', '回到本月', '刷新', '配置日历', '未来 24 小时发到手机'],
       regionLabel: '区域', regionAll: '全部',
@@ -55,8 +57,13 @@ export const oxWorkbenchText = {
       todayDay: 22
     },
     events: {
-      title: '2026-12-23 · 当日事件清单',
-      tabs: { standard: '标准表（49）', unmapped: '未入标准表（0）' },
+      titleTemplate: '{day} · 当日事件清单',
+      tabs: { standard: '标准表（{count}）', unmapped: '未入标准表（{count}）' },
+      groupTier1: '一级指标 · {count} 条', groupTier2: '二级指标 · {count} 条', groupHigh: '高重要性事件 · {count} 条',
+      groupRest: '其余 {count} 条',
+      statusScheduled: '待发布', statusReleased: '已发布',
+      kind: { economic: '经济指标', financial: '金融事件', centralBank: '央行活动' },
+      empty: '这一天没有事件', loading: '正在读取…', unreadable: '读不到日历', timeUnknown: '--:--',
       structure: '税损收割季（10-01~12-31）· 年末 window dressing（12 月最后两周）',
       more: '其余 39 条 ›',
       marketUnverified: '市场 · 未验证', queued: '排队中',
@@ -96,7 +103,9 @@ export const oxWorkbenchText = {
       catPce: 'PCE', catRate: 'Rate', more: 'Also CPI · Payrolls · Rate', cpi: 'CPI', payrolls: 'Payrolls'
     },
     queue: {
-      title: 'Today’s release queue', hint: 'One release per row: time → current step → one-line conclusion',
+      title: 'Next 24h release queue', hint: 'Chronological: time → time remaining',
+      empty: 'No recorded release in the next 24 hours', loading: 'Loading…', unreadable: 'Calendar unavailable', unknownRegion: '—',
+      hoursMinutes: 'in {hours}h {minutes}m', minutesOnly: 'in {minutes}m', underMinute: 'in under 1m',
       link: 'Read', tip: 'Open a release for the full read, evidence and trail',
       deps: ['Tiejiao · Evidence · backfilling consensus · US · Core PCE (Nov) · next 01:30', 'Wanjiao · Verify · standing by'],
       tomorrow: 'Tomorrow',
@@ -112,7 +121,7 @@ export const oxWorkbenchText = {
       ]
     },
     calendar: {
-      title: 'December 2026 · Release calendar',
+      titleTemplate: '{monthName} {year} · Release calendar',
       legend: ['Released', 'Scheduled', 'Today', 'Holiday', 'Tier 1', 'Structure day', 'Key expiry'],
       nav: ['‹', '›', 'This month', 'Refresh', 'Configure', 'Next 24h to phone'],
       regionLabel: 'Region', regionAll: 'All',
@@ -121,8 +130,13 @@ export const oxWorkbenchText = {
       todayDay: 22
     },
     events: {
-      title: '2026-12-23 · Day event list',
-      tabs: { standard: 'Standard (49)', unmapped: 'Not in standard (0)' },
+      titleTemplate: '{day} · Day event list',
+      tabs: { standard: 'Standard ({count})', unmapped: 'Not in standard ({count})' },
+      groupTier1: 'Tier 1 · {count}', groupTier2: 'Tier 2 · {count}', groupHigh: 'High importance · {count}',
+      groupRest: 'Other {count}',
+      statusScheduled: 'Scheduled', statusReleased: 'Released',
+      kind: { economic: 'Economic indicator', financial: 'Financial event', centralBank: 'Central bank' },
+      empty: 'No event on this day', loading: 'Loading…', unreadable: 'Calendar unavailable', timeUnknown: '--:--',
       structure: 'Tax-loss selling (10-01~12-31) · Year-end window dressing (last two weeks of Dec)',
       more: '39 more ›',
       marketUnverified: 'Market · unverified', queued: 'Queued',

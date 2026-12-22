@@ -1,9 +1,11 @@
-import type { ReactElement } from 'react'
+import { useState, type ReactElement } from 'react'
 
 import { useOxWorkbenchText } from './oxWorkbenchTextRuntime'
-import { oxWorkbenchCalendarCorners, oxWorkbenchCalendarEvents, oxWorkbenchEventGroups } from './oxWorkbenchData'
+import { calendarItemVisible, dayGroupsOf, dayTitleOf, eventsOfDay, monthCells, monthTitleOf } from './oxWorkbenchModel'
+import type { OxQueueRow } from './oxWorkbenchModel'
+import type { OxWorkbenchEvent, OxWorkbenchLive, OxWorkbenchUnmapped } from './useOxWorkbenchLive'
 
-export function OxWorkbenchQueuePanel(props: Readonly<{ onOpen: () => void }>): ReactElement {
+export function OxWorkbenchQueuePanel(props: Readonly<{ rows: readonly OxQueueRow[]; state: OxWorkbenchLive['state']; onOpen: () => void }>): ReactElement {
   const t = useOxWorkbenchText()
   const q = t.queue
   return (
@@ -13,13 +15,16 @@ export function OxWorkbenchQueuePanel(props: Readonly<{ onOpen: () => void }>): 
         <div className="meta hint-meta">{q.hint}</div>
       </div>
       <div className="queue-body" id="queueBody">
-        {q.rows.map((r) => (
-          <div className="q-row" key={r.day + r.t + r.nm}>
-            <div className="t">{r.day ? <small>{q.tomorrow}</small> : null}{r.t}</div>
-            <div className="reg">{r.reg}</div>
-            <div className="nm" title={r.nm}>{r.nm}</div>
-            <div className={`pri ${r.pri}`}>{q.priority[r.pri]}</div>
-            <div className={`st ${r.st}`}>{q.status[r.st]}</div>
+        {props.state === 'error' ? <div className="ox-wb-empty">{q.unreadable}</div> : null}
+        {props.state === 'loading' && props.rows.length === 0 ? <div className="ox-wb-empty">{q.loading}</div> : null}
+        {props.state === 'ready' && props.rows.length === 0 ? <div className="ox-wb-empty">{q.empty}</div> : null}
+        {props.rows.map((r) => (
+          <div className="q-row" key={r.key}>
+            <div className="t">{r.dayLabel ? <small>{r.dayLabel}</small> : null}{r.time}</div>
+            <div className="reg">{r.region}</div>
+            <div className="nm" title={r.name}>{r.name}</div>
+            <div className={`pri ${r.priority}`}>{q.priority[r.priority]}</div>
+            <div className={`st ${r.status}`}>{q.status[r.status]}</div>
             <div className="note" title={r.note}>{r.note}</div>
             {r.link ? <button className="link" type="button" onClick={props.onOpen}>{q.link}</button> : null}
           </div>
@@ -36,39 +41,36 @@ export function OxWorkbenchQueuePanel(props: Readonly<{ onOpen: () => void }>): 
   )
 }
 
-export function OxWorkbenchCalendarPanel(): ReactElement {
+export function OxWorkbenchCalendarPanel(props: Readonly<{
+  month: string
+  selectedDay: string
+  today: string
+  events: readonly OxWorkbenchEvent[]
+  onSelectDay: (day: string) => void
+  onPrev: () => void
+  onNext: () => void
+  onThisMonth: () => void
+  onRefresh: () => void
+}>): ReactElement {
   const t = useOxWorkbenchText()
   const c = t.calendar
   const legendTones = ['pub', 'pend', 'tod', 'hol', 'p1', 'struct', 'exp'] as const
-  const days: ReactElement[] = []
-  c.dows.forEach((d) => days.push(<div className="cal-dow" key={`dow-${d}`}>{d}</div>))
-  days.push(<div className="cal-cell out" key="prev-30"><div className="d">30</div></div>)
-  for (let day = 1; day <= 31; day += 1) {
-    const ev = oxWorkbenchCalendarEvents[day] ?? []
-    const corner = oxWorkbenchCalendarCorners[day]
-    days.push(
-      <div className={`cal-cell${day === c.todayDay ? ' today' : ''}`} key={day}>
-        <div className="d">{day}</div>
-        {corner ? <span className="corner">{corner}</span> : null}
-        <ul>{ev.map((item) => <li className={item.cls ?? ''} key={item.text}>{item.text}</li>)}</ul>
-      </div>
-    )
-  }
-  for (let d = 1; d <= 3; d += 1) days.push(<div className="cal-cell out" key={`next-${d}`}><div className="d">{d}</div></div>)
+  const cells = monthCells(props.month)
+  const visible = props.events.filter(calendarItemVisible)
   return (
     <section className="panel cal-panel" id="calPanel">
       <div className="cal-head">
         <div className="cal-title">
-          <h2>{c.title}</h2>
+          <h2>{monthTitleOf(props.month, c.titleTemplate)}</h2>
           <div className="cal-legend">
             {c.legend.map((label, index) => <span key={label}><i className={legendTones[index]} />{label}</span>)}
           </div>
         </div>
         <div className="cal-nav">
-          <button type="button" className="sq">{c.nav[0]}</button>
-          <button type="button" className="sq">{c.nav[1]}</button>
-          <button type="button" className="btn">{c.nav[2]}</button>
-          <button type="button" className="btn">{c.nav[3]}</button>
+          <button type="button" className="sq" onClick={props.onPrev} aria-label={c.nav[0]}>{c.nav[0]}</button>
+          <button type="button" className="sq" onClick={props.onNext} aria-label={c.nav[1]}>{c.nav[1]}</button>
+          <button type="button" className="btn" onClick={props.onThisMonth}>{c.nav[2]}</button>
+          <button type="button" className="btn" onClick={props.onRefresh}>{c.nav[3]}</button>
           <button type="button" className="btn">{c.nav[4]}</button>
           <button type="button" className="btn hi">{c.nav[5]}</button>
         </div>
@@ -80,60 +82,85 @@ export function OxWorkbenchCalendarPanel(): ReactElement {
           {c.regions.map((r) => <button type="button" key={r}>{r}</button>)}
         </div>
       </div>
-      <div className="cal-grid" id="calGrid">{days}</div>
+      <div className="cal-grid" id="calGrid">
+        {c.dows.map((d) => <div className="cal-dow" key={`dow-${d}`}>{d}</div>)}
+        {cells.map((cell) => {
+          const dayEvents = visible.filter((event) => event.day === cell.day)
+          const cls = `cal-cell${cell.inMonth ? '' : ' out'}${cell.day === props.today ? ' today' : ''}${cell.day === props.selectedDay ? ' sel' : ''}`
+          if (!cell.inMonth) return <div className={cls} key={cell.day}><div className="d">{Number(cell.dayNumber)}</div></div>
+          return (
+            <button
+              type="button"
+              className={cls}
+              key={cell.day}
+              aria-pressed={cell.day === props.selectedDay}
+              onClick={() => props.onSelectDay(cell.day)}
+            >
+              <div className="d">{Number(cell.dayNumber)}</div>
+              <ul>
+                {dayEvents.map((event) => (
+                  <li className={event.lifecycleState === 'released' || event.actual !== undefined ? '' : 'pend'} key={event.key}>{event.title}</li>
+                ))}
+              </ul>
+            </button>
+          )
+        })}
+      </div>
     </section>
   )
 }
 
-export function OxWorkbenchEventsPanel(props: Readonly<{ onOpen: () => void }>): ReactElement {
+export function OxWorkbenchEventsPanel(props: Readonly<{
+  day: string
+  events: readonly OxWorkbenchEvent[]
+  state: OxWorkbenchLive['state']
+  timeZone: string
+  unmapped: readonly OxWorkbenchUnmapped[]
+  onOpen: (trigger?: HTMLElement | null) => void
+}>): ReactElement {
   const t = useOxWorkbenchText()
   const e = t.events
-  const sideA = oxWorkbenchEventGroups.filter((g) => g.side === 'a')
-  const sideB = oxWorkbenchEventGroups.filter((g) => g.side === 'b')
-  const renderRow = (row: (typeof oxWorkbenchEventGroups)[number]['rows'][number], key: string): ReactElement => (
-    <button className="evd-row" type="button" key={key} onClick={props.onOpen}>
-      <span className="t">{row.t}</span>
-      <span className="c">{row.c}</span>
-      <span className="n">
-        <i className={`dot ${row.muted ? 'o' : 'g'}`} />
-        <b className={row.muted ? 'o' : ''}>{row.n}</b>
-        {row.extra === 'market' ? <em>{e.marketUnverified}</em> : null}
-      </span>
-      <span className="k">{row.k}</span>
-      <span className="s">{row.queue ? <><i className="spin" />{e.queued}</> : null}</span>
-    </button>
-  )
+  const [tab, setTab] = useState<'standard' | 'unmapped'>('standard')
+  const count = eventsOfDay(props.events, props.day).length
+  const unmappedDay = props.unmapped.filter((item) => item.day === props.day)
+  const groups = dayGroupsOf(props.events, props.day, props.timeZone, t)
+  const fill = (template: string, n: number): string => template.replace('{count}', String(n))
   return (
     <section className="panel ev-panel" id="evPanel">
-      <div className="panel-h"><h2>{e.title}</h2></div>
-      <div className="tabs"><button type="button" className="on">{e.tabs.standard}</button><button type="button">{e.tabs.unmapped}</button></div>
-      <div className="ev-detail">
-        <div className="evd-col">
-          <div className="evd-struct evd-a">{e.structure}</div>
-          {sideA.map((g) => (
-            <div className={`evd-group evd-${g.side}`} key={g.title}>
-              <div className="evd-h">{g.title}</div>
-              {g.rows.map((row, i) => renderRow(row, `${g.title}-${i}`))}
-            </div>
-          ))}
-        </div>
-        <div className="evd-col">
-          {sideB.map((g) => (
-            <div className={`evd-group evd-${g.side}`} key={g.title}>
-              <div className="evd-h">{g.title}</div>
-              {g.rows.map((row, i) => renderRow(row, `${g.title}-${i}`))}
-            </div>
-          ))}
-          <div className="evd-more evd-b"><span>{e.more}</span><span className="r">39 <i>⌃</i></span></div>
-          <div className="evd-group evd-rest evd-b">
-            {(oxWorkbenchEventGroups.at(-1)?.rows ?? []).map((row, i) => renderRow(row, `rest-${i}`))}
-          </div>
-        </div>
+      <div className="panel-h"><h2>{dayTitleOf(props.day, e.titleTemplate)}</h2></div>
+      <div className="tabs">
+        <button type="button" className={tab === 'standard' ? 'on' : ''} onClick={() => setTab('standard')}>{fill(e.tabs.standard, count)}</button>
+        <button type="button" className={tab === 'unmapped' ? 'on' : ''} onClick={() => setTab('unmapped')}>{fill(e.tabs.unmapped, unmappedDay.length)}</button>
       </div>
-      <div className="ev-body">
-        <div className="ev-row"><span className="k">{e.body.structureKey}</span><span className="v">{e.structure}</span></div>
-        <div className="ev-row"><span className="k">{e.body.expiryKey}</span><span className="v">{e.body.expiry}</span></div>
-        <div className="ev-more">{e.body.more}</div>
+      <div className="ev-detail">
+        {tab === 'unmapped' ? (unmappedDay.length === 0
+          ? <div className="ox-wb-empty">{e.empty}</div>
+          : unmappedDay.map((row) => (
+            <button className="evd-row" type="button" key={row.key} onClick={(event) => props.onOpen(event.currentTarget)}>
+              <span className="t">{row.time ?? e.timeUnknown}</span>
+              <span className="c">{row.countryName ?? t.queue.unknownRegion}</span>
+              <span className="n"><i className="dot o" /><b>{row.title}</b></span>
+              <span className="k">{row.kind === 'financial-event' ? e.kind.financial : row.kind === 'central-bank-activity' ? e.kind.centralBank : row.kind === 'economic-indicator' ? e.kind.economic : row.kind}</span>
+              <span className="s" />
+            </button>
+          ))) : null}
+        {tab === 'standard' ? props.state === 'loading' && count === 0 ? <div className="ox-wb-empty">{e.loading}</div> : null : null}
+        {tab === 'standard' ? props.state === 'error' && count === 0 ? <div className="ox-wb-empty">{e.unreadable}</div> : null : null}
+        {tab === 'standard' ? props.state === 'ready' && count === 0 ? <div className="ox-wb-empty">{e.empty}</div> : null : null}
+        {tab === 'standard' ? groups.map((group) => (
+          <div className={`evd-group evd-${group.key === 'rest' ? 'b' : group.key === 'tier1' || group.key === 'tier2' ? 'a' : 'b'}`} key={group.key}>
+            <div className="evd-h">{group.title}</div>
+            {group.rows.map((row) => (
+              <button className="evd-row" type="button" key={row.key} onClick={(event) => props.onOpen(event.currentTarget)}>
+                <span className="t">{row.time}</span>
+                <span className="c">{row.region}</span>
+                <span className="n"><i className={`dot ${row.status === 'released' ? 'g' : 'o'}`} /><b>{row.name}</b></span>
+                <span className="k">{row.kind}</span>
+                <span className="s">{row.status === 'released' ? e.statusReleased : e.statusScheduled}</span>
+              </button>
+            ))}
+          </div>
+        )) : null}
       </div>
     </section>
   )

@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest'
 
 import { oxWorkbenchText } from '../../i18n/oxWorkbenchText'
 import { eventWatchCapabilityManifest } from '../../capability.manifest'
-import { oxWorkbenchCalendarEvents, oxWorkbenchEventGroups } from './oxWorkbenchData'
 
 const DIR = join(process.cwd(), 'capabilities/event-watch/ui/workbench')
 
@@ -22,20 +21,20 @@ describe('丑牛 · 事件工作台：形状与口径', () => {
     }
     expect(shape(zh)).toEqual(shape(en))
     expect(zh.queue.rows).toHaveLength(6)
-    expect(zh.queue.rows.slice(4).every((row) => row.day === 'tomorrow')).toBe(true)
-    expect(Number(zh.queue.rows[4]!.t.replace(':', ''))).toBeLessThan(Number(zh.queue.rows[5]!.t.replace(':', '')))
+    expect(zh.queue.title).toContain('未来 24 小时')
+    expect(en.queue.title).toContain('24h')
   })
 
-  it('当日事件清单是 12-23 的发布日（PCE / GDP / 个人收支），日历今天仍是 12-22', () => {
-    expect(oxWorkbenchText['zh-CN'].events.title).toContain('2026-12-23')
-    expect(oxWorkbenchText['zh-CN'].calendar.todayDay).toBe(22)
-    const names = oxWorkbenchEventGroups.flatMap((group) => group.rows.map((row) => row.n))
-    expect(names).toContain('核心 PCE 月率')
-    expect(names).toContain('GDP 年化季率')
-    expect(names).toContain('个人收入')
-    expect(names).toContain('个人支出')
-    expect(oxWorkbenchEventGroups.every((group) => group.title.length > 0)).toBe(true)
-    expect(oxWorkbenchCalendarEvents[23]?.length).toBe(4)
+  it('事件清单按一天分组且一级指标只出一组；队列是未来 24 小时', () => {
+    const t = oxWorkbenchText['zh-CN']
+    expect(t.events.titleTemplate).toContain('{day}')
+    expect(t.events.groupTier1).toContain('一级指标')
+    const source = readFileSync(join(DIR, 'oxWorkbenchPanels.tsx'), 'utf8')
+    expect(source).toContain('dayGroupsOf')
+    expect(source).not.toContain('一级指标 · 3')
+    expect(source).toContain('onSelectDay')
+    expect(readFileSync(join(DIR, 'oxWorkbenchModel.ts'), 'utf8')).toContain("key: 'tier1'")
+    expect(readFileSync(join(DIR, 'useOxWorkbenchLive.ts'), 'utf8')).toContain('macroEconomicCalendarClient.queryMonth')
   })
 
   it('主页动效与巳蛇/申猴一致：粒子网、beam、圈速、减少动效与停动都在', () => {
@@ -46,6 +45,8 @@ describe('丑牛 · 事件工作台：形状与口径', () => {
     expect(css).toContain('ox-wb-beamPulse 1.6s')
     expect(css).toContain('prefers-reduced-motion')
     expect(css).toContain('ox-wb-paused')
+    expect(css).toContain('overflow-y:auto')
+    expect(css).toContain('.cal-cell.sel')
     expect(css).not.toMatch(/(^|[^.])\.ox-workbench\s+\/\*/u)
   })
 

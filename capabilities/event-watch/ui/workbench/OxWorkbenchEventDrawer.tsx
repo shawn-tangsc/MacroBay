@@ -12,6 +12,8 @@ import { MarketCalendarInspector } from '../economic-calendar/MarketCalendarEven
 import { macroEconomicCalendarClient } from '../read/macroEconomicCalendarClient'
 import { marketCalendarClient } from '../read/marketCalendarClient'
 
+import './oxWorkbenchDrawer.css'
+
 /**
  * 工作台里点事件打开的详情：**直接复用产品现有事件抽屉**（CalendarInspector + MarketCalendarInspector）。
  * 遮罩 / 左侧 / large 640 / 标题 / 关闭 / Esc / 焦点锁都在 CalendarInspector 与平台 Drawer 里；

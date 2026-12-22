@@ -1,0 +1,135 @@
+/*
+ * 事件详情抽屉的视觉改造（参考 2026-12-23 丑牛工作台原型 drawer.css）。
+ * 逻辑仍是产品的 CalendarInspector + MarketCalendarInspector；这里只换皮：
+ * 深色渐变底、紫色描边卡片、标题渐变字、值区瓷砖、独立滚动。
+ * 作用域只落在抽屉本体 `.mi-calendar-detail`，不动页面。
+ */
+.mi-calendar-detail .ant-drawer-content {
+  background:
+    radial-gradient(520px 360px at 0% 0%, rgba(120,70,255,.22), transparent 60%),
+    radial-gradient(420px 300px at 100% 100%, rgba(0,210,255,.08), transparent 60%),
+    linear-gradient(180deg, #0d0920 0%, #090614 100%);
+  color: #eef2ff;
+  border-right: 1px solid rgba(160,130,255,.34);
+  box-shadow: 18px 0 60px rgba(0,0,0,.55), inset -1px 0 0 rgba(61,255,240,.08);
+}
+.mi-calendar-detail .ant-drawer-header {
+  background: rgba(8,6,20,.6);
+  border-bottom: 1px solid rgba(140,120,255,.2);
+  min-height: 58px;
+  padding: 0 18px 0 22px;
+}
+.mi-calendar-detail .ant-drawer-title { color: #eef2ff; font-size: 16px; font-weight: 700; letter-spacing: .04em; }
+.mi-calendar-detail .ant-drawer-body { padding: 0; background: transparent; overflow-y: auto; }
+.mi-calendar-detail .ant-drawer-close { color: #c9cdea; }
+.mi-calendar-detail-layer { position: fixed; inset: 0; z-index: 1200; }
+
+.mi-calendar-detail-container {
+  padding: 18px 20px 24px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: #eef2ff;
+  background: transparent;
+  font-family: "SF Pro Display","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;
+}
+.mi-calendar-detail-container .mi-economic-calendar__inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #eef2ff;
+}
+.mi-calendar-detail-container .mi-economic-calendar__inspector > h2 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: .01em;
+  background: linear-gradient(90deg, #fff, #d9ccff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.mi-calendar-detail-container .mi-economic-calendar__metadata {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.mi-calendar-detail-container .mi-economic-calendar__metadata > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 8px 12px;
+  border: 1px solid rgba(140,160,255,.14);
+  border-radius: 11px;
+  background: rgba(8,6,20,.5);
+}
+.mi-calendar-detail-container .mi-economic-calendar__metadata dt { color: #9aa3c7; font-size: 12px; flex: 0 0 auto; }
+.mi-calendar-detail-container .mi-economic-calendar__metadata dd { color: #eef2ff; font-size: 13px; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.mi-calendar-detail-container .mi-calendar-explanation,
+.mi-calendar-detail-container .mi-calendar-interpretation,
+.mi-calendar-detail-container .mi-calendar-content,
+.mi-calendar-detail-container .mi-source-writes,
+.mi-calendar-detail-container .mi-economic-calendar__values,
+.mi-calendar-detail-container [data-linked-official-values] {
+  border-radius: 16px;
+  border: 1px solid rgba(140,120,255,.22);
+  background: rgba(12,9,28,.72);
+  padding: 13px 16px 14px;
+}
+.mi-calendar-detail-container .mi-calendar-interpretation {
+  border-color: rgba(180,140,255,.34);
+  background: linear-gradient(160deg, rgba(80,45,180,.2), rgba(12,9,28,.75) 60%);
+}
+.mi-calendar-detail-container .mi-calendar-content > h3,
+.mi-calendar-detail-container .mi-calendar-interpretation > h3,
+.mi-calendar-detail-container .mi-source-writes__head,
+.mi-calendar-detail-container .mi-calendar-explanation > h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 14.5px;
+  font-weight: 650;
+  color: #eef2ff;
+}
+.mi-calendar-detail-container .mi-calendar-content > h3::before,
+.mi-calendar-detail-container .mi-calendar-interpretation > h3::before,
+.mi-calendar-detail-container .mi-calendar-explanation > h3::before {
+  content: "";
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: #b48cff;
+  box-shadow: 0 0 8px #b48cff;
+}
+.mi-calendar-detail-container .mi-calendar-content > h3::before { background: #ff9a4a; box-shadow: 0 0 8px #ff9a4a; }
+.mi-calendar-detail-container .mi-calendar-explanation p,
+.mi-calendar-detail-container .mi-calendar-content p { color: #eef0ff; font-size: 14px; line-height: 1.7; }
+.mi-calendar-detail-container .mi-calendar-interpretation p { color: #eef0ff; font-size: 14.5px; line-height: 1.7; }
+.mi-calendar-detail-container .mi-calendar-value__slot {
+  border-radius: 12px;
+  border: 1px solid rgba(140,160,255,.16);
+  background: rgba(8,6,20,.55);
+  padding: 10px 12px;
+}
+.mi-calendar-detail-container .mi-calendar-value__slot .mi-calendar-value__marker,
+.mi-calendar-detail-container .mi-calendar-value__input { color: #eef2ff; }
+.mi-calendar-detail-container .mi-economic-calendar__comparison-rule { color: #9aa3c7; font-size: 12px; }
+.mi-calendar-detail-container button { color: inherit; }
+.mi-calendar-detail-container a { color: #6fd8ff; border-bottom: 1px dashed rgba(111,216,255,.45); }
+.mi-calendar-detail-container [data-market-value="surprise"] {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,211,107,.2);
+  background: rgba(255,211,107,.04);
+}
+.mi-calendar-detail-container::-webkit-scrollbar,
+.mi-calendar-detail .ant-drawer-body::-webkit-scrollbar { width: 6px; }
+.mi-calendar-detail-container::-webkit-scrollbar-thumb,
+.mi-calendar-detail .ant-drawer-body::-webkit-scrollbar-thumb { background: rgba(140,120,255,.35); border-radius: 3px; }

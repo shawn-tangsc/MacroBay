@@ -1,4 +1,4 @@
-import { useLayoutEffect, useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react'
+import { useLayoutEffect, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react'
 
 import { EVENT_WATCH_AGENT_AVATAR_URL } from '../agentAvatar'
 import heroUrl from './assets/ox-hero.png'
@@ -8,6 +8,8 @@ import { OxWorkbenchEventDrawer } from './OxWorkbenchEventDrawer'
 import { OxWorkbenchStageCanvas } from './OxWorkbenchStageCanvas'
 import { OxWorkbenchCalendarPanel, OxWorkbenchEventsPanel, OxWorkbenchQueuePanel } from './OxWorkbenchPanels'
 import { useOxWorkbenchActive, useOxWorkbenchReducedMotion } from './oxWorkbenchMotion'
+import { queueRowsOf } from './oxWorkbenchModel'
+import { useOxWorkbenchLive } from './useOxWorkbenchLive'
 import { useOxWorkbenchText } from './oxWorkbenchTextRuntime'
 
 import './oxWorkbench.css'
@@ -34,6 +36,7 @@ function fitOf(width: number, height: number): Fit {
 /** 丑牛 · 事件工作台（页签页与殿里 full 抽屉共用同一份内容）。 */
 export function OxWorkbenchScreen(): ReactElement {
   const t = useOxWorkbenchText()
+  const live = useOxWorkbenchLive()
   const active = useOxWorkbenchActive()
   const reducedMotion = useOxWorkbenchReducedMotion()
   const animate = active && !reducedMotion
@@ -75,6 +78,7 @@ export function OxWorkbenchScreen(): ReactElement {
     top: `${Math.max(0, (fit.h - fit.dh * fit.s) / 2)}px`
   }
 
+  const queueRows = useMemo(() => queueRowsOf(live.events, live.asOf, live.timeZone, t), [live.events, live.asOf, live.timeZone, t])
   const openEvent = (trigger?: HTMLElement | null): void => {
     triggerRef.current = trigger ?? null
     setDrawerOpen(true)
@@ -121,9 +125,19 @@ export function OxWorkbenchScreen(): ReactElement {
           </aside>
           <OxWorkbenchCrew animate={animate} reducedMotion={reducedMotion} />
           <OxWorkbenchClock text={t.clock} />
-          <OxWorkbenchQueuePanel onOpen={() => openEvent()} />
-          <OxWorkbenchCalendarPanel />
-          <OxWorkbenchEventsPanel onOpen={() => openEvent()} />
+          <OxWorkbenchQueuePanel rows={queueRows} state={live.state} onOpen={() => openEvent()} />
+          <OxWorkbenchCalendarPanel
+            month={live.month}
+            selectedDay={live.selectedDay}
+            today={live.today}
+            events={live.events}
+            onSelectDay={live.selectDay}
+            onPrev={live.prevMonth}
+            onNext={live.nextMonth}
+            onThisMonth={live.thisMonth}
+            onRefresh={live.refresh}
+          />
+          <OxWorkbenchEventsPanel day={live.selectedDay} events={live.events} state={live.state} timeZone={live.timeZone} unmapped={live.unmapped} onOpen={(e) => openEvent(e)} />
         </main>
       </div>
       {drawerOpen ? <OxWorkbenchEventDrawer onClose={() => setDrawerOpen(false)} returnFocusTo={() => triggerRef.current} /> : null}

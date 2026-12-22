@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import { useLayoutEffect, useRef, type ReactElement } from 'react'
 
 import rimUrl from '../clock/assets/clock-rim.webp'
 
@@ -30,6 +30,30 @@ function arrowPath(angleDeg: number): string {
 /** 核心指标钟表（按 event-watch/ui/clock 源码几何复刻；只做整体等比缩放）。 */
 export function OxWorkbenchClock(props: Readonly<{ text: OxWorkbenchText['clock'] }>): ReactElement {
   const { text } = props
+  const areaRef = useRef<HTMLDivElement | null>(null)
+  const wrapRef = useRef<HTMLDivElement | null>(null)
+  const clockRef = useRef<HTMLDivElement | null>(null)
+  useLayoutEffect(() => {
+    const area = areaRef.current
+    const wrap = wrapRef.current
+    const clock = clockRef.current
+    if (area === null || wrap === null || clock === null) return undefined
+    const fitClock = (): void => {
+      const k = Math.min(1, area.clientWidth / 252, area.clientHeight / 248)
+      if (!Number.isFinite(k) || k <= 0) return
+      wrap.style.width = `${252 * k}px`
+      wrap.style.height = `${248 * k}px`
+      clock.style.transform = `scale(${k})`
+    }
+    fitClock()
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(fitClock)
+      observer.observe(area)
+      return () => { observer.disconnect() }
+    }
+    window.addEventListener('resize', fitClock)
+    return () => { window.removeEventListener('resize', fitClock) }
+  }, [])
   const pceAngle = 8
   const rateAngle = 180
   const pcePos = ringPoint(pceAngle, NAME_R)
@@ -44,9 +68,10 @@ export function OxWorkbenchClock(props: Readonly<{ text: OxWorkbenchText['clock'
   return (
     <section className="panel clock-panel" id="clockPanel">
       <div className="panel-h"><h2>{text.title}</h2></div>
-      <div className="clock-area" id="clockArea">
-        <div className="clock-scale" id="clockScale">
+      <div className="clock-area" id="clockArea" ref={areaRef}>
+        <div className="clock-scale" id="clockScale" ref={wrapRef}>
           <div
+            ref={clockRef}
             className="mi-clock" id="miClock"
             style={{
               '--mi-clock-center-x': '50%', '--mi-clock-center-y': '50%',
