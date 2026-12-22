@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 
+import { CandidateDetailBody } from './CandidateDetailBody'
 import { CandidatePools } from './CandidatePools'
 import { PostDetailPanel } from './PostDetailPanel'
 import { PublishedPanel } from './PublishedPanel'
@@ -38,7 +39,11 @@ export function NewsroomBody(props: NewsroomBodyProps): ReactElement {
           onRetryRuntime={reads.retryRuntime}
         />
         <section className="mid">
-          <CandidatePools resolveText={resolveText} />
+          <CandidatePools
+            selection={reads.selection}
+            onSelect={reads.onSelectCandidate}
+            resolveText={resolveText}
+          />
           <WritingPanel
             state={reads.writing}
             {...(reads.selectedId === undefined ? {} : { selectedId: reads.selectedId })}
@@ -57,12 +62,20 @@ export function NewsroomBody(props: NewsroomBodyProps): ReactElement {
           />
         </section>
         <section className="panel detail" id="detail">
-          <PostDetailPanel
-            view={reads.detail}
-            onRetry={reads.detail.state === 'board-unavailable' ? reads.retryBoard : reads.retryDetail}
-            resolveText={resolveText}
-            time={time}
-          />
+          {reads.selection.kind === 'candidate' ? (
+            <CandidateDetailBody
+              pool={reads.selection.pool}
+              index={reads.selection.index}
+              resolveText={resolveText}
+            />
+          ) : (
+            <PostDetailPanel
+              view={reads.detail}
+              onRetry={reads.detail.state === 'board-unavailable' ? reads.retryBoard : reads.retryDetail}
+              resolveText={resolveText}
+              time={time}
+            />
+          )}
         </section>
       </div>
     </div>

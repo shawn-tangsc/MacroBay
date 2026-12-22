@@ -34,8 +34,8 @@ export function NewsroomTopBar(props: NewsroomTopBarProps): ReactElement {
     : runtime.state === 'running'
       ? <div className="pill live">{t(newsroomKey('pill.busy'), { n: runtime.count })}</div>
       : runtime.state === 'idle'
-        ? <div className="pill state">{t(newsroomKey('pill.idle'))}</div>
-        : <div className="pill state">{t(newsroomKey('pill.runUnavailable'))}</div>
+        ? <div className="pill">{t(newsroomKey('pill.idle'))}</div>
+        : <div className="pill">{t(newsroomKey('pill.runUnavailable'))}</div>
 
   const sourcePill = board.state === 'loading'
     ? <div className="pill" aria-label={t(newsroomKey('loading'))}><LoadingSpinner size="sm" /></div>

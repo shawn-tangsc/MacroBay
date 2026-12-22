@@ -67,6 +67,10 @@ function flattenValues(node: unknown): string[] {
   return Object.values(node as Record<string, unknown>).flatMap(flattenValues)
 }
 
+function OpenKeysOf(language: 'zh-CN' | 'en-US'): string[] {
+  return Object.keys(newsroomText[language].pool).sort()
+}
+
 describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
   it('静态/演示字样在界面源码与文案表里清零（含注释）', () => {
     const files = [...walk(NEWSROOM_DIR), COPY_TABLE]
@@ -162,17 +166,27 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(newsroomText['zh-CN'].detail.kickerWriting).toBe('在编订单 · drafting')
     expect(newsroomText['zh-CN'].detail.chipWriting).toBe('drafting')
     expect(newsroomText['zh-CN'].pill.idle).toBe('IDLE · 班组待命')
-    expect(newsroomText['zh-CN'].pool.notConnected).toBe('候选数据暂未接入，接入后显示')
-    // D3：S1 只保留候选池实际消费的 5 个键（S2 再接前 49 个键已删净）。
-    expect(Object.keys(newsroomText['zh-CN'].pool).sort()).toEqual([
-      'materialSub', 'materialTitle', 'notConnected', 'viewSub', 'viewTitle'
-    ])
-    expect(Object.keys(newsroomText['en-US'].pool).sort()).toEqual([
-      'materialSub', 'materialTitle', 'notConnected', 'viewSub', 'viewTitle'
-    ])
+    // 用户新口径：无真实候选数据时显示带标注示例；候选池 v4 键恢复，未接入态键退场。
+    expect(newsroomText['zh-CN'].pool.demoNote).toBe('演示数据 · 尚未接入真实候选')
+    expect(Object.keys(newsroomText['zh-CN'].pool)).toContain('meta')
+    expect(Object.keys(newsroomText['zh-CN'].pool)).toContain('intake')
+    expect('notConnected' in newsroomText['zh-CN'].pool).toBe(false)
+    expect(OpenKeysOf('zh-CN')).toEqual(OpenKeysOf('en-US'))
   })
 
-  it('D5：字数只由服务侧给（契约必带 bodyChars，界面不算）；D6：idle/读不到的 pill 有静态点', () => {
+  it('候选示例数据只在 UI 展示层使用（不写库/不参与真实计数），读不到仍由真实读口错误态处理', () => {
+    const demo = join(NEWSROOM_DIR, 'newsroomDemoCandidates.ts')
+    expect(existsSync(demo)).toBe(true)
+    const demoSource = readFileSync(demo, 'utf8')
+    expect(demoSource).toContain('NEWSROOM_DEMO_CANDIDATES')
+    expect(demoSource).not.toContain('insert into')
+    const nonUi = walk(join(REPO_ROOT, 'capabilities/we-media'))
+      .filter((file) => !file.includes('/ui/'))
+      .map((file) => readFileSync(file, 'utf8'))
+    expect(nonUi.some((source) => source.includes('newsroomDemoCandidates') || source.includes('NEWSROOM_DEMO_CANDIDATES'))).toBe(false)
+  })
+
+  it('D5：字数只由服务侧给（契约必带 bodyChars，界面不算）；D6 按 PRD v7 不补静止点', () => {
     const contract = readFileSync(join(REPO_ROOT, 'capabilities/we-media/contracts/publishBoard.ts'), 'utf8')
     expect(contract).toContain('bodyChars: number')
     expect(contract).not.toContain('bodyChars?: number')
@@ -180,7 +194,7 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(model).toContain('bodyChars: post.bodyChars')
     expect(model).not.toContain('[...bodyText].length')
     const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
-    expect(css).toContain('.we-newsroom .pill.state::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--nr-muted);margin-right:6px}')
+    expect(css).not.toContain('.we-newsroom .pill.state::before')
   })
 
   it('新建的可见文案键都在本屏命名空间下（不写产品之外的零散文案）', () => {

@@ -193,7 +193,6 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('.brand h1')?.textContent).toContain('巳蛇 · 新闻编辑部')
     expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('IDLE · 班组待命')
     expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('发帖库 · 2 已发 / 2 在编')
-    expect(el.querySelector('.top .pills .pill.state')?.textContent ?? '').toContain('IDLE')
 
     expect(el.querySelectorAll('#writingGrid .hot-card')).toHaveLength(2)
     expect(el.querySelector('#writingGrid .hot-card .kind')?.textContent).toBe('drafting')
@@ -212,11 +211,14 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelectorAll('#detail .flow .step')).toHaveLength(11)
     expect(el.querySelector('#detail .step.on')).toBeNull()
 
-    // 候选池：S1 未接入（disabled 无动作），不渲染静态卡/0/0/入库数/初读占位。
+    // 候选池：无真实数据时显示带「演示数据」标注的 22:48 v4 示例 9+9，不混进真实计数。
     expect(el.querySelectorAll('.cand-panel')).toHaveLength(2)
-    expect(el.querySelectorAll('.cand')).toHaveLength(0)
-    expect(el.querySelector('.cand-row')?.textContent ?? '').toContain('候选数据暂未接入，接入后显示')
-    expect(el.querySelector('.cand-row')?.textContent ?? '').not.toContain('入库')
+    expect(el.querySelectorAll('.cand')).toHaveLength(18)
+    expect(el.querySelectorAll('.cand.rejected')).toHaveLength(2)
+    expect(el.querySelectorAll('.cand-note')).toHaveLength(2)
+    expect(el.querySelector('.cand-note')?.textContent).toBe('演示数据 · 尚未接入真实候选')
+    expect(el.querySelector('.mat-panel .panel-h .meta')?.textContent).toBe('入库 8/9')
+    expect(el.querySelector('.view-panel .panel-h .meta')?.textContent).toBe('入库 8/9')
     expect(el.querySelector('.cand-row')?.textContent ?? '').not.toContain('0/0')
     expect(el.querySelector('.cand-row .state-view__action')).toBeNull()
 
@@ -279,6 +281,37 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     await settle()
     expect(el.querySelector('#detail h3')?.textContent).toBe('标题尚未写出')
     expect(el.querySelector('#detail .muted')?.textContent).toBe('只有正文')
+  })
+
+  it('候选池示例：池头入库 8/9、9+9 示例与初读不写虚线卡；点示例进底部详情且带演示标识', async () => {
+    const { rows, details } = detailedRows()
+    const el = renderPage(clientOf({ rows, details }))
+    await settle()
+    expect(el.querySelectorAll('#matPool .cand')).toHaveLength(9)
+    expect(el.querySelectorAll('#viewPool .cand')).toHaveLength(9)
+    expect(el.querySelectorAll('#matPool .cand.rejected')).toHaveLength(1)
+    expect(el.querySelectorAll('#matPool .cand-intake')).toHaveLength(9)
+    expect(el.querySelectorAll('#matPool .cand-intake .life')).toHaveLength(9)
+    expect(el.querySelectorAll('#matPool .cand-ureq')).toHaveLength(5)
+    expect(el.querySelector('#matPool .cand .cand-intake')?.textContent ?? '').toContain('可写')
+    expect(el.querySelector('#matPool .cand .cand-intake')?.textContent ?? '').toContain('有效')
+    const rejected = el.querySelector('#matPool .cand.rejected') as HTMLButtonElement
+    expect(rejected.querySelector('.cand-st')?.textContent).toBe('初读不写')
+    const viewCard = el.querySelector('#viewPool .cand') as HTMLButtonElement
+    act(() => { viewCard.click() })
+    await settle()
+    expect(el.querySelector('#detail .cand-detail')).not.toBeNull()
+    expect(el.querySelector('#detail .kicker')?.textContent).toBe('候选观点 · 详情 · 尚未成帖')
+    expect(el.querySelector('#detail .cd-demo')?.textContent).toBe('演示数据 · 尚未接入真实候选')
+    expect(el.querySelector('#detail .cd-cols')).not.toBeNull()
+    expect(el.querySelector('#detail .flow')).toBeNull()
+    expect(el.querySelector('#detail .cd-intake')?.textContent ?? '').toContain('巳蛇 · 编辑部主任')
+    // 点已发成帖切回帖子详情，候选示例不改舞台。
+    const pub = el.querySelector('#pubList .news-item') as HTMLButtonElement
+    act(() => { pub.click() })
+    await settle()
+    expect(el.querySelector('#detail .kicker')?.textContent).toBe('已发成帖 · published')
+    expect(el.querySelectorAll('#detail .flow .step')).toHaveLength(11)
   })
 
   it('有运行单且当前棒已记录：BUSY、交接卡/调度行、苍墨忙态、11 棒仅选中这一单时高亮', async () => {
@@ -377,7 +410,6 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('IDLE · 班组待命')
     expect(el.querySelector('.editor-status button')).toBeNull()
     expect(el.querySelector('#detail')?.textContent).toBe(beforeDetail)
-    expect(el.querySelector('.top .pills .pill.state')?.textContent ?? '').toContain('IDLE')
   })
 
   it('列表读不到（错误+重试，不画空），详情读不到同样错误+重试，重试成功显示真值', async () => {

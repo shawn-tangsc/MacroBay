@@ -7,6 +7,7 @@ import {
   type NewsroomBoardRow,
   type NewsroomBoardState,
   type NewsroomListState,
+  type NewsroomPoolKind,
   type NewsroomPostDetail,
   type NewsroomRuntimeView,
   type NewsroomSelection,
@@ -25,6 +26,7 @@ export type NewsroomReads = Readonly<{
   selectedId?: string
   onSelectWriting: (row: NewsroomBoardRow) => void
   onSelectPublished: (row: NewsroomBoardRow) => void
+  onSelectCandidate: (pool: NewsroomPoolKind, index: number) => void
   retryBoard: () => void
   retryDetail: () => void
   retryRuntime: () => void
@@ -100,6 +102,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     }
     if (board.state !== 'ready') return
     setSelection((previous) => {
+      if (previous.kind === 'candidate') return previous
       if (previous.kind !== 'none') {
         const wanted = previous.kind === 'writing' ? 'drafting' : 'published'
         if (board.rows.some((row) => row.postId === previous.id && row.boardState === wanted)) return previous
@@ -118,6 +121,10 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
       return undefined
     }
     if (selection.kind === 'none') {
+      setDetail({ state: 'empty' })
+      return undefined
+    }
+    if (selection.kind === 'candidate') {
       setDetail({ state: 'empty' })
       return undefined
     }
@@ -148,6 +155,9 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
   const onSelectPublished = useCallback((row: NewsroomBoardRow): void => {
     setSelection({ kind: 'published', id: row.postId })
   }, [])
+  const onSelectCandidate = useCallback((pool: NewsroomPoolKind, index: number): void => {
+    setSelection({ kind: 'candidate', pool, index })
+  }, [])
   const retryBoard = useCallback((): void => {
     setBoardReload((value) => value + 1)
     setRuntimeReload((value) => value + 1)
@@ -166,7 +176,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     return { state: 'ready', rows: board.rows.filter((row) => row.boardState === 'published') }
   }, [board])
 
-  const selectedId = selection.kind === 'none' ? undefined : selection.id
+  const selectedId = selection.kind === 'writing' || selection.kind === 'published' ? selection.id : undefined
   const detailView: PostDetailView = useMemo(() => {
     if (detail.state !== 'post') return detail
     if (detail.post.boardState !== 'drafting') return detail
@@ -187,6 +197,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     ...(selectedId === undefined ? {} : { selectedId }),
     onSelectWriting,
     onSelectPublished,
+    onSelectCandidate,
     retryBoard,
     retryDetail,
     retryRuntime
