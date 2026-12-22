@@ -200,7 +200,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelectorAll('.news-item')).toHaveLength(60)
   })
 
-  it('忙碌态只在 busy=true 时出现；减少动效时不轮播、终端整段静态输出，卸载后定时器清零', () => {
+  it('减少动效时不轮播、终端整段静态输出，卸载后定时器清零', () => {
     stubReducedMotion(true)
     const raf = vi.fn((_cb: FrameRequestCallback) => 1)
     vi.stubGlobal('requestAnimationFrame', raf)
@@ -279,6 +279,42 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
       const group = mask.closest('svg')?.querySelector('g')
       expect(group?.getAttribute('mask')).toBe(`url(#${mask.getAttribute('id')})`)
     }
+  })
+
+  it('轮播推进只重置终端打字，不重挂头像/状态点/扫描条与 trait 动画循环', () => {
+    const raf = vi.fn((_cb: FrameRequestCallback) => 1)
+    const caf = vi.fn()
+    vi.stubGlobal('requestAnimationFrame', raf)
+    vi.stubGlobal('cancelAnimationFrame', caf)
+    const el = renderPage()
+    const badges = [...el.querySelectorAll('svg.badge')]
+    const deps = [...el.querySelectorAll('.dep')]
+    const statusDots = [...el.querySelectorAll('.dep .st i')]
+    const meters = [...el.querySelectorAll('.dep .meter > i')]
+    expect(badges).toHaveLength(2)
+    const rafCallsBefore = raf.mock.calls.length
+    const cafCallsBefore = caf.mock.calls.length
+
+    act(() => { vi.advanceTimersByTime(3400) })
+
+    const badgesAfter = [...el.querySelectorAll('svg.badge')]
+    expect(badgesAfter).toHaveLength(2)
+    expect(badgesAfter[0]).toBe(badges[0])
+    expect(badgesAfter[1]).toBe(badges[1])
+    const depsAfter = [...el.querySelectorAll('.dep')]
+    expect(depsAfter[0]).toBe(deps[0])
+    expect(depsAfter[1]).toBe(deps[1])
+    const dotsAfter = [...el.querySelectorAll('.dep .st i')]
+    expect(dotsAfter[0]).toBe(statusDots[0])
+    expect(dotsAfter[1]).toBe(statusDots[1])
+    const metersAfter = [...el.querySelectorAll('.dep .meter > i')]
+    expect(metersAfter[0]).toBe(meters[0])
+    expect(metersAfter[1]).toBe(meters[1])
+    // trait 动画的 rAF 循环没有被取消或重新启动。
+    expect(raf.mock.calls.length).toBe(rafCallsBefore)
+    expect(caf.mock.calls.length).toBe(cafCallsBefore)
+    // 打字机确实随新条目重置（墨尾 900ms 延迟前还没有行）。
+    expect(el.querySelectorAll('.dep.mo .term .ln')).toHaveLength(0)
   })
 
   it('角色特征动画：申猴尾巴/双耳摆动与视线眨眼按相位变化，减少动效回静止', () => {

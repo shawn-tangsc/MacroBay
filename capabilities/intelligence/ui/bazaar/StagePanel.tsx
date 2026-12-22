@@ -126,9 +126,6 @@ export function StagePanel(props: StagePanelProps): ReactElement {
     [current, t]
   )
   const animating = !reducedMotion && active
-  const itemKey = current === undefined
-    ? 'empty'
-    : current.kind === 'hot' ? `hot-${current.item.rank}` : `news-${current.item.id}`
   const status = current === undefined
     ? ''
     : current.kind === 'hot'
@@ -165,7 +162,6 @@ export function StagePanel(props: StagePanelProps): ReactElement {
       </div>
       <div className="deputies">
         <DeputyTerminal
-          key={`qing-${itemKey}-${transition}`}
           who="qing"
           name={t(bazaarKey('stage.deputyQing'))}
           role={t(bazaarKey('stage.roleQing'))}
@@ -179,7 +175,6 @@ export function StagePanel(props: StagePanelProps): ReactElement {
           resolveText={t}
         />
         <DeputyTerminal
-          key={`mo-${itemKey}-${transition}`}
           who="mo"
           name={t(bazaarKey('stage.deputyMo'))}
           role={t(bazaarKey('stage.roleMo'))}

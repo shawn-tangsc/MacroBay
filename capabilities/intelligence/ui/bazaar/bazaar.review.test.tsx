@@ -141,7 +141,7 @@ describe('申猴 · 情报黑市复核修改', () => {
     expect(status).not.toContain('##')
   })
 
-  it('忙态连推 6×3400ms：热点 4 行 mo 切到未判读新闻 1 行不越界崩溃（按条目标识重挂）', () => {
+  it('忙态连推 6×3400ms：热点 4 行 mo 切到未判读新闻 1 行不越界崩溃（终端进度按条目重置）', () => {
     const el = renderElement(pageElement())
     for (let step = 0; step < 5; step += 1) {
       act(() => { vi.advanceTimersByTime(3400) })
