@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PostBoardListResult, PostBoardListRow } from '../../contracts/postBoardList'
 import type { PostRunSource } from '../../contracts/postRunSource'
+import type { CandidateBoardRow, CandidateDetail } from '../../contracts/candidate'
 import type { NewsroomReadClient } from '../read/newsroomReadClient'
 import { NewsroomScreen } from './NewsroomScreen'
 import { NewsroomSurface } from './NewsroomSurface'
@@ -96,6 +97,8 @@ function clientOf(input: Readonly<{
   runtime?: NewsroomRuntimeRead | (() => Promise<NewsroomRuntimeRead>)
   details?: ReadonlyMap<string, PostRunSource | null | 'throw'>
   board?: () => Promise<PostBoardListResult>
+  candidateBoard?: NewsroomReadClient['candidateBoard']
+  candidateDetail?: NewsroomReadClient['candidateDetail']
 }>): NewsroomReadClient {
   const rows = input.rows ?? []
   const runtimeSource = input.runtime
@@ -115,7 +118,9 @@ function clientOf(input: Readonly<{
     listRuntime: async () => {
       if (typeof runtimeSource === 'function') return runtimeSource()
       return runtimeSource ?? { state: 'available', orders: [] }
-    }
+    },
+    ...(input.candidateBoard === undefined ? {} : { candidateBoard: input.candidateBoard }),
+    ...(input.candidateDetail === undefined ? {} : { candidateDetail: input.candidateDetail })
   }
 }
 
@@ -258,7 +263,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
 
     // 没有已发：不自动选中，显示点选提示。
     expect(el.querySelector('#detail .state-view')?.getAttribute('data-state')).toBe('empty')
-    expect(el.querySelector('#detail .state-view')?.textContent ?? '').toContain('点选在编订单或已发成帖，查看详情')
+    expect(el.querySelector('#detail .state-view')?.textContent ?? '').toContain('点选候选素材、候选观点、在编订单或已发成帖，查看详情')
     expect(el.querySelector('#pubList .state-view')?.getAttribute('data-state')).toBe('empty')
     expect(el.querySelector('#pubList')?.textContent ?? '').toContain('还没有已发成帖')
 
@@ -411,6 +416,98 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('IDLE · 班组待命')
     expect(el.querySelector('.editor-status button')).toBeNull()
     expect(el.querySelector('#detail')?.textContent).toBe(beforeDetail)
+  })
+
+  it('S2 真实候选优先：池头真实入库数、无演示标注；点真实卡进底部真实详情', async () => {
+    const realRow: CandidateBoardRow = {
+      id: 'cand-real-1', pool: 'material', contentKind: 'text', text: '真实素材正文',
+      sourceKind: 'external', sourceLabel: 'Binance', providerKind: 'module', providerId: 'module:news',
+      providerLabel: '新闻模块', enteredAt: 1_767_000_000_000, status: 'pooled', canWrite: 'writable',
+      validityKind: 'duration', validityHours: 24, validUntil: 1_767_300_000_000, judgedAt: 1_767_000_000_000,
+      imageState: 'none', writable: true, validityState: 'ok', createdAt: 1_767_000_000_000, updatedAt: 1_767_000_000_000
+    }
+    const viewRow: CandidateBoardRow = {
+      ...realRow, id: 'cand-real-v', pool: 'view', text: '真实观点正文', providerKind: 'user', userRequest: '别写太猛',
+      status: 'rejected', canWrite: 'unwritable', validityKind: 'none', validUntil: undefined, writable: false, validityState: 'not_stored'
+    }
+    const boardFor = (pool?: string) => ({
+      state: 'available' as const,
+      board: {
+        pools: {
+          material: { items: pool === 'view' ? [] : [realRow], counts: { writable: pool === 'view' ? 0 : 1, total: pool === 'view' ? 0 : 1 } },
+          view: { items: pool === 'material' ? [] : [viewRow], counts: { writable: 0, total: pool === 'material' ? 0 : 1 } }
+        },
+        gateStrip: [], recentDecision: null
+      }
+    })
+    const detail: CandidateDetail = {
+      ...realRow, sourceState: 'ok', decisions: [
+        { id: 1, candidateId: realRow.id, kind: 'gate', outcome: 'accept', canWrite: 'writable', validityKind: 'duration', validityHours: 24, validUntil: 1_767_300_000_000, reason: '值得写', decidedByKind: 'agent', decidedBy: 'zodiac-snake', decidedAt: 1_767_000_000_000 }
+      ],
+      recentDecision: { id: 1, candidateId: realRow.id, kind: 'gate', outcome: 'accept', canWrite: 'writable', validityKind: 'duration', validityHours: 24, validUntil: 1_767_300_000_000, reason: '值得写', decidedByKind: 'agent', decidedBy: 'zodiac-snake', decidedAt: 1_767_000_000_000 }
+    }
+    const candidateBoard = vi.fn(async (input?: { pool?: string }) => boardFor(input?.pool))
+    const el = renderPage(clientOf({
+      rows: [], candidateBoard,
+      candidateDetail: async (id) => id === realRow.id ? { state: 'available', candidate: detail } : { state: 'available', candidate: null }
+    }))
+    await settle()
+    expect(candidateBoard).toHaveBeenCalledWith({ pool: 'material' })
+    expect(candidateBoard).toHaveBeenCalledWith({ pool: 'view' })
+    expect(el.querySelector('.mat-panel .panel-h .meta')?.textContent).toBe('入库 1/1')
+    expect(el.querySelector('.view-panel .panel-h .meta')?.textContent).toBe('入库 0/1')
+    expect(el.querySelectorAll('.cand-note')).toHaveLength(0)
+    expect(el.querySelectorAll('#matPool .cand')).toHaveLength(1)
+    expect(el.querySelector('#matPool .cand .cand-text')?.textContent).toBe('真实素材正文')
+    expect(el.querySelector('#matPool .cand .cand-by .who')?.textContent).toBe('新闻模块')
+    expect(el.querySelector('#matPool .cand .kind-tag')?.textContent).toBe('文字')
+    expect(el.querySelector('#matPool .cand .cand-intake')?.textContent ?? '').toContain('可写')
+    expect(el.querySelector('#matPool .cand .cand-intake')?.textContent ?? '').toContain('24 小时')
+    expect(el.querySelector('#matPool .cand .cand-meta')?.textContent ?? '').toContain('入池')
+    expect(el.querySelector('#viewPool .cand.rejected .cand-st')?.textContent).toBe('初读不写')
+    expect(el.querySelector('#viewPool .cand-ureq .v')?.textContent).toBe('别写太猛')
+    const card = el.querySelector('#matPool .cand') as HTMLButtonElement
+    act(() => { card.click() })
+    await settle()
+    expect(el.querySelector('#detail .cand-detail')).not.toBeNull()
+    expect(el.querySelector('#detail .cd-demo')).toBeNull()
+    expect(el.querySelector('#detail .cd-intake')?.textContent ?? '').toContain('初读时刻')
+    expect(el.querySelector('#detail .cd-intake')?.textContent ?? '').toContain('理由')
+    expect(el.querySelector('#detail .cd-intake')?.textContent ?? '').toContain('值得写')
+    expect(el.querySelector('#detail .flow')).toBeNull()
+  })
+
+  it('S2 候选按池独立：素材读不到显示错误+重试，不拿示例顶；另一池真实为空显示带标注示例', async () => {
+    let materialCalls = 0
+    const candidateBoard = vi.fn(async (input?: { pool?: string }) => {
+      if (input?.pool === 'material') {
+        materialCalls += 1
+        return materialCalls === 1
+          ? { state: 'unavailable' as const, reasonCode: 'candidate-board-unreadable' }
+          : { state: 'available' as const, board: {
+            pools: {
+              material: { items: [], counts: { writable: 0, total: 0 } },
+              view: { items: [], counts: { writable: 0, total: 0 } }
+            }, gateStrip: [], recentDecision: null } }
+      }
+      return { state: 'available' as const, board: {
+        pools: {
+          material: { items: [], counts: { writable: 0, total: 0 } },
+          view: { items: [], counts: { writable: 0, total: 0 } }
+        }, gateStrip: [], recentDecision: null } }
+    })
+    const el = renderPage(clientOf({ rows: [], candidateBoard }))
+    await settle()
+    expect(el.querySelector('#matPool .state-view[data-state="error"]')?.textContent ?? '').toContain('这次没读到候选素材')
+    expect(el.querySelectorAll('#matPool .cand')).toHaveLength(0)
+    expect(el.querySelector('#matPool')?.textContent ?? '').not.toContain('入库 8/9')
+    expect(el.querySelectorAll('#viewPool .cand')).toHaveLength(9)
+    expect(el.querySelector('.view-panel .panel-h .meta')?.textContent).toBe('示例 · 入库 8/9')
+    const retry = el.querySelector('#matPool .state-view__action') as HTMLButtonElement
+    act(() => { retry.click() })
+    await settle()
+    expect(materialCalls).toBe(2)
+    expect(el.querySelector('.mat-panel .panel-h .meta')?.textContent).toBe('示例 · 入库 8/9')
   })
 
   it('列表读不到（错误+重试，不画空），详情读不到同样错误+重试，重试成功显示真值', async () => {

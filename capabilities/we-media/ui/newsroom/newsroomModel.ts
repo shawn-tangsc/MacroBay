@@ -7,6 +7,7 @@
 import type { PostBoardListCounts, PostBoardListRow } from '../../contracts/postBoardList'
 import type { PostRunSource } from '../../contracts/postRunSource'
 import { writerDisplayName } from '../../agents/writerNames'
+import type { CandidateBoardCounts, CandidateBoardRow, CandidateDetail } from '../../contracts/candidate'
 
 export const NEWSROOM_KEY_BASE = 'pages.weMedia.newsroom'
 
@@ -70,7 +71,7 @@ export type NewsroomSelection =
   | Readonly<{ kind: 'none' }>
   | Readonly<{ kind: 'writing'; id: string }>
   | Readonly<{ kind: 'published'; id: string }>
-  | Readonly<{ kind: 'candidate'; pool: NewsroomPoolKind; index: number }>
+  | Readonly<{ kind: 'candidate'; pool: NewsroomPoolKind; index: number; id?: string }>
 
 export type NewsroomPoolKind = 'material' | 'view'
 
@@ -148,6 +149,18 @@ export type NewsroomRuntimeView =
   | Readonly<{ state: 'idle' }>
   | Readonly<{ state: 'running'; count: number; latest: NewsroomRunningOrder }>
   | Readonly<{ state: 'unavailable' }>
+
+export type CandidatePoolState =
+  | Readonly<{ state: 'loading' }>
+  | Readonly<{ state: 'error' }>
+  | Readonly<{ state: 'sample'; reason: 'not-wired' | 'empty' }>
+  | Readonly<{ state: 'real'; items: readonly CandidateBoardRow[]; counts: CandidateBoardCounts }>
+
+export type CandidateDetailState =
+  | Readonly<{ state: 'empty' }>
+  | Readonly<{ state: 'loading' }>
+  | Readonly<{ state: 'error' }>
+  | Readonly<{ state: 'real'; candidate: CandidateDetail }>
 
 /** 群名里出现「申猴」时整枚隐藏（数据保留原值）。 */
 export function showGroupName(groupName: string | null | undefined): boolean {

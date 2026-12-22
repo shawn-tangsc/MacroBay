@@ -365,6 +365,7 @@
 .we-newsroom .cand-src .k{flex:none;color:var(--nr-muted);padding:0 5px;border-radius:4px;border:1px solid var(--nr-c5)}
 .we-newsroom .cand-src .v{min-width:0;color:var(--nr-c70);overflow-wrap:anywhere}
 .we-newsroom .cand-src .v.none{color:var(--nr-muted);font-style:normal}
+.we-newsroom .cand-meta{margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;font-family:var(--nr-mono);font-size:var(--nr-fs-9-5);line-height:1.5;color:var(--nr-muted)}
 .we-newsroom .cand-panel .panel-h{flex-wrap:nowrap}
 .we-newsroom .cand-by{margin-top:4px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-family:var(--nr-mono);font-size:var(--nr-fs-9-5);line-height:1.5}
 .we-newsroom .cand-by .k{color:var(--nr-muted);padding:0 5px;border-radius:4px;border:1px solid var(--nr-c5)}

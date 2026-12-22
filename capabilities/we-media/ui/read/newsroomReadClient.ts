@@ -1,7 +1,9 @@
 import type { PostBoardListResult } from '../../contracts/postBoardList'
 import type { PostRunSource } from '../../contracts/postRunSource'
+import type { CandidateBoardInput, CandidateBoardResult, CandidateDetailResult } from '../../contracts/candidate'
 import { createPostBoardListClient } from './postBoardClient'
 import { createPostRunSourceClient } from './postRunSourceClient'
+import { createCandidateClient } from './candidateClient'
 import {
   NEWSROOM_STEPS,
   type NewsroomCurrentStep,
@@ -23,6 +25,8 @@ export type NewsroomReadClient = Readonly<{
   listBoard: () => Promise<PostBoardListResult>
   postDetail: (postId: string) => Promise<PostRunSource | null>
   listRuntime: () => Promise<NewsroomRuntimeRead>
+  candidateBoard?: (input?: CandidateBoardInput) => Promise<CandidateBoardResult>
+  candidateDetail?: (id: string) => Promise<CandidateDetailResult>
 }>
 
 export type NewsroomHallHost = Readonly<{
@@ -143,6 +147,10 @@ async function readRunningOrders(host: NewsroomHallHost): Promise<NewsroomRuntim
 export type NewsroomReadDeps = Readonly<{
   board?: Readonly<{ list: () => Promise<PostBoardListResult> }>
   postSource?: Readonly<{ postRunSource: (requestKey: string) => Promise<PostRunSource | null> }>
+  candidates?: Readonly<{
+    board: (input?: CandidateBoardInput) => Promise<CandidateBoardResult>
+    detail: (id: string) => Promise<CandidateDetailResult>
+  }>
   hall?: NewsroomHallHost
 }>
 
@@ -150,6 +158,7 @@ export type NewsroomReadDeps = Readonly<{
 export function createNewsroomReadClient(deps: NewsroomReadDeps = {}): NewsroomReadClient {
   const board = deps.board ?? createPostBoardListClient()
   const postSource = deps.postSource ?? createPostRunSourceClient()
+  const candidates = deps.candidates ?? createCandidateClient()
   return Object.freeze({
     listBoard: () => board.list(),
     postDetail: (postId) => postSource.postRunSource(postId),
@@ -157,6 +166,8 @@ export function createNewsroomReadClient(deps: NewsroomReadDeps = {}): NewsroomR
       const host = deps.hall ?? hostOf()
       if (host === undefined) return Object.freeze({ state: 'unavailable', reasonCode: 'agent-hall-bridge-missing' })
       return readRunningOrders(host)
-    }
+    },
+    candidateBoard: (input) => candidates.board(input),
+    candidateDetail: (id) => candidates.detail(id)
   })
 }

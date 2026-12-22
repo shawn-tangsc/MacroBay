@@ -4,6 +4,8 @@ import type { NewsroomReadClient } from '../read/newsroomReadClient'
 import {
   defaultSelectionOf,
   postDetailFromSource,
+  type CandidateDetailState,
+  type CandidatePoolState,
   type NewsroomBoardRow,
   type NewsroomBoardState,
   type NewsroomListState,
@@ -27,6 +29,11 @@ export type NewsroomReads = Readonly<{
   onSelectWriting: (row: NewsroomBoardRow) => void
   onSelectPublished: (row: NewsroomBoardRow) => void
   onSelectCandidate: (pool: NewsroomPoolKind, index: number) => void
+  onSelectRealCandidate: (pool: NewsroomPoolKind, index: number, id: string) => void
+  candidatePools: Readonly<{ material: CandidatePoolState; view: CandidatePoolState }>
+  candidateDetail: CandidateDetailState
+  retryCandidatePool: (pool: NewsroomPoolKind) => void
+  retryCandidateDetail: () => void
   retryBoard: () => void
   retryDetail: () => void
   retryRuntime: () => void
@@ -51,7 +58,12 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
   const [boardReload, setBoardReload] = useState(0)
   const [runtimeReload, setRuntimeReload] = useState(0)
   const [detailReload, setDetailReload] = useState(0)
+  const [candidateDetailReload, setCandidateDetailReload] = useState(0)
   const [listEpoch, setListEpoch] = useState(0)
+  const [candidateReload, setCandidateReload] = useState<Readonly<{ material: number; view: number }>>({ material: 0, view: 0 })
+  const [candidateMaterial, setCandidateMaterial] = useState<CandidatePoolState>({ state: 'loading' })
+  const [candidateView, setCandidateView] = useState<CandidatePoolState>({ state: 'loading' })
+  const [candidateDetail, setCandidateDetail] = useState<CandidateDetailState>({ state: 'empty' })
   const wasActiveRef = useRef(active)
   const boardRef = useRef<NewsroomBoardState>({ state: 'loading' })
 
@@ -63,6 +75,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     if (!active) return
     setBoardReload((value) => value + 1)
     setRuntimeReload((value) => value + 1)
+    setCandidateReload((value) => ({ material: value.material + 1, view: value.view + 1 }))
   }, [active])
 
   useEffect(() => {
@@ -94,6 +107,62 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     }).catch(() => { if (alive) setRuntime({ state: 'unavailable' }) })
     return () => { alive = false }
   }, [client, runtimeReload])
+
+  const loadCandidatePool = useCallback((pool: NewsroomPoolKind, aliveRef: { alive: boolean }): void => {
+    const setter = pool === 'material' ? setCandidateMaterial : setCandidateView
+    if (client.candidateBoard === undefined) {
+      setter({ state: 'sample', reason: 'not-wired' })
+      return
+    }
+    setter({ state: 'loading' })
+    void client.candidateBoard({ pool }).then((result) => {
+      if (!aliveRef.alive) return
+      if (result.state === 'unavailable') {
+        setter({ state: 'error' })
+        return
+      }
+      const data = result.board.pools[pool]
+      if (data.items.length === 0) {
+        setter({ state: 'sample', reason: 'empty' })
+        return
+      }
+      setter({ state: 'real', items: data.items, counts: data.counts })
+    }).catch(() => { if (aliveRef.alive) setter({ state: 'error' }) })
+  }, [client])
+
+  useEffect(() => {
+    const ref = { alive: true }
+    loadCandidatePool('material', ref)
+    return () => { ref.alive = false }
+  }, [loadCandidatePool, candidateReload.material])
+
+  useEffect(() => {
+    const ref = { alive: true }
+    loadCandidatePool('view', ref)
+    return () => { ref.alive = false }
+  }, [loadCandidatePool, candidateReload.view])
+
+  useEffect(() => {
+    if (selection.kind !== 'candidate' || selection.id === undefined) {
+      setCandidateDetail({ state: 'empty' })
+      return undefined
+    }
+    if (client.candidateDetail === undefined) {
+      setCandidateDetail({ state: 'error' })
+      return undefined
+    }
+    let alive = true
+    setCandidateDetail({ state: 'loading' })
+    void client.candidateDetail(selection.id).then((result) => {
+      if (!alive) return
+      if (result.state === 'unavailable' || result.candidate === null) {
+        setCandidateDetail({ state: 'error' })
+        return
+      }
+      setCandidateDetail({ state: 'real', candidate: result.candidate })
+    }).catch(() => { if (alive) setCandidateDetail({ state: 'error' }) })
+    return () => { alive = false }
+  }, [client, selection, candidateDetailReload])
 
   useEffect(() => {
     if (board.state === 'error') {
@@ -158,12 +227,19 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
   const onSelectCandidate = useCallback((pool: NewsroomPoolKind, index: number): void => {
     setSelection({ kind: 'candidate', pool, index })
   }, [])
+  const onSelectRealCandidate = useCallback((pool: NewsroomPoolKind, index: number, id: string): void => {
+    setSelection({ kind: 'candidate', pool, index, id })
+  }, [])
   const retryBoard = useCallback((): void => {
     setBoardReload((value) => value + 1)
     setRuntimeReload((value) => value + 1)
   }, [])
   const retryDetail = useCallback((): void => { setDetailReload((value) => value + 1) }, [])
   const retryRuntime = useCallback((): void => { setRuntimeReload((value) => value + 1) }, [])
+  const retryCandidatePool = useCallback((pool: NewsroomPoolKind): void => {
+    setCandidateReload((value) => ({ ...value, [pool]: value[pool] + 1 }))
+  }, [])
+  const retryCandidateDetail = useCallback((): void => { setCandidateDetailReload((value) => value + 1) }, [])
 
   const writing: NewsroomListState = useMemo(() => {
     if (board.state === 'loading') return { state: 'loading' }
@@ -198,6 +274,11 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     onSelectWriting,
     onSelectPublished,
     onSelectCandidate,
+    onSelectRealCandidate,
+    candidatePools: Object.freeze({ material: candidateMaterial, view: candidateView }),
+    candidateDetail,
+    retryCandidatePool,
+    retryCandidateDetail,
     retryBoard,
     retryDetail,
     retryRuntime

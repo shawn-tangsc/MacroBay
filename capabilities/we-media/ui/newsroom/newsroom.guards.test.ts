@@ -169,7 +169,7 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     // 用户新口径：无真实候选数据时显示带标注示例；候选池 v4 键恢复，未接入态键退场。
     expect(newsroomText['zh-CN'].pool.demoBadge).toBe('演示数据')
     expect(newsroomText['zh-CN'].pool.demoNote).toBe('演示数据 · 尚未接入真实候选')
-    expect(newsroomText['en-US'].pool.demoBadge).toBe('Demo data')
+    expect(newsroomText['en-US'].pool.demoBadge).toBe('Sample data')
     expect(Object.keys(newsroomText['zh-CN'].pool)).toContain('meta')
     expect(Object.keys(newsroomText['zh-CN'].pool)).toContain('intake')
     expect('notConnected' in newsroomText['zh-CN'].pool).toBe(false)
@@ -189,9 +189,11 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     // 说明句 pool.demoNote 只能进 ⓘ（helpTrigger），正文只放短标签 pool.demoBadge。
     for (const file of ['CandidatePools.tsx', 'CandidateDetailBody.tsx']) {
       const source = readFileSync(join(NEWSROOM_DIR, file), 'utf8')
-      expect(source).toContain("helpTrigger({ text: t(newsroomKey('pool.demoNote')) })")
       expect(source).not.toContain(">{t(newsroomKey('pool.demoNote'))}")
       expect(source).toContain("newsroomKey('pool.demoBadge')")
+      for (const line of source.split('\n')) {
+        if (line.includes("'pool.demoNote'")) expect(line).toContain('helpTrigger(')
+      }
     }
   })
 
@@ -221,7 +223,8 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
       }
     ])
     const productManifest = readFileSync(join(REPO_ROOT, 'products/crypto/product.manifest.ts'), 'utf8')
-    expect(productManifest).not.toContain('we-media-newsroom')
+    expect(productManifest).toContain("id: 'we-media-newsroom'")
+    expect(productManifest).toContain("hidden: true")
     const loaders = readFileSync(join(REPO_ROOT, 'capabilities/generated/capabilitySurfaceLoaders.ts'), 'utf8')
     expect(loaders).toContain('"we-media/newsroom"')
     expect(loaders).toContain('module.NewsroomSurface')

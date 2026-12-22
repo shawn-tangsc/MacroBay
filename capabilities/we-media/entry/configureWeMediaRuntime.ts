@@ -5,6 +5,7 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 
 import type { PostNewsReadPort } from '../contracts/newsPort'
+import { registerCandidateIpc } from '../ipc/candidateIpc'
 import { registerPostBoardListIpc } from '../ipc/postBoardIpc'
 import { registerPostRunSourceIpc } from '../ipc/postRunSourceIpc'
 import { wirePostGenerationStack } from './wirePostGenerationStack'
@@ -44,6 +45,7 @@ function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
   if (ports.registerIpc !== undefined) {
     registerPostRunSourceIpc(ports.productId, ports.registerIpc)
     registerPostBoardListIpc(ports.productId, ports.registerIpc)
+    registerCandidateIpc(ports.productId, ports.registerIpc)
   }
 }
 
