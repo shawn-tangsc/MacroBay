@@ -64,10 +64,10 @@
 <text x="62" y="367" class="chipSub" font-size="10">capabilities[12] · serviceRoutes · agents(默认助手) · shellContributions</text>
 <rect x="361" y="308" width="296" height="126" rx="10" class="chip productChip"/>
 <text x="373" y="332" class="chipTitle" font-size="12.5" font-weight="600">contracts/</text>
-<text x="373" y="352" class="chipSub" font-size="10">IPC 方法名 / 路由形状 / 默认助手身份（6 个）</text>
+<text x="373" y="352" class="chipSub" font-size="10">IPC 方法名 / 路由形状 / 默认助手身份（4 个）</text>
 <rect x="672" y="308" width="296" height="126" rx="10" class="chip productChip"/>
 <text x="684" y="332" class="chipTitle" font-size="12.5" font-weight="600">catalogs/</text>
-<text x="684" y="352" class="chipSub" font-size="10">角色目录 · 通知审批/事件键 · 分析目录（6 个）</text>
+<text x="684" y="352" class="chipSub" font-size="10">角色目录 · 通知审批/事件键 · 分析目录（7 个）</text>
 <rect x="983" y="308" width="296" height="126" rx="10" class="chip productChip"/>
 <text x="995" y="332" class="chipTitle" font-size="12.5" font-weight="600">desktop/</text>
 <text x="995" y="352" class="chipSub" font-size="10">页面组合 · 挂载位 · 产品主题文案 · 薄传输客户端</text>
@@ -258,7 +258,7 @@
 <rect x="1350" y="1052" width="340" height="216" rx="10" class="sideCard"/>
 <text x="1364" y="1076" class="sideTitle" font-size="12.5" font-weight="700">⑥ 实测基线（2026-12-22 09:10，9407d585c）</text>
 <text x="1364" y="1096" class="sideSub" font-size="10">• products/crypto：只有 README、product.manifest.ts、</text>
-<text x="1364" y="1112" class="sideSub" font-size="10">  contracts/(6)、catalogs/(6)、desktop/；</text>
+<text x="1364" y="1112" class="sideSub" font-size="10">  contracts/(4)、catalogs/(7)、desktop/；</text>
 <text x="1364" y="1128" class="sideSub" font-size="10">  非测试 ts/tsx 49；无 service/ application/ jobs/</text>
 <text x="1364" y="1144" class="sideSub" font-size="10">• 能力包 12 个（均有 capability.manifest.ts）：</text>
 <text x="1364" y="1160" class="sideSub" font-size="10">  briefing derivatives event-watch funds-ledger</text>

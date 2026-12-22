@@ -181,8 +181,10 @@ MacroBay/
 
 Provider credentials are stored through the platform secret store backed by Electron
 `safeStorage`. The renderer sees only masked previews and readiness flags. A product-id rename keeps
-old data readable through the platform's product-identity alias migration (old data directory and
-product-scoped database rows are migrated to `crypto` without dropping old data).
+old data readable through the platform's product-identity alias migration: the product registers
+the legacy id (`market-intelligence` → `crypto`) at startup; the platform copies the old data
+directory to `crypto` (old directory is kept) and migrates product-scoped database rows via
+migration `0057_product_identity_aliases`, without dropping old data.
 
 ## Time and evidence
 
