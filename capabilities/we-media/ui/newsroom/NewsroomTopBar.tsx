@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import type { ReactElement } from 'react'
 
 import { LoadingSpinner } from '@platform/ui/components/loading'
 
@@ -9,27 +9,19 @@ import {
   type NewsroomResolveText,
   type NewsroomRuntimeView
 } from './newsroomModel'
-import type { NewsroomTime } from './newsroomTime'
 
 export type NewsroomTopBarProps = Readonly<{
   board: NewsroomBoardState
   runtime: NewsroomRuntimeView
   resolveText: NewsroomResolveText
-  time: NewsroomTime
   paused?: boolean
   /** 页面宿主用 div 避免嵌套 header；抽屉/独立屏默认 header。 */
   as?: 'header' | 'div'
 }>
 
-/** 顶栏：品牌 + 三枚药丸（运行态 / 发帖库计数 / 时钟）。加载与读不到时不写 0。 */
+/** 顶栏：品牌 + 两枚药丸（运行态 / 发帖库计数）。加载与读不到时不写 0；时钟已按用户 04:14 去掉。 */
 export function NewsroomTopBar(props: NewsroomTopBarProps): ReactElement {
-  const { board, runtime, resolveText: t, time, paused = false, as: Tag = 'header' } = props
-  const [now, setNow] = useState<Date>(() => new Date())
-  useEffect(() => {
-    if (paused) return undefined
-    const id = setInterval(() => { setNow(new Date()) }, 1000)
-    return () => { clearInterval(id) }
-  }, [paused])
+  const { board, runtime, resolveText: t, paused = false, as: Tag = 'header' } = props
 
   const runtimePill = runtime.state === 'loading'
     ? <div className="pill" aria-label={t(newsroomKey('loading'))}><LoadingSpinner size="sm" /></div>
@@ -57,7 +49,6 @@ export function NewsroomTopBar(props: NewsroomTopBarProps): ReactElement {
       <div className="pills">
         {runtimePill}
         {sourcePill}
-        <div className="pill">{time.clock(now)}</div>
       </div>
     </Tag>
   )

@@ -37,7 +37,6 @@ export function NewsroomScreen(props: NewsroomScreenProps): ReactElement {
           board={reads.board}
           runtime={reads.runtime}
           resolveText={resolveText}
-          time={time}
           paused={!reads.active}
           {...(topBarAs === undefined ? {} : { as: topBarAs })}
         />

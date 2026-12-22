@@ -56,7 +56,7 @@ export function NewsroomSurface(props: NewsroomSurfaceProps): ReactElement {
         widthPx={widthPx}
         headerSlot={(
           <div className="we-nr-top">
-            <NewsroomTopBar board={reads.board} runtime={reads.runtime} resolveText={resolveText} time={time} paused={!reads.active} />
+            <NewsroomTopBar board={reads.board} runtime={reads.runtime} resolveText={resolveText} paused={!reads.active} />
           </div>
         )}
         onClose={onClose}

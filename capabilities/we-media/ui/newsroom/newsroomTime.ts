@@ -2,12 +2,11 @@
  * 巳蛇 · 新闻编辑部 — 时间展示辅助（只消费平台时间层）。
  *
  * 显示时区来自窗口级 `ShellTimeZoneProvider`，不写死东八区、不手切原始字符串。
- * 列表行、日期分组、顶栏时钟都从同一份 Intl 字段拆分派生。
+ * 列表行、日期分组、详情/候选时刻都从同一份 Intl 字段拆分派生。
  */
 import {
   formatShellDay,
   formatShellTimeOfDay,
-  formatShellTimeZoneLabel,
   type ShellTimePrecision
 } from '@platform/ui/time/shellTimeFormat'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
@@ -31,8 +30,6 @@ export type NewsroomTime = Readonly<{
   monthDay: (iso: string) => string
   /** 日分组标题（走文案键填年/月/日数字）。 */
   dayLabel: (iso: string, resolveText: NewsroomResolveText) => string
-  /** 顶栏时钟：本地 HH:MM:SS + 时区短名。 */
-  clock: (now: Date) => string
 }>
 
 function partsOf(iso: string, timeZone: string): Readonly<{ year: string; month: string; day: string }> | null {
@@ -80,11 +77,6 @@ export function makeNewsroomTime(
       const parts = partsOf(iso, timeZone)
       if (parts === null) return iso
       return resolveText(newsroomKey('published.daysep'), parts)
-    },
-    clock: (now: Date): string => {
-      const time = formatShellTimeOfDay(now.toISOString(), { timeZone, precision: 'second' }) ?? ''
-      const zone = formatShellTimeZoneLabel(timeZone, locale, now)
-      return `${time} ${zone}`
     }
   }
 }

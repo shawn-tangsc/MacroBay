@@ -17,7 +17,7 @@ import { NEWSROOM_STEPS, newsroomKey, showGroupName, shortId } from './newsroomM
 /**
  * S1 真实态守卫：
  * 1. 演示/静态占位字样清零；静态快照文件已退出；
- * 2. 无 3.6s 步进与演示循环（setInterval 只允许顶栏时钟）；无静态候选数组兜底；
+ * 2. 无 3.6s 步进与演示循环（无 setInterval）；无静态候选数组兜底；
  * 3. 六工位头像为 23:54 版内联蛇形 SVG（currentColor、aria-hidden、mask id 唯一、76% 尺寸），字徽 keys 已删；
  * 4. 中英两套键集相等、文案无空句、英文无中文；
  * 5. 断点/减少动效/Surface 入口保持。
@@ -84,13 +84,13 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(hits).toEqual([])
   })
 
-  it('静态快照已退出，且无 3.6s 步进/演示循环定时器（setInterval 只允许顶栏时钟）', () => {
+  it('静态快照已退出，且无 3.6s 步进/演示循环/顶栏时钟定时器（无 setInterval）', () => {
     expect(existsSync(join(NEWSROOM_DIR, 'newsroomStaticData.ts'))).toBe(false)
     const files = walk(NEWSROOM_DIR)
     const intervalHits = files
       .filter((file) => readFileSync(file, 'utf8').includes('setInterval'))
       .map((file) => file.replace(`${REPO_ROOT}/`, ''))
-    expect(intervalHits).toEqual(['capabilities/we-media/ui/newsroom/NewsroomTopBar.tsx'])
+    expect(intervalHits).toEqual([])
     const hits: string[] = []
     for (const file of files) {
       const source = readFileSync(file, 'utf8')
@@ -223,6 +223,18 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(newsroomText['en-US'].flow).toEqual({ sid: '[{step}]' })
     // 左舞台的当前棒键仍在（只是详情不列流程）。
     expect(newsroomKey('flow.sid')).toBe('pages.weMedia.newsroom.flow.sid')
+  })
+
+  it('顶栏不含时钟（用户 04:14）：无 time.clock、无 now 定时器；其它时刻显示辅助保留', () => {
+    const topbar = readFileSync(join(NEWSROOM_DIR, 'NewsroomTopBar.tsx'), 'utf8')
+    expect(topbar).not.toContain('time.clock')
+    expect(topbar).not.toContain('setInterval')
+    expect(topbar).not.toContain('useState')
+    const time = readFileSync(join(NEWSROOM_DIR, 'newsroomTime.ts'), 'utf8')
+    expect(time).not.toContain('clock:')
+    expect(time).not.toContain('formatShellTimeZoneLabel')
+    expect(time).toContain('instant:')
+    expect(time).toContain('timeOfDay:')
   })
 
   it('入口走殿里头像 surface（newsroom / primary），不走左侧菜单且旧 post-run 已替换', () => {

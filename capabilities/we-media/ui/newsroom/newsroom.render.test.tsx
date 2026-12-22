@@ -194,10 +194,11 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     const el = renderPage(client)
     await settle()
 
-    expect(el.querySelectorAll('.top .pill')).toHaveLength(3)
+    expect(el.querySelectorAll('.top .pill')).toHaveLength(2)
     expect(el.querySelector('.brand h1')?.textContent).toContain('巳蛇 · 新闻编辑部')
     expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('IDLE · 班组待命')
     expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('发帖库 · 2 已发 / 2 在编')
+    expect(el.querySelector('.top .pills')?.textContent ?? '').not.toMatch(/\d{2}:\d{2}:\d{2}/)
 
     expect(el.querySelectorAll('#writingGrid .hot-card')).toHaveLength(2)
     expect(el.querySelector('#writingGrid .hot-card .kind')?.textContent).toBe('drafting')
@@ -555,19 +556,19 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('发帖库 · 1 已发 / 0 在编')
   })
 
-  it('无运行单静止：删除 3.6s 步进；15 秒内除时钟外无变化；卸载后无残留', async () => {
+  it('无运行单静止：无 3.6s 步进与时钟；15 秒内无变化；卸载后无残留', async () => {
     const el = renderPage(clientOf({ rows: [], runtime: { state: 'available', orders: [] } }))
     await settle()
     expect(el.querySelector('.handoff')).toBeNull()
     expect(el.querySelector('#snakeStatus')?.textContent).toBe('待命中 · 没有运行中的单')
     expect(el.querySelector('#dispatch')?.textContent ?? '').toContain('待命中 · 没有运行中的单')
     expect(el.querySelector('.crew-live')?.textContent).toBe('待命中')
-    const before = el.querySelector('.main')?.textContent
+    const before = el.textContent
     act(() => { vi.advanceTimersByTime(15_000) })
     await settle()
     expect(el.querySelector('.handoff')).toBeNull()
     expect(el.querySelector('.crew-live')?.textContent).toBe('待命中')
-    expect(el.querySelector('.main')?.textContent).toBe(before)
+    expect(el.textContent).toBe(before)
     act(() => { root?.unmount() })
     root = null
     expect(vi.getTimerCount()).toBe(0)
