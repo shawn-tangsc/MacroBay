@@ -3,14 +3,16 @@ import { useLayoutEffect, useRef, useState, type ReactElement } from 'react'
 import { SideDrawer } from '@platform/ui/components/side-drawer'
 
 import { bazaarKey } from './bazaarModel'
-import { bazaarStaticSnapshot } from './bazaarStaticData'
 import { useBazaarTextResolver } from './bazaarTextRuntime'
 import { useBazaarTime } from './bazaarTime'
 import { BazaarScreen } from './BazaarScreen'
+import type { BazaarLiveBoardClient, BazaarLiveClient } from './useBazaarLiveData'
 
 export type BazaarSurfaceProps = Readonly<{
   onClose: () => void
   returnFocusTo?: HTMLElement | null
+  client?: BazaarLiveClient
+  boardClient?: BazaarLiveBoardClient
 }>
 
 /**
@@ -19,7 +21,7 @@ export type BazaarSurfaceProps = Readonly<{
  * （同一份 `BazaarScreen`）；宽度取所在容器可用宽度，不写死 1440/1280。
  */
 export function BazaarSurface(props: BazaarSurfaceProps): ReactElement {
-  const { onClose, returnFocusTo } = props
+  const { onClose, returnFocusTo, client, boardClient } = props
   const resolveText = useBazaarTextResolver()
   const time = useBazaarTime()
   const measureRef = useRef<HTMLDivElement | null>(null)
@@ -48,9 +50,10 @@ export function BazaarSurface(props: BazaarSurfaceProps): ReactElement {
         {...(returnFocusTo === undefined ? {} : { returnFocusTo })}
       >
         <BazaarScreen
-          snapshot={bazaarStaticSnapshot}
           resolveText={resolveText}
           time={time}
+          {...(client === undefined ? {} : { client })}
+          {...(boardClient === undefined ? {} : { boardClient })}
           includeTopBar
           topBarAs="div"
           brandHeading="div"

@@ -1,36 +1,50 @@
 import type { ReactElement } from 'react'
 
+import { resolveStateViewText } from '@platform/ui/components/state'
+
 import {
   bazaarHotKindText,
   bazaarKey,
-  bazaarLatestPatrolInterpretation,
   formatBazaarNumber,
+  type BazaarHotTopic,
   type BazaarResolveText,
-  type BazaarSelection,
-  type BazaarStaticSnapshot
+  type BazaarSelection
 } from './bazaarModel'
+import { bazaarLatestPatrolEntry, type BazaarLiveDetail, type BazaarLivePatrol } from './bazaarLiveData'
+import { BazaarErrorState, BazaarLoading } from './BazaarStatus'
 import { NewsDetail } from './NewsDetail'
 import type { BazaarTime } from './bazaarTime'
 
 export type DetailPanelProps = Readonly<{
-  snapshot: BazaarStaticSnapshot
   selection: BazaarSelection
+  hotTopics: readonly BazaarHotTopic[]
+  hotCapturedAt: string | null
+  patrol: BazaarLivePatrol
+  newsDetail: BazaarLiveDetail
+  hasSelectable: boolean
+  listsLoading: boolean
+  onRetryPatrol: () => void
+  onRetryNewsDetail: () => void
   resolveText: BazaarResolveText
   time: BazaarTime
 }>
 
-/** 右栏：热点详情 / 新闻详情 / 初始空态。 */
+/** 右栏：热点详情 / 新闻详情 / 初始空态 / 加载/失败/缺失态。 */
 export function DetailPanel(props: DetailPanelProps): ReactElement {
-  const { snapshot, selection, resolveText: t, time } = props
+  const {
+    selection, hotTopics, hotCapturedAt, patrol, newsDetail, hasSelectable, listsLoading,
+    onRetryPatrol, onRetryNewsDetail, resolveText: t, time
+  } = props
   if (selection.kind === 'hot') {
-    const hot = snapshot.hotTopics.find((item) => item.rank === selection.rank)
+    const hot = hotTopics.find((item) => item.rank === selection.rank)
     if (hot === undefined) {
       return <section className="panel detail"><div className="detail-empty">{t(bazaarKey('detail.empty'))}</div></section>
     }
     const kind = bazaarHotKindText(hot.eventKind, t)
-    const fallback = bazaarLatestPatrolInterpretation(snapshot)
-    const interpretation = hot.interpretation || fallback
+    const patrolLatest = bazaarLatestPatrolEntry(patrol.rounds)
+    const interpretation = hot.interpretation || patrolLatest?.interpretation || ''
     const dash = t(bazaarKey('common.dash'))
+    const reason = resolveStateViewText(time.language, 'ui.state.error.reason.unavailable')
     return (
       <section className="panel detail">
         <div className="detail-body">
@@ -42,11 +56,24 @@ export function DetailPanel(props: DetailPanelProps): ReactElement {
               {t(bazaarKey('hot.discussing'), { n: formatBazaarNumber(hot.discussing, time.locale) })}
             </span>
             {kind === '' ? null : <span className="chip">{kind}</span>}
-            <span className="chip">{t(bazaarKey('slip.captured'), { time: time.fullMinute(snapshot.meta.hotCapturedAt) })}</span>
+            {hotCapturedAt === null ? null : (
+              <span className="chip">{t(bazaarKey('slip.captured'), { time: time.fullMinute(hotCapturedAt) })}</span>
+            )}
           </div>
           <div className="section">
             <h4>{t(bazaarKey('hot.interpretation'))}</h4>
-            <pre>{interpretation === '' ? t(bazaarKey('hot.noInterpretation')) : interpretation}</pre>
+            {hot.interpretation || patrol.state === 'available' ? (
+              <pre>{interpretation === '' ? t(bazaarKey('hot.noInterpretation')) : interpretation}</pre>
+            ) : patrol.state === 'loading' ? (
+              <BazaarLoading minHeight={80} />
+            ) : (
+              <BazaarErrorState
+                reasonKey={bazaarKey('state.patrolUnavailable')}
+                reasonParams={{ reason }}
+                resolveText={t}
+                onRetry={onRetryPatrol}
+              />
+            )}
           </div>
           {hot.url ? (
             <div className="section">
@@ -59,17 +86,47 @@ export function DetailPanel(props: DetailPanelProps): ReactElement {
     )
   }
   if (selection.kind === 'news') {
-    const news = snapshot.news.find((item) => item.id === selection.id)
-    if (news === undefined) {
+    if (newsDetail.state === 'loading') {
+      return <section className="panel detail"><BazaarLoading fill /></section>
+    }
+    if (newsDetail.state === 'unavailable') {
+      const reason = resolveStateViewText(time.language, 'ui.state.error.reason.unavailable')
+      return (
+        <section className="panel detail">
+          <div className="detail-state">
+            <BazaarErrorState
+              reasonKey={bazaarKey('state.detailUnavailable')}
+              reasonParams={{ reason }}
+              resolveText={t}
+              onRetry={onRetryNewsDetail}
+            />
+          </div>
+        </section>
+      )
+    }
+    if (newsDetail.state === 'missing') {
+      return <section className="panel detail"><div className="detail-empty">{t(bazaarKey('state.detailMissing'))}</div></section>
+    }
+    if (newsDetail.item === undefined) {
       return <section className="panel detail"><div className="detail-empty">{t(bazaarKey('detail.empty'))}</div></section>
     }
     return (
       <section className="panel detail">
         <div className="detail-body">
-          <NewsDetail item={news} resolveText={t} time={time} />
+          <NewsDetail item={newsDetail.item} resolveText={t} time={time} onRetryAnalysis={onRetryNewsDetail} />
         </div>
       </section>
     )
   }
-  return <section className="panel detail"><div className="detail-empty">{t(bazaarKey('detail.empty'))}</div></section>
+  return (
+    <section className="panel detail">
+      {listsLoading
+        ? <BazaarLoading fill />
+        : (
+          <div className="detail-empty">
+            {hasSelectable ? t(bazaarKey('detail.empty')) : t(bazaarKey('state.noSelectable'))}
+          </div>
+        )}
+    </section>
+  )
 }

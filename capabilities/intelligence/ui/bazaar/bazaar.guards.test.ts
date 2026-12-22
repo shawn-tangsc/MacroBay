@@ -12,13 +12,13 @@ import { hallSurfaceEntryOf, resetHallSurfacesPortForTests } from '@platform/age
 import { intelligenceCapabilityManifest } from '../../capability.manifest'
 import { bazaarText, bazaarTextKeys, fillBazaarTemplate, resolveBazaarText } from '../../i18n/bazaarText'
 import { bazaarKey } from './bazaarModel'
-import { bazaarStaticSnapshot } from './bazaarStaticData'
+import { bazaarFixtureSnapshot } from './bazaarFixtureData'
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../..')
 const BAZAAR_DIR = join(REPO_ROOT, 'capabilities/intelligence/ui/bazaar')
 const COPY_TABLE = join(REPO_ROOT, 'capabilities/intelligence/i18n/bazaarText.ts')
 
-const STATIC_FILES = new Set(['bazaarStaticData.ts', 'bazaarStaticNews.ts'])
+const STATIC_FILES = new Set(['bazaarFixtureData.ts', 'bazaarFixtureNews.ts', 'bazaar.fixtures.ts'])
 const SOURCE_FILES = readdirSync(BAZAAR_DIR)
   .filter((name) => (name.endsWith('.ts') || name.endsWith('.tsx') || name.endsWith('.css')) && !name.includes('.test.'))
   .filter((name) => !STATIC_FILES.has(name))
@@ -95,7 +95,7 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
   })
 
   it('静态快照来自 v2 真实导出：热点 10 / 舆情 60 / 有判读 11 / 巡榜 2，且不夹带预格式化时刻', () => {
-    const snapshot = bazaarStaticSnapshot
+    const snapshot = bazaarFixtureSnapshot
     expect(snapshot.hotTopics).toHaveLength(10)
     expect(snapshot.news).toHaveLength(60)
     expect(snapshot.news.filter((item) => item.analyzed)).toHaveLength(11)
@@ -276,6 +276,19 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(detail).toContain('className="title-link"')
     expect(detail).not.toContain('news.linkTitle')
     expect(detail).not.toContain('target="_blank" rel="noreferrer">{item.url}')
+  })
+
+  it('产品路径不再 import 静态夹具（快照只留作测试夹具）', () => {
+    const productFiles = walk(BAZAAR_DIR).filter((file) => {
+      const name = file.slice(file.lastIndexOf('/') + 1)
+      return !name.includes('.test.') && !name.includes('.fixtures.') && !name.startsWith('bazaarFixture')
+    })
+    for (const file of productFiles) {
+      const source = readFileSync(file, 'utf8')
+      expect(source, file).not.toContain('bazaarFixture')
+      expect(source, file).not.toContain('bazaarStatic')
+      expect(source, file).not.toContain('bazaar.fixtures')
+    }
   })
 
   it('入口走殿里头像 surface（bazaar / primary），不占左侧产品主菜单；生成物有装载器', () => {

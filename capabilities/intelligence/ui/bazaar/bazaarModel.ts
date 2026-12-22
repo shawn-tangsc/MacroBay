@@ -1,7 +1,7 @@
 /**
- * 申猴 · 情报黑市（v2 静态还原）的纯模型：筛选、排序、情报条顺序、标签映射与文案键。
+ * 申猴 · 情报黑市（v2）的纯模型：情报条顺序、标签映射与文案键。
  *
- * 静态阶段只吃 `bazaarStaticData.ts` 的真实快照；不含任何 IPC/存储读取。
+ * 真实阶段由 `useBazaarLiveData` 把读口结果映射成本屏 view 模型；这里不读 IPC/存储。
  * 所有可见文字都经 `resolveText(bazaarKey(...))`，不在这里写句子字面量。
  */
 export const BAZAAR_KEY_BASE = 'pages.intelligence.bazaar'
@@ -88,6 +88,13 @@ export type BazaarNewsItem = Readonly<{
   bodyChars: number
   analyzed: boolean
   scored: boolean
+  /** 真实读口的显式判读态（仅收录 / 已判）；旧静态夹具可缺。 */
+  judgmentState?: 'judged' | 'admission-only'
+  /** 分析结论读口三态；`failed` 时在两张卡位置落块级错误，不写「暂无」。 */
+  analysisState?: 'available' | 'none' | 'failed'
+  analysisFailureReason?: string
+  /** 分析投影里已翻成人话的事件类（与列表事件类码不同）。 */
+  extractedEventKind?: string | null
   checks?: readonly BazaarNewsCheck[]
 }>
 
@@ -189,28 +196,6 @@ export function bazaarDeepReadText(value: string | null | undefined, resolveText
   return key === undefined ? '' : resolveText(bazaarKey(`news.${key}`))
 }
 
-export function sortNewsByPublished(news: readonly BazaarNewsItem[]): readonly BazaarNewsItem[] {
-  return news.slice().sort((left, right) => (left.publishedAt < right.publishedAt ? 1 : left.publishedAt > right.publishedAt ? -1 : 0))
-}
-
-export function sortHotByRank(hotTopics: readonly BazaarHotTopic[]): readonly BazaarHotTopic[] {
-  return hotTopics.slice().sort((left, right) => left.rank - right.rank)
-}
-
-export function bazaarFilterNews(
-  news: readonly BazaarNewsItem[],
-  window: BazaarWindowId,
-  nowMs: number
-): readonly BazaarNewsItem[] {
-  const sorted = sortNewsByPublished(news)
-  if (window === 'all') return sorted
-  const ms = BAZAAR_WINDOW_MS[window]
-  return sorted.filter((item) => {
-    const parsed = Date.parse(item.publishedAt)
-    return Number.isFinite(parsed) && parsed >= nowMs - ms
-  })
-}
-
 /** 情报条顺序：按发布时间降序的舆情与按 rank 升序的热点交替（news0, hot0, news1, hot1, ...）。 */
 export function buildBazaarDeckItems(
   newsSorted: readonly BazaarNewsItem[],
@@ -225,16 +210,6 @@ export function buildBazaarDeckItems(
     if (hot !== undefined) items.push(Object.freeze({ kind: 'hot' as const, item: hot }))
   }
   return Object.freeze(items)
-}
-
-export function bazaarInitialSelection(newsSorted: readonly BazaarNewsItem[]): BazaarSelection {
-  const initial = newsSorted.find((item) => item.analyzed) ?? newsSorted[0]
-  return initial === undefined ? { kind: 'none' } : { kind: 'news', id: initial.id }
-}
-
-export function bazaarLatestPatrolInterpretation(snapshot: BazaarStaticSnapshot): string {
-  const latest = snapshot.patrol[0]
-  return latest === undefined ? '' : latest.interpretation
 }
 
 export function formatBazaarNumber(value: number | null | undefined, locale: string): string {

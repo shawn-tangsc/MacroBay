@@ -96,7 +96,6 @@ export * from './agentAvatar'
 export { BazaarPage, BazaarScreen, type BazaarPageProps, type BazaarScreenProps } from './bazaar/BazaarScreen'
 export { BazaarPageEntry } from './bazaar/BazaarPageEntry'
 export { BazaarSurface, type BazaarSurfaceProps } from './bazaar/BazaarSurface'
-export { bazaarStaticSnapshot } from './bazaar/bazaarStaticData'
 export {
   BAZAAR_KEY_BASE,
   bazaarKey,

@@ -1,5 +1,7 @@
 import type { ReactElement } from 'react'
 
+import { resolveStateViewText } from '@platform/ui/components/state'
+
 import {
   BAZAAR_WINDOWS,
   bazaarKey,
@@ -7,18 +9,21 @@ import {
   bazaarSourceText,
   type BazaarNewsItem,
   type BazaarResolveText,
-  type BazaarStaticSnapshot,
   type BazaarWindowId
 } from './bazaarModel'
+import { BazaarEmptyState, BazaarErrorState, BazaarLoading } from './BazaarStatus'
+import type { BazaarLoadState } from './bazaarLiveData'
 import type { BazaarTime } from './bazaarTime'
 
 export type NewsFlowPanelProps = Readonly<{
-  snapshot: BazaarStaticSnapshot
   items: readonly BazaarNewsItem[]
+  state: BazaarLoadState
+  newestAt: string | null
   window: BazaarWindowId
   onWindowChange: (window: BazaarWindowId) => void
   selectedId: string | null
   onSelect: (id: string) => void
+  onRetry: () => void
   resolveText: BazaarResolveText
   time: BazaarTime
 }>
@@ -39,14 +44,16 @@ function groupByDay(items: readonly BazaarNewsItem[], time: BazaarTime, resolveT
   return groups
 }
 
-/** 中列下半：舆情流水（窗口五档筛选 + 按日分组的新闻行）。 */
+/** 中列下半：舆情流水（窗口五档服务侧筛选 + 按读者时区日键分组的新闻行）。 */
 export function NewsFlowPanel(props: NewsFlowPanelProps): ReactElement {
-  const { snapshot, items, window, onWindowChange, selectedId, onSelect, resolveText: t, time } = props
-  const { meta } = snapshot
-  const metaText = t(bazaarKey('news.meta'), {
-    count: meta.sentimentCount,
-    time: time.dateTime(meta.newsNewestPublishedAt)
-  })
+  const { items, state, newestAt, window, onWindowChange, selectedId, onSelect, onRetry, resolveText: t, time } = props
+  const reason = resolveStateViewText(time.language, 'ui.state.error.reason.unavailable')
+  const metaText = state === 'available' && newestAt !== null
+    ? t(bazaarKey('news.meta'), {
+      count: items.length,
+      time: time.dateTime(newestAt)
+    })
+    : null
   const groups = groupByDay(items, time, t)
   return (
     <div className="panel news-panel">
@@ -70,12 +77,30 @@ export function NewsFlowPanel(props: NewsFlowPanelProps): ReactElement {
               )
             })}
           </div>
-          <div className="meta">{metaText}</div>
+          {metaText === null ? null : <div className="meta">{metaText}</div>}
         </div>
       </div>
       <div className="news-list">
-        {items.length === 0 ? <div className="detail-empty">{t(bazaarKey('news.emptyFiltered'))}</div> : null}
-        {groups.map((group) => (
+        {state === 'loading' ? <BazaarLoading fill /> : null}
+        {state === 'unavailable' ? (
+          <BazaarErrorState
+            reasonKey={bazaarKey('state.listUnavailable')}
+            reasonParams={{ reason }}
+            resolveText={t}
+            onRetry={onRetry}
+          />
+        ) : null}
+        {state === 'empty' ? (
+          <BazaarEmptyState
+            reasonKey={bazaarKey('state.windowEmpty')}
+            resolveText={t}
+            code="nothing-in-window"
+          />
+        ) : null}
+        {state === 'available' && items.length === 0 ? (
+          <div className="detail-empty">{t(bazaarKey('news.emptyFiltered'))}</div>
+        ) : null}
+        {state === 'available' ? groups.map((group) => (
           <div key={group.key === '' ? 'unknown' : group.key}>
             {group.label === '' ? null : <div className="daysep">{group.label}</div>}
             {group.items.map((item) => {
@@ -108,7 +133,7 @@ export function NewsFlowPanel(props: NewsFlowPanelProps): ReactElement {
               )
             })}
           </div>
-        ))}
+        )) : null}
       </div>
     </div>
   )

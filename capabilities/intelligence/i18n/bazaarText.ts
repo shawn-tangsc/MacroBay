@@ -17,6 +17,20 @@ export const bazaarText = {
     pill: {
       busy: 'BUSY · 班组在动'
     },
+    state: {
+      listUnavailable: '舆情列表没有读出来：{reason}',
+      hotUnavailable: '热点榜没有读出来：{reason}',
+      detailUnavailable: '这条新闻没有读出来：{reason}',
+      analysisUnavailable: '这条新闻的分析结论读不到：{reason}',
+      patrolUnavailable: '解读读不到：{reason}',
+      hotNotCaptured: '尚未抓取热点榜',
+      windowEmpty: '这个时间窗口没有舆情',
+      detailMissing: '这条新闻已经不在当前列表里',
+      noSelectable: '暂无可查看的热点或舆情',
+      bodyFailed: '正文没抓到，判断依据只有标题与摘要。',
+      bodyShort: '正文太短，判断依据只有标题与摘要。',
+      analysisMissing: '这条新闻的分析结论读不到'
+    },
     common: {
       dash: '—'
     },
@@ -162,6 +176,20 @@ export const bazaarText = {
     },
     pill: {
       busy: 'BUSY · Crew working'
+    },
+    state: {
+      listUnavailable: 'The sentiment list could not be loaded: {reason}',
+      hotUnavailable: 'The hot board could not be loaded: {reason}',
+      detailUnavailable: 'This news item could not be loaded: {reason}',
+      analysisUnavailable: 'The analysis for this news item could not be read: {reason}',
+      patrolUnavailable: 'The interpretation could not be loaded: {reason}',
+      hotNotCaptured: 'No hot board has been captured yet.',
+      windowEmpty: 'No sentiment items in this time window.',
+      detailMissing: 'This news item is no longer in the list.',
+      noSelectable: 'No hot topics or news to show yet.',
+      bodyFailed: 'The body could not be fetched; this view relies on the headline and summary.',
+      bodyShort: 'The body is too short; this view relies on the headline and summary.',
+      analysisMissing: 'The analysis for this news item could not be read.'
     },
     common: {
       dash: '—'

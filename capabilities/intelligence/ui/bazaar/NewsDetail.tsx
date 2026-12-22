@@ -1,5 +1,7 @@
 import type { ReactElement, ReactNode } from 'react'
 
+import { resolveStateViewText } from '@platform/ui/components/state'
+
 import {
   bazaarKey,
   bazaarDeepReadText,
@@ -9,6 +11,7 @@ import {
   type BazaarNewsItem,
   type BazaarResolveText
 } from './bazaarModel'
+import { BazaarErrorState } from './BazaarStatus'
 import type { BazaarTime } from './bazaarTime'
 
 const SCALE_KEYS = ['s1', 's2', 's3', 's4', 's5'] as const
@@ -17,6 +20,7 @@ export type NewsDetailProps = Readonly<{
   item: BazaarNewsItem
   resolveText: BazaarResolveText
   time: BazaarTime
+  onRetryAnalysis?: () => void
 }>
 
 function Section(props: Readonly<{ title: string; className?: string; children: ReactNode }>): ReactElement {
@@ -30,7 +34,7 @@ function Section(props: Readonly<{ title: string; className?: string; children: 
 }
 
 /** 新闻详情：头部 + 原有四块 + 分析结论两张卡（证据卡 / 判断卡；缺块不画；顺序与 v2 app.js 一致）。 */
-export function NewsDetail({ item, resolveText: t, time }: NewsDetailProps): ReactElement {
+export function NewsDetail({ item, resolveText: t, time, onRetryAnalysis }: NewsDetailProps): ReactElement {
   const source = bazaarSourceText(item.source, t)
   const fact = item.fact ?? ''
   const interpretationFact = item.interpretationFact ?? ''
@@ -95,7 +99,7 @@ export function NewsDetail({ item, resolveText: t, time }: NewsDetailProps): Rea
     : null
 
   const extracted: ReactElement[] = []
-  const kind = bazaarNewsKindText(item.eventKind, t)
+  const kind = item.extractedEventKind ?? bazaarNewsKindText(item.eventKind, t)
   if (kind !== '') {
     extracted.push(
       <div className="kv" key="kind">
@@ -217,7 +221,7 @@ export function NewsDetail({ item, resolveText: t, time }: NewsDetailProps): Rea
         {deepRead === '' ? null : <span className="chip">{t(bazaarKey('news.deepRead'), { value: deepRead })}</span>}
         {item.audience ? <span className="chip">{t(bazaarKey('news.audienceChip'), { value: item.audience })}</span> : null}
       </div>
-      {!item.scored ? (
+      {item.judgmentState === 'admission-only' || (item.judgmentState === undefined && !item.scored) ? (
         <div className="section"><p className="muted">{t(bazaarKey('news.scoreStateAdmission'))}</p></div>
       ) : null}
       {item.titleEn ? <Section title={t(bazaarKey('news.originalTitle'))}><p>{item.titleEn}</p></Section> : null}
@@ -226,6 +230,12 @@ export function NewsDetail({ item, resolveText: t, time }: NewsDetailProps): Rea
         <Section title={t(bazaarKey('news.interpretationFactTitle'))}><p>{interpretationFact}</p></Section>
       ) : null}
       {item.market ? <Section title={t(bazaarKey('news.marketTitle'))}><p>{item.market}</p></Section> : null}
+      {bodyExcerpt === '' && item.bodyState === 'failed' ? (
+        <div className="section"><p className="muted">{t(bazaarKey('state.bodyFailed'))}</p></div>
+      ) : null}
+      {bodyExcerpt === '' && item.bodyState === 'too-short' ? (
+        <div className="section"><p className="muted">{t(bazaarKey('state.bodyShort'))}</p></div>
+      ) : null}
       {bodyExcerpt !== '' ? (
         <Section
           title={item.bodyChars
@@ -235,10 +245,26 @@ export function NewsDetail({ item, resolveText: t, time }: NewsDetailProps): Rea
           <p>{bodyExcerpt}{item.bodyChars && item.bodyChars > bodyExcerpt.length ? '…' : ''}</p>
         </Section>
       ) : null}
-      {(item.reason ?? '') === '' && fact === '' && bodyExcerpt === '' ? (
+      {(item.reason ?? '') === '' && fact === '' && bodyExcerpt === ''
+        && item.bodyState !== 'failed' && item.bodyState !== 'too-short' ? (
         <div className="section"><p className="muted">{t(bazaarKey('news.emptyBody'))}</p></div>
       ) : null}
-      {cards.length > 0 ? (
+      {item.analysisState === 'failed' ? (
+        <div className="analysis-cards">
+          <BazaarErrorState
+            reasonKey={bazaarKey('state.analysisUnavailable')}
+            reasonParams={{ reason: resolveStateViewText(time.language, 'ui.state.error.reason.unavailable') }}
+            resolveText={t}
+            onRetry={() => { onRetryAnalysis?.() }}
+          />
+        </div>
+      ) : item.analysisState === 'none' && cards.length === 0 ? (
+        <div className="analysis-cards">
+          <section className="analysis-card analysis-card--evidence">
+            <div className="section"><p className="muted">{t(bazaarKey('state.analysisMissing'))}</p></div>
+          </section>
+        </div>
+      ) : cards.length > 0 ? (
         <div className="analysis-cards">
           <div className="analysis-grid">{cards}</div>
         </div>

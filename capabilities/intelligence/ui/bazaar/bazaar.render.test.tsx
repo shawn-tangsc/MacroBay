@@ -3,12 +3,14 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { bazaarStaticSnapshot } from './bazaarStaticData'
+import { bazaarFixtureSnapshot } from './bazaarFixtureData'
+import { createBazaarFixtureClients } from './bazaar.fixtures'
 import { BazaarPage, BazaarScreen } from './BazaarScreen'
 import { BazaarSurface } from './BazaarSurface'
 import { BazaarTopBar } from './BazaarTopBar'
 import { DeputyBadge } from './DeputyBadge'
 import { NewsDetail } from './NewsDetail'
+import { NewsFlowPanel } from './NewsFlowPanel'
 import { applyBazaarTraitPose, bazaarEyePose, bazaarTraitPose } from './bazaarTraitMotion'
 import { resolveBazaarKeyText } from './bazaarTextRuntime'
 import { makeBazaarTime } from './bazaarTime'
@@ -40,25 +42,35 @@ const resolveZh = (key: string, params?: Readonly<Record<string, string | number
   resolveBazaarKeyText('zh-CN', key, params)
 const timeUtc = makeBazaarTime('UTC', 'zh-CN')
 
-function renderElement(element: ReturnType<typeof createElement>): HTMLDivElement {
+async function flush(): Promise<void> {
+  await act(async () => {
+    await Promise.resolve()
+    await Promise.resolve()
+  })
+}
+
+async function renderElement(element: ReturnType<typeof createElement>): Promise<HTMLDivElement> {
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
   act(() => { root?.render(element) })
+  await flush()
   return host
 }
 
-function renderPage(): HTMLDivElement {
+async function renderPage(options: Parameters<typeof createBazaarFixtureClients>[0] = {}): Promise<HTMLDivElement> {
+  const { client, boardClient } = createBazaarFixtureClients(options)
   return renderElement(createElement(BazaarPage, {
-    snapshot: bazaarStaticSnapshot,
+    client, boardClient,
     resolveText: resolveZh,
     time: timeUtc
   }))
 }
 
-function click(el: Element | null | undefined): void {
+async function click(el: Element | null | undefined): Promise<void> {
   expect(el ?? null).not.toBeNull()
   act(() => { (el as HTMLElement).click() })
+  await flush()
 }
 
 beforeEach(() => {
@@ -81,8 +93,8 @@ afterEach(() => {
 })
 
 describe('申猴 · 情报黑市 v2 静态还原', () => {
-  it('默认按原稿 v1 就播忙碌动效：顶栏 BUSY、状态语、情报条 3.4s 轮播，且保留已定内容', () => {
-    const el = renderPage()
+  it('默认按原稿 v1 就播忙碌动效：顶栏 BUSY、状态语、情报条 3.4s 轮播，且保留已定内容', async () => {
+    const el = await renderPage()
     const pills = el.querySelectorAll('.top .pill')
     expect(pills).toHaveLength(1)
     expect(pills[0]?.textContent).toBe('BUSY · 班组在动')
@@ -99,16 +111,19 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelectorAll('.news-item')).toHaveLength(60)
     expect(el.querySelector('.news-panel .meta')?.textContent).toBe('60 条 · 最新 12-22 13:42')
 
-    // 默认选中最新一条有判读素材的舆情。
-    const initial = bazaarStaticSnapshot.news.find((item) => item.analyzed)!
+    // 默认选中最新一条舆情；再点开有判读素材的一条看两卡。
+    const initial = bazaarFixtureSnapshot.news[0]!
     expect(el.querySelector('.detail-body h3')?.textContent).toBe(initial.title)
+    expect(el.querySelector('.detail-body')?.textContent).toContain('评分状态：仅完成收录，尚未评分。页面不补分数。')
+    const analyzed = bazaarFixtureSnapshot.news.find((item) => item.analyzed)!
+    await click([...el.querySelectorAll<HTMLButtonElement>('.news-item')].find((button) => button.dataset.id === analyzed.id))
+    expect(el.querySelector('.detail-body h3')?.textContent).toBe(analyzed.title)
     const detail = el.querySelector('.detail-body')?.textContent ?? ''
-    expect(detail).toContain('评分状态：仅完成收录，尚未评分。页面不补分数。')
     expect(detail).toContain('解读 · 事实')
     expect(detail).toContain('解读 · 市场影响')
     expect(detail).toContain('正文摘录（库内原文前 420 字，全文 4948 字）')
     const titleLink = el.querySelector('.detail-body h3 a')
-    expect(titleLink?.getAttribute('href')).toBe(bazaarStaticSnapshot.news.find((item) => item.analyzed)!.url)
+    expect(titleLink?.getAttribute('href')).toBe(analyzed.url)
     expect(titleLink?.getAttribute('target')).toBe('_blank')
     expect(titleLink?.getAttribute('rel')).toBe('noreferrer')
     expect(detail).not.toContain('原链接')
@@ -143,16 +158,16 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['正在取数', '正在提炼'])
     expect(el.querySelector('.mi-bazaar')?.getAttribute('data-task')).toBe('busy')
     const frontNews = el.querySelector('.slip.front .st')?.textContent
-    expect(frontNews).toBe(bazaarStaticSnapshot.news[0]!.title)
+    expect(frontNews).toBe(bazaarFixtureSnapshot.news[0]!.title)
     act(() => { vi.advanceTimersByTime(3400) })
-    expect(el.querySelector('.slip.front .st')?.textContent).toBe(bazaarStaticSnapshot.hotTopics[0]!.tag)
+    expect(el.querySelector('.slip.front .st')?.textContent).toBe(bazaarFixtureSnapshot.hotTopics[0]!.tag)
     expect(el.querySelector('.monkey-status')?.textContent).toContain('申猴盯热点')
     // 副手卡不再有终端文字区，也没有打字机定时器。
     expect(el.querySelectorAll('.dep .term')).toHaveLength(0)
   })
 
-  it('无 idle 分支：开页即忙碌，源码与文案表里没有空闲键', () => {
-    const el = renderPage()
+  it('无 idle 分支：开页即忙碌，源码与文案表里没有空闲键', async () => {
+    const el = await renderPage()
     expect(el.textContent).not.toContain('IDLE')
     expect(el.textContent).not.toContain('申猴待命')
     expect(el.textContent).not.toContain('暂无进行中的任务')
@@ -160,8 +175,8 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelector('.mi-bazaar')?.getAttribute('data-task')).toBe('busy')
   })
 
-  it('顶栏无时钟/无描述 tag：只渲染状态一枚，组件不启动计时器', () => {
-    const barHost = renderElement(createElement(BazaarTopBar, { resolveText: resolveZh, as: 'div' }))
+  it('顶栏无时钟/无描述 tag：只渲染状态一枚，组件不启动计时器', async () => {
+    const barHost = await renderElement(createElement(BazaarTopBar, { resolveText: resolveZh, as: 'div' }))
     expect(barHost.querySelectorAll('.pill')).toHaveLength(1)
     expect(barHost.querySelector('.pill')?.textContent).toBe('BUSY · 班组在动')
     expect(barHost.querySelector('.top')?.textContent ?? '').not.toContain('真实抓取')
@@ -171,20 +186,20 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(barHost.querySelector('.pill')?.textContent).toBe('BUSY · 班组在动')
   })
 
-  it('点热点卡/舆情行换详情；窗口五档只筛列表、右栏保持原选', () => {
-    const el = renderPage()
+  it('点热点卡/舆情行换详情；窗口五档只筛列表、右栏保持原选', async () => {
+    const el = await renderPage()
     const firstHot = el.querySelector('.hot-card')
-    click(firstHot)
-    const hotTitle = bazaarStaticSnapshot.hotTopics[0]!.tag
+    await click(firstHot)
+    const hotTitle = bazaarFixtureSnapshot.hotTopics[0]!.tag
     expect(el.querySelector('.detail-body h3')?.textContent).toBe(hotTitle)
     expect(el.querySelector('.detail-body .kicker')?.textContent).toBe('热点追踪 · 币安广场热榜 #1')
     expect(el.querySelector('.detail-body')?.textContent).toContain('解读')
-    expect(el.querySelector('.detail-body a')?.getAttribute('href')).toBe(bazaarStaticSnapshot.hotTopics[0]!.url)
+    expect(el.querySelector('.detail-body a')?.getAttribute('href')).toBe(bazaarFixtureSnapshot.hotTopics[0]!.url)
     expect(el.querySelector('.detail-body a')?.getAttribute('rel')).toBe('noreferrer')
     expect(el.querySelector('.hot-card')?.getAttribute('aria-pressed')).toBe('true')
 
-    const target = bazaarStaticSnapshot.news.find((item) => !item.analyzed && item.bodyExcerpt !== '')!
-    click([...el.querySelectorAll<HTMLButtonElement>('.news-item')].find((button) => button.dataset.id === target.id))
+    const target = bazaarFixtureSnapshot.news.find((item) => !item.analyzed && item.bodyExcerpt !== '')!
+    await click([...el.querySelectorAll<HTMLButtonElement>('.news-item')].find((button) => button.dataset.id === target.id))
     expect(el.querySelector('.detail-body h3')?.textContent).toBe(target.title)
     expect(el.querySelector('.detail-body')?.textContent).toContain('评分状态：仅完成收录，尚未评分。页面不补分数。')
     expect(el.querySelector('.detail-body')?.textContent).not.toContain('为什么值得分析')
@@ -193,15 +208,15 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     const selectedTitle = el.querySelector('.detail-body h3')?.textContent
     const buttons = [...el.querySelectorAll<HTMLButtonElement>('.filters button')]
     expect(buttons.map((button) => button.textContent)).toEqual(['最近 60 条', '1 小时', '4 小时', '24 小时', '7 天'])
-    click(el.querySelector('.filters button[data-window="1h"]'))
+    await click(el.querySelector('.filters button[data-window="1h"]'))
     expect(el.querySelectorAll('.news-item')).toHaveLength(1)
     expect(el.querySelector('.filters button[data-window="1h"]')?.getAttribute('aria-pressed')).toBe('true')
     expect(el.querySelector('.detail-body h3')?.textContent).toBe(selectedTitle)
-    click(el.querySelector('.filters button[data-window="all"]'))
+    await click(el.querySelector('.filters button[data-window="all"]'))
     expect(el.querySelectorAll('.news-item')).toHaveLength(60)
   })
 
-  it('减少动效时不轮播、终端整段静态输出，卸载后定时器清零', () => {
+  it('减少动效时不轮播、终端整段静态输出，卸载后定时器清零', async () => {
     stubReducedMotion(true)
     const raf = vi.fn((_cb: FrameRequestCallback) => 1)
     vi.stubGlobal('requestAnimationFrame', raf)
@@ -217,14 +232,14 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
       strokeStyle: '',
       fillStyle: ''
     })) as unknown as typeof HTMLCanvasElement.prototype.getContext
-    const el = renderPage()
+    const el = await renderPage()
     expect(el.querySelector('.top .pill')?.textContent).toBe('BUSY · 班组在动')
     expect(el.querySelector('.monkey-status')?.textContent).toContain('申猴判读：')
     expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['正在取数', '正在提炼'])
     expect(el.querySelector('.mi-bazaar')?.getAttribute('data-task')).toBe('busy')
     expect(raf).not.toHaveBeenCalled()
     const frontTitle = el.querySelector('.slip.front .st')?.textContent
-    expect(frontTitle).toBe(bazaarStaticSnapshot.news[0]!.title)
+    expect(frontTitle).toBe(bazaarFixtureSnapshot.news[0]!.title)
     expect(el.querySelector('.dep .term')).toBeNull()
     act(() => { vi.advanceTimersByTime(7000) })
     expect(el.querySelector('.slip.front .st')?.textContent).toBe(frontTitle)
@@ -233,11 +248,12 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('BazaarSurface：平台 SideDrawer 标题行 + 关闭键，设计 `.top` 在正文，正文同一份 BazaarScreen', () => {
+  it('BazaarSurface：平台 SideDrawer 标题行 + 关闭键，设计 `.top` 在正文，正文同一份 BazaarScreen', async () => {
     const onClose = vi.fn()
     const target = document.createElement('button')
     document.body.appendChild(target)
-    const el = renderElement(createElement(BazaarSurface, { onClose, returnFocusTo: target }))
+    const fixture = createBazaarFixtureClients()
+    const el = await renderElement(createElement(BazaarSurface, { onClose, returnFocusTo: target, client: fixture.client, boardClient: fixture.boardClient }))
     expect(el.querySelector('.mi-bazaar--surface .side-drawer')).not.toBeNull()
     expect(el.querySelector('.side-drawer__header .top')).toBeNull()
     expect(el.querySelector('.side-drawer__header header')).toBeNull()
@@ -258,12 +274,14 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     target.remove()
   })
 
-  it('青尾/墨尾是内联 SVG 小人；页面与抽屉/两屏同时挂载时 mask id 唯一，不再渲染旧 PNG 头像', () => {
-    const el = renderElement(createElement('div', null,
+  it('青尾/墨尾是内联 SVG 小人；页面与抽屉/两屏同时挂载时 mask id 唯一，不再渲染旧 PNG 头像', async () => {
+    const el = await renderElement(createElement('div', null,
       createElement(BazaarScreen, {
-        snapshot: bazaarStaticSnapshot, resolveText: resolveZh, time: timeUtc
+        client: createBazaarFixtureClients().client,
+        boardClient: createBazaarFixtureClients().boardClient,
+        resolveText: resolveZh, time: timeUtc
       }),
-      createElement(BazaarSurface, { onClose: () => undefined })
+      createElement(BazaarSurface, { onClose: () => undefined, client: createBazaarFixtureClients().client, boardClient: createBazaarFixtureClients().boardClient })
     ))
     expect(el.querySelectorAll('img.badge')).toHaveLength(0)
     const badges = [...el.querySelectorAll<SVGSVGElement>('svg.badge')]
@@ -282,12 +300,12 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     }
   })
 
-  it('轮播推进不重挂头像/状态点/扫描条与 trait 动画循环', () => {
+  it('轮播推进不重挂头像/状态点/扫描条与 trait 动画循环', async () => {
     const raf = vi.fn((_cb: FrameRequestCallback) => 1)
     const caf = vi.fn()
     vi.stubGlobal('requestAnimationFrame', raf)
     vi.stubGlobal('cancelAnimationFrame', caf)
-    const el = renderPage()
+    const el = await renderPage()
     const badges = [...el.querySelectorAll('svg.badge')]
     const deps = [...el.querySelectorAll('.dep')]
     const statusDots = [...el.querySelectorAll('.dep .st i')]
@@ -318,9 +336,9 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelectorAll('.dep .term')).toHaveLength(0)
   })
 
-  it('新闻详情标题绑定原文链接；无 url 时标题是普通文字不可点', () => {
-    const target = bazaarStaticSnapshot.news.find((item) => item.analyzed)!
-    const withUrl = renderElement(createElement(NewsDetail, {
+  it('新闻详情标题绑定原文链接；无 url 时标题是普通文字不可点', async () => {
+    const target = bazaarFixtureSnapshot.news.find((item) => item.analyzed)!
+    const withUrl = await renderElement(createElement(NewsDetail, {
       item: target, resolveText: resolveZh, time: timeUtc
     }))
     const anchor = withUrl.querySelector('h3 a')
@@ -331,7 +349,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(withUrl.textContent).not.toContain('原链接')
     act(() => { root?.unmount() })
     root = null
-    const noUrl = renderElement(createElement(NewsDetail, {
+    const noUrl = await renderElement(createElement(NewsDetail, {
       item: { ...target, url: null }, resolveText: resolveZh, time: timeUtc
     }))
     expect(noUrl.querySelector('h3')?.textContent).toBe(target.title)
@@ -339,7 +357,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(noUrl.textContent).not.toContain('原链接')
   })
 
-  it('角色特征动画：申猴尾巴/双耳摆动与视线眨眼按相位变化，减少动效回静止', () => {
+  it('角色特征动画：申猴尾巴/双耳摆动与视线眨眼按相位变化，减少动效回静止', async () => {
     const p0 = bazaarTraitPose(0)
     const p1 = bazaarTraitPose(0.2)
     expect(p1.local.tail?.rot).not.toBe(p0.local.tail?.rot)
@@ -347,7 +365,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(p1.local.earR?.rot).not.toBe(p0.local.earR?.rot)
     expect(bazaarEyePose(0.3, 0).lookX).toBe(0.7)
 
-    const el = renderElement(createElement(DeputyBadge, { tone: 'qing', animate: false }))
+    const el = await renderElement(createElement(DeputyBadge, { tone: 'qing', animate: false }))
     const svg = el.querySelector<SVGSVGElement>('svg.badge')!
     expect(svg.getAttribute('data-animal')).toBe('monkey')
     expect(svg.getAttribute('data-seed')).toBe('9')
@@ -362,7 +380,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(svg.querySelector('g[data-role="tail"]')?.getAttribute('transform')).toBe('')
   })
 
-  it('角色特征动画：活动时跑 rAF 写姿态，卸载取消；页签不活动或减少动效不启动', () => {
+  it('角色特征动画：活动时跑 rAF 写姿态，卸载取消；页签不活动或减少动效不启动', async () => {
     let callback: FrameRequestCallback | undefined
     const raf = vi.fn((cb: FrameRequestCallback) => {
       callback = cb
@@ -372,7 +390,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     vi.stubGlobal('requestAnimationFrame', raf)
     vi.stubGlobal('cancelAnimationFrame', caf)
 
-    const el = renderElement(createElement(DeputyBadge, {
+    const el = await renderElement(createElement(DeputyBadge, {
       tone: 'qing', animate: true, reducedMotion: false, slot: 0
     }))
     expect(raf).toHaveBeenCalledTimes(1)
@@ -388,7 +406,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
 
     raf.mockClear()
     caf.mockClear()
-    const reduced = renderElement(createElement(DeputyBadge, {
+    const reduced = await renderElement(createElement(DeputyBadge, {
       tone: 'qing', animate: true, reducedMotion: true, slot: 0
     }))
     expect(raf).not.toHaveBeenCalled()
@@ -397,9 +415,119 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     root = null
 
     raf.mockClear()
-    renderElement(createElement(DeputyBadge, {
+    await renderElement(createElement(DeputyBadge, {
       tone: 'qing', animate: false, reducedMotion: false, slot: 0
     }))
     expect(raf).not.toHaveBeenCalled()
+  })
+})
+
+describe('申猴 · 情报黑市真实阶段状态位', () => {
+  it('加载中按块显示平台 LoadingState，面板 meta 隐藏', async () => {
+    const never = new Promise<never>(() => undefined)
+    const client = {
+      query: () => never,
+      getItem: () => never,
+      getPatrol: () => never
+    }
+    const boardClient = { getBoard: () => never }
+    const el = await renderElement(createElement(BazaarPage, {
+      client, boardClient, resolveText: resolveZh, time: timeUtc
+    }))
+    expect(el.querySelector('.news-list .loading-state')).not.toBeNull()
+    expect(el.querySelector('.hot-grid .loading-state')).not.toBeNull()
+    expect(el.querySelector('.detail .loading-state')).not.toBeNull()
+    expect(el.querySelector('.hot-panel .meta')).toBeNull()
+    expect(el.querySelector('.news-panel .meta')).toBeNull()
+  })
+
+  it('列表读失败/窗口空/热点未抓取/热点读失败/详情缺失走各自状态', async () => {
+    const failed = await renderPage({ listState: 'unavailable' })
+    expect(failed.querySelector('.news-list [data-state="error"]')).not.toBeNull()
+    expect(failed.querySelector('.news-list')?.textContent).toContain('舆情列表没有读出来')
+    expect(failed.querySelector('.news-panel .meta')).toBeNull()
+    act(() => { root?.unmount() })
+    root = null
+
+    const empty = await renderPage({ windowEmpty: true })
+    expect(empty.querySelector('.news-list [data-state="empty"]')).not.toBeNull()
+    expect(empty.querySelector('.news-list')?.textContent).toContain('这个时间窗口没有舆情')
+    act(() => { root?.unmount() })
+    root = null
+
+    const noHot = await renderPage({ hotState: 'not-captured' })
+    expect(noHot.querySelector('.hot-grid [data-state="empty"]')).not.toBeNull()
+    expect(noHot.querySelector('.hot-grid')?.textContent).toContain('尚未抓取热点榜')
+    act(() => { root?.unmount() })
+    root = null
+
+    const hotFailed = await renderPage({ hotState: 'unavailable' })
+    expect(hotFailed.querySelector('.hot-grid [data-state="error"]')).not.toBeNull()
+    expect(hotFailed.querySelector('.hot-grid')?.textContent).toContain('热点榜没有读出来')
+    act(() => { root?.unmount() })
+    root = null
+
+    const missing = await renderPage({ detailMissing: true })
+    expect(missing.querySelector('.detail-empty')?.textContent).toBe('这条新闻已经不在当前列表里')
+  })
+
+  it('分析结论读失败落在两卡位置；投影缺用玻璃卡纯文字；正文缺两句替代空正文', async () => {
+    const failed = await renderPage({ analysisFailed: true })
+    expect(failed.querySelector('.analysis-cards [data-state="error"]')).not.toBeNull()
+    expect(failed.querySelector('.analysis-cards')?.textContent).toContain('这条新闻的分析结论读不到')
+    act(() => { root?.unmount() })
+    root = null
+
+    const target = bazaarFixtureSnapshot.news.find((item) => item.analyzed)!
+    const plain = bazaarFixtureSnapshot.news.find((item) => !item.analyzed)!
+    const missing = await renderElement(createElement(NewsDetail, {
+      item: { ...plain, analysisState: 'none' }, resolveText: resolveZh, time: timeUtc
+    }))
+    expect(missing.querySelector('.analysis-card')?.textContent).toContain('这条新闻的分析结论读不到')
+    expect(missing.querySelector('[data-state="error"]')).toBeNull()
+    act(() => { root?.unmount() })
+    root = null
+
+    const bodyFailed = await renderElement(createElement(NewsDetail, {
+      item: { ...target, bodyExcerpt: '', bodyChars: 0, bodyState: 'failed' },
+      resolveText: resolveZh, time: timeUtc
+    }))
+    expect(bodyFailed.textContent).toContain('正文没抓到，判断依据只有标题与摘要。')
+    expect(bodyFailed.textContent).not.toContain('库内暂无正文与解读。')
+    act(() => { root?.unmount() })
+    root = null
+
+    const bodyShort = await renderElement(createElement(NewsDetail, {
+      item: { ...target, bodyExcerpt: '', bodyChars: 0, bodyState: 'too-short' },
+      resolveText: resolveZh, time: timeUtc
+    }))
+    expect(bodyShort.textContent).toContain('正文太短，判断依据只有标题与摘要。')
+  })
+
+  it('窗口切档把 window 下到服务侧 query（scope market、limit 60）', async () => {
+    const calls = {
+      query: [] as { asOf: string; window: 'all' | '1h' | '4h' | '24h' | '7d'; scope?: string; limit?: number }[]
+    }
+    const el = await renderPage({ calls })
+    expect(calls.query[0]).toMatchObject({ window: 'all', scope: 'market', limit: 60 })
+    await click(el.querySelector('.filters button[data-window="1h"]'))
+    expect(calls.query.at(-1)).toMatchObject({ window: '1h', scope: 'market', limit: 60 })
+    expect(el.querySelectorAll('.news-item')).toHaveLength(1)
+  })
+
+  it('列表按读者时区日键分组，不切 ISO 字符串', async () => {
+    const base = bazaarFixtureSnapshot.news[0]!
+    const items = [
+      { ...base, id: 'late', publishedAt: '2026-12-22T16:30:00.000Z' },
+      { ...base, id: 'early', publishedAt: '2026-12-22T15:30:00.000Z' }
+    ]
+    const shanghai = makeBazaarTime('Asia/Shanghai', 'zh-CN')
+    const el = await renderElement(createElement(NewsFlowPanel, {
+      items, state: 'available', newestAt: items[0]!.publishedAt, window: 'all',
+      onWindowChange: () => undefined, selectedId: null, onSelect: () => undefined,
+      onRetry: () => undefined, resolveText: resolveZh, time: shanghai
+    }))
+    expect([...el.querySelectorAll('.daysep')].map((node) => node.textContent))
+      .toEqual(['12 月 23 日', '12 月 22 日'])
   })
 })

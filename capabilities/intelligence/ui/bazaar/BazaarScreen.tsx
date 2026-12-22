@@ -3,18 +3,16 @@ import { useEffect, useMemo, useState, type ReactElement } from 'react'
 import { usePageActive } from '@platform/ui/shell/PageActivationContext'
 
 import {
-  bazaarFilterNews,
-  bazaarInitialSelection,
   buildBazaarDeckItems,
-  sortHotByRank,
-  sortNewsByPublished,
   type BazaarDeckItem,
   type BazaarResolveText,
   type BazaarSelection,
-  type BazaarStaticSnapshot,
   type BazaarWindowId
 } from './bazaarModel'
 import { useDocumentVisible, usePrefersReducedMotion } from './bazaarMotion'
+import { useBazaarLiveData, type BazaarLiveBoardClient, type BazaarLiveClient } from './useBazaarLiveData'
+import { newsSentimentClient } from '../read/newsSentimentClient'
+import { squareHotTopicsBoardClient } from '../read/squareHotTopicsBoardClient'
 import type { BazaarTime } from './bazaarTime'
 import { BazaarTopBar } from './BazaarTopBar'
 import { DetailPanel } from './DetailPanel'
@@ -25,9 +23,11 @@ import { StagePanel } from './StagePanel'
 import './bazaar.css'
 
 export type BazaarScreenProps = Readonly<{
-  snapshot: BazaarStaticSnapshot
   resolveText: BazaarResolveText
   time: BazaarTime
+  /** 真实读口（默认走能力自持 client；测试可注入）。 */
+  client?: BazaarLiveClient
+  boardClient?: BazaarLiveBoardClient
   /** 把设计 `.top` 与正文一起渲染进 `.app`（页面与抽屉正文都用它；`SideDrawer` 只出平台标题行）。 */
   includeTopBar?: boolean
   /** 顶栏外层标签：入口需要避免 `<header>` 语义/嵌套时传 `div`。 */
@@ -39,7 +39,7 @@ export type BazaarScreenProps = Readonly<{
 type DeckState = Readonly<{
   index: number
   leaving: BazaarDeckItem | undefined
-  /** 每次推进递增；离场/进场节点与 DeputyTerminal 的 key 都靠它唯一（单条 deck 也不撞 key）。 */
+  /** 每次推进递增；离场/进场节点靠它唯一（单条 deck 也不撞 key）。 */
   transition: number
 }>
 
@@ -48,31 +48,55 @@ const DECK_INTERVAL_MS = 3400
 /**
  * 申猴 · 情报黑市 — 整屏正文（顶栏 + 左舞台 + 中热点/舆情 + 右详情）。
  *
- * 页面形态与殿里 surface 共用本组件：`SideDrawer` 的标题行归壳，设计 `.top` 与正文同在本屏内。
- * 开页即原稿 v1 动效：轮播、打字、粒子网、状态语与顶栏 BUSY；无空闲分支。
- * 减少动效或页签不活动时停轮播/打字/粒子。
+ * 真实阶段：列表/详情/热点/巡榜分别走能力读口；加载/失败/空态按块落位。
+ * 开页即原稿 v1 动效；减少动效或页签不活动时停轮播/粒子/特征动画。
  */
 export function BazaarScreen(props: BazaarScreenProps): ReactElement {
   const {
-    snapshot, resolveText, time, includeTopBar = false,
-    topBarAs = 'header', brandHeading = 'h1'
+    resolveText, time, includeTopBar = false, topBarAs = 'header', brandHeading = 'h1',
+    client = newsSentimentClient, boardClient = squareHotTopicsBoardClient
   } = props
   const pageActive = usePageActive()
   const reducedMotion = usePrefersReducedMotion()
   const visible = useDocumentVisible()
   const active = pageActive && visible
-  const newsSorted = useMemo(() => sortNewsByPublished(snapshot.news), [snapshot])
-  const hotSorted = useMemo(() => sortHotByRank(snapshot.hotTopics), [snapshot])
-  const deckItems = useMemo(() => buildBazaarDeckItems(newsSorted, hotSorted), [newsSorted, hotSorted])
-  const [selection, setSelection] = useState<BazaarSelection>(() => bazaarInitialSelection(newsSorted))
+  const [selection, setSelection] = useState<BazaarSelection>({ kind: 'none' })
   const [windowId, setWindowId] = useState<BazaarWindowId>('all')
   const [deck, setDeck] = useState<DeckState>({ index: 0, leaving: undefined, transition: 0 })
 
-  const nowMs = Date.parse(snapshot.meta.exportedAt)
-  const filteredNews = useMemo(
-    () => bazaarFilterNews(snapshot.news, windowId, Number.isFinite(nowMs) ? nowMs : Date.now()),
-    [snapshot.news, windowId, nowMs]
+  const selectedNewsId = selection.kind === 'news' ? selection.id : null
+  const live = useBazaarLiveData({
+    client,
+    boardClient,
+    windowId,
+    selectedNewsId,
+    active,
+    time
+  })
+
+  const newsSorted = live.news.items
+  const hotSorted = live.hot.items
+  const deckItems = useMemo(
+    () => buildBazaarDeckItems(newsSorted, hotSorted),
+    [newsSorted, hotSorted]
   )
+
+  useEffect(() => {
+    if (selection.kind !== 'none') return
+    if (live.news.state === 'loading') return
+    const firstNews = live.news.state === 'available' ? live.news.items[0] : undefined
+    if (firstNews !== undefined) {
+      setSelection({ kind: 'news', id: firstNews.id })
+      return
+    }
+    if (live.hot.state === 'available' && live.hot.items[0] !== undefined) {
+      setSelection({ kind: 'hot', rank: live.hot.items[0].rank })
+    }
+  }, [live.news, live.hot, selection.kind])
+
+  useEffect(() => {
+    setDeck({ index: 0, leaving: undefined, transition: 0 })
+  }, [deckItems])
 
   useEffect(() => {
     if (reducedMotion || !active || deckItems.length === 0) return undefined
@@ -95,6 +119,9 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
     return () => { clearTimeout(timer) }
   }, [deck.leaving])
 
+  const hasSelectable = (live.news.state === 'available' && live.news.items.length > 0)
+    || (live.hot.state === 'available' && live.hot.items.length > 0)
+
   const main = (
     <div className="main">
       <StagePanel
@@ -104,30 +131,48 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
         leaving={deck.leaving}
         transition={deck.transition}
         active={active}
-        hotCapturedAt={snapshot.meta.hotCapturedAt}
+        hotCapturedAt={live.hot.capturedAt ?? ''}
         resolveText={resolveText}
         time={time}
       />
       <section className="mid">
         <HotTopicsPanel
-          snapshot={snapshot}
+          items={live.hot.items}
+          state={live.hot.state}
+          capturedAt={live.hot.capturedAt}
+          expired={live.hot.expired}
+          onRetry={live.retryHot}
           selectedRank={selection.kind === 'hot' ? selection.rank : null}
           onSelect={(rank) => setSelection({ kind: 'hot', rank })}
           resolveText={resolveText}
           time={time}
         />
         <NewsFlowPanel
-          snapshot={snapshot}
-          items={filteredNews}
+          items={live.news.items}
+          state={live.news.state}
+          newestAt={live.news.newestAt}
           window={windowId}
           onWindowChange={setWindowId}
           selectedId={selection.kind === 'news' ? selection.id : null}
           onSelect={(id) => setSelection({ kind: 'news', id })}
+          onRetry={live.retryNews}
           resolveText={resolveText}
           time={time}
         />
       </section>
-      <DetailPanel snapshot={snapshot} selection={selection} resolveText={resolveText} time={time} />
+      <DetailPanel
+        selection={selection}
+        hotTopics={live.hot.items}
+        hotCapturedAt={live.hot.capturedAt}
+        patrol={live.patrol}
+        newsDetail={live.detail}
+        hasSelectable={hasSelectable}
+        listsLoading={live.news.state === 'loading'}
+        onRetryPatrol={live.retryPatrol}
+        onRetryNewsDetail={live.retryDetail}
+        resolveText={resolveText}
+        time={time}
+      />
     </div>
   )
 
@@ -149,21 +194,23 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
 }
 
 export type BazaarPageProps = Readonly<{
-  snapshot: BazaarStaticSnapshot
   resolveText: BazaarResolveText
   time: BazaarTime
+  client?: BazaarLiveClient
+  boardClient?: BazaarLiveBoardClient
   topBarAs?: 'header' | 'div'
 }>
 
 /** 整页宿主形态（页面宿主将来可用）：同一份 BazaarScreen + 自有容器与顶栏。 */
 export function BazaarPage(props: BazaarPageProps): ReactElement {
-  const { snapshot, resolveText, time, topBarAs = 'header' } = props
+  const { resolveText, time, topBarAs = 'header', client, boardClient } = props
   return (
     <div className="mi-bazaar mi-bazaar-page" data-task="busy">
       <BazaarScreen
-        snapshot={snapshot}
         resolveText={resolveText}
         time={time}
+        {...(client === undefined ? {} : { client })}
+        {...(boardClient === undefined ? {} : { boardClient })}
         includeTopBar
         topBarAs={topBarAs}
       />
