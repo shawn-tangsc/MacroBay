@@ -4,9 +4,12 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { createJobRuntime } from '@platform/jobs'
 import { createCapabilityReadPortLookup } from '@platform/capability-registry/runtimePorts'
 
 import { configureDerivativesRuntime } from '../entry/configureDerivativesRuntime'
+import { FUTURES_CROWDING_CADENCE_MS } from '../contracts/futuresCrowdingReadPath'
+import { futuresCrowdingCollectionPolicy } from '../futures-crowding/futuresCrowdingCollector'
 import {
   configureDerivativesReadPorts,
   derivativesQueryReadServices,
@@ -167,5 +170,111 @@ describe('createDerivativesOwnedReadPorts：能力自建合约拥挤度与驾驶
     await expect(derivativesReadPorts.funding.queryFuturesCrowdingSnapshot?.({ asOf: AS_OF })).resolves.toMatchObject({
       state: 'available'
     })
+  })
+})
+
+/**
+ * 0.5.2 把 `intelligenceModuleRuntimes.ts` 删掉后，合约拥挤度三条采集作业的调度注册
+ * 随旧装配根一起消失：库打开、读口都在，但没有任何生产代码把作业挂到 jobRuntime，
+ * 周期采集静默停了（见 2026-12-22 的排查）。这一组用例钉住生产装配入口确实接线。
+ */
+describe('合约拥挤度采集调度接线：统一端口装配', () => {
+  const jobs = futuresCrowdingCollectionPolicy.jobs
+
+  const profileDataSources = (enabled: (sourceId: string) => boolean | 'throw') => ({
+    crossAssetProfiles: {
+      getProfile: async () => undefined,
+      resolveProfile: async (sourceId: string) => {
+        const state = enabled(sourceId)
+        if (state === 'throw') throw new Error('profile-store-unavailable')
+        return { sourceId, enabled: state, credentialRef: 'ref-zero-x' }
+      }
+    },
+    sourceCredentials: { getByRef: async () => null },
+    requestGovernanceQueue: { enqueue: async () => undefined, close: () => undefined }
+  })
+
+  it('装配入口把三条作业挂到运行时：ratio 每小时、footprint/liquidation 每 4 小时，audience 为 user', async () => {
+    const runtime = createJobRuntime()
+    try {
+      configureDerivativesRuntime({
+        now: () => AS_OF,
+        readPorts: createCapabilityReadPortLookup([
+          { capabilityId: 'data-sources', readPorts: profileDataSources(() => true) }
+        ]),
+        dataDir: tempDir(),
+        platformFetch: fakeFetch() as unknown as typeof fetch,
+        jobRuntime: runtime
+      })
+      await vi.waitFor(() => {
+        expect(runtime.listSchedules().map((entry) => entry.id).sort()).toEqual(
+          [jobs.ratio, jobs.footprint, jobs.liquidation].sort()
+        )
+      })
+      const byId = new Map(runtime.listSchedules().map((entry) => [entry.id, entry]))
+      expect(byId.get(jobs.ratio)?.trigger).toEqual({
+        kind: 'interval', intervalMs: FUTURES_CROWDING_CADENCE_MS.ratio, anchor: 'lastComplete'
+      })
+      expect(byId.get(jobs.footprint)?.trigger).toEqual({
+        kind: 'interval', intervalMs: FUTURES_CROWDING_CADENCE_MS.footprint, anchor: 'lastComplete'
+      })
+      expect(byId.get(jobs.liquidation)?.trigger).toEqual({
+        kind: 'interval', intervalMs: FUTURES_CROWDING_CADENCE_MS.liquidation, anchor: 'lastComplete'
+      })
+      expect(runtime.listSchedules().map((entry) => entry.audience)).toEqual(['user', 'user', 'user'])
+    } finally {
+      runtime.stopAll()
+    }
+  })
+
+  it('源项关掉的那条不挂、按作业 id 摘掉；footprint 借 ratio 那格', async () => {
+    const schedules = new Set<string>()
+    const removed: string[] = []
+    const jobRuntime = {
+      registerHandler: () => undefined,
+      setSchedule: (definition: { id: string }) => { schedules.add(definition.id) },
+      removeSchedule: (id: string) => { schedules.delete(id); removed.push(id) }
+    } as never
+    configureDerivativesRuntime({
+      now: () => AS_OF,
+      readPorts: createCapabilityReadPortLookup([
+        {
+          capabilityId: 'data-sources',
+          readPorts: profileDataSources((sourceId) => sourceId !== '0xrouter-futures-liquidation-map')
+        }
+      ]),
+      dataDir: tempDir(),
+      platformFetch: fakeFetch() as unknown as typeof fetch,
+      jobRuntime
+    })
+    await vi.waitFor(() => {
+      expect(removed).toContain(jobs.liquidation)
+      expect(schedules.has(jobs.ratio)).toBe(true)
+      expect(schedules.has(jobs.footprint)).toBe(true)
+    })
+    expect([...schedules].sort()).toEqual([jobs.ratio, jobs.footprint].sort())
+  })
+
+  it('源档案读不到时按关闭处理：一条定义都不挂（fail-closed，不花额度）', async () => {
+    const schedules = new Set<string>()
+    const removed: string[] = []
+    const jobRuntime = {
+      registerHandler: () => undefined,
+      setSchedule: (definition: { id: string }) => { schedules.add(definition.id) },
+      removeSchedule: (id: string) => { schedules.delete(id); removed.push(id) }
+    } as never
+    configureDerivativesRuntime({
+      now: () => AS_OF,
+      readPorts: createCapabilityReadPortLookup([
+        { capabilityId: 'data-sources', readPorts: profileDataSources(() => 'throw') }
+      ]),
+      dataDir: tempDir(),
+      platformFetch: fakeFetch() as unknown as typeof fetch,
+      jobRuntime
+    })
+    await vi.waitFor(() => {
+      expect(removed.sort()).toEqual([jobs.ratio, jobs.footprint, jobs.liquidation].sort())
+    })
+    expect(schedules.size).toBe(0)
   })
 })

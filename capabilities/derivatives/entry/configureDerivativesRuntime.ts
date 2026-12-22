@@ -18,7 +18,7 @@ import { createDerivativesOwnedReadPorts } from '../public-query/derivativesOwne
  * 原样交给核心，不建存储。
  */
 export type DerivativesPlatformRuntimePorts = DerivativesRuntimePorts
-  & Partial<Pick<CapabilityRuntimePorts, 'dataDir' | 'platformFetch' | 'notifications' | 'getTimeZone'>>
+  & Partial<Pick<CapabilityRuntimePorts, 'dataDir' | 'platformFetch' | 'notifications' | 'getTimeZone' | 'jobRuntime'>>
 
 export function configureDerivativesRuntime(
   ports: DerivativesPlatformRuntimePorts | DerivativesLegacyRuntimePorts | undefined
@@ -33,12 +33,16 @@ export function configureDerivativesRuntime(
   }
   configureDerivativesRuntimeCore(ports)
   if (ports.dataDir === undefined || ports.platformFetch === undefined) return
-  configureDerivativesReadPorts(createDerivativesOwnedReadPorts({
+  const owned = createDerivativesOwnedReadPorts({
     dataDir: ports.dataDir,
     platformFetch: ports.platformFetch,
     readPorts: ports.readPorts,
+    ...(ports.jobRuntime === undefined ? {} : { jobRuntime: ports.jobRuntime }),
     ...(ports.notifications === undefined ? {} : { notifications: ports.notifications }),
     ...(ports.getTimeZone === undefined ? {} : { getTimeZone: ports.getTimeZone }),
     ...(ports.log === undefined ? {} : { log: ports.log })
-  }))
+  })
+  configureDerivativesReadPorts(owned)
+  // 启动时对一次源开关：挂上三条采集作业（关掉的不挂、摘掉）。与旧装配根同一位置。
+  void owned.syncFuturesCrowdingSchedules?.()
 }

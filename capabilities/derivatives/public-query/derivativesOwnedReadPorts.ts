@@ -8,9 +8,12 @@ import { createCockpitExtrasQuery } from '../cockpit/cockpitExtrasRuntime'
 import type { CockpitRemoteRequest } from '../cockpit/cockpitRemote'
 import { createCockpitRuntime } from '../cockpit/cockpitRuntime'
 import { createBinanceLongShortRatioRead } from '../futures-crowding/binanceLongShortRatio'
+import { createFuturesCrowdingCollector, type FuturesCrowdingCollector } from '../futures-crowding/futuresCrowdingCollector'
 import { createFuturesCrowdingRead } from '../futures-crowding/futuresCrowdingRead'
 import { createFuturesCrowdingReader } from '../futures-crowding/futuresCrowdingReader'
 import { createFuturesCrowdingSnapshotQuery } from '../futures-crowding/futuresCrowdingSnapshotQuery'
+import { liquidationMapReferencePolicy } from '../contracts/liquidationMapReference'
+import { longShortRatioPolicy } from '../contracts/longShortRatio'
 import { createBinanceFundingRateHistoryClient } from '../funding-rate/binanceFundingRateHistoryClient'
 import { queryFundingRateHistoryAsync } from '../funding-rate/fundingRateHistoryQuery'
 import { createFundingRateHistoryRefreshService } from '../funding-rate/fundingRateHistoryRefreshService'
@@ -40,10 +43,17 @@ import type { DerivativesReadPortInput } from './derivativesReadPorts'
  */
 export type DerivativesOwnedReadPortPorts = Pick<CapabilityRuntimePorts, 'dataDir' | 'platformFetch' | 'readPorts'>
   & Readonly<{
+    /** 生产装配才传；只建读口的调用方（用例/过渡）不传就不注册采集作业。 */
+    jobRuntime?: CapabilityRuntimePorts['jobRuntime']
     log?: CapabilityRuntimePorts['log']
     notifications?: CapabilityRuntimePorts['notifications']
     getTimeZone?: CapabilityRuntimePorts['getTimeZone']
   }>
+
+export type DerivativesOwnedReadPortsResult = DerivativesReadPortInput & Readonly<{
+  /** 启动时按源开关挂/摘三条合约拥挤度采集作业；生产入口 `configureDerivativesRuntime` 调用。 */
+  syncFuturesCrowdingSchedules?: () => Promise<void>
+}>
 
 type SentimentReadPortShape = Readonly<{
   queryFearGreedSnapshot?: (input: Readonly<{ asOf: string }>) => Promise<
@@ -68,7 +78,7 @@ function openFuturesCrowdingStore(
   }
 }
 
-export function createDerivativesOwnedReadPorts(ports: DerivativesOwnedReadPortPorts): DerivativesReadPortInput {
+export function createDerivativesOwnedReadPorts(ports: DerivativesOwnedReadPortPorts): DerivativesOwnedReadPortsResult {
   const log = ports.log
 
   const dataSources = (): Partial<DataSourcesReadPorts> | undefined => {
@@ -175,6 +185,31 @@ export function createDerivativesOwnedReadPorts(ports: DerivativesOwnedReadPortP
 
   const cockpitExtrasQuery = createCockpitExtrasQuery(cockpitRuntime.store)
   const futuresCrowdingSnapshot = createFuturesCrowdingSnapshotQuery(futuresCrowdingStore)
+  /**
+   * 三条采集作业的调度注册（2026-12-22 补回）：0.5.2 删掉产品装配根时，旧代码里这行
+   * `void futuresCrowdingCollector?.sync()` 一并消失，库照常打开、读口照常答，但 4 小时批次与
+   * 每小时多空比再没人挂到作业运行时。开关按源项读（footprint 借多空比那格，与旧口径一致），
+   * 读不到按关闭处理——不挂作业、不花额度。
+   */
+  const futuresCrowdingSourceOf = (kind: 'ratio' | 'footprint' | 'liquidation'): string =>
+    kind === 'liquidation' ? liquidationMapReferencePolicy.sourceId : longShortRatioPolicy.sourceId
+  const futuresCrowdingCollector: FuturesCrowdingCollector | undefined = futuresCrowdingStore === undefined
+    || ports.jobRuntime === undefined
+    ? undefined
+    : createFuturesCrowdingCollector({
+        jobRuntime: ports.jobRuntime,
+        read: futuresCrowdingRead,
+        store: futuresCrowdingStore,
+        isEnabled: async (kind) => {
+          try {
+            return (await dataSources()?.crossAssetProfiles?.resolveProfile(futuresCrowdingSourceOf(kind)))?.enabled === true
+          } catch {
+            return false
+          }
+        },
+        ...(cockpitRuntime.collector === undefined ? {} : { cockpit: { collect: (input) => cockpitRuntime.collector!.collect(input) } }),
+        ...(log === undefined ? {} : { log })
+      })
   const positioningEnabled = async (): Promise<boolean> => {
     try {
       return (await dataSources()?.crossAssetProfiles?.resolveProfile('binance-futures-positioning'))?.enabled === true
@@ -216,6 +251,7 @@ export function createDerivativesOwnedReadPorts(ports: DerivativesOwnedReadPortP
     queryLongShortRatio: (input) => futuresCrowding.ratios(input),
     queryLiquidationMapReference: (input) => futuresCrowding.liquidationMap(input),
     queryFootprintDensity: (input) => futuresCrowding.footprint(input),
+    ...(futuresCrowdingCollector === undefined ? {} : { syncFuturesCrowdingSchedules: () => futuresCrowdingCollector.sync() }),
     sourceRefresh: {
       fundingRateHistory: fundingRateHistoryWithSignals,
       openInterest: openInterestWithSignals
