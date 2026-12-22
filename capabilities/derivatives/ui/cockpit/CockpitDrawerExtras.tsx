@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import type { CockpitExtraProps } from './cockpitExtraData'
 import { helpTrigger } from '@platform/ui/components/popover'
@@ -104,14 +104,32 @@ export function CockpitWhalePositions({ extras, text }: Readonly<{
  */
 export type CockpitLiquidationMapLevel = Readonly<{ price: number; notionalUsd: number }>
 
-export function CockpitLiquidationMap({ levels, lastPrice, text, chrome = true }: Readonly<{
+export function CockpitLiquidationMap({ levels, lastPrice, text, chrome = true, fillHeight = false }: Readonly<{
   levels: readonly CockpitLiquidationMapLevel[]
   lastPrice: number | undefined
   text: CockpitDrawerText
   /** 详情页自带两处最大清算区/图例/口径，传 false 不再重复渲染旧的这层外壳。 */
   chrome?: boolean
+  /** 详情页按内容区实测宽高重画（撑满面板）；旧抽屉保持固定画布。 */
+  fillHeight?: boolean
 }>): React.JSX.Element {
   const [hover, setHover] = useState<Readonly<{ price: number; notionalUsd: number; leftPct: number; topPct: number }> | undefined>(undefined)
+  const frameRef = useRef<HTMLDivElement>(null)
+  const [measured, setMeasured] = useState<Readonly<{ width: number; height: number }>>({ width: 0, height: 0 })
+  // 详情页（fillHeight）：按内容区实测宽高排柱与曲线，图撑满面板且字号不缩放；旧抽屉保持 720×260 画布。
+  useEffect(() => {
+    if (!fillHeight) return undefined
+    const node = frameRef.current
+    if (node === null) return undefined
+    const measure = (): void => {
+      setMeasured({ width: Math.round(node.clientWidth), height: Math.round(node.clientHeight) })
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [fillHeight])
   if (levels.length === 0 || lastPrice === undefined || !Number.isFinite(lastPrice) || lastPrice <= 0) {
     return <p className="mi-cockpit-drawer__gap" data-cockpit-gap="liquidation-map">{text.notConnected}</p>
   }
@@ -182,8 +200,8 @@ export function CockpitLiquidationMap({ levels, lastPrice, text, chrome = true }
   const barLevel = (value: number): 1 | 2 | 3 => value > p60 ? (value > p88 ? 3 : 2) : 1
 
   const pad = { left: 56, right: 56, top: 12, bottom: 30 }
-  const width = 720
-  const height = 260
+  const width = fillHeight && measured.width > 0 ? measured.width : 720
+  const height = fillHeight && measured.height > 0 ? measured.height : 260
   const plotW = width - pad.left - pad.right
   const plotH = height - pad.top - pad.bottom
   const x = (price: number): number => pad.left + ((price - minPrice) / span) * plotW
@@ -200,7 +218,7 @@ export function CockpitLiquidationMap({ levels, lastPrice, text, chrome = true }
   const priceTicks = Array.from({ length: 6 }, (_, index) => minPrice + (span * index) / 5)
 
   return (
-    <div className="mi-cockpit-drawer__chart-box">
+    <div className="mi-cockpit-drawer__chart-box" ref={frameRef}>
       {chrome ? (
       <div className="mi-cockpit-drawer__map-zones">
         {maxBelow === undefined ? <span /> : (

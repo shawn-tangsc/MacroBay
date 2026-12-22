@@ -21,12 +21,14 @@ import { shortClock, stateLine, usd } from './cockpitExtrasFormat'
  * 这个文件原来与另外两块挤在 `CockpitDrawerExtras.tsx` 里；加两轴与浮层会把它顶过 500 行，
  * 所以柱图单独成文件，金额格式化器搬进 `cockpitExtrasFormat.ts`（三块共用一份写法）。
  */
-export function CockpitLiquidationBars({ extras, text, formatTime, caption = true }: Readonly<{
+export function CockpitLiquidationBars({ extras, text, formatTime, caption = true, fillHeight = false }: Readonly<{
   extras: CockpitExtraProps
   text: CockpitDrawerText
   formatTime: (instant: string, precision?: 'minute' | 'second') => string
   /** 详情页自带脚注，传 false 不再重复渲染旧脚注。 */
   caption?: boolean
+  /** 详情页让图按内容区实测高度重画（撑满面板）；旧抽屉保持固定高度。 */
+  fillHeight?: boolean
 }>): React.JSX.Element {
   const bars = extras.liquidationBars
   const missing = stateLine(bars, text)
@@ -34,10 +36,10 @@ export function CockpitLiquidationBars({ extras, text, formatTime, caption = tru
     return <p className="mi-cockpit-drawer__gap" data-cockpit-gap="liquidation-bars">{missing ?? text.notConnected}</p>
   }
   const rows = [...bars.value].sort((left, right) => Date.parse(left.bucketAt) - Date.parse(right.bucketAt))
-  return <LiquidationBarsChart rows={rows} text={text} formatTime={formatTime} caption={caption} />
+  return <LiquidationBarsChart rows={rows} text={text} formatTime={formatTime} caption={caption} fillHeight={fillHeight} />
 }
 
-const HEIGHT = 148
+const FALLBACK_HEIGHT = 148
 /** 纵轴标签的左边距：12px 等宽下的 `−$40.0M` 要放得下，柱区从这里开始。 */
 const PAD_LEFT = 62
 /** 绘图区上下沿：上方留 8，下方给横轴时刻那一行。 */
@@ -47,35 +49,42 @@ const PAD_BOTTOM = 22
 const FALLBACK_WIDTH = 360
 
 /** 数据到手之后才挂载：选中态是组件内部的，不许跟着三态切换来回丢。 */
-function LiquidationBarsChart({ rows, text, formatTime, caption }: Readonly<{
+function LiquidationBarsChart({ rows, text, formatTime, caption, fillHeight }: Readonly<{
   rows: readonly Readonly<{ bucketAt: string; longUsd: number; shortUsd: number }>[]
   text: CockpitDrawerText
   formatTime: (instant: string, precision?: 'minute' | 'second') => string
   caption: boolean
+  fillHeight: boolean
 }>): React.JSX.Element {
   const frameRef = useRef<HTMLDivElement | null>(null)
   const svgRef = useRef<SVGSVGElement | null>(null)
-  const [measured, setMeasured] = useState(0)
+  const [measured, setMeasured] = useState<Readonly<{ width: number; height: number }>>({ width: 0, height: 0 })
   const [selected, setSelected] = useState<number | undefined>(undefined)
 
-  // 按容器实测宽度画：固定 720 的 viewBox 被塞进 400 宽的栏里时，整张图（含字号）会被缩小一半。
+  // 按容器实测宽高画：宽度防整图缩放；详情页（fillHeight）按可用高度重画，撑满面板不拉大空白。
   useEffect(() => {
     const node = frameRef.current
     if (node === null) return
-    const measure = (): void => { setMeasured(Math.round(node.clientWidth)) }
+    const measure = (): void => {
+      setMeasured({
+        width: Math.round(node.clientWidth),
+        height: fillHeight ? Math.round(node.clientHeight) : 0
+      })
+    }
     measure()
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(measure)
     observer.observe(node)
     return () => { observer.disconnect() }
-  }, [])
+  }, [fillHeight])
 
-  const width = measured > 0 ? measured : FALLBACK_WIDTH
+  const width = measured.width > 0 ? measured.width : FALLBACK_WIDTH
+  const height = fillHeight && measured.height > 0 ? measured.height : FALLBACK_HEIGHT
   const peak = Math.max(...rows.map((row) => Math.max(row.longUsd, row.shortUsd)), 1)
   // 刻度按峰值取整：上下各两档 → 步长 = niceCeil(peak/2)，轴顶 = 2 步 ≥ 峰值。
   const step = niceCeil(peak / 2)
   const axisMax = step * 2
-  const plotBottom = HEIGHT - PAD_BOTTOM
+  const plotBottom = height - PAD_BOTTOM
   const mid = (PAD_TOP + plotBottom) / 2
   const half = (plotBottom - PAD_TOP) / 2 - 4
   const slot = (width - PAD_LEFT) / rows.length
@@ -136,8 +145,8 @@ function LiquidationBarsChart({ rows, text, formatTime, caption }: Readonly<{
           }
         }}>
         <svg ref={svgRef} className="mi-cockpit-drawer__extras-chart" role="img"
-          aria-label={text.anchorLiquidationBars} width={width} height={HEIGHT}
-          viewBox={`0 0 ${width} ${HEIGHT}`}
+          aria-label={text.anchorLiquidationBars} width={width} height={height}
+          viewBox={`0 0 ${width} ${height}`}
           data-cockpit-extras="liquidation-bars" data-bars={rows.length} data-chart-width={width}>
           {/* 纵轴：零线画重一档；刻度数字 12px、次要色（对比度 ≥4.5:1）。 */}
           {ticks.map((value) => {
@@ -163,7 +172,7 @@ function LiquidationBarsChart({ rows, text, formatTime, caption }: Readonly<{
           {/* 横轴：首 / 中 / 末三个时刻，`MM-DD HH:mm`。 */}
           {xTicks.map((tick) => (
             <text key={`clock-${tick.index}`} className="mi-cockpit-drawer__chart-tick" data-x-tick={tick.index}
-              x={tick.x} y={HEIGHT - 6} textAnchor={tick.anchor}>{tick.label}</text>
+              x={tick.x} y={height - 6} textAnchor={tick.anchor}>{tick.label}</text>
           ))}
         </svg>
         {tooltip === undefined ? null : (

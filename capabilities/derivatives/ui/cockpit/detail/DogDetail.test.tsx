@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 import { act, createElement, useState, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -742,5 +742,82 @@ describe('戌狗详情抽屉壳：平台 Drawer（modal / full），内容与页
     expect(closeButton).not.toBeNull()
     await act(async () => { closeButton!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('用户真机 2026-12-23：旧图撑满与容器重画', () => {
+  const root = (relative: string): string => resolve(process.cwd(), relative)
+  const stripComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//gu, ' ')
+  const cssRules = (relative: string): { selectors: string[]; body: string }[] => {
+    const css = stripComments(readFileSync(root(relative), 'utf8'))
+    return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/gu)].map((match) => ({
+      selectors: match[1]!.split(',').map((part) => part.trim().replace(/\s+/gu, ' ')),
+      body: match[2]!
+    }))
+  }
+  const hasRule = (relative: string, selector: string, patterns: readonly RegExp[]): boolean =>
+    cssRules(relative).some((rule) => rule.selectors.includes(selector)
+      && patterns.every((pattern) => pattern.test(rule.body)))
+
+  it('六块旧图按容器实测宽高重画（宽 600 高 300 时 svg 画布就是 600×300）', async () => {
+    const proto = HTMLElement.prototype
+    const wd = Object.getOwnPropertyDescriptor(proto, 'clientWidth')
+    const hd = Object.getOwnPropertyDescriptor(proto, 'clientHeight')
+    Object.defineProperty(proto, 'clientWidth', { configurable: true, get: () => 600 })
+    Object.defineProperty(proto, 'clientHeight', { configurable: true, get: () => 300 })
+    try {
+      const host = await mount()
+      const viewBoxSize = (selector: string): readonly [number, number] => {
+        const svg = host.querySelector(selector)
+        expect(svg, selector).not.toBeNull()
+        const parts = (svg!.getAttribute('viewBox') ?? '').split(' ').slice(2).map(Number)
+        expect(parts, `${selector} 没有 viewBox`).toHaveLength(2)
+        return [parts[0]!, parts[1]!]
+      }
+      // 清算地图、热力图、爆仓历史柱：旧组件原本固定 viewBox 720×260 / 148，需按容器实测重画
+      for (const selector of [
+        '#m-liqmap .mi-cockpit-drawer__map',
+        '#m-heat .mi-cockpit-drawer__heatmap',
+        '#m-hist .mi-cockpit-drawer__extras-chart'
+      ]) {
+        expect(viewBoxSize(selector), selector).toEqual([600, 300])
+        expect(Number(host.querySelector(selector)!.getAttribute('height')), selector).toBe(300)
+      }
+      expect(Number(host.querySelector('#m-hist .mi-cockpit-drawer__extras-chart')!.getAttribute('width'))).toBe(600)
+      // 持仓/费率、成交密集带、多空比：旧组件已量宽高，容器给到 600×300 就按 600×300 画
+      expect(host.querySelector('#m-oi .mi-positioning-panel__chart svg')?.getAttribute('height')).toBe('300')
+      expect(Number(host.querySelector('#m-vp .mi-positioning-footprint__plot svg')?.getAttribute('height'))).toBe(300)
+      expect(Number(host.querySelector('#m-lsr .mi-positioning-ratio__plot svg')?.getAttribute('height'))).toBe(300)
+    } finally {
+      if (wd === undefined) delete (proto as { clientWidth?: unknown }).clientWidth
+      else Object.defineProperty(proto, 'clientWidth', wd)
+      if (hd === undefined) delete (proto as { clientHeight?: unknown }).clientHeight
+      else Object.defineProperty(proto, 'clientHeight', hd)
+    }
+  })
+
+  it('详情 CSS 把六块面板图区做成 flex 列并让旧图根 flex:1 铺满（图例/口径留底）', () => {
+    const extra = 'capabilities/derivatives/ui/cockpit/detail/dogDetailExtra.css'
+    const charts: readonly [string, string][] = [
+      ['.zd-root .cockpit #m-oi .chart', '.zd-root .cockpit #m-oi .chart > .mi-positioning-panel__chart-body'],
+      ['.zd-root .cockpit #m-liqmap .chart', '.zd-root .cockpit #m-liqmap .chart > .mi-cockpit-drawer__chart-box'],
+      ['.zd-root .cockpit #m-heat .chart', '.zd-root .cockpit #m-heat .chart > .mi-cockpit-drawer__chart-box'],
+      ['.zd-root .cockpit #m-hist .chart', '.zd-root .cockpit #m-hist .chart > .mi-cockpit-drawer__chart-box'],
+      ['.zd-root .cockpit #m-lsr .chart', '.zd-root .cockpit #m-lsr .chart > .mi-positioning-ratio'],
+      ['.zd-root .stage-panel #m-vp .chart', '.zd-root .stage-panel #m-vp .chart > .mi-positioning-footprint']
+    ]
+    for (const [container, rootSelector] of charts) {
+      expect(hasRule(extra, container, [
+        /display\s*:\s*flex/u, /flex-direction\s*:\s*column/u,
+        /flex\s*:\s*1 1 auto/u, /min-height\s*:\s*0/u
+      ]), `${container} 未做成 flex 列撑满`).toBe(true)
+      expect(hasRule(extra, rootSelector, [/flex\s*:\s*1 1 auto/u, /min-height\s*:\s*0/u]), `${rootSelector} 未撑满`).toBe(true)
+    }
+    expect(hasRule(extra, '.zd-root .cockpit #m-heat .chart > .mi-cockpit-drawer__chart-box > .mi-cockpit-drawer__chart-focus', [
+      /flex\s*:\s*1 1 auto/u, /min-height\s*:\s*0/u
+    ])).toBe(true)
+    expect(hasRule(extra, '.zd-root .cockpit #m-hist .chart > .mi-cockpit-drawer__chart-box > .mi-cockpit-drawer__chart-focus', [
+      /flex\s*:\s*1 1 auto/u, /min-height\s*:\s*0/u
+    ])).toBe(true)
   })
 })

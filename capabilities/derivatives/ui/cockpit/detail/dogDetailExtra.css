@@ -164,35 +164,62 @@
 }
 .zd-root .segmented__item:disabled { opacity: 1; }
 
-/* 旧图表组件接入：容器宽度铺满，状态槽与原组件共用同一个内容槽。 */
-.zd-root #m-oi .oi-charts {
+/* 旧图表组件接入（2026-12-23 用户真机：该撑满的没撑满）：
+   每个面板的图区是 flex 列，图根 flex:1 吃掉标题/图例/口径之外的可用高度；
+   旧组件按实测容器宽高重画（不靠 transform 拉伸 svg，文字不变形）。 */
+.zd-root .cockpit #m-oi .chart,
+.zd-root .cockpit #m-liqmap .chart,
+.zd-root .cockpit #m-heat .chart,
+.zd-root .cockpit #m-hist .chart,
+.zd-root .cockpit #m-lsr .chart,
+.zd-root .stage-panel #m-vp .chart {
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-height: 0;
+  align-items: stretch;
+  justify-content: flex-start;
+  overflow: hidden;
 }
-.zd-root #m-oi .oi-charts > .chart,
-.zd-root.zd-land #m-oi .oi-charts > .chart {
+
+/* 持仓/费率：卡片列与图列并排时，图列自己也要把高度撑满。 */
+.zd-root .cockpit #m-oi .oi-wrap { flex: 1 1 auto; min-height: 0; }
+.zd-root .cockpit #m-oi .oi-charts {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  height: auto;
+}
+.zd-root .cockpit #m-oi .oi-charts > .chart { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+
+/* 旧图根节点：吃满图区；状态槽（.zd-slot-state）是直接子节点时按自己的 100% 居中。 */
+.zd-root .cockpit #m-oi .chart > .mi-positioning-panel__chart-body,
+.zd-root .cockpit #m-liqmap .chart > .mi-cockpit-drawer__chart-box,
+.zd-root .cockpit #m-heat .chart > .mi-cockpit-drawer__chart-box,
+.zd-root .cockpit #m-hist .chart > .mi-cockpit-drawer__chart-box,
+.zd-root .cockpit #m-lsr .chart > .mi-positioning-ratio,
+.zd-root .stage-panel #m-vp .chart > .mi-positioning-footprint {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  height: auto;
+  align-self: stretch;
+}
+
+/* 柱图/热力图：图盒与可聚焦图区都是 flex 列，svg 由旧组件按实测高度画。 */
+.zd-root .cockpit #m-heat .chart > .mi-cockpit-drawer__chart-box,
+.zd-root .cockpit #m-hist .chart > .mi-cockpit-drawer__chart-box { display: flex; flex-direction: column; }
+.zd-root .cockpit #m-heat .chart > .mi-cockpit-drawer__chart-box > .mi-cockpit-drawer__chart-focus,
+.zd-root .cockpit #m-hist .chart > .mi-cockpit-drawer__chart-box > .mi-cockpit-drawer__chart-focus {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
-.zd-root #m-oi .oi-charts .mi-positioning-panel__chart-body { flex: 1 1 auto; min-height: 180px; }
-.zd-root.zd-land #m-oi .oi-charts { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.zd-root.zd-land #m-oi .oi-charts .mi-positioning-panel__chart-body { min-height: 120px; }
 
-.zd-root #m-vp .chart,
-.zd-root.zd-land #m-vp .chart { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.zd-root #m-vp .mi-positioning-footprint { flex: 1 1 auto; min-height: 0; height: 100%; }
-.zd-root #m-vp .mi-positioning-footprint__plot { flex: 1 1 auto; min-height: 140px; height: auto; }
-
-.zd-root #m-lsr .chart,
-.zd-root.zd-land #m-lsr .chart { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.zd-root #m-lsr .mi-positioning-ratio { flex: 1 1 auto; min-height: 0; height: 100%; }
-.zd-root #m-lsr .mi-positioning-ratio__plot { flex: 1 1 auto; min-height: 150px; height: auto; }
-
-.zd-root .chart > .mi-positioning-panel__chart-body,
-.zd-root .chart > .mi-positioning-footprint,
-.zd-root .chart > .mi-positioning-ratio,
-.zd-root .chart > .mi-cockpit-drawer__chart-box { width: 100%; }
+/* 成交密集带与多空比：量高的是 __plot，让它 flex 吃掉旧组件头/图例之外的剩余高度。 */
+.zd-root .stage-panel #m-vp .chart > .mi-positioning-footprint { display: flex; flex-direction: column; }
+.zd-root .stage-panel #m-vp .mi-positioning-footprint__plot { flex: 1 1 auto; min-height: 0; height: auto; }
+.zd-root .cockpit #m-lsr .chart > .mi-positioning-ratio { display: flex; flex-direction: column; }
+.zd-root .cockpit #m-lsr .mi-positioning-ratio__plot { flex: 1 1 auto; min-height: 0; height: auto; }

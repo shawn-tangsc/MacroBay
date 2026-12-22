@@ -150,7 +150,8 @@ export function DogDetailMain(): React.JSX.Element {
                   levels={mapState.result.levels}
                   lastPrice={mapPrice}
                   text={copy.cockpitDrawer}
-                  chrome={false} />
+                  chrome={false}
+                  fillHeight />
               )
             })()}
           </div>
@@ -183,7 +184,8 @@ export function DogDetailMain(): React.JSX.Element {
                   text={copy.cockpitDrawer}
                   formatTime={formatTime}
                   {...(chartQuote === undefined ? {} : { quote: chartQuote })}
-                  chrome={false} />
+                  chrome={false}
+                  fillHeight />
               )
             })()}
           </div>
@@ -213,7 +215,7 @@ export function DogDetailMain(): React.JSX.Element {
                 )
               }
               if (barsState.value.length === 0) return <div className="zd-slot-state"><DogDetailSlot kind="empty" /></div>
-              return <CockpitLiquidationBars extras={readings.extras} text={copy.cockpitDrawer} formatTime={formatTime} caption={false} />
+              return <CockpitLiquidationBars extras={readings.extras} text={copy.cockpitDrawer} formatTime={formatTime} caption={false} fillHeight />
             })()}
           </div>
           {bars !== undefined && bars.length > 0 && barsPeak !== undefined ? (

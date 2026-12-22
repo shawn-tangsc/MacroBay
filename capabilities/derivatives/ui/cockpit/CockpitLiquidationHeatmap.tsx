@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import type { CockpitExtraProps } from './cockpitExtraData'
 import type { CockpitDrawerText } from './cockpitText'
@@ -18,7 +18,7 @@ import { shortClock, usd } from './cockpitExtrasFormat'
  * 从 `CockpitDrawerExtras.tsx` 拆出来（那个文件已顶到体积线）：热力图是这里唯一带悬停的二维图，
  * 单独成文件后格子只用一个 path 画网格，不再一格子一个节点。
  */
-export function CockpitLiquidationHeatmapView({ extras, text, formatTime, quote, chrome = true }: Readonly<{
+export function CockpitLiquidationHeatmapView({ extras, text, formatTime, quote, chrome = true, fillHeight = false }: Readonly<{
   extras: CockpitExtraProps
   text: CockpitDrawerText
   formatTime: (instant: string, precision?: 'minute' | 'second') => string
@@ -26,6 +26,8 @@ export function CockpitLiquidationHeatmapView({ extras, text, formatTime, quote,
   quote?: Readonly<{ price: number }>
   /** 详情页自带图例与「估算」口径，传 false 不再重复渲染旧的图例/口径行。 */
   chrome?: boolean
+  /** 详情页按内容区实测宽高重画（撑满面板）；旧抽屉保持固定画布。 */
+  fillHeight?: boolean
 }>): React.JSX.Element {
   const state = extras.liquidationHeatmap
   if (state === undefined) {
@@ -38,7 +40,7 @@ export function CockpitLiquidationHeatmapView({ extras, text, formatTime, quote,
       </p>
     )
   }
-  return <LiquidationHeatmap value={state.value} text={text} formatTime={formatTime} chrome={chrome} {...(quote === undefined ? {} : { quote })} />
+  return <LiquidationHeatmap value={state.value} text={text} formatTime={formatTime} chrome={chrome} fillHeight={fillHeight} {...(quote === undefined ? {} : { quote })} />
 }
 
 /**
@@ -62,7 +64,7 @@ function cellPath(
   return parts.join('')
 }
 
-function LiquidationHeatmap({ value, text, formatTime, quote, chrome }: Readonly<{
+function LiquidationHeatmap({ value, text, formatTime, quote, chrome, fillHeight }: Readonly<{
   value: NonNullable<CockpitExtraProps['liquidationHeatmap']> extends infer T
     ? T extends Readonly<{ value: infer V }> ? V : never
     : never
@@ -70,9 +72,27 @@ function LiquidationHeatmap({ value, text, formatTime, quote, chrome }: Readonly
   formatTime: (instant: string, precision?: 'minute' | 'second') => string
   quote?: Readonly<{ price: number }>
   chrome: boolean
+  fillHeight: boolean
 }>): React.JSX.Element {
   const { priceBands, bucketAt, cells } = value
   const [picked, setPicked] = useState<Readonly<{ row: number; column: number }> | undefined>(undefined)
+  const frameRef = useRef<HTMLDivElement>(null)
+  const [measured, setMeasured] = useState<Readonly<{ width: number; height: number }>>({ width: 0, height: 0 })
+
+  // 详情页（fillHeight）：按内容区实测宽高排格子，图撑满面板且字号不缩放；旧抽屉保持 720×260 画布。
+  useEffect(() => {
+    if (!fillHeight) return undefined
+    const node = frameRef.current
+    if (node === null) return undefined
+    const measure = (): void => {
+      setMeasured({ width: Math.round(node.clientWidth), height: Math.round(node.clientHeight) })
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [fillHeight])
 
   const values = cells.flat().filter((cell) => cell > 0).sort((left, right) => left - right)
   const quantile = (q: number): number => values.length === 0
@@ -90,8 +110,8 @@ function LiquidationHeatmap({ value, text, formatTime, quote, chrome }: Readonly
    * 网格**铺满绘图区**（14 行 × 12 列在 740 宽下每格约 45×15，不缩成中间一小坨）。
    */
   const pad = { left: 68, right: 16, top: 14, bottom: 28 }
-  const width = 720
-  const height = 260
+  const width = fillHeight && measured.width > 0 ? measured.width : 720
+  const height = fillHeight && measured.height > 0 ? measured.height : 260
   const plotW = width - pad.left - pad.right
   const plotH = height - pad.top - pad.bottom
   const cellW = plotW / columns
@@ -185,7 +205,7 @@ function LiquidationHeatmap({ value, text, formatTime, quote, chrome }: Readonly
   const tipLeftPct = picked === undefined ? 0 : ((pad.left + picked.column * cellW + cellW / 2) / width) * 100
 
   return (
-    <div className="mi-cockpit-drawer__chart-box">
+    <div className="mi-cockpit-drawer__chart-box" ref={frameRef}>
       <div className="mi-cockpit-drawer__chart-focus" role="group" aria-label={text.anchorHeatmap}
         tabIndex={0}
         data-cockpit-heat-picked={picked === undefined ? undefined : `${picked.row}:${picked.column}`}
