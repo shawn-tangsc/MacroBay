@@ -114,11 +114,14 @@ export async function fetchAccountSnapshot(input: Readonly<{
     const result = raws.get(source.endpoint.id)!
     if (!result.ok) {
       const reason = reasonOfFailure(result.failure)
-      missingReasons.add(reason)
+      const accountReasons: ReasonCode[] = source.wallet === undefined
+        ? [reason]
+        : ['wallet-unavailable', reason]
+      for (const item of accountReasons) missingReasons.add(item)
       accounts.push(Object.freeze({
         ...base,
         status: 'unavailable' as const,
-        missingReasons: Object.freeze([reason])
+        missingReasons: Object.freeze(accountReasons)
       }))
       continue
     }
@@ -129,21 +132,27 @@ export async function fetchAccountSnapshot(input: Readonly<{
         ...(source.wallet === undefined ? {} : { wallet: source.wallet }),
         instruments
       })
-      for (const reason of parsed.missingReasons) missingReasons.add(reason)
+      const accountReasons = parsed.status === 'unavailable' && source.wallet !== undefined
+        ? Object.freeze([...new Set<ReasonCode>(['wallet-unavailable', ...parsed.missingReasons])])
+        : parsed.missingReasons
+      for (const reason of accountReasons) missingReasons.add(reason)
       accounts.push(Object.freeze({
         ...base,
         status: parsed.status,
         ...(parsed.balances === undefined ? {} : { balances: parsed.balances }),
         ...(parsed.positions === undefined ? {} : { positions: parsed.positions }),
         ...(parsed.summary === undefined ? {} : { summary: parsed.summary }),
-        missingReasons: parsed.missingReasons
+        missingReasons: accountReasons
       }))
     } catch {
-      missingReasons.add('source-unreadable')
+      const fallbackReasons: ReasonCode[] = source.wallet === undefined
+        ? ['source-unreadable']
+        : ['wallet-unavailable', 'source-unreadable']
+      for (const reason of fallbackReasons) missingReasons.add(reason)
       accounts.push(Object.freeze({
         ...base,
         status: 'unavailable' as const,
-        missingReasons: Object.freeze(['source-unreadable' as const])
+        missingReasons: Object.freeze(fallbackReasons)
       }))
     }
   }

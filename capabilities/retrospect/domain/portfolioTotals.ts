@@ -36,6 +36,7 @@ export function buildTotal(input: Readonly<{
   slots: readonly PortfolioSlotInput[]
   views: ReadonlyMap<string, PortfolioConnectionView>
   snapshots: ReadonlyMap<string, AccountSnapshot>
+  pendingExchanges?: readonly Readonly<{ exchangeId: string }>[]
 }>): TotalValue | null {
   const sources = input.kind === 'spot'
     ? input.group.spot
@@ -100,6 +101,8 @@ export function buildTotal(input: Readonly<{
       scopes.set(account.accountScope, list)
     }
     for (const scopeAccounts of scopes.values()) {
+      let scopeMatched = false
+      let scopeHealthy = true
       const failed = scopeAccounts.filter((account) => account.status !== 'ok')
       if (failed.length > 0) {
         for (const account of failed) {
@@ -109,11 +112,15 @@ export function buildTotal(input: Readonly<{
         continue
       }
       for (const account of scopeAccounts) {
-        for (const reason of account.missingReasons) addMissing(reason)
+        for (const reason of account.missingReasons) {
+          addMissing(reason)
+          scopeHealthy = false
+        }
         const wallet = account.wallet === undefined ? {} : { wallet: account.wallet }
         if (input.kind === 'spot') {
           const matches = (account.balances ?? []).filter((balance) => balance.asset === input.group.asset)
           if (matches.length === 0) continue
+          scopeMatched = true
           let value: Money | null = '0'
           let availability: Availability = 'available'
           let nativeInstrumentId: string | null = null
@@ -147,6 +154,7 @@ export function buildTotal(input: Readonly<{
           const matches = (account.positions ?? []).filter((position) =>
             position.baseAsset === input.group.asset && sideOf(position.positionSide) === input.kind)
           if (matches.length === 0) continue
+          scopeMatched = true
           let value: Money | null = '0'
           let availability: Availability = 'available'
           let nativeInstrumentId: string | null = null
@@ -180,14 +188,29 @@ export function buildTotal(input: Readonly<{
           })
         }
       }
+      if (!scopeMatched && scopeHealthy) {
+        components.push({
+          exchangeId: view.exchangeId,
+          connectionId,
+          nativeInstrumentId: null,
+          accountScope: scopeAccounts[0]!.accountScope,
+          value: null,
+          availability: 'missing',
+          freshness: view.freshness
+        })
+      }
     }
   }
 
-  if (components.length === 0 && missing.length === 0) return null
-  if (input.kind !== 'spot' && units.size > 1) addMissing('missing-field')
+  for (const pending of input.pendingExchanges ?? []) {
+    excludedSources.push({ exchangeId: pending.exchangeId, connectionId: null, reason: 'pending' })
+  }
+  const mixedUnits = input.kind !== 'spot' && units.size > 1
+  if (mixedUnits) addMissing('mixed-settlement-unit')
   const usable = components.filter((component) => component.availability === 'available' && component.value !== null)
+  if (usable.length === 0 && missing.length === 0) return null
   let total: Money | null = null
-  if (usable.length > 0) {
+  if (!mixedUnits && usable.length > 0) {
     let sum: Money = '0'
     try {
       for (const component of usable) sum = addMoney(sum, component.value!)
@@ -196,11 +219,12 @@ export function buildTotal(input: Readonly<{
       total = null
     }
   }
-  const availability: TotalAvailability = missing.length === 0
-    ? 'complete'
-    : usable.length > 0 ? 'partial' : 'unavailable'
-  if (availability === 'unavailable') total = null
-  if (availability === 'complete' && components.length === 0) return null
+  const availability: TotalAvailability = mixedUnits
+    ? 'unavailable'
+    : missing.length === 0
+      ? 'complete'
+      : usable.length > 0 ? 'partial' : 'unavailable'
+  if (availability === 'unavailable' || mixedUnits) total = null
   const unit = input.kind === 'spot'
     ? 'base-asset'
     : ([...units][0]

@@ -11,7 +11,7 @@ import type { RetrospectCommandErrorCode, RetrospectStateView } from '../contrac
 import type { PortfolioSnapshotView } from '../contracts/portfolioSnapshot'
 import type { ReasonCode } from '../contracts/states'
 import { exchangeCatalog } from '../sources/exchanges/catalog'
-import { resolveWriteTarget } from '../domain/exchangeCatalog'
+import { pendingExchanges, resolveWriteTarget } from '../domain/exchangeCatalog'
 import { aggregatePortfolio } from '../domain/portfolioAggregation'
 import type { createCredentialStore } from './credentialStore'
 import type { createConnectionStore } from './connectionStore'
@@ -92,7 +92,9 @@ export function createPortfolioService(deps: PortfolioServiceDeps): PortfolioSer
         snapshotId: `${record.exchangeId}:${connectionId}:${checkedAt}`
       })
       if (snapshot.status === 'unavailable') {
-        const errorCode = snapshot.missingReasons[0] ?? 'source-unreadable'
+        const errorCode = snapshot.missingReasons.find((reason) => reason !== 'wallet-unavailable')
+          ?? snapshot.missingReasons[0]
+          ?? 'source-unreadable'
         await writeHealth(connectionId, (previous) => Object.freeze({
           ...(previous ?? emptyHealth),
           lastError: Object.freeze({ code: errorCode, at: checkedAt })
@@ -141,8 +143,9 @@ export function createPortfolioService(deps: PortfolioServiceDeps): PortfolioSer
         lastErrorCode: slot.lastError?.code ?? null
       }))
       const readAt = state.readAt
+      const pending = pendingExchanges(catalog).map((entry) => ({ exchangeId: entry.exchangeId }))
       if (input.connectionId === undefined) {
-        return Object.freeze({ readAt, ...aggregatePortfolio({ slots, snapshots, now: readAt }) })
+        return Object.freeze({ readAt, ...aggregatePortfolio({ slots, snapshots, now: readAt, pendingExchanges: pending }) })
       }
       const connectionId = input.connectionId
       const slot = slots.find((candidate) => candidate.connectionId === connectionId)
@@ -151,7 +154,8 @@ export function createPortfolioService(deps: PortfolioServiceDeps): PortfolioSer
           readAt,
           connections: Object.freeze([]),
           coinGroups: Object.freeze([]),
-          unmapped: Object.freeze([])
+          unmapped: Object.freeze([]),
+          unsupported: Object.freeze([])
         })
       }
       return Object.freeze({
@@ -159,7 +163,8 @@ export function createPortfolioService(deps: PortfolioServiceDeps): PortfolioSer
         ...aggregatePortfolio({
           slots: [slot],
           snapshots: snapshots.filter((snapshot) => snapshot.connectionId === connectionId),
-          now: readAt
+          now: readAt,
+          pendingExchanges: pending
         })
       })
     },

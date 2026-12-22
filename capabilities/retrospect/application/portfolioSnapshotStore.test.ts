@@ -68,4 +68,31 @@ describe('portfolio_snapshots 存储（B2-2）', () => {
     future.close()
     expect(() => createPortfolioSnapshotStore(file)).toThrow('storage-schema-unavailable')
   })
+
+  it('嵌套快照形状不合法（账户 kind/status/balances 类型、持仓必需字段、missingReasons）报 snapshot-corrupt 不当空', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'retrospect-store-'))
+    dirs.push(dir)
+    const file = join(dir, 'retrospect.sqlite')
+    const store = createPortfolioSnapshotStore(file)
+    const snapshot = snapshotOf('binance-primary', 'binance')
+    store.write(snapshot)
+    store.close()
+    const base = { ...snapshot }
+    const badAccounts: unknown[] = [
+      { accountScope: 'spot', kind: 'balances', status: 'ok', balances: 'x', missingReasons: [] },
+      { accountScope: 'spot', kind: 'balances', status: 'ok', balances: [{ asset: 'BTC' }], missingReasons: [] },
+      { accountScope: 'derivative', kind: 'positions', status: 'ok', positions: [{ nativeInstrumentId: 123 }], missingReasons: [] },
+      { accountScope: 'spot', kind: 'balances', status: 'ok', balances: [] },
+      { accountScope: 'spot', kind: 'unknown', status: 'ok', balances: [], missingReasons: [] }
+    ]
+    for (const account of badAccounts) {
+      const db = openSqliteDatabase(file)
+      db.prepare('UPDATE portfolio_snapshots SET snapshot_json = ? WHERE connection_id = ?')
+        .run(JSON.stringify({ ...base, accounts: [account] }), 'binance-primary')
+      db.close()
+      const reopened = createPortfolioSnapshotStore(file)
+      expect(() => reopened.read('binance-primary')).toThrow('snapshot-corrupt')
+      reopened.close()
+    }
+  })
 })

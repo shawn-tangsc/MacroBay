@@ -209,7 +209,12 @@ describe('持仓聚合与同口径合计（B2-2）', () => {
       now: NOW
     })
     expect(emptyOkx.coinGroups[0]?.spotTotal).toMatchObject({ total: '0.2', availability: 'complete' })
-    expect(emptyOkx.coinGroups[0]?.spotTotal?.components).toHaveLength(1)
+    const emptyComponents = emptyOkx.coinGroups[0]?.spotTotal?.components ?? []
+    expect(emptyComponents).toHaveLength(2)
+    expect(emptyComponents.find((component) => component.exchangeId === 'okx')).toMatchObject({
+      availability: 'missing', value: null
+    })
+    expect(emptyOkx.coinGroups[0]?.spotTotal?.missingReasons).toEqual([])
   })
 
   it('停用/已清除的历史数据标 historical 但不进合计；只有历史来源时不出合计行', () => {
@@ -359,5 +364,61 @@ describe('持仓聚合与同口径合计（B2-2）', () => {
       exchangeId: 'okx', nativeInstrumentId: 'BTC-USDT-SWAP', side: 'short',
       nativeQuantity: '5', missingReasons: ['instrument-metadata-unavailable']
     })
+  })
+
+  it('待接入进 excludedSources；不支持市场单列不进分组/合计/不算空；不同结算单位不混加', () => {
+    const pending = aggregatePortfolio({
+      slots: [slotOf({ exchangeId: 'binance' })],
+      snapshots: [snapshotOf('binance-primary', 'binance', [
+        balanceAccount('spot', [
+          { asset: 'BTC', nativeInstrumentId: 'BTCUSDT', free: '0.2', locked: '0', total: '0.2', valuation: null, valuationAvailability: 'unavailable' }
+        ]),
+        positionAccount([position({ nativeInstrumentId: 'ETHUSDT', settlementAsset: 'USDT', notional: '1000' })])
+      ])],
+      now: NOW,
+      pendingExchanges: [{ exchangeId: 'bybit' }, { exchangeId: 'bitget' }]
+    })
+    expect(pending.coinGroups.find((group) => group.asset === 'BTC')?.spotTotal?.excludedSources).toEqual(expect.arrayContaining([
+      { exchangeId: 'bybit', connectionId: null, reason: 'pending' },
+      { exchangeId: 'bitget', connectionId: null, reason: 'pending' }
+    ]))
+    expect(pending.coinGroups.find((group) => group.asset === 'ETH')?.longNotionalTotal?.excludedSources).toEqual(expect.arrayContaining([
+      { exchangeId: 'bybit', connectionId: null, reason: 'pending' }
+    ]))
+
+    const unsupported = aggregatePortfolio({
+      slots: [slotOf({ exchangeId: 'binance' })],
+      snapshots: [snapshotOf('binance-primary', 'binance', [
+        positionAccount([position({
+          instrumentId: null, nativeInstrumentId: 'BTCUSD_PERP', positionSide: 'long', quantity: null, quantityUnit: null,
+          nativeQuantity: '2', nativeQuantityUnit: 'contract', baseAsset: null, quoteAsset: null, settlementAsset: null,
+          contractSize: null, notional: null, availability: 'not-applicable', missingReasons: ['unsupported-market']
+        })])
+      ])],
+      now: NOW
+    })
+    expect(unsupported.coinGroups).toEqual([])
+    expect(unsupported.unmapped).toEqual([])
+    expect(unsupported.unsupported).toHaveLength(1)
+    expect(unsupported.unsupported[0]).toMatchObject({
+      nativeInstrumentId: 'BTCUSD_PERP', side: 'long', nativeQuantity: '2', missingReasons: ['unsupported-market']
+    })
+
+    const mixedUnits = aggregatePortfolio({
+      slots: [slotOf({ exchangeId: 'binance' }), slotOf({ exchangeId: 'okx' })],
+      snapshots: [
+        snapshotOf('binance-primary', 'binance', [
+          positionAccount([position({ nativeInstrumentId: 'ETHUSDT', settlementAsset: 'USDT', notional: '1000' })])
+        ]),
+        snapshotOf('okx-primary', 'okx', [
+          positionAccount([position({ nativeInstrumentId: 'ETH-USDT-SWAP', settlementAsset: 'USDC', notional: '500' })])
+        ])
+      ],
+      now: NOW
+    })
+    const ethLong = mixedUnits.coinGroups.find((group) => group.asset === 'ETH')?.longNotionalTotal
+    expect(ethLong).toMatchObject({ total: null, availability: 'unavailable' })
+    expect(ethLong?.missingReasons).toContain('mixed-settlement-unit')
+    expect(ethLong?.components.map((component) => component.value)).toEqual(['1000', '500'])
   })
 })

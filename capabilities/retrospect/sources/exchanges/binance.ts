@@ -20,6 +20,7 @@ import { absMoney, addNullable, isZeroMoney, moneyOf } from './parseUtils'
 
 const SPOT = 'https://api.binance.com'
 const FUTURES = 'https://fapi.binance.com'
+const COIN_M = 'https://dapi.binance.com'
 
 const endpoint = (input: Omit<ReadOnlyEndpoint, 'method'> & { method?: 'GET' | 'POST' }): ReadOnlyEndpoint => Object.freeze({
   method: 'GET',
@@ -29,6 +30,7 @@ const endpoint = (input: Omit<ReadOnlyEndpoint, 'method'> & { method?: 'GET' | '
 const SPOT_ACCOUNT = endpoint({ id: 'binance.spot-account', kind: 'account-balance', origin: SPOT, path: '/api/v3/account' })
 const SPOT_FILLS = endpoint({ id: 'binance.spot-fills', kind: 'fills', origin: SPOT, path: '/api/v3/myTrades', needsInstrument: true })
 const DERIVATIVE_ACCOUNT = endpoint({ id: 'binance.derivative-account', kind: 'positions', origin: FUTURES, path: '/fapi/v2/account' })
+const COIN_M_POSITIONS = endpoint({ id: 'binance.coin-m-positions', kind: 'positions', origin: COIN_M, path: '/dapi/v1/positionRisk' })
 const DERIVATIVE_FILLS = endpoint({ id: 'binance.derivative-fills', kind: 'fills', origin: FUTURES, path: '/fapi/v1/userTrades', needsInstrument: true })
 const INCOME = endpoint({ id: 'binance.income', kind: 'income', origin: FUTURES, path: '/fapi/v1/income' })
 const PERMISSION_PROBE = endpoint({ id: 'binance.permission-probe', kind: 'permission-probe', origin: SPOT, path: '/sapi/v1/account/apiRestrictions' })
@@ -127,8 +129,14 @@ function binanceSpotInstrumentOf(context: SnapshotParseContext, asset: string): 
 }
 
 function parseBinanceSpotSnapshot(raw: unknown, context: SnapshotParseContext): ParsedSnapshotAccount {
-  const record = typeof raw === 'object' && raw !== null ? raw as Record<string, unknown> : {}
-  const rows = Array.isArray(record.balances) ? record.balances : []
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return { status: 'unavailable', missingReasons: ['source-unreadable'] }
+  }
+  const record = raw as Record<string, unknown>
+  if (!Array.isArray(record.balances)) {
+    return { status: 'unavailable', missingReasons: ['source-unreadable'] }
+  }
+  const rows = record.balances
   const balances: SpotBalance[] = []
   let missingField = false
   for (const row of rows) {
@@ -160,15 +168,22 @@ function parseBinanceSpotSnapshot(raw: unknown, context: SnapshotParseContext): 
 }
 
 function parseBinanceDerivativeSnapshot(raw: unknown, context: SnapshotParseContext): ParsedSnapshotAccount {
-  const record = typeof raw === 'object' && raw !== null ? raw as Record<string, unknown> : {}
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return { status: 'unavailable', missingReasons: ['source-unreadable'] }
+  }
+  const record = raw as Record<string, unknown>
+  if (!Array.isArray(record.positions)) {
+    return { status: 'unavailable', missingReasons: ['source-unreadable'] }
+  }
   const summary = {
     equity: moneyOf(record.totalMarginBalance) ?? moneyOf(record.totalWalletBalance),
     equityAsset: 'USDT',
     unrealizedPnl: moneyOf(record.totalUnrealizedProfit)
   }
-  const rows = Array.isArray(record.positions) ? record.positions : []
+  const rows = record.positions
   const positions: DerivativePosition[] = []
   const missingReasons = new Set<'missing-field' | 'instrument-metadata-unavailable'>()
+  if (summary.equity === null || summary.unrealizedPnl === null) missingReasons.add('missing-field')
   for (const row of rows) {
     if (typeof row !== 'object' || row === null) continue
     const item = row as Record<string, unknown>
@@ -219,6 +234,48 @@ function parseBinanceDerivativeSnapshot(raw: unknown, context: SnapshotParseCont
   }
 }
 
+/** 币本位合约持仓：v1 不支持该市场，只单列不折算、不进合计、不算空；响应非法仍报 source-unreadable。 */
+function parseBinanceCoinMPositions(raw: unknown): ParsedSnapshotAccount {
+  if (!Array.isArray(raw)) return { status: 'unavailable', missingReasons: ['source-unreadable'] }
+  const positions: DerivativePosition[] = []
+  for (const row of raw) {
+    if (typeof row !== 'object' || row === null) continue
+    const item = row as Record<string, unknown>
+    if (typeof item.symbol !== 'string' || item.symbol.trim() === '') continue
+    const rawAmount = moneyOf(item.positionAmt)
+    if (rawAmount === null || isZeroMoney(rawAmount)) continue
+    const negative = rawAmount.startsWith('-')
+    const side: 'long' | 'short' = item.positionSide === 'SHORT' ? 'short'
+      : item.positionSide === 'LONG' ? 'long'
+        : negative ? 'short' : 'long'
+    const nativeQuantity = absMoney(rawAmount)
+    positions.push(Object.freeze({
+      instrumentId: null,
+      nativeInstrumentId: item.symbol,
+      positionSide: side,
+      quantity: null,
+      quantityUnit: null,
+      nativeQuantity,
+      nativeQuantityUnit: 'contract' as const,
+      baseAsset: null,
+      quoteAsset: null,
+      settlementAsset: null,
+      contractSize: null,
+      entryPrice: moneyOf(item.entryPrice),
+      markPrice: moneyOf(item.markPrice),
+      liquidationPrice: moneyOf(item.liquidationPrice),
+      notional: null,
+      initialMargin: moneyOf(item.initialMargin),
+      unrealizedPnl: moneyOf(item.unrealizedProfit),
+      leverage: moneyOf(item.leverage),
+      marginAsset: typeof item.marginAsset === 'string' && item.marginAsset !== '' ? item.marginAsset : null,
+      availability: 'not-applicable' as const,
+      missingReasons: Object.freeze(['unsupported-market' as const])
+    }))
+  }
+  return { status: 'ok', positions: Object.freeze(positions), missingReasons: [] }
+}
+
 export const binanceExchangeDefinition: ExchangeDefinition = Object.freeze({
   exchangeId: 'binance',
   displayName: Object.freeze({ 'zh-CN': '币安', 'en-US': 'Binance' }),
@@ -228,7 +285,8 @@ export const binanceExchangeDefinition: ExchangeDefinition = Object.freeze({
   ]),
   accountScopes: Object.freeze([
     Object.freeze({ id: 'spot', label: Object.freeze({ 'zh-CN': '现货', 'en-US': 'Spot' }) }),
-    Object.freeze({ id: 'derivative', label: Object.freeze({ 'zh-CN': 'U 本位合约', 'en-US': 'USD-M futures' }) })
+    Object.freeze({ id: 'derivative', label: Object.freeze({ 'zh-CN': 'U 本位合约', 'en-US': 'USD-M futures' }) }),
+    Object.freeze({ id: 'coin-m', label: Object.freeze({ 'zh-CN': '币本位合约', 'en-US': 'COIN-M futures' }) })
   ]),
   capabilities: Object.freeze({
     spotAccount: true, spotFills: true, derivativeAccount: true, derivativeFills: true, income: true
@@ -250,7 +308,13 @@ export const binanceExchangeDefinition: ExchangeDefinition = Object.freeze({
   }),
   snapshot: Object.freeze([
     Object.freeze({ accountScope: 'spot', kind: 'balances' as const, endpoint: SPOT_ACCOUNT, parse: parseBinanceSpotSnapshot }),
-    Object.freeze({ accountScope: 'derivative', kind: 'positions' as const, endpoint: DERIVATIVE_ACCOUNT, parse: parseBinanceDerivativeSnapshot })
+    Object.freeze({ accountScope: 'derivative', kind: 'positions' as const, endpoint: DERIVATIVE_ACCOUNT, parse: parseBinanceDerivativeSnapshot }),
+    Object.freeze({
+      accountScope: 'coin-m',
+      kind: 'positions' as const,
+      endpoint: COIN_M_POSITIONS,
+      parse: (raw: unknown) => parseBinanceCoinMPositions(raw)
+    })
   ]),
   sync: Object.freeze({
     realtime: 'stream' as const,

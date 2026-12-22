@@ -139,9 +139,10 @@ function parseInstruments(raw: unknown, marketKind: 'spot' | 'derivative'): read
   return Object.freeze(items)
 }
 
-function okxRows(raw: unknown): readonly unknown[] {
-  const data = typeof raw === 'object' && raw !== null ? (raw as { data?: unknown }).data : undefined
-  return Array.isArray(data) ? data : []
+function okxDataOf(raw: unknown): readonly unknown[] | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null
+  const data = (raw as { data?: unknown }).data
+  return Array.isArray(data) ? data : null
 }
 
 function okxSpotInstrumentOf(context: SnapshotParseContext, asset: string): string | null {
@@ -149,11 +150,14 @@ function okxSpotInstrumentOf(context: SnapshotParseContext, asset: string): stri
 }
 
 function parseOkxTradingBalances(raw: unknown, context: SnapshotParseContext): ParsedSnapshotAccount {
-  const account = okxRows(raw)[0]
-  const details = typeof account === 'object' && account !== null
-    ? (account as { details?: unknown }).details
-    : undefined
-  const rows = Array.isArray(details) ? details : []
+  const data = okxDataOf(raw)
+  const account = data?.[0]
+  if (data === null || data.length === 0 || typeof account !== 'object' || account === null) {
+    return { status: 'unavailable', missingReasons: ['source-unreadable'] }
+  }
+  const details = (account as { details?: unknown }).details
+  if (!Array.isArray(details)) return { status: 'unavailable', missingReasons: ['source-unreadable'] }
+  const rows = details
   const balances: SpotBalance[] = []
   let missingField = false
   for (const row of rows) {
@@ -186,7 +190,9 @@ function parseOkxTradingBalances(raw: unknown, context: SnapshotParseContext): P
 }
 
 function parseOkxFundingBalances(raw: unknown, context: SnapshotParseContext): ParsedSnapshotAccount {
-  const rows = okxRows(raw)
+  const data = okxDataOf(raw)
+  if (data === null) return { status: 'unavailable', missingReasons: ['source-unreadable'] }
+  const rows = data
   const balances: SpotBalance[] = []
   let missingField = false
   for (const row of rows) {
@@ -220,11 +226,14 @@ function parseOkxFundingBalances(raw: unknown, context: SnapshotParseContext): P
 }
 
 function parseOkxDerivativeSummary(raw: unknown): ParsedSnapshotAccount {
-  const account = okxRows(raw)[0]
-  const details = typeof account === 'object' && account !== null
-    ? (account as { details?: unknown }).details
-    : undefined
-  const rows = Array.isArray(details) ? details : []
+  const data = okxDataOf(raw)
+  const account = data?.[0]
+  if (data === null || data.length === 0 || typeof account !== 'object' || account === null) {
+    return { status: 'unavailable', missingReasons: ['source-unreadable'] }
+  }
+  const details = (account as { details?: unknown }).details
+  if (!Array.isArray(details)) return { status: 'unavailable', missingReasons: ['source-unreadable'] }
+  const rows = details
   const marginRow = rows.find((row) =>
     typeof row === 'object' && row !== null && (row as { ccy?: unknown }).ccy === 'USDT') as Record<string, unknown> | undefined
   const equity = moneyOf(marginRow?.eq) ?? (typeof account === 'object' && account !== null
@@ -238,12 +247,14 @@ function parseOkxDerivativeSummary(raw: unknown): ParsedSnapshotAccount {
   return {
     status: 'ok',
     summary,
-    missingReasons: equity === null ? ['missing-field'] : []
+    missingReasons: equity === null || summary.unrealizedPnl === null ? ['missing-field'] : []
   }
 }
 
 function parseOkxPositions(raw: unknown, context: SnapshotParseContext): ParsedSnapshotAccount {
-  const rows = okxRows(raw)
+  const data = okxDataOf(raw)
+  if (data === null) return { status: 'unavailable', missingReasons: ['source-unreadable'] }
+  const rows = data
   const positions: DerivativePosition[] = []
   const missingReasons = new Set<'missing-field' | 'instrument-metadata-unavailable'>()
   for (const row of rows) {

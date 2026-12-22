@@ -47,6 +47,7 @@ function binanceRoutes(overrides: Readonly<Record<string, Route>> = {}): Readonl
       totalMarginBalance: '6284.73', totalUnrealizedProfit: '58.87',
       positions: [{ symbol: 'ETHUSDT', positionAmt: '-1.5', positionSide: 'BOTH', notional: '-4650', markPrice: '3100', marginAsset: 'USDT' }]
     }),
+    '/dapi/v1/positionRisk': () => fakeResponse([]),
     ...overrides
   }
 }
@@ -82,7 +83,9 @@ describe('账户快照拉取（B2-2）', () => {
       fetchImpl,
       now: () => NOW
     })
-    expect(calls).toEqual(['/api/v3/exchangeInfo', '/fapi/v1/exchangeInfo', '/api/v3/account', '/fapi/v2/account'])
+    expect(calls).toEqual([
+      '/api/v3/exchangeInfo', '/fapi/v1/exchangeInfo', '/api/v3/account', '/fapi/v2/account', '/dapi/v1/positionRisk'
+    ])
     expect(snapshot).toMatchObject({
       connectionId: 'binance-primary', exchangeId: 'binance', observedAt: NOW, fetchedAt: NOW,
       status: 'complete', missingReasons: []
@@ -138,10 +141,47 @@ describe('账户快照拉取（B2-2）', () => {
     })
     expect(snapshot.status).toBe('partial')
     const funding = snapshot.accounts.find((account) => account.wallet === 'funding')
-    expect(funding).toMatchObject({ status: 'unavailable', missingReasons: ['exchange-unavailable'] })
+    expect(funding).toMatchObject({ status: 'unavailable', missingReasons: ['wallet-unavailable', 'exchange-unavailable'] })
     expect(snapshot.accounts.find((account) => account.wallet === 'trading')?.status).toBe('ok')
     expect(snapshot.accounts.find((account) => account.kind === 'positions')?.status).toBe('ok')
     expect(snapshot.missingReasons).toContain('exchange-unavailable')
+    expect(snapshot.missingReasons).toContain('wallet-unavailable')
+  })
+
+  it('响应形状非法：不当作 ok 空数据，落 unavailable/source-unreadable 且整体 partial/unavailable', async () => {
+    const { fetchImpl } = recordingFetch(binanceRoutes({
+      '/api/v3/account': () => fakeResponse({}),
+      '/fapi/v2/account': () => fakeResponse({ totalMarginBalance: '100', positions: [] })
+    }))
+    const snapshot = await fetchAccountSnapshot({
+      definition: binanceExchangeDefinition,
+      connectionId: 'binance-primary',
+      credentials: { apiKey: 'key', apiSecret: 'secret' },
+      fetchImpl,
+      now: () => NOW
+    })
+    expect(snapshot.status).toBe('partial')
+    const spot = snapshot.accounts.find((account) => account.accountScope === 'spot')
+    expect(spot).toMatchObject({ status: 'unavailable', missingReasons: ['source-unreadable'] })
+    expect(snapshot.missingReasons).toContain('source-unreadable')
+    const derivative = snapshot.accounts.find((account) => account.accountScope === 'derivative' && account.kind === 'positions')
+    expect(derivative?.missingReasons).toContain('missing-field')
+
+    const badOkx = recordingFetch(okxRoutes({
+      '/api/v5/account/balance': () => fakeResponse({ code: '0', data: 'bad' })
+    }))
+    const okxSnapshot = await fetchAccountSnapshot({
+      definition: okxExchangeDefinition,
+      connectionId: 'okx-primary',
+      credentials: { apiKey: 'key', apiSecret: 'secret', passphrase: 'pass' },
+      fetchImpl: badOkx.fetchImpl,
+      now: () => NOW
+    })
+    expect(okxSnapshot.status).not.toBe('complete')
+    expect(okxSnapshot.accounts.find((account) => account.wallet === 'trading')).toMatchObject({
+      status: 'unavailable', missingReasons: ['wallet-unavailable', 'source-unreadable']
+    })
+    expect(okxSnapshot.accounts.find((account) => account.wallet === 'funding')?.status).toBe('ok')
   })
 
   it('元数据缺失：不猜 OKX 合约面值，持仓数量留空并标 partial', async () => {

@@ -9,6 +9,8 @@ import { dirname } from 'node:path'
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 import { ACCOUNT_SNAPSHOT_STATUS_VALUES, type AccountSnapshot } from '../contracts/portfolioSnapshot'
+import { AVAILABILITY_VALUES } from '../contracts/states'
+import { isMoney } from '../domain/money'
 
 export const PORTFOLIO_SNAPSHOT_SCHEMA_VERSION = 1
 
@@ -23,6 +25,83 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function isMoneyOrNull(value: unknown): value is string | null {
+  return value === null || (typeof value === 'string' && isMoney(value))
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === 'string'
+}
+
+function isStringArray(value: unknown): value is readonly string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string')
+}
+
+function isAvailability(value: unknown): boolean {
+  return typeof value === 'string' && (AVAILABILITY_VALUES as readonly string[]).includes(value)
+}
+
+function validBalance(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (typeof value.asset !== 'string' || value.asset.trim() === '') return false
+  if (!isNullableString(value.nativeInstrumentId)) return false
+  if (!isMoneyOrNull(value.free) || !isMoneyOrNull(value.locked) || !isMoneyOrNull(value.total)) return false
+  if (!isAvailability(value.valuationAvailability)) return false
+  if (value.valuation === null) return true
+  if (!isRecord(value.valuation)) return false
+  return typeof value.valuation.currency === 'string' && typeof value.valuation.price === 'string' && isMoney(value.valuation.price)
+    && typeof value.valuation.value === 'string' && isMoney(value.valuation.value)
+    && typeof value.valuation.priceObservedAt === 'string'
+    && typeof value.valuation.source === 'string'
+}
+
+function validPosition(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (!isNullableString(value.instrumentId)) return false
+  if (typeof value.nativeInstrumentId !== 'string' || value.nativeInstrumentId.trim() === '') return false
+  if (value.positionSide !== null && value.positionSide !== 'long' && value.positionSide !== 'short') return false
+  if (!isMoneyOrNull(value.quantity) || !isMoneyOrNull(value.nativeQuantity)) return false
+  if (value.quantityUnit !== null && value.quantityUnit !== 'base' && value.quantityUnit !== 'contract') return false
+  if (value.nativeQuantityUnit !== null && value.nativeQuantityUnit !== 'contract' && value.nativeQuantityUnit !== 'base') return false
+  if (!isNullableString(value.baseAsset) || !isNullableString(value.quoteAsset) || !isNullableString(value.settlementAsset)) return false
+  if (!isNullableString(value.marginAsset) || !isMoneyOrNull(value.contractSize)) return false
+  for (const field of [
+    'entryPrice', 'markPrice', 'liquidationPrice', 'notional', 'initialMargin', 'unrealizedPnl', 'leverage'
+  ] as const) {
+    if (!isMoneyOrNull(value[field])) return false
+  }
+  if (!isAvailability(value.availability)) return false
+  return isStringArray(value.missingReasons)
+}
+
+function validSummary(value: unknown): boolean {
+  if (value === null || value === undefined) return true
+  if (!isRecord(value)) return false
+  return isNullableString(value.equityAsset) && isMoneyOrNull(value.equity) && isMoneyOrNull(value.unrealizedPnl)
+}
+
+function validAccount(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (typeof value.accountScope !== 'string' || value.accountScope.trim() === '') return false
+  if (value.wallet !== undefined && typeof value.wallet !== 'string') return false
+  if (value.kind !== 'balances' && value.kind !== 'positions' && value.kind !== 'summary') return false
+  if (value.status !== 'ok' && value.status !== 'unavailable') return false
+  if (!isStringArray(value.missingReasons)) return false
+  if (value.kind === 'balances') {
+    if (value.balances !== undefined && (!Array.isArray(value.balances) || !value.balances.every(validBalance))) return false
+    if (value.status === 'ok' && !Array.isArray(value.balances)) return false
+  }
+  if (value.kind === 'positions') {
+    if (value.positions !== undefined && (!Array.isArray(value.positions) || !value.positions.every(validPosition))) return false
+    if (value.status === 'ok' && !Array.isArray(value.positions)) return false
+  }
+  if (value.kind === 'summary') {
+    if (!validSummary(value.summary)) return false
+    if (value.status === 'ok' && value.summary === undefined) return false
+  }
+  return true
+}
+
 function parseSnapshot(value: unknown): AccountSnapshot {
   if (!isRecord(value)) throw new Error('snapshot-corrupt')
   if (
@@ -31,7 +110,8 @@ function parseSnapshot(value: unknown): AccountSnapshot {
     || typeof value.fetchedAt !== 'string'
     || typeof value.status !== 'string'
     || !(ACCOUNT_SNAPSHOT_STATUS_VALUES as readonly string[]).includes(value.status)
-    || !Array.isArray(value.accounts) || !Array.isArray(value.missingReasons)
+    || !Array.isArray(value.accounts) || !value.accounts.every(validAccount)
+    || !isStringArray(value.missingReasons)
   ) {
     throw new Error('snapshot-corrupt')
   }

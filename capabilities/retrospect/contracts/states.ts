@@ -130,6 +130,7 @@ export const REASON_CODES = [
   'source-unreadable',
   'unpriced-asset',
   'wallet-unavailable',
+  'mixed-settlement-unit',
   // 复盘
   'review-input-changed',
   'review-freshness',

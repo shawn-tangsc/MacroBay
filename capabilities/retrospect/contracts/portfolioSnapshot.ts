@@ -212,6 +212,21 @@ export type PortfolioUnmappedPosition = Readonly<{
   missingReasons: readonly ReasonCode[]
 }>
 
+/** 不支持的市场（如币本位合约）：单列，不折算、不进合计、不算空。 */
+export type PortfolioUnsupportedPosition = Readonly<{
+  exchangeId: string
+  connectionId: string
+  nativeInstrumentId: string
+  accountScope: string
+  wallet?: string
+  side: 'long' | 'short'
+  nativeQuantity: Money | null
+  nativeQuantityUnit: 'contract' | 'base' | null
+  markPrice: Money | null
+  unrealizedPnl: Money | null
+  missingReasons: readonly ReasonCode[]
+}>
+
 export type PortfolioCoinGroup = Readonly<{
   asset: string
   spotSources: readonly PortfolioSpotSource[]
@@ -226,6 +241,7 @@ export type PortfolioAggregation = Readonly<{
   connections: readonly PortfolioConnectionView[]
   coinGroups: readonly PortfolioCoinGroup[]
   unmapped: readonly PortfolioUnmappedPosition[]
+  unsupported: readonly PortfolioUnsupportedPosition[]
 }>
 
 /** `getPortfolioSnapshot` 读口返回：聚合视图 + 读取时刻（UTC）。 */

@@ -67,6 +67,7 @@ describe('retrospect 闭集状态与原因码', () => {
       'exchange-not-implemented', 'connection-limit-reached', 'secret-vault-unavailable',
       'no-open-lifecycle', 'multiple-candidate-trades', 'no-reducing-execution-match',
       'multiple-reducing-event-matches', 'write-permission-detected'
+      , 'mixed-settlement-unit'
     ]) {
       expect(REASON_CODES, `原因码缺 ${code}`).toContain(code)
     }

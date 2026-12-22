@@ -135,4 +135,58 @@ describe('两所账户快照解析（B2-2）', () => {
     expect(parsed.positions?.[0]?.missingReasons).toContain('instrument-metadata-unavailable')
     expect(parsed.missingReasons).toContain('instrument-metadata-unavailable')
   })
+
+  it('响应形状非法：坏响应一律 unavailable/source-unreadable，合法空数组才是 ok 空', () => {
+    const binanceSpot = sourceOf(binanceExchangeDefinition, { kind: 'balances', accountScope: 'spot' })
+    expect(binanceSpot.parse({}, contextOf(binanceExchangeDefinition, BINANCE_INSTRUMENTS, binanceSpot)))
+      .toMatchObject({ status: 'unavailable', missingReasons: ['source-unreadable'] })
+    expect(binanceSpot.parse({ balances: 'bad' }, contextOf(binanceExchangeDefinition, BINANCE_INSTRUMENTS, binanceSpot)))
+      .toMatchObject({ status: 'unavailable', missingReasons: ['source-unreadable'] })
+    expect(binanceSpot.parse({ balances: [] }, contextOf(binanceExchangeDefinition, BINANCE_INSTRUMENTS, binanceSpot)))
+      .toMatchObject({ status: 'ok', balances: [], missingReasons: [] })
+    const binanceDerivative = sourceOf(binanceExchangeDefinition, { kind: 'positions', accountScope: 'derivative' })
+    expect(binanceDerivative.parse({ positions: 'bad' }, contextOf(binanceExchangeDefinition, BINANCE_INSTRUMENTS, binanceDerivative)))
+      .toMatchObject({ status: 'unavailable', missingReasons: ['source-unreadable'] })
+    expect(binanceDerivative.parse({ totalMarginBalance: '100', positions: [] }, contextOf(binanceExchangeDefinition, BINANCE_INSTRUMENTS, binanceDerivative)))
+      .toMatchObject({ status: 'ok', missingReasons: ['missing-field'] })
+
+    const okxTrading = sourceOf(okxExchangeDefinition, { kind: 'balances', accountScope: 'spot', wallet: 'trading' })
+    expect(okxTrading.parse({ code: '0', data: 'bad' }, contextOf(okxExchangeDefinition, OKX_INSTRUMENTS, okxTrading)))
+      .toMatchObject({ status: 'unavailable', missingReasons: ['source-unreadable'] })
+    expect(okxTrading.parse(null, contextOf(okxExchangeDefinition, OKX_INSTRUMENTS, okxTrading)))
+      .toMatchObject({ status: 'unavailable', missingReasons: ['source-unreadable'] })
+    expect(okxTrading.parse({ code: '0', data: [{}] }, contextOf(okxExchangeDefinition, OKX_INSTRUMENTS, okxTrading)))
+      .toMatchObject({ status: 'unavailable', missingReasons: ['source-unreadable'] })
+    const okxFunding = sourceOf(okxExchangeDefinition, { kind: 'balances', accountScope: 'spot', wallet: 'funding' })
+    expect(okxFunding.parse({ code: '0', data: 'bad' }, contextOf(okxExchangeDefinition, OKX_INSTRUMENTS, okxFunding)))
+      .toMatchObject({ status: 'unavailable', missingReasons: ['source-unreadable'] })
+    expect(okxFunding.parse({ code: '0', data: [] }, contextOf(okxExchangeDefinition, OKX_INSTRUMENTS, okxFunding)))
+      .toMatchObject({ status: 'ok', balances: [], missingReasons: [] })
+    const okxPositions = sourceOf(okxExchangeDefinition, { kind: 'positions', accountScope: 'derivative' })
+    expect(okxPositions.parse({ code: '0', data: 'bad' }, contextOf(okxExchangeDefinition, OKX_INSTRUMENTS, okxPositions)))
+      .toMatchObject({ status: 'unavailable', missingReasons: ['source-unreadable'] })
+    expect(okxPositions.parse({ code: '0', data: [] }, contextOf(okxExchangeDefinition, OKX_INSTRUMENTS, okxPositions)))
+      .toMatchObject({ status: 'ok', positions: [], missingReasons: [] })
+    const okxSummary = sourceOf(okxExchangeDefinition, { kind: 'summary', accountScope: 'derivative' })
+    expect(okxSummary.parse({ code: '0', data: 'bad' }, contextOf(okxExchangeDefinition, OKX_INSTRUMENTS, okxSummary)))
+      .toMatchObject({ status: 'unavailable', missingReasons: ['source-unreadable'] })
+    expect(okxSummary.parse({ code: '0', data: [{ details: [{ ccy: 'BTC', eq: '1' }] }] }, contextOf(okxExchangeDefinition, OKX_INSTRUMENTS, okxSummary)))
+      .toMatchObject({ status: 'ok', missingReasons: ['missing-field'] })
+  })
+
+  it('币安币本位持仓：进不支持市场样本（不折算、不猜、不算空），响应非法仍 source-unreadable', () => {
+    const source = sourceOf(binanceExchangeDefinition, { kind: 'positions', accountScope: 'coin-m' })
+    const parsed = source.parse([
+      { symbol: 'BTCUSD_PERP', positionAmt: '2', positionSide: 'BOTH', markPrice: '60000', unrealizedProfit: '10' }
+    ], contextOf(binanceExchangeDefinition, [], source))
+    expect(parsed.status).toBe('ok')
+    expect(parsed.missingReasons).toEqual([])
+    expect(parsed.positions?.[0]).toMatchObject({
+      nativeInstrumentId: 'BTCUSD_PERP', positionSide: 'long', quantity: null, quantityUnit: null,
+      nativeQuantity: '2', nativeQuantityUnit: 'contract', availability: 'not-applicable',
+      missingReasons: ['unsupported-market']
+    })
+    expect(source.parse({}, contextOf(binanceExchangeDefinition, [], source)))
+      .toMatchObject({ status: 'unavailable', missingReasons: ['source-unreadable'] })
+  })
 })
