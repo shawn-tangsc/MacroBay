@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { predictionVerificationPolicy } from '@capabilities/market-watch'
 import { crossAssetAnalysisRanges, crossAssetAnalysisWindowPolicy } from '@capabilities/market-watch/browser'
 
 describe('cross-asset analysis windows', () => {
-  it('reads exactly the price horizons the verifier can check', () => {
-    // The two used to be written independently: the verifier read 3/24/72 points back on the
-    // 1h/24h/7d curves, and the analysis context read none of them. One policy now feeds both,
-    // and this asserts the horizons still line up.
+  it('reads exactly the declared price horizons', () => {
+    // 预测核验随预测表退役（S5）后，窗口口径仍由这里钉住：多一个或少一个都要显式改。
     expect([...crossAssetAnalysisWindowPolicy.priceReturns].map(window => window.horizon).sort())
-      .toEqual([...predictionVerificationPolicy.supportedPriceHorizons].sort())
+      .toEqual(['15m', '24h', '2h', '3d', '8h'])
   })
 
   it('names the window each horizon is read from, so 15m/2h/3d cannot silently mean something else', () => {

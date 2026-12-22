@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { WorkLogDetailPointer, WorkLogDetailProjectionPort } from '../contracts/detailProjection'
 import { projectSessionSlotDelayed, projectWorkLogDetailSlot, workLogBodyRetentionDays as registeredBodyRetentionDays } from '../contracts/detailProjection'
 import {
+  WORK_LOG_ANALYSIS_SUMMARY_KEY,
   workLogPolicy,
   workLogStatusesOf,
   type WorkLogEventKind,
@@ -243,7 +244,14 @@ export function createWorkLogReader(
     }
     const summaryId = detailRef.summaryId
     if (typeof summaryId === 'string' && summaryId !== '') {
-      return database.prepare('select 1 as present from mi_analysis_summaries where id=?').get(summaryId) === undefined ? 'expired' : 'ok'
+      // S5 §9.5：结论正文在新落点 `agent_hall_work_log.payload_json.analysisSummary`；行还在但正文
+      // 被 14 天保留期清成 `{}` 就是 expired（查不到行也是 expired：正文确实不可读）。
+      const row = database
+        .prepare(`select payload_json from ${workLogPolicy.table} where json_extract(payload_json, '$.${WORK_LOG_ANALYSIS_SUMMARY_KEY}.id') = ? order by seq desc limit 1`)
+        .get(summaryId) as { payload_json?: unknown } | undefined
+      if (row === undefined) return 'expired'
+      const raw = String(row.payload_json ?? '')
+      return raw === '' || raw === '{}' ? 'expired' : 'ok'
     }
     // 指到别的库（日报期号、播报批 id）：本库既证不了「在」也证不了「清了」，答 unknown。
     // 等那两个库给出「这一版还在不在」的读口，再升级成 ok/expired（Chief 2026-12-09）。

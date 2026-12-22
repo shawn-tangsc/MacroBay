@@ -31,16 +31,13 @@ export const analysisRunJobPolicy = Object.freeze({
    * 收尸的节拍。运行作业自己的预算是 10 分钟，模型调用 240 秒一次；5 分钟一次清点既能在
    * 读者放弃之前把陈尸判掉，也不会让作业表被它占满。
    */
-  stalledSweepIntervalMs: 5 * 60_000,
-  /** 预测结算的节拍：5 分钟一次清点到期的预测。 */
-  verificationIntervalMs: 5 * 60 * 1_000
+  stalledSweepIntervalMs: 5 * 60_000
 })
 
 /** 各阶段实现由拥有分析运行的产品运行时注入；平台只负责登记与派发。 */
 export type AnalysisRunJobStages = Readonly<{
   freezeSnapshot: (payload: unknown, context: JobContext) => Promise<Readonly<Record<string, unknown>> | void>
   runAnalysis: (payload: unknown, context: JobContext) => Promise<Readonly<Record<string, unknown>> | void>
-  verifyPredictions: (payload: unknown, context: JobContext) => Promise<Readonly<Record<string, unknown>> | void>
   recoverRuns: (payload: unknown, context: JobContext) => Promise<Readonly<Record<string, unknown>> | void>
   /** 把卡住的运行判成失败：重启对账只在启动时跑一次，这类要在运行中周期性收。 */
   sweepStalledRuns: (payload: unknown, context: JobContext) => Promise<Readonly<Record<string, unknown>> | void>
@@ -179,13 +176,6 @@ export function registerAnalysisRunJobs(
     assertPayload(payload, ['analysisRunId'], ['significanceSignals'])
     await stages.runAnalysis(payload, context)
   })
-  jobRuntime.registerHandler(ids.verifyPredictions, async (payload, context) => {
-    const suppliedAsOf = readAsOf(payload)
-    if (suppliedAsOf === false) throw new Error('analysis-invalid-job-payload')
-    const asOf = suppliedAsOf ?? options.now?.() ?? new Date().toISOString()
-    if (!isCanonicalUtc(asOf)) throw new Error('analysis-invalid-job-payload')
-    await stages.verifyPredictions({ asOf }, context)
-  })
   jobRuntime.registerHandler(ids.recoverRuns, async (payload, context) => {
     const result = await stages.recoverRuns(payload, context)
     // Recovery has no snapshot to freeze: it re-dispatches a run that already points at a
@@ -216,13 +206,6 @@ export function registerAnalysisRunJobs(
     // silence is what made "the floor never ran" take a day to find.
     console.log(JSON.stringify({ marker: 'MI_ANALYSIS_JOBS_UNSCHEDULED', reason: 'jobRuntime.setSchedule missing' }))
   }
-  const verificationDefinition = {
-    id: ids.verifyPredictions, owner: 'platform' as const,
-    handlerId: ids.verifyPredictions,
-    title: { 'zh-CN': '校验市场分析预测', 'en-US': 'Verify market analysis predictions' },
-    audience: 'user' as const,
-    trigger: { kind: 'interval', intervalMs: POLICY.verificationIntervalMs, anchor: 'lastComplete' }, payload: {}
-  } as const
   const dailyMacroDefinition = {
     id: dailyMacroJobId, owner: 'capability' as const, capabilityId: config.dailyMacroCapabilityId,
     handlerId: dailyMacroJobId,
@@ -260,7 +243,6 @@ export function registerAnalysisRunJobs(
       // Disarming is idempotent and always runs: a definition left over from an earlier process (or
       // from a version that armed on registration) must not survive a stored "off".
       if (typeof jobRuntime.removeSchedule === 'function') {
-        jobRuntime.removeSchedule(ids.verifyPredictions)
         jobRuntime.removeSchedule(sessionSlotsDefinition.id)
         jobRuntime.removeSchedule(ids.recoverRuns)
         jobRuntime.removeSchedule(ids.sweepStalledRuns)
@@ -272,8 +254,6 @@ export function registerAnalysisRunJobs(
     }
     if (armed) return
     armed = true
-    jobRuntime.setSchedule(verificationDefinition)
-    void jobRuntime.enqueueDefinition({ ...verificationDefinition, id: `${ids.verifyPredictions}:startup`, trigger: { kind: 'manual' } }).catch(() => undefined)
     jobRuntime.setSchedule(sessionSlotsDefinition)
     // A `lastComplete` interval arms its first timer a full period from now, so without this the
     // reader who opens the app at 09:05 would wait until 09:20 to be caught up on the 08:00 open —
@@ -366,13 +346,12 @@ function assertRegisteredTriggerKey(config: AnalysisRunJobWiring, triggerKey: st
 function redactAnalysisRunPayload(
   handlerId: string,
   value: unknown,
-  ids: Readonly<{ freezeSnapshot: string; run: string; verifyPredictions: string }>
+  ids: Readonly<{ freezeSnapshot: string; run: string }>
 ): unknown {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
   const payload = value as Record<string, unknown>
   if (handlerId === ids.freezeSnapshot) return pickStrings(payload, ['eventGroupId', 'triggerKey', 'analysisPhase', 'asOf', 'attemptLedgerId'])
   if (handlerId === ids.run) return pickStrings(payload, ['analysisRunId', 'significanceSignals'])
-  if (handlerId === ids.verifyPredictions) return pickStrings(payload, ['asOf'])
   return {}
 }
 
@@ -392,17 +371,4 @@ function readRecoveryDispatch(result: Readonly<Record<string, unknown>> | void):
     const value = entry as { analysisRunId?: unknown; eventGroupId?: unknown }
     return typeof value.analysisRunId === 'string' && value.analysisRunId.length > 0 && typeof value.eventGroupId === 'string' && value.eventGroupId.length > 0
   })
-}
-
-function readAsOf(value: unknown): string | false | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  const payload = value as Record<string, unknown>
-  if (Object.keys(payload).some(key => key !== 'asOf')) return false
-  if (!Object.hasOwn(payload, 'asOf')) return undefined
-  return typeof payload.asOf === 'string' ? payload.asOf : false
-}
-
-function isCanonicalUtc(value: string): boolean {
-  if (!canonicalUtc.test(value)) return false
-  try { return new Date(value).toISOString() === value } catch { return false }
 }

@@ -12,6 +12,7 @@ import type { AnalysisKind } from '../contracts/analysisKinds'
 import { buildAnalysisSnapshotHash } from '../freeze/hash'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './sqlite'
+import { seedConclusionWorkLogRow } from '@platform/agent-hall/store/workLogTestSeed'
 
 /**
  * 仓库的注入端口：测试只关心运行/摘要/类别过滤与迁移，不写工作记录、不写信号账本。
@@ -193,8 +194,11 @@ it('reads a row with a null kind as market when it had no backfill chance', () =
     publish(repository, market)
     // 模拟「旧归档还原回来的行」「回退后旧版写入的行」：列与载荷都没有类别。
     sqlite.database.exec('update mi_analysis_runs set analysis_kind = null')
-    sqlite.database.exec('update mi_analysis_summaries set analysis_kind = null')
-    sqlite.database.exec("update mi_analysis_summaries set payload_json = json_remove(payload_json, '$.analysisKind')")
+    // 结论正文的新落点里同样没有类别字段：读侧按运行行的空类别兜回 market。
+    seedConclusionWorkLogRow(sqlite.database, {
+      runId: market.id,
+      summary: { ...summary(`mi-as-${market.id}`, market.id, 'market'), analysisKind: undefined } as unknown as Record<string, unknown>
+    })
 
     expect(repository.getRun(market.id)?.analysisKind).toBe('market')
     expect(repository.records.latestAttempt({ analysisKind: 'market' })).toMatchObject({ id: market.id, analysisKind: 'market' })
@@ -220,32 +224,25 @@ it('migrates a database that predates the kind column without touching anything 
     first.close()
     firstSqlite.close()
 
-    // 把一个「R39 之前安装的库」还原出来：两列与两条索引都不存在，行还在。
+    // 把一个「R39 之前安装的库」还原出来：运行行的类别列与索引不存在，行还在。
+    // （结论正文 S5 后在工作记录 payload，不再随旧摘要表回填。）
     const stripped = createMarketAnalysisSqlite(filePath)
     stripped.database.exec('drop index if exists idx_mi_analysis_run_kind_queued')
-    stripped.database.exec('drop index if exists idx_mi_analysis_summary_kind_group')
     stripped.database.exec('alter table mi_analysis_runs drop column analysis_kind')
-    stripped.database.exec('alter table mi_analysis_summaries drop column analysis_kind')
     const beforeRun = stripped.database.prepare('select status, queued_at from mi_analysis_runs where id = ?').get(market.id) as Record<string, unknown>
-    const beforeSummary = stripped.database.prepare('select payload_json from mi_analysis_summaries where analysis_run_id = ?').get(market.id) as Record<string, unknown>
     stripped.close()
 
     const reopenedSqlite = createMarketAnalysisSqlite(filePath)
     const reopened = createTestRepository({ storage: reopenedSqlite })
     try {
       const runColumns = (reopenedSqlite.database.prepare('pragma table_info(mi_analysis_runs)').all() as Record<string, unknown>[]).map(row => String(row.name))
-      const summaryColumns = (reopenedSqlite.database.prepare('pragma table_info(mi_analysis_summaries)').all() as Record<string, unknown>[]).map(row => String(row.name))
       expect(runColumns).toContain('analysis_kind')
-      expect(summaryColumns).toContain('analysis_kind')
-      expect(reopenedSqlite.database.prepare("select name from sqlite_schema where type = 'index' and name in ('idx_mi_analysis_run_kind_queued','idx_mi_analysis_summary_kind_group') order by name").all())
-        .toEqual([{ name: 'idx_mi_analysis_run_kind_queued' }, { name: 'idx_mi_analysis_summary_kind_group' }])
+      expect(reopenedSqlite.database.prepare("select name from sqlite_schema where type = 'index' and name in ('idx_mi_analysis_run_kind_queued') order by name").all())
+        .toEqual([{ name: 'idx_mi_analysis_run_kind_queued' }])
       expect(reopenedSqlite.database.prepare('select analysis_kind from mi_analysis_runs where id = ?').get(market.id))
         .toEqual({ analysis_kind: 'market' })
-      expect(reopenedSqlite.database.prepare('select analysis_kind, analysis_run_id from mi_analysis_summaries').get())
-        .toEqual({ analysis_kind: 'market', analysis_run_id: market.id })
-      // 回填只碰这一列：状态、时间、正文原样。
+      // 回填只碰这一列：状态、时间原样。
       expect(reopenedSqlite.database.prepare('select status, queued_at from mi_analysis_runs where id = ?').get(market.id)).toEqual(beforeRun)
-      expect(reopenedSqlite.database.prepare('select payload_json from mi_analysis_summaries where analysis_run_id = ?').get(market.id)).toEqual(beforeSummary)
       expect(reopened.records.latestAttempt({ analysisKind: 'market' })?.id).toBe(market.id)
     } finally {
       reopened.close()

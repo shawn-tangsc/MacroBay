@@ -9,16 +9,13 @@ import type {
   AnalysisSummary,
   EventGroup,
   Prediction,
-  PredictionLedgerCondition,
   PredictionLedgerEntry,
   PredictionVerification,
   TimelineEntry
 } from '../contracts/analysisOutput'
-import { PREDICTION_LEDGER_SHAPE_POLICY } from '../contracts/analysisOutput'
 import { recordRunAuthor as recordRunAuthorIn } from './runAuthor'
 import { readAnalysisPushOutcome as readPushOutcomeIn, recordAnalysisPushOutcome as recordPushOutcomeIn } from './pushRecord'
 import { canonicalizeAnalysisJson } from '../freeze/hash'
-import { legsFromPredictionPayload } from './predictionPayloadLegs'
 import { createMarketAnalysisSqlite, type MarketAnalysisSqlite } from './sqlite'
 import { latestQueuedReadingScenarioIndex, ledgerClaimPreviousOf, listLatestSignalLedgerStates } from './signalLedger'
 import {
@@ -36,14 +33,14 @@ import { migrateAnalysisSchema } from './migration'
 import { createRequestRefusalStore } from './requestRefusalStore'
 import { createSignalLedgerWrites, type SignalLedgerEvidenceCodec } from './signalLedgerStore'
 import { conclusionPayloadOf, createRunLogRecorder, type AnalysisRunLogRow } from './runLog'
-import { readAnalysisSummaryById, readAnalysisSummaryByRun } from './conclusionStore'
+import { currentConclusionIdOf, predictionsOfConclusion, readAnalysisSummaryById, readAnalysisSummaryByRun } from './conclusionStore'
 import { withWorkRecordTransaction as withWorkLogTransaction } from '@platform/agent-hall/store/workLogHelpers'
-import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
+import { WORK_LOG_ANALYSIS_SUMMARY_KEY, workLogPolicy } from '@platform/agent-hall/contracts/workLog'
 import { runUsageInputsOf } from '@platform/agent-hall/read/workLogRunTokens'
 import type { AnalysisFailedRunPage } from './failedRunRepository'
 import { failureEpisodeFor } from './failureEpisode'
 import {
-  fromEventGroup, fromLedger, fromRun, fromSnapshot, fromTimeline, requireSummaryAnalysisKind,
+  fromEventGroup, fromRun, fromSnapshot, requireSummaryAnalysisKind,
   stableMergeKey, validateArchiveMetadata, validateEventGroup, validateRun,
   validateSnapshot, validateSummaryReferences, type MarketAnalysisArchiveMetadata, type StoredRow
 } from './records'
@@ -188,6 +185,9 @@ function createRepository<T extends AnalysisStoreTypes>(
   })
   const cursors = new Map<string, Readonly<{ eventGroupId?: string; occurredAt: string; id: string; expiresAt: number }>>()
   const runLog = createRunLogRecorder({ database: sqlite.database, workLogPoints, runUsageInputsOf: (runId) => runUsageInputsOf(sqlite.database, runId, runUsagesOf?.(runId)) })
+  // `current_summary_id` 指针退役（S5 §9.5）：组的当前结论 = 这一组最新一条 succeeded 日志行的结论。
+  const withCurrentConclusion = <TGroup extends Readonly<{ id: string }>>(group: TGroup): TGroup =>
+    ({ ...group, currentSummaryId: currentConclusionIdOf(sqlite.database, group.id) }) as unknown as TGroup
 
   return {
     migrate() { migrateAnalysisSchema(sqlite.database, MARKET_ANALYSIS_SCHEMA_VERSION) },
@@ -208,19 +208,18 @@ function createRepository<T extends AnalysisStoreTypes>(
     },
     appendEventGroup(value: T['eventGroup']) {
       validateEventGroup(value)
-      if (value.currentSummaryId && !exists(sqlite, 'mi_analysis_summaries', value.currentSummaryId)) throw new Error('analysis-summary-not-found')
       if (value.supersededByGroupId && !exists(sqlite, 'mi_analysis_event_groups', value.supersededByGroupId)) throw new Error('analysis-event-group-not-found')
       sqlite.database.prepare(`insert into mi_analysis_event_groups (id,schema_version,status,group_type,merge_key,first_observed_at,last_observed_at,review_deadline_at,event_refs_json,trigger_count,review_count,current_summary_id,superseded_by_group_id,revision,created_at,updated_at)
         values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) on conflict(id) do update set status=excluded.status, last_observed_at=excluded.last_observed_at, review_deadline_at=excluded.review_deadline_at, event_refs_json=excluded.event_refs_json, trigger_count=excluded.trigger_count, review_count=excluded.review_count, current_summary_id=excluded.current_summary_id, superseded_by_group_id=excluded.superseded_by_group_id, revision=excluded.revision, updated_at=excluded.updated_at`).run(
         value.id, value.schemaVersion, value.status, value.groupType, value.mergeKey, value.firstObservedAt, value.lastObservedAt, value.reviewDeadlineAt, json(value.eventRefs), value.triggerCount, value.reviewCount, value.currentSummaryId, value.supersededByGroupId, value.revision, value.createdAt, value.updatedAt)
     },
-    getEventGroup(id: string) { const row = sqlite.database.prepare('select * from mi_analysis_event_groups where id = ?').get(id) as Row | undefined; return row ? fromEventGroup<T['eventGroup']['groupType']>(row) as T['eventGroup'] : undefined },
-    listEventGroups() { return (sqlite.database.prepare('select * from mi_analysis_event_groups order by updated_at desc, id desc').all() as Row[]).map((row) => fromEventGroup<T['eventGroup']['groupType']>(row) as T['eventGroup']) },
+    getEventGroup(id: string) { const row = sqlite.database.prepare('select * from mi_analysis_event_groups where id = ?').get(id) as Row | undefined; return row ? withCurrentConclusion(fromEventGroup<T['eventGroup']['groupType']>(row) as T['eventGroup']) : undefined },
+    listEventGroups() { return (sqlite.database.prepare('select * from mi_analysis_event_groups order by updated_at desc, id desc').all() as Row[]).map((row) => withCurrentConclusion(fromEventGroup<T['eventGroup']['groupType']>(row) as T['eventGroup'])) },
     findEventGroupByMergeKey(mergeKey: string) {
       const stableKey = stableMergeKey(mergeKey)
       const rows = sqlite.database.prepare("select * from mi_analysis_event_groups where status in ('open','monitoring') order by updated_at desc, revision desc").all() as Row[]
       const row = rows.find(candidate => stableMergeKey(String(candidate.merge_key)) === stableKey)
-      return row ? fromEventGroup<T['eventGroup']['groupType']>(row) as T['eventGroup'] : undefined
+      return row ? withCurrentConclusion(fromEventGroup<T['eventGroup']['groupType']>(row) as T['eventGroup']) : undefined
     },
     appendSnapshot(value: T['snapshot'], archive?: MarketAnalysisArchiveMetadata) {
       validateSnapshot(value)
@@ -265,10 +264,6 @@ function createRepository<T extends AnalysisStoreTypes>(
     }),
     getSnapshotArchive(id: string) {
       const row = sqlite.database.prepare('select archive_ref,archive_hash,archive_bytes,archive_schema_version,archive_status from mi_analysis_snapshots where id=?').get(id) as Row | undefined
-      return row?.archive_ref ? { archiveRef: String(row.archive_ref), archiveHash: String(row.archive_hash), archiveBytes: Number(row.archive_bytes), archiveSchemaVersion: Number(row.archive_schema_version), archiveStatus: row.archive_status as MarketAnalysisArchiveMetadata['archiveStatus'] } : undefined
-    },
-    getSummaryArchive(id: string) {
-      const row = sqlite.database.prepare('select archive_ref,archive_hash,archive_bytes,archive_schema_version,archive_status from mi_analysis_summaries where id=?').get(id) as Row | undefined
       return row?.archive_ref ? { archiveRef: String(row.archive_ref), archiveHash: String(row.archive_hash), archiveBytes: Number(row.archive_bytes), archiveSchemaVersion: Number(row.archive_schema_version), archiveStatus: row.archive_status as MarketAnalysisArchiveMetadata['archiveStatus'] } : undefined
     },
     updateRunStatus(value: Readonly<{ id: string; status: T['run']['status']; completedAt?: string; failureCode?: string; failureDetailCode?: string }>) {
@@ -321,25 +316,13 @@ function createRepository<T extends AnalysisStoreTypes>(
         const snapshot = fromSnapshot(snapshotRow)
         validateSummaryReferences(value.summary, snapshot)
         validateArchiveMetadata(value.archive)
-        database.prepare(`insert into mi_analysis_summaries (id,schema_version,analysis_kind,analysis_run_id,event_group_id,version,payload_json,evidence_refs_json,created_at,archive_ref,archive_hash,archive_bytes,archive_schema_version,archive_status) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(value.summary.id, value.summary.schemaVersion, run.analysisKind, value.summary.analysisRunId, value.summary.eventGroupId, value.summary.version, json(value.summary), json(value.summary.evidenceRefs), value.summary.createdAt, value.archive?.archiveRef ?? null, value.archive?.archiveHash ?? null, value.archive?.archiveBytes ?? null, value.archive?.archiveSchemaVersion ?? null, value.archive?.archiveStatus ?? null)
+        // 结论正文与预测行都不再落旧表（S5 §9.5）：正文进工作记录 payload，预测由结论的
+        // scenarios + invalidation 派生。引用校验保留，坏输入依旧当场拒。
         for (const predictionValue of value.predictions) {
           if (predictionValue.summaryId !== value.summary.id || Date.parse(predictionValue.horizonEnd) <= Date.parse(predictionValue.horizonStart)) throw new Error('analysis-prediction-invalid')
-          database.prepare(`insert into mi_analysis_predictions (id,schema_version,summary_id,asset,horizon_start,horizon_end,payload_json,status,verification_due_at,created_at) values (?,?,?,?,?,?,?,?,?,?)`).run(predictionValue.id, predictionValue.schemaVersion, predictionValue.summaryId, predictionValue.asset, predictionValue.horizonStart, predictionValue.horizonEnd, json(predictionValue), predictionValue.status, predictionValue.verificationDueAt, predictionValue.createdAt)
         }
         if (value.timeline) {
           if (value.timeline.eventGroupId !== run.eventGroupId || value.timeline.analysisRunId !== run.id || value.timeline.summaryRef !== value.summary.id) throw new Error('analysis-timeline-reference-invalid')
-          insertTimeline(database, value.timeline)
-        }
-        // 组指针（首屏读它）只由**首次分析**推进：复盘与修正的摘要写进库里、
-        // 时间轴单独一行，但**不许成为 current**——否则读者打开看到的是「跟首份比变了什么」，
-        // 而事件结论被悄悄换掉了（2026-11-27 定，见 0.4.6 日历发布分析口径 §3.5）。
-        if (value.recordGroupPointer !== false && run.analysisPhase === 'initial') {
-          const current = database.prepare('select current_summary_id from mi_analysis_event_groups where id = ?').get(run.eventGroupId) as Row | undefined
-          const currentSummaryId = typeof current?.current_summary_id === 'string' ? current.current_summary_id : null
-          const currentSummary = currentSummaryId ? database.prepare('select version,created_at from mi_analysis_summaries where id = ?').get(currentSummaryId) as Row | undefined : undefined
-          const currentVersion = Number(currentSummary?.version ?? 0)
-          const currentCreatedAt = typeof currentSummary?.created_at === 'string' ? currentSummary.created_at : ''
-          if (value.summary.version > currentVersion && value.summary.createdAt > currentCreatedAt) database.prepare('update mi_analysis_event_groups set current_summary_id=?, updated_at=?, revision=revision+1 where id=?').run(value.summary.id, value.summary.createdAt, run.eventGroupId)
         }
         database.prepare("update mi_analysis_runs set status='succeeded', completed_at=? where id=?").run(value.summary.createdAt, run.id)
         // W3：成功那一行与结论同一个事务（§5）：有句柄走句柄收口，没有走公共 API。
@@ -350,18 +333,6 @@ function createRepository<T extends AnalysisStoreTypes>(
         throw error
       }
     },
-    appendTimeline(value: T['timeline']) {
-      if (!exists(sqlite, 'mi_analysis_event_groups', value.eventGroupId)) throw new Error('analysis-event-group-not-found')
-      if (value.analysisRunId) {
-        const run = sqlite.database.prepare('select event_group_id from mi_analysis_runs where id=?').get(value.analysisRunId) as Row | undefined
-        if (!run || run.event_group_id !== value.eventGroupId) throw new Error('analysis-run-not-found')
-      }
-      if (value.summaryRef) {
-        const summary = sqlite.database.prepare('select event_group_id from mi_analysis_summaries where id=?').get(value.summaryRef) as Row | undefined
-        if (!summary || summary.event_group_id !== value.eventGroupId) throw new Error('analysis-summary-not-found')
-      }
-      insertTimeline(sqlite.database, value)
-    },
     listTimeline(input: Readonly<{ eventGroupId?: string; cursor?: string | null; limit?: number }>): MarketAnalysisTimelinePage<T['timeline']> {
       const limit = Number.isSafeInteger(input.limit) ? Math.max(1, Math.min(timelinePageItems, input.limit!)) : timelinePageItems
       let position: Readonly<{ occurredAt: string; id: string }> | undefined
@@ -371,15 +342,20 @@ function createRepository<T extends AnalysisStoreTypes>(
         position = context
         cursors.delete(input.cursor)
       }
-      const filters = [input.eventGroupId ? 'event_group_id = ?' : '', position ? '(occurred_at < ? or (occurred_at = ? and id < ?))' : ''].filter(Boolean)
-      const where = filters.length ? `where ${filters.join(' and ')}` : ''
+      const filters = [
+        "status = 'succeeded'",
+        `json_extract(payload_json, '$.${WORK_LOG_ANALYSIS_SUMMARY_KEY}.id') is not null`,
+        input.eventGroupId ? 'event_group_id = ?' : '',
+        position ? '(occurred_at < ? or (occurred_at = ? and id < ?))' : ''
+      ].filter(Boolean)
+      const where = `where ${filters.join(' and ')}`
       const parameters = [
         ...(input.eventGroupId ? [input.eventGroupId] : []),
         ...(position ? [position.occurredAt, position.occurredAt, position.id] : []),
         limit + 1
       ]
-      const rows = sqlite.database.prepare(`select * from mi_analysis_timeline ${where} order by occurred_at desc, id desc limit ?`).all(...parameters) as Row[]
-      const items = rows.slice(0, limit).map((row) => fromTimeline(row) as T['timeline'])
+      const rows = sqlite.database.prepare(`select id, event_group_id, run_id, occurred_at, title_key, payload_json from ${workLogPolicy.table} ${where} order by occurred_at desc, id desc limit ?`).all(...parameters) as Row[]
+      const items = rows.slice(0, limit).map((row) => timelineItemOf(row) as unknown as T['timeline'])
       const hasMore = rows.length > limit
       const nextCursor = hasMore ? randomUUID() : null
       const last = items.at(-1)
@@ -390,43 +366,7 @@ function createRepository<T extends AnalysisStoreTypes>(
     getSummaryForRun(analysisRunId: string) { return readAnalysisSummaryByRun(sqlite.database, analysisRunId) as T['summary'] | undefined },
     /** 组里已写过的最大版本（S5 §9.5：取工作记录里的 `conclusion_version`）。 */
     latestSummaryVersion(eventGroupId: string) { const row = sqlite.database.prepare(`select max(conclusion_version) as version from ${workLogPolicy.table} where event_group_id=?`).get(eventGroupId) as Row | undefined; return Number(row?.version ?? 0) },
-    listPredictions(summaryId: string) { return (sqlite.database.prepare('select payload_json from mi_analysis_predictions where summary_id=? order by rowid asc').all(summaryId) as Row[]).map(row => JSON.parse(String(row.payload_json)) as T['prediction']) },
-    /**
-     * The verdicts, oldest first, optionally inside a window.
-     *
-     * No page limit: the retention window is what bounds this read (six rows a day for a hundred and
-     * eighty days), so a caller reading the whole ledger is reading a table that cannot be large. A
-     * cursor here would be a second bound on the same thing, and the two would drift.
-     */
-    listPredictionLedger(input: Readonly<{ sinceIso?: string; untilIso?: string }> = {}): readonly T['ledger'][] {
-      const filters = [input.sinceIso ? 'evaluated_at >= ?' : '', input.untilIso ? 'evaluated_at <= ?' : ''].filter(Boolean)
-      const parameters = [input.sinceIso, input.untilIso].filter((value): value is string => typeof value === 'string')
-      const rows = sqlite.database.prepare(`select * from mi_analysis_prediction_ledger ${filters.length ? `where ${filters.join(' and ')}` : ''} order by evaluated_at asc, prediction_id asc`).all(...parameters) as Row[]
-      return rows.map((row) => fromLedger(row) as T['ledger'])
-    },
-    listDuePredictions(asOf: string) { return (sqlite.database.prepare("select payload_json from mi_analysis_predictions where status='pending' and verification_due_at <= ? order by verification_due_at asc, id asc").all(asOf) as Row[]).map(row => JSON.parse(String(row.payload_json)) as T['prediction']) },
-    hasPredictionVerificationAt(predictionId: string, evaluatedAt: string) { return Boolean(sqlite.database.prepare('select 1 from mi_analysis_prediction_verifications where prediction_id=? and evaluated_at=?').get(predictionId, evaluatedAt)) },
-    updatePredictionStatus(value: Readonly<{ id: string; status: T['prediction']['status'] }>) { return Number(sqlite.database.prepare('update mi_analysis_predictions set status=?, payload_json=json_set(payload_json, \'$.status\', ?) where id=?').run(value.status, value.status, value.id).changes) === 1 },
-    appendPredictionVerificationAndUpdateStatus(value: T['verification'], condition: PredictionLedgerCondition) {
-      const database = sqlite.database
-      database.exec('begin immediate')
-      try {
-        if (!exists(sqlite, 'mi_analysis_predictions', value.predictionId)) throw new Error('analysis-prediction-not-found')
-        database.prepare(`insert into mi_analysis_prediction_verifications (id,prediction_id,status,evaluated_at,rule_version,evidence_refs_json,reason_code,reason,schema_version) values (?,?,?,?,?,?,?,?,?)`).run(value.id, value.predictionId, value.status, value.evaluatedAt, value.ruleVersion, json(value.evidenceRefs), value.reasonCode, value.reason, 1)
-        const updated = Number(database.prepare('update mi_analysis_predictions set status=?, payload_json=json_set(payload_json, \'$.status\', ?) where id=? and status=\'pending\'').run(value.status, value.status, value.predictionId).changes) === 1
-        if (!updated) throw new Error('analysis-prediction-status-not-pending')
-        insertLedgerEntry(database, value, condition)
-        database.exec('commit')
-      } catch (error) {
-        try { database.exec('rollback') } catch { /* preserve original failure */ }
-        throw error
-      }
-    },
-    getTimelineEntry(id: string) { const row = sqlite.database.prepare('select * from mi_analysis_timeline where id=?').get(id) as Row | undefined; return row ? fromTimeline(row) as T['timeline'] : undefined },
-    appendPredictionVerification(value: T['verification']) {
-      if (!exists(sqlite, 'mi_analysis_predictions', value.predictionId)) throw new Error('analysis-prediction-not-found')
-      sqlite.database.prepare(`insert into mi_analysis_prediction_verifications (id,prediction_id,status,evaluated_at,rule_version,evidence_refs_json,reason_code,reason,schema_version) values (?,?,?,?,?,?,?,?,?)`).run(value.id, value.predictionId, value.status, value.evaluatedAt, value.ruleVersion, json(value.evidenceRefs), value.reasonCode, value.reason, 1)
-    },
+    listPredictions(summaryId: string) { return predictionsOfConclusion(sqlite.database, summaryId) as unknown as readonly T['prediction'][] },
     // 触发账本的四个写入处搬到 `signalLedgerStore`：那句 SQL 与殿的 W1 必须在一起，
     // 而本文件贴着 500 行硬线（搬出后账本与日志仍是同一笔事务）。
     ...createSignalLedgerWrites<T['signalEvidence']>(sqlite.database, workLogPoints, input.signalEvidence, input.rewriteRefusedError),
@@ -520,41 +460,25 @@ function createRepository<T extends AnalysisStoreTypes>(
 
 
 
-function insertTimeline(database: MarketAnalysisSqlite['database'], value: TimelineEntry): void {
-  database.prepare('insert into mi_analysis_timeline (id,schema_version,event_group_id,analysis_run_id,kind,status,occurred_at,summary_ref,safe_title,safe_excerpt,direction,version) values (?,?,?,?,?,?,?,?,?,?,?,?)').run(value.id, value.schemaVersion, value.eventGroupId, value.analysisRunId, value.kind, value.status, value.occurredAt, value.summaryRef, value.safeTitle, value.safeExcerpt, value.direction ?? null, value.version)
-}
-/**
- * Write the verdict's ledger line from the prediction row it judges, not from a copy the caller passed.
- *
- * `asset`, the horizon and the creation instant are the prediction's own; taking them from the row means
- * a ledger line cannot claim a shape the prediction never had. Only the predicate and the condition count
- * are supplied, because only the verifier parsed them. Evidence refs are capped by the shape policy and
- * their full count is kept, so a capped line says how much it left out; the uncapped list stays in
- * `mi_analysis_prediction_verifications` until that row's own fourteen days are up.
- */
-function insertLedgerEntry(database: MarketAnalysisSqlite['database'], value: PredictionVerification, condition: PredictionLedgerCondition): void {
-  const row = database.prepare('select asset,horizon_start,horizon_end,created_at,payload_json from mi_analysis_predictions where id=?').get(value.predictionId) as Row | undefined
-  if (!row) throw new Error('analysis-prediction-not-found')
-  /**
-   * 判断台账补两列（需求稿 185 / 方案 186 §5）：`legs_json`（哪条腿）与 `error_class`（错因闭集）。
-   * 缺省 `unattributed`：没有证据就不归因，不拿「判据错」当默认。
-   */
-  const errorClass = condition.errorClass ?? 'unattributed'
-  /**
-   * 腿从哪来（Chief 2026-12-13 ③）：核验器拿不到判读记录的腿，所以写预测那一跳把腿写进
-   * prediction payload（`legs: ["btc","dxy"]`）。这里优先用调用方给的，缺席再从 payload 取；
-   * **真为空才 null**，不写 `[]`（`[]` 会被读成「这份判断不依赖任何腿」，那是另一件事）。
-   */
-  const legs = condition.legs ?? legsFromPredictionPayload(row.payload_json)
-  const legsJson = legs === undefined || legs.length === 0 ? null : json(legs)
-  database.prepare(`insert into mi_analysis_prediction_ledger (prediction_id,schema_version,asset,horizon_start,horizon_end,predicate,condition_count,status,reason_code,rule_version,evidence_refs_json,evidence_ref_count,prediction_created_at,evaluated_at,legs_json,error_class) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-    on conflict(prediction_id) do update set predicate=excluded.predicate, condition_count=excluded.condition_count, status=excluded.status, reason_code=excluded.reason_code, rule_version=excluded.rule_version, evidence_refs_json=excluded.evidence_refs_json, evidence_ref_count=excluded.evidence_ref_count, evaluated_at=excluded.evaluated_at, legs_json=excluded.legs_json, error_class=excluded.error_class`).run(
-    value.predictionId, 1, String(row.asset), String(row.horizon_start), String(row.horizon_end),
-    condition.predicate, condition.conditionCount, value.status, value.reasonCode, value.ruleVersion,
-    json(value.evidenceRefs.slice(0, PREDICTION_LEDGER_SHAPE_POLICY.maximumStoredEvidenceRefs)),
-    value.evidenceRefs.length, String(row.created_at), value.evaluatedAt,
-    legsJson, errorClass
-  )
+/** 旧时间轴读口（S5 后）＝工作记录里带结论的成功行；字段与旧 `TimelineEntry` 同形。 */
+function timelineItemOf(row: Row): TimelineEntry {
+  const payload = JSON.parse(String(row.payload_json)) as Readonly<Record<string, unknown>>
+  const summary = payload[WORK_LOG_ANALYSIS_SUMMARY_KEY] as Readonly<Record<string, unknown>> | undefined
+  const conclusion = summary?.conclusion as Readonly<Record<string, unknown>> | undefined
+  return {
+    id: String(row.id),
+    schemaVersion: 1,
+    eventGroupId: String(row.event_group_id ?? ''),
+    analysisRunId: row.run_id === null || row.run_id === undefined ? null : String(row.run_id),
+    kind: 'analysis',
+    status: 'published',
+    occurredAt: String(row.occurred_at),
+    summaryRef: typeof summary?.id === 'string' ? summary.id : null,
+    safeTitle: String(row.title_key),
+    safeExcerpt: typeof conclusion?.summary === 'string' ? conclusion.summary : null,
+    direction: (conclusion?.direction as TimelineEntry['direction']) ?? null,
+    version: typeof summary?.version === 'number' ? summary.version : 0
+  }
 }
 function exists(sqlite: MarketAnalysisSqlite, table: string, id: string): boolean { return Boolean(sqlite.database.prepare(`select 1 from ${table} where id=?`).get(id)) }
 function json(value: unknown): string { return canonicalizeAnalysisJson(value) }

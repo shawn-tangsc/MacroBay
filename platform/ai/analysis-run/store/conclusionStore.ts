@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { WORK_LOG_ANALYSIS_SUMMARY_KEY, workLogPolicy } from '@platform/agent-hall/contracts/workLog'
 
-import type { AnalysisSummary } from '../contracts/analysisOutput'
+import type { AnalysisSummary, Prediction } from '../contracts/analysisOutput'
 
 /**
  * 结论正文的新落点读口（S5 §9.5）：`AnalysisSummary` 整份在成功那条工作记录行的
@@ -87,6 +87,67 @@ export function readAnalysisSummaryById(
     .get(summaryId) as Row | undefined
   const stored = row === undefined ? undefined : summaryOfRow(row)
   return stored?.state === 'ok' ? stored.summary : undefined
+}
+
+/**
+ * 组里「当前结论」的摘要 id（S5 §9.5）：这一组最新一条 succeeded 日志行的结论。
+ * `current_summary_id` 指针退役后，读口现算这一格。
+ */
+export function currentConclusionIdOf(database: DatabaseSync, eventGroupId: string): string | null {
+  const row = database
+    .prepare(
+      `select json_extract(payload_json, '$.${WORK_LOG_ANALYSIS_SUMMARY_KEY}.id') as id
+         from ${workLogPolicy.table}
+        where event_group_id = ? and status = 'succeeded'
+        order by conclusion_version desc, occurred_at desc, seq desc limit 1`
+    )
+    .get(eventGroupId) as Row | undefined
+  return typeof row?.id === 'string' ? row.id : null
+}
+
+/**
+ * 预测读口（S5 §9.5 后无预测表）：从结论 payload 的 `scenarios` 与 `invalidation` 派生。
+ * `horizonEnd` 已在结论落库时算好，这里不再拿期限映射表重算第二遍。
+ */
+export function predictionsOfConclusion(database: DatabaseSync, summaryId: string): readonly Prediction[] {
+  const summary = readAnalysisSummaryById(database, summaryId)
+  if (summary === undefined) return []
+  const scenarios = Array.isArray(summary.scenarios) ? summary.scenarios : []
+  const invalidations = Array.isArray(summary.invalidation) ? summary.invalidation : []
+  const createdAt = typeof summary.createdAt === 'string' ? summary.createdAt : ''
+  const catalysts = Array.isArray(summary.nextCatalysts) ? summary.nextCatalysts : []
+  const firstCatalyst = catalysts[0]
+  const nextCatalyst = firstCatalyst !== null && typeof firstCatalyst === 'object' &&
+    typeof (firstCatalyst as Record<string, unknown>).statement === 'string'
+    ? String((firstCatalyst as Record<string, unknown>).statement)
+    : null
+  const entries: Prediction[] = []
+  scenarios.forEach((scenario, index) => {
+    if (scenario === null || typeof scenario !== 'object') return
+    const value = scenario as Record<string, unknown>
+    const invalidation = invalidations[index] as Record<string, unknown> | undefined
+    const horizonEnd = typeof invalidation?.horizonEnd === 'string' ? invalidation.horizonEnd : createdAt
+    entries.push({
+      id: `derived:${summaryId}:${index}`,
+      schemaVersion: 1,
+      summaryId,
+      asset: value.asset as Prediction['asset'],
+      horizonStart: createdAt,
+      horizonEnd,
+      baseCase: typeof value.baseCase === 'string' ? value.baseCase : '',
+      conditions: Array.isArray(value.conditions)
+        ? value.conditions.filter((condition): condition is string => typeof condition === 'string')
+        : [],
+      invalidation: typeof invalidation?.text === 'string'
+        ? invalidation.text
+        : typeof value.invalidation === 'string' ? value.invalidation : '',
+      nextCatalyst,
+      status: 'pending',
+      verificationDueAt: horizonEnd,
+      createdAt
+    } as Prediction)
+  })
+  return entries
 }
 
 function parseConclusion(row: Row | undefined): AnalysisSummary | undefined {

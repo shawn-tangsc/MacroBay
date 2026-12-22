@@ -8,7 +8,6 @@ import { jobDefinitionIdOf } from '@platform/jobs/contracts/jobIds'
 export const ANALYSIS_RUN_JOB_SUFFIXES = Object.freeze({
   freezeSnapshot: 'freezeMarketAnalysisSnapshot',
   run: 'runMarketAnalysis',
-  verifyPredictions: 'verifyMarketAnalysisPredictions',
   sessionSlots: 'analysisSessionSlots',
   recoverRuns: 'recoverMarketAnalysisRuns',
   sweepStalledRuns: 'sweepStalledAnalysisRuns',
@@ -25,7 +24,6 @@ export function analysisRunJobIds(namespace: string): Readonly<Record<AnalysisRu
   return Object.freeze({
     freezeSnapshot: analysisRunJobIdOf(namespace, 'freezeSnapshot'),
     run: analysisRunJobIdOf(namespace, 'run'),
-    verifyPredictions: analysisRunJobIdOf(namespace, 'verifyPredictions'),
     sessionSlots: analysisRunJobIdOf(namespace, 'sessionSlots'),
     recoverRuns: analysisRunJobIdOf(namespace, 'recoverRuns'),
     sweepStalledRuns: analysisRunJobIdOf(namespace, 'sweepStalledRuns'),

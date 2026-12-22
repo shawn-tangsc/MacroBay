@@ -7,8 +7,6 @@ import type {
 
 /** 诊断标记的格式化仍从这里导出：既有调用方与用例不用改 import。 */
 import { crossAssetAnalysisRanges } from '@capabilities/market-watch/browser'
-import { regimeVerificationObservationOf } from '@capabilities/market-watch'
-import { buildMarketAnalysisVerificationObservations, readFundingHistory } from '@capabilities/market-watch'
 import type { IntelligencePipeline } from '@capabilities/data-sources'
 import type { CapabilityQueryDispatch } from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
 import { createCapitalWorkRecordStore, createCapitalWorkWriter } from '@capabilities/funds-ledger'
@@ -47,9 +45,6 @@ import { MARKET_ANALYSIS_CONTRACT_POLICY, MARKET_ANALYSIS_ERROR_CODES, signalTri
 import type { AnalysisDomain, AnalysisKind, EventGroupType, MarketAnalysisDataAccessProfileId, ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import { createMarketAnalysisSettingsService, type MarketAnalysisSettingsService } from '@platform/settings/store/marketAnalysisSettingsService'
 import { createInMemoryMarketAnalysisSettingsStorage, createMarketAnalysisSettingsStore } from '@platform/settings/store/marketAnalysisSettingsStore'
-import { createPredictionVerificationService } from '@capabilities/market-watch'
-import type { PredictionVerificationObservation } from '@capabilities/market-watch'
-import { parseCrossAssetSnapshot, type CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { registerAnalysisRunJobs } from '@platform/ai/analysis-run/run/registerAnalysisRunJobs'
 import { isManualTriggerKey, notifyAnalysisFailure, shouldReportAutomaticFailure } from '@platform/ai/analysis-run/run/failureNotice'
 import { isSignalLedgerError, resolveItemDomain, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
@@ -65,7 +60,6 @@ import { createGroupCorrectionRequestForProduct, createInitialAnalysisRequestFor
 import { DAILY_MACRO_ANALYSIS_JOB, startScheduledDailyMacro } from '@capabilities/macro-research'
 import { createSignalAnalysisRequestForProduct } from '@platform/desktop/main/analysisRunCapabilityWiring'
 import type { SignalAnalysisService as PlatformSignalAnalysisService } from '@platform/ai/analysis-run/run/signalAnalysisRequest'
-export { buildMarketAnalysisVerificationObservations } from '@capabilities/market-watch'
 export type MarketAnalysisRuntime = Readonly<{
   repository: MarketAnalysisRepository
   /**
@@ -242,11 +236,6 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     ...createAnalysisNoticeDeps({ ...input, now, timeZone, createConclusionNotifier: createAnalysisConclusionNotifier }),  // newsPushMagnitudeOf 随 input 一起转手
     ...(input.networkReadiness ? { networkReadiness: input.networkReadiness } : {}),
   }, { hookRegistry: createProductAnalysisHookRegistry() })
-  const predictionVerification = createPredictionVerificationService({
-    repository,
-    now,
-    idFactory: () => `mi-pv-${randomUUID()}`
-  })
   const significanceGate = createAnalysisSignificanceGate({
     now,
     // 连续读不到的计数落在当天窗口里（UTC 日 + 侧），跨重启不清零。
@@ -367,26 +356,6 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     // run log, which is where a reader looks when a run did not happen.
     linkAnalysisRunToJob: (analysisRunId, jobRunId) => {
       repository.linkRunJobRun({ id: analysisRunId, jobRunId })
-    },
-    verifyPredictions: async (payload, context) => {
-      if (!await isEnabled()) return
-      const asOf = readCanonicalAsOf(payload)
-      if (!asOf) throw new Error('analysis-invalid-job-payload')
-      const readWireSnapshot = (query: { range: '1h' | '24h' | '7d'; asOf: string }): CrossAssetSnapshot | undefined => { try { return crossAssetQuery ? parseCrossAssetSnapshot(crossAssetQuery(query)) : undefined } catch { return undefined } }
-      const result = predictionVerification.verifyDue({
-        asOf,
-        observations: buildMarketAnalysisVerificationObservations(asOf, input.pipeline.listItems(), {
-          funding: await readFundingHistory(input.publicQueryService as never, asOf),
-          crossAsset: crossAssetQuery ? { query: readWireSnapshot } : undefined,
-          regime: regimeVerificationObservationOf(readWireSnapshot({ range: '24h', asOf }), asOf)
-        })
-      })
-      // 结算本身不发通知：N8 calibration.result 已撤回，结算结果由校准视图呈现。
-      await context.log({
-        level: 'info',
-        message: `Verified ${result.verified} due market prediction(s); skipped ${result.skipped}.`,
-        metadata: { asOf, verified: result.verified, skipped: result.skipped }
-      })
     },
     // `isEnabled` 定义在这个对象之后：这里只传取值函数，调用时才读它。
     // 冻结作业失败时立即把这批信号的账本行从 queued 翻走：作业默认只跑一次，这一次失败就是终态。

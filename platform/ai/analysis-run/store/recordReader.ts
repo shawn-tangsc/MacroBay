@@ -5,6 +5,7 @@ import type { AnalysisSummary } from '../contracts/analysisOutput'
 import { analysisKindOf, type AnalysisKind } from '../contracts/analysisKinds'
 import type { StoredRow } from './records'
 import { createAnalysisFailedRunRepository } from './failedRunRepository'
+import { readAnalysisSummaryByRun } from './conclusionStore'
 
 /**
  * 读侧唯一的类别过滤入口（R39 §5）。
@@ -54,12 +55,6 @@ function kindWhere<TKind extends string>(table: string, analysisKind: TKind): re
   ]
 }
 
-function summaryFromRow<TKind extends string>(row: StoredRow): AnalysisSummary<TKind> {
-  const payload = JSON.parse(String(row.payload_json)) as AnalysisSummary<TKind>
-  // 列是存储事实；归档记录只有载荷里的字段，退回它；两者都没有才是旧的 market 行。
-  return { ...payload, analysisKind: analysisKindOf({ ...payload, analysis_kind: row.analysis_kind }) as TKind }
-}
-
 export function createAnalysisRecordReader<
   TRun extends Readonly<{ id: string; queuedAt: string }>,
   TKind extends string = AnalysisKind,
@@ -69,19 +64,22 @@ export function createAnalysisRecordReader<
   options: Readonly<{
     pageItems: number
     fromRun: (row: StoredRow) => TRun
-    fromSummary?: (row: StoredRow) => TSummary
   }>
 ): AnalysisRecordReader<TRun, TSummary, TKind> {
   const fromStoredRun = options.fromRun
-  const fromStoredSummary = options.fromSummary ?? ((row: StoredRow) => summaryFromRow<TKind>(row) as TSummary)
   // 失败运行分页的实现抽在 `marketAnalysisFailedRunRepository`；类别谓词仍只在这里定义，
   // 作为函数传进去——全仓只有这一处写 `analysis_kind` 过滤。
   const failedRuns = createAnalysisFailedRunRepository<TRun, TKind>(database, kindWhere<TKind>, options.pageItems, fromStoredRun)
   function recordForRun(runId: string): AnalysisRecord<TRun, TSummary> | undefined {
     const runRow = database.prepare('select * from mi_analysis_runs where id = ?').get(runId) as StoredRow | undefined
     if (!runRow) return undefined
-    const summaryRow = database.prepare('select * from mi_analysis_summaries where analysis_run_id = ?').get(runId) as StoredRow | undefined
-    return { run: fromStoredRun(runRow), summary: summaryRow ? fromStoredSummary(summaryRow) : undefined }
+    // 结论正文的新落点（S5 §9.5）：工作记录 payload，不读旧摘要表。类别以运行行为准，
+    // 载荷里的类别字段只在查不到时兜底——与旧读侧同一个判据。
+    const payload = readAnalysisSummaryByRun(database, runId) as AnalysisSummary<TKind> | undefined
+    const summary = payload === undefined
+      ? undefined
+      : { ...payload, analysisKind: analysisKindOf({ ...payload, analysis_kind: runRow.analysis_kind }) as TKind } as TSummary
+    return { run: fromStoredRun(runRow), summary }
   }
 
   return {

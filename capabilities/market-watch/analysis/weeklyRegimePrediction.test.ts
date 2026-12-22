@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import { weeklyRegimePredictionOf } from './weeklyRegimePrediction'
-import { predictionVerificationPolicy } from './predictionVerificationService'
 
 /**
  * 周档写进预测台账的那一行（技术方案 186 §1）。
@@ -43,8 +42,7 @@ describe('周档写一行预测', () => {
       conditions: ['regime_persisted(risk-off)'],
       status: 'pending'
     })
-    // 写进去的条件必须能被核验器读回来核——否则这一行只会变成一条永远 unsupported 的账。
-    expect(predictionVerificationPolicy.regimePredicatePattern.test(outcome.prediction.conditions[0]!)).toBe(true)
+    expect(outcome.prediction.conditions[0]).toBe('regime_persisted(risk-off)')
   })
 
   it('gives a New York reader their own 08:00, not Shanghai\'s', () => {
