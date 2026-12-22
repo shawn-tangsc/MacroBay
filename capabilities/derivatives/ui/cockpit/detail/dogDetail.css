@@ -197,6 +197,10 @@
   --mi-dashboard-liquidation-1: #153247;
   --mi-dashboard-liquidation-2: #3d84a6;
   --mi-dashboard-liquidation-3: #a6ecff;
+  /* 多空比三条线（旧看板暗色取色）：新详情页 .zd-root 必须自带，否则 stroke 为空三条线不可见。 */
+  --ratio-1: #edf0ed;
+  --ratio-2: #e5ae43;
+  --ratio-3: #63c9ff;
 
   position: relative;
   overflow: hidden;
