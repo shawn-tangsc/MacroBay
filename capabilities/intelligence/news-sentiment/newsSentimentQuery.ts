@@ -22,6 +22,7 @@ import type { NewsInterpretationMaterial } from './newsInterpretationMaterialRea
 import { isRoutineNewsNotice } from './newsSentimentRules'
 import { isAdmittedNewsItem } from './newsSentimentAdmission'
 import type { NewsSentimentAutoAnalysisRead, NewsSentimentAutoAnalysisView } from './newsSentimentAutoAnalysis'
+import type { NewsAnalysisReadView } from '../contracts/newsAnalysisRead'
 import { logQueryUnavailable } from './newsSentimentQueryDiagnostics'
 
 import type {
@@ -66,6 +67,8 @@ export function createNewsSentimentQuery(deps: {
   readAutoAnalysis?: NewsSentimentAutoAnalysisRead
   /** 判读素材读口：详情取 `interpretation_fact` / `market` 按 `row.at` 最新一行。 */
   readInterpretationMaterial?: (itemId: string) => NewsInterpretationMaterial
+  /** 按 itemId 取最近成功判读的分析投影（解读线提供）；不给就不带 analysis。 */
+  readNewsAnalysis?: (itemId: string) => Promise<NewsAnalysisReadView>
   now: () => string
 }) {
   return {
@@ -197,6 +200,14 @@ export function createNewsSentimentQuery(deps: {
       if (!item) return undefined
       const document = deps.store.getDocument(input.itemId)
       const material = deps.readInterpretationMaterial?.(input.itemId) ?? {}
+      let analysis: NewsAnalysisReadView | undefined
+      if (deps.readNewsAnalysis !== undefined) {
+        try {
+          analysis = await deps.readNewsAnalysis(input.itemId)
+        } catch (error) {
+          analysis = { state: 'failed', reason: error instanceof Error ? error.message : String(error) }
+        }
+      }
       return {
         ...toItemView(row, item),
         ...(isNewsBodyUsable(document) && document?.bodyText
@@ -206,6 +217,7 @@ export function createNewsSentimentQuery(deps: {
         ...(document ? { bodyChars: document.bodyChars, bodyState: document.state } : {}),
         ...(material.interpretationFact ? { interpretationFact: material.interpretationFact } : {}),
         ...(material.market ? { market: material.market } : {}),
+        ...(analysis === undefined ? {} : { analysis }),
         asOf
       }
     }

@@ -55,6 +55,10 @@ import { createIntelligenceService } from './intelligenceService'
 import { createWorkLogNewsJudgement } from '../news-sentiment/workLogNewsJudgementInjection'
 import { readNewsSentimentAutoAnalysis } from '../news-sentiment/newsSentimentAutoAnalysisReader'
 import { createNewsSentimentServices } from '../news-sentiment/newsSentimentServices'
+import { readNewsAnalysisForItem } from '../analysis/newsAnalysisDetailRead'
+import { createMaterialFirstMagnitudeOf, createNewsDetailMagnitudeOf } from '../analysis/analysisNewsPushMagnitudeWiring'
+import { readNewsMaterialsOf } from '../store/newsMaterialStore'
+import { emptyAnalysisModelVocabulary } from '@capabilities/shared-contracts'
 import { createNewsSentimentSqliteStore, newsSentimentStoragePolicy } from '../news-sentiment/newsSentimentStore'
 import { rebuildNewsSentimentStorage } from '../news-sentiment/newsSentimentStoreRecovery'
 import {
@@ -267,6 +271,11 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     storageReason = newsSentimentReasonOf(error)
     newsSentimentStore = undefined
   }
+  const newsJudgementOf = createWorkLogNewsJudgement({
+    storeOf: () => newsSentimentStore,
+    ...(ports.log === undefined ? {} : { log: ports.log })
+  })
+  let pieces: ReturnType<typeof createNewsSentimentServices> | undefined
   const assembleNewsSentiment = (store: NewsSentimentStore) => createNewsSentimentServices(store, {
     pipeline,
     settingsStore: newsSentimentSettingsStore,
@@ -281,9 +290,26 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
       getTimeZone
     },
     readAutoAnalysis: readNewsSentimentAutoAnalysis,
+    readNewsAnalysis: async (itemId) => {
+      const language = await getAppLanguage()
+      const materialStore = pieces?.newsMaterialStore
+      return readNewsAnalysisForItem({
+        repository: ports.analysisRepository as never,
+        judgementOf: newsJudgementOf as never,
+        magnitudeOf: createMaterialFirstMagnitudeOf(
+          materialStore,
+          createNewsDetailMagnitudeOf(() => newsSentimentStore as never)
+        ),
+        ...(materialStore === undefined
+          ? {}
+          : { materialsOf: (id: string) => readNewsMaterialsOf(materialStore, id) }),
+        vocabulary: emptyAnalysisModelVocabulary,
+        language
+      }, itemId)
+    },
     dataDir
   })
-  let pieces = newsSentimentStore === undefined ? undefined : assembleNewsSentiment(newsSentimentStore)
+  pieces = newsSentimentStore === undefined ? undefined : assembleNewsSentiment(newsSentimentStore)
   let currentQuery = pieces?.query
   let currentScoring = pieces?.scoring
   const readNewsSentimentSettings = async () => {
@@ -363,10 +389,6 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     translationService,
     sourceCatalog: { list: listIntelligenceSourceDefinitions, get: getIntelligenceSourceDefinition },
     buildSourceCoverage: (input) => buildSourceCoverage({ profileById: input.profileById, pipeline: input.pipeline })
-  })
-  const newsJudgementOf = createWorkLogNewsJudgement({
-    storeOf: () => newsSentimentStore,
-    ...(ports.log === undefined ? {} : { log: ports.log })
   })
   const latestNewsSentiment = (itemId: string, asOf: string) => newsSentimentStore?.getLatestSentiment(itemId, asOf)
   const readItem = createRuntimeNewsItemReader({

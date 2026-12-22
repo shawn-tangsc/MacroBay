@@ -556,3 +556,23 @@ describe('newsSentimentQuery 四问链路的记录字段', () => {
     expect(a.confidence).toBe(70)
   })
 })
+
+describe('getItem analysis injection', () => {
+  it('attaches the analysis read view and maps reader failures to failed', async () => {
+    const ok = await createNewsSentimentQuery({
+      store: seed(),
+      pipeline: { listItems: () => ITEMS },
+      readNewsAnalysis: async () => ({ state: 'available', detail: { audienceText: '做市商' } }),
+      now: () => '2026-10-24T13:00:00.000Z'
+    }).getItem({ itemId: 'item-a', asOf: '2026-10-24T13:00:00.000Z' })
+    expect(ok?.analysis).toEqual({ state: 'available', detail: { audienceText: '做市商' } })
+
+    const failed = await createNewsSentimentQuery({
+      store: seed(),
+      pipeline: { listItems: () => ITEMS },
+      readNewsAnalysis: async () => { throw new Error('analysis store down') },
+      now: () => '2026-10-24T13:00:00.000Z'
+    }).getItem({ itemId: 'item-a', asOf: '2026-10-24T13:00:00.000Z' })
+    expect(failed?.analysis).toEqual({ state: 'failed', reason: 'analysis store down' })
+  })
+})

@@ -21,6 +21,7 @@ import type {
 } from '../schema/newsSentiment'
 import type { NewsSentimentAutoAnalysisView } from '../news-sentiment/newsSentimentAutoAnalysis'
 import type { NewsSentimentPatrolView } from '../news-sentiment/newsSentimentPatrolView'
+import type { NewsAnalysisReadView } from './newsAnalysisRead'
 import type { NewsSentimentSourceReadiness } from '../schema/newsSentiment'
 import type { NewsSentimentStorageReason } from './newsSentimentStorage'
 
@@ -241,6 +242,8 @@ export type NewsSentimentItemDetail = NewsSentimentItemView & {
   /** 判读素材 `news_material`（source=interpretation）按 `row.at` 取最新。 */
   interpretationFact?: string
   market?: string
+  /** 按 itemId 取最近成功判读的分析投影；无成功 run 为 none，读失败为 failed。 */
+  analysis?: NewsAnalysisReadView
   asOf: string
 }
 

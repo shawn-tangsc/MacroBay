@@ -25,6 +25,7 @@ import { resolveNewsSentimentModel } from './newsSentimentSettings'
 import type { createNewsSentimentSettingsStore } from './newsSentimentSettingsStore'
 import type { createNewsSentimentSqliteStore } from './newsSentimentStore'
 import type { NewsSentimentAutoAnalysisRead } from './newsSentimentAutoAnalysis'
+import type { NewsAnalysisReadView } from '../contracts/newsAnalysisRead'
 
 /** 管道只读面（能力自持的结构类型；产品 pipeline 结构满足，不 import 产品类型）。 */
 export type NewsSentimentPipelinePort = Readonly<{
@@ -59,6 +60,8 @@ export type NewsSentimentServiceDeps = Readonly<{
    * 装配方不碰这条线时，卡片也不许编一个原因。
    */
   readAutoAnalysis?: NewsSentimentAutoAnalysisRead
+  /** 按 itemId 取最近成功判读的分析投影（解读线提供）。 */
+  readNewsAnalysis?: (itemId: string) => Promise<NewsAnalysisReadView>
   /** 源目录/覆盖端口：缺省用本包按 data-sources 已配置源注册表构建的端口。 */
   sourcePorts?: Readonly<{ injection: SourceInjectionPort; coverage: SourceCoveragePort }>
   /** 轮询周期解析：缺省用 data-sources 的 `resolveRuntimeConfig`（与调度同一份解析）。 */
@@ -213,6 +216,7 @@ export function createNewsSentimentServices(
     ...(newsMaterialStore === undefined
       ? {}
       : { readInterpretationMaterial: (itemId: string) => readNewsInterpretationMaterial(newsMaterialStore, itemId) }),
+    ...(deps.readNewsAnalysis === undefined ? {} : { readNewsAnalysis: deps.readNewsAnalysis }),
     // The four sources' readiness, read from the one projection that already answers "what is
     // this source doing": the card needs it to name the cause of an empty window.
     /**
@@ -256,5 +260,5 @@ export function createNewsSentimentServices(
     },
     now
   })
-  return { enrichment, scoring, query }
+  return { enrichment, scoring, query, newsMaterialStore }
 }
