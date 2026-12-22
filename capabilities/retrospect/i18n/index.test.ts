@@ -46,6 +46,22 @@ describe('retrospect 两语文案表', () => {
         const value = retrospectText[language][key] ?? ''
         expect(value, `${language}:${key}`).not.toMatch(/已落库|已更新|已保存|stored|updated|saved/iu)
       }
+      // B1 重同步只是只读请求，不得说「重建交易账本/收入归属」
+      expect(retrospectText[language]['retrospect.settings.resyncBody'] ?? '', `${language}:resyncBody`)
+        .not.toMatch(/重建|账本|归因|rebuild|ledger|attribution/iu)
+      // B1 交易同步只存开关，不得说「已同步最近 30 天」
+      for (const key of ['retrospect.settings.tradeSyncOn', 'retrospect.settings.tradeSyncNever']) {
+        expect(retrospectText[language][key] ?? '', `${language}:${key}`)
+          .not.toMatch(/已同步最近 30 天|last 30 days synced/iu)
+      }
     }
+  })
+
+  it('只读 Key 指引的 zh 显示名按 PRD §7.1（币安 / OKX（欧易）），en 保持 Binance / OKX', () => {
+    expect(retrospectText['zh-CN']['retrospect.settings.infoCredsP1']).toContain('币安')
+    expect(retrospectText['zh-CN']['retrospect.settings.infoCredsP1']).toContain('OKX（欧易）')
+    expect(retrospectText['zh-CN']['retrospect.settings.infoCredsP1']).not.toContain('Binance')
+    expect(retrospectText['en-US']['retrospect.settings.infoCredsP1']).toContain('Binance')
+    expect(retrospectText['en-US']['retrospect.settings.infoCredsP1']).toContain('OKX')
   })
 })

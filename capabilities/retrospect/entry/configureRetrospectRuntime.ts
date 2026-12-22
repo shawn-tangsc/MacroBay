@@ -6,6 +6,7 @@
  * - 能力包不写产品 id；产品路由由 `productServiceRoutes` 从能力入口取常量展开。
  */
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
+import { join } from 'node:path'
 
 import type { RetrospectCommandErrorCode } from '../contracts/connectionState'
 import {
@@ -137,7 +138,7 @@ function invoke(input: Readonly<{
 export function configureRetrospectRuntime(ports: CapabilityRuntimePorts | undefined): void {
   if (ports === undefined) return
   const service = createRetrospectService({
-    dataDir: ports.dataDir,
+    dataDir: join(ports.dataDir, 'retrospect'),
     ...(ports.secretVault === undefined ? {} : { secretVault: ports.secretVault }),
     fetch: ports.platformFetch,
     now: ports.now,

@@ -52,7 +52,7 @@ export function healthFromProbe(
     failureCode: probe.failureCode,
     writeFlags: probe.writeFlags,
     lastSuccessAt: previous?.lastSuccessAt ?? null,
-    lastError: previous?.lastError ?? null,
+    lastError: probe.passed ? null : previous?.lastError ?? null,
     lastSnapshotAt: previous?.lastSnapshotAt ?? null,
     lastResyncAt: previous?.lastResyncAt ?? null
   })

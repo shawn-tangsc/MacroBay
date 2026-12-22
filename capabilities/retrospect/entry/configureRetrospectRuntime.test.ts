@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -28,11 +28,27 @@ describe('retrospect 运行时装配（B1）', () => {
     const dir = mkdtempSync(join(tmpdir(), 'retrospect-runtime-'))
     dirs.push(dir)
     const registered = new Map<string, (payload: unknown) => unknown>()
+    const vaultEntries = new Map<string, string>()
+    const vault = {
+      async put({ ref, value }: { ref?: string; value: string }) {
+        vaultEntries.set(ref ?? 'auto', value)
+        return { ref: ref ?? 'auto', hasSecret: true, preview: 'secret-set' }
+      },
+      async get(ref: string) { return vaultEntries.get(ref) ?? null },
+      async rotate(ref: string, _owner: unknown, value: string) { vaultEntries.set(ref, value); return { ref, hasSecret: true, preview: 'secret-set' } },
+      async delete(ref: string) { vaultEntries.delete(ref) },
+      async exists(ref: string) { return vaultEntries.has(ref) },
+      async has(ref: string) { return vaultEntries.has(ref) },
+      async inspect(ref: string) {
+        return vaultEntries.has(ref) ? { ref, hasSecret: true, preview: 'secret-set' } : null
+      }
+    }
     const ports = {
       productId: 'test-product',
       dataDir: dir,
       now: () => '2026-12-22T12:00:00.000Z',
       platformFetch: fakeFetch(),
+      secretVault: vault,
       ipc: {
         register: (_productId: string, method: string, handler: (payload: unknown) => unknown) => {
           registered.set(method, handler)
@@ -52,6 +68,9 @@ describe('retrospect 运行时装配（B1）', () => {
       ['binance', 'not-configured'],
       ['okx', 'not-configured']
     ])
+    const saved = await registered.get('retrospect.saveConnection')!({ exchangeId: 'binance' }) as { ok: boolean }
+    expect(saved.ok).toBe(true)
+    expect(existsSync(join(dir, 'retrospect', 'connections.json'))).toBe(true)
     const catalog = await registered.get('retrospect.getExchangeCatalog')!({}) as Array<{ exchangeId: string }>
     expect(catalog.map((entry) => entry.exchangeId)).toContain('bybit')
   })

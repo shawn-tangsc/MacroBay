@@ -5,6 +5,10 @@
   gap: 12px;
   max-width: 760px;
   margin: 0 auto;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
   color: var(--text);
   font-size: var(--font-body);
   line-height: var(--line-body);
@@ -22,7 +26,6 @@
   outline: none;
 }
 
-.retrospect-settings__disclosure,
 .retrospect-settings__hint,
 .retrospect-settings__meta {
   margin: 0;
@@ -35,10 +38,16 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: transparent;
+}
+
+.retrospect-settings > .retrospect-settings__section:first-of-type {
+  padding-top: 0;
+  border-top: none;
 }
 
 .retrospect-settings__section h3 {
@@ -109,6 +118,7 @@
 }
 
 .retrospect-settings__card-name {
+  flex: 1;
   color: var(--text-strong);
   font-size: var(--font-card-title);
   line-height: var(--line-card-title);
@@ -122,10 +132,12 @@
 }
 
 .retrospect-settings__card-check {
-  position: absolute;
-  top: 10px;
-  right: 10px;
+  flex: none;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
   color: var(--accent);
 }
 
@@ -216,4 +228,9 @@
   flex-direction: column;
   gap: 12px;
   overflow: auto;
+}
+
+.retrospect-settings__content > .retrospect-settings__section:first-child {
+  padding-top: 0;
+  border-top: none;
 }

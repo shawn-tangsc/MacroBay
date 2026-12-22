@@ -193,7 +193,7 @@ export const okxExchangeDefinition: ExchangeDefinition = Object.freeze({
       '50013': 'exchange-unavailable' as const,
       '50026': 'exchange-unavailable' as const
     }),
-    permissionCodes: Object.freeze([])
+    permissionCodes: Object.freeze(['50109'])
   }),
   probeInstrumentId: 'BTC-USDT-SWAP',
   buildRequest,

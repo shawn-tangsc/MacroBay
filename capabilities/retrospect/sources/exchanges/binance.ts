@@ -36,7 +36,8 @@ const LISTEN_KEY_SPOT = endpoint({ id: 'binance.listen-key-spot', kind: 'session
 const LISTEN_KEY_FUTURES = endpoint({ id: 'binance.listen-key-futures', kind: 'session-key', method: 'POST', origin: FUTURES, path: '/fapi/v1/listenKey' })
 
 const WRITE_PERMISSION_FIELDS = [
-  'enableWithdrawals', 'enableSpotAndMarginTrading', 'permitsUniversalTransfer', 'enableMargin'
+  'enableWithdrawals', 'enableSpotAndMarginTrading', 'permitsUniversalTransfer', 'enableMargin',
+  'enableFutures', 'enablePortfolioMarginTrading', 'enableVanillaOptions', 'enableInternalTransfer'
 ] as const
 
 function buildRequest(endpointDef: ReadOnlyEndpoint, input: ExchangeRequestInput): BuiltExchangeRequest {

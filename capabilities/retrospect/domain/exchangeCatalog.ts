@@ -110,6 +110,22 @@ export function exchangeDefinitionViolations(definition: ExchangeDefinition): re
   if (typeof definition.instrumentMetadata.parser !== 'function') {
     violations.push(`交易所 ${definition.exchangeId} 缺少标的元数据解析器`)
   }
+  if (typeof definition.buildRequest !== 'function') {
+    violations.push(`交易所 ${definition.exchangeId} 缺少 buildRequest`)
+  }
+  if (typeof definition.errorCodeOf !== 'function') {
+    violations.push(`交易所 ${definition.exchangeId} 缺少 errorCodeOf`)
+  }
+  const errorMapping = definition.errorMapping as unknown
+  if (
+    typeof errorMapping !== 'object' || errorMapping === null
+    || typeof (errorMapping as { codes?: unknown }).codes !== 'object'
+    || (errorMapping as { codes?: unknown }).codes === null
+    || Array.isArray((errorMapping as { codes?: unknown }).codes)
+    || !Array.isArray((errorMapping as { permissionCodes?: unknown }).permissionCodes)
+  ) {
+    violations.push(`交易所 ${definition.exchangeId} 的 errorMapping 形状不合法`)
+  }
   if (definition.probeInstrumentId.trim() === '') {
     violations.push(`交易所 ${definition.exchangeId} 缺少探针标的`)
   }

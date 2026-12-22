@@ -71,20 +71,14 @@ export function createCredentialStore(vault: SecretVault | undefined): Credentia
     },
 
     async describeFields(connectionId, definition) {
+      if (vault === undefined) throw new Error('secret-vault-unavailable')
       const out: Record<string, CredentialFieldSummary> = {}
       for (const field of definition.credentialFields) {
-        if (vault === undefined) {
-          out[field.id] = { filled: false, preview: null }
-          continue
-        }
-        try {
-          const metadata = await vault.inspect(credentialRef(connectionId, field.id), owner)
-          out[field.id] = metadata?.hasSecret === true
-            ? { filled: true, preview: CREDENTIAL_MASK }
-            : { filled: false, preview: null }
-        } catch {
-          out[field.id] = { filled: false, preview: null }
-        }
+        // vault 读取失败不吞成「未填」：让 getState 进错误态，不把「拿不到」画成「未配置」。
+        const metadata = await vault.inspect(credentialRef(connectionId, field.id), owner)
+        out[field.id] = metadata?.hasSecret === true
+          ? { filled: true, preview: CREDENTIAL_MASK }
+          : { filled: false, preview: null }
       }
       return Object.freeze(out)
     },

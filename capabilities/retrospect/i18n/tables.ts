@@ -44,6 +44,7 @@ export const retrospectText: Readonly<Record<RetrospectLanguage, Readonly<Record
     'retrospect.settings.enable': '启用连接',
     'retrospect.settings.disable': '停用连接',
     'retrospect.settings.enableRequirement': '先让全部只读能力通过校验',
+    'retrospect.settings.enableConnectionFirst': '先启用连接',
     'retrospect.settings.status.not-configured': '未配置',
     'retrospect.settings.status.testing': '校验中',
     'retrospect.settings.status.ready': '正常',
@@ -97,10 +98,8 @@ export const retrospectText: Readonly<Record<RetrospectLanguage, Readonly<Record
     'retrospect.settings.tradeSync': '交易同步',
     'retrospect.settings.tradeSyncDesc': '同步成交、手续费和资金费，用于交易列表和复盘。',
     'retrospect.settings.tradeSyncOff': '未开启',
-    'retrospect.settings.tradeSyncOn': '已同步最近 30 天 · 最近成功 {time}',
     'retrospect.settings.tradeSyncError': '最近错误：{error}',
     'retrospect.settings.streamLive': '实时成交流',
-    'retrospect.settings.streamConnected': '已连接',
     'retrospect.settings.pollLabel': '成交更新',
     'retrospect.settings.pollPill': '轮询',
     'retrospect.settings.pollLine': '交易同步开启时约每 15 秒轮询一次，v1 不建私有流。',
@@ -122,16 +121,15 @@ export const retrospectText: Readonly<Record<RetrospectLanguage, Readonly<Record
     'retrospect.settings.clearBody': '清除这条连接的凭证会停用它，并删除已保存的凭据（OKX 还包括 Passphrase）。这条连接已同步的持仓、交易和复盘仍会保留，但不再更新；另一条连接不受影响。',
     'retrospect.settings.confirmClear': '清除',
     'retrospect.settings.resyncTitle': '重同步交易？',
-    'retrospect.settings.resyncBody': '会按滚动最近 30 天重新拉取并重建交易账本和收入归属。',
+    'retrospect.settings.resyncBody': '会向这条连接的成交与收入接口发起一次只读请求，并记录本次请求时刻。',
     'retrospect.settings.confirmResync': '重同步',
     'retrospect.settings.infoCredsTitle': '如何创建只读 Key',
-    'retrospect.settings.infoCredsP1': 'Binance：在 API 管理里新建 Key，只勾「读取」、不要勾交易或提现，需要时配 IP 白名单。OKX：新建 API Key 时勾选「读取」，设置 Passphrase，并按 OKX 要求配置 IP 白名单。',
+    'retrospect.settings.infoCredsP1': '币安：在 API 管理里新建 Key，只勾「读取」、不要勾交易或提现，需要时配 IP 白名单。OKX（欧易）：新建 API Key 时勾选「读取」，设置 Passphrase，并按 OKX（欧易）要求配置 IP 白名单。',
     'retrospect.settings.infoCredsP2': '保存后默认掩码显示；点眼睛或复制按钮才会读取明文，明文不进日志。',
     'retrospect.settings.saveFailed': '保存失败，请重试。',
     'retrospect.settings.operationFailed': '操作失败，请重试。',
     'retrospect.settings.revealFailed': '无法读取该字段。',
-    'retrospect.settings.untested': '还没有校验',
-    'retrospect.settings.tradeSyncOffForResync': '交易同步未开启'
+    'retrospect.settings.untested': '还没有校验'
   }),
   'en-US': Object.freeze({
     'retrospect.settings.title': 'Exchange accounts and sync',
@@ -172,6 +170,7 @@ export const retrospectText: Readonly<Record<RetrospectLanguage, Readonly<Record
     'retrospect.settings.enable': 'Enable connection',
     'retrospect.settings.disable': 'Disable connection',
     'retrospect.settings.enableRequirement': 'Pass all read checks first',
+    'retrospect.settings.enableConnectionFirst': 'Enable the connection first',
     'retrospect.settings.status.not-configured': 'Not configured',
     'retrospect.settings.status.testing': 'Checking',
     'retrospect.settings.status.ready': 'Connected',
@@ -225,10 +224,8 @@ export const retrospectText: Readonly<Record<RetrospectLanguage, Readonly<Record
     'retrospect.settings.tradeSync': 'Trade sync',
     'retrospect.settings.tradeSyncDesc': 'Syncs fills, fees, and funding for the trade list and reviews.',
     'retrospect.settings.tradeSyncOff': 'Off',
-    'retrospect.settings.tradeSyncOn': 'Last 30 days synced · last success {time}',
     'retrospect.settings.tradeSyncError': 'Last error: {error}',
     'retrospect.settings.streamLive': 'Live fills',
-    'retrospect.settings.streamConnected': 'Connected',
     'retrospect.settings.pollLabel': 'Fill updates',
     'retrospect.settings.pollPill': 'Polling',
     'retrospect.settings.pollLine': 'Polls about every 15 seconds when trade sync is on; no private stream in v1.',
@@ -250,7 +247,7 @@ export const retrospectText: Readonly<Record<RetrospectLanguage, Readonly<Record
     'retrospect.settings.clearBody': 'Removing credentials for this connection disables it and deletes the saved credentials (including the passphrase for OKX). Synced positions, trades, and reviews for this connection stay on this device but stop updating. The other connection isn\'t affected.',
     'retrospect.settings.confirmClear': 'Remove',
     'retrospect.settings.resyncTitle': 'Resync trades?',
-    'retrospect.settings.resyncBody': 'The trade ledger and income attribution will be rebuilt from the last 30 days of exchange fills.',
+    'retrospect.settings.resyncBody': 'Sends one read-only request to this connection\'s fills and income endpoints and records the request time.',
     'retrospect.settings.confirmResync': 'Resync',
     'retrospect.settings.infoCredsTitle': 'Creating a read-only key',
     'retrospect.settings.infoCredsP1': 'Binance: create a key with read access only, no trading or withdrawals, and add an IP allowlist if required. OKX: create an API key with read access, set a passphrase, and configure the IP allowlist OKX requires.',
@@ -258,8 +255,7 @@ export const retrospectText: Readonly<Record<RetrospectLanguage, Readonly<Record
     'retrospect.settings.saveFailed': 'Save failed. Try again.',
     'retrospect.settings.operationFailed': 'Something went wrong. Try again.',
     'retrospect.settings.revealFailed': 'Couldn\'t read this field.',
-    'retrospect.settings.untested': 'Not checked yet',
-    'retrospect.settings.tradeSyncOffForResync': 'Trade sync is off'
+    'retrospect.settings.untested': 'Not checked yet'
   })
 })
 

@@ -80,6 +80,26 @@ describe('retrospect 只读端点与目录守卫（B1：implemented 必须带完
       }
     ] as unknown as typeof exchangeCatalog
     expect(exchangeCatalogViolations(withBadEndpoint).some((message) => message.includes('非只读类型'))).toBe(true)
+
+    const missingFunctions = [
+      {
+        exchangeId: 'vendor-a',
+        displayName: { 'zh-CN': '甲所', 'en-US': 'Vendor A' },
+        listCategory: 'implemented',
+        order: 10,
+        definition: {
+          ...binanceExchangeDefinition,
+          exchangeId: 'vendor-a',
+          buildRequest: undefined,
+          errorCodeOf: undefined,
+          errorMapping: { codes: 'bad' }
+        }
+      }
+    ] as unknown as typeof exchangeCatalog
+    const shapeViolations = exchangeCatalogViolations(missingFunctions)
+    expect(shapeViolations.some((message) => message.includes('buildRequest'))).toBe(true)
+    expect(shapeViolations.some((message) => message.includes('errorCodeOf'))).toBe(true)
+    expect(shapeViolations.some((message) => message.includes('errorMapping'))).toBe(true)
   })
 })
 
@@ -179,6 +199,23 @@ describe('币安只读适配器', () => {
     expect(partial.failureCode).toBe('permission-insufficient')
     expect(partial.permissions.find((item) => item.id === 'spot-fills')?.status).toBe('missing-permission')
     expect(partial.permissions.find((item) => item.id === 'spot-account')?.status).toBe('available')
+  })
+
+  it('只带期货交易权限的 Key 也要告警：enableFutures 等写权限标志逐项识别', async () => {
+    for (const flag of [
+      'enableFutures', 'enablePortfolioMarginTrading', 'enableVanillaOptions', 'enableInternalTransfer'
+    ]) {
+      const flagged = await probeExchangeConnection({
+        definition: binanceExchangeDefinition,
+        credentials,
+        fetchImpl: binanceFetch({
+          '/sapi/v1/account/apiRestrictions': () => jsonResponse({ enableReading: true, [flag]: true })
+        }).fetchImpl,
+        nowMs: NOW_MS,
+        checkedAt: CHECKED_AT
+      })
+      expect(flagged.writeFlags, flag).toContain(flag)
+    }
   })
 
   it('标的元数据解析：现货/永续各自保留原生 id 与合约面值', () => {
@@ -291,6 +328,21 @@ describe('OKX 只读适配器', () => {
     expect(partial.passed).toBe(false)
     expect(partial.failureCode).toBe('permission-insufficient')
     expect(partial.permissions.find((item) => item.id === 'spot-fills')?.status).toBe('missing-permission')
+  })
+
+  it('HTTP 200 + 业务码 50109 也判定缺权限（failed / permission-insufficient / missing-permission）', async () => {
+    const denied = await probeExchangeConnection({
+      definition: okxExchangeDefinition,
+      credentials,
+      fetchImpl: okxFetch({
+        '/api/v5/trade/fills-history?SPOT': () => jsonResponse({ code: '50109', msg: 'permission denied' }, 200)
+      }).fetchImpl,
+      nowMs: NOW_MS,
+      checkedAt: CHECKED_AT
+    })
+    expect(denied.passed).toBe(false)
+    expect(denied.failureCode).toBe('permission-insufficient')
+    expect(denied.permissions.find((item) => item.id === 'spot-fills')?.status).toBe('missing-permission')
   })
 
   it('标的元数据与合约张数折算：张数 × 面值 = 基础资产数量，面值缺失不猜', () => {

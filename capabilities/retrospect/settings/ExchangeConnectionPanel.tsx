@@ -25,6 +25,7 @@ import { ExchangeCredentialSection } from './ExchangeCredentialSection'
 import { ConnectionStatusSection, PermissionChecksSection } from './ExchangeStatusSections'
 import { ConnectionSyncSection, CredentialActionsSection } from './ExchangeSyncSections'
 import {
+  failureLabelKey,
   missingRequiredFieldIds,
   planFocusTarget,
   statusTone,
@@ -55,6 +56,7 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
   const [testResult, setTestResult] = useState<ConnectionTestView | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<PanelNotice | null>(null)
+  const [formNotice, setFormNotice] = useState<PanelNotice | null>(null)
   const [removedNotice, setRemovedNotice] = useState(false)
   const [pendingFocus, setPendingFocus] = useState<'heading' | 'form' | 'tradeSync' | null>(null)
   const appliedFocusRef = useRef<string | null>(null)
@@ -98,6 +100,7 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
     setFormFields({})
     setTestResult(null)
     setNotice(null)
+    setFormNotice(null)
     setRemovedNotice(false)
     setPendingFocus(plan.focus)
   }, [phase, props.focusTarget, slots])
@@ -115,6 +118,9 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
   }, [activeExchangeId])
 
   const noticeForError = useCallback((errorCode: string): PanelNotice => {
+    if (errorCode === 'permission-insufficient') {
+      return { tone: 'danger', key: failureLabelKey('permission-insufficient') }
+    }
     const key = `retrospect.settings.error.${errorCode}`
     return { tone: 'danger', key: t(key) === key ? 'retrospect.settings.operationFailed' : key }
   }, [t])
@@ -127,6 +133,7 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
       setFormFields({})
       setTestResult(null)
       setNotice(null)
+      setFormNotice(null)
       setRemovedNotice(false)
     }
   }
@@ -155,12 +162,14 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
     setFormFields((previous) => ({ ...previous, [fieldId]: value }))
     setTestResult(null)
     setNotice(null)
+    setFormNotice(null)
   }
   const onTest = async (current: ExchangeSlotView): Promise<void> => {
     const missing = missingRequiredFieldIds(formFields, current)
-    if (missing.length > 0) { setNotice(missingNotice(missing, current)); return }
+    if (missing.length > 0) { setFormNotice(missingNotice(missing, current)); return }
     setBusy('test')
     setNotice(null)
+    setFormNotice(null)
     setTestResult(null)
     try {
       const result = await retrospectConnectionClient.testConnection({
@@ -168,40 +177,41 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
         fields: formFields
       })
       if (!result.ok) {
-        setNotice(result.errorCode === 'missing-field' && result.missingFields !== undefined
+        setFormNotice(result.errorCode === 'missing-field' && result.missingFields !== undefined
           ? missingNotice(result.missingFields, current)
           : noticeForError(result.errorCode))
         return
       }
       setTestResult(result.value)
     } catch {
-      setNotice({ tone: 'danger', key: 'retrospect.settings.operationFailed' })
+      setFormNotice({ tone: 'danger', key: 'retrospect.settings.operationFailed' })
     } finally {
       setBusy(null)
     }
   }
   const onSave = async (current: ExchangeSlotView): Promise<void> => {
     const missing = missingRequiredFieldIds(formFields, current)
-    if (missing.length > 0) { setNotice(missingNotice(missing, current)); return }
+    if (missing.length > 0) { setFormNotice(missingNotice(missing, current)); return }
     if (testResult === null || !testResult.canSave) return
     setBusy('save')
     try {
       let connectionId = current.connectionId
       if (connectionId === null) {
         const saved = await retrospectConnectionClient.saveConnection({ exchangeId: current.exchangeId })
-        if (!saved.ok) { setNotice(noticeForError(saved.errorCode)); return }
+        if (!saved.ok) { setFormNotice(noticeForError(saved.errorCode)); return }
         connectionId = saved.value.slots.find((item) => item.exchangeId === current.exchangeId)?.connectionId ?? null
-        if (connectionId === null) { setNotice({ tone: 'danger', key: 'retrospect.settings.saveFailed' }); return }
+        if (connectionId === null) { setFormNotice({ tone: 'danger', key: 'retrospect.settings.saveFailed' }); return }
       }
       const result = await retrospectConnectionClient.setCredentials({ connectionId, fields: formFields })
-      if (!result.ok) { setNotice({ tone: 'danger', key: 'retrospect.settings.saveFailed' }); return }
+      if (!result.ok) { setFormNotice({ tone: 'danger', key: 'retrospect.settings.saveFailed' }); return }
       setState(result.value)
       setEditing(false)
       setFormFields({})
       setTestResult(null)
       setNotice(null)
+      setFormNotice(null)
     } catch {
-      setNotice({ tone: 'danger', key: 'retrospect.settings.saveFailed' })
+      setFormNotice({ tone: 'danger', key: 'retrospect.settings.saveFailed' })
     } finally {
       setBusy(null)
     }
@@ -210,13 +220,14 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
     if (current.connectionId === null) return
     setBusy('test')
     setNotice(null)
+    setFormNotice(null)
     try {
       const result = await retrospectConnectionClient.testConnection({ connectionId: current.connectionId })
-      if (!result.ok) { setNotice(noticeForError(result.errorCode)); return }
+      if (!result.ok) { setFormNotice(noticeForError(result.errorCode)); return }
       setTestResult(result.value)
       await load(false)
     } catch {
-      setNotice({ tone: 'danger', key: 'retrospect.settings.operationFailed' })
+      setFormNotice({ tone: 'danger', key: 'retrospect.settings.operationFailed' })
     } finally {
       setBusy(null)
     }
@@ -228,7 +239,11 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
     setBusy(busyKey)
     try {
       const result = await action()
-      if (!result.ok) { setNotice(noticeForError(result.errorCode)); return }
+      if (!result.ok) {
+        setNotice(noticeForError(result.errorCode))
+        await load(false)
+        return
+      }
       setState(result.value)
     } catch {
       setNotice({ tone: 'danger', key: 'retrospect.settings.operationFailed' })
@@ -255,6 +270,7 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
           setTestResult(null)
           setRemovedNotice(true)
           setNotice(null)
+          setFormNotice(null)
         } catch {
           setNotice({ tone: 'danger', key: 'retrospect.settings.operationFailed' })
         } finally {
@@ -286,7 +302,6 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
 
   return <div className="retrospect-settings" ref={containerRef}>
     <h2 className="retrospect-settings__title" ref={titleRef} tabIndex={-1}>{t('retrospect.settings.title')}</h2>
-    <p className="retrospect-settings__disclosure">{t('retrospect.settings.disclosure')}</p>
 
     {notice !== null
       ? <InlineNotice resolveText={t} tone={notice.tone} wrap>{t(notice.key, notice.params)}</InlineNotice>
@@ -310,9 +325,11 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
           const selected = item.exchangeId === slot.exchangeId
           const summary = !item.hasCredentials
             ? t('retrospect.settings.configure')
-            : item.lastSuccessAt !== null
-              ? t('retrospect.settings.connMetaSynced', { time: formatTime(item.lastSuccessAt, 'minute') })
-              : t('retrospect.settings.neverSynced')
+            : item.status === 'failed' && item.failureCode !== null
+              ? t(failureLabelKey(item.failureCode))
+              : item.lastSuccessAt !== null
+                ? t('retrospect.settings.connMetaSynced', { time: formatTime(item.lastSuccessAt, 'minute') })
+                : t('retrospect.settings.neverSynced')
           return <button
             aria-pressed={selected}
             className={`retrospect-settings__card${selected ? ' retrospect-settings__card--selected' : ''}`}
@@ -321,6 +338,7 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
             onClick={(event) => resetForSlot(item.exchangeId, event)}
             type="button">
             <span className="retrospect-settings__card-top">
+              <span className="retrospect-settings__card-check" aria-hidden="true">{selected ? <Check size={14} /> : null}</span>
               <span className="retrospect-settings__card-name">{localize(item.displayName)}</span>
               <StatusPill
                 labelKey={`retrospect.settings.status.${item.status}`}
@@ -328,7 +346,6 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
                 tone={statusTone(item.status)} />
             </span>
             <span className="retrospect-settings__card-meta">{summary}</span>
-            {selected ? <span className="retrospect-settings__card-check" aria-hidden="true"><Check size={14} /></span> : null}
           </button>
         })}
       </div>
@@ -386,21 +403,17 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
         firstFieldRef={firstFieldRef}
         formFields={formFields}
         key={`${slot.exchangeId}:${credentialMode}`}
+        notice={formNotice}
         onCancelEdit={() => {
           setEditing(false)
           setFormFields({})
           setTestResult(null)
           setNotice(null)
+          setFormNotice(null)
         }}
         onFieldChange={onFieldChange}
-        onNotice={setNotice}
+        onNotice={setFormNotice}
         onSave={() => { void onSave(slot) }}
-        onStartEdit={() => {
-          setEditing(true)
-          setFormFields({})
-          setTestResult(null)
-          setNotice(null)
-        }}
         onTest={() => { void (slot.hasCredentials && !editing ? onSavedTest(slot) : onTest(slot)) }}
         slot={slot}
         testResult={testResult} />
@@ -436,7 +449,16 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
           slot={slot} />
         : null}
       {slot.hasCredentials
-        ? <CredentialActionsSection busy={busy} onClear={() => onClear(slot)} />
+        ? <CredentialActionsSection
+          busy={busy}
+          onClear={() => onClear(slot)}
+          onStartEdit={() => {
+            setEditing(true)
+            setFormFields({})
+            setTestResult(null)
+            setNotice(null)
+            setFormNotice(null)
+          }} />
         : null}
     </div>
   </div>

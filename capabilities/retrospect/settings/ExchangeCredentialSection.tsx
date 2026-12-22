@@ -16,6 +16,7 @@ import {
   testNoticeOf,
   type PanelNotice
 } from './exchangeConnectionPanelModel'
+import { PermissionRows } from './ExchangeStatusSections'
 
 export type ExchangeCredentialSectionProps = Readonly<{
   slot: ExchangeSlotView
@@ -24,10 +25,10 @@ export type ExchangeCredentialSectionProps = Readonly<{
   testResult: ConnectionTestView | null
   formFields: Readonly<Record<string, string>>
   firstFieldRef: RefObject<HTMLInputElement | null>
+  notice: PanelNotice | null
   onFieldChange: (fieldId: string, value: string) => void
   onTest: () => void
   onSave: () => void
-  onStartEdit: () => void
   onCancelEdit: () => void
   onNotice: (notice: PanelNotice | null) => void
 }>
@@ -42,6 +43,9 @@ export function ExchangeCredentialSection(props: ExchangeCredentialSectionProps)
   const firstRequiredFieldId = slot.credentialFields.find((field) => field.required)?.id
   const testNotice = props.testResult === null ? null : testNoticeOf(props.testResult)
   const testMissing = props.testResult === null ? [] : missingPermissionTitles(props.testResult.permissions, language)
+  const headingKey = showForm
+    ? (props.editing ? 'retrospect.settings.replaceCreds' : 'retrospect.settings.connect')
+    : 'retrospect.settings.creds'
 
   const revealField = async (fieldId: string): Promise<string | null> => {
     if (slot.connectionId === null) return null
@@ -77,7 +81,7 @@ export function ExchangeCredentialSection(props: ExchangeCredentialSectionProps)
 
   return <section className="retrospect-settings__section" aria-label={t('retrospect.settings.creds')}>
     <div className="retrospect-settings__section-head">
-      <h3>{t('retrospect.settings.creds')}</h3>
+      <h3>{t(headingKey)}</h3>
       <Popover
         lines={[
           { labelKey: 'retrospect.settings.infoCredsTitle' },
@@ -94,6 +98,10 @@ export function ExchangeCredentialSection(props: ExchangeCredentialSectionProps)
     </div>
     {showForm
       ? <div className="retrospect-settings__form">
+        {props.notice === null
+          ? null
+          : <InlineNotice resolveText={t} tone={props.notice.tone} wrap>{t(props.notice.key, props.notice.params)}</InlineNotice>}
+        <InlineNotice resolveText={t} tone="info" wrap>{t('retrospect.settings.disclosure')}</InlineNotice>
         {slot.credentialFields.map((field) => {
           const label = localize(field.label)
           const visible = visibleFieldId === field.id
@@ -127,11 +135,12 @@ export function ExchangeCredentialSection(props: ExchangeCredentialSectionProps)
           </div>
         })}
         <div className="retrospect-settings__actions">
-          <Button disabled={props.busy !== null} onClick={props.onTest} type="default">
+          <Button disabled={props.busy !== null} loading={props.busy === 'test'} onClick={props.onTest} type="default">
             {props.busy === 'test' ? t('retrospect.settings.testing') : t('retrospect.settings.test')}
           </Button>
           <Button
             disabled={props.busy !== null || props.testResult === null || !props.testResult.canSave}
+            loading={props.busy === 'save'}
             onClick={props.onSave}
             type="primary">
             {props.busy === 'save' ? t('retrospect.settings.saving') : t('retrospect.settings.save')}
@@ -147,8 +156,12 @@ export function ExchangeCredentialSection(props: ExchangeCredentialSectionProps)
             {t(testNotice.key, { missing: testMissing.join(t('retrospect.settings.listSeparator')) })}
           </InlineNotice>
           : null}
+        {props.testResult === null ? null : <PermissionRows permissions={props.testResult.permissions} />}
       </div>
       : <div className="retrospect-settings__saved">
+        {props.notice === null
+          ? null
+          : <InlineNotice resolveText={t} tone={props.notice.tone} wrap>{t(props.notice.key, props.notice.params)}</InlineNotice>}
         {slot.credentialFields.map((field) => {
           const label = localize(field.label)
           const isRevealed = revealed?.fieldId === field.id
@@ -179,11 +192,8 @@ export function ExchangeCredentialSection(props: ExchangeCredentialSectionProps)
           </div>
         })}
         <div className="retrospect-settings__actions">
-          <Button disabled={props.busy !== null} onClick={props.onTest} type="default">
+          <Button disabled={props.busy !== null} loading={props.busy === 'test'} onClick={props.onTest} type="default">
             {props.busy === 'test' ? t('retrospect.settings.testing') : t('retrospect.settings.test')}
-          </Button>
-          <Button disabled={props.busy !== null} onClick={props.onStartEdit} type="default">
-            {t('retrospect.settings.changeCreds')}
           </Button>
         </div>
         {testNotice !== null && props.testResult !== null

@@ -8,7 +8,7 @@ import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import type { ExchangeSlotView } from '../contracts/connectionState'
 import type { ConnectionFailureCode, SyncPolicy } from '../contracts/states'
 import { useRetrospectText } from '../i18n'
-import { failureErrorKey } from './exchangeConnectionPanelModel'
+import { failureLabelKey } from './exchangeConnectionPanelModel'
 
 const STRATEGY_VALUES: readonly SyncPolicy[] = ['manual', 'balanced', 'realtime']
 
@@ -56,22 +56,19 @@ export function ConnectionSyncSection(props: Readonly<{
         disabled={props.busy !== null || !slot.enabled}
         onChange={props.onTradeSyncChange} />
     </div>
+    {!slot.enabled ? <p className="retrospect-settings__hint">{t('retrospect.settings.enableConnectionFirst')}</p> : null}
     <p className="retrospect-settings__hint">{t('retrospect.settings.tradeSyncDesc')}</p>
     <p className="retrospect-settings__meta">
-      {slot.tradeSyncEnabled
-        ? slot.lastSuccessAt === null
-          ? t('retrospect.settings.neverSynced')
-          : t('retrospect.settings.tradeSyncOn', { time: formatTime(slot.lastSuccessAt, 'minute') })
-        : t('retrospect.settings.tradeSyncOff')}
+      {slot.tradeSyncEnabled ? t('retrospect.settings.neverSynced') : t('retrospect.settings.tradeSyncOff')}
     </p>
     {slot.lastError === null
       ? null
       : <p className="retrospect-settings__meta">
         {t('retrospect.settings.tradeSyncError', {
-          error: t(failureErrorKey(slot.lastError.code as ConnectionFailureCode))
+          error: t(failureLabelKey(slot.lastError.code as ConnectionFailureCode))
         })}
       </p>}
-    {slot.effectivePolicy === 'realtime'
+    {slot.effectivePolicy === 'realtime' && slot.enabled
       ? props.isStream
         ? <div className="retrospect-settings__stream-row">
           <span>{t('retrospect.settings.streamLive')}</span>
@@ -82,15 +79,26 @@ export function ConnectionSyncSection(props: Readonly<{
         </div>
       : null}
     <div className="retrospect-settings__actions">
-      <Button disabled={props.busy !== null || !slot.enabled} onClick={props.onRefresh} type="default">
+      <Button
+        disabled={props.busy !== null || !slot.enabled}
+        loading={props.busy === 'refresh'}
+        onClick={props.onRefresh}
+        type="default">
         {props.busy === 'refresh' ? t('retrospect.settings.refreshBusy') : t('retrospect.settings.refresh')}
       </Button>
-      <Button disabled={props.busy !== null || !slot.enabled || !slot.tradeSyncEnabled} onClick={props.onResync} type="default">
+      <Button
+        disabled={props.busy !== null || !slot.enabled || !slot.tradeSyncEnabled}
+        loading={props.busy === 'resync'}
+        onClick={props.onResync}
+        type="default">
         {props.busy === 'resync' ? t('retrospect.settings.resyncBusy') : t('retrospect.settings.resync')}
       </Button>
     </div>
     {!slot.enabled
-      ? <p className="retrospect-settings__hint">{t('retrospect.settings.refreshReason')}</p>
+      ? <>
+        <p className="retrospect-settings__hint">{t('retrospect.settings.refreshReason')}</p>
+        <p className="retrospect-settings__hint">{t('retrospect.settings.resyncReasonDisabled')}</p>
+      </>
       : slot.tradeSyncEnabled
         ? null
         : <p className="retrospect-settings__hint">{t('retrospect.settings.resyncReasonOff')}</p>}
@@ -110,12 +118,16 @@ export function ConnectionSyncSection(props: Readonly<{
 export function CredentialActionsSection(props: Readonly<{
   busy: string | null
   onClear: () => void
+  onStartEdit: () => void
 }>): ReactElement {
   const { t } = useRetrospectText()
   return <section className="retrospect-settings__section" aria-label={t('retrospect.settings.credOps')}>
     <h3>{t('retrospect.settings.credOps')}</h3>
     <div className="retrospect-settings__actions">
-      <Button danger disabled={props.busy !== null} onClick={props.onClear} type="default">
+      <Button disabled={props.busy !== null} onClick={props.onStartEdit} type="default">
+        {t('retrospect.settings.changeCreds')}
+      </Button>
+      <Button danger disabled={props.busy !== null} loading={props.busy === 'clear'} onClick={props.onClear} type="default">
         {t('retrospect.settings.clearCreds')}
       </Button>
     </div>

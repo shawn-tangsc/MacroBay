@@ -3,12 +3,13 @@
  *
  * 这里只有数据：不 import 任何实现、不读环境、不做判断。`index.ts` 转出它，产品与平台只当数据读。
  *
- * 现阶段（B0：契约、目录与骨架）：
+ * 现阶段（B1：配置面、凭据与两所适配器）：
  * - 能力定位已改为「持仓 + 复盘」：只读接入读者自己的交易所账户（币安、OKX），不交易；
  * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**；显示元数据（标题 / 岗位名 / 颜色 / 排序）
  *   随本包角色行维护；
- * - 声明不跑在实现前面：`cards` / `surfaces` / `jobs` / `entrypoints` / `internalTools` / `texts` /
- *   `settings` / `sources` 随对应批次落地时再声明；B0 不提前长出空入口；
+ * - 已声明 `settings` / `texts` / `runtime` / `ipc`（B1 配置面与只读端点）；
+ * - 声明不跑在实现前面：`cards` / `surfaces` / `jobs` / `entrypoints` / `internalTools` / `sources`
+ *   随对应批次落地时再声明；
  * - 仍未启用（`enabled: false`），启用与读口/工具落地同步。
  */
 import {

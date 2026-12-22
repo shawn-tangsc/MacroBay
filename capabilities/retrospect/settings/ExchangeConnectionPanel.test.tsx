@@ -190,10 +190,16 @@ describe('ExchangeConnectionPanel（B1 配置面）', () => {
     expect(host.textContent).toContain('当前默认：均衡')
     expect(host.textContent).not.toContain('持仓复盘')
     expect(host.textContent).not.toContain('Position review')
+    expect(host.querySelector('.retrospect-settings > .retrospect-settings__disclosure')).toBeNull()
+    const credsSection = host.querySelector('section[aria-label="只读凭据"]')
+    expect(credsSection?.textContent).toContain('午马只读你的账户，不会下单、撤单或转账。')
+    expect(credsSection?.querySelector('h3')?.textContent).toBe('连接交易所账户')
     const cards = [...host.querySelectorAll<HTMLButtonElement>('[data-connection-card]')]
     expect(cards.map((card) => card.getAttribute('data-connection-card'))).toEqual(['binance', 'okx'])
     expect(cards[0]?.getAttribute('aria-pressed')).toBe('true')
     expect(cards[1]?.getAttribute('aria-pressed')).toBe('false')
+    const cardTop = cards[0]?.querySelector('.retrospect-settings__card-top')
+    expect(cardTop?.firstElementChild?.classList.contains('retrospect-settings__card-check')).toBe(true)
     const waitlist = [...host.querySelectorAll<HTMLElement>('.retrospect-settings__waitlist-row')]
     expect(waitlist).toHaveLength(6)
     expect(waitlist.map((row) => row.firstElementChild?.textContent)).toEqual(['Bybit', 'Bitget', 'Gate', 'HTX', 'Coinbase', 'Kraken'])
@@ -243,6 +249,14 @@ describe('ExchangeConnectionPanel（B1 配置面）', () => {
     await waitFor(() => document.activeElement === third.host.querySelector('.retrospect-settings__title'))
     expect(third.host.querySelector<HTMLButtonElement>('[data-connection-card="okx"]')?.getAttribute('aria-pressed')).toBe('true')
     expect(document.activeElement).toBe(third.host.querySelector('.retrospect-settings__title'))
+
+    await act(async () => { await service.clearCredentials({ connectionId: 'okx-primary' }) })
+    await act(async () => roots.pop()!.unmount())
+    third.host.remove()
+    const fourth = await mountPanel(service, { focusTarget: 'okx-primary' })
+    await waitFor(() => fourth.host.querySelector<HTMLButtonElement>('[data-connection-card="okx"]')?.getAttribute('aria-pressed') === 'true')
+    await waitFor(() => document.activeElement === fourth.host.querySelectorAll<HTMLInputElement>('input')[0])
+    expect(fourth.host.querySelectorAll<HTMLInputElement>('input')).toHaveLength(3)
   })
 
   it('表单：缺必填不能测试并指出字段；测试过可保存、改字段作废测试；保存后掩码、启用后可开启交易同步', async () => {
@@ -257,7 +271,7 @@ describe('ExchangeConnectionPanel（B1 配置面）', () => {
     await typeInto(inputs[1]!, OKX_FIELDS.apiSecret)
     await act(async () => buttonByText(host, '测试连接').click())
     await flush()
-    expect(host.textContent).toContain('必填字段未填：Passphrase。')
+    expect(host.querySelector('section[aria-label="只读凭据"]')?.textContent).toContain('必填字段未填：Passphrase。')
     expect(calls.filter((call) => call.method === 'retrospect.testConnection')).toHaveLength(0)
     expect(buttonByText(host, '保存凭证').disabled).toBe(true)
 
@@ -265,6 +279,7 @@ describe('ExchangeConnectionPanel（B1 配置面）', () => {
     await act(async () => buttonByText(host, '测试连接').click())
     await flush()
     expect(host.textContent).toContain('凭证校验通过，可以保存并启用。')
+    expect(host.querySelector('section[aria-label="只读凭据"]')?.querySelectorAll('.retrospect-settings__check-row')).toHaveLength(5)
     expect(buttonByText(host, '保存凭证').disabled).toBe(false)
 
     // 测试后改任一字段：作废测试，保存再次禁用
@@ -284,6 +299,23 @@ describe('ExchangeConnectionPanel（B1 配置面）', () => {
       expect(host.querySelector(`[data-credential-value="${field}"]`)?.textContent).toBe('••••••••')
     }
     for (const secret of Object.values(OKX_FIELDS)) expect(host.textContent).not.toContain(secret)
+    // 连接未启用：刷新与重同步各自给出对应禁用原因；不声称已同步数据
+    expect(host.textContent).toContain('连接未启用，无法刷新快照。')
+    expect(host.textContent).toContain('连接未启用，无法重同步交易。')
+    expect(host.textContent).toContain('先启用连接')
+    expect(host.textContent).not.toContain('已同步最近 30 天')
+    const ops = host.querySelector('section[aria-label="凭证操作"]')!
+    const replaceButton = [...ops.querySelectorAll<HTMLButtonElement>('button')]
+      .find((candidate) => candidate.textContent?.replace(/\s+/gu, '') === '更换凭证')
+    expect(replaceButton).toBeDefined()
+    await act(async () => replaceButton!.click())
+    await flush()
+    expect(host.querySelector('section[aria-label="只读凭据"] h3')?.textContent).toBe('更换凭证')
+    const cancelButton = [...host.querySelectorAll<HTMLButtonElement>('button')]
+      .find((candidate) => candidate.textContent?.replace(/\s+/gu, '') === '取消')
+    expect(cancelButton).toBeDefined()
+    await act(async () => cancelButton!.click())
+    await flush()
     // 启用开关：保存后可启用
     const enableSwitch = host.querySelector<HTMLElement>('.retrospect-settings__switch-row [role=switch]')!
     expect(enableSwitch.getAttribute('aria-disabled')).not.toBe('true')
@@ -296,6 +328,73 @@ describe('ExchangeConnectionPanel（B1 配置面）', () => {
     await waitFor(() => tradeSwitch.getAttribute('aria-checked') === 'true')
     expect(host.textContent).toContain('交易同步')
     expect(tradeSwitch.getAttribute('aria-checked')).toBe('true')
+    // B1 只存开关、没有同步过：如实显示还没有同步
+    expect(host.textContent).toContain('还没有同步')
+    expect(host.textContent).not.toContain('已同步最近 30 天')
+  })
+
+  it('同步段：未启用时不给实时档行、交易同步禁用给先启用连接；启用后 OKX 只显示轮询', async () => {
+    const service = makeService()
+    await service.saveConnection({ exchangeId: 'okx' })
+    await service.testConnection({ exchangeId: 'okx', fields: OKX_FIELDS })
+    await service.setCredentials({ connectionId: 'okx-primary', fields: OKX_FIELDS })
+    await service.setSyncPolicy({ connectionId: 'okx-primary', policy: 'realtime' })
+    const { host } = await mountPanel(service, { focusTarget: 'okx-primary' })
+    await waitFor(() => host.querySelector('[data-connection-card="okx"]')?.getAttribute('aria-pressed') === 'true')
+    expect(host.textContent).toContain('连接未启用，无法刷新快照。')
+    expect(host.textContent).toContain('连接未启用，无法重同步交易。')
+    expect(host.textContent).toContain('先启用连接')
+    expect(host.textContent).not.toContain('成交更新')
+    expect(host.textContent).not.toContain('实时成交流')
+    const tradeSwitch = host.querySelector<HTMLElement>('[data-retrospect-trade-sync] [role=switch]')!
+    expect((tradeSwitch as HTMLButtonElement).disabled).toBe(true)
+    const enableSwitch = host.querySelector<HTMLElement>('.retrospect-settings__switch-row [role=switch]')!
+    await act(async () => enableSwitch.click())
+    await waitFor(() => host.textContent?.includes('正常') ?? false)
+    await waitFor(() => host.textContent?.includes('成交更新') ?? false)
+    expect(host.textContent).toContain('轮询')
+    expect(host.textContent).not.toContain('实时成交流')
+  })
+
+  it('刷新遇到权限不足：页面不露 {missing} 占位符，最近错误用短因', async () => {
+    let fail = false
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url.includes('/api/v5/account/config')) return fakeResponse({ code: '0', data: [{ perm: 'read_only' }] })
+      if (fail && (url.includes('/account/balance') || url.includes('/account/positions'))) {
+        return fakeResponse({ code: '50109', msg: 'permission denied' }, 200)
+      }
+      return fakeResponse({ code: '0', data: [] })
+    }) as typeof fetch
+    const service = makeService({ fetch: fetchImpl })
+    await service.saveConnection({ exchangeId: 'okx' })
+    await service.testConnection({ exchangeId: 'okx', fields: OKX_FIELDS })
+    await service.setCredentials({ connectionId: 'okx-primary', fields: OKX_FIELDS })
+    await service.setConnectionEnabled({ connectionId: 'okx-primary', enabled: true })
+    fail = true
+    const { host } = await mountPanel(service, { focusTarget: 'okx-primary' })
+    await act(async () => buttonByText(host, '刷新快照').click())
+    await waitFor(() => host.textContent?.includes('最近错误：') ?? false)
+    expect(host.textContent).not.toContain('{missing}')
+    expect(host.textContent).toContain('最近错误：只读权限不足')
+  })
+
+  it('失败连接卡摘要给短因；已清凭证的 connectionId focusTarget 落表单首个必填凭据', async () => {
+    const badFetch = (async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url.includes('/api/v5/account/config')) return fakeResponse({ code: '50111', msg: 'Invalid OK-ACCESS-KEY' }, 401)
+      return fakeResponse({ code: '0', data: [] })
+    }) as typeof fetch
+    const service = makeService({ fetch: badFetch })
+    await service.saveConnection({ exchangeId: 'okx' })
+    await service.testConnection({ exchangeId: 'okx', fields: OKX_FIELDS })
+    await service.setCredentials({ connectionId: 'okx-primary', fields: OKX_FIELDS })
+    const { host } = await mountPanel(service)
+    await waitFor(() => host.querySelector('[data-connection-card="okx"]')?.textContent?.includes('凭证无效') ?? false)
+    const card = host.querySelector('[data-connection-card="okx"]')
+    expect(card?.textContent).toContain('失败')
+    expect(card?.textContent).toContain('凭证无效')
+    expect(card?.textContent).not.toContain('还没有同步')
   })
 
   it('带写权限 Key 持续警示但不拦；显隐一次一个字段、复制走单字段；清除凭证弹确认框并显示清除后提示', async () => {

@@ -37,12 +37,12 @@
 | `contracts/methods.ts`、`contracts/connectionState.ts` | 方法名唯一常量（读 + 配置命令；B2–B4 随批追加）与可序列化状态/测试结果/命令输入与 `ServiceResult`（只给 code，不给明文）。 |
 | `contracts/workLogActorDeclaration.ts` | 午马工作记录（殿）声明：`enabled: false`，不占时间轴、不写行；写点随 B2/B4 补齐。 |
 | `domain/money.ts`、`freshness.ts`、`syncPolicy.ts`、`instrument.ts`、`exchangeCatalog.ts` | 纯领域函数：十进制字符串精确运算、新鲜度单一计算、有效同步策略唯一解析、合约张数折算（面值缺失返回 null）、目录读取/写闸门/自检/只读端点守卫/目录视图。 |
-| `sources/exchanges/catalog.ts`、`binance.ts`、`okx.ts` | **交易所目录与两所只读定义**：已接入 `binance`、`okx` 完整定义（币安 2 字段 / OKX 3 字段含 Passphrase、只读端点、5 项探针、标的解析、权限写警示字段、错误映射、同步方式与端点）；待接入 6 家只有展示元数据。两所名称只出现在这里，通用代码不写死交易所名。 |
+| `sources/exchanges/catalog.ts`、`binance.ts`、`okx.ts` | **交易所目录与两所只读定义**：已接入 `binance`、`okx` 完整定义（币安 2 字段 / OKX 3 字段含 Passphrase、只读端点、5 项探针、标的解析、权限写警示字段、错误映射、同步方式与端点）；待接入 6 家只有展示元数据。两所身份/端点只在 `sources/exchanges/` 数据注册表，读者可见显示名与只读 Key 指引在 `i18n/tables.ts`；通用代码不写死交易所名。 |
 | `application/exchangeProbe.ts` | 只读端点调用与连接探针：经注入 fetch 调读类端点，错误码/HTTP 状态映射闭集失败原因；凭证探测成功后鉴权拒绝归类为缺权限；5 项逐项出状态与时刻。 |
 | `application/connectionStore.ts`、`healthStore.ts`、`credentialStore.ts` | `connections.json`（两条连接、全局默认+单连接覆盖、原子写、损坏留 `.corrupt-*` fail-closed）、`health.json`（最近校验/错误/时刻，无密钥）、平台 secrets 凭据存储（`platform/retrospect/exchange-credentials` 命名空间、`exchange-<connectionId>-<fieldId>` 引用、掩码与单字段 reveal）。 |
-| `application/connectionService.ts`、`entry/configureRetrospectRuntime.ts` | **连接服务（唯一写入者）**与运行时装配：状态/目录读取、保存连接、写/显/测凭据、启停、策略、交易同步、刷新快照/重同步（B1 只做只读触发与时刻记录）、清凭证（只删该连接、停用、另一条不受影响）；写命令先过 `resolveWriteTarget`；凭据变更作废旧测试；按 manifest `ipc` 注册方法，不写产品 id。 |
+| `application/connectionService.ts`、`entry/configureRetrospectRuntime.ts` | **连接服务（唯一写入者）**与运行时装配：状态/目录读取、保存连接、写/显/测凭据、启停、策略、交易同步、刷新快照/重同步（B1 只发起只读请求并记录本次请求时刻，不落持仓/交易账本、不声称已更新）、清凭证（只删该连接、停用、另一条不受影响）；写命令先过 `resolveWriteTarget`；凭据变更作废旧测试；按 manifest `ipc` 注册方法，不写产品 id。运行时数据根为 `ports.dataDir/retrospect`（能力自有子目录）。 |
 | `settings/ExchangeConnectionPanel.tsx`、`exchangeConnectionPanelModel.ts`、`.css` | **配置面**（经 `ui/index.ts` 转出）：两卡（`aria-pressed` + 勾）、待接入 6 行只读、全局默认策略、单连接表单与掩码/显隐/复制、必填校验与测试/保存/启用规则、失败原因、带写权限警示、5 项检查、同步策略/交易同步/实时档轮询说明、刷新/重同步（禁用原因）、清除确认与一次性提示；`focusTarget` 由配置面解释（`connectionId`/`exchangeId`/`<connectionId>:trade-sync`）。 |
-| `i18n/tables.ts`、`index.ts` | 两语可见文案表（键集相等由 `i18n/index.test.ts` 钉住）；时刻由平台 `useShellTimeFormat` 按读者设置时区格式化。 |
+| `i18n/tables.ts`、`index.ts` | 两语可见文案表（键集相等由 `i18n/index.test.ts` 钉住）；时刻由平台 `useShellTimeFormat` 按读者设置时区格式化。B1 只读触发的成功态只说请求/检查（`上次快照请求` / `上次重同步请求`），不声称已落库或已更新；交易同步只存开关，开启后如实显示「还没有同步」。 |
 | `ui/read/connectionClient.ts`、`ui/index.ts`、`ui/agentAvatar.ts`、`ui/assets/horse.png` | 渲染层入口：读 client（`invokeRegisteredMethod('retrospect.*')`，不写产品 id）、配置面转出、午马头像资源。 |
 | 测试文件 | `capability.manifest.test.ts`（身份/声明纪律/旧定位 0 残留）、`entry.test.ts`、`contracts/states.test.ts`、`domain/*.test.ts`、`sources/exchanges/exchanges.test.ts`（两所探针/错误映射/只读守卫反向红/标的折实）、`application/connectionService.test.ts`（内存 vault/假 fetch/临时根：密钥 0 明文、缺字段、两所独立、清凭证、损坏文件）、`entry/configureRetrospectRuntime.test.ts`、`settings/ExchangeConnectionPanel.test.tsx`（happy-dom + 真服务桩桥：焦点/表单/掩码/复制/确认框/英文时区）、`i18n/index.test.ts`。 |
 | `README.md` | 本说明。 |
@@ -71,6 +71,12 @@
 角色行由本包 `agents/roles.ts` 唯一声明，产品从生成注册表读取，不另存副本。
 平台测试 `platform/capability-registry/agentToolsGolden.test.ts` 里午马的期望工具行随角色行同笔更新
 （当前为空，读口工具在 B2–B4 逐个加入）。
+
+## 已知限制（B1）
+
+- 凭据字段在平台 vault 中逐字段写入/删除：若中途失败，服务返回 `secret-vault-unavailable`，但此前已写入/删除的字段可能保留（失败即报、不落明文兜底；补偿清理可在 B2/B3 按需补）。
+- vault 读取失败不吞成「未填」：`getState` 进入错误态（配置面 `StateView` 可重试），不把「拿不到」显示成「未配置」。
+- 刷新快照/重同步在 B1 仅做只读请求并记时刻（`health.json` 的 `lastSnapshotAt` / `lastResyncAt`），不落持仓快照与交易账本；B2/B3 接持久化、聚合与真实同步状态。
 
 ## 设计文档（只读参考，不在本包内）
 

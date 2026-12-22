@@ -56,7 +56,10 @@ export function planFocusTarget(
   }
   const byConnectionId = slots.find((item) => item.connectionId === focusTarget)
   if (byConnectionId !== undefined) {
-    return Object.freeze({ exchangeId: byConnectionId.exchangeId, focus: 'heading' as const })
+    return Object.freeze({
+      exchangeId: byConnectionId.exchangeId,
+      focus: byConnectionId.hasCredentials ? 'heading' as const : 'form' as const
+    })
   }
   const byExchangeId = slots.find((item) => item.exchangeId === focusTarget)
   if (byExchangeId === undefined) return null
@@ -95,6 +98,11 @@ export function credentialPlaceholderKey(fieldId: string): string {
 
 export function failureErrorKey(code: ConnectionFailureCode): string {
   return `retrospect.settings.error.${code}`
+}
+
+/** 不带占位符的短因（命令失败提示与「最近错误」用；避免漏传 {missing} 时露出占位符）。 */
+export function failureLabelKey(code: ConnectionFailureCode): string {
+  return `retrospect.settings.failure.${code}`
 }
 
 export function testNoticeOf(test: ConnectionTestView): Readonly<{ tone: 'info' | 'caution' | 'danger'; key: string }> {

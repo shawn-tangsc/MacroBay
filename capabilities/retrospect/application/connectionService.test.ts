@@ -358,25 +358,42 @@ describe('retrospect 连接服务（B1）', () => {
 
   it('vault 不可用是具名错误、不落明文兜底；损坏的 connections.json 留 .corrupt 副本并失败', async () => {
     const dir = tmpDir()
-    const unavailableVault = createMemoryVault({ unavailable: true })
-    const service = createRetrospectService({ dataDir: dir, secretVault: unavailableVault, fetch: okxFetch().fetchImpl })
+    const vaultOptions: { unavailable?: boolean } = {}
+    const vault = createMemoryVault(vaultOptions)
+    const service = createRetrospectService({ dataDir: dir, secretVault: vault, fetch: okxFetch().fetchImpl })
     await service.saveConnection({ exchangeId: 'okx' })
+    vaultOptions.unavailable = true
     expect(await service.setCredentials({ connectionId: 'okx-primary', fields: OKX_FIELDS }))
       .toEqual({ ok: false, errorCode: 'secret-vault-unavailable' })
     expect(await service.testConnection({ exchangeId: 'okx', fields: OKX_FIELDS }))
       .toEqual({ ok: false, errorCode: 'secret-vault-unavailable' })
     expect(await service.clearCredentials({ connectionId: 'okx-primary' }))
       .toEqual({ ok: false, errorCode: 'secret-vault-unavailable' })
+    await expect(service.getState()).rejects.toThrow()
+    vaultOptions.unavailable = false
 
     const noVault = createRetrospectService({ dataDir: dir, fetch: okxFetch().fetchImpl })
-    await noVault.saveConnection({ exchangeId: 'binance' })
-    expect(await noVault.setCredentials({ connectionId: 'binance-primary', fields: BINANCE_FIELDS }))
+    expect(await noVault.testConnection({ exchangeId: 'binance', fields: BINANCE_FIELDS }))
       .toEqual({ ok: false, errorCode: 'secret-vault-unavailable' })
 
     writeFileSync(join(dir, 'connections.json'), '{bad json', 'utf8')
     await expect(service.getState()).rejects.toThrow()
     expect(existsSync(join(dir, 'connections.json'))).toBe(true)
     expect(readdirSync(dir).some((name) => name.includes('.corrupt-'))).toBe(true)
+  })
+
+  it('已保存凭据但 vault 读取失败：getState 进错误态，不把连接画成「未配置」', async () => {
+    const dir = tmpDir()
+    const vaultOptions: { unavailable?: boolean } = {}
+    const vault = createMemoryVault(vaultOptions)
+    const service = createRetrospectService({ dataDir: dir, secretVault: vault, fetch: okxFetch().fetchImpl })
+    await service.saveConnection({ exchangeId: 'okx' })
+    await service.testConnection({ exchangeId: 'okx', fields: OKX_FIELDS })
+    await service.setCredentials({ connectionId: 'okx-primary', fields: OKX_FIELDS })
+    const before = await service.getState()
+    expect(before.slots.find((slot) => slot.exchangeId === 'okx')?.hasCredentials).toBe(true)
+    vaultOptions.unavailable = true
+    await expect(service.getState()).rejects.toThrow()
   })
 
   it('binance 连接独立：一条测试失败/清除不影响另一条', async () => {

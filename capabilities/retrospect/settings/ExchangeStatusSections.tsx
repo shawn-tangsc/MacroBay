@@ -6,7 +6,7 @@ import { InlineNotice } from '@platform/ui/components/inline-notice'
 import { StatusPill } from '@platform/ui/components/status-pill'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 
-import type { ExchangeSlotView } from '../contracts/connectionState'
+import type { ExchangeSlotView, PermissionCheckView } from '../contracts/connectionState'
 import { useRetrospectText } from '../i18n'
 import { failureErrorKey, missingPermissionTitles, permissionTone, statusTone } from './exchangeConnectionPanelModel'
 
@@ -67,23 +67,28 @@ export function ConnectionStatusSection(props: Readonly<{
 }
 
 export function PermissionChecksSection(props: Readonly<{ slot: ExchangeSlotView }>): ReactElement {
-  const { t, localize } = useRetrospectText()
-  const formatTime = useShellTimeFormat()
+  const { t } = useRetrospectText()
   return <section className="retrospect-settings__section" aria-label={t('retrospect.settings.readChecks')}>
     <h3>{t('retrospect.settings.readChecks')}</h3>
-    <ul className="retrospect-settings__check-rows">
-      {props.slot.permissions.map((item) => <li className="retrospect-settings__check-row" key={item.id}>
-        <span>{localize(item.title)}</span>
-        <StatusPill
-          labelKey={`retrospect.settings.check.${item.status}`}
-          resolveText={t}
-          tone={permissionTone(item.status)} />
-        {item.checkedAt === null
-          ? null
-          : <span className="retrospect-settings__meta">
-            {t('retrospect.settings.checksAt', { time: formatTime(item.checkedAt, 'minute') })}
-          </span>}
-      </li>)}
-    </ul>
+    <PermissionRows permissions={props.slot.permissions} />
   </section>
+}
+
+export function PermissionRows(props: Readonly<{ permissions: readonly PermissionCheckView[] }>): ReactElement {
+  const { t, localize } = useRetrospectText()
+  const formatTime = useShellTimeFormat()
+  return <ul className="retrospect-settings__check-rows">
+    {props.permissions.map((item) => <li className="retrospect-settings__check-row" key={item.id}>
+      <span>{localize(item.title)}</span>
+      <StatusPill
+        labelKey={`retrospect.settings.check.${item.status}`}
+        resolveText={t}
+        tone={permissionTone(item.status)} />
+      {item.checkedAt === null
+        ? null
+        : <span className="retrospect-settings__meta">
+          {t('retrospect.settings.checksAt', { time: formatTime(item.checkedAt, 'minute') })}
+        </span>}
+    </li>)}
+  </ul>
 }
