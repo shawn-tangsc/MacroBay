@@ -41,8 +41,19 @@ function capabilitySkillRoots(root: string): string[] {
     .sort()
 }
 
+/** electron-builder.yml 里声明的产品技能来源（`from: products/<id>/skills`）。 */
+function productSkillsEntries(): string[] {
+  return [...YML.matchAll(/^\s{2}- from: (products\/[^/\s]+\/skills)\s*$/gmu)].map((match) => match[1])
+}
+
 describe('产品技能进包', () => {
   it('copies the whole skills directory to the directory the runtime reads', () => {
+    // 打包条目必须与生成物列出的产品技能根完全对账：来源目录没了还留一条，
+    // electron-builder 只会警告并跳过，包里就是「以为有、其实没有」。G20 后生成物为空。
+    expect(
+      productSkillsEntries().sort(),
+      `electron-builder.yml 里的 products/*/skills 条目与生成物 PRODUCT_SKILLS_DEV_DIRS 不一致（当前产品技能根：${PRODUCT_SKILLS_DEV_DIRS.join(', ') || '无'}）`
+    ).toEqual([...PRODUCT_SKILLS_DEV_DIRS].sort())
     if (PRODUCT_SKILLS_DEV_DIR === '') {
       // G20 后产品技能目录已清零，技能都归能力包；产品目录不再需要打包。
       const sharedEntry = new RegExp(`- from: ${SHARED_SKILLS_DEV_DIR}\\n\\s+to: ${SHARED_SKILLS_RESOURCE_DIR}`, 'u')

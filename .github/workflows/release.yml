@@ -134,6 +134,20 @@ jobs:
           "$app/Contents/Resources/dsh/node/bin/node" -v
           du -sh "$app/Contents/Resources/dsh/dsh" "$app/Contents/Resources/dsh/node"
 
+      # 技能与头像刚搬过位置：真产出的包里点名断言，别只信 yml 配对了（0.5.0 的 ds-bot 就是配对了却少东西）。
+      - name: Assert the packaged app carries skills and avatars
+        run: |
+          set -euo pipefail
+          app=$(ls -d release/mac*/MacroBay.app | head -1)
+          resources="$app/Contents/Resources"
+          test -f "$resources/skills/platform/find-skills/SKILL.md"
+          test -f "$resources/skills/shared/capability-map/SKILL.md"
+          test -f "$resources/assets/avatars/chief-avatar.jpg"
+          for dir in capabilities/*/skills; do
+            id=$(basename "$(dirname "$dir")")
+            test -d "$resources/skills/capabilities/$id"
+          done
+
       - name: Verify the disk image
         run: hdiutil verify release/*.dmg
 
@@ -260,6 +274,20 @@ jobs:
           "$app/Contents/Resources/dsh/node/bin/node" -v
           du -sh "$app/Contents/Resources/dsh/dsh" "$app/Contents/Resources/dsh/node"
 
+      # 技能与头像刚搬过位置：真产出的包里点名断言，别只信 yml 配对了（0.5.0 的 ds-bot 就是配对了却少东西）。
+      - name: Assert the packaged app carries skills and avatars
+        run: |
+          set -euo pipefail
+          app=$(ls -d release/mac*/MacroBay.app | head -1)
+          resources="$app/Contents/Resources"
+          test -f "$resources/skills/platform/find-skills/SKILL.md"
+          test -f "$resources/skills/shared/capability-map/SKILL.md"
+          test -f "$resources/assets/avatars/chief-avatar.jpg"
+          for dir in capabilities/*/skills; do
+            id=$(basename "$(dirname "$dir")")
+            test -d "$resources/skills/capabilities/$id"
+          done
+
       - name: Verify the disk image
         run: hdiutil verify release/MacroBay-x64.dmg
 
@@ -368,6 +396,19 @@ jobs:
           if (-not (Test-Path "$resources/dsh/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js")) { throw 'packaged app is missing dsh/dsh' }
           if (-not (Test-Path "$resources/dsh/node/bin/node.exe")) { throw 'packaged app is missing dsh/node/bin/node.exe' }
           & "$resources/dsh/node/bin/node.exe" -v
+
+      - name: Assert the packaged app carries skills and avatars
+        shell: pwsh
+        run: |
+          $resources = 'release/win-unpacked/resources'
+          if (-not (Test-Path "$resources/skills/platform/find-skills/SKILL.md")) { throw 'packaged app is missing skills/platform' }
+          if (-not (Test-Path "$resources/skills/shared/capability-map/SKILL.md")) { throw 'packaged app is missing skills/shared' }
+          if (-not (Test-Path "$resources/assets/avatars/chief-avatar.jpg")) { throw 'packaged app is missing assets/avatars' }
+          Get-ChildItem capabilities -Directory | ForEach-Object {
+            if (Test-Path "capabilities/$($_.Name)/skills") {
+              if (-not (Test-Path "$resources/skills/capabilities/$($_.Name)")) { throw "packaged app is missing skills/capabilities/$($_.Name)" }
+            }
+          }
 
       - name: Assert stable artifact names
         shell: pwsh

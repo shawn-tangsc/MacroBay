@@ -28,7 +28,8 @@ asar: false
 
 # Built-in skills live in one platform root: `platform/ai/agent/skills` in the repo and
 # `process.resourcesPath/skills/platform` in a packaged app (see
-# platform/ai/agent/skills/skillRoots.ts). Product skills are a separate root (`skills/product`).
+# platform/ai/agent/skills/skillRoots.ts). Product skills, if a product ever has any, would use a
+# separate root (`skills/product`).
 extraResources:
   # 平台技能根（find-skills、skill-creator、祖师爷起卦用的 liuyao / meihua）：运行时从
   # `<resources>/skills/platform` 扫描（`builtinSkillResourceRoots`）。**整目录拷**，与产品根
@@ -36,14 +37,12 @@ extraResources:
   # `scripts/release/platform-skills-packaging.test.mjs` 钉住。
   - from: platform/ai/agent/skills
     to: skills/platform
-  # 产品自带的智能体技能（十二生肖各自的 SKILL.md，含辰龙 v2）：运行时从
-  # `process.resourcesPath/skills/product` 只读挂载（见 composition/productSkillsRoot.ts）。
-  # **整目录拷**，所以新增一份技能不需要改这里；目标目录与运行时那个常量一字不差，
-  # `productSkillsPackaging.test.ts` 守住这条对应关系。
-  - from: products/crypto/skills
-    to: skills/product
+  # 产品技能：`products/<id>/skills`。G20 后内置产品已经没有产品级技能（技能归能力包与平台根），
+  # 所以这里没有条目——来源目录不存在的条目只会让 electron-builder 警告并跳过。
+  # 若以后产品再带技能，由生成物 `PRODUCT_SKILLS_DEV_DIRS` 驱动补
+  # `from: products/<id>/skills → to: skills/product`；`productSkillsPackaging.test.ts` 对账。
   # 跨能力共享技能（capabilities/shared-skills）：运行时从
-  # `process.resourcesPath/skills/shared` 挂载（见 productSkillsRoot.ts）。
+  # `process.resourcesPath/skills/shared` 挂载（见 platform/product-registry/productSkillsRoot.ts）。
   # **整目录拷**；目标目录与 SHARED_SKILLS_RESOURCE_DIR 一字不差。
   - from: capabilities/shared-skills
     to: skills/shared
@@ -94,13 +93,14 @@ extraResources:
   # 与 release.yml 里的断言路径都不用动。
   - from: build/dsh
     to: dsh
-  # 通用层角色头像（小道童 / 祖师爷）：运行时按 `assets/avatars/<file>` 的相对路径读——
-  # 开发期基址是仓库根，打包后基址是 `process.resourcesPath`。整目录拷，落点与运行时
-  # 相对路径一字不差，`scripts/release/avatar-packaging.test.mjs` 钉住。
+  # 通用层头像（小道童 / 祖师爷 + 12 张生肖徽记）：运行时按 `assets/avatars/<file>` 的相对路径读
+  # （平台角色经 roleAssets.ts，渲染层经 @avatars）。开发期基址是仓库根，打包后基址是
+  # `process.resourcesPath`。整目录拷，落点与运行时相对路径一字不差，
+  # `scripts/release/avatar-packaging.test.mjs` 钉住。
   - from: assets/avatars
     to: assets/avatars
-  # 十二生肖头像已随能力包 ui 资源（`capabilities/<name>/ui/assets/`）由渲染层 Vite 打包，
-  # 不再走 extraResources；产品 `assets/` 只剩页面内 Vite 引用的 `mi-*-analyst.jpg`，同样不进 extraResources。
+  # 十二生肖殿/首页头像已随能力包 ui 资源（`capabilities/<name>/ui/assets/`）由渲染层 Vite 打进
+  # out/renderer，不走 extraResources；产品目录当前没有静态图片素材。
 
 # No native modules are rebuilt: the app uses Node built-ins only (node:sqlite).
 npmRebuild: false
