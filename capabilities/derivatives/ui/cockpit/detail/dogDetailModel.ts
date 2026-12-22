@@ -176,3 +176,14 @@ export function formatMovePct(value: number): string {
   if (!Number.isFinite(value)) return ''
   return `${value >= 0 ? '+' : '−'}${Math.abs(value).toFixed(2)}%`
 }
+
+/** 成交密集带画布：竖版固定 320×300；横屏按宿主尺寸重画（设计稿 app.js drawVP）。 */
+export function dogDetailFootprintFrame(
+  landscape: boolean,
+  host: Readonly<{ w: number; h: number }>
+): Readonly<{ w: number; h: number; top: number; bottom: number; maxHalf: number }> {
+  if (!landscape) return { w: 320, h: 300, top: 16, bottom: 262, maxHalf: 54 }
+  const w = host.w > 40 ? host.w : 320
+  const h = host.h > 40 ? host.h : 300
+  return { w, h, top: 12, bottom: h - 28, maxHalf: Math.max(54, w / 2 - 58) }
+}

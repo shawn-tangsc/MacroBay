@@ -66,7 +66,8 @@ export function DogDetailRatioChart({ ratio }: Readonly<{ ratio: ReturnType<type
   const bottom = H - 40
   const x = (t: number): number => t1 === t0 ? (left + right) / 2 : left + ((t - t0) / (t1 - t0)) * (right - left)
   const y = (v: number): number => top + (1 - (v - min) / (max - min)) * (bottom - top)
-  const grid = [max, (max + min) / 2, min]
+  const grid = [...new Set([max, (max + min) / 2, 1, min].map((value) => Math.round(value * 1e6) / 1e6))].sort((left, right) => right - left)
+  const isOne = (value: number): boolean => Math.abs(value - 1) < 1e-6
   const timeTicks = [0, 0.25, 0.5, 0.75, 1].map((fraction) => t0 + (t1 - t0) * fraction)
   return (
     <div className="chart" id="lsrChart" ref={hostRef}>
@@ -74,9 +75,9 @@ export function DogDetailRatioChart({ ratio }: Readonly<{ ratio: ReturnType<type
         {grid.map((value, index) => (
           <g key={`g-${index}`}>
             <line x1={left} y1={y(value)} x2={right} y2={y(value)}
-              {...(Math.abs(value - 1) < 1e-9 ? { strokeDasharray: '3 4', style: { stroke: 'var(--zd-baseline)' } } : { style: { stroke: 'var(--zd-grid)' } })} />
+              {...(isOne(value) ? { strokeDasharray: '3 4', style: { stroke: 'var(--zd-baseline)' } } : { style: { stroke: 'var(--zd-grid)' } })} />
             <text x={left - 8} y={y(value) + 4} textAnchor="end" style={svgText('var(--zd-fs-11)', 'var(--zd-muted)')}>
-              {value.toFixed(2)}
+              {isOne(value) ? '1.0' : value.toFixed(2)}
             </text>
           </g>
         ))}

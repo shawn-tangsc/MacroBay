@@ -7,23 +7,26 @@ import { formatPrice, formatUsd } from './dogDetailModel'
 import { DogDetailPanelHead } from './DogDetailPanelHead'
 import { DogDetailSlot, slotKindOf } from './DogDetailSlot'
 
-/** 实时爆仓列表（最近一批、单所样本）——固定外框、内部纵向滚动，行高不变。 */
+/** 实时爆仓列表（最近一批、单所样本）——固定外框、内部纵向滚动，行高不变。空与读失败分开。 */
 export function DogDetailLiveList(): React.JSX.Element {
   const { resolve } = useDerivativesText()
   const readings = useDogDetail()
   const state = readings.extras.liquidationOrders
-  const kind = slotKindOf(state.state)
+  const rows = state.state === 'available' && state.value.length > 0 ? state.value : undefined
+  const kind = rows === undefined
+    ? (state.state === 'empty' || state.state === 'available' ? 'empty' : slotKindOf(state.state) ?? 'error')
+    : undefined
   return (
     <div className="panel left-list" id="m-live">
       <DogDetailPanelHead title={resolve('cockpitDrawer.anchorOrders')} />
       <div className="list-sub">{resolve('cockpitDrawer.ordersScope')}</div>
-      {kind !== undefined || state.state !== 'available' ? (
+      {rows === undefined ? (
         <div className="liq-list">
           <div className="zd-slot-state"><DogDetailSlot kind={kind ?? 'error'} onRetry={readings.reloadExtras} /></div>
         </div>
       ) : (
         <div className="liq-list" tabIndex={0} aria-label={resolve('cockpitDrawer.anchorOrders')}>
-          {state.value.map((row, index) => (
+          {rows.map((row, index) => (
             <div className="lr-row" key={`${row.createdAt}-${row.price}-${row.volUsd}-${row.cexname}-${index}`} data-order={row.createdAt}>
               <span className={row.side === 'long' ? 'side' : 'side short'}>
                 {resolve(row.side === 'long' ? 'cockpitDrawer.sideLong' : 'cockpitDrawer.sideShort')}
@@ -41,47 +44,50 @@ export function DogDetailLiveList(): React.JSX.Element {
   )
 }
 
-/** 巨鲸持仓（仅 Hyperliquid 链上样本）：按价格档的仓位堆 + 同一批最大的几笔。 */
+/**
+ * 巨鲸持仓（仅 Hyperliquid 链上样本）：按价格档的仓位堆 + 同一批最大的几笔。
+ * bands 与 top 各自有加载/空/错态：一侧缺了只在该半侧显示状态，另一侧照常出数。
+ */
 export function DogDetailWhaleList(): React.JSX.Element {
   const { resolve } = useDerivativesText()
   const readings = useDogDetail()
   const { bands, top } = readings.extras.whale
-  const bandsKind = slotKindOf(bands.state)
-  const topKind = slotKindOf(top.state)
-  const bandsReady = bands.state === 'available'
-  const topReady = top.state === 'available'
-  const body = bandsReady || topReady ? (
-    <div className="whale" tabIndex={0} aria-label={resolve('cockpitDrawer.anchorWhale')}>
-      {bandsReady ? bands.value.map((row, index) => (
-        <div className={`wh-row ${row.direction === 'long' ? 'long' : 'short'}`} key={`band-${row.direction}-${row.priceBandLow}-${index}`}>
-          <span className="sd">{resolve(row.direction === 'long' ? 'cockpitDrawer.sideLong' : 'cockpitDrawer.sideShort')}</span>
-          <span>{formatPrice(row.priceBandLow)}</span>
-          <span className="n">{String(row.positions)}</span>
-          <span className="v">{formatUsd(row.positionUsd)}</span>
-        </div>
-      )) : null}
-      {bandsReady && topReady ? <div className="wh-sep" /> : null}
-      {topReady ? top.value.map((row, index) => (
-        <div className={`wh-row ${row.direction === 'long' ? 'long' : 'short'}`} key={`top-${row.userId}-${row.entryPrice}-${index}`}>
-          <span className="sd">{resolve(row.direction === 'long' ? 'cockpitDrawer.sideLong' : 'cockpitDrawer.sideShort')}</span>
-          <span>{`${row.leverage.toFixed(0)}x`}</span>
-          <span className="n">{`${base(row.sizeBase)} ${resolve('cockpitDrawer.baseUnit')}`}</span>
-          <span className="v">{formatUsd(row.positionUsd)}</span>
-        </div>
-      )) : null}
-    </div>
-  ) : (
-    <div className="whale">
-      <div className="zd-slot-state">
-        <DogDetailSlot kind={bandsKind === 'error' || topKind === 'error' ? 'error' : 'empty'} onRetry={readings.reloadExtras} />
-      </div>
-    </div>
-  )
+  const bandsRows = bands.state === 'available' && bands.value.length > 0 ? bands.value : undefined
+  const topRows = top.state === 'available' && top.value.length > 0 ? top.value : undefined
+  const halfKind = (state: { state: string }): 'empty' | 'error' =>
+    state.state === 'empty' || state.state === 'available' ? 'empty' : 'error'
+  const hasRows = bandsRows !== undefined || topRows !== undefined
   return (
     <div className="panel left-list" id="m-whale">
       <DogDetailPanelHead title={resolve('cockpitDrawer.anchorWhale')} />
       <div className="list-sub">{resolve('cockpitDrawer.whaleScope')}</div>
-      {body}
+      <div className="whale" {...(hasRows ? { tabIndex: 0 } : {})} aria-label={resolve('cockpitDrawer.anchorWhale')}>
+        {bandsRows === undefined ? (
+          <div className="zd-slot-state zd-slot-state--half">
+            <DogDetailSlot kind={halfKind(bands)} onRetry={readings.reloadExtras} />
+          </div>
+        ) : bandsRows.map((row, index) => (
+          <div className={`wh-row ${row.direction === 'long' ? 'long' : 'short'}`} key={`band-${row.direction}-${row.priceBandLow}-${index}`}>
+            <span className="sd">{resolve(row.direction === 'long' ? 'cockpitDrawer.sideLong' : 'cockpitDrawer.sideShort')}</span>
+            <span>{formatPrice(row.priceBandLow)}</span>
+            <span className="n">{String(row.positions)}</span>
+            <span className="v">{formatUsd(row.positionUsd)}</span>
+          </div>
+        ))}
+        <div className="wh-sep" />
+        {topRows === undefined ? (
+          <div className="zd-slot-state zd-slot-state--half">
+            <DogDetailSlot kind={halfKind(top)} onRetry={readings.reloadExtras} />
+          </div>
+        ) : topRows.map((row, index) => (
+          <div className={`wh-row ${row.direction === 'long' ? 'long' : 'short'}`} key={`top-${row.userId}-${row.entryPrice}-${index}`}>
+            <span className="sd">{resolve(row.direction === 'long' ? 'cockpitDrawer.sideLong' : 'cockpitDrawer.sideShort')}</span>
+            <span>{`${row.leverage.toFixed(0)}x`}</span>
+            <span className="n">{`${base(row.sizeBase)} ${resolve('cockpitDrawer.baseUnit')}`}</span>
+            <span className="v">{formatUsd(row.positionUsd)}</span>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

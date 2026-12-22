@@ -14,10 +14,23 @@ const svgText = (size: string, fill: string, weight = 'var(--zd-fw-400)'): React
 
 export type DogDetailMapZone = Readonly<{ notionalUsd: number; price: number; movePct: number }>
 
+/** 柱子三档的金额阈值（60% / 88% 分位）；没有正金额档位时返回 undefined，调用方不得拿 0 冒充阈值。 */
+export function dogDetailMapThresholds(
+  levels: readonly Readonly<{ price: number; notionalUsd: number }>[]
+): Readonly<{ low: number; high: number }> | undefined {
+  const values = levels
+    .map((level) => level.notionalUsd)
+    .filter((value) => Number.isFinite(value) && value > 0)
+    .sort((left, right) => left - right)
+  if (values.length === 0) return undefined
+  const quantile = (q: number): number => values[Math.min(values.length - 1, Math.floor(q * (values.length - 1)))]!
+  return { low: quantile(0.6), high: quantile(0.88) }
+}
+
 export function dogDetailMapZones(
   levels: readonly Readonly<{ price: number; notionalUsd: number }>[],
   lastPrice: number
-): Readonly<{ below?: DogDetailMapZone; above?: DogDetailMapZone; barThresholds: Readonly<{ low: number; high: number }> }> {
+): Readonly<{ below?: DogDetailMapZone; above?: DogDetailMapZone }> {
   const sorted = [...levels].filter((level) => Number.isFinite(level.price) && level.price > 0 && Number.isFinite(level.notionalUsd))
     .sort((left, right) => left.price - right.price)
   const nonZero = sorted.filter((level) => level.notionalUsd > 0)
@@ -31,12 +44,9 @@ export function dogDetailMapZones(
     (best, level) => best === undefined || level.notionalUsd > best.notionalUsd ? level : best, undefined)
   const aboveLevel = cropped.filter((level) => level.price > lastPrice).reduce<Readonly<{ price: number; notionalUsd: number }> | undefined>(
     (best, level) => best === undefined || level.notionalUsd > best.notionalUsd ? level : best, undefined)
-  const values = cropped.map((level) => level.notionalUsd).filter((value) => value > 0).sort((left, right) => left - right)
-  const quantile = (q: number): number => values.length === 0 ? 0 : values[Math.min(values.length - 1, Math.floor(q * (values.length - 1)))]!
   return {
     ...(belowLevel === undefined ? {} : { below: zoneOf(belowLevel) }),
-    ...(aboveLevel === undefined ? {} : { above: zoneOf(aboveLevel) }),
-    barThresholds: { low: quantile(0.6), high: quantile(0.88) }
+    ...(aboveLevel === undefined ? {} : { above: zoneOf(aboveLevel) })
   }
 }
 

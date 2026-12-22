@@ -55,8 +55,8 @@ export function DogDetailDrawer(props: DogDetailDrawerProps): ReactElement {
           title={resolve('cockpit.title')}
           widthPx={widthPx}
           headerSlot={(
-            <div className={`zd-root zd-fit zd-drawer-head${fit.landscape ? ' zd-land' : ''}`} style={{ ...varsOf(widthPx, fit), height: 64 * fit.scale }}>
-              <div className="zd-drawer-scale" style={{ width: fit.dw, height: 64, left: fit.left, transform: `scale(${fit.scale})` }}>
+            <div className={`zd-root zd-fit zd-drawer-head${fit.landscape ? ' zd-land' : ''}`} style={{ ...varsOf(widthPx, fit), height: fit.top + 64 * fit.scale }}>
+              <div className="zd-drawer-scale" style={{ width: fit.dw, height: 64, left: fit.left, top: fit.top, transform: `scale(${fit.scale})` }}>
                 <DogDetailTopBar drawer />
               </div>
             </div>
@@ -65,9 +65,9 @@ export function DogDetailDrawer(props: DogDetailDrawerProps): ReactElement {
           {...(returnFocusTo === undefined ? {} : { returnFocusTo })}
         >
           <div className={`zd-root zd-fit zd-drawer-body${fit.landscape ? ' zd-land' : ''}`}
-            style={{ ...varsOf(widthPx, fit), height: Math.max(0, fit.dh - 64) * fit.scale }}>
-            <div className="zd-drawer-scale" style={{ width: fit.dw, height: fit.dh - 64, left: fit.left, transform: `scale(${fit.scale})` }}>
-              <DogDetailMain />
+            style={{ ...varsOf(widthPx, fit), height: '100%' }}>
+            <div className="zd-drawer-scale" style={{ width: fit.dw, height: fit.dh - 64, left: fit.left, top: 0, transform: `scale(${fit.scale})` }}>
+              <DogDetailMain landscape={fit.landscape} />
             </div>
           </div>
         </SideDrawer>

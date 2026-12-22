@@ -17,8 +17,9 @@ import type { useDashboardFootprint } from '../../read/useDashboardFootprint'
 import type { useDashboardLiquidationOverlay } from '../../read/useDashboardLiquidationOverlay'
 import type { useDashboardRatio } from '../../read/useDashboardRatio'
 import {
-  dogDetailFit, formatFundingRate, formatSignedPercent
+  dogDetailFit, dogDetailFootprintFrame, formatFundingRate, formatSignedPercent
 } from './dogDetailModel'
+import { dogDetailMapThresholds } from './DogDetailMapChart'
 
 
 class ResizeObserverStub {
@@ -44,10 +45,14 @@ const POSITIONING: DashboardPositioningViewState = {
 const FUNDING: DashboardFundingRateHistoryState = {
   state: 'available',
   btc: [
+    { observedAt: at('2026-12-18T08:00:00.000Z'), ratePercent: 0.0006, paymentDirection: 'long-pays-short' },
+    { observedAt: at('2026-12-19T16:00:00.000Z'), ratePercent: 0.0007, paymentDirection: 'long-pays-short' },
     { observedAt: at('2026-12-20T00:00:00.000Z'), ratePercent: 0.0008, paymentDirection: 'long-pays-short' },
     { observedAt: at('2026-12-22T10:00:00.000Z'), ratePercent: 0.0011, paymentDirection: 'long-pays-short' }
   ],
   eth: [
+    { observedAt: at('2026-12-18T08:00:00.000Z'), ratePercent: 0.0003, paymentDirection: 'long-pays-short' },
+    { observedAt: at('2026-12-19T16:00:00.000Z'), ratePercent: 0.0004, paymentDirection: 'long-pays-short' },
     { observedAt: at('2026-12-20T00:00:00.000Z'), ratePercent: 0.0005, paymentDirection: 'long-pays-short' },
     { observedAt: at('2026-12-22T10:00:00.000Z'), ratePercent: 0.0006, paymentDirection: 'long-pays-short' }
   ]
@@ -217,7 +222,7 @@ describe('戌狗详情页：真实数据、演示标记与几何', () => {
     const btn7 = rangeButtons.find((button) => button.textContent === '7天')!
     await act(async () => { btn7.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
     expect(btn7.getAttribute('aria-pressed')).toBe('true')
-    expect(bars()).toBe(4)
+    expect(bars()).toBe(8)
     const onAssetChange = vi.fn()
     function AssetHarness(): React.ReactElement {
       const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
@@ -262,10 +267,12 @@ describe('戌狗详情页：真实数据、演示标记与几何', () => {
     const text = empty.textContent ?? ''
     expect(text).not.toContain('盯盘中')
     expect(text).not.toContain('设计演示')
-    expect(empty.querySelectorAll('.lr-row')).toHaveLength(0)
-    expect(empty.textContent).toContain('未接')
+    // loading 走平台 LoadingState（不写成未接），其余未接是运行状态/列表状态
+    expect(empty.querySelector('.duty-grid .loading-state')).not.toBeNull()
+    expect(empty.querySelector('.oi-cards .loading-state')).not.toBeNull()
     expect(empty.querySelector('#dogStatus')?.textContent).toBe('未接')
-    expect(empty.querySelector('.state-view')).not.toBeNull()
+    expect(empty.querySelector('#m-live .state-view--error')).not.toBeNull()
+    expect(empty.querySelectorAll('.lr-row')).toHaveLength(0)
   })
 
   it('数值格式：真 0 才写 0，费率按 4 位有效数字；强平判定口吻来自 signal', () => {
@@ -284,6 +291,150 @@ describe('戌狗详情页：真实数据、演示标记与几何', () => {
       const content = readFileSync(join(dir, name), 'utf8')
       for (const marker of forbidden) expect(content, `${name} 出现演示残留：${marker}`).not.toContain(marker)
     }
+  })
+})
+
+describe('界面设计复签项 D1–D8', () => {
+  it('D1：命中时副标题是方向词；OI 卡片状态胶囊按真实资金费率/持仓状态派生', async () => {
+    const alertPositioning: DashboardPositioningViewState = {
+      ...POSITIONING,
+      signal: { state: 'alert', asset: 'btc', direction: 'long', dropPct: 2, volumeMultiple: 3, observedAt: AS_OF }
+    }
+    const host = await mount({ ...HOST, positioning: alertPositioning })
+    const cells = [...host.querySelectorAll('.duty .dk')]
+    expect(cells[3]!.textContent).toContain('命中')
+    expect(cells[3]!.textContent).toContain('多头爆仓')
+    expect(cells[3]!.textContent).not.toContain('中性')
+
+    const refilling: DashboardPositioningViewState = {
+      ...POSITIONING,
+      changeBtc: { h1Pct: 1, h24Pct: 6 }
+    }
+    const host2 = await mount({ ...HOST, positioning: refilling })
+    const tag = host2.querySelector('.oi-card.btc .tag')?.textContent ?? ''
+    expect(tag).toContain('杠杆回补')
+    expect(tag).not.toBe('− 中性')
+  })
+
+  it('D2：running=false 与没有运行时读口分开；加载走 LoadingState，空与读失败走各自 StateView', async () => {
+    const idle = await mount({ ...HOST, runtime: { running: false } })
+    expect(idle.querySelector('#dogStatus')?.textContent).toBe('未在值班')
+    expect(idle.textContent).not.toContain('盯盘中')
+
+    const empty = await mount({
+      ...HOST,
+      positioning: { state: 'empty', onReload: () => undefined },
+      funding: { state: 'empty' }
+    })
+    expect(empty.querySelector('.duty-grid .state-view--empty')).not.toBeNull()
+    expect(empty.querySelector('.oi-cards .state-view--empty')).not.toBeNull()
+
+    const failed = await mount({
+      ...HOST,
+      positioning: { state: 'unavailable', cause: 'query-failed', onReload: () => undefined },
+      funding: { state: 'unavailable' }
+    })
+    expect(failed.querySelector('.duty-grid .state-view--error')).not.toBeNull()
+    expect(failed.querySelector('.oi-cards .state-view--error')).not.toBeNull()
+
+    const loading = await mount({ ...HOST, positioning: { state: 'loading' }, funding: { state: 'loading' } })
+    expect(loading.querySelector('.duty-grid .loading-state')).not.toBeNull()
+    expect(loading.querySelector('.oi-cards .loading-state')).not.toBeNull()
+    expect(loading.querySelectorAll('.duty .dk')).toHaveLength(0)
+  })
+
+  it('D3：地图阈值未就绪时不显示假 0；真实数据才出现柱子图例', async () => {
+    expect(dogDetailMapThresholds([{ price: 1, notionalUsd: 0 }])).toBeUndefined()
+    const unavailable = await mount({
+      ...HOST,
+      liquidation: { state: { state: 'unavailable' }, reload: () => undefined }
+    })
+    expect(unavailable.querySelector('#m-liqmap .legend')?.textContent).not.toContain('柱子：小档')
+    expect(unavailable.querySelector('#m-liqmap .legend')?.textContent).not.toMatch(/≤0/u)
+    const ready = await mount()
+    expect(ready.querySelector('#m-liqmap .legend')?.textContent).toContain('柱子：小档')
+  })
+
+  it('D4：空数组显示空态；巨鲸两侧分别有状态，不静默少内容', async () => {
+    const liveEmpty = await mount({
+      ...HOST,
+      extras: {
+        ...EXTRAS,
+        liquidationOrders: { state: 'available', asOf: AS_OF, stale: false, value: [] }
+      }
+    })
+    expect(liveEmpty.querySelector('#m-live .state-view--empty')).not.toBeNull()
+
+    const whaleHalf = await mount({
+      ...HOST,
+      extras: {
+        ...EXTRAS,
+        whale: {
+          scope: 'hyperliquid-only',
+          bands: { state: 'available', asOf: AS_OF, stale: false, value: [] },
+          top: EXTRAS.whale.top
+        }
+      }
+    })
+    expect(whaleHalf.querySelector('#m-whale .state-view--empty')).not.toBeNull()
+    expect(whaleHalf.querySelector('#m-whale .wh-row')?.textContent).toContain('20x')
+
+    const whaleError = await mount({
+      ...HOST,
+      extras: {
+        ...EXTRAS,
+        whale: {
+          scope: 'hyperliquid-only',
+          bands: { state: 'not-configured' },
+          top: EXTRAS.whale.top
+        }
+      }
+    })
+    expect(whaleError.querySelector('#m-whale .state-view--error')).not.toBeNull()
+    expect(whaleError.querySelector('#m-whale .wh-row')?.textContent).toContain('20x')
+  })
+
+  it('D5：真实比值低于 1 时也画出 1.0 基准虚线与刻度', async () => {
+    const lowRatio = {
+      state: {
+        state: 'available',
+        result: {
+          state: 'available', asOf: AS_OF, asset: 'btc', barMs: 3_600_000, windowMs: 7 * 86_400_000,
+          points: {
+            topPositions: [ratioPoint(8, 0.5), ratioPoint(9, 0.6)],
+            topAccounts: [ratioPoint(8, 0.4), ratioPoint(9, 0.45)],
+            allAccounts: [ratioPoint(8, 0.3), ratioPoint(9, 0.35)]
+          }
+        }
+      },
+      reload: () => undefined
+    } as unknown as ReturnType<typeof useDashboardRatio>
+    const host = await mount({ ...HOST, ratio: lowRatio })
+    const ticks = [...host.querySelectorAll('#lsrChart svg text')].map((node) => node.textContent)
+    expect(ticks).toContain('1.0')
+    expect(host.querySelector('#lsrChart svg line[stroke-dasharray="3 4"]')).not.toBeNull()
+  })
+
+  it('D6/D7：成交密集带两档画布、抽屉居中偏移按同一公式', () => {
+    expect(dogDetailFootprintFrame(false, { w: 1, h: 1 })).toEqual({ w: 320, h: 300, top: 16, bottom: 262, maxHalf: 54 })
+    expect(dogDetailFootprintFrame(true, { w: 366, h: 166 })).toEqual({ w: 366, h: 166, top: 12, bottom: 138, maxHalf: 125 })
+    expect(dogDetailFootprintFrame(true, { w: 0, h: 0 })).toMatchObject({ w: 320, h: 300 })
+    const drawerFit = dogDetailFit(1408, 900)
+    expect(drawerFit.landscape).toBe(true)
+    expect(drawerFit.top).toBeCloseTo((900 - 1080 * drawerFit.scale) / 2)
+    expect(drawerFit.top).toBeGreaterThan(0)
+    expect(dogDetailFit(1080, 1895).top).toBe(0)
+  })
+
+  it('D8：BTC/ETH 与 7天/24小时走平台 Segmented（roving tabindex），不自绘分段', async () => {
+    const host = await mount()
+    const coin = host.querySelector('#coinSeg .segmented')
+    expect(coin).not.toBeNull()
+    const buttons = [...host.querySelectorAll('#coinSeg .segmented__item')]
+    expect(buttons).toHaveLength(2)
+    expect(buttons[0]!.getAttribute('tabindex')).toBe('0')
+    expect(buttons[1]!.getAttribute('tabindex')).toBe('-1')
+    expect(host.querySelector('#rangeSeg .segmented')).not.toBeNull()
   })
 })
 

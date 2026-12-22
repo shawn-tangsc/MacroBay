@@ -115,7 +115,6 @@
   position: relative;
   overflow: hidden;
 }
-.zd-root.zd-drawer-head { background: var(--zd-bg); }
 .zd-root .zd-drawer-scale {
   position: absolute;
   top: 0;
@@ -153,3 +152,52 @@
     transition: none !important;
   }
 }
+
+/* 块级状态槽（加载/空/错）铺满原内容槽。 */
+.zd-root .zd-slot-state--duty { grid-column: 1 / -1; min-height: 149px; }
+.zd-root .zd-slot-state--cards { flex: 1 1 auto; min-height: 240px; }
+.zd-root .zd-slot-state--half { min-height: 120px; }
+
+/* 平台 Segmented 换本页皮肤（BTC/ETH 与 7天/24小时）：容器/按钮/选中态按设计稿计算值。 */
+.zd-root .zd-seg-anchor { display: contents; }
+.zd-root .segmented {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: none;
+  padding: 3px;
+  overflow: visible;
+  border: 1px solid var(--zd-seg-border);
+  border-radius: 10px;
+  background: var(--zd-seg-bg);
+  scrollbar-width: auto;
+}
+.zd-root .segmented::-webkit-scrollbar { display: block; }
+.zd-root .segmented__item {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  height: 22px;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--zd-muted);
+  font-family: var(--zd-mono);
+  font-size: var(--zd-fs-12);
+  font-weight: var(--zd-fw-600);
+  line-height: normal;
+  box-shadow: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.zd-root .zd-seg-small .segmented__item { padding: 3px 10px; font-size: var(--zd-fs-11); }
+.zd-root .segmented__item--selected {
+  color: var(--zd-seg-ink);
+  background: linear-gradient(180deg, var(--zd-seg-top), var(--zd-seg-bottom));
+  box-shadow: 0 0 12px var(--zd-seg-shadow);
+  font-weight: var(--zd-fw-600);
+}
+.zd-root .segmented__item:disabled { opacity: 1; }

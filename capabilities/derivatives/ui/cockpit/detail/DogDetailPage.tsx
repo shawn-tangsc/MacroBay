@@ -48,7 +48,7 @@ export const DogDetailPage: React.FC<DogDetailContentProps> = (props) => {
       <div className={`zd-root zd-fit${fit.landscape ? ' zd-land' : ''}`} ref={ref} style={varsOf(fit)} data-dog-detail="page">
         <div className="zd-app" style={{ left: fit.left, top: fit.top }}>
           <DogDetailTopBar />
-          <DogDetailMain />
+          <DogDetailMain landscape={fit.landscape} />
         </div>
       </div>
     </DogDetailProvider>

@@ -173,6 +173,12 @@
   --zd-toggle-off: rgba(140,160,255,.25);
   --zd-toggle-on: rgba(61,255,240,.55);
   --zd-toggle-knob: #fff;
+  --zd-seg-ink: #06040f;
+  --zd-seg-top: #e9f0ff;
+  --zd-seg-bottom: #b9c6ff;
+  --zd-seg-shadow: rgba(180,140,255,.35);
+  --zd-seg-bg: rgba(20,16,40,.7);
+  --zd-seg-border: rgba(140,160,255,.22);
 
   position: relative;
   overflow: hidden;

@@ -11,7 +11,7 @@ import { DogDetailDuty } from './DogDetailDuty'
 import { DogDetailFootprintChart } from './DogDetailFootprintChart'
 import { DogDetailHeatmapChart } from './DogDetailHeatmapChart'
 import { DogDetailLiveList, DogDetailWhaleList } from './DogDetailLists'
-import { DogDetailMapChart, dogDetailMapZones, dogDetailMoney } from './DogDetailMapChart'
+import { DogDetailMapChart, dogDetailMapThresholds, dogDetailMapZones, dogDetailMoney } from './DogDetailMapChart'
 import { DogDetailOiPanel } from './DogDetailOiPanel'
 import { DogDetailPanelHead } from './DogDetailPanelHead'
 import { DogDetailRatioChart } from './DogDetailRatioChart'
@@ -21,17 +21,22 @@ import {
 import { usd } from '../cockpitExtrasFormat'
 
 /** 戌狗详情主体：左舞台（场景 / 值班 / 本职 / 成交密集带）+ 右驾驶舱 + 两列名单。 */
-export function DogDetailMain(): React.JSX.Element {
+export function DogDetailMain({ landscape = false }: Readonly<{ landscape?: boolean }>): React.JSX.Element {
   const { resolve } = useDerivativesText()
   const readings = useDogDetail()
   const formats = useDetailTimeFormats()
-  const runtimeRunning = readings.runtime?.running === true
+  const runtime = readings.runtime
+  const runtimeRunning = runtime?.running === true
+  const statusText = runtime === undefined
+    ? resolve('cockpit.notConnected')
+    : runtimeRunning ? resolve('dogDetail.onDuty') : resolve('dogDetail.statusIdle')
   const mapState = readings.liquidation.state
   const mapPrice = mapState.state === 'available' ? (readings.quote?.price ?? mapState.result.lastPrice) : undefined
   const chartQuote = mapPrice !== undefined && Number.isFinite(mapPrice) && mapPrice > 0 ? { price: mapPrice } : undefined
   const zones = mapState.state === 'available' && mapPrice !== undefined && mapPrice > 0
     ? dogDetailMapZones(mapState.result.levels, mapPrice)
     : undefined
+  const mapThresholds = mapState.state === 'available' ? dogDetailMapThresholds(mapState.result.levels) : undefined
   const heatState = readings.extras.liquidationHeatmap
   const heatThresholds = heatState?.state === 'available' ? dogDetailHeatThresholds(heatState.value.cells) : undefined
   const barsState = readings.extras.liquidationBars
@@ -66,7 +71,7 @@ export function DogDetailMain(): React.JSX.Element {
         </div>
         <div className="dog-status">
           <span className="dot" /><span className="who-mini">{resolve('dogDetail.dogName')}</span>
-          <span id="dogStatus">{runtimeRunning ? resolve('dogDetail.onDuty') : resolve('cockpit.notConnected')}</span>
+          <span id="dogStatus">{statusText}</span>
         </div>
         <DogDetailDuty />
         <div className="side-lists">
@@ -74,17 +79,18 @@ export function DogDetailMain(): React.JSX.Element {
             <DogDetailPanelHead
               title={resolve('positioning.footprintTitle')}
               action={canLayer ? (
-                <span className="toggle"><span>{layerLabel}</span>{layerSwitch}</span>
+                <label className="toggle"><span>{layerLabel}</span>{layerSwitch}</label>
               ) : (
                 <Tooltip labelKey="dogDetail.liquidationLayerUnavailable" resolveText={resolve}>
-                  <span className="toggle" tabIndex={0} aria-label={layerReason}><span>{layerLabel}</span>{layerSwitch}</span>
+                  <label className="toggle" tabIndex={0} aria-label={layerReason}><span>{layerLabel}</span>{layerSwitch}</label>
                 </Tooltip>
               )} />
             <DogDetailFootprintChart
               footprint={readings.footprint}
               liquidation={readings.liquidation}
               liquidationLayerOn={readings.liquidationLayerOn && canLayer}
-              asset={readings.asset} />
+              asset={readings.asset}
+              landscape={landscape} />
           </div>
         </div>
       </aside>
@@ -110,9 +116,13 @@ export function DogDetailMain(): React.JSX.Element {
           ) : null}
           <DogDetailMapChart liquidation={readings.liquidation} lastPrice={mapPrice} />
           <div className="legend">
-            <span><i className="sw s1" />{`${resolve('cockpitDrawer.mapBarLow')} ≤${dogDetailMoney(zones?.barThresholds.low ?? 0, resolve('cockpitDrawer.unitWan'), resolve('cockpitDrawer.unitYi'))}`}</span>
-            <span><i className="sw s2" />{`${resolve('cockpitDrawer.mapBarMid')} ≤${dogDetailMoney(zones?.barThresholds.high ?? 0, resolve('cockpitDrawer.unitWan'), resolve('cockpitDrawer.unitYi'))}`}</span>
-            <span><i className="sw s3" />{`${resolve('cockpitDrawer.mapBarHigh')} >${dogDetailMoney(zones?.barThresholds.high ?? 0, resolve('cockpitDrawer.unitWan'), resolve('cockpitDrawer.unitYi'))}`}</span>
+            {mapThresholds === undefined ? null : (
+              <>
+                <span><i className="sw s1" />{`${resolve('cockpitDrawer.mapBarLow')} ≤${dogDetailMoney(mapThresholds.low, resolve('cockpitDrawer.unitWan'), resolve('cockpitDrawer.unitYi'))}`}</span>
+                <span><i className="sw s2" />{`${resolve('cockpitDrawer.mapBarMid')} ≤${dogDetailMoney(mapThresholds.high, resolve('cockpitDrawer.unitWan'), resolve('cockpitDrawer.unitYi'))}`}</span>
+                <span><i className="sw s3" />{`${resolve('cockpitDrawer.mapBarHigh')} >${dogDetailMoney(mapThresholds.high, resolve('cockpitDrawer.unitWan'), resolve('cockpitDrawer.unitYi'))}`}</span>
+              </>
+            )}
             <span><i className="ln lg" />{resolve('cockpitDrawer.mapLegendLong')}</span>
             <span><i className="ln lr" />{resolve('cockpitDrawer.mapLegendShort')}</span>
             <span className="muted">{resolve('dogDetail.mapLeverage')}</span>

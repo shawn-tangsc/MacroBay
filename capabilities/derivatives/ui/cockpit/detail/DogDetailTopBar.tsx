@@ -1,5 +1,8 @@
-import { useDerivativesText } from '../../../i18n'
+import { LoadingState } from '@platform/ui/components/loading'
+import { Segmented } from '@platform/ui/components/segmented'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
+
+import { useDerivativesText } from '../../../i18n'
 import { cockpitVerdictCounts } from '../cockpitVerdictLine'
 import dogOrb from '../../assets/dogDetailOrb.png'
 import { useDogDetail } from './DogDetailContext'
@@ -8,8 +11,8 @@ import { DOG_DETAIL_SECTION_COUNT, formatUsd } from './dogDetailModel'
 /**
  * 详情页顶栏：品牌 / 读数与 24h 摘要 / BTC·ETH 分段 / 真实值班状态。
  *
- * 演示标记与 ETH 演示提示不在这里；
- * 读数时刻取 `positioning.newestReadingAt ?? pointAt`，段数取内容区块表长度。
+ * 演示标记与 ETH 演示提示不在这里；读数时刻取 `positioning.newestReadingAt ?? pointAt`，
+ * 段数取内容区块表长度；加载走平台 LoadingState（inline），BTC/ETH 走平台 Segmented 并套本页皮肤。
  */
 export function DogDetailTopBar({ drawer = false }: Readonly<{ drawer?: boolean }>): React.JSX.Element {
   const { resolve } = useDerivativesText()
@@ -34,7 +37,11 @@ export function DogDetailTopBar({ drawer = false }: Readonly<{ drawer?: boolean 
       </div>
       <div className="facts">
         <span>
-          {resolve('dogDetail.factsReading')} <b>{timeText}</b> {segmentText}
+          {resolve('dogDetail.factsReading')}{' '}
+          {positioning.state === 'loading'
+            ? <LoadingState layout="inline" size="sm" label={resolve('dogDetail.loading')} />
+            : <b>{timeText}</b>}{' '}
+          {segmentText}
         </span>
         <i />
         <span>
@@ -51,12 +58,14 @@ export function DogDetailTopBar({ drawer = false }: Readonly<{ drawer?: boolean 
         </span>
       </div>
       <div className="pills">
-        <div className="seg" id="coinSeg" role="group" aria-label={resolve('cockpit.assetGroup')}>
-          <button type="button" className={readings.asset === 'btc' ? 'on' : undefined} aria-pressed={readings.asset === 'btc'}
-            onClick={() => { readings.setAsset('btc') }}>{resolve('cockpit.assetBtc')}</button>
-          <button type="button" className={readings.asset === 'eth' ? 'on' : undefined} aria-pressed={readings.asset === 'eth'}
-            onClick={() => { readings.setAsset('eth') }}>{resolve('cockpit.assetEth')}</button>
-        </div>
+        <span id="coinSeg" className="zd-seg-anchor">
+          <Segmented
+            items={[{ value: 'btc', labelKey: 'cockpit.assetBtc' }, { value: 'eth', labelKey: 'cockpit.assetEth' }]}
+            value={readings.asset}
+            onChange={(next) => { readings.setAsset(next === 'eth' ? 'eth' : 'btc') }}
+            ariaLabelKey="cockpit.assetGroup"
+            resolveText={resolve} />
+        </span>
         {running ? <div className="pill live">{resolve('dogDetail.onDuty')}</div> : null}
       </div>
     </header>
