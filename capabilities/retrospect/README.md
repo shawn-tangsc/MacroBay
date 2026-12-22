@@ -77,6 +77,7 @@
 - 凭据字段在平台 vault 中逐字段写入/删除：若中途失败，服务返回 `secret-vault-unavailable`，但此前已写入/删除的字段可能保留（失败即报、不落明文兜底；补偿清理可在 B2/B3 按需补）。
 - vault 读取失败不吞成「未填」：`getState` 进入错误态（配置面 `StateView` 可重试），不把「拿不到」显示成「未配置」。
 - 刷新快照/重同步在 B1 仅做只读请求并记时刻（`health.json` 的 `lastSnapshotAt` / `lastResyncAt`），不落持仓快照与交易账本；B2/B3 接持久化、聚合与真实同步状态。
+- 产品根宿主请求对象保留 `entry` / `settingId` / `focusTarget`，但平台 `SettingsHubDrawer` 暂无 `initialSettingId`：B1 只有 `exchange-connections` 一个设置面，`module:retrospect` 打开即命中；后续给多设置面模块按 `settingId` 精确落点时由平台设置补。
 
 ## 设计文档（只读参考，不在本包内）
 
