@@ -31,6 +31,12 @@ export const CANDIDATE_TOOL_NAMES = Object.freeze([
   'retry_post_candidate'
 ] as const)
 
+/** S4 挑选两把（只有拿到唤醒消息里 pickPass 的巳蛇能用；pickPass 一次性、TTL 由 we-media 校验）。 */
+export const CANDIDATE_PICK_TOOL_NAMES = Object.freeze([
+  'list_post_candidates',
+  'pick_post_candidates'
+] as const)
+
 /** 候选工具未接线（能力没启动 / 帖子库没打开）时的固定话，模型照此如实说，不编。 */
 export const CANDIDATE_TOOLS_NOT_WIRED = '候选工具未接线（候选能力没启动或帖子库没打开），现在不能提交或查询；请如实说未接线，不要编结果。'
 
@@ -46,6 +52,9 @@ export type PostCandidateToolPorts = Readonly<{
   read: (input: unknown) => Promise<unknown> | unknown
   decide: (input: unknown, context: CandidateToolContext) => Promise<unknown> | unknown
   retry: (input: unknown) => Promise<unknown> | unknown
+  /** S4：`list_post_candidates` / `pick_post_candidates` 的业务 handler；未注册时工具如实回未接线。 */
+  list?: (input: unknown) => Promise<unknown> | unknown
+  pick?: (input: unknown) => Promise<unknown> | unknown
 }>
 
 let ports: PostCandidateToolPorts | null = null
@@ -249,6 +258,55 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
         required: ['candidateId']
       },
       call: async (raw: unknown) => await call('retry_post_candidate', ports?.retry, raw)
+    },
+    {
+      name: 'list_post_candidates',
+      description:
+        '挑选用（需要 pickPass）：列出两池里当前可挑的候选（已入池、可写、未过期），含编号/池/标题/正文/提供方/有效期状态/入池时刻与计数。'
+        + 'pickPass 用唤醒消息里给的那一个（一次性、有有效期）；只读，不含图片字节、链接正文与初读理由。',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          pickPass: { type: 'string', description: '挑选凭据（唤醒消息里给的 pickPass）' }
+        },
+        required: ['pickPass']
+      },
+      call: async (raw: unknown) => {
+        const handler = ports?.list
+        deps.log?.('candidate-tool-called', { name: 'list_post_candidates', wired: handler !== undefined })
+        return handler === undefined
+          ? notWired()
+          : await callPort(handler, raw, {})
+      }
+    },
+    {
+      name: 'pick_post_candidates',
+      description:
+        '挑选并起单（需要 pickPass）：从两池可挑候选里至少选 1 条主素材（primaryMaterialId），可带补充素材（supplementaryMaterialIds）与至多 1 条主观点（primaryViewId）。'
+        + '候选必须已入池、可写、未过期；缺凭据/已用过/已过期/候选不可挑会被具名拒绝，不跳过。'
+        + '成功表示巳蛇挑选起单并跑完整 11 棒（不是直接成帖）；同一 pass 只能成一次。',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          pickPass: { type: 'string', description: '挑选凭据（唤醒消息里给的 pickPass）' },
+          primaryMaterialId: { type: 'string', description: '主素材候选 id（必须在素材池且可挑）' },
+          supplementaryMaterialIds: {
+            type: 'array',
+            items: { type: 'string' },
+            description: '补充素材候选 id（可空、去重、不含主素材）'
+          },
+          primaryViewId: { type: 'string', description: '主观点候选 id（可空，最多 1 条）' },
+          readerMessage: { type: 'string', description: '读者原话/附加要求（原样，不摘要不改写）；没有不传' }
+        },
+        required: ['pickPass', 'primaryMaterialId']
+      },
+      call: async (raw: unknown) => {
+        const handler = ports?.pick
+        deps.log?.('candidate-tool-called', { name: 'pick_post_candidates', wired: handler !== undefined })
+        return handler === undefined
+          ? notWired()
+          : await callPort(handler, raw, {})
+      }
     }
   ]
 }

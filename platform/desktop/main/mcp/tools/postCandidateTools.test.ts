@@ -28,11 +28,13 @@ const okPorts = (overrides: Partial<PostCandidateToolPorts> = {}): PostCandidate
 afterEach(() => { setPostCandidateToolPorts(null) })
 
 describe('候选池 MCP 工具外壳（S3）', () => {
-  it('五把工具都在同一份清单里，schema 必填项符合契约', () => {
+  it('七把工具（S3 五把 + S4 list/pick）都在同一份清单里，schema 必填项符合契约', () => {
     const names = toolsOf().map((entry) => entry.name).sort()
     expect(names).toEqual([
       'decide_post_candidate',
       'get_post_candidate',
+      'list_post_candidates',
+      'pick_post_candidates',
       'read_post_candidate',
       'retry_post_candidate',
       'submit_post_candidate'
@@ -43,6 +45,8 @@ describe('候选池 MCP 工具外壳（S3）', () => {
     expect(requiredOf('read_post_candidate')).toEqual(['gateSessionId', 'candidateId'])
     expect(requiredOf('decide_post_candidate')).toEqual(['gateSessionId', 'candidateId', 'outcome'])
     expect(requiredOf('retry_post_candidate')).toEqual(['candidateId'])
+    expect(requiredOf('list_post_candidates')).toEqual(['pickPass'])
+    expect(requiredOf('pick_post_candidates')).toEqual(['pickPass', 'primaryMaterialId'])
   })
 
   it('submit schema：submittedBy 必填、submittedByLabel 可选；时间字段收 ISO 字符串或毫秒', () => {
@@ -57,7 +61,7 @@ describe('候选池 MCP 工具外壳（S3）', () => {
     expect(schema.properties?.eventAt?.type).toEqual(['string', 'number'])
   })
 
-  it('未接线时五把都如实回未接线（isError + 固定文案），不假装成功', async () => {
+  it('未接线时七把都如实回未接线（isError + 固定文案），不假装成功', async () => {
     for (const tool of toolsOf()) {
       const result = (await tool.call({})) as McpToolCallResult
       expect(result.isError).toBe(true)
@@ -130,6 +134,28 @@ describe('候选池 MCP 工具外壳（S3）', () => {
     ])
   })
 
+  it('list/pick 入参原样转交；pickPass 缺失或不可挑由 we-media 返回具名失败并透出', async () => {
+    const seen: Array<{ tool: string; input: unknown }> = []
+    setPostCandidateToolPorts(okPorts({
+      list: (input) => { seen.push({ tool: 'list', input }); return { ok: true, items: [], counts: { writable: 0, total: 0 } } },
+      pick: (input) => {
+        seen.push({ tool: 'pick', input })
+        return { ok: false, reason: 'pass-used' }
+      }
+    }))
+    const listInput = { pickPass: 'pass-1' }
+    const pickInput = { pickPass: 'pass-1', primaryMaterialId: 'm-1', supplementaryMaterialIds: ['m-2'], primaryViewId: 'v-1', readerMessage: '想写短一点' }
+    const listed = (await toolOf('list_post_candidates').call(listInput)) as McpToolCallResult
+    expect(listed.isError).toBeUndefined()
+    const picked = (await toolOf('pick_post_candidates').call(pickInput)) as McpToolCallResult
+    expect(picked.isError).toBe(true)
+    expect(picked.structuredContent).toMatchObject({ ok: false, reason: 'pass-used' })
+    expect(seen).toEqual([
+      { tool: 'list', input: listInput },
+      { tool: 'pick', input: pickInput }
+    ])
+  })
+
   it('gateSessionId 为主；旧名 sessionId 在兼容期补成 gateSessionId 再转交', async () => {
     const seen: unknown[] = []
     const record = (input: unknown) => { seen.push(input); return { ok: true } }
@@ -172,7 +198,10 @@ describe('候选池 MCP 工具外壳（S3）', () => {
     })
     await provider.start()
     const names = (listed?.() ?? []).map((entry) => entry.name)
-    for (const name of ['submit_post_candidate', 'get_post_candidate', 'read_post_candidate', 'decide_post_candidate', 'retry_post_candidate']) {
+    for (const name of [
+      'submit_post_candidate', 'get_post_candidate', 'read_post_candidate', 'decide_post_candidate', 'retry_post_candidate',
+      'list_post_candidates', 'pick_post_candidates'
+    ]) {
       expect(names).toContain(name)
     }
   })
