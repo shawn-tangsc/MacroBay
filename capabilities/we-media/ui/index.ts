@@ -53,3 +53,15 @@ export { setPostDetailClient, currentPostDetailClient, type PostDetailClient } f
 export { registerPostAgentDirectory, postAgentInfoOf, postAgentIdByTitle, isPostAgentName, type PostAgentInfo } from '../agents/agentDirectory'
 export { createPostRunSourceClient, type PostRunSourceClient } from './read/postRunSourceClient'
 export * from './agentAvatar'
+
+// ── 巳蛇 · 新闻编辑部（静态还原阶段；数据阶段换成真实快照类型）──────────────
+export { NewsroomScreen, type NewsroomScreenProps } from './newsroom/NewsroomScreen'
+export { NewsroomSurface, type NewsroomSurfaceProps } from './newsroom/NewsroomSurface'
+export { newsroomStaticSnapshot } from './newsroom/newsroomStaticData'
+export type {
+  NewsroomResolveText,
+  NewsroomStaticSnapshot,
+  NewsroomStaticPost,
+  NewsroomPoolKind,
+  NewsroomSelection
+} from './newsroom/newsroomModel'

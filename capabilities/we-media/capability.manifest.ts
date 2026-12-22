@@ -32,6 +32,7 @@ export type WeMediaEntrypoint = Readonly<{
 export type WeMediaSurface = Readonly<{
   id: string
   kind: 'drawer'
+  title?: Readonly<{ 'zh-CN': string; 'en-US': string }>
   /** 没写＝经平台详情注册表按记录类型分派，不是壳挂载的组件。 */
   component?: string
   primary?: boolean
@@ -66,9 +67,19 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
   entrypoints: Object.freeze([
     Object.freeze({ id: 'generate_post', access: 'public' as const })
   ]),
-  /** 殿里点巳蛇那一行开的那张抽屉：老发稿单与生成帖子共用这一格，按 workKey 前缀分派内容。 */
+  /**
+   * 殿里点巳蛇头像打开「巳蛇 · 新闻编辑部」（2026-12-22 23:02 用户改入口：不走左侧主菜单）。
+   * 旧 `post-run` 是无效声明（缺 component/title，被适配器跳过），详情分派仍走
+   * `registerSnakeHallDetailContent`，与这个入口无关。
+   */
   surfaces: Object.freeze([
-    Object.freeze({ id: 'post-run', kind: 'drawer' as const, primary: true })
+    Object.freeze({
+      id: 'newsroom',
+      kind: 'drawer' as const,
+      title: Object.freeze({ 'zh-CN': '巳蛇 · 新闻编辑部', 'en-US': 'Snake · Newsroom' }),
+      component: './ui/newsroom/NewsroomSurface',
+      primary: true
+    })
   ])
 })
 

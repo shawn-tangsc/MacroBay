@@ -66,7 +66,7 @@ describe('C7-1 capabilitySurfacesPortFromRegistry', () => {
     expect(() => registerCapabilitySurfacesPort([])).toThrow(/already registered/u)
   })
 
-  it('real registry exposes derivatives cockpit and macro-research policy path; others stay detail-only', () => {
+  it('real registry exposes declared surfaces; undeclared capabilities stay detail-only', () => {
     const port = capabilitySurfacesPortFromRegistry()
     expect(port.surfacesOf('derivatives').map((surface) => surface.id)).toEqual(['contract-cockpit-drawer'])
     expect(port.surfacesOf('derivatives')[0]?.component).toEqual({
@@ -76,10 +76,18 @@ describe('C7-1 capabilitySurfacesPortFromRegistry', () => {
     expect(port.surfacesOf('macro-research')[0]?.component).toEqual({
       module: './ui/policy-path/PolicyPathSurface', export: 'PolicyPathSurface'
     })
+    expect(port.surfacesOf('we-media').map((surface) => surface.id)).toEqual(['newsroom'])
+    expect(port.surfacesOf('we-media')[0]).toMatchObject({
+      capabilityId: 'we-media',
+      kind: 'drawer',
+      primary: true,
+      title: { 'zh-CN': '巳蛇 · 新闻编辑部', 'en-US': 'Snake · Newsroom' },
+      component: { module: './ui/newsroom/NewsroomSurface', export: 'NewsroomSurface' }
+    })
     expect(Object.keys(capabilitySurfaceLoaders)).toEqual(expect.arrayContaining([
-      'derivatives/contract-cockpit-drawer', 'macro-research/policy-path-drawer'
+      'derivatives/contract-cockpit-drawer', 'macro-research/policy-path-drawer', 'we-media/newsroom'
     ]))
-    for (const capabilityId of ['event-watch', 'sentiment', 'we-media', 'intelligence']) {
+    for (const capabilityId of ['event-watch', 'sentiment', 'intelligence']) {
       expect(port.surfacesOf(capabilityId), capabilityId).toEqual([])
     }
   })

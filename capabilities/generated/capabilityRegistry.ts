@@ -1572,8 +1572,13 @@ export const capabilityRegistry = [
       ],
       "surfaces": [
         {
-          "id": "post-run",
+          "id": "newsroom",
           "kind": "drawer",
+          "title": {
+            "zh-CN": "巳蛇 · 新闻编辑部",
+            "en-US": "Snake · Newsroom"
+          },
+          "component": "./ui/newsroom/NewsroomSurface",
           "primary": true
         }
       ]
