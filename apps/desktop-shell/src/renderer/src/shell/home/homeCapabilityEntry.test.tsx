@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 /**
- * 首页能力入口（用户 2026-12-22 定：能力页不进左侧主菜单，首页十二生肖图点击角色打开该能力的隐藏页）。
+ * 首页能力入口（能力页不进左侧主菜单，首页十二生肖图点击角色打开该能力的隐藏页或 surface 抽屉）。
  *
  * 判据：
- *  - 名册里带 `capabilityId` 且壳查得到隐藏页落点的角色节点是真实 `button`，有可访问名，点击回调带该能力 id；
+ *  - 名册里带 `capabilityId` 且壳查得到落点的角色节点是真实 `button`，有可访问名，点击回调带该能力 id 与触发节点；
  *  - 查不到落点的角色节点保持普通 `div`（不假点击、不挂按钮语义）；
  *  - 固定席位没有 `capabilityId`，永远是普通节点。
  */
@@ -101,14 +101,16 @@ function nodeByName(dom: HTMLElement, name: string): HTMLElement | undefined {
 
 describe('首页能力节点入口', () => {
   it('查得到隐藏页的角色节点是真实 button（有可访问名、点击带 capabilityId）；查不到或固定席位保持普通节点', async () => {
-    const clicked: string[] = []
+    const clicked: Array<Readonly<{ capabilityId: string; trigger: HTMLElement | null | undefined }>> = []
     await act(async () => {
       root?.render(createElement(HomeLiveMount, {
         language: 'zh-CN',
         timeZone: 'UTC',
         ports: ports(),
         canOpenCapability: (capabilityId: string) => capabilityId === 'cap-a',
-        onOpenCapability: (capabilityId: string) => { clicked.push(capabilityId) }
+        onOpenCapability: (capabilityId: string, trigger?: HTMLElement | null) => {
+          clicked.push({ capabilityId, trigger })
+        }
       }))
     })
     const dom = await waitForRoot()
@@ -121,14 +123,15 @@ describe('首页能力节点入口', () => {
       platformText['zh-CN'].home.panels.openCapability.replace('{name}', '甲')
     )
     await act(async () => { openable?.click() })
-    expect(clicked).toEqual(['cap-a'])
+    expect(clicked).toEqual([{ capabilityId: 'cap-a', trigger: openable }])
+    expect(clicked[0]?.trigger?.dataset.homeRole).toBe('lead-a')
 
     const notOpenable = nodeByName(dom, '乙')
     expect(notOpenable?.tagName).toBe('DIV')
     expect(notOpenable?.classList.contains('mbh-node--clickable')).toBe(false)
     expect(notOpenable?.getAttribute('aria-label')).toBeNull()
     await act(async () => { notOpenable?.click() })
-    expect(clicked).toEqual(['cap-a'])
+    expect(clicked).toHaveLength(1)
 
     const fixed = nodeByName(dom, '中枢')
     expect(fixed?.tagName).toBe('DIV')

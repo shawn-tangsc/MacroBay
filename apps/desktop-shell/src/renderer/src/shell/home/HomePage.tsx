@@ -37,10 +37,10 @@ export type HomePageProps = Readonly<{
   selectedTaskId?: string | null
   /** 页头动作槽（由容器挂产品组件；壳不认识业务，也不给组件传 props）。 */
   headerActions?: React.ReactNode
-  /** 该能力是否有一个可打开的隐藏页（由壳按生成注册表给出；无落点返回 false）。 */
+  /** 该能力是否有可打开的落点（隐藏页或 surface 抽屉；由壳按生成注册表给出；无落点返回 false）。 */
   canOpenCapability?: (capabilityId: string) => boolean
-  /** 打开该能力的隐藏页（壳传入 activateNavKey(routePath)）。 */
-  onOpenCapability?: (capabilityId: string) => void
+  /** 打开该能力的落点（隐藏页或 surface 抽屉）；trigger 为被点击的节点，供抽屉关闭后回焦。 */
+  onOpenCapability?: (capabilityId: string, trigger?: HTMLElement | null) => void
   /** 从能力隐藏页返回首页的一次性 focus handoff 请求；缺失或普通导航时不抢焦点。 */
   returnFocus?: HomeReturnFocusRequest
   /** 本次请求已处理（壳清掉请求，避免之后的普通导航/重渲染再次聚焦）。 */
@@ -227,8 +227,8 @@ export function HomePage({
         canOpen: (role) => role.capabilityId !== undefined
           && onOpenCapabilityRef.current !== undefined
           && canOpenCapabilityRef.current?.(role.capabilityId) === true,
-        open: (role) => {
-          if (role.capabilityId !== undefined) onOpenCapabilityRef.current?.(role.capabilityId)
+        open: (role, trigger) => {
+          if (role.capabilityId !== undefined) onOpenCapabilityRef.current?.(role.capabilityId, trigger ?? null)
         },
         label: (name) => fillTemplate(copy.panels.openCapability, { name })
       }

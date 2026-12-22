@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 /**
- * 首页节点稳定标记与「从能力隐藏页返回首页」焦点交接：
+ * 首页节点稳定标记与「从现有能力隐藏页返回首页」焦点交接：
  *  - 节点带 `data-home-role="<agentId>"`（午马是 zodiac-horse），可访问名与其他角色节点类型不变；
- *  - 仅当上一页是隐藏产品页、当前页是首页时产生一次性 focus handoff，焦点落对应节点按钮；
- *  - 普通导航进首页不抢焦点，隐藏页返回后再次普通重渲染也不重复抢焦点。
+ *  - 仅当上一页是隐藏产品页（申猴等现状）、当前页是首页时产生一次性 focus handoff，焦点落对应节点按钮；
+ *  - 午马改走 surface 抽屉后不再依赖隐藏页；普通导航进首页不抢焦点，处理后重渲染也不重复抢焦点。
  */
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -37,11 +37,6 @@ const projection: AgentHallProjection = {
 }
 
 const hiddenEntries: readonly GeneratedProductMenuEntry[] = [
-  {
-    id: 'crypto.retrospect-cockpit', productId: 'crypto', productName: title('数字货币', 'Crypto'),
-    title: title('午马 · 持仓复盘', 'Horse · Position review'), icon: 'chart-candlestick', order: 40,
-    routePath: '/crypto/retrospect-cockpit', hidden: true, capabilityId: 'retrospect', load: async () => ({})
-  },
   {
     id: 'crypto.intelligence-bazaar', productId: 'crypto', productName: title('数字货币', 'Crypto'),
     title: title('申猴 · 情报黑市', 'Monkey · Intelligence Bazaar'), icon: 'radar', order: 30,
@@ -128,7 +123,7 @@ function ReturnHarness(props: Readonly<{
   navKey: string
   tick?: number
   ports: AgentHallLivePorts
-  onOpenCapability?: (capabilityId: string) => void
+  onOpenCapability?: (capabilityId: string, trigger?: HTMLElement | null) => void
 }>): ReturnType<typeof createElement> {
   const { request, onHandled } = useHomeReturnFocus({
     activeNavKey: props.navKey,
@@ -174,19 +169,20 @@ describe('首页节点标记与隐藏页返回焦点', () => {
     expect(nodes.includes(document.activeElement as HTMLElement)).toBe(false)
   })
 
-  it('从隐藏页返回首页：钩子产生一次性请求，焦点落午马节点；再次普通重渲染不抢焦点', async () => {
+  it('从现有隐藏页返回首页：钩子产生一次性请求，焦点落对应节点；再次普通重渲染不抢焦点', async () => {
     const fake = ports()
     await act(async () => {
-      root?.render(createElement(ReturnHarness, { navKey: '/crypto/retrospect-cockpit', ports: fake }))
+      root?.render(createElement(ReturnHarness, { navKey: '/crypto/intelligence-bazaar', ports: fake }))
     })
     const dom = await waitForRoot()
-    expect(dom.querySelector<HTMLElement>('[data-home-role="zodiac-horse"]')).not.toBeNull()
-    expect(dom.querySelector<HTMLElement>('[data-home-role="zodiac-horse"]')).not.toBe(document.activeElement)
+    expect(dom.querySelector<HTMLElement>('[data-home-role="zodiac-monkey"]')).not.toBeNull()
+    expect(dom.querySelector<HTMLElement>('[data-home-role="zodiac-monkey"]')).not.toBe(document.activeElement)
     await act(async () => {
       root?.render(createElement(ReturnHarness, { navKey: 'home', ports: fake }))
     })
-    const horse = dom.querySelector<HTMLElement>('[data-home-role="zodiac-horse"]')
-    expect(document.activeElement).toBe(horse)
+    const monkey = dom.querySelector<HTMLElement>('[data-home-role="zodiac-monkey"]')
+    expect(document.activeElement).toBe(monkey)
+    expect(dom.querySelector<HTMLElement>('[data-home-role="zodiac-horse"]')).not.toBe(document.activeElement)
     // 请求已被消费；用户把焦点移走后普通重渲染不再把焦点抢回节点。
     const other = document.createElement('button')
     document.body.appendChild(other)
@@ -213,11 +209,10 @@ describe('首页节点标记与隐藏页返回焦点', () => {
   })
 
   it('隐藏页判定：只认上一页命中 hidden 且带 capabilityId 的注册项', () => {
-    expect(homeReturnCapabilityOf('/crypto/retrospect-cockpit', 'home', hiddenEntries)).toBe('retrospect')
-    expect(homeReturnCapabilityOf('crypto.retrospect-cockpit', 'home', hiddenEntries)).toBe('retrospect')
     expect(homeReturnCapabilityOf('/crypto/intelligence-bazaar', 'home', hiddenEntries)).toBe('intelligence')
+    expect(homeReturnCapabilityOf('crypto.intelligence-bazaar', 'home', hiddenEntries)).toBe('intelligence')
     expect(homeReturnCapabilityOf('/crypto/intelligence', 'home', hiddenEntries)).toBeUndefined()
-    expect(homeReturnCapabilityOf('/crypto/retrospect-cockpit', '/crypto/intelligence', hiddenEntries)).toBeUndefined()
+    expect(homeReturnCapabilityOf('/crypto/intelligence-bazaar', '/crypto/intelligence', hiddenEntries)).toBeUndefined()
     expect(homeReturnCapabilityOf(null, 'home', hiddenEntries)).toBeUndefined()
   })
 })

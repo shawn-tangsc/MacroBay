@@ -12,6 +12,9 @@ import type { GeneratedProductMenuEntry, GeneratedProductSettingsEntry } from '@
 import type { PlatformText } from '../i18n/platformText'
 import type { BuiltInPageMounts, createBuiltInPageAdapters } from './workspace/builtInPageAdapters'
 import { HomeLiveMount } from './home/HomeLiveMount'
+import { CapabilitySurfaceHost } from './agent-hall/CapabilitySurfaceHost'
+import { useCapabilitySurfaceHost } from './agent-hall/useCapabilitySurfaceHost'
+import { hiddenCapabilityRoutesOf, homeCapabilityEntryOf } from './home/homeCapabilityEntry'
 import { useHomeReturnFocus } from './home/useHomeReturnFocus'
 import { ShellPageIcon } from './navigation/ShellPageIcon'
 import type { ShellWorkspacePage } from './navigation/workspacePageRegistry'
@@ -111,28 +114,31 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
     shellWorkspacePages, settingsDraftOwner, getAntdTheme, renderSettings
   } = props
   const activateNavKey = onActivateNavKey
+  const {
+    surface: capabilitySurface,
+    openSurface: openCapabilitySurface,
+    closeSurface: closeCapabilitySurface
+  } = useCapabilitySurfaceHost()
   // 通知中心那颗「去设置」：现在恒定指向平台通知设置页（`settings` / `notifications`），
   // 不再依赖产品设置抽屉声明（设置抽屉已归 capabilities/settings-hub）。
   const notificationSettingsEntry = resolveNotificationCenterSettingsEntry()
   /**
-   * 能力隐藏页的落点表：只由生成注册表给出（`hidden: true` + `capabilityId`），壳层不写任何能力名或路由。
-   * 首页角色节点点下去按这里查路由，查不到就不让那个节点变成可点击。
+   * 首页能力节点的落点：隐藏页路由只由生成注册表给出（`hidden: true` + `capabilityId`），
+   * 没有隐藏页的能力按 surface 声明打开抽屉；两者都没有时节点保持不可点。
    */
-  const hiddenCapabilityRoutes = useMemo(() => {
-    const routes = new Map<string, string>()
-    for (const entry of productMenuEntries) {
-      if (entry.hidden === true && entry.capabilityId !== undefined) {
-        routes.set(entry.capabilityId, entry.routePath)
-      }
+  const hiddenCapabilityRoutes = useMemo(() => hiddenCapabilityRoutesOf(productMenuEntries), [productMenuEntries])
+  const canOpenCapability = (capabilityId: string): boolean =>
+    homeCapabilityEntryOf(capabilityId, hiddenCapabilityRoutes) !== undefined
+  const onOpenCapability = (capabilityId: string, trigger?: HTMLElement | null): void => {
+    const entry = homeCapabilityEntryOf(capabilityId, hiddenCapabilityRoutes)
+    if (entry === undefined) return
+    if (entry.kind === 'hidden-page') {
+      activateNavKey(entry.routePath)
+      return
     }
-    return routes
-  }, [productMenuEntries])
-  const canOpenCapability = (capabilityId: string): boolean => hiddenCapabilityRoutes.has(capabilityId)
-  const onOpenCapability = (capabilityId: string): void => {
-    const routePath = hiddenCapabilityRoutes.get(capabilityId)
-    if (routePath !== undefined) activateNavKey(routePath)
+    openCapabilitySurface(entry.declaration, trigger)
   }
-  // 从能力隐藏页（如 `retrospect-cockpit`）返回首页：只在这次导航做一次焦点交接，普通进首页不抢焦点。
+  // 从现有能力隐藏页（如申猴）返回首页：只在这次导航做一次焦点交接，普通进首页不抢焦点。
   const homeReturnFocus = useHomeReturnFocus({ activeNavKey, workspaceTabState, productMenuEntries })
 
   function renderWorkspace(): React.ReactElement {
@@ -464,6 +470,11 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
           <ShellAgentDock label={t.nav.chief} labelKey="nav.chief" statusLabels={t.agentDock.status} />
         </div>
       </main>
+      <CapabilitySurfaceHost
+        surface={capabilitySurface}
+        language={settings.language}
+        onClose={closeCapabilitySurface}
+      />
       </div>
       </ShellLanguageProvider>
       </ShellTimeZoneProvider>

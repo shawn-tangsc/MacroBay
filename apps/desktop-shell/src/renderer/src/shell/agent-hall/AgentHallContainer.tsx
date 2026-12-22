@@ -23,7 +23,9 @@ import { hallDisplayRosterOf, hallLeadActors, hallNameRosterOf, policyOf } from 
 import { hallCopyOf, platformHallResolveText } from './text'
 import { AgentHall, type HallActorCell } from './AgentHall'
 import { TaskDetailDrawer } from './TaskDetailDrawer'
-import { SurfaceHost } from './SurfaceHost'
+import { CapabilitySurfaceHost } from './CapabilitySurfaceHost'
+import type { SurfaceLoaders } from './SurfaceHost'
+import { useCapabilitySurfaceHost } from './useCapabilitySurfaceHost'
 import { registerGenericDetailDefaults, setDetailDefaultsContext } from './detailDefaults'
 import './agentHall.css'
 
@@ -41,7 +43,7 @@ export type AgentHallContainerProps = Readonly<{
   /** C7-1：surface 选中后的回调；C7-2 由容器接上实际抽屉渲染。 */
   onOpenSurface?: (surface: HallSurfaceDeclaration, trigger?: HTMLElement | null) => void
   /** 用例注入假 surface 装载器；生产走生成的 capabilitySurfaceLoaders。 */
-  surfaceLoaders?: Parameters<typeof SurfaceHost>[0]['loaders']
+  surfaceLoaders?: SurfaceLoaders
 }>
 
 function useResolvedLanguage(): AppLanguage {
@@ -200,18 +202,14 @@ function HallBody(input: Readonly<{
     [props.detailOf, client, input]
   )
   const onClose = useCallback(() => input.setDetail(null), [input])
-  const [surface, setSurface] = useState<Readonly<{
-    declaration: HallSurfaceDeclaration
-    returnFocusTo: HTMLElement | null
-  }> | null>(null)
+  const { surface, openSurface, closeSurface } = useCapabilitySurfaceHost()
   const onOpenSurface = useCallback((declaration: HallSurfaceDeclaration, trigger?: HTMLElement | null) => {
     if (props.onOpenSurface !== undefined) {
       props.onOpenSurface(declaration, trigger)
       return
     }
-    setSurface({ declaration, returnFocusTo: trigger ?? null })
-  }, [props.onOpenSurface])
-  const onCloseSurface = useCallback(() => setSurface(null), [])
+    openSurface(declaration, trigger)
+  }, [props.onOpenSurface, openSurface])
 
   /** 滚到底自动加载：列表底部零高度哨兵进视口就取更早一页；到底/在飞由 feed 自己挡。 */
   const sentinelRef = useRef<HTMLDivElement | null>(null)
@@ -303,15 +301,12 @@ function HallBody(input: Readonly<{
           timeOf={input.timeOf}
           leadOf={leadOf}
         />
-        {surface === null ? null : (
-          <SurfaceHost
-            surface={surface.declaration}
-            language={language}
-            onClose={onCloseSurface}
-            {...(surface.returnFocusTo === null ? {} : { returnFocusTo: surface.returnFocusTo })}
-            {...(props.surfaceLoaders === undefined ? {} : { loaders: props.surfaceLoaders })}
-          />
-        )}
+        <CapabilitySurfaceHost
+          surface={surface}
+          language={language}
+          onClose={closeSurface}
+          {...(props.surfaceLoaders === undefined ? {} : { loaders: props.surfaceLoaders })}
+        />
       </div>
     </ShellLanguageProvider>
   )

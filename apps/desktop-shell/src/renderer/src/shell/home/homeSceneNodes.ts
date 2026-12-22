@@ -9,10 +9,10 @@ import type { ResolvedHomeRole as HomeRole, ResolvedRoleStatus as HomeRoleStatus
 
 export type SceneNode = HomeNodeLike & { role: HomeRole; element: HTMLElement; tag: HTMLElement }
 
-/** 节点能否打开能力隐藏页由页面容器决定；查不到落点就返回 false，节点保持普通 div。 */
+/** 节点能否打开能力落点（隐藏页或 surface 抽屉）由页面容器决定；查不到落点就返回 false，节点保持普通 div。 */
 export type SceneNodeAction = Readonly<{
   canOpen: (role: HomeRole) => boolean
-  open: (role: HomeRole) => void
+  open: (role: HomeRole, trigger?: HTMLElement | null) => void
   /** 节点的可访问名（例如「打开：{name}」）。 */
   label: (name: string) => string
 }>
@@ -38,7 +38,7 @@ export function createSceneNodes(
       button.type = 'button'
       button.className = 'mbh-node mbh-node--clickable'
       button.setAttribute('aria-label', action.label(role.name))
-      button.addEventListener('click', () => action.open(role))
+      button.addEventListener('click', () => action.open(role, button))
       element = button
     } else {
       element = document.createElement('div')

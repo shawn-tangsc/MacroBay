@@ -52,10 +52,10 @@ export function HomeLiveMount(props: Readonly<{
   timeZone?: string
   /** 测试/嵌入注入；缺省经 agent-hall client 走平台 agentHall 通道。 */
   ports?: AgentHallLivePorts
-  /** 能力隐藏页是否可打开；壳主窗按生成注册表传入，分离首页页窗本轮不接。 */
+  /** 能力落点（隐藏页或 surface 抽屉）是否可打开；壳主窗按生成注册表传入，分离首页页窗本轮不接。 */
   canOpenCapability?: (capabilityId: string) => boolean
-  /** 打开能力隐藏页；壳主窗传入 activateNavKey(routePath)。 */
-  onOpenCapability?: (capabilityId: string) => void
+  /** 打开能力落点（隐藏页或 surface 抽屉）；trigger 为被点击的首页节点，供抽屉关闭后回焦。 */
+  onOpenCapability?: (capabilityId: string, trigger?: HTMLElement | null) => void
   /** 从能力隐藏页返回首页时的一次性焦点请求（普通进首页不传）。 */
   returnFocus?: HomeReturnFocusRequest
   onReturnFocusHandled?: () => void
