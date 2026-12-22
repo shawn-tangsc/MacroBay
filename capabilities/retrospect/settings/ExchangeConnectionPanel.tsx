@@ -299,6 +299,7 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
   const canEnable = slot.hasCredentials && slot.permissions.every((item) => item.status === 'available')
   const isStream = catalogEntry?.listCategory === 'implemented' && catalogEntry.sync.realtime === 'stream'
   const credentialMode = !slot.hasCredentials || editing ? 'form' : 'saved'
+  const showSavedSections = slot.hasCredentials && !editing
 
   return <div className="retrospect-settings" ref={containerRef}>
     <h2 className="retrospect-settings__title" ref={titleRef} tabIndex={-1}>{t('retrospect.settings.title')}</h2>
@@ -384,7 +385,7 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
       {removedNotice && !slot.hasCredentials
         ? <InlineNotice resolveText={t} tone="info" wrap>{t('retrospect.settings.credentialsRemoved')}</InlineNotice>
         : null}
-      {slot.hasCredentials
+      {showSavedSections
         ? <ConnectionStatusSection
           busy={busy}
           canEnable={canEnable}
@@ -417,10 +418,10 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
         onTest={() => { void (slot.hasCredentials && !editing ? onSavedTest(slot) : onTest(slot)) }}
         slot={slot}
         testResult={testResult} />
-      {slot.hasCredentials
+      {showSavedSections
         ? <PermissionChecksSection slot={slot} />
         : null}
-      {slot.hasCredentials
+      {showSavedSections
         ? <ConnectionSyncSection
           busy={busy}
           isStream={isStream}
@@ -448,7 +449,7 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
           }}
           slot={slot} />
         : null}
-      {slot.hasCredentials
+      {showSavedSections
         ? <CredentialActionsSection
           busy={busy}
           onClear={() => onClear(slot)}

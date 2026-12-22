@@ -191,7 +191,7 @@ describe('ExchangeConnectionPanel（B1 配置面）', () => {
     expect(host.textContent).not.toContain('持仓复盘')
     expect(host.textContent).not.toContain('Position review')
     expect(host.querySelector('.retrospect-settings > .retrospect-settings__disclosure')).toBeNull()
-    const credsSection = host.querySelector('section[aria-label="只读凭据"]')
+    const credsSection = host.querySelector('section[aria-label="连接交易所账户"]')
     expect(credsSection?.textContent).toContain('午马只读你的账户，不会下单、撤单或转账。')
     expect(credsSection?.querySelector('h3')?.textContent).toBe('连接交易所账户')
     const cards = [...host.querySelectorAll<HTMLButtonElement>('[data-connection-card]')]
@@ -271,7 +271,11 @@ describe('ExchangeConnectionPanel（B1 配置面）', () => {
     await typeInto(inputs[1]!, OKX_FIELDS.apiSecret)
     await act(async () => buttonByText(host, '测试连接').click())
     await flush()
-    expect(host.querySelector('section[aria-label="只读凭据"]')?.textContent).toContain('必填字段未填：Passphrase。')
+    const formSection = host.querySelector('section[aria-label="连接交易所账户"]')
+    expect(formSection?.textContent).toContain('必填字段未填：Passphrase。')
+    const formText = formSection?.textContent ?? ''
+    expect(formText.indexOf('午马只读你的账户，不会下单、撤单或转账。'))
+      .toBeLessThan(formText.indexOf('必填字段未填：Passphrase。'))
     expect(calls.filter((call) => call.method === 'retrospect.testConnection')).toHaveLength(0)
     expect(buttonByText(host, '保存凭证').disabled).toBe(true)
 
@@ -279,7 +283,9 @@ describe('ExchangeConnectionPanel（B1 配置面）', () => {
     await act(async () => buttonByText(host, '测试连接').click())
     await flush()
     expect(host.textContent).toContain('凭证校验通过，可以保存并启用。')
-    expect(host.querySelector('section[aria-label="只读凭据"]')?.querySelectorAll('.retrospect-settings__check-row')).toHaveLength(5)
+    const testedForm = host.querySelector('section[aria-label="连接交易所账户"]')
+    expect(testedForm?.querySelectorAll('.retrospect-settings__check-row')).toHaveLength(5)
+    expect(testedForm?.textContent).toContain('只读权限检查')
     expect(buttonByText(host, '保存凭证').disabled).toBe(false)
 
     // 测试后改任一字段：作废测试，保存再次禁用
@@ -310,7 +316,7 @@ describe('ExchangeConnectionPanel（B1 配置面）', () => {
     expect(replaceButton).toBeDefined()
     await act(async () => replaceButton!.click())
     await flush()
-    expect(host.querySelector('section[aria-label="只读凭据"] h3')?.textContent).toBe('更换凭证')
+    expect(host.querySelector('section[aria-label="更换凭证"] h3')?.textContent).toBe('更换凭证')
     const cancelButton = [...host.querySelectorAll<HTMLButtonElement>('button')]
       .find((candidate) => candidate.textContent?.replace(/\s+/gu, '') === '取消')
     expect(cancelButton).toBeDefined()
@@ -354,6 +360,45 @@ describe('ExchangeConnectionPanel（B1 配置面）', () => {
     await waitFor(() => host.textContent?.includes('成交更新') ?? false)
     expect(host.textContent).toContain('轮询')
     expect(host.textContent).not.toContain('实时成交流')
+  })
+
+  it('更换凭证态只显示凭据表单：旧状态/同步/凭证操作隐藏，测试后只有一份 5 项检查且带小节标题', async () => {
+    const service = makeService()
+    await service.saveConnection({ exchangeId: 'okx' })
+    await service.testConnection({ exchangeId: 'okx', fields: OKX_FIELDS })
+    await service.setCredentials({ connectionId: 'okx-primary', fields: OKX_FIELDS })
+    await service.setConnectionEnabled({ connectionId: 'okx-primary', enabled: true })
+    const { host } = await mountPanel(service, { focusTarget: 'okx-primary' })
+    await waitFor(() => host.querySelector('[data-connection-card="okx"]')?.getAttribute('aria-pressed') === 'true')
+    expect(host.textContent).toContain('连接状态')
+    expect(host.textContent).toContain('同步')
+    expect(host.textContent).toContain('凭证操作')
+    expect(host.querySelectorAll('.retrospect-settings__check-rows')).toHaveLength(1)
+    expect(host.querySelectorAll('.retrospect-settings__check-row')).toHaveLength(5)
+
+    await act(async () => buttonByText(host, '更换凭证').click())
+    await flush()
+    const replaceSection = host.querySelector('section[aria-label="更换凭证"]')
+    expect(replaceSection?.querySelector('h3')?.textContent).toBe('更换凭证')
+    expect(host.textContent).not.toContain('连接状态')
+    expect(host.textContent).not.toContain('凭证操作')
+    expect(host.querySelectorAll('.retrospect-settings__check-row')).toHaveLength(0)
+    const inputs = [...host.querySelectorAll<HTMLInputElement>('input')]
+    expect(inputs).toHaveLength(3)
+    await typeInto(inputs[0]!, OKX_FIELDS.apiKey)
+    await typeInto(inputs[1]!, OKX_FIELDS.apiSecret)
+    await typeInto(inputs[2]!, OKX_FIELDS.passphrase)
+    await act(async () => buttonByText(host, '测试连接').click())
+    await waitFor(() => host.textContent?.includes('凭证校验通过，可以保存并启用。') ?? false)
+    expect(host.querySelectorAll('.retrospect-settings__check-rows')).toHaveLength(1)
+    expect(host.querySelectorAll('.retrospect-settings__check-row')).toHaveLength(5)
+    expect(replaceSection?.textContent).toContain('只读权限检查')
+
+    await act(async () => buttonByText(host, '取消').click())
+    await flush()
+    expect(host.querySelector('section[aria-label="只读凭据"]')).not.toBeNull()
+    expect(host.textContent).toContain('连接状态')
+    expect(host.textContent).toContain('凭证操作')
   })
 
   it('刷新遇到权限不足：页面不露 {missing} 占位符，最近错误用短因', async () => {

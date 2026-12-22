@@ -79,7 +79,7 @@ export function ExchangeCredentialSection(props: ExchangeCredentialSectionProps)
     }
   }
 
-  return <section className="retrospect-settings__section" aria-label={t('retrospect.settings.creds')}>
+  return <section className="retrospect-settings__section" aria-label={t(headingKey)}>
     <div className="retrospect-settings__section-head">
       <h3>{t(headingKey)}</h3>
       <Popover
@@ -98,10 +98,10 @@ export function ExchangeCredentialSection(props: ExchangeCredentialSectionProps)
     </div>
     {showForm
       ? <div className="retrospect-settings__form">
+        <InlineNotice resolveText={t} tone="info" wrap>{t('retrospect.settings.disclosure')}</InlineNotice>
         {props.notice === null
           ? null
           : <InlineNotice resolveText={t} tone={props.notice.tone} wrap>{t(props.notice.key, props.notice.params)}</InlineNotice>}
-        <InlineNotice resolveText={t} tone="info" wrap>{t('retrospect.settings.disclosure')}</InlineNotice>
         {slot.credentialFields.map((field) => {
           const label = localize(field.label)
           const visible = visibleFieldId === field.id
@@ -156,7 +156,14 @@ export function ExchangeCredentialSection(props: ExchangeCredentialSectionProps)
             {t(testNotice.key, { missing: testMissing.join(t('retrospect.settings.listSeparator')) })}
           </InlineNotice>
           : null}
-        {props.testResult === null ? null : <PermissionRows permissions={props.testResult.permissions} />}
+        {props.testResult === null
+          ? null
+          : <>
+            <div className="retrospect-settings__section-head">
+              <h4 className="retrospect-settings__subhead">{t('retrospect.settings.readChecks')}</h4>
+            </div>
+            <PermissionRows permissions={props.testResult.permissions} />
+          </>}
       </div>
       : <div className="retrospect-settings__saved">
         {props.notice === null
