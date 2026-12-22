@@ -609,6 +609,111 @@ describe('界面设计复签项 D1–D8', () => {
   })
 })
 
+describe('界面设计复核：图例唯一、十字光标、地图浮牌定位', () => {
+  const cssFiles = ['dogDetail.css', 'dogDetailExtra.css', '../../positioning/PositioningPanel.css', '../cockpitDrawer.css'] as const
+  const rules = (): { selector: string; body: string }[] => {
+    const comment = /\/\*[\s\S]*?\*\//gu
+    const out: { selector: string; body: string }[] = []
+    for (const file of cssFiles) {
+      const css = readFileSync(join(import.meta.dirname, file), 'utf8').replace(comment, ' ')
+      for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/gu)) {
+        out.push({ selector: match[1]!.trim(), body: match[2]! })
+      }
+    }
+    return out
+  }
+  const parts = (selector: string): string[] => selector.split(',').map((part) => part.trim())
+  const matchesSelector = (node: Element, selector: string): boolean => {
+    try {
+      return node.matches(selector)
+    } catch {
+      return false
+    }
+  }
+
+  it('多空比面板只有一套图例：旧组件自带的头与三条序列各一次，详情页不再另画 .lsr-legend', async () => {
+    const host = await mount()
+    const panel = host.querySelector('#m-lsr')!
+    expect(panel.querySelectorAll('.mi-positioning-ratio__head')).toHaveLength(1)
+    expect(panel.querySelectorAll('.mi-positioning-ratio__legend')).toHaveLength(1)
+    expect(panel.querySelectorAll('.mi-positioning-ratio__legend li')).toHaveLength(3)
+    expect(panel.querySelector('.lsr-legend')).toBeNull()
+    expect(panel.querySelectorAll('.legend')).toHaveLength(0)
+    const windowText = panel.querySelector('.mi-positioning-ratio__window')?.textContent ?? ''
+    expect(windowText.length).toBeGreaterThan(0)
+    expect((panel.textContent ?? '').split(windowText)).toHaveLength(2)
+    for (const series of ['大户持仓比', '大户账户比', '全市场账户比']) {
+      expect((panel.textContent ?? '').split(series), series).toHaveLength(2)
+    }
+  })
+
+  it('六块图在指针所在元素（或其祖先）上都有 cursor: crosshair', async () => {
+    const proto = HTMLElement.prototype
+    const wd = Object.getOwnPropertyDescriptor(proto, 'clientWidth')
+    const hd = Object.getOwnPropertyDescriptor(proto, 'clientHeight')
+    Object.defineProperty(proto, 'clientWidth', { configurable: true, get: () => 600 })
+    Object.defineProperty(proto, 'clientHeight', { configurable: true, get: () => 300 })
+    let host: HTMLElement
+    try {
+      host = await mount()
+    } finally {
+      if (wd === undefined) delete (proto as { clientWidth?: unknown }).clientWidth
+      else Object.defineProperty(proto, 'clientWidth', wd)
+      if (hd === undefined) delete (proto as { clientHeight?: unknown }).clientHeight
+      else Object.defineProperty(proto, 'clientHeight', hd)
+    }
+    const crosshair = rules().filter((rule) => /cursor\s*:\s*crosshair/iu.test(rule.body))
+    const hasCrosshair = (node: Element): boolean => {
+      for (let current: Element | null = node; current !== null; current = current.parentElement) {
+        if (crosshair.some((rule) => parts(rule.selector).some((part) => matchesSelector(current!, part)))) return true
+      }
+      return false
+    }
+    const targets: readonly [string, string][] = [
+      ['持仓/费率', '#m-oi .mi-positioning-panel__chart svg'],
+      ['多空比', '#m-lsr .mi-positioning-ratio__plot svg'],
+      ['成交密集带', '#m-vp .mi-positioning-footprint__plot svg'],
+      ['爆仓历史柱', '#m-hist .mi-cockpit-drawer__chart-focus'],
+      ['清算热力图', '#m-heat .mi-cockpit-drawer__heatmap'],
+      ['清算地图', '#m-liqmap .mi-cockpit-drawer__map']
+    ]
+    for (const [label, selector] of targets) {
+      const node = host.querySelector(selector)
+      expect(node, `${label} 图元素`).not.toBeNull()
+      expect(hasCrosshair(node!), `${label} 缺 cursor: crosshair`).toBe(true)
+    }
+  })
+
+  it('清算地图浮牌以 .mi-cockpit-drawer__chart-box 为定位祖先，而不是外层 .chart 或整页根', async () => {
+    const elems = Element.prototype
+    const gb = Object.getOwnPropertyDescriptor(elems, 'getBoundingClientRect')
+    Object.defineProperty(elems, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({ x: 0, y: 0, left: 0, top: 0, right: 600, bottom: 300, width: 600, height: 300, toJSON: () => ({}) })
+    })
+    try {
+      const host = await mount()
+      const svg = host.querySelector('#m-liqmap .mi-cockpit-drawer__map')!
+      await act(async () => {
+        svg.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 300, clientY: 150 }))
+      })
+      const tip = host.querySelector('#m-liqmap [data-map-tooltip]')
+      expect(tip).not.toBeNull()
+      const box = host.querySelector('#m-liqmap .mi-cockpit-drawer__chart-box')!
+      expect(tip!.parentElement).toBe(box)
+      const positioned = rules().filter((rule) => /position\s*:\s*(relative|absolute|fixed|sticky)/iu.test(rule.body))
+      const isPositioned = (node: Element): boolean =>
+        positioned.some((rule) => parts(rule.selector).some((part) => matchesSelector(node, part)))
+      let holder: Element | null = tip!.parentElement
+      while (holder !== null && !isPositioned(holder)) holder = holder.parentElement
+      expect(holder, '浮牌的定位祖先').toBe(box)
+    } finally {
+      if (gb === undefined) delete (elems as { getBoundingClientRect?: unknown }).getBoundingClientRect
+      else Object.defineProperty(elems, 'getBoundingClientRect', gb)
+    }
+  })
+})
+
 describe('戌狗详情抽屉壳：平台 Drawer（modal / full），内容与页面同一份', () => {
   it('用平台 Drawer：标题与关闭键归组件；不重复页面顶栏；支持关闭', async () => {
     const onClose = vi.fn()

@@ -194,6 +194,7 @@
 .mi-cockpit-drawer__chart-box {
   min-width: 0;
   width: 100%;
+  position: relative;
 }
 
 /*
@@ -258,7 +259,7 @@
 .mi-cockpit-drawer__extras-chart [data-bar][data-selected='true'] rect { opacity: 1; }
 
 /* 键盘焦点要看得见（焦点环只贴图区，不撑开版式）。 */
-.mi-cockpit-drawer__chart-focus { position: relative; outline-offset: 4px; }
+.mi-cockpit-drawer__chart-focus { position: relative; outline-offset: 4px; cursor: crosshair; }
 .mi-cockpit-drawer__chart-focus:focus-visible { outline: 2px solid var(--mi-dashboard-text); }
 
 /* 悬停浮层：放在选中柱的另一侧，不遮住正在读的那根；不接鼠标事件。 */

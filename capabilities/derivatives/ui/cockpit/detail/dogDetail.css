@@ -348,7 +348,6 @@
 .zd-root .oi-judge b{color:var(--zd-lime);margin-left:6px}
 .zd-root .oi-charts{min-width:0}
 .zd-root .mini-t{font-size:var(--zd-fs-11-5);color:var(--zd-c52);padding:0 4px}
-.zd-root .lsr-legend{padding-top:10px}
 .zd-root .toggle{display:flex;align-items:center;gap:8px;font-size:var(--zd-fs-12);color:var(--zd-c52);cursor:pointer}
 .zd-root .toggle input{display:none}
 .zd-root .toggle i{width:34px;height:18px;border-radius:999px;background:var(--zd-c12);position:relative;transition:.2s}
@@ -844,4 +843,3 @@
   flex:1 1 auto;
   min-height:0;
 }
-
