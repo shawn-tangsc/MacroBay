@@ -1,9 +1,13 @@
 /**
- * 巳蛇 · 新闻编辑部 — 静态还原阶段的纯模型。
+ * 巳蛇 · 新闻编辑部 — 视图模型（S1 真实数据接入）。
  *
- * 只做「一条判据只写一处」的派生：固定 11 棒、短 id、群名隐藏、展示顺序与候选字段。
- * 不含任何 IPC/存储读取；静态阶段的数据来自 `newsroomStaticData.ts`。
+ * 只做「一条判据只写一处」的派生：固定 11 棒、短 id、群名隐藏、运行态投影。
+ * 读口与数据来源在 `ui/read/newsroomReadClient.ts`；本文件不读 IPC。
  */
+import type { PostBoardListCounts, PostBoardListRow } from '../../contracts/postBoardList'
+import type { PostRunSource } from '../../contracts/postRunSource'
+import { writerDisplayName } from '../../agents/writerNames'
+
 export const NEWSROOM_KEY_BASE = 'pages.weMedia.newsroom'
 
 export type NewsroomResolveText = (
@@ -59,65 +63,87 @@ export function stepNoText(index: number, resolveText: NewsroomResolveText): str
   return resolveText(newsroomKey('stepNo'), { n: index + 1, total: NEWSROOM_STEPS.length })
 }
 
-export type NewsroomStaticPost = Readonly<{
-  id: string
-  state: string
-  groupName: string | null
-  title: string
-  bodyText: string
-  writer: string | null
-  bodyLen: number
-  /** UTC 瞬时（ISO）；展示时按读者时区格式化。 */
-  updatedAt: string
-}>
-
-export type NewsroomProviderKind = 'module' | 'agent' | 'hou' | 'image' | 'link' | 'user'
-export type NewsroomCanWrite = 'yes' | 'no'
-export type NewsroomValidity = '24h' | '12h' | '48h' | '3d' | '7d' | 'nextData' | 'none'
-export type NewsroomLife = 'ok' | 'soon' | 'gone' | 'no'
-
-export type NewsroomIntake = Readonly<{
-  canWrite: NewsroomCanWrite
-  validity: NewsroomValidity
-  life: NewsroomLife
-}>
-
-export type NewsroomStaticMaterialItem = Readonly<{
-  text: string
-  src: string | null
-  by: NewsroomProviderKind
-  intake: NewsroomIntake
-}>
-
-export type NewsroomStaticViewItem = Readonly<{
-  text: string
-  by: NewsroomProviderKind
-  intake: NewsroomIntake
-}>
-
-export type NewsroomPoolKind = 'material' | 'view'
-
-export type NewsroomStaticSnapshot = Readonly<{
-  meta: Readonly<{ exportedAt: string }>
-  writing: readonly NewsroomStaticPost[]
-  published: readonly NewsroomStaticPost[]
-  pools: Readonly<{
-    material: readonly NewsroomStaticMaterialItem[]
-    view: readonly NewsroomStaticViewItem[]
-  }>
-  featured: Readonly<{
-    basedOnPostId: string
-    title: string
-    bodyExcerpt: string
-    updatedAt: string
-  }>
-}>
+/** 列表行（读口形状，界面只读不改）：两列只出现 drafting / published。 */
+export type NewsroomBoardRow = PostBoardListRow
 
 export type NewsroomSelection =
   | Readonly<{ kind: 'none' }>
   | Readonly<{ kind: 'writing'; id: string }>
   | Readonly<{ kind: 'published'; id: string }>
-  | Readonly<{ kind: 'candidate'; pool: NewsroomPoolKind; index: number }>
+
+export type NewsroomCurrentStep = Readonly<{ index: number; name: string }>
+
+export type NewsroomRunningOrder = Readonly<{
+  workKey: string
+  occurredAt: string
+  title?: string
+  currentStep?: NewsroomCurrentStep
+  /** 当前棒这一步的真实交付原文（工位忙态只显示它）。 */
+  stepData?: string
+  payloadUnavailable?: true
+}>
+
+export type NewsroomRuntimeRead =
+  | Readonly<{ state: 'available'; orders: readonly NewsroomRunningOrder[] }>
+  | Readonly<{ state: 'unavailable'; reasonCode: string }>
+
+/** 单帖详情的视图（服务侧已映射写手名/算好字数/给 ISO 时刻）。 */
+export type NewsroomPostDetail = Readonly<{
+  id: string
+  boardState: 'drafting' | 'published'
+  title: string
+  bodyText: string
+  bodyChars: number
+  groupName?: string
+  writerName?: string
+  updatedAt: string
+  currentVersion: number
+}>
+
+export type PostDetailView =
+  | Readonly<{ state: 'empty' }>
+  | Readonly<{ state: 'loading' }>
+  | Readonly<{ state: 'error' }>
+  | Readonly<{ state: 'post'; post: NewsroomPostDetail; activeStep: number }>
+
+/**
+ * 帖子读口快照 → 详情视图（页面与殿 `postgen` 宿主共用一份）：
+ * 只接受 drafting/published；写手按角色表映射；字数用服务侧给的值；拿不到返回 undefined。
+ */
+export function postDetailFromSource(source: PostRunSource, fallbackUpdatedAt = ''): NewsroomPostDetail | undefined {
+  const post = source.post
+  const boardState = post.boardState
+  if (boardState !== 'drafting' && boardState !== 'published') return undefined
+  const bodyText = post.version.bodyText
+  const writerName = writerDisplayName(post.version.writer)
+  return {
+    id: post.postId,
+    boardState,
+    title: post.version.title,
+    bodyText,
+    bodyChars: typeof post.bodyChars === 'number' ? post.bodyChars : [...bodyText].length,
+    ...(post.groupName === undefined ? {} : { groupName: post.groupName }),
+    ...(writerName === undefined ? {} : { writerName }),
+    updatedAt: typeof post.updatedAt === 'number' ? new Date(post.updatedAt).toISOString() : fallbackUpdatedAt,
+    currentVersion: post.currentVersion
+  }
+}
+
+export type NewsroomListState =
+  | Readonly<{ state: 'loading' }>
+  | Readonly<{ state: 'error' }>
+  | Readonly<{ state: 'ready'; rows: readonly NewsroomBoardRow[] }>
+
+export type NewsroomBoardState =
+  | Readonly<{ state: 'loading' }>
+  | Readonly<{ state: 'error' }>
+  | Readonly<{ state: 'ready'; rows: readonly NewsroomBoardRow[]; counts: PostBoardListCounts }>
+
+export type NewsroomRuntimeView =
+  | Readonly<{ state: 'loading' }>
+  | Readonly<{ state: 'idle' }>
+  | Readonly<{ state: 'running'; count: number; latest: NewsroomRunningOrder }>
+  | Readonly<{ state: 'unavailable' }>
 
 /** 群名里出现「申猴」时整枚隐藏（数据保留原值）。 */
 export function showGroupName(groupName: string | null | undefined): boolean {
@@ -131,78 +157,10 @@ export function shortId(id: string): string {
   return `${id.slice(0, 14)}…${id.slice(-8)}`
 }
 
-export function featuredPostOf(snapshot: NewsroomStaticSnapshot): NewsroomStaticPost | undefined {
-  return snapshot.published.find((post) => post.id === snapshot.featured.basedOnPostId) ?? snapshot.published[0]
-}
-
-export function postById(posts: readonly NewsroomStaticPost[], id: string): NewsroomStaticPost | undefined {
-  return posts.find((post) => post.id === id)
-}
-
-export function poolItemCount(snapshot: NewsroomStaticSnapshot, pool: NewsroomPoolKind): number {
-  return snapshot.pools[pool].length
-}
-
-export function poolNumberText(pool: NewsroomPoolKind, index: number, resolveText: NewsroomResolveText): string {
-  const n = String(index + 1).padStart(2, '0')
-  return resolveText(newsroomKey(pool === 'material' ? 'pool.noMaterial' : 'pool.noView'), { n })
-}
-
-export function poolStateText(pool: NewsroomPoolKind, resolveText: NewsroomResolveText): string {
-  return resolveText(newsroomKey(pool === 'material' ? 'pool.stateMaterial' : 'pool.stateView'))
-}
-
-export function poolReadNoText(resolveText: NewsroomResolveText): string {
-  return resolveText(newsroomKey('pool.stateReadNo'))
-}
-
-/** 池头「入库 X/Y」：X = 初读写「可写」的条数，Y = 池内总条数（分母含「初读不写」卡）。 */
-export function poolMetaCounts(
-  snapshot: NewsroomStaticSnapshot,
-  pool: NewsroomPoolKind
-): Readonly<{ stored: number; total: number }> {
-  const items = snapshot.pools[pool]
-  return {
-    stored: items.filter((item) => item.intake.canWrite !== 'no').length,
-    total: items.length
-  }
-}
-
-export function isRejectedIntake(intake: NewsroomIntake): boolean {
-  return intake.canWrite === 'no'
-}
-
-const USER_PROVIDERS: readonly NewsroomProviderKind[] = ['user', 'image', 'link']
-
-export function isUserProvider(by: NewsroomProviderKind): boolean {
-  return USER_PROVIDERS.includes(by)
-}
-
-export function providerWhoText(by: NewsroomProviderKind, resolveText: NewsroomResolveText): string {
-  return resolveText(newsroomKey(`pool.provider.${by}.who`))
-}
-
-export function providerKindText(by: NewsroomProviderKind, resolveText: NewsroomResolveText): string {
-  return resolveText(newsroomKey(`pool.provider.${by}.kind`))
-}
-
-export function canWriteText(canWrite: NewsroomCanWrite, resolveText: NewsroomResolveText): string {
-  return resolveText(newsroomKey(canWrite === 'yes' ? 'pool.write.yes' : 'pool.write.no'))
-}
-
-export function validityText(validity: NewsroomValidity, resolveText: NewsroomResolveText): string {
-  return resolveText(newsroomKey(`pool.validity.${validity}`))
-}
-
-export function lifeText(life: NewsroomLife, resolveText: NewsroomResolveText): string {
-  return resolveText(newsroomKey(`pool.life.${life}`))
-}
-
-export function lifeClassOf(life: NewsroomLife): string {
-  if (life === 'ok') return 'l-ok'
-  if (life === 'soon') return 'l-soon'
-  if (life === 'gone') return 'l-gone'
-  return 'l-no'
+/** 默认选中：最新一篇已发成帖（rows 已按更新时间倒序）；没有已发就不自动选中。 */
+export function defaultSelectionOf(rows: readonly NewsroomBoardRow[]): NewsroomSelection {
+  const latest = rows.find((row) => row.boardState === 'published')
+  return latest === undefined ? { kind: 'none' } : { kind: 'published', id: latest.postId }
 }
 
 /** 交接卡顶部步号：`【初判】1/11`。 */
@@ -230,7 +188,7 @@ export type NewsroomSnakeStatusParts = Readonly<{
   suffix: string
 }>
 
-/** 巳蛇状态行：按当前棒负责人给「正在审拍 / 盯单」两套句式（静态阶段按设计的 11 棒轮播驱动）。 */
+/** 巳蛇状态行：按当前棒负责人给「正在审拍 / 盯单」两套句式（只在真实当前棒有值时用）。 */
 export function snakeStatusParts(stepIndex: number, resolveText: NewsroomResolveText): NewsroomSnakeStatusParts {
   const step = stepOf(stepIndex)
   const name = stepNameOf(step, resolveText)
@@ -252,7 +210,7 @@ export function snakeStatusParts(stepIndex: number, resolveText: NewsroomResolve
   }
 }
 
-/** 小道童调度行：随当前棒切换（静态阶段按设计的轮播驱动）。 */
+/** 小道童调度行：随真实当前棒切换（只在有当前棒时用）。 */
 export function dispatchLineText(stepIndex: number, resolveText: NewsroomResolveText): string {
   if (stepIndex === 0) return resolveText(newsroomKey('dispatch.groupOpening'))
   if (stepIndex === 1) return resolveText(newsroomKey('dispatch.materialRunning'))

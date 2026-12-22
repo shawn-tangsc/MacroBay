@@ -1,0 +1,162 @@
+import type { PostBoardListResult } from '../../contracts/postBoardList'
+import type { PostRunSource } from '../../contracts/postRunSource'
+import { createPostBoardListClient } from './postBoardClient'
+import { createPostRunSourceClient } from './postRunSourceClient'
+import {
+  NEWSROOM_STEPS,
+  type NewsroomCurrentStep,
+  type NewsroomRunningOrder,
+  type NewsroomRuntimeRead
+} from '../newsroom/newsroomModel'
+
+export const NEWSROOM_ACTOR_KEYS = Object.freeze([
+  'zodiac-snake',
+  'publish-writer-canglin',
+  'publish-writer-molin',
+  'publish-writer-bailin',
+  'publish-writer-qinglin',
+  'publish-writer-jinlin',
+  'publish-writer-yinlin'
+] as const)
+
+export type NewsroomReadClient = Readonly<{
+  listBoard: () => Promise<PostBoardListResult>
+  postDetail: (postId: string) => Promise<PostRunSource | null>
+  listRuntime: () => Promise<NewsroomRuntimeRead>
+}>
+
+export type NewsroomHallHost = Readonly<{
+  list: (input?: unknown) => Promise<unknown>
+  detail: (workKey: string) => Promise<unknown>
+}>
+
+function hostOf(): NewsroomHallHost | undefined {
+  const scope = globalThis as {
+    window?: { platform?: { agentHall?: unknown } }
+  }
+  const hall = scope.window?.platform?.agentHall
+  if (hall === null || typeof hall !== 'object') return undefined
+  const record = hall as Record<string, unknown>
+  if (typeof record.list !== 'function' || typeof record.detail !== 'function') return undefined
+  return hall as NewsroomHallHost
+}
+
+function envelopeField(raw: unknown, field: string): unknown {
+  const envelope = raw as Record<string, unknown> | null
+  if (envelope === null || typeof envelope !== 'object' || envelope.state !== 'available') {
+    throw new Error(`agent-hall-unavailable:${String(envelope?.reasonCode ?? 'unknown')}`)
+  }
+  return envelope[field]
+}
+
+function textOf(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined
+}
+
+function objectOf(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === 'object' ? value as Record<string, unknown> : undefined
+}
+
+function currentStepOf(payload: Record<string, unknown>): NewsroomCurrentStep | undefined {
+  const raw = objectOf(payload.currentStep)
+  if (raw === undefined) return undefined
+  const index = raw.index
+  const name = textOf(raw.name)
+  if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= NEWSROOM_STEPS.length) return undefined
+  if (name === undefined) return undefined
+  return Object.freeze({ index, name })
+}
+
+function stepDataOf(payload: Record<string, unknown>, currentStep: NewsroomCurrentStep | undefined): string | undefined {
+  if (currentStep === undefined) return undefined
+  const steps = payload.steps
+  if (!Array.isArray(steps)) return undefined
+  for (const entry of steps) {
+    const step = objectOf(entry)
+    if (step === undefined || step.index !== currentStep.index) continue
+    const data = textOf(step.data)
+    if (data !== undefined) return data
+  }
+  return undefined
+}
+
+function orderOf(workKey: string, occurredAt: string, payload: Record<string, unknown> | undefined, payloadUnavailable: boolean): NewsroomRunningOrder {
+  if (payload === undefined) {
+    return Object.freeze({ workKey, occurredAt, ...(payloadUnavailable ? { payloadUnavailable: true as const } : {}) })
+  }
+  const news = objectOf(payload.news)
+  const title = news === undefined ? undefined : textOf(news.title)
+  const currentStep = currentStepOf(payload)
+  const stepData = stepDataOf(payload, currentStep)
+  return Object.freeze({
+    workKey,
+    occurredAt,
+    ...(title === undefined ? {} : { title }),
+    ...(currentStep === undefined ? {} : { currentStep }),
+    ...(stepData === undefined ? {} : { stepData })
+  })
+}
+
+async function readRunningOrders(host: NewsroomHallHost): Promise<NewsroomRuntimeRead> {
+  try {
+    const page = envelopeField(await host.list({ actorKeys: [...NEWSROOM_ACTOR_KEYS], limit: 100 }), 'page') as {
+      items?: unknown
+    } | undefined
+    const items = Array.isArray(page?.items) ? page.items : []
+    const seen = new Set<string>()
+    const running: ReadonlyArray<Record<string, unknown>> = items
+      .map((entry) => objectOf(entry))
+      .filter((item): item is Record<string, unknown> =>
+        item !== undefined && textOf(item.workKey)?.startsWith('postgen:') === true && item.status === 'running')
+      .filter((item) => {
+        const key = String(item.workKey)
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+    const orders: NewsroomRunningOrder[] = []
+    for (const item of running) {
+      const workKey = String(item.workKey)
+      const occurredAt = textOf(item.occurredAt) ?? textOf(item.recordedAt) ?? ''
+      let payload = objectOf(item.payload)
+      let payloadUnavailable = false
+      if (payload === undefined) {
+        try {
+          const detail = envelopeField(await host.detail(workKey), 'detail') as { items?: unknown } | undefined
+          const detailItems = Array.isArray(detail?.items) ? detail.items : []
+          const latest = objectOf(detailItems.at(-1))
+          payload = latest === undefined ? undefined : objectOf(latest.payload)
+          if (payload === undefined) payloadUnavailable = true
+        } catch {
+          payloadUnavailable = true
+        }
+      }
+      orders.push(orderOf(workKey, occurredAt, payload, payloadUnavailable))
+    }
+    orders.sort((a, b) => (Date.parse(b.occurredAt) || 0) - (Date.parse(a.occurredAt) || 0) || a.workKey.localeCompare(b.workKey))
+    return Object.freeze({ state: 'available', orders: Object.freeze(orders) })
+  } catch {
+    return Object.freeze({ state: 'unavailable', reasonCode: 'runtime-unavailable' })
+  }
+}
+
+export type NewsroomReadDeps = Readonly<{
+  board?: Readonly<{ list: () => Promise<PostBoardListResult> }>
+  postSource?: Readonly<{ postRunSource: (requestKey: string) => Promise<PostRunSource | null> }>
+  hall?: NewsroomHallHost
+}>
+
+/** 新闻编辑部读口（可注入 fake 供用例/宿主）：板块列表、单帖详情、运行中的 postgen 单。 */
+export function createNewsroomReadClient(deps: NewsroomReadDeps = {}): NewsroomReadClient {
+  const board = deps.board ?? createPostBoardListClient()
+  const postSource = deps.postSource ?? createPostRunSourceClient()
+  return Object.freeze({
+    listBoard: () => board.list(),
+    postDetail: (postId) => postSource.postRunSource(postId),
+    listRuntime: async () => {
+      const host = deps.hall ?? hostOf()
+      if (host === undefined) return Object.freeze({ state: 'unavailable', reasonCode: 'agent-hall-bridge-missing' })
+      return readRunningOrders(host)
+    }
+  })
+}

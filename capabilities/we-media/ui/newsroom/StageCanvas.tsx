@@ -10,7 +10,7 @@ const NODE_COUNT = 16
 const LINK_DISTANCE = 110
 const NODE_RADIUS = 1.6
 
-export function StageCanvas({ reducedMotion }: Readonly<{ reducedMotion: boolean }>): ReactElement {
+export function StageCanvas({ reducedMotion, paused = false }: Readonly<{ reducedMotion: boolean; paused?: boolean }>): ReactElement {
   const ref = useRef<HTMLCanvasElement | null>(null)
   useEffect(() => {
     const canvas = ref.current
@@ -83,14 +83,15 @@ export function StageCanvas({ reducedMotion }: Readonly<{ reducedMotion: boolean
       frameId = requestAnimationFrame(frame)
     }
 
+    const still = reducedMotion || paused
     const onResize = (): void => {
       resize()
-      if (reducedMotion || typeof requestAnimationFrame !== 'function') draw(false)
+      if (still || typeof requestAnimationFrame !== 'function') draw(false)
     }
 
     resize()
     window.addEventListener('resize', onResize)
-    if (reducedMotion || typeof requestAnimationFrame !== 'function') {
+    if (still || typeof requestAnimationFrame !== 'function') {
       draw(false)
     } else {
       frameId = requestAnimationFrame(frame)
@@ -100,7 +101,7 @@ export function StageCanvas({ reducedMotion }: Readonly<{ reducedMotion: boolean
       window.removeEventListener('resize', onResize)
       if (frameId !== undefined && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frameId)
     }
-  }, [reducedMotion])
+  }, [reducedMotion, paused])
 
   return <canvas className="stage-canvas" ref={ref} aria-hidden="true" />
 }

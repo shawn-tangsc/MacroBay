@@ -4,7 +4,12 @@ import { createRoot, type Root } from 'react-dom/client'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ReactElement } from 'react'
+
+vi.mock('./PostGenNewsroomDetail', () => ({
+  PostGenNewsroomDetail: (props: { fallback: ReactElement }) => props.fallback
+}))
 
 import type { WorkLogDetail } from '@platform/agent-hall'
 import { POST_RUN_TEXT } from './postRunDetailText'

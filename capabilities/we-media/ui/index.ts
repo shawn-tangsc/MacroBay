@@ -56,14 +56,18 @@ export { createPostBoardListClient, type PostBoardListClient } from './read/post
 export type { PostBoardListResult, PostBoardListRow } from '../contracts/postBoardList'
 export * from './agentAvatar'
 
-// ── 巳蛇 · 新闻编辑部（静态还原阶段；数据阶段换成真实快照类型）──────────────
+// ── 巳蛇 · 新闻编辑部（S1 真实数据接入）──────────────────────────────────
 export { NewsroomScreen, type NewsroomScreenProps } from './newsroom/NewsroomScreen'
 export { NewsroomSurface, type NewsroomSurfaceProps } from './newsroom/NewsroomSurface'
-export { newsroomStaticSnapshot } from './newsroom/newsroomStaticData'
+export { PostDetailPanel, type PostDetailPanelProps } from './newsroom/PostDetailPanel'
 export type {
   NewsroomResolveText,
-  NewsroomStaticSnapshot,
-  NewsroomStaticPost,
-  NewsroomPoolKind,
-  NewsroomSelection
+  NewsroomBoardRow,
+  NewsroomBoardState,
+  NewsroomListState,
+  NewsroomPostDetail,
+  NewsroomRuntimeView,
+  NewsroomSelection,
+  PostDetailView
 } from './newsroom/newsroomModel'
+export { createNewsroomReadClient, NEWSROOM_ACTOR_KEYS, type NewsroomReadClient, type NewsroomReadDeps, type NewsroomHallHost } from './read/newsroomReadClient'

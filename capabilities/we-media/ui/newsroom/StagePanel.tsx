@@ -1,4 +1,6 @@
-import type { ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
+
+import { LoadingState } from '@platform/ui/components/loading'
 
 import snakeStage from './assets/snake-stage.png'
 import daotongOrb from './assets/daotong-orb.png'
@@ -13,14 +15,14 @@ import {
   stepOf,
   whoTextOf,
   type NewsroomResolveText,
-  type NewsroomStaticSnapshot
+  type NewsroomRuntimeView
 } from './newsroomModel'
 
 export type StagePanelProps = Readonly<{
-  snapshot: NewsroomStaticSnapshot
-  stepIndex: number
+  runtime: NewsroomRuntimeView
   resolveText: NewsroomResolveText
   reducedMotion: boolean
+  paused?: boolean
 }>
 
 function passClassOf(who: 'snake' | 'cang' | 'mo'): string {
@@ -35,14 +37,58 @@ function whoClassOf(who: 'snake' | 'cang' | 'mo'): string {
   return 'who-si'
 }
 
-/** 左舞台：立绘 + 全息 + 交接卡 + 巳蛇状态行 + 小道童调度行 + 6 工位。 */
+/** 左舞台：立绘 + 全息 + 交接卡 + 巳蛇状态行 + 小道童调度行 + 6 工位（真实运行态驱动）。 */
 export function StagePanel(props: StagePanelProps): ReactElement {
-  const { snapshot, stepIndex, resolveText: t, reducedMotion } = props
-  const step = stepOf(stepIndex)
-  const status = snakeStatusParts(stepIndex, t)
+  const { runtime, resolveText: t, reducedMotion, paused = false } = props
+  const running = runtime.state === 'running'
+  const latest = running ? runtime.latest : undefined
+  const stepIndex = latest?.currentStep?.index
+  const hasStep = running && stepIndex !== undefined
+  const step = hasStep ? stepOf(stepIndex) : undefined
+
+  const previousStepRef = useRef<number | undefined>(undefined)
+  const [animate, setAnimate] = useState(false)
+  useEffect(() => {
+    const previous = previousStepRef.current
+    previousStepRef.current = hasStep ? stepIndex : undefined
+    if (!hasStep || previous === undefined || previous === stepIndex) {
+      setAnimate(false)
+      return
+    }
+    setAnimate(true)
+  }, [hasStep, stepIndex, latest?.workKey])
+
+  const status = hasStep
+    ? snakeStatusParts(stepIndex, t)
+    : undefined
+  const editorStatus = runtime.state === 'loading'
+    ? <LoadingState label={t(newsroomKey('loading'))} size="sm" layout="inline" />
+    : runtime.state === 'running'
+      ? hasStep && status !== undefined
+        ? <>{status.prefix}<b>{status.bold}</b>{status.suffix}</>
+        : <>{t(newsroomKey('editor.currentStepMissing'))}</>
+      : runtime.state === 'idle'
+        ? <>{t(newsroomKey('editor.idle'))}</>
+        : <>{t(newsroomKey('editor.runUnavailable'))}</>
+
+  const dispatchStatus = runtime.state === 'loading'
+    ? <LoadingState label={t(newsroomKey('loading'))} size="sm" layout="inline" />
+    : runtime.state === 'running'
+      ? <>{t(newsroomKey('dispatch.status'))}</>
+      : runtime.state === 'idle'
+        ? <>{t(newsroomKey('dispatch.statusIdle'))}</>
+        : <>{t(newsroomKey('dispatch.statusUnavailable'))}</>
+  const dispatchLine = runtime.state === 'loading'
+    ? ''
+    : runtime.state === 'running'
+      ? hasStep ? dispatchLineText(stepIndex, t) : t(newsroomKey('dispatch.currentStepMissingLine'))
+      : runtime.state === 'idle'
+        ? t(newsroomKey('dispatch.idleLine'))
+        : t(newsroomKey('dispatch.unavailableLine'))
+
   return (
     <aside className="stage-panel">
-      <StageCanvas reducedMotion={reducedMotion} />
+      <StageCanvas reducedMotion={reducedMotion} paused={paused} />
       <div className="scene" id="scene">
         <img className="hero" src={snakeStage} alt="" aria-hidden="true" />
         <div className="scene-fade" />
@@ -53,25 +99,27 @@ export function StagePanel(props: StagePanelProps): ReactElement {
           <i className="sweep" />
           <i className="beam" />
         </div>
-        <div className="handoff" aria-live="off">
-          <div
-            key={stepIndex}
-            className={`card ${passClassOf(step.who)} ${whoClassOf(step.who)}`}
-          >
-            <div className="hc-top">
-              <span className="hc-step">{handoffStepText(stepIndex, t)}</span>
-              <span className="hc-who">{whoTextOf(step.who, t)}</span>
+        {hasStep && step !== undefined && latest !== undefined ? (
+          <div className="handoff" aria-live="off">
+            <div
+              key={`${latest.workKey}:${stepIndex}`}
+              className={`card ${whoClassOf(step.who)}${animate ? ` ${passClassOf(step.who)}` : ''}`}
+            >
+              <div className="hc-top">
+                <span className="hc-step">{handoffStepText(stepIndex, t)}</span>
+                <span className="hc-who">{whoTextOf(step.who, t)}</span>
+              </div>
+              <div className="hc-title">{latest.title ?? t(newsroomKey('detail.titleEmpty'))}</div>
+              <div className="hc-arrow">{handoffArrowText(stepIndex, t)}</div>
             </div>
-            <div className="hc-title">{snapshot.featured.title}</div>
-            <div className="hc-arrow">{handoffArrowText(stepIndex, t)}</div>
           </div>
-        </div>
+        ) : null}
       </div>
 
       <div className="editor-status">
         <span className="dot" />
         <span className="who-mini">{t(newsroomKey('role.snake'))}</span>
-        <span id="snakeStatus">{status.prefix}<b>{status.bold}</b>{status.suffix}</span>
+        <span id="snakeStatus">{editorStatus}</span>
       </div>
 
       <div className="dispatch" id="dispatch">
@@ -79,13 +127,18 @@ export function StagePanel(props: StagePanelProps): ReactElement {
         <div className="d-body">
           <div className="d-name">
             {t(newsroomKey('dispatch.name'))}{' '}
-            <span className="st"><i></i>{t(newsroomKey('dispatch.status'))}</span>
+            <span className="st"><i></i><span className="stt">{dispatchStatus}</span></span>
           </div>
-          <div key={stepIndex} className="d-line swap">{dispatchLineText(stepIndex, t)}</div>
+          <div
+            key={`${latest?.workKey ?? 'none'}:${hasStep ? stepIndex : 'none'}`}
+            className={`d-line${animate && hasStep ? ' swap' : ''}`}
+          >
+            {dispatchLine}
+          </div>
         </div>
       </div>
 
-      <CrewBoard snapshot={snapshot} stepIndex={stepIndex} resolveText={t} reducedMotion={reducedMotion} />
+      <CrewBoard runtime={runtime} resolveText={t} />
     </aside>
   )
 }

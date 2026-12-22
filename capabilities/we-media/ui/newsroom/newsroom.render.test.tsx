@@ -4,20 +4,14 @@ import { createRoot, type Root } from 'react-dom/client'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { newsroomText } from '../../i18n/newsroomText'
+import type { PostBoardListResult, PostBoardListRow } from '../../contracts/postBoardList'
+import type { PostRunSource } from '../../contracts/postRunSource'
+import type { NewsroomReadClient } from '../read/newsroomReadClient'
 import { NewsroomScreen } from './NewsroomScreen'
 import { NewsroomSurface } from './NewsroomSurface'
+import type { NewsroomRunningOrder, NewsroomRuntimeRead } from './newsroomModel'
 import { resolveNewsroomKeyText } from './newsroomTextRuntime'
-import { newsroomStaticSnapshot } from './newsroomStaticData'
 
-/**
- * 巳蛇 · 新闻编辑部静态还原（22:48 v4）：真渲染守卫。
- *
- * 1. 22:48 设计四块（顶栏/舞台/中列三行/详情）+ 去演示字样后的结构；
- * 2. 候选卡/详情：入库 X/Y、提供方/类型、巳蛇初读、初读不写虚线卡、用户口头要求、图片/链接占位；
- * 3. 静态动画按设计的 3.6s 步进；卸载后定时器零残留；减少动效时不轮播/不打字；
- * 4. 文案表中英键集相等（产品表另有英文无中文守卫）。
- */
 const originalMatchMedia = window.matchMedia
 const originalGetContext = HTMLCanvasElement.prototype.getContext
 
@@ -47,11 +41,106 @@ function renderElement(element: ReturnType<typeof createElement>): HTMLDivElemen
   return host
 }
 
-function renderPage(): HTMLDivElement {
+async function settle(): Promise<void> {
+  await act(async () => {
+    for (let index = 0; index < 10; index += 1) await Promise.resolve()
+  })
+}
+
+function row(overrides: Partial<PostBoardListRow>): PostBoardListRow {
+  return {
+    postId: 'post-1',
+    boardState: 'published',
+    title: '标题',
+    bodyChars: 2,
+    updatedAt: '2026-12-22T10:00:00.000Z',
+    createdAt: '2026-12-22T09:00:00.000Z',
+    ...overrides
+  }
+}
+
+function sourceOf(rowValue: PostBoardListRow, options: Readonly<{
+  title?: string
+  bodyText?: string
+  writer?: string
+  groupName?: string
+  updatedAt?: string
+}> = {}): PostRunSource {
+  const state = rowValue.boardState === 'published' ? 'published' : 'writing'
+  const bodyText = options.bodyText ?? ''
+  const post = {
+    postId: rowValue.postId,
+    groupFallback: 0,
+    state,
+    boardState: rowValue.boardState,
+    currentVersion: 1,
+    ...(options.groupName === undefined && rowValue.groupName === undefined ? {} : { groupName: options.groupName ?? rowValue.groupName }),
+    updatedAt: Date.parse(options.updatedAt ?? rowValue.updatedAt),
+    bodyChars: [...bodyText].length,
+    version: {
+      version: 1,
+      title: options.title ?? rowValue.title,
+      bodyText,
+      contentHash: '',
+      ...(options.writer === undefined ? {} : { writer: options.writer }),
+      writerFallback: 0
+    },
+    evidence: []
+  }
+  return { post: post as never, traces: {}, attempts: [] }
+}
+
+function clientOf(input: Readonly<{
+  rows?: readonly PostBoardListRow[]
+  counts?: { drafting: number; published: number }
+  runtime?: NewsroomRuntimeRead | (() => Promise<NewsroomRuntimeRead>)
+  details?: ReadonlyMap<string, PostRunSource | null | 'throw'>
+  board?: () => Promise<PostBoardListResult>
+}>): NewsroomReadClient {
+  const rows = input.rows ?? []
+  const runtimeSource = input.runtime
+  const details = input.details ?? new Map<string, PostRunSource | null | 'throw'>()
+  return {
+    listBoard: async () => input.board !== undefined
+      ? input.board()
+      : { state: 'available', rows, counts: input.counts ?? {
+        drafting: rows.filter((entry) => entry.boardState === 'drafting').length,
+        published: rows.filter((entry) => entry.boardState === 'published').length
+      } },
+    postDetail: async (postId) => {
+      const source = details.get(postId)
+      if (source === 'throw') throw new Error('detail down')
+      return source ?? null
+    },
+    listRuntime: async () => {
+      if (typeof runtimeSource === 'function') return runtimeSource()
+      return runtimeSource ?? { state: 'available', orders: [] }
+    }
+  }
+}
+
+function renderPage(client: NewsroomReadClient): HTMLDivElement {
   return renderElement(createElement(NewsroomScreen, {
-    snapshot: newsroomStaticSnapshot,
-    resolveText: resolveZh
+    resolveText: resolveZh,
+    client,
+    formatTime: (iso: string) => `FMT(${iso})`
   }))
+}
+
+const publishedA = row({ postId: 'post-pub-a', title: '已发标题 A', bodyChars: 4, updatedAt: '2026-12-22T12:00:00.000Z' })
+const publishedMonkey = row({ postId: 'post-pub-monkey', title: '另一篇帖子', groupName: '发稿·申猴重点舆情', updatedAt: '2026-12-22T11:00:00.000Z' })
+const draftEmpty = row({ postId: 'post-draft-empty', boardState: 'drafting', title: '', bodyChars: 0, updatedAt: '2026-12-22T13:00:00.000Z' })
+const draftBody = row({ postId: 'post-draft-body', boardState: 'drafting', title: '在编标题', bodyChars: 4, updatedAt: '2026-12-22T09:00:00.000Z' })
+
+function detailedRows(): { rows: readonly PostBoardListRow[]; details: Map<string, PostRunSource> } {
+  const rows = [publishedA, publishedMonkey, draftEmpty, draftBody]
+  const details = new Map<string, PostRunSource>([
+    [publishedA.postId, sourceOf(publishedA, { bodyText: '已发正文', writer: 'publish-writer-molin' })],
+    [publishedMonkey.postId, sourceOf(publishedMonkey, { bodyText: '正文', groupName: '发稿·申猴重点舆情' })],
+    [draftEmpty.postId, sourceOf(draftEmpty, {})],
+    [draftBody.postId, sourceOf(draftBody, { bodyText: '在编正文' })]
+  ])
+  return { rows, details }
 }
 
 beforeEach(() => {
@@ -72,174 +161,267 @@ afterEach(() => {
   HTMLCanvasElement.prototype.getContext = originalGetContext
 })
 
-describe('巳蛇 · 新闻编辑部静态还原（22:48）', () => {
-  it('22:48 设计三块与静态数据在页面上，演示专用元素/字样不存在', () => {
-    const el = renderPage()
+describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
+  it('首屏加载用平台 LoadingState，不先画 IDLE/BUSY、不写 0', async () => {
+    const pending = new Promise<never>(() => {})
+    const el = renderElement(createElement(NewsroomScreen, {
+      resolveText: resolveZh,
+      client: {
+        listBoard: () => pending,
+        postDetail: () => pending,
+        listRuntime: () => pending
+      }
+    }))
+    await settle()
+    expect(el.querySelectorAll('#writingGrid .loading-state')).toHaveLength(1)
+    expect(el.querySelectorAll('#pubList .loading-state')).toHaveLength(1)
+    expect(el.querySelectorAll('.top .loading-spinner')).toHaveLength(2)
+    expect(el.textContent ?? '').not.toContain('IDLE')
+    expect(el.textContent ?? '').not.toContain('BUSY')
+    expect(el.querySelector('.top')?.textContent ?? '').not.toContain('0 已发')
+  })
+
+  it('真实两列 + 默认选最新已发 + 详情字段 + 候选未接入 + 6 蛇形头像', async () => {
+    const { rows, details } = detailedRows()
+    const client = clientOf({ rows, details })
+    const el = renderPage(client)
+    await settle()
+
     expect(el.querySelectorAll('.top .pill')).toHaveLength(3)
-    expect(el.querySelector('.pill.warn')).toBeNull()
     expect(el.querySelector('.brand h1')?.textContent).toContain('巳蛇 · 新闻编辑部')
-    expect(el.querySelector('.brand .sub')?.textContent).toBe('观潮 / MacroBay · 一单 11 棒发帖线')
-    expect(el.querySelectorAll('.cand-panel')).toHaveLength(2)
-    expect(el.querySelector('.cand-note')).toBeNull()
-    expect(el.querySelectorAll('.cand')).toHaveLength(18)
-    expect(el.querySelectorAll('.cand.rejected')).toHaveLength(2)
-    expect(el.querySelectorAll('.cand-by')).toHaveLength(18)
-    expect(el.querySelectorAll('.cand-intake')).toHaveLength(18)
-    expect(el.querySelectorAll('.cand-intake .life')).toHaveLength(18)
-    expect(el.querySelectorAll('.cand-ureq')).toHaveLength(9)
-    expect(el.querySelectorAll('.cand-list .more')).toHaveLength(0)
-    expect(el.querySelector('.filters')).toBeNull()
-    expect(el.querySelectorAll('.hot-card')).toHaveLength(2)
-    expect(el.querySelectorAll('.news-item')).toHaveLength(19)
-    expect(el.querySelectorAll('.flow .step')).toHaveLength(11)
-    expect(el.querySelector('.mat-panel .panel-h .meta')?.textContent).toBe('入库 8/9')
-    expect(el.querySelector('.view-panel .panel-h .meta')?.textContent).toBe('入库 8/9')
-    expect(el.querySelector('#matPool .cand .cand-by .who')?.textContent).toBe('申猴')
-    expect(el.querySelector('#matPool .cand .cand-by .kind-tag')?.textContent).toBe('申猴抓到的新闻')
+    expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('IDLE · 班组待命')
+    expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('发帖库 · 2 已发 / 2 在编')
+
+    expect(el.querySelectorAll('#writingGrid .hot-card')).toHaveLength(2)
+    expect(el.querySelector('#writingGrid .hot-card .kind')?.textContent).toBe('drafting')
+    expect(el.querySelector('#writingGrid .hot-card .title')?.textContent).toBe('（标题尚未写出）')
+    expect(el.querySelectorAll('#pubList .news-item')).toHaveLength(2)
+    expect(el.querySelector('#pubList .news-item.active .ttl')?.textContent).toBe('已发标题 A')
+    expect(el.querySelector('#pubList')?.textContent ?? '').not.toContain('申猴')
+    expect(el.querySelector('#pubList')?.textContent ?? '').toContain('已发标题 A')
+
     expect(el.querySelector('#detail .kicker')?.textContent).toBe('已发成帖 · published')
-    expect(el.querySelector('#detail h3')?.textContent).toBe('卧槽，15 年没动的 1,000 枚 BTC 全转出了')
-    const text = el.textContent ?? ''
-    expect(text).not.toContain('当前忙碌动画所据帖')
-    expect(text).not.toContain('演示')
-    expect(text).not.toContain('设计演示占位')
-    expect(text).not.toContain('导出里没有')
-  })
-
-  it('点候选观点：底部详情两列 + 初读块 + 积累说明；不显示用户口头要求/图片/来源摘录', () => {
-    const el = renderPage()
-    const viewCard = el.querySelector('#viewPool .cand')
-    expect(viewCard).not.toBeNull()
-    act(() => { (viewCard as HTMLButtonElement).click() })
-    expect(el.querySelector('#detail .kicker')?.textContent).toBe('候选观点 · 详情 · 尚未成帖')
-    expect(el.querySelector('#detail .cd-text')?.textContent).toBe('转出不等于抛售')
-    expect(el.querySelector('#detail .cd-top')?.textContent).toContain('观 01')
-    expect(el.querySelector('#detail .cd-top')?.textContent).toContain('待巳蛇选')
-    expect(el.querySelector('#detail .cd-top')?.textContent).toContain('池内第 1 / 9 条')
-    expect(el.querySelector('#detail .detail-body')?.className).toContain('cand-detail')
-    expect(el.querySelector('#detail .detail-body')?.className).toContain('is-view')
-    expect(el.querySelectorAll('#detail .cd-kv')).toHaveLength(8)
-    expect(el.querySelector('#detail .cd-intake')?.textContent).toContain('巳蛇初读 · 落库前')
-    expect(el.querySelector('#detail .cd-intake')?.textContent).toContain('巳蛇 · 编辑部主任')
-    expect(el.querySelector('#detail .cd-side')?.textContent).toContain('已入库积累 · 尚未进入在编订单')
-    expect(el.querySelector('#detail .cd-intake')?.textContent).toContain('24 小时')
-    expect(el.querySelectorAll('#detail .ci-flow span')).toHaveLength(4)
-    expect(el.querySelector('#detail .cd-ureq')).toBeNull()
-    expect(el.querySelector('#detail .cd-img-ph')).toBeNull()
-    expect(el.querySelector('#detail .cd-link-ph')).toBeNull()
-    expect(el.querySelector('#detail .flow')).toBeNull()
-    expect(el.querySelector('#detail')?.textContent ?? '').not.toContain('摘自已发')
-    expect(el.querySelector('#detail')?.textContent ?? '').not.toContain('池子说明')
-    expect(el.querySelector('#detail')?.textContent ?? '').not.toContain('演示')
-  })
-
-  it('初读不写卡留池、虚线、状态词；详情判不写不入库 + 用户口头要求占位', () => {
-    const el = renderPage()
-    const rejectedCard = el.querySelector('#matPool .cand.rejected') as HTMLButtonElement | null
-    expect(rejectedCard).not.toBeNull()
-    expect(rejectedCard?.querySelector('.cand-st')?.textContent).toBe('初读不写')
-    expect(rejectedCard?.querySelector('.cand-intake .w')?.textContent).toBe('不写')
-    act(() => { rejectedCard?.click() })
-    expect(el.querySelector('#detail .cd-st')?.textContent).toBe('初读不写')
-    expect(el.querySelector('#detail .cd-text')?.textContent).toContain('俄罗斯地方执法')
-    expect(el.querySelector('#detail .cd-side')?.textContent).toContain('初读判不写 · 不入库')
-    expect(el.querySelector('#detail .ci-flow .no')?.textContent).toBe('判不写 · 不入库')
-    expect(el.querySelector('#detail .w-tag.no')?.textContent).toBe('不写')
-    expect(el.querySelector('#detail .cd-intake')?.textContent).not.toContain('演示时长')
-    expect(el.querySelector('#detail .cd-ureq')).not.toBeNull()
-    expect(el.querySelector('#detail .ureq-ph')?.textContent).toContain('未记录用户口头要求')
-  })
-
-  it('用户类候选：图片/链接占位块可显示，来源与提供方/类型正确', () => {
-    const el = renderPage()
-    const cards = Array.from(el.querySelectorAll('#matPool .cand'))
-    const imageCard = cards[4] as HTMLButtonElement | undefined
-    const linkCard = cards[2] as HTMLButtonElement | undefined
-    expect(imageCard?.querySelector('.cand-ureq')).not.toBeNull()
-    expect(linkCard?.querySelector('.cand-ureq')).not.toBeNull()
-    act(() => { imageCard?.click() })
-    expect(el.querySelector('#detail .cd-img-ph')?.textContent).toContain('图片未提供')
-    expect(el.querySelector('#detail .cd-ureq')).not.toBeNull()
-    expect(el.querySelector('#detail')?.textContent ?? '').toContain('用户在网上看到的图')
-    expect(el.querySelector('#detail')?.textContent ?? '').toContain('Binance')
-    act(() => { linkCard?.click() })
-    expect(el.querySelector('#detail .cd-link-ph')?.textContent).toContain('链接未提供')
-    expect(el.querySelector('#detail')?.textContent ?? '').toContain('用户在网上看到的博客链接')
-    expect(el.querySelector('#detail')?.textContent ?? '').toContain('渣打这篇研报（币安广场转述）')
-  })
-
-  it('在编空稿不编造；已发含申猴群名在列表与详情都不显示；已发 kicker 无演示后缀', () => {
-    const el = renderPage()
-    const writing = el.querySelector('#writingGrid .hot-card')
-    act(() => { (writing as HTMLButtonElement).click() })
-    expect(el.querySelector('#detail h3')?.textContent).toBe('标题尚未写出')
-    expect(el.querySelector('#detail')?.textContent ?? '').toContain('库内该单标题与正文均为空')
-
-    const rows = Array.from(el.querySelectorAll('#pubList .news-item'))
-    const target = rows.find((row) => (row.textContent ?? '').includes('150 万枚 ETH 在排队'))
-    expect(target).toBeDefined()
-    expect(target?.textContent ?? '').not.toContain('申猴')
-    act(() => { (target as HTMLButtonElement).click() })
-    expect(el.querySelector('#detail .kicker')?.textContent).toBe('已发成帖 · published')
-    expect(el.querySelector('#detail .detail-chips')?.textContent ?? '').not.toContain('申猴')
+    expect(el.querySelector('#detail h3')?.textContent).toBe('已发标题 A')
+    expect(el.querySelector('#detail pre')?.textContent).toBe('已发正文')
+    expect(el.querySelector('#detail')?.textContent ?? '').toContain('记录写手：墨鳞')
+    expect(el.querySelector('#detail')?.textContent ?? '').toContain('FMT(2026-12-22T12:00:00.000Z)')
+    expect(el.querySelector('#detail')?.textContent ?? '').toContain('4 字')
+    expect(el.querySelectorAll('#detail .flow .step')).toHaveLength(11)
     expect(el.querySelector('#detail .step.on')).toBeNull()
+
+    // 候选池：S1 未接入（disabled 无动作），不渲染静态卡/0/0/入库数/初读占位。
+    expect(el.querySelectorAll('.cand-panel')).toHaveLength(2)
+    expect(el.querySelectorAll('.cand')).toHaveLength(0)
+    expect(el.querySelector('.cand-row')?.textContent ?? '').toContain('候选数据暂未接入，接入后显示')
+    expect(el.querySelector('.cand-row')?.textContent ?? '').not.toContain('入库')
+    expect(el.querySelector('.cand-row')?.textContent ?? '').not.toContain('0/0')
+    expect(el.querySelector('.cand-row .state-view__action')).toBeNull()
+
+    // 6 工位全待命，头像为蛇形内联 SVG（currentColor、aria-hidden、mask id 唯一）。
+    const stations = Array.from(el.querySelectorAll('.ws'))
+    expect(stations).toHaveLength(6)
+    expect(stations.every((station) => station.textContent?.includes('待命'))).toBe(true)
+    expect(el.querySelectorAll('.ws.is-busy')).toHaveLength(0)
+    expect(el.querySelectorAll('.ws.on-chain')).toHaveLength(0)
+    expect(el.querySelector('.handoff')).toBeNull()
+    const svgs = Array.from(el.querySelectorAll('.ws .glyph svg.zodiac-svg'))
+    expect(svgs).toHaveLength(6)
+    expect(svgs.every((svg) => svg.getAttribute('aria-hidden') === 'true' && svg.getAttribute('focusable') === 'false')).toBe(true)
+    expect(svgs.every((svg) => svg.getAttribute('fill') === 'currentColor' && svg.getAttribute('viewBox') === '0 0 100 100')).toBe(true)
+    const maskIds = svgs.map((svg) => svg.querySelector('mask')?.getAttribute('id'))
+    expect(maskIds.every((id) => typeof id === 'string' && id.startsWith('eyeMask-snake-'))).toBe(true)
+    expect(new Set(maskIds).size).toBe(6)
+    expect(el.querySelectorAll('.ws .glyph').length).toBe(6)
+    expect(Array.from(el.querySelectorAll('.ws .glyph')).every((glyph) => (glyph.textContent ?? '') === '')).toBe(true)
+
+    expect(el.textContent ?? '').not.toContain('全员在忙')
+    expect(el.textContent ?? '').not.toContain('设计演示')
+    expect(el.textContent ?? '').not.toContain('当前忙碌动画所据帖')
   })
 
-  it('静态动画按 3.6s 步进；卸载后定时器零残留', () => {
-    const el = renderPage()
-    expect(el.querySelector('.hc-step')?.textContent).toBe('【初判】1/11')
-    expect(el.querySelector('.step.on .sid')?.textContent).toBe('【初判】')
-    act(() => { vi.advanceTimersByTime(3600) })
-    expect(el.querySelector('.hc-step')?.textContent).toBe('【素材单】2/11')
-    expect(el.querySelector('.step.on .sid')?.textContent).toBe('【素材单】')
+  it('在编空稿/仅正文空/仅标题空分开，不编造；写手空如实；申猴群名整枚隐藏', async () => {
+    const titleOnlyEmpty = row({ postId: 'post-title-empty', boardState: 'drafting', title: '', bodyChars: 2, updatedAt: '2026-12-22T08:00:00.000Z' })
+    const rows = [draftEmpty, draftBody, titleOnlyEmpty]
+    const details = new Map<string, PostRunSource>([
+      [draftEmpty.postId, sourceOf(draftEmpty, {})],
+      [draftBody.postId, sourceOf(draftBody, { bodyText: '' })],
+      [titleOnlyEmpty.postId, sourceOf(titleOnlyEmpty, { bodyText: '只有正文' })]
+    ])
+    const el = renderPage(clientOf({ rows, details }))
+    await settle()
+
+    // 没有已发：不自动选中，显示点选提示。
+    expect(el.querySelector('#detail .detail-empty')?.textContent).toBe('点选在编订单或已发成帖，查看详情')
+    expect(el.querySelector('#pubList .state-view')?.getAttribute('data-state')).toBe('empty')
+    expect(el.querySelector('#pubList')?.textContent ?? '').toContain('还没有已发成帖')
+
+    const cards = Array.from(el.querySelectorAll('#writingGrid .hot-card')) as HTMLButtonElement[]
+    act(() => { cards[0]!.click() })
+    await settle()
+    expect(el.querySelector('#detail .kicker')?.textContent).toBe('在编订单 · drafting')
+    expect(el.querySelector('#detail h3')?.textContent).toBe('标题尚未写出')
+    expect(el.querySelector('#detail .muted')?.textContent).toBe('这一单的标题和正文都还没有，只显示状态与 id。')
+    expect(el.querySelector('#detail')?.textContent ?? '').toContain('这一单没有记录写手。')
+    expect(el.querySelector('#detail .detail-chips')?.textContent ?? '').toContain('drafting')
+    expect(el.querySelector('#detail .detail-chips')?.textContent ?? '').not.toContain('writing')
+
+    act(() => { cards[1]!.click() })
+    await settle()
+    expect(el.querySelector('#detail h3')?.textContent).toBe('在编标题')
+    expect(el.querySelector('#detail .muted')?.textContent).toBe('这一单还没有正文。')
+
+    act(() => { cards[2]!.click() })
+    await settle()
+    expect(el.querySelector('#detail h3')?.textContent).toBe('标题尚未写出')
+    expect(el.querySelector('#detail .muted')?.textContent).toBe('只有正文')
+  })
+
+  it('有运行单且当前棒已记录：BUSY、交接卡/调度行、苍墨忙态、11 棒仅选中这一单时高亮', async () => {
+    const runningDraft = row({ postId: 'postgen:run-1', boardState: 'drafting', title: '', bodyChars: 0, updatedAt: '2026-12-22T14:00:00.000Z' })
+    const order: NewsroomRunningOrder = {
+      workKey: 'postgen:run-1', occurredAt: '2026-12-22T13:00:00.000Z', title: '运行单真实标题',
+      currentStep: { index: 2, name: '三候选' }, stepData: '本步真实交付原文'
+    }
+    const el = renderPage(clientOf({
+      rows: [runningDraft],
+      details: new Map([[runningDraft.postId, sourceOf(runningDraft)]]),
+      runtime: { state: 'available', orders: [order] }
+    }))
+    await settle()
+    expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('BUSY · 1 单在跑')
+    // 有在编但无已发：不自动选中，舞台仍按运行单显示。
+    expect(el.querySelector('.handoff .hc-title')?.textContent).toBe('运行单真实标题')
+    expect(el.querySelector('.handoff .hc-step')?.textContent).toBe('【三候选】3/11')
+    expect(el.querySelector('#snakeStatus')?.textContent ?? '').toContain('盯单 墨鳞【三候选】')
+    expect(el.querySelector('#dispatch')?.textContent ?? '').toContain('调度中')
+    expect(el.querySelector('.crew-live')?.textContent).toBe('1 个工位在忙')
+    const busy = el.querySelector('.ws[data-id="mo"]')
+    expect(busy?.getAttribute('data-busy')).toBe('true')
+    expect(busy?.textContent ?? '').toContain('忙')
+    expect(busy?.textContent ?? '').toContain('运行单真实标题')
+    expect(busy?.textContent ?? '').toContain('本步真实交付原文')
+    expect(el.querySelector('.ws[data-id="mo"]')?.textContent ?? '').toContain('本单 11 棒')
+    expect(el.querySelector('.ws[data-id="cang"]')?.getAttribute('data-busy')).toBe('false')
+    expect(el.querySelector('.ws[data-id="cang"]')?.textContent ?? '').toContain('本单 11 棒')
+    expect(el.querySelector('.ws[data-id="bai"]')?.textContent ?? '').not.toContain('本单 11 棒')
+    expect(el.querySelector('#detail .step.on')).toBeNull()
+
+    const card = el.querySelector('#writingGrid .hot-card') as HTMLButtonElement
+    act(() => { card.click() })
+    await settle()
+    expect(el.querySelector('#detail .step.on .sid')?.textContent).toBe('【三候选】')
+    expect(el.querySelector('#detail .step.on .who')?.textContent).toBe('墨鳞')
+    expect(el.querySelector('.handoff .card')?.className).not.toContain('pass-')
+  })
+
+  it('有运行单但当前棒未记录：仍 BUSY，不猜、不显示交接卡，苍墨可带链后缀', async () => {
+    const order: NewsroomRunningOrder = { workKey: 'postgen:run-2', occurredAt: '2026-12-22T13:00:00.000Z', title: '运行单标题' }
+    const el = renderPage(clientOf({ rows: [], runtime: { state: 'available', orders: [order] } }))
+    await settle()
+    expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('BUSY · 1 单在跑')
+    expect(el.querySelector('#snakeStatus')?.textContent).toBe('有运行中的单 · 当前棒未记录')
+    expect(el.querySelector('.handoff')).toBeNull()
+    expect(el.querySelector('#dispatch')?.textContent ?? '').toContain('调度中 · 当前棒未记录')
+    expect(el.querySelector('.crew-live')?.textContent).toBe('0 个工位在忙')
+    expect(el.querySelectorAll('.ws.is-busy')).toHaveLength(0)
+    expect(Array.from(el.querySelectorAll('.ws[data-id="cang"], .ws[data-id="mo"]')).every((node) => (node.textContent ?? '').includes('本单 11 棒'))).toBe(true)
+    expect(el.querySelectorAll('.ws .glyph svg.zodiac-svg')).toHaveLength(6)
+  })
+
+  it('运行状态读不到：单独态，不写待命/没有/BUSY，不高亮、不显示交接卡', async () => {
+    const el = renderPage(clientOf({
+      rows: [publishedA],
+      details: new Map([[publishedA.postId, sourceOf(publishedA, { bodyText: '已发正文' })]]),
+      runtime: { state: 'unavailable', reasonCode: 'runtime-unavailable' }
+    }))
+    await settle()
+    const statusText = el.querySelector('#snakeStatus')?.textContent ?? ''
+    expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('运行状态读不到')
+    expect(statusText).toBe('读不到运行记录')
+    expect(el.querySelector('#dispatch')?.textContent ?? '').toContain('状态读不到')
+    expect(el.querySelector('#dispatch')?.textContent ?? '').toContain('读不到调度记录')
+    expect(el.querySelector('.crew-live')?.textContent).toBe('状态读不到')
+    expect(el.querySelector('.handoff')).toBeNull()
+    expect(el.querySelectorAll('.ws.is-busy')).toHaveLength(0)
+    expect(el.querySelector('#detail .step.on')).toBeNull()
+    const bodyText = el.querySelector('.stage-panel')?.textContent ?? ''
+    expect(bodyText).not.toContain('待命中 · 没有运行中的单')
+    expect(bodyText).not.toContain('IDLE')
+    expect(bodyText).not.toContain('BUSY')
+  })
+
+  it('列表读不到（错误+重试，不画空），详情读不到同样错误+重试，重试成功显示真值', async () => {
+    let boardCalls = 0
+    let detailCalls = 0
+    const rows = [publishedA]
+    const details = new Map<string, PostRunSource | null | 'throw'>([[publishedA.postId, 'throw']])
+    const client: NewsroomReadClient = {
+      listBoard: async () => {
+        boardCalls += 1
+        return boardCalls === 1
+          ? { state: 'unavailable', reasonCode: 'post-board-list-unavailable' }
+          : { state: 'available', rows, counts: { drafting: 0, published: 1 } }
+      },
+      postDetail: async () => {
+        detailCalls += 1
+        if (detailCalls === 1) return null
+        return sourceOf(publishedA, { bodyText: '已发正文' })
+      },
+      listRuntime: async () => ({ state: 'available', orders: [] })
+    }
+    const el = renderPage(client)
+    await settle()
+    expect(el.querySelectorAll('#writingGrid .state-view[data-state="error"]')).toHaveLength(1)
+    expect(el.querySelectorAll('#pubList .state-view[data-state="error"]')).toHaveLength(1)
+    expect(el.querySelector('#writingGrid')?.textContent ?? '').toContain('这次没读到发帖记录')
+    expect(el.querySelector('#pubList')?.textContent ?? '').toContain('这次没读到发帖记录')
+    expect(el.querySelector('#writingGrid')?.textContent ?? '').not.toContain('当前没有 drafting 单')
+    expect(el.querySelector('#pubList')?.textContent ?? '').not.toContain('还没有已发成帖')
+    expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('发帖库 · 读不到')
+    expect(el.querySelector('.top .pills')?.textContent ?? '').not.toContain('0 已发')
+
+    const retry = el.querySelector('#writingGrid .state-view__action') as HTMLButtonElement
+    expect(retry).not.toBeNull()
+    act(() => { retry.click() })
+    await settle()
+    expect(el.querySelector('#detail .detail-body')).not.toBeNull()
+    expect(el.querySelector('#detail')?.textContent ?? '').toContain('这一单的详情这次没读到')
+    expect(el.querySelector('#detail')?.textContent ?? '').not.toContain('（无标题）')
+    const detailRetry = el.querySelector('#detail .state-view__action') as HTMLButtonElement
+    act(() => { detailRetry.click() })
+    await settle()
+    expect(el.querySelector('#detail pre')?.textContent).toBe('已发正文')
+    expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('发帖库 · 1 已发 / 0 在编')
+  })
+
+  it('无运行单静止：删除 3.6s 步进；15 秒内除时钟外无变化；卸载后无残留', async () => {
+    const el = renderPage(clientOf({ rows: [], runtime: { state: 'available', orders: [] } }))
+    await settle()
+    expect(el.querySelector('.handoff')).toBeNull()
+    expect(el.querySelector('#snakeStatus')?.textContent).toBe('待命中 · 没有运行中的单')
+    expect(el.querySelector('#dispatch')?.textContent ?? '').toContain('待命中 · 没有运行中的单')
+    expect(el.querySelector('.crew-live')?.textContent).toBe('待命中')
+    const before = el.querySelector('.main')?.textContent
+    act(() => { vi.advanceTimersByTime(15_000) })
+    await settle()
+    expect(el.querySelector('.handoff')).toBeNull()
+    expect(el.querySelector('.crew-live')?.textContent).toBe('待命中')
+    expect(el.querySelector('.main')?.textContent).toBe(before)
     act(() => { root?.unmount() })
     root = null
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('减少动效：不轮播、不打字、不显示光标；时钟仍更新，卸载后无残留', () => {
-    stubReducedMotion(true)
-    const el = renderPage()
-    expect(el.querySelector('.ws-lines .caret')).toBeNull()
-    const before = el.querySelector('.hc-step')?.textContent
-    act(() => { vi.advanceTimersByTime(7200) })
-    expect(el.querySelector('.hc-step')?.textContent).toBe(before)
-    expect(el.querySelector('.step.on .sid')?.textContent).toBe('【初判】')
-    act(() => { root?.unmount() })
-    root = null
-    expect(vi.getTimerCount()).toBe(0)
-  })
-
-  it('文案表两语键集相等且无空句子', () => {
-    const flatten = (node: unknown, prefix = ''): string[] => {
-      if (typeof node === 'string') return [prefix]
-      if (node === null || typeof node !== 'object') return []
-      return Object.entries(node as Record<string, unknown>).flatMap(([key, value]) =>
-        flatten(value, prefix === '' ? key : `${prefix}.${key}`))
-    }
-    const zh = flatten(newsroomText['zh-CN']).sort()
-    const en = flatten(newsroomText['en-US']).sort()
-    expect(en).toEqual(zh)
-    const values = (node: unknown): string[] => {
-      if (typeof node === 'string') return [node]
-      if (node === null || typeof node !== 'object') return []
-      return Object.values(node as Record<string, unknown>).flatMap(values)
-    }
-    expect(values(newsroomText['zh-CN']).every((value) => value.trim() !== '')).toBe(true)
-    expect(values(newsroomText['en-US']).every((value) => value.trim() !== '')).toBe(true)
-  })
-
-  it('NewsroomSurface：SideDrawer 壳 + 设计顶栏进 headerSlot + 正文同一份 NewsroomBody，关闭回调用宿主回调', () => {
+  it('NewsroomSurface 壳仍由 SideDrawer 承载，顶栏进 headerSlot、正文同一份真实体', async () => {
     const onClose = vi.fn()
     const target = document.createElement('button')
     document.body.appendChild(target)
-    const el = renderElement(createElement(NewsroomSurface, { onClose, returnFocusTo: target }))
+    const el = renderElement(createElement(NewsroomSurface, { onClose, returnFocusTo: target, client: clientOf({ rows: [] }) }))
+    await settle()
     expect(el.querySelector('.we-newsroom--surface')).not.toBeNull()
     expect(el.querySelector('.side-drawer')).not.toBeNull()
-    expect(el.querySelector('.side-drawer__header .top')?.textContent ?? '').toContain('巳蛇 · 新闻编辑部')
     expect(el.querySelector('.side-drawer__body > .we-nr-body .main')).not.toBeNull()
     expect(el.querySelectorAll('.cand-panel')).toHaveLength(2)
-    const close = el.querySelector('.side-drawer__controls button')
-    expect(close).not.toBeNull()
     act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
     expect(onClose).toHaveBeenCalledTimes(1)
     act(() => { root?.unmount() })

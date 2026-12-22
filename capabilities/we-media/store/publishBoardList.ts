@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import type { PostBoardListCounts, PostBoardListData, PostBoardListRow } from '../contracts/postBoardList'
 import { toBoardState, type PublishPostState } from '../contracts/publishBoard'
-import { weMediaRoleRows } from '../agents/roles'
+import { writerDisplayName } from '../agents/writerNames'
 
 function optionalString(value: unknown): string | undefined {
   return value === null || value === undefined || value === '' ? undefined : String(value)
@@ -11,18 +11,6 @@ function optionalString(value: unknown): string | undefined {
 function isoOf(value: unknown): string {
   const ms = Number(value)
   return Number.isFinite(ms) ? new Date(ms).toISOString() : ''
-}
-
-/**
- * 写手是 `publish-writer-*` 时按角色表映射显示名（`zh`，如「墨鳞」）；空没有写手；
- * 映射不到不把内部 id 透到屏上（省略 writerName，由界面按「空」处理）。
- * 写手显示名的最终口径（角色名/原记录）若产品另定，只改这一处。
- */
-function writerNameOf(writer: unknown): string | undefined {
-  const raw = optionalString(writer)
-  if (raw === undefined) return undefined
-  const role = weMediaRoleRows.find((row) => row.agentId === raw)
-  return role === undefined ? undefined : role.zh
 }
 
 function countsOf(database: DatabaseSync): PostBoardListCounts {
@@ -58,7 +46,7 @@ export function listPublishBoardPosts(database: DatabaseSync): PostBoardListData
     const state = row.state as PublishPostState
     const bodyText = String(row.body_text ?? '')
     const groupName = optionalString(row.group_name)
-    const writerName = writerNameOf(row.writer)
+    const writerName = writerDisplayName(row.writer)
     return Object.freeze({
       postId: String(row.id),
       boardState: toBoardState(state),

@@ -1,9 +1,8 @@
 /**
- * 巳蛇 · 新闻编辑部（静态还原阶段，22:48 版）的中英两套界面文案。
+ * 巳蛇 · 新闻编辑部（S1 真实数据阶段）的中英两套界面文案。
  *
  * 键空间：`pages.weMedia.newsroom.*`，由 `productText` 汇总后经 `resolveText` 注入 capability 组件。
- * 内容数据（帖子标题/正文、候选正文、群名、id、时刻）不在本表；枚举/标签/模板/占位都走这里。
- * 静态阶段保留 22:48 设计原文（已去掉全部占位标记字样）；真实状态文案由数据接入阶段另改。
+ * 内容数据（帖子标题/正文、候选正文、群名、id、时刻）不在本表；枚举/标签/模板都走这里。
  */
 export const newsroomText = {
   'zh-CN': {
@@ -12,9 +11,14 @@ export const newsroomText = {
       badge: 'NEWSROOM',
       sub: '观潮 / MacroBay · 一单 11 棒发帖线'
     },
+    loading: '加载中…',
+    dash: '—',
     pill: {
-      busy: 'BUSY · 班组在动',
-      source: 'publish-board · {published} 发 / {writing} 编'
+      busy: 'BUSY · {n} 单在跑',
+      idle: 'IDLE · 班组待命',
+      runUnavailable: '运行状态读不到',
+      source: '发帖库 · {published} 已发 / {drafting} 在编',
+      sourceUnavailable: '发帖库 · 读不到'
     },
     stepNo: '{n}/{total}',
     role: {
@@ -31,11 +35,19 @@ export const newsroomText = {
       snakeSuffix: '{n}：{action}',
       watchPrefix: '盯单 ',
       watchBold: '{who}【{step}】',
-      watchSuffix: '{n}：{action} · 下一步由巳蛇点名'
+      watchSuffix: '{n}：{action} · 下一步由巳蛇点名',
+      idle: '待命中 · 没有运行中的单',
+      runUnavailable: '读不到运行记录',
+      currentStepMissing: '有运行中的单 · 当前棒未记录'
     },
     dispatch: {
       name: '小道童一卦',
       status: '调度中',
+      statusIdle: '待命',
+      statusUnavailable: '状态读不到',
+      idleLine: '待命中 · 没有运行中的单',
+      unavailableLine: '读不到调度记录',
+      currentStepMissingLine: '调度中 · 当前棒未记录',
       groupOpening: '调度中 · 群已开，巳蛇【初判】中 → 初判后我加 苍鳞 + 墨鳞',
       materialRunning: '调度中 · 已加 苍鳞 + 墨鳞 · 苍鳞【素材单】进行中',
       wrapUp: '调度中 · 巳蛇【审标题】→ 过即本单完成 · 收口推送',
@@ -45,66 +57,16 @@ export const newsroomText = {
     crew: {
       title: '编辑部班组',
       count: '{n} 个工位 · 两列',
-      live: '全员在忙',
+      liveBusy: '{n} 个工位在忙',
+      liveIdle: '待命中',
+      liveUnavailable: '状态读不到',
       chainSuffix: ' · 本单 11 棒',
       statusBusy: '忙',
-      glyph: { bai: '白', cang: '苍', qing: '青', mo: '墨', jin: '金', yin: '银' },
+      statusIdle: '待命',
       post: { bai: '选题', cang: '素材', qing: '快讯', mo: '观点评论', jin: '盘口', yin: '深评' },
-      desk: {
-        bai: {
-          status: ['选题中', '筛选题中', '比选题中'],
-          labelA: '过题', labelB: '筛',
-          lineA: '《{title}》', lineB: '值不值得发 · 已过 {n} 条 · 下一条《{title}》'
-        },
-        qing: {
-          status: ['写快讯中', '压快讯中', '核快讯中'],
-          labelA: '快讯', labelB: '压',
-          lineA: '《{title}》', lineB: '先看数 · 压成三行快讯 · 第 {n} 遍'
-        },
-        jin: {
-          status: ['盯盘口中', '算盘口中', '核读数中'],
-          labelA: '盘口', labelB: '算',
-          lineA: '《{title}》', lineB: '算给你看 · 对关键读数与盘口位置 · 第 {n} 遍'
-        },
-        yin: {
-          status: ['写深评中', '翻旧账中', '理脉络中'],
-          labelA: '深评', labelB: '理',
-          lineA: '《{title}》', lineB: '把时间拉长看 · 翻旧账对前后脉络 · 第 {n} 段'
-        }
-      },
-      chain: {
-        cang: {
-          submitStep: '正在交【{step}】',
-          prep: '备素材中',
-          organize: '整理素材中',
-          thisStep: '【{step}】{action}',
-          deliver: '素材单 → 巳蛇点名下一棒',
-          rule: '交完即停，不往下派',
-          handed: '【{step}】{n} · 交完即停',
-          next: '初判后交【{step}】'
-        },
-        mo: {
-          writingStep: '正在写【{step}】',
-          finalCheck: '收尾核对中',
-          prepareNext: '准备【{step}】',
-          card: '素材／问题／受众与标的／传导／关键读数…',
-          required: '痛点／痒点／爽点',
-          outline: '单独一棒，不塞进开工卡',
-          skeleton: '事实／为什么／观点／预判',
-          handover: '交完即停，等巳蛇点名',
-          finalTitle: '【标题】{title}',
-          current: '{who}【{step}】',
-          handed: '【{step}】{n}',
-          nextStep: '【{step}】{action}'
-        }
-      },
       labels: {
-        thisStep: '本棒', material: '素材', original: '原文', check: '核对', recheck: '再核',
-        quote: '摘句', deliver: '交付', rule: '规则', handed: '已交', supplement: '补核',
-        compare: '对照', currentStep: '当前棒', nextStep: '下一步', next: '下一棒',
-        prep: '备稿', body: '本单正文', continuation: '续段', card: '卡面', required: '必填',
-        outline: '大纲', skeleton: '骨架', continue: '续写', title: '标题', wrap: '收尾',
-        sameOrder: '同单'
+        sameOrder: '本单',
+        thisStep: '本棒'
       }
     },
     steps: {
@@ -122,9 +84,10 @@ export const newsroomText = {
     },
     pool: {
       materialTitle: '候选素材',
-      materialSub: '苍鳞素材单 · 先积累',
+      materialSub: '先积累 · 待选用',
       viewTitle: '候选观点',
-      viewSub: '墨鳞三候选 · 待选',
+      viewSub: '先积累 · 待巳蛇选',
+      notConnected: '候选数据暂未接入，接入后显示',
       meta: '入库 {stored}/{total}',
       stateMaterial: '待选用',
       stateView: '待巳蛇选',
@@ -195,15 +158,15 @@ export const newsroomText = {
     },
     writing: {
       title: '在编订单',
-      sub: 'writing · 标题正文为空的不编造',
-      meta: '{n} 单 · 导出 {time}',
+      sub: 'drafting · 标题正文为空的不编造',
+      meta: '{n} 单 · 最新 {time}',
       rank: '编',
-      kind: 'writing',
+      kind: 'drafting',
       words: '正文 {n} 字',
       titleEmpty: '（标题尚未写出）',
       idPrefix: 'id ',
       updatedPrefix: '更新 ',
-      empty: '当前没有 writing 单'
+      empty: '当前没有 drafting 单'
     },
     published: {
       title: '已发成帖',
@@ -216,12 +179,12 @@ export const newsroomText = {
       empty: '还没有已发成帖'
     },
     detail: {
-      empty: '点选候选素材、候选观点、在编订单或已发成帖，查看详情',
-      kickerWriting: '在编订单 · writing',
+      empty: '点选在编订单或已发成帖，查看详情',
+      kickerWriting: '在编订单 · drafting',
       kickerPublished: '已发成帖 · published',
       titleEmpty: '标题尚未写出',
       untitled: '（无标题）',
-      chipWriting: 'writing',
+      chipWriting: 'drafting',
       chipPublished: 'published',
       chipUpdated: '更新 {time}',
       chipId: 'id {id}',
@@ -229,8 +192,12 @@ export const newsroomText = {
       sectionBody: '正文',
       sectionBodyFinal: '正文（库内定稿）',
       sectionWriter: '写手字段',
-      bodyEmpty: '库内该单标题与正文均为空。页面不编造内容，只显示状态与 id。',
-      writerLine: '库内 writer 字段均为空，页面不把帖子署名到具体鳞。'
+      bodyEmpty: '这一单的标题和正文都还没有，只显示状态与 id。',
+      bodyEmptyBody: '这一单还没有正文。',
+      writerLine: '这一单没有记录写手。',
+      writerValue: '记录写手：{name}',
+      listError: '这次没读到发帖记录',
+      detailError: '这一单的详情这次没读到'
     },
     flow: {
       title: '巳蛇编辑部 · 一单 11 棒（顺序固定）',
@@ -243,9 +210,14 @@ export const newsroomText = {
       badge: 'NEWSROOM',
       sub: 'MacroBay · 11-step post pipeline'
     },
+    loading: 'Loading…',
+    dash: '—',
     pill: {
-      busy: 'BUSY · crew active',
-      source: 'publish-board · {published} published / {writing} drafting'
+      busy: 'BUSY · {n} running',
+      idle: 'IDLE · crew standing by',
+      runUnavailable: 'Run status unavailable',
+      source: 'Post library · {published} published / {drafting} drafting',
+      sourceUnavailable: 'Post library · unavailable'
     },
     stepNo: '{n}/{total}',
     role: {
@@ -262,11 +234,19 @@ export const newsroomText = {
       snakeSuffix: '{n}: {action}',
       watchPrefix: 'Watching ',
       watchBold: '{who} [{step}]',
-      watchSuffix: '{n}: {action} · Snake names the next step'
+      watchSuffix: '{n}: {action} · Snake names the next step',
+      idle: 'Standing by · no order running',
+      runUnavailable: 'Run records unavailable',
+      currentStepMissing: 'Running orders · current step not recorded'
     },
     dispatch: {
       name: 'Daotong Yigua',
       status: 'Dispatching',
+      statusIdle: 'Standing by',
+      statusUnavailable: 'Status unavailable',
+      idleLine: 'Standing by · no order running',
+      unavailableLine: 'Dispatch records unavailable',
+      currentStepMissingLine: 'Dispatching · current step not recorded',
       groupOpening: 'Dispatching · Group opened; Snake is on [First review] → I add Canglin + Molin after that',
       materialRunning: 'Dispatching · Canglin + Molin added · Canglin is on [Material list]',
       wrapUp: 'Dispatching · Snake [Title review] → pass completes the post · wrap-up push',
@@ -276,67 +256,16 @@ export const newsroomText = {
     crew: {
       title: 'Editorial crew',
       count: '{n} stations · two columns',
-      live: 'All busy',
+      liveBusy: '{n} stations active',
+      liveIdle: 'Standing by',
+      liveUnavailable: 'Status unavailable',
       chainSuffix: ' · this order · 11 steps',
       statusBusy: 'Busy',
-      glyph: { bai: 'B', cang: 'C', qing: 'Q', mo: 'M', jin: 'J', yin: 'Y' },
+      statusIdle: 'Standing by',
       post: { bai: 'Topics', cang: 'Material', qing: 'Flash', mo: 'Commentary', jin: 'Order book', yin: 'Deep review' },
-      desk: {
-        bai: {
-          status: ['Selecting topic', 'Filtering topics', 'Comparing topics'],
-          labelA: 'Checked', labelB: 'Filter',
-          lineA: '“{title}”', lineB: 'Worth posting? · {n} checked · next “{title}”'
-        },
-        qing: {
-          status: ['Writing flash', 'Compressing flash', 'Checking flash'],
-          labelA: 'Flash', labelB: 'Compress',
-          lineA: '“{title}”', lineB: 'Numbers first · compress into three lines · pass {n}'
-        },
-        jin: {
-          status: ['Watching book', 'Calculating book', 'Checking readings'],
-          labelA: 'Book', labelB: 'Calc',
-          lineA: '“{title}”', lineB: 'Show the math · key readings vs book position · pass {n}'
-        },
-        yin: {
-          status: ['Writing review', 'Checking history', 'Tracing context'],
-          labelA: 'Review', labelB: 'Sort',
-          lineA: '“{title}”', lineB: 'Look across time · old records and context · part {n}'
-        }
-      },
-      chain: {
-        cang: {
-          submitStep: 'Submitting [{step}]',
-          prep: 'Preparing material',
-          organize: 'Organising material',
-          thisStep: '[{step}] {action}',
-          deliver: 'Material list → Snake names the next step',
-          rule: 'Stop after handing over; do not dispatch further',
-          handed: '[{step}] {n} · stop after handing over',
-          next: 'Hand in [{step}] after first review'
-        },
-        mo: {
-          writingStep: 'Writing [{step}]',
-          finalCheck: 'Final check',
-          prepareNext: 'Preparing [{step}]',
-          card: 'Material / question / audience & ticker / transmission / key readings…',
-          required: 'Pain / itch / payoff',
-          outline: 'Its own step, not inside the kickoff card',
-          skeleton: 'Facts / why / view / prediction',
-          handover: 'Stop after handing over; wait for Snake to call',
-          finalTitle: '[Title] {title}',
-          current: '{who} [{step}]',
-          handed: '[{step}] {n}',
-          nextStep: '[{step}] {action}'
-        }
-      },
       labels: {
-        thisStep: 'This step', material: 'Material', original: 'Original', check: 'Check',
-        recheck: 'Re-check', quote: 'Quote', deliver: 'Hand-off', rule: 'Rule',
-        handed: 'Handed over', supplement: 'Extra check', compare: 'Cross-check',
-        currentStep: 'Current step', nextStep: 'Next step', next: 'Next', prep: 'Draft prep',
-        body: 'Order body', continuation: 'Next section', card: 'Card', required: 'Required',
-        outline: 'Outline', skeleton: 'Skeleton', continue: 'Continue', title: 'Title',
-        wrap: 'Wrap-up', sameOrder: 'Same order'
+        sameOrder: 'This order',
+        thisStep: 'This step'
       }
     },
     steps: {
@@ -354,9 +283,10 @@ export const newsroomText = {
     },
     pool: {
       materialTitle: 'Candidate material',
-      materialSub: 'Canglin material list · accumulating',
+      materialSub: 'Accumulated · awaiting selection',
       viewTitle: 'Candidate angles',
-      viewSub: 'Molin three angles · awaiting selection',
+      viewSub: "Accumulated · awaiting Snake's pick",
+      notConnected: "Candidate data isn't connected yet; it will show here once connected.",
       meta: 'Stored {stored}/{total}',
       stateMaterial: 'Awaiting use',
       stateView: "Awaiting Snake's pick",
@@ -427,15 +357,15 @@ export const newsroomText = {
     },
     writing: {
       title: 'Drafting',
-      sub: 'writing · blank titles and bodies are not invented',
-      meta: '{n} posts · exported {time}',
+      sub: 'drafting · blank titles and bodies are not invented',
+      meta: '{n} posts · latest {time}',
       rank: 'D',
-      kind: 'writing',
+      kind: 'drafting',
       words: 'Body {n} chars',
       titleEmpty: '(Title not written yet)',
       idPrefix: 'id ',
       updatedPrefix: 'Updated ',
-      empty: 'No writing posts right now'
+      empty: 'No drafting posts right now'
     },
     published: {
       title: 'Published',
@@ -448,12 +378,12 @@ export const newsroomText = {
       empty: 'No published posts yet'
     },
     detail: {
-      empty: 'Select a candidate material item, a candidate angle, a drafting post, or a published post to see details',
-      kickerWriting: 'Drafting · writing',
+      empty: 'Select a drafting or published post to see details',
+      kickerWriting: 'Drafting · drafting',
       kickerPublished: 'Published · published',
       titleEmpty: 'Title not written yet',
       untitled: '(Untitled)',
-      chipWriting: 'writing',
+      chipWriting: 'drafting',
       chipPublished: 'published',
       chipUpdated: 'Updated {time}',
       chipId: 'id {id}',
@@ -461,8 +391,12 @@ export const newsroomText = {
       sectionBody: 'Body',
       sectionBodyFinal: 'Body (final copy)',
       sectionWriter: 'Writer field',
-      bodyEmpty: 'The title and body of this post are both empty. The page does not invent content; it shows only the status and id.',
-      writerLine: 'The writer field is empty in the library; the page does not attribute the post to a specific Lin.'
+      bodyEmpty: 'No title or body yet; only the status and id are shown.',
+      bodyEmptyBody: 'No body yet.',
+      writerLine: 'No writer is recorded for this post.',
+      writerValue: 'Recorded writer: {name}',
+      listError: "Couldn't read post records",
+      detailError: "Couldn't read this post's details"
     },
     flow: {
       title: 'Snake Newsroom · 11 steps per order (fixed order)',

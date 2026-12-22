@@ -1,20 +1,23 @@
-import { useLayoutEffect, useRef, useState, type ReactElement } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 
 import { SideDrawer } from '@platform/ui/components/side-drawer'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 
+import { createNewsroomReadClient, type NewsroomReadClient } from '../read/newsroomReadClient'
 import { NewsroomBody } from './NewsroomBody'
 import { NewsroomTopBar } from './NewsroomTopBar'
 import { newsroomKey } from './newsroomModel'
-import { newsroomStaticSnapshot } from './newsroomStaticData'
 import { useNewsroomTextResolver } from './newsroomTextRuntime'
 import { useNewsroomTime } from './newsroomTime'
+import { useNewsroomReads } from './useNewsroomReads'
 
 import './newsroom.css'
 
 export type NewsroomSurfaceProps = Readonly<{
   onClose: () => void
   returnFocusTo?: HTMLElement | null
+  /** 用例可注入读口；生产不传走真实 IPC 与 agentHall。 */
+  client?: NewsroomReadClient
 }>
 
 /**
@@ -23,10 +26,12 @@ export type NewsroomSurfaceProps = Readonly<{
  * headerSlot 放进设计 `.top`，正文放 `NewsroomBody`；宽度取所在容器可用宽度，不写死 1440/1080。
  */
 export function NewsroomSurface(props: NewsroomSurfaceProps): ReactElement {
-  const { onClose, returnFocusTo } = props
+  const { onClose, returnFocusTo, client: injected } = props
   const resolveText = useNewsroomTextResolver()
   const formatTime = useShellTimeFormat()
   const time = useNewsroomTime(formatTime)
+  const client = useMemo(() => injected ?? createNewsroomReadClient(), [injected])
+  const reads = useNewsroomReads(client)
   const measureRef = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState<Readonly<{ w: number; h: number }> | undefined>(undefined)
 
@@ -44,20 +49,20 @@ export function NewsroomSurface(props: NewsroomSurfaceProps): ReactElement {
   const widthPx = size === undefined ? 1200 : Math.max(320, size.w)
 
   return (
-    <div className="we-newsroom we-newsroom--surface" data-newsroom="surface">
+    <div className="we-newsroom we-newsroom--surface" data-newsroom="surface" data-run-state={reads.runtime.state} data-paused={reads.active ? 'false' : 'true'}>
       <div ref={measureRef} className="we-nr-measure" aria-hidden="true" />
       <SideDrawer
         title={resolveText(newsroomKey('brand.title'))}
         widthPx={widthPx}
         headerSlot={(
           <div className="we-nr-top">
-            <NewsroomTopBar snapshot={newsroomStaticSnapshot} resolveText={resolveText} time={time} />
+            <NewsroomTopBar board={reads.board} runtime={reads.runtime} resolveText={resolveText} time={time} paused={!reads.active} />
           </div>
         )}
         onClose={onClose}
         {...(returnFocusTo === undefined ? {} : { returnFocusTo })}
       >
-        <NewsroomBody snapshot={newsroomStaticSnapshot} resolveText={resolveText} time={time} />
+        <NewsroomBody reads={reads} resolveText={resolveText} time={time} />
       </SideDrawer>
     </div>
   )

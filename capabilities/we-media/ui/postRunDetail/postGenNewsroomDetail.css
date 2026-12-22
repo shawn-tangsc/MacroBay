@@ -1,0 +1,9 @@
+/*
+ * 殿 TaskDetailDrawer 内容槽里的 PostDetailPanel 宿主适配（S1）。
+ * 抽屉 body 已是唯一滚动容器并自带内距：这里把 .detail-body 的内距/高度/滚动收掉，避免双内距与双滚动。
+ */
+.we-newsroom.we-nr-host-detail{width:auto;height:auto;min-height:0;background:transparent;color:var(--nr-text)}
+.we-nr-host-detail .detail-body{height:auto;overflow:visible;padding:0}
+.we-nr-host-detail .detail-empty{height:auto;padding:16px 0}
+.we-nr-host-detail .detail-state{padding:8px 0}
+.we-nr-host-detail .detail-body pre{overflow-x:auto}

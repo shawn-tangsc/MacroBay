@@ -1,17 +1,20 @@
-import type { ReactElement } from 'react'
+import { useMemo, type ReactElement } from 'react'
 
+import { createNewsroomReadClient, type NewsroomReadClient } from '../read/newsroomReadClient'
 import { NewsroomBody } from './NewsroomBody'
 import { NewsroomTopBar } from './NewsroomTopBar'
-import type { NewsroomResolveText, NewsroomStaticSnapshot } from './newsroomModel'
+import type { NewsroomResolveText } from './newsroomModel'
 import { useNewsroomTime } from './newsroomTime'
+import { useNewsroomReads } from './useNewsroomReads'
 
 import './newsroom.css'
 
 export type NewsroomScreenProps = Readonly<{
-  snapshot: NewsroomStaticSnapshot
   resolveText: NewsroomResolveText
   /** 页面宿主可注入读者时区时刻格式化器；不传走平台默认。 */
   formatTime?: (instant: string, precision?: 'minute' | 'second') => string
+  /** 用例/嵌入可注入读口；不传走真实 IPC 与 agentHall。 */
+  client?: NewsroomReadClient
 }>
 
 /**
@@ -21,13 +24,15 @@ export type NewsroomScreenProps = Readonly<{
  * 用同一份 `NewsroomTopBar` + `NewsroomBody` 放进平台 `SideDrawer`。
  */
 export function NewsroomScreen(props: NewsroomScreenProps): ReactElement {
-  const { snapshot, resolveText, formatTime } = props
+  const { resolveText, formatTime, client: injected } = props
   const time = useNewsroomTime(formatTime)
+  const client = useMemo(() => injected ?? createNewsroomReadClient(), [injected])
+  const reads = useNewsroomReads(client)
   return (
-    <div className="we-newsroom" data-newsroom="page">
+    <div className="we-newsroom" data-newsroom="page" data-run-state={reads.runtime.state} data-paused={reads.active ? 'false' : 'true'}>
       <div className="app">
-        <NewsroomTopBar snapshot={snapshot} resolveText={resolveText} time={time} />
-        <NewsroomBody snapshot={snapshot} resolveText={resolveText} time={time} />
+        <NewsroomTopBar board={reads.board} runtime={reads.runtime} resolveText={resolveText} time={time} paused={!reads.active} />
+        <NewsroomBody reads={reads} resolveText={resolveText} time={time} />
       </div>
     </div>
   )

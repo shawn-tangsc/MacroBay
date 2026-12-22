@@ -1,95 +1,105 @@
 import type { ReactElement } from 'react'
 
+import { LoadingState } from '@platform/ui/components/loading'
+import { StateView } from '@platform/ui/components/state'
+
 import { StepRail } from './StepRail'
 import {
   newsroomKey,
-  postById,
   showGroupName,
+  type NewsroomPostDetail,
   type NewsroomResolveText,
-  type NewsroomSelection,
-  type NewsroomStaticPost,
-  type NewsroomStaticSnapshot
+  type PostDetailView
 } from './newsroomModel'
 import type { NewsroomTime } from './newsroomTime'
 
 export type PostDetailPanelProps = Readonly<{
-  snapshot: NewsroomStaticSnapshot
-  selection: NewsroomSelection
-  stepIndex: number
+  view: PostDetailView
+  onRetry: () => void
   resolveText: NewsroomResolveText
   time: NewsroomTime
 }>
 
-function chipsOf(t: NewsroomResolveText, time: NewsroomTime, post: NewsroomStaticPost): { updated: string; id: string } {
-  return {
-    updated: t(newsroomKey('detail.chipUpdated'), { time: time.instant(post.updatedAt) }),
-    id: t(newsroomKey('detail.chipId'), { id: post.id })
+function writerTextOf(post: NewsroomPostDetail, t: NewsroomResolveText): string {
+  return post.writerName === undefined
+    ? t(newsroomKey('detail.writerLine'))
+    : t(newsroomKey('detail.writerValue'), { name: post.writerName })
+}
+
+function chipsOf(t: NewsroomResolveText, time: NewsroomTime, post: NewsroomPostDetail): ReactElement {
+  if (post.boardState === 'published') {
+    return (
+      <div className="detail-chips">
+        <span className="chip">{t(newsroomKey('detail.chipPublished'))}</span>
+        <span className="chip">{t(newsroomKey('detail.chipUpdated'), { time: time.instant(post.updatedAt) })}</span>
+        {showGroupName(post.groupName) ? <span className="chip">{post.groupName}</span> : null}
+        <span className="chip">{t(newsroomKey('detail.chipWords'), { n: post.bodyChars })}</span>
+      </div>
+    )
   }
+  return (
+    <div className="detail-chips">
+      <span className="chip live">{t(newsroomKey('detail.chipWriting'))}</span>
+      <span className="chip">{t(newsroomKey('detail.chipUpdated'), { time: time.instant(post.updatedAt) })}</span>
+      <span className="chip">{t(newsroomKey('detail.chipId'), { id: post.id })}</span>
+      <span className="chip">{t(newsroomKey('detail.chipWords'), { n: post.bodyChars })}</span>
+    </div>
+  )
 }
 
 /**
- * 帖子详情块（在编 / 已发）——独立、宿主无关：
- * 页面第三列用 `.panel.detail` 包它；数据阶段可原样放进殿抽屉。
+ * 帖子详情块（在编 / 已发）——独立、宿主无关：只渲染 `.detail-body` 内容，外壳由宿主负责。
+ * 页面第三列套 `.panel.detail`；殿 `postgen` 内容槽直接复用它。
  */
 export function PostDetailPanel(props: PostDetailPanelProps): ReactElement {
-  const { snapshot, selection, stepIndex, resolveText: t, time } = props
-  if (selection.kind === 'none') {
+  const { view, onRetry, resolveText: t, time } = props
+  if (view.state === 'empty') {
     return <div className="detail-empty">{t(newsroomKey('detail.empty'))}</div>
   }
-  if (selection.kind === 'writing') {
-    const post = postById(snapshot.writing, selection.id)
-    if (post === undefined) return <div className="detail-empty">{t(newsroomKey('detail.empty'))}</div>
-    const chips = chipsOf(t, time, post)
-    const emptyBody = post.bodyText.trim() === ''
-    const title = post.title.trim() !== '' ? post.title : t(newsroomKey('detail.titleEmpty'))
+  if (view.state === 'loading') {
     return (
-      <div className="detail-body">
-        <div className="kicker">{t(newsroomKey('detail.kickerWriting'))}</div>
-        <h3>{title}</h3>
-        <div className="detail-chips">
-          <span className="chip live">{t(newsroomKey('detail.chipWriting'))}</span>
-          <span className="chip">{chips.updated}</span>
-          <span className="chip">{chips.id}</span>
-        </div>
-        <div className="section">
-          <h4>{t(newsroomKey('detail.sectionBody'))}</h4>
-          <p className="muted">{emptyBody ? t(newsroomKey('detail.bodyEmpty')) : post.bodyText}</p>
-        </div>
-        <div className="section">
-          <h4>{t(newsroomKey('detail.sectionWriter'))}</h4>
-          <p className="muted">{t(newsroomKey('detail.writerLine'))}</p>
-        </div>
-        <StepRail activeIndex={stepIndex} resolveText={t} />
+      <div className="detail-body detail-state">
+        <LoadingState label={t(newsroomKey('loading'))} size="sm" />
       </div>
     )
   }
-  if (selection.kind === 'published') {
-    const post = postById(snapshot.published, selection.id)
-    if (post === undefined) return <div className="detail-empty">{t(newsroomKey('detail.empty'))}</div>
-    const chips = chipsOf(t, time, post)
-    const title = post.title !== '' ? post.title : t(newsroomKey('detail.untitled'))
-    const isFeatured = post.id === snapshot.featured.basedOnPostId
+  if (view.state === 'error') {
     return (
-      <div className="detail-body">
-        <div className="kicker">{t(newsroomKey('detail.kickerPublished'))}</div>
-        <h3>{title}</h3>
-        <div className="detail-chips">
-          <span className="chip">{t(newsroomKey('detail.chipPublished'))}</span>
-          <span className="chip">{chips.updated}</span>
-          {showGroupName(post.groupName) ? <span className="chip">{post.groupName}</span> : null}
-          <span className="chip">{t(newsroomKey('detail.chipWords'), { n: post.bodyLen })}</span>
-        </div>
-        <div className="section">
-          <h4>{t(newsroomKey('detail.sectionBodyFinal'))}</h4>
-          <pre>{post.bodyText}</pre>
-        </div>
-        <div className="section">
-          <h4>{t(newsroomKey('detail.sectionWriter'))}</h4>
-          <p className="muted">{t(newsroomKey('detail.writerLine'))}</p>
-        </div>
-        <StepRail activeIndex={isFeatured ? stepIndex : -1} resolveText={t} />
+      <div className="detail-body detail-state">
+        <StateView
+          state="error"
+          reasonCode="unreadable"
+          size="sm"
+          action={{ labelKey: 'ui.state.action.retry', onSelect: onRetry }}
+          productReason={{ key: 'pages.weMedia.newsroom.detail.detailError', resolve: t }}
+        />
       </div>
     )
   }
-  return <div className="detail-empty">{t(newsroomKey('detail.empty'))}</div>
+  const post = view.post
+  const drafting = post.boardState === 'drafting'
+  const titleEmpty = post.title.trim() === ''
+  const bodyEmpty = post.bodyText.trim() === ''
+  const title = titleEmpty
+    ? t(newsroomKey(drafting ? 'detail.titleEmpty' : 'detail.untitled'))
+    : post.title
+  const bodyText = bodyEmpty
+    ? t(newsroomKey(drafting && titleEmpty ? 'detail.bodyEmpty' : 'detail.bodyEmptyBody'))
+    : post.bodyText
+  return (
+    <div className="detail-body">
+      <div className="kicker">{t(newsroomKey(drafting ? 'detail.kickerWriting' : 'detail.kickerPublished'))}</div>
+      <h3>{title}</h3>
+      {chipsOf(t, time, post)}
+      <div className="section">
+        <h4>{t(newsroomKey(drafting ? 'detail.sectionBody' : 'detail.sectionBodyFinal'))}</h4>
+        {drafting ? <p className="muted">{bodyText}</p> : <pre>{bodyText}</pre>}
+      </div>
+      <div className="section">
+        <h4>{t(newsroomKey('detail.sectionWriter'))}</h4>
+        <p className="muted">{writerTextOf(post, t)}</p>
+      </div>
+      <StepRail activeIndex={drafting ? view.activeStep : -1} resolveText={t} />
+    </div>
+  )
 }

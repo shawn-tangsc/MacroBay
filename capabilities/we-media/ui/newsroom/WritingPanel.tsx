@@ -1,62 +1,82 @@
 import type { ReactElement } from 'react'
 
+import { LoadingState } from '@platform/ui/components/loading'
+import { StateView } from '@platform/ui/components/state'
+
 import {
   newsroomKey,
   shortId,
-  type NewsroomResolveText,
-  type NewsroomSelection,
-  type NewsroomStaticPost,
-  type NewsroomStaticSnapshot
+  type NewsroomBoardRow,
+  type NewsroomListState,
+  type NewsroomResolveText
 } from './newsroomModel'
 import type { NewsroomTime } from './newsroomTime'
 
 export type WritingPanelProps = Readonly<{
-  snapshot: NewsroomStaticSnapshot
-  selection: NewsroomSelection
-  onSelect: (post: NewsroomStaticPost) => void
+  state: NewsroomListState
+  selectedId?: string
+  onSelect: (row: NewsroomBoardRow) => void
+  onRetry: () => void
   resolveText: NewsroomResolveText
   time: NewsroomTime
 }>
 
-/** 在编订单：两列网格；标题/正文为空不编造。 */
+/** 在编订单（drafting）：两列网格；加载/空/读不到三态放内容区，面板头保留；空稿不编造。 */
 export function WritingPanel(props: WritingPanelProps): ReactElement {
-  const { snapshot, selection, onSelect, resolveText: t, time } = props
-  const list = snapshot.writing
+  const { state, selectedId, onSelect, onRetry, resolveText: t, time } = props
+  const rows = state.state === 'ready' ? state.rows : []
+  const latest = rows[0]
+  const meta = state.state === 'ready'
+    ? t(newsroomKey('writing.meta'), {
+      n: rows.length,
+      time: latest === undefined ? t(newsroomKey('dash')) : time.instant(latest.updatedAt)
+    })
+    : ''
   return (
     <div className="panel hot-panel">
       <div className="panel-h">
         <h2>{t(newsroomKey('writing.title'))} <span>{t(newsroomKey('writing.sub'))}</span></h2>
-        <div className="meta">
-          {t(newsroomKey('writing.meta'), {
-            n: list.length,
-            time: time.instant(snapshot.meta.exportedAt)
-          })}
-        </div>
+        <div className="meta">{meta}</div>
       </div>
       <div className="hot-grid" id="writingGrid">
-        {list.length === 0 ? (
-          <div className="detail-empty">{t(newsroomKey('writing.empty'))}</div>
+        {state.state === 'loading' ? (
+          <LoadingState label={t(newsroomKey('loading'))} size="sm" />
+        ) : state.state === 'error' ? (
+          <StateView
+            state="error"
+            reasonCode="unreadable"
+            size="sm"
+            action={{ labelKey: 'ui.state.action.retry', onSelect: onRetry }}
+            productReason={{ key: 'pages.weMedia.newsroom.detail.listError', resolve: t }}
+          />
+        ) : rows.length === 0 ? (
+          <StateView
+            state="empty"
+            reasonCode="nothing-in-window"
+            size="sm"
+            productReason={{ key: 'pages.weMedia.newsroom.writing.empty', resolve: t }}
+          />
         ) : (
-          list.map((post) => {
-            const active = selection.kind === 'writing' && selection.id === post.id
-            const title = post.title.trim() !== '' ? post.title : t(newsroomKey('writing.titleEmpty'))
+          rows.map((row) => {
+            const active = selectedId === row.postId
+            const title = row.title.trim() !== '' ? row.title : t(newsroomKey('writing.titleEmpty'))
             return (
               <button
-                key={post.id}
+                key={row.postId}
                 type="button"
                 className={`hot-card${active ? ' active' : ''}`}
                 aria-pressed={active}
-                onClick={() => { onSelect(post) }}
+                onClick={() => { onSelect(row) }}
               >
                 <div className="toprow">
                   <span className="rank">{t(newsroomKey('writing.rank'))}</span>
                   <span className="kind">{t(newsroomKey('writing.kind'))}</span>
-                  <span className="imp">{t(newsroomKey('writing.words'), { n: post.bodyLen })}</span>
+                  <span className="imp">{t(newsroomKey('writing.words'), { n: row.bodyChars })}</span>
                 </div>
                 <div className="title">{title}</div>
                 <div className="foot">
-                  <span>{t(newsroomKey('writing.idPrefix'))}<b>{shortId(post.id)}</b></span>
-                  <span>{t(newsroomKey('writing.updatedPrefix'))}{time.instant(post.updatedAt)}</span>
+                  <span>{t(newsroomKey('writing.idPrefix'))}<b>{shortId(row.postId)}</b></span>
+                  <span>{t(newsroomKey('writing.updatedPrefix'))}{time.instant(row.updatedAt)}</span>
                 </div>
               </button>
             )

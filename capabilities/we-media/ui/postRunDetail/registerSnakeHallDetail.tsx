@@ -10,6 +10,7 @@
 import { registerHallDetailContent, resolveHallDetailDefault } from '@platform/agent-hall/desktop/detailRegistry'
 import { PostGenerationDetailContent, type PostGenerationPayload } from '../postGenerationDetail/PostGenerationDetailContent'
 import { PostRunDetailBody } from './PostRunDetailBody'
+import { PostGenNewsroomDetail } from './PostGenNewsroomDetail'
 
 export function registerSnakeHallDetailContent(): void {
   registerHallDetailContent('zodiac-snake', (detail, resolveText) => {
@@ -24,7 +25,12 @@ export function registerSnakeHallDetailContent(): void {
    * 不复制样式、不新建类；没有 payload 时退回殿默认内容（不自造空壳）。
    */
   if (latest !== undefined && latest.workKey.startsWith('postgen:') && latest.payload !== undefined && latest.payload !== null) {
-    return <PostGenerationDetailContent detail={detail} resolveText={resolveText} />
+    const legacy = <PostGenerationDetailContent detail={detail} resolveText={resolveText} />
+    // S1：在编/已发且记录 running/succeeded 用同一个 PostDetailPanel；失败/驳回/老记录保留旧八块。
+    if (latest.status === 'running' || latest.status === 'succeeded') {
+      return <PostGenNewsroomDetail detail={detail} resolveText={resolveText} fallback={legacy} />
+    }
+    return legacy
   }
   return resolveHallDetailDefault('zodiac-snake')?.(detail, resolveText) ?? null
 })

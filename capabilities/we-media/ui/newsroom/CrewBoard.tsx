@@ -1,71 +1,65 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import type { ReactElement } from 'react'
+
+import { LoadingSpinner } from '@platform/ui/components/loading'
 
 import { CrewStation } from './CrewStation'
+import { NEWSROOM_CREW, type CrewLine } from './newsroomCrewModel'
 import {
-  chainContentOf,
-  deskContentOf,
-  NEWSROOM_CREW,
-  NEWSROOM_DESK_INTERVAL_MS,
-  NEWSROOM_DESK_SPEED_MS,
-  type NewsroomCrewId
-} from './newsroomCrewModel'
-import { newsroomKey, type NewsroomResolveText, type NewsroomStaticSnapshot } from './newsroomModel'
+  newsroomKey,
+  stepOf,
+  type NewsroomResolveText,
+  type NewsroomRunningOrder,
+  type NewsroomRuntimeView
+} from './newsroomModel'
 
 export type CrewBoardProps = Readonly<{
-  snapshot: NewsroomStaticSnapshot
-  stepIndex: number
+  runtime: NewsroomRuntimeView
   resolveText: NewsroomResolveText
-  reducedMotion: boolean
 }>
 
-type DeskId = 'bai' | 'qing' | 'jin' | 'yin'
-
-const DESK_IDS: readonly DeskId[] = Object.freeze(['bai', 'qing', 'jin', 'yin'])
-const CHAIN_DELAY_MS: Readonly<Record<'cang' | 'mo', number>> = Object.freeze({ cang: 150, mo: 450 })
-const CHAIN_SPEED_MS: Readonly<Record<'cang' | 'mo', number>> = Object.freeze({ cang: 42, mo: 36 })
-
-/** 6 工位班组：苍/墨跟当前步走，白/青/金/银按自己的节奏循环（静态阶段照设计跑）。 */
+/** 6 工位班组：忙态只跟真实运行单的当前棒负责人（S1 只苍鳞/墨鳞可能忙）；无单/读不到全待命。 */
 export function CrewBoard(props: CrewBoardProps): ReactElement {
-  const { snapshot, stepIndex, resolveText: t, reducedMotion } = props
-  const [deskTicks, setDeskTicks] = useState<Readonly<Record<DeskId, number>>>({
-    bai: 0, qing: 0, jin: 0, yin: 0
-  })
-
-  useEffect(() => {
-    if (reducedMotion) return undefined
-    const timers = DESK_IDS.map((id) => setInterval(() => {
-      setDeskTicks((previous) => ({ ...previous, [id]: previous[id] + 1 }))
-    }, NEWSROOM_DESK_INTERVAL_MS[id]))
-    return () => { for (const timer of timers) clearInterval(timer) }
-  }, [reducedMotion])
-
-  const typingEnabled = !reducedMotion
+  const { runtime, resolveText: t } = props
+  const running = runtime.state === 'running'
+  const latest: NewsroomRunningOrder | undefined = running ? runtime.latest : undefined
+  const currentStep = latest?.currentStep
+  const owner = currentStep === undefined ? undefined : stepOf(currentStep.index).who
+  const busyIds = new Set<string>(owner === 'cang' || owner === 'mo' ? [owner] : [])
+  const busyCount = busyIds.size
+  const live = runtime.state === 'loading'
+    ? <span className="crew-live" aria-label={t(newsroomKey('loading'))}><LoadingSpinner size="sm" /></span>
+    : runtime.state === 'running'
+      ? <span className="crew-live"><i></i>{t(newsroomKey('crew.liveBusy'), { n: busyCount })}</span>
+      : runtime.state === 'idle'
+        ? <span className="crew-live"><i></i>{t(newsroomKey('crew.liveIdle'))}</span>
+        : <span className="crew-live"><i></i>{t(newsroomKey('crew.liveUnavailable'))}</span>
   return (
     <div className="crew" id="crew">
       <div className="crew-h">
         <span className="crew-t">{t(newsroomKey('crew.title'))}</span>
         <span className="crew-n">{t(newsroomKey('crew.count'), { n: NEWSROOM_CREW.length })}</span>
-        <span className="crew-live"><i></i>{t(newsroomKey('crew.live'))}</span>
+        {live}
       </div>
       <div className="crew-grid">
         {NEWSROOM_CREW.map((member, index) => {
-          const isChain = member.kind === 'chain'
-          const content = isChain
-            ? chainContentOf(member.id as 'cang' | 'mo', stepIndex, snapshot, t)
-            : deskContentOf(member.id as DeskId, deskTicks[member.id as DeskId], snapshot, t)
-          const delayMs = isChain ? CHAIN_DELAY_MS[member.id as 'cang' | 'mo'] : 0
-          const speedMs = isChain
-            ? CHAIN_SPEED_MS[member.id as 'cang' | 'mo']
-            : NEWSROOM_DESK_SPEED_MS[member.id as DeskId]
+          const busy = busyIds.has(member.id)
+          const lines: readonly CrewLine[] = busy && latest !== undefined
+            ? [
+              { labelKey: newsroomKey('crew.labels.sameOrder'), value: latest.title ?? t(newsroomKey('detail.titleEmpty')) },
+              ...(latest.stepData === undefined
+                ? []
+                : [{ labelKey: newsroomKey('crew.labels.thisStep'), value: latest.stepData }])
+            ]
+            : []
           return (
             <CrewStation
               key={member.id}
               member={member}
-              content={content}
-              index={index}
-              delayMs={delayMs}
-              speedMs={speedMs}
-              typingEnabled={typingEnabled}
+              memberIndex={index}
+              status={t(newsroomKey(busy ? 'crew.statusBusy' : 'crew.statusIdle'))}
+              lines={lines}
+              busy={busy}
+              showChainSuffix={running && member.kind === 'chain'}
               resolveText={t}
             />
           )

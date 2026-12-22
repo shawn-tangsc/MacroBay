@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
@@ -11,46 +11,38 @@ import {
 } from '@platform/agent-hall/contracts/surfaces'
 
 import { weMediaCapabilityManifest } from '../../capability.manifest'
-
-import {
-  NEWSROOM_STEPS,
-  isUserProvider,
-  newsroomKey,
-  poolMetaCounts,
-  showGroupName,
-  shortId
-} from './newsroomModel'
-import { newsroomStaticSnapshot } from './newsroomStaticData'
+import { newsroomText, newsroomTextKeys } from '../../i18n/newsroomText'
+import { NEWSROOM_STEPS, newsroomKey, showGroupName, shortId } from './newsroomModel'
 
 /**
- * 静态还原阶段守卫：
- * 1. 「设计演示」类字样清零（界面源码 + 文案表 + 注释，均按原文扫描）；
- * 2. 无 IPC / 静态边界：newsroom 目录与殿头像入口组件不得出现运行期读口调用；
- * 3. 静态快照来自 22:48 设计源 v4（11 棒 / 2 在编 / 19 已发 / 候选 9+9）；
- * 4. 断点与减少动效是设计转写的一部分（容器查询 + 停动），不是靠视口单位。
+ * S1 真实态守卫：
+ * 1. 演示/静态占位字样清零；静态快照文件已退出；
+ * 2. 无 3.6s 步进与演示循环（setInterval 只允许顶栏时钟）；无静态候选数组兜底；
+ * 3. 六工位头像为 23:54 版内联蛇形 SVG（currentColor、aria-hidden、mask id 唯一、76% 尺寸），字徽 keys 已删；
+ * 4. 中英两套键集相等、文案无空句、英文无中文；
+ * 5. 断点/减少动效/Surface 入口保持。
  */
 const REPO_ROOT = resolve(import.meta.dirname, '../../../..')
 const NEWSROOM_DIR = join(REPO_ROOT, 'capabilities/we-media/ui/newsroom')
 const COPY_TABLE = join(REPO_ROOT, 'capabilities/we-media/i18n/newsroomText.ts')
 
 const BANNED = [
-  '演示',
+  '设计演示',
+  '全员在忙',
+  '班组在动',
   '当前忙碌动画所据帖',
   '非逐步回放',
   '非库内记录',
   '池内继续积累',
   '导出里没有',
   '池子说明',
-  '本条文字取自已发'
-]
-
-const IPC_TOKENS = [
-  'window.platform',
-  'invokeRegisteredMethod',
-  'agentHall',
-  'products.invoke',
-  'postRunSource',
-  'currentPostDetailClient'
+  '本条文字取自已发',
+  '库内 writer 字段均为空',
+  '备素材中',
+  '整理素材中',
+  '写快讯中',
+  '盯盘口中',
+  '写深评中'
 ]
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -62,8 +54,21 @@ function walk(dir: string, out: string[] = []): string[] {
   return out
 }
 
-describe('巳蛇 · 新闻编辑部：静态还原守卫', () => {
-  it('演示专用字样在界面源码、殿头像入口组件与文案表里清零（含注释）', () => {
+function flattenKeys(node: unknown, prefix = ''): string[] {
+  if (typeof node === 'string') return [prefix]
+  if (node === null || typeof node !== 'object') return []
+  return Object.entries(node as Record<string, unknown>).flatMap(([key, value]) =>
+    flattenKeys(value, prefix === '' ? key : `${prefix}.${key}`))
+}
+
+function flattenValues(node: unknown): string[] {
+  if (typeof node === 'string') return [node]
+  if (node === null || typeof node !== 'object') return []
+  return Object.values(node as Record<string, unknown>).flatMap(flattenValues)
+}
+
+describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
+  it('静态/演示字样在界面源码与文案表里清零（含注释）', () => {
     const files = [...walk(NEWSROOM_DIR), COPY_TABLE]
     const hits: string[] = []
     for (const file of files) {
@@ -75,42 +80,44 @@ describe('巳蛇 · 新闻编辑部：静态还原守卫', () => {
     expect(hits).toEqual([])
   })
 
-  it('newsroom 目录与殿头像入口组件没有任何 IPC / 读口调用（静态阶段边界）', () => {
+  it('静态快照已退出，且无 3.6s 步进/演示循环定时器（setInterval 只允许顶栏时钟）', () => {
+    expect(existsSync(join(NEWSROOM_DIR, 'newsroomStaticData.ts'))).toBe(false)
     const files = walk(NEWSROOM_DIR)
+    const intervalHits = files
+      .filter((file) => readFileSync(file, 'utf8').includes('setInterval'))
+      .map((file) => file.replace(`${REPO_ROOT}/`, ''))
+    expect(intervalHits).toEqual(['capabilities/we-media/ui/newsroom/NewsroomTopBar.tsx'])
     const hits: string[] = []
     for (const file of files) {
       const source = readFileSync(file, 'utf8')
-      for (const token of IPC_TOKENS) {
+      for (const token of ['3600', 'STEP_INTERVAL_MS', 'NEWSROOM_DESK_INTERVAL_MS', 'NEWSROOM_DESK_SPEED_MS', 'newsroomStaticSnapshot', 'newsroomStaticData', 'setTimeout']) {
         if (source.includes(token)) hits.push(`${file.replace(`${REPO_ROOT}/`, '')}: ${token}`)
       }
     }
     expect(hits).toEqual([])
   })
 
-  it('静态快照与 22:48 设计源的规模一致，且数据不静默兜底', () => {
-    expect(NEWSROOM_STEPS).toHaveLength(11)
-    expect(newsroomStaticSnapshot.writing).toHaveLength(2)
-    expect(newsroomStaticSnapshot.published).toHaveLength(19)
-    expect(newsroomStaticSnapshot.pools.material).toHaveLength(9)
-    expect(newsroomStaticSnapshot.pools.view).toHaveLength(9)
-    expect(poolMetaCounts(newsroomStaticSnapshot, 'material')).toEqual({ stored: 8, total: 9 })
-    expect(poolMetaCounts(newsroomStaticSnapshot, 'view')).toEqual({ stored: 8, total: 9 })
-    expect(isUserProvider(newsroomStaticSnapshot.pools.material[0]!.by)).toBe(false)
-    expect(isUserProvider(newsroomStaticSnapshot.pools.material[2]!.by)).toBe(true)
-    expect(isUserProvider(newsroomStaticSnapshot.pools.material[8]!.by)).toBe(true)
-    for (const item of [...newsroomStaticSnapshot.pools.material, ...newsroomStaticSnapshot.pools.view]) {
-      expect(['yes', 'no'], item.by).toContain(item.intake.canWrite)
-      expect(item.intake.validity).toBeTruthy()
-      expect(item.intake.life).toBeTruthy()
-    }
-    expect(newsroomStaticSnapshot.featured.basedOnPostId).toBe(newsroomStaticSnapshot.published[0]?.id)
-    for (const post of [...newsroomStaticSnapshot.writing, ...newsroomStaticSnapshot.published]) {
-      expect(post.updatedAt.endsWith('Z'), post.id).toBe(true)
-      expect(Number.isFinite(Date.parse(post.updatedAt)), post.id).toBe(true)
-    }
+  it('班组头像用 23:54 版蛇形 SVG：currentColor、aria-hidden、mask id 唯一、76% 尺寸；字徽 keys 已删', () => {
+    const avatar = readFileSync(join(NEWSROOM_DIR, 'CrewAvatar.tsx'), 'utf8')
+    expect(avatar).toContain('viewBox="0 0 100 100"')
+    expect(avatar).toContain('fill="currentColor"')
+    expect(avatar).toContain('aria-hidden="true"')
+    expect(avatar).toContain('focusable="false"')
+    expect(avatar).toContain('const maskId = `eyeMask-snake-${props.memberId}`')
+    expect(avatar).toContain('mask={`url(#${maskId})`}')
+    expect(avatar).toContain('maskUnits="userSpaceOnUse"')
+    const station = readFileSync(join(NEWSROOM_DIR, 'CrewStation.tsx'), 'utf8')
+    expect(station).toContain('<CrewAvatar memberId={member.id} />')
+    const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
+    expect(css).toContain('.ws .glyph .zodiac-svg{display:block;width:76%;height:76%;overflow:visible}')
+    const crewKeys = Object.keys(newsroomText['zh-CN'].crew)
+    expect(crewKeys).not.toContain('glyph')
+    expect(crewKeys).not.toContain('desk')
+    expect(crewKeys).not.toContain('chain')
   })
 
-  it('派生规则：群名含申猴整枚隐藏、短 id 规则固定', () => {
+  it('派生规则：群名含申猴整枚隐藏、短 id 规则固定、11 棒固定', () => {
+    expect(NEWSROOM_STEPS).toHaveLength(11)
     expect(showGroupName('发稿·申猴重点舆情 13:57')).toBe(false)
     expect(showGroupName('发稿·13:44')).toBe(true)
     expect(showGroupName(null)).toBe(false)
@@ -119,7 +126,7 @@ describe('巳蛇 · 新闻编辑部：静态还原守卫', () => {
     expect(shortId('123456789012345678901234567890')).toBe('12345678901234…34567890')
   })
 
-  it('CSS 断点用本屏容器查询、高度用 cqh，且 prefers-reduced-motion 真正停动', () => {
+  it('CSS 断点用本屏容器查询、高度用 cqh，减少动效/后台暂停真正停动，头像尺寸新规则存在', () => {
     const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
     expect(css).toContain('container-type:size')
     expect(css).toContain('container-name:newsroom')
@@ -130,19 +137,32 @@ describe('巳蛇 · 新闻编辑部：静态还原守卫', () => {
     expect(css).toContain('prefers-reduced-motion')
     expect(css).toContain('animation: none !important')
     expect(css).toContain('transition: none !important')
+    expect(css).toContain("data-paused='true'")
+    expect(css).toContain('animation-play-state: paused !important')
     expect(css).toContain('height:318px')
     expect(css).toContain('min-height:760px')
-    expect(css).toContain('.cand.rejected')
-    expect(css).toContain('.cand-intake')
-    expect(css).toContain('.cd-cols')
-    expect(css).toContain('.cd-intake')
-    expect(css).toContain('.ci-flow')
-    expect(css).toContain('.cd-ureq')
-    expect(css).not.toContain('.cand-drawer')
-    expect(css).not.toContain('.cand-from')
     expect(css).toContain('.we-newsroom-body')
     expect(css).toContain('.we-nr-top')
     expect(css).toContain('.side-drawer__header:has(> .we-nr-top)')
+    // 状态性动画只在真实运行/忙态（数据属性/类）下跑，不再常驻。
+    expect(css).toContain(".we-newsroom-body[data-run-state='running'] .editor-status .dot")
+    expect(css).toContain('.ws.is-busy .meter > i')
+  })
+
+  it('文案表两语键集相等、无空句、英文无中文；七态标签 drafting 不再透出 writing', () => {
+    const zhKeys = [...newsroomTextKeys('zh-CN')].sort()
+    const enKeys = [...newsroomTextKeys('en-US')].sort()
+    expect(enKeys).toEqual(zhKeys)
+    expect(flattenKeys(newsroomText['zh-CN']).sort()).toEqual(flattenKeys(newsroomText['en-US']).sort())
+    expect(flattenValues(newsroomText['zh-CN']).every((value) => value.trim() !== '')).toBe(true)
+    expect(flattenValues(newsroomText['en-US']).every((value) => value.trim() !== '')).toBe(true)
+    expect(flattenValues(newsroomText['en-US']).some((value) => /[\u4e00-\u9fff]/u.test(value))).toBe(false)
+    expect(newsroomText['zh-CN'].writing.kind).toBe('drafting')
+    expect(newsroomText['zh-CN'].writing.empty).toBe('当前没有 drafting 单')
+    expect(newsroomText['zh-CN'].detail.kickerWriting).toBe('在编订单 · drafting')
+    expect(newsroomText['zh-CN'].detail.chipWriting).toBe('drafting')
+    expect(newsroomText['zh-CN'].pill.idle).toBe('IDLE · 班组待命')
+    expect(newsroomText['zh-CN'].pool.notConnected).toBe('候选数据暂未接入，接入后显示')
   })
 
   it('新建的可见文案键都在本屏命名空间下（不写产品之外的零散文案）', () => {

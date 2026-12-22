@@ -1,0 +1,99 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { createNewsroomReadClient, type NewsroomHallHost } from './newsroomReadClient'
+import { newsroomKey } from '../newsroom/newsroomModel'
+
+function page(items: readonly unknown[]): unknown {
+  return { state: 'available', page: { items } }
+}
+
+function detailOf(payload: unknown): unknown {
+  return { state: 'available', detail: { items: [{ payload }] } }
+}
+
+function item(overrides: Record<string, unknown>): Record<string, unknown> {
+  return { workKey: 'postgen:a', status: 'running', occurredAt: '2026-12-22T10:00:00.000Z', actorKey: 'zodiac-snake', ...overrides }
+}
+
+describe('新闻编辑部读口', () => {
+  it('板块列表/单帖详情直接走注入的读口', async () => {
+    const board = { list: vi.fn(async () => ({ state: 'available' as const, rows: [], counts: { drafting: 0, published: 0 } })) }
+    const postSource = { postRunSource: vi.fn(async () => null) }
+    const client = createNewsroomReadClient({ board, postSource, hall: { list: vi.fn(), detail: vi.fn() } })
+    await expect(client.listBoard()).resolves.toEqual({ state: 'available', rows: [], counts: { drafting: 0, published: 0 } })
+    await expect(client.postDetail('p1')).resolves.toBeNull()
+    expect(postSource.postRunSource).toHaveBeenCalledWith('p1')
+  })
+
+  it('运行单只筛 postgen: 且 running；多单取最新开始（occurredAt 最大），当前棒/标题/本步原文只认 payload', async () => {
+    const hall: NewsroomHallHost = {
+      list: vi.fn(async () => page([
+        item({ workKey: 'postgen:older', occurredAt: '2026-12-22T10:00:00.000Z', payload: { news: { title: '旧单标题' }, currentStep: { index: 2, name: '三候选' }, steps: [{ index: 2, data: '本步真实原文' }] } }),
+        item({ workKey: 'postgen:newer', occurredAt: '2026-12-22T11:00:00.000Z', payload: { news: { title: '新单标题' }, currentStep: { index: 0, name: '初判' } } }),
+        item({ workKey: 'postgen:done', status: 'succeeded', payload: { news: { title: '已完单' } } }),
+        item({ workKey: 'askbot:x', payload: { news: { title: '发稿单' } } })
+      ])),
+      detail: vi.fn()
+    }
+    const result = await createNewsroomReadClient({ hall }).listRuntime()
+    expect(result.state).toBe('available')
+    if (result.state !== 'available') return
+    expect(result.orders.map((order) => order.workKey)).toEqual(['postgen:newer', 'postgen:older'])
+    expect(result.orders[0]).toMatchObject({ title: '新单标题', currentStep: { index: 0, name: '初判' } })
+    expect(result.orders[1]).toMatchObject({ title: '旧单标题', currentStep: { index: 2, name: '三候选' }, stepData: '本步真实原文' })
+    expect(hall.detail).not.toHaveBeenCalled()
+  })
+
+  it('列表行没带 payload 时对 running 单取 detail；取不到标 payloadUnavailable（不是整条运行读不到）', async () => {
+    const hall: NewsroomHallHost = {
+      list: vi.fn(async () => page([
+        item({ workKey: 'postgen:with-payload', payload: undefined }),
+        item({ workKey: 'postgen:detail-fails', occurredAt: '2026-12-22T09:00:00.000Z', payload: undefined })
+      ])),
+      detail: vi.fn(async (workKey: string) => {
+        if (workKey === 'postgen:with-payload') return detailOf({ news: { title: '详情里取的标题' }, currentStep: { index: 1, name: '素材单' } })
+        throw new Error('detail down')
+      })
+    }
+    const result = await createNewsroomReadClient({ hall }).listRuntime()
+    expect(result.state).toBe('available')
+    if (result.state !== 'available') return
+    expect(result.orders[0]).toMatchObject({ title: '详情里取的标题', currentStep: { index: 1, name: '素材单' } })
+    expect(result.orders[1]).toMatchObject({ payloadUnavailable: true })
+    expect(result.orders[1]?.title).toBeUndefined()
+    expect(result.orders[1]?.currentStep).toBeUndefined()
+  })
+
+  it('payload.currentStep 形状不合（越界/缺 name）不猜，按未记录处理', async () => {
+    const hall: NewsroomHallHost = {
+      list: vi.fn(async () => page([
+        item({ workKey: 'postgen:bad', payload: { news: { title: '标题' }, currentStep: { index: 99, name: 'x' } } })
+      ])),
+      detail: vi.fn()
+    }
+    const result = await createNewsroomReadClient({ hall }).listRuntime()
+    expect(result.state).toBe('available')
+    if (result.state !== 'available') return
+    expect(result.orders[0]?.currentStep).toBeUndefined()
+    expect(result.orders[0]?.title).toBe('标题')
+  })
+
+  it('运行读口失败（抛错/回 unavailable/unavailable）→ unavailable，不写成空闲', async () => {
+    const hall: NewsroomHallHost = {
+      list: vi.fn(async () => { throw new Error('bridge down') }),
+      detail: vi.fn()
+    }
+    await expect(createNewsroomReadClient({ hall }).listRuntime()).resolves.toEqual({
+      state: 'unavailable', reasonCode: 'runtime-unavailable'
+    })
+    const missing: NewsroomHallHost = { list: vi.fn(), detail: vi.fn() }
+    const unavailable = createNewsroomReadClient({
+      hall: { list: async () => ({ state: 'unavailable', reasonCode: 'agent-hall-unavailable' }), detail: missing.detail }
+    })
+    await expect(unavailable.listRuntime()).resolves.toEqual({ state: 'unavailable', reasonCode: 'runtime-unavailable' })
+  })
+
+  it('保留的文案键仍可解析（防止测试夹具用错命名空间）', () => {
+    expect(newsroomKey('pill.idle')).toBe('pages.weMedia.newsroom.pill.idle')
+  })
+})

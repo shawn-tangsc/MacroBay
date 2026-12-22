@@ -5,6 +5,7 @@ import { migratePostCircleColumns, migratePublishBoardColumns } from './publishB
 import { fillOpenedVersionRow, openPostRow, setPostStateRow } from './publishBoardOpenedPost'
 import { listPublishBoardPosts } from './publishBoardList'
 import type { PostBoardListData } from '../contracts/postBoardList'
+import { writerDisplayName } from '../agents/writerNames'
 import {
   publishPostStates,
   toBoardState,
@@ -341,6 +342,7 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
         groupRoomId: optionalString(post.group_room_id),
         groupFallback: Number(post.group_fallback ?? 0) === 1 ? 1 : 0,
         updatedAt: Number(post.updated_at),
+        bodyChars: [...String(row.body_text)].length,
         state: post.state as PublishPostState,
         boardState: toBoardState(post.state as PublishPostState),
         currentVersion: Number(post.current_version),

@@ -1,26 +1,29 @@
 import type { ReactElement } from 'react'
 
+import { LoadingState } from '@platform/ui/components/loading'
+import { StateView } from '@platform/ui/components/state'
+
 import {
   newsroomKey,
   showGroupName,
-  type NewsroomResolveText,
-  type NewsroomSelection,
-  type NewsroomStaticPost,
-  type NewsroomStaticSnapshot
+  type NewsroomBoardRow,
+  type NewsroomListState,
+  type NewsroomResolveText
 } from './newsroomModel'
 import type { NewsroomTime } from './newsroomTime'
 
 export type PublishedPanelProps = Readonly<{
-  snapshot: NewsroomStaticSnapshot
-  selection: NewsroomSelection
-  onSelect: (post: NewsroomStaticPost) => void
+  state: NewsroomListState
+  selectedId?: string
+  onSelect: (row: NewsroomBoardRow) => void
+  onRetry: () => void
   resolveText: NewsroomResolveText
   time: NewsroomTime
 }>
 
-type PublishedGroup = Readonly<{ dayKey: string; first: NewsroomStaticPost; posts: readonly NewsroomStaticPost[] }>
+type PublishedGroup = Readonly<{ dayKey: string; first: NewsroomBoardRow; posts: readonly NewsroomBoardRow[] }>
 
-function groupByReaderDay(posts: readonly NewsroomStaticPost[], dayKeyOf: (iso: string) => string): readonly PublishedGroup[] {
+function groupByReaderDay(posts: readonly NewsroomBoardRow[], dayKeyOf: (iso: string) => string): readonly PublishedGroup[] {
   const groups: PublishedGroup[] = []
   for (const post of posts) {
     const dayKey = dayKeyOf(post.updatedAt)
@@ -34,28 +37,44 @@ function groupByReaderDay(posts: readonly NewsroomStaticPost[], dayKeyOf: (iso: 
   return groups
 }
 
-/** 已发成帖：按更新时间新 → 旧、按读者本地日期分组；筛选条按静态还原口径整条不渲染。 */
+/** 已发成帖：新 → 旧、按读者本地日期分组；加载/空/读不到三态放内容区；含「申猴」群名整枚隐藏。 */
 export function PublishedPanel(props: PublishedPanelProps): ReactElement {
-  const { snapshot, selection, onSelect, resolveText: t, time } = props
-  const list = snapshot.published
+  const { state, selectedId, onSelect, onRetry, resolveText: t, time } = props
+  const list = state.state === 'ready' ? state.rows : []
   const groups = groupByReaderDay(list, time.dayKey)
   const latest = list[0]
+  const meta = state.state === 'ready'
+    ? t(newsroomKey('published.meta'), {
+      n: list.length,
+      time: latest === undefined ? t(newsroomKey('dash')) : time.instant(latest.updatedAt)
+    })
+    : ''
   return (
     <div className="panel news-panel">
       <div className="panel-h">
         <h2>{t(newsroomKey('published.title'))} <span>{t(newsroomKey('published.sub'))}</span></h2>
         <div className="news-tools">
-          <div className="meta">
-            {t(newsroomKey('published.meta'), {
-              n: list.length,
-              time: latest === undefined ? '' : time.instant(latest.updatedAt)
-            })}
-          </div>
+          <div className="meta">{meta}</div>
         </div>
       </div>
       <div className="news-list" id="pubList">
-        {list.length === 0 ? (
-          <div className="detail-empty">{t(newsroomKey('published.empty'))}</div>
+        {state.state === 'loading' ? (
+          <LoadingState label={t(newsroomKey('loading'))} size="sm" />
+        ) : state.state === 'error' ? (
+          <StateView
+            state="error"
+            reasonCode="unreadable"
+            size="sm"
+            action={{ labelKey: 'ui.state.action.retry', onSelect: onRetry }}
+            productReason={{ key: 'pages.weMedia.newsroom.detail.listError', resolve: t }}
+          />
+        ) : list.length === 0 ? (
+          <StateView
+            state="empty"
+            reasonCode="nothing-in-window"
+            size="sm"
+            productReason={{ key: 'pages.weMedia.newsroom.published.empty', resolve: t }}
+          />
         ) : (
           groups.flatMap((group) => {
             const sep = (
@@ -63,26 +82,26 @@ export function PublishedPanel(props: PublishedPanelProps): ReactElement {
                 {time.dayLabel(group.first.updatedAt, t)}
               </div>
             )
-            const rows = group.posts.map((post) => {
-              const active = selection.kind === 'published' && selection.id === post.id
-              const title = post.title !== '' ? post.title : t(newsroomKey('published.untitled'))
+            const rows = group.posts.map((row) => {
+              const active = selectedId === row.postId
+              const title = row.title.trim() !== '' ? row.title : t(newsroomKey('published.untitled'))
               return (
                 <button
-                  key={post.id}
+                  key={row.postId}
                   type="button"
                   className={`news-item${active ? ' active' : ''}`}
                   aria-pressed={active}
-                  onClick={() => { onSelect(post) }}
+                  onClick={() => { onSelect(row) }}
                 >
                   <div className="when">
-                    {time.date(post.updatedAt)}<br />{time.timeOfDay(post.updatedAt)}
+                    {time.date(row.updatedAt)}<br />{time.timeOfDay(row.updatedAt)}
                   </div>
                   <div>
                     <div className="ttl">{title}</div>
                     <div className="meta">
                       <span className="badge-pol published">{t(newsroomKey('published.badge'))}</span>
-                      {showGroupName(post.groupName) ? <span>{post.groupName}</span> : null}
-                      <span>{t(newsroomKey('published.words'), { n: post.bodyLen })}</span>
+                      {showGroupName(row.groupName) ? <span>{row.groupName}</span> : null}
+                      <span>{t(newsroomKey('published.words'), { n: row.bodyChars })}</span>
                     </div>
                   </div>
                 </button>
