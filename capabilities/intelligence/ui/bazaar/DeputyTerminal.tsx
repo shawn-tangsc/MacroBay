@@ -73,13 +73,17 @@ export function DeputyTerminal(props: DeputyTerminalProps): ReactElement {
     terminal = <>{lines.map((line, index) => renderLine(line.label, line.value, index, false))}</>
   } else {
     const rows: ReactElement[] = []
-    for (let index = 0; index < progress.completed; index += 1) {
-      const line = lines[index] as BazaarTerminalLine
+    const completedCount = Math.min(progress.completed, lines.length)
+    for (let index = 0; index < completedCount; index += 1) {
+      const line = lines[index]
+      if (line === undefined) continue
       rows.push(renderLine(line.label, line.value, index, false))
     }
-    if (progress.typing !== null) {
-      const line = lines[progress.typing.line] as BazaarTerminalLine
-      rows.push(renderLine(line.label, line.value.slice(0, progress.typing.chars), progress.typing.line, true))
+    if (progress.typing !== null && progress.typing.line < lines.length) {
+      const line = lines[progress.typing.line]
+      if (line !== undefined) {
+        rows.push(renderLine(line.label, line.value.slice(0, progress.typing.chars), progress.typing.line, true))
+      }
     }
     terminal = <>{rows}</>
   }

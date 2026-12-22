@@ -47,7 +47,15 @@ export function BazaarSurface(props: BazaarSurfaceProps): ReactElement {
         onClose={onClose}
         {...(returnFocusTo === undefined ? {} : { returnFocusTo })}
       >
-        <BazaarScreen snapshot={bazaarStaticSnapshot} resolveText={resolveText} time={time} busy={false} includeTopBar />
+        <BazaarScreen
+          snapshot={bazaarStaticSnapshot}
+          resolveText={resolveText}
+          time={time}
+          busy={false}
+          includeTopBar
+          topBarAs="div"
+          brandHeading="div"
+        />
       </SideDrawer>
     </div>
   )

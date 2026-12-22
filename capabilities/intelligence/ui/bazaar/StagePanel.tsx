@@ -21,7 +21,7 @@ export type StagePanelProps = Readonly<{
   deckItems: readonly BazaarDeckItem[]
   deckIndex: number
   leaving: BazaarDeckItem | undefined
-  leavingIndex: number | undefined
+  transition: number
   hotCapturedAt: string
   resolveText: BazaarResolveText
   time: BazaarTime
@@ -77,12 +77,12 @@ function Deck(props: Readonly<{
   deckItems: readonly BazaarDeckItem[]
   deckIndex: number
   leaving: BazaarDeckItem | undefined
-  leavingIndex: number | undefined
+  transition: number
   hotCapturedAt: string
   resolveText: BazaarResolveText
   time: BazaarTime
 }>): ReactElement {
-  const { deckItems, deckIndex, leaving, leavingIndex, hotCapturedAt, resolveText: t, time } = props
+  const { deckItems, deckIndex, leaving, transition, hotCapturedAt, resolveText: t, time } = props
   if (deckItems.length === 0) return <div className="deck" aria-live="off" />
   const length = deckItems.length
   const current = deckItems[deckIndex % length]
@@ -99,12 +99,12 @@ function Deck(props: Readonly<{
         <div key="b1" className={classes(back1, 'b1')}><SlipContent item={back1} hotCapturedAt={hotCapturedAt} resolveText={t} time={time} /></div>
       )}
       {leaving === undefined ? null : (
-        <div key={`front-${leavingIndex ?? 'leaving'}`} className={classes(leaving, 'out')}>
+        <div key={`front-${transition - 1}`} className={classes(leaving, 'out')}>
           <SlipContent item={leaving} hotCapturedAt={hotCapturedAt} resolveText={t} time={time} />
         </div>
       )}
       {current === undefined ? null : (
-        <div key={`front-${deckIndex}`} className={classes(current, leaving === undefined ? 'front' : 'front enter')}>
+        <div key={`front-${transition}`} className={classes(current, leaving === undefined ? 'front' : 'front enter')}>
           <SlipContent item={current} hotCapturedAt={hotCapturedAt} resolveText={t} time={time} />
         </div>
       )}
@@ -114,7 +114,7 @@ function Deck(props: Readonly<{
 
 /** 左班组舞台：立绘 + 全息盘 + 情报条卡堆 + 申猴状态 + 流转标签 + 青尾/墨尾终端。 */
 export function StagePanel(props: StagePanelProps): ReactElement {
-  const { busy, reducedMotion, active, deckItems, deckIndex, leaving, leavingIndex, hotCapturedAt, resolveText: t, time } = props
+  const { busy, reducedMotion, active, deckItems, deckIndex, leaving, transition, hotCapturedAt, resolveText: t, time } = props
   const length = deckItems.length
   const current = length === 0 ? undefined : deckItems[deckIndex % length]
   const title = current === undefined ? '' : current.kind === 'hot' ? current.item.tag : current.item.title
@@ -127,6 +127,9 @@ export function StagePanel(props: StagePanelProps): ReactElement {
     [busy, current, t]
   )
   const animating = busy && !reducedMotion && active
+  const itemKey = current === undefined
+    ? 'empty'
+    : current.kind === 'hot' ? `hot-${current.item.rank}` : `news-${current.item.id}`
   const status = !busy
     ? t(bazaarKey('stage.statusIdle'))
     : current === undefined
@@ -149,7 +152,7 @@ export function StagePanel(props: StagePanelProps): ReactElement {
           <i className="sweep" />
           <i className="beam" />
         </div>
-        <Deck deckItems={deckItems} deckIndex={deckIndex} leaving={leaving} leavingIndex={leavingIndex} hotCapturedAt={hotCapturedAt} resolveText={t} time={time} />
+        <Deck deckItems={deckItems} deckIndex={deckIndex} leaving={leaving} transition={transition} hotCapturedAt={hotCapturedAt} resolveText={t} time={time} />
       </div>
       <div className="monkey-status">
         <span className="dot" />
@@ -165,6 +168,7 @@ export function StagePanel(props: StagePanelProps): ReactElement {
       </div>
       <div className="deputies">
         <DeputyTerminal
+          key={`qing-${itemKey}-${transition}`}
           who="qing"
           name={t(bazaarKey('stage.deputyQing'))}
           role={t(bazaarKey('stage.roleQing'))}
@@ -177,6 +181,7 @@ export function StagePanel(props: StagePanelProps): ReactElement {
           resolveText={t}
         />
         <DeputyTerminal
+          key={`mo-${itemKey}-${transition}`}
           who="mo"
           name={t(bazaarKey('stage.deputyMo'))}
           role={t(bazaarKey('stage.roleMo'))}

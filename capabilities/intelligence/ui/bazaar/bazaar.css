@@ -128,8 +128,8 @@
   border-bottom:1px solid var(--bz-c13);background:var(--bz-c52);backdrop-filter:blur(14px);z-index:20}
 .mi-bazaar .brand{display:flex;align-items:center;gap:12px}
 .mi-bazaar .brand .mark{width:34px;height:34px;border-radius:50%;object-fit:cover;border:1.5px solid var(--bz-c69);box-shadow:0 0 16px var(--bz-c62)}
-.mi-bazaar .brand h1{font-size:var(--bz-fs-16);font-weight:var(--bz-fw-650);letter-spacing:.02em}
-.mi-bazaar .brand h1 em{font-style:normal;color:var(--bz-cyan);font-weight:var(--bz-fw-500);margin-left:8px;font-size:var(--bz-fs-12)}
+.mi-bazaar .brand .brand-title{font-size:var(--bz-fs-16);font-weight:var(--bz-fw-650);letter-spacing:.02em}
+.mi-bazaar .brand .brand-title em{font-style:normal;color:var(--bz-cyan);font-weight:var(--bz-fw-500);margin-left:8px;font-size:var(--bz-fs-12)}
 .mi-bazaar .brand .sub{font-family:var(--bz-mono);font-size:var(--bz-fs-10);color:var(--bz-muted);margin-top:2px}
 .mi-bazaar .pills{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .mi-bazaar .pill{font-family:var(--bz-mono);font-size:var(--bz-fs-10);padding:5px 10px;border-radius:999px;border:1px solid var(--bz-c20);color:var(--bz-muted);background:var(--bz-c34)}
@@ -366,6 +366,11 @@
 .mi-bazaar-page{overflow:auto;container-type:size;background:radial-gradient(1100px 700px at 18% 20%,var(--bz-c11),transparent 55%),radial-gradient(900px 600px at 78% 18%,var(--bz-c7),transparent 50%),radial-gradient(800px 500px at 60% 90%,var(--bz-c49),transparent 55%),var(--bz-bg)}
 .mi-bazaar--surface{display:contents}
 .mi-bazaar--surface .side-drawer{container-type:size;background:radial-gradient(1100px 700px at 18% 20%,var(--bz-c11),transparent 55%),radial-gradient(900px 600px at 78% 18%,var(--bz-c7),transparent 50%),radial-gradient(800px 500px at 60% 90%,var(--bz-c49),transparent 55%),var(--bz-bg);color:var(--bz-text);font-family:var(--bz-font)}
+.mi-bazaar--surface .side-drawer__header{background:var(--bz-c52);border-bottom-color:var(--bz-c13);color:var(--bz-text)}
+.mi-bazaar--surface .side-drawer__header h2{color:var(--bz-text);font-family:var(--bz-font)}
+.mi-bazaar--surface .side-drawer__header .icon-button{color:var(--bz-muted)}
+.mi-bazaar--surface .side-drawer__header .icon-button:hover:not(:disabled),
+.mi-bazaar--surface .side-drawer__header .icon-button.ant-btn:not(:disabled):hover{background:var(--bz-c34);color:var(--bz-text)}
 .mi-bazaar .side-drawer__body:has(> .mi-bz-screen){padding:0;overflow:auto}
 .mi-bazaar .mi-bz-screen{height:100%;min-height:0}
 .mi-bazaar .mi-bz-measure{position:absolute;inset:0;visibility:hidden;pointer-events:none;z-index:-1}

@@ -13,6 +13,7 @@ import { bazaarStaticSnapshot } from './bazaarStaticData'
 import { BazaarPage, BazaarScreen } from './BazaarScreen'
 import { BazaarPageEntry } from './BazaarPageEntry'
 import { BazaarTopBar } from './BazaarTopBar'
+import { BazaarSurface } from './BazaarSurface'
 import { DeputyTerminal } from './DeputyTerminal'
 import { DetailPanel } from './DetailPanel'
 import { resolveBazaarKeyText } from './bazaarTextRuntime'
@@ -141,6 +142,24 @@ describe('申猴 · 情报黑市复核修改', () => {
     expect(status).not.toContain('##')
   })
 
+  it('忙态连推 6×3400ms：热点 4 行 mo 切到未判读新闻 1 行不越界崩溃（按条目标识重挂）', () => {
+    const el = renderElement(pageElement(true))
+    for (let step = 0; step < 5; step += 1) {
+      act(() => { vi.advanceTimersByTime(3400) })
+    }
+    expect(el.querySelector('.slip.front')?.classList.contains('hot')).toBe(true)
+    act(() => { vi.advanceTimersByTime(2300) })
+    expect(el.querySelectorAll('.dep.mo .term .ln')).toHaveLength(4)
+    act(() => { vi.advanceTimersByTime(1100) })
+    const sortedNews = [...bazaarStaticSnapshot.news].sort((left, right) =>
+      left.publishedAt < right.publishedAt ? 1 : left.publishedAt > right.publishedAt ? -1 : 0)
+    expect(el.querySelector('.slip.front .st')?.textContent).toBe(sortedNews[3]?.title)
+    act(() => { vi.advanceTimersByTime(1000) })
+    const moLines = el.querySelectorAll('.dep.mo .term .ln')
+    expect(moLines).toHaveLength(1)
+    expect(moLines[0]?.textContent).toContain('→ 申猴终审')
+  })
+
   it('情报条离场过渡复用旧 front 节点/key（同一 DOM 节点从 front 换成 out），650ms 后移除', () => {
     const el = renderElement(pageElement(true))
     const oldFront = el.querySelector('.slip.front')
@@ -157,6 +176,26 @@ describe('申猴 · 情报黑市复核修改', () => {
     act(() => { vi.advanceTimersByTime(650) })
     expect(el.querySelector('.slip.out')).toBeNull()
     expect(el.querySelector('.slip.front')).toBe(newFront)
+  })
+
+  it('单条情报条（deckItems.length===1）离场/进场 key 唯一（transition id），两节点并存', () => {
+    const single = {
+      ...bazaarStaticSnapshot,
+      hotTopics: [],
+      news: [bazaarStaticSnapshot.news[0]!]
+    }
+    const el = renderElement(createElement(BazaarPage, {
+      snapshot: single, resolveText: resolveZh, time: timeUtc, busy: true, topBarAs: 'div'
+    }))
+    const oldFront = el.querySelector('.slip.front')
+    act(() => { vi.advanceTimersByTime(3400) })
+    const out = el.querySelector('.slip.out')
+    const newFront = el.querySelector('.slip.front')
+    expect(out).not.toBeNull()
+    expect(newFront).not.toBeNull()
+    expect(out).toBe(oldFront)
+    expect(newFront).not.toBe(out)
+    expect(newFront?.textContent).toContain(single.news[0]!.title)
   })
 
   it('打字机：首拍前不画 label/caret；墨尾 900ms 延迟前为空；45ms 每拍前进 3 字；完成一行下一次拍才画下一行', () => {
@@ -232,6 +271,19 @@ describe('申猴 · 情报黑市复核修改', () => {
     }))
     expect(bar.querySelector('header')).toBeNull()
     expect(bar.querySelector('div.top')).not.toBeNull()
+  })
+
+  it('抽屉平台标题行/关闭键走 bz 暗色 token；抽屉品牌标题降为非 heading，页面保留 h1；两入口 top 用 div', () => {
+    const surface = renderElement(createElement(BazaarSurface, { onClose: () => undefined }))
+    expect(surface.querySelector('.side-drawer__header h2')?.textContent ?? '').toContain('申猴 · 情报黑市')
+    expect(surface.querySelector('.side-drawer__body .brand h1')).toBeNull()
+    expect(surface.querySelector('.side-drawer__body .brand .brand-title')?.tagName).toBe('DIV')
+    expect(surface.querySelector('.side-drawer__body .top')?.tagName).toBe('DIV')
+    act(() => { root?.unmount() })
+    root = null
+    const page = renderElement(createElement(BazaarPageEntry))
+    expect(page.querySelector('.brand .brand-title')?.tagName).toBe('H1')
+    expect(page.querySelector('.top')?.tagName).toBe('DIV')
   })
 
   it('深读枚举 yes/no/unanswered 映射成读者词（中英对应），不把枚举原码上屏', () => {

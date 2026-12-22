@@ -32,12 +32,17 @@ export type BazaarScreenProps = Readonly<{
   busy?: boolean
   /** 把设计 `.top` 与正文一起渲染进 `.app`（页面与抽屉正文都用它；`SideDrawer` 只出平台标题行）。 */
   includeTopBar?: boolean
+  /** 顶栏外层标签：入口需要避免 `<header>` 语义/嵌套时传 `div`。 */
+  topBarAs?: 'header' | 'div'
+  /** 抽屉里的平台标题已是 h2，品牌标题降为非 heading（视觉不变）；页面形态保留 h1。 */
+  brandHeading?: 'h1' | 'div'
 }>
 
 type DeckState = Readonly<{
   index: number
   leaving: BazaarDeckItem | undefined
-  leavingIndex: number | undefined
+  /** 每次推进递增；离场/进场节点与 DeputyTerminal 的 key 都靠它唯一（单条 deck 也不撞 key）。 */
+  transition: number
 }>
 
 const DECK_INTERVAL_MS = 3400
@@ -49,7 +54,10 @@ const DECK_INTERVAL_MS = 3400
  * 空闲态默认全静（只有时钟照走）；忙碌态只在 `busy` 为真时轮播、打字、跑粒子网，页面没有开关。
  */
 export function BazaarScreen(props: BazaarScreenProps): ReactElement {
-  const { snapshot, resolveText, time, busy = false, includeTopBar = false } = props
+  const {
+    snapshot, resolveText, time, busy = false, includeTopBar = false,
+    topBarAs = 'header', brandHeading = 'h1'
+  } = props
   const pageActive = usePageActive()
   const reducedMotion = usePrefersReducedMotion()
   const visible = useDocumentVisible()
@@ -59,7 +67,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
   const deckItems = useMemo(() => buildBazaarDeckItems(newsSorted, hotSorted), [newsSorted, hotSorted])
   const [selection, setSelection] = useState<BazaarSelection>(() => bazaarInitialSelection(newsSorted))
   const [windowId, setWindowId] = useState<BazaarWindowId>('all')
-  const [deck, setDeck] = useState<DeckState>({ index: 0, leaving: undefined, leavingIndex: undefined })
+  const [deck, setDeck] = useState<DeckState>({ index: 0, leaving: undefined, transition: 0 })
 
   const nowMs = Date.parse(snapshot.meta.exportedAt)
   const filteredNews = useMemo(
@@ -74,7 +82,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
       setDeck((previous) => ({
         index: (previous.index + 1) % length,
         leaving: deckItems[previous.index % length],
-        leavingIndex: previous.index % length
+        transition: previous.transition + 1
       }))
     }, DECK_INTERVAL_MS)
     return () => { clearInterval(interval) }
@@ -83,7 +91,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
   useEffect(() => {
     if (deck.leaving === undefined) return undefined
     const timer = setTimeout(() => {
-      setDeck((previous) => ({ ...previous, leaving: undefined, leavingIndex: undefined }))
+      setDeck((previous) => ({ ...previous, leaving: undefined }))
     }, 650)
     return () => { clearTimeout(timer) }
   }, [deck.leaving])
@@ -96,7 +104,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
         deckItems={deckItems}
         deckIndex={deck.index}
         leaving={deck.leaving}
-        leavingIndex={deck.leavingIndex}
+        transition={deck.transition}
         active={active}
         hotCapturedAt={snapshot.meta.hotCapturedAt}
         resolveText={resolveText}
@@ -129,7 +137,14 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
     return (
       <div className="mi-bz-screen">
         <div className="app">
-          <BazaarTopBar busy={busy} resolveText={resolveText} time={time} active={active} />
+          <BazaarTopBar
+            busy={busy}
+            resolveText={resolveText}
+            time={time}
+            active={active}
+            as={topBarAs}
+            brandHeading={brandHeading}
+          />
           {main}
         </div>
       </div>
@@ -143,14 +158,22 @@ export type BazaarPageProps = Readonly<{
   resolveText: BazaarResolveText
   time: BazaarTime
   busy?: boolean
+  topBarAs?: 'header' | 'div'
 }>
 
 /** 整页宿主形态（页面宿主将来可用）：同一份 BazaarScreen + 自有容器与顶栏。 */
 export function BazaarPage(props: BazaarPageProps): ReactElement {
-  const { snapshot, resolveText, time, busy = false } = props
+  const { snapshot, resolveText, time, busy = false, topBarAs = 'header' } = props
   return (
     <div className={`mi-bazaar mi-bazaar-page${busy ? '' : ' is-idle'}`} data-task={busy ? 'busy' : 'idle'}>
-      <BazaarScreen snapshot={snapshot} resolveText={resolveText} time={time} busy={busy} includeTopBar />
+      <BazaarScreen
+        snapshot={snapshot}
+        resolveText={resolveText}
+        time={time}
+        busy={busy}
+        includeTopBar
+        topBarAs={topBarAs}
+      />
     </div>
   )
 }

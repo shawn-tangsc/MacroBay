@@ -12,11 +12,13 @@ export type BazaarTopBarProps = Readonly<{
   active?: boolean
   /** 宿主需要避免嵌套 `<header>` 时用 `div`；默认 header。 */
   as?: 'header' | 'div'
+  /** 抽屉里的平台标题已是 h2：品牌标题降为非 heading（视觉不变）；页面保留 h1。 */
+  brandHeading?: 'h1' | 'div'
 }>
 
 /** 顶栏（设计 `.top`）：品牌 + 四枚药丸（空闲/忙、真实抓取、规则、读者时区时钟）。 */
 export function BazaarTopBar(props: BazaarTopBarProps): ReactElement {
-  const { busy, resolveText: t, time, active = true, as = 'header' } = props
+  const { busy, resolveText: t, time, active = true, as = 'header', brandHeading = 'h1' } = props
   const [now, setNow] = useState<Date>(() => new Date())
   useEffect(() => {
     if (!active) return undefined
@@ -25,12 +27,13 @@ export function BazaarTopBar(props: BazaarTopBarProps): ReactElement {
     return () => { clearInterval(id) }
   }, [active])
   const Tag = as
+  const BrandTitle = brandHeading
   return (
     <Tag className="top">
       <div className="brand">
         <img className="mark" src={monkeyOrb} alt="" aria-hidden="true" />
         <div>
-          <h1>{t(bazaarKey('brand.title'))} <em>{t(bazaarKey('brand.badge'))}</em></h1>
+          <BrandTitle className="brand-title">{t(bazaarKey('brand.title'))} <em>{t(bazaarKey('brand.badge'))}</em></BrandTitle>
           <div className="sub">{t(bazaarKey('brand.sub'))}</div>
         </div>
       </div>

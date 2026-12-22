@@ -12,5 +12,5 @@ import { BazaarPage } from './BazaarScreen'
 export function BazaarPageEntry(): ReactElement {
   const resolveText = useBazaarTextResolver()
   const time = useBazaarTime()
-  return <BazaarPage snapshot={bazaarStaticSnapshot} resolveText={resolveText} time={time} busy={false} />
+  return <BazaarPage snapshot={bazaarStaticSnapshot} resolveText={resolveText} time={time} busy={false} topBarAs="div" />
 }
