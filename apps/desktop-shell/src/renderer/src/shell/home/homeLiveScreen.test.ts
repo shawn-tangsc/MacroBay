@@ -55,7 +55,7 @@ const lines: readonly HallLine[] = [
 ]
 
 describe('首页真实数据构建', () => {
-  it('记录取名走不占格的名字表：其余 10 只的记录显示既有角色名，不进入任何岗位格', () => {
+  it('记录取名走名字表；岗位格跟随现行注册表（名册已含十二生肖 lead）', () => {
     const registryRoles = capabilityRegistryAgentRoster.list().map((agent) => ({
       agentId: agent.agentId,
       capabilityId: agent.capabilityId,
@@ -93,7 +93,8 @@ describe('首页真实数据构建', () => {
     const registryLeadIds = registryRoles.filter((role) => role.role === 'lead').map((role) => role.agentId)
     expect(screen.roles.filter((role) => role.kind === 'member').map((role) => role.id))
       .toEqual(registryLeadIds)
-    expect(screen.roles.map((role) => role.id)).not.toContain('zodiac-rat')
+    // 十二生肖 lead 现在就在注册表里：子鼠出现在岗位格是注册表的真实结果，不是名字表把它撑出来的。
+    expect(screen.roles.map((role) => role.id)).toContain('zodiac-rat')
   })
 
   it('没有任何可见任务但隐藏的固定角色行存在时为面板级说明；隐藏前后用量与连线一致', () => {

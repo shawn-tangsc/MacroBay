@@ -55,10 +55,10 @@ describe('invokeRegisteredMethod', () => {
   it('throws a named error when the platform bridge is unavailable', async () => {
     delete scope.window
 
-    await expect(invokeRegisteredMethod('intelligence.demo.getState')).rejects.toBeInstanceOf(
+    await expect(invokeRegisteredMethod('intelligence.queryLongShortRatio')).rejects.toBeInstanceOf(
       ProductServiceBridgeUnavailableError
     )
-    await expect(invokeRegisteredMethod('intelligence.demo.getState')).rejects.toMatchObject({
+    await expect(invokeRegisteredMethod('intelligence.queryLongShortRatio')).rejects.toMatchObject({
       code: PRODUCT_IPC_UNAVAILABLE_CODE
     })
   })

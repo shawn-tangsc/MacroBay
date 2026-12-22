@@ -60,21 +60,27 @@ const KNOWN_UNRESOLVED: string[] = []
 
 function sources(): ProducerGateSource[] {
   const found: ProducerGateSource[] = []
-  const walk = (dir: string): void => {
+  const walk = (dir: string, include: (content: string) => boolean = () => true): void => {
     for (const entry of readdirSync(dir)) {
       if (entry === 'node_modules' || entry === 'out') continue
       const path = join(dir, entry)
       if (statSync(path).isDirectory()) {
-        walk(path)
+        walk(path, include)
         continue
       }
       if (!/\.(ts|tsx|mts)$/u.test(entry) || /\.test\.(ts|tsx|mts)$/u.test(entry)) continue
       // 扫描器自己的正则里有 `submit(` 的样例文本：读它会把门禁自己当成生产者。
       if (path.endsWith('producerGateScan.ts')) continue
-      found.push({ path: path.slice(root.length + 1), content: readFileSync(path, 'utf8') })
+      const content = readFileSync(path, 'utf8')
+      if (!include(content)) continue
+      found.push({ path: path.slice(root.length + 1), content })
     }
   }
   walk(join(root, 'platform'))
+  // 通知提交点随能力层迁移（如 event-watch 的分析失败通知）：审计必须扫能力层，
+  // 否则签过批准的平台事件会被误判成「没人发」。能力层只收真的出现平台事件 id 的文件，
+  // 避免把能力自有事件（不在本次批准视图里）的既有提交写法当成未判定。
+  walk(join(root, 'capabilities'), (content) => /['"]platform\./u.test(content))
   walk(join(root, 'products'))
   return found
 }

@@ -218,25 +218,29 @@ export function registerAnalysisRunJobs(
   }
   const verificationDefinition = {
     id: ids.verifyPredictions, owner: 'platform' as const,
-    handlerId: ids.verifyPredictions, title: 'Verify market analysis predictions',
+    handlerId: ids.verifyPredictions,
+    title: { 'zh-CN': '校验市场分析预测', 'en-US': 'Verify market analysis predictions' },
     audience: 'user' as const,
     trigger: { kind: 'interval', intervalMs: POLICY.verificationIntervalMs, anchor: 'lastComplete' }, payload: {}
   } as const
   const dailyMacroDefinition = {
     id: dailyMacroJobId, owner: 'capability' as const, capabilityId: config.dailyMacroCapabilityId,
-    handlerId: dailyMacroJobId, title: 'Daily macro reading',
+    handlerId: dailyMacroJobId,
+    title: { 'zh-CN': '每日宏观解读', 'en-US': 'Daily macro reading' },
     audience: 'user' as const,
     trigger: { kind: 'interval', intervalMs: 15 * 60_000, anchor: 'lastComplete' }, payload: {}
   } as const
   const stalledSweepDefinition = {
     id: ids.sweepStalledRuns, owner: 'platform' as const,
-    handlerId: ids.sweepStalledRuns, title: 'Sweep stalled market analysis runs',
+    handlerId: ids.sweepStalledRuns,
+    title: { 'zh-CN': '清理卡住的市场分析运行', 'en-US': 'Sweep stalled market analysis runs' },
     audience: 'user' as const,
     trigger: { kind: 'interval', intervalMs: POLICY.stalledSweepIntervalMs, anchor: 'lastComplete' }, payload: {}
   } as const
   const recoveryDefinition = {
     id: ids.recoverRuns, owner: 'platform' as const,
-    handlerId: ids.recoverRuns, title: 'Recover market analysis runs',
+    handlerId: ids.recoverRuns,
+    title: { 'zh-CN': '恢复市场分析运行', 'en-US': 'Recover market analysis runs' },
     audience: 'user' as const,
     trigger: { kind: 'startup' }, payload: {}
   } as const

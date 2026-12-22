@@ -100,7 +100,7 @@ describe('周档启动补跑编排（从 crossAsset.ts 迁入）', () => {
     expect(decision).toEqual({ action: 'skip', reason: 'invalid-clock' })
   })
 
-  it('装配：注册 handler 并按读者时区挂上排期，启动补跑按仓库运行记录去重', () => {
+  it('装配：注册 handler 并按读者时区挂上排期，启动补跑按仓库运行记录去重', async () => {
     const handlers = new Map<string, unknown>()
     const schedules: ScheduledJobDefinition[] = []
     const jobRuntime = {
@@ -126,8 +126,12 @@ describe('周档启动补跑编排（从 crossAsset.ts 迁入）', () => {
     expect(schedules[0]).toMatchObject({
       id: marketStateWeeklyPolicy.definitionId,
       handlerId: marketStateWeeklyPolicy.jobId,
+      owner: 'capability',
+      capabilityId: 'market-watch',
       trigger: { kind: 'cron', expression: '0 8 * * 1', timezone: SHANGHAI }
     })
+    // 启动补跑挂在微任务里（等平台登记分析仓之后才跑）：等它落完再断言日志。
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(entries).toContainEqual({
       level: 'info', event: 'MI_MARKET_STATE_WEEKLY_CATCH_UP',
       fields: { action: 'skip', reason: 'already-ran', triggerKey: 'market-state.weekly.2026-W51' }

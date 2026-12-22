@@ -19,7 +19,7 @@ describe('agent turn registration by role table', () => {
       } as unknown as InvocationPort
     }))
     const port = createAgentTurnPortForRoles(
-      [{ agentId: 'zodiac-rat', zodiacKey: 'market-state' }],
+      [{ agentId: 'zodiac-rat', roleKey: 'market-state' }],
       { resolveRuntime }
     )
 

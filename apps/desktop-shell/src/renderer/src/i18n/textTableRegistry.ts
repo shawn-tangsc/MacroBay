@@ -1,6 +1,7 @@
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 import { platformText } from './platformText'
+import { agentHallText } from './agentHallText'
 
 /**
  * 壳层「哪些文案表参与读屏名解析」的**唯一清单**。
@@ -38,6 +39,8 @@ export type ShellTextTable = Readonly<{
 
 export const SHELL_TEXT_TABLES: readonly ShellTextTable[] = [
   { id: 'platformText', module: './platformText', exportName: 'platformText', tables: platformText },
+  // 殿的壳内家具文案（`surfaceMenu` 等由 AgentHall 直接取 `copy.*`），同样参与读屏名解析。
+  { id: 'agentHallText', module: './agentHallText', exportName: 'agentHallText', tables: agentHallText },
   {
     id: 'platformText.models',
     module: './platformText',

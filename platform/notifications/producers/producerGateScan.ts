@@ -202,7 +202,7 @@ function followBuilders(
     if (body === undefined) continue
     // 只看这个构造函数的 `eventTypeId:` 那一处：函数体窗口会溢出到隔壁函数，
     // 把别的事件的 id 也算进来（实测把 `calendar-refresh` 算成了同一条）。
-    const declared = /\beventTypeId\s*:\s*(?:'([^']+)'|"([^"]+)"|([A-Za-z_$][\w$]*))/u.exec(body)
+    const declared = /\beventTypeId\s*:\s*(?:'([^']+)'|"([^"]+)"|([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*))/u.exec(body)
     if (declared === null) {
       for (const id of followBuilders(body, index, constants, depth - 1, false)) ids.add(id)
       continue
@@ -394,7 +394,7 @@ function resolveArgumentIds(
     return undefined
   }
 
-  if (/\{[\s\S]*?\beventTypeId\s*,/u.test(text)) {
+  if (/\{[\s\S]*?\beventTypeId\s*[,}]/u.test(text)) {
     const local = findDefinition(code, 'eventTypeId', callIndex)
     if (local !== undefined && fromText(local)) return [...collected]
     // 简写属性常常是「从封闭表里查出来的一格」（`SOURCE_ISSUE_EVENT_IDS[kind]`）：把它当实参再解析一次。
@@ -448,7 +448,13 @@ function sliceStatement(code: string, start: number): string {
     } else if (char === ';' && depth === 0) return code.slice(start, index)
     else if (char === '\n' && depth === 0) {
       const rest = code.slice(start, index).trim()
-      if (rest.length > 0) return rest
+      if (rest.length > 0) {
+        // 多行条件/三元表达式：行尾是运算符或下一行以 `?` / `:` / `.` 开头时还没结束。
+        const tail = rest.slice(-1)
+        const next = code.slice(index + 1).trimStart().charAt(0)
+        const continues = /[?:+\-*/=&|,.]/u.test(tail) || next === '?' || next === ':'
+        if (!continues) return rest
+      }
     }
   }
   return code.slice(start)

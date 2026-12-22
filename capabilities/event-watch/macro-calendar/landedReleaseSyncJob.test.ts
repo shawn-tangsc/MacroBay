@@ -267,8 +267,8 @@ describe('createLandedReleaseSyncJob', () => {
       expect(definition).toMatchObject({
         id: landedReleaseSyncJobPolicy.definitionId,
         handlerId: landedReleaseSyncJobPolicy.handlerId,
-        owner: 'product',
-        productId: 'market-intelligence',
+        owner: 'capability',
+        capabilityId: 'event-watch',
         trigger: { kind: 'manual' }
       })
       expect('audience' in definition).toBe(false)

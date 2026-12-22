@@ -1,7 +1,7 @@
 /**
  * 产品侧 `AgentTurnPort` 适配器（设计 §9.7.2）：把现有 DSH 调用口接成殿的「AI 轮次端口」。
  *
- * 它只做两件事：把 `actorId` 折成 DSH 的角色键（`agentRoles.zodiacKey`），再调
+ * 它只做两件事：把 `actorId` 折成调用方注入的角色键，再调
  * `resolveAnalysisAuthorRuntime` → `InvocationPort.invoke`（即 `invokeText` 那条口）。
  * **不写殿行、不留痕**——留痕归转发层（`runAgentTask`）与分段句柄，适配器只管把 AI 跑出来的
  * 文本/用量/失败原样交回去；错误也原样透出，由转发层映射成 fail/stop。

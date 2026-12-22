@@ -37,7 +37,9 @@ describe('渲染层不查文案表、不碰键', () => {
   })
 
   it('渲染层只有外壳文案聚合点可以 import 文案表，记录路径一个都不许', () => {
-    const allowed = ['i18n/platformText.ts']
+    // `shell/settings/notifications/channelEventCopy.ts` 是设置页把「事件声明」的标题键译成人话，
+    // 读的是生成的产品通知文案表与平台自有文案表，不是通知记录里的键（记录路径仍只收已解析成品）。
+    const allowed = ['i18n/platformText.ts', 'shell/settings/notifications/channelEventCopy.ts']
     const offenders = sources(renderer)
       .filter((path) => readFileSync(path, 'utf8').includes("from '@platform/i18n/notificationCopy'"))
       .map((path) => relative(renderer, path))

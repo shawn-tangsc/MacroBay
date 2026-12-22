@@ -31,7 +31,7 @@ export function migratePlatformProductIdentityAliases(
 
 export const productIdentityAliasMigrations: PlatformMigration[] = [
   {
-    id: '0051_product_identity_aliases',
+    id: '0057_product_identity_aliases',
     up: (connection) => migratePlatformProductIdentityAliases(connection, productIdentityAliases())
   }
 ]

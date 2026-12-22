@@ -193,7 +193,7 @@ installAgentHallAssembly({
     actorOfRoleKey,
     actorForTrigger: (triggerKey, moduleId) => actorOfRoleKey(analysisRoleForTrigger(triggerKey, moduleId)?.zodiacKey)
   },
-  agentTurnRoles: agentRoles,
+  agentTurnRoles: agentRoles.map((role) => ({ agentId: role.agentId, roleKey: role.zodiacKey })),
   streamTextResolvers: {
     productOrSentiment: resolveProductOrSentimentTextKey,
     product: resolveProductTextKey

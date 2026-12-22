@@ -83,6 +83,7 @@ describe('jobIpcHandlers', () => {
       title: 'Crypto news collection',
       owner: 'capability',
       capabilityId: 'crypto',
+      capabilityName: null,
       trigger: { kind: 'interval', intervalMs: 900_000, anchor: 'lastComplete' },
       registered: true,
       nextRunAt: '2026-07-17T08:15:02.000Z',

@@ -35,15 +35,17 @@ afterEach(() => {
 // 与生成物 `products/generated/productSkillsRoots.ts` 的 `PRODUCT_SKILLS_DEV_DIRS` 同一路径。
 const repoSkills = join(process.cwd(), 'products', 'crypto', 'skills')
 const sharedSkillsRoot = join(process.cwd(), 'capabilities', 'shared-skills')
+/** 平台公共技能根（chief 的 `market-analysis` 等已迁到 `platform/ai/agent/skills`）。 */
+const platformSkillsRoot = join(process.cwd(), 'platform', 'ai', 'agent', 'skills')
 // 能力包技能根（架构师 2026-12-18）：`publish-*`、日历、`funds`、`positioning`、`news-sentiment-analysis`
 // 都已搬进各自能力包；产品根不再有这些目录。
 const capabilitySkillsRoots = readdirSync(join(process.cwd(), 'capabilities'), { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && existsSync(join(process.cwd(), 'capabilities', entry.name, 'skills')))
   .map((entry) => join(process.cwd(), 'capabilities', entry.name, 'skills'))
 
-/** 技能目录：先产品根、再各能力包根；都找不到时给产品根（读不到就红，不静默跳过）。 */
+/** 技能目录：先产品根、再各能力包/共享/平台根；都找不到时给产品根（读不到就红，不静默跳过）。 */
 function skillDirPath(dir: string): string {
-  return [join(repoSkills, dir), ...capabilitySkillsRoots.map((root) => join(root, dir))]
+  return [join(repoSkills, dir), ...capabilitySkillsRoots.map((root) => join(root, dir)), join(sharedSkillsRoot, dir), join(platformSkillsRoot, dir)]
     .find((candidate) => existsSync(join(candidate, 'SKILL.md')))
     ?? join(repoSkills, dir)
 }
@@ -151,7 +153,7 @@ describe('预置声明的形状', () => {
       const dirs = preset.skillDirs ?? (preset.skillDir === undefined ? [] : [preset.skillDir])
       for (const dirName of dirs) {
         const productDir = join(skillsRoot, dirName)
-        const dir = [productDir, ...capabilitySkillsRoots.map((root) => join(root, dirName)), join(sharedSkillsRoot, dirName)]
+        const dir = [productDir, ...capabilitySkillsRoots.map((root) => join(root, dirName)), join(sharedSkillsRoot, dirName), join(platformSkillsRoot, dirName)]
           .find((candidate) => existsSync(join(candidate, 'SKILL.md'))) ?? join(sharedSkillsRoot, dirName)
         expect(readFileSync(join(dir, 'SKILL.md'), 'utf8').length, `${preset.id} 的 ${dirName}`).toBeGreaterThan(0)
       }

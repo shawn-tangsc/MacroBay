@@ -152,18 +152,18 @@ describe('tabs ipc: channel surface and sender admission', () => {
     const harness = createHarness()
     const subFrame = await harness.handlers.command(
       { senderFrame: { parent: {} }, sender: { id: 10, isDestroyed: () => false } },
-      { method: 'openTab', requestId: 'r1', expectedRevision: 0, pageId: 'bypass' }
+      { method: 'openTab', requestId: 'r1', expectedRevision: 0, pageId: 'home' }
     )
     expect(subFrame).toMatchObject({ status: 'rejected', errorCode: 'not-owner' })
 
     const unregistered = await harness.handlers.command(
-      harness.senderFor(999), { method: 'openTab', requestId: 'r2', expectedRevision: 0, pageId: 'bypass' }
+      harness.senderFor(999), { method: 'openTab', requestId: 'r2', expectedRevision: 0, pageId: 'home' }
     )
     expect(unregistered).toMatchObject({ status: 'rejected', errorCode: 'not-owner' })
 
     const destroyed = await harness.handlers.command(
       { senderFrame: { parent: null }, sender: { id: 10, isDestroyed: () => true } },
-      { method: 'openTab', requestId: 'r3', expectedRevision: 0, pageId: 'bypass' }
+      { method: 'openTab', requestId: 'r3', expectedRevision: 0, pageId: 'home' }
     )
     expect(destroyed).toMatchObject({ status: 'rejected', errorCode: 'not-owner' })
     expect(harness.tabStore.getSnapshot().tabs).toHaveLength(0)
@@ -173,13 +173,13 @@ describe('tabs ipc: channel surface and sender admission', () => {
     const harness = createHarness()
     const forged = await harness.handlers.command(harness.mainSender, {
       method: 'openTab', requestId: 'r1', expectedRevision: 0,
-      windowInstanceId: 'someone-else', hostEpoch: harness.main.hostEpoch, pageId: 'bypass'
+      windowInstanceId: 'someone-else', hostEpoch: harness.main.hostEpoch, pageId: 'home'
     })
     expect(forged).toMatchObject({ status: 'rejected', errorCode: 'not-owner' })
 
     const extra = await harness.handlers.command(harness.mainSender, {
       method: 'openTab', requestId: 'r2', expectedRevision: 0,
-      windowInstanceId: harness.main.windowInstanceId, hostEpoch: harness.main.hostEpoch, pageId: 'bypass', url: 'file:///etc/passwd'
+      windowInstanceId: harness.main.windowInstanceId, hostEpoch: harness.main.hostEpoch, pageId: 'home', url: 'file:///etc/passwd'
     })
     expect(extra).toMatchObject({ status: 'rejected', errorCode: 'invalid-request' })
 
@@ -194,13 +194,13 @@ describe('tabs ipc: channel surface and sender admission', () => {
 describe('tabs ipc: scoped tab snapshots', () => {
   it('gives the main window the full tab state and a detached page window only its own instance', async () => {
     const harness = createHarness()
-    await openTab(harness, 'bypass', 'req-a')
+    await openTab(harness, 'home', 'req-a')
     await openTab(harness, 'crypto.dashboard', 'req-b')
 
     const main = await harness.handlers.getSnapshot(harness.mainSender)
     expect(main.status).toBe('ok')
     expect((main as { snapshot: WorkspaceTabState }).snapshot.tabs.map((tab) => tab.pageId))
-      .toEqual(['bypass', 'crypto.dashboard'])
+      .toEqual(['home', 'crypto.dashboard'])
 
     // 分离一个 Tab ⇒ 独立页窗只看到自己
     const detach = await harness.handlers.command(harness.mainSender, {
@@ -242,7 +242,7 @@ describe('tabs ipc: scoped tab snapshots', () => {
     const countOf = (snapshot: WorkspaceTabState): unknown => (snapshot as { recentlyClosedCount?: unknown }).recentlyClosedCount
 
     const harness = createHarness()
-    await openTab(harness, 'bypass', 'req-a')
+    await openTab(harness, 'home', 'req-a')
     await openTab(harness, 'settings', 'req-b')
     expect(countOf(snapshotOf(await harness.handlers.getSnapshot(harness.mainSender)))).toBe(0)
 
@@ -279,7 +279,7 @@ describe('tabs ipc: scoped tab snapshots', () => {
 describe('tabs ipc: commands against the real tab store', () => {
   it('opens, activates, reorders and closes tabs with revision CAS and publishes scoped events', async () => {
     const harness = createHarness()
-    const first = await openTab(harness, 'bypass', 'req-1')
+    const first = await openTab(harness, 'home', 'req-1')
     expect(first.status).toBe('applied')
     const second = await openTab(harness, 'settings', 'req-2')
     expect(second.status).toBe('applied')
@@ -344,7 +344,7 @@ describe('tabs ipc: commands against the real tab store', () => {
     const both = await harness.handlers.command(harness.mainSender, {
       method: 'openTab', requestId: 'req-both', expectedRevision: harness.revision(),
       windowInstanceId: harness.main.windowInstanceId, hostEpoch: harness.main.hostEpoch,
-      pageId: 'bypass', menuKey: 'bypass'
+      pageId: 'home', menuKey: 'home'
     })
     expect(both).toMatchObject({ status: 'rejected', errorCode: 'invalid-request' })
 
@@ -370,15 +370,15 @@ describe('tabs ipc: commands against the real tab store', () => {
     expect(missing).toMatchObject({ status: 'rejected', errorCode: 'registration-missing' })
 
     // 单实例页重复打开 = 复用同一实例（激活），绝不偷偷多开；显式 newInstance 才被拒绝
-    const first = await openTab(harness, 'bypass', 'req-agents')
-    const again = await openTab(harness, 'bypass', 'req-agents-2')
+    const first = await openTab(harness, 'home', 'req-agents')
+    const again = await openTab(harness, 'home', 'req-agents-2')
     expect(again.status).toBe('applied')
     expect(again.workspaceInstanceKey).toBe(first.workspaceInstanceKey)
     expect(harness.tabStore.getSnapshot().tabs).toHaveLength(1)
     const forced = await harness.handlers.command(harness.mainSender, {
       method: 'openTab', requestId: 'req-agents-3', expectedRevision: harness.revision(),
       windowInstanceId: harness.main.windowInstanceId, hostEpoch: harness.main.hostEpoch,
-      pageId: 'bypass', newInstance: true
+      pageId: 'home', newInstance: true
     })
     expect(forced).toMatchObject({ status: 'rejected', errorCode: 'invalid-request' })
 
@@ -395,7 +395,7 @@ describe('tabs ipc: commands against the real tab store', () => {
 
   it('lets a detached page window manage only its own tab and never another one', async () => {
     const harness = createHarness()
-    await openTab(harness, 'bypass', 'req-a')
+    await openTab(harness, 'home', 'req-a')
     await openTab(harness, 'settings', 'req-b')
     const tabs = harness.tabStore.getSnapshot().tabs
     const detach = await harness.handlers.command(harness.mainSender, {
@@ -429,7 +429,7 @@ describe('tabs ipc: commands against the real tab store', () => {
 describe('tabs ipc: detach transaction, host lifecycle and compensation', () => {
   it('commits the detach after the page window reports target-ready and publishes container-changed', async () => {
     const harness = createHarness()
-    await openTab(harness, 'bypass', 'req-a')
+    await openTab(harness, 'home', 'req-a')
     const workspaceInstanceKey = harness.tabStore.getSnapshot().tabs[0].workspaceInstanceKey
     const detach = await harness.handlers.command(harness.mainSender, {
       method: 'detachTab', requestId: 'req-detach', expectedRevision: harness.revision(),
@@ -458,7 +458,7 @@ describe('tabs ipc: detach transaction, host lifecycle and compensation', () => 
 
   it('compensates (re-dock in the store, release the reservation) when the host refuses the detach', async () => {
     const harness = createHarness()
-    await openTab(harness, 'bypass', 'req-a')
+    await openTab(harness, 'home', 'req-a')
     const workspaceInstanceKey = harness.tabStore.getSnapshot().tabs[0].workspaceInstanceKey
     // 预算占满（共享预算）：预留必然 limit-reached
     for (let index = 0; index < 8; index += 1) {
@@ -477,7 +477,7 @@ describe('tabs ipc: detach transaction, host lifecycle and compensation', () => 
 
   it('fails closed on late or stale host lifecycle callbacks and never resurrects the transaction', async () => {
     const harness = createHarness()
-    await openTab(harness, 'bypass', 'req-a')
+    await openTab(harness, 'home', 'req-a')
     const workspaceInstanceKey = harness.tabStore.getSnapshot().tabs[0].workspaceInstanceKey
     await harness.handlers.command(harness.mainSender, {
       method: 'detachTab', requestId: 'req-d', expectedRevision: harness.revision(),
@@ -515,7 +515,7 @@ describe('tabs ipc: detach transaction, host lifecycle and compensation', () => 
 
   it('reconciles the store back to main when the page window never becomes ready (prepare timeout)', async () => {
     const harness = createHarness()
-    await openTab(harness, 'bypass', 'req-a')
+    await openTab(harness, 'home', 'req-a')
     const workspaceInstanceKey = harness.tabStore.getSnapshot().tabs[0].workspaceInstanceKey
     await harness.handlers.command(harness.mainSender, {
       method: 'detachTab', requestId: 'req-dt', expectedRevision: harness.revision(),
@@ -547,7 +547,7 @@ describe('tabs ipc: detach transaction, host lifecycle and compensation', () => 
 
   it('redocks through the shared user-native-close path and closes detached page windows on closeTab', async () => {
     const harness = createHarness()
-    await openTab(harness, 'bypass', 'req-a')
+    await openTab(harness, 'home', 'req-a')
     const workspaceInstanceKey = harness.tabStore.getSnapshot().tabs[0].workspaceInstanceKey
     await harness.handlers.command(harness.mainSender, {
       method: 'detachTab', requestId: 'req-d', expectedRevision: harness.revision(),
@@ -598,7 +598,7 @@ describe('tabs ipc: detach transaction, host lifecycle and compensation', () => 
     })
     expect(foreign).toMatchObject({ status: 'rejected', errorCode: 'not-owner' })
 
-    await openTab(harness, 'bypass', 'req-a')
+    await openTab(harness, 'home', 'req-a')
     const workspaceInstanceKey = harness.tabStore.getSnapshot().tabs[0].workspaceInstanceKey
     const unknownTab = await harness.handlers.command(harness.mainSender, {
       method: 'detachTab', requestId: 'req-u', expectedRevision: harness.revision(),
@@ -615,7 +615,7 @@ describe('tabs ipc: idempotent replay', () => {
     // 幂等回放要求「方法 + 参数逐字一致」（含 expectedRevision），否则 fail closed
     const request = {
       method: 'openTab', requestId: 'req-same', expectedRevision: harness.revision(),
-      windowInstanceId: harness.main.windowInstanceId, hostEpoch: harness.main.hostEpoch, pageId: 'bypass'
+      windowInstanceId: harness.main.windowInstanceId, hostEpoch: harness.main.hostEpoch, pageId: 'home'
     }
     const first = await harness.handlers.command(harness.mainSender, { ...request })
     const replay = await harness.handlers.command(harness.mainSender, { ...request })
@@ -653,7 +653,7 @@ describe('tabs ipc: B3 页窗自持 snapshot 风暴（attach 按宿主身份幂�
         return true
       }
     })
-    await openTab(harness, 'bypass', 'req-b3-open')
+    await openTab(harness, 'home', 'req-b3-open')
     const workspaceInstanceKey = harness.tabStore.getSnapshot().tabs[0].workspaceInstanceKey
     expect((await harness.handlers.command(harness.mainSender, {
       method: 'detachTab', requestId: 'req-b3-detach', expectedRevision: harness.revision(),
@@ -731,7 +731,7 @@ describe('tabs ipc: P2-10① 宿主销毁/登记回收释放 router target', () 
 
   it('登记回收释放死宿主的 target、额度恢复、拒绝可见；且幂等读与释放后重挂都不回退', async () => {
     const { harness, router, directSnapshots } = createRoutedHarness(1)
-    const first = await detachPage(harness, 'bypass', 950)
+    const first = await detachPage(harness, 'home', 950)
 
     // ② P2-09 幂等：连续 5 次读仍恰 1 条直发快照、恰 1 个 target
     for (let round = 0; round < 5; round += 1) {
@@ -769,7 +769,7 @@ describe('tabs ipc: P2-10① 宿主销毁/登记回收释放 router target', () 
 
   it('④ 隔离：释放一个宿主绝不影响其它仍存活宿主的 target', async () => {
     const { harness, router, directSnapshots } = createRoutedHarness(2)
-    const first = await detachPage(harness, 'bypass', 960)
+    const first = await detachPage(harness, 'home', 960)
     const second = await detachPage(harness, 'settings', 961)
     expect((await harness.handlers.getSnapshot(first.sender)).status).toBe('ok')
     expect((await harness.handlers.getSnapshot(second.sender)).status).toBe('ok')
@@ -815,7 +815,7 @@ describe('tabs ipc: P2-10① 宿主销毁/登记回收释放 router target', () 
 
   it('PLAT-01① 登记回收当刻即释放（无需下一次页窗读），额度立刻归还', async () => {
     const { harness, router } = createRoutedHarness(1)
-    const first = await detachPage(harness, 'bypass', 970)
+    const first = await detachPage(harness, 'home', 970)
     expect((await harness.handlers.getSnapshot(first.sender)).status).toBe('ok')
     expect(router.capacity()).toMatchObject({ targetCount: 1, available: 0 })
 
@@ -832,7 +832,7 @@ describe('tabs ipc: P2-10① 宿主销毁/登记回收释放 router target', () 
 
   it('PLAT-01② 即时释放不破坏幂等：同身份重挂仍恰 1 条直发快照', async () => {
     const { harness, router, directSnapshots } = createRoutedHarness(2)
-    const first = await detachPage(harness, 'bypass', 972)
+    const first = await detachPage(harness, 'home', 972)
     for (let round = 0; round < 3; round += 1) {
       expect((await harness.handlers.getSnapshot(first.sender)).status).toBe('ok')
     }
@@ -853,7 +853,7 @@ describe('tabs ipc: P2-10① 宿主销毁/登记回收释放 router target', () 
 
   it('PLAT-01③ 陈旧 epoch 的释放绝不误删同窗口 N+1 的在线订阅与挂载记账', async () => {
     const { harness, router, directSnapshots } = createRoutedHarness(2)
-    const first = await detachPage(harness, 'bypass', 974)
+    const first = await detachPage(harness, 'home', 974)
     expect((await harness.handlers.getSnapshot(first.sender)).status).toBe('ok')
 
     // 宿主销毁 ⇒ 释放 epoch N（即时）
@@ -877,7 +877,7 @@ describe('tabs ipc: P2-10① 宿主销毁/登记回收释放 router target', () 
 
   it('PLAT-01⑤ 即时释放保持隔离：其它宿主的订阅与增量广播都不变', async () => {
     const { harness, router, directSnapshots } = createRoutedHarness(2)
-    const first = await detachPage(harness, 'bypass', 976)
+    const first = await detachPage(harness, 'home', 976)
     const second = await detachPage(harness, 'settings', 977)
     expect((await harness.handlers.getSnapshot(first.sender)).status).toBe('ok')
     expect((await harness.handlers.getSnapshot(second.sender)).status).toBe('ok')

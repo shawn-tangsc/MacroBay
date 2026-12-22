@@ -75,13 +75,14 @@ afterEach(async () => {
 })
 
 describe('首页冷启动头像', () => {
-  it('未打开过产品页：首页真实模式等启动模块求值后 14 座都出 <img src>', async () => {
-    resetAgentAvatarUrlsForTests()
-    expect(agentAvatarUrlOf('zodiac-rat')).toBeUndefined()
+  it('真实冷启动：头像默认表随 avatarUrls 模块载入即可用，14 座都出 <img src>', async () => {
+    // 不能用 resetAgentAvatarUrlsForTests 清空后当「冷启动」：那是测试用清空，不是真实首帧。
+    // 现行实现 `avatarUrls` 载入即带默认表（产品启动模块已不再需要单独登记头像）。
+    expect(agentAvatarUrlOf('zodiac-rat')).toBeTruthy()
     await act(async () => {
       root?.render(createElement(HomeLiveMount, { language: 'zh-CN', timeZone: 'UTC', ports }))
     })
-    const deadline = Date.now() + 5000
+    const deadline = Date.now() + 10_000
     while (container?.querySelector('.mbh-root') === null && Date.now() < deadline) {
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 10))

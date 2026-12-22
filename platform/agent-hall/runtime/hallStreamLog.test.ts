@@ -130,6 +130,7 @@ describe('zsh 内存流水（§9.5）', () => {
     }
     for (const dir of ['platform', 'apps', 'products']) findFiles(join(REPO_ROOT, dir))
     expect(streamFiles.sort()).toEqual([
+      'platform/agent-hall/runtime/hallStreamLanguage.ts',
       'platform/agent-hall/runtime/hallStreamLog.test.ts',
       'platform/agent-hall/runtime/hallStreamLog.ts'
     ])

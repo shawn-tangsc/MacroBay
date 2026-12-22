@@ -29,8 +29,10 @@ describe('产品技能目录生成物', () => {
     expect(listed).toEqual(discover())
   })
 
-  it('清单不为空（空清单等于「十二只 bot 一个技能都读不到」）', () => {
-    expect(discover().length).toBeGreaterThan(0)
+  it('允许产品技能根为空：技能已迁到能力包 / 共享层 / 平台技能根', () => {
+    // 现行架构：产品根只留产品装配，不再持有技能目录；空清单是合法终态，不是漏生成。
+    expect(Array.isArray(discover())).toBe(true)
+    expect(readFileSync(GENERATED, 'utf8')).toContain('PRODUCT_SKILLS_DEV_DIRS')
   })
 
   it('共享技能根也由同一份生成物给出，且目录真实存在', () => {

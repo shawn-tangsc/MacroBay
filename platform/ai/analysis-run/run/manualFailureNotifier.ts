@@ -1,4 +1,5 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
+import { PLATFORM_ANALYSIS_NOTIFICATION_EVENT_IDS } from '@platform/notifications/contracts/platformNotificationEvents'
 import { renderPlatformEventCopy } from '@platform/notifications/producers/platformEventCopy'
 
 import type { AnalysisKind } from '../contracts/analysisKinds'
@@ -224,7 +225,8 @@ export async function notifyManualAnalysisFailure(
   const request = buildManualAnalysisFailureRequest(input, bindings)
   if (request === undefined) return
   try {
-    await submit(request)
+    // 事件 id 在提交点显式出现（生产者门禁据此证明这条事件真的有人发）。
+    await submit({ ...request, eventTypeId: PLATFORM_ANALYSIS_NOTIFICATION_EVENT_IDS.manualFailed })
   } catch {
     // The record is the source of truth; the notice is an addition to it.
   }

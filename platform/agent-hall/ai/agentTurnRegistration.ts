@@ -5,7 +5,7 @@
 import { configureAgentTurn, type AgentTurnPort } from './agentTurn'
 import { createAgentTurnPort, type AgentTurnPortDeps } from './turnPort'
 
-export type AgentTurnRoleKeyRow = Readonly<{ agentId: string; zodiacKey: string }>
+export type AgentTurnRoleKeyRow = Readonly<{ agentId: string; roleKey: string }>
 
 /** 用角色表构造轮次端口；缺省走平台真实运行时，测试可注入 resolveRuntime。 */
 export function createAgentTurnPortForRoles(
@@ -14,7 +14,7 @@ export function createAgentTurnPortForRoles(
 ): AgentTurnPort {
   return createAgentTurnPort({
     ...deps,
-    roleKeyOf: (actorId) => roles.find((entry) => entry.agentId === actorId)?.zodiacKey ?? actorId
+    roleKeyOf: (actorId) => roles.find((entry) => entry.agentId === actorId)?.roleKey ?? actorId
   })
 }
 

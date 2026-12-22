@@ -25,6 +25,9 @@ describe('G8 capability registry consistency guard', () => {
     const expected = readdirSync(capabilitiesRoot, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
+      // 发现规则显式排除的底座目录（data-sources / settings-hub / shared-skills / _template）：
+      // data-sources 的 common manifest 走 `discoverCommonCapabilityManifests`，不进能力注册表。
+      .filter((name) => !['data-sources', 'settings-hub', 'shared-skills', 'generated', '_template'].includes(name))
       .filter((name) => existsSync(join(capabilitiesRoot, name, 'capability.manifest.ts')))
       .sort((left, right) => left.localeCompare(right))
     const discovered = await discoverCapabilityManifests(process.cwd())

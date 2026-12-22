@@ -40,7 +40,7 @@ describe('读角色头像：两种基址都命中', () => {
   it('产品角色与平台角色走同一张表：每个 id 都指向一份素材', () => {
     for (const id of ['zodiac-rat', 'zodiac-pig', 'chief', 'channel-bot']) {
       expect(ROLE_AVATAR_ASSETS[id], `${id} 没有头像素材`).toMatch(
-        /^(?:assets\/avatars|products\/market-intelligence\/desktop\/pages\/intelligence\/assets)\/.+\.jpg$/u
+        /^(?:assets\/avatars|products\/crypto\/desktop\/pages\/intelligence\/assets)\/.+\.jpg$/u
       )
     }
     // 十二只都在（少一只就是某只静默退回图形）。
