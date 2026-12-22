@@ -1,3 +1,4 @@
+import { Switch } from 'antd'
 import { useLayoutEffect, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react'
 
 import { EVENT_WATCH_AGENT_AVATAR_URL } from '../agentAvatar'
@@ -9,6 +10,7 @@ import { OxWorkbenchStageCanvas } from './OxWorkbenchStageCanvas'
 import { OxWorkbenchCalendarPanel, OxWorkbenchEventsPanel, OxWorkbenchQueuePanel } from './OxWorkbenchPanels'
 import { useOxWorkbenchActive, useOxWorkbenchReducedMotion } from './oxWorkbenchMotion'
 import { queueRowsOf } from './oxWorkbenchModel'
+import { intelligenceReminderClient } from '../read/intelligenceReminderClient'
 import { useOxWorkbenchLive } from './useOxWorkbenchLive'
 import { useOxWorkbenchText } from './oxWorkbenchTextRuntime'
 
@@ -45,6 +47,26 @@ export function OxWorkbenchScreen(): ReactElement {
   const [statusIndex, setStatusIndex] = useState(0)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const triggerRef = useRef<HTMLElement | null>(null)
+  const [enabled, setEnabled] = useState<boolean | undefined>(undefined)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    void intelligenceReminderClient.read().then((view) => { if (live) setEnabled(view.enabled) }).catch(() => { if (live) setEnabled(false) })
+    return () => { live = false }
+  }, [])
+
+  const toggleEnabled = (next: boolean): void => {
+    if (saving || enabled === undefined) return
+    const previous = enabled
+    setSaving(true)
+    setEnabled(next)
+    void intelligenceReminderClient.write({ enabled: next }).then((outcome) => {
+      if (outcome.state === 'saved') setEnabled(outcome.settings.enabled)
+      else if (outcome.reason === 'write-failed') setEnabled(outcome.settings.enabled)
+      else setEnabled(previous)
+    }).catch(() => { setEnabled(previous) }).finally(() => { setSaving(false) })
+  }
 
   useLayoutEffect(() => {
     const host = hostRef.current
@@ -102,6 +124,18 @@ export function OxWorkbenchScreen(): ReactElement {
             </div>
           </div>
           <div className="top-right">
+            <label className="ox-wb-toggle">
+              <span>{t.top.toggle}</span>
+              <Switch
+                aria-label={t.top.toggle}
+                checked={enabled ?? false}
+                className="ox-wb-switch"
+                disabled={enabled === undefined}
+                loading={saving || enabled === undefined}
+                onChange={toggleEnabled}
+                size="small"
+              />
+            </label>
             <div className="last-act">{t.top.lastAction} <b>{t.top.lastTime}</b></div>
           </div>
         </header>
