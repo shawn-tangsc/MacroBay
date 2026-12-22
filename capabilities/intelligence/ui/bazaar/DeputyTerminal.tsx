@@ -1,0 +1,94 @@
+import { useEffect, useState, type ReactElement } from 'react'
+
+import { bazaarKey, type BazaarResolveText } from './bazaarModel'
+import type { BazaarTerminalLine } from './bazaarTerminal'
+import { DeputyBadge } from './DeputyBadge'
+
+export type DeputyTerminalProps = Readonly<{
+  who: 'qing' | 'mo'
+  name: string
+  role: string
+  status: string
+  idle: boolean
+  title: string
+  lines: readonly BazaarTerminalLine[]
+  animate: boolean
+  delayMs: number
+  resolveText: BazaarResolveText
+}>
+
+type Progress = Readonly<{ line: number; chars: number }>
+
+/** 青尾 / 墨尾一块：头像、名字、岗位码、状态、标题、打字机终端与扫描条。 */
+export function DeputyTerminal(props: DeputyTerminalProps): ReactElement {
+  const { who, name, role, status, idle, title, lines, animate, delayMs, resolveText: t } = props
+  const [progress, setProgress] = useState<Progress>({ line: 0, chars: 0 })
+
+  useEffect(() => {
+    if (!animate) return undefined
+    let line = 0
+    let chars = 0
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    setProgress({ line: 0, chars: 0 })
+    const schedule = (fn: () => void, ms: number): void => {
+      timer = setTimeout(() => { if (!cancelled) fn() }, ms)
+    }
+    const tick = (): void => {
+      if (line >= lines.length) return
+      const value = lines[line]?.value ?? ''
+      chars = Math.min(value.length, chars + 3)
+      setProgress({ line, chars })
+      if (chars >= value.length) {
+        line += 1
+        chars = 0
+      }
+      schedule(tick, 45)
+    }
+    schedule(tick, delayMs)
+    return () => {
+      cancelled = true
+      if (timer !== undefined) clearTimeout(timer)
+    }
+  }, [animate, lines, delayMs])
+
+  const separator = t(bazaarKey('terminal.separator'))
+  const renderLine = (label: string, value: string, key: number, caret: boolean): ReactElement => (
+    <div className="ln" key={key}>
+      <span className="lb">{label}{separator}</span>{value}{caret ? <span className="caret" /> : null}
+    </div>
+  )
+
+  let terminal: ReactElement
+  if (idle) {
+    terminal = <div className="ln dim">{t(bazaarKey('stage.noTask'))}</div>
+  } else if (!animate) {
+    terminal = <>{lines.map((line, index) => renderLine(line.label, line.value, index, false))}</>
+  } else {
+    const rows: ReactElement[] = []
+    for (let index = 0; index < lines.length; index += 1) {
+      if (index > progress.line) break
+      const line = lines[index] as BazaarTerminalLine
+      if (index < progress.line) rows.push(renderLine(line.label, line.value, index, false))
+      else rows.push(renderLine(line.label, line.value.slice(0, progress.chars), index, true))
+    }
+    terminal = <>{rows}</>
+  }
+
+  return (
+    <div className={who === 'qing' ? 'dep qing' : 'dep mo'}>
+      <div className="row">
+        <DeputyBadge tone={who} />
+        <div className="who">
+          <div className="n">
+            {name} <span className="st"><i />{status}</span>
+          </div>
+          <div className="r">{role}</div>
+        </div>
+      </div>
+      <div className="dep-title">{title}</div>
+      <div className="term">{terminal}</div>
+      <div className="meter"><i /></div>
+    </div>
+  )
+}

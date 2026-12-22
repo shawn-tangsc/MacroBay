@@ -804,6 +804,18 @@ export const capabilityRegistry = [
           "component": "./ui/news-sentiment/NewsSentimentCard"
         }
       ],
+      "surfaces": [
+        {
+          "id": "bazaar",
+          "kind": "drawer",
+          "title": {
+            "zh-CN": "申猴 · 情报黑市",
+            "en-US": "Monkey · Intelligence Bazaar"
+          },
+          "component": "./ui/bazaar/BazaarSurface",
+          "primary": true
+        }
+      ],
       "jobs": [
         {
           "id": "market-intelligence.collectSquareHotTopics"

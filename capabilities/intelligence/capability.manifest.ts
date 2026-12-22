@@ -21,10 +21,8 @@
  * - `texts` 不写：可见文案仍留产品 `productText`，由注入的解析器给组件。
  * - `cards` 已落：新闻情绪卡，组件在 `ui/news-sentiment/NewsSentimentCard`，界面设计已签三项
  *   （改前改后组件与文案键对照、值集 3/5/6 不变、无新增可见文案键或键名漂移）。
- * - `surfaces` 暂不写：抽屉 `NewsSentimentDrawer` 只在包内 `NewsSentimentFeature` 里开，没有独立
- *   挂载点或殿入口直接挂它；写它还要在 manifest 里再给一份可见标题（产品文案里已有一份）。等以后
- *   真有独立挂载点时再加 `{ id: 'news-sentiment-drawer', kind: 'drawer',
- *   component: './ui/news-sentiment/NewsSentimentDrawer', primary: true }`。
+ * - `surfaces`：只声明申猴 · 情报黑市（`bazaar`）——殿里点头像直接打开整屏抽屉（设计 §1.2）。
+ *   抽屉 `NewsSentimentDrawer` 仍只在包内 `NewsSentimentFeature` 里开，没有独立挂载点，不在这里声明。
  * - `jobs` 不进 manifest（合同无此字段）：调度 id 已按「包内只存后缀、注册方拼产品前缀」做在
  *   `square-hot-topics/squareHotTopicsJob.ts`。
  */
@@ -83,6 +81,14 @@ export type IntelligenceCapabilityManifest = Readonly<{
   entrypoints: readonly CapabilityEntrypointDeclaration[]
   /** 渲染层卡片；component 是包内相对路径（相对能力包根目录）。 */
   cards: readonly Readonly<{ id: string; component: string }>[]
+  /** 殿（生肖殿）里点名打开的能力 surface；bazaar 是申猴 · 情报黑市的整屏抽屉。 */
+  surfaces: readonly Readonly<{
+    id: string
+    kind: 'drawer' | 'panel'
+    title: Readonly<{ 'zh-CN': string; 'en-US': string }>
+    component: string
+    primary?: boolean
+  }>[]
   jobs?: readonly Readonly<{ id: string }>[]
   readPorts?: Readonly<{ module: string; export: string }>
   /** 能力自己经 `ports.ipc.register` 注册的 IPC 通道（新形 `{ id, channel }`）。 */
@@ -228,6 +234,15 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
   ]),
   cards: Object.freeze([
     Object.freeze({ id: 'news-sentiment', component: './ui/news-sentiment/NewsSentimentCard' })
+  ]),
+  surfaces: Object.freeze([
+    Object.freeze({
+      id: 'bazaar',
+      kind: 'drawer' as const,
+      title: Object.freeze({ 'zh-CN': '申猴 · 情报黑市', 'en-US': 'Monkey · Intelligence Bazaar' }),
+      component: './ui/bazaar/BazaarSurface',
+      primary: true
+    })
   ]),
   jobs: Object.freeze([
     Object.freeze({ id: SQUARE_HOT_TOPICS_JOB_ID }),

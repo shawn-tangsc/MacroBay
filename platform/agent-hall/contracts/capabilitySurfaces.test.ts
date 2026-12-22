@@ -70,7 +70,7 @@ describe('C7-1 capabilitySurfacesPortFromRegistry', () => {
     const port = capabilitySurfacesPortFromRegistry()
     expect(port.surfacesOf('derivatives').map((surface) => surface.id)).toEqual(['contract-cockpit-drawer'])
     expect(port.surfacesOf('derivatives')[0]?.component).toEqual({
-      module: './ui/cockpit/CockpitSurface', export: 'CockpitSurface'
+      module: './ui/cockpit/detail/DogDetailDrawer', export: 'DogDetailDrawer'
     })
     expect(port.surfacesOf('macro-research').map((surface) => surface.id)).toEqual(['policy-path-drawer'])
     expect(port.surfacesOf('macro-research')[0]?.component).toEqual({
@@ -84,10 +84,18 @@ describe('C7-1 capabilitySurfacesPortFromRegistry', () => {
       title: { 'zh-CN': '巳蛇 · 新闻编辑部', 'en-US': 'Snake · Newsroom' },
       component: { module: './ui/newsroom/NewsroomSurface', export: 'NewsroomSurface' }
     })
+    expect(port.surfacesOf('intelligence').map((surface) => surface.id)).toEqual(['bazaar'])
+    expect(port.surfacesOf('intelligence')[0]).toMatchObject({
+      capabilityId: 'intelligence',
+      kind: 'drawer',
+      primary: true,
+      title: { 'zh-CN': '申猴 · 情报黑市', 'en-US': 'Monkey · Intelligence Bazaar' },
+      component: { module: './ui/bazaar/BazaarSurface', export: 'BazaarSurface' }
+    })
     expect(Object.keys(capabilitySurfaceLoaders)).toEqual(expect.arrayContaining([
-      'derivatives/contract-cockpit-drawer', 'macro-research/policy-path-drawer', 'we-media/newsroom'
+      'derivatives/contract-cockpit-drawer', 'macro-research/policy-path-drawer', 'we-media/newsroom', 'intelligence/bazaar'
     ]))
-    for (const capabilityId of ['event-watch', 'sentiment', 'intelligence']) {
+    for (const capabilityId of ['event-watch', 'sentiment']) {
       expect(port.surfacesOf(capabilityId), capabilityId).toEqual([])
     }
   })

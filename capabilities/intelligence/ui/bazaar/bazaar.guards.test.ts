@@ -1,0 +1,181 @@
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { capabilitySurfaceLoaders } from '@capabilities/generated/capabilitySurfaceLoaders'
+import {
+  capabilitySurfacesPortFromRegistry,
+  registerCapabilitySurfacesPort
+} from '@platform/agent-hall/contracts/capabilitySurfaces'
+import { hallSurfaceEntryOf, resetHallSurfacesPortForTests } from '@platform/agent-hall/contracts/surfaces'
+
+import { intelligenceCapabilityManifest } from '../../capability.manifest'
+import { bazaarText, bazaarTextKeys, fillBazaarTemplate, resolveBazaarText } from '../../i18n/bazaarText'
+import { bazaarKey } from './bazaarModel'
+import { bazaarStaticSnapshot } from './bazaarStaticData'
+
+const REPO_ROOT = resolve(import.meta.dirname, '../../../..')
+const BAZAAR_DIR = join(REPO_ROOT, 'capabilities/intelligence/ui/bazaar')
+const COPY_TABLE = join(REPO_ROOT, 'capabilities/intelligence/i18n/bazaarText.ts')
+
+const STATIC_FILES = new Set(['bazaarStaticData.ts', 'bazaarStaticNews.ts'])
+const SOURCE_FILES = readdirSync(BAZAAR_DIR)
+  .filter((name) => (name.endsWith('.ts') || name.endsWith('.tsx') || name.endsWith('.css')) && !name.includes('.test.'))
+  .filter((name) => !STATIC_FILES.has(name))
+
+const BANNED_COPY = ['演示', '示例', '未接入线上', '极性', '强度', '班组流水线']
+const RUNTIME_TOKENS = [
+  'window' + '.platform',
+  'invokeRegisteredMethod',
+  'fetch' + '(',
+  'XMLHttpRequest',
+  'localStorage',
+  'sessionStorage',
+  'products.invoke',
+  'agentHall',
+  'URLSearchParams'
+]
+
+function sourceOf(name: string): string {
+  return readFileSync(join(BAZAAR_DIR, name), 'utf8')
+}
+
+function walk(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry)
+    if (statSync(full).isDirectory()) {
+      if (entry === 'assets') continue
+      walk(full, out)
+    } else if (/\.(ts|tsx|css)$/u.test(entry) && !entry.includes('.test.')) out.push(full)
+  }
+  return out
+}
+
+afterEach(() => { resetHallSurfacesPortForTests() })
+
+describe('申猴 · 情报黑市：静态还原守卫', () => {
+  it('可见文案全走能力自持中英码表，两套键集完全相同且无空值', () => {
+    const zh = bazaarTextKeys('zh-CN')
+    const en = bazaarTextKeys('en-US')
+    expect([...zh].sort()).toEqual([...en].sort())
+    expect(zh.has('brand.title')).toBe(true)
+    expect(resolveBazaarText('zh-CN', 'brand.title')).toBe('申猴 · 情报黑市')
+    expect(resolveBazaarText('en-US', 'brand.title')).toBe('Monkey · Intelligence Bazaar')
+    expect(fillBazaarTemplate('抓取 {time} · {count} 条', { time: 'x', count: 3 })).toBe('抓取 x · 3 条')
+    const values = (node: unknown): string[] => {
+      if (typeof node === 'string') return [node]
+      if (node === null || typeof node !== 'object') return []
+      return Object.values(node as Record<string, unknown>).flatMap(values)
+    }
+    expect(values(bazaarText['zh-CN']).every((value) => value.trim() !== '')).toBe(true)
+    expect(values(bazaarText['en-US']).every((value) => value.trim() !== '')).toBe(true)
+    expect(bazaarText['zh-CN'].kind).toMatchObject({
+      exploit: '漏洞利用', halt: '暂停交易·提现', listing: '上币·上线', delisting: '下架·停止交易',
+      etfApproval: 'ETF 审批', enforcement: '执法·处罚', macroRelease: '宏观数据发布',
+      policy: '政策·监管规则', marketMove: '行情波动', etfFlow: 'ETF 资金流',
+      capitalFlow: '资金流', corporate: '公司动态', other: '其他'
+    })
+    expect(Object.keys(bazaarText['zh-CN'].source)).toHaveLength(7)
+  })
+
+  it('静态快照来自 v2 真实导出：热点 10 / 舆情 60 / 有判读 11 / 巡榜 2，且不夹带预格式化时刻', () => {
+    const snapshot = bazaarStaticSnapshot
+    expect(snapshot.hotTopics).toHaveLength(10)
+    expect(snapshot.news).toHaveLength(60)
+    expect(snapshot.news.filter((item) => item.analyzed)).toHaveLength(11)
+    expect(snapshot.patrol).toHaveLength(2)
+    expect(snapshot.meta.hotCount).toBe(10)
+    expect(snapshot.meta.hotExpired).toBe(true)
+    expect(snapshot.meta.sentimentCount).toBe(60)
+    expect(snapshot.hotTopics[0]?.tag).toContain('美联储')
+    expect(snapshot.news[0]?.id).toMatch(/^item-/u)
+    expect(Object.keys(snapshot.meta)).not.toContain('hotCapturedAtHk')
+    expect(snapshot.news.every((item) => !('publishedHk' in item))).toBe(true)
+    for (const item of snapshot.news) {
+      expect(Number.isFinite(Date.parse(item.publishedAt)), item.id).toBe(true)
+    }
+    expect(Number.isFinite(Date.parse(snapshot.meta.hotCapturedAt))).toBe(true)
+  })
+
+  it('静态边界：bazaar 目录与文案表没有 IPC/存储/网络调用，没有演示或旧口径词', () => {
+    const files = walk(BAZAAR_DIR)
+    expect(files.length).toBeGreaterThan(10)
+    const scan = [...files, COPY_TABLE]
+    for (const file of scan) {
+      const source = readFileSync(file, 'utf8')
+      for (const token of RUNTIME_TOKENS) {
+        expect(source.includes(token), `${file}: ${token}`).toBe(false)
+      }
+    }
+    for (const file of scan) {
+      const source = readFileSync(file, 'utf8')
+      for (const word of BANNED_COPY) {
+        expect(source.includes(word), `${file}: ${word}`).toBe(false)
+      }
+    }
+    // 静态页没有忙碌预览开关（?task=busy 不进产品）。
+    expect(files.map((file) => readFileSync(file, 'utf8')).join('\n')).not.toContain('task=busy')
+  })
+
+  it('青尾/墨尾头像用内联 SVG（最新 v2 稿），不再引用旧 PNG，mask id 走 useId', () => {
+    const files = walk(BAZAAR_DIR)
+    const joined = files.map((file) => readFileSync(file, 'utf8')).join('\n')
+    expect(joined).not.toContain('deputy-qingwei.png')
+    expect(joined).not.toContain('deputy-mowei.png')
+    const badge = readFileSync(join(BAZAAR_DIR, 'DeputyBadge.tsx'), 'utf8')
+    expect(badge).toContain('useId()')
+    expect(badge).toContain("viewBox: '0 0 100 100'")
+    expect(badge).toContain("fill: 'currentColor'")
+    expect(badge).toContain('mask')
+    expect(badge).not.toContain('eyeMask-monkey-qing')
+    expect(badge).not.toContain('eyeMask-monkey-mo')
+  })
+
+  it('样式按宿主容器断点、作用域 token、空闲停动与 reduced-motion 真停', () => {
+    const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
+    expect(css).toContain('container-type:size')
+    expect(css).toContain('@container (max-width:1240px)')
+    expect(css).toContain('@container (max-width:1000px)')
+    expect(css).toContain('@container (max-width:640px)')
+    expect(css).toContain('@container (max-height:940px)')
+    expect(css).not.toContain('vh')
+    expect(css).not.toMatch(/@media\s*\(max-width/u)
+    expect(css).toContain('prefers-reduced-motion')
+    expect(css).toContain('animation: none !important')
+    expect(css).toContain('transition: none !important')
+    expect(css).toContain('.mi-bazaar[data-task="idle"]')
+    expect(css).toContain('.mi-bazaar--surface .side-drawer')
+    expect(css).toContain('.mi-bazaar .dep .badge')
+    expect(css).not.toContain('img.badge')
+    expect(css).toContain('--bz-bg:')
+    expect(css).not.toContain(':root{')
+    expect(css).not.toMatch(/font-size:\s*\d+px/u)
+    expect(css).not.toMatch(/font-weight:\s*(?!var\()[\w]+/u)
+    expect(css).not.toMatch(/\bcolor:\s*#[0-9a-fA-F]{3,8}/u)
+    // 静态组件源码里可见文案不写字面量：顶栏/面板/详情中文句子只应出现在静态数据/文案表。
+    for (const name of SOURCE_FILES.filter((file) => file.endsWith('.tsx') || file.endsWith('.ts'))) {
+      const source = sourceOf(name)
+      expect(/[\u4e00-\u9fff]{2,}/u.test(source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), name).toBe(false)
+    }
+  })
+
+  it('入口走殿里头像 surface（bazaar / primary），不占左侧产品主菜单；生成物有装载器', () => {
+    expect(intelligenceCapabilityManifest.surfaces).toEqual([
+      {
+        id: 'bazaar',
+        kind: 'drawer',
+        title: { 'zh-CN': '申猴 · 情报黑市', 'en-US': 'Monkey · Intelligence Bazaar' },
+        component: './ui/bazaar/BazaarSurface',
+        primary: true
+      }
+    ])
+    const productManifest = readFileSync(join(REPO_ROOT, 'products', 'crypto', 'product.manifest.ts'), 'utf8')
+    expect(productManifest).not.toContain('bazaar')
+    expect(Object.keys(capabilitySurfaceLoaders)).toContain('intelligence/bazaar')
+    const port = capabilitySurfacesPortFromRegistry()
+    expect(port.surfacesOf('intelligence').map((surface) => surface.id)).toEqual(['bazaar'])
+    registerCapabilitySurfacesPort()
+    expect(hallSurfaceEntryOf('intelligence')).toMatchObject({ state: 'open' })
+    expect(bazaarKey('brand.title')).toBe('pages.intelligence.bazaar.brand.title')
+  })
+})
