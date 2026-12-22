@@ -1,6 +1,6 @@
-# Market Intelligence
+# Crypto
 
-The bundled MacroBay product: a traceable market-intelligence workbench.
+The bundled MacroBay product: a traceable crypto market workbench.
 
 It owns the intelligence domain end to end — sources, ingestion, normalization, assessment,
 sentiment, macro calendar, the dashboard, and the analyst agent. The platform knows nothing about

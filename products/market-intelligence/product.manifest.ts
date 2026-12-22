@@ -21,14 +21,14 @@ export const moduleSignalNotificationMergeWindowMs = 2 * 60 * 60 * 1_000
 
 export const marketIntelligenceProductManifest = {
   id: 'market-intelligence',
-  name: { 'zh-CN': '情报模块', 'en-US': 'Market Intelligence' },
+  name: { 'zh-CN': '数字货币', 'en-US': 'Crypto' },
   version: '0.5.1',
   description: 'Market intelligence collection, assessment, and workspace.',
   shellContributions: {
     menuPages: [
       {
         id: 'intelligence',
-        title: { 'zh-CN': '情报', 'en-US': 'Intelligence' },
+        title: { 'zh-CN': '数字货币', 'en-US': 'Crypto' },
         icon: 'radar',
         order: 10,
         // 首页由壳层内置页声明（用户 2026-12-15：首页进通用层），产品不再抢默认落点。

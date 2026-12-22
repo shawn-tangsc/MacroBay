@@ -15,8 +15,8 @@ import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
 describe('market-intelligence product manifest', () => {
   it('localizes the module display name shown by the shell', () => {
     expect(marketIntelligenceProductManifest.name).toEqual({
-      'zh-CN': '情报模块',
-      'en-US': 'Market Intelligence'
+      'zh-CN': '数字货币',
+      'en-US': 'Crypto'
     })
   })
 
@@ -30,7 +30,7 @@ describe('market-intelligence product manifest', () => {
     expect(marketIntelligenceProductManifest.shellContributions?.menuPages).toEqual([
       {
         id: 'intelligence',
-        title: { 'zh-CN': '情报', 'en-US': 'Intelligence' },
+        title: { 'zh-CN': '数字货币', 'en-US': 'Crypto' },
         icon: 'radar',
         order: 10,
         // 首页已移到壳层内置页（`builtInWorkspacePages`），产品不再声明默认落点（用户 2026-12-15）。
