@@ -20,11 +20,18 @@ export function DogDetailHeatmapChart({ extras, quote }: Readonly<{
   quote: Readonly<{ price: number }> | undefined
 }>): React.JSX.Element {
   const { resolve } = useDerivativesText()
-  const { reloadExtras } = useDogDetail()
+  const { reloadExtras, extrasLoading } = useDogDetail()
   const { short } = useDetailTimeFormats()
   const hostRef = useRef<HTMLDivElement | null>(null)
   const box = useHostBox(hostRef, HEAT_FALLBACK)
   const state = extras.liquidationHeatmap
+  if (extrasLoading) {
+    return (
+      <div className="chart" id="heatMap" ref={hostRef}>
+        <div className="zd-slot-state"><DogDetailSlot kind="loading" /></div>
+      </div>
+    )
+  }
   if (state === undefined || state.state === 'unavailable' || state.state === 'not-configured') {
     return (
       <div className="chart" id="heatMap" ref={hostRef}>

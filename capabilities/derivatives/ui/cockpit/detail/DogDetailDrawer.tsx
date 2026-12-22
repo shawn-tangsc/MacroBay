@@ -51,26 +51,28 @@ export function DogDetailDrawer(props: DogDetailDrawerProps): ReactElement {
     <>
       <div ref={measureRef} className="zd-drawer-measure" aria-hidden="true" />
       <DogDetailProvider host={host}>
-        <SideDrawer
-          title={resolve('cockpit.title')}
-          widthPx={widthPx}
-          headerSlot={(
-            <div className={`zd-root zd-fit zd-drawer-head${fit.landscape ? ' zd-land' : ''}`} style={{ ...varsOf(widthPx, fit), height: fit.top + 64 * fit.scale }}>
-              <div className="zd-drawer-scale" style={{ width: fit.dw, height: 64, left: fit.left, top: fit.top, transform: `scale(${fit.scale})` }}>
-                <DogDetailTopBar drawer />
+        <div className="zd-drawer-scope" style={{ '--zd-drawer-top': `${fit.top}px` } as CSSProperties}>
+          <SideDrawer
+            title={resolve('cockpit.title')}
+            widthPx={widthPx}
+            headerSlot={(
+              <div className={`zd-root zd-fit zd-drawer-head${fit.landscape ? ' zd-land' : ''}`} style={{ ...varsOf(widthPx, fit), height: 64 * fit.scale }}>
+                <div className="zd-drawer-scale" style={{ width: fit.dw, height: 64, left: fit.left, top: 0, transform: `scale(${fit.scale})` }}>
+                  <DogDetailTopBar drawer />
+                </div>
+              </div>
+            )}
+            onClose={onClose}
+            {...(returnFocusTo === undefined ? {} : { returnFocusTo })}
+          >
+            <div className={`zd-root zd-fit zd-drawer-body${fit.landscape ? ' zd-land' : ''}`}
+              style={{ ...varsOf(widthPx, fit), height: '100%' }}>
+              <div className="zd-drawer-scale" style={{ width: fit.dw, height: fit.dh - 64, left: fit.left, top: 0, transform: `scale(${fit.scale})` }}>
+                <DogDetailMain landscape={fit.landscape} />
               </div>
             </div>
-          )}
-          onClose={onClose}
-          {...(returnFocusTo === undefined ? {} : { returnFocusTo })}
-        >
-          <div className={`zd-root zd-fit zd-drawer-body${fit.landscape ? ' zd-land' : ''}`}
-            style={{ ...varsOf(widthPx, fit), height: '100%' }}>
-            <div className="zd-drawer-scale" style={{ width: fit.dw, height: fit.dh - 64, left: fit.left, top: 0, transform: `scale(${fit.scale})` }}>
-              <DogDetailMain landscape={fit.landscape} />
-            </div>
-          </div>
-        </SideDrawer>
+          </SideDrawer>
+        </div>
       </DogDetailProvider>
     </>
   )

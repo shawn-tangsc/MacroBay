@@ -20,6 +20,7 @@ import {
   dogDetailFit, dogDetailFootprintFrame, formatFundingRate, formatSignedPercent
 } from './dogDetailModel'
 import { dogDetailMapThresholds } from './DogDetailMapChart'
+import { slotKindOf } from './DogDetailSlot'
 
 
 class ResizeObserverStub {
@@ -316,31 +317,80 @@ describe('界面设计复签项 D1–D8', () => {
     expect(tag).not.toBe('− 中性')
   })
 
-  it('D2：running=false 与没有运行时读口分开；加载走 LoadingState，空与读失败走各自 StateView', async () => {
+  it('D2/R1：running=false 与没有运行时读口分开；加载走 LoadingState，空与读失败分开且不互相顶掉', async () => {
     const idle = await mount({ ...HOST, runtime: { running: false } })
     expect(idle.querySelector('#dogStatus')?.textContent).toBe('未在值班')
     expect(idle.textContent).not.toContain('盯盘中')
 
+    // R1：比率/成交密集带/清算层的初始 idle 与 extras 首帧 loading 都走 LoadingState，不是错误态
+    expect(slotKindOf('idle')).toBe('loading')
+    expect(slotKindOf('loading')).toBe('loading')
+    expect(slotKindOf('unavailable')).toBe('error')
+
+    // R2：空与读失败分别标在各自格/行；四格与两张卡始终在（不被整块顶掉）
     const empty = await mount({
       ...HOST,
       positioning: { state: 'empty', onReload: () => undefined },
       funding: { state: 'empty' }
     })
-    expect(empty.querySelector('.duty-grid .state-view--empty')).not.toBeNull()
-    expect(empty.querySelector('.oi-cards .state-view--empty')).not.toBeNull()
+    const emptyCells = [...empty.querySelectorAll('.duty .dk')]
+    expect(emptyCells).toHaveLength(4)
+    expect(emptyCells[0]!.textContent).toContain('—')
+    expect(empty.querySelectorAll('.oi-card')).toHaveLength(2)
+    expect(empty.querySelector('#oiChart .state-view--empty')).not.toBeNull()
+    expect(empty.querySelector('#frChart .state-view--empty')).not.toBeNull()
 
     const failed = await mount({
       ...HOST,
       positioning: { state: 'unavailable', cause: 'query-failed', onReload: () => undefined },
       funding: { state: 'unavailable' }
     })
-    expect(failed.querySelector('.duty-grid .state-view--error')).not.toBeNull()
-    expect(failed.querySelector('.oi-cards .state-view--error')).not.toBeNull()
+    expect([...failed.querySelectorAll('.duty .dk')].every((cell) => cell.textContent?.includes('未接'))).toBe(true)
+    expect(failed.querySelectorAll('.duty .state-view')).toHaveLength(0)
+    expect(failed.querySelector('#oiChart .state-view--error')).not.toBeNull()
+    expect(failed.querySelector('#frChart .state-view--error')).not.toBeNull()
+
+    // 任一路失败不顶掉另一路：funding 失败时持仓三格还在
+    const fundingFailed = await mount({ ...HOST, funding: { state: 'unavailable' } })
+    const cells = [...fundingFailed.querySelectorAll('.duty .dk')]
+    expect(cells[0]!.textContent).toContain('未接')
+    expect(cells[1]!.textContent).toContain('$4.98B')
+    expect(cells[2]!.textContent).toContain('−0.9%')
+    const rateCards = fundingFailed.querySelectorAll('.oi-card .oi-fr b')
+    expect(rateCards[0]!.textContent).toContain('未接')
+    expect(fundingFailed.querySelector('.oi-card .oi-row b')?.textContent).toContain('$4.98B')
+
+    // 反过来 positioning 失败时资金费率那一格还在
+    const positioningFailed = await mount({
+      ...HOST,
+      positioning: { state: 'unavailable', cause: 'query-failed', onReload: () => undefined }
+    })
+    const pCells = [...positioningFailed.querySelectorAll('.duty .dk')]
+    expect(pCells[0]!.textContent).toContain('+0.0011%')
+    expect(pCells[1]!.textContent).toContain('未接')
+    expect(positioningFailed.querySelector('.oi-card .oi-fr b')?.textContent).toContain('+0.0011%')
+    expect(positioningFailed.querySelector('.oi-card .oi-row b')?.textContent).toContain('未接')
 
     const loading = await mount({ ...HOST, positioning: { state: 'loading' }, funding: { state: 'loading' } })
-    expect(loading.querySelector('.duty-grid .loading-state')).not.toBeNull()
-    expect(loading.querySelector('.oi-cards .loading-state')).not.toBeNull()
-    expect(loading.querySelectorAll('.duty .dk')).toHaveLength(0)
+    expect(loading.querySelectorAll('.duty .dk')).toHaveLength(4)
+    expect(loading.querySelectorAll('.duty-grid .loading-state')).toHaveLength(4)
+    expect(loading.querySelectorAll('.oi-cards .loading-state').length).toBeGreaterThan(0)
+  })
+
+  it('R1：真实初值（所有读口尚未返回）显示加载，不先闪错误态', async () => {
+    const globals = window as unknown as { platform?: unknown }
+    const original = globals.platform
+    globals.platform = { products: { invoke: () => new Promise(() => undefined) } }
+    try {
+      const host = await mount({})
+      expect(host.querySelectorAll('.state-view--error')).toHaveLength(0)
+      expect(host.querySelectorAll('.loading-state').length).toBeGreaterThan(0)
+      for (const id of ['#m-live', '#m-whale', '#histBars', '#heatMap', '#oiChart', '#frChart', '#liqMap', '#lsrChart', '#vpChart']) {
+        expect(host.querySelector(`${id} .loading-state`), `${id} 首帧应为加载`).not.toBeNull()
+      }
+    } finally {
+      globals.platform = original
+    }
   })
 
   it('D3：地图阈值未就绪时不显示假 0；真实数据才出现柱子图例', async () => {
@@ -424,6 +474,37 @@ describe('界面设计复签项 D1–D8', () => {
     expect(drawerFit.top).toBeCloseTo((900 - 1080 * drawerFit.scale) / 2)
     expect(drawerFit.top).toBeGreaterThan(0)
     expect(dogDetailFit(1080, 1895).top).toBe(0)
+  })
+
+  it('R3：抽屉按画布居中（--zd-drawer-top = fit.top），顶栏高只按 64×scale，关闭键不再偏', async () => {
+    const proto = HTMLElement.prototype
+    const widthDesc = Object.getOwnPropertyDescriptor(proto, 'clientWidth')
+    const heightDesc = Object.getOwnPropertyDescriptor(proto, 'clientHeight')
+    Object.defineProperty(proto, 'clientWidth', { configurable: true, get: () => 1440 })
+    Object.defineProperty(proto, 'clientHeight', { configurable: true, get: () => 900 })
+    try {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      await act(async () => {
+        root.render(createElement(ShellTimeZoneProvider, {
+          timeZone: 'UTC',
+          children: createElement(DogDetailDrawer, { ...HOST, onClose: () => undefined })
+        }))
+      })
+      mounted.push({ root, host })
+      const fit = dogDetailFit(1408, 900)
+      const scope = host.querySelector<HTMLElement>('.zd-drawer-scope')!
+      expect(scope.style.getPropertyValue('--zd-drawer-top')).toBe(`${fit.top}px`)
+      expect(fit.top).toBeGreaterThan(0)
+      const head = host.querySelector<HTMLElement>('.zd-drawer-head')!
+      expect(parseFloat(head.style.height)).toBeCloseTo(64 * fit.scale)
+    } finally {
+      if (widthDesc === undefined) delete (proto as { clientWidth?: unknown }).clientWidth
+      else Object.defineProperty(proto, 'clientWidth', widthDesc)
+      if (heightDesc === undefined) delete (proto as { clientHeight?: unknown }).clientHeight
+      else Object.defineProperty(proto, 'clientHeight', heightDesc)
+    }
   })
 
   it('D8：BTC/ETH 与 7天/24小时走平台 Segmented（roving tabindex），不自绘分段', async () => {

@@ -11,9 +11,10 @@ import { DogDetailSlot, slotKindOf } from './DogDetailSlot'
 export function DogDetailLiveList(): React.JSX.Element {
   const { resolve } = useDerivativesText()
   const readings = useDogDetail()
+  const loading = readings.extrasLoading
   const state = readings.extras.liquidationOrders
-  const rows = state.state === 'available' && state.value.length > 0 ? state.value : undefined
-  const kind = rows === undefined
+  const rows = loading ? undefined : state.state === 'available' && state.value.length > 0 ? state.value : undefined
+  const kind = loading ? 'loading' : rows === undefined
     ? (state.state === 'empty' || state.state === 'available' ? 'empty' : slotKindOf(state.state) ?? 'error')
     : undefined
   return (
@@ -51,9 +52,10 @@ export function DogDetailLiveList(): React.JSX.Element {
 export function DogDetailWhaleList(): React.JSX.Element {
   const { resolve } = useDerivativesText()
   const readings = useDogDetail()
+  const loading = readings.extrasLoading
   const { bands, top } = readings.extras.whale
-  const bandsRows = bands.state === 'available' && bands.value.length > 0 ? bands.value : undefined
-  const topRows = top.state === 'available' && top.value.length > 0 ? top.value : undefined
+  const bandsRows = loading ? undefined : bands.state === 'available' && bands.value.length > 0 ? bands.value : undefined
+  const topRows = loading ? undefined : top.state === 'available' && top.value.length > 0 ? top.value : undefined
   const halfKind = (state: { state: string }): 'empty' | 'error' =>
     state.state === 'empty' || state.state === 'available' ? 'empty' : 'error'
   const hasRows = bandsRows !== undefined || topRows !== undefined
@@ -62,7 +64,9 @@ export function DogDetailWhaleList(): React.JSX.Element {
       <DogDetailPanelHead title={resolve('cockpitDrawer.anchorWhale')} />
       <div className="list-sub">{resolve('cockpitDrawer.whaleScope')}</div>
       <div className="whale" {...(hasRows ? { tabIndex: 0 } : {})} aria-label={resolve('cockpitDrawer.anchorWhale')}>
-        {bandsRows === undefined ? (
+        {loading ? (
+          <div className="zd-slot-state"><DogDetailSlot kind="loading" /></div>
+        ) : bandsRows === undefined ? (
           <div className="zd-slot-state zd-slot-state--half">
             <DogDetailSlot kind={halfKind(bands)} onRetry={readings.reloadExtras} />
           </div>
@@ -74,8 +78,8 @@ export function DogDetailWhaleList(): React.JSX.Element {
             <span className="v">{formatUsd(row.positionUsd)}</span>
           </div>
         ))}
-        <div className="wh-sep" />
-        {topRows === undefined ? (
+        {loading ? null : <div className="wh-sep" />}
+        {loading ? null : topRows === undefined ? (
           <div className="zd-slot-state zd-slot-state--half">
             <DogDetailSlot kind={halfKind(top)} onRetry={readings.reloadExtras} />
           </div>

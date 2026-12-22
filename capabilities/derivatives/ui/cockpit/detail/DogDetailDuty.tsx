@@ -2,7 +2,6 @@ import { LoadingState } from '@platform/ui/components/loading'
 
 import { useDerivativesText } from '../../../i18n'
 import { useDogDetail } from './DogDetailContext'
-import { DogDetailSlot } from './DogDetailSlot'
 import { dogDetailSignalWord } from './DogDetailSignalText'
 import {
   formatDashboardNotional, formatFundingRate, formatSignedPercent, latestFundingOf,
@@ -11,8 +10,9 @@ import {
 
 /**
  * 本职四格：资金费率 / 持仓名义额 / 钱在怎么动（同一个 h24Pct）/ 强平判定（positioning.signal 口径）。
- * 加载、空、读失败各自走平台的加载 / 空 / 错形态；四格副标题按真实 signal 状态派生（没有命中=中性，
- * 命中=方向词），不再恒写「中性」。
+ *
+ * 每一格各自挂它的数据源状态：加载走平台 inline LoadingState；确实没有写「—」+ 这段没有记录；
+ * 读失败写「未接」。任何一路失败不把另一路已到的数顶掉。副标题按真实 signal 状态派生。
  */
 export function DogDetailDuty(): React.JSX.Element {
   const { resolve } = useDerivativesText()
@@ -20,64 +20,67 @@ export function DogDetailDuty(): React.JSX.Element {
   const asset = readings.asset
   const assetLabel = resolve(asset === 'eth' ? 'cockpit.assetEth' : 'cockpit.assetBtc')
   const notConnected = resolve('cockpit.notConnected')
-  const positioningState = readings.positioning.state
+  const missingValue = resolve('positioning.missingValue')
+  const noRecord = resolve('cockpitDrawer.extrasEmpty')
+  const loadingNode = <LoadingState layout="inline" size="sm" label={resolve('dogDetail.loading')} />
   const fundingState = readings.funding.state
-  const loading = positioningState === 'loading' || fundingState === 'loading'
-  const unavailable = positioningState === 'unavailable' || fundingState === 'unavailable'
-  const empty = positioningState === 'empty' || fundingState === 'empty'
-  const retry = (): void => {
-    if (readings.positioning.state === 'unavailable' || readings.positioning.state === 'empty') readings.positioning.onReload()
-    else readings.reloadFunding()
-  }
-  let content: React.JSX.Element
-  if (loading) {
-    content = (
-      <div className="zd-slot-state zd-slot-state--duty">
-        <LoadingState fill label={resolve('dogDetail.loading')} />
-      </div>
-    )
-  } else if (unavailable) {
-    content = <div className="zd-slot-state zd-slot-state--duty"><DogDetailSlot kind="error" onRetry={retry} /></div>
-  } else if (empty) {
-    content = <div className="zd-slot-state zd-slot-state--duty"><DogDetailSlot kind="empty" /></div>
+  const positioningState = readings.positioning.state
+
+  // 资金费率那一格（只看 funding）
+  let rateNode: React.JSX.Element
+  let rateClass: string | undefined
+  let fundingNote = ''
+  if (fundingState === 'loading') {
+    rateNode = loadingNode
+  } else if (fundingState === 'unavailable') {
+    rateNode = <>{notConnected}</>
+  } else if (fundingState === 'empty') {
+    rateNode = <>{missingValue}</>
+    fundingNote = noRecord
   } else {
     const funding = latestFundingOf(readings.funding, asset)
     const rate = formatFundingRate(funding?.ratePercent)
-    const direction = funding === undefined ? '' : resolve(`positioning.paymentDirections.${funding.paymentDirection}`)
-    const rateClass = funding === undefined ? undefined : funding.ratePercent > 0 ? 'bull' : funding.ratePercent < 0 ? 'bear' : undefined
+    rateClass = funding === undefined ? undefined : funding.ratePercent > 0 ? 'bull' : funding.ratePercent < 0 ? 'bear' : undefined
+    if (funding === undefined) {
+      rateNode = <>{notConnected}</>
+    } else {
+      rateNode = <>{rate}</>
+      fundingNote = resolve(`positioning.paymentDirections.${funding.paymentDirection}`)
+    }
+  }
+
+  // 持仓那三格（只看 positioning）
+  let notionalNode: React.JSX.Element
+  let notionalNote = ''
+  let flowNode: React.JSX.Element
+  let flowNote = ''
+  let verdictNode: React.JSX.Element = <>{notConnected}</>
+  let signalNote = ''
+  if (positioningState === 'loading') {
+    notionalNode = loadingNode
+    flowNode = loadingNode
+    verdictNode = loadingNode
+  } else if (positioningState === 'unavailable') {
+    notionalNode = <>{notConnected}</>
+    flowNode = <>{notConnected}</>
+    verdictNode = <>{notConnected}</>
+  } else if (positioningState === 'empty') {
+    notionalNode = <>{missingValue}</>
+    flowNode = <>{missingValue}</>
+    notionalNote = noRecord
+    flowNote = noRecord
+    verdictNode = <>{missingValue}</>
+  } else {
     const lastPoint = positioningSeriesOf(readings.positioning, asset)?.at(-1)
     const change = positioningChangeOf(readings.positioning, asset)?.h24Pct
-    const verdictWord = dogDetailSignalWord(readings.positioning, resolve)
-    let signalNote = ''
-    if (readings.positioning.state === 'available') {
-      const signal = readings.positioning.signal
-      if (signal.state === 'hidden') signalNote = resolve('positioning.states.neutral')
-      else if (signal.state === 'alert') signalNote = resolve(signal.direction === 'short' ? 'dogDetail.dutySignalShort' : 'dogDetail.dutySignalLong')
-    }
-    content = (
-      <>
-        <div className="dk">
-          <span>{resolve('dogDetail.dutyFundingLabel', { asset: assetLabel })}</span>
-          <b className={rateClass}>{rate ?? notConnected}</b>
-          <em>{direction}</em>
-        </div>
-        <div className="dk">
-          <span>{resolve('dogDetail.dutyNotionalLabel', { asset: assetLabel })}</span>
-          <b>{lastPoint === undefined ? notConnected : formatDashboardNotional(lastPoint.notionalUsd)}</b>
-          <em>{change === undefined ? '' : resolve('dogDetail.dutyNotionalSub', { change: formatSignedPercent(change) })}</em>
-        </div>
-        <div className="dk">
-          <span>{resolve('dogDetail.dutyFlowLabel')}</span>
-          <b>{change === undefined ? notConnected : formatSignedPercent(change)}</b>
-          <em>{resolve('dogDetail.dutyFlowSub')}</em>
-        </div>
-        <div className="dk">
-          <span>{resolve('dogDetail.dutyLiquidationLabel')}</span>
-          <b className="ok">{verdictWord}</b>
-          <em>{signalNote}</em>
-        </div>
-      </>
-    )
+    notionalNode = <>{lastPoint === undefined ? notConnected : formatDashboardNotional(lastPoint.notionalUsd)}</>
+    if (change !== undefined) notionalNote = resolve('dogDetail.dutyNotionalSub', { change: formatSignedPercent(change) })
+    flowNode = <>{change === undefined ? notConnected : formatSignedPercent(change)}</>
+    flowNote = resolve('dogDetail.dutyFlowSub')
+    verdictNode = <>{dogDetailSignalWord(readings.positioning, resolve)}</>
+    const signal = readings.positioning.signal
+    if (signal.state === 'hidden') signalNote = resolve('positioning.states.neutral')
+    else if (signal.state === 'alert') signalNote = resolve(signal.direction === 'short' ? 'dogDetail.dutySignalShort' : 'dogDetail.dutySignalLong')
   }
   return (
     <div className="duty">
@@ -85,7 +88,28 @@ export function DogDetailDuty(): React.JSX.Element {
         <span>{resolve('dogDetail.dutyTitle')}</span>
         <span className="duty-q">{resolve('dogDetail.dutyQuestion')}</span>
       </div>
-      <div className="duty-grid">{content}</div>
+      <div className="duty-grid">
+        <div className="dk">
+          <span>{resolve('dogDetail.dutyFundingLabel', { asset: assetLabel })}</span>
+          <b className={rateClass}>{rateNode}</b>
+          <em>{fundingNote}</em>
+        </div>
+        <div className="dk">
+          <span>{resolve('dogDetail.dutyNotionalLabel', { asset: assetLabel })}</span>
+          <b>{notionalNode}</b>
+          <em>{notionalNote}</em>
+        </div>
+        <div className="dk">
+          <span>{resolve('dogDetail.dutyFlowLabel')}</span>
+          <b>{flowNode}</b>
+          <em>{flowNote}</em>
+        </div>
+        <div className="dk">
+          <span>{resolve('dogDetail.dutyLiquidationLabel')}</span>
+          <b className="ok">{verdictNode}</b>
+          <em>{signalNote}</em>
+        </div>
+      </div>
     </div>
   )
 }

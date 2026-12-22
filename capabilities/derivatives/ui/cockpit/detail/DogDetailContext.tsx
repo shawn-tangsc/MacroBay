@@ -41,6 +41,8 @@ export type DogDetailHostProps = Readonly<{
   /** 清算参考层：右侧清算地图与左侧成交密集带的清算层叠带共用同一份。 */
   liquidation?: ReturnType<typeof useDashboardLiquidationOverlay>
   extras?: CockpitExtraProps
+  /** 宿主自读 extras 时可显式告知首帧仍在读；缺省按「已交付」处理。 */
+  extrasLoading?: boolean
   quote?: Readonly<{ price: number }>
   runtime?: DogDetailRuntime
   now?: () => Date
@@ -65,6 +67,7 @@ export type DogDetailReadings = Readonly<{
   now: () => Date
   reloadFunding: () => void
   reloadExtras: () => void
+  extrasLoading: boolean
 }>
 
 const DogDetailContext = createContext<DogDetailReadings | undefined>(undefined)
@@ -126,12 +129,13 @@ export function DogDetailProvider(props: Readonly<{ host: DogDetailHostProps; ch
     runtime,
     now,
     reloadFunding: () => { setFundingReloadKey((value) => value + 1) },
-    reloadExtras: ownExtras.reload
+    reloadExtras: ownExtras.reload,
+    extrasLoading: host.extras === undefined ? ownExtras.loading : host.extrasLoading === true
   }), [
     asset, setAsset, window, setWindow, liquidationLayerOn, setLiquidationLayerOn,
     host.positioning, ownPositioning, host.funding, ownFunding, host.ratio, ownRatio,
     host.footprint, ownFootprint, host.liquidation, ownLiquidation, host.extras, ownExtras.extras,
-    host.quote, ownQuote, runtime, now, fundingReloadKey, ownExtras.reload
+    host.quote, ownQuote, runtime, now, fundingReloadKey, ownExtras.reload, host.extrasLoading, host.extras
   ])
   return <DogDetailContext.Provider value={value}>{props.children}</DogDetailContext.Provider>
 }

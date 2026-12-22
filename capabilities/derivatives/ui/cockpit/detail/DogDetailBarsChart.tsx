@@ -17,11 +17,18 @@ const svgText = (size: string, fill: string, weight = 'var(--zd-fw-400)'): React
 /** 爆仓历史柱：多单在下（绿）、空单在上（红），同一条美元轴上比；零线居中。 */
 export function DogDetailBarsChart({ extras }: Readonly<{ extras: CockpitExtraProps }>): React.JSX.Element {
   const { resolve } = useDerivativesText()
-  const { reloadExtras } = useDogDetail()
+  const { reloadExtras, extrasLoading } = useDogDetail()
   const { short } = useDetailTimeFormats()
   const hostRef = useRef<HTMLDivElement | null>(null)
   const box = useHostBox(hostRef, BARS_FALLBACK)
   const state = extras.liquidationBars
+  if (extrasLoading) {
+    return (
+      <div className="chart" id="histBars" ref={hostRef}>
+        <div className="zd-slot-state"><DogDetailSlot kind="loading" /></div>
+      </div>
+    )
+  }
   if (state.state !== 'available') {
     return (
       <div className="chart" id="histBars" ref={hostRef}>

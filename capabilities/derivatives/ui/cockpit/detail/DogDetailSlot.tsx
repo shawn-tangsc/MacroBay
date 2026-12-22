@@ -26,7 +26,7 @@ export function DogDetailSlot({ kind, onRetry }: Readonly<{ kind: DogDetailSlotK
 
 export function slotKindOf(state: string): DogDetailSlotKind | undefined {
   if (state === 'loading') return 'loading'
-  if (state === 'idle') return 'error'
+  if (state === 'idle') return 'loading'
   if (state === 'empty') return 'empty'
   if (state === 'unavailable' || state === 'not-configured') return 'error'
   return undefined

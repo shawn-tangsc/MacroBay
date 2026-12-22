@@ -10,84 +10,31 @@ import {
 } from './dogDetailModel'
 import { DogDetailFundingChart, DogDetailOiChart } from './DogDetailOiCharts'
 import { DogDetailPanelHead } from './DogDetailPanelHead'
-import { DogDetailSlot } from './DogDetailSlot'
 import { dogDetailSignalWord } from './DogDetailSignalText'
 import { positioningStateLabelKeys } from '../../positioning/positioningAsset'
 
-/** 持仓名义额与资金费率：BTC/ETH 两张卡同时列；7天/24小时真换图表窗口。 */
+/**
+ * 持仓名义额与资金费率：BTC/ETH 两张卡同时列；7天/24小时真换图表窗口。
+ * 资金费率与持仓/强平各自挂自己的状态：任一路加载/空/失败只影响对应行，不把另一路已到的数顶掉。
+ */
 export function DogDetailOiPanel(): React.JSX.Element {
   const { resolve } = useDerivativesText()
   const readings = useDogDetail()
   const notConnected = resolve('cockpit.notConnected')
+  const missingValue = resolve('positioning.missingValue')
+  const noRecord = resolve('cockpitDrawer.extrasEmpty')
   const upArrow = resolve('positioning.changeArrows.up')
   const downArrow = resolve('positioning.changeArrows.down')
-  const positioningState = readings.positioning.state
+  const loadingNode = <LoadingState layout="inline" size="sm" label={resolve('dogDetail.loading')} />
   const fundingState = readings.funding.state
-  const loading = positioningState === 'loading' || fundingState === 'loading'
-  const unavailable = positioningState === 'unavailable' || fundingState === 'unavailable'
-  const empty = positioningState === 'empty' || fundingState === 'empty'
-  const retry = (): void => {
-    if (readings.positioning.state === 'unavailable' || readings.positioning.state === 'empty') readings.positioning.onReload()
-    else readings.reloadFunding()
-  }
-  let cardsBody: React.JSX.Element
-  if (loading) {
-    cardsBody = <div className="zd-slot-state zd-slot-state--cards"><LoadingState fill label={resolve('dogDetail.loading')} /></div>
-  } else if (unavailable) {
-    cardsBody = <div className="zd-slot-state zd-slot-state--cards"><DogDetailSlot kind="error" onRetry={retry} /></div>
-  } else if (empty) {
-    cardsBody = <div className="zd-slot-state zd-slot-state--cards"><DogDetailSlot kind="empty" /></div>
-  } else {
-    cardsBody = (
-      <>
-        {(['btc', 'eth'] as const).map((side) => {
-          const sideLabel = resolve(side === 'eth' ? 'cockpit.assetEth' : 'cockpit.assetBtc')
-          const series = positioningSeriesOf(readings.positioning, side)
-          const last = series?.at(-1)
-          const previous = series?.at(-2)
-          const arrow = last === undefined ? '' : previous !== undefined && last.notionalUsd < previous.notionalUsd ? downArrow : upArrow
-          const funding = latestFundingOf(readings.funding, side)
-          const fundingSeries = fundingSeriesOf(readings.funding, side)
-          const fundingPrevious = fundingSeries?.at(-2)
-          const rate = formatFundingRate(funding?.ratePercent)
-          const rateArrow = funding === undefined ? '' : fundingPrevious !== undefined && funding.ratePercent < fundingPrevious.ratePercent ? downArrow : upArrow
-          const direction = funding === undefined ? '' : resolve(`positioning.paymentDirections.${funding.paymentDirection}`)
-          const change = positioningChangeOf(readings.positioning, side)
-          const changeText = (value: number | undefined): string => value === undefined ? '—' : formatSignedPercent(value)
-          const changeClass = (value: number | undefined): string | undefined => value === undefined || value === 0 ? undefined : value > 0 ? 'bull' : 'bear'
-          const state = positioningStateFor(readings.positioning, fundingSeries, change)
-          const stateWord = state === undefined ? undefined : resolve(positioningStateLabelKeys[state])
-          return (
-            <div className={`oi-card ${side}`} key={side}>
-              <div className="oi-sym">{sideLabel}</div>
-              <div className="oi-fr">
-                <b className={funding === undefined ? undefined : funding.ratePercent > 0 ? 'bull' : funding.ratePercent < 0 ? 'bear' : undefined}>
-                  {rate ?? notConnected}
-                </b>
-                <span className="arr">{rateArrow}</span>
-                <em>{direction}</em>
-                {stateWord === undefined ? null : <span className="tag">{resolve('dogDetail.stateTag', { state: stateWord })}</span>}
-              </div>
-              <div className="oi-row">
-                <span>{resolve('positioning.notional')}</span>
-                <b>{last === undefined ? notConnected : formatDashboardNotional(last.notionalUsd)}</b>
-                <span className="arr">{arrow}</span>
-              </div>
-              <div className="oi-row sub">
-                <span />
-                <span>{resolve('positioning.change1h')} <b className={changeClass(change?.h1Pct)}>{changeText(change?.h1Pct)}</b></span>
-                <span>{resolve('positioning.change24h')} <b className={changeClass(change?.h24Pct)}>{changeText(change?.h24Pct)}</b></span>
-              </div>
-            </div>
-          )
-        })}
-        <div className="oi-judge">
-          <span>{resolve('dogDetail.judgeLabel')}</span>
-          <b>{dogDetailSignalWord(readings.positioning, resolve)}</b>
-        </div>
-      </>
-    )
-  }
+  const positioningState = readings.positioning.state
+  const judgeNode: React.JSX.Element = positioningState === 'loading'
+    ? loadingNode
+    : positioningState === 'unavailable'
+      ? <>{notConnected}</>
+      : positioningState === 'empty'
+        ? <>{missingValue}</>
+        : <>{dogDetailSignalWord(readings.positioning, resolve)}</>
   return (
     <div className="panel" id="m-oi">
       <DogDetailPanelHead
@@ -103,7 +50,73 @@ export function DogDetailOiPanel(): React.JSX.Element {
           </span>
         )} />
       <div className="oi-wrap">
-        <div className="oi-cards">{cardsBody}</div>
+        <div className="oi-cards">
+          {(['btc', 'eth'] as const).map((side) => {
+            const sideLabel = resolve(side === 'eth' ? 'cockpit.assetEth' : 'cockpit.assetBtc')
+            const funding = latestFundingOf(readings.funding, side)
+            const fundingSeries = fundingSeriesOf(readings.funding, side)
+            const change = positioningChangeOf(readings.positioning, side)
+            const positioningReady = positioningState === 'available'
+            const fundingReady = fundingState === 'available' || fundingState === 'partial'
+            const series = positioningReady ? positioningSeriesOf(readings.positioning, side) : undefined
+            const last = series?.at(-1)
+            const previous = series?.at(-2)
+            const arrow = last === undefined ? '' : previous !== undefined && last.notionalUsd < previous.notionalUsd ? downArrow : upArrow
+            const rateArrow = funding === undefined || !fundingReady ? '' : (fundingSeries?.at(-2) !== undefined && funding.ratePercent < fundingSeries.at(-2)!.ratePercent) ? downArrow : upArrow
+            const state = positioningReady && fundingReady ? positioningStateFor(readings.positioning, fundingSeries, change) : undefined
+            const stateWord = state === undefined ? undefined : resolve(positioningStateLabelKeys[state])
+            const changeText = (value: number | undefined): string => positioningReady ? (value === undefined ? '—' : formatSignedPercent(value)) : '—'
+            const changeClass = (value: number | undefined): string | undefined =>
+              !positioningReady || value === undefined || value === 0 ? undefined : value > 0 ? 'bull' : 'bear'
+            let fundingValue: React.JSX.Element
+            let fundingNote = ''
+            let fundingClass: string | undefined
+            if (fundingState === 'loading') {
+              fundingValue = loadingNode
+            } else if (fundingState === 'unavailable') {
+              fundingValue = <>{notConnected}</>
+            } else if (fundingState === 'empty') {
+              fundingValue = <>{missingValue}</>
+              fundingNote = noRecord
+            } else if (funding === undefined) {
+              fundingValue = <>{notConnected}</>
+            } else {
+              fundingValue = <>{formatFundingRate(funding.ratePercent) ?? notConnected}</>
+              fundingNote = resolve(`positioning.paymentDirections.${funding.paymentDirection}`)
+              fundingClass = funding.ratePercent > 0 ? 'bull' : funding.ratePercent < 0 ? 'bear' : undefined
+            }
+            let notionalValue: React.JSX.Element
+            if (positioningState === 'loading') notionalValue = loadingNode
+            else if (positioningState === 'unavailable') notionalValue = <>{notConnected}</>
+            else if (positioningState === 'empty') notionalValue = <>{missingValue}</>
+            else notionalValue = <>{last === undefined ? notConnected : formatDashboardNotional(last.notionalUsd)}</>
+            return (
+              <div className={`oi-card ${side}`} key={side}>
+                <div className="oi-sym">{sideLabel}</div>
+                <div className="oi-fr">
+                  <b className={fundingClass}>{fundingValue}</b>
+                  {rateArrow === '' ? null : <span className="arr">{rateArrow}</span>}
+                  <em>{fundingNote}</em>
+                  {stateWord === undefined ? null : <span className="tag">{resolve('dogDetail.stateTag', { state: stateWord })}</span>}
+                </div>
+                <div className="oi-row">
+                  <span>{resolve('positioning.notional')}</span>
+                  <b>{notionalValue}</b>
+                  {arrow === '' ? null : <span className="arr">{arrow}</span>}
+                </div>
+                <div className="oi-row sub">
+                  <span />
+                  <span>{resolve('positioning.change1h')} <b className={changeClass(change?.h1Pct)}>{changeText(change?.h1Pct)}</b></span>
+                  <span>{resolve('positioning.change24h')} <b className={changeClass(change?.h24Pct)}>{changeText(change?.h24Pct)}</b></span>
+                </div>
+              </div>
+            )
+          })}
+          <div className="oi-judge">
+            <span>{resolve('dogDetail.judgeLabel')}</span>
+            <b>{judgeNode}</b>
+          </div>
+        </div>
         <div className="oi-charts">
           <div className="mini-t">{resolve('positioning.notional')}</div>
           <DogDetailOiChart positioning={readings.positioning} />

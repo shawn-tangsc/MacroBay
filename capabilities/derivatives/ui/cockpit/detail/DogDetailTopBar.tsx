@@ -22,7 +22,11 @@ export function DogDetailTopBar({ drawer = false }: Readonly<{ drawer?: boolean 
   const asOf = positioning.state === 'available' ? (positioning.newestReadingAt ?? positioning.pointAt) : undefined
   const verdict = cockpitVerdictCounts(readings.extras.liquidationOrders, Date.now())
   const running = readings.runtime?.running === true
-  const timeText = asOf === undefined ? resolve('cockpit.notConnected') : formatTime(asOf)
+  const timeText = positioning.state === 'available'
+    ? (asOf === undefined ? resolve('cockpit.notConnected') : formatTime(asOf))
+    : positioning.state === 'empty'
+      ? resolve('cockpitDrawer.extrasEmpty')
+      : resolve('cockpit.notConnected')
   const segmentText = resolve('dogDetail.factsSegments', { count: String(DOG_DETAIL_SECTION_COUNT) })
   return (
     <header className={drawer ? 'top top--drawer' : 'top'}>
@@ -45,9 +49,12 @@ export function DogDetailTopBar({ drawer = false }: Readonly<{ drawer?: boolean 
         </span>
         <i />
         <span>
-          {verdict.state === 'unreadable' ? resolve('cockpit.notConnected') : null}
-          {verdict.state === 'zero' ? resolve('cockpitDrawer.verdictZero') : null}
-          {verdict.state === 'hit' ? (
+          {readings.extrasLoading ? (
+            <LoadingState layout="inline" size="sm" label={resolve('dogDetail.loading')} />
+          ) : null}
+          {!readings.extrasLoading && verdict.state === 'unreadable' ? resolve('cockpit.notConnected') : null}
+          {!readings.extrasLoading && verdict.state === 'zero' ? resolve('cockpitDrawer.verdictZero') : null}
+          {!readings.extrasLoading && verdict.state === 'hit' ? (
             <>
               {resolve('dogDetail.verdict24hPrefix')}
               <b>{resolve('dogDetail.verdict24hCount', { count: String(verdict.count) })}</b>
