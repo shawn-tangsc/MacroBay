@@ -7,7 +7,7 @@ vi.mock('electron', () => ({ app: { getPath: () => resolve(process.cwd(), '.tmp-
 
 import { DAILY_BRIEFING_IPC_METHODS } from '@capabilities/briefing'
 import { MACRO_INDICATOR_IPC_METHODS } from '@capabilities/event-watch'
-import { POST_BOARD_IPC_METHODS, POST_RUN_SOURCE_IPC_METHODS } from '@capabilities/we-media'
+import { CANDIDATE_IPC_METHODS, POST_BOARD_IPC_METHODS, POST_RUN_SOURCE_IPC_METHODS } from '@capabilities/we-media'
 import { cryptoProductManifest } from './product.manifest'
 import { capabilityTools } from '@capabilities/generated/capabilityTools'
 import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
@@ -274,5 +274,17 @@ describe('market-intelligence post board list IPC route', () => {
   it('declares the post board list read method in serviceRoutes', () => {
     const declared = cryptoProductManifest.serviceRoutes.map((entry) => entry.method)
     expect(declared).toContain(POST_BOARD_IPC_METHODS.postBoardList)
+  })
+})
+
+/**
+ * 候选池只读两件必须出现在产品的 serviceRoutes 清单里：
+ * 漏登记时 seal 会拒绝启动，候选池真机读不到真实候选。
+ */
+describe('market-intelligence candidate pool IPC routes', () => {
+  it('declares the candidate board and detail read methods in serviceRoutes', () => {
+    const declared = cryptoProductManifest.serviceRoutes.map((entry) => entry.method)
+    expect(declared).toContain(CANDIDATE_IPC_METHODS.candidateBoard)
+    expect(declared).toContain(CANDIDATE_IPC_METHODS.candidateDetail)
   })
 })

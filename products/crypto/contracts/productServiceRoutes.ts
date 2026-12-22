@@ -1,6 +1,6 @@
 import type { ProductManifest } from '../../../platform/product-manifest'
 import { ANALYSIS_RUN_IPC_METHODS } from '../../../platform/ai/analysis-run/contracts/analysisRunIpcMethods'
-import { POST_BOARD_IPC_METHODS, POST_RUN_SOURCE_IPC_METHODS } from '@capabilities/we-media'
+import { CANDIDATE_IPC_METHODS, POST_BOARD_IPC_METHODS, POST_RUN_SOURCE_IPC_METHODS } from '@capabilities/we-media'
 import { CALENDAR_BROADCAST_RETRY_IPC_METHODS, CALENDAR_REMINDER_IPC_METHODS, OX_DIVISION_IPC_METHODS, OX_CALENDAR_TASK_IPC_METHODS } from '@capabilities/event-watch/browser'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
@@ -40,6 +40,8 @@ export const marketIntelligenceServiceRoutes: NonNullable<ProductManifest['servi
     ...Object.values(POST_RUN_SOURCE_IPC_METHODS).map(method => ({ method })),
     // 发帖两列只读一件（postBoardList，归发帖能力）：写口不进 IPC。
     ...Object.values(POST_BOARD_IPC_METHODS).map(method => ({ method })),
+    // 候选池只读两件（candidateBoard / candidateDetail，归发帖能力）：写口不进 IPC。
+    ...Object.values(CANDIDATE_IPC_METHODS).map(method => ({ method })),
     // 丑牛事业部成员名单只读一件：写口（建/改状态/归档）只在主进程，不进 IPC。
     ...Object.values(OX_DIVISION_IPC_METHODS).map(method => ({ method })),
     { method: 'intelligence.crossAsset.acquire' },
