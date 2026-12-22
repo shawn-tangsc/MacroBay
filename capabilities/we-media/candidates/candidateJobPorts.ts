@@ -1,4 +1,5 @@
 import type { CandidateDetail } from '../contracts/candidate'
+import type { CandidatePickIssue } from '../store/candidatePick'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly<Record<string, unknown>>) => void
 
@@ -9,11 +10,17 @@ type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly
 export type CandidateJobPort = Readonly<{
   /** 队列入队 `we-media.candidate-gate`（manual）：写入后、判定后、失败清扫后各叫一次。 */
   enqueueGate: () => Promise<void>
+  /** 队列入队 `we-media.candidate-pick`（manual）：初读 accept 后叫一次挑选。 */
+  enqueuePick: () => Promise<void>
   hasInFlightGate: () => boolean
   claimNextGate: (sessionId: string) => Readonly<{ candidate: CandidateDetail; attempts: number }> | null
   failGate: (input: Readonly<{ candidateId: string; reason: string; sessionId?: string }>) => boolean
   sweepGateTimeouts: (timeoutMs: number) => number
   expireCandidates: () => number
+  /** 复用/生成一次性 pickPass（30 分钟）。 */
+  issuePickPass: (trigger: string) => CandidatePickIssue
+  /** 池里可挑条数（写进叫醒消息）。 */
+  pickableCounts: () => Readonly<{ material: number; view: number }>
   log?: LogFn
 }>
 
@@ -33,6 +40,17 @@ export function requestCandidateGate(): void {
   if (port === undefined) return
   void port.enqueueGate().catch((error: unknown) => {
     port.log?.('warn', 'candidate-gate-enqueue-failed', {
+      message: error instanceof Error ? error.message : String(error)
+    })
+  })
+}
+
+/** 入队挑选作业（初读 accept 后）；没接线/入队失败如实记日志，不改候选状态。 */
+export function requestCandidatePick(): void {
+  const port = currentPort
+  if (port === undefined) return
+  void port.enqueuePick().catch((error: unknown) => {
+    port.log?.('warn', 'candidate-pick-enqueue-failed', {
       message: error instanceof Error ? error.message : String(error)
     })
   })

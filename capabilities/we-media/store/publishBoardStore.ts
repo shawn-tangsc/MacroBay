@@ -132,7 +132,7 @@ export function createPublishBoardSchema(database: DatabaseSync): void {
 type PublishBoardStoreBase = Readonly<{
   createPost: (input: CreatePostInput) => void
   /** 开单即落行＋v1 空版本（2026-12-13：进行中的单在库里什么都没有，抽屉只能「数据未上报」）。 */
-  openPost: (input: Readonly<{ id: string; at?: number; originRef?: string }>) => 'opened' | 'existing'
+  openPost: (input: Readonly<{ id: string; at?: number; originRef?: string; originKind?: 'news' | 'hot-topic' | 'reader' | 'candidate' }>) => 'opened' | 'existing'
   /** 推进数据层状态；行不存在返回 `absent`，不凭空造。 */
   setPostState: (postId: string, state: PublishPostState, nowMs?: number) => 'updated' | 'absent'
   /** 发布那一刻补全开单时那行空版本（不插第二行，也不冲掉已写的 timeline）。 */
@@ -202,7 +202,11 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
       )
     },
 
-    openPost: (input) => openPostRow(database, { id: input.id, at: at(input.at), ...(input.originRef === undefined ? {} : { originRef: input.originRef }) }),
+    openPost: (input) => openPostRow(database, {
+      id: input.id, at: at(input.at),
+      ...(input.originRef === undefined ? {} : { originRef: input.originRef }),
+      ...(input.originKind === undefined ? {} : { originKind: input.originKind })
+    }),
     setPostState: (postId, state, nowMs) => setPostStateRow(database, postId, state, at(nowMs)),
     fillOpenedVersion: (input) => fillOpenedVersionRow(database, input),
 

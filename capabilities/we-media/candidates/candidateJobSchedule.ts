@@ -3,7 +3,8 @@ import type { JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
 import {
   CANDIDATE_EXPIRY_INTERVAL_MS,
   WE_MEDIA_CANDIDATE_EXPIRY_JOB,
-  WE_MEDIA_CANDIDATE_GATE_JOB
+  WE_MEDIA_CANDIDATE_GATE_JOB,
+  WE_MEDIA_CANDIDATE_PICK_JOB
 } from '../contracts/candidateJobIds'
 
 /**
@@ -40,8 +41,24 @@ export function candidateExpiryJobDefinition(): ScheduledJobDefinition<Record<st
   }
 }
 
+/** 挑选叫醒（manual）：初读 accept 后入队；复用/生成 30 分钟一次性 pass 并叫醒巳蛇。 */
+export function candidatePickJobDefinition(): ScheduledJobDefinition<Record<string, never>> {
+  return {
+    id: WE_MEDIA_CANDIDATE_PICK_JOB,
+    owner: 'capability',
+    capabilityId: 'we-media',
+    handlerId: WE_MEDIA_CANDIDATE_PICK_JOB,
+    title: { 'zh-CN': '候选挑选', 'en-US': 'Candidate pick' },
+    audience: 'internal',
+    trigger: { kind: 'manual' },
+    payload: {},
+    timeoutMs: 60_000
+  }
+}
+
 /** 装配：把两条定义挂进平台调度表（manual 定义也必须在表里，enqueueManual 才找得到它）。 */
 export function applyCandidateJobSchedules(jobRuntime: JobRuntime): void {
   jobRuntime.setSchedule(candidateGateJobDefinition())
   jobRuntime.setSchedule(candidateExpiryJobDefinition())
+  jobRuntime.setSchedule(candidatePickJobDefinition())
 }

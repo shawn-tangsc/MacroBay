@@ -133,6 +133,13 @@ export function createCandidateSchema(database: DatabaseSync): void {
       );
       create index if not exists we_media_candidate_decision_candidate
         on we_media_candidate_decision(candidate_id, decided_at, id);
+      create table if not exists we_media_candidate_pick_pass (
+        pass        text primary key,
+        created_at  integer not null,
+        expires_at  integer not null,
+        used_at     integer,
+        "trigger"   text not null
+      );
     `)
     database.exec('commit')
   } catch (error) {

@@ -89,7 +89,7 @@ export type AppendVersionInput = Readonly<{
 export type CreatePostInput = Readonly<{
   id: string
   state?: PublishPostState
-  originKind: 'news' | 'hot-topic' | 'reader'
+  originKind: 'news' | 'hot-topic' | 'reader' | 'candidate'
   originRef?: string
   /** 入口快照：圈子与标的（触发源带了就用，没带巳蛇判一次后落这里，之后只读不重判）。 */
   circle?: string

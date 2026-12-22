@@ -1,0 +1,226 @@
+import { DatabaseSync } from 'node:sqlite'
+
+import { afterEach, describe, expect, it } from 'vitest'
+
+import type { PostGenerationRequest, PostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
+import { setPostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
+import { createPostCandidateTools, setPostCandidateToolPorts } from '@platform/desktop/main/mcp/tools/postCandidateTools'
+import { createPublishBoardStore } from '../store/publishBoardStore'
+import { setCandidateToolPort, createCandidateToolPort } from './candidateToolPorts'
+import { handleListPostCandidates, handlePickPostCandidates } from './pickHandlers'
+import { wireCandidateToolPorts } from './wireCandidateTools'
+
+const NOW = 80_000_000_000
+const HOUR = 3_600_000
+const WORK_KEY = 'postgen:巳蛇 · 生成帖子 · 候选测试@2026-12-23T00:00:00.000Z'
+
+function seeded() {
+  const database = new DatabaseSync(':memory:')
+  const state = { now: NOW }
+  const store = createPublishBoardStore(database, () => state.now)
+  setCandidateToolPort(createCandidateToolPort(store))
+  return { database, store, state }
+}
+
+function pooled(
+  database: DatabaseSync,
+  store: ReturnType<typeof createPublishBoardStore>,
+  state: { now: number },
+  key: string,
+  extra: Record<string, unknown> = {},
+  validity: Readonly<{ validUntil?: number }> = {}
+): string {
+  state.now += 1_000
+  const submitted = store.submitCandidate({
+    pool: 'material', contentKind: 'text', text: `候选 ${key}`,
+    providerKind: 'agent', providerId: 'intelligence', providerLabel: '申猴',
+    sourceKind: 'news', sourceRef: `news-${key}`, sourceLabel: key, idempotencyKey: key,
+    ...extra
+  })
+  if (!submitted.ok) throw new Error(submitted.detail)
+  const id = submitted.candidate.id
+  const claimed = store.claimNextPendingGate(`sess-${key}`)
+  expect(claimed?.candidate.id).toBe(id)
+  expect(store.decideCandidate({
+    candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', canWrite: 'writable',
+    validityKind: validity.validUntil === undefined ? 'none' : 'until_next_release',
+    ...(validity.validUntil === undefined ? {} : { validUntil: validity.validUntil }),
+    reason: '可写'
+  })).toEqual({ ok: true, status: 'pooled' })
+  return id
+}
+
+const flush = async (): Promise<void> => {
+  for (let index = 0; index < 5; index += 1) await Promise.resolve()
+}
+
+afterEach(() => {
+  setPostGenerationRunner(undefined)
+  setPostCandidateToolPorts(null)
+  setCandidateToolPort(undefined)
+})
+
+describe('S4 挑选 handler：list / pick → 起单全链路', () => {
+  it('pick 成功：校验并消耗 pass、逐条 pooled→picked、调 runner 全 11 棒（不 await 整轮）、onStart 开 candidate 在编行并关联、seed 与 userRequest 进请求', async () => {
+    const { database, store, state } = seeded()
+    const primary = pooled(database, store, state, 'primary', { title: '主素材标题', userRequest: '用户原话：别写太猛', url: 'https://example.com/a' })
+    const supplementary = pooled(database, store, state, 'supp')
+    const view = pooled(database, store, state, 'view', { pool: 'view', userRequest: '用户原话：站在读者角度' })
+    const pass = store.issuePickPass('gate-accept')
+
+    const listed = await handleListPostCandidates({ pickPass: pass.pass })
+    expect(listed).toMatchObject({ ok: true, counts: { material: 2, view: 1 } })
+
+    const requests: PostGenerationRequest[] = []
+    const runner: PostGenerationRunner = (request) => {
+      requests.push(request!)
+      request?.onStart?.(WORK_KEY)
+      return new Promise(() => {}) // 受理即返回，不等整轮
+    }
+    setPostGenerationRunner(runner)
+    const picked = await handlePickPostCandidates({
+      pickPass: pass.pass, primaryMaterialId: primary, supplementaryMaterialIds: [supplementary],
+      primaryViewId: view, readerMessage: '读者原话：写短一点'
+    })
+    expect(picked).toEqual({ ok: true, workKey: WORK_KEY, pickedCandidateIds: [primary, supplementary, view] })
+    expect(requests).toHaveLength(1)
+    const request = requests[0]!
+    expect(request).toMatchObject({
+      title: '主素材标题', body: '候选 primary', url: 'https://example.com/a',
+      source: 'news', itemId: 'news-primary', readerMessage: '读者原话：写短一点'
+    })
+    expect(request.seedCandidates).toEqual([
+      {
+        candidateId: primary, pool: 'material', role: 'primary', title: '主素材标题',
+        text: '候选 primary', url: 'https://example.com/a', userRequest: '用户原话：别写太猛'
+      },
+      { candidateId: supplementary, pool: 'material', role: 'supplementary', text: '候选 supp' },
+      { candidateId: view, pool: 'view', role: 'view', text: '候选 view', userRequest: '用户原话：站在读者角度' }
+    ])
+    for (const id of [primary, supplementary, view]) {
+      expect(store.candidateDetail(id)).toMatchObject({ status: 'picked', pickedPostId: WORK_KEY })
+      const row = database.prepare('select status, picked_by, picked_post_id from we_media_candidate where id = ?').get(id) as Record<string, unknown>
+      expect(row).toMatchObject({ status: 'picked', picked_by: 'zodiac-snake', picked_post_id: WORK_KEY })
+    }
+    const post = database.prepare('select origin_kind, origin_ref, state from publish_post where id = ?').get(WORK_KEY) as Record<string, unknown>
+    expect(post).toMatchObject({ origin_kind: 'candidate', origin_ref: primary, state: 'writing' })
+    expect((await handleListPostCandidates({ pickPass: pass.pass }))).toEqual({ ok: false, reason: 'pass-used' })
+    expect(store.candidateBoard().pools.material.items.some((row) => row.id === primary)).toBe(false)
+  })
+
+  it('runner 未接线/同步抛错/未触发 onStart：返回 start-failed，候选补偿回 pooled，pass 复位可用', async () => {
+    const { database, store, state } = seeded()
+    const cases: Array<{ key: string; runner: PostGenerationRunner | undefined }> = [
+      { key: 'no-runner', runner: undefined },
+      { key: 'throws', runner: (() => { throw new Error('boom') }) as PostGenerationRunner },
+      { key: 'early-fail', runner: async () => ({ ok: false, detail: 'rooms-down', seconds: 0 }) },
+      { key: 'no-start', runner: async () => ({ ok: true, detail: 'finished', seconds: 0 }) }
+    ]
+    for (const entry of cases) {
+      const id = pooled(database, store, state, entry.key)
+      const pass = store.issuePickPass('gate-accept')
+      setPostGenerationRunner(entry.runner)
+      const result = await handlePickPostCandidates({ pickPass: pass.pass, primaryMaterialId: id }) as Record<string, unknown>
+      expect(result).toMatchObject({ ok: false, reason: 'start-failed' })
+      await flush()
+      expect(store.candidateDetail(id)).toMatchObject({ status: 'pooled' })
+      expect(store.candidateDetail(id)?.pickedPostId).toBeUndefined()
+      expect(store.candidateDetail(id)?.recentDecision).toMatchObject({ kind: 'unassign', decidedBy: 'start-failed' })
+      // pass 复位：同一 pass 立即又能列可挑候选。
+      expect(store.pickableCandidates(pass.pass)).toMatchObject({ ok: true })
+    }
+  })
+
+  it('成帖前结束：runner 结束未发布 → 回 pooled；发布 hook 已把候选标 used → release 不动；已过期 → expired', async () => {
+    const { database, store, state } = seeded()
+    const released = pooled(database, store, state, 'released')
+    const pass = store.issuePickPass('gate-accept')
+    let finish: ((value: Readonly<{ ok: boolean; detail: string; seconds: number }>) => void) | undefined
+    const runner: PostGenerationRunner = (request) => {
+      request?.onStart?.('postgen:released@2026-12-23T00:00:00.000Z')
+      return new Promise((resolve) => { finish = resolve })
+    }
+    setPostGenerationRunner(runner)
+    await handlePickPostCandidates({ pickPass: pass.pass, primaryMaterialId: released })
+    expect(store.candidateDetail(released)?.status).toBe('picked')
+    finish?.({ ok: true, detail: 'succeeded', seconds: 1 })
+    await flush()
+    expect(store.candidateDetail(released)).toMatchObject({ status: 'pooled' })
+    expect(store.candidateDetail(released)?.recentDecision).toMatchObject({ kind: 'unassign', decidedBy: 'run-ended' })
+
+    const used = pooled(database, store, state, 'used')
+    const pass2 = store.issuePickPass('gate-accept')
+    const runnerUsed: PostGenerationRunner = (request) => {
+      const workKey = 'postgen:used@2026-12-23T00:00:00.000Z'
+      request?.onStart?.(workKey)
+      store.markCandidatesUsedByPost(workKey)
+      return Promise.resolve({ ok: true, detail: 'succeeded', seconds: 1 })
+    }
+    setPostGenerationRunner(runnerUsed)
+    await handlePickPostCandidates({ pickPass: pass2.pass, primaryMaterialId: used })
+    await flush()
+    expect(store.candidateDetail(used)).toMatchObject({ status: 'used' })
+
+    const expiring = pooled(database, store, state, 'expiring', {}, { validUntil: NOW + 2 * HOUR })
+    const pass3 = store.issuePickPass('gate-accept')
+    const runnerExpiring: PostGenerationRunner = (request) => {
+      request?.onStart?.('postgen:expiring@2026-12-23T00:00:00.000Z')
+      return Promise.resolve({ ok: false, detail: 'failed', seconds: 1 })
+    }
+    setPostGenerationRunner(runnerExpiring)
+    await handlePickPostCandidates({ pickPass: pass3.pass, primaryMaterialId: expiring })
+    await flush()
+    expect(store.candidateDetail(expiring)?.status).toBe('pooled')
+    // 再挑一次并让结束发生在过期之后 → expired。
+    const pass4 = store.issuePickPass('gate-accept')
+    let resolveLate: ((value: Readonly<{ ok: boolean; detail: string; seconds: number }>) => void) | undefined
+    setPostGenerationRunner((request) => {
+      request?.onStart?.('postgen:late@2026-12-23T00:00:00.000Z')
+      return new Promise((resolve) => { resolveLate = resolve })
+    })
+    await handlePickPostCandidates({ pickPass: pass4.pass, primaryMaterialId: expiring })
+    state.now += 3 * HOUR
+    resolveLate?.({ ok: false, detail: 'failed', seconds: 1 })
+    await flush()
+    expect(store.candidateDetail(expiring)).toMatchObject({ status: 'expired' })
+    expect(store.candidateDetail(expiring)?.recentDecision).toMatchObject({ kind: 'expire', decidedBy: 'run-ended-expired' })
+  })
+
+  it('形状校验：缺 pickPass/primaryMaterialId、补充素材重复或含主素材、view 当主素材都拒绝且不落状态', async () => {
+    const { database, store, state } = seeded()
+    const primary = pooled(database, store, state, 'primary')
+    const view = pooled(database, store, state, 'view', { pool: 'view' })
+    const pass = store.issuePickPass('gate-accept')
+    await expect(handleListPostCandidates({})).resolves.toMatchObject({ ok: false, reason: 'invalid-shape' })
+    await expect(handlePickPostCandidates({ pickPass: pass.pass })).resolves.toMatchObject({ ok: false, reason: 'invalid-shape' })
+    await expect(handlePickPostCandidates({
+      pickPass: pass.pass, primaryMaterialId: primary, supplementaryMaterialIds: [primary]
+    })).resolves.toMatchObject({ ok: false, reason: 'invalid-shape' })
+    await expect(handlePickPostCandidates({
+      pickPass: pass.pass, primaryMaterialId: primary, supplementaryMaterialIds: ['a', 'a']
+    })).resolves.toMatchObject({ ok: false, reason: 'invalid-shape' })
+    await expect(handlePickPostCandidates({ pickPass: pass.pass, primaryMaterialId: view })).resolves.toMatchObject({ ok: false, reason: 'candidate-not-eligible' })
+    expect(store.candidateDetail(primary)?.status).toBe('pooled')
+    expect(store.pickableCandidates(pass.pass)).toMatchObject({ ok: true })
+  })
+
+  it('平台工具外壳已接线：list_post_candidates / pick_post_candidates 经端口真实可调（非未接线）', async () => {
+    const { database, store, state } = seeded()
+    const id = pooled(database, store, state, 'tool-list')
+    const pass = store.issuePickPass('gate-accept')
+    setPostGenerationRunner((request) => {
+      request?.onStart?.(WORK_KEY)
+      return new Promise(() => {})
+    })
+    wireCandidateToolPorts()
+    const tools = createPostCandidateTools({})
+    const listTool = tools.find((tool) => tool.name === 'list_post_candidates')!
+    const pickTool = tools.find((tool) => tool.name === 'pick_post_candidates')!
+    const listed = await listTool.call({ pickPass: pass.pass })
+    expect(listed.isError).not.toBe(true)
+    expect(listed.structuredContent).toMatchObject({ ok: true, counts: { material: 1, view: 0 } })
+    const picked = await pickTool.call({ pickPass: pass.pass, primaryMaterialId: id })
+    expect(picked.isError).not.toBe(true)
+    expect(picked.structuredContent).toMatchObject({ ok: true, workKey: WORK_KEY, pickedCandidateIds: [id] })
+  })
+})

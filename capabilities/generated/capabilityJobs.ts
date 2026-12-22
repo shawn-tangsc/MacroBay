@@ -192,5 +192,20 @@ export const capabilityJobs = [
     "capabilityId": "we-media"
 ,
     loadHandler: () => import("@capabilities/we-media/candidates/candidateExpiryJob").then((module) => module.handleCandidateExpiryJob)
+  },
+  {
+    "id": "we-media.candidate-pick",
+    "title": {
+      "zh-CN": "候选挑选",
+      "en-US": "Candidate pick"
+    },
+    "audience": "internal",
+    "trigger": {
+      "kind": "manual"
+    },
+    "timeoutMs": 60000,
+    "capabilityId": "we-media"
+,
+    loadHandler: () => import("@capabilities/we-media/candidates/candidatePickJob").then((module) => module.handleCandidatePickJob)
   }
 ] as const satisfies readonly CapabilityJobRegistryEntry[]

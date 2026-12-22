@@ -1,4 +1,4 @@
-import type { CandidateContentKind, CandidatePool, CandidateSourceKind } from '../contracts/candidate'
+import type { CandidateContentKind, CandidatePool, CandidateProviderKind, CandidateSourceKind } from '../contracts/candidate'
 import type { CandidateDecisionOutcome, CandidateSubmitResult } from '../contracts/candidateWrite'
 import { currentCandidateMediaPort } from './candidateMedia'
 import { currentCandidateToolPort } from './candidateToolPorts'
@@ -59,6 +59,7 @@ export async function handleSubmitPostCandidate(
   // 提交方是调用方声明值（MCP 拿不到调用者身份）：优先 submittedBy/submittedByLabel，兼容旧 providerId。
   const providerId = textOf(input.submittedBy) ?? textOf(input.providerId) ?? textOf(context.agentId) ?? 'agent'
   const providerLabel = textOf(input.submittedByLabel) ?? textOf(input.providerLabel) ?? providerId
+  const providerKind: CandidateProviderKind = input.providerKind === 'user' ? 'user' : 'agent'
   const port = currentCandidateToolPort()
   if (port === undefined) return Object.freeze({ ok: false, reason: 'candidates-not-wired' })
   let resolvedImageRef = imageRef
@@ -102,7 +103,7 @@ export async function handleSubmitPostCandidate(
     ...(optionalString(input.sourceLabel) === undefined ? {} : { sourceLabel: optionalString(input.sourceLabel)! }),
     ...(timeValue(input.sourcePublishedAt) === undefined ? {} : { sourcePublishedAt: timeValue(input.sourcePublishedAt)! }),
     ...(optionalString(input.userRequest) === undefined ? {} : { userRequest: optionalString(input.userRequest)! }),
-    providerKind: 'agent',
+    providerKind,
     providerId,
     providerLabel,
     ...(timeValue(input.eventAt) === undefined ? {} : { eventAt: timeValue(input.eventAt)! }),

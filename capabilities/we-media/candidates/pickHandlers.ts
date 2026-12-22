@@ -1,0 +1,148 @@
+import {
+  postGenerationRunner,
+  type PostGenerationRequest,
+  type PostGenerationSeedCandidate
+} from '@platform/ai/agent/capabilities/postGeneration'
+
+import { currentCandidateToolPort } from './candidateToolPorts'
+
+function recordOf(raw: unknown): Record<string, unknown> {
+  return raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {}
+}
+
+function textOf(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined
+}
+
+function failure(reason: string, detail: string): Readonly<{ ok: false; reason: string; detail: string }> {
+  return Object.freeze({ ok: false, reason, detail })
+}
+
+/** `list_post_candidates({ pickPass })`：凭一次性 pass 列出两池可挑候选。 */
+export async function handleListPostCandidates(raw: unknown): Promise<unknown> {
+  const input = recordOf(raw)
+  const pickPass = textOf(input.pickPass)
+  if (pickPass === undefined) return failure('invalid-shape', 'pickPass')
+  const port = currentCandidateToolPort()
+  if (port === undefined) return Object.freeze({ ok: false, reason: 'candidates-not-wired' })
+  return port.pickableCandidates(pickPass)
+}
+
+/**
+ * `pick_post_candidates({ pickPass, primaryMaterialId, supplementaryMaterialIds?, primaryViewId?, readerMessage? })`：
+ * 形状 → 校验 + 消耗 pass + pooled→picked（同一事务）→ 调现有 runner 走全 11 棒（不 await 整轮）；
+ * onStart 拿到单号后开 candidate 来源在编行并关联 picked_post_id；
+ * runner 未接线/同步抛错/未触发 onStart → 补偿回 pooled 且 pass 复位，返回 start-failed。
+ * 候选原文与各自 userRequest 原话进 seedCandidates（开场词与记录）。
+ */
+export async function handlePickPostCandidates(raw: unknown): Promise<unknown> {
+  const input = recordOf(raw)
+  const pickPass = textOf(input.pickPass)
+  const primaryMaterialId = textOf(input.primaryMaterialId)
+  if (pickPass === undefined) return failure('invalid-shape', 'pickPass')
+  if (primaryMaterialId === undefined) return failure('invalid-shape', 'primaryMaterialId')
+  let supplementaryMaterialIds: string[] = []
+  if (input.supplementaryMaterialIds !== undefined) {
+    if (!Array.isArray(input.supplementaryMaterialIds)) return failure('invalid-shape', 'supplementaryMaterialIds')
+    const seen = new Set<string>()
+    for (const entry of input.supplementaryMaterialIds) {
+      const id = textOf(entry)
+      if (id === undefined || seen.has(id) || id === primaryMaterialId) return failure('invalid-shape', 'supplementaryMaterialIds')
+      seen.add(id)
+      supplementaryMaterialIds.push(id)
+    }
+  }
+  const primaryViewId = textOf(input.primaryViewId)
+  const readerMessage = typeof input.readerMessage === 'string' && input.readerMessage !== '' ? input.readerMessage : undefined
+  const port = currentCandidateToolPort()
+  if (port === undefined) return Object.freeze({ ok: false, reason: 'candidates-not-wired' })
+
+  const moved = port.pickCandidates({
+    pickPass,
+    primaryMaterialId,
+    ...(supplementaryMaterialIds.length === 0 ? {} : { supplementaryMaterialIds }),
+    ...(primaryViewId === undefined ? {} : { primaryViewId })
+  })
+  if (!moved.ok) return moved
+  const candidateIds = moved.candidates.map((candidate) => candidate.id)
+  const primary = moved.candidates[0]
+  if (primary === undefined) {
+    port.rollbackPick({ pass: pickPass, candidateIds })
+    return failure('start-failed', 'primary-missing')
+  }
+  const runner = postGenerationRunner()
+  if (runner === undefined) {
+    port.rollbackPick({ pass: pickPass, candidateIds })
+    return failure('start-failed', 'runner-not-wired')
+  }
+  const seedCandidates: readonly PostGenerationSeedCandidate[] = moved.candidates.map((candidate) => Object.freeze({
+    candidateId: candidate.id,
+    pool: candidate.pool,
+    role: candidate.role,
+    text: candidate.text,
+    ...(candidate.title === undefined ? {} : { title: candidate.title }),
+    ...(candidate.url === undefined ? {} : { url: candidate.url }),
+    ...(candidate.userRequest === undefined ? {} : { userRequest: candidate.userRequest })
+  }))
+  const body = primary.text
+  const textEmpty = body.trim() === ''
+  const source: NonNullable<PostGenerationRequest['source']> =
+    primary.sourceKind === 'news' ? 'news' : primary.sourceKind === 'external' || textEmpty ? 'external' : 'quoted'
+  const itemId = primary.sourceKind === 'news' ? primary.sourceRef : undefined
+  const publishedAt = primary.sourcePublishedAt === undefined ? undefined : new Date(primary.sourcePublishedAt).toISOString()
+  const request: PostGenerationRequest = {
+    title: primary.title ?? '',
+    body: textEmpty ? '' : body,
+    ...(primary.url === undefined ? {} : { url: primary.url }),
+    source,
+    ...(itemId === undefined ? {} : { itemId }),
+    ...(publishedAt === undefined ? {} : { publishedAt }),
+    ...(readerMessage === undefined ? {} : { readerMessage }),
+    seedCandidates
+  }
+
+  let resolveStart: ((workKey: string) => void) | undefined
+  let rejectStart: ((error: unknown) => void) | undefined
+  const startSignal = new Promise<string>((resolve, reject) => {
+    resolveStart = resolve
+    rejectStart = reject
+  })
+  let workKey: string | undefined
+  const onStart = (key: string): void => {
+    try {
+      port.openPostForCandidate({ id: key, originRef: primaryMaterialId })
+      port.attachPickedPost({ postId: key, candidateIds })
+      workKey = key
+      resolveStart?.(key)
+    } catch (error) {
+      rejectStart?.(error)
+    }
+  }
+  let running: Promise<Readonly<{ ok: boolean; detail: string; seconds: number }>>
+  try {
+    running = runner({ ...request, onStart })
+  } catch (error) {
+    port.rollbackPick({ pass: pickPass, candidateIds })
+    return failure('start-failed', error instanceof Error ? error.message : String(error))
+  }
+  running.then((result) => {
+    if (workKey === undefined) {
+      rejectStart?.(new Error(result.detail.trim() !== '' ? result.detail : 'runner-finished-before-start'))
+      return
+    }
+    port.releasePickedCandidatesByPost(workKey)
+  }, (error: unknown) => {
+    if (workKey === undefined) {
+      rejectStart?.(error)
+      return
+    }
+    port.releasePickedCandidatesByPost(workKey)
+  })
+  try {
+    const startedKey = await startSignal
+    return Object.freeze({ ok: true, workKey: startedKey, pickedCandidateIds: candidateIds })
+  } catch (error) {
+    port.rollbackPick({ pass: pickPass, candidateIds })
+    return failure('start-failed', error instanceof Error ? error.message : String(error))
+  }
+}

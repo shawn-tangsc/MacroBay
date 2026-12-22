@@ -30,6 +30,21 @@ import {
   retryCandidate,
   submitCandidate
 } from './candidateWrite'
+import {
+  attachPickedPost,
+  issueOrReusePickPass,
+  listPickableCandidates,
+  markCandidatesUsedByPost,
+  pickCandidates,
+  pickableCounts,
+  releasePickedCandidatesByPost,
+  rollbackPick,
+  type CandidatePickIssue,
+  type CandidatePickMoveInput,
+  type CandidatePickMoveResult,
+  type CandidatePickableResult
+} from './candidatePick'
+import { openPostRow } from './publishBoardOpenedPost'
 
 /** 候选两池/详情/写口/初读作业共用的帖子库端口（与发帖三表同一连接、同一服务时钟）。 */
 export type CandidateStorePort = Readonly<{
@@ -57,6 +72,24 @@ export type CandidateStorePort = Readonly<{
   sweepTimedOutGates: (timeoutMs: number) => number
   /** 候选当前状态与初读会话（read/decide 校验 gateSessionId）。 */
   gateStateOf: (candidateId: string) => Readonly<{ status: CandidateStatus; gateSessionId?: string }> | undefined
+  /** S4 挑选：复用或生成一次性 pickPass（30 分钟、未用可复用）。 */
+  issuePickPass: (trigger: string) => CandidatePickIssue
+  /** S4 挑选：池里可挑条数（给叫醒消息用）。 */
+  pickableCounts: () => Readonly<{ material: number; view: number }>
+  /** S4 挑选：凭 pass 列出两池可挑候选（pooled + writable + 未过期）。 */
+  pickableCandidates: (pickPass: string) => CandidatePickableResult
+  /** S4 挑选：校验 + 消耗 pass + 逐条 CAS pooled→picked（同一事务）。 */
+  pickCandidates: (input: CandidatePickMoveInput) => CandidatePickMoveResult
+  /** 起单成功后关联候选到 picked_post_id（开单行由调用方另开）。 */
+  attachPickedPost: (input: Readonly<{ postId: string; candidateIds: readonly string[] }>) => number
+  /** 候选来源订单开单行：originKind='candidate'、originRef=主素材候选 id。 */
+  openPostForCandidate: (input: Readonly<{ id: string; originRef: string }>) => 'opened' | 'existing'
+  /** 成帖：picked_post_id 指向这一单的候选 → used + decision used。 */
+  markCandidatesUsedByPost: (postId: string) => number
+  /** 成帖前结束：未过期回 pooled、已过期 expired；used/非 picked 不动。 */
+  releasePickedCandidatesByPost: (postId: string) => number
+  /** 起单失败补偿：候选回 pooled、pass 恢复未用。 */
+  rollbackPick: (input: Readonly<{ pass: string; candidateIds: readonly string[] }>) => number
 }>
 
 export function createCandidateStorePort(database: DatabaseSync, now: () => number): CandidateStorePort {
@@ -77,6 +110,15 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
     },
     failGateCandidate: (input) => failGateCandidate(database, input, now()),
     sweepTimedOutGates: (timeoutMs) => sweepTimedOutGates(database, timeoutMs, now()),
-    gateStateOf: (candidateId) => gateStateOf(database, candidateId)
+    gateStateOf: (candidateId) => gateStateOf(database, candidateId),
+    issuePickPass: (trigger) => issueOrReusePickPass(database, { trigger }, now()),
+    pickableCounts: () => pickableCounts(database, now()),
+    pickableCandidates: (pickPass) => listPickableCandidates(database, pickPass, now()),
+    pickCandidates: (input) => pickCandidates(database, input, now()),
+    attachPickedPost: (input) => attachPickedPost(database, input.postId, input.candidateIds, now()),
+    openPostForCandidate: (input) => openPostRow(database, { id: input.id, at: now(), originRef: input.originRef, originKind: 'candidate' }),
+    markCandidatesUsedByPost: (postId) => markCandidatesUsedByPost(database, postId, now()),
+    releasePickedCandidatesByPost: (postId) => releasePickedCandidatesByPost(database, postId, now()),
+    rollbackPick: (input) => rollbackPick(database, input, now())
   }
 }

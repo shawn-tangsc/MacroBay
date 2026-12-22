@@ -1706,6 +1706,22 @@ export const capabilityRegistry = [
             "export": "handleCandidateExpiryJob"
           },
           "timeoutMs": 60000
+        },
+        {
+          "id": "we-media.candidate-pick",
+          "title": {
+            "zh-CN": "候选挑选",
+            "en-US": "Candidate pick"
+          },
+          "audience": "internal",
+          "trigger": {
+            "kind": "manual"
+          },
+          "handler": {
+            "module": "./candidates/candidatePickJob.ts",
+            "export": "handleCandidatePickJob"
+          },
+          "timeoutMs": 60000
         }
       ]
     }
