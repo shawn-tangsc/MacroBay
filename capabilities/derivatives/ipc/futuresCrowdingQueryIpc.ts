@@ -1,8 +1,8 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 import { DERIVATIVES_PUBLIC_QUERY_METHODS } from '../contracts/publicQueryMethods'
-import { isLongShortRatioSeries } from '../contracts/longShortRatio'
-import { isLiquidationMapLevels } from '../contracts/liquidationMapReference'
-import { isFootprintBands } from '../contracts/footprintDensity'
+import { isLongShortRatioSeries, longShortRatioPolicy } from '../contracts/longShortRatio'
+import { isLiquidationMapLevels, liquidationMapReferencePolicy } from '../contracts/liquidationMapReference'
+import { footprintDensityPolicy, isFootprintBands } from '../contracts/footprintDensity'
 
 /**
  * 合约拥挤度三项的 IPC（2026-12-07）：多空比、清算地图、足迹图。
@@ -97,7 +97,10 @@ function isLongShortRatioResult(value: unknown, asOf: string, asset: 'btc' | 'et
   if (value === null || typeof value !== 'object') return false
   const result = value as Record<string, unknown>
   if (result.state === 'empty') return result.asOf === asOf
-  if (result.state === 'unavailable') return result.failureCode === 'long-short-ratio-query-unavailable'
+  if (result.state === 'unavailable') {
+    return result.failureCode === longShortRatioPolicy.unavailableFailureCode
+      || result.failureCode === longShortRatioPolicy.rateLimitedFailureCode
+  }
   if (result.state !== 'available' || result.asOf !== asOf || result.asset !== asset) return false
   const points = result.points
   if (points === null || typeof points !== 'object') return false
@@ -109,7 +112,10 @@ function isLiquidationMapReferenceResult(value: unknown, asOf: string): boolean 
   if (value === null || typeof value !== 'object') return false
   const result = value as Record<string, unknown>
   if (result.state === 'empty') return result.asOf === asOf
-  if (result.state === 'unavailable') return result.failureCode === 'liquidation-map-reference-query-unavailable'
+  if (result.state === 'unavailable') {
+    return result.failureCode === liquidationMapReferencePolicy.unavailableFailureCode
+      || result.failureCode === liquidationMapReferencePolicy.rateLimitedFailureCode
+  }
   if (result.state !== 'available' || result.asOf !== asOf) return false
   return result.notionalUnit === 'usd' && result.estimated === true && isLiquidationMapLevels(result.levels)
 }
@@ -118,7 +124,10 @@ function isFootprintDensityResult(value: unknown, asOf: string): boolean {
   if (value === null || typeof value !== 'object') return false
   const result = value as Record<string, unknown>
   if (result.state === 'empty') return result.asOf === asOf
-  if (result.state === 'unavailable') return result.failureCode === 'footprint-density-query-unavailable'
+  if (result.state === 'unavailable') {
+    return result.failureCode === footprintDensityPolicy.unavailableFailureCode
+      || result.failureCode === footprintDensityPolicy.rateLimitedFailureCode
+  }
   if (result.state !== 'available' || result.asOf !== asOf) return false
   const bands = result.bands
   if (bands === null || typeof bands !== 'object') return false

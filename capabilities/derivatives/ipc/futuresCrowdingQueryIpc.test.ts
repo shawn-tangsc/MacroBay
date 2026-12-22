@@ -81,4 +81,21 @@ describe('合约拥挤度 handler 的失败原因', () => {
     expect(failures).toEqual([])
     expect(vi.fn()).toBeDefined()
   })
+
+  it('限流码属于契约内的 unavailable：三条都照原样透传，不被判成 shape-rejected', async () => {
+    const limited = { state: 'unavailable', failureCode: 'futures-crowding-rate-limited' }
+    const { call, failures } = harness({
+      queryLongShortRatio: async () => limited,
+      queryLiquidationMapReference: async () => limited,
+      queryFootprintDensity: async () => limited
+    })
+    for (const method of [
+      DERIVATIVES_PUBLIC_QUERY_METHODS.queryLongShortRatio,
+      DERIVATIVES_PUBLIC_QUERY_METHODS.queryLiquidationMapReference,
+      DERIVATIVES_PUBLIC_QUERY_METHODS.queryFootprintDensity
+    ]) {
+      await expect(call(method)).resolves.toEqual(limited)
+    }
+    expect(failures).toEqual([])
+  })
 })
