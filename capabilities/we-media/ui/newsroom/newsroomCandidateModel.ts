@@ -97,3 +97,13 @@ export function lifeClassOf(life: NewsroomLife): string {
   if (life === 'gone') return 'l-gone'
   return 'l-no'
 }
+
+/** 来源文案只此一处：来源未记录 ≠ 来源读不到；卡片与详情共用。 */
+export function sourceTextOf(
+  row: Readonly<{ sourceState: 'ok' | 'absent' | 'unavailable'; sourceLabel?: string }>,
+  resolveText: NewsroomResolveText
+): string {
+  if (row.sourceState === 'absent') return resolveText(newsroomKey('pool.sourceNone'))
+  if (row.sourceState === 'unavailable') return resolveText(newsroomKey('pool.sourceUnavailable'))
+  return row.sourceLabel ?? resolveText(newsroomKey('pool.sourceNone'))
+}

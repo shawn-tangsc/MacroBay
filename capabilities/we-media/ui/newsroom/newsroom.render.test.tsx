@@ -423,7 +423,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
   it('S2 真实候选优先：池头真实入库数、无演示标注；点真实卡进底部真实详情', async () => {
     const realRow: CandidateBoardRow = {
       id: 'cand-real-1', pool: 'material', contentKind: 'text', text: '真实素材正文',
-      sourceKind: 'external', sourceLabel: 'Binance', providerKind: 'module', providerId: 'module:news',
+      sourceKind: 'external', sourceLabel: 'Binance', sourceState: 'ok', providerKind: 'module', providerId: 'module:news',
       providerLabel: '新闻模块', enteredAt: 1_767_000_000_000, status: 'pooled', canWrite: 'writable',
       validityKind: 'duration', validityHours: 24, validUntil: 1_767_300_000_000, judgedAt: 1_767_000_000_000,
       imageState: 'none', writable: true, validityState: 'ok', createdAt: 1_767_000_000_000, updatedAt: 1_767_000_000_000
@@ -443,7 +443,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
       }
     })
     const detail: CandidateDetail = {
-      ...realRow, sourceState: 'ok', decisions: [
+      ...realRow, decisions: [
         { id: 1, candidateId: realRow.id, kind: 'gate', outcome: 'accept', canWrite: 'writable', validityKind: 'duration', validityHours: 24, validUntil: 1_767_300_000_000, reason: '值得写', decidedByKind: 'agent', decidedBy: 'zodiac-snake', decidedAt: 1_767_000_000_000 }
       ],
       recentDecision: { id: 1, candidateId: realRow.id, kind: 'gate', outcome: 'accept', canWrite: 'writable', validityKind: 'duration', validityHours: 24, validUntil: 1_767_300_000_000, reason: '值得写', decidedByKind: 'agent', decidedBy: 'zodiac-snake', decidedAt: 1_767_000_000_000 }
@@ -477,6 +477,46 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('#detail .cd-intake')?.textContent ?? '').toContain('理由')
     expect(el.querySelector('#detail .cd-intake')?.textContent ?? '').toContain('值得写')
     expect(el.querySelector('#detail .flow')).toBeNull()
+  })
+
+  it('S2 来源状态卡面与详情同源：unavailable 显示来源读不到、absent 显示来源未记录、ok 显示 label', async () => {
+    const base = {
+      contentKind: 'text' as const, text: '来源候选', sourceKind: 'news' as const, providerKind: 'module' as const,
+      providerId: 'module:news', providerLabel: '新闻模块', enteredAt: 1_767_000_000_000, status: 'pooled' as const,
+      canWrite: 'writable' as const, validityKind: 'none' as const, imageState: 'none' as const,
+      writable: true, validityState: 'ok' as const, createdAt: 1_767_000_000_000, updatedAt: 1_767_000_000_000
+    }
+    const unavailableRow = { ...base, id: 'c-unavailable', pool: 'material' as const, sourceRef: 'news-1', sourceState: 'unavailable' as const } as CandidateBoardRow
+    const absentRow = { ...base, id: 'c-absent', pool: 'view' as const, sourceState: 'absent' as const, text: '无来源观点' } as CandidateBoardRow
+    const okRow = { ...base, id: 'c-ok', pool: 'material' as const, sourceLabel: 'Binance', sourceState: 'ok' as const, text: '有来源素材' } as CandidateBoardRow
+    const board = {
+      state: 'available' as const,
+      board: {
+        pools: {
+          material: { items: [unavailableRow, okRow], counts: { writable: 2, total: 2 } },
+          view: { items: [absentRow], counts: { writable: 1, total: 1 } }
+        }, gateStrip: [], recentDecision: null
+      }
+    }
+    const details = new Map<string, CandidateDetail>([
+      [unavailableRow.id, { ...unavailableRow, decisions: [], recentDecision: null }],
+      [absentRow.id, { ...absentRow, decisions: [], recentDecision: null }]
+    ])
+    const el = renderPage(clientOf({
+      rows: [],
+      candidateBoard: async () => board,
+      candidateDetail: async (id) => ({ state: 'available', candidate: details.get(id) ?? null })
+    }))
+    await settle()
+    expect(el.querySelector('#matPool .cand[data-i="0"] .cand-src .v')?.textContent).toBe('来源读不到')
+    expect(el.querySelector('#matPool .cand[data-i="1"] .cand-src .v')?.textContent).toBe('Binance')
+    expect(el.querySelector('#viewPool .cand .cand-src .v')?.textContent).toBe('来源未记录')
+    act(() => { (el.querySelector('#matPool .cand[data-i="0"]') as HTMLButtonElement).click() })
+    await settle()
+    expect(el.querySelector('#detail .cd-side .cd-kv:nth-child(3) .v')?.textContent).toBe('来源读不到')
+    act(() => { (el.querySelector('#viewPool .cand') as HTMLButtonElement).click() })
+    await settle()
+    expect(el.querySelector('#detail .cd-side .cd-kv:nth-child(3) .v')?.textContent).toBe('来源未记录')
   })
 
   it('S2 候选按池独立：素材读不到显示错误+重试，不拿示例顶；另一池真实为空显示带标注示例', async () => {

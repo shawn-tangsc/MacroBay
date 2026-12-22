@@ -152,4 +152,31 @@ describe('候选池表与只读读口（S2）', () => {
     expect(validityStateOf({ ...release, validUntil: NOW - 1 }, NOW)).toBe('gone')
     expect(validityStateOf({ canWrite: 'writable', validityKind: 'none', judgedAt: NOW - 100 * HOUR }, NOW)).toBe('ok')
   })
+
+  it('sourceState：board 行与 detail 同源（label→ok；published 查到→ok+sourcePost；published 查不到/非 published 仅 ref→unavailable；无 label 无 ref→absent）', () => {
+    const { database, store } = seeded()
+    store.createPost({ id: 'post-source', originKind: 'news', state: 'published', now: NOW - 10 * HOUR })
+    store.appendVersion({ postId: 'post-source', version: 1, title: '来源标题', bodyJson: '[]', bodyText: '来源正文', contentHash: 'h', origin: 'writer', editor: 'writer', now: NOW - 9 * HOUR })
+    insertCandidate(database, { id: 'c-label', source_kind: 'external', source_label: 'Binance' })
+    insertCandidate(database, { id: 'c-pub-ok', source_kind: 'published', source_ref: 'post-source' })
+    insertCandidate(database, { id: 'c-pub-missing', source_kind: 'published', source_ref: 'missing-post' })
+    insertCandidate(database, { id: 'c-ref-only', source_kind: 'news', source_ref: 'news-1' })
+    insertCandidate(database, { id: 'c-absent' })
+    insertCandidate(database, { id: 'c-pub-label', source_kind: 'published', source_ref: 'missing-post', source_label: '记录来源' })
+    const boardById = new Map(store.candidateBoard().pools.material.items.map((row) => [row.id, row]))
+    const expected = {
+      'c-label': 'ok',
+      'c-pub-ok': 'ok',
+      'c-pub-missing': 'unavailable',
+      'c-ref-only': 'unavailable',
+      'c-absent': 'absent',
+      'c-pub-label': 'ok'
+    } as const
+    for (const [id, state] of Object.entries(expected)) {
+      expect(boardById.get(id)?.sourceState, id).toBe(state)
+      expect(store.candidateDetail(id)?.sourceState, id).toBe(state)
+    }
+    expect(store.candidateDetail('c-pub-ok')?.sourcePost?.title).toBe('来源标题')
+    expect(store.candidateDetail('c-pub-missing')?.sourcePost).toBeUndefined()
+  })
 })

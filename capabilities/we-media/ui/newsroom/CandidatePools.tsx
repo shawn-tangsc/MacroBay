@@ -17,6 +17,7 @@ import {
   poolStateText,
   providerKindText,
   providerWhoText,
+  sourceTextOf,
   validityText,
   type NewsroomLife
 } from './newsroomCandidateModel'
@@ -182,7 +183,7 @@ function RealCards(props: Readonly<{
             ) : null}
             <div className="cand-src">
               <span className="k">{t(newsroomKey('pool.sourceLabel'))}</span>
-              <span className={`v${row.sourceLabel === undefined ? ' none' : ''}`}>{row.sourceLabel ?? t(newsroomKey('pool.sourceNone'))}</span>
+              <span className={`v${row.sourceState === 'absent' ? ' none' : ''}`}>{sourceTextOf(row, t)}</span>
             </div>
             <div className="cand-meta">
               <span>{t(newsroomKey('pool.enteredAt'), { time: time.instant(isoOf(row.enteredAt)) })}</span>

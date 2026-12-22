@@ -237,6 +237,22 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(time).toContain('timeOfDay:')
   })
 
+  it('来源状态 sourceState 只推导一处，卡面/详情共用 sourceTextOf，不再只看 sourceLabel', () => {
+    const contract = readFileSync(join(REPO_ROOT, 'capabilities/we-media/contracts/candidate.ts'), 'utf8')
+    expect(contract).toContain("sourceState: 'ok' | 'absent' | 'unavailable'")
+    const read = readFileSync(join(REPO_ROOT, 'capabilities/we-media/store/candidateRead.ts'), 'utf8')
+    expect(read).toContain('sourceState: CandidateBoardRow[\'sourceState\']')
+    expect(read).toContain('boardRowOf(raw, nowMs, source.sourceState)')
+    const model = readFileSync(join(NEWSROOM_DIR, 'newsroomCandidateModel.ts'), 'utf8')
+    expect(model).toContain('export function sourceTextOf(')
+    for (const file of ['CandidatePools.tsx', 'CandidateDetailRealBody.tsx']) {
+      const source = readFileSync(join(NEWSROOM_DIR, file), 'utf8')
+      expect(source).toContain('sourceTextOf(')
+      expect(source).not.toContain("row.sourceLabel ??")
+      expect(source).not.toContain("candidate.sourceLabel ??")
+    }
+  })
+
   it('入口走殿里头像 surface（newsroom / primary），不走左侧菜单且旧 post-run 已替换', () => {
     expect(weMediaCapabilityManifest.surfaces).toEqual([
       {

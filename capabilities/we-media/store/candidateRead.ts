@@ -131,7 +131,7 @@ export function validityStateOf(
   return 'ok'
 }
 
-function boardRowOf(raw: Record<string, unknown>, nowMs: number): CandidateBoardRow {
+function boardRowOf(raw: Record<string, unknown>, nowMs: number, sourceState: CandidateBoardRow['sourceState']): CandidateBoardRow {
   const row = rowOf(raw)
   const validityState = validityStateOf(row, nowMs)
   return Object.freeze({
@@ -147,6 +147,7 @@ function boardRowOf(raw: Record<string, unknown>, nowMs: number): CandidateBoard
     sourceKind: row.sourceKind,
     ...(row.sourceRef === undefined ? {} : { sourceRef: row.sourceRef }),
     ...(row.sourceLabel === undefined ? {} : { sourceLabel: row.sourceLabel }),
+    sourceState,
     ...(row.sourcePublishedAt === undefined ? {} : { sourcePublishedAt: row.sourcePublishedAt }),
     ...(row.userRequest === undefined ? {} : { userRequest: row.userRequest }),
     providerKind: row.providerKind,
@@ -250,7 +251,11 @@ export function readCandidateBoard(database: DatabaseSync, input: CandidateBoard
         )
         order by entered_at desc, id asc`
     ).all(pool, nowMs)) as ReadonlyArray<Record<string, unknown>>
-  const mapped = rows.map((raw) => boardRowOf(raw, nowMs))
+  const mapped = rows.map((raw) => {
+    const row = rowOf(raw)
+    const source = sourceOf(database, row)
+    return boardRowOf(raw, nowMs, source.sourceState)
+  })
   return Object.freeze({
     pools: Object.freeze({ material: poolOf(mapped, DEFAULT_POOL), view: poolOf(mapped, 'view') }),
     gateStrip: Object.freeze(gateStripOf(database, pool)),
@@ -263,28 +268,29 @@ function sourceOf(
   row: ReturnType<typeof rowOf>
 ): Readonly<{ sourceState: 'ok' | 'absent' | 'unavailable'; sourcePost?: CandidateDetail['sourcePost'] }> {
   if (row.sourceKind === 'published') {
-    if (row.sourceRef === undefined) {
-      return row.sourceLabel === undefined ? { sourceState: 'absent' } : { sourceState: 'ok' }
-    }
-    const post = database.prepare(
-      `select p.id, p.group_name, v.title, v.body_text
-         from publish_post p
-         left join publish_post_version v on v.post_id = p.id and v.version = p.current_version
-        where p.id = ?`
-    ).get(row.sourceRef) as Record<string, unknown> | undefined
-    if (post === undefined) return { sourceState: 'unavailable' }
-    const groupName = textOf(post.group_name)
-    return {
-      sourceState: 'ok',
-      sourcePost: Object.freeze({
+    const post = row.sourceRef === undefined
+      ? undefined
+      : database.prepare(
+        `select p.id, p.group_name, v.title, v.body_text
+           from publish_post p
+           left join publish_post_version v on v.post_id = p.id and v.version = p.current_version
+          where p.id = ?`
+      ).get(row.sourceRef) as Record<string, unknown> | undefined
+    if (post !== undefined) {
+      const groupName = textOf(post.group_name)
+      const sourcePost = Object.freeze({
         postId: String(post.id),
         title: String(post.title ?? ''),
         bodyText: String(post.body_text ?? ''),
         ...(groupName === undefined ? {} : { groupName })
       })
+      return { sourceState: 'ok', sourcePost }
     }
+    if (row.sourceLabel !== undefined) return { sourceState: 'ok' }
+    return row.sourceRef === undefined ? { sourceState: 'absent' } : { sourceState: 'unavailable' }
   }
-  return row.sourceLabel !== undefined || row.sourceRef !== undefined ? { sourceState: 'ok' } : { sourceState: 'absent' }
+  if (row.sourceLabel !== undefined) return { sourceState: 'ok' }
+  return row.sourceRef === undefined ? { sourceState: 'absent' } : { sourceState: 'unavailable' }
 }
 
 /** 候选详情读：任意状态可查；不存在返回 null（读失败由 IPC 层变成 unavailable）。 */
@@ -292,8 +298,8 @@ export function readCandidateDetail(database: DatabaseSync, id: string, nowMs: n
   const raw = database.prepare('select * from we_media_candidate where id = ?').get(id) as Record<string, unknown> | undefined
   if (raw === undefined) return null
   const row = rowOf(raw)
-  const base = boardRowOf(raw, nowMs)
   const rule = sourceOf(database, row)
+  const base = boardRowOf(raw, nowMs, rule.sourceState)
   const decisions = (database.prepare(
     'select * from we_media_candidate_decision where candidate_id = ? order by decided_at asc, id asc'
   ).all(id) as ReadonlyArray<Record<string, unknown>>).map(decisionOf)

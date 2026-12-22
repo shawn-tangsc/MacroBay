@@ -47,6 +47,8 @@ export type CandidateBoardRow = Readonly<{
   sourceKind: CandidateSourceKind
   sourceRef?: string
   sourceLabel?: string
+  /** 派生（不落库）：来源未记录 / 来源读不到 / 有来源；卡面与详情共用同一判断。 */
+  sourceState: 'ok' | 'absent' | 'unavailable'
   sourcePublishedAt?: number
   userRequest?: string
   providerKind: CandidateProviderKind
@@ -136,8 +138,6 @@ export type CandidateSourcePost = Readonly<{
 }>
 
 export type CandidateDetail = CandidateBoardRow & Readonly<{
-  /** 来源解析：absent=来源未记录；unavailable=来源读不到；ok=有来源。 */
-  sourceState: 'ok' | 'absent' | 'unavailable'
   sourcePost?: CandidateSourcePost
   decisions: readonly CandidateDecision[]
   recentDecision: CandidateDecision | null

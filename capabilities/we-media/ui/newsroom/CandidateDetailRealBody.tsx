@@ -10,6 +10,7 @@ import {
   poolNumberText,
   poolReadNoText,
   poolStateText,
+  sourceTextOf,
   type NewsroomLife
 } from './newsroomCandidateModel'
 import {
@@ -104,11 +105,7 @@ export function CandidateDetailRealBody(props: CandidateDetailRealBodyProps): Re
   const rejected = candidate.status === 'rejected' || candidate.canWrite === 'unwritable'
   const stateLabel = rejected ? poolReadNoText(t) : poolStateText(pool, t)
   const life = lifeOf(candidate.validityState)
-  const sourceValue = candidate.sourceState === 'absent'
-    ? t(newsroomKey('pool.sourceNone'))
-    : candidate.sourceState === 'unavailable'
-      ? t(newsroomKey('pool.sourceUnavailable'))
-      : (candidate.sourceLabel ?? t(newsroomKey('pool.sourceNone')))
+  const sourceValue = sourceTextOf(candidate, t)
   const reason = candidate.recentDecision?.reason ?? candidate.statusReason ?? candidate.validityReason
   const judgedAt = candidate.judgedAt === undefined
     ? t(newsroomKey('dash'))
