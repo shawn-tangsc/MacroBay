@@ -47,6 +47,10 @@ function binanceRoutes(overrides: Readonly<Record<string, Route>> = {}): Readonl
       totalMarginBalance: '6284.73', totalUnrealizedProfit: '58.87',
       positions: [{ symbol: 'ETHUSDT', positionAmt: '-1.5', positionSide: 'BOTH', notional: '-4650', markPrice: '3100', marginAsset: 'USDT' }]
     }),
+    '/fapi/v3/positionRisk': () => fakeResponse([{
+      symbol: 'ETHUSDT', positionSide: 'BOTH', markPrice: '3100', liquidationPrice: '3200',
+      marginAsset: 'USDT', notional: '-4650', entryPrice: '3000', unrealizedProfit: '-150', leverage: '10'
+    }]),
     '/dapi/v1/positionRisk': () => fakeResponse([]),
     ...overrides
   }
@@ -84,7 +88,8 @@ describe('账户快照拉取（B2-2）', () => {
       now: () => NOW
     })
     expect(calls).toEqual([
-      '/api/v3/exchangeInfo', '/fapi/v1/exchangeInfo', '/api/v3/account', '/fapi/v2/account', '/dapi/v1/positionRisk'
+      '/api/v3/exchangeInfo', '/fapi/v1/exchangeInfo', '/api/v3/account', '/fapi/v2/account',
+      '/fapi/v3/positionRisk', '/dapi/v1/positionRisk'
     ])
     expect(snapshot).toMatchObject({
       connectionId: 'binance-primary', exchangeId: 'binance', observedAt: NOW, fetchedAt: NOW,
@@ -96,8 +101,26 @@ describe('账户快照拉取（B2-2）', () => {
     const derivative = snapshot.accounts.find((account) => account.accountScope === 'derivative')
     expect(derivative).toMatchObject({ kind: 'positions', status: 'ok', summary: { equity: '6284.73', unrealizedPnl: '58.87' } })
     expect(derivative?.positions?.[0]).toMatchObject({
-      nativeInstrumentId: 'ETHUSDT', positionSide: 'short', quantity: '1.5', baseAsset: 'ETH', notional: '4650'
+      nativeInstrumentId: 'ETHUSDT', positionSide: 'short', quantity: '1.5', baseAsset: 'ETH', notional: '4650',
+      markPrice: '3100', liquidationPrice: '3200', marginAsset: 'USDT'
     })
+  })
+
+  it('公开元数据端点不签名、不带 API Key（币安现货 exchangeInfo / OKX instruments）', () => {
+    const binance = binanceExchangeDefinition.buildRequest(binanceExchangeDefinition.instrumentMetadata.endpoints.spot, {
+      credentials: { apiKey: 'key', apiSecret: 'secret' }, nowMs: Date.parse(NOW)
+    })
+    expect(binance.url).toBe('https://api.binance.com/api/v3/exchangeInfo')
+    expect(binance.url).not.toContain('signature')
+    expect(binance.url).not.toContain('timestamp')
+    expect(binance.url).not.toContain('recvWindow')
+    expect(binance.headers).toEqual({})
+
+    const okx = okxExchangeDefinition.buildRequest(okxExchangeDefinition.instrumentMetadata.endpoints.spot, {
+      credentials: { apiKey: 'key', apiSecret: 'secret', passphrase: 'pass' }, nowMs: Date.parse(NOW)
+    })
+    expect(okx.url).toBe('https://www.okx.com/api/v5/public/instruments?instType=SPOT')
+    expect(okx.headers).toEqual({})
   })
 
   it('OKX：交易账户端点只请求一次（同时供现货钱包与合约摘要），资金账户单列；四块齐全且 complete', async () => {

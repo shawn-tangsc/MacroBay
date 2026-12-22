@@ -63,6 +63,7 @@ export function definitionEndpoints(definition: ExchangeDefinition): readonly Re
     definition.instrumentMetadata.endpoints.spot,
     definition.instrumentMetadata.endpoints.derivative,
     ...definition.snapshot.map((source) => source.endpoint),
+    ...definition.snapshot.flatMap((source) => [...(source.companions ?? [])]),
     ...definition.sync.endpoints.fills,
     ...definition.sync.endpoints.income,
     ...(definition.sync.endpoints.orders ?? []),

@@ -42,6 +42,16 @@ const ORDERS_SPOT = endpoint({ id: 'okx.orders-history-spot', kind: 'orders', pa
 const ORDERS_SWAP = endpoint({ id: 'okx.orders-history-swap', kind: 'orders', path: '/api/v5/trade/orders-history', query: Object.freeze({ instType: 'SWAP' }) })
 
 function buildRequest(endpointDef: ReadOnlyEndpoint, input: ExchangeRequestInput): BuiltExchangeRequest {
+  if (endpointDef.kind === 'instruments') {
+    const params = new URLSearchParams()
+    for (const [key, value] of Object.entries(endpointDef.query ?? {})) params.set(key, value)
+    const query = params.toString()
+    return {
+      method: 'GET',
+      url: `${endpointDef.origin}${endpointDef.path}${query === '' ? '' : `?${query}`}`,
+      headers: {}
+    }
+  }
   const apiKey = input.credentials.apiKey
   const apiSecret = input.credentials.apiSecret
   const passphrase = input.credentials.passphrase

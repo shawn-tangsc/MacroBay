@@ -30,6 +30,7 @@ const endpoint = (input: Omit<ReadOnlyEndpoint, 'method'> & { method?: 'GET' | '
 const SPOT_ACCOUNT = endpoint({ id: 'binance.spot-account', kind: 'account-balance', origin: SPOT, path: '/api/v3/account' })
 const SPOT_FILLS = endpoint({ id: 'binance.spot-fills', kind: 'fills', origin: SPOT, path: '/api/v3/myTrades', needsInstrument: true })
 const DERIVATIVE_ACCOUNT = endpoint({ id: 'binance.derivative-account', kind: 'positions', origin: FUTURES, path: '/fapi/v2/account' })
+const POSITION_RISK = endpoint({ id: 'binance.position-risk', kind: 'positions', origin: FUTURES, path: '/fapi/v3/positionRisk' })
 const COIN_M_POSITIONS = endpoint({ id: 'binance.coin-m-positions', kind: 'positions', origin: COIN_M, path: '/dapi/v1/positionRisk' })
 const DERIVATIVE_FILLS = endpoint({ id: 'binance.derivative-fills', kind: 'fills', origin: FUTURES, path: '/fapi/v1/userTrades', needsInstrument: true })
 const INCOME = endpoint({ id: 'binance.income', kind: 'income', origin: FUTURES, path: '/fapi/v1/income' })
@@ -47,6 +48,16 @@ const WRITE_PERMISSION_FIELDS = [
 ] as const
 
 function buildRequest(endpointDef: ReadOnlyEndpoint, input: ExchangeRequestInput): BuiltExchangeRequest {
+  if (endpointDef.kind === 'instruments') {
+    const publicParams = new URLSearchParams()
+    for (const [key, value] of Object.entries(endpointDef.query ?? {})) publicParams.set(key, value)
+    const queryText = publicParams.toString()
+    return {
+      method: 'GET',
+      url: `${endpointDef.origin}${endpointDef.path}${queryText === '' ? '' : `?${queryText}`}`,
+      headers: {}
+    }
+  }
   const apiKey = input.credentials.apiKey
   const apiSecret = input.credentials.apiSecret
   if (apiKey === undefined || apiSecret === undefined) throw new Error('binance-missing-credentials')
@@ -167,7 +178,11 @@ function parseBinanceSpotSnapshot(raw: unknown, context: SnapshotParseContext): 
   }
 }
 
-function parseBinanceDerivativeSnapshot(raw: unknown, context: SnapshotParseContext): ParsedSnapshotAccount {
+function parseBinanceDerivativeSnapshot(
+  raw: unknown,
+  context: SnapshotParseContext,
+  companions: readonly unknown[] = []
+): ParsedSnapshotAccount {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     return { status: 'unavailable', missingReasons: ['source-unreadable'] }
   }
@@ -181,6 +196,15 @@ function parseBinanceDerivativeSnapshot(raw: unknown, context: SnapshotParseCont
     unrealizedPnl: moneyOf(record.totalUnrealizedProfit)
   }
   const rows = record.positions
+  const riskRows = Array.isArray(companions[0]) ? companions[0] : []
+  const riskByKey = new Map<string, Record<string, unknown>>()
+  for (const row of riskRows) {
+    if (typeof row !== 'object' || row === null) continue
+    const item = row as Record<string, unknown>
+    if (typeof item.symbol !== 'string') continue
+    const key = `${item.symbol}:${String(item.positionSide ?? 'BOTH').toUpperCase()}`
+    if (!riskByKey.has(key)) riskByKey.set(key, item)
+  }
   const positions: DerivativePosition[] = []
   const missingReasons = new Set<'missing-field' | 'instrument-metadata-unavailable'>()
   if (summary.equity === null || summary.unrealizedPnl === null) missingReasons.add('missing-field')
@@ -192,6 +216,16 @@ function parseBinanceDerivativeSnapshot(raw: unknown, context: SnapshotParseCont
     if (rawAmount === null || isZeroMoney(rawAmount)) continue
     const negative = rawAmount.startsWith('-')
     const quantity = absMoney(rawAmount)
+    const risk = riskByKey.get(`${item.symbol}:${String(item.positionSide ?? 'BOTH').toUpperCase()}`)
+    const markPrice = moneyOf(risk?.markPrice) ?? moneyOf(item.markPrice)
+    const liquidationPrice = moneyOf(risk?.liquidationPrice) ?? moneyOf(item.liquidationPrice)
+    const marginAsset = (typeof risk?.marginAsset === 'string' && risk.marginAsset !== ''
+      ? risk.marginAsset
+      : typeof item.marginAsset === 'string' && item.marginAsset !== '' ? item.marginAsset : null)
+    const notionalRaw = moneyOf(risk?.notional) ?? moneyOf(item.notional)
+    const entryPrice = moneyOf(risk?.entryPrice) ?? moneyOf(item.entryPrice)
+    const unrealizedPnl = moneyOf(risk?.unrealizedProfit) ?? moneyOf(item.unrealizedProfit)
+    const leverage = moneyOf(risk?.leverage) ?? moneyOf(item.leverage)
     const side: 'long' | 'short' = item.positionSide === 'SHORT' ? 'short'
       : item.positionSide === 'LONG' ? 'long'
         : negative ? 'short' : 'long'
@@ -199,8 +233,9 @@ function parseBinanceDerivativeSnapshot(raw: unknown, context: SnapshotParseCont
       candidate.marketKind === 'derivative' && candidate.nativeInstrumentId === item.symbol) ?? null
     const positionMissing: ('instrument-metadata-unavailable' | 'missing-field')[] = []
     if (meta === null) positionMissing.push('instrument-metadata-unavailable')
-    const notionalRaw = moneyOf(item.notional)
-    if (notionalRaw === null && moneyOf(item.markPrice) === null) positionMissing.push('missing-field')
+    if (markPrice === null || liquidationPrice === null || notionalRaw === null || marginAsset === null) {
+      positionMissing.push('missing-field')
+    }
     for (const reason of positionMissing) missingReasons.add(reason)
     positions.push(Object.freeze({
       instrumentId: meta?.nativeInstrumentId ?? null,
@@ -214,14 +249,14 @@ function parseBinanceDerivativeSnapshot(raw: unknown, context: SnapshotParseCont
       quoteAsset: meta?.quoteAsset ?? null,
       settlementAsset: meta?.settlementAsset ?? meta?.quoteAsset ?? null,
       contractSize: meta?.contractSize ?? null,
-      entryPrice: moneyOf(item.entryPrice),
-      markPrice: moneyOf(item.markPrice),
-      liquidationPrice: moneyOf(item.liquidationPrice),
+      entryPrice,
+      markPrice,
+      liquidationPrice,
       notional: notionalRaw === null ? null : absMoney(notionalRaw),
       initialMargin: moneyOf(item.initialMargin),
-      unrealizedPnl: moneyOf(item.unrealizedProfit),
-      leverage: moneyOf(item.leverage),
-      marginAsset: typeof item.marginAsset === 'string' && item.marginAsset !== '' ? item.marginAsset : null,
+      unrealizedPnl,
+      leverage,
+      marginAsset,
       availability: positionMissing.includes('missing-field') ? 'unavailable' as const : 'available' as const,
       missingReasons: Object.freeze(positionMissing)
     }))
@@ -308,7 +343,13 @@ export const binanceExchangeDefinition: ExchangeDefinition = Object.freeze({
   }),
   snapshot: Object.freeze([
     Object.freeze({ accountScope: 'spot', kind: 'balances' as const, endpoint: SPOT_ACCOUNT, parse: parseBinanceSpotSnapshot }),
-    Object.freeze({ accountScope: 'derivative', kind: 'positions' as const, endpoint: DERIVATIVE_ACCOUNT, parse: parseBinanceDerivativeSnapshot }),
+    Object.freeze({
+      accountScope: 'derivative',
+      kind: 'positions' as const,
+      endpoint: DERIVATIVE_ACCOUNT,
+      companions: Object.freeze([POSITION_RISK]),
+      parse: parseBinanceDerivativeSnapshot
+    }),
     Object.freeze({
       accountScope: 'coin-m',
       kind: 'positions' as const,

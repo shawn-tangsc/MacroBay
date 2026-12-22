@@ -90,6 +90,11 @@ export async function fetchAccountSnapshot(input: Readonly<{
     if (endpointsById.has(source.endpoint.id)) continue
     endpointsById.set(source.endpoint.id, source.endpoint)
     endpointOrder.push(source.endpoint.id)
+    for (const companion of source.companions ?? []) {
+      if (endpointsById.has(companion.id)) continue
+      endpointsById.set(companion.id, companion)
+      endpointOrder.push(companion.id)
+    }
   }
   const raws = new Map<string, EndpointCallResult>()
   for (const endpointId of endpointOrder) {
@@ -126,22 +131,35 @@ export async function fetchAccountSnapshot(input: Readonly<{
       continue
     }
     try {
+      const companionRaws: unknown[] = []
+      let companionFailed = false
+      for (const companion of source.companions ?? []) {
+        const companionResult = raws.get(companion.id)!
+        if (companionResult.ok) companionRaws.push(companionResult.raw)
+        else companionFailed = true
+      }
       const parsed = source.parse(result.raw, {
         exchangeId: input.definition.exchangeId,
         accountScope: source.accountScope,
         ...(source.wallet === undefined ? {} : { wallet: source.wallet }),
         instruments
-      })
-      const accountReasons = parsed.status === 'unavailable' && source.wallet !== undefined
-        ? Object.freeze([...new Set<ReasonCode>(['wallet-unavailable', ...parsed.missingReasons])])
-        : parsed.missingReasons
+      }, companionRaws)
+      const withCompanion = companionFailed && !parsed.missingReasons.includes('missing-field')
+        ? Object.freeze({
+          ...parsed,
+          missingReasons: Object.freeze([...parsed.missingReasons, 'missing-field' as const])
+        })
+        : parsed
+      const accountReasons = withCompanion.status === 'unavailable' && source.wallet !== undefined
+        ? Object.freeze([...new Set<ReasonCode>(['wallet-unavailable', ...withCompanion.missingReasons])])
+        : withCompanion.missingReasons
       for (const reason of accountReasons) missingReasons.add(reason)
       accounts.push(Object.freeze({
         ...base,
-        status: parsed.status,
-        ...(parsed.balances === undefined ? {} : { balances: parsed.balances }),
-        ...(parsed.positions === undefined ? {} : { positions: parsed.positions }),
-        ...(parsed.summary === undefined ? {} : { summary: parsed.summary }),
+        status: withCompanion.status,
+        ...(withCompanion.balances === undefined ? {} : { balances: withCompanion.balances }),
+        ...(withCompanion.positions === undefined ? {} : { positions: withCompanion.positions }),
+        ...(withCompanion.summary === undefined ? {} : { summary: withCompanion.summary }),
         missingReasons: accountReasons
       }))
     } catch {

@@ -101,7 +101,9 @@ export type AccountSnapshotSourceDefinition = Readonly<{
   wallet?: string
   kind: 'balances' | 'positions' | 'summary'
   endpoint: ReadOnlyEndpoint
-  parse: (raw: unknown, context: SnapshotParseContext) => ParsedSnapshotAccount
+  /** 可选补充只读端点（如合约 positionRisk）：与主端点一次抓取后由 parse 合并。 */
+  companions?: readonly ReadOnlyEndpoint[]
+  parse: (raw: unknown, context: SnapshotParseContext, companions?: readonly unknown[]) => ParsedSnapshotAccount
 }>
 
 export type ExchangeRequestInput = Readonly<{

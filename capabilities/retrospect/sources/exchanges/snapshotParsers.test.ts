@@ -76,6 +76,37 @@ describe('两所账户快照解析（B2-2）', () => {
     })
   })
 
+  it('币安合约 positionRisk 按 symbol+positionSide 合并标记价/强平价/保证金资产；未知 symbol 忽略；拿不到写 null+missing-field', () => {
+    const source = sourceOf(binanceExchangeDefinition, { kind: 'positions', accountScope: 'derivative' })
+    const context = contextOf(binanceExchangeDefinition, BINANCE_INSTRUMENTS, source)
+    const primary = {
+      totalMarginBalance: '100', totalUnrealizedProfit: '1',
+      positions: [{ symbol: 'ETHUSDT', positionAmt: '1', positionSide: 'BOTH', entryPrice: '3000', unrealizedProfit: '10', leverage: '5' }]
+    }
+    const merged = source.parse(primary, context, [[
+      {
+        symbol: 'ETHUSDT', positionSide: 'BOTH', markPrice: '3100', liquidationPrice: '2500',
+        marginAsset: 'USDT', notional: '3100', entryPrice: '3000', unrealizedProfit: '10', leverage: '5'
+      },
+      { symbol: 'SOLUSDT', positionSide: 'BOTH', markPrice: '100' }
+    ]])
+    expect(merged.status).toBe('ok')
+    expect(merged.positions).toHaveLength(1)
+    expect(merged.positions?.[0]).toMatchObject({
+      nativeInstrumentId: 'ETHUSDT', markPrice: '3100', liquidationPrice: '2500', marginAsset: 'USDT',
+      notional: '3100', entryPrice: '3000', unrealizedPnl: '10', leverage: '5', availability: 'available',
+      missingReasons: []
+    })
+    expect(merged.missingReasons).not.toContain('missing-field')
+
+    const withoutRisk = source.parse(primary, context, [[]])
+    expect(withoutRisk.positions?.[0]).toMatchObject({
+      markPrice: null, liquidationPrice: null, marginAsset: null, notional: null, availability: 'unavailable'
+    })
+    expect(withoutRisk.positions?.[0]?.missingReasons).toContain('missing-field')
+    expect(withoutRisk.missingReasons).toContain('missing-field')
+  })
+
   it('OKX 交易账户/资金账户两个钱包分别解析；零余额跳过、资金账户可用量可回算', () => {
     const trading = sourceOf(okxExchangeDefinition, { kind: 'balances', accountScope: 'spot', wallet: 'trading' })
     const funding = sourceOf(okxExchangeDefinition, { kind: 'balances', accountScope: 'spot', wallet: 'funding' })

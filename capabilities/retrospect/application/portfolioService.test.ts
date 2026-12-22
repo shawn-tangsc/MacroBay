@@ -113,6 +113,7 @@ function binanceRoutes(): Readonly<Record<string, () => Response>> {
     '/fapi/v1/exchangeInfo': () => fakeResponse({ symbols: [{ symbol: 'ETHUSDT', baseAsset: 'ETH', quoteAsset: 'USDT', marginAsset: 'USDT', contractSize: '1', status: 'TRADING' }] }),
     '/api/v3/account': () => fakeResponse({ balances: [{ asset: 'BTC', free: '0.2', locked: '0' }] }),
     '/fapi/v2/account': () => fakeResponse({ totalMarginBalance: '100', totalUnrealizedProfit: '1', positions: [] }),
+    '/fapi/v3/positionRisk': () => fakeResponse([]),
     '/dapi/v1/positionRisk': () => fakeResponse([]),
     '/api/v3/myTrades': () => fakeResponse([]),
     '/fapi/v1/userTrades': () => fakeResponse([]),
