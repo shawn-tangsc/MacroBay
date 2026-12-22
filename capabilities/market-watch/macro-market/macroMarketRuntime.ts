@@ -56,6 +56,11 @@ export type MacroMarketRunResult =
  */
 export function createMacroMarketRuntime(deps: Readonly<{
   jobRuntime: JobRuntime
+  /**
+   * 当前前端产品 id：品种被永久拒绝那条通知的 settingsDrawer 落点靠它。统一装配下缺省从
+   * configure 注入的运行时身份取；直接装配的测试显式传入。
+   */
+  productId?: string
   resolveProfile: (sourceId: string) => Promise<Profile>
   getCredential: (credentialRef: string) => Promise<Credential | null>
   dataDirectory: string
@@ -117,7 +122,7 @@ export function createMacroMarketRuntime(deps: Readonly<{
       void notifySourceRefusal(deps.submitNotification,
         { sourceId: realMarketApiPolicy.sourceId, symbols }, new Date((deps.now ?? Date.now)()).toISOString(),
         // 两个运行期共用一份被拒清单：跨资产指数那条腿报的 USTEC 也要进同一条正文。
-        createSourceRefusalRegistry(store))
+        createSourceRefusalRegistry(store), deps.productId)
     }
   })
   registerMacroMarketJob(deps.jobRuntime, run)

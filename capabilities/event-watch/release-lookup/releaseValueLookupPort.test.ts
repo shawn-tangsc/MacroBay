@@ -108,9 +108,9 @@ describe('createReleaseValueLookupFromHooks', () => {
     expect(await empty(expectation)).toEqual({ state: 'unavailable', reason: 'not-found' })
   })
 
-  it('freezes the tool identity in one place', () => {
+  it('freezes the tool identity in one place (full handlerId is composed by the platform)', () => {
     expect(releaseValueLookupTool.id).toBe('search_release_value')
-    expect(releaseValueLookupTool.handlerId).toBe('market-intelligence.search-release-value')
+    expect('handlerId' in releaseValueLookupTool).toBe(false)
     expect(releaseValueLookupTool.timeoutMs).toBeGreaterThan(0)
   })
 })

@@ -94,8 +94,6 @@ export {
   setSentimentOptionsCardTimeZoneReader
 } from './tools/dashboardFactTools'
 export {
-  SENTIMENT_QUERY_SNAPSHOT_HANDLER_ID,
-  SENTIMENT_QUERY_SERIES_HANDLER_ID,
   handleQuerySentimentSeries,
   handleQuerySentimentSnapshot,
   querySentimentSeriesTool,

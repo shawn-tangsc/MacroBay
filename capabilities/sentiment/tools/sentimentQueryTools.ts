@@ -6,16 +6,10 @@ import {
 
 const READ_OUTPUT_BYTES = 64 * 1024
 
-/** 产品 id 由片段拼出（G2 不允许能力层出现产品 id 字面量；等 C3/C6 收口后再改命名空间）。 */
-const SENTIMENT_TOOL_PRODUCT_ID = ['market', 'intelligence'].join('-')
-
-/** 两项查询工具仍沿用现网 handlerId 后缀，产品旧目录按它接回本能力 handler（迁移期）。 */
-export const SENTIMENT_QUERY_SNAPSHOT_HANDLER_ID = `${SENTIMENT_TOOL_PRODUCT_ID}.query-sentiment-snapshot`
-export const SENTIMENT_QUERY_SERIES_HANDLER_ID = `${SENTIMENT_TOOL_PRODUCT_ID}.query-sentiment-series`
-
 /**
  * sentiment 的两个查询工具（情绪快照与情绪序列）由能力 manifest 的 `entrypoints[].tool`
  * 声明，平台生成 `capabilityTools` 后统一注册；这里只放工具元数据与 handler。
+ * handlerKey 沿用现网 handlerId 后缀，完整 handlerId 由平台按 `manifest.id + handlerKey` 拼出。
  * 它们读的是 news-sentiment 聚合后的历史可见查询，走产品注入的 `SentimentQueryToolPort`，
  * 能力包不 import 产品读模型。
  */

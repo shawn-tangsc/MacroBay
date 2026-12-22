@@ -44,7 +44,7 @@ describe('the macro-market runtime', () => {
     const runtime = jobRuntime()
     const atMs = Date.UTC(2026, 9, 14, 6, 0)
     const macro = createMacroMarketRuntime({
-      jobRuntime: runtime as never, dataDirectory: directory,
+      jobRuntime: runtime as never, productId: 'fixture-product', dataDirectory: directory,
       resolveProfile: async () => ({ credentialRef: 'twelve-data-market', enabled: true }),
       getCredential: async () => ({ apiKey: 'key' }), now: () => atMs,
       fetchImpl: (async () => response(basketPayload(atMs))) as unknown as typeof fetch
@@ -69,7 +69,7 @@ describe('the macro-market runtime', () => {
     const atMs = Date.UTC(2026, 9, 14, 11, 0)
     const errors: Readonly<{ message: string; sourceId: string }>[] = []
     const macro = createMacroMarketRuntime({
-      jobRuntime: runtime as never, dataDirectory: directory,
+      jobRuntime: runtime as never, productId: 'fixture-product', dataDirectory: directory,
       // The basket is switched off here; only the real index is enabled, so a stored real level can
       // only have come from the second collector.
       resolveProfile: async sourceId => sourceId === realMarketApiPolicy.sourceId
@@ -95,7 +95,7 @@ describe('the macro-market runtime', () => {
     const runtime = jobRuntime()
     const errors: Readonly<{ message: string; sourceId: string }>[] = []
     const macro = createMacroMarketRuntime({
-      jobRuntime: runtime as never, dataDirectory: directory,
+      jobRuntime: runtime as never, productId: 'fixture-product', dataDirectory: directory,
       resolveProfile: async sourceId => ({ credentialRef: sourceId, enabled: true }),
       getCredential: async () => ({ apiKey: 'key' }), now: () => Date.UTC(2026, 9, 14, 11, 0),
       fetchImpl: (async () => response({ message: 'unauthorized' }, 401)) as unknown as typeof fetch,
@@ -120,7 +120,7 @@ describe('the macro-market runtime', () => {
     const errors: unknown[] = []
     const fetchImpl = vi.fn()
     const macro = createMacroMarketRuntime({
-      jobRuntime: runtime as never, dataDirectory: directory,
+      jobRuntime: runtime as never, productId: 'fixture-product', dataDirectory: directory,
       resolveProfile: async () => ({ enabled: true }), getCredential: async () => null, now: () => Date.UTC(2026, 9, 14, 6, 0),
       fetchImpl: fetchImpl as unknown as typeof fetch, onError: error => errors.push(error)
     })
@@ -136,7 +136,7 @@ describe('the macro-market runtime', () => {
     const runtime = jobRuntime()
     const fetchImpl = vi.fn()
     const macro = createMacroMarketRuntime({
-      jobRuntime: runtime as never, dataDirectory: directory,
+      jobRuntime: runtime as never, productId: 'fixture-product', dataDirectory: directory,
       resolveProfile: async () => ({ credentialRef: 'ref', enabled: false }), getCredential: async () => ({ apiKey: 'key' }),
       fetchImpl: fetchImpl as unknown as typeof fetch, now: () => Date.UTC(2026, 9, 14, 6, 0)
     })
@@ -151,7 +151,7 @@ describe('the macro-market runtime', () => {
     const directory = mkdtempSync(join(tmpdir(), 'macro-runtime-')); directories.push(directory)
     const runtime = jobRuntime()
     const macro = createMacroMarketRuntime({
-      jobRuntime: runtime as never, dataDirectory: directory,
+      jobRuntime: runtime as never, productId: 'fixture-product', dataDirectory: directory,
       resolveProfile: async () => ({ credentialRef: 'ref', enabled: true }), getCredential: async () => { throw new Error('vault closed') },
       fetchImpl: (async () => response({})) as unknown as typeof fetch, now: () => Date.UTC(2026, 9, 14, 6, 0)
     })

@@ -72,6 +72,7 @@ async function compose(routes: Routes = {}, options: Readonly<{
   const profileStore = createSourceProfileStore(createInMemoryProfileStorage(), sourceCatalogReader, sourceItemReader)
   const credentialStore = createIntelligenceCredentialStore(createInMemoryIntelligenceCredentialStorage())
   const macro: MacroMarketRuntime = createMacroMarketRuntime({
+    productId: 'crypto',
     jobRuntime: {
       registerHandler: (id: string, handler: (payload: unknown, context: never) => Promise<void>) => { handlers.set(id, handler) },
       setSchedule: () => undefined,
@@ -220,7 +221,10 @@ describe('the real dollar index end to end', () => {
       // 声明是 `requiresUserAction`：没有动作平台会整条拒（`missing-action`），读者一条都收不到。
       actions: [{
         id: 'open-source-settings', kind: 'open',
-        deeplink: { scope: 'product', settingsDrawer: { productId: 'market-intelligence', menuId: 'sources' },
+        // 前端产品身份随产品改名走（crypto）：产品页只认 crypto 的 settingsDrawer，
+        // 仍写旧通知命名空间会让「去设置」落到产品页却打不开数据源抽屉。
+        deeplink: { scope: 'product', productId: 'crypto',
+          settingsDrawer: { productId: 'crypto', menuId: 'sources' },
           entityType: 'source', entityId: realMarketApiPolicy.sourceId }
       }]
     })

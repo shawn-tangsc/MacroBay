@@ -35,6 +35,8 @@ export type MarketWatchMacroMarketAccess = Readonly<{
 }>
 
 type RuntimeHandle = Readonly<{
+  /** 当前前端产品 id：configure 时由平台统一端口注入，拒绝通知的 settingsDrawer 落点靠它。 */
+  productId: string
   runtime?: ReturnType<typeof createCrossAssetRuntime>
   configuration: ReturnType<typeof createCrossAssetSourceConfiguration>
   store?: ReturnType<typeof createCrossAssetStore>
@@ -51,6 +53,11 @@ export function configureMarketWatchRuntimeAccess(next: RuntimeHandle | undefine
 /** 宏观行情运行期访问口：产品过渡期共享能力建好的那一份，未配置时返回 undefined。 */
 export function marketWatchMacroMarket(): MarketWatchMacroMarketAccess | undefined {
   return current?.macroMarket
+}
+
+/** 统一 configure 注入的前端产品 id；未配置时 undefined（调用方必须 fail-closed，不猜旧产品名）。 */
+export function marketWatchConfiguredProductId(): string | undefined {
+  return current?.productId
 }
 
 /** 跨资产租约动作（agent 写工具用）：调用时现取当前运行期，未配置按 unavailable 处理。 */

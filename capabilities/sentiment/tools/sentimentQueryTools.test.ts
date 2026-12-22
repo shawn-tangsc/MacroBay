@@ -5,8 +5,6 @@ import {
   handleQuerySentimentSnapshot,
   querySentimentSeriesTool,
   querySentimentSnapshotTool,
-  SENTIMENT_QUERY_SERIES_HANDLER_ID,
-  SENTIMENT_QUERY_SNAPSHOT_HANDLER_ID,
   setSentimentQueryToolPort
 } from './sentimentQueryTools'
 
@@ -22,8 +20,7 @@ describe('sentiment query tools', () => {
       'query-sentiment-snapshot',
       'query-sentiment-series'
     ])
-    expect(SENTIMENT_QUERY_SNAPSHOT_HANDLER_ID).toBe('market-intelligence.query-sentiment-snapshot')
-    expect(SENTIMENT_QUERY_SERIES_HANDLER_ID).toBe('market-intelligence.query-sentiment-series')
+    expect([querySentimentSnapshotTool, querySentimentSeriesTool].every(tool => !('handlerId' in tool))).toBe(true)
     for (const tool of [querySentimentSnapshotTool, querySentimentSeriesTool]) {
       expect(tool.schemaVersion).toBe(1)
       expect(tool.readOnly).toBe(true)

@@ -1,7 +1,6 @@
 import type { IntelligenceAgentCapability } from '@platform/ai/product-tools/capabilityTypes'
 import type { CapabilityToolDeclaration } from '@platform/capability-registry/types'
 
-import { CALENDAR_PRODUCT_ID } from '../application/eventWatchIdentity'
 import {
   calendarStateInputSchema,
   calendarStateOutputSchema,
@@ -17,11 +16,12 @@ import {
  * event-watch 的 3 个 agent 工具声明（`query_macro_calendar` / `get_calendar_state` /
  * `operate_macro_calendar`）：从产品旧工具目录归位到能力包，
  * 与同域 schema（`calendarToolSchemas` / `calendarWriteToolSchemas`）和 handler 同住一处。
- * handlerId 仍拼产品前缀（`CALENDAR_PRODUCT_ID`），产品聚合薄壳按 id 对回本能力 handler。
+ * handlerId 由平台按 `manifest.id + handlerKey` 统一拼出；工具元数据里不再写死产品前缀
+ * （旧前缀会与改名后的注册/目录键静默失配）。
  */
 const READ_OUTPUT_BYTES = 64 * 1024
 
-type EventWatchCalendarTool = IntelligenceAgentCapability & CapabilityToolDeclaration
+type EventWatchCalendarTool = Omit<IntelligenceAgentCapability, 'handlerId'> & CapabilityToolDeclaration
 
 export const eventWatchCalendarCapabilities: readonly EventWatchCalendarTool[] = Object.freeze([
   {
@@ -37,7 +37,7 @@ export const eventWatchCalendarCapabilities: readonly EventWatchCalendarTool[] =
     readOnly: true,
     requiresTemporalBoundary: true,
     requiresApproval: 'never',
-    handlerId: `${CALENDAR_PRODUCT_ID}.query-macro-calendar`,
+    handlerKey: 'query-macro-calendar',
     timeoutMs: 10_000,
     maxOutputBytes: READ_OUTPUT_BYTES
   },
@@ -54,7 +54,7 @@ export const eventWatchCalendarCapabilities: readonly EventWatchCalendarTool[] =
     readOnly: true,
     requiresTemporalBoundary: false,
     requiresApproval: 'never',
-    handlerId: `${CALENDAR_PRODUCT_ID}.get-calendar-state`,
+    handlerKey: 'get-calendar-state',
     timeoutMs: 5_000,
     maxOutputBytes: READ_OUTPUT_BYTES
   },
@@ -71,7 +71,7 @@ export const eventWatchCalendarCapabilities: readonly EventWatchCalendarTool[] =
     readOnly: false,
     requiresTemporalBoundary: false,
     requiresApproval: 'always',
-    handlerId: `${CALENDAR_PRODUCT_ID}.operate-macro-calendar`,
+    handlerKey: 'operate-macro-calendar',
     timeoutMs: 15_000,
     maxOutputBytes: READ_OUTPUT_BYTES
   }

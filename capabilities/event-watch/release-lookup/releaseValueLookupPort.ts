@@ -9,7 +9,6 @@
  * 产品代码不自己握 transport。宿主把 `searchWeb` 注进来，这里只负责判断与转发。
  */
 import type { WebSearchResponse, WebSearchSearchKeywordsRequest } from '@platform/ai/web-search'
-import { CALENDAR_PRODUCT_ID } from '../application/eventWatchIdentity'
 
 import {
   createCalendarReleaseValueLookup,
@@ -136,7 +135,6 @@ export const releaseValueLookupAbsence = Object.freeze({
 export const releaseValueLookupTool = Object.freeze({
   /** agent 看到的名字。 */
   id: 'search_release_value',
-  handlerId: `${CALENDAR_PRODUCT_ID}.search-release-value`,
   /**
    * 一次检索最多花多久：检索是外部网络，超过就当这一轮没找到，交给下一小时。
    *

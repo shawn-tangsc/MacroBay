@@ -2,20 +2,20 @@ import { describe, expect, it } from 'vitest'
 
 import { eventWatchCalendarCapabilities } from './calendarCapabilities'
 import { calendarWriteActionRules } from './calendarWriteToolSchemas'
-import { CALENDAR_PRODUCT_ID } from '../application/eventWatchIdentity'
 
 describe('event-watch 日历工具声明（归位自产品 agent-capabilities）', () => {
-  it('3 个工具声明齐，handlerId 仍拼产品前缀并与原产品聚合一致', () => {
+  it('3 个工具声明齐，handlerKey 后缀稳定且不写死产品前缀的完整 handlerId', () => {
     expect(eventWatchCalendarCapabilities.map(item => item.id)).toEqual([
       'query_macro_calendar',
       'get_calendar_state',
       'operate_macro_calendar'
     ])
-    expect(eventWatchCalendarCapabilities.map(item => item.handlerId)).toEqual([
-      `${CALENDAR_PRODUCT_ID}.query-macro-calendar`,
-      `${CALENDAR_PRODUCT_ID}.get-calendar-state`,
-      `${CALENDAR_PRODUCT_ID}.operate-macro-calendar`
+    expect(eventWatchCalendarCapabilities.map(item => item.handlerKey)).toEqual([
+      'query-macro-calendar',
+      'get-calendar-state',
+      'operate-macro-calendar'
     ])
+    expect(eventWatchCalendarCapabilities.every(item => !('handlerId' in item))).toBe(true)
     expect(eventWatchCalendarCapabilities.every(item => item.domain === 'calendar')).toBe(true)
   })
 

@@ -10,7 +10,7 @@ import { releaseValueLookupTool } from '../release-lookup/releaseValueLookupPort
  *
  * 它不是自动回补链的一环：日历侧的自动回补由服务函数直调、不经模型。
  */
-type EventWatchReleaseLookupTool = IntelligenceAgentCapability & CapabilityToolDeclaration
+type EventWatchReleaseLookupTool = Omit<IntelligenceAgentCapability, 'handlerId'> & CapabilityToolDeclaration
 
 export const releaseLookupCapabilities: readonly EventWatchReleaseLookupTool[] = Object.freeze([
   {
@@ -28,7 +28,6 @@ export const releaseLookupCapabilities: readonly EventWatchReleaseLookupTool[] =
     inputSchema: searchReleaseValueInputSchema,
     outputSchema: searchReleaseValueOutputSchema,
     // 一次外部检索最多 10 秒（超时值与工具身份同源，取读能力上限）：超过按这一轮没找到处理，交给下一轮。
-    handlerId: releaseValueLookupTool.handlerId,
     // 保留现网 handlerId 后缀（search-release-value）。
     handlerKey: 'search-release-value',
     schemaVersion: 1,
