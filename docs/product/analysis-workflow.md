@@ -2,14 +2,14 @@
 
 # Analysis workflow
 
-The market-intelligence workflow is designed to keep the question, the evidence, and the resulting
+The crypto analysis workflow is designed to keep the question, the evidence, and the resulting
 interpretation together.
 
 ![Analysis and agent. The screenshot shows the Chinese interface.](../assets/screenshots/dashboard-window-zh.png)
 
 ## 1. Choose a market or asset
 
-Start from the dashboard (**Intelligence** in the sidebar lands there) and select the market context
+Start from the dashboard (**Crypto** in the sidebar lands there) and select the market context
 you want to inspect. The selection determines which evidence the analysis can use. A broader question
 can still be asked without a selection, but the answer must then state that context is missing.
 

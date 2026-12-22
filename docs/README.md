@@ -24,9 +24,9 @@ Full walkthrough: **[Quick start](./getting-started/quick-start.md)**.
 
 1. **Settings → Model Service**: add a provider and its API key, enable it, and choose the default
    model for agents.
-2. **Settings → Intelligence Sources**: enable the sources you have access to and add any required
+2. **Settings → Data sources**: enable the sources you have access to and add any required
    credentials.
-3. Open **Intelligence** in the sidebar: it lands on the crypto dashboard.
+3. Open **Crypto** in the sidebar: it lands on the crypto dashboard.
 4. Ask the analyst agent a question, for example: *What changed in the last macro release, and
    which assets does it affect?*
 

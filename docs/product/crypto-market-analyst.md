@@ -2,7 +2,7 @@
 
 # Crypto Market Analyst
 
-The Crypto Market Analyst is the first live agent in MacroBay's market-intelligence module. It reads
+The Crypto Market Analyst is the first live agent in MacroBay's crypto product. It reads
 the crypto evidence you have configured — funding and positioning, spot and cross-asset moves,
 risk appetite, stablecoin supply, exchange and regulatory events, macro releases — and publishes
 conditional analysis next to the dashboard that produced it.
@@ -105,7 +105,7 @@ configured under **Settings → Basic settings**.
 6. **Run the self-test.** **Test proxy** reports something like
    `Proxy self-test: passed (HTTP 200, 0.8s via http://127.0.0.1:7890)`; a failure shows the error code
    and the target host.
-7. **Retry the source.** Open **Settings → Intelligence Sources**, pick the source marked **Proxy
+7. **Retry the source.** Open **Settings → Data sources**, pick the source marked **Proxy
    required**, and choose **Test connection**. The source then collects on the frequency you set;
    this version has no control to trigger a collection by hand.
 
@@ -121,7 +121,7 @@ The setting applies immediately; no restart is needed.
 | Authentication error | The proxy requires a username and password | Use a local port without auth, or an address format that carries credentials |
 | Everything fails after changing networks | Corporate network or hotspot blocks the proxy | Move back to a reachable network, or switch to the system proxy |
 
-![Intelligence sources settings. The screenshot shows the Chinese interface.](../assets/screenshots/sources.png)
+![Data source settings. The screenshot shows the Chinese interface.](../assets/screenshots/sources.png)
 
 ## 1. Configure the model
 
@@ -138,16 +138,16 @@ providers exposes a model the agent runtime can use.
 ## 2. Enable the sources
 
 The analyst has no separate switch-on step: its evidence is whatever sources you enable. Open
-**Settings → Intelligence Sources** and enable the sources behind the three **required** presets in
+**Settings → Data sources** and enable the sources behind the three **required** presets in
 the table above. This does not add credentials, and it does not fetch data — that is the next two
 steps.
 
-**Intelligence** in the sidebar lands on the dashboard; once a source is enabled and has collected
+**Crypto** in the sidebar lands on the dashboard; once a source is enabled and has collected
 data, its panel lights up.
 
 ## 3. Add credentials where they are required
 
-Go to **Settings → Intelligence Sources**. The left pane is the source tree, filterable by
+Go to **Settings → Data sources**. The left pane is the source tree, filterable by
 All / Calendar / Dashboard / Pending / Advanced. Select a provider to open its detail pane.
 
 A handful of endpoints need credentials, and all of them take an API key — except BEA, which uses a
@@ -239,13 +239,13 @@ the cutoff the query used. A later revision is not folded back into the earlier 
 
 | Symptom | Likely cause | What to do |
 | --- | --- | --- |
-| A panel is empty or says "not configured" | The source is off, or its key is missing | **Settings → Intelligence Sources**: enable it, save the key, run it once |
+| A panel is empty or says "not configured" | The source is off, or its key is missing | **Settings → Data sources**: enable it, save the key, run it once |
 | "Awaiting first collection" never clears | Manual preset | Switch the preset to Balanced or Frequent, then wait for the next scheduled collection |
 | Source health shows failed | Network, proxy, key, or rate limit | Read the last run summary, then retry |
 | A panel warns about the network, or stays empty | The source needs a local proxy | Follow "Setting up the local proxy" above, then retry the source |
 | The agent says no model is selected | No enabled provider with a compatible model | **Settings → Model Service** |
 | No analysis is produced | Analysis is off, no new event group, or the service is starting | Turn analysis on, or press **Analyze now** |
-| The calendar is empty | Official schedules are not collected or imported | **Settings → Macro calendar**, then collect or sync |
+| The calendar is empty | Official schedules are not collected or imported | **Settings → Data sources**, then collect or sync |
 | A provider is marked "pending" | The source is not implemented yet | Nothing to configure; it stays unavailable on purpose |
 
 ## Limits

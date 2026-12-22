@@ -24,15 +24,15 @@ main process and the platform secret store.
 If the page reports `provider-not-ready`, check that the provider is enabled, the key is saved, and
 the model is enabled.
 
-## 2. Enable the intelligence sources
+## 2. Enable the data sources
 
-Open **Settings → Intelligence Sources**.
+Open **Settings → Data sources**.
 
 1. Enable the sources you have access to.
 2. Add credentials for any source that requires them.
 3. Keep the default collection presets unless you have a reason to change them.
 
-![Intelligence source configuration. The screenshot shows the Chinese interface.](../assets/screenshots/sources.png)
+![Data source configuration. The screenshot shows the Chinese interface.](../assets/screenshots/sources.png)
 
 The dashboard only renders panels backed by enabled sources. A missing or disabled source produces an
 explicit gap; it is not silently filled with a neutral value.
@@ -43,7 +43,7 @@ check the network and proxy settings before assuming the source is broken.
 
 ## 3. Open the dashboard
 
-Open **Intelligence** in the sidebar: it lands on the crypto dashboard.
+Open **Crypto** in the sidebar: it lands on the crypto dashboard.
 
 The dashboard groups:
 
