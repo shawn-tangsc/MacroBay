@@ -14,7 +14,7 @@ item, not a local call.
 ## One palette, one owner
 
 The five line colours live in exactly one block:
-`products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css` — the dark default at
+`products/crypto/desktop/pages/intelligence/cryptoDashboard.css` — the dark default at
 `:51-55`, the light remap at `:root[data-theme='light'] .mi-crypto-dashboard` `:681-685`.
 
 | Token | Line | Dark | Light |

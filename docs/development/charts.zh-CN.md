@@ -11,7 +11,7 @@
 ## 一套色板，一个 owner
 
 五条线的颜色只在同一个块里定义：
-`products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css`——深色默认值在
+`products/crypto/desktop/pages/intelligence/cryptoDashboard.css`——深色默认值在
 `:51-55`，浅色重映射在 `:root[data-theme='light'] .mi-crypto-dashboard` `:681-685`。
 
 | token | 哪条线 | 深色 | 浅色 |
