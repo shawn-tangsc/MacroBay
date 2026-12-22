@@ -39,7 +39,7 @@ export function BazaarSurface(props: BazaarSurfaceProps): ReactElement {
   const widthPx = size === undefined ? 1200 : Math.max(320, size.w)
 
   return (
-    <div className="mi-bazaar mi-bazaar--surface" data-task="idle">
+    <div className="mi-bazaar mi-bazaar--surface" data-task="busy">
       <div ref={measureRef} className="mi-bz-measure" aria-hidden="true" />
       <SideDrawer
         title={resolveText(bazaarKey('brand.title'))}
@@ -51,7 +51,6 @@ export function BazaarSurface(props: BazaarSurfaceProps): ReactElement {
           snapshot={bazaarStaticSnapshot}
           resolveText={resolveText}
           time={time}
-          busy={false}
           includeTopBar
           topBarAs="div"
           brandHeading="div"

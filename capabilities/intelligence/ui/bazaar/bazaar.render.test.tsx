@@ -44,12 +44,12 @@ function renderElement(element: ReturnType<typeof createElement>): HTMLDivElemen
   return host
 }
 
-function renderPage(busy = false): HTMLDivElement {
+function renderPage(busy?: boolean): HTMLDivElement {
   return renderElement(createElement(BazaarPage, {
     snapshot: bazaarStaticSnapshot,
     resolveText: resolveZh,
     time: timeUtc,
-    busy
+    ...(busy === undefined ? {} : { busy })
   }))
 }
 
@@ -77,11 +77,12 @@ afterEach(() => {
 })
 
 describe('申猴 · 情报黑市 v2 静态还原', () => {
-  it('默认空闲态：四枚药丸、10 张热点卡、60 条舆情、最新有判读的一条详情、空闲全静', () => {
+  it('默认按原稿 v1 就播忙碌动效：顶栏 BUSY、状态语、情报条 3.4s 轮播，且保留已定内容', () => {
     const el = renderPage()
     const pills = el.querySelectorAll('.top .pill')
     expect(pills).toHaveLength(4)
-    expect(pills[0]?.textContent).toBe('IDLE · 空闲')
+    expect(pills[0]?.textContent).toBe('BUSY · 班组在动')
+    expect(pills[0]?.className).toContain('live')
     expect(pills[1]?.textContent).toBe('热点库 + 舆情库 · 真实抓取')
     expect(pills[2]?.className).toContain('warn')
     expect(pills[2]?.textContent).toBe('每条新新闻自动交给申猴')
@@ -117,7 +118,26 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(detail).not.toContain('极性')
     expect(detail).not.toContain('强度')
 
-    // 空闲：待命、无「正在…」、终端一行「暂无进行中的任务」。
+    // 默认忙碌：状态语、两位副手都在动、情报条 3.4s 轮播。
+    expect(el.querySelector('.monkey-status')?.textContent).toContain('申猴判读：')
+    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['正在取数', '正在提炼'])
+    expect(el.querySelector('.mi-bazaar')?.getAttribute('data-task')).toBe('busy')
+    const frontNews = el.querySelector('.slip.front .st')?.textContent
+    expect(frontNews).toBe(bazaarStaticSnapshot.news[0]!.title)
+    act(() => { vi.advanceTimersByTime(3400) })
+    expect(el.querySelector('.slip.front .st')?.textContent).toBe(bazaarStaticSnapshot.hotTopics[0]!.tag)
+    expect(el.querySelector('.monkey-status')?.textContent).toContain('申猴盯热点')
+    // 青尾 0ms 先出、墨尾 900ms 后才出字。
+    act(() => { vi.advanceTimersByTime(45) })
+    expect(el.querySelector('.dep.qing .term .ln')?.textContent ?? '').not.toBe('')
+    expect(el.querySelectorAll('.dep.mo .term .ln')).toHaveLength(0)
+    act(() => { vi.advanceTimersByTime(900) })
+    expect(el.querySelectorAll('.dep.mo .term .ln').length).toBeGreaterThan(0)
+  })
+
+  it('内部 busy=false 仍可回到空闲静止（以后接真实任务信号用，界面无开关）', () => {
+    const el = renderPage(false)
+    expect(el.querySelector('.top .pill')?.textContent).toBe('IDLE · 空闲')
     expect(el.querySelector('.monkey-status')?.textContent).toContain('申猴待命')
     expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['待命', '待命'])
     expect([...el.querySelectorAll('.dep .term')].map((node) => node.textContent)).toEqual([
@@ -127,6 +147,9 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.textContent).not.toContain('正在取数')
     expect(el.textContent).not.toContain('正在提炼')
     expect(el.querySelector('.mi-bazaar')?.getAttribute('data-task')).toBe('idle')
+    const front = el.querySelector('.slip.front .st')?.textContent
+    act(() => { vi.advanceTimersByTime(7000) })
+    expect(el.querySelector('.slip.front .st')?.textContent).toBe(front)
   })
 
   it('点热点卡/舆情行换详情；窗口五档只筛列表、右栏保持原选', () => {
@@ -161,11 +184,26 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
 
   it('忙碌态只在 busy=true 时出现；减少动效时不轮播、终端整段静态输出，卸载后定时器清零', () => {
     stubReducedMotion(true)
-    const el = renderPage(true)
+    const raf = vi.fn((_cb: FrameRequestCallback) => 1)
+    vi.stubGlobal('requestAnimationFrame', raf)
+    HTMLCanvasElement.prototype.getContext = (() => ({
+      setTransform: () => undefined,
+      clearRect: () => undefined,
+      beginPath: () => undefined,
+      moveTo: () => undefined,
+      lineTo: () => undefined,
+      stroke: () => undefined,
+      arc: () => undefined,
+      fill: () => undefined,
+      strokeStyle: '',
+      fillStyle: ''
+    })) as unknown as typeof HTMLCanvasElement.prototype.getContext
+    const el = renderPage()
     expect(el.querySelector('.top .pill')?.textContent).toBe('BUSY · 班组在动')
     expect(el.querySelector('.monkey-status')?.textContent).toContain('申猴判读：')
     expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['正在取数', '正在提炼'])
     expect(el.querySelector('.mi-bazaar')?.getAttribute('data-task')).toBe('busy')
+    expect(raf).not.toHaveBeenCalled()
     const frontTitle = el.querySelector('.slip.front .st')?.textContent
     expect(frontTitle).toBe(bazaarStaticSnapshot.news[0]!.title)
     expect([...el.querySelectorAll('.dep .term .ln')].length).toBeGreaterThan(0)
@@ -188,6 +226,9 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelector('.side-drawer__body .top')?.textContent ?? '').toContain('申猴 · 情报黑市')
     expect(el.querySelector('.side-drawer__body .mi-bz-screen .main')).not.toBeNull()
     expect(el.querySelectorAll('.hot-card')).toHaveLength(10)
+    expect(el.querySelector('.mi-bazaar--surface')?.getAttribute('data-task')).toBe('busy')
+    expect(el.querySelector('.side-drawer__body .top .pill')?.textContent).toBe('BUSY · 班组在动')
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
     const close = el.querySelector('.side-drawer__controls button')
     expect(close).not.toBeNull()
     act(() => { testWindow.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })

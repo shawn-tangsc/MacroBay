@@ -1,8 +1,8 @@
 /*
- * 申猴 · 情报黑市 — v2 设计稿（/Users/tangsicheng/Desktop/申猴情报黑市-v2，2026-12-22 23:54 版）的 1:1 转写。
+ * 申猴 · 情报黑市 — 原稿 v1（/Users/tangsicheng/Desktop/申猴情报黑市）的 1:1 转写。
  * 全部选择器收进 .mi-bazaar 作用域；设计 :root 的颜色/字号/字重收进本作用域 token，选择器只用 var()。
- * 断点按宿主容器（@container，无命名，最近的 size 容器即宿主）；常驻动画只在忙碌态（data-task="busy"）播放，
- * 空闲态静止，prefers-reduced-motion 下 CSS 与 JS 都真停。
+ * 断点按宿主容器（@container，无命名，最近的 size 容器即宿主）；默认就是原稿忙碌动效，
+ * prefers-reduced-motion 下 CSS 与 JS 都真停；页签不活动时由 JS 停轮播/打字机/粒子。
  */
 .mi-bazaar{
   --bz-bg: #06040f;
@@ -308,38 +308,10 @@
 
 @container (max-width:1240px){
   .mi-bazaar .main{
-    grid-template-columns:clamp(280px,26cqw,320px) minmax(0,1fr) clamp(300px,28cqw,360px);
-    grid-template-rows:minmax(0,1fr);
+    grid-template-columns:470px minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr) 620px;
   }
-  .mi-bazaar .hot-panel{max-height:46cqh}
-  .mi-bazaar .hot-grid{min-height:0}
-  .mi-bazaar .detail{grid-column:auto;max-height:none;min-height:0;height:auto}
-}
-@container (max-width:1000px){
-  .mi-bazaar .app{height:auto;min-height:100cqh;grid-template-rows:auto auto}
-  .mi-bazaar .top{flex-wrap:wrap;height:auto;padding:10px 12px;gap:8px}
-  .mi-bazaar .brand{min-width:0}
-  .mi-bazaar .brand .sub{white-space:normal}
-  .mi-bazaar .pills{gap:6px}
-  .mi-bazaar .main{
-    grid-template-columns:clamp(240px,32cqw,300px) minmax(0,1fr);
-    grid-template-rows:auto auto;
-    height:auto;min-height:0;align-items:start;
-  }
-  .mi-bazaar .stage-panel{height:clamp(520px,72cqh,720px)}
-  .mi-bazaar .mid{align-self:start}
-  .mi-bazaar .hot-panel{flex:none;max-height:44cqh}
-  .mi-bazaar .hot-grid{min-height:0}
-  .mi-bazaar .news-panel{flex:none;height:clamp(300px,52cqh,460px)}
-  .mi-bazaar .detail{grid-column:1 / -1;height:auto}
-  .mi-bazaar .detail-body{height:auto;max-height:none;overflow:visible}
-}
-@container (max-width:640px){
-  .mi-bazaar .main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto}
-  .mi-bazaar .stage-panel, .mi-bazaar .mid, .mi-bazaar .detail{grid-column:1}
-  .mi-bazaar .stage-panel{height:clamp(520px,72cqh,720px)}
-  .mi-bazaar .hot-panel{max-height:34cqh}
-  .mi-bazaar .news-panel{height:clamp(280px,46cqh,420px)}
+  .mi-bazaar .detail{grid-column:1 / -1;max-height:none;min-height:0;height:auto}
 }
 @container (max-height:940px){
   .mi-bazaar .scene{max-height:39cqh}
@@ -349,13 +321,23 @@
 @media (prefers-reduced-motion:reduce){
   .mi-bazaar, .mi-bazaar *, .mi-bazaar *::before, .mi-bazaar *::after{animation: none !important;transition: none !important}
 }
-
-
-.mi-bazaar[data-task="idle"] .scene .hero, .mi-bazaar[data-task="idle"] .holo .r1, .mi-bazaar[data-task="idle"] .holo .r2, .mi-bazaar[data-task="idle"] .holo .r3, .mi-bazaar[data-task="idle"] .holo .sweep, .mi-bazaar[data-task="idle"] .holo .beam, .mi-bazaar[data-task="idle"] .dep .badge, .mi-bazaar[data-task="idle"] .monkey-status .dot, .mi-bazaar[data-task="idle"] .dep .st i, .mi-bazaar[data-task="idle"] .term .caret, .mi-bazaar[data-task="idle"] .slip .prog i, .mi-bazaar[data-task="idle"] .dep .meter > i{animation: none}
-.mi-bazaar[data-task="idle"] .holo .beam{opacity:.45}
-.mi-bazaar[data-task="idle"] .slip .scan{display:none}
-.mi-bazaar[data-task="idle"] .slip .prog{display:none}
-.mi-bazaar[data-task="idle"] .dep .meter > i{width:0}
+/* 更窄宽度单列兜底（1080 窗口内容区约 1036 仍命中上方 ≤1240 的两列 + 详情落底）。 */
+@container (max-width:760px){
+  .mi-bazaar .app{height:auto;min-height:100cqh;grid-template-rows:auto auto}
+  .mi-bazaar .top{flex-wrap:wrap;height:auto;padding:10px 12px;gap:8px}
+  .mi-bazaar .brand{min-width:0}
+  .mi-bazaar .brand .sub{white-space:normal}
+  .mi-bazaar .pills{gap:6px}
+  .mi-bazaar .main{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto auto auto;
+    height:auto;min-height:0;align-items:start;
+  }
+  .mi-bazaar .stage-panel, .mi-bazaar .mid, .mi-bazaar .detail{grid-column:1}
+  .mi-bazaar .stage-panel{height:clamp(520px,72cqh,720px)}
+  .mi-bazaar .detail{height:auto}
+  .mi-bazaar .detail-body{height:auto;max-height:none;overflow:visible}
+}
 
 
 .mi-bazaar .hot-grid:empty{display:none}
@@ -375,6 +357,3 @@
 .mi-bazaar .mi-bz-screen{height:100%;min-height:0}
 .mi-bazaar .mi-bz-measure{position:absolute;inset:0;visibility:hidden;pointer-events:none;z-index:-1}
 .mi-bazaar .news-list .detail-empty{height:auto;padding:30px 10px}
-@container (min-width:1001px){
-  .mi-bazaar .main{min-height:704px}
-}

@@ -104,7 +104,7 @@ describe('申猴 · 情报黑市复核修改', () => {
     const screen = (active: boolean): ReturnType<typeof createElement> => createElement(PageActivationProvider, {
       active,
       children: createElement(BazaarScreen, {
-        snapshot: bazaarStaticSnapshot, resolveText: resolveZh, time: timeUtc, busy: true, includeTopBar: true
+        snapshot: bazaarStaticSnapshot, resolveText: resolveZh, time: timeUtc, includeTopBar: true
       })
     })
     const el = renderElement(screen(false))
@@ -262,10 +262,15 @@ describe('申猴 · 情报黑市复核修改', () => {
     const el = renderElement(createElement(BazaarPageEntry))
     expect(el.querySelector('.mi-bazaar.mi-bazaar-page')).not.toBeNull()
     expect(el.querySelector('.top')?.textContent ?? '').toContain('申猴 · 情报黑市')
+    expect(el.querySelector('.top .pill')?.textContent).toBe('BUSY · 班组在动')
     expect(el.querySelectorAll('.hot-card')).toHaveLength(10)
-    expect(el.querySelector('.mi-bazaar-page')?.getAttribute('data-task')).toBe('idle')
+    expect(el.querySelector('.mi-bazaar-page')?.getAttribute('data-task')).toBe('busy')
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
+    act(() => { vi.advanceTimersByTime(3400) })
+    expect(el.querySelector('.slip.front .st')?.textContent).toBe(bazaarStaticSnapshot.hotTopics[0]!.tag)
     act(() => { root?.unmount() })
     root = null
+    expect(vi.getTimerCount()).toBe(0)
     const bar = renderElement(createElement(BazaarTopBar, {
       busy: false, resolveText: resolveZh, time: timeUtc, as: 'div'
     }))
@@ -275,6 +280,8 @@ describe('申猴 · 情报黑市复核修改', () => {
 
   it('抽屉平台标题行/关闭键走 bz 暗色 token；抽屉品牌标题降为非 heading，页面保留 h1；两入口 top 用 div', () => {
     const surface = renderElement(createElement(BazaarSurface, { onClose: () => undefined }))
+    expect(surface.querySelector('.mi-bazaar--surface')?.getAttribute('data-task')).toBe('busy')
+    expect(surface.querySelector('.side-drawer__body .top .pill')?.textContent).toBe('BUSY · 班组在动')
     expect(surface.querySelector('.side-drawer__header h2')?.textContent ?? '').toContain('申猴 · 情报黑市')
     expect(surface.querySelector('.side-drawer__body .brand h1')).toBeNull()
     expect(surface.querySelector('.side-drawer__body .brand .brand-title')?.tagName).toBe('DIV')

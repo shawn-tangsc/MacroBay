@@ -40,6 +40,22 @@ function sourceOf(name: string): string {
   return readFileSync(join(BAZAAR_DIR, name), 'utf8')
 }
 
+/** 取出以 `header` 开头、大括号配平的整段 CSS 块。 */
+function cssBlock(css: string, header: string): string {
+  const start = css.indexOf(header)
+  expect(start, header).toBeGreaterThanOrEqual(0)
+  let depth = 0
+  for (let index = start; index < css.length; index += 1) {
+    const char = css[index]
+    if (char === '{') depth += 1
+    if (char === '}') {
+      depth -= 1
+      if (depth === 0) return css.slice(start, index + 1)
+    }
+  }
+  throw new Error(`unbalanced css block: ${header}`)
+}
+
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry)
@@ -174,19 +190,19 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(badge).not.toContain('eyeMask-monkey-mo')
   })
 
-  it('样式按宿主容器断点、作用域 token、空闲停动与 reduced-motion 真停', () => {
+  it('样式按原稿 v1 容器断点、作用域 token、默认动效与 reduced-motion 真停', () => {
     const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
     expect(css).toContain('container-type:size')
     expect(css).toContain('@container (max-width:1240px)')
-    expect(css).toContain('@container (max-width:1000px)')
-    expect(css).toContain('@container (max-width:640px)')
     expect(css).toContain('@container (max-height:940px)')
     expect(css).not.toContain('vh')
     expect(css).not.toMatch(/@media\s*\(max-width/u)
     expect(css).toContain('prefers-reduced-motion')
     expect(css).toContain('animation: none !important')
     expect(css).toContain('transition: none !important')
-    expect(css).toContain('.mi-bazaar[data-task="idle"]')
+    // 原稿 v1 默认就播动画：不再有把空闲态动画全停的规则。
+    expect(css).not.toContain('[data-task="idle"]')
+    expect(css).not.toContain('@container (max-width:1000px)')
     expect(css).toContain('.mi-bazaar--surface .side-drawer')
     expect(css).toContain('.mi-bazaar .dep .badge')
     expect(css).not.toContain('img.badge')
@@ -204,6 +220,24 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
       const source = sourceOf(name)
       expect(/[\u4e00-\u9fff]{2,}/u.test(source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), name).toBe(false)
     }
+  })
+
+  it('原稿 v1 断点：≤1240 两列 470px + 详情落底 620px；≤940 高 scene 39cqh；1080 内容区约 1036 仍两列', () => {
+    const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
+    const twoCol = cssBlock(css, '@container (max-width:1240px)')
+    expect(twoCol).toContain('grid-template-columns:470px minmax(0,1fr)')
+    expect(twoCol).toContain('grid-template-rows:minmax(0,1fr) 620px')
+    expect(twoCol).toContain('.mi-bazaar .detail{grid-column:1 / -1;max-height:none;min-height:0;height:auto}')
+    const short = cssBlock(css, '@container (max-height:940px)')
+    expect(short).toContain('max-height:39cqh')
+    // 更窄单列兜底不得命中 1080 窗口内容区（约 1036）。
+    const narrowHeader = '@container (max-width:760px)'
+    expect(cssBlock(css, narrowHeader)).toContain('grid-template-columns:minmax(0,1fr)')
+    const narrowMax = Number(/max-width:(\d+)px/u.exec(narrowHeader)?.[1] ?? '0')
+    expect(narrowMax).toBeGreaterThan(0)
+    expect(narrowMax).toBeLessThan(1036)
+    // 1080 内容区落在 761–1240 之间，命中上面的两列 + 详情落底。
+    expect(1036).toBeLessThanOrEqual(1240)
   })
 
   it('入口走殿里头像 surface（bazaar / primary），不占左侧产品主菜单；生成物有装载器', () => {
