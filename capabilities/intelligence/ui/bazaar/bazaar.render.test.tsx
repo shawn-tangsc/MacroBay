@@ -444,14 +444,14 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
   it('列表读失败/窗口空/热点未抓取/热点读失败/详情缺失走各自状态', async () => {
     const failed = await renderPage({ listState: 'unavailable' })
     expect(failed.querySelector('.news-list [data-state="error"]')).not.toBeNull()
-    expect(failed.querySelector('.news-list')?.textContent).toContain('舆情列表没有读出来')
+    expect(failed.querySelector('.news-list')?.textContent).toContain('舆情流水没有读出来')
     expect(failed.querySelector('.news-panel .meta')).toBeNull()
     act(() => { root?.unmount() })
     root = null
 
     const empty = await renderPage({ windowEmpty: true })
     expect(empty.querySelector('.news-list [data-state="empty"]')).not.toBeNull()
-    expect(empty.querySelector('.news-list')?.textContent).toContain('这个时间窗口没有舆情')
+    expect(empty.querySelector('.news-list')?.textContent).toContain('这个时间窗口里没有舆情')
     act(() => { root?.unmount() })
     root = null
 
@@ -468,13 +468,25 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
     root = null
 
     const missing = await renderPage({ detailMissing: true })
-    expect(missing.querySelector('.detail-empty')?.textContent).toBe('这条新闻已经不在当前列表里')
+    expect(missing.querySelector('.detail-empty')?.textContent).toBe('这条新闻已经不在了')
+  })
+
+  it('两列都无可选项：读失败用 nothingReadable，读成功确实为空才用 noSelectable', async () => {
+    const unreadable = await renderPage({ listState: 'unavailable', hotState: 'unavailable' })
+    expect(unreadable.querySelector('.detail-empty')?.textContent).toBe('热点或舆情没有读出来，暂时没有可看的条目')
+    expect(unreadable.querySelector('.detail-empty')?.textContent).not.toContain('暂无可查看')
+    act(() => { root?.unmount() })
+    root = null
+
+    const emptySnapshot = { ...bazaarFixtureSnapshot, news: [], hotTopics: [] }
+    const empty = await renderPage({ snapshot: emptySnapshot })
+    expect(empty.querySelector('.detail-empty')?.textContent).toBe('暂无可查看的热点或舆情')
   })
 
   it('分析结论读失败落在两卡位置；投影缺用玻璃卡纯文字；正文缺两句替代空正文', async () => {
     const failed = await renderPage({ analysisFailed: true })
     expect(failed.querySelector('.analysis-cards [data-state="error"]')).not.toBeNull()
-    expect(failed.querySelector('.analysis-cards')?.textContent).toContain('这条新闻的分析结论读不到')
+    expect(failed.querySelector('.analysis-cards')?.textContent).toContain('这条新闻的分析结论没有读出来')
     act(() => { root?.unmount() })
     root = null
 

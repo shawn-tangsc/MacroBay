@@ -23,6 +23,7 @@ export type DetailPanelProps = Readonly<{
   newsDetail: BazaarLiveDetail
   hasSelectable: boolean
   listsLoading: boolean
+  nothingReadable: boolean
   onRetryPatrol: () => void
   onRetryNewsDetail: () => void
   resolveText: BazaarResolveText
@@ -32,7 +33,7 @@ export type DetailPanelProps = Readonly<{
 /** 右栏：热点详情 / 新闻详情 / 初始空态 / 加载/失败/缺失态。 */
 export function DetailPanel(props: DetailPanelProps): ReactElement {
   const {
-    selection, hotTopics, hotCapturedAt, patrol, newsDetail, hasSelectable, listsLoading,
+    selection, hotTopics, hotCapturedAt, patrol, newsDetail, hasSelectable, listsLoading, nothingReadable,
     onRetryPatrol, onRetryNewsDetail, resolveText: t, time
   } = props
   if (selection.kind === 'hot') {
@@ -124,7 +125,9 @@ export function DetailPanel(props: DetailPanelProps): ReactElement {
         ? <BazaarLoading fill />
         : (
           <div className="detail-empty">
-            {hasSelectable ? t(bazaarKey('detail.empty')) : t(bazaarKey('state.noSelectable'))}
+            {hasSelectable
+              ? t(bazaarKey('detail.empty'))
+              : t(bazaarKey(nothingReadable ? 'state.nothingReadable' : 'state.noSelectable'))}
           </div>
         )}
     </section>

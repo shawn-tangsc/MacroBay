@@ -121,6 +121,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
 
   const hasSelectable = (live.news.state === 'available' && live.news.items.length > 0)
     || (live.hot.state === 'available' && live.hot.items.length > 0)
+  const nothingReadable = live.news.state === 'unavailable' || live.hot.state === 'unavailable'
 
   const main = (
     <div className="main">
@@ -167,7 +168,8 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
         patrol={live.patrol}
         newsDetail={live.detail}
         hasSelectable={hasSelectable}
-        listsLoading={live.news.state === 'loading'}
+        listsLoading={live.news.state === 'loading' || live.hot.state === 'loading'}
+        nothingReadable={nothingReadable}
         onRetryPatrol={live.retryPatrol}
         onRetryNewsDetail={live.retryDetail}
         resolveText={resolveText}

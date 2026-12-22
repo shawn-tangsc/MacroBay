@@ -18,15 +18,16 @@ export const bazaarText = {
       busy: 'BUSY · 班组在动'
     },
     state: {
-      listUnavailable: '舆情列表没有读出来：{reason}',
+      listUnavailable: '舆情流水没有读出来：{reason}',
       hotUnavailable: '热点榜没有读出来：{reason}',
       detailUnavailable: '这条新闻没有读出来：{reason}',
-      analysisUnavailable: '这条新闻的分析结论读不到：{reason}',
-      patrolUnavailable: '解读读不到：{reason}',
+      analysisUnavailable: '这条新闻的分析结论没有读出来：{reason}',
+      patrolUnavailable: '解读没有读出来：{reason}',
       hotNotCaptured: '尚未抓取热点榜',
-      windowEmpty: '这个时间窗口没有舆情',
-      detailMissing: '这条新闻已经不在当前列表里',
+      windowEmpty: '这个时间窗口里没有舆情',
+      detailMissing: '这条新闻已经不在了',
       noSelectable: '暂无可查看的热点或舆情',
+      nothingReadable: '热点或舆情没有读出来，暂时没有可看的条目',
       bodyFailed: '正文没抓到，判断依据只有标题与摘要。',
       bodyShort: '正文太短，判断依据只有标题与摘要。',
       analysisMissing: '这条新闻的分析结论读不到'
@@ -178,18 +179,19 @@ export const bazaarText = {
       busy: 'BUSY · Crew working'
     },
     state: {
-      listUnavailable: 'The sentiment list could not be loaded: {reason}',
-      hotUnavailable: 'The hot board could not be loaded: {reason}',
-      detailUnavailable: 'This news item could not be loaded: {reason}',
-      analysisUnavailable: 'The analysis for this news item could not be read: {reason}',
-      patrolUnavailable: 'The interpretation could not be loaded: {reason}',
+      listUnavailable: 'The sentiment stream could not be read: {reason}',
+      hotUnavailable: 'The hot board could not be read: {reason}',
+      detailUnavailable: 'This news item could not be read: {reason}',
+      analysisUnavailable: 'The analysis conclusion for this news item could not be read: {reason}',
+      patrolUnavailable: 'The interpretation could not be read: {reason}',
       hotNotCaptured: 'No hot board has been captured yet.',
-      windowEmpty: 'No sentiment items in this time window.',
-      detailMissing: 'This news item is no longer in the list.',
-      noSelectable: 'No hot topics or news to show yet.',
-      bodyFailed: 'The body could not be fetched; this view relies on the headline and summary.',
-      bodyShort: 'The body is too short; this view relies on the headline and summary.',
-      analysisMissing: 'The analysis for this news item could not be read.'
+      windowEmpty: 'There are no sentiment items in this time window.',
+      detailMissing: 'This news item is no longer available.',
+      noSelectable: 'No hot topics or sentiment items to view yet.',
+      nothingReadable: 'The hot topics or the sentiment stream could not be read, so there is nothing to view yet.',
+      bodyFailed: 'The body could not be fetched; it was judged from the headline and summary only.',
+      bodyShort: 'The body is too short; it was judged from the headline and summary only.',
+      analysisMissing: 'The analysis conclusion for this news item could not be read.'
     },
     common: {
       dash: '—'
