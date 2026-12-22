@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 
+import { seedConclusionWorkLogRow } from '@platform/agent-hall/store/workLogTestSeed'
 import { ANALYSIS_WORK_LOG_OBJECT_UNAVAILABLE, analysisWorkLogContent } from './analysisWorkLogContent'
 import { analysisWorkLogContentOfRun } from './analysisWorkLogContentOfRun'
 
@@ -15,7 +16,6 @@ function makeDatabase(): DatabaseSync {
   database.exec(`
     create table mi_analysis_runs (id text primary key, module_id text, snapshot_id text, trigger_key text);
     create table mi_analysis_snapshots (id text primary key, facts_json text);
-    create table mi_analysis_summaries (analysis_run_id text, payload_json text, created_at text);
   `)
   return database
 }
@@ -28,8 +28,11 @@ function addRun(
   database.prepare('insert into mi_analysis_runs (id, module_id, snapshot_id, trigger_key) values (?, ?, ?, ?)').run(input.runId, input.moduleId, snapshotId, input.triggerKey ?? '')
   database.prepare('insert into mi_analysis_snapshots (id, facts_json) values (?, ?)').run(snapshotId, JSON.stringify(input.facts ?? []))
   if (input.conclusion !== undefined) {
-    database.prepare('insert into mi_analysis_summaries (analysis_run_id, payload_json, created_at) values (?, ?, ?)')
-      .run(input.runId, JSON.stringify({ conclusion: { summary: input.conclusion } }), '2026-12-11T00:00:00.000Z')
+    seedConclusionWorkLogRow(database, {
+      runId: input.runId,
+      summary: { conclusion: { summary: input.conclusion } },
+      occurredAt: '2026-12-11T00:00:00.000Z'
+    })
   }
 }
 

@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
+import { seedConclusionWorkLogRow } from '@platform/agent-hall/store/workLogTestSeed'
 import type { AnalysisWorkRecordContext } from '@platform/ai/analysis-run/contracts/hooks'
 
 import { fearGreedWorkLogRunContentProvider } from './fearGreedWorkLogContentOfRun'
@@ -42,12 +43,8 @@ function contextOf(overrides: Readonly<Record<string, unknown>> = {}, output: un
 function databaseOf(moduleId: string | null, summary: Readonly<Record<string, unknown>> | undefined): DatabaseSync {
   const database = new DatabaseSync(':memory:')
   database.exec('create table mi_analysis_runs (id text, module_id text)')
-  database.exec('create table mi_analysis_summaries (analysis_run_id text, version integer, payload_json text)')
   database.prepare('insert into mi_analysis_runs (id, module_id) values (?, ?)').run(String(input.run.id), moduleId)
-  if (summary !== undefined) {
-    database.prepare('insert into mi_analysis_summaries (analysis_run_id, version, payload_json) values (?, ?, ?)')
-      .run(String(input.run.id), 1, JSON.stringify(summary))
-  }
+  if (summary !== undefined) seedConclusionWorkLogRow(database, { runId: String(input.run.id), summary })
   return database
 }
 

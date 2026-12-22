@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { marketStateWorkLogContentOfRun } from '@capabilities/market-watch'
+import { insertWorkLogRow } from '@platform/agent-hall/store/workLogStore'
 import { migrateAnalysisSchema } from '@platform/ai/analysis-run/store/migration'
 import { marketAnalysisStoragePolicy } from '@platform/ai/analysis-run/store/marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
@@ -30,12 +31,12 @@ function seed(runInput: Readonly<{ id: string; moduleId: string | null; triggerK
 }
 
 function insertSummary(database: DatabaseSync, runId: string, payload: Readonly<Record<string, unknown>>): void {
-  database.prepare(`insert into mi_analysis_summaries
-    (id,schema_version,analysis_kind,analysis_run_id,event_group_id,version,payload_json,evidence_refs_json,created_at,archive_ref,archive_hash,archive_bytes,archive_schema_version,archive_status)
-    values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-    `sum:${runId}`, 1, 'market', runId, 'g1', 1, JSON.stringify({ analysisRunId: runId, eventGroupId: 'g1', ...payload }),
-    '[]', T1, null, null, null, null, null
-  )
+  insertWorkLogRow(database, {
+    workKey: `run:${runId}`, revision: 1, actorKey: 'zodiac-rat', occurredAt: T1, recordedAt: T1,
+    eventKind: 'work', status: 'succeeded', titleKey: 'title', payloadSchemaVersion: 1,
+    detailRef: { runId },
+    payload: { analysisSummary: { analysisRunId: runId, eventGroupId: 'g1', ...payload } }
+  })
 }
 
 function narrativePayload(previous: string, judgement: string): Readonly<Record<string, unknown>> {
@@ -112,17 +113,17 @@ describe('子鼠那一行的运行级入口：三态显式，不让写点猜', (
 
   it('摘要 JSON 坏掉是 unreadable(summary-unparsable)：读不到，不是不适用', () => {
     const database = seed({ id: 'r7', moduleId: 'market-state', triggerKey: 'signal.market-state.sharp-move-btc' })
-    database.prepare(`insert into mi_analysis_summaries
-      (id,schema_version,analysis_kind,analysis_run_id,event_group_id,version,payload_json,evidence_refs_json,created_at,archive_ref,archive_hash,archive_bytes,archive_schema_version,archive_status)
+    database.prepare(`insert into agent_hall_work_log
+      (id,work_key,revision,schema_version,payload_schema_version,occurred_at,recorded_at,event_kind,status,actor_key,title_key,detail_ref_json,payload_json,run_id)
       values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-      'sum:r7', 1, 'market', 'r7', 'g1', 1, '{not-json', '[]', T1, null, null, null, null, null
+      'run:r7:1', 'run:r7', 1, 1, 1, T1, T1, 'work', 'succeeded', 'zodiac-rat', 'title', '{"runId":"r7"}', '{not-json', 'r7'
     )
     expect(marketStateWorkLogContentOfRun(database, 'r7')).toEqual({ kind: 'unreadable', reason: 'summary-unparsable' })
   })
 
   it('读库出错是 unreadable(read-failed)，不抛：写日志不是分析的前置', () => {
     const database = seed({ id: 'r8', moduleId: 'market-state', triggerKey: 'signal.market-state.sharp-move-btc' })
-    database.exec('drop table mi_analysis_summaries')
+    database.exec('drop table agent_hall_work_log')
     expect(marketStateWorkLogContentOfRun(database, 'r8')).toEqual({ kind: 'unreadable', reason: 'read-failed' })
   })
 })

@@ -3,6 +3,7 @@ import type {
   WorkLogRunContentInput,
   WorkLogRunContentProvider
 } from '@platform/agent-hall/contracts/workLogRunContent'
+import { readAnalysisSummaryByRun } from '@platform/ai/analysis-run/store/conclusionStore'
 
 import { newsWorkLogContentOf, type NewsWorkLogJudgement } from '../contracts/newsWorkLogContent'
 import { newsMarketLinesOf } from './newsMarketLineSource'
@@ -27,28 +28,24 @@ import { newsMarketLinesOf } from './newsMarketLineSource'
  */
 export function newsRunContentOf(
   database: DatabaseSync,
-  runId: string
+  runId: string,
+  summary?: Readonly<Record<string, unknown>>
 ): Readonly<{ itemId?: string; marketText?: string }> {
-  let raw: unknown
+  let payload: Readonly<Record<string, unknown>> | undefined
   try {
-    const row = database
-      .prepare('select payload_json from mi_analysis_summaries where analysis_run_id=? order by version desc limit 1')
-      .get(runId) as { payload_json?: unknown } | undefined
-    raw = row?.payload_json
+    payload = readAnalysisSummaryByRun(database, runId, summary)
   } catch {
     return {}
   }
-  if (typeof raw !== 'string' || raw.trim() === '') return {}
-  try {
-    const payload = JSON.parse(raw) as { newsInterpretation?: { itemId?: unknown; what?: { whyRelated?: unknown } } }
-    const itemId = payload.newsInterpretation?.itemId
-    const whyRelated = payload.newsInterpretation?.what?.whyRelated
-    return {
-      ...(typeof itemId === 'string' && itemId.trim() !== '' ? { itemId: itemId.trim() } : {}),
-      ...(typeof whyRelated === 'string' && whyRelated.trim() !== '' ? { marketText: whyRelated.trim() } : {})
-    }
-  } catch {
-    return {}
+  if (payload === undefined) return {}
+  const interpretation = payload.newsInterpretation as
+    | { itemId?: unknown; what?: { whyRelated?: unknown } }
+    | undefined
+  const itemId = interpretation?.itemId
+  const whyRelated = interpretation?.what?.whyRelated
+  return {
+    ...(typeof itemId === 'string' && itemId.trim() !== '' ? { itemId: itemId.trim() } : {}),
+    ...(typeof whyRelated === 'string' && whyRelated.trim() !== '' ? { marketText: whyRelated.trim() } : {})
   }
 }
 
@@ -100,10 +97,11 @@ export function newsWorkRecordFieldsOf(input: Readonly<{
 export function newsWorkLogContentOfRun(
   database: DatabaseSync,
   runId: string,
-  judgementOf: NewsJudgementLookup | undefined
+  judgementOf: NewsJudgementLookup | undefined,
+  summary?: Readonly<Record<string, unknown>>
 ): NewsWorkRecordFields | undefined {
   if (judgementOf === undefined) return undefined
-  const run = newsRunContentOf(database, runId)
+  const run = newsRunContentOf(database, runId, summary)
   if (run.itemId === undefined) return undefined
   let judgement: NewsWorkLogJudgement | undefined
   try {
@@ -126,7 +124,7 @@ export function newsWorkLogContentOfRun(
 export const newsWorkLogRunContentProvider: WorkLogRunContentProvider = (
   input: WorkLogRunContentInput
 ): NewsWorkRecordFields | undefined =>
-  newsWorkLogContentOfRun(input.database, input.runId, newsJudgementLookupOf(input.newsJudgementOf))
+  newsWorkLogContentOfRun(input.database, input.runId, newsJudgementLookupOf(input.newsJudgementOf), input.summary)
 
 function newsJudgementLookupOf(value: WorkLogRunContentInput['newsJudgementOf']): NewsJudgementLookup | undefined {
   return typeof value === 'function' ? value as NewsJudgementLookup : undefined

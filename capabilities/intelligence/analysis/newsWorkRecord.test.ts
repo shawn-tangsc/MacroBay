@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { AnalysisWorkRecordContext } from '@platform/ai/analysis-run/contracts/hooks'
+import { seedConclusionWorkLogRow } from '@platform/agent-hall/store/workLogTestSeed'
 
 import type { NewsWorkLogJudgement } from '../contracts/newsWorkLogContent'
 import { newsWorkLogRunContentProvider } from '../store/workLogNewsContent'
@@ -68,9 +69,10 @@ function context(overrides: Readonly<Record<string, unknown>> = {}): AnalysisWor
 
 function databaseWithSummary(): DatabaseSync {
   const database = new DatabaseSync(':memory:')
-  database.exec('create table mi_analysis_summaries (analysis_run_id text, version integer, payload_json text)')
-  database.prepare('insert into mi_analysis_summaries (analysis_run_id, version, payload_json) values (?,?,?)')
-    .run(String(input.run.id), persistGolden.summary.version ?? 1, JSON.stringify(persistGolden.summary))
+  seedConclusionWorkLogRow(database, {
+    runId: String(input.run.id),
+    summary: persistGolden.summary as Readonly<Record<string, unknown>>
+  })
   return database
 }
 

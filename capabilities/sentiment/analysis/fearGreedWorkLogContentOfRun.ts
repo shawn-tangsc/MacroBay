@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { WorkLogRunContentProvider } from '@platform/agent-hall/contracts/workLogRunContent'
+import { readAnalysisSummaryByRun } from '@platform/ai/analysis-run/store/conclusionStore'
 
 import { fearGreedWorkLogContent, type FearGreedWorkLogFact } from './fearGreedWorkLogContent'
 
@@ -60,14 +61,15 @@ export function fearGreedWorkLogContentOfSummary(summary: WorkLogSummaryPayload)
 
 export function fearGreedWorkLogContentOfRun(
   database: DatabaseSync,
-  runId: string
+  runId: string,
+  summary?: Readonly<Record<string, unknown>>
 ): FearGreedRunWorkLogContent | undefined {
   try {
     const run = database.prepare('select module_id from mi_analysis_runs where id = ?').get(runId) as { module_id?: string | null } | undefined
     if (run?.module_id !== 'fear-greed') return undefined
-    const row = database.prepare('select payload_json from mi_analysis_summaries where analysis_run_id = ? order by version desc limit 1').get(runId) as { payload_json?: string | null } | undefined
-    if (row?.payload_json === undefined || row.payload_json === null) return undefined
-    return fearGreedWorkLogContentOfSummary(JSON.parse(String(row.payload_json)) as WorkLogSummaryPayload)
+    const payload = readAnalysisSummaryByRun(database, runId, summary)
+    if (payload === undefined) return undefined
+    return fearGreedWorkLogContentOfSummary(payload as WorkLogSummaryPayload)
   } catch {
     return undefined
   }
@@ -78,4 +80,4 @@ export function fearGreedWorkLogContentOfRun(
  * 能力不感知产品。只认寅虎模块已落摘要的运行；其余交给写点层通用推导。
  */
 export const fearGreedWorkLogRunContentProvider: WorkLogRunContentProvider = (input) =>
-  fearGreedWorkLogContentOfRun(input.database, input.runId)
+  fearGreedWorkLogContentOfRun(input.database, input.runId, input.summary)

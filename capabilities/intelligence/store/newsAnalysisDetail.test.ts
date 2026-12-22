@@ -2,6 +2,8 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
+import { seedConclusionWorkLogRow } from '@platform/agent-hall/store/workLogTestSeed'
+
 import type { SourceCatalogReader } from '@capabilities/data-sources'
 import { emptyAnalysisModelVocabulary, type MarketAnalysisReadableNames } from '@capabilities/shared-contracts'
 import {
@@ -43,7 +45,6 @@ const ITEM = 'item-binance-square-news:1'
 function seed(): DatabaseSync {
   const database = new DatabaseSync(':memory:')
   database.exec(`create table mi_analysis_runs (id text primary key, trigger_key text, snapshot_id text, model_id text, started_at text);
-    create table mi_analysis_summaries (id text primary key, analysis_run_id text, version integer, payload_json text);
     create table mi_analysis_snapshots (id text primary key, facts_json text);
     create table mi_analysis_io (id text primary key, analysis_run_id text, call_index integer);`)
   return database
@@ -72,10 +73,10 @@ describe('newsAnalysisDetailOf：四块投影', () => {
     const database = seed()
     database.prepare('insert into mi_analysis_runs values (?,?,?,?,?)').run('run-1', 'signal.capital.stablecoin-daily-arrival', 'snap-1', 'zodiac-monkey', T0)
     database.prepare('insert into mi_analysis_snapshots values (?,?)').run('snap-1', JSON.stringify(facts))
-    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run('sum-1', 'run-1', 1, JSON.stringify({
+    seedConclusionWorkLogRow(database, { runId: 'run-1', summary: {
       newsInterpretation: fullInterpretation,
       conclusion: { direction: 'bearish', summary: '以太坊现货 ETF 单日净流出 300 万美元。', change: '', causalChain: '资金面 → 申赎 → 定价。', conditions: [] }
-    }))
+    }, revision: 1 })
     database.prepare('insert into mi_analysis_io values (?,?,?)').run('io-1', 'run-1', 1)
     database.prepare('insert into mi_analysis_io values (?,?,?)').run('io-2', 'run-1', 2)
 
@@ -106,10 +107,10 @@ describe('newsAnalysisDetailOf：四块投影', () => {
     const database = seed()
     database.prepare('insert into mi_analysis_runs values (?,?,?,?,?)').run('run-2', 'manual.refresh', 'snap-2', 'zodiac-rabbit', T0)
     database.prepare('insert into mi_analysis_snapshots values (?,?)').run('snap-2', '[]')
-    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run('sum-2', 'run-2', 1, JSON.stringify({
+    seedConclusionWorkLogRow(database, { runId: 'run-2', summary: {
       conclusion: { direction: 'range', summary: '市场在区间里震荡。', change: '', causalChain: '', conditions: [] },
       evidenceRefs: [ITEM]
-    }))
+    }, revision: 1 })
 
     const detail = newsAnalysisDetailOf(database, 'run-2', {
       judgementOf: () => ({ title: 'Some headline' })
@@ -163,7 +164,7 @@ describe('同一事实说好几遍：只画一行', () => {
     const database = seed()
     database.prepare('insert into mi_analysis_runs values (?,?,?,?,?)').run('run-4', 'signal.news-sentiment.strong-story', 'snap-4', 'zodiac-monkey', T0)
     database.prepare('insert into mi_analysis_snapshots values (?,?)').run('snap-4', JSON.stringify(facts))
-    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run('sum-4', 'run-4', 1, JSON.stringify({
+    seedConclusionWorkLogRow(database, { runId: 'run-4', summary: {
       newsInterpretation: {
         ...fullInterpretation,
         reading: {
@@ -175,7 +176,7 @@ describe('同一事实说好几遍：只画一行', () => {
           ], contradiction: true, verdict: 'supports'
         }
       }
-    }))
+    }, revision: 1 })
 
     const detail = newsAnalysisDetailOf(database, 'run-4')
     expect(detail?.checks).toHaveLength(2)
@@ -194,7 +195,7 @@ describe('新增投影：量级三字段 / 作废句 / 已转深评（用户 202
 
   it('量级三字段来自 scoring_json 读口；缺席则整块不画、不回落 strength', () => {
     const database = run('run-g1')
-    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run('sum-g1', 'run-g1', 1, JSON.stringify({ newsInterpretation: fullInterpretation }))
+    seedConclusionWorkLogRow(database, { runId: 'run-g1', summary: { newsInterpretation: fullInterpretation }, revision: 1 })
     const withGrade = newsAnalysisDetailOf(database, 'run-g1', {
       judgementOf: () => ({ titleZh: '标题', audience: '矿企' }),
       magnitudeOf: () => ({ score: 18, magnitude: 7,systemic: false, sensitivity: 'medium' })
@@ -210,10 +211,10 @@ describe('新增投影：量级三字段 / 作废句 / 已转深评（用户 202
   it('作废句只认 invalidationText；缺席整块不画', () => {
     const database = run('run-g2')
     const withText = { ...fullInterpretation, outlook: { ...fullInterpretation.outlook, invalidationText: '若 Hylo 公布赔付排期，这个看法就不成立。' } }
-    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run('sum-g2', 'run-g2', 1, JSON.stringify({ newsInterpretation: withText }))
+    seedConclusionWorkLogRow(database, { runId: 'run-g2', summary: { newsInterpretation: withText }, revision: 1 })
     expect(newsAnalysisDetailOf(database, 'run-g2')?.invalidationText).toContain('这个看法就不成立')
     const without = { ...fullInterpretation, outlook: { ...fullInterpretation.outlook } }
-    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run('sum-g2b', 'run-g2', 2, JSON.stringify({ newsInterpretation: without }))
+    seedConclusionWorkLogRow(database, { runId: 'run-g2', summary: { newsInterpretation: without }, revision: 2 })
     expect(newsAnalysisDetailOf(database, 'run-g2')).not.toHaveProperty('invalidationText')
     database.close()
   })
@@ -221,10 +222,10 @@ describe('新增投影：量级三字段 / 作废句 / 已转深评（用户 202
   it('已转深评：转了才出现，理由缺席就不写 reason；没转整块不画', () => {
     const database = run('run-g3')
     const transferred = { ...fullInterpretation, deepReview: { transfer: true as const, reason: '低风险自评与损失不符' } }
-    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run('sum-g3', 'run-g3', 1, JSON.stringify({ newsInterpretation: transferred }))
+    seedConclusionWorkLogRow(database, { runId: 'run-g3', summary: { newsInterpretation: transferred }, revision: 1 })
     expect(newsAnalysisDetailOf(database, 'run-g3')?.deepReview).toEqual({ transfer: true, reason: '低风险自评与损失不符' })
     const declined = { ...fullInterpretation, deepReview: { transfer: false as const } }
-    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run('sum-g3b', 'run-g3', 2, JSON.stringify({ newsInterpretation: declined }))
+    seedConclusionWorkLogRow(database, { runId: 'run-g3', summary: { newsInterpretation: declined }, revision: 2 })
     expect(newsAnalysisDetailOf(database, 'run-g3')?.deepReview).toEqual({ transfer: false })
     database.close()
   })
@@ -233,10 +234,10 @@ describe('新增投影：量级三字段 / 作废句 / 已转深评（用户 202
     const database = seed()
     database.prepare('insert into mi_analysis_runs values (?,?,?,?,?)').run('run-1', 'signal.news-sentiment.strong-story', 'snap-1', 'zodiac-monkey', T0)
     database.prepare('insert into mi_analysis_snapshots values (?,?)').run('snap-1', '[]')
-    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run('sum-1', 'run-1', 1, JSON.stringify({
+    seedConclusionWorkLogRow(database, { runId: 'run-1', summary: {
       newsInterpretation: fullInterpretation,
       conclusion: { direction: 'bearish', summary: 'x', change: '', causalChain: '', conditions: [] }
-    }))
+    }, revision: 1 })
     const materials: NewsMaterials = {
       text: {
         title: 'Original title', title_zh: 'ETF 净流出', fact_text: '事实句', event_kind: 'etf-flow',
@@ -270,9 +271,9 @@ describe('结论头「影响哪些市场」的来源（Chief 2026-12-13 派）',
     const database = seed()
     database.prepare('insert into mi_analysis_runs values (?,?,?,?,?)').run(id, 'signal.news-sentiment.strong-story', 'snap-m', 'zodiac-monkey', T0)
     database.prepare('insert into mi_analysis_snapshots values (?,?)').run('snap-m', '[]')
-    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run(`sum-${id}`, id, 1, JSON.stringify({
+    seedConclusionWorkLogRow(database, { runId: id, summary: {
       newsInterpretation: { ...fullInterpretation, what: { ...fullInterpretation.what, whyRelated } }
-    }))
+    }, revision: 1 })
     return database
   }
 
@@ -322,7 +323,7 @@ describe('拆解块与触发依据（用户 2026-12-13，Chief 派）', () => {
     database.exec('create table mi_analysis_trigger_ledger (id text primary key, analysis_run_id text, decision text, evidence_json text, created_at text)')
     database.prepare('insert into mi_analysis_runs values (?,?,?,?,?)').run(id, 'signal.news-sentiment.strong-story', 'snap-x', 'deepseek-flash', T0)
     database.prepare('insert into mi_analysis_snapshots values (?,?)').run('snap-x', JSON.stringify(facts))
-    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run(`sum-${id}`, id, 1, JSON.stringify({ newsInterpretation: fullInterpretation }))
+    seedConclusionWorkLogRow(database, { runId: id, summary: { newsInterpretation: fullInterpretation }, revision: 1 })
     return database
   }
 

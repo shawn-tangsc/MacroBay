@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { AnalysisRunContext, AnalysisValidateContext } from '@platform/ai/analysis-run/contracts/hooks'
+import { seedConclusionWorkLogRow } from '@platform/agent-hall/store/workLogTestSeed'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { buildAnalysisMessages as buildPlatformMessages } from '@platform/ai/analysis-run/prompt/buildPrompt'
 import { marketAnalysisDirectionCopy } from '@platform/ai/analysis-run/prompt/directionCopy'
@@ -337,11 +338,11 @@ describe('S2 切前 golden 夹具（§4.1.15）', () => {
     // 能力侧运行级工作记录：按同一跑已落摘要重算，与实跑夹具相等。
     const database = new DatabaseSync(':memory:')
     database.exec('create table mi_analysis_runs (id text, module_id text)')
-    database.exec('create table mi_analysis_summaries (analysis_run_id text, version integer, payload_json text)')
     database.prepare('insert into mi_analysis_runs (id, module_id) values (?, ?)').run('mi-ar-golden-fear-greed-1', 'fear-greed')
-    database.prepare('insert into mi_analysis_summaries (analysis_run_id, version, payload_json) values (?, ?, ?)')
-      .run('mi-ar-golden-fear-greed-1', Number(records.committed.summary.version ?? 1),
-        JSON.stringify({ ...records.committed.summary, facts: snapshot.facts }))
+    seedConclusionWorkLogRow(database, {
+      runId: 'mi-ar-golden-fear-greed-1',
+      summary: { ...(records.committed.summary as Record<string, unknown>), facts: snapshot.facts }
+    })
     expect(fearGreedWorkLogContentOfRun(database, 'mi-ar-golden-fear-greed-1')).toEqual(records.workRecord.workLogContent)
     database.close()
   })

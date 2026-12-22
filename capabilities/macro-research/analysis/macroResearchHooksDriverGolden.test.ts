@@ -15,6 +15,7 @@ import { derivativesAnalysisVocabulary } from '@capabilities/derivatives/browser
 import { marketWatchAnalysisVocabulary } from '@capabilities/market-watch/browser'
 import { intelligenceAnalysisVocabulary } from '@capabilities/intelligence/browser'
 import { isMarketReactionFact, marketReactionFactCoverageIncomplete } from '@capabilities/market-watch'
+import { seedConclusionWorkLogRow } from '@platform/agent-hall/store/workLogTestSeed'
 import {
   MARKET_ANALYSIS_CONTEXT_CAVEATS,
   MARKET_ANALYSIS_POLICY_PATH_SOURCE_ID
@@ -174,14 +175,16 @@ function recordsFromHooks(validatedOutput: unknown): Readonly<Record<string, unk
   database.exec(`
     create table mi_analysis_runs (id text primary key, module_id text, snapshot_id text, trigger_key text);
     create table mi_analysis_snapshots (id text primary key, facts_json text);
-    create table mi_analysis_summaries (analysis_run_id text, payload_json text, created_at text, version integer);
   `)
   database.prepare('insert into mi_analysis_runs (id, module_id, snapshot_id, trigger_key) values (?, ?, ?, ?)')
     .run(String(run.id), String(run.moduleId), String(snapshot.id), String(run.triggerKey))
   database.prepare('insert into mi_analysis_snapshots (id, facts_json) values (?, ?)')
     .run(String(snapshot.id), JSON.stringify(snapshot.facts))
-  database.prepare('insert into mi_analysis_summaries (analysis_run_id, payload_json, created_at, version) values (?, ?, ?, ?)')
-    .run(String(run.id), JSON.stringify({ ...(summary as Readonly<Record<string, unknown>>), facts: snapshot.facts }), now, 1)
+  seedConclusionWorkLogRow(database, {
+    runId: String(run.id),
+    summary: { ...(summary as Readonly<Record<string, unknown>>), facts: snapshot.facts },
+    occurredAt: now
+  })
   const workLogContent = dragonWorkLogRunContentProvider({
     database,
     runId: String(run.id),
@@ -385,14 +388,16 @@ describe('macro-research S2 切前独立对拍（createHooksAnalysisRunDriver）
     database.exec(`
       create table mi_analysis_runs (id text primary key, module_id text, snapshot_id text, trigger_key text);
       create table mi_analysis_snapshots (id text primary key, facts_json text);
-      create table mi_analysis_summaries (analysis_run_id text, payload_json text, created_at text, version integer);
     `)
     database.prepare('insert into mi_analysis_runs (id, module_id, snapshot_id, trigger_key) values (?, ?, ?, ?)')
       .run(String(run.id), String(run.moduleId), String(snapshot.id), String(run.triggerKey))
     database.prepare('insert into mi_analysis_snapshots (id, facts_json) values (?, ?)')
       .run(String(snapshot.id), JSON.stringify(snapshot.facts))
-    database.prepare('insert into mi_analysis_summaries (analysis_run_id, payload_json, created_at, version) values (?, ?, ?, ?)')
-      .run(String(run.id), JSON.stringify({ conclusion: { summary: acceptedOutput.conclusion.summary } }), String(run.queuedAt), 1)
+    seedConclusionWorkLogRow(database, {
+      runId: String(run.id),
+      summary: { conclusion: { summary: acceptedOutput.conclusion.summary } },
+      occurredAt: String(run.queuedAt)
+    })
     const content = dragonWorkLogRunContentProvider({
       database,
       runId: String(run.id),
@@ -416,12 +421,14 @@ describe('macro-research S2 切前独立对拍（createHooksAnalysisRunDriver）
     expect(hallEntries).toEqual(recordsFixture.workRecord.hallEntries)
 
     const summary = recordsFixture.committed.summary
-    const { id: _summaryId, schemaVersion: _schema, analysisKind: _kind, analysisRunId, eventGroupId, version, proseLanguage: _language, createdAt, ...outputFields } = summary as Readonly<Record<string, unknown>>
+    const { id: _summaryId, schemaVersion: _schema, analysisKind: _kind, analysisRunId, eventGroupId, version, proseLanguage: _language, invalidation, createdAt, ...outputFields } = summary as Readonly<Record<string, unknown>>
     expect(analysisRunId).toBe(run.id)
     expect(eventGroupId).toBe(run.eventGroupId)
     expect(version).toBe(1)
     expect(createdAt).toBe(asOf)
     expect(outputFields).toEqual(acceptedOutput)
+    // 失效条件是落库时从 scenarios 派生的（S5 §9.2），不在模型输出里，单独对。
+    expect(invalidation).toEqual([{ asset: 'BTC', horizonEnd: '2026-09-25T08:45:00.000Z', text: '若快照时刻之后利率预期回落，则判断失效。' }])
     expect(recordsFixture.committed.predictions).toHaveLength(1)
     expect(recordsFixture.committed.predictions[0]?.summaryId).toBe(summary.id)
     expect(recordsFixture.committed.timeline.summaryRef).toBe(summary.id)

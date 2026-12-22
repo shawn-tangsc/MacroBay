@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { analysisOutputValidationPolicy } from '@capabilities/shared-contracts'
 import { isMarketReactionFact, marketReactionFactCoverageIncomplete } from '@capabilities/market-watch'
+import { seedConclusionWorkLogRow } from '@platform/agent-hall/store/workLogTestSeed'
 import {
   createAnalysisHookRegistry,
   assembleAnalysisCapabilityHooks
@@ -151,15 +152,17 @@ function goldenCaseOf(directory: string, analysisId: 'open-interest' | 'funding-
     database.exec(`
       create table mi_analysis_runs (id text primary key, module_id text, snapshot_id text, trigger_key text);
       create table mi_analysis_snapshots (id text primary key, facts_json text);
-      create table mi_analysis_summaries (analysis_run_id text, payload_json text, created_at text);
     `)
     const summaryText = (validatedOutput as { conclusion: { summary: string } }).conclusion.summary
     database.prepare('insert into mi_analysis_runs (id, module_id, snapshot_id, trigger_key) values (?, ?, ?, ?)')
       .run(String(run.id), String(run.moduleId ?? 'open-interest'), snapshot.id, String(run.triggerKey))
     database.prepare('insert into mi_analysis_snapshots (id, facts_json) values (?, ?)')
       .run(snapshot.id, JSON.stringify(snapshot.facts))
-    database.prepare('insert into mi_analysis_summaries (analysis_run_id, payload_json, created_at) values (?, ?, ?)')
-      .run(String(run.id), JSON.stringify({ conclusion: { summary: summaryText } }), now)
+    seedConclusionWorkLogRow(database, {
+      runId: String(run.id),
+      summary: { conclusion: { summary: summaryText } },
+      occurredAt: now
+    })
     const workLogContent = derivativesWorkLogRunContentProvider({
       database,
       runId: String(run.id),

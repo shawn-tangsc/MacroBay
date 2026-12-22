@@ -9,6 +9,13 @@
       "eventGroupId": "mi-eg-golden",
       "version": 1,
       "proseLanguage": "zh-CN",
+      "invalidation": [
+        {
+          "asset": "BTC",
+          "horizonEnd": "2026-12-20T00:15:00.000Z",
+          "text": "组合态发生变化。"
+        }
+      ],
       "conclusion": {
         "direction": "range",
         "summary": "BTC 永续持仓与资金费率同向，方向暂按震荡判断。",

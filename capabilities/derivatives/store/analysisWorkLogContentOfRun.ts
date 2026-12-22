@@ -3,6 +3,7 @@ import type {
   WorkLogRunContentInput,
   WorkLogRunContentProvider
 } from '@platform/agent-hall/contracts/workLogRunContent'
+import { readAnalysisSummaryByRun } from '@platform/ai/analysis-run/store/conclusionStore'
 
 import {
   ANALYSIS_WORK_LOG_OBJECT_UNAVAILABLE,
@@ -60,11 +61,12 @@ export function analysisWorkLogReadingsFromFacts(facts: unknown): readonly Analy
  */
 export const derivativesWorkLogRunContentProvider: WorkLogRunContentProvider = (
   input: WorkLogRunContentInput
-) => analysisWorkLogContentOfRun(input.database, input.runId)
+) => analysisWorkLogContentOfRun(input.database, input.runId, input.summary)
 
 export function analysisWorkLogContentOfRun(
   database: DatabaseSync,
-  runId: string
+  runId: string,
+  summary?: Readonly<Record<string, unknown>>
 ): AnalysisWorkLogRunContent | undefined {
   const run = database.prepare(
     'select module_id, snapshot_id, trigger_key from mi_analysis_runs where id = ? limit 1'
@@ -75,7 +77,7 @@ export function analysisWorkLogContentOfRun(
 
   const snapshotId = typeof run.snapshot_id === 'string' ? run.snapshot_id : ''
   const readings = snapshotId === '' ? [] : readingsOf(database, snapshotId)
-  const conclusion = conclusionOf(database, runId)
+  const conclusion = conclusionOf(database, runId, summary)
   return analysisWorkLogRunContent({
     moduleId,
     readings,
@@ -111,19 +113,15 @@ function readingsOf(database: DatabaseSync, snapshotId: string): readonly Analys
 }
 
 /** 结论只用这次运行自己的那句；读不到就不拼第二行，不拿别的运行凑。 */
-function conclusionOf(database: DatabaseSync, runId: string): Readonly<{ summary?: string }> | undefined {
-  const row = database.prepare(
-    'select payload_json from mi_analysis_summaries where analysis_run_id = ? order by created_at desc limit 1'
-  ).get(runId) as Record<string, unknown> | undefined
-  if (row === undefined || typeof row.payload_json !== 'string') return undefined
-  try {
-    const parsed: unknown = JSON.parse(row.payload_json)
-    if (parsed === null || typeof parsed !== 'object') return undefined
-    const conclusion = (parsed as Record<string, unknown>).conclusion
-    if (typeof conclusion !== 'object' || conclusion === null) return undefined
-    const summary = (conclusion as Record<string, unknown>).summary
-    return typeof summary === 'string' && summary.trim() !== '' ? { summary } : undefined
-  } catch {
-    return undefined
-  }
+function conclusionOf(
+  database: DatabaseSync,
+  runId: string,
+  summary?: Readonly<Record<string, unknown>>
+): Readonly<{ summary?: string }> | undefined {
+  const parsed = readAnalysisSummaryByRun(database, runId, summary)
+  if (parsed === undefined) return undefined
+  const conclusion = parsed.conclusion
+  if (typeof conclusion !== 'object' || conclusion === null) return undefined
+  const text = (conclusion as Record<string, unknown>).summary
+  return typeof text === 'string' && text.trim() !== '' ? { summary: text } : undefined
 }

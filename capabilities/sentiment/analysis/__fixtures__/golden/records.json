@@ -9,6 +9,13 @@
       "eventGroupId": "mi-eg-golden-fear-greed-1",
       "version": 1,
       "proseLanguage": "zh-CN",
+      "invalidation": [
+        {
+          "asset": "BTC",
+          "horizonEnd": "2026-11-28T06:17:00.000Z",
+          "text": "若情绪指数回到中性带，则判断失效。"
+        }
+      ],
       "conclusion": {
         "direction": "bearish",
         "summary": "恐惧与贪婪指数处于恐惧档，情绪读数偏弱。",

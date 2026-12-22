@@ -17,6 +17,8 @@ export type WorkLogRunContentInput = Readonly<{
   triggerKey: string
   queuedAt: string
   newsJudgementOf?: (itemId: string) => unknown
+  /** 成功行还没落库时，写点把这一跑的结论摘要直接传进来（S5 §9.5）；否则 provider 按 runId 读工作记录。 */
+  summary?: Readonly<Record<string, unknown>>
 }>
 
 export type WorkLogRunContentProvider = (input: WorkLogRunContentInput) => WorkLogRunContent | undefined

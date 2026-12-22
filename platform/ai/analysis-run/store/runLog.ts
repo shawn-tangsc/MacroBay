@@ -33,7 +33,11 @@ export type AnalysisRunLogRow = Readonly<{
 }>
 
 export type AnalysisRunLogRowSource = Readonly<{
-  runLogRowFor: (runId: string, status: 'running' | 'succeeded' | 'failed' | 'abandoned') => AnalysisRunLogRow | undefined
+  runLogRowFor: (
+    runId: string,
+    status: 'running' | 'succeeded' | 'failed' | 'abandoned',
+    summary?: Readonly<Record<string, unknown>>
+  ) => AnalysisRunLogRow | undefined
 }>
 
 export type RunLogRecorder = Readonly<{
@@ -58,9 +62,14 @@ export function createRunLogRecorder(input: Readonly<{
     detailRefExtra?: Readonly<Record<string, unknown>>,
     payloadExtra?: Readonly<Record<string, unknown>>
   ): void {
+    const provided = payloadExtra?.[WORK_LOG_ANALYSIS_SUMMARY_KEY]
+    const summary = provided !== null && typeof provided === 'object' && !Array.isArray(provided)
+      ? (provided as Readonly<Record<string, unknown>>)
+      : undefined
     const row: AnalysisRunLogRow | undefined = workLogPoints.runLogRowFor(
       runId,
-      event === 'start' ? 'running' : event === 'finish' ? 'succeeded' : event === 'fail' ? 'failed' : 'abandoned'
+      event === 'start' ? 'running' : event === 'finish' ? 'succeeded' : event === 'fail' ? 'failed' : 'abandoned',
+      summary
     )
     if (row === undefined || row.alreadyHasStatus) return
     const detailRef = detailRefExtra === undefined ? row.detailRef : { ...row.detailRef, ...detailRefExtra }

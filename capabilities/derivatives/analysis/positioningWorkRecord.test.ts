@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import type { AnalysisWorkRecordContext } from '@platform/ai/analysis-run/contracts/hooks'
+import { seedConclusionWorkLogRow } from '@platform/agent-hall/store/workLogTestSeed'
 
 import { derivativesWorkLogRunContentProvider } from '../store/analysisWorkLogContentOfRun'
 import { derivativesAnalysisHookContributions } from './hooks'
@@ -36,14 +37,16 @@ function databaseWithRun(moduleId: string): DatabaseSync {
   database.exec(`
     create table mi_analysis_runs (id text primary key, module_id text, snapshot_id text, trigger_key text);
     create table mi_analysis_snapshots (id text primary key, facts_json text);
-    create table mi_analysis_summaries (analysis_run_id text, payload_json text, created_at text);
   `)
   database.prepare('insert into mi_analysis_runs (id, module_id, snapshot_id, trigger_key) values (?, ?, ?, ?)')
     .run(String(run.id), moduleId, snapshot.id, String(run.triggerKey))
   database.prepare('insert into mi_analysis_snapshots (id, facts_json) values (?, ?)')
     .run(snapshot.id, JSON.stringify(snapshot.facts))
-  database.prepare('insert into mi_analysis_summaries (analysis_run_id, payload_json, created_at) values (?, ?, ?)')
-    .run(String(run.id), JSON.stringify({ conclusion: { summary: output.conclusion.summary } }), String(run.queuedAt))
+  seedConclusionWorkLogRow(database, {
+    runId: String(run.id),
+    summary: { conclusion: { summary: output.conclusion.summary } },
+    occurredAt: String(run.queuedAt)
+  })
   return database
 }
 

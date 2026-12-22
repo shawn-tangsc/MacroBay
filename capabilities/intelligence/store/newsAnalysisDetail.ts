@@ -5,6 +5,7 @@ import type { MarketAnalysisReadableNames } from '@capabilities/shared-contracts
 import { newsWorkLogSummaryOf, type NewsWorkLogJudgement } from '../contracts/newsWorkLogContent'
 import type { NewsInterpretationRecord } from '@capabilities/briefing/browser'
 import { analysisCallCountOf } from '@platform/agent-hall/read/workLogRunTokens'
+import { readAnalysisSummaryByRun } from '@platform/ai/analysis-run/store/conclusionStore'
 import { newsReadingLabelOf } from '../analysis/newsReadingLabel'
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { newsMarketLinesOf } from './newsMarketLineSource'
@@ -250,11 +251,7 @@ export function newsAnalysisDetailOf(
 
   let payload: Record<string, unknown> | undefined
   try {
-    const row = database
-      .prepare('select payload_json from mi_analysis_summaries where analysis_run_id=? order by version desc limit 1')
-      .get(runId) as { payload_json?: unknown } | undefined
-    const raw = row?.payload_json
-    if (typeof raw === 'string' && raw.trim() !== '') payload = JSON.parse(raw) as Record<string, unknown>
+    payload = readAnalysisSummaryByRun(database, runId) as Record<string, unknown> | undefined
   } catch {
     payload = undefined
   }

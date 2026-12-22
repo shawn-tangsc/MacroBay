@@ -9,6 +9,13 @@
       "eventGroupId": "mi-eg-1",
       "version": 1,
       "proseLanguage": "zh-CN",
+      "invalidation": [
+        {
+          "asset": "BTC",
+          "horizonEnd": "2026-09-25T08:45:00.000Z",
+          "text": "若快照时刻之后利率预期回落，则判断失效。"
+        }
+      ],
       "conclusion": {
         "direction": "bearish",
         "summary": "政策路径与利率读数显示贴现率预期偏高，短期对风险资产偏空。",

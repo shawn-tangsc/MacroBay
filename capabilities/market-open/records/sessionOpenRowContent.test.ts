@@ -10,7 +10,10 @@ import { sessionOpenRowContent } from './sessionOpenRowContent'
  */
 function databaseWith(summary?: Readonly<Record<string, unknown>>): DatabaseSync {
   return {
-    prepare: () => ({ get: () => (summary === undefined ? undefined : { payload_json: JSON.stringify(summary) }) })
+    exec: () => undefined,
+    prepare: () => ({
+      get: () => (summary === undefined ? undefined : { payload_json: JSON.stringify({ analysisSummary: summary }) })
+    })
   } as unknown as DatabaseSync
 }
 

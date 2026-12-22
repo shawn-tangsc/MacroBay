@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { slotForTriggerKey } from '@capabilities/shared-contracts'
 import type { WorkLogRunContentProvider } from '@platform/agent-hall/contracts/workLogRunContent'
+import { readAnalysisSummaryByRun } from '@platform/ai/analysis-run/store/conclusionStore'
 
 import { isSessionOpenTrigger } from '../analysis/sessionOpenPlanRule'
 import { SESSION_OPEN_SUMMARY_MISSING, sessionOpenWorkLogSummary } from './sessionOpenWorkLog'
@@ -47,11 +48,19 @@ export function sessionOpenRowPayload(
  */
 export const sessionOpenWorkLogRunContentProvider: WorkLogRunContentProvider = (input) =>
   input.status === 'succeeded' && isSessionOpenTrigger(input.triggerKey)
-    ? sessionOpenRowContent(input.database, { runId: input.runId, triggerKey: input.triggerKey, queuedAt: input.queuedAt })
+    ? sessionOpenRowContent(
+        input.database,
+        { runId: input.runId, triggerKey: input.triggerKey, queuedAt: input.queuedAt },
+        input.summary
+      )
     : undefined
 
-export function sessionOpenRowContent(database: DatabaseSync, run: SessionOpenRowRun): SessionOpenRowContent | undefined {
-  const summary = sessionOpenSummaryOf(database, run.runId)
+export function sessionOpenRowContent(
+  database: DatabaseSync,
+  run: SessionOpenRowRun,
+  providedSummary?: Readonly<Record<string, unknown>>
+): SessionOpenRowContent | undefined {
+  const summary = sessionOpenSummaryOf(database, run.runId, providedSummary)
   const content = sessionOpenRowPayload({
     triggerKey: run.triggerKey,
     queuedAt: run.queuedAt,
@@ -68,18 +77,26 @@ export function sessionOpenRowContent(database: DatabaseSync, run: SessionOpenRo
 }
 
 /** 这一跑最新那份摘要里的 `sessionNarrative`；读不到/解析不出都返回 undefined。 */
-function sessionOpenSummaryOf(database: DatabaseSync, runId: string): string | undefined {
-  const row = database.prepare(`select payload_json from ${'mi_analysis_summaries'} where analysis_run_id=? order by version desc limit 1`).get(runId) as { payload_json?: unknown } | undefined
-  if (row === undefined || typeof row.payload_json !== 'string') return undefined
+function sessionOpenSummaryOf(
+  database: DatabaseSync,
+  runId: string,
+  providedSummary?: Readonly<Record<string, unknown>>
+): string | undefined {
+  let record: Readonly<Record<string, unknown>> | undefined
   try {
-    // 摘要行存的是整份 AnalysisSummary：叙述在 `payload.sessionNarrative`，
-    // 将来若把它提到顶层也照样认（两处都读，不猜）。
-    const record = JSON.parse(row.payload_json) as {
-      sessionNarrative?: Record<string, unknown>
-      payload?: { sessionNarrative?: Record<string, unknown> }
-    }
-    return sessionOpenWorkLogSummary(record.payload?.sessionNarrative ?? record.sessionNarrative)
+    record = readAnalysisSummaryByRun(database, runId, providedSummary)
   } catch {
     return undefined
   }
+  if (record === undefined) return undefined
+  // 摘要存的是整份 AnalysisSummary：叙述在 `sessionNarrative`，
+  // 将来若把它提到顶层也照样认（两处都读，不猜）。
+  const nested = record.payload
+  const payloadNarrative = nested !== null && typeof nested === 'object'
+    ? (nested as Record<string, unknown>).sessionNarrative
+    : undefined
+  const narrative = payloadNarrative ?? record.sessionNarrative
+  return sessionOpenWorkLogSummary(
+    narrative !== null && typeof narrative === 'object' ? (narrative as Record<string, unknown>) : undefined
+  )
 }

@@ -9,6 +9,13 @@
       "eventGroupId": "mi-eg-golden-1",
       "version": 1,
       "proseLanguage": "zh-CN",
+      "invalidation": [
+        {
+          "asset": "BTC",
+          "horizonEnd": "2026-12-20T00:25:00.000Z",
+          "text": "若 8 小时收益转负则判断失效。"
+        }
+      ],
       "conclusion": {
         "direction": "range",
         "summary": "BTC 8 小时价格收益 0.96%，资金费率 0.0062%，盘口仍在区间里。",

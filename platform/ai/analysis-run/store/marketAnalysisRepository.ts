@@ -36,7 +36,9 @@ import { migrateAnalysisSchema } from './migration'
 import { createRequestRefusalStore } from './requestRefusalStore'
 import { createSignalLedgerWrites, type SignalLedgerEvidenceCodec } from './signalLedgerStore'
 import { conclusionPayloadOf, createRunLogRecorder, type AnalysisRunLogRow } from './runLog'
+import { readAnalysisSummaryById, readAnalysisSummaryByRun } from './conclusionStore'
 import { withWorkRecordTransaction as withWorkLogTransaction } from '@platform/agent-hall/store/workLogHelpers'
+import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
 import { runUsageInputsOf } from '@platform/agent-hall/read/workLogRunTokens'
 import type { AnalysisFailedRunPage } from './failedRunRepository'
 import { failureEpisodeFor } from './failureEpisode'
@@ -384,15 +386,10 @@ function createRepository<T extends AnalysisStoreTypes>(
       if (nextCursor && last) cursors.set(nextCursor, { eventGroupId: input.eventGroupId, occurredAt: last.occurredAt, id: last.id, expiresAt: Date.now() + marketAnalysisStoragePolicy.cursorTtlMs })
       return { items, nextCursor }
     },
-    getSummary(id: string) { const row = sqlite.database.prepare('select payload_json from mi_analysis_summaries where id=?').get(id) as Row | undefined; return row ? JSON.parse(String(row.payload_json)) as T['summary'] : undefined },
-    getSummaryForRun(analysisRunId: string) { const row = sqlite.database.prepare('select payload_json from mi_analysis_summaries where analysis_run_id=?').get(analysisRunId) as Row | undefined; return row ? JSON.parse(String(row.payload_json)) as T['summary'] : undefined },
-    /**
-     * 组里已写过的最大版本。
-     *
-     * 新闻线不挂组指针，没法从 `current_summary_id` 读版本；而 `(event_group_id, version)` 是唯一键，
-     * 第二次解读同一条新闻必须能接着往上编，否则那条记录写不进去。
-     */
-    latestSummaryVersion(eventGroupId: string) { const row = sqlite.database.prepare('select max(version) as version from mi_analysis_summaries where event_group_id=?').get(eventGroupId) as Row | undefined; return Number(row?.version ?? 0) },
+    getSummary(id: string) { return readAnalysisSummaryById(sqlite.database, id) as T['summary'] | undefined },
+    getSummaryForRun(analysisRunId: string) { return readAnalysisSummaryByRun(sqlite.database, analysisRunId) as T['summary'] | undefined },
+    /** 组里已写过的最大版本（S5 §9.5：取工作记录里的 `conclusion_version`）。 */
+    latestSummaryVersion(eventGroupId: string) { const row = sqlite.database.prepare(`select max(conclusion_version) as version from ${workLogPolicy.table} where event_group_id=?`).get(eventGroupId) as Row | undefined; return Number(row?.version ?? 0) },
     listPredictions(summaryId: string) { return (sqlite.database.prepare('select payload_json from mi_analysis_predictions where summary_id=? order by rowid asc').all(summaryId) as Row[]).map(row => JSON.parse(String(row.payload_json)) as T['prediction']) },
     /**
      * The verdicts, oldest first, optionally inside a window.

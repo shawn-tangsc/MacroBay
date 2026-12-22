@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
+import { readAnalysisSummaryByRun } from '@platform/ai/analysis-run/store/conclusionStore'
 import { marketStateLegOf } from './marketStateRuleWorkLogContent'
 import {
   MARKET_STATE_STEP_IDS,
@@ -84,7 +85,7 @@ export function marketStateDetailOf(database: DatabaseSync, runId: string): Mark
   const run = database.prepare('select trigger_key from mi_analysis_runs where id = ? limit 1').get(runId) as Record<string, unknown> | undefined
   if (run === undefined) return undefined
   const triggerKey = typeof run.trigger_key === 'string' ? run.trigger_key : ''
-  const summary = database.prepare('select payload_json from mi_analysis_summaries where analysis_run_id = ? order by created_at desc limit 1').get(runId) as Record<string, unknown> | undefined
+  const summary = readAnalysisSummaryByRun(database, runId)
   const conclusion = conclusionOf(summary)
   const trigger = triggerKey.startsWith('signal.market-state.') ? triggerOf(database, runId) : undefined
   const leg = marketStateLegOf(triggerKey)
@@ -151,27 +152,14 @@ function readingsOf(database: DatabaseSync, runId: string): Readonly<Pick<Market
   })
 }
 
-function conclusionOf(summary: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
-  if (summary === undefined || typeof summary.payload_json !== 'string') return undefined
-  try {
-    const parsed: unknown = JSON.parse(summary.payload_json)
-    if (parsed === null || typeof parsed !== 'object') return undefined
-    const conclusion = (parsed as Record<string, unknown>).conclusion
-    return conclusion !== null && typeof conclusion === 'object' ? (conclusion as Record<string, unknown>) : undefined
-  } catch {
-    return undefined
-  }
+function conclusionOf(summary: Readonly<Record<string, unknown>> | undefined): Record<string, unknown> | undefined {
+  const conclusion = summary?.conclusion
+  return conclusion !== null && typeof conclusion === 'object' ? (conclusion as Record<string, unknown>) : undefined
 }
 
 /** 结论 payload 本体（`sessionTrace` / `judged` 是与 `conclusion` 同层的新字段）。 */
-function payloadOf(summary: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
-  if (summary === undefined || typeof summary.payload_json !== 'string') return undefined
-  try {
-    const parsed: unknown = JSON.parse(summary.payload_json)
-    return parsed !== null && typeof parsed === 'object' ? parsed as Record<string, unknown> : undefined
-  } catch {
-    return undefined
-  }
+function payloadOf(summary: Readonly<Record<string, unknown>> | undefined): Record<string, unknown> | undefined {
+  return summary === undefined ? undefined : { ...summary }
 }
 
 /**
@@ -180,7 +168,7 @@ function payloadOf(summary: Record<string, unknown> | undefined): Record<string,
  * 任何一步缺失就返回 `undefined`（整块不画）：八步是一条链，缺一步的「它是怎么想到的」会读成
  * 另一种意思，不如不画。同一步出现两次取最后一条（重试后的那条才是结论）。
  */
-function traceOf(summary: Record<string, unknown> | undefined): readonly MarketStateStepTrace[] | undefined {
+function traceOf(summary: Readonly<Record<string, unknown>> | undefined): readonly MarketStateStepTrace[] | undefined {
   return marketStateTraceOf(payloadOf(summary))
 }
 
@@ -209,7 +197,7 @@ export function marketStateTraceOf(payload: Record<string, unknown> | undefined)
 }
 
 /** 显式判读状态：只认闭集里的两档；缺字段或形状不对就不给（不拿方向去猜）。 */
-function judgedOf(summary: Record<string, unknown> | undefined): MarketStateDetail['judged'] | undefined {
+function judgedOf(summary: Readonly<Record<string, unknown>> | undefined): MarketStateDetail['judged'] | undefined {
   return marketStateJudgedOf(payloadOf(summary))
 }
 

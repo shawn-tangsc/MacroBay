@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { WorkLogRunContentProvider } from '@platform/agent-hall/contracts/workLogRunContent'
+import { readStoredAnalysisSummaryByRun } from '@platform/ai/analysis-run/store/conclusionStore'
 
 import { marketStateRuleNames } from '../signals/marketStateRuleNames'
 
@@ -63,26 +64,27 @@ const SUMMARY_MAX_LINES = 2
 /** 每行上限：一句读完，不把一段正文塞进一格（真库的 previous 是多段全文）。 */
 const SUMMARY_LINE_MAX_CHARS = 60
 
-export function marketStateWorkLogContentOfRun(database: DatabaseSync, runId: string): MarketStateRunWorkLogContent {
+export function marketStateWorkLogContentOfRun(
+  database: DatabaseSync,
+  runId: string,
+  summary?: Readonly<Record<string, unknown>>
+): MarketStateRunWorkLogContent {
   let run: Readonly<{ module_id?: string | null; trigger_key?: string | null }> | undefined
-  let summaryRow: Readonly<{ payload_json?: string | null }> | undefined
+  let stored: ReturnType<typeof readStoredAnalysisSummaryByRun>
   try {
     run = database
       .prepare('select module_id, trigger_key from mi_analysis_runs where id = ?')
       .get(runId) as Readonly<{ module_id?: string | null; trigger_key?: string | null }> | undefined
     if (run === undefined || run.module_id !== MODULE_ID) return Object.freeze({ kind: 'not-applicable' })
-    summaryRow = database
-      .prepare('select payload_json from mi_analysis_summaries where analysis_run_id = ? order by version desc, created_at desc limit 1')
-      .get(runId) as Readonly<{ payload_json?: string | null }> | undefined
+    stored = readStoredAnalysisSummaryByRun(database, runId, summary)
   } catch {
     // 读库失败不是「没有内容」：写点要能记成「读不到」，而不是悄悄记成不适用。
     return Object.freeze({ kind: 'unreadable', reason: 'read-failed' })
   }
   // running 那行还没有摘要：不适用，不在这里编一句话。
-  if (summaryRow === undefined) return Object.freeze({ kind: 'not-applicable' })
-
-  const payload = parseSummary(summaryRow.payload_json)
-  if (payload === undefined) return Object.freeze({ kind: 'unreadable', reason: 'summary-unparsable' })
+  if (stored === undefined) return Object.freeze({ kind: 'not-applicable' })
+  if (stored.state !== 'ok') return Object.freeze({ kind: 'unreadable', reason: 'summary-unparsable' })
+  const payload = stored.summary
 
   const content = marketStateRunWorkLogContentOf({
     moduleId: run.module_id,
@@ -99,7 +101,7 @@ export function marketStateWorkLogContentOfRun(database: DatabaseSync, runId: st
  * 能力不感知产品。`not-applicable` / `unreadable` 都映射为 `undefined`（由写点走通用推导）。
  */
 export const marketStateWorkLogRunContentProvider: WorkLogRunContentProvider = (input) => {
-  const content = marketStateWorkLogContentOfRun(input.database, input.runId)
+  const content = marketStateWorkLogContentOfRun(input.database, input.runId, input.summary)
   if (content.kind !== 'content') return undefined
   return {
     ...(Object.keys(content.titleParams).length === 0 ? {} : { titleParams: content.titleParams }),
@@ -156,16 +158,6 @@ function firstSentence(text: string | undefined): string | undefined {
   const sentence = ended >= 0 ? flat.slice(0, ended) : flat
   const trimmed = sentence.trim()
   return trimmed.length > SUMMARY_LINE_MAX_CHARS ? `${trimmed.slice(0, SUMMARY_LINE_MAX_CHARS)}…` : trimmed
-}
-
-function parseSummary(raw: string | null | undefined): Readonly<Record<string, unknown>> | undefined {
-  if (typeof raw !== 'string' || raw === '') return undefined
-  try {
-    const value: unknown = JSON.parse(raw)
-    return recordOf(value)
-  } catch {
-    return undefined
-  }
 }
 
 function recordOf(value: unknown): Readonly<Record<string, unknown>> | undefined {

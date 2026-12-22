@@ -9,6 +9,13 @@
       "eventGroupId": "mi-eg-1",
       "version": 1,
       "proseLanguage": "zh-CN",
+      "invalidation": [
+        {
+          "asset": "BTC",
+          "horizonEnd": "2026-11-14T00:17:00.000Z",
+          "text": "实际值被下修。"
+        }
+      ],
       "conclusion": {
         "direction": "bearish",
         "summary": "美国核心 CPI 年率高于预期与前值，降息路径预期后移，风险资产短期承压。",

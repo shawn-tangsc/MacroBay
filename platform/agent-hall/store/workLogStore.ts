@@ -300,7 +300,9 @@ export function insertWorkLogRow(database: DatabaseSync, row: WorkLogRow): numbe
     !Array.isArray(row.payload[WORK_LOG_ANALYSIS_SUMMARY_KEY])
       ? (row.payload[WORK_LOG_ANALYSIS_SUMMARY_KEY] as Readonly<Record<string, unknown>>)
       : undefined
-  const runId = typeof row.detailRef?.runId === 'string' ? row.detailRef.runId : null
+  // `run_id` 只落在带结论的那一行上：一次运行有开始/终态多行，唯一部分索引只能管「这一跑的
+  // 结论在哪一行」。开始行没有结论，`run_id` 留空。
+  const runId = summary !== undefined && typeof row.detailRef?.runId === 'string' ? row.detailRef.runId : null
   const eventGroupId = typeof summary?.eventGroupId === 'string' ? summary.eventGroupId : null
   const conclusionVersion = typeof summary?.version === 'number' ? summary.version : null
   const result = database

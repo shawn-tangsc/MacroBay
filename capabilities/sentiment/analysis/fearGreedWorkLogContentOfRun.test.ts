@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 import { migrateAnalysisSchema } from '@platform/ai/analysis-run/store/migration'
+import { insertWorkLogRow } from '@platform/agent-hall/store/workLogStore'
 import { fearGreedWorkLogContentOfRun, fearGreedWorkLogRunContentProvider } from './fearGreedWorkLogContentOfRun'
 
 const T0 = '2026-12-11T05:00:00.000Z'
@@ -30,12 +31,17 @@ function seed(runInput: Readonly<{ id: string; moduleId: string | null }>): Data
 }
 
 function insertSummary(database: DatabaseSync, runId: string, facts: readonly Record<string, unknown>[], expectation?: string): void {
-  database.prepare(`insert into mi_analysis_summaries
-    (id,schema_version,analysis_kind,analysis_run_id,event_group_id,version,payload_json,evidence_refs_json,created_at,archive_ref,archive_hash,archive_bytes,archive_schema_version,archive_status)
-    values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-    `sum:${runId}`, 1, 'market', runId, 'g1', 1, JSON.stringify({ analysisRunId: runId, eventGroupId: 'g1', facts, ...(expectation === undefined ? {} : { sessionNarrative: { expectation } }) }),
-    '[]', T1, null, null, null, null, null
-  )
+  insertWorkLogRow(database, {
+    workKey: `run:${runId}`, revision: 1, actorKey: 'zodiac-rat', occurredAt: T1, recordedAt: T1,
+    eventKind: 'work', status: 'succeeded', titleKey: 'title', payloadSchemaVersion: 1,
+    detailRef: { runId },
+    payload: {
+      analysisSummary: {
+        analysisRunId: runId, eventGroupId: 'g1', facts,
+        ...(expectation === undefined ? {} : { sessionNarrative: { expectation } })
+      }
+    }
+  })
 }
 
 describe('寅虎那一行的运行级入口', () => {
@@ -68,7 +74,7 @@ describe('寅虎那一行的运行级入口', () => {
 
   it('读库出错只返回 undefined，不抛', () => {
     const database = seed({ id: 'r4', moduleId: 'fear-greed' })
-    database.exec('drop table mi_analysis_summaries')
+    database.exec('drop table agent_hall_work_log')
     expect(fearGreedWorkLogContentOfRun(database, 'r4')).toBeUndefined()
   })
 })

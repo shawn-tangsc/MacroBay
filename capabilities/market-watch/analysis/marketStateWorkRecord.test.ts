@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
+import { seedConclusionWorkLogRow } from '@platform/agent-hall/store/workLogTestSeed'
 import type { AnalysisWorkRecordContext } from '@platform/ai/analysis-run/contracts/hooks'
 
 import { marketStateRuleWorkLogContentOf } from '../store/marketStateRuleWorkLogContent'
@@ -43,13 +44,11 @@ function databaseWithRun(c: GoldenCase, moduleId = 'market-state'): DatabaseSync
   const database = new DatabaseSync(':memory:')
   database.exec(`
     create table mi_analysis_runs (id text primary key, module_id text, trigger_key text);
-    create table mi_analysis_summaries (analysis_run_id text, payload_json text, version integer, created_at text);
   `)
   database.prepare('insert into mi_analysis_runs (id, module_id, trigger_key) values (?, ?, ?)')
     .run(String(c.run.id), moduleId, c.triggerKey)
   const summary = records[c.id]!.committed[0]!.summary
-  database.prepare('insert into mi_analysis_summaries (analysis_run_id, payload_json, version, created_at) values (?, ?, ?, ?)')
-    .run(String(c.run.id), JSON.stringify(summary), 1, String(summary.createdAt))
+  seedConclusionWorkLogRow(database, { runId: String(c.run.id), summary, occurredAt: String(summary.createdAt) })
   return database
 }
 
@@ -106,7 +105,7 @@ describe('W2 market-watch buildWorkRecord / 运行内容 provider', () => {
   it('读不到摘要或解析失败：provider 返回 undefined，交给写点走通用推导', () => {
     const c = input.cases[0]!
     const database = databaseWithRun(c)
-    database.prepare('update mi_analysis_summaries set payload_json = ? where analysis_run_id = ?').run('{bad-json', String(c.run.id))
+    database.prepare('update agent_hall_work_log set payload_json = ? where run_id = ?').run('{bad-json', String(c.run.id))
     expect(marketStateWorkLogRunContentProvider({
       database,
       runId: String(c.run.id),
@@ -114,7 +113,7 @@ describe('W2 market-watch buildWorkRecord / 运行内容 provider', () => {
       triggerKey: c.triggerKey,
       queuedAt: String(c.run.queuedAt)
     })).toBeUndefined()
-    database.prepare('delete from mi_analysis_summaries where analysis_run_id = ?').run(String(c.run.id))
+    database.prepare('delete from agent_hall_work_log where run_id = ?').run(String(c.run.id))
     expect(marketStateWorkLogRunContentProvider({
       database,
       runId: String(c.run.id),

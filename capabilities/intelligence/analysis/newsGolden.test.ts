@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createSourceCatalog, currentSourceRegistry, configureSourceRegistry } from '@capabilities/data-sources/browser'
 import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
+import { seedConclusionWorkLogRow } from '@platform/agent-hall/store/workLogTestSeed'
 
 import { buildNewsAnalysisMessages } from './newsAnalysisPrompt'
 import { createNewsAnalysisLine } from './newsAnalysisLine'
@@ -154,9 +155,10 @@ describe('intelligence S2 golden（切前实跑落盘）', () => {
 
     // work record：殿行内容读口（DB 行由上面的落库 summary 实际写回）。
     const db = new DatabaseSync(':memory:')
-    db.exec('create table mi_analysis_summaries (analysis_run_id text, version integer, payload_json text)')
-    db.prepare('insert into mi_analysis_summaries (analysis_run_id, version, payload_json) values (?,?,?)')
-      .run(input.run.id, persistGolden.summary.version ?? 1, JSON.stringify(persistGolden.summary))
+    seedConclusionWorkLogRow(db, {
+      runId: String(input.run.id),
+      summary: persistGolden.summary as Readonly<Record<string, unknown>>
+    })
     const row = newsWorkLogContentOfRun(db, input.run.id, () => input.judgement as never)
     expect(row).toEqual(workRecordGolden.row)
   })

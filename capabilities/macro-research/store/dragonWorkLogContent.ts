@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { WorkLogRunContentProvider } from '@platform/agent-hall/contracts/workLogRunContent'
+import { readAnalysisSummaryByRun } from '@platform/ai/analysis-run/store/conclusionStore'
 
 import { isMacroResearchAnalysisTrigger } from '../contracts/analysisTrigger'
 import { MARKET_ANALYSIS_POLICY_PATH_METRICS } from '../contracts/analysisPolicyPathMetrics'
@@ -160,29 +161,24 @@ export function dragonWorkLogContentOf(input: Readonly<{
     : ratesContent(input.facts, input.conclusion)
 }
 
-/** 摘要行只认 JSON，不认字符串字段类型；解不出就当「没有结论」，不编。 */
-function conclusionOf(payloadJson: unknown): DragonWorkLogConclusion {
-  if (typeof payloadJson !== 'string') return {}
-  try {
-    const payload = JSON.parse(payloadJson) as Record<string, unknown>
-    const conclusion = payload.conclusion
-    const summary = conclusion !== null && typeof conclusion === 'object'
-      ? (conclusion as Record<string, unknown>).summary
-      : undefined
-    const macro = conclusion !== null && typeof conclusion === 'object'
-      ? (conclusion as Record<string, unknown>).macro
-      : undefined
-    const narrative = payload.sessionNarrative
-    const expectation = narrative !== null && typeof narrative === 'object'
-      ? (narrative as Record<string, unknown>).expectation
-      : undefined
-    return {
-      ...(typeof summary === 'string' ? { summary } : {}),
-      // 四段式的「接下来」也是这行自己的结论面：只在没有 `conclusion` 主句时兜底。
-      ...(typeof macro === 'string' ? { macro } : typeof expectation === 'string' ? { macro: expectation } : {})
-    }
-  } catch {
-    return {}
+/** 结论摘要对象里缺字段就当「没有结论」，不编。 */
+function conclusionOf(payload: Readonly<Record<string, unknown>> | undefined): DragonWorkLogConclusion {
+  if (payload === undefined) return {}
+  const conclusion = payload.conclusion
+  const summary = conclusion !== null && typeof conclusion === 'object'
+    ? (conclusion as Record<string, unknown>).summary
+    : undefined
+  const macro = conclusion !== null && typeof conclusion === 'object'
+    ? (conclusion as Record<string, unknown>).macro
+    : undefined
+  const narrative = payload.sessionNarrative
+  const expectation = narrative !== null && typeof narrative === 'object'
+    ? (narrative as Record<string, unknown>).expectation
+    : undefined
+  return {
+    ...(typeof summary === 'string' ? { summary } : {}),
+    // 四段式的「接下来」也是这行自己的结论面：只在没有 `conclusion` 主句时兜底。
+    ...(typeof macro === 'string' ? { macro } : typeof expectation === 'string' ? { macro: expectation } : {})
   }
 }
 
@@ -213,9 +209,13 @@ function factsOf(factsJson: unknown): readonly DragonWorkLogFact[] {
  * 与旧 `dragonWorkLogContentOfRun` 同一份内容；旧函数保留为兼容路径，待装配切换后随批删。
  */
 export const dragonWorkLogRunContentProvider: WorkLogRunContentProvider = (input) =>
-  dragonWorkLogContentOfRun(input.database, input.runId)
+  dragonWorkLogContentOfRun(input.database, input.runId, input.summary)
 
-export function dragonWorkLogContentOfRun(database: DatabaseSync, runId: string): DragonWorkLogContent | undefined {
+export function dragonWorkLogContentOfRun(
+  database: DatabaseSync,
+  runId: string,
+  providedSummary?: Readonly<Record<string, unknown>>
+): DragonWorkLogContent | undefined {
   try {
     const run = database.prepare('select trigger_key, module_id, snapshot_id from mi_analysis_runs where id=?')
       .get(runId) as Record<string, unknown> | undefined
@@ -225,13 +225,12 @@ export function dragonWorkLogContentOfRun(database: DatabaseSync, runId: string)
     if (!isDragonRun(triggerKey, moduleId)) return undefined
     const snapshot = database.prepare('select facts_json from mi_analysis_snapshots where id=?')
       .get(String(run.snapshot_id)) as Record<string, unknown> | undefined
-    const summary = database.prepare('select payload_json from mi_analysis_summaries where analysis_run_id=? order by version desc limit 1')
-      .get(runId) as Record<string, unknown> | undefined
+    const summary = readAnalysisSummaryByRun(database, runId, providedSummary)
     return dragonWorkLogContentOf({
       triggerKey,
       moduleId,
       facts: factsOf(snapshot?.facts_json),
-      conclusion: conclusionOf(summary?.payload_json)
+      conclusion: conclusionOf(summary)
     })
   } catch (error) {
     console.warn('MI_WORK_LOG_DRAGON_CONTENT_FAILED', { runId, message: error instanceof Error ? error.message : String(error) })

@@ -9,6 +9,7 @@ import {
   createMarketAnalysisRepository,
   registerMarketAnalysisRepositoryExtension
 } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
+import { registerWorkLogActorResolver } from '@platform/agent-hall/contracts/workLogActorResolution'
 import { sanitizeSummary } from '@platform/ai/analysis-run/read/marketAnalysisTimelineSanitizers'
 
 // 这条守卫只需要平台分析库的写读链路；仓库扩展用最小桩，避免把产品装配拉进能力测试。
@@ -20,6 +21,12 @@ registerMarketAnalysisRepositoryExtension({
     mismatchError: 'section-guard-stub',
     analysisRunLineOf: () => 'market'
   }
+})
+
+// 仓库写成功行会经工作记录唯一入口：这条守卫不测角色映射，给一个可解析的桩即可。
+registerWorkLogActorResolver({
+  actorOfRoleKey: () => 'zodiac-rat',
+  actorForTrigger: () => 'zodiac-rat'
 })
 
 /**

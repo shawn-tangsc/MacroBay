@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { AnalysisValidateContext } from '@platform/ai/analysis-run/contracts/hooks'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { analysisProfileTexts } from '@capabilities/briefing/browser'
+import { seedConclusionWorkLogRow } from '@platform/agent-hall/store/workLogTestSeed'
 
 import { sessionOpenRowContent } from '../records/sessionOpenRowContent'
 import {
@@ -211,9 +212,10 @@ describe('S2 切前 golden 夹具（§4.1.15）', () => {
     expect(recordsFixture.workRecord.rowContent?.payload.summary).toContain('过去 8 小时')
 
     const db = new DatabaseSync(':memory:')
-    db.exec('create table mi_analysis_summaries (analysis_run_id text, version integer, payload_json text)')
-    db.prepare('insert into mi_analysis_summaries (analysis_run_id, version, payload_json) values (?,?,?)')
-      .run(recordsFixture.committed.summary.analysisRunId, recordsFixture.committed.summary.version, JSON.stringify(recordsFixture.committed.summary))
+    seedConclusionWorkLogRow(db, {
+      runId: String(recordsFixture.committed.summary.analysisRunId),
+      summary: recordsFixture.committed.summary
+    })
     const row = sessionOpenRowContent(db, {
       runId: recordsFixture.committed.summary.analysisRunId,
       triggerKey: runFixture.run.triggerKey,

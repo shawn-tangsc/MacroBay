@@ -49,7 +49,11 @@ export type WorkLogWritePoints = Readonly<{
     object?: string
     summary?: string
   }>) => boolean
-  runLogRowFor: (runId: string, status: 'running' | 'succeeded' | 'failed' | 'abandoned') => RunLogRow | undefined
+  runLogRowFor: (
+    runId: string,
+    status: 'running' | 'succeeded' | 'failed' | 'abandoned',
+    summary?: Readonly<Record<string, unknown>>
+  ) => RunLogRow | undefined
   refusalRecorded: (input: Readonly<{
     refusalId: string
     triggerKey: string
@@ -243,7 +247,11 @@ export function createWorkLogWritePoints(input: Readonly<{
     })
   }
 
-  function runLogRowFor(runId: string, status: 'running' | 'succeeded' | 'failed' | 'abandoned'): RunLogRow | undefined {
+  function runLogRowFor(
+    runId: string,
+    status: 'running' | 'succeeded' | 'failed' | 'abandoned',
+    summary?: Readonly<Record<string, unknown>>
+  ): RunLogRow | undefined {
     const run = readAnalysisRunFacts(database, runId)
     if (run === undefined) return undefined
     const actorKey = workLogActorForTrigger(run.triggerKey, run.moduleId)
@@ -254,6 +262,7 @@ export function createWorkLogWritePoints(input: Readonly<{
     const content = runContentOf({
       database, runId, status, triggerKey: run.triggerKey,
       queuedAt: run.queuedAt,
+      ...(summary === undefined ? {} : { summary }),
       ...(newsJudgementOf === undefined ? {} : { newsJudgementOf })
     })
     const objectValue = extension?.objectOf?.(run.triggerKey) ?? inheritedWorkLogObjectOf(database, workKey)

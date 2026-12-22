@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DatabaseSync } from 'node:sqlite'
 
 import { dragonWorkLogContentOf, dragonWorkLogContentOfRun } from '@capabilities/macro-research'
+import { seedConclusionWorkLogRow } from '@platform/agent-hall/store/workLogTestSeed'
 
 /**
  * 殿上辰龙那一行的**对象与摘要**（Chief 2026-12-11：`title_params_json` / `payload_json` 不能是 `{}`）。
@@ -134,8 +135,7 @@ function seedRun(database: DatabaseSync, input: Readonly<{
   database.prepare('insert into mi_analysis_runs (id,module_id,trigger_key,snapshot_id) values (?,?,?,?)')
     .run(input.runId, input.moduleId, input.triggerKey, 's1')
   if (input.summary !== null) {
-    database.prepare('insert into mi_analysis_summaries (id,analysis_run_id,version,payload_json) values (?,?,?,?)')
-      .run('sum-1', input.runId, 1, JSON.stringify(input.summary))
+    seedConclusionWorkLogRow(database, { runId: input.runId, summary: input.summary })
   }
 }
 
@@ -144,7 +144,6 @@ function freshDatabase(): DatabaseSync {
   database.exec(`
     create table mi_analysis_snapshots (id text primary key, facts_json text);
     create table mi_analysis_runs (id text primary key, module_id text, trigger_key text, snapshot_id text);
-    create table mi_analysis_summaries (id text primary key, analysis_run_id text, version integer, payload_json text);
   `)
   return database
 }

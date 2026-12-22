@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { analysisOutputValidationPolicy } from '@capabilities/shared-contracts'
 import { isMarketReactionFact, marketReactionFactCoverageIncomplete } from '@capabilities/market-watch'
+import { seedConclusionWorkLogRow } from '@platform/agent-hall/store/workLogTestSeed'
 import { marketAnalysisDirectionCopy } from '@platform/ai/analysis-run/prompt/directionCopy'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import {
@@ -220,10 +221,11 @@ function recordsFromHooks(validatedOutput: unknown): Readonly<Record<string, unk
 
   const database = new DatabaseSync(':memory:')
   database.exec('create table mi_analysis_runs (id text, module_id text)')
-  database.exec('create table mi_analysis_summaries (analysis_run_id text, version integer, payload_json text)')
   database.prepare('insert into mi_analysis_runs (id, module_id) values (?, ?)').run(String(run.id), 'fear-greed')
-  database.prepare('insert into mi_analysis_summaries (analysis_run_id, version, payload_json) values (?, ?, ?)')
-    .run(String(run.id), 1, JSON.stringify({ ...(summary as Record<string, unknown>), facts: snapshot.facts }))
+  seedConclusionWorkLogRow(database, {
+    runId: String(run.id),
+    summary: { ...(summary as Record<string, unknown>), facts: snapshot.facts }
+  })
   const workLogContent = fearGreedWorkLogRunContentProvider({
     database,
     runId: String(run.id),

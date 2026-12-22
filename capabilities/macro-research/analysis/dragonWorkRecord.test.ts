@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import type { AnalysisWorkRecordContext } from '@platform/ai/analysis-run/contracts/hooks'
+import { seedConclusionWorkLogRow } from '@platform/agent-hall/store/workLogTestSeed'
 
 import { dragonWorkLogRunContentProvider } from '../store/dragonWorkLogContent'
 import { buildDragonWorkRecord } from './dragonWorkRecord'
@@ -33,14 +34,16 @@ function databaseWithRun(moduleId: string, triggerKey = String(run.triggerKey)):
   database.exec(`
     create table mi_analysis_runs (id text primary key, module_id text, snapshot_id text, trigger_key text);
     create table mi_analysis_snapshots (id text primary key, facts_json text);
-    create table mi_analysis_summaries (analysis_run_id text, payload_json text, created_at text, version integer);
   `)
   database.prepare('insert into mi_analysis_runs (id, module_id, snapshot_id, trigger_key) values (?, ?, ?, ?)')
     .run(String(run.id), moduleId, snapshot.id, triggerKey)
   database.prepare('insert into mi_analysis_snapshots (id, facts_json) values (?, ?)')
     .run(snapshot.id, JSON.stringify(snapshot.facts))
-  database.prepare('insert into mi_analysis_summaries (analysis_run_id, payload_json, created_at, version) values (?, ?, ?, ?)')
-    .run(String(run.id), JSON.stringify({ conclusion: { summary } }), String(run.queuedAt), 1)
+  seedConclusionWorkLogRow(database, {
+    runId: String(run.id),
+    summary: { conclusion: { summary } },
+    occurredAt: String(run.queuedAt)
+  })
   return database
 }
 
