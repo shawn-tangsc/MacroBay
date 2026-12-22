@@ -6,6 +6,7 @@ import { createPublishBoardStore, type PublishBoardStore } from '../store/publis
 import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 import { createPostRunSourceReader, setPostRunSourceReader } from '../contracts/postRunSourceReader'
 import { createPostBoardListReader, setPostBoardListReader } from '../contracts/postBoardListReader'
+import { createCandidateReader, setCandidateReader } from '../contracts/candidateReader'
 import { setPublishChannelPostRecordHook } from '@platform/desktop/main/mcp/tools/publishChannelPostTool'
 import { setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
 import { postGenerationSenderHeadOf } from '../workflow/postGenerationNotifier'
@@ -105,4 +106,6 @@ export function wirePostBoard(input: Readonly<{
   setPostRunSourceReader(board === undefined ? undefined : createPostRunSourceReader(board))
   // 发帖两列只读列表同一份端口：帖子库打不开＝读不到（不画成空列表）。
   setPostBoardListReader(board === undefined ? undefined : createPostBoardListReader(board))
+  // 候选两池只读（S2）：同样以帖子库能打开为前提，没开＝读不到。
+  setCandidateReader(board === undefined ? undefined : createCandidateReader(board))
 }

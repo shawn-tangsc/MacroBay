@@ -54,6 +54,14 @@ export { registerPostAgentDirectory, postAgentInfoOf, postAgentIdByTitle, isPost
 export { createPostRunSourceClient, type PostRunSourceClient } from './read/postRunSourceClient'
 export { createPostBoardListClient, type PostBoardListClient } from './read/postBoardClient'
 export type { PostBoardListResult, PostBoardListRow } from '../contracts/postBoardList'
+export { createCandidateClient } from './read/candidateClient'
+export type {
+  CandidateBoardData,
+  CandidateBoardInput,
+  CandidateBoardResult,
+  CandidateDetail,
+  CandidateDetailResult
+} from '../contracts/candidate'
 export * from './agentAvatar'
 
 // ── 巳蛇 · 新闻编辑部（S1 真实数据接入）──────────────────────────────────

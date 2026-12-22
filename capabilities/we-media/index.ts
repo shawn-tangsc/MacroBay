@@ -142,6 +142,15 @@ export {
   setPostBoardListReader,
   type PostBoardListReader
 } from './contracts/postBoardListReader'
+export { createCandidateBoardIpcHandler, createCandidateDetailIpcHandler, registerCandidateIpc } from './ipc/candidateIpc'
+export * from './contracts/candidate'
+export * from './contracts/candidateIpcMethods'
+export {
+  createCandidateReader,
+  currentCandidateReader,
+  setCandidateReader,
+  type CandidateReader
+} from './contracts/candidateReader'
 export {
   WE_MEDIA_NOTIFICATION_EVENT_IDS,
   WE_MEDIA_PRODUCT_ID

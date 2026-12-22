@@ -1,0 +1,148 @@
+/**
+ * 候选素材 / 候选观点两池与详情读口契约（S2，技术方案 §三 3.2）。
+ *
+ * 八态固定枚举、can_write/validity_ 系列、provider_/source_ 系列、user_request 都是事实字段；
+ * `validityState`（ok/soon/gone/not_stored）与 `writable` 不落库，由读口按服务时钟派生一次。
+ */
+export const CANDIDATE_POOLS = ['material', 'view'] as const
+export type CandidatePool = (typeof CANDIDATE_POOLS)[number]
+
+export const CANDIDATE_STATUSES = ['pending_gate', 'gate_failed', 'pooled', 'picked', 'used', 'stale', 'rejected', 'discarded'] as const
+export type CandidateStatus = (typeof CANDIDATE_STATUSES)[number]
+
+export const CANDIDATE_CONTENT_KINDS = ['text', 'image', 'link'] as const
+export type CandidateContentKind = (typeof CANDIDATE_CONTENT_KINDS)[number]
+
+export const CANDIDATE_PROVIDER_KINDS = ['module', 'agent', 'user'] as const
+export type CandidateProviderKind = (typeof CANDIDATE_PROVIDER_KINDS)[number]
+
+export const CANDIDATE_SOURCE_KINDS = ['news', 'analysis', 'published', 'external', 'user', 'unknown'] as const
+export type CandidateSourceKind = (typeof CANDIDATE_SOURCE_KINDS)[number]
+
+export const CANDIDATE_CAN_WRITE_VALUES = ['writable', 'unwritable'] as const
+export type CandidateCanWrite = (typeof CANDIDATE_CAN_WRITE_VALUES)[number]
+
+export const CANDIDATE_VALIDITY_KINDS = ['duration', 'until_next_release', 'none'] as const
+export type CandidateValidityKind = (typeof CANDIDATE_VALIDITY_KINDS)[number]
+
+export const CANDIDATE_VALIDITY_STATES = ['ok', 'soon', 'gone', 'not_stored'] as const
+export type CandidateValidityState = (typeof CANDIDATE_VALIDITY_STATES)[number]
+
+export const CANDIDATE_DECISION_KINDS = ['submit', 'gate', 'recheck', 'pick', 'used', 'unassign', 'discard', 'retry', 'expire'] as const
+export type CandidateDecisionKind = (typeof CANDIDATE_DECISION_KINDS)[number]
+
+export const CANDIDATE_DECIDED_BY_KINDS = ['agent', 'user', 'module', 'system'] as const
+export type CandidateDecidedByKind = (typeof CANDIDATE_DECIDED_BY_KINDS)[number]
+
+export type CandidateBoardRow = Readonly<{
+  id: string
+  pool: CandidatePool
+  contentKind: CandidateContentKind
+  text: string
+  title?: string
+  url?: string
+  imageRef?: string
+  imageState: 'none' | 'stored' | 'failed'
+  imageError?: string
+  sourceKind: CandidateSourceKind
+  sourceRef?: string
+  sourceLabel?: string
+  sourcePublishedAt?: number
+  userRequest?: string
+  providerKind: CandidateProviderKind
+  providerId: string
+  providerLabel: string
+  eventAt?: number
+  enteredAt: number
+  status: CandidateStatus
+  statusReason?: string
+  canWrite: CandidateCanWrite
+  validityKind: CandidateValidityKind
+  validityHours?: number
+  validUntil?: number
+  validityReason?: string
+  judgedAt?: number
+  expiredAt?: number
+  /** 派生：可写入池且未过期；初读不写与已过期都不是 true。 */
+  writable: boolean
+  /** 派生：ok/soon/gone/not_stored；已过期行不会进池列表（详情可查）。 */
+  validityState: CandidateValidityState
+  pickedPostId?: string
+  createdAt: number
+  updatedAt: number
+}>
+
+export type CandidateBoardCounts = Readonly<{
+  writable: number
+  total: number
+}>
+
+export type CandidateBoardPool = Readonly<{
+  items: readonly CandidateBoardRow[]
+  counts: CandidateBoardCounts
+}>
+
+export type CandidateGateStripItem = Readonly<{
+  id: string
+  pool: CandidatePool
+  providerKind: CandidateProviderKind
+  providerLabel: string
+  enteredAt: number
+  status: 'pending_gate' | 'gate_failed'
+  statusReason?: string
+  gateLastError?: string
+  gateAttempts: number
+}>
+
+export type CandidateDecision = Readonly<{
+  id: number
+  candidateId: string
+  kind: CandidateDecisionKind
+  fromStatus?: CandidateStatus
+  toStatus?: CandidateStatus
+  outcome?: string
+  canWrite?: CandidateCanWrite
+  validityKind?: CandidateValidityKind
+  validityHours?: number
+  validUntil?: number
+  reason?: string
+  decidedByKind?: CandidateDecidedByKind
+  decidedBy?: string
+  sessionId?: string
+  decidedAt: number
+}>
+
+export type CandidateBoardData = Readonly<{
+  pools: Readonly<{
+    material: CandidateBoardPool
+    view: CandidateBoardPool
+  }>
+  /** pending_gate / gate_failed（待初判条数据）；不含不收/已过时。 */
+  gateStrip: readonly CandidateGateStripItem[]
+  recentDecision: CandidateDecision | null
+}>
+
+export type CandidateBoardInput = Readonly<{ pool?: CandidatePool }>
+
+export type CandidateBoardResult =
+  | Readonly<{ state: 'available'; board: CandidateBoardData }>
+  | Readonly<{ state: 'unavailable'; reasonCode: string }>
+
+export type CandidateSourcePost = Readonly<{
+  postId: string
+  title: string
+  bodyText: string
+  groupName?: string
+}>
+
+export type CandidateDetail = CandidateBoardRow & Readonly<{
+  /** 来源解析：absent=来源未记录；unavailable=来源读不到；ok=有来源。 */
+  sourceState: 'ok' | 'absent' | 'unavailable'
+  sourcePost?: CandidateSourcePost
+  decisions: readonly CandidateDecision[]
+  recentDecision: CandidateDecision | null
+}>
+
+export type CandidateDetailResult =
+  | Readonly<{ state: 'available'; candidate: CandidateDetail | null }>
+  | Readonly<{ state: 'unavailable'; reasonCode: string }>

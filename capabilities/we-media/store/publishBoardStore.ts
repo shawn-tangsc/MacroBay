@@ -6,6 +6,9 @@ import { fillOpenedVersionRow, openPostRow, setPostStateRow } from './publishBoa
 import { listPublishBoardPosts } from './publishBoardList'
 import type { PostBoardListData } from '../contracts/postBoardList'
 import { writerDisplayName } from '../agents/writerNames'
+import type { CandidateBoardData, CandidateBoardInput, CandidateDetail } from '../contracts/candidate'
+import { createCandidateSchema } from './candidateSchema'
+import { readCandidateBoard, readCandidateDetail } from './candidateRead'
 import {
   publishPostStates,
   toBoardState,
@@ -124,6 +127,7 @@ export function createPublishBoardSchema(database: DatabaseSync): void {
     );
   `)
   migratePublishBoardColumns(database)
+  createCandidateSchema(database)
 }
 
 export type PublishBoardStore = Readonly<{
@@ -158,6 +162,10 @@ export type PublishBoardStore = Readonly<{
   listPosts: (input?: Readonly<{ limit?: number }>) => readonly PublishPostSummary[]
   /** 发帖两列（在编订单 / 已发成帖）只读列表：只返 writing / published，按更新时间倒序。 */
   listBoardPosts: () => PostBoardListData
+  /** 候选两池只读（S2，服务时钟派生 validityState；读口不含已过期）。 */
+  candidateBoard: (input?: CandidateBoardInput) => CandidateBoardData
+  /** 候选详情只读（任意状态；不存在 = null）。 */
+  candidateDetail: (id: string) => CandidateDetail | null
   /** 所有已落库的群名（一帖一群判重名用：同题材两单不许同名）。 */
   listGroupNames: () => readonly string[]
   /** 本单换群名（重放遇到旧命名群 `一帖·…` 时另建新群，旧群一个字节不动）。 */
@@ -275,6 +283,14 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
 
     listBoardPosts() {
       return listPublishBoardPosts(database)
+    },
+
+    candidateBoard(input = {}) {
+      return readCandidateBoard(database, input, now())
+    },
+
+    candidateDetail(id) {
+      return readCandidateDetail(database, id, now())
     },
 
     listGroupNames() {
