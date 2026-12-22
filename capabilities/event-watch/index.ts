@@ -523,43 +523,4 @@ export {
 export * from './store/calendarEvidenceTaskRecord'
 export * from './notifications/analysisReleaseNoticeWiring'
 
-export {
-  calendarBroadcastAttemptOf,
-  calendarBroadcastRecordOf,
-  createCalendarBroadcastReader,
-  rendererBroadcastEntryOf,
-  type CalendarBroadcastAttemptRecord,
-  type CalendarBroadcastAttemptRow,
-  type CalendarBroadcastListRow,
-  type CalendarBroadcastReads,
-  type CalendarBroadcastRecord,
-  type CalendarBroadcastTier,
-  type CalendarBroadcastTriggerMode,
-  type RendererBroadcastEntry
-} from './analysis/analysisTimelineBroadcast'
-export { eventWatchAnalysisHookContributions } from './analysis/hooks'
-export { dedupeCalendarEventLanguages, projectCalendarContext } from './analysis/calendarContextProjection'
-export { eventWatchMacroCalendarOps, eventWatchOnSourceEnabledChanged, eventWatchRefreshSourceToggles, eventWatchSyncCalendarSchedules, getBlsApiCompatibilityProbe } from './application/eventWatchCalendarRuntime'
-export {
-  configureEventWatchRuntime,
-  eventWatchRuntimeConfigured,
-  type EventWatchPlatformPorts
-} from './analysis/calendarSnapshot'
-export { eventWatchCalendarCapabilities } from './tools/calendarCapabilities'
-export {
-  createMarketCalendarReadSurface,
-  type MarketCalendarBinding,
-  type MarketCalendarReadSurface
-} from './macro-calendar/marketCalendarReadSurface'
-export {
-  calendarStateInputSchema,
-  calendarStateOutputSchema,
-  macroCalendarMonthInputSchema,
-  macroCalendarMonthOutputSchema
-} from './tools/calendarToolSchemas'
-export {
-  calendarWriteActionRules,
-  operateMacroCalendarInputSchema,
-  operateMacroCalendarOutputSchema
-} from './tools/calendarWriteToolSchemas'
-export { calendarEventNarrativeSectionLabels } from './analysis/calendarProfile'
+export * from './indexTailExports'

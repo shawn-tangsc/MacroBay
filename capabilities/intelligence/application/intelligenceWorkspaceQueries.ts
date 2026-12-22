@@ -25,206 +25,46 @@ import { compareTimelineTimestamps, isBackfillItem, parseProcessingLabels, parse
 import { isTimelineRelevant, matchMarketEvent } from '../judgement/symbolExposureMatcher'
 import { buildLayerDesk, buildWorkspaceStatus, type IntelligenceLayerDeskColumn, type IntelligenceWorkspaceSourceCatalog, type IntelligenceWorkspaceStatusView } from './intelligenceWorkspaceStatus'
 
-/** 源目录与来源覆盖由产品装配注入：能力包不读产品的源注册表，也不 import macro-research（会成环）。 */
-export type IntelligenceWorkspaceSourcePorts = Readonly<{
-  sourceCatalog: IntelligenceWorkspaceSourceCatalog
-  buildSourceCoverage: (input: Readonly<{
-    profileById: Map<string, IntelligenceSourceProfile>
-    pipeline: IntelligencePipeline
-  }>) => IntelligenceSourceCoverageView[]
-}>
+import type {
+  IntelligenceDetailView,
+  IntelligenceOverviewView,
+  IntelligenceOperationsHealthView,
+  IntelligenceSentimentAggregateRow,
+  IntelligenceTimelineRow,
+  IntelligenceWorkspaceAlertRecord,
+  IntelligenceWorkspaceFilters,
+  IntelligenceWorkspaceSourcePorts,
+  IntelligenceWorkspaceState,
+  IntelligenceWorkspaceView,
+} from './intelligenceWorkspaceQueryTypes'
+import {
+  buildSentimentDetail,
+  buildTimelineDetail,
+  enrichTimelineRows,
+  findAlert,
+  itemToMarketEvent,
+  listRevisions,
+  normalizeFilters,
+  parseJsonArray,
+  passesSentimentFilters,
+  pickPrimaryImpact,
+  toSentimentRow,
+  withinTimeRange
+} from './intelligenceWorkspaceQueryDetails'
 
-export type IntelligenceWorkspaceView = 'overview' | 'timeline' | 'sentiment'
-
-export type IntelligenceWorkspaceAlertRecord = {
-  id: string
-  correlationId?: string
-  status: 'notify' | 'timeline-only' | 'suppressed'
-  createdAt: string
-  safeFacts: { eventId?: string }
-}
-
-export type IntelligenceWorkspaceTimeRange = '24h' | '7d' | '30d' | 'all'
-
-export type IntelligenceWorkspaceFilters = {
-  timeRange?: IntelligenceWorkspaceTimeRange
-  sourceGroup?: IntelligenceSourceGroup | 'all'
-  scope?: IntelligenceTimelineFilter
-  symbol?: string
-  status?: string
-  eventType?: string
-  alertDecision?: 'notify' | 'timeline-only' | 'suppress' | 'none' | 'all'
-  horizon?: IntelligenceSentimentHorizon
-  scopeType?: IntelligenceSentimentScope | 'all'
-  aggregateLabel?: IntelligenceSentimentLabel | 'all'
-  limit?: number
-  includeBackfill?: boolean
-  layer?: IntelligenceLayer | 'all'
-  direction?: IntelligenceImpactDirection | 'all'
-  eventFamily?: IntelligenceEventFamily | 'all'
-  sourceReliability?: IntelligenceReliabilityTier | 'all'
-}
-
-export type IntelligenceTimelineRow = {
-  rowId: string
-  identityKind: 'cluster' | 'item'
-  clusterId?: string
-  itemId: string
-  sourceId: string
-  sourceName: string
-  sourceGroup: IntelligenceSourceGroup | 'unknown'
-  eventType: string
-  title: string
-  summary?: string
-  displayTitle?: string
-  originalTitle?: string
-  translationStatus?: IntelligenceTranslationStatus
-  publishedAt?: string
-  detectedAt: string
-  displayAt?: string
-  timelineAt?: string
-  isBackfill?: boolean
-  assessmentStatus?: IntelligenceAssessmentStatus
-  assessmentErrorCode?: string
-  symbols: string[]
-  alertStatus: 'suppressed' | 'timeline-only' | 'notify' | 'none'
-  hasRevision: boolean
-  clusterStatus?: IntelligenceEventCluster['status']
-  relevance: EventMatch['relevance']
-  match: EventMatch
-  intelligenceLayer?: IntelligenceLayer
-  dataDomain?: IntelligenceDataDomain
-  eventFamily?: IntelligenceEventFamily
-  direction?: IntelligenceImpactDirection
-  magnitude?: number
-  confidence?: number
-  impactReason?: string
-  impactScope?: string
-  sourceReliability?: IntelligenceReliabilityTier
-}
-
-export type IntelligenceSentimentAggregateRow = {
-  aggregateId: string
-  scopeType: IntelligenceSentimentScope
-  scopeKey: string
-  horizon: IntelligenceSentimentHorizon
-  aggregateScore: number
-  aggregateLabel: IntelligenceSentimentLabel
-  signalCount: number
-  supportingItemIds: string[]
-  supportingClusterIds: string[]
-  layerBreakdown?: Record<string, number>
-  directionBreakdown?: Record<string, number>
-  updatedAt: string
-}
-
-export type IntelligenceOverviewView = {
-  status: IntelligenceWorkspaceStatusView
-  layerDesk: IntelligenceLayerDeskColumn[]
-  sourceCoverage: IntelligenceSourceCoverageView[]
-  recentEvents: IntelligenceTimelineRow[]
-}
-
-export type IntelligenceDetailView = {
-  kind: 'timeline' | 'sentiment'
-  clusterId?: string
-  itemId?: string
-  aggregateId?: string
-  title: string
-  summary?: string
-  displayTitle?: string
-  originalTitle?: string
-  originalSummary?: string
-  translationStatus?: IntelligenceTranslationStatus
-  translationErrorCode?: string
-  translatedAt?: string
-  sources: Array<{ sourceId: string; sourceName: string }>
-  latestRevision?: {
-    revisionId: string
-    revisionKind: IntelligenceItemRevision['revisionKind']
-    detectedAt: string
-  }
-  latestAssessment?: {
-    assessmentId: string
-    direction?: string
-    sentimentLabel?: string
-    alertDecision: IntelligenceAssessment['alertDecision']
-    createdAt: string
-  }
-  rawEvidence?: Array<{
-    rawRecordId: string
-    payloadFormat: string
-    payloadRefType: string
-    payloadHash: string
-    processingState: string
-  }>
-  sentiment?: {
-    scopeType: IntelligenceSentimentScope
-    scopeKey: string
-    horizon: IntelligenceSentimentHorizon
-    aggregateScore: number
-    aggregateLabel: IntelligenceSentimentLabel
-    supportingItemIds: string[]
-    supportingClusterIds: string[]
-    supportingItems: Array<{
-      itemId: string
-      title: string
-      sourceId: string
-      sourceName: string
-      layer?: IntelligenceLayer
-      direction?: IntelligenceImpactDirection
-      impactRuleIds: string[]
-    }>
-    omittedSupportingItemCount: number
-    sourceGroupBreakdown?: Record<string, number>
-    layerBreakdown?: Record<string, number>
-    directionBreakdown?: Record<string, number>
-  }
-  impacts?: Array<{
-    direction: IntelligenceImpactDirection
-    magnitude: number
-    confidence: number
-    scopeType: string
-    scopeKey: string
-    reasoning: string
-    evidence: ReturnType<typeof parseImpactEvidence>
-    ruleId: string
-    layer?: IntelligenceLayer
-  }>
-  metricEvent?: {
-    metricName: string
-    actual: number
-    forecast?: number
-    previous?: number
-    unit?: string
-    period?: string
-    surpriseDirection: string
-    forecastMissing?: boolean
-  }
-  sourceReliability?: IntelligenceReliabilityTier
-}
-
-export type IntelligenceOperationsHealthView = {
-  sources: Array<{
-    sourceId: string
-    sourceName: string
-    runtimeStatus: import('@capabilities/data-sources').IntelligenceSourceFreshnessStatus
-    workerStatus?: string
-    lastSuccessAt?: string
-    lastFailureAt?: string
-    consecutiveFailures: number
-    lastRunSummary?: string
-  }>
-}
-
-export type IntelligenceWorkspaceState = {
-  activeView: IntelligenceWorkspaceView
-  filters: IntelligenceWorkspaceFilters
-  overview: IntelligenceOverviewView
-  timelineRows: IntelligenceTimelineRow[]
-  sentimentRows: IntelligenceSentimentAggregateRow[]
-  updatedAt: string
-}
+export type {
+  IntelligenceWorkspaceSourcePorts,
+  IntelligenceWorkspaceView,
+  IntelligenceWorkspaceAlertRecord,
+  IntelligenceWorkspaceTimeRange,
+  IntelligenceWorkspaceFilters,
+  IntelligenceTimelineRow,
+  IntelligenceSentimentAggregateRow,
+  IntelligenceOverviewView,
+  IntelligenceDetailView,
+  IntelligenceOperationsHealthView,
+  IntelligenceWorkspaceState,
+} from './intelligenceWorkspaceQueryTypes'
 
 const OPERATIONAL_EVENT_TYPES = new Set(['collection-run', 'worker-heartbeat', 'archive-job', 'runtime-log'])
 
@@ -353,12 +193,6 @@ export function createIntelligenceWorkspaceQueries(deps: {
   }
 }
 
-export type WorkspaceMatchContext = {
-  monitoringScope: Parameters<typeof matchMarketEvent>[1]
-  matchPolicy: Parameters<typeof matchMarketEvent>[2]
-  alerts: IntelligenceWorkspaceAlertRecord[]
-}
-
 function buildTimelineRows(
   deps: {
     pipeline: IntelligencePipeline
@@ -481,208 +315,13 @@ function broadenFilters(filters: IntelligenceWorkspaceFilters): IntelligenceWork
   }
 }
 
-function buildTimelineDetail(
-  pipeline: IntelligencePipeline,
-  cluster: IntelligenceEventCluster | undefined,
-  item: IntelligenceItem | undefined,
-  translationService: IntelligenceTranslationService | undefined,
-  textMode: 'translated' | 'original' | undefined,
-  sourceCatalog: IntelligenceWorkspaceSourceCatalog
-): IntelligenceDetailView | Promise<IntelligenceDetailView> {
-  const revisions = listRevisions(pipeline).filter((revision) => revision.itemId === item?.itemId)
-  const latestRevision = revisions.sort((left, right) => right.detectedAt.localeCompare(left.detectedAt))[0]
-  const latestAssessment = pipeline
-    .listAssessments()
-    .filter((assessment) => assessment.itemId === item?.itemId)
-    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0]
-  const itemImpacts = item
-    ? pipeline.listImpacts().filter((impact) => impact.itemId === item.itemId)
-    : []
-  const metricEvent = item
-    ? pipeline.listMetricEvents().find((entry) => entry.itemId === item.itemId)
-    : undefined
-  const definition = item ? sourceCatalog.get(item.sourceId) : undefined
-
-  const relatedItems = cluster
-    ? pipeline.listItems().filter((entry) => entry.clusterId === cluster.clusterId)
-    : item
-      ? [item]
-      : []
-
-  const base: IntelligenceDetailView = {
-    kind: 'timeline',
-    clusterId: cluster?.clusterId,
-    itemId: item?.itemId,
-    title: cluster?.title ?? item?.title ?? '',
-    summary: item?.summary,
-    originalTitle: cluster?.title ?? item?.title ?? '',
-    originalSummary: item?.summary,
-    sources: relatedItems.map((entry) => ({
-      sourceId: entry.sourceId,
-      sourceName: sourceCatalog.get(entry.sourceId)?.displayName ?? entry.sourceId
-    })),
-    latestRevision: latestRevision
-      ? {
-          revisionId: latestRevision.revisionId,
-          revisionKind: latestRevision.revisionKind,
-          detectedAt: latestRevision.detectedAt
-        }
-      : undefined,
-    latestAssessment: latestAssessment
-      ? {
-          assessmentId: latestAssessment.assessmentId,
-          direction: latestAssessment.direction,
-          sentimentLabel: latestAssessment.sentimentLabel,
-          alertDecision: latestAssessment.alertDecision,
-          createdAt: latestAssessment.createdAt
-        }
-      : undefined,
-    impacts: itemImpacts.map((impact) => ({
-      direction: impact.direction,
-      magnitude: impact.magnitude,
-      confidence: impact.confidence,
-      scopeType: impact.scopeType,
-      scopeKey: impact.scopeKey,
-      reasoning: impact.reasoning,
-      evidence: parseImpactEvidence(impact.evidenceJson),
-      ruleId: impact.ruleId,
-      layer: impact.layer
-    })),
-    metricEvent: metricEvent
-      ? {
-          metricName: metricEvent.metricName,
-          actual: metricEvent.actual,
-          forecast: metricEvent.forecast,
-          previous: metricEvent.previous,
-          unit: metricEvent.unit,
-          period: metricEvent.period,
-          surpriseDirection: metricEvent.surpriseDirection,
-          forecastMissing: metricEvent.comparisonBasis === 'actual-vs-previous' && metricEvent.forecast === undefined
-        }
-      : undefined,
-    sourceReliability: definition?.reliabilityTier,
-    rawEvidence: item
-      ? [
-          {
-            rawRecordId: item.primaryRawRecordId,
-            payloadFormat: 'rss-item',
-            payloadRefType: 'inline',
-            payloadHash: item.canonicalDedupeKey.slice(0, 16),
-            processingState: item.timelineStatus
-          }
-        ]
-      : undefined
-  }
-
-  if (!item || !translationService) return base
-
-  return translationService.resolveDisplayText({ itemId: item.itemId, textMode }).then((display) => {
-    if (!display) return base
-    return {
-      ...base,
-      title: display.title,
-      summary: display.summary,
-      displayTitle: display.title,
-      originalTitle: display.originalTitle,
-      originalSummary: display.originalSummary,
-      translationStatus: display.status,
-      translationErrorCode: display.errorCode,
-      translatedAt: display.translatedAt
-    }
-  })
+export type WorkspaceMatchContext = {
+  monitoringScope: Parameters<typeof matchMarketEvent>[1]
+  matchPolicy: Parameters<typeof matchMarketEvent>[2]
+  alerts: IntelligenceWorkspaceAlertRecord[]
 }
 
-async function enrichTimelineRows(
-  rows: IntelligenceTimelineRow[],
-  translationService?: IntelligenceTranslationService,
-  textMode?: 'translated' | 'original'
-): Promise<IntelligenceTimelineRow[]> {
-  if (!translationService) return rows
-  const displays = await translationService.resolveDisplayTexts({
-    itemIds: rows.map((row) => row.itemId),
-    textMode
-  })
-  return rows.map((row) => {
-    const display = displays[row.itemId]
-    if (!display) return row
-    return {
-      ...row,
-      title: display.title,
-      summary: display.summary,
-      displayTitle: display.title,
-      originalTitle: display.originalTitle,
-      translationStatus: display.status
-    }
-  })
-}
-
-function buildSentimentDetail(pipeline: IntelligencePipeline, aggregateId: string, sourceCatalog: IntelligenceWorkspaceSourceCatalog): IntelligenceDetailView | undefined {
-  const aggregate = pipeline.listSentimentAggregates().find((entry) => entry.aggregateId === aggregateId)
-  if (!aggregate) return undefined
-
-  const row = toSentimentRow(aggregate)
-  const supportingSummary = buildSupportingItemSummaries(pipeline, row.supportingItemIds, sourceCatalog)
-  return {
-    kind: 'sentiment',
-    aggregateId: aggregate.aggregateId,
-    title: `${aggregate.scopeType}:${aggregate.scopeKey}`,
-    sources: [],
-    sentiment: {
-      scopeType: aggregate.scopeType,
-      scopeKey: aggregate.scopeKey,
-      horizon: aggregate.horizon,
-      aggregateScore: aggregate.aggregateScore,
-      aggregateLabel: aggregate.aggregateLabel,
-      supportingItemIds: row.supportingItemIds,
-      supportingClusterIds: row.supportingClusterIds,
-      supportingItems: supportingSummary.items,
-      omittedSupportingItemCount: supportingSummary.omittedCount,
-      sourceGroupBreakdown: parseRecord(aggregate.sourceGroupBreakdownJson),
-      layerBreakdown: parseRecord(aggregate.layerBreakdownJson),
-      directionBreakdown: parseRecord(aggregate.directionBreakdownJson)
-    }
-  }
-}
-
-function buildSupportingItemSummaries(
-  pipeline: IntelligencePipeline,
-  supportingItemIds: string[],
-  sourceCatalog: IntelligenceWorkspaceSourceCatalog
-): {
-  items: NonNullable<IntelligenceDetailView['sentiment']>['supportingItems']
-  omittedCount: number
-} {
-  const limit = 20
-  const selectedIds = supportingItemIds.slice(0, limit)
-  const items = pipeline.listItems()
-  const impacts = pipeline.listImpacts()
-
-  const summaries = selectedIds
-    .map((itemId) => {
-      const item = items.find((entry) => entry.itemId === itemId)
-      if (!item) return undefined
-      const definition = sourceCatalog.get(item.sourceId)
-      const itemImpacts = impacts.filter((impact) => impact.itemId === itemId)
-      const primaryImpact = pickPrimaryImpact(itemImpacts)
-      return {
-        itemId,
-        title: item.title,
-        sourceId: item.sourceId,
-        sourceName: definition?.displayName ?? item.sourceId,
-        layer: primaryImpact?.layer ?? definition?.intelligenceLayer,
-        direction: primaryImpact?.direction,
-        impactRuleIds: [...new Set(itemImpacts.map((impact) => impact.ruleId).filter(Boolean))]
-      }
-    })
-    .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry))
-
-  return {
-    items: summaries,
-    omittedCount: Math.max(0, supportingItemIds.length - summaries.length)
-  }
-}
-
-function toTimelineRow(
+export function toTimelineRow(
   item: IntelligenceItem,
   cluster: IntelligenceEventCluster | undefined,
   revisions: IntelligenceItemRevision[],
@@ -745,29 +384,7 @@ function toTimelineRow(
   }
 }
 
-function pickPrimaryImpact(impacts: ReturnType<IntelligencePipeline['listImpacts']>) {
-  if (impacts.length === 0) return undefined
-  return [...impacts].sort((left, right) => right.magnitude * right.confidence - left.magnitude * left.confidence)[0]
-}
-
-function toSentimentRow(aggregate: IntelligenceSentimentAggregate): IntelligenceSentimentAggregateRow {
-  return {
-    aggregateId: aggregate.aggregateId,
-    scopeType: aggregate.scopeType,
-    scopeKey: aggregate.scopeKey,
-    horizon: aggregate.horizon,
-    aggregateScore: aggregate.aggregateScore,
-    aggregateLabel: aggregate.aggregateLabel,
-    signalCount: aggregate.signalCount,
-    supportingItemIds: parseJsonArray(aggregate.supportingItemIdsJson),
-    supportingClusterIds: parseJsonArray(aggregate.supportingClusterIdsJson),
-    layerBreakdown: parseRecord(aggregate.layerBreakdownJson),
-    directionBreakdown: parseRecord(aggregate.directionBreakdownJson),
-    updatedAt: aggregate.updatedAt
-  }
-}
-
-function passesFilters(
+export function passesFilters(
   row: IntelligenceTimelineRow,
   filters: IntelligenceWorkspaceFilters,
   matchContext: WorkspaceMatchContext
@@ -795,110 +412,6 @@ function passesFilters(
   if (scope !== 'all' && !isTimelineRelevant(row.match, scope)) return false
 
   return true
-}
-
-function passesSentimentFilters(
-  aggregate: IntelligenceSentimentAggregate,
-  filters: IntelligenceWorkspaceFilters
-): boolean {
-  if (filters.horizon && aggregate.horizon !== filters.horizon) return false
-  if (filters.scopeType && filters.scopeType !== 'all' && aggregate.scopeType !== filters.scopeType) return false
-  if (filters.aggregateLabel && filters.aggregateLabel !== 'all' && aggregate.aggregateLabel !== filters.aggregateLabel) {
-    return false
-  }
-  if (filters.symbol && aggregate.scopeKey.toUpperCase() !== filters.symbol.toUpperCase() && aggregate.scopeType !== 'market-wide') {
-    return false
-  }
-  return true
-}
-
-function normalizeFilters(filters: IntelligenceWorkspaceFilters = {}): IntelligenceWorkspaceFilters {
-  return {
-    timeRange: filters.timeRange ?? '7d',
-    sourceGroup: filters.sourceGroup ?? 'all',
-    scope: filters.scope ?? 'all',
-    symbol: filters.symbol?.trim().toUpperCase() || undefined,
-    status: filters.status ?? 'all',
-    eventType: filters.eventType ?? 'all',
-    alertDecision: filters.alertDecision ?? 'all',
-    horizon: filters.horizon ?? '1h',
-    scopeType: filters.scopeType ?? 'all',
-    aggregateLabel: filters.aggregateLabel ?? 'all',
-    limit: filters.limit ?? 50,
-    includeBackfill: filters.includeBackfill ?? false,
-    layer: filters.layer ?? 'all',
-    direction: filters.direction ?? 'all',
-    eventFamily: filters.eventFamily ?? 'all',
-    sourceReliability: filters.sourceReliability ?? 'all'
-  }
-}
-
-function withinTimeRange(timelineAt: string, timeRange: IntelligenceWorkspaceTimeRange = '7d'): boolean {
-  if (timeRange === 'all') return true
-  const timelineMs = parseTimelineInstant(timelineAt)
-  if (!Number.isFinite(timelineMs) || timelineMs <= 0) return false
-  const now = Date.now()
-  const ranges: Record<Exclude<IntelligenceWorkspaceTimeRange, 'all'>, number> = {
-    '24h': 24 * 60 * 60 * 1000,
-    '7d': 7 * 24 * 60 * 60 * 1000,
-    '30d': 30 * 24 * 60 * 60 * 1000
-  }
-  return now - timelineMs <= ranges[timeRange]
-}
-
-function itemToMarketEvent(item: IntelligenceItem): NormalizedMarketEvent {
-  const marketWideCritical =
-    item.sourceCategory === 'exchange-announcement' ||
-    item.sourceCategory === 'regulation' ||
-    item.sourceCategory === 'macro'
-
-  return {
-    id: item.itemId,
-    sourceId: item.sourceId,
-    sourceType: item.sourceCategory,
-    title: item.title,
-    summary: item.summary,
-    url: item.url,
-    publishedAt: item.publishedAt ?? item.detectedAt,
-    detectedAt: item.detectedAt,
-    category: item.sourceCategory,
-    symbols: parseJsonArray(item.symbolsJson),
-    assets: parseJsonArray(item.entitiesJson),
-    sourceTrust: item.sourceTrust as NormalizedMarketEvent['sourceTrust'],
-    marketWideCritical
-  }
-}
-
-function findAlert(alerts: IntelligenceWorkspaceAlertRecord[], itemId: string, clusterId?: string) {
-  return alerts.find(
-    (alert) =>
-      alert.correlationId === clusterId ||
-      alert.correlationId === itemId ||
-      alert.safeFacts.eventId === itemId
-  )
-}
-
-function listRevisions(pipeline: IntelligencePipeline): IntelligenceItemRevision[] {
-  return pipeline.listRevisions()
-}
-
-function parseJsonArray(value?: string): string[] {
-  if (!value) return []
-  try {
-    const parsed = JSON.parse(value)
-    return Array.isArray(parsed) ? parsed.map(String) : []
-  } catch {
-    return []
-  }
-}
-
-function parseRecord(value?: string): Record<string, number> | undefined {
-  if (!value) return undefined
-  try {
-    return JSON.parse(value) as Record<string, number>
-  } catch {
-    return undefined
-  }
 }
 
 export type IntelligenceWorkspaceQueries = ReturnType<typeof createIntelligenceWorkspaceQueries>

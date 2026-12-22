@@ -48,88 +48,24 @@ import { createDashboardFeedStatusQuery } from '../macro-market/dashboardFeedSta
 import { parseCrossAssetSnapshot, type CrossAssetSnapshot } from '../contracts/crossAssetObservationContracts'
 import { crossAssetRejected, crossAssetThrew, readCrossAssetFailure, recordCrossAssetFailure } from '../public-query/crossAssetFailureReason'
 import type { ModuleSignalQuery } from '../signals/marketStateSignalContracts'
+import type {
+  BriefingReadPort,
+  CrossAssetCapabilityPorts,
+  CrossAssetDataSourceReadPort,
+  CrossAssetQueryInput,
+  CrossAssetWiringDeps,
+  CrossAssetWiringLegacyServices,
+  CrossAssetWiringModule,
+  IntelligenceSourceHealthReadPort,
+  SourceHealthReading
+} from './crossAssetWiringTypes'
+export type { CrossAssetCapabilityPorts } from './crossAssetWiringTypes'
 
-/**
- * 跨资产装配用的产品端口（结构类型）：产品侧 `IntelligenceModule` / `ProductBootstrapDependencies`
- * 满足这些字段即可，能力包不 import 产品。
- */
-type CrossAssetWiringDeps = Readonly<{
-  jobRuntime: Parameters<typeof startMarketStateWeeklyRegime>[0]['jobRuntime']
-  platformFetch?: Parameters<typeof createBinanceCrossAssetClient>[0]['platformFetch']
-  getNetworkSettings?: Parameters<typeof createPlatformWebSocketFactory>[0]['getNetworkSettings']
-  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
-}>
-
-type CrossAssetWiringModule = Readonly<{
-  macroMarket: Pick<MacroMarketRuntime, 'store'>
-  submitNotification?: NonNullable<Parameters<typeof notifySourceRefusal>[0]>
-  publicQueryService: Readonly<{
-    setCrossAssetQuery: (input: any) => unknown
-    addModuleSignalProducer: (producer: any) => unknown
-  }>
-  marketAnalysisRuntime: Readonly<{
-    database: DatabaseSync
-    repository: Parameters<typeof startMarketStateWeeklyRegime>[0]['repository'] &
-      Readonly<{ latestQueuedReadingScenarioIndex: (triggerKeys: readonly string[]) => number | undefined }>
-    requestGroupCorrection: ReturnType<Parameters<typeof startMarketStateWeeklyRegime>[0]['requestGroupCorrection']>
-    setCrossAssetQuery: (query: any) => unknown
-  }>
-}>
-
-/** data-sources 读口提供的跨资产装配端口（只经 `readPorts.get('data-sources')` 取）。 */
-type CrossAssetDataSourceReadPort = Readonly<{
-  crossAssetProfiles?: Pick<SourceProfileStore, 'getProfile' | 'resolveProfile'>
-  requestGovernanceQueue?: Parameters<typeof createBinanceCrossAssetClient>[0]['requestGovernanceQueue']
-  sourceCredentials?: Readonly<{ getByRef: Parameters<typeof createCrossAssetIndexRuntime>[0]['getCredential'] }>
-}>
-
-/** intelligence 读口提供的来源健康（`getSourceHealth`）；只取本能力需要的两个时间戳。 */
-type IntelligenceSourceHealthReadPort = Readonly<{
-  getSourceHealth?: (input: Readonly<{ asOf: string }>) => Promise<unknown>
-}>
-
-type SourceHealthReading = Readonly<{ lastSuccessAt?: string; lastFailureAt?: string }>
-
-type CrossAssetWiringLegacyServices = CrossAssetWiringModule & Readonly<{
-  crossAssetProfiles: Pick<SourceProfileStore, 'getProfile' | 'resolveProfile'>
-  requestGovernanceQueue: Parameters<typeof createBinanceCrossAssetClient>[0]['requestGovernanceQueue']
-  sourceCredentials: Readonly<{ getByRef: Parameters<typeof createCrossAssetIndexRuntime>[0]['getCredential'] }>
-}>
-
-/**
- * crossAsset 装配对统一端口的收口（§4.1.20.6）。
- *
- * 平台字段与跨能力读口全部从 `CapabilityRuntimePorts` 取（跨能力只经 `readPorts.get(...)`）；
- * 不再接受产品 `IntelligenceModule` 或 `services` 形注入。
- */
-export type CrossAssetCapabilityPorts = Readonly<{
-  productId: CapabilityRuntimePorts['productId']
-  dataDir: CapabilityRuntimePorts['dataDir']
-  now: CapabilityRuntimePorts['now']
-  newId?: CapabilityRuntimePorts['newId']
-  jobRuntime: CapabilityRuntimePorts['jobRuntime']
-  platformFetch: CapabilityRuntimePorts['platformFetch']
-  getNetworkSettings?: CapabilityRuntimePorts['getNetworkSettings']
-  createPlatformWebSocket?: CapabilityRuntimePorts['createPlatformWebSocket']
-  log?: CapabilityRuntimePorts['log']
-  getTimeZone?: CapabilityRuntimePorts['getTimeZone']
-  ipc: Pick<CapabilityRuntimePorts['ipc'], 'register'>
-  notifications: Pick<CapabilityRuntimePorts['notifications'], 'submit'>
-  readPorts: CapabilityRuntimePorts['readPorts']
-  analysisRepository: CapabilityRuntimePorts['analysisRepository']
-  analysisCommands?: CapabilityRuntimePorts['analysisCommands']
-  openAgentChangeLog?: CapabilityRuntimePorts['openAgentChangeLog']
-  registerDisposer?: CapabilityRuntimePorts['registerDisposer']
-}>
-
-type BriefingReadPort = Readonly<{
-  installBriefBackfill?: (
-    store: NonNullable<ReturnType<typeof createCrossAssetStore>>,
-    client: ReturnType<typeof createBinanceCrossAssetClient>
-  ) => unknown
-}>
-
-type CrossAssetQueryInput = Parameters<ReturnType<typeof createCrossAssetSnapshotQuery>['query']>[0]
+/** 判读变化两条规则的触发键：账本里按它们找「上一个已落地判读」。 */
+const readingChangeTriggerKeys = Object.freeze([
+  `signal.market-state.${readingChangeRuleIds.flip}`,
+  `signal.market-state.${readingChangeRuleIds.noMatch}`
+])
 
 /**
  * 跨资产那块装配：源配置、库、Binance 客户端、指数运行时、快照查询、IPC，
@@ -141,12 +77,6 @@ type CrossAssetQueryInput = Parameters<ReturnType<typeof createCrossAssetSnapsho
  * `register` 必须是采样模式包装过的那一个。
  * 判据：`bootstrap.test.ts` 里「跨资产数据库打开失败时其余路由仍在」那条失败分支 + `seal` 87 条。
  */
-/** 判读变化两条规则的触发键：账本里按它们找「上一个已落地判读」。 */
-const readingChangeTriggerKeys = Object.freeze([
-  `signal.market-state.${readingChangeRuleIds.flip}`,
-  `signal.market-state.${readingChangeRuleIds.noMatch}`
-])
-
 function wireCrossAsset(input: Readonly<{
   register: ProductIpcRegistrar
   deps: CrossAssetWiringDeps
