@@ -33,5 +33,9 @@ export const MEASUREMENT_TESTS = [
   // 能力注册表一致性守卫：首次必须动态 import 全部能力 manifest、工具元数据、hooks 与角色模块
   // 才能重算生成物（单跑 7–11 秒，是真实的重计算，不是断言慢）。进串行池，避免到 5 秒默认预算；
   // 断言与生成器本身一个字都不放宽。
-  'platform/capability-registry/capabilityRegistrySync.test.ts'
+  'platform/capability-registry/capabilityRegistrySync.test.ts',
+  // 产品注册表生成器：首次必须动态 import 产品 manifest、汇总全部能力通知目录并写出七个生成物，
+  // 单测文件单跑 8 秒上下、其中两条各占 3–5 秒；并发池里在 5 秒默认预算上同一提交两次 verify:sole 都因它超时。
+  // 它是真实的生成器集成断言，不是功能短测，按同一口径进串行池：断言与生成器本身一个字都不放宽。
+  'platform/product-registry/generate.test.ts'
 ] as const
