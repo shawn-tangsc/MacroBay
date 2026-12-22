@@ -1216,14 +1216,14 @@ export const capabilityRegistry = [
     id: "retrospect",
     declaration: {
       "id": "retrospect",
-      "version": 1,
+      "version": 2,
       "name": {
-        "zh-CN": "复盘台",
-        "en-US": "Review desk"
+        "zh-CN": "持仓复盘台",
+        "en-US": "Position review desk"
       },
       "summary": {
-        "zh-CN": "同一场发布的第二次运行：只写跟首份比哪些读数变了、哪些没变，比不了的带理由码；不重写首屏结论。",
-        "en-US": "The second run over the same release: says which readings changed against the first pass and which did not, with a reason code when they cannot be compared; never rewrites the first conclusion."
+        "zh-CN": "只读接入读者自己的交易所账户（币安、OKX），查看当前持仓与敞口、进行中与已平仓交易，并对单笔已平仓交易做复盘；不交易。",
+        "en-US": "Read-only access to the reader own exchange accounts (Binance, OKX): current positions and exposure, open and closed trades, and a review of a single closed trade; never trades."
       },
       "dependsOn": [],
       "agents": [
@@ -1235,16 +1235,16 @@ export const capabilityRegistry = [
             "en-US": "Horse"
           },
           "roleTitle": {
-            "zh-CN": "复盘台",
-            "en-US": "Review desk"
+            "zh-CN": "持仓复盘",
+            "en-US": "Position review"
           },
-          "displayTitle": "午马 · 复盘台",
+          "displayTitle": "午马 · 持仓复盘台",
           "color": "brown",
           "order": 700,
           "persona": "./agents/persona.ts",
-          "skills": ["daily-review", "plain-speech"],
-          "tools": ["get_latest_conclusion", "get_intelligence_timeline", "query_impact_timeline", "query_related_events", "get_cross_asset_snapshot", "get_macro_market_snapshot", "get_macro_rates_snapshot", "query_macro_calendar", "get_daily_pulse", "get_evidence_excerpt", "get_source_health"],
-          "description": "同一场发布的第二次运行：只写跟首份比哪些读数变了、哪些没变，不重写首屏结论。"
+          "skills": ["holdings-review", "plain-speech"],
+          "tools": [],
+          "description": "只读接入读者自己的币安、OKX 账户，看当前持仓与敞口、已平仓交易，并对单笔已平仓交易做复盘；不交易。"
         }
       ]
     }
