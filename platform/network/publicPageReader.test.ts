@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { readPublicPage } from './publicPageReader'
+import { readPublicPage, readPublicResource } from './publicPageReader'
 
 type FetchCall = { url: string; init?: RequestInit }
 
@@ -104,5 +104,41 @@ describe('readPublicPage（候选链接读取的 SSRF 守卫）', () => {
     })) as typeof fetch
     expect(await readPublicPage({ fetch: hanging, url: 'https://news.example/slow', lookup: publicLookup, timeoutMs: 10 }))
       .toEqual({ state: 'unavailable', failureCode: 'timeout' })
+  })
+})
+
+describe('readPublicResource（候选图片下载：同一套守卫，返回字节）', () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  const acceptImage = (contentType: string): boolean => contentType.startsWith('image/')
+
+  it('公网图片：原字节返回、带最终地址与类型；不重新编码', async () => {
+    const { impl } = fetchOf(() => new Response(png, { status: 200, headers: { 'content-type': 'image/png' } }))
+    const result = await readPublicResource({
+      fetch: impl, url: 'https://cdn.example/a.png', lookup: publicLookup, acceptContentType: acceptImage, maxBytes: 2 * 1024 * 1024
+    })
+    expect(result).toMatchObject({ state: 'available', url: 'https://cdn.example/a.png', contentType: 'image/png' })
+    if (result.state !== 'available') throw new Error('expected available')
+    expect([...result.bytes]).toEqual([...png])
+  })
+
+  it('拒 SVG/HTML（类型不合）、拒私网与跳转私网、拒超 2MB —— 与读文本同一套守卫', async () => {
+    const { impl: html, calls } = fetchOf(() => new Response('<html></html>', { status: 200, headers: { 'content-type': 'text/html' } }))
+    expect(await readPublicResource({ fetch: html, url: 'https://cdn.example/x.png', lookup: publicLookup, acceptContentType: acceptImage }))
+      .toEqual({ state: 'unavailable', failureCode: 'not-text' })
+
+    const { impl: priv } = fetchOf(() => new Response(png, { status: 200, headers: { 'content-type': 'image/png' } }))
+    expect(await readPublicResource({ fetch: priv, url: 'http://10.1.2.3/a.png', lookup: publicLookup, acceptContentType: acceptImage }))
+      .toEqual({ state: 'unavailable', failureCode: 'blocked-address' })
+    expect(calls).toHaveLength(1)
+
+    const { impl: redirect } = fetchOf((url) => url.startsWith('https://cdn.example/')
+      ? new Response(null, { status: 302, headers: { location: 'http://127.0.0.1/a.png' } })
+      : new Response(png, { status: 200, headers: { 'content-type': 'image/png' } }))
+    expect(await readPublicResource({ fetch: redirect, url: 'https://cdn.example/a.png', lookup: publicLookup, acceptContentType: acceptImage }))
+      .toEqual({ state: 'unavailable', failureCode: 'blocked-address' })
+
+    const { impl: big } = fetchOf(() => new Response(new Uint8Array(300), { status: 200, headers: { 'content-type': 'image/png' } }))
+    expect(await readPublicResource({ fetch: big, url: 'https://cdn.example/big.png', lookup: publicLookup, acceptContentType: acceptImage, maxBytes: 100 }))
+      .toEqual({ state: 'unavailable', failureCode: 'too-large' })
   })
 })

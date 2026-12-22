@@ -4,14 +4,14 @@ import { isIP } from 'node:net'
 import { isNonPublicAddress } from './publicAddressGuard'
 
 /**
- * 读取一个**公开** http(s) 网页的文本（候选初判读链接用）。
+ * 读取一个**公开** http(s) 网页的文本（候选初判读链接用）或公开资源字节（候选图片下载用）。
  *
  * 守卫规则（与设计 §3.6 对齐）：
  * - 只收 http/https、不带 userinfo；
  * - host 是 IP 字面量或 DNS 解析出的**所有**地址都必须是公网地址（网段表在 `publicAddressGuard.ts`），
  *   任一命中即拒（fail-closed：认不出就拦）；
  * - 重定向手工跟随，最多 `maxRedirects` 跳，**每一跳都重新做上面的校验**；
- * - 总超时、字节上限、只接受文本类 content-type；错误一码一类，调用方据此记「判定未成」，不猜。
+ * - 总超时、字节上限；错误一码一类，调用方据此记「判定未成」，不猜。
  *
  * fetch 与 lookup 都可注入（生产传平台 `getPlatformFetch()` 与默认 DNS）；本模块不碰全局出网对象。
  */
@@ -50,6 +50,21 @@ export type PublicPageReadInput = Readonly<{
   maxBytes?: number
   maxRedirects?: number
   maxTextChars?: number
+}>
+
+export type PublicResourceReadResult =
+  | Readonly<{ state: 'available'; url: string; bytes: Uint8Array; contentType: string }>
+  | Readonly<{ state: 'unavailable'; failureCode: PublicPageFailureCode }>
+
+export type PublicResourceReadInput = Readonly<{
+  fetch: typeof fetch
+  url: string
+  lookup?: (hostname: string) => Promise<readonly string[]>
+  timeoutMs?: number
+  maxBytes?: number
+  maxRedirects?: number
+  /** 只接受这些 content-type（大小写不敏感，比较去掉参数后的主类型）；缺省不按类型拦。 */
+  acceptContentType?: (contentType: string) => boolean
 }>
 
 const DEFAULT_TIMEOUT_MS = 8_000
@@ -102,6 +117,132 @@ function isTextContentType(contentType: string): boolean {
   return type.startsWith('text/') || type === 'application/xhtml+xml' || type === 'application/json' || type === 'application/ld+json'
 }
 
+function failureFromError(error: unknown, timedOut: boolean): PublicPageFailureCode {
+  const name = error !== null && typeof error === 'object' ? (error as { name?: unknown }).name : undefined
+  if (timedOut || name === 'TimeoutError' || name === 'AbortError') return 'timeout'
+  return 'network-error'
+}
+
+async function readWithin(response: Response, maxBytes: number): Promise<Readonly<{ ok: true; bytes: Uint8Array }> | Readonly<{ ok: false; failureCode: PublicPageFailureCode }>> {
+  const reader = response.body?.getReader()
+  if (reader === undefined) {
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    return bytes.byteLength > maxBytes ? { ok: false, failureCode: 'too-large' } : { ok: true, bytes }
+  }
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const chunk = await reader.read()
+    if (chunk.done) break
+    total += chunk.value.byteLength
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined)
+      return { ok: false, failureCode: 'too-large' }
+    }
+    chunks.push(chunk.value)
+  }
+  const merged = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    merged.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return { ok: true, bytes: merged }
+}
+
+type OpenResource =
+  | Readonly<{ ok: true; url: URL; response: Response; timedOut: () => boolean; dispose: () => void }>
+  | Readonly<{ ok: false; failureCode: PublicPageFailureCode }>
+
+/** 逐跳校验 + 跟随重定向，拿到最终响应（还没读 body）。调用方读完 body 后必须调 `dispose`。 */
+async function openPublicResource(
+  input: PublicResourceReadInput,
+  acceptContentType: (contentType: string) => boolean
+): Promise<OpenResource> {
+  const lookup = input.lookup ?? defaultLookup
+  const timeoutMs = input.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  const maxRedirects = input.maxRedirects ?? DEFAULT_MAX_REDIRECTS
+  const deadline = Date.now() + timeoutMs
+  let current = parsedPublicUrl(input.url)
+  if (current === undefined) return { ok: false, failureCode: 'invalid-url' }
+
+  for (let hop = 0; hop <= maxRedirects; hop += 1) {
+    const hostFailure = await hostFailureOf(bareHost(current.hostname), lookup)
+    if (hostFailure !== undefined) return { ok: false, failureCode: hostFailure }
+    const remaining = deadline - Date.now()
+    if (remaining <= 0) return { ok: false, failureCode: 'timeout' }
+
+    const controller = new AbortController()
+    let timedOut = false
+    const timer = setTimeout(() => {
+      timedOut = true
+      controller.abort()
+    }, remaining)
+    const dispose = (): void => { clearTimeout(timer) }
+    let response: Response
+    try {
+      response = await input.fetch(current.toString(), {
+        method: 'GET',
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: { Accept: ACCEPT, 'User-Agent': USER_AGENT },
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        cache: 'no-store'
+      })
+    } catch (error) {
+      dispose()
+      return { ok: false, failureCode: failureFromError(error, timedOut) }
+    }
+
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get('location')
+      await response.body?.cancel().catch(() => undefined)
+      dispose()
+      if (location === null || location.trim() === '') return { ok: false, failureCode: 'http-status' }
+      if (hop === maxRedirects) return { ok: false, failureCode: 'too-many-redirects' }
+      const next = parsedPublicUrl(new URL(location, current).toString())
+      if (next === undefined) return { ok: false, failureCode: 'invalid-url' }
+      current = next
+      continue
+    }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined)
+      dispose()
+      return { ok: false, failureCode: 'http-status' }
+    }
+    const contentType = response.headers.get('content-type') ?? ''
+    if (!acceptContentType(contentType)) {
+      await response.body?.cancel().catch(() => undefined)
+      dispose()
+      return { ok: false, failureCode: 'not-text' }
+    }
+    return { ok: true, url: current, response, timedOut: () => timedOut, dispose }
+  }
+  return { ok: false, failureCode: 'too-many-redirects' }
+}
+
+/** 读公开网络的二进制资源（候选图片下载用）：**同样的 SSRF/重定向/超时/字节上限守卫**，只返回字节与类型。 */
+export async function readPublicResource(input: PublicResourceReadInput): Promise<PublicResourceReadResult> {
+  const opened = await openPublicResource(input, input.acceptContentType ?? (() => true))
+  if (!opened.ok) return { state: 'unavailable', failureCode: opened.failureCode }
+  const maxBytes = input.maxBytes ?? DEFAULT_MAX_BYTES
+  try {
+    const body = await readWithin(opened.response, maxBytes)
+    if (!body.ok) return { state: 'unavailable', failureCode: body.failureCode }
+    return Object.freeze({
+      state: 'available',
+      url: opened.url.toString(),
+      bytes: body.bytes,
+      contentType: opened.response.headers.get('content-type') ?? ''
+    })
+  } catch (error) {
+    return { state: 'unavailable', failureCode: failureFromError(error, opened.timedOut()) }
+  } finally {
+    opened.dispose()
+  }
+}
+
 const NAMED_ENTITIES: Readonly<Record<string, string>> = {
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' '
 }
@@ -137,123 +278,34 @@ function visibleTextOfHtml(html: string): Readonly<{ title?: string; text: strin
   return { ...(title === undefined || title === '' ? {} : { title }), text }
 }
 
-function failureFromBodyError(error: unknown, timedOut: boolean): PublicPageFailureCode {
-  const name = error !== null && typeof error === 'object' ? (error as { name?: unknown }).name : undefined
-  if (timedOut || name === 'TimeoutError' || name === 'AbortError') return 'timeout'
-  return 'network-error'
-}
-
-async function readWithin(response: Response, maxBytes: number): Promise<Readonly<{ ok: true; bytes: Uint8Array }> | Readonly<{ ok: false; failureCode: PublicPageFailureCode }>> {
-  const reader = response.body?.getReader()
-  if (reader === undefined) {
-    const bytes = new Uint8Array(await response.arrayBuffer())
-    return bytes.byteLength > maxBytes ? { ok: false, failureCode: 'too-large' } : { ok: true, bytes }
-  }
-  const chunks: Uint8Array[] = []
-  let total = 0
-  for (;;) {
-    const chunk = await reader.read()
-    if (chunk.done) break
-    total += chunk.value.byteLength
-    if (total > maxBytes) {
-      await reader.cancel().catch(() => undefined)
-      return { ok: false, failureCode: 'too-large' }
-    }
-    chunks.push(chunk.value)
-  }
-  const merged = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of chunks) {
-    merged.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return { ok: true, bytes: merged }
-}
-
 export async function readPublicPage(input: PublicPageReadInput): Promise<PublicPageReadResult> {
-  const lookup = input.lookup ?? defaultLookup
-  const timeoutMs = input.timeoutMs ?? DEFAULT_TIMEOUT_MS
   const maxBytes = input.maxBytes ?? DEFAULT_MAX_BYTES
-  const maxRedirects = input.maxRedirects ?? DEFAULT_MAX_REDIRECTS
   const maxTextChars = input.maxTextChars ?? DEFAULT_MAX_TEXT_CHARS
-  const deadline = Date.now() + timeoutMs
-
-  let current = parsedPublicUrl(input.url)
-  if (current === undefined) return unavailable('invalid-url')
-
-  for (let hop = 0; hop <= maxRedirects; hop += 1) {
-    const hostFailure = await hostFailureOf(bareHost(current.hostname), lookup)
-    if (hostFailure !== undefined) return unavailable(hostFailure)
-    const remaining = deadline - Date.now()
-    if (remaining <= 0) return unavailable('timeout')
-
-    const controller = new AbortController()
-    let timedOut = false
-    const timer = setTimeout(() => {
-      timedOut = true
-      controller.abort()
-    }, remaining)
-    try {
-      let response: Response
-      try {
-        response = await input.fetch(current.toString(), {
-          method: 'GET',
-          redirect: 'manual',
-          signal: controller.signal,
-          headers: { Accept: ACCEPT, 'User-Agent': USER_AGENT },
-          credentials: 'omit',
-          referrerPolicy: 'no-referrer',
-          cache: 'no-store'
-        })
-      } catch (error) {
-        return unavailable(failureFromBodyError(error, timedOut))
-      }
-
-      if (response.status >= 300 && response.status < 400) {
-        const location = response.headers.get('location')
-        await response.body?.cancel().catch(() => undefined)
-        if (location === null || location.trim() === '') return unavailable('http-status')
-        if (hop === maxRedirects) return unavailable('too-many-redirects')
-        const next = parsedPublicUrl(new URL(location, current).toString())
-        if (next === undefined) return unavailable('invalid-url')
-        current = next
-        continue
-      }
-      if (!response.ok) {
-        await response.body?.cancel().catch(() => undefined)
-        return unavailable('http-status')
-      }
-      const contentType = response.headers.get('content-type') ?? ''
-      if (!isTextContentType(contentType)) {
-        await response.body?.cancel().catch(() => undefined)
-        return unavailable('not-text')
-      }
-      let body: Readonly<{ ok: true; bytes: Uint8Array }> | Readonly<{ ok: false; failureCode: PublicPageFailureCode }>
-      try {
-        body = await readWithin(response, maxBytes)
-      } catch (error) {
-        return unavailable(failureFromBodyError(error, timedOut))
-      }
-      if (!body.ok) return unavailable(body.failureCode)
-      const decoded = new TextDecoder().decode(body.bytes)
-      const type = contentType.split(';')[0]?.trim().toLowerCase() ?? ''
-      const extracted = type === 'text/html' || type === 'application/xhtml+xml'
-        ? visibleTextOfHtml(decoded)
-        : { text: decoded.trim() }
-      const truncated = extracted.text.length > maxTextChars
-      const text = truncated ? extracted.text.slice(0, maxTextChars) : extracted.text
-      return Object.freeze({
-        state: 'available',
-        url: current.toString(),
-        ...(extracted.title === undefined ? {} : { title: extracted.title }),
-        text,
-        contentType,
-        bytes: body.bytes.byteLength,
-        truncated
-      })
-    } finally {
-      clearTimeout(timer)
-    }
+  const opened = await openPublicResource({ ...input, maxBytes }, isTextContentType)
+  if (!opened.ok) return unavailable(opened.failureCode)
+  try {
+    const body = await readWithin(opened.response, maxBytes)
+    if (!body.ok) return unavailable(body.failureCode)
+    const contentType = opened.response.headers.get('content-type') ?? ''
+    const decoded = new TextDecoder().decode(body.bytes)
+    const type = contentType.split(';')[0]?.trim().toLowerCase() ?? ''
+    const extracted = type === 'text/html' || type === 'application/xhtml+xml'
+      ? visibleTextOfHtml(decoded)
+      : { text: decoded.trim() }
+    const truncated = extracted.text.length > maxTextChars
+    const text = truncated ? extracted.text.slice(0, maxTextChars) : extracted.text
+    return Object.freeze({
+      state: 'available',
+      url: opened.url.toString(),
+      ...(extracted.title === undefined ? {} : { title: extracted.title }),
+      text,
+      contentType,
+      bytes: body.bytes.byteLength,
+      truncated
+    })
+  } catch (error) {
+    return unavailable(failureFromError(error, opened.timedOut()))
+  } finally {
+    opened.dispose()
   }
-  return unavailable('too-many-redirects')
 }
