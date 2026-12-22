@@ -133,7 +133,7 @@ export function validityStateOf(
 
 function boardRowOf(raw: Record<string, unknown>, nowMs: number, sourceState: CandidateBoardRow['sourceState']): CandidateBoardRow {
   const row = rowOf(raw)
-  const validityState = validityStateOf(row, nowMs)
+  const validityState = row.status === 'expired' ? 'gone' : validityStateOf(row, nowMs)
   return Object.freeze({
     id: row.id,
     pool: row.pool,

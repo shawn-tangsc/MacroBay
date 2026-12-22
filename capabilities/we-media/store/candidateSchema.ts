@@ -1,67 +1,119 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 /**
- * 候选池两表（S2，技术方案 §三 3.2）：在现有 `publish-board.sqlite` 原地加表。
- * 不 drop / 不重建已有表；幂等（create table if not exists）；单事务。
+ * 候选池两表（S2/S3，技术方案 §三 3.2）：在现有 `publish-board.sqlite` 原地加表。
+ * 八态固定为 pending_gate/gate_failed/pooled/picked/used/expired/rejected/discarded；
+ * 旧 S2 库的 CHECK 仍是 stale（缺 expired）时，原地重建候选表（旧行保留，stale→expired），
+ * 不删 decision 留痕；幂等；单事务。
  */
-export function createCandidateSchema(database: DatabaseSync): void {
+const CANDIDATE_COLUMNS = [
+  'id', 'pool', 'content_kind', 'text', 'url', 'image_ref', 'image_state', 'image_error', 'title',
+  'source_kind', 'source_ref', 'source_label', 'source_published_at', 'user_request',
+  'provider_kind', 'provider_id', 'provider_label', 'event_at', 'entered_at', 'created_at', 'updated_at',
+  'status', 'status_reason', 'status_by', 'status_at', 'can_write', 'validity_kind', 'validity_hours',
+  'valid_until', 'validity_reason', 'judged_at', 'expired_at', 'picked_post_id', 'picked_by', 'picked_at',
+  'used_at', 'gate_session_id', 'gate_claimed_at', 'gate_attempts', 'gate_last_error', 'gate_last_attempt_at',
+  'idempotency_key', 'content_hash'
+] as const
+
+function candidateTableSql(tableName: string): string {
+  return `create table if not exists ${tableName} (
+    id                    text primary key,
+    pool                  text not null check (pool in ('material','view')),
+    content_kind          text not null check (content_kind in ('text','image','link')),
+    text                  text not null default '',
+    url                   text,
+    image_ref             text,
+    image_state           text not null default 'none' check (image_state in ('none','stored','failed')),
+    image_error           text,
+    title                 text,
+    source_kind           text not null check (source_kind in ('news','analysis','published','external','user','unknown')),
+    source_ref            text,
+    source_label          text,
+    source_published_at   integer,
+    user_request          text,
+    provider_kind         text not null check (provider_kind in ('module','agent','user')),
+    provider_id           text not null,
+    provider_label        text not null,
+    event_at              integer,
+    entered_at            integer not null,
+    created_at            integer not null,
+    updated_at            integer not null,
+    status                text not null check (status in ('pending_gate','gate_failed','pooled','picked','used','expired','rejected','discarded')),
+    status_reason         text,
+    status_by             text,
+    status_at             integer,
+    can_write             text not null default 'writable' check (can_write in ('writable','unwritable')),
+    validity_kind         text not null default 'none' check (validity_kind in ('duration','until_next_release','none')),
+    validity_hours        integer,
+    valid_until           integer,
+    validity_reason       text,
+    judged_at             integer,
+    expired_at            integer,
+    picked_post_id        text,
+    picked_by             text,
+    picked_at             integer,
+    used_at               integer,
+    gate_session_id       text,
+    gate_claimed_at       integer,
+    gate_attempts         integer not null default 0,
+    gate_last_error       text,
+    gate_last_attempt_at  integer,
+    idempotency_key       text,
+    content_hash          text not null
+  )`
+}
+
+function createCandidateIndexes(database: DatabaseSync): void {
+  database.exec(`
+    create index if not exists we_media_candidate_pool_status
+      on we_media_candidate(status, pool, entered_at);
+    create index if not exists we_media_candidate_picked
+      on we_media_candidate(picked_post_id);
+    create index if not exists we_media_candidate_idempotency
+      on we_media_candidate(idempotency_key);
+    create index if not exists we_media_candidate_valid_until
+      on we_media_candidate(valid_until);
+  `)
+}
+
+function migrateCandidateStatusCheck(database: DatabaseSync): void {
+  const existing = database.prepare(
+    "select sql from sqlite_master where type='table' and name = 'we_media_candidate'"
+  ).get() as { sql?: string } | undefined
+  if (existing?.sql === undefined || existing.sql.includes("'expired'")) return
+  const fkOn = Number((database.prepare('pragma foreign_keys').get() as { foreign_keys?: number } | undefined)?.foreign_keys ?? 0) === 1
+  if (fkOn) database.exec('pragma foreign_keys = off')
   database.exec('begin immediate')
   try {
-    database.exec(`
-      create table if not exists we_media_candidate (
-        id                    text primary key,
-        pool                  text not null check (pool in ('material','view')),
-        content_kind          text not null check (content_kind in ('text','image','link')),
-        text                  text not null default '',
-        url                   text,
-        image_ref             text,
-        image_state           text not null default 'none' check (image_state in ('none','stored','failed')),
-        image_error           text,
-        title                 text,
-        source_kind           text not null check (source_kind in ('news','analysis','published','external','user','unknown')),
-        source_ref            text,
-        source_label          text,
-        source_published_at   integer,
-        user_request          text,
-        provider_kind         text not null check (provider_kind in ('module','agent','user')),
-        provider_id           text not null,
-        provider_label        text not null,
-        event_at              integer,
-        entered_at            integer not null,
-        created_at            integer not null,
-        updated_at            integer not null,
-        status                text not null check (status in ('pending_gate','gate_failed','pooled','picked','used','stale','rejected','discarded')),
-        status_reason         text,
-        status_by             text,
-        status_at             integer,
-        can_write             text not null default 'writable' check (can_write in ('writable','unwritable')),
-        validity_kind         text not null default 'none' check (validity_kind in ('duration','until_next_release','none')),
-        validity_hours        integer,
-        valid_until           integer,
-        validity_reason       text,
-        judged_at             integer,
-        expired_at            integer,
-        picked_post_id        text,
-        picked_by             text,
-        picked_at             integer,
-        used_at               integer,
-        gate_session_id       text,
-        gate_claimed_at       integer,
-        gate_attempts         integer not null default 0,
-        gate_last_error       text,
-        gate_last_attempt_at  integer,
-        idempotency_key       text,
-        content_hash          text not null
-      );
-      create index if not exists we_media_candidate_pool_status
-        on we_media_candidate(status, pool, entered_at);
-      create index if not exists we_media_candidate_picked
-        on we_media_candidate(picked_post_id);
-      create index if not exists we_media_candidate_idempotency
-        on we_media_candidate(idempotency_key);
-      create index if not exists we_media_candidate_valid_until
-        on we_media_candidate(valid_until);
+    const table = 'we_media_candidate__rebuild'
+    database.exec(candidateTableSql(table))
+    const columns = CANDIDATE_COLUMNS.join(', ')
+    const selectColumns = CANDIDATE_COLUMNS
+      .map((column) => column === 'status'
+        ? "case when status = 'stale' then 'expired' else status end"
+        : column)
+      .join(', ')
+    database.exec(`insert into ${table} (${columns}) select ${selectColumns} from we_media_candidate`)
+    database.exec('drop table we_media_candidate')
+    database.exec(`alter table ${table} rename to we_media_candidate`)
+    createCandidateIndexes(database)
+    database.exec('commit')
+  } catch (error) {
+    database.exec('rollback')
+    throw error
+  } finally {
+    if (fkOn) database.exec('pragma foreign_keys = on')
+  }
+}
 
+export function createCandidateSchema(database: DatabaseSync): void {
+  migrateCandidateStatusCheck(database)
+  database.exec('begin immediate')
+  try {
+    database.exec(candidateTableSql('we_media_candidate'))
+    createCandidateIndexes(database)
+    database.exec(`
       create table if not exists we_media_candidate_decision (
         id                integer primary key autoincrement,
         candidate_id      text not null references we_media_candidate(id),

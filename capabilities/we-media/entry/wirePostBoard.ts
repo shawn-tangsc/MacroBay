@@ -7,6 +7,7 @@ import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 import { createPostRunSourceReader, setPostRunSourceReader } from '../contracts/postRunSourceReader'
 import { createPostBoardListReader, setPostBoardListReader } from '../contracts/postBoardListReader'
 import { createCandidateReader, setCandidateReader } from '../contracts/candidateReader'
+import { createCandidateToolPort, setCandidateToolPort } from '../candidates/candidateToolPorts'
 import { setPublishChannelPostRecordHook } from '@platform/desktop/main/mcp/tools/publishChannelPostTool'
 import { setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
 import { postGenerationSenderHeadOf } from '../workflow/postGenerationNotifier'
@@ -108,4 +109,6 @@ export function wirePostBoard(input: Readonly<{
   setPostBoardListReader(board === undefined ? undefined : createPostBoardListReader(board))
   // 候选两池只读（S2）：同样以帖子库能打开为前提，没开＝读不到。
   setCandidateReader(board === undefined ? undefined : createCandidateReader(board))
+  // S3 候选工具的唯一写口/读口（供平台 MCP/agent 工具调用）；库打不开＝工具报未接线。
+  setCandidateToolPort(board === undefined ? undefined : createCandidateToolPort(board))
 }

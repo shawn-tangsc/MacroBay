@@ -7,7 +7,7 @@
 export const CANDIDATE_POOLS = ['material', 'view'] as const
 export type CandidatePool = (typeof CANDIDATE_POOLS)[number]
 
-export const CANDIDATE_STATUSES = ['pending_gate', 'gate_failed', 'pooled', 'picked', 'used', 'stale', 'rejected', 'discarded'] as const
+export const CANDIDATE_STATUSES = ['pending_gate', 'gate_failed', 'pooled', 'picked', 'used', 'expired', 'rejected', 'discarded'] as const
 export type CandidateStatus = (typeof CANDIDATE_STATUSES)[number]
 
 export const CANDIDATE_CONTENT_KINDS = ['text', 'image', 'link'] as const

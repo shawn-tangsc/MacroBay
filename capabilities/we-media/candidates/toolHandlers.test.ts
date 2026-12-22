@@ -1,0 +1,114 @@
+import { DatabaseSync } from 'node:sqlite'
+
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { createPublishBoardStore } from '../store/publishBoardStore'
+import { createCandidateToolPort, setCandidateToolPort } from './candidateToolPorts'
+import {
+  handleDecidePostCandidate,
+  handleGetPostCandidate,
+  handleReadPostCandidate,
+  handleRetryPostCandidate,
+  handleSubmitPostCandidate
+} from './toolHandlers'
+
+const NOW = 30_000_000_000
+
+function seeded() {
+  const database = new DatabaseSync(':memory:')
+  const store = createPublishBoardStore(database, () => NOW)
+  setCandidateToolPort(createCandidateToolPort(store))
+  return { database, store }
+}
+
+function claim(database: DatabaseSync, id: string, sessionId: string): void {
+  database.prepare(`update we_media_candidate set gate_session_id = ?, gate_claimed_at = ?, gate_attempts = gate_attempts + 1 where id = ?`)
+    .run(sessionId, NOW, id)
+}
+
+afterEach(() => { setCandidateToolPort(undefined) })
+
+describe('S3 agent 工具 handler（submit/get/read/decide/retry）', () => {
+  it('未接线：工具返回 candidates-not-wired，不落库', async () => {
+    setCandidateToolPort(undefined)
+    await expect(handleSubmitPostCandidate({ pool: 'material', contentKind: 'text', text: 'x' })).resolves.toEqual({ ok: false, reason: 'candidates-not-wired' })
+    await expect(handleGetPostCandidate({ candidateId: 'c1' })).resolves.toEqual({ ok: false, reason: 'candidates-not-wired' })
+    await expect(handleReadPostCandidate({ candidateId: 'c1' })).resolves.toEqual({ ok: false, reason: 'candidates-not-wired' })
+    await expect(handleDecidePostCandidate({ candidateId: 'c1', sessionId: 's', outcome: 'failed', reason: 'x' })).resolves.toEqual({ ok: false, reason: 'candidates-not-wired' })
+  })
+
+  it('submit_post_candidate：记录提交方/来源/用户原话，返回候选 id + pending_gate；幂等重试同一条', async () => {
+    const { database } = seeded()
+    const input = {
+      pool: 'material', contentKind: 'text', text: '申猴给巳蛇的素材正文',
+      sourceKind: 'news', sourceRef: 'news-1', sourceLabel: '新闻标题',
+      userRequest: '用户原话：别写太猛', idempotencyKey: 'tool-idem-1'
+    }
+    const result = await handleSubmitPostCandidate(input, { agentId: 'intelligence' }) as Record<string, unknown>
+    expect(result).toMatchObject({ ok: true, status: 'pending_gate', idempotent: false })
+    const candidateId = String(result.candidateId)
+    expect(Number((database.prepare('select count(*) as n from we_media_candidate').get() as { n: number }).n)).toBe(1)
+    const again = await handleSubmitPostCandidate(input, { agentId: 'intelligence' }) as Record<string, unknown>
+    expect(again).toMatchObject({ ok: true, candidateId, idempotent: true })
+
+    const detail = await handleGetPostCandidate({ candidateId }) as { ok: true; candidate: Record<string, unknown> }
+    expect(detail.ok).toBe(true)
+    expect(detail.candidate).toMatchObject({
+      id: candidateId, status: 'pending_gate', providerKind: 'agent', providerId: 'intelligence',
+      providerLabel: 'intelligence', sourceKind: 'news', sourceRef: 'news-1', userRequest: '用户原话：别写太猛'
+    })
+    expect(detail.candidate.decisions).toMatchObject([{ kind: 'submit', decidedByKind: 'agent' }])
+  })
+
+  it('submit 校验：坏 pool/空文本/缺来源形状拒绝；imageUrl 暂未接下载时落 image_state=failed（候选仍存在）', async () => {
+    const { database, store } = seeded()
+    await expect(handleSubmitPostCandidate({ pool: 'other', contentKind: 'text', text: 'x' })).resolves.toMatchObject({ ok: false, reason: 'invalid-shape' })
+    await expect(handleSubmitPostCandidate({ pool: 'view', contentKind: 'text', text: '   ' })).resolves.toMatchObject({ ok: false, reason: 'invalid-shape' })
+    expect(Number((database.prepare('select count(*) as n from we_media_candidate').get() as { n: number }).n)).toBe(0)
+    const image = await handleSubmitPostCandidate({ pool: 'material', contentKind: 'image', imageUrl: 'https://example.com/a.png', text: '' }, { agentId: 'intelligence' })
+    expect(image).toMatchObject({ ok: true, status: 'pending_gate', imageState: 'failed', imageError: 'image-download-not-wired' })
+    const id = String((image as { candidateId: string }).candidateId)
+    expect(store.candidateDetail(id)).toMatchObject({ imageState: 'failed', imageError: 'image-download-not-wired', status: 'pending_gate' })
+  })
+
+  it('read_post_candidate：返回候选原文/来源/用户要求与可读边界（不返回图片字节/base64；链/图未接读取如实 unavailable）', async () => {
+    seeded()
+    const submitted = await handleSubmitPostCandidate({
+      pool: 'view', contentKind: 'link', url: 'https://example.com/post', text: '观点原句',
+      title: '链接标题', sourceKind: 'external', sourceLabel: '原站点', userRequest: '用户原话'
+    }, { agentId: 'intelligence' }) as { candidateId: string }
+    const read = await handleReadPostCandidate({ candidateId: submitted.candidateId }) as Record<string, unknown>
+    expect(read).toMatchObject({ ok: true, candidate: { id: submitted.candidateId, text: '观点原句', title: '链接标题', url: 'https://example.com/post', sourceLabel: '原站点', userRequest: '用户原话' }, read: { text: 'available', link: { state: 'unavailable', reason: 'link-read-not-wired' }, image: { state: 'none' } } })
+    expect(JSON.stringify(read)).not.toContain('base64')
+    await expect(handleReadPostCandidate({ candidateId: 'missing' })).resolves.toEqual({ ok: false, reason: 'not-found' })
+  })
+
+  it('decide_post_candidate：会话匹配、accept/reject/failed 形状与落库；署名固定 zodiac-snake；冲突返回已有状态', async () => {
+    const { database, store } = seeded()
+    const submitView = await handleSubmitPostCandidate({ pool: 'view', contentKind: 'text', text: '观点', sourceKind: 'user', sourceLabel: '用户' }, { agentId: 'intelligence' }) as { candidateId: string }
+    const id = submitView.candidateId
+    claim(database, id, 'sess-1')
+    await expect(handleDecidePostCandidate({
+      candidateId: id, sessionId: 'sess-1', outcome: 'accept', canWrite: 'writable', validityKind: 'duration', validityHours: 24, reason: '可写'
+    }, { agentId: 'zodiac-snake' })).resolves.toEqual({ ok: true, status: 'pooled' })
+    expect(store.candidateDetail(id)).toMatchObject({ status: 'pooled', validityKind: 'duration', validityHours: 24, validityState: 'ok' })
+    expect(store.candidateDetail(id)?.recentDecision).toMatchObject({ kind: 'gate', decidedBy: 'zodiac-snake', outcome: 'accept' })
+    await expect(handleDecidePostCandidate({
+      candidateId: id, sessionId: 'sess-1', outcome: 'accept', canWrite: 'writable', validityKind: 'none'
+    })).resolves.toMatchObject({ ok: false, reason: 'conflict', currentStatus: 'pooled' })
+
+    const rejectSubmit = await handleSubmitPostCandidate({ pool: 'material', contentKind: 'text', text: '不收素材' }, { agentId: 'intelligence' }) as { candidateId: string }
+    claim(database, rejectSubmit.candidateId, 'sess-2')
+    await expect(handleDecidePostCandidate({
+      candidateId: rejectSubmit.candidateId, sessionId: 'sess-2', outcome: 'reject', canWrite: 'unwritable', validityKind: 'none', reason: '不值'
+    })).resolves.toEqual({ ok: true, status: 'rejected' })
+    expect(store.candidateDetail(rejectSubmit.candidateId)?.validityState).toBe('not_stored')
+
+    const failedSubmit = await handleSubmitPostCandidate({ pool: 'material', contentKind: 'text', text: '判定未成素材' }, { agentId: 'intelligence' }) as { candidateId: string }
+    claim(database, failedSubmit.candidateId, 'sess-3')
+    await expect(handleDecidePostCandidate({
+      candidateId: failedSubmit.candidateId, sessionId: 'sess-3', outcome: 'failed', reason: '读不到图'
+    })).resolves.toEqual({ ok: true, status: 'gate_failed' })
+    await expect(handleRetryPostCandidate({ candidateId: failedSubmit.candidateId, reason: '重试' })).resolves.toEqual({ ok: true, status: 'pending_gate' })
+  })
+})

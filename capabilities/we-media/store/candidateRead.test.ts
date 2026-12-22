@@ -87,7 +87,7 @@ describe('候选池表与只读读口（S2）', () => {
     insertCandidate(database, { id: 'c-reject', pool: 'view', entered_at: NOW - HOUR, status: 'rejected', can_write: 'unwritable', validity_kind: 'none', status_reason: '不写', source_kind: 'user', provider_kind: 'user', text: '' })
     insertCandidate(database, { id: 'c-picked', status: 'picked', entered_at: NOW - 30 * 60_000, picked_post_id: 'post-1' })
     insertCandidate(database, { id: 'c-used', status: 'used', entered_at: NOW - 25 * 60_000 })
-    insertCandidate(database, { id: 'c-stale', status: 'stale', entered_at: NOW - 20 * 60_000 })
+    insertCandidate(database, { id: 'c-stale', status: 'expired', entered_at: NOW - 20 * 60_000 })
     insertCandidate(database, { id: 'c-discarded', status: 'discarded', entered_at: NOW - 15 * 60_000 })
     insertCandidate(database, { id: 'c-pending', status: 'pending_gate', entered_at: NOW - 10 * 60_000 })
     insertCandidate(database, { id: 'c-gate-failed', status: 'gate_failed', entered_at: NOW - 5 * 60_000, gate_last_error: 'timeout' })

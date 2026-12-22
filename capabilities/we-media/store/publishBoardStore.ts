@@ -10,6 +10,22 @@ import type { CandidateBoardData, CandidateBoardInput, CandidateDetail } from '.
 import { createCandidateSchema } from './candidateSchema'
 import { readCandidateBoard, readCandidateDetail } from './candidateRead'
 import {
+  decideCandidate,
+  discardCandidate,
+  expireCandidates,
+  retryCandidate,
+  submitCandidate
+} from './candidateWrite'
+import type {
+  CandidateDecideInput,
+  CandidateDecideResult,
+  CandidateDiscardResult,
+  CandidateExpireResult,
+  CandidateRetryResult,
+  CandidateSubmitInput,
+  CandidateSubmitResult
+} from '../contracts/candidateWrite'
+import {
   publishPostStates,
   toBoardState,
   type AppendVersionInput,
@@ -166,6 +182,16 @@ export type PublishBoardStore = Readonly<{
   candidateBoard: (input?: CandidateBoardInput) => CandidateBoardData
   /** 候选详情只读（任意状态；不存在 = null）。 */
   candidateDetail: (id: string) => CandidateDetail | null
+  /** S3 入池唯一写口（pending_gate + submit 留痕；幂等）。 */
+  submitCandidate: (input: CandidateSubmitInput) => CandidateSubmitResult
+  /** S3 初判决定（CAS pending_gate；shape 校验）。 */
+  decideCandidate: (input: CandidateDecideInput) => CandidateDecideResult
+  /** S3 丢弃/作废（只允许未成单候选）。 */
+  discardCandidate: (input: Readonly<{ candidateId: string; reason: string; decidedBy?: string; decidedByKind?: 'agent' | 'user' | 'module' | 'system' }>) => CandidateDiscardResult
+  /** S3 判定未成重试（gate_failed → pending_gate）。 */
+  retryCandidate: (input: Readonly<{ candidateId: string; reason?: string; decidedBy?: string }>) => CandidateRetryResult
+  /** S3 到期移出（pooled 且 valid_until <= now → expired + decision expire）。 */
+  expireCandidates: () => CandidateExpireResult
   /** 所有已落库的群名（一帖一群判重名用：同题材两单不许同名）。 */
   listGroupNames: () => readonly string[]
   /** 本单换群名（重放遇到旧命名群 `一帖·…` 时另建新群，旧群一个字节不动）。 */
@@ -291,6 +317,26 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
 
     candidateDetail(id) {
       return readCandidateDetail(database, id, now())
+    },
+
+    submitCandidate(input) {
+      return submitCandidate(database, input, now())
+    },
+
+    decideCandidate(input) {
+      return decideCandidate(database, input, now())
+    },
+
+    discardCandidate(input) {
+      return discardCandidate(database, input, now())
+    },
+
+    retryCandidate(input) {
+      return retryCandidate(database, input, now())
+    },
+
+    expireCandidates() {
+      return expireCandidates(database, now())
     },
 
     listGroupNames() {
