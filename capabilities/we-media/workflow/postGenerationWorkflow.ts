@@ -69,6 +69,7 @@ import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 import { pushFinishOnce } from './postGenerationDelivery'
 import { finalAfterRunOf, finishOf } from './postGenerationFinish'
 import { recordAfterRunOf } from './postGenerationAfterRun'
+import { currentStepPayloadOf } from './postGenerationCurrentStep'
 
 const SNAKE_ACTOR_KEY = 'zodiac-snake'
 /** 群成员：巳蛇 + 苍鳞 + 固定写手墨鳞（2026-12-14：观点评论只由这一只写，青鳞金鳞这条流不出场）。 */
@@ -361,8 +362,14 @@ export function createPostGenerationRunner(input: Readonly<{
     }
 
     let lastRevision = 0
-    const payloadOf = (current: GroupTaskRun, extra: Readonly<Record<string, unknown>> = {}): Readonly<Record<string, unknown>> => ({
+    const payloadOf = (
+      current: GroupTaskRun,
+      extra: Readonly<Record<string, unknown>> = {},
+      status: 'running' | 'succeeded' | 'failed' | 'refused' = 'running'
+    ): Readonly<Record<string, unknown>> => ({
       kind: 'post-generation',
+      /** 当前棒：平台 cursor 已给才有；running 写 {index,name}，终态/无 cursor 写 null 清旧值（S1 收尾）。 */
+      currentStep: currentStepPayloadOf(current, status),
       news: {
         itemId: judgement.itemId !== '' ? judgement.itemId : material.itemId, // 匹配出来的那条也要落记录
         title: material.title,
@@ -430,7 +437,7 @@ export function createPostGenerationRunner(input: Readonly<{
         newsItemId: material.itemId,
         actorKey: SNAKE_ACTOR_KEY,
         titleKey,
-        payload: payloadOf(current, extra),
+        payload: payloadOf(current, extra, status),
         ...(input.log === undefined ? {} : { log: input.log })
       })
       lastRevision = written ?? revision
