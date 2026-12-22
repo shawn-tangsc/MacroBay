@@ -185,10 +185,18 @@ export function readAgentRoleName(
   return role === undefined ? undefined : language === 'en-US' ? role.en : role.zh
 }
 
+type FundsLedgerReadPortWithRefresh = Readonly<{
+  sourceRefresh?: DataSourcesSourceRefreshReadPort
+}>
+
+type DerivativesReadPortWithRefresh = Readonly<{
+  sourceRefresh?: DataSourcesDerivativesRefreshReadPort
+}>
+
 export function fundsLedgerSourceRefresh(lookup: SourceRuntimeReadPortLookup): DataSourcesSourceRefreshReadPort | undefined {
-  return lookup()?.get<DataSourcesSourceRefreshReadPort>('funds-ledger')
+  return lookup()?.get<FundsLedgerReadPortWithRefresh>('funds-ledger')?.sourceRefresh
 }
 
 export function derivativesSourceRefresh(lookup: SourceRuntimeReadPortLookup): DataSourcesDerivativesRefreshReadPort | undefined {
-  return lookup()?.get<DataSourcesDerivativesRefreshReadPort>('derivatives')
+  return lookup()?.get<DerivativesReadPortWithRefresh>('derivatives')?.sourceRefresh
 }
