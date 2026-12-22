@@ -1,8 +1,9 @@
 # Agent Development Rules
 
-MacroBay 观潮 is a local-first AI desktop workspace built as a reusable platform plus removable
-product modules. Keep the platform clean enough that deleting `products/<product-id>` leaves a
-usable generic desktop AI app.
+MacroBay 观潮 is a local-first AI desktop workspace built as a reusable platform, a shared
+capability layer, and removable product shells. Keep the platform clean enough that deleting
+`products/<product-id>` leaves a usable generic desktop AI app. The dependency direction is
+`products/* → capabilities/* → platform/*`.
 
 ## Read First
 
@@ -53,33 +54,36 @@ usable generic desktop AI app.
 
 - Put reusable platform contracts, stores, services, IPC, settings, themes, model providers, tools, skills, agent runtime, and generic storage under `platform`.
 - Put generic Electron host and reusable shell UI under `apps/desktop-shell`.
-- Put business/domain modules under `products/<product-id>`.
-- Product code may import platform code. Platform code must not import product code.
-- Product-specific collectors, pages, prompts, tools, skills, agents, and workflows stay under the owning product module.
+- Put domain behavior (source items, collection, storage, analysis hooks, cards/details, settings panels, agents, skills, jobs, read ports) under `capabilities/<name>`. Capabilities never know a product: no product id, product name, product route, and no `productId` used for business decisions.
+- Put product shells under `products/<product-id>`. The bundled product is `products/crypto` (`id: crypto`); it contains only `README.md`, `product.manifest.ts`, `contracts/`, `catalogs/`, and `desktop/`. Do not add `service/`, `application/`, `jobs/`, collectors, or agents to a product.
+- Dependency direction is one-way: `products/* → capabilities/* → platform/*`. Products may import capabilities and platform; capabilities may import platform (and other capabilities' public entries); platform must not import product or capability implementations — only generated registries (`products/generated/*`, `capabilities/generated/*`) and injected ports.
+- Cross-capability access goes through public entries (`index.ts`, `ui/index.ts`, `browser.ts`); cross-capability reads go through `readPorts`. Never deep-import another capability's internals or read its tables directly.
 
-## Market Intelligence Source Registry
+## Capability Source Registry
 
-- Any change that adds, removes, or renames a market-intelligence source or calendar feed must update the registry in the same change.
-- Required files: `capabilities/data-sources/application/sourceCatalog.ts` (collection metadata),
-  `capabilities/data-sources/application/providerRegistry.ts` (visibility, capabilities,
-  provider grouping, agent activation groups, provider links),
-  `capabilities/event-watch/macro-calendar/calendarFeedRegistry.ts` (calendar feeds only),
-  and both locales in `products/market-intelligence/desktop/shared/i18n/productText.ts`.
-- A capability is declared once: `providerRegistry.ts` owns `capabilities.testConnection` and `capabilities.runNow`.
-  `sourceCatalog.ts` carries collection metadata only — `readiness`, `visibility`, and the `supportsRunNow` it derives
-  from readiness when the generic runtime cannot collect a source. A source change sets both registries, and they must
-  agree on readiness, visibility and run-now: a disagreement is how a source ends up collectable but invisible, or
-  offered a Run now its collector rejects.
-- Update the registry tests with the source change: `products/market-intelligence/application/providerRegistry.test.ts` (grouping, panels, activation groups,
-  hidden/pending rules), `capabilities/event-watch/macro-calendar/calendarFeedRegistry.test.ts` (feed order and capabilities),
-  `products/market-intelligence/application/sourceCatalog.test.ts` and
-  `products/market-intelligence/application/sourceRegistryConsistency.test.ts`, which audits the three registries against each other — an `adapterRef` naming no
-  catalog entry, a calendar feed no provider lists, a capability stated on one side only. That audit is parameterised,
-  so a deliberately broken registry must fail it.
-  A calendar feed that reaches the settings page also needs `MacroCalendarSettings.test.tsx`.
-- A source that is not in the registry must not be surfaced in settings, the dashboard, or the calendar views.
-- See `docs-private/products/market-intelligence/10-data-source-platform/README.md` for the product/architecture/system design and implementation plan, and `docs-private/products/market-intelligence/09-implementation/intelligence-source-registry.md` for the source checklist.
-
+- Source items are declared by the capability that owns them: `capabilities/<name>/capability.manifest.ts`
+  `sources` (entries live in `capabilities/<name>/sources/entries.ts`). Site-level provider data
+  (credentials, rate limits, health, provider sites) stays in `capabilities/data-sources/`
+  (`application/providerSites.ts`, `application/providerRegistry.ts`); calendar feeds stay in
+  `capabilities/event-watch/macro-calendar/calendarFeedRegistry.ts`.
+- The build aggregates declared sources into `capabilities/generated/sourceRegistry.ts`
+  (`sourceCatalogEntries` + `providerSourceItems`). Do not hand-edit generated files.
+- Source consistency is audited at build time by `platform/capability-registry/sourceAudit.ts`
+  (`auditSourceRegistries`, invoked by the capability registry generator): a catalog entry without
+  a provider source, a provider source without a catalog/feed entry, a missing `adapterRef`, or a
+  readiness/visibility/run-now disagreement fails generation. Unit coverage lives in
+  `platform/capability-registry/capabilityRegistrySync.test.ts` (`source registry generation audit`);
+  calendar feed order/capabilities are covered by
+  `capabilities/event-watch/macro-calendar/calendarFeedRegistry.test.ts`; capability manifest shape
+  is covered by `capabilities/derivatives/capability.manifest.test.ts` and the generator tests.
+- A capability setting that owns source configuration declares `settings[].sources` as a non-empty
+  subset of its own `sources`; one source item has one owner. A source that is not declared in a
+  manifest must not be surfaced in settings, the dashboard, or the calendar views.
+- Product-visible source copy may still live in `products/crypto/desktop/shared/i18n/productText.ts`
+  (both locales), but product behavior must not branch on a source item.
+- Historical design references (old path, kept for history):
+  `docs-private/products/market-intelligence/10-data-source-platform/README.md` and
+  `docs-private/products/market-intelligence/09-implementation/intelligence-source-registry.md`.
 ## Market Intelligence: New Dashboard Requirements
 
 The dashboard and the AI analysis read the same evidence chain, so a new dashboard fact can land in
@@ -119,9 +123,9 @@ before implementation.
 
 ## Job Runtime And Resource Jobs
 
-- Any product resource that needs automatic work must use `@platform/jobs`; do not add a local interval, timer, scheduler, or second queue.
+- Any capability or product resource that needs automatic work must use `@platform/jobs`; do not add a local interval, timer, scheduler, or second queue. Capability jobs are declared in `capability.manifest.ts` `jobs` and registered by the platform with the owning `capabilityId`; `job_runs.capability_id` is the ownership field (`job_runs.product_id` is a historical compatibility column, not an owner).
 - When the resource is enabled it must `setSchedule` its own definition; when disabled it must `removeSchedule` every definition it owns. An all-disabled group must leave no definition registered.
-- Use one definition per independently toggled capability. Do not keep a permanently registered job and rely on handler-side filtering as the primary design.
+- Use one definition per independently toggled resource. Do not keep a permanently registered job and rely on handler-side filtering as the primary design.
 - Expose registration state from `jobRuntime.listSchedules()` in the product projection and render that projected flag; never infer it from an enable toggle.
 - A handler must re-check enabled/readiness before spending requests, must not log credentials, and must not reschedule itself.
 - Follow [Job Runtime And Resource Jobs](docs-private/10-development/job-runtime-and-resource-jobs.md) for the contract, examples, and review checklist.
@@ -534,7 +538,7 @@ git show --stat "$H"
 - A release is one version bump, one green gate, one annotated `v*` tag pushed from `main`. Details and
   the file list live in `docs-private/10-development/release-process.md` (private; not published).
 - Bump with `pnpm release:bump <version>` — **one command rewrites every file a release needs changed**:
-  `package.json`, `products/market-intelligence/product.manifest.ts`, `README.md`, `README.zh-CN.md`,
+  `package.json`, `products/crypto/product.manifest.ts`, `README.md`, `README.zh-CN.md`,
   `docs/reference/status-and-limitations.md` and its `.zh-CN` counterpart, and the bug report form's
   version placeholder (nine occurrences in seven files). It fails when a pattern no longer matches, so a
   renamed sentence cannot silently desync a tag.

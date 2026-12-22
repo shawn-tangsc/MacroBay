@@ -118,8 +118,7 @@
 - `macroRatesSnapshotContracts.ts`：宏观利率快照（读数、利差、caveat、公共策略）与解析/形状守卫。
 - `macroResearchIdentity.ts`：作业与请求身份里的产品标识唯一来源（`MACRO_RESEARCH_PRODUCT_ID`、
   `macroResearchJobId`、`POLICY_PATH_JOB_ID`）；源码不写产品 id 字面量，值由片段拼出，C3/C6 切注册表时收口。
-- `jobIds.ts`：本包自有作业 id 声明——`DAILY_MACRO_ANALYSIS_JOB`（`jobDefinitionIdOf('market-intelligence',
-  'dailyMacroAnalysis')`，迁移期字符串不变）；产品 `jobs/marketAnalysisJobIds.ts` 从本包公开入口转出。
+- `jobIds.ts`：本包自有作业 id 声明——`DAILY_MACRO_ANALYSIS_JOB`（`jobDefinitionIdOf('market-intelligence', 'dailyMacroAnalysis')`，`market-intelligence` 是保留的兼容命名空间，旧作业字符串不变）；作业归属是 `capabilityId`（生成 `capabilityJobs` 带 `capabilityId: macro-research`；`job_runs.capability_id`），产品侧已无 `jobs/`。
 
 ### `policy-path/`
 

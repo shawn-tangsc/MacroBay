@@ -20,8 +20,8 @@ capabilities/shared-skills/
 
 | 目录 | 技能 id | 说明 | 被谁引用 |
 |---|---|---|---|
-| `plain-speech/` | `plain-speech-skill-v1` | 说人话：所有角色共用的说话规则（八条基本要求、AI 味式1–式9、观点评论要避免的雷）；全是提示词规则，不是正则/词表校验器 | `market-intelligence` 的能力注册表 22 个角色以及 `publish-write`、`publish-review` 两本技能文档 |
-| `capability-map/` | `capability-map-skill-v1` | Bot 能力清单：谁取什么、从哪个读口取（14 行索引：角色／取什么／只读工具／字段摘要／缺时状态词／核对时间）；字段以工具说明为准、谁能取以角色表为准 | `market-intelligence` 的「苍鳞 · 素材」角色与 `publish-material`、`publish-playbook` 技能文档 |
+| `plain-speech/` | `plain-speech-skill-v1` | 说人话：所有角色共用的说话规则（八条基本要求、AI 味式1–式9、观点评论要避免的雷）；全是提示词规则，不是正则/词表校验器 | `crypto` 产品启用的能力注册表 22 个角色以及 `publish-write`、`publish-review` 两本技能文档 |
+| `capability-map/` | `capability-map-skill-v1` | Bot 能力清单：谁取什么、从哪个读口取（14 行索引：角色／取什么／只读工具／字段摘要／缺时状态词／核对时间）；字段以工具说明为准、谁能取以角色表为准 | `crypto` 产品的「苍鳞 · 素材」角色与 `publish-material`、`publish-playbook` 技能文档 |
 
 - 两个技能目录内各有自己的 `README.md`（写明维护者、为什么是公共的、被哪些包引用）；技能正文只有 `SKILL.md`
   文本，不含代码，不 import 产品、能力包或任何模块。

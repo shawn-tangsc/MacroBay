@@ -29,14 +29,13 @@ products/*  →  capabilities/*  →  platform/*
 | 目录 | 是什么 | 是不是能力包 | 对外入口 |
 |---|---|---|---|
 | `capabilities/<能力名>/`（十二个） | 一个能力：agents、entry、sources、store、ui、settings、tools（可选）、i18n、jobs、health | **是** | `index.ts`（运行时）；`ui/index.ts`（渲染层）；`settings/` 的公开组件由 `ui/index.ts` 转出；`tools/` 不进任何公开入口 |
-| `capabilities/data-sources/` | **站点级**数据源底座：站点目录、凭据引用、连接测试、按源共享的限额、源级健康、运行记录、保留期、站点配置页 UI | **不是** | `index.ts`（运行时）+ `@capabilities/data-sources/ui`（仅渲染层） |
+| `capabilities/data-sources/` | **站点级**数据源底座：站点目录、凭据引用、连接测试、按源共享的限额、源级健康、运行记录、保留期、站点配置页 UI；`capability.manifest.ts` 为 `kind: 'common'`（无 lead、不进十二格/殿/设置模块，只进平台装配/jobs/工具/通知） | **不是** | `index.ts`（运行时）+ `@capabilities/data-sources/ui`（仅渲染层）+ `browser.ts` |
 | `capabilities/settings-hub/` | **设置抽屉**通用能力（类 `data-sources`）：抽屉壳、导航/分组、保存栏/脏检查、按能力 `settings` 声明发现模块、通用设置区（转载 `data-sources/ui` 的数据源与运行日志） | **不是** | `@capabilities/settings-hub/ui`（仅渲染层） |
 | `capabilities/shared-contracts/` | 跨能力共享的纯契约与形状：分析档位形状、槽位闭集、模块信号与可读文本等（不含运行期实现） | **不是** | `index.ts` |
 | `capabilities/shared-skills/` | **跨能力共享**的技能（文本与资产，不含代码） | **不是** | `index.ts` |
 | `capabilities/generated/` | 构建期扫描生成的注册表（**不要手改**） | — | — |
 
-**共同规矩**：以上几个都不是能力包——不占十二格、没有 lead 智能体、没有 `capability.manifest.ts`、
-**十二包扫描按目录名显式排除**、只经自己的公开入口（`index.ts` 与渲染层 `ui/index.ts`）。
+**共同规矩**：以上几个都不是十二能力包——不占十二格、没有 lead 智能体。`data-sources` 有 `kind: 'common'` manifest，供平台自动装配读它的 `runtime.configure`/`jobs`/`notifications`；`settings-hub`、`shared-skills`、`generated` 仍按目录名显式排除、没有 manifest。跨根只经自己的公开入口（`index.ts` / `browser.ts` 与渲染层 `ui/index.ts`）。
 
 **为什么源项不在这里**：`data-sources/` 只管「站点」（凭据、限额、健康）。
 某个接口/数据系列（日历 feed、宏观序列、ETF 净流…）归**服务它的能力包**，由包的 manifest `sources` 声明；
@@ -56,6 +55,12 @@ manifest 用 `settings` 列出全部设置面（`component` 指向 `./settings/.
 **产品不再持有设置抽屉/设置页**，只留打开/挂载入口与看板排序（设计 §3.4.4）。
 站点级配置（凭据、启用、连接测试、按源限额、健康、运行记录、保留期、来源树与站点详情）仍只在 `data-sources/ui/`；
 产品级设置（AI 分析开关留产品分析时间线的 `MarketAnalysisSettingsDialog`、通知推送开关迁平台通知设置、平台设置）不在能力包里也不进 settings-hub。
+
+**`capability.manifest.ts` 的运行时字段**（平台自动装配用）：`runtime.configure`（平台调用
+`configure<Capability>Runtime(ports)`，`runtime.reads` 列它读取的能力读口）、`readPorts`（能力公开读口对象，
+跨能力取数走 `readPorts.get(owner)`）、`ipc`（通道声明，须在 `product.serviceRoutes` 内）、`jobs`（作业声明，
+生成 `capabilityJobs` 并带 `capabilityId`；平台按启用能力注册，`job_runs.capability_id` 是归属字段，
+`product_id` 只是历史兼容列）。`kind: 'common'` 只给 `data-sources` 这类底座。
 
 **`tools/`（可选）**：能力自有的运维/一次性数据脚本（码表生成、回填、迁移、修复、离线验收/夹具导出）。
 不进 manifest，不被 `index.ts`/`browser.ts`/`ui/index.ts` 导出也不被它们 import，不被应用打包或调度，只能手动跑；
@@ -103,7 +108,7 @@ lead 每包恰好一个；deputy 必须挂**同包**的 lead（`tools` 可以跨
 ## 守卫
 
 - `platform/product-registry/dataLayerBoundary.test.ts`（已进预提交，扫全树）：
-  G1 通用层不 import 本层；G2 本层不 import 产品、不出现产品 id（按产品 id 全串判，不按单词判）；
+  G1 通用层不 import 本层；G2 本层不 import 产品、不出现产品身份（按身份形态判：`products/<id>` / `@products/<id>`、`<id>.` 前缀、`/<id>/` 路由、`jobDefinitionIdOf('<id>'` 等身份参数；不按裸词匹配，`crypto` 作为市场词/`node:crypto` 合法）；
   G3 跨根只经 `<name>/index.ts`；G5 允许 UI（`.tsx`/react/antd），但仍禁 import 产品与壳内部；
   G6 不直连网络。
 - G7 依赖无环、G8 注册表一致、G10 源项校验（含 manifest `settings`：`id` 包内唯一、`component` 在
@@ -122,6 +127,8 @@ lead 每包恰好一个；deputy 必须挂**同包**的 lead（`tools` 可以跨
 ## 现状
 
 - 十二个能力包目录已全部建立；除 `retrospect`、`trading-desk`（暂只有角色与技能声明）外，其余按能力包逐层迁入，迁移状态以各包 `README.md` 为准。
-- 公共件 `data-sources/`、`settings-hub/`、`shared-contracts/`、`shared-skills/`、`generated/` 在各自 README 中有逐目录说明；`generated/` 由 `pnpm generate:capabilities` 生成，不手改。
+- 公共件 `data-sources/`、`settings-hub/`、`shared-contracts/`、`shared-skills/`、`generated/` 在各自 README 中有逐目录说明；`generated/` 由 `pnpm generate:capabilities` 生成，不手改（14 个生成模块：能力注册表、装配、读口、作业、工具、角色、分析钩子/投影、设置/表面/窗口装载表、工作记录 actor、源注册表）。
+- 能力作业的归属是 `capabilityId`（`capabilities/generated/capabilityJobs.ts` 每行带 `capabilityId`）；`job_runs.capability_id` 是归属字段，`product_id` 只是历史兼容列。通知事件/审批/文案键的命名空间是已签署数据，不是能力身份；产品改名由 `product.manifest.ts` 的 `notificationNamespace` 保留旧前缀，平台映射到产品（`crypto`）。
+- 能力层不感知产品：不写死产品 id、产品名、产品路由，不拿 `productId` 做业务判断。
 
 详细口径见 `docs-private/02-architecture/capability-layer-design-2026-12-17.md`。
