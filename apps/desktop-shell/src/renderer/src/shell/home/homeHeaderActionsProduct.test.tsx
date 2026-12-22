@@ -12,6 +12,10 @@ import { productHomeHeaderActions } from '@products/generated/shellRegistry'
 import type { AgentHallLivePorts } from '../agent-hall/agentHallClient'
 import { HomeLiveMount } from './HomeLiveMount'
 
+// 注册表的 `load()` 在用例中会动态 import 产品页头组件；单跑冷编译要十几秒，会把 3 秒的
+// waitFor 拖爆。在用例收集期先经真实注册表预加载一遍，用例里仍断言真实加载与真实导出。
+await Promise.all(productHomeHeaderActions.map((entry) => entry.load().catch(() => undefined)))
+
 const ports: AgentHallLivePorts = {
   projection: async () => ({ roster: [], fixedRoles: [], declarations: [], duty: null }),
   statusSummary: async () => [],

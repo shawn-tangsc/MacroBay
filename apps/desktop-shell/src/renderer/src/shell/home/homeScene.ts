@@ -24,6 +24,17 @@ import { installHoverShift } from './homeSceneHover'
 import { applySceneNodePositions, createSceneNodes, setSceneNodeStatus } from './homeSceneNodes'
 import { createSceneTerminal, type SceneTerminalLine } from './homeSceneTerminal'
 import { sceneFlowSignatureOf, sceneGraphSignatureOf, terminalPatchOf } from './homeSceneUpdate'
+import {
+  clearDecorativePackets,
+  decorativeEdgeOf,
+  decorativeSeatsOf,
+  flyBezierPacket,
+  flyPacket,
+  pickDecorativeFlight,
+  shouldRunDecorativeFlight,
+  spawnDecorativePacket,
+  withoutDecorativeEdges
+} from './homeSceneFlows'
 import type { ResolvedHomeFlow, ResolvedHomeScreen, ResolvedRoleStatus } from './homeScreenText'
 
 export type HomeSceneText = Readonly<{
@@ -146,54 +157,6 @@ export function mountHomeScene(
     }
   }
 
-  const fly = (
-    element: HTMLElement,
-    from: { x: number; y: number },
-    to: { x: number; y: number },
-    duration: number
-  ): Promise<void> =>
-    new Promise((resolve) => {
-      const started = performance.now()
-      const frame = (now: number): void => {
-        if (destroyed) {
-          resolve()
-          return
-        }
-        const progress = Math.min(1, (now - started) / duration)
-        element.style.left = `${from.x + (to.x - from.x) * progress}px`
-        element.style.top = `${from.y + (to.y - from.y) * progress}px`
-        avoidPacketLabels()
-        if (progress < 1) requestAnimationFrame(frame)
-        else resolve()
-      }
-      requestAnimationFrame(frame)
-    })
-
-  const flyBezier = (
-    element: HTMLElement,
-    from: { x: number; y: number },
-    control: { x: number; y: number },
-    to: { x: number; y: number },
-    duration: number
-  ): Promise<void> =>
-    new Promise((resolve) => {
-      const started = performance.now()
-      const frame = (now: number): void => {
-        if (destroyed) {
-          resolve()
-          return
-        }
-        const progress = Math.min(1, (now - started) / duration)
-        const u = 1 - progress
-        element.style.left = `${u * u * from.x + 2 * u * progress * control.x + progress * progress * to.x}px`
-        element.style.top = `${u * u * from.y + 2 * u * progress * control.y + progress * progress * to.y}px`
-        avoidPacketLabels()
-        if (progress < 1) requestAnimationFrame(frame)
-        else resolve()
-      }
-      requestAnimationFrame(frame)
-    })
-
   const spawnPacket = (flow: ResolvedHomeFlow): HTMLElement => {
     const packet = document.createElement('div')
     packet.className =
@@ -215,6 +178,10 @@ export function mountHomeScene(
     return packet
   }
 
+  const clearDecorEdges = (): void => {
+    if (graph !== null) graph.edges = withoutDecorativeEdges(graph.edges)
+  }
+
   const animateFlow = async (flow: ResolvedHomeFlow): Promise<void> => {
     if (graph === null) return
 
@@ -224,7 +191,10 @@ export function mountHomeScene(
       setSceneNodeStatus(master, 'active', text.status.active)
       graph.channelPulse = 1
       const packet = spawnPacket(flow)
-      await fly(packet, { x: master.x, y: master.y }, { x: master.x + 60, y: master.y - 58 }, 1200)
+      await flyPacket({
+        element: packet, from: { x: master.x, y: master.y }, to: { x: master.x + 60, y: master.y - 58 },
+        duration: 1200, isAlive: () => !destroyed, onFrame: avoidPacketLabels
+      })
       packet.remove()
       setSceneNodeStatus(master, 'busy', text.status.busy)
       return
@@ -258,12 +228,18 @@ export function mountHomeScene(
     const midX = (from.x + to.x) / 2
     const midY = (from.y + to.y) / 2
     if (toIsMaster) {
-      await flyBezier(packet, from, { x: midX, y: midY - 24 }, to, 1700 + random() * 600)
+      await flyBezierPacket({
+        element: packet, from, to, control: { x: midX, y: midY - 24 },
+        duration: 1700 + random() * 600, isAlive: () => !destroyed, onFrame: avoidPacketLabels
+      })
     } else {
       const ox = midX - graph.chief.x
       const oy = midY - graph.chief.y
       const len = Math.hypot(ox, oy) || 1
-      await flyBezier(packet, from, { x: midX + (ox / len) * 30, y: midY + (oy / len) * 30 }, to, 1700 + random() * 600)
+      await flyBezierPacket({
+        element: packet, from, to, control: { x: midX + (ox / len) * 30, y: midY + (oy / len) * 30 },
+        duration: 1700 + random() * 600, isAlive: () => !destroyed, onFrame: avoidPacketLabels
+      })
     }
     packet.remove()
     graph.edges = graph.edges.filter((edge) => edge.temp !== true)
@@ -293,16 +269,49 @@ export function mountHomeScene(
     frameHandle = 0
     // 让正在跑的流程循环在下一个 await 之后退出（不取消已经画出来的那一帧）。
     flowLoopToken += 1
-    if (graph !== null) graph.particles = []
+    if (graph !== null) {
+      graph.particles = []
+      graph.edges = withoutDecorativeEdges(graph.edges)
+    }
     packetsLayer.replaceChildren()
   }
 
   const runFlows = async (): Promise<void> => {
     const token = ++flowLoopToken
     let index = 0
-    while (!destroyed && !reducedMotion && token === flowLoopToken && currentScreen.flows.length > 0) {
-      await animateFlow(currentScreen.flows[index % currentScreen.flows.length] as ResolvedHomeFlow)
-      index += 1
+    while (!destroyed && !reducedMotion && token === flowLoopToken) {
+      if (currentScreen.flows.length > 0) {
+        // 真实 flow 优先：装饰包立刻让位。
+        clearDecorativePackets(packetsLayer)
+        clearDecorEdges()
+        await animateFlow(currentScreen.flows[index % currentScreen.flows.length] as ResolvedHomeFlow)
+        index += 1
+      } else {
+        const seats = decorativeSeatsOf(nodes.states)
+        const flight = shouldRunDecorativeFlight({ flows: currentScreen.flows, seats, reducedMotion })
+          ? pickDecorativeFlight(seats, random)
+          : null
+        if (flight !== null) {
+          clearDecorativePackets(packetsLayer)
+          clearDecorEdges()
+          const edge = graph === null ? undefined : decorativeEdgeOf(flight)
+          if (graph !== null && edge !== undefined) graph.edges.push(edge)
+          const packet = spawnDecorativePacket(packetsLayer)
+          try {
+            await flyBezierPacket({
+              element: packet, from: flight.from, control: flight.control, to: flight.to, duration: flight.duration,
+              // 中途失效（销毁 / 减少动态 / 真实流程接管）时不再排下一帧，也不改任何节点状态。
+              isAlive: () => !destroyed && !reducedMotion && token === flowLoopToken,
+              onFrame: avoidPacketLabels
+            })
+          } finally {
+            packet.remove()
+            if (graph !== null && edge !== undefined) {
+              graph.edges = graph.edges.filter((candidate) => candidate !== edge)
+            }
+          }
+        }
+      }
       await sleep(400 + random() * 480)
     }
   }

@@ -45,6 +45,10 @@ export type SceneEdge = {
   type: 'spoke' | 'spine' | 'channel' | 'mesh' | 'cross'
   color: string
   temp?: boolean
+  /** 装饰跳飞的包与虚线共用同一个贝塞尔控制点（真实边不带，沿用既有推导）。 */
+  control?: ScenePoint
+  /** 无标签装饰跳飞期间的临时边；真实流程接管 / 减少动态 / 销毁时按这个标记清掉。 */
+  decor?: boolean
 }
 
 export type SceneParticle = { edge: SceneEdge; t: number; speed: number; color: string; x: number; y: number }
@@ -127,7 +131,10 @@ export function paintScene(ctx: CanvasRenderingContext2D, graph: SceneGraph, sec
     const midY = (edge.y1 + edge.y2) / 2
     let cx = midX
     let cy = midY
-    if (edge.type === 'spine' || edge.type === 'channel') {
+    if (edge.control !== undefined) {
+      cx = edge.control.x
+      cy = edge.control.y
+    } else if (edge.type === 'spine' || edge.type === 'channel') {
       cy = midY - 28
     } else if (soft) {
       const ox = midX - graph.chief.x
