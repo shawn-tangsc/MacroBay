@@ -297,4 +297,40 @@ describe('UI token file', () => {
 
     expect(contrast(hexOf(lightShell, 'surface'), dimmed)).toBeGreaterThanOrEqual(3)
   })
+
+  /**
+   * `--pnl-gain` / `--pnl-loss`：只用于盈亏/收益数值文字着字（2026-12-22 §12）。
+   * 不用于状态词、普通数字或实底，也不用 `--success` / `--danger` 顶替。
+   * 判据按它实际会压着的三种表面量：`--surface` / `--surface-soft` / `--surface-raised`，两主题都 ≥4.5:1。
+   */
+  it('defines --pnl-gain and --pnl-loss in both themes, distinct from status colours and >= 4.5:1 on every surface', () => {
+    const shell = readFileSync(join(ROOT, 'apps/desktop-shell/src/renderer/src/styles.css'), 'utf8')
+    const shellBlocks = {
+      dark: shell.slice(shell.indexOf(':root {'), shell.indexOf(':root[data-theme="light"]')),
+      light: shell.slice(shell.indexOf(':root[data-theme="light"]'), shell.indexOf(':root[data-platform='))
+    } as const
+    const tokenBlocks = { dark, light } as const
+
+    for (const theme of ['dark', 'light'] as const) {
+      for (const name of ['pnl-gain', 'pnl-loss']) {
+        expect(css.match(new RegExp(`--${name}\\s*:`, 'g')) ?? [], `${name} 定义次数`).toHaveLength(2)
+        expect(hexOf(tokenBlocks[theme], name), `${theme} --${name} 必须是字面色值`).toMatch(/^#[0-9a-f]{6}$/i)
+        expect(tokenBlocks[theme]).not.toMatch(new RegExp(`--${name}:\\s*var\\(--(success|danger)\\)`))
+      }
+      expect(hexOf(tokenBlocks[theme], 'pnl-gain')).not.toBe(hexOf(tokenBlocks[theme], 'success'))
+      expect(hexOf(tokenBlocks[theme], 'pnl-loss')).not.toBe(hexOf(shellBlocks[theme], 'danger'))
+
+      const fills = {
+        '--surface': hexOf(shellBlocks[theme], 'surface'),
+        '--surface-soft': hexOf(shellBlocks[theme], 'surface-soft'),
+        '--surface-raised': hexOf(tokenBlocks[theme], 'surface-raised')
+      }
+      for (const name of ['pnl-gain', 'pnl-loss']) {
+        for (const [fillName, fill] of Object.entries(fills)) {
+          expect(contrast(hexOf(tokenBlocks[theme], name), fill), `${theme} --${name} on ${fillName}`)
+            .toBeGreaterThanOrEqual(4.5)
+        }
+      }
+    }
+  })
 })

@@ -22,6 +22,15 @@
   /* Status colours. Used for text and icons, never as the only carrier of meaning. */
   --success: #3fbf6f;
   /*
+   * `--pnl-gain` / `--pnl-loss`: **盈亏/收益数值文字专用着字色**（2026-12-22 §12）。
+   * 只染盈亏数值文字：不用于状态词（状态词仍走 `StatusPill`）、不用于普通数字、不做实底。
+   * 不借用 `--success` / `--danger`（语义不同）。`0`、缺失、不可用用正文色，不着色。
+   * 对比度对 `--surface` / `--surface-soft` / `--surface-raised` 两主题各 ≥4.5:1，棘轮在 `tokens.test.ts`。
+   * 深色值：gain 9.82 / 8.10 / 6.17，loss 7.53 / 6.21 / 4.73（按当前三表面实测）。
+   */
+  --pnl-gain: #55d69b;
+  --pnl-loss: #f7878c;
+  /*
    * `--caution`: stale data, degraded behaviour, something to look at. It is not
    * an error, so it is not `--danger`. One value for the whole app — the three
    * older fallbacks (`#c48a1a` / `#c48a2a` / `#c28b2a`) collapse here, and the
@@ -227,6 +236,13 @@
   --text-secondary: #555f6d;
   --border-subtle: #eef0f3;
   --success: #2f7d4f;
+  /*
+   * `--pnl-gain` / `--pnl-loss`: 同深色块，盈亏数值文字专用着字色（语义边界见深色块）。
+   * 浅色值对 `--surface` / `--surface-soft` / `--surface-raised` 实测：gain 5.60 / 4.94 / 5.60，
+   * loss 5.52 / 4.87 / 5.52。
+   */
+  --pnl-gain: #2c7549;
+  --pnl-loss: #c42f36;
   --caution: #a2691a;
   /* `--info`: cool = direction, never quality (see the dark block for the full note). */
   --info: #3e77b8;
