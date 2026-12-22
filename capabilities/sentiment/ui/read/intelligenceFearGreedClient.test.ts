@@ -14,7 +14,7 @@ describe('intelligenceFearGreedClient', () => {
     vi.stubGlobal('window', { platform: { products: { invoke } } })
 
     await expect(intelligenceFearGreedClient.querySnapshot({ asOf })).resolves.toEqual({ state: 'available', asOf, score: 22, bucket: 'extreme-fear', observedAt: '2026-08-06T10:00:00.000Z' })
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFearGreedSnapshot, { asOf })
+    expect(invoke).toHaveBeenCalledWith('crypto', INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFearGreedSnapshot, { asOf })
   })
 
   it.each([

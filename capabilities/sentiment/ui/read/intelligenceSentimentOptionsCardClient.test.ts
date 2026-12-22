@@ -35,7 +35,7 @@ describe('intelligenceSentimentOptionsCardClient', () => {
 
     await intelligenceSentimentOptionsCardClient.query(input)
     expect(invoke).toHaveBeenCalledWith(
-      'market-intelligence',
+      'crypto',
       INTELLIGENCE_PUBLIC_QUERY_METHODS.querySentimentOptionsCard,
       { asOf: input.asOf, timeZone: input.timeZone, windowDays: 30 }
     )

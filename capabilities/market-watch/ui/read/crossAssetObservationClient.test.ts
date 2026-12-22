@@ -16,7 +16,7 @@ describe('cross-asset renderer product client', () => {
     const invoke = stubBridge(async () => ({ state: 'active', leaseId: 'opaque-id', expiresAt: Date.now() + 30_000 }))
     const client = createCrossAssetObservationClient()
     expect(await client.acquire()).toMatchObject({ state: 'active', leaseId: 'opaque-id' })
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', crossAssetMethods.acquire, {})
+    expect(invoke).toHaveBeenCalledWith('crypto', crossAssetMethods.acquire, {})
     invoke.mockClear()
     expect(await client.query({ range: '24h', url: 'forbidden' } as never)).toEqual({ state: 'unavailable', cause: 'query' })
     expect(invoke).not.toHaveBeenCalled()
@@ -57,7 +57,7 @@ describe('cross-asset renderer product client', () => {
     expect(await client.testInterface()).toEqual({ state: 'busy' })
     expect(await client.cancelInterfaceTest()).toEqual({ state: 'cancelled' })
     expect(invoke.mock.calls).toEqual([
-      ['market-intelligence', crossAssetMethods.testInterface, {}], ['market-intelligence', crossAssetMethods.cancelInterfaceTest, {}]
+      ['crypto', crossAssetMethods.testInterface, {}], ['crypto', crossAssetMethods.cancelInterfaceTest, {}]
     ])
     expect(client).not.toHaveProperty('setEnabled')
   })

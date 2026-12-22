@@ -17,7 +17,7 @@ describe('macroEconomicCalendarClient', () => {
 
     await expect(macroEconomicCalendarClient.syncBlsEmploymentSchedule({ year: '2026' })).resolves.toEqual({ state: 'completed', schedule: 'updated', values: { cpi: 'updated', employment: 'current' } })
     await expect(macroEconomicCalendarClient.syncBlsEmploymentSchedule({ year: '2026' })).resolves.toEqual({ state: 'unavailable' })
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', MACRO_ECONOMIC_CALENDAR_IPC_METHODS.syncBlsEmploymentSchedule, { year: '2026' })
+    expect(invoke).toHaveBeenCalledWith('crypto', MACRO_ECONOMIC_CALENDAR_IPC_METHODS.syncBlsEmploymentSchedule, { year: '2026' })
   })
 
   it('rejects accessor-backed aggregate fields', async () => {
@@ -38,8 +38,8 @@ describe('macroEconomicCalendarClient', () => {
     await expect(macroEconomicCalendarClient.getEventDetail({ eventKey: 'US.CPI.RELEASE.uid-1', asOf })).resolves.toEqual({
       state: 'available', asOf, event: event()
     })
-    expect(invoke).toHaveBeenNthCalledWith(1, 'market-intelligence', MACRO_ECONOMIC_CALENDAR_IPC_METHODS.queryMonth, { month: '2026-08', asOf })
-    expect(invoke).toHaveBeenNthCalledWith(2, 'market-intelligence', MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getEventDetail, { eventKey: 'US.CPI.RELEASE.uid-1', asOf })
+    expect(invoke).toHaveBeenNthCalledWith(1, 'crypto', MACRO_ECONOMIC_CALENDAR_IPC_METHODS.queryMonth, { month: '2026-08', asOf })
+    expect(invoke).toHaveBeenNthCalledWith(2, 'crypto', MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getEventDetail, { eventKey: 'US.CPI.RELEASE.uid-1', asOf })
   })
 
   it('accepts the automatic Python BLS schedule caveat', async () => {
@@ -173,8 +173,8 @@ describe('macroEconomicCalendarClient', () => {
 
     await expect(macroEconomicCalendarClient.previewManualBlsIcs({ body, truncated: false })).resolves.toEqual(preview)
     await expect(macroEconomicCalendarClient.importManualBlsIcs({ body, truncated: false })).resolves.toEqual(imported)
-    expect(invoke).toHaveBeenNthCalledWith(1, 'market-intelligence', MACRO_ECONOMIC_CALENDAR_IPC_METHODS.previewManualBlsIcs, { body, truncated: false })
-    expect(invoke).toHaveBeenNthCalledWith(2, 'market-intelligence', MACRO_ECONOMIC_CALENDAR_IPC_METHODS.importManualBlsIcs, { body, truncated: false })
+    expect(invoke).toHaveBeenNthCalledWith(1, 'crypto', MACRO_ECONOMIC_CALENDAR_IPC_METHODS.previewManualBlsIcs, { body, truncated: false })
+    expect(invoke).toHaveBeenNthCalledWith(2, 'crypto', MACRO_ECONOMIC_CALENDAR_IPC_METHODS.importManualBlsIcs, { body, truncated: false })
   })
 
   it('calls the sealed confirmed BLS employment refresh route and reconstructs only its coarse result', async () => {
@@ -190,7 +190,7 @@ describe('macroEconomicCalendarClient', () => {
     await expect(macroEconomicCalendarClient.refreshBlsEmploymentRelease({ eventKey: 'US.NONFARM_PAYROLLS.RELEASE.group', confirmed: false } as never)).resolves.toEqual({ state: 'unavailable' })
     await expect(macroEconomicCalendarClient.refreshBlsEmploymentRelease({ eventKey: 'US.NONFARM_PAYROLLS.RELEASE.group', confirmed: true, extra: 'hostile' } as never)).resolves.toEqual({ state: 'unavailable' })
     expect(invoke).toHaveBeenCalledTimes(3)
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', 'intelligence.macro.economicCalendar.refreshBlsEmploymentRelease', {
+    expect(invoke).toHaveBeenCalledWith('crypto', 'intelligence.macro.economicCalendar.refreshBlsEmploymentRelease', {
       eventKey: 'US.NONFARM_PAYROLLS.RELEASE.group', confirmed: true
     })
   })
@@ -207,7 +207,7 @@ describe('macroEconomicCalendarClient', () => {
     await expect(macroEconomicCalendarClient.refreshFedFomcDecision({ eventKey: 'US.FOMC.2026-07-29', confirmed: true })).resolves.toEqual({ state: 'unavailable' })
     await expect(macroEconomicCalendarClient.refreshFedFomcDecision({ eventKey: 'US.FOMC.2026-07-29', confirmed: false } as never)).resolves.toEqual({ state: 'unavailable' })
     expect(invoke).toHaveBeenCalledTimes(3)
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', MACRO_ECONOMIC_CALENDAR_IPC_METHODS.refreshFedFomcDecision, {
+    expect(invoke).toHaveBeenCalledWith('crypto', MACRO_ECONOMIC_CALENDAR_IPC_METHODS.refreshFedFomcDecision, {
       eventKey: 'US.FOMC.2026-07-29', confirmed: true
     })
   })

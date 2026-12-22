@@ -9,7 +9,7 @@
       "count": 17,
       "why": "契约里的 provider id 常量与来源标签定义处；2026-11-20 从 27 收到 20——0xRouter 三路 feed id 与 collectionFeeds 对齐那几处已收拢进注册表/常量，这里只留契约自己必须写的那一份；2026-11-24 采集清单与描述清单收成一份，删掉重复的 `descriptors` 三个 id，27→20→17"
     },
-    "desktop/settings/intelligence-sources/dashboardSourceModules.ts": {
+    "capabilities/data-sources/ui/dashboard/dashboardSourceModules.ts": {
       "count": 6,
       "why": "业务设置里每张卡的源 id 清单：格与源一一对应，也是数据不是分支。3→6 是同一个原因（0xRouter 三路日历源重新可配置）；它们与 Narwhal 那三行并列，cellKey 用的是自己的前缀，避免覆盖读者已存的格级开关。"
     },

@@ -30,7 +30,7 @@ describe('divergence renderer client', () => {
   it('calls the one IPC method and returns the answered DTO', async () => {
     const products = bridge(available)
     await expect(marketDivergenceClient.query({ asOf })).resolves.toEqual(available)
-    expect(products.invoke).toHaveBeenCalledWith('market-intelligence', MARKET_WATCH_PUBLIC_QUERY_METHODS.queryMarketDivergence, { asOf })
+    expect(products.invoke).toHaveBeenCalledWith('crypto', MARKET_WATCH_PUBLIC_QUERY_METHODS.queryMarketDivergence, { asOf })
   })
 
   it('passes an empty answer through with its withheld list', async () => {

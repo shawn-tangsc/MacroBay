@@ -11,7 +11,7 @@ describe('funding history client', () => {
     const invoke = vi.fn(async () => ({ state: 'available', asOf, btc: [{ observedAt: asOf, ratePercent: 0.01 }], eth: [{ observedAt: asOf, ratePercent: -0.02 }] }))
     vi.stubGlobal('window', { platform: { products: { invoke } } })
     await expect(intelligenceFundingRateHistoryClient.query({ asOf })).resolves.toMatchObject({ state: 'available' })
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', DERIVATIVES_PUBLIC_QUERY_METHODS.queryFundingRateHistory, { asOf })
+    expect(invoke).toHaveBeenCalledWith('crypto', DERIVATIVES_PUBLIC_QUERY_METHODS.queryFundingRateHistory, { asOf })
   })
 
   it('accepts the day-close shape only when both assets carry a truthful series', async () => {

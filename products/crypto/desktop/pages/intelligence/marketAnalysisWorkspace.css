@@ -344,13 +344,12 @@
 .mi-analysis-timeline__mask-body { display: grid; justify-items: center; gap: 10px; max-width: 340px; text-align: center; text-wrap: pretty; }
 .mi-analysis-timeline__mask-body p { margin: 0; color: var(--muted-strong, var(--muted, #9aa8a0)); font-size: 12px; line-height: 1.5; }
 .mi-analysis-timeline__mask-body > div { display: flex; gap: 8px; }
-.mi-analysis-timeline__mask-body p[role="alert"] { color: var(--danger, #f16d73); }
 
 .mi-analysis-timeline__settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--border, #1e2621); }
 .mi-analysis-timeline__settings-row > div { display: grid; gap: 3px; min-width: 0; }
 .mi-analysis-timeline__settings-row strong { font-size: 12px; font-weight: 600; }
 .mi-analysis-timeline__settings-row small { color: var(--muted, #8a9992); font-size: 11px; }
-.mi-analysis-timeline__settings-error { margin: 10px 0 0; color: var(--danger, #f16d73); font-size: 12px; }
+.mi-analysis-timeline__settings-error { margin: 10px 0 0; font-size: 12px; }
 
 /* Message context cards: the product owns the visual language for its context kinds. */
 .mi-agent-context-card { display: inline-flex; align-items: flex-start; gap: 6px; width: fit-content; max-width: min(100%, 340px); margin: 0 0 7px; padding: 5px 8px; border: 1px solid color-mix(in srgb, var(--border) 80%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--surface) 55%, transparent); }

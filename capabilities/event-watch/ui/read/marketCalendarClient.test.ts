@@ -9,7 +9,7 @@ it('checks market scopes and exact public outputs on the renderer side', async (
     ({ eventType, status: 'unavailable', sourceObservedAt: null })) })
   vi.stubGlobal('platform', { products: { invoke } })
   expect((await marketCalendarClient.queryMonth(query)).state).toBe('available')
-  expect(invoke).toHaveBeenCalledWith('market-intelligence', policy.methods.query, query)
+  expect(invoke).toHaveBeenCalledWith('crypto', policy.methods.query, query)
   invoke.mockResolvedValue({ state: 'available', ...query, events: [], sources: [], body: 'private' })
   expect((await marketCalendarClient.queryMonth(query)).state).toBe('unavailable')
   invoke.mockResolvedValue({ state: 'unavailable', sources: [], failureCode: 'disabled', apiKey: 'private' })

@@ -27,7 +27,7 @@ describe('intelligenceCapitalConditionsClient', () => {
     vi.stubGlobal('window', { platform: { products: { invoke } } })
 
     await expect(intelligenceCapitalConditionsClient.querySnapshot({ asOf })).resolves.toEqual(result)
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', FUNDS_LEDGER_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot, { asOf })
+    expect(invoke).toHaveBeenCalledWith('crypto', FUNDS_LEDGER_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot, { asOf })
   })
 
   /**

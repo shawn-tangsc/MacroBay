@@ -18,7 +18,7 @@ describe('post run source renderer client', () => {
     const products = invoke({ state: 'available', source })
     const client = createPostRunSourceClient()
     await expect(client.postRunSource('run-1')).resolves.toEqual(source)
-    expect(products.invoke).toHaveBeenCalledWith('market-intelligence', POST_RUN_SOURCE_IPC_METHODS.postRunSource, { requestKey: 'run-1' })
+    expect(products.invoke).toHaveBeenCalledWith('crypto', POST_RUN_SOURCE_IPC_METHODS.postRunSource, { requestKey: 'run-1' })
   })
 
   it('source: null 只是帖子库里没有这一单（不抛）', async () => {

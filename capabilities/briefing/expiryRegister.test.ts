@@ -50,9 +50,7 @@ describe('briefing 临时件与到期登记', () => {
   })
 
   it('产品侧只保留展示/挂载文件，README 登记了剩余项与到期条件', () => {
-    for (const display of [
-      'products/crypto/desktop/shared/ipc/marketAnalysisBriefingSanitizer.ts'
-    ]) expect(existsSync(join(ROOT, display)), display).toBe(true)
+    // 原产品 IPC sanitizer 已迁走/删除（收薄），不再留产品侧展示条目。
     expect(existsSync(join(ROOT, 'products/crypto/desktop/pages/briefing-poster'))).toBe(false)
     const readme = readFileSync(join(ROOT, 'capabilities/briefing/README.md'), 'utf8')
     for (const token of ['仍留产品侧与到期条件', 'briefing.briefing-poster', 'windowEntries', 'briefingUiText', 'expiryRegister.test.ts']) {

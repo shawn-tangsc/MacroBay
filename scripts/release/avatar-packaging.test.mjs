@@ -21,7 +21,9 @@ const REPO = process.cwd()
 const GENERIC_AVATARS = 'assets/avatars'
 const PRODUCT_ASSETS = 'products/crypto/desktop/pages/intelligence/assets'
 const PRODUCT_HOME = `${PRODUCT_ASSETS}/home`
-const PRODUCT_WIRING = 'products/crypto/desktop/pages/intelligence/agentHallAvatars.ts'
+/** 平台默认头像表的派生处（根 assets/avatars），不再由产品逐包接线。 */
+const PRODUCT_WIRING = 'platform/agent-hall/desktop/agentAvatarDefaults.ts'
+const LEGACY_PRODUCT_WIRING = 'products/crypto/desktop/pages/intelligence/agentHallAvatars.ts'
 const YML = readFileSync(join(REPO, 'electron-builder.yml'), 'utf8')
 const ZODIACS = ['rat', 'ox', 'tiger', 'rabbit', 'dragon', 'snake', 'horse', 'goat', 'monkey', 'rooster', 'dog', 'pig']
 
@@ -132,9 +134,12 @@ describe('角色头像素材进包', () => {
     }
   })
 
-  it('十二生肖头像各自在有 ui/agentAvatar.ts 的能力包内，产品接线逐包引用且不再保留 assets/home', () => {
+  it('十二生肖头像各自在有 ui/agentAvatar.ts 的能力包内，能力 ui 入口逐包导出且不再保留 assets/home', () => {
     const modules = capabilityAvatarModules()
     const wiring = readFileSync(join(REPO, PRODUCT_WIRING), 'utf8')
+    expect(wiring, `${PRODUCT_WIRING} 应由根 assets/avatars 派生默认表`).toContain('assets/avatars')
+    expect(wiring, `${PRODUCT_WIRING} 不应 import 能力包（平台不认识产品/能力实现）`).not.toContain('@capabilities/')
+    expect(existsSync(join(REPO, LEGACY_PRODUCT_WIRING)), `${LEGACY_PRODUCT_WIRING} 已迁平台，不应回来`).toBe(false)
     const seen = new Set()
     for (const entry of modules) {
       expect(entry.asset, `${entry.modulePath} 没有静态 import ./assets/<file>`).toBeTruthy()
@@ -143,8 +148,8 @@ describe('角色头像素材进包', () => {
       const onDisk = join(REPO, 'capabilities', entry.capability, 'ui', 'assets', entry.asset)
       expect(existsSync(onDisk), `${entry.modulePath} 引用的 ${onDisk} 不存在`).toBe(true)
       expect(statSync(onDisk).size, `${onDisk} 是空文件`).toBeGreaterThan(1024)
-      expect(wiring, `${PRODUCT_WIRING} 没有从 @capabilities/${entry.capability}/ui 引用头像`).toContain(`@capabilities/${entry.capability}/ui`)
-      expect(wiring, `${PRODUCT_WIRING} 是否引用能力导出的 zodiac-${entry.zodiac}`).toBeTruthy()
+      const uiIndex = readFileSync(join(REPO, 'capabilities', entry.capability, 'ui', 'index.ts'), 'utf8')
+      expect(uiIndex, `capabilities/${entry.capability}/ui/index.ts 没有导出 ./agentAvatar`).toContain("'./agentAvatar'")
       seen.add(entry.zodiac)
     }
     expect([...seen].sort()).toEqual([...ZODIACS].sort())

@@ -28,7 +28,7 @@ describe('the push client', () => {
     await redeliverBriefingPush(edition)
     // One call: 主进程内部先写记录、暂存海报、再投递，渲染层不该自己拼那几步。
     // 没有海报就不带 `poster` 这个键（只发文字的既有路径一字不变）。
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', 'intelligence.dailyBriefing.publishToPhone', {
+    expect(invoke).toHaveBeenCalledWith('crypto', 'intelligence.dailyBriefing.publishToPhone', {
       date: '2026-11-04', periodId: 'default', locale: 'en-US'
     })
   })
@@ -37,7 +37,7 @@ describe('the push client', () => {
     const invoke = stubBridge({ kind: 'accepted', recordId: 'r1', delivery: { state: 'sent-accepted' } })
     const poster = { bytes: new Uint8Array([1, 2, 3]), mime: 'image/png' }
     await redeliverBriefingPush(edition, poster)
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', 'intelligence.dailyBriefing.publishToPhone', {
+    expect(invoke).toHaveBeenCalledWith('crypto', 'intelligence.dailyBriefing.publishToPhone', {
       date: '2026-11-04', periodId: 'default', locale: 'en-US', poster
     })
   })

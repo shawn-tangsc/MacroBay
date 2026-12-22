@@ -11,8 +11,8 @@ describe('dashboardSourceConnectionClient', () => {
     await expect(dashboardSourceConnectionClient.testConnection('alternative-fear-greed')).resolves.toEqual({ state: 'succeeded' })
     const result = await dashboardSourceConnectionClient.testConnection('alternative-fear-greed')
     expect(Object.isFrozen(result)).toBe(true)
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', 'intelligence.dashboardSourceConnection.test', { sourceId: 'alternative-fear-greed' })
-    expect(invoke).not.toHaveBeenCalledWith('market-intelligence', 'intelligenceSources.testConnection', expect.anything())
+    expect(invoke).toHaveBeenCalledWith('crypto', 'intelligence.dashboardSourceConnection.test', { sourceId: 'alternative-fear-greed' })
+    expect(invoke).not.toHaveBeenCalledWith('crypto', 'intelligenceSources.testConnection', expect.anything())
   })
 
   it('allows the fixed DeFiLlama stablecoin probe through the same safe IPC boundary', async () => {
@@ -20,7 +20,7 @@ describe('dashboardSourceConnectionClient', () => {
     window.platform = { products: { invoke } } as never
 
     await expect(dashboardSourceConnectionClient.testConnection('defillama-stablecoins')).resolves.toEqual({ state: 'succeeded' })
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', 'intelligence.dashboardSourceConnection.test', { sourceId: 'defillama-stablecoins' })
+    expect(invoke).toHaveBeenCalledWith('crypto', 'intelligence.dashboardSourceConnection.test', { sourceId: 'defillama-stablecoins' })
   })
 
   // 表格里显式声明元组类型：否则 it.each 把首列推成 string，传进 testConnection 就与

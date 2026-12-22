@@ -26,7 +26,7 @@ describe('open interest renderer client', () => {
   it('calls the one IPC method with the asked window and returns the answered DTO', async () => {
     const products = invoke(available)
     await expect(intelligenceOpenInterestClient.query({ asOf, window: '7d' })).resolves.toEqual(available)
-    expect(products.invoke).toHaveBeenCalledWith('market-intelligence', DERIVATIVES_PUBLIC_QUERY_METHODS.queryOpenInterestHistory, { asOf, window: '7d' })
+    expect(products.invoke).toHaveBeenCalledWith('crypto', DERIVATIVES_PUBLIC_QUERY_METHODS.queryOpenInterestHistory, { asOf, window: '7d' })
   })
 
   it('refuses an instant or window that is not canonical before spending an IPC call', async () => {

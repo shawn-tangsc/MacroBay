@@ -74,8 +74,8 @@ describe('macroCalendarProviderClient', () => {
     }
 
     await expect(client.testProviderConnection('macro-calendar-fed')).resolves.toEqual({ state: 'succeeded' })
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', 'intelligence.macro.economicCalendar.testProviderConnection', { providerId: 'macro-calendar-fed' })
-    expect(invoke).not.toHaveBeenCalledWith('market-intelligence', 'intelligence.macro.economicCalendar.testProviderCredential', expect.anything())
+    expect(invoke).toHaveBeenCalledWith('crypto', 'intelligence.macro.economicCalendar.testProviderConnection', { providerId: 'macro-calendar-fed' })
+    expect(invoke).not.toHaveBeenCalledWith('crypto', 'intelligence.macro.economicCalendar.testProviderCredential', expect.anything())
   })
 
   it.each([
@@ -112,7 +112,7 @@ describe('macroCalendarProviderClient', () => {
       state: 'available', providerId: 'macro-calendar-fed',
       schedule: { mode: 'interval', intervalSeconds: 21600, anchor: 'last-complete', startupCatchUp: true, runNowAvailable: true }
     })
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', 'intelligence.macro.economicCalendar.getProviderSchedule', { providerId: 'macro-calendar-fed' })
+    expect(invoke).toHaveBeenCalledWith('crypto', 'intelligence.macro.economicCalendar.getProviderSchedule', { providerId: 'macro-calendar-fed' })
   })
 
   it('rejects a hostile schedule response without recreating a renderer default', async () => {

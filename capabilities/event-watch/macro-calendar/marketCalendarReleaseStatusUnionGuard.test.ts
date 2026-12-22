@@ -12,8 +12,8 @@ import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
  *
  * 判据：源码里出现「三个以上状态字面量连成数组/联合」的地方，只允许契约那一处。
  */
-const PRODUCT = resolve(process.cwd(), 'products/crypto')
-const CONTRACT = 'contracts/macro/marketCalendarQueryContracts.ts'
+const PRODUCT = resolve(process.cwd(), 'capabilities/event-watch')
+const CONTRACT = 'contracts/marketCalendarQueryContracts.ts'
 
 function productionFiles(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
@@ -35,7 +35,7 @@ describe('发布状态六态闭集只有一个出处', () => {
     const offenders: string[] = []
     // 只管写/读链路（`service/` 与 `contracts/`）：渲染层那份映射归界面线，等它一并引用契约策略后
     // 再把扫描根加回来——守卫先守最危险的地方，不因为别人的在途文件一直红着。
-    const roots = [join(PRODUCT, 'service'), join(PRODUCT, 'contracts')]
+    const roots = [PRODUCT]
     for (const file of roots.flatMap((root) => productionFiles(root))) {
       const rel = relative(PRODUCT, file)
       if (rel === CONTRACT) continue

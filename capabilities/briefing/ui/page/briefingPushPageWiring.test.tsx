@@ -105,7 +105,7 @@ describe('the publish control on the page', () => {
 
     await push()
     expect(invoke).toHaveBeenCalledTimes(1)
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', 'intelligence.dailyBriefing.publishToPhone', {
+    expect(invoke).toHaveBeenCalledWith('crypto', 'intelligence.dailyBriefing.publishToPhone', {
       date: '2026-11-05', periodId: 'default', locale: 'zh-CN'
     })
   })
@@ -400,7 +400,7 @@ describe('the publish control on the page', () => {
     await act(async () => { await Promise.resolve() })
     expect(button().disabled).toBe(false)
     await push()
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', 'intelligence.dailyBriefing.publishToPhone', {
+    expect(invoke).toHaveBeenCalledWith('crypto', 'intelligence.dailyBriefing.publishToPhone', {
       date: '2026-11-05', periodId: 'default', locale: 'en-US'
     })
   })
