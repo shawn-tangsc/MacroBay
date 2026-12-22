@@ -13,4 +13,6 @@ export type WorkspaceTabPageDescriptor = {
   icon: LucideIcon
   supportsDetached: boolean
   allowMultipleInstances: boolean
+  /** 隐藏页：不出侧栏与「打开页面」菜单；仍可由 openTab / 恢复打开。 */
+  hidden?: true
 }

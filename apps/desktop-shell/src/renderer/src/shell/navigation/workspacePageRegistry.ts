@@ -26,6 +26,8 @@ export interface ShellWorkspacePage {
   kind: 'built-in' | 'product'
   supportsDetached: boolean
   allowMultipleInstances: boolean
+  /** 隐藏页标记：不出侧栏，但仍在注册表与页签里。 */
+  hidden?: true
   load: ShellWorkspacePageLoader
 }
 
@@ -74,6 +76,7 @@ export function createShellWorkspacePageRegistry(options: ShellWorkspacePageRegi
       kind: 'product',
       supportsDetached: capability.supportsDetached,
       allowMultipleInstances: capability.allowMultipleInstances,
+      ...(entry.hidden === true ? { hidden: true as const } : {}),
       load: entry.load
     })
   }

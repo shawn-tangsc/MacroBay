@@ -52,6 +52,7 @@ import {
   groupShellSettingsPanels,
   mergeShellNavItems,
   splitShellSidebarNavItems,
+  visibleProductMenuEntries,
 } from './navigation/mergeShellNavigation'
 import {ProductContributionHost} from './workspace/ProductContributionHost'
 import {createBuiltInPageAdapters} from './workspace/builtInPageAdapters'
@@ -198,7 +199,10 @@ function AppShellContent(props: { onLanguageChange?: (language: AppLanguage) => 
   // 默认首页的输入不依赖语言（只用菜单键、order、home 声明），所以放在 state 外面算一次即可：
   // 它必须在这一行就有值，否则首帧会先画 `'bypass'` 再跳走——那就是「打开时闪一下别页」。
   const landingNavKey = useMemo(
-    () => resolveHomeMenuKey(builtInWorkspacePages, productMenuEntries.map(toProductHomeMenuCandidate))
+    () => resolveHomeMenuKey(
+      builtInWorkspacePages,
+      visibleProductMenuEntries(productMenuEntries).map(toProductHomeMenuCandidate)
+    )
       ?? LANDING_NAV_KEY_FALLBACK,
     []
   )
@@ -287,7 +291,8 @@ function AppShellContent(props: { onLanguageChange?: (language: AppLanguage) => 
       }
     }).list().map((page: ShellWorkspacePage) => ({
       pageId: page.pageId, menuKey: page.menuKey, label: page.label, icon: page.icon,
-      supportsDetached: page.supportsDetached, allowMultipleInstances: page.allowMultipleInstances
+      supportsDetached: page.supportsDetached, allowMultipleInstances: page.allowMultipleInstances,
+      ...(page.hidden === true ? { hidden: true as const } : {})
     })),
     [settings.language]
   )

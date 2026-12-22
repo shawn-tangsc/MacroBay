@@ -149,6 +149,7 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
       id: entry.agentId,
       kind: 'member',
       ordinal: String(index + 1).padStart(2, '0'),
+      capabilityId: entry.capabilityId,
       name,
       roleTitle,
       status: liveStatusOf(entry.agentId),

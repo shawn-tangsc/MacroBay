@@ -238,6 +238,25 @@
   width: 128px;
   z-index: 11;
 }
+/* 可点的能力节点是真实 button：去掉浏览器按钮外观，保留节点原貌，焦点态用主题色外圈。 */
+.mbh-node--clickable {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 12px;
+}
+.mbh-node--clickable:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 4px;
+}
+.mbh-node--clickable:hover .mbh-orb {
+  transform: scale(1.04);
+}
 .mbh-node .mbh-orb {
   position: relative;
   margin: 0 auto 5px;

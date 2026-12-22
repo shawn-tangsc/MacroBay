@@ -51,8 +51,12 @@ export function HomeLiveMount(props: Readonly<{
   timeZone?: string
   /** 测试/嵌入注入；缺省经 agent-hall client 走平台 agentHall 通道。 */
   ports?: AgentHallLivePorts
+  /** 能力隐藏页是否可打开；壳主窗按生成注册表传入，分离首页页窗本轮不接。 */
+  canOpenCapability?: (capabilityId: string) => boolean
+  /** 打开能力隐藏页；壳主窗传入 activateNavKey(routePath)。 */
+  onOpenCapability?: (capabilityId: string) => void
 }>): ReactElement {
-  const { language, timeZone } = props
+  const { language, timeZone, canOpenCapability, onOpenCapability } = props
   const ports = useMemo(() => props.ports ?? createAgentHallLivePorts(), [props.ports])
   const active = usePageActive()
   const [state, setState] = useState<LiveState>({ status: 'loading' })
@@ -343,6 +347,8 @@ export function HomeLiveMount(props: Readonly<{
         onOpenTask={openTask}
         selectedTaskId={detail?.workKey ?? openKey}
         headerActions={<HomeHeaderActionsMount />}
+        {...(canOpenCapability === undefined ? {} : { canOpenCapability })}
+        {...(onOpenCapability === undefined ? {} : { onOpenCapability })}
       />
       <ShellLanguageProvider language={language}>
         <TaskDetailDrawer

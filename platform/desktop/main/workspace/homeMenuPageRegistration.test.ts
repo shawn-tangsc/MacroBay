@@ -19,7 +19,7 @@ import { describe, expect, it } from 'vitest'
 import type { ProductManifest } from '@platform/product-manifest'
 import { createComposedPageRegistry } from './workspacePageRegistryComposition'
 
-function manifestWith(input: { home?: true; localId?: string } = {}): ProductManifest {
+function manifestWith(input: { home?: true; hidden?: true; capabilityId?: string; localId?: string } = {}): ProductManifest {
   const id = input.localId ?? 'overview'
   return {
     id: 'sample-addon',
@@ -29,7 +29,9 @@ function manifestWith(input: { home?: true; localId?: string } = {}): ProductMan
       menuPages: [{
         id, title: { 'zh-CN': '总览', 'en-US': 'Overview' }, icon: 'home', order: 10,
         module: `./desktop/pages/${id}`,
-        ...(input.home === true ? { home: true as const } : {})
+        ...(input.home === true ? { home: true as const } : {}),
+        ...(input.hidden === true ? { hidden: true as const } : {}),
+        ...(input.capabilityId === undefined ? {} : { capabilityId: input.capabilityId })
       }],
       settingsSections: []
     },
@@ -52,5 +54,15 @@ describe('默认首页那一页必须真的进 Main 的注册表（否则点它 
 
     expect(registry.byMenuKey('/sample-addon/overview')?.pageId).toBe('sample-addon.overview')
     expect(registry.get('sample-addon.overview')?.home).toBeUndefined()
+  })
+
+  it('隐藏页仍进 Main 注册表：按菜单键能解析，openTab 与 Tab 恢复可打开', () => {
+    const registry = createComposedPageRegistry(
+      [manifestWith({ hidden: true, capabilityId: 'sample-cap', localId: 'cockpit' })],
+      ['sample-addon.cockpit']
+    )
+
+    expect(registry.byMenuKey('/sample-addon/cockpit')?.pageId).toBe('sample-addon.cockpit')
+    expect(registry.get('sample-addon.cockpit')?.menuKey).toBe('/sample-addon/cockpit')
   })
 })

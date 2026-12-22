@@ -207,6 +207,7 @@ function validateMenuPageContribution(
   productId: string,
   productDir: string,
   contribution: ProductMenuPageContribution,
+  capabilities: readonly string[] | undefined,
   globalIds: Set<string>,
   routePaths: Set<string>
 ): void {
@@ -218,6 +219,7 @@ function validateMenuPageContribution(
 
   resolveContributionModulePath(productDir, contribution.module)
   validateMenuPageWorkspaceCapability(contribution)
+  validateMenuPageHidden(contribution, capabilities)
 
   const globalId = toGlobalContributionId(productId, contribution.id)
   if (globalIds.has(globalId)) {
@@ -230,6 +232,39 @@ function validateMenuPageContribution(
     throw new ProductRegistryValidationError(`Route path conflicts with reserved or existing route: ${routePath}`)
   }
   routePaths.add(routePath)
+}
+
+/**
+ * 隐藏页声明：`hidden` 只能是布尔（且只接受 `true`，与 `home` 同一条「未声明 ≠ false」）。
+ * `capabilityId` 只能挂在隐藏页上、必须非空、且必须属于本产品启用的能力；跨产品唯一在生成期汇总时判。
+ */
+function validateMenuPageHidden(
+  contribution: ProductMenuPageContribution,
+  capabilities: readonly string[] | undefined
+): void {
+  const raw = contribution as { hidden?: unknown; capabilityId?: unknown }
+  if (raw.hidden !== undefined && typeof raw.hidden !== 'boolean') {
+    throw new ProductRegistryValidationError(`Menu page "${contribution.id}" hidden must be a boolean`)
+  }
+  if (raw.hidden === false) {
+    throw new ProductRegistryValidationError(`Menu page "${contribution.id}" hidden must be true when declared`)
+  }
+  if (raw.capabilityId === undefined) return
+  if (raw.hidden !== true) {
+    throw new ProductRegistryValidationError(
+      `Menu page "${contribution.id}" capabilityId is only allowed when hidden is true`
+    )
+  }
+  if (typeof raw.capabilityId !== 'string' || raw.capabilityId.trim() === '') {
+    throw new ProductRegistryValidationError(
+      `Menu page "${contribution.id}" capabilityId must be a non-empty string`
+    )
+  }
+  if (!(capabilities ?? []).includes(raw.capabilityId)) {
+    throw new ProductRegistryValidationError(
+      `Menu page "${contribution.id}" capabilityId "${raw.capabilityId}" is not declared in product capabilities`
+    )
+  }
 }
 
 function validateSettingsSectionContribution(
@@ -317,7 +352,14 @@ export function validateDiscoveredProductManifest(
   }
 
   for (const contribution of shellContributions.menuPages) {
-    validateMenuPageContribution(productId, productDir, contribution, globalMenuIds, routePaths)
+    validateMenuPageContribution(
+      productId,
+      productDir,
+      contribution,
+      manifest.capabilities,
+      globalMenuIds,
+      routePaths
+    )
   }
 
   for (const contribution of shellContributions.settingsSections) {

@@ -68,7 +68,7 @@ export function renderShellRegistryFile(_products: readonly DiscoveredProduct[],
     order: ${entry.order},
     routePath: ${JSON.stringify(entry.routePath)},
     workspace: ${JSON.stringify(entry.workspace)},
-${entry.home === true ? '    home: true,\n' : ''}    load: () => import(${JSON.stringify(importPath)})
+${entry.home === true ? '    home: true,\n' : ''}${entry.hidden === true ? '    hidden: true,\n' : ''}${entry.capabilityId === undefined ? '' : `    capabilityId: ${JSON.stringify(entry.capabilityId)},\n`}    load: () => import(${JSON.stringify(importPath)})
   }`
     })
     .join(',\n')

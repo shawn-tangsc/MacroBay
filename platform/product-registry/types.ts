@@ -37,6 +37,13 @@ export interface GeneratedProductMenuEntry {
    * 是两个不同的问题，落成布尔会让读取处分不清。
    */
   home?: true
+  /**
+   * 隐藏页声明（见 `ProductMenuPageContribution.hidden`）：不出侧栏菜单，仍在工作区注册表与 Tab 中。
+   * 只有 `true`；未声明时字段不存在（不是 `false`）。
+   */
+  hidden?: true
+  /** 隐藏页归属的能力 id（仅 `hidden: true` 时生成）：首页据此把角色节点接到该页。 */
+  capabilityId?: string
   load: () => Promise<unknown>
 }
 

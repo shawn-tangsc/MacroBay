@@ -299,11 +299,14 @@ function isCompositionKey(event: React.KeyboardEvent<HTMLElement>): boolean {
     }
   }, [activate, closeOne, focusTab, openTabContextMenu, openTabs, reorder])
 
-  const openPageMenuItems: WorkspaceTabMenuItem[] = props.pages.map((page) => ({
-    id: `page:${page.pageId}`,
-    label: page.label,
-    icon: page.icon
-  }))
+  // 「打开页面」菜单只列可见页；隐藏页仍在注册表与页签里，可由入口按 pageId 打开或恢复。
+  const openPageMenuItems: WorkspaceTabMenuItem[] = props.pages
+    .filter((page) => page.hidden !== true)
+    .map((page) => ({
+      id: `page:${page.pageId}`,
+      label: page.label,
+      icon: page.icon
+    }))
 
   const anchorKey = activeKey ?? openTabs[0]?.workspaceInstanceKey ?? null
 

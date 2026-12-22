@@ -161,6 +161,7 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
   assertUniqueServiceRouteMethods(products)
   assertCrossProductEventTopics(products)
   assertUniqueNotificationNamespaces(products)
+  assertUniqueHiddenCapabilityPages(products)
 
   const menuEntries = products.flatMap((product) => {
     const shellContributions = normalizeShellContributions(product.manifest)
@@ -178,6 +179,9 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
       // 默认首页：**只有声明过才带上**，未声明时不生成这个键（不是 `home: false`）——
       // 「没有页声明首页」与「另一页声明了首页」是两个不同的问题，见 `GeneratedProductMenuEntry.home`。
       ...(contribution.home === true ? { home: true as const } : {}),
+      // 隐藏页：同样只在声明过时带上；Capability 归属只在有值时生成。
+      ...(contribution.hidden === true ? { hidden: true as const } : {}),
+      ...(contribution.capabilityId === undefined ? {} : { capabilityId: contribution.capabilityId }),
       modulePath: contribution.module
     }))
   })
@@ -272,6 +276,28 @@ function assertUniqueNotificationNamespaces(products: readonly DiscoveredProduct
       )
     }
     owner.set(namespace, product.productId)
+  }
+}
+
+/**
+ * 一个能力只对应一个隐藏页（跨产品唯一）。两个隐藏页声明同一个能力 id 时，
+ * 首页拿到 `capabilityId` 只能按数组顺序挑一个，另一个永远打不开——生成期直接报错。
+ */
+function assertUniqueHiddenCapabilityPages(products: readonly DiscoveredProduct[]): void {
+  const owner = new Map<string, string>()
+  for (const product of products) {
+    for (const contribution of normalizeShellContributions(product.manifest).menuPages) {
+      if (contribution.hidden !== true || contribution.capabilityId === undefined) continue
+      const globalId = toGlobalContributionId(product.productId, contribution.id)
+      const existing = owner.get(contribution.capabilityId)
+      if (existing !== undefined) {
+        throw new ProductRegistryValidationError(
+          `Hidden menu page capabilityId "${contribution.capabilityId}" is declared by both "${existing}" and "${globalId}"; ` +
+            'a capability maps to exactly one hidden page.'
+        )
+      }
+      owner.set(contribution.capabilityId, globalId)
+    }
   }
 }
 

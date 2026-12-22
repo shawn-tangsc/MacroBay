@@ -31,6 +31,8 @@ export interface ShellNavItem {
   allowMultipleInstances: boolean
   /** 「我是默认首页」的声明（`home?: true`）。菜单顺序用它：声明者排最前；未声明时**没有这个键**。 */
   home?: true
+  /** 隐藏页：不进侧栏，但仍在工作区注册表与页签里（可由首页能力节点按路由打开）。 */
+  hidden?: true
 }
 
 export interface ShellSidebarNavLayout {
@@ -88,7 +90,8 @@ export function mergeShellNavItems(
         menuKey: entry.routePath,
         supportsDetached: capability.supportsDetached,
         allowMultipleInstances: capability.allowMultipleInstances,
-        ...(entry.home === true ? { home: true as const } : {})
+        ...(entry.home === true ? { home: true as const } : {}),
+        ...(entry.hidden === true ? { hidden: true as const } : {})
       }
     })
 
@@ -127,7 +130,8 @@ export function orderShellNavItems(items: readonly ShellNavItem[]): ShellNavItem
 const SIDEBAR_HIDDEN_KEYS: ReadonlySet<string> = new Set(['agents'])
 
 export function splitShellSidebarNavItems(navItems: readonly ShellNavItem[]): ShellSidebarNavLayout {
-  const visible = navItems.filter((item) => !SIDEBAR_HIDDEN_KEYS.has(item.key))
+  // 隐藏页（`hidden: true`）只移出侧栏呈现；它们仍在注册表里，可按路由/页 id 打开。
+  const visible = navItems.filter((item) => item.hidden !== true && !SIDEBAR_HIDDEN_KEYS.has(item.key))
   return {
     primaryItems: visible.filter((item) => item.key !== 'settings'),
     bottomItems: visible.filter((item) => item.key === 'settings')
@@ -199,6 +203,13 @@ export function findProductMenuEntry(
   productMenuEntries: readonly GeneratedProductMenuEntry[]
 ): GeneratedProductMenuEntry | undefined {
   return productMenuEntries.find((entry) => entry.routePath === activeKey)
+}
+
+/** 可见菜单项（隐藏页不进侧栏/默认落点；仍可由路由或页签打开）。 */
+export function visibleProductMenuEntries(
+  productMenuEntries: readonly GeneratedProductMenuEntry[]
+): readonly GeneratedProductMenuEntry[] {
+  return productMenuEntries.filter((entry) => entry.hidden !== true)
 }
 
 export function findProductSettingsEntry(

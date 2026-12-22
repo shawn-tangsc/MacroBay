@@ -48,13 +48,22 @@ const productPage: WorkspacePageRegistration = {
   binding: { persistence: 'none', maxKeyBytes: 256 }
 }
 
+const hiddenProductPage: WorkspacePageRegistration = {
+  ...productPage,
+  pageId: 'sample.cockpit',
+  menuKey: '/sample/cockpit',
+  title: { 'zh-CN': '驾驶舱页', 'en-US': 'Cockpit page' },
+  module: 'sample.cockpit'
+}
+
 function fixture() {
   const registry = createWorkspacePageRegistry({
-    moduleIds: [...builtInWorkspacePageModuleIds, 'sample.alpha'],
+    moduleIds: [...builtInWorkspacePageModuleIds, 'sample.alpha', 'sample.cockpit'],
     productIds: ['sample']
   })
   builtInWorkspacePages.forEach((page) => registry.register(page))
   registry.register(productPage)
+  registry.register(hiddenProductPage)
   registry.seal()
   let sequence = 0
   const store = createWorkspaceTabStore({
@@ -73,6 +82,18 @@ function fixture() {
       order: 1,
       routePath: '/sample/alpha',
       workspace: { supportsDetached: true, allowMultipleInstances: true },
+      load: async () => ({})
+    }, {
+      id: 'sample.cockpit',
+      productId: 'sample',
+      productName: { 'zh-CN': '示例', 'en-US': 'Sample' },
+      title: hiddenProductPage.title!,
+      icon: 'home',
+      order: 2,
+      routePath: '/sample/cockpit',
+      workspace: { supportsDetached: true, allowMultipleInstances: true },
+      hidden: true,
+      capabilityId: 'sample-cap',
       load: async () => ({})
     }],
   }).list()
@@ -461,6 +482,19 @@ describe('WorkspaceTabStrip：菜单动作（关闭其他/右侧/重开/空工�
     await click(menuItems(ui.container).find((node) => node.textContent === 'Alpha page') ?? null)
     expect(ui.openTabs()).toHaveLength(1)
     expect(ui.f.store.getSnapshot().tabs.find((tab) => tab.open)?.pageId).toBe('sample.alpha')
+  })
+
+  it('hides a hidden page from the open-page menu while openTab and restore can still open it', async () => {
+    const ui = await renderStrip({
+      prepare: async (f) => { await f.store.openTab({ ...f.mutate(), pageId: 'sample.cockpit' }) }
+    })
+    expect(ui.openTabs().map((tab) => tab.dataset.pageId)).toEqual(['sample.cockpit'])
+    await click(ui.container.querySelector<HTMLElement>('.workspace-tab-close'))
+    expect(ui.openTabs()).toEqual([])
+    await ui.chooseAction(labels.tabReopen)
+    expect(ui.openTabs().map((tab) => tab.dataset.pageId)).toEqual(['sample.cockpit'])
+    await click(ui.container.querySelector<HTMLElement>('[data-tab-strip-open-page]'))
+    expect(menuItems(ui.container).map((node) => node.textContent)).not.toContain('Cockpit page')
   })
 
   it('gives every disabled tab action a visible reason instead of a silent grey entry', async () => {

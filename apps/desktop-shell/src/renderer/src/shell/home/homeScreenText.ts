@@ -28,6 +28,8 @@ export type ResolvedHomeRole = Omit<HomeRole, 'name' | 'roleTitle' | 'channels'>
   name: string
   roleTitle: string
   channels?: readonly string[]
+  /** 岗位所属能力 id（真实名册带出；固定席位没有）。首页节点据此打开该能力的隐藏页。 */
+  capabilityId?: string
 }
 
 export type ResolvedHomeTask = Omit<HomeTask, 'actorName' | 'job' | 'badge' | 'tokenLabel' | 'title' | 'note'> & {

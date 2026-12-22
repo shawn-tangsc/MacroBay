@@ -143,4 +143,28 @@ describe('shell workspace page registry（P2-01 loader 投影）', () => {
     expect(registry.get('settings')?.label).toBe('Settings')
     expect(registry.get('sample-addon.legacy')?.label).toBe('Legacy View')
   })
+
+  it('隐藏页仍留在 shell 注册表里并带 hidden 标记（openTab / 恢复可打开）', () => {
+    const hiddenEntry: GeneratedProductMenuEntry = {
+      id: 'sample-addon.cockpit',
+      productId: 'sample-addon',
+      productName: { 'zh-CN': '示例插件', 'en-US': 'Sample Addon' },
+      title: { 'zh-CN': '驾驶舱', 'en-US': 'Cockpit' },
+      icon: 'activity',
+      order: 30,
+      routePath: '/sample-addon/cockpit',
+      hidden: true,
+      capabilityId: 'sample-cap',
+      load: async () => ({ module: 'sample-addon.cockpit' })
+    }
+    const registry = createShellWorkspacePageRegistry({
+      language: 'zh-CN',
+      productMenuEntries: [...productMenuEntries, hiddenEntry],
+      builtInPageLoaders
+    })
+
+    expect(registry.getByMenuKey('/sample-addon/cockpit')?.hidden).toBe(true)
+    expect(registry.get('sample-addon.cockpit')?.label).toBe('驾驶舱')
+    expect(registry.list().some((page) => page.menuKey === '/sample-addon/cockpit')).toBe(true)
+  })
 })

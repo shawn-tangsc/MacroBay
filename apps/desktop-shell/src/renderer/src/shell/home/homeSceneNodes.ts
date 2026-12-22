@@ -9,6 +9,14 @@ import type { ResolvedHomeRole as HomeRole, ResolvedRoleStatus as HomeRoleStatus
 
 export type SceneNode = HomeNodeLike & { role: HomeRole; element: HTMLElement; tag: HTMLElement }
 
+/** 节点能否打开能力隐藏页由页面容器决定；查不到落点就返回 false，节点保持普通 div。 */
+export type SceneNodeAction = Readonly<{
+  canOpen: (role: HomeRole) => boolean
+  open: (role: HomeRole) => void
+  /** 节点的可访问名（例如「打开：{name}」）。 */
+  label: (name: string) => string
+}>
+
 export type SceneNodes = Readonly<{
   states: SceneNode[]
   byId: (id: string | undefined) => SceneNode | undefined
@@ -19,11 +27,23 @@ export type SceneNodes = Readonly<{
 export function createSceneNodes(
   layer: HTMLElement,
   roles: readonly HomeRole[],
-  statusText: Record<HomeRoleStatus, string>
+  statusText: Record<HomeRoleStatus, string>,
+  action?: SceneNodeAction
 ): SceneNodes {
   const states = roles.map<SceneNode>((role, slot) => {
-    const element = document.createElement('div')
-    element.className = 'mbh-node'
+    // 可点的能力节点必须是真实 button（可聚焦、有可访问名）；没有落点的节点保持普通 div，不假点击。
+    let element: HTMLElement
+    if (action !== undefined && action.canOpen(role)) {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'mbh-node mbh-node--clickable'
+      button.setAttribute('aria-label', action.label(role.name))
+      button.addEventListener('click', () => action.open(role))
+      element = button
+    } else {
+      element = document.createElement('div')
+      element.className = 'mbh-node'
+    }
     element.dataset.slot = String(slot)
     element.dataset.kind = role.kind
     element.dataset.status = role.status

@@ -113,6 +113,24 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
   // 通知中心那颗「去设置」：现在恒定指向平台通知设置页（`settings` / `notifications`），
   // 不再依赖产品设置抽屉声明（设置抽屉已归 capabilities/settings-hub）。
   const notificationSettingsEntry = resolveNotificationCenterSettingsEntry()
+  /**
+   * 能力隐藏页的落点表：只由生成注册表给出（`hidden: true` + `capabilityId`），壳层不写任何能力名或路由。
+   * 首页角色节点点下去按这里查路由，查不到就不让那个节点变成可点击。
+   */
+  const hiddenCapabilityRoutes = useMemo(() => {
+    const routes = new Map<string, string>()
+    for (const entry of productMenuEntries) {
+      if (entry.hidden === true && entry.capabilityId !== undefined) {
+        routes.set(entry.capabilityId, entry.routePath)
+      }
+    }
+    return routes
+  }, [productMenuEntries])
+  const canOpenCapability = (capabilityId: string): boolean => hiddenCapabilityRoutes.has(capabilityId)
+  const onOpenCapability = (capabilityId: string): void => {
+    const routePath = hiddenCapabilityRoutes.get(capabilityId)
+    if (routePath !== undefined) activateNavKey(routePath)
+  }
 
   function renderWorkspace(): React.ReactElement {
     return (
@@ -207,7 +225,11 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
       return (
         <>
           {builtInPages.render(activeNavKey, {
-            home: () => <HomeLiveMount language={settings.language} timeZone={resolveShellTimeZone(settings.timeZone)} />,
+            home: () => <HomeLiveMount
+              language={settings.language}
+              timeZone={resolveShellTimeZone(settings.timeZone)}
+              canOpenCapability={canOpenCapability}
+              onOpenCapability={onOpenCapability} />,
             settings: () => renderSettings()
           })}
         </>
@@ -235,7 +257,11 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
    */
   const pageMountsRef = useRef<BuiltInPageMounts | null>(null)
   pageMountsRef.current = {
-    home: () => <HomeLiveMount language={settings.language} timeZone={resolveShellTimeZone(settings.timeZone)} />,
+    home: () => <HomeLiveMount
+      language={settings.language}
+      timeZone={resolveShellTimeZone(settings.timeZone)}
+      canOpenCapability={canOpenCapability}
+      onOpenCapability={onOpenCapability} />,
     settings: () => renderSettings()
   }
 

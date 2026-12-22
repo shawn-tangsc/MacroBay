@@ -21,7 +21,7 @@ import { advanceParticles, paintScene, particleColorFor, type SceneGraph } from 
 import { buildSceneGraph, syncGraphBlobs, syncGraphPositions } from './homeSceneGraph'
 import { placeSceneLabels, type SceneFloat } from './homeSceneLabels'
 import { installHoverShift } from './homeSceneHover'
-import { applySceneNodePositions, createSceneNodes, setSceneNodeStatus } from './homeSceneNodes'
+import { applySceneNodePositions, createSceneNodes, setSceneNodeStatus, type SceneNodeAction } from './homeSceneNodes'
 import { createSceneTerminal, type SceneTerminalLine } from './homeSceneTerminal'
 import { sceneFlowSignatureOf, sceneGraphSignatureOf, terminalPatchOf } from './homeSceneUpdate'
 import {
@@ -68,7 +68,8 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 export function mountHomeScene(
   environment: HomeSceneEnvironment,
   screen: ResolvedHomeScreen,
-  text: HomeSceneText
+  text: HomeSceneText,
+  action?: SceneNodeAction
 ): HomeSceneHandle {
   const { root, stage, canvas, nodes: nodesLayer, floats: floatsLayer, packets: packetsLayer, terminal } = environment
   // 取不到 2D 上下文（无头环境/禁用 canvas）也要把节点、标签、终端画出来：这页的内容不是 canvas，
@@ -77,7 +78,7 @@ export function mountHomeScene(
 
   const abort = new AbortController()
   // 座位数由构建器显式截断并记诊断；引擎里的这一句只是最后一道保险（槽位表长度 = HOME_ROLE_LIMIT）。
-  const nodes = createSceneNodes(nodesLayer, screen.roles.slice(0, HOME_SLOT_COUNT), text.status)
+  const nodes = createSceneNodes(nodesLayer, screen.roles.slice(0, HOME_SLOT_COUNT), text.status, action)
   const byId = nodes.byId
   const random = (): number => Math.random()
   let currentScreen = screen

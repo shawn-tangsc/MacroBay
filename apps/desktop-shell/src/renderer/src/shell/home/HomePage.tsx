@@ -36,6 +36,10 @@ export type HomePageProps = Readonly<{
   selectedTaskId?: string | null
   /** 页头动作槽（由容器挂产品组件；壳不认识业务，也不给组件传 props）。 */
   headerActions?: React.ReactNode
+  /** 该能力是否有一个可打开的隐藏页（由壳按生成注册表给出；无落点返回 false）。 */
+  canOpenCapability?: (capabilityId: string) => boolean
+  /** 打开该能力的隐藏页（壳传入 activateNavKey(routePath)）。 */
+  onOpenCapability?: (capabilityId: string) => void
 }>
 
 function HomeRoleCard({ role, statusLabel }: Readonly<{ role: ResolvedHomeRole; statusLabel: string }>): React.ReactElement {
@@ -114,7 +118,9 @@ export function HomePage({
   loadingEarlier,
   onOpenTask,
   selectedTaskId,
-  headerActions
+  headerActions,
+  canOpenCapability,
+  onOpenCapability
 }: HomePageProps): React.ReactElement {
   const copy = platformText[language].home
   const active = usePageActive()
@@ -131,6 +137,21 @@ export function HomePage({
   const [statusSlot, setStatusSlot] = useState<HTMLDivElement | null>(null)
   const screenRef = useRef(screen)
   screenRef.current = screen
+  // 场景是命令式 DOM：节点回调读 ref，避免重渲染后旧闭包；可点性变化进 sceneStructure 触发重建。
+  const canOpenCapabilityRef = useRef(canOpenCapability)
+  canOpenCapabilityRef.current = canOpenCapability
+  const onOpenCapabilityRef = useRef(onOpenCapability)
+  onOpenCapabilityRef.current = onOpenCapability
+  const openableRoles = useMemo(
+    () => screen.roles.map((role) => (
+      role.capabilityId !== undefined
+        && onOpenCapability !== undefined
+        && canOpenCapability?.(role.capabilityId) === true
+        ? `${role.id}:${role.capabilityId}`
+        : ''
+    )).join('|'),
+    [screen.roles, canOpenCapability, onOpenCapability]
+  )
 
   /**
    * 场景结构（座位）指纹：结构不变时数据更新走 `scene.update`，不重建场景——
@@ -147,10 +168,11 @@ export function HomePage({
           role.accent,
           role.avatarUrl ?? null,
           role.ordinal ?? null,
-          role.channels ?? null
+          role.channels ?? null,
+          role.capabilityId ?? null
         ])
-      ),
-    [screen.roles]
+      ) + `::${openableRoles}`,
+    [screen.roles, openableRoles]
   )
 
   const avatarById = useMemo(() => {
@@ -193,7 +215,16 @@ export function HomePage({
     const scene = mountHomeScene(
       { root, stage, canvas, nodes, floats, packets, terminal },
       screenRef.current,
-      createHomeSceneText(language, timeZone)
+      createHomeSceneText(language, timeZone),
+      {
+        canOpen: (role) => role.capabilityId !== undefined
+          && onOpenCapabilityRef.current !== undefined
+          && canOpenCapabilityRef.current?.(role.capabilityId) === true,
+        open: (role) => {
+          if (role.capabilityId !== undefined) onOpenCapabilityRef.current?.(role.capabilityId)
+        },
+        label: (name) => fillTemplate(copy.panels.openCapability, { name })
+      }
     )
     sceneRef.current = scene
     return () => {

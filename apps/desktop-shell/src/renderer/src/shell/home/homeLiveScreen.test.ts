@@ -55,6 +55,22 @@ const lines: readonly HallLine[] = [
 ]
 
 describe('首页真实数据构建', () => {
+  it('岗位角色从名册带出 capabilityId（首页据此打开能力隐藏页）；固定席位没有', () => {
+    const screen = buildHomeLiveScreen({
+      language: 'zh-CN',
+      timeZone: 'UTC',
+      projection,
+      statuses: [],
+      items: [],
+      lines: [],
+      copyTexts: []
+    })
+    expect(screen.roles.find((role) => role.id === 'lead-a')?.capabilityId).toBe('cap-a')
+    expect(screen.roles.find((role) => role.id === 'lead-b')?.capabilityId).toBe('cap-b')
+    expect(screen.roles.find((role) => role.id === 'chief')?.capabilityId).toBeUndefined()
+    expect(screen.roles.find((role) => role.id === 'channel-bot')?.capabilityId).toBeUndefined()
+  })
+
   it('记录取名走名字表；岗位格跟随现行注册表（名册已含十二生肖 lead）', () => {
     const registryRoles = capabilityRegistryAgentRoster.list().map((agent) => ({
       agentId: agent.agentId,

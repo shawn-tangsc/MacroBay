@@ -60,6 +60,40 @@ describe('mergeShellNavigation', () => {
     expect(layout.bottomItems.map((item) => item.key)).toEqual(['settings'])
   })
 
+  it('隐藏页不进侧栏，但仍留在导航项里（可按路由打开）', () => {
+    const entries = [
+      {
+        id: 'sample-product.trades',
+        productId: 'sample-product',
+        productName: { 'zh-CN': '示例产品', 'en-US': 'Sample Product' },
+        title: { 'zh-CN': '交易复盘', 'en-US': 'Trade Replay' },
+        icon: 'chart-candlestick',
+        order: 20,
+        routePath: '/sample-product/trades',
+        load: async () => ({})
+      },
+      {
+        id: 'sample-product.cockpit',
+        productId: 'sample-product',
+        productName: { 'zh-CN': '示例产品', 'en-US': 'Sample Product' },
+        title: { 'zh-CN': '驾驶舱', 'en-US': 'Cockpit' },
+        icon: 'activity',
+        order: 30,
+        routePath: '/sample-product/cockpit',
+        hidden: true,
+        capabilityId: 'sample-cap',
+        load: async () => ({})
+      }
+    ] as const satisfies readonly GeneratedProductMenuEntry[]
+
+    const items = mergeShellNavItems('zh-CN', entries)
+    const layout = splitShellSidebarNavItems(items)
+
+    expect(items.find((item) => item.key === '/sample-product/cockpit')?.hidden).toBe(true)
+    expect(layout.primaryItems.map((item) => item.key)).toEqual(['home', '/sample-product/trades'])
+    expect(layout.bottomItems.map((item) => item.key)).toEqual(['settings'])
+  })
+
   it('groups product settings panels under their product name', () => {
     const productSettingsEntries = [
       {

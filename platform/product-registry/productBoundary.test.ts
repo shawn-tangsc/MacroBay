@@ -81,6 +81,21 @@ describe('the platform does not know any product', () => {
     ], ['crypto'], [])).toEqual([])
   })
 
+  it('shell never hardcodes a capability hidden page or its route (entry comes from generated registry data)', () => {
+    const forbidden = ['derivatives', 'perp-cockpit', '/crypto/perp-cockpit', 'contract-cockpit-drawer']
+    const files = readScanned(
+      filesUnder(join(REPO_ROOT, 'apps/desktop-shell/src'))
+        .filter((file) => !/\.test\.(ts|tsx)$/u.test(file))
+    )
+    const offenders: string[] = []
+    for (const file of files) {
+      for (const token of forbidden) {
+        if (file.source.includes(token)) offenders.push(`${file.path} :: ${token}`)
+      }
+    }
+    expect(offenders).toEqual([])
+  })
+
   it('flags every product identity shape', () => {
     expect(productIdentityViolations([
       { path: 'platform/a.ts', source: "const p = '@products/crypto/desktop/page'" },
