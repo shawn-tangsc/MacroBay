@@ -1,5 +1,6 @@
 import type { CandidateContentKind, CandidatePool, CandidateSourceKind } from '../contracts/candidate'
 import type { CandidateDecisionOutcome, CandidateSubmitResult } from '../contracts/candidateWrite'
+import { currentCandidateMediaPort } from './candidateMedia'
 import { currentCandidateToolPort } from './candidateToolPorts'
 
 export type CandidateToolContext = Readonly<{ agentId?: string; agentSessionId?: string }>
@@ -58,17 +59,44 @@ export async function handleSubmitPostCandidate(
   // 提交方是调用方声明值（MCP 拿不到调用者身份）：优先 submittedBy/submittedByLabel，兼容旧 providerId。
   const providerId = textOf(input.submittedBy) ?? textOf(input.providerId) ?? textOf(context.agentId) ?? 'agent'
   const providerLabel = textOf(input.submittedByLabel) ?? textOf(input.providerLabel) ?? providerId
-  const imageFailed = contentKind === 'image' && imageUrl !== undefined
   const port = currentCandidateToolPort()
   if (port === undefined) return Object.freeze({ ok: false, reason: 'candidates-not-wired' })
+  let resolvedImageRef = imageRef
+  let imageState: 'none' | 'stored' | 'failed' = imageRef === undefined ? 'none' : 'stored'
+  let imageError: string | undefined
+  if (contentKind === 'image' && imageUrl !== undefined) {
+    const media = currentCandidateMediaPort()
+    if (media === undefined) {
+      imageState = 'failed'
+      imageError = 'image-channel-not-wired'
+      resolvedImageRef = undefined
+    } else {
+      let downloaded: Awaited<ReturnType<typeof media.downloadImage>>
+      try {
+        downloaded = await media.downloadImage(imageUrl)
+      } catch {
+        downloaded = { state: 'failed', reasonCode: 'image-read-failed' }
+      }
+      if (downloaded.state === 'stored') {
+        resolvedImageRef = downloaded.fileRef
+        imageState = 'stored'
+        imageError = undefined
+      } else {
+        resolvedImageRef = undefined
+        imageState = 'failed'
+        imageError = downloaded.reasonCode
+      }
+    }
+  }
   const result: CandidateSubmitResult = port.submitCandidate({
     pool: pool as CandidatePool,
     contentKind: contentKind as CandidateContentKind,
     text,
     ...(optionalString(input.title) === undefined ? {} : { title: optionalString(input.title)! }),
     ...(url === undefined ? {} : { url }),
-    ...(imageUrl === undefined ? {} : { imageState: 'failed' as const, imageError: 'image-download-not-wired' }),
-    ...(imageRef === undefined ? {} : { imageRef, imageState: imageUrl === undefined ? 'stored' as const : 'failed' as const }),
+    ...(resolvedImageRef === undefined ? {} : { imageRef: resolvedImageRef }),
+    ...(imageState === 'none' ? {} : { imageState }),
+    ...(imageError === undefined ? {} : { imageError }),
     sourceKind: sourceKind as CandidateSourceKind,
     ...(optionalString(input.sourceRef) === undefined ? {} : { sourceRef: optionalString(input.sourceRef)! }),
     ...(optionalString(input.sourceLabel) === undefined ? {} : { sourceLabel: optionalString(input.sourceLabel)! }),
@@ -86,7 +114,13 @@ export async function handleSubmitPostCandidate(
     candidateId: result.candidate.id,
     status: result.candidate.status,
     idempotent: result.idempotent,
-    ...(imageFailed ? { imageState: 'failed', imageError: 'image-download-not-wired' } : {})
+    ...(contentKind === 'image'
+      ? {
+          imageState,
+          ...(resolvedImageRef === undefined ? {} : { imageRef: resolvedImageRef }),
+          ...(imageError === undefined ? {} : { imageError })
+        }
+      : {})
   })
 }
 
@@ -120,15 +154,56 @@ export async function handleReadPostCandidate(raw: unknown): Promise<unknown> {
   if (gate.gateSessionId !== sessionId) {
     return Object.freeze({ ok: false, reason: 'session-mismatch', currentStatus: gate.status })
   }
-  const image = candidate.imageState === 'stored'
-    ? { state: 'unavailable', reason: 'image-channel-not-wired' }
-    : candidate.imageState === 'failed'
-      ? { state: 'unavailable', reason: candidate.imageError ?? 'image-unavailable' }
-      : { state: 'none' }
-  const link = candidate.url === undefined
-    ? { state: 'none' }
-    : { state: 'unavailable', reason: 'link-read-not-wired' }
-  return Object.freeze({
+  const media = currentCandidateMediaPort()
+  let image: Record<string, unknown>
+  let imageBlock: Readonly<{ data: string; mimeType: string }> | undefined
+  if (candidate.imageState === 'stored' && candidate.imageRef !== undefined) {
+    if (media === undefined) {
+      image = { state: 'unavailable', reason: 'image-channel-not-wired' }
+    } else {
+      try {
+        const read = await media.readImage(candidate.imageRef)
+        if (read.state === 'ok') {
+          image = { state: 'available', mimeType: read.mime, bytes: read.bytes.byteLength }
+          imageBlock = { data: Buffer.from(read.bytes).toString('base64'), mimeType: read.mime }
+        } else if (read.state === 'missing') {
+          image = { state: 'unavailable', reason: 'image-missing' }
+        } else {
+          image = { state: 'unavailable', reason: read.reasonCode }
+        }
+      } catch {
+        image = { state: 'unavailable', reason: 'image-read-failed' }
+      }
+    }
+  } else if (candidate.imageState === 'failed') {
+    image = { state: 'unavailable', reason: candidate.imageError ?? 'image-unavailable' }
+  } else {
+    image = { state: 'none' }
+  }
+  let link: Record<string, unknown>
+  if (candidate.url === undefined || candidate.contentKind === 'image') {
+    link = { state: 'none' }
+  } else if (media === undefined) {
+    link = { state: 'unavailable', reason: 'link-read-not-wired' }
+  } else {
+    try {
+      const read = await media.readLink(candidate.url)
+      link = read.state === 'available'
+        ? {
+            state: 'available',
+            url: read.url,
+            ...(read.title === undefined ? {} : { title: read.title }),
+            text: read.text,
+            contentType: read.contentType,
+            bytes: read.bytes,
+            truncated: read.truncated
+          }
+        : { state: 'unavailable', reason: read.failureCode }
+    } catch {
+      link = { state: 'unavailable', reason: 'link-read-failed' }
+    }
+  }
+  const envelope = Object.freeze({
     ok: true,
     candidate: {
       id: candidate.id,
@@ -158,6 +233,14 @@ export async function handleReadPostCandidate(raw: unknown): Promise<unknown> {
     },
     read: { text: candidate.text.trim() !== '' ? 'available' : 'empty', image, link }
   })
+  if (imageBlock === undefined) return envelope
+  return {
+    content: [
+      { type: 'text', text: JSON.stringify(envelope) },
+      { type: 'image', data: imageBlock.data, mimeType: imageBlock.mimeType }
+    ],
+    structuredContent: envelope
+  }
 }
 
 export async function handleDecidePostCandidate(

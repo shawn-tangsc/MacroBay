@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createPublishBoardStore } from '../store/publishBoardStore'
+import { setCandidateMediaPort } from './candidateMedia'
 import { createCandidateToolPort, setCandidateToolPort } from './candidateToolPorts'
 import {
   handleDecidePostCandidate,
@@ -26,7 +27,10 @@ function claim(database: DatabaseSync, id: string, sessionId: string): void {
     .run(sessionId, NOW, id)
 }
 
-afterEach(() => { setCandidateToolPort(undefined) })
+afterEach(() => {
+  setCandidateToolPort(undefined)
+  setCandidateMediaPort(undefined)
+})
 
 describe('S3 agent 工具 handler（submit/get/read/decide/retry）', () => {
   it('未接线：工具返回 candidates-not-wired，不落库', async () => {
@@ -61,15 +65,15 @@ describe('S3 agent 工具 handler（submit/get/read/decide/retry）', () => {
     expect(detail.candidate.decisions).toMatchObject([{ kind: 'submit', decidedByKind: 'agent' }])
   })
 
-  it('submit 校验：坏 pool/空文本/缺来源形状拒绝；imageUrl 暂未接下载时落 image_state=failed（候选仍存在）', async () => {
+  it('submit 校验：坏 pool/空文本/缺来源形状拒绝；媒体端口未接线时 imageUrl 落 image_state=failed（候选仍存在）', async () => {
     const { database, store } = seeded()
     await expect(handleSubmitPostCandidate({ pool: 'other', contentKind: 'text', text: 'x' })).resolves.toMatchObject({ ok: false, reason: 'invalid-shape' })
     await expect(handleSubmitPostCandidate({ pool: 'view', contentKind: 'text', text: '   ' })).resolves.toMatchObject({ ok: false, reason: 'invalid-shape' })
     expect(Number((database.prepare('select count(*) as n from we_media_candidate').get() as { n: number }).n)).toBe(0)
     const image = await handleSubmitPostCandidate({ pool: 'material', contentKind: 'image', imageUrl: 'https://example.com/a.png', text: '' }, { agentId: 'intelligence' })
-    expect(image).toMatchObject({ ok: true, status: 'pending_gate', imageState: 'failed', imageError: 'image-download-not-wired' })
+    expect(image).toMatchObject({ ok: true, status: 'pending_gate', imageState: 'failed', imageError: 'image-channel-not-wired' })
     const id = String((image as { candidateId: string }).candidateId)
-    expect(store.candidateDetail(id)).toMatchObject({ imageState: 'failed', imageError: 'image-download-not-wired', status: 'pending_gate' })
+    expect(store.candidateDetail(id)).toMatchObject({ imageState: 'failed', imageError: 'image-channel-not-wired', status: 'pending_gate' })
   })
 
   it('read_post_candidate：返回候选原文/来源/用户要求与可读边界（不返回图片字节/base64；链/图未接读取如实 unavailable）', async () => {

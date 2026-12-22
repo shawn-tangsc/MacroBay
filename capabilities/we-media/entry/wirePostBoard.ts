@@ -10,6 +10,7 @@ import { createPostBoardListReader, setPostBoardListReader } from '../contracts/
 import { createCandidateReader, setCandidateReader } from '../contracts/candidateReader'
 import { createCandidateToolPort, setCandidateToolPort } from '../candidates/candidateToolPorts'
 import { setCandidateJobPort } from '../candidates/candidateJobPorts'
+import { createCandidateMediaPort, setCandidateMediaPort } from '../candidates/candidateMedia'
 import { WE_MEDIA_CANDIDATE_GATE_JOB } from '../contracts/candidateJobIds'
 import { setPublishChannelPostRecordHook } from '@platform/desktop/main/mcp/tools/publishChannelPostTool'
 import { setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
@@ -127,4 +128,8 @@ export function wirePostBoard(input: Readonly<{
         expireCandidates: () => board.expireCandidates().expired,
         ...(input.log === undefined ? {} : { log: input.log })
       })
+  // 候选图片/链接读取端口：图片落 we-media 专属的 contentAddressedBlobs 目录；链接走平台 publicPageReader。
+  setCandidateMediaPort(board === undefined
+    ? undefined
+    : createCandidateMediaPort({ dataDir: input.dataDir }))
 }
