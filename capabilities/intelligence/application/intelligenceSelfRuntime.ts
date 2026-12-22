@@ -74,7 +74,7 @@ import {
   mapImpactHorizonToSentimentHorizon
 } from '../judgement/buildSentimentSignals'
 import { aggregateSentimentSignals } from '../judgement/sentimentScoring'
-import { resolveCluster } from '../judgement/clusterResolver'
+import { createClusterResolverIndex, resolveCluster } from '../judgement/clusterResolver'
 import { evaluateImpact } from '../judgement/impactRules/impactRuleEngine'
 import { classifyParsedIntelligence, enrichDraftWithClassification, SOURCE_CLASSIFIER_VERSION } from '../judgement/sourceClassifiers/classifyParsedIntelligence'
 import {
@@ -199,6 +199,7 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
       classifyParsedIntelligence,
       enrichDraftWithClassification,
       resolveCluster,
+      createClusterResolverIndex,
       evaluateImpact,
       buildAssessmentFromImpacts,
       buildNeutralAssessment,

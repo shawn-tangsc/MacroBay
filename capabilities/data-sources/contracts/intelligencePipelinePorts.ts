@@ -278,8 +278,18 @@ export type PipelineClusterCandidate = {
   publishedAt?: string
   detectedAt: string
   entities: string[]
+  /** 落库 item 实际持有的实体（存量更新时沿用旧 entitiesJson；缺省 = entities）。 */
+  itemEntities?: readonly string[]
   itemId: string
   trustLevel: 'high' | 'medium' | 'low'
+}
+
+/** 聚类索引：按批构建一次，归一时每条 draft 复用它，避免每次全量扫描 clusters/items。 */
+export type PipelineClusterResolverIndex = {
+  resolve: (candidate: PipelineClusterCandidate) => {
+    cluster: PipelineEventCluster
+    created: boolean
+  }
 }
 
 export type PipelineEventSourceHealth = Readonly<{
@@ -343,6 +353,11 @@ export type IntelligencePipelineJudgementPort = {
     existingClusters: PipelineEventCluster[]
     existingItems: PipelineItem[]
   }) => { cluster: PipelineEventCluster; created: boolean }
+  /** 按状态建一次索引，供一批归一化逐条查询；语义与 `resolveCluster` 相同。 */
+  createClusterResolverIndex: (input: {
+    existingClusters: readonly PipelineEventCluster[]
+    existingItems: readonly PipelineItem[]
+  }) => PipelineClusterResolverIndex
   evaluateImpact: (input: {
     item: PipelineItem
     metricEvent?: PipelineMetricEvent

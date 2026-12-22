@@ -376,6 +376,6 @@ export type {
   IntelligencePipelineBindings,
   IntelligencePipelineDeps
 } from './application/intelligencePipeline'
-export type { IntelligencePipelineJudgementPort } from './contracts/intelligencePipelinePorts'
+export type { IntelligencePipelineJudgementPort, PipelineClusterResolverIndex } from './contracts/intelligencePipelinePorts'
 
 export { registerTranslationRecordsCache } from './application/registerTranslationRecordsCache'

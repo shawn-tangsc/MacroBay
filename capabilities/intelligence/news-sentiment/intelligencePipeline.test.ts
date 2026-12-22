@@ -20,6 +20,7 @@ import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { registerIntelligenceJobs } from '@capabilities/data-sources'
 import { queryFearGreedSnapshot } from '@capabilities/sentiment'
 import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
+import type { IntelligencePipelineSnapshot } from '@capabilities/intelligence'
 import { createIntelligenceEventPublisher } from '@capabilities/intelligence'
 
 describe('intelligencePipeline', () => {
@@ -1026,3 +1027,97 @@ function loadFixture(name: string): string {
 function loadApplicationFixture(name: string): string {
   return readFileSync(path.join(__dirname, 'fixtures', name), 'utf8')
 }
+
+describe('normalize hot path indexing', () => {
+  it('normalizes 100 drafts over a 5000-item/cluster state without rescanning items or revisions per draft', async () => {
+    const count = 5000
+    const base = Date.UTC(2024, 0, 1, 0, 0, 0)
+    let itemKeyReads = 0
+    let revisionItemIdReads = 0
+    let clusterKeyReads = 0
+    const items = Array.from({ length: count }, (_, index) => new Proxy({
+      itemId: `existing-item-${index}`,
+      primaryRawRecordId: `existing-raw-${index}`,
+      canonicalDedupeKey: `rss:guid:existing-${index}`,
+      sourceId: 'src-existing',
+      eventType: 'news',
+      title: `Existing unrelated headline ${index}`,
+      sourceCategory: 'mainstream-news',
+      sourceTrust: 'medium',
+      publishedAt: new Date(base + index * 60_000).toISOString(),
+      detectedAt: new Date(base + index * 60_000).toISOString(),
+      timelineStatus: 'new' as const,
+      normalizerVersion: 'v1'
+    }, {
+      get(target, key, receiver) {
+        if (key === 'canonicalDedupeKey') itemKeyReads += 1
+        return Reflect.get(target, key, receiver)
+      }
+    }))
+    const clusters = Array.from({ length: count }, (_, index) => new Proxy({
+      clusterId: `existing-cluster-${index}`,
+      clusterKey: `existing:key:${index}`,
+      clusterType: 'macro-event' as const,
+      title: `Existing unrelated macro event ${index}`,
+      primaryItemId: `existing-item-${index}`,
+      primarySourceId: 'src-existing',
+      status: 'open' as const,
+      firstPublishedAt: new Date(base + index * 60_000).toISOString(),
+      lastPublishedAt: new Date(base + index * 60_000).toISOString(),
+      lastDetectedAt: new Date(base + index * 60_000).toISOString(),
+      clusterVersion: 'v1'
+    }, {
+      get(target, key, receiver) {
+        if (key === 'clusterKey') clusterKeyReads += 1
+        return Reflect.get(target, key, receiver)
+      }
+    }))
+    const revisions = Array.from({ length: count }, (_, index) => new Proxy({
+      revisionId: `existing-revision-${index}`,
+      itemId: `existing-item-${index}`,
+      revisionKind: 'initial' as const,
+      publishedAt: new Date(base + index * 60_000).toISOString(),
+      detectedAt: new Date(base + index * 60_000).toISOString(),
+      title: `Existing unrelated headline ${index}`,
+      payloadDiffJson: JSON.stringify({ bodyHash: `existing-hash-${index}` }),
+      revisionVersion: 'v1'
+    }, {
+      get(target, key, receiver) {
+        if (key === 'itemId') revisionItemIdReads += 1
+        return Reflect.get(target, key, receiver)
+      }
+    }))
+    const snapshot: IntelligencePipelineSnapshot = {
+      items,
+      clusters,
+      revisions,
+      assessments: [],
+      sentimentSignals: [],
+      sentimentAggregates: [],
+      metricEvents: [],
+      impacts: [],
+      updatedAt: new Date(base).toISOString()
+    }
+    const pipeline = createIntelligencePipeline({ snapshot })
+    const xml = `<?xml version="1.0"?><rss><channel>${Array.from({ length: 100 }, (_, index) =>
+      `<item><guid>new-${index}</guid><link>https://example.test/new-${index}</link><title>Fresh inflation headline ${index}</title><pubDate>Mon, 05 Jul 2026 10:00:00 GMT</pubDate></item>`
+    ).join('')}</channel></rss>`
+    await pipeline.collectSource({ sourceId: 'coindesk-rss', runId: 'perf-run', fixtureText: xml })
+
+    itemKeyReads = 0
+    revisionItemIdReads = 0
+    clusterKeyReads = 0
+    let processed = 0
+    const batches = 5
+    for (let round = 0; round < batches; round += 1) {
+      processed += (await pipeline.normalizeRawRecords({ sourceId: 'coindesk-rss', limit: 100 })).processedCount
+    }
+
+    expect(processed).toBe(100)
+    expect(pipeline.listItems()).toHaveLength(count + 100)
+    // 每批索引构建各读一遍旧状态（5 批）；100 条 draft 不应再逐条扫 5000 条旧记录。
+    expect(itemKeyReads).toBeLessThanOrEqual(count * batches + 500)
+    expect(revisionItemIdReads).toBeLessThanOrEqual(count * batches + 500)
+    expect(clusterKeyReads).toBeLessThanOrEqual(count * batches + 500)
+  })
+})

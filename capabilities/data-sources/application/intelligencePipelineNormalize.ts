@@ -15,7 +15,11 @@ import {
   mergeNormalizeStreak,
   normalizeStreakUpdate
 } from './sourceStaleness'
-import { processNormalizedDraft, type IntelligencePipelineState } from './intelligencePipelineWrite'
+import {
+  createNormalizeWriteIndex,
+  processNormalizedDraft,
+  type IntelligencePipelineState
+} from './intelligencePipelineWrite'
 
 type RuntimeStateStore = ReturnType<typeof createRuntimeStateStore>
 
@@ -54,6 +58,12 @@ export async function normalizeRawRecordsBatch(
   const normalizeStats = new Map<string, { failed: number; parsed: number }>()
   const newItemIds: string[] = []
   const backfillItemIds: string[] = []
+  // 一批归一化共用：items/revisions/metricEvents 的写索引与聚类索引只建一次。
+  const writeIndex = createNormalizeWriteIndex(state)
+  const clusterResolver = judgement.createClusterResolverIndex({
+    existingClusters: [...state.clusters.values()],
+    existingItems: [...state.items.values()]
+  })
   const pending = selectNormalizationBatch(rawRecordStore, {
     ...(sourceId === undefined ? {} : { sourceId }),
     limit,
@@ -144,6 +154,8 @@ export async function normalizeRawRecordsBatch(
         clusters: state.clusters,
         revisions: state.revisions,
         metricEvents: state.metricEvents,
+        writeIndex,
+        clusterResolver,
         newItemIds,
         isBackfill
       })

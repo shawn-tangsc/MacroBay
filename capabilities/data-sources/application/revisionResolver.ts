@@ -14,6 +14,8 @@ export type RevisionCandidate = {
 export type RevisionResolverInput = {
   candidate: RevisionCandidate
   existingRevisions: IntelligenceItemRevision[]
+  /** 按 itemId 建好的索引（批量归一时复用）；给了就不再全量过滤 existingRevisions。 */
+  existingRevisionsByItemId?: ReadonlyMap<string, readonly IntelligenceItemRevision[]>
 }
 
 export type RevisionResolverResult = {
@@ -23,9 +25,12 @@ export type RevisionResolverResult = {
 }
 
 export function resolveRevision(input: RevisionResolverInput): RevisionResolverResult {
-  const itemRevisions = input.existingRevisions
-    .filter((revision) => revision.itemId === input.candidate.itemId)
-    .sort((left, right) => left.detectedAt.localeCompare(right.detectedAt))
+  const itemRevisions = input.existingRevisionsByItemId !== undefined
+    ? [...(input.existingRevisionsByItemId.get(input.candidate.itemId) ?? [])]
+      .sort((left, right) => left.detectedAt.localeCompare(right.detectedAt))
+    : input.existingRevisions
+      .filter((revision) => revision.itemId === input.candidate.itemId)
+      .sort((left, right) => left.detectedAt.localeCompare(right.detectedAt))
 
   const latest = itemRevisions[itemRevisions.length - 1]
   if (!latest) {

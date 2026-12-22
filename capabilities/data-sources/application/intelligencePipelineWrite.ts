@@ -2,6 +2,7 @@ import type { NormalizedIntelligenceItemDraft, ParsedIntelligenceRecord } from '
 import type {
   IntelligencePipelineJudgementPort,
   PipelineAssessment,
+  PipelineClusterResolverIndex,
   PipelineEventCluster,
   PipelineItem,
   PipelineMetricEvent,
@@ -29,6 +30,33 @@ export type IntelligencePipelineState = {
   impacts: PipelineSnapshot['impacts']
 }
 
+/** 一批归一化共用的写索引：避免每条 draft 对 items / revisions / metricEvents 做全量扫描。 */
+export type NormalizeWriteIndex = {
+  itemIdByCanonicalDedupeKey: Map<string, string>
+  revisionsByItemId: Map<string, IntelligenceItemRevision[]>
+  metricEventsById: Map<string, PipelineMetricEvent>
+}
+
+export function createNormalizeWriteIndex(state: Pick<IntelligencePipelineState, 'items' | 'revisions' | 'metricEvents'>): NormalizeWriteIndex {
+  const itemIdByCanonicalDedupeKey = new Map<string, string>()
+  for (const item of state.items.values()) {
+    const key = item.canonicalDedupeKey
+    if (!itemIdByCanonicalDedupeKey.has(key)) {
+      itemIdByCanonicalDedupeKey.set(key, item.itemId)
+    }
+  }
+  const revisionsByItemId = new Map<string, IntelligenceItemRevision[]>()
+  for (const revision of state.revisions) {
+    const itemId = revision.itemId
+    const list = revisionsByItemId.get(itemId)
+    if (list === undefined) revisionsByItemId.set(itemId, [revision])
+    else list.push(revision)
+  }
+  const metricEventsById = new Map<string, PipelineMetricEvent>()
+  for (const event of state.metricEvents) metricEventsById.set(event.metricEventId, event)
+  return { itemIdByCanonicalDedupeKey, revisionsByItemId, metricEventsById }
+}
+
 export function processNormalizedDraft(input: {
   judgement: IntelligencePipelineJudgementPort
   draft: NormalizedIntelligenceItemDraft
@@ -42,6 +70,8 @@ export function processNormalizedDraft(input: {
   clusters: Map<string, PipelineEventCluster>
   revisions: IntelligenceItemRevision[]
   metricEvents: PipelineMetricEvent[]
+  writeIndex: NormalizeWriteIndex
+  clusterResolver: PipelineClusterResolverIndex
   newItemIds: string[]
   /** Older than the backfill age: kept out of the queues, so it must not say "queued". */
   isBackfill: boolean
@@ -59,9 +89,8 @@ export function processNormalizedDraft(input: {
     eventType
   }
 
-  const existingItem = [...input.items.values()].find(
-    (item) => item.canonicalDedupeKey === normalizedDraft.canonicalDedupeKey
-  )
+  const existingItemId = input.writeIndex.itemIdByCanonicalDedupeKey.get(normalizedDraft.canonicalDedupeKey)
+  const existingItem = existingItemId === undefined ? undefined : input.items.get(existingItemId)
   const itemId = existingItem?.itemId ?? `item-${normalizedDraft.canonicalDedupeKey}`
 
   const revisionResult = resolveRevision({
@@ -74,11 +103,15 @@ export function processNormalizedDraft(input: {
       publishedAt: normalizedDraft.publishedAt,
       detectedAt: normalizedDraft.detectedAt
     },
-    existingRevisions: input.revisions
+    existingRevisions: input.revisions,
+    existingRevisionsByItemId: input.writeIndex.revisionsByItemId
   })
 
   if (revisionResult.created && revisionResult.revision) {
     input.revisions.push(revisionResult.revision)
+    const list = input.writeIndex.revisionsByItemId.get(itemId)
+    if (list === undefined) input.writeIndex.revisionsByItemId.set(itemId, [revisionResult.revision])
+    else list.push(revisionResult.revision)
   }
   if (revisionResult.isDuplicate && existingItem) {
     return false
@@ -88,7 +121,8 @@ export function processNormalizedDraft(input: {
     itemId,
     sourceId: input.rawRecord.sourceId,
     draftJson: normalizedDraft.metricEventJson,
-    metricEvents: input.metricEvents
+    metricEvents: input.metricEvents,
+    metricEventsById: input.writeIndex.metricEventsById
   })
 
   const processingLabels = judgement.serializeProcessingLabels(
@@ -137,6 +171,13 @@ export function processNormalizedDraft(input: {
     timelineStatus: 'new',
     normalizerVersion: input.adapterParserVersion
   }
+  const itemEntities = existingItem
+    ? parseEntitiesJson(existingItem.entitiesJson)
+    : normalizedDraft.entities
+      ? [...normalizedDraft.entities]
+      : input.classification.entities
+        ? [...input.classification.entities]
+        : []
   input.items.set(itemId, {
     ...item,
     eventType: normalizedDraft.eventType,
@@ -147,25 +188,23 @@ export function processNormalizedDraft(input: {
     processingLabelsJson: processingLabels,
     timelineStatus: existingItem?.timelineStatus ?? 'new'
   })
+  input.writeIndex.itemIdByCanonicalDedupeKey.set(normalizedDraft.canonicalDedupeKey, itemId)
   if (!existingItem) {
     input.newItemIds.push(itemId)
   }
 
-  const clusterResult = judgement.resolveCluster({
-    candidate: {
-      sourceId: input.rawRecord.sourceId,
-      sourceGroup: input.config.sourceGroup,
-      clusterType: normalizedDraft.clusterType,
-      clusterKey: normalizedDraft.clusterKey,
-      title: normalizedDraft.title,
-      publishedAt: normalizedDraft.publishedAt,
-      detectedAt: normalizedDraft.detectedAt,
-      entities: normalizedDraft.entities ?? [],
-      itemId,
-      trustLevel: input.config.trustLevel
-    },
-    existingClusters: [...input.clusters.values()],
-    existingItems: [...input.items.values()]
+  const clusterResult = input.clusterResolver.resolve({
+    sourceId: input.rawRecord.sourceId,
+    sourceGroup: input.config.sourceGroup,
+    clusterType: normalizedDraft.clusterType,
+    clusterKey: normalizedDraft.clusterKey,
+    title: normalizedDraft.title,
+    publishedAt: normalizedDraft.publishedAt,
+    detectedAt: normalizedDraft.detectedAt,
+    entities: normalizedDraft.entities ?? [],
+    itemEntities,
+    itemId,
+    trustLevel: input.config.trustLevel
   })
   input.clusters.set(clusterResult.cluster.clusterId, {
     ...clusterResult.cluster,
@@ -175,17 +214,30 @@ export function processNormalizedDraft(input: {
   return true
 }
 
+function parseEntitiesJson(value: string | undefined): string[] {
+  if (!value) return []
+  try {
+    const parsed = JSON.parse(value)
+    return Array.isArray(parsed) ? parsed.map(String) : []
+  } catch {
+    return []
+  }
+}
+
 export function persistMetricEventFromDraft(input: {
   itemId: string
   sourceId: string
   draftJson?: string
   metricEvents: PipelineMetricEvent[]
+  metricEventsById?: Map<string, PipelineMetricEvent>
 }): PipelineMetricEvent | undefined {
   if (!input.draftJson?.trim()) return undefined
   try {
     const draft = JSON.parse(input.draftJson) as MetricIntelligenceEventDraft
     const metricEventId = `metric-${input.itemId}-${draft.metricKey}`
-    const existing = input.metricEvents.find((entry) => entry.metricEventId === metricEventId)
+    const existing = input.metricEventsById !== undefined
+      ? input.metricEventsById.get(metricEventId)
+      : input.metricEvents.find((entry) => entry.metricEventId === metricEventId)
     if (existing) {
       // Same day, new value: the source revised `period`. Take it only when the incoming release
       // is not older than what we already hold — a late-arriving older payload must not undo a
@@ -210,6 +262,7 @@ export function persistMetricEventFromDraft(input: {
       sourceId: draft.sourceId ?? input.sourceId
     }
     input.metricEvents.push(event)
+    input.metricEventsById?.set(metricEventId, event)
     return event
   } catch {
     return undefined

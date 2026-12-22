@@ -29,13 +29,7 @@ export {
 } from './judgement/buildSentimentSignals'
 export { aggregateSentimentSignals, scoreSentimentSignal } from './judgement/sentimentScoring'
 export { isTimelineRelevant, matchMarketEvent, type EventMatchPolicy } from './judgement/symbolExposureMatcher'
-export {
-  resolveCluster,
-  titleSimilarity,
-  type ClusterCandidate,
-  type ClusterResolverInput,
-  type ClusterResolverResult
-} from './judgement/clusterResolver'
+export { createClusterResolverIndex, resolveCluster, titleSimilarity, type ClusterCandidate, type ClusterResolverIndex, type ClusterResolverInput, type ClusterResolverResult } from './judgement/clusterResolver'
 export {
   BACKFILL_AGE_MS,
   compareTimelineTimestamps,
