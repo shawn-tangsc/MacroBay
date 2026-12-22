@@ -17,8 +17,8 @@
  */
 
 import type { McpServerTool, McpToolCallResult } from '../../../mcp/server'
-import type { ChannelDeliveryRecord } from '../../../ai/agent-platform/channels/channelDeliveryRecordLookup'
-import { CHANNEL_DELIVERY_RECORD_LIMIT } from '../../../ai/agent-platform/channels/channelDeliveryRecordLookup'
+import type { ChannelDeliveryRecord } from '../../../channels/channelDeliveryRecordLookup'
+import { CHANNEL_DELIVERY_RECORD_LIMIT } from '../../../channels/channelDeliveryRecordLookup'
 
 export type ChannelDeliveryRecordQuery = (input: {
   channelId?: string

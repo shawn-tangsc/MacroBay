@@ -1,75 +1,42 @@
 import { app, protocol, safeStorage, session } from 'electron'
 import { join } from 'node:path'
-import type { AgentStoreState } from '../../../ai/agent-platform/store/agentStore'
-import { ChannelInboundRepository, ChannelDeliveryRepository, ChannelAdapterAcceptanceRegistry, ChannelAcceptanceService, ChannelManagementRepository, ChannelManagementService, ChannelSecureHandoff, TelegramOffsetRepository, SlackRuntimeRepository, LarkRuntimeRepository, QqRuntimeRepository, DiscordRuntimeRepository, WechatEnrollmentRepository, WechatRuntimeRepository } from '../../../ai/agent-platform/channels'
+import { ChannelInboundRepository, ChannelDeliveryRepository, ChannelAdapterAcceptanceRegistry, ChannelAcceptanceService, ChannelManagementRepository, ChannelManagementService, ChannelSecureHandoff, TelegramOffsetRepository, SlackRuntimeRepository, LarkRuntimeRepository, QqRuntimeRepository, DiscordRuntimeRepository, WechatEnrollmentRepository, WechatRuntimeRepository } from '../../../channels'
 import { createElectronChannelCredentialVault } from '../../../secrets/channels'
-import { createAssistantImageMessageService } from '../../../ai/assistant-platform/images/assistantImageMessageService'
-import { createGeneratedImageStorage } from '../../../storage/generatedImageStorage'
 import { createContentAddressedBlobStore } from '../../../storage/contentAddressedBlobs'
 import { setChannelAttachmentBlobStore } from './slots'
 import { configureChannelPosterOutbox, createChannelPosterOutbox } from '../../../storage/channelPosterOutbox'
-import { registerGeneratedImageScheme } from '../generatedImageProtocol'
-import { createAgentPlatformServices } from '../../../ai/agent-platform/services'
-import {
-  listAgentSessionEventEpochs,
-  listAgentSessionEventsByEpoch,
-  listAgentSessionEventsBySeqRange,
-  readAgentSessionEventLedgerSince
-} from '../../../ai/agent-platform/repositories/agentSessionEvents'
-import { createAgentPlatformDatabase } from '../../../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 import { setAskBotUsageDatabase } from './askBotUsageDatabase'
-import { createAssistantPlatformDatabase } from '../../../ai/assistant-platform/db/createAssistantPlatformDatabase'
-import { createAssistantPlatformRepositories } from '../../../ai/assistant-platform/repositories/createAssistantPlatformRepositories'
-import { createChannelSmokeRouter } from '../../../ai/agent-platform/channels/channelSmokeEnable'
-import { isChannelRuntimeFailureMirrorCode, mirrorRuntimeFailure } from '../../../ai/agent-platform/channels/channelRuntimeFailureMirror'
-import { createDiscordChannelSmoke } from '../../../ai/agent-platform/channels/discord/discordChannelSmoke'
-import { discordUserAgent } from '../../../ai/agent-platform/channels/discord/discordUserAgent'
-import { createLarkChannelSmoke } from '../../../ai/agent-platform/channels/lark/larkChannelSmoke'
-import { createQqChannelSmoke } from '../../../ai/agent-platform/channels/qq/qqChannelSmoke'
-import { createSlackChannelSmoke } from '../../../ai/agent-platform/channels/slack/slackChannelSmoke'
-import { createTelegramChannelSmoke } from '../../../ai/agent-platform/channels/telegram/telegramChannelSmoke'
+import { createChannelSmokeRouter } from '../../../channels/channelSmokeEnable'
+import { isChannelRuntimeFailureMirrorCode, mirrorRuntimeFailure } from '../../../channels/channelRuntimeFailureMirror'
+import { createDiscordChannelSmoke } from '../../../channels/discord/discordChannelSmoke'
+import { discordUserAgent } from '../../../channels/discord/discordUserAgent'
+import { createLarkChannelSmoke } from '../../../channels/lark/larkChannelSmoke'
+import { createQqChannelSmoke } from '../../../channels/qq/qqChannelSmoke'
+import { createSlackChannelSmoke } from '../../../channels/slack/slackChannelSmoke'
+import { createTelegramChannelSmoke } from '../../../channels/telegram/telegramChannelSmoke'
 import { describeActiveProxy, resolveActiveProxy } from '../../../network/activeProxyState'
 import { getPlatformFetch } from '../../../network/platformFetch'
-import { createAgentPlatformRepositories } from '../../../ai/agent-platform/repositories/createAgentPlatformRepositories'
-import { createAgentSqliteStoreWithOptions } from '../../../ai/agent-platform/store/agentSqliteStore'
-import { processBootId } from '../processBootId'
-import { createDefaultAgentPersistentState } from '../../../ai/agent-platform/store/agentPersistentStore'
 import { testModelProviderConnection } from '../../../ai/providers/providerConnection'
 import { createInUseModelPatrolRuntime } from '../../../ai/providers/inUseModelPatrolRuntime'
-import { createJsonFileStorage } from '../../../storage/jsonFileStorage'
 import { createJobRunSqliteStore } from '../../../jobs'
-import { createWorkspaceTestFixtureAgentSeed } from '../workspaceTestFixtures'
-import { createTaskAutomationSmokeSeed } from '../taskAutomationSmokeFixture'
+import { capabilityJobs } from '@capabilities/generated/capabilityJobs'
+import { listChannelAgentModelIds } from '../channelAgentDirectory'
 
 import type { createPlatformCore } from './platformCore'
 
 export type RepositoriesPorts = Readonly<{
   userDataPath: string
   core: ReturnType<typeof createPlatformCore>
-  /** 受保护区里的验收画像开关：构造期要读，按「没有时机语义的可变输入」从端口进。 */
-  taskAutomationSmokeProfile: { enabled: boolean }
 }>
 
 export function createRepositories(ports: RepositoriesPorts) {
-  const { userDataPath, core, taskAutomationSmokeProfile } = ports
-  const { settingsStore, providerStore, workspaceTestFixtures, shellTimeZone } = core
+  const { userDataPath, core } = ports
+  const { settingsStore, providerStore } = core
 
-const legacyAgentStorage = createJsonFileStorage<AgentStoreState>(
-  join(userDataPath, 'platform', 'agents.json'),
-  createDefaultAgentPersistentState()
-)
-const agentDatabase = createAgentPlatformDatabase(join(userDataPath, 'platform', 'agents.sqlite'))
+const agentDatabase = createPlatformDatabase(join(userDataPath, 'platform', 'agents.sqlite'))
 // 这个库全仓只打开这一次；`ask_bot` 记账要用它（迁移 0056 的 ai_token_usage）。
 setAskBotUsageDatabase(agentDatabase)
-const assistantDatabase = createAssistantPlatformDatabase(join(userDataPath, 'platform', 'assistants.sqlite'))
-const agentRepositories = createAgentPlatformRepositories(agentDatabase, { bootId: processBootId })
-const assistantRepositories = createAssistantPlatformRepositories(assistantDatabase, { bootId: processBootId })
-/**
- * T1/T2：生成图片落 `userData/generated-images/`（文件名 = 内容 hash），消息只存引用；
- * 渲染层通过 `app-image://generated-images/<hash>.<ext>` 读图（协议见 generatedImageProtocol.ts）。
- */
-const generatedImagesDirectory = join(userDataPath, 'generated-images')
-const generatedImageStorage = createGeneratedImageStorage({ directory: generatedImagesDirectory })
 /**
  * 日报海报的暂存区（`userData/channel-outbox/`）：与生成图**分目录**——来源不同，不能靠目录混用。
  * 这里建一次并登记到进程内单例，产品侧的 `publishToPhone` 取同一个实例（两处各建就会有两套记录）。
@@ -87,10 +54,6 @@ const channelPosterOutbox = createChannelPosterOutbox({
   now: () => new Date().toISOString()
 })
 configureChannelPosterOutbox(channelPosterOutbox)
-const assistantImageMessages = createAssistantImageMessageService({
-  repositories: assistantRepositories,
-  storage: generatedImageStorage
-})
 // 特权 scheme 必须在 app ready 之前注册（window 创建后只做 protocol.handle）。
 const channelInboundRepository = new ChannelInboundRepository(agentDatabase)
 const channelDeliveryRepository = new ChannelDeliveryRepository(agentDatabase)
@@ -105,7 +68,11 @@ const qqRuntimeRepository = new QqRuntimeRepository(agentDatabase)
 const discordRuntimeRepository = new DiscordRuntimeRepository(agentDatabase)
 const wechatEnrollmentRepository = new WechatEnrollmentRepository(agentDatabase)
 const wechatRuntimeRepository = new WechatRuntimeRepository(agentDatabase)
-const jobRunStore = createJobRunSqliteStore(join(userDataPath, 'platform', 'jobs.sqlite'))
+const jobRunStore = createJobRunSqliteStore(join(userDataPath, 'platform', 'jobs.sqlite'), {
+  capabilityIdsByDefinitionId: Object.fromEntries(
+    capabilityJobs.map((entry) => [entry.id, entry.capabilityId])
+  )
+})
 const channelCredentialVault = createElectronChannelCredentialVault({
   directory: join(userDataPath, 'platform', 'channel-secrets'),
   safeStorage
@@ -181,123 +148,18 @@ const channelManagementService = new ChannelManagementService({
     proxyProbe: () => describeActiveProxy('https://api.telegram.org')
   }
 })
-const agentStore = createAgentSqliteStoreWithOptions(
-  agentDatabase,
-  taskAutomationSmokeProfile.enabled
-    ? createTaskAutomationSmokeSeed('2026-07-17T00:00:00.000Z')
-    : workspaceTestFixtures.enabled
-      /* PLAT-33：只在 seam 命中时换上受控 agent/session 种子（受控流源桩需要归属）。 */
-      ? createWorkspaceTestFixtureAgentSeed('2026-10-06T00:00:00.000Z')
-      : createDefaultAgentPersistentState(),
-  {
-    legacyStateLoader: () => legacyAgentStorage.read()
-  }
-)
-
 const inUseModelPatrol = createInUseModelPatrolRuntime({
     listProviders: async () => (await providerStore.getState()).providers,
-    loadAgentModelIds: async () => {
-      const state = await agentStore.getState()
-      return state.agents.flatMap((agent) =>
-        [agent.model, agent.planModel, agent.smallModel].filter(
-          (id): id is string => typeof id === 'string' && id.length > 0
-        )
-      )
-    },
-    configuredDefaultModelIds: async () =>
-      Object.values((await settingsStore.get()).modelDefaults).filter(
-        (value) => typeof value === 'string' && value.trim().length > 0
-      ),
+    loadAgentModelIds: async () => listChannelAgentModelIds(agentDatabase),
     testConnection: async (providerId, modelId) => {
       const provider = await providerStore.resolveRuntimeProvider(providerId)
       if (!provider) return null
       return testModelProviderConnection(provider, { modelId, fetch: getPlatformFetch() })
     }
 })
-const agentServices = createAgentPlatformServices(agentStore, {
-  taskAutomation: {
-    getPolicyPreset: async () => (await settingsStore.get()).agent.taskAutomation.policyPreset,
-    setPolicyPreset: async (policyPreset) => {
-      await settingsStore.update({
-        agent: {
-          taskAutomation: { policyPreset }
-        }
-      })
-    },
-    hasEnabledDeliveryTarget: (channelId, agentId) => channelDeliveryRepository.hasEnabledTarget(channelId, agentId),
-    // 任务排期与「下次运行」都跟设置时区走；改时区当场生效，不等重启。
-    timeZone: () => shellTimeZone.get()
-  },
-  queries: {
-    agents: {
-      get: agentRepositories.agents.get,
-      list: agentRepositories.agents.list
-    },
-    workspaces: {
-      list: agentRepositories.workspaces.list,
-      getById: agentRepositories.workspaces.getById,
-      findByPath: agentRepositories.workspaces.findByPath
-    },
-    sessions: agentRepositories.sessions,
-    messages: {
-      listByCursor: agentRepositories.messages.listByCursor
-    },
-    tasks: {
-      get: agentRepositories.tasks.get,
-      list: agentRepositories.tasks.list,
-      listPage: agentRepositories.tasks.listPage,
-      listLogs: agentRepositories.taskRunLogs.list,
-      upsertLog: agentRepositories.taskRunLogs.upsert
-    },
-    taskRunLogs: {
-      get: agentRepositories.taskRunLogs.get,
-      getOwnerForTask: agentRepositories.taskRunLogs.getOwnerForTask
-    },
-    channelDeliveryAttempts: {
-      listTaskAttempts: channelDeliveryRepository.listTaskAttempts.bind(channelDeliveryRepository)
-    },
-    channelDeliveryTargets: {
-      hasEnabledTarget: channelDeliveryRepository.hasEnabledTarget.bind(channelDeliveryRepository)
-    },
-    // 过程事件账本只读面：注入的是函数本身，服务那边不知道库是 SQLite。
-    sessionEvents: {
-      listByEpoch: (input) => listAgentSessionEventsByEpoch(agentDatabase, input),
-      listBySeqRange: (input) => listAgentSessionEventsBySeqRange(agentDatabase, input),
-      listEpochs: (input) => listAgentSessionEventEpochs(agentDatabase, input),
-      ledgerSince: () => readAgentSessionEventLedgerSince(agentDatabase)
-    },
-    taskMutationAudits: {
-      listByTask: agentRepositories.taskMutationAudits.listByTask,
-      listByAgent: agentRepositories.taskMutationAudits.listByAgent
-    },
-    channels: {
-      list: agentRepositories.channels.list,
-      findBySessionId: agentRepositories.channels.findBySessionId,
-      listByTaskId: (taskId: string) => {
-        const channelIds = new Set(
-          agentRepositories.channelTaskSubscriptions.listByTaskId(taskId).map((item) => item.channelId)
-        )
-        return agentRepositories.channels.listAll().filter((channel) => channelIds.has(channel.id))
-      },
-      listTaskIdsByChannelId: (channelId: string) =>
-        agentRepositories.channelTaskSubscriptions.listByChannelId(channelId).map((item) => item.taskId),
-      upsert: agentRepositories.channels.upsert,
-      delete: agentRepositories.channels.delete,
-      replaceSubscriptionsForTask: agentRepositories.channelTaskSubscriptions.replaceForTask
-    }
-  }
-})
-
   return {
-    legacyAgentStorage,
     agentDatabase,
-    assistantDatabase,
-    agentRepositories,
-    assistantRepositories,
-    generatedImagesDirectory,
-    generatedImageStorage,
     channelPosterOutbox,
-    assistantImageMessages,
     channelInboundRepository,
     channelDeliveryRepository,
     channelManagementRepository,
@@ -313,8 +175,6 @@ const agentServices = createAgentPlatformServices(agentStore, {
     jobRunStore,
     channelCredentialVault,
     channelManagementService,
-    agentStore,
     inUseModelPatrol,
-    agentServices,
   }
 }

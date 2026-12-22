@@ -1,0 +1,58 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+
+import { capabilityRegistry } from '@capabilities/generated/capabilityRegistry'
+import { capabilityAssembly } from '@capabilities/generated/capabilityAssembly'
+import { productServiceRoutes } from '@products/generated/productServiceRoutes'
+import '@products/generated/productRuntimeEntries'
+
+vi.mock('electron', () => ({
+  net: { fetch: vi.fn(async () => new Response('{}')) },
+  app: { getPath: () => tmpdir() }
+}))
+import { runCapabilityAssembly } from './capabilityAssembly'
+import { currentCapabilityQueryDispatch } from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
+import { createDeferredAnalysisRepository, resetAnalysisRepositoryForTests } from '@platform/ai/analysis-run/store/analysisRepositoryRuntime'
+
+describe('full capability assembly', () => {
+  it('configures every enabled capability with the unified ports', async () => {
+    resetAnalysisRepositoryForTests()
+    const dir = mkdtempSync(join(tmpdir(), 'macrobay-assembly-'))
+    const register = vi.fn()
+    const jobRuntime = {
+      registerHandler: vi.fn(), removeHandler: vi.fn(), setSchedule: vi.fn(), removeSchedule: vi.fn(), enqueueManual: vi.fn(),
+      listRuns: vi.fn(() => []), listDefinitions: vi.fn(() => []), registerDefinition: vi.fn(), removeDefinition: vi.fn(),
+      listScheduled: vi.fn(() => []), enqueueDefinition: vi.fn(async () => ({ id: 'run' })), start: vi.fn(), dispose: vi.fn()
+    }
+    const ports = {
+      productId: 'crypto', dataDir: dir, now: () => new Date().toISOString(), newId: () => crypto.randomUUID(),
+      log: vi.fn(), jobRuntime, workerRuntime: { start: vi.fn(), dispose: vi.fn() }, eventBusRuntime: { emit: vi.fn(), on: vi.fn(() => () => undefined) },
+      ipc: { register, emit: vi.fn() },
+      notifications: { submit: vi.fn(async () => ({ state: 'submitted' })), redeliverPush: vi.fn(), clearAlarmByIdentity: vi.fn() },
+      platformFetch: vi.fn(async () => new Response('{}')), getNetworkSettings: async () => ({}),
+      createPlatformWebSocket: () => class {}, getAppLanguage: async () => 'zh-CN' as const, getTimeZone: () => 'UTC',
+      getProviderState: async () => ({ providers: [] }), secretVault: {}, webSearch: {}, webEvidence: undefined,
+      structuredModelInvocation: { invoke: vi.fn(async () => ({})) }, analysisRepository: createDeferredAnalysisRepository(), workLog: {},
+      readPorts: { get: () => undefined }, onSettingsCommitted: vi.fn(() => () => undefined),
+      registerCache: vi.fn(), registerDisposer: vi.fn(() => () => undefined)
+    } as never
+    const enabled = capabilityAssembly.map((entry: { capabilityId: string }) => entry.capabilityId)
+    expect(enabled).toContain('intelligence')
+    const serviceRoutes = Object.keys(productServiceRoutes)
+    await runCapabilityAssembly({
+      enabledCapabilities: enabled,
+      ports,
+      productId: 'crypto',
+      serviceRoutes
+    })
+    expect(currentCapabilityQueryDispatch()).toBeDefined()
+    const expected = Object.entries(productServiceRoutes)
+      .map(([method, productId]) => `${productId}:${method}`)
+    expect(expected).toHaveLength(148)
+    const registered = register.mock.calls.map(([productId, method]) => `${productId}:${method}`)
+    expect(new Set(registered).size).toBe(registered.length)
+    expect(registered.sort()).toEqual(expected.sort())
+  })
+})

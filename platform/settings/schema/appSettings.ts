@@ -6,12 +6,28 @@ import {
   createDefaultAgentObservabilitySettings,
   normalizeAgentObservabilitySettings,
   type AgentObservabilitySettings
-} from '../../ai/agent-platform/runtime/agentObservabilitySettings'
+} from '../../ai/agent/contracts/agentObservabilitySettings'
 import {
   createDefaultWebSearchSettings,
   normalizeWebSearchSettings,
   type WebSearchSettings
 } from '../../ai/web-search/contracts/webSearchSettings'
+import {
+  createDefaultAgentWindowSettings,
+  createDefaultMainWindowSettings,
+  normalizeAgentWindowSettings,
+  normalizeMainWindowSettings,
+  type AgentWindowSettings,
+  type MainWindowSettings
+} from './windowPlacement'
+
+export {
+  createDefaultAgentWindowSettings,
+  createDefaultMainWindowSettings,
+  normalizeAgentWindowSettings,
+  normalizeMainWindowSettings
+}
+export type { AgentWindowSettings, MainWindowSettings, WindowPlacement } from './windowPlacement'
 
 export const supportedLanguages = ['zh-CN', 'en-US'] as const
 export const supportedThemeModes = ['system', 'light', 'dark'] as const
@@ -83,22 +99,6 @@ export type AgentSettings = {
   sessionNamingEnabled: boolean
   sessionNamingPrompt: string
   sessionNamingModelId: string
-  taskAutomation: {
-    policyPreset: 'balanced' | 'conservative'
-  }
-}
-
-/**
- * 模型服务页顶部「默认模型」的 4 个选择。值形如 `providerId:modelId`，空串=未选择。
- * （此前平台只有两个命名模型字段，这 4 项没有存储位；这里新增一个独立分组，避免和命名设置混用。）
- */
-export type ModelDefaultsSettings = {
-  assistantModelId: string
-  /** 智能体默认模型；候选只含能被智能体选中的模型（见 modelServiceDefaultModels）。 */
-  agentModelId: string
-  fastModelId: string
-  translationModelId: string
-  imageModelId: string
 }
 
 export type AssistantPlatformSettings = {
@@ -144,12 +144,13 @@ export type AppSettings = {
   network: NetworkSettings
   agent: AgentSettings
   assistant: AssistantPlatformSettings
-  modelDefaults: ModelDefaultsSettings
   chat: ChatSettings
   notifications: NotificationSettings
   observability: ObservabilitySettings
   webSearch: PlatformWebSearchSettings
   updates: UpdateSettings
+  agentWindow: AgentWindowSettings
+  mainWindow: MainWindowSettings
 }
 
 export type AppSettingsPatch = Partial<Record<keyof AppSettings, unknown>>
@@ -189,20 +190,12 @@ export function createDefaultAppSettings(): AppSettings {
       sessionPanelPosition: 'left',
       sessionNamingEnabled: true,
       sessionNamingPrompt: '',
-      sessionNamingModelId: '',
-      taskAutomation: { policyPreset: 'balanced' }
+      sessionNamingModelId: ''
     },
     assistant: {
       topicNamingEnabled: true,
       topicNamingPrompt: '',
       topicNamingModelId: ''
-    },
-    modelDefaults: {
-      assistantModelId: '',
-      agentModelId: '',
-      fastModelId: '',
-      translationModelId: '',
-      imageModelId: ''
     },
     chat: {
       messageStyle: 'plain',
@@ -215,7 +208,9 @@ export function createDefaultAppSettings(): AppSettings {
     notifications: createDefaultNotificationRuntimeSettings(),
     observability: createDefaultAgentObservabilitySettings(),
     webSearch: createDefaultWebSearchSettings(),
-    updates: createDefaultUpdateSettings()
+    updates: createDefaultUpdateSettings(),
+    agentWindow: createDefaultAgentWindowSettings(),
+    mainWindow: createDefaultMainWindowSettings()
   }
 }
 
@@ -317,12 +312,13 @@ export function normalizeAppSettings(
     network: normalizeNetworkSettings(candidate.network, defaults.network),
     agent: normalizeAgentSettings(candidate.agent, defaults.agent),
     assistant: normalizeAssistantPlatformSettings(candidate.assistant, defaults.assistant),
-    modelDefaults: normalizeModelDefaultsSettings(candidate.modelDefaults, defaults.modelDefaults),
     chat: normalizeChatSettings(candidate.chat, defaults.chat),
     notifications: normalizeNotificationSettings(candidate.notifications, defaults.notifications, onUnknownNotificationField),
     observability: normalizeAgentObservabilitySettings(candidate.observability, defaults.observability),
     webSearch: normalizeWebSearchSettings(candidate.webSearch, defaults.webSearch),
-    updates: normalizeUpdateSettings(candidate.updates, defaults.updates)
+    updates: normalizeUpdateSettings(candidate.updates, defaults.updates),
+    agentWindow: normalizeAgentWindowSettings(candidate.agentWindow, defaults.agentWindow),
+    mainWindow: normalizeMainWindowSettings(candidate.mainWindow, defaults.mainWindow)
   }
 }
 
@@ -339,23 +335,6 @@ export function normalizeUpdateSettings(
   const candidate = value as Partial<Record<keyof UpdateSettings, unknown>>
   return {
     checkEnabled: typeof candidate.checkEnabled === 'boolean' ? candidate.checkEnabled : defaults.checkEnabled
-  }
-}
-
-export function normalizeModelDefaultsSettings(
-  value: unknown,
-  defaults: ModelDefaultsSettings = createDefaultAppSettings().modelDefaults
-): ModelDefaultsSettings {
-  if (!value || typeof value !== 'object') return defaults
-  const candidate = value as Partial<Record<keyof ModelDefaultsSettings, unknown>>
-  const read = (key: keyof ModelDefaultsSettings): string =>
-    typeof candidate[key] === 'string' ? (candidate[key] as string).trim() : defaults[key]
-  return {
-    assistantModelId: read('assistantModelId'),
-    agentModelId: read('agentModelId'),
-    fastModelId: read('fastModelId'),
-    translationModelId: read('translationModelId'),
-    imageModelId: read('imageModelId')
   }
 }
 
@@ -380,19 +359,7 @@ export function normalizeAgentSettings(
     sessionNamingModelId:
       typeof candidate.sessionNamingModelId === 'string'
         ? candidate.sessionNamingModelId.trim()
-        : defaults.sessionNamingModelId,
-    taskAutomation: {
-      policyPreset:
-        candidate.taskAutomation &&
-        typeof candidate.taskAutomation === 'object' &&
-        (candidate.taskAutomation as { policyPreset?: unknown }).policyPreset === 'conservative'
-          ? 'conservative'
-          : candidate.taskAutomation &&
-              typeof candidate.taskAutomation === 'object' &&
-              (candidate.taskAutomation as { policyPreset?: unknown }).policyPreset === 'balanced'
-            ? 'balanced'
-            : defaults.taskAutomation.policyPreset
-    }
+        : defaults.sessionNamingModelId
   }
 }
 

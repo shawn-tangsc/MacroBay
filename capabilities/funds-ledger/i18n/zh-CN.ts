@@ -1,0 +1,151 @@
+export const fundsLedgerTextZh = {
+  "pages": {
+    "intelligence": {
+      "portal": {
+        "data": {
+          "temporarilyUnavailable": "暂时读不到",
+          "retry": "再试一次",
+          "sourcesNotEnabled": "来源没有启用",
+          "sourcesNotEnabledWithSource": "来源没有启用（{source}）"
+        },
+        "dashboard": {
+          "capitalConditions": {
+            "title": "资金面",
+            "waiting": "正在读取…",
+            "empty": "暂时没有可用的资金面数据。",
+            "contractMismatch": "这块数据的格式来自另一个版本，这次读不出来。完全退出观潮后重新打开才会恢复——刷新页面不够。",
+            "stablecoin": "稳定币",
+            "asset": "资产",
+            "totalSupply": "总供给",
+            "totalSupplySourceNote": "总量取自 DefiLlama 公开 API（全部美元稳定币逐个相加）。官网首页那个总数是另一套汇总，两者会差几个十亿美元——不是数据错，是口径不同。",
+            "change1d": "1D",
+            "change7d": "7D",
+            "change30d": "30D",
+            "stablecoinInsufficient": "数据不足",
+            "latest": "最新",
+            "windowDays": "{days} 日",
+            "cumulativeShortfall": "不足 {days} 天",
+            "cumulativeShortfallDetail": "这个窗口累计最新的 {days} 个连续交易日，现在读到 {covered} 天，缺的那几天没有数据，所以不给数。",
+            "streakColumn": "连续",
+            "rowAsOf": "截至 {day}",
+            "rowSourceLinkAria": "打开 {name} 的数据来源",
+            "liveTotal": "盘中 {value}（{day}）",
+            "liveTotalChange": "盘中 {value}（{day}）· 较昨日结算 {change}",
+            "todayRowName": "{day} 盘中",
+            "liveMark": "盘中 · 未定稿",
+            "liveSeries": "盘中 · 未定稿",
+            "liveShort": "盘中",
+            "streakDays": "{count} 个交易日",
+            "streakDaySingle": "1 个交易日",
+            "shortFlowDirections": {
+              "inflow": "净流入",
+              "outflow": "净流出",
+              "zero": "持平"
+            },
+            "lead": {
+              "title": "外部资金条件",
+              "window": "日频 · 近 90 天 · 各条以行内截止日为准",
+              "windowHelp": "日频收盘价，通常滞后一个交易日；周末与假期没有读数，不补。",
+              "scopeNote": "信用利差与美元融资是钱松不松的先行证据，读数归属资金账房，不用来判断价格状态。",
+              "infoAria": "外部资金条件的口径",
+              "creditGroup": "钱贵不贵 · 信用利差",
+              "usdGroup": "钱松不松 · 美元供给",
+              "storyLabel": "分析",
+              "chartAria": "外部资金条件走势：{from} 至 {to}；{series}。",
+              "asOf": "截至 {date}",
+              "row": {
+                "hy": "信用利差 HY",
+                "ig": "信用利差 IG",
+                "reverseRepo": "隔夜逆回购",
+                "tga": "财政部账户",
+                "usdJpy": "美元兑日元"
+              },
+              "trendAria": "{name} 近 90 天走势",
+              "state": {
+                "not-integrated": "未接入",
+                "unavailable": "没读到",
+                "no-readings": "没有读数"
+              },
+              "change": {
+                "widen": "较上次走阔 {amount}",
+                "narrow": "较上次收窄 {amount}",
+                "flat": "较上次持平",
+                "rise": "较上次上升 {amount}",
+                "fall": "较上次下降 {amount}",
+                "increase": "较上次增加 {amount}",
+                "decrease": "较上次减少 {amount}"
+              }
+            },
+            "observedAt": "观测时间",
+            "etfFlow": "市场资金流",
+            "chartWindow": "最近 7 天 · 单位：百万美元",
+            "chartWindowHelp": "今天还没有读数时，图上不显示今天，窗口往前退一天，仍然是 7 天。",
+            "fundsColumn": "稳定币净流入",
+            "btc": "BTC ETF",
+            "eth": "ETH ETF",
+            "etfScope": "美国现货 ETF",
+            "infoAria": "本卡口径说明",
+            "chartScopeNoteEtf": "BTC / ETH 是美国现货 ETF 的净流，不是同一批钱。",
+            "columnScopeNote": "列口径：稳定币列＝全部美元稳定币；BTC / ETH 列＝美国现货 ETF。",
+            "etfUnknown": "未知",
+            "etfMissingSourceUnreadable": "这次没读到，这一支暂时没有数据",
+            "etfMissingAssetMissing": "这一支完全没有数据",
+            "etfMissingValueMissing": "最新一天没有净流入数据",
+            "etfComparisonUnaligned": "两支窗口不等长，对比列不可比",
+            "etfComparisonLagging": "落后 {days} 个交易日",
+            "expandDaily": "查看逐日数据",
+            "dailyDialogTitle": "市场资金流 · 逐日数据",
+            "dailyCaption": "逐日数值",
+            "dailyUnits": "百万美元",
+            "dailyFundsShort": "稳定币",
+            "dateColumn": "日期",
+            "flowNotEnoughDays": "最近 7 天里只有 {days} 天有数据。",
+            "flowNoDays": "这 7 天没有可用的资金流数据。",
+            "a11yAmountYi": "{value} 亿美元",
+            "a11yAmountWan": "{value} 万",
+            "a11yNoFlow": "没有净流入",
+            "a11yLabel": "{direction} {amount}",
+            "flowDirections": {
+              "inflow": "净流入",
+              "outflow": "净流出",
+              "zero": "持平"
+            },
+            "refresh": "重新采集来源",
+            "refreshFailed": "重新采集失败，请稍后重试。",
+            "staleRead": "这次刷新没读出来，下面是上一次的读数。",
+            "signalChip": "3 日净流 {amount} · 常态 {multiple}",
+            "signalInsufficient": "数据不齐",
+            "signalInsufficientWindowGap": "最近三个交易日不连续，中间缺的那天没有数据，这条不判",
+            "signalInsufficientBaseline": "常态基线还不足 20 个交易日，这条不判",
+            "signalInsufficientNotFresh": "最新一个定稿交易日已经六天以上没有更新，这条暂时判不了",
+            "signalInsufficientReason": "数据不齐：这条暂时判不了",
+            "signalTooltip": "{rule}｜窗口 {window}｜{kind}",
+            "signalRuleName": "ETF 资金流异常",
+            "signalRuleWindow": "3 个交易日",
+            "signalKindObserved": "来源报告的事实",
+            "signalAriaAlert": "{chip}，{asset}",
+            "signalChipOpen": "{chip}，打开口径与来源",
+            "signalDetailTitle": "ETF 资金流异常",
+            "signalDetailRule": "规则",
+            "signalDetailWindow": "窗口",
+            "signalDetailCumulative": "三日累计",
+            "signalDetailCoverage": "覆盖",
+            "signalCoverage": "{covered}/{required} 个交易日",
+            "signalDetailTradingDay": "数据所属交易日（UTC）",
+            "signalDetailObservedAt": "观测时间",
+            "signalDetailNote": "这是来源报告的净流事实，不是本机推算；数据所属交易日与观测时间不是同一件事。",
+            "signalDetailDialogTitle": "ETF 资金流异常 · 口径与来源",
+            "signalDetailHelpLabel": "口径与来源说明",
+            "signalInsufficientHelpLabel": "数据不齐说明",
+            "signalDetailGroupAnalysis": "这次分析",
+            "signalDetailGroupReadings": "读数",
+            "signalDetailGroupTime": "时间与来源"
+          },
+          "crossAsset": {
+            "enableData": "启用数据"
+          }
+        }
+      }
+    }
+  }
+} as const

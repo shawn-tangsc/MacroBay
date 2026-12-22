@@ -1,6 +1,6 @@
 import type { McpServerTool, McpToolCallResult } from '../../../mcp/server'
-import type { ProductAgentToolHandlerContext } from '../../../ai/agent-platform/productTools/productAgentToolBootstrapContracts'
-import type { ProductAgentToolResolvedRegistration } from '../../../ai/agent-platform/productTools/productAgentToolSchemas'
+import type { ProductAgentToolHandlerContext } from '../../../ai/product-tools/productAgentToolBootstrapContracts'
+import type { ProductAgentToolResolvedRegistration } from '../../../ai/product-tools/productAgentToolSchemas'
 
 /**
  * Owner: platform/desktop/main/mcp。
@@ -73,8 +73,8 @@ async function callRegistration(
     productId: registration.productId,
     toolName: registration.toolName,
     schemaVersion: registration.schemaVersion,
-    agentId: options.agentId ?? 'bypass-embed',
-    agentSessionId: options.agentSessionId ?? 'bypass-embed',
+    agentId: options.agentId ?? 'dsh',
+    agentSessionId: options.agentSessionId ?? 'dsh',
     signal: new AbortController().signal,
     log: async (entry) => options.log?.(entry)
   }

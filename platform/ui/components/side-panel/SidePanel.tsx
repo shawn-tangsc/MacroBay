@@ -11,7 +11,8 @@ import './sidePanel.css'
 /**
  * 并排侧面板（形态：`docs-private/05-desktop/ui-audit/side-panel-form-2026-11-02.md`）。
  *
- * 判据：**面板出现时读者还能看到并点到主内容 → `SidePanel`；不能 → `Drawer`**。
+ * 判据（三件并存，各写一处）：**面板出现时读者还能看到并点到主内容 → `SidePanel`；
+ * 要遮罩 / `inert` / Esc 栈 / 关掉后回焦 → `side-drawer/`；其它普通层 → `drawer/`**。
  * 所以它没有遮罩、不锁焦点、也不监听全局 Esc——读者本来就该能在两侧之间来回走，
  * 抢走 Esc 会和页面里的 Esc 打架。
  *

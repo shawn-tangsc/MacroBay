@@ -1,4 +1,4 @@
-import type { ChannelManagementResult } from '@platform/ai/agent-platform/channels/ChannelManagementContracts'
+import type { ChannelManagementResult } from '@platform/channels/ChannelManagementContracts'
 import { CHANNEL_DISPLAY_NAME } from '@platform/channels/channelDisplayNames'
 import type { PlatformText } from '../../../i18n/platformText'
 import type { Channel } from './channelSettingsPresentation'

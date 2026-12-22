@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { ChannelDeliveryTransportRouter } from '../../ai/agent-platform/channels/ChannelDeliveryTransportRouter'
+import { ChannelDeliveryTransportRouter } from '../../channels/ChannelDeliveryTransportRouter'
 import type {
   ChannelDeliveryTransport,
   ChannelDeliveryTransportResult,
   ChannelImageTransport
-} from '../../ai/agent-platform/channels/ChannelDeliveryContracts'
-import { QqApiClient } from '../../ai/agent-platform/channels/qq/QqApiClient'
-import { QqDeliveryTransport } from '../../ai/agent-platform/channels/qq/QqDeliveryTransport'
+} from '../../channels/ChannelDeliveryContracts'
+import { QqApiClient } from '../../channels/qq/QqApiClient'
+import { QqDeliveryTransport } from '../../channels/qq/QqDeliveryTransport'
 import { createChannelPosterSend, type PosterChannel } from './channelPosterSend'
 
 /**

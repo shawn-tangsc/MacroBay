@@ -33,7 +33,7 @@ export type TaskFailureNotifierDeps = {
    * 为什么是快照而不是引用：历史跨天读，作业可能已经停用、定义没了；查注册表会改写历史。
    * 为什么存两份：读取端仍按当前语言选，切英文时这句话跟着变。
    */
-  taskNameSnapshot: (input: { definitionId: string; productId?: string }) =>
+  taskNameSnapshot: (input: { definitionId: string }) =>
     { 'zh-CN': string; 'en-US': string } | undefined
   /** 读者时区的一天（`YYYY-MM-DD`），用于「同任务 + 同一天」去重。 */
   dayToken: (instant: string) => string
@@ -44,14 +44,14 @@ export function createTaskFailureNotifier(deps: TaskFailureNotifierDeps) {
     if (input.cause !== 'executed' || input.run.status !== 'failed') return Promise.resolve()
 
     const { run } = input
-    const taskName = deps.taskNameSnapshot({ definitionId: run.definitionId, productId: run.productId })
+    const taskName = deps.taskNameSnapshot({ definitionId: run.definitionId })
     if (taskName === undefined) return Promise.resolve()
 
     const completedAt = run.completedAt ?? run.startedAt ?? run.createdAt
     const deeplink = {
-      scope: run.owner === 'product' ? ('product' as const) : ('platform' as const),
-      ...(run.productId === undefined ? {} : { productId: run.productId }),
-      settingsSectionId: 'task-automation',
+      scope: 'platform' as const,
+      // 壳里真实的任务自动化设置分区 id（`builtInNavEntries.ts`）；旧 id 已不存在。
+      settingsSectionId: 'scheduled-jobs',
       entityType: 'job-definition',
       entityId: run.definitionId
     }

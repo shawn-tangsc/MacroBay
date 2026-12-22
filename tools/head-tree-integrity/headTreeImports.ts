@@ -33,12 +33,22 @@ const SPECIFIER_PATTERN = /\b(?:from|import|require)\s*\(?\s*(['"])([^'"\n]+)\1/
  * 它们写的是别人文件里的一句 import。不判字符串，这些断言会各自变成一条假 red，
  * 而假 red 会把真 red 一起淹掉。引号奇偶就够了：真 import 前面不该有未闭合的引号。
  */
-function insideStringLiteral(text: string, index: number): boolean {
+/**
+ * 整个源文件逐字符标出「是否处在字符串 / 模板字面量里」。
+ *
+ * 必须跨行：生成器模板（如 `platform/capability-registry/render.ts` 里的
+ * ``return `... import type ... from '../data-sources/...' ...` ``）是一个多行模板字符串，
+ * 只按单行判会把它当成真实 import，而相对路径是相对生成器的，必然指到不存在的文件。
+ */
+function insideStringMask(source: string): Uint8Array {
+  const inside = new Uint8Array(source.length)
   let open: string | null = null
-  for (let cursor = 0; cursor < index; cursor += 1) {
-    const character = text[cursor]
+  for (let cursor = 0; cursor < source.length; cursor += 1) {
+    const character = source[cursor]
+    if (open !== null) inside[cursor] = 1
     if (character === '\\') {
       cursor += 1
+      if (cursor < source.length && open !== null) inside[cursor] = 1
       continue
     }
     if (open === null) {
@@ -47,7 +57,7 @@ function insideStringLiteral(text: string, index: number): boolean {
       open = null
     }
   }
-  return open !== null
+  return inside
 }
 
 /**
@@ -59,18 +69,21 @@ function insideStringLiteral(text: string, index: number): boolean {
  */
 export function parseImportSpecifiers(file: string, source: string): HeadTreeImport[] {
   const found: HeadTreeImport[] = []
-  const lines = source.split('\n')
-  for (const [index, text] of lines.entries()) {
-    SPECIFIER_PATTERN.lastIndex = 0
-    let match: RegExpExecArray | null
-    while ((match = SPECIFIER_PATTERN.exec(text)) !== null) {
-      const specifier = match[2]
-      if (specifier === undefined) continue
-      // 模板字面量拼出来的路径（`'../${id}/x'`）本来就不是静态可判的。
-      if (specifier.includes('${')) continue
-      if (insideStringLiteral(text, match.index)) continue
-      found.push({ file, line: index + 1, specifier: stripQuery(specifier) })
+  const inside = insideStringMask(source)
+  let line = 1
+  let lineCursor = 0
+  SPECIFIER_PATTERN.lastIndex = 0
+  let match: RegExpExecArray | null
+  while ((match = SPECIFIER_PATTERN.exec(source)) !== null) {
+    const specifier = match[2]
+    if (specifier === undefined) continue
+    // 模板字面量拼出来的路径（`'../${id}/x'`）本来就不是静态可判的。
+    if (specifier.includes('${')) continue
+    if (inside[match.index] === 1) continue
+    for (; lineCursor < match.index; lineCursor += 1) {
+      if (source[lineCursor] === '\n') line += 1
     }
+    found.push({ file, line, specifier: stripQuery(specifier) })
   }
   return found
 }

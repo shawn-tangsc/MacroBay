@@ -1,0 +1,215 @@
+{
+  "committed": {
+    "runId": "mi-ar-golden-1",
+    "summary": {
+      "id": "mi-as-golden-1",
+      "schemaVersion": 3,
+      "analysisKind": "market",
+      "analysisRunId": "mi-ar-golden-1",
+      "eventGroupId": "mi-eg-golden-1",
+      "version": 1,
+      "proseLanguage": "zh-CN",
+      "conclusion": {
+        "direction": "bearish",
+        "summary": "稳定币与 ETF 两条腿同向偏弱，资金面短期偏空。",
+        "change": "较上一次快照，资金面读数出现变化。",
+        "causalChain": "资金净流出 → 边际买盘减弱 → 对风险资产价格形成压制 → 因此短期偏空。",
+        "conditions": [
+          "若后续资金面读数转为净流入，则本判断失效。"
+        ],
+        "macro": null,
+        "evidenceStrength": "资金面读数支持偏空判断。",
+        "dataGaps": []
+      },
+      "knownFacts": [
+        {
+          "factId": "mi-fact-cross-asset-BTC-price-return-15m-2026-12-20T00-00-00-000Z-1h-15m",
+          "statement": "资金面读数显示资金在撤出。",
+          "evidenceRefIds": [
+            "query:binance-futures-positioning:cross-asset:BTC:price-return-15m:2026-12-20T00:00:00.000Z:13"
+          ]
+        }
+      ],
+      "transmissionHypotheses": [],
+      "marketReaction": [],
+      "supportingEvidence": [
+        {
+          "statement": "资金面读数偏弱。",
+          "evidenceRefId": "query:binance-futures-positioning:cross-asset:BTC:price-return-15m:2026-12-20T00:00:00.000Z:13"
+        }
+      ],
+      "counterEvidence": [],
+      "scenarios": [
+        {
+          "asset": "BTC",
+          "horizon": "0-15m",
+          "baseCase": "资金面偏弱，价格承压。",
+          "conditions": [
+            "资金面继续净流出。"
+          ],
+          "invalidation": {
+            "kind": "instant",
+            "at": "2026-12-20T00:00:00.000Z",
+            "statement": "若资金面转为净流入，则判断失效。"
+          },
+          "status": "pending"
+        }
+      ],
+      "directions": [
+        {
+          "horizon": "short",
+          "direction": "bearish",
+          "rationale": "资金面净流出。",
+          "confidence": "low",
+          "evidenceRefIds": [
+            "query:binance-futures-positioning:cross-asset:BTC:price-return-15m:2026-12-20T00:00:00.000Z:13"
+          ]
+        },
+        {
+          "horizon": "medium",
+          "direction": "range",
+          "rationale": "中期方向取决于后续读数。",
+          "confidence": "low",
+          "evidenceRefIds": [
+            "query:binance-futures-positioning:cross-asset:BTC:price-return-15m:2026-12-20T00:00:00.000Z:13"
+          ]
+        },
+        {
+          "horizon": "long",
+          "direction": "range",
+          "rationale": "长期证据不足。",
+          "confidence": "low",
+          "evidenceRefIds": [
+            "query:binance-futures-positioning:cross-asset:BTC:price-return-15m:2026-12-20T00:00:00.000Z:13"
+          ]
+        }
+      ],
+      "nextCatalysts": [],
+      "dataCaveats": [],
+      "evidenceRefs": [
+        "query:binance-futures-positioning:cross-asset:BTC:price-return-15m:2026-12-20T00:00:00.000Z:13"
+      ],
+      "createdAt": "2026-12-20T00:00:00.000Z"
+    },
+    "predictions": [
+      {
+        "id": "mi-pr-golden-2",
+        "schemaVersion": 1,
+        "summaryId": "mi-as-golden-1",
+        "asset": "BTC",
+        "horizonStart": "2026-12-20T00:00:00.000Z",
+        "horizonEnd": "2026-12-20T00:15:00.000Z",
+        "baseCase": "资金面偏弱，价格承压。",
+        "conditions": [
+          "资金面继续净流出。"
+        ],
+        "nextCatalyst": null,
+        "status": "pending",
+        "verificationDueAt": "2026-12-20T00:15:00.000Z",
+        "createdAt": "2026-12-20T00:00:00.000Z",
+        "invalidation": "若资金面转为净流入，则判断失效。"
+      }
+    ],
+    "timeline": {
+      "id": "mi-tl-golden-3",
+      "schemaVersion": 1,
+      "eventGroupId": "mi-eg-golden-1",
+      "analysisRunId": "mi-ar-golden-1",
+      "kind": "analysis",
+      "status": "published",
+      "occurredAt": "2026-12-20T00:00:00.000Z",
+      "summaryRef": "mi-as-golden-1",
+      "safeTitle": "市场分析已生成",
+      "safeExcerpt": "稳定币与 ETF 两条腿同向偏弱，资金面短期偏空。",
+      "direction": "bearish",
+      "version": 1
+    }
+  },
+  "push": {
+    "notice": {
+      "runId": "mi-ar-golden-1",
+      "triggerKey": "signal.capital.stablecoin-flow-7d",
+      "bucket": "signal:mi-eg-golden-1",
+      "moduleId": "capital",
+      "sourceAgentId": "zodiac-goat",
+      "cutoff": "2026-12-20T00:00:00.000Z",
+      "summary": "稳定币与 ETF 两条腿同向偏弱，资金面短期偏空。",
+      "conclusionDirection": "bearish",
+      "occurredAt": "2026-12-20T00:00:00.000Z"
+    },
+    "request": {
+      "eventTypeId": "market-intelligence.analysis.conclusion",
+      "sourceAgentId": "zodiac-goat",
+      "dedupeVars": {
+        "builder": "template",
+        "vars": {
+          "triggerKey": "signal.capital.stablecoin-flow-7d",
+          "cutoff": "2026-12-20T00:00:00.000Z"
+        }
+      },
+      "rendered": {
+        "zh-CN": {
+          "title": "🐐 未羊 · 资金面",
+          "reason": "这条提醒来自你正在等的这次分析。",
+          "reasonKind": "internal",
+          "body": "稳定币与 ETF 两条腿同向偏弱，资金面短期偏空。"
+        },
+        "en-US": {
+          "title": "🐐 Goat · Fund flows",
+          "reason": "This notice comes from the analysis you were waiting for.",
+          "reasonKind": "internal",
+          "body": "稳定币与 ETF 两条腿同向偏弱，资金面短期偏空。"
+        }
+      },
+      "actions": [],
+      "occurredAt": "2026-12-20T00:00:00.000Z"
+    },
+    "outcome": {
+      "runId": "mi-ar-golden-1",
+      "state": "pushed",
+      "recordedAt": "2026-12-20T00:00:00.000Z"
+    }
+  },
+  "workRecord": {
+    "workLogContent": {
+      "titleParams": {
+        "object": "稳定币 7 日净流 · +5"
+      },
+      "payload": {
+        "summary": "读数：稳定币总量 100，7 日 +5\n资金面：在收紧（池子在缩）"
+      }
+    },
+    "capitalRecord": {
+      "runId": "mi-ar-golden-1",
+      "profile": "capital",
+      "stablecoinDataDay": "2026-12-20",
+      "stablecoinTotalUsd": 100,
+      "stablecoinChange1dUsd": -10,
+      "stablecoinChange7dUsd": 5,
+      "stablecoinChange30dUsd": 20,
+      "stablecoinChange1dPercent": null,
+      "stablecoinChange7dPercent": null,
+      "stablecoinChange30dPercent": null,
+      "stablecoinTodayTotalUsd": null,
+      "stablecoinCoveredDays": null,
+      "etfTradingDay": "2026-08-28",
+      "etfBtcNetFlowUsd": 1000000,
+      "etfEthNetFlowUsd": null,
+      "etfWindow3dUsd": 3000000,
+      "etfWindow5dUsd": 5000000,
+      "etfWindow20dUsd": 20000000,
+      "etfCoveredSessions": null,
+      "etfRequiredSessions": null,
+      "etfSourceId": null,
+      "asOf": "2026-12-20T00:00:00.000Z",
+      "gaps": [],
+      "trigger": {
+        "triggerKey": "signal.capital.stablecoin-flow-7d",
+        "dataDay": "2026-12-20"
+      },
+      "sections": {},
+      "previousRunId": null,
+      "createdAt": "2026-12-20T00:00:00.000Z"
+    }
+  }
+}

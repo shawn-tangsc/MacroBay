@@ -1,0 +1,1265 @@
+/**
+ * 首页（总览）样式。
+ *
+ * 来源：设计稿 `styles.css` 逐条转写（用户 2026-12-17：动画、样式必须和设计图一模一样，不许发挥）。
+ * 只有两处非视觉改动：
+ *  1. 每个选择器加 `.mbh-` 前缀与根节点作用域，避免与壳层其它页面互相污染（计算后的外观不变）；
+ *  2. 角色状态/身份由 `data-status` / `data-kind` 属性表达，供引擎与文案层共用（外观不变）。
+ * 颜色与字号是设计稿的**局部配色**（这一页自带 NEON 暗色调色板），不是主题 token：
+ * 门禁按「原型优先」登记例外，见提交说明。
+ */
+
+.mbh-root {
+  --bg: #06040f;
+  --panel: rgba(10, 8, 22, 0.92);
+  --text: #eef2ff;
+  --muted: #9aa3c7;
+  --cyan: #3dfff0;
+  --mag: #ff4fd8;
+  --vio: #8b6bff;
+  --lime: #7cff6b;
+  --gold: #ffd36b;
+  --blue: #4aa3ff;
+  --font: "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* 设计稿固定的字号/字重/前景色档：这一页是像素级还原的版面，档位集中在这里一处。 */
+  --mbh-fs-9: 9px;
+  --mbh-fs-10: 10px;
+  --mbh-fs-11: 11px;
+  --mbh-fs-12: 12px;
+  --mbh-fs-13: 13px;
+  --mbh-fs-15: 15px;
+  --mbh-fw-700: 700;
+  --mbh-fw-750: 750;
+  --mbh-text-offline-name: #d8dbea;
+  --mbh-text-offline-tag: #c9cde0;
+  --mbh-text-card-title: #f2f5ff;
+  --mbh-text-card-meta: #b7bfd8;
+  --mbh-text-card-meta-off: #8a90a8;
+  --mbh-text-busy: #ffb3ec;
+  --mbh-text-task-who: #d7fff8;
+  --mbh-text-task-job: #aeb6d4;
+  --mbh-text-task-note: #a7b0cc;
+  --mbh-text-fail: #ff9a9a;
+  --mbh-text-gold-strong: #ffe6b0;
+  --mbh-text-term: #b7c0e0;
+  --mbh-text-term-dim: #5c6288;
+  /* zsh 流水最终配色：例行灰（定时采集）、中性（结果/未知）、失败红（只染失败词） */
+  --mbh-term-routine: #8e8e8e;
+  --mbh-term-unknown: var(--mbh-text-term);
+  --mbh-term-failure: #ff5c6c;
+  --mbh-text-task-title: #e8eefc;
+  --mbh-text-packet: #cffff8;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+}
+.mbh-root *,
+.mbh-root *:before,
+.mbh-root *:after {
+  box-sizing: border-box;
+}
+.mbh-root {
+  background:
+    radial-gradient(1100px 700px at 35% 30%, rgba(120, 50, 255, 0.2), transparent 55%),
+    radial-gradient(900px 600px at 75% 40%, rgba(0, 210, 255, 0.12), transparent 50%),
+    radial-gradient(800px 500px at 55% 85%, rgba(255, 50, 170, 0.1), transparent 55%),
+    #06040f;
+}
+
+/* header | stage ~半 | footer ~半 — 底部左右并排，永不上下堆叠 */
+.mbh-app {
+  height: 100%;
+  display: grid;
+  grid-template-rows: 44px auto minmax(0, 1fr) minmax(0, 1fr);
+}
+.mbh-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  border-bottom: 1px solid rgba(140, 120, 255, 0.18);
+  background: rgba(8, 6, 18, 0.8);
+  z-index: 30;
+  min-height: 0;
+}
+.mbh-brand h1 {
+  margin: 0;
+  font-size: var(--mbh-fs-15);
+  font-weight: var(--mbh-fw-750);
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 16px rgba(140, 100, 255, 0.5);
+}
+.mbh-actions {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.mbh-header-status {
+  padding: 0 14px;
+  margin: 0 0 8px;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  font-weight: 400;
+  color: var(--muted);
+  text-align: left;
+  min-width: 0;
+}
+.mbh-header-status:empty {
+  display: none;
+}
+.mbh-header-status p {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.mbh-pill {
+  font-size: var(--mbh-fs-10);
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--muted);
+  font-family: var(--mono);
+  background: rgba(255, 255, 255, 0.03);
+}
+.mbh-pill.is-live {
+  border-color: rgba(124, 255, 107, 0.5);
+  color: var(--lime);
+}
+.mbh-pill.is-live:before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lime);
+  margin-right: 5px;
+  box-shadow: 0 0 8px var(--lime);
+  animation: mbh-blink 1.1s infinite;
+}
+.mbh-term-empty {
+  margin: 8px 0 0;
+  font-family: var(--mono);
+  font-size: var(--mbh-fs-10);
+  color: var(--muted);
+}
+.mbh-earlier {
+  margin-top: 8px;
+}
+/* 几何对所有状态生效：启用/禁用切换不换内边距、不丢圆角。 */
+.mbh-root .mbh-actions .ant-btn {
+  font-size: var(--mbh-fs-11);
+  padding: 6px 11px;
+  border-radius: 9px;
+  border-width: 1px;
+  border-style: solid;
+  font-family: inherit;
+}
+/* 外观只在可用态：禁用时交回禁用外观，不跟岛内启用色。 */
+.mbh-root .mbh-actions .ant-btn:not(:disabled) {
+  border-color: rgba(61, 255, 240, 0.35);
+  background: linear-gradient(180deg, rgba(61, 255, 240, 0.15), rgba(61, 255, 240, 0.04));
+  color: var(--text);
+}
+.mbh-root .mbh-actions .ant-btn:disabled {
+  /* 禁用只弱化底与描边、不压字：字保持可读的 muted，不把透明度乘到字上。 */
+  border-color: rgba(61, 255, 240, 0.15);
+  background: rgba(61, 255, 240, 0.04);
+  color: var(--muted);
+}
+
+.mbh-stage {
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+}
+.mbh-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.mbh-legend {
+  position: absolute;
+  left: 12px;
+  bottom: 8px;
+  z-index: 8;
+  display: flex;
+  gap: 10px;
+  font-size: var(--mbh-fs-10);
+  color: var(--muted);
+  font-family: var(--mono);
+  pointer-events: none;
+}
+.mbh-legend i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: 0;
+}
+.mbh-legend .mbh-c {
+  background: var(--cyan);
+}
+.mbh-legend .mbh-m {
+  background: var(--mag);
+}
+.mbh-legend .mbh-v {
+  background: var(--vio);
+}
+.mbh-legend .mbh-g {
+  background: var(--lime);
+}
+
+.mbh-node {
+  --lr: 45px;
+  position: absolute;
+  z-index: 6;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  pointer-events: auto;
+  width: 108px;
+  cursor: default;
+}
+.mbh-node[data-kind="lead"] {
+  --lr: 60px;
+  width: 140px;
+  z-index: 12;
+}
+.mbh-node[data-kind="external"] {
+  --lr: 54px;
+  width: 128px;
+  z-index: 11;
+}
+.mbh-node .mbh-orb {
+  position: relative;
+  margin: 0 auto 5px;
+  transition: transform 0.22s ease;
+  transform-origin: center center;
+  will-change: transform;
+}
+.mbh-node .mbh-orb img {
+  display: block;
+  margin: 0 auto;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #0a0618;
+  border: 2px solid rgba(180, 160, 255, 0.55);
+  box-shadow: 0 0 0 3px rgba(5, 3, 12, 0.85), 0 0 20px rgba(140, 100, 255, 0.35);
+  transition: box-shadow 0.22s ease, border-color 0.22s ease;
+}
+.mbh-node[data-kind="member"] .mbh-orb img {
+  width: 78px;
+  height: 78px;
+}
+.mbh-node[data-kind="lead"] .mbh-orb img {
+  width: 108px;
+  height: 108px;
+  border-color: rgba(61, 255, 240, 0.9);
+  box-shadow: 0 0 0 4px rgba(5, 3, 12, 0.9), 0 0 40px rgba(61, 255, 240, 0.55);
+}
+.mbh-node[data-kind="external"] .mbh-orb img {
+  width: 96px;
+  height: 96px;
+  border-color: rgba(255, 211, 107, 0.9);
+  box-shadow: 0 0 0 4px rgba(5, 3, 12, 0.9), 0 0 36px rgba(255, 211, 107, 0.5);
+}
+/* 缺头像 URL 的退化色环：占位尺寸与对应 img 一致，节点位置/布局不塌。 */
+.mbh-node .mbh-orb-fallback {
+  display: grid;
+  place-items: center;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: #0a0618;
+  border: 2px solid rgba(180, 160, 255, 0.55);
+  box-shadow: 0 0 0 3px rgba(5, 3, 12, 0.85), 0 0 20px rgba(140, 100, 255, 0.35);
+  color: var(--text);
+  font-family: var(--mono);
+  font-weight: 600;
+  font-size: var(--mbh-fs-15);
+  line-height: 1;
+  width: 78px;
+  height: 78px;
+}
+.mbh-node[data-kind="lead"] .mbh-orb-fallback {
+  width: 108px;
+  height: 108px;
+  border-color: rgba(61, 255, 240, 0.9);
+}
+.mbh-node[data-kind="external"] .mbh-orb-fallback {
+  width: 96px;
+  height: 96px;
+  border-color: rgba(255, 211, 107, 0.9);
+}
+.mbh-node[data-status="offline"] {
+  opacity: 0.8;
+  filter: grayscale(0.8) brightness(1.05);
+}
+.mbh-node[data-status="offline"] .mbh-name {
+  color: var(--mbh-text-offline-name);
+}
+.mbh-node[data-status="offline"] .mbh-tag {
+  color: var(--mbh-text-offline-tag);
+  border-color: rgba(170, 176, 200, 0.5);
+}
+.mbh-node .mbh-halo {
+  position: absolute;
+  inset: -11px;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+  opacity: 0;
+  pointer-events: none;
+}
+.mbh-node[data-status="busy"] .mbh-halo,
+.mbh-node[data-status="active"] .mbh-halo,
+.mbh-node[data-kind="lead"] .mbh-halo,
+.mbh-node[data-kind="external"] .mbh-halo {
+  opacity: 1;
+  animation: mbh-pulse 1.45s ease-out infinite;
+}
+.mbh-node[data-status="active"] .mbh-halo,
+.mbh-node[data-kind="lead"] .mbh-halo {
+  border-color: rgba(61, 255, 240, 0.5);
+}
+.mbh-node[data-status="busy"] .mbh-halo {
+  border-color: rgba(255, 79, 216, 0.5);
+}
+.mbh-node[data-kind="external"] .mbh-halo {
+  border-color: rgba(255, 211, 107, 0.55);
+}
+.mbh-node .mbh-num {
+  position: absolute;
+  left: -2px;
+  top: -2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: var(--mbh-fs-9);
+  font-family: var(--mono);
+  font-weight: var(--mbh-fw-700);
+  display: grid;
+  place-items: center;
+  background: #120a28;
+  border: 1px solid rgba(180, 160, 255, 0.5);
+  color: var(--cyan);
+  pointer-events: none;
+}
+.mbh-node .mbh-name,
+.mbh-node .mbh-tag,
+.mbh-node .mbh-channels {
+  pointer-events: none;
+}
+.mbh-node .mbh-name {
+  font-size: var(--mbh-fs-12);
+  font-weight: var(--mbh-fw-700);
+  text-shadow: 0 2px 8px #000, 0 0 12px rgba(0, 0, 0, 0.9);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.mbh-node[data-kind="lead"] .mbh-name,
+.mbh-node[data-kind="external"] .mbh-name {
+  font-size: var(--mbh-fs-13);
+}
+.mbh-node .mbh-tag {
+  display: inline-block;
+  margin-top: 3px;
+  font-size: var(--mbh-fs-9);
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--muted);
+  /* 与遮罩同一个值（rgb(0 0 0 / 45%)）：设计稿的标签底就是 --scrim，不另写一份半透明黑。 */
+  background: var(--scrim);
+  font-family: var(--mono);
+  white-space: nowrap;
+}
+.mbh-node[data-status="active"] .mbh-tag {
+  color: var(--cyan);
+  border-color: rgba(61, 255, 240, 0.45);
+}
+.mbh-node[data-status="busy"] .mbh-tag {
+  color: var(--mbh-text-busy);
+  border-color: rgba(255, 79, 216, 0.4);
+}
+.mbh-node[data-status="done"] .mbh-tag {
+  color: var(--lime);
+  border-color: rgba(124, 255, 107, 0.4);
+}
+.mbh-node[data-status="offline"] .mbh-tag {
+  color: var(--mbh-text-offline-tag);
+}
+.mbh-node[data-status="busy"] .mbh-orb img {
+  border-color: rgba(255, 79, 216, 0.85);
+  box-shadow: 0 0 0 3px rgba(5, 3, 12, 0.85), 0 0 24px rgba(255, 79, 216, 0.5);
+}
+.mbh-node[data-status="active"] .mbh-orb img {
+  border-color: rgba(61, 255, 240, 0.9);
+  box-shadow: 0 0 0 3px rgba(5, 3, 12, 0.85), 0 0 26px rgba(61, 255, 240, 0.55);
+}
+/* 悬停放大头像：只放大 orb，不挤乱邻节点位置；抬高 z-index */
+.mbh-node:hover,
+.mbh-node.is-hover {
+  z-index: 40;
+}
+.mbh-node:hover .mbh-orb,
+.mbh-node.is-hover .mbh-orb {
+  transform: scale(1.48);
+}
+.mbh-node:hover .mbh-orb img,
+.mbh-node.is-hover .mbh-orb img {
+  box-shadow: 0 0 0 4px rgba(5, 3, 12, 0.92), 0 0 36px rgba(61, 255, 240, 0.65);
+}
+.mbh-channels {
+  margin-top: 4px;
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+}
+.mbh-channels span {
+  font-size: var(--mbh-fs-9);
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 211, 107, 0.35);
+  color: var(--mbh-text-gold-strong);
+  background: rgba(255, 211, 107, 0.08);
+}
+.mbh-float {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  font-size: var(--mbh-fs-10);
+  font-family: var(--mono);
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(8, 6, 20, 0.82);
+  border: 1px solid rgba(130, 100, 255, 0.28);
+  color: rgba(210, 220, 255, 0.85);
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+.mbh-float.is-hot {
+  color: var(--cyan);
+  border-color: rgba(61, 255, 240, 0.4);
+}
+.mbh-float.is-gold {
+  color: var(--gold);
+  border-color: rgba(255, 211, 107, 0.4);
+}
+.mbh-packet {
+  position: absolute;
+  z-index: 14;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+.mbh-packet .mbh-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin: 0 auto 3px;
+  background: var(--cyan);
+  box-shadow: 0 0 12px var(--cyan);
+}
+.mbh-packet.is-mag .mbh-dot {
+  background: var(--mag);
+  box-shadow: 0 0 12px var(--mag);
+}
+.mbh-packet.is-gold .mbh-dot {
+  background: var(--gold);
+  box-shadow: 0 0 12px var(--gold);
+}
+.mbh-packet.is-lime .mbh-dot {
+  background: var(--lime);
+  box-shadow: 0 0 12px var(--lime);
+}
+.mbh-packet .mbh-lbl {
+  font-size: var(--mbh-fs-9);
+  font-family: var(--mono);
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(8, 6, 20, 0.92);
+  border: 1px solid rgba(61, 255, 240, 0.4);
+  color: var(--mbh-text-packet);
+}
+
+/* 底部：左角色卡片+任务 | 右终端 —— 始终左右，禁止竖排堆叠 */
+.mbh-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(220px, 0.95fr);
+  gap: 8px;
+  padding: 8px 10px 10px;
+  border-top: 1px solid rgba(140, 120, 255, 0.15);
+  background: rgba(8, 6, 18, 0.88);
+  min-height: 0;
+  overflow: hidden;
+}
+.mbh-panel {
+  border-radius: 11px;
+  border: 1px solid rgba(130, 100, 255, 0.22);
+  background: var(--panel);
+  padding: 8px 10px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.mbh-panel h3 {
+  font-size: var(--mbh-fs-10);
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  margin: 0 0 6px;
+  font-family: var(--mono);
+  text-transform: uppercase;
+  flex: 0 0 auto;
+  font-weight: 400;
+}
+.mbh-panel-left {
+  min-height: 0;
+  overflow: auto;
+}
+.mbh-panel-right {
+  min-height: 0;
+}
+/* 角色卡片：两列完整显示岗位+状态 */
+.mbh-cards {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+  flex: 0 0 auto;
+  align-content: start;
+  margin-bottom: 8px;
+}
+.mbh-card {
+  border-radius: 8px;
+  padding: 6px 7px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+}
+.mbh-card:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--accent, var(--vio));
+  box-shadow: 0 0 8px var(--accent, var(--vio));
+}
+.mbh-card .mbh-cn {
+  font-size: var(--mbh-fs-12);
+  font-weight: var(--mbh-fw-700);
+  line-height: 1.2;
+  color: var(--mbh-text-card-title);
+}
+.mbh-card .mbh-meta {
+  font-size: var(--mbh-fs-11);
+  color: var(--mbh-text-card-meta);
+  margin-top: 2px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mbh-card .mbh-st {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: var(--mbh-fs-10);
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(124, 255, 107, 0.35);
+  color: var(--lime);
+  font-family: var(--mono);
+}
+.mbh-card .mbh-st[data-status="offline"] {
+  border-color: rgba(100, 100, 130, 0.4);
+  color: var(--mbh-text-card-meta-off);
+}
+.mbh-card .mbh-st[data-status="idle"] {
+  border-color: rgba(100, 100, 130, 0.4);
+  color: var(--mbh-text-card-meta-off);
+}
+.mbh-card .mbh-st[data-status="active"] {
+  border-color: rgba(61, 255, 240, 0.45);
+  color: var(--cyan);
+}
+.mbh-card .mbh-st[data-status="busy"] {
+  border-color: rgba(255, 79, 216, 0.4);
+  color: var(--mbh-text-busy);
+}
+.mbh-bar {
+  margin-top: 5px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+.mbh-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent, var(--vio)), var(--cyan));
+}
+
+.mbh-task-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 0 6px;
+  flex: 0 0 auto;
+}
+.mbh-task-title {
+  font-size: var(--mbh-fs-12);
+  font-weight: 650;
+  color: var(--mbh-text-task-title);
+}
+.mbh-task-meta {
+  font-size: var(--mbh-fs-11);
+  color: var(--muted);
+  font-family: var(--mono);
+}
+.mbh-tasks {
+  display: block;
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  align-content: start;
+}
+.mbh-tasks-fixed-role-note {
+  margin: 8px 0 0;
+  padding: 0 4px;
+  font-size: var(--mbh-fs-11);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.mbh-task {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  min-height: 0;
+}
+.mbh-task--clickable {
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+.mbh-task--clickable:hover,
+.mbh-task--clickable:focus-visible {
+  border-color: rgba(61, 255, 240, 0.45);
+  background: rgba(61, 255, 240, 0.07);
+  outline: none;
+}
+.mbh-task--clickable:focus-visible {
+  box-shadow: 0 0 0 2px rgba(61, 255, 240, 0.6);
+}
+.mbh-task--clickable.is-selected {
+  border-color: rgba(61, 255, 240, 0.75);
+  background: rgba(61, 255, 240, 0.11);
+}
+.mbh-task .mbh-who {
+  font-size: var(--mbh-fs-11);
+  font-weight: 650;
+  color: var(--mbh-text-task-who);
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  line-height: 1.25;
+}
+.mbh-task .mbh-who .mbh-time {
+  color: var(--muted);
+  font-weight: 500;
+  font-family: var(--mono);
+  font-size: var(--mbh-fs-10);
+  white-space: nowrap;
+}
+.mbh-task .mbh-job {
+  font-size: var(--mbh-fs-10);
+  color: var(--mbh-text-task-job);
+  margin-top: 2px;
+}
+.mbh-task .mbh-title {
+  font-size: var(--mbh-fs-11);
+  color: var(--text);
+  margin-top: 4px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mbh-task .mbh-badge {
+  display: inline-block;
+  margin-top: 5px;
+  font-size: var(--mbh-fs-10);
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(124, 255, 107, 0.35);
+  color: var(--lime);
+  font-family: var(--mono);
+}
+.mbh-task .mbh-badge.is-token {
+  border-color: rgba(61, 255, 240, 0.35);
+  color: var(--cyan);
+}
+.mbh-task .mbh-note {
+  font-size: var(--mbh-fs-10);
+  color: var(--mbh-text-task-note);
+  margin-top: 3px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* task list: avatar left, status pill right, no overlaps */
+.mbh-task .mbh-tav {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid rgba(180, 160, 255, 0.55);
+  background: #0a0618;
+  margin-top: 1px;
+}
+.mbh-task .mbh-tbody {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.mbh-task .mbh-whoname {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mbh-task .mbh-jobrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  min-width: 0;
+}
+.mbh-task .mbh-jobrow .mbh-job {
+  margin-top: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mbh-task .mbh-jobrow .mbh-tok {
+  flex: 0 0 auto;
+  font-size: var(--mbh-fs-9);
+  font-family: var(--mono);
+  color: var(--cyan);
+  white-space: nowrap;
+}
+.mbh-task .mbh-jobrow .mbh-badge {
+  flex: 0 0 auto;
+  margin-top: 0;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.mbh-task .mbh-badge.is-fail {
+  border-color: rgba(255, 120, 120, 0.45);
+  color: var(--mbh-text-fail);
+}
+
+/* labels: name above status, stacked and centered directly under the OWN avatar */
+.mbh-node .mbh-lbl {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + var(--lr, 45px));
+  transform: translate(-50%, 5px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  white-space: nowrap;
+  gap: 2px;
+  padding: 1px 3px;
+  border-radius: 6px;
+  background: rgba(6, 4, 15, 0.55);
+  z-index: 3;
+  transition: transform 0.22s ease;
+}
+.mbh-node .mbh-lbl .mbh-tag {
+  margin-top: 0;
+}
+.mbh-node .mbh-lbl .mbh-channels {
+  margin-top: 1px;
+  flex-direction: row;
+  gap: 3px;
+}
+.mbh-node .mbh-lbl .mbh-name {
+  font-size: var(--mbh-fs-11);
+}
+.mbh-node .mbh-lbl .mbh-tag {
+  font-size: var(--mbh-fs-9);
+  /* 设计稿这里是 0（styles.css:198/212 覆盖了 :194 的 2px），标签自身 gap 已给 2px。 */
+  margin-top: 0;
+}
+
+/* 对外频道节点：名字与状态同一行、频道标签在下面（让标签更短、不压邻座） */
+.mbh-node[data-kind="external"] .mbh-lbl {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  column-gap: 4px;
+  row-gap: 2px;
+}
+.mbh-node[data-kind="external"] .mbh-lbl .mbh-channels {
+  grid-column: 1 / span 2;
+  justify-content: center;
+}
+
+/* hover enlarge: the hovered node's own label moves down just below the enlarged avatar */
+.mbh-node:hover .mbh-lbl,
+.mbh-node.is-hover .mbh-lbl {
+  transform: translate(-50%, var(--hovdy, 5px));
+  background: rgba(6, 4, 15, 0.9);
+}
+
+/* duty strip */
+.mbh-duty-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px 10px;
+  align-items: center;
+  margin: 0 0 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 211, 107, 0.06);
+  border: 1px solid rgba(255, 211, 107, 0.22);
+  font-size: var(--mbh-fs-11);
+  color: var(--mbh-text-task-title);
+  flex: 0 0 auto;
+}
+.mbh-duty-strip .mbh-k {
+  color: var(--gold);
+  font-weight: 650;
+}
+.mbh-duty-strip .mbh-m {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--mbh-fs-10);
+}
+.mbh-duty-av {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 20%;
+  border: 1.5px solid rgba(255, 211, 107, 0.7);
+  background: #0a0618;
+  flex: 0 0 auto;
+}
+
+/* task list grouped by date; every item the same fixed height */
+.mbh-day-group {
+  margin: 0 0 8px;
+}
+.mbh-day-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 2px 0 6px;
+  padding: 2px 4px;
+  font-size: var(--mbh-fs-12);
+  font-weight: var(--mbh-fw-700);
+  color: var(--mbh-text-gold-strong);
+  font-family: var(--mono);
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid rgba(255, 211, 107, 0.28);
+}
+.mbh-day-title .mbh-day-count {
+  font-size: var(--mbh-fs-10);
+  font-weight: 500;
+  color: var(--muted);
+}
+.mbh-day-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 8px;
+  align-items: start;
+}
+.mbh-day-grid .mbh-task {
+  height: 86px;
+  min-height: 86px;
+  max-height: 86px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.mbh-day-grid .mbh-task .mbh-tbody {
+  overflow: hidden;
+}
+.mbh-day-grid .mbh-task .mbh-title {
+  margin-top: 3px;
+  line-height: 1.3;
+  height: 1.3em;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  -webkit-line-clamp: unset;
+}
+.mbh-day-grid .mbh-task .mbh-note {
+  margin-top: 2px;
+  line-height: 1.3;
+  height: 1.3em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  -webkit-line-clamp: unset;
+}
+
+/* terminal */
+.mbh-term {
+  flex: 1;
+  overflow: auto;
+  font-family: var(--mono);
+  font-size: var(--mbh-fs-11);
+  line-height: 1.45;
+  color: var(--mbh-text-term);
+  min-height: 0;
+}
+.mbh-term:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.mbh-term .mbh-row {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 1px 0;
+  color: var(--mbh-term-unknown);
+}
+.mbh-term .mbh-row.is-routine {
+  color: var(--mbh-term-routine);
+}
+.mbh-term .mbh-row.is-unknown {
+  color: var(--mbh-term-unknown);
+}
+.mbh-term .mbh-row .mbh-row__time {
+  color: var(--mbh-text-term-dim);
+}
+.mbh-term .mbh-row .mbh-row__failure {
+  color: var(--mbh-term-failure);
+  font-weight: 600;
+}
+
+@keyframes mbh-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes mbh-pulse {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.32);
+    opacity: 0;
+  }
+}
+
+/* tall portrait windows larger than the accepted 780x1200: scale the constellation up together */
+.mbh-stage.is-pscale .mbh-node {
+  width: calc(92px * var(--ps));
+}
+.mbh-stage.is-pscale .mbh-node[data-kind="lead"] {
+  width: calc(118px * var(--ps));
+}
+.mbh-stage.is-pscale .mbh-node[data-kind="external"] {
+  width: calc(108px * var(--ps));
+}
+.mbh-stage.is-pscale .mbh-node[data-kind="member"] .mbh-orb img {
+  width: calc(48px * var(--ps));
+  height: calc(48px * var(--ps));
+}
+.mbh-stage.is-pscale .mbh-node[data-kind="lead"] .mbh-orb img {
+  width: calc(68px * var(--ps));
+  height: calc(68px * var(--ps));
+}
+.mbh-stage.is-pscale .mbh-node[data-kind="external"] .mbh-orb img {
+  width: calc(58px * var(--ps));
+  height: calc(58px * var(--ps));
+}
+.mbh-stage.is-pscale .mbh-node {
+  --lr: calc(30px * var(--ps));
+}
+.mbh-stage.is-pscale .mbh-node[data-kind="lead"] {
+  --lr: calc(40px * var(--ps));
+}
+.mbh-stage.is-pscale .mbh-node[data-kind="external"] {
+  --lr: calc(35px * var(--ps));
+}
+.mbh-stage.is-pscale .mbh-node .mbh-lbl .mbh-name {
+  font-size: calc(11px * var(--ps));
+}
+.mbh-stage.is-pscale .mbh-node .mbh-lbl .mbh-tag {
+  font-size: calc(9px * var(--ps));
+  padding: calc(1px * var(--ps)) calc(7px * var(--ps));
+}
+.mbh-stage.is-pscale .mbh-node .mbh-lbl {
+  gap: calc(2px * var(--ps));
+  padding: calc(1px * var(--ps)) calc(3px * var(--ps));
+  border-radius: calc(6px * var(--ps));
+}
+.mbh-stage.is-pscale .mbh-node .mbh-num {
+  width: calc(20px * var(--ps));
+  height: calc(20px * var(--ps));
+  font-size: calc(9px * var(--ps));
+  left: calc(-2px * var(--ps));
+  top: calc(-2px * var(--ps));
+}
+.mbh-stage.is-pscale .mbh-channels span {
+  font-size: calc(9px * var(--ps));
+  padding: calc(1px * var(--ps)) calc(6px * var(--ps));
+}
+.mbh-stage.is-pscale .mbh-node[data-kind="external"] .mbh-lbl {
+  column-gap: calc(4px * var(--ps));
+  row-gap: calc(2px * var(--ps));
+}
+.mbh-stage.is-pscale .mbh-node .mbh-lbl .mbh-channels {
+  gap: calc(3px * var(--ps));
+}
+.mbh-stage.is-pscale .mbh-node .mbh-halo {
+  inset: calc(-11px * var(--ps));
+}
+.mbh-stage.is-pscale .mbh-float {
+  font-size: calc(10px * var(--ps));
+  padding: calc(3px * var(--ps)) calc(8px * var(--ps));
+  border-radius: calc(6px * var(--ps));
+}
+.mbh-stage.is-pscale .mbh-packet .mbh-lbl {
+  font-size: calc(9px * var(--ps));
+  padding: calc(2px * var(--ps)) calc(6px * var(--ps));
+}
+.mbh-stage.is-pscale .mbh-packet .mbh-dot {
+  width: calc(8px * var(--ps));
+  height: calc(8px * var(--ps));
+}
+
+@media (max-aspect-ratio: 7 / 8) {
+  .mbh-app {
+    grid-template-rows: 42px minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .mbh-node {
+    width: 92px;
+  }
+  .mbh-node[data-kind="lead"] {
+    width: 118px;
+  }
+  .mbh-node[data-kind="external"] {
+    width: 108px;
+  }
+  .mbh-node[data-kind="member"] .mbh-orb img {
+    width: 48px;
+    height: 48px;
+  }
+  .mbh-node[data-kind="lead"] .mbh-orb img {
+    width: 68px;
+    height: 68px;
+  }
+  .mbh-node[data-kind="external"] .mbh-orb img {
+    width: 58px;
+    height: 58px;
+  }
+  .mbh-node .mbh-lbl .mbh-name {
+    font-size: var(--mbh-fs-11);
+  }
+  .mbh-node:hover .mbh-orb,
+  .mbh-node.is-hover .mbh-orb {
+    transform: scale(1.42);
+  }
+  .mbh-node {
+    --lr: 30px;
+  }
+  .mbh-node[data-kind="lead"] {
+    --lr: 40px;
+  }
+  .mbh-node[data-kind="external"] {
+    --lr: 35px;
+  }
+  /* 竖屏仍保持：卡片两列、footer 左右 */
+  .mbh-cards {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .mbh-footer {
+    grid-template-columns: minmax(0, 1.45fr) minmax(200px, 0.9fr);
+    grid-template-rows: none;
+  }
+  .mbh-card {
+    min-height: 0;
+    padding: 5px 6px;
+  }
+  .mbh-card .mbh-cn {
+    font-size: var(--mbh-fs-11);
+  }
+  .mbh-card .mbh-meta {
+    font-size: var(--mbh-fs-10);
+  }
+}
+
+
+/* 宽屏两栏（设计稿 2026-12-17 版，`min-width:1400px` 且横屏）：左舞台、右侧「角色 + 任务 + 监听帧」。
+   断点与列宽都是设计生效值，不擅改。 */
+@media (min-width: 1400px) and (orientation: landscape) {
+  .mbh-app {
+    grid-template-rows: 44px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.35fr) minmax(420px, 0.78fr);
+  }
+  .mbh-header {
+    grid-column: 1 / -1;
+  }
+  .mbh-stage {
+    grid-row: 2;
+    grid-column: 1;
+    min-height: 0;
+  }
+  .mbh-footer {
+    grid-row: 2;
+    grid-column: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    grid-template-columns: none;
+    grid-template-rows: none;
+    border-top: none;
+    border-left: 1px solid rgba(140, 120, 255, 0.15);
+    padding: 8px 10px 10px;
+    min-height: 0;
+    overflow: hidden;
+  }
+  /* 角色与任务共用上半块；行高分开钉住，任务区不许被压扁。 */
+  .mbh-panel-left {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, auto) auto auto minmax(132px, 1fr);
+    align-content: stretch;
+  }
+  .mbh-panel-left > h3 {
+    grid-row: 1;
+  }
+  .mbh-panel-left > .mbh-cards {
+    grid-row: 2;
+    min-height: 0;
+    overflow: auto;
+    align-content: start;
+  }
+  .mbh-panel-left > .mbh-duty-strip {
+    grid-row: 3;
+  }
+  .mbh-panel-left > .mbh-task-head {
+    grid-row: 4;
+  }
+  .mbh-panel-left > .mbh-tasks {
+    grid-row: 5;
+    min-height: 132px;
+    overflow: auto;
+  }
+  .mbh-panel-right {
+    flex: 0 0 26%;
+    min-height: 150px;
+    max-height: 32%;
+  }
+  /* 12 张角色卡：与竖档同一套 6 列两行紧凑版 */
+  .mbh-cards {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    justify-content: stretch;
+    gap: 5px;
+    margin-bottom: 6px;
+  }
+  .mbh-card {
+    padding: 5px 6px;
+  }
+  .mbh-card .mbh-cn {
+    font-size: var(--mbh-fs-11);
+  }
+  .mbh-card .mbh-meta {
+    font-size: var(--mbh-fs-10);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mbh-duty-strip {
+    margin: 0 0 4px;
+    padding: 4px 8px;
+  }
+  .mbh-duty-av {
+    width: 26px;
+    height: 26px;
+  }
+  .mbh-task-head {
+    margin: 0 0 4px;
+  }
+  /* 任务卡固定 86px、两列 */
+  .mbh-day-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .mbh-day-grid .mbh-task {
+    height: 86px;
+    min-height: 86px;
+    max-height: 86px;
+  }
+  /* 监听帧两列网格 */
+  .mbh-term {
+    font-size: var(--mbh-fs-11);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-auto-flow: row;
+    grid-auto-rows: max-content;
+    align-content: start;
+    column-gap: 14px;
+  }
+  .mbh-term .mbh-row {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    line-height: 1.45;
+  }
+}
+
+/* 系统「减少动态」：脉冲、闪烁与标签位移全部停掉。
+   页面本身在 96s 自旋，没有暂停入口，所以这一档由系统设置接管（JS 同时只画一帧静态星座）。 */
+@media (prefers-reduced-motion: reduce) {
+  .mbh-pill.is-live:before {
+    animation: none;
+  }
+  .mbh-node .mbh-halo {
+    animation: none;
+  }
+  .mbh-node .mbh-orb,
+  .mbh-node .mbh-lbl {
+    transition: none;
+  }
+}

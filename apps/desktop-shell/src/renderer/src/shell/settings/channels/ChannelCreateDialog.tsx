@@ -3,7 +3,7 @@ import { Button } from 'antd'
 import { Modal } from '@platform/ui/components/modal'
 import { useEffect, useState } from 'react'
 
-import type { ChannelManagementResult } from '@platform/ai/agent-platform/channels/ChannelManagementContracts'
+import type { ChannelManagementResult } from '@platform/channels/ChannelManagementContracts'
 import type { PlatformText } from '../../../i18n/platformText'
 
 import { ChannelFields, parseAllowedChatIds, type ChannelFieldValues } from './ChannelFields'

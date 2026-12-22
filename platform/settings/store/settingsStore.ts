@@ -6,16 +6,17 @@ import {
   isAppLanguage,
   isTimeZoneSetting,
   isThemeMode,
+  normalizeAgentWindowSettings,
   normalizeAgentSettings,
+  normalizeMainWindowSettings,
   normalizeAssistantPlatformSettings,
-  normalizeModelDefaultsSettings,
   normalizeChatSettings,
   normalizeAppSettings,
   normalizeNetworkSettings,
   normalizeNotificationSettings,
   normalizeUpdateSettings
 } from '../schema/appSettings'
-import { normalizeAgentObservabilitySettings } from '../../ai/agent-platform/runtime/agentObservabilitySettings'
+import { normalizeAgentObservabilitySettings } from '../../ai/agent/contracts/agentObservabilitySettings'
 import { normalizeWebSearchSettings } from '../../ai/web-search/contracts/webSearchSettings'
 
 export type SettingsStorage = {
@@ -104,10 +105,6 @@ export function updateAppSettings(
       patch.assistant === undefined
         ? current.assistant
         : normalizeAssistantPlatformSettings(patch.assistant, current.assistant),
-    modelDefaults:
-      patch.modelDefaults === undefined
-        ? current.modelDefaults
-        : normalizeModelDefaultsSettings(patch.modelDefaults, current.modelDefaults),
     chat: patch.chat === undefined ? current.chat : normalizeChatSettings(patch.chat, current.chat),
     notifications:
       patch.notifications === undefined
@@ -120,7 +117,15 @@ export function updateAppSettings(
     webSearch:
       patch.webSearch === undefined ? current.webSearch : normalizeWebSearchSettings(patch.webSearch, current.webSearch),
     updates:
-      patch.updates === undefined ? current.updates : normalizeUpdateSettings(patch.updates, current.updates)
+      patch.updates === undefined ? current.updates : normalizeUpdateSettings(patch.updates, current.updates),
+    agentWindow:
+      patch.agentWindow === undefined
+        ? current.agentWindow
+        : normalizeAgentWindowSettings(patch.agentWindow, current.agentWindow),
+    mainWindow:
+      patch.mainWindow === undefined
+        ? current.mainWindow
+        : normalizeMainWindowSettings(patch.mainWindow, current.mainWindow)
   }
 }
 

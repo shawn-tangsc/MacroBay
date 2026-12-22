@@ -26,20 +26,12 @@ describe('app settings', () => {
         sessionPanelPosition: 'left',
         sessionNamingEnabled: true,
         sessionNamingPrompt: '',
-        sessionNamingModelId: '',
-        taskAutomation: { policyPreset: 'balanced' }
+        sessionNamingModelId: ''
       },
       assistant: {
         topicNamingEnabled: true,
         topicNamingPrompt: '',
         topicNamingModelId: ''
-      },
-      modelDefaults: {
-        assistantModelId: '',
-        agentModelId: '',
-        fastModelId: '',
-        translationModelId: '',
-        imageModelId: ''
       },
       chat: {
         messageStyle: 'plain',
@@ -52,7 +44,9 @@ describe('app settings', () => {
       notifications: createDefaultAppSettings().notifications,
       observability: createDefaultAppSettings().observability,
       webSearch: createDefaultAppSettings().webSearch,
-      updates: createDefaultAppSettings().updates
+      updates: createDefaultAppSettings().updates,
+      agentWindow: createDefaultAppSettings().agentWindow,
+      mainWindow: createDefaultAppSettings().mainWindow
     })
   })
 
@@ -108,8 +102,7 @@ describe('app settings', () => {
         sessionPanelPosition: 'right',
         sessionNamingEnabled: false,
         sessionNamingPrompt: 'Name in {{language}}.',
-        sessionNamingModelId: 'openai:gpt-4o-mini',
-        taskAutomation: { policyPreset: 'conservative' }
+        sessionNamingModelId: 'openai:gpt-4o-mini'
       },
       chat: {
         messageStyle: 'bubble',
@@ -131,11 +124,9 @@ describe('app settings', () => {
         sessionPanelPosition: 'right',
         sessionNamingEnabled: false,
         sessionNamingPrompt: 'Name in {{language}}.',
-        sessionNamingModelId: 'openai:gpt-4o-mini',
-        taskAutomation: { policyPreset: 'conservative' }
+        sessionNamingModelId: 'openai:gpt-4o-mini'
       },
       assistant: createDefaultAppSettings().assistant,
-      modelDefaults: createDefaultAppSettings().modelDefaults,
       chat: {
         messageStyle: 'bubble',
         fontSize: 16,
@@ -147,7 +138,9 @@ describe('app settings', () => {
       notifications: createDefaultAppSettings().notifications,
       observability: createDefaultAppSettings().observability,
       webSearch: createDefaultAppSettings().webSearch,
-      updates: createDefaultAppSettings().updates
+      updates: createDefaultAppSettings().updates,
+      agentWindow: createDefaultAppSettings().agentWindow,
+      mainWindow: createDefaultAppSettings().mainWindow
     })
 
     expect(
@@ -221,8 +214,8 @@ describe('app settings', () => {
         writes.push(`${value.language}:${value.themeMode}`)
       }
     })
-    await expect(store.update({ agent: { taskAutomation: { policyPreset: 'conservative' } } })).rejects.toThrow('disk-full')
-    await expect(store.get()).resolves.toMatchObject({ agent: { taskAutomation: { policyPreset: 'balanced' } } })
+    await expect(store.update({ agent: { sessionPanelPosition: 'right' } })).rejects.toThrow('disk-full')
+    await expect(store.get()).resolves.toMatchObject({ agent: { sessionPanelPosition: 'left' } })
     await Promise.all([store.update({ language: 'en-US' }), store.update({ themeMode: 'light' })])
     await expect(store.get()).resolves.toMatchObject({ language: 'en-US', themeMode: 'light' })
     expect(writes).toEqual(['en-US:dark', 'en-US:light'])
@@ -235,11 +228,11 @@ describe('app settings', () => {
       const storage = createJsonFileStorage(path, createDefaultAppSettings())
       let fail = true
       const store = createSettingsStore({ read: storage.read, write: async (value) => { if (fail) { fail = false; throw new Error('disk-full') }; await storage.write(value) } })
-      await expect(store.update({ agent: { taskAutomation: { policyPreset: 'conservative' } } })).rejects.toThrow('disk-full')
-      await expect(store.get()).resolves.toMatchObject({ agent: { taskAutomation: { policyPreset: 'balanced' } } })
-      await Promise.all([store.update({ agent: { taskAutomation: { policyPreset: 'conservative' } } }), store.update({ agent: { sessionPanelPosition: 'right', sessionNamingEnabled: false } })])
+      await expect(store.update({ agent: { sessionPanelPosition: 'right' } })).rejects.toThrow('disk-full')
+      await expect(store.get()).resolves.toMatchObject({ agent: { sessionPanelPosition: 'left' } })
+      await Promise.all([store.update({ agent: { sessionPanelPosition: 'right' } }), store.update({ agent: { sessionNamingEnabled: false } })])
       const reopened = createSettingsStore(storage)
-      await expect(reopened.get()).resolves.toMatchObject({ agent: { taskAutomation: { policyPreset: 'conservative' }, sessionPanelPosition: 'right', sessionNamingEnabled: false } })
+      await expect(reopened.get()).resolves.toMatchObject({ agent: { sessionPanelPosition: 'right', sessionNamingEnabled: false } })
     } finally { rmSync(directory, { recursive: true, force: true }) }
   })
 
@@ -277,11 +270,9 @@ describe('app settings', () => {
         sessionPanelPosition: 'right',
         sessionNamingEnabled: true,
         sessionNamingPrompt: '',
-        sessionNamingModelId: '',
-        taskAutomation: { policyPreset: 'balanced' }
+        sessionNamingModelId: ''
       },
       assistant: createDefaultAppSettings().assistant,
-      modelDefaults: createDefaultAppSettings().modelDefaults,
       chat: {
         messageStyle: 'bubble',
         fontSize: 18,
@@ -293,7 +284,9 @@ describe('app settings', () => {
       notifications: createDefaultAppSettings().notifications,
       observability: createDefaultAppSettings().observability,
       webSearch: createDefaultAppSettings().webSearch,
-      updates: createDefaultAppSettings().updates
+      updates: createDefaultAppSettings().updates,
+      agentWindow: createDefaultAppSettings().agentWindow,
+      mainWindow: createDefaultAppSettings().mainWindow
     })
 
     await expect(store.update({ themeMode: 'light' })).resolves.toEqual({
@@ -306,11 +299,9 @@ describe('app settings', () => {
         sessionPanelPosition: 'right',
         sessionNamingEnabled: true,
         sessionNamingPrompt: '',
-        sessionNamingModelId: '',
-        taskAutomation: { policyPreset: 'balanced' }
+        sessionNamingModelId: ''
       },
       assistant: createDefaultAppSettings().assistant,
-      modelDefaults: createDefaultAppSettings().modelDefaults,
       chat: {
         messageStyle: 'bubble',
         fontSize: 18,
@@ -322,7 +313,9 @@ describe('app settings', () => {
       notifications: createDefaultAppSettings().notifications,
       observability: createDefaultAppSettings().observability,
       webSearch: createDefaultAppSettings().webSearch,
-      updates: createDefaultAppSettings().updates
+      updates: createDefaultAppSettings().updates,
+      agentWindow: createDefaultAppSettings().agentWindow,
+      mainWindow: createDefaultAppSettings().mainWindow
     })
     // 落盘只写「这次真正改的顶层字段」：旧文件里没被点到的字段保持原文，连类型不认识的
     // 字段一起留着。读时归一（上面那些 `get()` 的期望）只发生在内存里。
@@ -382,18 +375,6 @@ describe('app settings', () => {
     expect(writes).toEqual([updated])
   })
 
-  it('persists only a supported platform task automation policy preset', () => {
-    const defaults = createDefaultAppSettings()
-
-    expect(
-      updateAppSettings(defaults, {
-        agent: { taskAutomation: { policyPreset: 'conservative' } }
-      }).agent.taskAutomation
-    ).toEqual({ policyPreset: 'conservative' })
-    expect(
-      normalizeAppSettings({ agent: { taskAutomation: { policyPreset: 'unbounded' } } }).agent.taskAutomation
-    ).toEqual({ policyPreset: 'balanced' })
-  })
 })
 
 describe('settings committed registration', () => {

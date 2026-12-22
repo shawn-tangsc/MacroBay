@@ -61,12 +61,11 @@ beforeEach(async () => {
   // 能力就绪是每个渲染进程一份的模块状态：每个用例都从干净模块图开始，绝不互相污染。
   vi.resetModules()
   // 重置之后再读生成注册表，保证与下面的 `await import('../AppShell')` 用同一套模块图。
-  const { productMenuEntries } = await import('@products/generated/shellRegistry')
+  const { builtInWorkspacePages } = await import('@platform/workspace/registry/builtInWorkspacePages')
   // 同一套图里取设置工厂：不要用文件顶部静态 import 的那份（见上面的说明）。
   ;({ createDefaultAppSettings: freshDefaultSettings } = await import('@platform/settings/schema/appSettings'))
-  declaredHomeKey = productMenuEntries
-    .map((entry) => entry as { routePath: string; home?: true })
-    .find((entry) => entry.home === true)?.routePath
+  // 首页由**内置页**声明（用户 2026-12-15：首页进通用层）；产品清单不再声明 home。
+  declaredHomeKey = builtInWorkspacePages.find((page) => page.home === true)?.menuKey
 })
 
 afterEach(async () => {
@@ -128,7 +127,7 @@ function mainContext(): unknown {
     status: 'ok',
     context: {
       windowInstanceId: MAIN_WINDOW_ID, hostEpoch: HOST_EPOCH, role: 'main', mounts: [], pendingTransfer: null,
-      layoutRevision: 1, pageIds: ['assistants', 'agents', 'settings'],
+      layoutRevision: 1, pageIds: ['home', 'bypass', 'settings'],
       preferences: { language: 'en-US', theme: 'dark' }
     }
   }
@@ -165,7 +164,8 @@ function createSurface(input: { initial: TabsSnapshot; rejectCommands?: string }
       }
       // 应用后 Main 回的权威快照：这一页真的被打开（只换高亮的实现给不出这个快照）。
       snapshot = tabSnapshot(
-        { key: 'workspace-tab-landing', pageId: 'landing', menuKey: record.menuKey ?? '' },
+        // 内置页的 pageId 与 menuKey 同值（首页就是 'home'）；产品页才需要两套身份。
+        { key: 'workspace-tab-landing', pageId: record.menuKey ?? 'landing', menuKey: record.menuKey ?? '' },
         snapshot.layoutRevision + 1
       )
       return { status: 'applied', snapshot }
@@ -205,6 +205,30 @@ function installShellPlatform(surface: ReturnType<typeof createSurface>): void {
       onStreamError: vi.fn(() => () => undefined),
       onStreamStatusChanged: vi.fn(() => () => undefined)
     },
+    // 首页真实模式走 agentHall 端口；这里给一份最小可用桥，让首页真的从加载态走到正文
+    // （缺桥时读口 unavailable → 错误态，落点用例测不到首页渲染本身）。
+    agentHall: {
+      list: vi.fn(async () => ({
+        state: 'available',
+        page: { items: [], nextAfterSeq: null, nextBeforeSeq: null, oldestSeq: null, hasMore: false, cursorExpired: false }
+      })),
+      detail: vi.fn(async (workKey: string) => ({
+        state: 'available',
+        detail: { workKey, items: [], bodyState: 'ok' }
+      })),
+      activity: vi.fn(async () => ({ state: 'available', snapshot: { actors: [] } })),
+      statusSummary: vi.fn(async () => ({ state: 'available', actors: [] })),
+      completeness: vi.fn(async () => ({ state: 'available', report: { cutoff: '', historical: 0, byActor: [] } })),
+      projection: vi.fn(async () => ({
+        state: 'available',
+        projection: { roster: [], fixedRoles: [], declarations: [], duty: null }
+      })),
+      stream: vi.fn(async () => ({ state: 'available', lines: [] })),
+      copy: vi.fn(async () => ({ state: 'available', texts: [] })),
+      onAppended: vi.fn(() => () => undefined),
+      onActivity: vi.fn(() => () => undefined),
+      onStream: vi.fn(() => () => undefined)
+    },
     workspace: surface.workspace
   })
 }
@@ -223,7 +247,7 @@ async function renderShell(surface: ReturnType<typeof createSurface>): Promise<v
 describe('默认首页接线（口径 A：只在没有历史时生效）', () => {
   it('生成物里确实有一处 home 声明（没有的话下面两条都会失去意义）', () => {
     expect(declaredHomeKey).toBeDefined()
-    expect(declaredHomeKey).not.toBe('assistants')
+    expect(declaredHomeKey).not.toBe('bypass')
   })
 
   it('自动落点开出的那一页必须**真的渲染出来**（不是只「调用过 openTab」）', { timeout: APP_SHELL_CASE_TIMEOUT_MS }, async () => {
@@ -237,8 +261,9 @@ describe('默认首页接线（口径 A：只在没有历史时生效）', () =>
     }, { timeout: CONDITION_TIMEOUT_MS })
     expect(container?.querySelectorAll('[data-tab-item]').length).toBe(1)
     // 页签有了还不算「真的渲染」：路由到的页面组件必须真的被挂上（桩页面留了这个标记）。
+    // 内置首页的正文根节点（壳层自己的页面，没有任何产品词）。
     await vi.waitFor(() => {
-      expect(container?.querySelector('[data-test-page="stub"]')).not.toBeNull()
+      expect(container?.querySelector('.mbh-root')).not.toBeNull()
     }, { timeout: CONDITION_TIMEOUT_MS })
   })
 
@@ -249,7 +274,7 @@ describe('默认首页接线（口径 A：只在没有历史时生效）', () =>
     await vi.waitFor(() => { expect(surface.openTabRequests.length).toBe(1) }, { timeout: CONDITION_TIMEOUT_MS })
     // 判据是**菜单键**：等于注册里声明首页的那一页，而不是壳层那个兜底常量。
     expect(surface.openTabRequests[0]).toEqual({ menuKey: declaredHomeKey })
-    expect(surface.openTabRequests[0]?.menuKey).not.toBe('assistants')
+    expect(surface.openTabRequests[0]?.menuKey).not.toBe('bypass')
   })
 
   it('有历史（快照里有活动页）⇒ 一次 openTab 都不发，接着上次看', { timeout: APP_SHELL_CASE_TIMEOUT_MS }, async () => {

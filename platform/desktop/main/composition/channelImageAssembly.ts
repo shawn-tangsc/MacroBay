@@ -1,4 +1,4 @@
-import { configurePosterPublish } from '../../../ai/agent-platform/channels/channelPosterPublishRegistry'
+import { configurePosterPublish } from '../../../channels/channelPosterPublishRegistry'
 import { getNotificationRuntime } from '../../../notifications/ipc/registerNotificationIpc'
 import { createChannelImageWiring, type ChannelImageWiring } from './channelImageWiring'
 

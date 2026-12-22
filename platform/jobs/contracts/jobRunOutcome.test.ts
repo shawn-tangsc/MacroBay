@@ -110,8 +110,8 @@ describe('结论写进存储', () => {
     const run = store.createRun({
       definitionId: 'sample-product.syncItems.feed-a',
       handlerId: 'sample-product.syncItems',
-      owner: 'product',
-      productId: 'sample-product',
+      owner: 'capability',
+      capabilityId: 'sample-capability',
       title: '翻译任务',
       payload: {},
       trigger: { kind: 'manual' },

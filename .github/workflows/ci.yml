@@ -84,7 +84,7 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=8192
         run: pnpm typecheck
 
-      # 这里直接调 vitest，不走 `pnpm test`，所以不会触发 pretest 的生成器；bypassEmbed 用例
+      # 这里直接调 vitest，不走 `pnpm test`，所以不会触发 pretest 的生成器；dsh 用例
       # 要读 build/analyst-shared-writing.txt（2026-12-15 这条在 Windows 上 ENOENT 红）。
       - name: Generate analyst writing
         run: pnpm generate:analyst-writing

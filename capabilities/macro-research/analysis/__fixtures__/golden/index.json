@@ -1,0 +1,14 @@
+{
+  "generatedFrom": "products/crypto pre-switch real run (lineFor(\"market\") + conclusion notifier + record builders)",
+  "generatedAt": "2026-12-20T16:44:53.386Z",
+  "runId": "mi-ar-golden-1",
+  "snapshotHash": "223f1ba35e8d5f0ca6db5e180c931d1ec83d99a78099c39457d61aebe48d0709",
+  "snapshotHashRecomputed": "223f1ba35e8d5f0ca6db5e180c931d1ec83d99a78099c39457d61aebe48d0709",
+  "files": [
+    "snapshot.json",
+    "run.json",
+    "messages.json",
+    "validateOutput.json",
+    "records.json"
+  ]
+}

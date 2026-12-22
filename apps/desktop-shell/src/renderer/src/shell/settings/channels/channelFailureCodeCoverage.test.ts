@@ -5,10 +5,10 @@ import { describe, expect, it } from 'vitest'
 import { DELIVERY_NOT_SHOWN_CODES } from './channelLogs'
 import { platformText } from '../../../i18n/platformText'
 import { CHANNEL_FAILURE_REASON_CODES } from './channelSettingsPresentation'
-import { CHANNEL_SUCCESS_CODES } from '@platform/ai/agent-platform/channels/ChannelManagementContracts'
+import { CHANNEL_SUCCESS_CODES } from '@platform/channels/ChannelManagementContracts'
 
 const root = resolve(__dirname, '../../../../../..')
-const channelServiceDir = resolve(root, '../../platform/ai/agent-platform/channels')
+const channelServiceDir = resolve(root, '../../platform/channels')
 
 /**
  * 「码表必须覆盖代码里所有会返回的值」——用户已经因为漏一个码，连着看到三次
@@ -69,7 +69,7 @@ const DELIVERY_EXEMPT: Readonly<Record<string, string>> = {
   'delivery-caption-too-long': 'caption 超限：生产者应改发两条，读者无需动作；原因留在尝试行',
   // 内容去重（用户 2026-12-09「同一个问题最多到手机一次」）：同一段正文一分钟内重复，
   // 跳过时 **`attemptId` 为 null**——不写尝试行，日志面板里根本没有这一条可画。
-  // 读者看到的是「这条没有发出」，而原因（`bypass.channel-dedup-skip`）只进 app.log。
+  // 读者看到的是「这条没有发出」，而原因（`dsh.channel-dedup-skip`）只进 app.log。
   // 将来若把去重跳过做成读者可见的一类，这个码必须从这张表里搬走（它在豁免表里就是承认「不给读者看」）。
   'delivery-duplicate-content': '正文去重跳过：不产生投递尝试（attemptId 为 null），读者无动作；原因只进 app.log',
   // 迟回复的来源闭集：调用方缺陷，读者既没做错也不知该做什么。

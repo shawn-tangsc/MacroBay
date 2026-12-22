@@ -1,0 +1,98 @@
+import {
+  SIGNAL_ANALYSIS_UNRECORDED_REASON,
+  type SignalAnalysisBadge
+} from '@capabilities/shared-contracts'
+
+/**
+ * 「这条信号的分析到哪一步」那一句。
+ *
+ * 读者只看到两样东西：**结果句**（published）或**原因句**（三个原因域）。三个域都不拼外层状态词——
+ * `skipped` / `stopped` / `failed` 的原因句本身就是完整句（自带主谓、句号与动作），前面再挂
+ * 「这次没有分析：」「分析了但没成：」就是同一件事说两遍，而且中文会出现两个冒号。
+ *
+ * 三域四张表分开查（顺序是行为的一部分）：
+ *
+ * | 域 | 域内顺序 | 表 |
+ * |---|---|---|
+ * | `decision-ledger`（skipped） | ①牌子常量 ②账本判定原因 | `signalAnalysis.boardReasons` → `triggerStatus.reasons` |
+ * | `analysis-run`（failed） | 只查一张 | `failureReasons` |
+ * | `analysis-stop`（stopped） | ①`stoppedReasons` ②`analysis-` 码回落 `failureReasons`（与 skipped 同法） | `signalAnalysis.stoppedReasons` → `failureReasons` |
+ *
+ * 合成一张表，失败那次会拿 `analysis-*` 去账本表里查，查不到就渲染出空句子——有状态、没解释，
+ * 比不给状态更糟。码一律不上屏：查不到就落「原因没记录」，那是兜底，不该是常态。
+ */
+export type SignalAnalysisCopyPart =
+  | { part: 'state'; code: 'published' }
+  | { part: 'stoppedReason' | 'skippedReason' | 'failedReason'; code: string }
+  | { part: 'offByReader' }
+  | { part: 'reasonUnknown' }
+
+/** 由渲染层提供：键 → 句子，未知键返回空串。缺的句子在这里统一落到兜底。 */
+export type SignalAnalysisCopyLookup = (query: SignalAnalysisCopyPart) => string
+
+/** 文案表位置：三处入口各自成常量的理由见文件头那张表。 */
+export const SIGNAL_ANALYSIS_COPY_PATHS = Object.freeze({
+  base: 'signalAnalysis',
+  triggerStatus: 'triggerStatus',
+  failureReasons: 'failureReasons'
+})
+
+/** 真实查表：hook 与用例共用这一份，路径写错会立刻变成「原因没记录」而不是悄悄通过。 */
+export function signalAnalysisCopyLookup(resolveText: (key: string) => string): SignalAnalysisCopyLookup {
+  const { base, triggerStatus, failureReasons } = SIGNAL_ANALYSIS_COPY_PATHS
+  return (query) => {
+    if (query.part === 'offByReader') return resolveText(`${base}.offByReader`)
+    if (query.part === 'state') return resolveText(`${base}.states.${query.code}`)
+    if (query.part === 'stoppedReason') {
+      // 运行过期（`run.status === 'stale'`）带的是 `analysis-*` 失败码表里的码（如 `analysis-event-stale`）：
+      // 第二处回落只认 `analysis-` 前缀，不串表。
+      return resolveText(`${base}.stoppedReasons.${query.code}`)
+        || (query.code.startsWith('analysis-') ? resolveText(`${failureReasons}.${query.code}`) : '')
+    }
+    if (query.part === 'skippedReason') {
+      // 牌子常量先查自己的表：它们不进时间轴闭集（没有任何账本行会带它们），账本那张表里也没有。
+      // 运行正常跳过（2026-12-20，`run.status === 'skipped'`）带的是 `analysis-*` 失败码表里的码
+      // （如 `analysis-news-score-below-threshold`）：第三处回落只认 `analysis-` 前缀，不串表。
+      return resolveText(`${base}.boardReasons.${query.code}`)
+        || resolveText(`${triggerStatus}.reasons.${query.code}`)
+        || (query.code.startsWith('analysis-') ? resolveText(`${failureReasons}.${query.code}`) : '')
+    }
+    if (query.part === 'failedReason') return resolveText(`${failureReasons}.${query.code}`)
+    return resolveText(`${base}.reasonUnknown`)
+  }
+}
+
+/** 徽章 → 句子：唯一实现，状态句、原因表的选择与兜底都在这里。 */
+export function signalAnalysisBadgeSentence(badge: SignalAnalysisBadge, lookup: SignalAnalysisCopyLookup): string | undefined {
+  const unknown = lookup({ part: 'reasonUnknown' })
+  switch (badge.state) {
+    // 「还在等」不是信息：还没轮到、已排队、账本里还没有这一行，一个字都不出现（连占位都不要）。
+    case 'not-analysed':
+      return undefined
+    // 读者自己关掉的那一档优先：他关的，不是系统没跑；说成「还没轮到」会把责任指错。
+    case 'unknown':
+      return lookup({ part: 'offByReader' }) || unknown
+    case 'analysed':
+      return lookup({ part: 'state', code: 'published' }) || unknown
+    case 'read-failed': {
+      // 原因缺失不拿阶段名冒充码：直接落兜底，免得哪天码表里出现同名键后句子静默改字。
+      if (badge.reason === SIGNAL_ANALYSIS_UNRECORDED_REASON) return unknown
+      if (badge.reasonDomain === 'decision-ledger') {
+        return lookup({ part: 'skippedReason', code: badge.reason }) || unknown
+      }
+      if (badge.reasonDomain === 'analysis-run') {
+        return lookup({ part: 'failedReason', code: badge.reason }) || unknown
+      }
+      if (badge.reasonDomain === 'analysis-stop') {
+        return lookup({ part: 'stoppedReason', code: badge.reason }) || unknown
+      }
+      // 第四域加进来时：这里必须编译报错，否则没人会记得把它接到句子层。
+      const unreachableDomain: never = badge.reasonDomain
+      return unreachableDomain
+    }
+    default: {
+      const unreachableState: never = badge
+      return unreachableState
+    }
+  }
+}

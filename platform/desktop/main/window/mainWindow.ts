@@ -5,6 +5,8 @@ import { markBoot } from '../../window/bootMarks'
 import { wireRendererProcessDiagnostics, type RendererProcessDiagnosticEvent } from '../../window/rendererProcessDiagnostics'
 import { wireRendererSendGuard } from '../../window/safeRendererSend'
 import { wireWindowChromeState } from '../../window/windowChrome'
+import { AGENT_WINDOW_SAVE_DEBOUNCE_MS } from './agentWindowState'
+import type { WindowPlacement } from '../../../settings/schema/appSettings'
 
 /**
  * 主窗的持有与接线：建窗、窗口事件、两个取窗口函数。
@@ -27,6 +29,10 @@ export type MainWindowHostPorts = Readonly<{
     attachMainWindow: (input: { webContentsId: number }) => void
   }> | null
   onClosed?: () => void
+  /** 位置尺寸变化去抖后写回（主窗与独立窗口同一口径）；缺省不记忆。 */
+  savePlacement?: (placement: WindowPlacement) => void
+  /** 当前实际 bounds 落在哪块屏（用于保存 displayId）。 */
+  displayIdFor?: (bounds: { x: number; y: number; width: number; height: number }) => number | undefined
 }>
 
 export type MainWindowHost = Readonly<{
@@ -58,7 +64,58 @@ export function createMainWindowHost(ports: MainWindowHostPorts): MainWindowHost
     wireRendererProcessDiagnostics(window, { logEvent: ports.logRendererEvent })
     // 自绘标题栏：最大化/还原事实（主窗与独立窗共用同一条广播，见 `window/windowChrome.ts`）
     wireWindowChromeState(window)
+    let placementTimer: ReturnType<typeof setTimeout> | null = null
+    const clearPlacementTimer = (): void => {
+      if (placementTimer !== null) {
+        clearTimeout(placementTimer)
+        placementTimer = null
+      }
+    }
+    const samplePlacement = (): WindowPlacement | null => {
+      try {
+        const maximized = window.isMaximized()
+        const current = window.getBounds()
+        const bounds = (maximized ? window.getNormalBounds() : undefined) ?? current
+        if (![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite)) return null
+        if (bounds.width <= 0 || bounds.height <= 0) return null
+        const displayId = ports.displayIdFor?.(current)
+        return {
+          x: Math.round(bounds.x),
+          y: Math.round(bounds.y),
+          width: Math.round(bounds.width),
+          height: Math.round(bounds.height),
+          maximized,
+          ...(displayId === undefined ? {} : { displayId })
+        }
+      } catch {
+        return null
+      }
+    }
+    const flushPlacement = (): void => {
+      clearPlacementTimer()
+      if (ports.savePlacement === undefined || window.isDestroyed()) return
+      const placement = samplePlacement()
+      if (placement === null) return
+      try {
+        ports.savePlacement(placement)
+      } catch {
+        /* 记位置失败不影响窗口本身 */
+      }
+    }
+    const schedulePlacementSave = (): void => {
+      if (ports.savePlacement === undefined) return
+      clearPlacementTimer()
+      placementTimer = setTimeout(flushPlacement, AGENT_WINDOW_SAVE_DEBOUNCE_MS)
+    }
+    if (ports.savePlacement !== undefined) {
+      window.on('move', schedulePlacementSave)
+      window.on('moved', schedulePlacementSave)
+      window.on('resize', schedulePlacementSave)
+      window.on('resized', schedulePlacementSave)
+      window.on('close', flushPlacement)
+    }
     window.on('closed', () => {
+      clearPlacementTimer()
       current = null
       ports.onClosed?.()
     })

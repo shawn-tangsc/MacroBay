@@ -3,6 +3,7 @@ import type { IpcRenderer } from 'electron'
 import { IpcChannels } from '../../ipc/channels'
 import type { NotificationCenterItem, NotificationUnreadState } from '../../../notifications/contracts/notificationContracts'
 import type { NotificationRuntime } from '../../../notifications/runtime/notificationRuntime'
+import type { PushChannelReadiness } from '../../../notifications/delivery/pushChannelResolution'
 
 /** 测试通知的真实回执：一条记录 + 每一档投递的尝试结果。形状取自运行时签名，不在这里抄第二份。 */
 /** 三枚测试按钮的闭集回执（平台契约 `notificationSelfTest.ts`）：三档 + 闭集码。 */
@@ -88,6 +89,9 @@ export function createNotificationsNamespace(ipcRenderer: IpcRenderer) {
       ipcRenderer.invoke(IpcChannels.notificationsGetDeliverySettings) as Promise<
         Awaited<ReturnType<NotificationRuntime['getDeliverySettings']>>
       >,
+    /** 点击前的一问：现在能不能发到频道（只回状态与条数，不带通道名）。 */
+    getPushChannelReadiness: () =>
+      ipcRenderer.invoke(IpcChannels.notificationsGetPushChannelReadiness) as Promise<PushChannelReadiness>,
     setToastEnabled: (enabled: boolean) =>
       ipcRenderer.invoke(IpcChannels.notificationsSetToastEnabled, { enabled }) as Promise<{ toastEnabled: boolean }>,
     /** 桌面开关（缺过一行：IPC 常量与 handler 都在，桥接漏了，于是那颗开关永远存不上）。 */

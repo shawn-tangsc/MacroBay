@@ -20,13 +20,12 @@ import { writeFileSync } from 'node:fs'
 
 import { openSqliteDatabase } from '../platform/storage/sqlite/openSqliteDatabase'
 import { markTempDirectoryVerified } from '../platform/storage/sqlite/tempDirectoryReadiness'
-import { webBackfillObjectOf, webBackfillSummaryOf } from
-  '../products/market-intelligence/service/intelligence/store/workLogLateRows'
+import { webBackfillObjectOf, webBackfillSummaryOf } from '@capabilities/event-watch'
 
 const apply = process.argv.includes('--apply')
 // 临时目录闸门是给「应用启动时先探一次」用的；脚本里显式打开（见 `openSqliteDatabase` 注释）。
 markTempDirectoryVerified()
-const hallPath = join(homedir(), 'Library/Application Support/MacroBay/products/market-intelligence/market-analysis.sqlite')
+const hallPath = join(homedir(), 'Library/Application Support/MacroBay/products/crypto/market-analysis.sqlite')
 const hall = openSqliteDatabase(hallPath)
 
 type Row = Readonly<{

@@ -1,0 +1,1300 @@
+{
+  "zh-CN": {
+    "holiday": {
+      "closed": "美股休市 · 加密照常交易",
+      "holidayOpen": "美国联邦假日 · 加密照常交易",
+      "unreadable": "休市信息暂时读不到",
+      "earlyCloseAt": "美股半日市 · {time} 收盘",
+      "earlyClose": "美股半日市 · 加密照常交易",
+      "lateOpenAt": "美股开市延后至 {time} · 加密照常交易",
+      "lateOpen": "美股开市延后 · 加密照常交易",
+      "markersOff": "休市标记已关闭",
+      "markersOffNote": "「休市与假日」这个源在你的设置里被关掉了，所以日历不标休市。重新打开就恢复；数据本身没有坏。",
+      "note": {
+        "closed": "纽约证券交易所休市（{dayType}）。加密交易所 24/7 照常。",
+        "closedNamed": "纽约证券交易所因 {name} 休市。加密交易所 24/7 照常。",
+        "holiday": "美国联邦假日：{name}",
+        "holidayNoName": "美国联邦假日",
+        "marketOpen": "纽约证券交易所照常开市。",
+        "join": "。",
+        "merged": "美国联邦假日：{name}。纽约证券交易所休市（{dayType}）。",
+        "unreadable": "休市表这次没有取到，所以这一天是开是关我们不知道。加密 24/7 不受影响。",
+        "earlyClose": "当天交易时段缩短，{time} 收盘（交易所当地时间）。加密交易所 24/7 照常。",
+        "earlyCloseNamed": "交易时段因 {name} 缩短，{time} 收盘（交易所当地时间）。加密交易所 24/7 照常。",
+        "lateOpen": "纽约证券交易所当天延后开市（交易所当地时间）。加密交易所 24/7 照常。",
+        "lateOpenNamed": "纽约证券交易所当天因 {name} 延后开市（交易所当地时间）。加密交易所 24/7 照常。"
+      },
+      "cell": {
+        "closed": "美股休市",
+        "earlyClose": "美股半日市",
+        "lateOpen": "美股开市延后",
+        "holidayOpen": "美国联邦假日"
+      },
+      "dayType": {
+        "holiday": "假日",
+        "generic": "休市"
+      }
+    },
+    "optionsExpiry": {
+      "title": {
+        "monthly": "BTC/ETH 期权月度到期",
+        "quarterly": "BTC/ETH 期权月度到期 · 季度大到期"
+      },
+      "venueOnly": "仅 Deribit",
+      "cadence": {
+        "daily": "日到期",
+        "weekly": "周到期",
+        "monthly": "月到期",
+        "quarterly": "季度到期",
+        "other": "其他到期"
+      },
+      "scopeSentence": "只算这一家交易所，不含 CME、Binance 等平台的期权。",
+      "historyNote": "更早的到期没有规模记录：这个数从第一次有未平仓合约数的那次到期才开始有。",
+      "sizeLabel": "Deribit 当日合计",
+      "callsPuts": "看涨 {calls}% · 看跌 {puts}%",
+      "snapshot": "规模按 {time} 的未平仓合约数计算",
+      "caveat": "单所口径，不能当全市场到期量。名义规模 = 未平仓合约数 × 合约面值 × 标的价。",
+      "notConnected": "未接入",
+      "temporarilyUnreadable": "暂时读不到",
+      "notProvided": "未提供",
+      "expiresAt": "到期时刻 {time}",
+      "tierDetailTitle": "{tier} · {venue}",
+      "venueOpen": "查看期权页",
+      "venueOpenAria": "{currency} · 在 Deribit 查看期权页",
+      "tierRowAria": "{day} {time} {tier}"
+    },
+    "blsUnavailableNotice": "BLS 官方日历：当前网络环境无法自动获取（官方站点返回 403），自动同步已停止；库里的 BLS 事件来自上次成功同步（{date}），发布时间未知。",
+    "officialUnavailableShort": "BLS 官方日程无法自动获取",
+    "officialUnavailableNote": "官方站点拒绝了当前网络（403），自动同步已停止。列表里的 BLS 事件来自 {date} 成功同步的内容；要拿到新的官方日程，请从官方站点导出 ICS 后手动导入。",
+    "cellOverflow": {
+      "chip": "+{count} 条",
+      "title": "另有 {count} 条未显示",
+      "aria": {
+        "both": "这一天共 {total} 条，此处显示 {shown} 条，另有 {hidden} 条未显示：其中 {tiered} 条一级或二级、{untiered} 条未分级",
+        "tieredOnly": "这一天共 {total} 条，此处显示 {shown} 条，另有 {hidden} 条未显示，均为一级或二级（超出显示上限）",
+        "untieredOnly": "这一天共 {total} 条，此处显示 {shown} 条，另有 {hidden} 条未显示，均为未分级"
+      }
+    },
+    "minicalMoreCapped": "9+",
+    "minicalExpiryScale": {
+      "unavailable": "这轮没读到全部到期日的总持仓，所以这个月的到期没有标出哪些更重要。"
+    },
+    "unifiedDay": {
+      "total": "当日共 {count} 条",
+      "grouped": "已按类型分组",
+      "groupCount": "{type} · {count} 条",
+      "empty": "当日暂无事件",
+      "timePending": "待定",
+      "timeSession": "会期（无公布时刻）",
+      "more": "还有 {count} 条",
+      "loading": "加载中",
+      "incomplete": "未完整加载",
+      "back": "返回当日列表",
+      "storageUnavailable": "存储受限，已有数据保留",
+      "coverage": "读取范围：{months}（UTC 月，含网格相邻月）；官方每月最多 200 条"
+    },
+    "calendarPanel": {
+      "title": "日历源",
+      "configure": "在数据源中配置",
+      "loading": "正在加载日历源…",
+      "unavailable": "当前面板没有可配置的日历源。",
+      "pending": "待接入",
+      "enabled": "已启用",
+      "disabled": "未启用"
+    },
+    "market": {
+      "marketReadFailure": {
+        "input-invalid": "这次读取的请求没有通过校验，刷新一次会重新发起。",
+        "read-threw": "这次读取没有完成，可以重试。",
+        "too-large": "这段窗口的事件太多，这次没有读完，可以重试。",
+        "cursor-loop": "读取没有继续向前，已停下，可以重试。"
+      },
+      "refreshOutcome": {
+        "succeeded": "刷新成功",
+        "failed": "刷新失败",
+        "unattempted": "本次尚未刷新"
+      },
+      "refreshTrigger": {
+        "manual": "手动",
+        "automatic": "自动"
+      },
+      "attemptFailure": {
+        "input-invalid": "请求无效",
+        "credential-not-configured": "未配置凭据",
+        "response-unavailable": "来源未响应",
+        "archive-unavailable": "证据归档不可用",
+        "parse-unavailable": "解析受限",
+        "storage-unavailable": "存储不可用",
+        "storage-pressure": "存储受限"
+      },
+      "collectedAt": "数据采集于",
+      "retainedData": "显示上次数据",
+      "automaticRefresh": "每 {interval} 分钟自动更新",
+      "officialActual": "官方公布值",
+      "officialPrevious": "官方前值",
+      "sourceAdvanced": "该来源此后已更新；以下数值与时间属于上方那条观测。",
+      "linkedTimeOfficial": "日历时间：官方",
+      "linkedTimeProvider": "日历时间：Narwhal",
+      "linkedTimePending": "日历时间：待定",
+      "missingValue": "暂无",
+      "importance": {
+        "high": "高",
+        "medium": "中",
+        "low": "低",
+        "unrated": "未分级"
+      },
+      "importanceUnratedDetail": "未分级（这类事件我们还没有分级）",
+      "locale": "zh",
+      "refresh": "刷新市场日历",
+      "loading": "正在读取市场事件…",
+      "pending": "正在刷新市场日历…",
+      "completed": "市场日历已更新",
+      "partial": "部分来源失败，保留已有数据",
+      "unavailable": "刷新未完成，已有数据可能过期",
+      "queryUnavailable": "市场事件读取受限",
+      "settings": "管理市场日历来源",
+      "unknownCountry": "未知国家",
+      "consensus": "市场预期",
+      "surprise": "预期差",
+      "surpriseBeat": "超预期",
+      "surpriseMiss": "低于预期",
+      "surpriseInline": "符合预期",
+      "surpriseUnavailable": "无一致预期",
+      "surpriseNotComparable": "预期差不可比",
+      "providerPrevious": "前值（Narwhal）",
+      "providerActual": "公布值（Narwhal）",
+      "comparison": "暂不可比较",
+      "owner": "市场 · 未验证",
+      "source": "Narwhal",
+      "sourceUnknown": "未标来源",
+      "sourceByFeed": {
+        "macro-calendar-bls": "BLS",
+        "macro-calendar-bea": "BEA",
+        "macro-calendar-fed": "美联储",
+        "macro-calendar-narwhal-economic-data": "Narwhal",
+        "macro-calendar-narwhal-financial-events": "Narwhal",
+        "macro-calendar-narwhal-central-bank-activities": "Narwhal"
+      },
+      "observed": "来源观测时间",
+      "lastGivenAt": "来源最后一次给出这条于",
+      "time": "发布时间",
+      "more": "更多市场事件",
+      "kinds": {
+        "economic-indicator": "经济指标",
+        "financial-event": "金融事件",
+        "central-bank-activity": "央行活动"
+      },
+      "statuses": {
+        "success": "已采集",
+        "success-empty": "本次无事件",
+        "all-skipped": "解析受限",
+        "partial": "部分事件可用",
+        "unavailable": "尚无可用批次",
+        "no-locale-rows": "来源未提供英文条目"
+      },
+      "collectorStopped": "已停止出数（最后 {at}）",
+      "collectorStoppedNoTime": "已停止出数"
+    },
+    "eventStatus": {
+      "label": "发布进度",
+      "data-received": "数据已获取",
+      "upcoming": "待发布",
+      "awaiting-data": "待补值",
+      "backfilling": "待补值",
+      "missing": "未提供",
+      "storage-limited": "存储受限",
+      "time-pending": "时间待定",
+      "elapsed-unconfirmed": "计划时间已过",
+      "cancelled": "已取消"
+    },
+    "workspaceLabel": "— MACRO / ECONOMIC CALENDAR",
+    "title": "经济日历",
+    "info": "日历说明",
+    "month": "当前月份",
+    "status": {
+      "loading": "正在加载经济日历…",
+      "empty": "本月没有任何事件。",
+      "beforeDataStart": "这个月早于数据起点，还没有这段数据。",
+      "noSourceEnabled": "日历来源都没有启用"
+    },
+    "emptyState": {
+      "title": "尚未导入或采集官方日程",
+      "manageAction": "管理宏观日历"
+    },
+    "failures": {
+      "calendar-query-unavailable": "经济日历暂时不可用。",
+      "query-input-invalid": "经济日历查询无效。",
+      "event-not-found": "未找到该事件详情。"
+    },
+    "importance": {
+      "high": "高"
+    },
+    "states": {
+      "scheduled": "待公布",
+      "released": "已发布",
+      "cancelled": "已取消"
+    },
+    "categories": {
+      "inflation": "通胀",
+      "employment": "就业",
+      "growth": "增长",
+      "monetary-policy": "货币政策",
+      "consumption": "消费"
+    },
+    "events": {
+      "cpi": "消费者物价指数（CPI）",
+      "core-cpi": "核心 CPI",
+      "nonfarm-payrolls": "非农就业人数",
+      "unemployment": "失业率",
+      "average-hourly-earnings": "平均时薪",
+      "pce": "PCE 物价",
+      "core-pce": "核心 PCE",
+      "gdp": "GDP",
+      "fomc": "美联储议息会议",
+      "unknown": "官方宏观事件"
+    },
+    "explanations": {
+      "cpi": {
+        "what": "美国劳工统计局每月公布的消费者物价指数，统计城市家庭一篮子商品和服务的价格变化。",
+        "why": "它是市场给美联储降息路径定价时最常引用的通胀读数，读数超出预期时，美元和美债收益率往往同时动。",
+        "watch": "先看同比的绝对水平，再看环比是否连续多月偏高，最后看能源和食品之外的分项有没有扩散。"
+      },
+      "core-cpi": {
+        "what": "核心 CPI 是同一份发布里剔除食品和能源之后的读数。",
+        "why": "食品和能源波动大，核心更能看出通胀的趋势，所以利率预期更看重这一条。",
+        "watch": "看环比是否连续几个月停在同一个区间，以及房租、医疗服务这些变化慢的分项在往哪走。"
+      },
+      "nonfarm": {
+        "what": "美国劳工统计局每月初发布的非农就业报告，统计企业调查里的新增就业人数。",
+        "why": "它同时说明经济还在不在扩张、劳动力市场还有多紧，是美联储决定降息还是按兵不动的关键依据之一。",
+        "watch": "看新增人数的三个月均值、前两个月的修正方向，再看失业率和时薪有没有给出同一个信号。"
+      },
+      "unemployment": {
+        "what": "失业率来自同一份就业报告的家庭调查，是正在找工作却还没有工作的人占劳动力的比例。",
+        "why": "它往往比非农更早出现拐点，也决定市场怎么理解「劳动力市场在降温」这句话。",
+        "watch": "看三个月的累计变化，以及它和参与率、非农是不是同向。"
+      },
+      "unemployment-u6": {
+        "what": "U6 是同一份报告里最宽的失业口径，把想找全职却只能做兼职的人、以及近期放弃找工作的人也算进来。",
+        "why": "它比官方失业率更贴近基层就业的松紧，经济转弱时上行更快，是判断衰退压力的旁证。",
+        "watch": "看 U6 与官方失业率之间的差距有没有扩大。"
+      },
+      "average-hourly-earnings": {
+        "what": "平均时薪是同一份就业报告里的工资读数，统计非农企业平均每小时付多少钱。",
+        "why": "工资是服务通胀最大的一块成本，涨得太快，市场就会担心通胀下不来。",
+        "watch": "看环比的三个月均值，以及它和生产率、核心服务通胀能不能对上。"
+      },
+      "real-average-hourly-earnings": {
+        "what": "实际平均时薪是平均时薪扣掉物价之后的读数，代表居民购买力的变化。",
+        "why": "工资涨得再快，如果被通胀吃掉，就不会变成消费，所以这一条决定工资上涨的实际含义。",
+        "watch": "看同比是正是负，以及它和个人支出、零售销售的方向是否一致。"
+      },
+      "average-weekly-hours": {
+        "what": "平均每周工时是同一份就业报告里的工作时间读数。",
+        "why": "企业通常先减少工时、再考虑裁员，所以工时下滑常常早于失业率上行。",
+        "watch": "看制造业工时和整体工时的分化，以及它和非农新增是否互相印证。"
+      },
+      "participation-rate": {
+        "what": "参与率是同一份就业报告里的劳动力供给读数，指适龄人口里在工作或积极找工作的人占多少。",
+        "why": "就业增长如果来自更多人进入劳动力市场，和来自企业招人需求，含义完全不同。",
+        "watch": "看月度变化，以及 25 到 54 岁这个核心年龄段的方向。"
+      },
+      "private-payrolls": {
+        "what": "私营部门就业是同一份报告里扣掉政府之后的就业人数。",
+        "why": "政府招聘会盖住私营需求的强弱，这一条更接近企业自己的用工意愿。",
+        "watch": "看它和非农总数的差额，以及服务业和商品生产谁在贡献。"
+      },
+      "manufacturing-payrolls": {
+        "what": "制造业就业是同一份报告里的行业分项，统计工厂的用工人数。",
+        "why": "制造业对利率和海外需求最敏感，它的转向常被当作周期的先行信号。",
+        "watch": "看连续几个月的方向，不要只看单月。"
+      },
+      "government-payrolls": {
+        "what": "政府就业是同一份报告里的公共部门用工人数，包括联邦、州和地方。",
+        "why": "私营部门走弱时，政府招聘能把非农总数托住，所以两者要分开看。",
+        "watch": "看联邦和地方各自的变化，以及它是否在解释非农与私营就业之间的缺口。"
+      },
+      "fomc": {
+        "what": "FOMC 是美联储的议息会议，公布利率目标区间，会后有主席记者会，季度会议还会给出经济预测。",
+        "why": "它直接决定美元的融资成本，也是全球风险资产估值的锚，传导比任何一份数据都快。",
+        "watch": "看结果是否符合预期、声明措辞改了什么、点阵图给出的利率路径，以及记者会的语气。"
+      },
+      "gdp-real-growth": {
+        "what": "美国商务部每季度公布三次 GDP，按年化季率报实际增长，三次分别是初值、修正值和终值。",
+        "why": "它是判断经济有没有走向衰退、美联储还剩多少空间的主要依据，这一行报的是扣掉价格之后的增长。",
+        "watch": "看环比折年率和预期的差距，再看消费、投资、净出口各自贡献了多少。"
+      },
+      "gdp-real-level": {
+        "what": "实际 GDP 水平是同一份 GDP 报告里的总量，按年化后的链条美元计，不是增长率。",
+        "why": "它给出经济的绝对规模，用来看增长是在多大的体量上发生的。",
+        "watch": "看它的季度增量与上一季度的差距，并记住它和年化季率不是同一个数。"
+      },
+      "gdp-deflator": {
+        "what": "GDP 平减指数是同一份 GDP 报告里的整体价格读数，包含经济里所有最终产品。",
+        "why": "它是最宽的通胀口径，和 CPI、PCE 放在一起，能看出通胀压力落在哪一层。",
+        "watch": "看它和 CPI、PCE 的背离，以及内需部分的价格方向。"
+      },
+      "final-sales": {
+        "what": "最终销售是同一份 GDP 报告里扣掉库存变化之后的销售读数。",
+        "why": "库存会让 GDP 的短期波动失真，最终销售更接近真实需求。",
+        "watch": "看它和 GDP 的差距，以及连续两个季度的方向。"
+      },
+      "pce-price": {
+        "what": "PCE 物价指数是美国商务部每月随个人收入与支出报告公布的物价读数，权重来自居民实际买了什么；这一行是价格，不是支出金额。",
+        "why": "它是美联储更偏好的通胀口径，季度版本还进入它的经济预测。",
+        "watch": "看同比离 2% 还有多远，以及环比折成一年的速度是在升还是在降。"
+      },
+      "core-pce-price": {
+        "what": "核心 PCE 物价指数是同一份报告里剔除食品和能源之后的读数。",
+        "why": "美联储判断通胀能不能回到目标，主要看这一条，它也直接连到利率路径的预期。",
+        "watch": "看同比是否继续向 2% 收敛，以及近三个月环比折年的方向。"
+      },
+      "personal-income": {
+        "what": "个人收入是同一份报告里的居民收入读数，包括工资、经营收入、租金和转移支付。",
+        "why": "收入决定后面能不能撑住消费，是消费支出这条链的起点。",
+        "watch": "看环比是否稳定、工资收入这一项贡献多少，以及它和时薪的方向是否一致。"
+      },
+      "personal-spending": {
+        "what": "个人支出是同一份报告里的居民消费金额，按月公布；这一行是金额，不是物价，季调与未季调是同一组数的两个口径。",
+        "why": "消费占美国经济的大头，它的强弱直接决定增长能不能延续。",
+        "watch": "看扣掉价格之后的实际增速，以及它和零售销售是否互相印证。"
+      },
+      "real-personal-spending": {
+        "what": "实际个人消费支出是扣掉价格之后的消费金额，代表居民真正买到了多少东西。",
+        "why": "名义支出可能被涨价推高，实际支出才说明消费是在扩张还是在收缩。",
+        "watch": "看环比的实际增速，以及它和名义支出的差距有多大。"
+      },
+      "policy-rate-emu": {
+        "what": "欧洲央行管理委员会公布的利率决议，为主要再融资利率和存款便利利率定档。",
+        "why": "欧元区是全球美元之外最大的融资池，它的利率决定会改变欧元汇率和跨境资金流向。",
+        "watch": "看结果是否符合预期、声明对通胀和增长的表述变了什么，以及行长记者会的语气。"
+      },
+      "policy-rate-gb": {
+        "what": "英国央行货币政策委员会公布的银行利率决定，同时给出投票分布。",
+        "why": "英国通胀和工资的压力常被当作发达经济体里更早的样本，它的转向对全球利率预期有参考价值。",
+        "watch": "看投票是几比几、声明对工资和服务的说法，以及季度货币政策报告里的预测路径。"
+      },
+      "policy-rate-jp": {
+        "what": "日本央行公布的政策利率决定，会后有行长记者会。",
+        "why": "日元是全球套息交易的主要融资货币，日本利率方向一变，跨境资金的成本就跟着变。",
+        "watch": "看结果是否符合预期、声明对工资和通胀的表述，以及行长对下次调整的暗示。"
+      },
+      "options-expiry": {
+        "what": "Deribit 上 BTC 与 ETH 期权的月度到期，在每月最后一个周五 08:00 UTC 结算；季度末的那个月就是这一次，不另算一条。",
+        "why": "到期会把当月的未平仓合约一次性结算掉，所以日历上这一天的规模，是这批合约的到期名义金额。日期由规则决定、不用等公告，BTC 和 ETH 落在同一时刻。",
+        "watch": "看到期名义规模和看涨/看跌占比：前者是未平仓合约数 × 合约面值 × 标的价，是到期金额不是成交额；它只算 Deribit 一家，不含 CME、Binance 等平台，别当成所有交易所的到期量。"
+      }
+    },
+    "interpretation": {
+      "title": "AI 解读",
+      "meta": "生成于 {time} · 依据：{scope}",
+      "metaTime": "生成于 {time}",
+      "basisFallback": "这条事件的数据",
+      "loading": "正在加载解读",
+      "unavailable": "这次没能生成解读。",
+      "retry": "重新生成",
+      "retryRead": "重试",
+      "status": {
+        "absent": "未生成",
+        "generating": "生成中",
+        "ready": "已出稿",
+        "readyVersion": "已出稿 · 第 {version} 版",
+        "absentNoReason": "这次没有生成 · 原因未记录",
+        "absentWithCode": "这次没有生成 · {code}"
+      },
+      "requestFailure": {
+        "event-unresolved": "这条事件解析不出来，无法生成解读",
+        "no-actual": "这条还没有实际值，等发布之后再试",
+        "tier-never": "这一档不生成 AI 解读",
+        "no-consensus-fact": "这条缺少预期/前值，事实包不完整",
+        "unknown": "这次没有生成，原因见详情"
+      },
+      "failure": {
+        "model-unavailable": "模型服务还没就绪，配置好之后再试。",
+        "provider-error": "模型服务这次没有回答，可以重试。",
+        "read-failed": "暂时读不到这条解读",
+        "timeout": "模型这次超时了，可以重试。",
+        "invalid-output": "生成的文字没有通过校验，可以重试。",
+        "fact-mismatch": "生成的文字引用了数据里没有的数，已丢弃，可以重试。"
+      },
+      "scope": {
+        "event": "这条发布",
+        "actual": "实际值",
+        "previous": "前值",
+        "consensus": "预期",
+        "history": "往期读数"
+      }
+    },
+    "structureDay": {
+      "dayTiming": {
+        "after-close": "收盘后",
+        "close": "收盘",
+        "open": "开盘",
+        "all-day": "全天"
+      },
+      "phaseSuffix": {
+        "announcement": "公告",
+        "execution": "执行",
+        "effective": "生效"
+      },
+      "dateBasis": {
+        "official": "官方",
+        "rule-derived": "按规则推算"
+      },
+      "dateBasisNote": "未取到官方公告",
+      "singleAria": "单项日程"
+    },
+    "abbreviations": {
+      "fomc": "FOMC",
+      "cpi": "CPI",
+      "core-cpi": "Core CPI",
+      "nonfarm-payrolls": "非农",
+      "unemployment": "失业率",
+      "average-hourly-earnings": "时薪",
+      "pce": "PCE",
+      "core-pce": "Core PCE",
+      "gdp": "GDP",
+      "unknown": "宏观"
+    },
+    "details": {
+      "title": "事件详情",
+      "category": "类别",
+      "period": "统计周期",
+      "source": "来源",
+      "sourceTitle": "源标题",
+      "time": "发布时间",
+      "importance": "重要性",
+      "state": "状态",
+      "actual": "实际值",
+      "previous": "前值",
+      "valueNotYet": "尚未公布",
+      "valueNotProvided": "源未给出",
+      "consensusMissing": "预期值未提供",
+      "consensusUnreadable": "暂时读不到",
+      "consensusUnreadableReason": "已有观测，但预期字段为空（数据缺口）。",
+      "consensusReadFailedReason": "这次没有读到市场观测（读取失败），不是没有预期。",
+      "consensusFromMarket": "预期来自市场源",
+      "content": "事件内容",
+      "contentCoverage": "覆盖指标",
+      "contentCoverageNone": "这条事件不覆盖指标",
+      "contentIdentity": "事件标识",
+      "contentOfficial": "官网",
+      "contentOfficialPending": "待核",
+      "contentOfficialNoCode": "这条没有对应指标码，没有官网",
+      "contentNotCaptured": "未提供",
+      "revisions": "数值修订",
+      "revisionsLoading": "正在读取修订…",
+      "revisionsNotRecorded": "未记录",
+      "revisionsUpdatedAt": "更新于",
+      "revisionsSource": "来源",
+      "contentHierarchy": "指标层级",
+      "hierarchyOwned": "所属指标：{name}",
+      "sourceWritesTitle": "各来源记录",
+      "sourceWritesRevision": "写入记录",
+      "sourceWritesObservation": "当前观测",
+      "sourceWritesConsensusConflict": "预期多源不一致",
+      "sourceWritesActualConflict": "实际值多源不一致",
+      "sourceWritesPreviousConflict": "前值多源不一致",
+      "sourceWritesUncomparable": "多源预期不一致，暂不比较",
+      "hierarchyChildren": "分项：{names}",
+      "hierarchySeparator": "、",
+      "scheduledDateOnly": "官方未公布具体时间",
+      "timeNotPublished": "发布时间未公布",
+      "timeNotPublishedReason": "这一场官方没有公布发布时间，所以这里不显示具体时刻。不是我们没读到。",
+      "editedTime": "已编辑",
+      "webBackfillTime": "网上补录",
+      "webBackfillTimeDomain": "网上补录 · {domain}",
+      "releaseOrdinal": "第 {index} 次",
+      "editTime": {
+        "label": "发布时间（可编辑）",
+        "save": "保存",
+        "cancel": "取消",
+        "restore": "恢复官方/惯例",
+        "saved": "已保存你的时间。",
+        "rejected": "保存失败：时间或日期不合法。",
+        "ambiguous": "该时刻在本地时区出现两次（夏令时切换），请换一个时间。",
+        "hint": "编辑会保存你的日期与时间，并覆盖官方与惯例值。"
+      },
+      "backfill": {
+        "queryTime": "让丑牛查发布时间",
+        "queryConsensus": "让丑牛查市场预期",
+        "queryOfficial": "让丑牛查官网",
+        "queryAll": "整条让丑牛查一遍",
+        "queued": "排队中",
+        "done": "已补 · {domain}",
+        "doneWithoutDomain": "已补",
+        "missed": "没查到",
+        "consensusKept": "已排队 · 抓到后与现有值并列显示",
+        "allResult": "已派 {count} 项",
+        "todayAction": "补今天缺的",
+        "todayResult": "已派 {count} 条",
+        "todayEmpty": "今天没有缺的",
+        "gapRow": "今天还有 {count} 条缺预期",
+        "gapRowAction": "查",
+        "gapRowAria": "今天还有 {count} 条缺预期，打开当日事件列表"
+      },
+      "interpretation": {
+        "generateAria": "生成这一条事件的 AI 解读",
+        "retryAria": "重新生成这一条事件的 AI 解读"
+      },
+      "valueEdit": {
+        "editAria": "编辑{field}",
+        "inputAria": "{field}，人工输入",
+        "clear": "清除人工值，回到来源值",
+        "saving": "正在保存",
+        "saved": "已保存",
+        "failed": "保存失败，这个值没有改动，可以再试",
+        "manual": "人工",
+        "webBackfill": "网上回补 · {domain}",
+        "webConsensus": "网上共识 · {domain}",
+        "webConsensusConflict": "两源不一致",
+        "webConsensusAlternate": "{value} · {domain}",
+        "empty": "不能为空；要清掉人工值请点「清除」",
+        "format": "只填数字，可以带负号和小数点，例如 -0.4",
+        "unit": "只填数字，不带 % 或单位",
+        "decimals": "最多三位小数",
+        "unavailable": "这条缺指标码或统计期，暂时不能填"
+      }
+    },
+    "sources": {
+      "federalReserve": "Federal Reserve Board (Fed)",
+      "bea": "美国经济分析局（BEA）",
+      "blsManualIcs": "美国劳工统计局（BLS，手动 ICS）",
+      "blsAutomaticSchedule": "美国劳工统计局（BLS，自动年度日程）"
+    },
+    "sourceMarkers": {
+      "federalReserve": "Fed",
+      "bea": "BEA",
+      "blsManualIcs": "BLS",
+      "blsAutomaticSchedule": "BLS"
+    },
+    "periods": {
+      "officialNotPublished": "官方未提供统计期"
+    },
+    "caveats": {
+      "official-value-revised": "已修正",
+      "official-time-not-published": "官方尚未公布具体发布时间。",
+      "official-timezone-not-published": "官方尚未公布发布时间所属时区。",
+      "official-period-not-published-in-ics": "BLS ICS 未提供统计周期。",
+      "manual-ics-import": "此 BLS 日程来自手动导入的 ICS 文件。",
+      "bls-python-schedule": "此 BLS 日程由本机 Python requests 自动同步。"
+    },
+    "moreEvents": "+{count} 项",
+    "dayEvents": {
+      "title": "{date} 的事件",
+      "listLabel": "当天全部事件",
+      "close": "关闭",
+      "moreAriaLabel": "+{count} 项事件"
+    },
+    "manualImport": {
+      "action": "导入 BLS ICS",
+      "title": "导入 BLS ICS 日程",
+      "filename": "文件",
+      "actions": {
+        "confirm": "导入到日历",
+        "cancel": "取消",
+        "close": "关闭"
+      },
+      "status": {
+        "importing": "正在导入本地 ICS 文件…"
+      },
+      "counts": {
+        "totalEvents": "BLS 日历事件",
+        "supportedReleaseGroups": "支持的发布组",
+        "generatedEvents": "生成的日历事件",
+        "unsupportedEvents": "未支持的事件",
+        "insertedCount": "新增日程",
+        "rescheduledCount": "改期日程",
+        "unchangedCount": "未变化日程"
+      },
+      "results": {
+        "imported": "已将 BLS 日程导入日历。",
+        "unchanged": "此 BLS 日程与当前日历一致。"
+      },
+      "failures": {
+        "invalid-file": "请选择完整的 BLS ICS 文件。",
+        "unsupported-calendar": "该 ICS 文件不是受支持的 BLS 发布日历。",
+        "no-supported-events": "该 BLS ICS 文件没有当前支持的发布日程。",
+        "persistence-failed": "无法保存此 BLS 日程，请稍后重试。"
+      }
+    },
+    "blsRefresh": {
+      "action": "刷新 BLS 数据",
+      "title": "刷新 BLS 发布数据",
+      "confirmation": "将请求 BLS 官方数据并更新对应完整发布组：CPI 与核心 CPI，或非农、失业率与平均时薪。",
+      "confirm": "刷新",
+      "cancel": "取消",
+      "pending": "正在刷新 BLS 数据…",
+      "blocked": "暂时不能刷新：官方站点拒绝了当前网络。恢复时间未知。",
+      "reasonCodeAria": "原因码",
+      "updated": "已刷新对应完整 BLS 发布组的数据。",
+      "unchanged": "对应完整 BLS 发布组的数据已是最新。",
+      "unavailable": "对应完整 BLS 发布组的官方数据暂不可用，未保存任何值。"
+    },
+    "recordTimes": {
+      "createdAt": "创建时间",
+      "actualDetectedAt": "实际值获取时间"
+    },
+    "fomcRefresh": {
+      "publishedAt": "官方公布时间",
+      "retained": "刷新失败，显示上次官方值",
+      "action": "获取官方值",
+      "confirm": "获取",
+      "cancel": "取消",
+      "confirmation": "将请求 Fed 官方 FOMC 决议并更新此事件的已验证值。",
+      "pending": "正在获取 Fed 官方值…",
+      "updated": "已获取 Fed 官方值。",
+      "unchanged": "Fed 官方值已是最新。",
+      "unavailable": "Fed 官方值暂不可用，未保存任何值。"
+    }
+  },
+  "en-US": {
+    "holiday": {
+      "closed": "US markets closed · Crypto trades as usual",
+      "holidayOpen": "US federal holiday · Crypto trades as usual",
+      "unreadable": "Holiday calendar temporarily unreadable",
+      "earlyCloseAt": "US markets close early · {time}",
+      "earlyClose": "US markets close early · Crypto trades as usual",
+      "lateOpenAt": "US market opens late, at {time} · Crypto trades as usual",
+      "lateOpen": "US market opens late · Crypto trades as usual",
+      "markersOff": "Holiday markers are off",
+      "markersOffNote": "The “Holidays and closures” source is turned off in your settings, so the calendar does not mark closures. Turn it back on to restore them; the data itself is fine.",
+      "note": {
+        "closed": "The New York Stock Exchange is closed ({dayType}). Crypto exchanges run 24/7.",
+        "closedNamed": "The New York Stock Exchange is closed for {name}. Crypto exchanges run 24/7.",
+        "holiday": "US federal holiday: {name}",
+        "holidayNoName": "US federal holiday",
+        "marketOpen": "The New York Stock Exchange trades normally.",
+        "join": ". ",
+        "merged": "US federal holiday: {name}. The New York Stock Exchange is closed ({dayType}).",
+        "unreadable": "This year’s holiday table could not be fetched, so we do not know whether this day is open or closed. Crypto runs 24/7 either way.",
+        "earlyClose": "The session is shortened and closes at {time} (exchange local time). Crypto exchanges run 24/7.",
+        "earlyCloseNamed": "The session closes early for {name}, at {time} (exchange local time). Crypto exchanges run 24/7.",
+        "lateOpen": "The New York Stock Exchange opens late that day (exchange local time). Crypto exchanges run 24/7.",
+        "lateOpenNamed": "The New York Stock Exchange opens late that day for {name} (exchange local time). Crypto exchanges run 24/7."
+      },
+      "cell": {
+        "closed": "US closed",
+        "earlyClose": "US half day",
+        "lateOpen": "US late open",
+        "holidayOpen": "US holiday"
+      },
+      "dayType": {
+        "holiday": "holiday",
+        "generic": "closed"
+      }
+    },
+    "optionsExpiry": {
+      "title": {
+        "monthly": "BTC/ETH options expiry (monthly)",
+        "quarterly": "BTC/ETH options expiry (monthly) · Quarterly expiry"
+      },
+      "venueOnly": "Deribit only",
+      "cadence": {
+        "daily": "Daily",
+        "weekly": "Weekly",
+        "monthly": "Monthly",
+        "quarterly": "Quarterly",
+        "other": "Other expiry"
+      },
+      "scopeSentence": "This is one venue only: options at CME, Binance and other exchanges are not included.",
+      "historyNote": "Earlier expiries have no size record: the figure goes back only to the first expiry with recorded open interest.",
+      "sizeLabel": "Deribit day total",
+      "callsPuts": "Calls {calls}% · Puts {puts}%",
+      "snapshot": "Size is calculated from open interest at {time}",
+      "caveat": "Single-venue figure; it is not the market-wide expiry size. Notional = open interest × contract size × underlying price.",
+      "notConnected": "Not connected",
+      "temporarilyUnreadable": "Temporarily unreadable",
+      "notProvided": "Not provided",
+      "expiresAt": "Expires {time}",
+      "tierDetailTitle": "{tier} · {venue}",
+      "venueOpen": "View options page",
+      "venueOpenAria": "{currency} · View the options page on Deribit",
+      "tierRowAria": "{tier} on {day} at {time}"
+    },
+    "blsUnavailableNotice": "BLS official calendar: this network cannot fetch it automatically (the official site returns 403) and automatic sync has stopped; the BLS events in the database come from the last successful sync ({date}), and their release times are unknown.",
+    "officialUnavailableShort": "The BLS official schedule cannot be fetched",
+    "officialUnavailableNote": "The site refuses this network (403), so automatic syncing has stopped. The BLS events listed come from the content synced on {date}; to get the current schedule, export the ICS from the official site and import it.",
+    "cellOverflow": {
+      "chip": "+{count} more",
+      "title": "{count} more not shown",
+      "aria": {
+        "both": "{total} events this day, {shown} shown here, {hidden} more not shown: {tiered} of them tier one or two, {untiered} untiered",
+        "tieredOnly": "{total} events this day, {shown} shown here, {hidden} more not shown, all tier one or two (over the display limit)",
+        "untieredOnly": "{total} events this day, {shown} shown here, {hidden} more not shown, all untiered"
+      }
+    },
+    "minicalMoreCapped": "9+",
+    "minicalExpiryScale": {
+      "unavailable": "The total open interest across all expiries was not available this round, so this month's expiries are not marked for importance."
+    },
+    "unifiedDay": {
+      "total": "{count} events today",
+      "grouped": "Grouped by type",
+      "groupCount": "{type} · {count} events",
+      "empty": "No events today",
+      "timePending": "TBD",
+      "timeSession": "Session (no publication time)",
+      "more": "{count} more",
+      "loading": "Loading",
+      "incomplete": "Partially loaded",
+      "back": "Back to day list",
+      "storageUnavailable": "Storage limited; existing data retained",
+      "coverage": "Reading {months} (UTC months, including the grid's neighbouring months); up to 200 official events per month"
+    },
+    "calendarPanel": {
+      "title": "Calendar sources",
+      "configure": "Configure in data sources",
+      "loading": "Loading calendar sources…",
+      "unavailable": "No calendar sources are available for this panel.",
+      "pending": "Pending",
+      "enabled": "Enabled",
+      "disabled": "Disabled"
+    },
+    "market": {
+      "marketReadFailure": {
+        "input-invalid": "This read was rejected as invalid; refreshing sends it again.",
+        "read-threw": "This read did not finish; you can retry.",
+        "too-large": "This window holds more events than one read can finish; you can retry.",
+        "cursor-loop": "The read stopped making progress and was cut off; you can retry."
+      },
+      "refreshOutcome": {
+        "succeeded": "Refresh succeeded",
+        "failed": "Refresh failed",
+        "unattempted": "Not refreshed this session"
+      },
+      "refreshTrigger": {
+        "manual": "Manual",
+        "automatic": "Automatic"
+      },
+      "attemptFailure": {
+        "input-invalid": "Invalid request",
+        "credential-not-configured": "No credential configured",
+        "response-unavailable": "Source did not respond",
+        "archive-unavailable": "Evidence archive unavailable",
+        "parse-unavailable": "Parsing limited",
+        "storage-unavailable": "Storage unavailable",
+        "storage-pressure": "Storage limited"
+      },
+      "collectedAt": "Data collected",
+      "retainedData": "Showing previous data",
+      "automaticRefresh": "Updates automatically every {interval} min",
+      "officialActual": "Official actual",
+      "officialPrevious": "Official previous",
+      "sourceAdvanced": "This source has updated since; the figures and time below belong to the observation above.",
+      "linkedTimeOfficial": "Calendar time: official",
+      "linkedTimeProvider": "Calendar time: Narwhal",
+      "linkedTimePending": "Calendar time: pending",
+      "missingValue": "Unavailable",
+      "importance": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low",
+        "unrated": "Unrated"
+      },
+      "importanceUnratedDetail": "Unrated (we have not rated this kind of event yet)",
+      "locale": "en",
+      "refresh": "Refresh market calendar",
+      "loading": "Loading market events…",
+      "pending": "Refreshing market calendar…",
+      "completed": "Market calendar updated",
+      "partial": "Some sources failed; existing data retained",
+      "unavailable": "Refresh incomplete; existing data may be stale",
+      "queryUnavailable": "Market events unavailable",
+      "settings": "Manage market calendar source",
+      "unknownCountry": "Unknown",
+      "consensus": "Market consensus",
+      "surprise": "Surprise",
+      "surpriseBeat": "Above expectation",
+      "surpriseMiss": "Below expectation",
+      "surpriseInline": "In line",
+      "surpriseUnavailable": "No consensus",
+      "surpriseNotComparable": "Surprise not comparable",
+      "providerPrevious": "Previous (Narwhal)",
+      "providerActual": "Actual (Narwhal)",
+      "comparison": "Not comparable yet",
+      "owner": "Market · unverified",
+      "source": "Narwhal",
+      "sourceUnknown": "Source not specified",
+      "sourceByFeed": {
+        "macro-calendar-bls": "BLS",
+        "macro-calendar-bea": "BEA",
+        "macro-calendar-fed": "Federal Reserve",
+        "macro-calendar-narwhal-economic-data": "Narwhal",
+        "macro-calendar-narwhal-financial-events": "Narwhal",
+        "macro-calendar-narwhal-central-bank-activities": "Narwhal"
+      },
+      "observed": "Source observed",
+      "lastGivenAt": "The source last published this at",
+      "time": "Published",
+      "more": "More market events",
+      "kinds": {
+        "economic-indicator": "Economic indicators",
+        "financial-event": "Financial events",
+        "central-bank-activity": "Central bank activities"
+      },
+      "statuses": {
+        "success": "Collected",
+        "success-empty": "No events this time",
+        "all-skipped": "Parsing limited",
+        "partial": "Partially available",
+        "unavailable": "No available collection",
+        "no-locale-rows": "The source provides no English items"
+      },
+      "collectorStopped": "No new batches since {at}",
+      "collectorStoppedNoTime": "No new batches"
+    },
+    "eventStatus": {
+      "label": "Release status",
+      "data-received": "Data received",
+      "upcoming": "Scheduled",
+      "awaiting-data": "Awaiting value",
+      "backfilling": "Awaiting value",
+      "missing": "Not provided",
+      "storage-limited": "Storage limited",
+      "time-pending": "Time pending",
+      "elapsed-unconfirmed": "Scheduled time elapsed",
+      "cancelled": "Cancelled"
+    },
+    "workspaceLabel": "— MACRO / ECONOMIC CALENDAR",
+    "title": "Economic calendar",
+    "info": "Calendar details",
+    "month": "Current month",
+    "status": {
+      "loading": "Loading economic calendar…",
+      "empty": "No events this month.",
+      "beforeDataStart": "This month is before the data start, so nothing has been collected for it yet.",
+      "noSourceEnabled": "No calendar source is enabled"
+    },
+    "emptyState": {
+      "title": "No official schedule is imported or collected",
+      "manageAction": "Manage Macro Calendar"
+    },
+    "failures": {
+      "calendar-query-unavailable": "Economic calendar is unavailable.",
+      "query-input-invalid": "Economic calendar query is invalid.",
+      "event-not-found": "Event detail was not found."
+    },
+    "importance": {
+      "high": "High"
+    },
+    "states": {
+      "scheduled": "Scheduled",
+      "released": "Released",
+      "cancelled": "Cancelled"
+    },
+    "categories": {
+      "inflation": "Inflation",
+      "employment": "Employment",
+      "growth": "Growth",
+      "monetary-policy": "Monetary policy",
+      "consumption": "Consumption"
+    },
+    "events": {
+      "cpi": "CPI",
+      "core-cpi": "Core CPI",
+      "nonfarm-payrolls": "Nonfarm payrolls",
+      "unemployment": "Unemployment rate",
+      "average-hourly-earnings": "Average hourly earnings",
+      "pce": "PCE",
+      "core-pce": "Core PCE",
+      "gdp": "GDP",
+      "fomc": "FOMC decision",
+      "unknown": "Official macro event"
+    },
+    "explanations": {
+      "cpi": {
+        "what": "The US consumer price index, published monthly by the Bureau of Labor Statistics, tracks the prices urban households pay for a basket of goods and services.",
+        "why": "It is the inflation reading markets lean on most when pricing the Federal Reserve's rate path; when it comes in above expectations, the dollar and Treasury yields usually move together.",
+        "watch": "Start with the year-over-year level, then check whether the monthly pace has stayed high for several months, and finally whether the rise is spreading beyond energy and food."
+      },
+      "core-cpi": {
+        "what": "Core CPI is the same release with food and energy removed.",
+        "why": "Food and energy are volatile, so the core reading shows the trend more clearly — which is why rate expectations weight it more heavily.",
+        "watch": "Check whether the monthly pace has held in the same range for months, and where slow-moving items such as rent and medical care are heading."
+      },
+      "nonfarm": {
+        "what": "The nonfarm payrolls report, published by the Bureau of Labor Statistics early each month, counts the jobs employers added.",
+        "why": "It says both whether the economy is still expanding and how tight the labour market is — one of the main inputs into the Fed's decision to cut or hold.",
+        "watch": "Look at the three-month average, the direction of the previous two months' revisions, and whether unemployment and hourly earnings tell the same story."
+      },
+      "unemployment": {
+        "what": "The unemployment rate comes from the household survey in the same report: people who are looking for work and do not have it, as a share of the labour force.",
+        "why": "It often turns before payrolls do, and it shapes how markets read the phrase \"the labour market is cooling\".",
+        "watch": "Look at the three-month change, and whether it moves with participation and payrolls rather than against them."
+      },
+      "unemployment-u6": {
+        "what": "U6 is the broadest measure of unemployment in the same report: it adds people who want full-time work but can only find part-time, and those who have recently stopped looking.",
+        "why": "It tracks the real looseness of the job market more closely than the official rate and rises faster when the economy weakens, so it is supporting evidence on recession pressure.",
+        "watch": "Watch whether the gap between U6 and the official rate is widening."
+      },
+      "average-hourly-earnings": {
+        "what": "Average hourly earnings are the pay line in the same report: what nonfarm employers pay per hour on average.",
+        "why": "Wages are the largest cost in services inflation, so a pace that stays too fast keeps markets worried that inflation will not come down.",
+        "watch": "Look at the three-month average of the monthly change, and whether it lines up with productivity and core services inflation."
+      },
+      "real-average-hourly-earnings": {
+        "what": "Real average hourly earnings are hourly pay after prices are taken out, so they show what a wage actually buys.",
+        "why": "A pay rise that inflation eats does not turn into spending, which is why this line gives wages their real meaning.",
+        "watch": "Check whether the year-over-year change is positive or negative, and whether it moves in the same direction as personal spending and retail sales."
+      },
+      "average-weekly-hours": {
+        "what": "Average weekly hours are the hours worked line in the same report.",
+        "why": "Firms usually cut hours before they cut jobs, so falling hours often come before unemployment rises.",
+        "watch": "Watch the split between manufacturing and total hours, and whether the direction agrees with payroll growth."
+      },
+      "participation-rate": {
+        "what": "The participation rate is the labour supply line in the same report: the share of working-age people who are employed or actively looking.",
+        "why": "Jobs growth driven by more people entering the labour market means something different from growth driven by hiring demand.",
+        "watch": "Watch the monthly change and the direction for the 25-to-54 age group."
+      },
+      "private-payrolls": {
+        "what": "Private payrolls are the same report with government jobs removed.",
+        "why": "Public hiring can mask how strong private demand really is, so this line sits closer to what firms themselves are choosing to do.",
+        "watch": "Look at the gap to total payrolls, and whether services or goods production is doing the hiring."
+      },
+      "manufacturing-payrolls": {
+        "what": "Manufacturing payrolls are the factory jobs line within the same report.",
+        "why": "Factory work is the most sensitive to interest rates and overseas demand, so its turns are often read as an early cycle signal.",
+        "watch": "Follow the direction over several months rather than a single print."
+      },
+      "government-payrolls": {
+        "what": "Government payrolls are the public-sector jobs in the same report, at federal, state and local level.",
+        "why": "When private hiring weakens, public hiring can hold up the headline number, so the two need to be read separately.",
+        "watch": "Look at federal and local separately, and whether they explain the gap between total and private payrolls."
+      },
+      "fomc": {
+        "what": "The FOMC sets the federal funds target range; the statement is followed by the chair's press conference, and quarterly meetings add the economic projections.",
+        "why": "It sets the cost of dollar funding and anchors how risk assets are valued worldwide, so it moves markets faster than any single data release.",
+        "watch": "Check whether the decision matched expectations, what changed in the statement, the rate path in the projections, and the tone of the press conference."
+      },
+      "gdp-real-growth": {
+        "what": "The Commerce Department publishes GDP three times each quarter — advance, second and third estimates — reporting real growth at an annualized quarterly rate.",
+        "why": "It is the main read on whether the economy is heading into recession and how much room the Fed has left, and this line is growth after prices are removed.",
+        "watch": "Compare the annualized rate with expectations, then look at how much consumption, investment and net exports each contributed."
+      },
+      "gdp-real-level": {
+        "what": "Real GDP, annualized level, is the total in the same GDP report — chained dollars, annualized — not a growth rate.",
+        "why": "It gives the absolute size of the economy, so you can see how large a base the growth is happening on.",
+        "watch": "Look at the quarterly increase against the previous quarter, and keep in mind it is not the same number as the annualized growth rate."
+      },
+      "gdp-deflator": {
+        "what": "The GDP deflator is the broad price line in the same GDP report, taking in every final product in the economy.",
+        "why": "It is the widest inflation measure; read next to CPI and PCE it shows which layer the price pressure sits in.",
+        "watch": "Watch where it diverges from CPI and PCE, and the price direction for domestic demand."
+      },
+      "final-sales": {
+        "what": "Final sales are the same GDP report with the change in inventories removed.",
+        "why": "Inventories distort headline GDP in the short run, so final sales sit closer to actual demand.",
+        "watch": "Look at the gap to GDP, and the direction across two consecutive quarters."
+      },
+      "pce-price": {
+        "what": "The PCE price index is the price reading in the monthly personal income and outlays report, weighted by what households actually buy; this line is a price, not a spending amount.",
+        "why": "It is the inflation measure the Fed prefers, and its quarterly version feeds the Fed's projections.",
+        "watch": "Check how far the year-over-year rate still is from 2%, and whether the monthly pace, annualized, is rising or falling."
+      },
+      "core-pce-price": {
+        "what": "Core PCE is the same report with food and energy removed.",
+        "why": "It is the measure the Fed mostly watches to judge whether inflation is returning to target, and it feeds straight into rate-path expectations.",
+        "watch": "Check whether the year-over-year rate keeps closing on 2%, and the direction of the past three months' monthly pace, annualized."
+      },
+      "personal-income": {
+        "what": "Personal income is the household income line in the same report: wages, business income, rent and transfer payments.",
+        "why": "Income decides whether spending can keep going, so it is the start of the spending chain.",
+        "watch": "Check whether the monthly change is steady, how much wage income contributed, and whether it agrees with hourly earnings."
+      },
+      "personal-spending": {
+        "what": "Personal spending is the household spending amount in the same report, published monthly; this line is an amount rather than a price, and the seasonally adjusted and unadjusted versions are the same figure measured two ways.",
+        "why": "Consumer spending is the largest part of the US economy, so its strength decides whether growth continues.",
+        "watch": "Look at the real change after prices are taken out, and whether retail sales confirm it."
+      },
+      "real-personal-spending": {
+        "what": "Real personal consumption expenditure is household spending after prices are taken out: how much households actually bought.",
+        "why": "Nominal spending can rise just because prices rose, so only the real figure says whether spending is expanding or shrinking.",
+        "watch": "Look at the real monthly change, and how wide the gap to nominal spending is."
+      },
+      "policy-rate-emu": {
+        "what": "The ECB Governing Council sets the main refinancing rate and the deposit facility rate.",
+        "why": "The euro area is the largest funding pool outside the dollar, so its decisions move the euro and cross-border flows.",
+        "watch": "Check whether the decision matched expectations, what changed in how the statement describes inflation and growth, and the tone of the president's press conference."
+      },
+      "policy-rate-gb": {
+        "what": "The Bank of England's Monetary Policy Committee sets Bank Rate and publishes the vote split.",
+        "why": "UK inflation and wage pressure are often read as an early sample for advanced economies, so its turns carry information for global rate expectations.",
+        "watch": "Look at the vote count, what the statement says about wages and services, and the path in the quarterly Monetary Policy Report."
+      },
+      "policy-rate-jp": {
+        "what": "The Bank of Japan sets its policy rate and holds a press conference by the governor afterwards.",
+        "why": "The yen is the main funding currency in global carry trades, so a change in the direction of Japanese rates changes the cost of cross-border funding.",
+        "watch": "Check whether the decision matched expectations, what the statement says about wages and inflation, and any hint the governor gives about the next move."
+      },
+      "options-expiry": {
+        "what": "The monthly expiry of Deribit's BTC and ETH options settles at 08:00 UTC on the last Friday of each month; a quarter-end month is that same expiry, not an extra one.",
+        "why": "Expiry settles the contracts still open for the month in one go, so the figure on the calendar is the notional amount expiring. The date comes from a rule rather than an announcement, and BTC and ETH settle at the same moment.",
+        "watch": "Look at the expiry notional and the calls/puts split: open interest × contract size × underlying price gives the amount expiring, not turnover. It counts Deribit only — options at CME, Binance and other venues are not included, so read it as one venue's expiry, not every exchange's."
+      }
+    },
+    "interpretation": {
+      "title": "AI read",
+      "meta": "Generated {time} · Based on: {scope}",
+      "metaTime": "Generated {time}",
+      "basisFallback": "this event's data",
+      "loading": "Loading the interpretation",
+      "unavailable": "No read could be generated this time.",
+      "retry": "Generate again",
+      "retryRead": "Retry",
+      "status": {
+        "absent": "Not generated",
+        "generating": "Generating",
+        "ready": "Generated",
+        "readyVersion": "Generated · version {version}",
+        "absentNoReason": "Nothing was generated this time; the reason was not recorded",
+        "absentWithCode": "Nothing was generated this time · {code}"
+      },
+      "requestFailure": {
+        "event-unresolved": "This event could not be resolved, so no read was generated",
+        "no-actual": "This event has no actual yet; try again after the release",
+        "tier-never": "This tier never generates an AI read",
+        "no-consensus-fact": "Consensus or previous is missing, so the fact pack is incomplete",
+        "unknown": "Nothing was generated this time; see details for the reason"
+      },
+      "failure": {
+        "model-unavailable": "The model service is not ready yet; try again once it is configured.",
+        "provider-error": "The model did not answer this time; you can retry.",
+        "read-failed": "This interpretation cannot be read right now",
+        "timeout": "The model timed out this time; you can retry.",
+        "invalid-output": "The generated text failed validation; you can retry.",
+        "fact-mismatch": "The generated text cited a number the data does not carry, so it was discarded; you can retry."
+      },
+      "scope": {
+        "event": "this release",
+        "actual": "actual",
+        "previous": "previous",
+        "consensus": "consensus",
+        "history": "earlier readings"
+      }
+    },
+    "structureDay": {
+      "dayTiming": {
+        "after-close": "After",
+        "close": "Close",
+        "open": "Open",
+        "all-day": "All day"
+      },
+      "phaseSuffix": {
+        "announcement": "Announcement",
+        "execution": "Execution",
+        "effective": "Effective"
+      },
+      "dateBasis": {
+        "official": "Official",
+        "rule-derived": "Rule-derived"
+      },
+      "dateBasisNote": "No official announcement obtained",
+      "singleAria": "Single-day schedule"
+    },
+    "abbreviations": {
+      "fomc": "FOMC",
+      "cpi": "CPI",
+      "core-cpi": "Core CPI",
+      "nonfarm-payrolls": "NFP",
+      "unemployment": "Unemployment",
+      "average-hourly-earnings": "Wages",
+      "pce": "PCE",
+      "core-pce": "Core PCE",
+      "gdp": "GDP",
+      "unknown": "Macro"
+    },
+    "details": {
+      "title": "Event detail",
+      "category": "Category",
+      "period": "Period",
+      "source": "Source",
+      "sourceTitle": "Source title",
+      "time": "Release time",
+      "importance": "Importance",
+      "state": "State",
+      "actual": "Actual",
+      "previous": "Previous",
+      "valueNotYet": "Not released yet",
+      "valueNotProvided": "Not provided by the source",
+      "consensusMissing": "No consensus provided",
+      "consensusUnreadable": "Temporarily unreadable",
+      "consensusUnreadableReason": "An observation exists, but its expectation field is empty (data gap).",
+      "consensusReadFailedReason": "The market observation could not be read this time — this is not the same as having no expectation.",
+      "consensusFromMarket": "Expectation comes from the market source",
+      "content": "Event content",
+      "contentCoverage": "Indicators covered",
+      "contentCoverageNone": "This event covers no indicator",
+      "contentIdentity": "Event identifier",
+      "contentOfficial": "Official site",
+      "contentOfficialPending": "Unverified",
+      "contentOfficialNoCode": "No indicator code for this row, so there is no official site",
+      "contentNotCaptured": "Not provided",
+      "revisions": "Value revisions",
+      "revisionsLoading": "Reading revisions…",
+      "revisionsNotRecorded": "Not recorded",
+      "revisionsUpdatedAt": "Updated",
+      "revisionsSource": "Source",
+      "contentHierarchy": "Indicator level",
+      "hierarchyOwned": "Belongs to: {name}",
+      "sourceWritesTitle": "Records by source",
+      "sourceWritesRevision": "Write record",
+      "sourceWritesObservation": "Current observation",
+      "sourceWritesConsensusConflict": "Sources disagree on consensus",
+      "sourceWritesActualConflict": "Sources disagree on actual",
+      "sourceWritesPreviousConflict": "Sources disagree on previous",
+      "sourceWritesUncomparable": "Sources disagree on consensus; not compared",
+      "hierarchyChildren": "Components: {names}",
+      "hierarchySeparator": ", ",
+      "scheduledDateOnly": "Official time not published",
+      "timeNotPublished": "Release time not published",
+      "timeNotPublishedReason": "The official schedule does not publish a release time for this event, so no time is shown here. This is not a read failure on our side.",
+      "editedTime": "Edited",
+      "webBackfillTime": "found online",
+      "webBackfillTimeDomain": "found online · {domain}",
+      "releaseOrdinal": "Release {index}",
+      "editTime": {
+        "label": "Release time (editable)",
+        "save": "Save",
+        "cancel": "Cancel",
+        "restore": "Restore published/convention",
+        "saved": "Your time has been saved.",
+        "rejected": "Not saved: the time or date is not valid.",
+        "ambiguous": "That instant occurs twice in this timezone (daylight saving). Pick another.",
+        "hint": "An edit stores your date and time and overrides the published and convention values."
+      },
+      "backfill": {
+        "queryTime": "Ask the ox to look up the release time",
+        "queryConsensus": "Ask the ox to look up the market expectation",
+        "queryOfficial": "Ask the ox to look up the official page",
+        "queryAll": "Ask the ox to check all three",
+        "queued": "Queued",
+        "done": "Found · {domain}",
+        "doneWithoutDomain": "Found",
+        "missed": "Not found",
+        "consensusKept": "Queued · shown alongside the existing value once found",
+        "allResult": "Queued {count}",
+        "todayAction": "Fill today’s gaps",
+        "todayResult": "Queued {count}",
+        "todayEmpty": "Nothing missing today",
+        "gapRow": "{count} events today still have no consensus",
+        "gapRowAction": "Look up",
+        "gapRowAria": "{count} events today still have no consensus; open the day list"
+      },
+      "interpretation": {
+        "generateAria": "Generate the AI read for this event",
+        "retryAria": "Generate the AI read for this event again"
+      },
+      "valueEdit": {
+        "editAria": "Edit {field}",
+        "inputAria": "{field}, manually entered",
+        "clear": "Clear the manual value and go back to the source value",
+        "saving": "Saving",
+        "saved": "Saved",
+        "failed": "Saving failed; the value was not changed. Try again.",
+        "manual": "Manual",
+        "webBackfill": "Web backfill · {domain}",
+        "webConsensus": "Web consensus · {domain}",
+        "webConsensusConflict": "Sources disagree",
+        "webConsensusAlternate": "{value} · {domain}",
+        "empty": "Cannot be empty; to remove the manual value, choose Clear",
+        "format": "Numbers only, an optional minus sign and decimal point, e.g. -0.4",
+        "unit": "Numbers only; no % or units",
+        "decimals": "Up to three decimal places",
+        "unavailable": "This row has no indicator code or period yet, so it cannot be filled in"
+      }
+    },
+    "sources": {
+      "federalReserve": "Federal Reserve Board (Fed)",
+      "bea": "Bureau of Economic Analysis (BEA)",
+      "blsManualIcs": "Bureau of Labor Statistics (BLS, manual ICS)",
+      "blsAutomaticSchedule": "Bureau of Labor Statistics (BLS, automatic annual schedule)"
+    },
+    "sourceMarkers": {
+      "federalReserve": "Fed",
+      "bea": "BEA",
+      "blsManualIcs": "BLS",
+      "blsAutomaticSchedule": "BLS"
+    },
+    "periods": {
+      "officialNotPublished": "Official period not published"
+    },
+    "caveats": {
+      "official-value-revised": "Revised",
+      "official-time-not-published": "Official release time has not been published.",
+      "official-timezone-not-published": "Official release timezone has not been published.",
+      "official-period-not-published-in-ics": "The BLS ICS does not provide a measurement period.",
+      "manual-ics-import": "This BLS schedule was imported from a local ICS file.",
+      "bls-python-schedule": "This BLS schedule was synchronized by local Python requests."
+    },
+    "moreEvents": "+{count} more",
+    "dayEvents": {
+      "title": "Events on {date}",
+      "listLabel": "All events for this day",
+      "close": "Close",
+      "moreAriaLabel": "+{count} events"
+    },
+    "manualImport": {
+      "action": "Import BLS ICS",
+      "title": "Import BLS ICS schedule",
+      "filename": "File",
+      "actions": {
+        "confirm": "Import to calendar",
+        "cancel": "Cancel",
+        "close": "Close"
+      },
+      "status": {
+        "importing": "Importing local ICS file…"
+      },
+      "counts": {
+        "totalEvents": "BLS calendar events",
+        "supportedReleaseGroups": "Supported release groups",
+        "generatedEvents": "Generated calendar events",
+        "unsupportedEvents": "Unsupported events",
+        "insertedCount": "Inserted schedules",
+        "rescheduledCount": "Rescheduled events",
+        "unchangedCount": "Unchanged schedules"
+      },
+      "results": {
+        "imported": "BLS schedule imported into the calendar.",
+        "unchanged": "This BLS schedule matches the current calendar."
+      },
+      "failures": {
+        "invalid-file": "Select a complete BLS ICS file.",
+        "unsupported-calendar": "This ICS file is not a supported BLS release calendar.",
+        "no-supported-events": "This BLS ICS file contains no currently supported release schedules.",
+        "persistence-failed": "The BLS schedule could not be saved. Please try again."
+      }
+    },
+    "blsRefresh": {
+      "action": "Refresh BLS data",
+      "title": "Refresh BLS release data",
+      "confirmation": "This requests official BLS data and updates the matching complete release family: CPI and Core CPI, or Nonfarm Payrolls, Unemployment Rate, and Average Hourly Earnings.",
+      "confirm": "Refresh",
+      "cancel": "Cancel",
+      "pending": "Refreshing BLS data…",
+      "blocked": "Refreshing is unavailable: the official site rejects this network; the recovery time is unknown.",
+      "reasonCodeAria": "Reason code",
+      "updated": "BLS data for the matching complete release family was refreshed.",
+      "unchanged": "BLS data for the matching complete release family is already current.",
+      "unavailable": "Official BLS data is unavailable for the matching complete release family. No values were saved."
+    },
+    "recordTimes": {
+      "createdAt": "Created",
+      "actualDetectedAt": "Actual value received"
+    },
+    "fomcRefresh": {
+      "publishedAt": "Official publication time",
+      "retained": "Refresh failed; showing previous official value",
+      "action": "Fetch official value",
+      "confirm": "Fetch",
+      "cancel": "Cancel",
+      "confirmation": "This requests the official Fed FOMC decision and updates verified values for this event.",
+      "pending": "Fetching official Fed value…",
+      "updated": "Official Fed value was fetched.",
+      "unchanged": "Official Fed value is already current.",
+      "unavailable": "Official Fed value is unavailable. No values were saved."
+    }
+  }
+}

@@ -5,7 +5,7 @@ import {
   resolveChannelDeliveryRecordTools,
   setChannelDeliveryRecordQuery
 } from './channelDeliveryRecordTools'
-import { resolveBypassTools } from './bypassToolCatalog'
+import { resolveDshTools } from './dshToolCatalog'
 import { setProductMcpToolSource } from './productMcpTools'
 
 /**
@@ -52,7 +52,7 @@ describe('channel_delivery_record 工具', () => {
 
   it('d 它在旁路工具清单里：产品工具表为空时也在，且清单按名字排序', () => {
     setProductMcpToolSource(() => [])
-    const names = resolveBypassTools().map((entry) => entry.name)
+    const names = resolveDshTools().map((entry) => entry.name)
     expect(names).toContain(CHANNEL_DELIVERY_RECORD_TOOL_NAME)
     expect([...names].sort((left, right) => left.localeCompare(right))).toEqual(names)
   })
@@ -60,7 +60,7 @@ describe('channel_delivery_record 工具', () => {
   it('d2 ask_bot 由调用方注入后就在同一份清单里（合并后只有这一处注册）', () => {
     setProductMcpToolSource(() => [])
     const askBot = { name: 'ask_bot', description: 'x', inputSchema: { type: 'object', properties: {} }, call: async () => ({ content: [] }) }
-    const names = resolveBypassTools({}, [askBot as never]).map((entry) => entry.name)
+    const names = resolveDshTools({}, [askBot as never]).map((entry) => entry.name)
     expect(names).toContain('ask_bot')
     expect(names).toContain(CHANNEL_DELIVERY_RECORD_TOOL_NAME)
   })

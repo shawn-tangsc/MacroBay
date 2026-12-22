@@ -11,9 +11,8 @@ import type { JobRunSqliteRepository, JobRunRetentionSweep } from './jobRunSqlit
  * 三个数字的出处（2026-12-09 核）：
  * - `detailRetentionDays: 30` 是**代码里的当前值，不是用户拍板过的产品口径**——没有任何
  *   用户原话或需求稿定过 30 天；它当初是按「排障够用」取的实现值。要改它需要用户拍板。
- * - 别把这个 30 天和 `platform/desktop/main/taskAutomationMaintenance.ts` 里的 365 天混成
- *   一个数：那个 365 管的是**任务自动化的运行记录**（`agent_task_run_logs` 与变更审计），
- *   不碰 `job_runs`。两张表两个保留期，各有各的消费者。
+ * - 这个 30 天只针对平台的 `job_runs`；旧的 `agent_task_run_logs` 与任务变更审计属于已退役的本地智能体任务，
+ *   不归这里清理，两张表不互相碰。
  * - `maxBatchesPerSweep` 是**启动期预算**，不是保留期：一次启动最多删这么多批就停手，
  *   剩下的记进日志、下次启动继续。见 `sweepJobRunRetention`。
  */

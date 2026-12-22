@@ -10,7 +10,7 @@
  * 值」这件事根本没有判据。这条规则**零容忍、不留基线**：全仓正确状态是 0 处，加一条基线条目就等于
  * 给第二个遮罩色发许可。
  *
- * **范围**：`apps` / `platform` / `products` 下全部 `.css`，排除导出件。
+ * **范围**：`apps` / `platform` / `products` / `capabilities` 下全部 `.css`，排除导出件。
  * 导出件（`dailyBriefingShareCard.css`）是导出成 PNG 的纸面配色，按设计必须与主题解耦，
  * 不是待修项；把它算进基线，等于让一半条目永远减不掉。将来出现第二个导出件，加一行白名单即可。
  */
@@ -24,11 +24,12 @@ import {
   scanHexColorLiteral,
   type DangerColorUse
 } from '../tools/danger-color-guard/dangerColorGuard'
+import { GATE_SCAN_ROOTS } from './gate-scan-roots.mts'
 
 const ROOT = resolve(process.cwd())
 const BASELINE_PATH = join(ROOT, 'scripts', 'hex-color-baseline.json')
-const SCAN_ROOTS = ['apps', 'platform', 'products']
-const EXCLUDED_FILES = new Set(['products/market-intelligence/desktop/pages/intelligence/dailyBriefingShareCard.css'])
+const SCAN_ROOTS = GATE_SCAN_ROOTS['check-hex-color']
+const EXCLUDED_FILES = new Set(['capabilities/briefing/ui/page/dailyBriefingShareCard.css'])
 
 function collectCssFiles(directory: string, out: string[]): void {
   for (const name of readdirSync(directory)) {

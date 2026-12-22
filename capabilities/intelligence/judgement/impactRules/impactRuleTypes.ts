@@ -1,0 +1,15 @@
+import type { IntelligenceItem } from '../../schema/intelligenceItem'
+import type { MetricIntelligenceEvent } from '../../schema/intelligenceMetricEvent'
+import type { IntelligenceImpactDraft } from '../../schema/intelligenceImpact'
+import type { IntelligenceSourceDefinition } from '@capabilities/data-sources'
+
+export type ImpactRuleInput = {
+  item: IntelligenceItem
+  metricEvent?: MetricIntelligenceEvent
+  sourceDefinition: IntelligenceSourceDefinition
+  now?: string
+}
+
+export type ImpactRuleResult = IntelligenceImpactDraft
+
+export { evaluateImpact } from './impactRuleEngine'

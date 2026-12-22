@@ -1,9 +1,9 @@
-import type { AgentRuntimeProbeSnapshot } from '../../../ai/agent-platform/runtime/compatibility/agentRuntimeCompatibilityTypes'
+import type { AgentRuntimeProbeSnapshot } from '../../../ai/model-compatibility/agentRuntimeCompatibilityTypes'
 import type {
   ProviderRuntimeCheckEndpointLane,
   ProviderRuntimeCheckLaneResult,
   ProviderRuntimeCheckStatus
-} from '../../../ai/agent-platform/runtime/compatibility/providerRuntimeCheckTypes'
+} from '../../../ai/model-compatibility/providerRuntimeCheckTypes'
 import type { ProviderConnectionFailureCode } from '../../../ai/providers/providerConnection'
 import type { EndpointProbeResult } from '../../../ai/providers/providerEndpointProbe'
 import { isProtocolUnsupportedFailure, isRateLimitedFailure } from '../../../ai/providers/providerFailureMapping'

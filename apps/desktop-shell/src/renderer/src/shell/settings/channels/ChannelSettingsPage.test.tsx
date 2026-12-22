@@ -48,7 +48,6 @@ function installPlatform(overrides: Record<string, unknown> = {}): Record<string
     // 行内「查看会话」只问一件事：这条频道有没有绑定过会话。默认没有——出现按钮的用例自己覆盖。
     listConversations: vi.fn(async () => []),
     // 「打开这条对话的会话」由主进程自己查会话 id、自己选中，渲染层只发频道 id + 对话 id。
-    openConversation: vi.fn(async () => ({ ok: true })),
     rotateCredential: vi.fn(async () => ({ ok: true, code: 'configuration-ready' })),
     ...overrides
   }
@@ -56,19 +55,6 @@ function installPlatform(overrides: Record<string, unknown> = {}): Record<string
     window: Object.assign(globalThis.window, {
       platform: {
         channels,
-        agents: {
-          listAgents: vi.fn(async () => ({ agents: [{ id: 'agent-1', name: '助手一' }] })),
-          // 工作目录下拉的真实来源：整份智能体状态里的工作区。
-          getState: vi.fn(async () => ({
-            workspaces: [
-              { id: 'ws-1', name: 'market-notes', path: '/Users/me/market-notes', type: 'user', orderKey: 'a' },
-              { id: 'ws-system', name: 'System', path: '/Users/me/Library/app', type: 'system', orderKey: 'b' }
-            ]
-          })),
-          ensureWorkspace: vi.fn(async (path: string) => ({ ok: true, workspace: { id: 'ws-new', name: '新目录', path } })),
-          // 「查看会话」只做两件事：选中这条频道绑定的助手，然后落到智能体页。
-          selectAgent: vi.fn(async () => ({}))
-        },
         app: { selectDirectory: vi.fn(async () => '/Users/me/new-folder') }
       }
     })
@@ -1020,10 +1006,11 @@ describe('the channel screen no longer picks a working folder', () => {
 
     await openCreate(container)
 
-    const agentsBridge = window.platform.agents as unknown as { ensureWorkspace: ReturnType<typeof vi.fn> }
+    const agentsBridge = (window.platform as unknown as { agents?: { ensureWorkspace?: ReturnType<typeof vi.fn> } }).agents
     const appBridge = window.platform.app as unknown as { selectDirectory: ReturnType<typeof vi.fn> }
     expect(appBridge.selectDirectory).not.toHaveBeenCalled()
-    expect(agentsBridge.ensureWorkspace).not.toHaveBeenCalled()
+    // 旧 agents 命名空间已随页面退役：这条接缝整个不存在了。
+    expect(agentsBridge).toBeUndefined()
   })
 })
 
@@ -1169,172 +1156,6 @@ describe('sending a test message from the row', () => {
   })
 })
 
-
-/**
- * 「怎么没有会话」这条（用户 2026-11-04 报）：手机来的会话属于频道绑定的那个助手，
- * 而侧栏只显示当前助手的会话。修法是**让读者显式点一下**跳过去——不是偷偷改当前助手。
- */
-describe('opening the conversation a channel is bound to', () => {
-  /** 「有没有绑定会话」是一次 IPC，挂载后再排一轮：多刷两次微任务再断言。 */
-  async function mountSettled(): Promise<HTMLElement> {
-    const container = await mount()
-    await act(async () => {})
-    await act(async () => {})
-    return container
-  }
-
-  /** 入口是图标按钮：按读屏名找，不按文字找（行内不再有常驻文字）。 */
-  function conversationButton(container: HTMLElement): HTMLButtonElement | undefined {
-    return container.querySelector<HTMLButtonElement>(
-      `button[aria-label="${labels.channelOpenConversation}"]`
-    ) ?? undefined
-  }
-
-  function retryButton(container: HTMLElement): HTMLButtonElement | undefined {
-    return container.querySelector<HTMLButtonElement>(
-      `button[aria-label="${labels.channelConversationUnreadable}"]`
-    ) ?? undefined
-  }
-
-  it('offers the entry only when the channel has a bound conversation', async () => {
-    // 没绑过会话：给一个点了会跳到空列表的按钮，比不给更糟。
-    installPlatform()
-    const none = await mountSettled()
-    expect(conversationButton(none)).toBeUndefined()
-
-    installPlatform({
-      listConversations: vi.fn(async () => [
-        { id: 'c-1', kind: 'direct', hasBoundSession: false, targetEnabled: false, sessionTitle: null, createdAt: '2026-11-04' }
-      ])
-    })
-    const unbound = await mountSettled()
-    expect(conversationButton(unbound)).toBeUndefined()
-
-    installPlatform({
-      listConversations: vi.fn(async () => [
-        { id: 'c-1', kind: 'direct', hasBoundSession: true, targetEnabled: true, sessionTitle: 'Telegram · 贾维斯', createdAt: '2026-11-04' }
-      ])
-    })
-    const bound = await mountSettled()
-    expect(conversationButton(bound)).toBeTruthy()
-  })
-
-  it('swaps the entry for a retry icon when the list cannot be read: shape, not colour, and no inline copy', async () => {
-    // 「没有」和「拿不到」是两件事：读失败时入口换成**重试图标**（形状不同），行内不留常驻文字。
-    installPlatform({
-      listConversations: vi.fn(async () => { throw new Error('channel-input-invalid') })
-    })
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const container = await mountSettled()
-
-    expect(conversationButton(container)).toBeUndefined()
-    const retry = retryButton(container)
-    expect(retry).toBeTruthy()
-    // 可点：一个禁用的按钮配一句「再试一次」是读者做不到的指令。
-    expect(retry?.disabled).toBe(false)
-    // 行内没有常驻文字，那句只在悬停/读屏（即 aria-label）里。
-    expect(container.querySelector('[data-conversation-unreadable]')).toBeNull()
-    expect(container.textContent).not.toContain(labels.channelConversationUnreadable)
-    // 失败要留痕：一句话、单参数（第二个对象参数会被主进程丢掉）。
-    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('[channels] listConversations failed'))
-    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('channel-input-invalid'))
-    errorSpy.mockRestore()
-
-    // 确实没有会话时才是「什么都不画」。
-    installPlatform({ listConversations: vi.fn(async () => []) })
-    const none = await mountSettled()
-    expect(conversationButton(none)).toBeUndefined()
-    expect(retryButton(none)).toBeUndefined()
-  })
-
-  it('retries on click: opens when a session is found, falls back to "none" when there is none', async () => {
-    // 第一条：读失败 → 点重试 → 读到会话 → 打开。
-    const channels = installPlatform({
-      listConversations: vi.fn()
-        .mockRejectedValueOnce(new Error('channel-input-invalid'))
-        .mockResolvedValueOnce([
-          { id: 'c-1', kind: 'direct', hasBoundSession: true, targetEnabled: true, sessionTitle: 'Telegram · 贾维斯', createdAt: '2026-11-04' }
-        ])
-    })
-    const navigations: unknown[] = []
-    const onNavigate = (event: Event): void => { navigations.push((event as CustomEvent).detail) }
-    window.addEventListener('app-shell:navigate', onNavigate)
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const container = await mountSettled()
-    expect(retryButton(container)).toBeTruthy()
-
-    await act(async () => retryButton(container)?.click())
-    await act(async () => {})
-    expect(channels.listConversations).toHaveBeenCalledTimes(2)
-    expect(channels.openConversation).toHaveBeenCalledWith({ channelId: 'channel-1', conversationId: 'c-1' })
-    expect(navigations).toEqual([{ navKey: 'agents' }])
-    expect(conversationButton(container)).toBeTruthy()
-    errorSpy.mockRestore()
-    window.removeEventListener('app-shell:navigate', onNavigate)
-
-    // 第二条：读失败 → 点重试 → 读到了但确实没有会话 → 落回「不画」，**不许**打开空列表。
-    installPlatform({
-      listConversations: vi.fn()
-        .mockRejectedValueOnce(new Error('channel-input-invalid'))
-        .mockResolvedValueOnce([])
-    })
-    const body = await mountSettled()
-    const navigationsAgain: unknown[] = []
-    const onNavigateAgain = (event: Event): void => { navigationsAgain.push((event as CustomEvent).detail) }
-    window.addEventListener('app-shell:navigate', onNavigateAgain)
-    const errorSpyAgain = vi.spyOn(console, 'error').mockImplementation(() => {})
-    await act(async () => retryButton(body)?.click())
-    await act(async () => {})
-    expect(retryButton(body)).toBeUndefined()
-    expect(conversationButton(body)).toBeUndefined()
-    expect(navigationsAgain).toEqual([])
-    errorSpyAgain.mockRestore()
-    window.removeEventListener('app-shell:navigate', onNavigateAgain)
-  })
-
-  it('selects the agent the channel is bound to and lands on the agents page', async () => {
-    const channels = installPlatform({
-      listConversations: vi.fn(async () => [
-        { id: 'c-1', kind: 'direct', hasBoundSession: true, targetEnabled: true, sessionTitle: 'Telegram · 贾维斯', createdAt: '2026-11-04' }
-      ])
-    })
-    const container = await mountSettled()
-    const navigations: unknown[] = []
-    const onNavigate = (event: Event): void => { navigations.push((event as CustomEvent).detail) }
-    window.addEventListener('app-shell:navigate', onNavigate)
-
-    await act(async () => conversationButton(container)?.click())
-    await act(async () => {})
-
-    // 渲染层只发频道 id + 对话 id：会话 id 不进渲染层（主进程查、主进程用）。
-    expect(channels.openConversation).toHaveBeenCalledWith({ channelId: 'channel-1', conversationId: 'c-1' })
-    expect(navigations).toEqual([{ navKey: 'agents' }])
-    window.removeEventListener('app-shell:navigate', onNavigate)
-  })
-
-  it('does not pretend it jumped when the main process refuses to open the conversation', async () => {
-    const channels = installPlatform({
-      listConversations: vi.fn(async () => [
-        { id: 'c-1', kind: 'direct', hasBoundSession: true, targetEnabled: true, sessionTitle: 'Telegram · 贾维斯', createdAt: '2026-11-04' }
-      ]),
-      openConversation: vi.fn(async () => ({ ok: false, code: 'conversation-session-missing' }))
-    })
-    const container = await mountSettled()
-    const navigations: unknown[] = []
-    const onNavigate = (event: Event): void => { navigations.push((event as CustomEvent).detail) }
-    window.addEventListener('app-shell:navigate', onNavigate)
-
-    await act(async () => conversationButton(container)?.click())
-    await act(async () => {})
-
-    expect(channels.openConversation).toHaveBeenCalled()
-    // 打不开就**不许**跳：跳到旧助手的列表会让读者以为打开的是这一条。
-    expect(navigations).toEqual([])
-    // 具名原因直接给读者：读不到哪一条都收在一句通用失败里，等于什么都没说。
-    expect(container.textContent).toContain(labels.channelFailureReason['conversation-session-missing'])
-    window.removeEventListener('app-shell:navigate', onNavigate)
-  })
-})
 
 /**
  * 多字段凭据：字段清单来自适配器描述符，弹层按它逐项渲染。

@@ -56,32 +56,18 @@ describe('boot order: state the first screen reads is settled before the rendere
     expect(source).not.toContain('await channelManagementService.resumeRequested()')
   })
 
-  it('settles task run records before the mount, because that page does not refresh by itself', () => {
-    expectBeforeMount('await getAgentTaskExecutionCoordinatorOrNull()?.recoverAfterRestart()')
-    expectBeforeMount('taskAutomationMaintenance.recoverAfterRestart()')
-  })
-
-  it('settles the tool and MCP runtime state before the mount', () => {
-    expectBeforeMount('syncProductToolsRuntimeFromState(await agentStore.getState())')
-    expectBeforeMount('mcpRuntimeService.syncFromState(await agentStore.getState())')
-    expectBeforeMount('agentTaskSchedulerRuntimeService.syncFromState(await agentStore.getState())')
-  })
-
   it('registers and schedules the in-use model patrol before the mount', () => {
     expectBeforeMount('registerInUseModelPatrolHandler(jobRuntime, { patrol: inUseModelPatrol })')
     expectBeforeMount('await syncInUseModelPatrolSchedule(jobRuntime, {')
   })
 
   it('leaves only background scheduling and subscriptions after the mount', () => {
-    expectAfterMount('setDisposeTaskAutomationMaintenance(scheduleTaskAutomationMaintenance(taskAutomationMaintenance))')
     // 这两处只钉「调用在挂载之后」：判据是位置，不是参数。
     // `scheduleJobRunRetention` 后来多了日志出口（`{ log: appLog.log }`），`buildAppMenu` 多了
     // 外链出口的参数——把尾部的参数逐字钉在这里，会让「改参数」变成「顺序守卫红了」，
     // 而真正要守的是它还在 loadAndMount 之后。
     expectAfterMount('setDisposeJobRunRetention(scheduleJobRunRetention(jobRunStore')
     expectAfterMount('setDisposeChannelMaintenanceJobs(scheduleChannelMaintenanceJobs(jobRuntime, channelMaintenanceJobDeps))')
-    expectAfterMount('agentTaskSchedulerRuntimeService.start()')
-    expectAfterMount('agentRuntimeService.subscribe((snapshot) => {')
     expectAfterMount('buildAppMenu(getMainWindow')
   })
 })

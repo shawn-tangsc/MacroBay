@@ -4,21 +4,6 @@ import { isAbsolute } from 'node:path'
 import type { LocalizedText, ProductManifest, ProductMenuPageContribution, ProductWorkspacePanelContribution } from '@platform/product-manifest'
 import type { BindingPolicy, PanelContainerMode, WorkspaceLifecycleEventType, WorkspaceSize } from '@platform/workspace/contracts'
 import { WorkspaceRegistrationPolicy } from '@platform/workspace/policies'
-// 循环导入：本模块与流源桩模块互引，但双方**只在函数体内**读取对方导出（模块求值期零读取）⇒ 无害。
-import { createWorkspaceTestFixtureAgentSeed } from './workspaceTestFixtureStream'
-import type { AgentChatRuntimeRequest, AgentChatRuntimeResult } from '../../ai/agent-platform/runtime/agentChatRuntime'
-import {
-  addPendingAssistantMessageToState,
-  buildRuntimeTurnResult,
-  createRuntimeTextData,
-  patchRuntimeAssistantMessage
-} from '../../ai/agent-platform/runtime/agentTurnPersistence'
-import type { AgentRuntimeDriver, AgentRuntimeSessionChunk } from '../../ai/agent-platform/runtime/runtimeTypes'
-import {
-  addAgentSessionMessage,
-  type AgentStoreSeed,
-  type AgentStoreState
-} from '../../ai/agent-platform/store/agentStore'
 
 /**
  * Owner: platform/desktop/main（PLAT-33 一等 test-only seam）。权威：PLAT-13/14/15/16/17/18 的「无产品侧面板 /
@@ -38,39 +23,25 @@ import {
  *  3) **fail closed，绝不半开**：env 命中但 fixture 非法（相对路径 / 读不到 / 不可解析 / 结构不合法）⇒
  *     **构造期抛错**，绝不「部分注入」。
  *
- * ── 注入物只有两件，且都走平台既有入口 ──
+ * ── 注入物：受控 fixture 清单 ──
  *  · 受控 **fixture 清单**：投影成平台既有的 `ProductManifest` 形状（页面 module 与 `toProductWorkspacePage`
  *    的推导逐字一致、面板 `pageIds` 与 `toProductPanelRegistration` 的前缀推导一致、`serviceRoutes: []`
  *    ⇒ **不新增任何产品 IPC 方法**），经既有 `bootstrapDesktopApp({ productManifests })` 组合点进入 compose；
- *  · 受控 **流源驱动桩**：实现既有 `AgentRuntimeDriver` 契约，经既有 `RuntimeDriverRegistry.register` 注册点
- *    进入（与 `createTaskAutomationSmokeDriver` 同一姿态），**不写任何假 provider、不发任何网络请求**。
+ *  旧运行时退役后，流源驱动桩与 agent/session 种子已随之移除；本接口只保留产品清单注入。
  */
 
 export const WORKSPACE_TEST_FIXTURES_ENV = 'DSH_WORKSPACE_TEST_FIXTURES'
 export const WORKSPACE_TEST_FIXTURES_KIND = 'dsh-workspace-test-fixtures@1'
-export const WORKSPACE_TEST_FIXTURES_GLOBAL_KEY = '__DSH_WORKSPACE_TEST_FIXTURES__'
 export const WORKSPACE_TEST_FIXTURE_PRODUCT_ID = 'dsh-fixture'
-export const WORKSPACE_TEST_STREAM_AGENT_ID = 'dsh-fixture-stream-agent'
-export const WORKSPACE_TEST_STREAM_SESSION_ID = 'dsh-fixture-stream-session'
-export const WORKSPACE_TEST_STREAM_WORKSPACE_ID = 'dsh-fixture-stream-workspace'
-
-export type WorkspaceTestStreamStubDeclaration = {
-  chunkCount: number
-  chunkIntervalMs: number
-  finalText: string
-}
 
 export type WorkspaceTestFixtures = {
   enabled: boolean
   path: string | null
   productManifests: readonly ProductManifest[]
-  streamStub: WorkspaceTestStreamStubDeclaration | null
-  agentSeed: AgentStoreSeed | null
 }
 
 type FixtureDependencies = {
   readFile?: (path: string) => string
-  now?: () => Date
   /** PLAT-38：宿主事实 `app.isPackaged`，**必须由组合根（`app.ts` 注入点）逐字传入**（本模块刻意不 import
    *  `electron`，保持纯校验可测）。`true` ⇒ 打包态 ⇒ 整个 test-only env 被忽略；未传 = 开发/测试形态。 */
   isPackaged?: boolean
@@ -88,9 +59,7 @@ export const WORKSPACE_TEST_FIXTURES_POLICY = {
 const disabledFixtures: WorkspaceTestFixtures = Object.freeze({
   enabled: false,
   path: null,
-  productManifests: Object.freeze([]) as readonly ProductManifest[],
-  streamStub: null,
-  agentSeed: null
+  productManifests: Object.freeze([]) as readonly ProductManifest[]
 })
 
 const allowedModes: readonly PanelContainerMode[] = WorkspaceRegistrationPolicy.modes
@@ -135,11 +104,11 @@ export function resolveWorkspaceTestFixtures(
   } catch (error) {
     fail('not-json', `fixture file is not valid JSON: ${String((error as Error)?.message ?? error)}`)
   }
-  return materializeFixtures(path, parsed as Record<string, unknown>, dependencies)
+  return materializeFixtures(path, parsed as Record<string, unknown>)
 }
 
-/** 受控清单 + 受控流源 + 受控 agent/session 种子（全部显式 test-only）。 */
-function materializeFixtures(path: string, value: Record<string, unknown>, dependencies: FixtureDependencies): WorkspaceTestFixtures {
+/** 受控清单（显式 test-only）。 */
+function materializeFixtures(path: string, value: Record<string, unknown>): WorkspaceTestFixtures {
   if (!isRecord(value)) fail('kind', 'fixture root must be a plain object')
   if (value.kind !== WORKSPACE_TEST_FIXTURES_KIND) {
     fail('kind', `fixture kind must be "${WORKSPACE_TEST_FIXTURES_KIND}", received "${String(value.kind)}"`)
@@ -153,8 +122,6 @@ function materializeFixtures(path: string, value: Record<string, unknown>, depen
   const declaredPanels = value.panels === undefined ? [] : value.panels
   if (!Array.isArray(declaredPanels)) fail('panels', 'fixture panels must be an array when present')
   const panels = Object.freeze((declaredPanels as unknown[]).map((panel, index) => projectPanel(productId, panel, index, pages)))
-  const streamStub = value.streamStub === undefined ? null : projectStreamStub(value.streamStub)
-
   const fixtureProductName = typeof value.productName === 'string'
     ? value.productName
     : 'PLAT-33 workspace test fixtures (test-only)'
@@ -183,9 +150,7 @@ function materializeFixtures(path: string, value: Record<string, unknown>, depen
   return Object.freeze({
     enabled: true,
     path,
-    productManifests: Object.freeze([manifest]),
-    streamStub,
-    agentSeed: createWorkspaceTestFixtureAgentSeed((dependencies.now ?? (() => new Date()))().toISOString())
+    productManifests: Object.freeze([manifest])
   })
 }
 
@@ -244,22 +209,6 @@ function projectPanel(productId: string, value: unknown, index: number, pages: r
   })
 }
 
-function projectStreamStub(value: unknown): WorkspaceTestStreamStubDeclaration {
-  if (!isRecord(value)) fail('streamStub', 'streamStub must be a plain object')
-  const chunkCount = value.chunkCount
-  if (typeof chunkCount !== 'number' || !Number.isInteger(chunkCount) || chunkCount < 1 || chunkCount > 64) {
-    fail('chunkCount', 'streamStub.chunkCount must be an integer in [1, 64]')
-  }
-  const chunkIntervalMs = value.chunkIntervalMs
-  if (typeof chunkIntervalMs !== 'number' || !Number.isFinite(chunkIntervalMs) || chunkIntervalMs < 0 || chunkIntervalMs > 5_000) {
-    fail('chunkIntervalMs', 'streamStub.chunkIntervalMs must be a finite number in [0, 5000]')
-  }
-  if (typeof value.finalText !== 'string' || value.finalText.length === 0) {
-    fail('finalText', 'streamStub.finalText must be a non-empty string')
-  }
-  return Object.freeze({ chunkCount, chunkIntervalMs, finalText: value.finalText })
-}
-
 function projectSize(value: unknown, code: string, label: string, fallback: WorkspaceSize): WorkspaceSize {
   if (value === undefined) return Object.freeze({ ...fallback })
   if (!isRecord(value) || typeof value.width !== 'number' || typeof value.height !== 'number'
@@ -290,14 +239,3 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function fail(code: string, message: string): never {
   throw new Error(`workspace-test-fixtures-${code}: ${message}`)
 }
-
-/**
- * 流源桩（受控 agent/session 种子 + `AgentRuntimeDriver` 桩 + test-only 计数钩子）拆到独立模块，
- * 这里**原样再导出** ⇒ `app.ts` 等调用方只依赖本入口，导入路径与注入点零改动。
- */
-export {
-  createWorkspaceTestFixtureAgentSeed,
-  createWorkspaceTestStreamDriver,
-  installWorkspaceTestFixtureHandle,
-  type WorkspaceTestStreamStats
-} from './workspaceTestFixtureStream'

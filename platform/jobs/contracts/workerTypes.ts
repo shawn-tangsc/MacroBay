@@ -17,7 +17,7 @@ export type WorkerHeartbeatPolicy = {
 export type ManagedWorkerDefinition<TPayload = unknown> = {
   id: string
   owner: JobOwner
-  productId?: string
+  capabilityId?: string
   handlerId: string
   title: string
   payload: TPayload
@@ -46,7 +46,7 @@ export type WorkerRunRecord = {
   definitionId: string
   handlerId: string
   owner: JobOwner
-  productId?: string
+  capabilityId?: string
   title: string
   status: WorkerStatus
   payload: unknown

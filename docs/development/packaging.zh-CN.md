@@ -95,8 +95,8 @@ pnpm dist:mac:dir:x64  # 仅限 Intel 机器：只产出 release/mac/MacroBay.ap
 - 根 `package.json` 的生产依赖（不含 devDependencies、测试和文档）；
 - `resources/skills` 通过 `extraResources` 复制到 `Contents/Resources/skills`，打包态主进程正是
   从这里读取内置技能；
-- `build/bypass-dsh` 在打包前由 `pnpm stage:bypass-dsbot` 与 `pnpm stage:bypass-dsh` 摆好，通过
-  **一条** `extraResources` **整目录**复制到 `Contents/Resources/bypass-dsh/`：团队形态（`ds-bot`）、
+- `build/dsh` 在打包前由 `pnpm stage:dsbot` 与 `pnpm stage:dsh` 摆好，通过
+  **一条** `extraResources` **整目录**复制到 `Contents/Resources/dsh/`：团队形态（`ds-bot`）、
   内嵌的 DeepSeek Harness（`dsh`，钉在 `0.3.0-rc.2`）与它使用的 Node（`node`，钉在 `v24.24.0`，
   从 nodejs.org 取并校验 SHA-256）。整目录这一条不是风格：app-builder-lib 会把**来源根目录正下方**的
   `node_modules` 整棵丢掉，拆成逐目录的条目就会打出一份没有依赖的运行时；`release.yml` 在打包后同时
@@ -115,23 +115,29 @@ pnpm dist:mac:dir:x64  # 仅限 Intel 机器：只产出 release/mac/MacroBay.ap
 
 ### 签名与公证
 
-`electron-builder.yml` 里的 `mac.identity: null` 让本地构建保持未签名。从网络下载的未签名构建会被
-Gatekeeper 拦截，用户需要右键 → **打开**（直接双击会被拒），或者执行：
+`electron-builder.yml` 里的 `mac.identity: null` 表示不用开发者证书签名；但包是**临时（ad-hoc）
+签名**的：`afterPack` 钩子（`scripts/release/after-pack-adhoc-sign.cjs`）在生成 dmg **之前**对整个
+`MacroBay.app` 签名并当场 `codesign --verify --deep --strict`。这一步不是装饰——没有它，包里只剩
+Electron 自带的 linker-signed 签名、没有资源封印，下载下来会被 macOS 判成**「已损坏」**，
+连右键 → 打开都不给（2026-12-16 用户从 Release 下载实测）。有了封印，提示变成普通的
+「无法验证开发者」：右键 → **打开**，或者执行：
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/MacroBay.app
 ```
 
-Windows 的安装器同样未签名：SmartScreen 会显示「Windows 已保护你的电脑」，用户选择
+Windows 的安装器仍未签名：SmartScreen 会显示「Windows 已保护你的电脑」，用户选择
 **更多信息 → 仍要运行**。这两个提示在**每一次下载更新后都会重现**，不只是第一次安装——更新会替换
 文件，隔离标记与 SmartScreen 的判断每次都重新来。
 
-对外怎么描述一个产物，必须与这个状态一致：**未签名、未公证**。发布说明、README、设置页与帮助
-文案里都不许出现「已签名」「已公证」「安全安装」；唯一诚实的写法就是上面这两步。
+对外怎么描述一个产物，必须与这个状态一致：**临时（ad-hoc）签名，没有开发者证书签名、没有公证**。
+发布说明、README、设置页与帮助文案里都不许出现「已签名」「已公证」「安全安装」；唯一诚实的写法
+就是上面这两步。
 
-要签名，设置 `CSC_LINK`/`CSC_KEY_PASSWORD`（或在钥匙串中安装身份），把 `identity: null` 换成该身份，
-并启用 `hardenedRuntime`。公证还需要 `APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD` 和
-`APPLE_TEAM_ID`。两者都不属于本次发布范围。
+要彻底消除提示，设置 `CSC_LINK`/`CSC_KEY_PASSWORD`（或在钥匙串中安装身份），把 `identity: null`
+换成该身份，并启用 `hardenedRuntime`；公证还需要 `APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD` 和
+`APPLE_TEAM_ID`。配了真实身份时 ad-hoc 钩子会自己让路（它只在 `identity` 为 null 时签），
+否则会把证书签名覆盖成 `-`。
 
 ### 架构与本地 x64 构建
 

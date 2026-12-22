@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   STARTUP_QUIET_PRE_FIRST_FRAME_MAX_MS,
+  STARTUP_QUIET_RELEASE_STAGGER_MS,
   STARTUP_QUIET_WINDOW_MS,
   createStartupQuietWindow
 } from './startupQuietWindow'
@@ -50,6 +51,31 @@ describe('启动静默窗', () => {
     window.arm()
 
     expect(window.endsAt()).toBe(firstEnd)
+  })
+
+  it('同一刻排队的多个等待者必须错峰放行：不许一个 tick 把整批作业全放出去', async () => {
+    const window = createStartupQuietWindow({})
+    window.arm()
+    const released: number[] = []
+    for (let index = 0; index < 3; index += 1) {
+      void window.wait().then(() => released.push(index))
+    }
+
+    // 窗口到期那一 tick 只许放行一个：30 个作业同一 tick 起跑正是要把主线程压住的那次爆发。
+    await vi.advanceTimersByTimeAsync(STARTUP_QUIET_WINDOW_MS)
+    expect(released).toEqual([0])
+
+    await vi.advanceTimersByTimeAsync(STARTUP_QUIET_RELEASE_STAGGER_MS - 1)
+    expect(released).toEqual([0])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(released).toEqual([0, 1])
+
+    await vi.advanceTimersByTimeAsync(STARTUP_QUIET_RELEASE_STAGGER_MS)
+    expect(released).toEqual([0, 1, 2])
+
+    // 排空之后不许再空转：再多走几个步长，什么都不该多出来。
+    await vi.advanceTimersByTimeAsync(STARTUP_QUIET_RELEASE_STAGGER_MS * 3)
+    expect(released).toEqual([0, 1, 2])
   })
 
   it('wait() 在窗口结束时 resolve；已经结束就立刻 resolve', async () => {

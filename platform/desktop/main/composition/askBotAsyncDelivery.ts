@@ -16,10 +16,10 @@
  * 投递**仍走频道唯一出口** `createChannelLateReplyDelivery().deliver`——这里只决定「投不投、投到哪」。
  */
 
-import type { ChannelDeliverySource } from '../../../ai/agent-platform/channels/ChannelDeliveryContracts'
-import type { InFlightChannelTurn } from '../../../ai/agent-platform/channels/currentChannelTurn'
-import type { createAskBot } from '../bypassEmbed/bypassEmbedAskBot'
-import { soleInFlightChannelTurn } from '../../../ai/agent-platform/channels/currentChannelTurn'
+import type { ChannelDeliverySource } from '../../../channels/ChannelDeliveryContracts'
+import type { InFlightChannelTurn } from '../../../channels/currentChannelTurn'
+import type { createAskBot } from '@platform/ai/agent/capabilities/askBot'
+import { soleInFlightChannelTurn } from '../../../channels/currentChannelTurn'
 
 /** 待补投的 origin 与「已直投」的记录都按 10 分钟过期（与 ask_bot 的幂等窗同长）。 */
 const WINDOW_MS = 10 * 60 * 1000

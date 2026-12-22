@@ -1,5 +1,6 @@
 import type { LocalizedText, ProductSettingsNavIntent } from '../product-manifest'
 import type { WorkspacePanelRegistration } from '../workspace/contracts'
+import type { NotificationCopyTableSet } from '../notifications/contracts/notificationCopyPort'
 
 export interface GeneratedProductPanelEntry {
   productId: string
@@ -14,6 +15,11 @@ interface PreparedProductPanelEntry extends Omit<GeneratedProductPanelEntry, 'lo
 export interface GeneratedProductMenuEntry {
   id: string
   productId: string
+  /**
+   * 通知命名空间（2026-12-22）：通知 deeplink 的 `productId` 仍是这个命名空间，壳按它反查
+   * 产品条目的 `routePath`。缺省等于 `productId`（旧生成物没有这个字段时按 id 解释）。
+   */
+  notificationNamespace?: string
   productName: LocalizedText
   title: LocalizedText
   icon: string
@@ -59,14 +65,29 @@ export interface GeneratedProductSettingsEntry {
   load: () => Promise<unknown>
 }
 
-/** 一次性窗口入口（不进菜单）：壳层按 `productId` + `id` 解析，加载后自己拿默认导出渲染。 */
-export interface GeneratedProductWindowEntry {
-  id: string
+/** 渲染层启动模块（§11.1.2 ⑧）：壳启动时 `import()` 求值一次，不做菜单/路由。 */
+export interface GeneratedProductRendererBootModule {
   productId: string
   load: () => Promise<unknown>
 }
 
-interface PreparedProductWindowEntry extends Omit<GeneratedProductWindowEntry, 'load'> {
+interface PreparedProductRendererBootModule extends Omit<GeneratedProductRendererBootModule, 'load'> {
+  modulePath: string
+}
+
+/**
+ * 首页页头动作（§9.12）：每个贡献一项，壳按 order 渲染；`load()` 返回该模块，
+ * 壳按 `exportName`（缺省 default）取组件。没有产品声明时是空数组。
+ */
+export interface GeneratedProductHomeHeaderActionEntry {
+  id: string
+  productId: string
+  order: number
+  load: () => Promise<unknown>
+  exportName?: string
+}
+
+interface PreparedProductHomeHeaderActionEntry extends Omit<GeneratedProductHomeHeaderActionEntry, 'load'> {
   modulePath: string
 }
 
@@ -80,14 +101,21 @@ interface PreparedProductSettingsEntry extends Omit<GeneratedProductSettingsEntr
 
 export interface GeneratedProductRegistry {
   productIds: readonly string[]
+  /** 首页页头动作：至多一个产品声明；没有就是空数组。 */
+  homeHeaderActions: readonly PreparedProductHomeHeaderActionEntry[]
   menuEntries: readonly PreparedProductMenuEntry[]
   settingsEntries: readonly PreparedProductSettingsEntry[]
   panelEntries: readonly PreparedProductPanelEntry[]
-  windowEntries: readonly PreparedProductWindowEntry[]
+  rendererBootModules: readonly PreparedProductRendererBootModule[]
   settingsDrawers: readonly GeneratedProductSettingsDrawerEntry[]
   /**
    * 工具名 → 字段名 → 两种语言的一句话，由各产品在自己的 manifest 里声明、生成期汇总。
    * 壳层只读这张表：它不写任何产品字段名，取不到就退回 JSON 摘要。
    */
   approvalFieldLabels: Readonly<Record<string, Readonly<Record<string, LocalizedText>>>>
+  /**
+   * 产品通知目录里的事件文案表，按 productId 汇总。
+   * 平台通知设置页用 `entry.titleKey` 查它显示事件名；平台不 import 产品代码。
+   */
+  notificationCopy: Readonly<Record<string, NotificationCopyTableSet>>
 }

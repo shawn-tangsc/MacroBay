@@ -1,0 +1,37 @@
+/*
+ * 牌子背后的读数块：卡标题下一段带边框的脚注，按需展开、同一个控件关上。
+ * 四个牌子共用这套形状，读者学一次就够；变的只有行。
+ *
+ * 三档色：产品（含样例模式）可以在容器上给 `--mi-dashboard-line` / `--mi-dashboard-muted` /
+ * `--mi-dashboard-text`，组件跟着走；没给就退回平台 token。平台自己不定义样例模式那一档色。
+ */
+.signal-detail {
+  --signal-detail-line: var(--mi-dashboard-line, var(--border));
+  --signal-detail-muted: var(--mi-dashboard-muted, var(--muted));
+  --signal-detail-text: var(--mi-dashboard-text, var(--text));
+  display: grid;
+  gap: 5px;
+  padding: 6px 8px;
+  border: 1px solid var(--signal-detail-line);
+  border-radius: 4px;
+  color: var(--signal-detail-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.signal-detail__group { display: grid; gap: 3px; }
+
+/* 一组是一条腿，不是一个小节标题：和它下面的行同号，只是更亮。 */
+.signal-detail__group-title {
+  margin: 0;
+  color: var(--signal-detail-text);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.signal-detail__rows { display: grid; gap: 3px; margin: 0; }
+.signal-detail__rows div { display: flex; gap: 4px; }
+.signal-detail__rows dt { margin: 0; white-space: nowrap; }
+.signal-detail__rows dd { margin: 0; color: var(--signal-detail-text); }
+
+.signal-detail__note { margin: 0; }

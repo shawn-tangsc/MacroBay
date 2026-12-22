@@ -6,7 +6,7 @@ import {
   type ChannelDeliveryRequest,
   type ChannelDeliveryResult,
   type ChannelImageDeliveryRequest
-} from '../../ai/agent-platform/channels/ChannelDeliveryContracts'
+} from '../../channels/ChannelDeliveryContracts'
 import type { ReadPosterOutcome } from '../../storage/channelPosterOutbox'
 import { createChannelPosterSend, type PosterChannel } from './channelPosterSend'
 

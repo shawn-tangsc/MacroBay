@@ -25,9 +25,9 @@ describe('the host exposes exactly one extra read-only search entry', () => {
     for (const handler of [
       // 接线搬到模块之后这一行写成了「从 source 取」的形式，接的仍是同一个平台判据。
       'isWebSearchProviderReady: source.isAgentWebSearchProviderReady',
-      'invokeProductAgentTool: (state, input) => source.productAgentToolRuntimeService.invokeTool(state, input)',
-      'invokeProductIpc: (productId, method, payload) => source.productIpcRegistry.invoke(productId, method, payload)',
-      'registerProductAgentToolHandler',
+      'searchWeb: (request) => webSearchService.searchKeywords(request)',
+      'fetchUrls: (request) => webSearchService.fetchUrls(request)',
+      'askOtherBot: async (goal) => {',
       'platformFetch: getPlatformFetch()'
     ]) {
       expect(`${source}\n${wiringSource}`, handler).toContain(handler)

@@ -1,4 +1,6 @@
 export * from './contracts/jobTypes'
+export * from './contracts/jobIds'
+export * from './contracts/capabilityJobs'
 export * from './contracts/runtimeStateTypes'
 export * from './contracts/workerTypes'
 export { archivePayload, hashPayload, type PayloadArchiveRef } from './archive/payloadArchive'
@@ -13,7 +15,12 @@ export {
   type JobScheduleView
 } from './runtime/jobScheduleView'
 export { createJobScheduleQueryService, type JobScheduleQueryService } from './runtime/jobScheduleQueryService'
-export { createJobRunSqliteRepository, type JobRunSqliteRepository } from './runtime/jobRunSqliteRepository'
+export { backfillJobRunCapabilityIds } from './runtime/jobRunCapabilityBackfill'
+export {
+  createJobRunSqliteRepository,
+  type JobRunSqliteRepository,
+  type JobRunSqliteRepositoryOptions
+} from './runtime/jobRunSqliteRepository'
 export { createJobRunSqliteStore, type JobRunSqliteStore } from './runtime/jobRunSqliteStore'
 export {
   jobRunRetentionPolicy,
@@ -34,6 +41,14 @@ export {
   type JobRuntimeOptions
 } from './runtime/jobRuntime'
 export { createManagedWorkerRuntime, type ManagedWorkerRuntime } from './runtime/workerRuntime'
+export {
+  capabilityJobDefinitionOf,
+  registerCapabilityJobs,
+  registerDeclaredCapabilityJobs,
+  resolveCapabilityJobRegistrations,
+  type CapabilityJobDeclarationResolution,
+  type CapabilityJobRegistrationDefaults
+} from './runtime/capabilityJobs'
 export { createRuntimeStateStore } from './runtime/runtimeStateStore'
 export { createWorkerRunStore, type WorkerRunStore } from './runtime/workerRunStore'
 export {

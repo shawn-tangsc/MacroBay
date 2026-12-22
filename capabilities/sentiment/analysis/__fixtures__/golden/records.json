@@ -1,0 +1,236 @@
+{
+  "committed": {
+    "runId": "mi-ar-golden-fear-greed-1",
+    "summary": {
+      "id": "mi-as-golden-1",
+      "schemaVersion": 3,
+      "analysisKind": "market",
+      "analysisRunId": "mi-ar-golden-fear-greed-1",
+      "eventGroupId": "mi-eg-golden-fear-greed-1",
+      "version": 1,
+      "proseLanguage": "zh-CN",
+      "invalidation": [
+        {
+          "asset": "BTC",
+          "horizonEnd": "2026-11-28T06:17:00.000Z",
+          "text": "若情绪指数回到中性带，则判断失效。"
+        }
+      ],
+      "conclusion": {
+        "direction": "bearish",
+        "summary": "恐惧与贪婪指数处于恐惧档，情绪读数偏弱。",
+        "change": "恐惧与贪婪指数 29，稳定币 1 日变化 -10 美元。",
+        "causalChain": "情绪读数走低 → 风险偏好受压 → 对 BTC 偏空 → 若指数继续留在恐惧档则维持判断。",
+        "conditions": [
+          "恐惧与贪婪指数继续停留在恐惧档。"
+        ],
+        "macro": null,
+        "evidenceStrength": "偏弱的证据来自情绪指数与稳定币变化。",
+        "dataGaps": [
+          "跨资产与资金费率读数缺失，影响置信度。"
+        ]
+      },
+      "knownFacts": [
+        {
+          "factId": "mi-fact-sentiment-market-fear-greed-index-2026-11-27T00-00-00-000Z",
+          "statement": "恐惧与贪婪指数 29，处于恐惧档。",
+          "evidenceRefIds": [
+            "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12"
+          ]
+        }
+      ],
+      "transmissionHypotheses": [
+        {
+          "statement": "情绪偏弱可能压制风险资产。",
+          "evidenceRefIds": [
+            "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12"
+          ]
+        }
+      ],
+      "marketReaction": [],
+      "supportingEvidence": [
+        {
+          "statement": "稳定币 1 日变化 -10 美元。",
+          "evidenceRefId": "query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1"
+        }
+      ],
+      "counterEvidence": [],
+      "scenarios": [
+        {
+          "asset": "BTC",
+          "horizon": "0-15m",
+          "baseCase": "情绪偏弱，价格可能承压。",
+          "conditions": [
+            "情绪指数继续停留在恐惧档。"
+          ],
+          "invalidation": {
+            "kind": "instant",
+            "at": "2026-11-28T06:00:00.000Z",
+            "statement": "若情绪指数回到中性带，则判断失效。"
+          },
+          "status": "pending"
+        }
+      ],
+      "directions": [
+        {
+          "horizon": "short",
+          "direction": "bearish",
+          "rationale": "恐惧与贪婪指数处于恐惧档。",
+          "confidence": "medium",
+          "evidenceRefIds": [
+            "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12"
+          ]
+        },
+        {
+          "horizon": "medium",
+          "direction": "range",
+          "rationale": "中期缺少跨资产读数。",
+          "confidence": "low",
+          "evidenceRefIds": [
+            "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12"
+          ]
+        },
+        {
+          "horizon": "long",
+          "direction": "range",
+          "rationale": "长期证据不足。",
+          "confidence": "low",
+          "evidenceRefIds": [
+            "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12"
+          ]
+        }
+      ],
+      "nextCatalysts": [
+        {
+          "statement": "关注下一次恐惧与贪婪指数发布。",
+          "evidenceRefIds": [
+            "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12"
+          ]
+        }
+      ],
+      "dataCaveats": [
+        "跨资产与资金费率读数缺失，置信度受限。"
+      ],
+      "evidenceRefs": [
+        "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12",
+        "query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1"
+      ],
+      "sessionPlan": {
+        "avoid": "在情绪偏弱时追高。",
+        "suggested": "等情绪回到中性带再确认。"
+      },
+      "createdAt": "2026-11-28T06:02:00.000Z"
+    },
+    "predictions": [
+      {
+        "id": "mi-pr-golden-2",
+        "schemaVersion": 1,
+        "summaryId": "mi-as-golden-1",
+        "asset": "BTC",
+        "horizonStart": "2026-11-28T06:02:00.000Z",
+        "horizonEnd": "2026-11-28T06:17:00.000Z",
+        "baseCase": "情绪偏弱，价格可能承压。",
+        "conditions": [
+          "情绪指数继续停留在恐惧档。"
+        ],
+        "nextCatalyst": "关注下一次恐惧与贪婪指数发布。",
+        "status": "pending",
+        "verificationDueAt": "2026-11-28T06:17:00.000Z",
+        "createdAt": "2026-11-28T06:02:00.000Z",
+        "invalidation": "若情绪指数回到中性带，则判断失效。"
+      }
+    ],
+    "timeline": {
+      "id": "mi-tl-golden-3",
+      "schemaVersion": 1,
+      "eventGroupId": "mi-eg-golden-fear-greed-1",
+      "analysisRunId": "mi-ar-golden-fear-greed-1",
+      "kind": "analysis",
+      "status": "published",
+      "occurredAt": "2026-11-28T06:02:00.000Z",
+      "summaryRef": "mi-as-golden-1",
+      "safeTitle": "市场分析已生成",
+      "safeExcerpt": "恐惧与贪婪指数处于恐惧档，情绪读数偏弱。",
+      "direction": "bearish",
+      "version": 1
+    }
+  },
+  "push": {
+    "notices": [
+      {
+        "runId": "mi-ar-golden-fear-greed-1",
+        "triggerKey": "signal.fear-greed.fear-greed-index-move",
+        "bucket": "signal-high-triggered:mi-eg-golden-fear-greed-1",
+        "moduleId": "fear-greed",
+        "sourceAgentId": "zodiac-tiger",
+        "cutoff": "2026-11-28T06:00:00.000Z",
+        "summary": "恐惧与贪婪指数处于恐惧档，情绪读数偏弱。",
+        "sessionPlan": {
+          "avoid": "在情绪偏弱时追高。",
+          "suggested": "等情绪回到中性带再确认。"
+        },
+        "conclusionDirection": "bearish",
+        "occurredAt": "2026-11-28T06:02:00.000Z"
+      }
+    ],
+    "request": {
+      "eventTypeId": "market-intelligence.analysis.conclusion",
+      "sourceAgentId": "zodiac-tiger",
+      "dedupeVars": {
+        "builder": "template",
+        "vars": {
+          "triggerKey": "signal.fear-greed.fear-greed-index-move",
+          "cutoff": "2026-11-28T06:00:00.000Z"
+        }
+      },
+      "rendered": {
+        "zh-CN": {
+          "title": "🐯 寅虎 · 恐惧贪婪",
+          "reason": "这条提醒来自你正在等的这次分析。",
+          "reasonKind": "internal",
+          "body": "恐惧与贪婪指数处于恐惧档，情绪读数偏弱。\n建议：等情绪回到中性带再确认。\n避免：在情绪偏弱时追高。"
+        },
+        "en-US": {
+          "title": "🐯 Tiger · Fear and greed",
+          "reason": "This notice comes from the analysis you were waiting for.",
+          "reasonKind": "internal",
+          "body": "恐惧与贪婪指数处于恐惧档，情绪读数偏弱。\n建议：等情绪回到中性带再确认。\n避免：在情绪偏弱时追高。"
+        }
+      },
+      "actions": [],
+      "occurredAt": "2026-11-28T06:02:00.000Z"
+    },
+    "outcome": {
+      "runId": "mi-ar-golden-fear-greed-1",
+      "state": "pushed",
+      "recordedAt": "2026-11-28T06:02:00.000Z"
+    }
+  },
+  "workRecord": {
+    "hallEntries": [
+      {
+        "entry": {
+          "id": "dragon:release-interpretation:mi-eg-golden-fear-greed-1:2026-11-28T06:00:00.000Z",
+          "actor": "dragon",
+          "zodiac": "dragon",
+          "kind": "release-interpretation",
+          "objectKey": "mi-eg-golden-fear-greed-1",
+          "occurredAt": "2026-11-28T06:00:00.000Z",
+          "state": "done",
+          "detailTable": "agent_hall_work_log",
+          "detailId": "mi-as-golden-1"
+        },
+        "attempt": 1
+      }
+    ],
+    "workLogContent": {
+      "titleParams": {
+        "object": "恐惧贪婪 29 · 恐惧档"
+      },
+      "payload": {
+        "summary": "读数 29（恐惧档），较上次发布 +1 点，在档内\n走向：情绪在走高，已连续 2 天在恐惧档。"
+      }
+    }
+  },
+  "pushDiagnostics": []
+}

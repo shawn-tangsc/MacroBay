@@ -1,0 +1,375 @@
+import type { MarketCalendarMonthRead } from '@capabilities/event-watch/ui'
+import {
+  MARKET_ANALYSIS_COMPACT_MAX_WIDTH,
+  MARKET_ANALYSIS_DRAWER,
+  type MarketAnalysisDrawerTier
+} from './marketAnalysisLayoutContract'
+import { cloneElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import type { MarketAnalysisReadableLocale } from '@capabilities/briefing/browser'
+import type { productText } from '../../shared/i18n/productText'
+import { MarketAnalysisAgentWorkspace } from './MarketAnalysisAgentWorkspace'
+import type { CalendarCardReactionReader } from '@capabilities/event-watch/ui'
+import { useProductOrSentimentTextKey } from '../../shared/i18n/useProductOrSentimentTextKey'
+import { AnalysisHallNode } from './AnalysisHallNode'
+import { AnalysisDashboardCalendarCard } from './AnalysisDashboardCalendarCard'
+import { ANALYSIS_DRAWER_DRAG, drawerWidthFor } from '@capabilities/briefing/ui'
+import {
+  AnalysisDrawerSurface,
+  useAnalysisDrawerDrag,
+  useAnalysisDrawerWheel
+} from '@capabilities/briefing/ui'
+import { sideLayersCoverDrawer, useSideLayerOrder } from './sideLayerOrder'
+import type { CrossAssetEventLine } from '@capabilities/market-watch/ui'
+import { chartEventSelection, openEventDetailThenRecord, type SelectedCalendarEvent } from '@capabilities/event-watch/ui'
+import './marketAnalysisWorkspace.css'
+/**
+ * 布局契约（断点、抽屉边与宽度、两档类型名）抽到同目录 `marketAnalysisLayoutContract.ts`：
+ * 主文件到了 500 行上限，而这些数与 JSX 不是一件事。**数只在那边写一份**，这里只取用与转出。
+ */
+export {
+  MARKET_ANALYSIS_COMPACT_MAX_WIDTH,
+  MARKET_ANALYSIS_DRAWER,
+  type MarketAnalysisDrawerTier
+} from './marketAnalysisLayoutContract'
+
+export type MarketAnalysisDashboardInjection = Readonly<{
+  conclusionSlot?: (node: HTMLDivElement | null) => void
+  /**
+   * 「接下来要看的」那一块：**同一个元素**，由这里用自己那份 `cardData` 构造，
+   * 交给 dashboard 再传进抽屉——抽屉右列顶部渲染它，事件列表在它下面。
+   * 不复制写法、也不让抽屉再读一遍日历。
+   */
+  calendarBlock?: ReactNode
+  /**
+   * The runs bar, rendered by the dashboard as the footer of its scroll column: it belongs under
+   * the readers' cards, not floating over them. Handed down as a node because its data (the
+   * timeline) lives here while its place in the layout belongs to the dashboard.
+   */
+  /**
+   * The rail slot the page portals its policy card into: the card reads the page's state but lives
+   * at the top of the rail, next to the calendar the same numbers are about.
+   */
+  policySlot?: HTMLDivElement | null
+  /** The calendar's event-title vocabulary, read once by the page entry and rendered by the panel. */
+  calendarEventTitles?: Record<string, string>
+  /** The 0xRouter month's events, read once here because the page owns the locale and the client. */
+  readCalendarMonth?: (month: string, asOf: string) => Promise<MarketCalendarMonthRead | null>
+  /** A chart event line the reader picked: the page opens its detail and records it. */
+  onSelectChartEvent?: (line: CrossAssetEventLine, month: string) => void
+  /**
+   * 看板自己那一层开了模态抽屉没有（设置 / 关键指标 / 政策详情）。
+   *
+   * 这几层由看板自己开，布局看不见它们——而圆钮 z=1100 压在那几层（1000）上面，就是「第二层入口」。
+   * 所以由**开抽屉的人**把状态报上来，布局再并进 `suppressed`；不在布局里猜 DOM 里有没有 `.ant-drawer`。
+   */
+  onModalLayerChange?: (open: boolean) => void
+}>
+
+/**
+ * Owns the market analysis workspace surface.
+ *
+ * The timeline data lives here so the latest-conclusion card, the timeline list
+ * and the node detail drawer share one fetch and one selection. The card sits at
+ * the top of the main dashboard; the drawer is rendered in the dashboard pane so
+ * it can slide over the dashboard without covering the Agent column.
+ *
+ * The card is not a sibling of the dashboard header: it is portalled into the
+ * named mount point the dashboard renders under its macro release strip, so the
+ * dashboard keeps owning its own layout and knows nothing about timeline state.
+ *
+ * Timeline copy and workspace copy stay separate on purpose: both registries
+ * define keys such as `empty`, `loading` and `title`, and merging them would let
+ * one surface silently display the other surface's text.
+ */
+export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSettings, onOpenDailyBriefing, onOpenCalendar = () => undefined, calendarEventTitles, readCalendarMonth, renderEventDetailDrawer, readCalendarReaction }: { children: ReactNode; text: typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']; locale?: MarketAnalysisReadableLocale; onOpenCalendar?: (month: string, eventKey?: string) => void
+  /** 舆情那颗设置入口：打开配置抽屉、落在「采集与数据」的**舆情组**（未传时舆情仍用本地弹框）。 */
+  onOpenSettings?: (focus: Readonly<{ business: 'sentiment' }>) => void
+  onOpenDailyBriefing?: (edition: Readonly<{ editionDate: string; periodId: string }>) => void  /**
+   * The calendar's own title vocabulary, read from the product registry by the page entry.
+   *
+   * It is handed down rather than copied because the calendar already owns one list of event names,
+   * and a second copy is how two surfaces start naming the same release differently. The cross-asset
+   * panel takes it as an optional extra and falls back to the key, so a page without it draws the
+   * lines unnamed instead of inventing names.
+   */
+  calendarEventTitles?: Record<string, string>
+  /**
+   * The 0xRouter month reader, built by the page entry (which owns the locale and the client) and
+   * narrowed to the month's events.
+   *
+   * Injected rather than imported so neither this layout nor the cross-asset feature learns the
+   * provider route's paging or its language: the chart's event lines read both calendars through it.
+   * The event drawer takes the same reader's full answer, sources included, from the page directly.
+   */
+  readCalendarMonth?: (month: string, asOf: string) => Promise<MarketCalendarMonthRead | null>
+  /**
+   * The page's own event-detail surface, injected rather than imported: the cross-asset feature must
+   * never learn the calendar's text contract, and the page is the one layer that may know both.
+   */
+  renderEventDetailDrawer?: (selection: SelectedCalendarEvent, onClose: () => void) => ReactNode
+  /**
+   * 「±30 分」反应的读取器，由页面注入（它才拥有跨资产那条查询与它的客户端）。不注入就没有那一行。
+   */
+  readCalendarReaction?: CalendarCardReactionReader }): React.ReactElement {
+  // 会话入口（圆钮）挂在**布局根**上，不进 agent 栏：窄档那一栏是隐藏的，挂在里面等于没有入口
+  // （用户 2026-11-24 的「看板里看不见那颗钮」就是这个）。agent 栏把面板 portal 到这里。
+  // 窄档判定跟 CSS 容器查询同一把尺子：布局根就是这个容器，量它自己的 inline-size。
+  const [layoutNode, setLayoutNode] = useState<HTMLDivElement | null>(null)
+  const [layoutWidth, setLayoutWidth] = useState(0)
+  // 首帧就量一次：ResizeObserver 是异步的，等它回调时已经按宽档画过一帧（圆钮的坐标那一刻是浮窗那套），
+  // 窄屏上会闪一下再跳回右下。布局阶段同步量，绘制前就落定。
+  useLayoutEffect(() => {
+    if (layoutNode === null) return
+    setLayoutWidth(layoutNode.getBoundingClientRect().width)
+  }, [layoutNode])
+  useEffect(() => {
+    if (layoutNode === null || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver((entries) => {
+      setLayoutWidth(entries[0]?.contentRect.width ?? 0)
+    })
+    observer.observe(layoutNode)
+    return () => observer.disconnect()
+  }, [layoutNode])
+  const compact = layoutWidth > 0 && layoutWidth <= MARKET_ANALYSIS_COMPACT_MAX_WIDTH
+  /**
+   * 单栏档的抽屉**只有整幅**（用户 2026-12-11：并排覆盖档取消——宽档的殿已经在右栏，
+   * 单栏里再留一个「覆盖右半」的形态只会把看板压住）。`side` 分支保留在类型与组件里待翻案。
+   */
+  const drawerTier: MarketAnalysisDrawerTier = 'full'
+  // 视图切换的键：与界面原来的「市场看板 / 数字货币解读 Agent」逐字一致，只是不再从已解析的句子回填。
+  const resolveWorkspaceText = useProductOrSentimentTextKey()
+  // 底部聊天框（只有对话 + 输入 + 一条「选中事件」）开着没有。
+  const [chatSheetOpen, setChatSheetOpen] = useState(false)
+  // 左抽屉（最新 AI 结论 + 重点舆情）开着没有。两个面互斥：开一个关另一个。
+  const [analysisDrawerOpen, setAnalysisDrawerOpen] = useState(false)
+  /** 看板自己那一层有没有模态抽屉开着（它开它自己知道，布局不猜 DOM）。 */
+  const [dashboardModalOpen, setDashboardModalOpen] = useState(false)
+  /** 图表事件详情：页面自己画的那一层（不在这里画，但它是压在抽屉之上的一层，手势要让路）。 */
+  const [eventDetail, setEventDetail] = useState<SelectedCalendarEvent>()
+  // 舆情块由 workspace 构造（它拥有选中舆情那份状态），portal 进抽屉里的挂点——不是复制一份。
+  const [newsHost, setNewsHost] = useState<HTMLDivElement | null>(null)
+  const grip = useRef<HTMLButtonElement>(null)
+  const drawerClose = useRef<HTMLButtonElement>(null)
+  const layerOrder = useSideLayerOrder()  // 两个自绘层谁在上：只有一条规则——后开在上（`sideLayerOrder.ts`）
+  const [returnGripFocus, setReturnGripFocus] = useState(false)
+  const closeAnalysisDrawer = useCallback(() => { setAnalysisDrawerOpen(false); setReturnGripFocus(true) }, [])
+  // 开也走一处：除了开合，还要记一次「后开」（拖动、两指横滑、把手点开都从这里过）。
+  const openDrawer = useCallback((open: boolean) => { if (open) layerOrder.agentOpened(); setAnalysisDrawerOpen(open) }, [layerOrder.agentOpened])
+  // 抽屉上面还压着别的层（时间线 / 详情 / 设置 / 看图）时 Esc 归它：一层只关一层；用 ref 是因为那几层在这只 effect 之后才声明。
+  const layerAbove = useRef(false)
+  // Esc 关抽屉。焦点在抽屉里，Esc 是键盘的退出路（并排档也能点遮罩，但遮罩不是键盘）。
+  useEffect(() => {
+    if (!analysisDrawerOpen) return
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !layerAbove.current) closeAnalysisDrawer() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [analysisDrawerOpen, closeAnalysisDrawer])
+  /**
+   * 整幅档＝切到这一屏：左侧 52px 图标栏在布局根**外面**（外壳 grid 第一列），既盖不到、
+   * 也不吃 `__panes` 上的 `inert`。这是本组件唯一一处伸进外壳的 DOM（侧栏不归产品渲染，
+   * 没有可注入的挂点），只认 `.global-sidebar` 一个类名；并排档不关（看板与导航都要能用）。
+   */
+  useEffect(() => {
+    const modal = chatSheetOpen || (analysisDrawerOpen && drawerTier === 'full')
+    if (!compact || !modal) return
+    const rail = document.querySelector<HTMLElement>('.global-sidebar')
+    if (rail === null) return
+    rail.setAttribute('inert', '')
+    return () => { rail.removeAttribute('inert') }
+  }, [compact, analysisDrawerOpen, drawerTier, chatSheetOpen])
+  // 打开：焦点落到抽屉的关闭键（对比聊天框，打开就聚焦关闭），别留在被盖住的把手上。
+  useEffect(() => {
+    if (!analysisDrawerOpen) return
+    drawerClose.current?.focus()
+  }, [analysisDrawerOpen])
+  // 关掉后焦点回把手：把手关着时在 DOM 里，Tab 回来就落得上。
+  useEffect(() => {
+    if (analysisDrawerOpen || !returnGripFocus) return
+    grip.current?.focus()
+    setReturnGripFocus(false)
+  }, [analysisDrawerOpen, returnGripFocus])
+  // 抽屉那两套手势（右缘拖、两指横滑）：自绘层按**槽位**让路，窗口级模态单列一处——不是同一个问题，见 `sideLayerOrder.ts`。
+  const windowModalOpen = chatSheetOpen || eventDetail !== undefined
+  const drawerCovered = sideLayersCoverDrawer({ agentSlot: layerOrder.agentSlot, aboveLayerOpen: false, windowModalOpen })
+  /** 抽屉宽：与样式里那条 `width` 同源（908 → 454，吸附线 151.33）；右缘 0–24px 起拖、左移 ≥ 4px 跟手
+   *  （判据在 `analysisDrawerDrag.ts`），胶囊 `position: fixed`，命中矩形按视口算。 */
+  const drawerWidth = drawerWidthFor({ tier: drawerTier, stageWidth: layoutNode?.getBoundingClientRect().width ?? 0 })
+  const drawerDrag = useAnalysisDrawerDrag({
+    edge: MARKET_ANALYSIS_DRAWER.edge,
+    // 并排覆盖档退休（2026-12-11）：单栏抽屉整幅，右缘没有可拖的余量。
+    // 判据与 hook 全部保留待翻案，只把开关关掉——指针交互不注册，抽屉只能点开、X/Esc/遮罩关。
+    enabled: false,
+    // 并排档按 max(50%, 420) 算跟手与吸附线（908 的布局根 → 454，吸附线 151.33）；
+    // 整幅档是页宽（748 → 250）。与样式里那条 `width` 同源。
+    width: drawerWidth,
+    open: analysisDrawerOpen,
+    // 另有一层压在上面（聊天框 / 详情 / 时间线 / 设置 / 事件详情）时右缘拖也不动：那一下不归抽屉。
+    blocked: drawerCovered,
+    stage: () => layoutNode?.getBoundingClientRect(),
+    // 窄档底部胶囊（外径 40、距底 12、水平居中）：起拖条要刨掉它那块。
+    // 两个数只在 `ANALYSIS_DRAWER_DRAG` 写一份，CSS 那条 `inset: -8px` 与它同源（用例守着）。
+    button: () => ({
+      left: window.innerWidth / 2 - ANALYSIS_DRAWER_DRAG.capsuleHitSize / 2,
+      right: window.innerWidth / 2 + ANALYSIS_DRAWER_DRAG.capsuleHitSize / 2,
+      top: window.innerHeight - ANALYSIS_DRAWER_DRAG.capsuleInset - ANALYSIS_DRAWER_DRAG.capsuleHitSize,
+      bottom: window.innerHeight - ANALYSIS_DRAWER_DRAG.capsuleInset
+    }),
+    onOpenChange: openDrawer
+  })
+  const drawerDragging = drawerDrag.state === 'dragging'
+  const drawerSettling = drawerDrag.state === 'settling'
+  // 触摸板两指横向滑：往左滑弹出右侧抽屉，开着时反向滑收起（判据在 `wheelGesture`）。
+  useAnalysisDrawerWheel({
+    enabled: compact,
+    open: analysisDrawerOpen,
+    blocked: drawerCovered,
+    dragging: drawerDragging,
+    root: () => layoutNode ?? undefined,
+    onOpenChange: openDrawer
+  })
+  const [conclusionHost, setConclusionHost] = useState<HTMLDivElement | null>(null)
+  const [policyHost, setPolicyHost] = useState<HTMLDivElement | null>(null)
+  // Frozen at mount: a new instant per render would re-query the calendar on every render.
+  // One selection at a time, shared by the timeline entries and the calendar card, so the floating
+  // agent is never apart from what the reader is looking at.
+  const [selectedContext, setSelectedContext] = useState<{ key: string; label: string; eventKey: string; month: string }>()
+  const [cardAsOf] = useState(() => new Date().toISOString())
+  // 后打开的在上面：任一层开着，Esc 就归它，不再顺手把下面的抽屉也关了。
+  layerAbove.current = eventDetail !== undefined
+  // The dashboard renders this ref as a named mount point directly under the
+  // macro release strip; the card is portalled into it so the dashboard stays
+  // free of timeline state while the card reads as part of the dashboard.
+  const conclusionSlot = useCallback((node: HTMLDivElement | null) => setConclusionHost(node), [])
+  const policySlot = useCallback((node: HTMLDivElement | null) => setPolicyHost(node), [])
+  /**
+   * A chart line the reader picked.
+   *
+   * It is the same "current context" the calendar card writes, so the Agent is bound to the event
+   * whichever entry selected it. The drawer opens first and unconditionally — the click means "show
+   * me what that was" — while recording is additive and must never stand in the way of that.
+   */
+  const selectChartEvent = (line: CrossAssetEventLine, month: string): void => {
+    const selection = chartEventSelection(line, month)
+    if (!selection) return
+    openEventDetailThenRecord(selection, setEventDetail, recorded => setSelectedContext({
+      key: `calendar-event:${recorded.eventKey}`, label: recorded.label, eventKey: recorded.eventKey, month: recorded.month
+    }))
+  }
+
+  const calendarCardNode = <AnalysisDashboardCalendarCard
+    asOf={cardAsOf}
+    locale={locale === 'en-US' ? 'en' : 'zh'}
+    {...(readCalendarReaction ? { readReaction: readCalendarReaction } : {})}
+    onOpenCalendar={onOpenCalendar}
+    onSelectEvent={(eventKey, label, month) => {
+      // Last selection wins：日历行打开左侧无遮罩抽屉去记上下文。
+      openEventDetailThenRecord({ eventKey, label, month }, setEventDetail, recorded => setSelectedContext({
+        key: `calendar-event:${recorded.eventKey}`, label: recorded.label, eventKey: recorded.eventKey, month: recorded.month
+      }))
+    }}
+    selectedEventKey={selectedContext?.key.startsWith('calendar-event:') ? selectedContext.key.slice('calendar-event:'.length) : undefined}
+    text={text}
+  />
+
+  /** 殿（块在 `AnalysisHallNode`）：窄档进左抽屉、宽档进右栏，`data-agent-hall` 只在殿节点身上。
+   * 宽档把动作画在块自己头上；窄档的在抽屉标题行里。 */
+  // 殿：抽屉与右栏共用同一份节点（见 AnalysisHallNode）。
+  const hallNode = (
+    <AnalysisHallNode resolveText={resolveWorkspaceText} />
+  )
+
+  // 另有模态层开着时圆钮不渲染：它的 z（1100）比那些层（1000/1150/1200）高，压上去就是第二层入口。
+  // 并排档仍渲染（用户 2026-11-24：跟右半的抽屉不重叠，点它 = 问一句），只是被遮罩压着、宿主 inert；
+  // 整幅档（盖住整幅）才不渲染。`dashboardModalOpen` 是看板报上来的（设置 / 关键指标 / 政策详情）。
+  const agentSuppressed = eventDetail !== undefined
+    || (compact && analysisDrawerOpen && drawerTier === 'full') || dashboardModalOpen
+  return <div
+    className="mi-analysis-dashboard-layout"
+    data-compact={compact || undefined}
+    data-detail-layer={layerOrder.detailSlot}
+    ref={setLayoutNode}
+    /* 拖动期间：禁止选中文字、`touch-action: pan-y`（纵向仍可滚，横向归抽屉），
+       也不让图的框选/双击吃到这一下。松手即撤，别把整页的手势都改掉。 */
+    style={drawerDragging ? { userSelect: 'none', touchAction: 'pan-y' } : undefined}>
+    {/* 遮蔽整层用 `inert`：Tab 走不进去、点不动（遮罩只管指针与视觉，那是另一件事）；两档都是模态。 */}
+    <div className="mi-analysis-dashboard-layout__panes"
+      data-drawer={compact && analysisDrawerOpen ? drawerTier : undefined}
+      data-edge={MARKET_ANALYSIS_DRAWER.edge}
+      inert={compact && (chatSheetOpen || (analysisDrawerOpen && layerOrder.agentSlot === 'above'))}>
+      <div className="mi-analysis-dashboard-layout__dashboard">
+        {/* 宽档的殿不再进看板卡槽（用户 2026-12-11）：同一个节点只挂一处——右栏（`hall`）。
+            卡槽里那个空挂点留给看板自己的结论卡，不再承载时间轴。 */}
+        {/* The dashboard owns its layout; it renders the mount point and this
+            layout only supplies the ref, so `children` gets the injected prop. The calendar's
+            event-title vocabulary and the chart's click travel the same way: the page reads the
+            list once, the panel renders it and hands the picked line back up. */}
+        {cloneElement(children as React.ReactElement<MarketAnalysisDashboardInjection>, {
+          calendarBlock: calendarCardNode,
+          conclusionSlot,
+          policySlot: policyHost,
+          onSelectChartEvent: selectChartEvent,
+          onModalLayerChange: setDashboardModalOpen,
+          ...(calendarEventTitles ? { calendarEventTitles } : {}),
+          ...(readCalendarMonth ? { readCalendarMonth } : {})
+        })}
+        {/* The reader's event detail, drawn by the page over this same pane: left and unmasked, so
+            the chart it came from stays visible underneath. */}
+        {eventDetail && renderEventDetailDrawer ? renderEventDetailDrawer(eventDetail, () => setEventDetail(undefined)) : null}
+      </div>
+<MarketAnalysisAgentWorkspace
+        {...(onOpenSettings === undefined ? {} : { onOpenSettings })}
+        language={locale ?? 'zh-CN'}
+        floatingText={{ open: text.calendarCard.expandAgent, close: text.calendarCard.closeAgent, title: text.calendarCard.agentTitle, clear: text.calendarCard.clearConversation }}
+        compact={compact}
+        suppressed={agentSuppressed}
+        newsHost={compact ? newsHost : undefined}
+        {...(compact ? { sheetOpen: chatSheetOpen } : {})}
+        onSheetOpenChange={open => {
+          setChatSheetOpen(open)
+          // 两个面互斥：开聊天就关左抽屉（不卸载——草稿与舆情滚动位置都留着）。
+          if (open) setAnalysisDrawerOpen(false)
+        }}
+        railHeader={<div ref={policySlot} data-dashboard-policy-slot />}
+        {...(compact ? {} : { hall: hallNode })}
+        text={text}
+        selectedContextLabel={selectedContext?.label}
+        selectedEventKey={selectedContext?.eventKey}
+        selectedEventMonth={selectedContext?.month}
+        onClearSelectedContext={() => {
+          setSelectedContext(undefined)
+          setEventDetail(undefined)
+        }}
+      />
+    </div>
+    {/* 窄档的两个面（用户 2026-11-24 拍板 v3）：右抽屉＝最新 AI 结论 + 重点舆情；底部聊天框（在
+        `__agent-control` 里）＝对话 + 输入 + 一条「选中事件」。互斥；靠哪一边只认 `MARKET_ANALYSIS_DRAWER.edge`。 */}
+    {compact
+      ? <AnalysisDrawerSurface
+        chatSheetOpen={chatSheetOpen}
+        closeRef={drawerClose}
+        dragging={drawerDragging}
+        edge={MARKET_ANALYSIS_DRAWER.edge}
+        gripRef={grip}
+        layerSlot={layerOrder.agentSlot}
+        newsHostRef={setNewsHost}
+        offset={drawerDrag.offset}
+        onClose={closeAnalysisDrawer}
+        onOpen={() => { setChatSheetOpen(false); openDrawer(true) }}
+        /* 标题行右端三颗（用户 2026-12-01）：立即分析、失败明细、设置。 */
+        open={analysisDrawerOpen}
+        resolveText={resolveWorkspaceText}
+        settling={drawerSettling}
+        text={{
+          openAnalysisDrawer: text.analysisWorkspace.openAnalysisDrawer,
+          analysisDrawerTitle: text.analysisWorkspace.analysisDrawerTitle
+        }}
+        draggable={false}
+        tier={drawerTier}
+        width={drawerWidth}>
+        {/* 关着不挂载（用户 2026-12-11「关着不占位」）：殿只在打开时才进 DOM，关闭即 0 个殿根。 */}
+        {analysisDrawerOpen ? hallNode : null}
+      </AnalysisDrawerSurface>
+      : null}
+  </div>
+}

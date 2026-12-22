@@ -1,0 +1,128 @@
+{
+  "validRaw": "{\"conclusion\":{\"direction\":\"bearish\",\"summary\":\"政策路径与利率读数显示贴现率预期偏高，短期对风险资产偏空。\",\"change\":\"较上一次快照，政策路径定价与利率读数出现变化。\",\"causalChain\":\"政策路径定价偏紧 → 实际利率维持高位 → 贴现率压制高久期资产 → 因此短期偏空。\",\"conditions\":[\"若后续读数显示贴现率预期回落，则本判断失效。\"],\"macro\":\"政策与市场定价：市场定价约 71%，截至 2026-09-25 08:20 UTC；目标区间、SEP 与票型见快照。\",\"evidenceStrength\":\"支持证据来自政策路径与利率读数。\",\"dataGaps\":[]},\"knownFacts\":[{\"factId\":\"f24\",\"statement\":\"市场对下次会议的概率定价约 71%。\",\"evidenceRefIds\":[\"e22\"]}],\"transmissionHypotheses\":[{\"statement\":\"实际利率维持高位可能压制高久期资产估值。\",\"evidenceRefIds\":[\"e22\"]}],\"marketReaction\":[],\"supportingEvidence\":[{\"statement\":\"政策路径定价显示市场偏紧。\",\"evidenceRefId\":\"e22\"}],\"counterEvidence\":[{\"statement\":\"当前缺少部分跨资产读数，传导可能被高估。\",\"evidenceRefId\":\"e22\"}],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"贴现率维持高位，风险资产承压。\",\"conditions\":[\"政策路径定价保持偏紧。\"],\"invalidation\":{\"kind\":\"instant\",\"at\":\"2026-09-25T08:30:00.000Z\",\"statement\":\"若快照时刻之后利率预期回落，则判断失效。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"bearish\",\"rationale\":\"政策路径定价偏紧。\",\"confidence\":\"medium\",\"evidenceRefIds\":[\"e22\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期方向取决于后续读数。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e22\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e22\"]}],\"nextCatalysts\":[{\"statement\":\"关注下次会议与利率读数。\",\"evidenceRefIds\":[\"e22\"]}],\"dataCaveats\":[\"政策路径概率是市场定价，不是官方预期。\"],\"evidenceRefs\":[\"e22\"]}",
+  "accepted": {
+    "ok": true,
+    "value": {
+      "conclusion": {
+        "direction": "bearish",
+        "summary": "政策路径与利率读数显示贴现率预期偏高，短期对风险资产偏空。",
+        "change": "较上一次快照，政策路径定价与利率读数出现变化。",
+        "causalChain": "政策路径定价偏紧 → 实际利率维持高位 → 贴现率压制高久期资产 → 因此短期偏空。",
+        "conditions": [
+          "若后续读数显示贴现率预期回落，则本判断失效。"
+        ],
+        "macro": "政策与市场定价：市场定价约 71%，截至 2026-09-25 08:20 UTC；目标区间、SEP 与票型见快照。",
+        "evidenceStrength": "支持证据来自政策路径与利率读数。",
+        "dataGaps": []
+      },
+      "knownFacts": [
+        {
+          "factId": "mi-fact-macro-hike-25-policy-implied-probability-2026-11-04",
+          "statement": "市场对下次会议的概率定价约 71%。",
+          "evidenceRefIds": [
+            "query:policy-path-market:macro:hike-25:policy-implied-probability:2026-09-25T08:20:00.000Z:24"
+          ]
+        }
+      ],
+      "transmissionHypotheses": [
+        {
+          "statement": "实际利率维持高位可能压制高久期资产估值。",
+          "evidenceRefIds": [
+            "query:policy-path-market:macro:hike-25:policy-implied-probability:2026-09-25T08:20:00.000Z:24"
+          ]
+        }
+      ],
+      "marketReaction": [],
+      "supportingEvidence": [
+        {
+          "statement": "政策路径定价显示市场偏紧。",
+          "evidenceRefId": "query:policy-path-market:macro:hike-25:policy-implied-probability:2026-09-25T08:20:00.000Z:24"
+        }
+      ],
+      "counterEvidence": [
+        {
+          "statement": "当前缺少部分跨资产读数，传导可能被高估。",
+          "evidenceRefId": "query:policy-path-market:macro:hike-25:policy-implied-probability:2026-09-25T08:20:00.000Z:24"
+        }
+      ],
+      "scenarios": [
+        {
+          "asset": "BTC",
+          "horizon": "0-15m",
+          "baseCase": "贴现率维持高位，风险资产承压。",
+          "conditions": [
+            "政策路径定价保持偏紧。"
+          ],
+          "invalidation": {
+            "kind": "instant",
+            "at": "2026-09-25T08:30:00.000Z",
+            "statement": "若快照时刻之后利率预期回落，则判断失效。"
+          },
+          "status": "pending"
+        }
+      ],
+      "directions": [
+        {
+          "horizon": "short",
+          "direction": "bearish",
+          "rationale": "政策路径定价偏紧。",
+          "confidence": "medium",
+          "evidenceRefIds": [
+            "query:policy-path-market:macro:hike-25:policy-implied-probability:2026-09-25T08:20:00.000Z:24"
+          ]
+        },
+        {
+          "horizon": "medium",
+          "direction": "range",
+          "rationale": "中期方向取决于后续读数。",
+          "confidence": "low",
+          "evidenceRefIds": [
+            "query:policy-path-market:macro:hike-25:policy-implied-probability:2026-09-25T08:20:00.000Z:24"
+          ]
+        },
+        {
+          "horizon": "long",
+          "direction": "range",
+          "rationale": "长期证据不足。",
+          "confidence": "low",
+          "evidenceRefIds": [
+            "query:policy-path-market:macro:hike-25:policy-implied-probability:2026-09-25T08:20:00.000Z:24"
+          ]
+        }
+      ],
+      "nextCatalysts": [
+        {
+          "statement": "关注下次会议与利率读数。",
+          "evidenceRefIds": [
+            "query:policy-path-market:macro:hike-25:policy-implied-probability:2026-09-25T08:20:00.000Z:24"
+          ]
+        }
+      ],
+      "dataCaveats": [
+        "政策路径概率是市场定价，不是官方预期。"
+      ],
+      "evidenceRefs": [
+        "query:policy-path-market:macro:hike-25:policy-implied-probability:2026-09-25T08:20:00.000Z:24"
+      ]
+    },
+    "redactions": []
+  },
+  "rejectedPercentageRaw": "{\"conclusion\":{\"direction\":\"bearish\",\"summary\":\"市场定价约 71%，另有 12.3% 的涨幅未在快照出现。\",\"change\":\"较上一次快照，政策路径定价与利率读数出现变化。\",\"causalChain\":\"政策路径定价偏紧 → 实际利率维持高位 → 贴现率压制高久期资产 → 因此短期偏空。\",\"conditions\":[\"若后续读数显示贴现率预期回落，则本判断失效。\"],\"macro\":\"政策与市场定价：市场定价约 71%，截至 2026-09-25 08:20 UTC；目标区间、SEP 与票型见快照。\",\"evidenceStrength\":\"支持证据来自政策路径与利率读数。\",\"dataGaps\":[]},\"knownFacts\":[{\"factId\":\"f24\",\"statement\":\"市场对下次会议的概率定价约 71%。\",\"evidenceRefIds\":[\"e22\"]}],\"transmissionHypotheses\":[{\"statement\":\"实际利率维持高位可能压制高久期资产估值。\",\"evidenceRefIds\":[\"e22\"]}],\"marketReaction\":[],\"supportingEvidence\":[{\"statement\":\"政策路径定价显示市场偏紧。\",\"evidenceRefId\":\"e22\"}],\"counterEvidence\":[{\"statement\":\"当前缺少部分跨资产读数，传导可能被高估。\",\"evidenceRefId\":\"e22\"}],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"贴现率维持高位，风险资产承压。\",\"conditions\":[\"政策路径定价保持偏紧。\"],\"invalidation\":{\"kind\":\"instant\",\"at\":\"2026-09-25T08:30:00.000Z\",\"statement\":\"若快照时刻之后利率预期回落，则判断失效。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"bearish\",\"rationale\":\"政策路径定价偏紧。\",\"confidence\":\"medium\",\"evidenceRefIds\":[\"e22\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期方向取决于后续读数。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e22\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e22\"]}],\"nextCatalysts\":[{\"statement\":\"关注下次会议与利率读数。\",\"evidenceRefIds\":[\"e22\"]}],\"dataCaveats\":[\"政策路径概率是市场定价，不是官方预期。\"],\"evidenceRefs\":[\"e22\"]}",
+  "rejectedPercentage": {
+    "ok": false,
+    "errorCode": "analysis-missing-evidence",
+    "rule": "policy-probability-citation",
+    "detail": "conclusion-percentage-not-in-snapshot"
+  },
+  "rejectedShapeRaw": "{\"conclusion\":{\"direction\":\"bearish\",\"summary\":\"政策路径与利率读数显示贴现率预期偏高，短期对风险资产偏空。\",\"change\":\"较上一次快照，政策路径定价与利率读数出现变化。\",\"causalChain\":\"政策路径定价偏紧 → 实际利率维持高位 → 贴现率压制高久期资产 → 因此短期偏空。\",\"conditions\":[\"若后续读数显示贴现率预期回落，则本判断失效。\"],\"macro\":\"政策与市场定价：市场定价约 71%，截至 2026-09-25 08:20 UTC；目标区间、SEP 与票型见快照。\",\"evidenceStrength\":\"支持证据来自政策路径与利率读数。\",\"dataGaps\":[]},\"transmissionHypotheses\":[{\"statement\":\"实际利率维持高位可能压制高久期资产估值。\",\"evidenceRefIds\":[\"e22\"]}],\"marketReaction\":[],\"supportingEvidence\":[{\"statement\":\"政策路径定价显示市场偏紧。\",\"evidenceRefId\":\"e22\"}],\"counterEvidence\":[{\"statement\":\"当前缺少部分跨资产读数，传导可能被高估。\",\"evidenceRefId\":\"e22\"}],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"贴现率维持高位，风险资产承压。\",\"conditions\":[\"政策路径定价保持偏紧。\"],\"invalidation\":{\"kind\":\"instant\",\"at\":\"2026-09-25T08:30:00.000Z\",\"statement\":\"若快照时刻之后利率预期回落，则判断失效。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"bearish\",\"rationale\":\"政策路径定价偏紧。\",\"confidence\":\"medium\",\"evidenceRefIds\":[\"e22\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期方向取决于后续读数。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e22\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e22\"]}],\"nextCatalysts\":[{\"statement\":\"关注下次会议与利率读数。\",\"evidenceRefIds\":[\"e22\"]}],\"dataCaveats\":[\"政策路径概率是市场定价，不是官方预期。\"],\"evidenceRefs\":[\"e22\"]}",
+  "rejectedShape": {
+    "ok": false,
+    "errorCode": "analysis-invalid-output-schema",
+    "rule": "shape:top-level:missing-knownFacts"
+  },
+  "repairableRejections": [
+    "analysis-invalid-json",
+    "analysis-invalid-output-schema",
+    "analysis-missing-evidence"
+  ]
+}

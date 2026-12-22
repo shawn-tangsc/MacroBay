@@ -14,11 +14,11 @@ import { captureOnlySurfaces, captureSurfacePathProblem, isCaptureOnlySurface } 
  * 导出面里一个字都不许手写、那句话只有一处生产。
  */
 const ROOT = process.cwd()
-const SOURCE_ROOTS = ['apps', 'platform', 'products']
+const SOURCE_ROOTS = ['apps', 'platform', 'products', 'capabilities']
 const SKIP_DIRS = new Set(['node_modules', 'out', 'dist', '.git', 'coverage'])
-const POSTER_WINDOW = 'products/market-intelligence/desktop/pages/intelligence/BriefingPosterWindow.tsx'
-const POSTER_ENTRY = 'products/market-intelligence/desktop/pages/briefing-poster/index.tsx'
-const SHARE_HOST = 'products/market-intelligence/desktop/pages/intelligence/DailyBriefingShareHost.tsx'
+const POSTER_WINDOW = 'capabilities/briefing/ui/page/BriefingPosterWindow.tsx'
+const POSTER_ENTRY = 'capabilities/briefing/ui/page/BriefingPosterEntry.tsx'
+const SHARE_HOST = 'capabilities/briefing/ui/page/DailyBriefingShareHost.tsx'
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -35,27 +35,117 @@ function sourceFiles(): readonly string[] {
   return SOURCE_ROOTS.flatMap((root) => walk(join(ROOT, root))).map((file) => relative(ROOT, file).split(sep).join('/'))
 }
 
-const SPECIFIER = /(?:from\s*|import\s*\(\s*|require\s*\(\s*)['"]([^'"]+)['"]/gu
-
-/** 纯函数：一段源码里相对导入落在哪个文件（解析不到就 `null`）。 */
-export function resolveRelativeImport(fromFile: string, specifier: string, files: ReadonlySet<string>): string | null {
-  if (!specifier.startsWith('.')) return null
-  const base = posix.normalize(posix.join(posix.dirname(fromFile), specifier))
+/** 纯函数：import 来源（相对路径或 `@capabilities/...` 公开入口）落在哪个文件（解析不到就 `null`）。 */
+export function resolveImport(fromFile: string, specifier: string, files: ReadonlySet<string>): string | null {
+  let base: string
+  if (specifier.startsWith('.')) {
+    base = posix.normalize(posix.join(posix.dirname(fromFile), specifier))
+  } else {
+    const match = /^@capabilities\/([^/]+)(?:\/(.*))?$/u.exec(specifier)
+    if (match === null) return null
+    base = `capabilities/${match[1]}/${match[2] ?? 'index'}`
+  }
   for (const candidate of [base, `${base}.tsx`, `${base}.ts`, `${base}/index.tsx`, `${base}/index.ts`]) {
     if (files.has(candidate)) return candidate
   }
   return null
 }
 
-/** 纯函数：谁 import 了 `target`（只看一层、按路径排序）。 */
+type ImportRef = Readonly<{ specifier: string; names: readonly string[] | '*' }>
+
+function importedNames(clause: string): readonly string[] | '*' {
+  const braces = /\{([\s\S]*?)\}/u.exec(clause)
+  const head = (braces === null ? clause : clause.slice(0, braces.index)).replace(/\btype\b/gu, '').trim()
+  if (/\*\s+as\s+/u.test(head)) return '*'
+  const names: string[] = []
+  if (head.length > 0 && !head.startsWith('{')) names.push('default')
+  if (braces !== null) {
+    for (const part of braces[1]!.split(',')) {
+      const cleaned = part.replace(/^\s*type\s+/u, '').trim()
+      if (cleaned === '') continue
+      names.push(cleaned.split(/\s+as\s+/u)[0]!.trim())
+    }
+  }
+  return names
+}
+
+/** 一个文件自己的 import 语句（不含 `export ... from` 转发）。 */
+function importsOf(file: string): readonly ImportRef[] {
+  const text = stripComments(readFileSync(join(ROOT, file), 'utf8'))
+  const refs: ImportRef[] = []
+  for (const match of text.matchAll(/\bimport\s+(?:type\s+)?([^'";]*?)\s+from\s*['"]([^'"]+)['"]/gu)) {
+    refs.push({ specifier: match[2]!, names: importedNames(match[1]!) })
+  }
+  for (const match of text.matchAll(/\bimport\s*['"]([^'"]+)['"]/gu)) refs.push({ specifier: match[1]!, names: [] })
+  for (const match of text.matchAll(/\b(?:import|require)\s*\(\s*['"]([^'"]+)['"]\s*\)/gu)) {
+    refs.push({ specifier: match[1]!, names: [] })
+  }
+  return refs
+}
+
+function exportedNamesOf(file: string): ReadonlySet<string> {
+  const text = stripComments(readFileSync(join(ROOT, file), 'utf8'))
+  const names = new Set<string>()
+  for (const match of text.matchAll(/\bexport\s+(?:declare\s+)?(?:async\s+)?(?:function|class|const|let|var|interface|type|enum)\s+([A-Za-z_$][\w$]*)/gu)) {
+    names.add(match[1]!)
+  }
+  for (const match of text.matchAll(/\bexport\s*\{([^}]*)\}(?!\s*from\b)/gu)) {
+    for (const part of match[1]!.split(',')) {
+      const cleaned = part.replace(/^\s*type\s+/u, '').trim()
+      if (cleaned === '') continue
+      const pieces = cleaned.split(/\s+as\s+/u)
+      names.add((pieces.length > 1 ? pieces[1] : pieces[0])!.trim())
+    }
+  }
+  return names
+}
+
+function reexportsOf(
+  barrelFile: string,
+  target: string,
+  known: ReadonlySet<string>
+): Readonly<{ names: ReadonlySet<string>; wildcard: boolean }> {
+  const text = stripComments(readFileSync(join(ROOT, barrelFile), 'utf8'))
+  const names = new Set<string>()
+  let wildcard = false
+  for (const match of text.matchAll(/\bexport\s+(?:type\s+)?\{([^}]*)\}\s+from\s*['"]([^'"]+)['"]/gu)) {
+    if (resolveImport(barrelFile, match[2]!, known) !== target) continue
+    for (const part of match[1]!.split(',')) {
+      const cleaned = part.replace(/^\s*type\s+/u, '').trim()
+      if (cleaned === '') continue
+      const pieces = cleaned.split(/\s+as\s+/u)
+      names.add((pieces.length > 1 ? pieces[1] : pieces[0])!.trim())
+    }
+  }
+  for (const match of text.matchAll(/\bexport\s+\*\s+from\s*['"]([^'"]+)['"]/gu)) {
+    if (resolveImport(barrelFile, match[1]!, known) === target) wildcard = true
+  }
+  return { names, wildcard }
+}
+
+/** 纯函数：谁 import 了 `target`（相对路径或经 `@capabilities/...` 公开入口转出，按路径排序）。 */
 export function importersOf(target: string, files: readonly string[]): readonly string[] {
   const known = new Set(files)
+  const targetExports = exportedNamesOf(target)
+  const barrelExports = new Map<string, Readonly<{ names: ReadonlySet<string>; wildcard: boolean }>>()
   return files
     .filter((file) => file !== target)
     .filter((file) => {
-      const text = readFileSync(join(ROOT, file), 'utf8')
-      for (const match of text.matchAll(SPECIFIER)) {
-        if (resolveRelativeImport(file, match[1]!, known) === target) return true
+      for (const ref of importsOf(file)) {
+        const resolved = resolveImport(file, ref.specifier, known)
+        if (resolved === null) continue
+        if (resolved === target) return true
+        let exported = barrelExports.get(resolved)
+        if (exported === undefined) {
+          exported = reexportsOf(resolved, target, known)
+          barrelExports.set(resolved, exported)
+        }
+        if (exported.names.size === 0 && !exported.wildcard) continue
+        if (ref.names === '*') return true
+        for (const name of ref.names) {
+          if (exported.names.has(name)) return true
+          if (exported.wildcard && targetExports.has(name)) return true
+        }
       }
       return false
     })
@@ -121,7 +211,7 @@ describe('the capture-only exemption is structural, not a comment', () => {
   it('the share host is imported by exactly the briefing page that paints the image', () => {
     const runtimeFiles = sourceFiles().filter((file) => !file.includes('.test.'))
     expect(importersOf(SHARE_HOST, runtimeFiles)).toEqual([
-      'products/market-intelligence/desktop/pages/intelligence/DailyBriefingPage.tsx'
+      'capabilities/briefing/ui/page/DailyBriefingPage.tsx'
     ])
   })
 })
@@ -135,15 +225,15 @@ describe('the capture-only exemption is structural, not a comment', () => {
 describe('capture-only entries can only name one exact file', () => {
   it('refuses a glob, a directory, a regex and a bare path', () => {
     expect(captureSurfacePathProblem('products/**/*.tsx')).not.toBeNull()
-    expect(captureSurfacePathProblem('products/market-intelligence/desktop/pages/intelligence/')).not.toBeNull()
+    expect(captureSurfacePathProblem('products/crypto/desktop/pages/intelligence/')).not.toBeNull()
     expect(captureSurfacePathProblem('products/.*\\.tsx')).not.toBeNull()
-    expect(captureSurfacePathProblem('./products/market-intelligence/desktop/pages/intelligence/BriefingPosterWindow.tsx')).not.toBeNull()
-    expect(captureSurfacePathProblem('/products/market-intelligence/desktop/pages/intelligence/BriefingPosterWindow.tsx')).not.toBeNull()
+    expect(captureSurfacePathProblem('./capabilities/briefing/ui/page/BriefingPosterWindow.tsx')).not.toBeNull()
+    expect(captureSurfacePathProblem('/capabilities/briefing/ui/page/BriefingPosterWindow.tsx')).not.toBeNull()
   })
 
   it('refuses a path that is not a single existing .tsx file', () => {
-    expect(captureSurfacePathProblem('products/market-intelligence/desktop/pages/intelligence/Missing.tsx')).toBe('文件不存在')
-    expect(captureSurfacePathProblem('products/market-intelligence')).toBe('必须是 .tsx 文件')
+    expect(captureSurfacePathProblem('capabilities/briefing/ui/page/Missing.tsx')).toBe('文件不存在')
+    expect(captureSurfacePathProblem('products/crypto')).toBe('必须是 .tsx 文件')
     expect(captureSurfacePathProblem('scripts/body-prose-baseline.json')).toBe('必须是 .tsx 文件')
   })
 
@@ -193,8 +283,8 @@ describe('one sentence, produced once', () => {
   it('only the poster props module calls the completeness builder', () => {
     const callers = runtime().filter((file) => readFileSync(join(ROOT, file), 'utf8').includes('buildEditionCompletenessNote'))
     expect(callers).toEqual([
-      'products/market-intelligence/desktop/pages/intelligence/dailyBriefingCompletenessNote.ts',
-      'products/market-intelligence/desktop/pages/intelligence/dailyBriefingPoster.ts'
+      'capabilities/briefing/ui/page/dailyBriefingCompletenessNote.ts',
+      'capabilities/briefing/ui/page/dailyBriefingPoster.ts'
     ])
   })
 

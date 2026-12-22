@@ -1,0 +1,155 @@
+{
+  "cases": [
+    {
+      "name": "accepted-open-interest",
+      "raw": "{\"conclusion\":{\"direction\":\"range\",\"summary\":\"BTC 永续持仓与资金费率同向，方向暂按震荡判断。\",\"change\":\"本次没有新变化。\",\"causalChain\":\"持仓变化与资金费率共同给出杠杆状态，因此方向暂按震荡判断。\",\"conditions\":[\"持仓与资金费率继续保持当前组合。\"],\"macro\":null,\"evidenceStrength\":null,\"dataGaps\":[]},\"knownFacts\":[{\"factId\":\"f35\",\"statement\":\"BTC 24 小时持仓变化。\",\"evidenceRefIds\":[\"e30\"]},{\"factId\":\"f31\",\"statement\":\"BTC 当前资金费率。\",\"evidenceRefIds\":[\"e29\"]}],\"transmissionHypotheses\":[{\"statement\":\"杠杆变化会通过被动平仓传导至价格。\",\"evidenceRefIds\":[\"e30\"]}],\"marketReaction\":[{\"factIds\":[\"f15\"],\"statement\":\"BTC 24 小时价格收益。\",\"evidenceRefIds\":[\"e18\"]}],\"supportingEvidence\":[{\"statement\":\"BTC 持仓与费率读数均来自冻结快照。\",\"evidenceRefId\":\"e30\"}],\"counterEvidence\":[],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"维持观察。\",\"conditions\":[\"持仓与费率读数保持当前组合\"],\"invalidation\":{\"kind\":\"fact\",\"factId\":\"f37\",\"relation\":\"below\",\"statement\":\"组合态发生变化。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"range\",\"rationale\":\"短期以持仓与费率读数判断。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e30\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期以持仓与费率读数判断。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e30\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期以持仓与费率读数判断。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e30\"]}],\"nextCatalysts\":[{\"statement\":\"关注下一次持仓与费率更新。\",\"evidenceRefIds\":[\"e30\"]}],\"dataCaveats\":[],\"evidenceRefs\":[\"e30\",\"e18\"]}",
+      "verdict": {
+        "ok": true,
+        "output": {
+          "conclusion": {
+            "direction": "range",
+            "summary": "BTC 永续持仓与资金费率同向，方向暂按震荡判断。",
+            "change": "本次没有新变化。",
+            "causalChain": "持仓变化与资金费率共同给出杠杆状态，因此方向暂按震荡判断。",
+            "conditions": [
+              "持仓与资金费率继续保持当前组合。"
+            ],
+            "macro": null,
+            "evidenceStrength": null,
+            "dataGaps": []
+          },
+          "knownFacts": [
+            {
+              "factId": "mi-fact-funding-BTC-open-interest-change-24h-pct-latest",
+              "statement": "BTC 24 小时持仓变化。",
+              "evidenceRefIds": [
+                "query:binance-futures-positioning:funding:BTC:open-interest-change-24h-pct:2026-12-19T23:45:00.000Z:31"
+              ]
+            },
+            {
+              "factId": "mi-fact-funding-BTC-funding-rate-percent-2026-12-20T00-00-00-000Z-point-3",
+              "statement": "BTC 当前资金费率。",
+              "evidenceRefIds": [
+                "query:binance-futures-positioning:funding:BTC:funding-rate-percent:2026-12-20T00:00:00.000Z:25"
+              ]
+            }
+          ],
+          "transmissionHypotheses": [
+            {
+              "statement": "杠杆变化会通过被动平仓传导至价格。",
+              "evidenceRefIds": [
+                "query:binance-futures-positioning:funding:BTC:open-interest-change-24h-pct:2026-12-19T23:45:00.000Z:31"
+              ]
+            }
+          ],
+          "marketReaction": [
+            {
+              "factIds": [
+                "mi-fact-cross-asset-BTC-price-return-24h-2026-12-20T00-00-00-000Z-24h-24h"
+              ],
+              "statement": "BTC 24 小时价格收益。",
+              "evidenceRefIds": [
+                "query:binance-futures-positioning:cross-asset:BTC:price-return-24h:2026-12-20T00:00:00.000Z:52"
+              ]
+            }
+          ],
+          "supportingEvidence": [
+            {
+              "statement": "BTC 持仓与费率读数均来自冻结快照。",
+              "evidenceRefId": "query:binance-futures-positioning:funding:BTC:open-interest-change-24h-pct:2026-12-19T23:45:00.000Z:31"
+            }
+          ],
+          "counterEvidence": [],
+          "scenarios": [
+            {
+              "asset": "BTC",
+              "horizon": "0-15m",
+              "baseCase": "维持观察。",
+              "conditions": [
+                "持仓与费率读数保持当前组合"
+              ],
+              "invalidation": {
+                "kind": "fact",
+                "factId": "mi-fact-funding-BTC-positioning-state-latest",
+                "relation": "below",
+                "statement": "组合态发生变化。"
+              },
+              "status": "pending"
+            }
+          ],
+          "directions": [
+            {
+              "horizon": "short",
+              "direction": "range",
+              "rationale": "短期以持仓与费率读数判断。",
+              "confidence": "low",
+              "evidenceRefIds": [
+                "query:binance-futures-positioning:funding:BTC:open-interest-change-24h-pct:2026-12-19T23:45:00.000Z:31"
+              ]
+            },
+            {
+              "horizon": "medium",
+              "direction": "range",
+              "rationale": "中期以持仓与费率读数判断。",
+              "confidence": "low",
+              "evidenceRefIds": [
+                "query:binance-futures-positioning:funding:BTC:open-interest-change-24h-pct:2026-12-19T23:45:00.000Z:31"
+              ]
+            },
+            {
+              "horizon": "long",
+              "direction": "range",
+              "rationale": "长期以持仓与费率读数判断。",
+              "confidence": "low",
+              "evidenceRefIds": [
+                "query:binance-futures-positioning:funding:BTC:open-interest-change-24h-pct:2026-12-19T23:45:00.000Z:31"
+              ]
+            }
+          ],
+          "nextCatalysts": [
+            {
+              "statement": "关注下一次持仓与费率更新。",
+              "evidenceRefIds": [
+                "query:binance-futures-positioning:funding:BTC:open-interest-change-24h-pct:2026-12-19T23:45:00.000Z:31"
+              ]
+            }
+          ],
+          "dataCaveats": [],
+          "evidenceRefs": [
+            "query:binance-futures-positioning:funding:BTC:open-interest-change-24h-pct:2026-12-19T23:45:00.000Z:31",
+            "query:binance-futures-positioning:cross-asset:BTC:price-return-24h:2026-12-20T00:00:00.000Z:52"
+          ]
+        }
+      }
+    },
+    {
+      "name": "invalid-json",
+      "raw": "{",
+      "verdict": {
+        "ok": false,
+        "errorCode": "analysis-invalid-json",
+        "detailCode": "analysis-invalid-json"
+      }
+    },
+    {
+      "name": "missing-field-conclusion",
+      "raw": "{\"knownFacts\":[{\"factId\":\"f35\",\"statement\":\"BTC 24 小时持仓变化。\",\"evidenceRefIds\":[\"e30\"]},{\"factId\":\"f31\",\"statement\":\"BTC 当前资金费率。\",\"evidenceRefIds\":[\"e29\"]}],\"transmissionHypotheses\":[{\"statement\":\"杠杆变化会通过被动平仓传导至价格。\",\"evidenceRefIds\":[\"e30\"]}],\"marketReaction\":[{\"factIds\":[\"f15\"],\"statement\":\"BTC 24 小时价格收益。\",\"evidenceRefIds\":[\"e18\"]}],\"supportingEvidence\":[{\"statement\":\"BTC 持仓与费率读数均来自冻结快照。\",\"evidenceRefId\":\"e30\"}],\"counterEvidence\":[],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"维持观察。\",\"conditions\":[\"持仓与费率读数保持当前组合\"],\"invalidation\":{\"kind\":\"fact\",\"factId\":\"f37\",\"relation\":\"below\",\"statement\":\"组合态发生变化。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"range\",\"rationale\":\"短期以持仓与费率读数判断。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e30\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期以持仓与费率读数判断。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e30\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期以持仓与费率读数判断。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e30\"]}],\"nextCatalysts\":[{\"statement\":\"关注下一次持仓与费率更新。\",\"evidenceRefIds\":[\"e30\"]}],\"dataCaveats\":[],\"evidenceRefs\":[\"e30\",\"e18\"]}",
+      "verdict": {
+        "ok": false,
+        "errorCode": "analysis-invalid-output-schema",
+        "detailCode": "shape:top-level:missing-conclusion",
+        "rule": "shape:top-level:missing-conclusion"
+      }
+    },
+    {
+      "name": "fact-evidence-mismatch",
+      "raw": "{\"conclusion\":{\"direction\":\"range\",\"summary\":\"BTC 永续持仓与资金费率同向，方向暂按震荡判断。\",\"change\":\"本次没有新变化。\",\"causalChain\":\"持仓变化与资金费率共同给出杠杆状态，因此方向暂按震荡判断。\",\"conditions\":[\"持仓与资金费率继续保持当前组合。\"],\"macro\":null,\"evidenceStrength\":null,\"dataGaps\":[]},\"knownFacts\":[{\"factId\":\"f35\",\"statement\":\"BTC 24 小时持仓变化。\",\"evidenceRefIds\":[\"e18\"]}],\"transmissionHypotheses\":[{\"statement\":\"杠杆变化会通过被动平仓传导至价格。\",\"evidenceRefIds\":[\"e30\"]}],\"marketReaction\":[{\"factIds\":[\"f15\"],\"statement\":\"BTC 24 小时价格收益。\",\"evidenceRefIds\":[\"e18\"]}],\"supportingEvidence\":[{\"statement\":\"BTC 持仓与费率读数均来自冻结快照。\",\"evidenceRefId\":\"e30\"}],\"counterEvidence\":[],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"维持观察。\",\"conditions\":[\"持仓与费率读数保持当前组合\"],\"invalidation\":{\"kind\":\"fact\",\"factId\":\"f37\",\"relation\":\"below\",\"statement\":\"组合态发生变化。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"range\",\"rationale\":\"短期以持仓与费率读数判断。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e30\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期以持仓与费率读数判断。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e30\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期以持仓与费率读数判断。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e30\"]}],\"nextCatalysts\":[{\"statement\":\"关注下一次持仓与费率更新。\",\"evidenceRefIds\":[\"e30\"]}],\"dataCaveats\":[],\"evidenceRefs\":[\"e30\",\"e18\"]}",
+      "verdict": {
+        "ok": false,
+        "errorCode": "analysis-missing-evidence",
+        "detailCode": "fact-evidence-mismatch",
+        "rule": "fact-evidence-mismatch"
+      }
+    }
+  ]
+}

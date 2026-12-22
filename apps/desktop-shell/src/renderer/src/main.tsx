@@ -18,11 +18,13 @@ import '@platform/ui/styles/textAction.css'
 // antd 静态方法（确认框、提示消息、通知）在 React 19 下要显式接上渲染器，否则静默不显示。
 import { installAntdStaticRender } from '@platform/ui/antd/antdStaticRender'
 
-import { productWindowEntries } from '@products/generated/shellRegistry'
+import { capabilityWindowLoaders } from '@capabilities/generated/capabilityWindowLoaders'
 
 import { AppShell } from './shell/AppShell'
 import { markRendererBoot } from './shell/bootMarks'
 import { markRendererPlatform } from './shell/window/windowPlatform'
+import { loadRendererBootModules } from './shell/bootModules'
+import { posterWindowRequest, resolvePosterEntry } from './shell/window/posterWindowEntry'
 import './styles.css'
 
 /**
@@ -31,24 +33,22 @@ import './styles.css'
  */
 markRendererPlatform()
 installAntdStaticRender()
+// §11.1.2 ⑧：产品声明的渲染层启动模块（如头像 URL 注册）在壳启动时求值一次。
+// 不阻塞首帧；失败只记日志，首页自己等这个 Promise 完成后才出正文/加载态。
+void loadRendererBootModules()
 
 const root = createRoot(document.getElementById('root') as HTMLElement)
 
 /**
  * 一次性窗口（主进程要在一张图上渲染某个产品页面时用，第一个就是日报海报）。
  *
- * 约定：`?window=poster&product=<id>&entry=<id>` 选中产品声明的某个窗口入口，模块的默认导出
- * 拿 `{params}` 自己渲染。这里**不认任何产品名**，也不 import 产品代码——入口由生成器产出。
- * 找不到入口就写失败标记后什么都不画：主进程据此记一次失败，而不是等满 15s 才发现是空窗口。
+ * 约定：`?window=poster&product=<id>&entry=<id>` 选中某个窗口入口，入口组件拿 `{params}`
+ * 自己渲染。`entry` 是能力声明的窗口入口全局 id（`briefing.briefing-poster` 这类），只查
+ * 生成的能力窗口入口表，loader 直接解析成组件；产品级窗口入口已删除，不再有回落分支。
+ * `product` 只作为上下文保留，不参与查找键。这里不认任何产品名，也不 import 产品/能力实现——
+ * 表由生成器产出。找不到入口就写失败标记后什么都不画：主进程据此记一次失败，而不是等满 15s
+ * 才发现是空窗口。
  */
-function posterWindowRequest(params: URLSearchParams): Readonly<{ product: string; entry: string }> | null {
-  if (params.get('window') !== 'poster') return null
-  const product = params.get('product') ?? ''
-  const entry = params.get('entry') ?? ''
-  if (product === '' || entry === '') return null
-  return { product, entry }
-}
-
 function markPosterFailure(reason: string): void {
   document.documentElement.dataset.posterState = 'failed'
   document.documentElement.dataset.posterError = reason
@@ -63,14 +63,14 @@ if (posterRequest === null) {
     </React.StrictMode>
   )
 } else {
-  const wanted = `${posterRequest.product}.${posterRequest.entry}`
-  const contribution = productWindowEntries.find((entry) => entry.id === wanted)
-  if (contribution === undefined) {
+  const loadEntry = resolvePosterEntry(posterRequest, capabilityWindowLoaders)
+  if (loadEntry === undefined) {
     markPosterFailure('entry-not-found')
   } else {
-    void contribution.load().then((loaded: unknown) => {
-      const Poster = (loaded as { default?: unknown }).default
-      if (typeof Poster !== 'function') {
+    void loadEntry().then((Poster: unknown) => {
+      const isComponent = typeof Poster === 'function'
+        || (typeof Poster === 'object' && Poster !== null && '$$typeof' in Poster)
+      if (!isComponent) {
         markPosterFailure('entry-has-no-component')
         return
       }

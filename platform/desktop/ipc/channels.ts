@@ -89,8 +89,6 @@ export const IpcChannels = {
    */
   channelsSendTestMessage: 'platform:channels-send-test-message',
   /** 助手聊天里的图消息「发到频道」：投影（有没有可用通道）+ 一条发送动作。 */
-  channelsImageTarget: 'platform:channels-image-target',
-  channelsSendMessageImage: 'platform:channels-send-message-image',
   channelsListPolicies: 'platform:channels-list-policies',
   channelsDeletePolicy: 'platform:channels-delete-policy',
   channelsListConversations: 'platform:channels-list-conversations',
@@ -98,7 +96,6 @@ export const IpcChannels = {
    * 「打开这条频道的会话」：只收频道 id + 对话 id，**不回会话 id**。会话 id 留在主进程里被用掉，
    * 渲染层拿到的是「可以跳了」或一个具名原因。
    */
-  channelsOpenConversation: 'platform:channels-open-conversation',
   channelsSetTarget: 'platform:channels-set-target',
   channelsListCandidates: 'platform:channels-list-candidates',
   channelsAllowCandidate: 'platform:channels-allow-candidate',
@@ -135,8 +132,9 @@ export const IpcChannels = {
    * PLAT-63 第二阶段 B：图像生成（仅当供应商配置了 `imageEndpoints.generation`）。
    * 主进程校验参数、解析 Key 并发请求；返回 base64（≤2MB/张），绝不写日志。
    */
-  modelProvidersGenerateImage: 'platform:model-providers-generate-image',
   modelProvidersRevealCustomHeaders: 'platform:model-providers-reveal-custom-headers',
+  /** 模型服务连接检查里「开启网关」那一步；沿用原 agents 通道的语义，只是不再挂在旧智能体命名空间上。 */
+  modelProvidersSetModelGatewayEnabled: 'platform:model-providers-set-model-gateway-enabled',
   agentsGetState: 'platform:agents-get-state',
   agentsGetRuntimeSnapshot: 'platform:agents-get-runtime-snapshot',
   agentsGetChannelRuntimeSnapshot: 'platform:agents-get-channel-runtime-snapshot',
@@ -145,21 +143,6 @@ export const IpcChannels = {
   agentsResolveToolApproval: 'platform:agents-resolve-tool-approval',
   agentsListAgents: 'platform:agents-list-agents',
   agentsCreateAgent: 'platform:agents-create-agent',
-  agentsListTasks: 'platform:agents-list-tasks',
-  agentsGetTaskLogs: 'platform:agents-get-task-logs',
-  agentsPreviewTaskSchedule: 'platform:agents-preview-task-schedule',
-  agentsListTaskPage: 'platform:agents-list-task-page',
-  agentsGetTaskDeliveryAttempts: 'platform:agents-get-task-delivery-attempts',
-  agentsRetryTaskDelivery: 'platform:agents-retry-task-delivery',
-  agentsListTaskMutationAudits: 'platform:agents-list-task-mutation-audits',
-  agentsGetTaskAutomationPolicy: 'platform:agents-get-task-automation-policy',
-  agentsUpdateTaskAutomationPolicy: 'platform:agents-update-task-automation-policy',
-  agentsGetTaskDeliveryReadiness: 'platform:agents-get-task-delivery-readiness',
-  agentsCreateTask: 'platform:agents-create-task',
-  agentsUpdateTask: 'platform:agents-update-task',
-  agentsDeleteTask: 'platform:agents-delete-task',
-  agentsRunTask: 'platform:agents-run-task',
-  agentsCancelTaskRun: 'platform:agents-cancel-task-run',
   agentsListSessions: 'platform:agents-list-sessions',
   /** 频道设置页「选择文件夹…」：路径 → 工作区编号；没有就先登记一条（写操作，因此不在只读表里）。 */
   agentsEnsureWorkspace: 'platform:agents-ensure-workspace',
@@ -288,6 +271,8 @@ export const IpcChannels = {
   notificationsListEventCatalog: 'platform:notifications-list-event-catalog',
   /** 读投递设置：当前 toastEnabled + desktopEnabled + pushWired + 可用通道；不是只给写口。 */
   notificationsGetDeliverySettings: 'platform:notifications-get-delivery-settings',
+  /** 点击前的通道可用性（只回答能不能、条数；不带通道名）。 */
+  notificationsGetPushChannelReadiness: 'platform:notifications-get-push-channel-readiness',
   // 订阅那一层整层撤销（2026-11-04）：get/set-subscription 与 set-push-channel 三个通道删除。
   notificationsSetToastEnabled: 'platform:notifications-set-toast-enabled',
   /** 桌面开关：打开那一刻才请求系统授权。 */
@@ -326,24 +311,35 @@ export const IpcChannels = {
   /** Main → renderer 的定向布局事件（含真实 layoutRevision）。 */
   workspaceEvent: 'platform:workspace-event',
   /**
-   * 旁路（AI 直连页）：把 DSH 自己的 web 界面嵌进主窗的一块矩形。
-   *
-   * 五条只服务这一页，且**不 attach 就不起进程**（「不点它 → 与今天完全一样」的可逆判据）。
+   * 独立 Agent 窗口：主窗全局浮钮的唯一入口（open / status / retry）。
    * 地址与一次性 token 只在主进程内存里，`status` 不回传 url。
    */
-  bypassEmbedAttach: 'platform:bypass-embed-attach',
-  bypassEmbedSetBounds: 'platform:bypass-embed-set-bounds',
-  bypassEmbedDetach: 'platform:bypass-embed-detach',
-  bypassEmbedRetry: 'platform:bypass-embed-retry',
-  bypassEmbedStatus: 'platform:bypass-embed-status',
-  bypassEmbedFocus: 'platform:bypass-embed-focus',
+  agentWindowOpen: 'platform:agent-window-open',
+  agentWindowStatus: 'platform:agent-window-status',
+  agentWindowRetry: 'platform:agent-window-retry',
   /** 殿里「生成帖子」按钮：从新闻库捞一条素材，走群任务运行时让巳蛇那条线出一帖（2026-12-13）。 */
-  bypassEmbedPostGeneration: 'platform:bypass-embed-post-generation',
-  /** 花名册（DSH 角色）：列出现状 / 预览重置代价 / 重置单只 / 应用清单差异。 */
-  bypassRolesList: 'platform:bypass-roles-list',
-  bypassRolesApply: 'platform:bypass-roles-apply',
+  agentPostGeneration: 'platform:agent-post-generation',
+  /** 花名册（智能体角色）：列出现状 / 预览重置代价 / 重置单只 / 应用清单差异。 */
+  agentRolesList: 'platform:agent-roles-list',
+  agentRolesApply: 'platform:agent-roles-apply',
   /** 用代码里的清单重写角色配置文件：不删 bot、不删会话（2026-12-11 用户要求的出路）。 */
-  bypassRolesRebuildConfig: 'platform:bypass-roles-rebuild-config',
+  agentRolesRebuildConfig: 'platform:agent-roles-rebuild-config',
+  /** 殿（agent-hall）的平台通道：只读七件 + 三条事件（B1，不走产品 invoke）。 */
+  agentHallProjection: 'platform:agent-hall-projection',
+  agentHallList: 'platform:agent-hall-list',
+  agentHallDetail: 'platform:agent-hall-detail',
+  agentHallActivity: 'platform:agent-hall-activity',
+  agentHallStatusSummary: 'platform:agent-hall-status-summary',
+  agentHallCompleteness: 'platform:agent-hall-completeness',
+  /** zsh 监听帧内存流水（§9.5）：只读最近最多 100 条。 */
+  agentHallStream: 'platform:agent-hall-stream',
+  /** 产品文案批量解析（§11.1.2 ⑦）：首页没有 HallOutlet 上下文时用。 */
+  agentHallCopy: 'platform:agent-hall-copy',
+  /** 写者提交后只发 `{ maxSeq }`；渲染层收到自己拉增量。 */
+  agentHallAppended: 'platform:agent-hall-appended',
+  agentHallActivityEvent: 'platform:agent-hall-activity-event',
+  /** 流水变更（合并节流后只发 `{ maxSeq }`）：渲染层收到自己重拉 stream。 */
+  agentHallStreamEvent: 'platform:agent-hall-stream-event',
   /** 通用 product IPC 分发：payload 为 (productId, method, data?) */
   productIpcInvoke: 'platform:product-ipc-invoke',
   /** 通用 product IPC 事件：payload 为 { productId, event, data } */

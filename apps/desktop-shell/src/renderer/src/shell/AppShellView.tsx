@@ -7,14 +7,12 @@ import { Activity } from 'lucide-react'
 
 import type { LocalizedText } from '@platform/product-manifest'
 import type { WorkspaceTabState } from '@platform/workspace/contracts'
-import type { SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
 import type { GeneratedProductMenuEntry, GeneratedProductSettingsEntry } from '@platform/product-registry/types'
 
 import type { PlatformText } from '../i18n/platformText'
 import type { BuiltInPageMounts, createBuiltInPageAdapters } from './workspace/builtInPageAdapters'
-import { BypassEmbedPage } from './bypass/BypassEmbedPage'
+import { HomeLiveMount } from './home/HomeLiveMount'
 import { ShellPageIcon } from './navigation/ShellPageIcon'
-import { BypassDrawerHost } from './bypass/BypassDrawerHost'
 import type { ShellWorkspacePage } from './navigation/workspacePageRegistry'
 import type { useWorkspaceTabSession } from './workspace/useWorkspaceTabSession'
 import type { useNotificationNavigation } from './notifications/notificationDeeplinkWiring'
@@ -38,7 +36,6 @@ import { WorkspaceTabStrip, type WorkspaceTabDraftGuard } from './workspace/Work
 import { WorkspacePageHost } from './workspace/WorkspacePageHost'
 import { SettingsDraftPrompt } from './settings/SettingsWorkspaceAdapter'
 import { createSettingsDraftOwnerPort, type SettingsDraftOwner } from './settings/SettingsWorkspaceAdapter'
-import { AgentPage, AssistantPage } from './pages/lazyShellPages'
 import { ProductContributionHost } from './workspace/ProductContributionHost'
 import { ShellAgentDock } from './agentDock'
 import { createWorkspacePageContentProvider } from './workspace/workspacePageContentProvider'
@@ -78,11 +75,6 @@ export type ProductSummary = {
   workflowCount: number
 }
 
-export type AssistantOpenRequest = {
-  assistantId: string
-  topicId: string
-}
-
 export type InUseRetiredModel = { providerId: string; modelId: string; modelName: string }
 
 export type AppShellViewProps = {
@@ -99,10 +91,6 @@ export type AppShellViewProps = {
   inUseRetiredModels: React.ComponentProps<typeof InUseModelRetiredBanner>['items']
   setSettingsPanelKey: (panelKey: string) => void
   builtInPages: ReturnType<typeof createBuiltInPageAdapters>
-  providers: SafeModelProvider[]
-  providersState: ReturnType<typeof useModelServiceProviders>['state']
-  pinnedModelIds: string[]
-  assistantOpenRequest: AssistantOpenRequest | null
   focusEntityId: string | null
   productMenuEntries: readonly GeneratedProductMenuEntry[]
   tabClientRef: ReturnType<typeof useWorkspaceTabSession>['clientRef']
@@ -111,20 +99,20 @@ export type AppShellViewProps = {
   settingsDraftOwner: SettingsDraftOwner
   getAntdTheme: () => ThemeConfig
   renderSettings: () => ReactNode
-  onUpdateSettings: (patch: import('@platform/settings/schema/appSettings').AppSettingsPatch) => Promise<void>
 }
 
 export function AppShellView(props: AppShellViewProps): React.ReactElement {
   const {
     t, settings, appInfo, products, activeNavKey, sidebarNavLayout, onActivateNavKey,
     notificationCenterOpen, setNotificationCenterOpen, onOpenNotificationTarget: openNotificationTarget,
-    inUseRetiredModels, setSettingsPanelKey, builtInPages, providers, providersState, pinnedModelIds,
-    assistantOpenRequest, focusEntityId, productMenuEntries, tabClientRef, workspaceTabState,
-    shellWorkspacePages, settingsDraftOwner, getAntdTheme, renderSettings, onUpdateSettings: updateSettings
+    inUseRetiredModels, setSettingsPanelKey, builtInPages,
+    focusEntityId, productMenuEntries, tabClientRef, workspaceTabState,
+    shellWorkspacePages, settingsDraftOwner, getAntdTheme, renderSettings
   } = props
   const activateNavKey = onActivateNavKey
-  // 通知中心那颗「去设置」：只有产品声明了抽屉、且有唯一产品页可落时才存在；否则 null（不渲染）。
-  const notificationSettingsEntry = resolveNotificationCenterSettingsEntry(undefined, productMenuEntries)
+  // 通知中心那颗「去设置」：现在恒定指向平台通知设置页（`settings` / `notifications`），
+  // 不再依赖产品设置抽屉声明（设置抽屉已归 capabilities/settings-hub）。
+  const notificationSettingsEntry = resolveNotificationCenterSettingsEntry()
 
   function renderWorkspace(): React.ReactElement {
     return (
@@ -219,29 +207,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
       return (
         <>
           {builtInPages.render(activeNavKey, {
-            bypass: () => <BypassEmbedPage language={settings.language} />,
-            assistants: () => (
-              <AssistantPage
-                language={settings.language}
-                providers={providers}
-                chatSettings={settings.chat}
-                pinnedModelIds={pinnedModelIds}
-                defaultAssistantModelId={settings.modelDefaults.assistantModelId}
-                openRequest={assistantOpenRequest}
-              />
-            ),
-            agents: () => (
-              <AgentPage
-                language={settings.language}
-                agentSettings={settings.agent}
-                chatSettings={settings.chat}
-                providers={providers}
-                pinnedModelIds={pinnedModelIds}
-                defaultAgentModelId={settings.modelDefaults.agentModelId}
-                loadingModelService={providersState.status === 'loading'}
-                onUpdateSettings={updateSettings}
-              />
-            ),
+            home: () => <HomeLiveMount language={settings.language} timeZone={resolveShellTimeZone(settings.timeZone)} />,
             settings: () => renderSettings()
           })}
         </>
@@ -269,28 +235,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
    */
   const pageMountsRef = useRef<BuiltInPageMounts | null>(null)
   pageMountsRef.current = {
-    assistants: () => (
-      <AssistantPage
-        language={settings.language}
-        providers={providers}
-        chatSettings={settings.chat}
-        pinnedModelIds={pinnedModelIds}
-        defaultAssistantModelId={settings.modelDefaults.assistantModelId}
-        openRequest={assistantOpenRequest}
-      />
-    ),
-    agents: () => (
-      <AgentPage
-        language={settings.language}
-        agentSettings={settings.agent}
-        chatSettings={settings.chat}
-        providers={providers}
-        pinnedModelIds={pinnedModelIds}
-        defaultAgentModelId={settings.modelDefaults.agentModelId}
-        onUpdateSettings={updateSettings}
-      />
-    ),
-    bypass: () => <BypassEmbedPage language={settings.language} />,
+    home: () => <HomeLiveMount language={settings.language} timeZone={resolveShellTimeZone(settings.timeZone)} />,
     settings: () => renderSettings()
   }
 
@@ -301,9 +246,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
   const pageContentProvider = useMemo(
     () => createWorkspacePageContentProvider({
       mounts: {
-        assistants: () => pageMountsRef.current?.assistants() ?? null,
-        agents: () => pageMountsRef.current?.agents() ?? null,
-        bypass: () => pageMountsRef.current?.bypass() ?? null,
+        home: () => pageMountsRef.current?.home() ?? null,
         settings: () => pageMountsRef.current?.settings() ?? null
       }
     }),
@@ -397,16 +340,13 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
       {/* 右上角横幅：挂载点只占一行，文案与语言由组件自己取。 */}
       <NotificationBanner onOpen={() => setNotificationCenterOpen(true)} />
 
-      {/* 承载「AI（直连）」视图的抽屉：开关状态在组件里（听一条事件），不占壳层状态。 */}
-      <BypassDrawerHost language={settings.language} />
-
       <NotificationCenterDrawer
         open={notificationCenterOpen}
         onOpenDeeplink={openNotificationTarget}
         // 外链动作（舆情那条「看原文」）走浏览器：与落点分开，别让抽屉自己判这是网址还是页面。
         onOpenExternal={(url) => window.platform.app.openExternal(url)}
         settingsEntry={notificationSettingsEntry}
-        {...(notificationSettingsEntry === null ? {} : { onOpenSettings: openNotificationCenterSettings })}
+        onOpenSettings={openNotificationCenterSettings}
         onClose={() => {
           setNotificationCenterOpen(false)
           // 关闭后焦点回铃铛：键盘用户不该被扔回文档开头。
@@ -488,7 +428,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
             timeZone={resolveShellTimeZone(settings.timeZone)}>
             {renderWorkspacePages()}
           </MainWindowPanelArea>
-          <ShellAgentDock label={t.nav.bypass} labelKey="nav.bypass" />
+          <ShellAgentDock label={t.nav.chief} labelKey="nav.chief" statusLabels={t.agentDock.status} />
         </div>
       </main>
       </div>

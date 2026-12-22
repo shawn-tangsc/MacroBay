@@ -44,7 +44,7 @@ describe('warnings are notices, not bare paragraphs', () => {
 
   it('never lets a new bare alert in, and never lets an existing file grow', () => {
     const offenders: string[] = []
-    for (const root of ['apps', 'platform', 'products']) {
+    for (const root of ['apps', 'platform', 'products', 'capabilities']) {
       let list: string[] = []
       try { list = files(root) } catch { list = [] }
       for (const file of list) {

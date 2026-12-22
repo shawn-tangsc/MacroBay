@@ -402,7 +402,7 @@ function toRunInput(definition: JobDefinition) {
     definitionId: definition.id,
     handlerId: definition.handlerId,
     owner: definition.owner,
-    productId: definition.productId,
+    capabilityId: definition.capabilityId,
     // 运行记录是历史快照：存一次字符串，之后切语言不跟着变（界面上的名字走 resolveJobTitle）。
     title: jobTitleText(definition.title),
     trigger: definition.trigger,

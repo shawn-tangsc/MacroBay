@@ -1,0 +1,74 @@
+import type { WorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
+import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
+import type { JobRuntime } from '@platform/jobs'
+import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
+import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
+
+import type { PostNewsReadPort } from '../contracts/newsPort'
+import { registerPostRunSourceIpc } from '../ipc/postRunSourceIpc'
+import { wirePostGenerationStack } from './wirePostGenerationStack'
+import { wirePostAskBotWorkflow } from './wirePostAskBotWorkflow'
+
+type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly<Record<string, unknown>>) => void
+
+/** we-media 用到的 WorkLog 端口（形状取自平台 `WorkLogStoreCore`，不是产品类型）。 */
+type WeMediaWorkLogPort = Pick<WorkLogStoreCore, 'appendWorkLog' | 'detail' | 'list' | 'statusSummary'>
+
+type ConfiguredWeMediaRuntime = Readonly<{
+  productId: string
+  workLog: WeMediaWorkLogPort
+  dataDir: string
+  jobRuntime: JobRuntime
+  log?: LogFn
+  submitNotification?: (request: NotificationSubmitRequest) => Promise<unknown>
+  registerIpc?: ProductIpcRegistrar
+  /** 新闻读口：统一端口经 `ports.readPorts.get('intelligence')?.postNewsReadPort` 取。 */
+  newsReadPort?: PostNewsReadPort
+}>
+
+let configuredRuntime: ConfiguredWeMediaRuntime | undefined
+
+function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
+  configuredRuntime = ports
+  if (ports === undefined) return
+  const withLog = ports.log === undefined ? {} : { log: ports.log }
+  wirePostGenerationStack({ workLog: ports.workLog, jobRuntime: ports.jobRuntime, ...withLog })
+  wirePostAskBotWorkflow({
+    workLog: ports.workLog,
+    dataDir: ports.dataDir,
+    ...withLog,
+    ...(ports.submitNotification === undefined ? {} : { submitNotification: ports.submitNotification }),
+    ...(ports.newsReadPort === undefined ? {} : { newsReadPort: ports.newsReadPort })
+  })
+  if (ports.registerIpc !== undefined) registerPostRunSourceIpc(ports.productId, ports.registerIpc)
+}
+
+/**
+ * we-media 的运行时出口（§4.1.19 ① / §4.1.20.6）：平台自动装配按 manifest 的 `runtime.configure` 调一次。
+ *
+ * 只收统一的 `CapabilityRuntimePorts`：平台能力走 `ports.*`（productId／dataDir／jobRuntime／log／
+ * workLog／ipc.register／notifications.submit）；读其他能力按 `ports.readPorts.get(...)` 取（晚绑定：
+ * 新闻读口从 `intelligence` 的 readPorts 取 `postNewsReadPort`）。不再收产品自定义形状，也不静态
+ * import `@capabilities/intelligence` 的 `postNewsReadPort`。
+ */
+export function configureWeMediaRuntime(ports: CapabilityRuntimePorts | undefined): void {
+  if (ports === undefined) {
+    applyRuntime(undefined)
+    return
+  }
+  const intelligence = ports.readPorts.get<{ postNewsReadPort?: PostNewsReadPort }>('intelligence')
+  applyRuntime({
+    productId: ports.productId,
+    workLog: ports.workLog,
+    dataDir: ports.dataDir,
+    jobRuntime: ports.jobRuntime,
+    ...(ports.log === undefined ? {} : { log: ports.log }),
+    submitNotification: (request) => ports.notifications.submit(request),
+    registerIpc: ports.ipc.register,
+    ...(intelligence?.postNewsReadPort === undefined ? {} : { newsReadPort: intelligence.postNewsReadPort })
+  })
+}
+
+export function weMediaRuntimeConfigured(): boolean {
+  return configuredRuntime !== undefined
+}

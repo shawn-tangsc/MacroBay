@@ -4,7 +4,7 @@ import type { ModelProvider } from '../../../ai/providers/modelProviderTypes'
 import type { ProviderState } from '../../../ai/providers/modelProviderTypes'
 import { summarizeUpstreamFailureBody } from '../../../ai/providers/providerFailureBody'
 import { isProtocolUnsupportedFailure } from '../../../ai/providers/providerFailureMapping'
-import type { AgentRuntimeProbeSnapshot } from '../../../ai/agent-platform/runtime/compatibility/agentRuntimeCompatibilityTypes'
+import type { AgentRuntimeProbeSnapshot } from '../../../ai/model-compatibility/agentRuntimeCompatibilityTypes'
 import { buildAgentModelProbeSignature } from './agentModelProbeSignature'
 
 export type ClaudeCodeDirectProbeDependencies = {

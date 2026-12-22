@@ -19,10 +19,6 @@ import { act, createElement, useMemo } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { AgentEntity } from '@platform/ai/agent-platform/schemas/agentSchemas'
-import type { AgentSessionEntity } from '@platform/ai/agent-platform/schemas/sessionSchemas'
-import type { AgentWorkspaceEntity } from '@platform/ai/agent-platform/schemas/workspaceSchemas'
-import { createAgentStoreState } from '@platform/ai/agent-platform/store/agentStore'
 import { createDefaultAppSettings, type AppLanguage } from '@platform/settings/schema/appSettings'
 import { ConfirmProvider } from '@platform/ui/components/confirm'
 import type { GeneratedProductMenuEntry } from '@platform/product-registry/types'
@@ -35,8 +31,6 @@ import { createWorkspacePageContentProvider, readDetachedPagePlatform } from './
 
 const PAGE_WINDOW_ID = 'window-page-1'
 const TAB_KEY = 'workspace-page-1'
-const CREATED_AT = '2026-01-01T00:00:00.000Z'
-
 /**
  * PLAT-12：本 describe 的用例渲染**真实页面正文 / 真实页窗宿主**（动态 import + 真实 store），只有平台面是受控的。
  * 实测（单跑 3 次 / 干净并集）：单用例最重 0.15–0.34s；历史 flaky 记录（P2-11/P2-12）为 ② 在并集里
@@ -58,13 +52,6 @@ afterEach(() => {
   window.localStorage.clear()
 })
 
-function agent(id: string, name: string): AgentEntity {
-  return {
-    id, type: 'claude-code', name, model: `provider:${id}`, modelName: id,
-    createdAt: CREATED_AT, updatedAt: CREATED_AT, orderKey: id, configuration: {}
-  }
-}
-
 type Harness = ReturnType<typeof createDetachedPageHarness>
 
 function createDetachedPageHarness(options: {
@@ -80,7 +67,6 @@ function createDetachedPageHarness(options: {
     releasedWorkspaceListeners: 0,
     settings: createDefaultAppSettings()
   }
-  const agentStateListeners = new Set<(next: unknown) => void>()
   const workspaceEventListeners = new Set<(event: unknown) => void>()
 
   const settingsApi = {
@@ -113,16 +99,15 @@ function createDetachedPageHarness(options: {
       selectFiles: async () => []
     },
     agents: {
-      getState: async () => agentState('Research Agent', 'Research session'),
+      getState: async () => ({ agents: [], sessions: [], messagesBySessionId: {} }),
       replaceState: async () => undefined,
       getRuntimeSnapshot: async () => ({
         sessions: {}, toolApprovals: [], toolApprovalHistory: [], chunksBySessionId: {}, updatedAt: ''
       }),
       getChannelRuntimeSnapshot: async () => ({ channels: [] }),
       getModelGatewayStatus: async () => null,
-      onStateChanged: (listener: (next: unknown) => void) => {
+      onStateChanged: () => {
         state.agentStateSubscribers += 1
-        agentStateListeners.add(listener)
         return () => { state.agentStateSubscribers -= 1 }
       },
       onRuntimeStateChanged: () => {
@@ -176,35 +161,10 @@ function createDetachedPageHarness(options: {
   return {
     state,
     tab,
-    /** 受控增量：Main 推送新的 agent 状态（真实 `agents.onStateChanged` 通道）。 */
-    pushAgentState: (next: unknown) => { for (const listener of [...agentStateListeners]) listener(next) },
     /** 受控增量：workspace 定向事件（真实 `platform:workspace-event` 通道）。 */
     pushWorkspaceEvent: (event: unknown) => { for (const listener of [...workspaceEventListeners]) listener(event) },
     productEntries: options.productEntries
   }
-}
-
-const workspace: AgentWorkspaceEntity = {
-  id: 'workspace-1', name: 'Workspace', path: '/Users/demo/project', type: 'user',
-  orderKey: 'workspace-1', createdAt: CREATED_AT, updatedAt: CREATED_AT
-}
-
-function session(id: string, agentId: string, name: string): AgentSessionEntity {
-  return {
-    id, agentId, name, workspaceId: workspace.id, workspace, orderKey: id,
-    createdAt: CREATED_AT, updatedAt: CREATED_AT
-  }
-}
-
-/** 受控增量载荷：真实 `AgentStoreState`（含一个会话，因此正文 DOM 里会出现会话名）。 */
-function agentState(name: string, sessionName: string) {
-  return createAgentStoreState({
-    agents: [agent('agent-1', name)],
-    sessions: [session('session-1', 'agent-1', sessionName)],
-    workspaces: [workspace],
-    activeAgentId: 'agent-1',
-    activeSessionId: 'session-1'
-  })
 }
 
 async function renderPageWindow(harness: Harness): Promise<HTMLDivElement> {
@@ -226,77 +186,19 @@ async function settle(turns = 12): Promise<void> {
 }
 
 describe('P2-03 F1：独立页窗渲染真实页面正文', { timeout: SHELL_RENDER_TIMEOUT_MS }, () => {
-  it('① renders the real built-in agents page body (not a placeholder) and ④ keeps the page window subscribed once', async () => {
-    const harness = createDetachedPageHarness()
-    const view = await renderPageWindow(harness)
-
-    // 智能体页改成懒加载：等那一块落下来（加载期是 StateView.loading，不是占位壳）
-    await vi.waitFor(() => expect(view.querySelector('section.agent-page') ?? null).not.toBeNull(), { timeout: 5000 })
-    // 真实正文：`AgentPage` 自己的根节点（占位壳只会给 data-page-body-status / data-page-missing）
-    expect(view.querySelector('section.agent-page')).not.toBeNull()
-    expect(view.querySelector('[data-page-body="agents"]')).not.toBeNull()
-    expect(view.querySelector('[data-page-body-status]')).toBeNull()
-    expect(view.querySelector('[data-page-missing="true"]')).toBeNull()
-    expect(view.querySelector('[data-window-shell="error"]')).toBeNull()
-
-    // 受控挂载点与订阅：页窗恰好一条 workspace 订阅 + AgentPage 自己的受控订阅
-    expect(harness.state.tabSnapshotCalls).toBeGreaterThan(0)
-    expect(harness.state.workspaceEventSubscribers).toBe(1)
-    expect(harness.state.agentStateSubscribers).toBe(1)
-    expect(harness.state.runtimeStateSubscribers).toBe(1)
-  })
-
-  it('② one controlled increment after detach updates the page-window DOM without unmounting the body', async () => {
-    const harness = createDetachedPageHarness()
-    const view = await renderPageWindow(harness)
-    await vi.waitFor(() => expect(view.textContent ?? '').toContain('Research session'), { timeout: 5000 })
-    expect(view.textContent ?? '').not.toContain('Realtime detached session')
-
-    // 受控增量 ①：Main 推送新的 agent 状态（`agents.onStateChanged`）⇒ 页窗 DOM 就地更新
-    await act(async () => { harness.pushAgentState(agentState('Realtime Detached Agent', 'Realtime detached session')) })
-    await settle()
-
-    expect(view.textContent ?? '').toContain('Realtime detached session')
-    // 正文仍在（增量绝不重建/卸载页面），订阅数不变（无重复订阅、无泄漏）
-    expect(view.querySelector('section.agent-page')).not.toBeNull()
-    expect(harness.state.agentStateSubscribers).toBe(1)
-    expect(harness.state.workspaceEventSubscribers).toBe(1)
-
-    // 受控增量 ②：workspace 定向事件到达 ⇒ 页窗重取受控快照并就地更新（不卸载、订阅数不变）
-    harness.state.tabSnapshotCalls = 0
-    await act(async () => {
-      harness.pushWorkspaceEvent({ type: 'container-changed', layoutRevision: 9, scope: { workspaceInstanceKey: TAB_KEY } })
-    })
-    await settle()
-
-    expect(harness.state.tabSnapshotCalls).toBeGreaterThan(0)
-    expect(view.querySelector('section.agent-page')).not.toBeNull()
-    expect(view.textContent ?? '').toContain('Realtime detached session')
-    expect(harness.state.workspaceEventSubscribers).toBe(1)
-    expect(harness.state.agentStateSubscribers).toBe(1)
-
-    // 页窗卸载（回停靠/关闭）⇒ 受控订阅全部释放（旧 listeners 清零，绝不泄漏）
-    await act(async () => { root?.unmount() })
-    root = undefined
-    expect(harness.state.workspaceEventSubscribers).toBe(0)
-    expect(harness.state.agentStateSubscribers).toBe(0)
-    expect(harness.state.runtimeStateSubscribers).toBe(0)
-    expect(harness.state.channelRuntimeStateSubscribers).toBe(0)
-  })
-
   it('③ renders a product fixture page body through the real dynamic-import loader', async () => {
     const fixtureEntries: GeneratedProductMenuEntry[] = [{
-      id: 'dashboard', productId: 'market-intelligence', productName: { 'zh-CN': '情报模块', 'en-US': 'Market Intelligence' },
+      id: 'dashboard', productId: 'crypto', productName: { 'zh-CN': '情报模块', 'en-US': 'Market Intelligence' },
       title: { 'zh-CN': '行情面板', 'en-US': 'Market dashboard' }, icon: 'chart-candlestick', order: 1,
-      routePath: '/market-intelligence/dashboard',
+      routePath: '/crypto/dashboard',
       load: async () => ({
-        default: () => createElement('div', { 'data-fixture-page': 'market-intelligence.dashboard' }, 'Market dashboard fixture body')
+        default: () => createElement('div', { 'data-fixture-page': 'crypto.dashboard' }, 'Market dashboard fixture body')
       })
     }]
     const harness = createDetachedPageHarness({ productEntries: fixtureEntries })
     // 用注入的产品菜单条目装配页窗 provider（生产缺省取生成注册表）
     const provider = createWorkspacePageContentProvider({ menuEntries: fixtureEntries })
-    const body = provider.render({ pageId: 'market-intelligence.dashboard', menuKey: '/market-intelligence/dashboard', language: 'en-US', active: true })
+    const body = provider.render({ pageId: 'crypto.dashboard', menuKey: '/crypto/dashboard', language: 'en-US', active: true })
     expect(body).not.toBeNull()
 
     container = document.createElement('div')
@@ -306,8 +208,8 @@ describe('P2-03 F1：独立页窗渲染真实页面正文', { timeout: SHELL_REN
     await act(async () => { current.render(createElement('div', null, body)) })
     await settle(20)
 
-    expect(container.querySelector('[data-page-body="market-intelligence.dashboard"]')).not.toBeNull()
-    expect(container.querySelector('[data-fixture-page="market-intelligence.dashboard"]')).not.toBeNull()
+    expect(container.querySelector('[data-page-body="crypto.dashboard"]')).not.toBeNull()
+    expect(container.querySelector('[data-fixture-page="crypto.dashboard"]')).not.toBeNull()
     expect(container.textContent ?? '').toContain('Market dashboard fixture body')
     expect(harness.productEntries).toBe(fixtureEntries)
   })
@@ -433,12 +335,12 @@ describe('P2-12：页窗正文语言只在调用时从 render 入参派生', () 
 
     await act(async () => { root?.render(createElement(LanguageProbe, { language: 'en-US' })) })
     await settle()
-    expect(container.textContent).toContain(platformText['en-US'].settings.assistantLibrary)
-    expect(container.textContent).not.toContain(platformText['zh-CN'].settings.assistantLibrary)
+    expect(container.textContent).toContain(platformText['en-US'].settings.channels)
+    expect(container.textContent).not.toContain(platformText['zh-CN'].settings.channels)
 
     await act(async () => { root?.render(createElement(LanguageProbe, { language: 'zh-CN' })) })
-    expect(container.textContent).toContain(platformText['zh-CN'].settings.assistantLibrary)
-    expect(container.textContent).not.toContain(platformText['en-US'].settings.assistantLibrary)
+    expect(container.textContent).toContain(platformText['zh-CN'].settings.channels)
+    expect(container.textContent).not.toContain(platformText['en-US'].settings.channels)
   })
 })
 

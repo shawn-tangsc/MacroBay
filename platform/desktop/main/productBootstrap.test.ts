@@ -37,7 +37,7 @@ describe('product bootstrap failure logging', () => {
 
     const result = await runProductBootstrap(
       {
-        registerProductServices: async () => {
+        registerCapabilities: async () => {
           throw new Error('product route "mind.intel.dashboard" is not declared')
         },
         sealIpcSurface
@@ -46,7 +46,7 @@ describe('product bootstrap failure logging', () => {
     )
 
     expect(result.ok).toBe(false)
-    expectFailureLogged(log, 'register-product-services', 'product route "mind.intel.dashboard" is not declared')
+    expectFailureLogged(log, 'register-capabilities', 'product route "mind.intel.dashboard" is not declared')
     expect(markUnavailable).toHaveBeenCalledTimes(1)
     // 注册失败就不该继续封口：封一个空面会让后续步骤以为启动成功。
     expect(sealIpcSurface).not.toHaveBeenCalled()
@@ -57,7 +57,7 @@ describe('product bootstrap failure logging', () => {
 
     const result = await runProductBootstrap(
       {
-        registerProductServices: async () => undefined,
+        registerCapabilities: async () => undefined,
         sealIpcSurface: () => {
           throw new Error('duplicate ipc method')
         }
@@ -75,7 +75,7 @@ describe('product bootstrap failure logging', () => {
 
     const result = await runProductBootstrap(
       {
-        registerProductServices: async () => undefined,
+        registerCapabilities: async () => undefined,
         sealIpcSurface: () => ({ methodCount: 3 }),
         reportAcceptance: () => {
           throw new Error('acceptance sink closed')
@@ -94,7 +94,7 @@ describe('product bootstrap failure logging', () => {
 
     const result = await runProductBootstrap(
       {
-        registerProductServices: async () => {
+        registerCapabilities: async () => {
           throw 'module not found'
         },
         sealIpcSurface: () => undefined
@@ -103,7 +103,7 @@ describe('product bootstrap failure logging', () => {
     )
 
     expect(result.ok).toBe(false)
-    expectFailureLogged(log, 'register-product-services', 'module not found')
+    expectFailureLogged(log, 'register-capabilities', 'module not found')
   })
 
   it('names the product that failed when the registration carries the id', async () => {
@@ -111,9 +111,9 @@ describe('product bootstrap failure logging', () => {
 
     const result = await runProductBootstrap(
       {
-        registerProductServices: async () => {
+        registerCapabilities: async () => {
           // 生成文件里每个产品各包一层，抛出的错误自带 id。
-          await runProductRegistration('market-intelligence', () => {
+          await runProductRegistration('crypto', () => {
             throw new Error('route "mind.intel.dashboard" is not declared')
           })
         },
@@ -125,9 +125,9 @@ describe('product bootstrap failure logging', () => {
     expect(result.ok).toBe(false)
     expectFailureLogged(
       log,
-      'register-product-services',
-      'product "market-intelligence" failed to register: route "mind.intel.dashboard" is not declared',
-      'market-intelligence'
+      'register-capabilities',
+      'product "crypto" failed to register: route "mind.intel.dashboard" is not declared',
+      'crypto'
     )
   })
 
@@ -136,7 +136,7 @@ describe('product bootstrap failure logging', () => {
 
     const result = await runProductBootstrap(
       {
-        registerProductServices: async () => {
+        registerCapabilities: async () => {
           throw new Error('route "mind.intel.dashboard" is not declared')
         },
         sealIpcSurface: () => undefined
@@ -162,7 +162,7 @@ describe('product bootstrap failure logging', () => {
 
     const result = await runProductBootstrap(
       {
-        registerProductServices: async () => undefined,
+        registerCapabilities: async () => undefined,
         sealIpcSurface: () => ({ methodCount: 7 }),
         reportAcceptance
       },

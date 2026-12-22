@@ -1,7 +1,7 @@
 import { webcrypto } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ChannelSecureHandoff } from '@platform/ai/agent-platform/channels/ChannelSecureHandoff'
+import { ChannelSecureHandoff } from '@platform/channels/ChannelSecureHandoff'
 import { encryptChannelHandoff } from './secureCredentialHandoff'
 
 describe('renderer Channel credential handoff', () => {

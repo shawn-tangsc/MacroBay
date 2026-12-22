@@ -3,8 +3,8 @@
  *
  * 设计目标：
  * - Platform 只提供「按 productId + method 分发」的传输能力，不编码任何产品域语义。
- * - 各产品在自己的 `service/bootstrap.ts` 中注册 handler，经生成的
- *   `products/generated/productServices.ts` 汇总后，由 main 进程在启动时注入。
+ * - 各能力运行时在平台装配的 `configureRuntime` / `start()` 中经 IPC 注册口登记 handler，
+ *   由 main 进程在启动装配时注入。
  *
  * 调用链：
  *   Renderer → preload `window.platform.products.invoke(id, method, payload)`

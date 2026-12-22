@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { ASK_BOT_TARGET_LIMIT, createAskBot } from './bypassEmbed/bypassEmbedAskBot'
-import type { AskBotInvocationResult } from './bypassEmbed/bypassEmbedAskBot'
+import { ASK_BOT_TARGET_LIMIT, createAskBot } from '@platform/ai/agent/capabilities/askBot'
+import type { AskBotInvocationResult } from '@platform/ai/agent/capabilities/askBot'
 import {
   PRODUCT_ASK_SYNC_WINDOW_MS, platformAskBotOf, resetPlatformAskBotForTest, setPlatformAskBotForTest
-} from './composition/askBotPlatformTool'
+} from './mcp/tools/askBotPlatformTool'
 import { composeProductAgentPlatformDeps } from './productAgentPlatformWiring'
 
 /**

@@ -181,7 +181,7 @@ describe('the B4 incident', () => {
    * 而不是给一句「expected [...] to include ...」让人当成 flaky 重跑。
    */
   it('finds the host that renders the component it broke', () => {
-    const host = 'products/market-intelligence/desktop/settings/intelligence-sources/SourceConfigSurface.tsx'
+    const host = 'capabilities/data-sources/ui/SourceConfigSurface.tsx'
     const repository = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
     const staged = incidentStagedFiles(repository)
 

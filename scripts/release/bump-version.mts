@@ -12,7 +12,7 @@ type Target = Readonly<{ path: string; pattern: RegExp; replace: (match: string,
 
 const targets: readonly Target[] = [
   { path: 'package.json', pattern: /("version":\s*")(\d+\.\d+\.\d+)(")/u, replace: (_m, next) => `"version": "${next}"` },
-  { path: 'products/market-intelligence/product.manifest.ts', pattern: /(version:\s*')(\d+\.\d+\.\d+)(')/u, replace: (_m, next) => `version: '${next}'` },
+  { path: 'products/crypto/product.manifest.ts', pattern: /(version:\s*')(\d+\.\d+\.\d+)(')/u, replace: (_m, next) => `version: '${next}'` },
   { path: 'README.md', pattern: /(alpha\*\* \(`)(\d+\.\d+\.\d+)(`\))/u, replace: (_m, next) => `alpha** (\`${next}\`)` },
   { path: 'README.zh-CN.md', pattern: /(\*\*alpha\*\*（`)(\d+\.\d+\.\d+)(`）)/u, replace: (_m, next) => `**alpha**（\`${next}\`）` },
   { path: 'docs/reference/status-and-limitations.md', pattern: /(MacroBay is at `)(\d+\.\d+\.\d+)(`)/u, replace: (_m, next) => `MacroBay is at \`${next}\`` },

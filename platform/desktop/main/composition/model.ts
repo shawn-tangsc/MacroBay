@@ -1,7 +1,7 @@
 import type { IpcMain } from 'electron'
 
 import { registerModelIpc, type ModelIpcPorts } from '../ipc/modelIpc'
-import { getBypassEmbedComposition } from './bypassEmbed'
+import { getDshComposition } from './dshComposition'
 
 /**
  * 模型服务 IPC 的装配。
@@ -19,8 +19,6 @@ import { getBypassEmbedComposition } from './bypassEmbed'
  * | `syncInUseModelPatrolScheduleFromState` | 组合根 | 菜单开关变化后 | 定时任务注册由它收敛，IPC 不直接排程 |
  * | `inUseModelPatrol` | 组合根 | 开关读写时 | 运行态对象，`enabled` 由设置投影，不在这里判断 |
  * | `providerRuntimeCheckService` | 组合根 | 每次检查时 | 检查结果要能取消，服务持有取消句柄 |
- * | `assistantImageMessages` | 组合根 | 生成图落库时 | 与助手会话共用一份消息存储，不另开实例 |
- * | `generatedImageStorage` | 组合根 | 读图 / 落图时 | 目录在启动时可配，实例只建一次 |
  *
  * 两条**不许在这里判断**的事（判断留在原处，搬家不改语义）：
  * - 「默认模型是哪一个」由设置读，不在这里拍；
@@ -48,9 +46,8 @@ export function composeModelIpc(ipcMain: Pick<IpcMain, 'handle'>, ports: ModelIp
     syncInUseModelPatrolScheduleFromState: ports.syncInUseModelPatrolScheduleFromState,
     inUseModelPatrol: ports.inUseModelPatrol,
     providerRuntimeCheckService: ports.providerRuntimeCheckService,
-    assistantImageMessages: ports.assistantImageMessages,
-    generatedImageStorage: ports.generatedImageStorage,
+    setAgentModelGatewayEnabled: ports.setAgentModelGatewayEnabled,
     // 嵌入宿主的 DEEPSEEK_API_KEY 是 spawn 时注入的 env；Key/启用状态变了要重启它才会重读。
-    onModelCredentialChanged: () => { getBypassEmbedComposition().syncModelCredential() }
+    onModelCredentialChanged: () => { getDshComposition().syncModelCredential() }
   })
 }

@@ -1,0 +1,595 @@
+/* 产品布局令牌：右栏宽度与窄屏切换由工作区设计维护。 */
+.mi-analysis-dashboard-layout {
+  /*
+   * Agent 栏按工作区宽度分一份，并夹在两端之间：上限 440px（原来的固定值，宽屏观感不变），
+   * 下限 340px（会话与日历卡在更窄的列里就开始互相挤）。
+   *
+   * 固定 440px 时，它从 1100px 一直到 1732px 的窗口里都拿走同样的宽度，看板那侧就只能靠堆叠
+   * 来将就 —— 16 寸全屏的看板恰好差 4px 撑不到两列（读者 2026-10-27 的截图）。`cqw` 取自
+   * `.mi-analysis-dashboard-layout` 自己的 inline-size，所以窗口越窄，这条栏让得越多。
+   */
+  --mi-agent-pane-width: clamp(340px, 26cqw, 440px);
+  --mi-agent-pane-min-height: 480px;
+  --mi-agent-gap: 12px;
+  --mi-agent-divider: 6px;
+  /* 方向标记语义色：由 analysisConclusionDirectionPolicy 消费，与看板涨跌语言一致。 */
+  --mi-conclusion-positive: #55d69b;
+  --mi-conclusion-negative: #f16d73;
+  --mi-conclusion-caution: #f4ba4b;
+  height: 100%; min-height: 0; min-width: 0;
+  container: mi-analysis-dashboard / inline-size;
+  display: flex; flex-direction: column;
+}
+.mi-analysis-dashboard-layout__panes { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--mi-agent-pane-width); min-height: 0; flex: 1; overflow: hidden; }
+/* 这一层**不滚**：纵向滚动只归看板自己的滚动区（`.mi-crypto-dashboard__scroll`）。两层都写 `auto`
+   时，内容一溢出就是两条竖滚动条（用户 2026-11-25 的截图：1080 宽窄档右边两条）。 */
+.mi-analysis-dashboard-layout__dashboard { min-width: 0; min-height: 0; overflow: hidden; }
+/* 宽档右栏的殿（2026-12-11）：直接挂在栏头之下，**不透明底**（下面就是看板列，透过去会串），
+   并整块吃满剩余高度、自己滚——高度一路让下去，不再经过看板那两个 portal 挂点。 */
+.mi-analysis-agent-workspace__hall { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow: hidden; position: relative; background: var(--surface); }
+/* 殿根自己也要底色：hall 若被压矮，透出来的就是下面那列（真机 03:0x 截图「字叠在一起」）。 */
+.mi-analysis-agent-workspace__hall > .mi-analysis-drawer__timeline { background: var(--surface); overflow-y: auto; min-height: 0; }
+
+/* 最新 AI 结论卡片：主显示区顶部通栏，结论正文完整显示，不做预览截断。 */
+.mi-analysis-conclusion-card { display: grid; gap: 10px; margin: var(--mi-agent-gap); padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border)); border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.mi-analysis-conclusion-card > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.mi-analysis-conclusion-card > header > div { display: flex; align-items: center; gap: 8px; }
+.mi-analysis-conclusion-card > header svg { color: var(--accent); }
+.mi-analysis-conclusion-card h2 { margin: 0; color: var(--text-strong); font-size: 12px; letter-spacing: .04em; }
+.mi-analysis-conclusion-card time { color: var(--muted); font-size: 11px; }
+.mi-analysis-conclusion-card__conclusion { margin: 0; color: var(--text-strong); font-size: 13px; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
+.mi-analysis-conclusion-card__hint, .mi-analysis-conclusion-card__state { margin: 0; color: var(--muted); font-size: 10px; }
+/* 「最近一次解析失败」：压在结论上面的一条可见交代。
+   下面那条已发布结论仍然显示，但它**不是最新一次**——不写这一条，读者会把 20:10 的成功当成现在。 */
+.mi-analysis-conclusion-card__attempt-failure {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  margin-bottom: 10px; padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--caution) 45%, var(--border));
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--caution) 10%, var(--surface));
+  font-size: var(--font-meta); line-height: var(--line-meta);
+}
+.mi-analysis-conclusion-card__attempt-failure-label { color: var(--text-strong); }
+.mi-analysis-conclusion-card__attempt-failure-reason { color: var(--muted); }
+
+/* 方向标记：受控词表 + 语义色；无标记的结论保持中性，不做猜测着色。 */
+/* 正文语言与界面不同时的一句事实：muted、行内；「重新生成」是同一行里的文字动作。 */
+.mi-analysis-timeline__conclusion[data-direction="bullish"], .mi-analysis-conclusion-card__body[data-direction="bullish"] { border-left-color: var(--mi-conclusion-positive); }
+.mi-analysis-timeline__conclusion[data-direction="bearish"], .mi-analysis-conclusion-card__body[data-direction="bearish"] { border-left-color: var(--mi-conclusion-negative); }
+.mi-analysis-timeline__conclusion[data-direction="range"], .mi-analysis-timeline__conclusion[data-direction="mixed"], .mi-analysis-conclusion-card__body[data-direction="range"], .mi-analysis-conclusion-card__body[data-direction="mixed"] { border-left-color: var(--mi-conclusion-caution); }
+/* 方向标记已随旧结论组件退役，h3 只在带标记的结论区着色；无标记时保持中性。 */
+/* The direction colour marks the badge and the left stripe only. Painting the whole
+   body in it made a bearish conclusion a wall of red text. */
+.mi-analysis-timeline__conclusion h3 { color: var(--text-strong); }
+
+/*
+ * 侧抽屉的壳样式已搬进 `platform/ui/components/side-drawer/sideDrawer.css`（类名 `side-drawer*`）：
+ * 宽度、两档几何、遮罩、页头/正文/页脚与动效都在那边。这里只留本产品**内容槽位**的规则
+ * （时间轴、段头、正文里的状态行）与一屏内自绘层的层序（agent drawer）。
+ * 同一容器开两层时的槽位通过平台件暴露的 `--side-drawer-slot` 给，见下方 `[data-detail-layer]`。
+ */
+/* The column is a flex stack: the policy card sits above the split, which owns the rest. */
+.mi-analysis-agent-workspace { display: flex; flex-direction: column;
+ min-height: 0; min-width: 0; overflow: hidden; border-left: 1px solid var(--border); background: var(--surface); color: var(--text); }
+.mi-analysis-chat { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+/* The calendar card takes the conversation's grid row, so it inherits the same sizing. */
+.mi-analysis-agent-workspace__card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.mi-analysis-chat header { display: flex; align-items: center; gap: var(--mi-agent-gap); padding: var(--mi-agent-gap); border-bottom: 1px solid var(--border); }
+.mi-analysis-chat header h2 { font-size: 13px; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi-analysis-chat header small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 10px; }
+.mi-analysis-chat__session-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; flex-shrink: 0; }
+.mi-analysis-chat__session-actions .ant-btn { color: var(--muted); }
+/* The title bar also owns conversation navigation: new chat, history, and per-row delete. */
+.mi-agent-sessions { display: flex; flex-direction: column; width: 280px; max-height: 320px; overflow: auto; }
+.mi-agent-sessions__heading { padding: 4px 6px 8px; color: var(--muted); font-size: 11px; }
+.mi-agent-sessions__row { display: flex; align-items: center; gap: 4px; border-radius: 6px; }
+.mi-agent-sessions__row:hover { background: var(--surface-soft); }
+.mi-agent-sessions__select { display: grid; grid-template-columns: minmax(0, 1fr) auto 14px; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 6px; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+.mi-agent-sessions__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.mi-agent-sessions__time { color: var(--muted); font-size: 10px; }
+.mi-agent-sessions__row.is-current .mi-agent-sessions__name { font-weight: 600; }
+.mi-analysis-chat__binding { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px var(--mi-agent-gap); border-bottom: 1px solid var(--border); color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
+/* Shown only while the conversation is being created or its selection is unresolved. */
+.mi-analysis-chat__pending { margin: 0; padding: 12px var(--mi-agent-gap); color: var(--muted); font-size: 12px; }
+/* The shared conversation fills the panel; its composer stays on the panel's bottom edge. */
+.mi-analysis-chat > .agent-chat-surface { flex: 1 1 auto; min-height: 0; }
+/* An empty conversation keeps the product's own prompt instead of the agent page's hero. */
+.mi-analysis-agent-workspace__divider { background: var(--border); cursor: row-resize; touch-action: none; }
+.mi-analysis-agent-workspace__divider:hover, .mi-analysis-agent-workspace__divider:focus-visible { background: var(--accent); outline: none; }
+.mi-analysis-agent-workspace .mi-analysis-timeline { padding: var(--mi-agent-gap); min-height: 0; overflow: auto; }
+.mi-analysis-agent-workspace .mi-analysis-timeline__header { padding-bottom: 8px; gap: 4px; }
+.mi-analysis-agent-workspace .mi-analysis-timeline__header p { display: none; }
+.mi-analysis-agent-workspace .mi-analysis-timeline__header h1 { font-size: 13px; }
+.mi-analysis-agent-workspace .mi-analysis-timeline__workspace { display: block; min-height: 0; }
+.mi-analysis-agent-workspace .mi-analysis-timeline__list { border-right: 0; padding: 8px 0; }
+.mi-analysis-agent-workspace .mi-analysis-timeline__list > h2 { display: none; }
+.mi-analysis-agent-workspace .mi-analysis-timeline__detail { padding: 8px 0; }
+.mi-analysis-agent-workspace .mi-analysis-timeline__detail-content dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/*
+ * 单栏阈值跟着看板数据带的需求走，而不是一个独立常数。
+ *
+ * 阈值两侧必须是同一种数据带形态，否则一跨过去版面会同时跳两次（Agent 栏出现 + 数据带塌成单列）。
+ * 看板并排要 900px 内容宽，加上两侧页边距各 32px、Agent 栏下限 340px，窗口内容宽到 1304px 才同时成立；
+ * 所以这里在 1303px 以下切成单栏：此时看板拿到整行（1303 − 64 = 1239，仍是并排），再往上两栏都在
+ * 各自可用的宽度里。原来的 1100px 是按旧的 1176px 闸门定的，两栏并存量下看板只有 760px，只能堆叠。
+ *
+ * **窄档没有「切换」这回事**（用户 2026-11-24 拍板）：看板永远是底盘、整幅宽度；agent 不从旁边换进来，
+ * 而是从底部上滑（会话入口在布局根上常驻，见 `MarketAnalysisDashboardLayout` 的挂点）。
+ * 这一栏在窄档整体隐藏——**只是隐藏，不卸载**：会话状态与会话本身都还在，抽屉关掉就是回到这个状态。
+ */
+@container mi-analysis-dashboard (max-width: 1303px) {
+  .mi-analysis-dashboard-layout__panes { grid-template-columns: minmax(0, 1fr); }
+  .mi-analysis-agent-workspace { display: none; }
+  /* 窄屏时抽屉一次性铺满主区，避免在窄列里再挤出一层可读性问题。 */
+  /* 用户 2026-12-11：抽屉不要整幅；与 TS 那侧同一条公式（半屏、上限 860）。 */
+  .mi-agent-drawer { width: min(max(55%, 520px), 900px); box-shadow: none; }
+  .mi-analysis-conclusion-card { margin: 8px; padding: 12px; }
+}
+
+/*
+ * 窄档的两个面（用户 2026-11-24 拍板 v3，原型 `2026-11-24-pad-edge-handle-v3.html`）：
+ * 左抽屉＝最新 AI 结论 + 重点舆情；底部聊天框＝对话 + 输入 + 一条「选中事件」。两者互斥。
+ *
+ * 三个面各有归属、不许互相搬：看板是数据卡，抽屉是「读」，聊天框是「问」。
+ *
+ * **翻边只改一处**：靠哪一边由 `MARKET_ANALYSIS_DRAWER.edge` 决定，下面左右两套规则都以
+ * `data-edge` 为键；340 的宽度与 900 的并排阈值同理，不在样式里散落。
+ *
+ * 层次沿用 tokens.css 那张表：antd 抽屉 1000 → 圆钮 1100。这一屏自绘的层全压在 1000 之下，
+ * 顺序**只在这里定**（用户 2026-11-27：分析详情必须压在「AI 分析与舆情」那层之上，且规则只有
+ * 一条——**后开在上**）：一个基座，每层占两格（遮罩、面板各一格），谁后开谁去上面那个槽。
+ * 槽位由 `data-layer`（抽屉）/ `data-detail-layer`（详情，挂在布局根上）给，规则里不再出现
+ * 第二个数字；新加一层挑一个槽，不必猜自己该写几。
+ */
+.mi-analysis-dashboard-layout { --mi-analysis-drawer-width: 520px; --mi-layer-base: 994; }
+/* 这一屏所有自绘层的定位参照：整条落在页内容区的左缘（不是视口左缘，那是外壳侧栏）。
+   **两档都要**：分析详情挂在布局根上（和 `__panes` 做兄弟，不能进 inert 那一层），它按这里定位；
+   宽档只多这一个定位上下文，其它绝对定位的层仍只在窄档渲染，逐像素不变。 */
+.mi-analysis-dashboard-layout { position: relative; }
+/* 并排档：抽屉**覆盖**在右缘那半屏上，看板不重排、保持原宽度（用户 2026-11-24 真机纠正：
+   要的是覆盖式抽屉，不是让位分栏）。两档都盖遮罩（用户 2026-11-27）——并排档露出来的左半
+   就是遮罩，点它关闭。拖动中、松手后都不重排——吸附只改抽屉自己的位移。 */
+/* 槽位：默认下面那个槽；后开的那个拿 `above`。只看一个属性，不再各写一个数。 */
+.mi-agent-drawer, .mi-agent-drawer__scrim, .mi-agent-drawer__grip { --mi-layer-slot: 0; }
+.mi-agent-drawer[data-layer='above'], .mi-agent-drawer__scrim[data-layer='above'], .mi-agent-drawer__grip[data-layer='above'] { --mi-layer-slot: 1; }
+.mi-analysis-dashboard-layout[data-detail-layer='above'] .side-drawer,
+.mi-analysis-dashboard-layout[data-detail-layer='above'] .side-drawer__scrim { --side-drawer-slot: 1; }
+.mi-agent-drawer { position: absolute; top: 0; bottom: 0; display: flex; flex-direction: column; z-index: calc(var(--mi-layer-base, 994) + var(--mi-layer-slot) * 2 + 1); background: var(--surface); }
+.mi-agent-drawer[data-edge='left'] { left: 0; right: auto; border-right: 1px solid var(--border); box-shadow: 12px 0 32px rgb(0 0 0 / 28%); }
+.mi-agent-drawer[data-edge='right'] { right: 0; left: auto; border-left: 1px solid var(--border); box-shadow: -12px 0 32px rgb(0 0 0 / 28%); }
+/* 并排档至少半屏（用户 2026-11-24 真机：固定 340 太窄）。窄于 420 就全宽——仍是覆盖，不是挤压。 */
+.mi-agent-drawer[data-tier='side'] { width: max(50%, var(--mi-analysis-drawer-width)); }
+/* 整幅档：盖住整幅，等于切视图（这一档看板不能读）。 */
+.mi-agent-drawer[data-tier='full'] { width: min(max(55%, 520px), 900px); box-shadow: none; }
+.mi-agent-drawer[data-open='false'] { display: none; }
+/* 拖动中：抽屉要看得见、且**不加过渡**（跟手就是 1:1，加过渡就成延迟）。 */
+.mi-agent-drawer[data-drag='true'] { display: flex; }
+/* 松手才 160ms ease-out：吸附展开与回弹收起同一条，两档一致。 */
+.mi-agent-drawer[data-settling='true'] { transition: transform 160ms ease-out; }
+.mi-agent-drawer__head { display: flex; align-items: center; gap: 8px; flex: none; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.mi-agent-drawer__head h2 { margin: 0; color: var(--text); font-size: var(--font-body); font-weight: 600; }
+.mi-agent-drawer__head > :last-child { margin-left: auto; }
+/* 标题行右端的动作（「完整列表」）与关闭键同排：动作先把左边距吃掉，关闭键跟在它后面。 */
+.mi-agent-drawer__head-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+.mi-agent-drawer__head-actions + .icon-button { margin-left: 0; }
+/* 标题让出空间后自己截断：动作与关闭键都不缩。 */
+.mi-agent-drawer__head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi-agent-drawer__body { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; overflow: hidden; padding: 10px 0 0; }
+/* 结论卡按内容高，不参与分配 */
+.mi-agent-drawer__body > .mi-analysis-conclusion-card { flex: none; margin: 0 12px; }
+
+/*
+ * 主抽屉两块各自向下滚（用户 2026-11-30）：上＝AI 时间轴、下＝重点舆情。
+ *
+ * 用 flex 的 `flex: 1/1` 分配高度：两块**各占一半**（用户 2026-11-30「一半」）。两块都 `min-height: 0`
+ * 并各自 `overflow-y: auto`——**不共享滚动条**，窗口变矮时两边都还能滚，谁也不把谁挤没。
+ * 不加拖动分隔条（用户没要；加了就是一个可拖但没有别的用的控件）。
+ */
+.mi-analysis-drawer__timeline {
+  display: flex; flex-direction: column; min-height: 0; flex: 1 1 0;
+  overflow-y: auto; padding: 0 12px 4px;
+}
+/* 殿挂进抽屉/右栏的那一块：自己要有不透明底，否则下层内容透上来就是「字压字」。 */
+.mi-analysis-drawer__timeline[data-agent-hall] { background: var(--surface); }
+
+/* 内嵌变体：外层 pane 才是滚动容器，时间轴自己不再滚（否则一次滚轮跳两格）。 */
+.mi-analysis-drawer__timeline .mi-analysis-timeline { overflow: visible; padding: 0; }
+.mi-analysis-drawer__timeline .mi-analysis-timeline__workspace { display: block; min-height: 0; }
+.mi-analysis-drawer__timeline .mi-analysis-timeline__list { border-right: 0; padding: 6px 0 0; }
+/* 重点舆情：自己滚，标题与结论卡不动。 */
+/* 舆情吃满剩下的高度并自己滚：卡若没有确定高度，它内部的 `__drivers`（flex-basis 0）会被压成 0，
+   看起来就是「只有筛选按钮、下面一片空白」。 */
+.mi-agent-drawer__news { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 0 12px 12px; }
+.mi-agent-drawer__news > .mi-news-sentiment { flex: 1 1 0; min-height: 0; }
+/* 抽屉的遮罩：两档都有（用户 2026-11-27：所有侧边抽屉外面都要有遮罩）。并排档露出来的左半
+   可点＝关闭；整幅档抽屉 `width:100%` 且 z 更高，压在自己这块遮罩上，点了也点不到——
+   那条关闭路不存在，不是没接。颜色只有一个来源 `--scrim`。 */
+.mi-agent-drawer__scrim { position: absolute; inset: 0; z-index: calc(var(--mi-layer-base, 994) + var(--mi-layer-slot) * 2); background: var(--scrim); }
+/*
+ * 边缘把手：视觉 4px、命中 22×128，竖直居中，落在页的 12px 边距里。
+ * z 在遮罩之上、低于抽屉：抽屉一开它就被盖住，不再当第二颗入口；抽屉开着的遮罩下也点不到它。
+ * 抽屉关着时**位置与形状不变**（Tab 得到、Enter 打开）；开着时它是 `inert`，键盘也进不去。
+ */
+.mi-agent-drawer__grip { position: absolute; top: 50%; transform: translateY(-50%); width: 22px; height: 128px; display: grid; place-items: center; padding: 0; border: 0; background: transparent; cursor: pointer; z-index: calc(var(--mi-layer-base, 994) + var(--mi-layer-slot) * 2 + 1); }
+.mi-agent-drawer__grip[data-edge='left'] { left: 0; }
+.mi-agent-drawer__grip[data-edge='right'] { right: 0; }
+.mi-agent-drawer__grip i { width: 4px; height: 128px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 55%, transparent); }
+.mi-agent-drawer__grip:hover i,
+.mi-agent-drawer__grip:focus-visible i { background: var(--accent); }
+.mi-agent-drawer__grip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Change rows read as a list of named metrics with both values, so a conclusion
+   states what moved without showing the stored machine encoding. */
+.mi-analysis-change__list { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.mi-analysis-change__group { display: grid; gap: 2px; }
+.mi-analysis-change__domain { color: var(--muted-strong); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+.mi-analysis-change__group ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.mi-analysis-change__row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 12px; }
+.mi-analysis-change__label { color: var(--text-strong); overflow-wrap: anywhere; }
+.mi-analysis-change__value { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mi-analysis-change__value s { color: var(--muted); text-decoration: line-through; opacity: .7; }
+.mi-analysis-change__row[data-change-kind='added'] .mi-analysis-change__value strong { color: var(--mi-conclusion-positive); }
+.mi-analysis-change__row[data-change-kind='removed'] .mi-analysis-change__value strong { color: var(--mi-conclusion-negative); }
+
+/* Conclusion layout: a readable stack of labelled parts instead of one dense block. */
+.mi-analysis-conclusion__head { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+/* 整行不许换行：ⓘ 与方向徽标固定不缩，标题让出空间后自己省略（用户 2026-11-20）。 */
+.mi-analysis-conclusion__head > span { flex: none; }
+.mi-analysis-conclusion__head .mi-analysis-timeline__section-label { margin: 0; flex: 1 1 auto; min-width: 6ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 「因为什么触发」：标题行下面的元信息小字。它和页脚的「数据截止」同一档——
+   读者需要时一眼能看到，不需要时不会顶掉结论那句话。 */
+.mi-analysis-conclusion__trigger { margin: 0 0 8px; color: var(--muted); font-size: var(--font-meta); line-height: var(--line-meta); }
+.mi-analysis-conclusion__body { display: grid; gap: 10px; }
+.mi-analysis-conclusion__text { margin: 0; color: var(--text-strong); font-size: 13px; line-height: 1.75; }
+/* One row per horizon: the operation directions, above the prose they summarise. */
+.mi-analysis-directions { margin: 8px 0 4px; }
+.mi-analysis-directions__title { display: flex; align-items: center; gap: 4px; margin: 0 0 4px; color: var(--muted-strong); font-size: 11px; }
+.mi-analysis-directions ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+/* The rationale is the main content, so it always gets its own full-width line. Keeping it in a
+   1fr column beside the horizon/pill/confidence squeezed it into a one-word-per-line strip. */
+.mi-analysis-directions li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px;
+  padding: 6px 8px; border-left: 2px solid var(--border); border-radius: 4px; background: var(--surface-2, transparent); }
+.mi-analysis-directions__horizon { color: var(--muted-strong); font-size: 11px; white-space: nowrap; }
+/* Inherits the conclusion's direction pill; only the layout bits are local, so one vocabulary
+   keeps one visual language. */
+.mi-analysis-directions__direction { margin-right: 0; }
+.mi-analysis-directions__rationale { order: 1; flex: 1 0 100%; min-width: 0; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+.mi-analysis-directions__confidence { margin-left: auto; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.mi-analysis-directions li[data-direction='none'] { border-left-color: var(--border); }
+
+.mi-analysis-conclusion__block { display: grid; gap: 3px; padding: 8px 10px; border-radius: 6px; background: color-mix(in srgb, var(--surface-raised, var(--surface)) 70%, transparent); border-left: 2px solid var(--border); }
+.mi-analysis-conclusion__block-title { color: var(--muted-strong); font-size: 10px; font-weight: 700; letter-spacing: .08em; }
+.mi-analysis-conclusion__block p { margin: 0; color: var(--text); font-size: 12.5px; line-height: 1.7; }
+/* The chain is a sequence, so it gets the accent and the others stay neutral. */
+.mi-analysis-conclusion__block[data-block='causal-chain'] { border-left-color: var(--accent); }
+.mi-analysis-conclusion__block[data-block='causal-chain'] p { color: var(--text-strong); }
+.mi-analysis-conclusion__block[data-block='condition'] { border-left-color: var(--mi-conclusion-caution); }
+.mi-analysis-conclusion__block[data-block='data-gap'] { border-left-color: var(--muted-strong); }
+.mi-analysis-conclusion__block[data-block='data-gap'] p { color: var(--muted); }
+
+/* Change rows read as a three column table: field, previous value, current value. */
+.mi-analysis-change__row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; column-gap: 12px; font-size: 12px; padding: 3px 0; }
+.mi-analysis-change__row + .mi-analysis-change__row { border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent); }
+.mi-analysis-change__value { display: contents; }
+.mi-analysis-change__previous { color: var(--muted); text-decoration: line-through; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mi-analysis-change__current { color: var(--text-strong); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
+.mi-analysis-change__row[data-change-kind='added'] .mi-analysis-change__current { color: var(--mi-conclusion-positive); }
+.mi-analysis-change__row[data-change-kind='removed'] .mi-analysis-change__current { color: var(--mi-conclusion-negative); }
+
+/* The direction and the conclusion take the place the generated title used to hold, and they are
+   what the reader scans, so they are the largest text in a row. */
+/* Same pill as the latest-conclusion badge, so a direction reads the same everywhere. */
+.mi-analysis-timeline__direction { display: inline-flex; flex: none; align-items: center; align-self: auto; width: fit-content; margin: 0 6px 0 0; padding: 1px 8px; border: 1px solid color-mix(in srgb, currentcolor 45%, transparent); border-radius: 999px; background: color-mix(in srgb, currentcolor 14%, transparent); font-size: 10px; font-weight: 700; letter-spacing: .06em; white-space: nowrap; vertical-align: baseline; }
+/* The direction tokens are declared on the dashboard layout, and a timeline panel can render outside
+   that subtree, where `var()` then resolves to nothing and the tag loses its colour. The fallbacks
+   keep the tag readable in either scope without declaring the values a second time. */
+.mi-analysis-timeline__direction[data-direction="bullish"] { color: var(--mi-conclusion-positive, #55d69b); }
+.mi-analysis-timeline__direction[data-direction="bearish"] { color: var(--mi-conclusion-negative, #f16d73); }
+.mi-analysis-timeline__direction[data-direction="range"], .mi-analysis-timeline__direction[data-direction="mixed"] { color: var(--mi-conclusion-caution, #f4ba4b); }
+.mi-analysis-timeline__direction[data-direction="undecided"] { color: var(--muted-strong, var(--muted, #8a9992)); }
+/* Mirrors `.mi-analysis-conclusion-card__body`, the layout the reader pointed at: a grid with one
+   column, so the pill takes its own row and the conclusion the next, with the same 6px gap.
+   The base `.mi-analysis-timeline__entry > span { display:flex }` rule outranks the class alone
+   and used to put both on one line, squeezing the conclusion into the space beside the pill. */
+.mi-analysis-timeline__entry > .mi-analysis-timeline__headline {
+  display: grid;
+  align-items: start;
+  justify-content: start;
+  justify-items: start;
+  gap: 6px;
+}
+.mi-analysis-timeline__headline { display: grid; gap: 6px; justify-items: start; margin-top: 4px; }
+/* Which event a row belongs to. One muted line, cut rather than wrapped: a news headline can run
+   long, and a caption taller than the conclusion would become the thing the reader reads. */
+.mi-analysis-timeline__group { display: block; max-width: 100%; margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi-analysis-timeline__conclusion-line { width: 100%; min-width: 0; overflow-wrap: anywhere; color: var(--text, #edf3ef); font-size: 13px; line-height: 1.45; }
+/* 正文四段（用户 2026-12-07：像正常人说话）：每段独立成块、段间空一行，**不带标签**。
+   间距走 10px 主档；芯片单独一行、字号降到 meta 档，靠颜色区分而不是靠标签词。 */
+.mi-analysis-timeline__narrative { display: flex; flex-direction: column; gap: 10px; width: 100%; min-width: 0; }
+.mi-analysis-timeline__narrative-paragraph { margin: 0; overflow-wrap: anywhere; color: var(--text, #edf3ef); font-size: 13px; line-height: 1.45; }
+.mi-analysis-timeline__narrative-trigger { margin: 0; overflow-wrap: anywhere; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.mi-analysis-timeline__narrative-chip { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+/* The analysis action is disabled for the whole request/run, so its own glyph carries the
+   in-flight state: the reader sees work happening instead of a frozen icon. */
+
+/* The agent chat is dense: the platform table styling, tightened to the panel's type scale. */
+.mi-analysis-chat .chat-markdown-table table { font-size: 11.5px; }
+.mi-analysis-chat .chat-markdown-table th, .mi-analysis-chat .chat-markdown-table td { padding: 3px 6px; }
+
+/* The capability's mask: the module keeps its content (a reader still sees that history exists) and
+   loses only its interaction, so nothing under here can start a run while the switch is off.
+   The section is a column and the workspace row grows, so the mask is centred in the region the
+   panel was given: with the content's own height it floated at the top of an otherwise empty
+   column. The mask is a sibling of the whole workspace (header included), so switching the
+   capability off covers the title row and its actions too. */
+.mi-analysis-timeline { position: relative; display: flex; flex-direction: column; }
+.mi-analysis-timeline__workspace-wrap { position: relative; display: grid; flex: 1 1 auto; min-height: 0; }
+.mi-analysis-timeline[data-analysis-enabled="false"] .mi-analysis-timeline__workspace {
+  pointer-events: none;
+  user-select: none;
+  opacity: .55;
+}
+.mi-analysis-timeline__mask {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg, #0b0f0d) 62%, transparent);
+  backdrop-filter: blur(2px);
+}
+.mi-analysis-timeline__mask-body { display: grid; justify-items: center; gap: 10px; max-width: 340px; text-align: center; text-wrap: pretty; }
+.mi-analysis-timeline__mask-body p { margin: 0; color: var(--muted-strong, var(--muted, #9aa8a0)); font-size: 12px; line-height: 1.5; }
+.mi-analysis-timeline__mask-body > div { display: flex; gap: 8px; }
+
+.mi-analysis-timeline__settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--border, #1e2621); }
+.mi-analysis-timeline__settings-row > div { display: grid; gap: 3px; min-width: 0; }
+.mi-analysis-timeline__settings-row strong { font-size: 12px; font-weight: 600; }
+.mi-analysis-timeline__settings-row small { color: var(--muted, #8a9992); font-size: 11px; }
+.mi-analysis-timeline__settings-error { margin: 10px 0 0; font-size: 12px; }
+
+/* Message context cards: the product owns the visual language for its context kinds. */
+.mi-agent-context-card { display: inline-flex; align-items: flex-start; gap: 6px; width: fit-content; max-width: min(100%, 340px); margin: 0 0 7px; padding: 5px 8px; border: 1px solid color-mix(in srgb, var(--border) 80%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--surface) 55%, transparent); }
+.mi-agent-context-card__icon { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 5px; background: color-mix(in srgb, var(--surface-soft) 80%, transparent); color: var(--muted-strong); flex: 0 0 auto; }
+.mi-agent-context-card__copy { display: flex; flex-direction: column; min-width: 0; gap: 0; line-height: 1.35; }
+.mi-agent-context-card__copy small { color: var(--muted); font-size: 9.5px; }
+.mi-agent-context-card__copy strong { overflow: hidden; text-overflow: ellipsis; color: var(--text); font-size: 11.5px; font-weight: 600; }
+.mi-agent-context-card__copy span { overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 10px; }
+.mi-agent-context-card.is-analysis .mi-agent-context-card__icon { color: var(--accent); }
+
+/* 自动会话的「这次运行」：失败运行没有正文，这张卡片就是那一刻读者能看到的全部事实。 */
+.mi-agent-run-card { display: flex; flex-direction: column; gap: 4px; width: fit-content; max-width: min(100%, 420px); margin: 0 0 7px; padding: 6px 8px; border: 1px solid color-mix(in srgb, var(--border) 80%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--surface) 55%, transparent); }
+.mi-agent-run-card__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mi-agent-run-card__times { color: var(--muted); font-size: var(--font-meta); }
+.mi-agent-run-card__fact { color: var(--text); font-size: var(--font-body); }
+.mi-agent-run-card__reason { color: var(--muted-strong); font-size: var(--font-meta); }
+
+/* Off state: the one action is centred, because the card has no other content to align to. */
+.mi-analysis-conclusion-card__state--center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+/* The timeline drawer only carries the list; the node detail stays in the analysis detail drawer.
+   Without this, the timeline's two-column page grid reserves an empty right half. */
+.mi-analysis-timeline-drawer .mi-analysis-timeline,
+.mi-analysis-timeline-drawer .mi-analysis-timeline__workspace-wrap,
+.mi-analysis-timeline-drawer .mi-analysis-timeline__workspace {
+  min-height: 0;
+}
+.mi-analysis-timeline-drawer .mi-analysis-timeline__workspace {
+  display: block;
+  border-bottom: 0;
+}
+.mi-analysis-timeline-drawer .mi-analysis-timeline__list {
+  border-right: 0;
+  padding: 8px 0 0;
+}
+.mi-analysis-timeline-drawer .ant-drawer-body {
+  padding-top: 8px;
+}
+
+
+/* Below the policy card the calendar and the news split the remaining height evenly; the divider
+   still drags the split, so it starts at half rather than at the old 52%. */
+/*
+ * 右栏顶部那块（政策的卡位）：卡保持 336×330、**外层居中**，不缩放——
+ * 缩放会让 537 项计算值全部作废（11px 字会变 11.8 发虚、1px 描边发毛）。
+ * 内距取 `min(12px, 剩余/2)`：宽屏时 12、窄到差不足 24px 时自动降到「刚好放下」，
+ * 于是卡与下面的舆情左右边界对齐（界面设计 2026-11-15 量的：1440 下栏 360.9、差 24.9）。
+ */
+[data-dashboard-policy-slot] { display: grid; justify-items: stretch; padding-inline: 0; }
+
+.mi-analysis-agent-workspace__panes { display: grid; grid-template-rows: minmax(0, 1fr); gap: var(--mi-agent-gap); flex: 1; min-height: 0; }
+
+/*
+ * 宽档右栏（用户 2026-12-01）：栏头是**内嵌的 AI 时间轴**，下面仍是重点舆情，两块各占一半、
+ * 各自向下滚。栏头这一格给 `flex: 1 1 0` 与 `min-height: 0`，时间轴块在里面自己滚；
+ * 舆情在 `__panes` 里同样是 `flex: 1`。窗口变矮时两块都还能滚，谁也不把谁挤没。
+ */
+/* 栏头挂点：它是看板结论卡的位置，不是殿的位置（2026-12-11 殿已挪到 `__hall`）。
+   以前这里 `flex: 1 1 0` 是给时间轴让高度用的；现在挂点空着还抢三分之一高度，把殿压成一条缝。 */
+.mi-analysis-agent-workspace > [data-dashboard-policy-slot] { flex: 0 0 auto; min-height: 0; overflow: hidden; display: flex; }
+/*
+ * 栏头到时间轴之间还有**一格**：看板（`CryptoIntelligenceDashboard`）先把结论挂点送进栏头，
+ * 布局再把时间轴送进挂点——两步 portal 各写一处、都不复制节点。挂点自己没有任何尺寸语义时，
+ * 这条高度链就断在它这里：时间轴拿 `auto` 高度、
+ * 3200px 高的内容把栏撑开，外层栏头又 `overflow: hidden`，于是**内容被裁掉、滚动条永远不出现**
+ * （用户 2026-12-01 真机「这里的不能滚动」就是这个形状）。挂点必须把高度一路让下去。
+ *
+ * 这一层不许省成 `> .mi-analysis-drawer__timeline`：时间轴不是栏头的直接子代，那样写是死规则
+ * （原来的那行就是，2026-12-01 一并删掉）。`flex: 1 1 0` 同时定宽——栏头是 flex 行，不带它会按
+ * 内容收缩到 fit-content，右栏不再是整栏宽。
+ */
+.mi-analysis-agent-workspace > [data-dashboard-policy-slot] > [data-dashboard-conclusion-slot] {
+  display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow: hidden;
+}
+/* 宽档这一块自带三颗动作，和窄档抽屉标题行同一行高（不给它新字号/新高度）。 */
+.mi-analysis-agent-workspace .mi-analysis-drawer__section-head { padding: 0 0 6px; border-bottom: 1px solid var(--border); justify-content: flex-end; }
+
+/*
+ * 结论正文可点（界面设计 2026-11-11 签字）：整块淡底、指针，不加边框/阴影/缩放；
+ * 焦点画在整块外框（2px accent、offset 2、圆角 6）。头部不在可点区内。
+ */
+.mi-analysis-conclusion-card__body--action {
+  cursor: pointer;
+  border-radius: 6px;
+  text-align: left;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+}
+.mi-analysis-conclusion-card__body--action:hover {
+  background: color-mix(in srgb, var(--surface-soft) 45%, transparent);
+}
+.mi-analysis-conclusion-card__body--action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* 鼠标点完不留圈：系统高亮色只在键盘导航时出现，且永远用 accent，不用 UA 默认色。 */
+.mi-analysis-conclusion-card__body--action:focus:not(:focus-visible) { outline: none; }
+
+/* 详情里的折叠组（用户 2026-11-27：除结论外全部收起）。头行样式归平台 `CollapsibleGroup`，
+   这里只负责块与块之间的间距——用间距主档 8，不与组件内部自己的内距叠加。 */
+.mi-analysis-detail-group { display: block; }
+.mi-analysis-detail-group + .mi-analysis-detail-group { margin-top: 8px; }
+/* 数据截止：页脚一行小字，不做折叠块；与上面最后一组留同一档间距。 */
+.mi-analysis-timeline__data-cutoff {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+/* 详情：方向徽标是结论那句话旁边的小注记，不是标题行里的大药丸（用户 2026-11-27）。 */
+.mi-analysis-conclusion__direction-inline {
+  margin-right: 4px;
+  color: var(--muted-strong);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  font-weight: 500;
+  white-space: nowrap;
+}
+/* 详情：三档方向做成三张并排卡（用户 2026-11-27）。结论仍是主角，卡片只描边 + 浅底，
+   选中态只加边框强调；方向词复用列表那套彩色标签，置信度跟在它后面。时间窗与置信度都用正文色：
+   用户 2026-11-27 连着两次说「不要用灰色」——卡片已经不抢镜头，不必再靠压暗这两处降级。 */
+.mi-analysis-direction-cards { display: grid; gap: 6px; margin: 8px 0 0; }
+.mi-analysis-direction-cards__list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.mi-analysis-direction-cards__card {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* 选中态用正文强调色，厚度读到 2px。厚度不写 `border-width: 2px`：换宽会把卡片内容挤动一像素，
+   点哪张哪张跳一下；用一圈内阴影把边线补到 2px，尺寸一点不变。 */
+.mi-analysis-direction-cards__card[data-selected='true'] {
+  border-color: var(--text-strong);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--text-strong);
+}
+.mi-analysis-direction-cards__card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mi-analysis-direction-cards__horizon {
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mi-analysis-direction-cards__line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; min-width: 0; }
+.mi-analysis-direction-cards__confidence {
+  color: var(--text);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+/* 理由区：一整段正文，不套卡片框——它属于结论这个主角，不是第四张卡。 */
+.mi-analysis-direction-cards__reason {
+  color: var(--text-strong);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  overflow-wrap: anywhere;
+}
+
+/*
+ * 时间轴徽记的十二个颜色 token（用户 2026-11-30 定：生肖头像 + 彩色描边，不新增颜色语义）。
+ *
+ * 九枚模块各自一枚，名字按模块 id 取——与徽记映射表（`analysisPosterBadges.ts`）同一套键，
+ * 组件里只写 token 名、零色值。另三枚（定时盘口 / 读者重跑 / 来源未知）直接复用全局 token，
+ * 不在这里另造。
+ *
+ * 只用现成的调色板命名（`--mi-dashboard-chart-*` 是颜色的唯一 owner），这里不出现任何 `#`：
+ * 徽记只染描边与图形，不刷文字、不刷底色。深浅两套靠调色板自身的主题值跟着变，所以这里
+ * 不需要第二份定义——`analysisPosterBadgeTokens.test.ts` 守住「十二个 token 都能解析到值」。
+ */
+/* 徽记尺寸不在这里定义：`--mi-badge-box` / `--mi-badge-glyph` 的唯一一处定义在
+   `analysisPosterBadges.css` 的作用域里（时间轴／结论卡／详情／看板共用）。原来这里还有一份
+   22px，盖住了那份，只改一处就是半生效——界面设计 2026-12-06 要求删掉这一份。
+   注意：`.mi-analysis-timeline` 选择器本文件别处仍在用，删的只是这一段变量声明。 */
+
+/* ── 时间轴一行：徽记列 + 正文列（界面设计 2026-11-30 出稿，用户点头） ────────────
+   整行仍是一个 button；徽记是它的第一格，正文（昵称 · 时刻 · 状态牌 → 结论 → 最近一次判定）
+   是第二格。状态牌是 head 的**直接子元素**：它不进任何截断容器，`data-truncate` 只标在昵称上。 */
+.mi-analysis-timeline__entry {
+  grid-template-columns: var(--mi-badge-box, 26px) minmax(0, 1fr);
+  align-items: start;
+  column-gap: 8px;
+  /* 右内距留给 chevron：原来只留 12，药丸右缘会被压 2px。 */
+  padding-right: 26px;
+}
+.mi-analysis-timeline__entry > .mi-analysis-timeline__badge {
+  display: grid; place-items: center; flex: none;
+  width: var(--mi-badge-box, 26px); height: var(--mi-badge-box, 26px);
+  border: 1.5px solid var(--border);
+  /* 正圆用 50%：徽记不是胶囊那一档（999px 只给已登记的胶囊），方盒正好切成圆。 */
+  border-radius: 50%;
+  /* 照片由盒子裁进框里（圆/方/虚线圈全由盒子给，图自己不切角）：界面设计 2026-12-06 签字。 */
+  overflow: hidden;
+}
+.mi-analysis-timeline__entry > .mi-analysis-timeline__badge[data-shape="square"] { border-radius: 4px; }
+.mi-analysis-timeline__entry > .mi-analysis-timeline__badge[data-shape="dashed"] { border-style: dashed; }
+/* 没有 triggerKey 的记录：位置照占，图上不画——列表不会因为缺徽记而参差。 */
+.mi-analysis-timeline__entry > .mi-analysis-timeline__badge[data-shape="none"] { visibility: hidden; }
+.mi-analysis-timeline__badge-glyph { font-size: var(--mi-badge-glyph, 15px); line-height: 1; }
+/* 有头像的生肖走这张图（酉鸡／卯兔）；铺满盒子、等比裁切、不额外留内边距。 */
+.mi-analysis-timeline__badge > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* `.entry > span` 那条横排规则会命中正文列，这里把它改回竖列。 */
+.mi-analysis-timeline__entry > .mi-analysis-timeline__body {
+  display: flex; flex-direction: column; align-items: stretch; gap: 5px;
+  min-width: 0; color: var(--text); font-size: var(--font-body);
+}
+/* 日期条：每天一条，粘在列表顶。日期由它表达，行内只留时分秒。
+   层数走层根（`--mi-layer-base` 的低位档，与圆钮同一个 rung）：裸写 `1` 会让「层序只在一处定义」
+   的守卫红，而且别人再调层时这里不会被带上去。 */
+.mi-analysis-timeline__day {
+  position: sticky; top: 0; z-index: calc(var(--mi-layer-base, 994) - 4); margin: 0;
+  padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--surface-strong);
+  color: var(--muted); font-size: var(--font-meta); font-variant-numeric: tabular-nums;
+}
+.mi-analysis-timeline__head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* 昵称是唯一可截断的一段；时刻不缩、状态牌不缩。 */
+.mi-analysis-timeline__who {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text-strong); font-size: var(--font-body); font-weight: 650;
+}
+/* 时刻比 meta 小一档（10px），写成 calc 是为了不新增 px 字面量（字号棘轮）。 */
+.mi-analysis-timeline__time { flex: none; color: var(--muted); font-size: calc(var(--font-meta) - 1px); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mi-analysis-timeline__head > .status-pill { margin-left: auto; flex: none; }
+/* 方向词回到结论句首：inline，正文围着它排（省掉方向牌独占的一行）。 */
+.mi-analysis-timeline__entry .mi-analysis-timeline__headline { display: block; margin-top: 0; }
+.mi-analysis-timeline__entry .mi-analysis-timeline__conclusion-line { display: inline; }
+.mi-analysis-timeline__entry .mi-analysis-timeline__direction { margin-right: 6px; vertical-align: 1px; }

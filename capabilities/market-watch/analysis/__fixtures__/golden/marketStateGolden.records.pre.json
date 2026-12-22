@@ -1,0 +1,562 @@
+{
+  "market-state-intraday": {
+    "committed": [
+      {
+        "runId": "mi-ar-golden-1",
+        "summary": {
+          "id": "mi-as-golden-1",
+          "schemaVersion": 3,
+          "analysisKind": "market",
+          "analysisRunId": "mi-ar-golden-1",
+          "eventGroupId": "mi-eg-golden-1",
+          "version": 1,
+          "proseLanguage": "zh-CN",
+          "conclusion": {
+            "direction": "bullish",
+            "summary": "BTC 这一拍放量上行，美元同步回落。",
+            "change": "15 分钟价格收益 +0.81%。",
+            "causalChain": "美元回落 → 美元指数走弱 → 对 BTC 偏多 → 15 分钟与 2 小时收益维持正值",
+            "conditions": [
+              "15 分钟价格收益维持正值"
+            ],
+            "macro": null,
+            "evidenceStrength": null,
+            "dataGaps": []
+          },
+          "knownFacts": [
+            {
+              "factId": "mi-fact-btc-15m",
+              "statement": "BTC 15 分钟价格收益 0.81%。",
+              "evidenceRefIds": [
+                "ev-1"
+              ]
+            },
+            {
+              "factId": "mi-fact-divergence",
+              "statement": "看空消息未计价的背离组合成立。",
+              "evidenceRefIds": [
+                "ev-6"
+              ]
+            }
+          ],
+          "transmissionHypotheses": [],
+          "marketReaction": [
+            {
+              "statement": "BTC 15 分钟价格收益 0.81%。",
+              "factIds": [
+                "mi-fact-btc-15m"
+              ],
+              "evidenceRefIds": [
+                "ev-1"
+              ]
+            }
+          ],
+          "supportingEvidence": [
+            {
+              "statement": "BTC 2 小时价格收益 1.12%。",
+              "evidenceRefId": "ev-2"
+            }
+          ],
+          "counterEvidence": [],
+          "scenarios": [],
+          "directions": [
+            {
+              "horizon": "short",
+              "direction": "bullish",
+              "rationale": "15 分钟与 2 小时收益同向。",
+              "confidence": "medium",
+              "evidenceRefIds": [
+                "ev-2"
+              ]
+            },
+            {
+              "horizon": "medium",
+              "direction": "bearish",
+              "rationale": "背离组合提示叙事价格未计价。",
+              "confidence": "low",
+              "evidenceRefIds": [
+                "ev-6"
+              ]
+            },
+            {
+              "horizon": "long",
+              "direction": "range",
+              "rationale": "长窗读数不足。",
+              "confidence": "low",
+              "evidenceRefIds": [
+                "ev-2"
+              ]
+            }
+          ],
+          "nextCatalysts": [],
+          "dataCaveats": [],
+          "evidenceRefs": [
+            "ev-1",
+            "ev-6"
+          ],
+          "createdAt": "2026-12-21T00:02:00.000Z"
+        },
+        "predictions": [],
+        "timeline": {
+          "id": "mi-tl-golden-2",
+          "schemaVersion": 1,
+          "eventGroupId": "mi-eg-golden-1",
+          "analysisRunId": "mi-ar-golden-1",
+          "kind": "analysis",
+          "status": "published",
+          "occurredAt": "2026-12-21T00:02:00.000Z",
+          "summaryRef": "mi-as-golden-1",
+          "safeTitle": "市场分析已生成",
+          "safeExcerpt": "BTC 这一拍放量上行，美元同步回落。",
+          "direction": "bullish",
+          "version": 1
+        }
+      }
+    ],
+    "pushOutcomeRecords": [
+      {
+        "runId": "mi-ar-golden-1",
+        "state": "pushed",
+        "recordedAt": "2026-12-21T00:02:00.000Z"
+      }
+    ],
+    "notifyNotices": [
+      {
+        "runId": "mi-ar-golden-1",
+        "triggerKey": "signal.market-state.sharp-move-btc",
+        "bucket": "market-state-sharp-move:mi-eg-golden-1",
+        "moduleId": "market-state",
+        "sourceAgentId": "zodiac-rat",
+        "cutoff": "2026-12-21T00:00:00.000Z",
+        "summary": "BTC 这一拍放量上行，美元同步回落。",
+        "conclusionDirection": "bullish",
+        "occurredAt": "2026-12-21T00:02:00.000Z"
+      }
+    ],
+    "pushDiagnostics": [],
+    "dragonHall": [
+      {
+        "run": {
+          "id": "mi-ar-golden-1",
+          "schemaVersion": 1,
+          "analysisKind": "market",
+          "moduleId": "market-state",
+          "authorBotId": null,
+          "triggerEventKey": null,
+          "eventGroupId": "mi-eg-golden-1",
+          "snapshotId": "mi-es-golden-1",
+          "snapshotHash": "golden-hash-1",
+          "analysisPhase": "initial",
+          "triggerKey": "signal.market-state.sharp-move-btc",
+          "idempotencyKey": "idem:signal.market-state.sharp-move-btc",
+          "status": "queued",
+          "attempt": 1,
+          "retryOfRunId": null,
+          "modelProviderId": null,
+          "modelId": null,
+          "validationMode": null,
+          "policyVersion": "cryptoMarketAnalysisTriggerPolicy.v1",
+          "promptVersion": "market-state-v1",
+          "skillVersion": "market-state-skill-v1",
+          "outputSchemaVersion": 3,
+          "jobRunId": null,
+          "traceId": null,
+          "failureCode": null,
+          "failureDetailCode": null,
+          "queuedAt": "2026-12-21T00:00:00.000Z",
+          "startedAt": null,
+          "completedAt": null
+        },
+        "summary": {
+          "id": "mi-as-golden-1",
+          "schemaVersion": 3,
+          "analysisKind": "market",
+          "analysisRunId": "mi-ar-golden-1",
+          "eventGroupId": "mi-eg-golden-1",
+          "version": 1,
+          "proseLanguage": "zh-CN",
+          "conclusion": {
+            "direction": "bullish",
+            "summary": "BTC 这一拍放量上行，美元同步回落。",
+            "change": "15 分钟价格收益 +0.81%。",
+            "causalChain": "美元回落 → 美元指数走弱 → 对 BTC 偏多 → 15 分钟与 2 小时收益维持正值",
+            "conditions": [
+              "15 分钟价格收益维持正值"
+            ],
+            "macro": null,
+            "evidenceStrength": null,
+            "dataGaps": []
+          },
+          "knownFacts": [
+            {
+              "factId": "mi-fact-btc-15m",
+              "statement": "BTC 15 分钟价格收益 0.81%。",
+              "evidenceRefIds": [
+                "ev-1"
+              ]
+            },
+            {
+              "factId": "mi-fact-divergence",
+              "statement": "看空消息未计价的背离组合成立。",
+              "evidenceRefIds": [
+                "ev-6"
+              ]
+            }
+          ],
+          "transmissionHypotheses": [],
+          "marketReaction": [
+            {
+              "statement": "BTC 15 分钟价格收益 0.81%。",
+              "factIds": [
+                "mi-fact-btc-15m"
+              ],
+              "evidenceRefIds": [
+                "ev-1"
+              ]
+            }
+          ],
+          "supportingEvidence": [
+            {
+              "statement": "BTC 2 小时价格收益 1.12%。",
+              "evidenceRefId": "ev-2"
+            }
+          ],
+          "counterEvidence": [],
+          "scenarios": [],
+          "directions": [
+            {
+              "horizon": "short",
+              "direction": "bullish",
+              "rationale": "15 分钟与 2 小时收益同向。",
+              "confidence": "medium",
+              "evidenceRefIds": [
+                "ev-2"
+              ]
+            },
+            {
+              "horizon": "medium",
+              "direction": "bearish",
+              "rationale": "背离组合提示叙事价格未计价。",
+              "confidence": "low",
+              "evidenceRefIds": [
+                "ev-6"
+              ]
+            },
+            {
+              "horizon": "long",
+              "direction": "range",
+              "rationale": "长窗读数不足。",
+              "confidence": "low",
+              "evidenceRefIds": [
+                "ev-2"
+              ]
+            }
+          ],
+          "nextCatalysts": [],
+          "dataCaveats": [],
+          "evidenceRefs": [
+            "ev-1",
+            "ev-6"
+          ],
+          "createdAt": "2026-12-21T00:02:00.000Z"
+        }
+      }
+    ],
+    "workRecord": {
+      "actorKey": "zodiac-rat",
+      "workKey": "run:mi-ar-golden-1",
+      "titleKey": "pages.intelligence.portal.dashboard.workLog.title.rat.aiAction",
+      "titleParams": {
+        "object": "BTC 急动"
+      },
+      "payload": {
+        "summary": "变化：15 分钟价格收益 +0.81%；BTC 这一拍放量上行，美元同步回落"
+      },
+      "moduleId": "market-state",
+      "detailRef": {
+        "runId": "mi-ar-golden-1"
+      },
+      "startedAt": "2026-12-21T00:00:00.000Z",
+      "queuedAt": "2026-12-21T00:00:00.000Z",
+      "alreadyHasStatus": false
+    }
+  },
+  "market-state-weekly": {
+    "committed": [
+      {
+        "runId": "mi-ar-golden-1",
+        "summary": {
+          "id": "mi-as-golden-3",
+          "schemaVersion": 3,
+          "analysisKind": "market",
+          "analysisRunId": "mi-ar-golden-1",
+          "eventGroupId": "mi-eg-golden-1",
+          "version": 1,
+          "proseLanguage": "zh-CN",
+          "conclusion": {
+            "direction": "bullish",
+            "summary": "BTC 这一拍放量上行，美元同步回落。",
+            "change": "15 分钟价格收益 +0.81%。",
+            "causalChain": "美元回落 → 美元指数走弱 → 对 BTC 偏多 → 15 分钟与 2 小时收益维持正值",
+            "conditions": [
+              "15 分钟价格收益维持正值"
+            ],
+            "macro": null,
+            "evidenceStrength": null,
+            "dataGaps": []
+          },
+          "knownFacts": [
+            {
+              "factId": "mi-fact-btc-15m",
+              "statement": "BTC 15 分钟价格收益 0.81%。",
+              "evidenceRefIds": [
+                "ev-1"
+              ]
+            },
+            {
+              "factId": "mi-fact-divergence",
+              "statement": "看空消息未计价的背离组合成立。",
+              "evidenceRefIds": [
+                "ev-6"
+              ]
+            }
+          ],
+          "transmissionHypotheses": [],
+          "marketReaction": [
+            {
+              "statement": "BTC 15 分钟价格收益 0.81%。",
+              "factIds": [
+                "mi-fact-btc-15m"
+              ],
+              "evidenceRefIds": [
+                "ev-1"
+              ]
+            }
+          ],
+          "supportingEvidence": [
+            {
+              "statement": "BTC 2 小时价格收益 1.12%。",
+              "evidenceRefId": "ev-2"
+            }
+          ],
+          "counterEvidence": [],
+          "scenarios": [],
+          "directions": [
+            {
+              "horizon": "short",
+              "direction": "bullish",
+              "rationale": "15 分钟与 2 小时收益同向。",
+              "confidence": "medium",
+              "evidenceRefIds": [
+                "ev-2"
+              ]
+            },
+            {
+              "horizon": "medium",
+              "direction": "bearish",
+              "rationale": "背离组合提示叙事价格未计价。",
+              "confidence": "low",
+              "evidenceRefIds": [
+                "ev-6"
+              ]
+            },
+            {
+              "horizon": "long",
+              "direction": "range",
+              "rationale": "长窗读数不足。",
+              "confidence": "low",
+              "evidenceRefIds": [
+                "ev-2"
+              ]
+            }
+          ],
+          "nextCatalysts": [],
+          "dataCaveats": [],
+          "evidenceRefs": [
+            "ev-1",
+            "ev-6"
+          ],
+          "createdAt": "2026-12-21T00:02:00.000Z"
+        },
+        "timeline": {
+          "id": "mi-tl-golden-5",
+          "schemaVersion": 1,
+          "eventGroupId": "mi-eg-golden-1",
+          "analysisRunId": "mi-ar-golden-1",
+          "kind": "analysis",
+          "status": "published",
+          "occurredAt": "2026-12-21T00:02:00.000Z",
+          "summaryRef": "mi-as-golden-3",
+          "safeTitle": "市场分析已生成",
+          "safeExcerpt": "BTC 这一拍放量上行，美元同步回落。",
+          "direction": "bullish",
+          "version": 1
+        }
+      }
+    ],
+    "pushOutcomeRecords": [
+      {
+        "runId": "mi-ar-golden-1",
+        "state": "pushed",
+        "recordedAt": "2026-12-21T00:02:00.000Z"
+      }
+    ],
+    "notifyNotices": [
+      {
+        "runId": "mi-ar-golden-1",
+        "triggerKey": "market-state.weekly.2026-W51",
+        "bucket": "market-state-weekly:mi-eg-golden-1",
+        "moduleId": "market-state",
+        "sourceAgentId": "zodiac-rat",
+        "cutoff": "2026-12-21T00:00:00.000Z",
+        "summary": "BTC 这一拍放量上行，美元同步回落。",
+        "conclusionDirection": "bullish",
+        "occurredAt": "2026-12-21T00:02:00.000Z"
+      }
+    ],
+    "pushDiagnostics": [],
+    "dragonHall": [
+      {
+        "run": {
+          "id": "mi-ar-golden-1",
+          "schemaVersion": 1,
+          "analysisKind": "market",
+          "moduleId": "market-state",
+          "authorBotId": null,
+          "triggerEventKey": null,
+          "eventGroupId": "mi-eg-golden-1",
+          "snapshotId": "mi-es-golden-1",
+          "snapshotHash": "golden-hash-1",
+          "analysisPhase": "initial",
+          "triggerKey": "market-state.weekly.2026-W51",
+          "idempotencyKey": "idem:market-state.weekly.2026-W51",
+          "status": "queued",
+          "attempt": 1,
+          "retryOfRunId": null,
+          "modelProviderId": null,
+          "modelId": null,
+          "validationMode": null,
+          "policyVersion": "cryptoMarketAnalysisTriggerPolicy.v1",
+          "promptVersion": "market-state-v1",
+          "skillVersion": "market-state-skill-v1",
+          "outputSchemaVersion": 3,
+          "jobRunId": null,
+          "traceId": null,
+          "failureCode": null,
+          "failureDetailCode": null,
+          "queuedAt": "2026-12-21T00:00:00.000Z",
+          "startedAt": null,
+          "completedAt": null
+        },
+        "summary": {
+          "id": "mi-as-golden-3",
+          "schemaVersion": 3,
+          "analysisKind": "market",
+          "analysisRunId": "mi-ar-golden-1",
+          "eventGroupId": "mi-eg-golden-1",
+          "version": 1,
+          "proseLanguage": "zh-CN",
+          "conclusion": {
+            "direction": "bullish",
+            "summary": "BTC 这一拍放量上行，美元同步回落。",
+            "change": "15 分钟价格收益 +0.81%。",
+            "causalChain": "美元回落 → 美元指数走弱 → 对 BTC 偏多 → 15 分钟与 2 小时收益维持正值",
+            "conditions": [
+              "15 分钟价格收益维持正值"
+            ],
+            "macro": null,
+            "evidenceStrength": null,
+            "dataGaps": []
+          },
+          "knownFacts": [
+            {
+              "factId": "mi-fact-btc-15m",
+              "statement": "BTC 15 分钟价格收益 0.81%。",
+              "evidenceRefIds": [
+                "ev-1"
+              ]
+            },
+            {
+              "factId": "mi-fact-divergence",
+              "statement": "看空消息未计价的背离组合成立。",
+              "evidenceRefIds": [
+                "ev-6"
+              ]
+            }
+          ],
+          "transmissionHypotheses": [],
+          "marketReaction": [
+            {
+              "statement": "BTC 15 分钟价格收益 0.81%。",
+              "factIds": [
+                "mi-fact-btc-15m"
+              ],
+              "evidenceRefIds": [
+                "ev-1"
+              ]
+            }
+          ],
+          "supportingEvidence": [
+            {
+              "statement": "BTC 2 小时价格收益 1.12%。",
+              "evidenceRefId": "ev-2"
+            }
+          ],
+          "counterEvidence": [],
+          "scenarios": [],
+          "directions": [
+            {
+              "horizon": "short",
+              "direction": "bullish",
+              "rationale": "15 分钟与 2 小时收益同向。",
+              "confidence": "medium",
+              "evidenceRefIds": [
+                "ev-2"
+              ]
+            },
+            {
+              "horizon": "medium",
+              "direction": "bearish",
+              "rationale": "背离组合提示叙事价格未计价。",
+              "confidence": "low",
+              "evidenceRefIds": [
+                "ev-6"
+              ]
+            },
+            {
+              "horizon": "long",
+              "direction": "range",
+              "rationale": "长窗读数不足。",
+              "confidence": "low",
+              "evidenceRefIds": [
+                "ev-2"
+              ]
+            }
+          ],
+          "nextCatalysts": [],
+          "dataCaveats": [],
+          "evidenceRefs": [
+            "ev-1",
+            "ev-6"
+          ],
+          "createdAt": "2026-12-21T00:02:00.000Z"
+        }
+      }
+    ],
+    "workRecord": {
+      "actorKey": "zodiac-rat",
+      "workKey": "run:mi-ar-golden-1",
+      "titleKey": "pages.intelligence.portal.dashboard.workLog.title.rat.aiAction",
+      "payload": {
+        "summary": "变化：15 分钟价格收益 +0.81%；BTC 这一拍放量上行，美元同步回落"
+      },
+      "moduleId": "market-state",
+      "detailRef": {
+        "runId": "mi-ar-golden-1"
+      },
+      "startedAt": "2026-12-21T00:00:00.000Z",
+      "queuedAt": "2026-12-21T00:00:00.000Z",
+      "alreadyHasStatus": false
+    }
+  }
+}

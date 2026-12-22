@@ -1,0 +1,124 @@
+import type { NotificationContentByLanguage } from '@platform/notifications/contracts/notificationContracts'
+
+import {
+  notificationEventBodyKey,
+  notificationEventReasonKey,
+  notificationEventTitleKey
+} from '@platform/notifications/contracts/platformNotificationEvents'
+import {
+  BRIEFING_BADGE,
+  BRIEFING_NOTIFICATION_EVENT_IDS as IDS
+} from '../contracts/briefingIdentity'
+import { briefingNotificationCopy } from '../i18n/briefingNotificationCopy'
+// 页头那句「今天开不开市」的文案就这一张表：海报、复制文本、推送三处共用，不许各自抄一份句子。
+import { dailyBriefingText } from '../i18n/dailyBriefingText'
+import { briefingSessionLine } from '../contracts/dailyBriefingSession'
+import type { DailyBriefingDocument, DailyBriefingLocale } from '../contracts/dailyBriefing'
+
+/**
+ * 日报三条通知的**成品句子**（契约 v2.56）：源头把骨架填成话，平台只挑一份发。
+ *
+ * 骨架不在这里另写一份——句子仍取自产品文案表（`text/notifications.ts`），旧记录的读取路径也用它；
+ * 这个文件只负责「取骨架 + 填事实」，所以改措辞仍然只有一处。
+ *
+ * 平台手里不再有「缺哪一格」这回事：填不出来的值按空串处理（句子照样通顺），而**缺整份语言**才是
+ * 源头没拼完，由提交回执 `copy-missing` 拒收。
+ */
+
+const copy = briefingNotificationCopy
+
+function fill(template: string | undefined, values: Readonly<Record<string, string>>): string {
+  if (template === undefined) return ''
+  return template.replace(/\{(\w+)\}/gu, (match, name: string) => values[name] ?? match)
+}
+
+function sentence(language: DailyBriefingLocale, key: string, values: Readonly<Record<string, string>> = {}): string {
+  const table = copy[language] as Readonly<Record<string, string | undefined>>
+  return fill(table[key], values)
+}
+
+/** 读者看到的「哪一期」三件：日期、时刻、这一期的语言词。 */
+export type EditionMoment = Readonly<{ date: string; time: string; locale: DailyBriefingLocale }>
+
+function momentValues(moment: EditionMoment): Readonly<Record<string, string>> {
+  return {
+    date: monthDay(moment.date),
+    time: moment.time,
+    language: moment.locale === 'en-US' ? 'English' : '中文'
+  }
+}
+
+/** 版次日期写成读者一眼能认的形状（`11/06`）：ISO 串在通知里太长，也太像机器。 */
+function monthDay(date: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(date)
+  return match === null ? date : `${match[2]}/${match[3]}`
+}
+
+/**
+ * 完成类：**只交那一期自己的语言**（契约 v2.56 的例外；平台按 `edition.locale` 挑那一份）。
+ *
+ * 正文 = 事实句 + 页头那句「今天开不开市」+ 空行 + 导读。后两段都是**有才拼**：普通日子没有
+ * 开市句（`document.session` 缺席，不印空行），导读为空（或只有空白）也整段不拼——没有
+ * 「暂无导读」这种占位。
+ *
+ * 开市句与海报、复制文本**同一条**：句子在 `briefingSessionLine` 里拼一次，文案只从那张表取。
+ * 三个出口各拼一套，读者把图发出去和把文字发出去就会看到两种说法。
+ */
+/**
+ * 「发到手机上的文字」那一行的**唯一构造器**：徽记 + 干支/动物名 + 空格 + 本期名字。
+ *
+ * 用户 2026-12-04 16:45 定的形状，三条都别改：
+ * - 名字是**本期名字**（文案表 `title`：「每日简报」／「Daily brief」），不是「日报已完成」也不是「日报」；
+ * - 三段之间**用空格**，不用 ` · `；
+ * - 英文只写动物名，不带地支音译。
+ *
+ * **自动推送的标题与手动「发布频道」的 caption 首行都调这一个函数**——两处各拼一次，就等着有一天
+ * 它们写成两句不同的话（今天已经出现过一次：自动是「日报已完成」、手动是「每日简报」）。
+ * 值只取 `BRIEFING_BADGE`；这里不写 emoji、不写干支。
+ * 失败类与时区无效那两类不调它：它们不是「日报已生成」。
+ */
+export function briefingBadgeTitleLine(language: DailyBriefingLocale): string {
+  const badge = BRIEFING_BADGE
+  return `${badge.emoji} ${badge.zodiac[language]} ${dailyBriefingText[language].title}`
+}
+
+/** 推送标题就是那一行：与手动 caption 首行逐字相同，不另拼。 */
+function readyTitle(language: DailyBriefingLocale): string {
+  return briefingBadgeTitleLine(language)
+}
+
+export function readyCopy(input: EditionMoment & Readonly<{ lede?: string; session?: DailyBriefingDocument['session'] }>): NotificationContentByLanguage {
+  const values = momentValues(input)
+  const lede = input.lede?.trim() ?? ''
+  const sessionLine = input.session === undefined ? '' : briefingSessionLine(input.session, dailyBriefingText[input.locale].session)
+  const body = [sentence(input.locale, notificationEventBodyKey(IDS.briefingReady), values), sessionLine, lede]
+    .filter((part) => part !== '')
+    .join('\n\n')
+  const entry = {
+    title: readyTitle(input.locale),
+    body,
+    reason: sentence(input.locale, notificationEventReasonKey(IDS.briefingReady))
+  }
+  return Object.freeze(input.locale === 'en-US' ? { 'en-US': entry } : { 'zh-CN': entry })
+}
+
+/** 失败类两种变体：不带 edition 的事件，两份语言都要齐（中心按读者语言挑，与今天一致）。 */
+export function failureCopy(input: EditionMoment & Readonly<{ variant: 'not-generated' | 'editorial-missing' }>): NotificationContentByLanguage {
+  const values = momentValues(input)
+  const build = (language: DailyBriefingLocale) => ({
+    title: sentence(language, notificationEventTitleKey(IDS.briefingFailed)),
+    body: sentence(language, notificationEventBodyKey(IDS.briefingFailed, input.variant), values),
+    reason: sentence(language, notificationEventReasonKey(IDS.briefingFailed))
+  })
+  return Object.freeze({ 'zh-CN': build('zh-CN'), 'en-US': build('en-US') })
+}
+
+/** 时区无效：同样两份都齐（它没有期次）。 */
+export function timezoneCopy(): NotificationContentByLanguage {
+  const build = (language: DailyBriefingLocale) => ({
+    title: sentence(language, notificationEventTitleKey(IDS.timezoneInvalid)),
+    body: sentence(language, notificationEventBodyKey(IDS.timezoneInvalid)),
+    reason: sentence(language, notificationEventReasonKey(IDS.timezoneInvalid))
+  })
+  return Object.freeze({ 'zh-CN': build('zh-CN'), 'en-US': build('en-US') })
+}

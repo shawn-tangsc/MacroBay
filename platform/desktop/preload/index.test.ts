@@ -148,6 +148,7 @@ describe('desktop preload platform api', () => {
       'dismiss',
       'getChannelEvents',
       'getDeliverySettings',
+      'getPushChannelReadiness',
       'getSurfaceSelection',
       'getUnreadState',
       'list',
@@ -198,7 +199,7 @@ describe('desktop preload platform api', () => {
     await expect(api.storage.clearCache({ cacheId: 'platform.agent-runtime-compatibility', dryRun: true })).resolves.toEqual({
       status: 'succeeded'
     })
-    await expect(api.storage.compactCache({ cacheId: 'market-intelligence.translation-records' })).resolves.toEqual({
+    await expect(api.storage.compactCache({ cacheId: 'crypto.translation-records' })).resolves.toEqual({
       status: 'succeeded'
     })
     await expect(api.storage.listCacheOperations({ limit: 20 })).resolves.toEqual({
@@ -213,7 +214,7 @@ describe('desktop preload platform api', () => {
       dryRun: true
     })
     expect(invoke).toHaveBeenNthCalledWith(4, IpcChannels.storageCompactCache, {
-      cacheId: 'market-intelligence.translation-records'
+      cacheId: 'crypto.translation-records'
     })
     expect(invoke).toHaveBeenNthCalledWith(5, IpcChannels.storageListCacheOperations, { limit: 20 })
 
@@ -238,290 +239,6 @@ describe('desktop preload platform api', () => {
     await expect(api.app.openFileWithApp(request)).resolves.toEqual({ ok: true })
     expect(invoke).toHaveBeenCalledWith(IpcChannels.shellOpenFileWithApp, request)
   })
-
-  it('exposes agent channel runtime query methods', async () => {
-    invoke.mockResolvedValueOnce({ channels: [{ channelId: 'channel-1' }] })
-
-    await import('./index')
-    const api = exposeInMainWorld.mock.calls[0]?.[1] as {
-      agents: {
-        getChannelRuntimeSnapshot: (query?: unknown) => Promise<unknown>
-      }
-    }
-
-    await expect(api.agents.getChannelRuntimeSnapshot({ includeDiagnostics: true })).resolves.toEqual({
-      channels: [{ channelId: 'channel-1' }]
-    })
-    expect(invoke).toHaveBeenCalledWith(IpcChannels.agentsGetChannelRuntimeSnapshot, {
-      includeDiagnostics: true
-    })
-  })
-
-  it('exposes agent runtime compatibility and gateway status methods', async () => {
-    invoke
-      .mockResolvedValueOnce({ selectable: false, status: 'auth-failed' })
-      .mockResolvedValueOnce({ selectable: true, status: 'ready' })
-      .mockResolvedValueOnce({ enabled: false, state: 'disabled' })
-      .mockResolvedValueOnce({ ok: true, snapshot: { enabled: true, state: 'running' } })
-      .mockResolvedValueOnce({ ok: true, snapshot: { enabled: true, state: 'stopped' } })
-      .mockResolvedValueOnce({ enabled: true, state: 'stopped' })
-
-    await import('./index')
-    const api = exposeInMainWorld.mock.calls[0]?.[1] as {
-      agents: {
-        getRuntimeCompatibility: (providerId: string, modelId: string, runtimeId: string) => Promise<unknown>
-        probeRuntimeCompatibility: (providerId: string, modelId: string, runtimeId: string) => Promise<unknown>
-        getModelGatewayStatus: () => Promise<unknown>
-        startModelGateway: (providerId?: string, modelId?: string) => Promise<unknown>
-        stopModelGateway: () => Promise<unknown>
-        setModelGatewayEnabled: (enabled: boolean) => Promise<unknown>
-      }
-    }
-
-    await expect(api.agents.getRuntimeCompatibility('deepseek', 'deepseek-chat', 'claude-code')).resolves.toEqual({
-      selectable: false,
-      status: 'auth-failed'
-    })
-    await expect(api.agents.probeRuntimeCompatibility('deepseek', 'deepseek-chat', 'claude-code')).resolves.toEqual({
-      selectable: true,
-      status: 'ready'
-    })
-    await expect(api.agents.getModelGatewayStatus()).resolves.toEqual({ enabled: false, state: 'disabled' })
-    await expect(api.agents.startModelGateway('deepseek', 'deepseek-chat')).resolves.toEqual({
-      ok: true,
-      snapshot: { enabled: true, state: 'running' }
-    })
-    await expect(api.agents.stopModelGateway()).resolves.toEqual({
-      ok: true,
-      snapshot: { enabled: true, state: 'stopped' }
-    })
-    await expect(api.agents.setModelGatewayEnabled(true)).resolves.toEqual({ enabled: true, state: 'stopped' })
-
-    expect(invoke).toHaveBeenNthCalledWith(
-      1,
-      IpcChannels.agentsGetRuntimeCompatibility,
-      'deepseek',
-      'deepseek-chat',
-      'claude-code'
-    )
-    expect(invoke).toHaveBeenNthCalledWith(
-      2,
-      IpcChannels.agentsProbeRuntimeCompatibility,
-      'deepseek',
-      'deepseek-chat',
-      'claude-code'
-    )
-    expect(invoke).toHaveBeenNthCalledWith(3, IpcChannels.agentsGetModelGatewayStatus)
-    expect(invoke).toHaveBeenNthCalledWith(4, IpcChannels.agentsStartModelGateway, 'deepseek', 'deepseek-chat')
-    expect(invoke).toHaveBeenNthCalledWith(5, IpcChannels.agentsStopModelGateway)
-    expect(invoke).toHaveBeenNthCalledWith(6, IpcChannels.agentsSetModelGatewayEnabled, true)
-  })
-
-  it('exposes channel runtime restart method', async () => {
-    invoke.mockResolvedValueOnce({ channels: [{ channelId: 'channel-1', runtimeState: 'connecting' }] })
-
-    await import('./index')
-    const api = exposeInMainWorld.mock.calls[0]?.[1] as {
-      agents: {
-        restartChannelRuntime: (channelId: string) => Promise<unknown>
-      }
-    }
-
-    await expect(api.agents.restartChannelRuntime('channel-1')).resolves.toEqual({
-      channels: [{ channelId: 'channel-1', runtimeState: 'connecting' }]
-    })
-    expect(invoke).toHaveBeenCalledWith(IpcChannels.agentsRestartChannelRuntime, 'channel-1')
-  })
-
-  it('exposes read-only agent task query methods', async () => {
-    invoke.mockResolvedValueOnce({ ok: true, data: { tasks: [{ id: 'task-1' }], total: 1 } }).mockResolvedValueOnce({
-      ok: true, data: { logs: [{ id: 'task-run-1' }], total: 1 }
-    })
-
-    await import('./index')
-    const api = exposeInMainWorld.mock.calls[0]?.[1] as {
-      agents: {
-        listTasks: (agentId: string, query?: unknown) => Promise<unknown>
-        getTaskLogs: (agentId: string, taskId: string, query?: unknown) => Promise<unknown>
-      }
-    }
-
-    await expect(api.agents.listTasks('agent-1', { limit: 10 })).resolves.toEqual({
-      tasks: [{ id: 'task-1' }],
-      total: 1
-    })
-    await expect(api.agents.getTaskLogs('agent-1', 'task-1', { limit: 5 })).resolves.toEqual({
-      logs: [{ id: 'task-run-1' }],
-      total: 1
-    })
-    expect(invoke).toHaveBeenNthCalledWith(1, IpcChannels.agentsListTasks, 'agent-1', { limit: 10 })
-    expect(invoke).toHaveBeenNthCalledWith(2, IpcChannels.agentsGetTaskLogs, 'agent-1', 'task-1', { limit: 5 })
-  })
-
-  it('exposes bounded task automation page, audit, delivery, and policy methods', async () => {
-    invoke
-      .mockResolvedValueOnce({ ok: true, data: { ok: true, nextRunAt: '2026-07-16T01:00:00.000Z' } })
-      .mockResolvedValueOnce({ ok: true, data: { tasks: [], total: 0 } })
-      .mockResolvedValueOnce({ ok: true, data: { attempts: [], total: 0 } })
-      .mockResolvedValueOnce({ ok: true, data: { audits: [], total: 0 } })
-      .mockResolvedValueOnce({ ok: true, data: { preset: 'balanced' } })
-      .mockResolvedValueOnce({ ok: true, data: { preset: 'conservative' } })
-      .mockResolvedValueOnce({ ok: true, data: [{ channelId: 'channel-1', status: 'ready' }] })
-      .mockResolvedValueOnce({ ok: true, data: { delivered: 1, failed: 0, skipped: 0, unknown: 0 } })
-
-    await import('./index')
-    const api = exposeInMainWorld.mock.calls[0]?.[1] as {
-      agents: {
-        previewTaskSchedule: (input: unknown) => Promise<unknown>
-        listTaskPage: (query?: unknown) => Promise<unknown>
-        getTaskDeliveryAttempts: (agentId: string, runLogId: string, query?: unknown) => Promise<unknown>
-        listTaskMutationAudits: (query: unknown) => Promise<unknown>
-        getTaskAutomationPolicy: () => Promise<unknown>
-        updateTaskAutomationPolicy: (input: unknown) => Promise<unknown>
-        getTaskDeliveryReadiness: (agentId: string, taskId: string) => Promise<unknown>
-        retryTaskDelivery: (agentId: string, runLogId: string, attemptId: string) => Promise<unknown>
-      }
-    }
-
-    await api.agents.previewTaskSchedule({ trigger: { kind: 'cron', expr: '0 9 * * *' } })
-    await api.agents.listTaskPage({ limit: 10 })
-    await api.agents.getTaskDeliveryAttempts('agent-1', 'run-1', { limit: 10, offset: 0 })
-    await api.agents.listTaskMutationAudits({ agentId: 'agent-1', limit: 10, offset: 0 })
-    await api.agents.getTaskAutomationPolicy()
-    await api.agents.updateTaskAutomationPolicy({ policyPreset: 'conservative' })
-    await api.agents.getTaskDeliveryReadiness('agent-1', 'task-1')
-    await expect(api.agents.retryTaskDelivery('agent-1', 'run-1', 'attempt-1')).resolves.toEqual({
-      delivered: 1,
-      failed: 0,
-      skipped: 0,
-      unknown: 0
-    })
-
-    expect(invoke).toHaveBeenNthCalledWith(1, IpcChannels.agentsPreviewTaskSchedule, { trigger: { kind: 'cron', expr: '0 9 * * *' } })
-    expect(invoke).toHaveBeenNthCalledWith(2, IpcChannels.agentsListTaskPage, { limit: 10 })
-    expect(invoke).toHaveBeenNthCalledWith(3, IpcChannels.agentsGetTaskDeliveryAttempts, 'agent-1', 'run-1', { limit: 10, offset: 0 })
-    expect(invoke).toHaveBeenNthCalledWith(4, IpcChannels.agentsListTaskMutationAudits, { agentId: 'agent-1', limit: 10, offset: 0 })
-    expect(invoke).toHaveBeenNthCalledWith(5, IpcChannels.agentsGetTaskAutomationPolicy)
-    expect(invoke).toHaveBeenNthCalledWith(6, IpcChannels.agentsUpdateTaskAutomationPolicy, { policyPreset: 'conservative' })
-    expect(invoke).toHaveBeenNthCalledWith(7, IpcChannels.agentsGetTaskDeliveryReadiness, 'agent-1', 'task-1')
-    expect(invoke).toHaveBeenNthCalledWith(8, IpcChannels.agentsRetryTaskDelivery, 'agent-1', 'run-1', 'attempt-1')
-  })
-
-  it('exposes agent skill runtime query methods', async () => {
-    invoke.mockResolvedValueOnce({
-      agentId: 'agent-1',
-      skills: [{ skillId: 'skill-1', runtimeTools: [{ toolName: 'Read Docs', toolId: 'skill__code-reader__read-docs' }] }]
-    })
-
-    await import('./index')
-    const api = exposeInMainWorld.mock.calls[0]?.[1] as {
-      agents: {
-        skills: {
-          getRuntime: (agentId: string) => Promise<unknown>
-        }
-      }
-    }
-
-    await expect(api.agents.skills.getRuntime('agent-1')).resolves.toEqual({
-      agentId: 'agent-1',
-      skills: [{ skillId: 'skill-1', runtimeTools: [{ toolName: 'Read Docs', toolId: 'skill__code-reader__read-docs' }] }]
-    })
-    expect(invoke).toHaveBeenCalledWith(IpcChannels.agentsSkillsGetRuntime, 'agent-1')
-  })
-
-  it('exposes agent task write methods', async () => {
-    invoke
-      .mockResolvedValueOnce({ ok: true, data: { id: 'task-1', name: 'Created' } })
-      .mockResolvedValueOnce({ ok: true, data: { id: 'task-1', name: 'Updated' } })
-      .mockResolvedValueOnce({ ok: true, data: true })
-
-    await import('./index')
-    const api = exposeInMainWorld.mock.calls[0]?.[1] as {
-      agents: {
-        createTask: (agentId: string, input: unknown) => Promise<unknown>
-        updateTask: (agentId: string, taskId: string, request: unknown) => Promise<unknown>
-        deleteTask: (agentId: string, taskId: string, request: unknown) => Promise<unknown>
-      }
-    }
-
-    await expect(api.agents.createTask('agent-1', { name: 'Created' })).resolves.toEqual({
-      id: 'task-1',
-      name: 'Created'
-    })
-    await expect(api.agents.updateTask('agent-1', 'task-1', { expectedRevision: 2, patch: { name: 'Updated' } })).resolves.toEqual({
-      id: 'task-1',
-      name: 'Updated'
-    })
-    await expect(api.agents.deleteTask('agent-1', 'task-1', { expectedRevision: 3 })).resolves.toBe(true)
-    expect(invoke).toHaveBeenNthCalledWith(1, IpcChannels.agentsCreateTask, 'agent-1', { name: 'Created' })
-    expect(invoke).toHaveBeenNthCalledWith(2, IpcChannels.agentsUpdateTask, 'agent-1', 'task-1', {
-      expectedRevision: 2,
-      patch: { name: 'Updated' }
-    })
-    expect(invoke).toHaveBeenNthCalledWith(3, IpcChannels.agentsDeleteTask, 'agent-1', 'task-1', { expectedRevision: 3 })
-  })
-
-  it('exposes manual agent task run method', async () => {
-    invoke.mockResolvedValueOnce({ ok: true, data: { taskId: 'task-1', runLogId: 'task-run-1' } })
-
-    await import('./index')
-    const api = exposeInMainWorld.mock.calls[0]?.[1] as {
-      agents: {
-        runTask: (agentId: string, taskId: string, request: unknown) => Promise<unknown>
-      }
-    }
-
-    await expect(api.agents.runTask('agent-1', 'task-1', { expectedRevision: 4 })).resolves.toEqual({
-      taskId: 'task-1',
-      runLogId: 'task-run-1'
-    })
-    expect(invoke).toHaveBeenCalledWith(IpcChannels.agentsRunTask, 'agent-1', 'task-1', { expectedRevision: 4 })
-  })
-
-  it('exposes manual agent task cancel method', async () => {
-    invoke.mockResolvedValueOnce({ ok: true, data: { runLogId: 'task-run-1', jobRunId: 'run-1', cancelled: true } })
-
-    await import('./index')
-    const api = exposeInMainWorld.mock.calls[0]?.[1] as {
-      agents: {
-        cancelTaskRun: (runLogId: string) => Promise<unknown>
-      }
-    }
-
-    await expect(api.agents.cancelTaskRun('task-run-1')).resolves.toEqual({
-      runLogId: 'task-run-1',
-      jobRunId: 'run-1',
-      cancelled: true
-    })
-    expect(invoke).toHaveBeenCalledWith(IpcChannels.agentsCancelTaskRun, 'task-run-1')
-  })
-
-  it('unwraps allowlisted task IPC failures into stable renderer error codes', async () => {
-    invoke
-      .mockResolvedValueOnce({ ok: false, error: { code: 'task-revision-conflict' } })
-      .mockResolvedValueOnce({ ok: false, error: { code: 'task-request-invalid' } })
-      .mockResolvedValueOnce({ ok: false, error: { code: 'task-not-runnable' } })
-    await import('./index')
-    const api = exposeInMainWorld.mock.calls[0]?.[1] as {
-      agents: { updateTask: Function; listTaskPage: Function; runTask: Function }
-    }
-    await expect(api.agents.updateTask('agent-1', 'task-1', { expectedRevision: 1, patch: {} })).rejects.toMatchObject({
-      code: 'task-revision-conflict'
-    })
-    await expect(api.agents.listTaskPage({ cursor: 'bad' })).rejects.toMatchObject({ code: 'task-request-invalid' })
-    await expect(api.agents.runTask('agent-1', 'task-1', { expectedRevision: 1 })).rejects.toMatchObject({
-      code: 'task-not-runnable'
-    })
-  })
-
-  it('recovers policy updates after an internal-error envelope without exposing persistence details', async () => {
-    invoke.mockResolvedValueOnce({ ok: false, error: { code: 'task-internal-error' } }).mockResolvedValueOnce({ ok: true, data: { preset: 'conservative' } })
-    await import('./index')
-    const api = exposeInMainWorld.mock.calls[0]?.[1] as { agents: { updateTaskAutomationPolicy: (input: unknown) => Promise<unknown> } }
-    await expect(api.agents.updateTaskAutomationPolicy({ policyPreset: 'conservative' })).rejects.toMatchObject({ code: 'task-internal-error' })
-    await expect(api.agents.updateTaskAutomationPolicy({ policyPreset: 'conservative' })).resolves.toEqual({ preset: 'conservative' })
-  })
-
   it('exposes provider runtime check methods', async () => {
     invoke
       .mockResolvedValueOnce({
@@ -589,7 +306,6 @@ describe('desktop preload platform api', () => {
       'applyModelSync',
       'cancelModelDetection',
       'detectModels',
-      'generateImage',
       // 全局只读快照：巡检结论是全局的，渲染层不能自己探（界面层不承担外部请求与调度）。
       'getInUseRetired',
       'getRuntimeCheckReport',
@@ -605,6 +321,7 @@ describe('desktop preload platform api', () => {
       'setCustomHeaders',
       'setDefaultChatModel',
       'setEnabled',
+      'setModelGatewayEnabled',
       'testConnection',
       'upsert'
     ])
@@ -612,63 +329,19 @@ describe('desktop preload platform api', () => {
     expect(invoke).toHaveBeenCalledWith(IpcChannels.modelProvidersRevealApiKey, 'openai')
   })
 
-  it('exposes image generation and editing on the same invoke with reference payloads', async () => {
-    const settled = {
-      ok: true,
-      messageId: 'message-1',
-      imageCount: 1,
-      images: [{ kind: 'image', mime: 'image/png', fileName: '0123456789abcdef.png', byteLength: 128 }]
-    }
-    invoke.mockResolvedValueOnce(settled).mockResolvedValueOnce(settled)
+
+  it('exposes the model gateway enable toggle on the model providers namespace', async () => {
+    invoke.mockResolvedValueOnce({ enabled: true, state: 'stopped' })
 
     await import('./index')
     const api = exposeInMainWorld.mock.calls[0]?.[1] as {
       modelProviders: {
-        generateImage: (input: {
-          providerId: string
-          modelId: string
-          prompt: string
-          topicId: string
-          size?: string
-          count?: number
-          operation?: 'generate' | 'edit'
-          sourceImage?: { fileName: string } | { mime: string; bytes: Uint8Array }
-        }) => Promise<unknown>
+        setModelGatewayEnabled: (enabled: boolean) => Promise<unknown>
       }
     }
 
-    const request = {
-      providerId: 'acme',
-      modelId: 'acme-image',
-      prompt: 'a red fox',
-      size: '512x512',
-      count: 2,
-      topicId: 'topic-1'
-    }
-    await expect(api.modelProviders.generateImage(request)).resolves.toEqual(settled)
-    expect(invoke).toHaveBeenCalledWith(IpcChannels.modelProvidersGenerateImage, 'acme', {
-      modelId: 'acme-image',
-      prompt: 'a red fox',
-      topicId: 'topic-1',
-      size: '512x512',
-      count: 2
-    })
-
-    // 编辑复用同一通道：只多一个 operation + 原图引用（文件名或字节），不新增 IPC 通道。
-    await api.modelProviders.generateImage({
-      ...request,
-      operation: 'edit',
-      sourceImage: { fileName: '0123456789abcdef.png' }
-    })
-    expect(invoke).toHaveBeenLastCalledWith(IpcChannels.modelProvidersGenerateImage, 'acme', {
-      modelId: 'acme-image',
-      prompt: 'a red fox',
-      topicId: 'topic-1',
-      size: '512x512',
-      count: 2,
-      operation: 'edit',
-      sourceImage: { fileName: '0123456789abcdef.png' }
-    })
+    await expect(api.modelProviders.setModelGatewayEnabled(true)).resolves.toEqual({ enabled: true, state: 'stopped' })
+    expect(invoke).toHaveBeenCalledWith(IpcChannels.modelProvidersSetModelGatewayEnabled, true)
   })
 
   it('exposes the PLAT-82 detection methods and their subscriptions', async () => {
@@ -823,7 +496,7 @@ describe('desktop preload platform api', () => {
       data: { status: 'connected' }
     })
     listener?.(null, {
-      productId: 'market-intelligence',
+      productId: 'crypto',
       event: 'marketData.stream.candleStream',
       data: { close: 999 }
     })

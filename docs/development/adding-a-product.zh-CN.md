@@ -2,71 +2,76 @@
 
 # 新增产品
 
-产品是通过 manifest 注册的可拆卸模块。平台不应该知道它的领域。
+产品是通过 manifest 注册的可拆卸壳。平台不需要知道它的领域，领域行为归 `capabilities/` 里的能力包，
+不归产品。
 
-## 1. 创建模块
+## 1. 建壳
 
 ```text
 products/<product-id>/
   product.manifest.ts
-  service/
-    bootstrap.ts
+  contracts/
+  catalogs/
   desktop/
     pages/
 ```
 
-最小产品可以只有 manifest 和一个页面。
+最小产品可以只有 manifest、契约/目录和页面。不要在产品的目录下建 `service/`、`application/`、
+`jobs/`、采集器或 `agents/`——那是能力层的职责。
 
 ## 2. 声明 manifest
 
-manifest 描述 shell 需要加载什么：
+manifest 说明壳要加载什么：
 
-- 产品 id 和显示名；
-- 菜单项和页面；
-- 设置面板；
-- service bootstrap；
-- 智能体 seed 或产品工具。
+- 产品 id 与显示名；
+- 启用的 `capabilities`（来自 `capabilities/*/capability.manifest.ts` 的能力 id）；
+- 壳贡献：菜单页、首页动作、渲染层启动模块、窗口入口；
+- `serviceRoutes`：由能力注册的 IPC 方法名；
+- 默认产品级智能体身份；
+- 可选 `notificationNamespace`：改名产品保留已签署通知 id 的兼容命名空间。
 
-贡献 id 要保持稳定。重命名页面或设置面板会改变深链接和已保存的偏好。
+保持贡献 id 稳定。改页面名或路由会改变深链与已保存偏好。
 
-## 3. 添加 service bootstrap
+## 3. 启用能力
 
-如果产品拥有后台工作，通过产品 service seam 注册。定时任务使用平台 job runtime；不要新增本地
-interval 或第二个队列。
+领域工作（源项、采集、存储、分析、卡片/详情、设置界面、作业）放 `capabilities/<name>`。在 manifest 的
+`capabilities` 数组里启用能力 id 即可。平台生成的 `capabilityAssembly` 会配置启用能力并注册它们的
+作业、IPC、工具与通知，产品不写 service bootstrap。
 
-bootstrap 接收平台依赖（供应商状态、语言、任务、存储），而不是自己构造另一份。
+页面组件与能力 UI 经公开入口（`@capabilities/<name>/ui`）获取；运行时读数据经
+`capabilities/<name>` / `readPorts`。跨能力只能走公开入口。
 
-## 4. 添加页面
+## 4. 加页面
 
-产品页面放在产品的 `desktop` 目录下。页面应使用平台 UI 约定、主题 token 和产品自己的 i18n 文案。
-
-shell 通过生成注册表加载页面，不直接 import。
+产品页面放产品的 `desktop` 目录。页面使用平台 UI 规范、主题 token 与本产品自己的 i18n 文案。shell 通过
+生成注册表加载页面，不直接 import。
 
 ## 5. 生成并运行
 
 ```bash
 pnpm generate:products
+pnpm generate:capabilities
 pnpm dev
 ```
 
-确认菜单项、页面和设置贡献只在产品存在时出现。
+确认菜单项、页面与贡献只在产品存在、且启用的能力已安装时出现。
 
-## 6. 测试删除
+## 6. 测试可删除性
 
 1. 删除 `products/<product-id>`。
-2. 重新生成注册表。
+2. 执行 `pnpm generate:products`。
 3. 启动应用。
 
-shell 必须仍能启动。如果失败，说明还有平台或 shell 文件 import 该产品。
+shell 必须仍然能启动。若失败，说明平台或壳还在 import 产品，或产品声明了不存在的能力。
 
-## 7. 添加测试
+## 7. 补测试
 
-至少覆盖：
+至少包括：
 
-- manifest 和生成注册表投影；
-- 使用假依赖的 service bootstrap；
+- manifest 与生成注册表投影；
+- 契约/路由形状；
 - 主路由的页面渲染；
-- 如果产品贡献关键接缝，加删除/边界保护。
+- 如果产品贡献了关键接口，再加一条删除/边界守卫。
 
 ## 下一步
 

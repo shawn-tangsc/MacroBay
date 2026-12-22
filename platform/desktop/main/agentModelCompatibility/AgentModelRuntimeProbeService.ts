@@ -1,4 +1,4 @@
-import type { AgentRuntimeId, AgentRuntimeProbeSnapshot } from '../../../ai/agent-platform/runtime/compatibility/agentRuntimeCompatibilityTypes'
+import type { AgentRuntimeId, AgentRuntimeProbeSnapshot } from '../../../ai/model-compatibility/agentRuntimeCompatibilityTypes'
 import type { ProviderState } from '../../../ai/providers/modelProviderTypes'
 import type { AgentModelGatewaySnapshot } from '../agentModelGateway/agentModelGatewayTypes'
 import { buildAgentModelProbeSignature } from './agentModelProbeSignature'

@@ -1,14 +1,33 @@
 import react from '@vitejs/plugin-react-swc'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import { resolve } from 'node:path'
+import type { Plugin } from 'vite'
+
+/**
+ * 能力包的渲染层入口（`ui/` 与 `settings/`）只给渲染层：主进程构建解析到它就直接失败，
+ * 免得 react / antd / CSS 被悄悄带进主进程 bundle（设计 §3.1.1 / §3.4.4 / G12）。
+ */
+function blockDataSourcesUi(): Plugin {
+  return {
+    name: 'block-data-sources-ui',
+    resolveId(id) {
+      if (/^@capabilities\/[^/]+\/(?:ui|settings)(?:\/|$)/u.test(id)) {
+        this.error(`capability renderer entry cannot be imported from the main process: ${id}`)
+      }
+      return null
+    }
+  }
+}
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin()],
+    plugins: [externalizeDepsPlugin(), blockDataSourcesUi()],
     resolve: {
       alias: {
         '@platform': resolve(__dirname, 'platform'),
-        '@data-capabilities': resolve(__dirname, 'data-capabilities'),
+        '@capabilities/event-watch/browser': resolve(__dirname, 'capabilities/event-watch/browser.ts'),
+        '@capabilities/data-sources/browser': resolve(__dirname, 'capabilities/data-sources/browser.ts'),
+        '@capabilities': resolve(__dirname, 'capabilities'),
         '@products': resolve(__dirname, 'products')
       }
     },
@@ -55,13 +74,19 @@ export default defineConfig({
       alias: {
         // 与 tsconfig / vitest 的别名保持一致：`@renderer` = 渲染器源码根（renderer/src）。
         '@renderer': resolve(__dirname, 'apps/desktop-shell/src/renderer/src'),
+        '@capabilities/data-sources/ui': resolve(__dirname, 'capabilities/data-sources/ui/index.ts'),
+        '@capabilities/settings-hub/ui': resolve(__dirname, 'capabilities/settings-hub/ui/index.ts'),
+        '@capabilities/event-watch/ui': resolve(__dirname, 'capabilities/event-watch/ui/index.ts'),
+        '@capabilities/event-watch/browser': resolve(__dirname, 'capabilities/event-watch/browser.ts'),
+        '@capabilities/we-media/ui': resolve(__dirname, 'capabilities/we-media/ui/index.ts'),
+        '@capabilities/data-sources/browser': resolve(__dirname, 'capabilities/data-sources/browser.ts'),
         '@platform': resolve(__dirname, 'platform'),
-        '@data-capabilities': resolve(__dirname, 'data-capabilities'),
+        '@capabilities': resolve(__dirname, 'capabilities'),
         '@products': resolve(__dirname, 'products'),
         // 打包用的图标只有一份：渲染层直接引它，不复制第二份（两份必然有一天不一致）。
         '@resources': resolve(__dirname, 'resources'),
         // 头像素材只有一份（与 `@resources` 同一条理由）：渲染层直接引仓库里那张图，不复制第二份。
-        '@brand': resolve(__dirname, 'assets/brand'),
+        '@avatars': resolve(__dirname, 'assets/avatars'),
         antd: resolve(__dirname, 'apps/desktop-shell/node_modules/antd'),
         dayjs: resolve(__dirname, 'apps/desktop-shell/node_modules/dayjs'),
         'lucide-react': resolve(__dirname, 'apps/desktop-shell/node_modules/lucide-react')

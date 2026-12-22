@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { ProductAgentToolResolvedRegistration } from '../../../ai/agent-platform/productTools/productAgentToolSchemas'
+import type { ProductAgentToolResolvedRegistration } from '../../../ai/product-tools/productAgentToolSchemas'
 
 import { resolveProductMcpTools, setProductMcpToolSource } from './productMcpTools'
 
@@ -12,7 +12,7 @@ function registration(
   overrides: Partial<ProductAgentToolResolvedRegistration> & { toolName: string }
 ): ProductAgentToolResolvedRegistration {
   return {
-    productId: 'market-intelligence',
+    productId: 'crypto',
     handlerId: `handler-${overrides.toolName}`,
     schemaVersion: 1,
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },

@@ -44,21 +44,21 @@ describe('jobIpcHandlers', () => {
     const schedules = createJobScheduleQueryService({
       runtime: {
         listSchedules: () => [{
-          id: 'market-intelligence.source.crypto-news',
+          id: 'crypto.source.crypto-news',
           audience: 'user',
-          owner: 'product',
-          productId: 'market-intelligence',
+          owner: 'capability',
+          capabilityId: 'crypto',
           handlerId: 'intelligence-source',
           title: 'Crypto news collection',
           trigger: { kind: 'interval', intervalMs: 900_000, anchor: 'lastComplete' },
-          payload: { credentialRef: 'vault://market-intelligence/news', prompt: 'internal instruction' }
+          payload: { credentialRef: 'vault://crypto/news', prompt: 'internal instruction' }
         }],
         listRuns: () => [{
           id: 'run-1',
-          definitionId: 'market-intelligence.source.crypto-news',
+          definitionId: 'crypto.source.crypto-news',
           handlerId: 'intelligence-source',
-          owner: 'product',
-          productId: 'market-intelligence',
+          owner: 'capability',
+          capabilityId: 'crypto',
           title: 'Crypto news collection',
           status: 'completed',
           trigger: { kind: 'manual' },
@@ -79,10 +79,11 @@ describe('jobIpcHandlers', () => {
     expect(handles.has(IpcChannels.jobsListSchedules)).toBe(true)
     const views = await handles.get(IpcChannels.jobsListSchedules)?.({}) as unknown[]
     expect(views).toEqual([{
-      id: 'market-intelligence.source.crypto-news',
+      id: 'crypto.source.crypto-news',
       title: 'Crypto news collection',
-      owner: 'product',
-      productId: 'market-intelligence',
+      owner: 'capability',
+      capabilityId: 'crypto',
+      capabilityName: null,
       trigger: { kind: 'interval', intervalMs: 900_000, anchor: 'lastComplete' },
       registered: true,
       nextRunAt: '2026-07-17T08:15:02.000Z',

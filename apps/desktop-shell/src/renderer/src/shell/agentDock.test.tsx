@@ -8,8 +8,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellAgentDock } from './agentDock'
-import { BYPASS_DRAWER_EVENT } from './bypass/bypassEmbedEvents'
-import { requestBypassEmbedDrawer, resetBypassEmbedHostOwner } from './bypass/bypassEmbedOwnership'
 
 /**
  * 壳层这一半的判据：那颗全局浮钮在不在、点下去是不是发那条「开 DSH 抽屉」的事件、
@@ -24,12 +22,15 @@ let root: Root | undefined
 afterEach(async () => {
   await act(async () => root?.unmount())
   root = undefined
+  vi.useRealTimers()
   document.body.replaceChildren()
 })
 
 beforeEach(() => {
   document.body.replaceChildren()
-  resetBypassEmbedHostOwner()
+  ;(window as unknown as { platform: Record<string, unknown> }).platform = {
+    agentWindow: { open: vi.fn(async () => ({ status: 'open' })), status: vi.fn(async () => ({ status: 'idle' })), retry: vi.fn(async () => ({ status: 'open' })) }
+  }
 })
 
 async function mount(): Promise<HTMLElement> {
@@ -37,9 +38,21 @@ async function mount(): Promise<HTMLElement> {
   document.body.append(host)
   root = createRoot(host)
   act(() => {
-    root!.render(<ShellAgentDock label="小道童一卦" labelKey="nav.bypass" />)
+    root!.render(
+      <ShellAgentDock
+        label="小道童一卦"
+        labelKey="nav.chief"
+        statusLabels={{
+          starting: '小道童正在启动',
+          open: '小道童已打开',
+          failed: '小道童启动失败，点按重试'
+        }}
+      />
+    )
   })
   await act(async () => {
+    await Promise.resolve()
+    await Promise.resolve()
     await Promise.resolve()
   })
   return host
@@ -55,59 +68,16 @@ describe('ShellAgentDock：全局浮钮', () => {
 
     const button = dockButton()
     expect(button).not.toBeNull()
-    // `BypassEmbedDrawer` 关闭时按这个属性回焦，缺了就是静默把焦点丢回 body。
+    // `DshDrawer` 关闭时按这个属性回焦，缺了就是静默把焦点丢回 body。
     expect(button?.getAttribute('aria-label')).toBe('小道童一卦')
   })
 
-  it('opens the existing DSH drawer when clicked: one app-shell event, open: true', async () => {
-    const received: unknown[] = []
-    const listener = (event: Event): void => {
-      received.push((event as CustomEvent).detail)
-    }
-    window.addEventListener(BYPASS_DRAWER_EVENT, listener)
+  it('opens the standalone agent window when clicked', async () => {
     await mount()
-
+    const open = (window as unknown as { platform: { agentWindow: { open: ReturnType<typeof vi.fn> } } }).platform.agentWindow.open
     await act(async () => dockButton()?.click())
-
-    expect(received).toEqual([{ open: true }])
-    // 宿主自己不开任何面板：点完屏上仍然只有那颗钮。
+    expect(open).toHaveBeenCalledTimes(1)
     expect(document.querySelector('[role="dialog"]')).toBeNull()
-    window.removeEventListener(BYPASS_DRAWER_EVENT, listener)
-  })
-
-  /**
-   * 「抽屉开着」这件事读的是**共享的权威状态**（`bypassEmbedOwnership`），不是这里自己数事件。
-   *
-   * 2026-12-06 真机（窄窗口）钮不见了：自己监听事件时，一条不带 detail 的偶发事件会被当成
-   * 「还开着」，钮就永久藏住。所以三条判据：共享状态开→藏、关→回、偶发事件不许藏。
-   */
-  it('hides while the drawer is really open and comes back however it closed', async () => {
-    await mount()
-    expect(dockButton()).not.toBeNull()
-
-    await act(async () => {
-      requestBypassEmbedDrawer(true)
-    })
-    // 抽屉整屏占着，再露一颗入口就是第二层。
-    expect(dockButton()).toBeNull()
-
-    // 关闭键 / 遮罩 / Esc / 组件卸载，最后都落到这一处撤销。
-    await act(async () => {
-      requestBypassEmbedDrawer(false)
-    })
-    expect(dockButton()).not.toBeNull()
-  })
-
-  it('an incidental event without detail must not hide the button for good', async () => {
-    await mount()
-    expect(dockButton()).not.toBeNull()
-
-    await act(async () => {
-      window.dispatchEvent(new CustomEvent(BYPASS_DRAWER_EVENT))
-      await Promise.resolve()
-    })
-
-    expect(dockButton()).not.toBeNull()
   })
 
   it('is the same control at both tiers: 56 wide, 44 narrow, both draggable and non-scrolling', async () => {
@@ -216,5 +186,167 @@ describe('ShellAgentDock：未读 0 → >0 的边沿', () => {
     await notify(0)
     await notify(1)
     expect(dockButton()?.hasAttribute('data-pulse')).toBe(true)
+  })
+})
+
+describe('ShellAgentDock：浮钮四态', () => {
+  type AgentWindowApi = {
+    open: ReturnType<typeof vi.fn>
+    status: ReturnType<typeof vi.fn>
+    retry: ReturnType<typeof vi.fn>
+  }
+
+  function api(): AgentWindowApi {
+    return (window as unknown as { platform: { agentWindow: AgentWindowApi } }).platform.agentWindow
+  }
+
+  it('启动中：显示忙碌指示与读屏名，并在打开请求未回来时不重复触发', async () => {
+    let resolveOpen: (value: { status: 'open' }) => void = () => undefined
+    api().open.mockImplementation(() => new Promise((resolve) => { resolveOpen = resolve }))
+    await mount()
+
+    await act(async () => dockButton()?.click())
+    expect(api().open).toHaveBeenCalledTimes(1)
+    const button = dockButton()
+    expect(button?.getAttribute('data-state')).toBe('starting')
+    expect(button?.getAttribute('aria-busy')).toBe('true')
+    expect(button?.getAttribute('aria-label')).toBe('小道童正在启动')
+    expect(button?.querySelector('.loading-spinner')).not.toBeNull()
+
+    await act(async () => dockButton()?.click())
+    expect(api().open).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      resolveOpen({ status: 'open' })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(dockButton()?.getAttribute('data-state')).toBe('open')
+    expect(dockButton()?.getAttribute('aria-label')).toBe('小道童已打开')
+  })
+
+  it('未开态由 status 同步回来；已开态有可见区分', async () => {
+    api().status.mockResolvedValue({ status: 'open' })
+    await mount()
+    expect(dockButton()?.getAttribute('data-state')).toBe('open')
+    expect(dockButton()?.getAttribute('aria-label')).toBe('小道童已打开')
+  })
+
+  it('失败态：读屏名说可重试，点击走 retry 而不是 open', async () => {
+    api().status.mockResolvedValue({ status: 'failed' })
+    api().retry.mockResolvedValue({ status: 'open' })
+    await mount()
+
+    expect(dockButton()?.getAttribute('data-state')).toBe('failed')
+    expect(dockButton()?.getAttribute('aria-label')).toBe('小道童启动失败，点按重试')
+    await act(async () => dockButton()?.click())
+    expect(api().retry).toHaveBeenCalledTimes(1)
+    expect(api().open).not.toHaveBeenCalled()
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(dockButton()?.getAttribute('data-state')).toBe('open')
+  })
+})
+
+describe('ShellAgentDock：starting 期间轮询状态', () => {
+  type AgentWindowApi = {
+    open: ReturnType<typeof vi.fn>
+    status: ReturnType<typeof vi.fn>
+    retry: ReturnType<typeof vi.fn>
+  }
+
+  function api(): AgentWindowApi {
+    return (window as unknown as { platform: { agentWindow: AgentWindowApi } }).platform.agentWindow
+  }
+
+  it('mount 读到 starting 后轮询到 open：按钮转 open 并停止轮询', async () => {
+    vi.useFakeTimers()
+    api().status
+      .mockResolvedValueOnce({ status: 'starting' })
+      .mockResolvedValue({ status: 'open' })
+    await mount()
+    expect(dockButton()?.getAttribute('data-state')).toBe('starting')
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500)
+    })
+    expect(dockButton()?.getAttribute('data-state')).toBe('open')
+    expect(dockButton()?.getAttribute('aria-label')).toBe('小道童已打开')
+    const callsAtOpen = api().status.mock.calls.length
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000)
+    })
+    expect(api().status.mock.calls.length).toBe(callsAtOpen)
+  })
+
+  it('轮询读到 failed：显示失败态，点击走 retry 而不是 open', async () => {
+    vi.useFakeTimers()
+    api().status
+      .mockResolvedValueOnce({ status: 'starting' })
+      .mockResolvedValue({ status: 'failed', reason: 'load-failed' })
+    api().retry.mockResolvedValue({ status: 'open' })
+    await mount()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500)
+    })
+    expect(dockButton()?.getAttribute('data-state')).toBe('failed')
+    expect(dockButton()?.getAttribute('aria-label')).toBe('小道童启动失败，点按重试')
+
+    await act(async () => dockButton()?.click())
+    expect(api().retry).toHaveBeenCalledTimes(1)
+    expect(api().open).not.toHaveBeenCalled()
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(dockButton()?.getAttribute('data-state')).toBe('open')
+  })
+
+  it('长时间停在 starting（30s）落失败态且可重试', async () => {
+    vi.useFakeTimers()
+    api().status.mockResolvedValue({ status: 'starting' })
+    api().retry.mockResolvedValue({ status: 'open' })
+    await mount()
+    expect(dockButton()?.getAttribute('data-state')).toBe('starting')
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000)
+    })
+    expect(dockButton()?.getAttribute('data-state')).toBe('failed')
+
+    await act(async () => dockButton()?.click())
+    expect(api().retry).toHaveBeenCalledTimes(1)
+  })
+
+  it('unmount 清除轮询定时器', async () => {
+    vi.useFakeTimers()
+    api().status.mockResolvedValue({ status: 'starting' })
+    await mount()
+    const beforeUnmount = api().status.mock.calls.length
+    await act(async () => root?.unmount())
+    root = undefined
+    document.body.replaceChildren()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000)
+    })
+    expect(api().status.mock.calls.length).toBe(beforeUnmount)
+  })
+
+  it('idle 不轮询', async () => {
+    api().status.mockResolvedValue({ status: 'idle' })
+    await mount()
+    // idle 态宿主不写 data-state（属性只给 starting/open/failed 三态）。
+    expect(dockButton()?.getAttribute('data-state')).toBeNull()
+    expect(dockButton()?.getAttribute('aria-label')).toBe('小道童一卦')
+    expect(api().status).toHaveBeenCalledTimes(1)
+    // 轮询间隔 500ms：等过一个周期仍只有挂载那次同步。
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 600))
+    })
+    expect(api().status).toHaveBeenCalledTimes(1)
   })
 })

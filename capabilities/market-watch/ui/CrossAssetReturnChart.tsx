@@ -1,0 +1,399 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useChartVisibilityPause } from './useChartVisibilityPause'
+import { useNearViewport } from './useNearViewport'
+import { OFFLINE_CHART_SIZE, measureChartHost } from './crossAssetChartSize'
+import { Button } from 'antd'
+import * as echarts from 'echarts/core'
+import { LineChart } from 'echarts/charts'
+import { GridComponent, MarkLineComponent, MarkPointComponent, TooltipComponent } from 'echarts/components'
+import { SVGRenderer } from 'echarts/renderers'
+import { crossAssetContractPolicy } from '@capabilities/market-watch/browser'
+import type { CrossAssetId, CrossAssetMacroProxyId, CrossAssetSnapshot } from '@capabilities/market-watch/browser'
+import type { CrossAssetEventLine } from './crossAssetEventLines'
+import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
+import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
+import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
+import { crossAssetChartOption, formatReturnPercent, CROSS_ASSET_CHART_GRID } from './crossAssetReturnChartOptions'
+import { placeEventLabels, eventLabelBandHeight, EVENT_LABEL_ROW_PX } from './crossAssetEventLabelLayout'
+import { CrossAssetEventLabelBand } from './CrossAssetEventLabelBand'
+import { readCrossAssetChartFonts, readCrossAssetChartPalette } from './crossAssetChartTheme'
+import { crossingMarksOf, latestCrossingSentence as latestCrossingSentenceOf } from './crossAssetChartCrossings'
+import { linePercentInWindow } from './crossAssetChartWindow'
+import {
+  chartLinesHiddenBy, crossAssetChartLines, isCryptoLine, linesWithoutComparableData, pointsOfLine, type CrossAssetChartLineId, type LineId
+} from './crossAssetChartLines'
+
+/* 这些仍从本文件对外导出：调用方与用例一直从这里拿，搬家不改契约。 */
+export { chartLinesHiddenBy, crossAssetChartLines, linesWithoutComparableData } from './crossAssetChartLines'
+export type { CrossAssetChartLineId } from './crossAssetChartLines'
+
+/** 两段线各自的口径：币种三腿在主快照里，美元/黄金两条参照在宏观快照里。 */
+const CRYPTO_LINES = ['index', 'btc', 'eth'] as const satisfies readonly CrossAssetId[]
+const MACRO_LINES = ['dxy', 'gold'] as const satisfies readonly CrossAssetMacroProxyId[]
+
+/**
+ * 注册集合**钉死在这里**：这张图只用折线、网格、浮层与标线，加 SVG 渲染器，不整包引 ECharts。
+ * 用例按这个数组逐个比对（多注册一个、少注册一个、换成 `import *` 都会红）。
+ *
+ * 为什么用 SVG 渲染器：这个 workspace 跑在 Electron 里，也要在 happy-dom 的用例里渲染，SVG 两种环境
+ * 都不需要 canvas。
+ */
+export const CHART_MODULES = [LineChart, GridComponent, TooltipComponent, MarkLineComponent, MarkPointComponent, SVGRenderer] as const
+
+echarts.use([...CHART_MODULES])
+
+/**
+ * 量不到容器尺寸时（离屏首帧、用例环境，`clientWidth` 为 0）先按这个尺寸画一份，布局一出现就换成真值。
+ * 它**不是**图框高度：高度由 CSS 的地板与行高决定，这里只是给「量不出来」那一刻一个能画的画布。
+ */
+type Text = {
+  chart: string; assets: Record<CrossAssetId, string>; macroAssets: Record<CrossAssetMacroProxyId, string>
+  noData: string; forming: string
+  /** 图例里那条本段没有可比数据的线，名字后面说一句（原因在图标题的 ⓘ 里）。说的是数据，不是渲染。 */
+  lineNoComparableData: string
+  /** What a line's tooltip and its accessible name read: the time, then what happened. */
+  eventLine: string; eventsCollapsed: string
+  /** 同一条线上多个名字之间的分隔符（由文案给：写死顿号会让英文界面出现「A、B」）。 */
+  eventLineSeparator: string
+  /** 发布族 id → 族名：同一分钟同族多测度只出一个名字。 */
+  eventFamily: Record<string, string>
+  /** 相对强弱换人：图例末尾那一项、图下那句、以及「A 超过 B」的句式。 */
+  crossingLegend: string; crossingLatest: string; crossingName: string
+  /** 同一分钟里官方与 provider 都在、却没能确认是同一条发布时，线上要说明这件事（设计 145 §8 B）。 */
+  eventLineIdentityUnconfirmed: string
+}
+
+/** 整段视窗：这张图不缩放，事件竖线与曲线始终按整段窗口对齐。 */
+const FULL_WINDOW = { start: 0, end: 100 } as const
+
+/** 数据缺席时给渲染层用的空曲线：读的是它，不是 `undefined.index`。 */
+const EMPTY_CURVES: CrossAssetSnapshot['curves'] = { index: [], btc: [], eth: [] }
+
+export function CrossAssetReturnChart({ curves: curvesProp, macroCurves, forming, events, eventsCollapsed, crossings, onSelectEvent, text, hiddenLines, dataState = 'ready' }: {
+  /**
+   * 这一窗的曲线。**可以缺席**：数据没到、或整段读失败时调用点可能拿不到它——那时组件不许去读
+   * `undefined.index`，而是按 `dataState` 走空态或什么都不画（真机 2026-12-10 的 `reading 'length'`）。
+   */
+  curves?: CrossAssetSnapshot['curves']; macroCurves?: CrossAssetSnapshot['macroCurves']
+  /**
+   * 数据这一刻是什么，只有三档：
+   * - `ready`：正常画；
+   * - `empty`：**确实没有**（这一窗就是空的），画空图框 + 每行「本段无数据」；
+   * - `unreadable`：**读不到**，这块什么都不画——错误文案与重试归调用点，不许在这里冒充「没有数据」。
+   */
+  dataState?: 'ready' | 'empty' | 'unreadable'
+  /**
+   * 读者在设置里关掉的格：这些线连同图例一起不画（不是画 0、不是灰掉）。
+   * 与图内那颗「点图例隐藏」是两件事：那个是读者临时看图，这个是这一格根本不读。
+   */
+  hiddenLines?: readonly CrossAssetChartLineId[]
+  forming?: CrossAssetSnapshot['forming']; text: Text
+  /**
+   * 这一窗的相对强弱换人（快照已经按「每对最近一次」收敛）。标记的 y 这里算：用**正在画的序列**在那一格
+   * 的两个值取交点，任一条没有值就不画——绝不挪高度、不补点。
+   */
+  crossings?: CrossAssetSnapshot['relativeStrengthCrossings']
+  /** The window's high-importance calendar events, already reduced to one line per minute. */
+  events?: readonly CrossAssetEventLine[]
+  /** How many lines the cap left out, so the reader is told the plot is not the whole calendar. */
+  eventsCollapsed?: number
+  onSelectEvent?: (line: CrossAssetEventLine) => void
+}): React.ReactElement {
+  const formatTime = useShellTimeFormat()
+  const timeZone = useShellTimeZone()
+  /**
+   * 轴刻度用紧凑口径：同日 `HH:mm`、跨日 `MM-DD HH:mm`，不带时区——几个刻度各印一遍 `GMT+8` 会互相压字。
+   *
+   * **必须 `useCallback`**：它进 `labels` 的 memo，而 `labels` 是重建图表的依赖之一。每次渲染换个身份
+   * 就等于每次渲染都 `dispose` 再 `init` 一遍 ECharts——悬停读数与数据更新都会重建整张图。
+   */
+  const formatTick = useCallback(
+    (instant: string): string => formatShellClock(instant, { timeZone }) ?? formatTime(instant),
+    [formatTime, timeZone]
+  )
+  const [hidden, setHidden] = useState<readonly LineId[]>([])
+  /** 键盘读数停在第几格（ECharts 的浮层由指针驱动，键盘得自己记位置）。 */
+  const [inspected, setInspected] = useState<number | null>(null)
+  const hostRef = useRef<HTMLDivElement | null>(null)
+  /** 名字带的容器：每帧同步时要改它的高度与每一块的横坐标。 */
+  const bandRef = useRef<HTMLDivElement | null>(null)
+  /** 手势挂在**绘图区**这一层：`svg` 是 ECharts 的，事件照样冒泡到这里。 */
+  const plotRef = useRef<HTMLDivElement | null>(null)
+  /** 竖线那条轨道：`rendered` 里按库的当下视窗重摆每一条（见 `syncEventLines`）。 */
+  const trackRef = useRef<HTMLDivElement | null>(null)
+  /** 绘图区实宽：竖线名字挂左还是右要靠它算「左边还剩多少」。量不到时用离屏兜底宽。 */
+  const [plotWidth, setPlotWidth] = useState(0)
+  const chartRef = useRef<echarts.ECharts | null>(null)
+
+  /**
+   * 数据的三态在这一个地方定：缺席 = 读不到（什么都不画，错误态归调用点）；调用点说 `empty`
+   * 才画空框。**不许**把缺席当成「确实没有」，那是两种事（用户 2026-11-01）。
+   */
+  const curves = curvesProp ?? EMPTY_CURVES
+  const showsFrame = curvesProp !== undefined || dataState === 'empty'
+  const dataReady = curvesProp !== undefined && dataState !== 'unreadable'
+  /** Macro lines are drawn only when the wire carried them, and only when they have a curve at all. */
+  const listed: readonly LineId[] = [...CRYPTO_LINES, ...MACRO_LINES.filter(proxy => (macroCurves?.[proxy]?.length ?? 0) > 0)]
+    .filter(id => hiddenLines?.includes(id as CrossAssetChartLineId) !== true)
+  const visible = listed.filter(id => !hidden.includes(id))
+  const withoutComparableData = linesWithoutComparableData({
+    curves, ...(macroCurves === undefined ? {} : { macroCurves }), ...(forming === undefined ? {} : { forming })
+  })
+  const labelOf = (id: LineId): string => id in curves ? text.assets[id as CrossAssetId] : text.macroAssets[id as CrossAssetMacroProxyId]
+
+  /**
+   * 横轴：收盘那几格的时刻 ∪ 未闭合那一刻。**同一个时刻只出现一次**，五条线（含虚线尾）逐格对齐，
+   * 任何一条缺这一格就是断线。
+   */
+  const grid = useMemo(() => [...new Set([
+    ...curves.index.map(point => Date.parse(point.at)),
+    ...CRYPTO_LINES.flatMap(line => {
+      const tail = forming?.[line]
+      return tail ? [Date.parse(tail.at)] : []
+    })
+  ])].sort((left, right) => left - right), [curves.index, forming])
+
+  const labels = useMemo(() => grid.map(at => formatTick(new Date(at).toISOString())), [grid, formatTick])
+
+  const instants = useMemo(() => grid.map(at => formatTime(new Date(at).toISOString(), 'second')), [grid, formatTime])
+
+  /** 换人里那两条腿的名字：与图例、与旁边的行同名（一格一个仪器名）。 */
+  const crossingNameOf = useCallback((id: CrossAssetChartLineId): string =>
+    id === 'dxy' || id === 'gold' ? text.macroAssets[id] : text.assets[id], [text])
+
+  /**
+   * 菱形跟着**看得见的腿**走：一对里任一腿被图例关掉，这枚就不画（`visible` 是同一份名单，
+   * 所以「关掉 ETH，BTC↔ETH 那枚仍贴在 BTC 线上」不会发生）。
+   */
+  const crossingMarks = useMemo(() => crossingMarksOf({
+    crossings, curves, macroCurves, visible, grid, labels
+  }), [crossings, curves, macroCurves, grid, labels, visible.join('|')])
+
+  const latestCrossingSentence = useMemo(() => latestCrossingSentenceOf({
+    crossings,
+    copy: { crossingLatest: text.crossingLatest, crossingName: text.crossingName },
+    nameOf: crossingNameOf,
+    clockOf: instant => formatTime(instant, 'minute')
+  }), [crossings, text, crossingNameOf, formatTime])
+
+  /**
+   * 两个判据都**必须无条件调用**（真机 2026-12-10 崩溃）：以前写成
+   * `!useChartVisibilityPause() && useNearViewport(plotRef)`，页签一切走就短路掉第二个 hook，
+   * hooks 顺序当场变——React 报「change in the order of Hooks」，并在同一次渲染里读 undefined 崩。
+   * 判据合成放后面，hook 调用不许进任何条件分支。
+   */
+  const paused = useChartVisibilityPause()
+  const nearViewport = useNearViewport(plotRef)
+  // 页签不可见、或还没滚到附近（提前 300px）、或数据根本没到，都不干活；判据在 `echarts.init` 之前生效。
+  const shouldDraw = dataReady && !paused && nearViewport
+  useEffect(() => {
+    if (!shouldDraw) return undefined
+    const element = hostRef.current
+    if (element === null || visible.length === 0 || grid.length < 2) return undefined
+    /**
+     * 宽高**只从容器量**，不再用一个写死的数。上一版写死 200 高：图框地板是 150/116，库按 200 排版、
+     * `svg` 又被 CSS 拉成 100% 高，等于把刻度压扁；宽度取 `|| 640` 则会在量到 0 时画出一份错的尺寸。
+     * 容器当下没布局（宽高 0，离屏首帧与用例环境）就返回 `undefined`，由调用方兜底。
+     */
+    // **复用实例**（2026-12-09「切页面很卡」）：切页时 paused 翻回 false 会让本 effect 重跑，
+    // 上一版因此每次都 init 一遍；实例只在卸载时销毁（下一个 effect）。
+    const created = chartRef.current ?? echarts.init(element, undefined, { renderer: 'svg', ...(measureChartHost(element) ?? OFFLINE_CHART_SIZE) })
+    chartRef.current = created
+    // 名字挂哪一侧要按实宽算；同一个数不会引起重渲染，也不在画图依赖里（不会重建实例）。
+    setPlotWidth(measureChartHost(element)?.width ?? OFFLINE_CHART_SIZE.width)
+    const resizeToElement = (): void => {
+      const size = measureChartHost(element)
+      if (size === undefined) return
+      created.resize(size)
+      setPlotWidth(size.width)
+    }
+    const palette = readCrossAssetChartPalette(element)
+    const fonts = readCrossAssetChartFonts(element)
+    const series = visible.map(id => {
+      const points = new Map(pointsOfLine(curves, macroCurves, id).map(point => [Date.parse(point.at), point.returnPercent]))
+      const tail = isCryptoLine(id) ? forming?.[id as CrossAssetId] : undefined
+      const tailAt = tail === undefined || tail === null ? undefined : Date.parse(tail.at)
+      const values = grid.map(at => (tailAt !== undefined && at === tailAt ? tail!.returnPercent : points.get(at) ?? null))
+      const formingIndex = tailAt === undefined ? undefined : grid.indexOf(tailAt)
+      return {
+        id,
+        name: labelOf(id),
+        color: palette.lines[id as keyof typeof palette.lines],
+        values,
+        ...(formingIndex === undefined || formingIndex < 1 ? {} : { formingIndex })
+      }
+    })
+    created.setOption(crossAssetChartOption({
+      labels, instants, series,
+      theme: { palette, fonts }, copy: { noData: text.noData, forming: text.forming },
+      crossings: crossingMarks
+    }), true)
+    /**
+     * **每画完一帧就把竖线摆一次**（用户 2026-11-27：「socket 小范围动的时候，曲线跟着走了、事件竖线没跟着走」）。
+     *
+     * 竖线是 HTML 按钮，位置按整段窗口百分比摆；每画完一帧同步一次，数据推进时它与曲线同帧更新。
+     */
+    const syncEventLines = (): void => {
+      const track = trackRef.current
+      if (track === null) return
+      const first = grid[0]
+      const last = grid[grid.length - 1]
+      if (first === undefined || last === undefined) return
+      const wide = Math.max(0, element.clientWidth - CROSS_ASSET_CHART_GRID.left - CROSS_ASSET_CHART_GRID.right)
+      const layout = { leftInset: CROSS_ASSET_CHART_GRID.left, trackWidth: wide } as const
+      // 一次算完所有线的百分比再统一排布：行是**互相**让出来的，逐条各算各的必然压在一起。
+      const nodes = [...track.querySelectorAll<HTMLElement>('[data-event-marker]')]
+      const entries = nodes.flatMap((node) => {
+        const percent = linePercentInWindow({ atMs: Number(node.dataset.eventMarker), firstMs: first, lastMs: last, zoom: FULL_WINDOW })
+        return percent === undefined ? [] : [{ node, percent, label: node.dataset.eventLabel ?? '' }]
+      })
+      const placements = placeEventLabels(entries.map(entry => ({ leftPercent: entry.percent, label: entry.label })), layout)
+      const band = bandRef.current
+      if (band !== null) band.style.height = `${eventLabelBandHeight(placements)}px`
+      entries.forEach((entry, position) => {
+        const placement = placements[position]
+        if (placement === undefined) return
+        entry.node.style.left = `${entry.percent}%`
+        const chip = band?.querySelector<HTMLElement>(`[data-event-line="${entry.node.dataset.eventMarker ?? ''}"]`)
+        if (chip === undefined || chip === null) return
+        chip.style.left = `${placement.centerPx}px`
+        chip.dataset.row = String(placement.row)
+        chip.style.top = `${placement.row * EVENT_LABEL_ROW_PX}px`
+      })
+    }
+    /**
+     * 容器尺寸变了（窗口缩放、抽屉推开、首次布局晚于这次 effect）就重量一次再画：ECharts 不会自己
+     * 跟着 DOM 走。`ResizeObserver` 缺席时（用例环境）退回一次 `requestAnimationFrame`。
+     */
+    const zr = created.getZr()
+    zr.on('rendered', syncEventLines)
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => { resizeToElement() })
+    observer?.observe(element)
+    const frame = observer !== undefined || typeof requestAnimationFrame === 'undefined'
+      ? undefined
+      : requestAnimationFrame(() => { resizeToElement() })
+    return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame)
+      observer?.disconnect()
+      zr.off('rendered', syncEventLines)
+      // **不在这里 dispose**：实例跨数据更新、跨隐藏/显示复用，只有卸载才销毁（下一个 effect）。
+    }
+    // 五条线的数据、图例开关与文案都在 `series` / `labels` / `instants` 里；换一份就整块重画。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shouldDraw, curves, macroCurves, forming, hidden, text.noData, text.forming, grid, labels, instants, visible.map(id => id).join('|')])
+
+  // 唯一销毁点：组件卸载（或换了宿主节点）。切页、数据变化都不销毁实例。
+  useEffect(() => () => {
+    chartRef.current?.dispose()
+    chartRef.current = null
+  }, [])
+
+  /** 事件竖线按视窗摆位：视窗外的整条不画（画出来会挤在图边）。 */
+  const eventPercent = (atMs: number): number | undefined => {
+    const first = grid[0]
+    const last = grid[grid.length - 1]
+    if (first === undefined || last === undefined) return undefined
+    return linePercentInWindow({ atMs, firstMs: first, lastMs: last, zoom: FULL_WINDOW })
+  }
+  /**
+   * 事件竖线要落在 ECharts 的**数据区**里，不是整块绘图区：库在左右各留了内边距（`CROSS_ASSET_CHART_GRID`），
+   * 拿整宽百分比去摆会跟曲线错开（探针 2026-11-27 量到左端差 46px、右端差 16px）。
+   *
+   * 做法是一条**定位轨道**：轨道自己左缩 46、右缩 16，竖线在里面按百分比摆。这样两端内边距只在一处
+   * （`CROSS_ASSET_CHART_GRID`）声明，竖线跟曲线共用同一套坐标，缩放时一起动；也不用 `calc()` 的乘除——
+   * 那条写法在 CSS 引擎里支持不一（happy-dom 直接解析成空串）。
+   */
+  /** 数据区宽（扣掉 ECharts 左右的内边距）——竖线百分比与名字在图上的横坐标都按这一块算。 */
+  const trackWidth = Math.max(0, (plotWidth || OFFLINE_CHART_SIZE.width) - CROSS_ASSET_CHART_GRID.left - CROSS_ASSET_CHART_GRID.right)
+  const drawnEvents = (events ?? []).flatMap(line => {
+    const left = eventPercent(line.atMs)
+    return left === undefined ? [] : [{ line, left }]
+  })
+  const eventLayout = { leftInset: CROSS_ASSET_CHART_GRID.left, trackWidth } as const
+  const eventPlacements = placeEventLabels(drawnEvents.map(entry => ({ leftPercent: entry.left, label: entry.line.label })), eventLayout)
+  /** 键盘读数：把浮层移到这一格，并让读屏念出来（ECharts 的浮层本身不读屏）。 */
+  const inspect = (index: number): void => {
+    if (grid.length === 0) return
+    const next = Math.min(grid.length - 1, Math.max(0, index))
+    setInspected(next)
+    chartRef.current?.dispatchAction({ type: 'showTip', seriesIndex: 0, dataIndex: next })
+  }
+  const inspectedText = inspected === null ? '' : [
+    instants[inspected] ?? '',
+    ...visible.map(id => {
+      const points = new Map(pointsOfLine(curves, macroCurves, id).map(point => [Date.parse(point.at), point.returnPercent]))
+      const tail = isCryptoLine(id) ? forming?.[id as CrossAssetId] : undefined
+      const at = grid[inspected]
+      const value = at !== undefined && tail && Date.parse(tail.at) === at ? tail.returnPercent : (at === undefined ? null : points.get(at) ?? null)
+      return `${labelOf(id)} ${value === null || value === undefined ? text.noData : formatReturnPercent(value)}`
+    })
+  ].join('；')
+
+  // 读不到：这块不画任何东西（调用点有错误态与重试）；空态留给上面那套「本段无数据」的空框。
+  if (!showsFrame) return <></>
+
+  return <div className="mi-cross-asset__chart" data-chart-state={dataState}>
+    <div className="mi-cross-asset__legend">{listed.map(id => (
+      // 本段没有可比数据的那一条不是控件：这条线本来就没有画出来，点它没有任何可见结果，留着就是假控件
+      // （界面设计 2026-11-16）。它只说这条线的数据怎么了——没有颜色点、不可点、没有按下态；
+      // 为什么没有仍在图标题那颗 ⓘ 里，不在这里开第二个入口。有数据的照旧是切换按钮。
+      withoutComparableData.includes(id)
+        ? <span className="mi-cross-asset__legend-no-data" data-asset={id} data-no-comparable-data={id} key={id}>
+            {labelOf(id)}<small>{text.lineNoComparableData}</small>
+          </span>
+        : <Button key={id} type="text" size="small" data-asset={id} aria-pressed={visible.includes(id)} disabled={visible.length === 1 && visible.includes(id)}
+            onClick={() => setHidden(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id])}><i />{labelOf(id)}</Button>
+    ))}
+    {/* 换人不是一条线：它是图上一枚菱形。所以这一项不是控件（没有按下态、点它没有可见结果）。 */}
+    {crossingMarks.length === 0 ? null : <span className="mi-cross-asset__legend-crossing" data-cross-asset-crossing>
+      <i className="mi-cross-asset__legend-crossing-sep" />{text.crossingLegend}
+    </span>}</div>
+    <div className="mi-cross-asset__chart-area">
+      {/*
+        事件名字住在**绘图区上方这条带子**里（用户 2026-11-28 定）：名字画在曲线上就会盖住走势。
+        带子按用到的行数长高，一点曲线都不挡；每块名字居中在自己那条竖线正上方，第一格/最后一格往里让，
+        相邻两块有交叠就上下叠一行（`placeEventLabels`）。名字是**控件**（可聚焦、点了打开事件详情），
+        曲线区里的那条竖线只是标记，不再单独接指针——一件事一个入口。
+      */}
+      <CrossAssetEventLabelBand bandRef={bandRef} drawnEvents={drawnEvents} placements={eventPlacements}
+        text={text} formatTime={formatTime} {...(onSelectEvent === undefined ? {} : { onSelectEvent })} />
+      <div className="mi-cross-asset__chart-frame">
+        {/*
+          图本身不接拖动、滚轮、捏合或双击：不拦 pointerdown、不 preventDefault，页面滚动与宿主
+          抽屉的手势照常从图上传过去。鼠标移动只用于 ECharts 的悬停浮层。
+        */}
+        <div className="mi-cross-asset__plot" data-cross-asset-plot role="group" aria-label={text.chart} tabIndex={0} ref={plotRef}
+          onKeyDown={event => {
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); inspect((inspected ?? 0) + (event.key === 'ArrowLeft' ? -1 : 1)); return }
+            if (event.key === 'Home' || event.key === 'End') { event.preventDefault(); inspect(event.key === 'Home' ? 0 : grid.length - 1) }
+          }}>
+          {/*
+            绘图区交给 ECharts：折线、竖轴刻度与浮层翻边是它现成的那一套；这张图只开启悬停读数，
+            不注册缩放/平移组件，也不监听滚轮或拖动。事件竖线仍是**我们的按钮**（可聚焦、带读屏名、
+            点了打开事件详情），摆在一条缩到数据区的轨道里（见 `drawnEvents` 上面那段）。
+          */}
+          <div ref={hostRef} className="mi-cross-asset__plot-canvas" aria-hidden="true" />
+          {/* 竖线只是标记：位置与曲线同一套坐标，每画完一帧由 `syncEventLines` 摆一次。名字在上面那条带子里。 */}
+          {drawnEvents.length === 0 ? null : <div ref={trackRef} className="mi-cross-asset__event-track"
+            style={{ left: `${CROSS_ASSET_CHART_GRID.left}px`, right: `${CROSS_ASSET_CHART_GRID.right}px` }} aria-hidden="true">
+            {drawnEvents.map(({ line, left }) => <i
+              className="mi-cross-asset__event-line"
+              data-event-marker={line.atMs}
+              data-event-label={line.label}
+              data-kind={line.kind === 'expiry' ? 'expiry' : 'release'}
+              data-published={line.published ? 'true' : 'false'}
+              key={line.atMs}
+              style={{ left: `${left}%` }}
+            />)}
+          </div>}
+          {eventsCollapsed && eventsCollapsed > 0
+            ? <p className="mi-cross-asset__event-line-note">{text.eventsCollapsed.replace('{count}', String(eventsCollapsed))}</p>
+            : null}
+        </div>
+      </div>
+      {latestCrossingSentence === undefined ? null : <p className="mi-cross-asset__crossing-latest" data-cross-asset-crossing-latest>{latestCrossingSentence}</p>}
+      {/* 键盘读数：ECharts 的浮层不读屏，这里把同一格的值念出来。 */}
+      <p className="mi-cross-asset__sr-only" aria-live="polite" data-cross-asset-readable>{inspectedText}</p>
+    </div>
+  </div>
+}

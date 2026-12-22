@@ -4,7 +4,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { ProviderRuntimeCheckReport } from '@platform/ai/agent-platform/runtime/compatibility/providerRuntimeCheckTypes'
+import type { ProviderRuntimeCheckReport } from '@platform/ai/model-compatibility/providerRuntimeCheckTypes'
 
 import { platformText } from '../i18n/platformText'
 

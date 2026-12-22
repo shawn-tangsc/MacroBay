@@ -19,44 +19,40 @@ import {
   WechatRuntimeMaintenance,
   WechatRuntimeManager,
   createChannelInboundContentGuard
-} from '../../../ai/agent-platform/channels'
-import { discordUserAgent } from '../../../ai/agent-platform/channels/discord/discordUserAgent'
+} from '../../../channels'
+import { discordUserAgent } from '../../../channels/discord/discordUserAgent'
 import { resolveActiveProxy } from '../../../network/activeProxyState'
 import { assembleChannelImageWiring } from './channelImageAssembly'
 import { channelAttachmentOnlyTurn, channelTextWithAttachmentsTurn } from '../channelAttachmentTurnText'
 import { channelFailureText } from '../channelFailureText'
 import { createChannelReplyContext } from '../channelReplyContextAssembly'
-import { recordRuntimeLifecycle } from '../../../ai/agent-platform/channels/channelRuntimeLifecycle'
-import { recordRuntimeAudit } from '../../../ai/agent-platform/channels/channelRuntimeAuditRetention'
-import { pruneChannelRuntimeAudits } from '../../../ai/agent-platform/channels/channelRuntimeAuditPrune'
+import { createChannelDispatchWorkLog } from '../channelDispatchWorkLog'
+import { readChannelAgentName } from '../channelAgentDirectory'
+import { recordRuntimeLifecycle } from '../../../channels/channelRuntimeLifecycle'
+import { recordRuntimeAudit } from '../../../channels/channelRuntimeAuditRetention'
+import { pruneChannelRuntimeAudits } from '../../../channels/channelRuntimeAuditPrune'
 import { getChannelAttachmentBlobStore, setChannelRuntimeAuditPrune } from './slots'
-import { isChannelRuntimeFailureMirrorCode, mirrorRuntimeFailure } from '../../../ai/agent-platform/channels/channelRuntimeFailureMirror'
-import { channelConversationTitle } from '../../../ai/agent-platform/channels/channelConversationName'
-import { channelAdapterDescriptor } from '../../../ai/agent-platform/channels/channelAdapterDescriptors'
-import { autoBindDeliveryTarget } from '../../../ai/agent-platform/channels/channelAutoTargetBinding'
-import {
-  readChannelConversationSession,
-  touchChannelConversation
-} from '../../../ai/agent-platform/channels/channelConversationBindings'
+import { isChannelRuntimeFailureMirrorCode, mirrorRuntimeFailure } from '../../../channels/channelRuntimeFailureMirror'
+import { channelConversationTitle } from '../../../channels/channelConversationName'
+import { channelAdapterDescriptor } from '../../../channels/channelAdapterDescriptors'
+import { autoBindDeliveryTarget } from '../../../channels/channelAutoTargetBinding'
+import { touchChannelConversation } from '../../../channels/channelConversationBindings'
 import { createChannelDeliveryRouter, targetKindOf } from './channelDeliveryRouter'
-import { captureTelegramAttachment } from '../../../ai/agent-platform/channels/telegram/telegramAttachmentCapture'
+import { captureTelegramAttachment } from '../../../channels/telegram/telegramAttachmentCapture'
 import { getNotificationRuntime } from '../../../notifications/ipc/registerNotificationIpc'
 import { notifyChannelConnectionLost } from '../../../notifications/producers/channelConnectionLost'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '../../../notifications/contracts/notificationContracts'
 import { getPlatformFetch } from '../../../network/platformFetch'
 import { createPlatformWebSocketFactory } from '../../../network/platformWebSocket'
-import { createTaskAutomationMaintenance } from '../taskAutomationMaintenance'
-import { createTaskChannelDelivery } from '../taskChannelDelivery'
 
 import type { AgentBroadcasts } from './agentBroadcast'
-import type { createAgentRuntime } from './agentRuntime'
 import type { createPlatformCore } from './platformCore'
 import type { createRepositories } from './repositories'
-import { createChannelAnswerSourceForChannels } from '../bypassEmbed/bypassEmbedChannelAnswerSource'
+import { createChannelAnswerSourceForChannels } from '@platform/ai/agent/capabilities/answerSource'
 import { wireChannelLateReplies } from './channelLateReplyWiring'
-import { createPublishChannelPorts, setPublishChannelPostPorts } from './publishChannelPostTool'
+import { createPublishChannelPorts, setPublishChannelPostPorts } from '../mcp/tools/publishChannelPostTool'
 import { replyLinkLogFields } from './channelInboundLog'
-import { CHANNEL_BOT_NAME } from '../bypassEmbed/bypassEmbedDsBotRoster'
+import { CHANNEL_BOT_NAME } from '@platform/ai/agent/capabilities/roster'
 
 /**
  * 通道与任务作业的构造（6 个 adapter、投递、入站执行、维护作业）。
@@ -73,8 +69,7 @@ import { CHANNEL_BOT_NAME } from '../bypassEmbed/bypassEmbedDsBotRoster'
  * | `settingsStore` | 每次投递失败取文案、每次读网络设置 | 切语言/改代理立刻生效，快照会读到上一版 |
  * | `agentBroadcasts` | 每次广播运行时快照前 | 主窗可被销毁重建，由它按发送那一刻现取 |
  * | `getPlatformFetch` | 每个 adapter 出网时 | 代理设置可变，取一次会绕过之后改的代理 |
- * | `agentServices` / `agentStore` | 建立会话、读会话消息时 | 与智能体线共用同一份存储，不另开实例 |
- * | `agentDatabase` | 构造派发运行时仓库时 | 与智能体共用同一个 SQLite 句柄 |
+ * | `agentDatabase` | 构造派发运行时仓库、读旧 agent 名字时 | 与通道共用同一个 SQLite 句柄 |
  *
  * 一条**不许在这里判断**的事：哪个 adapter 能启用由 `channelAdapterRegistry`（构造根）判，
  * 这里只在启动恢复时按库里的 active 行起停，不自己拍证据。
@@ -88,8 +83,6 @@ export type ChannelsAndJobsPorts = Readonly<{
   core: ReturnType<typeof createPlatformCore>
   /** 三条状态广播的唯一出口；发送那一刻才去取主窗。 */
   agentBroadcasts: AgentBroadcasts
-  /** 入站消息要推进的那台运行时；与智能体线共用同一实例，不另建。 */
-  agentRuntimeService: ReturnType<typeof createAgentRuntime>['agentRuntimeService']
   /**
    * 通知提交口（P8「频道连不上」用）。缺省就是主进程那个通知运行时——**调用时才解析**，
    * 因为它晚于这里构造。留成可选口只为一个理由：单独测这一片时能换成假的。
@@ -98,14 +91,9 @@ export type ChannelsAndJobsPorts = Readonly<{
   /** 日志口（缺省是主进程唯一写入器）。同样是「留个口子好测」，不为别的。 */
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
   /** 生成图落盘（主进程唯一读入口用）；由 app.ts 注入同一实例。 */
-  generatedImageStorage: { read: (fileName: string) => Promise<{ bytes: Uint8Array; mime: string } | null> }
   repositories: Pick<
     ReturnType<typeof createRepositories>,
     | 'agentDatabase'
-    | 'agentRepositories'
-    | 'assistantRepositories'
-    | 'agentServices'
-    | 'agentStore'
     | 'channelInboundRepository'
     | 'channelDeliveryRepository'
     | 'channelManagementRepository'
@@ -122,7 +110,7 @@ export type ChannelsAndJobsPorts = Readonly<{
 }>
 
 export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
-  const { core, agentBroadcasts, agentRuntimeService } = ports
+  const { core, agentBroadcasts } = ports
   const { settingsStore, appLog } = core
   // P8 的两根线在这里收口：`app.ts` 是受保护接缝，不该因为多一条事件就长长——频道自己的装配
   // 留在频道自己的组合分片里，`app.ts` 只留一次调用。
@@ -131,10 +119,6 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
   const log = ports.log ?? appLog.log
   const {
     agentDatabase,
-    agentRepositories,
-    assistantRepositories,
-    agentServices,
-    agentStore,
     channelInboundRepository,
     channelDeliveryRepository,
     channelManagementRepository,
@@ -174,17 +158,14 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     // 内容去重跳过要留痕（用户 2026-12-09：同一个问题最多到手机一次）。
     log: (event, fields) => log('info', event, fields)
   })
-  // 助手图消息与日报海报的装配在 `channelImageAssembly`（这个文件贴着 500 行上限）。
+  // 日报海报与图片能力的装配在 `channelImageAssembly`（这个文件贴着 500 行上限）。
   const channelImageWiring = assembleChannelImageWiring({
     channels: channelManagementService,
     router: channelDeliveryRouter,
     delivery: channelDeliveryService,
-    readImage: (fileName) => ports.generatedImageStorage.read(fileName),
-    getMessage: (messageId) => assistantRepositories.messages.getById(messageId),
     // 发布失败的真码只在这里留痕：渲染层那句「被拒」查不出是超长、来源不符还是没有目标。
     log
   })
-  const channelImageSend = channelImageWiring
   // 设置页「发一条测试消息」要走真投递：装在这儿而不是 app.ts（那是只减不增的基线文件）。
   channelManagementService.setDelivery(channelDeliveryService)
   // 运行审计的批量裁剪（0.4.3 B3）：库句柄在这里，保留期任务在别处注册——经槽传过去，
@@ -205,9 +186,9 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     inbound: channelInboundRepository,
     delivery: channelDeliveryService,
     cipher: channelCredentialVault.payloadCipher,
-    // 同一个运行时实例：通道分发前会把这个会话标成「手机通道」，工具审批不进卡片队列。
-    runtime: agentRuntimeService,
     runs: channelDispatchRuns,
+    // 频道应答接入统一工作记录（2026-12-18）：start → 终态；写失败只记日志、不挡回复。
+    workLog: createChannelDispatchWorkLog((event, fields) => log('warn', event, fields)),
     // 频道应答源：走旁路的「祖师爷」（用户 2026-12-06：本地 agent 退役，不再回落）。
     answerSource: createChannelAnswerSourceForChannels({ botName: CHANNEL_BOT_NAME }),
     // 入站到投递之间每一处「不走了」都留一行（deferred / 空正文 / 引用查不到），丢了能查。
@@ -220,7 +201,7 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     // 查不到来源也要给一句、照常作答；路由不动。
     replyContext: createChannelReplyContext({
       findSource: async (query) => getNotificationRuntime().readPushSource(query),
-      agentNameOf: async (agentId) => (await agentStore.getState()).agents.find((agent) => agent.id === agentId)?.name,
+      agentNameOf: async (agentId) => readChannelAgentName(agentDatabase, agentId),
       getLanguage: async () => (await settingsStore.get()).language
     }),
     // 每次入站一行：是回复吗、解不解析得到来源、查不到属于哪一种（字段在 channelInboundLog）。
@@ -235,19 +216,6 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
   channelInboundService = new ChannelInboundService({
     repository: channelInboundRepository,
     encryption: { cipher: channelCredentialVault.payloadCipher },
-    sessions: {
-      // 会话名要能认出「来自哪个平台、哪个人」：平台名只从目录表取，拼接处不写字面量。
-      createForConversation: async (input) => {
-        // 名字由入站服务通过 `conversationTitle` 算好并落库；这里只负责用它创建会话。
-        const name = input.title
-        return (await agentServices.sessions.create({ agentId: input.agentId, name, workspace: { type: 'system' } })).id
-      },
-      discardUnbound: async (sessionId) => { await agentServices.sessions.delete(sessionId) },
-      exists: async (sessionId) => Boolean(await agentServices.sessions.get(sessionId)),
-      // 读者改过频道的助手后，旧会话属于上一个助手：这种绑定要按「未绑定」重建，
-      // 否则运行时会在第一毫秒抛「会话不属于这个助手」，用户只看到一句「处理失败」。
-      belongsToAgent: async (sessionId, agentId) => (await agentServices.sessions.get(sessionId))?.agentId === agentId
-    },
     // Untrusted external text is wrapped and narrowly screened before it is encrypted and stored.
     contentGuard: createChannelInboundContentGuard({
       channelTypeForChannel: (channelId) => channelManagementRepository.channelType(channelId),
@@ -255,13 +223,6 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
       getLanguage: async () => (await settingsStore.get()).language
     }),
     onInitialClaimAvailable: (dispatchId) => channelInboundExecutionRunner.onInitialClaim(channelInboundService, dispatchId),
-    // 「打开这条频道的会话」：会话 id 只在主进程里查、只用一次，渲染层拿不到（见 channelConversationBindings）。
-    conversationSessionId: ({ channelId, conversationId }) =>
-      readChannelConversationSession(agentDatabase, { channelId, conversationId }),
-    // 「按会话选中」只有一个入口：`AgentSessionService.select`（IPC handler 也调它）。
-    selectSession: async (sessionId) => {
-      await agentServices.sessions.select(sessionId)
-    },
     // 会话名的拼装：平台名只从目录表取，语言跟界面走；算出来的名字会落到会话行上。
     conversationTitle: async (suggestion) => {
       const language = (await settingsStore.get()).language
@@ -432,45 +393,20 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     repository: channelDeliveryRepository,
     retryDue: () => channelDeliveryService.retryDue()
   })
-  const deliverTaskResultToChannels = createTaskChannelDelivery({
-    delivery: channelDeliveryService,
-    repository: channelDeliveryRepository,
-    patchDeliverySummary: async (runLogId, deliverySummary) => {
-      await agentServices.tasks.patchRunLog(runLogId, { deliverySummary })
-    },
-    runs: agentRepositories.taskRunLogs,
-    readSessionMessages: async (sessionId: string) => {
-      const state = await agentStore.getState()
-      return (state.messagesBySessionId[sessionId] ?? []).map((message) => ({ role: message.role, status: message.status, text: message.searchableText }))
-    },
-    getLanguage: async () => (await settingsStore.get()).language,
-    log
-  })
-  const taskAutomationMaintenance = createTaskAutomationMaintenance({
-    attempts: {
-      markPendingUnknown: () => 0,
-      deleteOlderThan: () => 0
-    },
-    runs: agentRepositories.taskRunLogs,
-    audits: agentRepositories.taskMutationAudits,
-    checkpoints: agentRepositories.taskAutomationMaintenance
-  })
   return {
     channelRuntimeSupervisor,
     channelInboundService,
     channelInboundExecutionRunner,
     channelDeliveryService,
-    channelImageSend,
-    channelCapability: channelImageSend.capability,
+    channelCapability: channelImageWiring.capability,
     channelDeliveryMaintenance,
-    deliverTaskResultToChannels,
-    taskAutomationMaintenance,
     telegramRuntimeManager,
     slackRuntimeManager,
     larkRuntimeManager,
     qqRuntimeManager,
     discordRuntimeManager,
     wechatRuntimeManager,
+    channelDispatchRuns,
     telegramRuntimeMaintenance,
     slackRuntimeMaintenance,
     larkRuntimeMaintenance,

@@ -1,0 +1,239 @@
+{
+  "committed": {
+    "runId": "mi-ar-golden-open-interest-1",
+    "summary": {
+      "id": "mi-as-golden-1",
+      "schemaVersion": 3,
+      "analysisKind": "market",
+      "analysisRunId": "mi-ar-golden-open-interest-1",
+      "eventGroupId": "mi-eg-golden",
+      "version": 1,
+      "proseLanguage": "zh-CN",
+      "invalidation": [
+        {
+          "asset": "BTC",
+          "horizonEnd": "2026-12-20T00:15:00.000Z",
+          "text": "组合态发生变化。"
+        }
+      ],
+      "conclusion": {
+        "direction": "range",
+        "summary": "BTC 永续持仓与资金费率同向，方向暂按震荡判断。",
+        "change": "本次没有新变化。",
+        "causalChain": "持仓变化与资金费率共同给出杠杆状态，因此方向暂按震荡判断。",
+        "conditions": [
+          "持仓与资金费率继续保持当前组合。"
+        ],
+        "macro": null,
+        "evidenceStrength": null,
+        "dataGaps": []
+      },
+      "knownFacts": [
+        {
+          "factId": "mi-fact-funding-BTC-open-interest-change-24h-pct-latest",
+          "statement": "BTC 24 小时持仓变化。",
+          "evidenceRefIds": [
+            "query:binance-futures-positioning:funding:BTC:open-interest-change-24h-pct:2026-12-19T23:45:00.000Z:31"
+          ]
+        },
+        {
+          "factId": "mi-fact-funding-BTC-funding-rate-percent-2026-12-20T00-00-00-000Z-point-3",
+          "statement": "BTC 当前资金费率。",
+          "evidenceRefIds": [
+            "query:binance-futures-positioning:funding:BTC:funding-rate-percent:2026-12-20T00:00:00.000Z:25"
+          ]
+        }
+      ],
+      "transmissionHypotheses": [
+        {
+          "statement": "杠杆变化会通过被动平仓传导至价格。",
+          "evidenceRefIds": [
+            "query:binance-futures-positioning:funding:BTC:open-interest-change-24h-pct:2026-12-19T23:45:00.000Z:31"
+          ]
+        }
+      ],
+      "marketReaction": [
+        {
+          "factIds": [
+            "mi-fact-cross-asset-BTC-price-return-24h-2026-12-20T00-00-00-000Z-24h-24h"
+          ],
+          "statement": "BTC 24 小时价格收益。",
+          "evidenceRefIds": [
+            "query:binance-futures-positioning:cross-asset:BTC:price-return-24h:2026-12-20T00:00:00.000Z:52"
+          ]
+        }
+      ],
+      "supportingEvidence": [
+        {
+          "statement": "BTC 持仓与费率读数均来自冻结快照。",
+          "evidenceRefId": "query:binance-futures-positioning:funding:BTC:open-interest-change-24h-pct:2026-12-19T23:45:00.000Z:31"
+        }
+      ],
+      "counterEvidence": [],
+      "scenarios": [
+        {
+          "asset": "BTC",
+          "horizon": "0-15m",
+          "baseCase": "维持观察。",
+          "conditions": [
+            "持仓与费率读数保持当前组合"
+          ],
+          "invalidation": {
+            "kind": "fact",
+            "factId": "mi-fact-funding-BTC-positioning-state-latest",
+            "relation": "below",
+            "statement": "组合态发生变化。"
+          },
+          "status": "pending"
+        }
+      ],
+      "directions": [
+        {
+          "horizon": "short",
+          "direction": "range",
+          "rationale": "短期以持仓与费率读数判断。",
+          "confidence": "low",
+          "evidenceRefIds": [
+            "query:binance-futures-positioning:funding:BTC:open-interest-change-24h-pct:2026-12-19T23:45:00.000Z:31"
+          ]
+        },
+        {
+          "horizon": "medium",
+          "direction": "range",
+          "rationale": "中期以持仓与费率读数判断。",
+          "confidence": "low",
+          "evidenceRefIds": [
+            "query:binance-futures-positioning:funding:BTC:open-interest-change-24h-pct:2026-12-19T23:45:00.000Z:31"
+          ]
+        },
+        {
+          "horizon": "long",
+          "direction": "range",
+          "rationale": "长期以持仓与费率读数判断。",
+          "confidence": "low",
+          "evidenceRefIds": [
+            "query:binance-futures-positioning:funding:BTC:open-interest-change-24h-pct:2026-12-19T23:45:00.000Z:31"
+          ]
+        }
+      ],
+      "nextCatalysts": [
+        {
+          "statement": "关注下一次持仓与费率更新。",
+          "evidenceRefIds": [
+            "query:binance-futures-positioning:funding:BTC:open-interest-change-24h-pct:2026-12-19T23:45:00.000Z:31"
+          ]
+        }
+      ],
+      "dataCaveats": [],
+      "evidenceRefs": [
+        "query:binance-futures-positioning:funding:BTC:open-interest-change-24h-pct:2026-12-19T23:45:00.000Z:31",
+        "query:binance-futures-positioning:cross-asset:BTC:price-return-24h:2026-12-20T00:00:00.000Z:52"
+      ],
+      "createdAt": "2026-12-20T00:00:00.000Z"
+    },
+    "predictions": [
+      {
+        "id": "mi-pr-golden-2",
+        "schemaVersion": 1,
+        "summaryId": "mi-as-golden-1",
+        "asset": "BTC",
+        "horizonStart": "2026-12-20T00:00:00.000Z",
+        "horizonEnd": "2026-12-20T00:15:00.000Z",
+        "baseCase": "维持观察。",
+        "conditions": [
+          "持仓与费率读数保持当前组合"
+        ],
+        "nextCatalyst": "关注下一次持仓与费率更新。",
+        "status": "pending",
+        "verificationDueAt": "2026-12-20T00:15:00.000Z",
+        "createdAt": "2026-12-20T00:00:00.000Z",
+        "invalidation": "组合态发生变化。"
+      }
+    ],
+    "timeline": {
+      "id": "mi-tl-golden-3",
+      "schemaVersion": 1,
+      "eventGroupId": "mi-eg-golden",
+      "analysisRunId": "mi-ar-golden-open-interest-1",
+      "kind": "analysis",
+      "status": "published",
+      "occurredAt": "2026-12-20T00:00:00.000Z",
+      "summaryRef": "mi-as-golden-1",
+      "safeTitle": "市场分析已生成",
+      "safeExcerpt": "BTC 永续持仓与资金费率同向，方向暂按震荡判断。",
+      "direction": "range",
+      "version": 1
+    }
+  },
+  "push": {
+    "notice": {
+      "runId": "mi-ar-golden-open-interest-1",
+      "triggerKey": "signal.open-interest.oi-liquidation-proxy",
+      "bucket": "signal:mi-eg-golden",
+      "moduleId": "open-interest",
+      "sourceAgentId": "zodiac-dog",
+      "cutoff": "2026-12-20T00:00:00.000Z",
+      "summary": "BTC 永续持仓与资金费率同向，方向暂按震荡判断。",
+      "conclusionDirection": "range",
+      "occurredAt": "2026-12-20T00:00:00.000Z"
+    },
+    "request": {
+      "eventTypeId": "market-intelligence.analysis.conclusion",
+      "sourceAgentId": "zodiac-dog",
+      "dedupeVars": {
+        "builder": "template",
+        "vars": {
+          "triggerKey": "signal.open-interest.oi-liquidation-proxy",
+          "cutoff": "2026-12-20T00:00:00.000Z"
+        }
+      },
+      "rendered": {
+        "zh-CN": {
+          "title": "🐶 戌狗 · 永续持仓",
+          "reason": "这条提醒来自你正在等的这次分析。",
+          "reasonKind": "internal",
+          "body": "BTC 永续持仓与资金费率同向，方向暂按震荡判断。"
+        },
+        "en-US": {
+          "title": "🐶 Dog · Perpetual positions",
+          "reason": "This notice comes from the analysis you were waiting for.",
+          "reasonKind": "internal",
+          "body": "BTC 永续持仓与资金费率同向，方向暂按震荡判断。"
+        }
+      },
+      "actions": [],
+      "occurredAt": "2026-12-20T00:00:00.000Z"
+    },
+    "outcome": {
+      "runId": "mi-ar-golden-open-interest-1",
+      "state": "pushed",
+      "recordedAt": "2026-12-20T00:00:00.000Z"
+    }
+  },
+  "workRecord": {
+    "hallEntries": [
+      {
+        "entry": {
+          "id": "dragon:release-interpretation:mi-eg-golden:2026-12-20T00:00:00.000Z",
+          "actor": "dragon",
+          "zodiac": "dragon",
+          "kind": "release-interpretation",
+          "objectKey": "mi-eg-golden",
+          "occurredAt": "2026-12-20T00:00:00.000Z",
+          "state": "done",
+          "detailTable": "agent_hall_work_log",
+          "detailId": "mi-as-golden-1"
+        },
+        "attempt": 1
+      }
+    ],
+    "workLogContent": {
+      "titleParams": {
+        "object": "BTC 永续 · 持仓 89.4 亿美元 -6.5%"
+      },
+      "payload": {
+        "summary": "24 小时持仓在减；可去驾驶舱「持仓」段核对"
+      }
+    }
+  }
+}

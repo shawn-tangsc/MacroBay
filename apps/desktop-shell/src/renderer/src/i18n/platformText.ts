@@ -1,14 +1,16 @@
-import type { ChannelDeliverySkipReason } from '@platform/ai/agent-platform/channels/ChannelDeliveryContracts'
+import type { ChannelDeliverySkipReason } from '@platform/channels/ChannelDeliveryContracts'
 import type { ProviderCategoryId } from '@platform/ai/providers/providerPresets'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import type {
   ChannelRuntimeAuditCopyKey,
   ChannelRuntimeLifecycleCopyKey,
   ChannelTelegramFailureCopyKey
-} from '@platform/ai/agent-platform/channels/channelRuntimeAuditDescriptors'
-import type { ChannelFailureCode } from '@platform/ai/agent-platform/channels/ChannelManagementContracts'
-import type { ChannelManagementAuditCopyKey } from '@platform/ai/agent-platform/channels/channelManagementAuditActions'
+} from '@platform/channels/channelRuntimeAuditDescriptors'
+import type { ChannelFailureCode } from '@platform/channels/ChannelManagementContracts'
+import type { ChannelManagementAuditCopyKey } from '@platform/channels/channelManagementAuditActions'
 import { notificationCopy } from '@platform/i18n/notificationCopy'
+import { CHIEF_NAME, CHIEF_NAME_EN } from '@platform/ai/agent/roles/platformRoleNames'
+import { agentHallText, type AgentHallText } from './agentHallText'
 
 export type PlatformText = {
   brand: {
@@ -16,23 +18,98 @@ export type PlatformText = {
     subtitle: string
   }
   nav: {
-    workspace: string
-    chat: string
-    assistants: string
-    agents: string
-    bypass: string
-    data: string
-    docs: string
+    /** 小道童一卦（agent 页/浮钮的读屏名，与平台固定角色名同一个词）。 */
+    chief: string
     settings: string
+    /** 内置首页（总览页）的菜单名。 */
+    home: string
   }
-  /** 小道童一卦（旁路页，菜单名见 `nav.bypass`）：加载文案、缺凭据那句、以及被看板抽屉占用时的占位与取回。 */
-  bypass: {
-    loading: string
-    /** 没有可用的 DeepSeek 凭据时，界面上要说的话（不出现它的登录页）。 */
-    needsModel: string
-    /** 同一份视图只能挂一处：抽屉拿着时，页签这一页显示这句。 */
-    inDrawer: string
-    takeBack: string
+  /** 壳层殿（agent-hall）的静态家具文案；数据键由产品 resolveText 解析。 */
+  agentHall: AgentHallText
+  /**
+   * 内置首页（总览页）的壳层文案：只有「壳自己说的话」。
+   * 页头标题、角色名与身份、座位、用量、工作记录、终端行都来自产品侧静态快照（数据），
+   * 这里不许出现任何角色名/产品词——那是数据，不是壳的文案。
+   */
+  home: {
+    actions: {
+      /** 页头两个动作按钮。 */
+      analyze: string
+      generate: string
+    }
+    pills: {
+      live: string
+    }
+    legend: {
+      skill: string
+      file: string
+      eval: string
+      packet: string
+    }
+    panels: {
+      roles: string
+      usage: string
+      /** 「角色与岗位 · 14」里的计数后缀，参数是总数。 */
+      rolesCount: string
+      /** 「共 N 条」里的计数后缀，参数是条数。 */
+      taskCount: string
+      /** 翻更早（真实模式记录列表）。 */
+      loadEarlier: string
+      /** 真实模式空态：名册 0 席 / 记录 0 条。 */
+      rolesEmpty: string
+      tasksEmpty: string
+      /** 任务列表没有任何可见任务、但被隐藏的记录里有固定角色行时的一行说明。 */
+      tasksFixedRoleOnly: string
+      /** 首页任务行可访问名（整行可点打开详情抽屉）。 */
+      openTask: string
+    }
+    /** 固定席位（中枢 / 对外频道）的副标题；名字来自投影 fixedRoles。 */
+    fixed: {
+      coordinator: string
+      external: string
+    }
+    /** 值班条（真实模式数据来自投影 duty；读不到给「读不到」句，不编数）。 */
+    duty: {
+      label: string
+      today: string
+      last: string
+      failed: string
+      unreadable: string
+    }
+    /** 真实模式用量行（本轮不接用量读口：只保留设计原文「今日用量 —」）。 */
+    usage: {
+      title: string
+      metaIdle: string
+      metaBusy: string
+    }
+    status: {
+      active: string
+      busy: string
+      done: string
+      offline: string
+      idle: string
+    }
+    /** 终端行首的动词（设计稿原样大写）；正文仍来自静态快照。 */
+    terminal: {
+      handoff: string
+      recv: string
+      sent: string
+      kept: string
+      channel: string
+      /** 真实模式终端标题与空缓冲句。 */
+      title: string
+      empty: string
+    }
+    /** 静态快照缺值时的占位符（不是「没有」，是「这一格还没有值」）。 */
+    placeholder: string
+  }
+  /** 全局 Agent 浮钮的四态文案：可见形态由组件画，这里只给读屏名。 */
+  agentDock: {
+    status: {
+      starting: string
+      open: string
+      failed: string
+    }
   }
   status: {
     productLoaded: string
@@ -601,8 +678,6 @@ export type PlatformText = {
     webSearchFailed: string
     openSource: string
     newAssistantName: (count: number) => string
-    /** 助手没绑定模型时，选择器显示的「跟随默认：<模型>」。 */
-    followDefaultModel: (model: string) => string
     clearMentionedModels: string
     mentionedModelSelection: (count: number) => string
     inputbarTools: Record<
@@ -850,21 +925,9 @@ export type PlatformText = {
     /** 供应商没有名字时的兜底说法：**绝不用 providerId**（契约 v2.41 第三档；id 是我们生成的 `provider-<时间戳>`）。 */
     providerFallback: string
     modelRetiredTag: string
-    /** PLAT-80：模型服务页顶部「默认模型」区块。 */
-    defaultModelAssistant: string
-    defaultModelAssistantHint: string
     /** 供应商详情顶部：模型列表完全不返回协议支持。 */
     protocolNoticeNone: (provider: string) => string
     protocolNoticeDismiss: string
-    defaultModelAgent: string
-    defaultModelAgentHint: string
-    defaultModelFast: string
-    defaultModelFastHint: string
-    defaultModelTranslation: string
-    defaultModelTranslationHint: string
-    /** 默认模型条：第二行（绘画模型）默认收起，用「更多默认模型设置」展开。 */
-    /** 默认模型条底部：说清哪些默认值由平台入口直接用、哪些只供产品功能读取。 */
-    defaultModelsConsumerHint: string
     copyModelId: string
     /** API Key 的复制入口读屏名：掩码态与明文态都在（2026-11-01 拍板「展开后允许复制」）。 */
     copyApiKey: string
@@ -1685,20 +1748,76 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       subtitle: '基础工作台'
     },
     nav: {
-      workspace: '工作台',
-      chat: '聊天',
-      assistants: '助手',
-      agents: '智能体',
-      bypass: '小道童一卦',
-      data: '数据',
-      docs: '文档',
-      settings: '设置'
+      chief: CHIEF_NAME,
+      settings: '设置',
+      home: '生肖殿'
     },
-    bypass: {
-      loading: '正在启动它自己的界面…',
-      needsModel: '这一页要用观潮里配好的 DeepSeek 供应商。请先去「模型设置」填一个 API Key，回来再点一次。',
-      inDrawer: '这一页正在看板的抽屉里打开。',
-      takeBack: '取回到这里'
+    agentHall: agentHallText['zh-CN'],
+    home: {
+      actions: {
+        analyze: '立即分析',
+        generate: '生成帖子'
+      },
+      pills: {
+        live: 'ACTIVE · 一直在动'
+      },
+      legend: {
+        skill: 'skill',
+        file: 'file',
+        eval: 'eval',
+        packet: 'packet'
+      },
+      panels: {
+        roles: '角色与岗位',
+        usage: '今日用量',
+        rolesCount: '· {count}',
+        taskCount: '{count} 条',
+        loadEarlier: '加载更早的记录',
+        rolesEmpty: '还没有角色',
+        tasksEmpty: '还没有工作记录',
+        tasksFixedRoleOnly: '这里只列各模块的工作；小道童与祖师爷的动作不在任务里显示。',
+        openTask: '打开详情：{name} · {job} · {badge}'
+      },
+      fixed: {
+        coordinator: 'Chief Bot · 调配中枢',
+        external: '对外频道对接'
+      },
+      duty: {
+        label: '值班',
+        today: '今日 {count} 条',
+        last: '最近 {time}',
+        failed: '失败 {failed} 条',
+        unreadable: '值班数据读不到'
+      },
+      usage: {
+        title: '今日用量 —',
+        metaIdle: '现在没有角色在干活 · {day}',
+        metaBusy: '现在 {count} 个角色在干活 · {day}'
+      },
+      status: {
+        active: '进行中',
+        busy: '忙碌',
+        done: '已完成',
+        offline: '未启用',
+        idle: '待命'
+      },
+      terminal: {
+        handoff: 'HAND OFF',
+        recv: 'RECV',
+        sent: 'SENT',
+        kept: 'KEPT',
+        channel: 'CHANNEL',
+        title: 'zsh · ~/zodiac-bus · live',
+        empty: '本次运行还没有动作'
+      },
+      placeholder: '—'
+    },
+    agentDock: {
+      status: {
+        starting: '小道童正在启动',
+        open: '小道童已打开',
+        failed: '小道童启动失败，点按重试'
+      }
     },
     status: {
       productLoaded: '个产品已加载',
@@ -1771,7 +1890,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       aiRoles: 'AI 角色',
       webSearch: '网页搜索',
       storageAndCache: '存储与缓存',
-      taskAutomation: '任务自动化',
+      taskAutomation: '定时作业',
       localMcp: '本机 MCP',
       basicSettings: '基础设置',
       settingsFileUnreadable: '设置文件读不到，已按默认设置启动。',
@@ -1991,7 +2110,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       })
     },
     taskAutomation: {
-      title: '任务自动化', subtitle: '平台任务、投递健康与变更审计。', refresh: '刷新', retry: '重试', emptyValue: '—',
+      title: '定时作业', subtitle: '平台与产品注册的定时作业只读列表。', refresh: '刷新', retry: '重试', emptyValue: '—',
       deliveryHealth: '投递健康', healthUpdated: (time) => `最近更新 ${time}`,
       healthEmpty: '任务开始运行后，这里会显示成功、失败与跳过计数。',
       scheduledTaskDelivery: '我的定时任务投递',
@@ -2156,7 +2275,6 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       webSearchFailed: '搜索失败',
       openSource: '打开来源',
       newAssistantName: (count) => `助手 ${count}`,
-      followDefaultModel: (model) => `跟随默认：${model}`,
       clearMentionedModels: '清除选择',
       mentionedModelSelection: (count) => `已选择 ${count} 个模型`,
       inputbarTools: {
@@ -2396,19 +2514,9 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         longcat: '美团 LongCat'
       },
       modelRetiredTag: '下线',
-      defaultModelAssistant: '默认助手模型',
-      defaultModelAssistantHint: '新建对话时使用',
       protocolNoticeNone: (provider) =>
         `${provider} 的模型列表不返回协议支持信息。同步模型后请用「检测模型」逐模型探测，否则智能体可能选不到模型。`,
       protocolNoticeDismiss: '关闭提示',
-      defaultModelAgent: '默认智能体模型',
-      defaultModelAgentHint: '新建智能体时使用',
-      defaultModelFast: '快速模型',
-      defaultModelFastHint: '供产品功能读取（轻量任务），平台自身不调用',
-      defaultModelTranslation: '翻译模型',
-      defaultModelTranslationHint: '供产品功能读取（翻译任务），平台自身不调用',
-      defaultModelsConsumerHint:
-        '助手、智能体、绘画由对应入口直接使用；快速与翻译模型只作为共用默认值被产品功能读取。没有产品用到时，选了也不会有可见效果。',
       copyModelId: '复制',
       copyApiKey: '复制密钥',
       copied: '已复制',
@@ -2807,7 +2915,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       centerTitle: '通知',
       footerInfoCenter: '不能逐条关；读过的可以清掉，超过保留期的自动清理。',
       footerInfoLine: '都会记进通知中心。该弹桌面的会弹到桌面，同一件事不会重复。',
-      footerInfoHint: '这些事件都由我们替你决定、不给开关。本机只打扰一次：桌面开着就弹桌面、不再在应用内重复；只有「桌面关着、这台机器不支持桌面通知、发送报错」这三种情况才改在应用内提示。系统里关掉通知这件事我们读不到，也不会因此重复弹一次。手机是另一回事——只有三条离开应用，跟这里的开关无关。',
+      footerInfoHint: '本机只打扰一次：桌面开着就弹桌面、不再在应用内重复；只有「桌面关着、这台机器不支持桌面通知、发送报错」这三种情况才改在应用内提示。系统里关掉通知这件事我们读不到，也不会因此重复弹一次。推送到频道按上面「推送提醒」里的逐项开关决定，还要频道已启用且可用。',
       centerUnreadGroup: '未读',
       centerEarlierGroup: '已读',
       centerMarkAllRead: '全部标为已读',
@@ -3161,22 +3269,76 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       subtitle: 'Platform workspace'
     },
     nav: {
-      workspace: 'Workspace',
-      chat: 'Chat',
-      assistants: 'Assistants',
-      agents: 'Agents',
-      // 用户 2026-12-14：「菜单名字给我改了，叫小道童一卦」。英文没有指定，给一个能用的名字，
-      // 不把「AI (Direct)」留在界面上（那一页已经不是「直连 AI」的语义了）。
-      bypass: 'Xiao Daotong',
-      data: 'Data',
-      docs: 'Docs',
-      settings: 'Settings'
+      chief: CHIEF_NAME_EN,
+      settings: 'Settings',
+      home: 'Zodiac Hall'
     },
-    bypass: {
-      loading: 'Starting its own interface…',
-      needsModel: 'This page uses the DeepSeek provider configured in this app. Add an API Key in Model settings, then open it again.',
-      inDrawer: 'This page is open in the dashboard drawer.',
-      takeBack: 'Bring it back here'
+    agentHall: agentHallText['en-US'],
+    home: {
+      actions: {
+        analyze: 'Analyze now',
+        generate: 'Generate post'
+      },
+      pills: {
+        live: 'ACTIVE · always moving'
+      },
+      legend: {
+        skill: 'skill',
+        file: 'file',
+        eval: 'eval',
+        packet: 'packet'
+      },
+      panels: {
+        roles: 'Roles & seats',
+        usage: 'Usage today',
+        rolesCount: '· {count}',
+        taskCount: '{count}',
+        loadEarlier: 'Load earlier records',
+        rolesEmpty: 'No roles yet',
+        tasksEmpty: 'No work records yet',
+        tasksFixedRoleOnly: 'Only module work is listed here; actions by the Chief and the Founder are not shown as tasks.',
+        openTask: 'Open details: {name} · {job} · {badge}'
+      },
+      fixed: {
+        coordinator: 'Chief Bot · dispatch',
+        external: 'Outbound channels'
+      },
+      duty: {
+        label: 'On duty',
+        today: '{count} today',
+        last: 'last {time}',
+        failed: '{failed} failed',
+        unreadable: 'Duty data unavailable'
+      },
+      usage: {
+        title: 'Usage today —',
+        metaIdle: 'No role is working now · {day}',
+        metaBusy: '{count} roles working now · {day}'
+      },
+      status: {
+        active: 'Running',
+        busy: 'Busy',
+        done: 'Done',
+        offline: 'Disabled',
+        idle: 'Standby'
+      },
+      terminal: {
+        handoff: 'HAND OFF',
+        recv: 'RECV',
+        sent: 'SENT',
+        kept: 'KEPT',
+        channel: 'CHANNEL',
+        title: 'zsh · ~/zodiac-bus · live',
+        empty: 'No activity in this run yet'
+      },
+      placeholder: '—'
+    },
+    agentDock: {
+      status: {
+        starting: 'Xiao Daotong is starting',
+        open: 'Xiao Daotong is open',
+        failed: 'Xiao Daotong failed to start. Press to retry'
+      }
     },
     status: {
       productLoaded: 'product loaded',
@@ -3249,7 +3411,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       aiRoles: 'AI Roles',
       webSearch: 'Web Search',
       storageAndCache: 'Storage and Cache',
-      taskAutomation: 'Task Automation',
+      taskAutomation: 'Scheduled jobs',
       localMcp: 'Local MCP',
       basicSettings: 'Basic Settings',
       settingsFileUnreadable: 'Your settings file could not be read, so the app started with default settings.',
@@ -3458,7 +3620,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       })
     },
     taskAutomation: {
-      title: 'Task Automation', subtitle: 'Platform jobs, delivery health, and mutation audits.', refresh: 'Refresh', retry: 'Retry', emptyValue: '—',
+      title: 'Scheduled jobs', subtitle: 'Read-only list of platform and product jobs.', refresh: 'Refresh', retry: 'Retry', emptyValue: '—',
       deliveryHealth: 'Delivery health', healthUpdated: (time) => `Updated ${time}`,
       healthEmpty: 'Success, failure and skipped counts appear here once a task runs.',
       scheduledTaskDelivery: 'Scheduled task delivery',
@@ -3622,7 +3784,6 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       webSearchFailed: 'Search failed',
       openSource: 'Open source',
       newAssistantName: (count) => `Assistant ${count}`,
-      followDefaultModel: (model) => `Following default: ${model}`,
       clearMentionedModels: 'Clear selection',
       mentionedModelSelection: (count) => `${count} model${count === 1 ? '' : 's'} selected`,
       inputbarTools: {
@@ -3865,19 +4026,9 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         longcat: 'Meituan LongCat'
       },
       modelRetiredTag: 'Retired',
-      defaultModelAssistant: 'Default assistant model',
-      defaultModelAssistantHint: 'Used for new conversations',
       protocolNoticeNone: (provider) =>
         `${provider} does not return protocol support in its model list. After syncing, run "Detect models" to probe each model, otherwise agents may not be able to select it.`,
       protocolNoticeDismiss: 'Dismiss',
-      defaultModelAgent: 'Default agent model',
-      defaultModelAgentHint: 'Used for new agents',
-      defaultModelFast: 'Fast model',
-      defaultModelFastHint: 'Read by product features (lightweight tasks); the platform itself does not call it',
-      defaultModelTranslation: 'Translation model',
-      defaultModelTranslationHint: 'Read by product features (translation); the platform itself does not call it',
-      defaultModelsConsumerHint:
-        'Assistant, agent, and image defaults are used directly by their own entry points. The fast and translation defaults are shared values read by product features only, so they have no visible effect until a product uses them.',
       copyModelId: 'Copy',
       copyApiKey: 'Copy key',
       copied: 'Copied',
@@ -4286,7 +4437,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       centerTitle: 'Notifications',
       footerInfoCenter: 'You cannot turn individual ones off; read ones can be cleared, and the rest age out of the retention window.',
       footerInfoLine: 'Everything is recorded in the notification center. Whatever should show on the desktop does, and the same thing never repeats.',
-      footerInfoHint: 'We decide which of these events notify you; there is no switch for them. On this device a notification disturbs you once: if desktop alerts are on it shows on the desktop and does not repeat in the app; only when desktop is off, the system does not support desktop notifications, or sending fails does it fall back to the in-app hint. We cannot read whether notifications are turned off in the system, so we do not fall back a second time and do not repeat the alert. The phone is a separate channel — only three events leave the app, and none of them depend on these switches.',
+      footerInfoHint: 'On this device a notification disturbs you once: if desktop alerts are on it shows on the desktop and does not repeat in the app; only when desktop is off, the system does not support desktop notifications, or sending fails does it fall back to the in-app hint. We cannot read whether notifications are turned off in the system, so we do not fall back a second time and do not repeat the alert. Whether an event is pushed to a channel follows its switch under "Push reminders" above, and the channel must also be enabled and available.',
       centerUnreadGroup: 'Unread',
       centerEarlierGroup: 'Earlier',
       centerMarkAllRead: 'Mark all as read',

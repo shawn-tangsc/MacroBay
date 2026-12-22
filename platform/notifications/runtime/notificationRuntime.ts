@@ -34,7 +34,7 @@ import type { NotificationCopyLanguage } from '../../i18n/notificationCopy'
 import { createNotificationCenterReader } from './notificationCenterRead'
 import type { PosterChannelCapability } from './notificationPosterEvidence'
 import { pruneNotificationRecords } from '../store/notificationRetention'
-import { conditionWindowFor, findActiveDuplicate } from '../runtime/notificationDedupe'
+import { conditionWindowFor, findActiveDuplicate } from './notificationDedupe'
 import { planNotificationSubmit } from './notificationSubmitPlan'
 import { countCriticalFactBypassesForCatalog } from './notificationBypassQualification'
 import { reportPersistFailure, traceSubmitFailure } from './notificationSubmitFailureTrace'
@@ -61,7 +61,7 @@ import {
   type DeliveryHooks,
   type NotificationClock,
   type NotificationDeliveryContent
-} from '../runtime/notificationRouting'
+} from './notificationRouting'
 import { createNotificationDelivery } from './notificationRuntimeDelivery'
 import { NO_PUSH_CHANNELS, type PushChannelsResolution } from '../delivery/pushChannelResolution'
 import { composeRedeliverSurface } from './notificationRedeliverSurface'

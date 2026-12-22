@@ -15,10 +15,6 @@ export const LazyAboutSettingsPage = lazy(async () => ({
   default: (await import('./about/AboutSettingsPage')).AboutSettingsPage
 }))
 
-export const LazyAssistantLibrarySettingsPage = lazy(async () => ({
-  default: (await import('./assistants/AssistantLibrarySettingsPage')).AssistantLibrarySettingsPage
-}))
-
 export const LazyAgentRolesSettingsPage = lazy(async () => ({
   default: (await import('./ai-roles/AgentRolesSettingsPage')).AgentRolesSettingsPage
 }))
@@ -35,16 +31,16 @@ export const LazyStorageCacheSettingsPage = lazy(async () => ({
   default: (await import('./storage-cache/StorageCacheSettingsPage')).StorageCacheSettingsPage
 }))
 
-export const LazyTaskAutomationSettingsPage = lazy(async () => ({
-  default: (await import('./task-automation/TaskAutomationSettingsPage')).TaskAutomationSettingsPage
-}))
-
 export const LazyWebSearchSettingsPage = lazy(async () => ({
   default: (await import('./web-search/WebSearchSettingsPage')).WebSearchSettingsPage
 }))
 
 export const LazyLocalMcpSettingsPage = lazy(async () => ({
   default: (await import('./local-mcp/LocalMcpSettingsPage')).LocalMcpSettingsPage
+}))
+
+export const LazyScheduledJobsSettingsPage = lazy(async () => ({
+  default: (await import('./scheduled-jobs/ScheduledJobsSettingsPage')).ScheduledJobsSettingsPage
 }))
 
 /** 懒加载块下载期间的样子：与其它等待一致（StateView.loading），不许留空白。 */

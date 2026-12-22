@@ -1,0 +1,161 @@
+{
+  "cases": [
+    {
+      "name": "accepted",
+      "raw": "{\"conclusion\":{\"direction\":\"bearish\",\"summary\":\"美国核心 CPI 年率高于预期与前值，降息路径预期后移，风险资产短期承压。\",\"change\":\"较上一期读数，本周发布的核心 CPI 年率实际值高于预期。\",\"causalChain\":\"核心通胀高于预期 → 降息路径预期后移 → 实际利率与美元偏强 → 压制高久期风险资产。\",\"conditions\":[\"若后续通胀读数回落，则本判断失效。\"],\"macro\":null,\"evidenceStrength\":\"发布读数支持偏空判断。\",\"dataGaps\":[]},\"knownFacts\":[{\"factId\":\"f1\",\"statement\":\"实际值 3.2。\",\"evidenceRefIds\":[\"e1\"]},{\"factId\":\"f2\",\"statement\":\"市场预期 3.1。\",\"evidenceRefIds\":[\"e1\"]},{\"factId\":\"f6\",\"statement\":\"前值 3.0。\",\"evidenceRefIds\":[\"e1\"]}],\"transmissionHypotheses\":[{\"statement\":\"通胀高于预期会推后降息路径预期。\",\"evidenceRefIds\":[\"e1\"]}],\"marketReaction\":[],\"supportingEvidence\":[{\"statement\":\"美国核心 CPI 年率高于预期。\",\"evidenceRefId\":\"e1\"}],\"counterEvidence\":[{\"statement\":\"单次读数不能代表趋势。\",\"evidenceRefId\":\"e1\"}],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"利率预期偏紧，风险资产承压。\",\"conditions\":[\"通胀读数保持粘性。\"],\"invalidation\":{\"kind\":\"fact\",\"factId\":\"f1\",\"relation\":\"below\",\"statement\":\"实际值被下修。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"bearish\",\"rationale\":\"通胀高于预期推高利率预期。\",\"confidence\":\"medium\",\"evidenceRefIds\":[\"e1\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期方向取决于后续通胀读数。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e1\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e1\"]}],\"nextCatalysts\":[{\"statement\":\"关注下一次通胀发布。\",\"evidenceRefIds\":[\"e1\"],\"calendarEventKey\":\"market-observation-c44a2668b044fa0d65c9dfc988494cd1\"}],\"dataCaveats\":[\"来源是聚合数据，尚未官方验证。\"],\"evidenceRefs\":[\"e1\"]}",
+      "verdict": {
+        "ok": true,
+        "output": {
+          "conclusion": {
+            "direction": "bearish",
+            "summary": "美国核心 CPI 年率高于预期与前值，降息路径预期后移，风险资产短期承压。",
+            "change": "较上一期读数，本周发布的核心 CPI 年率实际值高于预期。",
+            "causalChain": "核心通胀高于预期 → 降息路径预期后移 → 实际利率与美元偏强 → 压制高久期风险资产。",
+            "conditions": [
+              "若后续通胀读数回落，则本判断失效。"
+            ],
+            "macro": null,
+            "evidenceStrength": "发布读数支持偏空判断。",
+            "dataGaps": []
+          },
+          "knownFacts": [
+            {
+              "factId": "mi-fact-macro-economic-indicator-actual-market-observation-c44a2668b044fa0d65c9dfc988494cd1",
+              "statement": "实际值 3.2。",
+              "evidenceRefIds": [
+                "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+              ]
+            },
+            {
+              "factId": "mi-fact-macro-economic-indicator-consensus-market-observation-c44a2668b044fa0d65c9dfc988494cd1",
+              "statement": "市场预期 3.1。",
+              "evidenceRefIds": [
+                "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+              ]
+            },
+            {
+              "factId": "mi-fact-macro-economic-indicator-previous-market-observation-c44a2668b044fa0d65c9dfc988494cd1",
+              "statement": "前值 3.0。",
+              "evidenceRefIds": [
+                "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+              ]
+            }
+          ],
+          "transmissionHypotheses": [
+            {
+              "statement": "通胀高于预期会推后降息路径预期。",
+              "evidenceRefIds": [
+                "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+              ]
+            }
+          ],
+          "marketReaction": [],
+          "supportingEvidence": [
+            {
+              "statement": "美国核心 CPI 年率高于预期。",
+              "evidenceRefId": "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+            }
+          ],
+          "counterEvidence": [
+            {
+              "statement": "单次读数不能代表趋势。",
+              "evidenceRefId": "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+            }
+          ],
+          "scenarios": [
+            {
+              "asset": "BTC",
+              "horizon": "0-15m",
+              "baseCase": "利率预期偏紧，风险资产承压。",
+              "conditions": [
+                "通胀读数保持粘性。"
+              ],
+              "invalidation": {
+                "kind": "fact",
+                "factId": "mi-fact-macro-economic-indicator-actual-market-observation-c44a2668b044fa0d65c9dfc988494cd1",
+                "relation": "below",
+                "statement": "实际值被下修。"
+              },
+              "status": "pending"
+            }
+          ],
+          "directions": [
+            {
+              "horizon": "short",
+              "direction": "bearish",
+              "rationale": "通胀高于预期推高利率预期。",
+              "confidence": "medium",
+              "evidenceRefIds": [
+                "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+              ]
+            },
+            {
+              "horizon": "medium",
+              "direction": "range",
+              "rationale": "中期方向取决于后续通胀读数。",
+              "confidence": "low",
+              "evidenceRefIds": [
+                "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+              ]
+            },
+            {
+              "horizon": "long",
+              "direction": "range",
+              "rationale": "长期证据不足。",
+              "confidence": "low",
+              "evidenceRefIds": [
+                "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+              ]
+            }
+          ],
+          "nextCatalysts": [
+            {
+              "statement": "关注下一次通胀发布。",
+              "evidenceRefIds": [
+                "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+              ],
+              "calendarEventKey": "market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+            }
+          ],
+          "dataCaveats": [
+            "来源是聚合数据，尚未官方验证。"
+          ],
+          "evidenceRefs": [
+            "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "missing-release-reading",
+      "raw": "{\"conclusion\":{\"direction\":\"bearish\",\"summary\":\"美国核心 CPI 年率高于预期与前值，降息路径预期后移，风险资产短期承压。\",\"change\":\"较上一期读数，本周发布的核心 CPI 年率实际值高于预期。\",\"causalChain\":\"核心通胀高于预期 → 降息路径预期后移 → 实际利率与美元偏强 → 压制高久期风险资产。\",\"conditions\":[\"若后续通胀读数回落，则本判断失效。\"],\"macro\":null,\"evidenceStrength\":\"发布读数支持偏空判断。\",\"dataGaps\":[]},\"knownFacts\":[{\"factId\":\"f1\",\"statement\":\"实际值 3.2。\",\"evidenceRefIds\":[\"e1\"]},{\"factId\":\"f6\",\"statement\":\"前值 3.0。\",\"evidenceRefIds\":[\"e1\"]}],\"transmissionHypotheses\":[{\"statement\":\"通胀高于预期会推后降息路径预期。\",\"evidenceRefIds\":[\"e1\"]}],\"marketReaction\":[],\"supportingEvidence\":[{\"statement\":\"美国核心 CPI 年率高于预期。\",\"evidenceRefId\":\"e1\"}],\"counterEvidence\":[{\"statement\":\"单次读数不能代表趋势。\",\"evidenceRefId\":\"e1\"}],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"利率预期偏紧，风险资产承压。\",\"conditions\":[\"通胀读数保持粘性。\"],\"invalidation\":{\"kind\":\"fact\",\"factId\":\"f1\",\"relation\":\"below\",\"statement\":\"实际值被下修。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"bearish\",\"rationale\":\"通胀高于预期推高利率预期。\",\"confidence\":\"medium\",\"evidenceRefIds\":[\"e1\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期方向取决于后续通胀读数。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e1\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e1\"]}],\"nextCatalysts\":[{\"statement\":\"关注下一次通胀发布。\",\"evidenceRefIds\":[\"e1\"],\"calendarEventKey\":\"market-observation-c44a2668b044fa0d65c9dfc988494cd1\"}],\"dataCaveats\":[\"来源是聚合数据，尚未官方验证。\"],\"evidenceRefs\":[\"e1\"]}",
+      "verdict": {
+        "ok": false,
+        "errorCode": "analysis-missing-evidence",
+        "detailCode": "missing:consensus",
+        "rule": "analysis-macro-release-missing-field",
+        "detail": "missing:consensus"
+      }
+    },
+    {
+      "name": "unknown-calendar-event",
+      "raw": "{\"conclusion\":{\"direction\":\"bearish\",\"summary\":\"美国核心 CPI 年率高于预期与前值，降息路径预期后移，风险资产短期承压。\",\"change\":\"较上一期读数，本周发布的核心 CPI 年率实际值高于预期。\",\"causalChain\":\"核心通胀高于预期 → 降息路径预期后移 → 实际利率与美元偏强 → 压制高久期风险资产。\",\"conditions\":[\"若后续通胀读数回落，则本判断失效。\"],\"macro\":null,\"evidenceStrength\":\"发布读数支持偏空判断。\",\"dataGaps\":[]},\"knownFacts\":[{\"factId\":\"f1\",\"statement\":\"实际值 3.2。\",\"evidenceRefIds\":[\"e1\"]},{\"factId\":\"f2\",\"statement\":\"市场预期 3.1。\",\"evidenceRefIds\":[\"e1\"]},{\"factId\":\"f6\",\"statement\":\"前值 3.0。\",\"evidenceRefIds\":[\"e1\"]}],\"transmissionHypotheses\":[{\"statement\":\"通胀高于预期会推后降息路径预期。\",\"evidenceRefIds\":[\"e1\"]}],\"marketReaction\":[],\"supportingEvidence\":[{\"statement\":\"美国核心 CPI 年率高于预期。\",\"evidenceRefId\":\"e1\"}],\"counterEvidence\":[{\"statement\":\"单次读数不能代表趋势。\",\"evidenceRefId\":\"e1\"}],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"利率预期偏紧，风险资产承压。\",\"conditions\":[\"通胀读数保持粘性。\"],\"invalidation\":{\"kind\":\"fact\",\"factId\":\"f1\",\"relation\":\"below\",\"statement\":\"实际值被下修。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"bearish\",\"rationale\":\"通胀高于预期推高利率预期。\",\"confidence\":\"medium\",\"evidenceRefIds\":[\"e1\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期方向取决于后续通胀读数。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e1\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e1\"]}],\"nextCatalysts\":[{\"statement\":\"关注下一场。\",\"evidenceRefIds\":[\"e1\"],\"calendarEventKey\":\"US.NOPE.2026-M08\"}],\"dataCaveats\":[\"来源是聚合数据，尚未官方验证。\"],\"evidenceRefs\":[\"e1\"]}",
+      "verdict": {
+        "ok": false,
+        "errorCode": "analysis-missing-evidence",
+        "detailCode": "unknown-calendar-event",
+        "rule": "unknown-calendar-event"
+      }
+    },
+    {
+      "name": "shape-rejection",
+      "raw": "{\"conclusion\":{\"direction\":\"bearish\",\"summary\":\"美国核心 CPI 年率高于预期与前值，降息路径预期后移，风险资产短期承压。\",\"change\":\"较上一期读数，本周发布的核心 CPI 年率实际值高于预期。\",\"causalChain\":\"核心通胀高于预期 → 降息路径预期后移 → 实际利率与美元偏强 → 压制高久期风险资产。\",\"conditions\":[\"若后续通胀读数回落，则本判断失效。\"],\"macro\":null,\"evidenceStrength\":\"发布读数支持偏空判断。\",\"dataGaps\":[]},\"knownFacts\":[{\"factId\":\"f1\",\"statement\":\"实际值 3.2。\",\"evidenceRefIds\":[\"e1\"]},{\"factId\":\"f2\",\"statement\":\"市场预期 3.1。\",\"evidenceRefIds\":[\"e1\"]},{\"factId\":\"f6\",\"statement\":\"前值 3.0。\",\"evidenceRefIds\":[\"e1\"]}],\"transmissionHypotheses\":[{\"statement\":\"通胀高于预期会推后降息路径预期。\",\"evidenceRefIds\":[\"e1\"]}],\"marketReaction\":[],\"supportingEvidence\":[{\"statement\":\"美国核心 CPI 年率高于预期。\",\"evidenceRefId\":\"e1\"}],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"利率预期偏紧，风险资产承压。\",\"conditions\":[\"通胀读数保持粘性。\"],\"invalidation\":{\"kind\":\"fact\",\"factId\":\"f1\",\"relation\":\"below\",\"statement\":\"实际值被下修。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"bearish\",\"rationale\":\"通胀高于预期推高利率预期。\",\"confidence\":\"medium\",\"evidenceRefIds\":[\"e1\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期方向取决于后续通胀读数。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e1\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e1\"]}],\"nextCatalysts\":[{\"statement\":\"关注下一次通胀发布。\",\"evidenceRefIds\":[\"e1\"],\"calendarEventKey\":\"market-observation-c44a2668b044fa0d65c9dfc988494cd1\"}],\"dataCaveats\":[\"来源是聚合数据，尚未官方验证。\"],\"evidenceRefs\":[\"e1\"]}",
+      "verdict": {
+        "ok": false,
+        "errorCode": "analysis-invalid-output-schema",
+        "detailCode": "shape:top-level:missing-counterEvidence",
+        "rule": "shape:top-level:missing-counterEvidence"
+      }
+    }
+  ]
+}

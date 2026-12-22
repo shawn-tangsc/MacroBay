@@ -1,0 +1,120 @@
+{
+  "cases": [
+    {
+      "name": "valid",
+      "raw": "{\"conclusion\":{\"direction\":\"bearish\",\"summary\":\"稳定币与 ETF 两条腿同向偏弱，资金面短期偏空。\",\"change\":\"较上一次快照，资金面读数出现变化。\",\"causalChain\":\"资金净流出 → 边际买盘减弱 → 对风险资产价格形成压制 → 因此短期偏空。\",\"conditions\":[\"若后续资金面读数转为净流入，则本判断失效。\"],\"macro\":null,\"evidenceStrength\":\"资金面读数支持偏空判断。\",\"dataGaps\":[]},\"knownFacts\":[{\"factId\":\"f14\",\"statement\":\"资金面读数显示资金在撤出。\",\"evidenceRefIds\":[\"e2\"]}],\"transmissionHypotheses\":[],\"marketReaction\":[],\"supportingEvidence\":[{\"statement\":\"资金面读数偏弱。\",\"evidenceRefId\":\"e2\"}],\"counterEvidence\":[],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"资金面偏弱，价格承压。\",\"conditions\":[\"资金面继续净流出。\"],\"invalidation\":{\"kind\":\"instant\",\"at\":\"2026-12-20T00:00:00.000Z\",\"statement\":\"若资金面转为净流入，则判断失效。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"bearish\",\"rationale\":\"资金面净流出。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e2\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期方向取决于后续读数。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e2\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e2\"]}],\"nextCatalysts\":[],\"dataCaveats\":[],\"evidenceRefs\":[\"e2\"]}",
+      "verdict": {
+        "ok": true,
+        "value": {
+          "conclusion": {
+            "direction": "bearish",
+            "summary": "稳定币与 ETF 两条腿同向偏弱，资金面短期偏空。",
+            "change": "较上一次快照，资金面读数出现变化。",
+            "causalChain": "资金净流出 → 边际买盘减弱 → 对风险资产价格形成压制 → 因此短期偏空。",
+            "conditions": [
+              "若后续资金面读数转为净流入，则本判断失效。"
+            ],
+            "macro": null,
+            "evidenceStrength": "资金面读数支持偏空判断。",
+            "dataGaps": []
+          },
+          "knownFacts": [
+            {
+              "factId": "mi-fact-cross-asset-BTC-price-return-15m-2026-12-20T00-00-00-000Z-1h-15m",
+              "statement": "资金面读数显示资金在撤出。",
+              "evidenceRefIds": [
+                "query:binance-futures-positioning:cross-asset:BTC:price-return-15m:2026-12-20T00:00:00.000Z:13"
+              ]
+            }
+          ],
+          "transmissionHypotheses": [],
+          "marketReaction": [],
+          "supportingEvidence": [
+            {
+              "statement": "资金面读数偏弱。",
+              "evidenceRefId": "query:binance-futures-positioning:cross-asset:BTC:price-return-15m:2026-12-20T00:00:00.000Z:13"
+            }
+          ],
+          "counterEvidence": [],
+          "scenarios": [
+            {
+              "asset": "BTC",
+              "horizon": "0-15m",
+              "baseCase": "资金面偏弱，价格承压。",
+              "conditions": [
+                "资金面继续净流出。"
+              ],
+              "invalidation": {
+                "kind": "instant",
+                "at": "2026-12-20T00:00:00.000Z",
+                "statement": "若资金面转为净流入，则判断失效。"
+              },
+              "status": "pending"
+            }
+          ],
+          "directions": [
+            {
+              "horizon": "short",
+              "direction": "bearish",
+              "rationale": "资金面净流出。",
+              "confidence": "low",
+              "evidenceRefIds": [
+                "query:binance-futures-positioning:cross-asset:BTC:price-return-15m:2026-12-20T00:00:00.000Z:13"
+              ]
+            },
+            {
+              "horizon": "medium",
+              "direction": "range",
+              "rationale": "中期方向取决于后续读数。",
+              "confidence": "low",
+              "evidenceRefIds": [
+                "query:binance-futures-positioning:cross-asset:BTC:price-return-15m:2026-12-20T00:00:00.000Z:13"
+              ]
+            },
+            {
+              "horizon": "long",
+              "direction": "range",
+              "rationale": "长期证据不足。",
+              "confidence": "low",
+              "evidenceRefIds": [
+                "query:binance-futures-positioning:cross-asset:BTC:price-return-15m:2026-12-20T00:00:00.000Z:13"
+              ]
+            }
+          ],
+          "nextCatalysts": [],
+          "dataCaveats": [],
+          "evidenceRefs": [
+            "query:binance-futures-positioning:cross-asset:BTC:price-return-15m:2026-12-20T00:00:00.000Z:13"
+          ]
+        },
+        "redactions": []
+      }
+    },
+    {
+      "name": "shape",
+      "raw": "{\"conclusion\":{\"direction\":\"bearish\",\"summary\":\"缺字段\"}}",
+      "verdict": {
+        "ok": false,
+        "errorCode": "analysis-invalid-output-schema",
+        "rule": "shape:top-level:missing-knownFacts,missing-transmissionHypotheses,missing-marketReaction,missing-supportingEvidence,missing-counterEvidence,missing-scenarios,missing-directions,missing-nextCatalysts,missing-dataCaveats,missing-evidenceRefs"
+      }
+    },
+    {
+      "name": "missing-evidence",
+      "raw": "{\"conclusion\":{\"direction\":\"bearish\",\"summary\":\"稳定币与 ETF 两条腿同向偏弱，资金面短期偏空。\",\"change\":\"较上一次快照，资金面读数出现变化。\",\"causalChain\":\"资金净流出 → 边际买盘减弱 → 对风险资产价格形成压制 → 因此短期偏空。\",\"conditions\":[\"若后续资金面读数转为净流入，则本判断失效。\"],\"macro\":null,\"evidenceStrength\":\"资金面读数支持偏空判断。\",\"dataGaps\":[]},\"knownFacts\":[{\"factId\":\"f99999\",\"statement\":\"资金面读数显示资金在撤出。\",\"evidenceRefIds\":[\"e99999\"]}],\"transmissionHypotheses\":[],\"marketReaction\":[],\"supportingEvidence\":[{\"statement\":\"资金面读数偏弱。\",\"evidenceRefId\":\"e2\"}],\"counterEvidence\":[],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"资金面偏弱，价格承压。\",\"conditions\":[\"资金面继续净流出。\"],\"invalidation\":{\"kind\":\"instant\",\"at\":\"2026-12-20T00:00:00.000Z\",\"statement\":\"若资金面转为净流入，则判断失效。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"bearish\",\"rationale\":\"资金面净流出。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e2\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期方向取决于后续读数。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e2\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"e2\"]}],\"nextCatalysts\":[],\"dataCaveats\":[],\"evidenceRefs\":[\"e2\"]}",
+      "verdict": {
+        "ok": false,
+        "errorCode": "analysis-missing-evidence",
+        "rule": "unknown-reference"
+      }
+    },
+    {
+      "name": "invalid-json",
+      "raw": "{",
+      "verdict": {
+        "ok": false,
+        "errorCode": "analysis-invalid-json"
+      }
+    }
+  ]
+}

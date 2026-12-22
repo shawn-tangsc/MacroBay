@@ -16,8 +16,6 @@ import { registerStorageIpc } from '../ipc/storageIpc'
  * | 端口 | 谁提供 | 什么时候读 | 为什么是这个时机 |
  * |---|---|---|---|
  * | `settings`（`settingsStore`） | 组合根 | 每次 handler | 设置随时被保存，快照会读到上一版 |
- * | `ensureDefaultAssistantSeed` | 组合根 | 首次引导完成时 | 内置助手只该存在一次，重复调用不得新增 |
- * | `refreshBuiltinSeedCopy` | 组合根 | 语言变更时 | 内置文案要跟着语言重建，读的时候不缓存 |
  * | `refreshShellTimeZone` | **本模块包一层** | 时区变更后 | 时区改动要立刻影响排程与日界，**不必等重启**；这里只负责在保存后触发 |
  * | `notifyPreferencesChanged` | **本模块包一层** | 外观/偏好变更后 | 目标工作区对象可被销毁重建，所以每次现取，持有旧引用会把通知发给已销毁的宿主 |
  * | `cacheGovernance` | 组合根 | 每次缓存操作 | 治理器持有索引，不重新构造 |

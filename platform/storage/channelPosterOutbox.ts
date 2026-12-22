@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { sniffImageMime } from '../ai/agent-platform/channels/channelImageDelivery'
+import { sniffImageMime } from '../channels/channelImageDelivery'
 
 /**
  * 日报海报的**主进程暂存区**（`userData/channel-outbox/`，方案 §1）。

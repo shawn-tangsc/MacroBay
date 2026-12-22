@@ -30,33 +30,33 @@ import type { NotificationEventDeclarationSource } from '../platform/notificatio
  * 所以：先看生成物在不在，不在就生成一次，再动态 import。生成只写 `.gitignore` 里的构建输出，
  * 不动已跟踪文件，`verify:preflight` 的 `dirty` 计数不受影响。
  */
-async function loadProductManifests(): Promise<readonly { id: string; notificationEvents?: readonly unknown[]; notificationApproval?: unknown }[]> {
+async function loadProductNotificationCatalogs(): Promise<readonly { productId: string; events?: readonly unknown[]; approval?: unknown }[]> {
   const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-  const generated = resolve(workspaceRoot, 'products/generated/productManifests.ts')
+  const generated = resolve(workspaceRoot, 'products/generated/productNotificationCatalogs.ts')
   if (!existsSync(generated)) {
     execFileSync('pnpm', ['-s', 'generate:products'], { stdio: 'inherit', cwd: workspaceRoot })
   }
   const module = (await import(pathToFileURL(generated).href)) as {
-    productManifests: readonly { id: string; notificationEvents?: readonly unknown[]; notificationApproval?: unknown }[]
+    productNotificationCatalogs: readonly { productId: string; events?: readonly unknown[]; approval?: unknown }[]
   }
-  return module.productManifests
+  return module.productNotificationCatalogs
 }
 
-const productManifests = await loadProductManifests()
+const productNotificationCatalogs = await loadProductNotificationCatalogs()
 
 const sources: NotificationEventDeclarationSource[] = [
   // 平台自己的事件，批准值读平台自己声明的那份（b3-2）。以前这里读的是那张共享表——
   // 表里同时抄着 10 条产品批准，于是每个产品事件在「平台来源」下都成了孤儿批准（10 条）。
   { productId: 'platform', events: PLATFORM_NOTIFICATION_EVENTS, approval: PLATFORM_NOTIFICATION_APPROVALS },
-  ...productManifests
-    .filter((manifest) => (manifest.notificationEvents?.length ?? 0) > 0)
-    .map((manifest): NotificationEventDeclarationSource => ({
-      productId: manifest.id,
-      events: (manifest.notificationEvents ?? []) as NotificationEventDeclarationSource['events'],
+  ...productNotificationCatalogs
+    .filter((catalog) => (catalog.events?.length ?? 0) > 0)
+    .map((catalog): NotificationEventDeclarationSource => ({
+      productId: catalog.productId,
+      events: (catalog.events ?? []) as NotificationEventDeclarationSource['events'],
       // 批准值随声明走（契约 §7.1b）：产品自己声明，检查脚本也按同一处读。
-      ...(manifest.notificationApproval === undefined
+      ...(catalog.approval === undefined
         ? {}
-        : { approval: manifest.notificationApproval as NotificationEventDeclarationSource['approval'] })
+        : { approval: catalog.approval as NotificationEventDeclarationSource['approval'] })
     }))
 ]
 

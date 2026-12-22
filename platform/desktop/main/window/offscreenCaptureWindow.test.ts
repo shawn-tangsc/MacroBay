@@ -52,7 +52,7 @@ function base(input: { window: OffscreenWindow; budgetMs?: number; now?: () => n
     query: { window: 'poster', date: '2026-11-20' },
     stateAttribute: 'posterState',
     errorAttribute: 'posterError',
-    selector: '.mi-brief-poster',
+    selector: '.poster-target',
     expectedWidth: 1080,
     pollMs: 1,
     wait: async () => undefined,

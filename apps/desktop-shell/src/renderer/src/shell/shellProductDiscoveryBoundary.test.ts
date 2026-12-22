@@ -19,7 +19,7 @@ describe('shell product discovery boundary', () => {
     const mainEntry = readFileSync(resolve(process.cwd(), 'apps/desktop-shell/src/main.ts'), 'utf8')
 
     expect(mainEntry).toContain('@products/generated/productManifests')
-    expect(mainEntry).toContain('@products/generated/productServices')
+    expect(mainEntry).toContain('@products/generated/productRuntimeEntries')
     expect(mainEntry).not.toContain('@products/index')
     expect(mainEntry).not.toMatch(/@products\/(?!generated\/)/)
   })

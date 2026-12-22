@@ -23,9 +23,10 @@ import {
   isPixelLiteral,
   sourceFilesUnder
 } from './ui-scan/cssDeclarations'
+import { GATE_SCAN_ROOTS } from './gate-scan-roots.mts'
 
 const BASELINE_PATH = join(REPOSITORY_ROOT, 'scripts', 'font-size-literal-baseline.json')
-const ROOTS = ['apps', 'platform', 'products'] as const
+const ROOTS = GATE_SCAN_ROOTS['check-font-size-literals']
 
 type Baseline = Readonly<{ total: number; byRoot: Readonly<Record<string, number>> }>
 
@@ -61,7 +62,7 @@ function main(): number {
   }
 
   if (problems.length === 0) {
-    console.log(`字号字面量棘轮通过：${current.total} 处（壳层 ${current.byRoot.apps} / 产品 ${current.byRoot.products} / 平台 ${current.byRoot.platform}），没有新增。`)
+    console.log(`字号字面量棘轮通过：${current.total} 处（壳层 ${current.byRoot.apps} / 产品 ${current.byRoot.products} / 平台 ${current.byRoot.platform} / 能力 ${current.byRoot.capabilities}），没有新增。`)
     return 0
   }
   console.error('字号字面量棘轮未通过（只降不升；字号请用 --font-body / --font-meta / --font-section）：')

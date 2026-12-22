@@ -1,15 +1,15 @@
 import {
   resolveAgentRuntimeCompatibility
-} from '../../../ai/agent-platform/runtime/compatibility'
+} from '../../../ai/model-compatibility'
 import type {
   AgentRuntimeCompatibilityResult,
   AgentRuntimeId,
   AgentRuntimeProbeSnapshot
-} from '../../../ai/agent-platform/runtime/compatibility/agentRuntimeCompatibilityTypes'
+} from '../../../ai/model-compatibility/agentRuntimeCompatibilityTypes'
 import {
   createIdleLaneResult,
   type ProviderRuntimeCheckReport
-} from '../../../ai/agent-platform/runtime/compatibility/providerRuntimeCheckTypes'
+} from '../../../ai/model-compatibility/providerRuntimeCheckTypes'
 import type { ProviderConnectionFailureCode } from '../../../ai/providers/providerConnection'
 import { testModelProviderConnection } from '../../../ai/providers/providerConnection'
 import type { ModelProvider, ProviderState, ProviderStateAccessor } from '../../../ai/providers/modelProviderTypes'

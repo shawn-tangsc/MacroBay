@@ -2,14 +2,25 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import type { LocalizedText, ProductManifest } from '../product-manifest'
+import type { ProductAgentToolRegistration, ProductManifest } from '../product-manifest'
+import type { ProductNotificationCatalog } from '../notifications/contracts/productNotificationCatalog'
 import type { GeneratedProductRegistry } from './types'
-import { renderProductManifestsFile, renderShellRegistryFile } from './renderArtifacts'
+import { renderProductAgentToolCatalogsFile, renderProductManifestsFile, renderProductNotificationCatalogsFile, renderProductNotificationCopyFile, renderProductServiceRoutesFile, renderShellRegistryFile } from './renderArtifacts'
 import { toProductPanelRegistration } from '../workspace/registry/panelRegistry'
 import { resolveMenuPageWorkspaceCapability } from '../workspace/registry/workspacePageRegistry'
+import { agentApprovalFieldLabels } from '../ai/product-tools/i18n/agentApprovalFields'
+import {
+  assertNotificationNamespace,
+  assertNotificationEvents,
+  assertNotificationProducerClaims,
+  assertNotificationProducerPlatformDelivers,
+  notificationNamespaceOf
+} from './notificationManifest'
+import { buildProductNotificationCatalog } from './notificationCatalog'
 import {
   normalizeShellContributions,
   ProductRegistryValidationError,
+  toAgentToolCatalogExportName,
   toGlobalContributionId,
   toManifestExportName,
   toProductRoutePath,
@@ -23,10 +34,29 @@ export interface GenerateProductRegistryOptions {
 
 export interface DiscoveredProduct {
   productId: string
+  /** 通知命名空间：显式声明优先，缺省等于 productId（见 `ProductManifest.notificationNamespace`）。 */
+  notificationNamespace?: string
   productDir: string
   manifestPath: string
   exportName: string
   manifest: ProductManifest
+  notificationCatalog?: ProductNotificationCatalog
+  agentToolRegistrations?: readonly ProductAgentToolRegistration[]
+}
+
+function assertNotificationCatalog(product: DiscoveredProduct): void {
+  const catalog = product.notificationCatalog
+  if (catalog === undefined) return
+  const notificationNamespace = notificationNamespaceOf({ ...product.manifest, id: product.productId })
+  const source = {
+    notificationEvents: catalog.events,
+    notificationApproval: catalog.approval,
+    notificationProducerClaims: catalog.producerClaims,
+    notificationProducerPlatformDelivers: catalog.producerPlatformDelivers
+  } as unknown as ProductManifest
+  assertNotificationEvents(source, notificationNamespace)
+  assertNotificationProducerClaims(source, notificationNamespace)
+  assertNotificationProducerPlatformDelivers(source, notificationNamespace)
 }
 
 export async function discoverProductManifests(workspaceRoot: string): Promise<DiscoveredProduct[]> {
@@ -56,6 +86,7 @@ export async function discoverProductManifests(workspaceRoot: string): Promise<D
 
     discovered.push({
       productId,
+      notificationNamespace: notificationNamespaceOf(manifest),
       productDir,
       manifestPath,
       exportName,
@@ -64,6 +95,49 @@ export async function discoverProductManifests(workspaceRoot: string): Promise<D
   }
 
   return discovered.sort((left, right) => left.productId.localeCompare(right.productId))
+}
+
+/**
+ * 通知目录可能把各能力 manifest 与文案一起拉进来（比 manifest 本身重得多），
+ * 只在真正生成注册表时加载，避免发现 manifest 的调用方多背一次模块初始化。
+ *
+ * 通知目录（§4.1.19）改由能力 manifest 的 `notifications` 声明汇总；产品侧只保留自己的
+ * 签署批准表、文案表与生产者认领数据。工具目录仍是过渡期产品根声明。
+ */
+export async function withProductGeneratedCatalogs(
+  products: readonly DiscoveredProduct[],
+  workspaceRoot: string
+): Promise<DiscoveredProduct[]> {
+  const attached: DiscoveredProduct[] = []
+  for (const product of products) {
+    const notificationNamespace = assertNotificationNamespace(product.manifest, product.productId)
+    const notificationCatalog: ProductNotificationCatalog | undefined = await buildProductNotificationCatalog({
+      workspaceRoot,
+      productId: product.productId,
+      notificationNamespace,
+      productDir: product.productDir,
+      enabledCapabilities: product.manifest.capabilities ?? []
+    })
+
+    const agentToolsPath = resolve(product.productDir, 'productAgentTools.ts')
+    let agentToolRegistrations: readonly ProductAgentToolRegistration[] | undefined
+    if (existsSync(agentToolsPath)) {
+      const agentToolsExportName = toAgentToolCatalogExportName(product.productId)
+      const agentToolsModule = (await import(pathToFileURL(agentToolsPath).href)) as Record<string, readonly ProductAgentToolRegistration[] | undefined>
+      agentToolRegistrations = agentToolsModule[agentToolsExportName]
+      if (agentToolRegistrations === undefined) {
+        throw new ProductRegistryValidationError(
+          `Missing agent tool export "${agentToolsExportName}" in products/${product.productId}/productAgentTools.ts`
+        )
+      }
+    }
+    attached.push({
+      ...product,
+      ...(notificationCatalog === undefined ? {} : { notificationCatalog }),
+      ...(agentToolRegistrations === undefined ? {} : { agentToolRegistrations })
+    })
+  }
+  return attached
 }
 
 export function buildGeneratedProductRegistry(products: readonly DiscoveredProduct[]): GeneratedProductRegistry {
@@ -80,14 +154,20 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
       globalSettingsIds,
       routePaths
     )
+    if (product.notificationCatalog !== undefined) {
+      assertNotificationCatalog(product)
+    }
   }
+  assertUniqueServiceRouteMethods(products)
   assertCrossProductEventTopics(products)
+  assertUniqueNotificationNamespaces(products)
 
   const menuEntries = products.flatMap((product) => {
     const shellContributions = normalizeShellContributions(product.manifest)
     return shellContributions.menuPages.map((contribution) => ({
       id: toGlobalContributionId(product.productId, contribution.id),
       productId: product.productId,
+      notificationNamespace: notificationNamespaceOf({ ...product.manifest, id: product.productId }),
       productName: product.manifest.name,
       title: contribution.title,
       icon: contribution.icon,
@@ -104,10 +184,29 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
 
   assertUniqueSettingsNavIntent(products)
 
-  const windowEntries = products.flatMap((product) => {
-    const shellContributions = normalizeShellContributions(product.manifest)
-    return (shellContributions.windowEntries ?? []).map((contribution) => ({
+  // 首页页头动作（§9.12）：至多一个产品声明；两个产品各交一套就是「谁赢」的随机结果。
+  const homeHeaderActionDeclarations = products.flatMap((product) => {
+    const declared = normalizeShellContributions(product.manifest).homeHeaderActions
+    return declared === undefined ? [] : [{ productId: product.productId }]
+  })
+  if (homeHeaderActionDeclarations.length > 1) {
+    throw new ProductRegistryValidationError(
+      `home header actions declared by more than one product: ${homeHeaderActionDeclarations.map((entry) => entry.productId).join(', ')}`
+    )
+  }
+  const homeHeaderActions = products.flatMap((product) =>
+    (normalizeShellContributions(product.manifest).homeHeaderActions ?? []).map((contribution) => ({
       id: toGlobalContributionId(product.productId, contribution.id),
+      productId: product.productId,
+      order: contribution.order,
+      modulePath: contribution.module,
+      ...(contribution.export === undefined ? {} : { exportName: contribution.export })
+    }))
+  )
+
+  const rendererBootModules = products.flatMap((product) => {
+    const shellContributions = normalizeShellContributions(product.manifest)
+    return (shellContributions.rendererBootModules ?? []).map((contribution) => ({
       productId: product.productId,
       modulePath: contribution.module
     }))
@@ -128,13 +227,19 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
     }))
   })
 
-  const approvalFieldLabels = collectApprovalFieldLabels(products)
+  const approvalFieldLabels = agentApprovalFieldLabels
+  const notificationCopy = Object.fromEntries(
+    products
+      .filter((product) => product.notificationCatalog !== undefined)
+      .map((product) => [product.notificationCatalog!.productId, product.notificationCatalog!.copy])
+  )
 
   return {
     productIds: products.map((product) => product.productId),
+    homeHeaderActions,
     approvalFieldLabels,
+    notificationCopy,
     menuEntries,
-    windowEntries,
     settingsEntries,
     panelEntries: products.flatMap((product) => (normalizeShellContributions(product.manifest).panels ?? [])
       .map((panel) => ({
@@ -147,7 +252,26 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
       if (declared === undefined) return []
       assertValidSettingsDrawer(product, declared)
       return [{ productId: product.productId, productName: product.manifest.name, menus: declared.map((menu) => menu.id) }]
-    })
+    }),
+    rendererBootModules
+  }
+}
+
+/**
+ * 通知命名空间只能归一个产品：深链落点按命名空间反查产品条目，两个产品共用同一个命名空间时
+ * 「点通知去哪一页」只能取决于数组顺序。生成期直接报错。
+ */
+function assertUniqueNotificationNamespaces(products: readonly DiscoveredProduct[]): void {
+  const owner = new Map<string, string>()
+  for (const product of products) {
+    const namespace = notificationNamespaceOf({ ...product.manifest, id: product.productId })
+    const existing = owner.get(namespace)
+    if (existing !== undefined) {
+      throw new ProductRegistryValidationError(
+        `notification namespace "${namespace}" is declared by both "${existing}" and "${product.productId}"`
+      )
+    }
+    owner.set(namespace, product.productId)
   }
 }
 
@@ -176,31 +300,25 @@ function assertValidSettingsDrawer(
 }
 
 /**
- * 汇总各产品声明的工具审批字段文案。
- *
- * 同一个工具名由两个产品声明时直接报错：那意味着同一个字段会有两种叫法，而壳层只按工具名取一次。
+ * 一个 service route 方法只能归一个产品：两个产品声明同一个 method 时，
+ * `invokeRegisteredMethod` 只能路由到一个产品，另一个永远不可达且取决于发现顺序。
+ * 在生成期直接报错，而不是让运行时「取先找到的那个」。
  */
-function collectApprovalFieldLabels(
-  products: readonly DiscoveredProduct[]
-): Readonly<Record<string, Readonly<Record<string, LocalizedText>>>> {
-  const collected: Record<string, Readonly<Record<string, LocalizedText>>> = {}
+function assertUniqueServiceRouteMethods(products: readonly DiscoveredProduct[]): void {
   const owner = new Map<string, string>()
   for (const product of products) {
-    const table = product.manifest.agentApprovalFieldLabels
-    if (!table) continue
-    for (const [toolName, fields] of Object.entries(table)) {
-      const existing = owner.get(toolName)
-      if (existing && existing !== product.productId) {
+    for (const route of product.manifest.serviceRoutes) {
+      const method = route.method.trim()
+      const existing = owner.get(method)
+      if (existing !== undefined) {
         throw new ProductRegistryValidationError(
-          `Approval field labels for tool "${toolName}" are declared by both "${existing}" and "${product.productId}"; ` +
-            'one tool name may only have one declaration because the shell resolves labels by tool name alone.'
+          `Service route method "${method}" is declared by both "${existing}" and "${product.productId}"; ` +
+            'a method has exactly one product route.'
         )
       }
-      owner.set(toolName, product.productId)
-      collected[toolName] = fields
+      owner.set(method, product.productId)
     }
   }
-  return collected
 }
 
 /**
@@ -228,173 +346,41 @@ function assertUniqueSettingsNavIntent(products: readonly DiscoveredProduct[]): 
   }
 }
 
-function renderProductServicesFile(products: readonly DiscoveredProduct[]): string {
-  // 约定：存在 service/bootstrap.ts 的产品会自动注册 main 进程 IPC
-  const bootstraps = products
-    .map((product) => {
-      const bootstrapPath = resolve(product.productDir, 'service/bootstrap.ts')
-      if (!existsSync(bootstrapPath)) return null
-      return {
-        productId: product.productId,
-        importPath: `../${product.productId}/service/bootstrap`
-      }
-    })
-    .filter((entry): entry is { productId: string; importPath: string } => entry !== null)
-
-  const imports = bootstraps
-    .map((entry) => `import { registerServices as register${toManifestExportName(entry.productId)}Services } from '${entry.importPath}'`)
-    .join('\n')
-
-  // 每个产品单独包一层：注册失败时把产品 id 挂在错误上，启动失败日志与失败页共用这一条，
-  // 不做第二份记录（聚合调用本身看不出是谁失败了）。
-  const registrations = bootstraps
-    .map(
-      (entry) =>
-        `  await runProductRegistration('${entry.productId}', () => register${toManifestExportName(entry.productId)}Services(deps))`
-    )
-    .join('\n')
-
+function renderProductRuntimeEntriesFile(products: readonly DiscoveredProduct[]): string {
+  // 产品运行时入口：只加载必须靠模块加载期执行的产品 side-effect（agent hall 端口、平台 AR 装配入口）。
+  const sideEffectImports = products.flatMap((product) =>
+    ['catalogs/agentHallPorts.ts', 'catalogs/analysisRuntimeEntry.ts', 'desktop/main/agentHallPorts.ts', 'desktop/main/analysisRuntimeEntry.ts']
+      .filter((relative) => existsSync(resolve(product.productDir, relative)))
+      .map((relative) => `import '../${product.productId}/${relative.replace(/\.ts$/u, '')}'`)
+  )
+  const importBlock = sideEffectImports.length > 0 ? `\n${sideEffectImports.join('\n')}\n` : ''
   return `/* eslint-disable */
 // This file is generated by scripts/generate-product-registry.ts. Do not edit by hand.
-
-import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
-import type { JobRuntime } from '@platform/jobs'
-import type { EventBusRuntime } from '@platform/message-bus'
-import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
-import type { AgentStoreState } from '@platform/ai/agent-platform/store/agentStore'
-import type { AgentSessionEntity, AgentSessionMessageEntity, CreateAgentSessionDto, CreateAgentSessionMessagesDto, UpdateAgentSessionDto } from '@platform/ai/agent-platform/schemas/sessionSchemas'
-import type { AgentEntity, UpdateAgentDto } from '@platform/ai/agent-platform/schemas/agentSchemas'
-import type { AgentChatRuntimeRequest, AgentChatRuntimeResult } from '@platform/ai/agent-platform/runtime/agentChatRuntime'
-import type {
-  ProductAgentToolInvokeInput,
-  ProductAgentToolInvokeResult
-} from '@platform/ai/agent-platform/productTools/productAgentToolSchemas'
-import type { ProductAgentToolHandlerRegistration } from '@platform/ai/agent-platform/productTools/productAgentToolBootstrapContracts'
-import type { ProductCacheRegistrar } from '@platform/storage/cache-governance/productCacheRegistrar'
-import { runProductRegistration } from '@platform/product-registry/productRegistrationFailure'
-import type { ProductServiceDisposerRegistrar } from '@platform/product-registry/productServiceDisposerRegistry'
-import type { ModelDefaultsSettings, NetworkSettings } from '@platform/settings/schema/appSettings'
-import type { SecretVault } from '@platform/secrets/secretVaultTypes'
-${imports ? `\n${imports}` : ''}
-
-export type ProductServiceDependencies = {
-  /** 值班条只读读口：平台 ChannelDispatchRunRepository（summaryForDay），产品只读。 */
-  channelDispatchDuty?: { summaryForDay(input: { timeZone: string; now?: Date }): { today: number; lastAt: string | null; failed: number } }
-  register: ProductIpcRegistrar
-  jobRuntime: JobRuntime
-  eventBusRuntime: EventBusRuntime
-  getProviderState: () => Promise<ProviderState>
-  getAppLanguage: () => Promise<'zh-CN' | 'en-US'>
-  getModelDefaults: () => Promise<ModelDefaultsSettings>
-  /** The reader's display zone; a product's schedule and day boundary follow the setting. */
-  getTimeZone: () => string
-  getNetworkSettings: () => Promise<NetworkSettings>
-  /**
-   * 平台的落盘日志（app.log）。产品要留一条**事后可查**的事实（补跑、后台任务、降级），
-   * 就走这条通道——console.log 只落在跑 dev 的那个终端里，事后查不到。
-   */
-  log: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
-  platformFetch: typeof fetch
-  secretVault: SecretVault
-  registerProductAgentToolHandler: (registration: ProductAgentToolHandlerRegistration) => void
-  registerProductCache: ProductCacheRegistrar
-  registerProductDisposer: ProductServiceDisposerRegistrar
-  getAgentState?: () => Promise<AgentStoreState>
-  createAgentSession?: (input: CreateAgentSessionDto) => Promise<AgentSessionEntity>
-  sendAgentMessage?: (request: AgentChatRuntimeRequest) => Promise<AgentChatRuntimeResult>
-  cancelAgentSession?: (sessionId: string) => Promise<void> | void
-  appendAgentSessionMessages?: (input: CreateAgentSessionMessagesDto) => Promise<AgentSessionMessageEntity[]>
-  updateAgentSession?: (sessionId: string, patch: UpdateAgentSessionDto) => Promise<AgentSessionEntity>
-  deleteAgentSessions?: (sessionIds: string[]) => Promise<unknown>
-  updateAgent?: (agentId: string, patch: UpdateAgentDto) => Promise<AgentEntity>
-  /**
-   * 自动会话的**幂等窄查**：按「智能体 + 幂等键（这一次运行）」取一条会话，只读。
-   *
-   * 产品侧唯一的按身份找会话的入口——**不许再开「按描述查」的第二个口子**：
-   * 描述是给人看、还能改的自由文本，拿它当身份，改一句话就等于换了一条会话。
-   * 只读：不创建、不改写。找不到就是 null，不抛错。
-   */
-  findAgentSessionByAutomationRef?: (agentId: string, originRef: string) => Promise<AgentSessionEntity | null>
-  isWebSearchProviderReady?: () => Promise<boolean>
-  /** 只读搜索入口（产品侧缺值时取一次）；宿主透传平台 WebSearchService，产品不自己发请求。 */
-  searchWeb?: (request: import('@platform/ai/web-search').WebSearchSearchKeywordsRequest) => Promise<Pick<import('@platform/ai/web-search').WebSearchResponse, 'results'>>
-  /** 只读正文抓取：摘要没有值时的第二跳，与 searchWeb 同一条通道（2026-12-14）。 */
-  fetchUrls?: (request: import('@platform/ai/web-search').WebSearchFetchUrlsRequest) => Promise<Pick<import('@platform/ai/web-search').WebSearchResponse, 'results'>>
-  invokeProductAgentTool?: (
-    state: AgentStoreState,
-    input: ProductAgentToolInvokeInput
-  ) => Promise<ProductAgentToolInvokeResult>
-  invokeProductIpc?: (productId: string, method: string, payload?: unknown) => Promise<unknown>
-}
-
-export async function registerProductServices(deps: ProductServiceDependencies): Promise<void> {
-${registrations || '  // No product services registered.'}
-}
+${importBlock}
+export {}
 `
-}
-
-function renderProductAgentSeedsFile(products: readonly DiscoveredProduct[]): string {
-  const registrations = products.flatMap((product) => product.manifest.agents
-    .filter((agent) => agent.seedOnStartup === true && Boolean(agent.seedModule))
-    .map((agent, index) => ({
-      importName: `create${toManifestExportName(product.productId)}AgentSeed${index}`,
-      importPath: `../${product.productId}/${agent.seedModule!.replace(/^\.\//, '')}`,
-      productId: product.productId
-    })))
-  const imports = registrations.map((entry) => `import { createProductAgentSeed as ${entry.importName} } from '${entry.importPath}'`).join('\n')
-  const entries = registrations.map((entry) => `  { productId: ${JSON.stringify(entry.productId)}, create: ${entry.importName} }`).join(',\n')
-  return `/* eslint-disable */
-// This file is generated by scripts/generate-product-registry.mts. Do not edit by hand.
-
-import type { ProductAgentSeedFactory } from '@platform/ai/agent-platform/seeds/mergeAgentSeeds'
-${imports}
-
-export const productAgentSeedFactories = [
-${entries}
-] as const satisfies readonly ProductAgentSeedFactory[]
-`
-}
-
-/**
- * 每个智能体的 `seedModule` 必须真的有壳文件。
- *
- * 2026-12-11 构建红：小弟 id 也是 `zodiac-` 开头，按前缀推目录推成 `zodiac/monkey-fetch`
- * （壳在 `deputy/`），生成物里就写了一条不存在的 import。这条守卫在生成期就炸，
- * 不等到打包。
- */
-function assertSeedModulesExist(products: readonly DiscoveredProduct[]): void {
-  for (const product of products) {
-    for (const agent of product.manifest.agents) {
-      if (agent.seedModule === undefined || agent.seedModule === '') continue
-      const relative = agent.seedModule.replace(/^\.\//u, '')
-      const base = resolve(product.productDir, relative)
-      if (existsSync(`${base}.ts`) || existsSync(join(base, 'index.ts'))) continue
-      const id = (agent as { agentId?: string; id?: string }).agentId ?? (agent as { id?: string }).id ?? '(unknown)'
-      throw new ProductRegistryValidationError(
-        `seedModule 指向的壳文件不存在：${product.productId}/${id} → ${agent.seedModule}（应在 ${base}.ts）`
-      )
-    }
-  }
 }
 
 export async function generateProductRegistry(options: GenerateProductRegistryOptions): Promise<GeneratedProductRegistry> {
   const outputDir = options.outputDir ?? resolve(options.workspaceRoot, 'products/generated')
-  const products = await discoverProductManifests(options.workspaceRoot)
-  assertSeedModulesExist(products)
+  const products = await withProductGeneratedCatalogs(await discoverProductManifests(options.workspaceRoot), options.workspaceRoot)
   const registry = buildGeneratedProductRegistry(products)
 
   mkdirSync(outputDir, { recursive: true })
   writeFileSync(join(outputDir, 'productManifests.ts'), renderProductManifestsFile(products), 'utf8')
+  writeFileSync(join(outputDir, 'productServiceRoutes.ts'), renderProductServiceRoutesFile(products), 'utf8')
   writeFileSync(join(outputDir, 'shellRegistry.ts'), renderShellRegistryFile(products, registry), 'utf8')
-  writeFileSync(join(outputDir, 'productServices.ts'), renderProductServicesFile(products), 'utf8')
-  writeFileSync(join(outputDir, 'productAgentSeeds.ts'), renderProductAgentSeedsFile(products), 'utf8')
+  writeFileSync(join(outputDir, 'productNotificationCopy.ts'), renderProductNotificationCopyFile(registry), 'utf8')
+  writeFileSync(join(outputDir, 'productNotificationCatalogs.ts'), renderProductNotificationCatalogsFile(products), 'utf8')
+  writeFileSync(join(outputDir, 'productAgentToolCatalogs.ts'), renderProductAgentToolCatalogsFile(products), 'utf8')
+  writeFileSync(join(outputDir, 'productRuntimeEntries.ts'), renderProductRuntimeEntriesFile(products), 'utf8')
 
   return registry
 }
 
 export function assertGeneratedArtifactsExist(workspaceRoot: string): void {
   const outputDir = resolve(workspaceRoot, 'products/generated')
-  for (const fileName of ['productManifests.ts', 'shellRegistry.ts', 'productServices.ts', 'productAgentSeeds.ts']) {
+  for (const fileName of ['productManifests.ts', 'productServiceRoutes.ts', 'shellRegistry.ts', 'productNotificationCatalogs.ts', 'productAgentToolCatalogs.ts', 'productRuntimeEntries.ts']) {
     const filePath = resolve(outputDir, fileName)
     if (!existsSync(filePath)) {
       throw new ProductRegistryValidationError(

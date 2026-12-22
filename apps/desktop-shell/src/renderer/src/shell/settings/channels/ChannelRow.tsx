@@ -1,14 +1,13 @@
 import { Button, Switch } from 'antd'
-import { FileText, MessageSquare, Pencil, RotateCw, Trash2 } from 'lucide-react'
+import { FileText, Pencil, Trash2 } from 'lucide-react'
 
-import { shouldShowAutoDisabledHint } from '@platform/ai/agent-platform/channels/autoDisabledHint'
+import { shouldShowAutoDisabledHint } from '@platform/channels/autoDisabledHint'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { InlineNotice } from '@platform/ui/components/inline-notice'
 import type { PlatformText } from '../../../i18n/platformText'
 import { SettingInfoPopover } from '../SettingInfoPopover'
 
 import type { Channel } from './channelSettingsPresentation'
-import type { ChannelConversationEntryState } from './useChannelConversationEntry'
 
 /**
  * 频道列表的一行：**状态点 + 名称 + 掩码 Token + 右侧四个动作**（原型 A）。
@@ -18,10 +17,6 @@ import type { ChannelConversationEntryState } from './useChannelConversationEntr
  *   那等于给「部分可看」开一个口子，用户已经否了。
  * - 出错的行走**红点 + 行内一句话**，不弹面板、不弹原始错误串——错误是这一行的属性，不是一次弹窗。
  * - 行本身不可点：四个动作各自是一个控件，点空白不会连带做别的事。
- * - 「查看会话」三态（`ChannelConversationEntryState`）：有会话＝会话图标可点；**读不到＝重试图标、
- *   **可点**（点了重读；那句「读不到，点一下再试一次」只在悬停与读屏里，行内不留常驻文字）；
- *   确实没有＝不画。三种处境靠**形状**分开，不靠灰字或透明度（「没有」和「拿不到」是两件事，
- *   读失败不许让入口消失）。
  */
 export function ChannelRow(props: {
   channel: Channel
@@ -40,11 +35,6 @@ export function ChannelRow(props: {
   onSendTest?: (channel: Channel) => void
   /** 这个平台的凭据字段（来自描述符）：一行里按序显示每个字段的掩码，界面不写死平台名。 */
   credentialFields: readonly string[]
-  /** 这条频道的会话入口三态：有会话 / 读不到 / 确实没有。 */
-  conversationEntry?: ChannelConversationEntryState
-  onOpenConversation?: (channel: Channel) => void
-  /** 读不到时点重试图标：重读这一条（不是「再点一次那个打不开的按钮」）。 */
-  onRetryConversation?: (channel: Channel) => void
   /** 行内「启用」：点的是这条通道自己的启用，与开关同一条路。 */
   onEnableAutoDisabled?: (channel: Channel) => void
   /** 那次启用失败：一句人话 + 原因码（码收在折叠里，不上主句）。 */
@@ -58,9 +48,6 @@ export function ChannelRow(props: {
     'settings.channels.logs': labels.channelLogs,
     'settings.channels.edit': labels.channelEdit,
     'settings.channels.delete': labels.channelDelete,
-    // 会话入口两种形态各一句：有会话说「查看这个频道的会话」，读不到说「点一下再试一次」。
-    'settings.channels.openConversation': labels.channelOpenConversation,
-    'settings.channels.conversationUnreadable': labels.channelConversationUnreadable,
     'settings.channels.autoDisabled.enable': labels.channelAutoDisabledEnable,
     'settings.channels.autoDisabled.info': labels.channelAutoDisabledInfo,
     'settings.channels.autoDisabled.infoAria': labels.channelAutoDisabledInfoAria
@@ -129,27 +116,6 @@ export function ChannelRow(props: {
         >
           {labels.channelTestSend}
         </Button>
-        {/* 会话入口三态靠**形状**区分，不靠灰字（`channelConversationEntryState`）：
-            有会话＝会话图标可点；读不到＝重试图标**可点**（点了重读，不是点一个禁用的按钮）；
-            确实没有＝什么都不画。行内不带常驻文字，句子在悬停与读屏里。 */}
-        {props.conversationEntry?.state === 'bound' ? (
-          <IconButton
-            ariaLabelKey="settings.channels.openConversation"
-            icon={MessageSquare}
-            onSelect={() => props.onOpenConversation?.(channel)}
-            resolveText={resolveText}
-            size="sm"
-          />
-        ) : null}
-        {props.conversationEntry?.state === 'unknown' ? (
-          <IconButton
-            ariaLabelKey="settings.channels.conversationUnreadable"
-            icon={RotateCw}
-            onSelect={() => props.onRetryConversation?.(channel)}
-            resolveText={resolveText}
-            size="sm"
-          />
-        ) : null}
         <IconButton
           ariaLabelKey="settings.channels.logs"
           icon={FileText}

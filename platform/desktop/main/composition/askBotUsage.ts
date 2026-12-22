@@ -5,8 +5,8 @@
  * 能力项那条路撤掉之后（2026-12-10 并入产品 MCP 服务），记账仍然要有，语义一个字没改。
  */
 
-import type { AgentPlatformDatabase } from '../../../ai/agent-platform/db/createAgentPlatformDatabase'
-import { recordAiTokenUsage, type AiTokenUsageInput } from '../../../ai/agent-platform/repositories/aiTokenUsage'
+import type { PlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
+import { recordAiTokenUsage, type AiTokenUsageInput } from '../../../storage/aiTokenUsage'
 
 /** `preset/model` 或 `provider:model` → provider / model 两段；分不出来就都记 unknown，不猜。 */
 function splitBotModel(model: string | undefined): { providerId: string; modelId: string } {
@@ -25,7 +25,7 @@ function splitBotModel(model: string | undefined): { providerId: string; modelId
  * 绝不记 0；DSH 的回合只给总 usage，不给 prompt/completion 的拆分，所以那两列留 NULL 不拆。
  */
 export function recordAskBotUsage(input: {
-  database: AgentPlatformDatabase | undefined
+  database: PlatformDatabase | undefined
   bots: ReadonlyArray<{ id: string; model?: string }>
   entry: {
     taskKind: 'channel-reply'
@@ -81,4 +81,3 @@ export function recordAskBotUsage(input: {
     })
   }
 }
-

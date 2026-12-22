@@ -10,6 +10,19 @@ import { describe, expect, it } from 'vitest'
 const repoRoot = resolve(import.meta.dirname, '../../../..')
 const sourceRoots = ['apps/desktop-shell/src/renderer/src', 'products', 'platform']
 const standardCss = 'platform/ui/components/loading/loadingState.css'
+
+/**
+ * 设计稿动画的**具名例外**（不是放行名单）：用户 2026-12-17 确认的首页静态视觉稿把星座脉冲
+ * （`mbh-pulse`）与在线点闪烁（`mbh-blink`）画进了设计，要求「1:1 照设计、零发挥」；
+ * 它们不是加载提示，也不是可删的装饰。例外必须写理由，且样式表必须带 `prefers-reduced-motion`
+ * 停动降级——缺了降级就不算合法例外。
+ */
+const DESIGNED_MOTION_EXCEPTIONS: ReadonlyArray<{ path: string; reason: string }> = [
+  {
+    path: 'apps/desktop-shell/src/renderer/src/shell/home/home.css',
+    reason: '首页静态视觉稿的星座脉冲/在线点闪烁（2026-12-17 用户确认，1:1 照设计），带 prefers-reduced-motion 停动'
+  }
+]
 function walk(root: string, extensions: readonly string[]): string[] {
   const found: string[] = []
   for (const entry of readdirSync(root, { withFileTypes: true })) {
@@ -53,8 +66,17 @@ describe('the loading standard', () => {
       .filter((path) => /\binfinite\b/.test(withoutComments(readFileSync(path, 'utf8'))))
       .map(relative)
       .filter((path) => path !== standardCss)
+      .filter((path) => !DESIGNED_MOTION_EXCEPTIONS.some((exception) => exception.path === path))
 
     expect(offenders).toEqual([])
+  })
+  it('keeps each designed-motion exception justified and reduced-motion safe', () => {
+    for (const exception of DESIGNED_MOTION_EXCEPTIONS) {
+      expect(exception.reason.trim().length, exception.path).toBeGreaterThan(0)
+      const css = readFileSync(resolve(repoRoot, exception.path), 'utf8')
+      expect(css, `${exception.path} must stop motion under prefers-reduced-motion`).toContain('prefers-reduced-motion')
+      expect(css, `${exception.path} must turn animations off in that block`).toContain('animation: none')
+    }
   })
   it('keeps rotation-for-its-own-sake out: only the loading state may rotate forever', () => {
     /**

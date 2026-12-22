@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { app, safeStorage, shell } from 'electron'
+import { app, safeStorage, screen, shell } from 'electron'
 import { join } from 'node:path'
 
 import { createElectronSecretVault } from '../../../secrets'
@@ -8,15 +8,94 @@ import { redactText } from '../../../secrets/redaction/redactText'
 import { createAppLog, type AppLog } from '../../../observability/logging/appLog'
 import { createGuardedOpenExternal } from '../openExternalGuard'
 import { createStartupQuietWindow } from '../../../jobs/runtime/startupQuietWindow'
-import { startWorkResultFallback } from './bypassEmbedWorkFallback'
+import { startWorkResultFallback } from './dshWorkFallback'
+import { migrateLegacyDshUserData } from './dshUserDataMigration'
 import { startMainEventLoopProbe } from '../mainEventLoopLag'
+import type { WindowPlacement, AppLanguage } from '../../../settings/schema/appSettings'
+import type { SettingsStore } from '../../../settings/store/settingsStore'
+import { MAIN_WINDOW_PROFILE, resolveWindowPlacement, type AgentWindowBounds, type AgentWindowWorkArea } from '../window/agentWindowState'
 
 let platformLogRef: AppLog | null = null
+let openExternalRef: { open: (url: string, source?: string) => Promise<void> } | null = null
+let settingsStoreRef: SettingsStore | null = null
 
 /** 取平台日志（由 createPlatformCore 装配时登记）：旁路等切片留具名日志，不各自再开写入器。 */
 export function getPlatformLog(): AppLog {
   if (platformLogRef === null) throw new Error('platform-log-unavailable')
   return platformLogRef
+}
+
+/** Agent 独立窗口的外链出口：与主窗同一个带闸门的实例（由 createPlatformCore 装配时登记）。 */
+export function openExternalFromAgentWindow(url: string): void {
+  void openExternalRef?.open(url, 'agent-window')
+}
+
+/** 读者当前界面语言（从设置读；读不到回落中文）。 */
+export async function currentPlatformLanguage(): Promise<AppLanguage> {
+  if (settingsStoreRef === null) return 'zh-CN'
+  return (await settingsStoreRef.readStartup()).language
+}
+
+/** 读独立 Agent 窗口上次保存的位置尺寸（还没存过返回 null）。 */
+export async function loadAgentWindowPlacement(): Promise<WindowPlacement | null> {
+  if (settingsStoreRef === null) return null
+  const settings = await settingsStoreRef.readStartup()
+  return settings.agentWindow.placement
+}
+
+/** 读主窗上次保存的位置尺寸（还没存过返回 null）。 */
+export async function loadMainWindowPlacement(): Promise<WindowPlacement | null> {
+  if (settingsStoreRef === null) return null
+  const settings = await settingsStoreRef.readStartup()
+  return settings.mainWindow.placement
+}
+
+/**
+ * 写独立 Agent 窗口的位置尺寸：失败只记日志，不影响窗口本身。
+ * 故意不调 notifyCommitted：位置不是设置语义变化，不该触发主题/代理等宿主同步。
+ */
+export function saveAgentWindowPlacement(placement: WindowPlacement): void {
+  if (settingsStoreRef === null) return
+  void settingsStoreRef.update({ agentWindow: { placement } }).catch((error) => {
+    try {
+      getPlatformLog().log('warn', 'agent-window.placement-save-failed', {
+        reason: error instanceof Error ? error.message : String(error)
+      })
+    } catch {
+      /* 日志口不可用也不影响窗口 */
+    }
+  })
+}
+
+/** 写主窗的位置尺寸：与独立窗口同一口径（失败只记日志、故意不 notify）。 */
+export function saveMainWindowPlacement(placement: WindowPlacement): void {
+  if (settingsStoreRef === null) return
+  void settingsStoreRef.update({ mainWindow: { placement } }).catch((error) => {
+    try {
+      getPlatformLog().log('warn', 'main-window.placement-save-failed', {
+        reason: error instanceof Error ? error.message : String(error)
+      })
+    } catch {
+      /* 日志口不可用也不影响窗口 */
+    }
+  })
+}
+
+/** 当前所有显示器的工作区与主屏工作区（恢复位置时做越界夹取）。 */
+export function readWindowWorkAreas(): { workAreas: AgentWindowWorkArea[]; primary: AgentWindowWorkArea } {
+  return {
+    workAreas: screen.getAllDisplays().map((display) => ({ id: display.id, ...display.workArea })),
+    primary: screen.getPrimaryDisplay().workArea
+  }
+}
+
+/** 一个矩形此刻实际落在哪块显示屏（保存 displayId 用；取不到返回 undefined）。 */
+export function displayIdForBounds(bounds: AgentWindowBounds): number | undefined {
+  try {
+    return screen.getDisplayMatching(bounds).id
+  } catch {
+    return undefined
+  }
 }
 import { registerBootMarkSink } from '../../window/bootMarks'
 import { markRendererFirstFrame, isRendererFirstFrameMessage } from '../../window/rendererFirstFrame'
@@ -28,7 +107,6 @@ import { createRendererProcessLog } from '../../window/rendererProcessLog'
 import { createShellTimeZoneProvider } from '../shellTimeZone'
 import { createProviderStore } from '../../../ai/providers/providerStore'
 import { createProviderSqliteStorage } from '../../../ai/providers/storage/providerSqliteStorage'
-import { createTaskIpcScheduleValidationOptions } from '../taskScheduleValidationOptions'
 import { createMainWindowHost } from '../window/mainWindow'
 import { createMainWindow, loadMainWindowRenderer } from '../../window/createMainWindow'
 import { ensureWritableTempDirectory } from '../ensureWritableTempDirectory'
@@ -66,6 +144,22 @@ const appLog = createAppLog({
   redact: (text) => redactText(text).text
 })
 platformLogRef = appLog
+// N2：DSH 用户数据目录迁移必须早于任何读取 DSH 根的装配（下面 startWorkResultFallback 默认开启）。
+// 失败只记具名错误、不抛：旧目录原样保留，回退版本即可继续用；新目录不会被半截数据占住。
+const dshUserDataMigration = migrateLegacyDshUserData({ userDataPath })
+if (dshUserDataMigration.status === 'migrated') {
+  appLog.log('info', 'dsh.data-dir-migrated', {
+    from: dshUserDataMigration.from,
+    to: dshUserDataMigration.to,
+    keptOld: true
+  })
+} else if (dshUserDataMigration.status === 'failed') {
+  appLog.log('error', 'dsh.data-dir-migration-failed', {
+    from: dshUserDataMigration.from,
+    to: dshUserDataMigration.to,
+    reason: dshUserDataMigration.reason
+  })
+}
 /**
  * 事件循环迟滞探针（只读诊断）：每 200ms 量一次实际漂移，>50ms 才写一行 `main.event-loop-lag {lagMs}`。
  * 把「日志空窗 = 有同步长任务」的推断变成可指认的数字；正常零噪音。`MACROBAY_EVENT_LOOP_PROBE=0` 可关。
@@ -98,6 +192,7 @@ const settingsStore = createSettingsStore(
     }
   }
 )
+settingsStoreRef = settingsStore
 /** 主进程唯一的「读者时区」来源；任务排期、免打扰、日报调度、分析展示都从这里取。 */
 const shellTimeZone = createShellTimeZoneProvider({ settings: settingsStore })
 const providerSecretVault = createElectronSecretVault({
@@ -130,6 +225,7 @@ const openExternal = createGuardedOpenExternal({
   log: appLog.log,
   open: (url) => shell.openExternal(url)
 })
+openExternalRef = openExternal
 
 /**
  * 派活结果兜底（2026-12-10，开关 `MACROBAY_WORK_RESULT_FALLBACK`，**默认 on**，写 `off` 才关）：
@@ -140,15 +236,24 @@ const stopWorkResultFallback = startWorkResultFallback({ userDataPath, log: (eve
 
 /** 主窗持有者：建窗、窗口事件、两个取窗口函数（加载/挂载时机由它自己掌握）。 */
 const mainWindowHost = createMainWindowHost({
-  createWindow: () => createMainWindow({ openExternal: (url) => { void openExternal.open(url, 'main-window') } }),
+  createWindow: async () => {
+    const saved = await loadMainWindowPlacement()
+    const areas = readWindowWorkAreas()
+    const placement = resolveWindowPlacement(saved, areas.workAreas, areas.primary, MAIN_WINDOW_PROFILE)
+    return await createMainWindow({
+      openExternal: (url) => { void openExternal.open(url, 'main-window') },
+      bounds: placement.bounds,
+      minWidth: placement.minWidth,
+      minHeight: placement.minHeight,
+      maximized: placement.maximized
+    })
+  },
+  savePlacement: saveMainWindowPlacement,
+  displayIdFor: displayIdForBounds,
   loadRenderer: (window) => loadMainWindowRenderer(window),
   logRendererEvent: (event) => rendererProcessLog.write(event),
   getWorkspace: () => getPanelWorkspaceForDisposal()
 })
 
-const taskIpcScheduleValidationOptions = createTaskIpcScheduleValidationOptions({
-  timeZone: () => shellTimeZone.get()
-})
-
-  return { platformDataDirectory, settingsStore, shellTimeZone, providerSecretVault, providerStore, appLog, rendererProcessLog, openExternal, startupQuietWindow, stopWorkResultFallback, mainWindowHost, taskIpcScheduleValidationOptions, workspaceTestFixtures, appVersion }
+  return { platformDataDirectory, settingsStore, shellTimeZone, providerSecretVault, providerStore, appLog, rendererProcessLog, openExternal, startupQuietWindow, stopWorkResultFallback, mainWindowHost, workspaceTestFixtures, appVersion }
 }

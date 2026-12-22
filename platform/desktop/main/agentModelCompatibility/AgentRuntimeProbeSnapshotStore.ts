@@ -7,8 +7,8 @@ import {
   isProviderRuntimeCheckReportStale,
   normalizeProviderRuntimeCheckReport,
   type ProviderRuntimeCheckReport
-} from '../../../ai/agent-platform/runtime/compatibility/providerRuntimeCheckTypes'
-import type { AgentRuntimeId } from '../../../ai/agent-platform/runtime/compatibility/agentRuntimeCompatibilityTypes'
+} from '../../../ai/model-compatibility/providerRuntimeCheckTypes'
+import type { AgentRuntimeId } from '../../../ai/model-compatibility/agentRuntimeCompatibilityTypes'
 
 export type AgentRuntimeProbeSnapshotStoreDependencies = {
   userDataPath: string

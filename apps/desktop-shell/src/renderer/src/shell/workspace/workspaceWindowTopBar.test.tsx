@@ -117,10 +117,10 @@ async function renderWindow(
 
 describe('PLAT-39 ①：分离窗自绘顶栏承载本地化页面名，并设置原生标题', () => {
   // 用内置页做 fixture：平台测试不依赖任何具体产品，增删产品都不会让本文件变红。
-  const BUILT_IN_PAGE_ID = 'assistants'
-  const BUILT_IN_MENU_KEY = 'assistants'
-  const zhTitle = platformText['zh-CN'].nav.assistants
-  const enTitle = platformText['en-US'].nav.assistants
+  const BUILT_IN_PAGE_ID = 'home'
+  const BUILT_IN_MENU_KEY = 'home'
+  const zhTitle = platformText['zh-CN'].nav.home
+  const enTitle = platformText['en-US'].nav.home
 
   it('页面名与主窗 Tab 标签同源：zh-CN 与 en-US 都取同一注册表', () => {
     const zh = resolveWindowPageChrome({ pageId: BUILT_IN_PAGE_ID, menuKey: BUILT_IN_MENU_KEY, language: 'zh-CN' })

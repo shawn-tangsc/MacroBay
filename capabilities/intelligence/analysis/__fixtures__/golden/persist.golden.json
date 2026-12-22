@@ -1,0 +1,99 @@
+{
+  "summary": {
+    "id": "mi-as-golden-id",
+    "schemaVersion": 1,
+    "analysisKind": "news",
+    "analysisRunId": "mi-ar-golden",
+    "eventGroupId": "mi-eg-golden",
+    "version": 1,
+    "proseLanguage": "zh-CN",
+    "createdAt": "2026-11-17T12:00:00.000Z",
+    "conclusion": {
+      "direction": "bearish",
+      "summary": "11-17 19:59 收到 CoinDesk RSS：Bitcoin ETF flows turn negative\n\nCoinDesk报道称比特币 ETF 资金流出加速。这会压低风险偏好，对 BTC 偏空。",
+      "change": "ETF 净流出 -2.92%（2026-11-17 19:30 GMT+8）。资金费率 0.01%（2026-11-17 19:40 GMT+8）。",
+      "causalChain": "资金流出与低费率令短期偏空。",
+      "conditions": [],
+      "macro": null,
+      "evidenceStrength": null,
+      "dataGaps": []
+    },
+    "knownFacts": [],
+    "transmissionHypotheses": [],
+    "marketReaction": [],
+    "supportingEvidence": [],
+    "counterEvidence": [],
+    "scenarios": [],
+    "directions": [],
+    "nextCatalysts": [],
+    "dataCaveats": [],
+    "evidenceRefs": [
+      "news:item-golden-1",
+      "ev-A",
+      "ev-B"
+    ],
+    "newsInterpretation": {
+      "analysisKind": "news",
+      "schemaVersion": 1,
+      "what": {
+        "evidenceRefId": "news:item-golden-1",
+        "actor": "CoinDesk",
+        "action": "报道称比特币 ETF 资金流出加速。",
+        "whyRelated": "这会压低风险偏好，对 BTC 偏空。",
+        "stance": "bearish"
+      },
+      "reading": {
+        "checks": [
+          {
+            "evidenceRefId": "ev-A",
+            "effect": "supports",
+            "statement": "ETF 净流出 -2.92%（2026-11-17 19:30 GMT+8）。"
+          },
+          {
+            "evidenceRefId": "ev-B",
+            "effect": "supports",
+            "statement": "资金费率 0.01%（2026-11-17 19:40 GMT+8）。"
+          }
+        ],
+        "contradiction": false,
+        "verdict": "supports"
+      },
+      "outlook": {
+        "direction": "bearish",
+        "mechanism": "资金流出与低费率令短期偏空。",
+        "watchFor": [
+          {
+            "refKind": "fact",
+            "ref": "fact-A"
+          }
+        ],
+        "invalidation": {
+          "refKind": "fact",
+          "factId": "fact-B"
+        }
+      },
+      "gaps": [],
+      "id": "mi-as-golden-id",
+      "runId": "mi-ar-golden",
+      "itemId": "item-golden-1",
+      "createdAt": "2026-11-17T12:00:00.000Z",
+      "proseLanguage": "zh-CN"
+    }
+  },
+  "predictions": [],
+  "timeline": {
+    "id": "mi-tl-golden-id",
+    "schemaVersion": 1,
+    "eventGroupId": "mi-eg-golden",
+    "analysisRunId": "mi-ar-golden",
+    "kind": "analysis",
+    "status": "published",
+    "occurredAt": "2026-11-17T12:00:00.000Z",
+    "summaryRef": "mi-as-golden-id",
+    "safeTitle": "Bitcoin ETF flows turn negative",
+    "safeExcerpt": "11-17 19:59 收到 CoinDesk RSS：Bitcoin ETF flows turn negative\n\nCoinDesk报道称比特币 ETF 资金流出加速。这会压低风险偏好，对 BTC 偏空。",
+    "direction": "bearish",
+    "version": 1
+  },
+  "recordGroupPointer": false
+}

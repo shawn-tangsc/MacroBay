@@ -2,8 +2,8 @@ import {
   channelPosterPushSourceId,
   type ChannelDeliveryResult,
   type ChannelImageDeliveryRequest
-} from '../../ai/agent-platform/channels/ChannelDeliveryContracts'
-import { resolveDeliveryTarget } from '../../ai/agent-platform/channels/channelDeliveryTargetResolution'
+} from '../../channels/ChannelDeliveryContracts'
+import { resolveDeliveryTarget } from '../../channels/channelDeliveryTargetResolution'
 import type { NotificationRecord } from '../contracts/notificationContracts'
 import type { PushAttemptResult } from './pushDeliveryState'
 import type { ChannelPushPortDeps, ChannelPushTarget } from './channelPushPort'

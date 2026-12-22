@@ -1,5 +1,5 @@
 import type { AppLanguage } from '../../settings/schema/appSettings'
-import type { DispatchFailureReason } from '../../ai/agent-platform/channels/ChannelInboundExecutionCoordinator'
+import type { DispatchFailureReason } from '../../channels/ChannelInboundExecutionCoordinator'
 
 /**
  * 频道那条链路上「这一轮为什么没答上来」的**唯一文案表**（从 `channelsAndJobs` 抽出来：

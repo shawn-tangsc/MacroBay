@@ -2,7 +2,7 @@
 
 # Status and limitations
 
-MacroBay is at `0.5.1`. This page describes what is usable today and what is intentionally not
+MacroBay is at `0.5.2`. This page describes what is usable today and what is intentionally not
 supported yet.
 
 ## Usable from source
@@ -10,7 +10,7 @@ supported yet.
 - The desktop shell starts with `pnpm dev`.
 - Model providers can be added, enabled, and given an API key.
 - A default model can be selected for agents and assistants.
-- Agent sessions can run with the bundled `market-intelligence` product.
+- Agent sessions can run with the bundled product.
 - The dashboard, macro calendar, source configuration, and analyst agent are reachable from the
   product.
 - The daily briefing reads the collected evidence and can be generated from the briefing page.
@@ -44,9 +44,10 @@ time. The Fed and BEA calendars and the market-sourced calendar are unaffected.
 ### Packaged installers
 
 `pnpm build` produces Electron bundles under `out/`. A macOS `.dmg` can be built from source with
-`pnpm dist:mac`; it is unsigned and not notarized, so a downloaded copy takes two steps: **right-click
-the app → Open** (a double-click is refused), or run
-`xattr -dr com.apple.quarantine /Applications/MacroBay.app`. The Windows installer is unsigned too:
+`pnpm dist:mac`; it is ad-hoc signed (no Developer ID certificate, not notarized), so a downloaded copy
+takes two steps: **right-click the app → Open** (a double-click is refused), or run
+`xattr -dr com.apple.quarantine /Applications/MacroBay.app`. The ad-hoc seal is what keeps macOS from
+reporting the bundle as damaged instead of simply unidentified. The Windows installer is unsigned too:
 SmartScreen shows *Windows protected your PC* and the user picks **More info → Run anyway**. Both
 prompts return after **every downloaded update**, not just the first install. Windows packaging is
 configured and its installer builds both in CI and on Windows 11 x64 hardware, but no real install has
@@ -87,6 +88,19 @@ hiding it.
   [Data and third-party services](./data-disclaimer.md).
 - The product is not a hosted service and has no account recovery.
 
+## Upgrading and the product rename
+
+This version renames the bundled product from Market Intelligence to Crypto. The rename is handled on
+first launch:
+
+- The product data directory under the old name is copied once to the new name; the old directory is
+  kept, not deleted, and the one-time copy can make the first start a little slower.
+- Records kept under the old product name in the app database are migrated once.
+- Notification records are kept as they are and are not renamed; they remain valid and can still be
+  opened.
+- If the one-time copy cannot complete, the failure is logged and the app still starts; the old
+  directory is left untouched.
+
 ## Network and proxy limits
 
 - Proxy mode defaults to following the system proxy. If the system still keeps an old proxy that no
@@ -96,11 +110,11 @@ hiding it.
 
 ## Product limits
 
-- Market intelligence is decision support, not investment advice.
+- MacroBay is decision support, not investment advice.
 - There is no order execution, portfolio management, or brokerage connection.
 - Analysis quality depends on the sources, credentials, and data the user configures.
 - A missing source produces an explicit gap; it is not silently replaced.
-- The agent selection page has no entry point right now: **Intelligence** lands directly on the
+- The agent selection page has no entry point right now: **Crypto** lands directly on the
   dashboard.
 
 ### News, interpretation, and notifications
@@ -136,7 +150,7 @@ file is never repaired, renamed or overwritten automatically.
 
 ## API and configuration stability
 
-The `0.5.1` release does not promise stable internal APIs, database schemas, or settings shapes.
+The `0.5.2` release does not promise stable internal APIs, database schemas, or settings shapes.
 Back up `userData` before upgrading. Product manifests and platform contracts may change between
 minor releases while the public surface is being stabilized.
 

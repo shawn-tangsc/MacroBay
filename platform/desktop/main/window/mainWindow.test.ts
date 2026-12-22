@@ -28,6 +28,11 @@ type FakeWindow = {
   listeners: Map<string, Array<() => void>>
   on: (event: string, listener: () => void) => void
   isDestroyed: () => boolean
+  bounds?: { x: number; y: number; width: number; height: number }
+  max?: boolean
+  getBounds?: () => { x: number; y: number; width: number; height: number }
+  getNormalBounds?: () => { x: number; y: number; width: number; height: number }
+  isMaximized?: () => boolean
 }
 
 function fakeWindow(id = 42): FakeWindow {
@@ -117,5 +122,45 @@ describe('main window host', () => {
 
     expect(events.filter((event) => event === 'load')).toHaveLength(1)
     expect(events).not.toContain('register')
+  })
+})
+
+describe('main window host 的位置记忆', () => {
+  it('move/resize 去抖 500ms 写回，close 前未落盘的立即写回', async () => {
+    vi.useFakeTimers()
+    try {
+      const window = fakeWindow()
+      window.bounds = { x: 10, y: 20, width: 1280, height: 820 }
+      window.max = false
+      window.getBounds = () => window.bounds!
+      window.getNormalBounds = () => window.bounds!
+      window.isMaximized = () => window.max === true
+      const savePlacement = vi.fn()
+      const host = createMainWindowHost({
+        createWindow: async () => window as never,
+        loadRenderer: async () => undefined,
+        logRendererEvent: () => undefined,
+        getWorkspace: () => null,
+        savePlacement,
+        displayIdFor: () => 2
+      })
+      await host.createAndWire()
+
+      window.bounds = { x: 30, y: 40, width: 1200, height: 800 }
+      for (const listener of window.listeners.get('resize') ?? []) listener()
+      expect(savePlacement).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(499)
+      expect(savePlacement).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1)
+      expect(savePlacement).toHaveBeenCalledWith({ x: 30, y: 40, width: 1200, height: 800, maximized: false, displayId: 2 })
+
+      window.bounds = { x: 50, y: 60, width: 1280, height: 820 }
+      window.max = true
+      for (const listener of window.listeners.get('resize') ?? []) listener()
+      for (const listener of window.listeners.get('close') ?? []) listener()
+      expect(savePlacement).toHaveBeenLastCalledWith({ x: 50, y: 60, width: 1280, height: 820, maximized: true, displayId: 2 })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

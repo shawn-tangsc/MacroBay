@@ -10,8 +10,8 @@ import type {
   ChannelConversationSafeView,
   ChannelDeliveryTargetView,
   ChannelManagementSafeView
-} from '../../ai/agent-platform/channels/ChannelManagementContracts'
-import type { ChannelDeliveryRequest, ChannelDeliveryResult } from '../../ai/agent-platform/channels/ChannelDeliveryContracts'
+} from '../../channels/ChannelManagementContracts'
+import type { ChannelDeliveryRequest, ChannelDeliveryResult } from '../../channels/ChannelDeliveryContracts'
 import type { NotificationRecord } from '../contracts/notificationContracts'
 import { notificationCopy } from '../../i18n/notificationCopy'
 import type { NotificationDeliveryContent } from '../runtime/notificationRouting'

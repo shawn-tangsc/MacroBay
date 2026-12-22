@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest'
  */
 
 const ROOT = process.cwd()
-const SOURCE_ROOTS = ['products', 'apps/desktop-shell/src']
+const SOURCE_ROOTS = ['products', 'apps/desktop-shell/src', 'capabilities']
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'out', 'build', 'coverage'])
 /** 零参箭头当解析器：`resolveText={() => …}`、`resolveText={ () => … }`、`resolveText={()=>…}` 全算。 */
 const EMPTY_RESOLVER = /resolveText=\{\s*\(\s*\)\s*=>/

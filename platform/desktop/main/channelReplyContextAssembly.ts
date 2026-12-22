@@ -3,9 +3,9 @@ import {
   buildResolvedReplyContext,
   buildUnresolvedReplyContext,
   type ReplyContextLanguage
-} from '../../ai/agent-platform/channels/channelReplyContext'
-import type { ReplyLookup } from '../../ai/agent-platform/channels/ChannelInboundExecutionCoordinator'
-import type { ChannelTurnMaterial } from '../../ai/agent-platform/channels/currentChannelTurn'
+} from '../../channels/channelReplyContext'
+import type { ReplyLookup } from '../../channels/ChannelInboundExecutionCoordinator'
+import type { ChannelTurnMaterial } from '../../channels/currentChannelTurn'
 
 /**
  * 装配层：把「这条推送是谁发的」查询接成 coordinator 需要的 `replyContext`。

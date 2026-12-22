@@ -1,0 +1,389 @@
+/*
+ * 合约驾驶舱卡面（2026-12-08）。
+ *
+ * 卡体是一张 1005×350 的 SVG（宽随容器、高固定 350），这里只管外壳与那个 HTML 分段控件：
+ * - 分段控件压在原型右上角（884–976, 14–30）的位置上，用平台 `Segmented`，不手绘假按钮；
+ * - 卡体不加内距、不加圆角：圆角与描边都在 SVG 里，避免「框套框」。
+ */
+.mi-cockpit-card-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* 卡界由页面容器画（一条 1px 通栏线 + 两侧各 12），卡自己不许再画线、不许写 margin：
+     原来这里 margin-top 16 + padding-top 16 + 一条 left/right 16 的 ::before 短线，
+     既不通栏也不在「卡边 + 12」那条竖线上，与容器那条叠成两层（架构师 2026-12-09 核出）。 */
+  position: relative;
+  /* 左右一律 0：卡面与同页其它卡落在同一条左右边线上（2026-12-09）。 */
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: 0;
+  padding-right: 0;
+  min-width: 0;
+}
+
+.mi-cockpit-card-slot::before {
+  content: none;
+}
+
+
+.mi-cockpit-card {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  /* 卡内距 12，四边同一档（ui-rules §5 卡片骨架）。卡头与 OBS 行都吃这 12；
+     美术层由 `__artwork` 的 −12 抵消，SVG 的铺开宽度与卡高一行不动。
+     这里曾经在后面又写一条 `padding: 0`，把 12 覆盖掉：卡头与 OBS 行贴到卡边，
+     而 OBS 那条规则的注释还写着「左 12」——同一份文件里两套说法（用户 2026-12-09 看对齐时发现）。 */
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /*
+   * 不给自己加底色：与兄弟卡一样透明，底色由页面统一给。
+   * 也**不裁切**：卡高由内容撑开，`overflow: hidden` 会把底部的价位尺与多空比那行切掉
+   * （用户 2026-12-09 真机：卡底只剩一条细边）。
+   */
+  overflow: visible;
+  line-height: 0;
+}
+
+/* 美术层抵消卡根的 12 内距：SVG 仍从卡边画起、宽度仍是卡宽，
+   卡头与 OBS 行则从「卡边 + 12」起，与同页其它卡的卡名左缘同一条竖线。 */
+.mi-cockpit-card__artwork { margin-inline: -12px; }
+
+/* 只量美术层那一张 SVG。原来选择器是 `.mi-cockpit-card svg`，卡头 DOM 化之后它把卡头里
+   的 ⓘ / ↗ 图标一起按 978.5:306 压扁：22 宽的按钮里图形只剩不到 7px 高，看上去就是
+   卡名后面一个「句号」（用户 2026-12-09 真机：「这是一个句号吗？」）。 */
+.mi-cockpit-card__artwork svg {
+  display: block;
+  /*
+   * 卡高跟着美术层走（用户 2026-12-09：卡底一大片空白、最下面那行被切）。
+   * 宽度随容器、高度保持 979:350 的比，**不许裁内容、不许拉伸**。
+   */
+  width: 100%;
+  /* 高度由 viewBox 比例自然算出来（不再写死 aspect-ratio：写死过一次，改 viewBox 时忘了同步就裁底）。 */
+  height: auto;
+}
+
+.mi-cockpit-card__tabs {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+}
+
+/*
+ * 动态图元的颜色：这些色值来自原型美术层（`.ck-*`），必须与切图里的青/红/绿/琥珀同值，
+ * 否则价位尺与折线会和表盘不是一套色。它们只服务这张卡，作用域收在 `.mi-cockpit-card` 下。
+ */
+.mi-cockpit-card .ck-cyan { stroke: #8BEDF1; fill: none; }
+.mi-cockpit-card .ck-red { stroke: #ff6b76; fill: none; }
+.mi-cockpit-card .ck-green { stroke: #35e0a1; fill: none; }
+.mi-cockpit-card .ck-amber { stroke: #e0a34a; fill: none; }
+.mi-cockpit-card .ck-grid { stroke: #1b333d; fill: none; }
+.mi-cockpit-card .ck-track { stroke: #22404a; }
+.mi-cockpit-card .ck-rail-cyan { stroke: #8BEDF1; }
+.mi-cockpit-card .ck-mono { font-family: ui-monospace, Menlo, monospace; }
+.mi-cockpit-card .ck-strong { fill: #eef6f9; }
+.mi-cockpit-card .ck-muted { fill: #5f7d86; }
+/* 折线两条灰线：定稿用的是 #8fa8b3 描边（不是填充），线宽与透明度由元素给。 */
+.mi-cockpit-card .ck-line-2 { stroke: #8fa8b3; fill: none; }
+.mi-cockpit-card .ck-fill-cyan { fill: #8BEDF1; }
+.mi-cockpit-card .ck-fill-red { fill: #ff6b76; }
+.mi-cockpit-card .ck-fill-green { fill: #35e0a1; }
+.mi-cockpit-card .ck-fill-amber { fill: #e0a34a; }
+.mi-cockpit-card .ck-fill-track { fill: #0e181e; }
+.mi-cockpit-card .ck-fill-knob { fill: #0a1116; }
+.mi-cockpit-card .ck-knob { stroke: #5b7f88; }
+.mi-cockpit-card .ck-tab-on { stroke: #8BEDF1; fill: #123039; }
+.mi-cockpit-card .ck-tab-off { stroke: #2c4650; fill: #0a1418; }
+.mi-cockpit-card .ck-tab-text-on { fill: #d8f6f9; }
+.mi-cockpit-card .ck-tab-text-off { fill: #6d8d96; }
+
+
+/*
+ * 指针微摆（2026-12-08）。频率经用户两轮「再动快点」定在下面四组，幅值始终 ±1.5°。
+ *
+ * 三条硬约束，都是踩过坑换来的：
+ * - **只走 CSS 关键帧**：不许 rAF、不许逐帧 `setAttribute('transform')`——那样会反复重新栅格化；
+ * - 角度分两层：外层属性写读数角（数据变了才写一次），内层 `.ck-wobble` 只叠微摆；
+ * - **整卡不许重建**：`dangerouslySetInnerHTML` 的对象是模块级常量，写值走 useLayoutEffect 且按签名去重。
+ *
+ * 若哪天又出现整卡闪，先按「旧产物 / 整卡重建」排查（见 2026-12-08 事故），不要先怀疑这里。
+ */
+.mi-cockpit-card .ck-wobble {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  /* 一次性微摆（界面设计 2026-12-09）：只在读数变化时播一遍，播完**停在最终角度**（`forwards`）。
+     不再 `infinite`，也不留 `will-change: transform`——那是给连续动画常驻的图层，一次性动画不值这笔显存。 */
+  animation-iteration-count: 1;
+  animation-fill-mode: forwards;
+  animation-timing-function: linear;
+}
+
+.mi-cockpit-card .ck-wobble--f { animation-name: ck-wobble-f; animation-duration: 1.208s; }
+.mi-cockpit-card .ck-wobble--o { animation-name: ck-wobble-o; animation-duration: 1.428s; }
+.mi-cockpit-card .ck-wobble--c1 { animation-name: ck-wobble-c1; animation-duration: 1.745s; }
+.mi-cockpit-card .ck-wobble--c2 { animation-name: ck-wobble-c2; animation-duration: 1.366s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mi-cockpit-card .ck-wobble { animation: none; }
+}
+
+@keyframes ck-wobble-f {
+  0.0% { transform: rotate(1.218deg); }
+  8.3% { transform: rotate(1.104deg); }
+  16.7% { transform: rotate(0.660deg); }
+  25.0% { transform: rotate(0.207deg); }
+  33.3% { transform: rotate(-0.065deg); }
+  41.7% { transform: rotate(-0.203deg); }
+  50.0% { transform: rotate(-0.384deg); }
+  58.3% { transform: rotate(-0.695deg); }
+  66.7% { transform: rotate(-1.002deg); }
+  75.0% { transform: rotate(-1.027deg); }
+  83.3% { transform: rotate(-0.579deg); }
+  91.7% { transform: rotate(0.250deg); }
+  100.0% { transform: rotate(1.084deg); }
+}
+@keyframes ck-wobble-o {
+  0.0% { transform: rotate(0.999deg); }
+  8.3% { transform: rotate(0.605deg); }
+  16.7% { transform: rotate(0.251deg); }
+  25.0% { transform: rotate(0.055deg); }
+  33.3% { transform: rotate(-0.091deg); }
+  41.7% { transform: rotate(-0.357deg); }
+  50.0% { transform: rotate(-0.768deg); }
+  58.3% { transform: rotate(-1.115deg); }
+  66.7% { transform: rotate(-1.095deg); }
+  75.0% { transform: rotate(-0.555deg); }
+  83.3% { transform: rotate(0.334deg); }
+  91.7% { transform: rotate(1.149deg); }
+  100.0% { transform: rotate(1.474deg); }
+}
+@keyframes ck-wobble-c1 {
+  0.0% { transform: rotate(0.426deg); }
+  8.3% { transform: rotate(0.322deg); }
+  16.7% { transform: rotate(0.198deg); }
+  25.0% { transform: rotate(-0.175deg); }
+  33.3% { transform: rotate(-0.781deg); }
+  41.7% { transform: rotate(-1.291deg); }
+  50.0% { transform: rotate(-1.299deg); }
+  58.3% { transform: rotate(-0.674deg); }
+  66.7% { transform: rotate(0.288deg); }
+  75.0% { transform: rotate(1.061deg); }
+  83.3% { transform: rotate(1.269deg); }
+  91.7% { transform: rotate(0.941deg); }
+  100.0% { transform: rotate(0.426deg); }
+}
+@keyframes ck-wobble-c2 {
+  0.0% { transform: rotate(0.381deg); }
+  8.3% { transform: rotate(-0.054deg); }
+  16.7% { transform: rotate(-0.757deg); }
+  25.0% { transform: rotate(-1.342deg); }
+  33.3% { transform: rotate(-1.376deg); }
+  41.7% { transform: rotate(-0.749deg); }
+  50.0% { transform: rotate(0.201deg); }
+  58.3% { transform: rotate(0.937deg); }
+  66.7% { transform: rotate(1.128deg); }
+  75.0% { transform: rotate(0.859deg); }
+  83.3% { transform: rotate(0.484deg); }
+  91.7% { transform: rotate(0.272deg); }
+  100.0% { transform: rotate(0.177deg); }
+}
+
+/*
+ * 卡头入口（唯一）：压在整个标题区上的一颗按钮——不新增一行、不动几何。
+ * 右上留出 BTC/ETH 的位置（tab 在图里有自己的落点），所以入口的右边界收在 128px。
+ */
+
+/*
+ * 看得出来能点（用户 2026-12-09：「从哪里打开抽屉？」——看不出来就等于没有入口）。
+ * 悬浮时整行加深、右侧浮出一个 `›`；两个变化都只用现有 token，不新造颜色，也不动 SVG 几何。
+ */
+
+
+
+
+
+/* 位移反馈只给动效偏好允许的读者；`prefers-reduced-motion` 下不回弹。 */
+@media (prefers-reduced-motion: no-preference) {
+}
+
+.mi-cockpit-card__artwork {
+  line-height: 0;
+}
+
+/*
+ * 卡头的 BTC/ETH：**文字不许拦截点击**（用户 2026-12-08 报：点标签中间变成选中文字）。
+ *
+ * 三处一起才成立：
+ * 1. 文字节点 `pointer-events: none`——命中回落到下面的 rect；
+ * 2. tab 容器 `user-select: none`（含 -webkit-）——按住拖动也选不中；
+ * 3. 真正响应点击的是 `#tabB` / `#tabE` 两个 rect（点击处理绑在它们身上，不在文字上）。
+ * 这条同样适用于其它「带文字的可点元素」。
+ */
+.mi-cockpit-card #tabG {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mi-cockpit-card #tabG text {
+  pointer-events: none;
+}
+
+/*
+ * 卡头那颗「打开详情」的图标按钮（用户 2026-12-09：不要整块大按钮）。
+ * 定位按美术层标题的右端来：标题在 x=62 起、字号 11.5、字距 3，十个字约 160 设计单位；
+ * 卡片按 979 宽铺开，所以图标落在约 23% 处、垂直对齐标题基线。
+ */
+/*
+ * 卡头：真 DOM 浮在美术层那条带上面（用户 2026-12-09）。卡高与美术层几何一行不动，
+ * 所以这里用绝对定位占住原来那条带的位置：左/右 12、高 22。
+ */
+.mi-cockpit-card__head {
+  /* 真 DOM 卡头，正常流：卡根 12 内距 + 卡体 8 间距，卡高由内容算出来。 */
+  height: 22px;
+  display: flex;
+  align-items: center;
+  /* 与「子鼠 · 市场状态」同一档：卡根 padding 12、卡头内元素 gap 6、徽记→卡名 6、卡名→ⓘ 4、ⓘ→灯 6。 */
+  gap: 6px;
+  line-height: normal;
+  z-index: 2;
+}
+
+.mi-cockpit-card__head h2 {
+  margin: 0;
+  color: var(--mi-dashboard-text);
+  /* 卡名档：与其它卡同一个 token（13 / 1.4 / 650），不是自己写的一套。 */
+  font-size: var(--font-card-title);
+  line-height: var(--line-card-title);
+  font-weight: 650;
+}
+
+.mi-cockpit-card__head [data-card-title-with-zodiac] {
+  /* 徽记 → 卡名：与子鼠那张同一个 6px（`--mi-cross-asset__header h2 { gap: 6px }`）。 */
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* 卡名 13 / 1.4 / 650，与其它卡同一个档。 */
+.mi-cockpit-card__name {
+  color: var(--mi-dashboard-text);
+  font-size: var(--font-card-title);
+  line-height: var(--line-card-title);
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+/* 右槽：BTC/ETH 药丸 + ↗，整组推到卡右缘（`margin-left: auto`）。 */
+.mi-cockpit-card__right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.mi-cockpit-card__open {
+  display: flex;
+  align-items: center;
+}
+
+/*
+ * 2026-12-22 内容区替换：卡头以下改挂 `PositioningPanel variant="embedded"` 的正文。
+ * 不再用旧美术层的 979:350 占位撑高：内容区高度由正文自身决定，右侧图表与左列 BTC/ETH
+ * 两张读数卡的固定高度之和对齐（Grid `align-items: stretch`，图表不额外撑过左列）；窄视口按
+ * `PositioningPanel` 现有 `@container (max-width: 700px)` 响应式走，正文自然撑高、不裁图。
+ */
+.mi-cockpit-card__content {
+  width: 100%;
+  min-width: 0;
+  line-height: normal;
+  overflow: visible;
+}
+
+/* 卡内把 PositioningPanel 自带的 12 外距清零，避免与 .mi-cockpit-card 的 12 叠成 24；
+   不改它的高度/弹性规则：正文高度由左右两列内容决定。 */
+.mi-cockpit-card__content .mi-positioning-panel {
+  padding: 0;
+}
+
+/* 全局图表体有 min-height: 180px；卡内局部降为 0，异常态多出 sourceNote 行时右列也不会反过来
+   把行高撑过左列（全局 PositioningPanel.css 不动；窄视口仍由 Panel 自己的容器查询决定）。 */
+.mi-cockpit-card__content .mi-positioning-panel__chart-body {
+  min-height: 0;
+}
+
+.mi-cockpit-card__right .mi-positioning-panel__tabs {
+  margin-left: 0;
+}
+
+/* 美术层里那两颗药丸也藏掉（现在由 DOM 渲染，出现在卡头右槽里）。 */
+.mi-cockpit-card__artwork [id='tabG'] {
+  display: none;
+}
+
+/* 警告灯的位置与间距由共享的 `[data-card-head]` 给（徽记 → 灯 → 卡名，界面设计 2026-12-09）：
+   原来这里那条 `.mi-cockpit-card__light { margin-left: 6px }` 随旧顺序一起撤掉了。 */
+
+/* OBS 行落在美术层原来那行的位置：左 12、顶 34，meta 档 muted。 */
+.mi-cockpit-card__obs {
+  margin: 0;
+  z-index: 2;
+  color: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  font-weight: 400;
+}
+
+/*
+ * 美术层里那三样藏掉（用户 2026-12-09：只藏这三处，表盘/刻度/价位尺/三面旗一行不动）：
+ * 头像圆（两圈 circle）、头像位图（clip-path 指向 #avClip）、标题文字、OBS 文字。
+ */
+.mi-cockpit-card__artwork [id='lblTitle'],
+.mi-cockpit-card__artwork [id='obsLine'],
+.mi-cockpit-card__artwork image[clip-path],
+.mi-cockpit-card__artwork circle[cx='30'][cy='28'],
+/* 美术层卡名中间那颗绿点：警告灯由共享件统一接，先把画里那颗藏掉。 */
+.mi-cockpit-card__artwork circle[cx='52'][cy='24'] {
+  display: none;
+}
+
+/*
+ * 四块标题（钱在怎么动 / 哪里会炸 / 钱还剩多少 / 资金费率）唯一的样式来源（用户 2026-12-09：
+ * 「资金费率」看着比另外三块大一号、还更粗）。
+ * 四块都是美术层里的 `<text>`，字号跟着画布等比缩放，所以这里只锁相对档位：
+ * 同一字号、同一字重、同一字距、同一颜色——任何一块要改都必须改这一条。
+ */
+.mi-cockpit-card .ck-block-title {
+  font-size: 8.5px;
+  font-weight: 400;
+  letter-spacing: 2.2px;
+  fill: #6d8d96;
+}
+
+/* 卡面曲线＝持仓名义额：青色线 + 渐隐面积（用户 2026-12-09）。 */
+.mi-cockpit-card .ck-oi-line { stroke: #8BEDF1; stroke-width: 1.2; }
+.mi-cockpit-card .ck-oi-area { fill: #8BEDF1; opacity: .12; }
+
+/* 走势图横轴的时间刻度（首/中/末三点），字号与色调跟轴标签同档。 */
+.mi-cockpit-card .ck-oi-time { fill: #6d8d96; font-size: 7px; }
+
+/* 走势图图名：meta 档、次要色，左对齐放在图下。 */
+.mi-cockpit-card .ck-oi-title { fill: #8fa3ab; font-size: 8px; letter-spacing: 1px; }
+
+/*
+ * 兜底渲染的显式标记（2026-12-14 用户：「又回到示例值」却看不出来）：
+ * 卡名后面一枚小字，读者一眼知道这组数不是当次的。
+ */
+.mi-cockpit-card__sample {
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--mi-dashboard-line);
+  border-radius: 4px;
+  color: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  line-height: 1.6;
+  white-space: nowrap;
+}

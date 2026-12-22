@@ -271,3 +271,24 @@ describe('AgentDockHost：宽窄两档是同一颗钮', () => {
     expect(dockButton()!.style.left).toBe(`${window.innerWidth - 44 - 12}px`)
   })
 })
+
+describe('AgentDockHost：注册方交的状态换形态', () => {
+  it('failed 状态落在按钮的 data-state 上，连读屏名一起由注册方给', async () => {
+    register({ status: 'failed', labelKey: 'dock.failed' })
+    await mount({ activeProductId: 'alpha' })
+
+    const button = dockButton()
+    expect(button?.getAttribute('data-state')).toBe('failed')
+    expect(button?.getAttribute('aria-label')).toBe('dock.failed')
+  })
+
+  it('starting 状态渲染平台 LoadingSpinner（不自绘转圈）并标 aria-busy', async () => {
+    register({ status: 'starting' })
+    await mount({ activeProductId: 'alpha' })
+
+    const button = dockButton()
+    expect(button?.getAttribute('data-state')).toBe('starting')
+    expect(button?.getAttribute('aria-busy')).toBe('true')
+    expect(button?.querySelector('.loading-spinner')).not.toBeNull()
+  })
+})

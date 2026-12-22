@@ -1,11 +1,10 @@
-import type { ChannelDeliveryRequest, ChannelDeliveryResult, ChannelImageDeliveryRequest } from '../../../ai/agent-platform/channels/ChannelDeliveryContracts'
-import { createChannelImageSend, type ChannelImageSendResult } from '../channelImageSend'
+import type { ChannelDeliveryRequest, ChannelDeliveryResult, ChannelImageDeliveryRequest } from '../../../channels/ChannelDeliveryContracts'
 import { createChannelImageSource } from '../channelImageSource'
 import { createChannelPosterSend } from '../channelPosterSend'
 import { getChannelPosterOutbox } from '../../../storage/channelPosterOutbox'
-import type { PosterPublish } from '../../../ai/agent-platform/channels/channelPosterPublishRegistry'
-import { getBriefingPosterRead } from '../../../ai/agent-platform/channels/briefingPosterReadRegistry'
-import { configureChannelPosterPushSource } from '../../../ai/agent-platform/channels/channelPosterPushRegistry'
+import type { PosterPublish } from '../../../channels/channelPosterPublishRegistry'
+import { getBriefingPosterRead } from '../../../channels/briefingPosterReadRegistry'
+import { configureChannelPosterPushSource } from '../../../channels/channelPosterPushRegistry'
 
 /**
  * 「把助手聊天里的图消息发到频道」的装配分片（多通道方案 §4b 定稿 A）。
@@ -19,14 +18,7 @@ import { configureChannelPosterPushSource } from '../../../ai/agent-platform/cha
  */
 export type ChannelImageWiringChannel = { id: string; name: string; agentId: string | null; state: string }
 
-export type ChannelImageTarget = { channelId: string; channelName: string; supportsImage: boolean }
-
-export type ChannelImageTargets = { channels: readonly ChannelImageTarget[] }
-
 export type ChannelImageWiring = {
-  /** 按钮出现条件的唯一来源：没有**可发图**的通道时返回 `null`，渲染层不自己判。 */
-  target: () => ChannelImageTargets | null
-  send: (input: { messageId: string; fileName: string; withoutCaption?: boolean }) => Promise<ChannelImageSendResult>
   /** 日报海报：按通道能力选形态（图 + 导读 / 纯导读），逐通道结果写回同一条记录。 */
   posterPublish: PosterPublish
   /**
@@ -36,8 +28,6 @@ export type ChannelImageWiring = {
   capability: (channelId: string) => { channelName?: string; supportsImage: boolean }
 }
 
-type MessageLike = { data?: { parts?: unknown } }
-
 export function createChannelImageWiring(deps: {
   channels: { list: () => readonly ChannelImageWiringChannel[] }
   router: { supportsImage: (channelId: string) => boolean }
@@ -45,23 +35,17 @@ export function createChannelImageWiring(deps: {
     deliverImageToEnabledTargets: (input: Omit<ChannelImageDeliveryRequest, 'conversationId'>) => Promise<ChannelDeliveryResult[]>
     deliverToEnabledTargets: (input: Omit<ChannelDeliveryRequest, 'conversationId'>) => Promise<ChannelDeliveryResult[]>
   }
-  readImage: (fileName: string) => Promise<{ bytes: Uint8Array; mime: string } | null>
   /** 海报逐通道结果写回同一条记录（额度按记录算）；由组合根注入，wiring 不自己拿运行时。 */
   recordPosterOutcomes: (input: { recordId: string; channels: readonly any[] }) => Promise<{ ok: boolean }>
   /** 这条记录上已经写过的逐通道结果：重发据此只补没到的通道。 */
   readPosterChannels: (recordId: string) => Promise<readonly any[]>
-  /** 助手消息仓储的 `messages.getById`；来源校验与 caption 用同一次读。 */
-  getMessage: (messageId: string) => unknown
   /**
    * 海报发布的结果留痕：渲染层只显示一句「被拒/已发过」，**真码只在这里**。
    * 不传就是没有日志口（测试与无日志装配），行为不变。
    */
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }): ChannelImageWiring {
-  const getMessage = (messageId: string): MessageLike | null => (deps.getMessage(messageId) as MessageLike | null) ?? null
   const channelImageSource = createChannelImageSource({
-    read: (fileName) => deps.readImage(fileName),
-    getMessage,
     // 简报海报那一支：只按记录里的内容 hash 取图，读入口由简报侧注册（没注册 = 如实说拿不到，不猜、不扫目录）。
     readBriefingPoster: (contentHash) => {
       const read = getBriefingPosterRead()
@@ -70,19 +54,6 @@ export function createChannelImageWiring(deps: {
         : read(contentHash)
     }
   })
-  const send = createChannelImageSend({
-    // 能力在一次投影里问清楚：投递时不再回头问 router（一条通道一次决定，不两处判）。
-    listChannels: () => deps.channels.list().map((channel) => ({
-      id: channel.id,
-      agentId: channel.agentId,
-      state: channel.state,
-      supportsImage: deps.router.supportsImage(channel.id)
-    })),
-    resolveImage: channelImageSource.resolve,
-    deliverImageToEnabledTargets: (input) => deps.delivery.deliverImageToEnabledTargets(input),
-    captionFor: (messageId) => captionOf(getMessage(messageId))
-  }).send
-
   const posterSend = createChannelPosterSend({
     listChannels: () => deps.channels.list().map((channel) => ({
       id: channel.id,
@@ -178,19 +149,6 @@ export function createChannelImageWiring(deps: {
   })
 
   return {
-    target() {
-      const ready = deps.channels.list().filter((channel) => channel.state === 'runtime-ready')
-      const channels = ready
-        .map((channel) => ({
-          channelId: channel.id,
-          channelName: channel.name,
-          supportsImage: deps.router.supportsImage(channel.id)
-        }))
-        .filter((channel) => channel.supportsImage)
-      // 全都不支持图片、或一条 ready 都没有：不画按钮（这是投影的结论，渲染层不自己判）。
-      return channels.length === 0 ? null : { channels }
-    },
-    send,
     posterPublish,
     /**
      * 通道的显示名与图片能力（#46 海报行）：读侧只问这两件。能力只认路由表那一份声明
@@ -204,14 +162,4 @@ export function createChannelImageWiring(deps: {
       }
     }
   }
-}
-
-/** 说明取同一条助手消息的正文（`data.parts` 里的 text 段，按行拼）；没有就空字符串。 */
-function captionOf(message: MessageLike | null): string {
-  const parts = Array.isArray(message?.data?.parts) ? (message.data.parts as { type?: unknown; text?: unknown }[]) : []
-  return parts
-    .filter((part): part is { type: 'text'; text: string } => part.type === 'text' && typeof part.text === 'string')
-    .map((part) => part.text)
-    .join('\n')
-    .trim()
 }

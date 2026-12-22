@@ -1,0 +1,150 @@
+export const fundsLedgerTextEn = {
+  "pages": {
+    "intelligence": {
+      "portal": {
+        "data": {
+          "temporarilyUnavailable": "Temporarily unavailable",
+          "retry": "Try again",
+          "sourcesNotEnabled": "The source is off",
+          "sourcesNotEnabledWithSource": "The source is off ({source})"
+        },
+        "dashboard": {
+          "capitalConditions": {
+            "title": "Capital conditions",
+            "waiting": "Reading…",
+            "empty": "Capital-conditions data is not available yet.",
+            "contractMismatch": "This data comes from another version of the app, so it cannot be read here. Quit the app completely and open it again to recover; reloading the page is not enough.",
+            "stablecoin": "Stablecoins",
+            "asset": "Asset",
+            "totalSupply": "Total supply",
+            "totalSupplySourceNote": "The total comes from DefiLlama’s public API, summing every USD stablecoin. The figure at the top of their site is a different aggregate, so the two differ by a few billion dollars — a difference of scope, not a data error.",
+            "change1d": "1D",
+            "change7d": "7D",
+            "change30d": "30D",
+            "stablecoinInsufficient": "Insufficient data",
+            "latest": "Latest",
+            "windowDays": "{days}-day",
+            "cumulativeShortfall": "Under {days} days",
+            "cumulativeShortfallDetail": "This window sums the latest {days} consecutive trading days. Only {covered} have data, so no figure is shown.",
+            "streakColumn": "Streak",
+            "rowAsOf": "As of {day}",
+            "rowSourceLinkAria": "Open the data source for {name}",
+            "liveTotal": "So far {value} ({day})",
+            "liveTotalChange": "So far {value} ({day}) · {change} vs settled yesterday",
+            "todayRowName": "{day} so far",
+            "liveMark": "intraday · not final",
+            "liveSeries": "intraday · not final",
+            "liveShort": "intraday",
+            "streakDays": "{count} trading days",
+            "streakDaySingle": "1 trading day",
+            "shortFlowDirections": {
+              "inflow": "Inflow",
+              "outflow": "Outflow",
+              "zero": "Flat"
+            },
+            "lead": {
+              "title": "External funding conditions",
+              "window": "Daily · last 90 days · each row carries its own as-of date",
+              "windowHelp": "Daily closes, usually one trading day behind. Weekends and holidays have no reading and are not filled in.",
+              "scopeNote": "Credit spreads and dollar funding are early evidence of how loose money is. These readings belong to the capital desk and never state a price view.",
+              "infoAria": "External funding conditions scope",
+              "creditGroup": "Cost of money · credit spreads",
+              "usdGroup": "Dollar supply",
+              "storyLabel": "Analysis",
+              "chartAria": "External funding conditions: {from} to {to}; {series}.",
+              "asOf": "as of {date}",
+              "row": {
+                "hy": "Credit spread HY",
+                "ig": "Credit spread IG",
+                "reverseRepo": "Overnight reverse repo",
+                "tga": "Treasury General Account",
+                "usdJpy": "USD/JPY"
+              },
+              "trendAria": "{name}, trend over the last 90 days",
+              "state": {
+                "not-integrated": "Not connected",
+                "unavailable": "Not read",
+                "no-readings": "No readings"
+              },
+              "change": {
+                "widen": "widened {amount} since last",
+                "narrow": "narrowed {amount} since last",
+                "flat": "flat since last",
+                "rise": "up {amount} since last",
+                "fall": "down {amount} since last",
+                "increase": "up {amount} since last",
+                "decrease": "down {amount} since last"
+              }
+            },
+            "observedAt": "Observed at",
+            "etfFlow": "Market flows",
+            "chartWindow": "Last 7 days · USD millions",
+            "chartWindowHelp": "When today has no reading yet, today is not drawn: the window moves back one day and still covers 7 days.",
+            "fundsColumn": "Stablecoin net inflow",
+            "btc": "BTC ETF",
+            "eth": "ETH ETF",
+            "etfScope": "US spot ETF",
+            "infoAria": "How to read this card",
+            "chartScopeNoteEtf": "BTC / ETH are US spot ETF net flows, not the same money.",
+            "columnScopeNote": "Column scope: stablecoins = all USD; BTC/ETH = US spot ETF.",
+            "etfUnknown": "Unknown",
+            "etfMissingSourceUnreadable": "could not be read this time, so this asset has no data",
+            "etfMissingAssetMissing": "this asset has no data at all",
+            "etfMissingValueMissing": "the latest day has no net flow figure",
+            "etfComparisonUnaligned": "The two windows do not line up, so the comparison does not hold",
+            "etfComparisonLagging": "behind by {days} trading day(s)",
+            "expandDaily": "View daily values",
+            "dailyDialogTitle": "Market flows · Daily values",
+            "dailyCaption": "Daily values",
+            "dailyUnits": "USD millions",
+            "dailyFundsShort": "Stablecoins",
+            "dateColumn": "Date",
+            "flowNotEnoughDays": "Only {days} days have data in the last 7.",
+            "flowNoDays": "No usable flow data for these 7 days.",
+            "a11yAmountMillion": "{value} million US dollars",
+            "a11yNoFlow": "No net inflow",
+            "a11yLabel": "{direction} {amount}",
+            "flowDirections": {
+              "inflow": "Net inflow",
+              "outflow": "Net outflow",
+              "zero": "Flat"
+            },
+            "refresh": "Re-collect sources",
+            "refreshFailed": "Re-collection failed. Try again shortly.",
+            "staleRead": "The refresh failed; the readings below are from the last successful read.",
+            "signalChip": "3-day flow {amount} · {multiple} of normal",
+            "signalInsufficient": "Data incomplete",
+            "signalInsufficientWindowGap": "The last three trading days are not consecutive; one in between has no data, so this is not judged.",
+            "signalInsufficientBaseline": "Fewer than 20 trading days of baseline, so this is not judged.",
+            "signalInsufficientNotFresh": "The newest settled trading day is more than six days old, so this cannot be judged yet.",
+            "signalInsufficientReason": "Data incomplete: this reading cannot be judged right now",
+            "signalTooltip": "{rule} | window {window} | {kind}",
+            "signalRuleName": "ETF flow anomaly",
+            "signalRuleWindow": "3 trading days",
+            "signalKindObserved": "fact reported by the source",
+            "signalAriaAlert": "{chip}, {asset}",
+            "signalChipOpen": "{chip}, open scope and source",
+            "signalDetailTitle": "ETF flow anomaly",
+            "signalDetailRule": "Rule",
+            "signalDetailWindow": "Window",
+            "signalDetailCumulative": "Three-day total",
+            "signalDetailCoverage": "Coverage",
+            "signalCoverage": "{covered}/{required} trading days",
+            "signalDetailTradingDay": "Trading day (UTC)",
+            "signalDetailObservedAt": "Observed at",
+            "signalDetailNote": "This is a net flow the source reported, not a figure computed here; the trading day and the observation time are different things.",
+            "signalDetailDialogTitle": "ETF flow anomaly · Scope and source",
+            "signalDetailHelpLabel": "Scope and source help",
+            "signalInsufficientHelpLabel": "Insufficient data help",
+            "signalDetailGroupAnalysis": "This analysis",
+            "signalDetailGroupReadings": "Readings",
+            "signalDetailGroupTime": "Time and source"
+          },
+          "crossAsset": {
+            "enableData": "Enable data"
+          }
+        }
+      }
+    }
+  }
+} as const

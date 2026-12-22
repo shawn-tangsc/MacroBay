@@ -1,0 +1,44 @@
+import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
+
+import {
+  configureDerivativesRuntime as configureDerivativesRuntimeCore,
+  type DerivativesLegacyRuntimePorts,
+  type DerivativesRuntimePorts
+} from '../analysis/positioningSnapshot'
+import { configureDerivativesReadPorts } from '../public-query/derivativesReadPorts'
+import { createDerivativesOwnedReadPorts } from '../public-query/derivativesOwnedReadPorts'
+
+/**
+ * derivatives 的生产装配入口（manifest `runtime.configure` 指向 `./index.ts` 的 `configureDerivativesRuntime`）。
+ *
+ * 与 `analysis/positioningSnapshot.ts` 里的运行时核心分开，是为了让渲染层闭包（经
+ * `analysis/hooks.ts` 引到 `positioningSnapshot.ts`）不碰到 `node:path`/`node:fs`/`node:sqlite`：
+ * 本文件在统一端口下按 `ports.dataDir` / `ports.platformFetch` 自建本能力读口（合约拥挤度三项、
+ * 驾驶舱读数与抽屉三块、合约拥挤度快照），跨能力只走 `ports.readPorts`；旧形端口（测试/过渡）
+ * 原样交给核心，不建存储。
+ */
+export type DerivativesPlatformRuntimePorts = DerivativesRuntimePorts
+  & Partial<Pick<CapabilityRuntimePorts, 'dataDir' | 'platformFetch' | 'notifications' | 'getTimeZone'>>
+
+export function configureDerivativesRuntime(
+  ports: DerivativesPlatformRuntimePorts | DerivativesLegacyRuntimePorts | undefined
+): void {
+  if (ports === undefined) {
+    configureDerivativesRuntimeCore(undefined)
+    return
+  }
+  if (!('readPorts' in ports)) {
+    configureDerivativesRuntimeCore(ports)
+    return
+  }
+  configureDerivativesRuntimeCore(ports)
+  if (ports.dataDir === undefined || ports.platformFetch === undefined) return
+  configureDerivativesReadPorts(createDerivativesOwnedReadPorts({
+    dataDir: ports.dataDir,
+    platformFetch: ports.platformFetch,
+    readPorts: ports.readPorts,
+    ...(ports.notifications === undefined ? {} : { notifications: ports.notifications }),
+    ...(ports.getTimeZone === undefined ? {} : { getTimeZone: ports.getTimeZone }),
+    ...(ports.log === undefined ? {} : { log: ports.log })
+  }))
+}

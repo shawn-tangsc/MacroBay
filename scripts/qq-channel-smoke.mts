@@ -34,7 +34,7 @@ import { request } from 'node:https'
 
 import { ProxyAgent } from 'proxy-agent'
 
-import { exchangeQqAccessToken, readQqGateway } from '../platform/ai/agent-platform/channels/qq/QqAccessToken'
+import { exchangeQqAccessToken, readQqGateway } from '../platform/channels/qq/QqAccessToken'
 
 type Args = { mode: 'probe'; proxy?: string }
 

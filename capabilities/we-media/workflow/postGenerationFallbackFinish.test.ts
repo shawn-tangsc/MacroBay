@@ -1,0 +1,246 @@
+/**
+ * 兜底收口写下的那条记录（用户 2026-12-14）：**不改稿、不换署名**。
+ *
+ * 断言的是数据本身：正文与群里最后一版逐字相等（零处理）；记录挂业务线属主；payload 标清是谁代报的。
+ */
+import { DatabaseSync } from 'node:sqlite'
+
+import { describe, expect, it } from 'vitest'
+
+import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
+import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
+import {
+  BODY_MISSING_NOTE, FALLBACK_RECORD_NOTE, SUMMARY_NOTE, objectOfRoomNameOf,
+  postGenerationFallbackFinishPortOf, postGenerationFinishStateOf,
+  registerPostAgentDirectory, registerPostKickoffCopy, registerPostNewsReadPort, weMediaRoleRows
+} from '@capabilities/we-media'
+import { postNewsReadPort } from '@capabilities/intelligence'
+import { newsInterpretationTemplateText } from '@capabilities/intelligence/browser'
+import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
+
+configureHallStreamTextResolvers({
+  productOrSentiment: (_language, key) => key,
+  product: (_language, key) => key
+})
+
+const room = '巳蛇 · 生成帖子 · Bitcoin OG Wallet Moves 3,901 BTC 13:11:00'
+const body = '<稿> 北京时间 12 月 14 日 6:27，一个休眠了六年多的钱包把 3,901 枚 $BTC（1.8585 亿美元）挪进新地址——链上动了，交易所一枚没进。\n\n所以这是潜在卖压，不是已经卖出的抛压。'
+
+function storeOf() {
+  const db = new DatabaseSync(':memory:')
+  const store = createWorkLogStoreCore(db)
+  return { db, store }
+}
+
+// 能力包自带的角色行与新闻读口：用例直接建 runner 时自己登记一次，不 import 产品。
+registerPostAgentDirectory(weMediaRoleRows.map((role) => ({
+  agentId: role.agentId, title: role.title, en: role.en, zh: role.zh, emoji: role.emoji
+})))
+registerPostNewsReadPort(postNewsReadPort)
+registerPostKickoffCopy({
+  receivedLine: newsInterpretationTemplateText.receivedLine['zh-CN'],
+  sectionTitles: newsInterpretationTemplateText.sectionTitles['zh-CN']
+})
+
+describe('小道童兜底补记：正文逐字、署名不变、标清谁代报', () => {
+  it('① 正文与群里最后一版逐字相等；payload 标「小道童兜底补记（业务侧未上报）」', () => {
+    const { db, store } = storeOf()
+    const pushed: Array<Record<string, unknown>> = []
+    const port = postGenerationFallbackFinishPortOf(store, (request: unknown) => { pushed.push(request as Record<string, unknown>) })
+    const result = port({ roomName: room, status: 'succeeded', detail: '稿已定稿', body, at: Date.parse('2026-12-14T14:22:00.000Z') })
+    expect(result.ok).toBe(true)
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    expect(rows).toHaveLength(1)
+    // 署名仍是这条业务线的属主（不换成小道童）。
+    expect(rows[0]!.actor_key).toBe('zodiac-snake')
+    const payload = JSON.parse(String(rows[0]!.payload_json)) as Record<string, unknown>
+    // 零处理：存的原文与群里那段逐字相等（不是包含）。
+    expect((payload.news as Record<string, unknown>).body).toBe(body)
+    expect((payload.fallback as Record<string, unknown>).reason).toBe(FALLBACK_RECORD_NOTE)
+    expect(String(payload.detail)).toContain(FALLBACK_RECORD_NOTE)
+    // 推送/详情读的 post：只走既有那一处切稿（【正文】/【回执】标记去掉），没有标记就原样。
+    expect((payload.post as Record<string, unknown>).body).toBe(body)
+    const detailRef = JSON.parse(String(rows[0]!.detail_ref_json)) as Record<string, unknown>
+    expect(detailRef.fallback).toBe(true)
+    expect(detailRef.reportedBy).toBe('chief')
+    expect(detailRef.groupName).toBe(room)
+    // 有正文 → 推一条，**三段形状**：发送者头在标题位、正文＝标题行＋正文（2026-12-14 真机）。
+    expect(pushed).toHaveLength(1)
+    expect(pushed[0]!.titleParams).toBeUndefined()
+    const rendered = pushed[0]!.rendered as Record<string, Record<string, string>>
+    expect(rendered['zh-CN']!.title).toBe('🐍 巳蛇 · 新闻编辑部')
+    expect(rendered['zh-CN']!.body).toContain(objectOfRoomNameOf(room))
+    expect(rendered['zh-CN']!.body).toContain(body.trim().split('\n')[0]!)
+  })
+
+  it('①b 显式标题与正文：标题用上报方给的那个，推送正文逐字等于传入的', () => {
+    const { db, store } = storeOf()
+    const pushed: Array<Record<string, unknown>> = []
+    const port = postGenerationFallbackFinishPortOf(store, (request: unknown) => { pushed.push(request as Record<string, unknown>) })
+    const title = '醒醒吧，六年没动的 3,901 枚只是换了地址'
+    port({ roomName: room, status: 'succeeded', detail: '完', title, body, bodySource: 'explicit', at: 1 })
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows[0]!.payload_json)) as Record<string, unknown>
+    expect((payload.post as Record<string, unknown>).title).toBe(title)
+    expect((payload.news as Record<string, unknown>).body).toBe(body)
+    const rendered = pushed[0]!.rendered as Record<string, Record<string, string>>
+    // 标题单独一行在上、正文在下；发送者头占标题位，不再自己拼 titleParams。
+    expect(rendered['zh-CN']!.body.split('\n')[0]).toBe(title)
+    expect(pushed[0]!.titleParams).toBeUndefined()
+    // 显式传入：记录里写明这版是谁总结的。
+    expect(String(payload.detail)).toContain(SUMMARY_NOTE)
+  })
+
+  it('①c 成功但没正文：不推空稿；失败没有稿则推那句原话', () => {
+    const { db, store } = storeOf()
+    const pushed: Array<Record<string, unknown>> = []
+    const port = postGenerationFallbackFinishPortOf(store, (request: unknown) => { pushed.push(request as Record<string, unknown>) })
+    const result = port({ roomName: room, status: 'failed', detail: '没成', body: '', bodySource: 'none', at: 2 })
+    expect(result.ok).toBe(true)
+    // 失败没有稿：推的是那一句原话（不是空稿）；发送者头照旧。
+    expect(pushed).toHaveLength(1)
+    expect((pushed[0]!.rendered as Record<string, Record<string, string>>)['zh-CN']!.body).toBe('没成')
+    pushed.length = 0
+    // 成功但没有正文：绝不推一条空稿。
+    postGenerationFallbackFinishPortOf(store)({ roomName: `${room} 2`, status: 'succeeded', detail: '完', body: '', bodySource: 'none', at: 5 })
+    expect(pushed).toHaveLength(0)
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows[0]!.payload_json)) as Record<string, unknown>
+    expect(String(payload.detail)).toContain(BODY_MISSING_NOTE)
+    expect((payload.fallback as Record<string, unknown>).bodySource).toBe('none')
+  })
+
+  it('①e 群消息里只有【标题】那一棒 / 只有候选：不当正文，不推（2026-12-14 真机）', () => {
+    const { db, store } = storeOf()
+    const pushed: Array<Record<string, unknown>> = []
+    const port = postGenerationFallbackFinishPortOf(store, (request: unknown) => { pushed.push(request as Record<string, unknown>) })
+    const titleStep = ['【标题】', '候选1：麻了，卡在 BitMart 的钱被清算人接管', '选：候选1', '已交：【标题】，请审标题。'].join('\n')
+    const result = port({ roomName: room, status: 'succeeded', detail: '完', body: '', bodySource: 'group', groupMessages: [titleStep], at: 9 })
+    expect(result.ok).toBe(true)
+    expect(pushed).toHaveLength(0)
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows[0]!.payload_json)) as Record<string, unknown>
+    expect((payload.fallback as Record<string, unknown>).bodySource).toBe('none')
+    expect((payload.post as Record<string, unknown>).body).toBe('')
+    expect(String(payload.detail)).toContain(BODY_MISSING_NOTE)
+  })
+
+  it('①f 群消息里有【正文】【标题】两棒：拼成成品推送（标题取成品句，候选不进正文）', () => {
+    const { store } = storeOf()
+    const pushed: Array<Record<string, unknown>> = []
+    const port = postGenerationFallbackFinishPortOf(store, (request: unknown) => { pushed.push(request as Record<string, unknown>) })
+    const titleStep = ['【标题】', '候选1：麻了，卡在 BitMart 的钱被清算人接管', '选：候选1', '已交：【标题】，请审标题。'].join('\n')
+    const draftStep = '【正文】\n卡在 BitMart 的钱已经进了清算程序，三条赎回方案被法院叫停。\n\n第二段。'
+    port({ roomName: room, status: 'succeeded', detail: '完', body: '', bodySource: 'group', groupMessages: [titleStep, draftStep], at: 10 })
+    expect(pushed).toHaveLength(1)
+    const rendered = pushed[0]!.rendered as Record<string, Record<string, string>>
+    expect(rendered['zh-CN']!.title).toBe('🐍 巳蛇 · 新闻编辑部')
+    const lines = rendered['zh-CN']!.body.split('\n')
+    expect(lines[0]).toBe('麻了，卡在 BitMart 的钱被清算人接管')
+    expect(rendered['zh-CN']!.body).toContain('卡在 BitMart 的钱已经进了清算程序')
+    expect(rendered['zh-CN']!.body).not.toContain('候选')
+    expect(rendered['zh-CN']!.body).not.toContain('已交')
+  })
+
+  it('①d 兜底前先看业务做没做：业务终态 / 已兜底 / 还在跑 / 没记录四种', () => {
+    const { store } = storeOf()
+    const probe = postGenerationFinishStateOf(store)
+    expect(probe({ roomName: room })).toBe('none')
+    // 业务自己收口了的记录。
+    store.appendWorkLog({
+      workKey: `postgen:${room}@2026-12-14T06:00:00.000Z`, revision: 1, actorKey: 'zodiac-snake',
+      eventKind: 'work', status: 'succeeded',
+      occurredAt: '2026-12-14T06:11:00.000Z', recordedAt: '2026-12-14T06:11:00.000Z',
+      titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction',
+      titleParams: { object: '关于〈某新闻〉的帖子' },
+      detailRef: { groupName: room },
+      payload: { kind: 'post-generation' }
+    })
+    expect(probe({ roomName: room })).toBe('business-done')
+    // 还在跑。
+    store.appendWorkLog({
+      workKey: `postgen:${room}@2026-12-14T06:30:00.000Z`, revision: 1, actorKey: 'zodiac-snake',
+      eventKind: 'work', status: 'running',
+      occurredAt: '2026-12-14T06:30:00.000Z', recordedAt: '2026-12-14T06:30:00.000Z',
+      titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction',
+      titleParams: { object: '关于〈另一条〉的帖子' },
+      detailRef: { groupName: room },
+      payload: { kind: 'post-generation' }
+    })
+    expect(probe({ roomName: room })).toBe('running')
+    // 兜底补记过。
+    postGenerationFallbackFinishPortOf(store)({ roomName: room, status: 'succeeded', detail: '完', body, at: 3 })
+    expect(probe({ roomName: room })).toBe('fallback-done')
+    // 群名少给末尾时刻也能认到（前缀）。
+    expect(probe({ roomName: room.replace(/ 13:11:00$/u, '') })).toBe('fallback-done')
+  })
+
+  it('② 对象取群名第三段（去掉末尾时刻），与正常记录同一句式', () => {
+    expect(objectOfRoomNameOf(room)).toBe('关于〈Bitcoin OG Wallet Moves 3,901 BTC〉的帖子')
+  })
+
+  it('③ 写库失败：如实回 append-failed，不假装收口', () => {
+    const port = postGenerationFallbackFinishPortOf({
+      appendWorkLog: () => { throw new Error('db-locked') }
+    } as never)
+    const result = port({ roomName: room, status: 'failed', detail: '没成', body: '正文', at: 1 })
+    expect(result.ok).toBe(false)
+    expect(result.ok === false ? result.reason : '').toContain('db-locked')
+  })
+})
+
+describe('两条轴分开（用户 2026-12-14：稿生成就算成功，没推手机不算失败）', () => {
+  it('稿在、上报的是 failed → 终态仍是 succeeded，投递另记一条（不因推送改结论）', () => {
+    const rows: Array<Record<string, unknown>> = []
+    const port = postGenerationFallbackFinishPortOf({ appendWorkLog: (entry: unknown) => { rows.push(entry as Record<string, unknown>); return entry as never } } as never)
+    const result = port({ roomName: '巳蛇 · 生成帖子 · 某新闻 13:11:00', status: 'failed', detail: '没发出去', body: '正文一整篇', at: 1 })
+    expect(result).toMatchObject({ ok: true })
+    expect(rows[0]!.status).toBe('succeeded')
+    const payload = rows[0]!.payload as Record<string, unknown>
+    expect((payload.delivery as Record<string, unknown>).state).toBe('no-channel')
+  })
+
+  it('稿不在 → 才算 failed（真没稿）', () => {
+    const rows: Array<Record<string, unknown>> = []
+    const port = postGenerationFallbackFinishPortOf({ appendWorkLog: (entry: unknown) => { rows.push(entry as Record<string, unknown>); return entry as never } } as never)
+    port({ roomName: '群', status: 'succeeded', detail: '说成功但没稿', body: '', at: 2 })
+    expect(rows[0]!.status).toBe('failed')
+  })
+
+  it('驳回照原样：refused 不因没稿被改成 failed', () => {
+    const rows: Array<Record<string, unknown>> = []
+    const port = postGenerationFallbackFinishPortOf({ appendWorkLog: (entry: unknown) => { rows.push(entry as Record<string, unknown>); return entry as never } } as never)
+    port({ roomName: '群', status: 'refused', detail: '不写：素材不行', body: '', at: 3 })
+    expect(rows[0]!.status).toBe('refused')
+  })
+})
+
+describe('兜底不许写空壳（真机 1970：收口那版 schema/steps 全丢）', () => {
+  it('这一单已有记录链 → 兜底新版本继承 schema/steps/plan，只多出终态与 delivery', () => {
+    const rows: Array<Record<string, unknown>> = []
+    const existing = {
+      workKey: 'postgen:群一@2026-12-14T06:00:00.000Z',
+      items: [{
+        payload: {
+          kind: 'post-generation',
+          schema: 2,
+          steps: [{ index: 0, name: '初判' }, { index: 1, name: '素材单' }],
+          plan: { form: 'opinion-comment', writer: '墨鳞 · 观点评论', defaulted: false },
+          prep: { 素材: 'A' }
+        }
+      }]
+    }
+    const port = postGenerationFallbackFinishPortOf({
+      appendWorkLog: (entry: unknown) => { rows.push(entry as Record<string, unknown>); return entry as never },
+      list: () => ({ items: [{ workKey: existing.workKey, detailRef: { groupName: '群一' }, status: 'running', payload: {} }], nextAfterSeq: null, nextBeforeSeq: null, oldestSeq: null, hasMore: false, cursorExpired: false }),
+      detail: () => existing as never
+    } as never)
+    port({ roomName: '群一', status: 'failed', detail: '兜底收口', body: '正文一整篇', at: Date.parse('2026-12-14T06:10:00.000Z') })
+    const payload = rows[0]!.payload as Record<string, unknown>
+    expect(payload.schema).toBe(2)                       // 字段没丢
+    expect((payload.steps as unknown[]).length).toBe(2)  // 步没丢
+    expect(payload.plan).toMatchObject({ form: 'opinion-comment' })
+    expect(payload.delivery).toBeDefined()               // 只多出投递与终态
+    expect(rows[0]!.status).toBe('succeeded')            // 有稿＝成功（另一轴）
+  })
+})

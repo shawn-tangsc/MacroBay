@@ -145,14 +145,14 @@ describe('壳层 ariaLabelKey 必须按完整路径解析得出句子', () => {
   })
 
   it('goes red when a registered table is dropped, so the list cannot become decorative', () => {
-    // 反证「清单真的在起作用」：把 `agentText` 从登记表里删掉，只靠 `platformText` 解析的键必须红。
-    const withoutAgentText = SHELL_TEXT_TABLES.filter((entry) => entry.id !== 'agentText')
-    expect(withoutAgentText.length).toBe(SHELL_TEXT_TABLES.length - 1)
+    // 反证「清单真的在起作用」：把 `platformText.models` 从登记表里删掉，只靠它解析的键必须红。
+    const withoutModels = SHELL_TEXT_TABLES.filter((entry) => entry.id !== 'platformText.models')
+    expect(withoutModels.length).toBe(SHELL_TEXT_TABLES.length - 1)
 
-    const callSite = { path: 'agents/Nav.tsx', text: '<Tooltip labelKey="messages.navigateTop" ariaLabelKey="messages.navigateTop" />' }
-    expect(shellTables(withoutAgentText)['zh-CN'].has('messages.navigateTop')).toBe(false)
-    expect(unresolvedKeys([callSite], shellTables(withoutAgentText)).map((entry) => entry.key))
-      .toEqual(['messages.navigateTop'])
+    const callSite = { path: 'settings/Models.tsx', text: '<IconButton ariaLabelKey="modelService.providerList" />' }
+    expect(shellTables(withoutModels)['zh-CN'].has('modelService.providerList')).toBe(false)
+    expect(unresolvedKeys([callSite], shellTables(withoutModels)).map((entry) => entry.key))
+      .toEqual(['modelService.providerList'])
     // 登记齐全时同一个键是绿的——红的来源只能是「清单少了表」，不是键本身有问题。
     expect(unresolvedKeys([callSite], shellTables())).toEqual([])
   })

@@ -33,14 +33,14 @@ afterEach(async () => { await act(async () => { root?.unmount() }); root = undef
 const language = 'en-US' as const
 const text = platformText[language]
 const labels = text.workspace
-const AGENTS_LABEL = text.nav.agents
+const AGENTS_LABEL = text.nav.home
 
 /** shell 投影的独立构造（测试用它覆盖「页面/实例不支持分离」的受控描述，不改 Main 注册表）。 */
 function shellPages(): readonly WorkspaceTabPageDescriptor[] {
   return createShellWorkspacePageRegistry({
     language,
+    builtInPageLoaders: { home: () => Promise.resolve(null), settings: () => Promise.resolve(null) },
     productMenuEntries: [],
-    builtInPageLoaders: { assistants: async () => ({}), agents: async () => ({}), bypass: async () => ({}), settings: async () => ({}) }
   }).list()
 }
 
@@ -89,7 +89,7 @@ function createPort(f: Fixture, log: string[], onApplied: () => void): Workspace
 const cleanGuard: WorkspaceTabDraftGuard = { owner: () => undefined, renderPrompt: () => null }
 
 function withDetachSupport(pages: readonly WorkspaceTabPageDescriptor[], supportsDetached: boolean): readonly WorkspaceTabPageDescriptor[] {
-  return pages.map((page) => (page.pageId === 'agents' ? { ...page, supportsDetached } : { ...page }))
+  return pages.map((page) => (page.pageId === 'home' ? { ...page, supportsDetached } : { ...page }))
 }
 
 async function renderStrip(options: {
@@ -206,8 +206,8 @@ describe('P2-15：Tab 右键上下文菜单（用户实测「右键 tab 没用�
   it('③-2 已在独立窗口的实例 ⇒ 该项禁用并给出可见原因，点击零命令', async () => {
     const ui = await renderStrip({
       prepare: async (f) => {
-        const opened = await f.store.openTab({ ...f.mutate(), pageId: 'agents' })
-        const key = opened.snapshot.tabs.find((tab) => tab.pageId === 'agents')!.workspaceInstanceKey
+        const opened = await f.store.openTab({ ...f.mutate(), pageId: 'home' })
+        const key = opened.snapshot.tabs.find((tab) => tab.pageId === 'home')!.workspaceInstanceKey
         await f.store.detachTab({ ...f.mutate(), workspaceInstanceKey: key })
       }
     })

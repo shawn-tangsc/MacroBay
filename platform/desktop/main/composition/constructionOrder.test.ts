@@ -57,7 +57,7 @@ describe('composition call site', () => {
 
   /**
    * 判据是**使用处**，不是「文本里出现过」：注释里写 `app.getPath('userData')` 解释一件事
-   * 不该被判红（`bypassEmbed.ts` 2026-12-04 就这么误红过一次）。反过来，真的调用一眼就要抓住。
+   * 不该被判红（`dshComposition.ts` 2026-12-04 就这么误红过一次）。反过来，真的调用一眼就要抓住。
    */
   it('judges app-level facts by usage, not by mentions in comments', () => {
     // 注释与字符串里的提及：不算。

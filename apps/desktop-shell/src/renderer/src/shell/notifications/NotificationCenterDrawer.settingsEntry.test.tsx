@@ -3,10 +3,6 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type {
-  GeneratedProductMenuEntry,
-  GeneratedProductSettingsDrawerEntry
-} from '@platform/product-registry/types'
 import { APP_NAVIGATE_EVENT } from '@platform/workspace/navigation/navigationRequest'
 
 import { platformText } from '../../i18n/platformText'
@@ -14,34 +10,15 @@ import { platformText } from '../../i18n/platformText'
 import { NotificationCenterDrawer } from './NotificationCenterDrawer'
 import {
   openNotificationCenterSettings,
+  openProductSettingsDrawer,
   resolveNotificationCenterSettingsEntry
 } from './notificationCenterSettingsEntry'
 
 /**
- * 通知中心那颗「去设置」的判据：**按产品注册的数据渲染**。
- *
- * - 产品还没声明抽屉（今天就是）→ 0 个按钮、0 次 dispatch；
- * - 声明了 `notifications` 一屏、且有唯一产品页可落 → 恰好 1 个按钮，点击 dispatch 带
- *   `{ productId, menuId }`，走既有 `app-shell:navigate`（不新增事件名）。
+ * 通知中心那颗「去设置」现在恒定指向平台通知设置页（`navKey: 'settings'`、
+ * `settingsPanelKey: 'notifications'`），不再依赖产品设置抽屉声明。
  */
 const labels = platformText['zh-CN'].notifications
-
-const forgedDrawer: GeneratedProductSettingsDrawerEntry = {
-  productId: 'sample-product',
-  productName: { 'zh-CN': '示例产品', 'en-US': 'Sample Product' },
-  menus: ['notifications', 'sources']
-}
-
-const forgedMenu: GeneratedProductMenuEntry = {
-  id: 'sample-product.home',
-  productId: 'sample-product',
-  productName: { 'zh-CN': '示例产品', 'en-US': 'Sample Product' },
-  title: { 'zh-CN': '示例', 'en-US': 'Sample' },
-  icon: 'radar',
-  order: 10,
-  routePath: '/sample-product/home',
-  load: async () => ({})
-} as unknown as GeneratedProductMenuEntry
 
 let root: Root | undefined
 afterEach(async () => {
@@ -69,33 +46,16 @@ const source = {
   onChanged: () => () => undefined
 } as unknown as Parameters<typeof NotificationCenterDrawer>[0]['source']
 
-describe('the notification centre settings entry follows the registry', () => {
-  it('renders nothing and dispatches nothing when no product declares a settings drawer', async () => {
-    const entry = resolveNotificationCenterSettingsEntry([], [])
-    expect(entry).toBeNull()
-
-    const container = await mountDrawer({
-      open: true,
-      onClose: () => undefined,
-      labels,
-      onOpenDeeplink: () => undefined,
-      onOpenExternal: async () => undefined,
-      source,
-      settingsEntry: entry
+describe('the notification centre settings entry points at the platform notification settings page', () => {
+  it('resolves to the platform notification settings panel, not a product drawer', () => {
+    expect(resolveNotificationCenterSettingsEntry()).toEqual({
+      navKey: 'settings',
+      settingsPanelKey: 'notifications'
     })
-
-    const dispatch = vi.fn()
-    window.addEventListener(APP_NAVIGATE_EVENT, dispatch)
-
-    expect(document.querySelectorAll('[data-notification-open-settings]')).toHaveLength(0)
-    expect(dispatch).toHaveBeenCalledTimes(0)
-    window.removeEventListener(APP_NAVIGATE_EVENT, dispatch)
   })
 
-  it('renders exactly one entry from a declared drawer and dispatches the drawer request', async () => {
-    const entry = resolveNotificationCenterSettingsEntry([forgedDrawer], [forgedMenu])
-    expect(entry).toEqual({ productId: 'sample-product', menuId: 'notifications', routePath: '/sample-product/home' })
-
+  it('renders exactly one entry and opens the platform settings page with one navigation', async () => {
+    const entry = resolveNotificationCenterSettingsEntry()
     const onOpenSettings = vi.fn()
     const container = await mountDrawer({
       open: true,
@@ -116,20 +76,28 @@ describe('the notification centre settings entry follows the registry', () => {
     expect(onOpenSettings).toHaveBeenCalledTimes(1)
     expect(onOpenSettings).toHaveBeenCalledWith(entry)
 
-    // 动作本身：一次导航，detail 里带抽屉请求；外壳打开产品页后由产品页消费。
     const details: Array<Record<string, unknown>> = []
     const listener = ((event: CustomEvent) => { details.push(event.detail as Record<string, unknown>) }) as EventListener
     window.addEventListener(APP_NAVIGATE_EVENT, listener)
-    openNotificationCenterSettings(entry!)
+    openNotificationCenterSettings(entry)
+    window.removeEventListener(APP_NAVIGATE_EVENT, listener)
+
+    expect(details).toEqual([{ navKey: 'settings', settingsPanelKey: 'notifications' }])
+  })
+
+  it('keeps product deeplink drawer landings separate from the notification settings button', () => {
+    const details: Array<Record<string, unknown>> = []
+    const listener = ((event: CustomEvent) => { details.push(event.detail as Record<string, unknown>) }) as EventListener
+    window.addEventListener(APP_NAVIGATE_EVENT, listener)
+    openProductSettingsDrawer({
+      productId: 'sample-product',
+      menuId: 'notifications',
+      routePath: '/sample-product/home'
+    })
     window.removeEventListener(APP_NAVIGATE_EVENT, listener)
 
     expect(details).toEqual([
       { navKey: '/sample-product/home', settingsDrawer: { productId: 'sample-product', menuId: 'notifications' } }
     ])
-  })
-
-  it('stays out of the way when two products declare the same menu', () => {
-    const second = { ...forgedDrawer, productId: 'other-product' }
-    expect(resolveNotificationCenterSettingsEntry([forgedDrawer, second], [forgedMenu])).toBeNull()
   })
 })

@@ -34,9 +34,7 @@ export interface BuiltInNavItem {
 function builtInPageLabels(language: AppLanguage): Record<BuiltInWorkspacePageTitleKey, string> {
   const t = platformText[language]
   return {
-    'nav.assistants': t.nav.assistants,
-    'nav.agents': t.nav.agents,
-    'nav.bypass': t.nav.bypass,
+    'nav.home': t.nav.home,
     'nav.settings': t.nav.settings
   }
 }
@@ -57,19 +55,18 @@ export function createBuiltInNavItems(language: AppLanguage): BuiltInNavItem[] {
 }
 
 export function isBuiltInNavItemId(value: string): value is BuiltInNavItemId {
-  return value === 'assistants' || value === 'agents' || value === 'bypass' || value === 'settings'
+  return value === 'home' || value === 'settings'
 }
 
 export type BuiltInSettingsPanelId =
   | 'models'
-  | 'assistant-library'
   | 'ai-roles'
   | 'web-search'
   | 'local-mcp'
   | 'storage-cache'
+  | 'scheduled-jobs'
   | 'preferences'
   | 'notifications'
-  | 'task-automation'
   | 'channels'
   | 'about'
 
@@ -90,12 +87,11 @@ export function createBuiltInSettingsPanels(language: AppLanguage): BuiltInSetti
   const t = platformText[language]
   return [
     { id: 'models', label: t.settings.modelService, icon: KeyRound, group: 'models' },
-    { id: 'assistant-library', label: t.settings.assistantLibrary, icon: Bot, group: 'models' },
     { id: 'ai-roles', label: t.settings.aiRoles, icon: Bot, group: 'models' },
     { id: 'web-search', label: t.settings.webSearch, icon: Globe2, group: 'system' },
     { id: 'local-mcp', label: t.settings.localMcp, icon: Server, group: 'system' },
     { id: 'storage-cache', label: t.settings.storageAndCache, icon: Database, group: 'system' },
-    { id: 'task-automation', label: t.settings.taskAutomation, icon: ListChecks, group: 'system' },
+    { id: 'scheduled-jobs', label: t.settings.taskAutomation, icon: ListChecks, group: 'system' },
     { id: 'preferences', label: t.settings.basicSettings, icon: Languages, group: 'other' },
     { id: 'notifications', label: t.settings.notifications, icon: Bell, group: 'notify' },
     { id: 'channels', label: t.settings.channels, icon: MessagesSquare, group: 'notify' },
@@ -105,14 +101,13 @@ export function createBuiltInSettingsPanels(language: AppLanguage): BuiltInSetti
 }
 
 export function isBuiltInSettingsPanelId(value: string): value is BuiltInSettingsPanelId {
-  return (
-    value === 'models' ||
-    value === 'assistant-library' ||
-    value === 'ai-roles' ||
-    value === 'web-search' ||
-    value === 'local-mcp' ||
-    value === 'storage-cache' ||
-    value === 'task-automation' ||
+    return (
+      value === 'models' ||
+      value === 'ai-roles' ||
+      value === 'web-search' ||
+      value === 'local-mcp' ||
+      value === 'storage-cache' ||
+      value === 'scheduled-jobs' ||
     value === 'preferences' ||
     value === 'notifications' ||
     value === 'channels' ||

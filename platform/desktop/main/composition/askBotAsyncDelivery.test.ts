@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createChannelLateReplyDelivery } from '../../../ai/agent-platform/channels/channelLateReply'
-import { createAskBot, registerAskBotWorkflow, resetAskBotWorkflowsForTest } from '../bypassEmbed/bypassEmbedAskBot'
+import { createChannelLateReplyDelivery } from '../../../channels/channelLateReply'
+import { createAskBot, registerAskBotWorkflow, resetAskBotWorkflowsForTest } from '@platform/ai/agent/capabilities/askBot'
 import {
   asAskBotDeliveryPart,
   askBotSinkFromDelivery,
@@ -18,7 +18,7 @@ import {
   beginChannelTurn,
   endChannelTurn,
   forgetInFlightChannelTurns
-} from '../../../ai/agent-platform/channels/currentChannelTurn'
+} from '../../../channels/currentChannelTurn'
 
 /**
  * `ask_bot` 异步直投的判据（2026-12-10）：

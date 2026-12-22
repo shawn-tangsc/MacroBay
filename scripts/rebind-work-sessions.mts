@@ -25,7 +25,7 @@ import {
   applyWorkRebind,
   parseResetMapping,
   planWorkRebind
-} from '../platform/desktop/main/bypassEmbed/bypassEmbedWorkRebind.ts'
+} from '@platform/ai/agent/frameworks/dsh/dshWorkRebind'
 
 const args = process.argv.slice(2)
 const flag = (name: string): string | undefined => {

@@ -6,6 +6,8 @@ import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state
 import { redactDiagnosticText } from '@platform/secrets/redaction/redactDiagnostic'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { platformText } from '../../i18n/platformText'
+import { HallOutletProvider } from '@platform/agent-hall/desktop/HallOutlet'
+import { AgentHallForOutlet } from '../agent-hall/agentHallEntry'
 
 type ContributionModule = {
   default?: ComponentType<{ focusEntityId?: string | null }>
@@ -34,7 +36,7 @@ interface ProductContributionHostProps {
  *
  * 失败态是**内容区里的一个状态视图**，不另起整页：页面骨架（侧栏/顶栏）还在，读者能换页离开。
  */
-export function ProductContributionHost(props: ProductContributionHostProps): React.ReactElement {
+function ProductContributionHostContent(props: ProductContributionHostProps): React.ReactElement {
   const [Component, setComponent] = useState<ComponentType<{ focusEntityId?: string | null }> | null>(null)
   const [failure, setFailure] = useState<{ detail: string } | null>(null)
   const t = platformText[props.language]
@@ -100,5 +102,14 @@ export function ProductContributionHost(props: ProductContributionHostProps): Re
         <LoadedComponent focusEntityId={props.focusEntityId} />
       </div>
     </ShellLanguageProvider>
+  )
+}
+
+/** 唯一的产品页渲染入口：在内容外注入壳殿的 `AgentHall`（`HallOutlet` 无 provider 时渲染空）。 */
+export function ProductContributionHost(props: ProductContributionHostProps): React.ReactElement {
+  return (
+    <HallOutletProvider hall={AgentHallForOutlet}>
+      <ProductContributionHostContent {...props} />
+    </HallOutletProvider>
   )
 }

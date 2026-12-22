@@ -36,11 +36,11 @@ function registryOf(pages: readonly WorkspacePageRegistration[]) {
 }
 
 describe('workspace page registry（P2-01 一级菜单统一注册）', () => {
-  it('把内置四项注册为顶层页，Settings 子面板不占据顶层', () => {
+  it('把内置三页注册为顶层页，Settings 子面板不占据顶层', () => {
     const registry = registryOf(builtInWorkspacePages)
 
-    expect(registry.list().map((summary) => summary.id)).toEqual(['assistants', 'agents', 'bypass', 'settings'])
-    expect(registry.list().map((summary) => summary.menuKey)).toEqual(['assistants', 'agents', 'bypass', 'settings'])
+    expect(registry.list().map((summary) => summary.id)).toEqual(['home', 'settings'])
+    expect(registry.list().map((summary) => summary.menuKey)).toEqual(['home', 'settings'])
     expect(registry.list().every((summary) => summary.kind === 'page')).toBe(true)
     // 技术设计 §3.3：每个一级菜单都 supportsDetached；内置页固定单实例（§3.4）
     expect(registry.list().every((summary) => summary.supportsDetached)).toBe(true)
@@ -139,7 +139,7 @@ describe('workspace page registry（P2-01 一级菜单统一注册）', () => {
   it('carries a page-level home declaration through to the registration, and leaves it absent otherwise', () => {
     // 第 1 步的验收只有一件事：**这个声明能写进去、并被带到注册表**。还不许有任何地方读它——
     // 决定打开哪一页是第 3 步的事，提前读就会做出一个"先跳到 order 最小者"的中间态。
-    const declared = toProductWorkspacePage('market-intelligence', {
+    const declared = toProductWorkspacePage('crypto', {
       ...legacyContribution,
       id: 'intelligence',
       title: { 'zh-CN': '情报', 'en-US': 'Intelligence' },
@@ -162,7 +162,7 @@ describe('workspace page registry（P2-01 一级菜单统一注册）', () => {
    * 所以这条必须走到 `register()` 与 `byMenuKey()` —— 主进程的 openTab 就是按菜单键解析页面的。
    */
   it('带 home 的注册项必须能真的注册进去，并按菜单键解析得到（否则整页在 Main 里凭空消失）', () => {
-    const page = toProductWorkspacePage('market-intelligence', {
+    const page = toProductWorkspacePage('crypto', {
       ...legacyContribution,
       id: 'intelligence',
       title: { 'zh-CN': '情报', 'en-US': 'Intelligence' },
@@ -170,18 +170,18 @@ describe('workspace page registry（P2-01 一级菜单统一注册）', () => {
     })
     const registry = registryOf([page])
 
-    expect(registry.get('market-intelligence.intelligence')?.home).toBe(true)
-    expect(registry.byMenuKey('/market-intelligence/intelligence')?.pageId).toBe('market-intelligence.intelligence')
+    expect(registry.get('crypto.intelligence')?.home).toBe(true)
+    expect(registry.byMenuKey('/crypto/intelligence')?.pageId).toBe('crypto.intelligence')
   })
 
   it('home 只接受 true：false 与其它值一样要拒（「没声明」必须长得像没声明）', () => {
-    const page = toProductWorkspacePage('market-intelligence', {
+    const page = toProductWorkspacePage('crypto', {
       ...legacyContribution,
       id: 'intelligence',
       title: { 'zh-CN': '情报', 'en-US': 'Intelligence' },
       home: true
     })
-    const registry = createWorkspacePageRegistry({ moduleIds: [page.module], productIds: ['market-intelligence'] })
+    const registry = createWorkspacePageRegistry({ moduleIds: [page.module], productIds: ['crypto'] })
 
     expect(() => registry.register({ ...page, home: false })).toThrowError(
       new WorkspaceRegistrationError('invalid-registration', 'home')

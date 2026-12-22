@@ -3300,10 +3300,6 @@ h1 {
   white-space: nowrap;
 }
 
-.assistant-status-line-error {
-  color: var(--danger);
-}
-
 .assistant-image-generation {
   position: relative;
   display: inline-flex;
@@ -5280,7 +5276,6 @@ h1 {
 }
 
 .agent-runtime-activity-input-error {
-  color: var(--danger) !important;
   font-weight: 600 !important;
 }
 .agent-runtime-activity-approval-notice {
@@ -6603,7 +6598,6 @@ h1 {
   border: 1px solid color-mix(in srgb, var(--danger) 34%, var(--border));
   border-radius: 9px;
   background: color-mix(in srgb, var(--danger) 8%, transparent);
-  color: var(--danger);
   font-size: 12px;
 }
 
@@ -6896,7 +6890,6 @@ h1 {
 
 .agent-gateway-route__state[data-state='error'] {
   border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
-  color: var(--danger);
 }
 
 .agent-gateway-route__facts {
@@ -7637,7 +7630,6 @@ h1 {
   border: 1px solid color-mix(in srgb, var(--danger) 24%, var(--border));
   border-radius: 7px;
   background: color-mix(in srgb, var(--danger) 7%, var(--surface));
-  color: var(--danger);
   font-size: 12px;
 }
 
@@ -9699,10 +9691,6 @@ button.ant-primary-button.ant-btn.ant-btn-disabled {
   color: var(--muted);
 }
 
-.task-automation-error {
-  color: var(--danger);
-}
-
 .task-automation-block-state.task-automation-error {
   display: flex;
   align-items: center;
@@ -9718,10 +9706,6 @@ button.ant-primary-button.ant-btn.ant-btn-disabled {
 .task-automation-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
-}
-
-.task-automation-value-bad {
-  color: var(--danger);
 }
 
 .task-automation-health {
@@ -9908,7 +9892,6 @@ button.ant-primary-button.ant-btn.ant-btn-disabled {
 .task-automation-tag-bad {
   border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
   background: color-mix(in srgb, var(--danger) 12%, transparent);
-  color: var(--danger);
 }
 
 .task-automation-tag-off {
@@ -12496,7 +12479,6 @@ button.ant-primary-button.ant-btn.ant-btn-disabled {
   gap: 5px;
   padding: 8px 0 2px;
   border-top: 1px solid color-mix(in srgb, var(--danger) 34%, var(--border));
-  color: var(--danger);
 }
 
 .agent-chat-trace-failure__dot {
@@ -12512,7 +12494,6 @@ button.ant-primary-button.ant-btn.ant-btn-disabled {
 
 .agent-chat-trace-failure__message {
   flex: 1 1 100%;
-  color: var(--danger);
   font-size: 11px;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -12691,7 +12672,6 @@ button.ant-primary-button.ant-btn.ant-btn-disabled {
   display: block;
   overflow: hidden;
   padding: 0 4px;
-  color: var(--danger);
   font-size: 10.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -13330,7 +13310,6 @@ button.ant-primary-button.ant-btn.ant-btn-disabled {
 
 .agent-question-card__error {
   margin: 0;
-  color: var(--danger);
   font-size: 10.5px;
   line-height: 1.5;
 }

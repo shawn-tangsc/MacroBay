@@ -6,12 +6,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productSettingsEntries } from '@products/generated/shellRegistry'
 
-import { createDefaultAgentPersistentState } from '@platform/ai/agent-platform/store/agentPersistentStore'
 import { createDefaultAppSettings, type AppSettings } from '@platform/settings/schema/appSettings'
 
 import { AppShell } from '../AppShell'
 import { resolveLocalizedTitle } from './shellIconRegistry'
-import { openConversation } from './openConversation'
 import { findProductSettingsPanelByIntent, openProductSettingsPanelByIntent } from './openProductSettingsPanel'
 
 /**
@@ -24,6 +22,9 @@ vi.mock('@products/generated/shellRegistry', () => ({
   productApprovalFieldLabels: {},
   // 通知中心那颗「去设置」读它；漏了就会让整个壳在挂载时炸（mock 必须与模块导出对齐）。
   productSettingsDrawers: [],
+  // 首页真实模式等启动模块求值；空表立刻完成。
+  productRendererBootModules: [],
+  productHomeHeaderActions: [],
   productSettingsEntries: [{
     id: 'sample-product.source-settings',
     productId: 'sample-product',
@@ -124,6 +125,13 @@ function installShell(): void {
         addOrUpdateModel: async () => undefined,
         removeModel: async () => undefined
       },
+      dsh: {
+        attach: async () => ({ status: 'starting' }),
+        detach: async () => undefined,
+        setBounds: async () => undefined,
+        status: async () => ({ status: 'starting' }),
+        retry: async () => ({ status: 'starting' })
+      },
       assistants: {
         list: async () => [],
         listTopics: async () => ({ topics: [] }),
@@ -136,7 +144,7 @@ function installShell(): void {
       },
       // 对话页挂载期会读这些受控能力：缺一个，真 `AgentPage` 就在 effect 里抛错（按真实 preload 形状补齐）。
       agents: {
-        getState: async () => createDefaultAgentPersistentState(),
+        getState: async () => ({ agents: [], sessions: [], messagesBySessionId: {} }),
         replaceState: async () => undefined,
         getRuntimeSnapshot: async () => ({
           sessions: {}, toolApprovals: [], toolApprovalHistory: [], chunksBySessionId: {}, updatedAt: ''
@@ -212,17 +220,4 @@ describe('R87 landing', () => {
     expect(main!.contains(document.activeElement)).toBe(true)
   })
 
-  it('openConversation switches the shell to the conversation page', async () => {
-    installShell()
-    const host = await renderShell()
-
-    await act(async () => {
-      openConversation()
-    })
-    await settle()
-
-    // 离开设置页 ⇒ 设置导航不再渲染，页面正文换成对话页。
-    expect(host.querySelector('.settings-nav-item.active')).toBeNull()
-    expect(host.querySelector('.settings-layout')).toBeNull()
-  })
 })

@@ -6,7 +6,6 @@ import type { AppLanguage, AppSettings, AppSettingsPatch } from '@platform/setti
 import { LoadingState } from '@platform/ui/components/loading'
 import { productMenuEntries, productSettingsEntries } from '@products/generated/shellRegistry'
 import { platformText } from '../../i18n/platformText'
-import { AgentPage, AssistantPage } from '../pages/lazyShellPages'
 import { isBuiltInSettingsPanelId } from '../navigation/builtInNavEntries'
 import {
   findProductMenuEntry,
@@ -16,15 +15,14 @@ import {
 import {
   PINNED_MODEL_IDS_STORAGE_KEY, parsePinnedModelIds, serializePinnedModelIds, togglePinnedModelId
 } from '../modelPins'
-import { BypassEmbedPage } from '../bypass/BypassEmbedPage'
+import { HomeLiveMount } from '../home/HomeLiveMount'
 import {
   LazyAgentRolesSettingsPage,
-  LazyAssistantLibrarySettingsPage,
   LazyChannelSettingsPage,
   LazyLocalMcpSettingsPage,
   LazyNotificationSettingsScreen,
+  LazyScheduledJobsSettingsPage,
   LazyStorageCacheSettingsPage,
-  LazyTaskAutomationSettingsPage,
   LazyWebSearchSettingsPage,
   SettingsPaneFallback
 } from '../settings/lazySettingsPages'
@@ -43,8 +41,8 @@ import { ProductContributionHost } from './ProductContributionHost'
  *  - 渲染不出来（未知产品页 / 读不到受控 IPC）一律 fail closed：`render` 返回 null，由
  *    `WorkspacePageHost` 给出成对 i18n 安全壳（`data-page-missing`），绝不伪造正文。
  *
- * 跨窗连续性边界（如实声明）：`assistants`/`agents` 完整交互；`settings` 的 assistant-library、
- * web-search、storage-cache、task-automation、channels、notifications 完整交互；`models` 与
+ * 跨窗连续性边界（如实声明）：`settings` 的
+ * web-search、storage-cache、channels、notifications 完整交互；`models` 与
  * `preferences` 正文由主窗 shell 内部状态持有，页窗不复制，选中时给 `data-page-panel="host-only"` 边界元素。
  */
 
@@ -147,42 +145,9 @@ function DetachedPageStatus({ language, status }: { language: AppLanguage; statu
   )
 }
 
-/** 内置 `assistants` 页正文（页窗版）：真实 `AssistantPage`，数据与订阅全走受控 IPC。 */
-function DetachedAssistantBody({ language }: { language: AppLanguage }): React.ReactElement {
-  const data = useDetachedPageData()
-  if (data.status !== 'ready') return <DetachedPageStatus language={language} status={data.status} />
-  if (data.settings === null) return <DetachedPageStatus language={language} status="failed" />
-  return (
-    <AssistantPage
-      language={language}
-      providers={data.providers}
-      chatSettings={data.settings.chat}
-      pinnedModelIds={data.pinnedModelIds}
-      openRequest={null}
-    />
-  )
-}
-
-/** 内置 `agents` 页正文（页窗版）：真实 `AgentPage`，状态/运行时增量来自 `agents.*` 订阅。 */
-function DetachedAgentBody({ language }: { language: AppLanguage }): React.ReactElement {
-  const data = useDetachedPageData()
-  if (data.status !== 'ready') return <DetachedPageStatus language={language} status={data.status} />
-  if (data.settings === null) return <DetachedPageStatus language={language} status="failed" />
-  return (
-    <AgentPage
-      language={language}
-      agentSettings={data.settings.agent}
-      chatSettings={data.settings.chat}
-      providers={data.providers}
-      pinnedModelIds={data.pinnedModelIds}
-      onUpdateSettings={data.updateSettings}
-    />
-  )
-}
-
 /** 页窗可完整交互的设置面板（正文由各自受控 IPC 驱动）。 */
 const DETACHED_SETTINGS_PANELS = Object.freeze([
-  'assistant-library', 'web-search', 'storage-cache', 'task-automation', 'notifications'
+  'web-search', 'storage-cache', 'notifications'
 ])
 /** 主窗 shell 专属面板（正文由 AppShell 内部状态持有）：页窗不复制，给边界元素。 */
 const HOST_ONLY_SETTINGS_PANELS = Object.freeze(['models', 'preferences'])
@@ -237,14 +202,12 @@ function DetachedSettingsBody({ language, settingsPanelEntries }: {
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'ai-roles' ? (
         <Suspense fallback={<SettingsPaneFallback />}><LazyAgentRolesSettingsPage language={language} /></Suspense>
       ) : null}
-      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'assistant-library'
-        ? <Suspense fallback={<SettingsPaneFallback />}><LazyAssistantLibrarySettingsPage language={language} onManageAssistants={() => undefined} /></Suspense> : null}
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'web-search' ? <Suspense fallback={<SettingsPaneFallback />}><LazyWebSearchSettingsPage language={language} /></Suspense> : null}
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'local-mcp' ? (
         <Suspense fallback={<SettingsPaneFallback />}><LazyLocalMcpSettingsPage language={language} title={text.settings.localMcp} /></Suspense>
       ) : null}
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'storage-cache' ? <Suspense fallback={<SettingsPaneFallback />}><LazyStorageCacheSettingsPage language={language} /></Suspense> : null}
-      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'task-automation' ? <Suspense fallback={<SettingsPaneFallback />}><LazyTaskAutomationSettingsPage language={language} /></Suspense> : null}
+      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'scheduled-jobs' ? <Suspense fallback={<SettingsPaneFallback />}><LazyScheduledJobsSettingsPage language={language} /></Suspense> : null}
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'channels' ? <Suspense fallback={<SettingsPaneFallback />}><LazyChannelSettingsPage language={language} /></Suspense> : null}
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'notifications' ? (
         <Suspense fallback={<SettingsPaneFallback />}><LazyNotificationSettingsScreen title={text.settings.notifications} notice={null} language={language} /></Suspense>
@@ -279,10 +242,8 @@ export function createWorkspacePageContentProvider(options: {
    * 不留下任何实例状态；产品页分支一直用 `render` 入参，与此保持一致。
    */
   const detachedMountsFor = (language: AppLanguage): BuiltInPageMounts => ({
-    assistants: () => <DetachedAssistantBody language={language} />,
-    agents: () => <DetachedAgentBody language={language} />,
-    // 页窗里没有主窗的视图宿主：这一页会如实显示「打不开 + 原因」，而不是空白。
-    bypass: () => <BypassEmbedPage language={language} />,
+    // 首页是纯前端页面，页窗里照常渲染（它自己不读任何宿主能力）。
+    home: () => <HomeLiveMount language={language} />,
     settings: () => <DetachedSettingsBody language={language} settingsPanelEntries={settingsPanelEntries} />
   })
   return Object.freeze({

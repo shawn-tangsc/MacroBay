@@ -11,7 +11,7 @@ import { VERIFY_CHECKS } from '../../../scripts/verify-sample'
  * `verificationEntry.test.ts` 管的是「`package.json` / `ci.yml` / `AGENTS.md` / 发布门禁四处一致」；
  * 本条管的是另一件事：`package.json` 里写了一堆检查，**其中有没有谁从来没被调用过**。
  *
- * 今晚就是这么发现三个孤儿的：`check:boot-page`、`demo:verify`、`channel:acceptance`——定义在，
+ * 今晚就是这么发现三个孤儿的：`check:boot-page`、`channel:acceptance` 等——定义在，
  * 却不在 `verify`、不在 CI、不在发布流程里。它们不是"备用"，是**写完之后没人跑**。
  *
  * 判据只有一句，而且它**不随新增漂移**：`package.json` 里的每个 script 都必须有一个落点。

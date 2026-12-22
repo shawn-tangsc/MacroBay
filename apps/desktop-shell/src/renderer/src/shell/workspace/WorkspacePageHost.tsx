@@ -1,13 +1,9 @@
-import { useSyncExternalStore, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext'
 import type { WorkspaceTabSnapshot, WorkspaceTabState } from '@platform/workspace/contracts'
 import { platformText } from '../../i18n/platformText'
-import {
-  isBypassEmbedDrawerRequested,
-  subscribeBypassEmbedHostOwner
-} from '../bypass/bypassEmbedOwnership'
 
 /**
  * Owner: apps/desktop-shell renderer / workspace 页面宿主（P2-02）。
@@ -37,22 +33,8 @@ export function workspaceTabElementIds(workspaceInstanceKey: string): { tabId: s
   }
 }
 
-/**
- * 抽屉盖住工作区时，**活动页签也算不可见**：它被遮罩挡着，读者看不见、也点不到。
- * 这时仍在刷新的页面就是白烧——和隐藏页签同一个处置（停持续工作、不卸载、不清 state）。
- * 复用同一份信号：抽屉一开就登记、关到底才撤销。
- */
-function useDrawerCoversWorkspace(): boolean {
-  return useSyncExternalStore(
-    subscribeBypassEmbedHostOwner,
-    isBypassEmbedDrawerRequested,
-    isBypassEmbedDrawerRequested
-  )
-}
-
 export function WorkspacePageHost(props: WorkspacePageHostProps): React.ReactElement {
   const labels = platformText[props.language].workspace
-  const coveredByDrawer = useDrawerCoversWorkspace()
   const openTabs = props.state.tabs.filter((tab) => tab.open)
 
   if (openTabs.length === 0) {
@@ -84,7 +66,7 @@ export function WorkspacePageHost(props: WorkspacePageHostProps): React.ReactEle
             data-active={active ? 'true' : 'false'}
             {...(content === null ? { 'data-page-missing': 'true' } : {})}>
             {/* 页签活动状态只在这里下发：隐藏页仍挂载（不丢草稿），但页面据此停掉持续工作。 */}
-            <PageActivationProvider active={active && !coveredByDrawer}>
+            <PageActivationProvider active={active}>
               {content ?? <p className="workspace-page-placeholder">{labels.tabPageMissing}</p>}
             </PageActivationProvider>
           </section>

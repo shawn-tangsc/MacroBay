@@ -21,17 +21,22 @@
  * 所以整块搬来这里，`composition` 侧只 import 本模块，行为一个字没变。
  */
 
-import { PRODUCT_SKILLS_DEV_DIRS } from '@products/generated/productSkillsRoots'
+import { PRODUCT_SKILLS_DEV_DIRS, SHARED_SKILLS_DEV_DIR } from '@products/generated/productSkillsRoots'
 
 /** 打包后产品技能在 `resourcesPath` 下的相对目录——必须与 `electron-builder.yml` 的 `to:` 一字不差。 */
 export const PRODUCT_SKILLS_RESOURCE_DIR = 'skills/product'
+
+/** 打包后跨能力共享技能在 `resourcesPath` 下的相对目录——必须与 `electron-builder.yml` 的 `to:` 一字不差。 */
+export const SHARED_SKILLS_RESOURCE_DIR = 'skills/shared'
 
 /**
  * 开发期仓库内的相对目录（cwd 是仓库根时用它）。
  *
  * 值来自生成物：平台不许写死产品路径，也不许出现产品 id（`productBoundary` 守卫）。
  */
-export const PRODUCT_SKILLS_DEV_DIR: string = PRODUCT_SKILLS_DEV_DIRS[0] ?? ''
+export const PRODUCT_SKILLS_DEV_DIR: string = (PRODUCT_SKILLS_DEV_DIRS as readonly string[])[0] ?? ''
+
+export const SHARED_SKILLS_DEV_PATH: string = SHARED_SKILLS_DEV_DIR
 
 export type ProductSkillsRoot =
   | Readonly<{ ok: true; root: string; source: 'packaged' | 'development' }>
@@ -50,6 +55,28 @@ export function resolveProductSkillsRoot(input: Readonly<{
     : joinPath(input.resourcesPath, PRODUCT_SKILLS_RESOURCE_DIR)
   const devPath = joinPath(input.cwd, PRODUCT_SKILLS_DEV_DIR)
   // 顺序按环境：打包后先看资源目录（开发期那条在用户机器上根本不存在，先看它只是白等一次 stat）。
+  const candidates = input.packaged
+    ? [packagedPath, devPath].filter((path): path is string => path !== undefined)
+    : [devPath, packagedPath].filter((path): path is string => path !== undefined)
+  for (const candidate of candidates) {
+    if (input.exists(candidate)) {
+      return { ok: true, root: candidate, source: candidate === packagedPath ? 'packaged' : 'development' }
+    }
+  }
+  return { ok: false, tried: candidates }
+}
+
+/** 跨能力共享技能根：与产品技能同一个解析规则，但打包后落在 `resourcesPath/skills/shared`。 */
+export function resolveSharedSkillsRoot(input: Readonly<{
+  packaged: boolean
+  cwd: string
+  resourcesPath?: string | undefined
+  exists: (path: string) => boolean
+}>): ProductSkillsRoot {
+  const packagedPath = input.resourcesPath === undefined
+    ? undefined
+    : joinPath(input.resourcesPath, SHARED_SKILLS_RESOURCE_DIR)
+  const devPath = joinPath(input.cwd, SHARED_SKILLS_DEV_PATH)
   const candidates = input.packaged
     ? [packagedPath, devPath].filter((path): path is string => path !== undefined)
     : [devPath, packagedPath].filter((path): path is string => path !== undefined)

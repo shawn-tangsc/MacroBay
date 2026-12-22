@@ -1,5 +1,5 @@
 import { Button } from 'antd'
-import type { ChannelManagementResult } from '@platform/ai/agent-platform/channels/ChannelManagementContracts'
+import type { ChannelManagementResult } from '@platform/channels/ChannelManagementContracts'
 import { Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
@@ -23,7 +23,6 @@ import { ChannelLogsPanel } from './ChannelLogsPanel'
 import { encryptChannelHandoff } from './secureCredentialHandoff'
 import { ChannelPlatformList, type ChannelPlatformType } from './ChannelPlatformList'
 import { ChannelRow } from './ChannelRow'
-import { useChannelConversationEntry } from './useChannelConversationEntry'
 import { CHANNEL_PLATFORM_LOGOS } from './channelPlatformLogos'
 import {
   channelFailureReason,
@@ -72,14 +71,6 @@ export function ChannelSettingsPage({ language }: { language: 'zh-CN' | 'en-US' 
     Readonly<Record<string, { tone: 'muted' | 'bad'; text: string }>>
   >({})
   const [logsFor, setLogsFor] = useState<Channel | null>(null)
-  /** 「查看会话」：三态、重试与「还读不到」的 toast 都在 hook 里；页面只传文案与错误出口。 */
-  const conversationEntry = useChannelConversationEntry({
-    // 具名原因走既有的失败码表；表外的码才用那句兜底。
-    failureMessageFor: (code) => channelFailureReason(code, labels) ?? labels.channelOpenConversationFailed,
-    onError: setError,
-    stillUnreadableMessage: labels.channelConversationUnreadableAgain,
-    retryActionLabel: labels.channelConversationRetry
-  })
 
   const reload = async (): Promise<void> => {
     try {
@@ -90,8 +81,6 @@ export function ChannelSettingsPage({ language }: { language: 'zh-CN' | 'en-US' 
       setCatalog(nextCatalog.map(toCatalog))
       const rows = nextChannels.map(toChannel)
       setChannels(rows)
-      // 「有没有绑定会话」是另一个口：列表先上屏，这一位后到，读不到就不给入口。
-      void conversationEntry.readFlags(rows)
       setReadError(false)
       setStale(false)
     } catch {
@@ -389,9 +378,6 @@ export function ChannelSettingsPage({ language }: { language: 'zh-CN' | 'en-US' 
                     onDelete={setDeleting}
                     onEdit={(channel) => void openEditor(channel)}
                     onLogs={setLogsFor}
-                    conversationEntry={conversationEntry.entryByChannel[channel.id]}
-                    onOpenConversation={(channel) => void conversationEntry.open(channel)}
-                    onRetryConversation={(channel) => void conversationEntry.retry(channel)}
                     onSendTest={(channel) => void sendChannelTestMessage(channel, testDeps)}
                     onToggle={toggle}
                     testBusy={testBusyId === channel.id}

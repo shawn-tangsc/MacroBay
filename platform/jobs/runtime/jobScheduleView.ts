@@ -7,7 +7,13 @@ import type {
   JobTrigger,
   ScheduledJobDefinition
 } from '../contracts/jobTypes'
+import type { LocalizedText } from '../../product-manifest'
+import { capabilityRegistry } from '@capabilities/generated/capabilityRegistry'
 import { computeNextCronRunAt } from './jobCronSchedule'
+
+const capabilityNames = new Map<string, LocalizedText>(
+  capabilityRegistry.map((entry) => [entry.id, entry.declaration.name])
+)
 
 /**
  * 只读投影：把 `jobRuntime.listSchedules()` 的注册定义变成设置页可渲染的安全视图。
@@ -34,7 +40,9 @@ export type JobScheduleView = {
   title: JobTitle
   titleParams?: JobTitleParams
   owner: JobOwner
-  productId: string | null
+  capabilityId: string | null
+  /** 归属能力显示名（按当前语言选）；平台任务或未知能力为 null。 */
+  capabilityName?: LocalizedText | null
   trigger: JobScheduleTriggerView
   registered: boolean
   nextRunAt: string | null
@@ -89,7 +97,10 @@ function projectJobSchedule(
     title: definition.title,
     ...(definition.titleParams === undefined ? {} : { titleParams: definition.titleParams }),
     owner: definition.owner,
-    productId: definition.productId ?? null,
+    capabilityId: definition.capabilityId ?? null,
+    capabilityName: definition.capabilityId === undefined
+      ? null
+      : capabilityNames.get(definition.capabilityId) ?? null,
     trigger: projectTrigger(definition.trigger),
     registered: true,
     nextRunAt: projectNextRunAt(definition.trigger, startedAt, completedAt, nowMs),

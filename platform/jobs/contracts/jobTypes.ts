@@ -16,7 +16,8 @@ export type RetryPolicy = {
   maxDelayMs: number
 }
 
-export type JobOwner = 'platform' | 'product'
+/** 作业归属：平台自有任务，或某个能力包（`capabilityId` 给出归属能力）。 */
+export type JobOwner = 'platform' | 'capability'
 
 /**
  * 这条定义进不进用户看得见的那张表。
@@ -31,7 +32,8 @@ export type JobAudience = 'user' | 'internal'
 export type JobDefinition<TPayload = unknown> = {
   id: string
   owner: JobOwner
-  productId?: string
+  /** 归哪个能力包所有；平台自有任务没有 capabilityId。 */
+  capabilityId?: string
   handlerId: string
   title: JobTitle
   /** 标题里占位符的值（产品名/通道名）；值也可双语，渲染那一刻按语言取。 */
@@ -127,7 +129,8 @@ export type JobRunRecord = {
   definitionId: string
   handlerId: string
   owner: JobOwner
-  productId?: string
+  /** 这条运行归哪个能力包所有；旧行认不出定义时留 undefined。 */
+  capabilityId?: string
   title: string
   status: JobStatus
   trigger: JobTrigger
@@ -147,7 +150,7 @@ export type JobRunRecord = {
 
 export type JobRunQuery = {
   owner?: JobOwner
-  productId?: string
+  capabilityId?: string
   statuses?: readonly JobStatus[]
   handlerId?: string
   definitionId?: string

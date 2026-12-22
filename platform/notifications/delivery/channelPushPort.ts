@@ -13,9 +13,9 @@ import type {
   ChannelConversationSafeView,
   ChannelDeliveryTargetView,
   ChannelManagementSafeView
-} from '../../ai/agent-platform/channels/ChannelManagementContracts'
-import { resolveDeliveryTarget } from '../../ai/agent-platform/channels/channelDeliveryTargetResolution'
-import type { ChannelDeliveryRequest, ChannelDeliveryResult } from '../../ai/agent-platform/channels/ChannelDeliveryContracts'
+} from '../../channels/ChannelManagementContracts'
+import { resolveDeliveryTarget } from '../../channels/channelDeliveryTargetResolution'
+import type { ChannelDeliveryRequest, ChannelDeliveryResult } from '../../channels/ChannelDeliveryContracts'
 import type { NotificationAction, NotificationRecord } from '../contracts/notificationContracts'
 import type { NotificationDeliveryContent } from '../runtime/notificationRouting'
 

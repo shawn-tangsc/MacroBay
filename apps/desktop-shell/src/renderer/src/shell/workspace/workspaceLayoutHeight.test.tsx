@@ -71,7 +71,7 @@ describe('P2-05：内容区纵向约束链', () => {
    * 或者宿主不再 `1 1 auto`，都会红；退回两行 grid 也会红（`grid-template-rows` 必须不存在）。
    *
    * 真实几何量不了这里：happy-dom 不做布局（本文件头注第 1 条）。尺寸由
-   * `scripts/check-bypass-layout.mjs`（真 Chrome 无头、真样式表）量：
+   * `scripts/check-dsh-layout.mjs`（真 Chrome 无头、真样式表）量：
    * 「页签条多一条提示行」target=1348×679，内容区 738（≥80%）；退回两行 grid = 22。
    */
   it('页签条是有确定高度的 flex 列：除宿主外每一行都不抢空间，所以多几个子元素也不会把宿主挤塌', () => {
@@ -125,9 +125,8 @@ describe('P2-05：内容区纵向约束链', () => {
 
   it('CSS 规则命中的 class 必须正是页面内容提供方渲染出来的 class（防止规则变死代码）', async () => {
     const provider = createWorkspacePageContentProvider({
-      mounts: { assistants: () => null, agents: () => null, bypass: () => null, settings: () => null }
     })
-    const content = provider.render({ pageId: 'assistants', menuKey: 'assistants', language: 'zh-CN', active: true })
+    const content = provider.render({ pageId: 'home', menuKey: 'home', language: 'zh-CN', active: true })
     expect(content).not.toBeNull()
     const container = document.createElement('div')
     document.body.append(container)

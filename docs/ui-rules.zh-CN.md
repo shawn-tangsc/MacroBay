@@ -133,7 +133,7 @@
 | **数据行** | **32** | 复用 §3 的密集行档：用 `min-height: 32` + 垂直居中表达，**不写上下 `padding` 去凑**（12/1.5 只有 18，加 4+4 是 26，凑不出 32）；一行放两行文字（值 + 副行 meta）时用 **44**（§3 列表行单行档），同样不加上下内距 |
 | **列** | 名称列左对齐；数字列右对齐 | 同一列跨卡必须落在**同一条右缘**上：靠固定的列模板 / `justify-content` 而不是空格或 `padding`；长名字在名称列内截断（`min-width: 0` + 省略号），**不许把数字列挤动** |
 
-**灯不进 `h2`（2026-12-09 用户定）。** 视觉顺序是「徽记 → 灯 → 卡名」，**DOM 顺序必须是「徽记 → 卡名（h2）→ 灯」**：灯写在 h2 之后、靠 `order` 排到第 2 位，读屏念「卡名 → 状态词」，不会念成「正常 · 合约驾驶舱」。落法：卡头容器挂 `data-card-head`（必须是 flex），徽记带 `data-card-head-mark`（挂在 `CardZodiacMark` 根上，五张卡一处生效），灯外面包一层 `data-card-head-light`；三条 order 规则在 `cardZodiacMark.css`。灯**不许**放进 h2，也不许靠给 h2 加 `aria-label` 去盖住它。
+**灯不进 `h2`（2026-12-09 用户定）。** 视觉顺序是「徽记 → 灯 → 卡名」，**DOM 顺序必须是「徽记 → 卡名（h2）→ 灯」**：灯写在 h2 之后、靠 `order` 排到第 2 位，读屏念「卡名 → 状态词」，不会念成「正常 · 合约驾驶舱」。落法：卡头容器挂 `data-card-head`（必须是 flex），徽记带 `data-card-head-mark`（挂在 `platform/ui/components/identity-badge` 的 `IdentityBadge` 根上，五张卡一处生效），灯外面包一层 `data-card-head-light`；三条 order 规则在 `platform/ui/components/identity-badge/identityBadge.css`。灯**不许**放进 h2，也不许靠给 h2 加 `aria-label` 去盖住它。
 
 **灯的形态（2026-12-10 定稿，按用户给的参考 1:1 落地）：12.27px 玻璃球。**
 

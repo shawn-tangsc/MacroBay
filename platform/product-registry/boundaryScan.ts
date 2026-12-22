@@ -6,6 +6,9 @@
  * 悄悄扫不到东西，而守卫照样「绿」——这是最难被发现的一种假绿。
  *
  * 只做文本/路径解析，不做类型检查：边界守卫要在评审时给人一眼看懂的理由。
+ *
+ * 产品词门禁的文件级永久豁免（唯一）：本文件就是边界扫描实现，`@products/` 与 `../../products/`
+ * 字符串是判据不是依赖，因此不进 `check-product-vocabulary` 的欠账。
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
@@ -17,7 +20,7 @@ import { productIds, productSettingsEntries } from '@products/generated/shellReg
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 /** 三层的根（`three-layer-topology.md` §2）。 */
-export const CAPABILITY_ROOT = 'data-capabilities'
+export const CAPABILITY_ROOT = 'capabilities'
 export const PRODUCT_ROOT = 'products'
 export const SHELL_SRC_ROOT = 'apps/desktop-shell/src'
 
@@ -33,7 +36,7 @@ export function repoPath(absolute: string): string {
 /**
  * 目录下的 `.ts` / `.tsx`（含测试）。
  *
- * 目录还不存在时返回空集合——能力层第一笔之前 `data-capabilities/**` 就是空的，
+ * 目录还不存在时返回空集合——能力层第一笔之前 `capabilities/**` 就是空的，
  * 「没有文件」不是违规；把这种正常状态判成红，守卫第一天就会被关掉。
  */
 export function filesUnder(absoluteDir: string, out: string[] = []): string[] {
@@ -62,20 +65,85 @@ export function isUnder(path: string, root: string): boolean {
 }
 
 /**
- * 产品在平台侧的全部合法称呼：id、注册面板 id、面板 id 的产品内短名。
+ * 产品身份形态扫描（2026-12-22 定）：产品 id 可能是市场词（`crypto`，平台里还有 `node:crypto`、
+ * 能力里有 `agentId: 'crypto'`），所以**不按裸词匹配产品 id**，只认「产品身份位置」：
  *
- * id 清单取自生成注册表的 `productIds`，不在这里手写——新增产品时守卫自动覆盖，不用改两份。
- * 生成物里的设置条目今天可能是空数组（产品撤了注册），类型会被推成 `readonly []`；
- * 这里显式写元素类型，只影响类型，不改运行时数据。
+ * 1. 源码/注释出现 `products/<id>`（含 `@products/<id>`；import 本身仍由各守卫的 import 扫描判）；
+ * 2. 引号/模板字符串以 `<id>.` 开头（事件/job/setting id 前缀）；
+ * 3. `jobDefinitionIdOf('<id>'` / `productNotificationActionKey('<id>'` 这类身份参数；
+ * 4. 引号/模板字符串以 `/<id>/` 开头（路由前缀）。
+ *
+ * 生成设置贡献 id（`productSettingsTokens`）仍按注册表数据逐 token 扫——它们是具体面板 id，
+ * 不是市场词。`productBoundary` 与 G2 共用这一份判据，不在两边各写一遍。
  */
-export function productTokens(): string[] {
-  const tokens = new Set<string>(productIds)
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+}
+
+export function productSettingsTokens(): string[] {
+  const tokens = new Set<string>()
   const entries: readonly { id: string; productId: string }[] = productSettingsEntries
   for (const entry of entries) {
     tokens.add(entry.id)
     if (entry.id.startsWith(`${entry.productId}.`)) tokens.add(entry.id.slice(entry.productId.length + 1))
   }
   return [...tokens]
+}
+
+/** 当前装在生成注册表里的产品 id（守卫从这里取，不手写一份）。 */
+export function productIdentityIds(): readonly string[] {
+  return productIds
+}
+
+/**
+ * 去掉行注释与块注释（保留字符串里的 `//`，例如 URL）。身份前缀/路由/参数只认代码里的字符串字面量；
+ * 注释里的 `` `crypto.randomUUID()` `` 是说明文字，不是产品身份。路径形态仍扫含注释的原文。
+ */
+function stripComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//gu, '')
+    .replace(/(^|[^:])\/\/.*$/gmu, '$1')
+}
+
+/** 产品 id 在源码里作为「身份」出现的形态；裸词（`crypto`、`node:crypto`）不在其中。 */
+function productIdentityPatterns(productId: string): ReadonlyArray<{ kind: string; pattern: RegExp; codeOnly?: boolean }> {
+  const id = escapeRegExp(productId)
+  return [
+    {
+      kind: 'product path',
+      pattern: new RegExp(`(?:^|[^\\w-])products/${id}(?=$|[/\\s'"\`),;\\]]|[^\\w-])`, 'u')
+    },
+    { kind: 'id prefix', pattern: new RegExp(`['"\`]${id}\\.`, 'u'), codeOnly: true },
+    {
+      kind: 'identity argument',
+      pattern: new RegExp(`\\b(?:jobDefinitionIdOf|productNotificationActionKey)\\(\\s*(['"\`])${id}\\1`, 'u'),
+      codeOnly: true
+    },
+    { kind: 'route prefix', pattern: new RegExp(`['"\`]/${id}/`, 'u'), codeOnly: true }
+  ]
+}
+
+export function productIdentityViolations(
+  files: readonly ScannedFile[],
+  productIds_: readonly string[],
+  settingsTokens: readonly string[] = productSettingsTokens()
+): string[] {
+  const offenders: string[] = []
+  for (const { path, source } of files) {
+    const code = stripComments(source)
+    for (const productId of productIds_) {
+      for (const { kind, pattern, codeOnly } of productIdentityPatterns(productId)) {
+        if (pattern.test(codeOnly === true ? code : source)) {
+          offenders.push(`${path} names the product identity "${productId}" (${kind})`)
+        }
+      }
+    }
+    for (const token of settingsTokens) {
+      const pattern = new RegExp(`(^|[^\\w-])${escapeRegExp(token)}([^\\w-]|$)`, 'u')
+      if (pattern.test(source)) offenders.push(`${path} names the product settings token "${token}"`)
+    }
+  }
+  return offenders
 }
 
 /** 源码里每个 import / export-from / require / 动态 import 的说明符与行号。 */
@@ -122,7 +190,7 @@ function aliasTable(): AliasEntry[] {
 /**
  * 说明符 → 仓库相对路径（扩展名保留原样）。仓库外的包返回 `undefined`。
  *
- * 两种写法都要解：别名（`@products/…`、`@data-capabilities/…`）与相对路径（`../../products/…`）。
+ * 两种写法都要解：别名（`@products/…`、`@capabilities/…`）与相对路径（`../../products/…`）。
  * 只解其中一种，等于给绕过守卫留下一条现成的路。
  */
 export function resolveSpecifier(fromPath: string, specifier: string): string | undefined {

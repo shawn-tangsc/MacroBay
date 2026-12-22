@@ -1,38 +1,38 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
 import { buildGeneratedProductRegistry, discoverProductManifests, generateProductRegistry } from './generate'
+import { renderProductServiceRoutesFile, renderShellRegistryFile } from './renderArtifacts'
 import type { ProductManifest } from '../product-manifest'
 import { ProductRegistryValidationError, validateDiscoveredProductManifest } from './validate'
 
 describe('product registry generator', () => {
-  it('discovers market-intelligence from the workspace manifests', async () => {
+  it('discovers crypto from the workspace manifests', async () => {
     const products = await discoverProductManifests(process.cwd())
-    expect(products.map((product) => product.productId)).toContain('market-intelligence')
+    expect(products.map((product) => product.productId)).toContain('crypto')
   })
 
   it('builds shell registry entries with derived global ids and routes', async () => {
     const products = await discoverProductManifests(process.cwd())
     const registry = buildGeneratedProductRegistry(products)
 
-    const intelligenceEntry = registry.menuEntries.find((entry) => entry.id === 'market-intelligence.intelligence')
+    const intelligenceEntry = registry.menuEntries.find((entry) => entry.id === 'crypto.intelligence')
     expect(intelligenceEntry).toMatchObject({
-      routePath: '/market-intelligence/intelligence',
+      routePath: '/crypto/intelligence',
       icon: 'radar'
     })
 
     // 用户 2026-11-11：产品配置全部由产品自己的抽屉承载，平台设置侧一条贡献都不再注册。
     const intelligenceSettingsIds = registry.settingsEntries
-      .filter((entry) => entry.id.startsWith('market-intelligence.'))
+      .filter((entry) => entry.id.startsWith('crypto.'))
       .map((entry) => entry.id)
     expect(intelligenceSettingsIds).toEqual([])
 
-    // 抽屉只声明菜单 id；壳层据此出「去设置」，产品页据此开抽屉。
-    const drawer = registry.settingsDrawers.find((entry) => entry.productId === 'market-intelligence')
-    expect(drawer?.menus).toEqual(['sources', 'sourcesData', 'processing', 'analysis', 'briefing', 'notifications', 'runLog'])
+    // 用户 2026-12-19：设置抽屉归能力层 settings-hub，产品不再声明 settingsDrawer。
+    expect(registry.settingsDrawers.find((entry) => entry.productId === 'crypto')).toBeUndefined()
   })
 
   it('rejects manifest ids that do not match the product directory', () => {
@@ -56,13 +56,13 @@ describe('product registry generator', () => {
     } as unknown as ProductManifest
 
     expect(() =>
-      validateDiscoveredProductManifest('market-intelligence', resolve(process.cwd(), 'products/market-intelligence'), manifest, new Set(), new Set(), new Set())
+      validateDiscoveredProductManifest('crypto', resolve(process.cwd(), 'products/crypto'), manifest, new Set(), new Set(), new Set())
     ).toThrow(ProductRegistryValidationError)
   })
 
   it('rejects a product display name that is not localized', () => {
     const manifest = {
-      id: 'market-intelligence',
+      id: 'crypto',
       name: 'Market Intelligence',
       version: '0.0.1',
       shellContributions: { menuPages: [], settingsSections: [] },
@@ -81,13 +81,13 @@ describe('product registry generator', () => {
     } as unknown as ProductManifest
 
     expect(() =>
-      validateDiscoveredProductManifest('market-intelligence', resolve(process.cwd(), 'products/market-intelligence'), manifest, new Set(), new Set(), new Set())
+      validateDiscoveredProductManifest('crypto', resolve(process.cwd(), 'products/crypto'), manifest, new Set(), new Set(), new Set())
     ).toThrow(/must include both zh-CN and en-US text/)
   })
 
   it('rejects missing contribution module paths', () => {
     const manifest = {
-      id: 'market-intelligence',
+      id: 'crypto',
       name: { 'zh-CN': 'Sample Product', 'en-US': 'Sample Product' },
       version: '0.1.0',
       shellContributions: {
@@ -117,13 +117,13 @@ describe('product registry generator', () => {
     } as unknown as ProductManifest
 
     expect(() =>
-      validateDiscoveredProductManifest('market-intelligence', resolve(process.cwd(), 'products/market-intelligence'), manifest, new Set(), new Set(), new Set())
+      validateDiscoveredProductManifest('crypto', resolve(process.cwd(), 'products/crypto'), manifest, new Set(), new Set(), new Set())
     ).toThrow(ProductRegistryValidationError)
   })
 
   it('rejects duplicate or blank product service route methods', () => {
     const manifest = {
-      id: 'market-intelligence',
+      id: 'crypto',
       name: { 'zh-CN': 'Sample Product', 'en-US': 'Sample Product' },
       version: '0.1.0',
       shellContributions: { menuPages: [], settingsSections: [] },
@@ -143,8 +143,8 @@ describe('product registry generator', () => {
 
     expect(() =>
       validateDiscoveredProductManifest(
-        'market-intelligence',
-        resolve(process.cwd(), 'products/market-intelligence'),
+        'crypto',
+        resolve(process.cwd(), 'products/crypto'),
         manifest,
         new Set(),
         new Set(),
@@ -153,135 +153,7 @@ describe('product registry generator', () => {
     ).toThrow(/service route method/)
   })
 
-  it('accepts declarative assistant templates on product manifests', () => {
-    const manifest = {
-      id: 'market-intelligence',
-      name: { 'zh-CN': 'Sample Product', 'en-US': 'Sample Product' },
-      version: '0.1.0',
-      shellContributions: { menuPages: [], settingsSections: [] },
-      routes: [],
-      navigation: [],
-      settingsSections: [],
-      serviceRoutes: [],
-      tools: [],
-      skills: [],
-      agents: [],
-      workflows: [],
-      policies: [],
-      evaluations: [],
-      jobHandlers: [],
-      assistantTemplates: [
-        {
-          id: 'review-helper',
-          name: { 'zh-CN': '复盘助手', 'en-US': 'Review Helper' },
-          prompt: { 'zh-CN': '帮助用户复盘。', 'en-US': 'Help the user review.' },
-          groups: ['business'],
-          version: 1
-        }
-      ],
-      migrations: []
-    } as unknown as ProductManifest
-
-    expect(() =>
-      validateDiscoveredProductManifest(
-        'market-intelligence',
-        resolve(process.cwd(), 'products/market-intelligence'),
-        manifest,
-        new Set(),
-        new Set(),
-        new Set()
-      )
-    ).not.toThrow()
-  })
-
-  it('rejects invalid assistant template declarations', () => {
-    const manifest = {
-      id: 'market-intelligence',
-      name: { 'zh-CN': 'Sample Product', 'en-US': 'Sample Product' },
-      version: '0.1.0',
-      shellContributions: { menuPages: [], settingsSections: [] },
-      routes: [],
-      navigation: [],
-      settingsSections: [],
-      serviceRoutes: [],
-      tools: [],
-      skills: [],
-      agents: [],
-      workflows: [],
-      policies: [],
-      evaluations: [],
-      jobHandlers: [],
-      assistantTemplates: [
-        {
-          id: 'Bad Id',
-          name: { 'zh-CN': '缺英文', 'en-US': '' },
-          prompt: { 'zh-CN': '提示词', 'en-US': 'Prompt' },
-          groups: ['unknown'],
-          version: 0
-        }
-      ],
-      migrations: []
-    } as unknown as ProductManifest
-
-    expect(() =>
-      validateDiscoveredProductManifest(
-        'market-intelligence',
-        resolve(process.cwd(), 'products/market-intelligence'),
-        manifest,
-        new Set(),
-        new Set(),
-        new Set()
-      )
-    ).toThrow(ProductRegistryValidationError)
-  })
-
-  it('rejects duplicate assistant template ids within a product', () => {
-    const manifest = {
-      id: 'market-intelligence',
-      name: { 'zh-CN': 'Sample Product', 'en-US': 'Sample Product' },
-      version: '0.1.0',
-      shellContributions: { menuPages: [], settingsSections: [] },
-      routes: [],
-      navigation: [],
-      settingsSections: [],
-      serviceRoutes: [],
-      tools: [],
-      skills: [],
-      agents: [],
-      workflows: [],
-      policies: [],
-      evaluations: [],
-      jobHandlers: [],
-      assistantTemplates: [
-        {
-          id: 'review-helper',
-          name: { 'zh-CN': '助手 A', 'en-US': 'Assistant A' },
-          prompt: { 'zh-CN': '提示词 A', 'en-US': 'Prompt A' },
-          version: 1
-        },
-        {
-          id: 'review-helper',
-          name: { 'zh-CN': '助手 B', 'en-US': 'Assistant B' },
-          prompt: { 'zh-CN': '提示词 B', 'en-US': 'Prompt B' },
-          version: 1
-        }
-      ],
-      migrations: []
-    } satisfies ProductManifest
-
-    expect(() =>
-      validateDiscoveredProductManifest(
-        'market-intelligence',
-        resolve(process.cwd(), 'products/market-intelligence'),
-        manifest,
-        new Set(),
-        new Set(),
-        new Set()
-      )
-    ).toThrow(/Duplicate assistant template/)
-  })
-
-  it('generates product service dependencies with platform tool, cache, and channel registration seams', async () => {
+  it('generates product runtime entry side-effect imports without a product services registrar', async () => {
     const outputDir = mkdtempSync(join(tmpdir(), 'product-registry-test-'))
     try {
       await generateProductRegistry({
@@ -289,30 +161,163 @@ describe('product registry generator', () => {
         outputDir
       })
 
-      const productServicesSource = readFileSync(join(outputDir, 'productServices.ts'), 'utf8')
+      const entriesSource = readFileSync(join(outputDir, 'productRuntimeEntries.ts'), 'utf8')
+      expect(entriesSource).toMatch(/import '\.\.\/crypto\/(?:catalogs|desktop\/main)\/agentHallPorts'/)
+      expect(entriesSource).toContain("import '../crypto/desktop/main/analysisRuntimeEntry'")
+      expect(entriesSource).not.toContain('registerProductServices')
+      expect(entriesSource).not.toContain('service/bootstrap')
+      expect(existsSync(join(outputDir, 'productServices.ts'))).toBe(false)
+      expect(existsSync(join(outputDir, 'productAgentSeeds.ts'))).toBe(false)
+      expect(entriesSource).not.toContain('function renderProductAgentSeedsFile')
+    } finally {
+      rmSync(outputDir, { recursive: true, force: true })
+    }
+  })
+})
 
-      expect(productServicesSource).toContain('registerProductAgentToolHandler')
-      expect(productServicesSource).toContain('ProductAgentToolHandlerRegistration')
-      expect(productServicesSource).toContain('registerProductCache')
-      expect(productServicesSource).toContain('ProductCacheRegistrar')
-      expect(productServicesSource).toContain('registerProductDisposer')
-      expect(productServicesSource).toContain('ProductServiceDisposerRegistrar')
-      expect(productServicesSource).toContain("import type { SecretVault } from '@platform/secrets/secretVaultTypes'")
-      expect(productServicesSource).toContain('secretVault: SecretVault')
-      expect(productServicesSource).toContain('platformFetch: typeof fetch')
-      expect(productServicesSource).toContain('export async function registerProductServices')
-      // 每个产品单独包一层：注册失败时产品 id 挂在错误上，启动失败日志与失败页共用这一条。
-      expect(productServicesSource).toContain(
-        "await runProductRegistration('market-intelligence', () => registermarketIntelligenceProductManifestServices(deps))"
-      )
-      expect(productServicesSource).toContain(
-        "import { runProductRegistration } from '@platform/product-registry/productRegistrationFailure'"
-      )
-      const seedSource = readFileSync(join(outputDir, 'productAgentSeeds.ts'), 'utf8')
-      expect(seedSource).toContain("import type { ProductAgentSeedFactory } from '@platform/ai/agent-platform/seeds/mergeAgentSeeds'")
-      expect(seedSource).toContain('../market-intelligence/agents/agents/cryptoMarketAnalyst')
-      expect(seedSource).toContain('productAgentSeedFactories')
-      expect(productServicesSource).not.toContain('function renderProductAgentSeedsFile')
+describe('renderer boot modules contribution', () => {
+  const baseManifest = {
+    id: 'sample-product',
+    name: { 'zh-CN': '示例产品', 'en-US': 'Sample Product' },
+    version: '0.0.1',
+    shellContributions: { menuPages: [], settingsSections: [] },
+    routes: [],
+    navigation: [],
+    settingsSections: [],
+    serviceRoutes: [],
+    tools: [],
+    skills: [],
+    agents: [],
+    workflows: [],
+    policies: [],
+    evaluations: [],
+    jobHandlers: [],
+    migrations: []
+  } as unknown as ProductManifest
+
+  function discovered(productId: string, productDir: string, modules: readonly { module: string }[]) {
+    return {
+      productId,
+      productDir,
+      manifestPath: resolve(productDir, 'product.manifest.ts'),
+      exportName: 'sampleProductManifest',
+      manifest: {
+        ...baseManifest,
+        id: productId,
+        shellContributions: { menuPages: [], settingsSections: [], rendererBootModules: modules }
+      } as ProductManifest
+    }
+  }
+
+  it('声明的模块生成 productId + 模块路径，并渲染成 productRendererBootModules', () => {
+    const root = mkdtempSync(join(tmpdir(), 'boot-modules-'))
+    try {
+      const productDir = join(root, 'alpha')
+      mkdirSync(join(productDir, 'desktop', 'boot'), { recursive: true })
+      writeFileSync(join(productDir, 'desktop', 'boot', 'bootModule.ts'), 'export const booted = true\n')
+      const registry = buildGeneratedProductRegistry([
+        discovered('alpha', productDir, [{ module: './desktop/boot/bootModule' }])
+      ])
+      expect(registry.rendererBootModules).toEqual([
+        { productId: 'alpha', modulePath: './desktop/boot/bootModule' }
+      ])
+      const source = renderShellRegistryFile([], registry)
+      expect(source).toContain('export const productRendererBootModules = [')
+      expect(source).toContain('load: () => import("../alpha/desktop/boot/bootModule")')
+      expect(source).toContain('] as const satisfies readonly GeneratedProductRendererBootModule[]')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('声明的模块不存在时校验期就报错（不是运行时静默丢头像）', () => {
+    const root = mkdtempSync(join(tmpdir(), 'boot-missing-'))
+    try {
+      const productDir = join(root, 'alpha')
+      mkdirSync(productDir, { recursive: true })
+      const manifest = discovered('alpha', productDir, [{ module: './desktop/boot/doesNotExist' }]).manifest
+      expect(() =>
+        validateDiscoveredProductManifest('alpha', productDir, manifest, new Set(), new Set(), new Set())
+      ).toThrow(ProductRegistryValidationError)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('没有声明时生成物是空数组（不是缺键）', () => {
+    const root = mkdtempSync(join(tmpdir(), 'boot-empty-'))
+    try {
+      const productDir = join(root, 'alpha')
+      mkdirSync(productDir, { recursive: true })
+      const registry = buildGeneratedProductRegistry([discovered('alpha', productDir, [])])
+      expect(registry.rendererBootModules).toEqual([])
+      expect(renderShellRegistryFile([], registry)).toContain('export const productRendererBootModules = [\n\n]')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('product service routes table', () => {
+  const baseManifest = {
+    id: 'sample-product',
+    name: { 'zh-CN': '示例产品', 'en-US': 'Sample Product' },
+    version: '0.0.1',
+    shellContributions: { menuPages: [], settingsSections: [] },
+    routes: [],
+    navigation: [],
+    settingsSections: [],
+    serviceRoutes: [],
+    tools: [],
+    skills: [],
+    agents: [],
+    workflows: [],
+    policies: [],
+    evaluations: [],
+    jobHandlers: [],
+    migrations: []
+  } as unknown as ProductManifest
+
+  function discovered(productId: string, methods: readonly string[]) {
+    return {
+      productId,
+      productDir: resolve(process.cwd(), 'products', productId),
+      manifestPath: resolve(process.cwd(), 'products', productId, 'product.manifest.ts'),
+      exportName: 'sampleProductManifest',
+      manifest: {
+        ...baseManifest,
+        id: productId,
+        serviceRoutes: methods.map((method) => ({ method }))
+      } as ProductManifest
+    }
+  }
+
+  it('renders every declared method to its owning product id', () => {
+    const source = renderProductServiceRoutesFile([
+      discovered('alpha', ['alpha.get', 'alpha.set']),
+      discovered('beta', ['beta.query'])
+    ])
+    expect(source).toContain('"alpha.get": "alpha"')
+    expect(source).toContain('"alpha.set": "alpha"')
+    expect(source).toContain('"beta.query": "beta"')
+    expect(source).toContain('as const satisfies Readonly<Record<string, string>>')
+  })
+
+  it('fails at generation time when two products declare the same method', () => {
+    expect(() =>
+      buildGeneratedProductRegistry([
+        discovered('alpha', ['shared.get']),
+        discovered('beta', ['shared.get'])
+      ])
+    ).toThrow(/Service route method "shared\.get" is declared by both "alpha" and "beta"/u)
+  })
+
+  it('writes productServiceRoutes.ts during generation', async () => {
+    const outputDir = mkdtempSync(join(tmpdir(), 'product-service-routes-'))
+    try {
+      await generateProductRegistry({ workspaceRoot: process.cwd(), outputDir })
+      const source = readFileSync(join(outputDir, 'productServiceRoutes.ts'), 'utf8')
+      expect(source).toContain('"intelligence.queryLongShortRatio": "crypto"')
     } finally {
       rmSync(outputDir, { recursive: true, force: true })
     }

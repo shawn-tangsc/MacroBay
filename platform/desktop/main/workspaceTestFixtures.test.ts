@@ -3,20 +3,11 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import type { AgentStoreState } from '@platform/ai/agent-platform/store/agentStore'
-import { getSessionMessages } from '@platform/ai/agent-platform/store/agentStore'
-import { createDefaultAgentPersistentState } from '@platform/ai/agent-platform/store/agentPersistentStore'
 import {
   appendWorkspaceTestFixtureManifests,
   WORKSPACE_TEST_FIXTURES_ENV,
-  WORKSPACE_TEST_FIXTURES_GLOBAL_KEY,
   WORKSPACE_TEST_FIXTURES_KIND,
   WORKSPACE_TEST_FIXTURE_PRODUCT_ID,
-  WORKSPACE_TEST_STREAM_AGENT_ID,
-  WORKSPACE_TEST_STREAM_SESSION_ID,
-  createWorkspaceTestFixtureAgentSeed,
-  createWorkspaceTestStreamDriver,
-  installWorkspaceTestFixtureHandle,
   resolveWorkspaceTestFixtures
 } from './workspaceTestFixtures'
 
@@ -29,7 +20,7 @@ import {
  *     绝不半开注入；
  *  2) **命中 env ⇒ 只注入受控 fixture**：清单投影成平台既有的 `ProductManifest` 形状（页面 module 与
  *     `toProductWorkspacePage` 的推导逐字一致、面板 `pageIds` 带产品前缀、`serviceRoutes` 为空 ⇒
- *     不新增任何产品 IPC 方法），流源桩以「既有 `AgentRuntimeDriver` 注册点」的形式提供受控 chunk 与终态。
+ *     不新增任何产品 IPC 方法）。
  */
 
 const validDeclaration = {
@@ -65,15 +56,14 @@ const validDeclaration = {
       minSize: { width: 320, height: 240 },
       preferredSize: { width: 480, height: 360 }
     }
-  ],
-  streamStub: { chunkCount: 4, chunkIntervalMs: 250, finalText: 'dsh-fixture-stream-final' }
+  ]
 } as const
 
 function resolveFrom(content: string, env: Record<string, string | undefined> = { [WORKSPACE_TEST_FIXTURES_ENV]: '/tmp/plat33-fixtures.json' }) {
   const readFile = vi.fn(() => content)
   return {
     readFile,
-    resolved: resolveWorkspaceTestFixtures(env, { readFile, now: () => new Date('2026-10-06T00:00:00.000Z') })
+    resolved: resolveWorkspaceTestFixtures(env, { readFile })
   }
 }
 
@@ -81,13 +71,11 @@ describe('PLAT-33 seam：未设置 env ⇒ 生产零影响（逐字等价 + 不�
   it('env 缺失 / 空串 / 仅空白 ⇒ disabled 且 readFile 一次都没被调用', () => {
     for (const environment of [{}, { [WORKSPACE_TEST_FIXTURES_ENV]: '' }, { [WORKSPACE_TEST_FIXTURES_ENV]: '   ' }]) {
       const readFile = vi.fn(() => { throw new Error('must-not-read') })
-      const resolved = resolveWorkspaceTestFixtures(environment, { readFile, now: () => new Date(0) })
+      const resolved = resolveWorkspaceTestFixtures(environment, { readFile })
       expect(resolved).toEqual({
         enabled: false,
         path: null,
-        productManifests: [],
-        streamStub: null,
-        agentSeed: null
+        productManifests: []
       })
       expect(readFile).not.toHaveBeenCalled()
     }
@@ -117,8 +105,7 @@ describe('PLAT-33 seam：env 命中但 fixture 非法 ⇒ fail closed（构造�
     { name: '缺少 pages', content: JSON.stringify({ ...validDeclaration, pages: [] }), throws: () => 'pages' },
     { name: '面板页引用不存在', content: JSON.stringify({ ...validDeclaration, panels: [{ ...validDeclaration.panels[0], pageId: 'nope' }] }), throws: () => 'pageId' },
     { name: 'supportedModes 为空', content: JSON.stringify({ ...validDeclaration, panels: [{ ...validDeclaration.panels[0], supportedModes: [] }] }), throws: () => 'supportedModes' },
-    { name: 'defaultMode 非法', content: JSON.stringify({ ...validDeclaration, panels: [{ ...validDeclaration.panels[0], defaultMode: 'detached' }] }), throws: () => 'defaultMode' },
-    { name: 'chunkCount 越界', content: JSON.stringify({ ...validDeclaration, streamStub: { chunkCount: 0, chunkIntervalMs: 10, finalText: 'x' } }), throws: () => 'chunkCount' }
+    { name: 'defaultMode 非法', content: JSON.stringify({ ...validDeclaration, panels: [{ ...validDeclaration.panels[0], defaultMode: 'detached' }] }), throws: () => 'defaultMode' }
   ]
 
   it.each(cases)('$name ⇒ 抛错且错误信息指向具体判据', ({ env, content, throws }) => {
@@ -126,7 +113,7 @@ describe('PLAT-33 seam：env 命中但 fixture 非法 ⇒ fail closed（构造�
       if (content === undefined) throw new Error('ENOENT')
       return content
     })
-    expect(() => resolveWorkspaceTestFixtures(env ?? { [WORKSPACE_TEST_FIXTURES_ENV]: '/tmp/x.json' }, { readFile, now: () => new Date(0) }))
+    expect(() => resolveWorkspaceTestFixtures(env ?? { [WORKSPACE_TEST_FIXTURES_ENV]: '/tmp/x.json' }, { readFile }))
       .toThrowError(new RegExp(throws(content ?? ''), 'u'))
   })
 })
@@ -154,91 +141,24 @@ describe('PLAT-33 seam：env 命中 ⇒ 受控 fixture 投影（页面 module / 
     expect(panel.defaultMode).toBe('docked-right')
   })
 
-  it('agent/session 种子：受控 agent 绑定受控 session（否则驱动桩拿不到归属）', () => {
-    const { resolved } = resolveFrom(JSON.stringify(validDeclaration))
-    const seed = resolved.agentSeed!
-    expect(seed.agents?.map((agent) => agent.id)).toEqual([WORKSPACE_TEST_STREAM_AGENT_ID])
-    expect(seed.sessions?.map((session) => session.id)).toEqual([WORKSPACE_TEST_STREAM_SESSION_ID])
-    expect(seed.sessions?.[0]?.agentId).toBe(WORKSPACE_TEST_STREAM_AGENT_ID)
-    expect(createWorkspaceTestFixtureAgentSeed('2026-10-06T00:00:00.000Z')).toEqual(seed)
-  })
-})
-
-describe('PLAT-33 seam：受控流源桩（既有 AgentRuntimeDriver 注册点）', () => {
-  function harness() {
-    const chunks: string[] = []
-    let state: AgentStoreState = {
-      ...createDefaultAgentPersistentState(),
-      ...createWorkspaceTestFixtureAgentSeed('2026-10-06T00:00:00.000Z')
-    } as AgentStoreState
-    const saved: string[] = []
-    const stub = createWorkspaceTestStreamDriver({
-      getState: async () => state,
-      saveState: async (next, sessionId) => { state = next; saved.push(sessionId) },
-      emitChunk: (chunk) => {
-        if (chunk.type === 'assistant-text-update') chunks.push(chunk.textDelta)
-      },
-      chunkCount: 3,
-      chunkIntervalMs: 0,
-      finalText: 'final-text',
-      delay: async () => undefined
-    })
-    return { stub, chunks, saved, stateOf: () => state }
-  }
-
-  it('emit 受控 chunk（逐块、累计文本）+ 终态 assistant 消息；send 计数可读', async () => {
-    const { stub, chunks, stateOf } = harness()
-    const result = await stub.driver.sendMessage({
-      agentId: WORKSPACE_TEST_STREAM_AGENT_ID,
-      sessionId: WORKSPACE_TEST_STREAM_SESSION_ID,
-      text: 'hello-stub',
-      runId: 'run-1'
-    } as never)
-    expect(chunks).toEqual(['chunk-1', 'chunk-2', 'chunk-3'])
-    expect(stub.stats.sendCount()).toBe(1)
-    expect(stub.stats.emittedChunkCount()).toBe(3)
-    const messages = getSessionMessages(stateOf(), WORKSPACE_TEST_STREAM_SESSION_ID)
-    expect(messages.filter((message) => message.role === 'user')).toHaveLength(1)
-    const assistant = messages.filter((message) => message.role === 'assistant').at(-1)!
-    expect(assistant.status).toBe('success')
-    expect(JSON.stringify(assistant.data)).toContain('final-text')
-    expect(result.assistantMessage.id).toBe(assistant.id)
-  })
-
-  it('未命中 env 时不得安装任何测试钩子；命中时钩子显式标注 test-only 并暴露计数', () => {
-    const target: Record<string, unknown> = {}
-    const disabled = resolveWorkspaceTestFixtures({}, {})
-    installWorkspaceTestFixtureHandle({ target, fixtures: disabled, streamStub: null })
-    expect(target[WORKSPACE_TEST_FIXTURES_GLOBAL_KEY]).toBeUndefined()
-
-    const { resolved } = resolveFrom(JSON.stringify(validDeclaration))
-    const { stub } = harness()
-    installWorkspaceTestFixtureHandle({ target, fixtures: resolved, streamStub: stub.stats })
-    const installed = target[WORKSPACE_TEST_FIXTURES_GLOBAL_KEY] as Record<string, unknown>
-    expect(installed.testOnly).toBe(true)
-    expect(installed.path).toBe('/tmp/plat33-fixtures.json')
-    expect(typeof (installed.streamStub as { sendCount: unknown }).sendCount).toBe('function')
-  })
 })
 
 /**
- * PLAT-38（安全硬化）：`DSH_WORKSPACE_TEST_FIXTURES` 是**一等 test-only 后门**（可注入产品清单、agent 种子、
- * 流驱动桩）⇒ 打包态（`app.isPackaged === true`，由组合根 `app.ts` 逐字传入）必须**整体忽略**该 env：
- * 不读文件、不投影清单、不装钩子；开发态（显式 `false` 或历史调用形态「未传」）行为与 PLAT-33 逐字相同。
+ * PLAT-38（安全硬化）：`DSH_WORKSPACE_TEST_FIXTURES` 是**一等 test-only 后门**（可注入产品清单）⇒
+ * 打包态（`app.isPackaged === true`，由组合根 `app.ts` 逐字传入）必须**整体忽略**该 env：
+ * 不读文件、不投影清单；开发态（显式 `false` 或历史调用形态「未传」）行为与 PLAT-33 逐字相同。
  */
 describe('PLAT-38 安全硬化：打包态忽略 test-only env（不读文件、不注入）', () => {
   it('打包态 + env 命中合法 fixture ⇒ enabled:false 且 readFile 一次都没被调用', () => {
     const readFile = vi.fn(() => JSON.stringify(validDeclaration))
     const resolved = resolveWorkspaceTestFixtures(
       { [WORKSPACE_TEST_FIXTURES_ENV]: '/tmp/plat33-fixtures.json' },
-      { readFile, now: () => new Date(0), isPackaged: true }
+      { readFile, isPackaged: true }
     )
     expect(resolved).toEqual({
       enabled: false,
       path: null,
-      productManifests: [],
-      streamStub: null,
-      agentSeed: null
+      productManifests: []
     })
     expect(readFile).not.toHaveBeenCalled()
   })
@@ -249,7 +169,7 @@ describe('PLAT-38 安全硬化：打包态忽略 test-only env（不读文件、
     expect(() => {
       resolved = resolveWorkspaceTestFixtures(
         { [WORKSPACE_TEST_FIXTURES_ENV]: 'relative/fixtures.json' },
-        { readFile, now: () => new Date(0), isPackaged: true }
+        { readFile, isPackaged: true }
       )
     }).not.toThrowError()
     expect(resolved).not.toBeNull()
@@ -258,29 +178,25 @@ describe('PLAT-38 安全硬化：打包态忽略 test-only env（不读文件、
     expect(readFile).not.toHaveBeenCalled()
   })
 
-  it('打包态 ⇒ 清单零追加（同一数组身份）且不装 globalThis 测试钩子', () => {
+  it('打包态 ⇒ 清单零追加（同一数组身份）', () => {
     const readFile = vi.fn(() => JSON.stringify(validDeclaration))
     const resolved = resolveWorkspaceTestFixtures(
       { [WORKSPACE_TEST_FIXTURES_ENV]: '/tmp/plat33-fixtures.json' },
-      { readFile, now: () => new Date(0), isPackaged: true }
+      { readFile, isPackaged: true }
     )
     const base = [{ id: 'a' }] as never
     expect(appendWorkspaceTestFixtureManifests(base, resolved.productManifests)).toBe(base)
-    const target: Record<string, unknown> = {}
-    installWorkspaceTestFixtureHandle({ target, fixtures: resolved, streamStub: null })
-    expect(target[WORKSPACE_TEST_FIXTURES_GLOBAL_KEY]).toBeUndefined()
   })
 
   it('开发态（isPackaged:false）⇒ 行为不变：读文件一次且 enabled:true（回归守卫，改动前即绿）', () => {
     const readFile = vi.fn(() => JSON.stringify(validDeclaration))
     const resolved = resolveWorkspaceTestFixtures(
       { [WORKSPACE_TEST_FIXTURES_ENV]: '/tmp/plat33-fixtures.json' },
-      { readFile, now: () => new Date(0), isPackaged: false }
+      { readFile, isPackaged: false }
     )
     expect(resolved.enabled).toBe(true)
     expect(readFile).toHaveBeenCalledTimes(1)
     expect(resolved.productManifests).toHaveLength(1)
-    expect(resolved.agentSeed).not.toBeNull()
   })
 })
 

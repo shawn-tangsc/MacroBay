@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   AGENT_MODEL_GATEWAY_FALLBACK_TIMEOUT_MS,
   AGENT_MODEL_REQUEST_TIMEOUT_HEADER
-} from '../../../ai/agent-platform/runtime/agentModelRequestBudget'
+} from '../../../ai/invocation/agentModelRequestBudget'
 import type { ModelProvider } from '../../../ai/providers/modelProviderTypes'
 import { AgentModelGatewayConfigService } from './AgentModelGatewayConfigService'
 import { AgentModelGatewayHttpServer } from './AgentModelGatewayHttpServer'

@@ -1,4 +1,4 @@
-import type { ProviderRuntimeCheckEndpointLane } from '../../../ai/agent-platform/runtime/compatibility/providerRuntimeCheckTypes'
+import type { ProviderRuntimeCheckEndpointLane } from '../../../ai/model-compatibility/providerRuntimeCheckTypes'
 import type { ModelProvider } from '../../../ai/providers/modelProviderTypes'
 import { resolveProviderChatBase } from '../../../ai/providers/providerChatEndpoints'
 import { probeProviderEndpoint, type EndpointProbeKind } from '../../../ai/providers/providerEndpointProbe'

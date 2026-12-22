@@ -14,6 +14,10 @@ import { fillLabelParams } from '../textKeyParams'
  * 抽屉（契约：`docs-private/05-desktop/ui-component-genericity.md` §3）。包 antd `Drawer`，
  * 不另起一套：焦点陷阱、滚动锁、portal、遮罩、Esc 与焦点回位都是它的能力，重写一遍只会漏。
  *
+ * **选型判据**（三件并存，各写一处）：读者还能看到并点到主内容 → `side-panel/`；
+ * 需要「只有正文一条滚动、遮罩只盖容器、容器内其余 `inert`、Esc 栈、关掉后回焦」→ `side-drawer/`；
+ * 其余普通层（浮层 / inline 面板，遮罩与焦点交给 antd）→ 就是这里。
+ *
  * 三条写进类型或结构、不靠评审：
  * - `size` 是四档闭集（`narrow` 420 / `large` 640 / `wide` 860 / `full` 1280），**不收 `width`、
  *   不收 `style`、不收 `styles`**；超宽屏上限 `94vw` 也在这里定，调用方不写第二份。正文只开一个

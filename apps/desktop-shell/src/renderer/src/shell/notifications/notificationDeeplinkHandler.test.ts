@@ -9,7 +9,7 @@ import { createNotificationDeeplinkHandler } from './notificationDeeplinkHandler
 function rig() {
   const calls: string[] = []
   const handler = createNotificationDeeplinkHandler({
-    productMenuEntries: [{ productId: 'market-intelligence', routePath: '/market-intelligence/intelligence' }],
+    productMenuEntries: [{ productId: 'crypto', notificationNamespace: 'market-intelligence', routePath: '/crypto/intelligence' }],
     navigate: (key) => calls.push(`navigate:${key}`),
     setSettingsPanelKey: (key) => calls.push(`panel:${key}`),
     setNotificationCenterOpen: (open) => calls.push(`center:${open}`),
@@ -19,12 +19,13 @@ function rig() {
 }
 
 describe('notification deeplink handler', () => {
-  it('closes the centre first, then lands on the panel and points at the row', () => {
+  it('closes the centre first, then lands on the scheduled-jobs panel without row focus', () => {
     const { calls, handler } = rig()
-    handler({ scope: 'platform', entityType: 'job-definition', entityId: 'task-7' })
+    // 任务失败通知的落点是真实存在的内置设置分区 scheduled-jobs；它不接行定位，焦点被清空。
+    handler({ scope: 'platform', entityType: 'job-definition', entityId: 'task-7', settingsSectionId: 'scheduled-jobs' })
 
     // 顺序是有意的：抽屉先关，读者不会看着旧列表又自己跳走。
-    expect(calls).toEqual(['center:false', 'panel:task-automation', 'navigate:settings', 'focus:task-7'])
+    expect(calls).toEqual(['center:false', 'panel:scheduled-jobs', 'navigate:settings', 'focus:none'])
   })
 
   it('opens the product page and clears any stale row focus', () => {
@@ -32,7 +33,7 @@ describe('notification deeplink handler', () => {
     handler({ scope: 'product', productId: 'market-intelligence', pageId: 'daily-briefing' })
 
     // 切的是注册表发布的 routePath；`intelligence` 只是 manifest 里的 pageId，主进程会拒。
-    expect(calls).toEqual(['center:false', 'navigate:/market-intelligence/intelligence', 'focus:none'])
+    expect(calls).toEqual(['center:false', 'navigate:/crypto/intelligence', 'focus:none'])
   })
 
   it('does nothing but close the centre for a deeplink it cannot resolve', () => {
@@ -46,7 +47,7 @@ describe('notification deeplink handler', () => {
     const calls: string[] = []
     const opened: Array<Record<string, string>> = []
     const handler = createNotificationDeeplinkHandler({
-      productMenuEntries: [{ productId: 'market-intelligence', routePath: '/market-intelligence/intelligence' }],
+      productMenuEntries: [{ productId: 'crypto', notificationNamespace: 'market-intelligence', routePath: '/crypto/intelligence' }],
       navigate: (key) => calls.push(`navigate:${key}`),
       setSettingsPanelKey: (key) => calls.push(`panel:${key}`),
       setNotificationCenterOpen: (open) => calls.push(`center:${open}`),
@@ -58,7 +59,7 @@ describe('notification deeplink handler', () => {
     // 只关抽屉 + 交给产品页；设置面板那一套（panel / navigate）一次都不碰。
     expect(calls).toEqual(['center:false'])
     expect(opened).toEqual([
-      { productId: 'market-intelligence', menuId: 'sources', routePath: '/market-intelligence/intelligence' }
+      { productId: 'market-intelligence', menuId: 'sources', routePath: '/crypto/intelligence' }
     ])
   })
 

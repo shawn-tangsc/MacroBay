@@ -142,7 +142,7 @@ export function useModelServiceProviderActions(params: ModelServiceProviderActio
 
   async function enableModelGatewayAndRecheck(): Promise<void> {
     try {
-      await window.platform.agents.setModelGatewayEnabled(true)
+      await window.platform.modelProviders.setModelGatewayEnabled(true)
     } catch (error) {
       setConnectionStatus(() => (current: PlatformText) => sanitizeIpcErrorMessage(error) ?? current.status.failed)
       return
@@ -211,7 +211,7 @@ export function useModelServiceProviderActions(params: ModelServiceProviderActio
         apiKey: selectedApiKeyOption.apiKey,
         runtimeId: 'claude-code',
         checkGateway: true
-      })) as import('@platform/ai/agent-platform/runtime/compatibility/providerRuntimeCheckTypes').ProviderRuntimeCheckReport
+      })) as import('@platform/ai/model-compatibility/providerRuntimeCheckTypes').ProviderRuntimeCheckReport
       const overallOk = report.finalCompatibility.selectable
       // PLAT-61：最终结论文案同样「把原因说出来」（例如供应商停用），不再只回英文 summary。
       const reasonCode = resolveProviderRuntimeCheckReasonCode({

@@ -6,7 +6,6 @@ import { APP_NAVIGATE_EVENT } from '@platform/workspace/navigation/navigationReq
 import { productMenuEntries, productSettingsEntries } from '@products/generated/shellRegistry'
 
 import { mergeShellNavItems } from './mergeShellNavigation'
-import { openConversation } from './openConversation'
 import {
   findProductSettingsPanelByIntent,
   openProductSettingsPanel,
@@ -33,35 +32,6 @@ function recordDetails(): Array<Record<string, unknown>> {
   }) as EventListener)
   return details
 }
-
-describe('openConversation', () => {
-  it('goes to the agent conversation by default — one event, no settings key', () => {
-    const details = recordDetails()
-    openConversation()
-
-    expect(details).toEqual([{ navKey: 'agents' }])
-  })
-
-  it('can also land on the assistant page, with the topic when there is one', () => {
-    const details = recordDetails()
-
-    openConversation({ page: 'assistants' })
-    openConversation({ page: 'assistants', assistant: { assistantId: 'assistant-1', topicId: 'topic-9' } })
-
-    expect(details).toEqual([
-      { navKey: 'assistants' },
-      { navKey: 'assistants', assistant: { assistantId: 'assistant-1', topicId: 'topic-9' } }
-    ])
-  })
-
-  it('only names pages this build actually renders', () => {
-    // 目的地存在 = `activateNavKey` 有页可切；少一个就是「点了停在原地」。
-    const navKeys = mergeShellNavItems('zh-CN', productMenuEntries).map((item) => item.key)
-
-    expect(navKeys).toContain('agents')
-    expect(navKeys).toContain('assistants')
-  })
-})
 
 /** 生成物的空数组是 `readonly []`；显式元素类型，别让 `.id` 被收成 `never`。 */
 const registeredEntries: readonly {

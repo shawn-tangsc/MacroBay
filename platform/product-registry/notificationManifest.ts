@@ -12,6 +12,31 @@ import { ProductRegistryValidationError } from './validationError'
  */
 const EVENT_TOPIC_PATTERN = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/
 
+const NOTIFICATION_NAMESPACE_PATTERN = /^[a-z0-9][a-z0-9-]*$/u
+
+/**
+ * 通知命名空间（2026-12-22）：缺省跟产品 id 走。生成器读不到的旧产物（没有这个字段）
+ * 与运行时一样回落到 id，不写第二份默认值。
+ */
+export function notificationNamespaceOf(manifest: Pick<ProductManifest, 'id' | 'notificationNamespace'>): string {
+  return manifest.notificationNamespace ?? manifest.id
+}
+
+/** 显式声明的通知命名空间必须是稳定的 `<前缀>` 形；空串或带点等形状在生成期就红。 */
+export function assertNotificationNamespace(
+  manifest: Pick<ProductManifest, 'notificationNamespace'>,
+  productId: string
+): string {
+  const declared = manifest.notificationNamespace
+  if (declared === undefined) return productId
+  if (typeof declared !== 'string' || !NOTIFICATION_NAMESPACE_PATTERN.test(declared)) {
+    throw new ProductRegistryValidationError(
+      `product "${productId}" notificationNamespace must be a lowercase kebab-case namespace, got "${String(declared)}"`
+    )
+  }
+  return declared
+}
+
 const NOTIFICATION_REQUESTED_LEVELS = new Set(['toast', 'popup', 'desktop', 'channel'])
 const NOTIFICATION_DEDUPE_UNITS = new Set(['occurrence', 'condition'])
 const NOTIFICATION_TEMPLATE_PLACEHOLDER = /\{[a-zA-Z][a-zA-Z0-9]*\}/
@@ -22,7 +47,10 @@ const NOTIFICATION_TEMPLATE_PLACEHOLDER = /\{[a-zA-Z][a-zA-Z0-9]*\}/
  *
  * 批准值不在这里校验：生效表面只读平台批准表（契约 §4），产品改了申请、平台没批，行为不变。
  */
-export function assertNotificationEvents(manifest: ProductManifest, productId: string): void {
+export function assertNotificationEvents(
+  manifest: Pick<ProductManifest, 'notificationEvents'>,
+  productId: string
+): void {
   const events = manifest.notificationEvents
   if (events === undefined) return
   if (!Array.isArray(events)) {
@@ -142,7 +170,10 @@ function assertGeneratedEventKey(eventTypeId: string, field: string, actual: unk
  * 通知生产者 claim（契约 §14.1/§14.4）：只能做格式校验，做不到「声明的 id 一定存在」——
  * job 定义是运行时注册的，manifest 里没有静态清单。存在性靠 `claim-never-registered` 诊断。
  */
-export function assertNotificationProducerClaims(manifest: ProductManifest, productId: string): void {
+export function assertNotificationProducerClaims(
+  manifest: Pick<ProductManifest, 'notificationProducerClaims'>,
+  productId: string
+): void {
   const claims = manifest.notificationProducerClaims
   if (claims === undefined) return
   if (!Array.isArray(claims)) {
@@ -171,7 +202,10 @@ export function assertNotificationProducerClaims(manifest: ProductManifest, prod
  * 「产品自有、平台照发」的 producerId（契约 §14.1）：格式规则与 claim 相同，另加一条——
  * 同一个 producerId 不能既 claim 又走这一档，那是「既让渡又不让渡」。
  */
-export function assertNotificationProducerPlatformDelivers(manifest: ProductManifest, productId: string): void {
+export function assertNotificationProducerPlatformDelivers(
+  manifest: Pick<ProductManifest, 'notificationProducerPlatformDelivers' | 'notificationProducerClaims'>,
+  productId: string
+): void {
   const declares = manifest.notificationProducerPlatformDelivers
   if (declares === undefined) return
   if (!Array.isArray(declares)) {

@@ -1,0 +1,104 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import type { IntelligenceSourceAdapter } from '../adapters/sourceAdapter'
+import type { AppendRawRecordInput } from '../schema/intelligenceRecord'
+import type { IntelligenceSourceDefinition } from '../schema/intelligenceSource'
+import type { SourceItemReader } from './sourceRegistryPorts'
+import { EMPTY_SOURCE_COLLECTION_COUNTS, collectSourceOnce } from './sourceCollectionRun'
+
+const definition = {
+  sourceId: 'injected-feed',
+  displayName: 'Injected Feed',
+  displayNameZh: '注入源',
+  sourceGroup: 'official-source',
+  adapterType: 'rss-poller',
+  executionMode: 'polling',
+  authMode: 'none',
+  category: 'macro',
+  trustLevel: 'high',
+  language: 'en',
+  defaultCollectionPreset: 'balanced',
+  defaultRetentionMode: 'balanced',
+  defaultScopePolicy: 'all',
+  supportsSentiment: true,
+  supportsRunNow: true,
+  supportsReplay: true,
+  collectionOwner: 'adapter',
+  sourceSpecificFields: [],
+  visibility: 'visible',
+  parserStrategy: 'custom-v1',
+  adapterConfig: {},
+  sourceKind: 'official-macro',
+  applicabilityMode: 'global',
+  focusMarkets: ['global-macro'],
+  defaultEnabled: true
+} as IntelligenceSourceDefinition
+
+const sourceItems: SourceItemReader = {
+  get: () => ({
+    sourceId: definition.sourceId,
+    providerId: 'site',
+    displayName: definition.displayName,
+    agents: [],
+    panels: [],
+    visibility: 'visible',
+    collection: 'adapter',
+    kind: 'feed',
+    capabilities: { runNow: 'adapter', testConnection: false },
+    readiness: 'live'
+  }),
+  all: () => []
+}
+
+describe('collectSourceOnce uses injected ports, not a global registry', () => {
+  it('reads definition/adapter and queues the injected downstream job', async () => {
+    const raw = { sourceId: definition.sourceId, externalId: 'a' } as AppendRawRecordInput
+    const adapter = {
+      adapterType: 'rss-poller',
+      parserVersion: 'v1',
+      supportedSourceIds: [definition.sourceId],
+      collect: vi.fn(async () => [raw])
+    } as unknown as IntelligenceSourceAdapter
+    const recordSuccess = vi.fn(async () => undefined)
+    const result = await collectSourceOnce({
+      resolveDefinition: (id) => (id === definition.sourceId ? definition : undefined),
+      getAdapter: (id) => (id === definition.sourceId ? adapter : undefined),
+      sourceItems,
+      queuedJobsForNewItems: ['namespace.normalize'],
+      resolveProfile: async (sourceId) => ({
+        profileId: `${sourceId}-profile`,
+        sourceId,
+        enabled: true,
+        collectionPreset: 'balanced',
+        scopePolicy: 'all',
+        rawArchiveEnabled: true,
+        retentionMode: 'balanced',
+        autoReplayAfterParserUpgrade: true,
+        updatedAt: '2026-12-18T00:00:00.000Z'
+      }),
+      appendRawRecord: () => true,
+      recordSuccess,
+      recordFailure: vi.fn(async () => undefined)
+    }, { sourceId: definition.sourceId, runId: 'run-1' })
+
+    expect(result.queuedJobs).toEqual(['namespace.normalize'])
+    expect(result.counts).toEqual({ httpCalls: 0, fetchedBytes: 0, parsed: 1, appended: 1, duplicates: 0 })
+    expect(recordSuccess).toHaveBeenCalledOnce()
+  })
+
+  it('never calls the injected reader for a retired path', async () => {
+    const resolveDefinition = vi.fn()
+    const result = await collectSourceOnce({
+      resolveDefinition,
+      getAdapter: vi.fn(),
+      sourceItems,
+      queuedJobsForNewItems: [],
+      resolveProfile: vi.fn(),
+      appendRawRecord: vi.fn(),
+      recordSuccess: vi.fn(),
+      recordFailure: vi.fn()
+    }, { sourceId: 'defillama-stablecoins', runId: 'run-1' })
+    expect(result).toEqual({ queuedJobs: [], counts: EMPTY_SOURCE_COLLECTION_COUNTS })
+    expect(resolveDefinition).not.toHaveBeenCalled()
+  })
+})

@@ -22,10 +22,11 @@
  */
 import { readdirSync, readFileSync, statSync, writeFileSync, existsSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
+import { GATE_SCAN_ROOTS } from './gate-scan-roots.mts'
 
 const ROOT = process.cwd()
 const BASELINE_PATH = join(ROOT, 'scripts/body-prose-baseline.json')
-const SCAN_ROOTS = ['apps', 'platform', 'products']
+const SCAN_ROOTS = GATE_SCAN_ROOTS['check-body-prose']
 const SKIP_DIRS = new Set(['node_modules', 'out', 'dist', '.git', 'coverage'])
 
 /** ⓘ 的入口：这些位置出现说明句是**允许**的（默认收起、悬停/聚焦展开）。 */
@@ -46,18 +47,18 @@ type Finding = { file: string; line: number; key: string }
  *   用例在 `scripts/capture-surfaces.test.mts`）；
  * - 加一条要过架构师：名单只在本文件的 diff 里增删，别处不得改；
  * - 结构上也要立得住：条目必须能被反向依赖证明「只被那个导出入口引用」
- *   （`BriefingPosterWindow` 的 importer 恰好是 `pages/briefing-poster/index.tsx`，多一个可见页面即红）；
+ *   （`BriefingPosterWindow` 的 importer 恰好是 `capabilities/briefing/ui/page/BriefingPosterEntry.tsx`，多一个可见页面即红）；
  * - 同样的命中出现在**别的**文件里照样红：白名单不是整门禁的旁路，基线那边照旧只降不升。
  *
  * 今天两条，形状同一个：导出面自己一个文件。
  * - 海报窗口：主进程 `show:false` 起一个不显示的窗口，画完 `capturePage()` 就把窗口销毁
- *   （`window/briefingPosterCapture.ts`），页面上没有控件、没有壳层状态；
+ *   （`window/posterCapture.ts`），页面上没有控件、没有壳层状态；
  * - 页面的离屏导出节点：`DailyBriefingShareHost`（`aria-hidden` + `left:-20000px`），
  *   页面自己截图导出、推图都用这一块。
  */
 const CAPTURE_ONLY_SURFACES: readonly string[] = [
-  'products/market-intelligence/desktop/pages/intelligence/BriefingPosterWindow.tsx',
-  'products/market-intelligence/desktop/pages/intelligence/DailyBriefingShareHost.tsx'
+  'capabilities/briefing/ui/page/BriefingPosterWindow.tsx',
+  'capabilities/briefing/ui/page/DailyBriefingShareHost.tsx'
 ]
 
 /** 纯函数：这个文件是不是截图面（相对仓库根、`/` 分隔）。 */

@@ -90,8 +90,8 @@ Product manifests should declare local IDs and local module paths only.
 
 The generated registry step derives:
 
-- global IDs such as `market-intelligence.insights`
-- product routes such as `/market-intelligence/insights`
+- global IDs such as `crypto.insights`
+- product routes such as `/crypto/insights`
 - shell-ready dynamic import entries
 
 Directory and entry rules:
@@ -122,8 +122,10 @@ These files:
 - Do not create hand-maintained product registry entry files such as `products/index.ts`.
 - Do not directly import `products/<product-id>/...` from `apps/desktop-shell`.
 - Do not directly import `products/<product-id>/...` from `platform`.
+- Do not directly import `@platform/ai/agent/frameworks/*` from a product module: depend on the
+  framework-neutral agent capabilities (see `platform/ai/agent/README.md`).
 - Do not hand-write global routes or global contribution IDs inside product manifests.
 
 ## Installed Products
 
-- [Market Intelligence](./market-intelligence/README.md)
+- [Market Intelligence](./crypto/README.md)

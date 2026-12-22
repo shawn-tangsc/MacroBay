@@ -54,6 +54,14 @@ function declaration(
   }
 }
 
+/** 平台分析失败/恢复四事件的稳定 id（声明与生产者共用一处；平台契约，不属于任何产品）。 */
+export const PLATFORM_ANALYSIS_NOTIFICATION_EVENT_IDS = Object.freeze({
+  manualFailed: 'platform.analysis.manual-failed',
+  repeatedFailure: 'platform.analysis.repeated-failure',
+  attemptAbandoned: 'platform.analysis.attempt-abandoned',
+  recovered: 'platform.analysis.recovered'
+})
+
 export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration[] = Object.freeze([
   // 平台自己的「通知链路自检」：不借任何产品事件当载体，否则中心里会显示成那件事的名字
   // （用户 2026-11-08：平台侧不许出现产品业务概念）。正文由调用点给成品句（【测试】标记）。

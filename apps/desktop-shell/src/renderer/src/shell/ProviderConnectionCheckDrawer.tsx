@@ -5,7 +5,7 @@ import { Alert, Button, Select } from 'antd'
 import { Drawer } from '@platform/ui/components/drawer'
 
 import type { ModelDefinition } from '@platform/ai/providers/modelProviderTypes'
-import type { ProviderRuntimeCheckReport } from '@platform/ai/agent-platform/runtime/compatibility/providerRuntimeCheckTypes'
+import type { ProviderRuntimeCheckReport } from '@platform/ai/model-compatibility/providerRuntimeCheckTypes'
 
 import type { ConnectionCheckApiKeyOption } from './modelProviderConnectionCheck'
 import {

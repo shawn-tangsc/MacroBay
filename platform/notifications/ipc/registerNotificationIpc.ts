@@ -11,7 +11,7 @@ import type { DeliveryHooks, NotificationClock, NotificationDeliveryContent } fr
 import type { NotificationEventCatalog } from '../contracts/notificationEventCatalog'
 import type { NotificationCopyPort } from '../contracts/notificationCopyPort'
 import type { NotificationProducerOwnership } from '../contracts/notificationProducerOwnership'
-import type { PushChannelsResolution } from '../delivery/pushChannelResolution'
+import { pushChannelReadinessOf, type PushChannelReadiness, type PushChannelsResolution } from '../delivery/pushChannelResolution'
 
 let notificationRuntime: ReturnType<typeof createNotificationRuntime> | null = null
 let getNotificationSettings: (() => Promise<NotificationRuntimeSettings>) | null = null
@@ -177,6 +177,11 @@ export function getNotificationRuntime() {
     void notificationRuntime.initialize()
   }
   return notificationRuntime
+}
+
+/** 平台通知 IPC 的「现在能不能发到频道」：只回闭集状态与条数，不带通道名。 */
+export async function getPushChannelReadiness(): Promise<PushChannelReadiness> {
+  return pushChannelReadinessOf(await getNotificationRuntime().resolvePushChannels())
 }
 
 export function resetNotificationRuntimeForTests(): void {

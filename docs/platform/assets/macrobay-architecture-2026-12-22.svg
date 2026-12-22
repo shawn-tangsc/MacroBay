@@ -1,0 +1,273 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1720 1340" width="1720" height="1340" role="img" aria-label="MacroBay 三层架构图：apps/desktop-shell、products/crypto、capabilities/*、platform">
+<style>
+:root{}
+.title{fill:#0f172a;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.subtitle{fill:#475569;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.layer{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+.layer.shell{fill:#eff6ff;stroke:#93c5fd}
+.layer.product{fill:#f5f3ff;stroke:#c4b5fd}
+.layer.cap{fill:#ecfdf5;stroke:#6ee7b7}
+.layer.platform{fill:#fffbeb;stroke:#fcd34d}
+.layerTitle{fill:#1e293b;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.layerSub{fill:#64748b;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.chip{fill:#ffffff;stroke:#cbd5e1;stroke-width:1}
+.productChip{fill:#faf5ff;stroke:#d8b4fe}
+.packChip{fill:#ffffff;stroke:#86efac}
+.commonChip{fill:#f0fdf4;stroke:#86efac}
+.platformChip{fill:#ffffff;stroke:#fde68a}
+.chipTitle{fill:#0f172a;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.chipSub{fill:#64748b;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.badge{fill:#ede9fe;stroke:#c4b5fd}
+.badgeText{fill:#5b21b6;font-family:system-ui,sans-serif}
+.flow{stroke:#475569;stroke-width:2}
+.flowLabel{fill:#334155;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.arrowHead{fill:#475569}
+.redLine{fill:#fee2e2}
+.redLabel{fill:#b91c1c;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;font-weight:600}
+.noteBox{fill:#ffffff;stroke:#94a3b8;stroke-width:1;stroke-dasharray:5 4}
+.noteTitle{fill:#0f172a;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.noteSub{fill:#334155;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.rowLabel{fill:#fef3c7;stroke:#fcd34d}
+.rowLabelText{fill:#78350f;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.sideCard{fill:#ffffff;stroke:#cbd5e1;stroke-width:1}
+.sideTitle{fill:#0f172a;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.sideSub{fill:#334155;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.footer{fill:#64748b;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+</style>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowHead"/></marker>
+</defs>
+<rect x="0" y="0" width="1720" height="1340" fill="#ffffff"/>
+<text x="40" y="44" class="title" font-size="24" font-weight="700">观潮 MacroBay · 系统架构总览（产品壳 → 能力层 → 平台）</text>
+<text x="40" y="68" class="subtitle" font-size="12">2026-12-22 实测 · refactor/framework @ 9407d585c · 产品 products/crypto（id: crypto） · 能力包按 manifest 实际清单</text>
+<rect x="30" y="88" width="1300" height="164" rx="10" class="layer shell"/>
+<text x="48" y="112" class="layerTitle" font-size="14" font-weight="700">apps/desktop-shell · 通用壳</text>
+<text x="1260" y="112" class="layerSub" text-anchor="end" font-size="11">Electron 主进程 / preload / React 渲染壳</text>
+<rect x="50" y="128" width="296" height="96" rx="10" class="chip"/>
+<text x="62" y="150" class="chipTitle" font-size="13" font-weight="600">Electron 主进程</text>
+<text x="62" y="169" class="chipSub" font-size="10.5">窗口 · 菜单 · 托盘 · IPC · 能力装配</text>
+<rect x="361" y="128" width="296" height="96" rx="10" class="chip"/>
+<text x="373" y="150" class="chipTitle" font-size="13" font-weight="600">preload 桥</text>
+<text x="373" y="169" class="chipSub" font-size="10.5">window.platform 窄接口</text>
+<rect x="672" y="128" width="296" height="96" rx="10" class="chip"/>
+<text x="684" y="150" class="chipTitle" font-size="13" font-weight="600">React 工作区壳</text>
+<text x="684" y="169" class="chipSub" font-size="10.5">导航 · 设置壳 · Agent/助手页</text>
+<rect x="983" y="128" width="296" height="96" rx="10" class="chip"/>
+<text x="995" y="150" class="chipTitle" font-size="13" font-weight="600">通用 UI 与主题</text>
+<text x="995" y="169" class="chipSub" font-size="10.5">platform/ui · i18n · 布局</text>
+<rect x="30" y="268" width="1300" height="186" rx="10" class="layer product"/>
+<text x="48" y="292" class="layerTitle" font-size="14" font-weight="700">products/crypto · 产品壳（只留壳）</text>
+<text x="1260" y="292" class="layerSub" text-anchor="end" font-size="11">productId: crypto · 显示名：数字货币 / Crypto</text>
+<rect x="50" y="308" width="296" height="126" rx="10" class="chip productChip"/>
+<text x="62" y="332" class="chipTitle" font-size="12.5" font-weight="600">product.manifest.ts</text>
+<text x="62" y="352" class="chipSub" font-size="10">id: crypto · notificationNamespace: market-intelligence</text>
+<text x="62" y="367" class="chipSub" font-size="10">capabilities[12] · serviceRoutes · agents(默认助手) · shellContributions</text>
+<rect x="361" y="308" width="296" height="126" rx="10" class="chip productChip"/>
+<text x="373" y="332" class="chipTitle" font-size="12.5" font-weight="600">contracts/</text>
+<text x="373" y="352" class="chipSub" font-size="10">IPC 方法名 / 路由形状 / 默认助手身份（4 个）</text>
+<rect x="672" y="308" width="296" height="126" rx="10" class="chip productChip"/>
+<text x="684" y="332" class="chipTitle" font-size="12.5" font-weight="600">catalogs/</text>
+<text x="684" y="352" class="chipSub" font-size="10">角色目录 · 通知审批/事件键 · 分析目录（7 个）</text>
+<rect x="983" y="308" width="296" height="126" rx="10" class="chip productChip"/>
+<text x="995" y="332" class="chipTitle" font-size="12.5" font-weight="600">desktop/</text>
+<text x="995" y="352" class="chipSub" font-size="10">页面组合 · 挂载位 · 产品主题文案 · 薄传输客户端</text>
+<rect x="30" y="472" width="1300" height="446" rx="10" class="layer cap"/>
+<text x="48" y="496" class="layerTitle" font-size="14" font-weight="700">capabilities/ · 能力层（不感知产品）</text>
+<text x="1260" y="496" class="layerSub" text-anchor="end" font-size="11">12 个能力包 + 5 个公共件（data-sources 为 kind: common）</text>
+<rect x="50" y="514" width="202" height="52" rx="10" class="chip packChip"/>
+<text x="62" y="536" class="chipTitle" font-size="12.5" font-weight="600">briefing</text>
+<text x="62" y="554" class="chipSub" font-size="9.5">index/ui/browser · agents · jobs</text>
+<rect x="262" y="514" width="202" height="52" rx="10" class="chip packChip"/>
+<text x="274" y="536" class="chipTitle" font-size="12.5" font-weight="600">derivatives</text>
+<text x="274" y="554" class="chipSub" font-size="9.5">index/ui/browser · agents · jobs</text>
+<rect x="474" y="514" width="202" height="52" rx="10" class="chip packChip"/>
+<text x="486" y="536" class="chipTitle" font-size="12.5" font-weight="600">event-watch</text>
+<text x="486" y="554" class="chipSub" font-size="9.5">index/ui/browser · agents · jobs</text>
+<rect x="686" y="514" width="202" height="52" rx="10" class="chip packChip"/>
+<text x="698" y="536" class="chipTitle" font-size="12.5" font-weight="600">funds-ledger</text>
+<text x="698" y="554" class="chipSub" font-size="9.5">index/ui/browser · agents · jobs</text>
+<rect x="898" y="514" width="202" height="52" rx="10" class="chip packChip"/>
+<text x="910" y="536" class="chipTitle" font-size="12.5" font-weight="600">intelligence</text>
+<text x="910" y="554" class="chipSub" font-size="9.5">index/ui/browser · agents · jobs</text>
+<rect x="1110" y="514" width="202" height="52" rx="10" class="chip packChip"/>
+<text x="1122" y="536" class="chipTitle" font-size="12.5" font-weight="600">macro-research</text>
+<text x="1122" y="554" class="chipSub" font-size="9.5">index/ui/browser · agents · jobs</text>
+<rect x="50" y="576" width="202" height="52" rx="10" class="chip packChip"/>
+<text x="62" y="598" class="chipTitle" font-size="12.5" font-weight="600">market-open</text>
+<text x="62" y="616" class="chipSub" font-size="9.5">index/ui/browser · agents · jobs</text>
+<rect x="262" y="576" width="202" height="52" rx="10" class="chip packChip"/>
+<text x="274" y="598" class="chipTitle" font-size="12.5" font-weight="600">market-watch</text>
+<text x="274" y="616" class="chipSub" font-size="9.5">index/ui/browser · agents · jobs</text>
+<rect x="474" y="576" width="202" height="52" rx="10" class="chip packChip"/>
+<text x="486" y="598" class="chipTitle" font-size="12.5" font-weight="600">retrospect</text>
+<text x="486" y="616" class="chipSub" font-size="9.5">index/ui/browser · agents · jobs</text>
+<rect x="686" y="576" width="202" height="52" rx="10" class="chip packChip"/>
+<text x="698" y="598" class="chipTitle" font-size="12.5" font-weight="600">sentiment</text>
+<text x="698" y="616" class="chipSub" font-size="9.5">index/ui/browser · agents · jobs</text>
+<rect x="898" y="576" width="202" height="52" rx="10" class="chip packChip"/>
+<text x="910" y="598" class="chipTitle" font-size="12.5" font-weight="600">trading-desk</text>
+<text x="910" y="616" class="chipSub" font-size="9.5">index/ui/browser · agents · jobs</text>
+<rect x="1110" y="576" width="202" height="52" rx="10" class="chip packChip"/>
+<text x="1122" y="598" class="chipTitle" font-size="12.5" font-weight="600">we-media</text>
+<text x="1122" y="616" class="chipSub" font-size="9.5">index/ui/browser · agents · jobs</text>
+<rect x="50" y="648" width="242" height="74" rx="10" class="chip commonChip"/>
+<text x="62" y="670" class="chipTitle" font-size="12.5" font-weight="600">data-sources</text>
+<text x="62" y="689" class="chipSub" font-size="9.5">kind: common · 站点级数据源</text>
+<text x="62" y="703" class="chipSub" font-size="9.5">readPorts · jobs(5) · 站点级数据源</text>
+<rect x="302" y="648" width="242" height="74" rx="10" class="chip commonChip"/>
+<text x="314" y="670" class="chipTitle" font-size="12.5" font-weight="600">settings-hub</text>
+<text x="314" y="689" class="chipSub" font-size="9.5">设置抽屉通用能力（仅 ui/index.ts）</text>
+<rect x="554" y="648" width="242" height="74" rx="10" class="chip commonChip"/>
+<text x="566" y="670" class="chipTitle" font-size="12.5" font-weight="600">shared-contracts</text>
+<text x="566" y="689" class="chipSub" font-size="9.5">跨能力纯契约与形状</text>
+<rect x="806" y="648" width="242" height="74" rx="10" class="chip commonChip"/>
+<text x="818" y="670" class="chipTitle" font-size="12.5" font-weight="600">shared-skills</text>
+<text x="818" y="689" class="chipSub" font-size="9.5">跨能力共享技能（仅文本）</text>
+<rect x="1058" y="648" width="242" height="74" rx="10" class="chip commonChip"/>
+<text x="1070" y="670" class="chipTitle" font-size="12.5" font-weight="600">generated</text>
+<text x="1070" y="689" class="chipSub" font-size="9.5">14 个生成注册表/装配表（勿手改）</text>
+<rect x="50" y="738" width="1260" height="80" rx="10" class="noteBox"/>
+<text x="66" y="760" class="noteTitle" font-size="12" font-weight="700">跨能力规则</text>
+<text x="66" y="780" class="noteSub" font-size="10.5">• 跨能力只走彼此公开入口（index.ts / ui / browser.ts），不深引内部文件、不直接读对方表</text>
+<text x="66" y="798" class="noteSub" font-size="10.5">• 跨能力取数走 readPorts（manifest.readPorts → 生成 capabilityReadPorts → 平台 readPorts.get(owner)），纯只读、按 owner 返回数据</text>
+<text x="66" y="814" class="noteSub" font-size="10.5">• 能力 manifest 声明 agents / sources / settings / cards / entrypoints / jobs / notifications / analysis / runtime / readPorts / ipc</text>
+<rect x="30" y="932" width="1300" height="336" rx="10" class="layer platform"/>
+<text x="48" y="956" class="layerTitle" font-size="14" font-weight="700">platform/ · 通用层（不 import 产品与能力实现，只消费生成注册表 + 注入端口）</text>
+<rect x="48" y="978" width="120" height="58" rx="10" class="rowLabel"/>
+<text x="108" y="1012" class="rowLabelText" text-anchor="middle" font-size="11.5" font-weight="600">装配/注册</text>
+<rect x="180" y="978" width="264" height="58" rx="10" class="chip platformChip"/>
+<text x="190" y="998" class="chipTitle" font-size="11.5" font-weight="600">capability-registry</text>
+<text x="190" y="1016" class="chipSub" font-size="9.5">生成 + capabilityAssembly 校验/装配</text>
+<rect x="460" y="978" width="264" height="58" rx="10" class="chip platformChip"/>
+<text x="470" y="998" class="chipTitle" font-size="11.5" font-weight="600">product-registry</text>
+<text x="470" y="1016" class="chipSub" font-size="9.5">manifest 校验 · 生成器 · 边界守卫</text>
+<rect x="740" y="978" width="264" height="58" rx="10" class="chip platformChip"/>
+<text x="750" y="998" class="chipTitle" font-size="11.5" font-weight="600">product-identity</text>
+<text x="750" y="1016" class="chipSub" font-size="9.5">旧 productId → crypto 别名迁移</text>
+<rect x="1020" y="978" width="264" height="58" rx="10" class="chip platformChip"/>
+<text x="1030" y="998" class="chipTitle" font-size="11.5" font-weight="600">contracts · product-manifest</text>
+<text x="1030" y="1016" class="chipSub" font-size="9.5">公共契约与清单类型</text>
+<rect x="48" y="1050" width="120" height="58" rx="10" class="rowLabel"/>
+<text x="108" y="1084" class="rowLabelText" text-anchor="middle" font-size="11.5" font-weight="600">AI/协作</text>
+<rect x="180" y="1050" width="264" height="58" rx="10" class="chip platformChip"/>
+<text x="190" y="1070" class="chipTitle" font-size="11.5" font-weight="600">ai</text>
+<text x="190" y="1088" class="chipSub" font-size="9.5">analysis-run · providers · web-search</text>
+<rect x="460" y="1050" width="264" height="58" rx="10" class="chip platformChip"/>
+<text x="470" y="1070" class="chipTitle" font-size="11.5" font-weight="600">agent-hall</text>
+<text x="470" y="1088" class="chipSub" font-size="9.5">工作记录 · 名册 · 能力入口</text>
+<rect x="740" y="1050" width="264" height="58" rx="10" class="chip platformChip"/>
+<text x="750" y="1070" class="chipTitle" font-size="11.5" font-weight="600">mcp · agent frameworks</text>
+<text x="750" y="1088" class="chipSub" font-size="9.5">可替换框架适配器</text>
+<rect x="1020" y="1050" width="264" height="58" rx="10" class="chip platformChip"/>
+<text x="1030" y="1070" class="chipTitle" font-size="11.5" font-weight="600">skills · tools</text>
+<text x="1030" y="1088" class="chipSub" font-size="9.5">通用工具与技能</text>
+<rect x="48" y="1122" width="120" height="58" rx="10" class="rowLabel"/>
+<text x="108" y="1156" class="rowLabelText" text-anchor="middle" font-size="11.5" font-weight="600">运行</text>
+<rect x="180" y="1122" width="264" height="58" rx="10" class="chip platformChip"/>
+<text x="190" y="1142" class="chipTitle" font-size="11.5" font-weight="600">jobs</text>
+<text x="190" y="1160" class="chipSub" font-size="9.5">调度表 · job_runs.capability_id</text>
+<rect x="460" y="1122" width="264" height="58" rx="10" class="chip platformChip"/>
+<text x="470" y="1142" class="chipTitle" font-size="11.5" font-weight="600">notifications</text>
+<text x="470" y="1160" class="chipSub" font-size="9.5">命名空间 → 产品映射 · 投递</text>
+<rect x="740" y="1122" width="264" height="58" rx="10" class="chip platformChip"/>
+<text x="750" y="1142" class="chipTitle" font-size="11.5" font-weight="600">message-bus</text>
+<text x="750" y="1160" class="chipSub" font-size="9.5">进程内事件总线</text>
+<rect x="1020" y="1122" width="264" height="58" rx="10" class="chip platformChip"/>
+<text x="1030" y="1142" class="chipTitle" font-size="11.5" font-weight="600">channels · observability</text>
+<text x="1030" y="1160" class="chipSub" font-size="9.5">渠道与可观测</text>
+<rect x="48" y="1194" width="120" height="58" rx="10" class="rowLabel"/>
+<text x="108" y="1228" class="rowLabelText" text-anchor="middle" font-size="11.5" font-weight="600">基础</text>
+<rect x="180" y="1194" width="264" height="58" rx="10" class="chip platformChip"/>
+<text x="190" y="1214" class="chipTitle" font-size="11.5" font-weight="600">storage · secrets</text>
+<text x="190" y="1232" class="chipSub" font-size="9.5">SQLite 平台库 · 加密密钥库</text>
+<rect x="460" y="1194" width="264" height="58" rx="10" class="chip platformChip"/>
+<text x="470" y="1214" class="chipTitle" font-size="11.5" font-weight="600">network</text>
+<text x="470" y="1232" class="chipSub" font-size="9.5">platformFetch / platformWebSocket</text>
+<rect x="740" y="1194" width="264" height="58" rx="10" class="chip platformChip"/>
+<text x="750" y="1214" class="chipTitle" font-size="11.5" font-weight="600">settings · ui · workspace</text>
+<text x="750" y="1232" class="chipSub" font-size="9.5">设置 schema · 设计系统 · 面板</text>
+<rect x="1020" y="1194" width="264" height="58" rx="10" class="chip platformChip"/>
+<text x="1030" y="1214" class="chipTitle" font-size="11.5" font-weight="600">desktop · time · home</text>
+<text x="1030" y="1232" class="chipSub" font-size="9.5">主进程入口 · IPC · 时间 · 首页</text>
+<line x1="670" y1="252" x2="670" y2="266" class="flow" marker-end="url(#arrow)"/>
+<text x="680" y="263" class="flowLabel" font-size="10.5">读取生成 shellRegistry / productManifests / productRuntimeEntries（构建期生成，不 import 产品实现）</text>
+<line x1="670" y1="454" x2="670" y2="470" class="flow" marker-end="url(#arrow)"/>
+<text x="680" y="466" class="flowLabel" font-size="10.5">manifest.capabilities 启用能力；页面经 @capabilities/&lt;name&gt;/ui 组合挂载</text>
+<line x1="670" y1="918" x2="670" y2="930" class="flow" marker-end="url(#arrow)"/>
+<text x="680" y="928" class="flowLabel" font-size="10.5">能力调用平台：platformFetch / @platform/jobs / agent-hall / notifications / storage / ui</text>
+<rect x="46" y="258" width="236" height="10" rx="3" class="redLine"/>
+<text x="150" y="264" class="redLabel" text-anchor="middle" font-size="10">✕ 平台不得 import 能力/产品实现</text>
+<rect x="46" y="462" width="184" height="10" rx="3" class="redLine"/>
+<text x="138" y="468" class="redLabel" text-anchor="middle" font-size="10">✕ 能力不得 import 产品</text>
+<rect x="1350" y="88" width="340" height="168" rx="10" class="sideCard"/>
+<text x="1364" y="112" class="sideTitle" font-size="12.5" font-weight="700">① 依赖方向（只有一条）</text>
+<text x="1364" y="132" class="sideSub" font-size="10">products/*  →  capabilities/*  →  platform/*</text>
+<text x="1364" y="148" class="sideSub" font-size="10">• 产品只做壳：只组合页面、启用能力、挂路由</text>
+<text x="1364" y="164" class="sideSub" font-size="10">• 能力做领域：源项、采集、存储、分析、UI 卡片</text>
+<text x="1364" y="180" class="sideSub" font-size="10">• 平台做通用：AI 运行、作业、通知、存储、网络</text>
+<text x="1364" y="196" class="sideSub" font-size="10">• 平台不 import 产品/能力实现（只读 generated 注册表）</text>
+<text x="1364" y="212" class="sideSub" font-size="10">• 能力不感知产品：不写死产品 id / 名称 / 路由，</text>
+<text x="1364" y="228" class="sideSub" font-size="10">  不拿 productId 做业务判断</text>
+<text x="1364" y="244" class="sideSub" font-size="10">• 跨层反向边或同层横引 = 边界守卫红</text>
+<rect x="1350" y="270" width="340" height="208" rx="10" class="sideCard"/>
+<text x="1364" y="294" class="sideTitle" font-size="12.5" font-weight="700">② 构建期生成注册表（勿手改）</text>
+<text x="1364" y="314" class="sideSub" font-size="10">capabilities/generated/（14 个）：</text>
+<text x="1364" y="330" class="sideSub" font-size="10">capabilityRegistry · capabilityAssembly</text>
+<text x="1364" y="346" class="sideSub" font-size="10">capabilityReadPorts · capabilityJobs · capabilityTools</text>
+<text x="1364" y="362" class="sideSub" font-size="10">capabilityAgentRoles · capabilityAnalysisHooks</text>
+<text x="1364" y="378" class="sideSub" font-size="10">analysisHooksSwitches · capabilityAnalysisRoleProjection</text>
+<text x="1364" y="394" class="sideSub" font-size="10">capabilityWorkLogActors · capabilitySettingsLoaders</text>
+<text x="1364" y="410" class="sideSub" font-size="10">capabilitySurfaceLoaders · capabilityWindowLoaders</text>
+<text x="1364" y="426" class="sideSub" font-size="10">sourceRegistry</text>
+<text x="1364" y="442" class="sideSub" font-size="10">products/generated/（8 个）：</text>
+<text x="1364" y="458" class="sideSub" font-size="10">productManifests · shellRegistry · productServiceRoutes</text>
+<text x="1364" y="474" class="sideSub" font-size="10">productRuntimeEntries · productAgentToolCatalogs</text>
+<text x="1364" y="490" class="sideSub" font-size="10">productNotificationCatalogs · productNotificationCopy</text>
+<text x="1364" y="506" class="sideSub" font-size="10">productSkillsRoots</text>
+<rect x="1350" y="492" width="340" height="174" rx="10" class="sideCard"/>
+<text x="1364" y="516" class="sideTitle" font-size="12.5" font-weight="700">③ 作业归属：capabilityId</text>
+<text x="1364" y="536" class="sideSub" font-size="10">• 能力在 capability.manifest.ts 的 jobs 声明作业</text>
+<text x="1364" y="552" class="sideSub" font-size="10">• manifest.jobs → capabilityJobs（带 capabilityId）</text>
+<text x="1364" y="568" class="sideSub" font-size="10">• 平台按启用能力寄存器注册 handler 与调度</text>
+<text x="1364" y="584" class="sideSub" font-size="10">• job_runs.capability_id 为归属字段（capabilityId）</text>
+<text x="1364" y="600" class="sideSub" font-size="10">• job_runs.product_id 是历史列：只做旧行兼容，</text>
+<text x="1364" y="616" class="sideSub" font-size="10">  旧行按 definition_id 回填 capability_id，不再作为归属</text>
+<text x="1364" y="632" class="sideSub" font-size="10">• 兼容原因：已保存的作业 id 前缀不改名（零变化）</text>
+<rect x="1350" y="680" width="340" height="170" rx="10" class="sideCard"/>
+<text x="1364" y="704" class="sideTitle" font-size="12.5" font-weight="700">④ 通知命名空间（兼容值，不是产品身份）</text>
+<text x="1364" y="724" class="sideSub" font-size="10">• product.manifest.ts:</text>
+<text x="1364" y="740" class="sideSub" font-size="10">  id: crypto</text>
+<text x="1364" y="756" class="sideSub" font-size="10">  notificationNamespace: market-intelligence</text>
+<text x="1364" y="772" class="sideSub" font-size="10">• 平台把通知命名空间映射到当前产品 crypto；</text>
+<text x="1364" y="788" class="sideSub" font-size="10">  事件 id / 审批表 / producer claims / 文案键</text>
+<text x="1364" y="804" class="sideSub" font-size="10">  继续用 market-intelligence.* 前缀</text>
+<text x="1364" y="820" class="sideSub" font-size="10">• 旧签署表与旧通知记录不迁移、不重签；</text>
+<text x="1364" y="836" class="sideSub" font-size="10">  产品身份（目录、productId、数据目录、路由）</text>
+<text x="1364" y="852" class="sideSub" font-size="10">  一律用 crypto</text>
+<rect x="1350" y="864" width="340" height="174" rx="10" class="sideCard"/>
+<text x="1364" y="888" class="sideTitle" font-size="12.5" font-weight="700">⑤ 边界守卫（均可反向跑红）</text>
+<text x="1364" y="908" class="sideSub" font-size="10">• productBoundary：platform/**、shell 源码</text>
+<text x="1364" y="924" class="sideSub" font-size="10">  不得 import 产品实现（只允许 @products/generated/*）；</text>
+<text x="1364" y="940" class="sideSub" font-size="10">  只认产品身份形态：products/crypto、@products/crypto、</text>
+<text x="1364" y="956" class="sideSub" font-size="10">  crypto. 前缀、/crypto/ 路由、jobDefinitionIdOf('crypto'</text>
+<text x="1364" y="972" class="sideSub" font-size="10">  等身份参数——不按裸词 crypto 匹配（node:crypto 合法）</text>
+<text x="1364" y="988" class="sideSub" font-size="10">• dataLayerBoundary：products→capabilities→platform；</text>
+<text x="1364" y="1004" class="sideSub" font-size="10">  能力跨包只走 index/ui/browser 公开入口</text>
+<text x="1364" y="1020" class="sideSub" font-size="10">• productShellBoundary（G20）：产品只留 manifest、</text>
+<text x="1364" y="1036" class="sideSub" font-size="10">  contracts、catalogs、desktop，不许退回业务目录</text>
+<rect x="1350" y="1052" width="340" height="216" rx="10" class="sideCard"/>
+<text x="1364" y="1076" class="sideTitle" font-size="12.5" font-weight="700">⑥ 实测基线（2026-12-22 09:10，9407d585c）</text>
+<text x="1364" y="1096" class="sideSub" font-size="10">• products/crypto：只有 README、product.manifest.ts、</text>
+<text x="1364" y="1112" class="sideSub" font-size="10">  contracts/(4)、catalogs/(7)、desktop/；</text>
+<text x="1364" y="1128" class="sideSub" font-size="10">  非测试 ts/tsx 49；无 service/ application/ jobs/</text>
+<text x="1364" y="1144" class="sideSub" font-size="10">• 能力包 12 个（均有 capability.manifest.ts）：</text>
+<text x="1364" y="1160" class="sideSub" font-size="10">  briefing derivatives event-watch funds-ledger</text>
+<text x="1364" y="1176" class="sideSub" font-size="10">  intelligence macro-research market-open market-watch</text>
+<text x="1364" y="1192" class="sideSub" font-size="10">  retrospect sentiment trading-desk we-media</text>
+<text x="1364" y="1208" class="sideSub" font-size="10">• 公共件：data-sources（kind: common，有 manifest）、</text>
+<text x="1364" y="1224" class="sideSub" font-size="10">  settings-hub、shared-contracts、shared-skills</text>
+<text x="1364" y="1240" class="sideSub" font-size="10">• capabilities 非测试 ts/tsx 2388；platform 1322</text>
+<text x="1364" y="1256" class="sideSub" font-size="10">• 作业：capabilityJobs 生成；平台按启用能力注册</text>
+<text x="1364" y="1272" class="sideSub" font-size="10">• 旧图 macrobay-architecture.* 保留为历史，指向本图</text>
+<text x="40" y="1300" class="footer" font-size="10.5">依赖方向：products/* → capabilities/* → platform/*    ｜    产品只做壳 · 能力做领域 · 平台做通用    ｜    旧架构图 macrobay-architecture.* 仅作历史</text>
+</svg>

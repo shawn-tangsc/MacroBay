@@ -1,0 +1,98 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createJobRuntime } from '@platform/jobs'
+
+import { configureIntelligenceRuntime } from '../analysis/intelligenceRuntime'
+import { intelligenceReadPorts } from '../public-query/intelligenceReadPorts'
+import { handleGetSourceHealthTool, handleQueryRelatedEventsTool } from './intelligenceQueryTools'
+import { handleGetNewsMaterial, handleQueryNewsSentiment } from './newsTools'
+import {
+  handleGetOperationsHealthTool,
+  handleGetTranslationStatusTool,
+  handleListIntelligenceSourcesTool
+} from './intelligenceSourceOpsTools'
+import {
+  handleGetDailyPulseTool,
+  handleGetIntelligenceTimelineTool,
+  handleGetLatestConclusionTool
+} from './intelligenceReadTools'
+
+const AS_OF = '2026-12-21T00:00:00.000Z'
+let dir: string | undefined
+let jobRuntime: ReturnType<typeof createJobRuntime> | undefined
+
+afterEach(() => {
+  configureIntelligenceRuntime(undefined)
+  jobRuntime?.stopAll()
+  jobRuntime = undefined
+  if (dir !== undefined) {
+    rmSync(dir, { recursive: true, force: true })
+    dir = undefined
+  }
+})
+
+describe('intelligence tool runtime binding', () => {
+  it('binds query and news tools from the self runtime built by configureIntelligenceRuntime', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'intelligence-tool-runtime-'))
+    jobRuntime = createJobRuntime()
+    configureIntelligenceRuntime({
+      productId: 'test-product',
+      dataDir: dir,
+      now: () => AS_OF,
+      newId: () => 'id-1',
+      jobRuntime,
+      workerRuntime: {},
+      eventBusRuntime: {},
+      ipc: { register: vi.fn(), emit: vi.fn() },
+      notifications: { submit: vi.fn(), resolvePushChannels: vi.fn() },
+      platformFetch: vi.fn(async () => new Response('{}')),
+      structuredModelInvocation: { invoke: vi.fn(async () => ({})) },
+      analysisRepository: {
+        listConclusions: () => [],
+        getSummary: () => undefined,
+        predictionsOfConclusion: () => []
+      },
+      readPorts: { get: () => undefined },
+      getAppLanguage: async () => 'zh-CN',
+      getTimeZone: () => 'UTC',
+      getProviderState: async () => ({}),
+      getNetworkSettings: async () => ({}),
+      createPlatformWebSocket: () => (class {} as never)
+    } as never)
+
+    await expect(handleQueryRelatedEventsTool({ asOf: AS_OF })).resolves.toMatchObject({ asOf: AS_OF })
+    await expect(handleGetSourceHealthTool({ asOf: AS_OF })).resolves.toMatchObject({ asOf: AS_OF })
+
+    const news = await handleQueryNewsSentiment({ asOf: AS_OF, window: '24h' }) as Record<string, unknown>
+    expect(news.caveats).not.toContain('news-sentiment-unavailable')
+
+    await expect(handleGetNewsMaterial({ itemId: 'missing-item' })).resolves.toMatchObject({
+      state: 'unavailable',
+      reason: 'material-not-found'
+    })
+    await expect(handleGetNewsMaterial({ title: 'missing-title', publishedAt: AS_OF })).resolves.toMatchObject({
+      state: 'unavailable',
+      reason: 'item-not-found'
+    })
+
+    // 源运维 / 翻译状态 4 条工具：getDetail 走自建 sourcesService，翻译状态走自建 translationService。
+    await expect(handleListIntelligenceSourcesTool({})).resolves.toBeDefined()
+    await expect(handleGetOperationsHealthTool({})).resolves.toBeDefined()
+    await expect(handleGetTranslationStatusTool({})).resolves.toBeDefined()
+
+    // 情报读口 3 条工具：时间线走自建 service，最新结论走 AR 仓储，脉搏走跨能力读口。
+    await expect(handleGetIntelligenceTimelineTool({ view: 'timeline', limit: 5 })).resolves.toBeDefined()
+    await expect(handleGetLatestConclusionTool({ asOf: AS_OF })).resolves.toMatchObject({ state: 'empty', asOf: AS_OF })
+    await expect(handleGetDailyPulseTool({ asOf: AS_OF })).resolves.toBeDefined()
+
+    // 跨能力共享读口（event-watch / macro-research 经 ports.readPorts.get('intelligence') 取）：
+    // 四项必须暴露且指向自建运行时持有的同一份实例，清理时不能被删掉。
+    expect(intelligenceReadPorts.sourceProfileStore).toBeDefined()
+    expect(intelligenceReadPorts.rawRecordStore).toBeDefined()
+    expect(intelligenceReadPorts.fetchText).toBeTypeOf('function')
+    expect(intelligenceReadPorts.listMetricEvents()).toEqual([])
+  })
+})

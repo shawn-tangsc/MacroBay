@@ -13,19 +13,17 @@ import { isBuiltInSettingsPanelId } from './navigation/builtInNavEntries'
 import {
   LazyAboutSettingsPage,
   LazyAgentRolesSettingsPage,
-  LazyAssistantLibrarySettingsPage,
   LazyChannelSettingsPage,
   LazyLocalMcpSettingsPage,
   LazyNotificationSettingsScreen,
+  LazyScheduledJobsSettingsPage,
   LazyStorageCacheSettingsPage,
-  LazyTaskAutomationSettingsPage,
   LazyWebSearchSettingsPage,
   SettingsPaneFallback
 } from './settings/lazySettingsPages'
 import { AppShellPreferencesPane } from './AppShellPreferencesPane'
 import { SettingsReadFailureBanner, SettingsResetDangerZone } from './settings/SettingsFileRecovery'
 import { ProductContributionHost } from './workspace/ProductContributionHost'
-import { ModelServiceDefaultModelsSection } from './model-service/ModelServiceDefaultModelsSection'
 import { ModelServiceLoadSurface } from './model-service/ModelServiceLoadSurface'
 import type { SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
 import type { useModelServiceProviders } from './model-service/useModelServiceProviders'
@@ -51,7 +49,6 @@ export type AppShellSettingsLayoutProps = {
   onUpdateNetworkSettings: (patch: Partial<NetworkSettings>) => Promise<void>
   onDraftSettingsChange: React.Dispatch<React.SetStateAction<AppSettings>>
   onRunProxySelfTest: () => Promise<void>
-  onManageAssistants: () => void
   focusEntityId: string | null
   appInfoName: string
   proxySelfTest: { running: boolean; result: ProxySelfTestResult | null }
@@ -71,12 +68,11 @@ export function AppShellSettingsLayout(props: AppShellSettingsLayoutProps): Reac
     noticeText, resolveText: preferencesText, settingsPanelKey, onSelectPanel, navGroups: settingsNavGroups,
     productSettingsEntries, providersState, providers, onReloadProviders: reloadProviders,
     onUpdateSettings: updateSettings, onUpdateNetworkSettings: updateNetworkSettings,
-    onDraftSettingsChange: setSettings, onRunProxySelfTest: runProxySelfTest, onManageAssistants,
+    onDraftSettingsChange: setSettings, onRunProxySelfTest: runProxySelfTest,
     focusEntityId, appInfoName, proxySelfTest, proxySelfTestView, modelService
   } = props
   const productSettingsEntry = findProductSettingsEntry(settingsPanelKey, productSettingsEntries)
   const setSettingsPanelKey = onSelectPanel
-  const setActiveNavKey = (_key: string): void => onManageAssistants()
 
   return (
     <div className="settings-layout-shell">
@@ -120,20 +116,9 @@ export function AppShellSettingsLayout(props: AppShellSettingsLayoutProps): Reac
             state={providersState}
             onRetry={() => void reloadProviders()}>
             <div className="model-service-with-defaults" data-model-service-with-defaults>
-              <ModelServiceDefaultModelsSection
-                labels={t.models}
-                providers={providers}
-                values={settings.modelDefaults}
-                onChange={(field, value) => {
-                  void updateSettings({ modelDefaults: { ...settings.modelDefaults, [field]: value } })
-                }}
-              />
               {modelService}
             </div>
           </ModelServiceLoadSurface>
-        ) : null}
-        {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'assistant-library' ? (
-          pane(<LazyAssistantLibrarySettingsPage language={settings.language} onManageAssistants={() => setActiveNavKey('assistants')} />)
         ) : null}
         {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'ai-roles' ? (
           pane(<LazyAgentRolesSettingsPage language={settings.language} />)
@@ -147,8 +132,8 @@ export function AppShellSettingsLayout(props: AppShellSettingsLayoutProps): Reac
         {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'storage-cache' ? (
           pane(<LazyStorageCacheSettingsPage language={settings.language} />)
         ) : null}
-        {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'task-automation' ? (
-          pane(<LazyTaskAutomationSettingsPage language={settings.language} focusTaskId={focusEntityId} />)
+        {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'scheduled-jobs' ? (
+          pane(<LazyScheduledJobsSettingsPage language={settings.language} />)
         ) : null}
         {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'channels' ? (
           pane(<LazyChannelSettingsPage language={settings.language} />)

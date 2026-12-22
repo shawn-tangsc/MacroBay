@@ -1,0 +1,80 @@
+/**
+ * 宽屏两栏（设计稿 2026-12-17 版）的样式守卫。
+ *
+ * CSS 没法在单测里「跑一遍」看效果，所以这里钉的是**设计生效值的原样转写**：断点、列宽、行结构、
+ * 右栏三块的比例、卡片/任务/监听帧的尺寸。改这些值等于改设计，会在这里先红。
+ */
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { describe, expect, it } from 'vitest'
+
+const CSS = readFileSync(join(import.meta.dirname, 'home.css'), 'utf8')
+
+/** 取一个媒体查询块（从 `@media ...` 到配对的右花括号）。 */
+function mediaBlock(header: string): string {
+  const start = CSS.indexOf(header)
+  if (start < 0) return ''
+  let depth = 0
+  let index = start
+  for (; index < CSS.length; index += 1) {
+    const char = CSS[index]
+    if (char === '{') depth += 1
+    else if (char === '}') {
+      depth -= 1
+      if (depth === 0) return CSS.slice(start, index + 1)
+    }
+  }
+  return CSS.slice(start)
+}
+
+const WIDE = mediaBlock('@media (min-width: 1400px) and (orientation: landscape)')
+
+const declared = (selector: string, property: string): string | null => {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+  // 选择器必须从行首开始：否则 `.mbh-cards` 会命中 `.mbh-panel-left > .mbh-cards` 那条。
+  const rule = new RegExp(`(?:^|\\n)\\s*${escaped}\\s*\\{([^}]*)\\}`, 'u').exec(WIDE)
+  if (rule === null) return null
+  const line = new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*([^;]+)`, 'u').exec(rule[1] ?? '')
+  return line?.[1]?.trim() ?? null
+}
+
+describe('宽屏两栏样式', () => {
+  it('断点是设计值 min-width:1400px 且限横屏', () => {
+    expect(WIDE).not.toBe('')
+    expect(WIDE.startsWith('@media (min-width: 1400px) and (orientation: landscape)')).toBe(true)
+  })
+
+  it('两栏结构：行 44px + 1fr；列 1.35fr / minmax(420px,.78fr)；header 跨两列', () => {
+    expect(declared('.mbh-app', 'grid-template-rows')).toBe('44px minmax(0, 1fr)')
+    expect(declared('.mbh-app', 'grid-template-columns')).toBe('minmax(0, 1.35fr) minmax(420px, 0.78fr)')
+    expect(declared('.mbh-header', 'grid-column')).toBe('1 / -1')
+    expect(declared('.mbh-stage', 'grid-column')).toBe('1')
+    expect(declared('.mbh-footer', 'grid-column')).toBe('2')
+    expect(declared('.mbh-footer', 'border-top')).toBe('none')
+    expect(declared('.mbh-footer', 'border-left')).toBe('1px solid rgba(140, 120, 255, 0.15)')
+  })
+
+  it('左栏五行：卡片/值班/任务头/任务区，任务区 minmax(132px,1fr) 可滚', () => {
+    expect(declared('.mbh-panel-left', 'grid-template-rows')).toBe(
+      'auto minmax(0, auto) auto auto minmax(132px, 1fr)'
+    )
+    expect(declared('.mbh-panel-left > .mbh-tasks', 'min-height')).toBe('132px')
+    expect(declared('.mbh-panel-left > .mbh-tasks', 'overflow')).toBe('auto')
+  })
+
+  it('右栏监听帧：26% 高、150–32%；两列网格、列距 14', () => {
+    expect(declared('.mbh-panel-right', 'flex')).toBe('0 0 26%')
+    expect(declared('.mbh-panel-right', 'min-height')).toBe('150px')
+    expect(declared('.mbh-panel-right', 'max-height')).toBe('32%')
+    expect(declared('.mbh-term', 'grid-template-columns')).toBe('minmax(0, 1fr) minmax(0, 1fr)')
+    expect(declared('.mbh-term', 'column-gap')).toBe('14px')
+  })
+
+  it('卡片 6 列、任务 2 列且固定 86px（与竖档同一套）', () => {
+    expect(declared('.mbh-cards', 'grid-template-columns')).toBe('repeat(6, minmax(0, 1fr))')
+    expect(declared('.mbh-day-grid', 'grid-template-columns')).toBe('1fr 1fr')
+    expect(declared('.mbh-day-grid .mbh-task', 'height')).toBe('86px')
+    expect(declared('.mbh-card', 'padding')).toBe('5px 6px')
+  })
+})

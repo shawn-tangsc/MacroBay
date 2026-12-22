@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest'
+
+import { intelligenceCapabilityManifest } from '../capability.manifest'
+import { INTELLIGENCE_IPC_CHANNELS } from '../contracts/intelligenceIpcMethods'
+import { registerIntelligenceIpc, type IntelligenceIpcServicePorts } from './registerIntelligenceIpc'
+import { configureIntelligenceRuntimeForTests } from '../analysis/intelligenceRuntime'
+
+type Handler = (payload?: unknown) => Promise<unknown> | unknown
+
+function collector(): {
+  handlers: Map<string, Handler>
+  register: (productId: string, method: string, handler: Handler) => void
+} {
+  const handlers = new Map<string, Handler>()
+  return {
+    handlers,
+    register: (_productId, method, handler) => {
+      if (handlers.has(method)) throw new Error(`duplicate:${method}`)
+      handlers.set(method, handler)
+    }
+  }
+}
+
+function servicePorts(overrides: Partial<IntelligenceIpcServicePorts> = {}): IntelligenceIpcServicePorts {
+  const service = () => ({
+    getTimeline: (query: unknown) => ({ page: 'timeline', query }),
+    getMonitoringScope: () => ({ page: 'scope' }),
+    ingestNormalizedEvent: (event: unknown) => ({ ingested: event }),
+    getWorkspaceState: (input: unknown) => ({ page: 'workspace', input }),
+    getWorkspaceTimeline: (input: unknown) => ({ page: 'workspace-timeline', input }),
+    getSentimentAggregates: (input: unknown) => ({ page: 'aggregates', input }),
+    getDetail: (input: unknown) => ({ page: 'detail', input }),
+    getOperationsHealth: () => ({ page: 'operations' }),
+    retryItemAssessment: (input: unknown) => ({ page: 'retry', input })
+  }) as never
+  return { service, ...overrides }
+}
+
+describe('intelligence capability IPC registration', () => {
+  it('declares the same channels in manifest ipc and the channel registry', () => {
+    const manifestChannels = intelligenceCapabilityManifest.ipc
+      .map((entry) => entry.channel)
+      .sort()
+    expect(manifestChannels).toEqual(Object.values(INTELLIGENCE_IPC_CHANNELS).sort())
+    expect(new Set(manifestChannels).size).toBe(manifestChannels.length)
+  })
+
+  it('registers every declared channel under the injected productId', () => {
+    const { handlers, register } = collector()
+    registerIntelligenceIpc(register as never, 'test-product', servicePorts())
+    expect([...handlers.keys()].sort()).toEqual(Object.values(INTELLIGENCE_IPC_CHANNELS).sort())
+  })
+
+  it('serves the intelligence service handlers through the injected service', async () => {
+    const { handlers, register } = collector()
+    registerIntelligenceIpc(register as never, 'test-product', servicePorts())
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.getTimeline)!({ filter: 'watchlist', limit: 5 }))
+      .resolves.toEqual({ page: 'timeline', query: { filter: 'watchlist', limit: 5 } })
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.getOperationsHealth)!({}))
+      .resolves.toEqual({ page: 'operations' })
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.retryItemAssessment)!({}))
+      .rejects.toThrow('itemId is required.')
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.getWorkspaceState)!({ view: 'nope' }))
+      .rejects.toThrow('Unknown workspace view')
+  })
+
+  it('fails closed with named errors when news sentiment or queries are not wired', async () => {
+    const { handlers, register } = collector()
+    registerIntelligenceIpc(register as never, 'test-product', servicePorts())
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.getNewsSentiment)!({ asOf: '2026-07-08T00:00:00.000Z' }))
+      .rejects.toThrow('News sentiment is unavailable.')
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.getNewsSentimentPatrol)!({}))
+      .rejects.toThrow('Hot topics patrol is unavailable.')
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.rebuildNewsSentiment)!({}))
+      .rejects.toThrow('News sentiment is unavailable.')
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.querySentimentSnapshot)!({}))
+      .rejects.toThrow('intelligence-ipc-queries-unavailable')
+  })
+
+  it('enqueues the enrich job on rebuild and the score job on rescore/save', async () => {
+    const { handlers, register } = collector()
+    const enqueued: Array<{ jobIds: readonly string[]; payload: unknown }> = []
+    const saved: unknown[] = []
+    registerIntelligenceIpc(register as never, 'test-product', servicePorts({
+      newsSentiment: {
+        query: {
+          query: async (input) => ({ state: 'available', input }),
+          getItem: async (input) => ({ itemId: input.itemId, asOf: input.asOf })
+        },
+        settings: {
+          get: () => ({ enabled: true }),
+          save: async (patch) => {
+            saved.push(patch)
+            return { saved: patch }
+          }
+        },
+        rebuildStorage: () => ({ quarantinedCopy: 'copy-1' }),
+        scoring: {},
+        readPatrol: () => ({ rounds: [] })
+      },
+      enqueuePipelineJobs: async (jobIds, payload) => {
+        enqueued.push({ jobIds, payload })
+      }
+    }))
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.rebuildNewsSentiment)!({}))
+      .resolves.toEqual({ queued: true, quarantinedCopy: 'copy-1' })
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.rescoreNewsSentiment)!({}))
+      .resolves.toEqual({ queued: true })
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.saveNewsSentimentSettings)!({ enabled: false }))
+      .resolves.toEqual({ saved: { enabled: false } })
+    expect(enqueued).toEqual([
+      { jobIds: ['market-intelligence.enrichNewsDocuments'], payload: { rebuild: true } },
+      { jobIds: ['market-intelligence.scoreNewsSentiment'], payload: {} },
+      { jobIds: ['market-intelligence.scoreNewsSentiment'], payload: {} }
+    ])
+    expect(saved).toEqual([{ enabled: false }])
+  })
+
+  it('forwards the six read queries after payload validation', async () => {
+    const { handlers, register } = collector()
+    const called: string[] = []
+    registerIntelligenceIpc(register as never, 'test-product', servicePorts({
+      queries: {
+        querySentimentSnapshot: async (input: { asOf: string }) => {
+          called.push(`snapshot:${input.asOf}`)
+          return { queryType: 'query_sentiment_snapshot' }
+        },
+        querySentimentSeries: async () => ({ queryType: 'query_sentiment_series' }),
+        queryRelatedEvents: async () => ({ queryType: 'query_related_events' }),
+        queryImpactTimeline: async () => ({ queryType: 'query_impact_timeline' }),
+        getSourceHealth: async () => ({ queryType: 'get_source_health' }),
+        getEvidenceExcerpt: async (input: { asOf: string }) => {
+          called.push(`evidence:${input.asOf}`)
+          return { queryType: 'get_evidence_excerpt' }
+        }
+      } as never
+    }))
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.querySentimentSnapshot)!({ asOf: '2026-07-08T10:30:00.000Z' }))
+      .resolves.toEqual({ queryType: 'query_sentiment_snapshot' })
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.getEvidenceExcerpt)!({ asOf: '2026-07-08T10:30:00.000Z', itemId: 'i1' }))
+      .resolves.toEqual({ queryType: 'get_evidence_excerpt' })
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.querySentimentSnapshot)!({}))
+      .rejects.toThrow('asOf is required.')
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.getEvidenceExcerpt)!({ asOf: '2026-07-08T10:30:00.000Z' }))
+      .rejects.toThrow('evidenceRefId, itemId, impactId, or clusterId is required.')
+    expect(called).toEqual(['snapshot:2026-07-08T10:30:00.000Z', 'evidence:2026-07-08T10:30:00.000Z'])
+  })
+
+  it('self-registers from the runtime ports and service ports, once per configure cycle', () => {
+    const { handlers, register } = collector()
+    configureIntelligenceRuntimeForTests({
+      ports: { productId: 'test-product', ipc: { register: register as never, emit: () => undefined } },
+      ipcServices: servicePorts()
+    })
+    expect(handlers.size).toBe(Object.values(INTELLIGENCE_IPC_CHANNELS).length)
+    // 再次 configure 不重复注册（ProductIpcRegistrar 遇重复通道直接抛错）。
+    configureIntelligenceRuntimeForTests({
+      ports: { productId: 'test-product', ipc: { register: register as never, emit: () => undefined } },
+      ipcServices: servicePorts()
+    })
+    expect(handlers.size).toBe(Object.values(INTELLIGENCE_IPC_CHANNELS).length)
+    configureIntelligenceRuntimeForTests(undefined)
+  })
+})

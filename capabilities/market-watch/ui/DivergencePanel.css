@@ -1,0 +1,208 @@
+.mi-divergence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 6px 0 2px;
+}
+/* A quiet day is a footnote to the card above, not a band of its own: no extra padding above the
+   line, so the strip is one text row plus the band's own breathing room. */
+.mi-divergence[data-state='empty'] { padding: 0; }
+/* The `?` leads the content instead of sitting in a title row: there is no title any more. */
+.mi-divergence__lead { flex: none; display: flex; align-items: center; gap: 6px; padding-top: 0; }
+/* 卡面那一行摘要：一个索引，不是结论。所以它整行中性——不用琥珀、不用红、不铺底，
+   方向色只出现在展开区每组的标签上（两张牌方向相反时，摘要行着色必然错一半）。
+   右侧 8px 的 `›` 用字符画：摘要行里不许出现 `<svg>`（界面设计 v2 §四）。 */
+/*
+ * 入口是一个**可点的行**，不是注释（界面设计 2026-11-10）：整行 44 高、左右内距 8、文字 12 / `--font-body`、
+ * 颜色 `--text`。原来它只有 11.5px 的紧凑量和 muted 字色，读者把它读成注解，没人点——用户实测「看不出区别」。
+ * 三个线索要**同时**在：左侧 14px 箭头（展开转 90°）、整行可点、悬停整行换底色。
+ */
+.mi-divergence__summary {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  height: 44px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent;
+  color: var(--text); font: inherit;
+  font-size: var(--font-body); line-height: var(--line-body);
+  text-align: left; text-decoration: none; cursor: pointer;
+}
+/* 安静的一天不是控件：纯文本，没有箭头、没有悬停底、点了没反应——也不占那 44 的行高。 */
+.mi-divergence__summary--static { height: auto; padding: 0; cursor: default; }
+.mi-divergence__summary-text {
+  flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+/* 箭头在左：折叠项���通用语汇。静止时用 muted（不抢正文），悬停/聚焦变正文色。 */
+.mi-divergence__summary-chevron { flex: none; color: var(--muted); transition: transform 120ms ease, color 120ms ease; }
+.mi-divergence__summary:hover { background: var(--surface-soft); }
+.mi-divergence__summary:hover .mi-divergence__summary-chevron,
+.mi-divergence__summary:focus-visible .mi-divergence__summary-chevron { color: var(--text); }
+.mi-divergence__summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mi-divergence__summary[aria-expanded='true'] .mi-divergence__summary-chevron { transform: rotate(90deg); }
+.mi-divergence > .signal-detail { flex-basis: 100%; }
+.mi-divergence__content { display: grid; gap: 5px; flex: 1; min-width: 0; }
+/* A quiet day is one line, not a block: no icon, no heading, no vertical padding to fill. */
+.mi-divergence__quiet { margin: 0; color: var(--mi-dashboard-muted); font-size: 11px; line-height: 1.5; }
+.mi-divergence__meta { display: flex; justify-content: flex-end; margin-bottom: -1px; }
+.mi-divergence__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+/* 读不到那一行：与可点摘要同一行高（44），句末一颗文字动作，不加第二个框。 */
+.mi-divergence__unavailable {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  min-height: 44px; margin: 0; padding: 0 8px;
+  color: var(--mi-dashboard-muted);
+  font-size: var(--font-body); line-height: var(--line-body);
+}
+.mi-divergence__retry {
+  margin-left: auto; padding: 0;
+  border: 0; background: none;
+  color: var(--mi-dashboard-text); font: inherit;
+  text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+}
+.mi-divergence__retry:hover { color: var(--mi-dashboard-lime); }
+.mi-divergence__retry:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The conclusion block carries the weight: a reader scanning the dashboard should see that
+   something here needs attention, the same way an error does but in the caution tone. */
+.mi-divergence__conclusion {
+  padding: 7px 10px;
+  border: 1px solid color-mix(in srgb, var(--mi-dashboard-caution) 42%, transparent);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--mi-dashboard-caution) 12%, var(--mi-dashboard-surface));
+}
+.mi-divergence__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 7px 10px;
+  border-radius: 5px;
+}
+.mi-divergence__status[data-tone='error'] {
+  border: 1px solid color-mix(in srgb, var(--mi-dashboard-negative) 50%, transparent);
+  background: color-mix(in srgb, var(--mi-dashboard-negative) 14%, var(--mi-dashboard-surface));
+  color: var(--mi-dashboard-text);
+}
+.mi-divergence__status b { font-size: 11px; }
+.mi-divergence__status-sub { color: var(--mi-dashboard-muted); font-size: 10px; }
+/* Placement only: size, paint and hover come from the shared button base. */
+.mi-divergence .mi-divergence__act { margin-left: auto; }
+.mi-divergence__judge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--mi-dashboard-line);
+  border-radius: 3px;
+  color: var(--mi-dashboard-muted);
+  font-size: 9px;
+  line-height: 1.4;
+  background: none;
+  cursor: pointer;
+}
+.mi-divergence__judge[data-judged-by='ai'] { color: var(--mi-dashboard-text); border-color: color-mix(in srgb, var(--mi-dashboard-text) 30%, transparent); }
+/* The word "结论" as a bordered label: a reader has to see at a glance that this block is a
+   judgement about the card above, not another reading. */
+.mi-divergence h2 {
+  margin: 0;
+  color: var(--mi-dashboard-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+/* The banner carries the surface; the rows inside drop theirs so the block reads as one object. */
+.mi-divergence__banner {
+  display: grid;
+  gap: 5px;
+  padding: 7px 9px;
+  border: 1px solid var(--mi-dashboard-line);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--mi-dashboard-surface) 78%, var(--mi-dashboard-line));
+}
+.mi-divergence[data-state='empty'] .mi-divergence__banner { background: color-mix(in srgb, var(--mi-dashboard-surface) 92%, transparent); }
+.mi-divergence__rows {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mi-divergence__row {
+  display: grid;
+  gap: 3px;
+  padding: 2px 0 2px 8px;
+  border-left: 2px solid var(--mi-dashboard-line);
+}
+.mi-divergence__row[data-direction='bearish'] { border-left-color: var(--mi-dashboard-negative); }
+.mi-divergence__row[data-direction='bullish'] { border-left-color: var(--mi-dashboard-positive); }
+/* 观察态不是警报：左边线与标签都用中性色，方向色只属于真的背离（界面设计 2026-11-08）。 */
+.mi-divergence__row[data-direction='unpriced'] { border-left-color: var(--mi-dashboard-line); }
+.mi-divergence__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+}
+.mi-divergence__direction { font-size: 11px; font-weight: 650; }
+.mi-divergence__direction[data-direction='bearish'] { color: var(--mi-dashboard-negative); }
+.mi-divergence__direction[data-direction='bullish'] { color: var(--mi-dashboard-positive); }
+.mi-divergence__direction[data-direction='unpriced'] { color: var(--mi-dashboard-muted); }
+.mi-divergence__legs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--mi-dashboard-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+}
+.mi-divergence__leg i {
+  margin-right: 4px;
+  color: var(--mi-dashboard-muted);
+  font-family: inherit;
+  font-style: normal;
+}
+.mi-divergence__mechanism {
+  margin: 0;
+  color: var(--mi-dashboard-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.mi-divergence__asof { margin: 0; color: var(--mi-dashboard-muted); font-size: var(--mi-reading-note-size); line-height: var(--mi-reading-note-line-height); }
+.mi-divergence__invalidation {
+  margin: 0;
+  color: var(--mi-dashboard-muted);
+  font-size: 9px;
+  opacity: 0.8;
+}
+/* retired: the basis moved behind the help icon */
+.mi-divergence__retired {
+  margin: 0;
+  padding-left: 2px;
+  color: var(--mi-dashboard-muted);
+  font-size: 9px;
+  line-height: 1.5;
+  opacity: 0.85;
+}
+.mi-divergence__withheld {
+  display: block;
+  padding-left: 2px;
+  color: var(--mi-dashboard-muted);
+  font-size: 9px;
+  line-height: 1.5;
+}
+.mi-divergence__withheld-title { font-weight: 650; }
+.mi-divergence__withheld-item + .mi-divergence__withheld-item::before { content: '、'; }
+.mi-divergence__withheld-item[data-reason='window-mismatch'] { color: var(--mi-dashboard-caution); }
+
+
+/* 展开区标题行：标题文字在前、ⓘ 紧跟其后，同一行、间距 4px、不换行（界面 2026-11-08）。
+   **不许**推到行尾（`justify-content: flex-end` / `margin-left: auto`）、**不许**放进一行没有文字的行里——
+   那两种写法正是用户在别的卡上连着提两次的毛病：图标与内容脱钩。 */
+.mi-divergence__detail-head { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+.mi-divergence__detail-title {
+  margin: 0; color: var(--mi-dashboard-muted); font-weight: 650;
+  font-size: var(--mi-reading-note-size); line-height: var(--mi-reading-note-line-height);
+}

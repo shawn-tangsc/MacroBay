@@ -9,8 +9,8 @@ import type {
   ChannelConversationSafeView,
   ChannelDeliveryTargetView,
   ChannelManagementSafeView
-} from '../../ai/agent-platform/channels/ChannelManagementContracts'
-import type { ChannelDeliveryResult } from '../../ai/agent-platform/channels/ChannelDeliveryContracts'
+} from '../../channels/ChannelManagementContracts'
+import type { ChannelDeliveryResult } from '../../channels/ChannelDeliveryContracts'
 import type { NotificationRecord } from '../contracts/notificationContracts'
 
 /**

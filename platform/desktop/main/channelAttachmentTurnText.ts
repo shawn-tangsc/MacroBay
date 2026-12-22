@@ -1,9 +1,9 @@
-import type { ChannelInboundPayload } from '../../ai/agent-platform/channels/ChannelInboundContracts'
-import { BYPASS_MCP_SERVER_NAME } from './bypassEmbed/bypassEmbedMcp'
+import type { ChannelInboundPayload } from '../../channels/ChannelInboundContracts'
+import { DSH_MCP_SERVER_NAME } from '@platform/ai/agent/capabilities/runtime'
 
 /** 读频道附件的工具名（裸名 + 模型真正看到的前缀名）。 */
 export const READ_CHANNEL_ATTACHMENT_TOOL_NAME = 'read_channel_attachment'
-export const READ_CHANNEL_ATTACHMENT_TOOL_QUALIFIED = `mcp__${BYPASS_MCP_SERVER_NAME}__${READ_CHANNEL_ATTACHMENT_TOOL_NAME}`
+export const READ_CHANNEL_ATTACHMENT_TOOL_QUALIFIED = `mcp__${DSH_MCP_SERVER_NAME}__${READ_CHANNEL_ATTACHMENT_TOOL_NAME}`
 
 /**
  * 「只带附件、没有配文」的入站消息：读者看到什么（`displayText`）、模型这一轮拿到什么（`text`）。

@@ -59,7 +59,7 @@ permanently; the packaging job fails if a name changes.
   job before packaging otherwise. The app version comes from the manifest, not from the tag.
 - Re-running a tag that already has a release replaces its assets **and its body**, so a failed run,
   or a sentence fixed after publication, is recoverable without moving the tag.
-- Nothing is signed; the published body carries the Gatekeeper and SmartScreen bypass.
+- Nothing is signed; the published body carries the Gatekeeper and SmartScreen dsh.
 
 To check packaging **before** cutting a tag, run **Actions → Release → Run workflow** with the branch
 (or commit) as the ref and `publish` unchecked. Both installers are built and left on the run page as
@@ -106,8 +106,8 @@ current. The output directory is `release/`, which is ignored by git.
 - production dependencies of the root `package.json` (no dev dependencies, no tests, no docs);
 - `resources/skills` copied to `Contents/Resources/skills` through `extraResources`, which is where
   the main process reads built-in skills from a packaged app;
-- `build/bypass-dsh` staged before packaging (`pnpm stage:bypass-dsbot` and `pnpm stage:bypass-dsh`)
-  and copied **as one directory** through `extraResources` to `Contents/Resources/bypass-dsh/`. It
+- `build/dsh` staged before packaging (`pnpm stage:dsbot` and `pnpm stage:dsh`)
+  and copied **as one directory** through `extraResources` to `Contents/Resources/dsh/`. It
   carries the team runtime (`ds-bot`), the embedded DeepSeek Harness (`dsh`, pinned to `0.3.0-rc.2`)
   and the Node it runs on (`node`, pinned to `v24.24.0`, fetched from nodejs.org with its SHA-256
   checked). The single directory entry is not a style choice: app-builder-lib drops a `node_modules`
@@ -130,26 +130,31 @@ for the SDK packages plus an explicit `pathToClaudeCodeExecutable` that points a
 
 ### Signing and notarization
 
-`mac.identity: null` in `electron-builder.yml` keeps local builds unsigned. An unsigned build that is
-downloaded from the internet is blocked by Gatekeeper until the user right-clicks → **Open** (a plain
-double-click is refused), or runs:
+`mac.identity: null` in `electron-builder.yml` means builds carry no Developer ID certificate. They are
+**ad-hoc signed** instead: the `afterPack` hook (`scripts/release/after-pack-adhoc-sign.cjs`) signs and
+verifies the whole `MacroBay.app` before the dmg is created. That step is not cosmetic — without it the
+bundle held only Electron's linker-signed ad-hoc signature and no resource seal, so a downloaded copy was
+reported as **damaged** («MacroBay is damaged and can't be opened»), and the right-click path was not
+even offered (2026-12-16, reported from a Release download). With the seal in place the prompt is the
+ordinary *unidentified developer* one: **right-click → Open**, or
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/MacroBay.app
 ```
 
-On Windows the installer is unsigned as well: SmartScreen shows *Windows protected your PC*, and the
-user picks **More info → Run anyway**. Both prompts come back for **every downloaded update**, not just
-the first install — an update replaces the file, so the quarantine and the SmartScreen decision are new
-each time.
+On Windows the installer is unsigned: SmartScreen shows *Windows protected your PC*, and the user picks
+**More info → Run anyway**. Both prompts come back for **every downloaded update**, not just the first
+install — an update replaces the file, so the quarantine and the SmartScreen decision are new each time.
 
-Whatever we publish about a build has to match that state: the build is **unsigned and not notarized**.
-Release notes, the README and the settings/help copy must not say "signed", "notarized" or "safe to
-install"; the only honest formulation is the two steps above.
+Whatever we publish about a build has to match that state: it is **ad-hoc signed, not Developer ID
+signed, not notarized**. Release notes, the README and the settings/help copy must not say "signed",
+"notarized" or "safe to install"; the only honest formulation is the two steps above.
 
-To sign, set `CSC_LINK`/`CSC_KEY_PASSWORD` (or install the identity in the keychain), replace
-`identity: null` with that identity, and enable `hardenedRuntime`. Notarization additionally needs
-`APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID`. Neither is part of this release.
+To remove the prompt entirely, set `CSC_LINK`/`CSC_KEY_PASSWORD` (or install the identity in the
+keychain), replace `identity: null` with that identity, and enable `hardenedRuntime`; notarization
+additionally needs `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID`. With a real identity
+the ad-hoc hook steps aside by itself (it signs only when `identity` is null) — otherwise it would
+overwrite the certificate signature with `-`.
 
 ### Architectures and local x64 builds
 

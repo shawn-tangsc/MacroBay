@@ -24,8 +24,12 @@ import { describe, expect, it } from 'vitest'
  */
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
-const SCAN_ROOTS = ['products/market-intelligence/desktop', 'products/market-intelligence/desktop/pages']
-const COPY_TABLE = 'products/market-intelligence/desktop/shared/i18n/productText.ts'
+const SCAN_ROOTS = [
+  'products/crypto/desktop',
+  'products/crypto/desktop/pages',
+  'capabilities/event-watch/ui'
+]
+const COPY_TABLE = 'products/crypto/desktop/shared/i18n/productText.ts'
 
 /**
  * 这两份文件按定义就是「词的清单」，不是「词出现在界面上」：
@@ -34,7 +38,7 @@ const COPY_TABLE = 'products/market-intelligence/desktop/shared/i18n/productText
  */
 const WORD_LIST_FILES: readonly string[] = [
   COPY_TABLE,
-  'products/market-intelligence/desktop/shared/i18n/bannedTerms.ts'
+  'products/crypto/desktop/shared/i18n/bannedTerms.ts'
 ]
 const PLACEHOLDER = /待定|Time TBD|TBD/u
 
@@ -45,9 +49,9 @@ const PLACEHOLDER = /待定|Time TBD|TBD/u
  * 并在提交说明里点名——名单是「还没改的地方」，不是「允许这么写的地方」。
  */
 export const KNOWN_FALLBACK_SITES: readonly string[] = [
-  'products/market-intelligence/desktop/features/macro/economic-calendar/UnmappedCalendarEventRow.tsx',
-  'products/market-intelligence/desktop/features/macro/economic-calendar/CalendarEventRow.tsx',
-  'products/market-intelligence/desktop/pages/intelligence/MarketCalendarCard.tsx'
+  'capabilities/event-watch/ui/economic-calendar/UnmappedCalendarEventRow.tsx',
+  'capabilities/event-watch/ui/economic-calendar/CalendarEventRow.tsx',
+  'capabilities/event-watch/ui/calendar/MarketCalendarCard.tsx'
 ]
 
 export type SourceFile = Readonly<{ file: string; text: string }>

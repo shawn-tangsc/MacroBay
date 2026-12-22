@@ -54,7 +54,7 @@ describe('failure presentation', () => {
   it('anchors every POSIX and Windows home path form the acceptance list names', () => {
     // 五种形态各一条：只挡 POSIX 等于只挡住一半用户，而 Windows 用户最常追问「这个路径在哪」。
     // 11-03 起 home 路径统一收成 `~/<末段>`（用户可见变更，同批改期望值）。
-    expect(anchorPaths("Cannot find module '/Users/alice/project/AI/MacroBay/products/market-intelligence/product.manifest.ts'"))
+    expect(anchorPaths("Cannot find module '/Users/alice/project/AI/MacroBay/products/crypto/product.manifest.ts'"))
       .toBe("Cannot find module '~/product.manifest.ts'")
     expect(anchorPaths("Cannot find module '/home/bob/work/platform/desktop/main/app.ts'"))
       .toBe("Cannot find module '~/app.ts'")
@@ -70,7 +70,7 @@ describe('failure presentation', () => {
     // 仓库内路径保留相对形态：十几个目录里的 `app.ts` 只留末段就没法区分。
     const screen = presentBootFailure({
       code: 'product-bootstrap-failed',
-      stage: 'register-product-services',
+      stage: 'register-capabilities',
       productId: null,
       reason: "Cannot find module '/srv/ci/MacroBay/platform/desktop/main/app.ts'"
     })
@@ -85,8 +85,8 @@ describe('failure presentation', () => {
     // 反例：先锚路径会把 /Users/x 段切掉，token 留在屏幕上。顺序必须是先凭据、后路径。
     const screen = presentBootFailure({
       code: 'product-bootstrap-failed',
-      stage: 'register-product-services',
-      productId: 'market-intelligence',
+      stage: 'register-capabilities',
+      productId: 'crypto',
       reason: 'request to https://user:ghp_abcdefghijklmnopqrstuvwxyz0123456789@host/Users/alice/repo/products/x.ts failed'
     })
 
@@ -102,7 +102,7 @@ describe('failure presentation', () => {
     const long = `Cannot find module '.${'/products/'}${'very-long-segment.'.repeat(30)}ts'`
     const screen = presentBootFailure({
       code: 'product-bootstrap-failed',
-      stage: 'register-product-services',
+      stage: 'register-capabilities',
       productId: null,
       reason: long
     })
@@ -128,8 +128,8 @@ describe('failure presentation', () => {
   it('exposes exactly the screen fields the page renders, no extras', () => {
     const screen = presentBootFailure({
       code: 'product-bootstrap-failed',
-      stage: 'register-product-services',
-      productId: 'market-intelligence',
+      stage: 'register-capabilities',
+      productId: 'crypto',
       reason: 'boom'
     })
     // 多一个键不会报错，只会在半年后被人当成事实；三个名字各说明一层。
@@ -140,11 +140,11 @@ describe('failure presentation', () => {
     const screen = presentBootFailure({
       code: 'product-bootstrap-failed',
       stage: 'seal-ipc-surface',
-      productId: 'market-intelligence',
+      productId: 'crypto',
       reason: 'x'.repeat(1000)
     })
     expect(screen.code).toBe('product-bootstrap-failed')
     expect(screen.stage).toBe('seal-ipc-surface')
-    expect(screen.productId).toBe('market-intelligence')
+    expect(screen.productId).toBe('crypto')
   })
 })

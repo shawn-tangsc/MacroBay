@@ -4,14 +4,14 @@ import { ProductRegistrationFailure, productIdOf, runProductRegistration } from 
 
 describe('product registration failure', () => {
   it('carries the product id and the original message', async () => {
-    const error = await runProductRegistration('market-intelligence', () => {
+    const error = await runProductRegistration('crypto', () => {
       throw new Error('route "mind.intel.dashboard" is not declared')
     }).catch((thrown: unknown) => thrown)
 
     expect(error).toBeInstanceOf(ProductRegistrationFailure)
-    expect(productIdOf(error)).toBe('market-intelligence')
+    expect(productIdOf(error)).toBe('crypto')
     expect((error as Error).message).toBe(
-      'product "market-intelligence" failed to register: route "mind.intel.dashboard" is not declared'
+      'product "crypto" failed to register: route "mind.intel.dashboard" is not declared'
     )
     // 原始错误留在 cause 里，排查时不会丢。
     expect((error as Error).cause).toBeInstanceOf(Error)
@@ -35,6 +35,6 @@ describe('product registration failure', () => {
   })
 
   it('passes a successful registration through untouched', async () => {
-    await expect(runProductRegistration('market-intelligence', () => undefined)).resolves.toBeUndefined()
+    await expect(runProductRegistration('crypto', () => undefined)).resolves.toBeUndefined()
   })
 })

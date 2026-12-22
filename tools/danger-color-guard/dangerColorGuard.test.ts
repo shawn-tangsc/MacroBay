@@ -157,7 +157,7 @@ describe("baseline class references", () => {
    * （`is-${state}`），字面串永远搜不到，取主类名会误报成死规则。
    * 也不用 `includes`：那会把 `data-model-availability-icon` 当成类名命中。
    */
-  const SOURCE_ROOTS = ['apps', 'platform', 'products']
+  const SOURCE_ROOTS = ['apps', 'platform', 'products', 'capabilities']
   const SOURCE_EXTENSIONS = ['.ts', '.tsx']
 
   function collectSourceTokens(): Set<string> {

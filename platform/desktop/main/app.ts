@@ -1,65 +1,23 @@
 import { app, BrowserWindow, ipcMain, Menu, nativeTheme, protocol, safeStorage, session, shell, type IpcMainInvokeEvent, type Tray } from 'electron'
 import { mkdirSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
 import { release } from 'node:os'
 import { join, resolve } from 'node:path'
 
-import { AgentSessionRuntimeService } from '../../ai/agent-platform/runtime/AgentSessionRuntimeService'
-import { createAgentRuntimeConsoleTraceRecorder } from '../../ai/agent-platform/runtime/AgentRuntimeOpenTelemetryTraceRecorder'
-import { AgentRuntimeCompositionService } from '../../ai/agent-platform/runtime/AgentRuntimeCompositionService'
-import { resolveEffectiveAgentModel } from '../../ai/agent-platform/runtime/effectiveAgentModel'
 import { APP_ACCEPTANCE_NAME, APP_BUNDLE_ID, APP_INTERNAL_NAME } from '../appIdentity'
-import { TaskManagementToolRuntimeService } from '../../ai/agent-platform/runtime/tasks'
 import {
   registerChannelMaintenanceJobHandlers,
   scheduleChannelMaintenanceJobs
-} from '../../ai/agent-platform/channels'
+} from '../../channels'
 import { createElectronChannelCredentialVault } from '../../secrets/channels'
-import { createAssistantImageMessageService } from '../../ai/assistant-platform/images/assistantImageMessageService'
-import { createGeneratedImageStorage } from '../../storage/generatedImageStorage'
-import { registerGeneratedImageProtocol, registerGeneratedImageScheme } from './generatedImageProtocol'
-import { resolveImageEditSource } from './providerImageSource'
-import { ClaudeCodeRuntimeDriver } from '../../ai/agent-platform/runtime/drivers/claudeCode'
-import { RuntimeDriverRegistry } from '../../ai/agent-platform/runtime/RuntimeDriverRegistry'
-import { ToolApprovalRegistry } from '../../ai/agent-platform/runtime/policy'
-import { createAgentPlatformServices } from '../../ai/agent-platform/services'
-import { McpRuntimeService } from '../../ai/agent-platform/mcp'
-import { mergeAgentRuntimeSessionState, reconcileStalePendingMessages, type AgentStoreState } from '../../ai/agent-platform/store/agentStore'
-import { processBootId } from './processBootId'
 import { requestRuntimeSingleInstanceLock } from './runtimeSingleInstanceLock'
-import { createAgentPlatformDatabase } from '../../ai/agent-platform/db/createAgentPlatformDatabase'
-import { createAssistantPlatformDatabase } from '../../ai/assistant-platform/db/createAssistantPlatformDatabase'
-import { createAssistantPlatformRepositories } from '../../ai/assistant-platform/repositories/createAssistantPlatformRepositories'
-import { createAssistantChatRuntimeService } from '../../ai/assistant-platform/runtime/AssistantChatRuntimeService'
+import { createPlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
+import { legacyProductIdsOf } from '../../product-identity/productIdentityAliases'
+import { migrateLegacyProductDataDirectory } from './productDataDirectoryMigration'
 import { createWebSearchCredentialStore } from '../../ai/web-search/runtime/WebSearchCredentialStore'
 import { createWebSearchService } from '../../ai/web-search/runtime/WebSearchService'
-import { AssistantTemplateRegistry } from '../../ai/assistant-platform/library/AssistantTemplateRegistry'
-import { AssistantLibraryService } from '../../ai/assistant-platform/library/AssistantLibraryService'
-import { platformAssistantTemplates } from '../../ai/assistant-platform/library/platformAssistantTemplates'
-import { createAssistantTemplateRegistrationsFromManifests } from '../../ai/assistant-platform/library/assistantTemplateManifestAdapter'
-import { AssistantTopicNamingService } from '../../ai/assistant-platform/naming/AssistantTopicNamingService'
-import {
-  buildDefaultAssistantLocalizationPatch,
-  createDefaultAssistantSeed
-} from '../../ai/assistant-platform/seeds/defaultAssistantSeed'
 import { getPlatformFetch } from '../../network/platformFetch'
 import { installSocketTypeOfServiceGuard } from '../../network/socketTypeOfServiceGuard'
-import { createAgentPlatformRepositories } from '../../ai/agent-platform/repositories/createAgentPlatformRepositories'
-import { createAgentSqliteStoreWithOptions } from '../../ai/agent-platform/store/agentSqliteStore'
-import { createDefaultAgentPersistentState, mergeAgentStoreSeeds } from '../../ai/agent-platform/store/agentPersistentStore'
-import type {
-  SkillInstallFromDirectoryOptions,
-  SkillInstallFromZipOptions,
-  SkillInstallOptions,
-  SkillToggleOptions
-} from '../../ai/agent-platform/schemas/skillSchemas'
-import { syncBuiltinSkillsFromResource } from '../../ai/agent-platform/skills/builtinSkillSync'
-import { createSkillSearchService } from '../../ai/agent-platform/skills/skillSearchService'
-import { createSkillService } from '../../ai/agent-platform/skills/skillService'
-import { SkillsRuntimeService } from '../../ai/agent-platform/skills/SkillsRuntimeService'
-import { buildAgentSkillsRuntimeCatalog } from '../../ai/agent-platform/skills/skillRuntimeInspector'
-import { ToolRegistry } from '../../ai/agent-platform/tools'
-import type { ModelDefinition, ModelProviderInput, ProviderState, SafeModelProvider } from '../../ai/providers/modelProviderTypes'
+import type { ModelDefinition, ModelProviderInput, ProviderState } from '../../ai/providers/modelProviderTypes'
 import { probeProviderProxyTarget, testModelProviderConnection } from '../../ai/providers/providerConnection'
 import { createInUseModelPatrolRuntime } from '../../ai/providers/inUseModelPatrolRuntime'
 import {
@@ -73,7 +31,6 @@ import {
   validateImageEditInput,
   type ImageEditSourceMime
 } from '../../ai/providers/providerImageEdit'
-import type { StoredGeneratedImage } from '../../storage/generatedImageStorage'
 import { createModelProviderDetectionService } from './modelProviderDetectionService'
 import type { ModelDetectionMode } from '../../ai/providers/modelDetection/types'
 import {
@@ -85,62 +42,49 @@ import {
 import { createProviderStore } from '../../ai/providers/providerStore'
 import { createProviderSqliteStorage } from '../../ai/providers/storage/providerSqliteStorage'
 import { createElectronSecretVault } from '../../secrets'
-import { resolveDefaultAgentId, summarizeProductManifests, type ProductManifest } from '../../product-manifest'
-import {
-  createPlatformAgentSeed,
-  localizeBuiltinSeedCopy,
-  mergeAgentSeeds, syncDesiredProductAgentNames,
-  type BuiltinSeedLanguageVariant
-} from '../../ai/agent-platform/seeds'
-import type { ProductAgentSeedFactory } from '../../ai/agent-platform/seeds/mergeAgentSeeds'
-import type { AgentSessionMessageEntity } from '../../ai/agent-platform/schemas/sessionSchemas'
-import type { ProductAgentToolHandlerRegistration } from '../../ai/agent-platform/productTools/productAgentToolBootstrapContracts'
-import {
-  ProductAgentToolRegistry,
-  ProductAgentToolRuntimeService,
-  buildProductAgentToolPackageEditorView,
-  upsertAgentProductToolPackageBinding
-} from '../../ai/agent-platform/productTools'
-import { createSqliteProductAgentToolTraceRepository } from '../../ai/agent-platform/productTools/createSqliteProductAgentToolTraceRepository'
-import type { AppLanguage, AppSettingsPatch, ModelDefaultsSettings, NetworkSettings } from '../../settings/schema/appSettings'
-import { createDefaultAppSettings, supportedLanguages } from '../../settings/schema/appSettings'
+import { productKnownAgents, resolveDefaultAgentId, summarizeProductManifests, type ProductAgentToolRegistration, type ProductManifest } from '../../product-manifest'
+import { capabilityRegistry } from '@capabilities/generated/capabilityRegistry'
+import { capabilityTools } from '@capabilities/generated/capabilityTools'
+import type { AppSettingsPatch, NetworkSettings } from '../../settings/schema/appSettings'
+import { createDefaultAppSettings } from '../../settings/schema/appSettings'
 import { createSettingsStore, type SettingsCommittedListener } from '../../settings/store/settingsStore'
 import { applySessionProxySettings } from '../../network/applySessionProxySettings'
 import { assertProxySettingsPatchAccepted } from '../../network/proxySettingsGuard'
 import { DIRECT_PROBE_ENDPOINTS, isLoopbackProxyEndpoint, isProxyEndpointReachable, parseResolvedProxy, probeDirectEgress } from '../../network/proxySelfTest'
 import { createShellTimeZoneProvider } from './shellTimeZone'
-import { createTaskIpcScheduleValidationOptions } from './taskScheduleValidationOptions'
 import { createJsonFileStorage } from '../../storage/jsonFileStorage'
 import { listQuarantineCopies } from '../../storage/quarantine/quarantineCopies'
 import { composeUpdateCheck } from './composition/updateCheck'
 import { IpcChannels } from '../ipc/channels'
-import { assertBoolean } from '../../ai/agent-platform/channels/ChannelManagementContracts'
+import { assertBoolean } from '../../channels/ChannelManagementContracts'
 import { markBootStep } from '../window/bootMarks'
 import { loadWindowThenRestoreInBackground } from './boot/desktopBootSequence'
 import { restoreChannelRuntimesAfterWindow } from './boot/channelStartupRestore'
-import { retainChannelAcceptance } from '../../ai/agent-platform/channels/channelAcceptanceOverride'
-import type { AgentChannelType } from '../../ai/agent-platform/schemas/channelSchemas'
+import { retainChannelAcceptance } from '../../channels/channelAcceptanceOverride'
+import type { ChannelType } from '../../channels/channelTypes'
 import { createProductIpcRegistry, type ProductIpcMethod } from '../ipc/productIpcRegistry'
 import { createProductIpcInvoker } from './productIpcInvoker'
 import { registerWindowIpc } from './ipc/windowIpc'
 import { registerWebIpc } from './ipc/webIpc'
 import { registerChannelIpc } from './ipc/channelIpc'
-import { registerAssistantIpc } from './ipc/assistantIpc'
+import { registerAgentHallIpc } from './ipc/agentHallIpc'
+import { registerAgentHallEventSender } from '../../agent-hall/runtime/events'
+import { registerAgentHallDutyPort } from '../../agent-hall/contracts/projection'
 import { createMainWindowHost } from './window/mainWindow'
 import { createQuitOrchestrator, createRuntimeDisposer } from './lifecycle/quit'
 import { registerPlatformRetentionJobs } from './platformRetentionJobs'
 import { composeNotificationRuntimeForApp } from './composition/notifications'
 import { composeModelIpc } from './composition/model'
-import { composeAgentToolsIpc } from './composition/agentTools'
-import { composeAgentIpc } from './composition/agent'
 import { composeSettingsIpc, composeStorageIpc } from './composition/settingsAndStorage'
-import { createAssistantStreamSink } from './assistantStreamBroadcast'
 import { createAgentBroadcasts } from './composition/agentBroadcast'
 import { runProductBootstrap } from './productBootstrap'
+import { runCapabilityAssembly } from './capabilityAssembly'
 import { showBootFailurePage } from './bootFailureWindow'
-import { registerProductIpcEventSender } from '../ipc/productIpcEventBridge'
+import { emitProductIpcEvent, registerProductIpcEventSender } from '../ipc/productIpcEventBridge'
+import { createPlatformWebSocketFactory } from '../../network/platformWebSocket'
+import { createDesktopCapabilityRuntimePorts } from './capabilityRuntimePorts'
 import { createJobRunQueryService, createJobRunSqliteStore, createJobRuntime, createJobScheduleQueryService, scheduleJobRunRetention, type JobRuntime } from '../../jobs'
-import { configureBypassEmbedComposition, getBypassEmbedComposition } from './composition/bypassEmbed'
+import { configureDshComposition, getDshComposition } from './composition/dshComposition'
 import { registerNotificationIpcHandlers } from '../../notifications/ipc/notificationIpcHandlers'
 import { configureNotificationRuntime, getNotificationRuntime } from '../../notifications/ipc/registerNotificationIpc'
 import { createTaskFailureNotifier } from './taskFailureNotifications'
@@ -173,42 +117,18 @@ import { screen } from 'electron'
 import { pathToFileURL } from 'node:url'
 import { safeSendToMainWindow, wireRendererSendGuard } from '../window/safeRendererSend'
 import { wireWindowChromeState } from '../window/windowChrome'
-import { createAgentIpcHandlers } from './agentIpcHandlers'
 import { ExternalAppsService } from './externalApps/ExternalAppsService'
 import { validateLaunchExternalAppRequest } from './externalApps/externalAppLauncher'
-import { registerAgentTaskIpcHandlers } from './registerAgentTaskIpcHandlers'
-import { createAssistantIpcHandlers } from './assistantIpcHandlers'
 import { createCacheGovernanceIpcHandlers } from './cacheGovernanceIpcHandlers'
 import { createWebSearchIpcHandlers } from './webSearchIpcHandlers'
-import { createAgentStateCoordinator, type ReplaceAgentStateOptions } from './agentStateCoordinator'
-import { createAgentTaskJobBridge } from './agentTaskJobBridge'
-import { createAgentTaskRunController } from './agentTaskRunController'
+import { ensureChannelAgentEntities, syncChannelAgentNames } from './channelAgentDirectory'
 import { registerJobIpcHandlers } from './jobIpcHandlers'
-import { createMcpRuntimeServerHostFactory } from './mcpRuntimeServerHostFactory'
-import { createSkillRuntimeCapabilityResolver, createSkillRuntimeToolsResolver } from './skillRuntimeCapabilities'
-import { createSkillRuntimeToolHost } from './skillRuntimeToolHost'
-import { persistSkillRowChanges } from './skillRowPersistence'
-import { scheduleTaskAutomationMaintenance } from './taskAutomationMaintenance'
 import { composeProductAgentPlatformDeps, type ProductAgentPlatformDeps } from './productAgentPlatformWiring'
-import { composeAgentTaskRuntime } from './taskAutomationWiring'
-import { configureTaskAutomationSmokeProfile } from './taskAutomationSmokeProfile'
 import { configureProductAcceptanceProfile, resolveProductAcceptanceProfileOptIn } from './productAcceptanceProfile'
 import {
   appendWorkspaceTestFixtureManifests,
-  createWorkspaceTestFixtureAgentSeed,
-  createWorkspaceTestStreamDriver,
-  installWorkspaceTestFixtureHandle,
   resolveWorkspaceTestFixtures
 } from './workspaceTestFixtures'
-import {
-  createTaskAutomationSmokeDriver,
-  createTaskAutomationSmokeSeed
-} from './taskAutomationSmokeFixture'
-import {
-  createClaudeAgentSdkRuntime,
-  createClaudeSdkPreferredExecutor,
-  createClaudeCodeRuntimeDriverDependencies
-} from './claudeCodeRuntimeDependencies'
 import { createAgentModelRuntimeProbeService } from './agentModelCompatibility/AgentModelRuntimeProbeService'
 import { createAgentRuntimeProbeSnapshotStore } from './agentModelCompatibility/AgentRuntimeProbeSnapshotStore'
 import { createProviderRuntimeCheckService } from './agentModelCompatibility/ProviderRuntimeCheckService'
@@ -220,21 +140,17 @@ import { CacheRegistry } from '../../storage/cache-governance/CacheRegistry'
 import { registerPlatformCacheProviders } from '../../storage/cache-governance/platformCacheProviders'
 import { createProductCacheRegistrar } from '../../storage/cache-governance/productCacheRegistrar'
 import { createProductServiceDisposerRegistry } from '../../product-registry/productServiceDisposerRegistry'
-import { getAgentTaskExecutionCoordinator, getAgentTaskExecutionCoordinatorOrNull, getAgentTaskRunController, getDisposeChannelMaintenanceJobs, getDisposeJobRunRetention, getDisposeTaskAutomationMaintenance, getInstalledProductManifestIds, getJobRuntimeForDisposal, getPanelWorkspaceForDisposal, getProductIpcRegistryForDisposal, setAgentTaskExecutionCoordinator, setAgentTaskRunController, setDisposeChannelMaintenanceJobs, setDisposeJobRunRetention, setDisposeTaskAutomationMaintenance, setInstalledProductManifestIds, setJobRuntimeForDisposal, setPanelWorkspaceForDisposal, setProductIpcRegistryForDisposal } from './composition/slots'
-import { bindReplaceAgentState } from './composition/agentStateBridge'
+import { getDisposeChannelMaintenanceJobs, getDisposeJobRunRetention, getInstalledProductManifestIds, getJobRuntimeForDisposal, getPanelWorkspaceForDisposal, getProductIpcRegistryForDisposal, setDisposeChannelMaintenanceJobs, setDisposeJobRunRetention, setInstalledProductManifestIds, setJobRuntimeForDisposal, setPanelWorkspaceForDisposal, setProductIpcRegistryForDisposal } from './composition/slots'
 import { createPlatformCore } from './composition/platformCore'
 import { createRepositories } from './composition/repositories'
 import { createAgentRuntime, platformRuntimesDisposed } from './composition/agentRuntime'
+import { registerCapabilityAgentTools, registerPlatformAgentTools, registerProductAgentToolRegistrations } from '../../ai/product-tools'
 import { createChannelsAndJobs } from './composition/channelsAndJobs'
 import { createAssistantsAndRuntimes } from './composition/assistantsAndRuntimes'
 
-// 构造期之前绑定：切片构造时拿到的是转发函数，未绑定即调用会抛 replace-agent-state-before-bind。
-bindReplaceAgentState(replaceAgentState)
 
 
 let tray: Tray | null = null
-let agentTaskJobBridge: ReturnType<typeof createAgentTaskJobBridge> | null = null
-let agentStateCoordinator: ReturnType<typeof createAgentStateCoordinator> | null = null
 // `app.getPath('userData')` below is derived from the application name. Set the stable name
 // before the first path read so development runs do not fall back to a shared Chromium profile.
 // The acceptance profile may override both the name and the userData path afterwards.
@@ -253,10 +169,6 @@ if (process.platform === 'win32') app.setAppUserModelId(APP_BUNDLE_ID)
 const productAcceptanceRequested = resolveProductAcceptanceProfileOptIn({
   environment: process.env,
   argv: process.argv
-})
-const taskAutomationSmokeProfile = configureTaskAutomationSmokeProfile({
-  environment: productAcceptanceRequested ? {} : process.env,
-  app
 })
 const productAcceptanceProfile = configureProductAcceptanceProfile({
   environment: process.env,
@@ -286,35 +198,20 @@ const {
   providerStore,
   appLog,
   rendererProcessLog,
-  mainWindowHost,
-  taskIpcScheduleValidationOptions
+  mainWindowHost
 } = platformCore
 // 出网守卫：模块加载期安装，早于 `app.whenReady()`，也早于任何 Node/undici 出网。
 // 启动顺序、来路与「只兜一个系统调用」的边界见 platform/network/socketTypeOfServiceGuard.ts。
 installSocketTypeOfServiceGuard({ log: appLog.log })
-async function refreshTaskStateAfterCommit(): Promise<void> {
-  const state = await agentServices.state.getState()
-  agentTaskSchedulerRuntimeService.syncFromState(state)
-  agentBroadcasts.stateChanged(state)
-}
 const webSearchCredentialStore = createWebSearchCredentialStore(
   createJsonFileStorage(join(app.getPath('userData'), 'platform', 'web-search-credentials.json'), { providers: {} })
 )
-  registerGeneratedImageScheme()
   const repositories = createRepositories({
     userDataPath: app.getPath('userData'),
-    core: platformCore,
-    taskAutomationSmokeProfile
+    core: platformCore
   })
   const {
-    legacyAgentStorage,
     agentDatabase,
-    assistantDatabase,
-    agentRepositories,
-    assistantRepositories,
-    generatedImagesDirectory,
-    generatedImageStorage,
-    assistantImageMessages,
     channelInboundRepository,
     channelDeliveryRepository,
     channelManagementRepository,
@@ -330,47 +227,15 @@ const webSearchCredentialStore = createWebSearchCredentialStore(
     jobRunStore,
     channelCredentialVault,
     channelManagementService,
-    agentStore,
     inUseModelPatrol,
-    agentServices,
   } = repositories
 
   const agentRuntime = createAgentRuntime({
-    userDataPath: app.getPath('userData'),
-    tempPath: app.getPath('temp'),
-    core: platformCore,
-    repositories,
-    hooks: {
-      getAgentTaskExecutionCoordinator, getAgentTaskExecutionCoordinatorOrNull, setAgentTaskExecutionCoordinator,
-      getAgentTaskRunController, setAgentTaskRunController,
-      getJobRuntimeForDisposal, setJobRuntimeForDisposal,
-      getPanelWorkspaceForDisposal, setPanelWorkspaceForDisposal,
-      getProductIpcRegistryForDisposal, setProductIpcRegistryForDisposal,
-      getDisposeTaskAutomationMaintenance, setDisposeTaskAutomationMaintenance,
-      getDisposeJobRunRetention, setDisposeJobRunRetention,
-      getDisposeChannelMaintenanceJobs, setDisposeChannelMaintenanceJobs,
-      getInstalledProductManifestIds, setInstalledProductManifestIds
-    }
+    core: platformCore
   })
   const {
-    skillsRoot,
-    skillRuntimeCapabilityResolver,
-    skillRuntimeToolsResolver,
-    skillService,
-    skillSearchService,
-    agentSystemWorkspacesRoot,
-    runtimeDriverRegistry,
-    toolApprovalRegistry,
-    toolRegistry,
     productAgentToolRegistry,
-    productAgentToolRuntimeService,
-    mcpRuntimeService,
-    skillsRuntimeService,
-    taskManagementToolRuntimeService,
-    agentRuntimeCompositionService,
-    agentRuntimeService,
-  registerProductAgentToolHandler,
-  syncInUseModelPatrolScheduleFromState
+    syncInUseModelPatrolScheduleFromState
   } = agentRuntime
 
 /** 退出清理的唯一实现（顺序由 lifecycle/quit.ts 决定）；这里只提供端口。 */
@@ -383,10 +248,6 @@ const runtimeDisposer = createRuntimeDisposer({
     reportPanelWorkspaceFlush({ report: await workspace.flushLayout() })
   },
   disposeMaintenanceTimers: [
-    () => {
-      getDisposeTaskAutomationMaintenance()?.()
-      setDisposeTaskAutomationMaintenance(null)
-    },
     () => {
       getDisposeJobRunRetention()?.()
       setDisposeJobRunRetention(null)
@@ -405,13 +266,12 @@ const runtimeDisposer = createRuntimeDisposer({
     () => discordRuntimeManager.dispose(),
     () => wechatRuntimeManager.dispose(),
     // 旁路子进程：退出必须收掉，否则应用关了它还占着一个端口。
-    async () => { getBypassEmbedComposition().dispose(); await (await import('./mcp/localMcpStartup')).disposeLocalMcp() },
+    async () => { getDshComposition().dispose(); await (await import('./mcp/localMcpStartup')).disposeLocalMcp() },
   ],
   fenceChannels: () => channelManagementRepository.fenceAllForQuit(new Date().toISOString()),
-  stopTaskScheduler: () => agentTaskSchedulerRuntimeService.stop(),
   stopJobs: () => getJobRuntimeForDisposal()?.stopAll(),
   disposeProductServices: () => productServiceDisposerRegistry.disposeAll(),
-  disposeAgentRuntimes: [() => agentRuntimeService.dispose(), () => mcpRuntimeService.dispose()],
+  disposeAgentRuntimes: [],
   disposeWorkspace: async () => getPanelWorkspaceForDisposal()?.dispose(),
   reportWorkspaceDispose: (report) => reportPanelWorkspaceDispose({ report }),
   closeJobRunStore: () => jobRunStore.close(),
@@ -424,7 +284,7 @@ async function disposePlatformRuntimes(): Promise<void> {
 // 两条纯闭包（唯一依赖是接缝之后就绪的 `mainWindowHost`）提到通道构造之前：行为不变——发送那一刻
 // 仍然现取主窗。通道运行时快照的广播就是这个出口，而通道构造仍在它原本的位置。
 const getMainWindow = (): BrowserWindow | null => mainWindowHost.getMainWindow()
-const agentBroadcasts = createAgentBroadcasts({ getMainWindow: () => getMainWindow(), log: appLog.log })
+const agentBroadcasts = createAgentBroadcasts({ getMainWindow: () => getMainWindow() })
 
 /**
  * 通道与任务作业的构造。**退出链没有搬**：`markClosed → flush 布局 → 8 个维护定时器 → 6 个
@@ -434,14 +294,8 @@ const agentBroadcasts = createAgentBroadcasts({ getMainWindow: () => getMainWind
 const channelsAndJobs = createChannelsAndJobs({
   core: platformCore,
   agentBroadcasts,
-  agentRuntimeService,
-  generatedImageStorage,
   repositories: {
     agentDatabase,
-    agentRepositories,
-    assistantRepositories,
-    agentServices,
-    agentStore,
     channelInboundRepository,
     channelDeliveryRepository,
     channelManagementRepository,
@@ -461,14 +315,14 @@ const {
   channelInboundService,
   channelInboundExecutionRunner,
   channelDeliveryMaintenance,
-  deliverTaskResultToChannels, channelDeliveryService, channelImageSend, channelCapability,
-  taskAutomationMaintenance,
+  channelDeliveryService, channelCapability,
   telegramRuntimeManager,
   slackRuntimeManager,
   larkRuntimeManager,
   qqRuntimeManager,
   discordRuntimeManager,
   wechatRuntimeManager,
+  channelDispatchRuns,
   telegramRuntimeMaintenance,
   slackRuntimeMaintenance,
   larkRuntimeMaintenance,
@@ -476,36 +330,6 @@ const {
   discordRuntimeMaintenance,
   wechatRuntimeMaintenance
 } = channelsAndJobs
-const {
-  dispatchService: agentTaskDispatchService,
-  schedulerRuntimeService: agentTaskSchedulerRuntimeService
-} = composeAgentTaskRuntime({
-  services: agentServices,
-  runtime: agentRuntimeService,
-  timeZone: () => shellTimeZone.get(),
-  getJobBridge: () => agentTaskJobBridge,
-  readHeartbeat: readHeartbeatFileFromWorkspace,
-  deliverTaskResult: deliverTaskResultToChannels.deliver,
-  getAgentState: () => agentStore.getState(),
-  publishStateChanged: (state) => agentBroadcasts.stateChanged(state),
-  getExecutionCoordinator: getAgentTaskExecutionCoordinatorOrNull,
-  setExecutionCoordinator: setAgentTaskExecutionCoordinator,
-  startupAt: new Date().toISOString()
-})
-agentStateCoordinator = createAgentStateCoordinator({
-  getState: () => agentStore.getState(),
-  replaceState: (state) => agentStore.replace(state),
-  enableBuiltinSkillsForNewAgents: skillService.enableBuiltinSkillsForNewAgents.bind(skillService),
-  reconcileWorkspaceSkills: skillService.reconcileWorkspaceSkills.bind(skillService),
-  syncSkillsRuntimeFromState,
-  syncProductToolsRuntimeFromState: syncProductToolsRuntimeFromState,
-  syncMcpRuntimeFromState: (state) => mcpRuntimeService.syncFromState(state),
-  syncChannelsFromState: () => undefined,
-  syncTaskSchedulerFromState: (state) => agentTaskSchedulerRuntimeService.syncFromState(state),
-  emitStateChanged: (state) => {
-    agentBroadcasts.stateChanged(state)
-  }
-})
 const agentModelGatewayService = createAgentModelGatewayService({
   fetch: getPlatformFetch(),
   getUpstreamApiKey: async (providerId) => {
@@ -560,29 +384,9 @@ const agentModelCompatibilityControl = createAgentModelCompatibilityControl({
   snapshotStore: agentRuntimeProbeSnapshotStore
 })
 const assistantsAndRuntimes = createAssistantsAndRuntimes({
-  core: platformCore,
-  repositories,
-  agentRuntime,
-  channelsAndJobs,
-  agentModelGatewayService,
-  agentRuntimeProbeSnapshotStore,
-  providerRuntimeCheckService,
-  webSearchService,
-  agentModelCompatibilityControl,
-  agentTaskSchedulerRuntimeService,
-  agentBroadcasts,
-  getMainWindow,
-  syncSkillsRuntimeFromState,
-  syncProductToolsRuntimeFromState,
-  workspaceTestFixtures,
-  taskAutomationSmokeProfile
+  webSearchService
 })
 const {
-  agentIpcHandlers,
-  assistantIpcHandlers,
-  assistantChatRuntime,
-  assistantTemplateRegistry,
-  ensureDefaultAssistantSeed,
   isAgentWebSearchProviderReady
 } = assistantsAndRuntimes
 function invalidateAgentModelCompatibilityCache(providerId?: string): void {
@@ -598,75 +402,11 @@ function invalidateAgentModelCompatibilityCache(providerId?: string): void {
 const resolveInvokingWindow = (event: IpcMainInvokeEvent): BrowserWindow | null =>
   mainWindowHost.resolveInvokingWindow(event)
 
-async function replaceAgentState(state: AgentStoreState, options?: ReplaceAgentStateOptions): Promise<AgentStoreState> {
-  if (!agentStateCoordinator) {
-    throw new Error('Agent state coordinator is not available.')
-  }
-  return agentStateCoordinator.replaceState(state, options)
-}
-
-async function replaceAgentStateAfterSkillMutation(
-  previousState: AgentStoreState,
-  nextState: AgentStoreState
-): Promise<AgentStoreState> {
-  return replaceAgentState(nextState, {
-    persist: { skipSkillRowMirror: true },
-    beforePersist: (coordinatorPreviousState, coordinatorNextState) => {
-      persistSkillRowChanges({
-        previousState: coordinatorPreviousState,
-        nextState: coordinatorNextState,
-        repositories: agentRepositories
-      })
-    },
-    previousState
-  })
-}
-
-function syncSkillsRuntimeFromState(state: AgentStoreState): void {
-  for (const agent of state.agents) {
-    skillsRuntimeService.syncAgentTools(state, agent.id)
-  }
-}
-
-function syncProductToolsRuntimeFromState(state: AgentStoreState): void {
-  for (const agent of state.agents) {
-    productAgentToolRuntimeService.syncAgentTools(state, agent.id)
-  }
-}
-
-async function syncAgentStateAfterMutation(previousState: AgentStoreState): Promise<AgentStoreState> {
-  if (!agentStateCoordinator) {
-    throw new Error('Agent state coordinator is not available.')
-  }
-  return agentStateCoordinator.syncAfterMutation(previousState)
-}
 
 export type DesktopAppBootstrapOptions = {
   productManifests?: readonly ProductManifest[]
-  productAgentSeedFactories?: readonly ProductAgentSeedFactory[]
-  /**
-   * 由 generated/productServices 模块注入。
-   * 各产品在 service/bootstrap 中注册 IPC 与 job handlers，platform 不包含产品域逻辑。
-   */
-  registerProductServices?: (deps: {
-    channelDispatchDuty?: import('@platform/ai/agent-platform/channels').ChannelDispatchRunRepository; register: ReturnType<typeof createProductIpcRegistry>['register']
-    jobRuntime: JobRuntime
-    eventBusRuntime: ReturnType<typeof getEventBusRuntime>
-    getProviderState: () => Promise<ProviderState>
-    getAppLanguage: () => Promise<'zh-CN' | 'en-US'>
-    /** 模型服务页「默认模型」投影；产品只读，不能写回设置。 */
-    getModelDefaults: () => Promise<ModelDefaultsSettings>
-    getNetworkSettings: () => Promise<NetworkSettings>
-    /** 主进程唯一的读者时区来源（产品侧的日报日界、日历月份）。 */
-    getTimeZone: () => string
-    log: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
-    onSettingsCommitted?: (listener: SettingsCommittedListener) => () => void
-    platformFetch: typeof fetch
-    secretVault: ReturnType<typeof createElectronSecretVault>
-    registerProductAgentToolHandler: (registration: ProductAgentToolHandlerRegistration) => void
-    registerProductCache: ReturnType<typeof createProductCacheRegistrar>
-    registerProductDisposer: ReturnType<typeof createProductServiceDisposerRegistry>['register']
-  } & ProductHiddenWindowDeps & ProductAgentPlatformDeps) => void | Promise<void>
+  /** 产品级旧工具注册（生成物注入；平台不 import 产品代码）。 */
+  productAgentToolRegistrations?: readonly ProductAgentToolRegistration[]
 }
 
 function reportProductAcceptanceRegistration(input: {
@@ -681,8 +421,7 @@ function registerIpcHandlers(
   productManifests: readonly ProductManifest[],
   productIpcRegistry: ReturnType<typeof createProductIpcRegistry>,
   jobRunQueryService: ReturnType<typeof createJobRunQueryService>,
-  jobScheduleQueryService: ReturnType<typeof createJobScheduleQueryService>,
-  refreshBuiltinSeedCopy: (language: AppLanguage) => Promise<void>
+  jobScheduleQueryService: ReturnType<typeof createJobScheduleQueryService>
 ): void {
   /**
    * PLAT-27：外部应用枚举/启动的唯一实现（平台已有，此前无人接线）。枚举来源是 OS 的协议处理器查询
@@ -706,21 +445,19 @@ function registerIpcHandlers(
     externalApps: externalAppsService,
     // 隔离副本散落在各存储文件旁边，没有索引：只读扫一遍数据根目录（读者点刷新时重扫）。
     quarantine: { listCopies: () => listQuarantineCopies(app.getPath('userData')) },
-    summarizeProducts: () => summarizeProductManifests(productManifests)
+    summarizeProducts: () => summarizeProductManifests(productManifests, capabilityRegistry)
   })
 
-  // 设置读写两个 handler 搬到 ipc/settingsIpc.ts：端口按「设置存储 / 助手种子 / 时区 / 工作区通知」四个域给。
+  // 设置读写两个 handler 搬到 ipc/settingsIpc.ts：端口按「设置存储 / 时区 / 工作区通知」三个域给。
   // 设置与存储两片：端口与状态读法在 composition/settingsAndStorage.ts。
   composeSettingsIpc(ipcMain, {
     settings: settingsStore,
-    ensureDefaultAssistantSeed,
-    refreshBuiltinSeedCopy,
     refreshTimeZone: () => shellTimeZone.refresh(),
     getWorkspaceForNotify: () => getPanelWorkspaceForDisposal()
   })
   // 渠道管理 / 入站两个服务共 25 个 handler 搬到 ipc/channelIpc.ts；
   // 退出链（dispose 五步、维护定时器、adapter dispose、fenceAllForQuit）仍留在本文件。
-  registerChannelIpc(ipcMain, { channelManagementService, channelInboundService, channelImages: channelImageSend, defaultAgentId: resolveDefaultAgentId(productManifests) })
+  registerChannelIpc(ipcMain, { channelManagementService, channelInboundService, defaultAgentId: resolveDefaultAgentId(productManifests) })
 
   // 模型服务 19 个 handler（含检测事件推送）在 ipc/modelIpc.ts；端口与其状态读法在 composition/model.ts。
   composeModelIpc(ipcMain, {
@@ -732,53 +469,16 @@ function registerIpcHandlers(
     syncInUseModelPatrolScheduleFromState,
     inUseModelPatrol,
     providerRuntimeCheckService,
-    assistantImageMessages,
-    generatedImageStorage
+    setAgentModelGatewayEnabled: (enabled) => agentModelCompatibilityControl.setModelGatewayEnabled(enabled)
   })
 
   // Web Search 8 个 handler 搬到 ipc/webIpc.ts；缓存 5 个已在 storageIpc 那一处接线。
   registerWebIpc(ipcMain, { webSearch: webSearchIpcHandlers })
-
-  // 智能体会话/运行时 36 个 handler 搬到 ipc/agentIpc.ts。
-  // 智能体会话/运行时 36 个 handler；广播通道与目标窗口都在 composition/agent.ts 里定。
-  composeAgentIpc(ipcMain, {
-    agentIpcHandlers,
-    getState: () => agentStore.getState(),
-    syncAfterMutation: (previousState) => syncAgentStateAfterMutation(previousState),
-    replaceState: (state) => replaceAgentState(state),
-    cancelMessage: (runId) => agentRuntimeService.cancelMessage(runId),
-    getMainWindow
-  })
-  // 任务排程的 15 个 handler 仍由它自己的注册函数负责。
-  registerAgentTaskIpcHandlers(ipcMain, agentIpcHandlers, {
-    getScheduleValidationOptions: taskIpcScheduleValidationOptions,
-    afterCommit: refreshTaskStateAfterCommit
-  })
-
-  // 智能体工具那一半 16 个 handler 搬到 ipc/agentToolsIpc.ts。
-  // 智能体工具那一半 16 个 handler；MCP 刷新的「读→刷→写回」链在 composition/agentTools.ts 里拼。
-  composeAgentToolsIpc(ipcMain, {
-    agentIpcHandlers,
-    getState: () => agentStore.getState(),
-    skillService,
-    skillSearchService,
-    mcpRefreshDependencies: {
-      getState: () => agentStore.getState(),
-      refreshServerTools: mcpRuntimeService.refreshServerTools.bind(mcpRuntimeService),
-      replaceAgentState
-    },
-    replaceAgentStateAfterSkillMutation
-  })
-
-  // 助手域 29 个 handler 搬到 ipc/assistantIpc.ts；流事件广播仍在上面那个构造里。
-  registerAssistantIpc(ipcMain, {
-    assistantIpcHandlers,
-    getLanguage: async () => (await settingsStore.get()).language
-  })
+  registerAgentHallIpc(ipcMain)
 
   registerNotificationIpcHandlers()
-  configureBypassEmbedComposition({ getMainWindow, userDataDir: app.getPath('userData'), isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, getProviderState: providerStore.getState, revealApiKey: (providerId) => providerStore.revealApiKey(providerId), getThemeMode: async () => (await settingsStore.readStartup()).themeMode, onSettingsCommitted: settingsStore.onCommitted, getNetworkSettings: async () => (await settingsStore.readStartup()).network, getTimeZone: () => shellTimeZone.get(), syncAgentNames: async () => { await syncDesiredProductAgentNames({ desired: productManifests.flatMap((manifest) => manifest.agents.map((agent) => ({ id: agent.id, name: agent.title }))), getState: () => agentStore.getState(), replaceState: (state) => replaceAgentState(state), log: (event, fields) => appLog.log('info', event, fields) }) } })
-  getBypassEmbedComposition().register(ipcMain); void import('./mcp/localMcpStartup').then((m) => m.startLocalMcp(ipcMain, app.getPath('userData')))
+  configureDshComposition({ getMainWindow, userDataDir: app.getPath('userData'), isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, getProviderState: providerStore.getState, revealApiKey: (providerId) => providerStore.revealApiKey(providerId), getThemeMode: async () => (await settingsStore.readStartup()).themeMode, onSettingsCommitted: settingsStore.onCommitted, getNetworkSettings: async () => (await settingsStore.readStartup()).network, getTimeZone: () => shellTimeZone.get(), syncAgentNames: async () => { syncChannelAgentNames({ database: agentDatabase, desired: productManifests.flatMap((manifest) => productKnownAgents(manifest, capabilityRegistry).map((agent) => ({ id: agent.id, name: agent.title }))), log: (event, fields) => appLog.log('info', event, fields) }) } })
+  getDshComposition().register(ipcMain); void import('./mcp/localMcpStartup').then((m) => m.startLocalMcp(ipcMain, app.getPath('userData')))
   registerEventBusIpcHandlers()
   registerJobIpcHandlers(ipcMain, jobRunQueryService, jobScheduleQueryService)
 
@@ -795,62 +495,23 @@ function registerIpcHandlers(
   )
 }
 
-async function readHeartbeatFileFromWorkspace(workspacePath: string): Promise<string | null> {
-  const heartbeatPath = resolve(workspacePath, 'heartbeat.md')
-  const normalizedWorkspacePath = resolve(workspacePath)
-  if (!heartbeatPath.startsWith(`${normalizedWorkspacePath}/`) && heartbeatPath !== normalizedWorkspacePath) {
-    return null
-  }
-
-  try {
-    const content = await readFile(heartbeatPath, 'utf8')
-    const trimmed = content.trim()
-    return trimmed ? trimmed : null
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code
-    if (code === 'ENOENT') {
-      return null
-    }
-    throw error
-  }
-}
-
 async function createAndLoadMainWindow(): Promise<void> {
   await mainWindowHost.createAndLoad()
-}
-
-async function syncBuiltinSkills(): Promise<void> {
-  let nextState = await agentStore.getState()
-  for (const resourceSkillsRoot of getBuiltinSkillResourceRoots()) {
-    nextState = await syncBuiltinSkillsFromResource({
-      state: nextState,
-      service: skillService,
-      resourceSkillsRoot,
-      appVersion: app.getVersion()
-    })
-  }
-  await agentStore.replace(nextState)
-}
-
-function getBuiltinSkillResourceRoots(): string[] {
-  return [
-    join(app.getAppPath(), 'resources', 'skills'),
-    join(process.resourcesPath, 'skills')
-  ]
 }
 
 export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = {}): Promise<void> {
   // PLAT-33：既有解析入口**逐字不动**（未命中 seam 时恒为原数组身份 ⇒ 生产零影响）；受控 fixture 清单
   // 只在 seam 命中时经纯函数追加（零长度短路 ⇒ 不复制数组）。
   const productManifests = appendWorkspaceTestFixtureManifests(
-    resolveBootstrapProductManifests(options.productManifests ?? [], taskAutomationSmokeProfile.enabled),
+    resolveBootstrapProductManifests(options.productManifests ?? []),
     workspaceTestFixtures.productManifests
   )
   setInstalledProductManifestIds(productManifests.map((manifest) => manifest.id))
-  assistantTemplateRegistry.clear()
-  assistantTemplateRegistry.registerMany(platformAssistantTemplates)
-  assistantTemplateRegistry.registerMany(createAssistantTemplateRegistrationsFromManifests(productManifests))
-  productAgentToolRuntimeService.loadManifestRegistrations(productManifests)
+  registerProductAgentToolRegistrations(productAgentToolRegistry, options.productAgentToolRegistrations ?? [])
+  registerCapabilityAgentTools(productAgentToolRegistry, capabilityTools, productManifests)
+  registerPlatformAgentTools(productAgentToolRegistry, productManifests, {
+    getAppLanguage: async () => (await settingsStore.readStartup()).language
+  })
   const gotLock = requestRuntimeSingleInstanceLock(productAcceptanceProfile.enabled)
   if (!gotLock) {
     app.quit()
@@ -861,6 +522,16 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   registerProductIpcEventSender((productId, event, data) => {
     safeSendToMainWindow(getMainWindow, IpcChannels.productIpcEvent, { productId, event, data })
   })
+  registerAgentHallEventSender((event, payload) => {
+    const channel =
+      event === 'appended'
+        ? IpcChannels.agentHallAppended
+        : event === 'activity'
+          ? IpcChannels.agentHallActivityEvent
+          : IpcChannels.agentHallStreamEvent
+    safeSendToMainWindow(getMainWindow, channel, payload)
+  })
+  registerAgentHallDutyPort({ read: () => channelDispatchRuns.summaryForDay({ timeZone: shellTimeZone.get() }) })
   const productIpcRegistry = createProductIpcRegistry()
   setProductIpcRegistryForDisposal(productIpcRegistry)
   /**
@@ -890,11 +561,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   jobRuntime.recover()
   const jobRunQueryService = createJobRunQueryService({ runtime: jobRuntime })
   const jobScheduleQueryService = createJobScheduleQueryService({ runtime: jobRuntime })
-  agentTaskJobBridge = createAgentTaskJobBridge({ jobRuntime })
-  setAgentTaskRunController(createAgentTaskRunController({
-    jobs: jobRunQueryService,
-    jobRuntime
-  }))
   /**
    * 内置 Agent / 会话文案的语言解析入口。
    *
@@ -902,39 +568,15 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
    * 字段仍等于任一语言原版（或为空）时换成当前语言，用户改过的字段保持原样 ⇒ 切语言不需要
    * 任何一次性迁移，切回去也能自动对齐。
    */
-  const builtinSeedFactories = (options.productAgentSeedFactories ?? []).filter((factory) =>
-    productManifests.some((manifest) => manifest.id === factory.productId)
-  )
-  const buildBuiltinSeedVariants = (providers: SafeModelProvider[]): BuiltinSeedLanguageVariant[] =>
-    supportedLanguages.map((language) => ({
-      language,
-      seed: mergeAgentSeeds(
-        createPlatformAgentSeed(providers, { locale: language }),
-        ...builtinSeedFactories.map((factory) => factory.create(providers, { language }))
-      )
-    }))
-  const refreshBuiltinSeedCopy = async (language: AppLanguage): Promise<void> => {
-    const providers = await providerStore.list()
-    const currentState = await agentStore.getState()
-    const localizedState = localizeBuiltinSeedCopy(
-      currentState,
-      language,
-      buildBuiltinSeedVariants(providers)
-    )
-    if (localizedState === currentState) return
-    await replaceAgentState(localizedState)
-  }
   // 通知运行时的端口：jobRuntime 已就绪，平台 handlerId 视为已登记。
   registerIpcHandlers(
     productManifests,
     productIpcRegistry,
     jobRunQueryService,
-    jobScheduleQueryService,
-    refreshBuiltinSeedCopy
+    jobScheduleQueryService
   )
   registerPlatformRetentionJobs({
     jobRuntime,
-    assistantDatabase,
     cacheAudit: { pruneAudit: () => cacheGovernanceService.pruneAudit() },
     // 用 thunk 交给保留期组：事件总线是懒构造单例，注册时不该把它实例化。
     eventBus: { pruneRetained: () => getEventBusRuntime().pruneRetained() },
@@ -965,7 +607,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   // 提供者默认拿运行时系统时区；显式设置的时区要在任何消费者构造之前解析一次。
   await shellTimeZone.refresh()
   // T1：`app-image://` 只读协议只在这里 handle 一次；scheme 已在模块加载时注册为特权 scheme。
-  registerGeneratedImageProtocol(generatedImagesDirectory)
 
   /**
    * PLAT-26（D5 根因）：**先注册受控通道、再建窗**。`createMainWindow()` 只加载 about:blank，但 preload 已挂，
@@ -1053,42 +694,64 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     onRejectedProxyConfig: (reason) => appLog.log('warn', 'app.proxy.invalid-config', { reason })
   })
 
+  const platformProductId = productManifests[0]?.id
+  if (platformProductId !== undefined) {
+    migrateLegacyProductDataDirectory({
+      userDataPath: app.getPath('userData'),
+      productId: platformProductId,
+      legacyProductIds: legacyProductIdsOf(platformProductId),
+      log: appLog.log
+    })
+  }
+  const hiddenWindowDeps = createProductHiddenWindowDeps({
+    entryUrl: workspaceDetachedEntryUrl,
+    preload: join(__dirname, MAIN_WINDOW_PRELOAD_PATH),
+    readNetwork: async () => (await settingsStore.readStartup()).network
+  })
+  const getAppLanguage = async () => (await settingsStore.readStartup()).language
+  const getNetworkSettings = async () => (await settingsStore.readStartup()).network
+  const platformPorts = platformProductId === undefined
+    ? undefined
+    : createDesktopCapabilityRuntimePorts({
+        productId: platformProductId,
+        dataDir: join(app.getPath('userData'), 'products', platformProductId),
+        now: () => new Date().toISOString(),
+        log: appLog.log,
+        jobRuntime,
+        eventBusRuntime: getEventBusRuntime(),
+        ipc: {
+          register: productIpcRegistry.register,
+          emit: (channel, payload) => {
+            emitProductIpcEvent(platformProductId, channel, payload)
+          }
+        },
+        notifications: getNotificationRuntime(),
+        platformFetch: getPlatformFetch(),
+        getNetworkSettings,
+        createPlatformWebSocket: () => createPlatformWebSocketFactory({ getNetworkSettings }),
+        getAppLanguage,
+        getTimeZone: () => shellTimeZone.get(),
+        getProviderState: providerStore.getState,
+        secretVault: providerSecretVault,
+        webSearch: { ...composeProductAgentPlatformDeps({ webSearchService, isAgentWebSearchProviderReady }) },
+        ...(hiddenWindowDeps.readPlatformPage === undefined ? {} : { readPlatformPage: hiddenWindowDeps.readPlatformPage }),
+        ...(hiddenWindowDeps.capturePoster === undefined ? {} : { capturePoster: hiddenWindowDeps.capturePoster }),
+        onSettingsCommitted: settingsStore.onCommitted,
+        registerCache: registerProductCache,
+        registerDisposer: productServiceDisposerRegistry.register
+      })
+
   const productBootstrap = await runProductBootstrap({
-      registerProductServices: taskAutomationSmokeProfile.enabled ? undefined : async () => options.registerProductServices?.({
-              channelDispatchDuty: new (await import('@platform/ai/agent-platform/channels')).ChannelDispatchRunRepository(agentDatabase), register: productIpcRegistry.register,
-              jobRuntime,
-              eventBusRuntime: getEventBusRuntime(),
-              getProviderState: providerStore.getState,
-              getAppLanguage: async () => {
-                const settings = await settingsStore.readStartup()
-                return settings.language
-              },
-              getModelDefaults: async () => (await settingsStore.readStartup()).modelDefaults,
-              getNetworkSettings: async () => {
-                const settings = await settingsStore.readStartup()
-                return settings.network
-              },
-              log: appLog.log,
-              // 产品侧的「读者时区」也取自同一个提供者：日报的今天、日历月份都跟设置走。
-              getTimeZone: () => shellTimeZone.get(),
-              onSettingsCommitted: settingsStore.onCommitted,
-              platformFetch: getPlatformFetch(),
-              secretVault: providerSecretVault,
-              registerProductAgentToolHandler,
-              registerProductCache,
-              registerProductDisposer: productServiceDisposerRegistry.register,
-              ...createProductHiddenWindowDeps({ entryUrl: workspaceDetachedEntryUrl, preload: join(__dirname, MAIN_WINDOW_PRELOAD_PATH), readNetwork: async () => (await settingsStore.readStartup()).network }),
-              // 产品能看到的智能体会话面：形状与绑定都在 `productAgentPlatformWiring`，这里只传服务。
-              ...composeProductAgentPlatformDeps({
-                agentStore,
-                agentServices,
-                agentRuntimeService,
-                webSearchService,
-                productAgentToolRuntimeService,
-                productIpcRegistry,
-                isAgentWebSearchProviderReady
-              }),
-            }),
+      registerCapabilities: async () => {
+        if (platformPorts === undefined) return
+        await runCapabilityAssembly({
+          enabledCapabilities: productManifests.flatMap((manifest) => manifest.capabilities ?? []),
+          serviceRoutes: productManifests.flatMap((manifest) => (manifest.serviceRoutes ?? []).map((route) => route.method)),
+          jobRuntime,
+          ...(platformProductId === undefined ? {} : { productId: platformProductId }),
+          ports: platformPorts
+        })
+      },
       sealIpcSurface: () => productIpcRegistry.seal(expectedProductIpcMethods(productManifests)),
       reportAcceptance: productAcceptanceProfile.enabled
         ? (methods) => reportProductAcceptanceRegistration({ productIds: productManifests.map((manifest) => manifest.id), productIpcMethodCount: methods.length })
@@ -1116,28 +779,8 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     panelWorkspace.registerMainWindow({ webContentsId: workspaceMainWindow.webContents.id })
   }
 
-  await ensureDefaultAssistantSeed()
-  assistantChatRuntime.reconcileStalePending()
-  await syncBuiltinSkills()
-  const providers = await providerStore.list()
-  // 启动期：设置文件读不到就用默认值起来（`readStartup`），绝不让引导因此落到启动失败页。
-  const language = (await settingsStore.readStartup()).language
-  const productSeed = mergeAgentSeeds(
-    ...builtinSeedFactories.map((factory) => factory.create(providers, { language }))
-  )
-  const seededState = mergeAgentStoreSeeds(await agentStore.getState(), productSeed)
-  // 崩溃收尾只在这里跑、只跑一次（boot 阶段）。假设是**近似成立**的：它跑在 renderer 开始读会话之前，
-  // 而不是「主窗创建之前」——主窗在更早的装配里已经建好。代价最多是渲染层短暂看到一条属于上一个
-  // 已死批次的 pending，不会误收正在跑的回合（那时本进程还没派发过运行）。
-  await replaceAgentState(
-    reconcileStalePendingMessages(
-      localizeBuiltinSeedCopy(seededState, language, buildBuiltinSeedVariants(providers)),
-      { ownerBootId: processBootId }
-    )
-  )
+  ensureChannelAgentEntities(agentDatabase, productManifests, capabilityRegistry)
 
-  markBootStep('restore-task-records', 'start')
-  await getAgentTaskExecutionCoordinatorOrNull()?.recoverAfterRestart()
   // 通道的**库内**收尾留在这里（首屏读到的通道状态必须是收尾之后的）；起运行时与网络自检在挂载之后。
   markBootStep('channels.recover', 'start')
   await channelManagementService.recover()
@@ -1148,11 +791,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
       return providers.some((provider) => provider.enabled && Boolean(provider.apiKeyRef))
     }
   })
-  taskAutomationMaintenance.recoverAfterRestart()
-  markBootStep('restore-tools-mcp-scheduler', 'start')
-  syncProductToolsRuntimeFromState(await agentStore.getState())
-  mcpRuntimeService.syncFromState(await agentStore.getState())
-  agentTaskSchedulerRuntimeService.syncFromState(await agentStore.getState())
   // 界面先上：通道的网络恢复（起运行时 + 自检退避）挪到挂载之后，理由见 `boot/desktopBootSequence.ts`。
   await loadWindowThenRestoreInBackground({
     log: appLog,
@@ -1165,7 +803,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
       resumeRequested: () => channelManagementService.resumeRequested()
     })
   })
-  setDisposeTaskAutomationMaintenance(scheduleTaskAutomationMaintenance(taskAutomationMaintenance))
   setDisposeJobRunRetention(scheduleJobRunRetention(jobRunStore, { log: appLog.log }))
   const channelMaintenanceJobDeps = {
     deliveryCleanup: () => channelDeliveryMaintenance.runSlice(),
@@ -1181,10 +818,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   }
   registerChannelMaintenanceJobHandlers(jobRuntime, channelMaintenanceJobDeps)
   setDisposeChannelMaintenanceJobs(scheduleChannelMaintenanceJobs(jobRuntime, channelMaintenanceJobDeps))
-  agentTaskSchedulerRuntimeService.start()
-  agentRuntimeService.subscribe((snapshot) => {
-    agentBroadcasts.runtimeStateChanged(snapshot)
-  })
   buildAppMenu(getMainWindow, (url) => { void platformCore.openExternal.open(url, 'menu') })
 
   // 自动检查：主界面出来之后才排，一次性、延迟 15 秒；闸门与静默都在服务里。

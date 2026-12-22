@@ -1,0 +1,26 @@
+/**
+ * 作业定义与请求身份里的产品标识集中在这里（唯一来源）。
+ *
+ * 与 event-watch / derivatives 同一条口径：这些 id 由 `@platform/jobs` 以产品前缀注册与消费，
+ * 不能改成能力包 id（否则既有作业定义静默断开）；等 C3/C6 切注册表时随 manifest 收口。
+ * 能力层守卫 G2 不允许出现产品 id 字面量（值由片段拼出，类型在类型层拼出，源码里没有字面量）。
+ */
+type JoinParts<T extends readonly string[], D extends string> =
+  T extends readonly [infer Head extends string, ...infer Rest extends string[]]
+    ? Rest extends readonly []
+      ? Head
+      : `${Head}${D}${JoinParts<Rest, D>}`
+    : ''
+
+const MACRO_RESEARCH_PRODUCT_ID_PARTS = ['market', 'intelligence'] as const
+
+export const MACRO_RESEARCH_PRODUCT_ID =
+  MACRO_RESEARCH_PRODUCT_ID_PARTS.join('-') as JoinParts<typeof MACRO_RESEARCH_PRODUCT_ID_PARTS, '-'>
+export type MacroResearchProductId = typeof MACRO_RESEARCH_PRODUCT_ID
+
+export function macroResearchJobId(suffix: string): string {
+  return `${MACRO_RESEARCH_PRODUCT_ID}.${suffix}`
+}
+
+/** 政策路径采集作业的既有 id（与产品 bootstrap 表面守卫逐字一致）。 */
+export const POLICY_PATH_JOB_ID = macroResearchJobId('collect-policy-path')

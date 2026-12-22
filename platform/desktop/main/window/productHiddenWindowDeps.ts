@@ -6,12 +6,12 @@
  */
 
 import type { NetworkSettings } from '../../../settings/schema/appSettings'
-import { createBriefingPosterCapture, type BriefingPosterCapture } from './briefingPosterCapture'
+import { createPosterCapture, type PosterCapture } from './posterCapture'
 import { createHeadlessPageReader, type HeadlessPageReader } from './headlessPageHost'
 
 export type ProductHiddenWindowDeps = Readonly<{
   /** 一次性隐藏窗口出图；未注入＝不出图。 */
-  captureBriefingPoster?: BriefingPosterCapture
+  capturePoster?: PosterCapture
   /** 无头读页面；未注入＝这条采集没有取数能力，按 `window-failed` 报，不静默。 */
   readPlatformPage?: HeadlessPageReader
 }>
@@ -22,7 +22,7 @@ export function createProductHiddenWindowDeps(input: Readonly<{
   readNetwork: () => Promise<NetworkSettings>
 }>): ProductHiddenWindowDeps {
   return {
-    captureBriefingPoster: createBriefingPosterCapture({ entryUrl: input.entryUrl, preload: input.preload }),
+    capturePoster: createPosterCapture({ entryUrl: input.entryUrl, preload: input.preload }),
     readPlatformPage: createHeadlessPageReader({ readNetwork: input.readNetwork })
   }
 }

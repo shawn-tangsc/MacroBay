@@ -4,6 +4,7 @@ import type {
   LinkSelfTestKind,
   TestNoticeReceipt
 } from '@platform/notifications/contracts/notificationSelfTest'
+import type { NotificationEventCatalogEntry } from '@platform/notifications/contracts/notificationEventCatalog'
 
 /**
  * 这一屏要的两份事实：应用内提示开关、桌面提醒开关（`getDeliverySettings` 一次读回）。
@@ -12,10 +13,19 @@ import type {
 export type NotificationSettingsData = {
   toastEnabled: boolean
   desktopEnabled: boolean
+  /** 频道推送端口是否真的装配好（来自 `getDeliverySettings.pushWired`）。 */
+  pushWired: boolean
+  /** 可投递通道投影（每项带 `deliverable`）；空数组 = 当前一条都投不了。 */
+  channels: readonly unknown[]
 }
 
 export type NotificationSettingsClient = {
-  getDeliverySettings?: () => Promise<{ toastEnabled?: boolean; desktopEnabled?: boolean }>
+  getDeliverySettings?: () => Promise<{
+    toastEnabled?: boolean
+    desktopEnabled?: boolean
+    pushWired?: boolean
+    channels?: readonly unknown[]
+  }>
   setToastEnabled?: (enabled: boolean) => Promise<unknown>
   setDesktopEnabled?: (enabled: boolean) => Promise<unknown>
   /**
@@ -23,6 +33,18 @@ export type NotificationSettingsClient = {
    * 这里只引用、不重写——旧的 `{ record, delivery }` 已随 preload 换成 `TestNoticeReceipt`。
    */
   sendTest?: (input: { kind: LinkSelfTestKind }) => Promise<TestNoticeReceipt>
+  /**
+   * 事件目录（带批准档位）：设置页据此列出「批准含 channel」的事件，逐个给推送开关。
+   * 旧构建 / preload 没接时缺席 —— 页面按「没有事件开关」处理，不报一个假错误。
+   */
+  listEventCatalog?: () => Promise<readonly NotificationEventCatalogEntry[]>
+  /** 事件级「推不推频道」：读回已存表；缺省键按开（`getChannelEvents` 只返回存过的键）。 */
+  getChannelEvents?: () => Promise<Readonly<Record<string, boolean>>>
+  /**
+   * 写一条事件级频道开关。主进程只接受批准含 `channel` 的事件，写别的会抛错——
+   * 调用方转成该行的就地失败提示，不假装成功。
+   */
+  setChannelEvent?: (eventId: string, enabled: boolean) => Promise<unknown>
 }
 
 export type NotificationSettingsState =
@@ -67,7 +89,9 @@ export function useNotificationSettingsData(client: NotificationSettingsClient):
           status: 'ready',
           data: {
             toastEnabled: settings.toastEnabled === true,
-            desktopEnabled: settings.desktopEnabled === true
+            desktopEnabled: settings.desktopEnabled === true,
+            pushWired: settings.pushWired === true,
+            channels: Array.isArray(settings.channels) ? settings.channels : []
           }
         })
       } catch {

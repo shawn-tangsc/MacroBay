@@ -1,0 +1,846 @@
+{
+  "productText": {
+    "zh-CN": {
+      "pages": {
+        "intelligence": {
+          "portal": {
+            "newsSentiment": {
+              "hotTopics": {
+                "tabSentiment": "舆情",
+                "tabPatrol": "热点巡榜",
+                "tabDaily": "每日综述",
+                "tabsLabel": "热点视图",
+                "loading": "正在读取…",
+                "noChange": "这一轮榜单没有变化，没有叫申猴",
+                "changeTitle": "这一轮变化",
+                "newTopics": "新进榜",
+                "dropped": "掉榜",
+                "surges": "讨论数跃升",
+                "roundSummary": "{newTopics} {newCount} · {dropped} {droppedCount} · {surges} {surgeCount}",
+                "changeLine": "{newTopics}：{newCount} · {dropped}：{droppedCount} · {surges}：{surgeCount}",
+                "interpretationTitle": "申猴解读",
+                "noInterpretation": "这一轮没有解读",
+                "postWorthyTitle": "这一轮标出的值得发帖",
+                "postWorthyEmpty": "这一轮没有值得发帖的话题",
+                "postWorthyReason": "理由：{reason}",
+                "failurePrefix": "这一轮叫了申猴，但没读出解读结果：",
+                "degradedPrefix": "这一轮没判出来：",
+                "failureTimeout": "模型服务超时",
+                "failureBudget": "额度用尽",
+                "failureUnavailable": "模型服务不可用",
+                "failureModelOff": "本地模型未启用",
+                "failureEmpty": "返回为空",
+                "failureOther": "其他原因",
+                "dailyTodayTitle": "今天",
+                "dailySlotMissing": "这个时段还没有综述",
+                "dailyHistoryTitle": "更早的综述",
+                "agentCalled": "这一轮叫了申猴",
+                "agentNotCalled": "这一轮没叫申猴"
+              },
+              "title": "重点舆情",
+              "windowAll": "最近 100 条",
+              "loading": "正在读取舆情…",
+              "unavailable": "舆情暂时不可用。",
+              "staleRead": "这次刷新没读出来，下面是上一次的读数。",
+              "scoringPaused": {
+                "unavailable": "判定模型暂时不可用，判定暂停",
+                "off": "判定模型已关闭，判定暂停"
+              },
+              "retry": "重试",
+              "refresh": "刷新",
+              "labels": {
+                "bullish": "偏多",
+                "bearish": "偏空",
+                "neutral": "中性",
+                "mixed": "分歧"
+              },
+              "engine": {
+                "model": "模型",
+                "basis": "判据"
+              },
+              "neutralFilter": {
+                "label": "中性",
+                "all": "带中性",
+                "exclude": "不带中性"
+              },
+              "openItem": "打开这条舆情：{title}",
+              "openItemWithAnalysis": "打开这条舆情：{title}（{analysis}）",
+              "updatedAt": "更新于 {time}",
+              "autoAnalysis": {
+                "label": "未触发",
+                "separator": "：",
+                "reasonUnknown": "原因没记录",
+                "noRecord": "没有触发记录",
+                "queued": "已排上队",
+                "running": "正在分析",
+                "reasons": {
+                  "calendar-unavailable": "日历读不到，先分析一次（本次不含日历事实）",
+                  "significance-confirmed": "数据变化显著，已开始分析",
+                  "significance-below-threshold": "数据无显著变化，本次未分析",
+                  "provider-surprise-confirmed": "provider 日历的发布显著偏离市场预期（非官方值），已开始分析",
+                  "session-slot-asia": "亚洲盘开盘（08:00）",
+                  "session-slot-europe": "欧洲盘开盘（16:00）",
+                  "session-slot-us": "美洲盘开盘（00:00）",
+                  "invalid-significance-input": "判定输入异常，本次未分析",
+                  "manual-request": "你在界面上手动触发",
+                  "signal-high-triggered": "规则触发，已开始分析",
+                  "signal-medium-triggered": "规则触发，已开始分析",
+                  "market-state-sharp-move": "市场急动，已开始分析",
+                  "market-state-range-break": "价格突破近三日区间，已开始分析",
+                  "market-state-reading-flip": "几条线的走势换成了另一种组合，已开始分析",
+                  "market-state-no-match": "几条线的走势凑不成任何已知组合，已开始分析",
+                  "market-state-weekly": "每周一次的环境判断",
+                  "macro-daily-fallback": "每天一次的环境判断",
+                  "signal-freeze-unavailable": "分析没排上队，这次没有执行",
+                  "signal-batch-oversized": "这次要分析的新闻太多，挤在了一批里没能提交，下一轮会重新分批",
+                  "signal-freeze-job-failed": "分析排上了队，但开始那一刻失败了，这次没有跑成",
+                  "signal-freeze-job-failed-transient": "分析排上了队，但开始那一刻被中断（作业被停或超时），下一轮会再试",
+                  "signal-freeze-job-failed-permanent": "分析排上了队，但开始那一刻失败了（这条新闻的证据建不出来），再试也不会好",
+                  "signal-repeated-failure-backoff": "这条规则连续几次都没跑成，先停下等人工处理；手动跑一次成功即可恢复自动分析",
+                  "signal-window-not-consecutive": "最近三个交易日不连续，这条没分析",
+                  "signal-baseline-insufficient": "常态基线不足 20 个交易日，这条没分析",
+                  "signal-below-baseline": "三日累计没到常态门槛，这次没有自动分析",
+                  "sentiment-story-strong": "新新闻自动交给申猴，已开始分析",
+                  "sentiment-rules-engine": "规则判断，不触发自动分析",
+                  "sentiment-below-magnitude": "量级不到进列表的门槛",
+                  "sentiment-magnitude-absent": "还没有量级判定",
+                  "deep-read-declined": "不值得深读",
+                  "sentiment-no-story-key": "挑不出实体，无法归并",
+                  "sentiment-stale": "发布已超过 3 小时",
+                  "sentiment-before-enabled": "早于自动分析启用的时刻",
+                  "sentiment-invalid-time": "时间读不出来，不判断",
+                  "sentiment-no-judgment": "这条新闻的判定暂时读不到",
+                  "escalated-body-missing": "正文没抓到，已交给深读去取"
+                }
+              },
+              "settings": "舆情设置",
+              "drawer": {
+                "title": "舆情",
+                "filters": {
+                  "direction": "方向",
+                  "source": "来源",
+                  "scope": "对象",
+                  "all": "不限"
+                },
+                "scope": {
+                  "market": "全市场",
+                  "BTC": "BTC",
+                  "ETH": "ETH"
+                },
+                "columns": {
+                  "time": "时间",
+                  "title": "标题",
+                  "polarity": "方向",
+                  "source": "来源",
+                  "symbols": "标的"
+                },
+                "detail": {
+                  "evidence": "证据引文",
+                  "audience": "谁最关心",
+                  "reason": "结论",
+                  "body": "原文",
+                  "expandBody": "展开全文",
+                  "collapseBody": "收起",
+                  "backoffNotice": "连续几次没跑成，自动分析已暂停；手动分析成功一次即可恢复。",
+                  "analyseNow": "立即分析",
+                  "confidence": "置信",
+                  "noBody": "仅依据标题与摘要判断",
+                  "prompt": "提示词",
+                  "openOriginal": "原文链接"
+                },
+                "emptyFiltered": "当前筛选没有结果。",
+                "moreActions": "更多操作",
+                "clearFilters": "清除筛选",
+                "loadMore": "加载更多",
+                "settings": "设置",
+                "menuInterpretation": "AI 解读",
+                "menuInterpretationView": "查看 AI 解读",
+                "menuInterpretationAgain": "再次解读"
+              },
+              "availability": {
+                "missing": "还没有配置来源",
+                "disabled": "来源没有启用",
+                "unreadable": "暂时读不到",
+                "actionConfigure": "去配置",
+                "actionEnable": "去启用",
+                "actionRetry": "再试一次",
+                "reasonAria": "为什么这样显示",
+                "reasonMissing": "四个新闻源都不在已配置的来源里。",
+                "reasonDisabled": "四个新闻源都没有启用；启用之后这里才有内容。",
+                "reasonFailed": "四个新闻源都启用着，但这次采集失败。",
+                "reasonNeverRan": "四个新闻源都启用着，但还没有跑过一次。"
+              },
+              "settingsModal": {
+                "title": "舆情设置",
+                "modelScoring": "使用模型判断新闻方向",
+                "model": "判断模型",
+                "rescore": "重新评分已有条目",
+                "rescoring": "正在加入队列…",
+                "rescored": "已加入队列，完成后刷新查看。",
+                "rescoreFailed": "重新评分失败，请重试。",
+                "rebuild": "重新抓取所有正文",
+                "rebuilding": "正在清空并重建…",
+                "rebuilt": "已清空正文与判断并重新抓取，稍后刷新。",
+                "rebuildFailed": "重建失败，请重试。",
+                "rebuiltWithCopy": "旧库已原样留存一份副本，新库已建好。刷新本页即可使用新库。",
+                "save": "保存",
+                "cancel": "取消",
+                "saved": "已保存",
+                "failed": "保存失败"
+              }
+            },
+            "dashboard": {
+              "newsInterpretationResult": {
+                "status": {
+                  "skipped": "已跳过",
+                  "stale": "事件已过时效",
+                  "expired": "已过期"
+                },
+                "states": {
+                  "analysis-not-enabled": {
+                    "sentence": "还没开启 AI 分析",
+                    "action": "打开 AI 分析"
+                  },
+                  "analysis-provider-not-ready": {
+                    "sentence": "模型还没配置好，解读跑不了",
+                    "action": "去配置模型"
+                  },
+                  "analysis-initial-request-unavailable": {
+                    "sentence": "分析服务正在启动，稍后再试",
+                    "action": "稍后再试"
+                  },
+                  "analysis-initial-request-failed": {
+                    "sentence": "这次没能排上分析",
+                    "action": "再试一次"
+                  },
+                  "analysis-event-group-not-found": {
+                    "sentence": "这条的内部状态对不上，刷新后再试",
+                    "action": "刷新"
+                  },
+                  "insufficient-facts:trigger-evidence-missing": {
+                    "sentence": "这条新闻的原文没取到，暂时没法解读它",
+                    "action": "查看原因"
+                  },
+                  "insufficient-facts:market-facts-below-minimum": {
+                    "sentence": "当前可用的市场读数不足两条，解读只能编，先不跑",
+                    "action": "查看原因"
+                  },
+                  "no-judgment": {
+                    "sentence": "这条还没有情绪判定，等判定写下来才能解读",
+                    "action": null
+                  },
+                  "analysis-run-interrupted": {
+                    "sentence": "这次解读没跑完（应用关了或运行时中断），可再试一次",
+                    "action": "再试一次"
+                  },
+                  "analysis-news-score-below-threshold": {
+                    "sentence": "申猴给这条新闻的权重评分不够，后面没有继续解读，也没有推送。",
+                    "action": null
+                  },
+                  "analysis-event-stale": {
+                    "sentence": "这条新闻讲的事已经过去很久（超过时效），没有解读、也没有推送。",
+                    "action": null
+                  },
+                  "not-eligible": {
+                    "sentence": "这条不在可单独解读的范围内",
+                    "action": null
+                  },
+                  "news-title-not-recorded": {
+                    "sentence": "这条新闻的标题没有留在库里（旧数据），没法点名解读它",
+                    "action": null
+                  },
+                  "item-not-found": {
+                    "sentence": "这条新闻已经不在库里了（可能已被清理），没法解读",
+                    "action": "刷新"
+                  }
+                },
+                "fallback": {
+                  "sentence": "这次没能开始解读",
+                  "action": null
+                }
+              },
+              "workLog": {
+                "hall": {
+                  "naTransmission": "传导机制"
+                }
+              }
+            },
+            "analysisTimeline": {
+              "failure": {
+                "details": {
+                  "restart-expired": "重启后这次分析已过期，没有再补跑。"
+                }
+              }
+            }
+          }
+        }
+      },
+      "mi": {
+        "newsSentiment": {
+          "unavailable": "舆情暂时不可用。",
+          "unjudged": "有新条目，但都还没有判定。",
+          "unjudgedModelOff": "有新条目，但都还没有判定——判断新闻方向用的模型没有开启，在舆情设置里开启后就会判出来。",
+          "unjudgedModelUnavailable": "有新条目，但都还没有判定——判断新闻方向用的模型暂时不可用，恢复后会判出来。",
+          "sources-disabled": "数据源未开启",
+          "collection-failed": "采集失败",
+          "never-ran": "还没跑过",
+          "stale": "数据已过期 · 最后更新 {time}",
+          "quiet": "这段时间没有相关消息"
+        },
+        "aiInterpretation": {
+          "title": "这条新闻对市场的影响",
+          "info": "这条新闻影响哪些资产、影响是什么；没有影响时也会直说。",
+          "readFailed": "暂时读不到这条解读，可再试一次",
+          "generating": "正在生成",
+          "readResult": "读取结果",
+          "menuUnreadable": "暂时读不到这条解读",
+          "unreachable": "没送到分析服务，可再试一次",
+          "runFailed": "这次解读跑完了但没生成出结果，可再试一次",
+          "waitExceeded": "这次没跑完，可再试一次",
+          "retry": "再试一次",
+          "meta": "生成于 {time} · 依据：该条新闻 + 解读时的数据（{count} 条证据）",
+          "audit": {
+            "summary": "审计信息",
+            "asOf": "分析时点",
+            "dataCutoff": "数据截止",
+            "factCount": "事实条数",
+            "evidenceRefCount": "证据引用",
+            "domains": "覆盖域",
+            "runId": "分析运行",
+            "snapshotHash": "数据版本"
+          }
+        }
+      }
+    },
+    "en-US": {
+      "pages": {
+        "intelligence": {
+          "portal": {
+            "newsSentiment": {
+              "hotTopics": {
+                "tabSentiment": "Sentiment",
+                "tabPatrol": "Hot topics patrol",
+                "tabDaily": "Daily summaries",
+                "tabsLabel": "Hot topics views",
+                "loading": "Reading…",
+                "noChange": "No change on the board this round; the agent was not called",
+                "changeTitle": "This round",
+                "newTopics": "New",
+                "dropped": "Dropped",
+                "surges": "Surge in discussion",
+                "roundSummary": "{newTopics} {newCount} · {dropped} {droppedCount} · {surges} {surgeCount}",
+                "changeLine": "{newTopics}: {newCount} · {dropped}: {droppedCount} · {surges}: {surgeCount}",
+                "interpretationTitle": "Agent read",
+                "noInterpretation": "No readout this round",
+                "postWorthyTitle": "Post-worthy this round",
+                "postWorthyEmpty": "No post-worthy topic this round",
+                "postWorthyReason": "Reason: {reason}",
+                "failurePrefix": "The agent was called but returned no readout: ",
+                "degradedPrefix": "This round produced no readout: ",
+                "failureTimeout": "model service timed out",
+                "failureBudget": "quota exhausted",
+                "failureUnavailable": "model service unavailable",
+                "failureModelOff": "the local model is turned off",
+                "failureEmpty": "empty response",
+                "failureOther": "other reason",
+                "dailyTodayTitle": "Today",
+                "dailySlotMissing": "No summary for this slot yet",
+                "dailyHistoryTitle": "Earlier summaries",
+                "agentCalled": "The agent was called this round",
+                "agentNotCalled": "The agent was not called this round"
+              },
+              "title": "Key sentiment",
+              "windowAll": "Latest 100",
+              "loading": "Loading news sentiment…",
+              "unavailable": "News sentiment is unavailable.",
+              "staleRead": "The refresh failed; the readings below are from the last successful read.",
+              "scoringPaused": {
+                "unavailable": "The judgment model is temporarily unavailable; judgment is paused",
+                "off": "The judgment model is off; judgment is paused"
+              },
+              "retry": "Retry",
+              "refresh": "Refresh",
+              "labels": {
+                "bullish": "Bullish",
+                "bearish": "Bearish",
+                "neutral": "Neutral",
+                "mixed": "Mixed"
+              },
+              "engine": {
+                "model": "Model",
+                "basis": "Basis"
+              },
+              "neutralFilter": {
+                "label": "Neutral",
+                "all": "With neutral",
+                "exclude": "Without neutral"
+              },
+              "openItem": "Open this story: {title}",
+              "openItemWithAnalysis": "Open this story: {title} ({analysis})",
+              "updatedAt": "Updated {time}",
+              "autoAnalysis": {
+                "label": "Not triggered",
+                "separator": ": ",
+                "reasonUnknown": "reason not recorded",
+                "noRecord": "no trigger record",
+                "queued": "queued for analysis",
+                "running": "analysis running",
+                "reasons": {
+                  "calendar-unavailable": "The calendar could not be read; running this analysis without calendar facts",
+                  "significance-confirmed": "Data changed significantly; analysis started",
+                  "significance-below-threshold": "No significant change; not analysed",
+                  "provider-surprise-confirmed": "A provider calendar release landed far from the market expectation (not an official value); analysis started",
+                  "session-slot-asia": "Asian open (08:00)",
+                  "session-slot-europe": "European open (16:00)",
+                  "session-slot-us": "US open (00:00)",
+                  "invalid-significance-input": "Decision input was invalid; not analysed",
+                  "manual-request": "You triggered it from the panel",
+                  "signal-high-triggered": "A rule fired; analysis started",
+                  "signal-medium-triggered": "A rule fired; analysis started",
+                  "market-state-sharp-move": "A sharp market move; analysis started",
+                  "market-state-range-break": "Price broke out of its three-day range; analysis started",
+                  "market-state-reading-flip": "The lines now add up to a different combination; analysis started",
+                  "market-state-no-match": "The lines do not add up to any recognized combination; analysis started",
+                  "market-state-weekly": "Weekly environment check",
+                  "macro-daily-fallback": "Daily environment check",
+                  "signal-freeze-unavailable": "The analysis could not be queued; it did not run",
+                  "signal-batch-oversized": "Too many stories landed in one batch for the submission to carry; they are split again next round",
+                  "signal-freeze-job-failed": "The analysis was queued but failed the moment it started, so it did not run",
+                  "signal-freeze-job-failed-transient": "The analysis was queued but was interrupted the moment it started (job stopped or timed out); it is retried next round",
+                  "signal-freeze-job-failed-permanent": "The analysis was queued but failed the moment it started (no usable evidence for this story); retrying will not help",
+                  "signal-repeated-failure-backoff": "This rule failed several times in a row, so it is paused; one successful manual run restores automatic analysis",
+                  "signal-window-not-consecutive": "The last three trading days are not consecutive, so this was not analysed",
+                  "signal-baseline-insufficient": "Fewer than 20 trading days of baseline, so this was not analysed",
+                  "signal-below-baseline": "The three-day total stayed under the normal threshold, so this was not analysed",
+                  "sentiment-story-strong": "a new story goes to the analyst automatically, so analysis started",
+                  "sentiment-rules-engine": "judged by the fallback rules; not auto-analysed",
+                  "sentiment-below-magnitude": "below the list threshold",
+                  "sentiment-magnitude-absent": "no magnitude grade yet",
+                  "deep-read-declined": "not worth a deeper read",
+                  "sentiment-no-story-key": "no named entities, so it cannot be merged",
+                  "sentiment-stale": "published more than 3 hours ago",
+                  "sentiment-before-enabled": "published before auto analysis was enabled",
+                  "sentiment-invalid-time": "time could not be read, so it is not judged",
+                  "sentiment-no-judgment": "the judgment for this story could not be read",
+                  "escalated-body-missing": "The full text was missing; handed to the deep read to fetch it"
+                }
+              },
+              "settings": "Sentiment settings",
+              "drawer": {
+                "title": "News sentiment",
+                "filters": {
+                  "direction": "Direction",
+                  "source": "Source",
+                  "scope": "Scope",
+                  "all": "Any"
+                },
+                "scope": {
+                  "market": "Market",
+                  "BTC": "BTC",
+                  "ETH": "ETH"
+                },
+                "columns": {
+                  "time": "Time",
+                  "title": "Title",
+                  "polarity": "Direction",
+                  "source": "Source",
+                  "symbols": "Symbols"
+                },
+                "detail": {
+                  "evidence": "Evidence quote",
+                  "audience": "Who cares most",
+                  "reason": "Conclusion",
+                  "body": "Original",
+                  "expandBody": "Show full text",
+                  "collapseBody": "Show less",
+                  "backoffNotice": "Automatic analysis is paused after repeated failures; one successful manual run restores it.",
+                  "analyseNow": "Analyse now",
+                  "confidence": "Confidence",
+                  "noBody": "Judged from the headline and summary only",
+                  "prompt": "Prompt",
+                  "openOriginal": "Open original"
+                },
+                "emptyFiltered": "No items match these filters.",
+                "moreActions": "More actions",
+                "clearFilters": "Clear filters",
+                "loadMore": "Load more",
+                "settings": "Settings",
+                "menuInterpretation": "AI interpretation",
+                "menuInterpretationView": "View AI interpretation",
+                "menuInterpretationAgain": "Interpret again"
+              },
+              "availability": {
+                "missing": "No sources configured yet",
+                "disabled": "Sources are off",
+                "unreadable": "Temporarily unavailable",
+                "actionConfigure": "Configure",
+                "actionEnable": "Enable",
+                "actionRetry": "Try again",
+                "reasonAria": "Why this is shown",
+                "reasonMissing": "None of the four news sources is configured.",
+                "reasonDisabled": "All four news sources are switched off; turn one on to see items here.",
+                "reasonFailed": "All four news sources are on, but this collection failed.",
+                "reasonNeverRan": "All four news sources are on, but none has run yet."
+              },
+              "settingsModal": {
+                "title": "Sentiment settings",
+                "modelScoring": "Use a model to judge news direction",
+                "model": "Judging model",
+                "rescore": "Rescore existing items",
+                "rescoring": "Queueing…",
+                "rescored": "Queued. Refresh once it finishes.",
+                "rescoreFailed": "Could not queue the rescore. Try again.",
+                "rebuild": "Refetch all bodies",
+                "rebuilding": "Clearing and rebuilding…",
+                "rebuilt": "Bodies and judgments cleared; refetching now. Refresh shortly.",
+                "rebuildFailed": "Rebuild failed. Try again.",
+                "rebuiltWithCopy": "The old store was kept as an unmodified copy and a new one is ready. Refresh this page to start using it.",
+                "save": "Save",
+                "cancel": "Cancel",
+                "saved": "Saved",
+                "failed": "Could not save"
+              }
+            },
+            "dashboard": {
+              "newsInterpretationResult": {
+                "status": {
+                  "skipped": "Skipped",
+                  "stale": "Past its time window",
+                  "expired": "Expired"
+                },
+                "states": {
+                  "analysis-not-enabled": {
+                    "sentence": "AI analysis is off",
+                    "action": "Turn on AI analysis"
+                  },
+                  "analysis-provider-not-ready": {
+                    "sentence": "No model is configured, so the reading cannot run",
+                    "action": "Configure a model"
+                  },
+                  "analysis-initial-request-unavailable": {
+                    "sentence": "The analysis service is still starting; try again shortly",
+                    "action": "Try again shortly"
+                  },
+                  "analysis-initial-request-failed": {
+                    "sentence": "The analysis could not be queued this time",
+                    "action": "Try again"
+                  },
+                  "analysis-event-group-not-found": {
+                    "sentence": "This item is out of step internally; refresh and try again",
+                    "action": "Refresh"
+                  },
+                  "insufficient-facts:trigger-evidence-missing": {
+                    "sentence": "The original article for this news could not be fetched, so it cannot be read yet",
+                    "action": "See why"
+                  },
+                  "insufficient-facts:market-facts-below-minimum": {
+                    "sentence": "Fewer than two market readings are available, so a reading would have to invent them; not running it",
+                    "action": "See why"
+                  },
+                  "no-judgment": {
+                    "sentence": "This item has no sentiment judgment yet; it can be read once one is written",
+                    "action": null
+                  },
+                  "analysis-run-interrupted": {
+                    "sentence": "The interpretation was interrupted (the app closed or the runtime stopped); try again",
+                    "action": "Try again"
+                  },
+                  "analysis-news-score-below-threshold": {
+                    "sentence": "The analyst scored this story too low to continue, so it was not published or pushed.",
+                    "action": null
+                  },
+                  "analysis-event-stale": {
+                    "sentence": "The event this story reports happened too long ago to interpret, so it was not published or pushed.",
+                    "action": null
+                  },
+                  "not-eligible": {
+                    "sentence": "This item is not something that can be read on its own",
+                    "action": null
+                  },
+                  "news-title-not-recorded": {
+                    "sentence": "This news item has no stored headline (older data), so it cannot be read by name",
+                    "action": null
+                  },
+                  "item-not-found": {
+                    "sentence": "This news item is no longer in the store (it may have been cleaned up), so it cannot be read",
+                    "action": "Refresh"
+                  }
+                },
+                "fallback": {
+                  "sentence": "The reading could not start this time",
+                  "action": null
+                }
+              },
+              "workLog": {
+                "hall": {
+                  "naTransmission": "Transmission mechanism"
+                }
+              }
+            },
+            "analysisTimeline": {
+              "failure": {
+                "details": {
+                  "restart-expired": "This analysis expired across the restart and was not caught up."
+                }
+              }
+            }
+          }
+        }
+      },
+      "mi": {
+        "newsSentiment": {
+          "unavailable": "News sentiment is unavailable.",
+          "unjudged": "New stories arrived, but none has been judged yet.",
+          "unjudgedModelOff": "New stories arrived, but none has been judged yet — the model that judges news direction is off; turn it on in Sentiment settings and they will be judged.",
+          "unjudgedModelUnavailable": "New stories arrived, but none has been judged yet — the model that judges news direction is unavailable right now; they will be judged once it is back.",
+          "sources-disabled": "Data sources are off",
+          "collection-failed": "Collection failed",
+          "never-ran": "Hasn't run yet",
+          "stale": "Data is out of date · last updated {time}",
+          "quiet": "No related news in this period"
+        },
+        "aiInterpretation": {
+          "title": "How this story affects the market",
+          "info": "Which assets this story affects and how; when it affects nothing, it says so too.",
+          "readFailed": "This interpretation could not be read; try again",
+          "generating": "Generating",
+          "readResult": "Read result",
+          "menuUnreadable": "This interpretation cannot be read right now",
+          "unreachable": "The request did not reach the analysis service; try again",
+          "runFailed": "The interpretation ran but produced no result; try again",
+          "waitExceeded": "The run did not finish in time; try again",
+          "retry": "Try again",
+          "meta": "Generated {time} · Based on: this story + the data available when it was generated ({count} pieces of evidence)",
+          "audit": {
+            "summary": "Audit details",
+            "asOf": "Analyzed at",
+            "dataCutoff": "Data cutoff",
+            "factCount": "Facts",
+            "evidenceRefCount": "Evidence refs",
+            "domains": "Domains",
+            "runId": "Analysis run",
+            "snapshotHash": "Data version"
+          }
+        }
+      }
+    }
+  },
+  "actionCopy": {
+    "zh-CN": {
+      "notification.action.market-intelligence.open-sentiment": "打开舆情"
+    },
+    "en-US": {
+      "notification.action.market-intelligence.open-sentiment": "Open news"
+    }
+  },
+  "intelligenceNotificationKeys": {
+    "zh-CN": [
+      "pages.intelligence.notification.status.on",
+      "pages.intelligence.notification.status.off",
+      "pages.intelligence.notification.status.calendarOn",
+      "pages.intelligence.notification.status.unreadable",
+      "pages.intelligence.notification.status.loading",
+      "pages.intelligence.notification.rowsGroup",
+      "pages.intelligence.notification.pushSection",
+      "pages.intelligence.notification.channelNotReadyAction",
+      "pages.intelligence.notification.calendarSection",
+      "pages.intelligence.notification.test.sectionLabel",
+      "pages.intelligence.notification.leads.15",
+      "pages.intelligence.notification.leads.30",
+      "pages.intelligence.notification.leads.60",
+      "pages.intelligence.notification.leads.120",
+      "pages.intelligence.notification.joiner",
+      "pages.intelligence.notification.loading",
+      "pages.intelligence.notification.rows.calendar.title",
+      "pages.intelligence.notification.rows.calendar.info",
+      "pages.intelligence.notification.calendar.surfaces",
+      "pages.intelligence.notification.calendar.surfaceRow",
+      "pages.intelligence.notification.calendar.surfacesNote",
+      "pages.intelligence.notification.calendar.surfacesCenterNote",
+      "pages.intelligence.notification.calendar.before",
+      "pages.intelligence.notification.calendar.beforeRow",
+      "pages.intelligence.notification.calendar.beforeNote",
+      "pages.intelligence.notification.calendar.lead",
+      "pages.intelligence.notification.calendar.importance",
+      "pages.intelligence.notification.calendar.summary",
+      "pages.intelligence.notification.calendar.after",
+      "pages.intelligence.notification.calendar.landedRow",
+      "pages.intelligence.notification.importance.high",
+      "pages.intelligence.notification.importance.medium",
+      "pages.intelligence.notification.importance.low",
+      "pages.intelligence.notification.surface.channel",
+      "pages.intelligence.notification.surface.toast",
+      "pages.intelligence.notification.surfaceBlocked.toast",
+      "pages.intelligence.notification.surfacesUnreadable",
+      "pages.intelligence.notification.surfacesConflict",
+      "pages.intelligence.notification.countries.row",
+      "pages.intelligence.notification.countries.us",
+      "pages.intelligence.notification.countries.all",
+      "pages.intelligence.notification.countries.custom",
+      "pages.intelligence.notification.countries.scopeNote",
+      "pages.intelligence.notification.countries.allNote",
+      "pages.intelligence.notification.countries.customCost",
+      "pages.intelligence.notification.countries.customTitle",
+      "pages.intelligence.notification.countries.emptyHintState",
+      "pages.intelligence.notification.countries.emptyHint",
+      "pages.intelligence.notification.countries.fullHint",
+      "pages.intelligence.notification.countries.count",
+      "pages.intelligence.notification.countries.saveFailed",
+      "pages.intelligence.notification.countries.name.US",
+      "pages.intelligence.notification.countries.name.CA",
+      "pages.intelligence.notification.countries.name.GB",
+      "pages.intelligence.notification.countries.name.DE",
+      "pages.intelligence.notification.countries.name.FR",
+      "pages.intelligence.notification.countries.name.IT",
+      "pages.intelligence.notification.countries.name.JP",
+      "pages.intelligence.notification.countries.name.CN",
+      "pages.intelligence.notification.landed.surprise-only",
+      "pages.intelligence.notification.landed.also-matched",
+      "pages.intelligence.notification.landed.cost",
+      "pages.intelligence.notification.groupTitle",
+      "pages.intelligence.notification.groupInfo.2",
+      "pages.intelligence.notification.channelNotReady",
+      "pages.intelligence.notification.channelNotReadyState",
+      "pages.intelligence.notification.rows.signalTriggered.title",
+      "pages.intelligence.notification.rows.signalTriggered.info",
+      "pages.intelligence.notification.rows.macroEventLanded.title",
+      "pages.intelligence.notification.rows.macroEventLanded.info",
+      "pages.intelligence.notification.rows.briefingReady.title",
+      "pages.intelligence.notification.rows.briefingReady.info",
+      "pages.intelligence.notification.test.calendarUpcoming",
+      "pages.intelligence.notification.test.calendarLanded",
+      "pages.intelligence.notification.test.infoAria",
+      "pages.intelligence.notification.test.info",
+      "pages.intelligence.notification.test.sending",
+      "pages.intelligence.notification.test.sent",
+      "pages.intelligence.notification.test.cooldown",
+      "pages.intelligence.notification.test.noData.sentiment",
+      "pages.intelligence.notification.test.noData.calendar-upcoming",
+      "pages.intelligence.notification.test.noData.calendar-landed",
+      "pages.intelligence.notification.test.failed",
+      "pages.intelligence.notification.test.channelRejected",
+      "pages.intelligence.notification.test.unknownAfterSend",
+      "pages.intelligence.notification.test.notAttempted",
+      "pages.intelligence.notification.test.noChannelEnabled",
+      "pages.intelligence.notification.test.channelsNotConnected",
+      "pages.intelligence.notification.test.enableChannelAction",
+      "pages.intelligence.notification.test.channelStatusAction",
+      "pages.intelligence.notification.test.channelsNotConnectedDetail",
+      "pages.intelligence.notification.test.channelsNotConnectedDetailAria",
+      "pages.intelligence.notification.test.reasonCode",
+      "pages.intelligence.notification.test.needEnabled",
+      "pages.intelligence.notification.saveFailed",
+      "pages.intelligence.notification.infoAria",
+      "pages.intelligence.notification.rowInfoAria",
+      "pages.intelligence.notification.calendar.aboutAria",
+      "pages.intelligence.notification.calendar.beforeAria",
+      "pages.intelligence.notification.calendar.landedInfoAria",
+      "pages.intelligence.notification.countries.rowInfoAria",
+      "pages.intelligence.notification.countries.customInfoAria"
+    ],
+    "en-US": [
+      "pages.intelligence.notification.status.on",
+      "pages.intelligence.notification.status.off",
+      "pages.intelligence.notification.status.calendarOn",
+      "pages.intelligence.notification.status.unreadable",
+      "pages.intelligence.notification.status.loading",
+      "pages.intelligence.notification.rowsGroup",
+      "pages.intelligence.notification.pushSection",
+      "pages.intelligence.notification.channelNotReadyAction",
+      "pages.intelligence.notification.calendarSection",
+      "pages.intelligence.notification.test.sectionLabel",
+      "pages.intelligence.notification.leads.15",
+      "pages.intelligence.notification.leads.30",
+      "pages.intelligence.notification.leads.60",
+      "pages.intelligence.notification.leads.120",
+      "pages.intelligence.notification.joiner",
+      "pages.intelligence.notification.loading",
+      "pages.intelligence.notification.rows.calendar.title",
+      "pages.intelligence.notification.rows.calendar.info",
+      "pages.intelligence.notification.calendar.surfaces",
+      "pages.intelligence.notification.calendar.surfaceRow",
+      "pages.intelligence.notification.calendar.surfacesNote",
+      "pages.intelligence.notification.calendar.surfacesCenterNote",
+      "pages.intelligence.notification.calendar.before",
+      "pages.intelligence.notification.calendar.beforeRow",
+      "pages.intelligence.notification.calendar.beforeNote",
+      "pages.intelligence.notification.calendar.lead",
+      "pages.intelligence.notification.calendar.importance",
+      "pages.intelligence.notification.calendar.summary",
+      "pages.intelligence.notification.calendar.after",
+      "pages.intelligence.notification.calendar.landedRow",
+      "pages.intelligence.notification.importance.high",
+      "pages.intelligence.notification.importance.medium",
+      "pages.intelligence.notification.importance.low",
+      "pages.intelligence.notification.surface.channel",
+      "pages.intelligence.notification.surface.toast",
+      "pages.intelligence.notification.surfaceBlocked.toast",
+      "pages.intelligence.notification.surfacesUnreadable",
+      "pages.intelligence.notification.surfacesConflict",
+      "pages.intelligence.notification.countries.row",
+      "pages.intelligence.notification.countries.us",
+      "pages.intelligence.notification.countries.all",
+      "pages.intelligence.notification.countries.custom",
+      "pages.intelligence.notification.countries.scopeNote",
+      "pages.intelligence.notification.countries.allNote",
+      "pages.intelligence.notification.countries.customCost",
+      "pages.intelligence.notification.countries.customTitle",
+      "pages.intelligence.notification.countries.emptyHintState",
+      "pages.intelligence.notification.countries.emptyHint",
+      "pages.intelligence.notification.countries.fullHint",
+      "pages.intelligence.notification.countries.count",
+      "pages.intelligence.notification.countries.saveFailed",
+      "pages.intelligence.notification.countries.name.US",
+      "pages.intelligence.notification.countries.name.CA",
+      "pages.intelligence.notification.countries.name.GB",
+      "pages.intelligence.notification.countries.name.DE",
+      "pages.intelligence.notification.countries.name.FR",
+      "pages.intelligence.notification.countries.name.IT",
+      "pages.intelligence.notification.countries.name.JP",
+      "pages.intelligence.notification.countries.name.CN",
+      "pages.intelligence.notification.landed.surprise-only",
+      "pages.intelligence.notification.landed.also-matched",
+      "pages.intelligence.notification.landed.cost",
+      "pages.intelligence.notification.groupTitle",
+      "pages.intelligence.notification.groupInfo.2",
+      "pages.intelligence.notification.channelNotReady",
+      "pages.intelligence.notification.channelNotReadyState",
+      "pages.intelligence.notification.rows.signalTriggered.title",
+      "pages.intelligence.notification.rows.signalTriggered.info",
+      "pages.intelligence.notification.rows.macroEventLanded.title",
+      "pages.intelligence.notification.rows.macroEventLanded.info",
+      "pages.intelligence.notification.rows.briefingReady.title",
+      "pages.intelligence.notification.rows.briefingReady.info",
+      "pages.intelligence.notification.test.calendarUpcoming",
+      "pages.intelligence.notification.test.calendarLanded",
+      "pages.intelligence.notification.test.infoAria",
+      "pages.intelligence.notification.test.info",
+      "pages.intelligence.notification.test.sending",
+      "pages.intelligence.notification.test.sent",
+      "pages.intelligence.notification.test.cooldown",
+      "pages.intelligence.notification.test.noData.sentiment",
+      "pages.intelligence.notification.test.noData.calendar-upcoming",
+      "pages.intelligence.notification.test.noData.calendar-landed",
+      "pages.intelligence.notification.test.failed",
+      "pages.intelligence.notification.test.channelRejected",
+      "pages.intelligence.notification.test.unknownAfterSend",
+      "pages.intelligence.notification.test.notAttempted",
+      "pages.intelligence.notification.test.noChannelEnabled",
+      "pages.intelligence.notification.test.channelsNotConnected",
+      "pages.intelligence.notification.test.enableChannelAction",
+      "pages.intelligence.notification.test.channelStatusAction",
+      "pages.intelligence.notification.test.channelsNotConnectedDetail",
+      "pages.intelligence.notification.test.channelsNotConnectedDetailAria",
+      "pages.intelligence.notification.test.reasonCode",
+      "pages.intelligence.notification.test.needEnabled",
+      "pages.intelligence.notification.saveFailed",
+      "pages.intelligence.notification.infoAria",
+      "pages.intelligence.notification.rowInfoAria",
+      "pages.intelligence.notification.calendar.aboutAria",
+      "pages.intelligence.notification.calendar.beforeAria",
+      "pages.intelligence.notification.calendar.landedInfoAria",
+      "pages.intelligence.notification.countries.rowInfoAria",
+      "pages.intelligence.notification.countries.customInfoAria"
+    ]
+  }
+}

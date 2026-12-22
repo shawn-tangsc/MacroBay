@@ -3,7 +3,7 @@
 # First run
 
 This walkthrough takes a fresh checkout to a working agent conversation. You need a model provider
-account and an API key, plus at least one intelligence source you can enable.
+account and an API key, plus at least one data source you can enable.
 
 ## 1. Start the app
 
@@ -11,8 +11,8 @@ account and an API key, plus at least one intelligence source you can enable.
 pnpm dev
 ```
 
-If the window opens on the intelligence dashboard, that is expected: the product shell and the agent
-workspace are separate tabs. **Intelligence** in the sidebar lands on the dashboard.
+If the window opens on the crypto dashboard, that is expected: the product shell and the agent
+workspace are separate tabs. **Crypto** in the sidebar lands on the dashboard.
 
 ## 2. Configure the model service
 
@@ -49,7 +49,7 @@ than typing JSON.
 
 ## 4. What to expect from the first analysis
 
-Market intelligence reads registered evidence and publishes a conditional analysis. It does not
+MacroBay reads registered evidence and publishes a conditional analysis. It does not
 give unconditional buy/sell advice. The answer should identify:
 
 - what is known and what is missing;

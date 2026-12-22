@@ -3,15 +3,15 @@ import { useState } from 'react'
 import type { ReactElement } from 'react'
 import type { LucideIcon } from 'lucide-react'
 
-import avatar1x from '@brand/chief-avatar-nav-1x.jpg?url'
-import avatar2x from '@brand/chief-avatar-nav-2x.jpg?url'
+import avatar1x from '@avatars/chief-avatar-nav-1x.jpg?url'
+import avatar2x from '@avatars/chief-avatar-nav-2x.jpg?url'
 
 /**
  * 菜单与页签上「这一页用谁的图」——**一处定义**，两处读（用户 2026-12-14：
  * 「用小道童的头像做菜单icon」）。
  *
  * 为什么不做两套：左侧图标菜单与页签各写一份，就会出现「侧栏是头像、页签还是那道波形」
- * 这种半截改动。键是工作区页 id（`bypass` 就是 `nav.bypass` 那一页）。
+ * 这种半截改动。键是工作区页 id（`bypass` 页的文案键是 `nav.chief`）。
  *
  * 位图按设备像素比给两档：槽位最大 17px（侧栏），1x 用 32px、2x 用 64px —— 都大于槽位，
  * 缩下来不会糊；`512` 的原图不参与，128px 的槽位也用不上它（白解一张大图）。
@@ -38,7 +38,7 @@ export type ShellPageIconProps = Readonly<{
  * 有图就用图、没有就用图标；**图加载失败立刻退回图标**，绝不把空槽留在菜单上。
  *
  * 裁圆与 `cover` 走 `.shell-page-avatar`（与 Agent 浮钮同一形态），组件不写像素尺寸以外的样式。
- * `alt=""` + `aria-hidden`：这一格的可见名字来自所在菜单项/页签的文案（同一个 `nav.bypass` 键），
+ * `alt=""` + `aria-hidden`：这一格的可见名字来自所在菜单项/页签的文案（同一个 `nav.chief` 键），
  * 图上再念一遍就是读两遍；图是装饰，名字仍只从文案键来。
  */
 export function ShellPageIcon({ pageId, icon: Icon, size, strokeWidth = 1.8 }: ShellPageIconProps): ReactElement {

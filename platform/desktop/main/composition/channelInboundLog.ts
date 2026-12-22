@@ -5,7 +5,7 @@
  *  - `channelsAndJobs` 正好贴着 500 行上限，加一行就超；
  *  - 「查不到」有三种，写法必须只有一处，否则下次有人又会写成一句含糊的 `source-not-found`。
  */
-import type { ReplyLookup } from '../../../ai/agent-platform/channels/ChannelInboundExecutionCoordinator'
+import type { ReplyLookup } from '../../../channels/ChannelInboundExecutionCoordinator'
 
 export type ReplyLinkEvent =
   | { kind: 'resolved' | 'unresolved'; replyToProviderMessageId: string; lookup: ReplyLookup; hasQuotedText: boolean }

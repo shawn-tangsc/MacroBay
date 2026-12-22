@@ -1,0 +1,466 @@
+/**
+ * 十二生肖殿的样式（S4 签字单 A3）。
+ *
+ * 依据：原型 `docs-private/…/2026-12-09-十二生肖殿-v1.html` 与签字单给的数——
+ * 行高 32、行内距 12、头像 22、页边 24、间距只取 4/6/8/10/12/16（ui-rules 主档）。
+ * 抽屉里没有自己的 h1 标题（原型标注「规格未覆盖」，先按没有 h1 处理，登记待确认）。
+ */
+
+.agent-hall {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px 16px;
+  min-width: 0;
+}
+
+.agent-hall__header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.agent-hall__title {
+  margin: 0;
+  font-size: var(--font-section);
+  line-height: 1.35;
+  font-weight: 650;
+}
+
+.agent-hall__subtitle {
+  margin: 0;
+  font-size: var(--font-meta);
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+/* 状态条：一行十二个，可换行；每格 = 头像 22 + 干支名 + 尾巴 */
+.agent-hall__status {
+  /* v2 稿：3 列网格，gap 8px 12px，底部 10 + 一条细分隔线；格子本身没有框。 */
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 12px;
+  align-items: center;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.agent-hall__actor {
+  /* v2 稿 .actor：按钮只当命中区，视觉与 span 完全一样——必须复位 UA 默认样式。 */
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.agent-hall__actor-avatar-img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; }
+.agent-hall__actor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-body); font-weight: 500; line-height: var(--line-body); }
+.agent-hall__actor-status { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; margin-left: auto; white-space: nowrap; }
+.agent-hall__actor-time { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: var(--font-meta); color: var(--muted-strong, var(--text-secondary)); }
+.agent-hall__actor-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.agent-hall__actor[data-enabled='false'] .agent-hall__actor-avatar-img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; }
+.agent-hall__actor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-body); font-weight: 500; line-height: var(--line-body); }
+.agent-hall__actor-status { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; margin-left: auto; white-space: nowrap; }
+.agent-hall__actor-time { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: var(--font-meta); color: var(--muted-strong, var(--text-secondary)); }
+.agent-hall__actor-avatar {
+  /* 未启用只去图片色：文字不许叠透明度（整格 opacity 会把干支名压到 2.x:1）。 */
+  filter: grayscale(1);
+}
+
+.agent-hall__actor-time {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.agent-hall__duty,
+.agent-hall__activity-empty {
+  margin: 0;
+  font-size: var(--font-meta);
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.agent-hall__fixed-role-note {
+  margin: 0;
+  font-size: var(--font-meta);
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.agent-hall__activity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: var(--font-meta);
+  line-height: 1.45;
+}
+
+.agent-hall__activity-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  min-height: 22px;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+}
+
+.agent-hall__activity-item[data-stalled='true'] {
+  border-style: dashed;
+}
+
+/* 浮条：不遮行、不顶视口 */
+.agent-hall__banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 4px;
+  font-size: var(--font-meta);
+  line-height: 1.45;
+}
+
+/* 记录被保留期清掉之后的提示：提醒性质，不是错误（读者还能看到重载后的列表）。 */
+.agent-hall__banner--caution {
+  color: var(--text-secondary);
+  background: var(--surface-soft);
+}
+
+/* 列表：一行一次工作，32px；浏览器编号必须去掉 */
+.agent-hall__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.agent-hall__list > li {
+  margin: 0;
+  padding: 0;
+}
+
+.agent-hall__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.agent-hall__row:hover {
+  background: var(--surface-soft);
+}
+
+.agent-hall__row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.agent-hall__row[aria-expanded='true'] {
+  background: var(--surface-strong);
+}
+
+.agent-hall__row-time {
+  flex: 0 0 auto;
+  width: 72px;
+  font-size: var(--font-meta);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.agent-hall__row-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-body);
+  line-height: 1.45;
+}
+
+.agent-hall__row-reconciled,
+.agent-hall__row-records {
+  flex: 0 0 auto;
+  font-size: var(--font-meta);
+  color: var(--text-secondary);
+}
+
+.agent-hall__earlier,
+.agent-hall__retry {
+  align-self: flex-start;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: var(--font-meta);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.agent-hall__jump {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: var(--font-meta);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+/* 抽屉内容（平台抽屉本体负责遮罩/焦点/Esc，这里只管内容排版） */
+.agent-hall__drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--font-section);
+  font-weight: 650;
+}
+
+.agent-hall__versions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.agent-hall__versions > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  font-size: var(--font-meta);
+}
+
+.agent-hall__fields {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.agent-hall__fields dt {
+  font-size: var(--font-meta);
+  color: var(--text-secondary);
+}
+
+.agent-hall__fields dd {
+  margin: 0;
+  font-size: var(--font-body);
+}
+
+/*
+ * 「丑牛事业部」容器（用户 2026-12-10）：组长一行 + 小弟条目；丑牛的动作记录也在这块里。
+ * 字号取 --font-meta / --font-body 两档，颜色只走 token（不写死色值）。
+ */
+.agent-hall__division-wrap {
+  margin: 0 0 8px;
+}
+
+.agent-hall__division-lead {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 12px 2px;
+}
+
+.agent-hall__division-lead-avatar {
+  font-size: var(--font-meta);
+}
+
+.agent-hall__division-lead-name {
+  color: var(--text);
+  font-size: var(--font-body);
+  font-weight: 500;
+  line-height: var(--line-body);
+}
+
+.agent-hall__division-lead-label {
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.agent-hall__division-empty {
+  margin: 0;
+  padding: 4px 12px 8px;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.agent-hall__division-actions,
+.agent-hall__members {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 小弟条目：名字 · 职责 · 状态 · 最近动作（时间右对齐，等宽数字）。 */
+.agent-hall__member {
+  display: grid;
+  grid-template-columns: auto auto auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.agent-hall__member-name {
+  color: var(--text);
+  font-size: var(--font-body);
+  font-weight: 500;
+  line-height: var(--line-body);
+}
+
+.agent-hall__member-duty {
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.agent-hall__member-last {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-meta);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 已归档的小弟（判据④）：组里折叠灰行，看得到、不占「在用」的位置，也不删。 */
+.agent-hall__division-archived {
+  margin-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.agent-hall__member--archived {
+  opacity: 0.72;
+}
+
+.agent-hall__member--archived .agent-hall__member-name {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.agent-hall__member--archived .agent-hall__member-duty {
+  color: var(--muted);
+}
+
+/* 殿那一行的正文（解读出稿）：日志里只有指针，正文按 detail 读口取回来 */
+.agent-hall__drawer-body {
+  margin: 0 0 8px;
+  font: var(--font-body);
+  color: var(--text-primary);
+  line-height: var(--line-body);
+  white-space: pre-wrap;
+}
+
+/* 卡片化（v2 稿）：按日期分组，卡片 = 头像 + 干支·模块 + 时刻 + 右上药丸 + 两行摘要 + N 条记录。 */
+.agent-hall__day { margin: 0 0 14px; }
+.agent-hall__day-title { margin: 0 0 8px; font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.agent-hall__card {
+  display: block;
+  width: 100%;
+  padding: 12px 14px;
+  margin: 0 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  text-align: left;
+  min-height: 0;
+}
+.agent-hall__card:hover { background: var(--surface-strong); }
+.agent-hall__card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.agent-hall__card-avatar { width: 22px; height: 22px; flex: 0 0 22px; display: inline-flex; align-items: center; justify-content: center; }
+.agent-hall__card-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.agent-hall__card-time { flex: 0 0 auto; font-size: var(--font-meta); color: var(--muted-strong, var(--text-secondary)); font-variant-numeric: tabular-nums; }
+.agent-hall__card-head > :last-child { margin-left: auto; }
+.agent-hall__card-title {
+  display: block; margin: 8px 0 0; font-size: 13px; line-height: 1.5;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* 失败行第二行：对象可压（省略号在对象尾部），原因整段不参与收缩（用户 2026-12-14：保原因、截对象）。 */
+.agent-hall__card-title--split { display: flex; align-items: baseline; min-width: 0; }
+.agent-hall__card-object { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-hall__card-sep { flex: 0 0 auto; }
+.agent-hall__card-reason { flex: 0 0 auto; white-space: nowrap; }
+.agent-hall__card-broadcast {
+  display: block; margin: 4px 0 0; font-size: var(--font-meta); line-height: 1.4;
+  color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.agent-hall__card-handoff {
+  display: block; margin: 4px 0 0; font-size: var(--font-meta); line-height: 1.4;
+  color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.agent-hall__card-note {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  margin: 4px 0 0; font-size: 12px; line-height: 1.4; white-space: pre-line; color: var(--text-secondary);
+}
+.agent-hall__usage-line {
+  margin-left: 8px; font-size: var(--font-meta); line-height: 1.4;
+  color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.agent-hall__usage-detail { margin-top: 8px; }
+.agent-hall__transferred { display: block; margin-top: 4px; font-size: var(--font-meta); line-height: var(--line-meta); color: var(--text-secondary); }
+.agent-hall__card-foot { display: flex; gap: 10px; margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
+
+/* 值班条（v2 稿：两行——第一行三数，第二行左用量、右收起；整块固定在列表上方）。 */
+.agent-hall__dutybar { position: sticky; top: 0; z-index: 1; display: flex; flex-direction: column; gap: 6px; padding: 10px 0; background: var(--surface); border-bottom: 1px solid var(--border); }
+.agent-hall__duty-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+.agent-hall__collapse { border: 0; padding: 0; background: none; color: var(--text-secondary); font: inherit; cursor: pointer; }
+.agent-hall__collapse::before { content: '⌃'; margin-right: 4px; font-size: 12px; }
+.agent-hall__collapse:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 12 格可点（用户 2026-12-11）：按钮化，选中态用既有强调色，不引入新数值。 */
+button.agent-hall__actor { font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.agent-hall__actor--selected { background: var(--surface-strong); border-radius: 6px; }
+.agent-hall__actor:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.agent-hall__filter-hint { margin: 8px 0 0; font-size: 12px; color: var(--text-secondary); }
+
+/* 头像外圈：22px 圆 + **1px** 该角色自己的色，圈与头像之间留 2px 底色缝（用户 2026-12-12 改细）。
+   色值唯一出处：壳 actorColors.ts（这里只用 CSS 变量，不写 hex）。
+   未启用：同一条声明，靠 --actor-ring-alpha / --actor-ring-saturate 降饱和降透明。 */
+.agent-hall__actor-avatar,
+.agent-hall__card-avatar {
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px var(--surface, transparent),
+    0 0 0 3px color-mix(in srgb, var(--actor-ring, var(--muted-strong, currentColor)) calc(var(--actor-ring-alpha, 1) * 100%), transparent);
+  filter: saturate(var(--actor-ring-saturate, 1));
+}

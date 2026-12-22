@@ -1,7 +1,5 @@
 import { session, type BrowserWindow, type IpcMain, type IpcMainInvokeEvent } from 'electron'
 
-import { editProviderImages, validateImageEditInput, type ImageEditSourceMime } from '../../../ai/providers/providerImageEdit'
-import { generateProviderImages, validateImageGenerationInput } from '../../../ai/providers/providerImageGeneration'
 import { createModelProviderDetectionService } from '../modelProviderDetectionService'
 import type { ModelDetectionMode } from '../../../ai/providers/modelDetection/types'
 import {
@@ -11,6 +9,7 @@ import {
   type ModelSyncApplyOutcome
 } from '../../../ai/providers/providerModelSync'
 import type { ModelDefinition, ModelProviderInput } from '../../../ai/providers/modelProviderTypes'
+import type { AgentModelGatewaySnapshot } from '../agentModelGateway/agentModelGatewayTypes'
 import { isEndpointProbeKind, probeProviderEndpoint } from '../../../ai/providers/providerEndpointProbe'
 import { testModelProviderConnection, probeProviderProxyTarget } from '../../../ai/providers/providerConnection'
 import {
@@ -20,14 +19,10 @@ import {
   parseResolvedProxy,
   probeDirectEgress
 } from '../../../network/proxySelfTest'
-import { createGeneratedImageStorage } from '../../../storage/generatedImageStorage'
-import type { StoredGeneratedImage } from '../../../storage/generatedImageStorage'
-import { createAssistantImageMessageService } from '../../../ai/assistant-platform/images/assistantImageMessageService'
 import { createInUseModelPatrolRuntime } from '../../../ai/providers/inUseModelPatrolRuntime'
 import { createProviderStore } from '../../../ai/providers/providerStore'
 import { createAgentRuntimeProbeSnapshotStore } from '../agentModelCompatibility/AgentRuntimeProbeSnapshotStore'
 import { createProviderRuntimeCheckService } from '../agentModelCompatibility/ProviderRuntimeCheckService'
-import { resolveImageEditSource } from '../providerImageSource'
 import { IpcChannels } from '../../ipc/channels'
 
 /** 这些标识符在 app.ts 里是模块级单例；这里只声明用到的形状，减少搬运时的连带改动。 */
@@ -44,10 +39,10 @@ export type ModelIpcPorts = Readonly<{
   providerRuntimeCheckService: ReturnType<
     typeof import('../agentModelCompatibility/ProviderRuntimeCheckService').createProviderRuntimeCheckService
   >
-  assistantImageMessages: ReturnType<typeof createAssistantImageMessageService>
-  generatedImageStorage: ReturnType<typeof createGeneratedImageStorage>
   /** 上游凭据可能变了（保存/启用/删除供应商后调用）；嵌入宿主据此决定是否重启。 */
   onModelCredentialChanged?: () => void
+  /** 模型服务连接检查里「开启网关」与后续探测共用同一个控制对象。 */
+  setAgentModelGatewayEnabled: (enabled: boolean) => Promise<AgentModelGatewaySnapshot>
 }>
 
 export function registerModelIpc(
@@ -63,12 +58,15 @@ export function registerModelIpc(
     syncInUseModelPatrolScheduleFromState,
     inUseModelPatrol,
     providerRuntimeCheckService,
-    assistantImageMessages,
-    generatedImageStorage,
-    onModelCredentialChanged
+    onModelCredentialChanged,
+    setAgentModelGatewayEnabled
   } = ports
 
 ipcMain.handle(IpcChannels.modelProvidersList, () => providerStore.list())
+ipcMain.handle(
+  IpcChannels.modelProvidersSetModelGatewayEnabled,
+  (_event: IpcMainInvokeEvent, enabled: boolean) => setAgentModelGatewayEnabled(enabled)
+)
 ipcMain.handle(IpcChannels.modelProvidersUpsert, async (_event: IpcMainInvokeEvent, provider: ModelProviderInput) => {
   const result = await providerStore.upsert(provider)
   invalidateAgentModelCompatibilityCache(provider.id)
@@ -162,67 +160,6 @@ ipcMain.handle(
     if (!provider) throw new Error(`Provider "${providerId}" was not found.`)
     // 所有 provider 出站都必须走平台 fetch（Electron net.fetch + session 代理），禁止全局 fetch。
     return testModelProviderConnection(provider, { modelId: options?.modelId, fetch: getPlatformFetch() })
-  }
-)
-/**
- * T1–T3：图像生成 / 图像编辑共用**同一条**通道（`operation: 'edit'` 是 additive 参数，不新增通道）。
- * 全部返回结构化 `{ok:...}`，不再抛裸 IPC 错误；顺序固定为
- * 「校验参数 → 解析 provider → 检查端点 → 原图落盘 → 先落 pending 消息 → 出站 → 用同一 id settle」。
- */
-ipcMain.handle(
-  IpcChannels.modelProvidersGenerateImage,
-  async (_event: IpcMainInvokeEvent, providerId: string, input: unknown) => {
-    if (typeof providerId !== 'string' || !providerId.trim()) {
-      return { ok: false, reasonCode: 'invalid_request', message: 'providerId is required.' }
-    }
-    const request = readProviderImageChannelRequest(input)
-    if (!request.topicId) {
-      return { ok: false, reasonCode: 'missing_topic', message: 'Select a topic before generating an image.' }
-    }
-    // 先校验（model / prompt 长度 / count 1–4 / size 白名单），再解析 provider 并出站。
-    const validated = validateImageGenerationInput(input)
-    if (!validated.ok) return validated
-    // 编辑额外校验原图（≤4MB、mime 白名单、file 名必须是 hash 形状）。
-    const editInput = request.operation === 'edit' ? validateImageEditInput(input) : null
-    if (editInput && !editInput.ok) return editInput
-    const provider = await providerStore.resolveRuntimeProvider(providerId)
-    if (!provider) {
-      return { ok: false, reasonCode: 'provider_not_found', message: `Provider "${providerId}" was not found.` }
-    }
-    const endpoint = request.operation === 'edit'
-      ? provider.imageEndpoints?.edit
-      : provider.imageEndpoints?.generation
-    if (!endpoint?.trim()) {
-      return { ok: false, reasonCode: 'missing_endpoint', message: 'The provider has no image endpoint configured.' }
-    }
-    // 原图：会话图片按 hash 文件名读盘，上传字节先落盘；两条路径都只把引用写进消息。
-    let editSource: { mime: ImageEditSourceMime; bytes: Uint8Array } | null = null
-    let storedSource: StoredGeneratedImage | null = null
-    if (request.operation === 'edit') {
-      if (!editInput?.ok) {
-        return { ok: false, reasonCode: 'invalid_request', message: 'A source image is required.' }
-      }
-      const resolved = await resolveImageEditSource(generatedImageStorage, editInput.value.sourceImage)
-      if (!resolved.ok) return resolved
-      editSource = resolved.source
-      storedSource = resolved.stored
-    }
-    const model = provider.models.find((entry) => entry.id === validated.value.modelId)
-    // 生成中：先落 pending 占位（完成时用同一个 id 替换，不会多出一条消息）。
-    const prepared = await assistantImageMessages.prepare({
-      topicId: request.topicId,
-      operation: request.operation,
-      modelId: validated.value.modelId,
-      modelSnapshot: { id: validated.value.modelId, name: model?.name ?? validated.value.modelId, provider: provider.name },
-      prompt: validated.value.prompt,
-      ...(storedSource ? { sourceImage: storedSource } : {})
-    })
-    if (!prepared.ok) return prepared
-    // 所有 provider 出站都必须走平台 fetch（Electron net.fetch + session 代理），禁止全局 fetch。
-    const outcome = request.operation === 'edit'
-      ? await editProviderImages(provider, { ...validated.value, source: editSource!, fetch: getPlatformFetch() })
-      : await generateProviderImages(provider, { ...validated.value, fetch: getPlatformFetch() })
-    return assistantImageMessages.settle({ assistantMessageId: prepared.assistantMessageId, outcome })
   }
 )
 // PLAT-82：「检测模型」= 联通性 + 协议支持探测。主进程执行（Key 只在主进程、并发 5、
@@ -352,17 +289,3 @@ ipcMain.handle(IpcChannels.modelProvidersRevealApiKey, async (_event: IpcMainInv
 
 }
 
-/**
- * T1–T3：图像通道的 additive 参数（`operation` / `topicId` / `sourceImage`）。
- * 只做形状归一，不做业务校验（校验在 providerImageGeneration / providerImageEdit 里）。
- */
-function readProviderImageChannelRequest(input: unknown): {
-  operation: 'generate' | 'edit'
-  topicId: string
-} {
-  const record = (input ?? {}) as Record<string, unknown>
-  return {
-    operation: record.operation === 'edit' ? 'edit' : 'generate',
-    topicId: typeof record.topicId === 'string' ? record.topicId.trim() : ''
-  }
-}

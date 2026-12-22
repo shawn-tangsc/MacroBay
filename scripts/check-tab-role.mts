@@ -25,9 +25,10 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { GATE_SCAN_ROOTS } from './gate-scan-roots.mts'
 
 const ROOT = process.cwd()
-const SCANNED_ROOTS = ['apps', 'products', 'platform']
+const SCANNED_ROOTS = GATE_SCAN_ROOTS['check-tab-role']
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'out', 'build', 'coverage', 'release'])
 
 /** 平台 `Tabs` 的实现目录：页签角色的唯一来源。 */

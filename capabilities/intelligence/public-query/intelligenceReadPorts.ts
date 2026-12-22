@@ -1,0 +1,187 @@
+import type { IntelligenceItem } from '../schema/intelligenceItem'
+import type { MetricIntelligenceEvent } from '../schema/intelligenceMetricEvent'
+import type { NewsSentimentQuery, NewsSentimentRecord } from '../schema/newsSentiment'
+import type { NewsSentimentView } from '../contracts/newsSentimentUiContracts'
+import type { NewsWorkLogJudgement } from '../contracts/newsWorkLogContent'
+import type { PersistedNewsItemReader } from '../store/persistedNewsItemReader'
+import type {
+  IntelligencePipeline,
+  IntelligenceSourcesService,
+  IntelligenceTranslationService,
+  RawRecordStore,
+  RetainedStore,
+  SourceProfileStore
+} from '@capabilities/data-sources'
+import {
+  configuredIntelligenceRuntime,
+  configuredIntelligenceSelfRuntime,
+  configuredNewsRetentionStore,
+  syncIntelligenceSquareHotTopics
+} from '../analysis/intelligenceRuntime'
+import { SQUARE_HOT_TOPICS_SOURCE_ID } from '../square-hot-topics/squareHotTopicsJob'
+import { postNewsReadPort, type NewsPostReadPort } from '../news-sentiment/postNewsReadPort'
+import { createNewsSentimentRetentionTarget } from '../news-sentiment/newsSentimentRetention'
+import { decideItemTriggerSeverity, isNewsSeveritySource } from '../analysis/analysisItemSeverity'
+import {
+  createIntelligenceReadPort,
+  type IntelligenceReadPort,
+  type IntelligenceReadPortInput
+} from './intelligenceReadPort'
+
+/**
+ * intelligence 的进程内公开读口对象（§4.1.20.2，manifest `readPorts` 指向这里）。
+ *
+ * 查询类方法由 `configureIntelligenceReadPorts(input)` 装配（流水线、源目录与来源覆盖策略由
+ * 平台/产品装配注入；未配置时显式抛错，不答成空数据）。分析钩子读口复用已配置的运行时读口。
+ */
+export type IntelligenceReadPorts = Readonly<{
+  querySentimentSnapshot: IntelligenceReadPort['querySentimentSnapshot']
+  querySentimentSeries: IntelligenceReadPort['querySentimentSeries']
+  queryRelatedEvents: IntelligenceReadPort['queryRelatedEvents']
+  queryImpactTimeline: IntelligenceReadPort['queryImpactTimeline']
+  getEvidenceExcerpt: IntelligenceReadPort['getEvidenceExcerpt']
+  getSourceHealth: IntelligenceReadPort['getSourceHealth']
+  queryNewsSentiment: (input: NewsSentimentQuery) => Promise<NewsSentimentView>
+  listItems: () => readonly IntelligenceItem[]
+  listRevisions: () => readonly Readonly<{ itemId: string; detectedAt: string }>[]
+  listLatestNewsSentiment: (itemId: string, asOf: string) => NewsSentimentRecord | undefined
+  newsJudgementOf: (itemId: string) => NewsWorkLogJudgement | undefined
+  decideItemTriggerSeverity: typeof decideItemTriggerSeverity
+  isNewsSeveritySource: typeof isNewsSeveritySource
+  /** 发帖线读口（we-media 经 `ports.readPorts.get('intelligence')` 取；实现仍是本包 `postNewsReadPort`）。 */
+  postNewsReadPort: NewsPostReadPort
+  /** 持久化条目读口（macro-research 经 `ports.readPorts.get('intelligence')` 晚取）；未装配时为 undefined。 */
+  readonly readItem: PersistedNewsItemReader | undefined
+  /**
+   * 舆情库每日清理目标（data-sources 不得 import intelligence，经 `ports.readPorts.get('intelligence')`
+   * 晚取）；没有留存库时为 undefined，清理那一站跳过而不是当成「零行要删」。
+   */
+  readonly newsRetentionTarget: RetainedStore | undefined
+  /**
+   * 共享存储（source profile / raw records / 带凭据取文）与流水线指标事件：
+   * event-watch 与 macro-research 经 `ports.readPorts.get('intelligence')` 晚取同一份实例，
+   * 不在各自能力里另建第二份覆盖同一文件。未配置时返回 undefined。
+   */
+  readonly sourceProfileStore: SourceProfileStore | undefined
+  readonly rawRecordStore: RawRecordStore | undefined
+  readonly fetchText: ((url: string, sourceId: string) => Promise<string>) | undefined
+  readonly listMetricEvents: () => readonly MetricIntelligenceEvent[]
+  /** 自建运行时持有的同一份流水线/服务实例；data-sources 经读口取用，不另建第二份。 */
+  readonly pipeline: IntelligencePipeline | undefined
+  readonly sourcesService: IntelligenceSourcesService | undefined
+  readonly translationService: IntelligenceTranslationService | undefined
+  readonly retryItemAssessment: ((input: Readonly<{ itemId: string }>) => Promise<Readonly<Record<string, unknown>>>) | undefined
+  readonly onSourceEnabledChanged: (sourceId: string) => Promise<void>
+}>
+
+let configuredReadPort: IntelligenceReadPort | undefined
+
+/** 平台装配/能力 configure 在启动时绑定一次；传 `undefined` 只供用例清理。 */
+export function configureIntelligenceReadPorts(input: IntelligenceReadPortInput | undefined): void {
+  configuredReadPort = input === undefined ? undefined : createIntelligenceReadPort(input)
+}
+
+/** 自建运行时装配用：直接把已建好的读口交给读口对象（不再经产品传 pipeline/策略）。 */
+export function installIntelligenceReadPortForRuntime(port: IntelligenceReadPort | undefined): void {
+  configuredReadPort = port
+}
+
+export function intelligenceReadPortsConfigured(): boolean {
+  return configuredReadPort !== undefined
+}
+
+function requireReadPort(): IntelligenceReadPort {
+  if (configuredReadPort === undefined) throw new Error('intelligence-read-port-unconfigured')
+  return configuredReadPort
+}
+
+export const querySentimentSnapshot: IntelligenceReadPorts['querySentimentSnapshot'] = async (input) =>
+  requireReadPort().querySentimentSnapshot(input)
+export const querySentimentSeries: IntelligenceReadPorts['querySentimentSeries'] = async (input) =>
+  requireReadPort().querySentimentSeries(input)
+export const queryRelatedEvents: IntelligenceReadPorts['queryRelatedEvents'] = async (input) =>
+  requireReadPort().queryRelatedEvents(input)
+export const queryImpactTimeline: IntelligenceReadPorts['queryImpactTimeline'] = async (input) =>
+  requireReadPort().queryImpactTimeline(input)
+export const getEvidenceExcerpt: IntelligenceReadPorts['getEvidenceExcerpt'] = async (input) =>
+  requireReadPort().getEvidenceExcerpt(input)
+export const getSourceHealth: IntelligenceReadPorts['getSourceHealth'] = async (input) =>
+  requireReadPort().getSourceHealth(input)
+
+export const queryNewsSentiment = async (input: NewsSentimentQuery): Promise<NewsSentimentView> => {
+  const query = configuredIntelligenceRuntime()?.reads.queryNewsSentiment
+  if (query !== undefined) return query.query(input)
+  return {
+    state: 'unavailable',
+    asOf: input.asOf,
+    generatedAt: new Date().toISOString(),
+    window: input.window,
+    items: [],
+    caveats: []
+  }
+}
+
+export const listItems: IntelligenceReadPorts['listItems'] = () =>
+  configuredIntelligenceRuntime()?.reads.listItems() ?? []
+export const listRevisions: IntelligenceReadPorts['listRevisions'] = () =>
+  configuredIntelligenceRuntime()?.reads.listRevisions() ?? []
+export const listLatestNewsSentiment: IntelligenceReadPorts['listLatestNewsSentiment'] = (itemId, asOf) =>
+  configuredIntelligenceRuntime()?.reads.latestNewsSentiment(itemId, asOf)
+export const newsJudgementOf: IntelligenceReadPorts['newsJudgementOf'] = (itemId) =>
+  configuredIntelligenceRuntime()?.reads.newsJudgementOf?.(itemId)
+
+export const intelligenceReadPorts: IntelligenceReadPorts = Object.freeze({
+  querySentimentSnapshot,
+  querySentimentSeries,
+  queryRelatedEvents,
+  queryImpactTimeline,
+  getEvidenceExcerpt,
+  getSourceHealth,
+  queryNewsSentiment,
+  listItems,
+  listRevisions,
+  listLatestNewsSentiment,
+  newsJudgementOf,
+  decideItemTriggerSeverity,
+  isNewsSeveritySource,
+  postNewsReadPort,
+  get readItem() {
+    return configuredIntelligenceRuntime()?.reads.readItem
+  },
+  get newsRetentionTarget() {
+    const store = configuredNewsRetentionStore()
+    return store === undefined ? undefined : createNewsSentimentRetentionTarget(store)
+  },
+  get sourceProfileStore() {
+    return configuredIntelligenceSelfRuntime()?.profileStore
+  },
+  get rawRecordStore() {
+    return configuredIntelligenceSelfRuntime()?.rawRecordStore
+  },
+  get fetchText() {
+    return configuredIntelligenceSelfRuntime()?.fetchText
+  },
+  get listMetricEvents() {
+    return configuredIntelligenceSelfRuntime()?.pipeline.listMetricEvents ?? (() => [])
+  },
+  get pipeline() {
+    return configuredIntelligenceSelfRuntime()?.pipeline
+  },
+  get sourcesService() {
+    return configuredIntelligenceSelfRuntime()?.sourcesService
+  },
+  get translationService() {
+    return configuredIntelligenceSelfRuntime()?.translationService
+  },
+  get retryItemAssessment() {
+    const service = configuredIntelligenceSelfRuntime()?.service
+    if (service === undefined) return undefined
+    return async (input: Readonly<{ itemId: string }>) =>
+      (await service.retryItemAssessment(input)) as unknown as Readonly<Record<string, unknown>>
+  },
+  get onSourceEnabledChanged() {
+    return async (sourceId: string) => {
+      if (sourceId === SQUARE_HOT_TOPICS_SOURCE_ID) await syncIntelligenceSquareHotTopics()
+    }
+  }
+})

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ChannelInboundRepository } from '../../ai/agent-platform/channels/ChannelInboundRepository'
-import { ChannelInboundService } from '../../ai/agent-platform/channels/ChannelInboundService'
-import { setChannelAcceptanceOverride } from '../../ai/agent-platform/channels/channelAcceptanceOverride'
-import { createAgentPlatformDatabase } from '../../ai/agent-platform/db/createAgentPlatformDatabase'
+import { ChannelInboundRepository } from '../../channels/ChannelInboundRepository'
+import { ChannelInboundService } from '../../channels/ChannelInboundService'
+import { setChannelAcceptanceOverride } from '../../channels/channelAcceptanceOverride'
+import { createPlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
 import { bootChannelRuntimes } from './channelBootFence'
 
 /**
@@ -18,8 +18,8 @@ import { bootChannelRuntimes } from './channelBootFence'
 const CHANNEL_ID = 'qq-startup-restore'
 const GENERATION = 29
 
-function seed(generation: number): ReturnType<typeof createAgentPlatformDatabase> {
-  const database = createAgentPlatformDatabase(':memory:')
+function seed(generation: number): ReturnType<typeof createPlatformDatabase> {
+  const database = createPlatformDatabase(':memory:')
   database.connection.exec(`
     insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)
       values('agent-a','custom','Agent','[]','[]','a','2026-11-11','2026-11-11');
@@ -32,7 +32,7 @@ function seed(generation: number): ReturnType<typeof createAgentPlatformDatabase
   return database
 }
 
-function bootDeps(database: ReturnType<typeof createAgentPlatformDatabase>, start = vi.fn(async () => true)) {
+function bootDeps(database: ReturnType<typeof createPlatformDatabase>, start = vi.fn(async () => true)) {
   return {
     active: [{ channelId: CHANNEL_ID, generation: GENERATION, token: 'owner-a' }],
     readType: () => 'qq' as const,

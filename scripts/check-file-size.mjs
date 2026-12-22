@@ -20,8 +20,8 @@ const ROOT = resolve(process.cwd())
 const BASELINE_PATH = process.env.FILE_SIZE_BASELINE
   ? resolve(process.env.FILE_SIZE_BASELINE)
   : join(ROOT, 'scripts', 'file-size-baseline.json')
-// `data-capabilities` 是第三层的根（2026-12-15 补）：能力层的文件同样不许越过 500 行。
-const SCAN_ROOTS = ['platform', 'products', 'apps/desktop-shell/src', 'data-capabilities']
+// `capabilities` 是第三层的根（2026-12-15 补）：能力层的文件同样不许越过 500 行。
+const SCAN_ROOTS = ['platform', 'products', 'apps/desktop-shell/src', 'capabilities']
 const LIMIT = 500
 /** 路径模式（预检钩子）：存在即只验列出的文件，不存在则全量扫描。 */
 const PATHS_ENV = process.env.FILE_SIZE_PATHS

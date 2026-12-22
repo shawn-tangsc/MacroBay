@@ -15,10 +15,11 @@
     "baseUrl": ".",
     "paths": {
       "@platform/*": ["platform/*"],
-      "@data-capabilities/*": ["data-capabilities/*"],
+      "@capabilities/settings-hub/ui": ["capabilities/settings-hub/ui"],
+      "@capabilities/*": ["capabilities/*"],
       "@products/*": ["products/*"],
       "@renderer/*": ["apps/desktop-shell/src/renderer/src/*"],
-      "@brand/*": ["assets/brand/*"],
+      "@avatars/*": ["assets/avatars/*"],
       "antd": ["apps/desktop-shell/node_modules/antd"],
       "dayjs": ["apps/desktop-shell/node_modules/dayjs"],
       "lucide-react": ["apps/desktop-shell/node_modules/lucide-react"]
@@ -33,8 +34,8 @@
   "include": [
     "apps/desktop-shell/src",
     "platform/**/*.ts",
-    "data-capabilities/**/*.ts",
-    "data-capabilities/**/*.tsx",
+    "capabilities/**/*.ts",
+    "capabilities/**/*.tsx",
     "products/**/*.ts",
     "products/**/*.tsx",
     "products/**/*.mts",

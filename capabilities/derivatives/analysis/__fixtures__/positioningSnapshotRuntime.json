@@ -1,0 +1,1950 @@
+{
+  "asOf": "2026-12-20T00:00:00.000Z",
+  "calendarPage": {
+    "state": "available",
+    "month": "2026-12",
+    "locale": "zh",
+    "asOf": "2026-12-20T00:00:00.000Z",
+    "events": [
+      {
+        "eventKey": "11111111-2222-3333-4444-555555555555",
+        "observationKey": "obs-1",
+        "eventNameKey": "US.CPI.NSA.YOY",
+        "title": "美国核心CPI年率",
+        "countryCode": "US",
+        "eventType": "economic-indicator",
+        "importance": "high",
+        "scheduledAt": "2026-12-10T13:30:00.000Z",
+        "consensus": {
+          "displayValue": "3.1"
+        },
+        "providerPrevious": {
+          "displayValue": "3.0"
+        },
+        "providerActual": {
+          "displayValue": "3.2"
+        },
+        "source": "Narwhal",
+        "sourceObservedAt": "2026-12-10T13:31:00.000Z",
+        "coverage": "observed-unverified"
+      }
+    ],
+    "sources": [
+      {
+        "eventType": "economic-indicator",
+        "status": "success",
+        "sourceObservedAt": "2026-12-01T00:00:00.000Z"
+      },
+      {
+        "eventType": "financial-event",
+        "status": "success",
+        "sourceObservedAt": "2026-12-01T00:00:00.000Z"
+      },
+      {
+        "eventType": "central-bank-activity",
+        "status": "success",
+        "sourceObservedAt": "2026-12-01T00:00:00.000Z"
+      }
+    ]
+  },
+  "capital": {
+    "state": "available",
+    "asOf": "2026-12-20T00:00:00.000Z",
+    "conclusion": "partial",
+    "coreStablecoins": {
+      "observedAt": "2026-12-20T00:00:00.000Z",
+      "verifiedAt": "2026-12-20T00:00:00.000Z",
+      "currentUsd": 100,
+      "change1dUsd": -10,
+      "change7dUsd": 5,
+      "change30dUsd": 20
+    },
+    "etf": {
+      "state": "available",
+      "schemaVersion": 1,
+      "sourceId": "cryptoetf-etf-flows",
+      "windowEnd": "2026-12-20T00:00:00.000Z",
+      "verifiedAt": "2026-12-20T00:00:00.000Z",
+      "btc": {
+        "asset": "BTC",
+        "rows": [
+          {
+            "tradingDate": "2026-08-03",
+            "netFlowUsd": 1000000,
+            "observedAt": "2026-08-03T21:00:00.000Z"
+          },
+          {
+            "tradingDate": "2026-08-04",
+            "netFlowUsd": 1000000,
+            "observedAt": "2026-08-04T21:00:00.000Z"
+          },
+          {
+            "tradingDate": "2026-08-05",
+            "netFlowUsd": 1000000,
+            "observedAt": "2026-08-05T21:00:00.000Z"
+          },
+          {
+            "tradingDate": "2026-08-06",
+            "netFlowUsd": 1000000,
+            "observedAt": "2026-08-06T21:00:00.000Z"
+          },
+          {
+            "tradingDate": "2026-08-07",
+            "netFlowUsd": 1000000,
+            "observedAt": "2026-08-07T21:00:00.000Z"
+          },
+          {
+            "tradingDate": "2026-08-10",
+            "netFlowUsd": 1000000,
+            "observedAt": "2026-08-10T21:00:00.000Z"
+          },
+          {
+            "tradingDate": "2026-08-11",
+            "netFlowUsd": 1000000,
+            "observedAt": "2026-08-11T21:00:00.000Z"
+          },
+          {
+            "tradingDate": "2026-08-12",
+            "netFlowUsd": 1000000,
+            "observedAt": "2026-08-12T21:00:00.000Z"
+          },
+          {
+            "tradingDate": "2026-08-13",
+            "netFlowUsd": 1000000,
+            "observedAt": "2026-08-13T21:00:00.000Z"
+          },
+          {
+            "tradingDate": "2026-08-14",
+            "netFlowUsd": 1000000,
+            "observedAt": "2026-08-14T21:00:00.000Z"
+          },
+          {
+            "tradingDate": "2026-08-17",
+            "netFlowUsd": 1000000,
+            "observedAt": "2026-08-17T21:00:00.000Z"
+          },
+          {
+            "tradingDate": "2026-08-18",
+            "netFlowUsd": 1000000,
+            "observedAt": "2026-08-18T21:00:00.000Z"
+          },
+          {
+            "tradingDate": "2026-08-19",
+            "netFlowUsd": 1000000,
+            "observedAt": "2026-08-19T21:00:00.000Z"
+          },
+          {
+            "tradingDate": "2026-08-20",
+            "netFlowUsd": 1000000,
+            "observedAt": "2026-08-20T21:00:00.000Z"
+          },
+          {
+            "tradingDate": "2026-08-21",
+            "netFlowUsd": 1000000,
+            "observedAt": "2026-08-21T21:00:00.000Z"
+          },
+          {
+            "tradingDate": "2026-08-24",
+            "netFlowUsd": 1000000,
+            "observedAt": "2026-08-24T21:00:00.000Z"
+          },
+          {
+            "tradingDate": "2026-08-25",
+            "netFlowUsd": 1000000,
+            "observedAt": "2026-08-25T21:00:00.000Z"
+          },
+          {
+            "tradingDate": "2026-08-26",
+            "netFlowUsd": 1000000,
+            "observedAt": "2026-08-26T21:00:00.000Z"
+          },
+          {
+            "tradingDate": "2026-08-27",
+            "netFlowUsd": 1000000,
+            "observedAt": "2026-08-27T21:00:00.000Z"
+          },
+          {
+            "tradingDate": "2026-08-28",
+            "netFlowUsd": 1000000,
+            "observedAt": "2026-08-28T21:00:00.000Z"
+          }
+        ]
+      },
+      "eth": {
+        "asset": "ETH",
+        "rows": []
+      }
+    }
+  },
+  "divergence": {
+    "state": "available",
+    "asOf": "2026-12-20T00:00:00.000Z",
+    "escalated": false,
+    "withheld": [],
+    "rows": [
+      {
+        "pairId": "flows-price",
+        "direction": "bearish",
+        "legs": [
+          {
+            "id": "etf",
+            "value": -1,
+            "unit": "usd",
+            "observedAt": "2026-08-28T21:00:00.000Z"
+          },
+          {
+            "id": "price",
+            "value": -0.2,
+            "unit": "percent",
+            "observedAt": "2026-08-28T20:00:00.000Z"
+          }
+        ]
+      }
+    ]
+  },
+  "crossAssetSnapshots": {
+    "1h": {
+      "schemaVersion": 1,
+      "mode": "historical",
+      "servedAt": "2026-12-20T00:00:00.000Z",
+      "asOf": "2026-12-20T00:00:00.000Z",
+      "analysisEnd": "2026-12-20T00:00:00.000Z",
+      "windowStart": "2026-12-20T00:00:00.000Z",
+      "range": "1h",
+      "indexSource": "real",
+      "correlations": {
+        "indexBtc": {
+          "state": "available",
+          "value": 2,
+          "sampleCount": 3,
+          "expectedCount": 3
+        },
+        "indexEth": {
+          "state": "available",
+          "value": 2,
+          "sampleCount": 3,
+          "expectedCount": 3
+        }
+      },
+      "relativeReturns": {
+        "btcMinusIndex": {
+          "state": "available",
+          "value": 2
+        },
+        "ethMinusBtc": {
+          "state": "available",
+          "value": 2
+        }
+      },
+      "historyCoverage": {
+        "btc": {
+          "count": 3,
+          "expectedCount": 3,
+          "complete": true
+        },
+        "eth": {
+          "count": 3,
+          "expectedCount": 3,
+          "complete": true
+        },
+        "index": {
+          "count": 3,
+          "expectedCount": 3,
+          "complete": true
+        }
+      },
+      "curves": {
+        "btc": [
+          {
+            "at": "2026-12-19T23:45:00.000Z",
+            "returnPercent": 0
+          },
+          {
+            "at": "2026-12-19T23:50:00.000Z",
+            "returnPercent": 0.1
+          },
+          {
+            "at": "2026-12-19T23:55:00.000Z",
+            "returnPercent": 0.2
+          },
+          {
+            "at": "2026-12-20T00:00:00.000Z",
+            "returnPercent": 0.30000000000000004
+          }
+        ],
+        "eth": [
+          {
+            "at": "2026-12-19T23:45:00.000Z",
+            "returnPercent": 0
+          },
+          {
+            "at": "2026-12-19T23:50:00.000Z",
+            "returnPercent": 0.05
+          },
+          {
+            "at": "2026-12-19T23:55:00.000Z",
+            "returnPercent": 0.1
+          },
+          {
+            "at": "2026-12-20T00:00:00.000Z",
+            "returnPercent": 0.15000000000000002
+          }
+        ],
+        "index": [
+          {
+            "at": "2026-12-19T23:45:00.000Z",
+            "returnPercent": 0
+          },
+          {
+            "at": "2026-12-19T23:50:00.000Z",
+            "returnPercent": 0.02
+          },
+          {
+            "at": "2026-12-19T23:55:00.000Z",
+            "returnPercent": 0.04
+          },
+          {
+            "at": "2026-12-20T00:00:00.000Z",
+            "returnPercent": 0.06
+          }
+        ]
+      },
+      "closedReturns": {
+        "btc": {
+          "5m": {
+            "state": "available",
+            "value": 2
+          },
+          "15m": {
+            "state": "available",
+            "value": 2
+          },
+          "1h": {
+            "state": "available",
+            "value": 2
+          },
+          "4h": {
+            "state": "available",
+            "value": 2
+          },
+          "24h": {
+            "state": "available",
+            "value": 2
+          },
+          "7d": {
+            "state": "available",
+            "value": 2
+          }
+        },
+        "eth": {
+          "5m": {
+            "state": "available",
+            "value": 2
+          },
+          "15m": {
+            "state": "available",
+            "value": 2
+          },
+          "1h": {
+            "state": "available",
+            "value": 2
+          },
+          "4h": {
+            "state": "available",
+            "value": 2
+          },
+          "24h": {
+            "state": "available",
+            "value": 2
+          },
+          "7d": {
+            "state": "available",
+            "value": 2
+          }
+        },
+        "index": {
+          "5m": {
+            "state": "available",
+            "value": 2
+          },
+          "15m": {
+            "state": "available",
+            "value": 2
+          },
+          "1h": {
+            "state": "available",
+            "value": 2
+          },
+          "4h": {
+            "state": "available",
+            "value": 2
+          },
+          "24h": {
+            "state": "available",
+            "value": 2
+          },
+          "7d": {
+            "state": "available",
+            "value": 2
+          }
+        }
+      }
+    },
+    "24h": {
+      "schemaVersion": 1,
+      "mode": "historical",
+      "servedAt": "2026-12-20T00:00:00.000Z",
+      "asOf": "2026-12-20T00:00:00.000Z",
+      "analysisEnd": "2026-12-20T00:00:00.000Z",
+      "windowStart": "2026-12-20T00:00:00.000Z",
+      "range": "24h",
+      "indexSource": "real",
+      "correlations": {
+        "indexBtc": {
+          "state": "available",
+          "value": 2,
+          "sampleCount": 24,
+          "expectedCount": 24
+        },
+        "indexEth": {
+          "state": "available",
+          "value": 2,
+          "sampleCount": 24,
+          "expectedCount": 24
+        }
+      },
+      "relativeReturns": {
+        "btcMinusIndex": {
+          "state": "available",
+          "value": 2
+        },
+        "ethMinusBtc": {
+          "state": "available",
+          "value": 2
+        }
+      },
+      "historyCoverage": {
+        "btc": {
+          "count": 24,
+          "expectedCount": 24,
+          "complete": true
+        },
+        "eth": {
+          "count": 24,
+          "expectedCount": 24,
+          "complete": true
+        },
+        "index": {
+          "count": 24,
+          "expectedCount": 24,
+          "complete": true
+        }
+      },
+      "curves": {
+        "btc": [
+          {
+            "at": "2026-12-19T22:00:00.000Z",
+            "returnPercent": 0
+          },
+          {
+            "at": "2026-12-19T22:05:00.000Z",
+            "returnPercent": 0.1
+          },
+          {
+            "at": "2026-12-19T22:10:00.000Z",
+            "returnPercent": 0.2
+          },
+          {
+            "at": "2026-12-19T22:15:00.000Z",
+            "returnPercent": 0.30000000000000004
+          },
+          {
+            "at": "2026-12-19T22:20:00.000Z",
+            "returnPercent": 0.4
+          },
+          {
+            "at": "2026-12-19T22:25:00.000Z",
+            "returnPercent": 0.5
+          },
+          {
+            "at": "2026-12-19T22:30:00.000Z",
+            "returnPercent": 0.6000000000000001
+          },
+          {
+            "at": "2026-12-19T22:35:00.000Z",
+            "returnPercent": 0.7000000000000001
+          },
+          {
+            "at": "2026-12-19T22:40:00.000Z",
+            "returnPercent": 0.8
+          },
+          {
+            "at": "2026-12-19T22:45:00.000Z",
+            "returnPercent": 0.9
+          },
+          {
+            "at": "2026-12-19T22:50:00.000Z",
+            "returnPercent": 1
+          },
+          {
+            "at": "2026-12-19T22:55:00.000Z",
+            "returnPercent": 1.1
+          },
+          {
+            "at": "2026-12-19T23:00:00.000Z",
+            "returnPercent": 1.2000000000000002
+          },
+          {
+            "at": "2026-12-19T23:05:00.000Z",
+            "returnPercent": 1.3
+          },
+          {
+            "at": "2026-12-19T23:10:00.000Z",
+            "returnPercent": 1.4000000000000001
+          },
+          {
+            "at": "2026-12-19T23:15:00.000Z",
+            "returnPercent": 1.5
+          },
+          {
+            "at": "2026-12-19T23:20:00.000Z",
+            "returnPercent": 1.6
+          },
+          {
+            "at": "2026-12-19T23:25:00.000Z",
+            "returnPercent": 1.7000000000000002
+          },
+          {
+            "at": "2026-12-19T23:30:00.000Z",
+            "returnPercent": 1.8
+          },
+          {
+            "at": "2026-12-19T23:35:00.000Z",
+            "returnPercent": 1.9000000000000001
+          },
+          {
+            "at": "2026-12-19T23:40:00.000Z",
+            "returnPercent": 2
+          },
+          {
+            "at": "2026-12-19T23:45:00.000Z",
+            "returnPercent": 2.1
+          },
+          {
+            "at": "2026-12-19T23:50:00.000Z",
+            "returnPercent": 2.2
+          },
+          {
+            "at": "2026-12-19T23:55:00.000Z",
+            "returnPercent": 2.3000000000000003
+          },
+          {
+            "at": "2026-12-20T00:00:00.000Z",
+            "returnPercent": 2.4000000000000004
+          }
+        ],
+        "eth": [
+          {
+            "at": "2026-12-19T22:00:00.000Z",
+            "returnPercent": 0
+          },
+          {
+            "at": "2026-12-19T22:05:00.000Z",
+            "returnPercent": 0.05
+          },
+          {
+            "at": "2026-12-19T22:10:00.000Z",
+            "returnPercent": 0.1
+          },
+          {
+            "at": "2026-12-19T22:15:00.000Z",
+            "returnPercent": 0.15000000000000002
+          },
+          {
+            "at": "2026-12-19T22:20:00.000Z",
+            "returnPercent": 0.2
+          },
+          {
+            "at": "2026-12-19T22:25:00.000Z",
+            "returnPercent": 0.25
+          },
+          {
+            "at": "2026-12-19T22:30:00.000Z",
+            "returnPercent": 0.30000000000000004
+          },
+          {
+            "at": "2026-12-19T22:35:00.000Z",
+            "returnPercent": 0.35000000000000003
+          },
+          {
+            "at": "2026-12-19T22:40:00.000Z",
+            "returnPercent": 0.4
+          },
+          {
+            "at": "2026-12-19T22:45:00.000Z",
+            "returnPercent": 0.45
+          },
+          {
+            "at": "2026-12-19T22:50:00.000Z",
+            "returnPercent": 0.5
+          },
+          {
+            "at": "2026-12-19T22:55:00.000Z",
+            "returnPercent": 0.55
+          },
+          {
+            "at": "2026-12-19T23:00:00.000Z",
+            "returnPercent": 0.6000000000000001
+          },
+          {
+            "at": "2026-12-19T23:05:00.000Z",
+            "returnPercent": 0.65
+          },
+          {
+            "at": "2026-12-19T23:10:00.000Z",
+            "returnPercent": 0.7000000000000001
+          },
+          {
+            "at": "2026-12-19T23:15:00.000Z",
+            "returnPercent": 0.75
+          },
+          {
+            "at": "2026-12-19T23:20:00.000Z",
+            "returnPercent": 0.8
+          },
+          {
+            "at": "2026-12-19T23:25:00.000Z",
+            "returnPercent": 0.8500000000000001
+          },
+          {
+            "at": "2026-12-19T23:30:00.000Z",
+            "returnPercent": 0.9
+          },
+          {
+            "at": "2026-12-19T23:35:00.000Z",
+            "returnPercent": 0.9500000000000001
+          },
+          {
+            "at": "2026-12-19T23:40:00.000Z",
+            "returnPercent": 1
+          },
+          {
+            "at": "2026-12-19T23:45:00.000Z",
+            "returnPercent": 1.05
+          },
+          {
+            "at": "2026-12-19T23:50:00.000Z",
+            "returnPercent": 1.1
+          },
+          {
+            "at": "2026-12-19T23:55:00.000Z",
+            "returnPercent": 1.1500000000000001
+          },
+          {
+            "at": "2026-12-20T00:00:00.000Z",
+            "returnPercent": 1.2000000000000002
+          }
+        ],
+        "index": [
+          {
+            "at": "2026-12-19T22:00:00.000Z",
+            "returnPercent": 0
+          },
+          {
+            "at": "2026-12-19T22:05:00.000Z",
+            "returnPercent": 0.02
+          },
+          {
+            "at": "2026-12-19T22:10:00.000Z",
+            "returnPercent": 0.04
+          },
+          {
+            "at": "2026-12-19T22:15:00.000Z",
+            "returnPercent": 0.06
+          },
+          {
+            "at": "2026-12-19T22:20:00.000Z",
+            "returnPercent": 0.08
+          },
+          {
+            "at": "2026-12-19T22:25:00.000Z",
+            "returnPercent": 0.1
+          },
+          {
+            "at": "2026-12-19T22:30:00.000Z",
+            "returnPercent": 0.12
+          },
+          {
+            "at": "2026-12-19T22:35:00.000Z",
+            "returnPercent": 0.14
+          },
+          {
+            "at": "2026-12-19T22:40:00.000Z",
+            "returnPercent": 0.16
+          },
+          {
+            "at": "2026-12-19T22:45:00.000Z",
+            "returnPercent": 0.18
+          },
+          {
+            "at": "2026-12-19T22:50:00.000Z",
+            "returnPercent": 0.2
+          },
+          {
+            "at": "2026-12-19T22:55:00.000Z",
+            "returnPercent": 0.22
+          },
+          {
+            "at": "2026-12-19T23:00:00.000Z",
+            "returnPercent": 0.24
+          },
+          {
+            "at": "2026-12-19T23:05:00.000Z",
+            "returnPercent": 0.26
+          },
+          {
+            "at": "2026-12-19T23:10:00.000Z",
+            "returnPercent": 0.28
+          },
+          {
+            "at": "2026-12-19T23:15:00.000Z",
+            "returnPercent": 0.3
+          },
+          {
+            "at": "2026-12-19T23:20:00.000Z",
+            "returnPercent": 0.32
+          },
+          {
+            "at": "2026-12-19T23:25:00.000Z",
+            "returnPercent": 0.34
+          },
+          {
+            "at": "2026-12-19T23:30:00.000Z",
+            "returnPercent": 0.36
+          },
+          {
+            "at": "2026-12-19T23:35:00.000Z",
+            "returnPercent": 0.38
+          },
+          {
+            "at": "2026-12-19T23:40:00.000Z",
+            "returnPercent": 0.4
+          },
+          {
+            "at": "2026-12-19T23:45:00.000Z",
+            "returnPercent": 0.42
+          },
+          {
+            "at": "2026-12-19T23:50:00.000Z",
+            "returnPercent": 0.44
+          },
+          {
+            "at": "2026-12-19T23:55:00.000Z",
+            "returnPercent": 0.46
+          },
+          {
+            "at": "2026-12-20T00:00:00.000Z",
+            "returnPercent": 0.48
+          }
+        ]
+      },
+      "closedReturns": {
+        "btc": {
+          "5m": {
+            "state": "available",
+            "value": 2
+          },
+          "15m": {
+            "state": "available",
+            "value": 2
+          },
+          "1h": {
+            "state": "available",
+            "value": 2
+          },
+          "4h": {
+            "state": "available",
+            "value": 2
+          },
+          "24h": {
+            "state": "available",
+            "value": 2
+          },
+          "7d": {
+            "state": "available",
+            "value": 2
+          }
+        },
+        "eth": {
+          "5m": {
+            "state": "available",
+            "value": 2
+          },
+          "15m": {
+            "state": "available",
+            "value": 2
+          },
+          "1h": {
+            "state": "available",
+            "value": 2
+          },
+          "4h": {
+            "state": "available",
+            "value": 2
+          },
+          "24h": {
+            "state": "available",
+            "value": 2
+          },
+          "7d": {
+            "state": "available",
+            "value": 2
+          }
+        },
+        "index": {
+          "5m": {
+            "state": "available",
+            "value": 2
+          },
+          "15m": {
+            "state": "available",
+            "value": 2
+          },
+          "1h": {
+            "state": "available",
+            "value": 2
+          },
+          "4h": {
+            "state": "available",
+            "value": 2
+          },
+          "24h": {
+            "state": "available",
+            "value": 2
+          },
+          "7d": {
+            "state": "available",
+            "value": 2
+          }
+        }
+      }
+    },
+    "7d": {
+      "schemaVersion": 1,
+      "mode": "historical",
+      "servedAt": "2026-12-20T00:00:00.000Z",
+      "asOf": "2026-12-20T00:00:00.000Z",
+      "analysisEnd": "2026-12-20T00:00:00.000Z",
+      "windowStart": "2026-12-20T00:00:00.000Z",
+      "range": "7d",
+      "indexSource": "real",
+      "correlations": {
+        "indexBtc": {
+          "state": "available",
+          "value": 2,
+          "sampleCount": 72,
+          "expectedCount": 72
+        },
+        "indexEth": {
+          "state": "available",
+          "value": 2,
+          "sampleCount": 72,
+          "expectedCount": 72
+        }
+      },
+      "relativeReturns": {
+        "btcMinusIndex": {
+          "state": "available",
+          "value": 2
+        },
+        "ethMinusBtc": {
+          "state": "available",
+          "value": 2
+        }
+      },
+      "historyCoverage": {
+        "btc": {
+          "count": 72,
+          "expectedCount": 72,
+          "complete": true
+        },
+        "eth": {
+          "count": 72,
+          "expectedCount": 72,
+          "complete": true
+        },
+        "index": {
+          "count": 72,
+          "expectedCount": 72,
+          "complete": true
+        }
+      },
+      "curves": {
+        "btc": [
+          {
+            "at": "2026-12-17T00:00:00.000Z",
+            "returnPercent": 0
+          },
+          {
+            "at": "2026-12-17T01:00:00.000Z",
+            "returnPercent": 0.1
+          },
+          {
+            "at": "2026-12-17T02:00:00.000Z",
+            "returnPercent": 0.2
+          },
+          {
+            "at": "2026-12-17T03:00:00.000Z",
+            "returnPercent": 0.30000000000000004
+          },
+          {
+            "at": "2026-12-17T04:00:00.000Z",
+            "returnPercent": 0.4
+          },
+          {
+            "at": "2026-12-17T05:00:00.000Z",
+            "returnPercent": 0.5
+          },
+          {
+            "at": "2026-12-17T06:00:00.000Z",
+            "returnPercent": 0.6000000000000001
+          },
+          {
+            "at": "2026-12-17T07:00:00.000Z",
+            "returnPercent": 0.7000000000000001
+          },
+          {
+            "at": "2026-12-17T08:00:00.000Z",
+            "returnPercent": 0.8
+          },
+          {
+            "at": "2026-12-17T09:00:00.000Z",
+            "returnPercent": 0.9
+          },
+          {
+            "at": "2026-12-17T10:00:00.000Z",
+            "returnPercent": 1
+          },
+          {
+            "at": "2026-12-17T11:00:00.000Z",
+            "returnPercent": 1.1
+          },
+          {
+            "at": "2026-12-17T12:00:00.000Z",
+            "returnPercent": 1.2000000000000002
+          },
+          {
+            "at": "2026-12-17T13:00:00.000Z",
+            "returnPercent": 1.3
+          },
+          {
+            "at": "2026-12-17T14:00:00.000Z",
+            "returnPercent": 1.4000000000000001
+          },
+          {
+            "at": "2026-12-17T15:00:00.000Z",
+            "returnPercent": 1.5
+          },
+          {
+            "at": "2026-12-17T16:00:00.000Z",
+            "returnPercent": 1.6
+          },
+          {
+            "at": "2026-12-17T17:00:00.000Z",
+            "returnPercent": 1.7000000000000002
+          },
+          {
+            "at": "2026-12-17T18:00:00.000Z",
+            "returnPercent": 1.8
+          },
+          {
+            "at": "2026-12-17T19:00:00.000Z",
+            "returnPercent": 1.9000000000000001
+          },
+          {
+            "at": "2026-12-17T20:00:00.000Z",
+            "returnPercent": 2
+          },
+          {
+            "at": "2026-12-17T21:00:00.000Z",
+            "returnPercent": 2.1
+          },
+          {
+            "at": "2026-12-17T22:00:00.000Z",
+            "returnPercent": 2.2
+          },
+          {
+            "at": "2026-12-17T23:00:00.000Z",
+            "returnPercent": 2.3000000000000003
+          },
+          {
+            "at": "2026-12-18T00:00:00.000Z",
+            "returnPercent": 2.4000000000000004
+          },
+          {
+            "at": "2026-12-18T01:00:00.000Z",
+            "returnPercent": 2.5
+          },
+          {
+            "at": "2026-12-18T02:00:00.000Z",
+            "returnPercent": 2.6
+          },
+          {
+            "at": "2026-12-18T03:00:00.000Z",
+            "returnPercent": 2.7
+          },
+          {
+            "at": "2026-12-18T04:00:00.000Z",
+            "returnPercent": 2.8000000000000003
+          },
+          {
+            "at": "2026-12-18T05:00:00.000Z",
+            "returnPercent": 2.9000000000000004
+          },
+          {
+            "at": "2026-12-18T06:00:00.000Z",
+            "returnPercent": 3
+          },
+          {
+            "at": "2026-12-18T07:00:00.000Z",
+            "returnPercent": 3.1
+          },
+          {
+            "at": "2026-12-18T08:00:00.000Z",
+            "returnPercent": 3.2
+          },
+          {
+            "at": "2026-12-18T09:00:00.000Z",
+            "returnPercent": 3.3000000000000003
+          },
+          {
+            "at": "2026-12-18T10:00:00.000Z",
+            "returnPercent": 3.4000000000000004
+          },
+          {
+            "at": "2026-12-18T11:00:00.000Z",
+            "returnPercent": 3.5
+          },
+          {
+            "at": "2026-12-18T12:00:00.000Z",
+            "returnPercent": 3.6
+          },
+          {
+            "at": "2026-12-18T13:00:00.000Z",
+            "returnPercent": 3.7
+          },
+          {
+            "at": "2026-12-18T14:00:00.000Z",
+            "returnPercent": 3.8000000000000003
+          },
+          {
+            "at": "2026-12-18T15:00:00.000Z",
+            "returnPercent": 3.9000000000000004
+          },
+          {
+            "at": "2026-12-18T16:00:00.000Z",
+            "returnPercent": 4
+          },
+          {
+            "at": "2026-12-18T17:00:00.000Z",
+            "returnPercent": 4.1000000000000005
+          },
+          {
+            "at": "2026-12-18T18:00:00.000Z",
+            "returnPercent": 4.2
+          },
+          {
+            "at": "2026-12-18T19:00:00.000Z",
+            "returnPercent": 4.3
+          },
+          {
+            "at": "2026-12-18T20:00:00.000Z",
+            "returnPercent": 4.4
+          },
+          {
+            "at": "2026-12-18T21:00:00.000Z",
+            "returnPercent": 4.5
+          },
+          {
+            "at": "2026-12-18T22:00:00.000Z",
+            "returnPercent": 4.6000000000000005
+          },
+          {
+            "at": "2026-12-18T23:00:00.000Z",
+            "returnPercent": 4.7
+          },
+          {
+            "at": "2026-12-19T00:00:00.000Z",
+            "returnPercent": 4.800000000000001
+          },
+          {
+            "at": "2026-12-19T01:00:00.000Z",
+            "returnPercent": 4.9
+          },
+          {
+            "at": "2026-12-19T02:00:00.000Z",
+            "returnPercent": 5
+          },
+          {
+            "at": "2026-12-19T03:00:00.000Z",
+            "returnPercent": 5.1000000000000005
+          },
+          {
+            "at": "2026-12-19T04:00:00.000Z",
+            "returnPercent": 5.2
+          },
+          {
+            "at": "2026-12-19T05:00:00.000Z",
+            "returnPercent": 5.300000000000001
+          },
+          {
+            "at": "2026-12-19T06:00:00.000Z",
+            "returnPercent": 5.4
+          },
+          {
+            "at": "2026-12-19T07:00:00.000Z",
+            "returnPercent": 5.5
+          },
+          {
+            "at": "2026-12-19T08:00:00.000Z",
+            "returnPercent": 5.6000000000000005
+          },
+          {
+            "at": "2026-12-19T09:00:00.000Z",
+            "returnPercent": 5.7
+          },
+          {
+            "at": "2026-12-19T10:00:00.000Z",
+            "returnPercent": 5.800000000000001
+          },
+          {
+            "at": "2026-12-19T11:00:00.000Z",
+            "returnPercent": 5.9
+          },
+          {
+            "at": "2026-12-19T12:00:00.000Z",
+            "returnPercent": 6
+          },
+          {
+            "at": "2026-12-19T13:00:00.000Z",
+            "returnPercent": 6.1000000000000005
+          },
+          {
+            "at": "2026-12-19T14:00:00.000Z",
+            "returnPercent": 6.2
+          },
+          {
+            "at": "2026-12-19T15:00:00.000Z",
+            "returnPercent": 6.300000000000001
+          },
+          {
+            "at": "2026-12-19T16:00:00.000Z",
+            "returnPercent": 6.4
+          },
+          {
+            "at": "2026-12-19T17:00:00.000Z",
+            "returnPercent": 6.5
+          },
+          {
+            "at": "2026-12-19T18:00:00.000Z",
+            "returnPercent": 6.6000000000000005
+          },
+          {
+            "at": "2026-12-19T19:00:00.000Z",
+            "returnPercent": 6.7
+          },
+          {
+            "at": "2026-12-19T20:00:00.000Z",
+            "returnPercent": 6.800000000000001
+          },
+          {
+            "at": "2026-12-19T21:00:00.000Z",
+            "returnPercent": 6.9
+          },
+          {
+            "at": "2026-12-19T22:00:00.000Z",
+            "returnPercent": 7
+          },
+          {
+            "at": "2026-12-19T23:00:00.000Z",
+            "returnPercent": 7.1000000000000005
+          },
+          {
+            "at": "2026-12-20T00:00:00.000Z",
+            "returnPercent": 7.2
+          }
+        ],
+        "eth": [
+          {
+            "at": "2026-12-17T00:00:00.000Z",
+            "returnPercent": 0
+          },
+          {
+            "at": "2026-12-17T01:00:00.000Z",
+            "returnPercent": 0.05
+          },
+          {
+            "at": "2026-12-17T02:00:00.000Z",
+            "returnPercent": 0.1
+          },
+          {
+            "at": "2026-12-17T03:00:00.000Z",
+            "returnPercent": 0.15000000000000002
+          },
+          {
+            "at": "2026-12-17T04:00:00.000Z",
+            "returnPercent": 0.2
+          },
+          {
+            "at": "2026-12-17T05:00:00.000Z",
+            "returnPercent": 0.25
+          },
+          {
+            "at": "2026-12-17T06:00:00.000Z",
+            "returnPercent": 0.30000000000000004
+          },
+          {
+            "at": "2026-12-17T07:00:00.000Z",
+            "returnPercent": 0.35000000000000003
+          },
+          {
+            "at": "2026-12-17T08:00:00.000Z",
+            "returnPercent": 0.4
+          },
+          {
+            "at": "2026-12-17T09:00:00.000Z",
+            "returnPercent": 0.45
+          },
+          {
+            "at": "2026-12-17T10:00:00.000Z",
+            "returnPercent": 0.5
+          },
+          {
+            "at": "2026-12-17T11:00:00.000Z",
+            "returnPercent": 0.55
+          },
+          {
+            "at": "2026-12-17T12:00:00.000Z",
+            "returnPercent": 0.6000000000000001
+          },
+          {
+            "at": "2026-12-17T13:00:00.000Z",
+            "returnPercent": 0.65
+          },
+          {
+            "at": "2026-12-17T14:00:00.000Z",
+            "returnPercent": 0.7000000000000001
+          },
+          {
+            "at": "2026-12-17T15:00:00.000Z",
+            "returnPercent": 0.75
+          },
+          {
+            "at": "2026-12-17T16:00:00.000Z",
+            "returnPercent": 0.8
+          },
+          {
+            "at": "2026-12-17T17:00:00.000Z",
+            "returnPercent": 0.8500000000000001
+          },
+          {
+            "at": "2026-12-17T18:00:00.000Z",
+            "returnPercent": 0.9
+          },
+          {
+            "at": "2026-12-17T19:00:00.000Z",
+            "returnPercent": 0.9500000000000001
+          },
+          {
+            "at": "2026-12-17T20:00:00.000Z",
+            "returnPercent": 1
+          },
+          {
+            "at": "2026-12-17T21:00:00.000Z",
+            "returnPercent": 1.05
+          },
+          {
+            "at": "2026-12-17T22:00:00.000Z",
+            "returnPercent": 1.1
+          },
+          {
+            "at": "2026-12-17T23:00:00.000Z",
+            "returnPercent": 1.1500000000000001
+          },
+          {
+            "at": "2026-12-18T00:00:00.000Z",
+            "returnPercent": 1.2000000000000002
+          },
+          {
+            "at": "2026-12-18T01:00:00.000Z",
+            "returnPercent": 1.25
+          },
+          {
+            "at": "2026-12-18T02:00:00.000Z",
+            "returnPercent": 1.3
+          },
+          {
+            "at": "2026-12-18T03:00:00.000Z",
+            "returnPercent": 1.35
+          },
+          {
+            "at": "2026-12-18T04:00:00.000Z",
+            "returnPercent": 1.4000000000000001
+          },
+          {
+            "at": "2026-12-18T05:00:00.000Z",
+            "returnPercent": 1.4500000000000002
+          },
+          {
+            "at": "2026-12-18T06:00:00.000Z",
+            "returnPercent": 1.5
+          },
+          {
+            "at": "2026-12-18T07:00:00.000Z",
+            "returnPercent": 1.55
+          },
+          {
+            "at": "2026-12-18T08:00:00.000Z",
+            "returnPercent": 1.6
+          },
+          {
+            "at": "2026-12-18T09:00:00.000Z",
+            "returnPercent": 1.6500000000000001
+          },
+          {
+            "at": "2026-12-18T10:00:00.000Z",
+            "returnPercent": 1.7000000000000002
+          },
+          {
+            "at": "2026-12-18T11:00:00.000Z",
+            "returnPercent": 1.75
+          },
+          {
+            "at": "2026-12-18T12:00:00.000Z",
+            "returnPercent": 1.8
+          },
+          {
+            "at": "2026-12-18T13:00:00.000Z",
+            "returnPercent": 1.85
+          },
+          {
+            "at": "2026-12-18T14:00:00.000Z",
+            "returnPercent": 1.9000000000000001
+          },
+          {
+            "at": "2026-12-18T15:00:00.000Z",
+            "returnPercent": 1.9500000000000002
+          },
+          {
+            "at": "2026-12-18T16:00:00.000Z",
+            "returnPercent": 2
+          },
+          {
+            "at": "2026-12-18T17:00:00.000Z",
+            "returnPercent": 2.0500000000000003
+          },
+          {
+            "at": "2026-12-18T18:00:00.000Z",
+            "returnPercent": 2.1
+          },
+          {
+            "at": "2026-12-18T19:00:00.000Z",
+            "returnPercent": 2.15
+          },
+          {
+            "at": "2026-12-18T20:00:00.000Z",
+            "returnPercent": 2.2
+          },
+          {
+            "at": "2026-12-18T21:00:00.000Z",
+            "returnPercent": 2.25
+          },
+          {
+            "at": "2026-12-18T22:00:00.000Z",
+            "returnPercent": 2.3000000000000003
+          },
+          {
+            "at": "2026-12-18T23:00:00.000Z",
+            "returnPercent": 2.35
+          },
+          {
+            "at": "2026-12-19T00:00:00.000Z",
+            "returnPercent": 2.4000000000000004
+          },
+          {
+            "at": "2026-12-19T01:00:00.000Z",
+            "returnPercent": 2.45
+          },
+          {
+            "at": "2026-12-19T02:00:00.000Z",
+            "returnPercent": 2.5
+          },
+          {
+            "at": "2026-12-19T03:00:00.000Z",
+            "returnPercent": 2.5500000000000003
+          },
+          {
+            "at": "2026-12-19T04:00:00.000Z",
+            "returnPercent": 2.6
+          },
+          {
+            "at": "2026-12-19T05:00:00.000Z",
+            "returnPercent": 2.6500000000000004
+          },
+          {
+            "at": "2026-12-19T06:00:00.000Z",
+            "returnPercent": 2.7
+          },
+          {
+            "at": "2026-12-19T07:00:00.000Z",
+            "returnPercent": 2.75
+          },
+          {
+            "at": "2026-12-19T08:00:00.000Z",
+            "returnPercent": 2.8000000000000003
+          },
+          {
+            "at": "2026-12-19T09:00:00.000Z",
+            "returnPercent": 2.85
+          },
+          {
+            "at": "2026-12-19T10:00:00.000Z",
+            "returnPercent": 2.9000000000000004
+          },
+          {
+            "at": "2026-12-19T11:00:00.000Z",
+            "returnPercent": 2.95
+          },
+          {
+            "at": "2026-12-19T12:00:00.000Z",
+            "returnPercent": 3
+          },
+          {
+            "at": "2026-12-19T13:00:00.000Z",
+            "returnPercent": 3.0500000000000003
+          },
+          {
+            "at": "2026-12-19T14:00:00.000Z",
+            "returnPercent": 3.1
+          },
+          {
+            "at": "2026-12-19T15:00:00.000Z",
+            "returnPercent": 3.1500000000000004
+          },
+          {
+            "at": "2026-12-19T16:00:00.000Z",
+            "returnPercent": 3.2
+          },
+          {
+            "at": "2026-12-19T17:00:00.000Z",
+            "returnPercent": 3.25
+          },
+          {
+            "at": "2026-12-19T18:00:00.000Z",
+            "returnPercent": 3.3000000000000003
+          },
+          {
+            "at": "2026-12-19T19:00:00.000Z",
+            "returnPercent": 3.35
+          },
+          {
+            "at": "2026-12-19T20:00:00.000Z",
+            "returnPercent": 3.4000000000000004
+          },
+          {
+            "at": "2026-12-19T21:00:00.000Z",
+            "returnPercent": 3.45
+          },
+          {
+            "at": "2026-12-19T22:00:00.000Z",
+            "returnPercent": 3.5
+          },
+          {
+            "at": "2026-12-19T23:00:00.000Z",
+            "returnPercent": 3.5500000000000003
+          },
+          {
+            "at": "2026-12-20T00:00:00.000Z",
+            "returnPercent": 3.6
+          }
+        ],
+        "index": [
+          {
+            "at": "2026-12-17T00:00:00.000Z",
+            "returnPercent": 0
+          },
+          {
+            "at": "2026-12-17T01:00:00.000Z",
+            "returnPercent": 0.02
+          },
+          {
+            "at": "2026-12-17T02:00:00.000Z",
+            "returnPercent": 0.04
+          },
+          {
+            "at": "2026-12-17T03:00:00.000Z",
+            "returnPercent": 0.06
+          },
+          {
+            "at": "2026-12-17T04:00:00.000Z",
+            "returnPercent": 0.08
+          },
+          {
+            "at": "2026-12-17T05:00:00.000Z",
+            "returnPercent": 0.1
+          },
+          {
+            "at": "2026-12-17T06:00:00.000Z",
+            "returnPercent": 0.12
+          },
+          {
+            "at": "2026-12-17T07:00:00.000Z",
+            "returnPercent": 0.14
+          },
+          {
+            "at": "2026-12-17T08:00:00.000Z",
+            "returnPercent": 0.16
+          },
+          {
+            "at": "2026-12-17T09:00:00.000Z",
+            "returnPercent": 0.18
+          },
+          {
+            "at": "2026-12-17T10:00:00.000Z",
+            "returnPercent": 0.2
+          },
+          {
+            "at": "2026-12-17T11:00:00.000Z",
+            "returnPercent": 0.22
+          },
+          {
+            "at": "2026-12-17T12:00:00.000Z",
+            "returnPercent": 0.24
+          },
+          {
+            "at": "2026-12-17T13:00:00.000Z",
+            "returnPercent": 0.26
+          },
+          {
+            "at": "2026-12-17T14:00:00.000Z",
+            "returnPercent": 0.28
+          },
+          {
+            "at": "2026-12-17T15:00:00.000Z",
+            "returnPercent": 0.3
+          },
+          {
+            "at": "2026-12-17T16:00:00.000Z",
+            "returnPercent": 0.32
+          },
+          {
+            "at": "2026-12-17T17:00:00.000Z",
+            "returnPercent": 0.34
+          },
+          {
+            "at": "2026-12-17T18:00:00.000Z",
+            "returnPercent": 0.36
+          },
+          {
+            "at": "2026-12-17T19:00:00.000Z",
+            "returnPercent": 0.38
+          },
+          {
+            "at": "2026-12-17T20:00:00.000Z",
+            "returnPercent": 0.4
+          },
+          {
+            "at": "2026-12-17T21:00:00.000Z",
+            "returnPercent": 0.42
+          },
+          {
+            "at": "2026-12-17T22:00:00.000Z",
+            "returnPercent": 0.44
+          },
+          {
+            "at": "2026-12-17T23:00:00.000Z",
+            "returnPercent": 0.46
+          },
+          {
+            "at": "2026-12-18T00:00:00.000Z",
+            "returnPercent": 0.48
+          },
+          {
+            "at": "2026-12-18T01:00:00.000Z",
+            "returnPercent": 0.5
+          },
+          {
+            "at": "2026-12-18T02:00:00.000Z",
+            "returnPercent": 0.52
+          },
+          {
+            "at": "2026-12-18T03:00:00.000Z",
+            "returnPercent": 0.54
+          },
+          {
+            "at": "2026-12-18T04:00:00.000Z",
+            "returnPercent": 0.56
+          },
+          {
+            "at": "2026-12-18T05:00:00.000Z",
+            "returnPercent": 0.58
+          },
+          {
+            "at": "2026-12-18T06:00:00.000Z",
+            "returnPercent": 0.6
+          },
+          {
+            "at": "2026-12-18T07:00:00.000Z",
+            "returnPercent": 0.62
+          },
+          {
+            "at": "2026-12-18T08:00:00.000Z",
+            "returnPercent": 0.64
+          },
+          {
+            "at": "2026-12-18T09:00:00.000Z",
+            "returnPercent": 0.66
+          },
+          {
+            "at": "2026-12-18T10:00:00.000Z",
+            "returnPercent": 0.68
+          },
+          {
+            "at": "2026-12-18T11:00:00.000Z",
+            "returnPercent": 0.7000000000000001
+          },
+          {
+            "at": "2026-12-18T12:00:00.000Z",
+            "returnPercent": 0.72
+          },
+          {
+            "at": "2026-12-18T13:00:00.000Z",
+            "returnPercent": 0.74
+          },
+          {
+            "at": "2026-12-18T14:00:00.000Z",
+            "returnPercent": 0.76
+          },
+          {
+            "at": "2026-12-18T15:00:00.000Z",
+            "returnPercent": 0.78
+          },
+          {
+            "at": "2026-12-18T16:00:00.000Z",
+            "returnPercent": 0.8
+          },
+          {
+            "at": "2026-12-18T17:00:00.000Z",
+            "returnPercent": 0.8200000000000001
+          },
+          {
+            "at": "2026-12-18T18:00:00.000Z",
+            "returnPercent": 0.84
+          },
+          {
+            "at": "2026-12-18T19:00:00.000Z",
+            "returnPercent": 0.86
+          },
+          {
+            "at": "2026-12-18T20:00:00.000Z",
+            "returnPercent": 0.88
+          },
+          {
+            "at": "2026-12-18T21:00:00.000Z",
+            "returnPercent": 0.9
+          },
+          {
+            "at": "2026-12-18T22:00:00.000Z",
+            "returnPercent": 0.92
+          },
+          {
+            "at": "2026-12-18T23:00:00.000Z",
+            "returnPercent": 0.9400000000000001
+          },
+          {
+            "at": "2026-12-19T00:00:00.000Z",
+            "returnPercent": 0.96
+          },
+          {
+            "at": "2026-12-19T01:00:00.000Z",
+            "returnPercent": 0.98
+          },
+          {
+            "at": "2026-12-19T02:00:00.000Z",
+            "returnPercent": 1
+          },
+          {
+            "at": "2026-12-19T03:00:00.000Z",
+            "returnPercent": 1.02
+          },
+          {
+            "at": "2026-12-19T04:00:00.000Z",
+            "returnPercent": 1.04
+          },
+          {
+            "at": "2026-12-19T05:00:00.000Z",
+            "returnPercent": 1.06
+          },
+          {
+            "at": "2026-12-19T06:00:00.000Z",
+            "returnPercent": 1.08
+          },
+          {
+            "at": "2026-12-19T07:00:00.000Z",
+            "returnPercent": 1.1
+          },
+          {
+            "at": "2026-12-19T08:00:00.000Z",
+            "returnPercent": 1.12
+          },
+          {
+            "at": "2026-12-19T09:00:00.000Z",
+            "returnPercent": 1.1400000000000001
+          },
+          {
+            "at": "2026-12-19T10:00:00.000Z",
+            "returnPercent": 1.16
+          },
+          {
+            "at": "2026-12-19T11:00:00.000Z",
+            "returnPercent": 1.18
+          },
+          {
+            "at": "2026-12-19T12:00:00.000Z",
+            "returnPercent": 1.2
+          },
+          {
+            "at": "2026-12-19T13:00:00.000Z",
+            "returnPercent": 1.22
+          },
+          {
+            "at": "2026-12-19T14:00:00.000Z",
+            "returnPercent": 1.24
+          },
+          {
+            "at": "2026-12-19T15:00:00.000Z",
+            "returnPercent": 1.26
+          },
+          {
+            "at": "2026-12-19T16:00:00.000Z",
+            "returnPercent": 1.28
+          },
+          {
+            "at": "2026-12-19T17:00:00.000Z",
+            "returnPercent": 1.3
+          },
+          {
+            "at": "2026-12-19T18:00:00.000Z",
+            "returnPercent": 1.32
+          },
+          {
+            "at": "2026-12-19T19:00:00.000Z",
+            "returnPercent": 1.34
+          },
+          {
+            "at": "2026-12-19T20:00:00.000Z",
+            "returnPercent": 1.36
+          },
+          {
+            "at": "2026-12-19T21:00:00.000Z",
+            "returnPercent": 1.3800000000000001
+          },
+          {
+            "at": "2026-12-19T22:00:00.000Z",
+            "returnPercent": 1.4000000000000001
+          },
+          {
+            "at": "2026-12-19T23:00:00.000Z",
+            "returnPercent": 1.42
+          },
+          {
+            "at": "2026-12-20T00:00:00.000Z",
+            "returnPercent": 1.44
+          }
+        ]
+      },
+      "closedReturns": {
+        "btc": {
+          "5m": {
+            "state": "available",
+            "value": 2
+          },
+          "15m": {
+            "state": "available",
+            "value": 2
+          },
+          "1h": {
+            "state": "available",
+            "value": 2
+          },
+          "4h": {
+            "state": "available",
+            "value": 2
+          },
+          "24h": {
+            "state": "available",
+            "value": 2
+          },
+          "7d": {
+            "state": "available",
+            "value": 2
+          }
+        },
+        "eth": {
+          "5m": {
+            "state": "available",
+            "value": 2
+          },
+          "15m": {
+            "state": "available",
+            "value": 2
+          },
+          "1h": {
+            "state": "available",
+            "value": 2
+          },
+          "4h": {
+            "state": "available",
+            "value": 2
+          },
+          "24h": {
+            "state": "available",
+            "value": 2
+          },
+          "7d": {
+            "state": "available",
+            "value": 2
+          }
+        },
+        "index": {
+          "5m": {
+            "state": "available",
+            "value": 2
+          },
+          "15m": {
+            "state": "available",
+            "value": 2
+          },
+          "1h": {
+            "state": "available",
+            "value": 2
+          },
+          "4h": {
+            "state": "available",
+            "value": 2
+          },
+          "24h": {
+            "state": "available",
+            "value": 2
+          },
+          "7d": {
+            "state": "available",
+            "value": 2
+          }
+        }
+      }
+    }
+  },
+  "fundingResult": {
+    "state": "available",
+    "asOf": "2026-12-20T00:00:00.000Z",
+    "btc": [
+      {
+        "observedAt": "2026-12-19T00:00:00.000Z",
+        "ratePercent": 0.012
+      },
+      {
+        "observedAt": "2026-12-19T08:00:00.000Z",
+        "ratePercent": 0.008
+      },
+      {
+        "observedAt": "2026-12-19T16:00:00.000Z",
+        "ratePercent": 0.004
+      },
+      {
+        "observedAt": "2026-12-20T00:00:00.000Z",
+        "ratePercent": 0.0062
+      }
+    ],
+    "eth": [
+      {
+        "observedAt": "2026-12-19T00:00:00.000Z",
+        "ratePercent": 0.002
+      },
+      {
+        "observedAt": "2026-12-19T08:00:00.000Z",
+        "ratePercent": -0.001
+      },
+      {
+        "observedAt": "2026-12-19T16:00:00.000Z",
+        "ratePercent": -0.003
+      },
+      {
+        "observedAt": "2026-12-20T00:00:00.000Z",
+        "ratePercent": -0.0031
+      }
+    ]
+  },
+  "openInterestResult": {
+    "state": "available",
+    "asOf": "2026-12-20T00:00:00.000Z",
+    "window": "24h",
+    "btc": [
+      {
+        "observedAt": "2026-12-19T23:45:00.000Z",
+        "notionalUsd": 8940000000
+      }
+    ],
+    "eth": [
+      {
+        "observedAt": "2026-12-19T23:45:00.000Z",
+        "notionalUsd": 2460000000
+      }
+    ],
+    "change": {
+      "btc": {
+        "h1Pct": -0.4,
+        "h24Pct": -6.5
+      },
+      "eth": {
+        "h1Pct": 0.2,
+        "h24Pct": 6.4
+      }
+    },
+    "liquidationHintsState": "available",
+    "latestClosePrice": {
+      "btc": 95100,
+      "eth": 3250
+    }
+  },
+  "crowdingSnapshot": {
+    "state": "available",
+    "asOf": "2026-12-20T00:00:00.000Z",
+    "ratios": {
+      "btc": {
+        "observedAt": "2026-12-19T23:00:00.000Z",
+        "topPositions": 1.6476,
+        "topAccounts": 2.1368,
+        "allAccounts": 1.9621
+      },
+      "eth": {
+        "observedAt": "2026-12-19T23:00:00.000Z",
+        "topPositions": 1.7263,
+        "topAccounts": 2.3795,
+        "allAccounts": 1.6151
+      }
+    },
+    "footprint": {
+      "btc": {
+        "lowPrice": 44400,
+        "highPrice": 44700,
+        "sharePercent": 12.5
+      },
+      "eth": {
+        "lowPrice": 1400,
+        "highPrice": 1420,
+        "sharePercent": 9.1
+      }
+    }
+  }
+}

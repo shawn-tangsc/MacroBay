@@ -1,0 +1,13 @@
+{
+  "generatedAt": "2026-11-28T06:00:00.000Z",
+  "note": "平台 legacy 渲染器（buildLegacySystemRules）按旧 system 骨架重建；能力 systemRules 中的旧领域规则按原位置拼回。对照表逐行记录切前/切后实跑的 system 差异，待架构师签后才可切换该身份（§4.1.15 对拍口径）。",
+  "cases": {
+    "fear-greed": {
+      "userPayloadByteEqual": true,
+      "preSystemLength": 8984,
+      "postSystemLength": 8984,
+      "removedSystemLines": [],
+      "addedSystemLines": []
+    }
+  }
+}

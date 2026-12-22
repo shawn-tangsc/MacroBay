@@ -38,21 +38,14 @@ const MANAGEMENT_CHANNELS = [
   'platform:channels-set-target'
 ]
 
-/** 图消息「发到频道」：投影与动作（此前被错误嵌在 send-test-message 处理函数里，二次调用会重复注册）。 */
-const IMAGE_CHANNELS = [
-  'platform:channels-image-target',
-  'platform:channels-send-message-image'
-]
-
 /** 3 个入站通道：接在管理面之后。 */
 const INBOUND_CHANNELS = [
   'platform:channels-list-candidates',
   'platform:channels-allow-candidate',
-  'platform:channels-ignore-candidate',
-  'platform:channels-open-conversation'
+  'platform:channels-ignore-candidate'
 ]
 
-const EXPECTED_CHANNELS = [...MANAGEMENT_CHANNELS, ...IMAGE_CHANNELS, ...INBOUND_CHANNELS]
+const EXPECTED_CHANNELS = [...MANAGEMENT_CHANNELS, ...INBOUND_CHANNELS]
 
 function record(): { channels: string[]; ipcMain: { handle: (channel: string, listener: unknown) => void } } {
   const channels: string[] = []
@@ -109,7 +102,7 @@ const MANAGEMENT_METHODS = [
   'setTarget'
 ] as const
 
-const INBOUND_METHODS = ['listCandidates', 'allowCandidate', 'ignoreCandidate', 'openConversation'] as const
+const INBOUND_METHODS = ['listCandidates', 'allowCandidate', 'ignoreCandidate'] as const
 
 const JWK = { kty: 'EC', crv: 'P-256', x: 'x-value', y: 'y-value' }
 const HANDOFF = { sessionId: 'session-1', rendererPublicJwk: JWK, iv: new Uint8Array([1]), ciphertext: new Uint8Array([2]) }
@@ -227,14 +220,10 @@ describe('channel ipc surface', () => {
     // 通道 id 只有一个名字 `channelId`：以前这里读取 `id ?? channelId` 的回退，正是它让「两个名字」
     // 长期并存（2026-11-06 那串 `channel-input-invalid` 的同类土壤），已经删掉。
     await listeners.get('platform:channels-ignore-candidate')!(event, { channelId: 'channel-1', candidateId: 'cand-2' })
-    // 「打开这条频道的会话」：只转发频道 id + 对话 id，会话 id 由服务自己查、自己用。
-    await listeners.get('platform:channels-open-conversation')!(event, { channelId: 'channel-1', conversationId: 'conv-1' })
-
     expect(inbound.calls).toEqual([
       { method: 'listCandidates', args: ['channel-1', 7] },
       { method: 'allowCandidate', args: [{ channelId: 'channel-1', candidateId: 'cand-1', enableTarget: true }] },
-      { method: 'ignoreCandidate', args: ['channel-1', 'cand-2'] },
-      { method: 'openConversation', args: [{ channelId: 'channel-1', conversationId: 'conv-1' }] }
+      { method: 'ignoreCandidate', args: ['channel-1', 'cand-2'] }
     ])
   })
 

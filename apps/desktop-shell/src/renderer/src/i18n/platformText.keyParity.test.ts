@@ -60,3 +60,20 @@ describe('platformCopy: every key path exists on both languages', () => {
     }).toEqual({ unexpectedZhOnly: [], unexpectedEnOnly: [], missingZhOnly: [], missingEnOnly: [] })
   })
 })
+
+describe('home.panels.tasksFixedRoleOnly 文案守卫（界面设计 2026-12-18 返工口径）', () => {
+  const zh = platformText['zh-CN'].home.panels.tasksFixedRoleOnly
+  const en = platformText['en-US'].home.panels.tasksFixedRoleOnly
+
+  it('只讲规则：不指方向、不写内部抽象、不承诺已记入流水；不出现内部角色键名', () => {
+    for (const forbidden of ['流水', '左侧', '已记', 'chief', 'channel-bot']) {
+      expect(zh, `zh 不应出现 ${forbidden}`).not.toContain(forbidden)
+    }
+    for (const forbidden of ['chief', 'channel-bot']) {
+      expect(en, `en 不应出现 ${forbidden}`).not.toContain(forbidden)
+    }
+    expect(en).not.toMatch(/left|stream|recorded/iu)
+    expect(en).toContain('Chief')
+    expect(en).toContain('Founder')
+  })
+})

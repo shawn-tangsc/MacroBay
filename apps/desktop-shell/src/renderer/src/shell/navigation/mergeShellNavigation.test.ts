@@ -36,8 +36,8 @@ describe('mergeShellNavigation', () => {
 
     const items = mergeShellNavItems('zh-CN', productMenuEntries)
 
-    expect(items.map((item) => item.key)).toEqual(['assistants', 'agents', 'bypass', 'settings', '/sample-product/trades'])
-    expect(items.map((item) => item.label)).toEqual(['助手', '智能体', '小道童一卦', '设置', '交易复盘'])
+    expect(items.map((item) => item.key)).toEqual(['home', 'settings', '/sample-product/trades'])
+    expect(items.map((item) => item.label)).toEqual(['生肖殿', '设置', '交易复盘'])
   })
 
   it('separates settings into the bottom sidebar menu', () => {
@@ -56,28 +56,7 @@ describe('mergeShellNavigation', () => {
 
     const layout = splitShellSidebarNavItems(items)
 
-    expect(layout.primaryItems.map((item) => item.key)).toEqual(['assistants', 'bypass', '/sample-product/trades'])
-    expect(layout.bottomItems.map((item) => item.key)).toEqual(['settings'])
-  })
-
-  /**
-   * 用户 2026-12-06：侧栏那颗「智能体」删掉。**只删菜单，不删页面**——
-   * 设置里的「任务自动化」与频道会话都还会程序化跳到 `agents`，那一页必须仍然可达。
-   *
-   * 所以判据是成对的：导航项里**还在**（页面可路由），侧栏里**不在**（没有那颗菜单）。
-   * 只断一边的话，「把页面一起删了」和「菜单还在」都会绿。
-   */
-  it('hides the agents entry from the sidebar while keeping the page reachable', () => {
-    const navItems = mergeShellNavItems('zh-CN', [])
-    const layout = splitShellSidebarNavItems(navItems)
-
-    // 页面还在：程序化导航（settings 里的「任务自动化」、频道会话）仍然有目的地。
-    expect(navItems.map((item) => item.key)).toContain('agents')
-    // 菜单没了：侧栏上下两段都不出现它。
-    expect(layout.primaryItems.map((item) => item.key)).not.toContain('agents')
-    expect(layout.bottomItems.map((item) => item.key)).not.toContain('agents')
-    // 其余内置页一个不少（不是「顺手把别的也滤了」）。
-    expect(layout.primaryItems.map((item) => item.key)).toEqual(['assistants', 'bypass'])
+    expect(layout.primaryItems.map((item) => item.key)).toEqual(['home', '/sample-product/trades'])
     expect(layout.bottomItems.map((item) => item.key)).toEqual(['settings'])
   })
 
@@ -121,8 +100,8 @@ describe('mergeShellNavigation', () => {
     expect(chineseGroups.find((group) => group.id === 'sample-product')?.panels[0]?.label).toBe('风险偏好')
   })
 
-  // AI 角色（DSH 花名册）与助手库同属「模型与助手」组，紧跟其后：两处都是「AI 里有谁」。
-  it('keeps AI roles as a built-in platform settings panel right after the assistant library', () => {
+  // AI 角色（DSH 花名册）属「模型与助手」组。
+  it('keeps AI roles as a built-in platform settings panel', () => {
     const panels = createBuiltInSettingsPanels('zh-CN')
     const ids = panels.map((panel) => panel.id)
     const panel = panels.find((candidate) => candidate.id === 'ai-roles')
@@ -130,15 +109,7 @@ describe('mergeShellNavigation', () => {
     expect(ids).toContain('ai-roles')
     expect(panel?.label).toBe('AI 角色')
     expect(panel?.group).toBe('models')
-    expect(ids.indexOf('ai-roles')).toBe(ids.indexOf('assistant-library') + 1)
     expect(createBuiltInSettingsPanels('en-US').find((candidate) => candidate.id === 'ai-roles')?.label).toBe('AI Roles')
-  })
-
-  it('keeps assistant library as a built-in platform settings panel', () => {
-    const panels = createBuiltInSettingsPanels('zh-CN')
-
-    expect(panels.map((panel) => panel.id)).toContain('assistant-library')
-    expect(panels.find((panel) => panel.id === 'assistant-library')?.label).toBe('助手库')
   })
 
   it('keeps web search as a built-in platform settings panel', () => {
@@ -169,12 +140,6 @@ describe('mergeShellNavigation', () => {
     expect(createBuiltInSettingsPanels('en-US').find((candidate) => candidate.id === 'local-mcp')?.label).toBe('Local MCP')
   })
 
-  it('keeps task automation as a built-in platform settings panel', () => {
-    const panels = createBuiltInSettingsPanels('en-US')
-
-    expect(panels.find((panel) => panel.id === 'task-automation')?.label).toBe('Task Automation')
-  })
-
   // P2-01：可见一级菜单必须同时携带 workspace 页身份与可分离能力，供统一注册（内置三项 + 全部产品菜单）使用。
   it('carries the workspace page identity and detach capability of every top-level menu item', () => {
     const items = mergeShellNavItems('zh-CN', [
@@ -185,8 +150,8 @@ describe('mergeShellNavigation', () => {
       }
     ] as const satisfies readonly GeneratedProductMenuEntry[])
 
-    expect(items.map((item) => item.pageId)).toEqual(['assistants', 'agents', 'bypass', 'settings', 'sample-product.trades'])
-    expect(items.map((item) => item.menuKey)).toEqual(['assistants', 'agents', 'bypass', 'settings', '/sample-product/trades'])
+    expect(items.map((item) => item.pageId)).toEqual(['home', 'settings', 'sample-product.trades'])
+    expect(items.map((item) => item.menuKey)).toEqual(['home', 'settings', '/sample-product/trades'])
     expect(items.every((item) => item.supportsDetached)).toBe(true)
     expect(items.every((item) => item.allowMultipleInstances === false)).toBe(true)
   })
@@ -211,7 +176,7 @@ describe('mergeShellNavigation', () => {
     const extended = items.find((item) => item.key === '/sample-product/portfolio')
     expect(legacy).toMatchObject({ supportsDetached: true, allowMultipleInstances: false })
     expect(extended).toMatchObject({ supportsDetached: true, allowMultipleInstances: true })
-    expect(mergeShellNavItems('zh-CN', []).map((item) => item.menuKey)).toEqual(['assistants', 'agents', 'bypass', 'settings'])
+    expect(mergeShellNavItems('zh-CN', []).map((item) => item.menuKey)).toEqual(['home', 'settings'])
   })
 
   it('never promotes settings sub-panels to top-level menu items', () => {
@@ -271,40 +236,30 @@ describe('默认首页排在菜单第一位（规则，不是调 order）', () =
     }
   }
 
-  it('声明 home 的产品页排最前（先于内置页），其余仍按 order、相对次序不变', () => {
+  it('内置首页固定在菜单最前；产品页即使声明 home 也挤不掉它（用户 2026-12-15：首页进通用层）', () => {
     const items = mergeShellNavItems('en-US', [
       product(10, { home: true, localId: 'intelligence' }),
       product(20, { localId: 'second' })
     ])
 
+    // 解析取第一个声明者：内置首页在数组前面，产品页的 home 不再改变落点或顺序。
     expect(items.map((item) => item.key)).toEqual([
+      'home',
+      'settings',
       '/sample-product/intelligence',
-      'assistants', 'agents', 'bypass', 'settings',
       '/sample-product/second'
     ])
   })
 
-  it('反向：把 home 拿掉 ⇒ 顺序回到纯 order（一个「总把某个产品页提前」的实现会在这条上红）', () => {
+  it('产品页不声明 home ⇒ 顺序回到纯 order（一个「总把某个产品页提前」的实现会在这条上红）', () => {
     const items = mergeShellNavItems('en-US', [
-      // 声明 home 的这项**不是** order 最小的：只靠 order 它会排在第二，靠 home 才排第一。
-      product(20, { home: true, localId: 'intelligence' }),
-      product(10, { localId: 'first' })
-    ])
-
-    expect(items.map((item) => item.key)).toEqual([
-      '/sample-product/intelligence',
-      'assistants', 'agents', 'bypass', 'settings',
-      '/sample-product/first'
-    ])
-
-    const withoutHome = mergeShellNavItems('en-US', [
       product(20, { localId: 'intelligence' }),
       product(10, { localId: 'first' })
     ])
 
-    // 零个 home：内置页在前，产品页仍按 order —— 与今天的形状逐字一致。
-    expect(withoutHome.map((item) => item.key)).toEqual([
-      'assistants', 'agents', 'bypass', 'settings',
+    expect(items.map((item) => item.key)).toEqual([
+      'home',
+      'settings',
       '/sample-product/first',
       '/sample-product/intelligence'
     ])
@@ -312,10 +267,10 @@ describe('默认首页排在菜单第一位（规则，不是调 order）', () =
 
   it('内置页声明 home 也一样排最前（kind 不参与判断）', () => {
     const base = mergeShellNavItems('en-US', [product(10, { localId: 'only' })])
-    const withBuiltInHome = base.map((item) => (item.key === 'agents' ? { ...item, home: true as const } : item))
+    const withBuiltInHome = base.map((item) => (item.key === 'home' ? { ...item, home: true as const } : item))
 
     expect(orderShellNavItems(withBuiltInHome).map((item) => item.key)).toEqual([
-      'agents', 'assistants', 'bypass', 'settings', '/sample-product/only'
+      'home', 'settings', '/sample-product/only'
     ])
   })
 
@@ -345,7 +300,7 @@ describe('菜单排序的稳定性（契约 §4c 硬约束：同 order 保持注
     const entries = [entry(10, 'alpha'), entry(10, 'beta')] as const
     const first = mergeShellNavItems('en-US', entries).map((item) => item.key)
 
-    expect(first).toEqual(['assistants', 'agents', 'bypass', 'settings', '/sample-product/alpha', '/sample-product/beta'])
+    expect(first).toEqual(['home', 'settings', '/sample-product/alpha', '/sample-product/beta'])
     // 同一个输入跑多次：结果逐字相同（偶发换位是最难查的一类缺陷，趁现在钉住）。
     for (let run = 0; run < 25; run += 1) {
       expect(mergeShellNavItems('en-US', entries).map((item) => item.key)).toEqual(first)
@@ -356,10 +311,11 @@ describe('菜单排序的稳定性（契约 §4c 硬约束：同 order 保持注
     const entries = [entry(10, 'alpha'), entry(10, 'beta'), entry(20, 'gamma', true)] as const
     const keys = mergeShellNavItems('en-US', entries).map((item) => item.key)
 
+    // 内置首页已经是声明者，产品页的 home 不会再被提前：顺序仍按 order。
     expect(keys).toEqual([
-      '/sample-product/gamma',
-      'assistants', 'agents', 'bypass', 'settings',
-      '/sample-product/alpha', '/sample-product/beta'
+      'home',
+      'settings',
+      '/sample-product/alpha', '/sample-product/beta', '/sample-product/gamma'
     ])
   })
 })

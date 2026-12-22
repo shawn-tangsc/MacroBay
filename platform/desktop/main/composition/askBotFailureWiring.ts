@@ -21,7 +21,7 @@
  */
 
 import { deliverAskBotResult, askBotOriginFor } from './askBotAsyncDelivery'
-import { sendPlatformEventToCaller } from '../bypassEmbed/bypassEmbedChannelAnswerSource'
+import { sendPlatformEventToCaller } from '@platform/ai/agent/capabilities/answerSource'
 
 /** 已知的工作流失败码 → 给模型看的一句人话（读者台词由它这句自然写成，不拼原话）。 */
 const FAILURE_HINTS: Readonly<Record<string, string>> = Object.freeze({

@@ -1,11 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
 import { IpcChannels } from '../ipc/channels'
-import { createBypassEmbedNamespace } from './namespaces/bypassEmbed'
-import { createBypassRolesNamespace } from './namespaces/bypassRoles'
+import { createAgentWindowNamespace } from './namespaces/agentWindow'
+import { createDshNamespace } from './namespaces/dsh'
+import { createAgentRolesNamespace } from './namespaces/agentRoles'
+import { createAgentHallNamespace } from './namespaces/agentHall'
 import { createLocalMcpNamespace } from './namespaces/localMcp'
 import { createNotificationsNamespace } from './namespaces/notifications'
-import { createAgentsNamespace, createAssistantsNamespace } from './agentNamespaces'
 import type {
   ChannelCandidateSafeView,
   ChannelConversationSafeView,
@@ -21,7 +22,7 @@ import type {
   ChannelRuntimeSafeView,
   ChannelTestMessageReceipt,
   SecureHandoffBegin
-} from '../../ai/agent-platform/channels'
+} from '../../channels'
 import type { ModelDetectionMode, ModelDetectionResult } from '../../ai/providers/modelDetection/types'
 
 type ProductEventPayload = {
@@ -154,26 +155,10 @@ const api = {
     listRuntimeAudits: (input: ChannelIdPayload & { limit?: number; cursor?: unknown }) => ipcRenderer.invoke(IpcChannels.channelsListRuntimeAudits, input) as Promise<ChannelRuntimeAuditPage>,
     /** 真发一条测试消息：`{ channelId, text }` → `{ state: 'accepted' | 'unconfirmed' | 'failed', … }`。 */
     sendTestMessage: (input: ChannelIdPayload & { text: string }) => ipcRenderer.invoke(IpcChannels.channelsSendTestMessage, input) as Promise<ChannelTestMessageReceipt>,
-    /**
-     * 助手聊天里「发这张图到频道」：投影与动作。
-     * 投影为 `null` = 没有**可发图**的通道（渲染层据此不画按钮，不自己判）；
-     * 否则回列表，每条带 `supportsImage`——多通道方案 §4b 定稿 A：发到所有可发图的通道。
-     */
-    imageTarget: () => ipcRenderer.invoke(IpcChannels.channelsImageTarget) as Promise<{
-      channels: readonly { channelId: string; channelName: string; supportsImage: boolean }[]
-    } | null>,
-    sendMessageImage: (input: { messageId: string; fileName: string; withoutCaption?: boolean }) => ipcRenderer.invoke(IpcChannels.channelsSendMessageImage, input) as Promise<{
-      ok: boolean
-      state: 'queued' | 'sent-accepted' | 'sent-unconfirmed' | 'failed'
-      code: string | null
-      channels: readonly { channelId: string; channelName?: string; state: 'queued' | 'sent-accepted' | 'sent-unconfirmed' | 'failed'; code?: string }[]
-      detail?: string
-    }>,
     listPolicies: (input: ChannelIdPayload & { limit?: number }) => ipcRenderer.invoke(IpcChannels.channelsListPolicies, input) as Promise<readonly ChannelPolicySafeView[]>,
     deletePolicy: (input: ChannelActionPayload & { policyId: string }) => ipcRenderer.invoke(IpcChannels.channelsDeletePolicy, input),
     listConversations: (input: ChannelIdPayload & { limit?: number }) => ipcRenderer.invoke(IpcChannels.channelsListConversations, input) as Promise<readonly ChannelConversationSafeView[]>,
     // 只有频道 id + 对话 id；主进程用完会话 id 就丢，回的是成败与原因。
-    openConversation: (input: ChannelIdPayload & { conversationId: string }) => ipcRenderer.invoke(IpcChannels.channelsOpenConversation, input) as Promise<{ ok: true } | { ok: false; code: string }>,
     setTarget: (input: ChannelActionPayload & { conversationId: string; enabled: boolean }) => ipcRenderer.invoke(IpcChannels.channelsSetTarget, input),
     listCandidates: (input: ChannelIdPayload & { limit?: number }) => ipcRenderer.invoke(IpcChannels.channelsListCandidates, input) as Promise<readonly ChannelCandidateSafeView[]>,
     allowCandidate: (input: ChannelActionPayload & { candidateId: string; enableTarget: boolean }) => ipcRenderer.invoke(IpcChannels.channelsAllowCandidate, input),
@@ -209,31 +194,6 @@ const api = {
     previewModelSync: (providerId: string) => ipcRenderer.invoke(IpcChannels.modelProvidersPreviewModelSync, providerId),
     applyModelSync: (providerId: string, plan: unknown) => ipcRenderer.invoke(IpcChannels.modelProvidersApplyModelSync, providerId, plan),
     /**
-     * T1–T3：图像生成 / 编辑（同一条通道；`operation:'edit'` 是 additive 参数）。
-     * 渲染层只给 prompt/size/count/topicId 与原图引用，Key 由主进程解析；
-     * 返回 `{ok:true,messageId,images:[{kind,mime,fileName,byteLength,width?,height?}]}`（引用，不是 base64）。
-     */
-    generateImage: (input: {
-      providerId: string
-      modelId: string
-      prompt: string
-      topicId: string
-      size?: string
-      count?: number
-      operation?: 'generate' | 'edit'
-      /** 会话图片只传文件名；上传图片传字节（主进程落盘后再出站）。 */
-      sourceImage?: { fileName: string } | { mime: string; bytes: Uint8Array }
-    }) =>
-      ipcRenderer.invoke(IpcChannels.modelProvidersGenerateImage, input.providerId, {
-        modelId: input.modelId,
-        prompt: input.prompt,
-        topicId: input.topicId,
-        size: input.size,
-        count: input.count,
-        ...(input.operation === 'edit' ? { operation: 'edit' } : {}),
-        ...(input.sourceImage === undefined ? {} : { sourceImage: input.sourceImage })
-      }),
-    /**
      * PLAT-82：开始一次「检测模型」（联通性 / 协议支持，可多选）。
      * 进度经 `onModelDetectionProgress` 逐模型推送，结束经 `onModelDetectionDone`；
      * 可用性结论（ok/failed + 时间 + 配置指纹）由主进程落库。
@@ -264,10 +224,11 @@ const api = {
       ipcRenderer.invoke(IpcChannels.modelProvidersSetCustomHeaders, providerId, headers),
     /** 显式读取自定义头明文；交互侧负责 30s/失焦/卸载清除。 */
     revealCustomHeaders: (providerId: string) =>
-      ipcRenderer.invoke(IpcChannels.modelProvidersRevealCustomHeaders, providerId)
+      ipcRenderer.invoke(IpcChannels.modelProvidersRevealCustomHeaders, providerId),
+    /** 模型服务连接检查里「开启网关」那一步（原 `agents.setModelGatewayEnabled`）。 */
+    setModelGatewayEnabled: (enabled: boolean) =>
+      ipcRenderer.invoke(IpcChannels.modelProvidersSetModelGatewayEnabled, enabled)
   },
-  agents: createAgentsNamespace(ipcRenderer),
-  assistants: createAssistantsNamespace(ipcRenderer),
   webSearch: {
     listProviders: () => ipcRenderer.invoke(IpcChannels.webSearchListProviders),
     getSettings: () => ipcRenderer.invoke(IpcChannels.webSearchGetSettings),
@@ -286,7 +247,7 @@ const api = {
     listCacheOperations: (query?: unknown) => ipcRenderer.invoke(IpcChannels.storageListCacheOperations, query),
     listQuarantineCopies: () => ipcRenderer.invoke(IpcChannels.storageListQuarantineCopies)
   },
-  /** 产品模块 IPC：platform 只做路由，语义由各 product 的 service/bootstrap 注册。 */
+  /** 产品模块 IPC：platform 只做路由，语义由各能力运行时注册。 */
   products: {
     invoke: (productId: string, method: string, payload?: unknown) =>
       ipcRenderer.invoke(IpcChannels.productIpcInvoke, productId, method, payload),
@@ -308,10 +269,13 @@ const api = {
     }
   },
   notifications: createNotificationsNamespace(ipcRenderer),
-  /** 旁路（AI 直连页）：五条，只服务那一页；不 attach 就不起进程。 */
-  bypassEmbed: createBypassEmbedNamespace(ipcRenderer),
+  /** 独立 Agent 窗口入口（全局浮钮）：open / status / retry。 */
+  agentWindow: createAgentWindowNamespace(ipcRenderer),
+  /** 殿里「生成帖子」按钮：与窗口宿主无关。 */
+  dsh: createDshNamespace(ipcRenderer),
   /** 花名册角色（设置 › AI 角色）：四条，只服务那一屏。 */
-  bypassRoles: createBypassRolesNamespace(ipcRenderer),
+  agentRoles: createAgentRolesNamespace(ipcRenderer),
+  agentHall: createAgentHallNamespace(ipcRenderer),
   localMcp: createLocalMcpNamespace(ipcRenderer),
   jobs: {
     getRun: (runId: string) => ipcRenderer.invoke(IpcChannels.jobsGetRun, runId),

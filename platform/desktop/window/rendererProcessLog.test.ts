@@ -59,6 +59,8 @@ describe('createRendererProcessLog', () => {
       sourceId: 'app://renderer/index.js'
     })
 
+    // 写入是攒批的：warn 行还在缓冲里，先 flush 再断言（error 行自己会立即落盘）。
+    appLog.flush()
     const levels = (await readFile(appLog.path, 'utf8'))
       .trim()
       .split('\n')

@@ -1,7 +1,7 @@
 import type { NotificationDeeplink } from '@platform/notifications/contracts/notificationContracts'
 
 import { resolveNotificationNavigation, type ProductMenuEntry } from './notificationDeeplink'
-import type { NotificationCenterSettingsEntry } from './notificationCenterSettingsEntry'
+import type { ProductSettingsDrawerTarget } from './notificationCenterSettingsEntry'
 
 /**
  * 把「通知动作要跳到哪一屏」变成外壳里的一行。
@@ -25,7 +25,7 @@ export function createNotificationDeeplinkHandler(deps: {
   /** 设置面板里要定位的那一行；面板自己负责滚过去并高亮。 */
   setFocusEntityId?: (id: string | null) => void
   /** 产品设置抽屉的落点：与通知中心那颗「去设置」共用同一个 dispatch。 */
-  openProductSettingsDrawer?: (entry: NotificationCenterSettingsEntry) => void
+  openProductSettingsDrawer?: (entry: ProductSettingsDrawerTarget) => void
   /**
    * 严格判据：目标设置面板在本构建里真的存在吗。
    *

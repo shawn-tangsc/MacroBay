@@ -6,13 +6,19 @@ import { MEASUREMENT_TESTS } from './tools/test-setup/measurementTests'
 export default {
   resolve: {
     alias: {
+      '@capabilities/data-sources/ui': resolve(__dirname, 'capabilities/data-sources/ui/index.ts'),
+      '@capabilities/settings-hub/ui': resolve(__dirname, 'capabilities/settings-hub/ui/index.ts'),
+      '@capabilities/event-watch/ui': resolve(__dirname, 'capabilities/event-watch/ui/index.ts'),
+      '@capabilities/event-watch/browser': resolve(__dirname, 'capabilities/event-watch/browser.ts'),
+      '@capabilities/we-media/ui': resolve(__dirname, 'capabilities/we-media/ui/index.ts'),
+      '@capabilities/data-sources/browser': resolve(__dirname, 'capabilities/data-sources/browser.ts'),
       '@platform': resolve(__dirname, 'platform'),
-      '@data-capabilities': resolve(__dirname, 'data-capabilities'),
+      '@capabilities': resolve(__dirname, 'capabilities'),
       '@products': resolve(__dirname, 'products'),
       '@renderer': resolve(__dirname, 'apps/desktop-shell/src/renderer/src'),
       // 与 electron.vite.config 的 `@resources` 保持一致：渲染层直接引打包用的那张图，不复制。
       '@resources': resolve(__dirname, 'resources'),
-      '@brand': resolve(__dirname, 'assets/brand'),
+      '@avatars': resolve(__dirname, 'assets/avatars'),
       antd: resolve(__dirname, 'apps/desktop-shell/node_modules/antd'),
       dayjs: resolve(__dirname, 'apps/desktop-shell/node_modules/dayjs')
     }
@@ -27,7 +33,9 @@ export default {
     setupFiles: [
       resolve(__dirname, 'tools/test-setup/domFramePolyfill.ts'),
       // 临时目录闸门：生产路径必须由 platformCore 先探可写；测试环境统一打开（见该文件注释）。
-      resolve(__dirname, 'tools/test-setup/markTempDirectoryVerified.ts')
+      resolve(__dirname, 'tools/test-setup/markTempDirectoryVerified.ts'),
+      // 源注册表生成物 + 各能力采集端口绑定：测试环境与启动链注入同一份（各用例不再各自 import 生成物）。
+      resolve(__dirname, 'tools/test-setup/configureDataSourceRegistry.ts')
     ],
     // 保持 5 秒。把它抬到 15 秒等于关掉今天唯一暴露问题的那盏灯：AppShell 的模块 import 从
     // 2.91 秒涨到 7.63 秒，正是被 5 秒默认值撑出来的；抬到 15 秒之后，同样的增长会静默通过。

@@ -7,27 +7,27 @@
  * **投递本身仍只走 `ChannelDeliveryService.deliver()`**（唯一出口，内容去重也在那一层）。
  */
 
-import type { ChannelDeliveryResult } from '../../../ai/agent-platform/channels'
+import type { ChannelDeliveryResult } from '../../../channels'
 import {
   createChannelLateReplyDelivery,
   type ChannelLateReplyDelivery
-} from '../../../ai/agent-platform/channels/channelLateReply'
+} from '../../../channels/channelLateReply'
 import {
   findChannelConversationByKeyHash,
   hasActiveDispatchForConversation
-} from '../../../ai/agent-platform/channels/channelLateReplyLookup'
-import { setLateReplySink } from '../bypassEmbed/bypassEmbedDsBotChat'
-import { setPostRevisionChannelSender } from '../bypassEmbed/bypassEmbedPostGenerationRunner'
+} from '../../../channels/channelLateReplyLookup'
+import { setLateReplySink } from '@platform/ai/agent/capabilities/answerSource'
+import { setPostRevisionChannelSender } from '@platform/ai/agent/capabilities/postGeneration'
 import { askBotSinkFromDelivery, setAskBotAsyncDeliverySink } from './askBotAsyncDelivery'
-import { findChannelDeliveryRecords } from '../../../ai/agent-platform/channels/channelDeliveryRecordLookup'
+import { findChannelDeliveryRecords } from '../../../channels/channelDeliveryRecordLookup'
 import { setChannelDeliveryRecordQuery } from '../mcp/channelDeliveryRecordTools'
-import { readGeneratedBypassRoles } from '../bypassEmbed/bypassEmbedGeneratedRoles'
+import { readGeneratedDshRoles } from '@platform/ai/agent/capabilities/roster'
 import {
   createFreshPartExperiment,
   isFreshPartExperimentEnabled,
   FRESH_PART_EXPERIMENT_ROLE_KEY
-} from '../bypassEmbed/bypassEmbedFreshPartExperiment'
-import { findBypassBotIdByName, startFreshPartViaBypass } from '../bypassEmbed/bypassEmbedFreshPartStart'
+} from '@platform/ai/agent/capabilities/runtime'
+import { findDshBotIdByName, startFreshPartViaDsh } from '@platform/ai/agent/capabilities/runtime'
 
 type LateReplyDatabase = Parameters<typeof findChannelConversationByKeyHash>[0]
 
@@ -44,12 +44,12 @@ export function wireChannelLateReplies(input: {
   log?: (event: string, fields?: Record<string, unknown>) => void
 }): ChannelLateReplyDelivery {
   // 一次性实验（默认关）：写完一单、迟到回复真的投到手机之后，给巳蛇开一段干净会话。
-  // 只记日志、延时执行、失败不影响投递（细节见 bypassEmbedFreshPartExperiment 头注）。
+  // 只记日志、延时执行、失败不影响投递（细节见 dshFreshPartExperiment 头注）。
   const experiment = createFreshPartExperiment({
     enabled: isFreshPartExperimentEnabled(globalThis.process.env),
-    botName: readGeneratedBypassRoles().find((role) => role.id === FRESH_PART_EXPERIMENT_ROLE_KEY)?.name,
-    findBotId: findBypassBotIdByName,
-    startFreshPart: startFreshPartViaBypass,
+    botName: readGeneratedDshRoles().find((role) => role.id === FRESH_PART_EXPERIMENT_ROLE_KEY)?.name,
+    findBotId: findDshBotIdByName,
+    startFreshPart: startFreshPartViaDsh,
     log: (event, fields) => input.log?.(event, fields)
   })
   // 投递记录的只读反查（祖师爷在手机上被问「发出去没有」时唯一能回答的来源）：

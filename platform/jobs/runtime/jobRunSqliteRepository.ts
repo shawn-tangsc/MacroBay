@@ -1,6 +1,7 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
+import { backfillJobRunCapabilityIds } from './jobRunCapabilityBackfill'
 
 import type {
   JobLogEntry,
@@ -22,7 +23,7 @@ type JobRunRow = {
   definition_id: string
   handler_id: string
   owner: JobRunRecord['owner']
-  product_id: string | null
+  capability_id: string | null
   title: string
   status: JobStatus
   trigger_json: string
@@ -66,17 +67,26 @@ export type JobRunSqliteRepository = {
   close: () => void
 }
 
-export function createJobRunSqliteRepository(path: string): JobRunSqliteRepository {
+export type JobRunSqliteRepositoryOptions = Readonly<{
+  /** definitionId → 归属能力 id（来自生成的 capabilityJobs）；只用于旧行回填，认不出的留空。 */
+  capabilityIdsByDefinitionId?: Readonly<Record<string, string>>
+}>
+
+export function createJobRunSqliteRepository(
+  path: string,
+  options: JobRunSqliteRepositoryOptions = {}
+): JobRunSqliteRepository {
   const db = openSqliteDatabase(path)
   db.exec('pragma foreign_keys = on;')
   db.exec('pragma synchronous = full;')
   applySchema(db)
+  backfillJobRunCapabilityIds(db, options.capabilityIdsByDefinitionId ?? {})
 
   return {
     upsertRun(run) {
       db.prepare(
         `insert into job_runs (
-          id, definition_id, handler_id, owner, product_id, title, status, trigger_json, payload_json,
+          id, definition_id, handler_id, owner, capability_id, title, status, trigger_json, payload_json,
           concurrency_key, attempt, max_attempts, created_at, started_at, completed_at, last_error, progress_json,
           result_json, logs_json
         ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -84,7 +94,7 @@ export function createJobRunSqliteRepository(path: string): JobRunSqliteReposito
           definition_id = excluded.definition_id,
           handler_id = excluded.handler_id,
           owner = excluded.owner,
-          product_id = excluded.product_id,
+          capability_id = excluded.capability_id,
           title = excluded.title,
           status = excluded.status,
           trigger_json = excluded.trigger_json,
@@ -104,7 +114,7 @@ export function createJobRunSqliteRepository(path: string): JobRunSqliteReposito
         run.definitionId,
         run.handlerId,
         run.owner,
-        run.productId ?? null,
+        run.capabilityId ?? null,
         run.title,
         run.status,
         stringifyJson(run.trigger),
@@ -125,7 +135,7 @@ export function createJobRunSqliteRepository(path: string): JobRunSqliteReposito
       const row = db
         .prepare(
           `select
-             id, definition_id, handler_id, owner, product_id, title, status, trigger_json, payload_json,
+             id, definition_id, handler_id, owner, capability_id, title, status, trigger_json, payload_json,
              concurrency_key, attempt, max_attempts, created_at, started_at, completed_at, last_error,
              progress_json, result_json, logs_json
            from job_runs
@@ -311,6 +321,10 @@ function applySchema(db: DatabaseSync): void {
   if (!columns.includes('result_json')) {
     db.exec('alter table job_runs add column result_json text')
   }
+  if (!columns.includes('capability_id')) {
+    db.exec('alter table job_runs add column capability_id text')
+  }
+  db.exec('create index if not exists idx_job_runs_capability_id on job_runs(capability_id, id desc)')
 }
 
 function queryRows(db: DatabaseSync, query: JobRunQuery, limit: number): JobRunRow[] {
@@ -321,9 +335,9 @@ function queryRows(db: DatabaseSync, query: JobRunQuery, limit: number): JobRunR
     where.push('owner = ?')
     params.push(query.owner)
   }
-  if (query.productId) {
-    where.push('product_id = ?')
-    params.push(query.productId)
+  if (query.capabilityId) {
+    where.push('capability_id = ?')
+    params.push(query.capabilityId)
   }
   if (query.handlerId) {
     where.push('handler_id = ?')
@@ -397,7 +411,7 @@ function queryRows(db: DatabaseSync, query: JobRunQuery, limit: number): JobRunR
   const rows = db
     .prepare(
       `select
-         id, definition_id, handler_id, owner, product_id, title, status, trigger_json, payload_json,
+         id, definition_id, handler_id, owner, capability_id, title, status, trigger_json, payload_json,
          concurrency_key, attempt, max_attempts, created_at, started_at, completed_at, last_error,
          progress_json, result_json, logs_json
        from job_runs
@@ -414,7 +428,7 @@ function mapJobRun(row: JobRunRow): JobRunRecord {
     definitionId: row.definition_id,
     handlerId: row.handler_id,
     owner: row.owner,
-    productId: row.product_id ?? undefined,
+    capabilityId: row.capability_id ?? undefined,
     title: row.title,
     status: row.status,
     trigger: cloneJson(parseJson(row.trigger_json)) as JobRunRecord['trigger'],

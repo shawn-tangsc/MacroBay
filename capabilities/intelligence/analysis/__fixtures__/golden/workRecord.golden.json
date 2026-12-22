@@ -1,0 +1,26 @@
+{
+  "judgement": {
+    "title": "Bitcoin ETF flows turn negative",
+    "titleZh": "比特币 ETF 资金流出加速",
+    "markets": [
+      "BTC"
+    ],
+    "audience": "做 BTC 的短线交易者",
+    "eventKind": "market-move",
+    "entities": [
+      "CoinDesk",
+      "BTC"
+    ],
+    "quotes": [
+      "ETF outflows accelerate"
+    ]
+  },
+  "row": {
+    "titleParams": {
+      "object": "比特币 ETF 资金流出加速"
+    },
+    "payload": {
+      "summary": "这会压低风险偏好，对 BTC 偏空。 · 做 BTC 的短线交易者"
+    }
+  }
+}

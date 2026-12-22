@@ -1,16 +1,12 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import type { ReactElement } from 'react'
 
-import chiefAvatarUrl from '@brand/chief-avatar.jpg?url'
+import chiefAvatarUrl from '@avatars/chief-avatar.jpg?url'
 import { AgentDockHost, AGENT_DOCK_GLOBAL_PRODUCT_ID, registerAgentDockContent } from '@platform/ui/components/agent-dock'
 
-import {
-  isBypassEmbedDrawerRequested,
-  subscribeBypassEmbedHostOwner
-} from './bypass/bypassEmbedOwnership'
 import { createNotificationCenterSource } from './notifications/notificationCenterSource'
-import { BYPASS_DRAWER_EVENT } from './bypass/bypassEmbedEvents'
+import type { PlatformText } from '../i18n/platformText'
 
 /**
  * Owner: apps/desktop-shell renderer / shell。
@@ -23,7 +19,7 @@ import { BYPASS_DRAWER_EVENT } from './bypass/bypassEmbedEvents'
  *
  * - **每一页都在**：注册用的是整壳层那一份（`AGENT_DOCK_GLOBAL_PRODUCT_ID`），与当前页属于谁无关，
  *   设置页也在。不做「哪些页面不出现」的例外。
- * - **点开 = 现有那个 DSH 抽屉**：只发一条 `app-shell:bypass-drawer` 事件（`BypassDrawerHost` 在听），
+ * - **点开 = 现有那个 DSH 抽屉**：只发一条 `app-shell:dsh-drawer` 事件（`DshDrawerHost` 在听），
  *   不新开任何面板、不改抽屉本身。
  * - **抽屉开着时让开**：那颗钮点开的东西已经整屏占着了，再露出一颗入口就是第二层。
  *   判定读的是同一条事件的 `open` 值，与监听方同源。
@@ -44,18 +40,6 @@ function useNarrowViewport(): boolean {
     return () => query.removeEventListener('change', onChange)
   }, [])
   return narrow
-}
-
-/**
- * 抽屉开着没有：读**共享的那一份权威状态**，不自己数事件。
- *
- * 2026-12-06 真机（窄窗口）：钮不见了。原因是这里自己监听 `app-shell:bypass-drawer`，把
- * 「收到过一条带着不清的 detail」当成「抽屉还开着」——偶发的一条（比如没有 detail 的）就把它
- * 永久藏住。同一件事 `bypassEmbedOwnership` 已经有一份状态：抽屉在 effect 里
- * `requestBypassEmbedDrawer(open)` 登记，关闭键 / 遮罩 / Esc / 组件卸载都会撤销。所以订阅它。
- */
-function useBypassDrawerOpen(): boolean {
-  return useSyncExternalStore(subscribeBypassEmbedHostOwner, isBypassEmbedDrawerRequested)
 }
 
 /**
@@ -99,11 +83,20 @@ function useNewActivityToken(): number {
 }
 
 export type ShellAgentDockProps = Readonly<{
-  /** 这颗钮的读屏名（句子由壳层文案表给，组件只收键与解析器）。 */
+  /** 未开态的读屏名（句子由壳层文案表给，组件只收键与解析器）。 */
   label: string
-  /** 文案键，与 `label` 配套：注册口收的是键，不是句子。 */
+  /** 未开态的文案键，与 `label` 配套：注册口收的是键，不是句子。 */
   labelKey: string
+  /** 启动中 / 已开 / 失败三态的读屏文案（来自 platformText.agentDock.status）。 */
+  statusLabels: PlatformText['agentDock']['status']
 }>
+
+type AgentDockPhase = 'idle' | 'starting' | 'open' | 'failed'
+
+/** 主进程状态查询的轮询间隔（starting 期间；直到 open/failed/idle）。 */
+const AGENT_DOCK_STATUS_POLL_MS = 500
+/** starting 的最长等待：超过就落到失败态（可重试），不一直转圈。 */
+const AGENT_DOCK_STARTING_TIMEOUT_MS = 30_000
 
 /**
  * 壳层自己注册、自己渲染的那颗全局浮钮。
@@ -111,20 +104,121 @@ export type ShellAgentDockProps = Readonly<{
  * 注册发生在**装配时**（语言变了就重注册一次，键的解析跟着走），不是某页挂载时——
  * 换页不该让它闪一下或者卸载。
  */
-export function ShellAgentDock({ label, labelKey }: ShellAgentDockProps): ReactElement {
+export function ShellAgentDock({ label, labelKey, statusLabels }: ShellAgentDockProps): ReactElement {
   const narrow = useNarrowViewport()
-  const drawerOpen = useBypassDrawerOpen()
   const activityToken = useNewActivityToken()
+  const [phase, setPhase] = useState<AgentDockPhase>('idle')
+  /** 本组件发起的打开/重试还没回来：这期间显示启动中，并且不重复触发。 */
+  const pending = useRef(false)
+
+  useEffect(() => {
+    let alive = true
+    const sync = (): void => {
+      if (pending.current) return
+      const agentWindow = window.platform?.agentWindow
+      if (agentWindow === undefined) return
+      void agentWindow.status()
+        .then((result) => {
+          if (!alive || pending.current) return
+          setPhase(result.status)
+        })
+        // 读不到状态就保持当前态：不把「读不到」当成「没开」。
+        .catch(() => undefined)
+    }
+    sync()
+    // 独立窗口被关掉时主窗重新获得焦点：借这次 focus 把状态同步回未开。
+    // 已知限制：preload 只有问答式 status，没有变更订阅；若窗口在后台崩溃且主窗一直有焦点，
+    // 浮钮会停在「已开」，直到下一次主窗聚焦或点击后由返回状态纠正。
+    window.addEventListener('focus', sync)
+    return () => {
+      alive = false
+      window.removeEventListener('focus', sync)
+    }
+  }, [])
+
+  /**
+   * `starting` 不是终态：主进程可能正在起 DSH 或加载窗口，状态会随后变成 open/failed/idle。
+   * preload 没有变更订阅，所以这里定时问一次 status()；本次点击的 open() 未返回时保持现有
+   * pending 语义（不并发查），open() 返回后 phase 变化，effect 清理定时器。
+   */
+  useEffect(() => {
+    if (phase !== 'starting') return undefined
+    let alive = true
+    let inFlight = false
+    const poll = (): void => {
+      if (!alive || inFlight || pending.current) return
+      const agentWindow = window.platform?.agentWindow
+      if (agentWindow === undefined) return
+      inFlight = true
+      void agentWindow.status()
+        .then((result) => {
+          if (!alive || pending.current) return
+          setPhase((current) => (current === result.status ? current : result.status))
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          inFlight = false
+        })
+    }
+    const interval = setInterval(poll, AGENT_DOCK_STATUS_POLL_MS)
+    const timeout = setTimeout(() => {
+      if (!alive || pending.current) return
+      setPhase((current) => (current === 'starting' ? 'failed' : current))
+    }, AGENT_DOCK_STARTING_TIMEOUT_MS)
+    return () => {
+      alive = false
+      clearInterval(interval)
+      clearTimeout(timeout)
+    }
+  }, [phase])
+
+  const stateKey = phase === 'starting'
+    ? 'agentDock.status.starting'
+    : phase === 'open'
+      ? 'agentDock.status.open'
+      : phase === 'failed'
+        ? 'agentDock.status.failed'
+        : labelKey
+  const stateText = phase === 'starting'
+    ? statusLabels.starting
+    : phase === 'open'
+      ? statusLabels.open
+      : phase === 'failed'
+        ? statusLabels.failed
+        : label
 
   useEffect(() => registerAgentDockContent({
     productId: AGENT_DOCK_GLOBAL_PRODUCT_ID,
-    labelKey,
-    resolveText: (key) => (key === labelKey ? label : ''),
+    labelKey: stateKey,
+    resolveText: (key) => (key === stateKey ? stateText : ''),
+    status: phase,
     // 头像：DSH 里主 Bot「小道童一卦」那一张（仓库里只有一份，不复制）。
     icon: <img alt="" draggable={false} src={chiefAvatarUrl} />,
-    // 点开＝现有那个 DSH 抽屉。抽屉怎么开归壳层，产品不参与。
-    onActivate: () => window.dispatchEvent(new CustomEvent(BYPASS_DRAWER_EVENT, { detail: { open: true } }))
-  }), [label, labelKey])
+    // 点开＝独立 Agent 窗口；已开则控制器只聚焦，不新建；失败则重试。
+    onActivate: () => {
+      if (pending.current) return
+      const agentWindow = window.platform?.agentWindow
+      if (agentWindow === undefined) return
+      if (phase === 'open') {
+        void agentWindow.open()
+          .then((result) => setPhase(result.status))
+          .catch(() => setPhase('failed'))
+        return
+      }
+      const call = phase === 'failed' ? agentWindow.retry() : agentWindow.open()
+      pending.current = true
+      setPhase('starting')
+      void call
+        .then((result) => {
+          pending.current = false
+          setPhase(result.status)
+        })
+        .catch(() => {
+          pending.current = false
+          setPhase('failed')
+        })
+    }
+  }), [stateKey, stateText, phase])
 
-  return <AgentDockHost activeProductId={AGENT_DOCK_GLOBAL_PRODUCT_ID} activityToken={activityToken} compact={narrow} suppressed={drawerOpen} />
+  return <AgentDockHost activeProductId={AGENT_DOCK_GLOBAL_PRODUCT_ID} activityToken={activityToken} compact={narrow} />
 }

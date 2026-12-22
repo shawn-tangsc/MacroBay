@@ -52,8 +52,8 @@ path and the basis of the request.
 
 ## No warranty and no advice
 
-The software and any retrieved content are provided "as is", without warranty of any kind. Market
-intelligence output is decision support, not investment, legal, tax, or accounting advice.
+The software and any retrieved content are provided "as is", without warranty of any kind. The app's
+output is decision support, not investment, legal, tax, or accounting advice.
 
 Nothing in this repository grants a right to redistribute third-party content.
 

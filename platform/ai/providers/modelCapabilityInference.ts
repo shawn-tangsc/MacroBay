@@ -1,5 +1,4 @@
 import { lookupModelCapabilityHint } from './modelCapabilityCatalog'
-import { normalizeModelCapabilities } from './modelCapabilities'
 import type { ModelCapabilities } from './modelProviderTypes'
 
 /**
@@ -125,10 +124,6 @@ function setFlag(
   flags[key] = true
 }
 
-/** 便于调用方把持久化能力也走同一套「只保留明确字段」的归一化。 */
-export function inferNormalizedCapabilities(model: ModelCapabilityInput): ModelCapabilities {
-  return normalizeModelCapabilities(inferModelCapabilities(model))
-}
 
 
 /** PLAT-62：探测最后一道闸——非聊天能力或已知非聊天模型族，一律不探测。 */

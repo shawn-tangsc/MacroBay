@@ -29,7 +29,8 @@ export type NotificationDeeplinkNavigationFields = Pick<
  * 暂时没有生产者发 `productId`，这一支按验收要求先删掉；保留类型是因为壳层还要把映射传进来，
  * 真有产品级通知时再加回分支并配用例——**没有生产者的跳转分支就是假指路**。
  */
-export type ProductMenuEntry = Readonly<{ productId: string; routePath: string }>
+/** 产品条目上的通知命名空间（缺省等于 productId）；deeplink 里的 productId 是命名空间的旧键。 */
+export type ProductMenuEntry = Readonly<{ productId: string; notificationNamespace?: string; routePath: string }>
 
 /** 一次跳转最终落到哪里；`null` 表示这个 deeplink 没有可去的地方。 */
 export type NotificationNavigationTarget = Readonly<{
@@ -44,8 +45,8 @@ export type NotificationNavigationTarget = Readonly<{
 /**
  * 实体类型到设置分区：**只放真有生产者的那几条**。
  *
- * 任务失败的通知发的是 `entityType: 'job-definition'` + `entityId`（`taskFailureNotifier.ts:44`），
- * 所以它必须落到任务自动化面板并定位到那一行；只落面板不定位，读者还得自己在一张表里找。
+ * 任务自动化面板已随旧运行时拆掉，目前没有平台实体类型有可落的面板；
+ * 保留这张空表，产品面板的落点仍由产品自己给。
  *
  * **只登记平台自己的面板**：平台认识的面板在这里；产品面板的落点由产品自己给（通知数据里的
  * 目的地，或产品声明 `entityType → destination`），壳层不写产品面板 id——写一个就多一处
@@ -54,9 +55,7 @@ export type NotificationNavigationTarget = Readonly<{
  * 分析失败（`entityType: 'analysis-run'`）因此**没有平台面板落点**：在产品给出目的地之前，
  * 这条通知只有记录、没有跳转（功能关闭 = 不渲染、不导航），而不是先落到一个错的面板。
  */
-const ENTITY_SETTINGS_PANEL: Readonly<Record<string, string>> = {
-  'job-definition': 'task-automation'
-}
+const ENTITY_SETTINGS_PANEL: Readonly<Record<string, string>> = {}
 
 /**
  * 产品页的 navKey **不是** manifest 里的 pageId，而是注册表里的 `routePath`
@@ -73,7 +72,10 @@ function routePathOfProduct(
 ): string | null {
   if (deeplink.productId === undefined) return null
   // 恰好一个才跳：同一产品有多个一级菜单页时，「点哪个」是猜，猜错比不跳更糟。
-  const candidates = productMenuEntries.filter((entry) => entry.productId === deeplink.productId)
+  const candidates = productMenuEntries.filter(
+    (entry) => entry.productId === deeplink.productId
+      || (entry.notificationNamespace ?? entry.productId) === deeplink.productId
+  )
   return candidates.length === 1 ? candidates[0]!.routePath : null
 }
 

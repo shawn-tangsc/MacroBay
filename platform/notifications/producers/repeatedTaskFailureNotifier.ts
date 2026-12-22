@@ -21,7 +21,7 @@ export type RepeatedTaskFailureNotifierDeps = {
   submit: (request: NotificationSubmitRequest) => Promise<unknown>
   /** 把 definition 解析成给人看的任务名；解析不出返回 `null`（调用方据此不发）。 */
   /** 与 P1 同一个源：作业名的**中英两份快照**（契约 v2.49），取不到就不发。 */
-  taskNameSnapshot: (input: { definitionId: string; productId?: string }) =>
+  taskNameSnapshot: (input: { definitionId: string }) =>
     { 'zh-CN': string; 'en-US': string } | undefined
   /** 同一 handler 的终态运行，**新到旧**；由装配点从 run 台账取，再按身份过滤。 */
   listHandlerRuns: (handlerId: string) => readonly JobRunRecord[]
@@ -40,7 +40,7 @@ export function createRepeatedTaskFailureNotifier(deps: RepeatedTaskFailureNotif
     const chain = countConsecutiveTerminalFailures(deps.listHandlerRuns(run.handlerId), identity)
     if (chain !== JOB_REPEATED_FAILURE_THRESHOLD) return Promise.resolve()
 
-    const taskName = deps.taskNameSnapshot({ definitionId: run.definitionId, productId: run.productId })
+    const taskName = deps.taskNameSnapshot({ definitionId: run.definitionId })
     if (taskName === undefined) return Promise.resolve()
 
     const completedAt = run.completedAt ?? run.startedAt ?? run.createdAt
@@ -51,9 +51,9 @@ export function createRepeatedTaskFailureNotifier(deps: RepeatedTaskFailureNotif
     })
     if (rendered === undefined) return Promise.resolve()
     const deeplink = {
-      scope: run.owner === 'product' ? ('product' as const) : ('platform' as const),
-      ...(run.productId === undefined ? {} : { productId: run.productId }),
-      settingsSectionId: 'task-automation',
+      scope: 'platform' as const,
+      // 壳里真实的任务自动化设置分区 id（`builtInNavEntries.ts`）；旧 id 已不存在。
+      settingsSectionId: 'scheduled-jobs',
       entityType: 'job-definition',
       entityId: run.definitionId
     }

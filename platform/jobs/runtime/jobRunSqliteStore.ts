@@ -10,7 +10,11 @@ import type {
 import type { CreateRunInput, JobRunStore } from './jobRunStore'
 import { QUEUED_AT_RESTART_ERROR } from './jobRunStore'
 import { assertJobRunOutcome } from '../contracts/jobRunOutcome'
-import { createJobRunSqliteRepository, type JobRunSqliteRepository } from './jobRunSqliteRepository'
+import {
+  createJobRunSqliteRepository,
+  type JobRunSqliteRepository,
+  type JobRunSqliteRepositoryOptions
+} from './jobRunSqliteRepository'
 
 export type JobRunSqliteStore = JobRunStore & {
   /** Folds runs older than `cutoff` into daily counters and removes the details. */
@@ -20,8 +24,11 @@ export type JobRunSqliteStore = JobRunStore & {
   close: () => void
 }
 
-export function createJobRunSqliteStore(path: string): JobRunSqliteStore {
-  const repository = createJobRunSqliteRepository(path)
+export function createJobRunSqliteStore(
+  path: string,
+  options: JobRunSqliteRepositoryOptions = {}
+): JobRunSqliteStore {
+  const repository = createJobRunSqliteRepository(path, options)
   return {
     createRun(input) {
       const run: JobRunRecord = {
@@ -29,7 +36,7 @@ export function createJobRunSqliteStore(path: string): JobRunSqliteStore {
         definitionId: input.definitionId,
         handlerId: input.handlerId,
         owner: input.owner,
-        productId: input.productId,
+        capabilityId: input.capabilityId,
         title: input.title,
         status: 'queued',
         trigger: input.trigger,

@@ -40,7 +40,7 @@ const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/
  * 「旧口径 → 新规则」自检。原来「没有代码文件就跳过整个预检」的短路，正好让这条守卫在它唯一该跑的
  * 场景（只改 SKILL.md）里从不运行：探针提交实测通过，才发现。
  */
-const SKILL_FILE = /^products\/[^/]+\/agents\/skills\/[^/]+\/SKILL\.md$/
+const SKILL_FILE = /^products\/[^/]+\/skills\/[^/]+\/SKILL\.md$/
 /**
  * 按目录扫的守卫：四条组件守卫 + 五条**全仓**守卫。
  *
@@ -60,14 +60,6 @@ const GUARDS = [
   'platform/network/platformFetchBoundary.test.ts',
   'platform/ui/components/choice/choiceCallSiteGuard.test.ts',
   'platform/ui/theme/buttonRadiusGuard.test.ts',
-  'products/market-intelligence/service/bootstrap.test.ts',
-  'products/market-intelligence/service/bootstrap.jobHandlers.test.ts',
-  /**
-   * 体积基线的**单点绳子**（2026-12-09）：`53badf234` 把 orchestrator 推到 624 而基线仍 595，
-   * 那次钩子没被调用（SKIP/--no-verify），所以规则没机会拦。这条用例进 GUARDS 后，
-   * **任何一次提交**都会跑它——不是只在那笔带了该文件时才跑。
-   */
-  'products/market-intelligence/service/intelligence/analysis/analysisOrchestrator.sizeGuard.test.ts',
   /**
    * 平台边界：`platform/**` 与 `apps/desktop-shell/src/**` 不许出现产品 id、不许 import 产品代码
    * （2026-12-09 加进钩子）。
@@ -80,21 +72,28 @@ const GUARDS = [
    */
   'platform/product-registry/productBoundary.test.ts',
   /**
+   * G20 产品壳子守卫（2026-12-21）：`products/<id>/service/**` 不再出现禁用壳名/旧分析符号、
+   * tools/prompts/workflows/skills/agents 为空、manifest 无禁用字段、contracts 只留 8 个。
+   * 扫全仓生产源码 + 临时树反向夹具；清理中的禁用壳名由只许降的基线管理。
+   */
+  'platform/product-registry/productShellBoundary.test.ts',
+  /**
    * 三层边界（2026-12-15 加进钩子）：能力层不许被通用层 import（G1）、不许 import 产品或有产品 id
-   * （G2）、跨根只能走 `data-capabilities/<name>/index.ts`（G3）、不带界面（G5）、不直连网络（G6）。
+   * （G2）、跨根只能走 `capabilities/<name>/index.ts`（G3）、不带界面（G5）、不直连网络（G6）。
    *
-   * 它同样**扫全仓**：`data-capabilities/**` 里 0 个文件时是空转，但搬迁一开始就会出现第一处违规，
+   * 它同样**扫全仓**：`capabilities/**` 里 0 个文件时是空转，但搬迁一开始就会出现第一处违规，
    * 而那种违规恰好落在「本笔没碰」的调用方上。归属仍走下面同一套判据。
    *
    * 可删除性（G4，一次 tsc）不在钩子里：它是手动门禁 `pnpm check:layer-independence`，
    * 要不要进 `verify` 由用户定。
    */
   'platform/product-registry/dataLayerBoundary.test.ts',
+  'platform/product-registry/sharedSkillsGuard.test.ts',
   /**
    * **文档自检，不是内容判断**（2026-12-11，「旧口径 → 新规则」对照表）。
    *
    * 它只做两件事：① 三本 SKILL.md 正文里**不许再出现**已作废的旧句（整句匹配，表在
-   * `products/market-intelligence/agents/agents/retiredSkillWording.ts`）；
+   * `capabilities/we-media/skills/retiredSkillWording.ts`）；
    * ② 范围声明那一行必须等于当前最大 R 号。
    *
    * **它不是卡 AI 的输出**：不判稿子写得好不好、不扫渲染与投递、不做词表。它卡的是我们自己
@@ -103,22 +102,7 @@ const GUARDS = [
    * 成本实测（2026-12-11，机器有负载）：加入这条后整套守卫的**边际耗时 121–409ms**，
    * 单跑该文件含 node 启动约 0.73–0.79s。低于 1 秒的门槛，所以进钩子而不是 docs:check。
    */
-  'products/market-intelligence/agents/agents/retiredSkillWording.test.ts',
-  /**
-   * **通知批准表的签名校验**（2026-12-13 加进钩子）。
-   *
-   * 事故：这道闸的守卫一直写着、也一直是对的，但**它只在全量里跑**。于是「改了档位、忘了补签」的
-   * 三笔（`af8902f67` 日历解读出稿、`71ef1039c` 日历补值、`22ed225d4` 群自测结论）就这样进 HEAD，
-   * 签名连续三笔没更新而没人知道——最后是产品经理在做别的事时撞见 1 failed 才发现的。
-   * 守卫好、但没人跑到它，等于没有守卫。
-   *
-   * 它扫的是**整张批准表**（不是本笔路径），所以「别人加的档没补签」也会在这里被看见；
-   * 归属仍走下面同一套判据，HEAD 上已有的红不替别人背锅。
-   *
-   * 成本实测（2026-12-13，同一台机器，连跑实测）：单跑该文件含 node 启动 0.50–0.64s；
-   * 整套守卫 12 条 9.57s → 13 条 10.12s，边际约 0.55s，基本就是一次 node 启动——纯静态计算，无网络、无 IO。
-   */
-  'products/market-intelligence/contracts/notificationApprovals.guard.test.ts'
+  'capabilities/we-media/skills/retiredSkillWording.test.ts',
 ]
 
 const started = performance.now()

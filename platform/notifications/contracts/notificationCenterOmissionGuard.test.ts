@@ -15,8 +15,8 @@ import {
  *
  * 违反 → **装配期直接拒**：静默按 required 补上，会让一张写错的批准表永远发现不了。
  *
- * 这里只用**合成声明**（平台层不许 import 产品代码）；真实批准表里「哪几条可以不写中心」由产品侧
- * 那份用例（`products/.../contracts/notificationCenterOmission.test.ts`）钉住。
+ * 这里只用**合成声明**（平台层不许 import 产品代码）；真实批准表在构造目录时同样经过
+ * `createNotificationEventCatalog` 校验，条款由产品批准的契约用例守。
  */
 const declaration = (patch: Partial<NotificationEventDeclaration>): NotificationEventDeclaration => ({
   id: 'platform.probe',

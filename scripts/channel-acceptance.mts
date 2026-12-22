@@ -8,11 +8,11 @@
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-import { createAgentPlatformDatabase } from '../platform/ai/agent-platform/db/createAgentPlatformDatabase'
-import type { AgentChannelType } from '../platform/ai/agent-platform/schemas/channelSchemas'
-import { ChannelAcceptanceService } from '../platform/ai/agent-platform/channels/ChannelAcceptanceService'
-import { channelAdapterKeys, type ChannelAdapterKey } from '../platform/ai/agent-platform/channels/ChannelManagementPredicates'
-import type { ChannelAdapterAcceptanceEntry } from '../platform/ai/agent-platform/channels/channelContracts'
+import { createPlatformDatabase } from '../platform/storage/platformDatabase/createPlatformDatabase'
+import type { ChannelType } from '../platform/channels/channelTypes'
+import { ChannelAcceptanceService } from '../platform/channels/ChannelAcceptanceService'
+import { channelAdapterKeys, type ChannelAdapterKey } from '../platform/channels/ChannelManagementPredicates'
+import type { ChannelAdapterAcceptanceEntry } from '../platform/channels/channelContracts'
 
 type CliMode = 'record' | 'revoke' | 'status'
 
@@ -93,7 +93,7 @@ export function evidenceFileToEntry(value: unknown): ChannelAdapterAcceptanceEnt
   if (typeof evidence.realSmokeAt !== 'string') throw new Error('evidence.realSmokeAt is required')
   const checks = evidence.checks ?? {}
   const capabilities = evidence.capabilities ?? {}
-  const adapterType = (evidence.adapterKey === 'lark' ? 'feishu' : evidence.adapterKey) as AgentChannelType
+  const adapterType = (evidence.adapterKey === 'lark' ? 'feishu' : evidence.adapterKey) as ChannelType
 
   return {
     adapterType,
@@ -125,7 +125,7 @@ export function evidenceFileToEntry(value: unknown): ChannelAdapterAcceptanceEnt
 }
 
 export function runChannelAcceptanceCli(args: ChannelAcceptanceCliArgs): string {
-  const database = createAgentPlatformDatabase(args.dbPath)
+  const database = createPlatformDatabase(args.dbPath)
   try {
     const acceptance = new ChannelAcceptanceService(database)
     if (args.mode === 'status') {
@@ -145,7 +145,7 @@ export function runChannelAcceptanceCli(args: ChannelAcceptanceCliArgs): string 
 
     if (args.mode === 'revoke') {
       if (!args.adapterKey) throw new Error('--revoke requires an adapter key')
-      const adapterType = (args.adapterKey === 'lark' ? 'feishu' : args.adapterKey) as AgentChannelType
+      const adapterType = (args.adapterKey === 'lark' ? 'feishu' : args.adapterKey) as ChannelType
       acceptance.revokeCurrent(adapterType)
       return JSON.stringify({ ok: true, action: 'revoke', adapterKey: args.adapterKey, actor: args.actor })
     }

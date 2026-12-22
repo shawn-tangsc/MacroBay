@@ -21,11 +21,6 @@ const appSource = readFileSync(resolve(__dirname, '../app.ts'), 'utf8')
 const storageIpcSource = readFileSync(resolve(__dirname, '../ipc/storageIpc.ts'), 'utf8')
 const channelsSource = readFileSync(resolve(__dirname, '../../ipc/channels.ts'), 'utf8')
 const preloadSource = readFileSync(resolve(__dirname, '../../preload/index.ts'), 'utf8')
-const buttonSource = readFileSync(
-  resolve(__dirname, '../../../../apps/desktop-shell/src/renderer/src/shell/agents/components/AgentChatNavbar/OpenExternalAppButton.tsx'),
-  'utf8'
-)
-
 /** 声明必须成对存在：通道常量 + preload 具名方法（renderer 的唯一入口）。 */
 const declaredChannelKeys = ['externalAppsListInstalled', 'externalAppsLaunchWorkspace'] as const
 
@@ -35,9 +30,6 @@ describe('PLAT-27：外部应用通道不再「已声明但无 handler」', () =
     expect(channelsSource).toContain("externalAppsLaunchWorkspace: 'platform:external-apps-launch-workspace'")
     expect(preloadSource).toContain('listExternalApps: () => ipcRenderer.invoke(IpcChannels.externalAppsListInstalled)')
     expect(preloadSource).toContain('ipcRenderer.invoke(IpcChannels.externalAppsLaunchWorkspace, request)')
-    // 唯一调用方（按钮 mount effect）确实消费列表 ⇒ 少了 handler 就是用户可见的功能缺失
-    expect(buttonSource).toContain('.listExternalApps()')
-    expect(buttonSource).toContain('.launchExternalAppWorkspace(')
   })
 
   it('两个通道各注册恰好一个 handler（handler 已搬到 ipc/storageIpc.ts）', () => {

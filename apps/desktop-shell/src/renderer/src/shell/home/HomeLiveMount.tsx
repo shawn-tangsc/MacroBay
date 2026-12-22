@@ -1,0 +1,364 @@
+/**
+ * 首页真实模式容器（§11.1.3）：只走 agent-hall client 端口（底层是平台 agentHall.* 通道，
+ * 页面这里零宿主调用字面量），不依赖产品静态快照。
+ *
+ * 读口：projection / statusSummary / list({reportableOnly,homeSentinels}) / stream / copy；
+ * 事件：onAppended 增量（afterSeq）+ onStream 重拉；记录与殿同源。
+ * 三态：首载 loading、读失败 error（可重试，不降级示例）、成功即首页（各区块空态由页面画）。
+ */
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+
+import type { AgentHallProjection } from '@platform/agent-hall/contracts/projection'
+import type { WorkLogActorStatus } from '@platform/agent-hall/contracts/workLog'
+import type { WorkLogDetail, WorkLogListItem } from '@platform/agent-hall/read/workLogShapes'
+import type { HallLine } from '@platform/agent-hall/runtime/hallStreamLog'
+import { parseAgentHallAppended } from '@platform/agent-hall/runtime/events'
+import type { AppLanguage } from '@platform/settings/schema/appSettings'
+import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
+import { usePageActive } from '@platform/ui/shell/PageActivationContext'
+import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
+
+import { createAgentHallLivePorts, type AgentHallLivePorts } from '../agent-hall/agentHallClient'
+import { mergeWorkLogItems } from '../agent-hall/agentHallFeed'
+import { TaskDetailDrawer } from '../agent-hall/TaskDetailDrawer'
+import { hallDisplayRosterOf, hallNameRosterOf, policyOf } from '../agent-hall/roster'
+import { hallCopyOf } from '../agent-hall/text'
+import { registerGenericDetailDefaults, setDetailDefaultsContext } from '../agent-hall/detailDefaults'
+import { loadRendererBootModules } from '../bootModules'
+import { HomePage } from './HomePage'
+import { HomeHeaderActionsMount } from './HomeHeaderActionsMount'
+import { useHomeCopyResolver } from './homeCopyResolver'
+import { buildHomeLiveScreen, homeCopyRequestsOf } from './homeLiveScreen'
+
+export const HOME_LIVE_PAGE_LIMIT = 20
+
+type LiveReadyState = Readonly<{
+  status: 'ready'
+  projection: AgentHallProjection
+  statuses: readonly WorkLogActorStatus[]
+  items: readonly WorkLogListItem[]
+  hiddenFixedRoleItems: readonly WorkLogListItem[]
+  lines: readonly HallLine[]
+  hiddenFixedRoleCount: number
+  copyTexts: readonly (string | null)[]
+  hasMore: boolean
+}>
+
+type LiveState = Readonly<{ status: 'loading' }> | Readonly<{ status: 'error'; reason: string }> | LiveReadyState
+
+export function HomeLiveMount(props: Readonly<{
+  language: AppLanguage
+  timeZone?: string
+  /** 测试/嵌入注入；缺省经 agent-hall client 走平台 agentHall 通道。 */
+  ports?: AgentHallLivePorts
+}>): ReactElement {
+  const { language, timeZone } = props
+  const ports = useMemo(() => props.ports ?? createAgentHallLivePorts(), [props.ports])
+  const active = usePageActive()
+  const [state, setState] = useState<LiveState>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  const [loadingOlder, setLoadingOlder] = useState(false)
+  const [detail, setDetail] = useState<WorkLogDetail | null>(null)
+  const [openKey, setOpenKey] = useState<string | null>(null)
+  const detailRequestRef = useRef(0)
+  const activeRef = useRef(active)
+  const itemsRef = useRef<readonly WorkLogListItem[]>([])
+  const hiddenItemsRef = useRef<readonly WorkLogListItem[]>([])
+  const cursorRef = useRef<number | null>(null)
+  const hasMoreRef = useRef(false)
+  const pullInFlightRef = useRef(false)
+  const queuedRef = useRef(false)
+  const copy = hallCopyOf(language)
+  const resolveText = useHomeCopyResolver(language, ports)
+  const projection = state.status === 'ready' ? state.projection : null
+  const slotRoster = useMemo(
+    () => (projection === null ? EMPTY_ROSTER : hallDisplayRosterOf(projection.roster, projection.fixedRoles)),
+    [projection]
+  )
+  const roster = useMemo(
+    () => hallNameRosterOf(slotRoster, projection?.directory),
+    [slotRoster, projection]
+  )
+  const declarations = state.status === 'ready' ? state.projection.declarations : EMPTY_DECLARATIONS
+  const policy = useMemo(() => policyOf(slotRoster), [slotRoster])
+
+  useEffect(() => {
+    if (state.status !== 'ready') return
+    setDetailDefaultsContext({ roster, declarations, language, copy, resolveText })
+    registerGenericDetailDefaults(roster.map((entry) => entry.agentId))
+  }, [state.status, roster, declarations, language, copy, resolveText])
+
+  const openTask = useCallback(
+    (workKey: string): void => {
+      setOpenKey(workKey)
+      setDetail(null)
+      const request = detailRequestRef.current + 1
+      detailRequestRef.current = request
+      void ports
+        .detail(workKey)
+        .then((next) => {
+          if (detailRequestRef.current === request) setDetail(next)
+        })
+        .catch(() => {
+          if (detailRequestRef.current === request) {
+            setDetail(null)
+            setOpenKey(null)
+          }
+        })
+    },
+    [ports]
+  )
+  const closeTask = useCallback((): void => {
+    detailRequestRef.current += 1
+    setOpenKey(null)
+    setDetail(null)
+  }, [])
+
+  /**
+   * 页签隐藏期间可能漏掉 `onStream`（或首载时事件先到、状态还是 loading）：
+   * 切回活动页签时重读一次内存流水，当前 screen 会把新行补进终端。
+   */
+  useEffect(() => {
+    const wasActive = activeRef.current
+    activeRef.current = active
+    if (!active || wasActive) return undefined
+    let cancelled = false
+    void ports
+      .stream()
+      .then((lines) => {
+        if (!cancelled) setState((previous) => (previous.status === 'ready' ? { ...previous, lines } : previous))
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [active, ports])
+
+  useEffect(() => {
+    let cancelled = false
+    itemsRef.current = []
+    hiddenItemsRef.current = []
+    cursorRef.current = null
+    hasMoreRef.current = false
+    pullInFlightRef.current = false
+    queuedRef.current = false
+
+    const loadAll = async (): Promise<void> => {
+      setState({ status: 'loading' })
+      try {
+        // 产品渲染层启动模块（头像 URL 等）先求值完，首页加载态等它完成再出正文。
+        await loadRendererBootModules()
+        const [projection, statuses, page, lines] = await Promise.all([
+          ports.projection(),
+          ports.statusSummary(),
+          ports.list({ limit: HOME_LIVE_PAGE_LIMIT, reportableOnly: true, homeSentinels: true }),
+          ports.stream()
+        ])
+        if (cancelled) return
+        const hiddenFixedRoleItems = page.hiddenFixedRoleItems ?? []
+        const copyTexts = await ports.copy({ language, requests: homeCopyRequestsOf([...page.items, ...hiddenFixedRoleItems]) })
+        if (cancelled) return
+        itemsRef.current = page.items
+        hiddenItemsRef.current = hiddenFixedRoleItems
+        cursorRef.current = page.items[0]?.seq ?? page.nextAfterSeq ?? null
+        hasMoreRef.current = page.hasMore
+        setState({
+          status: 'ready',
+          projection,
+          statuses,
+          items: page.items,
+          hiddenFixedRoleItems,
+          lines,
+          hiddenFixedRoleCount: page.hiddenFixedRoleCount ?? 0,
+          copyTexts,
+          hasMore: page.hasMore
+        })
+      } catch (error) {
+        if (!cancelled) setState({ status: 'error', reason: error instanceof Error ? error.message : 'load failed' })
+      }
+    }
+
+    const pullIncremental = async (): Promise<void> => {
+      const cursor = cursorRef.current
+      if (cursor === null) return
+      pullInFlightRef.current = true
+      try {
+        const page = await ports.list({ afterSeq: cursor, limit: HOME_LIVE_PAGE_LIMIT, reportableOnly: true })
+        if (cancelled) return
+        const merged = mergeWorkLogItems(itemsRef.current, page.items)
+        const hiddenMerged = mergeWorkLogItems(hiddenItemsRef.current, page.hiddenFixedRoleItems ?? [])
+        const [copyTexts, statuses, projection] = await Promise.all([
+          ports.copy({ language, requests: homeCopyRequestsOf([...merged, ...hiddenMerged]) }),
+          ports.statusSummary().catch(() => undefined),
+          ports.projection().catch(() => undefined)
+        ])
+        if (cancelled) return
+        const nextCursor = page.nextAfterSeq ?? Math.max(cursor, ...page.items.map((item) => item.seq))
+        cursorRef.current = nextCursor
+        itemsRef.current = merged
+        hiddenItemsRef.current = hiddenMerged
+        setState((previous) =>
+          previous.status === 'ready'
+            ? {
+                ...previous,
+                items: merged,
+                hiddenFixedRoleItems: hiddenMerged,
+                hiddenFixedRoleCount: previous.hiddenFixedRoleCount + (page.hiddenFixedRoleCount ?? 0),
+                copyTexts,
+                ...(statuses === undefined ? {} : { statuses }),
+                ...(projection === undefined ? {} : { projection })
+              }
+            : previous
+        )
+      } catch {
+        // 读失败保留已读到的行，不清空、不降级示例。
+      } finally {
+        pullInFlightRef.current = false
+        if (queuedRef.current && !cancelled) {
+          queuedRef.current = false
+          void pullIncremental()
+        }
+      }
+    }
+
+    const unsubscribeAppended = ports.subscribeAppended((raw) => {
+      const payload = parseAgentHallAppended(raw)
+      if (payload === undefined) return
+      if (cursorRef.current !== null && payload.maxSeq <= cursorRef.current) return
+      if (pullInFlightRef.current) {
+        queuedRef.current = true
+        return
+      }
+      void pullIncremental()
+    })
+    const unsubscribeStream = ports.subscribeStream(() => {
+      void ports
+        .stream()
+        .then((lines) => {
+          if (!cancelled) setState((previous) => (previous.status === 'ready' ? { ...previous, lines } : previous))
+        })
+        .catch(() => undefined)
+    })
+    const refreshProjection = async (): Promise<void> => {
+      const [nextProjection, nextStatuses] = await Promise.all([
+        ports.projection().catch(() => undefined),
+        ports.statusSummary().catch(() => undefined)
+      ])
+      if (cancelled) return
+      setState((previous) =>
+        previous.status === 'ready'
+          ? {
+              ...previous,
+              ...(nextProjection === undefined ? {} : { projection: nextProjection }),
+              ...(nextStatuses === undefined ? {} : { statuses: nextStatuses })
+            }
+          : previous
+      )
+    }
+    const unsubscribeActivity = ports.subscribeActivity?.(() => {
+      void refreshProjection()
+    }) ?? (() => undefined)
+    void loadAll()
+    return () => {
+      cancelled = true
+      unsubscribeAppended()
+      unsubscribeStream()
+      unsubscribeActivity()
+    }
+  }, [ports, language, attempt])
+
+  const loadOlder = useCallback((): void => {
+    if (loadingOlder || !hasMoreRef.current || itemsRef.current.length === 0) return
+    setLoadingOlder(true)
+    const oldest = itemsRef.current.reduce((min, item) => Math.min(min, item.seq), Number.POSITIVE_INFINITY)
+    void (async () => {
+      try {
+        const page = await ports.list({ beforeSeq: oldest, limit: HOME_LIVE_PAGE_LIMIT, reportableOnly: true })
+        const merged = mergeWorkLogItems(itemsRef.current, page.items)
+        const hiddenMerged = mergeWorkLogItems(hiddenItemsRef.current, page.hiddenFixedRoleItems ?? [])
+        const copyTexts = await ports.copy({ language, requests: homeCopyRequestsOf([...merged, ...hiddenMerged]) })
+        itemsRef.current = merged
+        hiddenItemsRef.current = hiddenMerged
+        hasMoreRef.current = page.hasMore
+        setState((previous) =>
+          previous.status === 'ready'
+            ? {
+                ...previous,
+                items: merged,
+                hiddenFixedRoleItems: hiddenMerged,
+                hiddenFixedRoleCount: previous.hiddenFixedRoleCount + (page.hiddenFixedRoleCount ?? 0),
+                copyTexts,
+                hasMore: page.hasMore
+              }
+            : previous
+        )
+      } catch {
+        // 取更早失败：保留已读行，读者可再试。
+      } finally {
+        setLoadingOlder(false)
+      }
+    })()
+  }, [loadingOlder, ports, language])
+
+  const screen = useMemo(
+    () =>
+      state.status === 'ready'
+        ? buildHomeLiveScreen({
+            language,
+            ...(timeZone === undefined ? {} : { timeZone }),
+            projection: state.projection,
+            statuses: state.statuses,
+            items: state.items,
+            hiddenFixedRoleItems: state.hiddenFixedRoleItems,
+            lines: state.lines,
+            hiddenFixedRoleCount: state.hiddenFixedRoleCount,
+            copyTexts: state.copyTexts
+          })
+        : null,
+    [state, language, timeZone]
+  )
+
+  if (state.status === 'loading') return <StateView state="loading" size="lg" />
+  if (state.status === 'error') {
+    return (
+      <StateView
+        state="error"
+        reasonCode="operation-failed"
+        size="lg"
+        details={{ bodyText: state.reason }}
+        action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: () => setAttempt((current) => current + 1) }}
+      />
+    )
+  }
+  const leadOf = (actorKey: string): string | undefined => policy.leadOf(actorKey)
+  return (
+    <>
+      <HomePage
+        language={language}
+        {...(timeZone === undefined ? {} : { timeZone })}
+        screen={screen!}
+        onLoadEarlier={loadOlder}
+        hasMoreTasks={state.hasMore}
+        loadingEarlier={loadingOlder}
+        onOpenTask={openTask}
+        selectedTaskId={detail?.workKey ?? openKey}
+        headerActions={<HomeHeaderActionsMount />}
+      />
+      <ShellLanguageProvider language={language}>
+        <TaskDetailDrawer
+          detail={detail}
+          copy={copy}
+          roster={roster}
+          declarations={declarations}
+          language={language}
+          resolveText={resolveText}
+          onClose={closeTask}
+          leadOf={leadOf}
+        />
+      </ShellLanguageProvider>
+    </>
+  )
+}
+
+const EMPTY_ROSTER: AgentHallProjection['roster'] = Object.freeze([])
+const EMPTY_DECLARATIONS: AgentHallProjection['declarations'] = Object.freeze([])

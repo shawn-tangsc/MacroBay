@@ -21,9 +21,9 @@ describe('quarantine copy scan', () => {
   it('finds the copies next to their files, ignores look-alikes, and reports where they are', async () => {
     const directory = await root()
     await mkdir(join(directory, 'platform'), { recursive: true })
-    await mkdir(join(directory, 'products', 'market-intelligence'), { recursive: true })
+    await mkdir(join(directory, 'products', 'crypto'), { recursive: true })
     await writeFile(join(directory, 'platform', 'settings.json.corrupt-1762345678901'), '{"language":"zh-CN"}')
-    await writeFile(join(directory, 'products', 'market-intelligence', 'news.json.corrupt-1762345678902-1'), '{}')
+    await writeFile(join(directory, 'products', 'crypto', 'news.json.corrupt-1762345678902-1'), '{}')
     // 不像素：数字时间戳是判据的一部分，别的一概不收。
     await writeFile(join(directory, 'platform', 'settings.json'), '{}')
     await writeFile(join(directory, 'platform', 'notes.corrupt-abc'), 'x')
@@ -33,7 +33,7 @@ describe('quarantine copy scan', () => {
 
     expect(scan.copies.map((copy) => copy.relativePath).sort()).toEqual([
       'platform/settings.json.corrupt-1762345678901',
-      'products/market-intelligence/news.json.corrupt-1762345678902-1'
+      'products/crypto/news.json.corrupt-1762345678902-1'
     ])
     expect(scan.copies.every((copy) => copy.sizeBytes > 0)).toBe(true)
     expect(scan.copies.every((copy) => !Number.isNaN(Date.parse(copy.modifiedAt)))).toBe(true)

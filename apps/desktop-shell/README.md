@@ -13,6 +13,10 @@ It owns:
 
 It must not contain product-specific business logic. Product-specific pages and widgets belong under `products/<product-id>/desktop`.
 
+It must not directly import an agent framework implementation under
+`platform/ai/agent/frameworks/*` either; shell code talks to agent capabilities through the
+framework-neutral layer described in `platform/ai/agent/README.md`.
+
 ## Product Boundary
 
 `apps/desktop-shell` must not directly import concrete product implementation files such as:

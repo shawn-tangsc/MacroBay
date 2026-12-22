@@ -52,7 +52,7 @@ export type AgentRolesBridge = {
  * 而不是画一个点了没反应的按钮。
  */
 export function readAgentRolesBridge(): AgentRolesBridge | null {
-  const bridge = (window as unknown as { platform?: { bypassRoles?: AgentRolesBridge } }).platform?.bypassRoles
+  const bridge = (window as unknown as { platform?: { agentRoles?: AgentRolesBridge } }).platform?.agentRoles
   return bridge ?? null
 }
 

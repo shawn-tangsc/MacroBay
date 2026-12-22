@@ -6,6 +6,7 @@ const { registerModelIpc } = await import('./modelIpc')
 
 const EXPECTED_CHANNELS = [
   'platform:model-providers-list',
+  'platform:model-providers-set-model-gateway-enabled',
   'platform:model-providers-upsert',
   'platform:model-providers-remove',
   'platform:model-providers-set-enabled',
@@ -13,7 +14,6 @@ const EXPECTED_CHANNELS = [
   'platform:model-providers-remove-model',
   'platform:model-providers-set-default-chat-model',
   'platform:model-providers-test-connection',
-  'platform:model-providers-generate-image',
   'platform:model-providers-detect-models',
   'platform:model-providers-cancel-model-detection',
   'platform:model-providers-run-runtime-checks',
@@ -68,8 +68,7 @@ function ports(overrides: Record<string, unknown> = {}) {
       runChecks: vi.fn(async () => ({ ok: true })),
       getReport: vi.fn(async () => ({ ok: true }))
     } as never,
-    assistantImageMessages: {} as never,
-    generatedImageStorage: {} as never,
+    setAgentModelGatewayEnabled: vi.fn(async () => ({ enabled: true, state: 'disabled' })),
     ...overrides
   } as unknown as ModelIpcPorts
   return { providerStore, ports: base }

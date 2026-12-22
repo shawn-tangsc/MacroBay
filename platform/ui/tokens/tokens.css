@@ -168,6 +168,14 @@
    * opening a detail from inside the policy drawer puts the detail above it — later-opened wins.
    */
   --layer-modal-top: 1150;
+  /*
+   * 侧抽屉（`platform/ui/components/side-drawer`）。inline 档在容器内叠：遮罩 994 / 面板 995；
+   * 同一容器里开两层时调用点设 `--side-drawer-slot: 1`（两层各 +2），层序仍只有这一处定义。
+   * overlay 档不在这里——它叠在平台 modal 之上，用 `--layer-modal-top`。
+   * 取 994/995 是为了低于 antd modal（1000），并保持与容器内其它叠层（agent drawer 那套基座）的先后不变。
+   */
+  --layer-side-drawer-scrim: 994;
+  --layer-side-drawer: 995;
   --layer-agent-dock: 1180;
   /*
    * 卡片状态灯（`CardStatusLight`）的四档色阶。

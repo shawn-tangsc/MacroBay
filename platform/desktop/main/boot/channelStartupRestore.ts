@@ -5,10 +5,10 @@
  * 自己决定。六种适配器的 `start` 映射与原来 `app.ts` 里那串三元完全一致——**未知类型落到 telegram**，
  * 这条也照搬，不在搬家的同时改行为。
  */
-import type { ChannelManagementRepository } from '../../../ai/agent-platform/channels/ChannelManagementRepository'
-import type { SlackRuntimeRepository } from '../../../ai/agent-platform/channels/slack/SlackRuntimeRepository'
-import type { TelegramOffsetRepository } from '../../../ai/agent-platform/channels/telegram/TelegramOffsetRepository'
-import type { AgentChannelType } from '../../../ai/agent-platform/schemas/channelSchemas'
+import type { ChannelManagementRepository } from '../../../channels/ChannelManagementRepository'
+import type { SlackRuntimeRepository } from '../../../channels/slack/SlackRuntimeRepository'
+import type { TelegramOffsetRepository } from '../../../channels/telegram/TelegramOffsetRepository'
+import type { ChannelType } from '../../../channels/channelTypes'
 import { markBootStep } from '../../window/bootMarks'
 import { bootChannelRuntimes } from '../channelBootFence'
 
@@ -19,8 +19,8 @@ export type ChannelRuntimeStarter = {
 
 export type ChannelStartupRestoreOptions = {
   repository: ChannelManagementRepository
-  adapterRegistry: { canEnable: (type: AgentChannelType) => boolean }
-  retainAcceptance: (type: AgentChannelType) => void
+  adapterRegistry: { canEnable: (type: ChannelType) => boolean }
+  retainAcceptance: (type: ChannelType) => void
   slackRuntimeRepository: SlackRuntimeRepository
   telegramOffsetRepository: TelegramOffsetRepository
   runtimeStarters: Readonly<Record<ChannelRuntimeKind, ChannelRuntimeStarter>>
@@ -59,7 +59,7 @@ export async function restoreChannelRuntimesAfterWindow(options: ChannelStartupR
 function auditFenced(
   options: ChannelStartupRestoreOptions,
   channelId: string,
-  type: AgentChannelType | null,
+  type: ChannelType | null,
   kind: 'evidence-missing' | 'start-failed'
 ): void {
   const suffix = kind === 'evidence-missing' ? 'evidence-missing' : 'start-failed'
@@ -70,7 +70,7 @@ function auditFenced(
 }
 
 /** 未知类型落到 telegram：与 `app.ts` 原来那串三元一致（搬家不改行为）。 */
-function starterFor(options: ChannelStartupRestoreOptions, type: AgentChannelType): ChannelRuntimeStarter {
+function starterFor(options: ChannelStartupRestoreOptions, type: ChannelType): ChannelRuntimeStarter {
   if (type === 'slack') return options.runtimeStarters.slack
   if (type === 'feishu') return options.runtimeStarters.feishu
   if (type === 'qq') return options.runtimeStarters.qq

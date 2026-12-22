@@ -56,7 +56,12 @@ describe('cross-module boundary', () => {
       const files = listSourceFiles(join(repoRoot, dir))
       for (const file of files) {
         const content = readFileSync(file, 'utf8')
-        if (/from ['"][^'"]*products\//.test(content) && !allowed.test(file)) {
+        // `@products/generated/*` 是平台只读的构建期接缝（生成注册表），不是产品实现；
+        // 其余任何指到 products/ 的 import 都算越界。
+        const productImports = [...content.matchAll(/from ['"]([^'"]*products\/[^'"]*)['"]/gu)]
+          .map((match) => match[1] ?? '')
+          .filter((specifier) => !specifier.startsWith('@products/generated/'))
+        if (productImports.length > 0 && !allowed.test(file)) {
           offenders.push(file)
         }
       }

@@ -49,7 +49,7 @@ afterEach(() => {
 
 describe('P2-10③ AppShell 草稿门接线（D2）', { timeout: SHELL_RENDER_TIMEOUT_MS }, () => {
   it('关闭当前 Tab 前出现真实草稿门（[data-draft-gate]），保存后才真正关闭', async () => {
-    const page = await renderShell({ extraTabs: ['assistants'] })
+    const page = await renderShell({ extraTabs: ['home'] })
     await enterApiKey(page.container, apiKeyFixture)
     const settingsKey = page.settingsKey()
     const otherKey = page.tabKeys().find((key) => key !== settingsKey)!
@@ -71,7 +71,7 @@ describe('P2-10③ AppShell 草稿门接线（D2）', { timeout: SHELL_RENDER_TI
   })
 
   it('切换 Tab 不触发草稿门：草稿保留、Tab 仍开（非销毁路径）', async () => {
-    const page = await renderShell({ extraTabs: ['assistants'] })
+    const page = await renderShell({ extraTabs: ['home'] })
     await enterApiKey(page.container, apiKeyFixture)
     const settingsKey = page.settingsKey()
     const otherKey = page.tabKeys().find((key) => key !== settingsKey)!
@@ -93,7 +93,7 @@ describe('P2-10③ AppShell 草稿门接线（D2）', { timeout: SHELL_RENDER_TI
   })
 
   it('关闭其他：取消 ⇒ 零部分关闭（一条批量关闭命令都不发、所有 Tab 都还在）', async () => {
-    const page = await renderShell({ extraTabs: ['assistants'] })
+    const page = await renderShell({ extraTabs: ['home'] })
     await enterApiKey(page.container, apiKeyFixture)
     const settingsKey = page.settingsKey()
     const before = page.tabKeys()
@@ -113,7 +113,7 @@ describe('P2-10③ AppShell 草稿门接线（D2）', { timeout: SHELL_RENDER_TI
   })
 
   it('关闭右侧：脏草稿同样过门，取消后右侧 Tab 仍在', async () => {
-    const page = await renderShell({ extraTabs: ['assistants'] })
+    const page = await renderShell({ extraTabs: ['home'] })
     await enterApiKey(page.container, apiKeyFixture)
     const before = page.tabKeys()
     const leftKey = before[0]!
@@ -131,7 +131,7 @@ describe('P2-10③ AppShell 草稿门接线（D2）', { timeout: SHELL_RENDER_TI
   })
 
   it('保存失败 ⇒ 保留原窗与草稿，并给出可见失败提示（绝不静默关闭）', async () => {
-    const page = await renderShell({ upsertError: new Error('provider-secret-vault-write-failed'), extraTabs: ['assistants'] })
+    const page = await renderShell({ upsertError: new Error('provider-secret-vault-write-failed'), extraTabs: ['home'] })
     await enterApiKey(page.container, apiKeyFixture)
     const settingsKey = page.settingsKey()
     const otherKey = page.tabKeys().find((key) => key !== settingsKey)!
@@ -152,7 +152,7 @@ describe('P2-10③ AppShell 草稿门接线（D2）', { timeout: SHELL_RENDER_TI
   })
 
   it('干净（无草稿）时静默关闭：不弹门、不保存', async () => {
-    const page = await renderShell({ extraTabs: ['assistants'] })
+    const page = await renderShell({ extraTabs: ['home'] })
     const settingsKey = page.settingsKey()
     const otherKey = page.tabKeys().find((key) => key !== settingsKey)!
 
@@ -169,7 +169,7 @@ describe('P2-10③ AppShell 草稿门接线（D2）', { timeout: SHELL_RENDER_TI
 /*
  * 2026-11-06 起：**没有可恢复的活动页时，壳层会自己打开声明了「首页」的那一页**（默认首页契约，口径 A）。
  * 所以「零页签」不再是这些夹具的现实起点：不预置一页，壳层会先补开首页，页签集合就不再只有本用例关心的那个。
- * 需要「只有设置页」的用例改成 `extraTabs: ['assistants']`（＝用户上次停在别处），这正是真机的常态。
+ * 需要「只有设置页」的用例改成 `extraTabs: ['home']`（＝用户上次停在别处），这正是真机的常态。
  */
 
 /* ────────────────────────── 真实 AppShell + 受控 .tabs.* 桥 ────────────────────────── */
@@ -262,6 +262,13 @@ function installPlatform(options: { upsertError?: Error } = {}) {
       },
       settings: { get: vi.fn(async () => ({ ...createDefaultAppSettings(), language: 'en-US' })) },
       modelProviders: { list, upsert },
+      dsh: {
+        attach: vi.fn(async () => ({ status: 'starting' })),
+        detach: vi.fn(async () => undefined),
+        setBounds: vi.fn(async () => undefined),
+        status: vi.fn(async () => ({ status: 'starting' })),
+        retry: vi.fn(async () => ({ status: 'starting' }))
+      },
       workspace: {
         tabsGetSnapshot: vi.fn(async () => ({ status: 'ok', snapshot: snapshot() })),
         tabsCommand,

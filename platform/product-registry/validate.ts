@@ -1,14 +1,13 @@
-import { existsSync, lstatSync, realpathSync, statSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { isAbsolute, relative, resolve } from 'node:path'
+import ts from 'typescript'
 
 import type {
   ProductManifest,
-  ProductAssistantTemplateRegistration,
   ProductMenuPageContribution,
   ProductSettingsSectionContribution,
   ProductShellContributions
 } from '../product-manifest'
-import { isAssistantTemplateGroupId } from '../ai/assistant-platform/library/assistantTemplateSchemas'
 import { isReservedShellRoutePath, RESERVED_SHELL_ROUTE_PATHS } from './reservedRoutes'
 import { isShellIconId } from './shellIconIds'
 import { createPanelRegistry, toProductPanelRegistration } from '../workspace/registry/panelRegistry'
@@ -17,6 +16,7 @@ import { WorkspaceRegistrationError } from '../workspace/contracts'
 import { ProductRegistryValidationError } from './validationError'
 export { ProductRegistryValidationError } from './validationError'
 import {
+  assertNotificationNamespace,
   assertNotificationEvents,
   assertNotificationProducerClaims,
   assertNotificationProducerPlatformDelivers,
@@ -70,6 +70,16 @@ export function toManifestExportName(productId: string): string {
   return `${camelCaseId}ProductManifest`
 }
 
+export function toNotificationCatalogExportName(productId: string): string {
+  const camelCaseId = productId.replace(/-([a-z0-9])/g, (_, character: string) => character.toUpperCase())
+  return `${camelCaseId}ProductNotifications`
+}
+
+export function toAgentToolCatalogExportName(productId: string): string {
+  const camelCaseId = productId.replace(/-([a-z0-9])/g, (_, character: string) => character.toUpperCase())
+  return `${camelCaseId}ProductAgentTools`
+}
+
 export function toGlobalContributionId(productId: string, localId: string): string {
   return `${productId}.${localId}`
 }
@@ -116,7 +126,45 @@ export function resolveContributionModulePath(productDir: string, modulePath: st
     throw new ProductRegistryValidationError(`Module path does not exist: ${modulePath}`)
   }
 
-  return absoluteBase
+  return match
+}
+
+/** 静态读源码里的导出名（生成期校验用）：直接导出、具名 re-export、export default 都认。 */
+function exportedNamesOf(filePath: string): ReadonlySet<string> {
+  const source = readFileSync(filePath, 'utf8')
+  const sourceFile = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const names = new Set<string>()
+  for (const statement of sourceFile.statements) {
+    const modifiers = ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined
+    const exported = modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) === true
+    if (ts.isExportDeclaration(statement)) {
+      if (statement.exportClause !== undefined && ts.isNamedExports(statement.exportClause)) {
+        for (const element of statement.exportClause.elements) names.add(element.name.text)
+      }
+      continue
+    }
+    if (ts.isExportAssignment(statement)) {
+      names.add('default')
+      continue
+    }
+    if (!exported) continue
+    if (modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword) === true) names.add('default')
+    if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name)) names.add(declaration.name.text)
+      }
+    } else if (
+      (ts.isFunctionDeclaration(statement)
+        || ts.isClassDeclaration(statement)
+        || ts.isInterfaceDeclaration(statement)
+        || ts.isTypeAliasDeclaration(statement)
+        || ts.isEnumDeclaration(statement))
+      && statement.name !== undefined
+    ) {
+      names.add(statement.name.text)
+    }
+  }
+  return names
 }
 
 function collectUniqueLocalIds(contributions: readonly { id: string }[], label: string): void {
@@ -126,33 +174,6 @@ function collectUniqueLocalIds(contributions: readonly { id: string }[], label: 
       throw new ProductRegistryValidationError(`Duplicate ${label} id within product: ${contribution.id}`)
     }
     seen.add(contribution.id)
-  }
-}
-
-function validateProductAssistantTemplate(contribution: ProductAssistantTemplateRegistration): void {
-  assertKebabCaseId(contribution.id, `assistant template id "${contribution.id}"`)
-  assertLocalizedText(contribution.name, `assistant template "${contribution.id}" name`)
-  assertLocalizedText(contribution.prompt, `assistant template "${contribution.id}" prompt`)
-  if (!Number.isInteger(contribution.version) || contribution.version <= 0) {
-    throw new ProductRegistryValidationError(
-      `assistant template "${contribution.id}" version must be a positive integer`
-    )
-  }
-  for (const group of contribution.groups ?? []) {
-    if (!isAssistantTemplateGroupId(group)) {
-      throw new ProductRegistryValidationError(
-        `Unknown assistant template group "${String(group)}" for "${contribution.id}"`
-      )
-    }
-  }
-  if (
-    contribution.installPolicy !== undefined &&
-    contribution.installPolicy !== 'library-only' &&
-    contribution.installPolicy !== 'auto-install'
-  ) {
-    throw new ProductRegistryValidationError(
-      `Invalid assistant template install policy for "${contribution.id}": ${String(contribution.installPolicy)}`
-    )
   }
 }
 
@@ -252,9 +273,10 @@ export function validateDiscoveredProductManifest(
 
   assertLocalizedText(manifest.name, `product "${productId}" name`)
   assertPublishableEventTopics(manifest, productId)
-  assertNotificationEvents(manifest, productId)
-  assertNotificationProducerClaims(manifest, productId)
-  assertNotificationProducerPlatformDelivers(manifest, productId)
+  const notificationNamespace = assertNotificationNamespace(manifest, productId)
+  assertNotificationEvents(manifest, notificationNamespace)
+  assertNotificationProducerClaims(manifest, notificationNamespace)
+  assertNotificationProducerPlatformDelivers(manifest, notificationNamespace)
 
   const reservedProductIds = RESERVED_SHELL_ROUTE_PATHS.map((routePath) => routePath.slice(1))
   if (reservedProductIds.includes(productId)) {
@@ -285,7 +307,6 @@ export function validateDiscoveredProductManifest(
     panelRegistry.register(registrations[index])
   }
   panelRegistry.seal()
-  collectUniqueLocalIds(manifest.assistantTemplates ?? [], 'assistant template')
   const serviceMethods = new Set<string>()
   for (const route of manifest.serviceRoutes) {
     const method = route.method.trim()
@@ -303,15 +324,35 @@ export function validateDiscoveredProductManifest(
     validateSettingsSectionContribution(productId, productDir, contribution, globalSettingsIds)
   }
 
-  // 一次性窗口入口：不进菜单，但模块必须真实存在——否则壳层要到主进程起窗口那一刻才发现，
-  // 而那时正在出图，报错只会变成「这次没图」。
-  collectUniqueLocalIds(shellContributions.windowEntries ?? [], 'window entry')
-  for (const contribution of shellContributions.windowEntries ?? []) {
-    assertKebabCaseId(contribution.id, `window entry id "${contribution.id}"`)
+  // 渲染层启动模块（§11.1.2 ⑧）：模块必须真实存在——否则首次启动的头像等副作用静默丢失，
+  // 要等到用户看见空头像、还恰巧没打开过产品页才发现。
+  for (const contribution of shellContributions.rendererBootModules ?? []) {
+    if (typeof contribution?.module !== 'string') {
+      throw new ProductRegistryValidationError('Renderer boot module must declare a module path')
+    }
     resolveContributionModulePath(productDir, contribution.module)
   }
 
-  for (const contribution of manifest.assistantTemplates ?? []) {
-    validateProductAssistantTemplate(contribution)
+  // 首页页头动作（§9.12）：id 不重复、module 文件存在、export 在文件里真实存在；
+  // 跨产品「至多一个产品声明」在生成期汇总时判，单个产品看不到别人。
+  collectUniqueLocalIds(shellContributions.homeHeaderActions ?? [], 'home header action')
+  for (const contribution of shellContributions.homeHeaderActions ?? []) {
+    if (typeof contribution.id !== 'string' || contribution.id.trim() === '') {
+      throw new ProductRegistryValidationError('Home header action id must be a non-empty string')
+    }
+    if (typeof contribution.order !== 'number' || !Number.isFinite(contribution.order)) {
+      throw new ProductRegistryValidationError(`Home header action "${contribution.id}" order must be a finite number`)
+    }
+    const moduleFile = resolveContributionModulePath(productDir, contribution.module)
+    const exportName = contribution.export ?? 'default'
+    if (typeof exportName !== 'string' || exportName.trim() === '') {
+      throw new ProductRegistryValidationError(`Home header action "${contribution.id}" export must be a non-empty string`)
+    }
+    if (!exportedNamesOf(moduleFile).has(exportName)) {
+      throw new ProductRegistryValidationError(
+        `Home header action export "${exportName}" not found in ${contribution.module}`
+      )
+    }
   }
+
 }

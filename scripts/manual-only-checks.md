@@ -11,16 +11,15 @@
 
 | 脚本 | 什么时候跑 | 谁跑 | 证据形式 |
 |---|---|---|---|
-| `pnpm demo:verify` | 改动涉及示例模式（`sample mode`）或它的示例数据时；发布前若有涉及则跑一次 | 改这块的实现方 | 退出码 0 + 报告里"示例场景与断言条数"那一行 |
 | `pnpm channel:acceptance` | 改动涉及真实通道投递（绑定、鉴权、出站限流）时；需要真机与真实凭据 | 通道线实现方 | 退出码 0 + 一份"哪个通道、哪条消息、落到了哪个设备/会话"的记录 |
 | `pnpm discord:smoke`（`--probe`，或 `--send <频道 id> "文本"`） | 改 Discord 网关/投递，或要在真机确认「这条通道真的通」时；**必须对真外网跑**，本机直连不通时加 `--proxy http://127.0.0.1:7888` | 有该 bot 凭据的人（Token 只从 `$DSH_SECRET_DISCORD_BOT_TOKEN` 读，不落盘、不打印） | 一行脱敏 JSON：`--probe` 出 `ok:true` 且 `guilds ≥ 1`；`--send` 出 `messageId`，并与手机/客户端里那条消息对照 |
 | `pnpm slack:smoke`（`--probe`，或 `--send <频道 id> "文本"`） | 改 Slack Socket Mode/投递，或要在真机确认「App Token 与 Socket Mode 都真的能用」时；同样要对真外网跑，可加 `--proxy` | 有该 App 两把 token 的人（`$DSH_SECRET_SLACK_BOT_TOKEN` / `$DSH_SECRET_SLACK_APP_TOKEN`） | 一行脱敏 JSON：`--probe` 出 `ok:true` 且 `socket:"hello"`（证到「拿到 Socket Mode 地址并连上」）；`--send` 出 `messageId`（Slack 的 `ts`） |
 | `pnpm telegram:smoke`（`--probe`，或 `--send <chatId> "文本"`） | 改 Telegram 轮询/投递，或要在真机确认「Token 活着、能收到更新」时；要对真外网跑，本机直连不通时加 `--proxy http://127.0.0.1:7888` | 有该 bot 凭据的人（Token 只从 `$DSH_SECRET_TELEGRAM_BOT_TOKEN` 读，不落盘、不打印） | 一行脱敏 JSON：`--probe` 出 `ok:true` 且带 `botUsername` + `updates`（短轮询一次真的回来了）；`--send` 出 `messageId`，并与手机里那条消息对照 |
 | `pnpm qq:smoke`（`--probe`） | 改 QQ 凭据交换/网关，或要在真机确认「app_id+secret 换得到 token、且 token 拿得到 wss 接入点」时；要对真外网跑，本机直连不通时加 `--proxy http://127.0.0.1:7888` | 有该机器人凭据的人（`$DSH_SECRET_QQ_APP_ID` / `$DSH_SECRET_QQ_CLIENT_SECRET`，不落盘、不打印） | 一行脱敏 JSON：`ok:true` 且带 `expiresIn` 与 `gatewayHost`（只打 host，网关 URL 里带着 token）；失败时 `step` 指出断在 `token` 还是 `gateway` |
 | `pnpm lark:smoke`（`--probe`，或 `--send <chatId> "文本"`；可加 `--base <url>` 换 REST 基址） | 改飞书长连接/投递，或要在真机确认「凭据活着、长连接建得起来」时；要对真外网跑，本机直连不通时加 `--proxy http://127.0.0.1:7888` | 有该应用凭据的人（`$DSH_SECRET_LARK_APP_ID` / `$DSH_SECRET_LARK_APP_SECRET`，不落盘、不打印） | 一行脱敏 JSON：`--probe` 出 `ok:true` 且 `socket:"connected"`（鉴权 + 真长连接两步）；`--send` 出 `messageId`。失败时 `step` 指出断在 `proxy` / `token` / `socket` / `send`。**`--base` 只影响 REST 两步**，长连接域名见输出里的 `socketOrigin`；两个域名各跑一次，`step:"token"` 一过一拒就说明是域名问题 |
-| `pnpm dsh:update` | 升级随包 DSH 版本时（`--to <精确版本>`）：改写 `bypass-dsh-layout.mjs` 的 `DSH_PINNED_VERSION` 并跑钉住它的两条用例，红了恢复文件 | 发版的人 | 输出新版本号 + 两条用例通过 + 退出码 0 |
+| `pnpm dsh:update` | 升级随包 DSH 版本时（`--to <精确版本>`）：改写 `dsh-layout.mjs` 的 `DSH_PINNED_VERSION` 并跑钉住它的两条用例，红了恢复文件 | 发版的人 | 输出新版本号 + 两条用例通过 + 退出码 0 |
 | `pnpm check:boot-page` | 改动或审查启动失败页（`bootFailurePage`）的布局时 | 改这块的实现方 | 五条通过行（每行含卡片宽度与三个按钮高度）+ 退出码 0 |
-| `pnpm check:layer-independence` | 改能力层边界/别名，或搬动能力层文件后；三层边界的 G4「可删除性」检查：构造只有 `platform` + `data-capabilities` + `products/generated` 的临时 tsconfig 跑 `tsc --noEmit`。不进 `verify`（实测 **43.1 秒**，`real 43.54s`：2026-12-15 22:56，HEAD `4c2967901`，退出码 0；进不进链由用户/Chief 定） | 改三层边界的实现方 | 退出码 0（`tsc` 无输出）；红时点名哪个能力层文件 import 了产品 |
+| `pnpm check:layer-independence` | 改能力层边界/别名，或搬动能力层文件后；三层边界的 G4「可删除性」检查：构造只有 `platform` + `capabilities` + `products/generated` 的临时 tsconfig 跑 `tsc --noEmit`。不进 `verify`（实测 **43.1 秒**，`real 43.54s`：2026-12-15 22:56，HEAD `4c2967901`，退出码 0；进不进链由用户/Chief 定） | 改三层边界的实现方 | 退出码 0（`tsc` 无输出）；红时点名哪个能力层文件 import 了产品 |
 | `pnpm report:layer-identity` | 判某个目录能不能搬进能力层时（G7 报告）：按目录输出四列：①身份符号计数 / ②活跃提交（只算 `edit`）/ `bulk`（不计）/ ③对外类型面；判据是 ①=0 且 ②=0 且 ③干净——合并提交不计，单笔 ≥100 个文件的批量提交单列 `bulk`（口径见三层文档 v3 §6.1）；`--self-check` 校对 askbot ①4 ②active0、cockpit ①0 ②active0 | 做三层迁移盘点的人 | 三列报告 + `[bulk]` 行；`--self-check` 通过并印出这两个校准值 |
 | `pnpm seed:briefing-history` | 需要造「那一次已清理」的门槛 5 证据时；只写**临时目录**（`--out /tmp/...`），再用 `MACROBAY_USER_DATA` 指向它起应用 | 取这部分证据的人 | 临时目录里的 `daily-briefings.sqlite` 与 `daily-brief-sessions.sqlite` + 指向该目录的截图 |
 | `pnpm docs:event-ids` | 改动通知事件 id、或改文档里引用这些 id 的段落时 | 改这块的实现方 | 报告里 `197 篇文档 / N 个已声明事件 id / 零处对不上` 那一行 + 退出码 0（**不接受 `skipped`**） |
@@ -72,8 +71,8 @@ TypeScript 认识的通配，主 typecheck 与它一起暴露债务，按 `produ
 
 ## 与发布的关系
 
-`demo:verify` 与 `channel:acceptance` 同时列在 `docs-private/10-development/release-process.md`
-的发布检查单里——只写在这里而发布时没人看，等于又造一个孤儿。
+`channel:acceptance` 列在 `docs-private/10-development/release-process.md` 的发布检查单里——
+只写在这里而发布时没人看，等于又造一个孤儿。
 
 ## `release:preflight` 为什么不进 `verify`
 

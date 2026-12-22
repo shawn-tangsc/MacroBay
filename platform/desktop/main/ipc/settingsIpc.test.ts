@@ -52,8 +52,6 @@ function ports(overrides: Partial<SettingsIpcPorts> = {}) {
   }
   const base: SettingsIpcPorts = {
     settings,
-    ensureDefaultAssistantSeed: vi.fn(async () => undefined),
-    refreshBuiltinSeedCopy: vi.fn(async () => undefined),
     refreshShellTimeZone: vi.fn(async () => 'UTC'),
     notifyPreferencesChanged: vi.fn()
   }
@@ -68,7 +66,7 @@ describe('settings ipc surface', () => {
     expect(channels).toEqual(EXPECTED_CHANNELS)
   })
 
-  it('keeps a language save driving the seed copy, the zone refresh and one preference notification', async () => {
+  it('keeps a language save driving the zone refresh and one preference notification', async () => {
     const { ports: p } = ports()
     const listeners = new Map<string, (...args: unknown[]) => unknown>()
     registerSettingsIpc(
@@ -78,8 +76,6 @@ describe('settings ipc surface', () => {
 
     await listeners.get('platform:settings-update')!({}, { language: 'en-US' })
 
-    expect(p.ensureDefaultAssistantSeed).toHaveBeenCalledOnce()
-    expect(p.refreshBuiltinSeedCopy).toHaveBeenCalledWith('en-US')
     expect(p.refreshShellTimeZone).toHaveBeenCalledOnce()
     expect(p.notifyPreferencesChanged).toHaveBeenCalledOnce()
     expect(p.settings.notifyCommitted).toHaveBeenCalledOnce()

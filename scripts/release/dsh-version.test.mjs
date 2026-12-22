@@ -10,7 +10,7 @@ import {
   readPinnedDshVersion,
   replacePinnedDshVersion
 } from './dsh-version.mjs'
-import { DSH_PINNED_VERSION, NODE_RUNTIME_VERSION } from './bypass-dsh-layout.mjs'
+import { DSH_PINNED_VERSION, NODE_RUNTIME_VERSION } from './dsh-layout.mjs'
 
 /**
  * 升级入口的判据。每条对应一种「看起来升级完了、装出来却不对」：
@@ -47,7 +47,7 @@ describe('钉住版本的读写', () => {
   })
 
   it('仓库里真实的那个常量认得出来，与导出值一致', () => {
-    const source = readFileSync(join(process.cwd(), 'scripts/release/bypass-dsh-layout.mjs'), 'utf8')
+    const source = readFileSync(join(process.cwd(), 'scripts/release/dsh-layout.mjs'), 'utf8')
     expect(readPinnedDshVersion(source)).toBe(DSH_PINNED_VERSION)
   })
 })
@@ -92,7 +92,7 @@ describe('随包 Node 够不够', () => {
 describe('下一步命令', () => {
   it('打印 stage 与打包命令，且带上目标版本', () => {
     const steps = nextSteps({ version: '0.4.0' }).join('\n')
-    expect(steps).toContain('pnpm stage:bypass-dsh:darwin-arm64')
+    expect(steps).toContain('pnpm stage:dsh:darwin-arm64')
     expect(steps).toContain('0.4.0')
     expect(steps).toContain('electron-builder')
   })

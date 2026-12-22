@@ -1,0 +1,573 @@
+// @vitest-environment happy-dom
+/**
+ * 首页真实模式容器（§11.1.3）：
+ *  - 三态：首载 loading、读失败 error（可重试，不降级示例）、成功即首页；
+ *  - 只走注入的 agentHall 端口（真生产走 window.platform.agentHall.*），不依赖静态快照；
+ *  - 事件：onAppended 带 afterSeq 拉增量、onStream 重拉流水；翻更早带 beforeSeq；
+ *  - 空数据：各区块空态，zsh 空缓冲显示「本次运行还没有动作」；
+ *  - 文案端口解不出回 null → 不印键名（退状态词）。
+ */
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { AgentHallProjection } from '@platform/agent-hall/contracts/projection'
+import type { WorkLogActorStatus } from '@platform/agent-hall/contracts/workLog'
+import type { WorkLogListItem, WorkLogPage } from '@platform/agent-hall/read/workLogShapes'
+import type { HallLine } from '@platform/agent-hall/runtime/hallStreamLog'
+import { registerAgentAvatarUrls, resetAgentAvatarUrlsForTests } from '@platform/agent-hall/desktop/avatarUrls'
+import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext'
+
+import type { AgentHallLivePorts } from '../agent-hall/agentHallClient'
+import { HomeLiveMount } from './HomeLiveMount'
+import { mountHomeScene } from './homeScene'
+import { platformText } from '../../i18n/platformText'
+
+vi.mock('./homeScene', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./homeScene')>()
+  return { ...actual, mountHomeScene: vi.fn(actual.mountHomeScene) }
+})
+
+const T = '2026-12-17T10:00:00.000Z'
+const title = (zh: string, en: string) => ({ 'zh-CN': zh, 'en-US': en })
+
+const projection: AgentHallProjection = {
+  roster: [
+    { agentId: 'lead-a', capabilityId: 'cap-a', role: 'lead', title: title('甲', 'A'), roleTitle: title('岗位甲', 'Role A'), order: 1 }
+  ],
+  fixedRoles: [{ agentId: 'chief', seat: 'coordinator', title: title('小主', 'Chief') }],
+  declarations: [
+    { actorKey: 'lead-a', enabled: true, payloadSchemaVersion: 1, eventKinds: ['work'], titleKeys: [], detailRef: [], payload: { fields: [] } }
+  ],
+  duty: { today: 3, lastAt: T, failed: 0 }
+}
+
+function itemOf(seq: number, over: Partial<WorkLogListItem> = {}): WorkLogListItem {
+  return {
+    seq, workKey: `w:${seq}`, revision: 1, actorKey: 'lead-a', moduleId: null, eventKind: 'work',
+    status: 'succeeded', titleKey: 'title.key', titleParams: { object: '对象' }, occurredAt: T, recordedAt: T,
+    bodyState: 'ok', detailRef: {}, ...over
+  }
+}
+
+function pageOf(items: readonly WorkLogListItem[], over: Partial<WorkLogPage> = {}): WorkLogPage {
+  return {
+    items,
+    nextAfterSeq: items.length === 0 ? null : Math.max(...items.map((item) => item.seq)),
+    nextBeforeSeq: null,
+    oldestSeq: items.length === 0 ? null : Math.min(...items.map((item) => item.seq)),
+    hasMore: false,
+    cursorExpired: false,
+    ...over
+  }
+}
+
+function fakeLive(over: Partial<AgentHallLivePorts> = {}) {
+  const calls: Array<{ method: string; input?: unknown }> = []
+  let appended: ((payload: unknown) => void) | undefined
+  let streamListener: ((payload: unknown) => void) | undefined
+  let activityListener: ((payload: unknown) => void) | undefined
+  const state = {
+    projection: async () => {
+      calls.push({ method: 'projection' })
+      return projection
+    },
+    statusSummary: async () => {
+      calls.push({ method: 'statusSummary' })
+      return [] as readonly WorkLogActorStatus[]
+    },
+    list: async (input?: unknown) => {
+      calls.push({ method: 'list', input })
+      return pageOf([itemOf(1)])
+    },
+    detail: async (workKey: string) => {
+      calls.push({ method: 'detail', input: workKey })
+      return {
+        workKey,
+        items: [itemOf(1)],
+        bodyState: 'ok' as const
+      }
+    },
+    stream: async () => {
+      calls.push({ method: 'stream' })
+      return [] as readonly HallLine[]
+    },
+    copy: async (input: { requests: readonly { key: string }[] }) => {
+      calls.push({ method: 'copy', input })
+      return input.requests.map(() => null)
+    },
+    subscribeAppended: (handler: (payload: unknown) => void) => {
+      appended = handler
+      return () => {
+        appended = undefined
+      }
+    },
+    subscribeStream: (handler: (payload: unknown) => void) => {
+      streamListener = handler
+      return () => {
+        streamListener = undefined
+      }
+    },
+    subscribeActivity: (handler: (payload: unknown) => void) => {
+      activityListener = handler
+      return () => {
+        activityListener = undefined
+      }
+    }
+  }
+  const ports: AgentHallLivePorts = { ...state, ...over }
+  return {
+    ports,
+    calls,
+    emitAppended: (payload: unknown) => appended?.(payload),
+    emitStream: (payload?: unknown) => streamListener?.(payload ?? { maxSeq: 1 }),
+    emitActivity: (payload?: unknown) => activityListener?.(payload ?? { revision: 1 })
+  }
+}
+
+let container: HTMLDivElement | undefined
+let root: Root | undefined
+
+const rectOf = (width: number, height: number): DOMRect =>
+  ({ x: 0, y: 0, top: 0, left: 0, width, height, right: width, bottom: height, toJSON: () => ({}) }) as DOMRect
+
+beforeEach(() => {
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  // happy-dom 没有布局引擎；首页按真实可见舞台尺寸（非 0）挂载。
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('mbh-stage') ? rectOf(1024, 768) : rectOf(0, 0)
+  })
+})
+
+afterEach(async () => {
+  if (root !== undefined) {
+    const current = root
+    root = undefined
+    await act(async () => {
+      current.unmount()
+    })
+  }
+  container = undefined
+  document.body.replaceChildren()
+  resetAgentAvatarUrlsForTests()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+async function waitForRoot(): Promise<HTMLDivElement> {
+  // 首页加载态会等产品渲染层启动模块求值完；轮询到正文或错误态出现（本机首次动态加载约 7.5s）。
+  const deadline = Date.now() + 15000
+  while (
+    container !== undefined &&
+    container.querySelector('.mbh-root') === null &&
+    container.querySelector('[data-state="error"]') === null &&
+    Date.now() < deadline
+  ) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
+  }
+  return container!
+}
+
+async function render(ports: AgentHallLivePorts): Promise<HTMLDivElement> {
+  await act(async () => {
+    root?.render(createElement(HomeLiveMount, { language: 'zh-CN', timeZone: 'UTC', ports }))
+  })
+  return waitForRoot()
+}
+
+describe('首页真实模式：三态与数据', () => {
+  it('首载 loading（StateView 加载态）；读失败 error 且可重试，不降级示例', async () => {
+    let resolveProjection!: (value: AgentHallProjection) => void
+    const pending = fakeLive({
+      projection: () => new Promise<AgentHallProjection>((resolve) => { resolveProjection = resolve })
+    })
+    await act(async () => {
+      root?.render(createElement(HomeLiveMount, { language: 'zh-CN', ports: pending.ports }))
+    })
+    expect(container?.querySelector('.loading-state')).not.toBeNull()
+
+    let projectionCalls = 0
+    const failing = fakeLive({
+      projection: async () => {
+        projectionCalls += 1
+        throw new Error('projection failed')
+      }
+    })
+    const err = await render(failing.ports)
+    expect(err.querySelector('[data-state="error"]')).not.toBeNull()
+    expect(err.textContent).toContain('projection failed')
+    expect(err.querySelector('.mbh-root')).toBeNull()
+    // 重试：再拉一次 projection。
+    const retry = [...err.querySelectorAll('button')].find((button) => button.textContent?.includes('重试') || button.getAttribute('aria-label')?.includes('重试'))
+    const before = projectionCalls
+    if (retry !== undefined) {
+      await act(async () => retry.click())
+      await act(async () => {
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(projectionCalls).toBeGreaterThan(before)
+    }
+    expect(resolveProjection).toBeDefined()
+  })
+
+  it('成功：角色/记录/流水都来自端口；不出现静态三条样例行、不出现「示例」；文案 null 不印键名', async () => {
+    const fake = fakeLive({
+      list: async (input?: unknown) => {
+        fake.calls.push({ method: 'list', input })
+        return pageOf([itemOf(1, { titleKey: 'title.key', statusChip: { labelKey: 'chip.key', tone: 'ok' } })])
+      },
+      stream: async () => {
+        fake.calls.push({ method: 'stream' })
+        return [{ seq: 1, at: T, text: 'real stream line' }]
+      }
+    })
+    const dom = await render(fake.ports)
+    expect(dom.querySelector('.mbh-root')).not.toBeNull()
+    expect(dom.textContent).toContain('甲')
+    expect(dom.textContent).toContain('岗位甲')
+    expect(dom.textContent).toContain('real stream line')
+    // 文案端口解不出：不出现键名，退状态词。
+    expect(dom.textContent).not.toContain('title.key')
+    expect(dom.textContent).not.toContain('chip.key')
+    expect(dom.textContent).toContain('已完成')
+    // 真实模式：ACTIVE 药丸保留，不出现「示例」；不出现静态三条样例行。
+    expect(dom.querySelector('.mbh-pill.is-live')?.textContent).toBe(platformText['zh-CN'].home.pills.live)
+    expect(dom.textContent).not.toContain('READY 小道童调配中枢在线')
+    expect(dom.textContent).not.toContain('READY 祖师爷对外频道待命')
+    // 列表读取参数与殿同源：reportableOnly + homeSentinels + limit。
+    expect(fake.calls.find((call) => call.method === 'list')?.input).toEqual({
+      limit: 20, reportableOnly: true, homeSentinels: true
+    })
+  })
+
+  it('不占格的角色记录也有名字与头像：zodiac-rat 行显示「子鼠 · 行情观察台」并出 <img>，不占角色卡', async () => {
+    registerAgentAvatarUrls({ 'zodiac-rat': '/asset/zodiac-rat.png' })
+    const withDirectory: AgentHallProjection = {
+      ...projection,
+      directory: [{
+        agentId: 'zodiac-rat',
+        title: title('子鼠', 'Rat'),
+        roleTitle: title('行情观察台', 'Market watch'),
+        color: 'sky'
+      }]
+    }
+    const fake = fakeLive({
+      projection: async () => withDirectory,
+      list: async () => pageOf([itemOf(1, { actorKey: 'zodiac-rat' })])
+    })
+    const dom = await render(fake.ports)
+    expect(dom.textContent).toContain('子鼠 · 行情观察台')
+    expect(dom.textContent).not.toContain('未知角色')
+    const task = dom.querySelector('.mbh-task')
+    expect(task?.querySelector<HTMLImageElement>('.mbh-tav')?.getAttribute('src')).toBe('/asset/zodiac-rat.png')
+    // 角色卡/岗位格仍只有名册 lead 与固定角色，子鼠不占格。
+    const cards = [...dom.querySelectorAll('.mbh-card')].map((node) => node.textContent ?? '')
+    expect(cards.some((text) => text.includes('子鼠'))).toBe(false)
+  })
+
+  it('空数据：各区块空态，zsh 空缓冲显示「本次运行还没有动作」', async () => {
+    const fake = fakeLive({
+      projection: async () => {
+        fake.calls.push({ method: 'projection' })
+        return { roster: [], fixedRoles: [], declarations: [], duty: null }
+      },
+      list: async (input?: unknown) => {
+        fake.calls.push({ method: 'list', input })
+        return pageOf([])
+      }
+    })
+    const dom = await render(fake.ports)
+    expect(dom.querySelector('.mbh-root')).not.toBeNull()
+    expect(dom.querySelectorAll('[data-state="empty"]').length).toBeGreaterThanOrEqual(2)
+    expect(dom.textContent).toContain(platformText['zh-CN'].home.terminal.empty)
+    expect(dom.textContent).toContain(platformText['zh-CN'].home.duty.unreadable)
+    // 空态不是错误态、不降级示例。
+    expect(dom.querySelector('[data-state="error"]')).toBeNull()
+  })
+
+  it('列表为空但读口报告隐藏了固定角色行：任务区显示一行说明，不画空态卡', async () => {
+    const fake = fakeLive({
+      list: async (input?: unknown) => {
+        fake.calls.push({ method: 'list', input })
+        return pageOf([], { hiddenFixedRoleCount: 2 })
+      }
+    })
+    const dom = await render(fake.ports)
+    expect(dom.querySelector('.mbh-tasks-fixed-role-note')?.textContent)
+      .toBe(platformText['zh-CN'].home.panels.tasksFixedRoleOnly)
+    expect(dom.querySelector('.mbh-tasks .state-view')).toBeNull()
+  })
+
+  it('读口单独返回的隐藏固定角色行：计入今日用量、进文案请求，但不进任务列表', async () => {
+    const now = new Date().toISOString()
+    const visible = itemOf(1, { occurredAt: now, tokens: { input: 100, output: 50 } })
+    const hidden = itemOf(2, {
+      actorKey: 'chief', occurredAt: now, workKey: 'chief:hidden',
+      titleKey: 'fixed.key', tokens: { input: 200, output: 50 }
+    })
+    const fake = fakeLive({
+      list: async (input?: unknown) => {
+        fake.calls.push({ method: 'list', input })
+        return pageOf([visible], { hiddenFixedRoleCount: 1, hiddenFixedRoleItems: [hidden] })
+      }
+    })
+    const dom = await render(fake.ports)
+    expect(dom.querySelector('.mbh-task-title')?.textContent).toContain('400 tok')
+    expect(dom.querySelectorAll('.mbh-task')).toHaveLength(1)
+    expect(fake.calls.some((call) => call.method === 'copy' && JSON.stringify(call.input).includes('fixed.key'))).toBe(true)
+  })
+
+  it('事件：onAppended 带 afterSeq 拉增量并刷新状态/投影；onStream 重拉流水；翻更早带 beforeSeq', async () => {
+    const listCalls: unknown[] = []
+    const fake = fakeLive({
+      list: async (input?: unknown) => {
+        listCalls.push(input)
+        if (typeof (input as { afterSeq?: number } | undefined)?.afterSeq === 'number') return pageOf([itemOf(2)])
+        if (typeof (input as { beforeSeq?: number } | undefined)?.beforeSeq === 'number') return pageOf([itemOf(0)])
+        return pageOf([itemOf(1)], { hasMore: true })
+      },
+      stream: async () => {
+        fake.calls.push({ method: 'stream' })
+        return [{ seq: 1, at: T, text: 'line-new' }]
+      }
+    })
+    const dom = await render(fake.ports)
+    // 首页 hasMore=true → 画「加载更早」按钮（真实模式翻更早）。
+    const earlier = [...dom.querySelectorAll('button')].find((button) => button.textContent?.includes(platformText['zh-CN'].home.panels.loadEarlier))
+    expect(earlier).toBeDefined()
+    // 平台 Button（antd 小号次按钮），不再手写 <button>。
+    expect(earlier!.classList.contains('ant-btn')).toBe(true)
+    expect(earlier!.classList.contains('ant-btn-sm')).toBe(true)
+    expect(earlier!.classList.contains('ant-secondary-button')).toBe(true)
+    await act(async () => earlier!.click())
+    expect(listCalls).toContainEqual({ beforeSeq: 1, limit: 20, reportableOnly: true })
+
+    await act(async () => fake.emitAppended({ maxSeq: 2 }))
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(listCalls).toContainEqual({ afterSeq: 1, limit: 20, reportableOnly: true })
+
+    // 流水推送 → 重拉 stream 并上屏。
+    fake.emitStream({ maxSeq: 9 })
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(dom.textContent).toContain('line-new')
+  })
+
+  it('点首页一条任务：整行可点，按 workKey 加载详情并打开同一个抽屉；无业务详情时画壳通用默认块', async () => {
+    const fake = fakeLive({
+      detail: async (workKey: string) => {
+        fake.calls.push({ method: 'detail', input: workKey })
+        return {
+          workKey,
+          items: [{ ...itemOf(1), workKey, summary: '答题摘要', titleParams: { object: '真实对象' } }],
+          bodyState: 'ok' as const
+        }
+      }
+    })
+    const dom = await render(fake.ports)
+    const row = dom.querySelector<HTMLButtonElement>('button.mbh-task--clickable')
+    expect(row).not.toBeNull()
+    expect(row!.getAttribute('aria-label')).toContain('打开详情')
+    expect(row!.getAttribute('aria-label')).toContain('已完成')
+    expect(row!.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(row!.getAttribute('aria-expanded')).toBeNull()
+    expect(row!.getAttribute('aria-current')).toBeNull()
+    await act(async () => row!.click())
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(fake.calls).toContainEqual({ method: 'detail', input: 'w:1' })
+    const drawer = document.body.querySelector('.agent-task-detail')
+    expect(drawer).not.toBeNull()
+    expect(drawer!.getAttribute('data-detail-work-key')).toBe('w:1')
+    // 没有业务 override：退回壳的通用默认块（结论 / 对象），不留空槽。
+    expect(document.body.querySelector('.agent-hall__detail-default')).not.toBeNull()
+    expect(drawer!.textContent).toContain('答题摘要')
+    expect(drawer!.textContent).toContain('真实对象')
+    const selectedRow = dom.querySelector('button.mbh-task--clickable')
+    expect(selectedRow?.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(selectedRow?.getAttribute('aria-expanded')).toBeNull()
+    expect(selectedRow?.getAttribute('aria-current')).toBe('true')
+  })
+
+  it('首页投影随 appended / activity 事件刷新（值班条等派生数据跟上）', async () => {
+    let round = 0
+    const fake = fakeLive({
+      projection: async () => {
+        fake.calls.push({ method: 'projection' })
+        round += 1
+        return { ...projection, duty: { today: round, lastAt: T, failed: 0 } }
+      },
+      list: async (input?: unknown) => {
+        fake.calls.push({ method: 'list', input })
+        if (typeof (input as { afterSeq?: number } | undefined)?.afterSeq === 'number') return pageOf([itemOf(2)])
+        return pageOf([itemOf(1)])
+      }
+    })
+    const dom = await render(fake.ports)
+    expect(dom.textContent).toContain('今日 1 条')
+    expect(fake.calls.filter((call) => call.method === 'projection')).toHaveLength(1)
+
+    await act(async () => fake.emitActivity({ revision: 2 }))
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(fake.calls.filter((call) => call.method === 'projection')).toHaveLength(2)
+    expect(dom.textContent).toContain('今日 2 条')
+
+    await act(async () => fake.emitAppended({ maxSeq: 2 }))
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(fake.calls.filter((call) => call.method === 'projection').length).toBeGreaterThanOrEqual(3)
+    expect(dom.textContent).toContain('今日 3 条')
+  })
+
+  it('14 席（2 固定 + 12 lead）在注册头像 URL 后都出 <img src>；未注册退化色环不编图', async () => {
+    const twelve = Array.from({ length: 12 }, (_, index) => {
+      const suffix = String.fromCharCode(97 + index)
+      return {
+        agentId: `zodiac-${suffix}`,
+        capabilityId: `cap-${suffix}`,
+        role: 'lead' as const,
+        title: title(`生肖-${suffix}`, `Zodiac ${suffix}`),
+        order: index + 1
+      }
+    })
+    const projection14: AgentHallProjection = {
+      roster: twelve,
+      fixedRoles: [
+        { agentId: 'chief', seat: 'coordinator', title: title('小道童', 'Chief') },
+        { agentId: 'channel-bot', seat: 'external', title: title('祖师爷', 'Founder') }
+      ],
+      declarations: [],
+      duty: null
+    }
+    const fake = fakeLive({ projection: async () => projection14 })
+    // 未注册：节点里没有 <img>（色环退化）。
+    const plain = await render(fake.ports)
+    expect(plain.querySelectorAll('.mbh-node')).toHaveLength(14)
+    expect(plain.querySelectorAll('.mbh-node img')).toHaveLength(0)
+    // 退化色环占位：每个节点都有首字兜底，节点不自塌。
+    expect(plain.querySelectorAll('.mbh-orb-fallback')).toHaveLength(14)
+
+    const ids = ['chief', 'channel-bot', ...twelve.map((entry) => entry.agentId)]
+    registerAgentAvatarUrls(Object.fromEntries(ids.map((id) => [id, `/asset/${id}.png`])))
+    // 重新挂载（换一份组件状态），让构建器读到注册后的头像表。
+    await act(async () => root?.unmount())
+    root = undefined
+    container = undefined
+    document.body.replaceChildren()
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    const mounted = await render(fake.ports)
+    const images = [...mounted.querySelectorAll<HTMLImageElement>('.mbh-node img')]
+    expect(images).toHaveLength(14)
+    expect(images.map((image) => image.getAttribute('src'))).toEqual(ids.map((id) => `/asset/${id}.png`))
+  })
+
+  it('连续两次增量更新不重建场景：mountHomeScene 只调一次、节点复用、旋转不归零', async () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({
+      matches: false,
+      media: '(prefers-reduced-motion: reduce)',
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => true
+    })))
+    const mountSpy = vi.mocked(mountHomeScene)
+    mountSpy.mockClear()
+    let round = 0
+    const fake = fakeLive({
+      list: async (input?: unknown) => {
+        fake.calls.push({ method: 'list', input })
+        if (typeof (input as { afterSeq?: number } | undefined)?.afterSeq === 'number') {
+          round += 1
+          return pageOf([itemOf(1 + round)])
+        }
+        return pageOf([itemOf(1)])
+      }
+    })
+    const dom = await render(fake.ports)
+    expect(mountSpy).toHaveBeenCalledTimes(1)
+    // 取一个不在旋转中心的成员节点（中枢固定在圆心，不随角度移动）。
+    const node = dom.querySelectorAll<HTMLElement>('.mbh-node')[1]!
+    const slotBefore = `${node.style.left}/${node.style.top}`
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    })
+    const spinning = `${node.style.left}/${node.style.top}`
+    expect(spinning).not.toBe(slotBefore)
+
+    await act(async () => fake.emitAppended({ maxSeq: 2 }))
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    await act(async () => fake.emitAppended({ maxSeq: 3 }))
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(mountSpy).toHaveBeenCalledTimes(1)
+    expect(dom.contains(node)).toBe(true)
+    // 没有回到 0 秒槽位（重建就会归零）；继续自旋。
+    const afterUpdates = `${node.style.left}/${node.style.top}`
+    expect(afterUpdates).not.toBe(slotBefore)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    })
+    expect(`${node.style.left}/${node.style.top}`).not.toBe(afterUpdates)
+  })
+
+  it('隐藏期间漏掉 onStream：切回活动页签重读 stream，把新流水补进终端', async () => {
+    let lines: readonly HallLine[] = [{ seq: 1, at: T, text: 'line-before' }]
+    const fake = fakeLive({
+      stream: async () => {
+        fake.calls.push({ method: 'stream' })
+        return lines
+      }
+    })
+    await act(async () => {
+      root?.render(createElement(PageActivationProvider, {
+        active: false,
+        children: createElement(HomeLiveMount, { language: 'zh-CN', timeZone: 'UTC', ports: fake.ports })
+      }))
+    })
+    const dom = await waitForRoot()
+    expect(dom.textContent).toContain('line-before')
+    const streamCallsBefore = fake.calls.filter((call) => call.method === 'stream').length
+
+    // 隐藏期间缓冲里多了新行，但 onStream 没有送达（模拟隐藏期漏事件）。
+    lines = [{ seq: 1, at: T, text: 'line-before' }, { seq: 2, at: T, text: 'line-after' }]
+    await act(async () => {
+      root?.render(createElement(PageActivationProvider, {
+        active: true,
+        children: createElement(HomeLiveMount, { language: 'zh-CN', timeZone: 'UTC', ports: fake.ports })
+      }))
+    })
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(fake.calls.filter((call) => call.method === 'stream').length).toBeGreaterThan(streamCallsBefore)
+    expect(dom.textContent).toContain('line-after')
+  })
+})

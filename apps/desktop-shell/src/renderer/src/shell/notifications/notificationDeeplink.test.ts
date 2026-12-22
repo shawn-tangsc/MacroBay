@@ -10,7 +10,7 @@ import { resolveNotificationNavigation } from './notificationDeeplink'
  * 这几条钉的是优先级，不是实现：改优先级时先改这里，别让读者被送到别处。
  */
 describe('resolveNotificationNavigation', () => {
-  const products = [{ productId: 'market-intelligence', routePath: '/market-intelligence/intelligence' }]
+  const products = [{ productId: 'crypto', notificationNamespace: 'market-intelligence', routePath: '/crypto/intelligence' }]
 
   it('sends a settings deeplink to that section, even when a product id is also present', () => {
     expect(
@@ -18,13 +18,18 @@ describe('resolveNotificationNavigation', () => {
     ).toEqual({ navKey: 'settings', settingsPanelKey: 'intelligence-sources' })
   })
 
-  it('lands a failed task on its own panel and points at the row', () => {
-    // 只落面板不定位，读者还得自己在一张表里找那颗任务。
-    expect(resolveNotificationNavigation({ entityType: 'job-definition', entityId: 'task-42' }, products)).toEqual({
-      navKey: 'settings',
-      settingsPanelKey: 'task-automation',
-      focusEntityId: 'task-42'
-    })
+  it('lands a failed task on the scheduled-jobs panel without fabricating row focus', () => {
+    // 任务自动化在壳里是内置设置面板 scheduled-jobs；它不接收 focusEntityId（没有按 job-definition
+    // 行定位的接口），所以只落面板、不伪造 focus。entityType 本身不登记为平台实体，落点靠
+    // producer 带的 settingsSectionId。
+    expect(
+      resolveNotificationNavigation(
+        { entityType: 'job-definition', entityId: 'task-42', settingsSectionId: 'scheduled-jobs' },
+        products
+      )
+    ).toEqual({ navKey: 'settings', settingsPanelKey: 'scheduled-jobs' })
+    // 没有分区落点时，未登记的实体不猜面板。
+    expect(resolveNotificationNavigation({ entityType: 'job-definition', entityId: 'task-42' }, products)).toBeNull()
   })
 
   it('gives a failed analysis no target until the product supplies one', () => {
@@ -70,8 +75,8 @@ describe('resolveNotificationNavigation', () => {
         products
       )
     ).toEqual({
-      navKey: '/market-intelligence/intelligence',
-      settingsDrawer: { productId: 'market-intelligence', menuId: 'sources', routePath: '/market-intelligence/intelligence' }
+      navKey: '/crypto/intelligence',
+      settingsDrawer: { productId: 'market-intelligence', menuId: 'sources', routePath: '/crypto/intelligence' }
     })
 
     // 产品没在这一版注册（没有唯一产品页）→ 不导航，也不回落到任何面板。
@@ -87,11 +92,11 @@ describe('resolveNotificationNavigation', () => {
     // 产品页的 navKey 是注册表的 routePath，不是 manifest 里的 pageId。
     expect(
       resolveNotificationNavigation({ pageId: 'daily-briefing', productId: 'market-intelligence' }, products)
-    ).toEqual({ navKey: '/market-intelligence/intelligence' })
+    ).toEqual({ navKey: '/crypto/intelligence' })
   })
 
   it('refuses to guess when one product has several top-level pages', () => {
-    const two = [...products, { productId: 'market-intelligence', routePath: '/market-intelligence/calendar' }]
+    const two = [...products, { productId: 'crypto', notificationNamespace: 'market-intelligence', routePath: '/crypto/calendar' }]
     // 点哪一个都是猜，猜错比不跳更糟。
     expect(resolveNotificationNavigation({ pageId: 'daily-briefing', productId: 'market-intelligence' }, two)).toBeNull()
   })
@@ -102,13 +107,34 @@ describe('resolveNotificationNavigation', () => {
 
   it('ignores page ids and product ids until something produces them', () => {
     // 这两支今天没有生产者：留着会把读者送去一个走不通的地方，验收当假指路退回。
-    expect(resolveNotificationNavigation({ pageId: 'assistants' }, products)).toBeNull()
+    expect(resolveNotificationNavigation({ pageId: 'unknown-page' }, products)).toBeNull()
     expect(resolveNotificationNavigation({ productId: 'market-intelligence' }, products)).toBeNull()
   })
 
   it('returns null when the target does not exist, instead of guessing a page', () => {
     expect(resolveNotificationNavigation({}, products)).toBeNull()
     expect(resolveNotificationNavigation({ settingsSectionId: undefined }, products)).toBeNull()
+  })
+
+  it('resolves a renamed product by its notification namespace', () => {
+    // 产品改名为 crypto，但通知事件/深链里的 productId 仍是旧命名空间 market-intelligence。
+    const renamed = [{
+      productId: 'crypto',
+      notificationNamespace: 'market-intelligence',
+      routePath: '/crypto/intelligence'
+    }]
+    expect(
+      resolveNotificationNavigation({ pageId: 'daily-briefing', productId: 'market-intelligence' }, renamed)
+    ).toEqual({ navKey: '/crypto/intelligence' })
+    expect(
+      resolveNotificationNavigation({ pageId: 'daily-briefing', productId: 'crypto' }, renamed)
+    ).toEqual({ navKey: '/crypto/intelligence' })
+    expect(
+      resolveNotificationNavigation({ settingsDrawer: { productId: 'market-intelligence', menuId: 'sources' } }, renamed)
+    ).toEqual({
+      navKey: '/crypto/intelligence',
+      settingsDrawer: { productId: 'market-intelligence', menuId: 'sources', routePath: '/crypto/intelligence' }
+    })
   })
 })
 
@@ -123,7 +149,9 @@ describe('the resolved page key exists in the registry main actually serves', ()
   const briefing = { pageId: 'daily-briefing', productId: 'market-intelligence' } as const
 
   it('lands on the route path the generator publishes, not on a hand-written key', () => {
-    const entries = productMenuEntries.filter((entry) => entry.productId === briefing.productId)
+    const entries = productMenuEntries.filter(
+      (entry) => (entry.notificationNamespace ?? entry.productId) === briefing.productId
+    )
     expect(entries).toHaveLength(1)
     expect(resolveNotificationNavigation(briefing, productMenuEntries)).toEqual({ navKey: entries[0]!.routePath })
   })
