@@ -84,7 +84,7 @@ manifest 用 `settings` 列出全部设置面（`component` 指向 `./settings/.
 | `macro-research`（辰龙 · 宏观研究所） | 宏观研究：宏观指标、利率路径、央行政策、宏观序列半、源项与设置 | `macro-market/`、`macro-rates/`、`policy-path/`、`analysis/`、`application/`、`adapters/`、`contracts/`、`signals/`、`schema/`、`settings/`、`i18n/`、`agents/`、`skills/`、`ui/`；`browser.ts` |
 | `market-open`（酉鸡 · 开盘钟楼） | 三个开盘时点的盘前/盘中判断：盘口 profile 与上下文、到点与补跑 jobs、记录与技能 | `analysis/`、`jobs/`、`records/`、`agents/`、`skills/` |
 | `market-watch`（子鼠 · 行情观察台） | 市场状态：行情解析、宏观行情半、跨资产、K 线、背离、信号/jobs、源项与设置 | `macro-market/`、`cross-asset/`、`market-candles/`、`divergence/`、`analysis/`、`signals/`、`jobs/`、`store/`、`sources/`、`contracts/`、`settings/`、`i18n/`、`agents/`、`skills/`、`ui/`；`browser.ts` |
-| `retrospect`（午马 · 复盘台） | 午马能力（仓位复盘，尚未启用）：目前只有角色与技能声明 | `agents/`、`skills/` |
+| `retrospect`（午马 · 持仓复盘台） | 午马能力（持仓 + 复盘，尚未启用）：只读接入自己的币安 / OKX 账户，看当前持仓与已平仓交易、做单笔复盘，不交易 | `agents/`、`skills/`、`contracts/`、`domain/`、`sources/`、`ui/` |
 | `sentiment`（寅虎 · 情绪交易所） | 恐惧与贪婪：恐贪指数、期权偏斜、波动率、信号/jobs、源项与设置 | `option-skew/`、`volatility/`、`analysis/`、`jobs/`、`store/`、`sources/`、`contracts/`、`settings/`、`i18n/`、`agents/`、`skills/`、`ui/`；`browser.ts` |
 | `trading-desk`（亥猪 · 交易厅） | 亥猪能力（交易，尚未启用）：目前只有角色与技能声明 | `agents/`、`skills/` |
 | `we-media`（巳蛇 · 新闻编辑部） | 发帖板块：新闻与热点转可发帖子，含契约、工作流、入口、记录、技能与 UI | `workflow/`、`contracts/`、`entry/`、`records/`、`sources/`、`agents/`、`skills/`、`ui/` |

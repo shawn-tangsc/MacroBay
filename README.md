@@ -45,8 +45,8 @@ MacroBay is a **multi-agent collaboration app for multiple investing verticals**
 and the same approach carries over to other investing verticals.
 
 What you see on the desk is not one model answering — it is twenty-two roles dividing the work: **twelve market
-desks** (market state, calendar, sentiment, briefing, macro, news, review, funds, news sentiment, session opens,
-positioning, quant trading — of which Horse · review desk and Pig · trading desk are not enabled yet), **six writers**
+desks** (market state, calendar, sentiment, briefing, macro, news, position review, funds, news sentiment, session opens,
+positioning, quant trading — of which Horse · position review desk and Pig · trading desk are not enabled yet), **six writers**
 with one voice each, and **four unnamed helpers** called only while a job runs. Two more are not among those
 twenty-two: **Xiaodaotong** dispatches inside the app, and **Zushiye** answers in your channel.
 
@@ -211,7 +211,7 @@ What each of the twelve holds, what it covers, and what it did in real life are 
 | Rabbit | Briefing desk | Explains the day's key readings and published conclusions, and names what is missing | Daily market briefing writer |
 | Dragon | Macro desk | Judges beat or miss against forecast and prior, including rates and the policy path | Sell-side macro rates analyst |
 | Snake | [News desk](./docs/product/newsroom.md) | Runs the newsroom: sets the angle, reviews, signs off; writers supply the sentences | Social-media editor at a news organisation |
-| Horse | Review desk (not enabled yet) | The second run on the same release: only what moved and what did not | Proprietary trader |
+| Horse | Position review desk (not enabled yet) | Read-only access to the reader's own Binance and OKX accounts: current positions and exposure, open and closed trades, and a review of a single closed trade; never trades | Proprietary trader |
 | Goat | Funds desk | Tracks stablecoin and ETF net flows: money in or money out | ETF and on-chain flows analyst |
 | Monkey | Intel desk | Reads the polarity and strength of the news, and picks what is worth a deep read or a post | News sentiment researcher |
 | Rooster | Open bell | Looks once at each open: how the stretch went and what to watch next | Sell-side intraday strategist |

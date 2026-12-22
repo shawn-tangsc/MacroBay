@@ -19,12 +19,12 @@ MacroBay 的分析不是一个模型单独完成。二十二个角色分工（�
 
 每格写三样：**生肖 · 分工**，它守哪一块，以及它在现实里是干什么的。
 
-十二只各守一块，殿里的徽记就是它们。**午马与亥猪尚未启用**——这两只留给将来的实盘量化交易，现在还没有这个能力，表格里照常出现，但不产记录、不自动出结论。
+十二只各守一块，殿里的徽记就是它们。**午马与亥猪尚未启用**——午马只读接入自己的币安 / OKX 账户，看当前持仓与已平仓交易并做单笔复盘（不交易）；亥猪留给将来的实盘量化交易。表格里照常出现，但不产记录、不自动出结论。
 
 | | | |
 | --- | --- | --- |
 | <img src="../assets/agents/rat.png" alt="子鼠的徽记" width="64"><br>**子鼠 · 行情观察台**<br>跨资产的相对强弱与当下状态<br>现实里：跨资产相对价值交易员 | <img src="../assets/agents/ox.png" alt="丑牛的徽记" width="64"><br>**丑牛 · 事件监听台**<br>每场发布的时刻与剩余时间，到点讲偏离（[它盯的那一屏](./ox-macro-calendar.zh-CN.md)）<br>现实里：经济数据发布日历编辑 | <img src="../assets/agents/tiger.png" alt="寅虎的徽记" width="64"><br>**寅虎 · 情绪交易所**<br>恐惧贪婪与期权偏斜，换档时讲持仓含义<br>现实里：加密波动率策略师 | <img src="../assets/agents/rabbit.png" alt="卯兔的徽记" width="64"><br>**卯兔 · 日报社**<br>当天六行读数与已发布结论，缺哪块说哪块<br>现实里：每日市场简报撰写人 |
-| <img src="../assets/agents/dragon.png" alt="辰龙的徽记" width="64"><br>**辰龙 · 宏观研究所**<br>实际值对预期与前值，含政策路径<br>现实里：卖方宏观利率分析师 | <img src="../assets/agents/snake.png" alt="巳蛇的徽记" width="64"><br>**巳蛇 · 新闻编辑部**<br>定观点、挑版面、审稿、拍板；句子交给写手（[它那一屏](./newsroom.zh-CN.md)）<br>现实里：新闻机构社媒编辑 | <img src="../assets/agents/horse.png" alt="午马的徽记" width="64"><br>**午马 · 复盘台**<br>哪些读数变了、哪些没变（尚未启用）<br>现实里：自营交易员 | <img src="../assets/agents/goat.png" alt="未羊的徽记" width="64"><br>**未羊 · 资金账房**<br>稳定币与 ETF 净流：钱在进还是在出<br>现实里：ETF 与链上资金流分析师 |
+| <img src="../assets/agents/dragon.png" alt="辰龙的徽记" width="64"><br>**辰龙 · 宏观研究所**<br>实际值对预期与前值，含政策路径<br>现实里：卖方宏观利率分析师 | <img src="../assets/agents/snake.png" alt="巳蛇的徽记" width="64"><br>**巳蛇 · 新闻编辑部**<br>定观点、挑版面、审稿、拍板；句子交给写手（[它那一屏](./newsroom.zh-CN.md)）<br>现实里：新闻机构社媒编辑 | <img src="../assets/agents/horse.png" alt="午马的徽记" width="64"><br>**午马 · 持仓复盘台**<br>只读接入自己的币安 / OKX 账户：看当前持仓与已平仓交易、做单笔复盘（尚未启用）<br>现实里：自营交易员 | <img src="../assets/agents/goat.png" alt="未羊的徽记" width="64"><br>**未羊 · 资金账房**<br>稳定币与 ETF 净流：钱在进还是在出<br>现实里：ETF 与链上资金流分析师 |
 | <img src="../assets/agents/monkey.png" alt="申猴的徽记" width="64"><br>**申猴 · 情报黑市**<br>六源新闻的极性与强度，判值不值得深读<br>现实里：新闻情绪研究员 | <img src="../assets/agents/rooster.png" alt="酉鸡的徽记" width="64"><br>**酉鸡 · 开盘钟楼**<br>三个开盘各看一次，不等信号<br>现实里：卖方盘中策略师 | <img src="../assets/agents/dog.png" alt="戌狗的徽记" width="64"><br>**戌狗 · 合约赌坊**<br>杠杆在加还是在去、谁在付费（[它那一屏](./dog-cockpit.zh-CN.md)）<br>现实里：衍生品持仓分析师 | <img src="../assets/agents/pig.png" alt="亥猪的徽记" width="64"><br>**亥猪 · 交易厅**<br>量化交易策略、回测与 Polymarket 套利（尚未启用）<br>现实里：量化交易员 |
 
 ## 六位写手
