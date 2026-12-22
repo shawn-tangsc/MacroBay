@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { retrospectCapabilityManifest } from './capability.manifest'
 import { RETROSPECT_HORSE_AGENT_ID, retrospectAgentDeclarations, retrospectAgentRoles } from './agents/roles'
+import { RETROSPECT_B1_METHODS, RETROSPECT_READ_METHODS } from './contracts/methods'
 
 /**
  * 午马 v2（持仓 + 复盘）身份与旧定位剥离守卫（R52 B0 / N31 / P1 / P13）。
@@ -52,10 +53,10 @@ function productionSourceFiles(dir: string, out: string[] = []): readonly string
 }
 
 describe('午马 v2 身份与声明（B0）', () => {
-  it('manifest 升到 v3（B0 v2 + B1 settings/texts/runtime/ipc），名称/summary 按新定位重写，旧定位 0 残留', () => {
+  it('manifest 升到 v4（B1 v3 + 出口 IP 方法），名称/summary 按新定位重写，旧定位 0 残留', () => {
     const manifest = retrospectCapabilityManifest
     expect(manifest.id).toBe('retrospect')
-    expect(manifest.version).toBe(3)
+    expect(manifest.version).toBe(4)
     expect(manifest.name).toEqual({ 'zh-CN': '持仓复盘台', 'en-US': 'Position review desk' })
     const summary = JSON.stringify(manifest.summary)
     expect(summary).toContain('币安')
@@ -106,6 +107,13 @@ describe('午马 v2 身份与声明（B0）', () => {
       component: './settings/ExchangeConnectionPanel.tsx'
     }])
     expect(retrospectCapabilityManifest.ipc.length).toBeGreaterThan(0)
+    expect(retrospectCapabilityManifest.ipc.map((item) => item.channel)).toContain('retrospect.getEgressIp')
+  })
+
+  it('B1 方法 13 条：出口 IP 是独立诊断读，进入读方法常量与 manifest ipc', () => {
+    expect(RETROSPECT_READ_METHODS.getEgressIp).toBe('retrospect.getEgressIp')
+    expect(RETROSPECT_B1_METHODS).toHaveLength(13)
+    expect([...RETROSPECT_B1_METHODS].sort()).toEqual([...retrospectCapabilityManifest.ipc.map((item) => item.channel)].sort())
   })
 })
 

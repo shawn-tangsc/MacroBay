@@ -13,6 +13,7 @@ import {
 } from '@platform/secrets/secretVaultTypes'
 
 import type { ExchangeCatalogEntry } from '../contracts/exchangeCatalog'
+import type { EgressIpResult } from '../contracts/egressIp'
 import { exchangeCatalog } from '../sources/exchanges/catalog'
 import { createRetrospectService } from './connectionService'
 
@@ -413,5 +414,55 @@ describe('retrospect 连接服务（B1）', () => {
     expect(disable.ok && disable.value.slots.find((slot) => slot.exchangeId === 'binance')?.status).toBe('disabled')
     expect(await service.setTradeSyncEnabled({ connectionId: 'binance-primary', enabled: true }))
       .toEqual({ ok: false, errorCode: 'not-enabled' })
+  })
+
+  it('getEgressIp：无参、并发去重、不落盘不写日志、不阻塞配置写命令，过时不缓存', async () => {
+    const dir = tmpDir()
+    const logs: string[] = []
+    let probeCalls = 0
+    let release: ((value: EgressIpResult) => void) | undefined
+    const service = createRetrospectService({
+      dataDir: dir,
+      secretVault: createMemoryVault(),
+      fetch: binanceFetch().fetchImpl,
+      log: (_level, event) => { logs.push(event) },
+      probeEgressIp: () => {
+        probeCalls += 1
+        return new Promise<EgressIpResult>((resolve) => { release = resolve })
+      }
+    })
+    const first = service.getEgressIp()
+    const second = service.getEgressIp()
+    expect(probeCalls).toBe(1)
+    // 不进入 serial 写队列：出口 IP 探测挂起时配置写命令照常完成。
+    await expect(service.saveConnection({ exchangeId: 'binance' })).resolves.toMatchObject({ ok: true })
+    const expected: EgressIpResult = {
+      state: 'available', ip: '203.0.113.42', family: 'ipv4', checkedAt: '2026-12-22T12:00:00.000Z'
+    }
+    release!(expected)
+    await expect(first).resolves.toEqual(expected)
+    await expect(second).resolves.toEqual(expected)
+    expect(readdirSync(dir)).toEqual(['connections.json'])
+    expect(logs).toEqual(['retrospect.connection.saved'])
+    // 无跨请求缓存：同一时刻的并发去重结束后，再调一次重新探测。
+    void service.getEgressIp()
+    expect(probeCalls).toBe(2)
+  })
+
+  it('getEgressIp：探测失败返回 unavailable（带原因与时刻），不抛异常', async () => {
+    const dir = tmpDir()
+    const service = createRetrospectService({
+      dataDir: dir,
+      fetch: binanceFetch().fetchImpl,
+      probeEgressIp: async () => {
+        throw new Error('socket hang up')
+      }
+    })
+    const result = await service.getEgressIp()
+    expect(result.state).toBe('unavailable')
+    if (result.state !== 'unavailable') throw new Error('expected unavailable')
+    expect(['proxy-error', 'network-error', 'timeout', 'rate-limited', 'invalid-response']).toContain(result.reason)
+    expect(Number.isNaN(Date.parse(result.checkedAt))).toBe(false)
+    expect(readdirSync(dir)).toEqual([])
   })
 })

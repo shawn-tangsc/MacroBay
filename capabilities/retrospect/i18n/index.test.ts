@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { EGRESS_IP_FAILURE_CODES } from '../contracts/egressIp'
 import { resolveRetrospectText, retrospectText } from './tables'
 
 describe('retrospect 两语文案表', () => {
@@ -63,5 +64,45 @@ describe('retrospect 两语文案表', () => {
     expect(retrospectText['zh-CN']['retrospect.settings.infoCredsP1']).not.toContain('Binance')
     expect(retrospectText['en-US']['retrospect.settings.infoCredsP1']).toContain('Binance')
     expect(retrospectText['en-US']['retrospect.settings.infoCredsP1']).toContain('OKX')
+  })
+
+  it('对外 IP 文案与 PRD §7.2 / §7.3 一致；失败原因键与闭集一一对应；不写「没有 IP」', () => {
+    const zh = retrospectText['zh-CN']
+    const en = retrospectText['en-US']
+    expect(zh['retrospect.settings.egressIp.label']).toBe('对外 IP')
+    expect(en['retrospect.settings.egressIp.label']).toBe('Outbound IP')
+    expect(zh['retrospect.settings.egressIp.hint'])
+      .toBe('交易所看到的 IP。走代理时是代理出口 IP；把它加入 API Key 的 IP 白名单。')
+    expect(en['retrospect.settings.egressIp.hint'])
+      .toBe("The IP the exchange sees. With a proxy, this is the proxy's outbound IP. Add it to the API key's IP allowlist.")
+    expect(zh['retrospect.settings.egressIp.loading']).toBe('正在获取对外 IP…')
+    expect(en['retrospect.settings.egressIp.loading']).toBe('Checking the outbound IP…')
+    expect(zh['retrospect.settings.egressIp.unavailable']).toBe('暂时拿不到对外 IP。可以重试。')
+    expect(en['retrospect.settings.egressIp.unavailable']).toBe("Couldn't load the outbound IP right now. Try again.")
+    expect(zh['retrospect.settings.egressIp.retry']).toBe('重试')
+    expect(en['retrospect.settings.egressIp.retry']).toBe('Try again')
+    expect(zh['retrospect.settings.egressIp.refresh']).toBe('刷新对外 IP')
+    expect(en['retrospect.settings.egressIp.refresh']).toBe('Refresh outbound IP')
+    expect(zh['retrospect.settings.egressIp.reason.proxy-error']).toBe('网络或代理不可用。')
+    expect(zh['retrospect.settings.egressIp.reason.network-error']).toBe('网络或代理不可用。')
+    expect(zh['retrospect.settings.egressIp.reason.timeout']).toBe('对外 IP 查询服务暂时不可用。')
+    expect(zh['retrospect.settings.egressIp.reason.rate-limited']).toBe('对外 IP 查询过于频繁，请稍后重试。')
+    expect(zh['retrospect.settings.egressIp.reason.invalid-response']).toBe('对外 IP 查询返回了无法识别的内容。')
+    expect(en['retrospect.settings.egressIp.reason.proxy-error']).toBe('Network or proxy unavailable.')
+    expect(en['retrospect.settings.egressIp.reason.timeout']).toBe('The outbound IP lookup service is unavailable.')
+    expect(en['retrospect.settings.egressIp.reason.rate-limited']).toBe('Too many outbound IP lookups. Try again later.')
+    expect(en['retrospect.settings.egressIp.reason.invalid-response'])
+      .toBe('The outbound IP lookup returned an unrecognized response.')
+    const reasonKeys = Object.keys(zh)
+      .filter((key) => key.startsWith('retrospect.settings.egressIp.reason.'))
+      .map((key) => key.slice('retrospect.settings.egressIp.reason.'.length))
+      .sort()
+    expect(reasonKeys).toEqual([...EGRESS_IP_FAILURE_CODES].sort())
+    for (const source of [zh, en]) {
+      for (const [key, value] of Object.entries(source)) {
+        if (!key.startsWith('retrospect.settings.egressIp.')) continue
+        expect(value, key).not.toMatch(/没有 IP|没有IP|no IP|no ip|无 IP/iu)
+      }
+    }
   })
 })

@@ -90,4 +90,30 @@ describe('retrospect 运行时装配（B1）', () => {
     expect(await registered.get('retrospect.setCredentials')!({ connectionId: 'okx-primary', fields: 'bad' }))
       .toEqual({ ok: false, errorCode: 'unknown' })
   })
+
+  it('getEgressIp 走可选端口 probeEgressIp，无参数、返回三态结果', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'retrospect-runtime-'))
+    dirs.push(dir)
+    const registered = new Map<string, (payload: unknown) => unknown>()
+    const probeEgressIp = async () => ({
+      state: 'available' as const,
+      ip: '203.0.113.42',
+      family: 'ipv4' as const,
+      checkedAt: '2026-12-22T12:00:00.000Z'
+    })
+    configureRetrospectRuntime({
+      productId: 'test-product',
+      dataDir: dir,
+      now: () => '2026-12-22T12:00:00.000Z',
+      platformFetch: fakeFetch(),
+      probeEgressIp,
+      ipc: { register: (_p: string, method: string, handler: (payload: unknown) => unknown) => { registered.set(method, handler) }, emit: () => undefined }
+    } as unknown as CapabilityRuntimePorts)
+    expect(await registered.get('retrospect.getEgressIp')!(undefined)).toEqual({
+      state: 'available',
+      ip: '203.0.113.42',
+      family: 'ipv4',
+      checkedAt: '2026-12-22T12:00:00.000Z'
+    })
+  })
 })

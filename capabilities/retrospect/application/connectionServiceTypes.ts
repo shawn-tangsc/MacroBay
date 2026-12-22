@@ -1,0 +1,49 @@
+/**
+ * 午马连接服务的依赖端口与服务契约（技术设计 §9.1 / §9.2）。
+ */
+import type { SecretVault } from '@platform/secrets/secretVaultTypes'
+
+import type { ExchangeCatalogEntry, ExchangeCatalogViewEntry } from '../contracts/exchangeCatalog'
+import type {
+  ClearCredentialsInput,
+  ConnectionTestView,
+  RetrospectStateView,
+  RevealCredentialInput,
+  SaveConnectionInput,
+  ServiceResult,
+  SetConnectionEnabledInput,
+  SetCredentialsInput,
+  SetSyncPolicyInput,
+  SetTradeSyncEnabledInput,
+  TestConnectionInput
+} from '../contracts/connectionState'
+import type { EgressIpResult } from '../contracts/egressIp'
+
+export type RetrospectServiceDeps = Readonly<{
+  dataDir: string
+  secretVault?: SecretVault
+  /** 平台注入的 `platformFetch`（或测试夹具）；能力不直连网络。 */
+  fetch: typeof fetch
+  now?: () => string
+  catalog?: readonly ExchangeCatalogEntry[]
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly<Record<string, unknown>>) => void
+  /** 可选的出口 IP 探测端口（桌面装配注入）；未注入时用平台同一 helper + `fetch` 兜底。 */
+  probeEgressIp?: (timeoutMs?: number) => Promise<EgressIpResult>
+}>
+
+export type RetrospectService = Readonly<{
+  getState: () => Promise<RetrospectStateView>
+  getExchangeCatalog: () => Promise<readonly ExchangeCatalogViewEntry[]>
+  /** 出口 IP 诊断读：只读、无参、不落盘/不写日志、不阻塞写队列；失败返回 unavailable。 */
+  getEgressIp: () => Promise<EgressIpResult>
+  saveConnection: (input: SaveConnectionInput) => Promise<ServiceResult<RetrospectStateView>>
+  setCredentials: (input: SetCredentialsInput) => Promise<ServiceResult<RetrospectStateView>>
+  revealCredential: (input: RevealCredentialInput) => Promise<ServiceResult<Readonly<{ value: string }>>>
+  testConnection: (input: TestConnectionInput) => Promise<ServiceResult<ConnectionTestView>>
+  setConnectionEnabled: (input: SetConnectionEnabledInput) => Promise<ServiceResult<RetrospectStateView>>
+  setSyncPolicy: (input: SetSyncPolicyInput) => Promise<ServiceResult<RetrospectStateView>>
+  setTradeSyncEnabled: (input: SetTradeSyncEnabledInput) => Promise<ServiceResult<RetrospectStateView>>
+  refreshSnapshot: (input: Readonly<{ connectionId: string }>) => Promise<ServiceResult<RetrospectStateView>>
+  resyncTrades: (input: Readonly<{ connectionId: string }>) => Promise<ServiceResult<RetrospectStateView>>
+  clearCredentials: (input: ClearCredentialsInput) => Promise<ServiceResult<RetrospectStateView>>
+}>

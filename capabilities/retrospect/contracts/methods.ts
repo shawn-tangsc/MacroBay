@@ -7,7 +7,8 @@
  */
 export const RETROSPECT_READ_METHODS = Object.freeze({
   getState: 'retrospect.getState',
-  getExchangeCatalog: 'retrospect.getExchangeCatalog'
+  getExchangeCatalog: 'retrospect.getExchangeCatalog',
+  getEgressIp: 'retrospect.getEgressIp'
 })
 
 export const RETROSPECT_CONFIG_METHODS = Object.freeze({
@@ -27,6 +28,7 @@ export const RETROSPECT_CONFIG_METHODS = Object.freeze({
 export const RETROSPECT_B1_METHODS = Object.freeze([
   RETROSPECT_READ_METHODS.getState,
   RETROSPECT_READ_METHODS.getExchangeCatalog,
+  RETROSPECT_READ_METHODS.getEgressIp,
   RETROSPECT_CONFIG_METHODS.saveConnection,
   RETROSPECT_CONFIG_METHODS.setCredentials,
   RETROSPECT_CONFIG_METHODS.revealCredential,

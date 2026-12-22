@@ -19,6 +19,7 @@ import type {
   ExchangeSlotView,
   RetrospectStateView
 } from '../contracts/connectionState'
+import type { EgressIpResult } from '../contracts/egressIp'
 import { useRetrospectText } from '../i18n'
 import { retrospectConnectionClient } from '../ui/read/connectionClient'
 import { ExchangeCredentialSection } from './ExchangeCredentialSection'
@@ -58,6 +59,8 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
   const [notice, setNotice] = useState<PanelNotice | null>(null)
   const [formNotice, setFormNotice] = useState<PanelNotice | null>(null)
   const [removedNotice, setRemovedNotice] = useState(false)
+  const [egressIp, setEgressIp] = useState<EgressIpResult | null>(null)
+  const egressRequestRef = useRef(0)
   const [pendingFocus, setPendingFocus] = useState<'heading' | 'form' | 'tradeSync' | null>(null)
   const appliedFocusRef = useRef<string | null>(null)
   const titleRef = useRef<HTMLHeadingElement | null>(null)
@@ -82,6 +85,26 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
   }, [])
 
   useEffect(() => { void load(true) }, [load])
+
+  const requestEgressIp = useCallback(async () => {
+    const requestId = egressRequestRef.current + 1
+    egressRequestRef.current = requestId
+    setEgressIp(null)
+    try {
+      const result = await retrospectConnectionClient.getEgressIp()
+      if (egressRequestRef.current === requestId) setEgressIp(result)
+    } catch {
+      if (egressRequestRef.current === requestId) {
+        setEgressIp({ state: 'unavailable', reason: 'network-error', checkedAt: new Date().toISOString() })
+      }
+    }
+  }, [])
+
+  // 只在配置面打开（挂载）时取一次；切换连接卡、改状态、测试连接都不重新探测。
+  useEffect(() => {
+    void requestEgressIp()
+    return () => { egressRequestRef.current += 1 }
+  }, [requestEgressIp])
 
   const slots = state?.slots ?? []
   const activeExchangeId = selectedExchangeId ?? slots[0]?.exchangeId
@@ -400,6 +423,7 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
         : null}
       <ExchangeCredentialSection
         busy={busy}
+        egressIp={egressIp}
         editing={editing}
         firstFieldRef={firstFieldRef}
         formFields={formFields}
@@ -414,6 +438,7 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
         }}
         onFieldChange={onFieldChange}
         onNotice={setFormNotice}
+        onRequestEgressIp={() => { void requestEgressIp() }}
         onSave={() => { void onSave(slot) }}
         onTest={() => { void (slot.hasCredentials && !editing ? onSavedTest(slot) : onTest(slot)) }}
         slot={slot}

@@ -56,6 +56,7 @@ function invoke(input: Readonly<{
   }
   register(RETROSPECT_READ_METHODS.getState, () => service.getState())
   register(RETROSPECT_READ_METHODS.getExchangeCatalog, () => service.getExchangeCatalog())
+  register(RETROSPECT_READ_METHODS.getEgressIp, () => service.getEgressIp())
   register(RETROSPECT_CONFIG_METHODS.saveConnection, async (payload) => {
     const record = recordOf(payload)
     const exchangeId = stringOf(record?.exchangeId)
@@ -142,6 +143,7 @@ export function configureRetrospectRuntime(ports: CapabilityRuntimePorts | undef
     ...(ports.secretVault === undefined ? {} : { secretVault: ports.secretVault }),
     fetch: ports.platformFetch,
     now: ports.now,
+    ...(ports.probeEgressIp === undefined ? {} : { probeEgressIp: ports.probeEgressIp }),
     ...(ports.log === undefined ? {} : { log: ports.log })
   })
   invoke({ ports, service })

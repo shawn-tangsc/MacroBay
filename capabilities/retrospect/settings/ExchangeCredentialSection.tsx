@@ -8,8 +8,10 @@ import { InlineNotice } from '@platform/ui/components/inline-notice'
 import { Popover } from '@platform/ui/components/popover'
 
 import type { ConnectionTestView, ExchangeSlotView } from '../contracts/connectionState'
+import type { EgressIpResult } from '../contracts/egressIp'
 import { useRetrospectText } from '../i18n'
 import { retrospectConnectionClient } from '../ui/read/connectionClient'
+import { EgressIpRow } from './EgressIpRow'
 import {
   credentialPlaceholderKey,
   missingPermissionTitles,
@@ -31,6 +33,8 @@ export type ExchangeCredentialSectionProps = Readonly<{
   onSave: () => void
   onCancelEdit: () => void
   onNotice: (notice: PanelNotice | null) => void
+  egressIp: EgressIpResult | null
+  onRequestEgressIp: () => void
 }>
 
 export function ExchangeCredentialSection(props: ExchangeCredentialSectionProps): ReactElement {
@@ -102,6 +106,7 @@ export function ExchangeCredentialSection(props: ExchangeCredentialSectionProps)
         {props.notice === null
           ? null
           : <InlineNotice resolveText={t} tone={props.notice.tone} wrap>{t(props.notice.key, props.notice.params)}</InlineNotice>}
+        <EgressIpRow onRequest={props.onRequestEgressIp} value={props.egressIp} />
         {slot.credentialFields.map((field) => {
           const label = localize(field.label)
           const visible = visibleFieldId === field.id
@@ -166,6 +171,7 @@ export function ExchangeCredentialSection(props: ExchangeCredentialSectionProps)
           </>}
       </div>
       : <div className="retrospect-settings__saved">
+        <EgressIpRow onRequest={props.onRequestEgressIp} value={props.egressIp} />
         {props.notice === null
           ? null
           : <InlineNotice resolveText={t} tone={props.notice.tone} wrap>{t(props.notice.key, props.notice.params)}</InlineNotice>}

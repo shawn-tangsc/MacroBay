@@ -235,3 +235,53 @@
   padding-top: 0;
   border-top: none;
 }
+
+.retrospect-settings__egress {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.retrospect-settings__egress-label {
+  min-width: 96px;
+  color: var(--text-secondary);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.retrospect-settings__egress-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.retrospect-settings__egress-state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
+.retrospect-settings__egress-value {
+  color: var(--text-strong);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.retrospect-settings__egress-meta,
+.retrospect-settings__egress-reason,
+.retrospect-settings__egress-error {
+  color: var(--text-secondary);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}

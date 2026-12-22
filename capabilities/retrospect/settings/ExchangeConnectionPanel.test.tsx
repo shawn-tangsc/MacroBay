@@ -17,6 +17,7 @@ import {
   RETROSPECT_CONFIG_METHODS,
   RETROSPECT_READ_METHODS
 } from '../contracts/methods'
+import type { EgressIpResult } from '../contracts/egressIp'
 import { ExchangeConnectionPanel } from './ExchangeConnectionPanel'
 
 const OKX_FIELDS = { apiKey: 'okx-key-secret', apiSecret: 'okx-secret-value', passphrase: 'okx-pass-value' }
@@ -88,26 +89,38 @@ function makeFetch(options: Readonly<{ writeKey?: boolean }> = {}): typeof fetch
 
 const FIXED_NOW = '2026-12-22T12:00:00.000Z'
 
-function makeService(options: Readonly<{ fetch?: typeof fetch }> = {}): RetrospectService {
+const DEFAULT_EGRESS: EgressIpResult = {
+  state: 'available', ip: '203.0.113.42', family: 'ipv4', checkedAt: FIXED_NOW
+}
+
+function makeService(options: Readonly<{
+  fetch?: typeof fetch
+  probeEgressIp?: () => Promise<EgressIpResult>
+}> = {}): RetrospectService {
   const dir = mkdtempSync(join(tmpdir(), 'retrospect-ui-'))
   dirs.push(dir)
   return createRetrospectService({
     dataDir: dir,
     secretVault: memoryVault(),
     fetch: options.fetch ?? makeFetch(),
-    now: () => FIXED_NOW
+    now: () => FIXED_NOW,
+    probeEgressIp: options.probeEgressIp ?? (async () => DEFAULT_EGRESS)
   })
 }
 
 type Call = Readonly<{ method: string; payload: unknown }>
 
-function stubServiceBridge(service: RetrospectService): Call[] {
+function stubServiceBridge(
+  service: RetrospectService,
+  options: Readonly<{ egressIp?: () => Promise<EgressIpResult> }> = {}
+): Call[] {
   const calls: Call[] = []
   const invoke = vi.fn(async (_productId: string, method: string, payload?: unknown) => {
     calls.push({ method, payload })
     switch (method) {
       case RETROSPECT_READ_METHODS.getState: return service.getState()
       case RETROSPECT_READ_METHODS.getExchangeCatalog: return service.getExchangeCatalog()
+      case RETROSPECT_READ_METHODS.getEgressIp: return options.egressIp === undefined ? service.getEgressIp() : options.egressIp()
       case RETROSPECT_CONFIG_METHODS.saveConnection: return service.saveConnection(payload as never)
       case RETROSPECT_CONFIG_METHODS.setCredentials: return service.setCredentials(payload as never)
       case RETROSPECT_CONFIG_METHODS.revealCredential: return service.revealCredential(payload as never)
@@ -140,9 +153,14 @@ async function waitFor(predicate: () => boolean, timeoutMs = 3000): Promise<void
 
 async function mountPanel(
   service: RetrospectService,
-  options: Readonly<{ language?: 'zh-CN' | 'en-US'; timeZone?: string; focusTarget?: string }> = {}
+  options: Readonly<{
+    language?: 'zh-CN' | 'en-US'
+    timeZone?: string
+    focusTarget?: string
+    egressIp?: () => Promise<EgressIpResult>
+  }> = {}
 ): Promise<{ host: HTMLElement; calls: Call[] }> {
-  const calls = stubServiceBridge(service)
+  const calls = stubServiceBridge(service, options.egressIp === undefined ? {} : { egressIp: options.egressIp })
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -494,5 +512,156 @@ describe('ExchangeConnectionPanel（B1 配置面）', () => {
     expect(host.textContent).toContain('Exchange accounts and sync')
     expect(host.textContent).toContain('Last checked 2026-12-22 20:00 GMT+8')
     expect(host.textContent).not.toContain('UTC+8')
+  })
+
+  it('对外 IP：打开设置面只取一次、表单态在披露之后字段之前、两所同值、切卡不重发；加载中与有值读屏语义', async () => {
+    const pending: Array<(value: EgressIpResult) => void> = []
+    const egress = vi.fn(() => new Promise<EgressIpResult>((resolve) => { pending.push(resolve) }))
+    const service = makeService()
+    const { host, calls } = await mountPanel(service, { timeZone: 'Asia/Shanghai', egressIp: egress })
+    expect(calls.filter((call) => call.method === 'retrospect.getEgressIp')).toHaveLength(1)
+    const group = host.querySelector('.retrospect-settings__egress')
+    expect(group?.getAttribute('role')).toBe('group')
+    const labelId = group?.getAttribute('aria-labelledby')
+    expect(labelId).toBeTruthy()
+    expect(host.querySelector(`[id="${labelId}"]`)?.textContent).toBe('对外 IP')
+    const loading = group?.querySelector('[role="status"]')
+    expect(loading?.getAttribute('aria-busy')).toBe('true')
+    expect(loading?.getAttribute('aria-live')).toBe('polite')
+    expect(loading?.getAttribute('aria-atomic')).toBe('true')
+    expect(group?.textContent).toContain('正在获取对外 IP…')
+    expect(group?.querySelector('[data-egress-ip]')).toBeNull()
+    expect(group?.textContent).not.toContain('没有 IP')
+    expect(group?.textContent).not.toContain('0.0.0.0')
+
+    await act(async () => { pending.shift()!(DEFAULT_EGRESS) })
+    await flush()
+    const formSection = host.querySelector('section[aria-label="连接交易所账户"]')!
+    const formText = formSection.textContent ?? ''
+    expect(formText.indexOf('午马只读你的账户，不会下单、撤单或转账。')).toBeLessThan(formText.indexOf('对外 IP'))
+    expect(formText.indexOf('对外 IP')).toBeLessThan(formText.indexOf('API Key'))
+    expect(formText).toContain('交易所看到的 IP。走代理时是代理出口 IP；把它加入 API Key 的 IP 白名单。')
+    const valueState = group?.querySelector('[role="status"]')
+    expect(valueState?.textContent).toContain('203.0.113.42')
+    expect(valueState?.textContent).toContain('IPv4')
+    expect(valueState?.textContent).toContain('检测于 2026-12-22 20:00')
+    expect(group?.querySelector('[data-egress-ip]')?.textContent).toBe('203.0.113.42')
+    // 可选中复制即可，不加复制按钮
+    expect(group?.querySelector('button[aria-label*="复制"]')).toBeNull()
+    const refresh = buttonByText(group!, '刷新对外 IP')
+    expect(refresh.closest('[role="status"]')).toBeNull()
+
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-connection-card="okx"]')!.click())
+    await flush()
+    const okxForm = host.querySelector('section[aria-label="连接交易所账户"]')!
+    expect(okxForm.textContent).toContain('203.0.113.42')
+    expect(okxForm.textContent).toContain('Passphrase')
+    expect(okxForm.querySelector('.retrospect-settings__egress [role="status"]')?.textContent).toContain('203.0.113.42')
+    expect(calls.filter((call) => call.method === 'retrospect.getEgressIp')).toHaveLength(1)
+    expect(calls.filter((call) => call.method === 'retrospect.getState').length).toBeGreaterThan(0)
+  })
+
+  it('对外 IP 取不到：四类原因句 + 重试重新请求；不写「没有 IP」、不显示内网地址；重试按钮在 live 区外', async () => {
+    const pending: Array<(value: EgressIpResult) => void> = []
+    const egress = vi.fn(() => new Promise<EgressIpResult>((resolve) => { pending.push(resolve) }))
+    const service = makeService()
+    const { host, calls } = await mountPanel(service, { egressIp: egress })
+    expect(host.textContent).toContain('正在获取对外 IP…')
+    const resolveNext = async (value: EgressIpResult): Promise<void> => {
+      await act(async () => { pending.shift()!(value) })
+      await flush()
+    }
+    const codes = ['proxy-error', 'network-error', 'timeout', 'rate-limited', 'invalid-response'] as const
+    const sentences = [
+      '网络或代理不可用。',
+      '网络或代理不可用。',
+      '对外 IP 查询服务暂时不可用。',
+      '对外 IP 查询过于频繁，请稍后重试。',
+      '对外 IP 查询返回了无法识别的内容。'
+    ]
+    await resolveNext({ state: 'unavailable', reason: codes[0], checkedAt: FIXED_NOW })
+    for (let index = 0; index < codes.length; index += 1) {
+      const group = host.querySelector('.retrospect-settings__egress')!
+      expect(group.textContent).toContain('暂时拿不到对外 IP。可以重试。')
+      expect(group.textContent).toContain(sentences[index]!)
+      expect(group.textContent).not.toContain(codes[index]!)
+      expect(group.textContent).not.toContain('没有 IP')
+      expect(group.querySelector('[data-egress-ip]')).toBeNull()
+      const retry = buttonByText(group, '重试')
+      expect(retry.closest('[role="status"]')).toBeNull()
+      await act(async () => retry.click())
+      expect(group.textContent).toContain('正在获取对外 IP…')
+      expect(group.querySelectorAll('button')).toHaveLength(0)
+      if (index < codes.length - 1) {
+        await resolveNext({ state: 'unavailable', reason: codes[index + 1]!, checkedAt: FIXED_NOW })
+      } else {
+        await resolveNext(DEFAULT_EGRESS)
+      }
+    }
+    expect(calls.filter((call) => call.method === 'retrospect.getEgressIp')).toHaveLength(codes.length + 1)
+    expect(host.querySelector('[data-egress-ip]')?.textContent).toBe('203.0.113.42')
+
+    await act(async () => buttonByText(host, '刷新对外 IP').click())
+    await resolveNext({ state: 'available', ip: '192.168.1.10', family: 'ipv4', checkedAt: FIXED_NOW })
+    expect(host.textContent).not.toContain('192.168.1.10')
+    expect(host.textContent).toContain('对外 IP 查询返回了无法识别的内容。')
+  })
+
+  it('对外 IP 已保存态在凭据行前；点「刷新对外 IP」重新取数显示新值（无缓存）', async () => {
+    const pending: Array<(value: EgressIpResult) => void> = []
+    const egress = vi.fn(() => new Promise<EgressIpResult>((resolve) => { pending.push(resolve) }))
+    const service = makeService()
+    await service.saveConnection({ exchangeId: 'okx' })
+    await service.testConnection({ exchangeId: 'okx', fields: OKX_FIELDS })
+    await service.setCredentials({ connectionId: 'okx-primary', fields: OKX_FIELDS })
+    await service.setConnectionEnabled({ connectionId: 'okx-primary', enabled: true })
+    const { host, calls } = await mountPanel(service, { focusTarget: 'okx-primary', egressIp: egress })
+    await waitFor(() => host.querySelector('[data-connection-card="okx"]')?.getAttribute('aria-pressed') === 'true')
+    expect(host.textContent).toContain('正在获取对外 IP…')
+    await act(async () => { pending.shift()!(DEFAULT_EGRESS) })
+    await flush()
+    const savedSection = host.querySelector('section[aria-label="只读凭据"]')!
+    const savedText = savedSection.textContent ?? ''
+    expect(savedText.indexOf('对外 IP')).toBeLessThan(savedText.indexOf('API Key'))
+    expect(savedText).toContain('203.0.113.42')
+    expect(calls.filter((call) => call.method === 'retrospect.getEgressIp')).toHaveLength(1)
+
+    await act(async () => buttonByText(savedSection, '刷新对外 IP').click())
+    expect(savedSection.textContent).toContain('正在获取对外 IP…')
+    await act(async () => {
+      pending.shift()!({ state: 'available', ip: '198.51.100.7', family: 'ipv6', checkedAt: FIXED_NOW })
+    })
+    await flush()
+    expect(savedSection.textContent).toContain('198.51.100.7')
+    expect(savedSection.textContent).toContain('IPv6')
+    expect(savedSection.textContent).not.toContain('203.0.113.42')
+    expect(calls.filter((call) => call.method === 'retrospect.getEgressIp')).toHaveLength(2)
+    // 状态操作（启用开关等）不触发再探测
+    const enableSwitch = host.querySelector<HTMLElement>('.retrospect-settings__switch-row [role=switch]')!
+    await act(async () => enableSwitch.click())
+    await waitFor(() => host.textContent?.includes('已停用') ?? false)
+    expect(calls.filter((call) => call.method === 'retrospect.getEgressIp')).toHaveLength(2)
+  })
+
+  it('对外 IP 英文跟随：标签/说明/加载/取不到原因/重试/刷新走两语键', async () => {
+    const pending: Array<(value: EgressIpResult) => void> = []
+    const egress = vi.fn(() => new Promise<EgressIpResult>((resolve) => { pending.push(resolve) }))
+    const service = makeService()
+    const { host } = await mountPanel(service, { language: 'en-US', timeZone: 'Asia/Shanghai', egressIp: egress })
+    const group = host.querySelector('.retrospect-settings__egress')!
+    expect(group.textContent).toContain('Outbound IP')
+    expect(group.textContent).toContain('Checking the outbound IP…')
+    expect(group.textContent).toContain("The IP the exchange sees. With a proxy, this is the proxy's outbound IP. Add it to the API key's IP allowlist.")
+    await act(async () => { pending.shift()!({ state: 'unavailable', reason: 'rate-limited', checkedAt: FIXED_NOW }) })
+    await flush()
+    expect(group.textContent).toContain("Couldn't load the outbound IP right now. Try again.")
+    expect(group.textContent).toContain('Too many outbound IP lookups. Try again later.')
+    await act(async () => buttonByText(group, 'Try again').click())
+    await act(async () => { pending.shift()!(DEFAULT_EGRESS) })
+    await flush()
+    expect(group.querySelector('[data-egress-ip]')?.textContent).toBe('203.0.113.42')
+    expect(group.textContent).toContain('IPv4')
+    expect(group.textContent).toContain('Checked 2026-12-22 20:00')
+    expect(buttonByText(group, 'Refresh outbound IP')).toBeDefined()
   })
 })

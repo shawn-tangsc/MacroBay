@@ -5,6 +5,7 @@
 import { invokeRegisteredMethod } from '@platform/desktop/ipc/invokeRegisteredMethod'
 
 import type { ExchangeCatalogViewEntry } from '../../contracts/exchangeCatalog'
+import type { EgressIpResult } from '../../contracts/egressIp'
 import type {
   ClearCredentialsInput,
   ConnectionTestView,
@@ -26,6 +27,7 @@ import {
 export type RetrospectConnectionClient = Readonly<{
   getState: () => Promise<RetrospectStateView>
   getExchangeCatalog: () => Promise<readonly ExchangeCatalogViewEntry[]>
+  getEgressIp: () => Promise<EgressIpResult>
   saveConnection: (input: SaveConnectionInput) => Promise<ServiceResult<RetrospectStateView>>
   setCredentials: (input: SetCredentialsInput) => Promise<ServiceResult<RetrospectStateView>>
   revealCredential: (input: RevealCredentialInput) => Promise<ServiceResult<Readonly<{ value: string }>>>
@@ -42,6 +44,7 @@ export const retrospectConnectionClient: RetrospectConnectionClient = Object.fre
   getState: async () => await invokeRegisteredMethod(RETROSPECT_READ_METHODS.getState) as RetrospectStateView,
   getExchangeCatalog: async () =>
     await invokeRegisteredMethod(RETROSPECT_READ_METHODS.getExchangeCatalog) as readonly ExchangeCatalogViewEntry[],
+  getEgressIp: async () => await invokeRegisteredMethod(RETROSPECT_READ_METHODS.getEgressIp) as EgressIpResult,
   saveConnection: async (input) =>
     await invokeRegisteredMethod(RETROSPECT_CONFIG_METHODS.saveConnection, input) as ServiceResult<RetrospectStateView>,
   setCredentials: async (input) =>

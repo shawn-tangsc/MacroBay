@@ -50,8 +50,9 @@ describe('full capability assembly', () => {
     expect(currentCapabilityQueryDispatch()).toBeDefined()
     const expected = Object.entries(productServiceRoutes)
       .map(([method, productId]) => `${productId}:${method}`)
-    // R52 B1 起午马新增 12 条 retrospect.* 路由（148 → 160）；S1 发帖两列新增 weMedia.postBoardList（160 → 161）。
-    expect(expected).toHaveLength(161)
+    // R52 B1 起午马新增 12 条 retrospect.* 路由（148 → 160）；S1 发帖两列新增 weMedia.postBoardList（160 → 161）；
+    // R52 N48 出口 IP 新增 retrospect.getEgressIp（161 → 162）。
+    expect(expected).toHaveLength(162)
     const registered = register.mock.calls.map(([productId, method]) => `${productId}:${method}`)
     expect(new Set(registered).size).toBe(registered.length)
     expect(registered.sort()).toEqual(expected.sort())

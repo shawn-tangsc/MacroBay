@@ -7,7 +7,7 @@
  * - 能力定位已改为「持仓 + 复盘」：只读接入读者自己的交易所账户（币安、OKX），不交易；
  * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**；显示元数据（标题 / 岗位名 / 颜色 / 排序）
  *   随本包角色行维护；
- * - 已声明 `settings` / `texts` / `runtime` / `ipc`（B1 配置面与只读端点）；
+ * - 已声明 `settings` / `texts` / `runtime` / `ipc`（B1 配置面、只读端点与出口 IP 诊断读）；
  * - 声明不跑在实现前面：`cards` / `surfaces` / `jobs` / `entrypoints` / `internalTools` / `sources`
  *   随对应批次落地时再声明；
  * - 仍未启用（`enabled: false`），启用与读口/工具落地同步。
@@ -38,7 +38,7 @@ export type RetrospectCapabilityManifest = Readonly<{
 
 export const retrospectCapabilityManifest: RetrospectCapabilityManifest = Object.freeze({
   id: 'retrospect',
-  version: 3,
+  version: 4,
   name: Object.freeze({ 'zh-CN': '持仓复盘台', 'en-US': 'Position review desk' }),
   summary: Object.freeze({
     'zh-CN': '只读接入读者自己的交易所账户（币安、OKX），查看当前持仓与敞口、进行中与已平仓交易，并对单笔已平仓交易做复盘；不交易。',

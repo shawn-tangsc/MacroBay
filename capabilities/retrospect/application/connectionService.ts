@@ -8,23 +8,11 @@
  */
 import { join } from 'node:path'
 
-import type { SecretVault } from '@platform/secrets/secretVaultTypes'
-
-import type { ExchangeCatalogEntry, ExchangeCatalogViewEntry } from '../contracts/exchangeCatalog'
 import type { ExchangeDefinition } from '../contracts/exchangeDefinition'
 import type {
-  ClearCredentialsInput,
-  ConnectionTestView,
   PermissionCheckView,
   RetrospectStateView,
-  RevealCredentialInput,
-  SaveConnectionInput,
   ServiceResult,
-  SetConnectionEnabledInput,
-  SetCredentialsInput,
-  SetSyncPolicyInput,
-  SetTradeSyncEnabledInput,
-  TestConnectionInput
 } from '../contracts/connectionState'
 import type { ConnectionFailureCode, ReasonCode, SyncPolicy } from '../contracts/states'
 import { SYNC_POLICY_VALUES } from '../contracts/states'
@@ -48,31 +36,10 @@ import {
   type HealthDocument
 } from './healthStore'
 import { buildConnectionState, healthFromProbe } from './connectionStateView'
+import { createEgressIpProbe } from './egressIpProbe'
+import type { RetrospectService, RetrospectServiceDeps } from './connectionServiceTypes'
 
-export type RetrospectServiceDeps = Readonly<{
-  dataDir: string
-  secretVault?: SecretVault
-  /** 平台注入的 `platformFetch`（或测试夹具）；能力不直连网络。 */
-  fetch: typeof fetch
-  now?: () => string
-  catalog?: readonly ExchangeCatalogEntry[]
-  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly<Record<string, unknown>>) => void
-}>
-
-export type RetrospectService = Readonly<{
-  getState: () => Promise<RetrospectStateView>
-  getExchangeCatalog: () => Promise<readonly ExchangeCatalogViewEntry[]>
-  saveConnection: (input: SaveConnectionInput) => Promise<ServiceResult<RetrospectStateView>>
-  setCredentials: (input: SetCredentialsInput) => Promise<ServiceResult<RetrospectStateView>>
-  revealCredential: (input: RevealCredentialInput) => Promise<ServiceResult<Readonly<{ value: string }>>>
-  testConnection: (input: TestConnectionInput) => Promise<ServiceResult<ConnectionTestView>>
-  setConnectionEnabled: (input: SetConnectionEnabledInput) => Promise<ServiceResult<RetrospectStateView>>
-  setSyncPolicy: (input: SetSyncPolicyInput) => Promise<ServiceResult<RetrospectStateView>>
-  setTradeSyncEnabled: (input: SetTradeSyncEnabledInput) => Promise<ServiceResult<RetrospectStateView>>
-  refreshSnapshot: (input: Readonly<{ connectionId: string }>) => Promise<ServiceResult<RetrospectStateView>>
-  resyncTrades: (input: Readonly<{ connectionId: string }>) => Promise<ServiceResult<RetrospectStateView>>
-  clearCredentials: (input: ClearCredentialsInput) => Promise<ServiceResult<RetrospectStateView>>
-}>
+export type { RetrospectService, RetrospectServiceDeps } from './connectionServiceTypes'
 
 type PendingTest = Readonly<{ digest: string; probe: ConnectionProbeResult; exchangeId: string }>
 
@@ -132,9 +99,16 @@ export function createRetrospectService(deps: RetrospectServiceDeps): Retrospect
 
   const stateResult = async (): Promise<ServiceResult<RetrospectStateView>> =>
     ({ ok: true, value: await buildState() })
+  const getEgressIp = createEgressIpProbe({
+    fetch: deps.fetch,
+    now,
+    ...(deps.probeEgressIp === undefined ? {} : { probeEgressIp: deps.probeEgressIp })
+  })
 
   return {
     getState: () => serial(buildState),
+
+    getEgressIp,
 
     getExchangeCatalog: () => serial(async () => toExchangeCatalogView([...catalog].sort((left, right) =>
       left.order - right.order || left.exchangeId.localeCompare(right.exchangeId)))),
