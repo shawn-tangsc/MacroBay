@@ -19,6 +19,12 @@ export {
   type SettingsHubModuleSetting,
   type SettingsHubRegistryEntry
 } from './settingsHubDiscovery'
+export {
+  openSettingsHub,
+  registerSettingsHubHost,
+  type SettingsHubHostHandler,
+  type SettingsHubOpenRequest
+} from './settingsHubNavigation'
 export { resolveSettingsHubText, type SettingsHubTextKey } from './settingsHubText'
 export type { SettingsHubPaneState, SettingsHubSettingComponentProps } from './settingsHubTypes'
 export { testSourceConnectionWithCalendarProbe } from './sourceConnectionTestAssembly'

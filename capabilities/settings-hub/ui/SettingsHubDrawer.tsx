@@ -48,6 +48,8 @@ export type SettingsHubDrawerProps = Readonly<{
   onClose: () => void
   /** 初始选中的入口：`'sources'` / `'runLog'` / `'module:<capabilityId>'`；缺省为 `'sources'`。 */
   initialEntry?: SettingsHubEntryId
+  /** 仅在入口指向模块设置面时生效：经 `SettingComponentProps.focusTarget` 交给该模块的初始设置面。 */
+  initialFocusTarget?: string
   /** 未接线（产品挂载前）可缺省，此时通用设置屏显示平台 disabled 态，不画假界面。 */
   commonSettings?: SettingsHubCommonSettingsProps
 }>
@@ -88,9 +90,16 @@ function SettingsHubDrawerContent(props: SettingsHubDrawerProps): ReactElement {
   const activeModule = entry.startsWith('module:')
     ? modules.find((module) => settingsHubModuleEntryId(module.capabilityId) === entry)
     : undefined
+  const initialModule = normalizedInitial.startsWith('module:')
+    ? modules.find((module) => settingsHubModuleEntryId(module.capabilityId) === normalizedInitial)
+    : undefined
   const [settingId, setSettingId] = useState<string | undefined>(() => activeModule?.settings[0]?.id)
   const activeSetting = activeModule?.settings.find((setting) => setting.id === settingId)
     ?? activeModule?.settings[0]
+  const [pendingFocusTarget, setPendingFocusTarget] = useState<string | undefined>(() => {
+    if (props.initialFocusTarget === undefined) return undefined
+    return initialModule !== undefined && initialModule.settings.length > 0 ? props.initialFocusTarget : undefined
+  })
 
   const [paneState, setPaneState] = useState<SettingsHubPaneState>({ dirty: false })
   const [sourceFocusId, setSourceFocusId] = useState<string | undefined>()
@@ -133,6 +142,7 @@ function SettingsHubDrawerContent(props: SettingsHubDrawerProps): ReactElement {
     setEntry(nextEntry)
     setSettingId(nextSettingId)
     setSourceFocusId(nextEntry === ENTRY_SOURCES ? nextSourceId : undefined)
+    setPendingFocusTarget(undefined)
     setPaneState({ dirty: false })
     setReloadToken(0)
   }
@@ -216,6 +226,11 @@ function SettingsHubDrawerContent(props: SettingsHubDrawerProps): ReactElement {
   const renderModulePane = (module: SettingsHubModule | undefined): ReactElement => {
     if (module === undefined) return <StateView state="empty" reasonCode="target-missing" />
     if (module.settings.length === 0) return <StateView state="empty" reasonCode="not-yet" />
+    const focusTarget = pendingFocusTarget !== undefined
+      && entry === normalizedInitial
+      && activeSetting?.id === initialModule?.settings[0]?.id
+      ? pendingFocusTarget
+      : undefined
     const subnav = module.settings.length > 1
       ? <div
           aria-label={settingsHubLabelOf(module.name, language, module.capabilityId)}
@@ -243,7 +258,10 @@ function SettingsHubDrawerContent(props: SettingsHubDrawerProps): ReactElement {
           reasonCode="unreadable"
           state="error" /> : null}
         {phase === 'ready' && Setting !== null
-          ? <Setting onOpenSourceConfig={openSourceConfig} onState={handlePaneState} />
+          ? <Setting
+              {...(focusTarget === undefined ? {} : { focusTarget })}
+              onOpenSourceConfig={openSourceConfig}
+              onState={handlePaneState} />
           : null}
       </div>
     </>

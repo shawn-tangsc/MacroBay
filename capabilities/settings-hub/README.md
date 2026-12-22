@@ -26,7 +26,7 @@
 
 | 入口 | 说明 |
 |---|---|
-| `@capabilities/settings-hub/ui`（仅渲染层） | 唯一公开面：抽屉壳、模块发现、设置中心家具文案与状态类型 |
+| `@capabilities/settings-hub/ui`（仅渲染层） | 唯一公开面：抽屉壳、模块发现、设置中心导航 helper、家具文案与状态类型 |
 
 没有运行时 `index.ts`：本目录没有主进程代码。跨根只走 `ui/index.ts`；直接深引包内文件按 G3 深引处理。
 
@@ -38,23 +38,27 @@ capabilities/settings-hub/
     ├── index.ts                  # 唯一渲染层入口（只转出，不写实现）
     ├── SettingsHubDrawer.tsx     # 抽屉壳：导航/分组/pane/保存栏/脏检查/丢弃确认/装载
     ├── settingsHubDiscovery.ts   # 从生成注册表与装载表发现模块/设置面，解析入口 id
+    ├── settingsHubNavigation.ts  # 宿主注册与打开请求：openSettingsHub / registerSettingsHubHost
     ├── settingsHubText.ts        # 设置中心自己的家具文案（zh-CN / en-US，settingsHub.*）
-    ├── settingsHubTypes.ts       # 与能力 settings/ 组件的 onState 契约
+    ├── settingsHubTypes.ts       # 与能力 settings/ 组件的 onState / focusTarget 契约
     ├── settingsHub.css           # 抽屉壳与模块导航/保存栏样式
-    └── *_test.ts(x)              # settingsHubDiscovery.test.ts、SettingsHubDrawer.test.tsx
+    └── *_test.ts(x)              # settingsHubDiscovery.test.ts、settingsHubNavigation.test.ts、SettingsHubDrawer.test.tsx
 ```
 
 ### `ui/index.ts`
 
 唯一渲染层入口：转出 `SettingsHubDrawer`（及 `SettingsHubDrawerProps`、
 `SettingsHubCommonSettingsProps`）、`settingsHubDiscovery` 的发现/入口函数与类型、`resolveSettingsHubText` /
-`SettingsHubTextKey`，以及 `SettingsHubPaneState` / `SettingsHubSettingComponentProps`。不做注册、不写组件。
+`SettingsHubTextKey`、`settingsHubNavigation` 的 `openSettingsHub` / `registerSettingsHubHost` 与请求类型，以及
+`SettingsHubPaneState` / `SettingsHubSettingComponentProps`。不做注册、不写组件。
 
 ### `ui/SettingsHubDrawer.tsx`
 
 - Props：
   - `open` / `onClose`；
   - `initialEntry?: SettingsHubEntryId`：`'sources'`、`'runLog'` 或 `'module:<capabilityId>'`，缺省 `'sources'`；
+  - `initialFocusTarget?: string`：仅在入口指向模块设置面时生效，经 `focusTarget` 只交给该模块的初始设置面；
+    普通重渲染不重复给，切到别的设置面后同一抽屉请求内不再恢复，重建抽屉（新请求）才重新生效；
   - `commonSettings?: SettingsHubCommonSettingsProps`：`{ runtime: SourcesUiSiteRuntime, sourcesText, runLogText,
     knownSources?, analysisFailureReasons? }`。`runtime` 是站点级 `SourcesUiSiteRuntime`（S9 收口后不再带
     源项级端口）；`SourcesSettingsPanel` 以 `pane="sources"` 渲染，运行日志用 `SourcesUiProvider` 包
@@ -87,6 +91,16 @@ capabilities/settings-hub/
 `SettingsHubRegistryEntry` 只读 `id` 与 `declaration.name/settings`，便于守卫和夹具注入。模块标题缺省时的回退顺序
 在函数内实现，调用方不另造一份。
 
+### `ui/settingsHubNavigation.ts`
+
+面向调用方（如各界面入口）打开设置中心的公开 helper：
+
+- `openSettingsHub({ entry, settingId?, focusTarget? }): boolean`：有已注册宿主接手返回 `true`；没有宿主返回 `false`，
+  不产生副作用、不抛错；宿主抛错也按 `false` 处理。
+- `registerSettingsHubHost(handler)`：宿主挂载时注册、返回注销函数；只保存当前宿主，后注册的替换前者，注销只清
+  自己登记的槽位，不复活更早的宿主。
+- 不 import 产品/壳/能力实现，不造抽屉、不写事件。
+
 ### `ui/settingsHubText.ts`
 
 设置中心家具文案（标题、通用设置、模块设置、数据源、运行日志、保存/保存中、加载中、丢弃确认四句）：
@@ -96,7 +110,7 @@ capabilities/settings-hub/
 ### `ui/settingsHubTypes.ts`
 
 - `SettingsHubPaneState`：`{ dirty: boolean; saving?: boolean; failure?: string; save?: () => void }`；
-- `SettingsHubSettingComponentProps`：`{ onState?: (state: SettingsHubPaneState) => void }`。
+- `SettingsHubSettingComponentProps`：`{ onState?: (state: SettingsHubPaneState) => void; onOpenSourceConfig?: (sourceId: string) => void; focusTarget?: string }`。
 
 能力包 `settings/` 组件只需认这个统一回调；不 import settings-hub，避免形成环。
 
@@ -107,8 +121,9 @@ capabilities/settings-hub/
 ### 用例
 
 - `ui/settingsHubDiscovery.test.ts`：注册表发现、模块顺序、loader key/缺失、标题回退与入口 id；
+- `ui/settingsHubNavigation.test.ts`：无宿主 `false` 且无副作用、有宿主透传并返回接手结果、注销恢复 `false`、只保留当前宿主、宿主抛错不崩；
 - `ui/SettingsHubDrawer.test.tsx`：抽屉发现/懒加载/加载与错误态、通用设置区未接线 disabled 态、保存栏与脏状态、
-  丢弃确认、模块子导航。
+  丢弃确认、模块子导航、`initialFocusTarget` 只透传给目标模块初始设置面且普通重渲染不重复聚焦。
 
 ## 落层与理由
 

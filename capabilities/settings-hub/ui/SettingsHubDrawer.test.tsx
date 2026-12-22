@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from 'react'
+import { act, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -7,7 +7,11 @@ import type { SourcesUiRuntime } from '@capabilities/data-sources'
 import type { SourcesSettingsText, SyncRunText } from '@capabilities/data-sources/ui'
 import type { SettingsHubPaneState } from './settingsHubTypes'
 
-const { saveSpy } = vi.hoisted(() => ({ saveSpy: vi.fn() }))
+const { saveSpy, focusSpy, stubs } = vi.hoisted(() => ({
+  saveSpy: vi.fn(),
+  focusSpy: vi.fn(),
+  stubs: {} as Record<string, unknown>
+}))
 
 vi.mock('@capabilities/generated/capabilityRegistry', () => ({
   capabilityRegistry: [
@@ -48,22 +52,9 @@ vi.mock('@capabilities/generated/capabilityRegistry', () => ({
 
 vi.mock('@capabilities/generated/capabilitySettingsLoaders', () => ({
   capabilitySettingsLoaders: {
-    'alpha/alpha-sources': () => Promise.resolve(function AlphaSourcesSettings({ onState, onOpenSourceConfig }: {
-      onState?: (state: SettingsHubPaneState) => void
-      onOpenSourceConfig?: (sourceId: string) => void
-    }) {
-      return <div data-stub="alpha-sources-settings">
-        <button data-testid="make-dirty" onClick={() => onState?.({ dirty: true, save: saveSpy })} type="button">dirty</button>
-        <button data-testid="make-dirty-failed" onClick={() => onState?.({ dirty: true, failure: '保存失败', save: saveSpy })} type="button">failed</button>
-        <button data-testid="open-source-config" onClick={() => onOpenSourceConfig?.('cryptoetf-etf-flows')} type="button">open source</button>
-      </div>
-    }),
-    'alpha/alpha-extra': () => Promise.resolve(function AlphaExtraSettings() {
-      return <div data-stub="alpha-extra-settings">extra</div>
-    }),
-    'beta/beta-main': () => Promise.resolve(function BetaSettings() {
-      return <div data-stub="beta-settings">beta</div>
-    })
+    'alpha/alpha-sources': () => Promise.resolve(stubs['alpha/alpha-sources']),
+    'alpha/alpha-extra': () => Promise.resolve(stubs['alpha/alpha-extra']),
+    'beta/beta-main': () => Promise.resolve(stubs['beta/beta-main'])
   }
 }))
 
@@ -78,10 +69,42 @@ vi.mock('@capabilities/data-sources/ui', () => ({
 
 import { SettingsHubDrawer } from './SettingsHubDrawer'
 
+type StubSettingProps = Readonly<{
+  onState?: (state: SettingsHubPaneState) => void
+  onOpenSourceConfig?: (sourceId: string) => void
+  focusTarget?: string
+}>
+
+stubs['alpha/alpha-sources'] = function AlphaSourcesSettings({ onState, onOpenSourceConfig, focusTarget }: StubSettingProps) {
+  useEffect(() => {
+    if (focusTarget !== undefined) focusSpy(focusTarget)
+  }, [focusTarget])
+  return <div data-focus-target={focusTarget ?? ''} data-stub="alpha-sources-settings">
+    <button data-testid="make-dirty" onClick={() => onState?.({ dirty: true, save: saveSpy })} type="button">dirty</button>
+    <button data-testid="make-dirty-failed" onClick={() => onState?.({ dirty: true, failure: '保存失败', save: saveSpy })} type="button">failed</button>
+    <button data-testid="open-source-config" onClick={() => onOpenSourceConfig?.('cryptoetf-etf-flows')} type="button">open source</button>
+  </div>
+}
+
+stubs['alpha/alpha-extra'] = function AlphaExtraSettings({ focusTarget }: StubSettingProps) {
+  useEffect(() => {
+    if (focusTarget !== undefined) focusSpy(`alpha-extra:${focusTarget}`)
+  }, [focusTarget])
+  return <div data-focus-target={focusTarget ?? ''} data-stub="alpha-extra-settings">extra</div>
+}
+
+stubs['beta/beta-main'] = function BetaSettings({ focusTarget }: StubSettingProps) {
+  useEffect(() => {
+    if (focusTarget !== undefined) focusSpy(`beta:${focusTarget}`)
+  }, [focusTarget])
+  return <div data-focus-target={focusTarget ?? ''} data-stub="beta-settings">beta</div>
+}
+
 let root: Root | undefined
 
 beforeEach(() => {
   saveSpy.mockReset()
+  focusSpy.mockReset()
 })
 
 afterEach(async () => {
@@ -92,6 +115,11 @@ afterEach(async () => {
 
 async function mount(element: React.ReactElement): Promise<void> {
   root = createRoot(document.createElement('div'))
+  await act(async () => root!.render(element))
+  await act(async () => { await Promise.resolve() })
+}
+
+async function rerender(element: React.ReactElement): Promise<void> {
   await act(async () => root!.render(element))
   await act(async () => { await Promise.resolve() })
 }
@@ -280,5 +308,100 @@ describe('SettingsHubDrawer', () => {
     })
     const notice = document.body.querySelector('[data-inline-notice="danger"]')
     expect(notice?.textContent).toContain('保存失败')
+  })
+
+  it('把 initialFocusTarget 只传给目标模块的初始设置面，普通重渲染不重复聚焦', async () => {
+    const element = <SettingsHubDrawer
+      initialEntry="module:alpha"
+      initialFocusTarget="conn-1"
+      onClose={() => undefined}
+      open />
+    await mount(element)
+    const pane = document.body.querySelector('[data-stub="alpha-sources-settings"]')
+    expect(pane?.getAttribute('data-focus-target')).toBe('conn-1')
+    expect(focusSpy).toHaveBeenCalledTimes(1)
+    expect(focusSpy).toHaveBeenLastCalledWith('conn-1')
+
+    await rerender(<SettingsHubDrawer
+      initialEntry="module:alpha"
+      initialFocusTarget="conn-1"
+      onClose={() => undefined}
+      open />)
+    expect(document.body.querySelector('[data-stub="alpha-sources-settings"]')).toBe(pane)
+    expect(focusSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('切到其他设置面或模块不再带 focusTarget，同一请求内切回目标面也不重复聚焦', async () => {
+    await mount(<SettingsHubDrawer
+      initialEntry="module:alpha"
+      initialFocusTarget="conn-1"
+      onClose={() => undefined}
+      open />)
+    expect(focusSpy).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      buttonByText('甲额外')?.click()
+      await Promise.resolve()
+    })
+    await act(async () => { await Promise.resolve() })
+    const extra = document.body.querySelector('[data-stub="alpha-extra-settings"]')
+    expect(extra?.getAttribute('data-focus-target')).toBe('')
+    expect(focusSpy).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      buttonByText('甲源配置')?.click()
+      await Promise.resolve()
+    })
+    await act(async () => { await Promise.resolve() })
+    const back = document.body.querySelector('[data-stub="alpha-sources-settings"]')
+    expect(back?.getAttribute('data-focus-target')).toBe('')
+    expect(focusSpy).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      document.body.querySelector<HTMLButtonElement>('[data-settings-module="beta"]')?.click()
+      await Promise.resolve()
+    })
+    await act(async () => { await Promise.resolve() })
+    const beta = document.body.querySelector('[data-stub="beta-settings"]')
+    expect(beta?.getAttribute('data-focus-target')).toBe('')
+    expect(focusSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('通用设置入口不会消费 initialFocusTarget，之后进入模块也不带', async () => {
+    await mount(<SettingsHubDrawer
+      commonSettings={commonSettings}
+      initialEntry="sources"
+      initialFocusTarget="conn-1"
+      onClose={() => undefined}
+      open />)
+    expect(focusSpy).not.toHaveBeenCalled()
+
+    await act(async () => {
+      document.body.querySelector<HTMLButtonElement>('[data-settings-module="alpha"]')?.click()
+      await Promise.resolve()
+    })
+    await act(async () => { await Promise.resolve() })
+    expect(document.body.querySelector('[data-stub="alpha-sources-settings"]')?.getAttribute('data-focus-target')).toBe('')
+    expect(focusSpy).not.toHaveBeenCalled()
+  })
+
+  it('新的打开请求（requestKey 变化重建抽屉）重新把 focusTarget 交给目标设置面', async () => {
+    await mount(<SettingsHubDrawer
+      initialEntry="module:alpha"
+      initialFocusTarget="conn-1"
+      key="req-1"
+      onClose={() => undefined}
+      open />)
+    expect(focusSpy).toHaveBeenCalledTimes(1)
+
+    await rerender(<SettingsHubDrawer
+      initialEntry="module:alpha"
+      initialFocusTarget="conn-1"
+      key="req-2"
+      onClose={() => undefined}
+      open />)
+    expect(focusSpy).toHaveBeenCalledTimes(2)
+    expect(document.body.querySelector('[data-stub="alpha-sources-settings"]')?.getAttribute('data-focus-target'))
+      .toBe('conn-1')
   })
 })

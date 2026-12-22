@@ -11,4 +11,6 @@ export type SettingsHubSettingComponentProps = Readonly<{
   onState?: (state: SettingsHubPaneState) => void
   /** 源未开启时的配置跳转：由设置中心切到通用「数据源」入口并定位这个源。 */
   onOpenSourceConfig?: (sourceId: string) => void
+  /** 不透明聚焦目标，只在打开请求指向该模块设置面时提供；由设置面自己解释并落焦。 */
+  focusTarget?: string
 }>
