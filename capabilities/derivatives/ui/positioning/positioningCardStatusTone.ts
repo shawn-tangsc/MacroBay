@@ -41,6 +41,23 @@ export function positioningCardStatusTone(input: PositioningCardSourceInput): Ca
   ])
 }
 
+export type PositioningSeriesCardSourceInput = Readonly<{
+  positioning: DashboardPositioningViewState
+  funding: DashboardFundingRateHistoryState
+  cells?: PositioningCells
+}>
+
+/**
+ * 看板戌狗卡（2026-12-22 内容替换后）只展示持仓、费率两路源：灯判据同源收窄到这两路，
+ * 不再把卡上已看不到的多空比 / 清算算进来——否则那两路坏掉会把灯染红黄。
+ */
+export function positioningSeriesCardStatusTone(input: PositioningSeriesCardSourceInput): CardStatusLightTone {
+  return cardSourceTone([
+    cellReadiness(input.cells?.oi) ?? positioningReadiness(input.positioning),
+    cellReadiness(input.cells?.funding) ?? cardSourceReadiness(input.funding.state)
+  ])
+}
+
 /** 格级判定压过读数状态：没配/没启用的格这一次根本没读。 */
 function cellReadiness(cell: PositioningCellState | undefined): CardSourceReadiness | undefined {
   if (cell === 'missing' || cell === 'disabled') return 'not-connected'

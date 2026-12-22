@@ -11,7 +11,6 @@ export const derivativesTextEn = {
     title: 'Dog · Perpetual cockpit',
     cardName: 'Perpetual cockpit',
     cardInfoAria: 'How to read this card',
-    cardInfo: 'The dials and the price ruler read the latest hourly snapshot; liquidation figures are estimated, not exchange forced-liquidation data. Sources are listed in the details.',
     assetGroup: 'Which asset the cockpit shows',
     assetBtc: 'BTC',
     assetEth: 'ETH',

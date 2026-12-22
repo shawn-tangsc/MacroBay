@@ -8,7 +8,6 @@ export type CockpitCardText = Readonly<{
   cardName: string
   /** 卡头那颗 ⓘ 的可访问名与它说的那句口径（描述性文字进浮层）。 */
   cardInfoAria: string
-  cardInfo: string
   assetBtc: string
   assetEth: string
   /** 卡头 OBS 行前缀（`OBS` 三个字母在英文里也是它，一并走表）。 */

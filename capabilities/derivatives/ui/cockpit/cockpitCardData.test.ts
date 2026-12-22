@@ -24,7 +24,7 @@ const STATE = {
   stateEmpty: resolveStateViewText('zh-CN', 'ui.state.empty')
 } as const
 const TEXT: CockpitCardText & Pick<CockpitCardRenderText, 'stateLoading' | 'stateError' | 'stateEmpty'> = {
-  title: '戌狗 · 合约驾驶舱', cardName: '合约驾驶舱', cardInfoAria: '这张卡怎么看', cardInfo: '口径说明', assetBtc: 'BTC', assetEth: 'ETH', obsPrefix: 'OBS',
+  title: '戌狗 · 合约驾驶舱', cardName: '合约驾驶舱', cardInfoAria: '这张卡怎么看', assetBtc: 'BTC', assetEth: 'ETH', obsPrefix: 'OBS',
   notConnected: '未接', cellMissing: '没配置', cellDisabled: '未启用',
   sourceDisabled: '{source} 没启用', fundingSourceName: '币安永续', liquidationLoading: '正在取清算',
   dialFlow: '钱在怎么动', flowSubNotConnected: '流入', flowIn: '流入', flowOut: '流出', flowFlat: '走平',
@@ -546,19 +546,6 @@ describe('微摆只能走 CSS 关键帧，不许逐帧驱动', () => {
       expect(source, `${name} 不许逐帧驱动`).not.toContain('requestAnimationFrame')
       expect(source, `${name} 不许自带定时器`).not.toContain('setInterval')
     }
-  })
-})
-
-describe('BTC/ETH 标签不许拦截点击（用户 2026-12-08 报：点标签变选中文字）', () => {
-  it('文字节点 pointer-events:none、tab 容器 user-select:none、处理绑在 rect 上', () => {
-    const css = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/cockpitCard.css'), 'utf8')
-    expect(css).toContain('.mi-cockpit-card #tabG text {\n  pointer-events: none;')
-    expect(css).toContain('user-select: none')
-    expect(css).toContain('-webkit-user-select: none')
-    // 点击必须绑在 rect（tabB/tabE）上：绑到文字节点就又会变成选中文字。
-    const apply = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/CockpitCard.tsx'), 'utf8')
-    expect(apply).toContain("root.querySelector<SVGGElement>(`#${pair.id}`)")
-    expect(apply).not.toContain('tabBt`.onclick')
   })
 })
 

@@ -11,7 +11,6 @@ export const derivativesTextZh = {
     title: '戌狗 · 合约驾驶舱',
     cardName: '合约驾驶舱',
     cardInfoAria: '这张卡怎么看',
-    cardInfo: '三只表与价位尺读的是库里的整点读数；清算相关为估算，非交易所强平数据。口径与来源在详情里。',
     assetGroup: '驾驶舱看哪个资产',
     assetBtc: 'BTC',
     assetEth: 'ETH',

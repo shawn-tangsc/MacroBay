@@ -290,6 +290,29 @@
   align-items: center;
 }
 
+/*
+ * 2026-12-22 内容区替换：卡头以下改挂 `PositioningPanel variant="embedded"` 的正文。
+ * 不再用旧美术层的 979:350 占位撑高：内容区高度由正文自身决定，右侧图表与左列 BTC/ETH
+ * 两张读数卡的固定高度之和对齐（Grid `align-items: stretch`，图表不额外撑过左列）；窄视口按
+ * `PositioningPanel` 现有 `@container (max-width: 700px)` 响应式走，正文自然撑高、不裁图。
+ */
+.mi-cockpit-card__content {
+  width: 100%;
+  min-width: 0;
+  line-height: normal;
+  overflow: visible;
+}
+
+/* 卡内把 PositioningPanel 自带的 12 外距清零，避免与 .mi-cockpit-card 的 12 叠成 24；
+   不改它的高度/弹性规则：正文高度由左右两列内容决定。 */
+.mi-cockpit-card__content .mi-positioning-panel {
+  padding: 0;
+}
+
+.mi-cockpit-card__right .mi-positioning-panel__tabs {
+  margin-left: 0;
+}
+
 /* 美术层里那两颗药丸也藏掉（现在由 DOM 渲染，出现在卡头右槽里）。 */
 .mi-cockpit-card__artwork [id='tabG'] {
   display: none;

@@ -27,17 +27,6 @@ export function useCockpitCardSources(enabled: boolean): Readonly<{
   ratio: ReturnType<typeof useDashboardRatio>
   footprint: ReturnType<typeof useDashboardFootprint>
   liquidation: CockpitLiquidationSource
-  /**
-   * **卡面中表专用**的一份清算读取（2026-12-09 用户拍板）。
-   *
-   * 与上面那个开关分开：页面「清算层」仍默认关，这里**进页面读一次、切资产再读一次**，
-   * 不轮询、不加定时器。读口本身是库优先（`mi_futures_liquidation_snapshot` 有该资产的行就返回、零网络），
-   * 库空才回落现取；两次调用之间由 `futuresCrowdingReadGate` 按 `liquidation-map:资产:小时` 合并，
-   * 所以「卡面 + 抽屉 + 页面」同时要也不会放大请求。
-   *
-   * 接上后：中表两针两读数、价位尺整块、OBS 的现价一起回来。
-   */
-  cardLiquidation: ReturnType<typeof useDashboardLiquidationOverlay>
 }> {
   const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
   // 清算层默认关；开关只有这一份，卡面与抽屉共用（两处各存一份就会各说各的）。
@@ -45,10 +34,8 @@ export function useCockpitCardSources(enabled: boolean): Readonly<{
   const ratio = useDashboardRatio({ enabled, asset })
   const footprint = useDashboardFootprint({ enabled, asset })
   const liquidation = useDashboardLiquidationOverlay({ enabled: liquidationOn, asset })
-  // 卡面中表：常开、只读一次；页面开关与它无关。
-  const cardLiquidation = useDashboardLiquidationOverlay({ enabled: true, asset })
   return {
-    asset, setAsset, ratio, footprint, cardLiquidation,
+    asset, setAsset, ratio, footprint,
     liquidation: { ...liquidation, enabled: liquidationOn, setEnabled: setLiquidationOn }
   }
 }

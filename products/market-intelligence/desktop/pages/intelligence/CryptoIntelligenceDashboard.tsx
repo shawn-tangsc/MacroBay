@@ -458,11 +458,12 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
       </div>
       {/* 合约驾驶舱（戌狗）：挂在「未羊 · 资金面」正下方，同一列、同宽（用户 2026-12-08 定）。
           数据全部复用既有通道，卡面自己不新开读取契约。 */}
-      <CockpitCardSlot asset={cockpitAsset} onAssetChange={(next) => { setCockpitAsset(next); cockpitSources.setAsset(next) }}
+      <CockpitCardSlot
+        positioning={positioningState} funding={fundingRateState}
+        window={positioningWindow} onWindowChange={setPositioningWindow}
         {...(positioningCells === undefined ? {} : { cells: positioningCells })}
-        positioning={positioningState} funding={fundingRateState} ratio={cockpitSources.ratio} liquidation={cockpitSources.cardLiquidation}
-        {...(cockpitQuote === undefined ? {} : { quote: cockpitQuote })}
-        now={now} revision={dataRevision} onOpen={() => setCockpitDrawerOpen(true)} entryRef={cockpitEntry} />
+        onOpenSources={openIntelligenceSourcesSettings}
+        onOpen={() => setCockpitDrawerOpen(true)} entryRef={cockpitEntry} />
       {/* 持仓那一格**转述卡片算出来的判定**（`positioningState`），不自己判新鲜度：
               阈值只在 `dashboardPositioningPresentationPolicy` 里存在一次，行与卡不可能各判一套。 */}
       </div>

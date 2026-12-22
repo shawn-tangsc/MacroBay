@@ -28,9 +28,10 @@ function Harness(): React.JSX.Element {
   const entry = useRef<HTMLButtonElement | null>(null)
   return createElement('div', null,
     createElement(CockpitCardSlot, {
-asset,
-now: () => new Date('2026-12-08T08:00:00.000Z'),
-onAssetChange: setAsset,
+positioning: { state: 'loading' },
+funding: { state: 'loading' },
+window: '7d',
+onWindowChange: () => undefined,
 onOpen: () => { setOpen(true) },
 entryRef: entry
 }),
