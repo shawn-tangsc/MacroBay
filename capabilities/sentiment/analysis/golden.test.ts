@@ -327,7 +327,7 @@ describe('S2 切前 golden 夹具（§4.1.15）', () => {
 
     expect(records.workRecord.hallEntries).toHaveLength(1)
     expect(records.workRecord.hallEntries[0]?.entry).toMatchObject({
-      actor: 'dragon', kind: 'release-interpretation', detailTable: 'mi_analysis_summaries',
+      actor: 'dragon', kind: 'release-interpretation', detailTable: 'agent_hall_work_log',
       detailId: records.committed.summary.id
     })
     expect(records.workRecord.workLogContent).toMatchObject({

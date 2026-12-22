@@ -4,7 +4,7 @@ import { hallIndexWorkIdOf, type HallIndexEntry } from '@platform/agent-hall'
  * 分析成功之后往殿里写一条（用户 2026-12-09 批的辰龙记录结构；A2 从产品 analysis 目录迁入）。
  *
  * 三条约定都在这一个函数里：
- * - **只写指针**：`detailTable='mi_analysis_summaries'`、`detailId=摘要主键`，殿里不复制正文；
+ * - **只写指针**：`detailTable='agent_hall_work_log'`、`detailId=摘要主键`，殿里不复制正文；
  * - **重做按既有约定**：`id` 用 `hallIndexWorkIdOf` 拼（`#attempt` 由它一处加），`retryOf` 指原条；
  * - **台账不许拖垮分析**：writer 本身永不抛（失败只记 `ZODIAC_HALL_WRITE_FAILED`），这里再兜一层，
  *   任何时候都不让写殿的失败改变「结论已落库」这个事实。
@@ -46,7 +46,7 @@ export function recordDragonHallEntry(input: Readonly<{
       ...(attempt > 1 && input.run.retryOfRunId !== null && input.run.retryOfRunId !== undefined
         ? { retryOf: workId(attempt - 1) }
         : {}),
-      detailTable: 'mi_analysis_summaries',
+      detailTable: 'agent_hall_work_log',
       detailId: input.summary.id
     }, attempt)
   } catch {

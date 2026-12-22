@@ -155,7 +155,7 @@ describe('S2 切前 golden 夹具（§4.1.15）', () => {
     expect(recordsFixture.push.outcome?.state).toBe('pushed')
     expect(recordsFixture.workRecord.hallEntries).toHaveLength(1)
     expect(recordsFixture.workRecord.hallEntries[0]?.entry).toMatchObject({
-      actor: 'dragon', kind: 'release-interpretation', detailTable: 'mi_analysis_summaries', detailId: recordsFixture.committed.summary.id
+      actor: 'dragon', kind: 'release-interpretation', detailTable: 'agent_hall_work_log', detailId: recordsFixture.committed.summary.id
     })
     expect(recordsFixture.workRecord.workLogContent?.titleParams?.object).toContain('BTC 永续')
     expect(String(recordsFixture.workRecord.workLogContent?.payload?.summary)).toContain('24 小时持仓在减')

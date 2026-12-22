@@ -32,7 +32,7 @@ const entry = (overrides: Partial<HallIndexEntry> = {}): HallIndexEntry => ({
   objectKey: 'US.CPI|2026-11',
   occurredAt: '2026-12-10T13:45:00.000Z',
   state: 'done',
-  detailTable: 'mi_analysis_summaries',
+  detailTable: 'agent_hall_work_log',
   detailId: 'mi-sum-1',
   ...overrides
 })

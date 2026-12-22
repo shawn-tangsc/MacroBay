@@ -217,7 +217,7 @@
           "objectKey": "mi-eg-golden-fear-greed-1",
           "occurredAt": "2026-11-28T06:00:00.000Z",
           "state": "done",
-          "detailTable": "mi_analysis_summaries",
+          "detailTable": "agent_hall_work_log",
           "detailId": "mi-as-golden-1"
         },
         "attempt": 1

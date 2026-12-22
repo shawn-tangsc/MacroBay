@@ -19,7 +19,7 @@ describe('辰龙的殿写入', () => {
     recordDragonHallEntry({ writer, run: run() as never, summary: { id: 'mi-as-1' } })
     const hall = createZodiacHall(database)
     expect(hall.list({ zodiac: 'dragon', kind: 'release-interpretation' })).toHaveLength(1)
-    expect(hall.list()[0]).toMatchObject({ detailTable: 'mi_analysis_summaries', detailId: 'mi-as-1', state: 'done' })
+    expect(hall.list()[0]).toMatchObject({ detailTable: 'agent_hall_work_log', detailId: 'mi-as-1', state: 'done' })
     expect(hall.attemptsOf('US.CPI|2026-11', 'release-interpretation')).toHaveLength(1)
     database.close()
   })

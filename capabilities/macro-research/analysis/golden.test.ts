@@ -164,7 +164,7 @@ describe('S2 切前 golden 夹具（§4.1.15）', () => {
     expect(recordsFixture.push.request?.rendered['zh-CN']?.body).toBe(recordsFixture.committed.summary.conclusion.summary)
     expect(recordsFixture.workRecord.hallEntries).toHaveLength(1)
     expect(recordsFixture.workRecord.hallEntries[0]?.entry).toMatchObject({
-      actor: 'dragon', kind: 'release-interpretation', detailTable: 'mi_analysis_summaries',
+      actor: 'dragon', kind: 'release-interpretation', detailTable: 'agent_hall_work_log',
       detailId: recordsFixture.committed.summary.id
     })
     expect(recordsFixture.workRecord.workLogContent?.payload.summary).toContain(recordsFixture.committed.summary.conclusion.summary)

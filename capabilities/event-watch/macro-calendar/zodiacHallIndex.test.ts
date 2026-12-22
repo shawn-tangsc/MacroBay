@@ -19,7 +19,7 @@ const entry = (overrides: Partial<ZodiacHallEntry> = {}): ZodiacHallEntry => ({
   objectKey: 'US.CPI|2026-11',
   occurredAt: '2026-12-10T13:45:00.000Z',
   state: 'done',
-  detailTable: 'mi_analysis_summaries',
+  detailTable: 'agent_hall_work_log',
   detailId: 'mi-sum-1',
   ...overrides
 })
@@ -108,7 +108,7 @@ describe('殿的跨库写入口', () => {
     }),
     zodiac: 'dragon', kind: 'release-interpretation', objectKey: 'US.CPI|2026-11',
     occurredAt: '2026-12-10T13:45:00.000Z', state: 'done',
-    detailTable: 'mi_analysis_summaries', detailId: 'mi-sum-1',
+    detailTable: 'agent_hall_work_log', detailId: 'mi-sum-1',
     ...overrides
   })
 

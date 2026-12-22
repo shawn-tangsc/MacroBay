@@ -245,7 +245,7 @@
           "objectKey": "market-observation-c44a2668b044fa0d65c9dfc988494cd1",
           "occurredAt": "2026-11-14T00:00:00.000Z",
           "state": "done",
-          "detailTable": "mi_analysis_summaries",
+          "detailTable": "agent_hall_work_log",
           "detailId": "mi-as-golden-1"
         },
         "attempt": 1
