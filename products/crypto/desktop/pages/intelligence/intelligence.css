@@ -224,7 +224,6 @@
 .mi-analysis-error__body p { margin: 0; overflow-wrap: anywhere; color: var(--text); font-size: 11px; line-height: 1.45; }
 .mi-analysis-error__meta { color: var(--muted) !important; }
 .mi-analysis-error__dismiss { flex: none; margin-left: auto; }
-.mi-analysis-error__dismiss:hover { background: color-mix(in srgb, var(--danger) 14%, transparent) !important; }
 /* The end of the list: the sentinel the pull watches, and the same action as a button for a reader
    who cannot perform a pull. */
 .mi-analysis-timeline__pull { display: flex; justify-content: center; padding: 10px 0 2px; }
