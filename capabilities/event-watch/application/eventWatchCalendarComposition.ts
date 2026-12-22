@@ -137,10 +137,13 @@ export type EventWatchCalendarCompositionInput = Readonly<{
 export function startEventWatchCalendarComposition(input: EventWatchCalendarCompositionInput): () => void {
   const nowString = () => new Date().toISOString()
   const {
-    ports, dataDir, jobRuntime, productId, register, log, macroCalendarBackend, evidenceArchive, evidenceReady,
+    ports, dataDir, jobRuntime, productId, register: rawRegister, log, macroCalendarBackend, evidenceArchive, evidenceReady,
     sourceProfileStore, sourceCredentials, requestGovernanceQueue, calendarProfiles, oxDivisionMembers,
     macroEconomicCalendarQueryService, analysisDatabase, analysisSqlite, blsPythonRequestsBridge, fetchText
   } = input
+  // IPC 归哪个产品由平台装配注入的 productId 决定；能力内的旧命名空间常量只作兼容标识，
+  // 不能拿它当注册键，否则产品改名后这些方法会登记到旧产品名下、启动校验直接失败。
+  const register: ProductIpcRegistrar = (_owner, method, handler) => rawRegister(productId, method, handler)
   const blsEmploymentMvpRefresh = createBlsEmploymentMvpRefreshService({
     valuesBridge: blsPythonRequestsBridge,
     evidence: evidenceReady ? createBlsEmploymentMvpEvidence({ archive: evidenceArchive }) : undefined,
