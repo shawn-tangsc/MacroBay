@@ -5,19 +5,23 @@
  * 待接入清单只有展示元数据（名称 + 「待接入」），没有凭据字段、能力集、探针或端点。
  */
 import type { ExchangeCatalogEntry } from '../../contracts/exchangeCatalog'
+import { binanceExchangeDefinition } from './binance'
+import { okxExchangeDefinition } from './okx'
 
 export const exchangeCatalog: readonly ExchangeCatalogEntry[] = Object.freeze([
   Object.freeze({
     exchangeId: 'binance',
     displayName: Object.freeze({ 'zh-CN': '币安', 'en-US': 'Binance' }),
     listCategory: 'implemented' as const,
-    order: 10
+    order: 10,
+    definition: binanceExchangeDefinition
   }),
   Object.freeze({
     exchangeId: 'okx',
     displayName: Object.freeze({ 'zh-CN': 'OKX（欧易）', 'en-US': 'OKX' }),
     listCategory: 'implemented' as const,
-    order: 20
+    order: 20,
+    definition: okxExchangeDefinition
   }),
   Object.freeze({
     exchangeId: 'bybit',

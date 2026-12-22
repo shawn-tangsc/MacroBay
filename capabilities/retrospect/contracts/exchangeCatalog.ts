@@ -6,6 +6,7 @@
  * 已接入的完整 `ExchangeDefinition`（凭据字段、只读端点、权限探针、解析器）随 B1 接入适配器时补入。
  */
 import type { LocalizedText } from '@platform/product-manifest'
+import type { ExchangeDefinition } from './exchangeDefinition'
 import type { ExchangeListCategory } from './states'
 
 export type ExchangeCatalogEntryBase = Readonly<{
@@ -17,6 +18,8 @@ export type ExchangeCatalogEntryBase = Readonly<{
 
 export type ImplementedExchangeCatalogEntry = Readonly<ExchangeCatalogEntryBase & {
   listCategory: 'implemented'
+  /** 已接入条目必须带完整定义（凭据字段、只读端点、权限探针、解析器）。 */
+  definition: ExchangeDefinition
 }>
 
 export type PendingExchangeCatalogEntry = Readonly<ExchangeCatalogEntryBase & {
@@ -32,3 +35,26 @@ export type WriteTargetResolution =
   | Readonly<{ ok: false; errorCode: 'exchange-not-implemented' }>
 
 export type { ExchangeListCategory }
+
+/** 渲染层可序列化视图：去掉函数与端点，只留配置面需要的字段/检查/节奏。 */
+export type ExchangeCatalogViewEntry =
+  | Readonly<{
+    exchangeId: string
+    displayName: LocalizedText
+    listCategory: 'implemented'
+    order: number
+    credentialFields: ExchangeDefinition['credentialFields']
+    accountScopes: ExchangeDefinition['accountScopes']
+    capabilities: ExchangeDefinition['capabilities']
+    permissionChecks: readonly Readonly<{
+      id: ExchangeDefinition['permissionChecks'][number]['id']
+      title: LocalizedText
+    }>[]
+    sync: Readonly<{ realtime: 'stream' | 'polling'; backfillWindowDays: number; pollIntervalMs?: number }>
+  }>
+  | Readonly<{
+    exchangeId: string
+    displayName: LocalizedText
+    listCategory: 'pending'
+    order: number
+  }>
