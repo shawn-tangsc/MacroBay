@@ -25,6 +25,8 @@ import { ProductRegistryValidationError } from './validationError'
 export interface BuildProductNotificationCatalogInput {
   workspaceRoot: string
   productId: string
+  /** 通知命名空间（2026-12-22 定）：缺省等于 productId；产品改名但旧通知签署表不动时显式不同。 */
+  notificationNamespace?: string
   productDir: string
   enabledCapabilities: readonly string[]
 }
@@ -129,12 +131,13 @@ function isApprovalMap(value: unknown, productId: string): value is Readonly<Rec
 /** 产品签署过的批准表（`catalogs/notificationApprovals.ts`）：值由产品自己签，生成器只读取。 */
 async function readProductApproval(
   productId: string,
+  notificationNamespace: string,
   productDir: string
 ): Promise<Readonly<Record<string, NotificationEventPolicyEntry>> | undefined> {
   const modulePath = resolve(productDir, 'catalogs/notificationApprovals.ts')
   if (!existsSync(modulePath)) return undefined
   const module = await importModule(modulePath)
-  const candidates = Object.values(module).filter((value) => isApprovalMap(value, productId))
+  const candidates = Object.values(module).filter((value) => isApprovalMap(value, notificationNamespace))
   if (candidates.length > 1) {
     throw new ProductRegistryValidationError(
       `product "${productId}" catalogs/notificationApprovals.ts exports more than one approval map`
@@ -174,11 +177,15 @@ function isClaimList(value: unknown, productId: string): value is readonly strin
 }
 
 /** 过渡期的产品级生产者认领（`catalogs/notificationProducerClaims.ts`），能力 manifest 支持该声明后可移除。 */
-async function readProductProducerClaims(productId: string, productDir: string): Promise<readonly string[] | undefined> {
+async function readProductProducerClaims(
+  productId: string,
+  notificationNamespace: string,
+  productDir: string
+): Promise<readonly string[] | undefined> {
   const modulePath = resolve(productDir, 'catalogs/notificationProducerClaims.ts')
   if (!existsSync(modulePath)) return undefined
   const module = await importModule(modulePath)
-  const candidates = Object.values(module).filter((value) => isClaimList(value, productId))
+  const candidates = Object.values(module).filter((value) => isClaimList(value, notificationNamespace))
   if (candidates.length > 1) {
     throw new ProductRegistryValidationError(
       `product "${productId}" catalogs/notificationProducerClaims.ts exports more than one claim list`
@@ -208,6 +215,7 @@ function mergeApprovalMaps(
 export async function buildProductNotificationCatalog(
   input: BuildProductNotificationCatalogInput
 ): Promise<ProductNotificationCatalog | undefined> {
+  const notificationNamespace = input.notificationNamespace ?? input.productId
   const capabilities = await discoverCapabilityNotificationDeclarations(input.workspaceRoot)
   const enabled = new Set(input.enabledCapabilities)
   const selected = capabilities.filter((entry) => entry.kind === 'common' || enabled.has(entry.capabilityId))
@@ -215,9 +223,9 @@ export async function buildProductNotificationCatalog(
   const capabilityApprovals = selected.map((entry) => entry.notifications.approval)
   const capabilityClaims = selected.flatMap((entry) => entry.notifications.producerClaims ?? [])
   const capabilityPlatformDelivers = selected.flatMap((entry) => entry.notifications.producerPlatformDelivers ?? [])
-  const productApproval = await readProductApproval(input.productId, input.productDir)
+  const productApproval = await readProductApproval(input.productId, notificationNamespace, input.productDir)
   const approval = mergeApprovalMaps(input.productId, [...capabilityApprovals, productApproval])
-  const productClaims = await readProductProducerClaims(input.productId, input.productDir)
+  const productClaims = await readProductProducerClaims(input.productId, notificationNamespace, input.productDir)
   const producerClaims = [...capabilityClaims, ...(productClaims ?? [])]
   const copy = await readProductCopy(input.productDir)
 
@@ -237,12 +245,12 @@ export async function buildProductNotificationCatalog(
     notificationProducerClaims: producerClaims,
     notificationProducerPlatformDelivers: capabilityPlatformDelivers
   } as unknown as ProductManifest
-  assertNotificationEvents(validationSource, input.productId)
-  assertNotificationProducerClaims(validationSource, input.productId)
-  assertNotificationProducerPlatformDelivers(validationSource, input.productId)
+  assertNotificationEvents(validationSource, notificationNamespace)
+  assertNotificationProducerClaims(validationSource, notificationNamespace)
+  assertNotificationProducerPlatformDelivers(validationSource, notificationNamespace)
 
   return Object.freeze({
-    productId: input.productId,
+    productId: notificationNamespace,
     events: Object.freeze(events),
     ...(approval === undefined ? {} : { approval }),
     copy: copy ?? { 'zh-CN': {}, 'en-US': {} },

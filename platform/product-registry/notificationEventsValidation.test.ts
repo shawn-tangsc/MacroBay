@@ -116,4 +116,10 @@ describe('notification event declarations', () => {
     expect(() => validate(manifestWith([event(), event()]))).toThrow(/duplicate notification event/)
     expect(() => validate(manifestWith('market-intelligence.briefing.ready'))).toThrow(/must be an array/)
   })
+
+  it('accepts a separate notificationNamespace and rejects a malformed one', () => {
+    expect(() => validate({ ...manifestWith([event()]), notificationNamespace: 'market-intelligence' })).not.toThrow()
+    expect(() => validate({ ...manifestWith([event()]), notificationNamespace: 'Bad Namespace' }))
+      .toThrow(/notificationNamespace must be a lowercase kebab-case namespace/)
+  })
 })

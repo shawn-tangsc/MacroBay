@@ -103,7 +103,10 @@ export function composeNotificationRuntime(ports: NotificationCompositionPorts):
   configureNotificationRuntime({
     getSettings: async () => (await ports.getSettings()).notifications,
     producerOwnership,
-    productIds: ports.manifests.map((manifest) => manifest.id),
+    // 生产者归属的前缀是**通知命名空间**，不是产品 id（2026-12-22）：产品改名后
+    // notificationNamespace 仍可能是旧前缀，认领表也按它建。取目录里的命名空间清单，
+    // 不拿 manifest.id——否则新 id 的前缀对不上旧命名空间，认领会静默失效。
+    productIds: ports.notificationCatalogs.map((catalog) => catalog.productId),
     clock: { now: () => new Date(), timeZone: ports.timeZone },
     getLanguage: async (): Promise<AppLanguage> => {
       const language = (await ports.getSettings()).language

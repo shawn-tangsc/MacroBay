@@ -10,9 +10,11 @@ import { toProductPanelRegistration } from '../workspace/registry/panelRegistry'
 import { resolveMenuPageWorkspaceCapability } from '../workspace/registry/workspacePageRegistry'
 import { agentApprovalFieldLabels } from '../ai/product-tools/i18n/agentApprovalFields'
 import {
+  assertNotificationNamespace,
   assertNotificationEvents,
   assertNotificationProducerClaims,
-  assertNotificationProducerPlatformDelivers
+  assertNotificationProducerPlatformDelivers,
+  notificationNamespaceOf
 } from './notificationManifest'
 import { buildProductNotificationCatalog } from './notificationCatalog'
 import {
@@ -32,6 +34,8 @@ export interface GenerateProductRegistryOptions {
 
 export interface DiscoveredProduct {
   productId: string
+  /** 通知命名空间：显式声明优先，缺省等于 productId（见 `ProductManifest.notificationNamespace`）。 */
+  notificationNamespace?: string
   productDir: string
   manifestPath: string
   exportName: string
@@ -43,15 +47,16 @@ export interface DiscoveredProduct {
 function assertNotificationCatalog(product: DiscoveredProduct): void {
   const catalog = product.notificationCatalog
   if (catalog === undefined) return
+  const notificationNamespace = notificationNamespaceOf({ ...product.manifest, id: product.productId })
   const source = {
     notificationEvents: catalog.events,
     notificationApproval: catalog.approval,
     notificationProducerClaims: catalog.producerClaims,
     notificationProducerPlatformDelivers: catalog.producerPlatformDelivers
   } as unknown as ProductManifest
-  assertNotificationEvents(source, product.productId)
-  assertNotificationProducerClaims(source, product.productId)
-  assertNotificationProducerPlatformDelivers(source, product.productId)
+  assertNotificationEvents(source, notificationNamespace)
+  assertNotificationProducerClaims(source, notificationNamespace)
+  assertNotificationProducerPlatformDelivers(source, notificationNamespace)
 }
 
 export async function discoverProductManifests(workspaceRoot: string): Promise<DiscoveredProduct[]> {
@@ -81,6 +86,7 @@ export async function discoverProductManifests(workspaceRoot: string): Promise<D
 
     discovered.push({
       productId,
+      notificationNamespace: notificationNamespaceOf(manifest),
       productDir,
       manifestPath,
       exportName,
@@ -104,9 +110,11 @@ export async function withProductGeneratedCatalogs(
 ): Promise<DiscoveredProduct[]> {
   const attached: DiscoveredProduct[] = []
   for (const product of products) {
+    const notificationNamespace = assertNotificationNamespace(product.manifest, product.productId)
     const notificationCatalog: ProductNotificationCatalog | undefined = await buildProductNotificationCatalog({
       workspaceRoot,
       productId: product.productId,
+      notificationNamespace,
       productDir: product.productDir,
       enabledCapabilities: product.manifest.capabilities ?? []
     })
@@ -152,12 +160,14 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
   }
   assertUniqueServiceRouteMethods(products)
   assertCrossProductEventTopics(products)
+  assertUniqueNotificationNamespaces(products)
 
   const menuEntries = products.flatMap((product) => {
     const shellContributions = normalizeShellContributions(product.manifest)
     return shellContributions.menuPages.map((contribution) => ({
       id: toGlobalContributionId(product.productId, contribution.id),
       productId: product.productId,
+      notificationNamespace: notificationNamespaceOf({ ...product.manifest, id: product.productId }),
       productName: product.manifest.name,
       title: contribution.title,
       icon: contribution.icon,
@@ -221,7 +231,7 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
   const notificationCopy = Object.fromEntries(
     products
       .filter((product) => product.notificationCatalog !== undefined)
-      .map((product) => [product.productId, product.notificationCatalog!.copy])
+      .map((product) => [product.notificationCatalog!.productId, product.notificationCatalog!.copy])
   )
 
   return {
@@ -244,6 +254,24 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
       return [{ productId: product.productId, productName: product.manifest.name, menus: declared.map((menu) => menu.id) }]
     }),
     rendererBootModules
+  }
+}
+
+/**
+ * 通知命名空间只能归一个产品：深链落点按命名空间反查产品条目，两个产品共用同一个命名空间时
+ * 「点通知去哪一页」只能取决于数组顺序。生成期直接报错。
+ */
+function assertUniqueNotificationNamespaces(products: readonly DiscoveredProduct[]): void {
+  const owner = new Map<string, string>()
+  for (const product of products) {
+    const namespace = notificationNamespaceOf({ ...product.manifest, id: product.productId })
+    const existing = owner.get(namespace)
+    if (existing !== undefined) {
+      throw new ProductRegistryValidationError(
+        `notification namespace "${namespace}" is declared by both "${existing}" and "${product.productId}"`
+      )
+    }
+    owner.set(namespace, product.productId)
   }
 }
 

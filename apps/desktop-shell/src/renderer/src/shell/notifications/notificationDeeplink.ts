@@ -29,7 +29,8 @@ export type NotificationDeeplinkNavigationFields = Pick<
  * 暂时没有生产者发 `productId`，这一支按验收要求先删掉；保留类型是因为壳层还要把映射传进来，
  * 真有产品级通知时再加回分支并配用例——**没有生产者的跳转分支就是假指路**。
  */
-export type ProductMenuEntry = Readonly<{ productId: string; routePath: string }>
+/** 产品条目上的通知命名空间（缺省等于 productId）；deeplink 里的 productId 是命名空间的旧键。 */
+export type ProductMenuEntry = Readonly<{ productId: string; notificationNamespace?: string; routePath: string }>
 
 /** 一次跳转最终落到哪里；`null` 表示这个 deeplink 没有可去的地方。 */
 export type NotificationNavigationTarget = Readonly<{
@@ -71,7 +72,10 @@ function routePathOfProduct(
 ): string | null {
   if (deeplink.productId === undefined) return null
   // 恰好一个才跳：同一产品有多个一级菜单页时，「点哪个」是猜，猜错比不跳更糟。
-  const candidates = productMenuEntries.filter((entry) => entry.productId === deeplink.productId)
+  const candidates = productMenuEntries.filter(
+    (entry) => entry.productId === deeplink.productId
+      || (entry.notificationNamespace ?? entry.productId) === deeplink.productId
+  )
   return candidates.length === 1 ? candidates[0]!.routePath : null
 }
 

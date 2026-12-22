@@ -12,6 +12,31 @@ import { ProductRegistryValidationError } from './validationError'
  */
 const EVENT_TOPIC_PATTERN = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/
 
+const NOTIFICATION_NAMESPACE_PATTERN = /^[a-z0-9][a-z0-9-]*$/u
+
+/**
+ * 通知命名空间（2026-12-22）：缺省跟产品 id 走。生成器读不到的旧产物（没有这个字段）
+ * 与运行时一样回落到 id，不写第二份默认值。
+ */
+export function notificationNamespaceOf(manifest: Pick<ProductManifest, 'id' | 'notificationNamespace'>): string {
+  return manifest.notificationNamespace ?? manifest.id
+}
+
+/** 显式声明的通知命名空间必须是稳定的 `<前缀>` 形；空串或带点等形状在生成期就红。 */
+export function assertNotificationNamespace(
+  manifest: Pick<ProductManifest, 'notificationNamespace'>,
+  productId: string
+): string {
+  const declared = manifest.notificationNamespace
+  if (declared === undefined) return productId
+  if (typeof declared !== 'string' || !NOTIFICATION_NAMESPACE_PATTERN.test(declared)) {
+    throw new ProductRegistryValidationError(
+      `product "${productId}" notificationNamespace must be a lowercase kebab-case namespace, got "${String(declared)}"`
+    )
+  }
+  return declared
+}
+
 const NOTIFICATION_REQUESTED_LEVELS = new Set(['toast', 'popup', 'desktop', 'channel'])
 const NOTIFICATION_DEDUPE_UNITS = new Set(['occurrence', 'condition'])
 const NOTIFICATION_TEMPLATE_PLACEHOLDER = /\{[a-zA-Z][a-zA-Z0-9]*\}/

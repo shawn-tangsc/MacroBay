@@ -15,6 +15,11 @@ interface PreparedProductPanelEntry extends Omit<GeneratedProductPanelEntry, 'lo
 export interface GeneratedProductMenuEntry {
   id: string
   productId: string
+  /**
+   * 通知命名空间（2026-12-22）：通知 deeplink 的 `productId` 仍是这个命名空间，壳按它反查
+   * 产品条目的 `routePath`。缺省等于 `productId`（旧生成物没有这个字段时按 id 解释）。
+   */
+  notificationNamespace?: string
   productName: LocalizedText
   title: LocalizedText
   icon: string

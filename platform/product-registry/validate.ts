@@ -16,6 +16,7 @@ import { WorkspaceRegistrationError } from '../workspace/contracts'
 import { ProductRegistryValidationError } from './validationError'
 export { ProductRegistryValidationError } from './validationError'
 import {
+  assertNotificationNamespace,
   assertNotificationEvents,
   assertNotificationProducerClaims,
   assertNotificationProducerPlatformDelivers,
@@ -272,9 +273,10 @@ export function validateDiscoveredProductManifest(
 
   assertLocalizedText(manifest.name, `product "${productId}" name`)
   assertPublishableEventTopics(manifest, productId)
-  assertNotificationEvents(manifest, productId)
-  assertNotificationProducerClaims(manifest, productId)
-  assertNotificationProducerPlatformDelivers(manifest, productId)
+  const notificationNamespace = assertNotificationNamespace(manifest, productId)
+  assertNotificationEvents(manifest, notificationNamespace)
+  assertNotificationProducerClaims(manifest, notificationNamespace)
+  assertNotificationProducerPlatformDelivers(manifest, notificationNamespace)
 
   const reservedProductIds = RESERVED_SHELL_ROUTE_PATHS.map((routePath) => routePath.slice(1))
   if (reservedProductIds.includes(productId)) {

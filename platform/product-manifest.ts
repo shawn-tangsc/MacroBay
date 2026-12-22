@@ -212,6 +212,14 @@ export interface ProductServiceRoute {
 
 export interface ProductManifest {
   id: string
+  /**
+   * 通知命名空间（2026-12-22 定）：通知事件 id、审批表、producer claims 与通知目录里记录、
+   * 文案表、动作 labelRef、深链使用的 `<前缀>.` 命名空间。缺省等于产品 id。
+   *
+   * 产品改名而签署表等已存通知数据不能动时，显式保留旧命名空间；它只影响通知这一层，
+   * 数据目录、路由、产品库的 `product_id` 等产品身份仍用 `id`。
+   */
+  notificationNamespace?: string
   /** 产品显示名。用户可见处一律按当前语言取名，不得直接把某一语言的字符串写进 UI。 */
   name: LocalizedText
   version: string

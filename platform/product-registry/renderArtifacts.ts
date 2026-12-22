@@ -58,9 +58,10 @@ export function renderShellRegistryFile(_products: readonly DiscoveredProduct[],
   const menuEntries = registry.menuEntries
     .map((entry) => {
       const importPath = `../${entry.productId}/${entry.modulePath.replace(/^\.\//, '')}`
-      return `  {
+  return `  {
     id: ${JSON.stringify(entry.id)},
     productId: ${JSON.stringify(entry.productId)},
+    notificationNamespace: ${JSON.stringify(entry.notificationNamespace ?? entry.productId)},
     productName: ${JSON.stringify(entry.productName)},
     title: ${JSON.stringify(entry.title)},
     icon: ${JSON.stringify(entry.icon)},

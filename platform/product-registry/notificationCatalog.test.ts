@@ -102,4 +102,32 @@ describe('capability-driven product notification catalog', () => {
       enabledCapabilities: ['alpha']
     })).rejects.toThrow(ProductRegistryValidationError)
   })
+
+  it('uses notificationNamespace for event/approval/claim prefixes and keeps the catalog key on it', async () => {
+    const root = fixtureWorkspace()
+    const catalog = await buildProductNotificationCatalog({
+      workspaceRoot: root,
+      productId: 'crypto',
+      notificationNamespace: 'sample',
+      productDir: join(root, 'products/sample'),
+      enabledCapabilities: ['alpha']
+    })
+    expect(catalog?.productId).toBe('sample')
+    expect(catalog?.events.map((event) => event.id)).toEqual(['sample.alpha.ready', 'sample.beta.stale'])
+    expect(catalog?.approval).toEqual({
+      'sample.alpha.ready': { approvedDisruptionLevels: ['desktop'], approvedBypassQuietHours: false }
+    })
+    expect(catalog?.producerClaims).toEqual(['sample.alpha.ready'])
+  })
+
+  it('rejects events that do not start with the declared notification namespace', async () => {
+    const root = fixtureWorkspace()
+    await expect(buildProductNotificationCatalog({
+      workspaceRoot: root,
+      productId: 'crypto',
+      notificationNamespace: 'other-namespace',
+      productDir: join(root, 'products/sample'),
+      enabledCapabilities: ['alpha']
+    })).rejects.toThrow(ProductRegistryValidationError)
+  })
 })

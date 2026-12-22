@@ -110,6 +110,27 @@ describe('resolveNotificationNavigation', () => {
     expect(resolveNotificationNavigation({}, products)).toBeNull()
     expect(resolveNotificationNavigation({ settingsSectionId: undefined }, products)).toBeNull()
   })
+
+  it('resolves a renamed product by its notification namespace', () => {
+    // 产品改名为 crypto，但通知事件/深链里的 productId 仍是旧命名空间 market-intelligence。
+    const renamed = [{
+      productId: 'crypto',
+      notificationNamespace: 'market-intelligence',
+      routePath: '/crypto/intelligence'
+    }]
+    expect(
+      resolveNotificationNavigation({ pageId: 'daily-briefing', productId: 'market-intelligence' }, renamed)
+    ).toEqual({ navKey: '/crypto/intelligence' })
+    expect(
+      resolveNotificationNavigation({ pageId: 'daily-briefing', productId: 'crypto' }, renamed)
+    ).toEqual({ navKey: '/crypto/intelligence' })
+    expect(
+      resolveNotificationNavigation({ settingsDrawer: { productId: 'market-intelligence', menuId: 'sources' } }, renamed)
+    ).toEqual({
+      navKey: '/crypto/intelligence',
+      settingsDrawer: { productId: 'market-intelligence', menuId: 'sources', routePath: '/crypto/intelligence' }
+    })
+  })
 })
 
 /**
