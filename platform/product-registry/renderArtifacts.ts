@@ -172,7 +172,7 @@ export function renderProductNotificationCatalogsFile(products: readonly Discove
   const withCatalog = products.filter((product) => product.notificationCatalog !== undefined)
   const namedExports = withCatalog
     .map((product) =>
-      `export const ${toNotificationCatalogExportName(product.productId)}: ProductNotificationCatalog = ${JSON.stringify(product.notificationCatalog, null, 2)}`)
+      `export const ${toNotificationCatalogExportName(product.productId)}: ProductNotificationCatalog = ${renderNotificationCatalogLiteral(product.notificationCatalog)}`)
     .join('\n\n')
   const entries = withCatalog.map((product) => toNotificationCatalogExportName(product.productId)).join(', ')
   const catalogArray = withCatalog.length > 0 ? `[${entries}] as const` : '[] as const'
@@ -183,6 +183,34 @@ import type { ProductNotificationCatalog } from '@platform/notifications/contrac
 ${withCatalog.length > 0 ? `\n${namedExports}\n\n` : '\n'}export const productNotificationCatalogs = ${catalogArray}
 
 `
+}
+
+/**
+ * 通知目录的源码字面量：`events` 每项一行、`approval` 每条一行，其余照旧缩进。
+ *
+ * 只为体积：`productNotificationCatalogs.ts` 是生成物新文件，500 行硬线；逐字段换行让 20 个事件
+ * 与 20 条批准声明占了 480 行，值本身不因换行方式改变。`copy` 的两张文案表保持逐行（可读性够用）。
+ */
+function renderNotificationCatalogLiteral(catalog: unknown): string {
+  const record = catalog as Readonly<Record<string, unknown>>
+  const entries = Object.entries(record).map(([key, value]) => {
+    if (key === 'events' && Array.isArray(value)) {
+      return `  ${JSON.stringify(key)}: [\n${value.map((entry) => `    ${JSON.stringify(entry)}`).join(',\n')}\n  ]`
+    }
+    if (key === 'approval' && value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      const rows = Object.entries(value as Readonly<Record<string, unknown>>)
+        .map(([entryKey, entryValue]) => `    ${JSON.stringify(entryKey)}: ${JSON.stringify(entryValue)}`)
+      return rows.length === 0
+        ? `  ${JSON.stringify(key)}: {}`
+        : `  ${JSON.stringify(key)}: {\n${rows.join(',\n')}\n  }`
+    }
+    const json = JSON.stringify(value, null, 2)
+      .split('\n')
+      .map((line, index) => (index === 0 ? line : `  ${line}`))
+      .join('\n')
+    return `  ${JSON.stringify(key)}: ${json}`
+  })
+  return `{\n${entries.join(',\n')}\n}`
 }
 
 /** 产品级旧工具注册表（迁移期）：平台工具注册表从生成物注入，不再从 manifest 读。 */
