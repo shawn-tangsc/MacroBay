@@ -158,8 +158,10 @@ it('成功结论写进工作记录 payload，run_id / event_group_id / conclusio
   expect(row?.conclusion_version).toBe(1)
   expect((JSON.parse(String(row?.payload_json)) as Record<string, unknown>)[WORK_LOG_ANALYSIS_SUMMARY_KEY]).toMatchObject({ id: 'mi-as-1' })
 
-  // 旧表退役后只读新落点：把摘要表清空，三个读口照样答。
-  storage.database.exec('delete from mi_analysis_summaries')
+  // 旧表退役后只读新落点：迁移不再建摘要表（表不存在即已退役），三个读口照样答。
+  expect(storage.database
+    .prepare("select name from sqlite_master where type = 'table' and name = 'mi_analysis_summaries'")
+    .get()).toBeUndefined()
   const conclusions = createConclusionStore(storage.database)
   expect(conclusions.getConclusionForRun('mi-ar-1')).toMatchObject({ id: 'mi-as-1', analysisRunId: 'mi-ar-1', version: 1 })
   expect(conclusions.getConclusionById('mi-as-1')).toMatchObject({ id: 'mi-as-1' })
