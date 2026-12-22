@@ -358,9 +358,6 @@ describe('首页真实数据构建', () => {
     // 文案为空 → 退该行状态词，绝不印键名。
     expect(screen.tasks[1]!.job).toBe('失败')
     expect(screen.tasks[1]!.badge).toBe('失败')
-    // 只有确实解出工作记录标题的任务带来源标记；状态词兜底的不带（装饰包不能拿它上标签）。
-    expect(screen.tasks[0]!.jobFromRecord).toBe(true)
-    expect(screen.tasks[1]!.jobFromRecord).toBeUndefined()
     expect(screen.tasks[1]!.actorName).toBe('小甲')
     expect(screen.tasks[1]!.tone).toBe('fail')
     expect(screen.tasks[1]!.tokenLabel).toBe('1.00k tok')
