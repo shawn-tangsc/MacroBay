@@ -1,6 +1,6 @@
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 
-import type { NewsSentimentJudgment, NewsSentimentRecord } from '../schema/newsSentiment'
+import { NEWS_SENTIMENT_ADMISSION_PROMPT_VERSION, type NewsSentimentJudgment, type NewsSentimentRecord } from '../schema/newsSentiment'
 import { resolveTranslationModel } from '@capabilities/data-sources'
 import { buildNewsSentimentRecord } from './newsSentimentRecordBuilder'
 import { newsScoringMaterialRowsOf } from './newsSentimentMaterialRows'
@@ -93,7 +93,7 @@ export async function admitNewsItemByTranslation(input: Readonly<{
     ...(translationProvider !== undefined && translationModelId !== undefined
       ? { modelRef: `${translationProvider}:${translationModelId}` }
       : {}),
-    promptVersion: 'news-admission-v1',
+    promptVersion: NEWS_SENTIMENT_ADMISSION_PROMPT_VERSION,
     bodyCaveats: [],
     caveats: [],
     now

@@ -157,6 +157,13 @@ export type NewsSentimentItemView = {
   titleTranslationState?: NewsSentimentRecord['titleTranslationState']
   /** 评分那一刻的界面语言快照；显示按它判，不按当前界面语言现算。 */
   scoredLanguage?: NewsSentimentRecord['scoredLanguage']
+  /** 列表事件类（闭集）；`other`/缺席由界面决定不显示。 */
+  eventKind?: NewsSentimentRecord['eventKind']
+  /**
+   * 显式判读态（服务侧一处判定）：`admission-only` = 仅收录、尚未评分；
+   * `judged` = 走过评分/判读。不用 strength/reasonState 反推。
+   */
+  judgmentState?: 'judged' | 'admission-only'
   engine: 'model' | 'rules'
   modelRef?: string
   promptVersion?: string
@@ -226,6 +233,14 @@ export type NewsSentimentView = {
 
 export type NewsSentimentItemDetail = NewsSentimentItemView & {
   bodyExcerpt?: string
+  /** 正文表 `news_document` 的字数与状态（`available`/`too-short`/`failed`）。 */
+  bodyChars?: number
+  bodyState?: 'available' | 'too-short' | 'failed'
+  /** 评分行的事实句（`news_sentiment.fact_text`）。 */
+  factText?: string
+  /** 判读素材 `news_material`（source=interpretation）按 `row.at` 取最新。 */
+  interpretationFact?: string
+  market?: string
   asOf: string
 }
 

@@ -16,6 +16,7 @@ import { extractNewsBody } from './newsDocumentExtractor'
 import { createNewsBodyUrlFailuresStore } from './newsBodyUrlFailuresStore'
 import { createNewsSentimentEnrichmentService } from './newsSentimentEnrichmentService'
 import { createNewsSentimentQuery } from './newsSentimentQuery'
+import { readNewsInterpretationMaterial } from './newsInterpretationMaterialRead'
 import { summarizeNewsSentimentReadiness } from './newsSentimentReadiness'
 import { createNewsSentimentScoringService } from './newsSentimentScoringService'
 import { createNewsSentimentSourcePorts } from './newsSentimentPortAdapters'
@@ -209,6 +210,9 @@ export function createNewsSentimentServices(
   const query = createNewsSentimentQuery({
     store,
     pipeline,
+    ...(newsMaterialStore === undefined
+      ? {}
+      : { readInterpretationMaterial: (itemId: string) => readNewsInterpretationMaterial(newsMaterialStore, itemId) }),
     // The four sources' readiness, read from the one projection that already answers "what is
     // this source doing": the card needs it to name the cause of an empty window.
     /**

@@ -6,6 +6,7 @@ import type { IntelligenceItem } from '../schema/intelligenceItem'
 import type { SentimentSignalInput } from '../schema/intelligenceSentiment'
 import {
   NEWS_SENTIMENT_CAVEATS,
+  NEWS_SENTIMENT_ADMISSION_PROMPT_VERSION,
   NEWS_SENTIMENT_WINDOW_MS,
   isNewsSentimentAggregateWindow,
   type NewsPolarity,
@@ -17,6 +18,7 @@ import {
   type NewsSentimentWindow
 } from '../schema/newsSentiment'
 import type { NewsSentimentStore } from './newsSentimentStore'
+import type { NewsInterpretationMaterial } from './newsInterpretationMaterialRead'
 import { isRoutineNewsNotice } from './newsSentimentRules'
 import { isAdmittedNewsItem } from './newsSentimentAdmission'
 import type { NewsSentimentAutoAnalysisRead, NewsSentimentAutoAnalysisView } from './newsSentimentAutoAnalysis'
@@ -62,6 +64,8 @@ export function createNewsSentimentQuery(deps: {
    * 读失败同样不出现：少一行解释，胜过把「不知道」印成「未触发」。
    */
   readAutoAnalysis?: NewsSentimentAutoAnalysisRead
+  /** 判读素材读口：详情取 `interpretation_fact` / `market` 按 `row.at` 最新一行。 */
+  readInterpretationMaterial?: (itemId: string) => NewsInterpretationMaterial
   now: () => string
 }) {
   return {
@@ -192,11 +196,16 @@ export function createNewsSentimentQuery(deps: {
       const item = deps.pipeline.listItems().find((entry) => entry.itemId === input.itemId)
       if (!item) return undefined
       const document = deps.store.getDocument(input.itemId)
+      const material = deps.readInterpretationMaterial?.(input.itemId) ?? {}
       return {
         ...toItemView(row, item),
         ...(isNewsBodyUsable(document) && document?.bodyText
           ? { bodyExcerpt: document.bodyText.slice(0, 8_000) }
           : {}),
+        ...(row.factText ? { factText: row.factText } : {}),
+        ...(document ? { bodyChars: document.bodyChars, bodyState: document.state } : {}),
+        ...(material.interpretationFact ? { interpretationFact: material.interpretationFact } : {}),
+        ...(material.market ? { market: material.market } : {}),
         asOf
       }
     }
@@ -274,6 +283,8 @@ function toItemView(
     ...(row.reasonText ? { reasonText: row.reasonText } : {}),
     ...(row.reasonState === undefined ? {} : { reasonState: row.reasonState }),
     ...(row.titleTranslationState === undefined ? {} : { titleTranslationState: row.titleTranslationState }),
+    ...(row.eventKind === undefined ? {} : { eventKind: row.eventKind }),
+    judgmentState: row.promptVersion === NEWS_SENTIMENT_ADMISSION_PROMPT_VERSION ? 'admission-only' : 'judged',
     engine: row.engine,
     ...(row.modelRef ? { modelRef: row.modelRef } : {}),
     ...(row.promptVersion ? { promptVersion: row.promptVersion } : {}),
@@ -404,4 +415,3 @@ async function readAutoAnalysisStates(
     return new Map()
   }
 }
-

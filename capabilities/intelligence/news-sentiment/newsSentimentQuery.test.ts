@@ -4,6 +4,9 @@ import { createNewsSentimentSqliteStore } from '@capabilities/intelligence'
 import { configureSourceRegistry } from '@capabilities/data-sources/browser'
 import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
 import { createNewsSentimentQuery } from './newsSentimentQuery'
+import { createNewsMaterialStore } from '../store/newsMaterialStore'
+import { readNewsInterpretationMaterial } from './newsInterpretationMaterialRead'
+import { NEWS_SENTIMENT_ADMISSION_PROMPT_VERSION } from '../schema/newsSentiment'
 
 configureSourceRegistry({ sourceCatalogEntries, providerSourceItems })
 
@@ -156,6 +159,97 @@ describe('the widest window is capped at 100 rows', () => {
     }).query({ asOf: '2026-10-24T13:00:00.000Z', window: 'all', limit: 500 })
     expect(view.items).toHaveLength(100)
     expect(view.items[0]?.itemId).toBe('item-119')
+  })
+})
+
+describe('real-stage read port extensions', () => {
+  it('emits eventKind and explicit judgmentState (judged / admission-only)', async () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    const items = [
+      { itemId: 'item-judged', sourceId: 'coindesk-rss', title: 'SEC approves ETF listing', publishedAt: '2026-10-24T12:00:00.000Z' },
+      { itemId: 'item-admission', sourceId: 'binance-square-news', title: 'Exchange lists new perpetual contract', publishedAt: '2026-10-24T11:00:00.000Z' }
+    ] as never[]
+    store.upsertSentiment({
+      itemId: 'item-judged', sourceId: 'coindesk-rss', publishedAt: '2026-10-24T12:00:00.000Z',
+      scoredAt: '2026-10-24T12:05:00.000Z', polarity: 'bullish', strength: 4, confidence: 78,
+      symbols: ['ETH'], reasonCode: 'etf-approval', eventKind: 'listing', engine: 'model',
+      modelRef: 'p:m', promptVersion: 'news-polarity-v6', caveats: []
+    })
+    store.upsertSentiment({
+      itemId: 'item-admission', sourceId: 'binance-square-news', publishedAt: '2026-10-24T11:00:00.000Z',
+      scoredAt: '2026-10-24T11:05:00.000Z', polarity: 'neutral', symbols: [],
+      reasonCode: 'other', eventKind: 'other', engine: 'model', modelRef: 'p:m',
+      promptVersion: NEWS_SENTIMENT_ADMISSION_PROMPT_VERSION, caveats: []
+    })
+    const view = await createNewsSentimentQuery({
+      store, pipeline: { listItems: () => items }, now: () => '2026-10-24T13:00:00.000Z'
+    }).query({ asOf: '2026-10-24T13:00:00.000Z', window: '24h' })
+    const judged = view.items.find((item) => item.itemId === 'item-judged')
+    expect(judged?.eventKind).toBe('listing')
+    expect(judged?.judgmentState).toBe('judged')
+    const admission = view.items.find((item) => item.itemId === 'item-admission')
+    expect(admission?.eventKind).toBe('other')
+    expect(admission?.judgmentState).toBe('admission-only')
+  })
+
+  it('getItem adds factText/bodyChars/bodyState and takes latest interpretation material by row.at', async () => {
+    const store = seed()
+    store.upsertDocument({
+      itemId: 'item-a', sourceId: 'coindesk-rss', url: 'https://www.coindesk.com/a',
+      fetchedAt: '2026-10-24T12:01:00.000Z', bodyText: 'full body text', bodyChars: 14, state: 'available'
+    })
+    store.upsertSentiment({
+      itemId: 'item-a', sourceId: 'coindesk-rss', publishedAt: '2026-10-24T12:00:00.000Z',
+      scoredAt: '2026-10-24T12:06:00.000Z', polarity: 'bullish', strength: 4, confidence: 78,
+      symbols: ['ETH'], reasonCode: 'etf-approval', eventKind: 'etf-approval',
+      factText: '事实句', engine: 'model', modelRef: 'p:m', promptVersion: 'news-polarity-v6', caveats: []
+    })
+    const materials = createNewsMaterialStore(':memory:')
+    // 新的一行先写（ordinal 0），旧的一行后写（ordinal 1）——数组末项不是最新。
+    materials.append([
+      { itemId: 'item-a', field: 'interpretation_fact', source: 'interpretation', textValue: '最新的事实', at: '2026-10-24T12:20:00.000Z' },
+      { itemId: 'item-a', field: 'market', source: 'interpretation', textValue: '最新的市场影响', at: '2026-10-24T12:20:00.000Z' },
+      { itemId: 'item-a', field: 'interpretation_fact', source: 'interpretation', textValue: '旧的事实', at: '2026-10-24T12:10:00.000Z' },
+      { itemId: 'item-a', field: 'market', source: 'interpretation', textValue: '旧的市场影响', at: '2026-10-24T12:10:00.000Z' }
+    ])
+    const detail = await createNewsSentimentQuery({
+      store, pipeline: { listItems: () => ITEMS },
+      readInterpretationMaterial: (itemId: string) => readNewsInterpretationMaterial(materials, itemId),
+      now: () => '2026-10-24T13:00:00.000Z'
+    }).getItem({ itemId: 'item-a', asOf: '2026-10-24T13:00:00.000Z' })
+    expect(detail).toMatchObject({
+      eventKind: 'etf-approval',
+      judgmentState: 'judged',
+      factText: '事实句',
+      bodyChars: 14,
+      bodyState: 'available',
+      interpretationFact: '最新的事实',
+      market: '最新的市场影响',
+      bodyExcerpt: 'full body text'
+    })
+  })
+
+  it('getItem reports failed document state without inventing body text', async () => {
+    const store = seed()
+    store.upsertDocument({
+      itemId: 'item-b', sourceId: 'binance-announcements', url: 'https://www.binance.com/b',
+      fetchedAt: '2026-10-24T11:01:00.000Z', bodyChars: 0, state: 'failed', failureCode: 'http-403'
+    })
+    const detail = await createNewsSentimentQuery({
+      store, pipeline: { listItems: () => ITEMS }, now: () => '2026-10-24T13:00:00.000Z'
+    }).getItem({ itemId: 'item-b', asOf: '2026-10-24T13:00:00.000Z' })
+    expect(detail).toMatchObject({ bodyChars: 0, bodyState: 'failed' })
+    expect(detail?.bodyExcerpt).toBeUndefined()
+    expect(detail?.interpretationFact).toBeUndefined()
+    expect(detail?.market).toBeUndefined()
+  })
+
+  it('filters the window on the service side (1h excludes older rows, 4h keeps them)', async () => {
+    const service = query(seed())
+    const oneHour = await service.query({ asOf: '2026-10-24T13:10:00.000Z', window: '1h' })
+    expect(oneHour.state).toBe('empty')
+    const fourHours = await service.query({ asOf: '2026-10-24T13:10:00.000Z', window: '4h' })
+    expect(fourHours.items.map((item) => item.itemId).sort()).toEqual(['item-a', 'item-b'])
   })
 })
 
