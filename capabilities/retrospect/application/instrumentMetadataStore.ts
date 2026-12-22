@@ -7,6 +7,8 @@ import { dirname } from 'node:path'
 
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
+import { RETROSPECT_SCHEMA_VERSION } from './tradeLedgerSchema'
+
 import type { InstrumentMeta } from '../contracts/exchangeDefinition'
 
 export const INSTRUMENT_METADATA_SCHEMA_VERSION = 1
@@ -28,7 +30,7 @@ export function createInstrumentMetadataStore(filePath: string): InstrumentMetad
   try {
     const row = db.prepare('PRAGMA user_version').get() as { user_version?: number } | undefined
     const version = Number(row?.user_version ?? 0)
-    if (version > INSTRUMENT_METADATA_SCHEMA_VERSION) throw new Error('storage-schema-unavailable')
+    if (version > RETROSPECT_SCHEMA_VERSION) throw new Error('storage-schema-unavailable')
     db.exec(`CREATE TABLE IF NOT EXISTS instrument_metadata (
       exchange_id TEXT NOT NULL,
       native_instrument_id TEXT NOT NULL,

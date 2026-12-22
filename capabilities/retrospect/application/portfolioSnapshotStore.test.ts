@@ -64,7 +64,7 @@ describe('portfolio_snapshots 存储（B2-2）', () => {
     reopened.close()
 
     const future = openSqliteDatabase(file)
-    future.exec('PRAGMA user_version = 2')
+    future.exec('PRAGMA user_version = 3')
     future.close()
     expect(() => createPortfolioSnapshotStore(file)).toThrow('storage-schema-unavailable')
   })
