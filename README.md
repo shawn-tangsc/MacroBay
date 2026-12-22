@@ -301,7 +301,7 @@ boundary it used.
 
 ## Status
 
-MacroBay is **alpha** (`0.5.1`). See [Status and limitations](./docs/reference/status-and-limitations.md).
+MacroBay is **alpha** (`0.5.2`). See [Status and limitations](./docs/reference/status-and-limitations.md).
 
 ## Roadmap
 

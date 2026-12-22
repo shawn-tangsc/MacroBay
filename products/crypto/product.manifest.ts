@@ -27,7 +27,7 @@ export const cryptoProductManifest = {
    */
   notificationNamespace: 'market-intelligence',
   name: { 'zh-CN': '数字货币', 'en-US': 'Crypto' },
-  version: '0.5.1',
+  version: '0.5.2',
   description: 'Market intelligence collection, assessment, and workspace.',
   shellContributions: {
     menuPages: [

@@ -266,7 +266,7 @@ pnpm dev
 
 ## 状态
 
-MacroBay 目前是 **alpha**（`0.5.1`）。详见[状态与限制](./docs/reference/status-and-limitations.zh-CN.md)。
+MacroBay 目前是 **alpha**（`0.5.2`）。详见[状态与限制](./docs/reference/status-and-limitations.zh-CN.md)。
 
 ## 路线图
 
