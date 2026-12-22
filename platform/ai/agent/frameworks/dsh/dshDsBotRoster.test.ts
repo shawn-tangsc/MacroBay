@@ -124,9 +124,11 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
     expect(instructions).toContain('需要你确认')
     expect(instructions).toContain('不许默认')
     expect(instructions).not.toContain('**默认走 `post`**')
-    // 受理即回一句「已经安排」，不等出稿；失败由平台直接投那句卡点，它不再补。
-    expect(instructions).toContain('立刻只回读者一句「已经安排」')
-    expect(instructions).toContain('失败了，卡在 X')
+    // 2026-12-23 用户「来源大概率通过 agent 投递」：generate_post 只投候选，回执只说已提交待巳蛇初读，不承诺出稿。
+    expect(instructions).toContain('只把素材**投成候选素材**给巳蛇')
+    expect(instructions).toContain('只有巳蛇初读可写并被挑中后，才会按标准流程生成并推送')
+    expect(instructions).toContain('照实只回读者这一句')
+    expect(instructions).not.toContain('立刻只回读者一句「已经安排」')
     // 读者问「好了吗」→ 查只读进度口再答；还在跑不给结论，查不到就说查不到。
     expect(instructions).toContain('mcp__macrobay__post_generation_progress')
     // 读者原话原样传导：整段塞进 readerMessage，不许总结成一句。
