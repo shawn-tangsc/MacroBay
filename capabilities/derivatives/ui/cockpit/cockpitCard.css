@@ -309,6 +309,12 @@
   padding: 0;
 }
 
+/* 全局图表体有 min-height: 180px；卡内局部降为 0，异常态多出 sourceNote 行时右列也不会反过来
+   把行高撑过左列（全局 PositioningPanel.css 不动；窄视口仍由 Panel 自己的容器查询决定）。 */
+.mi-cockpit-card__content .mi-positioning-panel__chart-body {
+  min-height: 0;
+}
+
 .mi-cockpit-card__right .mi-positioning-panel__tabs {
   margin-left: 0;
 }

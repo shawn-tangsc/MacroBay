@@ -161,11 +161,16 @@ describe('卡头骨架不变，只换内容区（embedded PositioningPanel）', 
     expect(css).not.toContain('.mi-cockpit-card__content > *')
     expect(css).not.toContain('.mi-cockpit-card__content .mi-positioning-panel__body')
     expect(css).not.toContain('.mi-cockpit-card__content .mi-positioning-panel__chart-wrap')
-    expect(css).not.toContain('.mi-cockpit-card__content .mi-positioning-panel__chart-body')
     const panelContentRule = /\.mi-cockpit-card__content \.mi-positioning-panel \{[^}]*\}/u.exec(css)?.[0] ?? ''
     expect(panelContentRule).toContain('padding: 0;')
     expect(panelContentRule).not.toContain('height: 100%')
     expect(panelContentRule).not.toContain('flex:')
+    // 卡内只把图表体 min-height 降为 0（不拉高、不改全局 180px 下限）：异常态也不会让右列高过左列。
+    const chartBodyRule = /\.mi-cockpit-card__content \.mi-positioning-panel__chart-body \{[^}]*\}/u.exec(css)?.[0] ?? ''
+    expect(chartBodyRule).toContain('min-height: 0;')
+    expect(chartBodyRule).not.toContain('flex:')
+    expect(chartBodyRule).not.toContain('height: 100%')
+    expect(panelCss).toMatch(/\.mi-positioning-panel__chart-body \{[^}]*min-height: 180px;/u)
     // 两列等高的唯一来源：Panel 自己 body 的 stretch（左列由 BTC/ETH 两张读数卡固定高度撑起）。
     expect(panelCss).toMatch(/\.mi-positioning-panel__body \{[^}]*align-items: stretch;/u)
     // 窄视口沿用 Panel 自己的容器查询，卡内不写死宽高/裁切。
