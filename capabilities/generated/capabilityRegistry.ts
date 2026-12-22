@@ -1228,7 +1228,7 @@ export const capabilityRegistry = [
     id: "retrospect",
     declaration: {
       "id": "retrospect",
-      "version": 4,
+      "version": 5,
       "name": {
         "zh-CN": "持仓复盘台",
         "en-US": "Position review desk"
@@ -1267,6 +1267,18 @@ export const capabilityRegistry = [
           "skills": ["holdings-review", "plain-speech"],
           "tools": [],
           "description": "只读接入读者自己的币安、OKX 账户，看当前持仓与敞口、已平仓交易，并对单笔已平仓交易做复盘；不交易。"
+        }
+      ],
+      "surfaces": [
+        {
+          "id": "portfolio-cockpit",
+          "kind": "drawer",
+          "title": {
+            "zh-CN": "午马 · 持仓复盘",
+            "en-US": "Horse · Position review"
+          },
+          "component": "./ui/portfolio/PortfolioDrawer",
+          "primary": true
         }
       ],
       "texts": {

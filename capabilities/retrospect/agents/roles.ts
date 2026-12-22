@@ -4,7 +4,7 @@
  * **纯数据**：不 import 任何实现、不读环境、不做判断——`capability.manifest.ts` 是数据入口。
  *
  * R52 v2「持仓 + 复盘」：角色行由本包唯一声明，manifest 经 `agentDeclarationFromRole` 投影；
- * 技能 `holdings-review` + `plain-speech`。B0 仍不启用（`enabled: false`），
+ * 技能 `holdings-review` + `plain-speech`。B2 起启用（首页节点待命、可打开驾驶舱入口），
  * 读口工具随 B2/B3/B4 落地时再声明，不提前挂指向空实现的工具名。
  */
 import type { CapabilityAgentDeclaration } from '@platform/capability-registry/types'
@@ -28,7 +28,7 @@ export const retrospectAgentRoles: readonly CapabilityAgentRoleRow[] = Object.fr
     heightCm: 195,
     moduleName: "持仓复盘",
     moduleNameEn: "Position review",
-    enabled: false,
+    enabled: true,
     description: "只读接入读者自己的币安、OKX 账户，看当前持仓与敞口、已平仓交易，并对单笔已平仓交易做复盘；不交易。",
     skillIds: ["holdings-review-skill-v1", "plain-speech-skill-v1"],
     tools: [],

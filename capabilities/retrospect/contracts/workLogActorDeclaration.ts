@@ -8,7 +8,7 @@ import type { WorkLogActorDeclaration } from '@platform/agent-hall/contracts/wor
 
 export const retrospectActorDeclaration: WorkLogActorDeclaration = {
   "actorKey": "zodiac-horse",
-  "enabled": false,
+  "enabled": true,
   "payloadSchemaVersion": 1,
   "payload": {
     "fields": []
@@ -17,5 +17,5 @@ export const retrospectActorDeclaration: WorkLogActorDeclaration = {
   "eventKinds": [],
   "titleKeys": [],
   "detailRef": [],
-  "explicitlyExcluded": "未启用：状态条灰着，不占时间轴、不写行。启用后只记快照同步、交易同步/对账与单笔复盘的工作记录，不记正文；写点随 B2/B4 落地补齐。"
+  "explicitlyExcluded": "B2 入口片已启用（首页节点待命、可打开驾驶舱），但不提前挂写点；B2-C 补快照同步写点，交易同步/对账与单笔复盘写点随 B3/B4 补齐。只记同步、对账与复盘的工作记录，不记正文。"
 }

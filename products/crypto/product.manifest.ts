@@ -60,6 +60,17 @@ export const cryptoProductManifest = {
         hidden: true,
         capabilityId: 'intelligence',
         module: './desktop/pages/intelligence-bazaar'
+      },
+      {
+        // 午马 · 持仓复盘（2026-12-23，N49）：静态页路由入口，与殿里抽屉/产品顶部按钮共用同一份 PortfolioContent。
+        // 隐藏页：不进左侧主菜单/「打开页面」菜单/默认落点，只由首页午马节点按 capabilityId 打开。
+        id: 'retrospect-cockpit',
+        title: { 'zh-CN': '午马 · 持仓复盘', 'en-US': 'Horse · Position review' },
+        icon: 'chart-candlestick',
+        order: 40,
+        hidden: true,
+        capabilityId: 'retrospect',
+        module: './desktop/pages/retrospect-cockpit'
       }
     ],
     /* 首页真实模式的页头动作（§9.12，用户 2026-12-18 真机）：立即分析 + 生成帖子。

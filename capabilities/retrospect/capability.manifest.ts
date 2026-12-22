@@ -8,9 +8,9 @@
  * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**；显示元数据（标题 / 岗位名 / 颜色 / 排序）
  *   随本包角色行维护；
  * - 已声明 `settings` / `texts` / `runtime` / `ipc`（B1 配置面、只读端点与出口 IP 诊断读）；
- * - 声明不跑在实现前面：`cards` / `surfaces` / `jobs` / `entrypoints` / `internalTools` / `sources`
- *   随对应批次落地时再声明；
- * - 仍未启用（`enabled: false`），启用与读口/工具落地同步。
+ * - 声明不跑在实现前面：`surfaces`（`portfolio-cockpit`）随 B2-A 落地；`jobs` / 读口 / `entrypoints` /
+ *   `internalTools` / `sources` / `cards` 随对应批次落地时再声明；
+ * - B2 起角色行与工作记录声明均启用（首页午马节点可点开、不再 offline）。
  */
 import {
   RETROSPECT_HORSE_AGENT_ID, retrospectAgentDeclarations, type RetrospectAgentDeclaration
@@ -34,11 +34,18 @@ export type RetrospectCapabilityManifest = Readonly<{
   texts: Readonly<{ module: string }>
   runtime: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
   ipc: readonly Readonly<{ id: string; channel: string }>[]
+  surfaces: readonly Readonly<{
+    id: string
+    kind: 'drawer'
+    title: Readonly<{ 'zh-CN': string; 'en-US': string }>
+    component: string
+    primary?: boolean
+  }>[]
 }>
 
 export const retrospectCapabilityManifest: RetrospectCapabilityManifest = Object.freeze({
   id: 'retrospect',
-  version: 4,
+  version: 5,
   name: Object.freeze({ 'zh-CN': '持仓复盘台', 'en-US': 'Position review desk' }),
   summary: Object.freeze({
     'zh-CN': '只读接入读者自己的交易所账户（币安、OKX），查看当前持仓与敞口、进行中与已平仓交易，并对单笔已平仓交易做复盘；不交易。',
@@ -59,7 +66,17 @@ export const retrospectCapabilityManifest: RetrospectCapabilityManifest = Object
   runtime: Object.freeze({
     configure: Object.freeze({ module: './entry/configureRetrospectRuntime.ts', export: 'configureRetrospectRuntime' })
   }),
-  ipc: Object.freeze(RETROSPECT_B1_METHODS.map((method) => Object.freeze({ id: method, channel: method })))
+  ipc: Object.freeze(RETROSPECT_B1_METHODS.map((method) => Object.freeze({ id: method, channel: method }))),
+  /** B2-A：驾驶舱抽屉唯一实现（与隐藏页 `PortfolioPage`、殿里 `SurfaceHost` 同源）。 */
+  surfaces: Object.freeze([
+    Object.freeze({
+      id: 'portfolio-cockpit',
+      kind: 'drawer' as const,
+      title: Object.freeze({ 'zh-CN': '午马 · 持仓复盘', 'en-US': 'Horse · Position review' }),
+      component: './ui/portfolio/PortfolioDrawer',
+      primary: true
+    })
+  ])
 })
 
 export { retrospectAgentRoles } from './agents/roles'

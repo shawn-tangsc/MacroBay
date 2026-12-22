@@ -56,6 +56,16 @@ describe('market-intelligence product manifest', () => {
         hidden: true,
         capabilityId: 'intelligence',
         module: './desktop/pages/intelligence-bazaar'
+      },
+      {
+        // 午马 · 持仓复盘：路由级隐藏页，与殿里抽屉/产品顶部按钮共用同一份 PortfolioContent。
+        id: 'retrospect-cockpit',
+        title: { 'zh-CN': '午马 · 持仓复盘', 'en-US': 'Horse · Position review' },
+        icon: 'chart-candlestick',
+        order: 40,
+        hidden: true,
+        capabilityId: 'retrospect',
+        module: './desktop/pages/retrospect-cockpit'
       }
     ])
 
@@ -75,6 +85,12 @@ describe('market-intelligence product manifest', () => {
       hidden: true,
       capabilityId: 'intelligence',
       routePath: '/crypto/intelligence-bazaar'
+    })
+    expect(productMenuEntries.find((entry) => entry.id === 'crypto.retrospect-cockpit')).toMatchObject({
+      productId: 'crypto',
+      hidden: true,
+      capabilityId: 'retrospect',
+      routePath: '/crypto/retrospect-cockpit'
     })
     expect(productMenuEntries
       .filter((entry) => entry.productId === 'crypto' && (!('hidden' in entry) || entry.hidden !== true))

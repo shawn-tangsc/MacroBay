@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { retrospectCapabilityManifest } from './capability.manifest'
 import { RETROSPECT_HORSE_AGENT_ID, retrospectAgentDeclarations, retrospectAgentRoles } from './agents/roles'
 import { RETROSPECT_B1_METHODS, RETROSPECT_READ_METHODS } from './contracts/methods'
+import { retrospectActorDeclaration } from './contracts/workLogActorDeclaration'
 
 /**
  * 午马 v2（持仓 + 复盘）身份与旧定位剥离守卫（R52 B0 / N31 / P1 / P13）。
@@ -37,8 +38,8 @@ const OLD_POSITIONING = [
   'get_source_health'
 ] as const
 
-const DECLARATION_FIELDS_NOT_IN_B0 = [
-  'cards', 'surfaces', 'jobs', 'entrypoints', 'internalTools', 'sources'
+const DECLARATION_FIELDS_NOT_IN_B2_A = [
+  'cards', 'jobs', 'entrypoints', 'internalTools', 'sources'
 ] as const
 
 function productionSourceFiles(dir: string, out: string[] = []): readonly string[] {
@@ -53,10 +54,10 @@ function productionSourceFiles(dir: string, out: string[] = []): readonly string
 }
 
 describe('午马 v2 身份与声明（B0）', () => {
-  it('manifest 升到 v4（B1 v3 + 出口 IP 方法），名称/summary 按新定位重写，旧定位 0 残留', () => {
+  it('manifest 升到 v5（B2-A 增加 surfaces），名称/summary 按新定位重写，旧定位 0 残留', () => {
     const manifest = retrospectCapabilityManifest
     expect(manifest.id).toBe('retrospect')
-    expect(manifest.version).toBe(4)
+    expect(manifest.version).toBe(5)
     expect(manifest.name).toEqual({ 'zh-CN': '持仓复盘台', 'en-US': 'Position review desk' })
     const summary = JSON.stringify(manifest.summary)
     expect(summary).toContain('币安')
@@ -68,12 +69,12 @@ describe('午马 v2 身份与声明（B0）', () => {
     expect(manifest.summary['zh-CN']).not.toContain('复盘台')
   })
 
-  it('角色行：岗位「持仓复盘 / Position review」，技能 holdings-review + plain-speech，B0 无工具声明', () => {
+  it('角色行：岗位「持仓复盘 / Position review」，技能 holdings-review + plain-speech，B2 启用且无工具声明', () => {
     expect(RETROSPECT_HORSE_AGENT_ID).toBe('zodiac-horse')
     const roles = retrospectAgentRoles.filter((row) => row.agentId === 'zodiac-horse')
     expect(roles).toHaveLength(1)
     const role = roles[0]!
-    expect(role.enabled).toBe(false)
+    expect(role.enabled).toBe(true)
     expect(role.title).toBe('午马 · 持仓复盘台')
     expect(role.moduleName).toBe('持仓复盘')
     expect(role.moduleNameEn).toBe('Position review')
@@ -96,10 +97,16 @@ describe('午马 v2 身份与声明（B0）', () => {
     expect(agent.roleTitle).toEqual({ 'zh-CN': '持仓复盘', 'en-US': 'Position review' })
   })
 
-  it('B1 声明 settings/texts/runtime/ipc；仍不提前声明 cards/surfaces/jobs/entrypoints/internalTools/sources', () => {
+  it('工作记录声明随 B2 启用（首页不再 offline），写点仍未提前声明', () => {
+    expect(retrospectActorDeclaration.enabled).toBe(true)
+    expect(retrospectActorDeclaration.writePoints).toEqual([])
+    expect(retrospectActorDeclaration.explicitlyExcluded).toContain('B2')
+  })
+
+  it('B2-A 声明 surfaces.portfolio-cockpit；仍不提前声明 cards/jobs/entrypoints/internalTools/sources', () => {
     const declared = new Set(Object.keys(retrospectCapabilityManifest))
-    for (const field of DECLARATION_FIELDS_NOT_IN_B0) {
-      expect(declared.has(field), `B1 不该声明 ${field}`).toBe(false)
+    for (const field of DECLARATION_FIELDS_NOT_IN_B2_A) {
+      expect(declared.has(field), `B2-A 不该声明 ${field}`).toBe(false)
     }
     expect(retrospectCapabilityManifest.settings).toEqual([{
       id: 'exchange-connections',
@@ -108,6 +115,13 @@ describe('午马 v2 身份与声明（B0）', () => {
     }])
     expect(retrospectCapabilityManifest.ipc.length).toBeGreaterThan(0)
     expect(retrospectCapabilityManifest.ipc.map((item) => item.channel)).toContain('retrospect.getEgressIp')
+    expect(retrospectCapabilityManifest.surfaces).toEqual([{
+      id: 'portfolio-cockpit',
+      kind: 'drawer',
+      title: { 'zh-CN': '午马 · 持仓复盘', 'en-US': 'Horse · Position review' },
+      component: './ui/portfolio/PortfolioDrawer',
+      primary: true
+    }])
   })
 
   it('B1 方法 13 条：出口 IP 是独立诊断读，进入读方法常量与 manifest ipc', () => {

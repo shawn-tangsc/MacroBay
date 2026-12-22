@@ -143,7 +143,18 @@ export const retrospectText: Readonly<Record<RetrospectLanguage, Readonly<Record
     'retrospect.settings.saveFailed': '保存失败，请重试。',
     'retrospect.settings.operationFailed': '操作失败，请重试。',
     'retrospect.settings.revealFailed': '无法读取该字段。',
-    'retrospect.settings.untested': '还没有校验'
+    'retrospect.settings.untested': '还没有校验',
+    'retrospect.portfolio.title': '午马 · 持仓复盘',
+    'retrospect.portfolio.metaConnected': '只读账户 · {exchange}',
+    'retrospect.portfolio.metaDisconnected': '只读账户 · 未连接',
+    'retrospect.portfolio.exchangeJoiner': ' + ',
+    'retrospect.portfolio.footer': '只读连接 · 不会下单、撤单或转账',
+    'retrospect.portfolio.loading': '正在读取账户连接…',
+    'retrospect.portfolio.noConnectionTitle': '还没有连接交易所账户。',
+    'retrospect.portfolio.noConnectionReason': '连接后，这里会显示你的持仓、交易和复盘。',
+    'retrospect.portfolio.connect': '连接交易所账户',
+    'retrospect.portfolio.neverSyncedTitle': '还没有成功同步',
+    'retrospect.portfolio.neverSyncedReason': '配置好连接并启用后，同步一次账户数据，这里会显示持仓。'
   }),
   'en-US': Object.freeze({
     'retrospect.settings.title': 'Exchange accounts and sync',
@@ -283,7 +294,18 @@ export const retrospectText: Readonly<Record<RetrospectLanguage, Readonly<Record
     'retrospect.settings.saveFailed': 'Save failed. Try again.',
     'retrospect.settings.operationFailed': 'Something went wrong. Try again.',
     'retrospect.settings.revealFailed': 'Couldn\'t read this field.',
-    'retrospect.settings.untested': 'Not checked yet'
+    'retrospect.settings.untested': 'Not checked yet',
+    'retrospect.portfolio.title': 'Horse · Position review',
+    'retrospect.portfolio.metaConnected': 'Read-only account · {exchange}',
+    'retrospect.portfolio.metaDisconnected': 'Read-only account · not connected',
+    'retrospect.portfolio.exchangeJoiner': ' + ',
+    'retrospect.portfolio.footer': 'Read-only connection · never places orders, cancels, or transfers',
+    'retrospect.portfolio.loading': 'Loading exchange connections…',
+    'retrospect.portfolio.noConnectionTitle': 'No exchange account is connected yet.',
+    'retrospect.portfolio.noConnectionReason': 'Connect one to see your positions, trades, and reviews here.',
+    'retrospect.portfolio.connect': 'Connect exchange account',
+    'retrospect.portfolio.neverSyncedTitle': 'Not synced yet',
+    'retrospect.portfolio.neverSyncedReason': 'Once a connection is enabled and account data has synced, your positions will appear here.'
   })
 })
 

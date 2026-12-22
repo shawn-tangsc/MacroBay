@@ -1,0 +1,72 @@
+/**
+ * 驾驶舱入口的数据读取（B2-A）：只读 `getState`，没有连接时给首次空态、已配置未同步给未同步态。
+ * 只在内容挂载（打开抽屉/隐藏页）时取一次；不在启动、定时任务或后台轮询里探测。
+ */
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import { openSettingsHub, settingsHubModuleEntryId } from '@capabilities/settings-hub/ui'
+
+import type { ExchangeSlotView, RetrospectStateView } from '../../contracts/connectionState'
+import { useRetrospectText } from '../../i18n'
+import { retrospectConnectionClient } from '../read/connectionClient'
+
+export type PortfolioPhase = 'loading' | 'ready' | 'error'
+
+export function usePortfolioState(): Readonly<{
+  phase: PortfolioPhase
+  state: RetrospectStateView | null
+  reload: () => void
+}> {
+  const [phase, setPhase] = useState<PortfolioPhase>('loading')
+  const [state, setState] = useState<RetrospectStateView | null>(null)
+  const requestRef = useRef(0)
+
+  const load = useCallback(async (): Promise<void> => {
+    const requestId = requestRef.current + 1
+    requestRef.current = requestId
+    setPhase('loading')
+    try {
+      const next = await retrospectConnectionClient.getState()
+      if (requestRef.current !== requestId) return
+      setState(next)
+      setPhase('ready')
+    } catch {
+      if (requestRef.current === requestId) setPhase('error')
+    }
+  }, [])
+
+  useEffect(() => {
+    void load()
+    return () => { requestRef.current += 1 }
+  }, [load])
+
+  return { phase, state, reload: () => { void load() } }
+}
+
+/** 设置面入口的目标：优先第一条已配置连接，其次第一个未配置交易所。 */
+export function portfolioSettingsFocusTarget(
+  slots: readonly ExchangeSlotView[]
+): string | undefined {
+  const configured = slots.find((slot) => slot.hasCredentials && slot.connectionId !== null)
+  if (configured !== undefined) return configured.connectionId ?? undefined
+  return slots.find((slot) => !slot.hasCredentials)?.exchangeId
+}
+
+/** 齿轮与无连接空态都走 N2 公开 helper 去配置面；不把产品路由写进能力。 */
+export function openPortfolioSettings(slots: readonly ExchangeSlotView[]): void {
+  const focusTarget = portfolioSettingsFocusTarget(slots)
+  openSettingsHub({
+    entry: settingsHubModuleEntryId('retrospect'),
+    settingId: 'exchange-connections',
+    ...(focusTarget === undefined ? {} : { focusTarget })
+  })
+}
+
+export function usePortfolioMeta(slots: readonly ExchangeSlotView[]): string {
+  const { localize, t } = useRetrospectText()
+  const configured = slots.filter((slot) => slot.hasCredentials)
+  if (configured.length === 0) return t('retrospect.portfolio.metaDisconnected')
+  return t('retrospect.portfolio.metaConnected', {
+    exchange: configured.map((slot) => localize(slot.displayName)).join(t('retrospect.portfolio.exchangeJoiner'))
+  })
+}

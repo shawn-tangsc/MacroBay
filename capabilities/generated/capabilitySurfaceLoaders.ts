@@ -5,5 +5,6 @@ export const capabilitySurfaceLoaders = {
   "derivatives/contract-cockpit-drawer": () => import("@capabilities/derivatives/ui").then((module) => module.DogDetailDrawer),
   "intelligence/bazaar": () => import("@capabilities/intelligence/ui").then((module) => module.BazaarSurface),
   "macro-research/policy-path-drawer": () => import("@capabilities/macro-research/ui").then((module) => module.PolicyPathSurface),
+  "retrospect/portfolio-cockpit": () => import("@capabilities/retrospect/ui").then((module) => module.PortfolioDrawer),
   "we-media/newsroom": () => import("@capabilities/we-media/ui").then((module) => module.NewsroomSurface)
 } as const satisfies Readonly<Record<string, () => Promise<unknown>>>

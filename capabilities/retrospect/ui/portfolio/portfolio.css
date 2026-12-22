@@ -1,0 +1,106 @@
+/* 午马驾驶舱/隐藏页（B2-A）：只引用主题 token，不写色值；间距走 4/6/8/10/12/16 主档。 */
+.retrospect-portfolio-page {
+  display: flex;
+  justify-content: center;
+  height: 100%;
+  overflow: auto;
+  padding: 16px;
+  background: var(--bg);
+}
+
+.retrospect-portfolio-page__pane {
+  width: 100%;
+  max-width: 760px;
+  align-self: flex-start;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+}
+
+.retrospect-portfolio__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.retrospect-portfolio__identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.retrospect-portfolio__avatar {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface-soft);
+  object-fit: cover;
+}
+
+.retrospect-portfolio__titles {
+  min-width: 0;
+}
+
+.retrospect-portfolio__title {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--font-card-title);
+  line-height: var(--line-card-title);
+  font-weight: 600;
+}
+
+.retrospect-portfolio__title:focus {
+  outline: none;
+}
+
+.retrospect-portfolio__meta {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.retrospect-portfolio__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+}
+
+.retrospect-portfolio-page .retrospect-portfolio__body {
+  overflow: visible;
+}
+
+.retrospect-portfolio__content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.retrospect-portfolio__page-footer {
+  display: flex;
+  padding: 6px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.retrospect-portfolio__footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
