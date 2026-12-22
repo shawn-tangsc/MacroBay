@@ -406,7 +406,9 @@ function resolveImportedModule(
 /** 沿 import/export-from 走传递依赖，返回途中的每条边（含不解析的外部包与 node: 内置）。 */
 function importEdgesOf(
   byPath: ReadonlyMap<string, string>,
-  entry: string
+  entry: string,
+  /** 同一轮扫描里每个文件只解析一次：多个入口的闭包大量重叠，重复解析在负载高的 runner 上会顶到测试超时。 */
+  parsedByFile: Map<string, Array<{ line: number; specifier: string }>>
 ): Array<{ from: string; line: number; specifier: string }> {
   const seen = new Set<string>([entry])
   const queue = [entry]
@@ -415,7 +417,12 @@ function importEdgesOf(
     const file = queue.shift()!
     const source = byPath.get(file)
     if (source === undefined) continue
-    for (const { line, specifier } of runtimeImportSpecifiers(source, file)) {
+    let parsed = parsedByFile.get(file)
+    if (parsed === undefined) {
+      parsed = runtimeImportSpecifiers(source, file)
+      parsedByFile.set(file, parsed)
+    }
+    for (const { line, specifier } of parsed) {
       edges.push({ from: file, line, specifier })
       const target = resolveImportedModule(byPath, file, specifier)
       if (target === undefined || seen.has(target)) continue
@@ -434,12 +441,13 @@ const FORBIDDEN_BROWSER_IMPORT = /^(?:react|react-dom|antd)(?:\/|$)/u
  */
 export function capabilityBrowserEntryViolations(files: readonly ScannedFile[]): string[] {
   const byPath = new Map(files.map((file) => [file.path, file.source]))
+  const parsedByFile = new Map<string, Array<{ line: number; specifier: string }>>()
   const offenders: string[] = []
   for (const path of byPath.keys()) {
     const match = /^capabilities\/([^/]+)\/browser\.ts$/u.exec(path)
     if (match === null) continue
     const ownIndex = `capabilities/${match[1]}/index.ts`
-    for (const edge of importEdgesOf(byPath, path)) {
+    for (const edge of importEdgesOf(byPath, path, parsedByFile)) {
       if (edge.specifier.startsWith('node:')) {
         offenders.push(`${path} browser 入口拖入 node 依赖：${edge.from}:${edge.line} -> ${edge.specifier}`)
       } else if (FORBIDDEN_BROWSER_IMPORT.test(edge.specifier)) {
@@ -459,12 +467,13 @@ export function capabilityBrowserEntryViolations(files: readonly ScannedFile[]):
  */
 export function capabilityUiEntryViolations(files: readonly ScannedFile[]): string[] {
   const byPath = new Map(files.map((file) => [file.path, file.source]))
+  const parsedByFile = new Map<string, Array<{ line: number; specifier: string }>>()
   const offenders: string[] = []
   for (const path of byPath.keys()) {
     const match = /^capabilities\/([^/]+)\/ui\/index\.ts$/u.exec(path)
     if (match === null) continue
     const ownIndex = `capabilities/${match[1]}/index.ts`
-    for (const edge of importEdgesOf(byPath, path)) {
+    for (const edge of importEdgesOf(byPath, path, parsedByFile)) {
       if (edge.specifier.startsWith('node:')) {
         offenders.push(`${path} ui 入口拖入 node 依赖：${edge.from}:${edge.line} -> ${edge.specifier}`)
       }
@@ -487,6 +496,7 @@ export function capabilityUiEntryViolations(files: readonly ScannedFile[]): stri
  */
 export function capabilitySettingsEntryViolations(files: readonly ScannedFile[]): string[] {
   const byPath = new Map(files.map((file) => [file.path, file.source]))
+  const parsedByFile = new Map<string, Array<{ line: number; specifier: string }>>()
   const offenders: string[] = []
   const reported = new Set<string>()
   for (const path of byPath.keys()) {
@@ -500,7 +510,7 @@ export function capabilitySettingsEntryViolations(files: readonly ScannedFile[])
         offenders.push(`${path}:${line} 设置组件不得 import settings-hub（不造环）`)
       }
     }
-    for (const edge of importEdgesOf(byPath, path)) {
+    for (const edge of importEdgesOf(byPath, path, parsedByFile)) {
       const key = `${edge.from}:${edge.line}:${edge.specifier}`
       if (reported.has(key)) continue
       if (edge.specifier.startsWith('node:')) {
@@ -633,8 +643,15 @@ export function capabilityNetworkViolations(files: readonly ScannedFile[]): stri
   return offenders
 }
 
+const treeFilesCache = new Map<string, ScannedFile[]>()
+
 function treeFiles(roots: readonly string[]): ScannedFile[] {
-  return readScanned(roots.flatMap((root) => filesUnder(join(REPO_ROOT, root))))
+  const key = roots.join('\0')
+  const cached = treeFilesCache.get(key)
+  if (cached !== undefined) return cached
+  const files = readScanned(roots.flatMap((root) => filesUnder(join(REPO_ROOT, root))))
+  treeFilesCache.set(key, files)
+  return files
 }
 
 const SHARED_CONTRACTS_ROOT = 'capabilities/shared-contracts'
