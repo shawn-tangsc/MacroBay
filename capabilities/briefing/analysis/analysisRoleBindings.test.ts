@@ -110,7 +110,7 @@ describe('analysis author registrations (DSH 生肖作者)', () => {
       'macro-calendar', 'scheduledOpen', 'market-state', 'fear-greed'
     ]))
     // 每个已登记角色都必须有代表触发键能解析出作者（不允许留空角色）。
-    const covered = new Set(CASES.map(entry => entry.roleKey))
+    const covered = new Set<string>(CASES.map(entry => entry.roleKey))
     for (const roleKey of analysisAuthorZodiacKeys) {
       expect(covered.has(roleKey), `缺少 ${roleKey} 的触发键样本`).toBe(true)
     }
