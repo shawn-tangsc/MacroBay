@@ -15,6 +15,8 @@ export type NewsroomScreenProps = Readonly<{
   formatTime?: (instant: string, precision?: 'minute' | 'second') => string
   /** 用例/嵌入可注入读口；不传走真实 IPC 与 agentHall。 */
   client?: NewsroomReadClient
+  /** 隐藏页页面宿主用 div 做 .top，避免工作区页签内嵌套 header。 */
+  topBarAs?: 'header' | 'div'
 }>
 
 /**
@@ -24,14 +26,21 @@ export type NewsroomScreenProps = Readonly<{
  * 用同一份 `NewsroomTopBar` + `NewsroomBody` 放进平台 `SideDrawer`。
  */
 export function NewsroomScreen(props: NewsroomScreenProps): ReactElement {
-  const { resolveText, formatTime, client: injected } = props
+  const { resolveText, formatTime, client: injected, topBarAs } = props
   const time = useNewsroomTime(formatTime)
   const client = useMemo(() => injected ?? createNewsroomReadClient(), [injected])
   const reads = useNewsroomReads(client)
   return (
     <div className="we-newsroom" data-newsroom="page" data-run-state={reads.runtime.state} data-paused={reads.active ? 'false' : 'true'}>
       <div className="app">
-        <NewsroomTopBar board={reads.board} runtime={reads.runtime} resolveText={resolveText} time={time} paused={!reads.active} />
+        <NewsroomTopBar
+          board={reads.board}
+          runtime={reads.runtime}
+          resolveText={resolveText}
+          time={time}
+          paused={!reads.active}
+          {...(topBarAs === undefined ? {} : { as: topBarAs })}
+        />
         <NewsroomBody reads={reads} resolveText={resolveText} time={time} />
       </div>
     </div>

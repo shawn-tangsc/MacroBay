@@ -66,6 +66,16 @@ describe('market-intelligence product manifest', () => {
         hidden: true,
         capabilityId: 'retrospect',
         module: './desktop/pages/retrospect-cockpit'
+      },
+      {
+        // 巳蛇 · 新闻编辑部：路由级隐藏页，与殿里头像抽屉共用同一份 NewsroomScreen。
+        id: 'we-media-newsroom',
+        title: { 'zh-CN': '巳蛇 · 新闻编辑部', 'en-US': 'Snake · Newsroom' },
+        icon: 'scroll-text',
+        order: 50,
+        hidden: true,
+        capabilityId: 'we-media',
+        module: './desktop/pages/we-media-newsroom'
       }
     ])
 
@@ -91,6 +101,12 @@ describe('market-intelligence product manifest', () => {
       hidden: true,
       capabilityId: 'retrospect',
       routePath: '/crypto/retrospect-cockpit'
+    })
+    expect(productMenuEntries.find((entry) => entry.id === 'crypto.we-media-newsroom')).toMatchObject({
+      productId: 'crypto',
+      hidden: true,
+      capabilityId: 'we-media',
+      routePath: '/crypto/we-media-newsroom'
     })
     expect(productMenuEntries
       .filter((entry) => entry.productId === 'crypto' && (!('hidden' in entry) || entry.hidden !== true))

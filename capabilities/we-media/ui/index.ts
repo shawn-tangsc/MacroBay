@@ -66,6 +66,7 @@ export * from './agentAvatar'
 
 // ── 巳蛇 · 新闻编辑部（S1 真实数据接入）──────────────────────────────────
 export { NewsroomScreen, type NewsroomScreenProps } from './newsroom/NewsroomScreen'
+export { NewsroomPageEntry, type NewsroomPageEntryProps } from './newsroom/NewsroomPageEntry'
 export { NewsroomSurface, type NewsroomSurfaceProps } from './newsroom/NewsroomSurface'
 export { PostDetailPanel, type PostDetailPanelProps } from './newsroom/PostDetailPanel'
 export type {

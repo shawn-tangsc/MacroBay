@@ -71,6 +71,17 @@ export const cryptoProductManifest = {
         hidden: true,
         capabilityId: 'retrospect',
         module: './desktop/pages/retrospect-cockpit'
+      },
+      {
+        // 巳蛇 · 新闻编辑部（2026-12-23 用户 03:04 纠正入口）：首页十二生肖图点巳蛇节点打开隐藏页，
+        // 不进左侧主菜单/「打开页面」菜单/默认落点；殿里头像抽屉保留为第二宿主。
+        id: 'we-media-newsroom',
+        title: { 'zh-CN': '巳蛇 · 新闻编辑部', 'en-US': 'Snake · Newsroom' },
+        icon: 'scroll-text',
+        order: 50,
+        hidden: true,
+        capabilityId: 'we-media',
+        module: './desktop/pages/we-media-newsroom'
       }
     ],
     /* 首页真实模式的页头动作（§9.12，用户 2026-12-18 真机）：立即分析 + 生成帖子。
