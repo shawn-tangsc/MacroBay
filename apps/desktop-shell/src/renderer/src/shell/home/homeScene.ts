@@ -28,6 +28,7 @@ import {
   clearDecorativePackets,
   decorativeEdgeOf,
   decorativeSeatsOf,
+  decorativeSourcesOf,
   flyBezierPacket,
   flyPacket,
   pickDecorativeFlight,
@@ -286,14 +287,14 @@ export function mountHomeScene(
       } else {
         const seats = decorativeSeatsOf(nodes.states)
         const flight = shouldRunDecorativeFlight({ flows: currentScreen.flows, seats, reducedMotion })
-          ? pickDecorativeFlight(seats, random)
+          ? pickDecorativeFlight(seats, random, decorativeSourcesOf(currentScreen.tasks))
           : null
         if (flight !== null) {
           clearDecorativePackets(packetsLayer)
           stripDecorativeEdges(graph)
           const edge = graph === null ? undefined : decorativeEdgeOf(flight)
           if (graph !== null && edge !== undefined) graph.edges.push(edge)
-          const packet = spawnDecorativePacket(packetsLayer)
+          const packet = spawnDecorativePacket(packetsLayer, flight.label)
           try {
             await flyBezierPacket({
               element: packet, from: flight.from, control: flight.control, to: flight.to, duration: flight.duration,

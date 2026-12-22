@@ -37,6 +37,8 @@ export type ResolvedHomeTask = Omit<HomeTask, 'actorName' | 'job' | 'badge' | 't
   tokenLabel?: string
   title?: string
   note?: string
+  /** `job` 文案确实来自工作记录的标题（不是状态词兜底）；装饰包只拿它上标签。 */
+  jobFromRecord?: true
 }
 
 export type ResolvedHomeFlow = Omit<HomeFlow, 'label' | 'title'> & { label: string; title: string }

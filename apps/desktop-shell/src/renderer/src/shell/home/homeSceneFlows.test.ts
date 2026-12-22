@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 /**
  * 首页装饰任务包（2026-12-22 用户定）：即使当前没有真实交接流程，也要在在线席位之间周期性
- * 飞无标签的包（复用 `.mbh-packet`/`.mbh-dot` 视觉）；真实 flow 恢复后装饰包让位；减少动态档不飞。
+ * 飞包（复用 `.mbh-packet`/`.mbh-dot` 视觉）；有真实工作记录标题时从记录的席位出发并带上同一
+ * 标题，没有真实标题时不带标签；真实 flow 恢复后装饰包让位；减少动态档不飞。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -9,6 +10,7 @@ import { mountHomeScene, type HomeSceneText } from './homeScene'
 import {
   decorativeEdgeOf,
   decorativeSeatsOf,
+  decorativeSourcesOf,
   pickDecorativeFlight,
   shouldRunDecorativeFlight,
   withoutDecorativeEdges,
@@ -45,6 +47,14 @@ const SCREEN: ResolvedHomeScreen = {
 const REAL_FLOW_SCREEN: ResolvedHomeScreen = {
   ...SCREEN,
   flows: [{ kind: 'dispatch', from: 'lead', to: 'beta', label: '派工', title: '派工' }]
+}
+
+const RECORD_TASK_SCREEN: ResolvedHomeScreen = {
+  ...SCREEN,
+  tasks: [{
+    id: 'w:1', day: '2026-12-22', time: '10:00', actorName: '乙', actorId: 'beta',
+    job: '查行情', badge: '完成', jobFromRecord: true
+  }]
 }
 
 type Listener = (event: { matches: boolean }) => void
@@ -219,6 +229,33 @@ describe('装饰任务包的纯判据', () => {
     }
     expect(withoutDecorativeEdges([edge, realTempEdge])).toEqual([realTempEdge])
   })
+
+  it('装饰来源只取真实工作记录标题：跳过状态词兜底、空标题和无执行者', () => {
+    const tasks = [
+      { id: 'w:1', day: '', time: '', actorName: '乙', actorId: 'beta', job: '查行情', badge: '完成', jobFromRecord: true as const },
+      { id: 'w:2', day: '', time: '', actorName: '乙', actorId: 'beta', job: '失败', badge: '失败' },
+      { id: 'w:3', day: '', time: '', actorName: '乙', actorId: 'beta', job: '  ', badge: '完成', jobFromRecord: true as const },
+      { id: 'w:4', day: '', time: '', actorName: '乙', job: '没有执行者', badge: '完成', jobFromRecord: true as const }
+    ]
+    expect(decorativeSourcesOf(tasks)).toEqual([{ actorId: 'beta', label: '查行情' }])
+  })
+
+  it('有真实标题时从该记录席位出发、标签是同一标题；席位离线或无来源时退化无标签', () => {
+    const seats = [
+      seat('lead', 'lead', 'active', 0, 0),
+      seat('beta', 'member', 'done', 200, 0),
+      seat('ext', 'external', 'active', 100, 120)
+    ]
+    const flight = pickDecorativeFlight(seats, () => 0.1, [{ actorId: 'beta', label: '查行情' }])!
+    expect(flight.from.id).toBe('beta')
+    expect(flight.to.id).not.toBe('beta')
+    expect(flight.label).toBe('查行情')
+
+    // 记录的席位不在线 → 不使用它的标题，退回无标签普通选对。
+    const offline = pickDecorativeFlight(seats.slice(0, 2), () => 0.1, [{ actorId: 'ext', label: '查行情' }])!
+    expect(offline.label).toBeUndefined()
+    expect([offline.from.id, offline.to.id].sort()).toEqual(['beta', 'lead'])
+  })
 })
 
 describe('首页挂载：装饰包与真实流程', () => {
@@ -304,6 +341,37 @@ describe('首页挂载：装饰包与真实流程', () => {
     handles.push(mount(host))
     expect(host.packets.querySelectorAll('.mbh-packet')).toHaveLength(0)
     expect(rafSpy).not.toHaveBeenCalled()
+  })
+
+  it('有真实工作记录标题时装饰包带上同一标题、来自记录席位，且不改节点状态', async () => {
+    stubMotionPreference(false)
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 1)
+    const host = createHost()
+    handles.push(mount(host, RECORD_TASK_SCREEN))
+    const packet = host.packets.querySelector<HTMLElement>('.mbh-packet[data-decor="true"]')
+    expect(packet).not.toBeNull()
+    const label = packet!.querySelector<HTMLElement>('.mbh-lbl')
+    expect(label?.textContent).toBe('查行情')
+    expect(packet!.title).toBe('查行情')
+    expect(packet!.querySelectorAll('.mbh-lbl')).toHaveLength(1)
+    expect([...host.nodes.querySelectorAll<HTMLElement>('.mbh-node')].map((node) => node.dataset.status))
+      .toEqual(['active', 'done', 'active', 'offline'])
+    await flushMicrotasks()
+  })
+
+  it('没有真实工作记录标题时不显示空框/占位字（状态词兜底不上标签）', () => {
+    stubMotionPreference(false)
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 1)
+    const host = createHost()
+    handles.push(mount(host, {
+      ...SCREEN,
+      tasks: [{ id: 'w:2', day: '2026-12-22', time: '10:00', actorName: '乙', actorId: 'beta', job: '失败', badge: '失败' }]
+    }))
+    const packet = host.packets.querySelector<HTMLElement>('.mbh-packet[data-decor="true"]')
+    expect(packet).not.toBeNull()
+    expect(packet!.querySelector('.mbh-lbl')).toBeNull()
+    expect(packet!.textContent).toBe('')
+    expect(packet!.getAttribute('title')).toBeNull()
   })
 
   it('装饰飞行期间有临时 hot 边（控制点与包同一条曲线），结束后移除', async () => {

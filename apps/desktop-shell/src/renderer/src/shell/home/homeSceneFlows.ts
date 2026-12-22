@@ -1,10 +1,11 @@
 /**
  * 首页舞台的飞行辅助：任务包曲线参数（纯函数）与线性/贝塞尔飞行（DOM）。
  *
- * 装饰包只沿用 `.mbh-packet` / `.mbh-dot` 的视觉，不带标签、不写流程、不改节点状态；
- * 选对与曲线在这里是纯函数，供 `homeScene*` 用例直接验证，不依赖真实随机或计时器。
+ * 装饰包沿用 `.mbh-packet` / `.mbh-dot` 的视觉，不写流程、不改节点状态；有真实工作记录标题时
+ * 从该记录的席位出发、把同一标题挂到 `.mbh-lbl`，没有真实标题时不带标签。选对与曲线在这里是
+ * 纯函数，供 `homeScene*` 用例直接验证，不依赖真实随机或计时器。
  */
-import type { ResolvedHomeRole, ResolvedRoleStatus } from './homeScreenText'
+import type { ResolvedHomeRole, ResolvedHomeTask, ResolvedRoleStatus } from './homeScreenText'
 import type { SceneEdge, SceneGraph } from './homeScenePaint'
 
 export type HomeScenePoint = Readonly<{ x: number; y: number }>
@@ -22,7 +23,12 @@ export type HomeSceneDecorativeFlight = Readonly<{
   to: HomeSceneSeat
   control: HomeScenePoint
   duration: number
+  /** 真实工作记录标题；没有真实标题时不带（不显示空框/占位字）。 */
+  label?: string
 }>
+
+/** 能上装饰包标签的真实来源：记录标题确实来自工作记录、且对应一个席位。 */
+export type HomeSceneDecorativeSource = Readonly<{ actorId: string; label: string }>
 
 export type HomeSceneFlightNode = Readonly<{
   role: Readonly<{ id: string; kind: ResolvedHomeRole['kind']; status: ResolvedRoleStatus }>
@@ -46,6 +52,22 @@ export function decorativeSeatsOf(nodes: readonly HomeSceneFlightNode[]): readon
 }
 
 /**
+ * 从首页任务记录里取出可以上装饰包标签的来源：只用真实 `job` 文案（`jobFromRecord`），
+ * 状态词兜底、空标题或无执行者的记录一律跳过。
+ */
+export function decorativeSourcesOf(tasks: readonly ResolvedHomeTask[]): readonly HomeSceneDecorativeSource[] {
+  const sources: HomeSceneDecorativeSource[] = []
+  for (const task of tasks) {
+    if (task.jobFromRecord !== true) continue
+    const actorId = task.actorId?.trim() ?? ''
+    const label = task.job.trim()
+    if (actorId === '' || label === '') continue
+    sources.push({ actorId, label })
+  }
+  return sources
+}
+
+/**
  * 装饰包何时运行：没有真实流程、在线席位至少两个、且系统未要求减少动态。
  * 真实 flow 非空时永远让位（不装饰、不抢状态）。
  */
@@ -63,11 +85,19 @@ export function shouldRunDecorativeFlight(input: Readonly<{
  */
 export function pickDecorativeFlight(
   seats: readonly HomeSceneSeat[],
-  random: () => number = Math.random
+  random: () => number = Math.random,
+  sources: readonly HomeSceneDecorativeSource[] = []
 ): HomeSceneDecorativeFlight | null {
   if (seats.length < 2) return null
   const pick = (): number => Math.min(seats.length - 1, Math.max(0, Math.floor(random() * seats.length)))
-  const fromIndex = pick()
+  const seatById = new Map(seats.map((entry) => [entry.id, entry]))
+  const eligible = sources.filter((source) => seatById.has(source.actorId))
+  const source = eligible.length === 0
+    ? undefined
+    : eligible[Math.min(eligible.length - 1, Math.max(0, Math.floor(random() * eligible.length)))]
+  const fromIndex = source === undefined
+    ? pick()
+    : seats.findIndex((entry) => entry.id === source.actorId)
   let toIndex = pick()
   if (toIndex === fromIndex) toIndex = (toIndex + 1) % seats.length
   const from = seats[fromIndex] as HomeSceneSeat
@@ -86,7 +116,8 @@ export function pickDecorativeFlight(
       x: midX + (-dy / length) * bend,
       y: midY + (dx / length) * bend
     },
-    duration: 1300 + random() * 500
+    duration: 1300 + random() * 500,
+    ...(source === undefined ? {} : { label: source.label })
   }
 }
 
@@ -125,14 +156,22 @@ export function reattachDecorativeEdges(graph: SceneGraph, carried: readonly Sce
   }
 }
 
-/** 装饰包视觉：沿用 `.mbh-packet` / `.mbh-dot`，没有 `.mbh-lbl`、没有可见文字。 */
-export function spawnDecorativePacket(layer: HTMLElement): HTMLElement {
+/** 装饰包视觉：沿用 `.mbh-packet` / `.mbh-dot`；有真实标题时挂 `.mbh-lbl`，没有就不带。 */
+export function spawnDecorativePacket(layer: HTMLElement, label?: string): HTMLElement {
   const packet = document.createElement('div')
   packet.className = 'mbh-packet'
   packet.dataset.decor = 'true'
   const dot = document.createElement('div')
   dot.className = 'mbh-dot'
   packet.appendChild(dot)
+  const text = label?.trim() ?? ''
+  if (text !== '') {
+    const element = document.createElement('div')
+    element.className = 'mbh-lbl'
+    element.textContent = text
+    packet.title = text
+    packet.appendChild(element)
+  }
   layer.appendChild(packet)
   return packet
 }

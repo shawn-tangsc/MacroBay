@@ -221,6 +221,7 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
       actorId: item.actorKey,
       job,
       badge,
+      ...(copy?.title === null || copy?.title === undefined ? {} : { jobFromRecord: true as const }),
       tone,
       ...(tokenLabel === undefined ? {} : { tokenLabel }),
       ...(title === '' ? {} : { title }),
