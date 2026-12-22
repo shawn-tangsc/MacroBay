@@ -67,11 +67,10 @@ describe('巳蛇 · 新闻编辑部隐藏页入口', () => {
     document.body.appendChild(host)
     root = createRoot(host)
     act(() => {
-      root?.render(createElement(
-        PageActivationProvider,
-        { active: false },
-        createElement(NewsroomPageEntry, { client: clientOf() })
-      ))
+      root?.render(createElement(PageActivationProvider, {
+        active: false,
+        children: createElement(NewsroomPageEntry, { client: clientOf() })
+      }))
     })
     await act(async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve() })
     expect(host.querySelector('.we-newsroom')?.getAttribute('data-paused')).toBe('true')
