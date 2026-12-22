@@ -6,12 +6,15 @@
  */
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 import { randomUUID } from 'node:crypto'
+import { session } from 'electron'
 import { createStructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import { createDeferredAnalysisRepository, createDeferredWorkLog } from '@platform/ai/analysis-run/store/analysisRepositoryRuntime'
 import { createAnalysisWebEvidenceLookup } from '@platform/ai/analysis-run/evidence/webEvidenceLookup'
 import { createManagedWorkerRuntime } from '@platform/jobs'
 import { createAgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
 import { join } from 'node:path'
+import { detectEgressIp } from '../../network/egressIp'
+import { isProxyEndpointReachable, parseResolvedProxy } from '../../network/proxySelfTest'
 
 export type DesktopCapabilityRuntimePortsInput = Readonly<{
   productId: string
@@ -25,6 +28,7 @@ export type DesktopCapabilityRuntimePortsInput = Readonly<{
   ipc: CapabilityRuntimePorts['ipc']
   notifications: unknown
   platformFetch: CapabilityRuntimePorts['platformFetch']
+  probeEgressIp?: CapabilityRuntimePorts['probeEgressIp']
   getNetworkSettings: CapabilityRuntimePorts['getNetworkSettings']
   createPlatformWebSocket: CapabilityRuntimePorts['createPlatformWebSocket']
   getAppLanguage: CapabilityRuntimePorts['getAppLanguage']
@@ -58,6 +62,13 @@ export function createDesktopCapabilityRuntimePorts(
     }),
     now: input.now
   })
+  const probeEgressIp = input.probeEgressIp ?? ((timeoutMs?: number) => detectEgressIp({
+    fetch: input.platformFetch,
+    now: input.now,
+    ...(timeoutMs === undefined ? {} : { timeoutMs }),
+    resolveProxyRoute: async (url) => parseResolvedProxy(await session.defaultSession.resolveProxy(url)),
+    isProxyReachable: (endpoint) => isProxyEndpointReachable(endpoint)
+  }))
   const ports = {
     productId: input.productId,
     dataDir: input.dataDir,
@@ -70,6 +81,7 @@ export function createDesktopCapabilityRuntimePorts(
     ipc: input.ipc,
     notifications: input.notifications as CapabilityRuntimePorts['notifications'],
     platformFetch: input.platformFetch,
+    probeEgressIp,
     getNetworkSettings: input.getNetworkSettings,
     createPlatformWebSocket: input.createPlatformWebSocket,
     getAppLanguage: input.getAppLanguage,

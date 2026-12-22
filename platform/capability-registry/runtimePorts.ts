@@ -8,6 +8,7 @@ import type {
 } from '@platform/notifications/contracts/notificationSubmitContracts'
 import type { PushChannelsResolution } from '@platform/notifications/delivery/pushChannelResolution'
 import type { NetworkSettings } from '@platform/settings/schema/appSettings'
+import type { EgressIpResult } from '@platform/network/egressIp'
 import type { PlatformWebSocketConstructor } from '@platform/network/platformWebSocket'
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 import type { SecretVault } from '@platform/secrets/secretVaultTypes'
@@ -75,6 +76,11 @@ export type CapabilityRuntimePorts = Readonly<{
     resolvePushChannels: () => Promise<PushChannelsResolution>
   }>
   platformFetch: typeof fetch
+  /**
+   * 出口 IP 探测（设计 §3.6）：平台装配注入走代理诊断的实现；
+   * 缺省时能力用 `detectEgressIp({ fetch: platformFetch })` 兜底。
+   */
+  probeEgressIp?: (timeoutMs?: number) => Promise<EgressIpResult>
   getNetworkSettings: () => Promise<NetworkSettings>
   createPlatformWebSocket: () => PlatformWebSocketConstructor
   getAppLanguage: () => Promise<'zh-CN' | 'en-US'>
