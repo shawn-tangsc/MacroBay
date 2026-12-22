@@ -213,7 +213,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
         setDetail({ state: 'error' })
         return
       }
-      setDetail({ state: 'post', post: mapped, activeStep: -1 })
+      setDetail({ state: 'post', post: mapped })
     }).catch(() => { if (alive) setDetail({ state: 'error' }) })
     return () => { alive = false }
   }, [client, selection, detailReload, listEpoch, board.state])
@@ -253,21 +253,12 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
   }, [board])
 
   const selectedId = selection.kind === 'writing' || selection.kind === 'published' ? selection.id : undefined
-  const detailView: PostDetailView = useMemo(() => {
-    if (detail.state !== 'post') return detail
-    if (detail.post.boardState !== 'drafting') return detail
-    if (runtime.state !== 'running' || runtime.latest.workKey !== detail.post.id) return detail
-    const currentStep = runtime.latest.currentStep
-    if (currentStep === undefined) return detail
-    return { ...detail, activeStep: currentStep.index }
-  }, [detail, runtime])
-
   return Object.freeze({
     active,
     board,
     runtime,
     selection,
-    detail: detailView,
+    detail,
     writing,
     published,
     ...(selectedId === undefined ? {} : { selectedId }),

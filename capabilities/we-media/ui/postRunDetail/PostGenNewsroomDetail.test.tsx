@@ -80,18 +80,20 @@ describe('殿 postgen 详情：S1 同一 PostDetailPanel（复用内容槽）', 
     expect(el.querySelector('.detail-body pre')?.textContent).toBe('正文四字')
     expect(el.querySelector('.detail-body')?.textContent ?? '').toContain('记录写手：墨鳞')
     expect(el.querySelector('.legacy-eight')).toBeNull()
-    // 已发单 11 棒完整列出、不标当前。
-    expect(el.querySelectorAll('.flow .step')).toHaveLength(11)
-    expect(el.querySelector('.step.on')).toBeNull()
+    // 帖子详情不再列 11 棒流程（用户 04:13）。
+    expect(el.querySelector('.flow')).toBeNull()
+    expect(el.querySelector('.detail-body')?.textContent ?? '').not.toContain('一单 11 棒')
   })
 
-  it('running 单当前棒取自记录 payload.currentStep（只高亮该棒）', async () => {
+  it('running 单详情同样不渲染 11 棒流程（当前棒只在舞台显示）', async () => {
     const el = mount({
       detail: detailOf('running', { currentStep: { index: 2, name: '三候选' } }),
       source: sourceOf('drafting')
     })
     await settle()
-    expect(el.querySelector('.detail-body .step.on .sid')?.textContent).toBe('【三候选】')
+    expect(el.querySelector('.flow')).toBeNull()
+    expect(el.querySelector('.detail-body .step.on')).toBeNull()
+    expect(el.querySelector('.detail-body h3')?.textContent).toBe('某单标题')
   })
 
   it('没有板块行或板块行不是 drafting/published：回退旧八块内容', async () => {

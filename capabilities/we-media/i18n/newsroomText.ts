@@ -222,7 +222,6 @@ export const newsroomText = {
       detailError: '这一单的详情这次没读到'
     },
     flow: {
-      title: '巳蛇编辑部 · 一单 11 棒（顺序固定）',
       sid: '【{step}】'
     }
   },
@@ -443,7 +442,6 @@ export const newsroomText = {
       detailError: "Couldn't read this post's details"
     },
     flow: {
-      title: 'Snake Newsroom · 11 steps per order (fixed order)',
       sid: '[{step}]'
     }
   }

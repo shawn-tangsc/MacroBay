@@ -212,6 +212,19 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(newsroomKey('brand.title')).toBe('pages.weMedia.newsroom.brand.title')
   })
 
+  it('帖子详情不含 11 棒流程（用户 04:13）：StepRail/流程块/flow.title 已清理，舞台 currentStep 仍保留', () => {
+    expect(existsSync(join(NEWSROOM_DIR, 'StepRail.tsx'))).toBe(false)
+    const panel = readFileSync(join(NEWSROOM_DIR, 'PostDetailPanel.tsx'), 'utf8')
+    expect(panel).not.toContain('StepRail')
+    expect(panel).not.toContain('flow.title')
+    const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
+    expect(css).not.toContain('.we-newsroom .flow')
+    expect(newsroomText['zh-CN'].flow).toEqual({ sid: '【{step}】' })
+    expect(newsroomText['en-US'].flow).toEqual({ sid: '[{step}]' })
+    // 左舞台的当前棒键仍在（只是详情不列流程）。
+    expect(newsroomKey('flow.sid')).toBe('pages.weMedia.newsroom.flow.sid')
+  })
+
   it('入口走殿里头像 surface（newsroom / primary），不走左侧菜单且旧 post-run 已替换', () => {
     expect(weMediaCapabilityManifest.surfaces).toEqual([
       {

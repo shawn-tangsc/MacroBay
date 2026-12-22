@@ -213,8 +213,8 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('#detail')?.textContent ?? '').toContain('记录写手：墨鳞')
     expect(el.querySelector('#detail')?.textContent ?? '').toContain('FMT(2026-12-22T12:00:00.000Z)')
     expect(el.querySelector('#detail')?.textContent ?? '').toContain('4 字')
-    expect(el.querySelectorAll('#detail .flow .step')).toHaveLength(11)
-    expect(el.querySelector('#detail .step.on')).toBeNull()
+    expect(el.querySelector('#detail .flow')).toBeNull()
+    expect(el.querySelector('#detail')?.textContent ?? '').not.toContain('一单 11 棒')
 
     // 候选池：无真实数据时显示带「演示数据」标注的 22:48 v4 示例 9+9，不混进真实计数。
     expect(el.querySelectorAll('.cand-panel')).toHaveLength(2)
@@ -316,10 +316,11 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     act(() => { pub.click() })
     await settle()
     expect(el.querySelector('#detail .kicker')?.textContent).toBe('已发成帖 · published')
-    expect(el.querySelectorAll('#detail .flow .step')).toHaveLength(11)
+    expect(el.querySelector('#detail .flow')).toBeNull()
+    expect(el.querySelector('#detail')?.textContent ?? '').not.toContain('一单 11 棒')
   })
 
-  it('有运行单且当前棒已记录：BUSY、交接卡/调度行、苍墨忙态、11 棒仅选中这一单时高亮', async () => {
+  it('有运行单且当前棒已记录：BUSY、交接卡/调度行、苍墨忙态；详情不含 11 棒流程', async () => {
     const runningDraft = row({ postId: 'postgen:run-1', boardState: 'drafting', title: '', bodyChars: 0, updatedAt: '2026-12-22T14:00:00.000Z' })
     const order: NewsroomRunningOrder = {
       workKey: 'postgen:run-1', occurredAt: '2026-12-22T13:00:00.000Z', title: '运行单真实标题',
@@ -347,13 +348,13 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('.ws[data-id="cang"]')?.getAttribute('data-busy')).toBe('false')
     expect(el.querySelector('.ws[data-id="cang"]')?.textContent ?? '').toContain('本单 11 棒')
     expect(el.querySelector('.ws[data-id="bai"]')?.textContent ?? '').not.toContain('本单 11 棒')
-    expect(el.querySelector('#detail .step.on')).toBeNull()
+    expect(el.querySelector('#detail .flow')).toBeNull()
 
     const card = el.querySelector('#writingGrid .hot-card') as HTMLButtonElement
     act(() => { card.click() })
     await settle()
-    expect(el.querySelector('#detail .step.on .sid')?.textContent).toBe('【三候选】')
-    expect(el.querySelector('#detail .step.on .who')?.textContent).toBe('墨鳞')
+    expect(el.querySelector('#detail .flow')).toBeNull()
+    expect(el.querySelector('#detail')?.textContent ?? '').not.toContain('一单 11 棒')
     expect(el.querySelector('.handoff .card')?.className).not.toContain('pass-')
     expect(el.querySelector('.editor-status button')).toBeNull()
   })
@@ -399,7 +400,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('.crew-live')?.textContent).toBe('状态读不到')
     expect(el.querySelector('.handoff')).toBeNull()
     expect(el.querySelectorAll('.ws.is-busy')).toHaveLength(0)
-    expect(el.querySelector('#detail .step.on')).toBeNull()
+    expect(el.querySelector('#detail .flow')).toBeNull()
     const bodyText = el.querySelector('.stage-panel')?.textContent ?? ''
     expect(bodyText).not.toContain('待命中 · 没有运行中的单')
     expect(bodyText).not.toContain('IDLE')

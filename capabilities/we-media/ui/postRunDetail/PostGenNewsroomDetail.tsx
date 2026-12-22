@@ -6,7 +6,6 @@ import type { PostRunSource } from '../../contracts/postRunSource'
 import { createPostRunSourceClient } from '../read/postRunSourceClient'
 import { PostDetailPanel } from '../newsroom/PostDetailPanel'
 import {
-  NEWSROOM_STEPS,
   postDetailFromSource,
   type NewsroomResolveText,
   type PostDetailView
@@ -32,19 +31,6 @@ type ReadState =
   | Readonly<{ state: 'ready'; source: PostRunSource }>
   | Readonly<{ state: 'missing' }>
   | Readonly<{ state: 'error' }>
-
-function activeStepOf(detail: WorkLogDetail): number {
-  const latest = detail.items.at(-1)
-  if (latest === undefined || latest.status !== 'running') return -1
-  const payload = latest.payload
-  if (payload === null || typeof payload !== 'object') return -1
-  const raw = payload.currentStep
-  if (raw === null || typeof raw !== 'object') return -1
-  const step = raw as Record<string, unknown>
-  if (typeof step.index !== 'number' || !Number.isInteger(step.index)) return -1
-  if (step.index < 0 || step.index >= NEWSROOM_STEPS.length) return -1
-  return step.index
-}
 
 /**
  * 殿里巳蛇「生成帖子」详情的新内容：复用 TaskDetailDrawer 内容槽，渲染同一个 PostDetailPanel。
@@ -94,7 +80,7 @@ export function PostGenNewsroomDetail(props: PostGenNewsroomDetailProps): ReactE
   }
   const post = postDetailFromSource(readState.source)
   if (post === undefined) return fallback
-  const view: PostDetailView = { state: 'post', post, activeStep: activeStepOf(detail) }
+  const view: PostDetailView = { state: 'post', post }
   return (
     <div className="we-newsroom we-nr-host-detail">
       <PostDetailPanel view={view} onRetry={retry} resolveText={t} time={time} />

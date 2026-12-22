@@ -3,7 +3,6 @@ import type { ReactElement } from 'react'
 import { LoadingState } from '@platform/ui/components/loading'
 import { StateView } from '@platform/ui/components/state'
 
-import { StepRail } from './StepRail'
 import {
   newsroomKey,
   showGroupName,
@@ -121,7 +120,6 @@ export function PostDetailPanel(props: PostDetailPanelProps): ReactElement {
         <h4>{t(newsroomKey('detail.sectionWriter'))}</h4>
         <p className="muted">{writerTextOf(post, t)}</p>
       </div>
-      <StepRail activeIndex={drafting ? view.activeStep : -1} resolveText={t} />
     </div>
   )
 }

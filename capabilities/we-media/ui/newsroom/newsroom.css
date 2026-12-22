@@ -255,18 +255,6 @@
 .we-newsroom .section h4{font-size:var(--nr-fs-11);color:var(--nr-muted);font-weight:600;margin-bottom:5px;letter-spacing:.06em}
 .we-newsroom .section p, .we-newsroom .section pre{font-size:var(--nr-fs-12-5);line-height:1.65;color:var(--nr-c52);white-space:pre-wrap;word-break:break-word;font-family:inherit}
 .we-newsroom .section .muted{color:var(--nr-muted)}
-.we-newsroom .flow{margin-top:16px;padding:12px;border-radius:12px;background:var(--nr-c53);border:1px dashed var(--nr-c5)}
-.we-newsroom .flow .steps{display:flex;flex-direction:column;gap:6px;margin-top:8px}
-.we-newsroom .flow .step{display:grid;grid-template-columns:22px 64px 52px 1fr;gap:8px;align-items:center;font-size:var(--nr-fs-11-5);line-height:1.35}
-.we-newsroom .flow .step.on{background:var(--nr-c54);border-radius:8px;padding:4px 6px;margin:0 -6px}
-.we-newsroom .flow .dot{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:var(--nr-fs-9);font-weight:var(--nr-fw-700)}
-.we-newsroom .flow .dot.si{background:var(--nr-c44);color:var(--nr-gold);border:1px solid var(--nr-c35)}
-.we-newsroom .flow .dot.cang{background:var(--nr-c26);color:var(--nr-cyan);border:1px solid var(--nr-c27)}
-.we-newsroom .flow .dot.mo{background:var(--nr-c55);color:var(--nr-c56);border:1px solid var(--nr-c57)}
-.we-newsroom .flow .who{font-family:var(--nr-mono);font-size:var(--nr-fs-10);color:var(--nr-muted)}
-.we-newsroom .flow .sid{font-weight:650;color:var(--nr-c58)}
-.we-newsroom .flow .act{color:var(--nr-muted);font-size:var(--nr-fs-11)}
-.we-newsroom .flow .step.on .sid{color:var(--nr-lime)}
 @container newsroom (max-width: 1240px){
   .we-newsroom .main{grid-template-columns:470px minmax(0,1fr);grid-template-rows:auto 620px;height:auto}
   .we-newsroom .detail{grid-column:1 / -1;max-height:none;min-height:0;height:auto}
@@ -438,7 +426,6 @@
 .we-newsroom .ureq-ph span{display:block;font-size:var(--nr-fs-11-5);line-height:1.6;color:var(--nr-muted)}
 .we-newsroom .hot-grid .detail-empty{height:auto;padding:18px 8px;grid-column:1/-1}
 .we-newsroom .news-list .detail-empty{height:auto;padding:30px 10px}
-.we-newsroom .flow h4{margin:0;font-size:var(--nr-fs-11);color:var(--nr-muted);letter-spacing:.06em}
 .we-newsroom .handoff .card.who-cang{border-color:var(--nr-handoff-cang)}
 .we-newsroom .handoff .card.who-mo{border-color:var(--nr-handoff-mo)}
 .we-newsroom .handoff .card.who-si{border-color:var(--nr-handoff-si)}

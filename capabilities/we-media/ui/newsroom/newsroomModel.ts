@@ -109,7 +109,7 @@ export type PostDetailView =
   | Readonly<{ state: 'loading' }>
   | Readonly<{ state: 'board-unavailable' }>
   | Readonly<{ state: 'error' }>
-  | Readonly<{ state: 'post'; post: NewsroomPostDetail; activeStep: number }>
+  | Readonly<{ state: 'post'; post: NewsroomPostDetail }>
 
 /**
  * 帖子读口快照 → 详情视图（页面与殿 `postgen` 宿主共用一份）：
