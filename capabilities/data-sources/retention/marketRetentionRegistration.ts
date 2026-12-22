@@ -18,7 +18,6 @@ import type { AnalysisOrchestratorRepository } from '@platform/ai/analysis-run/r
 import { analysisConclusionCutoffIso } from '@platform/ai/analysis-run/retention/analysisConclusionRetention'
 import { analysisIoCutoffs, logAnalysisIoRetention } from '@platform/ai/analysis-run/retention/analysisIoRetention'
 import { analysisTriggerLedgerCutoffIso } from '@platform/ai/analysis-run/retention/analysisTriggerLedgerRetention'
-import { predictionLedgerCutoffIso } from '@platform/ai/analysis-run/retention/predictionLedgerRetention'
 
 import type { RawRecordStore } from '../application/rawRecordStore'
 import {
@@ -130,19 +129,14 @@ export function resolveMarketRetentionTargets(input: MarketRetentionResolutionIn
     && typeof analysisRepository.retention === 'function'
     && typeof analysisNote === 'function'
   ) {
-    // The conclusions keep their own window: fourteen days, then the whole graph goes — except the
-    // verdicts, which keep theirs (a hundred and eighty days) on the same clock. The signal ledger
-    // has a third window (fifteen days) handled inside the same call but in its own transaction, so
-    // a failed sweep cannot mark the conclusion store failed. The bar cutoffs are ignored rather
-    // than reinterpreted — several policies, one clock.
+    // 结论正文 14 天（清 payload）、行留 90 天（设计 §8）；信号账本 15 天走同一次调用里的独立事务，
+    // 失败不会把结论站标成失败。bar 的截止时刻不借用——多个窗口共用这一次时钟。
     const retention = analysisRepository.retention.bind(analysisRepository)
     const note = analysisNote.bind(analysisRepository)
     stores.analysis = {
       retention: ({ atMs }) => ({
-        thinned: 0,
         ...retention({
           conclusionCutoffIso: analysisConclusionCutoffIso(atMs),
-          ledgerCutoffIso: predictionLedgerCutoffIso(atMs),
           triggerLedgerCutoffIso: analysisTriggerLedgerCutoffIso(atMs)
         })
       }),

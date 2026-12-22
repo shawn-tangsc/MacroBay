@@ -12,8 +12,8 @@ const T1 = '2026-12-11T05:01:00.000Z'
 
 function seed(runInput: Readonly<{ id: string; moduleId: string | null }>): DatabaseSync {
   const sqlite = createMarketAnalysisSqlite(':memory:')
-  // 建表走平台的分析库迁移（当前 schema 版本 7）：表齐了才插得进夹具。
-  migrateAnalysisSchema(sqlite.database, 7)
+  // 建表走平台的分析库迁移（当前 schema 版本 8）：表齐了才插得进夹具。
+  migrateAnalysisSchema(sqlite.database, 8)
   const database = sqlite.database
   database.prepare(`insert into mi_analysis_event_groups
     (id,schema_version,status,group_type,merge_key,first_observed_at,last_observed_at,review_deadline_at,event_refs_json,trigger_count,review_count,revision,created_at,updated_at)

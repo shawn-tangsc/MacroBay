@@ -48,7 +48,7 @@ import {
 /** 归档元数据的形状与「怎么校验它」在同一处：行换算模块拥有它，这里只转出去。 */
 export type { MarketAnalysisArchiveMetadata } from './records'
 
-const MARKET_ANALYSIS_SCHEMA_VERSION = 7
+const MARKET_ANALYSIS_SCHEMA_VERSION = 8
 const CURSOR_TTL_MS = 15 * 60 * 1000
 
 // 两个冻结失败原因码搬到 `analysisFreezeReasonCodes`（体积门禁：本文件已到 500 行上限）。
