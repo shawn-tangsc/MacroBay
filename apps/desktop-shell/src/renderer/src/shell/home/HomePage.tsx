@@ -18,6 +18,7 @@ import { platformText } from '../../i18n/platformText'
 import type { ResolvedHomeRole, ResolvedHomeScreen, ResolvedHomeTask } from './homeScreenText'
 import { mountHomeScene, type HomeSceneHandle } from './homeScene'
 import { createHomeSceneText, fillTemplate } from './homeText'
+import type { HomeReturnFocusRequest } from './useHomeReturnFocus'
 import './home.css'
 
 export type HomePageProps = Readonly<{
@@ -40,6 +41,10 @@ export type HomePageProps = Readonly<{
   canOpenCapability?: (capabilityId: string) => boolean
   /** 打开该能力的隐藏页（壳传入 activateNavKey(routePath)）。 */
   onOpenCapability?: (capabilityId: string) => void
+  /** 从能力隐藏页返回首页的一次性 focus handoff 请求；缺失或普通导航时不抢焦点。 */
+  returnFocus?: HomeReturnFocusRequest
+  /** 本次请求已处理（壳清掉请求，避免之后的普通导航/重渲染再次聚焦）。 */
+  onReturnFocusHandled?: () => void
 }>
 
 function HomeRoleCard({ role, statusLabel }: Readonly<{ role: ResolvedHomeRole; statusLabel: string }>): React.ReactElement {
@@ -120,7 +125,9 @@ export function HomePage({
   selectedTaskId,
   headerActions,
   canOpenCapability,
-  onOpenCapability
+  onOpenCapability,
+  returnFocus,
+  onReturnFocusHandled
 }: HomePageProps): React.ReactElement {
   const copy = platformText[language].home
   const active = usePageActive()
@@ -241,6 +248,29 @@ export function HomePage({
     if (!active) return
     sceneRef.current?.relayout()
   }, [active])
+
+  // 从能力隐藏页返回首页：只处理这一次请求；节点已由上面的场景 effect 挂好。
+  const handledReturnFocusRef = useRef<HomeReturnFocusRequest | undefined>(undefined)
+  useEffect(() => {
+    if (returnFocus === undefined) {
+      handledReturnFocusRef.current = undefined
+      return
+    }
+    if (!active || handledReturnFocusRef.current === returnFocus) return
+    handledReturnFocusRef.current = returnFocus
+    const root = rootRef.current
+    if (root !== null) {
+      const role = screen.roles.find((entry) => entry.capabilityId === returnFocus.capabilityId)
+      if (role !== undefined) {
+        const target = [...root.querySelectorAll<HTMLElement>('[data-home-role]')]
+          .find((node) => node.dataset.homeRole === role.id)
+        if (target !== undefined && target.tagName === 'BUTTON' && !target.hasAttribute('disabled')) {
+          target.focus({ preventScroll: true })
+        }
+      }
+    }
+    onReturnFocusHandled?.()
+  }, [active, returnFocus, screen.roles, onReturnFocusHandled])
 
   return (
     <div className="mbh-root" ref={rootRef}>

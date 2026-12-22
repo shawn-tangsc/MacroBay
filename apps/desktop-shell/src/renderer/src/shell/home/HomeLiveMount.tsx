@@ -29,6 +29,7 @@ import { HomePage } from './HomePage'
 import { HomeHeaderActionsMount } from './HomeHeaderActionsMount'
 import { useHomeCopyResolver } from './homeCopyResolver'
 import { buildHomeLiveScreen, homeCopyRequestsOf } from './homeLiveScreen'
+import type { HomeReturnFocusRequest } from './useHomeReturnFocus'
 
 export const HOME_LIVE_PAGE_LIMIT = 20
 
@@ -55,8 +56,11 @@ export function HomeLiveMount(props: Readonly<{
   canOpenCapability?: (capabilityId: string) => boolean
   /** 打开能力隐藏页；壳主窗传入 activateNavKey(routePath)。 */
   onOpenCapability?: (capabilityId: string) => void
+  /** 从能力隐藏页返回首页时的一次性焦点请求（普通进首页不传）。 */
+  returnFocus?: HomeReturnFocusRequest
+  onReturnFocusHandled?: () => void
 }>): ReactElement {
-  const { language, timeZone, canOpenCapability, onOpenCapability } = props
+  const { language, timeZone, canOpenCapability, onOpenCapability, returnFocus, onReturnFocusHandled } = props
   const ports = useMemo(() => props.ports ?? createAgentHallLivePorts(), [props.ports])
   const active = usePageActive()
   const [state, setState] = useState<LiveState>({ status: 'loading' })
@@ -349,6 +353,8 @@ export function HomeLiveMount(props: Readonly<{
         headerActions={<HomeHeaderActionsMount />}
         {...(canOpenCapability === undefined ? {} : { canOpenCapability })}
         {...(onOpenCapability === undefined ? {} : { onOpenCapability })}
+        {...(returnFocus === undefined ? {} : { returnFocus })}
+        {...(onReturnFocusHandled === undefined ? {} : { onReturnFocusHandled })}
       />
       <ShellLanguageProvider language={language}>
         <TaskDetailDrawer

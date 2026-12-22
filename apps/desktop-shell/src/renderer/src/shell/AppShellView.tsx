@@ -12,6 +12,7 @@ import type { GeneratedProductMenuEntry, GeneratedProductSettingsEntry } from '@
 import type { PlatformText } from '../i18n/platformText'
 import type { BuiltInPageMounts, createBuiltInPageAdapters } from './workspace/builtInPageAdapters'
 import { HomeLiveMount } from './home/HomeLiveMount'
+import { useHomeReturnFocus } from './home/useHomeReturnFocus'
 import { ShellPageIcon } from './navigation/ShellPageIcon'
 import type { ShellWorkspacePage } from './navigation/workspacePageRegistry'
 import type { useWorkspaceTabSession } from './workspace/useWorkspaceTabSession'
@@ -131,6 +132,8 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
     const routePath = hiddenCapabilityRoutes.get(capabilityId)
     if (routePath !== undefined) activateNavKey(routePath)
   }
+  // 从能力隐藏页（如 `retrospect-cockpit`）返回首页：只在这次导航做一次焦点交接，普通进首页不抢焦点。
+  const homeReturnFocus = useHomeReturnFocus({ activeNavKey, workspaceTabState, productMenuEntries })
 
   function renderWorkspace(): React.ReactElement {
     return (
@@ -229,7 +232,9 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
               language={settings.language}
               timeZone={resolveShellTimeZone(settings.timeZone)}
               canOpenCapability={canOpenCapability}
-              onOpenCapability={onOpenCapability} />,
+              onOpenCapability={onOpenCapability}
+              {...(homeReturnFocus.request === undefined ? {} : { returnFocus: homeReturnFocus.request })}
+              onReturnFocusHandled={homeReturnFocus.onHandled} />,
             settings: () => renderSettings()
           })}
         </>
@@ -261,7 +266,9 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
       language={settings.language}
       timeZone={resolveShellTimeZone(settings.timeZone)}
       canOpenCapability={canOpenCapability}
-      onOpenCapability={onOpenCapability} />,
+      onOpenCapability={onOpenCapability}
+      {...(homeReturnFocus.request === undefined ? {} : { returnFocus: homeReturnFocus.request })}
+      onReturnFocusHandled={homeReturnFocus.onHandled} />,
     settings: () => renderSettings()
   }
 

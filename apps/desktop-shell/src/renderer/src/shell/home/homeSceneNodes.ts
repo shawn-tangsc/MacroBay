@@ -47,6 +47,8 @@ export function createSceneNodes(
     element.dataset.slot = String(slot)
     element.dataset.kind = role.kind
     element.dataset.status = role.status
+    // 稳定标记：壳从能力隐藏页返回首页时凭它把焦点落回对应角色节点（不依赖可见文字/图标）。
+    element.dataset.homeRole = role.id
     element.style.left = '0px'
     element.style.top = '0px'
 
