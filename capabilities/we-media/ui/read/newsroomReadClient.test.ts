@@ -96,4 +96,38 @@ describe('新闻编辑部读口', () => {
   it('保留的文案键仍可解析（防止测试夹具用错命名空间）', () => {
     expect(newsroomKey('pill.idle')).toBe('pages.weMedia.newsroom.pill.idle')
   })
+
+  it('事件源：优先注入的 events；默认订阅 window.platform.agentHall.onAppended + onActivity，并返回退订', () => {
+    const handler = vi.fn()
+    const off = vi.fn()
+    const injected = createNewsroomReadClient({
+      board: { list: vi.fn() }, postSource: { postRunSource: vi.fn() }, hall: { list: vi.fn(), detail: vi.fn() },
+      events: (callback) => { callback(); return () => undefined }
+    })
+    injected.subscribeEvents?.(handler)
+    expect(handler).toHaveBeenCalledTimes(1)
+
+    let appended: (() => void) | undefined
+    let activity: (() => void) | undefined
+    vi.stubGlobal('window', {
+      platform: {
+        agentHall: {
+          list: vi.fn(), detail: vi.fn(),
+          onAppended: (callback: () => void) => { appended = callback; return off },
+          onActivity: (callback: () => void) => { activity = callback; return off }
+        }
+      }
+    })
+    try {
+      const client = createNewsroomReadClient({ board: { list: vi.fn() }, postSource: { postRunSource: vi.fn() } })
+      const unsubscribe = client.subscribeEvents?.(handler)
+      appended?.()
+      activity?.()
+      expect(handler).toHaveBeenCalledTimes(3)
+      unsubscribe?.()
+      expect(off).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })

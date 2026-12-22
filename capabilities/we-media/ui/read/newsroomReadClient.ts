@@ -27,6 +27,11 @@ export type NewsroomReadClient = Readonly<{
   listRuntime: () => Promise<NewsroomRuntimeRead>
   candidateBoard?: (input?: CandidateBoardInput) => Promise<CandidateBoardResult>
   candidateDetail?: (id: string) => Promise<CandidateDetailResult>
+  /**
+   * 订阅殿的新增/活动事件（真实事件源是 `window.platform.agentHall.onAppended/onActivity`）；
+   * 只当「可能有变化」的信号，载荷不解析；防抖与重读由调用方（useNewsroomReads）做。
+   */
+  subscribeEvents?: (handler: () => void) => () => void
 }>
 
 export type NewsroomHallHost = Readonly<{
@@ -137,7 +142,26 @@ export type NewsroomReadDeps = Readonly<{
     detail: (id: string) => Promise<CandidateDetailResult>
   }>
   hall?: NewsroomHallHost
+  /** 用例注入：事件源订阅（返回退订）；不传走 window.platform.agentHall 的 onAppended + onActivity。 */
+  events?: (handler: () => void) => () => void
 }>
+
+function subscribeHallEvents(handler: () => void): () => void {
+  const scope = globalThis as { window?: { platform?: { agentHall?: unknown } } }
+  const hall = scope.window?.platform?.agentHall
+  if (hall === null || typeof hall !== 'object') return () => undefined
+  const record = hall as Record<string, unknown>
+  const offs: Array<() => void> = []
+  for (const key of ['onAppended', 'onActivity'] as const) {
+    const subscribe = record[key]
+    if (typeof subscribe !== 'function') continue
+    const off = (subscribe as (callback: () => void) => unknown).call(hall, () => handler())
+    if (typeof off === 'function') offs.push(off as () => void)
+  }
+  return () => {
+    for (const off of offs) off()
+  }
+}
 
 /** 新闻编辑部读口（可注入 fake 供用例/宿主）：板块列表、单帖详情、运行中的 postgen 单。 */
 export function createNewsroomReadClient(deps: NewsroomReadDeps = {}): NewsroomReadClient {
@@ -153,6 +177,7 @@ export function createNewsroomReadClient(deps: NewsroomReadDeps = {}): NewsroomR
       return readRunningOrders(host)
     },
     candidateBoard: (input) => candidates.board(input),
-    candidateDetail: (id) => candidates.detail(id)
+    candidateDetail: (id) => candidates.detail(id),
+    subscribeEvents: deps.events ?? subscribeHallEvents
   })
 }

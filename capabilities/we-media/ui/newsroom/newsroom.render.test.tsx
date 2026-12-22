@@ -6,12 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PostBoardListResult, PostBoardListRow } from '../../contracts/postBoardList'
 import type { PostRunSource } from '../../contracts/postRunSource'
-import type { CandidateBoardRow, CandidateDetail } from '../../contracts/candidate'
+import type { CandidateBoardData, CandidateBoardRow, CandidateDetail } from '../../contracts/candidate'
 import type { NewsroomReadClient } from '../read/newsroomReadClient'
 import { NewsroomScreen } from './NewsroomScreen'
 import { NewsroomSurface } from './NewsroomSurface'
 import type { NewsroomRunningOrder, NewsroomRuntimeRead } from './newsroomModel'
 import { resolveNewsroomKeyText } from './newsroomTextRuntime'
+import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext'
 
 const originalMatchMedia = window.matchMedia
 const originalGetContext = HTMLCanvasElement.prototype.getContext
@@ -99,6 +100,7 @@ function clientOf(input: Readonly<{
   board?: () => Promise<PostBoardListResult>
   candidateBoard?: NewsroomReadClient['candidateBoard']
   candidateDetail?: NewsroomReadClient['candidateDetail']
+  subscribeEvents?: NewsroomReadClient['subscribeEvents']
 }>): NewsroomReadClient {
   const rows = input.rows ?? []
   const runtimeSource = input.runtime
@@ -120,7 +122,8 @@ function clientOf(input: Readonly<{
       return runtimeSource ?? { state: 'available', orders: [] }
     },
     ...(input.candidateBoard === undefined ? {} : { candidateBoard: input.candidateBoard }),
-    ...(input.candidateDetail === undefined ? {} : { candidateDetail: input.candidateDetail })
+    ...(input.candidateDetail === undefined ? {} : { candidateDetail: input.candidateDetail }),
+    ...(input.subscribeEvents === undefined ? {} : { subscribeEvents: input.subscribeEvents })
   }
 }
 
@@ -152,6 +155,159 @@ beforeEach(() => {
   vi.useFakeTimers()
   stubReducedMotion(false)
   HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext
+})
+
+describe('巳蛇 · 新闻编辑部实时刷新（殿事件 + 焦点/可见性恢复）', () => {
+  const liveRunning: NewsroomRunningOrder = {
+    workKey: 'postgen:run-live', occurredAt: '2026-12-23T07:33:58.000Z',
+    title: '运行单真实标题', currentStep: { index: 2, name: '三候选' }
+  }
+  const emptyBoard: CandidateBoardData = {
+    pools: {
+      material: { items: [], counts: { writable: 0, total: 0 } },
+      view: { items: [], counts: { writable: 0, total: 0 } }
+    },
+    gateStrip: [],
+    recentDecision: null
+  }
+
+  function liveClient(input: {
+    runtime: () => Promise<NewsroomRuntimeRead>
+    board: () => Promise<PostBoardListResult>
+    candidateBoard?: NewsroomReadClient['candidateBoard']
+    subscribeEvents?: NewsroomReadClient['subscribeEvents']
+  }): NewsroomReadClient {
+    return {
+      listBoard: input.board,
+      postDetail: async () => null,
+      listRuntime: input.runtime,
+      ...(input.candidateBoard === undefined ? {} : { candidateBoard: input.candidateBoard }),
+      ...(input.subscribeEvents === undefined ? {} : { subscribeEvents: input.subscribeEvents })
+    }
+  }
+
+  it('事件突发防抖只重读一次；running 行出现后班组/交接卡/状态行按真实当前棒显示；不建 setInterval', async () => {
+    const intervalSpy = vi.spyOn(globalThis, 'setInterval')
+    let runtimeCalls = 0
+    let boardCalls = 0
+    let candidateCalls = 0
+    let runtimeOrders: NewsroomRuntimeRead = { state: 'available', orders: [] }
+    let emit: (() => void) | undefined
+    const client = liveClient({
+      runtime: async () => { runtimeCalls += 1; return runtimeOrders },
+      board: async () => {
+        boardCalls += 1
+        return boardCalls === 1
+          ? { state: 'available', rows: [], counts: { drafting: 0, published: 0 } }
+          : {
+              state: 'available',
+              rows: [row({ postId: 'postgen:run-live', boardState: 'drafting', title: '', bodyChars: 0 })],
+              counts: { drafting: 1, published: 0 }
+            }
+      },
+      candidateBoard: async () => { candidateCalls += 1; return { state: 'available', board: emptyBoard } },
+      subscribeEvents: (handler) => { emit = handler; return () => { emit = undefined } }
+    })
+    const el = renderPage(client)
+    await settle()
+    expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('IDLE · 班组待命')
+    expect(runtimeCalls).toBe(1)
+    expect(boardCalls).toBe(1)
+    expect(candidateCalls).toBe(2)
+
+    runtimeOrders = { state: 'available', orders: [liveRunning] }
+    act(() => { emit?.(); emit?.(); emit?.() })
+    expect(runtimeCalls).toBe(1)
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(runtimeCalls).toBe(2)
+    expect(boardCalls).toBe(2)
+    expect(candidateCalls).toBe(4)
+    expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('BUSY · 1 单在跑')
+    expect(el.querySelector('.handoff .hc-title')?.textContent).toBe('运行单真实标题')
+    expect(el.querySelector('.handoff .hc-step')?.textContent).toBe('【三候选】3/11')
+    expect(el.querySelector('#snakeStatus')?.textContent ?? '').toContain('盯单 墨鳞【三候选】')
+    expect(el.querySelector('#dispatch')?.textContent ?? '').toContain('调度中')
+    expect(el.querySelector('.ws[data-id="mo"]')?.getAttribute('data-busy')).toBe('true')
+    expect(intervalSpy).not.toHaveBeenCalled()
+    intervalSpy.mockRestore()
+    act(() => { root?.unmount() })
+    root = null
+  })
+
+  it('隐藏/不活动时不因事件重读；切回活动补读一次；focus 与 visibility 恢复各重读一次；卸载清订阅与定时器', async () => {
+    let runtimeCalls = 0
+    let boardCalls = 0
+    let emit: (() => void) | undefined
+    let offCalls = 0
+    const client = liveClient({
+      runtime: async () => { runtimeCalls += 1; return { state: 'available', orders: [] } },
+      board: async () => { boardCalls += 1; return { state: 'available', rows: [], counts: { drafting: 0, published: 0 } } },
+      subscribeEvents: (handler) => { emit = handler; return () => { offCalls += 1; emit = undefined } }
+    })
+    const screen = (active: boolean) => createElement(PageActivationProvider, {
+      active,
+      children: createElement(NewsroomScreen, {
+        resolveText: resolveZh,
+        client,
+        formatTime: (iso: string) => `FMT(${iso})`
+      })
+    })
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    root = createRoot(host)
+    act(() => { root?.render(screen(false)) })
+    await settle()
+    expect(runtimeCalls).toBe(1)
+    expect(boardCalls).toBe(1)
+    // 隐藏页收到事件/焦点：不重读。
+    act(() => { emit?.(); window.dispatchEvent(new Event('focus')) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(runtimeCalls).toBe(1)
+    expect(boardCalls).toBe(1)
+
+    // 切回活动：补读一次。
+    act(() => { root?.render(screen(true)) })
+    await settle()
+    expect(runtimeCalls).toBe(2)
+    expect(boardCalls).toBe(2)
+
+    // 窗口焦点回来：重读一次。
+    act(() => { window.dispatchEvent(new Event('focus')) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(runtimeCalls).toBe(3)
+    expect(boardCalls).toBe(3)
+
+    // 文档隐藏 → 收到事件不重读；可见恢复 → 补读一次。
+    const originalVisibility = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    try {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+      act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+      await settle()
+      act(() => { emit?.() })
+      await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+      await settle()
+      expect(runtimeCalls).toBe(3)
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+      act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+      await settle()
+      expect(runtimeCalls).toBe(4)
+    } finally {
+      if (originalVisibility !== undefined) Object.defineProperty(document, 'visibilityState', originalVisibility)
+    }
+
+    // 卸载：退订、清掉未触发的合并窗口，之后不再重读。
+    act(() => { emit?.() })
+    act(() => { root?.unmount() })
+    root = null
+    expect(offCalls).toBe(1)
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    expect(runtimeCalls).toBe(4)
+    expect(vi.getTimerCount()).toBe(0)
+  })
 })
 
 afterEach(() => {

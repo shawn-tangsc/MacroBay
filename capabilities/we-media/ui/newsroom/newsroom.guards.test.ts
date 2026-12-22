@@ -84,7 +84,7 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(hits).toEqual([])
   })
 
-  it('静态快照已退出，且无 3.6s 步进/演示循环/顶栏时钟定时器（无 setInterval）', () => {
+  it('静态快照已退出，且无 3.6s 步进/演示循环/顶栏时钟定时器（无 setInterval；setTimeout 只许读口合并窗口一处）', () => {
     expect(existsSync(join(NEWSROOM_DIR, 'newsroomStaticData.ts'))).toBe(false)
     const files = walk(NEWSROOM_DIR)
     const intervalHits = files
@@ -94,11 +94,19 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     const hits: string[] = []
     for (const file of files) {
       const source = readFileSync(file, 'utf8')
-      for (const token of ['3600', 'STEP_INTERVAL_MS', 'NEWSROOM_DESK_INTERVAL_MS', 'NEWSROOM_DESK_SPEED_MS', 'newsroomStaticSnapshot', 'newsroomStaticData', 'setTimeout']) {
+      for (const token of ['3600', 'STEP_INTERVAL_MS', 'NEWSROOM_DESK_INTERVAL_MS', 'NEWSROOM_DESK_SPEED_MS', 'newsroomStaticSnapshot', 'newsroomStaticData']) {
         if (source.includes(token)) hits.push(`${file.replace(`${REPO_ROOT}/`, '')}: ${token}`)
       }
     }
     expect(hits).toEqual([])
+    // 实时刷新只允许读口里的一处短 setTimeout 合并窗口（殿事件/焦点触发；不是演示循环或轮询）。
+    const timeoutFiles = files
+      .filter((file) => readFileSync(file, 'utf8').includes('setTimeout'))
+      .map((file) => file.replace(`${REPO_ROOT}/`, ''))
+    expect(timeoutFiles).toEqual(['capabilities/we-media/ui/newsroom/useNewsroomReads.ts'])
+    const readerSource = readFileSync(join(NEWSROOM_DIR, 'useNewsroomReads.ts'), 'utf8')
+    expect(readerSource.match(/setTimeout\(/gu)).toHaveLength(1)
+    expect(readerSource).toContain('NEWSROOM_REFRESH_DEBOUNCE_MS')
   })
 
   it('班组头像用 23:54 版蛇形 SVG：currentColor、aria-hidden、mask id 唯一、76% 尺寸；字徽 keys 已删', () => {

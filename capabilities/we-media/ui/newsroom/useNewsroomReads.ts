@@ -45,9 +45,14 @@ function runtimeOf(orders: readonly { workKey: string; occurredAt: string; title
   return { state: 'running', count: orders.length, latest: orders[0]! }
 }
 
+/** 殿事件突发合并窗口：同一批事件只重读一次（不轮询、不加周期定时器）。 */
+export const NEWSROOM_REFRESH_DEBOUNCE_MS = 200
+
 /**
  * 新闻编辑部读口编排（一处取数，三块共用）：列表 / 详情 / 运行单各自加载、错误与重试；
- * 挂载读一次、页面从隐藏恢复读一次、手动重试；不轮询、不加本地定时器。
+ * 挂载读一次、页面从隐藏恢复读一次、手动重试；另订阅殿的真实新增/活动事件与窗口焦点/
+ * 可见性恢复，收到后合并防抖重读运行态、发帖列表与候选池。不轮询、不加周期定时器；
+ * 页签不活动/卸载时事件到达不重读（未激活即清合并窗口）。
  */
 export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
   const active = useNewsroomActive()
@@ -65,18 +70,70 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
   const [candidateView, setCandidateView] = useState<CandidatePoolState>({ state: 'loading' })
   const [candidateDetail, setCandidateDetail] = useState<CandidateDetailState>({ state: 'empty' })
   const wasActiveRef = useRef(active)
+  const activeRef = useRef(active)
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const boardRef = useRef<NewsroomBoardState>({ state: 'loading' })
 
   useEffect(() => { boardRef.current = board }, [board])
 
   useEffect(() => {
-    if (wasActiveRef.current === active) return
-    wasActiveRef.current = active
-    if (!active) return
+    activeRef.current = active
+    if (!active && refreshTimerRef.current !== null) {
+      clearTimeout(refreshTimerRef.current)
+      refreshTimerRef.current = null
+    }
+  }, [active])
+
+  const reloadAll = useCallback((): void => {
     setBoardReload((value) => value + 1)
     setRuntimeReload((value) => value + 1)
     setCandidateReload((value) => ({ material: value.material + 1, view: value.view + 1 }))
-  }, [active])
+  }, [])
+
+  /** 合并短窗口里的多次事件/焦点：只重读一次；未激活直接忽略，已有窗口被清。 */
+  const scheduleRefresh = useCallback((): void => {
+    if (!activeRef.current) return
+    if (refreshTimerRef.current !== null) clearTimeout(refreshTimerRef.current)
+    refreshTimerRef.current = setTimeout(() => {
+      refreshTimerRef.current = null
+      if (!activeRef.current) return
+      reloadAll()
+    }, NEWSROOM_REFRESH_DEBOUNCE_MS)
+  }, [reloadAll])
+
+  useEffect(() => {
+    const subscribe = client.subscribeEvents
+    if (subscribe === undefined) return undefined
+    return subscribe(() => scheduleRefresh())
+  }, [client, scheduleRefresh])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const onFocus = (): void => { scheduleRefresh() }
+    const onVisibility = (): void => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') scheduleRefresh()
+    }
+    window.addEventListener('focus', onFocus)
+    document?.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('focus', onFocus)
+      document?.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [scheduleRefresh])
+
+  useEffect(() => () => {
+    if (refreshTimerRef.current !== null) {
+      clearTimeout(refreshTimerRef.current)
+      refreshTimerRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (wasActiveRef.current === active) return
+    wasActiveRef.current = active
+    if (!active) return
+    reloadAll()
+  }, [active, reloadAll])
 
   useEffect(() => {
     let alive = true
