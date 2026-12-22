@@ -5,7 +5,7 @@ import { marketAnalysisTimelinePageFields } from '@platform/ai/analysis-run/read
 /**
  * 时间轴一页的键集对齐（2026-12-04 现场）。
  *
- * 服务端给 `listTimeline` 加了一个 `briefings` 字段，渲染侧的 `sanitizePage` 用的是精确键集，
+ * 服务端给旧时间轴页加了一个 `briefings` 字段，渲染侧的 `sanitizePage` 用的是精确键集，
  * 于是**整页被判非法** → 面板显示「读取失败」。这一类事故的根因不是某一次忘同步，而是
  * 「服务端可加字段、渲染侧没有强制对齐」。
  *
