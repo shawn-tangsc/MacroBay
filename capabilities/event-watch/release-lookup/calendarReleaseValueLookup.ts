@@ -132,7 +132,7 @@ export function releaseValueSearchKeyword(expectation: ReleaseValueExpectation):
    * `November 2026` 是那种页面自己会写的写法；`release` 把「发布」这类页拉进来，
    * 测度词点明要的是哪一栏（consensus / actual / previous）。**判据不因此放松**。
    */
-  const englishPeriod = englishMonthYearOf(expectation.period)
+  const englishPeriod = englishPeriodOf(expectation.period)
   return [expectation.country, name, expectation.period, ...(englishPeriod === undefined ? [] : [englishPeriod]),
     expectation.releaseDate, 'release', measureWordOf(expectation.measure),
     /**
@@ -155,13 +155,28 @@ export function englishMonthYearOf(period: string): string | undefined {
 }
 
 /**
+ * 期次在英文页面上的另一种写法（检索词与排序用，判据只认 ISO 期次逐字相等）：
+ * `2026-11` → `November 2026`；`2026-Q3` → `Q3 2026`；`2026-12-19` → `December 19, 2026`。
+ */
+export function englishPeriodOf(period: string): string | undefined {
+  const monthYear = englishMonthYearOf(period)
+  if (monthYear !== undefined) return monthYear
+  const quarter = /^(\d{4})-Q([1-4])$/u.exec(period)
+  if (quarter !== null) return `Q${quarter[2]} ${quarter[1]}`
+  const date = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(period)
+  if (date === null) return undefined
+  const month = monthNames[Number(date[2]) - 1]
+  return month === undefined ? undefined : `${month[0]!.toUpperCase()}${month.slice(1)} ${Number(date[3])}, ${date[1]}`
+}
+
+/**
  * **排序，不是判据**（用户 2026-12-11 B）：标题或摘要里点名了该期次的结果排前面。
  * 期次仍由 `period-mismatch` 判——这里只是让「点到期次的那一页」先被试，绝不把没说期次的页当可用。
  */
 export function prioritizeByStatedPeriod<T extends Readonly<{ title?: string; url: string; content: string }>>(
   results: readonly T[], period: string
 ): readonly T[] {
-  const english = englishMonthYearOf(period) ?? ''
+  const english = englishPeriodOf(period) ?? ''
   const states = (result: T): boolean => {
     const text = `${result.title ?? ''} ${result.content}`
     return text.includes(period) || (english !== '' && text.includes(english))

@@ -77,6 +77,16 @@ describe('calendarReleaseValueLookup', () => {
     ])
   })
 
+  it('季度期次：检索词与排序都认 Q3 2026 写法', () => {
+    const quarter = { ...expectation, period: '2026-Q3' }
+    expect(releaseValueSearchKeyword(quarter)).toContain('Q3 2026')
+    const ordered = prioritizeByStatedPeriod([
+      { url: 'https://example.com/hist', content: '历史汇总页，没有期次' },
+      { url: 'https://example.com/q3', content: 'US Gross Domestic Product Q3 2026: actual 4.3%' }
+    ], '2026-Q3')
+    expect(ordered[0]!.url).toBe('https://example.com/q3')
+  })
+
   it('answers unavailable — never a zero — when nothing on the page states the value', async () => {
     const { service } = lookup([hit({ content: '美国 2026-10 核心 PCE 年率高于预期，价格黏性仍在。' })])
     expect(await service(expectation)).toEqual({ state: 'unavailable', reason: 'not-found' })
@@ -144,6 +154,13 @@ describe('periodStatedIn', () => {
     // 只写「10 月」时用发布日的年份补，补完仍要与要查的期次相等。
     expect(periodStatedIn('10 月核心 PCE', '2026-11-25')).toBe('2026-10')
     expect(periodStatedIn('没有任何月份', '2026-11-25')).toBeUndefined()
+  })
+
+  it('reads quarterly periods as 2026-Q3 (Q3 2026 / 2026-Q3 / third quarter 2026)', () => {
+    expect(periodStatedIn('US GDP Q3 2026 reading', '2026-12-23')).toBe('2026-Q3')
+    expect(periodStatedIn('2026-Q3 GDP', '2026-12-23')).toBe('2026-Q3')
+    expect(periodStatedIn('third quarter 2026 GDP', '2026-12-23')).toBe('2026-Q3')
+    expect(periodStatedIn('2026年第三季度 GDP', '2026-12-23')).toBe('2026-Q3')
   })
 })
 
@@ -218,6 +235,30 @@ describe('期次读在数值旁边', () => {
     expect(result.state).toBe('found')
     if (result.state !== 'found') return
     expect(result.evidence).toMatchObject({ value: '2.9%', period: '2026-11', domain: 'fxmacrodata.com' })
+  })
+
+  it('期望月份时只认月份提及：发布日（December 23, 2026）不许抢走 2026-11', () => {
+    const page = 'US Personal Income November 2026 Forecast 0.4% Release December 23, 2026'
+    expect(periodStatedForValue(page, '0.4%', '2026-12-23', '2026-11')).toBe('2026-11')
+  })
+
+  it('季度期次读在数值旁边（Q3 2026），发布日不算数据期次', () => {
+    const page = 'Release date December 23, 2026. US GDP annualized QoQ forecast 4.3% for Q3 2026.'
+    expect(periodStatedForValue(page, '4.3%', '2026-12-23', '2026-Q3')).toBe('2026-Q3')
+  })
+
+  it('整条 lookup：季度期次（2026-Q3）页面上的预期值读得出来', async () => {
+    const { service } = lookup([{
+      url: 'https://www.openmarket.com/gdp-q3-2026',
+      content: 'US Gross Domestic Product (GDP), Q3 2026. Forecast 4.3%, previous 3.4%. Release date December 23, 2026.'
+    }])
+    const result = await service({
+      ...expectation, metricKey: 'US.GDP.SA.ANNUALIZED_QOQ', metricName: 'GDP 年化季率',
+      period: '2026-Q3', releaseDate: '2026-12-23', measure: 'consensus'
+    })
+    expect(result.state).toBe('found')
+    if (result.state !== 'found') return
+    expect(result.evidence).toMatchObject({ value: '4.3%', period: '2026-Q3' })
   })
 })
 

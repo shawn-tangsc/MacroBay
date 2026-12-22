@@ -16,7 +16,7 @@
  */
 
 /** 一段原文提到的某个期次，`at` 是它在文本里的位置（用来找离数值最近的那一句）。 */
-export type PeriodMention = Readonly<{ period: string; kind: 'month' | 'date'; at: number }>
+export type PeriodMention = Readonly<{ period: string; kind: 'month' | 'date' | 'quarter'; at: number }>
 
 const monthNames = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'] as const
 
@@ -27,6 +27,14 @@ const englishMonthTokens: readonly string[] = Object.freeze(
 )
 
 const pad = (value: string): string => value.padStart(2, '0')
+
+const quarterWords: Readonly<Record<string, string>> = Object.freeze({
+  first: '1', second: '2', third: '3', fourth: '4',
+  '1st': '1', '2nd': '2', '3rd': '3', '4th': '4',
+  一: '1', 二: '2', 三: '3', 四: '4'
+})
+
+const quarterOfWord = (word: string): string | undefined => quarterWords[word.toLowerCase()]
 
 /**
  * 原文里所有期次提及，按出现位置排序。
@@ -52,6 +60,32 @@ export function periodMentions(content: string, releaseDate: string): readonly P
     const day = match[3]
     if (day === undefined) push(`${year}-${month}`, 'month', match.index)
     else push(`${year}-${month}-${pad(day)}`, 'date', match.index)
+  }
+
+  /**
+   * 季度期次：`2026-Q3` / `2026 Q3` / `Q3 2026` / `third quarter 2026` / `2026年第三季度`。
+   * 以前只认月与日，于是 GDP 这类季度指标的期次永远是 `2026-Q3`，页面上明明写着
+   * `Q3 2026` 也被判 period-mismatch（2026-12-22 真机四条共识取证全是这一条）。
+   */
+  const isoQuarter = /(?<!\d)(\d{4})\s*[-/ ]?\s*Q\s*([1-4])(?!\d)/giu
+  for (let match = isoQuarter.exec(text); match !== null; match = isoQuarter.exec(text)) {
+    push(`${match[1]!}-Q${match[2]!}`, 'quarter', match.index)
+  }
+  const quarterFirst = /(?<![A-Za-z0-9])Q\s*([1-4])\s*[-/ ]?\s*(\d{4})(?!\d)/giu
+  for (let match = quarterFirst.exec(text); match !== null; match = quarterFirst.exec(text)) {
+    push(`${match[2]!}-Q${match[1]!}`, 'quarter', match.index)
+  }
+  const englishQuarter = /\b(first|second|third|fourth|1st|2nd|3rd|4th)\s+quarter(?:\s+of)?\s+(\d{4})\b/giu
+  for (let match = englishQuarter.exec(text); match !== null; match = englishQuarter.exec(text)) {
+    const quarter = quarterOfWord(match[1]!)
+    if (quarter === undefined) continue
+    push(`${match[2]!}-Q${quarter}`, 'quarter', match.index)
+  }
+  const cnQuarter = /(\d{4})\s*年\s*第?\s*([1-4一二三四])\s*季度/gu
+  for (let match = cnQuarter.exec(text); match !== null; match = cnQuarter.exec(text)) {
+    const quarter = quarterOfWord(match[2]!)
+    if (quarter === undefined) continue
+    push(`${match[1]!}-Q${quarter}`, 'quarter', match.index)
   }
 
   const cn = /(\d{4})\s*年\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日)?/gu
@@ -116,10 +150,20 @@ export function periodStatedForValue(
   expectedPeriod: string
 ): string | undefined {
   const mentions = periodMentions(content, releaseDate)
-  const wantsDate = /^\d{4}-\d{2}-\d{2}$/u.test(expectedPeriod)
-  const usable = wantsDate ? mentions.filter((mention) => mention.kind === 'date') : mentions
+  /**
+   * 期望期次的形状决定**只认哪一种提及**：整天只认整天、月份只认月份、季度只认季度。
+   * 混在一起取最近的那一处，会让发布日（`December 23, 2026`）抢走数据期次 `November 2026`。
+   * 认不出形状（非标准期次）才退回全部提及。
+   */
+  const expectedKind: PeriodMention['kind'] | undefined =
+    /^\d{4}-\d{2}-\d{2}$/u.test(expectedPeriod) ? 'date'
+      : /^\d{4}-\d{2}$/u.test(expectedPeriod) ? 'month'
+        : /^\d{4}-Q[1-4]$/u.test(expectedPeriod) ? 'quarter' : undefined
+  const usable = expectedKind === undefined
+    ? mentions
+    : mentions.filter((mention) => mention.kind === expectedKind)
   if (usable.length === 0) return undefined
-  if (wantsDate) {
+  if (expectedKind === 'date') {
     // 整天期次：只有原文点名那一天才算说出来（与期望期次相等由调用方逐字比）。
     return usable.find((mention) => mention.period === expectedPeriod)?.period
       ?? usable.reduce((best, mention) => (mention.at < best.at ? mention : best)).period
