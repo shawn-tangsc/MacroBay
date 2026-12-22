@@ -569,3 +569,19 @@
 .ox-workbench button.cal-cell{cursor:pointer;text-align:left;color:inherit}
 .ox-workbench button.cal-cell.out{cursor:default}
 .ox-workbench .cal-cell.sel{border-color:rgba(200,255,110,.85);box-shadow:0 0 0 1px rgba(200,255,110,.55),0 0 18px rgba(180,220,80,.22);background:linear-gradient(160deg,rgba(110,130,40,.38),rgba(60,80,25,.32))}
+
+/* 真实队列可能超过一屏：行不参与 flex 压缩，按内容保持高度；滚动只发生在 queue-body 内 */
+.ox-workbench .queue-body .q-row{flex:0 0 auto;min-height:50px}
+.ox-workbench .queue-body .q-row .note{overflow:hidden}
+/* 事件清单的真实行同样按内容排，不压扁 */
+.ox-workbench .ev-detail > .evd-group{flex:0 0 auto;min-height:0}
+.ox-workbench .ev-detail .evd-row{min-height:34px}
+
+/* 当日事件清单：固定两列，各自滚动，不再按旧版 nth-child 行号摆位（真实分组数不固定，摆位会重叠） */
+.ox-workbench .ev-detail{display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);column-gap:18px;row-gap:0;overflow:hidden;align-content:stretch}
+.ox-workbench .ev-detail > .evd-col{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0;overflow-y:auto}
+.ox-workbench .ev-detail > .evd-col-only{grid-column:1 / -1}
+.ox-workbench .ev-detail .evd-group{flex:0 0 auto;min-width:0}
+.ox-workbench .ev-detail .evd-row{width:100%;min-height:36px;text-align:left;color:inherit}
+/* 两列都去掉旧版按序号跨行的摆位 */
+.ox-workbench .ev-detail > .evd-a, .ox-workbench .ev-detail > .evd-b{grid-column:auto;grid-row:auto}

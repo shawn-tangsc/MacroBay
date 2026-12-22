@@ -134,33 +134,61 @@ export function OxWorkbenchEventsPanel(props: Readonly<{
       </div>
       <div className="ev-detail">
         {tab === 'unmapped' ? (unmappedDay.length === 0
-          ? <div className="ox-wb-empty">{e.empty}</div>
-          : unmappedDay.map((row) => (
-            <button className="evd-row" type="button" key={row.key} onClick={(event) => props.onOpen(event.currentTarget)}>
-              <span className="t">{row.time ?? e.timeUnknown}</span>
-              <span className="c">{row.countryName ?? t.queue.unknownRegion}</span>
-              <span className="n"><i className="dot o" /><b>{row.title}</b></span>
-              <span className="k">{row.kind === 'financial-event' ? e.kind.financial : row.kind === 'central-bank-activity' ? e.kind.centralBank : row.kind === 'economic-indicator' ? e.kind.economic : row.kind}</span>
-              <span className="s" />
-            </button>
-          ))) : null}
-        {tab === 'standard' ? props.state === 'loading' && count === 0 ? <div className="ox-wb-empty">{e.loading}</div> : null : null}
-        {tab === 'standard' ? props.state === 'error' && count === 0 ? <div className="ox-wb-empty">{e.unreadable}</div> : null : null}
-        {tab === 'standard' ? props.state === 'ready' && count === 0 ? <div className="ox-wb-empty">{e.empty}</div> : null : null}
-        {tab === 'standard' ? groups.map((group) => (
-          <div className={`evd-group evd-${group.key === 'rest' ? 'b' : group.key === 'tier1' || group.key === 'tier2' ? 'a' : 'b'}`} key={group.key}>
-            <div className="evd-h">{group.title}</div>
-            {group.rows.map((row) => (
+          ? <div className="evd-col evd-col-only"><div className="ox-wb-empty">{e.empty}</div></div>
+          : <div className="evd-col evd-col-only">
+            {unmappedDay.map((row) => (
               <button className="evd-row" type="button" key={row.key} onClick={(event) => props.onOpen(event.currentTarget)}>
-                <span className="t">{row.time}</span>
-                <span className="c">{row.region}</span>
-                <span className="n"><i className={`dot ${row.status === 'released' ? 'g' : 'o'}`} /><b>{row.name}</b></span>
-                <span className="k">{row.kind}</span>
-                <span className="s">{row.status === 'released' ? e.statusReleased : e.statusScheduled}</span>
+                <span className="t">{row.time ?? e.timeUnknown}</span>
+                <span className="c">{row.countryName ?? t.queue.unknownRegion}</span>
+                <span className="n"><i className="dot o" /><b>{row.title}</b></span>
+                <span className="k">{row.kind === 'financial-event' ? e.kind.financial : row.kind === 'central-bank-activity' ? e.kind.centralBank : row.kind === 'economic-indicator' ? e.kind.economic : row.kind}</span>
+                <span className="s" />
               </button>
             ))}
-          </div>
-        )) : null}
+          </div>) : null}
+        {tab === 'standard' ? (
+          <>
+            {props.state === 'loading' && count === 0 ? <div className="evd-col evd-col-only"><div className="ox-wb-empty">{e.loading}</div></div> : null}
+            {props.state === 'error' && count === 0 ? <div className="evd-col evd-col-only"><div className="ox-wb-empty">{e.unreadable}</div></div> : null}
+            {props.state === 'ready' && count === 0 ? <div className="evd-col evd-col-only"><div className="ox-wb-empty">{e.empty}</div></div> : null}
+            {count > 0 ? (
+              <>
+                <div className="evd-col evd-col-a">
+                  {groups.filter((group) => group.key === 'tier1' || group.key === 'tier2').map((group) => (
+                    <div className="evd-group" key={group.key}>
+                      <div className="evd-h">{group.title}</div>
+                      {group.rows.map((row) => (
+                        <button className="evd-row" type="button" key={row.key} onClick={(event) => props.onOpen(event.currentTarget)}>
+                          <span className="t">{row.time}</span>
+                          <span className="c">{row.region}</span>
+                          <span className="n"><i className={`dot ${row.status === 'released' ? 'g' : 'o'}`} /><b>{row.name}</b></span>
+                          <span className="k">{row.kind}</span>
+                          <span className="s">{row.status === 'released' ? e.statusReleased : e.statusScheduled}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+                <div className="evd-col evd-col-b">
+                  {groups.filter((group) => group.key === 'high' || group.key === 'rest').map((group) => (
+                    <div className="evd-group" key={group.key}>
+                      <div className="evd-h">{group.title}</div>
+                      {group.rows.map((row) => (
+                        <button className="evd-row" type="button" key={row.key} onClick={(event) => props.onOpen(event.currentTarget)}>
+                          <span className="t">{row.time}</span>
+                          <span className="c">{row.region}</span>
+                          <span className="n"><i className={`dot ${row.status === 'released' ? 'g' : 'o'}`} /><b>{row.name}</b></span>
+                          <span className="k">{row.kind}</span>
+                          <span className="s">{row.status === 'released' ? e.statusReleased : e.statusScheduled}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : null}
+          </>
+        ) : null}
       </div>
     </section>
   )
