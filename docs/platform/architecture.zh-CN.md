@@ -171,9 +171,10 @@ MacroBay/
 
 ## 当前限制
 
-- 渠道集成代码仍在平台里，渠道设置页也在；但本版本没有启用任何用于收发的适配器。
-- 不包含打包安装程序和自动更新。
-- macOS 是主要开发和构建平台；Windows、Linux 仍是实验性支持。
+- 渠道集成已包含 Telegram、Slack、Discord、QQ、飞书的收发适配器，可以同时启用多条；微信尚未接入。
+- 安装包随版本发布：macOS 提供 arm64 与 Intel 两个 `.dmg`，Windows 提供 x64 安装器；均未签名、未
+  公证，也没有自动更新通道。Linux 尚未配置打包。
+- macOS 是主要开发和构建平台；Windows 安装器已提供但尚未做运行态真机验收，Linux 仍按实验性支持对待。
 
 参见[状态与限制](../reference/status-and-limitations.zh-CN.md)。
 

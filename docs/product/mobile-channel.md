@@ -31,8 +31,8 @@ through the channel.
 ## Which channels, and where the edges are
 
 - **Five can be connected**: Telegram, Slack, Discord, QQ and Lark.
-- **Only one is active at a time**: enabling a new one turns the previous one off, and a message still in
-  flight on the old channel leaves a "not delivered: the channel just changed" record instead of disappearing.
+- **Several can be enabled at once**: each enabled channel gets its own copy, and any channel that did
+  not receive it says why.
 - **One-to-one chat messages work in both directions**; in-group @mentions and channel posts are only partly
   verified, so report what you hit.
 - **WeChat cannot be connected in this version** — do not read it as "supported later".

@@ -58,7 +58,8 @@ extensible, so a missing feed is a configuration task, not a fork.
 
 ## What it does not do
 
-- It does not execute, size, or manage positions, and it has no brokerage connection.
+- It does not execute, size, or manage positions, and it has no brokerage connection; exchange accounts
+  can be connected read-only (Binance and OKX) for positions and review.
 - It is not a replacement for an institutional terminal: coverage is a curated set of free and
   low-cost sources, not a full market-data licence.
 - It does not tell you what to buy. It makes your reasoning checkable.

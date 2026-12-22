@@ -194,10 +194,13 @@ provenance view, so a number shown in a panel can be traced back to the record t
 
 ## Current limitations
 
-- Channel integrations are present in the platform code, with a channel settings page; no adapter is
-  enabled for messaging in this release.
-- Packaged installers and auto-update are not included.
-- macOS is the primary development and build platform; Windows and Linux are experimental.
+- Channel integrations include send and receive adapters for Telegram, Slack, Discord, QQ and Lark;
+  several can be enabled at once. WeChat is not connected yet.
+- Installers ship with each release: arm64 and Intel `.dmg` files for macOS and an x64 installer for
+  Windows; they are unsigned and not notarised, and there is no automatic update channel. Linux is not
+  packaged yet.
+- macOS is the primary development and build platform; the Windows installer ships but has not had a
+  real-hardware install check, and Linux remains experimental.
 
 See [Status and limitations](../reference/status-and-limitations.md).
 

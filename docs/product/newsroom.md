@@ -52,6 +52,13 @@ The bottom line names where the material comes from: Binance Square, CoinDesk, B
 SEC and CFTC (seven news sources), plus the macro calendar and a market snapshot; the corner says which model this
 job used (following the default assistant by default).
 
+## Where a post goes
+
+- **Publishing sends only to the chat channels you have enabled**: Telegram, Slack, Discord, QQ and Lark. Each
+  enabled channel gets its own copy, and a failed delivery says why.
+- **There is no publishing adapter for X or Xiaohongshu yet**, so posts cannot be sent directly to those
+  platforms.
+
 ## What the Snake owns on this line
 
 - **It produces words that can go out, not judgements or a track record.** Calls and their right/wrong records

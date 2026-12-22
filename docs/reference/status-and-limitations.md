@@ -27,12 +27,16 @@ in the hall's status strip, greyed out, and produce no work records and no autom
 
 ### Channel integrations
 
-All five adapters — Telegram, Slack, Discord, QQ and Lark — can be created and enabled, but **only one
-channel is active at a time**: enabling a new one turns the previous one off, and a message still in
-flight on the old channel leaves a "not delivered: the channel just changed" record instead of
-disappearing. What works is **one-to-one chat messages**; in-group @mentions and channel posts are
-only partly verified. **WeChat cannot be connected in this version** — do not read it as
-"supported later".
+All five adapters — Telegram, Slack, Discord, QQ and Lark — can be created and enabled, **and several
+can be enabled at once**: each enabled channel gets its own copy and its own delivery result, and a
+channel that did not receive it says why. What works is **one-to-one chat messages**; in-group
+@mentions and channel posts are only partly verified. **WeChat cannot be connected in this version** —
+do not read it as "supported later".
+
+### Publishing posts
+
+Posts are published only to the enabled chat channels (Telegram, Slack, Discord, QQ and Lark). There is
+no X or Xiaohongshu publishing adapter yet, so posts cannot be sent directly to those platforms.
 
 ### Official BLS calendar
 
@@ -59,8 +63,9 @@ no auto-update channel. See [Packaging](../development/packaging.md).
 - **macOS**: the arm64 installer builds and ships with each release; it was installed and used by a
   user on an Apple silicon machine during 0.4.0, but has not been re-verified by a real install since
   0.4.1. The x64 installer ships with each release but has not been verified on Intel hardware.
-- **Windows / Linux**: the Electron code is expected to run, but end-to-end behavior has not been
-  validated. Treat these platforms as experimental and report concrete failures.
+- **Windows / Linux**: the Windows x64 installer ships with each release but has not had a real-hardware
+  install check (no Windows environment was available); Linux is not packaged. Neither has end-to-end
+  validation; treat them as experimental and report concrete failures.
 
 Installed-app acceptance — who installed which build, and how far it got — is recorded in
 [Install verification](../development/install-verification.md). No entry there means unverified.
@@ -111,7 +116,8 @@ first launch:
 ## Product limits
 
 - MacroBay is decision support, not investment advice.
-- There is no order execution, portfolio management, or brokerage connection.
+- There is no order execution, portfolio management, or brokerage connection; exchange accounts can be
+  connected read-only (Binance and OKX) for positions and review.
 - Analysis quality depends on the sources, credentials, and data the user configures.
 - A missing source produces an explicit gap; it is not silently replaced.
 - The agent selection page has no entry point right now: **Crypto** lands directly on the

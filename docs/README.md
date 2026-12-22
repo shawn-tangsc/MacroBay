@@ -91,8 +91,8 @@ each release; it was installed and used by a user on an Apple silicon machine du
 been re-verified by a real install since 0.4.1. The Intel build ships but has not been verified on Intel
 hardware. The Windows x64 installer builds in CI and on Windows 11 x64 and ships, with no real install
 accepted yet (no Windows environment was available). Linux is not packaged. Both installers are
-unsigned and not notarized. All five channels send and receive one-to-one messages, one channel at a
-time. See [Status and limitations](reference/status-and-limitations.md).
+unsigned and not notarized. All five channels send and receive one-to-one messages, and several can be
+enabled at once. See [Status and limitations](reference/status-and-limitations.md).
 
 ## Documentation
 

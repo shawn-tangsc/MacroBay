@@ -32,7 +32,7 @@
 </p>
 
 <p align="center">
-  <img src="./docs/assets/screenshots/zodiac-hall-home-zh.gif" alt="The zodiac hall home screen: a topology of the twelve zodiac roles, with Xiaodaotong (the dispatch hub for roles and posts) at the centre and Zushiye (the outward-facing channels, X and Xiaohongshu) on the right; the Snake, the Goat, the Dragon and the rest each hold a node, and every node is marked running, busy or not enabled; bottom left is the 14-slot role board with today's 97 work records, bottom right is the live ZODIAC-BUS message stream. The screenshot shows the Chinese interface. (animated GIF, about 12 seconds)">
+  <img src="./docs/assets/screenshots/zodiac-hall-home-zh.gif" alt="The zodiac hall home screen: a topology of the twelve zodiac roles, with Xiaodaotong (the dispatch hub for roles and posts) at the centre and Zushiye (the outward-facing channel) on the right; the Snake, the Goat, the Dragon and the rest each hold a node, and every node is marked running, busy or not enabled; bottom left is the 14-slot role board with today's 97 work records, bottom right is the live ZODIAC-BUS message stream. The screenshot shows the Chinese interface. (animated GIF, about 12 seconds)">
 </p>
 
 <p align="center">
@@ -200,6 +200,8 @@ and greed, Goat funds and Dog perp cockpit cards all sit on it; the calendar dra
 the post desk each have their own entry or screen. Grouped, these are the intelligence desk, the analysis desk and
 the post desk — three categories, not "only three jobs". The post desk has its own page in
 [The Snake's newsroom](./docs/product/newsroom.md).
+Publishing currently sends only to the chat channels you have enabled; there is no X or Xiaohongshu adapter
+yet, so posts cannot be sent directly to those platforms.
 
 What each of the twelve holds, what it covers, and what it did in real life are in the table below:
 
@@ -257,7 +259,8 @@ See [How the agents work together](./docs/product/agent-team.md) for details.
 - **Not a charting or entry-timing tool.** No candles, no price targets, no buy/sell levels, no chip
   distribution, no order flow. It does not replace the chart you already read — it tells you what
   happened behind it.
-- **Not a trading bot.** No order execution, no position management, no brokerage connection.
+- **Not a trading bot.** No order execution, no position management, no brokerage connection; exchange accounts
+  can be connected read-only (Binance and OKX) for positions and review, with no trading actions.
 - **Not a hosted account.** No MacroBay server holds your data or your keys; there is nothing to sign
   up for and nothing to cancel.
 - **Not a data bundle.** What is built in is the adapter, not the data: no subscription bought on your
@@ -344,8 +347,8 @@ Early feedback shapes the roadmap directly: what gets added, and what gets dropp
 - [Security policy](./SECURITY.md)
 - [Code of conduct](./CODE_OF_CONDUCT.md)
 
-Electron 41 · React 19 · TypeScript 5.8 · pnpm 10. Local AI development notes may live in
-`AGENTS.md`; that file is not part of the public repository.
+Electron 41 · React 19 · TypeScript 5.8 · pnpm 10. Local AI development notes live in
+`AGENTS.md`, which is part of this public repository.
 
 ## Acknowledgements
 

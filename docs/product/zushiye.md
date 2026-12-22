@@ -54,7 +54,7 @@ roles is in [Multi-agent chat](./multi-agent-chat.md).
   unreadable, and a gap is a gap.
 - **It does not decide for you.** It says what happened and who owns it — no levels, no trade advice.
 - **It only runs over the channels you connected**: five can be connected (Telegram, Slack, Discord, QQ and Lark),
-  and **only one is active at a time**; one-to-one messages work, in-group @mentions and channel posts are only
+  and several can be enabled at once; one-to-one messages work, in-group @mentions and channel posts are only
   partly verified; **WeChat cannot be connected in this version**.
 - The full channel status is in [Status and limitations](../reference/status-and-limitations.md); how the phone
   route works is in [Talking to the AI from your phone](./mobile-channel.md).

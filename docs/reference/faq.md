@@ -38,18 +38,23 @@ free-form message.
 
 ## Are channels available?
 
-Channels can be created and enabled, but **only one channel is active at a time**: enabling a new one
-turns the previous one off. What works is **one-to-one chat messages**; in-group @mentions and channel
-posts are only partly verified. All five adapters — Telegram, Slack, Discord, QQ and Lark — ship in
-this version and were each verified with real credentials. **WeChat cannot be
-connected in this version.** See [Status and limitations](./status-and-limitations.md).
+Channels can be created and enabled, and **several can be active at once**: each enabled channel gets
+its own copy and its own delivery result. What works is **one-to-one chat messages**; in-group @mentions
+and channel posts are only partly verified. All five adapters — Telegram, Slack, Discord, QQ and Lark —
+ship in this version and were each verified with real credentials. **WeChat cannot be connected in
+this version.** See [Status and limitations](./status-and-limitations.md).
+
+## Can a post be sent directly to X or Xiaohongshu?
+
+No. Posts go only to the chat channels you have enabled (Telegram, Slack, Discord, QQ and Lark); there
+is no X or Xiaohongshu publishing adapter yet. See [Status and limitations](./status-and-limitations.md).
 
 ## Does it work on Windows or Linux?
 
 macOS is the primary development and build platform; it was actually installed and used during 0.4.0,
-and has not been re-verified by a real install since. The Electron code is expected to run elsewhere,
-but Windows and Linux have not been validated end to end. Treat them as experimental and report
-concrete failures.
+and has not been re-verified by a real install since. A Windows x64 installer exists but has not had a
+real-hardware install check; Linux is not packaged. Neither has end-to-end validation. Treat them as
+experimental and report concrete failures.
 
 ## Can I use it without a dashboard or live data?
 
