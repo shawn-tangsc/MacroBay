@@ -14,7 +14,17 @@ export { retrospectActorDeclaration } from './contracts/workLogActorDeclaration'
 
 export * from './contracts/states'
 export * from './contracts/exchangeCatalog'
+export * from './contracts/exchangeDefinition'
+export * from './contracts/methods'
+export * from './contracts/connectionState'
 export * from './domain/money'
 export * from './domain/freshness'
 export * from './domain/exchangeCatalog'
+export * from './domain/syncPolicy'
+export * from './domain/instrument'
 export { exchangeCatalog, listExchanges } from './sources/exchanges/catalog'
+export {
+  createRetrospectService,
+  type RetrospectService,
+  type RetrospectServiceDeps
+} from './application/connectionService'

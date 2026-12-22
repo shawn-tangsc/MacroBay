@@ -133,6 +133,7 @@ export const REASON_CODES = [
   // 复盘
   'review-input-changed',
   'review-freshness',
-  'model-failed'
+  'model-failed',
+  'unknown'
 ] as const
 export type ReasonCode = (typeof REASON_CODES)[number]

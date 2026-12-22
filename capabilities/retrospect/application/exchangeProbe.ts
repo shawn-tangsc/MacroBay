@@ -105,6 +105,28 @@ export type PermissionCheckResult = Readonly<{
   checkedAt: string
 }>
 
+/** 顺序调用一组只读端点（刷新/重同步触发用）；返回第一个失败原因或 null。 */
+export async function runReadOnlyEndpoints(input: Readonly<{
+  definition: ExchangeDefinition
+  endpoints: readonly ReadOnlyEndpoint[]
+  credentials: Readonly<Record<string, string>>
+  nowMs: number
+  fetchImpl: typeof fetch
+}>): Promise<ConnectionFailureCode | null> {
+  for (const endpoint of input.endpoints) {
+    const result = await callReadEndpoint({
+      definition: input.definition,
+      endpoint,
+      credentials: input.credentials,
+      nowMs: input.nowMs,
+      fetchImpl: input.fetchImpl,
+      afterCredentialProbe: true
+    })
+    if (!result.ok) return result.failure
+  }
+  return null
+}
+
 export type ConnectionProbeResult = Readonly<{
   passed: boolean
   failureCode: ConnectionFailureCode | null
