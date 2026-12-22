@@ -160,9 +160,9 @@ export const newsroomText = {
       life: { ok: '有效', soon: '将过期', gone: '已过期', no: '不入库' },
       ureq: {
         label: '用户口头要求',
-        cardValue: '用户未填写',
+        cardValue: '未记录用户口头要求',
         blockTitle: '用户随这条附上的要求',
-        blockBody: '用户未填写'
+        blockBody: '未记录用户口头要求'
       },
       detail: {
         kickerMaterial: '候选素材 · 详情 · 尚未成帖',
@@ -392,9 +392,9 @@ export const newsroomText = {
       life: { ok: 'Valid', soon: 'Expiring soon', gone: 'Expired', no: 'Not stored' },
       ureq: {
         label: 'User verbal request',
-        cardValue: 'Not filled in by user',
+        cardValue: 'No user request recorded',
         blockTitle: 'Request attached to this item',
-        blockBody: 'Not filled in by user'
+        blockBody: 'No user request recorded'
       },
       detail: {
         kickerMaterial: 'Candidate material · Details · not yet a post',

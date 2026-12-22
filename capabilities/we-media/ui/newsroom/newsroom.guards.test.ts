@@ -25,8 +25,8 @@ import { newsroomStaticSnapshot } from './newsroomStaticData'
 /**
  * 静态还原阶段守卫：
  * 1. 「设计演示」类字样清零（界面源码 + 文案表 + 注释，均按原文扫描）；
- * 2. 无 IPC / 静态边界：newsroom 目录与产品页入口不得出现运行期读口调用；
- * 3. 静态快照来自 22:23 设计源（11 棒 / 2 在编 / 19 已发 / 候选 9+9）；
+ * 2. 无 IPC / 静态边界：newsroom 目录与殿头像入口组件不得出现运行期读口调用；
+ * 3. 静态快照来自 22:48 设计源 v4（11 棒 / 2 在编 / 19 已发 / 候选 9+9）；
  * 4. 断点与减少动效是设计转写的一部分（容器查询 + 停动），不是靠视口单位。
  */
 const REPO_ROOT = resolve(import.meta.dirname, '../../../..')
@@ -63,7 +63,7 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 describe('巳蛇 · 新闻编辑部：静态还原守卫', () => {
-  it('演示专用字样在界面源码、产品页入口与文案表里清零（含注释）', () => {
+  it('演示专用字样在界面源码、殿头像入口组件与文案表里清零（含注释）', () => {
     const files = [...walk(NEWSROOM_DIR), COPY_TABLE]
     const hits: string[] = []
     for (const file of files) {
@@ -75,7 +75,7 @@ describe('巳蛇 · 新闻编辑部：静态还原守卫', () => {
     expect(hits).toEqual([])
   })
 
-  it('newsroom 目录与产品页入口没有任何 IPC / 读口调用（静态阶段边界）', () => {
+  it('newsroom 目录与殿头像入口组件没有任何 IPC / 读口调用（静态阶段边界）', () => {
     const files = walk(NEWSROOM_DIR)
     const hits: string[] = []
     for (const file of files) {

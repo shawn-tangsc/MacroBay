@@ -146,7 +146,7 @@ describe('巳蛇 · 新闻编辑部静态还原（22:48）', () => {
     expect(el.querySelector('#detail .w-tag.no')?.textContent).toBe('不写')
     expect(el.querySelector('#detail .cd-intake')?.textContent).not.toContain('演示时长')
     expect(el.querySelector('#detail .cd-ureq')).not.toBeNull()
-    expect(el.querySelector('#detail .ureq-ph')?.textContent).toContain('用户未填写')
+    expect(el.querySelector('#detail .ureq-ph')?.textContent).toContain('未记录用户口头要求')
   })
 
   it('用户类候选：图片/链接占位块可显示，来源与提供方/类型正确', () => {
