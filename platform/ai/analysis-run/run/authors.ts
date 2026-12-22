@@ -35,7 +35,10 @@ export function registerAnalysisAuthor(input: Readonly<{ matches: (run: RunLike)
   registrations.push(input)
 }
 
-/** 这次运行该由哪位生肖 bot 写；没有登记就 undefined（=仍走产品侧作者）。 */
+/**
+ * 这次运行该由哪位生肖 bot 写；没有登记就 undefined——引擎据此按 `analysis-author-not-registered`
+ * 在发起模型调用前失败，不再回退产品侧直连模型供应商。
+ */
 export function analysisAuthorFor(run: RunLike): AnalysisAuthor | undefined {
   return registrations.find((registration) => registration.matches(run))?.author
 }

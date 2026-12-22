@@ -78,10 +78,10 @@ export type AnalysisRuntimeDeps = Readonly<{
   /** 合并后的分析词表：由产品装配注入，能力包不静态持有整表。 */
   vocabulary: import('@capabilities/shared-contracts').MarketAnalysisReadableNames
   repository: AnalysisRuntimeRepository
-  structuredModelInvocation: Pick<StructuredModelInvocationService, 'invoke'>
   /**
    * 「谁来写这一次」（可选覆盖）：命中已切模块时返回该生肖 bot 的作者（DSH）。
-   * 不传时按 `analysisDshAuthors` 的进程级登记查；两处都没有就仍走产品侧作者。
+   * 不传时按 `analysisDshAuthors` 的进程级登记查；两处都没有就返回 undefined，
+   * 引擎按 `analysis-author-not-registered` 失败，**不再回退直连模型供应商**。
    */
   authorInvocationFor?: (run: Readonly<{ triggerKey?: string; moduleId?: string | null }>) =>
     Pick<StructuredModelInvocationService, 'invoke'> | undefined
@@ -197,6 +197,21 @@ export type AnalysisRuntimeDeps = Readonly<{
    */
   sessionDialogue?: boolean
 }>
+
+/** 作者未登记时的终止结果：引擎与运行时共用同一码与明细，绝不回退直连模型。 */
+export function authorNotRegisteredFailure(): Readonly<{
+  state: 'failed'
+  status: 'failed'
+  errorCode: typeof MARKET_ANALYSIS_ERROR_CODES.authorNotRegistered
+  detail: 'author-not-registered'
+}> {
+  return Object.freeze({
+    state: 'failed',
+    status: 'failed',
+    errorCode: MARKET_ANALYSIS_ERROR_CODES.authorNotRegistered,
+    detail: 'author-not-registered'
+  })
+}
 
 export type FrozenRunEvidence =
   | Readonly<{

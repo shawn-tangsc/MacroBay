@@ -52,6 +52,14 @@ type ReasonCopy = Readonly<{ 'zh-CN': string; 'en-US': string }>
  * finish" rather than inventing a cause.
  */
 const REASON_COPY: Readonly<Record<string, ReasonCopy>> = Object.freeze({
+  'author-not-registered': {
+    'zh-CN': '这次分析的作者还没有登记，分析没有开始',
+    'en-US': 'the author for this analysis is not registered, so it did not start'
+  },
+  'analysis-author-not-registered': {
+    'zh-CN': '这次分析的作者还没有登记，分析没有开始',
+    'en-US': 'the author for this analysis is not registered, so it did not start'
+  },
   'upstream-aborted': {
     'zh-CN': '模型服务在生成中途断开了连接',
     'en-US': 'the model service dropped the connection while answering'

@@ -62,7 +62,6 @@ export type AnalysisRunEngineRepository = Readonly<{
 
 export type AnalysisRunEnginePorts = Readonly<{
   repository: AnalysisRunEngineRepository
-  invoke: Pick<StructuredModelInvocationService, 'invoke'>
   authorFor?: (run: AnalysisRun) => Pick<StructuredModelInvocationService, 'invoke'> | undefined
   now: () => string
   timeZone: () => string
@@ -212,17 +211,13 @@ export function createAnalysisRunEngine<
     if (!claimed) return { status: 'failed', errorCode: 'analysis-run-not-available' }
     if (input.signal?.aborted) return cancel(runRecord.id)
     const signal = input.signal ?? new AbortController().signal
+    if (authorInvocation === undefined) {
+      return fail(runRecord.id, 'failed', ANALYSIS_ERROR_CODES.authorNotRegistered, 'author-not-registered')
+    }
 
     if (ports.networkReadiness) {
       const readiness = await ports.networkReadiness.wait()
       if (readiness === 'not-ready') return fail(runRecord.id, 'failed', ANALYSIS_ERROR_CODES.providerError, 'network-not-ready')
-    }
-
-    const gate = authorInvocation === undefined ? await driver.resolveModelGate({ run: runRecord }) : undefined
-    if (gate?.state === 'refused') return fail(runRecord.id, 'failed', gate.code, gate.detail)
-    const runModel = gate?.state === 'proceed' ? gate.model : null
-    if (runModel && (runRecord.modelProviderId !== runModel.providerId || runRecord.modelId !== runModel.modelId)) {
-      ports.recordRunModel?.(runRecord.id, runModel)
     }
 
     ports.activity.beat(runRecord.id, 'preparing')
@@ -248,10 +243,10 @@ export function createAnalysisRunEngine<
         run: runRecord,
         frozen,
         context,
-        ...(authorInvocation === undefined ? {} : { authorInvocation }),
+        authorInvocation,
         laneHeld,
         ...(input.signal === undefined ? {} : { signal: input.signal }),
-        model: runModel,
+        model: null,
         ...(input.significanceSignals === undefined ? {} : { significanceSignals: input.significanceSignals })
       })
     if (early !== undefined && early.state === 'failed') {
@@ -267,7 +262,7 @@ export function createAnalysisRunEngine<
         run: runRecord,
         frozen,
         context,
-        ...(authorInvocation === undefined ? {} : { authorInvocation }),
+        authorInvocation,
         ...(input.significanceSignals === undefined ? {} : { significanceSignals: input.significanceSignals })
       })]
       while (callsSpent < analysisUpstreamRetryPolicy.maximumCallsPerRun) {
@@ -279,19 +274,17 @@ export function createAnalysisRunEngine<
           callIndex: callsSpent,
           callKind,
           prompt: messages,
-          modelProviderId: runModel?.providerId ?? null,
-          modelId: runModel?.modelId ?? null,
+          modelProviderId: null,
+          modelId: null,
           timeoutMs: analysisInvocationPolicy.modelTimeoutMs
         })
         try {
           ports.activity.beat(runRecord.id, 'analyzing')
-          const invoking = authorInvocation ?? ports.invoke
-          invocation = await invoking.invoke({
+          invocation = await authorInvocation.invoke({
             taskId: runRecord.id,
             messages: [...messages],
             timeoutMs: analysisInvocationPolicy.modelTimeoutMs,
             abortSignal: signal,
-            ...(runModel === null ? {} : { providerId: runModel.providerId, modelId: runModel.modelId }),
             parse: (value: unknown) => value
           })
         } catch {
@@ -389,8 +382,8 @@ export function createAnalysisRunEngine<
       invocation,
       callsSpent,
       dialogueUsed,
-      model: runModel,
-      ...(authorInvocation === undefined ? {} : { authorInvocation }),
+      model: null,
+      authorInvocation,
       ...(input.signal === undefined ? {} : { signal: input.signal })
     })
     if (finalized.state === 'failed') {

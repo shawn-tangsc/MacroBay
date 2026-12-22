@@ -81,6 +81,7 @@ const BY_NOT_ELIGIBLE_REASON: Readonly<Record<NewsInterpretationResultNotEligibl
 
 const BY_RUN_FAILURE_CODE: Readonly<Record<string, CopyEntry>> = Object.freeze({
   [MARKET_ANALYSIS_ERROR_CODES.runInterrupted]: state(MARKET_ANALYSIS_ERROR_CODES.runInterrupted),
+  [MARKET_ANALYSIS_ERROR_CODES.authorNotRegistered]: state(MARKET_ANALYSIS_ERROR_CODES.authorNotRegistered),
   [MARKET_ANALYSIS_ERROR_CODES.eventStale]: state(MARKET_ANALYSIS_ERROR_CODES.eventStale),
   [MARKET_ANALYSIS_ERROR_CODES.newsScoreBelowThreshold]: state(MARKET_ANALYSIS_ERROR_CODES.newsScoreBelowThreshold),
   // 平台重启对账写 `stale + restart-expired`：句子属于「已过期」，不是「事件已过时效」。

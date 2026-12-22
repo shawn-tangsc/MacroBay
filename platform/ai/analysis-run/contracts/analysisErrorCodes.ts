@@ -16,6 +16,7 @@ export const ANALYSIS_ERROR_CODES = Object.freeze({
   reviewLimitReached: 'analysis-review-limit-reached',
   budgetExhausted: 'analysis-budget-exhausted',
   concurrencyBusy: 'analysis-concurrency-busy',
+  authorNotRegistered: 'analysis-author-not-registered',
   providerNotReady: 'analysis-provider-not-ready',
   providerError: 'analysis-provider-error',
   timeout: 'analysis-timeout',

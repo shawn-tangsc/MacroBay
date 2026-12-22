@@ -1,4 +1,3 @@
-import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import type { StructuredModelTaskResult, StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import type { WorkLogActivityStep } from '@platform/agent-hall/read/workLogActivity'
@@ -23,6 +22,7 @@ import { lineOf, type AnalysisLine, type AnalysisLineContext, type AnalysisLineV
 import { sessionBriefForTriggerKey, slotInstantAtOrBefore, buildSessionOpenActionMessages, previousSessionOf } from '@capabilities/market-open'
 import type { SignificanceSignal } from '@platform/ai/analysis-run/run/significanceChangeMatcher'
 import {
+  authorNotRegisteredFailure,
   frozenEvidenceForRun,
   type FrozenRunEvidence
 } from './analysisRuntimeDeps'
@@ -93,7 +93,6 @@ export function createAnalysisRuntime(
   const runActivity = createRunActivity(workLogActorForTrigger)
   const ports: AnalysisRunEnginePorts = {
     repository: deps.repository,
-    invoke: deps.structuredModelInvocation,
     authorFor: (run) => deps.authorInvocationFor?.(run) ?? analysisAuthorFor(run),
     now: deps.now,
     timeZone: deps.timeZone,
@@ -278,8 +277,7 @@ export function createAnalysisRuntime(
       }
       if (!(deps.sessionDialogue === true && context.isDialogueRun)) return undefined
       const profile = sessionProfileOf(context.sessionProfileId)
-      const invoking = authorInvocation ?? deps.structuredModelInvocation
-      const textInvoker = (invoking as { invokeText?: SessionDialogueExecutionInput['invokeText'] }).invokeText
+      const textInvoker = (authorInvocation as { invokeText?: SessionDialogueExecutionInput['invokeText'] } | undefined)?.invokeText
       const triggerInputs = dialogueTriggerInputsOf(deps.repository, runRecord, context.isCalendarEventRun, parseSignalEvidence, profile.triggerBrief === true)
       const dialogue = await runSessionOpenDialogueForRun({
         vocabulary: deps.vocabulary,
@@ -387,6 +385,7 @@ export function createAnalysisRuntime(
       if (newsProblem !== undefined && validated.ok) settleNewsIdentity(newsProblem, newsRuleForCheck?.identityLine, validated.value, runRecord.id)
 
       if (validated.ok && context.isSessionOpenRun && !input.dialogueUsed) {
+        if (authorInvocation === undefined) return authorNotRegisteredFailure()
         const first = validated.value as { conclusion?: { summary?: string; direction?: string }; directions?: readonly { direction: string; rationale?: string }[] }
         const callIndex = input.callsSpent + 1
         const planMessages = [...buildSessionOpenActionMessages({
@@ -402,7 +401,7 @@ export function createAnalysisRuntime(
         })
         const plan = await runSessionPlanRound({
           messages: planMessages,
-          invoke: (request) => (authorInvocation ?? deps.structuredModelInvocation).invoke(request as never) as never,
+          invoke: (request) => authorInvocation.invoke(request as never) as never,
           taskId: runRecord.id,
           timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs,
           signal,

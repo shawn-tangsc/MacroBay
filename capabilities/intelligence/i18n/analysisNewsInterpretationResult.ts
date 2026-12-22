@@ -23,6 +23,7 @@ export const analysisNewsInterpretationResultText = {
       'no-judgment': { sentence: '这条还没有情绪判定，等判定写下来才能解读', action: null },
       // 运行被打断/卡住：它不是「跑完了」，也不是「没能开始」——那句话会说错话（没有与拿不到要分开）。
       'analysis-run-interrupted': { sentence: '这次解读没跑完（应用关了或运行时中断），可再试一次', action: '再试一次' },
+      'analysis-author-not-registered': { sentence: '这次解读的作者还没有登记，解读没有开始', action: null },
       'analysis-news-score-below-threshold': { sentence: analysisTimelineFailureReasons['zh-CN']['analysis-news-score-below-threshold'], action: null },
       'analysis-event-stale': { sentence: analysisTimelineFailureReasons['zh-CN']['analysis-event-stale'], action: null },
       'not-eligible': { sentence: '这条不在可单独解读的范围内', action: null },
@@ -47,6 +48,7 @@ export const analysisNewsInterpretationResultText = {
       'insufficient-facts:market-facts-below-minimum': { sentence: 'Fewer than two market readings are available, so a reading would have to invent them; not running it', action: 'See why' },
       'no-judgment': { sentence: 'This item has no sentiment judgment yet; it can be read once one is written', action: null },
       'analysis-run-interrupted': { sentence: 'The interpretation was interrupted (the app closed or the runtime stopped); try again', action: 'Try again' },
+      'analysis-author-not-registered': { sentence: 'The author for this reading is not registered, so it did not start', action: null },
       'analysis-news-score-below-threshold': { sentence: analysisTimelineFailureReasons['en-US']['analysis-news-score-below-threshold'], action: null },
       'analysis-event-stale': { sentence: analysisTimelineFailureReasons['en-US']['analysis-event-stale'], action: null },
       'not-eligible': { sentence: 'This item is not something that can be read on its own', action: null },

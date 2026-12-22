@@ -56,6 +56,8 @@ export function analysisFailureSentenceOf(
       return detail.length === 0 ? '模型服务这次出错，分析没有完成。' : `模型服务这次出错，分析没有完成（${detail}）。`
     case ANALYSIS_ERROR_CODES.providerNotReady:
       return '分析暂时不可用，这次分析没有开始。'
+    case ANALYSIS_ERROR_CODES.authorNotRegistered:
+      return '这次分析的作者还没有登记，分析没有开始。'
     case ANALYSIS_ERROR_CODES.timeout:
       return '模型调用超时，分析没有完成。'
     case ANALYSIS_ERROR_CODES.emptyAnswer:

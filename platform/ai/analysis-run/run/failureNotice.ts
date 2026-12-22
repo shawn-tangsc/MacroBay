@@ -49,7 +49,7 @@ export type AnalysisFailureNoticeInput = Readonly<{
   occurredAt: string
 }>
 
-export type AnalysisFailureClass = 'connection' | 'network' | 'not-ready' | 'service' | 'provider-rejected' | 'provider' | 'other'
+export type AnalysisFailureClass = 'author-not-registered' | 'connection' | 'network' | 'not-ready' | 'service' | 'provider-rejected' | 'provider' | 'other'
 
 /**
  * 本地模型服务（DSH 子进程）这一层没接住请求的码。
@@ -75,6 +75,7 @@ const LOCAL_SERVICE_DETAILS: ReadonlySet<string> = new Set([
  */
 export function classifyAnalysisFailure(input: Pick<AnalysisFailureNoticeInput, 'failureCode' | 'failureDetailCode'>): AnalysisFailureClass {
   const detail = input.failureDetailCode
+  if (detail === 'author-not-registered') return 'author-not-registered'
   if (detail === 'network-not-ready') return 'network'
   if (detail === 'model-not-selected' || input.failureCode === 'analysis-provider-not-ready') return 'not-ready'
   if (detail !== null && LOCAL_SERVICE_DETAILS.has(detail)) return 'service'
@@ -230,6 +231,12 @@ function failureBody(
   failureClass: AnalysisFailureClass,
   news: boolean
 ): Readonly<{ 'zh-CN': string; 'en-US': string }> {
+  if (failureClass === 'author-not-registered') {
+    return {
+      'zh-CN': '这次分析的作者还没有登记，分析没有开始。',
+      'en-US': 'The author for this analysis is not registered, so it did not start.'
+    }
+  }
   if (failureClass === 'network') {
     return {
       'zh-CN': '网络还没就绪，稍后重试。',
@@ -304,6 +311,12 @@ function failureBody(
 
 /** 「为什么收到这条通知」：与正文同一套类别，不再整类写成「分析失败了」。 */
 function failureReason(failureClass: AnalysisFailureClass): Readonly<{ 'zh-CN': string; 'en-US': string }> {
+  if (failureClass === 'author-not-registered') {
+    return {
+      'zh-CN': '分析的作者还没有登记，这次分析没有开始。',
+      'en-US': 'The author for this analysis is not registered, so it did not start.'
+    }
+  }
   if (failureClass === 'network') {
     return {
       'zh-CN': '启动时网络还没就绪，这次分析没有开始。',

@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import { analysisAuthorFor } from '@platform/ai/analysis-run/run/authors'
@@ -114,5 +117,11 @@ describe('analysis author registrations (DSH 生肖作者)', () => {
     for (const roleKey of analysisAuthorZodiacKeys) {
       expect(covered.has(roleKey), `缺少 ${roleKey} 的触发键样本`).toBe(true)
     }
+  })
+
+  it('分析运行时不留直连模型供应商的回退', () => {
+    const source = readFileSync(join(__dirname, 'analysisRuntime.ts'), 'utf8')
+    expect(source).not.toContain('deps.structuredModelInvocation')
+    expect(source).not.toContain('authorInvocation ??')
   })
 })

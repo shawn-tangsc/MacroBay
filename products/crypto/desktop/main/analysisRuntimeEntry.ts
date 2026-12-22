@@ -54,7 +54,6 @@ registerPlatformAnalysisRuntimeFactory((ports) => {
       listRevisions: resolved.reads.listRevisions
     } as never,
     publicQueryService: dispatch,
-    structuredModelInvocation: ports.structuredModelInvocation,
     dataDir: ports.dataDir,
     now: ports.now,
     timeZone: ports.getTimeZone,

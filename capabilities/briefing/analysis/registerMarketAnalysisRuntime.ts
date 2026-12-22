@@ -103,7 +103,6 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   pipeline: IntelligencePipeline
   /** 平台 AR 查询分发（`currentCapabilityQueryDispatch()`）；字段名保留给现有调用点。 */
   publicQueryService: CapabilityQueryDispatch
-  structuredModelInvocation: Pick<import('@platform/ai/invocation/structuredModelInvocation').StructuredModelInvocationService, 'invoke'>
   /** 启动窗口网络就绪门：只在启动引导装配时注入，缺席（headless/测试）不等待；不覆盖网络抖动。 */
   networkReadiness?: Readonly<{ wait: () => Promise<'ready' | 'not-ready'> }>
   /** Absent in headless wiring and most tests: behaves as a fresh install with no settings (documented default). */
@@ -223,7 +222,6 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     ...(input.newsBodyOf === undefined ? {} : { newsBodyOf: input.newsBodyOf }),
     timeZone,
     readingHistory: createNewsReadingHistoryLookup({ dataDir: input.dataDir }), ...(input.latestNewsSentiment === undefined ? {} : { newsEventKindOf: (itemId: string) => { try { return input.latestNewsSentiment!(itemId, now())?.eventKind } catch { return undefined } } }), // 上一期读口（运行时建一次、只读懒打开）与时效线要的事件类
-    structuredModelInvocation: input.structuredModelInvocation,
     // 盘口档走五问（用户 17:3x）；其它档不受影响。
     sessionDialogue: true,
     ...(repository.recordRunAuthor === undefined

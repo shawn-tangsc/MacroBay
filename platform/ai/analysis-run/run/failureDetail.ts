@@ -9,6 +9,7 @@ export const analysisFailureDetailPolicy = Object.freeze({
 })
 
 export const analysisFailureDetailCodes = Object.freeze([
+  'author-not-registered',
   'upstream-aborted',
   'http-429',
   'http-4xx',
