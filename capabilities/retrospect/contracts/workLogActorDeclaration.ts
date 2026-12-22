@@ -17,5 +17,5 @@ export const retrospectActorDeclaration: WorkLogActorDeclaration = {
   "eventKinds": [],
   "titleKeys": [],
   "detailRef": [],
-  "explicitlyExcluded": "整只不记：未启用，状态条灰着；灰是启用态，不是「日志里没有行」。职责冲突待用户拍板（§4.4）。"
+  "explicitlyExcluded": "未启用：状态条灰着，不占时间轴、不写行。启用后只记快照同步、交易同步/对账与单笔复盘的工作记录，不记正文；写点随 B2/B4 落地补齐。"
 }

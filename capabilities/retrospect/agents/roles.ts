@@ -1,11 +1,11 @@
 /**
- * 午马（复盘台）的 agent 声明：1 位主代理人，没有常驻小弟。
+ * 午马（持仓复盘台）的 agent 声明：1 位主代理人，没有常驻小弟。
  *
  * **纯数据**：不 import 任何实现、不读环境、不做判断——`capability.manifest.ts` 是数据入口。
  *
- * 本包此刻是**占位**（Chief 2026-12-19 派）：复盘功能还没实现、也没启用，声明先落，
- * 好让显示名册（注册表驱动）与殿里的岗位格有据可依。角色行由本包唯一声明，
- * 漂移由产品侧 `retrospectPackageManifest.test.ts` 逐项对齐。
+ * R52 v2「持仓 + 复盘」：角色行由本包唯一声明，manifest 经 `agentDeclarationFromRole` 投影；
+ * 技能 `holdings-review` + `plain-speech`。B0 仍不启用（`enabled: false`），
+ * 读口工具随 B2/B3/B4 落地时再声明，不提前挂指向空实现的工具名。
  */
 import type { CapabilityAgentDeclaration } from '@platform/capability-registry/types'
 import { agentDeclarationFromRole, type CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
@@ -16,22 +16,22 @@ export const RETROSPECT_HORSE_AGENT_ID = 'zodiac-horse'
 /** 显示元数据由本包角色行唯一声明：标题、岗位名、颜色、排序。 */
 export const retrospectAgentRoles: readonly CapabilityAgentRoleRow[] = Object.freeze([
   Object.freeze({
-    zodiacKey: "dailyReview",
+    zodiacKey: "positionReview",
     emoji: "🐴",
     zh: "午马",
     en: "Horse",
     agentId: "zodiac-horse",
     color: "brown",
-    title: "午马 · 复盘台",
+    title: "午马 · 持仓复盘台",
     beastAge: 2100,
     formAge: 38,
     heightCm: 195,
-    moduleName: "复盘台",
-    moduleNameEn: "Review desk",
+    moduleName: "持仓复盘",
+    moduleNameEn: "Position review",
     enabled: false,
-    description: "同一场发布的第二次运行：只写跟首份比哪些读数变了、哪些没变，不重写首屏结论。",
-    skillIds: ["daily-review-skill-v1", "plain-speech-skill-v1"],
-    tools: ["get_latest_conclusion", "get_intelligence_timeline", "query_impact_timeline", "query_related_events", "get_cross_asset_snapshot", "get_macro_market_snapshot", "get_macro_rates_snapshot", "query_macro_calendar", "get_daily_pulse", "get_evidence_excerpt", "get_source_health"],
+    description: "只读接入读者自己的币安、OKX 账户，看当前持仓与敞口、已平仓交易，并对单笔已平仓交易做复盘；不交易。",
+    skillIds: ["holdings-review-skill-v1", "plain-speech-skill-v1"],
+    tools: [],
     order: "0700"
   })
 ])

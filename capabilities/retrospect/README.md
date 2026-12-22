@@ -1,77 +1,87 @@
-# retrospect（午马 · 复盘台）
+# retrospect（午马 · 持仓复盘台）
 
-复盘这条线的能力包。**当前是占位**（Chief 2026-12-19 派）：复盘功能还没实现、也没启用，
-这里先落身份声明、技能与说明，不写功能代码、不改任何行为。
+「持仓 + 复盘」能力包：只读接入读者自己的交易所账户（v1 币安、OKX，每所一条连接），
+查看当前持仓与敞口、进行中与已平仓交易，并对单笔已平仓交易做复盘。**只读，不交易。**
 
-主代理人午马（`zodiac-horse`），没有小弟。占位期的定位文案仍是旧的「同一场发布的
-第二次运行」；按用户 2026-12-19 新定的午马职责「持仓 + 复盘」重写的设计稿见
-`docs-private/products/market-intelligence/11-ai-analysis-rules/11-retrospect.md`
-（只出设计，未改本包任何代码/声明），待用户确认后随实现一起改。
+主代理人午马（`zodiac-horse`），没有小弟。能力名「持仓复盘台 / Position review desk」，
+岗位名「持仓复盘 / Position review」，id 仍为 `retrospect` / `zodiac-horse`（P13）。
+旧定位与旧复盘技能已按 P1 剥离停用；本包不再承接那次定位。
+
+**当前进度：R52 B0（契约、目录与骨架）**。已落 manifest v2、新技能、闭集状态与原因码、
+交易所目录与待接入不可达闸门、金额十进制与新鲜度纯函数；尚未启用（角色行 `enabled: false`），
+未声明卡片/抽屉/任务/入口/设置/文案；B0 不产生任何用户可见行为变化。
 
 ## 管什么 / 不管什么
 
-- **管**（本包归属）：本包的身份声明与角色表、复盘技能、午马自己的能力包声明；实现落地后
-  还包括交易所账户只读接入（币安、OKX，每所一条连接）、持仓快照与敞口、交易账本重建、
-  单笔复盘、自己的配置面与存储。交易所账户连接配置（API Key/Secret 只读、连接启停与校验、
-  同步策略、凭证健康）归本包，不进「设置 → 数据源」。
-- **不管**：站点级公共行情源目录、凭据、限额与源健康（归 `capabilities/data-sources`，
-  且底座不许反向 import 本包）；发布日历与首份结论（归丑牛 `event-watch` / 产品报告线）；
-  市场级永续持仓量与资金费率（归戌狗 `derivatives`）；交易策略、信号与纪律（归亥猪
-  `trading-desk`）；通知事件登记与模板、看板格子启停、产品文案表、角色名册。
+- **管**（本包归属）：只读接入币安与 OKX 各一条连接（凭据在平台 secrets、按连接独立校验/启停/
+  同步策略/交易同步）、账户快照与持仓聚合（按连接读、按币种展示层汇总并标来源、同口径合计）、
+  单连接内已发生交易的重建与收入归因（不跨所合并/补全/抵消）、单笔已平仓交易复盘、
+  自己的配置面与存储。交易所账户连接配置归本包，不进「设置 → 数据源」。
+- **不管**：站点级公共行情源目录、凭据、限额与源健康（归 `capabilities/data-sources`）；
+  发布日历与首份结论（归丑牛 `event-watch` / 产品报告线）；市场级永续持仓量与资金费率
+  （归戌狗 `derivatives`）；交易策略、信号与纪律（归亥猪 `trading-desk`）；通知事件登记与
+  模板、看板格子启停、产品角色名册的副本。
 
 ## 逐目录 / 文件说明
 
 | 位置 | 现在有什么 / 管什么 |
 |---|---|
-| `capability.manifest.ts` | **能力包唯一声明，纯数据**。导出 `retrospectCapabilityManifest`（`id: 'retrospect'`、`version: 1`、名称「复盘台 / Review desk」、中英 summary、`dependsOn: []`、`agents`）。不 import 任何实现、不读环境、不做判断。占位期只声明这些；`cards / surfaces / sources / entrypoints / internalTools / jobs / texts` 均**未声明**（见下「尚未声明的部分」）。 |
-| `index.ts` | **运行时公开入口**（主进程/服务）。占位期只转出 `capability.manifest.ts` 与 `agents/roles.ts` 的声明、类型、`RETROSPECT_HORSE_AGENT_ID`、`retrospectAgentDeclarations`。**不导出 `.tsx` / CSS**；将来有渲染层组件时另走 `ui/index.ts`，本入口不转出 `./ui`。 |
-| `agents/roles.ts` | **午马的身份声明，纯数据**。`RETROSPECT_HORSE_AGENT_ID = 'zodiac-horse'`；`retrospectAgentDeclarations` 只有 1 条：`role: 'lead'`、名称「午马 / Horse」、岗位「复盘台 / Review desk」、颜色 `brown`、排序 `700`、技能 `['daily-review', 'plain-speech']`。类型允许 `deputy` 与 `owner`，占位期没有小弟。显示元数据由本包角色行唯一声明，产品侧 `retrospectPackageManifest.test.ts` 对账。 |
-| `skills/daily-review/SKILL.md` | **本包唯一的技能**，2026-12-19 从产品 `agents/skills/daily-review` 原样搬入。今天内容仍是旧定位（同一场发布的第二次运行：只写跟首份比变了/没变/比不了，`RetrospectiveRecord` 七段，模型只写 `narrative`）；产品侧 `contracts/agentSkills.ts` 的 `daily-review-skill-v1` 指向 `@capabilities/retrospect/skills/daily-review`，产品技能根不再留副本。按「持仓 + 复盘」重写的新 skill 尚在设计稿，未落进本目录。 |
-| `entry.test.ts` | **公开入口纯度守卫**（占位期版）：① `index.ts` 不碰 `.tsx` / CSS / react / antd / 产品代码；② 包根只允许 `index.ts` 与 `capability.manifest.ts` 两个运行时 `.ts` 入口（`.test.ts` 不算），多出一个即红。判据写成纯函数并在文件内先跑一次红。 |
-| `expiryRegister.test.ts` | **占位包到期清单棘轮**：断言占位期不声明 `cards / surfaces / sources / entrypoints / internalTools / jobs / texts`；技能已在本包且产品技能根无副本；包内 0 个 `.tsx`；README 登记占位、到期条件与 `@capabilities/retrospect/skills/daily-review`；本包角色行保留 `zodiac-horse` 且 `enabled: false`。**到期条件：W6 复盘功能落地时转正，本文件连同占位声明一起消失**（清单须与实现同笔更新）。 |
+| `capability.manifest.ts` | **能力包唯一声明，纯数据**。导出 `retrospectCapabilityManifest`：`id: 'retrospect'`、`version: 2`、名称「持仓复盘台 / Position review desk」、两语 summary（只读接入币安/OKX、持仓与单笔复盘、不交易）、`dependsOn: []`、`agents`。B0 不声明 `cards / surfaces / jobs / entrypoints / internalTools / texts / settings / sources`（声明不跑在实现前面）。 |
+| `index.ts` | **运行时公开入口**（主进程/服务）。转出 manifest、角色、工作记录声明、闭集状态与原因码、交易所目录契约、交易所目录数据与 `listExchanges`、金额十进制工具、新鲜度计算、交易所目录纯函数。**不导出 `.tsx` / CSS**；渲染层组件将来另走 `ui/index.ts`。 |
+| `agents/roles.ts` | **午马身份声明，纯数据**。`RETROSPECT_HORSE_AGENT_ID = 'zodiac-horse'`；`retrospectAgentRoles` 只有 1 条：`role: 'lead'`、标题「午马 · 持仓复盘台」、岗位「持仓复盘 / Position review」、`zodiacKey: 'positionReview'`、技能 `['holdings-review-skill-v1', 'plain-speech-skill-v1']`、B0 工具为空、`enabled: false`。manifest 的 `agents` 经 `agentDeclarationFromRole` 由同一份角色行派生。 |
+| `agents/persona.ts` | 午马中英文人设：持仓复盘岗位、只读接入读者账户、事后归因与结果核对；不含旧定位文案。 |
+| `skills/holdings-review/SKILL.md` | **本包唯一技能**（内容按设计稿 `11-retrospect.md` §3）：持仓问题与单笔复盘固定五段（总述 / 过程 / 结果构成 / 我看到的 / 缺口与不确定性）、事实引用要求、缺数据/拿不到/不适用/需核对写法、置信度与不确定性、不能写（不预测、不下单、不给建议、不跨所合并、不编造）。由技能注册表按 `skills/holdings-review/SKILL.md` 解析。 |
+| `contracts/states.ts` | **闭集状态与原因码**（技术设计 §4.1 + §3.2 + §4.4）：连接状态/失败码、权限项状态、同步/流状态、四态可用性、持仓与合计可用性、交易与重建/可靠性、收入归因、复盘状态/新鲜度/完整性/结论状态/失败码、交易所分类、同步策略、新鲜度；`REASON_CODES` 为唯一原因码闭集（码不上屏，按码查两语句子）。 |
+| `contracts/exchangeCatalog.ts` | **交易所目录契约**：`ImplementedExchangeCatalogEntry` / `PendingExchangeCatalogEntry` 同一联合类型，`listCategory` 固定 `implemented` / `pending`；写命令的交易所闸门返回 `exchange-not-implemented`。 |
+| `contracts/workLogActorDeclaration.ts` | 午马工作记录（殿）声明：当前 `enabled: false`，不占时间轴、不写行；启用后只记快照同步、交易同步/对账与单笔复盘的结构化工作记录，不记正文，写点随 B2/B4 补齐。 |
+| `domain/money.ts` | **金额十进制工具**（纯函数）：`Money = string` 精确加减乘、取负、比较、规范化与合法性检查（BigInt 实现，不经 JS number；非法输入抛错，不悄悄当 0）。 |
+| `domain/freshness.ts` | **新鲜度单一计算**（纯函数）：`computeFreshness(policy, observedAt, now)` 与 `freshnessThresholdMs`；手动档不判过期，均衡/实时档超过刷新周期 2 倍判 `stale`，时点缺失或不可解析判 `unknown`。界面只读结果，不自己判过期。 |
+| `domain/exchangeCatalog.ts` | **交易所目录纯函数**：按顺序取 `implementedExchanges` / `pendingExchanges`、写命令交易所闸门 `resolveWriteTarget`（待接入与未知一律 `exchange-not-implemented`）、目录自检 `exchangeCatalogViolations`（重复 id、空展示名、待接入携带定义/凭据字段/能力集/探针/端点等可配置面即报错）。 |
+| `sources/exchanges/catalog.ts` | **交易所目录数据注册表**（只读、不落用户数据）：`exchangeCatalog` 与唯一读口 `listExchanges()`；已接入 `binance`、`okx`，待接入清单 `bybit / bitget / gate / htx / coinbase / kraken`（只读展示元数据）。两所名称只出现在这里，通用代码不写死交易所名。 |
+| `ui/index.ts`、`ui/agentAvatar.ts`、`ui/assets/horse.png` | 渲染层入口与午马头像资源（既有）；B0 未新增组件。以后 `ui/` 下的卡片/抽屉/配置面都经 `ui/index.ts` 转出，跨根不得深引。 |
+| `entry.test.ts` | **运行时入口纯度守卫**：`index.ts` 不碰 `.tsx`/CSS/react/antd/产品代码；包根只允许 `index.ts` 与 `capability.manifest.ts` 两个运行时 `.ts` 入口。 |
+| `capability.manifest.test.ts` | **身份与旧定位剥离守卫**：manifest v2 名称/summary、角色行岗位/技能/无工具声明、B0 不提前声明 cards/surfaces/jobs/entrypoints/internalTools/texts/settings/sources、新技能在且五段齐全、旧技能已剥离、生产源文件与 README 旧定位 0 残留。 |
+| `contracts/states.test.ts` | 闭集状态逐项对齐技术设计 §4.1、原因码无重复且含设计点名码。 |
+| `domain/money.test.ts` | 十进制加减乘/比较/规范化/非法输入拒绝与大数精度用例。 |
+| `domain/freshness.test.ts` | 手动/均衡/实时三档新鲜度与未知时点用例。 |
+| `domain/exchangeCatalog.test.ts` | 真实目录分类（已接入 2 / 待接入 6）、待接入无可配置面、写闸门拒绝待接入、反向夹具先红。 |
 | `README.md` | 本说明。 |
-| `settings/` | **今天不存在**，按 §3.4.4 预留：将来本包全部设置界面（交易所账户连接配置、只读 Key 校验、同步策略与交易同步开关、刷新快照/清凭证/重同步等）放这里，只在渲染层用，公开组件经 `ui/index.ts` 转出（尚未声明 `settings`）。 |
-| `ui/`、`sources/`、`store/`、`jobs/`、`i18n/`、`contracts/` | **今天都不存在**。R52 技术设计与 11 号设计稿已规划：只读交易所源、持仓快照与交易账本的包内存储、同步/对账定时任务、持仓卡片/详情与驾驶舱/配置面组件、两语文案、契约；占位期不建空目录、不声明假入口。 |
 
 ## 公开入口
 
 - **声明入口**：`capability.manifest.ts` 导出 `retrospectCapabilityManifest`（构建期扫描读它）。
 - **运行时入口**：`index.ts`（其他能力/产品/平台只从 `@capabilities/retrospect` 引用；不深引包内文件）。
-- **渲染层入口**：**尚无**（占位期无 `.tsx`）；将来为 `ui/index.ts`（`@capabilities/retrospect/ui`），只给渲染层用。
-- **技能**：经技能注册表解析 `skills/daily-review/SKILL.md`，不写路径到 agent 声明里。
+- **渲染层入口**：`ui/index.ts`（`@capabilities/retrospect/ui`，只给渲染层用；当前只转出头像）。
+- **技能**：经技能注册表解析 `skills/holdings-review/SKILL.md`，不写路径到 agent 声明里。
+- **交易所目录**：`listExchanges()` / `exchangeCatalog`；写命令必须先过 `resolveWriteTarget`。
 
-## 当前尚未声明的部分与到期条件
+## 尚未落地 / 尚未声明的部分与到期条件
 
-| 尚未声明 / 尚未有 | 为什么现在没有 | 到期条件（什么时候补、补齐后该消失的临时物） |
+| 尚未落地 / 尚未声明 | 现在为什么没有 | 到期条件（什么时候补） |
 |---|---|---|
-| `cards`、`surfaces`、`ui/` 组件 | 空态卡片与驾驶舱/配置面等界面形态、用户点头后再做；占位期包内 0 个 `.tsx` | 用户确认原型（R52 设计 v2）且实现落地时声明；同时更新 `expiryRegister.test.ts` 的占位列举与「0 个 .tsx」断言，测试转正后删该文件 |
-| `sources`（交易所账户只读源） | 只读接入（币安、OKX）尚未实现；占位期不声明指向不存在实现的东西 | 只读取数、连接校验、同步策略实现落地、manifest 指向真实 handler 时声明 |
-| `entrypoints` / `internalTools` | 持仓与单笔复盘的读口/工具还没实现；先声明只会长出假入口 | 公开读口（持仓快照、交易列表/详情、单笔复盘、连接配置）与包内工具落地时声明 |
-| `jobs`（账户快照同步、交易账本同步/对账） | 同步任务尚未实现；走 `@platform/jobs`、启用注册/停用注销 | 同步与重建实现落地且可单跑时声明；占位期不注册任何任务 |
-| `texts` / `i18n/` | 没有界面与卡片文案 | 有可见文案时声明 `texts` 并落两语表；零字面量 |
-| `settings` / `settings/` | 配置面形态待用户确认、实现未开始；旧定位的复盘没有配置面 | 「持仓 + 复盘」实现落地、配置面（含交易所连接配置）写好后声明；不新开站点级入口，不取代 data-sources 的站点配置 |
-| `dependsOn` 非空 | 旧定位只读已有读数，不与其它能力包 import，故今天为 `[]` | 新定位如引用别的能力公开入口时再声明依赖（只写能力 id，成环由守卫判） |
-| 旧定位声明/技能/角色文案 | 占位期沿用产品角色表与旧 `daily-review` 技能，未切换 | 用户确认「持仓 + 复盘」重写后：manifest 的 summary/名称、agent 技能 id、新 skill（提议 `holdings-review`）与产品角色表/技能表**同笔**替换；`agentRoles.ts` 里午马仍未启用，启用时同笔把 `enabled` 翻真 |
-
-**占位期验收**：改本包任何声明前先跑
-`pnpm exec vitest run capabilities/retrospect/entry.test.ts capabilities/retrospect/expiryRegister.test.ts`；
-另跑 `pnpm -s typecheck:products`。`entry.test.ts` 与 `expiryRegister.test.ts` 的断言目前都是绿的；
-任何声明字段新增都必须先过到期清单（到期条件未到就加声明，等于提前长出假入口）。
+| `application/`、`entry/`、`contracts/methods.ts`、读 client | B0 只落契约与纯骨架；服务与 IPC 方法在 B1 接入 | B1 落 `connectionStore`、凭据、两所只读适配器、配置命令与读口时建目录并声明对应入口；入口 handler 只做薄适配 |
+| `cards`、`surfaces`、`ui/portfolio/` 组件 | 界面确认（原型 v2）与实现分别落在 B2/B4；B0 不提前声明空入口 | B2 持仓卡片/驾驶舱抽屉、B4 复盘界面落地时同笔声明并 bump `version`；包内 `.tsx` 随之出现 |
+| `settings` / `settings/ExchangeConnectionPanel` | 配置面在 B1，且挂载形态（settings-hub「模块设置 → 午马」与驾驶舱→设置面导航 helper）由架构师/界面实现前收口 | B1 配置面与产品挂载落地时声明 `settings`（含 `component`），经 `ui/index.ts` 转出 |
+| `sources`（manifest 的 `sources[]`） | 交易所账户接口归本包（`sources/exchanges/`），**不进** `capabilities/data-sources`，manifest 始终不声明 `sources` | 永不声明；账户凭据不是公共站点源项 |
+| `entrypoints` / `internalTools` | 持仓快照、交易列表/详情、单笔复盘等读口与工具在 B2–B4 落地 | 每个读口/工具与其实现、元数据同笔声明；B0 角色行 `tools` 为空 |
+| `jobs`（快照刷新、交易同步、对账、保留期清理） | 同步与重建在 B2/B3，清理任务随存储落地 | 按 `@platform/jobs` 声明任务种类并 bump `version`；启用注册、停用注销 |
+| `texts` / `i18n/` | B0 没有可见界面文案 | 第一处可见文案（B1 配置面/B2 界面）落地时声明 `texts` 并落两语表；可见文案零字面量 |
+| 启用（`enabled` 翻真） | B0 不改行为，读口与工具未落地 | 读口/工具与界面落地、B1 配置面可用后按启用流程开启 |
+| 两所完整 `ExchangeDefinition`（凭据字段、只读端点、权限探针、解析器） | 属 B1 两所适配器范围；B0 目录只带分类与展示元数据 | B1 填入已接入条目定义，并把目录守卫升级为「已接入必须带完整定义」 |
 
 ## 与产品侧的边界
 
-角色行由本包 `agents/roles.ts` 唯一声明（产品旧表已删除），
-产品侧 `products/crypto/contracts/retrospectPackageManifest.test.ts` 只做一致性对账；
-技能已归本包，产品侧 `contracts/agentSkills.ts` 的 `daily-review-skill-v1` 指向
-`@capabilities/retrospect/skills/daily-review`，产品技能目录不留副本。
-旧定位的「同一场发布的第二次运行」设计稿仍是本包 skill 与 manifest 文案的来源；新定位设计稿
-（`11-retrospect.md`）确认前，**本包保持占位，不提前改声明、不迁旧记录结构**。
+角色行由本包 `agents/roles.ts` 唯一声明；产品从生成的 `capabilities/generated/*` 读角色与声明，
+不另存副本。旧定位与旧技能在产品侧映射里的残留随本包 B0 **同笔**清理。
+平台测试 `platform/capability-registry/agentToolsGolden.test.ts` 里午马的期望工具行随角色行同笔更新
+（B0 为空，读口工具在 B2–B4 逐个加入）。
 
 ## 设计文档（只读参考，不在本包内）
 
 - `docs-private/iterations/r52-wuma-position-review/01-prd.md`：v1 需求（币安 + OKX 两所、每所一条连接、待接入清单、验收 N1–N47）
 - `docs-private/02-architecture/retrospect-capability-tech-design-2026-12-19.md`：技术设计 v2
-- `docs-private/products/market-intelligence/11-ai-analysis-rules/11-retrospect.md`：能力定义、skill、prompt、流程与记录结构（2026-12-19 按「持仓 + 复盘」重写）
+- `docs-private/iterations/r52-wuma-position-review/03-implementation-plan.md`：B0–B4 实现计划
+- `docs-private/products/market-intelligence/11-ai-analysis-rules/11-retrospect.md`：能力定义、skill、prompt、流程与记录结构
 - `docs-private/05-desktop/ui-audit/prototypes/2026-12-19-午马持仓复盘-驾驶舱与设置面-框架-v2.html`：界面原型 v2
 
-维持者：殿开发（占位声明由亥猪落，功能实现时转给实现线）。
+维护者：午马（实现线）；契约与技术结论由架构师审。

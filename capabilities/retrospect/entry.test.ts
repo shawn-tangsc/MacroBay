@@ -4,9 +4,9 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * retrospect 运行时入口的纯度守卫（设计 §11.3.4 / G12，占位期版）。
+ * retrospect 运行时入口的纯度守卫（设计 §11.3.4 / G12）。
  *
- * 本包此刻没有渲染层入口（空态卡片等界面设计给形态、用户点头后再做），所以只钉两件事：
+ * 只钉两件事：
  * ① `index.ts` 是纯运行时：不碰 `.tsx`/CSS/react/antd，也不 import 产品代码；
  * ② 包根不长出**第二个** `.ts` 入口——多一个入口就是多一条别人可以深引的路（G3 的破口）。
  *

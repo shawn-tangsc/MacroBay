@@ -1,14 +1,15 @@
 /**
- * retrospect（午马 · 复盘台）的能力包声明（Chief 2026-12-19：先落占位包）。
+ * retrospect（午马 · 持仓复盘台）的能力包声明（R52 v2）。
  *
  * 这里只有数据：不 import 任何实现、不读环境、不做判断。`index.ts` 转出它，产品与平台只当数据读。
  *
- * 现阶段（2026-12-19）：
- * - 本包是**占位**：复盘功能未实现、未启用，只有声明、技能与说明；不写功能代码、不改任何行为。
+ * 现阶段（B0：契约、目录与骨架）：
+ * - 能力定位已改为「持仓 + 复盘」：只读接入读者自己的交易所账户（币安、OKX），不交易；
  * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**；显示元数据（标题 / 岗位名 / 颜色 / 排序）
- *   随本包角色行维护。漂移由产品侧 `retrospectPackageManifest.test.ts` 钉住。
- * - `cards` 暂不声明：空态卡片等界面设计给形态、用户点头后再做（Chief 口径）。
- * - 无 `sources` / `entrypoints` / `jobs`：复盘功能还没实现，声明跑在实现前面只会长出假入口。
+ *   随本包角色行维护；
+ * - 声明不跑在实现前面：`cards` / `surfaces` / `jobs` / `entrypoints` / `internalTools` / `texts` /
+ *   `settings` / `sources` 随对应批次落地时再声明；B0 不提前长出空入口；
+ * - 仍未启用（`enabled: false`），启用与读口/工具落地同步。
  */
 import {
   RETROSPECT_HORSE_AGENT_ID, retrospectAgentDeclarations, type RetrospectAgentDeclaration
@@ -27,13 +28,13 @@ export type RetrospectCapabilityManifest = Readonly<{
 
 export const retrospectCapabilityManifest: RetrospectCapabilityManifest = Object.freeze({
   id: 'retrospect',
-  version: 1,
-  name: Object.freeze({ 'zh-CN': '复盘台', 'en-US': 'Review desk' }),
+  version: 2,
+  name: Object.freeze({ 'zh-CN': '持仓复盘台', 'en-US': 'Position review desk' }),
   summary: Object.freeze({
-    'zh-CN': '同一场发布的第二次运行：只写跟首份比哪些读数变了、哪些没变，比不了的带理由码；不重写首屏结论。',
-    'en-US': 'The second run over the same release: says which readings changed against the first pass and which did not, with a reason code when they cannot be compared; never rewrites the first conclusion.'
+    'zh-CN': '只读接入读者自己的交易所账户（币安、OKX），查看当前持仓与敞口、进行中与已平仓交易，并对单笔已平仓交易做复盘；不交易。',
+    'en-US': 'Read-only access to the reader own exchange accounts (Binance, OKX): current positions and exposure, open and closed trades, and a review of a single closed trade; never trades.'
   }),
-  /** 复盘只读已有读数，不与其它能力包有 import。 */
+  /** v1 不接情报/行情，不与其它能力包有 import。 */
   dependsOn: Object.freeze([]),
   agents: retrospectAgentDeclarations
 })

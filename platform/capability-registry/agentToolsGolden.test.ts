@@ -17,7 +17,8 @@ const EXPECTED_TOOLS: Readonly<Record<string, readonly string[]>> = Object.freez
   'zodiac-rabbit': ['get_daily_pulse', 'get_latest_conclusion', 'query_macro_calendar', 'get_intelligence_timeline', 'get_source_health'],
   'zodiac-dragon': ['get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure', 'query_macro_calendar', 'get_market_analysis_context'],
   'zodiac-snake': ['get_latest_conclusion', 'get_evidence_excerpt', 'get_cross_asset_snapshot', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_daily_pulse', 'query_macro_calendar', 'query_news_sentiment', 'get_news_sentiment_item', 'get_source_health', 'get_intelligence_timeline', 'get_news_material'],
-  'zodiac-horse': ['get_latest_conclusion', 'get_intelligence_timeline', 'query_impact_timeline', 'query_related_events', 'get_cross_asset_snapshot', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'query_macro_calendar', 'get_daily_pulse', 'get_evidence_excerpt', 'get_source_health'],
+  // R52 B0：午马改为「持仓 + 复盘」，旧情报读口全部剥离；新读口工具随 B2–B4 落地时再逐个加入。
+  'zodiac-horse': [],
   'zodiac-goat': ['get_capital_conditions_snapshot', 'get_daily_pulse', 'get_market_analysis_context', 'get_source_health', 'get_evidence_excerpt'],
   'zodiac-monkey': ['get_market_analysis_context', 'query_news_sentiment', 'get_news_sentiment_item', 'get_news_material', 'get_intelligence_timeline', 'get_evidence_excerpt', 'explain_figure'],
   'zodiac-rooster': ['get_cross_asset_snapshot', 'get_market_analysis_context', 'get_macro_market_snapshot', 'query_macro_calendar', 'get_latest_conclusion', 'get_daily_pulse', 'get_evidence_excerpt', 'get_source_health'],
