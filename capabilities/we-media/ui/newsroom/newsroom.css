@@ -347,7 +347,7 @@
 .we-newsroom .cand-panel .panel-h h2 span{margin-left:6px;font-size:var(--nr-fs-10)}
 .we-newsroom .cand-panel .panel-h .meta{color:rgb(var(--c));white-space:nowrap}
 .we-newsroom .cand-note{flex:none;padding:5px 11px 5px;font-family:var(--nr-mono);font-size:var(--nr-fs-9-5);line-height:1.45;color:var(--nr-muted);
-  border-bottom:1px dashed rgba(var(--c),.18)}
+  border-bottom:1px dashed rgba(var(--c),.18);display:flex;align-items:center;gap:6px}
 .we-newsroom .cand-detail .cand-note{margin:0 0 10px;padding:5px 0;border-bottom:1px dashed rgba(var(--c),.18)}
 .we-newsroom .cand-list{height:318px;overflow-y:auto;overflow-x:hidden;padding:7px 7px 7px;display:flex;flex-direction:column;gap:6px;
   scrollbar-width:thin;scrollbar-color:var(--nr-c61) transparent}

@@ -1,5 +1,7 @@
 import type { ReactElement } from 'react'
 
+import { helpTrigger } from '@platform/ui/components/popover'
+
 import {
   newsroomKey,
   type NewsroomPoolKind,
@@ -52,7 +54,10 @@ export function CandidateDetailBody(props: CandidateDetailBodyProps): ReactEleme
       <div className="kicker">
         {t(newsroomKey(isMaterial ? 'pool.detail.kickerMaterial' : 'pool.detail.kickerView'))}
       </div>
-      <div className="cand-note cd-demo">{t(newsroomKey('pool.demoNote'))}</div>
+      <div className="cand-note cd-demo">
+        <span>{t(newsroomKey('pool.demoBadge'))}</span>
+        {helpTrigger({ text: t(newsroomKey('pool.demoNote')) })}
+      </div>
       <div className="cd-cols">
         <div className="cd-main">
           <div className="cd-top">

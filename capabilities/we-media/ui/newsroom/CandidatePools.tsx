@@ -1,5 +1,7 @@
 import type { ReactElement } from 'react'
 
+import { helpTrigger } from '@platform/ui/components/popover'
+
 import {
   newsroomKey,
   type NewsroomPoolKind,
@@ -39,7 +41,7 @@ export function CandidatePools(props: CandidatePoolsProps): ReactElement {
     selection.kind === 'candidate' && selection.pool === pool && selection.index === index
   const metaOf = (pool: NewsroomPoolKind): string => {
     const counts = poolMetaCounts(snapshot, pool)
-    return t(newsroomKey('pool.meta'), { stored: counts.stored, total: counts.total })
+    return t(newsroomKey('pool.demoMeta'), { stored: counts.stored, total: counts.total })
   }
   return (
     <div className="cand-row" id="candRow">
@@ -48,7 +50,10 @@ export function CandidatePools(props: CandidatePoolsProps): ReactElement {
           <h2>{t(newsroomKey('pool.materialTitle'))} <span>{t(newsroomKey('pool.materialSub'))}</span></h2>
           <div className="meta">{metaOf('material')}</div>
         </div>
-        <div className="cand-note">{t(newsroomKey('pool.demoNote'))}</div>
+        <div className="cand-note">
+          <span>{t(newsroomKey('pool.demoBadge'))}</span>
+          {helpTrigger({ text: t(newsroomKey('pool.demoNote')) })}
+        </div>
         <div className="cand-list" id="matPool">
           {snapshot.pools.material.map((item, index) => {
             const rejected = isRejectedIntake(item.intake)
@@ -111,7 +116,10 @@ export function CandidatePools(props: CandidatePoolsProps): ReactElement {
           <h2>{t(newsroomKey('pool.viewTitle'))} <span>{t(newsroomKey('pool.viewSub'))}</span></h2>
           <div className="meta">{metaOf('view')}</div>
         </div>
-        <div className="cand-note">{t(newsroomKey('pool.demoNote'))}</div>
+        <div className="cand-note">
+          <span>{t(newsroomKey('pool.demoBadge'))}</span>
+          {helpTrigger({ text: t(newsroomKey('pool.demoNote')) })}
+        </div>
         <div className="cand-list" id="viewPool">
           {snapshot.pools.view.map((item, index) => {
             const rejected = isRejectedIntake(item.intake)

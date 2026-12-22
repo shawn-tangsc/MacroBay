@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 
-import { RefreshCw } from 'lucide-react'
+import { Button } from 'antd'
 
-import { IconButton } from '@platform/ui/components/icon-button'
 import { LoadingState } from '@platform/ui/components/loading'
 
 import snakeStage from './assets/snake-stage.png'
@@ -125,14 +124,15 @@ export function StagePanel(props: StagePanelProps): ReactElement {
         <span className="who-mini">{t(newsroomKey('role.snake'))}</span>
         <span id="snakeStatus">{editorStatus}</span>
         {runtime.state === 'unavailable' ? (
-          <IconButton
-            className="editor-retry"
-            icon={RefreshCw}
-            size="sm"
-            ariaLabelKey="pages.weMedia.newsroom.action.retryRun"
-            resolveText={t}
-            onSelect={onRetryRuntime}
-          />
+          <Button
+            type="text"
+            size="small"
+            className="text-action editor-retry"
+            aria-label={t(newsroomKey('action.retryRun'))}
+            onClick={onRetryRuntime}
+          >
+            {t(newsroomKey('action.retry'))}
+          </Button>
         ) : null}
       </div>
 

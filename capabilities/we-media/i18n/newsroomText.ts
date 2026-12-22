@@ -14,6 +14,7 @@ export const newsroomText = {
     loading: '加载中…',
     dash: '—',
     action: {
+      retry: '重试',
       retryRun: '重试读取运行状态'
     },
     pill: {
@@ -87,7 +88,10 @@ export const newsroomText = {
     },
     pool: {
       materialTitle: '候选素材',
+      demoBadge: '演示数据',
       demoNote: '演示数据 · 尚未接入真实候选',
+      demoEmptyLabel: '演示数据 · 暂无真实候选',
+      demoMeta: '示例 · 入库 {stored}/{total}',
       materialSub: '先积累 · 待选用',
       viewTitle: '候选观点',
       viewSub: '先积累 · 待巳蛇选',
@@ -216,6 +220,7 @@ export const newsroomText = {
     loading: 'Loading…',
     dash: '—',
     action: {
+      retry: 'Retry',
       retryRun: 'Retry reading run status'
     },
     pill: {
@@ -289,7 +294,10 @@ export const newsroomText = {
     },
     pool: {
       materialTitle: 'Candidate material',
-      demoNote: 'Demo data · real candidates not connected yet',
+      demoBadge: 'Demo data',
+      demoNote: 'Sample data · real candidates not connected yet',
+      demoEmptyLabel: 'Sample data · no real candidates yet',
+      demoMeta: 'Sample · stored {stored}/{total}',
       materialSub: 'Accumulated · awaiting selection',
       viewTitle: 'Candidate angles',
       viewSub: "Accumulated · awaiting Snake's pick",

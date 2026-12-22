@@ -216,9 +216,9 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelectorAll('.cand')).toHaveLength(18)
     expect(el.querySelectorAll('.cand.rejected')).toHaveLength(2)
     expect(el.querySelectorAll('.cand-note')).toHaveLength(2)
-    expect(el.querySelector('.cand-note')?.textContent).toBe('演示数据 · 尚未接入真实候选')
-    expect(el.querySelector('.mat-panel .panel-h .meta')?.textContent).toBe('入库 8/9')
-    expect(el.querySelector('.view-panel .panel-h .meta')?.textContent).toBe('入库 8/9')
+    expect(el.querySelector('.cand-note')?.textContent ?? '').toContain('演示数据')
+    expect(el.querySelector('.mat-panel .panel-h .meta')?.textContent).toBe('示例 · 入库 8/9')
+    expect(el.querySelector('.view-panel .panel-h .meta')?.textContent).toBe('示例 · 入库 8/9')
     expect(el.querySelector('.cand-row')?.textContent ?? '').not.toContain('0/0')
     expect(el.querySelector('.cand-row .state-view__action')).toBeNull()
 
@@ -302,7 +302,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     await settle()
     expect(el.querySelector('#detail .cand-detail')).not.toBeNull()
     expect(el.querySelector('#detail .kicker')?.textContent).toBe('候选观点 · 详情 · 尚未成帖')
-    expect(el.querySelector('#detail .cd-demo')?.textContent).toBe('演示数据 · 尚未接入真实候选')
+    expect(el.querySelector('#detail .cd-demo')?.textContent ?? '').toContain('演示数据')
     expect(el.querySelector('#detail .cd-cols')).not.toBeNull()
     expect(el.querySelector('#detail .flow')).toBeNull()
     expect(el.querySelector('#detail .cd-intake')?.textContent ?? '').toContain('巳蛇 · 编辑部主任')
@@ -401,6 +401,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(bodyText).not.toContain('BUSY')
     const retry = el.querySelector('.editor-status button') as HTMLButtonElement | null
     expect(retry).not.toBeNull()
+    expect(retry?.textContent).toBe('重试')
     expect(retry?.getAttribute('aria-label')).toBe('重试读取运行状态')
     const beforeDetail = el.querySelector('#detail')?.textContent
     act(() => { retry!.click() })
