@@ -10,7 +10,7 @@ supported yet.
 - The desktop shell starts with `pnpm dev`.
 - Model providers can be added, enabled, and given an API key.
 - A default model can be selected for agents and assistants.
-- Agent sessions can run with the bundled `market-intelligence` product.
+- Agent sessions can run with the bundled product.
 - The dashboard, macro calendar, source configuration, and analyst agent are reachable from the
   product.
 - The daily briefing reads the collected evidence and can be generated from the briefing page.
@@ -97,11 +97,11 @@ hiding it.
 
 ## Product limits
 
-- Market intelligence is decision support, not investment advice.
+- MacroBay is decision support, not investment advice.
 - There is no order execution, portfolio management, or brokerage connection.
 - Analysis quality depends on the sources, credentials, and data the user configures.
 - A missing source produces an explicit gap; it is not silently replaced.
-- The agent selection page has no entry point right now: **Intelligence** lands directly on the
+- The agent selection page has no entry point right now: **Crypto** lands directly on the
   dashboard.
 
 ### News, interpretation, and notifications
