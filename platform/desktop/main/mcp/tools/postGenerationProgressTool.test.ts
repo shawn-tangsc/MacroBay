@@ -5,7 +5,7 @@ import type { McpServerTool } from '../../../../mcp/server'
 import { resetPostDispatchDedupeForTest } from '@platform/ai/agent/capabilities/postGeneration'
 import type { PostGenerationProgress } from '@platform/ai/agent/capabilities/postGeneration'
 import { createDshMcpToolsProvider } from '../../composition/dshMcpToolsProvider'
-import { createGeneratePostTool, forgetPostTicketsForTest } from './generatePostTool'
+import { forgetPostTicketsForTest, rememberPostTicket } from './generatePostTool'
 import { createPostGenerationProgressTool, PROGRESS_DONE, PROGRESS_NOT_FOUND, progressLineOf } from './postGenerationProgressTool'
 
 /**
@@ -26,21 +26,14 @@ beforeEach(() => {
   resetPostDispatchDedupeForTest()
 })
 
-const QUOTED = { text: '被引用正文\n素材 id：item-binance-square-news:398483682207362', title: '被引用标题', lookup: 'push-record' as const }
-
-/** 受理一单：runner 在「建第一条记录之前」回调 onStart 交出单号。 */
+/**
+ * 巳蛇挑选起单后才会产生单号（2026-12-23：`generate_post` 改投候选，不再直接起单/发票据）；
+ * 进度口仍按票据查巳蛇挑选产生的订单。
+ */
 async function acceptOne(): Promise<string> {
-  const tool = createGeneratePostTool({
-    runner: () => async (input) => {
-      input?.onStart?.('postgen:巳蛇 · 生成帖子 · 某帖@2026-12-13T22:00:00.000Z')
-      return { ok: true, detail: '通过', seconds: 20 }
-    },
-    readMaterial: () => QUOTED,
-    deliverFailure: async () => 'delivered',
-    rememberOrigin: () => undefined
-  })
-  const result = await tool.call!({})
-  return String((result as ToolResult).structuredContent?.ticket ?? '')
+  const ticket = 'p-20261213-abc1'
+  rememberPostTicket(ticket, 'postgen:巳蛇 · 生成帖子 · 某帖@2026-12-13T22:00:00.000Z')
+  return ticket
 }
 
 const progressToolOf = (progress: PostGenerationProgress | undefined) => createPostGenerationProgressTool({

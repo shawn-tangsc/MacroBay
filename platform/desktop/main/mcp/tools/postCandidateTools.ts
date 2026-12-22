@@ -64,6 +64,20 @@ export function setPostCandidateToolPorts(next: PostCandidateToolPorts | null): 
   ports = next
 }
 
+/**
+ * 平台内其它工具（`generate_post` 改投候选）复用同一份候选入池 handler：
+ * 不另开注册口、不直接读库；未接线如实回 not-wired。
+ */
+export async function submitCandidateViaPorts(input: unknown, context: CandidateToolContext = {}): Promise<unknown> {
+  const handler = ports?.submit
+  if (handler === undefined) return { ok: false, reason: 'not-wired' }
+  try {
+    return await handler(input, context)
+  } catch (error) {
+    return { ok: false, reason: 'tool-error', detail: error instanceof Error ? error.message : String(error) }
+  }
+}
+
 function textOf(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined
 }
