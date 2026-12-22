@@ -27,6 +27,7 @@ import { createPublishChannelPostTool } from '../mcp/tools/publishChannelPostToo
 import { createPublishRevisionTool } from '../mcp/tools/publishRevisionTool'
 import { createUpdateWorkStatusTool } from '../mcp/tools/updateWorkStatusTool'
 import { createReadChannelAttachmentTool } from '../mcp/tools/readChannelAttachmentTool'
+import { createPostCandidateTools } from '../mcp/tools/postCandidateTools'
 import { wrapToolWithAnalysisBudget } from '@platform/ai/agent/capabilities/runtime'
 
 export function createDshMcpToolsProvider(input: {
@@ -40,6 +41,8 @@ export function createDshMcpToolsProvider(input: {
   let askBotToolCache: McpServerTool | null = null
   /** 巳蛇自己发帖：同一台服务；权限在工具里按单次凭据判。 */
   let publishToolCache: McpServerTool | null = null
+  /** 候选池（S3）五把工具：handler 由 we-media 通过 setPostCandidateToolPorts 注册，平台只挂外壳。 */
+  const candidateTools = createPostCandidateTools({ log: input.log })
   const publishTool = (): McpServerTool => (publishToolCache ??= createPublishChannelPostTool())
   const askBotTool = (): McpServerTool => {
     if (askBotToolCache === null) askBotToolCache = createAskBotPlatformTool({ log: input.log })
@@ -48,7 +51,7 @@ export function createDshMcpToolsProvider(input: {
   return createDshMcpProvider({
     // `ask_bot` 就是这份清单里的一把工具：同一台服务、一次握手、一份配置。
     // 每把工具都包上分析预算账：只有 `beginAnalysisToolLedger` 期间才计数/拒绝，平时原样透传。
-    resolveTools: () => resolveDshTools({}, [askBotTool(), publishTool(), createUpdateWorkStatusTool({ log: input.log }), createGeneratePostTool({ log: input.log }), createPostGenerationProgressTool({ log: input.log }), createGetPostRecordTool({ log: (event, fields) => input.log(event, fields) }), createRevisePostTool({ log: (event, fields) => input.log(event, fields) }), createPublishRevisionTool({ log: (event, fields) => input.log(event, fields) }), createSubmitDeliveryTool({ log: input.log }), createAddGroupMembersTool({ log: input.log }), createReportFinishedTool({ log: input.log }), createReadChannelAttachmentTool({ log: (event, fields) => input.log(event, fields) })])
+    resolveTools: () => resolveDshTools({}, [...candidateTools, askBotTool(), publishTool(), createUpdateWorkStatusTool({ log: input.log }), createGeneratePostTool({ log: input.log }), createPostGenerationProgressTool({ log: input.log }), createGetPostRecordTool({ log: (event, fields) => input.log(event, fields) }), createRevisePostTool({ log: (event, fields) => input.log(event, fields) }), createPublishRevisionTool({ log: (event, fields) => input.log(event, fields) }), createSubmitDeliveryTool({ log: input.log }), createAddGroupMembersTool({ log: input.log }), createReportFinishedTool({ log: input.log }), createReadChannelAttachmentTool({ log: (event, fields) => input.log(event, fields) })])
       .map((tool) => wrapToolWithAnalysisBudget(tool, { log: (event, fields) => input.log(event, fields) })),
     startServer: ({ tools, onEvent }) => input.startServer({ tools, onEvent }),
     stopServer: () => input.stopServer(),

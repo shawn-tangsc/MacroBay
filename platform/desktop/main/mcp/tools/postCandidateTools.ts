@@ -1,0 +1,238 @@
+/**
+ * Owner: platform/desktop/main/composition。
+ *
+ * 候选池（S3）五把 MCP 工具的**外壳**：
+ * `submit_post_candidate` / `get_post_candidate` / `read_post_candidate` /
+ * `decide_post_candidate` / `retry_post_candidate`。
+ *
+ * ## 只做转发，不写业务
+ * - 形状校验、幂等、状态机、sessionId 校验、初读结论与有效期全在 we-media 侧；
+ *   这里只定义工具的入参 schema、把参数原样交给 we-media 通过 `setPostCandidateToolPorts` 注册的 handler，
+ *   再把结果投影成 MCP 的两种形状（文本 + `structuredContent`）。平台不 import 能力代码。
+ * - `read_post_candidate` 可能返回图片：we-media handler 可返回现成的 MCP 结果（带 `content` 数组，
+ *   内含标准 image 块），这里原样透出，不改写、不把 base64 写日志。
+ *
+ * ## 身份边界（如实写）
+ * 这台 MCP 服务所有 bot 共用一份工具表、`call(input)` 没有调用者身份：
+ * - `submittedBy` 是调用方**声明**，只校验形状并记录，不假装验明正身；
+ * - `read`/`decide` 的 `sessionId` 由 we-media 的 gate job 写进给巳蛇的唤醒消息并在候选上 CAS 校验，
+ *   这是真正的门；`get` 只读元数据。
+ *
+ * ## 回执口径
+ * `submit_post_candidate` 成功只说「已提交，待巳蛇初读」+ 候选 id，**不说已入池/已入库**。
+ */
+import type { McpServerTool, McpToolCallResult } from '../../../../mcp/server'
+
+export const CANDIDATE_TOOL_NAMES = Object.freeze([
+  'submit_post_candidate',
+  'get_post_candidate',
+  'read_post_candidate',
+  'decide_post_candidate',
+  'retry_post_candidate'
+] as const)
+
+/** 候选工具未接线（能力没启动 / 帖子库没打开）时的固定话，模型照此如实说，不编。 */
+export const CANDIDATE_TOOLS_NOT_WIRED = '候选工具未接线（候选能力没启动或帖子库没打开），现在不能提交或查询；请如实说未接线，不要编结果。'
+
+export type CandidateToolContext = Readonly<{ agentId?: string; agentSessionId?: string }>
+
+/**
+ * we-media 注册进来的 handler：参数原样转交。
+ * `read` 的返回值可以是普通对象，也可以是 MCP 形状（含 `content` 数组，用标准 image 块回图）。
+ */
+export type PostCandidateToolPorts = Readonly<{
+  submit: (input: unknown, context: CandidateToolContext) => Promise<unknown> | unknown
+  get: (input: unknown) => Promise<unknown> | unknown
+  read: (input: unknown) => Promise<unknown> | unknown
+  decide: (input: unknown, context: CandidateToolContext) => Promise<unknown> | unknown
+  retry: (input: unknown) => Promise<unknown> | unknown
+}>
+
+let ports: PostCandidateToolPorts | null = null
+
+/** we-media 启动时注册一次；传 null 清除（测试/卸载）。不注册时工具如实回「未接线」。 */
+export function setPostCandidateToolPorts(next: PostCandidateToolPorts | null): void {
+  ports = next
+}
+
+function textOf(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined
+}
+
+function isMcpResultShaped(value: unknown): value is McpToolCallResult {
+  return value !== null && typeof value === 'object' && Array.isArray((value as { content?: unknown }).content)
+}
+
+function notWired(): McpToolCallResult {
+  return {
+    isError: true,
+    content: [{ type: 'text', text: CANDIDATE_TOOLS_NOT_WIRED }],
+    structuredContent: { ok: false, reason: 'not-wired' }
+  }
+}
+
+/** 把 we-media handler 的返回投影成 MCP 结果：普通对象 → 文本 + structuredContent；MCP 形状原样透出。 */
+function toMcpResult(value: unknown, options: Readonly<{ submit?: boolean }> = {}): McpToolCallResult {
+  if (isMcpResultShaped(value)) return value
+  const structured = value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined
+  const base = structured === undefined ? {} : { structuredContent: structured }
+
+  if (structured?.ok === false) {
+    const reason = textOf(structured.reason) ?? textOf(structured.reasonCode) ?? 'failed'
+    const text = textOf(structured.detail) ?? textOf(structured.message) ?? `候选工具失败（${reason}）。`
+    return { isError: true, content: [{ type: 'text', text }], ...base }
+  }
+
+  if (options.submit === true && structured !== undefined) {
+    const candidate = structured.candidate !== null && typeof structured.candidate === 'object'
+      ? structured.candidate as Record<string, unknown>
+      : undefined
+    const candidateId = textOf(structured.candidateId) ?? textOf(candidate?.id)
+    const duplicate = structured.duplicate === true || structured.idempotent === true
+    const receipt = candidateId === undefined
+      ? '已提交，待巳蛇初读。'
+      : `已提交，待巳蛇初读。候选 id：${candidateId}${duplicate ? '（重复提交，返回同一候选，未重复入池）' : ''}`
+    return { content: [{ type: 'text', text: receipt }], ...base }
+  }
+
+  const text = value === undefined ? 'null' : JSON.stringify(value)
+  return { content: [{ type: 'text', text }], ...base }
+}
+
+async function callPort(
+  handler: ((input: unknown, context: CandidateToolContext) => Promise<unknown> | unknown) | undefined,
+  input: unknown,
+  context: CandidateToolContext,
+  options: Readonly<{ submit?: boolean }> = {}
+): Promise<McpToolCallResult> {
+  if (handler === undefined) return notWired()
+  try {
+    return toMcpResult(await handler(input, context), options)
+  } catch (error) {
+    const message = error instanceof Error && error.message !== '' ? error.message : 'unknown'
+    return {
+      isError: true,
+      content: [{ type: 'text', text: `候选工具执行出错：${message}` }],
+      structuredContent: { ok: false, reason: 'tool-error' }
+    }
+  }
+}
+
+const timeField = {
+  description: '时刻（ISO 字符串或毫秒时间戳）'
+}
+
+export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, fields?: Record<string, unknown>) => void }> = {}): readonly McpServerTool[] {
+  const call = async (
+    name: string,
+    handler: PostCandidateToolPorts['submit'] | undefined,
+    input: unknown,
+    options: Readonly<{ submit?: boolean }> = {}
+  ): Promise<McpToolCallResult> => {
+    deps.log?.('candidate-tool-called', { name, wired: handler !== undefined })
+    return await callPort(handler, input, {}, options)
+  }
+
+  return [
+    {
+      name: 'submit_post_candidate',
+      description:
+        '把一条候选素材或候选观点投给巳蛇初读（入池主入口）。'
+        + '素材池 pool=material、观点池 pool=view；contentKind 是 text/image/link。'
+        + '正文 text 必传；链接给 url，图片给 imageUrl（图片由主进程下载，失败不影响候选落库）。'
+        + 'submittedBy 填你自己的角色名或 agentId（当前 MCP 拿不到调用者身份，这里如实记录声明值，不猜）。'
+        + '成功只表示「已提交，待巳蛇初读」并返回候选 id，不等于已入池；同一个 idempotencyKey 重放返回同一候选。'
+        + '用户口头要求放 userRequest（只限转达真实用户原话，不得自造）。',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          pool: { type: 'string', enum: ['material', 'view'], description: 'material=候选素材，view=候选观点' },
+          contentKind: { type: 'string', enum: ['text', 'image', 'link'], description: '内容类型' },
+          text: { type: 'string', description: '正文/观点原文；文字类必传' },
+          title: { type: 'string', description: '标题（可空）' },
+          url: { type: 'string', description: '链接（contentKind=link 时给；仅 http/https）' },
+          imageUrl: { type: 'string', description: '图片地址（contentKind=image 时给；主进程下载，≤2MB，png/jpeg/webp）' },
+          sourceKind: { type: 'string', enum: ['news', 'analysis', 'published', 'external', 'user', 'unknown'], description: '来源类型' },
+          sourceRef: { type: 'string', description: '来源引用（如新闻/分析条目的 id）' },
+          sourceLabel: { type: 'string', description: '来源显示名' },
+          sourcePublishedAt: { ...timeField, description: '来源发布时间（ISO 字符串或毫秒时间戳）' },
+          eventAt: { ...timeField, description: '事件发生时间（ISO 字符串或毫秒时间戳）' },
+          userRequest: { type: 'string', description: '真实用户口头要求原文（转达用户原话时带，不得自造）' },
+          idempotencyKey: { type: 'string', description: '幂等键：同一键重放不重复入池' },
+          submittedBy: { type: 'string', description: '提交方角色名或 agentId（必填；声明值，平台不验证）' },
+          submittedByLabel: { type: 'string', description: '提交方显示名（可选）' }
+        },
+        required: ['pool', 'contentKind', 'text', 'submittedBy']
+      },
+      call: async (raw: unknown) => await call('submit_post_candidate', ports?.submit, raw, { submit: true })
+    },
+    {
+      name: 'get_post_candidate',
+      description:
+        '按候选 id 查询一条候选的状态（只读元数据：待初读/可写入池/初读不写/判定未成/已过期/已选进订单/已用/已作废、能不能写、有效期、初读时刻与理由、提交方与来源）。'
+        + '不返回图片字节与链接抓取正文；查不到就如实说查不到，不猜。',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          candidateId: { type: 'string', description: '候选 id（submit_post_candidate 返回的那个）' }
+        },
+        required: ['candidateId']
+      },
+      call: async (raw: unknown) => await call('get_post_candidate', ports?.get, raw)
+    },
+    {
+      name: 'read_post_candidate',
+      description:
+        '初读用：读本次初读会话里一条待初读候选的内容——正文原文、提供方与来源、图片（以图片内容块返回；看不到图就如实说读不了，不要猜图里内容，记判定未成）、链接由主进程读取正文。'
+        + 'sessionId 用唤醒消息里给的那一个；只允许本次会话待初读的候选。',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          sessionId: { type: 'string', description: '初读会话 id（唤醒消息里给的）' },
+          candidateId: { type: 'string', description: '候选 id' }
+        },
+        required: ['sessionId', 'candidateId']
+      },
+      call: async (raw: unknown) => await call('read_post_candidate', ports?.read, raw)
+    },
+    {
+      name: 'decide_post_candidate',
+      description:
+        '初读用：对一条待初读候选给出结论（accept=进池可写，reject=初读不写，failed=判定未成）。'
+        + 'accept 必须 canWrite=writable 并给有效期 validityKind（duration 带 validityHours>0，或 until_next_release 带具体 validUntil 时刻，或 none）；'
+        + 'reject 必须 canWrite=unwritable、validityKind=none 并写理由；failed 必须写理由。形状不合会被拒绝，不要猜默认值。'
+        + '理由 reason 会原样展示给用户。',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          sessionId: { type: 'string', description: '初读会话 id（唤醒消息里给的）' },
+          candidateId: { type: 'string', description: '候选 id' },
+          outcome: { type: 'string', enum: ['accept', 'reject', 'failed'], description: '初读结论' },
+          canWrite: { type: 'string', enum: ['writable', 'unwritable'], description: '能否引用来写帖' },
+          validityKind: { type: 'string', enum: ['duration', 'until_next_release', 'none'], description: '有效期类型' },
+          validityHours: { type: 'number', description: 'validityKind=duration 时的有效小时数（>0）' },
+          validUntil: { ...timeField, description: 'validityKind=until_next_release 时的到期时刻（ISO 或毫秒，必须晚于现在）' },
+          reason: { type: 'string', description: '初读结论的理由（原样展示给用户）' }
+        },
+        required: ['sessionId', 'candidateId', 'outcome']
+      },
+      call: async (raw: unknown) => await call('decide_post_candidate', ports?.decide, raw)
+    },
+    {
+      name: 'retry_post_candidate',
+      description:
+        '对判定未成（gate_failed）的候选重试初读：回到待初读并重新排队；只有 gate_failed 可以重试，已判/已过期/已作废不可重试。',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          candidateId: { type: 'string', description: '候选 id' },
+          reason: { type: 'string', description: '重试说明（可空）' }
+        },
+        required: ['candidateId']
+      },
+      call: async (raw: unknown) => await call('retry_post_candidate', ports?.retry, raw)
+    }
+  ]
+}
