@@ -38,6 +38,17 @@ export const cryptoProductManifest = {
         order: 10,
         // 首页由壳层内置页声明（用户 2026-12-15：首页进通用层），产品不再抢默认落点。
         module: './desktop/pages/intelligence'
+      },
+      {
+        // 戌狗 · 合约驾驶舱详情页（2026-12-22）：路由级新页面，与抽屉共用同一份内容。
+        // 隐藏页：不进左侧主菜单，只由首页戌狗节点按 capabilityId 打开（用户 2026-12-22 定）。
+        id: 'perp-cockpit',
+        title: { 'zh-CN': '戌狗 · 合约驾驶舱', 'en-US': 'Dog · Contract Cockpit' },
+        icon: 'chart-candlestick',
+        order: 20,
+        hidden: true,
+        capabilityId: 'derivatives',
+        module: './desktop/pages/perp-cockpit'
       }
     ],
     /* 首页真实模式的页头动作（§9.12，用户 2026-12-18 真机）：立即分析 + 生成帖子。

@@ -11,6 +11,7 @@ import { POST_BOARD_IPC_METHODS, POST_RUN_SOURCE_IPC_METHODS } from '@capabiliti
 import { cryptoProductManifest } from './product.manifest'
 import { capabilityTools } from '@capabilities/generated/capabilityTools'
 import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
+import { productMenuEntries } from '@products/generated/shellRegistry'
 
 describe('market-intelligence product manifest', () => {
   it('localizes the module display name shown by the shell', () => {
@@ -35,8 +36,33 @@ describe('market-intelligence product manifest', () => {
         order: 10,
         // 首页已移到壳层内置页（`builtInWorkspacePages`），产品不再声明默认落点（用户 2026-12-15）。
         module: './desktop/pages/intelligence'
+      },
+      {
+        // 戌狗 · 合约驾驶舱详情页：路由级页面，与抽屉共用同一份内容；隐藏页不进主菜单。
+        id: 'perp-cockpit',
+        title: { 'zh-CN': '戌狗 · 合约驾驶舱', 'en-US': 'Dog · Contract Cockpit' },
+        icon: 'chart-candlestick',
+        order: 20,
+        hidden: true,
+        capabilityId: 'derivatives',
+        module: './desktop/pages/perp-cockpit'
       }
     ])
+
+    const pages = cryptoProductManifest.shellContributions?.menuPages ?? []
+    const visible = pages.filter((page) => !('hidden' in page) || page.hidden !== true)
+    expect(visible.map((page) => page.id)).toEqual(['intelligence'])
+    expect(visible.map((page) => page.title['zh-CN'])).toEqual(['数字货币'])
+    // 生成注册表已带上隐藏页，侧栏按 hidden 过滤后只剩数字货币（平台侧过滤，此处锁生成物）。
+    expect(productMenuEntries.find((entry) => entry.id === 'crypto.perp-cockpit')).toMatchObject({
+      productId: 'crypto',
+      hidden: true,
+      capabilityId: 'derivatives',
+      routePath: '/crypto/perp-cockpit'
+    })
+    expect(productMenuEntries
+      .filter((entry) => entry.productId === 'crypto' && (!('hidden' in entry) || entry.hidden !== true))
+      .map((entry) => entry.title['zh-CN'])).toEqual(['数字货币'])
 
     const preservedMethods = [
       'intelligence.getDetail',
