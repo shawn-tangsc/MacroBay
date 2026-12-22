@@ -4,6 +4,7 @@ import type { NewsSentimentQuery } from '../schema/newsSentiment'
 import type { createIntelligenceService } from '../application/intelligenceService'
 import type { IntelligenceReadPort } from '../public-query/intelligenceReadPort'
 import { INTELLIGENCE_IPC_CHANNELS } from '../contracts/intelligenceIpcMethods'
+import type { SquareHotTopicsBoardView } from '../contracts/squareHotTopicsBoard'
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '../jobs/jobIds'
 
 /**
@@ -27,6 +28,8 @@ export type IntelligenceIpcServicePorts = Readonly<{
     rebuildStorage?: () => Readonly<{ quarantinedCopy?: string }>
     scoring?: unknown
     readPatrol?: () => unknown
+    /** 当前榜只读（申猴·情报黑市）：过期仍带 rows，从没抓到过返回 not-captured。 */
+    readBoard?: () => SquareHotTopicsBoardView
   }>
   /** 六条情报只读查询（新闻情绪快照/序列、相关事件、影响时间线、来源健康、证据摘录）。 */
   queries?: IntelligenceReadPort
@@ -146,6 +149,12 @@ export function registerIntelligenceIpc(
     const readPatrol = newsSentiment()?.readPatrol
     if (readPatrol === undefined) throw new Error('Hot topics patrol is unavailable.')
     return readPatrol()
+  })
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.getSquareHotTopicsBoard, async () => {
+    const readBoard = newsSentiment()?.readBoard
+    if (readBoard === undefined) throw new Error('Square hot topics board is unavailable.')
+    return readBoard()
   })
 
   register(productId, INTELLIGENCE_IPC_CHANNELS.getNewsSentimentItem, async (payload) => {

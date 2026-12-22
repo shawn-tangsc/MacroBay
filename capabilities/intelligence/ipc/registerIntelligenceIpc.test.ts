@@ -71,6 +71,8 @@ describe('intelligence capability IPC registration', () => {
       .rejects.toThrow('News sentiment is unavailable.')
     await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.getNewsSentimentPatrol)!({}))
       .rejects.toThrow('Hot topics patrol is unavailable.')
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.getSquareHotTopicsBoard)!({}))
+      .rejects.toThrow('Square hot topics board is unavailable.')
     await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.rebuildNewsSentiment)!({}))
       .rejects.toThrow('News sentiment is unavailable.')
     await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.querySentimentSnapshot)!({}))
@@ -114,6 +116,23 @@ describe('intelligence capability IPC registration', () => {
       { jobIds: ['market-intelligence.scoreNewsSentiment'], payload: {} }
     ])
     expect(saved).toEqual([{ enabled: false }])
+  })
+
+  it('serves the square hot topics board through the injected readBoard port', async () => {
+    const { handlers, register } = collector()
+    const board = {
+      state: 'expired' as const,
+      capturedAt: '2026-12-23T01:00:00.000Z',
+      sourcePage: 'https://www.binance.com/en/square/trends',
+      rows: [{ rank: 1, topicTag: '#BTC', topicUrl: 'https://www.binance.com/en/square/hashtag/BTC', coinSymbol: 'BTC' }]
+    }
+    registerIntelligenceIpc(register as never, 'test-product', servicePorts({
+      newsSentiment: {
+        readBoard: () => board
+      }
+    }))
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.getSquareHotTopicsBoard)!({}))
+      .resolves.toEqual(board)
   })
 
   it('forwards the six read queries after payload validation', async () => {

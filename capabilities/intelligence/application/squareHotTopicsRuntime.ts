@@ -8,6 +8,7 @@ import type { SourceProfileStore } from '@capabilities/data-sources'
 
 import { buildAnalysisTaskMessages } from '../analysis/analysisTaskMessage'
 import { INTELLIGENCE_MONKEY_AGENT_ID } from '../agents/roles'
+import type { SquareHotTopicsBoardView } from '../contracts/squareHotTopicsBoard'
 import { createNewsSentimentLocalAsk } from '../news-sentiment/newsSentimentLocalAsk'
 import type { NewsSentimentSettings } from '../schema/newsSentiment'
 import { createSquareHotTopicsCollector, type PlatformPageRead } from '../square-hot-topics/squareHotTopicsCollector'
@@ -20,8 +21,51 @@ import {
   runSquareHotTopicsDailySummary,
   runSquareHotTopicsPatrol
 } from '../square-hot-topics/squareHotTopicsPatrolRun'
-import { createSquareHotTopicsStore, squareHotTopicsStoragePolicy } from '../square-hot-topics/squareHotTopicsStore'
+import {
+  createSquareHotTopicsStore,
+  squareHotTopicsStoragePolicy,
+  type SquareHotTopicTopicState,
+  type SquareHotTopicsLatest
+} from '../square-hot-topics/squareHotTopicsStore'
 import { setSquareHotTopicsReader } from '../square-hot-topics/squareHotTopicsTool'
+
+/** 当前榜只读视图的数据来源（store 的两个读口；同一份 store，不开第二份库）。 */
+export type SquareHotTopicsBoardSource = Readonly<{
+  readLatest: (now: string) => SquareHotTopicsLatest | undefined
+  listTopicStates: () => readonly SquareHotTopicTopicState[]
+}>
+
+/**
+ * 把最近一次抓取与逐话题状态合成「当前榜」。`listTopicStates` 不带币种/涨跌，
+ * 按 rank+topicUrl 从 capture 行合并；过期仍带 rows（页面照常显示旧榜并标过期）。
+ * 从没抓到过才是 not-captured；读库异常照旧抛出，不冒充「没有」。
+ */
+export function buildSquareHotTopicsBoard(source: SquareHotTopicsBoardSource, now: string): SquareHotTopicsBoardView {
+  const latest = source.readLatest(now)
+  if (latest === undefined) return { state: 'not-captured' }
+  const quotes = new Map(latest.capture.items.map(item => [`${item.rank}|${item.topicUrl}`, item]))
+  const rows = source.listTopicStates().map((state) => {
+    const quote = quotes.get(`${state.rank}|${state.topicUrl}`)
+    return {
+      rank: state.rank,
+      topicTag: state.topicTag,
+      topicUrl: state.topicUrl,
+      ...(state.discussingCount === undefined ? {} : { discussingCount: state.discussingCount }),
+      ...(quote?.coinSymbol === undefined ? {} : { coinSymbol: quote.coinSymbol }),
+      ...(quote?.coinChange === undefined ? {} : { coinChange: quote.coinChange }),
+      ...(state.importance === undefined ? {} : { importance: state.importance }),
+      ...(state.eventKind === undefined ? {} : { eventKind: state.eventKind }),
+      ...(state.interpretation === undefined ? {} : { interpretation: state.interpretation }),
+      ...(state.postWorthy === undefined ? {} : { postWorthy: state.postWorthy })
+    }
+  })
+  return {
+    state: latest.stale ? 'expired' : 'ok',
+    capturedAt: latest.capture.capturedAt,
+    sourcePage: latest.capture.sourcePage,
+    rows
+  }
+}
 
 /**
  * 广场热点采集/判读的运行时块（从 intelligenceSelfRuntime 抽出，保持职责聚焦与文件体积）。
@@ -137,5 +181,11 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
     }),
     dailySummaries: squareHotTopicsStore.listDailySummaries()
   })
-  return { squareHotTopicsJob, readPatrol }
+  return {
+    squareHotTopicsJob,
+    readPatrol,
+    /** 当前榜只读（申猴·情报黑市用）：同一份 store 现读，`now` 可注入供确定性测试。 */
+    readBoard: (now: string = new Date().toISOString()): SquareHotTopicsBoardView =>
+      buildSquareHotTopicsBoard(squareHotTopicsStore, now)
+  }
 }
