@@ -13,6 +13,7 @@ import { INSTRUMENT_METADATA_TTL_MS, loadExchangeInstruments } from './instrumen
 import { okxExchangeDefinition } from '../sources/exchanges/okx'
 
 const OKX_FIELDS = { apiKey: 'okx-key-secret', apiSecret: 'okx-secret-value', passphrase: 'okx-pass-value' }
+const BINANCE_FIELDS = { apiKey: 'binance-key', apiSecret: 'binance-secret' }
 const START = '2026-12-23T02:00:00.000Z'
 const dirs: string[] = []
 afterEach(() => {
@@ -102,6 +103,31 @@ function okxFetch(mock: Mock): typeof fetch {
       })
     }
     return fakeResponse({ code: '0', data: [] })
+  }) as typeof fetch
+}
+
+function binanceRoutes(): Readonly<Record<string, () => Response>> {
+  return {
+    '/sapi/v1/account/apiRestrictions': () => fakeResponse({ enableReading: true }),
+    '/api/v3/exchangeInfo': () => fakeResponse({ symbols: [{ symbol: 'BTCUSDT', baseAsset: 'BTC', quoteAsset: 'USDT', status: 'TRADING' }] }),
+    '/fapi/v1/exchangeInfo': () => fakeResponse({ symbols: [{ symbol: 'ETHUSDT', baseAsset: 'ETH', quoteAsset: 'USDT', marginAsset: 'USDT', contractSize: '1', status: 'TRADING' }] }),
+    '/api/v3/account': () => fakeResponse({ balances: [{ asset: 'BTC', free: '0.2', locked: '0' }] }),
+    '/fapi/v2/account': () => fakeResponse({ totalMarginBalance: '100', totalUnrealizedProfit: '1', positions: [] }),
+    '/dapi/v1/positionRisk': () => fakeResponse([]),
+    '/api/v3/myTrades': () => fakeResponse([]),
+    '/fapi/v1/userTrades': () => fakeResponse([]),
+    '/fapi/v1/income': () => fakeResponse([])
+  }
+}
+
+function combinedFetch(mock: Mock): typeof fetch {
+  const okx = okxFetch(mock)
+  const binance = binanceRoutes()
+  return (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url)
+    const route = binance[url.pathname]
+    if (route !== undefined) return route()
+    return okx(input as never, init)
   }) as typeof fetch
 }
 
@@ -257,5 +283,41 @@ describe('标的元数据 TTL 缓存（B2-3）', () => {
     expect(sortInstruments(stale.instruments)).toEqual(sortInstruments(first.instruments))
     expect(store.read('binance').instruments).toHaveLength(1)
     store.close()
+  })
+})
+
+describe('健康状态串行写（B2-3 阻断 1）', () => {
+  it('两条连接同时刷新后，两条健康记录都在，不互相覆盖 lastSnapshotAt', async () => {
+    const mock: Mock = { failAccounts: false, instrumentCalls: 0, balanceCalls: 0 }
+    const clock = { value: START }
+    const service = createRetrospectService({
+      dataDir: tmpDir(),
+      secretVault: memoryVault(),
+      fetch: combinedFetch(mock),
+      now: () => clock.value,
+      portfolioServiceFactory: createPortfolioService
+    })
+    await service.saveConnection({ exchangeId: 'binance' })
+    await service.testConnection({ exchangeId: 'binance', fields: BINANCE_FIELDS })
+    await service.setCredentials({ connectionId: 'binance-primary', fields: BINANCE_FIELDS })
+    await service.setConnectionEnabled({ connectionId: 'binance-primary', enabled: true })
+    await service.saveConnection({ exchangeId: 'okx' })
+    await service.testConnection({ exchangeId: 'okx', fields: OKX_FIELDS })
+    await service.setCredentials({ connectionId: 'okx-primary', fields: OKX_FIELDS })
+    await service.setConnectionEnabled({ connectionId: 'okx-primary', enabled: true })
+
+    const [binanceResult, okxResult] = await Promise.all([
+      service.refreshSnapshot({ connectionId: 'binance-primary' }),
+      service.refreshSnapshot({ connectionId: 'okx-primary' })
+    ])
+    expect(binanceResult.ok).toBe(true)
+    expect(okxResult.ok).toBe(true)
+    const state = await service.getState()
+    const binance = state.slots.find((slot) => slot.exchangeId === 'binance')!
+    const okx = state.slots.find((slot) => slot.exchangeId === 'okx')!
+    expect(binance.lastSnapshotAt).toBe(START)
+    expect(okx.lastSnapshotAt).toBe(START)
+    expect(binance.lastError).toBeNull()
+    expect(okx.lastError).toBeNull()
   })
 })

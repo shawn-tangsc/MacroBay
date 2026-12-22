@@ -20,6 +20,13 @@ import type {
 import type { EgressIpResult } from '../contracts/egressIp'
 import type { PortfolioSnapshotView } from '../contracts/portfolioSnapshot'
 import type { PortfolioService, PortfolioServiceDeps } from './portfolioService'
+import type { ConnectionHealthRecord } from './healthStore'
+
+/** 健康状态唯一串行写口：两条连接可并行取数，但 health.json 的读改写只走这一条队列。 */
+export type HealthWriter = (
+  connectionId: string,
+  mutate: (previous: ConnectionHealthRecord | undefined) => ConnectionHealthRecord
+) => Promise<void>
 
 export type RetrospectServiceDeps = Readonly<{
   dataDir: string

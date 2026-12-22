@@ -87,15 +87,20 @@ export function createRetrospectService(deps: RetrospectServiceDeps): Retrospect
     })
   }
 
-  const writeHealth = async (
+  let healthChain: Promise<void> = Promise.resolve()
+  const writeHealth = (
     connectionId: string,
-    mutate: (previous: ConnectionHealthRecord | undefined, healthDocument: HealthDocument) => ConnectionHealthRecord
+    mutate: (previous: ConnectionHealthRecord | undefined) => ConnectionHealthRecord
   ): Promise<void> => {
-    const healthDocument = await healthStore.read()
-    const previous = healthDocument.connections[connectionId]
-    const next = mutate(previous, healthDocument)
-    const connections: Record<string, ConnectionHealthRecord> = { ...healthDocument.connections, [connectionId]: next }
-    await healthStore.write({ schemaVersion: 1, connections: Object.freeze(connections) })
+    const run = healthChain.then(async () => {
+      const healthDocument = await healthStore.read()
+      const previous = healthDocument.connections[connectionId]
+      const next = mutate(previous)
+      const connections: Record<string, ConnectionHealthRecord> = { ...healthDocument.connections, [connectionId]: next }
+      await healthStore.write({ schemaVersion: 1, connections: Object.freeze(connections) })
+    })
+    healthChain = run.then(() => undefined, () => undefined)
+    return run
   }
 
   const stateResult = async (): Promise<ServiceResult<RetrospectStateView>> =>
@@ -112,8 +117,8 @@ export function createRetrospectService(deps: RetrospectServiceDeps): Retrospect
     fetchImpl: deps.fetch,
     ...(deps.log === undefined ? {} : { log: deps.log }),
     connectionStore,
-    healthStore,
     credentialStore,
+    writeHealth,
     readState: buildState
   })
 
@@ -483,9 +488,7 @@ export function createRetrospectService(deps: RetrospectServiceDeps): Retrospect
         connection.connectionId === record.connectionId ? updated : connection)
       await connectionStore.write({ ...document, connections: Object.freeze(connections) })
       const empty = emptyConnectionHealth(record.exchangeId, definition.permissionChecks.map((check) => check.id))
-      const healthDocument = await healthStore.read()
-      const nextHealth: Record<string, ConnectionHealthRecord> = { ...healthDocument.connections, [record.connectionId]: empty }
-      await healthStore.write({ schemaVersion: 1, connections: Object.freeze(nextHealth) })
+      await writeHealth(record.connectionId, () => empty)
       log('info', 'retrospect.connection.credentials-cleared', { connectionId: record.connectionId, exchangeId: record.exchangeId })
       return stateResult()
     })

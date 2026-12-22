@@ -11,11 +11,47 @@ export const retrospectActorDeclaration: WorkLogActorDeclaration = {
   "enabled": true,
   "payloadSchemaVersion": 1,
   "payload": {
-    "fields": []
+    "fields": [
+      {
+        "name": "connection",
+        "records": "这条快照同步属于哪条连接（connectionId + 交易所）",
+        "whenMissing": "unavailable",
+        "visible": true,
+        "labelKeys": [
+          "pages.intelligence.portal.dashboard.workLog.field.horse.connection"
+        ]
+      },
+      {
+        "name": "snapshotStatus",
+        "records": "这次同步的结果（succeeded / failed / skipped 与快照状态）",
+        "whenMissing": "unavailable",
+        "visible": true,
+        "labelKeys": [
+          "pages.intelligence.portal.dashboard.workLog.field.horse.snapshotStatus"
+        ]
+      },
+      {
+        "name": "reasons",
+        "records": "未成功时的原因码列表（闭集），不记正文与凭据",
+        "whenMissing": "empty",
+        "visible": true,
+        "labelKeys": [
+          "pages.intelligence.portal.dashboard.workLog.field.horse.reasons"
+        ]
+      }
+    ]
   },
-  "writePoints": [],
-  "eventKinds": [],
-  "titleKeys": [],
-  "detailRef": [],
-  "explicitlyExcluded": "B2 入口片已启用（首页节点待命、可打开驾驶舱），但不提前挂写点；B2-C 补快照同步写点，交易同步/对账与单笔复盘写点随 B3/B4 补齐。只记同步、对账与复盘的工作记录，不记正文。"
+  "writePoints": [
+    "W1"
+  ],
+  "eventKinds": [
+    "work"
+  ],
+  "titleKeys": [
+    "pages.intelligence.portal.dashboard.workLog.title.horse.snapshot"
+  ],
+  "detailRef": [
+    "snapshot"
+  ],
+  "explicitlyExcluded": "B2 起快照同步写点已落（start → finish/fail/stop skipped）；交易同步/对账与单笔复盘写点随 B3/B4 补齐。只记连接、结果与原因码，不记正文、凭据与完整外部响应。"
 }

@@ -366,6 +366,36 @@ describe('持仓聚合与同口径合计（B2-2）', () => {
     })
   })
 
+  it('币安同时有 USD-M ETH 与币本位 BTCUSD_PERP：ETH 合计不含 coin-m 空组成，不支持市场进独立桶，合计仍 complete', () => {
+    const result = aggregatePortfolio({
+      slots: [slotOf({ exchangeId: 'binance' })],
+      snapshots: [snapshotOf('binance-primary', 'binance', [
+        positionAccount([
+          position({ nativeInstrumentId: 'ETHUSDT', baseAsset: 'ETH', settlementAsset: 'USDT', notional: '4650' })
+        ]),
+        {
+          accountScope: 'coin-m',
+          kind: 'positions',
+          status: 'ok',
+          positions: [position({
+            instrumentId: null, nativeInstrumentId: 'BTCUSD_PERP', positionSide: 'long', quantity: null, quantityUnit: null,
+            nativeQuantity: '2', nativeQuantityUnit: 'contract', baseAsset: null, quoteAsset: null, settlementAsset: null,
+            contractSize: null, notional: null, availability: 'not-applicable', missingReasons: ['unsupported-market']
+          })],
+          missingReasons: []
+        }
+      ])],
+      now: NOW
+    })
+    const eth = result.coinGroups.find((group) => group.asset === 'ETH')!
+    expect(eth.longNotionalTotal).toMatchObject({ availability: 'complete', total: '4650' })
+    expect(eth.longNotionalTotal?.components).toHaveLength(1)
+    expect(eth.longNotionalTotal?.components[0]).toMatchObject({ accountScope: 'derivative', value: '4650' })
+    expect(eth.longNotionalTotal?.components.some((component) => component.accountScope === 'coin-m')).toBe(false)
+    expect(result.unsupported.map((item) => [item.nativeInstrumentId, item.nativeQuantity])).toEqual([['BTCUSD_PERP', '2']])
+    expect(result.unmapped).toEqual([])
+  })
+
   it('待接入进 excludedSources；不支持市场单列不进分组/合计/不算空；不同结算单位不混加', () => {
     const pending = aggregatePortfolio({
       slots: [slotOf({ exchangeId: 'binance' })],

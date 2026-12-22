@@ -22,7 +22,8 @@ export const workLogText = {
       monkey: { ruleTrigger: '申猴 · 情报黑市 · 新闻分析', aiAction: '申猴 · 情报黑市 · 新闻分析' },
       rooster: { aiAction: '酉鸡 · {object}' },
       // 对象是「{品种} {事件词} {数值}」（产品经理 2026-12-11 定的唯一格式，前缀已有「合约赌坊」），模板只加这一次前缀。
-      dog: { ruleTrigger: '合约赌坊 · {object}', aiAction: '合约赌坊 · {object}' }
+      dog: { ruleTrigger: '合约赌坊 · {object}', aiAction: '合约赌坊 · {object}' },
+      horse: { snapshot: '午马 · 持仓复盘 · 账户快照' }
     },
     field: {
       rat: { band: '档位', readsState: '读数状态' },
@@ -43,7 +44,8 @@ export const workLogText = {
       },
       // 布尔格子的两个词只此一处：写侧存 true/false，读侧按它翻。
       boolean: { yes: '是', no: '否' },
-      dog: { oiWindow: '持仓窗口', fundingWindow: '资金费率窗口', gaps: '缺口' }
+      dog: { oiWindow: '持仓窗口', fundingWindow: '资金费率窗口', gaps: '缺口' },
+      horse: { connection: '连接', snapshotStatus: '快照结果', reasons: '原因' }
     },
     hall: {
       title: '十二生肖殿',
@@ -320,7 +322,8 @@ export const workLogText = {
       goat: { ruleTrigger: 'Goat · Capital flows · {object}', aiAction: 'Goat · Capital flows · {object}' },
       monkey: { ruleTrigger: 'Monkey · Top stories · news analysis', aiAction: 'Monkey · Top stories · news analysis' },
       rooster: { aiAction: 'Rooster · {object}' },
-      dog: { ruleTrigger: 'Perpetual positioning · {object}', aiAction: 'Perpetual positioning · {object}' }
+      dog: { ruleTrigger: 'Perpetual positioning · {object}', aiAction: 'Perpetual positioning · {object}' },
+      horse: { snapshot: 'Horse · Position review · Account snapshot' }
     },
     field: {
       rat: { band: 'Band', readsState: 'Reading state' },
@@ -339,7 +342,8 @@ export const workLogText = {
         value: { asia: 'Asia', europe: 'Europe', us: 'Americas' }
       },
       boolean: { yes: 'Yes', no: 'No' },
-      dog: { oiWindow: 'Open-interest window', fundingWindow: 'Funding window', gaps: 'Gaps' }
+      dog: { oiWindow: 'Open-interest window', fundingWindow: 'Funding window', gaps: 'Gaps' },
+      horse: { connection: 'Connection', snapshotStatus: 'Snapshot result', reasons: 'Reasons' }
     },
     hall: {
       title: 'Zodiac hall',

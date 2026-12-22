@@ -97,9 +97,12 @@ describe('午马 v2 身份与声明（B0）', () => {
     expect(agent.roleTitle).toEqual({ 'zh-CN': '持仓复盘', 'en-US': 'Position review' })
   })
 
-  it('工作记录声明随 B2 启用（首页不再 offline），写点仍未提前声明', () => {
+  it('工作记录声明随 B2 启用（首页不再 offline），快照同步写点与标题键已落', () => {
     expect(retrospectActorDeclaration.enabled).toBe(true)
-    expect(retrospectActorDeclaration.writePoints).toEqual([])
+    expect(retrospectActorDeclaration.writePoints).toEqual(['W1'])
+    expect(retrospectActorDeclaration.eventKinds).toEqual(['work'])
+    expect(retrospectActorDeclaration.titleKeys).toEqual(['pages.intelligence.portal.dashboard.workLog.title.horse.snapshot'])
+    expect(retrospectActorDeclaration.detailRef).toEqual(['snapshot'])
     expect(retrospectActorDeclaration.explicitlyExcluded).toContain('B2')
   })
 

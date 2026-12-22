@@ -103,6 +103,9 @@ export function buildTotal(input: Readonly<{
     for (const scopeAccounts of scopes.values()) {
       let scopeMatched = false
       let scopeHealthy = true
+      const scopeHasListedOnlyPositions = input.kind !== 'spot' && scopeAccounts.some((account) =>
+        (account.positions ?? []).some((position) =>
+          position.baseAsset === null || position.missingReasons.includes('unsupported-market')))
       const failed = scopeAccounts.filter((account) => account.status !== 'ok')
       if (failed.length > 0) {
         for (const account of failed) {
@@ -188,7 +191,7 @@ export function buildTotal(input: Readonly<{
           })
         }
       }
-      if (!scopeMatched && scopeHealthy) {
+      if (!scopeMatched && scopeHealthy && !scopeHasListedOnlyPositions) {
         components.push({
           exchangeId: view.exchangeId,
           connectionId,

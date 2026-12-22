@@ -159,4 +159,46 @@ describe('账户快照任务（B2-C）', () => {
       reasonCode: 'retrospect.snapshot.invalid-payload'
     }])
   })
+
+  it('工作记录写点：成功/失败/跳过都留痕（start→finish/fail/stop skipped），不含凭据与正文', async () => {
+    const { runtime, handlers } = runtimeOf()
+    const writes: Array<Record<string, unknown>> = []
+    const refreshSnapshot = vi.fn()
+    const service = { getState: vi.fn(async () => stateOf([])), refreshSnapshot }
+    await buildRetrospectJobDefinitions(service, runtime, {
+      record: (input) => { writes.push(input as unknown as Record<string, unknown>) },
+      now: () => NOW
+    })
+    const handler = handlers.get(RETROSPECT_SNAPSHOT_JOB_ID)!
+
+    refreshSnapshot.mockResolvedValueOnce({ ok: true })
+    await handler({ connectionId: 'binance-primary' }, contextOf().context)
+    expect(writes.map((entry) => entry.event)).toEqual(['start', 'finish'])
+    expect(writes[0]).toMatchObject({
+      workKey: 'horse:snapshot:run-1',
+      actorId: 'zodiac-horse',
+      titleKey: 'pages.intelligence.portal.dashboard.workLog.title.horse.snapshot',
+      detailRef: { snapshot: 'binance-primary' },
+      payload: { connection: { connectionId: 'binance-primary' }, snapshotStatus: 'running', reasons: [] }
+    })
+    expect(writes[1]).toMatchObject({ event: 'finish', payload: { snapshotStatus: 'succeeded', reasons: [] } })
+
+    writes.length = 0
+    refreshSnapshot.mockResolvedValueOnce({ ok: false, errorCode: 'network-error' })
+    await handler({ connectionId: 'okx-primary' }, contextOf().context)
+    expect(writes.map((entry) => entry.event)).toEqual(['start', 'fail'])
+    expect(writes[1]).toMatchObject({
+      payload: { connection: { connectionId: 'okx-primary' }, snapshotStatus: 'failed', reasons: ['network-error'] }
+    })
+
+    writes.length = 0
+    refreshSnapshot.mockResolvedValueOnce({ ok: false, errorCode: 'not-enabled' })
+    await handler({ connectionId: 'okx-primary' }, contextOf().context)
+    expect(writes.map((entry) => entry.event)).toEqual(['start', 'stop'])
+    expect(writes[1]).toMatchObject({
+      terminal: 'skipped',
+      payload: { snapshotStatus: 'skipped', reasons: ['not-enabled'] }
+    })
+    expect(JSON.stringify(writes)).not.toMatch(/apiKey|apiSecret|passphrase|secret-value/u)
+  })
 })

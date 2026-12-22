@@ -15,7 +15,7 @@ import { pendingExchanges, resolveWriteTarget } from '../domain/exchangeCatalog'
 import { aggregatePortfolio } from '../domain/portfolioAggregation'
 import type { createCredentialStore } from './credentialStore'
 import type { createConnectionStore } from './connectionStore'
-import { emptyConnectionHealth, type ConnectionHealthRecord, type createHealthStore } from './healthStore'
+import { emptyConnectionHealth, type ConnectionHealthRecord } from './healthStore'
 import { createInstrumentMetadataStore } from './instrumentMetadataStore'
 import { loadExchangeInstruments } from './instrumentMetadataService'
 import { createPortfolioSnapshotStore } from './portfolioSnapshotStore'
@@ -37,7 +37,7 @@ export type PortfolioServiceDeps = Readonly<{
   fetchImpl: typeof fetch
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly<Record<string, unknown>>) => void
   connectionStore: ReturnType<typeof createConnectionStore>
-  healthStore: ReturnType<typeof createHealthStore>
+  writeHealth: (connectionId: string, mutate: (previous: ConnectionHealthRecord | undefined) => ConnectionHealthRecord) => Promise<void>
   credentialStore: ReturnType<typeof createCredentialStore>
   readState: () => Promise<RetrospectStateView>
 }>
@@ -48,17 +48,6 @@ export function createPortfolioService(deps: PortfolioServiceDeps): PortfolioSer
   const snapshotStore = createPortfolioSnapshotStore(databasePath)
   const instrumentStore = createInstrumentMetadataStore(databasePath)
   const inFlight = new Map<string, Promise<SnapshotSyncOutcome>>()
-
-  const writeHealth = async (
-    connectionId: string,
-    mutate: (previous: ConnectionHealthRecord | undefined) => ConnectionHealthRecord
-  ): Promise<void> => {
-    const healthDocument = await deps.healthStore.read()
-    const previous = healthDocument.connections[connectionId]
-    const next = mutate(previous)
-    const connections: Record<string, ConnectionHealthRecord> = { ...healthDocument.connections, [connectionId]: next }
-    await deps.healthStore.write({ schemaVersion: 1, connections: Object.freeze(connections) })
-  }
 
   const doRefresh = async (connectionId: string): Promise<SnapshotSyncOutcome> => {
     const document = await deps.connectionStore.read()
@@ -95,7 +84,7 @@ export function createPortfolioService(deps: PortfolioServiceDeps): PortfolioSer
         const errorCode = snapshot.missingReasons.find((reason) => reason !== 'wallet-unavailable')
           ?? snapshot.missingReasons[0]
           ?? 'source-unreadable'
-        await writeHealth(connectionId, (previous) => Object.freeze({
+        await deps.writeHealth(connectionId, (previous) => Object.freeze({
           ...(previous ?? emptyHealth),
           lastError: Object.freeze({ code: errorCode, at: checkedAt })
         }))
@@ -105,7 +94,7 @@ export function createPortfolioService(deps: PortfolioServiceDeps): PortfolioSer
         return { ok: false, errorCode }
       }
       snapshotStore.write(snapshot)
-      await writeHealth(connectionId, (previous) => Object.freeze({
+      await deps.writeHealth(connectionId, (previous) => Object.freeze({
         ...(previous ?? emptyHealth),
         lastSnapshotAt: checkedAt,
         lastError: null
@@ -116,7 +105,7 @@ export function createPortfolioService(deps: PortfolioServiceDeps): PortfolioSer
       return { ok: true }
     } catch {
       const errorCode: ReasonCode = 'source-unreadable'
-      await writeHealth(connectionId, (previous) => Object.freeze({
+      await deps.writeHealth(connectionId, (previous) => Object.freeze({
         ...(previous ?? emptyHealth),
         lastError: Object.freeze({ code: errorCode, at: checkedAt })
       }))
