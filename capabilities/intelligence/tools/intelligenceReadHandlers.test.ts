@@ -170,11 +170,9 @@ describe('intelligence 读工具：get_latest_conclusion', () => {
           direction: 'bearish', summary: '短期偏空', change: 'ETF 转净流出', conditions: ['ETF 继续流出']
         },
         counterEvidence: [{ statement: '资金费率仍正', evidenceRefId: 'e1' }],
-        directions: [{ horizon: 'short', direction: 'bearish', confidence: 'medium', rationale: '流出加速' }]
-      } : undefined,
-      listPredictions: (summaryId) => summaryId === 's-1' ? [
-        { asset: 'BTC', horizonEnd: '2026-12-11T10:00:00.000Z', invalidation: 'ETF 恢复净流入' }
-      ] : []
+        directions: [{ horizon: 'short', direction: 'bearish', confidence: 'medium', rationale: '流出加速' }],
+        invalidation: [{ asset: 'BTC', horizonEnd: '2026-12-11T10:00:00.000Z', text: 'ETF 恢复净流入' }]
+      } : undefined
     }
   }
 

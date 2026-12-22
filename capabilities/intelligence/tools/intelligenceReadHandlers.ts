@@ -278,14 +278,14 @@ export type LatestConclusionReadDeps = Readonly<{
         change?: string | null
         conditions?: readonly string[] | null
       }> | null
+      invalidation?: readonly Readonly<{
+        asset: string
+        horizonEnd: string
+        text: string
+      }>[]
       counterEvidence: readonly Readonly<{ statement: string; evidenceRefId: string }>[]
       directions: readonly Readonly<{ horizon: string; direction: string; confidence: string; rationale: string }>[]
     }> | undefined
-    listPredictions: (summaryId: string) => readonly Readonly<{
-      asset: string
-      horizonEnd: string
-      invalidation: string
-    }>[]
   }>
 }>
 
@@ -306,7 +306,6 @@ export async function handleGetLatestConclusionWithDeps(
   if (!latest?.summaryRef) return Object.freeze({ state: 'empty' as const, asOf, caveats: Object.freeze(['no-published-conclusion']) })
   const summary = repository.getSummary(latest.summaryRef)
   if (!summary) return Object.freeze({ state: 'empty' as const, asOf, caveats: Object.freeze(['summary-not-found']) })
-  const predictions = repository.listPredictions(latest.summaryRef)
   const conclusion = summary.conclusion
   return Object.freeze({
     state: 'available' as const,
@@ -317,10 +316,10 @@ export async function handleGetLatestConclusionWithDeps(
     summary: conclusion?.summary ?? summary.eventAssessment ?? '',
     ...(conclusion?.change ? { change: conclusion.change } : {}),
     conditions: Object.freeze([...(conclusion?.conditions ?? [])]),
-    invalidations: Object.freeze(predictions.map((prediction) => Object.freeze({
-      asset: prediction.asset,
-      horizonEnd: prediction.horizonEnd,
-      text: prediction.invalidation
+    invalidations: Object.freeze((summary.invalidation ?? []).map((entry) => Object.freeze({
+      asset: entry.asset,
+      horizonEnd: entry.horizonEnd,
+      text: entry.text
     }))),
     counterEvidence: Object.freeze(summary.counterEvidence.map((claim) => Object.freeze({
       statement: claim.statement,

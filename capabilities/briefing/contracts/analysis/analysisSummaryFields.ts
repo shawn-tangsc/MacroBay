@@ -29,6 +29,8 @@ const SUMMARY_PERSISTED_KEY_COVERAGE: Readonly<Record<keyof AnalysisSummary, tru
   supportingEvidence: true,
   counterEvidence: true,
   scenarios: true,
+  // 失效条件（S5 §9.2）：从预测行搬进结论 payload，旧记录没有它照读。
+  invalidation: true,
   directions: true,
   nextCatalysts: true,
   dataCaveats: true,

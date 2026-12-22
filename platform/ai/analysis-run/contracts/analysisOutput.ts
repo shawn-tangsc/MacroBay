@@ -173,6 +173,16 @@ export type TimelineEntry = Readonly<{
   version: number
 }>
 
+/**
+ * 结论的失效条件（S5 §9.2）：早先由预测行承载（`get_latest_conclusion` 从预测表拼出来），
+ * 预测表退役后随结论 payload 保存，不建表、不验证。
+ */
+export type ConclusionInvalidation = Readonly<{
+  asset: string
+  horizonEnd: string
+  text: string
+}>
+
 export type AnalysisOutputRedaction = Readonly<{ path: string; pattern: string }>
 
 /**
@@ -208,6 +218,8 @@ export type AnalysisSummary<
   nextCatalysts: readonly Catalyst[]
   dataCaveats: readonly string[]
   evidenceRefs: readonly string[]
+  /** 失效条件（每标的 × 期限一条，与早先预测行的 `invalidation` 同义同值）；旧记录没有它照读。 */
+  invalidation?: readonly ConclusionInvalidation[]
   judged?: Readonly<{ state: 'judged' | 'undecided'; reasonCode?: string }>
   createdAt: string
 }> & TExtra

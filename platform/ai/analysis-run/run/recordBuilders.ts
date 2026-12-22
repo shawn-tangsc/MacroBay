@@ -1,3 +1,4 @@
+import { invalidationText } from '../contracts/analysisOutput'
 import type {
   AnalysisConclusion,
   AnalysisScenarioHorizon,
@@ -66,6 +67,13 @@ export function buildAnalysisSummary<
     eventGroupId: run.eventGroupId,
     version,
     proseLanguage: proseLanguage ?? 'zh-CN',
+    // 失效条件随结论 payload 一起落（S5 §9.2）：与 `buildPredictionRecords` 同一套派生，
+    // 预测表退役后 `get_latest_conclusion` 仍拿得到「什么情况下作废」。
+    invalidation: output.scenarios.map((scenario) => ({
+      asset: scenario.asset,
+      horizonEnd: new Date(Date.parse(createdAt) + policy.horizonMs[scenario.horizon]).toISOString(),
+      text: invalidationText(scenario.invalidation)
+    })),
     ...output,
     createdAt
   }
