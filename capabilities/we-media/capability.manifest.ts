@@ -65,7 +65,14 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
   )),
   /** 读者/祖师爷能触到的入口：生成一帖（群任务一轮）。其余导出是包内装配用的内部件。 */
   entrypoints: Object.freeze([
-    Object.freeze({ id: 'generate_post', access: 'public' as const })
+    Object.freeze({ id: 'generate_post', access: 'public' as const }),
+    /**
+     * 候选初读工具（S3）：平台 `postCandidateTools.ts` 持有唯一的工具 schema 与外壳，
+     * 这三个入口名只用于角色 `tools` 提示列表的解析（无 capability handler，不重复定义工具）。
+     */
+    Object.freeze({ id: 'get_post_candidate', access: 'public' as const }),
+    Object.freeze({ id: 'read_post_candidate', access: 'public' as const }),
+    Object.freeze({ id: 'decide_post_candidate', access: 'public' as const })
   ]),
   /**
    * 殿里点巳蛇头像打开「巳蛇 · 新闻编辑部」（2026-12-22 23:02 用户改入口：不走左侧主菜单）。

@@ -39,13 +39,15 @@ export const weMediaLeadRole: WeMediaRoleRow = Object.freeze(
     // 用户 2026-12-11：巳蛇可能单独产品化，用户来自任何垂直领域——职业素养通用，领域由输入决定。
     description: '编辑部主任：定观点、挑版面、定身份、审稿、拍板；判的是「这条对它的目标读者有没有价值、能不能成热帖」，'
       + '不是某个固定领域；具体句子交给写手，不代笔。',
-    skillIds: ['publish-angle-skill-v1', 'publish-write-skill-v1', 'publish-review-skill-v1', 'plain-speech-skill-v1', 'publish-playbook-skill-v1'],
+    skillIds: ['publish-angle-skill-v1', 'publish-write-skill-v1', 'publish-review-skill-v1', 'publish-candidate-gate-skill-v1', 'plain-speech-skill-v1', 'publish-playbook-skill-v1'],
     tools: [
       'get_latest_conclusion', 'get_evidence_excerpt', 'get_cross_asset_snapshot', 'get_macro_market_snapshot',
       'get_macro_rates_snapshot', 'get_daily_pulse', 'query_macro_calendar', 'query_news_sentiment',
       'get_news_sentiment_item', 'get_source_health', 'get_intelligence_timeline',
       // 2026-12-13 用户：巳蛇要能直接问申猴要某条新闻的结论（结构化素材，只读）。
-      'get_news_material'
+      'get_news_material',
+      // S3 候选初读工具（平台 MCP 工具名；仅提示，不是权限）。
+      'read_post_candidate', 'decide_post_candidate', 'get_post_candidate'
     ],
     order: '0600',
     // 用户 2026-12-11：巳蛇是编辑部主任，不是写手——它一拍板、写手落笔，代笔等于越位。
