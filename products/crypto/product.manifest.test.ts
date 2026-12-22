@@ -35,6 +35,14 @@ describe('market-intelligence product manifest', () => {
         order: 10,
         // 首页已移到壳层内置页（`builtInWorkspacePages`），产品不再声明默认落点（用户 2026-12-15）。
         module: './desktop/pages/intelligence'
+      },
+      {
+        // 戌狗 · 合约驾驶舱详情页（2026-12-22）：路由级新页面，与抽屉共用同一份内容。
+        id: 'perp-cockpit',
+        title: { 'zh-CN': '戌狗 · 合约驾驶舱', 'en-US': 'Dog · Contract Cockpit' },
+        icon: 'chart-candlestick',
+        order: 20,
+        module: './desktop/pages/perp-cockpit'
       }
     ])
 

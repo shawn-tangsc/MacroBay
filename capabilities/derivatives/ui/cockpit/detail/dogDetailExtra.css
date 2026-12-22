@@ -1,0 +1,155 @@
+/*
+ * 戌狗详情页补充层：
+ * - 同一棵 DOM 的两档排布（right-lists 直挂 main；竖版绝对定位回左栏，横屏占第三列，不搬节点）；
+ * - 真实数据量下的列表内滚动、焦点环、减少动效；
+ * - 抽屉外壳（SideDrawer）承接：设计顶栏进 headerSlot、主体进正文。
+ */
+
+.zd-root .main { position: relative; }
+
+/* 竖版：两列名单落回左栏（1080×1895 画布内，main 起点 y=64），成交密集带贴底。 */
+.zd-root:not(.zd-land) .main > .right-lists #m-live {
+  position: absolute;
+  left: 23px;
+  top: 790px;
+  width: 370px;
+  height: 376px;
+  margin: 0;
+}
+.zd-root:not(.zd-land) .main > .right-lists #m-whale {
+  position: absolute;
+  left: 23px;
+  top: 1174px;
+  width: 370px;
+  height: 376px;
+  margin: 0;
+}
+.zd-root:not(.zd-land) .stage-panel #m-vp { margin-top: auto; }
+
+/* 横屏：第三列由 right-lists 自己排（flex 1.05 / 1.35 与设计一致）。 */
+.zd-root.zd-land .main > .right-lists #m-live,
+.zd-root.zd-land .main > .right-lists #m-whale {
+  position: static;
+  left: auto;
+  top: auto;
+  width: auto;
+  height: auto;
+}
+
+/* 真实数据量：固定外框内纵向滚动，不静默裁行、不压行高。 */
+.zd-root .main .right-lists .liq-list,
+.zd-root .main .right-lists .whale {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--zd-scroll) transparent;
+}
+.zd-root .main .right-lists .liq-list::-webkit-scrollbar,
+.zd-root .main .right-lists .whale::-webkit-scrollbar { width: 6px; }
+.zd-root .main .right-lists .liq-list::-webkit-scrollbar-thumb,
+.zd-root .main .right-lists .whale::-webkit-scrollbar-thumb { background: var(--zd-scroll); border-radius: 999px; }
+.zd-root .main .right-lists .liq-list > *,
+.zd-root .main .right-lists .whale > * { flex: 0 0 auto; }
+
+.zd-root .lr-row .ex { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zd-root .lr-row .side.short { color: var(--zd-bear); }
+.zd-root .bear { color: var(--zd-bear); }
+
+/* 焦点环（设计稿未定义，按规格补；只在键盘聚焦时出现，不改静止态）。 */
+.zd-root :focus-visible { outline: 2px solid var(--zd-focus); outline-offset: 2px; }
+
+/* 非正常态只在原内容槽里替换。 */
+.zd-root .zd-slot-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 140px;
+}
+.zd-root #vpChart .zd-slot-state { min-height: 190px; }
+.zd-root .liq-list .zd-slot-state,
+.zd-root .whale .zd-slot-state { min-height: 180px; }
+
+/* 清算层开关：平台 Switch 行为壳 + 本页 34×18 皮肤。 */
+.zd-root .zd-switch.ant-switch {
+  min-width: 34px;
+  width: 34px;
+  height: 18px;
+  line-height: 18px;
+  background: var(--zd-toggle-off);
+  box-shadow: none;
+  border-radius: 999px;
+}
+.zd-root .zd-switch.ant-switch .ant-switch-handle {
+  width: 14px;
+  height: 14px;
+  top: 2px;
+  inset-inline-start: 2px;
+}
+.zd-root .zd-switch.ant-switch .ant-switch-handle::before {
+  border-radius: 50%;
+  background: var(--zd-toggle-knob);
+  box-shadow: none;
+}
+.zd-root .zd-switch.ant-switch.ant-switch-checked {
+  background: var(--zd-toggle-on);
+}
+.zd-root .zd-switch.ant-switch.ant-switch-checked .ant-switch-handle { inset-inline-start: 18px; }
+.zd-root .zd-switch.ant-switch.ant-switch-disabled { opacity: .55; }
+
+/* 抽屉外壳：设计顶栏进 headerSlot，正文进 body；关闭键属于外壳。 */
+.zd-drawer-measure {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+.zd-root.zd-drawer-head,
+.zd-root.zd-drawer-body {
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+}
+.zd-root.zd-drawer-head { background: var(--zd-bg); }
+.zd-root .zd-drawer-scale {
+  position: absolute;
+  top: 0;
+  transform-origin: top left;
+}
+.zd-root .zd-drawer-scale > .top { height: 64px; }
+.zd-root .zd-drawer-scale > .main { height: 100%; }
+.zd-root .top--drawer { padding-right: 44px; }
+
+.side-drawer__header:has(> .zd-drawer-head) {
+  padding: 0;
+  border-bottom: 0;
+  gap: 0;
+  align-items: stretch;
+  position: relative;
+}
+.side-drawer__header:has(> .zd-drawer-head) > .side-drawer__controls {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+}
+.side-drawer:has(> .zd-drawer-head) > .side-drawer__body {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* 减少动效：循环动画与过渡停下（保留最终静止帧）。 */
+@media (prefers-reduced-motion: reduce) {
+  .zd-root *,
+  .zd-root *::before,
+  .zd-root *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
