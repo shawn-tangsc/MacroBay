@@ -94,4 +94,12 @@ describe('retrospect 交易所目录判据反向跑红', () => {
     ]
     expect(exchangeCatalogViolations(blank).length).toBeGreaterThan(0)
   })
+
+  it('重复 order → 判据报出来', () => {
+    const duplicatedOrder = [
+      base({ exchangeId: 'vendor-a', displayName: { 'zh-CN': '甲所', 'en-US': 'Vendor A' }, listCategory: 'pending', order: 10 }),
+      base({ exchangeId: 'vendor-b', displayName: { 'zh-CN': '乙所', 'en-US': 'Vendor B' }, listCategory: 'pending', order: 10 })
+    ]
+    expect(exchangeCatalogViolations(duplicatedOrder).some((message) => message.includes('重复 order'))).toBe(true)
+  })
 })

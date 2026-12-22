@@ -36,7 +36,7 @@
 | `contracts/workLogActorDeclaration.ts` | 午马工作记录（殿）声明：当前 `enabled: false`，不占时间轴、不写行；启用后只记快照同步、交易同步/对账与单笔复盘的结构化工作记录，不记正文，写点随 B2/B4 补齐。 |
 | `domain/money.ts` | **金额十进制工具**（纯函数）：`Money = string` 精确加减乘、取负、比较、规范化与合法性检查（BigInt 实现，不经 JS number；非法输入抛错，不悄悄当 0）。 |
 | `domain/freshness.ts` | **新鲜度单一计算**（纯函数）：`computeFreshness(policy, observedAt, now)` 与 `freshnessThresholdMs`；手动档不判过期，均衡/实时档超过刷新周期 2 倍判 `stale`，时点缺失或不可解析判 `unknown`。界面只读结果，不自己判过期。 |
-| `domain/exchangeCatalog.ts` | **交易所目录纯函数**：按顺序取 `implementedExchanges` / `pendingExchanges`、写命令交易所闸门 `resolveWriteTarget`（待接入与未知一律 `exchange-not-implemented`）、目录自检 `exchangeCatalogViolations`（重复 id、空展示名、待接入携带定义/凭据字段/能力集/探针/端点等可配置面即报错）。 |
+| `domain/exchangeCatalog.ts` | **交易所目录纯函数**：按顺序取 `implementedExchanges` / `pendingExchanges`、写命令交易所闸门 `resolveWriteTarget`（待接入与未知一律 `exchange-not-implemented`）、目录自检 `exchangeCatalogViolations`（重复 id、空展示名、非有限/重复顺序、待接入携带定义/凭据字段/能力集/探针/端点等可配置面即报错）。 |
 | `sources/exchanges/catalog.ts` | **交易所目录数据注册表**（只读、不落用户数据）：`exchangeCatalog` 与唯一读口 `listExchanges()`；已接入 `binance`、`okx`，待接入清单 `bybit / bitget / gate / htx / coinbase / kraken`（只读展示元数据）。两所名称只出现在这里，通用代码不写死交易所名。 |
 | `ui/index.ts`、`ui/agentAvatar.ts`、`ui/assets/horse.png` | 渲染层入口与午马头像资源（既有）；B0 未新增组件。以后 `ui/` 下的卡片/抽屉/配置面都经 `ui/index.ts` 转出，跨根不得深引。 |
 | `entry.test.ts` | **运行时入口纯度守卫**：`index.ts` 不碰 `.tsx`/CSS/react/antd/产品代码；包根只允许 `index.ts` 与 `capability.manifest.ts` 两个运行时 `.ts` 入口。 |
@@ -60,7 +60,7 @@
 | 尚未落地 / 尚未声明 | 现在为什么没有 | 到期条件（什么时候补） |
 |---|---|---|
 | `application/`、`entry/`、`contracts/methods.ts`、读 client | B0 只落契约与纯骨架；服务与 IPC 方法在 B1 接入 | B1 落 `connectionStore`、凭据、两所只读适配器、配置命令与读口时建目录并声明对应入口；入口 handler 只做薄适配 |
-| `cards`、`surfaces`、`ui/portfolio/` 组件 | 界面确认（原型 v2）与实现分别落在 B2/B4；B0 不提前声明空入口 | B2 持仓卡片/驾驶舱抽屉、B4 复盘界面落地时同笔声明并 bump `version`；包内 `.tsx` 随之出现 |
+| `surfaces`（`portfolio-cockpit` 驾驶舱抽屉）、`ui/portfolio/` 组件 | B2 只做驾驶舱抽屉、不出看板卡、不做产品聚合页；B0 不提前声明空入口 | B1 落 `settings`；B2 只声明 `surfaces`（`portfolio-cockpit`）并写驾驶舱抽屉；B4 在既有抽屉内加复盘界面；不声明 `cards`，包内 `.tsx` 随 B1/B2 出现 |
 | `settings` / `settings/ExchangeConnectionPanel` | 配置面在 B1，且挂载形态（settings-hub「模块设置 → 午马」与驾驶舱→设置面导航 helper）由架构师/界面实现前收口 | B1 配置面与产品挂载落地时声明 `settings`（含 `component`），经 `ui/index.ts` 转出 |
 | `sources`（manifest 的 `sources[]`） | 交易所账户接口归本包（`sources/exchanges/`），**不进** `capabilities/data-sources`，manifest 始终不声明 `sources` | 永不声明；账户凭据不是公共站点源项 |
 | `entrypoints` / `internalTools` | 持仓快照、交易列表/详情、单笔复盘等读口与工具在 B2–B4 落地 | 每个读口/工具与其实现、元数据同笔声明；B0 角色行 `tools` 为空 |
@@ -71,8 +71,7 @@
 
 ## 与产品侧的边界
 
-角色行由本包 `agents/roles.ts` 唯一声明；产品从生成的 `capabilities/generated/*` 读角色与声明，
-不另存副本。旧定位与旧技能在产品侧映射里的残留随本包 B0 **同笔**清理。
+角色行由本包 `agents/roles.ts` 唯一声明，产品从生成注册表读取，不另存副本。
 平台测试 `platform/capability-registry/agentToolsGolden.test.ts` 里午马的期望工具行随角色行同笔更新
 （B0 为空，读口工具在 B2–B4 逐个加入）。
 

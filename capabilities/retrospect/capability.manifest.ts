@@ -32,7 +32,7 @@ export const retrospectCapabilityManifest: RetrospectCapabilityManifest = Object
   name: Object.freeze({ 'zh-CN': '持仓复盘台', 'en-US': 'Position review desk' }),
   summary: Object.freeze({
     'zh-CN': '只读接入读者自己的交易所账户（币安、OKX），查看当前持仓与敞口、进行中与已平仓交易，并对单笔已平仓交易做复盘；不交易。',
-    'en-US': 'Read-only access to the reader own exchange accounts (Binance, OKX): current positions and exposure, open and closed trades, and a review of a single closed trade; never trades.'
+    'en-US': "Read-only access to the reader's own exchange accounts (Binance, OKX): current positions and exposure, open and closed trades, and a review of a single closed trade; never trades."
   }),
   /** v1 不接情报/行情，不与其它能力包有 import。 */
   dependsOn: Object.freeze([]),

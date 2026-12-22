@@ -52,6 +52,7 @@ export function resolveWriteTarget(
 export function exchangeCatalogViolations(catalog: readonly ExchangeCatalogEntry[]): readonly string[] {
   const violations: string[] = []
   const seenIds = new Set<string>()
+  const seenOrders = new Set<number>()
   for (const entry of catalog) {
     if (seenIds.has(entry.exchangeId)) violations.push(`交易所目录重复 id：${entry.exchangeId}`)
     seenIds.add(entry.exchangeId)
@@ -59,6 +60,8 @@ export function exchangeCatalogViolations(catalog: readonly ExchangeCatalogEntry
       violations.push(`交易所 ${entry.exchangeId} 展示名不完整`)
     }
     if (!Number.isFinite(entry.order)) violations.push(`交易所 ${entry.exchangeId} order 非有限数`)
+    else if (seenOrders.has(entry.order)) violations.push(`交易所目录重复 order：${entry.order}`)
+    else seenOrders.add(entry.order)
     if (entry.listCategory === 'pending') {
       for (const key of PENDING_FORBIDDEN_KEYS) {
         if (Object.prototype.hasOwnProperty.call(entry, key)) {
