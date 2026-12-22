@@ -317,6 +317,7 @@ export function wireCrossAssetFromRuntimePorts(input: CrossAssetCapabilityPorts)
   }
   const macroMarketRuntime = createMacroMarketRuntime({
     jobRuntime: input.jobRuntime,
+    productId: input.productId,
     store: macroMarketStore,
     resolveProfile,
     getCredential,
