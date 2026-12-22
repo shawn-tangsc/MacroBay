@@ -28,8 +28,6 @@ export type BazaarScreenProps = Readonly<{
   snapshot: BazaarStaticSnapshot
   resolveText: BazaarResolveText
   time: BazaarTime
-  /** 原稿 v1 默认即忙碌动效；内部 prop 保留供以后接真实任务信号，界面不提供开关。 */
-  busy?: boolean
   /** 把设计 `.top` 与正文一起渲染进 `.app`（页面与抽屉正文都用它；`SideDrawer` 只出平台标题行）。 */
   includeTopBar?: boolean
   /** 顶栏外层标签：入口需要避免 `<header>` 语义/嵌套时传 `div`。 */
@@ -51,12 +49,12 @@ const DECK_INTERVAL_MS = 3400
  * 申猴 · 情报黑市 — 整屏正文（顶栏 + 左舞台 + 中热点/舆情 + 右详情）。
  *
  * 页面形态与殿里 surface 共用本组件：`SideDrawer` 的标题行归壳，设计 `.top` 与正文同在本屏内。
- * 默认（`busy=true`）就是原稿 v1 动效：轮播、打字、粒子网、状态语与顶栏 BUSY；`busy=false` 只留给
- * 以后接真实任务信号时使用，界面没有开关。减少动效或页签不活动时停轮播/打字/粒子。
+ * 开页即原稿 v1 动效：轮播、打字、粒子网、状态语与顶栏 BUSY；无空闲分支。
+ * 减少动效或页签不活动时停轮播/打字/粒子。
  */
 export function BazaarScreen(props: BazaarScreenProps): ReactElement {
   const {
-    snapshot, resolveText, time, busy = true, includeTopBar = false,
+    snapshot, resolveText, time, includeTopBar = false,
     topBarAs = 'header', brandHeading = 'h1'
   } = props
   const pageActive = usePageActive()
@@ -77,7 +75,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
   )
 
   useEffect(() => {
-    if (!busy || reducedMotion || !active || deckItems.length === 0) return undefined
+    if (reducedMotion || !active || deckItems.length === 0) return undefined
     const length = deckItems.length
     const interval = setInterval(() => {
       setDeck((previous) => ({
@@ -87,7 +85,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
       }))
     }, DECK_INTERVAL_MS)
     return () => { clearInterval(interval) }
-  }, [busy, reducedMotion, active, deckItems])
+  }, [reducedMotion, active, deckItems])
 
   useEffect(() => {
     if (deck.leaving === undefined) return undefined
@@ -100,7 +98,6 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
   const main = (
     <div className="main">
       <StagePanel
-        busy={busy}
         reducedMotion={reducedMotion}
         deckItems={deckItems}
         deckIndex={deck.index}
@@ -139,10 +136,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
       <div className="mi-bz-screen">
         <div className="app">
           <BazaarTopBar
-            busy={busy}
             resolveText={resolveText}
-            time={time}
-            active={active}
             as={topBarAs}
             brandHeading={brandHeading}
           />
@@ -158,20 +152,18 @@ export type BazaarPageProps = Readonly<{
   snapshot: BazaarStaticSnapshot
   resolveText: BazaarResolveText
   time: BazaarTime
-  busy?: boolean
   topBarAs?: 'header' | 'div'
 }>
 
 /** 整页宿主形态（页面宿主将来可用）：同一份 BazaarScreen + 自有容器与顶栏。 */
 export function BazaarPage(props: BazaarPageProps): ReactElement {
-  const { snapshot, resolveText, time, busy = true, topBarAs = 'header' } = props
+  const { snapshot, resolveText, time, topBarAs = 'header' } = props
   return (
-    <div className={`mi-bazaar mi-bazaar-page${busy ? '' : ' is-idle'}`} data-task={busy ? 'busy' : 'idle'}>
+    <div className="mi-bazaar mi-bazaar-page" data-task="busy">
       <BazaarScreen
         snapshot={snapshot}
         resolveText={resolveText}
         time={time}
-        busy={busy}
         includeTopBar
         topBarAs={topBarAs}
       />

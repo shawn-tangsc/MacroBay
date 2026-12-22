@@ -15,7 +15,6 @@ import type { BazaarTime } from './bazaarTime'
 import monkeyStage from './assets/monkey-stage.png'
 
 export type StagePanelProps = Readonly<{
-  busy: boolean
   reducedMotion: boolean
   active: boolean
   deckItems: readonly BazaarDeckItem[]
@@ -114,31 +113,29 @@ function Deck(props: Readonly<{
 
 /** 左班组舞台：立绘 + 全息盘 + 情报条卡堆 + 申猴状态 + 流转标签 + 青尾/墨尾终端。 */
 export function StagePanel(props: StagePanelProps): ReactElement {
-  const { busy, reducedMotion, active, deckItems, deckIndex, leaving, transition, hotCapturedAt, resolveText: t, time } = props
+  const { reducedMotion, active, deckItems, deckIndex, leaving, transition, hotCapturedAt, resolveText: t, time } = props
   const length = deckItems.length
   const current = length === 0 ? undefined : deckItems[deckIndex % length]
   const title = current === undefined ? '' : current.kind === 'hot' ? current.item.tag : current.item.title
   const qingLines = useMemo(
-    () => (busy && current !== undefined ? bazaarQingLines(current, t, time) : EMPTY_LINES),
-    [busy, current, t, time]
+    () => (current !== undefined ? bazaarQingLines(current, t, time) : EMPTY_LINES),
+    [current, t, time]
   )
   const moLines = useMemo(
-    () => (busy && current !== undefined ? bazaarMoLines(current, t) : EMPTY_LINES),
-    [busy, current, t]
+    () => (current !== undefined ? bazaarMoLines(current, t) : EMPTY_LINES),
+    [current, t]
   )
-  const animating = busy && !reducedMotion && active
+  const animating = !reducedMotion && active
   const itemKey = current === undefined
     ? 'empty'
     : current.kind === 'hot' ? `hot-${current.item.rank}` : `news-${current.item.id}`
-  const status = !busy
-    ? t(bazaarKey('stage.statusIdle'))
-    : current === undefined
-      ? t(bazaarKey('stage.statusIdle'))
-      : current.kind === 'hot'
-        ? <>{t(bazaarKey('stage.statusHotPrefix'))}<b>{t(bazaarKey('stage.statusHotRank'), { rank: current.item.rank })}</b>{t(bazaarKey('stage.statusHotSuffix'), { tag: current.item.tag.replace(/^#/u, '') })}</>
-        : t(bazaarKey('stage.statusNews'), { title: current.item.title })
-  const qingStatus = busy ? t(bazaarKey('stage.busyQing')) : t(bazaarKey('stage.idle'))
-  const moStatus = busy ? t(bazaarKey('stage.busyMo')) : t(bazaarKey('stage.idle'))
+  const status = current === undefined
+    ? ''
+    : current.kind === 'hot'
+      ? <>{t(bazaarKey('stage.statusHotPrefix'))}<b>{t(bazaarKey('stage.statusHotRank'), { rank: current.item.rank })}</b>{t(bazaarKey('stage.statusHotSuffix'), { tag: current.item.tag.replace(/^#/u, '') })}</>
+      : t(bazaarKey('stage.statusNews'), { title: current.item.title })
+  const qingStatus = t(bazaarKey('stage.busyQing'))
+  const moStatus = t(bazaarKey('stage.busyMo'))
   return (
     <aside className="stage-panel">
       <StageCanvas animate={animating} reducedMotion={reducedMotion} />
@@ -173,10 +170,11 @@ export function StagePanel(props: StagePanelProps): ReactElement {
           name={t(bazaarKey('stage.deputyQing'))}
           role={t(bazaarKey('stage.roleQing'))}
           status={qingStatus}
-          idle={!busy}
-          title={busy ? title : ''}
+          title={title}
           lines={qingLines}
           animate={animating}
+          reducedMotion={reducedMotion}
+          slot={0}
           delayMs={0}
           resolveText={t}
         />
@@ -186,10 +184,11 @@ export function StagePanel(props: StagePanelProps): ReactElement {
           name={t(bazaarKey('stage.deputyMo'))}
           role={t(bazaarKey('stage.roleMo'))}
           status={moStatus}
-          idle={!busy}
-          title={busy ? title : ''}
+          title={title}
           lines={moLines}
           animate={animating}
+          reducedMotion={reducedMotion}
+          slot={1}
           delayMs={900}
           resolveText={t}
         />

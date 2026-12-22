@@ -15,10 +15,7 @@ export const bazaarText = {
       sub: '观潮 / MacroBay · 7 个新闻源 · 热点另榜'
     },
     pill: {
-      idle: 'IDLE · 空闲',
-      busy: 'BUSY · 班组在动',
-      source: '热点库 + 舆情库 · 真实抓取',
-      rule: '每条新新闻自动交给申猴'
+      busy: 'BUSY · 班组在动'
     },
     common: {
       dash: '—'
@@ -28,7 +25,6 @@ export const bazaarText = {
     },
     stage: {
       monkey: '申猴',
-      statusIdle: '申猴待命',
       statusNews: '申猴判读：{title}',
       statusHot: '申猴盯热点 #{rank}：{tag}',
       statusHotPrefix: '申猴盯热点 ',
@@ -42,10 +38,8 @@ export const bazaarText = {
       deputyMo: '墨尾',
       roleQing: '取数 · zodiac-monkey-fetch',
       roleMo: '提炼 · zodiac-monkey-digest',
-      idle: '待命',
       busyQing: '正在取数',
-      busyMo: '正在提炼',
-      noTask: '暂无进行中的任务'
+      busyMo: '正在提炼'
     },
     slip: {
       hot: '热点 #{rank}',
@@ -131,11 +125,12 @@ export const bazaarText = {
       emptyBody: '库内暂无正文与解读。',
       linkTitle: '原链接',
       whyTitle: '为什么值得分析',
-      magnitudeStat: '量级 {n}/10',
-      systemicStat: '系统节点 {value}',
+      magnitudeLabel: '量级',
+      magnitudeValue: '{n}/10',
+      systemicLabel: '系统节点',
       systemicYes: '是',
       systemicNo: '否',
-      sensitivityStat: '市场敏感度 {value}',
+      sensitivityLabel: '市场敏感度',
       scale: {
         s1: 'S1 规模',
         s2: 'S2 波及范围',
@@ -198,10 +193,7 @@ export const bazaarText = {
       sub: 'MacroBay · 7 news sources · hot topics on a separate board'
     },
     pill: {
-      idle: 'IDLE · Standby',
-      busy: 'BUSY · Crew working',
-      source: 'Hot topics + Sentiment · captured from sources',
-      rule: 'Every new story is sent to Monkey automatically'
+      busy: 'BUSY · Crew working'
     },
     common: {
       dash: '—'
@@ -211,7 +203,6 @@ export const bazaarText = {
     },
     stage: {
       monkey: 'Monkey',
-      statusIdle: 'Monkey standing by',
       statusNews: 'Monkey reading: {title}',
       statusHot: 'Monkey watching hot topic #{rank}: {tag}',
       statusHotPrefix: 'Monkey watching hot topic ',
@@ -225,10 +216,8 @@ export const bazaarText = {
       deputyMo: 'Mowei',
       roleQing: 'Fetch · zodiac-monkey-fetch',
       roleMo: 'Distill · zodiac-monkey-digest',
-      idle: 'Standby',
       busyQing: 'Fetching',
-      busyMo: 'Distilling',
-      noTask: 'No task in progress'
+      busyMo: 'Distilling'
     },
     slip: {
       hot: 'Hot topic #{rank}',
@@ -314,11 +303,12 @@ export const bazaarText = {
       emptyBody: 'No body or interpretation stored for this item.',
       linkTitle: 'Original link',
       whyTitle: 'Why it was analysed',
-      magnitudeStat: 'Magnitude {n}/10',
-      systemicStat: 'Systemic node {value}',
+      magnitudeLabel: 'Magnitude',
+      magnitudeValue: '{n}/10',
+      systemicLabel: 'Systemic node',
       systemicYes: 'Yes',
       systemicNo: 'No',
-      sensitivityStat: 'Market sensitivity {value}',
+      sensitivityLabel: 'Market sensitivity',
       scale: {
         s1: 'S1 Scale',
         s2: 'S2 Reach',

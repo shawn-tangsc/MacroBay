@@ -8,11 +8,7 @@ import { useMemo } from 'react'
 
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
-import {
-  formatShellDay,
-  formatShellTimeOfDay,
-  formatShellTimeZoneLabel
-} from '@platform/ui/time/shellTimeFormat'
+import { formatShellDay } from '@platform/ui/time/shellTimeFormat'
 
 import { bazaarKey, type BazaarResolveText } from './bazaarModel'
 import type { BazaarTextLanguage } from '../../i18n/bazaarText'
@@ -33,8 +29,6 @@ export type BazaarTime = Readonly<{
   dayKey: (iso: string) => string
   /** 日分组标题（填月份、日期数字，文案来自文案表）。 */
   dayLabel: (iso: string, resolveText: BazaarResolveText) => string
-  /** 顶栏时钟：`HH:mm:ss GMT+8`（格式与壳层一致）。 */
-  clock: (now: Date) => string
 }>
 
 function partsOf(iso: string, timeZone: string): Readonly<{
@@ -96,13 +90,7 @@ export function makeBazaarTime(timeZone: string, language: BazaarTextLanguage): 
       day: parts.day
     })
   }
-  const clock = (now: Date): string => {
-    const iso = now.toISOString()
-    const time = formatShellTimeOfDay(iso, { timeZone, precision: 'second' }) ?? ''
-    const zone = formatShellTimeZoneLabel(timeZone, locale, now)
-    return `${time} ${zone}`
-  }
-  return Object.freeze({ timeZone, language, locale, fullMinute, dateTime, listDay, listTime, dayKey, dayLabel, clock })
+  return Object.freeze({ timeZone, language, locale, fullMinute, dateTime, listDay, listTime, dayKey, dayLabel })
 }
 
 export function useBazaarTime(): BazaarTime {

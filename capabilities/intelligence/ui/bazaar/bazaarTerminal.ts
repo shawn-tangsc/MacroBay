@@ -22,7 +22,7 @@ function hostOf(url: string): string {
 }
 
 export function bazaarMonkeyStatusText(item: BazaarDeckItem | undefined, resolveText: BazaarResolveText): string {
-  if (item === undefined) return resolveText(bazaarKey('stage.statusIdle'))
+  if (item === undefined) return ''
   if (item.kind === 'hot') {
     return resolveText(bazaarKey('stage.statusHot'), {
       rank: item.item.rank,

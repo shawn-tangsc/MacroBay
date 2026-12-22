@@ -53,9 +53,9 @@ function renderElement(element: ReturnType<typeof createElement>): HTMLDivElemen
   return host
 }
 
-function pageElement(busy = false): ReturnType<typeof createElement> {
+function pageElement(): ReturnType<typeof createElement> {
   return createElement(BazaarPage, {
-    snapshot: bazaarStaticSnapshot, resolveText: resolveZh, time: timeUtc, busy
+    snapshot: bazaarStaticSnapshot, resolveText: resolveZh, time: timeUtc
   })
 }
 
@@ -94,7 +94,7 @@ afterEach(() => {
 })
 
 describe('申猴 · 情报黑市复核修改', () => {
-  it('隐藏页签（usePageActive=false）时顶栏时钟/粒子网/打字机/轮播全停；切回活动页签恢复', () => {
+  it('隐藏页签（usePageActive=false）时粒子网/打字机/轮播全停；切回活动页签恢复', () => {
     const raf = vi.fn((_cb: FrameRequestCallback) => 1)
     const caf = vi.fn()
     vi.stubGlobal('requestAnimationFrame', raf)
@@ -109,15 +109,14 @@ describe('申猴 · 情报黑市复核修改', () => {
     })
     const el = renderElement(screen(false))
     const frontTitle = el.querySelector('.slip.front .st')?.textContent
-    const clock = el.querySelector('.top .pill:last-child')?.textContent
     expect(frontTitle).toBe(bazaarStaticSnapshot.news[0]!.title)
     expect(vi.getTimerCount()).toBe(0)
     expect(raf).not.toHaveBeenCalled()
     expect(el.querySelectorAll('.dep .term .caret')).toHaveLength(0)
+    expect(el.querySelectorAll('.top .pill')).toHaveLength(1)
 
     act(() => { vi.advanceTimersByTime(7000) })
     expect(el.querySelector('.slip.front .st')?.textContent).toBe(frontTitle)
-    expect(el.querySelector('.top .pill:last-child')?.textContent).toBe(clock)
     expect(raf).not.toHaveBeenCalled()
 
     act(() => {
@@ -133,7 +132,7 @@ describe('申猴 · 情报黑市复核修改', () => {
   })
 
   it('忙态热点状态语剥前导 #（复用同一文案口径，不出现 ##）', () => {
-    const el = renderElement(pageElement(true))
+    const el = renderElement(pageElement())
     act(() => { vi.advanceTimersByTime(3400) })
     expect(el.querySelector('.slip.front')?.classList.contains('hot')).toBe(true)
     const status = el.querySelector('.monkey-status span:last-child')?.textContent ?? ''
@@ -143,7 +142,7 @@ describe('申猴 · 情报黑市复核修改', () => {
   })
 
   it('忙态连推 6×3400ms：热点 4 行 mo 切到未判读新闻 1 行不越界崩溃（按条目标识重挂）', () => {
-    const el = renderElement(pageElement(true))
+    const el = renderElement(pageElement())
     for (let step = 0; step < 5; step += 1) {
       act(() => { vi.advanceTimersByTime(3400) })
     }
@@ -161,7 +160,7 @@ describe('申猴 · 情报黑市复核修改', () => {
   })
 
   it('情报条离场过渡复用旧 front 节点/key（同一 DOM 节点从 front 换成 out），650ms 后移除', () => {
-    const el = renderElement(pageElement(true))
+    const el = renderElement(pageElement())
     const oldFront = el.querySelector('.slip.front')
     expect(oldFront).not.toBeNull()
     act(() => { vi.advanceTimersByTime(3400) })
@@ -185,7 +184,7 @@ describe('申猴 · 情报黑市复核修改', () => {
       news: [bazaarStaticSnapshot.news[0]!]
     }
     const el = renderElement(createElement(BazaarPage, {
-      snapshot: single, resolveText: resolveZh, time: timeUtc, busy: true, topBarAs: 'div'
+      snapshot: single, resolveText: resolveZh, time: timeUtc, topBarAs: 'div'
     }))
     const oldFront = el.querySelector('.slip.front')
     act(() => { vi.advanceTimersByTime(3400) })
@@ -205,8 +204,8 @@ describe('申猴 · 情报黑市复核修改', () => {
     ]
     const resolveText = (key: string): string => (key.endsWith('separator') ? '：' : key)
     const el = renderElement(createElement(DeputyTerminal, {
-      who: 'mo', name: '墨尾', role: '', status: '', idle: false, title: '',
-      lines, animate: true, delayMs: 900, resolveText
+      who: 'mo', name: '墨尾', role: '', status: '', title: '',
+      lines, animate: true, reducedMotion: true, slot: 1, delayMs: 900, resolveText
     }))
     const term = el.querySelector('.term')!
     expect(term.querySelectorAll('.ln')).toHaveLength(0)
@@ -272,7 +271,7 @@ describe('申猴 · 情报黑市复核修改', () => {
     root = null
     expect(vi.getTimerCount()).toBe(0)
     const bar = renderElement(createElement(BazaarTopBar, {
-      busy: false, resolveText: resolveZh, time: timeUtc, as: 'div'
+      resolveText: resolveZh, as: 'div'
     }))
     expect(bar.querySelector('header')).toBeNull()
     expect(bar.querySelector('div.top')).not.toBeNull()

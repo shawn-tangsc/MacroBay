@@ -9,10 +9,11 @@ export type DeputyTerminalProps = Readonly<{
   name: string
   role: string
   status: string
-  idle: boolean
   title: string
   lines: readonly BazaarTerminalLine[]
   animate: boolean
+  reducedMotion: boolean
+  slot: number
   delayMs: number
   resolveText: BazaarResolveText
 }>
@@ -26,7 +27,7 @@ type Progress = Readonly<{
 
 /** 青尾 / 墨尾一块：头像、名字、岗位码、状态、标题、打字机终端与扫描条。 */
 export function DeputyTerminal(props: DeputyTerminalProps): ReactElement {
-  const { who, name, role, status, idle, title, lines, animate, delayMs, resolveText: t } = props
+  const { who, name, role, status, title, lines, animate, reducedMotion, slot, delayMs, resolveText: t } = props
   const [progress, setProgress] = useState<Progress>({ completed: 0, typing: null })
 
   useEffect(() => {
@@ -67,9 +68,7 @@ export function DeputyTerminal(props: DeputyTerminalProps): ReactElement {
   )
 
   let terminal: ReactElement
-  if (idle) {
-    terminal = <div className="ln dim">{t(bazaarKey('stage.noTask'))}</div>
-  } else if (!animate) {
+  if (!animate) {
     terminal = <>{lines.map((line, index) => renderLine(line.label, line.value, index, false))}</>
   } else {
     const rows: ReactElement[] = []
@@ -91,7 +90,7 @@ export function DeputyTerminal(props: DeputyTerminalProps): ReactElement {
   return (
     <div className={who === 'qing' ? 'dep qing' : 'dep mo'}>
       <div className="row">
-        <DeputyBadge tone={who} />
+        <DeputyBadge tone={who} animate={animate} reducedMotion={reducedMotion} slot={slot} />
         <div className="who">
           <div className="n">
             {name} <span className="st"><i />{status}</span>

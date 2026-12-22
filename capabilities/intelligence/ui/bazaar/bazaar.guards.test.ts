@@ -122,8 +122,7 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(en.news.kind).toBe('Event kind')
     expect(en.terminal.mo.kind).toBe('Event kind')
     expect(en.terminal.mo.audience).toBe('Who cares most')
-    expect(en.pill.source).toBe('Hot topics + Sentiment · captured from sources')
-    expect(en.pill.rule).toBe('Every new story is sent to Monkey automatically')
+    expect(en.pill.busy).toBe('BUSY · Crew working')
     expect(en.slip.discussing).toBe('Discussions {n}')
     expect(en.hot.discussing).toBe('Discussions {n}')
     expect(en.news.discussing).toBe('Discussions {n}')
@@ -135,7 +134,12 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(en.news.emptyBody).toBe('No body or interpretation stored for this item.')
     expect(en.stage.flowMonkey).toBe('Monkey final review')
     expect(en.terminal.mo.toMonkey).toBe('→ Monkey final review')
-    expect(en.pill.idle).toBe('IDLE · Standby')
+    expect('idle' in en.pill).toBe(false)
+    expect('source' in en.pill).toBe(false)
+    expect('rule' in en.pill).toBe(false)
+    expect('statusIdle' in en.stage).toBe(false)
+    expect('idle' in en.stage).toBe(false)
+    expect('noTask' in en.stage).toBe(false)
     expect(en.news.quotes).toBe('Quotes')
     expect(en.stage.flowQing).toBe('Qingwei · Fetch')
     expect(en.stage.flowMo).toBe('Mowei · Distill')
@@ -230,14 +234,37 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(twoCol).toContain('.mi-bazaar .detail{grid-column:1 / -1;max-height:none;min-height:0;height:auto}')
     const short = cssBlock(css, '@container (max-height:940px)')
     expect(short).toContain('max-height:39cqh')
-    // 更窄单列兜底不得命中 1080 窗口内容区（约 1036）。
-    const narrowHeader = '@container (max-width:760px)'
+    // 更窄单列兜底（≤640）不得命中 1080 窗口内容区（约 1036）。
+    const narrowHeader = '@container (max-width:640px)'
     expect(cssBlock(css, narrowHeader)).toContain('grid-template-columns:minmax(0,1fr)')
+    expect(cssBlock(css, narrowHeader)).toContain('.mi-bazaar .hot-panel{flex:none;max-height:34cqh}')
+    expect(cssBlock(css, narrowHeader)).toContain('.mi-bazaar .news-panel{flex:none;height:clamp(280px,46cqh,420px)}')
+    const wrapHeader = '@container (max-width:520px)'
+    expect(cssBlock(css, wrapHeader)).toContain('.mi-bazaar .top{flex-wrap:wrap;height:auto;padding:10px 12px;gap:8px}')
     const narrowMax = Number(/max-width:(\d+)px/u.exec(narrowHeader)?.[1] ?? '0')
     expect(narrowMax).toBeGreaterThan(0)
     expect(narrowMax).toBeLessThan(1036)
     // 1080 内容区落在 761–1240 之间，命中上面的两列 + 详情落底。
     expect(1036).toBeLessThanOrEqual(1240)
+  })
+
+  it('分析结论两张卡：证据卡 / 判断卡分组与 ≥560 容器并排', () => {
+    const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
+    expect(css).toContain('.mi-bazaar .analysis-cards{container-type:inline-size;margin-top:13px}')
+    expect(css).toContain('.mi-bazaar .analysis-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}')
+    const wide = cssBlock(css, '@container (min-width:560px)')
+    expect(wide).toContain('.mi-bazaar .analysis-grid{grid-template-columns:repeat(2,minmax(0,1fr))}')
+    expect(css).toContain('.mi-bazaar .analysis-card--judgement::before')
+    expect(css).toContain('.mi-bazaar .analysis-card:only-child{grid-column:1/-1}')
+    const detail = readFileSync(join(BAZAAR_DIR, 'NewsDetail.tsx'), 'utf8')
+    expect(detail).toContain('analysis-card analysis-card--evidence')
+    expect(detail).toContain('analysis-card analysis-card--judgement')
+    for (const modifier of [
+      'analysis-section--audience', 'analysis-section--impact', 'analysis-section--extracted',
+      'analysis-section--readings', 'analysis-section--invalidation', 'analysis-section--decision'
+    ]) {
+      expect(detail).toContain(modifier)
+    }
   })
 
   it('入口走殿里头像 surface（bazaar / primary），不占左侧产品主菜单；生成物有装载器', () => {
