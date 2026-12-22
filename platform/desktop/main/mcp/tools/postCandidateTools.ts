@@ -15,7 +15,7 @@
  * ## 身份边界（如实写）
  * 这台 MCP 服务所有 bot 共用一份工具表、`call(input)` 没有调用者身份：
  * - `submittedBy` 是调用方**声明**，只校验形状并记录，不假装验明正身；
- * - `read`/`decide` 的 `sessionId` 由 we-media 的 gate job 写进给巳蛇的唤醒消息并在候选上 CAS 校验，
+ * - `read`/`decide` 的 `gateSessionId` 由 we-media 的 gate job 写进给巳蛇的唤醒消息并在候选上 CAS 校验，
  *   这是真正的门；`get` 只读元数据。
  *
  * ## 回执口径
@@ -121,7 +121,21 @@ async function callPort(
 }
 
 const timeField = {
+  type: ['string', 'number'],
   description: '时刻（ISO 字符串或毫秒时间戳）'
+}
+
+/**
+ * 兼容期：旧参数名 `sessionId` 仍收（we-media handler 两种都认）；以 `gateSessionId` 为主，
+ * 缺主名时用别名补成主名再转交，等兼容期结束删掉别名即可。
+ */
+function withGateSessionId(raw: unknown): unknown {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return raw
+  const input = raw as Record<string, unknown>
+  if (typeof input.gateSessionId === 'string' && input.gateSessionId.trim() !== '') return raw
+  const alias = input.sessionId
+  if (typeof alias === 'string' && alias.trim() !== '') return { ...input, gateSessionId: alias }
+  return raw
 }
 
 export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, fields?: Record<string, unknown>) => void }> = {}): readonly McpServerTool[] {
@@ -157,7 +171,7 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
           sourceKind: { type: 'string', enum: ['news', 'analysis', 'published', 'external', 'user', 'unknown'], description: '来源类型' },
           sourceRef: { type: 'string', description: '来源引用（如新闻/分析条目的 id）' },
           sourceLabel: { type: 'string', description: '来源显示名' },
-          sourcePublishedAt: { ...timeField, description: '来源发布时间（ISO 字符串或毫秒时间戳）' },
+          sourcePublishedAt: { ...timeField, description: timeField.description },
           eventAt: { ...timeField, description: '事件发生时间（ISO 字符串或毫秒时间戳）' },
           userRequest: { type: 'string', description: '真实用户口头要求原文（转达用户原话时带，不得自造）' },
           idempotencyKey: { type: 'string', description: '幂等键：同一键重放不重复入池' },
@@ -186,16 +200,17 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
       name: 'read_post_candidate',
       description:
         '初读用：读本次初读会话里一条待初读候选的内容——正文原文、提供方与来源、图片（以图片内容块返回；看不到图就如实说读不了，不要猜图里内容，记判定未成）、链接由主进程读取正文。'
-        + 'sessionId 用唤醒消息里给的那一个；只允许本次会话待初读的候选。',
+        + 'gateSessionId 用唤醒消息里给的那一个（旧名 sessionId 兼容期内仍收，建议用 gateSessionId）；只允许本次会话待初读的候选。',
       inputSchema: {
         type: 'object',
         properties: {
-          sessionId: { type: 'string', description: '初读会话 id（唤醒消息里给的）' },
+          gateSessionId: { type: 'string', description: '初读会话 id（唤醒消息里给的 gateSessionId）' },
+          sessionId: { type: 'string', description: '旧参数名（兼容期保留，等同 gateSessionId）' },
           candidateId: { type: 'string', description: '候选 id' }
         },
-        required: ['sessionId', 'candidateId']
+        required: ['gateSessionId', 'candidateId']
       },
-      call: async (raw: unknown) => await call('read_post_candidate', ports?.read, raw)
+      call: async (raw: unknown) => await call('read_post_candidate', ports?.read, withGateSessionId(raw))
     },
     {
       name: 'decide_post_candidate',
@@ -207,7 +222,8 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
       inputSchema: {
         type: 'object',
         properties: {
-          sessionId: { type: 'string', description: '初读会话 id（唤醒消息里给的）' },
+          gateSessionId: { type: 'string', description: '初读会话 id（唤醒消息里给的 gateSessionId）' },
+          sessionId: { type: 'string', description: '旧参数名（兼容期保留，等同 gateSessionId）' },
           candidateId: { type: 'string', description: '候选 id' },
           outcome: { type: 'string', enum: ['accept', 'reject', 'failed'], description: '初读结论' },
           canWrite: { type: 'string', enum: ['writable', 'unwritable'], description: '能否引用来写帖' },
@@ -216,9 +232,9 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
           validUntil: { ...timeField, description: 'validityKind=until_next_release 时的到期时刻（ISO 或毫秒，必须晚于现在）' },
           reason: { type: 'string', description: '初读结论的理由（原样展示给用户）' }
         },
-        required: ['sessionId', 'candidateId', 'outcome']
+        required: ['gateSessionId', 'candidateId', 'outcome']
       },
-      call: async (raw: unknown) => await call('decide_post_candidate', ports?.decide, raw)
+      call: async (raw: unknown) => await call('decide_post_candidate', ports?.decide, withGateSessionId(raw))
     },
     {
       name: 'retry_post_candidate',

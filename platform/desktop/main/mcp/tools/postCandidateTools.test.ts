@@ -40,9 +40,21 @@ describe('候选池 MCP 工具外壳（S3）', () => {
     const requiredOf = (name: string): unknown => (toolOf(name).inputSchema as { required?: unknown }).required
     expect(requiredOf('submit_post_candidate')).toEqual(['pool', 'contentKind', 'text', 'submittedBy'])
     expect(requiredOf('get_post_candidate')).toEqual(['candidateId'])
-    expect(requiredOf('read_post_candidate')).toEqual(['sessionId', 'candidateId'])
-    expect(requiredOf('decide_post_candidate')).toEqual(['sessionId', 'candidateId', 'outcome'])
+    expect(requiredOf('read_post_candidate')).toEqual(['gateSessionId', 'candidateId'])
+    expect(requiredOf('decide_post_candidate')).toEqual(['gateSessionId', 'candidateId', 'outcome'])
     expect(requiredOf('retry_post_candidate')).toEqual(['candidateId'])
+  })
+
+  it('submit schema：submittedBy 必填、submittedByLabel 可选；时间字段收 ISO 字符串或毫秒', () => {
+    const schema = toolOf('submit_post_candidate').inputSchema as {
+      properties?: Record<string, { type?: unknown }>
+      required?: readonly string[]
+    }
+    expect(schema.required).toContain('submittedBy')
+    expect(schema.required).not.toContain('submittedByLabel')
+    expect(schema.properties?.submittedByLabel?.type).toBe('string')
+    expect(schema.properties?.sourcePublishedAt?.type).toEqual(['string', 'number'])
+    expect(schema.properties?.eventAt?.type).toEqual(['string', 'number'])
   })
 
   it('未接线时五把都如实回未接线（isError + 固定文案），不假装成功', async () => {
@@ -100,9 +112,9 @@ describe('候选池 MCP 工具外壳（S3）', () => {
       retry: record('retry')
     }))
     const getInput = { candidateId: 'cand-9' }
-    const readInput = { sessionId: 'sess-1', candidateId: 'cand-9' }
+    const readInput = { gateSessionId: 'sess-1', candidateId: 'cand-9' }
     const decideInput = {
-      sessionId: 'sess-1', candidateId: 'cand-9', outcome: 'accept',
+      gateSessionId: 'sess-1', candidateId: 'cand-9', outcome: 'accept',
       canWrite: 'writable', validityKind: 'duration', validityHours: 24, reason: '可写，24 小时内有效'
     }
     const retryInput = { candidateId: 'cand-9', reason: '重试' }
@@ -116,6 +128,20 @@ describe('候选池 MCP 工具外壳（S3）', () => {
       { tool: 'decide', input: decideInput },
       { tool: 'retry', input: retryInput }
     ])
+  })
+
+  it('gateSessionId 为主；旧名 sessionId 在兼容期补成 gateSessionId 再转交', async () => {
+    const seen: unknown[] = []
+    const record = (input: unknown) => { seen.push(input); return { ok: true } }
+    setPostCandidateToolPorts(okPorts({ read: record, decide: record }))
+    // 旧名：转交时同时带上 gateSessionId（handler 两种都认）。
+    await toolOf('read_post_candidate').call({ sessionId: 'sess-old', candidateId: 'cand-1' })
+    await toolOf('decide_post_candidate').call({ sessionId: 'sess-old', candidateId: 'cand-1', outcome: 'failed', reason: '读不到' })
+    expect(seen[0]).toMatchObject({ gateSessionId: 'sess-old', candidateId: 'cand-1' })
+    expect(seen[1]).toMatchObject({ gateSessionId: 'sess-old', outcome: 'failed' })
+    // 主名优先：两个都带时以 gateSessionId 为准，不被旧名覆盖。
+    await toolOf('read_post_candidate').call({ gateSessionId: 'sess-new', sessionId: 'sess-old', candidateId: 'cand-1' })
+    expect(seen[2]).toMatchObject({ gateSessionId: 'sess-new' })
   })
 
   it('read 返回 MCP 形状（图片内容块）时原样透出，不拆成 JSON、不改写 image 块', async () => {
