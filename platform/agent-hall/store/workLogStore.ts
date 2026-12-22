@@ -14,6 +14,7 @@ import { actorDeclarationOf, renderableDeclarationOf } from '../contracts/actorD
 import type { WorkLogActorPolicy } from '../contracts/actorRoster'
 import {
   WORK_LOG_ACTION_STATUS,
+  WORK_LOG_ANALYSIS_SUMMARY_KEY,
   WORK_LOG_UNIFIED_EVENT_KIND,
   workLogEventKinds,
   workLogLifecycleStatuses,
@@ -79,7 +80,10 @@ function tableSql(table: string, policy: WorkLogActorPolicy): string {
       handoff_to             TEXT,
       accepted_from          TEXT,
       parent_revision        INTEGER,
-      reason_key             TEXT
+      reason_key             TEXT,
+      run_id                 TEXT,
+      event_group_id         TEXT,
+      conclusion_version     INTEGER
     )
   `
 }
@@ -89,7 +93,10 @@ function indexesSql(table: string): readonly string[] {
     `CREATE UNIQUE INDEX IF NOT EXISTS ux_agent_hall_work_log_work_revision ON ${table} (work_key, revision)`,
     `CREATE INDEX IF NOT EXISTS ix_agent_hall_work_log_occurred ON ${table} (occurred_at DESC, seq DESC)`,
     `CREATE INDEX IF NOT EXISTS ix_agent_hall_work_log_actor ON ${table} (actor_key, seq DESC)`,
-    `CREATE INDEX IF NOT EXISTS ix_agent_hall_work_log_kind ON ${table} (event_kind, seq DESC)`
+    `CREATE INDEX IF NOT EXISTS ix_agent_hall_work_log_kind ON ${table} (event_kind, seq DESC)`,
+    // S5 §9.5：结论按运行查（唯一部分索引）、按组取「这一组第几版」。
+    `CREATE UNIQUE INDEX IF NOT EXISTS ux_agent_hall_work_log_run ON ${table} (run_id) WHERE run_id IS NOT NULL`,
+    `CREATE INDEX IF NOT EXISTS ix_agent_hall_work_log_group ON ${table} (event_group_id, occurred_at DESC)`
   ]
 }
 
@@ -97,8 +104,27 @@ const COLUMNS = [
   'seq', 'id', 'work_key', 'revision', 'schema_version', 'payload_schema_version',
   'occurred_at', 'recorded_at', 'event_kind', 'status', 'actor_key', 'module_id',
   'trigger_rule_id', 'title_key', 'title_params_json', 'detail_ref_json', 'payload_json',
-  'handoff_to', 'accepted_from', 'parent_revision', 'reason_key'
+  'handoff_to', 'accepted_from', 'parent_revision', 'reason_key',
+  'run_id', 'event_group_id', 'conclusion_version'
 ] as const
+
+/** 旧库只有前 17 列（到 `payload_json`）；追加列走 ALTER，不重建表。 */
+const ADDED_COLUMNS = [
+  ['run_id', 'run_id TEXT'],
+  ['event_group_id', 'event_group_id TEXT'],
+  ['conclusion_version', 'conclusion_version INTEGER']
+] as const
+
+function ensureAddedColumns(database: DatabaseSync, table: string): void {
+  const present = new Set(
+    (database.prepare(`PRAGMA table_info(${table})`).all() as ReadonlyArray<Record<string, unknown>>).map((row) =>
+      String(row.name)
+    )
+  )
+  for (const [name, definition] of ADDED_COLUMNS) {
+    if (!present.has(name)) database.exec(`ALTER TABLE ${table} ADD COLUMN ${definition}`)
+  }
+}
 
 const LEGACY_COLUMNS = COLUMNS.slice(0, 17)
 
@@ -177,6 +203,7 @@ export function ensureWorkLogSchema(database: DatabaseSync, policy: WorkLogActor
   }
 
   if (exists && !needsRebuild) {
+    ensureAddedColumns(database, AGENT_HALL_WORK_LOG_TABLE)
     for (const statement of indexesSql(AGENT_HALL_WORK_LOG_TABLE)) database.exec(statement)
     return Object.freeze({
       action: 'existing',
@@ -265,14 +292,26 @@ export type WorkLogRow = Readonly<{
 
 /** 纯插入（不做业务判断）：调用方负责把 payload 与标题键准备好。 */
 export function insertWorkLogRow(database: DatabaseSync, row: WorkLogRow): number {
+  // S5 §9.5 的三个查询列由**唯一写入入口**从行内容派生，不另起第二套写入：
+  // `run_id` 来自指针 `detailRef.runId`，组与版本来自同一笔写进 payload 的结论。
+  const summary =
+    typeof row.payload?.[WORK_LOG_ANALYSIS_SUMMARY_KEY] === 'object' &&
+    row.payload[WORK_LOG_ANALYSIS_SUMMARY_KEY] !== null &&
+    !Array.isArray(row.payload[WORK_LOG_ANALYSIS_SUMMARY_KEY])
+      ? (row.payload[WORK_LOG_ANALYSIS_SUMMARY_KEY] as Readonly<Record<string, unknown>>)
+      : undefined
+  const runId = typeof row.detailRef?.runId === 'string' ? row.detailRef.runId : null
+  const eventGroupId = typeof summary?.eventGroupId === 'string' ? summary.eventGroupId : null
+  const conclusionVersion = typeof summary?.version === 'number' ? summary.version : null
   const result = database
     .prepare(
       `insert into ${AGENT_HALL_WORK_LOG_TABLE} (
         id, work_key, revision, schema_version, payload_schema_version,
         occurred_at, recorded_at, event_kind, status, actor_key,
         module_id, trigger_rule_id, title_key, title_params_json, detail_ref_json, payload_json,
-        handoff_to, accepted_from, parent_revision, reason_key
-      ) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+        handoff_to, accepted_from, parent_revision, reason_key,
+        run_id, event_group_id, conclusion_version
+      ) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
     )
     .run(
       workLogRowId(row.workKey, row.revision),
@@ -294,7 +333,10 @@ export function insertWorkLogRow(database: DatabaseSync, row: WorkLogRow): numbe
       row.handoffTo ?? null,
       row.acceptedFrom ?? null,
       row.parentRevision ?? null,
-      row.reasonKey ?? null
+      row.reasonKey ?? null,
+      runId,
+      eventGroupId,
+      conclusionVersion
     )
   return Number(result.lastInsertRowid)
 }

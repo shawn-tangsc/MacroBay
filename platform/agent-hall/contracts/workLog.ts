@@ -87,6 +87,12 @@ export type WorkLogStatus =
 export const WORK_LOG_UNIFIED_EVENT_KIND = 'work' as const
 
 /**
+ * 结论正文进工作记录 payload 的保留键（S5 §9.5）：整份结论存这里。
+ * 与各写方自己的 payload 字段并列，不覆盖它们的键。
+ */
+export const WORK_LOG_ANALYSIS_SUMMARY_KEY = 'analysisSummary' as const
+
+/**
  * 写点的统一状态词（A3a）：新行一律写生命周期状态（`stopped`/`succeeded`/`running`/…）。
  *
  * 入参可以是旧状态词（`abandoned`/`recorded`/…）或已经是新词；认不出的直接抛——

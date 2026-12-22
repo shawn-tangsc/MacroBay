@@ -35,7 +35,7 @@ import { runsByIds } from './runsByIds'
 import { migrateAnalysisSchema } from './migration'
 import { createRequestRefusalStore } from './requestRefusalStore'
 import { createSignalLedgerWrites, type SignalLedgerEvidenceCodec } from './signalLedgerStore'
-import { createRunLogRecorder, type AnalysisRunLogRow } from './runLog'
+import { conclusionPayloadOf, createRunLogRecorder, type AnalysisRunLogRow } from './runLog'
 import { withWorkRecordTransaction as withWorkLogTransaction } from '@platform/agent-hall/store/workLogHelpers'
 import { runUsageInputsOf } from '@platform/agent-hall/read/workLogRunTokens'
 import type { AnalysisFailedRunPage } from './failedRunRepository'
@@ -341,7 +341,7 @@ function createRepository<T extends AnalysisStoreTypes>(
         }
         database.prepare("update mi_analysis_runs set status='succeeded', completed_at=? where id=?").run(value.summary.createdAt, run.id)
         // W3：成功那一行与结论同一个事务（§5）：有句柄走句柄收口，没有走公共 API。
-        runLog.succeeded(run.id, value.summary.createdAt)
+        runLog.succeeded(run.id, value.summary.createdAt, conclusionPayloadOf(value.summary))
         database.exec('commit')
       } catch (error) {
         try { database.exec('rollback') } catch { /* preserve original failure */ }

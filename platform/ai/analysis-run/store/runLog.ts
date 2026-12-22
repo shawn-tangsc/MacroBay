@@ -11,7 +11,12 @@ import type { DatabaseSync } from 'node:sqlite'
 import { appendNextVersion as appendNextRecord } from '@platform/agent-hall/runtime/records'
 
 import { takeAnalysisRunTaskHandle } from '@platform/ai/analysis-run/run/taskHandles'
-import { RECONCILED_RUN_DETAIL_CODES } from '@platform/agent-hall/contracts/workLog'
+import { RECONCILED_RUN_DETAIL_CODES, WORK_LOG_ANALYSIS_SUMMARY_KEY } from '@platform/agent-hall/contracts/workLog'
+
+/** S5 §9.5：成功行 payload 里带上整份 `AnalysisSummary`（键在通用契约里登记，不另起一套）。 */
+export function conclusionPayloadOf(summary: unknown): Readonly<Record<string, unknown>> {
+  return Object.freeze({ [WORK_LOG_ANALYSIS_SUMMARY_KEY]: summary })
+}
 
 /** 殿行内容由产品的写点解析后注入：平台只认结构，不 import 产品写点。 */
 export type AnalysisRunLogRow = Readonly<{
@@ -33,7 +38,8 @@ export type AnalysisRunLogRowSource = Readonly<{
 
 export type RunLogRecorder = Readonly<{
   started: (runId: string, startedAt: string) => void
-  succeeded: (runId: string, completedAt: string) => void
+  /** `payloadExtra` 与写点内容合并写入终态行（S5 §9.5：结论正文随成功行一起落）。 */
+  succeeded: (runId: string, completedAt: string, payloadExtra?: Readonly<Record<string, unknown>>) => void
   finished: (runId: string, status: 'failed' | 'abandoned' | 'skipped', completedAt?: string, failureCode?: string, failureDetailCode?: string) => void
 }>
 
@@ -45,13 +51,20 @@ export function createRunLogRecorder(input: Readonly<{
 }>): RunLogRecorder {
   const { database, workLogPoints, runUsageInputsOf } = input
 
-  function write(runId: string, event: 'start' | 'finish' | 'fail' | 'stop' | 'skip', occurredAt: string, detailRefExtra?: Readonly<Record<string, unknown>>): void {
+  function write(
+    runId: string,
+    event: 'start' | 'finish' | 'fail' | 'stop' | 'skip',
+    occurredAt: string,
+    detailRefExtra?: Readonly<Record<string, unknown>>,
+    payloadExtra?: Readonly<Record<string, unknown>>
+  ): void {
     const row: AnalysisRunLogRow | undefined = workLogPoints.runLogRowFor(
       runId,
       event === 'start' ? 'running' : event === 'finish' ? 'succeeded' : event === 'fail' ? 'failed' : 'abandoned'
     )
     if (row === undefined || row.alreadyHasStatus) return
     const detailRef = detailRefExtra === undefined ? row.detailRef : { ...row.detailRef, ...detailRefExtra }
+    const payload = payloadExtra === undefined ? (row.payload ?? {}) : { ...(row.payload ?? {}), ...payloadExtra }
     // 开始行只走「没有回调时的公共 API 兜底」（有回调时由编排器开的分段句柄写）；句柄只收终态。
     const handle = event === 'start' ? undefined : takeAnalysisRunTaskHandle(runId)
     if (handle !== undefined) {
@@ -62,7 +75,7 @@ export function createRunLogRecorder(input: Readonly<{
         titleKey: row.titleKey,
         ...(row.titleParams === undefined ? {} : { titleParams: row.titleParams }),
         detailRef,
-        payload: row.payload ?? {}
+        payload
       }
       if (event === 'finish') {
         handle.finish({
@@ -70,7 +83,7 @@ export function createRunLogRecorder(input: Readonly<{
           titleKey: row.titleKey,
           ...(row.titleParams === undefined ? {} : { titleParams: row.titleParams }),
           detailRef,
-          payload: row.payload ?? {}
+          payload
         })
       } else if (event === 'fail') handle.fail('', extra)
       else if (event === 'skip') handle.stop('', { ...extra, terminal: 'skipped' })
@@ -87,7 +100,7 @@ export function createRunLogRecorder(input: Readonly<{
         titleKey: row.titleKey,
         ...(row.titleParams === undefined ? {} : { titleParams: row.titleParams }),
         detailRef,
-        payload: row.payload ?? {},
+        payload,
         moduleId: row.moduleId,
         ...(event === 'skip' ? { terminal: 'skipped' as const } : {})
       },
@@ -97,7 +110,7 @@ export function createRunLogRecorder(input: Readonly<{
 
   return Object.freeze({
     started: (runId, startedAt) => write(runId, 'start', startedAt),
-    succeeded: (runId, completedAt) => write(runId, 'finish', completedAt),
+    succeeded: (runId, completedAt, payloadExtra) => write(runId, 'finish', completedAt, undefined, payloadExtra),
     finished: (runId, status, completedAt, failureCode, failureDetailCode) => {
       const runRow = database.prepare('select started_at, queued_at from mi_analysis_runs where id=?').get(runId) as Record<string, unknown> | undefined
       const run =

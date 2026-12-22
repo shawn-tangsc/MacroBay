@@ -4,6 +4,7 @@
   "apps/desktop-shell/src/renderer/src/shell/workspace/workspaceClient.ts": 911,
   "platform/channels/ChannelInboundRepository.ts": 921,
   "platform/channels/ChannelManagementRepository.ts": 1198,
+  "platform/ai/analysis-run/store/marketAnalysisRepository.ts": 565,
   "platform/storage/platformDatabase/createPlatformDatabase.ts": 1602,
   "platform/ai/providers/providerStore.ts": 1341,
   "platform/desktop/main/app.ts": 1243,
