@@ -22,7 +22,7 @@ export function useAgentHallFeed(input: Readonly<{
   const paused = usePageVisibilityPaused() || input.visible === false
   const [state, setState] = useState<AgentHallFeedState>({
     items: [], cursor: null, status: 'idle', unreadable: false, pendingNewRecords: 0, cursorReset: false, activity: null,
-    hasMore: false, loadingOlder: false
+    hasMore: false, olderCursor: null, loadingOlder: false
   })
   const feedRef = useRef<ReturnType<typeof createAgentHallFeed> | undefined>(undefined)
 

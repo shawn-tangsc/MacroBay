@@ -228,7 +228,7 @@ const actors = hallLeadActors(roster, declarations, 'zh-CN').map((actor) => ({
 }))
 const feed: AgentHallFeedState = {
   items, cursor: 4, status: 'ready', unreadable: false, pendingNewRecords: 0, cursorReset: false,
-  activity, hasMore: false, loadingOlder: false
+  activity, hasMore: false, olderCursor: null, loadingOlder: false
 }
 
 function extract(el: ParentNode) {

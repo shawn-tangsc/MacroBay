@@ -38,6 +38,8 @@ export type AgentHallFeedState = Readonly<{
   activity: WorkLogActivitySnapshot | null
   /** 还有没有更早的一页（读口 hasMore；按「给满一页」算，不看总数）。 */
   hasMore: boolean
+  /** 向后翻的游标：保存读口给的 `nextBeforeSeq`，不拿合并后的 items 取 min(seq)（哨兵会更旧）。 */
+  olderCursor: number | null
   /** 正在取更早那一页（滚到底自动加载时用来防重入）。 */
   loadingOlder: boolean
   /** 读口报的「被隐藏的固定角色行数」（只算固定角色这一条判据）；空态区分确实没有与按规则不列。 */
@@ -63,6 +65,7 @@ const EMPTY: AgentHallFeedState = Object.freeze({
   cursorReset: false,
   activity: null,
   hasMore: false,
+  olderCursor: null,
   loadingOlder: false,
   hiddenFixedRoleCount: 0
 })
@@ -169,6 +172,7 @@ export function createAgentHallFeed(input: Readonly<{
         activity: state.activity,
         // 首屏那一页的 hasMore 决定「还有没有更早的」；增量只往新那头走，不动它。
         hasMore: firstPage ? page.hasMore : state.hasMore,
+        olderCursor: firstPage ? page.nextBeforeSeq : state.olderCursor,
         loadingOlder: state.loadingOlder,
         hiddenFixedRoleCount: firstPage
           ? (page.hiddenFixedRoleCount ?? 0)
@@ -182,6 +186,7 @@ export function createAgentHallFeed(input: Readonly<{
         unreadable: true,
         activity: state.activity,
         hasMore: state.hasMore,
+        olderCursor: state.olderCursor,
         loadingOlder: state.loadingOlder,
         hiddenFixedRoleCount: state.hiddenFixedRoleCount ?? 0
       })
@@ -266,11 +271,13 @@ export function createAgentHallFeed(input: Readonly<{
     },
     /**
      * 更早一页（用户 2026-12-14：滚到底自动加载，按钮留作兜底）。
-     * 游标取当前最旧那条的 seq；`hasMore` 以读口给的为准（按「给满一页」算，下一批为空才到底）。
+     * 游标用读口给的 `nextBeforeSeq`（已保存）；不拿合并后的 items 取 min(seq)，否则首屏哨兵
+     * 比常规页最旧还旧时会把翻页游标拉回去、跳过中间整段。`hasMore` 以读口给的为准。
      */
     async loadOlder() {
       if (inFlight || state.loadingOlder || !state.hasMore || state.items.length === 0) return
-      const oldest = state.items.reduce((min, item) => Math.min(min, item.seq), Number.POSITIVE_INFINITY)
+      const oldest = state.olderCursor
+      if (oldest === null) return
       setState({ ...state, loadingOlder: true })
       try {
         const page = await ports.list({ beforeSeq: oldest, limit, reportableOnly: true })
@@ -278,6 +285,7 @@ export function createAgentHallFeed(input: Readonly<{
           ...state,
           items: mergeWorkLogItems(state.items, page.items),
           hasMore: page.hasMore,
+          olderCursor: page.nextBeforeSeq,
           loadingOlder: false,
           unreadable: false,
           status: 'ready',

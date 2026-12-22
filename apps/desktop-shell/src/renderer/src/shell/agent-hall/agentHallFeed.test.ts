@@ -21,7 +21,7 @@ function pageOf(items: readonly WorkLogListItem[], overrides: Partial<WorkLogPag
   return {
     items,
     nextAfterSeq: items.length === 0 ? null : Math.max(...items.map((item) => item.seq)),
-    nextBeforeSeq: null,
+    nextBeforeSeq: items.length === 0 ? null : Math.min(...items.map((item) => item.seq)),
     oldestSeq: items.length === 0 ? null : Math.min(...items.map((item) => item.seq)),
     hasMore: false,
     cursorExpired: false,
@@ -119,6 +119,32 @@ describe('壳 agent-hall 增量读', () => {
     expect(fake.calls[1]).toEqual({ beforeSeq: 3, limit: 10, reportableOnly: true })
     expect(feed.getState().items.map((item) => item.workKey)).toEqual(['w:c', 'w:b', 'w:a'])
     expect(feed.getState().hasMore).toBe(false)
+  })
+
+  it('首屏哨兵比常规页更旧时：翻页仍用读口 nextBeforeSeq，不按合并后 min(seq) 跳段', async () => {
+    const fake = fakePorts([
+      pageOf([
+        itemOf(20, 'w:20'),
+        itemOf(19, 'w:19'),
+        itemOf(5, 'w:sentinel')
+      ], { hasMore: true, nextBeforeSeq: 19 }),
+      pageOf([
+        itemOf(18, 'w:18'),
+        itemOf(17, 'w:17'),
+        itemOf(5, 'w:sentinel')
+      ], { hasMore: false, nextBeforeSeq: 17 })
+    ])
+    const feed = createAgentHallFeed({ ports: fake.ports, homeSentinels: true, ...immediate })
+    await feed.start()
+    const first = feed.getState()
+    expect(first.items.map((item) => item.workKey)).toEqual(['w:20', 'w:19', 'w:sentinel'])
+    expect(first.olderCursor).toBe(19)
+    await feed.loadOlder()
+    expect(fake.calls[1]).toEqual({ beforeSeq: 19, limit: 10, reportableOnly: true })
+    const second = feed.getState()
+    expect(second.items.map((item) => item.workKey)).toEqual(['w:20', 'w:19', 'w:18', 'w:17', 'w:sentinel'])
+    expect(second.olderCursor).toBe(17)
+    expect(second.hasMore).toBe(false)
   })
 
   it('合并纯函数：同 key 新行赢；同刻按 seq 倒序', () => {

@@ -54,7 +54,7 @@ function pageOf(items: readonly WorkLogListItem[], over: Partial<WorkLogPage> = 
   return {
     items,
     nextAfterSeq: items.length === 0 ? null : Math.max(...items.map((item) => item.seq)),
-    nextBeforeSeq: null,
+    nextBeforeSeq: items.length === 0 ? null : Math.min(...items.map((item) => item.seq)),
     oldestSeq: items.length === 0 ? null : Math.min(...items.map((item) => item.seq)),
     hasMore: false,
     cursorExpired: false,
@@ -361,6 +361,39 @@ describe('首页真实模式：三态与数据', () => {
       await Promise.resolve()
     })
     expect(dom.textContent).toContain('line-new')
+  })
+
+  it('首屏哨兵比常规页更旧时：「加载更早」用读口 nextBeforeSeq，不跳段且按 workKey 去重', async () => {
+    const listCalls: Array<Record<string, unknown> | undefined> = []
+    const fake = fakeLive({
+      list: async (input?: unknown) => {
+        listCalls.push(input as Record<string, unknown> | undefined)
+        if (typeof (input as { beforeSeq?: number } | undefined)?.beforeSeq === 'number') {
+          return pageOf([
+            itemOf(18, { workKey: 'w:18' }),
+            itemOf(17, { workKey: 'w:17' }),
+            itemOf(5, { workKey: 'w:5' })
+          ], { hasMore: false, nextBeforeSeq: 17 })
+        }
+        return pageOf([
+          itemOf(20, { workKey: 'w:20' }),
+          itemOf(19, { workKey: 'w:19' }),
+          itemOf(5, { workKey: 'w:5' })
+        ], { hasMore: true, nextBeforeSeq: 19 })
+      }
+    })
+    const dom = await render(fake.ports)
+    // 首屏三项都在（含比常规页更旧的哨兵 w:5）。
+    expect(dom.querySelectorAll('.mbh-task')).toHaveLength(3)
+    const earlier = [...dom.querySelectorAll('button')].find((button) => button.textContent?.includes(platformText['zh-CN'].home.panels.loadEarlier))
+    expect(earlier).toBeDefined()
+    await act(async () => earlier!.click())
+    expect(listCalls).toContainEqual({ beforeSeq: 19, limit: 20, reportableOnly: true })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    // 接上被跳过的那段（18、17），哨兵 w:5 不重复出现。
+    expect(dom.querySelectorAll('.mbh-task')).toHaveLength(5)
   })
 
   it('点首页一条任务：整行可点，按 workKey 加载详情并打开同一个抽屉；无业务详情时画壳通用默认块', async () => {

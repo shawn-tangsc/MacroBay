@@ -69,7 +69,7 @@ const projection: AgentHallProjection = { roster, fixedRoles: [], declarations, 
 
 const feedState = (items: readonly WorkLogListItem[], activity: WorkLogActivitySnapshot | null = null): AgentHallFeedState => ({
   items, cursor: items[0]?.seq ?? null, status: 'ready', unreadable: false, pendingNewRecords: 0, cursorReset: false,
-  activity, hasMore: false, loadingOlder: false
+  activity, hasMore: false, olderCursor: null, loadingOlder: false
 })
 
 async function mount(element: ReturnType<typeof createElement>): Promise<HTMLElement> {

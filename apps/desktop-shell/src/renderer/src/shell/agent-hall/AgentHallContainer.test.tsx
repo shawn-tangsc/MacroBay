@@ -45,7 +45,7 @@ function pageOf(seqs: readonly number[], overrides: Partial<WorkLogPage> = {}): 
   return {
     items,
     nextAfterSeq: seqs.length === 0 ? null : Math.max(...seqs),
-    nextBeforeSeq: null,
+    nextBeforeSeq: seqs.length === 0 ? null : Math.min(...seqs),
     oldestSeq: seqs.length === 0 ? null : Math.min(...seqs),
     hasMore: false,
     cursorExpired: false,
@@ -145,16 +145,16 @@ describe('殿容器：滚动时不动视口', () => {
 })
 
 describe('滚到底自动加载：一批 10 条，到底就停', () => {
-  it('首屏 10 条 hasMore=true → 自动取第二批；到底后不再请求', async () => {
+  it('首屏 10 条 + 更旧哨兵 hasMore=true → 自动取第二批用读口 nextBeforeSeq（不被哨兵拉旧），到底后不再请求', async () => {
     const calls: Array<Record<string, unknown> | undefined> = []
-    const first = Array.from({ length: 10 }, (_, index) => 100 - index)
+    const first = [...Array.from({ length: 10 }, (_, index) => 100 - index), 5]
     const older = Array.from({ length: 10 }, (_, index) => 90 - index)
     const projection: AgentHallProjection = { roster, fixedRoles: [], declarations, duty: null }
     const ports: AgentHallFeedPorts = {
       list: async (input) => {
         calls.push(input as Record<string, unknown> | undefined)
         if (input.afterSeq !== undefined) return pageOf([], { hasMore: false })
-        if (input.beforeSeq === undefined) return pageOf(first, { hasMore: true })
+        if (input.beforeSeq === undefined) return pageOf(first, { hasMore: true, nextBeforeSeq: 91 })
         return pageOf(older, { hasMore: false })
       },
       subscribe: () => () => undefined,

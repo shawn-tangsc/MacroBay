@@ -154,6 +154,13 @@ export function createWorkLogListQuery(input: Readonly<{
      */
     const hasMore = collected.length === limit
     /**
+     * 翻页游标只认**本页常规行**里最旧那条；下面并入的「每只哨兵」只进返回 items，
+     * 不改变游标。否则哨兵比常规页最旧还旧时，下一页会从哨兵 seq 之前开始，把中间整段跳过。
+     */
+    const regularOldestSeq = collected.length === 0
+      ? beforeSeq
+      : collected.reduce((oldest, item) => Math.min(oldest, item.seq), Number.POSITIVE_INFINITY)
+    /**
      * 每只的哨兵（用户 2026-12-14）：首页除常规一页外，把**每位 actor 最近一条可汇报行**并进来。
      * 只认「向后翻」这一支（`beforeSeq` 为空）——增量与翻页不动，否则会在旧页里重复冒出别人的行。
      *
@@ -189,7 +196,7 @@ export function createWorkLogListQuery(input: Readonly<{
     return Object.freeze({
       items: Object.freeze(collected),
       nextAfterSeq: null,
-      nextBeforeSeq: collected.length === 0 ? beforeSeq : collected[collected.length - 1]!.seq,
+      nextBeforeSeq: regularOldestSeq,
       oldestSeq,
       hasMore,
       cursorExpired: false,

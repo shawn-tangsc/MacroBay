@@ -73,6 +73,7 @@ export function HomeLiveMount(props: Readonly<{
   const itemsRef = useRef<readonly WorkLogListItem[]>([])
   const hiddenItemsRef = useRef<readonly WorkLogListItem[]>([])
   const cursorRef = useRef<number | null>(null)
+  const olderCursorRef = useRef<number | null>(null)
   const hasMoreRef = useRef(false)
   const pullInFlightRef = useRef(false)
   const queuedRef = useRef(false)
@@ -147,6 +148,7 @@ export function HomeLiveMount(props: Readonly<{
     itemsRef.current = []
     hiddenItemsRef.current = []
     cursorRef.current = null
+    olderCursorRef.current = null
     hasMoreRef.current = false
     pullInFlightRef.current = false
     queuedRef.current = false
@@ -169,6 +171,8 @@ export function HomeLiveMount(props: Readonly<{
         itemsRef.current = page.items
         hiddenItemsRef.current = hiddenFixedRoleItems
         cursorRef.current = page.items[0]?.seq ?? page.nextAfterSeq ?? null
+        // 向后翻只用读口给的 nextBeforeSeq；首屏哨兵只进 items，不能拿合并后的 min(seq) 当游标。
+        olderCursorRef.current = page.nextBeforeSeq
         hasMoreRef.current = page.hasMore
         setState({
           status: 'ready',
@@ -277,8 +281,9 @@ export function HomeLiveMount(props: Readonly<{
 
   const loadOlder = useCallback((): void => {
     if (loadingOlder || !hasMoreRef.current || itemsRef.current.length === 0) return
+    const oldest = olderCursorRef.current
+    if (oldest === null) return
     setLoadingOlder(true)
-    const oldest = itemsRef.current.reduce((min, item) => Math.min(min, item.seq), Number.POSITIVE_INFINITY)
     void (async () => {
       try {
         const page = await ports.list({ beforeSeq: oldest, limit: HOME_LIVE_PAGE_LIMIT, reportableOnly: true })
@@ -287,6 +292,7 @@ export function HomeLiveMount(props: Readonly<{
         const copyTexts = await ports.copy({ language, requests: homeCopyRequestsOf([...merged, ...hiddenMerged]) })
         itemsRef.current = merged
         hiddenItemsRef.current = hiddenMerged
+        olderCursorRef.current = page.nextBeforeSeq
         hasMoreRef.current = page.hasMore
         setState((previous) =>
           previous.status === 'ready'
