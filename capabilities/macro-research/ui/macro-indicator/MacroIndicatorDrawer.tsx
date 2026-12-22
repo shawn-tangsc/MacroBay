@@ -1,4 +1,4 @@
-import type { MarketCalendarMonthRead } from '@capabilities/event-watch/ui'
+import type { EconomicCalendarText, MarketCalendarMonthRead } from '@capabilities/event-watch/ui'
 import { useMemo, useRef, useState } from 'react'
 
 import { LoadingState } from '@platform/ui/components/loading'
@@ -10,7 +10,7 @@ import { formatShellCompactInstant } from '@platform/ui/time/shellTimeFormat'
 
 import { MACRO_INDICATOR_GROUPS, type MacroIndicatorCardFact } from '@capabilities/event-watch/browser'
 import {
-  calendarDayStatusSlot, calendarDisplayDate, calendarDisplayTime, holidayDayStatusCopy
+  OxDivisionBlock, calendarDayStatusSlot, calendarDisplayDate, calendarDisplayTime, holidayDayStatusCopy
 } from '@capabilities/event-watch/ui'
 
 import type { PolicyPathReading } from '../../policy-path/policyPathQueryService'
@@ -108,7 +108,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
 }>): React.ReactElement {
   const {
     ExpectationChart, ExpectationMarketLink, MiniReleaseCalendar, MappingRulesPanel,
-    CalendarDayEventList, CalendarDayDetailLayers, DayStatusRows, OxDivisionBlock, MacroDrawerActions
+    CalendarDayEventList, CalendarDayDetailLayers, DayStatusRows, MacroDrawerActions
   } = slots.components
   const {
     useCalendarDrawerPosition, useDrawerPlotMeasure, useUnmappedMonthObservations,
@@ -385,7 +385,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
         {calendarBlock === undefined ? null : <div data-drawer-calendar-block>{calendarBlock}</div>}
         {backfillEntry.row}
         {/* 「丑牛事业部」：日历卡正下方、同列同宽（用户 2026-12-10，Chief 定宿位）。 */}
-        <OxDivisionBlock locale={locale} backfillText={calendarText} />
+        <OxDivisionBlock locale={locale} backfillText={calendarText as unknown as EconomicCalendarText} />
         {releases.state === 'unavailable'
           ? <StateView state="error" reasonCode="unreadable"
             action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: releases.reload }} />

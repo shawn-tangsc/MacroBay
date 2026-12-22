@@ -1,0 +1,196 @@
+/*
+ * 「丑牛事业部」情报页右列那一块（Chief 2026-12-10 定的宿位与形态）。
+ *
+ * 形态取自设置页的 `business-card`（组件那边也带着那个类名），但**样式只在这里给本块**：
+ * `business-card` 的基础样式在设置页的 CSS 里，情报页不会加载它——靠那边生效等于靠运气。
+ *
+ * 宽度口径（界面设计 2026-12）：1440 单行五段；≤1080 改两行（首行名字 + 药丸，
+ * 次行职责 · 最近动作 · 时间，11px 省略号），`row-gap: 4px`；区块整宽，不与日历并排。
+ * 每一段都 `min-width: 0` + 省略号：栏宽由日历卡决定，本块不因为它撑破右列。
+ */
+.mi-ox-division {
+  min-width: 0;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-raised);
+}
+
+.mi-ox-division__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mi-ox-division__title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--font-body);
+  font-weight: 600;
+  line-height: var(--line-body);
+  white-space: nowrap;
+}
+
+.mi-ox-division__working {
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  white-space: nowrap;
+}
+
+/* 「补今天缺的」靠右：标题行右侧，与 ⓘ 之间留出可点的距离。 */
+.mi-ox-division__head .mi-calendar-backfill-today {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.mi-ox-division__rows {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mi-ox-division__row {
+  display: grid;
+  /* 四段都按比例分，不用 `auto`：`auto` 会按内容撑到 max-content，长名/长动作就把右列顶穿
+     （真机量过：1440 档职责与最近动作叠在一起）。比例分 + 省略号，窄栏也只是省略，不会叠。 */
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr) auto minmax(0, 1.6fr);
+  grid-template-areas: 'name duty pill last';
+  align-items: center;
+  column-gap: 8px;
+  padding: 5px 0;
+  border-top: 1px solid var(--border);
+}
+
+.mi-ox-division__name {
+  grid-area: name;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--font-body);
+  font-weight: 500;
+  line-height: var(--line-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mi-ox-division__duty {
+  grid-area: duty;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mi-ox-division__pill {
+  grid-area: pill;
+}
+
+.mi-ox-division__last {
+  grid-area: last;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 1080 / 960：两行。首行「名字 + 药丸」，次行「职责 · 最近动作 · 时间」，行间 4px。 */
+@media (max-width: 1080px) {
+  .mi-ox-division__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name pill'
+      'duty last';
+    row-gap: 4px;
+    column-gap: 6px;
+  }
+
+  .mi-ox-division__name {
+    min-width: 0;
+  }
+
+  .mi-ox-division__last {
+    justify-self: end;
+  }
+}
+
+.mi-ox-division__more,
+.mi-ox-division__retry {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  cursor: pointer;
+}
+
+.mi-ox-division__more:hover,
+.mi-ox-division__retry:hover {
+  color: var(--text);
+}
+
+.mi-ox-division__empty,
+.mi-ox-division__error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.mi-ox-division__archived {
+  margin-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.mi-ox-division__archived-head {
+  min-height: 24px;
+  padding: 6px 0 0;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  cursor: pointer;
+  list-style: none;
+}
+
+.mi-ox-division__archived-head::-webkit-details-marker {
+  display: none;
+}
+
+.mi-ox-division__archived-head::before {
+  content: '▸ ';
+}
+
+.mi-ox-division__archived[open] .mi-ox-division__archived-head::before {
+  content: '▾ ';
+}
+
+/* 归档的灰行：看得到、不占在用的位置，也不是删。 */
+.mi-ox-division__rows--archived .mi-ox-division__row {
+  color: var(--muted);
+  opacity: 0.72;
+}
+
+.mi-ox-division__rows--archived .mi-ox-division__name {
+  color: var(--muted);
+  font-weight: 400;
+}

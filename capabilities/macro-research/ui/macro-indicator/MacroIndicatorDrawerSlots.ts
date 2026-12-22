@@ -1,8 +1,8 @@
 /**
  * 宏观指标抽屉的**宿主注入面**（W3 第⑥层 ④a，E5b `calendarBlock` slot 先例）。
  *
- * 抽屉本体在能力包，不 import 产品：产品日历日组件、预期序列、映射规则、期权到期文案、
- * OxDivision 等仍由产品挂载位提供，经这个对象传入。纯类型，不 import 任何实现。
+ * 抽屉本体在能力包，不 import 产品：产品日历日组件、预期序列、映射规则、期权到期文案
+ * 等仍由产品挂载位提供，经这个对象传入；丑牛事业部块归 event-watch 能力，直接由抽屉消费。纯类型，不 import 任何实现。
  *
  * ④a 锁成员闭集；④b-1 补 productText/解析器与四个结构别名；④b-2 收窄为具体签名
  * （抽屉本体搬入包内，挂载位传产品适配对象）。
@@ -279,11 +279,6 @@ export type DayStatusRowsProps = Readonly<{ status?: HolidayDayStatusCopy }>
 /** 抽屉右上角两个动作的宿主接线壳（产品把 IPC 客户端注入包内组件）。 */
 export type MacroDrawerActionsProps = Readonly<{ locale: MacroIndicatorDrawerLocale }>
 
-export type OxDivisionBlockProps = Readonly<{
-  locale: MacroIndicatorDrawerLocale
-  backfillText: EconomicCalendarText
-}>
-
 // ——— 成员闭集（数组与命名保持 ④a 的约定；接口本身已收窄为具体签名） ———
 
 export const MACRO_INDICATOR_DRAWER_SLOT_COMPONENTS = Object.freeze([
@@ -294,7 +289,6 @@ export const MACRO_INDICATOR_DRAWER_SLOT_COMPONENTS = Object.freeze([
   'CalendarDayEventList',
   'CalendarDayDetailLayers',
   'DayStatusRows',
-  'OxDivisionBlock',
   'MacroDrawerActions'
 ] as const)
 
@@ -333,7 +327,6 @@ export type MacroIndicatorDrawerSlots = Readonly<{
     CalendarDayEventList: ComponentType<CalendarDayEventListProps>
     CalendarDayDetailLayers: ComponentType<CalendarDayDetailLayersProps>
     DayStatusRows: ComponentType<DayStatusRowsProps>
-    OxDivisionBlock: ComponentType<OxDivisionBlockProps>
     MacroDrawerActions: ComponentType<MacroDrawerActionsProps>
   }>
   hooks: Readonly<{

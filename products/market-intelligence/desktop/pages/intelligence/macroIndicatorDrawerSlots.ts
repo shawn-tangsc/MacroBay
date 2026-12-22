@@ -35,7 +35,6 @@ import {
 } from '@capabilities/event-watch/ui'
 import { DayStatusRows } from '@capabilities/event-watch/ui'
 import { MacroDrawerActions } from './MacroDrawerActions'
-import { OxDivisionBlock as ProductOxDivisionBlock } from './OxDivisionBlock'
 import { useCalendarDrawerPosition } from '@capabilities/event-watch/ui'
 import { resolveProductTextKey, useProductTextKey } from '../../shared/i18n/productTextKey'
 import { useAnalysisConclusionSendReadiness } from '@platform/ai/analysis-run/ui/useAnalysisConclusionSendReadiness'
@@ -108,9 +107,6 @@ const useUnmappedMonthObservations: MacroIndicatorDrawerSlots['hooks']['useUnmap
     read: (month, locale) => marketCalendarClient.queryUnmappedMonth({ month, locale })
   })
 
-const OxDivisionBlock: MacroIndicatorDrawerSlots['components']['OxDivisionBlock'] = (props) =>
-  createElement(ProductOxDivisionBlock, { ...props, backfillText: props.backfillText as EconomicCalendarText })
-
 const useCalendarDayBackfillEntry: MacroIndicatorDrawerSlots['hooks']['useCalendarDayBackfillEntry'] = (input: CalendarDayBackfillEntryInput) =>
   useCapabilityCalendarDayBackfillEntry({
     ...input, text: input.text as EconomicCalendarText,
@@ -124,7 +120,7 @@ const useCalendarDayBackfillEntry: MacroIndicatorDrawerSlots['hooks']['useCalend
 export const macroIndicatorDrawerSlots: MacroIndicatorDrawerSlots = Object.freeze({
   components: Object.freeze({
     ExpectationChart, ExpectationMarketLink, MiniReleaseCalendar, MappingRulesPanel,
-    CalendarDayEventList, CalendarDayDetailLayers, DayStatusRows, OxDivisionBlock, MacroDrawerActions
+    CalendarDayEventList, CalendarDayDetailLayers, DayStatusRows, MacroDrawerActions
   }),
   hooks: Object.freeze({
     useCalendarDrawerPosition, useDrawerPlotMeasure, useUnmappedMonthObservations,

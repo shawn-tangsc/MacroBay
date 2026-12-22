@@ -293,9 +293,9 @@
 
 - `MacroIndicatorDrawer.tsx`：关键指标 · 预期变化抽屉本体（已搬入包内，459 行）；产品组件/hooks/文案/读口
   全部经 `MacroIndicatorDrawerSlots` 注入，本文件不 import 产品；自 import `macroIndicatorDrawer.css`。
-- `MacroIndicatorDrawerSlots.ts`：抽屉宿主注入面（纯类型）——components 9（ExpectationChart、ExpectationMarketLink、
+- `MacroIndicatorDrawerSlots.ts`：抽屉宿主注入面（纯类型）——components 8（ExpectationChart、ExpectationMarketLink、
   MiniReleaseCalendar、MappingRulesPanel、CalendarDayEventList、CalendarDayDetailLayers、DayStatusRows、
-  OxDivisionBlock、MacroDrawerActions）、hooks 6、services 10（含 `productText` / `resolveProductTextKey`），
+  MacroDrawerActions；丑牛事业部块归 event-watch 能力，由抽屉直接消费）、hooks 6、services 10（含 `productText` / `resolveProductTextKey`），
   以及 `EconomicCalendarText`（用到的结构子集）、`MappingRulesText`、`OptionsExpiryTierCopy`/`OptionsExpiryDayCopy`、
   `ExpectationPoint` 等结构类型与成员闭集数组。
 - `IndicatorCards.tsx`：三张关键指标卡（已发布/下次发布两卡同屏、轮播与状态四态）。
