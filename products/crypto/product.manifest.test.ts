@@ -46,6 +46,16 @@ describe('market-intelligence product manifest', () => {
         hidden: true,
         capabilityId: 'derivatives',
         module: './desktop/pages/perp-cockpit'
+      },
+      {
+        // 申猴 · 情报黑市：路由级页面，与殿里抽屉共用同一份 BazaarScreen；隐藏页不进主菜单。
+        id: 'intelligence-bazaar',
+        title: { 'zh-CN': '申猴 · 情报黑市', 'en-US': 'Monkey · Intelligence Bazaar' },
+        icon: 'radar',
+        order: 30,
+        hidden: true,
+        capabilityId: 'intelligence',
+        module: './desktop/pages/intelligence-bazaar'
       }
     ])
 
@@ -59,6 +69,12 @@ describe('market-intelligence product manifest', () => {
       hidden: true,
       capabilityId: 'derivatives',
       routePath: '/crypto/perp-cockpit'
+    })
+    expect(productMenuEntries.find((entry) => entry.id === 'crypto.intelligence-bazaar')).toMatchObject({
+      productId: 'crypto',
+      hidden: true,
+      capabilityId: 'intelligence',
+      routePath: '/crypto/intelligence-bazaar'
     })
     expect(productMenuEntries
       .filter((entry) => entry.productId === 'crypto' && (!('hidden' in entry) || entry.hidden !== true))

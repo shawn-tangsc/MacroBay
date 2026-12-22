@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from 'react'
 
 import {
   bazaarKey,
+  bazaarDeepReadText,
   bazaarNewsKindText,
   bazaarSensitivityText,
   bazaarSourceText,
@@ -35,6 +36,7 @@ export function NewsDetail({ item, resolveText: t, time }: NewsDetailProps): Rea
   const bodyExcerpt = item.bodyExcerpt ?? ''
   const sourceLine = time.dateTime(item.publishedAt)
   const sensitivity = bazaarSensitivityText(item.sensitivity, t)
+  const deepRead = bazaarDeepReadText(item.deepRead, t)
 
   const stats: ReactElement[] = []
   if (item.magnitude !== null) {
@@ -119,7 +121,7 @@ export function NewsDetail({ item, resolveText: t, time }: NewsDetailProps): Rea
       <div className="detail-chips">
         {source === '' ? null : <span className="chip">{source}</span>}
         {sourceLine === '' ? null : <span className="chip">{t(bazaarKey('news.published'), { time: sourceLine })}</span>}
-        {item.deepRead ? <span className="chip">{t(bazaarKey('news.deepRead'), { value: String(item.deepRead) })}</span> : null}
+        {deepRead === '' ? null : <span className="chip">{t(bazaarKey('news.deepRead'), { value: deepRead })}</span>}
         {item.audience ? <span className="chip">{t(bazaarKey('news.audienceChip'), { value: item.audience })}</span> : null}
       </div>
       {!item.scored ? (

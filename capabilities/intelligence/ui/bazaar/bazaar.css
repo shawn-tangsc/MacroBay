@@ -366,17 +366,10 @@
 .mi-bazaar-page{overflow:auto;container-type:size;background:radial-gradient(1100px 700px at 18% 20%,var(--bz-c11),transparent 55%),radial-gradient(900px 600px at 78% 18%,var(--bz-c7),transparent 50%),radial-gradient(800px 500px at 60% 90%,var(--bz-c49),transparent 55%),var(--bz-bg)}
 .mi-bazaar--surface{display:contents}
 .mi-bazaar--surface .side-drawer{container-type:size;background:radial-gradient(1100px 700px at 18% 20%,var(--bz-c11),transparent 55%),radial-gradient(900px 600px at 78% 18%,var(--bz-c7),transparent 50%),radial-gradient(800px 500px at 60% 90%,var(--bz-c49),transparent 55%),var(--bz-bg);color:var(--bz-text);font-family:var(--bz-font)}
-.mi-bazaar--surface .mi-bz-top{flex:1;min-width:0}
-.mi-bazaar--surface .mi-bz-top .top{height:56px;padding-right:48px}
-.mi-bazaar .side-drawer__header:has(> .mi-bz-top){padding:0;border-bottom:0;gap:0;align-items:stretch;position:relative}
-.mi-bazaar .side-drawer__header:has(> .mi-bz-top) > .side-drawer__controls{position:absolute;right:6px;top:50%;transform:translateY(-50%);z-index:5}
 .mi-bazaar .side-drawer__body:has(> .mi-bz-screen){padding:0;overflow:auto}
 .mi-bazaar .mi-bz-screen{height:100%;min-height:0}
 .mi-bazaar .mi-bz-measure{position:absolute;inset:0;visibility:hidden;pointer-events:none;z-index:-1}
 .mi-bazaar .news-list .detail-empty{height:auto;padding:30px 10px}
 @container (min-width:1001px){
   .mi-bazaar .main{min-height:704px}
-}
-@container (max-width:1000px){
-  .mi-bazaar--surface .mi-bz-top .top{height:auto;padding:10px 48px 10px 12px}
 }

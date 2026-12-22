@@ -49,6 +49,17 @@ export const cryptoProductManifest = {
         hidden: true,
         capabilityId: 'derivatives',
         module: './desktop/pages/perp-cockpit'
+      },
+      {
+        // 申猴 · 情报黑市（2026-12-22）：静态页路由入口，与殿里抽屉共用同一份 BazaarScreen。
+        // 隐藏页：不进左侧主菜单/「打开页面」菜单/默认落点，只由首页申猴节点按 capabilityId 打开。
+        id: 'intelligence-bazaar',
+        title: { 'zh-CN': '申猴 · 情报黑市', 'en-US': 'Monkey · Intelligence Bazaar' },
+        icon: 'radar',
+        order: 30,
+        hidden: true,
+        capabilityId: 'intelligence',
+        module: './desktop/pages/intelligence-bazaar'
       }
     ],
     /* 首页真实模式的页头动作（§9.12，用户 2026-12-18 真机）：立即分析 + 生成帖子。

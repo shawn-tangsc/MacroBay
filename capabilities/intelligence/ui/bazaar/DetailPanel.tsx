@@ -29,7 +29,7 @@ export function DetailPanel(props: DetailPanelProps): ReactElement {
     }
     const kind = bazaarHotKindText(hot.eventKind, t)
     const fallback = bazaarLatestPatrolInterpretation(snapshot)
-    const interpretation = hot.interpretation ?? fallback
+    const interpretation = hot.interpretation || fallback
     const dash = t(bazaarKey('common.dash'))
     return (
       <section className="panel detail">

@@ -17,12 +17,17 @@ export type DeputyTerminalProps = Readonly<{
   resolveText: BazaarResolveText
 }>
 
-type Progress = Readonly<{ line: number; chars: number }>
+type Progress = Readonly<{
+  /** 已完整输出的行数。 */
+  completed: number
+  /** 正在逐字输出的行（尚未完成）；null 表示没有半行。 */
+  typing: Readonly<{ line: number; chars: number }> | null
+}>
 
 /** 青尾 / 墨尾一块：头像、名字、岗位码、状态、标题、打字机终端与扫描条。 */
 export function DeputyTerminal(props: DeputyTerminalProps): ReactElement {
   const { who, name, role, status, idle, title, lines, animate, delayMs, resolveText: t } = props
-  const [progress, setProgress] = useState<Progress>({ line: 0, chars: 0 })
+  const [progress, setProgress] = useState<Progress>({ completed: 0, typing: null })
 
   useEffect(() => {
     if (!animate) return undefined
@@ -30,7 +35,7 @@ export function DeputyTerminal(props: DeputyTerminalProps): ReactElement {
     let chars = 0
     let cancelled = false
     let timer: ReturnType<typeof setTimeout> | undefined
-    setProgress({ line: 0, chars: 0 })
+    setProgress({ completed: 0, typing: null })
     const schedule = (fn: () => void, ms: number): void => {
       timer = setTimeout(() => { if (!cancelled) fn() }, ms)
     }
@@ -38,12 +43,14 @@ export function DeputyTerminal(props: DeputyTerminalProps): ReactElement {
       if (line >= lines.length) return
       const value = lines[line]?.value ?? ''
       chars = Math.min(value.length, chars + 3)
-      setProgress({ line, chars })
       if (chars >= value.length) {
         line += 1
         chars = 0
+        setProgress({ completed: line, typing: null })
+      } else {
+        setProgress({ completed: line, typing: { line, chars } })
       }
-      schedule(tick, 45)
+      if (line < lines.length) schedule(tick, 45)
     }
     schedule(tick, delayMs)
     return () => {
@@ -66,11 +73,13 @@ export function DeputyTerminal(props: DeputyTerminalProps): ReactElement {
     terminal = <>{lines.map((line, index) => renderLine(line.label, line.value, index, false))}</>
   } else {
     const rows: ReactElement[] = []
-    for (let index = 0; index < lines.length; index += 1) {
-      if (index > progress.line) break
+    for (let index = 0; index < progress.completed; index += 1) {
       const line = lines[index] as BazaarTerminalLine
-      if (index < progress.line) rows.push(renderLine(line.label, line.value, index, false))
-      else rows.push(renderLine(line.label, line.value.slice(0, progress.chars), index, true))
+      rows.push(renderLine(line.label, line.value, index, false))
+    }
+    if (progress.typing !== null) {
+      const line = lines[progress.typing.line] as BazaarTerminalLine
+      rows.push(renderLine(line.label, line.value.slice(0, progress.typing.chars), progress.typing.line, true))
     }
     terminal = <>{rows}</>
   }

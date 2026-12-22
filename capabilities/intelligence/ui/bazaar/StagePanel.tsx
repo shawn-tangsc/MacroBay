@@ -17,9 +17,11 @@ import monkeyStage from './assets/monkey-stage.png'
 export type StagePanelProps = Readonly<{
   busy: boolean
   reducedMotion: boolean
+  active: boolean
   deckItems: readonly BazaarDeckItem[]
   deckIndex: number
   leaving: BazaarDeckItem | undefined
+  leavingIndex: number | undefined
   hotCapturedAt: string
   resolveText: BazaarResolveText
   time: BazaarTime
@@ -75,11 +77,12 @@ function Deck(props: Readonly<{
   deckItems: readonly BazaarDeckItem[]
   deckIndex: number
   leaving: BazaarDeckItem | undefined
+  leavingIndex: number | undefined
   hotCapturedAt: string
   resolveText: BazaarResolveText
   time: BazaarTime
 }>): ReactElement {
-  const { deckItems, deckIndex, leaving, hotCapturedAt, resolveText: t, time } = props
+  const { deckItems, deckIndex, leaving, leavingIndex, hotCapturedAt, resolveText: t, time } = props
   if (deckItems.length === 0) return <div className="deck" aria-live="off" />
   const length = deckItems.length
   const current = deckItems[deckIndex % length]
@@ -90,16 +93,18 @@ function Deck(props: Readonly<{
   return (
     <div className="deck" aria-live="off">
       {back2 === undefined ? null : (
-        <div className={classes(back2, 'b2')}><SlipContent item={back2} hotCapturedAt={hotCapturedAt} resolveText={t} time={time} /></div>
+        <div key="b2" className={classes(back2, 'b2')}><SlipContent item={back2} hotCapturedAt={hotCapturedAt} resolveText={t} time={time} /></div>
       )}
       {back1 === undefined ? null : (
-        <div className={classes(back1, 'b1')}><SlipContent item={back1} hotCapturedAt={hotCapturedAt} resolveText={t} time={time} /></div>
+        <div key="b1" className={classes(back1, 'b1')}><SlipContent item={back1} hotCapturedAt={hotCapturedAt} resolveText={t} time={time} /></div>
       )}
       {leaving === undefined ? null : (
-        <div className={classes(leaving, 'out')}><SlipContent item={leaving} hotCapturedAt={hotCapturedAt} resolveText={t} time={time} /></div>
+        <div key={`front-${leavingIndex ?? 'leaving'}`} className={classes(leaving, 'out')}>
+          <SlipContent item={leaving} hotCapturedAt={hotCapturedAt} resolveText={t} time={time} />
+        </div>
       )}
       {current === undefined ? null : (
-        <div key={`front-${deckIndex}`} className={classes(current, deckIndex === 0 ? 'front' : 'front enter')}>
+        <div key={`front-${deckIndex}`} className={classes(current, leaving === undefined ? 'front' : 'front enter')}>
           <SlipContent item={current} hotCapturedAt={hotCapturedAt} resolveText={t} time={time} />
         </div>
       )}
@@ -109,7 +114,7 @@ function Deck(props: Readonly<{
 
 /** 左班组舞台：立绘 + 全息盘 + 情报条卡堆 + 申猴状态 + 流转标签 + 青尾/墨尾终端。 */
 export function StagePanel(props: StagePanelProps): ReactElement {
-  const { busy, reducedMotion, deckItems, deckIndex, leaving, hotCapturedAt, resolveText: t, time } = props
+  const { busy, reducedMotion, active, deckItems, deckIndex, leaving, leavingIndex, hotCapturedAt, resolveText: t, time } = props
   const length = deckItems.length
   const current = length === 0 ? undefined : deckItems[deckIndex % length]
   const title = current === undefined ? '' : current.kind === 'hot' ? current.item.tag : current.item.title
@@ -121,13 +126,13 @@ export function StagePanel(props: StagePanelProps): ReactElement {
     () => (busy && current !== undefined ? bazaarMoLines(current, t) : EMPTY_LINES),
     [busy, current, t]
   )
-  const animating = busy && !reducedMotion
+  const animating = busy && !reducedMotion && active
   const status = !busy
     ? t(bazaarKey('stage.statusIdle'))
     : current === undefined
       ? t(bazaarKey('stage.statusIdle'))
       : current.kind === 'hot'
-        ? <>{t(bazaarKey('stage.statusHotPrefix'))}<b>{t(bazaarKey('stage.statusHotRank'), { rank: current.item.rank })}</b>{t(bazaarKey('stage.statusHotSuffix'), { tag: current.item.tag })}</>
+        ? <>{t(bazaarKey('stage.statusHotPrefix'))}<b>{t(bazaarKey('stage.statusHotRank'), { rank: current.item.rank })}</b>{t(bazaarKey('stage.statusHotSuffix'), { tag: current.item.tag.replace(/^#/u, '') })}</>
         : t(bazaarKey('stage.statusNews'), { title: current.item.title })
   const qingStatus = busy ? t(bazaarKey('stage.busyQing')) : t(bazaarKey('stage.idle'))
   const moStatus = busy ? t(bazaarKey('stage.busyMo')) : t(bazaarKey('stage.idle'))
@@ -144,7 +149,7 @@ export function StagePanel(props: StagePanelProps): ReactElement {
           <i className="sweep" />
           <i className="beam" />
         </div>
-        <Deck deckItems={deckItems} deckIndex={deckIndex} leaving={leaving} hotCapturedAt={hotCapturedAt} resolveText={t} time={time} />
+        <Deck deckItems={deckItems} deckIndex={deckIndex} leaving={leaving} leavingIndex={leavingIndex} hotCapturedAt={hotCapturedAt} resolveText={t} time={time} />
       </div>
       <div className="monkey-status">
         <span className="dot" />

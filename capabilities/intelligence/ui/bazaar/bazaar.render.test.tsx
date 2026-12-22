@@ -176,13 +176,16 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('BazaarSurface：平台 SideDrawer 壳 + 顶栏进 headerSlot + 正文同一份 BazaarScreen，关闭走宿主回调', () => {
+  it('BazaarSurface：平台 SideDrawer 标题行 + 关闭键，设计 `.top` 在正文，正文同一份 BazaarScreen', () => {
     const onClose = vi.fn()
     const target = document.createElement('button')
     document.body.appendChild(target)
     const el = renderElement(createElement(BazaarSurface, { onClose, returnFocusTo: target }))
     expect(el.querySelector('.mi-bazaar--surface .side-drawer')).not.toBeNull()
-    expect(el.querySelector('.side-drawer__header .top')?.textContent ?? '').toContain('申猴 · 情报黑市')
+    expect(el.querySelector('.side-drawer__header .top')).toBeNull()
+    expect(el.querySelector('.side-drawer__header header')).toBeNull()
+    expect(el.querySelector('.side-drawer__header')?.textContent ?? '').toContain('申猴 · 情报黑市')
+    expect(el.querySelector('.side-drawer__body .top')?.textContent ?? '').toContain('申猴 · 情报黑市')
     expect(el.querySelector('.side-drawer__body .mi-bz-screen .main')).not.toBeNull()
     expect(el.querySelectorAll('.hot-card')).toHaveLength(10)
     const close = el.querySelector('.side-drawer__controls button')

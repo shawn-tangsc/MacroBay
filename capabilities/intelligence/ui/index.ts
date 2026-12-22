@@ -94,6 +94,7 @@ export * from './agentAvatar'
 
 // ── 申猴 · 情报黑市（v2 静态还原；殿头像 surface 入口 = BazaarSurface）──────────
 export { BazaarPage, BazaarScreen, type BazaarPageProps, type BazaarScreenProps } from './bazaar/BazaarScreen'
+export { BazaarPageEntry } from './bazaar/BazaarPageEntry'
 export { BazaarSurface, type BazaarSurfaceProps } from './bazaar/BazaarSurface'
 export { bazaarStaticSnapshot } from './bazaar/bazaarStaticData'
 export {

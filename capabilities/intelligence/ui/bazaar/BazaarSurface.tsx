@@ -7,7 +7,6 @@ import { bazaarStaticSnapshot } from './bazaarStaticData'
 import { useBazaarTextResolver } from './bazaarTextRuntime'
 import { useBazaarTime } from './bazaarTime'
 import { BazaarScreen } from './BazaarScreen'
-import { BazaarTopBar } from './BazaarTopBar'
 
 export type BazaarSurfaceProps = Readonly<{
   onClose: () => void
@@ -16,8 +15,8 @@ export type BazaarSurfaceProps = Readonly<{
 
 /**
  * 殿里申猴头像的能力 surface 入口（SurfaceHost 只传 `{ onClose, returnFocusTo? }`）。
- * 外壳用平台 `SideDrawer`（遮罩 / inert / Esc / 关闭键 / 焦点回位归它）；顶栏放进 headerSlot，
- * 正文是同一份 `BazaarScreen`；宽度取所在容器可用宽度，不写死 1440/1280。
+ * 外壳用平台 `SideDrawer`：平台标题行 + 关闭键留壳自己，设计 `.top` 与整屏正文放进抽屉正文
+ * （同一份 `BazaarScreen`）；宽度取所在容器可用宽度，不写死 1440/1280。
  */
 export function BazaarSurface(props: BazaarSurfaceProps): ReactElement {
   const { onClose, returnFocusTo } = props
@@ -45,15 +44,10 @@ export function BazaarSurface(props: BazaarSurfaceProps): ReactElement {
       <SideDrawer
         title={resolveText(bazaarKey('brand.title'))}
         widthPx={widthPx}
-        headerSlot={(
-          <div className="mi-bz-top">
-            <BazaarTopBar busy={false} resolveText={resolveText} time={time} />
-          </div>
-        )}
         onClose={onClose}
         {...(returnFocusTo === undefined ? {} : { returnFocusTo })}
       >
-        <BazaarScreen snapshot={bazaarStaticSnapshot} resolveText={resolveText} time={time} busy={false} />
+        <BazaarScreen snapshot={bazaarStaticSnapshot} resolveText={resolveText} time={time} busy={false} includeTopBar />
       </SideDrawer>
     </div>
   )

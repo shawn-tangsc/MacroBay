@@ -176,6 +176,19 @@ export function bazaarSensitivityText(sensitivity: string | null | undefined, re
   return key === undefined ? '' : resolveText(bazaarKey(`sensitivity.${key}`))
 }
 
+const DEEP_READ_KEYS: Readonly<Record<string, string>> = Object.freeze({
+  yes: 'deepReadYes',
+  no: 'deepReadNo',
+  unanswered: 'deepReadUnanswered'
+})
+
+/** 深读枚举（yes/no/unanswered）转读者词；未知值不上屏（不直接把枚举码当文案）。 */
+export function bazaarDeepReadText(value: string | null | undefined, resolveText: BazaarResolveText): string {
+  if (value === null || value === undefined) return ''
+  const key = DEEP_READ_KEYS[value.trim().toLowerCase()]
+  return key === undefined ? '' : resolveText(bazaarKey(`news.${key}`))
+}
+
 export function sortNewsByPublished(news: readonly BazaarNewsItem[]): readonly BazaarNewsItem[] {
   return news.slice().sort((left, right) => (left.publishedAt < right.publishedAt ? 1 : left.publishedAt > right.publishedAt ? -1 : 0))
 }
