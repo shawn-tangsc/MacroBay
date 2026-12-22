@@ -28,7 +28,7 @@ import {
   textOf,
   uniqueMembers
 } from './dshGroupTaskMembers.ts'
-import { finishWithOf, mentionTargetOf, settlementOf, speakingNamesOf, runningDetailOf, taskCardIssueOf, unsettledFailureOf, waitingDecisionOf } from './dshGroupTaskSettlement.ts'
+import { finishWithOf, mentionTargetOf, notStartedRunOf, settlementOf, speakingNamesOf, runningDetailOf, taskCardIssueOf, unsettledFailureOf, waitingDecisionOf } from './dshGroupTaskSettlement.ts'
 import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames.ts'
 import { advanceOf, actorQueueOf, stepIndexFor, stepNameOf, stepOfRow, stepSpecsOf } from './dshGroupTaskSteps.ts'
 import { replayStepsOf } from './dshGroupTaskReplay.ts'
@@ -127,6 +127,8 @@ export type GroupTaskRun = Readonly<{
   redos: number
   /** 每次重来回到的步号（按发生顺序）：业务按步数「这一步退了几次」（如标题最多 3 次）。 */
   redoSteps?: readonly number[]
+  /** 当前在等的那一棒（0 起）；只在还有下一棒在等时带，待结算/终态不带（业务写 currentStep 只读它）。 */
+  cursor?: number
   stuckAt: Readonly<{ who: string; step: string }> | null
 }>
 
@@ -307,10 +309,7 @@ export async function runGroupTask(input: Readonly<{
 
   const record = (run: GroupTaskRun, revision: GroupTaskRecordRevision): void => { deps.record?.(run, revision) }
   /** 还没开跑就失败（成员解析不到 / 步骤表不对）：如实回一句，不建群、不留痕。 */
-  const notStarted = (detail: string): GroupTaskRun => Object.freeze({
-    workKey: '', workflow, roomId: '', roomName, steps: Object.freeze([]),
-    ok: false, detail, seconds: 0, nudges: 0, redos: 0, stuckAt: null
-  })
+  const notStarted = (detail: string): GroupTaskRun => notStartedRunOf(workflow, roomName, detail)
 
   /** 收口前回读整个房间重建 steps（证据在群里；规则与回落见 `dshGroupTaskReplay`）。 */
   const replaySteps = (roomId: string) =>
@@ -401,9 +400,11 @@ export async function runGroupTask(input: Readonly<{
   const roomId = created.value.roomId
 
   /** 这一单此刻的样子（中间版本、解析钩子、等待判定都复用它）。 */
-  const snapshotOf = (detail: string, ok = false): GroupTaskRun => Object.freeze({
+  const snapshotOf = (detail: string, ok = false, withCursor = true): GroupTaskRun => Object.freeze({
     workKey, workflow, roomId, roomName, steps: Object.freeze([...compact()]), ok, detail,
-    seconds: elapsed(), nudges, redos, redoSteps: Object.freeze([...redoSteps]), stuckAt: null
+    seconds: elapsed(), nudges, redos, redoSteps: Object.freeze([...redoSteps]),
+    ...(withCursor && cursor < specs.length ? { cursor } : {}),
+    stuckAt: null
   })
 
   // 中间版本：开跑/群建好/谁交了/谁正在写/还没结算都走这一口，同一行原地演进。
@@ -444,7 +445,7 @@ export async function runGroupTask(input: Readonly<{
   /** 第几轮：末步（审稿）第二次以后开口就进下一轮。 */
   let round = 1
 
-  const finishNow = (finish: GroupTaskFinish): Promise<GroupTaskRun> => (endGroupTaskDeliveries(workKey), finishWithOf({ run: snapshotOf('进行中'), finish, ledger, push: deps.push, record, revision: recordedVersions + 1, log: deps.log }))
+  const finishNow = (finish: GroupTaskFinish): Promise<GroupTaskRun> => (endGroupTaskDeliveries(workKey), finishWithOf({ run: snapshotOf('进行中', false, false), finish, ledger, push: deps.push, record, revision: recordedVersions + 1, log: deps.log }))
   for (;;) {
     const businessFinish = ledger.finish?.(snapshotOf('进行中'))
     if (businessFinish !== undefined) return await finishNow(businessFinish)

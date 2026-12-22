@@ -1235,3 +1235,53 @@ describe('升级只算真发出去的（2026-12-14 真机）', () => {
     expect(posts.some((text) => text.includes(`@${CHIEF_NAME}`))).toBe(true)
   })
 })
+
+describe('当前棒 cursor（2026-12-23：we-media 的 payload.currentStep 只读它）', () => {
+  it('running 快照带正在等的那一棒，交一棒推到下一棒；终态不带 cursor', async () => {
+    const seen: Array<{ status: GroupTaskRecordRevision['status']; cursor: number | undefined; hasCursor: boolean }> = []
+    // 第一轮只交第一棒，第二轮第二棒也交：能看到 cursor 0 → 1，然后收口。
+    const { client } = makeRooms({ replies: (poll) => (poll === 1 ? 1 : poll >= 2 ? 2 : 0) })
+    const time = clock()
+    const result = await runGroupTask({
+      workflow,
+      ledger,
+      deps: {
+        rooms: client,
+        record: (run, revision) => { seen.push({ status: revision.status, cursor: run.cursor, hasCursor: 'cursor' in run }) },
+        now: time.now,
+        sleep: time.sleep,
+        pollMs: 100
+      }
+    })
+    expect(result.ok).toBe(true)
+    const running = seen.filter((entry) => entry.status === 'running')
+    // 开跑两版都在等第 0 棒；第一棒交完那版切到第 1 棒。
+    expect(running.map((entry) => entry.cursor)).toEqual([0, 0, 1])
+    expect(running.every((entry) => entry.hasCursor)).toBe(true)
+    // 终态（记录与返回值）都不带 cursor，不猜下一棒。
+    const terminal = seen.filter((entry) => entry.status !== 'running')
+    expect(terminal.length).toBeGreaterThan(0)
+    expect(terminal.every((entry) => entry.cursor === undefined && !entry.hasCursor)).toBe(true)
+    expect(result.cursor).toBeUndefined()
+    expect('cursor' in result).toBe(false)
+  })
+
+  it('业务 finish 直接收口：终态快照同样清掉 cursor', async () => {
+    const finishLedger: GroupTaskLedger = { ...ledger, finish: () => ({ status: 'succeeded', detail: '业务说完就完', push: { title: '标题', body: '正文' } }) }
+    const terminals: Array<{ cursor: number | undefined; hasCursor: boolean }> = []
+    const { client } = makeRooms({ replies: () => 0 })
+    const time = clock()
+    await runGroupTask({
+      workflow,
+      ledger: finishLedger,
+      deps: {
+        rooms: client,
+        record: (run, revision) => { if (revision.status !== 'running') terminals.push({ cursor: run.cursor, hasCursor: 'cursor' in run }) },
+        now: time.now,
+        sleep: time.sleep,
+        pollMs: 100
+      }
+    })
+    expect(terminals).toEqual([{ cursor: undefined, hasCursor: false }])
+  })
+})

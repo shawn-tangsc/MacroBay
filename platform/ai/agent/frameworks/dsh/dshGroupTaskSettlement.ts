@@ -11,6 +11,14 @@ import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames.ts'
 import type { GroupTaskDeps, GroupTaskFinish, GroupTaskLedger, GroupTaskRecordRevision, GroupTaskRun } from './dshGroupTaskRuntime.ts'
 import type { GroupTaskMonitor } from './dshGroupTaskMonitor.ts'
 
+/** 还没开跑就失败（成员解析不到 / 步骤表不对）：如实回一句，不建群、不留痕、不带 cursor。 */
+export function notStartedRunOf(workflow: GroupTaskRun['workflow'], roomName: string, detail: string): GroupTaskRun {
+  return Object.freeze({
+    workKey: '', workflow, roomId: '', roomName, steps: Object.freeze([]),
+    ok: false, detail, seconds: 0, nudges: 0, redos: 0, stuckAt: null
+  })
+}
+
 /** 业务判「结算了吗」；没实现 `settled` 的线仍按旧口径（每人说过一次即完成）。 */
 export function settlementOf(ledger: GroupTaskLedger, run: GroupTaskRun): Readonly<{ settled: boolean; reason?: string; redo?: number; giveUp?: boolean }> {
   return ledger.settled?.(run) ?? { settled: true }
