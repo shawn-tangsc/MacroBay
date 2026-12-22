@@ -36,8 +36,14 @@ function seed(): DatabaseSync {
     timePrecision: 'date' as const, status: 'published' as const, valuesJson: '{"actual":"3.7%"}',
     sourceProviderId: 'narwhal', sourceEventId: 'cpi-2026-09', parserVersion: 'v1', observedAt: now, firstSeenAt: now
   })
-  // 一条**没有任何规则**的码身份行（PCE 月率不在三张规则表里）：合并后它与规则行同在一个页签，
+  // 一条**没有任何规则**的码身份行（该码不在三张规则表里）：合并后它与规则行同在一个页签，
   // 但「源内 id / 期次规则」两格是空的——空表示「它本来就没有 id」，不是「没读到」。
+  upsertCalendarStandardRow(database, {
+    countryCode: 'US', metricKey: 'US.LEI_EMPLOYMENT_TRENDS.NONE.LEVEL', periodKey: '2026-09', scheduledDate: '2026-09-26',
+    timePrecision: 'date' as const, status: 'published' as const, valuesJson: '{"actual":"-0.1%"}',
+    sourceProviderId: 'narwhal', sourceEventId: 'lei-2026-09', parserVersion: 'v1', observedAt: now, firstSeenAt: now
+  })
+  // PCE 月率行：2026-12-22 的 PCE 修复把四支 0xRouter 源内 id 并回了规范季调码，因此它现在有源内 id。
   upsertCalendarStandardRow(database, {
     countryCode: 'US', metricKey: 'US.PCE.SA.MOM', periodKey: '2026-09', scheduledDate: '2026-09-26',
     timePrecision: 'date' as const, status: 'published' as const, valuesJson: '{"actual":"0.3%"}',
@@ -103,7 +109,12 @@ describe('映射规则表读口', () => {
     expect(read.mapped.some((rule) => rule.metricKey.startsWith('evt.'))).toBe(false)
     // 规则里的 id 都落在 `sourceIds` 上；只以码进来（没有任何规则）的是空数组 + 无期次规则。
     expect(read.mapped.find((rule) => rule.metricKey === 'US.CPI.NSA.YOY')?.sourceIds).toEqual(['8637'])
-    const directOnly = read.mapped.find((rule) => rule.metricKey === 'US.PCE.SA.MOM')
+    // PCE 月率在 2026-12-22 之后由 0xRouter 的四支旧 id 映射过来（规范季调码），不再是「只以码进来」。
+    const pce = read.mapped.find((rule) => rule.metricKey === 'US.PCE.SA.MOM')
+    expect(pce?.sourceIds).toEqual(['214291', '215026', '215719', '9311'])
+    expect(pce?.periodRule).toBe('month')
+    expect(pce?.rowCount).toBe(1)
+    const directOnly = read.mapped.find((rule) => rule.metricKey === 'US.LEI_EMPLOYMENT_TRENDS.NONE.LEVEL')
     expect(directOnly?.sourceIds).toEqual([])
     expect(directOnly?.periodRule).toBeNull()
     expect(directOnly?.rowCount).toBe(1)

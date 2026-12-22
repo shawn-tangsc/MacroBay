@@ -196,6 +196,12 @@ const SOURCE_STYLE_FILES = [
       + '它们不是运行时身份，所以不进名字表——进名字表等于给同一概念开第二个名字。'
   },
   {
+    path: 'capabilities/event-watch/macro-calendar/marketCalendarPcePriceIndexCodes.ts',
+    reason: 'PCE 旧码 → 标准码的启动迁移登记表（用户 2026-12-22「PCE 什么数据都没有」）：左侧是产品码表'
+      + '那套未季调旧码（含 `US.CORE_PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.*`），只用于把旧行并回 '
+      + '`US.PCE.SA.*` / `US.CORE_PCE.SA.*` 规范码；旧码不再承接这四支来源，也不是运行时身份，不进名字表。'
+  },
+  {
     path: 'capabilities/event-watch/macro-calendar/marketCalendarPendingProductCodePairs.ts',
     optional: true,
     reason: 'R45 的「一指标两码」挂起清单：picked / deferred 两个码都取自产品码表那套，'
