@@ -32,7 +32,6 @@ describe('intelligence pipeline job handlers', () => {
   it('registers exactly the six intelligence-owned jobs', () => {
     const { handlers, jobRuntime } = fakeJobRuntime()
     registerIntelligencePipelineJobs(jobRuntime as never, {
-      productId: 'test-product',
       pipeline: { assessChangedItems: async () => ({ assessmentCount: 0, failedCount: 0 }), refreshSentimentAggregates: async () => ({ aggregateCount: 0 }) },
       getNewsSentiment: () => undefined
     })
@@ -51,7 +50,6 @@ describe('intelligence pipeline job handlers', () => {
     const calls: string[] = []
     let available = true
     registerIntelligencePipelineJobs(jobRuntime as never, {
-      productId: 'test-product',
       pipeline: { assessChangedItems: async () => ({ assessmentCount: 0, failedCount: 0 }), refreshSentimentAggregates: async () => ({ aggregateCount: 0 }) },
       getNewsSentiment: () => available ? {
         enrichItems: async (input) => {
@@ -86,7 +84,6 @@ describe('intelligence pipeline job handlers', () => {
     const assess: unknown[] = []
     const aggregates: unknown[] = []
     registerIntelligencePipelineJobs(jobRuntime as never, {
-      productId: 'test-product',
       pipeline: {
         assessChangedItems: async (input) => { assess.push(input); return { assessmentCount: 0, failedCount: 0 } },
         refreshSentimentAggregates: async (input) => { aggregates.push(input); return { aggregateCount: 0 } }

@@ -13,6 +13,12 @@ export const rssPollerAdapter: IntelligenceSourceAdapter = {
   parserVersion: PARSER_VERSION,
   supportedSourceIds: [
     'coindesk-rss',
+    'cointelegraph-rss',
+    'decrypt-rss',
+    'theblock-rss',
+    'panews-rss',
+    'cryptobriefing-rss',
+    'thedefiant-rss',
     'ethereum-foundation-blog',
     'sec-rss',
     'cftc-rss',

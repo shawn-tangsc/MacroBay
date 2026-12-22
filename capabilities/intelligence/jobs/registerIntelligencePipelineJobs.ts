@@ -21,7 +21,6 @@ import type { IntelligenceNewsSentimentJobDeps, IntelligencePipelineJobTitleOf }
  * parquet、purge）仍归 data-sources，由那条线迁进 data-sources configure。
  */
 export type IntelligencePipelineJobsDeps = Readonly<{
-  productId: string
   pipeline: Pick<IntelligencePipeline, 'assessChangedItems' | 'refreshSentimentAggregates'>
   getNewsSentiment: () => IntelligenceNewsSentimentJobDeps | undefined
   jobTitleOf?: IntelligencePipelineJobTitleOf
@@ -32,7 +31,7 @@ function defaultJobTitleOf(handlerId: string): string {
 }
 
 export function registerIntelligencePipelineJobs(jobRuntime: JobRuntime, deps: IntelligencePipelineJobsDeps): void {
-  const identity = { productId: deps.productId, titleOf: deps.jobTitleOf ?? defaultJobTitleOf }
+  const identity = { titleOf: deps.jobTitleOf ?? defaultJobTitleOf }
   const enqueueJobs = (
     runtime: Pick<JobRuntime, 'enqueueDefinition'>,
     jobIds: readonly string[],

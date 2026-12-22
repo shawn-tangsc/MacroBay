@@ -6,13 +6,15 @@ import { INTELLIGENCE_PRODUCT_ID } from '../contracts/intelligenceIdentity'
 /**
  * 舆情的产品身份（2026-12-21，§4.1.19 ②）。
  *
- * `productId` 由平台按 `product.manifest.id` 经 `configureIntelligenceRuntime` 的 `productId` 端口
- * 注入（能力包不写死产品 id）。未配置时（单测/独立调用）回落到包内既有的身份常量
- * `INTELLIGENCE_PRODUCT_ID`——值与原通知事件 id 逐字一致，行为不变。
+ * 两类身份分开：
+ * - **任务 id 前缀**（`<productId>.news-sentiment`）：`productId` 由平台按当前产品身份注入，
+ *   随产品改名走；
+ * - **通知事件 / 动作键 / 深链 productId**：属于通知命名空间，必须与批准表和通知目录的事件 id
+ *   逐字一致，固定用包内身份常量 `INTELLIGENCE_PRODUCT_ID`（即 manifest 的
+ *   `notificationNamespace`），不跟着产品改名或 `productId` 走。
  *
- * 拼出来的两样东西必须逐字等于搬移前的旧值：
- * - 任务 id 前缀：`<productId>.news-sentiment`、`<productId>.news-admission`；
- * - 到达通知：事件 id `<productId>.news.item-arrived` 与「打开舆情」动作（标签键 + deeplink）。
+ * 通知事件 id `<legacy-namespace>.news.item-arrived` 与动作键
+ * `notification.action.<legacy-namespace>.open-sentiment` 必须与批准表/产品目录键一致。
  */
 let configuredProductId: string | undefined
 
@@ -30,7 +32,7 @@ export function newsSentimentTaskIdPrefixes(): Readonly<{ sentiment: string; adm
 }
 
 export function createNewsSentimentNotificationEvent(): NotificationEventPort {
-  const productId = newsSentimentProductId()
+  const productId = INTELLIGENCE_PRODUCT_ID
   const action: NotificationAction = Object.freeze({
     id: 'open-sentiment',
     kind: 'open' as const,

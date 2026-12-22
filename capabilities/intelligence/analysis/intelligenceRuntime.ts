@@ -188,7 +188,6 @@ export function configureIntelligenceRuntime(
   if (!registeredJobRuntimes.has(ports.jobRuntime)) {
     registeredJobRuntimes.add(ports.jobRuntime)
     registerIntelligencePipelineJobs(ports.jobRuntime, {
-      productId: ports.productId,
       pipeline: configuredSelf.pipeline,
       getNewsSentiment: () => configuredSelf?.newsSentimentJobs()
     })
