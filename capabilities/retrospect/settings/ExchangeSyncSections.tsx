@@ -60,7 +60,7 @@ export function ConnectionSyncSection(props: Readonly<{
     <p className="retrospect-settings__meta">
       {slot.tradeSyncEnabled
         ? slot.lastSuccessAt === null
-          ? t('retrospect.settings.tradeSyncNever')
+          ? t('retrospect.settings.neverSynced')
           : t('retrospect.settings.tradeSyncOn', { time: formatTime(slot.lastSuccessAt, 'minute') })
         : t('retrospect.settings.tradeSyncOff')}
     </p>

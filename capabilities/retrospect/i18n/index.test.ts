@@ -35,4 +35,17 @@ describe('retrospect 两语文案表', () => {
       expect(retrospectText['en-US'][key], key).not.toContain('UTC+8')
     }
   })
+
+  it('B1 只读触发的成功态只说请求/检查，不声称持仓或交易已落库/已更新', () => {
+    expect(retrospectText['zh-CN']['retrospect.settings.lastSnapshot']).toContain('请求')
+    expect(retrospectText['zh-CN']['retrospect.settings.lastResync']).toContain('请求')
+    expect(retrospectText['en-US']['retrospect.settings.lastSnapshot']).toContain('request')
+    expect(retrospectText['en-US']['retrospect.settings.lastResync']).toContain('request')
+    for (const language of ['zh-CN', 'en-US'] as const) {
+      for (const key of ['retrospect.settings.lastSnapshot', 'retrospect.settings.lastResync', 'retrospect.settings.neverSynced']) {
+        const value = retrospectText[language][key] ?? ''
+        expect(value, `${language}:${key}`).not.toMatch(/已落库|已更新|已保存|stored|updated|saved/iu)
+      }
+    }
+  })
 })

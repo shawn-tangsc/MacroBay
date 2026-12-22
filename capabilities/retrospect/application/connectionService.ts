@@ -425,7 +425,7 @@ export function createRetrospectService(deps: RetrospectServiceDeps): Retrospect
         lastSnapshotAt: checkedAt,
         lastError: null
       }))
-      log('info', 'retrospect.snapshot.refreshed', { connectionId: record.connectionId, exchangeId: record.exchangeId })
+      log('info', 'retrospect.snapshot.read-check-passed', { connectionId: record.connectionId, exchangeId: record.exchangeId })
       return stateResult()
     }),
 
@@ -465,7 +465,7 @@ export function createRetrospectService(deps: RetrospectServiceDeps): Retrospect
         lastResyncAt: checkedAt,
         lastError: null
       }))
-      log('info', 'retrospect.trades.resynced', { connectionId: record.connectionId, exchangeId: record.exchangeId })
+      log('info', 'retrospect.trades.read-check-passed', { connectionId: record.connectionId, exchangeId: record.exchangeId })
       return stateResult()
     }),
 
