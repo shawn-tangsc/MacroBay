@@ -151,7 +151,7 @@ export function predictionsOfConclusion(database: DatabaseSync, summaryId: strin
 }
 
 /**
- * 最近若干条成功结论（旧 `listTimeline` 的替代读口）：只从工作记录的结论成功行派生，
+ * 最近若干条成功结论（时间轴旧读口退役后的替代读口，S5）：只从工作记录的结论成功行派生，
  * 字段形状与旧 `TimelineEntry` 一致（`analysis` / `published` / `summaryRef` / `direction`）。
  * 旧时间轴/摘要表退役后，日报、立即分析与 agent 读口都读这一个落点。
  */

@@ -17,8 +17,6 @@ import {
 import { isMarketReactionFact, marketReactionFactCoverageIncomplete } from './marketReactionEvidencePolicy'
 import { buildMarketStateSnapshot, configureMarketWatchRuntime } from './marketStateSnapshot'
 import { seedMacroMarket, unifiedRuntimePorts } from './__fixtures__/unifiedRuntimePorts'
-import { nextWeeklyRegimeDueAt } from './weeklyRegimeDueAt'
-import { weeklyRegimePredictionOf } from './weeklyRegimePrediction'
 
 vi.mock('electron', () => ({ net: { fetch: () => Promise.reject(new Error('offline-in-test')) } }))
 
@@ -32,7 +30,7 @@ vi.mock('electron', () => ({ net: { fetch: () => Promise.reject(new Error('offli
  *   （S1 平台层改了中性角色句与通用字段骨架，差异待架构师签，不静默改 golden）；
  * - validateOutput：接受/拒绝、errorCode、rule、detail、输出值、脱敏与 notApplicable 逐项相等；
  * - buildSnapshot：同输入下与产品旧快照字段相等，能力快照字段/哈希与 golden 相等；
- * - 落库/推送/工作记录：golden 记录存在且与能力侧的周档预测、推送与工作记录内容一致。
+ * - 落库/推送/工作记录：golden 记录存在且与推送、工作记录内容一致。
  */
 
 const goldenDir = new URL('./__fixtures__/golden/', import.meta.url)
@@ -274,24 +272,7 @@ describe('market-watch S2 golden：buildSnapshot 字段与哈希', () => {
 })
 
 describe('market-watch S2 golden：落库/推送/工作记录基线', () => {
-  it('周档补写的预测行与能力周档预测函数同输入一致，任务与推送基线仍在', () => {
-    const weekly = preRecords['market-state-weekly']!
-    const committed = (weekly.committed as readonly { summary: Record<string, unknown>; predictions: readonly unknown[] }[])
-    expect(committed).toHaveLength(1)
-    const summary = committed[0]!.summary
-    const weeklyCase = input.cases.find(c => c.id === 'market-state-weekly')!
-    const createdAt = '2026-12-21T00:02:00.000Z'
-    const outcome = weeklyRegimePredictionOf({
-      summary: summary as never,
-      run: weeklyCase.run as never,
-      dueAt: nextWeeklyRegimeDueAt(createdAt, 'Asia/Shanghai') ?? '',
-      regime: 'risk-off',
-      createdAt,
-      idFactory: () => 'golden-4'
-    })
-    expect(outcome.kind).toBe('created')
-    if (outcome.kind === 'created') expect(committed[0]!.predictions).toEqual([outcome.prediction])
-
+  it('任务与推送基线仍在', () => {
     for (const id of ['market-state-intraday', 'market-state-weekly']) {
       const record = preRecords[id]!
       const notices = record.notifyNotices as readonly Record<string, unknown>[]

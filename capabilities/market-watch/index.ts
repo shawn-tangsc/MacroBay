@@ -138,7 +138,6 @@ export {
 export * from './analysis/marketStateSignificance'
 export * from './analysis/marketStateTriggerKeys'
 export * from './analysis/weeklyRegimeDueAt'
-export * from './analysis/weeklyRegimePrediction'
 export * from './analysis/marketStateWeeklyRegimeTrigger'
 export * from './analysis/weeklyRegimeCatchUp'
 export * from './analysis/marketStateTriggerLeg'

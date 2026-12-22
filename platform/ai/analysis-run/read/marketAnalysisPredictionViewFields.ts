@@ -1,5 +1,5 @@
 /**
- * 预测读口（`listPredictions`）投给渲染层的键表。
+ * 预测读口（`predictionsOfConclusion`）投给渲染层的键表。
  *
  * 这一路原来是服务端 `Pick<Prediction, …>` 与渲染端 `sanitizePredictions` 各写一份十二键的清单。
  * 服务端哪天给预测多加一个字段（或漏掉一个），客户端精确键集就判不合形状，`sanitizeDetail`

@@ -5,8 +5,8 @@ import type { AnalysisRun } from '../contracts/analysisRun'
  *
  * 时间轴的未发布行只在**首页**补最多 20 条（`marketAnalysisTimelineLimits.unpublishedItems`），
  * 所以历史失败看不到全。这个读口单独按运行表分页，把每一行映射成时间轴条目的形状，
- * 让渲染侧仍用 `sanitizePage` 校验——**不给 `listTimeline` 加状态筛选**：它的游标基于已发布行
- * 的 `(occurred_at, id)`，失败行只能按运行的 `(queued_at, id)`，两种游标语义不能混。
+ * 让渲染侧仍用 `sanitizePage` 校验——**不给 `listConclusions` 加状态筛选**：已发布结论列表只从
+ * 工作记录结论行派生，失败行只能按运行的 `(queued_at, id)` 单独分页，两种口径不能混。
  *
  * `failureCode` 只发渲染侧文案表认得的码；未知码收敛成 `analysis-provider-error`
  * （与 `getLatestAttempt` 同一口径），**绝不把原始码印给读者**。

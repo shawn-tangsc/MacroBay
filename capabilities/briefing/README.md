@@ -240,7 +240,7 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   尚未进统一读口、当前按「缺读口＝显式缺口」处理的字段：event-watch 的 `queryMacroEconomicCalendarMonth`/
   `queryMarketCalendarFreshness`/`readUsEquityTradingDayClosures`/`calendarCommands.refreshNow`（现有读口只有月读）；
   macro-research 的同步 `policyPathQuery`（现有只有异步 `queryPolicyPath`）；AR 仓库扩展面上的 `workLogWrites` 与
-  `listTimeline`/`listPredictions`（`ports.analysisRepository` 基础类型未声明，运行期由产品仓库对象提供，缺则记一条警告不丢装配）。
+  `listConclusions`/`predictionsOfConclusion`（`ports.analysisRepository` 基础类型未声明，运行期由产品仓库对象提供，缺则记一条警告不丢装配）。
   data-sources 的源档案/凭据/运行时状态在能力内按 `dataDir` 同文件自建读取。
 - 生成物已由注册表主人重生成：`capabilityRegistry.ts`（briefing version 7）、`capabilityReadPorts.ts`（briefing 读口）、
   `capabilityAssembly.ts`（briefing `reads` 与 16 条 `ipcChannels`）。

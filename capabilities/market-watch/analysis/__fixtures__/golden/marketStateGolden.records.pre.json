@@ -378,25 +378,6 @@
           ],
           "createdAt": "2026-12-21T00:02:00.000Z"
         },
-        "predictions": [
-          {
-            "id": "mi-pr-golden-4",
-            "schemaVersion": 1,
-            "summaryId": "mi-as-golden-3",
-            "asset": "BTC",
-            "horizonStart": "2026-12-21T00:02:00.000Z",
-            "horizonEnd": "2026-12-28T00:00:00.000Z",
-            "baseCase": "美元和黄金被买，股票和 BTC 一起跌",
-            "conditions": [
-              "regime_persisted(risk-off)"
-            ],
-            "invalidation": "",
-            "nextCatalyst": null,
-            "status": "pending",
-            "verificationDueAt": "2026-12-28T00:00:00.000Z",
-            "createdAt": "2026-12-21T00:02:00.000Z"
-          }
-        ],
         "timeline": {
           "id": "mi-tl-golden-5",
           "schemaVersion": 1,
