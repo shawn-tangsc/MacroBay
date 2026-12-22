@@ -7,6 +7,7 @@
 export * from './contracts/newsInterpretationTemplateText'
 export * from './analysis/analysisVocabulary'
 export * from './contracts/newsInterpretationRequestContracts'
+export * from './contracts/newsAnalysisRead'
 export * from './contracts/intelligenceEvents'
 export * from './contracts/intelligenceQueryContracts'
 export * from './contracts/intelligenceIpcMethods'

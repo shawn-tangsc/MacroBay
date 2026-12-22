@@ -239,12 +239,22 @@ export {
 } from './newsValidation'
 export {
   createNewsInterpretationReader,
+  latestSucceededNewsInterpretationRun,
+  newsInterpretationRunLookup,
   type NewsInterpretationItem,
   type NewsInterpretationItemLookup,
   type NewsInterpretationPreparedSnapshot,
   type NewsInterpretationReaderDependencies,
+  type NewsInterpretationRunLookup,
+  type NewsInterpretationRunMatch,
   type NewsInterpretationSnapshotPreparer
 } from './analysisNewsInterpretationRead'
+export {
+  readNewsAnalysisForItem,
+  type NewsAnalysisJudgementSource,
+  type NewsAnalysisMagnitudeSource,
+  type NewsAnalysisReadDependencies
+} from './newsAnalysisDetailRead'
 export {
   createNewsInterpretationEndpoints,
   type NewsInterpretationEndpointDependencies,

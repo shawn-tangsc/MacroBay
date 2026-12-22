@@ -49,6 +49,45 @@ export type NewsInterpretationReaderDependencies = Readonly<{
   now: () => string
 }>
 
+export type NewsInterpretationRunMatch = Readonly<{ run: AnalysisRun; snapshot: EvidenceSnapshot }>
+
+export type NewsInterpretationRunLookup = Readonly<{
+  group: EventGroup | undefined
+  groupRuns: readonly AnalysisRun[]
+  /** 为这条新闻冻过快照的那些运行，按结束时刻从新到旧。 */
+  matchedRuns: readonly NewsInterpretationRunMatch[]
+}>
+
+/**
+ * 这条新闻的事件组与运行查找（R53 §9.4 WP3 抽出）：「按 item 找组 → 本次快照
+ * `trigger.itemId` 匹配 → 按结束时刻从新到旧」只写这一处；「AI 解读」判读与按 itemId
+ * 读分析结论共用，不另写第二份「最近成功 run」判据。
+ */
+export function newsInterpretationRunLookup(
+  repository: Pick<NewsInterpretationReaderDependencies['repository'], 'listEventGroups' | 'listRuns' | 'getSnapshot'>,
+  itemId: string
+): NewsInterpretationRunLookup {
+  const group = repository.listEventGroups().find(candidate => candidate.eventRefs.includes(itemId))
+  if (group === undefined) return { group: undefined, groupRuns: [], matchedRuns: [] }
+  const groupRuns = repository.listRuns().filter(run => run.eventGroupId === group.id)
+  const matchedRuns = groupRuns
+    .filter(run => run.snapshotId)
+    .flatMap(run => {
+      const snapshot = repository.getSnapshot(run.snapshotId)
+      return snapshot?.trigger?.itemId === itemId ? [{ run, snapshot }] : []
+    })
+    .sort((left, right) => finishedAt(right.run).localeCompare(finishedAt(left.run)))
+  return { group, groupRuns, matchedRuns }
+}
+
+/** 最近一条成功、且快照属于这条新闻的判读运行；没有就是没有（摘要是否可读由调用方判）。 */
+export function latestSucceededNewsInterpretationRun(
+  repository: Pick<NewsInterpretationReaderDependencies['repository'], 'listEventGroups' | 'listRuns' | 'getSnapshot'>,
+  itemId: string
+): NewsInterpretationRunMatch | undefined {
+  return newsInterpretationRunLookup(repository, itemId).matchedRuns.find(entry => entry.run.status === 'succeeded')
+}
+
 export function createNewsInterpretationReader(
   deps: NewsInterpretationReaderDependencies
 ): (itemId: string) => Promise<NewsInterpretationReadResult> {
@@ -137,23 +176,19 @@ export function createNewsInterpretationReader(
     const fingerprintReason = fingerprintReasons.get(itemId)
     const reasonFields = fingerprintReason === undefined ? {} : { currentEvidenceFingerprintReason: fingerprintReason }
     if (!admission.ok || !item) return { itemId, state: 'none', currentEvidenceFingerprint, ...reasonFields }
-    const group = deps.repository.listEventGroups().find(candidate => candidate.eventRefs.includes(itemId))
-    if (!group) return { itemId, state: 'none', currentEvidenceFingerprint, ...reasonFields }
-    const runs = deps.repository.listRuns().filter(run => run.eventGroupId === group.id)
+    const runLookup = newsInterpretationRunLookup(deps.repository, itemId)
+    if (!runLookup.group) return { itemId, state: 'none', currentEvidenceFingerprint, ...reasonFields }
+    const runs = runLookup.groupRuns
     // 卡住的运行不算「正在解读」：进程被挂起、调用没回来、作业掉了，这三种都会留下一条永远
     // `running` 的行；把它当在飞，界面就永远显示「正在生成」。收尸由恢复与周期性清点负责，
     // 这里只保证读者不会看到一个不会再动的进度。
     const inFlight = runs.find(run => (run.status === 'queued' || run.status === 'running') && !isStalledAnalysisRun(run, deps.now()))
     if (inFlight) return { itemId, state: 'in-flight', runId: inFlight.id, currentEvidenceFingerprint, ...reasonFields }
     // 为这条新闻冻过快照的那些运行，按结束时刻从新到旧：同组别的条目的摘要不能算这条的解读。
-    const forItem = runs
-      .filter(run => run.snapshotId)
-      .map(run => ({ run, snapshot: deps.repository.getSnapshot(run.snapshotId) }))
-      .filter(entry => entry.snapshot?.trigger?.itemId === itemId)
-      .sort((left, right) => finishedAt(right.run).localeCompare(finishedAt(left.run)))
+    const forItem = runLookup.matchedRuns
     const answered = forItem.find(entry => entry.run.status === 'succeeded')
     const lastRun = lastRunOf(forItem[0])
-    if (!answered?.snapshot) return { itemId, state: 'none', currentEvidenceFingerprint, ...reasonFields, ...(lastRun ? { lastRun } : {}) }
+    if (answered === undefined) return { itemId, state: 'none', currentEvidenceFingerprint, ...reasonFields, ...(lastRun ? { lastRun } : {}) }
     const snapshot = answered.snapshot
     // 正文只有摘要 id 这一条路（`getSummary({id})`）；拿不到摘要就不许报 `available`——
     // 摘要行会被保留策略删掉而同组的运行行留下，那种组合只回 runId 就是「成功但空节」。

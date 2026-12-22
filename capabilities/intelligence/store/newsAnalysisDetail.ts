@@ -2,17 +2,15 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { sourceDisplayNameFor, type SourceCatalogReader } from '@capabilities/data-sources'
 import type { MarketAnalysisReadableNames } from '@capabilities/shared-contracts'
-import { newsWorkLogSummaryOf, type NewsWorkLogJudgement } from '../contracts/newsWorkLogContent'
-import type { NewsInterpretationRecord } from '@capabilities/briefing/browser'
+import type { NewsWorkLogJudgement } from '../contracts/newsWorkLogContent'
 import { analysisCallCountOf } from '@platform/agent-hall/read/workLogRunTokens'
 import { readAnalysisSummaryByRun } from '@platform/ai/analysis-run/store/conclusionStore'
-import { newsReadingLabelOf } from '../analysis/newsReadingLabel'
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
-import { newsMarketLinesOf } from './newsMarketLineSource'
 import { newsAnalysisIoQuestionsOf, type AnalysisQuestionAnswer } from './newsAnalysisIoReader'
-import { newsScoringCompositionOf, type NewsScoringComposition } from './newsScoringComposition'
-import { newsDetailExtractedOf, newsDetailTriggerOf, type NewsDetailExtracted, type NewsDetailTrigger, type NewsTriggerRuleNames } from './newsAnalysisDetailExtras'
+import type { NewsScoringComposition } from './newsScoringComposition'
+import { newsDetailTriggerOf, type NewsDetailExtracted, type NewsDetailTrigger, type NewsTriggerRuleNames } from './newsAnalysisDetailExtras'
 import type { NewsMaterials } from './newsMaterialStore'
+import { newsAnalysisCoreOf, type NewsAnalysisFact } from './newsAnalysisDetailProjection'
 
 /**
  * 殿抽屉里「申猴 · 新闻分析」那一页要的数据（用户 2026-12-12，Chief 派）。
@@ -106,7 +104,7 @@ export type NewsAnalysisDetail = Readonly<{
   }>
 }>
 
-type Fact = Readonly<{ evidenceRefId?: unknown; subject?: unknown; metric?: unknown; value?: unknown; unit?: unknown; observedAt?: unknown; sourceLabel?: unknown }>
+export { newsAnalysisCoreOf } from './newsAnalysisDetailProjection'
 
 /** 触发原因的人话（中英各一份）：查不到规则名就用中性那一档，任何情况都不回显触发键。 */
 const triggerModeCopy = Object.freeze({
@@ -144,13 +142,13 @@ function formatFactValue(value: unknown, unit: unknown): string | undefined {
   return `${rounded} ${suffix}`
 }
 
-function factsOf(database: DatabaseSync, snapshotId: string): readonly Fact[] {
+function factsOf(database: DatabaseSync, snapshotId: string): readonly NewsAnalysisFact[] {
   try {
     const row = database.prepare('select facts_json from mi_analysis_snapshots where id=?').get(snapshotId) as { facts_json?: unknown } | undefined
     const raw = row?.facts_json
     if (typeof raw !== 'string') return []
     const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as Fact[]) : []
+    return Array.isArray(parsed) ? (parsed as NewsAnalysisFact[]) : []
   } catch {
     return []
   }
@@ -257,98 +255,23 @@ export function newsAnalysisDetailOf(
   }
   if (payload === undefined) return undefined
 
-  const interpretation = (payload.newsInterpretation ?? undefined) as NewsInterpretationRecord | undefined
-  const conclusion = (payload.conclusion ?? undefined) as Record<string, unknown> | undefined
-  // 条目 id：解读记录自己带最好；没有解读时从这次运行的证据引用里取（首条 `item-` 前缀那条），
-  // 而不是从句子或标题里猜。
-  const evidenceItem = Array.isArray(payload.evidenceRefs)
-    ? payload.evidenceRefs.find((value): value is string => typeof value === 'string' && value.startsWith('item-'))
-    : undefined
-  const itemId = interpretation?.itemId ?? evidenceItem
-  const materials = itemId === undefined ? undefined : options?.materialsOf?.(itemId)
-  const scoringComposition = newsScoringCompositionOf(materials, language)
-  const judgement = itemId === undefined ? undefined : options?.judgementOf?.(itemId)
-  // 本地只做翻译后，受众由申猴第 5 问产出（判读记录/素材表），评分库那条 `audience_tag` 不再是来源。
-  const audience = textOf(judgement?.audience) ?? textOf(interpretation?.audience?.cared) ?? textOf(materials?.text.audience)
-
-  // —— 结论：与殿行同一份拼法，但**只留「影响哪些市场」**：受众已有专块，两处各说一遍是重复。
-  // 来源顺序与殿行同一个函数：① 这次判读自己写的「影响落在哪」那句 → ② 素材表 market 行 →
-  // ③ 判定读口的 markets（老口径）。全缺才整行不画——不拿受众顶上来充当结论。
-  const markets = newsMarketLinesOf({
-    interpretationMarket: textOf(interpretation?.what?.whyRelated),
-    materials,
-    judgementMarkets: judgement?.markets
-  })
-  const line = markets === undefined ? undefined : newsWorkLogSummaryOf({ markets })
-  const sentence = textOf((judgement as { valueLine?: unknown } | undefined)?.valueLine)
-  // —— 对象：中文标题优先；没有读口就退回解读里的原文标题 ——
-  // 标题只从判定读口来（中文优先）：没有就是没有，不拿 `conclusion.summary` 这种句子顶。
-  const objectTitle = textOf(judgement?.titleZh) ?? textOf(judgement?.title)
-  if (line === undefined && objectTitle === undefined && interpretation === undefined) return undefined
-
-  // —— 这次解读本身的钱四块 ——
-  const whatText = textOf(interpretation?.what?.action)
-  const transmission = textOf(interpretation?.outlook?.mechanism)
   const snapshotId = textOf(run.snapshot_id)
   const facts = snapshotId === undefined ? [] : factsOf(database, snapshotId)
-  /**
-   * 一条读数只画一行：模型经常把同一条事实说好几遍（真库那条 6 条 checks 只指向 2 个事实，
-   * 第一处是全部 20 条的形态之一），照抄就会在抽屉里出现四行一模一样的数。
-   * **按事实去重、取第一次出现的那一条判断**；重复是模型输出的问题，投影不在界面里替它改判。
-   */
-  const seenRefs = new Set<string>()
-  const checks = (interpretation?.reading?.checks ?? []).flatMap(check => {
-    if (seenRefs.has(check.evidenceRefId)) return []
-    const fact = facts.find(candidate => candidate.evidenceRefId === check.evidenceRefId)
-    if (fact === undefined) return []
-    const value = formatFactValue(fact.value, fact.unit)
-    if (value === undefined) return []
-    seenRefs.add(check.evidenceRefId)
-    const label = newsReadingLabelOf(
-      { subject: textOf(fact.subject) ?? null, metric: textOf(fact.metric) ?? check.evidenceRefId },
-      options.vocabulary
-    )
-    const observedAt = textOf(fact.observedAt)
-    return [{ effect: check.effect, label, value, ...(observedAt === undefined ? {} : { observedAt }) }]
+  const core = newsAnalysisCoreOf({
+    payload,
+    facts,
+    language,
+    vocabulary: options.vocabulary,
+    ...(options.judgementOf === undefined ? {} : { judgementOf: options.judgementOf }),
+    ...(options.magnitudeOf === undefined ? {} : { magnitudeOf: options.magnitudeOf }),
+    ...(options.materialsOf === undefined ? {} : { materialsOf: options.materialsOf })
   })
+  if (core.line === undefined && core.objectTitle === undefined && core.interpretation === undefined) return undefined
 
-  // —— 量级三字段（评分库 scoring_json）：取不到整块缺席，绝不回落 strength ——
-  const grade = itemId === undefined ? undefined : options?.magnitudeOf?.(itemId)
-  const why = grade === undefined || (
-    grade.s1 === undefined && grade.s2 === undefined && grade.s3 === undefined && grade.s4 === undefined &&
-    grade.score === undefined && grade.magnitude === undefined && grade.systemic === undefined && grade.sensitivity === undefined
-  )
+  // 殿详情旧形状把受众塞在量级块里（受众专块也还在）：这里把旧形状补回，按条读口不再重复。
+  const why = core.why === undefined
     ? undefined
-    : {
-        ...(typeof grade.s1 === 'number' ? { s1: grade.s1 } : {}),
-        ...(typeof grade.s2 === 'number' ? { s2: grade.s2 } : {}),
-        ...(typeof grade.s3 === 'number' ? { s3: grade.s3 } : {}),
-        ...(typeof grade.s4 === 'number' ? { s4: grade.s4 } : {}),
-        ...(typeof grade.s5 === 'number' ? { s5: grade.s5 } : {}),
-        ...(typeof grade.score === 'number' ? { score: grade.score } : {}),
-        ...(grade.s1Reason === undefined ? {} : { s1Reason: grade.s1Reason }),
-        ...(grade.s2Reason === undefined ? {} : { s2Reason: grade.s2Reason }),
-        ...(grade.s3Reason === undefined ? {} : { s3Reason: grade.s3Reason }),
-        ...(grade.s4Reason === undefined ? {} : { s4Reason: grade.s4Reason }),
-        ...(grade.s5Reason === undefined ? {} : { s5Reason: grade.s5Reason }),
-        ...(typeof grade.magnitude === 'number' ? { magnitude: grade.magnitude } : {}),
-        ...(typeof grade.systemic === 'boolean' ? { systemic: grade.systemic } : {}),
-        ...(grade.sensitivity === undefined ? {} : { sensitivity: grade.sensitivity }),
-        ...(audience === undefined ? {} : { audience })
-      }
-  // —— 什么情况下这个看法会变（只读模型写的作废句；缺席整块不画）——
-  const invalidationText = textOf(interpretation?.outlook?.invalidationText)
-  const economicImpactText = textOf(interpretation?.outlook?.economicImpactText)
-  // —— 已转深评（没转就不出现这块）——
-  const deepReviewRaw = interpretation?.deepReview
-  const deepReview = deepReviewRaw === undefined
-    ? undefined
-    : {
-        transfer: deepReviewRaw.transfer,
-        ...(deepReviewRaw.transfer !== true || textOf(deepReviewRaw.reason) === undefined ? {} : { reason: textOf(deepReviewRaw.reason)! })
-      }
-  // —— 这条新闻拆出了什么（事件类翻人话 / 实体 / 引句）：来自判定读口带下来的同一行 ——
-  const extracted = newsDetailExtractedOf(judgement, language)
+    : { ...core.why, ...(core.audience === undefined ? {} : { audience: core.audience }) }
   // —— 触发依据（信号 / 严重度 / 当时量级）：只读这一行自己的账本证据，不重算 ——
   const trigger = newsDetailTriggerOf(database, runId, language, options.triggerRuleNames)
   // —— 六问原文（一次调用一行；解压失败或没答复的那一问缺席）——
@@ -364,6 +287,7 @@ export function newsAnalysisDetailOf(
   const objectMeta = [sourceLabel, publishedAt === undefined ? undefined : formatShellInstant(publishedAt, { timeZone: options?.timeZone ?? 'UTC' })]
     .filter((value): value is string => value !== undefined).join(' · ')
   const objectUrl = textOf(triggeredRef?.sourceUrl)
+  const objectTitle = core.objectTitle
 
   // 调用次数只认真正的行数：0 行是「没记录」，不是「一次都没调」——不写 0。
   const recordedCalls = analysisCallCountOf(database, runId)
@@ -386,21 +310,21 @@ export function newsAnalysisDetailOf(
     triggerReason
   }
   return {
-    ...(line === undefined ? {} : { verdict: { line, ...(sentence === undefined ? {} : { sentence }) } }),
+    ...(core.line === undefined ? {} : { verdict: { line: core.line, ...(core.sentence === undefined ? {} : { sentence: core.sentence }) } }),
     ...(objectTitle === undefined
       ? {}
       : { object: { title: objectTitle, ...(objectMeta === '' ? {} : { meta: objectMeta }), ...(objectUrl === undefined ? {} : { url: objectUrl }) } }),
     ...(why === undefined ? {} : { why }),
-    ...(whatText === undefined ? {} : { whatText }),
-    ...(transmission === undefined ? {} : { transmission }),
-    ...(checks.length === 0 ? {} : { checks }),
-    ...(audience === undefined ? {} : { audienceText: audience }),
-    ...(economicImpactText === undefined ? {} : { economicImpactText }),
-    ...(invalidationText === undefined ? {} : { invalidationText }),
-    ...(deepReview === undefined ? {} : { deepReview }),
-    ...(extracted === undefined ? {} : { extracted }),
+    ...(core.whatText === undefined ? {} : { whatText: core.whatText }),
+    ...(core.transmission === undefined ? {} : { transmission: core.transmission }),
+    ...(core.checks.length === 0 ? {} : { checks: core.checks }),
+    ...(core.audience === undefined ? {} : { audienceText: core.audience }),
+    ...(core.economicImpactText === undefined ? {} : { economicImpactText: core.economicImpactText }),
+    ...(core.invalidationText === undefined ? {} : { invalidationText: core.invalidationText }),
+    ...(core.deepReview === undefined ? {} : { deepReview: core.deepReview }),
+    ...(core.extracted === undefined ? {} : { extracted: core.extracted }),
     ...(io === undefined ? {} : { io }),
-    ...(scoringComposition === undefined ? {} : { scoringComposition }),
+    ...(core.scoringComposition === undefined ? {} : { scoringComposition: core.scoringComposition }),
     // 用量与触发原因同一块（技术元数据折叠里）：有哪样给哪样，触发原因是人话、永远有。
     meta
   }

@@ -16,6 +16,7 @@ export type NewsAnalysisDetailProjection = Readonly<{
   why?: NewsAnalysisDetailData['why']
   audienceText?: string
   economicImpactText?: string
+  extracted?: NewsAnalysisDetailData['extracted']
   whatText?: string
   transmission?: string
   checks?: NewsAnalysisDetailData['checks']
@@ -203,6 +204,7 @@ export function newsAnalysisDetailDataOf(detail: NewsAnalysisDetailSlotDetail): 
     ...(projected.why === undefined ? {} : { why: projected.why }),
     ...(projected.audienceText === undefined ? {} : { audienceText: projected.audienceText }),
     ...(projected.economicImpactText === undefined ? {} : { economicImpactText: projected.economicImpactText }),
+    ...(projected.extracted === undefined ? {} : { extracted: projected.extracted }),
     ...(projected.whatText === undefined ? {} : { whatText: projected.whatText }),
     ...(projected.transmission === undefined ? {} : { transmission: projected.transmission }),
     ...(projected.checks === undefined ? {} : { checks: projected.checks }),

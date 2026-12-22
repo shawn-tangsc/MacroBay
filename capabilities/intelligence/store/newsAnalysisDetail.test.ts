@@ -7,6 +7,7 @@ import { seedConclusionWorkLogRow } from '@platform/agent-hall/store/workLogTest
 import type { SourceCatalogReader } from '@capabilities/data-sources'
 import { emptyAnalysisModelVocabulary, type MarketAnalysisReadableNames } from '@capabilities/shared-contracts'
 import {
+  newsAnalysisCoreOf,
   newsAnalysisDetailOf as capabilityNewsAnalysisDetailOf,
   triggerReasonTextOf as capabilityTriggerReasonTextOf
 } from './newsAnalysisDetail'
@@ -134,6 +135,40 @@ describe('newsAnalysisDetailOf：四块投影', () => {
     database.prepare('insert into mi_analysis_runs values (?,?,?,?,?)').run('run-3', 'news.manual', 'snap-3', null, T0)
     expect(newsAnalysisDetailOf(database, 'run-3')).toBeUndefined()
     database.close()
+  })
+})
+
+describe('newsAnalysisCoreOf：不碰数据库的纯投影（按条读取共用）', () => {
+  it('给定摘要载荷与快照事实就拼出投影；why 不带受众（受众单独一处）', () => {
+    const core = newsAnalysisCoreOf({
+      payload: { newsInterpretation: fullInterpretation, evidenceRefs: [ITEM] },
+      facts,
+      language: 'zh-CN',
+      vocabulary,
+      judgementOf: () => ({ titleZh: '标题', audience: '矿企', eventKind: 'etf-flow', entities: ['ETH', 'FETH'], quotes: ['净流出扩大'] }),
+      magnitudeOf: () => ({ s1: 4, score: 18, magnitude: 7, systemic: false, sensitivity: 'medium' }),
+      materialsOf: () => ({
+        text: { market: '素材表那句', event_kind: 'etf-flow', fact_text: '事实句' },
+        lists: {}, numbers: { magnitude: 7, magnitude_score: 18 }, booleans: { systemic: false }, sensitivity: 'medium', failed: []
+      })
+    })
+    expect(core.why).toEqual({ s1: 4, score: 18, magnitude: 7, systemic: false, sensitivity: 'medium' })
+    expect(core.audience).toBe('矿企')
+    expect(core.line).toBe('影响 ETH 现货的申赎通道。')
+    expect(core.whatText).toContain('以太坊现货 ETF 单日净流出')
+    expect(core.transmission).toContain('授权参与者')
+    expect(core.checks).toHaveLength(2)
+    expect(core.checks[0]).toMatchObject({ effect: 'supports', value: '-177,892,621 usd', observedAt: '2026-12-12T01:07:34.291Z' })
+    expect(core.extracted).toEqual({ eventKind: 'ETF 资金流', entities: ['ETH', 'FETH'], quotes: ['净流出扩大'] })
+    expect(core.scoringComposition).toBeDefined()
+  })
+
+  it('空载荷：可选字段全缺、checks 为空数组，不补空串或占位字', () => {
+    const core = newsAnalysisCoreOf({ payload: {}, facts: [], language: 'zh-CN', vocabulary })
+    expect(core.checks).toEqual([])
+    for (const key of ['why', 'audience', 'line', 'whatText', 'transmission', 'economicImpactText', 'invalidationText', 'deepReview', 'extracted', 'scoringComposition'] as const) {
+      expect(core[key]).toBeUndefined()
+    }
   })
 })
 
