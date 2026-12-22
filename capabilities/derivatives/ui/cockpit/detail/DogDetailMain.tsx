@@ -1,30 +1,33 @@
 import { Switch } from 'antd'
 
 import { Tooltip } from '@platform/ui/components/tooltip'
+import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 
 import { useDerivativesText } from '../../../i18n'
 import dogHero from '../../assets/dogDetailHero.png'
+import { PositioningFootprintChart } from '../../positioning/PositioningFootprintChart'
+import { footprintLiquidationBands } from '../../positioning/positioningFootprintModel'
+import { PositioningRatioChart } from '../../positioning/PositioningRatioChart'
+import { CockpitLiquidationBars } from '../CockpitLiquidationBars'
+import { CockpitLiquidationMap } from '../CockpitDrawerExtras'
+import { CockpitLiquidationHeatmapView } from '../CockpitLiquidationHeatmap'
+import { usd } from '../cockpitExtrasFormat'
 import { useDogDetail } from './DogDetailContext'
-import { useDetailTimeFormats } from './DogDetailChartUtil'
-import { DogDetailBarsChart } from './DogDetailBarsChart'
 import { DogDetailDuty } from './DogDetailDuty'
-import { DogDetailFootprintChart } from './DogDetailFootprintChart'
-import { DogDetailHeatmapChart } from './DogDetailHeatmapChart'
 import { DogDetailLiveList, DogDetailWhaleList } from './DogDetailLists'
-import { DogDetailMapChart, dogDetailMapThresholds, dogDetailMapZones, dogDetailMoney } from './DogDetailMapChart'
 import { DogDetailOiPanel } from './DogDetailOiPanel'
 import { DogDetailPanelHead } from './DogDetailPanelHead'
-import { DogDetailRatioChart } from './DogDetailRatioChart'
 import {
-  dogDetailHeatThresholds, formatMovePct, formatPrice, formatUsd
+  dogDetailHeatThresholds, dogDetailMapThresholds, dogDetailMapZones, dogDetailMoney,
+  formatMovePct, formatPrice, formatUsd
 } from './dogDetailModel'
-import { usd } from '../cockpitExtrasFormat'
+import { DogDetailSlot, slotKindOf } from './DogDetailSlot'
 
 /** 戌狗详情主体：左舞台（场景 / 值班 / 本职 / 成交密集带）+ 右驾驶舱 + 两列名单。 */
-export function DogDetailMain({ landscape = false }: Readonly<{ landscape?: boolean }>): React.JSX.Element {
-  const { resolve } = useDerivativesText()
+export function DogDetailMain(): React.JSX.Element {
+  const { resolve, text: copy } = useDerivativesText()
+  const formatTime = useShellTimeFormat()
   const readings = useDogDetail()
-  const formats = useDetailTimeFormats()
   const runtime = readings.runtime
   const runtimeRunning = runtime?.running === true
   const statusText = runtime === undefined
@@ -56,6 +59,8 @@ export function DogDetailMain({ landscape = false }: Readonly<{ landscape?: bool
       onChange={(checked) => { readings.setLiquidationLayerOn(checked) }}
       aria-label={canLayer ? layerLabel : `${layerLabel} · ${layerReason}`} />
   )
+  const footprintState = readings.footprint.state
+  const ratioState = readings.ratio.state
   return (
     <div className="main">
       <aside className="stage-panel">
@@ -85,12 +90,28 @@ export function DogDetailMain({ landscape = false }: Readonly<{ landscape?: bool
                   <label className="toggle" tabIndex={0} aria-label={layerReason}><span>{layerLabel}</span>{layerSwitch}</label>
                 </Tooltip>
               )} />
-            <DogDetailFootprintChart
-              footprint={readings.footprint}
-              liquidation={readings.liquidation}
-              liquidationLayerOn={readings.liquidationLayerOn && canLayer}
-              asset={readings.asset}
-              landscape={landscape} />
+            <div className="chart" id="vpChart">
+              {(() => {
+                const kind = slotKindOf(footprintState.state)
+                if (kind !== undefined) {
+                  return <div className="zd-slot-state"><DogDetailSlot kind={kind} onRetry={readings.footprint.reload} /></div>
+                }
+                if (footprintState.state !== 'available') return null
+                if (footprintState.result.bands[readings.asset].length === 0) {
+                  return <div className="zd-slot-state"><DogDetailSlot kind="empty" /></div>
+                }
+                const bands = readings.liquidationLayerOn && mapState.state === 'available'
+                  ? footprintLiquidationBands(mapState.result, readings.asset)
+                  : []
+                return (
+                  <PositioningFootprintChart
+                    result={footprintState.result}
+                    asset={readings.asset}
+                    text={copy.positioning}
+                    liquidationBands={bands} />
+                )
+              })()}
+            </div>
           </div>
         </div>
       </aside>
@@ -114,7 +135,25 @@ export function DogDetailMain({ landscape = false }: Readonly<{ landscape?: bool
               )}
             </div>
           ) : null}
-          <DogDetailMapChart liquidation={readings.liquidation} lastPrice={mapPrice} />
+          <div className="chart">
+            {(() => {
+              const kind = slotKindOf(mapState.state)
+              if (kind !== undefined) {
+                return <div className="zd-slot-state"><DogDetailSlot kind={kind} onRetry={readings.liquidation.reload} /></div>
+              }
+              if (mapState.state !== 'available') return null
+              if (mapPrice === undefined || mapState.result.levels.length === 0) {
+                return <div className="zd-slot-state"><DogDetailSlot kind="empty" /></div>
+              }
+              return (
+                <CockpitLiquidationMap
+                  levels={mapState.result.levels}
+                  lastPrice={mapPrice}
+                  text={copy.cockpitDrawer}
+                  chrome={false} />
+              )
+            })()}
+          </div>
           <div className="legend">
             {mapThresholds === undefined ? null : (
               <>
@@ -131,7 +170,23 @@ export function DogDetailMain({ landscape = false }: Readonly<{ landscape?: bool
         </div>
         <div className="panel" id="m-heat">
           <DogDetailPanelHead title={resolve('cockpitDrawer.anchorHeatmap')} meta={resolve('cockpitDrawer.heatmapEstimate')} />
-          <DogDetailHeatmapChart extras={readings.extras} quote={chartQuote} />
+          <div className="chart">
+            {(() => {
+              if (readings.extrasLoading) return <div className="zd-slot-state"><DogDetailSlot kind="loading" /></div>
+              if (heatState === undefined || heatState.state === 'unavailable' || heatState.state === 'not-configured') {
+                return <div className="zd-slot-state"><DogDetailSlot kind="error" onRetry={readings.reloadExtras} /></div>
+              }
+              if (heatState.state === 'empty') return <div className="zd-slot-state"><DogDetailSlot kind="empty" /></div>
+              return (
+                <CockpitLiquidationHeatmapView
+                  extras={readings.extras}
+                  text={copy.cockpitDrawer}
+                  formatTime={formatTime}
+                  {...(chartQuote === undefined ? {} : { quote: chartQuote })}
+                  chrome={false} />
+              )
+            })()}
+          </div>
           <div className="legend">
             <span className="muted">{resolve('cockpitDrawer.heatmapLegendPrefix')}</span>
             {heatThresholds === undefined ? null : (
@@ -147,27 +202,50 @@ export function DogDetailMain({ landscape = false }: Readonly<{ landscape?: bool
         </div>
         <div className="panel" id="m-hist">
           <DogDetailPanelHead title={resolve('cockpitDrawer.anchorLiquidationBars')} />
-          <DogDetailBarsChart extras={readings.extras} />
+          <div className="chart">
+            {(() => {
+              if (readings.extrasLoading) return <div className="zd-slot-state"><DogDetailSlot kind="loading" /></div>
+              if (barsState.state !== 'available') {
+                return (
+                  <div className="zd-slot-state">
+                    <DogDetailSlot kind={barsState.state === 'empty' ? 'empty' : 'error'} onRetry={readings.reloadExtras} />
+                  </div>
+                )
+              }
+              if (barsState.value.length === 0) return <div className="zd-slot-state"><DogDetailSlot kind="empty" /></div>
+              return <CockpitLiquidationBars extras={readings.extras} text={copy.cockpitDrawer} formatTime={formatTime} caption={false} />
+            })()}
+          </div>
           {bars !== undefined && bars.length > 0 && barsPeak !== undefined ? (
             <div className="note">
               {resolve('dogDetail.barsCaption', {
                 value: formatUsd(barsPeak),
                 count: String(bars.length),
-                from: formats.full(bars[0]!.bucketAt),
-                to: formats.full(bars[bars.length - 1]!.bucketAt)
+                from: formatTime(bars[0]!.bucketAt, 'minute'),
+                to: formatTime(bars[bars.length - 1]!.bucketAt, 'minute')
               })}
             </div>
           ) : null}
         </div>
         <div className="panel" id="m-lsr">
           <DogDetailPanelHead title={resolve('positioning.ratioTitle')} />
-          <div className="legend lsr-legend">
-            <span className="muted">{resolve('positioning.ratioWindow')}</span>
-            <span><i className="ln lw" />{resolve('positioning.ratioSeries.topPositions')}</span>
-            <span><i className="ln ly dash" />{resolve('positioning.ratioSeries.topAccounts')}</span>
-            <span><i className="ln lb dash" />{resolve('positioning.ratioSeries.allAccounts')}</span>
+          <div className="chart">
+            {(() => {
+              const kind = slotKindOf(ratioState.state)
+              if (kind !== undefined) {
+                return <div className="zd-slot-state"><DogDetailSlot kind={kind} onRetry={readings.ratio.reload} /></div>
+              }
+              if (ratioState.state !== 'available') return null
+              return (
+                <PositioningRatioChart
+                  result={ratioState.result}
+                  text={copy.positioning}
+                  asset={readings.asset}
+                  onAssetChange={(next) => { readings.setAsset(next) }}
+                  compact />
+              )
+            })()}
           </div>
-          <DogDetailRatioChart ratio={readings.ratio} />
         </div>
       </section>
       <div className="right-lists">

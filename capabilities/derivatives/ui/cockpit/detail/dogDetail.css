@@ -2,7 +2,7 @@
  * 戌狗 · 合约驾驶舱详情页样式：从设计稿 styles.css 的最终计算值转写，作用域限定在本页根元素 .zd-root。
  * 设计例外（已声明）：色值收进本页根 token；10/10.5px 字号、700 字重等设计定稿值经 token 保留。
  */
-.zd-root {
+.zd-root{
   --zd-bg: #06040f;
   --zd-panel: rgba(10,8,22,.88);
   --zd-text: #eef2ff;
@@ -180,10 +180,27 @@
   --zd-seg-bg: rgba(20,16,40,.7);
   --zd-seg-border: rgba(140,160,255,.22);
 
+  --mi-chart-label-size: 9px;
+  --mi-reading-note-size: 10px;
+  --mi-reading-note-line-height: 1.5;
+  --mi-dashboard-line: rgba(140,160,255,.22);
+  --mi-dashboard-surface: #0a0816;
+  --mi-dashboard-surface-muted: rgba(10,8,22,.88);
+  --mi-dashboard-text: #eef2ff;
+  --mi-dashboard-muted: #9aa3c7;
+  --mi-dashboard-lime: #7CFF6B;
+  --mi-dashboard-positive: #5dff9a;
+  --mi-dashboard-caution: #ffd36b;
+  --mi-dashboard-negative: #ff6b7a;
+  --mi-dashboard-etf-btc: #ffd36b;
+  --mi-dashboard-etf-eth: #a58bff;
+  --mi-dashboard-liquidation-1: #153247;
+  --mi-dashboard-liquidation-2: #3d84a6;
+  --mi-dashboard-liquidation-3: #a6ecff;
+
   position: relative;
   overflow: hidden;
 }
-
 .zd-root *{box-sizing:border-box;margin:0;padding:0}
 .zd-root, .zd-root{width:100%;height:100%;background:var(--zd-bg);color:var(--zd-text);font-family:var(--zd-font)}
 .zd-root{
@@ -272,7 +289,6 @@
 .zd-root .panel-h h2{padding-right:10px}
 .zd-root .meta{font-family:var(--zd-mono);font-size:var(--zd-fs-10-5);color:var(--zd-muted);white-space:nowrap}
 .zd-root .chart{padding:6px 10px 4px}
-.zd-root .chart svg{display:block;width:100%;height:auto}
 .zd-root .note{padding:4px 14px 11px;font-family:var(--zd-mono);font-size:var(--zd-fs-10-5);color:var(--zd-muted);line-height:1.5}
 .zd-root .legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:4px 14px 6px;font-family:var(--zd-mono);font-size:var(--zd-fs-10-5);color:var(--zd-c52);align-items:center}
 .zd-root .legend span{display:inline-flex;align-items:center;gap:6px}
@@ -293,7 +309,6 @@
 .zd-root .lb{border-color:var(--zd-c63)}
 .zd-root .ln.dash{border-top-style:dashed}
 .zd-root .g-svg{width:100%;max-width:210px}
-.zd-root .g-svg svg{display:block;width:100%;height:auto}
 .zd-root .g-name{margin-top:4px;font-size:var(--zd-fs-12-5);color:var(--zd-c52)}
 .zd-root .g-val{margin-top:6px;font-family:var(--zd-mono);font-size:var(--zd-fs-19);font-weight:var(--zd-fw-700);letter-spacing:.01em}
 .zd-root .g-val span{color:var(--zd-muted);font-weight:var(--zd-fw-500)}
@@ -351,51 +366,36 @@
 .zd-root .stage-panel .left-list{margin:8px 10px 0;flex:1 1 auto;min-height:0;overflow:hidden}
 .zd-root .stage-panel .left-list:last-child{margin-bottom:10px}
 .zd-root .stage-panel .left-list .liq-list, .zd-root .stage-panel .left-list .whale{flex:1 1 auto;min-height:0;overflow:hidden}
-.zd-root #histBars svg{width:auto;height:210px;max-width:100%;margin:0 auto}
-.zd-root #vpChart svg{width:auto;height:300px;max-width:100%;margin:0 auto}
 .zd-root .main{grid-template-rows:minmax(0,1fr) auto}
 .zd-root .stage-panel{grid-row:1}
 .zd-root .cockpit{grid-column:2;grid-row:1 / span 2;display:flex;flex-direction:column;overflow-y:auto}
 .zd-root .cockpit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:start;gap:10px;overflow:hidden}
 .zd-root #m-liqmap, .zd-root #m-heat{grid-column:1 / -1}
-.zd-root #vpChart svg{height:240px}
 .zd-root #m-oi .oi-wrap{grid-template-columns:minmax(0,1fr);gap:8px}
 .zd-root #m-oi .oi-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .zd-root #m-oi .oi-judge{grid-column:1 / -1}
 .zd-root #m-oi .oi-charts{display:flex;flex-direction:column;gap:2px}
-.zd-root #m-oi #oiChart svg, .zd-root #m-oi #frChart svg{width:100%;height:auto;display:block}
 .zd-root #m-oi .oi-fr{flex-wrap:wrap}
 .zd-root #m-oi .oi-fr em{white-space:nowrap}
 .zd-root #m-oi .oi-card .tag{margin-left:0}
 .zd-root #m-oi .oi-fr b{font-size:var(--zd-fs-16)}
 .zd-root #m-oi .oi-fr em, .zd-root #m-oi .oi-card .tag{font-size:var(--zd-fs-10)}
-.zd-root #lsrChart svg{width:100%;height:190px}
 .zd-root #m-oi .oi-charts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto;gap:2px 8px}
 .zd-root #m-oi .oi-charts .mini-t:nth-of-type(1){grid-column:1;grid-row:1}
 .zd-root #m-oi #oiChart{grid-column:1;grid-row:2}
 .zd-root #m-oi .oi-charts .mini-t:nth-of-type(2){grid-column:2;grid-row:1}
 .zd-root #m-oi #frChart{grid-column:2;grid-row:2}
-.zd-root #m-oi #oiChart svg, .zd-root #m-oi #frChart svg{width:100%;height:auto}
 .zd-root #m-oi{grid-column:1 / -1}
 .zd-root #m-hist{grid-column:1}
 .zd-root #m-lsr{grid-column:2}
 .zd-root #m-oi .oi-wrap{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:10px}
 .zd-root #m-oi .oi-cards{display:flex;flex-direction:column;gap:8px}
 .zd-root #m-oi .oi-charts{display:block}
-.zd-root #m-oi #oiChart svg, .zd-root #m-oi #frChart svg{width:100%;height:auto}
 .zd-root #m-vp{margin:8px 10px 0;flex:0 0 auto}
-.zd-root #m-vp svg{width:100%;height:auto;max-height:250px}
 .zd-root .stage-panel .left-list{flex:1 1 0}
 .zd-root .cockpit{grid-auto-rows:max-content;align-content:start}
 .zd-root .cockpit .panel{min-height:max-content}
-.zd-root #liqMap svg{height:230px;width:auto;max-width:100%;margin:0 auto}
-.zd-root #heatMap svg{height:190px;width:auto;max-width:100%;margin:0 auto}
-.zd-root #histBars svg{height:170px}
-.zd-root #lsrChart svg{height:170px}
-.zd-root #oiChart svg{height:120px;width:auto;max-width:100%}
-.zd-root #frChart svg{height:78px;width:auto;max-width:100%}
 .zd-root #m-vp{flex:0 0 250px}
-.zd-root #m-vp svg{max-height:200px}
 .zd-root #m-oi{align-self:stretch;min-height:100%}
 .zd-root .cockpit{align-content:stretch}
 .zd-root .cockpit{grid-auto-rows:auto;align-content:stretch}
@@ -457,7 +457,6 @@
   flex:none;
   display:flex;
 }
-.zd-root.zd-land .stage-panel #m-vp svg{max-height:100%;height:auto}
 .zd-root.zd-land .cockpit{
   display:grid;
   grid-template-columns:minmax(0,1fr) minmax(0,1fr);
@@ -474,12 +473,6 @@
 .zd-root.zd-land #m-hist{grid-column:1;grid-row:3}
 .zd-root.zd-land #m-lsr{grid-column:2;grid-row:3}
 .zd-root.zd-land #m-oi{grid-column:1 / -1;grid-row:4;min-height:0;align-self:stretch}
-.zd-root.zd-land #liqMap svg, .zd-root.zd-land #heatMap svg, .zd-root.zd-land #histBars svg, .zd-root.zd-land #lsrChart svg{
-  width:auto;
-  height:auto;
-  max-width:100%;
-  max-height:100%;
-}
 .zd-root .zd-app{
   position:absolute;
   left:0;
@@ -514,12 +507,6 @@
   justify-content:center;
   overflow:hidden;
 }
-.zd-root.zd-land .panel .chart svg, .zd-root.zd-land #liqMap svg, .zd-root.zd-land #heatMap svg, .zd-root.zd-land #histBars svg, .zd-root.zd-land #lsrChart svg, .zd-root.zd-land #oiChart svg, .zd-root.zd-land #frChart svg, .zd-root.zd-land #vpChart svg, .zd-root.zd-land #m-vp svg{
-  width:auto !important;
-  height:auto !important;
-  max-width:100% !important;
-  max-height:100% !important;
-}
 .zd-root.zd-land #m-oi .oi-wrap{flex:1 1 auto;min-height:0;height:100%}
 .zd-root.zd-land #m-oi .oi-charts{min-height:0;height:100%}
 .zd-root.zd-land .cockpit{
@@ -529,17 +516,6 @@
 }
 .zd-root.zd-land .cockpit .panel{min-height:max-content;overflow:visible}
 .zd-root.zd-land .panel .chart{flex:0 0 auto;overflow:visible;display:block}
-.zd-root.zd-land .panel .chart svg, .zd-root.zd-land #liqMap svg, .zd-root.zd-land #heatMap svg, .zd-root.zd-land #histBars svg, .zd-root.zd-land #lsrChart svg, .zd-root.zd-land #vpChart svg, .zd-root.zd-land #m-vp svg{
-  width:100% !important;
-  height:auto !important;
-  max-width:100% !important;
-  max-height:none !important;
-}
-.zd-root.zd-land #oiChart svg, .zd-root.zd-land #frChart svg{
-  width:100% !important;
-  height:auto !important;
-  max-height:none !important;
-}
 .zd-root .side-lists{display:contents}
 .zd-root.zd-land .stage-panel{
   display:grid;
@@ -613,18 +589,6 @@
   justify-content:center;
   overflow:hidden;
 }
-.zd-root.zd-land .panel .chart svg{
-  width:auto !important;
-  height:100% !important;
-  max-width:100% !important;
-  max-height:100% !important;
-}
-.zd-root.zd-land .panel .chart svg{
-  width:auto !important;
-  height:auto !important;
-  max-width:100% !important;
-  max-height:100% !important;
-}
 .zd-root.zd-land #m-oi .oi-charts{
   display:grid;
   grid-template-columns:minmax(0,1fr) minmax(0,1fr);
@@ -647,12 +611,6 @@
 }
 .zd-root.zd-land .cockpit .panel{min-height:max-content;overflow:visible}
 .zd-root.zd-land .panel .chart{flex:0 0 auto;overflow:visible;display:flex;justify-content:center}
-.zd-root.zd-land #liqMap svg, .zd-root.zd-land #heatMap svg, .zd-root.zd-land #histBars svg, .zd-root.zd-land #lsrChart svg, .zd-root.zd-land .panel .chart svg{
-  width:100% !important;
-  height:auto !important;
-  max-width:100% !important;
-  max-height:none !important;
-}
 .zd-root.zd-land #m-oi .oi-charts{
   display:block;
 }
@@ -681,12 +639,6 @@
   justify-content:center;
   overflow:hidden;
 }
-.zd-root.zd-land #liqMap svg, .zd-root.zd-land #heatMap svg, .zd-root.zd-land #histBars svg, .zd-root.zd-land #lsrChart svg, .zd-root.zd-land #vpChart svg, .zd-root.zd-land #m-vp svg, .zd-root.zd-land .panel .chart svg{
-  width:auto !important;
-  height:auto !important;
-  max-width:100% !important;
-  max-height:100% !important;
-}
 .zd-root.zd-land #m-liqmap .liq-top{flex-wrap:wrap;gap:4px 10px}
 .zd-root.zd-land #m-liqmap .liq-top > *{white-space:normal}
 .zd-root.zd-land #m-oi .oi-wrap{
@@ -713,12 +665,6 @@
 .zd-root.zd-land #m-oi #oiChart{grid-column:1;grid-row:2;min-height:0}
 .zd-root.zd-land #m-oi .oi-charts .mini-t:nth-of-type(2){grid-column:2;grid-row:1}
 .zd-root.zd-land #m-oi #frChart{grid-column:2;grid-row:2;min-height:0}
-.zd-root.zd-land #oiChart svg, .zd-root.zd-land #frChart svg{
-  width:auto !important;
-  height:auto !important;
-  max-width:100% !important;
-  max-height:100% !important;
-}
 .zd-root.zd-land #m-liqmap .liq-top{
   display:flex;
   flex-wrap:nowrap;
@@ -874,22 +820,10 @@
 .zd-root.zd-land #m-oi #oiChart{grid-column:1;grid-row:2;min-height:0}
 .zd-root.zd-land #m-oi .oi-charts .mini-t:nth-of-type(2){grid-column:1;grid-row:3}
 .zd-root.zd-land #m-oi #frChart{grid-column:1;grid-row:4;min-height:0}
-.zd-root.zd-land #histBars svg, .zd-root.zd-land #lsrChart svg, .zd-root.zd-land #liqMap svg, .zd-root.zd-land #heatMap svg{
-  width:100% !important;
-  height:100% !important;
-  max-width:100% !important;
-  max-height:100% !important;
-}
 .zd-root.zd-land #m-hist .note{white-space:nowrap;font-size:var(--zd-fs-10)}
 .zd-root #m-oi{grid-column:1 / -1}
 .zd-root #m-oi{min-height:0;align-self:stretch}
 .zd-root:not(.zd-land) #m-oi{min-height:0}
-.zd-root.zd-land #oiChart svg, .zd-root.zd-land #frChart svg{
-  width:100% !important;
-  height:100% !important;
-  max-width:100% !important;
-  max-height:100% !important;
-}
 .zd-root:not(.zd-land) .cockpit{
   grid-template-rows:auto minmax(0,1.15fr) minmax(0,1fr) minmax(0,.9fr);
   align-content:stretch;
@@ -901,39 +835,13 @@
   min-height:0;
   position:relative;
 }
-.zd-root:not(.zd-land) .cockpit .chart svg{
-  position:absolute;
-  inset:4px 6px;
-  width:calc(100% - 12px) !important;
-  height:calc(100% - 8px) !important;
-  max-width:none !important;
-  max-height:none !important;
-  margin:0;
-}
 .zd-root:not(.zd-land) #m-oi .chart{
   position:static;
   flex:0 0 auto;
 }
-.zd-root:not(.zd-land) #m-oi .chart svg{
-  position:static;
-  inset:auto;
-  width:100% !important;
-  height:auto !important;
-  max-width:100% !important;
-}
-.zd-root:not(.zd-land) #m-oi #oiChart svg{height:150px !important;width:auto !important}
-.zd-root:not(.zd-land) #m-oi #frChart svg{height:100px !important;width:auto !important}
 .zd-root.zd-land #vpChart{
   position:relative;
   flex:1 1 auto;
   min-height:0;
 }
-.zd-root.zd-land #vpChart svg, .zd-root.zd-land #m-vp svg{
-  position:absolute;
-  inset:0;
-  width:100% !important;
-  height:100% !important;
-  max-width:none !important;
-  max-height:none !important;
-  margin:0;
-}
+

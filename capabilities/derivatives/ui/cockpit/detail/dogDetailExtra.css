@@ -101,53 +101,11 @@
 .zd-root .zd-switch.ant-switch.ant-switch-checked .ant-switch-handle { inset-inline-start: 18px; }
 .zd-root .zd-switch.ant-switch.ant-switch-disabled { opacity: .55; }
 
-/* 抽屉外壳：设计顶栏进 headerSlot，正文进 body；关闭键属于外壳。 */
-.zd-drawer-measure {
-  position: absolute;
-  inset: 0;
-  visibility: hidden;
-  pointer-events: none;
-  z-index: -1;
-}
-.zd-root.zd-drawer-head,
-.zd-root.zd-drawer-body {
-  width: 100%;
-  position: relative;
-  overflow: hidden;
-}
-.zd-root .zd-drawer-scale {
-  position: absolute;
-  top: 0;
-  transform-origin: top left;
-}
-.zd-root .zd-drawer-scale > .top { height: 64px; }
-.zd-root .zd-drawer-scale > .main { height: 100%; }
-.zd-root .top--drawer { padding-right: 44px; }
-
-.zd-drawer-scope { --zd-drawer-top: 0px; display: contents; }
-/* 抽屉按画布居中：上/下各让出 fit.top，抽屉高度=画布总高；关闭键因此对 64px 顶栏居中，不再对含留白的 header 居中。 */
-.zd-drawer-scope .side-drawer {
-  top: var(--zd-drawer-top);
-  bottom: var(--zd-drawer-top);
-}
-.zd-drawer-scope .side-drawer__header {
-  padding: 0;
-  border-bottom: 0;
-  gap: 0;
-  align-items: stretch;
-  position: relative;
-}
-.zd-drawer-scope .side-drawer__header > .side-drawer__controls {
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 5;
-}
-.zd-drawer-scope .side-drawer__body {
-  padding: 0;
-  overflow: hidden;
-}
+/* 抽屉：平台通用 Drawer（modal / full / flush）里的内容宿主与缩放画布。 */
+.zd-drawer-body-host { overflow: hidden; }
+.zd-root.zd-fit[data-dog-detail='drawer'] { width: 100%; height: 100%; }
+.zd-main-canvas { position: absolute; transform-origin: top left; }
+.zd-main-canvas > .main { height: 100%; }
 
 /* 减少动效：循环动画与过渡停下（保留最终静止帧）。 */
 @media (prefers-reduced-motion: reduce) {
@@ -159,9 +117,7 @@
   }
 }
 
-/* 块级状态槽（加载/空/错）铺满原内容槽。 */
-.zd-root .zd-slot-state--duty { grid-column: 1 / -1; min-height: 149px; }
-.zd-root .zd-slot-state--cards { flex: 1 1 auto; min-height: 240px; }
+/* 局部状态槽（加载/空/错）。 */
 .zd-root .zd-slot-state--half { min-height: 120px; }
 
 /* 平台 Segmented 换本页皮肤（BTC/ETH 与 7天/24小时）：容器/按钮/选中态按设计稿计算值。 */
@@ -207,3 +163,36 @@
   font-weight: var(--zd-fw-600);
 }
 .zd-root .segmented__item:disabled { opacity: 1; }
+
+/* 旧图表组件接入：容器宽度铺满，状态槽与原组件共用同一个内容槽。 */
+.zd-root #m-oi .oi-charts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+}
+.zd-root #m-oi .oi-charts > .chart,
+.zd-root.zd-land #m-oi .oi-charts > .chart {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.zd-root #m-oi .oi-charts .mi-positioning-panel__chart-body { flex: 1 1 auto; min-height: 180px; }
+.zd-root.zd-land #m-oi .oi-charts { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.zd-root.zd-land #m-oi .oi-charts .mi-positioning-panel__chart-body { min-height: 120px; }
+
+.zd-root #m-vp .chart,
+.zd-root.zd-land #m-vp .chart { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.zd-root #m-vp .mi-positioning-footprint { flex: 1 1 auto; min-height: 0; height: 100%; }
+.zd-root #m-vp .mi-positioning-footprint__plot { flex: 1 1 auto; min-height: 140px; height: auto; }
+
+.zd-root #m-lsr .chart,
+.zd-root.zd-land #m-lsr .chart { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.zd-root #m-lsr .mi-positioning-ratio { flex: 1 1 auto; min-height: 0; height: 100%; }
+.zd-root #m-lsr .mi-positioning-ratio__plot { flex: 1 1 auto; min-height: 150px; height: auto; }
+
+.zd-root .chart > .mi-positioning-panel__chart-body,
+.zd-root .chart > .mi-positioning-footprint,
+.zd-root .chart > .mi-positioning-ratio,
+.zd-root .chart > .mi-cockpit-drawer__chart-box { width: 100%; }

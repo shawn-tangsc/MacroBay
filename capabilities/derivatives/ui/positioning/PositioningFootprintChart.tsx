@@ -32,6 +32,7 @@ export function PositioningFootprintChart({ result, asset, text, liquidationBand
   liquidationBands?: readonly FootprintLiquidationBand[]
 }>): React.ReactElement {
   const [box, setBox] = useState<FootprintBox>({ width: 0, height: 0, padding: FOOTPRINT_BOX_PADDING })
+  const [hover, setHover] = useState<Readonly<{ index: number; left: number; top: number }> | undefined>(undefined)
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -67,8 +68,21 @@ export function PositioningFootprintChart({ result, asset, text, liquidationBand
   const volumeTickY = box.height - box.padding.bottom + 14
   const unit = text.assets[asset]
 
+  const hoveredBar = plot === undefined || hover === undefined ? undefined : plot.bars[hover.index]
   return <div className="mi-positioning-footprint" data-footprint-asset={asset}>
-    <div className="mi-positioning-footprint__plot" ref={ref}>
+    <div className="mi-positioning-footprint__plot" ref={ref}
+      onPointerMove={(event) => {
+        if (plot === undefined) return
+        const rect = ref.current?.getBoundingClientRect()
+        if (!rect || !(rect.width > 0) || !(rect.height > 0)) return
+        const localY = event.clientY - rect.top
+        let best = 0
+        for (let index = 1; index < plot.bars.length; index += 1) {
+          if (Math.abs(plot.bars[index]!.y - localY) < Math.abs(plot.bars[best]!.y - localY)) best = index
+        }
+        setHover({ index: best, left: event.clientX - rect.left, top: event.clientY - rect.top })
+      }}
+      onPointerLeave={() => { setHover(undefined) }}>
       {plot === undefined ? null : <svg width={box.width} height={box.height} role="img" aria-label={text.footprintChartAria}>
         {/* 清算参考带画在柱下面：它是背景层，读者先看成交，再看它盖在哪一带。 */}
         {plot.liquidationBands.map((band) => (
@@ -126,7 +140,19 @@ export function PositioningFootprintChart({ result, asset, text, liquidationBand
             {`${volume(plot.volumeMax)} ${unit}`}
           </text>
         </g>
+        {hoveredBar === undefined ? null : (
+          <line className="mi-positioning-footprint__crosshair" x1={box.padding.left}
+            x2={box.width - box.padding.right} y1={hoveredBar.y} y2={hoveredBar.y} />
+        )}
       </svg>}
+      {hover === undefined || hoveredBar === undefined ? null : (
+        <div className="mi-positioning-footprint__readout" data-footprint-readout={`${hoveredBar.lowPrice}-${hoveredBar.highPrice}`}
+          style={{ left: Math.max(8, Math.min(box.width - 176, hover.left + 12)), top: 6 }}>
+          <b>{`${price(hoveredBar.lowPrice)}–${price(hoveredBar.highPrice)}`}</b>
+          <span>{`${text.footprintBuy} ${volume(hoveredBar.buyVolume)}`}</span>
+          <span>{`${text.footprintSell} ${volume(hoveredBar.sellVolume)}`}</span>
+        </div>
+      )}
     </div>
   </div>
 }

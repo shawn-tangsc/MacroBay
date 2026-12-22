@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 import type { CockpitExtraProps } from './cockpitExtraData'
 import { helpTrigger } from '@platform/ui/components/popover'
 import { base, stateLine, usd } from './cockpitExtrasFormat'
@@ -102,11 +104,14 @@ export function CockpitWhalePositions({ extras, text }: Readonly<{
  */
 export type CockpitLiquidationMapLevel = Readonly<{ price: number; notionalUsd: number }>
 
-export function CockpitLiquidationMap({ levels, lastPrice, text }: Readonly<{
+export function CockpitLiquidationMap({ levels, lastPrice, text, chrome = true }: Readonly<{
   levels: readonly CockpitLiquidationMapLevel[]
   lastPrice: number | undefined
   text: CockpitDrawerText
+  /** 详情页自带两处最大清算区/图例/口径，传 false 不再重复渲染旧的这层外壳。 */
+  chrome?: boolean
 }>): React.JSX.Element {
+  const [hover, setHover] = useState<Readonly<{ price: number; notionalUsd: number; leftPct: number; topPct: number }> | undefined>(undefined)
   if (levels.length === 0 || lastPrice === undefined || !Number.isFinite(lastPrice) || lastPrice <= 0) {
     return <p className="mi-cockpit-drawer__gap" data-cockpit-gap="liquidation-map">{text.notConnected}</p>
   }
@@ -196,6 +201,7 @@ export function CockpitLiquidationMap({ levels, lastPrice, text }: Readonly<{
 
   return (
     <div className="mi-cockpit-drawer__chart-box">
+      {chrome ? (
       <div className="mi-cockpit-drawer__map-zones">
         {maxBelow === undefined ? <span /> : (
           <span data-zone="below" data-zone-price={maxBelow.price} data-zone-usd={Math.round(maxBelow.notionalUsd)}>
@@ -210,10 +216,27 @@ export function CockpitLiquidationMap({ levels, lastPrice, text }: Readonly<{
           </span>
         )}
       </div>
+      ) : null}
       <svg className="mi-cockpit-drawer__map" role="img" width="100%" height={height}
         viewBox={`0 0 ${width} ${height}`} aria-label={text.anchorMap}
         data-cockpit-extras="liquidation-map" data-levels={cropped.length} data-last-price={lastPrice}
-        data-p60={Math.round(p60)} data-peak={Math.round(peak)} data-cum-peak={Math.round(cumulativePeak)}>
+        data-p60={Math.round(p60)} data-peak={Math.round(peak)} data-cum-peak={Math.round(cumulativePeak)}
+        onMouseMove={(event) => {
+          const rect = event.currentTarget.getBoundingClientRect()
+          if (!(rect.width > 0) || !(rect.height > 0)) return
+          const localX = event.clientX - rect.left
+          const localY = event.clientY - rect.top
+          const priceAt = pad.left + localX * (width / rect.width)
+          const ratio = Math.min(1, Math.max(0, (priceAt - pad.left) / plotW))
+          const index = Math.round(ratio * (cropped.length - 1))
+          const level = cropped[index]
+          if (level === undefined) return
+          setHover({
+            price: level.price, notionalUsd: level.notionalUsd,
+            leftPct: (localX / rect.width) * 100, topPct: (localY / rect.height) * 100
+          })
+        }}
+        onMouseLeave={() => { setHover(undefined) }}>
         {/* 左轴网格线 + 金额刻度 */}
         {gridValues.map((value, index) => (
           <g key={`grid-${index}`}>
@@ -251,6 +274,10 @@ export function CockpitLiquidationMap({ levels, lastPrice, text }: Readonly<{
             {Math.round(lastPrice).toLocaleString('en-US')}
           </text>
         </g>
+        {hover === undefined ? null : (
+          <line className="mi-cockpit-drawer__map-crosshair" x1={x(hover.price)} x2={x(hover.price)}
+            y1={pad.top} y2={pad.top + plotH} strokeWidth="1" strokeDasharray="3 3" />
+        )}
         {/* x 轴：价位刻度 */}
         {priceTicks.map((price, index) => (
           <text key={`px-${index}`} x={x(price)} y={height - 8} textAnchor="middle"
@@ -259,6 +286,16 @@ export function CockpitLiquidationMap({ levels, lastPrice, text }: Readonly<{
           </text>
         ))}
       </svg>
+      {hover === undefined ? null : (
+        <div className="mi-cockpit-drawer__bar-tip" data-map-tooltip={hover.price}
+          style={hover.leftPct < 50
+            ? { left: `${hover.leftPct}%`, marginLeft: '12px' }
+            : { right: `${100 - hover.leftPct}%`, marginRight: '12px' }}>
+          <span>{hover.price.toLocaleString('en-US')}</span>
+          <span>{money(hover.notionalUsd)}</span>
+        </div>
+      )}
+      {chrome ? (
       <div className="mi-cockpit-drawer__legend" data-cockpit-legend="map">
         <span><i data-swatch="l1" />{`${text.mapBarLow} ≤${money(p60)}`}</span>
         <span><i data-swatch="l2" />{`${text.mapBarMid} ≤${money(p88)}`}</span>
@@ -270,6 +307,7 @@ export function CockpitLiquidationMap({ levels, lastPrice, text }: Readonly<{
         <span>{helpTrigger({ text: text.mapNoStackNote })}</span>
         <span>{text.heatmapEstimate}</span>
       </div>
+      ) : null}
     </div>
   )
 }

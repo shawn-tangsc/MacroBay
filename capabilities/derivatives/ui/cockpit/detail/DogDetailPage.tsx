@@ -6,6 +6,8 @@ import { DogDetailTopBar } from './DogDetailTopBar'
 import { DOG_DETAIL_UNMEASURED, dogDetailFit, type DogDetailFit } from './dogDetailModel'
 
 import './dogDetail.css'
+import '../../positioning/PositioningPanel.css'
+import '../cockpitDrawer.css'
 import './dogDetailExtra.css'
 
 function varsOf(fit: DogDetailFit): CSSProperties {
@@ -20,6 +22,7 @@ function varsOf(fit: DogDetailFit): CSSProperties {
 export function useDogDetailContainerFit(): Readonly<{
   ref: React.RefObject<HTMLDivElement | null>
   fit: DogDetailFit
+  size: Readonly<{ w: number; h: number }> | undefined
 }> {
   const ref = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState<Readonly<{ w: number; h: number }> | undefined>(undefined)
@@ -34,7 +37,7 @@ export function useDogDetailContainerFit(): Readonly<{
     return () => observer.disconnect()
   }, [])
   const fit = size === undefined ? DOG_DETAIL_UNMEASURED : dogDetailFit(size.w, size.h)
-  return { ref, fit }
+  return { ref, fit, size }
 }
 
 /**
@@ -48,7 +51,7 @@ export const DogDetailPage: React.FC<DogDetailContentProps> = (props) => {
       <div className={`zd-root zd-fit${fit.landscape ? ' zd-land' : ''}`} ref={ref} style={varsOf(fit)} data-dog-detail="page">
         <div className="zd-app" style={{ left: fit.left, top: fit.top }}>
           <DogDetailTopBar />
-          <DogDetailMain landscape={fit.landscape} />
+          <DogDetailMain />
         </div>
       </div>
     </DogDetailProvider>

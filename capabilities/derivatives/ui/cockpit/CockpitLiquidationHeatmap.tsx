@@ -18,12 +18,14 @@ import { shortClock, usd } from './cockpitExtrasFormat'
  * 从 `CockpitDrawerExtras.tsx` 拆出来（那个文件已顶到体积线）：热力图是这里唯一带悬停的二维图，
  * 单独成文件后格子只用一个 path 画网格，不再一格子一个节点。
  */
-export function CockpitLiquidationHeatmapView({ extras, text, formatTime, quote }: Readonly<{
+export function CockpitLiquidationHeatmapView({ extras, text, formatTime, quote, chrome = true }: Readonly<{
   extras: CockpitExtraProps
   text: CockpitDrawerText
   formatTime: (instant: string, precision?: 'minute' | 'second') => string
   /** 实时现价：图里那条现价线与卡面、其它图同一个来源；没有就不画线（不拿旧价顶）。 */
   quote?: Readonly<{ price: number }>
+  /** 详情页自带图例与「估算」口径，传 false 不再重复渲染旧的图例/口径行。 */
+  chrome?: boolean
 }>): React.JSX.Element {
   const state = extras.liquidationHeatmap
   if (state === undefined) {
@@ -36,7 +38,7 @@ export function CockpitLiquidationHeatmapView({ extras, text, formatTime, quote 
       </p>
     )
   }
-  return <LiquidationHeatmap value={state.value} text={text} formatTime={formatTime} {...(quote === undefined ? {} : { quote })} />
+  return <LiquidationHeatmap value={state.value} text={text} formatTime={formatTime} chrome={chrome} {...(quote === undefined ? {} : { quote })} />
 }
 
 /**
@@ -60,13 +62,14 @@ function cellPath(
   return parts.join('')
 }
 
-function LiquidationHeatmap({ value, text, formatTime, quote }: Readonly<{
+function LiquidationHeatmap({ value, text, formatTime, quote, chrome }: Readonly<{
   value: NonNullable<CockpitExtraProps['liquidationHeatmap']> extends infer T
     ? T extends Readonly<{ value: infer V }> ? V : never
     : never
   text: CockpitDrawerText
   formatTime: (instant: string, precision?: 'minute' | 'second') => string
   quote?: Readonly<{ price: number }>
+  chrome: boolean
 }>): React.JSX.Element {
   const { priceBands, bucketAt, cells } = value
   const [picked, setPicked] = useState<Readonly<{ row: number; column: number }> | undefined>(undefined)
@@ -244,10 +247,12 @@ function LiquidationHeatmap({ value, text, formatTime, quote }: Readonly<{
               {shortClock(formatTime(bucketAt[columnIndex]!, 'minute'))}
             </text>
           ))}
-          <text x={width - pad.right} y={pad.top + 4} textAnchor="end"
-            className="mi-cockpit-drawer__heat-axis" data-heatmap-estimate="1">
-            {text.heatmapEstimate}
-          </text>
+          {chrome ? (
+            <text x={width - pad.right} y={pad.top + 4} textAnchor="end"
+              className="mi-cockpit-drawer__heat-axis" data-heatmap-estimate="1">
+              {text.heatmapEstimate}
+            </text>
+          ) : null}
           {/* 选中的格子描一圈：浮层说的是它。 */}
           {picked === undefined ? null : (
             <rect className="mi-cockpit-drawer__heat-pick" data-heat-pick="1"
@@ -270,14 +275,16 @@ function LiquidationHeatmap({ value, text, formatTime, quote }: Readonly<{
         {pickedText === undefined ? '' : `${pickedText.band} · ${pickedText.time} · ${pickedText.amount}`}
       </p>
       {/* 图例：三档金额范围 + 方向说明 + 空格的含义。 */}
-      <div className="mi-cockpit-drawer__legend" data-cockpit-legend="heatmap">
-        <span className="mi-cockpit-drawer__legend-prefix">{text.heatmapLegendPrefix}</span>
-        <span><i data-swatch="l1" />{`≤${usd(p60)}`}</span>
-        <span><i data-swatch="l2" />{`${usd(p60)}–${usd(p88)}`}</span>
-        <span><i data-swatch="l3" />{`≥${usd(p88)}`}</span>
-        <span className="mi-cockpit-drawer__legend-note">{text.heatmapLegendBrighter}</span>
-        <span className="mi-cockpit-drawer__legend-note">{text.heatmapLegendEmpty}</span>
-      </div>
+      {chrome ? (
+        <div className="mi-cockpit-drawer__legend" data-cockpit-legend="heatmap">
+          <span className="mi-cockpit-drawer__legend-prefix">{text.heatmapLegendPrefix}</span>
+          <span><i data-swatch="l1" />{`≤${usd(p60)}`}</span>
+          <span><i data-swatch="l2" />{`${usd(p60)}–${usd(p88)}`}</span>
+          <span><i data-swatch="l3" />{`≥${usd(p88)}`}</span>
+          <span className="mi-cockpit-drawer__legend-note">{text.heatmapLegendBrighter}</span>
+          <span className="mi-cockpit-drawer__legend-note">{text.heatmapLegendEmpty}</span>
+        </div>
+      ) : null}
     </div>
   )
 }

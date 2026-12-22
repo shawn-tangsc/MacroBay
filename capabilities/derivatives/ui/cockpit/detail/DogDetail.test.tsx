@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { act, createElement, useState } from 'react'
+import { act, createElement, useState, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -17,9 +17,8 @@ import type { useDashboardFootprint } from '../../read/useDashboardFootprint'
 import type { useDashboardLiquidationOverlay } from '../../read/useDashboardLiquidationOverlay'
 import type { useDashboardRatio } from '../../read/useDashboardRatio'
 import {
-  dogDetailFit, dogDetailFootprintFrame, formatFundingRate, formatSignedPercent
+  dogDetailFit, dogDetailMapThresholds, formatFundingRate, formatSignedPercent
 } from './dogDetailModel'
-import { dogDetailMapThresholds } from './DogDetailMapChart'
 import { slotKindOf } from './DogDetailSlot'
 
 
@@ -198,8 +197,9 @@ describe('戌狗详情页：真实数据、演示标记与几何', () => {
     expect(host.querySelector('#ethNote')).toBeNull()
     // 有真实 running 才出现「盯盘中」
     expect(text).toContain('盯盘中')
-    // 清算层开关接真实读口：可用时是平台 Switch（role=switch），不是自绘 checkbox
+    // 清算层开关接真实读口、默认打开：可用时是平台 Switch（role=switch），不是自绘 checkbox
     expect(host.querySelector('#m-vp [role="switch"]')).not.toBeNull()
+    expect(host.querySelector('#m-vp [role="switch"]')?.getAttribute('aria-checked')).toBe('true')
   })
 
   it('两档画布按容器尺寸等比缩放（1080×1895 / 1728×1080 都是 s=1）', () => {
@@ -216,16 +216,33 @@ describe('戌狗详情页：真实数据、演示标记与几何', () => {
   })
 
   it('7天/24小时真换图表窗口，BTC/ETH 真换读数（不是只换选中态）', async () => {
-    const host = await mount({ ...HOST, window: undefined })
-    const bars = (): number => host.querySelectorAll('#frChart svg rect').length
-    expect(bars()).toBe(2)
+    const positioning7d: DashboardPositioningViewState = {
+      ...POSITIONING, window: '7d',
+      btc: [{ observedAt: at('2026-12-20T00:00:00.000Z'), notionalUsd: 5.5e9 }],
+      eth: [{ observedAt: at('2026-12-20T00:00:00.000Z'), notionalUsd: 4.2e9 }]
+    }
+    function WindowHarness(): ReactElement {
+      const [window, setWindow] = useState<'24h' | '7d'>('24h')
+      return createElement(DogDetailPage, {
+        ...HOST, window,
+        onWindowChange: setWindow,
+        positioning: window === '7d' ? positioning7d : POSITIONING
+      })
+    }
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(WindowHarness) }))
+    })
+    mounted.push({ root, host })
     const rangeButtons = [...host.querySelectorAll('#rangeSeg button')]
     const btn7 = rangeButtons.find((button) => button.textContent === '7天')!
     await act(async () => { btn7.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
     expect(btn7.getAttribute('aria-pressed')).toBe('true')
-    expect(bars()).toBe(8)
+    expect(host.textContent).toContain('$5.50B')
     const onAssetChange = vi.fn()
-    function AssetHarness(): React.ReactElement {
+    function AssetHarness(): ReactElement {
       const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
       return createElement(DogDetailPage, {
         ...HOST, asset,
@@ -338,8 +355,7 @@ describe('界面设计复签项 D1–D8', () => {
     expect(emptyCells[0]!.textContent).toContain('—')
     expect(emptyCells[3]!.textContent).toContain('这段时间没有记录')
     expect(empty.querySelectorAll('.oi-card')).toHaveLength(2)
-    expect(empty.querySelector('#oiChart .state-view--empty')).not.toBeNull()
-    expect(empty.querySelector('#frChart .state-view--empty')).not.toBeNull()
+    expect(empty.querySelector('#m-oi .oi-charts .state-view--empty')).not.toBeNull()
 
     const failed = await mount({
       ...HOST,
@@ -348,8 +364,7 @@ describe('界面设计复签项 D1–D8', () => {
     })
     expect([...failed.querySelectorAll('.duty .dk')].every((cell) => cell.textContent?.includes('未接'))).toBe(true)
     expect(failed.querySelectorAll('.duty .state-view')).toHaveLength(0)
-    expect(failed.querySelector('#oiChart .state-view--error')).not.toBeNull()
-    expect(failed.querySelector('#frChart .state-view--error')).not.toBeNull()
+    expect(failed.querySelector('#m-oi .oi-charts .state-view--error')).not.toBeNull()
 
     // 任一路失败不顶掉另一路：funding 失败时持仓三格还在
     const fundingFailed = await mount({ ...HOST, funding: { state: 'unavailable' } })
@@ -386,7 +401,7 @@ describe('界面设计复签项 D1–D8', () => {
       const host = await mount({})
       expect(host.querySelectorAll('.state-view--error')).toHaveLength(0)
       expect(host.querySelectorAll('.loading-state').length).toBeGreaterThan(0)
-      for (const id of ['#m-live', '#m-whale', '#histBars', '#heatMap', '#oiChart', '#frChart', '#liqMap', '#lsrChart', '#vpChart']) {
+      for (const id of ['#m-live', '#m-whale', '#m-hist', '#m-heat', '#m-oi', '#m-liqmap', '#m-lsr', '#m-vp']) {
         expect(host.querySelector(`${id} .loading-state`), `${id} 首帧应为加载`).not.toBeNull()
       }
     } finally {
@@ -445,7 +460,7 @@ describe('界面设计复签项 D1–D8', () => {
     expect(whaleError.querySelector('#m-whale .wh-row')?.textContent).toContain('20x')
   })
 
-  it('D5：真实比值低于 1 时也画出 1.0 基准虚线与刻度', async () => {
+  it('D5：多空比复用旧图（真实比值低于 1 时仍画 1.0 基准）', async () => {
     const lowRatio = {
       state: {
         state: 'available',
@@ -460,61 +475,125 @@ describe('界面设计复签项 D1–D8', () => {
       },
       reload: () => undefined
     } as unknown as ReturnType<typeof useDashboardRatio>
-    const host = await mount({ ...HOST, ratio: lowRatio })
-    const ticks = [...host.querySelectorAll('#lsrChart svg text')].map((node) => node.textContent)
-    expect(ticks).toContain('1.0')
-    expect(host.querySelector('#lsrChart svg line[stroke-dasharray="3 4"]')).not.toBeNull()
-  })
-
-  it('D6/D7：成交密集带两档画布、抽屉居中偏移按同一公式', () => {
-    expect(dogDetailFootprintFrame(false, { w: 1, h: 1 })).toEqual({ w: 320, h: 300, top: 16, bottom: 262, maxHalf: 54 })
-    expect(dogDetailFootprintFrame(true, { w: 366, h: 166 })).toEqual({ w: 366, h: 166, top: 12, bottom: 138, maxHalf: 125 })
-    expect(dogDetailFootprintFrame(true, { w: 0, h: 0 })).toMatchObject({ w: 320, h: 300 })
-    const drawerFit = dogDetailFit(1408, 900)
-    expect(drawerFit.landscape).toBe(true)
-    expect(drawerFit.top).toBeCloseTo((900 - 1080 * drawerFit.scale) / 2)
-    expect(drawerFit.top).toBeGreaterThan(0)
-    expect(dogDetailFit(1080, 1895).top).toBe(0)
-  })
-
-  it('R3：抽屉按画布居中（--zd-drawer-top = fit.top），顶栏高只按 64×scale，关闭键不再偏', async () => {
     const proto = HTMLElement.prototype
-    const widthDesc = Object.getOwnPropertyDescriptor(proto, 'clientWidth')
-    const heightDesc = Object.getOwnPropertyDescriptor(proto, 'clientHeight')
-    Object.defineProperty(proto, 'clientWidth', { configurable: true, get: () => 1440 })
-    Object.defineProperty(proto, 'clientHeight', { configurable: true, get: () => 900 })
+    const wd = Object.getOwnPropertyDescriptor(proto, 'clientWidth')
+    const hd = Object.getOwnPropertyDescriptor(proto, 'clientHeight')
+    Object.defineProperty(proto, 'clientWidth', { configurable: true, get: () => 600 })
+    Object.defineProperty(proto, 'clientHeight', { configurable: true, get: () => 300 })
     try {
-      const host = document.createElement('div')
-      document.body.appendChild(host)
-      const root = createRoot(host)
-      await act(async () => {
-        root.render(createElement(ShellTimeZoneProvider, {
-          timeZone: 'UTC',
-          children: createElement(DogDetailDrawer, { ...HOST, onClose: () => undefined })
-        }))
-      })
-      mounted.push({ root, host })
-      const fit = dogDetailFit(1408, 900)
-      const scope = host.querySelector<HTMLElement>('.zd-drawer-scope')!
-      expect(scope.style.getPropertyValue('--zd-drawer-top')).toBe(`${fit.top}px`)
-      expect(fit.top).toBeGreaterThan(0)
-      const head = host.querySelector<HTMLElement>('.zd-drawer-head')!
-      expect(parseFloat(head.style.height)).toBeCloseTo(64 * fit.scale)
-      // 选择器必须命中真实抽屉 DOM（旧的 :has(> .zd-drawer-head) 不命中，会在这里红）
-      const css = readFileSync(join(import.meta.dirname, 'dogDetailExtra.css'), 'utf8')
-      const cssNoComments = css.replace(/\/\*[\s\S]*?\*\//gu, ' ')
-      const drawerSelectors = [...cssNoComments.matchAll(/([^{}]+)\{/gu)].map((match) => match[1]!.trim())
-        .filter((selector) => selector.includes('.side-drawer') && !selector.startsWith('@'))
-      expect(drawerSelectors.length).toBeGreaterThanOrEqual(4)
-      for (const selector of drawerSelectors) {
-        expect(host.querySelector(selector), `${selector} 没有命中真实抽屉 DOM`).not.toBeNull()
-      }
-      expect(css).not.toContain(':has(> .zd-drawer-head)')
+      const host = await mount({ ...HOST, ratio: lowRatio })
+      expect(host.querySelector('#m-lsr .mi-positioning-ratio')).not.toBeNull()
+      expect(host.querySelector('#m-lsr .mi-positioning-ratio__balance')).not.toBeNull()
+      expect(host.querySelector('#m-lsr .mi-positioning-ratio__balance-label')?.textContent).toBe('1.0')
     } finally {
-      if (widthDesc === undefined) delete (proto as { clientWidth?: unknown }).clientWidth
-      else Object.defineProperty(proto, 'clientWidth', widthDesc)
-      if (heightDesc === undefined) delete (proto as { clientHeight?: unknown }).clientHeight
-      else Object.defineProperty(proto, 'clientHeight', heightDesc)
+      if (wd === undefined) delete (proto as { clientWidth?: unknown }).clientWidth
+      else Object.defineProperty(proto, 'clientWidth', wd)
+      if (hd === undefined) delete (proto as { clientHeight?: unknown }).clientHeight
+      else Object.defineProperty(proto, 'clientHeight', hd)
+    }
+  })
+
+  it('D6：成交密集带复用旧图、按容器宽度铺满；清算地图也用旧图', async () => {
+    const proto = HTMLElement.prototype
+    const wd = Object.getOwnPropertyDescriptor(proto, 'clientWidth')
+    const hd = Object.getOwnPropertyDescriptor(proto, 'clientHeight')
+    Object.defineProperty(proto, 'clientWidth', { configurable: true, get: () => 600 })
+    Object.defineProperty(proto, 'clientHeight', { configurable: true, get: () => 300 })
+    try {
+      const host = await mount()
+      expect(host.querySelector('#m-vp .mi-positioning-footprint')).not.toBeNull()
+      const footprintSvg = host.querySelector('#m-vp .mi-positioning-footprint__plot svg')
+      expect(footprintSvg?.getAttribute('width')).toBe('600')
+      expect(host.querySelector('#m-liqmap .mi-cockpit-drawer__map')).not.toBeNull()
+      expect(host.querySelector('#m-heat .mi-cockpit-drawer__heatmap')).not.toBeNull()
+      expect(host.querySelector('#m-hist .mi-cockpit-drawer__extras-chart')).not.toBeNull()
+      expect(host.querySelector('#m-lsr .mi-positioning-ratio')).not.toBeNull()
+      expect(host.querySelector('#m-oi .mi-positioning-panel__chart-body')).not.toBeNull()
+    } finally {
+      if (wd === undefined) delete (proto as { clientWidth?: unknown }).clientWidth
+      else Object.defineProperty(proto, 'clientWidth', wd)
+      if (hd === undefined) delete (proto as { clientHeight?: unknown }).clientHeight
+      else Object.defineProperty(proto, 'clientHeight', hd)
+    }
+  })
+
+  it('D6b：每个图都有 hover（新增的清算地图/成交密集带补光标线与浮牌；旧图沿用旧 hover）', async () => {
+    const proto = HTMLElement.prototype
+    const wd = Object.getOwnPropertyDescriptor(proto, 'clientWidth')
+    const hd = Object.getOwnPropertyDescriptor(proto, 'clientHeight')
+    const elems = Element.prototype
+    const gb = Object.getOwnPropertyDescriptor(elems, 'getBoundingClientRect')
+    Object.defineProperty(proto, 'clientWidth', { configurable: true, get: () => 600 })
+    Object.defineProperty(proto, 'clientHeight', { configurable: true, get: () => 300 })
+    Object.defineProperty(elems, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({ x: 0, y: 0, left: 0, top: 0, right: 600, bottom: 300, width: 600, height: 300, toJSON: () => ({}) })
+    })
+    try {
+      const host = await mount()
+      const footprintPlot = host.querySelector('#m-vp .mi-positioning-footprint__plot')!
+      await act(async () => {
+        footprintPlot.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 300, clientY: 150 }))
+      })
+      expect(host.querySelector('#m-vp .mi-positioning-footprint__crosshair')).not.toBeNull()
+      expect(host.querySelector('#m-vp .mi-positioning-footprint__readout')).not.toBeNull()
+      const mapSvg = host.querySelector('#m-liqmap .mi-cockpit-drawer__map')!
+      await act(async () => {
+        mapSvg.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 300, clientY: 150 }))
+      })
+      expect(host.querySelector('#m-liqmap .mi-cockpit-drawer__map-crosshair')).not.toBeNull()
+      expect(host.querySelector('#m-liqmap [data-map-tooltip]')).not.toBeNull()
+      // 旧实现本来就有 hover 的四块：一一触发并核到浮牌
+      const charts: readonly [string, string, 'mousemove' | 'pointermove', string][] = [
+        ['#m-oi .mi-positioning-panel__chart svg', 'mousemove', 'mousemove', '#m-oi .mi-positioning-panel__tooltip'],
+        ['#m-lsr .mi-positioning-ratio__plot', 'pointermove', 'pointermove', '#m-lsr .mi-positioning-ratio__readout'],
+        ['#m-hist .mi-cockpit-drawer__chart-focus', 'mousemove', 'mousemove', '#m-hist .mi-cockpit-drawer__bar-tip'],
+        ['#m-heat .mi-cockpit-drawer__heatmap', 'mousemove', 'mousemove', '#m-heat .mi-cockpit-drawer__bar-tip']
+      ]
+      for (const [target, , type, tooltip] of charts) {
+        const node = host.querySelector(target)
+        expect(node, target).not.toBeNull()
+        await act(async () => {
+          node!.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 300, clientY: 150 }))
+        })
+        expect(host.querySelector(tooltip), `${target} 悬停浮牌`).not.toBeNull()
+      }
+    } finally {
+      if (wd === undefined) delete (proto as { clientWidth?: unknown }).clientWidth
+      else Object.defineProperty(proto, 'clientWidth', wd)
+      if (hd === undefined) delete (proto as { clientHeight?: unknown }).clientHeight
+      else Object.defineProperty(proto, 'clientHeight', hd)
+      if (gb === undefined) delete (elems as { getBoundingClientRect?: unknown }).getBoundingClientRect
+      else Object.defineProperty(elems, 'getBoundingClientRect', gb)
+    }
+  })
+
+  it('感叹号：错误态的 StateView 图标不被任何图表 svg 尺寸规则命中', async () => {
+    const host = await mount({ ...HOST, ratio: { state: { state: 'unavailable' }, reload: () => undefined } })
+    const icon = host.querySelector('#m-lsr .chart .state-view--error svg')
+    expect(icon).not.toBeNull()
+    const cssFiles = ['dogDetail.css', 'dogDetailExtra.css', '../../positioning/PositioningPanel.css', '../cockpitDrawer.css']
+    const comment = /\/\*[\s\S]*?\*\//gu
+    let matched: string[] = []
+    for (const file of cssFiles) {
+      const css = readFileSync(join(import.meta.dirname, file), 'utf8').replace(comment, ' ')
+      const selectors = [...css.matchAll(/([^{}]+)\{/gu)].map((match) => match[1]!.trim())
+        .flatMap((selector) => selector.split(',').map((part) => part.trim()))
+        .filter((selector) => /(?<![\w.-])svg(?![\w-])/u.test(selector))
+      for (const selector of selectors) {
+        try {
+          if (icon!.matches(selector)) matched.push(`${file}: ${selector}`)
+        } catch {
+          // 选择器里带了测试环境不支持的伪类：跳过（不是匹配）
+        }
+      }
+    }
+    expect(matched, '错误态图标被图表 svg 规则放大').toEqual([])
+    const width = Number(icon!.getAttribute('width'))
+    const height = Number(icon!.getAttribute('height'))
+    if (Number.isFinite(width) && Number.isFinite(height)) {
+      expect(width).toBeLessThanOrEqual(48)
+      expect(height).toBeLessThanOrEqual(48)
     }
   })
 
@@ -530,8 +609,8 @@ describe('界面设计复签项 D1–D8', () => {
   })
 })
 
-describe('戌狗详情抽屉壳：顶栏进 headerSlot、主体进正文、关闭归 SideDrawer', () => {
-  it('同一份内容；关闭键在壳上，Esc 触发 onClose', async () => {
+describe('戌狗详情抽屉壳：平台 Drawer（modal / full），内容与页面同一份', () => {
+  it('用平台 Drawer：标题与关闭键归组件；不重复页面顶栏；支持关闭', async () => {
     const onClose = vi.fn()
     const host = document.createElement('div')
     document.body.appendChild(host)
@@ -543,15 +622,20 @@ describe('戌狗详情抽屉壳：顶栏进 headerSlot、主体进正文、关�
       }))
     })
     mounted.push({ root, host })
-    expect(host.querySelectorAll('.top')).toHaveLength(1)
-    expect(host.querySelectorAll('.main')).toHaveLength(1)
-    expect(host.querySelector('.side-drawer')).not.toBeNull()
-    expect(host.textContent).toContain('持仓名义额与资金费率')
-    const closeButton = host.querySelector<HTMLButtonElement>('.side-drawer__controls button')
+    const drawer = document.querySelector('.ant-drawer')
+    expect(drawer).not.toBeNull()
+    expect(document.querySelector('.side-drawer')).toBeNull()
+    expect(drawer?.textContent).toContain(derivativesText['zh-CN'].cockpit.title)
+    // 不把整页顶栏叠进抽屉：抽屉里没有 .top 品牌栏，但主体（.main）在同一份内容里
+    expect(drawer?.querySelector('.top')).toBeNull()
+    expect(drawer?.querySelectorAll('.main')).toHaveLength(1)
+    expect(drawer?.querySelector('.zd-main-canvas')).not.toBeNull()
+    // 标题动作槽放 BTC/ETH 切换
+    expect(drawer?.querySelector('.drawer__header-actions .segmented')).not.toBeNull()
+    expect(drawer?.textContent).toContain('持仓名义额与资金费率')
+    const closeButton = drawer?.querySelector<HTMLButtonElement>('.drawer__header-actions > button')
     expect(closeButton).not.toBeNull()
     await act(async () => { closeButton!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
     expect(onClose).toHaveBeenCalledTimes(1)
-    await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
-    expect(onClose).toHaveBeenCalled()
   })
 })

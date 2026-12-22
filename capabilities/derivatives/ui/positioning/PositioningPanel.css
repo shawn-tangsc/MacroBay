@@ -342,3 +342,15 @@ body:has(.mi-positioning-panel__help-dialog) .ant-tooltip { display: none; }
 .mi-positioning-footprint__widest-label,
 .mi-positioning-footprint__tick,
 .mi-positioning-footprint__volume-tick { fill: var(--mi-dashboard-muted); font-size: var(--mi-chart-label-size); }
+
+/* 成交密集带：悬停十字线 + 读数浮层（与多空比同一套口径；2026-12-22 详情页复用旧图时补）。 */
+.mi-positioning-footprint__plot svg { cursor: crosshair; }
+.mi-positioning-footprint__crosshair { stroke: var(--mi-dashboard-text); stroke-opacity: .38; stroke-width: 1; }
+.mi-positioning-footprint__readout {
+  position: absolute; z-index: 2; min-width: 150px;
+  padding: 6px 8px; border-radius: 6px; pointer-events: none;
+  display: flex; flex-direction: column; gap: 2px;
+  background: var(--mi-dashboard-surface); border: 1px solid var(--mi-dashboard-line);
+  color: var(--mi-dashboard-text); font-size: var(--mi-chart-label-size);
+}
+.mi-positioning-footprint__readout b { font-weight: 600; }

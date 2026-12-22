@@ -21,10 +21,12 @@ import { shortClock, stateLine, usd } from './cockpitExtrasFormat'
  * 这个文件原来与另外两块挤在 `CockpitDrawerExtras.tsx` 里；加两轴与浮层会把它顶过 500 行，
  * 所以柱图单独成文件，金额格式化器搬进 `cockpitExtrasFormat.ts`（三块共用一份写法）。
  */
-export function CockpitLiquidationBars({ extras, text, formatTime }: Readonly<{
+export function CockpitLiquidationBars({ extras, text, formatTime, caption = true }: Readonly<{
   extras: CockpitExtraProps
   text: CockpitDrawerText
   formatTime: (instant: string, precision?: 'minute' | 'second') => string
+  /** 详情页自带脚注，传 false 不再重复渲染旧脚注。 */
+  caption?: boolean
 }>): React.JSX.Element {
   const bars = extras.liquidationBars
   const missing = stateLine(bars, text)
@@ -32,7 +34,7 @@ export function CockpitLiquidationBars({ extras, text, formatTime }: Readonly<{
     return <p className="mi-cockpit-drawer__gap" data-cockpit-gap="liquidation-bars">{missing ?? text.notConnected}</p>
   }
   const rows = [...bars.value].sort((left, right) => Date.parse(left.bucketAt) - Date.parse(right.bucketAt))
-  return <LiquidationBarsChart rows={rows} text={text} formatTime={formatTime} />
+  return <LiquidationBarsChart rows={rows} text={text} formatTime={formatTime} caption={caption} />
 }
 
 const HEIGHT = 148
@@ -45,10 +47,11 @@ const PAD_BOTTOM = 22
 const FALLBACK_WIDTH = 360
 
 /** 数据到手之后才挂载：选中态是组件内部的，不许跟着三态切换来回丢。 */
-function LiquidationBarsChart({ rows, text, formatTime }: Readonly<{
+function LiquidationBarsChart({ rows, text, formatTime, caption }: Readonly<{
   rows: readonly Readonly<{ bucketAt: string; longUsd: number; shortUsd: number }>[]
   text: CockpitDrawerText
   formatTime: (instant: string, precision?: 'minute' | 'second') => string
+  caption: boolean
 }>): React.JSX.Element {
   const frameRef = useRef<HTMLDivElement | null>(null)
   const svgRef = useRef<SVGSVGElement | null>(null)
@@ -179,14 +182,16 @@ function LiquidationBarsChart({ rows, text, formatTime }: Readonly<{
       <p className="mi-cockpit-drawer__sr-only" aria-live="polite" data-cockpit-bars-readable>
         {tooltip === undefined ? '' : tooltip.join(' · ')}
       </p>
-      <p className="mi-cockpit-drawer__extras-caption" data-extras-peak={Math.round(peak)}
-        data-span-from={rows[0]!.bucketAt} data-span-to={rows[rows.length - 1]!.bucketAt}>
-        {text.liquidationBarsPeak
-          .replace('{value}', usd(peak))
-          .replace('{count}', String(rows.length))
-          .replace('{from}', formatTime(rows[0]!.bucketAt, 'minute'))
-          .replace('{to}', formatTime(rows[rows.length - 1]!.bucketAt, 'minute'))}
-      </p>
+      {caption ? (
+        <p className="mi-cockpit-drawer__extras-caption" data-extras-peak={Math.round(peak)}
+          data-span-from={rows[0]!.bucketAt} data-span-to={rows[rows.length - 1]!.bucketAt}>
+          {text.liquidationBarsPeak
+            .replace('{value}', usd(peak))
+            .replace('{count}', String(rows.length))
+            .replace('{from}', formatTime(rows[0]!.bucketAt, 'minute'))
+            .replace('{to}', formatTime(rows[rows.length - 1]!.bucketAt, 'minute'))}
+        </p>
+      ) : null}
     </div>
   )
 }

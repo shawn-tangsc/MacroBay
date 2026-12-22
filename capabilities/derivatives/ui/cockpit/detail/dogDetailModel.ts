@@ -177,13 +177,49 @@ export function formatMovePct(value: number): string {
   return `${value >= 0 ? '+' : '−'}${Math.abs(value).toFixed(2)}%`
 }
 
-/** 成交密集带画布：竖版固定 320×300；横屏按宿主尺寸重画（设计稿 app.js drawVP）。 */
-export function dogDetailFootprintFrame(
-  landscape: boolean,
-  host: Readonly<{ w: number; h: number }>
-): Readonly<{ w: number; h: number; top: number; bottom: number; maxHalf: number }> {
-  if (!landscape) return { w: 320, h: 300, top: 16, bottom: 262, maxHalf: 54 }
-  const w = host.w > 40 ? host.w : 320
-  const h = host.h > 40 ? host.h : 300
-  return { w, h, top: 12, bottom: h - 28, maxHalf: Math.max(54, w / 2 - 58) }
+
+export type DogDetailMapZone = Readonly<{ notionalUsd: number; price: number; movePct: number }>
+
+/** 柱子三档的金额阈值（60% / 88% 分位）；没有正金额档位时返回 undefined，调用方不得拿 0 冒充阈值。 */
+export function dogDetailMapThresholds(
+  levels: readonly Readonly<{ price: number; notionalUsd: number }>[]
+): Readonly<{ low: number; high: number }> | undefined {
+  const values = levels
+    .map((level) => level.notionalUsd)
+    .filter((value) => Number.isFinite(value) && value > 0)
+    .sort((left, right) => left - right)
+  if (values.length === 0) return undefined
+  const quantile = (q: number): number => values[Math.min(values.length - 1, Math.floor(q * (values.length - 1)))]!
+  return { low: quantile(0.6), high: quantile(0.88) }
 }
+
+export function dogDetailMapZones(
+  levels: readonly Readonly<{ price: number; notionalUsd: number }>[],
+  lastPrice: number
+): Readonly<{ below?: DogDetailMapZone; above?: DogDetailMapZone }> {
+  const sorted = [...levels].filter((level) => Number.isFinite(level.price) && level.price > 0 && Number.isFinite(level.notionalUsd))
+    .sort((left, right) => left.price - right.price)
+  const nonZero = sorted.filter((level) => level.notionalUsd > 0)
+  const cropped = nonZero.length === 0 ? sorted : sorted.slice(sorted.indexOf(nonZero[0]!), sorted.indexOf(nonZero[nonZero.length - 1]!) + 1)
+  const zoneOf = (level: Readonly<{ price: number; notionalUsd: number }>): DogDetailMapZone => ({
+    notionalUsd: level.notionalUsd,
+    price: level.price,
+    movePct: ((level.price - lastPrice) / lastPrice) * 100
+  })
+  const belowLevel = cropped.filter((level) => level.price <= lastPrice).reduce<Readonly<{ price: number; notionalUsd: number }> | undefined>(
+    (best, level) => best === undefined || level.notionalUsd > best.notionalUsd ? level : best, undefined)
+  const aboveLevel = cropped.filter((level) => level.price > lastPrice).reduce<Readonly<{ price: number; notionalUsd: number }> | undefined>(
+    (best, level) => best === undefined || level.notionalUsd > best.notionalUsd ? level : best, undefined)
+  return {
+    ...(belowLevel === undefined ? {} : { below: zoneOf(belowLevel) }),
+    ...(aboveLevel === undefined ? {} : { above: zoneOf(aboveLevel) })
+  }
+}
+
+/** 金额轴：万 / 亿 自适应（与设计稿同一口径）。 */
+export function dogDetailMoney(value: number, wan: string, yi: string): string {
+  if (value >= 1e8) return `${(value / 1e8).toFixed(1)}${yi}`
+  if (value >= 1e4) return `${(value / 1e4).toFixed(0)}${wan}`
+  return `${Math.round(value)}`
+}
+

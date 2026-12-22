@@ -1,14 +1,17 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react'
+import type { CSSProperties, ReactElement } from 'react'
 
-import { SideDrawer } from '@platform/ui/components/side-drawer'
+import { Drawer } from '@platform/ui/components/drawer'
+import { Segmented } from '@platform/ui/components/segmented'
 
 import { useDerivativesText } from '../../../i18n'
-import { DogDetailProvider, type DogDetailContentProps } from './DogDetailContext'
+import { DogDetailProvider, useDogDetail, type DogDetailContentProps } from './DogDetailContext'
 import { DogDetailMain } from './DogDetailMain'
-import { DogDetailTopBar } from './DogDetailTopBar'
-import { DOG_DETAIL_UNMEASURED, dogDetailFit } from './dogDetailModel'
+import { useDogDetailContainerFit } from './DogDetailPage'
+import type { DogDetailFit } from './dogDetailModel'
 
 import './dogDetail.css'
+import '../../positioning/PositioningPanel.css'
+import '../cockpitDrawer.css'
 import './dogDetailExtra.css'
 
 export type DogDetailDrawerProps = DogDetailContentProps & Readonly<{
@@ -16,64 +19,68 @@ export type DogDetailDrawerProps = DogDetailContentProps & Readonly<{
   returnFocusTo?: HTMLElement | null
 }>
 
-function varsOf(widthPx: number, fit: Readonly<{ dw: number; dh: number; scale: number }>): CSSProperties {
+function varsOf(fit: DogDetailFit): CSSProperties {
   return {
     '--zd-dw': `${fit.dw}px`,
     '--zd-dh': `${fit.dh}px`,
-    '--zd-s': String(fit.scale),
-    width: widthPx
+    '--zd-s': String(fit.scale)
   } as CSSProperties
 }
 
+/** 抽屉头右端的必要控件：资产切换（与页面同一份状态、同一份内容）。 */
+function DogDetailDrawerActions(): ReactElement {
+  const { resolve } = useDerivativesText()
+  const readings = useDogDetail()
+  return (
+    <Segmented
+      items={[{ value: 'btc', labelKey: 'cockpit.assetBtc' }, { value: 'eth', labelKey: 'cockpit.assetEth' }]}
+      value={readings.asset}
+      onChange={(next) => { readings.setAsset(next === 'eth' ? 'eth' : 'btc') }}
+      ariaLabelKey="cockpit.assetGroup"
+      resolveText={resolve} />
+  )
+}
+
 /**
- * 戌狗详情抽屉（殿头像入口 / 看板卡头入口同一份）：复用平台 `SideDrawer`。
- * 设计顶栏进 headerSlot，主体进正文；关闭键与 Esc 归 SideDrawer。内容按可用容器等比缩放，
- * 抽屉宽取可用宽度（上限 1728，两侧各留 16 边距），桌面窗口走 1728×1080 横屏画布。
+ * 抽屉正文：与页面共用同一份 `DogDetailMain`，只按抽屉自身容器尺寸等比缩放画布；
+ * 页面页头不在抽屉里重复（标题/关闭键/资产切换归平台 Drawer 的标题与动作槽）。
+ */
+function DogDetailDrawerViewport(): ReactElement {
+  const { ref, fit, size } = useDogDetailContainerFit()
+  const mainHeight = Math.max(0, fit.dh - 64)
+  const canvasWidth = fit.dw * fit.scale
+  const canvasHeight = mainHeight * fit.scale
+  const left = size === undefined ? 0 : Math.max(0, (size.w - canvasWidth) / 2)
+  const top = size === undefined ? 0 : Math.max(0, (size.h - canvasHeight) / 2)
+  return (
+    <div className={`zd-root zd-fit${fit.landscape ? ' zd-land' : ''}`} ref={ref} style={varsOf(fit)} data-dog-detail="drawer">
+      <div className="zd-main-canvas" style={{ width: fit.dw, height: mainHeight, left, top, transform: `scale(${fit.scale})` }}>
+        <DogDetailMain />
+      </div>
+    </div>
+  )
+}
+
+/**
+ * 戌狗详情抽屉：平台通用 `Drawer`（modal 档、full 档）。标题、关闭键、遮罩、焦点锁、Esc 与回焦
+ * 都归平台组件；`contract-cockpit-drawer` surface 仍指向这个壳，与看板卡头入口共用同一份内容。
  */
 export function DogDetailDrawer(props: DogDetailDrawerProps): ReactElement {
   const { resolve } = useDerivativesText()
-  const { onClose, returnFocusTo, ...host } = props
-  const measureRef = useRef<HTMLDivElement | null>(null)
-  const [size, setSize] = useState<Readonly<{ w: number; h: number }> | undefined>(undefined)
-  useLayoutEffect(() => {
-    const node = measureRef.current
-    if (node === null) return undefined
-    const measure = (): void => { setSize({ w: node.clientWidth, h: node.clientHeight }) }
-    measure()
-    if (typeof ResizeObserver === 'undefined') return undefined
-    const observer = new ResizeObserver(measure)
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [])
-  const widthPx = size === undefined ? 1200 : Math.min(1728, Math.max(320, size.w - 32))
-  const fit = size === undefined ? DOG_DETAIL_UNMEASURED : dogDetailFit(widthPx, size.h)
   return (
-    <>
-      <div ref={measureRef} className="zd-drawer-measure" aria-hidden="true" />
-      <DogDetailProvider host={host}>
-        <div className="zd-drawer-scope" style={{ '--zd-drawer-top': `${fit.top}px` } as CSSProperties}>
-          <SideDrawer
-            title={resolve('cockpit.title')}
-            widthPx={widthPx}
-            headerSlot={(
-              <div className={`zd-root zd-fit zd-drawer-head${fit.landscape ? ' zd-land' : ''}`} style={{ ...varsOf(widthPx, fit), height: 64 * fit.scale }}>
-                <div className="zd-drawer-scale" style={{ width: fit.dw, height: 64, left: fit.left, top: 0, transform: `scale(${fit.scale})` }}>
-                  <DogDetailTopBar drawer />
-                </div>
-              </div>
-            )}
-            onClose={onClose}
-            {...(returnFocusTo === undefined ? {} : { returnFocusTo })}
-          >
-            <div className={`zd-root zd-fit zd-drawer-body${fit.landscape ? ' zd-land' : ''}`}
-              style={{ ...varsOf(widthPx, fit), height: '100%' }}>
-              <div className="zd-drawer-scale" style={{ width: fit.dw, height: fit.dh - 64, left: fit.left, top: 0, transform: `scale(${fit.scale})` }}>
-                <DogDetailMain landscape={fit.landscape} />
-              </div>
-            </div>
-          </SideDrawer>
-        </div>
-      </DogDetailProvider>
-    </>
+    <DogDetailProvider host={props}>
+      <Drawer
+        open
+        mode="modal"
+        size="full"
+        contentPadding="flush"
+        bodyClassName="zd-drawer-body-host"
+        titleKey="cockpit.title"
+        actions={<DogDetailDrawerActions />}
+        resolveText={resolve}
+        onClose={props.onClose}>
+        <DogDetailDrawerViewport />
+      </Drawer>
+    </DogDetailProvider>
   )
 }

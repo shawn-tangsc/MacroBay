@@ -8,8 +8,9 @@ import {
   formatDashboardNotional, formatFundingRate, formatSignedPercent, fundingSeriesOf,
   latestFundingOf, positioningChangeOf, positioningSeriesOf
 } from './dogDetailModel'
-import { DogDetailFundingChart, DogDetailOiChart } from './DogDetailOiCharts'
+import { PositioningChartBody } from '../../positioning/PositioningChart'
 import { DogDetailPanelHead } from './DogDetailPanelHead'
+import { DogDetailSlot } from './DogDetailSlot'
 import { dogDetailSignalWord } from './DogDetailSignalText'
 import { positioningStateLabelKeys } from '../../positioning/positioningAsset'
 
@@ -18,7 +19,7 @@ import { positioningStateLabelKeys } from '../../positioning/positioningAsset'
  * 资金费率与持仓/强平各自挂自己的状态：任一路加载/空/失败只影响对应行，不把另一路已到的数顶掉。
  */
 export function DogDetailOiPanel(): React.JSX.Element {
-  const { resolve } = useDerivativesText()
+  const { resolve, text: copy } = useDerivativesText()
   const readings = useDogDetail()
   const notConnected = resolve('cockpit.notConnected')
   const missingValue = resolve('positioning.missingValue')
@@ -118,10 +119,35 @@ export function DogDetailOiPanel(): React.JSX.Element {
           </div>
         </div>
         <div className="oi-charts">
-          <div className="mini-t">{resolve('positioning.notional')}</div>
-          <DogDetailOiChart positioning={readings.positioning} />
-          <div className="mini-t">{resolve('positioning.rateLabel')}</div>
-          <DogDetailFundingChart funding={readings.funding} window={readings.window} />
+          <div className="chart">
+            {(() => {
+              const chartPositioning = positioningState === 'available' ? readings.positioning : undefined
+              const chartFunding = fundingState === 'available' || fundingState === 'partial' ? readings.funding : undefined
+              if (chartPositioning !== undefined || chartFunding !== undefined) {
+                return (
+                  <PositioningChartBody
+                    {...(chartPositioning === undefined ? {} : { positioning: chartPositioning })}
+                    {...(chartFunding === undefined ? {} : { funding: chartFunding })}
+                    text={copy.positioning}
+                    fundingNote="" />
+                )
+              }
+              if (positioningState === 'loading' || fundingState === 'loading') {
+                return <div className="zd-slot-state"><DogDetailSlot kind="loading" /></div>
+              }
+              if (positioningState === 'unavailable' || fundingState === 'unavailable') {
+                return (
+                  <div className="zd-slot-state">
+                    <DogDetailSlot kind="error" onRetry={() => {
+                      if (readings.positioning.state === 'unavailable') readings.positioning.onReload()
+                      else readings.reloadFunding()
+                    }} />
+                  </div>
+                )
+              }
+              return <div className="zd-slot-state"><DogDetailSlot kind="empty" /></div>
+            })()}
+          </div>
         </div>
       </div>
     </div>

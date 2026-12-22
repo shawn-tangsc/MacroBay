@@ -713,3 +713,7 @@
 /* 双轴图图例的色块：橙＝持仓名义额、紫＝资金费率（与线同色）。 */
 .mi-cockpit-drawer__legend i[data-swatch='oi'] { background: #f5a524; }
 .mi-cockpit-drawer__legend i[data-swatch='funding'] { background: #a78bfa; }
+
+/* 清算地图：悬停十字线 + 读数浮层（2026-12-22 详情页复用旧图时补）。 */
+.mi-cockpit-drawer__map { cursor: crosshair; }
+.mi-cockpit-drawer__map-crosshair { stroke: var(--mi-dashboard-text); stroke-opacity: .45; stroke-width: 1; }

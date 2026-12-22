@@ -79,7 +79,8 @@ export function DogDetailProvider(props: Readonly<{ host: DogDetailHostProps; ch
   const host = props.host
   const [ownAsset, setOwnAsset] = useState<DogDetailAsset>('btc')
   const [ownWindow, setOwnWindow] = useState<DogDetailWindow>('24h')
-  const [ownLiquidationLayerOn, setOwnLiquidationLayerOn] = useState(false)
+  // 2026-12-22 用户：清算层按以前的实现，默认打开；开关仍可切。
+  const [ownLiquidationLayerOn, setOwnLiquidationLayerOn] = useState(true)
   const [fundingReloadKey, setFundingReloadKey] = useState(0)
   const asset = host.asset ?? ownAsset
   const setAsset = host.onAssetChange ?? setOwnAsset
