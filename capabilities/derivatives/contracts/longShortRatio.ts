@@ -16,6 +16,8 @@ export const longShortRatioPolicy = Object.freeze({
   barMs: 60 * 60 * 1_000,
   /** 一条序列最多带这么多点；缺口留着，不补齐。 */
   maximumPoints: 200,
+  /** 比值上限：过万说明字段拿错了（比如把价格当比值）。读侧校验与写入侧拒绝共用这一份。 */
+  maximumRatio: 10_000,
   /**
    * 单次读取里**最长连续缺口**的上限：窗口的 1/5（7 天约 33.6 小时）。
    *
@@ -117,7 +119,7 @@ export function isLongShortRatioPoint(value: unknown): value is LongShortRatioPo
   if (Date.parse(point.observedAt) === Number.NaN || !Number.isFinite(Date.parse(point.observedAt))) return false
   if (typeof point.ratio !== 'number' || !Number.isFinite(point.ratio) || point.ratio <= 0) return false
   // 比值过万说明字段拿错了（比如把价格当比值）。
-  return point.ratio < 10_000
+  return point.ratio < longShortRatioPolicy.maximumRatio
 }
 
 /** 一条序列：升序、无重复时刻、点数在上限内、每点合法。 */

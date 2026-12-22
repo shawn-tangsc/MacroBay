@@ -43,12 +43,18 @@ export function createFuturesCrowdingReader(deps: Readonly<{
   async function ratios(input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>): Promise<LongShortRatioResult> {
     const asOfMs = Date.parse(input.asOf)
     const cached = await deps.store.readRatioSeries({ asset: input.asset, asOf: input.asOf, windowMs: longShortRatioPolicy.windowMs })
-    if (cached.state === 'available' && cached.value.length > 0) {
-      const newest = cached.value.at(-1)!.bucketMs
-      const oldest = cached.value[0]!.bucketMs
+    // 缓存里的 0 值坏行（旧回写把不齐的时间戳补 0 留下的）不是读数：过滤掉再判可用，
+    // 否则会把非法点拼进 DTO、被 IPC 整份判 shape-rejected（2026-12-22 真机）。
+    const cachedRows = cached.state === 'available'
+      ? cached.value.filter((row) => [row.topPositions, row.topAccounts, row.allAccounts]
+          .every((value) => Number.isFinite(value) && value > 0 && value < longShortRatioPolicy.maximumRatio))
+      : []
+    if (cachedRows.length > 0) {
+      const newest = cachedRows.at(-1)!.bucketMs
+      const oldest = cachedRows[0]!.bucketMs
       if (fresh(newest, asOfMs, longShortRatioPolicy.barMs, FUTURES_CROWDING_FRESHNESS_MS.ratio)
         && covers(oldest, newest, longShortRatioPolicy.windowMs, longShortRatioPolicy.barMs)) {
-        const points = longShortRatioPolicy.series.map((series) => cached.value.map((row) => ({
+        const points = longShortRatioPolicy.series.map((series) => cachedRows.map((row) => ({
           observedAt: new Date(row.bucketMs).toISOString(),
           ratio: series === 'topPositions' ? row.topPositions : series === 'topAccounts' ? row.topAccounts : row.allAccounts
         })))
@@ -67,17 +73,23 @@ export function createFuturesCrowdingReader(deps: Readonly<{
       : await deps.read.ratios(input)
     if (fetched.state === 'available') {
       // 回写：一个点一行（多空比的桶是源点时间戳）。写失败不影响这次读数。
+      // 只写三条序列都有的**共同时刻**：缺一条就不写那一桶，绝不用 0 补缺。
       const collectedAt = now()
-      for (const series of longShortRatioPolicy.series) {
-        void series
-      }
-      const times = fetched.points.topPositions.map((point) => point.observedAt)
-      for (const at of times) {
+      const positions = new Map(fetched.points.topPositions.map((point) => [point.observedAt, point.ratio]))
+      const accounts = new Map(fetched.points.topAccounts.map((point) => [point.observedAt, point.ratio]))
+      const all = new Map(fetched.points.allAccounts.map((point) => [point.observedAt, point.ratio]))
+      const commonTimes = fetched.points.topPositions
+        .map((point) => point.observedAt)
+        .filter((at) => accounts.has(at) && all.has(at))
+      for (const at of commonTimes) {
+        const topPositions = positions.get(at)!
+        const topAccounts = accounts.get(at)!
+        const allAccounts = all.get(at)!
+        if (![topPositions, topAccounts, allAccounts]
+          .every((value) => Number.isFinite(value) && value > 0 && value < longShortRatioPolicy.maximumRatio)) continue
         const bucket = {
           bucketMs: Date.parse(at),
-          topPositions: fetched.points.topPositions.find((point) => point.observedAt === at)?.ratio ?? 0,
-          topAccounts: fetched.points.topAccounts.find((point) => point.observedAt === at)?.ratio ?? 0,
-          allAccounts: fetched.points.allAccounts.find((point) => point.observedAt === at)?.ratio ?? 0
+          topPositions, topAccounts, allAccounts
         }
         void deps.store.upsertRatio({ asset: input.asset, bucket, collectedAt })
       }

@@ -60,6 +60,42 @@ describe('合约拥挤度落库', () => {
     expect(read).toMatchObject({ state: 'available', value: { topPositions: 1.2 } })
   })
 
+  it('写入拒绝非正值：0 或负的比值不进库，也不许坏值覆盖已有好行', async () => {
+    const store = open()
+    expect(await store.upsertRatio({ asset: 'btc', bucket: ratioBucket(0), collectedAt: asOf })).toBe(false)
+    expect(await store.upsertRatio({
+      asset: 'btc', bucket: { ...ratioBucket(1.2), allAccounts: -1 }, collectedAt: asOf
+    })).toBe(false)
+    expect(await store.readRatio({ asset: 'btc', asOf, maxAgeMs: 2 * hour })).toEqual({ state: 'empty' })
+
+    await store.upsertRatio({ asset: 'btc', bucket: ratioBucket(1.2), collectedAt: asOf })
+    expect(await store.upsertRatio({
+      asset: 'btc', bucket: { ...ratioBucket(9.9), topAccounts: 0 }, collectedAt: '2026-12-07T10:31:00.000Z'
+    })).toBe(false)
+    expect(await store.readRatio({ asset: 'btc', asOf, maxAgeMs: 2 * hour }))
+      .toMatchObject({ state: 'available', value: { topPositions: 1.2, topAccounts: 2.1 } })
+  })
+
+  it('库中已有的 0 值坏行读不出来：readRatioSeries 只返回三条都为正的完整桶', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mi-futures-crowding-dirty-'))
+    dirs.push(dir)
+    const file = join(dir, 'perpetual-positioning.sqlite')
+    const store = createFuturesCrowdingSqliteStore(file)
+    opened.push(store)
+    const raw = openSqliteDatabase(file)
+    const insert = raw.prepare(`insert into mi_futures_ratio_bucket
+      (asset, bucket_ms, top_positions, top_accounts, all_accounts, collected_at) values (?, ?, ?, ?, ?, ?)`)
+    insert.run('btc', asOfMs - hour, 1.6, 0, 1.9, asOf)
+    insert.run('btc', asOfMs, 1.7, 2.2, 2.0, asOf)
+    raw.close()
+
+    const read = await store.readRatioSeries({ asset: 'btc', asOf, windowMs: 7 * 24 * hour })
+    expect(read.state).toBe('available')
+    if (read.state !== 'available') return
+    expect(read.value).toHaveLength(1)
+    expect(read.value[0]).toMatchObject({ bucketMs: asOfMs, topPositions: 1.7, topAccounts: 2.2, allAccounts: 2.0 })
+  })
+
   it('读不到与确实没有分开：空表是 empty，过期也是 empty，坏库才是 unavailable', async () => {
     const store = open()
     expect(await store.readRatio({ asset: 'btc', asOf, maxAgeMs: 2 * hour })).toEqual({ state: 'empty' })

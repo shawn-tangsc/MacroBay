@@ -2,6 +2,8 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
+import { longShortRatioPolicy } from '../contracts/longShortRatio'
+
 /**
  * 合约拥挤度落库（2026-12-07，用户拍板；架构师当日四条纠正已吸收）。
  *
@@ -97,6 +99,9 @@ export type FuturesCrowdingStore = Readonly<{
 }>
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+/** 多空比的比值恒为正且在契约上限内：0 是「缺一条」被补出来的假值，不是读数。 */
+const validRatio = (value: unknown): value is number =>
+  finite(value) && value > 0 && value < longShortRatioPolicy.maximumRatio
 const HOUR_MS = 3_600_000
 /** 采集桶：按采集时刻对齐整点，同一小时内重跑覆盖同一份快照。 */
 export const futuresCrowdingBucketOf = (ms: number): number => Math.floor(ms / HOUR_MS) * HOUR_MS
@@ -242,7 +247,8 @@ export function createFuturesCrowdingSqliteStore(filePath: string): FuturesCrowd
   return {
     async upsertRatio(input): Promise<boolean> {
       const { bucket } = input
-      if (!finite(bucket.bucketMs) || !finite(bucket.topPositions) || !finite(bucket.topAccounts) || !finite(bucket.allAccounts)) return false
+      if (!finite(bucket.bucketMs)
+        || !validRatio(bucket.topPositions) || !validRatio(bucket.topAccounts) || !validRatio(bucket.allAccounts)) return false
       try {
         database.prepare(`insert into mi_futures_ratio_bucket
           (asset, bucket_ms, top_positions, top_accounts, all_accounts, collected_at) values (?, ?, ?, ?, ?, ?)
@@ -280,8 +286,12 @@ export function createFuturesCrowdingSqliteStore(filePath: string): FuturesCrowd
       if (!Number.isFinite(asOfMs)) return { state: 'unavailable' }
       try {
         const row = database.prepare(`select bucket_ms, top_positions, top_accounts, all_accounts from mi_futures_ratio_bucket
-          where asset = ? and bucket_ms <= ? and bucket_ms >= ? order by bucket_ms desc limit 1`)
-          .get(input.asset, asOfMs, asOfMs - input.maxAgeMs) as
+          where asset = ? and bucket_ms <= ? and bucket_ms >= ?
+            and top_positions > 0 and top_accounts > 0 and all_accounts > 0
+            and top_positions < ? and top_accounts < ? and all_accounts < ?
+          order by bucket_ms desc limit 1`)
+          .get(input.asset, asOfMs, asOfMs - input.maxAgeMs,
+            longShortRatioPolicy.maximumRatio, longShortRatioPolicy.maximumRatio, longShortRatioPolicy.maximumRatio) as
           Readonly<{ bucket_ms: number; top_positions: number; top_accounts: number; all_accounts: number }> | undefined
         if (row === undefined) return { state: 'empty' }
         return {
@@ -324,8 +334,12 @@ export function createFuturesCrowdingSqliteStore(filePath: string): FuturesCrowd
       if (!Number.isFinite(asOfMs)) return { state: 'unavailable' }
       try {
         const rows = database.prepare(`select bucket_ms, top_positions, top_accounts, all_accounts from mi_futures_ratio_bucket
-          where asset = ? and bucket_ms <= ? and bucket_ms >= ? order by bucket_ms asc`).all(
-          input.asset, asOfMs, asOfMs - input.windowMs
+          where asset = ? and bucket_ms <= ? and bucket_ms >= ?
+            and top_positions > 0 and top_accounts > 0 and all_accounts > 0
+            and top_positions < ? and top_accounts < ? and all_accounts < ?
+          order by bucket_ms asc`).all(
+          input.asset, asOfMs, asOfMs - input.windowMs,
+          longShortRatioPolicy.maximumRatio, longShortRatioPolicy.maximumRatio, longShortRatioPolicy.maximumRatio
         ) as unknown as readonly Readonly<{
           bucket_ms: number; top_positions: number; top_accounts: number; all_accounts: number
         }>[]

@@ -151,6 +151,48 @@ describe('合约拥挤度采集', () => {
     expect(first.bucket.topPositions).toBe(1.65)
   })
 
+  it('多空比：三条序列末点不齐时只写共同时刻的最新完整桶', async () => {
+    const built = build()
+    built.read.ratios.mockImplementation(async ({ asset }: { asset: 'btc' | 'eth' }) => ({
+      state: 'available' as const, asOf, asset, barMs: hour, windowMs: 7 * 24 * hour,
+      points: {
+        topPositions: [
+          { observedAt: '2026-12-07T09:00:00.000Z', ratio: 1.6 },
+          { observedAt: '2026-12-07T10:00:00.000Z', ratio: 1.65 }
+        ],
+        topAccounts: [
+          { observedAt: '2026-12-07T09:00:00.000Z', ratio: 2.1 },
+          { observedAt: '2026-12-07T10:00:00.000Z', ratio: 2.15 }
+        ],
+        allAccounts: [{ observedAt: '2026-12-07T09:00:00.000Z', ratio: 1.9 }]
+      }
+    }))
+    expect(await built.collector.run('ratio')).toBe(2)
+    expect(built.store.upsertRatio).toHaveBeenCalledTimes(2)
+    for (const call of built.store.upsertRatio.mock.calls) {
+      expect(call[0]).toMatchObject({
+        bucket: {
+          bucketMs: Date.parse('2026-12-07T09:00:00.000Z'),
+          topPositions: 1.6, topAccounts: 2.1, allAccounts: 1.9
+        }
+      })
+    }
+  })
+
+  it('多空比：三条序列没有共同时刻就不写，不拿 0 顶上', async () => {
+    const built = build()
+    built.read.ratios.mockImplementation(async ({ asset }: { asset: 'btc' | 'eth' }) => ({
+      state: 'available' as const, asOf, asset, barMs: hour, windowMs: 7 * 24 * hour,
+      points: {
+        topPositions: [{ observedAt: '2026-12-07T10:00:00.000Z', ratio: 1.65 }],
+        topAccounts: [{ observedAt: '2026-12-07T09:00:00.000Z', ratio: 2.1 }],
+        allAccounts: [{ observedAt: '2026-12-07T08:00:00.000Z', ratio: 1.9 }]
+      }
+    }))
+    expect(await built.collector.run('ratio')).toBe(0)
+    expect(built.store.upsertRatio).not.toHaveBeenCalled()
+  })
+
   it('足迹图：一次读带回两个资产，各写一桶；档原样存不合并', async () => {
     const built = build()
     expect(await built.collector.run('footprint')).toBe(2)

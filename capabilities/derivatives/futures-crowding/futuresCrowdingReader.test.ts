@@ -236,3 +236,44 @@ describe('库优先读路径', () => {
     expect(result.state).toBe('available')
   })
 })
+
+describe('多空比回写：只写三条序列都有的完整桶，绝不用 0 补缺', () => {
+  it('三条时间戳不齐：只回写共同时刻的桶', async () => {
+    const { reader, read, store } = harness({ ratioFresh: false })
+    const t0 = '2026-12-07T08:00:00.000Z'
+    const t1 = '2026-12-07T09:00:00.000Z'
+    const t2 = '2026-12-07T10:00:00.000Z'
+    read.ratios.mockResolvedValueOnce({
+      state: 'available', asOf, asset: 'btc', barMs: hour, windowMs,
+      points: {
+        topPositions: [
+          { observedAt: t0, ratio: 1.6 }, { observedAt: t1, ratio: 1.7 }, { observedAt: t2, ratio: 1.8 }
+        ],
+        topAccounts: [{ observedAt: t0, ratio: 2.1 }, { observedAt: t2, ratio: 2.2 }],
+        allAccounts: [{ observedAt: t0, ratio: 1.9 }, { observedAt: t1, ratio: 2.0 }]
+      }
+    })
+    const result = await reader.ratios({ asOf, asset: 'btc' })
+    expect(result.state).toBe('available')
+    expect(store.upsertRatio).toHaveBeenCalledTimes(1)
+    expect(store.upsertRatio).toHaveBeenCalledWith({
+      asset: 'btc',
+      bucket: { bucketMs: Date.parse(t0), topPositions: 1.6, topAccounts: 2.1, allAccounts: 1.9 },
+      collectedAt: asOf
+    })
+  })
+
+  it('缓存里混着 0 值行：过滤坏点后仍新鲜就返回干净序列，不把非法 DTO 交给 IPC', async () => {
+    const { reader, read, store } = harness({ ratioFresh: true })
+    const dirty = ratioRows.map((row, index) => index === 10 ? { ...row, topAccounts: 0 } : { ...row })
+    store.readRatioSeries.mockResolvedValueOnce({ state: 'available' as const, value: dirty })
+    const result = await reader.ratios({ asOf, asset: 'btc' })
+    expect(result.state).toBe('available')
+    if (result.state !== 'available') return
+    for (const series of ['topPositions', 'topAccounts', 'allAccounts'] as const) {
+      expect(result.points[series].every((point) => Number.isFinite(point.ratio) && point.ratio > 0)).toBe(true)
+    }
+    expect(result.points.topAccounts).toHaveLength(166)
+    expect(read.ratios).toHaveBeenCalledTimes(0)
+  })
+})

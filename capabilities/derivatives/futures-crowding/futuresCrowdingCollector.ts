@@ -3,6 +3,7 @@ import type { JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
 import type { FootprintAsset } from '../contracts/footprintDensity'
 import type { createFuturesCrowdingRead } from './futuresCrowdingRead'
 import { FUTURES_CROWDING_CADENCE_MS } from '../contracts/futuresCrowdingReadPath'
+import { longShortRatioPolicy } from '../contracts/longShortRatio'
 import { DERIVATIVES_PRODUCT_ID, FUTURES_CROWDING_JOB_IDS } from '../contracts/derivativesIdentity'
 import { futuresCrowdingStoragePolicy, type FuturesCrowdingStore } from '../store/futuresCrowdingStore'
 
@@ -89,19 +90,27 @@ export function createFuturesCrowdingCollector(deps: Readonly<{
       for (const asset of ASSETS) {
         const result = await deps.read.ratios({ asOf: stamp, asset })
         if (result.state !== 'available') continue
-        const latestOf = (series: 'topPositions' | 'topAccounts' | 'allAccounts'): { ratio: number; observedAt: string } | undefined =>
-          result.points[series].at(-1)
-        const top = latestOf('topPositions')
-        const accounts = latestOf('topAccounts')
-        const all = latestOf('allAccounts')
-        // 三条必须同一次读数：缺一条就是这份桶不完整，宁可这一轮不写。
-        if (top === undefined || accounts === undefined || all === undefined) continue
+        // 三条必须在**同一个时间戳**上都有点才是完整桶：各自取末点会把不同时刻的值拼成一桶，
+        // 缺的那条更不许用 0 顶上（0 进了库会被 IPC 判成非法点，整张多空比显示读取失败）。
+        const positions = new Map(result.points.topPositions.map((point) => [point.observedAt, point.ratio]))
+        const accounts = new Map(result.points.topAccounts.map((point) => [point.observedAt, point.ratio]))
+        const all = new Map(result.points.allAccounts.map((point) => [point.observedAt, point.ratio]))
+        const commonTimes = result.points.topPositions
+          .map((point) => point.observedAt)
+          .filter((at) => accounts.has(at) && all.has(at))
+        const latestAt = commonTimes.at(-1)
+        if (latestAt === undefined) continue
+        const topPositions = positions.get(latestAt)!
+        const topAccounts = accounts.get(latestAt)!
+        const allAccounts = all.get(latestAt)!
+        if (![topPositions, topAccounts, allAccounts]
+          .every((value) => Number.isFinite(value) && value > 0 && value < longShortRatioPolicy.maximumRatio)) continue
         // 多空比的桶是**源点时间戳**（整点值），不是采集时刻。
         const written_ = await deps.store.upsertRatio({
           asset,
           bucket: {
-            bucketMs: Date.parse(top.observedAt),
-            topPositions: top.ratio, topAccounts: accounts.ratio, allAccounts: all.ratio
+            bucketMs: Date.parse(latestAt),
+            topPositions, topAccounts, allAccounts
           },
           collectedAt: stamp
         })
