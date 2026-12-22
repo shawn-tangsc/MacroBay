@@ -8,7 +8,15 @@ import { describe, expect, it } from 'vitest'
  * standard at all.
  */
 const repoRoot = resolve(import.meta.dirname, '../../../..')
-const sourceRoots = ['apps/desktop-shell/src/renderer/src', 'products', 'platform', 'capabilities/we-media']
+// `capabilities/intelligence` 先纳入本屏（申猴·情报黑市）扫描；整根 `capabilities` 等
+// `capabilities/derivatives/ui/cockpit/detail/dogDetail.css` 补 prefers-reduced-motion 后再换（戌狗线在途）。
+const sourceRoots = [
+  'apps/desktop-shell/src/renderer/src',
+  'products',
+  'platform',
+  'capabilities/we-media',
+  'capabilities/intelligence'
+]
 const standardCss = 'platform/ui/components/loading/loadingState.css'
 
 /**
@@ -27,6 +35,11 @@ const DESIGNED_MOTION_EXCEPTIONS: ReadonlyArray<{ path: string; reason: string }
     path: 'capabilities/we-media/ui/newsroom/newsroom.css',
     reason:
       '巳蛇·新闻编辑部 22:48 设计稿的常驻装饰动效 1:1（轨道/光晕/状态点脉冲，用户 2026-12-22 定样式与动画不改设计），带 prefers-reduced-motion 停动'
+  },
+  {
+    path: 'capabilities/intelligence/ui/bazaar/bazaar.css',
+    reason:
+      '申猴·情报黑市 v2 设计稿的常驻装饰动效 1:1（全息盘/立绘呼吸/脉冲/进度条，只在忙碌态 data-task="busy" 播放，空闲态静止，带 prefers-reduced-motion 停动）'
   }
 ]
 function walk(root: string, extensions: readonly string[]): string[] {
