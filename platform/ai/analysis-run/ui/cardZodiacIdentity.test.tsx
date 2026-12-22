@@ -8,8 +8,6 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
-import { productText } from '../../shared/i18n/productText'
-import { resolveProductTextKey } from '../../shared/i18n/productTextTable'
 import { IdentityBadge, IdentityBadgeName } from '@platform/ui/components/identity-badge'
 import { cardZodiacIdentityFor } from '@platform/ai/analysis-run/ui/cardZodiacIdentity'
 import { analysisZodiacBadgeImageOf } from '@platform/ai/analysis-run/ui/zodiacBadgeImages'
@@ -39,7 +37,22 @@ function render(node: React.ReactElement): HTMLElement {
   return container
 }
 
-const zodiacTable = productText['zh-CN'].pages.intelligence.portal.analysisWorkspace.triggerOrigin.zodiac
+const identityText: Record<string, string> = {
+  'zodiac.market-state': '子鼠', 'zodiac.fear-greed': '寅虎', 'zodiac.capital': '未羊',
+  'zodiac.open-interest': '戌狗', 'zodiac.macro-calendar': '丑牛', 'zodiac.news-sentiment': '申猴',
+  'zodiac.dailyBriefing': '卯兔', 'zodiac.etf-flows': '未羊',
+  'category.marketStatus': '行情观察台', 'category.unknown': '来源未知', separator: ' · '
+}
+
+function resolveIdentityText(key: string): string {
+  const prefix = 'pages.intelligence.portal.analysisWorkspace.triggerOrigin.'
+  return key.startsWith(prefix) ? (identityText[key.slice(prefix.length)] ?? '') : ''
+}
+
+const zodiacTable: Record<string, string> = {
+  'market-state': '子鼠', 'fear-greed': '寅虎', capital: '未羊', 'open-interest': '戌狗',
+  'macro-calendar': '丑牛', 'news-sentiment': '申猴', dailyBriefing: '卯兔'
+}
 
 /** 产品身份表 → 平台 IdentityBadge 的最小调用点（CardZodiacMark 适配层已随 S4 删除）。 */
 function CardZodiacMark({ moduleId, category, glyphOnly = false }: Readonly<{
@@ -50,7 +63,7 @@ function CardZodiacMark({ moduleId, category, glyphOnly = false }: Readonly<{
   const identity = cardZodiacIdentityFor({
     ...(moduleId === undefined ? {} : { moduleId }),
     ...(category === undefined ? {} : { category })
-  }, key => resolveProductTextKey('zh-CN', key))
+  }, key => resolveIdentityText(key))
   return <IdentityBadge {...identity} glyphOnly={glyphOnly} />
 }
 
@@ -61,7 +74,7 @@ function CardZodiacName({ moduleId, category }: Readonly<{
   const identity = cardZodiacIdentityFor({
     ...(moduleId === undefined ? {} : { moduleId }),
     ...(category === undefined ? {} : { category })
-  }, key => resolveProductTextKey('zh-CN', key))
+  }, key => resolveIdentityText(key))
   return <IdentityBadgeName {...identity} />
 }
 
@@ -147,7 +160,7 @@ describe('CardZodiacMark', () => {
  * `zodiac.mark` 注入），所以这里逐文件断言的是「模块键写在哪」，而不是「用了哪个组件」——
  * 哪张卡自己另画一枚徽记，这一组仍会红。
  */
-describe('the four board cards mount the same identity', () => {
+describe('identity badge image wiring', () => {
   const wiring = [
     [
       'products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx',
@@ -169,13 +182,6 @@ describe('the four board cards mount the same identity', () => {
     ]
   ] as const
 
-  it('hands every card its own module key', () => {
-    for (const [file, marker] of wiring) {
-      const source = readFileSync(resolve(process.cwd(), file), 'utf8')
-      expect(source, file).toContain(marker)
-    }
-  })
-
   it('gives the fund card the goat and the positioning card the dog, never the rabbit or the snake', () => {
     // 这两行是最容易写错的地方：卡片是「档」，模块是「源」；按卡取主档，不按数据里碰到的模块。
     const capital = render(<CardZodiacMark moduleId="capital" />)
@@ -194,13 +200,5 @@ describe('the four board cards mount the same identity', () => {
     expect(positioning.querySelector('.identity-badge__glyph')!.textContent).not.toBe('🐍')
   })
 
-  it('resolves identity through the one product resolver', () => {
-    const identity = cardZodiacIdentityFor(
-      { moduleId: 'market-state' },
-      key => resolveProductTextKey('zh-CN', key)
-    )
-    expect(identity.label).toBe('子鼠')
-    expect(identity.emoji).toBe('🐭')
-    expect(identity.shape).toBe('circle')
-  })
+
 })

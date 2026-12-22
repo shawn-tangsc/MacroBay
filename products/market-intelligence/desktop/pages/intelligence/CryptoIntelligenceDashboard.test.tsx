@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -355,5 +357,25 @@ describe('格级启用表跟随同窗口的设置变更', () => {
     // 两条信号排队后**补读了恰好一轮**（首读 1 + 补读 1）：只断言「没有并发」会被
     // 「根本不重读」蒙混过去——摘掉订阅那一次它照样绿，那就不叫判据。
     expect(started).toBe(2)
+  })
+})
+
+/**
+ * 接线守卫：四张卡的标题前都必须有身份徽记，且模块键写对。
+ * 徽记组件已迁平台，这里只钉产品页/能力挂载处的 moduleId 接线。
+ */
+describe('card zodiac identity wiring', () => {
+  const wiring = [
+    ['products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx', "moduleId: 'market-state'"],
+    ['products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx', "moduleId: 'fear-greed'"],
+    ['products/market-intelligence/desktop/features/industry/capital-conditions/useProductFundsLedgerChrome.ts', "moduleId: 'capital'"],
+    ['capabilities/derivatives/ui/positioning/PositioningPanel.tsx', 'useDerivativesIdentity']
+  ] as const
+
+  it('hands every card its own module key', () => {
+    for (const [file, marker] of wiring) {
+      const source = readFileSync(resolve(process.cwd(), file), 'utf8')
+      expect(source, file).toContain(marker)
+    }
   })
 })

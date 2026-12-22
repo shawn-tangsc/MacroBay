@@ -8,7 +8,7 @@ import {
 } from '@platform/agent-hall/desktop/detailRegistry'
 
 /**
- * 产品页面加载入口（B3）：`AnalysisHallNode` import 的 `agentHallDetailModules`
+ * 产品 boot 入口（B3）：manifest `rendererBootModules` 加载的 `agentHallDetailModules`
  * 一次性挂上四类业务详情 overrides——子鼠市场状态、申猴新闻分析、巳蛇发帖、寅虎恐贪，
  * 且相对壳的通用默认永远优先（与注册顺序无关）。
  */

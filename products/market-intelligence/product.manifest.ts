@@ -43,7 +43,7 @@ export const marketIntelligenceProductManifest = {
     /* 渲染层启动模块（§11.1.2 ⑧）：首页是壳内置页，冷启动不会加载产品页；
        头像 URL 注册必须在首帧前由壳统一求值，否则首次启动首页 14 席全是色环。 */
     rendererBootModules: [
-      { module: './desktop/pages/intelligence/agentHallDetailModules' }
+      { module: './desktop/shared/agentHallDetailModules' }
     ],
     /* 平台设置侧不再放本产品的配置（用户 2026-11-11）。设置抽屉壳已归
        capabilities/settings-hub（用户 2026-12-19），产品不再声明任何 settingsDrawer 菜单；

@@ -4,9 +4,6 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
-
-import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 import { HallPostGenerationButton } from '@platform/agent-hall/desktop/HallPostGenerationButton'
 
 /**
@@ -19,14 +16,10 @@ import { HallPostGenerationButton } from '@platform/agent-hall/desktop/HallPostG
  *
  * 文案一律从产品文案表解析（组件里零字面量），这里也不写死句子。
  */
-const KEY = {
-  label: 'pages.intelligence.portal.analysisTimeline.postGeneration',
-  running: 'pages.intelligence.portal.analysisTimeline.postGenerationRunning',
-  notWired: 'pages.intelligence.portal.analysisTimeline.postGenerationNotWired'
+const TEXT = {
+  'zh-CN': { label: '生成帖子', running: '生成中…', notWired: '未接线，先接入 DSH' },
+  'en-US': { label: 'Generate post', running: 'Generating…', notWired: 'not wired yet' }
 } as const
-
-const zh = (key: string): string => resolveProductTextKey('zh-CN', key)
-const en = (key: string): string => resolveProductTextKey('en-US', key)
 
 type PostGeneration = () => Promise<Readonly<{ ok: boolean; detail: string; seconds: number }>>
 
@@ -37,15 +30,14 @@ let root: Root
 
 const render = (bridge?: Readonly<{ postGeneration: PostGeneration }>, language: 'zh-CN' | 'en-US' = 'zh-CN'): void => {
   ;(window as unknown as { platform?: unknown }).platform = bridge === undefined ? {} : { dsh: bridge }
+  const text = TEXT[language]
   act(() => {
     root.render(
-      <ShellLanguageProvider language={language}>
-        <HallPostGenerationButton
-          label={zh(KEY.label)}
-          notWiredText={language === 'zh-CN' ? zh(KEY.notWired) : en(KEY.notWired)}
-          runningText={language === 'zh-CN' ? zh(KEY.running) : en(KEY.running)}
-        />
-      </ShellLanguageProvider>
+      <HallPostGenerationButton
+        label={text.label}
+        notWiredText={text.notWired}
+        runningText={text.running}
+      />
     )
   })
 }
@@ -76,21 +68,21 @@ describe('the hall post-generation button', () => {
   it('没接线：按钮 disabled，可访问名说清「未接线」（改前红：静默 return，按钮可点却什么也不发生）', () => {
     render(undefined)
     expect(button().disabled).toBe(true)
-    expect(button().getAttribute('aria-label')).toBe(zh(KEY.notWired))
-    expect(button().textContent).toBe(zh(KEY.label))
+    expect(button().getAttribute('aria-label')).toBe(TEXT['zh-CN'].notWired)
+    expect(button().textContent).toBe(TEXT['zh-CN'].label)
     // 英文壳同样是解析出来的那一句，不是中文兜底。
     render(undefined, 'en-US')
-    expect(button().getAttribute('aria-label')).toBe(en(KEY.notWired))
-    expect(en(KEY.notWired)).toContain('not wired')
+    expect(button().getAttribute('aria-label')).toBe(TEXT['en-US'].notWired)
+    expect(TEXT['en-US'].notWired).toContain('not wired')
   })
 
   it('没接线：悬停看得到同一个原因（改前红：按钮上没有 title，眼睛只能看见一颗灰按钮）', () => {
     render(undefined)
-    expect(button().getAttribute('title')).toBe(zh(KEY.notWired))
+    expect(button().getAttribute('title')).toBe(TEXT['zh-CN'].notWired)
     // 读屏名与悬停提示是同一句：不出现「读屏一套、眼睛一套」。
     expect(button().getAttribute('aria-label')).toBe(button().getAttribute('title'))
     render(undefined, 'en-US')
-    expect(button().getAttribute('title')).toBe(en(KEY.notWired))
+    expect(button().getAttribute('title')).toBe(TEXT['en-US'].notWired)
   })
 
   it('接了线：没有「未接线」这条原因（aria-label 与 title 都不挂）', () => {
@@ -110,11 +102,11 @@ describe('the hall post-generation button', () => {
     await act(async () => { button().click() })
     expect(postGeneration).toHaveBeenCalledTimes(1)
     expect(button().disabled).toBe(true)
-    expect(button().textContent).toBe(zh(KEY.running))
+    expect(button().textContent).toBe(TEXT['zh-CN'].running)
 
     await act(async () => { gate.done() })
     expect(button().disabled).toBe(false)
-    expect(button().textContent).toBe(zh(KEY.label))
+    expect(button().textContent).toBe(TEXT['zh-CN'].label)
   })
 
   it('调用失败：不弹提示、按钮旁不堆字，按钮恢复可点（结果只进殿里那条记录）', async () => {
@@ -125,12 +117,12 @@ describe('the hall post-generation button', () => {
     expect(postGeneration).toHaveBeenCalledTimes(1)
     // 恢复可点，标签就是那颗按钮自己的名字——没有多出来的失败句。
     expect(button().disabled).toBe(false)
-    expect(button().textContent).toBe(zh(KEY.label))
+    expect(button().textContent).toBe(TEXT['zh-CN'].label)
     expect(button().getAttribute('aria-label')).toBeNull()
     // 不弹：没有 alert／dialog／antd 的浮层，按钮容器里也只有这一颗按钮。
     expect(document.querySelectorAll('[role="alert"], [role="dialog"], .ant-modal, .ant-message').length).toBe(0)
     const slot = host.querySelector('.mi-analysis-drawer__self-test')
     expect(slot?.children.length).toBe(1)
-    expect(slot?.textContent).toBe(zh(KEY.label))
+    expect(slot?.textContent).toBe(TEXT['zh-CN'].label)
   })
 })

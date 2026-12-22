@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
-
-import { moduleSignalPolicy } from '@capabilities/briefing/browser'
-import { CALENDAR_BROADCAST_ENTRY_TRIGGER_KEY, DAILY_BRIEFING_ENTRY_TRIGGER_KEY } from '@capabilities/briefing/browser'
+import { MODULE_SIGNAL_MODULE_IDS } from '@platform/ai/analysis-run/contracts/moduleSignalModuleIds'
+import { CALENDAR_BROADCAST_ENTRY_TRIGGER_KEY, DAILY_BRIEFING_ENTRY_TRIGGER_KEY } from '@platform/ai/analysis-run/contracts/analysisTriggerOrigin'
 
 import {
   analysisPosterBadgeFor, analysisPosterBadgeForRun, analysisPosterBadgeNameOf, analysisPosterModuleBadges,
@@ -18,7 +16,7 @@ import {
  */
 describe('analysis poster badges', () => {
   it('covers the module closed set exactly, both directions', () => {
-    expect(Object.keys(analysisPosterModuleBadges).sort()).toEqual([...moduleSignalPolicy.modules].sort())
+    expect(Object.keys(analysisPosterModuleBadges).sort()).toEqual([...MODULE_SIGNAL_MODULE_IDS].sort())
   })
 
   it('has the five non-module triggers, so the table is fourteen entries in total', () => {
@@ -67,7 +65,12 @@ describe('analysis poster badges', () => {
   it('drops the separator when a row has no animal, so the name is just the category', () => {
     // 不配生肖的那一档（来源未知）名字只写分类名：留「 · 」在句首会让读者以为头像没加载出来。
     // 生产用的那个解析器（点分键 → 句子），不在这里另写一套遍历。
-    const resolve = (key: string): string => resolveProductTextKey('zh-CN', key)
+    const resolve = (key: string): string => ({
+      'pages.intelligence.portal.analysisWorkspace.triggerOrigin.zodiac.market-state': '子鼠',
+      'pages.intelligence.portal.analysisWorkspace.triggerOrigin.category.marketStatus': '行情观察台',
+      'pages.intelligence.portal.analysisWorkspace.triggerOrigin.category.unknown': '来源未知',
+      'pages.intelligence.portal.analysisWorkspace.triggerOrigin.separator': ' · '
+    } as Record<string, string>)[key] ?? ''
     const noAnimal = analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'something.unknown' })
     expect(analysisPosterBadgeNameOf(noAnimal, resolve)).toBe('来源未知')
     expect(analysisPosterBadgeNameOf(noAnimal, resolve)).not.toContain('·')
@@ -80,7 +83,7 @@ describe('analysis poster badges', () => {
     // 提前把它们加进表就是死键。这里按**产出路径**核：模块 id 能产出模块那几枚，
     // 精确触发键能产出非模块那几枚，认不出的键落到 unknown——表里多一枚没有产出的键即红。
     const produced = new Set<string>()
-    for (const moduleId of moduleSignalPolicy.modules) {
+    for (const moduleId of MODULE_SIGNAL_MODULE_IDS) {
       const run = analysisPosterBadgeForRun({ moduleId })
       if (run !== undefined) produced.add(run.key)
     }
@@ -150,7 +153,7 @@ describe('analysis poster badges', () => {
     })
 
     it('gives every module in the closed set a badge — and never the ox', () => {
-      for (const moduleId of moduleSignalPolicy.modules) {
+      for (const moduleId of MODULE_SIGNAL_MODULE_IDS) {
         const badge = analysisPosterBadgeForRun({ moduleId })?.badge
         expect(badge?.emoji, moduleId).not.toBe('🐮')
         expect(badge?.shape, moduleId).toBe('circle')

@@ -10,7 +10,7 @@ import { registerPostAgentDirectory, setPostDetailClient } from '@capabilities/w
 import { createPostRunSourceClient } from '@capabilities/we-media/ui'
 import { registerMarketStateHallDetail } from '@capabilities/market-watch/ui'
 import { registerNewsAnalysisHallDetail } from '@capabilities/intelligence/ui'
-import { allAgentRoles } from '../../../catalogs/agentRoleRows'
+import { allAgentRoles } from '../../catalogs/agentRoleRows'
 import '@capabilities/we-media/ui'
 import { registerFearGreedDetail } from '@capabilities/sentiment/ui'
 
