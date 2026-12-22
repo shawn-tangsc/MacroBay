@@ -11,6 +11,7 @@ import {
 } from './bazaarModel'
 import { useDocumentVisible, usePrefersReducedMotion } from './bazaarMotion'
 import { useBazaarLiveData, type BazaarLiveBoardClient, type BazaarLiveClient } from './useBazaarLiveData'
+import { bazaarFailureReason } from './bazaarLiveData'
 import { newsSentimentClient } from '../read/newsSentimentClient'
 import { squareHotTopicsBoardClient } from '../read/squareHotTopicsBoardClient'
 import type { BazaarTime } from './bazaarTime'
@@ -122,6 +123,10 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
   const hasSelectable = (live.news.state === 'available' && live.news.items.length > 0)
     || (live.hot.state === 'available' && live.hot.items.length > 0)
   const nothingReadable = live.news.state === 'unavailable' || live.hot.state === 'unavailable'
+  const listFailureReason = bazaarFailureReason({ reason: live.news.reason, message: live.news.message })
+  const hotFailureReason = bazaarFailureReason({ message: live.hot.message })
+  const patrolFailureReason = bazaarFailureReason({ message: live.patrol.message })
+  const detailFailureReason = bazaarFailureReason({ message: live.detail.message })
 
   const main = (
     <div className="main">
@@ -142,6 +147,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
           state={live.hot.state}
           capturedAt={live.hot.capturedAt}
           expired={live.hot.expired}
+          failureReason={hotFailureReason}
           onRetry={live.retryHot}
           selectedRank={selection.kind === 'hot' ? selection.rank : null}
           onSelect={(rank) => setSelection({ kind: 'hot', rank })}
@@ -157,6 +163,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
           selectedId={selection.kind === 'news' ? selection.id : null}
           onSelect={(id) => setSelection({ kind: 'news', id })}
           onRetry={live.retryNews}
+          failureReason={listFailureReason}
           resolveText={resolveText}
           time={time}
         />
@@ -172,6 +179,8 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
         nothingReadable={nothingReadable}
         onRetryPatrol={live.retryPatrol}
         onRetryNewsDetail={live.retryDetail}
+        patrolFailureReason={patrolFailureReason}
+        detailFailureReason={detailFailureReason}
         resolveText={resolveText}
         time={time}
       />

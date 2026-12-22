@@ -242,6 +242,8 @@ describe('申猴 · 情报黑市复核修改', () => {
       nothingReadable: false,
       onRetryPatrol: () => undefined,
       onRetryNewsDetail: () => undefined,
+      patrolFailureReason: null,
+      detailFailureReason: null,
       resolveText: resolveZh,
       time: timeUtc
     }
@@ -318,6 +320,8 @@ describe('申猴 · 情报黑市复核修改', () => {
           nothingReadable: false,
           onRetryPatrol: () => undefined,
           onRetryNewsDetail: () => undefined,
+          patrolFailureReason: null,
+          detailFailureReason: null,
           resolveText: resolve,
           time: timeUtc
         }))

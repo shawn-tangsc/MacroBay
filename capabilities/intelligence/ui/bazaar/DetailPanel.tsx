@@ -26,6 +26,8 @@ export type DetailPanelProps = Readonly<{
   nothingReadable: boolean
   onRetryPatrol: () => void
   onRetryNewsDetail: () => void
+  patrolFailureReason: string | null
+  detailFailureReason: string | null
   resolveText: BazaarResolveText
   time: BazaarTime
 }>
@@ -34,7 +36,7 @@ export type DetailPanelProps = Readonly<{
 export function DetailPanel(props: DetailPanelProps): ReactElement {
   const {
     selection, hotTopics, hotCapturedAt, patrol, newsDetail, hasSelectable, listsLoading, nothingReadable,
-    onRetryPatrol, onRetryNewsDetail, resolveText: t, time
+    onRetryPatrol, onRetryNewsDetail, patrolFailureReason, detailFailureReason, resolveText: t, time
   } = props
   if (selection.kind === 'hot') {
     const hot = hotTopics.find((item) => item.rank === selection.rank)
@@ -45,7 +47,7 @@ export function DetailPanel(props: DetailPanelProps): ReactElement {
     const patrolLatest = bazaarLatestPatrolEntry(patrol.rounds)
     const interpretation = hot.interpretation || patrolLatest?.interpretation || ''
     const dash = t(bazaarKey('common.dash'))
-    const reason = resolveStateViewText(time.language, 'ui.state.error.reason.unavailable')
+    const reason = patrolFailureReason ?? resolveStateViewText(time.language, 'ui.state.error.reason.unreadable')
     return (
       <section className="panel detail">
         <div className="detail-body">
@@ -73,6 +75,7 @@ export function DetailPanel(props: DetailPanelProps): ReactElement {
                 reasonParams={{ reason }}
                 resolveText={t}
                 onRetry={onRetryPatrol}
+                reasonCode="unreadable"
               />
             )}
           </div>
@@ -91,7 +94,7 @@ export function DetailPanel(props: DetailPanelProps): ReactElement {
       return <section className="panel detail"><BazaarLoading fill /></section>
     }
     if (newsDetail.state === 'unavailable') {
-      const reason = resolveStateViewText(time.language, 'ui.state.error.reason.unavailable')
+      const reason = detailFailureReason ?? resolveStateViewText(time.language, 'ui.state.error.reason.unreadable')
       return (
         <section className="panel detail">
           <div className="detail-state">

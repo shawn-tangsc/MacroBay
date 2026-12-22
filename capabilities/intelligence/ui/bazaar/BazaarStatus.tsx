@@ -29,6 +29,7 @@ export function BazaarErrorState(props: Readonly<{
   resolveText: BazaarResolveText
   onRetry: () => void
   needsRestart?: boolean
+  reasonCode?: 'unavailable' | 'unreadable'
 }>): ReactElement {
   const params = props.reasonParams === undefined
     ? undefined
@@ -46,6 +47,17 @@ export function BazaarErrorState(props: Readonly<{
         size="md"
         productReason={productReason}
         action={{ labelKey: STATE_VIEW_ACTION_KEYS.restart_app, onSelect: props.onRetry }}
+      />
+    )
+  }
+  if (props.reasonCode === 'unreadable') {
+    return (
+      <StateView
+        state="error"
+        reasonCode="unreadable"
+        size="md"
+        productReason={productReason}
+        action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: props.onRetry }}
       />
     )
   }

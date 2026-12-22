@@ -11,6 +11,7 @@ import {
   type BazaarNewsItem,
   type BazaarResolveText
 } from './bazaarModel'
+import { bazaarFailureReason } from './bazaarLiveData'
 import { BazaarErrorState } from './BazaarStatus'
 import type { BazaarTime } from './bazaarTime'
 
@@ -253,12 +254,16 @@ export function NewsDetail({ item, resolveText: t, time, onRetryAnalysis }: News
         <div className="analysis-cards">
           <BazaarErrorState
             reasonKey={bazaarKey('state.analysisUnavailable')}
-            reasonParams={{ reason: resolveStateViewText(time.language, 'ui.state.error.reason.unavailable') }}
+            reasonParams={{
+              reason: bazaarFailureReason({ message: item.analysisFailureReason })
+                ?? resolveStateViewText(time.language, 'ui.state.error.reason.unreadable')
+            }}
             resolveText={t}
             onRetry={() => { onRetryAnalysis?.() }}
+            reasonCode="unreadable"
           />
         </div>
-      ) : item.analysisState === 'none' && cards.length === 0 ? (
+      ) : item.analysisState === 'empty' && cards.length === 0 ? (
         <div className="analysis-cards">
           <section className="analysis-card analysis-card--evidence">
             <div className="section"><p className="muted">{t(bazaarKey('state.analysisMissing'))}</p></div>

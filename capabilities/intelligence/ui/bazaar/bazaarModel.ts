@@ -90,8 +90,8 @@ export type BazaarNewsItem = Readonly<{
   scored: boolean
   /** 真实读口的显式判读态（仅收录 / 已判）；旧静态夹具可缺。 */
   judgmentState?: 'judged' | 'admission-only'
-  /** 分析结论读口三态；`failed` 时在两张卡位置落块级错误，不写「暂无」。 */
-  analysisState?: 'available' | 'none' | 'failed'
+  /** 分析结论读口四态；`none` 不画，`empty`（已发布但投影无可画块）画玻璃卡提示，`failed` 落块级错误。 */
+  analysisState?: 'available' | 'none' | 'empty' | 'failed'
   analysisFailureReason?: string
   /** 分析投影里已翻成人话的事件类（与列表事件类码不同）。 */
   extractedEventKind?: string | null

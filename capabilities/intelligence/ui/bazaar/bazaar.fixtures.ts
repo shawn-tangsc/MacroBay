@@ -77,6 +77,8 @@ function detailOf(item: BazaarNewsItem, options: BazaarFixtureOptions): NewsSent
   const analysis = analysisOf(item)
   const analysisView = options.analysisFailed === true
     ? { state: 'failed' as const, reason: 'analysis store unavailable' }
+    : options.analysisEmpty === true
+      ? { state: 'empty' as const }
     : analysis === undefined ? { state: 'none' as const } : { state: 'available' as const, detail: analysis }
   return {
     ...viewOf(item),
@@ -86,7 +88,7 @@ function detailOf(item: BazaarNewsItem, options: BazaarFixtureOptions): NewsSent
     ...(item.bodyExcerpt === '' ? {} : { bodyExcerpt: item.bodyExcerpt }),
     bodyChars: item.bodyChars,
     bodyState: (item.bodyState === '' ? 'available' : item.bodyState) as 'available' | 'too-short' | 'failed',
-    analysis: analysisView,
+    analysis: analysisView as never,
     asOf: '2026-10-24T13:00:00.000Z'
   }
 }
@@ -119,6 +121,7 @@ export type BazaarFixtureOptions = Readonly<{
   hotState?: 'ok' | 'unavailable' | 'not-captured'
   detailMissing?: boolean
   analysisFailed?: boolean
+  analysisEmpty?: boolean
   calls?: { query: QueryInput[] }
 }>
 

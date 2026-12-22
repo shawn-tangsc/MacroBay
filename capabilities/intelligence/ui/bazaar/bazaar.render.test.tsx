@@ -471,6 +471,53 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
     expect(missing.querySelector('.detail-empty')?.textContent).toBe('这条新闻已经不在了')
   })
 
+  it('读失败把脱敏后的实际原因传进 {reason}（列表/热点/详情/分析/巡榜）', async () => {
+    const fixture = createBazaarFixtureClients()
+    const listFailed = await renderElement(createElement(BazaarPage, {
+      client: { ...fixture.client, query: async () => { throw new Error('news database locked') } },
+      boardClient: fixture.boardClient,
+      resolveText: resolveZh, time: timeUtc
+    }))
+    expect(listFailed.querySelector('.news-list')?.textContent).toContain('news database locked')
+    act(() => { root?.unmount() })
+    root = null
+
+    const hotFailed = await renderPage({ hotState: 'unavailable' })
+    expect(hotFailed.querySelector('.hot-grid')?.textContent).toContain('board read failed')
+    act(() => { root?.unmount() })
+    root = null
+
+    const detailFailed = await renderElement(createElement(BazaarPage, {
+      client: { ...fixture.client, getItem: async () => { throw new Error('detail read failed') } },
+      boardClient: fixture.boardClient,
+      resolveText: resolveZh, time: timeUtc
+    }))
+    expect(detailFailed.querySelector('.detail-state')?.textContent).toContain('detail read failed')
+    act(() => { root?.unmount() })
+    root = null
+
+    const analysisFailed = await renderPage({ analysisFailed: true })
+    expect(analysisFailed.querySelector('.analysis-cards')?.textContent).toContain('analysis store unavailable')
+    act(() => { root?.unmount() })
+    root = null
+
+    const noHotInterpretation = {
+      ...bazaarFixtureSnapshot,
+      hotTopics: bazaarFixtureSnapshot.hotTopics.map((hot, index) => index === 0 ? { ...hot, interpretation: null } : hot)
+    }
+    const patrolFixture = createBazaarFixtureClients({
+      snapshot: noHotInterpretation,
+      calls: { query: [] }
+    })
+    const patrolFailed = await renderElement(createElement(BazaarPage, {
+      client: { ...patrolFixture.client, getPatrol: async () => { throw new Error('patrol read failed') } },
+      boardClient: patrolFixture.boardClient,
+      resolveText: resolveZh, time: timeUtc
+    }))
+    await click(patrolFailed.querySelector('.hot-card'))
+    expect(patrolFailed.querySelector('.detail-body')?.textContent).toContain('patrol read failed')
+  })
+
   it('两列都无可选项：读失败用 nothingReadable，读成功确实为空才用 noSelectable', async () => {
     const unreadable = await renderPage({ listState: 'unavailable', hotState: 'unavailable' })
     expect(unreadable.querySelector('.detail-empty')?.textContent).toBe('热点或舆情没有读出来，暂时没有可看的条目')
@@ -492,11 +539,19 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
 
     const target = bazaarFixtureSnapshot.news.find((item) => item.analyzed)!
     const plain = bazaarFixtureSnapshot.news.find((item) => !item.analyzed)!
-    const missing = await renderElement(createElement(NewsDetail, {
+    const none = await renderElement(createElement(NewsDetail, {
       item: { ...plain, analysisState: 'none' }, resolveText: resolveZh, time: timeUtc
     }))
-    expect(missing.querySelector('.analysis-card')?.textContent).toContain('这条新闻的分析结论读不到')
-    expect(missing.querySelector('[data-state="error"]')).toBeNull()
+    expect(none.querySelector('.analysis-cards')).toBeNull()
+    expect(none.textContent).not.toContain('这条新闻的分析结论读不到')
+    act(() => { root?.unmount() })
+    root = null
+
+    const empty = await renderElement(createElement(NewsDetail, {
+      item: { ...plain, analysisState: 'empty' }, resolveText: resolveZh, time: timeUtc
+    }))
+    expect(empty.querySelector('.analysis-card')?.textContent).toContain('这条新闻的分析结论读不到')
+    expect(empty.querySelector('[data-state="error"]')).toBeNull()
     act(() => { root?.unmount() })
     root = null
 
@@ -537,7 +592,7 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
     const el = await renderElement(createElement(NewsFlowPanel, {
       items, state: 'available', newestAt: items[0]!.publishedAt, window: 'all',
       onWindowChange: () => undefined, selectedId: null, onSelect: () => undefined,
-      onRetry: () => undefined, resolveText: resolveZh, time: shanghai
+      onRetry: () => undefined, failureReason: null, resolveText: resolveZh, time: shanghai
     }))
     expect([...el.querySelectorAll('.daysep')].map((node) => node.textContent))
       .toEqual(['12 月 23 日', '12 月 22 日'])

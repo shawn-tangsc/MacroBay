@@ -141,8 +141,11 @@ export function mapBazaarNewsDetail(
   locale: string
 ): BazaarNewsItem {
   const base = mapBazaarNewsItem(detail, locale)
-  const analysis: NewsAnalysisReadView | undefined = detail.analysis
-  const analysisDetail = analysis?.state === 'available' ? analysis.detail : undefined
+  const analysis = detail.analysis as (NewsAnalysisReadView | { state: 'empty' }) | undefined
+  const analysisState = analysis?.state
+  const analysisDetail = analysisState === 'available'
+    ? (analysis as Extract<NewsAnalysisReadView, { state: 'available' }>).detail
+    : undefined
   return {
     ...base,
     fact: detail.factText ?? null,
@@ -152,9 +155,30 @@ export function mapBazaarNewsDetail(
     bodyChars: detail.bodyChars ?? 0,
     bodyState: detail.bodyState ?? '',
     ...analysisFieldsOf(analysisDetail),
-    analysisState: analysis?.state ?? 'none',
-    ...(analysis?.state === 'failed' && analysis.reason !== undefined ? { analysisFailureReason: analysis.reason } : {})
+    analysisState: analysisState === 'available' || analysisState === 'empty' || analysisState === 'failed'
+      ? analysisState
+      : 'none',
+    ...(analysisState === 'failed' && 'reason' in (analysis ?? {}) && (analysis as { reason?: string }).reason !== undefined
+      ? { analysisFailureReason: (analysis as { reason?: string }).reason }
+      : {})
   }
+}
+
+/** 把读口/异常的 message 脱敏成读者可读原因；内部码或无 message 返回 null，由调用方给兜底句。 */
+export function bazaarFailureReason(input: Readonly<{
+  reason?: string | null
+  message?: string | null
+}>): string | null {
+  const raw = input.message?.trim() ?? ''
+  if (raw === '') return null
+  const stripped = raw.replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/u, '').trim()
+  if (stripped === '') return null
+  if (stripped.includes('news-sentiment-storage-')
+    || stripped.includes('Square hot topics board is unavailable')
+    || stripped.includes('News sentiment is unavailable')) {
+    return null
+  }
+  return stripped.length > 160 ? `${stripped.slice(0, 157)}…` : stripped
 }
 
 export function mapBazaarHotBoard(view: SquareHotTopicsBoardView): BazaarLiveHot {

@@ -18,6 +18,7 @@ export type HotTopicsPanelProps = Readonly<{
   state: BazaarLoadState
   capturedAt: string | null
   expired: boolean
+  failureReason: string | null
   onRetry: () => void
   selectedRank: number | null
   onSelect: (rank: number) => void
@@ -27,9 +28,9 @@ export type HotTopicsPanelProps = Readonly<{
 
 /** 中列上半：热点追踪（10 张卡 + 抓取/过期头行；加载/失败/未抓取按块落位）。 */
 export function HotTopicsPanel(props: HotTopicsPanelProps): ReactElement {
-  const { items, state, capturedAt, expired, onRetry, selectedRank, onSelect, resolveText: t, time } = props
+  const { items, state, capturedAt, expired, failureReason, onRetry, selectedRank, onSelect, resolveText: t, time } = props
   const dash = t(bazaarKey('common.dash'))
-  const reason = resolveStateViewText(time.language, 'ui.state.error.reason.unavailable')
+  const reason = failureReason ?? resolveStateViewText(time.language, 'ui.state.error.reason.unreadable')
   const metaText = state === 'available' && capturedAt !== null
     ? t(bazaarKey('hot.meta'), {
       time: time.fullMinute(capturedAt),
