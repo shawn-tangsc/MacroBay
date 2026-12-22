@@ -187,6 +187,7 @@ export type PortfolioDerivativeSource = Readonly<{
   nativeQuantityUnit: 'contract' | 'base' | null
   contractSize: Money | null
   notional: Money | null
+  initialMargin: Money | null
   unrealizedPnl: Money | null
   markPrice: Money | null
   entryPrice: Money | null

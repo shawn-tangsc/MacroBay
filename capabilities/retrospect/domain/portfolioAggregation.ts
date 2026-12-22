@@ -103,6 +103,7 @@ export function aggregatePortfolio(input: Readonly<{
           nativeQuantityUnit: position.nativeQuantityUnit,
           contractSize: position.contractSize,
           notional: position.notional,
+          initialMargin: position.initialMargin,
           unrealizedPnl: position.unrealizedPnl,
           markPrice: position.markPrice,
           entryPrice: position.entryPrice,

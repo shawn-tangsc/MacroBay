@@ -20,7 +20,7 @@ export type PortfolioDrawerProps = Readonly<{
 
 export function PortfolioDrawer(props: PortfolioDrawerProps): ReactElement {
   const { t } = useRetrospectText()
-  const { phase, state, reload } = usePortfolioState()
+  const { phase, state, snapshot, reload } = usePortfolioState()
   const slots = state?.slots ?? []
   const meta = usePortfolioMeta(slots)
 
@@ -32,6 +32,6 @@ export function PortfolioDrawer(props: PortfolioDrawerProps): ReactElement {
     placement="left"
     title={t('retrospect.portfolio.title')}
     {...(props.returnFocusTo === undefined ? {} : { returnFocusTo: props.returnFocusTo })}>
-    <PortfolioContent onRetry={reload} phase={phase} state={state} />
+    <PortfolioContent onRetry={reload} phase={phase} snapshot={snapshot} state={state} />
   </SideDrawer>
 }

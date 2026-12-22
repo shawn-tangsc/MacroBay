@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { openSettingsHub, settingsHubModuleEntryId } from '@capabilities/settings-hub/ui'
 
 import type { ExchangeSlotView, RetrospectStateView } from '../../contracts/connectionState'
+import type { PortfolioSnapshotView } from '../../contracts/portfolioSnapshot'
 import { useRetrospectText } from '../../i18n'
 import { retrospectConnectionClient } from '../read/connectionClient'
 
@@ -15,10 +16,12 @@ export type PortfolioPhase = 'loading' | 'ready' | 'error'
 export function usePortfolioState(): Readonly<{
   phase: PortfolioPhase
   state: RetrospectStateView | null
+  snapshot: PortfolioSnapshotView | null
   reload: () => void
 }> {
   const [phase, setPhase] = useState<PortfolioPhase>('loading')
   const [state, setState] = useState<RetrospectStateView | null>(null)
+  const [snapshot, setSnapshot] = useState<PortfolioSnapshotView | null>(null)
   const requestRef = useRef(0)
 
   const load = useCallback(async (): Promise<void> => {
@@ -26,9 +29,13 @@ export function usePortfolioState(): Readonly<{
     requestRef.current = requestId
     setPhase('loading')
     try {
-      const next = await retrospectConnectionClient.getState()
+      const [next, nextSnapshot] = await Promise.all([
+        retrospectConnectionClient.getState(),
+        retrospectConnectionClient.getPortfolioSnapshot()
+      ])
       if (requestRef.current !== requestId) return
       setState(next)
+      setSnapshot(nextSnapshot)
       setPhase('ready')
     } catch {
       if (requestRef.current === requestId) setPhase('error')
@@ -40,7 +47,7 @@ export function usePortfolioState(): Readonly<{
     return () => { requestRef.current += 1 }
   }, [load])
 
-  return { phase, state, reload: () => { void load() } }
+  return { phase, state, snapshot, reload: () => { void load() } }
 }
 
 /** 设置面入口的目标：优先第一条已配置连接，其次第一个未配置交易所。 */
