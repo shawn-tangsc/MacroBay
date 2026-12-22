@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest'
  */
 const ROOT = process.cwd()
 const SHARED_ROOT = join(ROOT, 'capabilities', 'shared-skills')
-const PRODUCT_SKILLS_ROOTS = [join(ROOT, 'products', 'market-intelligence', 'agents', 'skills')]
+const PRODUCT_SKILLS_ROOTS = [join(ROOT, 'products', 'crypto', 'agents', 'skills')]
 /**
  * 能力包技能根（架构师 2026-12-18）：每包一个，扫 `capabilities/<packId>/skills`。
  *

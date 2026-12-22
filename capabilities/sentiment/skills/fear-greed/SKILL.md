@@ -2,7 +2,7 @@
 
 > 看情绪换没换档、期权面在说什么，以及这对持仓意味着什么。
 > 共用写法（三档方向 / 动作三件套 / 缺口三态 / 不写内部话 / 六个小标题与顺序）见
-> `products/market-intelligence/contracts/analystSharedWriting.ts`，不在此复写。
+> `products/crypto/contracts/analystSharedWriting.ts`，不在此复写。
 
 ## 能查到什么
 

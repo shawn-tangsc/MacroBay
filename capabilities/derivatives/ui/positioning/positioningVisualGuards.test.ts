@@ -16,7 +16,7 @@ import { FOOTPRINT_LABEL_ROOM } from '@capabilities/derivatives/ui'
  * 数值来源：界面设计用 9px 等宽字体实测，`最粗 44,400–44,700` = 93.86px、`最粗 44,700` = 55.9px。
  */
 const repoPath = (...parts: readonly string[]): string => resolve(process.cwd(), ...parts)
-const portalCss = readFileSync(repoPath('products/market-intelligence/desktop/pages/intelligence/intelligence.css'), 'utf8')
+const portalCss = readFileSync(repoPath('products/crypto/desktop/pages/intelligence/intelligence.css'), 'utf8')
 const positioningCss = readFileSync(repoPath('capabilities/derivatives/ui/positioning/PositioningPanel.css'), 'utf8')
 const platformStyles = readFileSync(repoPath('apps/desktop-shell/src/renderer/src/styles.css'), 'utf8')
 

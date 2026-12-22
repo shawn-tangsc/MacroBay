@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest'
  * 另一条路只能是「另开一条 INSERT」，那会把 identity/importance/`value_state` 三条不变量各抄一份。
  */
 const REPO = process.cwd()
-const SCAN_ROOTS = [join(REPO, 'products/market-intelligence'), join(REPO, 'capabilities/event-watch/macro-calendar')] as const
+const SCAN_ROOTS = [join(REPO, 'products/crypto'), join(REPO, 'capabilities/event-watch/macro-calendar')] as const
 const STANDARD_TABLE_FILE = 'capabilities/event-watch/macro-calendar/marketCalendarStandardTable.ts'
 const WRITER = 'upsertCalendarStandardRow'
 /**

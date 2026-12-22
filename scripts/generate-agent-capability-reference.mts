@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { buildPlatformCapabilityCatalog } from '@platform/ai/product-tools'
 import { renderReference } from './agentCapabilityReference'
 
-const allIntelligenceAgentCapabilities = buildPlatformCapabilityCatalog({ productId: 'market-intelligence' })
+const allIntelligenceAgentCapabilities = buildPlatformCapabilityCatalog({ productId: 'crypto' })
 
 const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const outputPath = resolve(

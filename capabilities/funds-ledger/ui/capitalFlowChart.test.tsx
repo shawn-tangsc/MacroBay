@@ -14,7 +14,7 @@ const read = (path: string): string => readFileSync(resolve(process.cwd(), path)
 
 const chartCss = read('capabilities/funds-ledger/ui/capitalFlowChart.css')
 const conditionsCss = read('capabilities/funds-ledger/ui/capitalConditions.css')
-const pageCss = read('products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css')
+const pageCss = read('products/crypto/desktop/pages/intelligence/cryptoDashboard.css')
 const chartSource = read('capabilities/funds-ledger/ui/CapitalFlowChart.tsx')
 
 const rows: FlowChartRow[] = [{ tradingDate: '2026-10-26', funds: -883_700_000, btc: 110_300_000, eth: -88_600_000 }]

@@ -336,7 +336,7 @@
     等旧文案路径同样改为转发壳。**到期**：各文件所属收口批次删壳，消费者改直取 `@capabilities/intelligence` / `/ui` / `/browser`。
     原产品舆情查询转发壳已在 B4-4 删除（消费者直取能力根入口）。
 - **产品服务与装配（实现与端口适配已归本包，产品薄壳已删）**：原产品 intelligence 目录里非测试件
-  已清零（2026-12-21）；原留在 `products/market-intelligence/application/` 的三件薄装配
+  已清零（2026-12-21）；原留在 `products/crypto/application/` 的三件薄装配
   `newsSentimentScoringService.ts`、`newsSentimentServices.ts`、`newsSentimentPortAdapters.ts`
   已按 §4.1.19 ② 删除。服务本体在 `news-sentiment/{newsSentimentScoringService,newsSentimentServices}.ts`；
   端口适配本体在 `news-sentiment/newsSentimentPortAdapters.ts`（`createNewsSentimentSourcePorts` 直取
@@ -362,9 +362,8 @@
     `newsArrivalTemplates`）；本包 `settings/newsSentimentSettingsText.ts` 是设置面自持文案，产品旧表已按
     S9 删过一批已由能力接管的键，剩余旧抽屉/预览/站点源页仍读的键（如 `configDrawer.menus.processing`、
     `rows.sentimentModel`、`reasonAria`、`newsSentiment.settingsModal`）**到期**：S10 删旧抽屉/旧调用后删。
-  - 通知事件键：`contracts/notificationEventKeys.ts`（`market-intelligence.news.item-arrived`、
-    `OPEN_SENTIMENT_ACTION_KEY`）、`contracts/newsArrivalNotificationEvents.ts`、`intelligenceNotificationTest.ts`
-    留产品（事件键归产品/平台通知目录）。
+  - 通知事件键：产品 `products/crypto/catalogs/notificationEventKeys.ts`（`market-intelligence.news.item-arrived`、
+    `OPEN_SENTIMENT_ACTION_KEY`）；`market-intelligence.` 是产品 manifest `notificationNamespace` 保留的兼容命名空间（已签署通知数据），不是产品身份。事件声明本身在能力 manifest `notifications` 里，平台按启用能力聚合。
   - 站点源页与旧设置容器：`desktop/settings/intelligence-sources/`（`sourcesUiRuntime.ts`、
     `dashboardSourceModules.ts`、`sourceSettingRows.ts` 等站点级配置 UI 与旧看板模块表）留产品；站点级源目录
     源注册表已迁入 `@capabilities/data-sources`（`application/sourceCatalog.ts`、`providerRegistry.ts`）；
@@ -411,7 +410,7 @@
 - 迁入 4 个真实实现（已随 `a7a1af04f` 入库）：`news-sentiment/{newsSentimentQuery,newsSentimentScoringService,newsSentimentServices,postNewsReadPort}.ts`；
   原 `askbot/postNewsReadAdapter.ts` 已于 2026-12-21 迁入 we-media
   `entry/registerPostCapabilityWiring.ts`，产品侧已删。
-- **§4.1.19 ② 收尾（2026-12-21）**：`products/market-intelligence/application/newsSentiment{ScoringService,Services,PortAdapters}.ts`
+- **§4.1.19 ② 收尾（2026-12-21）**：`products/crypto/application/newsSentiment{ScoringService,Services,PortAdapters}.ts`
   三件已删；端口适配本体迁至本包 `news-sentiment/newsSentimentPortAdapters.ts`（源端口、账本/运行读口、到达通知事件），
   产品身份（`productId`）经 `configureIntelligenceRuntime(ports)` 的 `productId` 端口注入，未注入时回落包内
   `INTELLIGENCE_PRODUCT_ID`（逐字等于旧值）。`capabilities/intelligence/expiryRegister.test.ts` 钉住这三个旧路径不存在。
@@ -482,4 +481,4 @@
 
 | 文件 | 当前消费者 | 建议目标 |
 |---|---|---|
-| `products/market-intelligence/service/intelligence/askbot/chiefActionsWorkLog.test.ts`、`groupTaskMonitorWorkLogPorts.test.ts` | 真实产品 `workLogStore` | 平台/Chief 动作装配测试，归平台/殿开发 |
+| `products/crypto/service/intelligence/askbot/chiefActionsWorkLog.test.ts`、`groupTaskMonitorWorkLogPorts.test.ts` | 真实产品 `workLogStore` | 平台/Chief 动作装配测试，归平台/殿开发 |

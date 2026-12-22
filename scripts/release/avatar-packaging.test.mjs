@@ -19,9 +19,9 @@ import { describe, expect, it } from 'vitest'
 
 const REPO = process.cwd()
 const GENERIC_AVATARS = 'assets/avatars'
-const PRODUCT_ASSETS = 'products/market-intelligence/desktop/pages/intelligence/assets'
+const PRODUCT_ASSETS = 'products/crypto/desktop/pages/intelligence/assets'
 const PRODUCT_HOME = `${PRODUCT_ASSETS}/home`
-const PRODUCT_WIRING = 'products/market-intelligence/desktop/pages/intelligence/agentHallAvatars.ts'
+const PRODUCT_WIRING = 'products/crypto/desktop/pages/intelligence/agentHallAvatars.ts'
 const YML = readFileSync(join(REPO, 'electron-builder.yml'), 'utf8')
 const ZODIACS = ['rat', 'ox', 'tiger', 'rabbit', 'dragon', 'snake', 'horse', 'goat', 'monkey', 'rooster', 'dog', 'pig']
 

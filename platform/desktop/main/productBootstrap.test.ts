@@ -113,7 +113,7 @@ describe('product bootstrap failure logging', () => {
       {
         registerCapabilities: async () => {
           // 生成文件里每个产品各包一层，抛出的错误自带 id。
-          await runProductRegistration('market-intelligence', () => {
+          await runProductRegistration('crypto', () => {
             throw new Error('route "mind.intel.dashboard" is not declared')
           })
         },
@@ -126,8 +126,8 @@ describe('product bootstrap failure logging', () => {
     expectFailureLogged(
       log,
       'register-capabilities',
-      'product "market-intelligence" failed to register: route "mind.intel.dashboard" is not declared',
-      'market-intelligence'
+      'product "crypto" failed to register: route "mind.intel.dashboard" is not declared',
+      'crypto'
     )
   })
 

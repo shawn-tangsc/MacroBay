@@ -211,7 +211,7 @@ describe('the gauge column', () => {
       expect(sweep.compareDocumentPosition(ring) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     }).then(() => {
       // 周期与减动效只能从样式表读（happy-dom 不跑动画）：改成 12s、或删掉减动效那条，这里就红。
-      const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
+      const css = readFileSync(resolve(process.cwd(), 'products/crypto/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
       // 2026-12-09（界面设计定）：从「18s 无限扫」改成「读数变了播一次 900ms、播完停在指针那一格」。
       expect(css).toContain('animation: mi-defensive-premium-dial-sweep 900ms linear 1')
       expect(css).not.toContain('mi-defensive-premium-dial-sweep 18s')
@@ -247,7 +247,7 @@ describe('the gauge column', () => {
       const ring = gauge.querySelector('.mi-defensive-premium__dial-ticks')!
       expect(glow.compareDocumentPosition(ring) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       // ④ 没有底块：这一层只有 svg，没有 background 色块的那层 div。
-      const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
+      const css = readFileSync(resolve(process.cwd(), 'products/crypto/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
       const glowRule = css.slice(css.indexOf('.mi-defensive-premium__dial-glow {')).split('}')[0]!
       expect(glowRule).not.toContain('background:')
     })
@@ -257,7 +257,7 @@ describe('the gauge column', () => {
     // 用户 2026-12-08：指针辉光跟着档位走（现在极恐，就该是红的）。
     // 判据全部落在样式与驱动源上：五档各有一条规则、都读门户 token、辉光强度不是五份一样的值；
     // 把 token 换成写死 hex，或者只留一档，这里就红。
-    const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
+    const css = readFileSync(resolve(process.cwd(), 'products/crypto/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
     const bands = ['extreme-fear', 'fear', 'neutral', 'greed', 'extreme-greed'] as const
     const glows: string[] = []
     for (const band of bands) {
@@ -297,7 +297,7 @@ describe('the gauge column', () => {
   })
 
   it('is the card’s middle column: no width of its own, rows come from the shared template', () => {
-    const styles = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
+    const styles = readFileSync(resolve(process.cwd(), 'products/crypto/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
     // 列宽由卡的三列网格给（一个变量），这一列不自己定宽；行模板三列共用。
     // 三行一列（用户 2026-11-24：图 168 / 图下名字行 22 / 列尾留白）。仪表列也用这一套，图底与另两列齐平。
     expect(styles).toContain('grid-template-rows: var(--mi-defensive-premium-chart-height) auto minmax(0, 1fr)')

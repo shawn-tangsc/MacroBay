@@ -20,10 +20,10 @@ import { REPO_ROOT } from './boundaryScan'
  *    新增任何命中禁用名的生产文件即红。`service/bootstrap.ts` 与 `service/wiring/**` 是设计允许的薄装配。
  * 2. 已删的 `service/intelligence/analysis/` 目录不许回来；旧提示词 / 旧线 / 旧驱动（四个源文件 + 符号）
  *    在 `service/**` 生产源码里 0 命中。
- * 3. `products/market-intelligence/{tools,prompts,workflows,skills,agents}` 必须空（不存在或 0 文件）。
+ * 3. `products/crypto/{tools,prompts,workflows,skills,agents}` 必须空（不存在或 0 文件）。
  * 4. `product.manifest.ts` 不得再出现 `tools|skills|workflows|jobHandlers|notificationEvents|eventTopics|
  *    productAgentTools|migrations` 这些字段。
- * 5. `products/market-intelligence/contracts/` 的非测试文件只保留 6 个允许项（IPC / 路由 / 默认助手）。
+ * 5. `products/crypto/contracts/` 的非测试文件只保留 6 个允许项（IPC / 路由 / 默认助手）。
  *
  * 扫描对象是**生产源码**（非 `.test.ts`/`.test.tsx`），与体积、指标码等守卫同一口径；测试文件仍会随
  * 最终清理移出 `service/`，但这里只管壳名有没有退回生产代码。
@@ -31,7 +31,7 @@ import { REPO_ROOT } from './boundaryScan'
  * 判据不是只对真实树断言「没有」——下半部分的反向夹具把违规文件真的放回临时树，验证扫描会判红；
  * 真树上的「放回即红」另由提交前手工复跑一次并贴出原始输出。
  */
-const PRODUCT_ID = 'market-intelligence'
+const PRODUCT_ID = 'crypto'
 const PRODUCT_ROOT = join(REPO_ROOT, 'products', PRODUCT_ID)
 const SERVICE_ROOT = join(PRODUCT_ROOT, 'service')
 const CONTRACTS_ROOT = join(PRODUCT_ROOT, 'contracts')
@@ -217,7 +217,7 @@ describe('G20 product shell boundary', () => {
   })
 
   it('deleted analysis/ stays absent and legacy prompt/line/driver symbols never return', () => {
-    expect(legacyAnalysisDirExists(REPO_ROOT), 'products/market-intelligence/service/intelligence/analysis/ 必须不存在').toBe(false)
+    expect(legacyAnalysisDirExists(REPO_ROOT), 'products/crypto/service/intelligence/analysis/ 必须不存在').toBe(false)
     expect(legacySymbolViolations(REPO_ROOT)).toEqual([])
   })
 
@@ -256,10 +256,10 @@ describe('G20 guard goes red when a shell file is put back', () => {
 
     expect(legacyAnalysisDirExists(root)).toBe(true)
     const legacy = legacySymbolViolations(root)
-    expect(legacy).toContain('products/market-intelligence/service/intelligence/analysis/analysisModelPrompt.ts: 旧文件名')
-    expect(legacy).toContain('products/market-intelligence/service/intelligence/analysis/analysisOrchestrator.ts: 旧文件名')
+    expect(legacy).toContain('products/crypto/service/intelligence/analysis/analysisModelPrompt.ts: 旧文件名')
+    expect(legacy).toContain('products/crypto/service/intelligence/analysis/analysisOrchestrator.ts: 旧文件名')
     const paths = servicePathViolations(root).map((item) => item.path)
-    expect(paths).toContain('products/market-intelligence/service/intelligence/analysis/analysisOrchestrator.ts')
+    expect(paths).toContain('products/crypto/service/intelligence/analysis/analysisOrchestrator.ts')
 
     rmSync(analysisDir, { recursive: true, force: true })
     expect(legacyAnalysisDirExists(root)).toBe(false)
@@ -273,8 +273,8 @@ describe('G20 guard goes red when a shell file is put back', () => {
     writeFileSync(join(storeDir, 'sourceCatalog.ts'), 'export {}\n')
     writeFileSync(join(storeDir, 'workLogStore.ts'), 'export {}\n')
     expect(servicePathViolations(root).map((item) => item.path)).toEqual([
-      'products/market-intelligence/service/intelligence/store/sourceCatalog.ts',
-      'products/market-intelligence/service/intelligence/store/workLogStore.ts'
+      'products/crypto/service/intelligence/store/sourceCatalog.ts',
+      'products/crypto/service/intelligence/store/workLogStore.ts'
     ])
 
     const productRoot = join(root, 'products', PRODUCT_ID)

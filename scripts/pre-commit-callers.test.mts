@@ -134,18 +134,18 @@ describe('the B4 incident', () => {
    * 只在「换锚点」时同步这份快照，不许为了变绿改它。
    */
   const incidentFiles = [
-    'products/market-intelligence/desktop/settings/intelligence-sources/ProviderDetail.calendarDetails.test.tsx',
-    'products/market-intelligence/desktop/settings/intelligence-sources/ProviderDetail.healthDetail.test.tsx',
-    'products/market-intelligence/desktop/settings/intelligence-sources/ProviderDetail.proxyBanner.test.tsx',
-    'products/market-intelligence/desktop/settings/intelligence-sources/ProviderDetail.tsx',
-    'products/market-intelligence/desktop/settings/intelligence-sources/SourceHealthDetail.test.tsx',
-    'products/market-intelligence/desktop/settings/intelligence-sources/SourceHealthDetail.tsx',
-    'products/market-intelligence/desktop/settings/intelligence-sources/index.tsx',
-    'products/market-intelligence/desktop/settings/intelligence-sources/intelligence-sources.css',
-    'products/market-intelligence/desktop/settings/intelligence-sources/intelligenceSourcesPageStates.test.tsx',
-    'products/market-intelligence/desktop/settings/intelligence-sources/sourceHealthCells.test.ts',
-    'products/market-intelligence/desktop/settings/intelligence-sources/sourceHealthCells.ts',
-    'products/market-intelligence/desktop/shared/i18n/text/settings/intelligenceSources.ts'
+    'products/crypto/desktop/settings/intelligence-sources/ProviderDetail.calendarDetails.test.tsx',
+    'products/crypto/desktop/settings/intelligence-sources/ProviderDetail.healthDetail.test.tsx',
+    'products/crypto/desktop/settings/intelligence-sources/ProviderDetail.proxyBanner.test.tsx',
+    'products/crypto/desktop/settings/intelligence-sources/ProviderDetail.tsx',
+    'products/crypto/desktop/settings/intelligence-sources/SourceHealthDetail.test.tsx',
+    'products/crypto/desktop/settings/intelligence-sources/SourceHealthDetail.tsx',
+    'products/crypto/desktop/settings/intelligence-sources/index.tsx',
+    'products/crypto/desktop/settings/intelligence-sources/intelligence-sources.css',
+    'products/crypto/desktop/settings/intelligence-sources/intelligenceSourcesPageStates.test.tsx',
+    'products/crypto/desktop/settings/intelligence-sources/sourceHealthCells.test.ts',
+    'products/crypto/desktop/settings/intelligence-sources/sourceHealthCells.ts',
+    'products/crypto/desktop/shared/i18n/text/settings/intelligenceSources.ts'
   ] as const
 
   /** 事故那一笔改过的文件：能读到真提交就核快照，读不到（浅克隆）就用快照。 */
@@ -181,7 +181,7 @@ describe('the B4 incident', () => {
    * 而不是给一句「expected [...] to include ...」让人当成 flaky 重跑。
    */
   it('finds the host that renders the component it broke', () => {
-    const host = 'products/market-intelligence/desktop/settings/intelligence-sources/SourceConfigSurface.tsx'
+    const host = 'products/crypto/desktop/settings/intelligence-sources/SourceConfigSurface.tsx'
     const repository = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
     const staged = incidentStagedFiles(repository)
 

@@ -8,13 +8,13 @@ vi.mock('electron', () => ({ app: { getPath: () => resolve(process.cwd(), '.tmp-
 import { DAILY_BRIEFING_IPC_METHODS } from '@capabilities/briefing'
 import { MACRO_INDICATOR_IPC_METHODS } from '@capabilities/event-watch'
 import { POST_RUN_SOURCE_IPC_METHODS } from '@capabilities/we-media'
-import { marketIntelligenceProductManifest } from './product.manifest'
+import { cryptoProductManifest } from './product.manifest'
 import { capabilityTools } from '@capabilities/generated/capabilityTools'
 import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
 
 describe('market-intelligence product manifest', () => {
   it('localizes the module display name shown by the shell', () => {
-    expect(marketIntelligenceProductManifest.name).toEqual({
+    expect(cryptoProductManifest.name).toEqual({
       'zh-CN': '数字货币',
       'en-US': 'Crypto'
     })
@@ -23,11 +23,11 @@ describe('market-intelligence product manifest', () => {
   it('no longer contributes any platform settings section', () => {
     // 用户 2026-11-11：通用设置里不再显示产品配置；运行日志、通知、情报源三条页面全部撤下，
     // 内容改由产品自己的配置抽屉承载。抽屉的菜单集由 `settingsDrawerDeclaration` 守卫对齐。
-    expect(marketIntelligenceProductManifest.shellContributions?.settingsSections).toEqual([])
+    expect(cryptoProductManifest.shellContributions?.settingsSections).toEqual([])
   })
 
   it('keeps one blank intelligence page without removing existing intelligence capabilities', () => {
-    expect(marketIntelligenceProductManifest.shellContributions?.menuPages).toEqual([
+    expect(cryptoProductManifest.shellContributions?.menuPages).toEqual([
       {
         id: 'intelligence',
         title: { 'zh-CN': '数字货币', 'en-US': 'Crypto' },
@@ -49,7 +49,7 @@ describe('market-intelligence product manifest', () => {
       'intelligence.ingestEvent',
       'intelligence.retryItemAssessment'
     ]
-    const serviceMethods = marketIntelligenceProductManifest.serviceRoutes.map(({ method }) => method)
+    const serviceMethods = cryptoProductManifest.serviceRoutes.map(({ method }) => method)
 
     expect(serviceMethods).toEqual(expect.arrayContaining(preservedMethods))
   })
@@ -57,8 +57,8 @@ describe('market-intelligence product manifest', () => {
   it('does not declare a product settings drawer; settings live in capabilities/settings-hub', () => {
     // 用户 2026-12-19：设置抽屉归能力层 capabilities/settings-hub，产品只留打开/挂载入口；
     // 旧产品 7 屏菜单声明已删除，平台设置贡献保持空。
-    expect(marketIntelligenceProductManifest.shellContributions?.settingsSections).toEqual([])
-    expect(marketIntelligenceProductManifest.shellContributions).not.toHaveProperty('settingsDrawer')
+    expect(cryptoProductManifest.shellContributions?.settingsSections).toEqual([])
+    expect(cryptoProductManifest.shellContributions).not.toHaveProperty('settingsDrawer')
 
     const sourceMethods = [
       'intelligenceSources.listDefinitions',
@@ -70,13 +70,13 @@ describe('market-intelligence product manifest', () => {
       'intelligenceSources.runNow',
       'intelligenceSources.getHealth'
     ]
-    const serviceMethods = marketIntelligenceProductManifest.serviceRoutes.map(({ method }) => method)
+    const serviceMethods = cryptoProductManifest.serviceRoutes.map(({ method }) => method)
 
     expect(serviceMethods).toEqual(expect.arrayContaining(sourceMethods))
   })
 
   it('declares the macro indicator IPC method exactly once (one fact, one declaration)', () => {
-    const declared = marketIntelligenceProductManifest.serviceRoutes
+    const declared = cryptoProductManifest.serviceRoutes
       .map((entry) => entry.method)
       .filter((method) => method === MACRO_INDICATOR_IPC_METHODS.read)
     expect(declared).toEqual([MACRO_INDICATOR_IPC_METHODS.read])
@@ -98,7 +98,7 @@ describe('market-intelligence product manifest', () => {
   })
 
   it('allows only the approved read-only IPC clients in page composition and keeps portal components isolated', () => {
-    const page = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/index.tsx'), 'utf8')
+    const page = readFileSync(resolve(process.cwd(), 'products/crypto/desktop/pages/intelligence/index.tsx'), 'utf8')
     // The page composes these injected read-only clients and nothing else; each is named here so
     // another one cannot slip in without this list changing.
     // 页面现已不再 import 任何 `shared/ipc/*` 路径：格级启用客户端也改从
@@ -130,7 +130,7 @@ describe('market-intelligence product manifest', () => {
  */
 describe('market-intelligence publishable event topics', () => {
   it('keeps the published topics owned by the intelligence capability', () => {
-    expect('eventTopics' in marketIntelligenceProductManifest).toBe(false)
+    expect('eventTopics' in cryptoProductManifest).toBe(false)
     expect(Object.values(INTELLIGENCE_EVENT_TOPICS)).toEqual([
       'market-intelligence.item.created',
       'market-intelligence.cluster.updated',
@@ -145,7 +145,7 @@ describe('market-intelligence publishable event topics', () => {
     // 恐惧贪婪 / 资金面 / 美债利率 / 利率路径）连同它的消费者一起删掉。留着这条断言，
     // 是为了让「把消费者加回去」这件事必须有人改代码、写进台账——消费一个话题却没人记账，
     // 表现就是任务建得成、永远不触发，不报错也不报警。
-    expect('eventConsumers' in marketIntelligenceProductManifest).toBe(false)
+    expect('eventConsumers' in cryptoProductManifest).toBe(false)
   })
 })
 
@@ -158,7 +158,7 @@ describe('market-intelligence publishable event topics', () => {
  */
 describe('market-intelligence product IPC baseline', () => {
   it('lists every briefing method the runtime registers', () => {
-    const declared = new Set(marketIntelligenceProductManifest.serviceRoutes.map((entry) => entry.method))
+    const declared = new Set(cryptoProductManifest.serviceRoutes.map((entry) => entry.method))
     for (const method of Object.values(DAILY_BRIEFING_IPC_METHODS)) {
       expect(declared.has(method)).toBe(true)
     }
@@ -166,7 +166,7 @@ describe('market-intelligence product IPC baseline', () => {
 
   it('declares no briefing method the runtime does not register', () => {
     const registered = new Set<string>(Object.values(DAILY_BRIEFING_IPC_METHODS))
-    const declared = marketIntelligenceProductManifest.serviceRoutes
+    const declared = cryptoProductManifest.serviceRoutes
       .map((entry) => entry.method)
       .filter((method) => method.startsWith('intelligence.dailyBriefing.'))
     // 两张表要么一样多，要么一定有一边多出来——多出来的那个方向就是"清单里挂着一个没人注册的名字"。
@@ -186,7 +186,7 @@ describe('the cell-enabled methods are registered by data-sources, not the produ
     expect(capability).toContain('registerCellEnabledIpc(')
     const manifest = readFileSync(resolve(process.cwd(), 'capabilities/data-sources/capability.manifest.ts'), 'utf8')
     expect(manifest).toContain('CELL_ENABLED_IPC_METHOD_KEYS')
-    const productIpcDir = resolve(process.cwd(), 'products/market-intelligence/ipc')
+    const productIpcDir = resolve(process.cwd(), 'products/crypto/ipc')
     const productIpcSources = existsSync(productIpcDir)
       ? readdirSync(productIpcDir).filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'))
       : []
@@ -203,7 +203,7 @@ describe('the cell-enabled methods are registered by data-sources, not the produ
  */
 describe('market-intelligence post run source IPC route', () => {
   it('declares the post run source read method in serviceRoutes', () => {
-    const declared = marketIntelligenceProductManifest.serviceRoutes.map((entry) => entry.method)
+    const declared = cryptoProductManifest.serviceRoutes.map((entry) => entry.method)
     expect(declared).toContain(POST_RUN_SOURCE_IPC_METHODS.postRunSource)
   })
 })

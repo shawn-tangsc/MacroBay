@@ -10,6 +10,6 @@
     "apps/desktop-shell/src/renderer/shared/types/assets.d.ts"
   ],
   "exclude": [
-    "products/market-intelligence/service/demo/importMetaGlob.d.ts"
+    "products/crypto/service/demo/importMetaGlob.d.ts"
   ]
 }

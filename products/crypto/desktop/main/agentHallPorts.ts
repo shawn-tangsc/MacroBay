@@ -11,6 +11,7 @@ import { installAgentHallAssembly, type AgentHallAssemblyInput, type WorkLogDeta
 import { analysisFailureSentenceOf } from '@platform/ai/analysis-run/run/runFailureDisplay'
 import { analysisConclusionRetentionPolicy } from '@platform/ai/analysis-run/retention/analysisConclusionRetention'
 import { registerMarketAnalysisRepositoryExtension } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
+import { registerProductIdentityAlias } from '@platform/product-identity/productIdentityAliases'
 
 import { createHallRecordVerdictPort, currentPostRunSourceReader } from '@capabilities/we-media'
 import { capitalWorkLogRunContentProvider } from '@capabilities/funds-ledger'
@@ -49,6 +50,12 @@ import { ANALYSIS_MODULE_ID_MISMATCH_ERROR, signalModuleIdOfTriggerKey } from '@
 import { agentRoles } from '../../catalogs/agentRoleRows'
 import { analysisModelVocabulary } from '../../catalogs/analysisModelVocabulary'
 import { resolveProductOrSentimentTextKey, resolveProductTextKey } from '../shared/i18n/productTextTable'
+
+/**
+ * 产品身份改名：本模块由 `productRuntimeEntries.ts` 在主进程 bootstrap 前以 side-effect 加载，
+ * 必须在 `bootstrapDesktopApp` 读 `legacyProductIdsOf` 之前登记，数据目录、平台库与作业库迁移才拿得到旧 id。
+ */
+registerProductIdentityAlias('market-intelligence', 'crypto')
 
 /** 正文保留天数（产品策略一处定义；读口按它判「正文过期」）。 */
 export const WORK_LOG_BODY_RETENTION_DAYS = Math.round(analysisConclusionRetentionPolicy.keepMs / 86_400_000)

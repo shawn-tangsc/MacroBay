@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
  * 就会把今晚那种「列表说这一期、详情按另一期查」重新引回来。静态查比行为用例更早失效——
  * 它在有人新写一个读库的地方时就能红。
  */
-const ROOTS = ['capabilities/briefing', 'products/market-intelligence']
+const ROOTS = ['capabilities/briefing', 'products/crypto']
 const ALLOWED = new Set([
   'capabilities/briefing/service/dailyBriefingStore.ts',
   // 读那一半从 store 里分出去了（文件超行数），仍然是同一条读取路径，不是第二个读点。

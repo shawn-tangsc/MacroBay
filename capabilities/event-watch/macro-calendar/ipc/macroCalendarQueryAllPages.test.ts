@@ -16,7 +16,7 @@ import { registerMacroEconomicCalendarIpc } from '@capabilities/event-watch'
  * 本机复现：MACRO_CALENDAR_DB=... npx vitest run marketCalendarQueryAllPages.test.ts
  */
 const databasePath = process.env.MACRO_CALENDAR_DB
-  ?? `${process.env.HOME ?? ''}/Library/Application Support/MacroBay/products/market-intelligence/macro-calendar.sqlite`
+  ?? `${process.env.HOME ?? ''}/Library/Application Support/MacroBay/products/crypto/macro-calendar.sqlite`
 const available = existsSync(databasePath)
 const database = available ? new DatabaseSync(databasePath, { readOnly: true }) : undefined
 

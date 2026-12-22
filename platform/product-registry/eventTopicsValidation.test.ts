@@ -6,7 +6,7 @@ import type { ProductManifest } from '../product-manifest'
 import { ProductRegistryValidationError, validateDiscoveredProductManifest } from './validate'
 import { buildGeneratedProductRegistry } from './generate'
 
-const productDir = resolve(process.cwd(), 'products/market-intelligence')
+const productDir = resolve(process.cwd(), 'products/crypto')
 
 /**
  * 任务订阅只允许选 manifest 声明过的话题（`MI-11-R22` A1），所以形状错误必须在生成期报出来。
@@ -14,7 +14,7 @@ const productDir = resolve(process.cwd(), 'products/market-intelligence')
  */
 function manifestWith(eventTopics: unknown): ProductManifest {
   return {
-    id: 'market-intelligence',
+    id: 'crypto',
     name: { 'zh-CN': '行情情报', 'en-US': 'Market Intelligence' },
     version: '0.0.1',
     shellContributions: { menuPages: [], settingsSections: [] },
@@ -35,7 +35,7 @@ function manifestWith(eventTopics: unknown): ProductManifest {
 }
 
 function validate(manifest: ProductManifest): void {
-  validateDiscoveredProductManifest('market-intelligence', productDir, manifest, new Set(), new Set(), new Set())
+  validateDiscoveredProductManifest('crypto', productDir, manifest, new Set(), new Set(), new Set())
 }
 
 describe('publishable event topic declarations', () => {

@@ -9,7 +9,7 @@ import { createNotificationDeeplinkHandler } from './notificationDeeplinkHandler
 function rig() {
   const calls: string[] = []
   const handler = createNotificationDeeplinkHandler({
-    productMenuEntries: [{ productId: 'market-intelligence', routePath: '/market-intelligence/intelligence' }],
+    productMenuEntries: [{ productId: 'crypto', notificationNamespace: 'market-intelligence', routePath: '/crypto/intelligence' }],
     navigate: (key) => calls.push(`navigate:${key}`),
     setSettingsPanelKey: (key) => calls.push(`panel:${key}`),
     setNotificationCenterOpen: (open) => calls.push(`center:${open}`),
@@ -32,7 +32,7 @@ describe('notification deeplink handler', () => {
     handler({ scope: 'product', productId: 'market-intelligence', pageId: 'daily-briefing' })
 
     // 切的是注册表发布的 routePath；`intelligence` 只是 manifest 里的 pageId，主进程会拒。
-    expect(calls).toEqual(['center:false', 'navigate:/market-intelligence/intelligence', 'focus:none'])
+    expect(calls).toEqual(['center:false', 'navigate:/crypto/intelligence', 'focus:none'])
   })
 
   it('does nothing but close the centre for a deeplink it cannot resolve', () => {
@@ -46,7 +46,7 @@ describe('notification deeplink handler', () => {
     const calls: string[] = []
     const opened: Array<Record<string, string>> = []
     const handler = createNotificationDeeplinkHandler({
-      productMenuEntries: [{ productId: 'market-intelligence', routePath: '/market-intelligence/intelligence' }],
+      productMenuEntries: [{ productId: 'crypto', notificationNamespace: 'market-intelligence', routePath: '/crypto/intelligence' }],
       navigate: (key) => calls.push(`navigate:${key}`),
       setSettingsPanelKey: (key) => calls.push(`panel:${key}`),
       setNotificationCenterOpen: (open) => calls.push(`center:${open}`),
@@ -58,7 +58,7 @@ describe('notification deeplink handler', () => {
     // 只关抽屉 + 交给产品页；设置面板那一套（panel / navigate）一次都不碰。
     expect(calls).toEqual(['center:false'])
     expect(opened).toEqual([
-      { productId: 'market-intelligence', menuId: 'sources', routePath: '/market-intelligence/intelligence' }
+      { productId: 'market-intelligence', menuId: 'sources', routePath: '/crypto/intelligence' }
     ])
   })
 

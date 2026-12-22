@@ -210,7 +210,7 @@ configureMarketOpenRuntime(ports) // ports: Pick<CapabilityRuntimePorts, 'now' |
 
 - `platform/product-registry/dataLayerBoundary.test.ts`：G1/G2/G3/G5/G6/G11。
 - 包内：`capabilities/market-open/**/*.test.ts`（`pnpm exec vitest run capabilities/market-open`，24 个文件 109 条）。
-- 产品侧对账：`products/market-intelligence/contracts/marketOpenPackageManifest.test.ts`（manifest ↔ 产品角色表 ↔ 技能文件；B4-5 前保留）。
+- 产品侧对账：`products/crypto/contracts/marketOpenPackageManifest.test.ts`（manifest ↔ 产品角色表 ↔ 技能文件；B4-5 前保留）。
 - 类型：`pnpm typecheck:products`；不提交生成物（由 Agent 框架统一落）。
 
 维护者：酉鸡线（共享文件与生成物由殿开发落）。

@@ -31,13 +31,13 @@ import { APP_ROOT, ENTRY } from './__fixtures__/appEntry'
 
 function createPageRegistry() {
   const registry = createWorkspacePageRegistry({
-    moduleIds: [...builtInWorkspacePageModuleIds, 'market-intelligence.dashboard'],
-    productIds: ['market-intelligence']
+    moduleIds: [...builtInWorkspacePageModuleIds, 'crypto.dashboard'],
+    productIds: ['crypto']
   })
   for (const page of builtInWorkspacePages) registry.register(page)
-  registry.register(toProductWorkspacePage('market-intelligence', {
+  registry.register(toProductWorkspacePage('crypto', {
     id: 'dashboard', title: { 'zh-CN': '行情面板', 'en-US': 'Market dashboard' },
-    icon: 'chart-candlestick', order: 1, module: 'market-intelligence.dashboard'
+    icon: 'chart-candlestick', order: 1, module: 'crypto.dashboard'
   }))
   registry.seal()
   return registry
@@ -195,12 +195,12 @@ describe('tabs ipc: scoped tab snapshots', () => {
   it('gives the main window the full tab state and a detached page window only its own instance', async () => {
     const harness = createHarness()
     await openTab(harness, 'bypass', 'req-a')
-    await openTab(harness, 'market-intelligence.dashboard', 'req-b')
+    await openTab(harness, 'crypto.dashboard', 'req-b')
 
     const main = await harness.handlers.getSnapshot(harness.mainSender)
     expect(main.status).toBe('ok')
     expect((main as { snapshot: WorkspaceTabState }).snapshot.tabs.map((tab) => tab.pageId))
-      .toEqual(['bypass', 'market-intelligence.dashboard'])
+      .toEqual(['bypass', 'crypto.dashboard'])
 
     // 分离一个 Tab ⇒ 独立页窗只看到自己
     const detach = await harness.handlers.command(harness.mainSender, {
@@ -336,10 +336,10 @@ describe('tabs ipc: commands against the real tab store', () => {
     const byMenuKey = await harness.handlers.command(harness.mainSender, {
       method: 'openTab', requestId: 'req-menu', expectedRevision: harness.revision(),
       windowInstanceId: harness.main.windowInstanceId, hostEpoch: harness.main.hostEpoch,
-      menuKey: '/market-intelligence/dashboard'
+      menuKey: '/crypto/dashboard'
     })
     expect(byMenuKey.status).toBe('applied')
-    expect(harness.tabStore.getSnapshot().tabs[0].pageId).toBe('market-intelligence.dashboard')
+    expect(harness.tabStore.getSnapshot().tabs[0].pageId).toBe('crypto.dashboard')
 
     const both = await harness.handlers.command(harness.mainSender, {
       method: 'openTab', requestId: 'req-both', expectedRevision: harness.revision(),

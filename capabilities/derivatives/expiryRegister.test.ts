@@ -15,13 +15,13 @@ import { describe, expect, it } from 'vitest'
 const ROOT = join(import.meta.dirname, '../..')
 
 const PRODUCT_FORWARD_SHELLS = [
-  'products/market-intelligence/contracts/footprintDensity.ts',
-  'products/market-intelligence/contracts/longShortRatio.ts',
-  'products/market-intelligence/contracts/liquidationMapReference.ts',
-  'products/market-intelligence/contracts/cockpitRisk.ts',
-  'products/market-intelligence/contracts/openInterestHistory.ts',
-  'products/market-intelligence/contracts/openInterestPositioning.ts',
-  'products/market-intelligence/contracts/fundingRateHistoryContracts.ts'
+  'products/crypto/contracts/footprintDensity.ts',
+  'products/crypto/contracts/longShortRatio.ts',
+  'products/crypto/contracts/liquidationMapReference.ts',
+  'products/crypto/contracts/cockpitRisk.ts',
+  'products/crypto/contracts/openInterestHistory.ts',
+  'products/crypto/contracts/openInterestPositioning.ts',
+  'products/crypto/contracts/fundingRateHistoryContracts.ts'
 ] as const
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -89,7 +89,7 @@ describe('derivatives 临时件与到期登记', () => {
 
   it('T1 productText 里 derivatives 段 0 命中（两语四块 + 两张原因码表）', () => {
     const source = readFileSync(
-      join(ROOT, 'products/market-intelligence/desktop/shared/i18n/productText.ts'),
+      join(ROOT, 'products/crypto/desktop/shared/i18n/productText.ts'),
       'utf8'
     )
     const blockKeys = [...source.matchAll(/^\s*(cockpit|cockpitDrawer|signalAnalysis|positioning|failureReasons):/gmu)]
@@ -101,9 +101,9 @@ describe('derivatives 临时件与到期登记', () => {
 
   it('T2 读数端口已拆：包内与产品不再出现 DerivativesReadRuntime / readRuntime 注入', () => {
     const files = productionFilesOf('capabilities/derivatives')
-      .concat(productionFilesOf('products/market-intelligence/desktop/features/industry/cockpit'))
-      .concat(productionFilesOf('products/market-intelligence/desktop/features/industry/positioning'))
-      .concat(['products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx'])
+      .concat(productionFilesOf('products/crypto/desktop/features/industry/cockpit'))
+      .concat(productionFilesOf('products/crypto/desktop/features/industry/positioning'))
+      .concat(['products/crypto/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx'])
     const hits = files.filter((file) =>
       /DerivativesReadRuntime|derivativesReadRuntime|\breadRuntime\b/u.test(readFileSync(join(ROOT, file), 'utf8'))
     )
@@ -120,9 +120,9 @@ describe('derivatives 临时件与到期登记', () => {
 
   it('T3 端口已拆：包内与产品不再出现 zodiac 注入与 CardZodiacMark 适配层', () => {
     const files = productionFilesOf('capabilities/derivatives')
-      .concat(productionFilesOf('products/market-intelligence/desktop/features/industry/cockpit'))
-      .concat(productionFilesOf('products/market-intelligence/desktop/features/industry/positioning'))
-      .concat(['products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx'])
+      .concat(productionFilesOf('products/crypto/desktop/features/industry/cockpit'))
+      .concat(productionFilesOf('products/crypto/desktop/features/industry/positioning'))
+      .concat(['products/crypto/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx'])
     const hits = files.filter((file) =>
       /DerivativesZodiacPair|DerivativesZodiacProps|CardZodiacMark/u
         .test(readFileSync(join(ROOT, file), 'utf8'))
@@ -134,21 +134,21 @@ describe('derivatives 临时件与到期登记', () => {
 
   it('T4 端口已拆：包内与产品不再出现 sideDrawer 注入与 MiSideDrawer 适配层', () => {
     const files = productionFilesOf('capabilities/derivatives')
-      .concat(productionFilesOf('products/market-intelligence/desktop/features/industry/cockpit'))
-      .concat(productionFilesOf('products/market-intelligence/desktop/features/industry/positioning'))
-      .concat(['products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx'])
+      .concat(productionFilesOf('products/crypto/desktop/features/industry/cockpit'))
+      .concat(productionFilesOf('products/crypto/desktop/features/industry/positioning'))
+      .concat(['products/crypto/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx'])
     const hits = files.filter((file) =>
       /DerivativesSideDrawerProps|MiSideDrawer/u.test(readFileSync(join(ROOT, file), 'utf8'))
     )
     expect(hits).toEqual([])
-    expect(existsSync(join(ROOT, 'products/market-intelligence/desktop/pages/intelligence/MiSideDrawer.tsx'))).toBe(false)
+    expect(existsSync(join(ROOT, 'products/crypto/desktop/pages/intelligence/MiSideDrawer.tsx'))).toBe(false)
   })
 
   it('T5 端口已拆：包内与产品不再出现 signalDetail 注入与 DerivativesSignalDetailProps', () => {
     const files = productionFilesOf('capabilities/derivatives')
-      .concat(productionFilesOf('products/market-intelligence/desktop/features/industry/cockpit'))
-      .concat(productionFilesOf('products/market-intelligence/desktop/features/industry/positioning'))
-      .concat(['products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx'])
+      .concat(productionFilesOf('products/crypto/desktop/features/industry/cockpit'))
+      .concat(productionFilesOf('products/crypto/desktop/features/industry/positioning'))
+      .concat(['products/crypto/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx'])
     const hits = files.filter((file) => {
       const source = readFileSync(join(ROOT, file), 'utf8')
       return /DerivativesSignalDetailProps|\bsignalDetail\b/u.test(source)
@@ -175,8 +175,8 @@ describe('derivatives 临时件与到期登记', () => {
     )
     expect(hits).toEqual([])
     expect(existsSync(join(ROOT, 'capabilities/derivatives/ui/runtime.tsx'))).toBe(false)
-    expect(existsSync(join(ROOT, 'products/market-intelligence/desktop/features/industry/cockpit/cockpitUiRuntime.ts'))).toBe(false)
-    expect(existsSync(join(ROOT, 'products/market-intelligence/desktop/features/industry/cockpit/cockpitTestUi.ts'))).toBe(false)
+    expect(existsSync(join(ROOT, 'products/crypto/desktop/features/industry/cockpit/cockpitUiRuntime.ts'))).toBe(false)
+    expect(existsSync(join(ROOT, 'products/crypto/desktop/features/industry/cockpit/cockpitTestUi.ts'))).toBe(false)
   })
 
   it('README 登记了端口与到期项', () => {
@@ -188,9 +188,9 @@ describe('derivatives 临时件与到期登记', () => {
 
   it('B1-derivatives-2：fundingDomainContext 与投影用例迁出产品，包内不引用产品上下文', () => {
     for (const removed of [
-      'products/market-intelligence/service/intelligence/public-query/fundingDomainContext.ts',
-      'products/market-intelligence/service/intelligence/public-query/openInterestFacts.test.ts',
-      'products/market-intelligence/service/intelligence/public-query/marketAnalysisContextProjection.crowding.test.ts'
+      'products/crypto/service/intelligence/public-query/fundingDomainContext.ts',
+      'products/crypto/service/intelligence/public-query/openInterestFacts.test.ts',
+      'products/crypto/service/intelligence/public-query/marketAnalysisContextProjection.crowding.test.ts'
     ]) {
       expect(existsSync(join(ROOT, removed)), `${removed} 仍存在`).toBe(false)
     }

@@ -7,7 +7,9 @@ import {
   REPO_ROOT,
   filesUnder,
   importSpecifiers,
-  productTokens,
+  productIdentityIds,
+  productIdentityViolations,
+  readScanned,
   repoPath
 } from './boundaryScan'
 
@@ -16,8 +18,9 @@ import {
  *
  * 1. **只允许** import 生成注册表（`@products/generated/*`，构建期产物）；
  *    任何解析到 `products/<id>/` 的 import / export-from / require / 动态 import 即红；
- * 2. **产品 id 一个字都不许出现**（代码与注释都算）。id 清单取自生成注册表的 `productIds`，
- *    不在这里手写——新增产品时守卫自动覆盖，不用改两份。
+ * 2. **产品身份不许出现**：不按裸词匹配产品 id（`crypto` 是市场词、`node:crypto` 合法），
+ *    只认身份形态（`products/<id>` / `@products/<id>`、`<id>.` 前缀、`jobDefinitionIdOf('<id>'` 等
+ *    身份参数、`/<id>/` 路由前缀）。id 清单取自生成注册表的 `productIds`。
  *
  * 产品**设置面板 id** 也按同一把尺子：平台只许用「注册表里这条数据的 id」，不许拼它的短名
  * （`<productId>.<panelId>` 去掉产品前缀），那等于壳层记住某个产品的内部分区名。
@@ -45,20 +48,10 @@ function offendersForImports(): string[] {
   return offenders
 }
 
-function offendersForTokens(tokens: readonly string[]): string[] {
-  const offenders: string[] = []
-  for (const root of SCANNED_ROOTS) {
-    for (const file of filesUnder(join(REPO_ROOT, root))) {
-      if (/\.test\.(ts|tsx)$/u.test(file)) continue
-      const path = repoPath(file)
-      const source = readFileSync(file, 'utf8')
-      for (const token of tokens) {
-        const pattern = new RegExp(`(^|[^\\w-])${token.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}([^\\w-]|$)`, 'u')
-        if (pattern.test(source)) offenders.push(`${path} names the product token "${token}"`)
-      }
-    }
-  }
-  return offenders
+function offendersForProductIdentity(): string[] {
+  const files = SCANNED_ROOTS.flatMap((root) =>
+    readScanned(filesUnder(join(REPO_ROOT, root)).filter((file) => !/\.test\.(ts|tsx)$/u.test(file))))
+  return productIdentityViolations(files, productIdentityIds())
 }
 
 describe('the platform does not know any product', () => {
@@ -74,9 +67,37 @@ describe('the platform does not know any product', () => {
     expect(offendersForImports()).toEqual([])
   })
 
-  it('never names a product in platform code or comments', () => {
-    const tokens = productTokens()
-    expect(tokens.length).toBeGreaterThan(0)
-    expect(offendersForTokens(tokens)).toEqual([])
+  it('never names a product identity in platform code or comments', () => {
+    expect(productIdentityIds().length).toBeGreaterThan(0)
+    expect(offendersForProductIdentity()).toEqual([])
+  })
+
+  it('does not flag a bare market word such as node:crypto or agentId crypto', () => {
+    expect(productIdentityViolations([
+      {
+        path: 'platform/example.ts',
+        source: "import crypto from 'node:crypto'\nconst agentId = 'crypto'\n// crypto trades as usual"
+      }
+    ], ['crypto'], [])).toEqual([])
+  })
+
+  it('flags every product identity shape', () => {
+    expect(productIdentityViolations([
+      { path: 'platform/a.ts', source: "const p = '@products/crypto/desktop/page'" },
+      { path: 'platform/b.ts', source: '// products/crypto lands here' },
+      { path: 'platform/c.ts', source: "const id = 'crypto.briefing.failed'" },
+      { path: 'platform/d.ts', source: "const id = `crypto.${'x'}`" },
+      { path: 'platform/e.ts', source: "const id = jobDefinitionIdOf('crypto', 'runMarketAnalysis')" },
+      { path: 'platform/f.ts', source: "const key = productNotificationActionKey('crypto', 'open-briefing')" },
+      { path: 'platform/g.ts', source: "const route = '/crypto/intelligence'" }
+    ], ['crypto'], [])).toEqual([
+      'platform/a.ts names the product identity "crypto" (product path)',
+      'platform/b.ts names the product identity "crypto" (product path)',
+      'platform/c.ts names the product identity "crypto" (id prefix)',
+      'platform/d.ts names the product identity "crypto" (id prefix)',
+      'platform/e.ts names the product identity "crypto" (identity argument)',
+      'platform/f.ts names the product identity "crypto" (identity argument)',
+      'platform/g.ts names the product identity "crypto" (route prefix)'
+    ])
   })
 })

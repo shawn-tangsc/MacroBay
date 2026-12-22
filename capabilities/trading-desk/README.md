@@ -36,7 +36,7 @@ capabilities/trading-desk/
 | `capability.manifest.ts` | 本包唯一声明，构建期扫描读它，产品与平台只当数据读 | `tradingDeskCapabilityManifest`：`id: 'trading-desk'`、`version: 1`、name（交易厅 / Trading floor）、summary（中英）、`dependsOn: []`、`agents` 取 `./agents/roles.ts`；同时转出 `TRADING_DESK_PIG_AGENT_ID`、`tradingDeskAgentDeclarations` 与类型。**不声明** `sources` / `entrypoints` / `internalTools` / `cards` / `surfaces` / `jobs` / `texts` / `settings`；声明内容每变一次 `version` +1 |
 | `index.ts` | **唯一运行时公开入口**（主进程/服务）；其他能力或产品跨根只许从 `@capabilities/trading-desk` 取（G3） | 占位期只转出 `tradingDeskCapabilityManifest`、两个类型、`TRADING_DESK_PIG_AGENT_ID`、`tradingDeskAgentDeclarations`。**不许**导出 `.tsx` / CSS / react / antd，也不 import 产品代码；运行时读口等实现落地后从这里加；将来渲染层走 `ui/index.ts`（今天没有） |
 | `agents/roles.ts` | 亥猪这一条身份行（纯数据，不 import 实现、不读环境、不做判断） | `TRADING_DESK_PIG_AGENT_ID = 'zodiac-pig'`；`tradingDeskAgentDeclarations` 一条 lead：标题「亥猪 / Pig」、岗位名「交易厅 / Trading floor」、`color: 'magenta'`、`order: 1200`、`skills: ['market-trading', 'plain-speech']`；没有小弟。显示元数据由本包角色行唯一声明，漂移由产品侧守卫钉住 |
-| `skills/market-trading/SKILL.md` | 交易技能：把交易想法写成能验的规矩、拿历史扣完成本去验、算预测市场价差；不下单、不承诺收益 | 三件事（策略定义 / 回测 / 套利）、能查到的只读读口清单、今天缺的三样读口（按区间读已收盘历史、Polymarket 事件与盘口、跑回测与读结果的读口）、回测五条硬要求（无前视 / 样本外 / 成本 / 可复现 / 试了几组就说几组）。2026-12-19 从产品 `products/market-intelligence/agents/skills/market-trading` **原样**搬入，产品技能根不再留副本 |
+| `skills/market-trading/SKILL.md` | 交易技能：把交易想法写成能验的规矩、拿历史扣完成本去验、算预测市场价差；不下单、不承诺收益 | 三件事（策略定义 / 回测 / 套利）、能查到的只读读口清单、今天缺的三样读口（按区间读已收盘历史、Polymarket 事件与盘口、跑回测与读结果的读口）、回测五条硬要求（无前视 / 样本外 / 成本 / 可复现 / 试了几组就说几组）。2026-12-19 从产品 `products/crypto/agents/skills/market-trading` **原样**搬入，产品技能根不再留副本 |
 | `entry.test.ts` | 入口纯度守卫（4 条，含先跑红的判据用例） | ① `runtimeEntryProblems`：`index.ts` 不碰 `.tsx` / CSS / react / antd / 产品代码；② `unexpectedRootEntries`：包根除 `index.ts`、`capability.manifest.ts`、`*.test.ts` 外不再出现 `.ts`（多一个入口＝多一条可深引的路） |
 | `expiryRegister.test.ts` | 占位范围棘轮（5 条）：「只声明、不做事」必须可核 | ① 不声明 `cards` / `surfaces` / `sources` / `entrypoints` / `internalTools` / `jobs` / `texts`；② `skills/market-trading/SKILL.md` 在本包且产品技能根无副本；③ 包内 0 个 `.tsx`；④ 本 README 登记了「亥猪 / `zodiac-pig` / 占位 / `@capabilities/trading-desk/skills/market-trading`」；⑤ 本包角色行保留 `zodiac-pig` 且 `enabled: false`。**到期条件：W7 交易功能落地时转正**——那时本文件连同占位声明一起消失 |
 | `README.md` | 人看的定位、目录、边界、入口与到期登记 | 本文件；`expiryRegister.test.ts` 会检查其中若干必含词，改版时别丢 |
@@ -84,17 +84,17 @@ manifest 的 `agents[].persona` 再指过来。
 |---|---|---|
 | `contracts/agentSkills.ts` 的 `market-trading-skill-v1` | 仍留产品技能注册表，`module` 已指向 `@capabilities/trading-desk/skills/market-trading`；产品技能目录无副本 | 技能注册表切到能力包声明后删这一条 |
 | `agents/agents/zodiacPersonas.ts` 亥猪人设 | 仍留产品 | 人设随包迁入时搬走并在本包 `agents/` 落 persona 文件 |
-| `contracts/agentAvatarAssets.ts` 头像映射 | 仍指向 `products/market-intelligence/desktop/pages/intelligence/assets/agent-pig.jpg` | 按 capability-authoring §6 移到根 `assets/avatars/` 并在本包 manifest `agents[].avatar` 声明后删映射 |
+| `contracts/agentAvatarAssets.ts` 头像映射 | 仍指向 `products/crypto/desktop/pages/intelligence/assets/agent-pig.jpg` | 按 capability-authoring §6 移到根 `assets/avatars/` 并在本包 manifest `agents[].avatar` 声明后删映射 |
 | 本包 `contracts/workLogActorDeclaration.ts` 的 `zodiac-pig` 占位 | `enabled: false`、payload 为空；`workLogActorPending` 写明「待交：亥猪的量化策略／回测／Polymarket 套利记录结构；启用前先有记录结构」 | 交易记录结构落地、本包建 `store/` 与记录声明后接线启用 |
 | `desktop/home/homeRoles.ts`、`desktop/pages/intelligence/agentHallAvatars.ts`、`catalogs/agentRoleCatalog.ts` 等显示映射 | 首页与殿的显示名册由注册表驱动：本包 manifest 落库后多出亥猪一格（预期占位）；这些显示映射与文案仍留产品 | 显示面收口（C3 或能力卡面迁入）时处理 |
 
-本包声明与产品角色表的一致性由产品侧 `products/market-intelligence/contracts/tradingDeskPackageManifest.test.ts`
+本包声明与产品角色表的一致性由产品侧 `products/crypto/contracts/tradingDeskPackageManifest.test.ts`
 逐项钉住（id / 唯一 lead / 显示元数据 / 技能归属 / 不提前删表 / 不含产品 id）。
 
 ## 守卫与验证
 
 - 包内：`pnpm exec vitest run capabilities/trading-desk`（`entry.test.ts` 4 条 + `expiryRegister.test.ts` 5 条）。
-- 产品侧漂移：`pnpm exec vitest run products/market-intelligence/contracts/tradingDeskPackageManifest.test.ts`（6 条）。
+- 产品侧漂移：`pnpm exec vitest run products/crypto/contracts/tradingDeskPackageManifest.test.ts`（6 条）。
 - 跨根与注册表：`platform/product-registry/dataLayerBoundary.test.ts`、`platform/capability-registry/capabilityRegistrySync.test.ts`、
   `platform/ai/agent/frameworks/dsh/capabilitySkillsRoots.test.ts`。
 - 打包对账：`scripts/release/capability-skills-packaging.test.mjs`、`platform/desktop/main/composition/productSkillsPackaging.test.ts`。

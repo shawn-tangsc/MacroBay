@@ -3,12 +3,12 @@
     "apps/desktop-shell/src/renderer/src/shell/workspace/workspaceLayout.css": 4,
     "apps/desktop-shell/src/renderer/src/styles.css": 34,
     "platform/ui/components/structured-text/structuredText.css": 1,
-    "products/market-intelligence/desktop/features/macro/economic-calendar/economicCalendar.css": 1,
-    "products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css": 1,
+    "products/crypto/desktop/features/macro/economic-calendar/economicCalendar.css": 1,
+    "products/crypto/desktop/pages/intelligence/cryptoDashboard.css": 1,
     "capabilities/briefing/ui/page/dailyBriefingGeneratedBanner.css": 1,
     "capabilities/briefing/ui/page/dailyBriefingShareCard.css": 22,
-    "products/market-intelligence/desktop/pages/intelligence/intelligence.css": 4,
-    "products/market-intelligence/desktop/pages/intelligence/marketAnalysisWorkspace.css": 3,
+    "products/crypto/desktop/pages/intelligence/intelligence.css": 4,
+    "products/crypto/desktop/pages/intelligence/marketAnalysisWorkspace.css": 3,
     "capabilities/data-sources/ui/intelligence-sources.css": 1
   },
   "total": 72

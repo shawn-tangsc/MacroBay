@@ -1,5 +1,5 @@
 {
-  "generatedFrom": "products/market-intelligence pre-switch real run (analysisModelPrompt.buildAnalysisMessages + analysisOutputValidator.validateAnalysisModelOutput + marketAnalysisLine.persist + conclusion notifier + capitalWorkLogContentOfRun/capitalWorkRecordOf)",
+  "generatedFrom": "products/crypto pre-switch real run (analysisModelPrompt.buildAnalysisMessages + analysisOutputValidator.validateAnalysisModelOutput + marketAnalysisLine.persist + conclusion notifier + capitalWorkLogContentOfRun/capitalWorkRecordOf)",
   "generatedAt": "2026-12-21T00:00:00.000Z",
   "snapshotHash": "80eaff80cbe28c726b5030d0c51db8b525626663fd27d380fdfae5363beb206a",
   "snapshotHashRecomputed": "80eaff80cbe28c726b5030d0c51db8b525626663fd27d380fdfae5363beb206a",

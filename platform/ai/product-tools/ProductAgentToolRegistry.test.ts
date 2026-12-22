@@ -7,8 +7,8 @@ describe('ProductAgentToolRegistry', () => {
     const registry = new ProductAgentToolRegistry()
     registry.registerToolMetadata({
       toolName: 'query_sentiment_snapshot',
-      productId: 'market-intelligence',
-      handlerId: 'market-intelligence.query-sentiment-snapshot',
+      productId: 'crypto',
+      handlerId: 'crypto.query-sentiment-snapshot',
       inputSchema: { type: 'object' },
       outputSchema: { type: 'object' },
       schemaVersion: 1,
@@ -21,8 +21,8 @@ describe('ProductAgentToolRegistry', () => {
     expect(() =>
       registry.registerToolMetadata({
         toolName: 'query_sentiment_snapshot',
-        productId: 'market-intelligence',
-        handlerId: 'market-intelligence.query-sentiment-snapshot',
+        productId: 'crypto',
+        handlerId: 'crypto.query-sentiment-snapshot',
         inputSchema: { type: 'object' },
         outputSchema: { type: 'object' },
         schemaVersion: 1,
@@ -36,7 +36,7 @@ describe('ProductAgentToolRegistry', () => {
 
   it('excludes installed products without declared tools or handlers', () => {
     const registry = new ProductAgentToolRegistry()
-    const packages = registry.listPackages(['sample-product', 'market-intelligence'])
+    const packages = registry.listPackages(['sample-product', 'crypto'])
     expect(packages).toEqual([])
   })
 
@@ -44,8 +44,8 @@ describe('ProductAgentToolRegistry', () => {
     const registry = new ProductAgentToolRegistry()
     registry.registerToolMetadata({
       toolName: 'get_source_health',
-      productId: 'market-intelligence',
-      handlerId: 'market-intelligence.get-source-health',
+      productId: 'crypto',
+      handlerId: 'crypto.get-source-health',
       inputSchema: { type: 'object' },
       outputSchema: { type: 'object' },
       schemaVersion: 1,
@@ -55,15 +55,15 @@ describe('ProductAgentToolRegistry', () => {
       requiresApproval: 'never'
     })
 
-    const [pkg] = registry.listPackages(['market-intelligence'])
+    const [pkg] = registry.listPackages(['crypto'])
     expect(pkg?.status).toBe('missing-handler')
   })
   it('carries the localized tool title into the package descriptor', () => {
     const registry = new ProductAgentToolRegistry()
     registry.registerToolMetadata({
       toolName: 'get_source_health',
-      productId: 'market-intelligence',
-      handlerId: 'market-intelligence.get-source-health',
+      productId: 'crypto',
+      handlerId: 'crypto.get-source-health',
       inputSchema: { type: 'object' },
       outputSchema: { type: 'object' },
       schemaVersion: 1,
@@ -74,7 +74,7 @@ describe('ProductAgentToolRegistry', () => {
       requiresApproval: 'never'
     })
 
-    const [pkg] = registry.listPackages(['market-intelligence'])
+    const [pkg] = registry.listPackages(['crypto'])
     expect(pkg?.tools[0]?.title).toEqual({ 'zh-CN': '情报源健康', 'en-US': 'Source health' })
   })
 })
@@ -82,8 +82,8 @@ describe('ProductAgentToolRegistry', () => {
 describe('ProductAgentToolRegistry write registrations', () => {
   const writeTool = {
     toolName: 'configure_source',
-    productId: 'market-intelligence',
-    handlerId: 'market-intelligence.configure-source',
+    productId: 'crypto',
+    handlerId: 'crypto.configure-source',
     inputSchema: { type: 'object' },
     outputSchema: { type: 'object' },
     schemaVersion: 1,
@@ -103,7 +103,7 @@ describe('ProductAgentToolRegistry write registrations', () => {
       handle: async () => ({ ok: true })
     })
 
-    const [pkg] = registry.listPackages(['market-intelligence'])
+    const [pkg] = registry.listPackages(['crypto'])
     expect(pkg?.status).toBe('available')
     expect(pkg?.tools[0]).toMatchObject({ readOnly: false, requiresApproval: 'always' })
   })
@@ -125,8 +125,8 @@ describe('ProductAgentToolRegistry write registrations', () => {
     const registry = new ProductAgentToolRegistry()
     registry.registerToolMetadata({
       toolName: 'get_health',
-      productId: 'market-intelligence',
-      handlerId: 'market-intelligence.get-health',
+      productId: 'crypto',
+      handlerId: 'crypto.get-health',
       inputSchema: { type: 'object' },
       outputSchema: { type: 'object' },
       schemaVersion: 1,
@@ -137,7 +137,7 @@ describe('ProductAgentToolRegistry write registrations', () => {
     })
     registry.registerToolMetadata(writeTool)
 
-    const [pkg] = registry.listPackages(['market-intelligence'])
+    const [pkg] = registry.listPackages(['crypto'])
     expect(pkg?.status).toBe('missing-handler')
   })
 })
@@ -145,7 +145,7 @@ describe('ProductAgentToolRegistry write registrations', () => {
 describe('ProductAgentToolRegistry.listResolvedRegistrations（旁路 MCP 的唯一取数口）', () => {
   const meta = (toolName: string, handlerId: string) => ({
     toolName,
-    productId: 'market-intelligence',
+    productId: 'crypto',
     handlerId,
     inputSchema: { type: 'object' as const },
     outputSchema: { type: 'object' as const },
@@ -162,12 +162,12 @@ describe('ProductAgentToolRegistry.listResolvedRegistrations（旁路 MCP 的唯
     registry.registerToolMetadata(meta('get_source_health', 'h2'))
     registry.registerToolMetadata(meta('get_dashboard_feed_status', 'h3')) // 没有 handler
     registry.registerHandler({
-      productId: 'market-intelligence',
+      productId: 'crypto',
       handlerId: 'h1',
       handle: async () => ({ ok: 1 })
     })
     registry.registerHandler({
-      productId: 'market-intelligence',
+      productId: 'crypto',
       handlerId: 'h2',
       handle: async () => ({ ok: 2 })
     })

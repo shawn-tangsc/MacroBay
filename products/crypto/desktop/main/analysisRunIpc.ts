@@ -10,7 +10,7 @@ import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun, type EventGroup } from '
 import { isCanonicalSignalTime } from '@capabilities/briefing/browser'
 import { isExactDataRecord } from '@capabilities/sentiment'
 
-const PRODUCT_ID = 'market-intelligence'
+const PRODUCT_ID = 'crypto'
 
 import type { AnalysisTriggerSource } from '@capabilities/briefing'
 import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'

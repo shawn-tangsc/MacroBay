@@ -47,9 +47,9 @@ const { profile, pagePath, harnessDir } = (() => {
 const screen = presentBootFailure({
   code: 'product-bootstrap-failed',
   stage: 'register-capabilities',
-  productId: 'market-intelligence',
+  productId: 'crypto',
   reason:
-    "Cannot find module '/Users/alice/project/AI/MacroBay/products/market-intelligence/product.manifest.ts' imported from /Users/alice/project/AI/MacroBay/platform/desktop/main/app.ts"
+    "Cannot find module '/Users/alice/project/AI/MacroBay/products/crypto/product.manifest.ts' imported from /Users/alice/project/AI/MacroBay/platform/desktop/main/app.ts"
 })
 writeFileSync(pagePath, renderBootFailurePage(screen, {
   locale: 'zh-CN',

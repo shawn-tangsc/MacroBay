@@ -2,7 +2,7 @@
 
 > 逐资产走四步：**四象限 → 谁在推（只用大户持仓比）→ 费率符号与松紧 → 下一拍看什么**。
 > 渲染契约（方向闭集 / 缺口三态 / 六个小标题）见
-> `products/market-intelligence/contracts/analystSharedWriting.ts`，不在此复写。
+> `products/crypto/contracts/analystSharedWriting.ts`，不在此复写。
 > **分析方式写在本文件下面，各角色自己一套，不与他人共用。**
 
 ## 分析顺序：逐资产，四步，一步不许省

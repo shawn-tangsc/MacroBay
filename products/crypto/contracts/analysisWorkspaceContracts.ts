@@ -1,6 +1,6 @@
 /** 产品工作区身份规则：一个事件组复用一个普通会话，自动分析不创建会话。 */
 export const analysisWorkspacePolicy = Object.freeze({
-  productId: 'market-intelligence',
+  productId: 'crypto',
   agentId: 'crypto-market-analyst',
   sessionBindingPrefix: 'market-analysis-follow-up:',
   generalSessionBinding: 'market-analysis-conversation',

@@ -25,7 +25,7 @@ import {
 const ROOT = resolve(__dirname, '../..')
 const SCAN_ROOTS = ['apps', 'platform', 'products']
 /** 导出件是纸面配色，按设计不跟随主题；门禁把它排除，这里也必须排除，否则会收到一条假 red。 */
-const EXPORTED_FILE = 'products/market-intelligence/desktop/pages/intelligence/dailyBriefingShareCard.css'
+const EXPORTED_FILE = 'products/crypto/desktop/pages/intelligence/dailyBriefingShareCard.css'
 
 function collectCssFiles(directory: string, out: string[]): void {
   for (const name of readdirSync(directory)) {

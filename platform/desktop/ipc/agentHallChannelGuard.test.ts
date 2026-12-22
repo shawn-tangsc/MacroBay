@@ -66,5 +66,6 @@ describe('agentHall.* 平台通道', () => {
     expect(handler).not.toContain('productIpcInvoke')
     expect(handler).not.toContain('products.invoke')
     expect(handler).not.toContain('market-intelligence')
+    expect(handler).not.toContain('crypto')
   })
 })

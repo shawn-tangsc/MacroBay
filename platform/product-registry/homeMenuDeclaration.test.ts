@@ -60,11 +60,11 @@ describe('默认首页声明', () => {
 
   it('反向：两处都声明时必须被这条判据抓出来（红线不是写着好看的）', () => {
     const twoHomes = homeDeclarations([
-      { id: 'market-intelligence', shellContributions: { menuPages: [{ id: 'intelligence', home: true, order: 10 }] } },
+      { id: 'crypto', shellContributions: { menuPages: [{ id: 'intelligence', home: true, order: 10 }] } },
       { id: 'another-product', shellContributions: { menuPages: [{ id: 'overview', home: true, order: 10 }] } }
     ])
 
-    expect(twoHomes).toEqual(['market-intelligence/intelligence', 'another-product/overview'])
+    expect(twoHomes).toEqual(['crypto/intelligence', 'another-product/overview'])
     expect(twoHomes.length).toBeGreaterThan(1)
   })
 

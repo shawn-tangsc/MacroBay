@@ -11,7 +11,7 @@ import {
 } from './channelAgentDirectory'
 
 const manifest = {
-  id: 'market-intelligence',
+  id: 'crypto',
   agents: [
     { id: 'zodiac-rat', title: '子鼠 · 行情观察台', description: '行情观察' },
     { id: 'publish-writer-molin', title: '墨鳞 · 观点评论' }

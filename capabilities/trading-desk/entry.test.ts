@@ -41,7 +41,7 @@ export function unexpectedRootEntries(names: readonly string[]): readonly string
 describe('trading-desk 运行时入口的两个判据先跑红', () => {
   it('红：入口引用 .tsx / 产品代码时判据要报出来', () => {
     expect(runtimeEntryProblems("export { DeskCard } from './DeskCard.tsx'")).toEqual(['引用了 .tsx'])
-    expect(runtimeEntryProblems("import { x } from '../../../products/market-intelligence/contracts/x'"))
+    expect(runtimeEntryProblems("import { x } from '../../../products/crypto/contracts/x'"))
       .toEqual(['import 了产品代码'])
     expect(runtimeEntryProblems("import { Button } from 'antd'")).toEqual(['引用了 antd'])
   })

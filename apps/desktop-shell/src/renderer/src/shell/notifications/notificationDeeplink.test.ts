@@ -10,7 +10,7 @@ import { resolveNotificationNavigation } from './notificationDeeplink'
  * 这几条钉的是优先级，不是实现：改优先级时先改这里，别让读者被送到别处。
  */
 describe('resolveNotificationNavigation', () => {
-  const products = [{ productId: 'market-intelligence', routePath: '/market-intelligence/intelligence' }]
+  const products = [{ productId: 'crypto', notificationNamespace: 'market-intelligence', routePath: '/crypto/intelligence' }]
 
   it('sends a settings deeplink to that section, even when a product id is also present', () => {
     expect(
@@ -70,8 +70,8 @@ describe('resolveNotificationNavigation', () => {
         products
       )
     ).toEqual({
-      navKey: '/market-intelligence/intelligence',
-      settingsDrawer: { productId: 'market-intelligence', menuId: 'sources', routePath: '/market-intelligence/intelligence' }
+      navKey: '/crypto/intelligence',
+      settingsDrawer: { productId: 'market-intelligence', menuId: 'sources', routePath: '/crypto/intelligence' }
     })
 
     // 产品没在这一版注册（没有唯一产品页）→ 不导航，也不回落到任何面板。
@@ -87,11 +87,11 @@ describe('resolveNotificationNavigation', () => {
     // 产品页的 navKey 是注册表的 routePath，不是 manifest 里的 pageId。
     expect(
       resolveNotificationNavigation({ pageId: 'daily-briefing', productId: 'market-intelligence' }, products)
-    ).toEqual({ navKey: '/market-intelligence/intelligence' })
+    ).toEqual({ navKey: '/crypto/intelligence' })
   })
 
   it('refuses to guess when one product has several top-level pages', () => {
-    const two = [...products, { productId: 'market-intelligence', routePath: '/market-intelligence/calendar' }]
+    const two = [...products, { productId: 'crypto', notificationNamespace: 'market-intelligence', routePath: '/crypto/calendar' }]
     // 点哪一个都是猜，猜错比不跳更糟。
     expect(resolveNotificationNavigation({ pageId: 'daily-briefing', productId: 'market-intelligence' }, two)).toBeNull()
   })
@@ -144,7 +144,10 @@ describe('the resolved page key exists in the registry main actually serves', ()
   const briefing = { pageId: 'daily-briefing', productId: 'market-intelligence' } as const
 
   it('lands on the route path the generator publishes, not on a hand-written key', () => {
-    const entries = productMenuEntries.filter((entry) => entry.productId === briefing.productId)
+    const entries = productMenuEntries.filter(
+      (entry) => entry.productId === briefing.productId
+        || (entry.notificationNamespace ?? entry.productId) === briefing.productId
+    )
     expect(entries).toHaveLength(1)
     expect(resolveNotificationNavigation(briefing, productMenuEntries)).toEqual({ navKey: entries[0]!.routePath })
   })

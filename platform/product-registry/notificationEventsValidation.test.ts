@@ -6,7 +6,7 @@ import type { ProductManifest } from '../product-manifest'
 import { buildGeneratedProductRegistry } from './generate'
 import { ProductRegistryValidationError, validateDiscoveredProductManifest } from './validate'
 
-const productDir = resolve(process.cwd(), 'products/market-intelligence')
+const productDir = resolve(process.cwd(), 'products/crypto')
 
 /**
  * 通知事件声明的生成期校验（契约 §3）。这些形状错误在运行期只表现为「读者收不到」或
@@ -14,7 +14,8 @@ const productDir = resolve(process.cwd(), 'products/market-intelligence')
  */
 function manifestWith(notificationEvents: unknown): ProductManifest {
   return {
-    id: 'market-intelligence',
+    id: 'crypto',
+    notificationNamespace: 'market-intelligence',
     name: { 'zh-CN': '行情情报', 'en-US': 'Market Intelligence' },
     version: '0.0.1',
     shellContributions: { menuPages: [], settingsSections: [] },
@@ -35,7 +36,7 @@ function manifestWith(notificationEvents: unknown): ProductManifest {
 }
 
 function validate(manifest: ProductManifest): void {
-  validateDiscoveredProductManifest('market-intelligence', productDir, manifest, new Set(), new Set(), new Set())
+  validateDiscoveredProductManifest('crypto', productDir, manifest, new Set(), new Set(), new Set())
 }
 
 function event(overrides: Record<string, unknown> = {}): Record<string, unknown> {

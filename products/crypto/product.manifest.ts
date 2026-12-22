@@ -19,8 +19,13 @@ import { marketIntelligenceServiceRoutes } from './contracts/productServiceRoute
  */
 export const moduleSignalNotificationMergeWindowMs = 2 * 60 * 60 * 1_000
 
-export const marketIntelligenceProductManifest = {
-  id: 'market-intelligence',
+export const cryptoProductManifest = {
+  id: 'crypto',
+  /**
+   * 通知事件、批准表、producer claims 与文案键仍用旧命名空间（签署表不可动，旧通知记录不迁移）。
+   * 平台只在这组通知身份上用这个命名空间；产品身份与目录是 `crypto`。
+   */
+  notificationNamespace: 'market-intelligence',
   name: { 'zh-CN': '数字货币', 'en-US': 'Crypto' },
   version: '0.5.1',
   description: 'Market intelligence collection, assessment, and workspace.',

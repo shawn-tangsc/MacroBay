@@ -12,7 +12,7 @@ import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
  *
  * 判据：源码里出现「三个以上状态字面量连成数组/联合」的地方，只允许契约那一处。
  */
-const PRODUCT = resolve(process.cwd(), 'products/market-intelligence')
+const PRODUCT = resolve(process.cwd(), 'products/crypto')
 const CONTRACT = 'contracts/macro/marketCalendarQueryContracts.ts'
 
 function productionFiles(dir: string, out: string[] = []): string[] {

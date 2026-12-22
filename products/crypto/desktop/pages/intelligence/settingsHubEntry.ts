@@ -18,6 +18,6 @@ const SHELL_MENU_ENTRIES: Readonly<Record<string, SettingsHubEntryId>> = Object.
 export function settingsHubEntryFromShellNavigation(
   detail: Readonly<{ productId?: string; menuId?: string }> | undefined
 ): SettingsHubEntryId | undefined {
-  if (detail?.productId !== 'market-intelligence' || detail.menuId === undefined) return undefined
+  if (detail?.productId !== 'crypto' || detail.menuId === undefined) return undefined
   return SHELL_MENU_ENTRIES[detail.menuId]
 }

@@ -8,8 +8,8 @@ describe('registerProductAgentToolRegistrations', () => {
     const registry = new ProductAgentToolRegistry()
     registerProductAgentToolRegistrations(registry, [{
       toolName: 'get_source_health',
-      productId: 'market-intelligence',
-      handlerId: 'market-intelligence.get-source-health',
+      productId: 'crypto',
+      handlerId: 'crypto.get-source-health',
       inputSchema: { type: 'object', properties: {} },
       outputSchema: { type: 'object' },
       schemaVersion: 1,
@@ -19,7 +19,7 @@ describe('registerProductAgentToolRegistrations', () => {
       requiresApproval: 'never'
     }])
 
-    expect(registry.listToolsForProduct('market-intelligence').map((tool) => tool.toolName))
+    expect(registry.listToolsForProduct('crypto').map((tool) => tool.toolName))
       .toEqual(['get_source_health'])
   })
 })

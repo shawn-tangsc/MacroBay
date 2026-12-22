@@ -188,17 +188,17 @@ async function settle(turns = 12): Promise<void> {
 describe('P2-03 F1：独立页窗渲染真实页面正文', { timeout: SHELL_RENDER_TIMEOUT_MS }, () => {
   it('③ renders a product fixture page body through the real dynamic-import loader', async () => {
     const fixtureEntries: GeneratedProductMenuEntry[] = [{
-      id: 'dashboard', productId: 'market-intelligence', productName: { 'zh-CN': '情报模块', 'en-US': 'Market Intelligence' },
+      id: 'dashboard', productId: 'crypto', productName: { 'zh-CN': '情报模块', 'en-US': 'Market Intelligence' },
       title: { 'zh-CN': '行情面板', 'en-US': 'Market dashboard' }, icon: 'chart-candlestick', order: 1,
-      routePath: '/market-intelligence/dashboard',
+      routePath: '/crypto/dashboard',
       load: async () => ({
-        default: () => createElement('div', { 'data-fixture-page': 'market-intelligence.dashboard' }, 'Market dashboard fixture body')
+        default: () => createElement('div', { 'data-fixture-page': 'crypto.dashboard' }, 'Market dashboard fixture body')
       })
     }]
     const harness = createDetachedPageHarness({ productEntries: fixtureEntries })
     // 用注入的产品菜单条目装配页窗 provider（生产缺省取生成注册表）
     const provider = createWorkspacePageContentProvider({ menuEntries: fixtureEntries })
-    const body = provider.render({ pageId: 'market-intelligence.dashboard', menuKey: '/market-intelligence/dashboard', language: 'en-US', active: true })
+    const body = provider.render({ pageId: 'crypto.dashboard', menuKey: '/crypto/dashboard', language: 'en-US', active: true })
     expect(body).not.toBeNull()
 
     container = document.createElement('div')
@@ -208,8 +208,8 @@ describe('P2-03 F1：独立页窗渲染真实页面正文', { timeout: SHELL_REN
     await act(async () => { current.render(createElement('div', null, body)) })
     await settle(20)
 
-    expect(container.querySelector('[data-page-body="market-intelligence.dashboard"]')).not.toBeNull()
-    expect(container.querySelector('[data-fixture-page="market-intelligence.dashboard"]')).not.toBeNull()
+    expect(container.querySelector('[data-page-body="crypto.dashboard"]')).not.toBeNull()
+    expect(container.querySelector('[data-fixture-page="crypto.dashboard"]')).not.toBeNull()
     expect(container.textContent ?? '').toContain('Market dashboard fixture body')
     expect(harness.productEntries).toBe(fixtureEntries)
   })

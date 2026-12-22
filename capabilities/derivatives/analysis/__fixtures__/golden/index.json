@@ -1,5 +1,5 @@
 {
-  "generatedFrom": "products/market-intelligence pre-switch real run (analysisModelPrompt + analysisOutputValidator + frozenEvidenceForRun + marketAnalysisLine.persist + conclusion request + recordDragonHallEntry + analysisWorkLogContentOfRun)",
+  "generatedFrom": "products/crypto pre-switch real run (analysisModelPrompt + analysisOutputValidator + frozenEvidenceForRun + marketAnalysisLine.persist + conclusion request + recordDragonHallEntry + analysisWorkLogContentOfRun)",
   "generatedAt": "2026-12-20T16:58:11.540Z",
   "runId": "mi-ar-golden-open-interest-1",
   "snapshotHash": "3d04e7305e1693a2b7b8688a837f9d6c2408fdd12edf56fae601fd041d8dca5c",

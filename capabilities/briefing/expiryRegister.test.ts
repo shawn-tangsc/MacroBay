@@ -15,8 +15,8 @@ import { DAILY_BRIEFING_JOB } from './jobs/ids'
  * 4. 产品侧只留展示/挂载文件；README 登记剩余项与到期条件。
  */
 const ROOT = join(import.meta.dirname, '../..')
-const PRODUCT_DAILY = join(ROOT, 'products/market-intelligence/service/intelligence/daily-briefing')
-const PRODUCT_IPC = join(ROOT, 'products/market-intelligence/service/intelligence/ipc')
+const PRODUCT_DAILY = join(ROOT, 'products/crypto/service/intelligence/daily-briefing')
+const PRODUCT_IPC = join(ROOT, 'products/crypto/service/intelligence/ipc')
 
 describe('briefing 临时件与到期登记', () => {
   it('产品 daily-briefing/ 只剩测试：0 个非测试实现或转发壳', () => {
@@ -35,8 +35,8 @@ describe('briefing 临时件与到期登记', () => {
     expect(configure).toContain("import { registerDailyBriefingIpc } from '../ipc/registerDailyBriefingIpc'")
     expect(configure).toContain('ports.ipc.register')
     for (const file of [
-      'products/market-intelligence/service/bootstrap.ts',
-      'products/market-intelligence/service/intelligence/intelligenceModule.ts'
+      'products/crypto/service/bootstrap.ts',
+      'products/crypto/service/intelligence/intelligenceModule.ts'
     ]) {
       expect(existsSync(join(ROOT, file)), `${file} 已随产品旧装配层删除`).toBe(false)
     }
@@ -51,9 +51,9 @@ describe('briefing 临时件与到期登记', () => {
 
   it('产品侧只保留展示/挂载文件，README 登记了剩余项与到期条件', () => {
     for (const display of [
-      'products/market-intelligence/desktop/shared/ipc/marketAnalysisBriefingSanitizer.ts'
+      'products/crypto/desktop/shared/ipc/marketAnalysisBriefingSanitizer.ts'
     ]) expect(existsSync(join(ROOT, display)), display).toBe(true)
-    expect(existsSync(join(ROOT, 'products/market-intelligence/desktop/pages/briefing-poster'))).toBe(false)
+    expect(existsSync(join(ROOT, 'products/crypto/desktop/pages/briefing-poster'))).toBe(false)
     const readme = readFileSync(join(ROOT, 'capabilities/briefing/README.md'), 'utf8')
     for (const token of ['仍留产品侧与到期条件', 'briefing.briefing-poster', 'windowEntries', 'briefingUiText', 'expiryRegister.test.ts']) {
       expect(readme, `README 缺 ${token}`).toContain(token)

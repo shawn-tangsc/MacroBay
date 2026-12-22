@@ -32,7 +32,7 @@ describe('dashboardFeedStatusClient 的诊断码', () => {
 
   it('渲染层不拿 reason 做判定或显示（只允许出现在客户端与契约里）', () => {
     for (const path of [
-      'products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx',
+      'products/crypto/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx',
       'capabilities/market-watch/ui/useDashboardFeedStatus.ts',
       'capabilities/market-watch/ui/CrossAssetObservationPanel.tsx'
     ]) {

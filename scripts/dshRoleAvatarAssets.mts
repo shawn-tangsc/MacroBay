@@ -6,16 +6,16 @@
  * 平台只读生成物。写手、小弟没有图片头像，不在此表（建 bot 时退回图形头像）。
  */
 export const agentAvatarAssets: Readonly<Record<string, string>> = Object.freeze({
-  'zodiac-rat': 'products/market-intelligence/desktop/pages/intelligence/assets/agent-rat.jpg',
-  'zodiac-ox': 'products/market-intelligence/desktop/pages/intelligence/assets/agent-ox.jpg',
-  'zodiac-tiger': 'products/market-intelligence/desktop/pages/intelligence/assets/agent-tiger.jpg',
-  'zodiac-rabbit': 'products/market-intelligence/desktop/pages/intelligence/assets/agent-rabbit.jpg',
-  'zodiac-dragon': 'products/market-intelligence/desktop/pages/intelligence/assets/agent-dragon.jpg',
-  'zodiac-snake': 'products/market-intelligence/desktop/pages/intelligence/assets/agent-snake.jpg',
-  'zodiac-horse': 'products/market-intelligence/desktop/pages/intelligence/assets/agent-horse.jpg',
-  'zodiac-goat': 'products/market-intelligence/desktop/pages/intelligence/assets/agent-goat.jpg',
-  'zodiac-monkey': 'products/market-intelligence/desktop/pages/intelligence/assets/agent-monkey.jpg',
-  'zodiac-rooster': 'products/market-intelligence/desktop/pages/intelligence/assets/agent-rooster.jpg',
+  'zodiac-rat': 'products/crypto/desktop/pages/intelligence/assets/agent-rat.jpg',
+  'zodiac-ox': 'products/crypto/desktop/pages/intelligence/assets/agent-ox.jpg',
+  'zodiac-tiger': 'products/crypto/desktop/pages/intelligence/assets/agent-tiger.jpg',
+  'zodiac-rabbit': 'products/crypto/desktop/pages/intelligence/assets/agent-rabbit.jpg',
+  'zodiac-dragon': 'products/crypto/desktop/pages/intelligence/assets/agent-dragon.jpg',
+  'zodiac-snake': 'products/crypto/desktop/pages/intelligence/assets/agent-snake.jpg',
+  'zodiac-horse': 'products/crypto/desktop/pages/intelligence/assets/agent-horse.jpg',
+  'zodiac-goat': 'products/crypto/desktop/pages/intelligence/assets/agent-goat.jpg',
+  'zodiac-monkey': 'products/crypto/desktop/pages/intelligence/assets/agent-monkey.jpg',
+  'zodiac-rooster': 'products/crypto/desktop/pages/intelligence/assets/agent-rooster.jpg',
   'zodiac-dog': 'assets/avatars/zodiac-dog.jpg',
-  'zodiac-pig': 'products/market-intelligence/desktop/pages/intelligence/assets/agent-pig.jpg'
+  'zodiac-pig': 'products/crypto/desktop/pages/intelligence/assets/agent-pig.jpg'
 })

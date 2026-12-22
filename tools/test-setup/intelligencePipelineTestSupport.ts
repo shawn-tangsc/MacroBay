@@ -2,7 +2,7 @@
  * 测试用装配助手：原产品壳 `application/intelligencePipeline.ts`、`intelligenceSourcesService.ts`、
  * `intelligenceSourceConnectivity.ts` 删除后，单测仍需同一组注入值（产品 id、判读端口、适配器、
  * 跨能力探针表、连接探测端口）。只给测试用；生产装配在
- * `products/market-intelligence/service/intelligence/intelligenceModuleStores.ts`。
+ * `products/crypto/service/intelligence/intelligenceModuleStores.ts`。
  */
 import type { RuntimeStateRecord } from '@platform/jobs'
 import {

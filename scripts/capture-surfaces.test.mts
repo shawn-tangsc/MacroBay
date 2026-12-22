@@ -225,7 +225,7 @@ describe('the capture-only exemption is structural, not a comment', () => {
 describe('capture-only entries can only name one exact file', () => {
   it('refuses a glob, a directory, a regex and a bare path', () => {
     expect(captureSurfacePathProblem('products/**/*.tsx')).not.toBeNull()
-    expect(captureSurfacePathProblem('products/market-intelligence/desktop/pages/intelligence/')).not.toBeNull()
+    expect(captureSurfacePathProblem('products/crypto/desktop/pages/intelligence/')).not.toBeNull()
     expect(captureSurfacePathProblem('products/.*\\.tsx')).not.toBeNull()
     expect(captureSurfacePathProblem('./capabilities/briefing/ui/page/BriefingPosterWindow.tsx')).not.toBeNull()
     expect(captureSurfacePathProblem('/capabilities/briefing/ui/page/BriefingPosterWindow.tsx')).not.toBeNull()
@@ -233,7 +233,7 @@ describe('capture-only entries can only name one exact file', () => {
 
   it('refuses a path that is not a single existing .tsx file', () => {
     expect(captureSurfacePathProblem('capabilities/briefing/ui/page/Missing.tsx')).toBe('文件不存在')
-    expect(captureSurfacePathProblem('products/market-intelligence')).toBe('必须是 .tsx 文件')
+    expect(captureSurfacePathProblem('products/crypto')).toBe('必须是 .tsx 文件')
     expect(captureSurfacePathProblem('scripts/body-prose-baseline.json')).toBe('必须是 .tsx 文件')
   })
 

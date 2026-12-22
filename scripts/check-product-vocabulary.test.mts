@@ -19,7 +19,7 @@ import {
 
 describe('产品词守卫', () => {
   it('认得产品概念：事件 id、产品包名、模块名、资产缩写', () => {
-    expect(isProductVocabulary("import { x } from '@products/market-intelligence/product.manifest'")).toBe(true)
+    expect(isProductVocabulary("import { x } from '@products/crypto/product.manifest'")).toBe(true)
     expect(isProductVocabulary("import { x } from '@products/index'")).toBe(true)
     expect(isProductVocabulary("import { x } from '../../products/whatever'")).toBe(true)
     expect(isProductVocabulary("eventTypeId: 'market-intelligence.briefing.failed'")).toBe(true)
@@ -58,8 +58,8 @@ describe('产品词守卫', () => {
     expect(productVocabularyLine("import { x } from '@products/generated/shellRegistry'")).toBe(false)
     expect(productVocabularyLine("import { x } from '@products/generated/productServiceRoutes'")).toBe(false)
     expect(productVocabularyLine("import { x } from '@products/index'")).toBe(true)
-    expect(productVocabularyLine("import { x } from '@products/market-intelligence/product.manifest'")).toBe(true)
-    expect(productVocabularyLine("const p = '../../products/market-intelligence'")).toBe(true)
+    expect(productVocabularyLine("import { x } from '@products/crypto/product.manifest'")).toBe(true)
+    expect(productVocabularyLine("const p = '../../products/crypto'")).toBe(true)
     expect(productVocabularyLine("const p = '../../products/whatever'")).toBe(true)
     // 同一行里生成接缝 + 别的产品词仍红。
     expect(productVocabularyLine("import { x } from '@products/generated/shellRegistry'; const n = 'briefing'")).toBe(true)

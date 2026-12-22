@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest'
  * 其它任何**真实引用**（import/调用/配置值）都红。
  */
 const REPO_ROOT = process.cwd()
-const PRODUCT_ROOT = resolve(REPO_ROOT, 'products/market-intelligence')
+const PRODUCT_ROOT = resolve(REPO_ROOT, 'products/crypto')
 /** 同步运行日志的任务名/已下线 id 清单已迁入 data-sources，扫描面跟着过去。 */
 const DATA_SOURCES_AUDIT = resolve(REPO_ROOT, 'capabilities/data-sources/audit')
 const RETIRED = ['refreshNarwhalCalendarTick', 'refreshNarwhalCalendarSweep']

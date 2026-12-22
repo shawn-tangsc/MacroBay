@@ -70,16 +70,16 @@
     "apps/desktop-shell/src/renderer/src/shell/workspace/workspaceWindowSurfaces.tsx :: windowHostUnavailableHint": 1,
     "platform/ui/components/state/StateView.tsx :: DisabledHint": 1,
     "platform/ui/components/state/StateView.tsx :: providerDisabledHint": 1,
-    "products/market-intelligence/desktop/features/industry/cross-asset/crossAssetStatusRows.tsx :: notConnectedHint": 2,
+    "products/crypto/desktop/features/industry/cross-asset/crossAssetStatusRows.tsx :: notConnectedHint": 2,
     "capabilities/briefing/ui/page/DailyBriefingContent.tsx :: pages.intelligence.portal.dashboard.dailyBriefing.aiSettings.webSearchOffHint": 1,
     "capabilities/briefing/ui/page/DailyBriefingContent.tsx :: webSearchOffHint": 1,
     "capabilities/briefing/ui/page/DailyBriefingGeneratedBanner.tsx :: pendingHint": 1,
     "capabilities/briefing/ui/page/DailyBriefingGeneratingStates.tsx :: generateHint": 1,
     "capabilities/briefing/ui/page/DailyBriefingGeneratingStates.tsx :: pages.intelligence.portal.dashboard.dailyBriefing.generateHint": 1,
     "capabilities/briefing/ui/page/DailyBriefingGenerationTimeline.tsx :: waitingHint": 1,
-    "products/market-intelligence/desktop/pages/intelligence/LatestAnalysisConclusionCard.tsx :: latestConclusionHint": 1,
-    "products/market-intelligence/desktop/pages/intelligence/MarketAnalysisSettingsDialog.tsx :: analysisEnabledHint": 1,
-    "products/market-intelligence/desktop/pages/intelligence/MarketAnalysisTimeline.tsx :: analysisOffHint": 1,
+    "products/crypto/desktop/pages/intelligence/LatestAnalysisConclusionCard.tsx :: latestConclusionHint": 1,
+    "products/crypto/desktop/pages/intelligence/MarketAnalysisSettingsDialog.tsx :: analysisEnabledHint": 1,
+    "products/crypto/desktop/pages/intelligence/MarketAnalysisTimeline.tsx :: analysisOffHint": 1,
     "capabilities/event-watch/ui/calendarSettings/calendarLandedCountriesRow.tsx :: fullHint": 1,
     "capabilities/event-watch/ui/calendarSettings/calendarLandedCountriesRow.tsx :: pages.intelligence.notification.countries.fullHint": 1,
     "capabilities/data-sources/ui/ProviderDetail.tsx :: emptyHint": 1,
@@ -90,6 +90,6 @@
     "capabilities/data-sources/ui/SyncRunSection.tsx :: oldRecordNote": 2,
     "capabilities/data-sources/ui/SyncRunSection.tsx :: settings.intelligenceSources.syncRun.noSourceHint": 2,
     "capabilities/data-sources/ui/SyncRunSection.tsx :: settings.intelligenceSources.syncRun.oldRecordNote": 2,
-    "products/market-intelligence/desktop/pages/intelligence/AnalysisDashboardConclusionCard.tsx :: analysisOffHint": 1
+    "products/crypto/desktop/pages/intelligence/AnalysisDashboardConclusionCard.tsx :: analysisOffHint": 1
   }
 }

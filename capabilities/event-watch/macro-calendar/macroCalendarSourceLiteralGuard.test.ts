@@ -21,7 +21,7 @@ import { describe, expect, it } from 'vitest'
  *
  * 基线与本用例同一笔提交；不带基线就是出生即红的门禁。
  */
-const PRODUCT = resolve(process.cwd(), 'products/market-intelligence')
+const PRODUCT = resolve(process.cwd(), 'products/crypto')
 /** 扫描根的**期望值**：改扫描根必须同时改这里，diff 里藏不住。 */
 const EXPECTED_ROOTS = Object.freeze([
   'desktop',

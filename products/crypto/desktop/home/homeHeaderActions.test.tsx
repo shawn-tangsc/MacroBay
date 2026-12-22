@@ -155,7 +155,7 @@ describe('HomeHeaderActions（首页页头两颗按钮）', () => {
     await openMenu()
     await choose(text.runTarget.options['fear-greed'])
 
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', 'marketAnalysis.requestInitialAnalysis', {
+    expect(invoke).toHaveBeenCalledWith('crypto', 'marketAnalysis.requestInitialAnalysis', {
       mode: 'refresh',
       moduleId: 'fear-greed'
     })

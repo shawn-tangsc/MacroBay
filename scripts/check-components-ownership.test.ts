@@ -413,7 +413,7 @@ describe('已合并进 origin/main 的提交不再判', () => {
     message: 'feat: the whole 0.4.0 line, squashed',
     authorDate: AFTER,
     // squash 合并里组件改动是真的，逐笔 trailer 结构上留不下来。
-    files: [`${COMPONENTS_DIR}/popover/popover.tsx`, 'products/market-intelligence/service/x.ts']
+    files: [`${COMPONENTS_DIR}/popover/popover.tsx`, 'products/crypto/service/x.ts']
   })
 
   it('skips a commit that is on origin/main, and still flags the same commit when it is not', () => {

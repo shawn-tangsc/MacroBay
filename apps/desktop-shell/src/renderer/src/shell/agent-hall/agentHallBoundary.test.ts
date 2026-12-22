@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest'
 const HALL_DIR = import.meta.dirname
 const REPO_ROOT = join(HALL_DIR, '../../../../../..')
 
-const FORBIDDEN_WORDS = ['生肖', '小道童', '祖师爷', 'zodiac', 'market-intelligence', 'products/', 'workLogActors']
+const FORBIDDEN_WORDS = ['生肖', '小道童', '祖师爷', 'zodiac', 'market-intelligence', 'crypto', 'products/', 'workLogActors']
 const FORBIDDEN_IMPORTS = ['products/', '@products/']
 
 function sourceFiles(directory: string, out: string[] = []): string[] {

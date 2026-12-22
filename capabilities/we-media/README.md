@@ -214,7 +214,7 @@
 - `platform/product-registry/dataLayerBoundary.test.ts`：分层方向（G2/G3/G5/G6），G3 放行 `capability.manifest.ts` 纯数据入口。
 - `platform/ai/agent/frameworks/dsh/capabilitySkillsRoots.test.ts`：包内技能根与跨根同名技能。
 - `scripts/release/capability-skills-packaging.test.mjs`：`electron-builder.yml` 每包一条显式 `extraResources`（正反向）与禁止通配。
-- `products/market-intelligence/contracts/weMediaPackageManifest.test.ts`：包声明与产品角色表逐项一致、产品表不再自己定义 7 行。
+- `products/crypto/contracts/weMediaPackageManifest.test.ts`：包声明与产品角色表逐项一致、产品表不再自己定义 7 行。
 - `capabilities/we-media/entry.test.ts`：入口纯度（`ui` 传递依赖无 node-only；包内不许引用自己的 `ui` 入口）。
 - `ui/postRunDetail/postRunDesignFreeze.test.ts`：`PostRunDetailBody.tsx` 与 `postRunDetail.css` 的设计冻结 sha256；CSS 唯一份（扫能力包 `ui/` 与产品殿目录）。
 - `ui/postRunDetail/postGenerationDetail.guards.test.tsx`：两页的类名白名单（只用 `post-run*`）。

@@ -46,7 +46,7 @@
   },
   "--mi-conclusion-direction": {
     "injectedBy": "AnalysisConclusionDetail.tsx:87（另 LatestAnalysisConclusionCard.tsx:98、AnalysisDirectionsBlock.tsx:46）",
-    "file": "products/market-intelligence/desktop/pages/intelligence/AnalysisConclusionDetail.tsx",
+    "file": "products/crypto/desktop/pages/intelligence/AnalysisConclusionDetail.tsx",
     "reason": "注入的值本身是 var(<方向策略里的颜色 token>)，方向是数据不是主题；静态 CSS 写不出「跟着这条结论的方向转色」。"
   },
   "--chat-message-font-size": {
@@ -86,7 +86,7 @@
   },
   "--mi-badge-color": {
     "injectedBy": "AnalysisEntryBadge.tsx:14",
-    "file": "products/market-intelligence/desktop/pages/intelligence/AnalysisEntryBadge.tsx",
+    "file": "products/crypto/desktop/pages/intelligence/AnalysisEntryBadge.tsx",
     "reason": "一行一个值：取 analysisPosterBadges 表里那枚的 colorToken（十二枚各不相同），把它转成 --mi-badge-color 供 CSS 染描边；静态定义只能写死其中一枚。"
   },
   "--mi-clock-flow-gradient": {

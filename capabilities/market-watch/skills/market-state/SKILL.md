@@ -92,7 +92,7 @@
 ## 怎么写
 
 三档方向、动作三件套、缺口三态、六个小标题与顺序——**共用写规则只有一份**，见
-`products/market-intelligence/contracts/analystSharedWriting.ts`（agent instructions 会带上它），
+`products/crypto/contracts/analystSharedWriting.ts`（agent instructions 会带上它），
 本文件不复写。补充三条只属于这一档的：
 
 1. **先给状态，再给强弱**：一句话说清「现在是偏多/偏空/震荡，哪条腿带头」，再给读数。

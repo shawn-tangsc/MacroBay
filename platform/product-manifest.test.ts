@@ -16,8 +16,8 @@ describe('ProductAgentToolRegistration', () => {
   it('supports registrations with schema, timeout, read-only, and temporal-boundary fields', () => {
     const registration: ProductAgentToolRegistration = {
       toolName: 'market_intelligence.query_sentiment_snapshot',
-      productId: 'market-intelligence',
-      handlerId: 'market-intelligence.query-sentiment-snapshot',
+      productId: 'crypto',
+      handlerId: 'crypto.query-sentiment-snapshot',
       inputSchema: {
         type: 'object',
         properties: {

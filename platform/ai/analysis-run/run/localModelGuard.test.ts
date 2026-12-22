@@ -64,7 +64,7 @@ describe('这次分析要用的模型允许吗', () => {
 })
 
 describe('判据只有一处：两条线共用，不许各写一份', () => {
-  const sourceRoot = join(process.cwd(), 'products/market-intelligence')
+  const sourceRoot = join(process.cwd(), 'products/crypto')
   const platformRoot = join(process.cwd(), 'platform/ai/analysis-run')
   const walk = (dir: string): string[] => readdirSync(dir).flatMap(entry => {
     const full = join(dir, entry)

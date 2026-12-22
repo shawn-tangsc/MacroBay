@@ -90,8 +90,8 @@ Product manifests should declare local IDs and local module paths only.
 
 The generated registry step derives:
 
-- global IDs such as `market-intelligence.insights`
-- product routes such as `/market-intelligence/insights`
+- global IDs such as `crypto.insights`
+- product routes such as `/crypto/insights`
 - shell-ready dynamic import entries
 
 Directory and entry rules:
@@ -128,4 +128,4 @@ These files:
 
 ## Installed Products
 
-- [Market Intelligence](./market-intelligence/README.md)
+- [Market Intelligence](./crypto/README.md)

@@ -361,13 +361,13 @@
 
 | 留产品的部分 | 在哪 | 到期条件 |
 |---|---|---|
-| 产品文案表（含日历与设置文案） | `products/market-intelligence/desktop/shared/i18n/**` | settings-hub 切换（S10/S9）后删已迁旧键；包内设置文案已自持（`settings/calendarSettingsText.ts`） |
+| 产品文案表（含日历与设置文案） | `products/crypto/desktop/shared/i18n/**` | settings-hub 切换（S10/S9）后删已迁旧键；包内设置文案已自持（`settings/calendarSettingsText.ts`） |
 | 装配与作业/IPC 注册接线 | 日历组合根已迁入本包 `macro-calendar/`（`calendarStartupMigration.ts`、`calendarStandardRowsNarwhal.ts`、`landedReleaseSyncJob.ts`、`zeroXRouterCalendarSchedule.ts`、`calendarReadingsWiring.ts`、`calendarJobsWiring.ts`、`calendarInterpretationWiring.ts`、`calendarJobsDomain.ts`、`calendarStandardRowTitle.ts`）、端口绑定在 `application/installCalendarPorts.ts`；产品只剩 `service/bootstrap.ts` 的 legacy 装配接线与 `catalogs/` 跨域装配 | 作业/端口随平台注册表切换（C4/C5/C7）；**handler 本体在能力包 `ipc/`，产品只留 productId 绑定的注册调用；能力侧客户端走 `invokeRegisteredMethod`** |
 | 日历域旧路径转发壳与产品侧小件 | 原产品日历目录与 `public-query/` 转发壳均已清空删除（`macroCalendarScheduleJobRuntime` 的注入移到 `macro-calendar/calendarJobsWiring.ts`，测试迁回本包 `macro-calendar/`）；产品侧 `jobs/sourceCollectionStreamLine.ts` 仍留；页面挂载组件 `pages/intelligence/AnalysisDashboardCalendarCard.tsx` 仍因布局文件 500 行上限暂留 | `AnalysisDashboardCalendarCard` 随布局拆块后并入挂载位；产品工作日志/采集流水迁移后，能力端口换成平台实现 |
 | 页面、抽屉组合与挂载位 | `desktop/pages/intelligence/*`（`MacroIndicatorDrawer`、`macroIndicatorDrawerSlots`、`CryptoIntelligenceDashboard`、`calendarDashboardInjectedProps` 等）及产品看板行；日历域 UI（含 `CalendarDayDetailLayers`、`calendarMinicalWithPush`、看板日历卡）的实现已搬进 `ui/`，旧路径为转发壳 | C5/C7 页面迁入能力包/壳后收缩；产品只保留入口与挂载位 |
 | 旧设置入口与旧容器 | `desktop/settings/intelligence-notification/NotificationDrawerScreen.tsx` 日历块、`desktop/settings/intelligence-sources/dashboardSourceModules.ts`（日历格与 `OFFICIAL_CALENDAR_COVERAGE` 旧副本）、`sourcesUiRuntime.ts`（`sourceRowAction` 映射）、data-sources 的 `BusinessSettingsView` 通用展示件 | S9/S10 设置抽屉切换后删旧容器与旧副本；本轮旧屏照常可用 |
 | 日历 Work record（W5/W7/W8）产品写点与注入 | `products/.../store/workLogWritePoints.ts` 的 `broadcastSaved`、`backfillBusinessRows` 的 broadcast 分支、`webBackfillRecorded`、`interpretationRecorded` 仍由产品实现/注入；`service/bootstrap.ts` 仍把产品 `workLogWrites` 传进本包 `wireCalendarBroadcastWorkLog` / `wireMacroCalendarEventInterpretation` / `calendarJobsWiring`；`calendarEvidenceTaskRecord` 的 `{ database, workLog }` 与 `workLog.setInterpretationBodyReader` 仍由产品装配给；`buildWorkRecord` 尚待装配接进 hooks 驱动 | 殿开发装配批将上述写点改为委托/注入 `eventWatchWorkLogWritePoints`（或删除产品实现），装配须先以平台 `configureWorkRecordRuntime` 配置工作记录存储；Agent 框架把 `base.buildWorkRecord` 接进运行器后，产品 `workLogWritePoints` 的 W5/W7/W8 与 `workLogWrites` 注入随之回收 |
-| 通知事件登记与批准表 | 产品 `product.manifest.ts` / `contracts/notificationEventKeys.ts` / `contracts/notificationApprovals.ts`（`market-intelligence.calendar.*` 等） | 平台/能力注册表接通知事件登记后（C4/C7 侧），事件 id 常量已由 `application/eventWatchIdentity.ts` 收口 |
+| 通知事件登记与批准表 | 事件声明在本包 manifest `notifications`（`eventWatchNotificationEvents`）；产品只剩 `products/crypto/catalogs/notificationEventKeys.ts` 与 `notificationApprovals.ts` 的兼容命名空间键（`market-intelligence.calendar.*` 是 `notificationNamespace` 兼容值，不是产品身份） | 平台按启用能力聚合事件目录；旧签署表不重签、不迁移 |
 | 产品 IPC 客户端旧路径转发壳 | `desktop/shared/ipc/` 下的 `macroEconomicCalendarClient.ts`、`macroCalendarProviderClient.ts`、`macroCalendarBackfillClient.ts`、`marketCalendarClient.ts`、`macroIndicatorClient.ts`、`intelligenceReminderClient.ts`、`calendarBroadcastRetryClient.ts`、`calendarPushUpcomingReadback.ts`、`oxCalendarTaskClient.ts`；以及 `desktop/shared/macroEconomicCalendarConsensusPolicy.ts`、`desktop/shared/i18n/text/settings/macroCalendar.ts` | 实现已迁入 `ui/read/` 与 `i18n/`；旧路径只做转发壳，随旧屏在 S10/S9 退出 |
 | 界面非阻塞备注（2026-12-18） | `MiniReleaseCalendar` 的 `push` 由产品挂载处注入（`calendarMinicalWithPush.tsx` / `useCalendarPushUpcoming`） | 不传不报错，但会静默没有播报按钮；随挂载位迁移解决 |
 
@@ -377,7 +377,7 @@
 - `platform/capability-registry/validate.test.ts`（G10：`settings`/`sources` 声明与组件文件存在）与 `capabilityRegistrySync.test.ts`（生成物与 manifest 一致）。
 - `capabilities/event-watch/entry.test.ts`：两个入口纯度与包内不绕回自己 `ui` 入口。
 - `capabilities/event-watch/application/expiryRegister.test.ts`：数据源临时件到期棘轮 + 本包 0 命中。
-- `products/market-intelligence/contracts/eventWatchPackageManifest.test.ts`：manifest 与产品角色表/技能注册对账。
+- `products/crypto/contracts/eventWatchPackageManifest.test.ts`：manifest 与产品角色表/技能注册对账。
 - `platform/ai/agent/frameworks/dsh/capabilitySkillsRoots.test.ts`、`scripts/release/capability-skills-packaging.test.mjs`：技能根与打包逐包显式条目。
 - 定向用例：`pnpm exec vitest run capabilities/event-watch`；设置面用例
   `pnpm exec vitest run capabilities/event-watch/settings/calendarSettings.test.tsx`；

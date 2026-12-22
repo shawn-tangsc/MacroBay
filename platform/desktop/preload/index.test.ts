@@ -199,7 +199,7 @@ describe('desktop preload platform api', () => {
     await expect(api.storage.clearCache({ cacheId: 'platform.agent-runtime-compatibility', dryRun: true })).resolves.toEqual({
       status: 'succeeded'
     })
-    await expect(api.storage.compactCache({ cacheId: 'market-intelligence.translation-records' })).resolves.toEqual({
+    await expect(api.storage.compactCache({ cacheId: 'crypto.translation-records' })).resolves.toEqual({
       status: 'succeeded'
     })
     await expect(api.storage.listCacheOperations({ limit: 20 })).resolves.toEqual({
@@ -214,7 +214,7 @@ describe('desktop preload platform api', () => {
       dryRun: true
     })
     expect(invoke).toHaveBeenNthCalledWith(4, IpcChannels.storageCompactCache, {
-      cacheId: 'market-intelligence.translation-records'
+      cacheId: 'crypto.translation-records'
     })
     expect(invoke).toHaveBeenNthCalledWith(5, IpcChannels.storageListCacheOperations, { limit: 20 })
 
@@ -496,7 +496,7 @@ describe('desktop preload platform api', () => {
       data: { status: 'connected' }
     })
     listener?.(null, {
-      productId: 'market-intelligence',
+      productId: 'crypto',
       event: 'marketData.stream.candleStream',
       data: { close: 999 }
     })

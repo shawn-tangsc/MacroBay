@@ -22,6 +22,6 @@
   "capabilities/briefing/analysis/registerMarketAnalysisRuntime.ts": 679,
   "capabilities/data-sources/application/intelligenceTranslationService.ts": 664,
   "capabilities/generated/capabilityRegistry.ts": 1918,
-  "products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx": 490,
-  "products/market-intelligence/desktop/shared/ipc/marketAnalysisTimelineClient.ts": 244
+  "products/crypto/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx": 490,
+  "products/crypto/desktop/shared/ipc/marketAnalysisTimelineClient.ts": 244
 }

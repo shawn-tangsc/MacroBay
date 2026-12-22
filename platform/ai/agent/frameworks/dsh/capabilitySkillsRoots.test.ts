@@ -114,14 +114,14 @@ describe('真实树：技能目录名不许跨根重名', () => {
 describe('同名技能守卫：一个目录名在三类根里只许出现一次', () => {
   it('同一 skill 目录名在产品根与能力包根各一份 → 点名两边', () => {
     const tree = treeOf({
-      '/repo/products/market-intelligence/skills': ['publish-write', 'daily-briefing'],
+      '/repo/products/crypto/skills': ['publish-write', 'daily-briefing'],
       '/repo/capabilities/we-media/skills': ['publish-write', 'publish-review']
     })
     expect(duplicateSkillNamesOf([
-      { label: 'products/market-intelligence/skills', dir: '/repo/products/market-intelligence/skills' },
+      { label: 'products/crypto/skills', dir: '/repo/products/crypto/skills' },
       { label: 'capabilities/we-media/skills', dir: '/repo/capabilities/we-media/skills' }
     ], tree.readdir)).toEqual([
-      '"publish-write" 同时出现在 products/market-intelligence/skills 与 capabilities/we-media/skills'
+      '"publish-write" 同时出现在 products/crypto/skills 与 capabilities/we-media/skills'
     ])
   })
 

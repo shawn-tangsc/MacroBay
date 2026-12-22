@@ -134,7 +134,7 @@ describe('码名', () => {
  * 等于自己判自己；而且它只扫 8 个文件，36 个带码文件里漏了 28 个（覆盖 572/1849 处字面量）。
  * 现在判据是「在 `nameByMetricKey` 里」，扫描面是整个模块，白名单外的文件一个漏网的码都不许有。
  */
-const PRODUCT_ROOT = join(process.cwd(), 'products/market-intelligence')
+const PRODUCT_ROOT = join(process.cwd(), 'products/crypto')
 const CAPABILITY_ROOT = join(process.cwd(), 'capabilities/event-watch/macro-calendar')
 const MACRO_RESEARCH_ROOT = join(process.cwd(), 'capabilities/macro-research/contracts')
 const SCAN_ROOTS = [PRODUCT_ROOT, CAPABILITY_ROOT, MACRO_RESEARCH_ROOT] as const

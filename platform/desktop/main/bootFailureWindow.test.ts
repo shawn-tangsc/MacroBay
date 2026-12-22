@@ -58,8 +58,8 @@ function createFakeWindow() {
 const failure = {
   code: 'product-bootstrap-failed',
   stage: 'register-capabilities',
-  productId: 'market-intelligence',
-  reason: 'Cannot find module \'…/products/market-intelligence/product.manifest.ts\''
+  productId: 'crypto',
+  reason: 'Cannot find module \'…/products/crypto/product.manifest.ts\''
 }
 
 describe('boot failure window wiring', () => {
@@ -72,7 +72,7 @@ describe('boot failure window wiring', () => {
     expect(harness.loaded[0].startsWith('data:text/html;charset=utf-8,')).toBe(true)
     const html = decodeURIComponent(harness.loaded[0].slice('data:text/html;charset=utf-8,'.length))
     expect(html).toContain('product-bootstrap-failed')
-    expect(html).toContain('market-intelligence')
+    expect(html).toContain('crypto')
     // 屏幕上没有家目录、也没有用户名：日志路径换成 ~ / %APPDATA% 形式。
     expect(html).not.toContain('alice')
     expect(html).toContain(DISPLAYED_LOG_PATH)

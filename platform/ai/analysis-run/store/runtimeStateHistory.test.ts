@@ -11,7 +11,7 @@ import {
 function revision(overrides: Partial<RuntimeStateRecord> = {}): RuntimeStateRecord {
   return {
     owner: 'product',
-    productId: 'market-intelligence',
+    productId: 'crypto',
     resourceId: 'binance-announcements',
     status: 'idle',
     consecutiveFailures: 0,

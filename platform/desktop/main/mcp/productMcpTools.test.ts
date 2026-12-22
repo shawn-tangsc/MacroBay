@@ -12,7 +12,7 @@ function registration(
   overrides: Partial<ProductAgentToolResolvedRegistration> & { toolName: string }
 ): ProductAgentToolResolvedRegistration {
   return {
-    productId: 'market-intelligence',
+    productId: 'crypto',
     handlerId: `handler-${overrides.toolName}`,
     schemaVersion: 1,
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },

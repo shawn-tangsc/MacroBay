@@ -1,5 +1,5 @@
 {
-  "generatedFrom": "products/market-intelligence pre-switch real run (analysisModelPrompt + analysisOutputValidator + frozenEvidenceForRun + marketAnalysisLine.persist + conclusion notifier + runLogRowFor + recordDragonHallEntry)",
+  "generatedFrom": "products/crypto pre-switch real run (analysisModelPrompt + analysisOutputValidator + frozenEvidenceForRun + marketAnalysisLine.persist + conclusion notifier + runLogRowFor + recordDragonHallEntry)",
   "generatedAt": "2026-12-20T17:05:41.068Z",
   "runId": "mi-ar-golden-1",
   "snapshotHash": "fbceb182339e2aa577d7350ce8f0e25323ebc84244593b94e02aed4417416c8b",

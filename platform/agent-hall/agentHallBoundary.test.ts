@@ -37,7 +37,7 @@ const FORBIDDEN_IMPORT_FRAGMENTS = [
   'agentRoles'
 ]
 
-const FORBIDDEN_WORDS = ['zodiac', '生肖', '小道童', '祖师爷', 'market-intelligence', 'intelligence/']
+const FORBIDDEN_WORDS = ['zodiac', '生肖', '小道童', '祖师爷', 'market-intelligence', 'crypto', 'intelligence/']
 
 function isTestFile(name: string): boolean {
   return name.includes('.test.')

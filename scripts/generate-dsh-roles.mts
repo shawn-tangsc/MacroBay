@@ -69,7 +69,7 @@ const sectionNameOf = (agent: CapabilityManifest['agents'][number]): string => {
   return titleById.get(agent.owner) ?? titleOf(agent)
 }
 
-const productSkillsRoot = join(process.cwd(), 'products', 'market-intelligence', 'skills')
+const productSkillsRoot = join(process.cwd(), 'products', 'crypto', 'skills')
 const sharedSkillsRoot = join(process.cwd(), 'capabilities', 'shared-skills')
 const capabilitySkillsRoot = join(process.cwd(), 'capabilities')
 const capabilitySkillExists = (dir: string): boolean => {

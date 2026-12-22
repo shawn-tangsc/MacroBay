@@ -15,11 +15,11 @@ import { registerMacroEconomicCalendarIpc } from '@capabilities/event-watch'
  * 出口的 `isMarketCalendarPage`，以及（曾经的）二次补月级字段把形状改坏。
  *
  * 本机一条命令复现：
- *   MACRO_CALENDAR_DB="$HOME/Library/Application Support/MacroBay/products/market-intelligence/macro-calendar.sqlite" \
+ *   MACRO_CALENDAR_DB="$HOME/Library/Application Support/MacroBay/products/crypto/macro-calendar.sqlite" \
  *   npx vitest run capabilities/event-watch/macro-calendar/ipc/macroCalendarQueryHandler.test.ts
  */
 const databasePath = process.env.MACRO_CALENDAR_DB
-  ?? `${process.env.HOME ?? ''}/Library/Application Support/MacroBay/products/market-intelligence/macro-calendar.sqlite`
+  ?? `${process.env.HOME ?? ''}/Library/Application Support/MacroBay/products/crypto/macro-calendar.sqlite`
 const available = existsSync(databasePath)
 const database = available ? new DatabaseSync(databasePath, { readOnly: true }) : undefined
 

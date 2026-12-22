@@ -12,7 +12,8 @@ import {
   filesUnder,
   importSpecifiers,
   isUnder,
-  productTokens,
+  productIdentityIds,
+  productIdentityViolations,
   readScanned,
   resolveSpecifier,
   type ScannedFile
@@ -78,10 +79,6 @@ const DIRECT_CALLS: ReadonlyArray<{ pattern: RegExp; label: string }> = [
   { pattern: /\bhttps?\s*\.\s*(?:request|get)\s*\(/gu, label: 'http(s).request(' }
 ]
 
-function tokenPattern(token: string): RegExp {
-  return new RegExp(`(^|[^\\w-])${token.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}([^\\w-]|$)`, 'u')
-}
-
 function lineAt(source: string, index: number): number {
   return source.slice(0, index).split('\n').length
 }
@@ -116,25 +113,8 @@ export function capabilityProductViolations(
     }
     // 用例可以拿产品 id 当夹具（真实集成断言），生产文件不行——与 productBoundary 同一条尺子。
     if (/\.test\.(?:ts|tsx)$/u.test(path)) continue
-    // §4.1.9 裁定：拥有 handler 的能力包用 jobDefinitionIdOf(namespace, suffix) 声明迁移期 job id，
-    // 此时 namespace 仍是产品旧前缀；只豁免这一处调用，A9/B4 改命名空间后收回。
-    const sanctionedJobIds = source.replace(
-      /jobDefinitionIdOf\(\s*(['"])[^'"]+\1\s*,\s*(['"])[^'"]+\2\s*\)/gu,
-      'jobDefinitionIdOf(...)'
-    )
-    // 生成注册表里的 jobs[].id 是各能力 manifest 的声明投影，迁移期仍旧带产品前缀；
-    // 只豁免 `"id": "<namespace>.<suffix>"` 这一形，生成物外的源码仍按原口径。
-    const generatedDeclarations = path === 'capabilities/generated/capabilityRegistry.ts'
-      || path === 'capabilities/generated/capabilityJobs.ts'
-    const generatedAssembly = path === 'capabilities/generated/capabilityAssembly.ts'
-    const scanned = generatedDeclarations
-      ? sanctionedJobIds.replace(/"id":\s*"[a-z0-9-]+\.[A-Za-z0-9_.-]+"/gu, '"id": "<job-id>"')
-      : generatedAssembly
-        ? sanctionedJobIds.replace(/"[a-z0-9-]+\.[A-Za-z0-9_.:-]+"/gu, '"<declared-id>"')
-        : sanctionedJobIds
-    for (const token of tokens) {
-      if (tokenPattern(token).test(scanned)) offenders.push(`${path} names the product token "${token}"`)
-    }
+    // 2026-12-22：产品 id 不按裸词匹配（`crypto` 是市场词）；与 productBoundary 共用身份形态扫描。
+    offenders.push(...productIdentityViolations([{ path, source }], tokens))
   }
   return offenders
 }
@@ -729,9 +709,9 @@ describe('the capability layer keeps the three-layer direction', () => {
   })
 
   it('never lets the capability layer import product code or name a product (G2)', () => {
-    const tokens = productTokens()
-    expect(tokens.length).toBeGreaterThan(0)
-    const offenders = capabilityProductViolations(treeFiles([CAPABILITY_ROOT]), tokens)
+    const ids = productIdentityIds()
+    expect(ids.length).toBeGreaterThan(0)
+    const offenders = capabilityProductViolations(treeFiles([CAPABILITY_ROOT]), ids)
     expect(offenders, offenders.join('\n')).toEqual([])
   })
 
@@ -777,11 +757,11 @@ describe('shared-contracts stay below the capability layer (B1-shared)', () => {
   it('flags a second definition outside shared-contracts (red fixture)', () => {
     const offenders = sharedReadSemanticsDefinitionViolations([
       { path: 'capabilities/shared-contracts/analysisFact.ts', source: 'export function fact<T>(domain: T) { return domain }' },
-      { path: 'products/market-intelligence/service/old.ts', source: 'export function fact(domain: string) { return domain }' },
+      { path: 'products/crypto/service/old.ts', source: 'export function fact(domain: string) { return domain }' },
       { path: 'platform/ai/old.ts', source: 'export const safeQuery = async (q: () => Promise<unknown>) => q()' }
     ], ['fact', 'safeQuery'])
     expect(offenders).toEqual([
-      'products/market-intelligence/service/old.ts:1 defines fact（公共只读语义只允许在 capabilities/shared-contracts 定义，别处只能转出）',
+      'products/crypto/service/old.ts:1 defines fact（公共只读语义只允许在 capabilities/shared-contracts 定义，别处只能转出）',
       'platform/ai/old.ts:1 defines safeQuery（公共只读语义只允许在 capabilities/shared-contracts 定义，别处只能转出）'
     ])
   })
@@ -819,26 +799,27 @@ describe('the boundary rules themselves go red', () => {
       [
         {
           path: 'capabilities/calendar/index.ts',
-          source: fromSpecifier('@products/market-intelligence/service/intelligence/macro-market')
+          source: fromSpecifier('@products/crypto/service/intelligence/macro-market')
         },
-        { path: 'capabilities/calendar/notes.ts', source: '// 数据源：market-intelligence' },
-        { path: 'capabilities/calendar/notes.test.ts', source: '// 夹具：market-intelligence' }
+        { path: 'capabilities/calendar/notes.ts', source: "// 数据源：crypto\nconst agentId = 'crypto'" },
+        { path: 'capabilities/calendar/jobs.ts', source: "export const id = jobDefinitionIdOf('crypto', 'collectSource')" },
+        { path: 'capabilities/calendar/notes.test.ts', source: "// 夹具：'crypto.briefing.ready'" }
       ],
-      ['market-intelligence']
+      ['crypto']
     )
     expect(offenders).toEqual([
-      'capabilities/calendar/index.ts:1 imports @products/market-intelligence/service/intelligence/macro-market（能力层 → 产品层）',
+      'capabilities/calendar/index.ts:1 imports @products/crypto/service/intelligence/macro-market（能力层 → 产品层）',
       // 同一个文件里，说明符本身也带产品 id：两条都是真话，不去重——去重会让「只报一条」的修改看起来无害。
-      'capabilities/calendar/index.ts names the product token "market-intelligence"',
-      'capabilities/calendar/notes.ts names the product token "market-intelligence"'
+      'capabilities/calendar/index.ts names the product identity "crypto" (product path)',
+      'capabilities/calendar/jobs.ts names the product identity "crypto" (identity argument)'
     ])
   })
 
   it('flags a deep import into a capability but allows the entry point (G3)', () => {
     const offenders = deepCapabilityImportViolations([
-      { path: 'products/market-intelligence/desktop/page.ts', source: fromSpecifier('@capabilities/calendar') },
+      { path: 'products/crypto/desktop/page.ts', source: fromSpecifier('@capabilities/calendar') },
       {
-        path: 'products/market-intelligence/desktop/second.ts',
+        path: 'products/crypto/desktop/second.ts',
         source: fromSpecifier('@capabilities/calendar/internal/parse')
       },
       {
@@ -847,88 +828,88 @@ describe('the boundary rules themselves go red', () => {
       }
     ])
     expect(offenders).toEqual([
-      'products/market-intelligence/desktop/second.ts:1 deep-imports @capabilities/calendar/internal/parse（跨根只能走 index.ts）'
+      'products/crypto/desktop/second.ts:1 deep-imports @capabilities/calendar/internal/parse（跨根只能走 index.ts）'
     ])
   })
 
   it('allows the data-sources renderer entry but flags deeper ui imports (G3)', () => {
     const offenders = deepCapabilityImportViolations([
-      { path: 'products/market-intelligence/desktop/page.tsx', source: fromSpecifier('@capabilities/data-sources') },
-      { path: 'products/market-intelligence/desktop/page2.tsx', source: fromSpecifier('@capabilities/data-sources/ui') },
-      { path: 'products/market-intelligence/desktop/page3.tsx', source: fromSpecifier('@capabilities/data-sources/ui/index.ts') },
-      { path: 'products/market-intelligence/desktop/page4.tsx', source: fromSpecifier('@capabilities/data-sources/ui/ProviderDetail') }
+      { path: 'products/crypto/desktop/page.tsx', source: fromSpecifier('@capabilities/data-sources') },
+      { path: 'products/crypto/desktop/page2.tsx', source: fromSpecifier('@capabilities/data-sources/ui') },
+      { path: 'products/crypto/desktop/page3.tsx', source: fromSpecifier('@capabilities/data-sources/ui/index.ts') },
+      { path: 'products/crypto/desktop/page4.tsx', source: fromSpecifier('@capabilities/data-sources/ui/ProviderDetail') }
     ])
     expect(offenders).toEqual([
-      'products/market-intelligence/desktop/page4.tsx:1 deep-imports @capabilities/data-sources/ui/ProviderDetail（跨根只能走 index.ts）'
+      'products/crypto/desktop/page4.tsx:1 deep-imports @capabilities/data-sources/ui/ProviderDetail（跨根只能走 index.ts）'
     ])
   })
 
   it('allows capability manifest data entries but flags deeper imports (G3)', () => {
     const offenders = deepCapabilityImportViolations([
       {
-        path: 'products/market-intelligence/contracts/agentRoles.ts',
+        path: 'products/crypto/contracts/agentRoles.ts',
         source: fromSpecifier('@capabilities/we-media/capability.manifest')
       },
       {
-        path: 'products/market-intelligence/contracts/agentRoles2.ts',
+        path: 'products/crypto/contracts/agentRoles2.ts',
         source: fromSpecifier('@capabilities/we-media/capability.manifest.ts')
       },
       {
-        path: 'products/market-intelligence/contracts/bad.ts',
+        path: 'products/crypto/contracts/bad.ts',
         source: fromSpecifier('@capabilities/we-media/contracts/thing')
       }
     ])
     expect(offenders).toEqual([
-      'products/market-intelligence/contracts/bad.ts:1 deep-imports @capabilities/we-media/contracts/thing（跨根只能走 index.ts）'
+      'products/crypto/contracts/bad.ts:1 deep-imports @capabilities/we-media/contracts/thing（跨根只能走 index.ts）'
     ])
   })
 
   it('allows the intelligence browser pure entry but flags deeper contract imports (G3)', () => {
     const offenders = deepCapabilityImportViolations([
-      { path: 'products/market-intelligence/desktop/page.tsx', source: fromSpecifier('@capabilities/intelligence/browser') },
+      { path: 'products/crypto/desktop/page.tsx', source: fromSpecifier('@capabilities/intelligence/browser') },
       {
-        path: 'products/market-intelligence/desktop/page2.tsx',
+        path: 'products/crypto/desktop/page2.tsx',
         source: fromSpecifier('@capabilities/intelligence/contracts/newsInterpretationTemplateText')
       }
     ])
     expect(offenders).toEqual([
-      'products/market-intelligence/desktop/page2.tsx:1 deep-imports @capabilities/intelligence/contracts/newsInterpretationTemplateText（跨根只能走 index.ts）'
+      'products/crypto/desktop/page2.tsx:1 deep-imports @capabilities/intelligence/contracts/newsInterpretationTemplateText（跨根只能走 index.ts）'
     ])
   })
 
   it('flags direct capability settings imports as deep imports while allowing ui/index, and G2/G5 cover settings (G3/G2/G5)', () => {
     const offenders = deepCapabilityImportViolations([
-      { path: 'products/market-intelligence/desktop/page.tsx', source: fromSpecifier('@capabilities/demo/settings') },
-      { path: 'products/market-intelligence/desktop/page2.tsx', source: fromSpecifier('@capabilities/demo/settings/index.ts') },
-      { path: 'products/market-intelligence/desktop/page3.tsx', source: fromSpecifier('@capabilities/demo/settings/Panel') },
-      { path: 'products/market-intelligence/desktop/page4.tsx', source: fromSpecifier('@capabilities/demo/ui') }
+      { path: 'products/crypto/desktop/page.tsx', source: fromSpecifier('@capabilities/demo/settings') },
+      { path: 'products/crypto/desktop/page2.tsx', source: fromSpecifier('@capabilities/demo/settings/index.ts') },
+      { path: 'products/crypto/desktop/page3.tsx', source: fromSpecifier('@capabilities/demo/settings/Panel') },
+      { path: 'products/crypto/desktop/page4.tsx', source: fromSpecifier('@capabilities/demo/ui') }
     ])
     expect(offenders).toEqual([
-      'products/market-intelligence/desktop/page.tsx:1 deep-imports @capabilities/demo/settings（跨根只能走 index.ts）',
-      'products/market-intelligence/desktop/page2.tsx:1 deep-imports @capabilities/demo/settings/index.ts（跨根只能走 index.ts）',
-      'products/market-intelligence/desktop/page3.tsx:1 deep-imports @capabilities/demo/settings/Panel（跨根只能走 index.ts）'
+      'products/crypto/desktop/page.tsx:1 deep-imports @capabilities/demo/settings（跨根只能走 index.ts）',
+      'products/crypto/desktop/page2.tsx:1 deep-imports @capabilities/demo/settings/index.ts（跨根只能走 index.ts）',
+      'products/crypto/desktop/page3.tsx:1 deep-imports @capabilities/demo/settings/Panel（跨根只能走 index.ts）'
     ])
     const productOffenders = capabilityProductViolations([
-      { path: 'capabilities/demo/settings/Panel.tsx', source: "import { x } from '@products/market-intelligence/desktop/x'" },
+      { path: 'capabilities/demo/settings/Panel.tsx', source: "import { x } from '@products/crypto/desktop/x'" },
       { path: 'capabilities/demo/settings/ok.ts', source: "export const name = 'not a token'" }
-    ], ['market-intelligence'])
+    ], ['crypto'])
     expect(productOffenders).toEqual([
-      'capabilities/demo/settings/Panel.tsx:1 imports @products/market-intelligence/desktop/x（能力层 → 产品层）',
-      'capabilities/demo/settings/Panel.tsx names the product token "market-intelligence"'
+      'capabilities/demo/settings/Panel.tsx:1 imports @products/crypto/desktop/x（能力层 → 产品层）',
+      'capabilities/demo/settings/Panel.tsx names the product identity "crypto" (product path)'
     ])
     const uiOffenders = capabilityUiViolations([
       { path: 'capabilities/demo/settings/Panel.tsx', source: fromSpecifier('@platform/ui/components/state') },
-      { path: 'capabilities/demo/settings/bad.ts', source: fromSpecifier('@products/market-intelligence/desktop/x') }
+      { path: 'capabilities/demo/settings/bad.ts', source: fromSpecifier('@products/crypto/desktop/x') }
     ])
     expect(uiOffenders).toEqual([
-      'capabilities/demo/settings/bad.ts:1 imports @products/market-intelligence/desktop/x（能力层不得 import 产品/壳内部代码）'
+      'capabilities/demo/settings/bad.ts:1 imports @products/crypto/desktop/x（能力层不得 import 产品/壳内部代码）'
     ])
     const settingsHubRoot = deepCapabilityImportViolations([
-      { path: 'products/market-intelligence/desktop/page5.tsx', source: fromSpecifier('@capabilities/settings-hub') },
-      { path: 'products/market-intelligence/desktop/page6.tsx', source: fromSpecifier('@capabilities/settings-hub/ui') }
+      { path: 'products/crypto/desktop/page5.tsx', source: fromSpecifier('@capabilities/settings-hub') },
+      { path: 'products/crypto/desktop/page6.tsx', source: fromSpecifier('@capabilities/settings-hub/ui') }
     ])
     expect(settingsHubRoot).toEqual([
-      'products/market-intelligence/desktop/page5.tsx:1 deep-imports @capabilities/settings-hub（settings-hub 只给渲染层，经 @capabilities/settings-hub/ui）'
+      'products/crypto/desktop/page5.tsx:1 deep-imports @capabilities/settings-hub（settings-hub 只给渲染层，经 @capabilities/settings-hub/ui）'
     ])
   })
 
@@ -939,11 +920,11 @@ describe('the boundary rules themselves go red', () => {
       { path: 'capabilities/calendar/index.ts', source: fromSpecifier('@platform/ui/components/state') },
       { path: 'capabilities/calendar/Panel.tsx', source: 'export const Panel = (): null => null' },
       { path: 'capabilities/calendar/view.ts', source: fromSpecifier('@renderer/shell/page') },
-      { path: 'capabilities/calendar/bad.ts', source: fromSpecifier('@products/market-intelligence/desktop/thing') }
+      { path: 'capabilities/calendar/bad.ts', source: fromSpecifier('@products/crypto/desktop/thing') }
     ])
     expect(offenders).toEqual([
       'capabilities/calendar/view.ts:1 imports @renderer/shell/page（能力层不得 import 产品/壳内部代码）',
-      'capabilities/calendar/bad.ts:1 imports @products/market-intelligence/desktop/thing（能力层不得 import 产品/壳内部代码）'
+      'capabilities/calendar/bad.ts:1 imports @products/crypto/desktop/thing（能力层不得 import 产品/壳内部代码）'
     ])
   })
 
@@ -1024,13 +1005,13 @@ describe('data-sources runtime and renderer entries stay apart (G12)', () => {
   it('flags main-process imports of the renderer entry but allows renderer files', () => {
     const offenders = mainProcessDataSourceUiImportViolations([
       { path: 'platform/desktop/main/app.ts', source: fromSpecifier('@capabilities/data-sources/ui') },
-      { path: 'products/market-intelligence/service/intelligence/pipeline.ts', source: fromSpecifier('@capabilities/data-sources/ui') },
-      { path: 'products/market-intelligence/desktop/pages/intelligence/index.tsx', source: fromSpecifier('@capabilities/data-sources/ui') },
+      { path: 'products/crypto/service/intelligence/pipeline.ts', source: fromSpecifier('@capabilities/data-sources/ui') },
+      { path: 'products/crypto/desktop/pages/intelligence/index.tsx', source: fromSpecifier('@capabilities/data-sources/ui') },
       { path: 'scripts/probe.mts', source: fromSpecifier('@capabilities/data-sources/ui') }
     ])
     expect(offenders).toEqual([
       'platform/desktop/main/app.ts:1 imports @capabilities/data-sources/ui（主进程不得 import data-sources 渲染层入口，G12）',
-      'products/market-intelligence/service/intelligence/pipeline.ts:1 imports @capabilities/data-sources/ui（主进程不得 import data-sources 渲染层入口，G12）',
+      'products/crypto/service/intelligence/pipeline.ts:1 imports @capabilities/data-sources/ui（主进程不得 import data-sources 渲染层入口，G12）',
       'scripts/probe.mts:1 imports @capabilities/data-sources/ui（主进程不得 import data-sources 渲染层入口，G12）'
     ])
   })
@@ -1053,7 +1034,7 @@ describe('renderer never value-imports the data-sources runtime entry (G13)', ()
   it('renderer code and data-sources UI value-import only the browser-safe renderer entry', () => {
     const files = treeFiles([
       'capabilities/data-sources/ui',
-      'products/market-intelligence/desktop',
+      'products/crypto/desktop',
       'apps/desktop-shell/src/renderer'
     ])
     const offenders = rendererDataSourceRuntimeValueViolations(files)
@@ -1063,7 +1044,7 @@ describe('renderer never value-imports the data-sources runtime entry (G13)', ()
   it('flags value imports from the runtime entry and allows type-only imports and the UI entry', () => {
     const offenders = rendererDataSourceRuntimeValueViolations([
       {
-        path: 'products/market-intelligence/desktop/page.tsx',
+        path: 'products/crypto/desktop/page.tsx',
         source: "import { syncRunsCsv } from '@capabilities/data-sources'\nimport type { SyncRunRow } from '@capabilities/data-sources'"
       },
       {
@@ -1071,7 +1052,7 @@ describe('renderer never value-imports the data-sources runtime entry (G13)', ()
         source: "import { type SourceView, catalogMarkerClass } from '@capabilities/data-sources'"
       },
       {
-        path: 'products/market-intelligence/desktop/ok.tsx',
+        path: 'products/crypto/desktop/ok.tsx',
         source: "import { healthStateBadge } from '@capabilities/data-sources/ui'\nimport { type AgentView } from '@capabilities/data-sources'"
       },
       {
@@ -1080,7 +1061,7 @@ describe('renderer never value-imports the data-sources runtime entry (G13)', ()
       }
     ])
     expect(offenders).toEqual([
-      'products/market-intelligence/desktop/page.tsx:1 value-imports @capabilities/data-sources（渲染层不得 value-import data-sources 运行时入口，走 @capabilities/data-sources/ui；G13）',
+      'products/crypto/desktop/page.tsx:1 value-imports @capabilities/data-sources（渲染层不得 value-import data-sources 运行时入口，走 @capabilities/data-sources/ui；G13）',
       'capabilities/data-sources/ui/Panel.tsx:1 value-imports @capabilities/data-sources（渲染层不得 value-import data-sources 运行时入口，走 @capabilities/data-sources/ui；G13）',
       'apps/desktop-shell/src/renderer/src/page.tsx:1 value-imports ../../../../../capabilities/data-sources/index（渲染层不得 value-import data-sources 运行时入口，走 @capabilities/data-sources/ui；G13）'
     ])
@@ -1154,8 +1135,8 @@ describe('intelligence UI stays inside the capability package (G18)', () => {
 
   it('flags each forbidden form in the capability UI tree', () => {
     const offenders = intelligenceUiProductViolations([
-      { path: 'capabilities/intelligence/ui/a.ts', source: "import { x } from '@products/market-intelligence/desktop/x'" },
-      { path: 'capabilities/intelligence/ui/b.ts', source: "const p = 'products/market-intelligence/desktop/x'" },
+      { path: 'capabilities/intelligence/ui/a.ts', source: "import { x } from '@products/crypto/desktop/x'" },
+      { path: 'capabilities/intelligence/ui/b.ts', source: "const p = 'products/crypto/desktop/x'" },
       { path: 'capabilities/intelligence/ui/c.ts', source: 'const v = window.platform' },
       { path: 'capabilities/intelligence/ui/d.ts', source: "import '@platform/desktop/preload'" },
       { path: 'capabilities/intelligence/ui/ok/e.ts', source: 'export const ok = 1' }
@@ -1264,13 +1245,13 @@ describe('capability entries and renderer runtime closure stay off node modules 
   it('flags main-process imports of capability ui/settings entries and allows renderer/test files', () => {
     const offenders = mainProcessCapabilityRendererImportViolations([
       { path: 'platform/desktop/main/app.ts', source: fromSpecifier('@capabilities/demo/settings') },
-      { path: 'products/market-intelligence/service/intelligence/pipeline.ts', source: fromSpecifier('@capabilities/demo/ui') },
+      { path: 'products/crypto/service/intelligence/pipeline.ts', source: fromSpecifier('@capabilities/demo/ui') },
       { path: 'platform/desktop/main/some.test.ts', source: fromSpecifier('@capabilities/demo/settings') },
-      { path: 'products/market-intelligence/desktop/page.tsx', source: fromSpecifier('@capabilities/demo/settings') }
+      { path: 'products/crypto/desktop/page.tsx', source: fromSpecifier('@capabilities/demo/settings') }
     ])
     expect(offenders).toEqual([
       'platform/desktop/main/app.ts:1 imports @capabilities/demo/settings（主进程不得 import 能力包渲染层入口 ui/settings，G12）',
-      'products/market-intelligence/service/intelligence/pipeline.ts:1 imports @capabilities/demo/ui（主进程不得 import 能力包渲染层入口 ui/settings，G12）'
+      'products/crypto/service/intelligence/pipeline.ts:1 imports @capabilities/demo/ui（主进程不得 import 能力包渲染层入口 ui/settings，G12）'
     ])
     const vite = readFileSync(join(REPO_ROOT, 'electron.vite.config.ts'), 'utf8')
     expect(vite).toContain('(?:ui|settings)')

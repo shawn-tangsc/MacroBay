@@ -366,9 +366,9 @@ describe('格级启用表跟随同窗口的设置变更', () => {
  */
 describe('card zodiac identity wiring', () => {
   const wiring = [
-    ['products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx', "moduleId: 'market-state'"],
-    ['products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx', "moduleId: 'fear-greed'"],
-    ['products/market-intelligence/desktop/features/industry/capital-conditions/useProductFundsLedgerChrome.ts', "moduleId: 'capital'"],
+    ['products/crypto/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx', "moduleId: 'market-state'"],
+    ['products/crypto/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx', "moduleId: 'fear-greed'"],
+    ['products/crypto/desktop/features/industry/capital-conditions/useProductFundsLedgerChrome.ts', "moduleId: 'capital'"],
     ['capabilities/derivatives/ui/positioning/PositioningPanel.tsx', 'useDerivativesIdentity']
   ] as const
 

@@ -5,7 +5,7 @@
 > 七段：`basis / state / counts / changes / unchanged / incomparable / narrative`。
 > 前六段由代码从冻结的 `change.facts` 算好；**你只写 `narrative`（四句）**。
 > 写法（三档方向 / 动作三件套 / 缺口三态 / 六个小标题）见
-> `products/market-intelligence/contracts/analystSharedWriting.ts`，复盘**不套六个小标题**。
+> `products/crypto/contracts/analystSharedWriting.ts`，复盘**不套六个小标题**。
 
 ## 目标
 

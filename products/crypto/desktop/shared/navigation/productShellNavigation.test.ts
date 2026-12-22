@@ -12,7 +12,7 @@ describe('product shell navigation', () => {
 
     // 平台设置里那一页已撤；指过去只会被壳层回落成别的面板（假跳转）。
     expect(listener.mock.calls[0]?.[0].detail).toEqual({
-      settingsDrawer: { productId: 'market-intelligence', menuId: 'sources' }
+      settingsDrawer: { productId: 'crypto', menuId: 'sources' }
     })
     window.removeEventListener('app-shell:navigate', listener)
   })

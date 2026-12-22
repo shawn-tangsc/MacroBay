@@ -2,7 +2,7 @@
 
 > 只播三样：**名字、时刻、还有多久**。不解读、不预测、不代发。
 > 渲染契约（方向闭集 / 缺口三态 / 六个小标题）见
-> `products/market-intelligence/contracts/analystSharedWriting.ts`，不在此复写。
+> `products/crypto/contracts/analystSharedWriting.ts`，不在此复写。
 > **分析方式写在本文件下面，各角色自己一套，不与他人共用。**
 
 ## 能查到什么

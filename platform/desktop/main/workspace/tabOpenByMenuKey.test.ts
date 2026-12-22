@@ -18,7 +18,7 @@ import { createWorkspaceTabClient } from '../../../../apps/desktop-shell/src/ren
 import { createTabWorkspaceIpcHandlers } from './tabWorkspaceIpcHandlers'
 import { createWorkspaceWindowRegistry } from './workspaceWindowRegistry'
 
-const PRODUCT = 'market-intelligence'
+const PRODUCT = 'crypto'
 const PAGE_ID = `${PRODUCT}.intelligence`
 const MENU_KEY = `/${PRODUCT}/intelligence`
 

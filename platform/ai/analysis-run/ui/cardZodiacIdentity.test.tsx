@@ -163,16 +163,16 @@ describe('CardZodiacMark', () => {
 describe('identity badge image wiring', () => {
   const wiring = [
     [
-      'products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx',
+      'products/crypto/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx',
       "moduleId: 'market-state'"
     ],
     [
-      'products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx',
+      'products/crypto/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx',
       "moduleId: 'fear-greed'"
     ],
     [
       // 资金面：卡在能力包里，模块键写在本产品的 chrome 装配里。
-      'products/market-intelligence/desktop/features/industry/capital-conditions/useProductFundsLedgerChrome.ts',
+      'products/crypto/desktop/features/industry/capital-conditions/useProductFundsLedgerChrome.ts',
       "moduleId: 'capital'"
     ],
     [

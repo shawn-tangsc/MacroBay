@@ -23,7 +23,7 @@ const PAIRS = [
 ] as const
 
 const databasePath = process.env.MACRO_CALENDAR_DB
-  ?? `${process.env.HOME ?? ''}/Library/Application Support/MacroBay/products/market-intelligence/macro-calendar.sqlite`
+  ?? `${process.env.HOME ?? ''}/Library/Application Support/MacroBay/products/crypto/macro-calendar.sqlite`
 
 describe.skipIf(!existsSync(databasePath))('标准表里不许有源身份那一支的码', () => {
   it('已经登记标准码的 US 指标，库里只剩标准码那一支', () => {

@@ -47,7 +47,7 @@ describe('发稿单详情与样式：设计定稿不许顺手动', () => {
     // 搬家后本文件在能力包里：两处都要扫——包内 ui/ 与产品殿目录（旧位置）。
     const roots = [
       join(__dirname, '..'),
-      join(__dirname, '../../../../products/market-intelligence/desktop/pages/intelligence/zodiacHall')
+      join(__dirname, '../../../../products/crypto/desktop/pages/intelligence/zodiacHall')
     ]
     const offenders: string[] = []
     for (const root of roots) walkCss(root, offenders)

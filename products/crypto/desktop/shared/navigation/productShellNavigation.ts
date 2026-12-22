@@ -37,7 +37,7 @@ export function closeDshAgentDrawer(): void {
  */
 export function openIntelligenceSourcesSettings(): void {
   navigateAppShell({
-    settingsDrawer: { productId: 'market-intelligence', menuId: 'sources' }
+    settingsDrawer: { productId: 'crypto', menuId: 'sources' }
   })
 }
 

@@ -28,7 +28,7 @@ import { isMacroSourceAdapterConfig } from '../schema/macroMetricAdapterConfig'
 /**
  * 宏观四个源经通用 `metricRestApiAdapter` 走通注册表 → 采集 → 解析这一条链。
  *
- * 原文件在 `products/market-intelligence/adapters/`，测的是能力包里的解析器与适配器；
+ * 原文件在 `products/crypto/adapters/`，测的是能力包里的解析器与适配器；
  * 产品绑定（`dataSourcePortBindings`）搬走后，这里按同样的注册方式在能力内自备端口。
  */
 configureSourceRegistry({ sourceCatalogEntries, providerSourceItems })

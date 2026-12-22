@@ -33,7 +33,7 @@ afterEach(() => {
 
 // 产品技能目录（2026-12-20 实核）：历史：C8 之前技能在 `agents/skills`，现已搬到产品顶层 `skills/`；
 // 与生成物 `products/generated/productSkillsRoots.ts` 的 `PRODUCT_SKILLS_DEV_DIRS` 同一路径。
-const repoSkills = join(process.cwd(), 'products', 'market-intelligence', 'skills')
+const repoSkills = join(process.cwd(), 'products', 'crypto', 'skills')
 const sharedSkillsRoot = join(process.cwd(), 'capabilities', 'shared-skills')
 // 能力包技能根（架构师 2026-12-18）：`publish-*`、日历、`funds`、`positioning`、`news-sentiment-analysis`
 // 都已搬进各自能力包；产品根不再有这些目录。

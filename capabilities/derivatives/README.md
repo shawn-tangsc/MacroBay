@@ -384,7 +384,7 @@ derivatives 成员已在 `ee7c4ecdc` / `8838eb4f9` 删除，旧产品查询壳�
 | 产品 `contracts/{cockpitDialScale,intelligenceQueryContracts}.ts` 里的 derivatives 转发片段（指向 `@capabilities/derivatives/ui` / 类型） | 这两只文件还承载情绪档与其它契约，暂留转发 | **已完成（C8 已删）** | 指向 `@capabilities/derivatives` / `@capabilities/derivatives/ui` 的转发导出 |
 | `capabilities/data-sources` 的 G11-4 残留 | 已清零（G11-4 已完成） | 已完成 | `parseBinanceFundingRatePayload` / `binanceFuturesPositioningParser` 在 data-sources 0 命中 |
 | `DerivativesUiRuntime.text` 端口 | T1 已拆：组件直接 import 包内 `useDerivativesText()` | 已完成 | `DerivativesUiText` / 产品侧文案解析器装配在包内与 cockpit 装配点 0 命中 |
-| `DerivativesReadRuntime` 读数注入端口 | T2 已拆：hooks 直接 import 包内客户端，产品侧 `derivativesReadRuntime.ts` 已删 | 已完成 | `DerivativesReadRuntime` / `readRuntime` 注入 prop 在包内与产品装配点 0 命中；客户端内 `market-intelligence` 0 命中 |
+| `DerivativesReadRuntime` 读数注入端口 | T2 已拆：hooks 直接 import 包内客户端，产品侧 `derivativesReadRuntime.ts` 已删 | 已完成 | `DerivativesReadRuntime` / `readRuntime` 注入 prop 在包内与产品装配点 0 命中；`market-intelligence` 只作为兼容作业/通知命名空间出现，不作产品身份 |
 | `DerivativesUiRuntime.zodiac` 端口 | T3 已拆：`CockpitCard` / `PositioningPanel` 直接 import 平台 `IdentityBadge`，头像统一 `assets/avatars/zodiac-dog.jpg` | 已完成 | `DerivativesZodiacPair` / `DerivativesZodiacProps` / 产品 `CardZodiacMark` 适配层 0 命中；包内旧头像副本已删 |
 | `DerivativesUiRuntime.sideDrawer` 端口 | T4 已拆：`CockpitDrawer` 直接 import 平台 `SideDrawer` | 已完成 | `DerivativesSideDrawerProps` / `MiSideDrawer` 适配层 0 命中 |
 | `DerivativesUiRuntime.signalDetail` 端口 | T5 已拆：`positioningSignalDialog` 直接 import 平台 `SignalDetail` | 已完成 | `DerivativesSignalDetailProps` / `signalDetail` 注入在包内与产品装配点 0 命中 |
@@ -401,7 +401,7 @@ derivatives 成员已在 `ee7c4ecdc` / `8838eb4f9` 删除，旧产品查询壳�
   `ConfigSettingsDrawer`（旧设置抽屉，S10 才删）、`DashboardSourcesPanel.tsx`；看板排序/格级启停/页面级
   路由与文案 Provider 仍属产品。到期：永久（产品壳职责；S10 只换成 `settings-hub`）。
 - **通用分析运行器与产品展示**：通用运行机制在 `platform/ai/analysis-run/`（A0）；产品侧共享运行时代理已收口到
-  `products/market-intelligence/catalogs/`（`analysisRuntime.ts`、`analysisRuntimeDeps.ts`、`analysisOutputValidator.ts`
+  `products/crypto/catalogs/`（`analysisRuntime.ts`、`analysisRuntimeDeps.ts`、`analysisOutputValidator.ts`
   等），旧分析目录与转发壳已删除；时间线、详情、结论展示仍留产品，到期随 A9 展示/读投影收口。
 - **角色名册与技能注册已归本包**：`agents/roles.ts` 的 `zodiac-dog` 行、
   `skills/positioning/SKILL.md` 的技能本体、`contracts/workLogActorDeclaration.ts` 的戌狗记录声明
@@ -447,7 +447,7 @@ derivatives 成员已在 `ee7c4ecdc` / `8838eb4f9` 删除，旧产品查询壳�
   传递依赖无 node-only；包内文件不绕回自己的 ui 入口。
 - `capabilities/derivatives/expiryRegister.test.ts`：G11-4 残留清零、`fearGreedSnapshotPolicy` 0 命中、
   sentiment ↔ derivatives 双向 0 import、README 端口/到期登记。
-- 产品侧：`products/market-intelligence/contracts/derivativesPackageManifest.test.ts`（manifest ↔ 产品角色表/
+- 产品侧：`products/crypto/contracts/derivativesPackageManifest.test.ts`（manifest ↔ 产品角色表/
   技能文件/源项/设置声明）、`derivativesSettingsEquivalence.test.tsx`（七格行 DOM 与旧屏逐字符相等，仅 React
   动态 id 归一）。
 - 包内定向：`pnpm exec vitest run capabilities/derivatives`；设置面：

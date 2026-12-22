@@ -9,9 +9,9 @@ import type { ScreenFailure } from './failurePresentation'
 const failure: ScreenFailure = {
   code: 'product-bootstrap-failed',
   stage: 'register-capabilities',
-  productId: 'market-intelligence',
-  reason: `Cannot find module '…/products/market-intelligence/product.manifest.ts'`,
-  reasonFull: `Cannot find module '…/products/market-intelligence/product.manifest.ts'\n    at Module._resolveFilename (node:internal/modules/cjs/loader:1141:15)`
+  productId: 'crypto',
+  reason: `Cannot find module '…/products/crypto/product.manifest.ts'`,
+  reasonFull: `Cannot find module '…/products/crypto/product.manifest.ts'\n    at Module._resolveFilename (node:internal/modules/cjs/loader:1141:15)`
 }
 
 const options = { locale: 'zh-CN', logPath: '~/Library/Application Support/MacroBay/logs/app.log' }
@@ -22,7 +22,7 @@ describe('boot failure page', () => {
     const en = renderBootFailurePage(failure, { ...options, locale: 'en-US' })
 
     expect(zh).toContain('应用未能启动')
-    expect(zh).toContain('产品模块「market-intelligence」未能注册')
+    expect(zh).toContain('产品模块「crypto」未能注册')
     expect(en).toContain('The app could not start')
     // 内置字典，不是 platformText：这个页面在 i18n 表挂掉时也必须能显示。
     expect(zh).not.toContain('platformText')
@@ -54,7 +54,7 @@ describe('boot failure page', () => {
     const body = html.slice(html.indexOf('<main'))
     const details = body.slice(body.indexOf('<details'))
 
-    expect(body).toContain('…/products/market-intelligence/product.manifest.ts')
+    expect(body).toContain('…/products/crypto/product.manifest.ts')
     // 技术详情里也是脱敏后的日志视图；屏幕上不出现 /Users/<名>。
     expect(body).not.toContain('/Users/alice')
     expect(details).toContain('Cannot find module')

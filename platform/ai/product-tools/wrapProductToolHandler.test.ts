@@ -17,14 +17,14 @@ const capability: IntelligenceAgentCapability = {
     required: ['asOf']
   },
   outputSchema: { type: 'object' },
-  handlerId: 'market-intelligence.get-test-capability',
+  handlerId: 'crypto.get-test-capability',
   timeoutMs: 5000,
   maxOutputBytes: 65536
 }
 
 const context: ToolCallContext = {
   toolCallId: 'call-1',
-  productId: 'market-intelligence',
+  productId: 'crypto',
   toolName: capability.id,
   schemaVersion: 1,
   agentId: 'agent-1',
@@ -168,7 +168,7 @@ describe('wrapProductToolHandler with action rules', () => {
       required: ['action']
     },
     outputSchema: { type: 'object' },
-    handlerId: 'market-intelligence.set-test-source-enabled',
+    handlerId: 'crypto.set-test-source-enabled',
     timeoutMs: 5000,
     maxOutputBytes: 65536
   }

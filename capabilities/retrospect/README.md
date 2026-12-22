@@ -61,7 +61,7 @@
 ## 与产品侧的边界
 
 角色行由本包 `agents/roles.ts` 唯一声明（产品旧表已删除），
-产品侧 `products/market-intelligence/contracts/retrospectPackageManifest.test.ts` 只做一致性对账；
+产品侧 `products/crypto/contracts/retrospectPackageManifest.test.ts` 只做一致性对账；
 技能已归本包，产品侧 `contracts/agentSkills.ts` 的 `daily-review-skill-v1` 指向
 `@capabilities/retrospect/skills/daily-review`，产品技能目录不留副本。
 旧定位的「同一场发布的第二次运行」设计稿仍是本包 skill 与 manifest 文案的来源；新定位设计稿

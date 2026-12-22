@@ -17,7 +17,7 @@ import { describe, expect, it } from 'vitest'
  * 3. 只统计生产代码，**不算测试文件**（测试里写码是正常的，算进去会让基线永远降不下来）；
  * 4. 真降到某个数降不动时，把「为什么停在这里」写进 `why`，别留个数字没人知道来历。
  */
-const PRODUCT_ROOT = join(process.cwd(), 'products/market-intelligence')
+const PRODUCT_ROOT = join(process.cwd(), 'products/crypto')
 const CAPABILITY_ROOT = join(process.cwd(), 'capabilities/event-watch/macro-calendar')
 const BASELINE_PATH = join(CAPABILITY_ROOT, '__baselines__/metric-code-literals.json')
 

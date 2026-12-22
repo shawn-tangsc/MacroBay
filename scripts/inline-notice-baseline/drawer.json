@@ -1,7 +1,7 @@
 {
   "owner": "drawer",
   "entries": {
-    "products/market-intelligence/desktop/settings/config-drawer/ConfigSettingsDrawer.tsx": {
+    "products/crypto/desktop/settings/config-drawer/ConfigSettingsDrawer.tsx": {
       "count": 1,
       "owner": "前端组件线（我，替换中）",
       "shared": "屏里自己画的警告条（裸 <p role=\"alert\">）",

@@ -17,6 +17,7 @@ const REPO_ROOT = join(HOME_DIR, '../../../../../..')
 /** 产品/领域词：出现在壳层源码里就意味着身份没有走数据。 */
 const FORBIDDEN_WORDS = [
   'market-intelligence',
+  'crypto',
   'zodiac',
   '十二生肖',
   '生肖',

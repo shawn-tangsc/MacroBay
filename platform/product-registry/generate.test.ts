@@ -10,29 +10,29 @@ import type { ProductManifest } from '../product-manifest'
 import { ProductRegistryValidationError, validateDiscoveredProductManifest } from './validate'
 
 describe('product registry generator', () => {
-  it('discovers market-intelligence from the workspace manifests', async () => {
+  it('discovers crypto from the workspace manifests', async () => {
     const products = await discoverProductManifests(process.cwd())
-    expect(products.map((product) => product.productId)).toContain('market-intelligence')
+    expect(products.map((product) => product.productId)).toContain('crypto')
   })
 
   it('builds shell registry entries with derived global ids and routes', async () => {
     const products = await discoverProductManifests(process.cwd())
     const registry = buildGeneratedProductRegistry(products)
 
-    const intelligenceEntry = registry.menuEntries.find((entry) => entry.id === 'market-intelligence.intelligence')
+    const intelligenceEntry = registry.menuEntries.find((entry) => entry.id === 'crypto.intelligence')
     expect(intelligenceEntry).toMatchObject({
-      routePath: '/market-intelligence/intelligence',
+      routePath: '/crypto/intelligence',
       icon: 'radar'
     })
 
     // 用户 2026-11-11：产品配置全部由产品自己的抽屉承载，平台设置侧一条贡献都不再注册。
     const intelligenceSettingsIds = registry.settingsEntries
-      .filter((entry) => entry.id.startsWith('market-intelligence.'))
+      .filter((entry) => entry.id.startsWith('crypto.'))
       .map((entry) => entry.id)
     expect(intelligenceSettingsIds).toEqual([])
 
     // 用户 2026-12-19：设置抽屉归能力层 settings-hub，产品不再声明 settingsDrawer。
-    expect(registry.settingsDrawers.find((entry) => entry.productId === 'market-intelligence')).toBeUndefined()
+    expect(registry.settingsDrawers.find((entry) => entry.productId === 'crypto')).toBeUndefined()
   })
 
   it('rejects manifest ids that do not match the product directory', () => {
@@ -56,13 +56,13 @@ describe('product registry generator', () => {
     } as unknown as ProductManifest
 
     expect(() =>
-      validateDiscoveredProductManifest('market-intelligence', resolve(process.cwd(), 'products/market-intelligence'), manifest, new Set(), new Set(), new Set())
+      validateDiscoveredProductManifest('crypto', resolve(process.cwd(), 'products/crypto'), manifest, new Set(), new Set(), new Set())
     ).toThrow(ProductRegistryValidationError)
   })
 
   it('rejects a product display name that is not localized', () => {
     const manifest = {
-      id: 'market-intelligence',
+      id: 'crypto',
       name: 'Market Intelligence',
       version: '0.0.1',
       shellContributions: { menuPages: [], settingsSections: [] },
@@ -81,13 +81,13 @@ describe('product registry generator', () => {
     } as unknown as ProductManifest
 
     expect(() =>
-      validateDiscoveredProductManifest('market-intelligence', resolve(process.cwd(), 'products/market-intelligence'), manifest, new Set(), new Set(), new Set())
+      validateDiscoveredProductManifest('crypto', resolve(process.cwd(), 'products/crypto'), manifest, new Set(), new Set(), new Set())
     ).toThrow(/must include both zh-CN and en-US text/)
   })
 
   it('rejects missing contribution module paths', () => {
     const manifest = {
-      id: 'market-intelligence',
+      id: 'crypto',
       name: { 'zh-CN': 'Sample Product', 'en-US': 'Sample Product' },
       version: '0.1.0',
       shellContributions: {
@@ -117,13 +117,13 @@ describe('product registry generator', () => {
     } as unknown as ProductManifest
 
     expect(() =>
-      validateDiscoveredProductManifest('market-intelligence', resolve(process.cwd(), 'products/market-intelligence'), manifest, new Set(), new Set(), new Set())
+      validateDiscoveredProductManifest('crypto', resolve(process.cwd(), 'products/crypto'), manifest, new Set(), new Set(), new Set())
     ).toThrow(ProductRegistryValidationError)
   })
 
   it('rejects duplicate or blank product service route methods', () => {
     const manifest = {
-      id: 'market-intelligence',
+      id: 'crypto',
       name: { 'zh-CN': 'Sample Product', 'en-US': 'Sample Product' },
       version: '0.1.0',
       shellContributions: { menuPages: [], settingsSections: [] },
@@ -143,8 +143,8 @@ describe('product registry generator', () => {
 
     expect(() =>
       validateDiscoveredProductManifest(
-        'market-intelligence',
-        resolve(process.cwd(), 'products/market-intelligence'),
+        'crypto',
+        resolve(process.cwd(), 'products/crypto'),
         manifest,
         new Set(),
         new Set(),
@@ -162,8 +162,8 @@ describe('product registry generator', () => {
       })
 
       const entriesSource = readFileSync(join(outputDir, 'productRuntimeEntries.ts'), 'utf8')
-      expect(entriesSource).toMatch(/import '\.\.\/market-intelligence\/(?:catalogs|desktop\/main)\/agentHallPorts'/)
-      expect(entriesSource).toContain("import '../market-intelligence/desktop/main/analysisRuntimeEntry'")
+      expect(entriesSource).toMatch(/import '\.\.\/crypto\/(?:catalogs|desktop\/main)\/agentHallPorts'/)
+      expect(entriesSource).toContain("import '../crypto/desktop/main/analysisRuntimeEntry'")
       expect(entriesSource).not.toContain('registerProductServices')
       expect(entriesSource).not.toContain('service/bootstrap')
       expect(existsSync(join(outputDir, 'productServices.ts'))).toBe(false)
@@ -317,7 +317,7 @@ describe('product service routes table', () => {
     try {
       await generateProductRegistry({ workspaceRoot: process.cwd(), outputDir })
       const source = readFileSync(join(outputDir, 'productServiceRoutes.ts'), 'utf8')
-      expect(source).toContain('"intelligence.queryLongShortRatio": "market-intelligence"')
+      expect(source).toContain('"intelligence.queryLongShortRatio": "crypto"')
     } finally {
       rmSync(outputDir, { recursive: true, force: true })
     }

@@ -231,7 +231,7 @@ ETF 两源（主 CryptoETF、备 0xRouter）的读数窗口与定稿修订：
 - `profiles/`：`04-capital.md`、`05-etf-flows.md` 导读正文唯一来源。
 - `__fixtures__/golden/` + `golden.test.ts`（`0235d1055`）：由产品切前路径实跑落盘（`analysisModelPrompt.buildAnalysisMessages` / `analysisOutputValidator.validateAnalysisModelOutput` / `marketAnalysisLine.persist` / 结论 notifier / `capitalWorkLogContentOfRun` / `capitalWorkRecordOf`），含 `capital` 与 `etf-flows` 两档 run/messages/validateOutput/records 与快照哈希；golden 用例钉快照哈希、buildPrompt 形状、`validateOutput` 逐项与落库/推送/work record 基线，并锁住 6 段旧领域规则逐字出现在 `systemRules` 且顺序不变。
 - 旧路径：C6 的 `analysis/analysisCapitalQuietDay.ts` 转发壳已由 `fbf422d3c` 删除，消费方改指 `@capabilities/funds-ledger/browser`；产品 `analysis/analysisSessionProfiles.ts` 只是按能力包 browser 入口聚合档位。原留在产品的资金面能力行为测试（`fundsSkillSteps`、`stablecoinTriggerPolicy`、`capitalWorkRecordWriter`、`capitalWorkContentNoGate`、`capitalStablecoinSignal`、`capitalProfile`、`capitalFactProjection`、`capitalDialogue`、`capitalQuietDialogue` 与 golden 对拍）已全部迁入本包 `analysis/`、`store/` 或按退场实现删除；产品 `signals/capitalStablecoinSignal.ts` 已删，产品侧不再有这些测试。funds-ledger 的转发壳现为 0 个。
-- **W2 产品装配已接（`c6a039ae8`）**：产品 `products/market-intelligence/catalogs/agentHallPorts.ts` 已改挂本包公开的 `capitalWorkLogRunContentProvider`；DB 依赖列（`mi_analysis_runs.trigger_key/module_id/snapshot_id`、`mi_analysis_snapshots.facts_json`）只留在本包 provider 内部，产品不感知。
+- **W2 产品装配已接（`c6a039ae8`）**：产品 `products/crypto/catalogs/agentHallPorts.ts` 已改挂本包公开的 `capitalWorkLogRunContentProvider`；DB 依赖列（`mi_analysis_runs.trigger_key/module_id/snapshot_id`、`mi_analysis_snapshots.facts_json`）只留在本包 provider 内部，产品不感知。
 
 ### `signals/`
 
@@ -358,8 +358,8 @@ capital 三格（稳定币、ETF、ETF 备用）的源项配置，按 §3.4.4 �
   `saveProfile` payload、写失败回滚/重试、读失败 error+重试、源关掉时的跳转回调。
 
 **与旧屏的关系（现状）**：旧产品「采集与数据」设置屏已随 S9 退场（产品旧设置抽屉文件已删），产品侧的
-新旧等价用例 `products/market-intelligence/desktop/settings/intelligence-sources/fundsLedgerSettings.equivalence.test.tsx`
-也随旧屏一并删除，不要再引用它。S10 已落：`products/market-intelligence/desktop/pages/intelligence/SettingsHubMount.tsx`
+新旧等价用例 `products/crypto/desktop/settings/intelligence-sources/fundsLedgerSettings.equivalence.test.tsx`
+也随旧屏一并删除，不要再引用它。S10 已落：`products/crypto/desktop/pages/intelligence/SettingsHubMount.tsx`
 把 `SettingsHubDrawer` 挂进 `CryptoIntelligenceDashboard`，设置中心按 manifest `settings` 发现本组件并经生成的
 `capabilitySettingsLoaders.ts` 懒加载 `CapitalSourceSettings`。当前证据是包内 `CapitalSourceSettings.test.tsx`
 （9 例：三格渲染/互斥切换/改档 payload/失败回滚重试/读失败/源未开启回调）。

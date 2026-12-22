@@ -19,7 +19,7 @@ import { retrospectAgentRoles } from './agents/roles'
  * 5. 本包角色行保留 `zodiac-horse` 一行，且仍是未启用。
  */
 const ROOT = join(import.meta.dirname, '../..')
-const PRODUCT_SKILLS = join(ROOT, 'products/market-intelligence/skills')
+const PRODUCT_SKILLS = join(ROOT, 'products/crypto/skills')
 
 /** 占位期不许声明的字段：声明了就要有真东西在背后。 */
 const PLACEHOLDER_UNSET_FIELDS = [

@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
  * 产品页 CSS 路径按仓库根读取。
  */
 const token = readFileSync(
-  resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'),
+  resolve(process.cwd(), 'products/crypto/desktop/pages/intelligence/cryptoDashboard.css'),
   'utf8'
 )
 const styles = readFileSync(

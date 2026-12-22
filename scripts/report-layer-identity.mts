@@ -26,7 +26,7 @@
  * 用法：
  *   pnpm report:layer-identity                      # 情报模块下面每个一级目录
  *   pnpm report:layer-identity askbot cockpit       # 名字（自动补到 intelligence 根下）
- *   pnpm report:layer-identity products/market-intelligence/desktop
+ *   pnpm report:layer-identity products/crypto/desktop
  *   pnpm report:layer-identity --json
  *   pnpm report:layer-identity --self-check
  */
@@ -36,7 +36,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const INTELLIGENCE_ROOT = 'products/market-intelligence/service/intelligence'
+const INTELLIGENCE_ROOT = 'products/crypto/service/intelligence'
 const SKIP_DIRS = new Set(['node_modules', 'out', 'dist', 'build', 'coverage', '.git'])
 export const WINDOW = '30 days ago'
 /** 单笔改动多少个文件算「批量」。依据见 v3 §6.1 的双峰分布（常规最大 36、整批最小 117，取 100 无重叠）。 */

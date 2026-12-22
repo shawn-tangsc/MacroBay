@@ -27,7 +27,7 @@ describe('full capability assembly', () => {
       listScheduled: vi.fn(() => []), enqueueDefinition: vi.fn(async () => ({ id: 'run' })), start: vi.fn(), dispose: vi.fn()
     }
     const ports = {
-      productId: 'market-intelligence', dataDir: dir, now: () => new Date().toISOString(), newId: () => crypto.randomUUID(),
+      productId: 'crypto', dataDir: dir, now: () => new Date().toISOString(), newId: () => crypto.randomUUID(),
       log: vi.fn(), jobRuntime, workerRuntime: { start: vi.fn(), dispose: vi.fn() }, eventBusRuntime: { emit: vi.fn(), on: vi.fn(() => () => undefined) },
       ipc: { register, emit: vi.fn() },
       notifications: { submit: vi.fn(async () => ({ state: 'submitted' })), redeliverPush: vi.fn(), clearAlarmByIdentity: vi.fn() },
@@ -44,7 +44,7 @@ describe('full capability assembly', () => {
     await runCapabilityAssembly({
       enabledCapabilities: enabled,
       ports,
-      productId: 'market-intelligence',
+      productId: 'crypto',
       serviceRoutes
     })
     expect(currentCapabilityQueryDispatch()).toBeDefined()

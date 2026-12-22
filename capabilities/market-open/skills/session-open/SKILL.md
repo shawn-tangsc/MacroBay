@@ -3,7 +3,7 @@
 > 三个开盘到点各看一次：**过去 8 小时怎么走 → 是谁在推 → 后面 8 小时盯什么 → 动作**。
 > 不等信号、不追涨跌、不给点位。
 > 渲染契约（方向闭集 / 缺口三态）见
-> `products/market-intelligence/contracts/analystSharedWriting.ts`，不在此复写。
+> `products/crypto/contracts/analystSharedWriting.ts`，不在此复写。
 > **分析方式写在本文件下面，各角色自己一套，不与他人共用。**
 
 ## 什么时候跑（这一档唯一的触发方式）

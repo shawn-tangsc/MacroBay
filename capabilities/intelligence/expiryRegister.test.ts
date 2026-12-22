@@ -16,23 +16,23 @@ const ROOT = join(import.meta.dirname, '../..')
 const read = (relative: string): string => readFileSync(join(ROOT, relative), 'utf8')
 
 const DELETED_SHELLS = [
-  'products/market-intelligence/service/intelligence/news-sentiment/newsSentimentQuery.ts',
-  'products/market-intelligence/desktop/pages/intelligence/zodiacHall/newsAnalysisDetail/NewsAnalysisDetailContent.tsx',
-  'products/market-intelligence/desktop/pages/intelligence/zodiacHall/newsAnalysisDetail/NewsAnalysisDetailSlot.tsx',
-  'products/market-intelligence/desktop/pages/intelligence/zodiacHall/newsAnalysisDetail/NewsAnalysisScoringBlock.tsx',
-  'products/market-intelligence/desktop/pages/intelligence/zodiacHall/tokenCount.ts',
-  'products/market-intelligence/desktop/shared/ipc/newsInterpretationClient.ts',
-  'products/market-intelligence/desktop/shared/ipc/newsSentimentClient.ts',
-  'products/market-intelligence/desktop/shared/i18n/newsInterpretationResultCopy.ts',
-  'products/market-intelligence/desktop/shared/i18n/text/analysisTimelineFailureReasons.ts',
-  'products/market-intelligence/service/intelligence/askbot/newsWorkflow.ts',
-  'products/market-intelligence/service/intelligence/monkey-work/monkeyNewsWorkStore.ts',
-  'products/market-intelligence/service/intelligence/jobs/newsInterpretationPreparationPorts.ts',
-  'products/market-intelligence/service/intelligence/jobs/newsInterpretationGroupEnsurer.ts',
-  'products/market-intelligence/desktop/shared/i18n/text/pages/analysisNewsInterpretationResult.ts',
-  'products/market-intelligence/application/newsSentimentScoringService.ts',
-  'products/market-intelligence/application/newsSentimentServices.ts',
-  'products/market-intelligence/application/newsSentimentPortAdapters.ts'
+  'products/crypto/service/intelligence/news-sentiment/newsSentimentQuery.ts',
+  'products/crypto/desktop/pages/intelligence/zodiacHall/newsAnalysisDetail/NewsAnalysisDetailContent.tsx',
+  'products/crypto/desktop/pages/intelligence/zodiacHall/newsAnalysisDetail/NewsAnalysisDetailSlot.tsx',
+  'products/crypto/desktop/pages/intelligence/zodiacHall/newsAnalysisDetail/NewsAnalysisScoringBlock.tsx',
+  'products/crypto/desktop/pages/intelligence/zodiacHall/tokenCount.ts',
+  'products/crypto/desktop/shared/ipc/newsInterpretationClient.ts',
+  'products/crypto/desktop/shared/ipc/newsSentimentClient.ts',
+  'products/crypto/desktop/shared/i18n/newsInterpretationResultCopy.ts',
+  'products/crypto/desktop/shared/i18n/text/analysisTimelineFailureReasons.ts',
+  'products/crypto/service/intelligence/askbot/newsWorkflow.ts',
+  'products/crypto/service/intelligence/monkey-work/monkeyNewsWorkStore.ts',
+  'products/crypto/service/intelligence/jobs/newsInterpretationPreparationPorts.ts',
+  'products/crypto/service/intelligence/jobs/newsInterpretationGroupEnsurer.ts',
+  'products/crypto/desktop/shared/i18n/text/pages/analysisNewsInterpretationResult.ts',
+  'products/crypto/application/newsSentimentScoringService.ts',
+  'products/crypto/application/newsSentimentServices.ts',
+  'products/crypto/application/newsSentimentPortAdapters.ts'
 ] as const
 
 const CAPABILITY_IMPLEMENTATIONS = [
@@ -45,9 +45,9 @@ const CAPABILITY_IMPLEMENTATIONS = [
 ] as const
 
 const PRODUCT_EXPIRED_PATHS = [
-  'products/market-intelligence/application/newsSentimentScoringService.ts',
-  'products/market-intelligence/application/newsSentimentServices.ts',
-  'products/market-intelligence/application/newsSentimentPortAdapters.ts'
+  'products/crypto/application/newsSentimentScoringService.ts',
+  'products/crypto/application/newsSentimentServices.ts',
+  'products/crypto/application/newsSentimentPortAdapters.ts'
 ] as const
 
 describe('intelligence 临时件与到期登记', () => {

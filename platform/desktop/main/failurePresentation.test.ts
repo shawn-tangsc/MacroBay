@@ -54,7 +54,7 @@ describe('failure presentation', () => {
   it('anchors every POSIX and Windows home path form the acceptance list names', () => {
     // 五种形态各一条：只挡 POSIX 等于只挡住一半用户，而 Windows 用户最常追问「这个路径在哪」。
     // 11-03 起 home 路径统一收成 `~/<末段>`（用户可见变更，同批改期望值）。
-    expect(anchorPaths("Cannot find module '/Users/alice/project/AI/MacroBay/products/market-intelligence/product.manifest.ts'"))
+    expect(anchorPaths("Cannot find module '/Users/alice/project/AI/MacroBay/products/crypto/product.manifest.ts'"))
       .toBe("Cannot find module '~/product.manifest.ts'")
     expect(anchorPaths("Cannot find module '/home/bob/work/platform/desktop/main/app.ts'"))
       .toBe("Cannot find module '~/app.ts'")
@@ -86,7 +86,7 @@ describe('failure presentation', () => {
     const screen = presentBootFailure({
       code: 'product-bootstrap-failed',
       stage: 'register-capabilities',
-      productId: 'market-intelligence',
+      productId: 'crypto',
       reason: 'request to https://user:ghp_abcdefghijklmnopqrstuvwxyz0123456789@host/Users/alice/repo/products/x.ts failed'
     })
 
@@ -129,7 +129,7 @@ describe('failure presentation', () => {
     const screen = presentBootFailure({
       code: 'product-bootstrap-failed',
       stage: 'register-capabilities',
-      productId: 'market-intelligence',
+      productId: 'crypto',
       reason: 'boom'
     })
     // 多一个键不会报错，只会在半年后被人当成事实；三个名字各说明一层。
@@ -140,11 +140,11 @@ describe('failure presentation', () => {
     const screen = presentBootFailure({
       code: 'product-bootstrap-failed',
       stage: 'seal-ipc-surface',
-      productId: 'market-intelligence',
+      productId: 'crypto',
       reason: 'x'.repeat(1000)
     })
     expect(screen.code).toBe('product-bootstrap-failed')
     expect(screen.stage).toBe('seal-ipc-surface')
-    expect(screen.productId).toBe('market-intelligence')
+    expect(screen.productId).toBe('crypto')
   })
 })

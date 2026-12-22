@@ -50,7 +50,7 @@ describe('分级缺口守卫', () => {
 })
 
 const databasePath = process.env.MACRO_CALENDAR_DB
-  ?? `${process.env.HOME ?? ''}/Library/Application Support/MacroBay/products/market-intelligence/macro-calendar.sqlite`
+  ?? `${process.env.HOME ?? ''}/Library/Application Support/MacroBay/products/crypto/macro-calendar.sqlite`
 
 describe.skipIf(!existsSync(databasePath))('真库：高重要性美国指标全都得有分级或理由', () => {
   it('标准表里 source 标了 high 的每一条，都能说出「为什么露/为什么不露」', () => {
