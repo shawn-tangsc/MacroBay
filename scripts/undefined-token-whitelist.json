@@ -60,18 +60,18 @@
     "reason": "与 --chat-message-font-size 同一条残留：旧注入文件已删，styles.css 里只有带 fallback 的引用，清掉死样式时同时删除本条。"
   },
   "--module-span": {
-    "injectedBy": "BusinessSettingsView.tsx（行内 style 写在 .business-card / .business-cell / .business-cell__items 上）",
-    "file": "capabilities/data-sources/ui/BusinessSettingsView.tsx",
+    "injectedBy": "BusinessSettingsContent.tsx:227（另 CapitalSourceSettings.tsx:85、QuotesSourceSettings.tsx:274、DerivativesSourcesSettings.tsx:277、MacroSourceCellsSettings.tsx:83、CoreIndicatorsSourcesSettings.tsx:80、FearGreedSourcesSettings.tsx:178，行内 style 写在 .business-card / .business-cell / .business-cell__items 上）",
+    "file": "capabilities/data-sources/ui/BusinessSettingsContent.tsx",
     "reason": "--module-span 是运行时按「这一格/这个模块有几个源」算出来的列跨度，一张卡一个值；写进 tokens.css 等于给它一个假的固定值，和布局算法漂开。"
   },
   "--cell-span": {
-    "injectedBy": "BusinessSettingsView.tsx（行内 style 写在 .business-card / .business-cell / .business-cell__items 上）",
-    "file": "capabilities/data-sources/ui/BusinessSettingsView.tsx",
+    "injectedBy": "BusinessSettingsContent.tsx:240（另 CapitalSourceSettings.tsx:96、QuotesSourceSettings.tsx:284、DerivativesSourcesSettings.tsx:287、MacroSourceCellsSettings.tsx:93、CoreIndicatorsSourcesSettings.tsx:101、FearGreedSourcesSettings.tsx:192，行内 style 写在 .business-card / .business-cell / .business-cell__items 上）",
+    "file": "capabilities/data-sources/ui/BusinessSettingsContent.tsx",
     "reason": "--cell-span 是运行时按「这一格/这个模块有几个源」算出来的列跨度，一张卡一个值；写进 tokens.css 等于给它一个假的固定值，和布局算法漂开。"
   },
   "--cell-items": {
-    "injectedBy": "BusinessSettingsView.tsx（行内 style 写在 .business-card / .business-cell / .business-cell__items 上）",
-    "file": "capabilities/data-sources/ui/BusinessSettingsView.tsx",
+    "injectedBy": "BusinessSettingsContent.tsx:245（另 CapitalSourceSettings.tsx:100、QuotesSourceSettings.tsx:288、DerivativesSourcesSettings.tsx:291、MacroSourceCellsSettings.tsx:97、CoreIndicatorsSourcesSettings.tsx:103、FearGreedSourcesSettings.tsx:194，行内 style 写在 .business-card / .business-cell / .business-cell__items 上）",
+    "file": "capabilities/data-sources/ui/BusinessSettingsContent.tsx",
     "reason": "--cell-items 是运行时按「这一格/这个模块有几个源」算出来的列跨度，一张卡一个值；写进 tokens.css 等于给它一个假的固定值，和布局算法漂开。"
   },
   "--mi-clock-center-x": {
@@ -88,6 +88,11 @@
     "injectedBy": "AnalysisEntryBadge.tsx:14",
     "file": "products/crypto/desktop/pages/intelligence/AnalysisEntryBadge.tsx",
     "reason": "一行一个值：取 analysisPosterBadges 表里那枚的 colorToken（十二枚各不相同），把它转成 --mi-badge-color 供 CSS 染描边；静态定义只能写死其中一枚。"
+  },
+  "--identity-badge-color": {
+    "injectedBy": "IdentityBadge.tsx:81（行内 style 写在 .identity-badge 根节点上）",
+    "file": "platform/ui/components/identity-badge/IdentityBadge.tsx",
+    "reason": "每枚身份徽记取自身份身份行的 colorToken（不同角色/模块颜色不同），组件把它注入根节点供描边 color-mix 使用；静态主题只能写死其中一种。"
   },
   "--mi-clock-flow-gradient": {
     "injectedBy": "clockCardSvg.ts:85（clockFlowStyleVars()，挂在卡根节点上）",
