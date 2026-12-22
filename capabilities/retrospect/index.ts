@@ -1,8 +1,8 @@
 /**
- * retrospect（午马 · 复盘台）能力包的公开入口。
+ * retrospect（午马 · 持仓复盘台）能力包的公开入口。
  *
- * 占位期只转出声明（Chief 2026-12-19）：复盘功能还没实现，运行时读口等实现落地后从这里加；
- * 将来要给渲染层组件就走 `ui/index.ts`，**本入口不许导出 `.tsx` / CSS**。
+ * R52 B0：转出声明、闭集契约、交易所目录与纯领域函数；服务与读口随 B1–B4 从这里加。
+ * 给渲染层组件就走 `ui/index.ts`，**本入口不许导出 `.tsx` / CSS**。
  */
 export { retrospectCapabilityManifest } from './capability.manifest'
 export type { RetrospectAgentDeclaration, RetrospectCapabilityManifest } from './capability.manifest'
@@ -11,3 +11,10 @@ export { RETROSPECT_HORSE_AGENT_ID, retrospectAgentDeclarations } from './agents
 export { retrospectAgentRoles } from './agents/roles'
 
 export { retrospectActorDeclaration } from './contracts/workLogActorDeclaration'
+
+export * from './contracts/states'
+export * from './contracts/exchangeCatalog'
+export * from './domain/money'
+export * from './domain/freshness'
+export * from './domain/exchangeCatalog'
+export { exchangeCatalog, listExchanges } from './sources/exchanges/catalog'
