@@ -29,5 +29,9 @@ export const MEASUREMENT_TESTS = [
   'platform/channels/ChannelInboundService.test.ts',
   // 「5000 条审计上限的清理」：同机单跑 3.2s–16.2s（事件循环被清理页占满），并发下必然超 5 秒。
   // 它量的是清理代价，功能断言另有覆盖。
-  'platform/channels/slack/SlackRuntimeManager.test.ts'
+  'platform/channels/slack/SlackRuntimeManager.test.ts',
+  // 能力注册表一致性守卫：首次必须动态 import 全部能力 manifest、工具元数据、hooks 与角色模块
+  // 才能重算生成物（单跑 7–11 秒，是真实的重计算，不是断言慢）。进串行池，避免到 5 秒默认预算；
+  // 断言与生成器本身一个字都不放宽。
+  'platform/capability-registry/capabilityRegistrySync.test.ts'
 ] as const

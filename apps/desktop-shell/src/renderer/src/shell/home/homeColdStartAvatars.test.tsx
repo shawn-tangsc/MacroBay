@@ -5,7 +5,14 @@
  */
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// 头像默认表已随 `avatarUrls` 模块载入，不再依赖产品启动模块；测试不等真实启动模块的
+// 动态 import（那会把首页首载拖到 5 秒测试预算之外），用空声明证明「冷启动不靠启动模块」。
+vi.mock('@products/generated/shellRegistry', () => ({
+  productRendererBootModules: [],
+  productHomeHeaderActions: []
+}))
 
 import type { AgentHallProjection } from '@platform/agent-hall/contracts/projection'
 import { agentAvatarUrlOf, resetAgentAvatarUrlsForTests } from '@platform/agent-hall/desktop/avatarUrls'
@@ -75,14 +82,14 @@ afterEach(async () => {
 })
 
 describe('首页冷启动头像', () => {
-  it('真实冷启动：头像默认表随 avatarUrls 模块载入即可用，14 座都出 <img src>', async () => {
+  it('真实冷启动：不依赖产品启动模块，avatarUrls 默认表载入即让 14 座都出 <img src>', async () => {
     // 不能用 resetAgentAvatarUrlsForTests 清空后当「冷启动」：那是测试用清空，不是真实首帧。
     // 现行实现 `avatarUrls` 载入即带默认表（产品启动模块已不再需要单独登记头像）。
     expect(agentAvatarUrlOf('zodiac-rat')).toBeTruthy()
     await act(async () => {
       root?.render(createElement(HomeLiveMount, { language: 'zh-CN', timeZone: 'UTC', ports }))
     })
-    const deadline = Date.now() + 10_000
+    const deadline = Date.now() + 5000
     while (container?.querySelector('.mbh-root') === null && Date.now() < deadline) {
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 10))
