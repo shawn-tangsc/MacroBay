@@ -88,6 +88,19 @@ hiding it.
   [Data and third-party services](./data-disclaimer.md).
 - The product is not a hosted service and has no account recovery.
 
+## Upgrading and the product rename
+
+This version renames the bundled product from Market Intelligence to Crypto. The rename is handled on
+first launch:
+
+- The product data directory under the old name is copied once to the new name; the old directory is
+  kept, not deleted, and the one-time copy can make the first start a little slower.
+- Records kept under the old product name in the app database are migrated once.
+- Notification records are kept as they are and are not renamed; they remain valid and can still be
+  opened.
+- If the one-time copy cannot complete, the failure is logged and the app still starts; the old
+  directory is left untouched.
+
 ## Network and proxy limits
 
 - Proxy mode defaults to following the system proxy. If the system still keeps an old proxy that no
