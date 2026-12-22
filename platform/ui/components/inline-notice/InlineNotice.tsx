@@ -13,7 +13,8 @@ import type { ReactNode } from 'react'
  *
  * 三条硬规矩：
  * 1. **不是浮层、不可关闭**：它跟随状态在位，状态没了它就不渲染；
- * 2. 文案一行（过长由 CSS 压短），细节进 ⓘ / popover，不在这里铺长句；
+ * 2. 默认文案一行（过长由 CSS 压短）；需要完整显示长句时传 `wrap`（2026-12-22 §12），
+ *    容器随内容增高、图标/动作对齐首行。细节仍可进 ⓘ / popover；
  * 3. 颜色只走 token，不写字面色值；图标左侧一颗 16，与文字间距 8。
  *
  * **能力边界（界面设计 2026-12-15 复核时定）：本组件不收 `className`。**
@@ -25,7 +26,7 @@ export type InlineNoticeTone = 'info' | 'caution' | 'danger'
 
 const ICONS = { info: Info, caution: AlertTriangle, danger: OctagonAlert } as const
 
-export function InlineNotice({ tone, children, action, resolveText }: Readonly<{
+export function InlineNotice({ tone, children, action, resolveText, wrap = false }: Readonly<{
   tone: InlineNoticeTone
   /** 一句话（已解析好的文案）。 */
   children: ReactNode
@@ -36,10 +37,15 @@ export function InlineNotice({ tone, children, action, resolveText }: Readonly<{
   action?: Readonly<{ labelKey: string; onSelect: () => void }>
   /** 只用于解析 `action.labelKey`；不给就原样显示键（调用方应总给）。 */
   resolveText?: (key: string) => string
+  /** 长句换行（默认 false = 现行单行省略）；只加 `inline-notice--wrap` 修饰类，仍不收 className。 */
+  wrap?: boolean
 }>): React.ReactElement {
   const Icon = ICONS[tone]
   const role = tone === 'danger' ? 'alert' : 'status'
-  return <div className={`inline-notice inline-notice--${tone}`} data-inline-notice={tone} role={role}>
+  const className = ['inline-notice', `inline-notice--${tone}`, wrap ? 'inline-notice--wrap' : undefined]
+    .filter(Boolean)
+    .join(' ')
+  return <div className={className} data-inline-notice={tone} role={role}>
     <Icon aria-hidden="true" size={16} />
     <span className="inline-notice__text">{children}</span>
     {action === undefined ? null : (

@@ -21,6 +21,22 @@
   white-space: nowrap;
 }
 
+/* 长句换行（2026-12-22 §12）：默认档不变；wrap 时文字不截断，容器随内容增高，图标/动作对齐首行。 */
+.inline-notice--wrap {
+  align-items: flex-start;
+}
+
+.inline-notice--wrap > svg {
+  margin-top: 1px;
+}
+
+.inline-notice--wrap .inline-notice__text {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .inline-notice--info { border-left-color: var(--muted-strong); }
 .inline-notice--caution { border-left-color: var(--caution); background: color-mix(in srgb, var(--caution) 12%, var(--surface)); }
 .inline-notice--danger { border-left-color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, var(--surface)); }
