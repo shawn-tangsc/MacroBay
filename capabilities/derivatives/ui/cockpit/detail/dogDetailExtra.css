@@ -126,25 +126,25 @@
 
 .zd-drawer-scope { --zd-drawer-top: 0px; display: contents; }
 /* 抽屉按画布居中：上/下各让出 fit.top，抽屉高度=画布总高；关闭键因此对 64px 顶栏居中，不再对含留白的 header 居中。 */
-.side-drawer:has(> .zd-drawer-head) {
+.zd-drawer-scope .side-drawer {
   top: var(--zd-drawer-top);
   bottom: var(--zd-drawer-top);
 }
-.side-drawer__header:has(> .zd-drawer-head) {
+.zd-drawer-scope .side-drawer__header {
   padding: 0;
   border-bottom: 0;
   gap: 0;
   align-items: stretch;
   position: relative;
 }
-.side-drawer__header:has(> .zd-drawer-head) > .side-drawer__controls {
+.zd-drawer-scope .side-drawer__header > .side-drawer__controls {
   position: absolute;
   right: 6px;
   top: 50%;
   transform: translateY(-50%);
   z-index: 5;
 }
-.side-drawer:has(> .zd-drawer-head) > .side-drawer__body {
+.zd-drawer-scope .side-drawer__body {
   padding: 0;
   overflow: hidden;
 }

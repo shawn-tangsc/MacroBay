@@ -336,6 +336,7 @@ describe('界面设计复签项 D1–D8', () => {
     const emptyCells = [...empty.querySelectorAll('.duty .dk')]
     expect(emptyCells).toHaveLength(4)
     expect(emptyCells[0]!.textContent).toContain('—')
+    expect(emptyCells[3]!.textContent).toContain('这段时间没有记录')
     expect(empty.querySelectorAll('.oi-card')).toHaveLength(2)
     expect(empty.querySelector('#oiChart .state-view--empty')).not.toBeNull()
     expect(empty.querySelector('#frChart .state-view--empty')).not.toBeNull()
@@ -499,6 +500,16 @@ describe('界面设计复签项 D1–D8', () => {
       expect(fit.top).toBeGreaterThan(0)
       const head = host.querySelector<HTMLElement>('.zd-drawer-head')!
       expect(parseFloat(head.style.height)).toBeCloseTo(64 * fit.scale)
+      // 选择器必须命中真实抽屉 DOM（旧的 :has(> .zd-drawer-head) 不命中，会在这里红）
+      const css = readFileSync(join(import.meta.dirname, 'dogDetailExtra.css'), 'utf8')
+      const cssNoComments = css.replace(/\/\*[\s\S]*?\*\//gu, ' ')
+      const drawerSelectors = [...cssNoComments.matchAll(/([^{}]+)\{/gu)].map((match) => match[1]!.trim())
+        .filter((selector) => selector.includes('.side-drawer') && !selector.startsWith('@'))
+      expect(drawerSelectors.length).toBeGreaterThanOrEqual(4)
+      for (const selector of drawerSelectors) {
+        expect(host.querySelector(selector), `${selector} 没有命中真实抽屉 DOM`).not.toBeNull()
+      }
+      expect(css).not.toContain(':has(> .zd-drawer-head)')
     } finally {
       if (widthDesc === undefined) delete (proto as { clientWidth?: unknown }).clientWidth
       else Object.defineProperty(proto, 'clientWidth', widthDesc)

@@ -69,6 +69,7 @@ export function DogDetailDuty(): React.JSX.Element {
     flowNode = <>{missingValue}</>
     notionalNote = noRecord
     flowNote = noRecord
+    signalNote = noRecord
     verdictNode = <>{missingValue}</>
   } else {
     const lastPoint = positioningSeriesOf(readings.positioning, asset)?.at(-1)
