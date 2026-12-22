@@ -110,8 +110,8 @@
       "why": "R45 #4：同上，映射表"
     },
     "capabilities/event-watch/macro-calendar/marketCalendarCountrySourceMappings-byCountry/us.ts": {
-      "count": 152,
-      "why": "R45 #4：同上，映射表"
+      "count": 156,
+      "why": "R45 #4：同上，映射表；2026-12-22 增 4 条（215716/215718/215719/215720）把 PCE 月率/年率的源内 id 接到规范 `US.PCE.SA.*` 码"
     },
     "capabilities/event-watch/macro-calendar/marketCalendarCountrySourceMappings-byCountry/vn.ts": {
       "count": 14,
@@ -160,6 +160,10 @@
     "capabilities/event-watch/macro-calendar/marketCalendarSameConceptCodes.ts": {
       "count": 4,
       "why": "「同一概念只留一个码」的唯一登记表（用户 / Chief 2026-12-07）：两支未季调身份各一行。码是身份事实，不在这里就得在观测回放入口与一次性迁移脚本里各写一遍（迁移脚本已按它派生）；写明「为什么不合并」比只写一个跳过判据重要"
+    },
+    "capabilities/event-watch/macro-calendar/marketCalendarPcePriceIndexCodes.ts": {
+      "count": 8,
+      "why": "PCE 月率/年率的旧码 → 规范季调码唯一登记表（2026-12-22 用户报「PCE 只有发布时间」）：四对码同时被写入映射表与存量迁移使用，分散到两处就会一边改了另一边漏；旧码是源侧已存在的身份，不能靠名字猜"
     }
   }
 }

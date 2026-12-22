@@ -28,6 +28,7 @@ import { fillStandardSeriesIds } from './marketCalendarStandardSeriesIdFill'
 import { auditCalendarIntegrity, calendarIntegrityGaps } from './marketCalendarIntegrityAudit'
 import { normalizeCalendarStandardRows } from './marketCalendarStartupNormalization'
 import { backfillCalendarImportanceGrades } from './marketCalendarImportanceGradeBackfill'
+import { mergePcePriceIndexRows } from './marketCalendarPceCodeMerge'
 import { optionsExpiryScheduleDifferenceLine, writeOptionsExpirySchedule } from './options-expiry/optionsExpirySchedule'
 import { writeMarketStructureSchedule } from './marketStructureWrite'
 import { readOptionsExpiryMonthSchedule } from './options-expiry/optionsExpiryMonthScheduleStore'
@@ -319,6 +320,14 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
         }
       } catch (error) {
         report(`[macro-calendar] 源内身份稳定 id 补齐失败（已忽略，下次启动重试）：${(error as Error)?.message ?? 'unknown'}`)
+      }
+      // **PCE 旧码并回规范季调码**：映射补好之后，存量旧码行（含源内身份行）要并进
+      // `US.PCE.SA.*`，否则读者在规范 PCE 行上只能看到排期，预期/前值留在另一条旧码行里。
+      // 必须早于转正：转正遇主键冲突只删源内行、不含并值，会把 PCE 的预期/前值丢掉。
+      const pceMerged = step('PCE 旧码并回规范码', () => mergePcePriceIndexRows(database))
+      if (pceMerged !== undefined && pceMerged.scanned > 0) {
+        report(`[macro-calendar] PCE 旧码并回规范码：扫描 ${pceMerged.scanned} 行、并值 ${pceMerged.merged} 行`
+          + `、改名 ${pceMerged.renamed} 行、删旧码行 ${pceMerged.removedRows} 行`)
       }
       const promotion = promoteSourceIdentities(database)
       if (promotion.scanned > 0) {

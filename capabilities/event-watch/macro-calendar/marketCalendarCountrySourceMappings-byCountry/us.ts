@@ -26,11 +26,11 @@ export const mapping_US: Readonly<Record<string, Readonly<{ metricKey: string; p
   '214282': { metricKey: 'US.CORE_PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.ANNUALIZED_QOQ', periodRule: 'quarter' },
   '214283': { metricKey: 'US.PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.ANNUALIZED_QOQ', periodRule: 'quarter' },
   '214287': { metricKey: 'US.ACTUAL_PERSONAL_CONSUMPTION_EXPENDITURE.NONE.MOM', periodRule: 'month' },
-  '214288': { metricKey: 'US.CORE_PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.MOM', periodRule: 'month' },
+  '214288': { metricKey: 'US.CORE_PCE.SA.MOM', periodRule: 'month' },
   '214289': { metricKey: 'US.PERSONAL_CONSUMPTION_EXPENDITURE.NONE.MOM', periodRule: 'month' },
-  '214290': { metricKey: 'US.CORE_PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.YOY', periodRule: 'month' },
-  '214291': { metricKey: 'US.PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.MOM', periodRule: 'month' },
-  '214292': { metricKey: 'US.PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.YOY', periodRule: 'month' },
+  '214290': { metricKey: 'US.CORE_PCE.SA.YOY', periodRule: 'month' },
+  '214291': { metricKey: 'US.PCE.SA.MOM', periodRule: 'month' },
+  '214292': { metricKey: 'US.PCE.SA.YOY', periodRule: 'month' },
   '214689': { metricKey: 'US.NEW_HOME_STARTS_ANNUALIZED.NONE.COUNT', periodRule: 'month' },
   '214710': { metricKey: 'US.FEDERAL_FUNDS_BENCHMARK.NONE.RATE', periodRule: 'month' },
   '214862': { metricKey: 'US.TOTAL_NUMBER_CONSTRUCTION_PERMITS.NONE.COUNT', periodRule: 'month' },
@@ -52,11 +52,15 @@ export const mapping_US: Readonly<Record<string, Readonly<{ metricKey: string; p
   '215020': { metricKey: 'US.CORE_PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.ANNUALIZED_QOQ', periodRule: 'quarter' },
   '215021': { metricKey: 'US.PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.ANNUALIZED_QOQ', periodRule: 'quarter' },
   '215022': { metricKey: 'US.ACTUAL_PERSONAL_CONSUMPTION_EXPENDITURE.NONE.MOM', periodRule: 'month' },
-  '215023': { metricKey: 'US.CORE_PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.MOM', periodRule: 'month' },
+  '215023': { metricKey: 'US.CORE_PCE.SA.MOM', periodRule: 'month' },
   '215024': { metricKey: 'US.PERSONAL_CONSUMPTION_EXPENDITURE.NONE.MOM', periodRule: 'month' },
-  '215025': { metricKey: 'US.CORE_PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.YOY', periodRule: 'month' },
-  '215026': { metricKey: 'US.PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.MOM', periodRule: 'month' },
-  '215027': { metricKey: 'US.PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.YOY', periodRule: 'month' },
+  '215025': { metricKey: 'US.CORE_PCE.SA.YOY', periodRule: 'month' },
+  '215026': { metricKey: 'US.PCE.SA.MOM', periodRule: 'month' },
+  '215027': { metricKey: 'US.PCE.SA.YOY', periodRule: 'month' },
+  '215716': { metricKey: 'US.CORE_PCE.SA.MOM', periodRule: 'month' },
+  '215718': { metricKey: 'US.CORE_PCE.SA.YOY', periodRule: 'month' },
+  '215719': { metricKey: 'US.PCE.SA.MOM', periodRule: 'month' },
+  '215720': { metricKey: 'US.PCE.SA.YOY', periodRule: 'month' },
   '215030': { metricKey: 'US.NEW_HOME_SALES_ANNUALIZED.NONE.COUNT', periodRule: 'month' },
   '215071': { metricKey: 'US.WHOLESALE_INVENTORY.NONE.MOM', periodRule: 'month' },
   '10042': { metricKey: 'US.GDP_DEFLATOR.NONE.LEVEL', periodRule: 'quarter' },  // 1 行 · 第三季度GDP平减指数初值
@@ -105,10 +109,10 @@ export const mapping_US: Readonly<Record<string, Readonly<{ metricKey: string; p
   '9306': { metricKey: 'US.CONSUMER_CONFIDENCE.CURRENT.SA.LEVEL', periodRule: 'current_month' },  // 2 行 · 10月谘商会消费者现况指数 | 11月谘商会消费者现况指数
   '9308': { metricKey: 'US.CORE_RETAIL_SALES.NONE.AMOUNT', periodRule: 'month' },  // 2 行 · 9月核心零售销售(亿美元) | 10月核心零售销售(亿美元)
   '9309': { metricKey: 'US.ACTUAL_PERSONAL_CONSUMPTION_EXPENDITURE.NONE.MOM', periodRule: 'month' },  // 2 行 · 9月实际个人消费支出(月率) | 10月实际个人消费支出(月率)
-  '9310': { metricKey: 'US.PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.YOY', periodRule: 'month' },  // 2 行 · 9月个人消费支出物价指数(年率) | 10月个人消费支出物价指数(年率)
-  '9311': { metricKey: 'US.PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.MOM', periodRule: 'month' },  // 2 行 · 9月个人消费支出物价指数(月率) | 10月个人消费支出物价指数(月率)
-  '9312': { metricKey: 'US.CORE_PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.YOY', periodRule: 'month' },  // 2 行 · 9月核心个人消费支出物价指数(年率) | 10月核心个人消费支出物价指数(年率)
-  '9313': { metricKey: 'US.CORE_PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.MOM', periodRule: 'month' },  // 2 行 · 9月核心个人消费支出物价指数(月率) | 10月核心个人消费支出物价指数(月率)
+  '9310': { metricKey: 'US.PCE.SA.YOY', periodRule: 'month' },  // 2 行 · 9月个人消费支出物价指数(年率) | 10月个人消费支出物价指数(年率)
+  '9311': { metricKey: 'US.PCE.SA.MOM', periodRule: 'month' },  // 2 行 · 9月个人消费支出物价指数(月率) | 10月个人消费支出物价指数(月率)
+  '9312': { metricKey: 'US.CORE_PCE.SA.YOY', periodRule: 'month' },  // 2 行 · 9月核心个人消费支出物价指数(年率) | 10月核心个人消费支出物价指数(年率)
+  '9313': { metricKey: 'US.CORE_PCE.SA.MOM', periodRule: 'month' },  // 2 行 · 9月核心个人消费支出物价指数(月率) | 10月核心个人消费支出物价指数(月率)
   '9314': { metricKey: 'US.CHICAGO_PMI.SA.LEVEL', periodRule: 'current_month' },  // 2 行 · 10月芝加哥采购经理人指数 | 11月芝加哥采购经理人指数
   '9444': { metricKey: 'US.IMPORTS_PRICE.NONE.YOY', periodRule: 'month' },  // 2 行 · 9月进口物价指数(年率) | 10月进口物价指数(年率)
   '9445': { metricKey: 'US.IMPORTS_PRICE.NONE.MOM', periodRule: 'month' },  // 2 行 · 9月进口物价指数(月率) | 10月进口物价指数(月率)
