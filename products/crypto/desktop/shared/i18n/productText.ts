@@ -577,6 +577,7 @@ mi: { aiInterpretation: aiInterpretationCopy['zh-CN'] },
             /** 标题旁那颗 ⓘ 的读屏名：句子本身是 `description`，这里只给它一个短名字。 */
             descriptionLabel: '这张看板怎么读',
             configureSources: '配置情报源',
+            positionReview: '持仓复盘',
             /** 临时入口：打开静态配置抽屉（0.4.3 预览版）。 */
             configDrawer: {
               title: '设置',
@@ -2241,6 +2242,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             /** The ⓘ beside the title: the sentence is `description`, this is only its short name. */
             descriptionLabel: 'How to read this board',
             configureSources: 'Configure intelligence sources',
+            positionReview: 'Position review',
             configDrawer: {
               title: 'Settings',
               /** 抽屉某屏渲染崩了：这一块没能显示（不是「读取失败」，读者没做任何动作）。 */

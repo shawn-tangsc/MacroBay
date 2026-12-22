@@ -6,6 +6,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
+import type { ExchangeSlotView, RetrospectStateView } from '@capabilities/retrospect'
+import type { PortfolioSnapshotView } from '@capabilities/retrospect'
 import { productText } from '../../shared/i18n/productText'
 import { CryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
 import { dashboardCellId, QUOTES_STATUS_ROW_CELLS, resetDashboardCellEnabledCacheForTests, useDashboardCellEnabled, type CellEnabledIo } from '@capabilities/data-sources/ui'
@@ -377,5 +379,76 @@ describe('card zodiac identity wiring', () => {
       const source = readFileSync(resolve(process.cwd(), file), 'utf8')
       expect(source, file).toContain(marker)
     }
+  })
+})
+
+describe('top bar Position review button (B2-6)', () => {
+  function slotOf(exchangeId: string): ExchangeSlotView {
+    return {
+      exchangeId,
+      displayName: exchangeId === 'okx' ? { 'zh-CN': 'OKX（欧易）', 'en-US': 'OKX' } : { 'zh-CN': '币安', 'en-US': 'Binance' },
+      connectionId: null,
+      status: 'not-configured',
+      enabled: false,
+      hasCredentials: false,
+      credentialFields: [],
+      permissions: [],
+      failureCode: null,
+      writeFlags: [],
+      syncPolicy: null,
+      effectivePolicy: 'balanced',
+      tradeSyncEnabled: false,
+      lastTestAt: null,
+      lastSuccessAt: null,
+      lastError: null,
+      lastSnapshotAt: null,
+      lastResyncAt: null
+    }
+  }
+
+  it('sits between the daily briefing and configure buttons; opens the shared PortfolioDrawer and returns focus to the button', async () => {
+    const state: RetrospectStateView = {
+      syncDefaults: { policy: 'balanced' },
+      slots: [slotOf('binance'), slotOf('okx')],
+      readAt: asOf
+    }
+    const snapshot: PortfolioSnapshotView = {
+      readAt: asOf, connections: [], coinGroups: [], unmapped: [], unsupported: []
+    }
+    const invoke = vi.fn(async (_productId: string, method: string) => {
+      if (method === 'retrospect.getState') return state
+      if (method === 'retrospect.getPortfolioSnapshot') return snapshot
+      throw new Error(`unexpected method ${method}`)
+    })
+    vi.stubGlobal('platform', { products: { invoke } })
+    const { container } = await render({ read: async () => ({}) })
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    const labels = [...container.querySelectorAll('.mi-crypto-dashboard__tools button')]
+      .map((button) => button.textContent?.trim())
+    expect(labels).toEqual(['今日简报', '持仓复盘', '配置情报源'])
+    const positionButton = [...container.querySelectorAll<HTMLButtonElement>('.mi-crypto-dashboard__tools button')]
+      .find((button) => button.textContent?.trim() === '持仓复盘')!
+    await act(async () => positionButton.click())
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+    expect(document.body.querySelector('[data-side-drawer]')).not.toBeNull()
+    expect(document.body.textContent).toContain('午马 · 持仓复盘')
+    expect(document.body.textContent).toContain('还没有连接交易所账户。')
+    const close = [...document.body.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.getAttribute('aria-label') === '关闭抽屉')!
+    await act(async () => close.click())
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(document.body.querySelector('[data-side-drawer]')).toBeNull()
+    expect(document.activeElement).toBe(positionButton)
+  })
+
+  it('when the briefing button is hidden, Position review is first before configure', async () => {
+    const invoke = vi.fn(async () => {
+      throw new Error('unexpected invoke')
+    })
+    vi.stubGlobal('platform', { products: { invoke } })
+    const { container } = await render({ read: async () => ({}) }, { briefingEnabled: false })
+    const labels = [...container.querySelectorAll('.mi-crypto-dashboard__tools button')]
+      .map((button) => button.textContent?.trim())
+    expect(labels).toEqual(['持仓复盘', '配置情报源'])
   })
 })

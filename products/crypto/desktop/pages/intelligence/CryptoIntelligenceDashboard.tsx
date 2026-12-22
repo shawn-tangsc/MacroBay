@@ -7,6 +7,8 @@ import { Info } from 'lucide-react'
 
 import type { MacroEconomicCalendarClient } from '@capabilities/event-watch/ui'
 import { CockpitCardSlot, DogDetailDrawer } from '@capabilities/derivatives/ui'
+import { PortfolioDrawer } from '@capabilities/retrospect/ui'
+import { ErrorBoundary } from '@platform/ui/components/error-boundary'
 import {
   positioningDefaultWindow,
   positioningFigureRowVisible,
@@ -204,6 +206,8 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
   /* 驾驶舱：资产状态在宿主，卡面与抽屉共用同一份；抽屉挂在布局根（挂卡片里会把自己 inert 掉）。 */
   const [cockpitAsset, setCockpitAsset] = useState<'btc' | 'eth'>('btc')
   const [cockpitDrawerOpen, setCockpitDrawerOpen] = useState(false)
+  const [portfolioDrawerOpen, setPortfolioDrawerOpen] = useState(false)
+  const portfolioButtonRef = useRef<HTMLButtonElement | null>(null)
   const cockpitEntry = useRef<HTMLButtonElement | null>(null)
   // 抽屉关窗前的检查：只有日报那一屏报脏（分析屏的「取消」已经能放弃改动，先不接）。
   const positioningState = useDashboardOpenInterest({
@@ -286,7 +290,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
     if ((openIndicatorDrawerRequest?.seq ?? 0) > 0) setIndicatorDrawerOpen(true)
   }, [openIndicatorDrawerRequest])
   // 这三层是本层开的：任一开着就报给布局（圆钮压在上面就是第二层入口）。
-  const dashboardModalOpen = settingsHubOpen === true || indicatorDrawerOpen || policyDrawer.open
+  const dashboardModalOpen = settingsHubOpen === true || indicatorDrawerOpen || policyDrawer.open || portfolioDrawerOpen
   useEffect(() => { onModalLayerChange?.(dashboardModalOpen) }, [dashboardModalOpen, onModalLayerChange])
   // 抽屉的「现在」在**每次打开时**取一次：每渲染都取会让按月的读跟着重读同一份快照。
   const drawerNow = useMemo(() => now().toISOString(), [now, indicatorDrawerOpen])
@@ -351,6 +355,13 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
               `cryptoDashboard.css` 那几条决定（选择器已加 `.ant-btn` 提高特异性），视觉档位不变。
               原来还有第三颗「返回 Agent」，用户 2026-11-09 定：那个说法已经不存在，按钮整个去掉。 */}
           {briefingEnabled ? <Button className="mi-crypto-dashboard__briefing" onClick={() => onOpenBriefing?.()} type="default">{text.dailyBriefing.entry}</Button> : null}
+          <Button
+            className="mi-crypto-dashboard__position-review"
+            onClick={() => setPortfolioDrawerOpen(true)}
+            ref={portfolioButtonRef}
+            type="default">
+            {text.positionReview}
+          </Button>
           <Button className="mi-crypto-dashboard__configure" onClick={onConfigureSources} type="default">{text.configureSources}</Button>
         </div>
       </header>
@@ -362,6 +373,14 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
         {...(settingsHubRequest === undefined ? {} : { initialEntry: settingsHubRequest.entry })}
         {...(settingsHubRequest?.focusTarget === undefined ? {} : { initialFocusTarget: settingsHubRequest.focusTarget })}
         onClose={() => onSettingsHubClose?.()} />
+
+      {portfolioDrawerOpen
+        ? <ErrorBoundary scope="retrospect-cockpit">
+          <PortfolioDrawer
+            onClose={() => setPortfolioDrawerOpen(false)}
+            returnFocusTo={portfolioButtonRef.current} />
+        </ErrorBoundary>
+        : null}
 
       {/* 左栏顶部一排两块（用户 2026-11-15）：钟表 336 固定 + 利率数学期望占满剩余。
           间距只有 8，这一排不带左右内距；AI 结论已搬到右栏（下面那个 portal）。 */}

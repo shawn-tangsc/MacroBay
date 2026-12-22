@@ -15,6 +15,7 @@ export type CryptoDashboardText = {
   title: string
   description: string
   configureSources: string
+  positionReview: string
   macroReleaseDynamics: {
     calendarAction: string
     sourceName: string
