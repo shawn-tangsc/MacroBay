@@ -8,6 +8,7 @@ import { channelDispatchFailureReason } from './migrations/channelDispatchFailur
 import { agentSessionEventLedgerMigrations } from './migrations/agentSessionEventLedger'
 import { agentSessionRuntimeIdentityRemovalMigrations } from './migrations/agentSessionRuntimeIdentityRemoval'
 import { aiTokenUsageMigrations } from './migrations/aiTokenUsage'
+import { productIdentityAliasMigrations } from './migrations/productIdentityAliases'
 
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
@@ -1567,7 +1568,8 @@ export const migrations: PlatformMigration[] = [
   },
   ...agentSessionEventLedgerMigrations,
   ...agentSessionRuntimeIdentityRemovalMigrations,
-  ...aiTokenUsageMigrations
+  ...aiTokenUsageMigrations,
+  ...productIdentityAliasMigrations
 ]
 
 export type PlatformDatabase = {

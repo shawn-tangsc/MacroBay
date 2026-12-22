@@ -1,6 +1,8 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 
+import { productIdentityAliases } from '@platform/product-identity/productIdentityAliases'
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
+import { migrateJobRunProductIds } from './jobRunProductIdMigration'
 
 import type {
   JobLogEntry,
@@ -71,6 +73,7 @@ export function createJobRunSqliteRepository(path: string): JobRunSqliteReposito
   db.exec('pragma foreign_keys = on;')
   db.exec('pragma synchronous = full;')
   applySchema(db)
+  migrateJobRunProductIds(db, productIdentityAliases())
 
   return {
     upsertRun(run) {

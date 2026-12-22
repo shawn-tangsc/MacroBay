@@ -11,6 +11,8 @@ import {
 import { createElectronChannelCredentialVault } from '../../secrets/channels'
 import { requestRuntimeSingleInstanceLock } from './runtimeSingleInstanceLock'
 import { createPlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
+import { legacyProductIdsOf } from '../../product-identity/productIdentityAliases'
+import { migrateLegacyProductDataDirectory } from './productDataDirectoryMigration'
 import { createWebSearchCredentialStore } from '../../ai/web-search/runtime/WebSearchCredentialStore'
 import { createWebSearchService } from '../../ai/web-search/runtime/WebSearchService'
 import { getPlatformFetch } from '../../network/platformFetch'
@@ -693,6 +695,14 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   })
 
   const platformProductId = productManifests[0]?.id
+  if (platformProductId !== undefined) {
+    migrateLegacyProductDataDirectory({
+      userDataPath: app.getPath('userData'),
+      productId: platformProductId,
+      legacyProductIds: legacyProductIdsOf(platformProductId),
+      log: appLog.log
+    })
+  }
   const hiddenWindowDeps = createProductHiddenWindowDeps({
     entryUrl: workspaceDetachedEntryUrl,
     preload: join(__dirname, MAIN_WINDOW_PRELOAD_PATH),
