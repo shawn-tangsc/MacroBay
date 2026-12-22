@@ -50,7 +50,8 @@ export function createTaskFailureNotifier(deps: TaskFailureNotifierDeps) {
     const completedAt = run.completedAt ?? run.startedAt ?? run.createdAt
     const deeplink = {
       scope: 'platform' as const,
-      settingsSectionId: 'task-automation',
+      // 壳里真实的任务自动化设置分区 id（`builtInNavEntries.ts`）；旧 id 已不存在。
+      settingsSectionId: 'scheduled-jobs',
       entityType: 'job-definition',
       entityId: run.definitionId
     }

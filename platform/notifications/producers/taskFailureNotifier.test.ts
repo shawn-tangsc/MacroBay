@@ -135,7 +135,7 @@ describe('task failure notifier', () => {
     expect(request.producerId).not.toBe('definition-1')
     expect(request.deeplink).toMatchObject({
       scope: 'platform',
-      settingsSectionId: 'task-automation',
+      settingsSectionId: 'scheduled-jobs',
       entityType: 'job-definition',
       entityId: 'definition-1'
     })

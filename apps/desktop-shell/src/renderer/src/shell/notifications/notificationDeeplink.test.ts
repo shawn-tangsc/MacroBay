@@ -18,13 +18,18 @@ describe('resolveNotificationNavigation', () => {
     ).toEqual({ navKey: 'settings', settingsPanelKey: 'intelligence-sources' })
   })
 
-  it('lands a failed task on its own panel and points at the row', () => {
-    // 只落面板不定位，读者还得自己在一张表里找那颗任务。
-    expect(resolveNotificationNavigation({ entityType: 'job-definition', entityId: 'task-42' }, products)).toEqual({
-      navKey: 'settings',
-      settingsPanelKey: 'task-automation',
-      focusEntityId: 'task-42'
-    })
+  it('lands a failed task on the scheduled-jobs panel without fabricating row focus', () => {
+    // 任务自动化在壳里是内置设置面板 scheduled-jobs；它不接收 focusEntityId（没有按 job-definition
+    // 行定位的接口），所以只落面板、不伪造 focus。entityType 本身不登记为平台实体，落点靠
+    // producer 带的 settingsSectionId。
+    expect(
+      resolveNotificationNavigation(
+        { entityType: 'job-definition', entityId: 'task-42', settingsSectionId: 'scheduled-jobs' },
+        products
+      )
+    ).toEqual({ navKey: 'settings', settingsPanelKey: 'scheduled-jobs' })
+    // 没有分区落点时，未登记的实体不猜面板。
+    expect(resolveNotificationNavigation({ entityType: 'job-definition', entityId: 'task-42' }, products)).toBeNull()
   })
 
   it('gives a failed analysis no target until the product supplies one', () => {

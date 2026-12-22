@@ -19,12 +19,13 @@ function rig() {
 }
 
 describe('notification deeplink handler', () => {
-  it('closes the centre first, then lands on the panel and points at the row', () => {
+  it('closes the centre first, then lands on the scheduled-jobs panel without row focus', () => {
     const { calls, handler } = rig()
-    handler({ scope: 'platform', entityType: 'job-definition', entityId: 'task-7' })
+    // 任务失败通知的落点是真实存在的内置设置分区 scheduled-jobs；它不接行定位，焦点被清空。
+    handler({ scope: 'platform', entityType: 'job-definition', entityId: 'task-7', settingsSectionId: 'scheduled-jobs' })
 
     // 顺序是有意的：抽屉先关，读者不会看着旧列表又自己跳走。
-    expect(calls).toEqual(['center:false', 'panel:task-automation', 'navigate:settings', 'focus:task-7'])
+    expect(calls).toEqual(['center:false', 'panel:scheduled-jobs', 'navigate:settings', 'focus:none'])
   })
 
   it('opens the product page and clears any stale row focus', () => {

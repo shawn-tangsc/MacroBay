@@ -69,7 +69,12 @@ describe('repeated task failure notifier (P2)', () => {
       builder: 'template',
       vars: { jobKey: 'definition:definition-1', date: '2026-11-02' }
     })
-    expect(request.deeplink).toMatchObject({ entityType: 'job-definition', entityId: 'definition-1' })
+    expect(request.deeplink).toMatchObject({
+      scope: 'platform',
+      settingsSectionId: 'scheduled-jobs',
+      entityType: 'job-definition',
+      entityId: 'definition-1'
+    })
     expect(request.occurredAt).toBe('2026-11-02T01:00:05.000Z')
   })
 
