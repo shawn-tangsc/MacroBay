@@ -25,7 +25,7 @@ export const oxWorkbenchText = {
     },
     log: { title: '最近工作记录' },
     clock: {
-      title: '核心指标', open: '打开关键指标', name: '核心 PCE', openCalendar: '打开经济日历',
+      title: '核心指标', name: '核心 PCE', openCalendar: '打开经济日历',
       enableSources: '去启用', configureSources: '去设置配置', unreadable: '暂时读不到', retry: '再试一次'
     },
     queue: {
@@ -99,7 +99,7 @@ export const oxWorkbenchText = {
     },
     log: { title: 'Recent work' },
     clock: {
-      title: 'Key indicator', open: 'Open key indicators', name: 'Core PCE', openCalendar: 'Open the economic calendar',
+      title: 'Key indicator', name: 'Core PCE', openCalendar: 'Open the economic calendar',
       enableSources: 'Enable in settings', configureSources: 'Configure in settings', unreadable: 'Temporarily unavailable', retry: 'Try again'
     },
     queue: {

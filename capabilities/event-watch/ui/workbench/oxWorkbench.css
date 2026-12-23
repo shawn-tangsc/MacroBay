@@ -105,7 +105,7 @@
 .ox-workbench .duty-cats{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:0 0 auto}
 .ox-workbench .duty-cats .dc-h{font-size:11px;color:var(--wb-muted);margin-right:2px}
 .ox-workbench .duty-cats span:not(.dc-h){font-size:11px;padding:3px 9px;border-radius:999px;border:1px dashed rgba(255,154,74,.4);color:#ffc38f}
-.ox-workbench #clockPanel{border:0;border-radius:0;background:transparent;backdrop-filter:none;overflow:visible}
+.ox-workbench #clockPanel{border:0;border-radius:0;background:transparent;backdrop-filter:none;overflow:visible;display:flex;flex-direction:column;min-height:0;min-width:0}
 .ox-workbench .clock-panel .panel-h{border-bottom:none;padding-bottom:2px}
 .ox-workbench .clock-area{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .ox-workbench .clock-scale{position:relative;flex:0 0 auto}

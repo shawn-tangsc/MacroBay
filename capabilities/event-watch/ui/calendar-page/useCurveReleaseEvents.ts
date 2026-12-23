@@ -76,12 +76,17 @@ export function useCurveReleaseEvents(input: Readonly<{
             const measureKeys = Array.isArray(record.measureKeys)
               ? record.measureKeys.filter((key): key is string => typeof key === 'string')
               : undefined
+            // 标准表月页只带主身份 `eventNameKey`（就是这一行的 metric_key），没有存 measureKeys。
+            // 钟表按 measureKeys 把发布挂到四类指标上；不补这一层，今天的发布就挂不上、中心退回利率路径。
+            const coveringKeys = measureKeys && measureKeys.length > 0
+              ? measureKeys
+              : eventNameKey === undefined ? undefined : [eventNameKey]
             const seriesId = typeof record.seriesId === 'string' ? record.seriesId : undefined
             next.push({
               at,
               label,
               ...(eventNameKey ? { eventNameKey } : {}),
-              ...(measureKeys && measureKeys.length ? { measureKeys } : {}),
+              ...(coveringKeys === undefined ? {} : { measureKeys: coveringKeys }),
               ...(seriesId ? { seriesId } : {})
             })
           }

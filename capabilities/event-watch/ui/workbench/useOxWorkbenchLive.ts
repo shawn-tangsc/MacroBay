@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { countryNameOf, tierOfMetricKey } from '@capabilities/event-watch/browser'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
+import { useVisibleInterval } from '@platform/ui/shell/useVisibleInterval'
 
 import { providerLifecycleState } from '../../contracts/marketCalendarEventLifecycle'
 import { calendarDayForMonth, calendarDisplayDate, calendarDisplayTime, marketEventCalendarDay } from '../calendar/economicCalendarDayModel'
@@ -76,6 +77,9 @@ export function useOxWorkbenchLive(): OxWorkbenchLive {
   const [unmapped, setUnmapped] = useState<readonly OxWorkbenchUnmapped[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [reloadKey, setReloadKey] = useState(0)
+  // 月读带快照上界 `asOf`：采集在当天回填后，旧 asOf 会把新写入的行滤掉（今天的 PCE 就这样消失）。
+  // 页面可见时每分钟推进一次快照时刻，让日历、队列与事件清单跟上库里的变化。
+  useVisibleInterval(60_000, () => { setAsOf(new Date().toISOString()) })
   const live = useRef(true)
   useEffect(() => {
     live.current = true

@@ -1,7 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
-import { Maximize2 } from 'lucide-react'
-
-import { IconButton } from '@platform/ui/components/icon-button'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { intelligenceSourcesText } from '@capabilities/data-sources/browser'
@@ -38,7 +35,8 @@ const cellEnabledIo = {
  * 核心指标钟表：直接复用看板那一个 `ClockCardSlot`（`ClockCard`），数据走看板同一组读口。
  *
  * 四类名字牌是真按钮：悬停 / 聚焦弹出与看板相同的浮层（下一期、已发布值、盘口）。
- * 工作台只负责外框（面板标题、展开入口）与按容器等比缩放；卡本身一个像素都不重画。
+ * 打开关键指标抽屉只走卡自带的日历入口（与看板同一颗图标）；工作台不再额外加第二颗。
+ * 工作台只负责外框标题与按容器等比缩放；卡本身一个像素都不重画。
  */
 export function OxWorkbenchClock(props: Readonly<{ text: OxWorkbenchText['clock']; onOpen?: () => void }>): ReactElement {
   const { text, onOpen } = props
@@ -77,7 +75,10 @@ export function OxWorkbenchClock(props: Readonly<{ text: OxWorkbenchText['clock'
     enabled: active,
     readCalendarMonth,
     locale,
-    ...(policyPath?.state === 'available' ? { asOf: policyPath.asOf, reading: policyPath.reading } : {})
+    // 工作台不画曲线：钟表只需「今天有没有发布」，用当前时刻做快照上界，别被政策读数那一次的
+    // 旧 asOf 挡住（当天新写入/回填的行会被 asOf 可见性过滤掉）。
+    asOf: nowIso,
+    ...(policyPath?.state === 'available' ? { reading: policyPath.reading } : {})
   })
 
   const sourceNames = intelligenceSourcesText[locale].sourceNames as Readonly<Record<string, string>>
@@ -120,19 +121,9 @@ export function OxWorkbenchClock(props: Readonly<{ text: OxWorkbenchText['clock'
   }, [])
 
   return (
-    <section className="panel clock-panel" id="clockPanel">
+    <section className="clock-panel" id="clockPanel">
       <div className="panel-h">
         <h2>{text.title}</h2>
-        {onOpen === undefined ? null : (
-          <IconButton
-            ariaLabelKey="oxWorkbench.clock.open"
-            icon={Maximize2}
-            onSelect={() => onOpen()}
-            resolveText={(key) => key === 'oxWorkbench.clock.open' ? text.open : key}
-            size="sm"
-            variant="plain"
-          />
-        )}
       </div>
       <div className="clock-area" id="clockArea" ref={areaRef}>
         <div className="clock-scale" id="clockScale" ref={wrapRef}>
