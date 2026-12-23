@@ -6,10 +6,10 @@ import { NEWS_SENTIMENT_LIMITS } from '../schema/newsSentiment'
 /**
  * X 长文（X Article）的正文转换与公开读取端点（Phase 1）。
  *
- * 公开接口只作集成端点；内部命名不引用服务名。`atomic` 块是媒体占位：不进正文，
- * 媒体链接只收集进元数据；`entityMap` 的 http/https 链接转 `[文字](url)`，其它 scheme 只留文字。
+ * 公开接口地址是源声明 `adapterConfig.apiBaseUrl` 里的集成数据，由适配器/正文分支读入；
+ * 内部命名不引用服务名。`atomic` 块是媒体占位：不进正文，媒体链接只收集进元数据；
+ * `entityMap` 的 http/https 链接转 `[文字](url)`，其它 scheme 只留文字。
  */
-export const X_PUBLIC_API_BASE_URL = 'https://api.fxtwitter.com/2'
 export const X_ARTICLES_DEFAULT_MAX_AGE_DAYS = 2
 
 const X_ARTICLE_STATUS_ORIGIN = 'https://x.com'
@@ -31,8 +31,17 @@ export type XArticleDetail = Readonly<{
   mediaLinks: readonly string[]
 }>
 
-export function buildXArticleStatusUrl(statusId: string): string {
-  return `${X_PUBLIC_API_BASE_URL}/status/${statusId}`
+/** 从源声明 `adapterConfig` 读公开读取接口基址；必须是 http/https，否则视为未配置。 */
+export function xArticlesApiBaseUrlOf(adapterConfig: Readonly<Record<string, unknown>> | undefined): string | undefined {
+  const raw = adapterConfig?.apiBaseUrl
+  if (typeof raw !== 'string') return undefined
+  const trimmed = raw.trim().replace(/\/+$/, '')
+  if (!/^https?:\/\//i.test(trimmed)) return undefined
+  return trimmed
+}
+
+export function buildXArticleStatusUrl(statusId: string, apiBaseUrl: string): string {
+  return `${apiBaseUrl.replace(/\/+$/, '')}/status/${statusId}`
 }
 
 export function xArticleStatusPermalink(screenName: string, statusId: string): string {

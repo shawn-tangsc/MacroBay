@@ -4,7 +4,11 @@
  * 能力层不认识任何具体源项或适配器：源定义、适配器、配置读口与「新条目落盘后要排的下游作业」
  * 全部由调用方注入（端口化）。产品/能力包只做绑定，判据与数字只在这里算一次。
  */
-import type { IntelligenceSourceAdapter } from '../adapters/sourceAdapter'
+import type {
+  IntelligenceSourceAdapter,
+  IntelligenceSourceCollectInput,
+  IntelligenceSourcePartialFailure
+} from '../adapters/sourceAdapter'
 import { IntelligenceSourceFetchError } from '../adapters/intelligenceHttpFetch'
 import type { MetricFetchTarget } from '../adapters/resolveMetricFetchTargets'
 import type { AppendRawRecordInput } from '../schema/intelligenceRecord'
@@ -48,9 +52,14 @@ export const EMPTY_SOURCE_COLLECTION_COUNTS: SourceCollectionCounts = Object.fre
 export type SourceCollectionResult = Readonly<{
   queuedJobs: string[]
   counts: SourceCollectionCounts
-  /** 没采成的原因：`not-ready`（配置不齐）/ `collect-failed`（抓取或解析抛错）。 */
-  reasonCode?: 'not-ready' | 'collect-failed'
+  /**
+   * 没采成的原因：`not-ready`（配置不齐）/ `collect-failed`（抓取或解析抛错）/
+   * `partial-failure`（本轮有产出，但部分账号/文章失败，已写库的照常入队）。
+   */
+  reasonCode?: 'not-ready' | 'collect-failed' | 'partial-failure'
   reason?: string
+  /** 部分失败的失败单元摘要（同时并入源健康与运行结果）。 */
+  partialFailure?: IntelligenceSourcePartialFailure
   /** 抓取层带回来的排障信息（状态码、实际 URL、应答头、首段正文）。只进作业日志，不进界面。 */
   diagnostic?: string
 }>
@@ -74,6 +83,13 @@ export type SourceCollectionDeps = Readonly<{
   appendRawRecord: (input: AppendRawRecordInput) => unknown
   recordSuccess: (sourceId: string, checkpoint: Record<string, unknown> | undefined, summary: string) => Promise<void>
   recordFailure: (sourceId: string, reason: string) => Promise<void>
+  /** 部分失败：保留本轮成功写入的检查点，但把源标记为失败并记录失败单元。 */
+  recordPartialFailure?: (
+    sourceId: string,
+    checkpoint: Record<string, unknown> | undefined,
+    summary: string,
+    message: string
+  ) => Promise<void>
   fetchText?: (url: string, sourceId: string) => Promise<string>
   fetchMetricTarget?: (target: MetricFetchTarget, sourceId: string) => Promise<string>
 }>
@@ -118,26 +134,35 @@ export async function collectSourceOnce(
   let httpCalls = 0
   let fetchedBytes = 0
   try {
-    const rawInputs = fixtureText && deps.fixtureRecords
-      ? deps.fixtureRecords(sourceId, runId, fixtureText, adapter.parserVersion)
-      : await adapter.collect({
-          config,
-          runId,
-          fetchText: async (url) => {
-            if (!deps.fetchText) {
-              throw new Error('HTTP fetch is not configured for intelligence collection.')
-            }
-            const body = await deps.fetchText(url, sourceId)
-            httpCalls += 1
-            // 真字节：这里以前数 `body.length`（字符数），日志却写 byte(s)，排障时把 30562 当成了字节。
-            fetchedBytes += Buffer.byteLength(body, 'utf8')
-            return body
-          },
-          fetchMetricTarget: deps.fetchMetricTarget
-            ? async (target, sid) => deps.fetchMetricTarget!(target, sid ?? sourceId)
-            : undefined,
-          isKnownDuplicate: (sourceDedupeKey) => deps.hasRawRecord?.(sourceId, sourceDedupeKey) === true
-        })
+    const collectInput: IntelligenceSourceCollectInput = {
+      config,
+      runId,
+      fetchText: async (url) => {
+        if (!deps.fetchText) {
+          throw new Error('HTTP fetch is not configured for intelligence collection.')
+        }
+        const body = await deps.fetchText(url, sourceId)
+        httpCalls += 1
+        // 真字节：这里以前数 `body.length`（字符数），日志却写 byte(s)，排障时把 30562 当成了字节。
+        fetchedBytes += Buffer.byteLength(body, 'utf8')
+        return body
+      },
+      fetchMetricTarget: deps.fetchMetricTarget
+        ? async (target, sid) => deps.fetchMetricTarget!(target, sid ?? sourceId)
+        : undefined,
+      isKnownDuplicate: (sourceDedupeKey) => deps.hasRawRecord?.(sourceId, sourceDedupeKey) === true
+    }
+    let rawInputs: AppendRawRecordInput[]
+    let partialFailure: IntelligenceSourcePartialFailure | undefined
+    if (fixtureText && deps.fixtureRecords) {
+      rawInputs = deps.fixtureRecords(sourceId, runId, fixtureText, adapter.parserVersion)
+    } else if (adapter.collectDetailed !== undefined) {
+      const outcome = await adapter.collectDetailed(collectInput)
+      rawInputs = outcome.records
+      partialFailure = outcome.partialFailure
+    } else {
+      rawInputs = await adapter.collect(collectInput)
+    }
 
     let appended = 0
     /** 真的写进库的那几条：`lastPublishedAt` 只从它们算（去重挡掉的旧条目不算「新条目」）。 */
@@ -155,17 +180,33 @@ export async function collectSourceOnce(
       parserVersion: adapter.parserVersion,
       appended
     })
+    const counts: SourceCollectionCounts = Object.freeze({
+      httpCalls,
+      fetchedBytes,
+      parsed: rawInputs.length,
+      appended,
+      // 认出来但没写进去的就是重复：两者相加必须等于解析数，不留给下一个人去算。
+      duplicates: rawInputs.length - appended
+    })
+    if (partialFailure !== undefined) {
+      const summary = formatSourceCheckpointPreview(checkpoint)
+      if (deps.recordPartialFailure !== undefined) {
+        await deps.recordPartialFailure(sourceId, checkpoint, summary, partialFailure.message)
+      } else {
+        await deps.recordFailure(sourceId, partialFailure.message)
+      }
+      return {
+        queuedJobs: appended > 0 ? [...deps.queuedJobsForNewItems] : [],
+        counts,
+        reasonCode: 'partial-failure',
+        reason: partialFailure.message,
+        partialFailure
+      }
+    }
     await deps.recordSuccess(sourceId, checkpoint, formatSourceCheckpointPreview(checkpoint))
     return {
       queuedJobs: appended > 0 ? [...deps.queuedJobsForNewItems] : [],
-      counts: Object.freeze({
-        httpCalls,
-        fetchedBytes,
-        parsed: rawInputs.length,
-        appended,
-        // 认出来但没写进去的就是重复：两者相加必须等于解析数，不留给下一个人去算。
-        duplicates: rawInputs.length - appended
-      })
+      counts
     }
   } catch (error) {
     const reason = error instanceof Error ? error.message : 'Collection failed.'

@@ -55,21 +55,40 @@ export type IntelligenceAdapterError = {
   retryable?: boolean
 }
 
+export type IntelligenceSourceCollectInput = {
+  config: IntelligenceSourceConfig
+  runId: string
+  fetchText?: (url: string) => Promise<string>
+  fetchMetricTarget?: (target: import('./resolveMetricFetchTargets').MetricFetchTarget, sourceId: string) => Promise<string>
+  /**
+   * 采集前查询某个源去重键是否已经落过库（可选的读口）。给「要先知道哪些没见过、
+   * 才去取详情」的源用；没注入时按「都未见」处理，写库那一步仍会按去重键挡掉重复。
+   */
+  isKnownDuplicate?: (sourceDedupeKey: string) => boolean
+}
+
+/** 适配器在一轮里部分失败（有产出、也有失败单元）时交回采集执行器的失败摘要。 */
+export type IntelligenceSourcePartialFailure = Readonly<{
+  failedCount: number
+  total: number
+  message: string
+}>
+
+export type IntelligenceSourceCollectOutcome = Readonly<{
+  records: AppendRawRecordInput[]
+  partialFailure?: IntelligenceSourcePartialFailure
+}>
+
 export type IntelligenceSourceAdapter = {
   adapterType: IntelligenceSourceConfig['adapterType']
   parserVersion: string
   supportedSourceIds: string[]
-  collect: (input: {
-    config: IntelligenceSourceConfig
-    runId: string
-    fetchText?: (url: string) => Promise<string>
-    fetchMetricTarget?: (target: import('./resolveMetricFetchTargets').MetricFetchTarget, sourceId: string) => Promise<string>
-    /**
-     * 采集前查询某个源去重键是否已经落过库（可选的读口）。给「要先知道哪些没见过、
-     * 才去取详情」的源用；没注入时按「都未见」处理，写库那一步仍会按去重键挡掉重复。
-     */
-    isKnownDuplicate?: (sourceDedupeKey: string) => boolean
-  }) => Promise<AppendRawRecordInput[]>
+  collect: (input: IntelligenceSourceCollectInput) => Promise<AppendRawRecordInput[]>
+  /**
+   * 可选的带结局采集口：本轮既有成功产出、又有部分失败时，把失败单元摘要一起带出来。
+   * 采集执行器优先走它；只实现 `collect` 的适配器按无部分失败处理（向后兼容）。
+   */
+  collectDetailed?: (input: IntelligenceSourceCollectInput) => Promise<IntelligenceSourceCollectOutcome>
   parseRawRecord: (input: {
     config: IntelligenceSourceConfig
     rawRecord: AppendRawRecordInput & { rawRecordId?: string }

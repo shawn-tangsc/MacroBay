@@ -173,8 +173,14 @@ export function createIntelligencePipeline(deps?: {
   }>) => Promise<unknown>
   onMetricWindow?: (input: Readonly<{ sourceId: string; payloadBody: string; payloadMetaJson?: string }>) => void
   now?: () => string
+  /** 测试覆写某个源的适配器（默认取能力注册表里的真实适配器）。 */
+  getAdapter?: IntelligencePipelineBindings['getAdapter']
 }): IntelligencePipeline {
-  return createPipelineBase({ bindings, ...deps })
+  const { getAdapter, ...rest } = deps ?? {}
+  return createPipelineBase({
+    bindings: getAdapter === undefined ? bindings : { ...bindings, getAdapter },
+    ...rest
+  })
 }
 
 export type IntelligenceSourcesService = BaseSourcesService & Readonly<{

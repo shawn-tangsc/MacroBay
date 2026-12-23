@@ -195,10 +195,18 @@ export function registerIntelligenceJobs(jobRuntime: JobRuntime, deps: Intellige
       })
       const empty = result.reasonCode === undefined && counts.httpCalls > 0 && counts.parsed === 0
       const reasonCode = result.reasonCode ?? (empty ? 'collect.empty' : undefined)
+      const partialFailure = result.reasonCode === 'partial-failure' ? result.partialFailure : undefined
       await context.result?.({
-        counts: reasonCode === undefined
-          ? { total: counts.parsed, succeeded: counts.appended, failed: 0, skipped: counts.duplicates }
-          : { total: 1, succeeded: 0, failed: 1, skipped: 0 },
+        counts: partialFailure !== undefined
+          ? {
+              total: counts.parsed + partialFailure.failedCount,
+              succeeded: counts.appended,
+              failed: partialFailure.failedCount,
+              skipped: counts.duplicates
+            }
+          : reasonCode === undefined
+            ? { total: counts.parsed, succeeded: counts.appended, failed: 0, skipped: counts.duplicates }
+            : { total: 1, succeeded: 0, failed: 1, skipped: 0 },
         ...(reasonCode === undefined ? {} : { reasonCode })
       })
       await enqueueJobs(jobRuntime, result.queuedJobs, {

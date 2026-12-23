@@ -135,6 +135,10 @@ export function createNewsSentimentServices(
   const structuredModelInvocation = { invoke: deps.invoke }
   const now = deps.now ?? ((): string => new Date().toISOString())
   const sourcePorts = deps.sourcePorts ?? createNewsSentimentSourcePorts()
+  const xArticlesApiBase = sourcePorts.injection.catalog.list()
+    .find((definition) => definition.sourceId === 'x-articles')
+    ?.adapterConfig.apiBaseUrl
+  const xArticlesApiBaseUrl = typeof xArticlesApiBase === 'string' ? xArticlesApiBase : undefined
   const resolvePollingIntervalSec = deps.resolvePollingIntervalSec ?? ((input: Readonly<{
     definition: IntelligenceSourceDefinition
     profile: Awaited<ReturnType<SourceProfileStore['listProfiles']>>[number] | undefined
@@ -145,6 +149,7 @@ export function createNewsSentimentServices(
   const enrichment = createNewsSentimentEnrichmentService({
     pipeline,
     store,
+    ...(xArticlesApiBaseUrl === undefined ? {} : { xArticlesApiBaseUrl }),
     // 坏链接按 URL 退避（2026-12-10）：装配处注入，不注入就等于不退避。
     urlFailures: createNewsBodyUrlFailuresStore(join(dataDir, 'news-body-url-failures.sqlite')),
     // ② 按标题搜同一件事的其它报道（用户 2026-12-10 三条路的第二条）：

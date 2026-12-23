@@ -15,7 +15,6 @@ import {
   trimString,
   xArticleStatusPermalink,
   X_ARTICLES_DEFAULT_MAX_AGE_DAYS,
-  X_PUBLIC_API_BASE_URL,
   type XArticleDetail
 } from './xArticlesText'
 
@@ -24,8 +23,8 @@ export {
   extractXArticleBody,
   parseXArticleStatusResponse,
   xStatusIdFromUrl,
+  xArticlesApiBaseUrlOf,
   X_ARTICLES_DEFAULT_MAX_AGE_DAYS,
-  X_PUBLIC_API_BASE_URL,
   type XArticleDetail
 } from './xArticlesText'
 
@@ -105,8 +104,8 @@ export function xArticlesAccountsOf(adapterConfig: Readonly<Record<string, unkno
   return accounts
 }
 
-export function buildXArticlesListUrl(account: XArticlesAccount): string {
-  return `${X_PUBLIC_API_BASE_URL}/profile/id:${account.restId}/articles`
+export function buildXArticlesListUrl(account: XArticlesAccount, apiBaseUrl: string): string {
+  return `${apiBaseUrl.replace(/\/+$/, '')}/profile/id:${account.restId}/articles`
 }
 
 /**

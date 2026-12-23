@@ -15,6 +15,7 @@ import {
 import {
   buildXArticleStatusUrl,
   extractXArticleBody,
+  xArticlesApiBaseUrlOf,
   xStatusIdFromUrl
 } from '../x-articles/xArticlesParser'
 import type { NewsSentimentStore } from './newsSentimentStore'
@@ -53,6 +54,8 @@ export function createNewsSentimentEnrichmentService(deps: {
     recordFailure: (url: string, code: string, at: string) => void
     recordSuccess: (url: string) => void
   }>
+  /** X 长文公开读取接口基址：取自源声明 `adapterConfig.apiBaseUrl`，不给就不抓 X 页面。 */
+  xArticlesApiBaseUrl?: string
 }) {
   const bodySources = new Set<string>(NEWS_SENTIMENT_BODY_SOURCE_IDS)
   /**
@@ -113,12 +116,13 @@ export function createNewsSentimentEnrichmentService(deps: {
         const squarePostId = item.sourceId === 'binance-square-news' && url ? binanceSquarePostIdFromUrl(url) : undefined
         // X 长文：不抓 x.com 页面（登录墙），按状态 id 走公开只读接口取 blocks JSON。
         const xStatusId = item.sourceId === 'x-articles' && url ? xStatusIdFromUrl(url) : undefined
+        const xApiBase = xStatusId === undefined ? undefined : xArticlesApiBaseUrlOf({ apiBaseUrl: deps.xArticlesApiBaseUrl })
         const fetchUrl = item.sourceId === 'binance-announcements'
           ? (binanceCode ? binanceAnnouncementDetailUrl(binanceCode) : undefined)
           : item.sourceId === 'binance-square-news'
             ? (squarePostId ? binanceSquareContentDetailUrl(squarePostId) : undefined)
             : item.sourceId === 'x-articles'
-              ? (xStatusId ? buildXArticleStatusUrl(xStatusId) : undefined)
+              ? (xStatusId && xApiBase ? buildXArticleStatusUrl(xStatusId, xApiBase) : undefined)
             : url
         if (!url) {
           deps.store.upsertDocument(failedDocument(item, '', 'url-missing', deps.now()))

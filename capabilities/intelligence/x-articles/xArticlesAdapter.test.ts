@@ -27,6 +27,7 @@ function configWith(accounts: readonly Record<string, unknown>[], overrides: Rec
     retentionMode: 'balanced',
     autoReplayAfterParserUpgrade: true,
     adapterConfig: {
+      apiBaseUrl: 'https://api.fxtwitter.com/2',
       accounts,
       maxAgeDays: 2,
       maxArticlesPerPoll: 10,
@@ -238,7 +239,7 @@ describe('xArticlesAdapter', () => {
     expect(calls.some((url) => url.includes('id:3020/'))).toBe(false)
   })
 
-  it('logs one account failure and still collects the other accounts', async () => {
+  it('returns partialFailure with the failed account id while still collecting the other accounts', async () => {
     const accounts = [{ restId: '3178231' }, { restId: '783214' }]
     const logs: string[] = []
     const { fetchText } = fakeFetch((url) => {
@@ -249,10 +250,27 @@ describe('xArticlesAdapter', () => {
       return detailBody({ statusId: '2001', articleId: '1001', title: 'Article A', createdAt: '2026-12-23T05:00:00.000Z' })
     })
     const adapter = createXArticlesAdapter({ now: () => NOW, log: (line) => logs.push(line) })
-    const records = await adapter.collect({ config: configWith(accounts), runId: 'run-1', fetchText })
+    const outcome = await adapter.collectDetailed!({ config: configWith(accounts), runId: 'run-1', fetchText })
+    const records = outcome.records
     expect(records.map((record) => record.sourceDedupeKey)).toEqual(['x:article:1001'])
+    expect(outcome.partialFailure).toMatchObject({ failedCount: 1, total: 3 })
+    expect(outcome.partialFailure?.message).toContain('account 3178231')
+    expect(outcome.partialFailure?.message).toContain('HTTP 404')
     expect(logs.map((line) => JSON.parse(line).marker)).toEqual(['mi.x-articles.account-failed'])
     expect(logs[0]).toContain('"restId":"3178231"')
+  })
+
+  it('reads the API base URL from adapterConfig instead of a hardcoded host', async () => {
+    const accounts = [{ restId: '3178231' }]
+    const { calls, fetchText } = fakeFetch(() => listBody([]))
+    const adapter = createXArticlesAdapter({ now: () => NOW, log: () => undefined })
+    const config = configWith(accounts, { apiBaseUrl: 'https://reader.example.test/x-api/2' })
+    await adapter.collect({ config, runId: 'run-1', fetchText })
+    expect(calls).toEqual(['https://reader.example.test/x-api/2/profile/id:3178231/articles'])
+
+    const missing = configWith(accounts, { apiBaseUrl: undefined })
+    await expect(adapter.collect({ config: missing, runId: 'run-2', fetchText }))
+      .rejects.toThrow('apiBaseUrl is not configured')
   })
 
   it('fails the round when every account fails, and reports an empty whitelist without any request', async () => {

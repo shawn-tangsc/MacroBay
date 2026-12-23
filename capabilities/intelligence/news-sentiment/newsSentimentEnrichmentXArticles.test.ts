@@ -53,6 +53,7 @@ describe('newsSentimentEnrichmentService · x-articles structured branch', () =>
       pipeline: { listItems: () => [xArticleItem()] },
       store,
       fetchArticle,
+      xArticlesApiBaseUrl: 'https://api.fxtwitter.com/2',
       now: () => '2026-12-23T12:00:00.000Z'
     })
 
@@ -80,6 +81,7 @@ describe('newsSentimentEnrichmentService · x-articles structured branch', () =>
       pipeline: { listItems: () => [xArticleItem({ summary: '' })] },
       store,
       fetchArticle,
+      xArticlesApiBaseUrl: 'https://api.fxtwitter.com/2',
       now: () => '2026-12-23T12:00:00.000Z'
     })
 

@@ -139,4 +139,98 @@ describe('collectSourceOnce uses injected ports, not a global registry', () => {
     expect(collect).toHaveBeenCalledOnce()
     expect(result.counts).toMatchObject({ parsed: 1, appended: 1, duplicates: 0 })
   })
+
+  it('records partial failure in health/result while still appending records and queueing downstream jobs', async () => {
+    const raw = { sourceId: definition.sourceId, externalId: 'a' } as AppendRawRecordInput
+    const adapter = {
+      adapterType: 'rss-poller',
+      parserVersion: 'v1',
+      supportedSourceIds: [definition.sourceId],
+      collect: vi.fn(),
+      collectDetailed: vi.fn(async () => ({
+        records: [raw],
+        partialFailure: {
+          failedCount: 1,
+          total: 2,
+          message: 'X Articles partial failure: account 3178231: HTTP 404 while fetching x-articles.'
+        }
+      }))
+    } as unknown as IntelligenceSourceAdapter
+    const recordSuccess = vi.fn(async () => undefined)
+    const recordFailure = vi.fn(async () => undefined)
+    const recordPartialFailure = vi.fn(async () => undefined)
+    const result = await collectSourceOnce({
+      resolveDefinition: (id) => (id === definition.sourceId ? definition : undefined),
+      getAdapter: (id) => (id === definition.sourceId ? adapter : undefined),
+      sourceItems,
+      queuedJobsForNewItems: ['namespace.normalize'],
+      resolveProfile: async (sourceId) => ({
+        profileId: `${sourceId}-profile`,
+        sourceId,
+        enabled: true,
+        collectionPreset: 'balanced',
+        scopePolicy: 'all',
+        rawArchiveEnabled: true,
+        retentionMode: 'balanced',
+        autoReplayAfterParserUpgrade: true,
+        updatedAt: '2026-12-18T00:00:00.000Z'
+      }),
+      appendRawRecord: () => true,
+      recordSuccess,
+      recordFailure,
+      recordPartialFailure
+    }, { sourceId: definition.sourceId, runId: 'run-1' })
+
+    expect(result.reasonCode).toBe('partial-failure')
+    expect(result.partialFailure).toMatchObject({ failedCount: 1, total: 2 })
+    expect(result.reason).toContain('3178231')
+    expect(result.counts).toMatchObject({ parsed: 1, appended: 1, duplicates: 0 })
+    expect(result.queuedJobs).toEqual(['namespace.normalize'])
+    expect(recordPartialFailure).toHaveBeenCalledWith(
+      definition.sourceId,
+      expect.any(Object),
+      expect.any(String),
+      expect.stringContaining('3178231')
+    )
+    expect(recordSuccess).not.toHaveBeenCalled()
+    expect(recordFailure).not.toHaveBeenCalled()
+  })
+
+  it('falls back to recordFailure when a partial failure has no dedicated health recorder', async () => {
+    const adapter = {
+      adapterType: 'rss-poller',
+      parserVersion: 'v1',
+      supportedSourceIds: [definition.sourceId],
+      collect: vi.fn(async () => []),
+      collectDetailed: vi.fn(async () => ({
+        records: [],
+        partialFailure: { failedCount: 1, total: 2, message: 'account 3178231: HTTP 404' }
+      }))
+    } as unknown as IntelligenceSourceAdapter
+    const recordSuccess = vi.fn(async () => undefined)
+    const recordFailure = vi.fn(async () => undefined)
+    const result = await collectSourceOnce({
+      resolveDefinition: (id) => (id === definition.sourceId ? definition : undefined),
+      getAdapter: (id) => (id === definition.sourceId ? adapter : undefined),
+      sourceItems,
+      queuedJobsForNewItems: [],
+      resolveProfile: async (sourceId) => ({
+        profileId: `${sourceId}-profile`,
+        sourceId,
+        enabled: true,
+        collectionPreset: 'balanced',
+        scopePolicy: 'all',
+        rawArchiveEnabled: true,
+        retentionMode: 'balanced',
+        autoReplayAfterParserUpgrade: true,
+        updatedAt: '2026-12-18T00:00:00.000Z'
+      }),
+      appendRawRecord: () => true,
+      recordSuccess,
+      recordFailure
+    }, { sourceId: definition.sourceId, runId: 'run-1' })
+    expect(result.reasonCode).toBe('partial-failure')
+    expect(recordFailure).toHaveBeenCalledWith(definition.sourceId, 'account 3178231: HTTP 404')
+    expect(recordSuccess).not.toHaveBeenCalled()
+  })
 })

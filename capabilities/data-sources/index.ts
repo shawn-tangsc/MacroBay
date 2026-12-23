@@ -11,7 +11,14 @@ export * from './application/zeroXRouterSourcePolicy'
 export * from './schema/intelligenceSource'
 export * from './schema/intelligenceLayer'
 
-export type { IntelligenceSourceAdapter, NormalizedIntelligenceItemDraft, ParsedIntelligenceRecord } from './adapters/sourceAdapter'
+export type {
+  IntelligenceSourceAdapter,
+  IntelligenceSourceCollectInput,
+  IntelligenceSourceCollectOutcome,
+  IntelligenceSourcePartialFailure,
+  NormalizedIntelligenceItemDraft,
+  ParsedIntelligenceRecord
+} from './adapters/sourceAdapter'
 export type { CellEnabledClient } from './contracts/cellEnabled'
 export type { CellEnabledStore } from './application/cellEnabledStore'
 export type { IntelligenceArchiveService } from './application/intelligenceArchiveService'

@@ -641,6 +641,67 @@ describe('intelligencePipeline', () => {
     expect(failed.queuedJobs).toEqual([])
   })
 
+  it('marks a partial failure as failed source health while keeping the real appended counts and queued jobs', async () => {
+    const raw = {
+      sourceId: 'coindesk-rss',
+      runId: 'run-partial',
+      externalId: 'x-article-1',
+      sourceUrl: 'https://x.com/official/status/1',
+      payloadFormat: 'json',
+      payloadRefType: 'inline',
+      payloadBody: '{"ok":true}',
+      payloadHash: 'hash-1',
+      sourceDedupeKey: 'x:article:1',
+      parserVersion: 'x-articles-v1'
+    }
+    const adapter = {
+      adapterType: 'rss-poller',
+      parserVersion: 'test-v1',
+      supportedSourceIds: ['coindesk-rss'],
+      collect: async () => [],
+      collectDetailed: async () => ({
+        records: [raw],
+        partialFailure: {
+          failedCount: 1,
+          total: 2,
+          message: 'X Articles partial failure: account 3178231: HTTP 404'
+        }
+      })
+    }
+    const profileStore = createSourceProfileStore(createInMemoryProfileStorage())
+    const pipeline = createIntelligencePipeline({
+      profileStore,
+      getAdapter: (sourceId) => (sourceId === 'coindesk-rss' ? adapter as never : undefined)
+    })
+
+    const result = await pipeline.collectSource({ sourceId: 'coindesk-rss', runId: 'run-partial' })
+    expect(result.reasonCode).toBe('partial-failure')
+    expect(result.counts).toMatchObject({ parsed: 1, appended: 1, duplicates: 0 })
+    expect(result.queuedJobs.length).toBeGreaterThan(0)
+    const health = pipeline.getHealth('coindesk-rss')
+    expect(health?.runtimeStatus).toBe('failed')
+    expect(health?.lastRunSummary).toContain('3178231')
+    expect(health?.consecutiveFailures).toBe(1)
+    expect(health?.lastSuccessAt).toBeTruthy()
+
+    // 全失败与部分失败不同：全失败不产出、不排队，连续失败继续累计。
+    const failing = createIntelligencePipeline({
+      profileStore,
+      getAdapter: (sourceId) => (sourceId === 'coindesk-rss'
+        ? {
+            adapterType: 'rss-poller',
+            parserVersion: 'test-v1',
+            supportedSourceIds: ['coindesk-rss'],
+            collect: async () => { throw new Error('HTTP 503 while fetching') }
+          } as never
+        : undefined)
+    })
+    const failed = await failing.collectSource({ sourceId: 'coindesk-rss', runId: 'run-all-failed' })
+    expect(failed.reasonCode).toBe('collect-failed')
+    expect(failed.counts).toMatchObject({ parsed: 0, appended: 0, duplicates: 0 })
+    expect(failed.queuedJobs).toEqual([])
+  })
+
   it('counts fetched bytes as UTF-8 bytes, not string length', async () => {
     // 2026-11-21 排查被带偏两轮：日志写 `30562 byte(s)`，实际数的是 `body.length`（字符）。
     // 同一条正文里有多字节字符时，字节数必须大于字符数。

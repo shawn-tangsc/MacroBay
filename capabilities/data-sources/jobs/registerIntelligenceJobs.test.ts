@@ -66,6 +66,37 @@ describe('registerIntelligenceJobs', () => {
     expect(() => assertJobRunOutcome(failedPayload as never)).not.toThrow()
   })
 
+  it('keeps parsed/appended counts in the run result for a partial failure and passes the outcome validator', async () => {
+    const handlers = new Map<string, JobHandler>()
+    const jobRuntime = {
+      registerHandler(handlerId: string, handler: JobHandler) { handlers.set(handlerId, handler) },
+      enqueueDefinition: vi.fn(async () => ({ id: 'run-x' }))
+    } as unknown as JobRuntime
+    const partial = vi.fn(async () => ({
+      queuedJobs: ['market-intelligence.normalizeRawRecords'],
+      counts: { httpCalls: 2, fetchedBytes: 100, parsed: 1, appended: 1, duplicates: 0 },
+      reasonCode: 'partial-failure' as const,
+      reason: 'X Articles partial failure: account 3178231: HTTP 404',
+      partialFailure: {
+        failedCount: 1,
+        total: 3,
+        message: 'X Articles partial failure: account 3178231: HTTP 404'
+      }
+    }))
+    registerTestJobs(jobRuntime, { pipeline: { ...createPipelineStub(), collectSource: partial } as IntelligencePipeline })
+    const handler = handlers.get(INTELLIGENCE_COLLECT_SOURCE_JOB)!
+    let payload: unknown
+    await handler(
+      { sourceId: 'x-articles' },
+      createContext('partial-run', { result: async (outcome) => { payload = outcome } })
+    )
+    expect(payload).toEqual({
+      counts: { total: 2, succeeded: 1, failed: 1, skipped: 0 },
+      reasonCode: 'partial-failure'
+    })
+    expect(() => assertJobRunOutcome(payload as never)).not.toThrow()
+  })
+
   it('enqueues downstream jobs returned by collect and normalize handlers', async () => {
     const handlers = new Map<string, JobHandler>()
     const enqueueDefinition = vi.fn(async () => ({ id: 'run-1' }))

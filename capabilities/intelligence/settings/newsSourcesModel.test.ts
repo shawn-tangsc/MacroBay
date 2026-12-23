@@ -46,6 +46,7 @@ describe('news sources convergence (schema 唯一真源)', () => {
     expect(entry.catalog?.parserStrategy).toBe('x-articles-v1')
     expect(entry.catalog?.adapterType).toBe('rest-api-poller')
     expect(entry.catalog?.supportsSentiment).toBe(true)
+    expect(entry.catalog?.adapterConfig.apiBaseUrl).toBe('https://api.fxtwitter.com/2')
     expect(entry.catalog?.adapterConfig.accounts).toEqual([])
     expect(intelligenceCapabilityManifest.sources.some((candidate) => candidate.sourceId === 'x-accounts')).toBe(false)
     expect(intelligenceCapabilityManifest.sources.some((candidate) => candidate.sourceId === 'x-bloggers')).toBe(false)

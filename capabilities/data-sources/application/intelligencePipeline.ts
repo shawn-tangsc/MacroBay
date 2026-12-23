@@ -310,6 +310,42 @@ export function createIntelligencePipeline(deps: IntelligencePipelineDeps): Inte
     })
   }
 
+  /**
+   * 部分失败（有产出、也有失败单元）：检查点与真实产出照常保留，但源健康标记 failed、
+   * 连续失败继续计数、失败摘要进健康快照，不让「账号长期 404」被一次成功轮盖掉。
+   */
+  async function recordCollectionPartialFailure(
+    sourceId: string,
+    checkpoint: Record<string, unknown> | undefined,
+    _summary: string,
+    message: string
+  ): Promise<void> {
+    const previousCheckpoint = runtimeStateStore.get('product', productId, sourceId)
+      ?.checkpoint as Record<string, unknown> | undefined
+    const nextCheckpoint = preserveLastPublishedAt(
+      preserveNormalizeStreak(checkpoint, previousCheckpoint),
+      previousCheckpoint
+    )
+    runtimeStateStore.recordFailure('product', productId, sourceId, message)
+    runtimeStateStore.upsert({
+      owner: 'product',
+      productId,
+      resourceId: sourceId,
+      status: 'failed',
+      checkpoint: nextCheckpoint,
+      cursorPreview: message,
+      lastSuccessAt: new Date().toISOString()
+    })
+    await recordRuntimeHealthRevision(sourceId)
+    await publishEventsAfterPersist({ sourceIds: [sourceId] })
+    await notifySourceIssueForSource({
+      notifier: deps.sourceIssueNotifier,
+      sourceId,
+      health: buildHealthSnapshot(sourceId),
+      adapterConfig: bindings.resolveSourceDefinition(sourceId)?.adapterConfig
+    })
+  }
+
   async function recordCollectionSuccess(
     sourceId: string,
     checkpoint?: Record<string, unknown>,
@@ -362,6 +398,7 @@ export function createIntelligencePipeline(deps: IntelligencePipelineDeps): Inte
           appendRawRecord: (rawInput) => rawRecordStore.appendRawRecord(rawInput),
           recordSuccess: recordCollectionSuccess,
           recordFailure: recordCollectionFailure,
+          recordPartialFailure: recordCollectionPartialFailure,
           fetchText,
           fetchMetricTarget,
           fixtureRecords: buildFixtureRawRecords
