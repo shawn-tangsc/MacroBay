@@ -48,7 +48,7 @@ export type RetrospectCapabilityManifest = Readonly<{
 
 export const retrospectCapabilityManifest: RetrospectCapabilityManifest = Object.freeze({
   id: 'retrospect',
-  version: 6,
+  version: 7,
   name: Object.freeze({ 'zh-CN': '持仓复盘台', 'en-US': 'Position review desk' }),
   summary: Object.freeze({
     'zh-CN': '只读接入读者自己的交易所账户（币安、OKX），查看当前持仓与敞口、进行中与已平仓交易，并对单笔已平仓交易做复盘；不交易。',

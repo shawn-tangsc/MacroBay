@@ -52,8 +52,10 @@ describe('full capability assembly', () => {
       .map(([method, productId]) => `${productId}:${method}`)
     // R52 B1 起午马新增 12 条 retrospect.* 路由（148 → 160）；S1 发帖两列新增 weMedia.postBoardList（160 → 161）；
     // R52 N48 出口 IP 新增 retrospect.getEgressIp（161 → 162）；S2 候选池新增 weMedia.candidateBoard /
-    // weMedia.candidateDetail（162 → 164）；R52 B2 持仓读口新增 retrospect.getPortfolioSnapshot（164 → 165）。
-    expect(expected).toHaveLength(165)
+    // weMedia.candidateDetail（162 → 164）；R52 B2 持仓读口新增 retrospect.getPortfolioSnapshot（164 → 165）；
+    // R52 B3-3a 交易读口新增 retrospect.listTrades / retrospect.getTradeDetail（165 → 167）。
+    // HEAD 现有 166 条（其他线在途新增 1 条未同步到旧断言 165）+ 本笔交易读口 2 条 = 168。
+    expect(expected).toHaveLength(168)
     const registered = register.mock.calls.map(([productId, method]) => `${productId}:${method}`)
     expect(new Set(registered).size).toBe(registered.length)
     expect(registered.sort()).toEqual(expected.sort())

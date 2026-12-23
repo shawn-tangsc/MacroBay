@@ -6,6 +6,8 @@ import { join } from 'node:path'
 
 import type { ExchangeCatalogEntry } from '../contracts/exchangeCatalog'
 import type { RetrospectCommandErrorCode } from '../contracts/connectionState'
+import type { TradeHistoryCoverage } from '../contracts/tradeLedger'
+import type { TradeDetailView, TradeListInput, TradeListView } from '../contracts/tradeRead'
 import { exchangeCatalog } from '../sources/exchanges/catalog'
 import { resolveWriteTarget } from '../domain/exchangeCatalog'
 import { compareMoney } from '../domain/money'
@@ -24,6 +26,8 @@ export type TradeSyncOutcome =
 
 export type TradeService = Readonly<{
   syncConnectionTrades: (connectionId: string, mode: TradeSyncMode) => Promise<TradeSyncOutcome>
+  listTrades: (input?: TradeListInput) => Promise<TradeListView>
+  getTradeDetail: (tradeId: string) => Promise<TradeDetailView>
   close: () => void
 }>
 
@@ -137,8 +141,86 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
     }
   }
 
+  const coverageFor = async (connectionId?: string): Promise<readonly TradeHistoryCoverage[]> => {
+    const document = await deps.connectionStore.read()
+    const readAt = deps.now()
+    const nowMs = Date.parse(readAt)
+    const coverage: TradeHistoryCoverage[] = []
+    for (const record of document.connections) {
+      if (connectionId !== undefined && record.connectionId !== connectionId) continue
+      const resolved = resolveWriteTarget(catalog, record.exchangeId)
+      if (!resolved.ok) continue
+      const spot = resolved.entry.definition.sync.tradeWindows.spot
+      const spotExecutions = ledger.listExecutions(record.connectionId)
+        .filter((execution) => execution.marketKind === 'spot')
+      const earliest = spotExecutions.map((execution) => execution.occurredAt).sort()[0] ?? null
+      const documentedFloorAt = spot.mode === 'documented-floor'
+        ? new Date((Number.isFinite(nowMs) ? nowMs : Date.now())
+          - (spot.documentedRetentionDays ?? 90) * 24 * 60 * 60 * 1_000).toISOString()
+        : null
+      const boundaryKind: TradeHistoryCoverage['boundaryKind'] = spot.mode === 'documented-floor'
+        ? 'documented-floor'
+        : earliest === null ? 'none' : 'earliest-returned'
+      coverage.push(Object.freeze({
+        connectionId: record.connectionId,
+        exchangeId: record.exchangeId,
+        marketKind: 'spot' as const,
+        earliestAvailableAt: earliest,
+        documentedFloorAt,
+        boundaryKind,
+        olderHistoryUnavailable: spot.mode === 'documented-floor' || earliest !== null,
+        ...(spot.perSymbol ? { scopeNote: 'known-spot-symbols' as const } : { scopeNote: 'all-spot-symbols' as const }),
+        missingReasons: []
+      }))
+    }
+    return Object.freeze(coverage)
+  }
+
+  const listTrades = async (input: TradeListInput = {}): Promise<TradeListView> => {
+    const filter = input.marketKind ?? 'all'
+    const trades = ledger.readTrades(input.connectionId)
+      .filter((trade) => filter === 'all' || trade.marketKind === filter)
+      .slice()
+      .sort((left, right) => right.openedAt.localeCompare(left.openedAt) || left.tradeId.localeCompare(right.tradeId))
+    const connectionIds = input.connectionId === undefined
+      ? [...new Set(trades.map((trade) => trade.connectionId))]
+      : [input.connectionId]
+    const unassignedIncome = connectionIds.flatMap((id) => [...ledger.readUnassignedIncome(id)])
+      .sort((left, right) => right.occurredAt.localeCompare(left.occurredAt) || left.id.localeCompare(right.id))
+    return Object.freeze({
+      readAt: deps.now(),
+      trades: Object.freeze(trades),
+      unassignedIncome: Object.freeze(unassignedIncome),
+      historyCoverage: await coverageFor(input.connectionId)
+    })
+  }
+
+  const getTradeDetail = async (tradeId: string): Promise<TradeDetailView> => {
+    const trade = ledger.readTrade(tradeId)
+    if (trade === null) {
+      return Object.freeze({
+        readAt: deps.now(), trade: null, versions: [], executionLinks: [], incomeLinks: [],
+        unassignedIncome: [], historyCoverage: []
+      })
+    }
+    return Object.freeze({
+      readAt: deps.now(),
+      trade,
+      versions: ledger.readTradeVersions(tradeId),
+      executionLinks: ledger.readExecutionLinks(tradeId),
+      incomeLinks: ledger.readIncomeLinks(tradeId),
+      unassignedIncome: Object.freeze(
+        [...ledger.readUnassignedIncome(trade.connectionId)]
+          .sort((left, right) => right.occurredAt.localeCompare(left.occurredAt) || left.id.localeCompare(right.id))
+      ),
+      historyCoverage: await coverageFor(trade.connectionId)
+    })
+  }
+
   return Object.freeze({
     syncConnectionTrades,
+    listTrades,
+    getTradeDetail,
     close: () => { snapshotStore.close(); ledger.close() }
   })
 }

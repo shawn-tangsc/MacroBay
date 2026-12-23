@@ -66,3 +66,15 @@ export async function runTradeReadOnlyResyncFallback(input: Readonly<{
   })
   return { ok: true }
 }
+
+/** 无 SQLite 交易服务装配时的读口兜底：只返回空视图，不假装有数据。 */
+export function emptyTradeListView(readAt: string): import('../contracts/tradeRead').TradeListView {
+  return Object.freeze({ readAt, trades: [], unassignedIncome: [], historyCoverage: [] })
+}
+
+export function emptyTradeDetailView(readAt: string): import('../contracts/tradeRead').TradeDetailView {
+  return Object.freeze({
+    readAt, trade: null, versions: [], executionLinks: [], incomeLinks: [],
+    unassignedIncome: [], historyCoverage: []
+  })
+}

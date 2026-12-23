@@ -7,6 +7,7 @@ import { invokeRegisteredMethod } from '@platform/desktop/ipc/invokeRegisteredMe
 import type { ExchangeCatalogViewEntry } from '../../contracts/exchangeCatalog'
 import type { EgressIpResult } from '../../contracts/egressIp'
 import type { PortfolioSnapshotView } from '../../contracts/portfolioSnapshot'
+import type { TradeDetailView, TradeListInput, TradeListView } from '../../contracts/tradeRead'
 import type {
   ClearCredentialsInput,
   ConnectionTestView,
@@ -30,6 +31,8 @@ export type RetrospectConnectionClient = Readonly<{
   getExchangeCatalog: () => Promise<readonly ExchangeCatalogViewEntry[]>
   getEgressIp: () => Promise<EgressIpResult>
   getPortfolioSnapshot: (input?: Readonly<{ connectionId?: string }>) => Promise<PortfolioSnapshotView>
+  listTrades: (input?: TradeListInput) => Promise<TradeListView>
+  getTradeDetail: (input: Readonly<{ tradeId: string }>) => Promise<TradeDetailView>
   saveConnection: (input: SaveConnectionInput) => Promise<ServiceResult<RetrospectStateView>>
   setCredentials: (input: SetCredentialsInput) => Promise<ServiceResult<RetrospectStateView>>
   revealCredential: (input: RevealCredentialInput) => Promise<ServiceResult<Readonly<{ value: string }>>>
@@ -49,6 +52,10 @@ export const retrospectConnectionClient: RetrospectConnectionClient = Object.fre
   getEgressIp: async () => await invokeRegisteredMethod(RETROSPECT_READ_METHODS.getEgressIp) as EgressIpResult,
   getPortfolioSnapshot: async (input) =>
     await invokeRegisteredMethod(RETROSPECT_READ_METHODS.getPortfolioSnapshot, input ?? {}) as PortfolioSnapshotView,
+  listTrades: async (input) =>
+    await invokeRegisteredMethod(RETROSPECT_READ_METHODS.listTrades, input ?? {}) as TradeListView,
+  getTradeDetail: async (input) =>
+    await invokeRegisteredMethod(RETROSPECT_READ_METHODS.getTradeDetail, input) as TradeDetailView,
   saveConnection: async (input) =>
     await invokeRegisteredMethod(RETROSPECT_CONFIG_METHODS.saveConnection, input) as ServiceResult<RetrospectStateView>,
   setCredentials: async (input) =>

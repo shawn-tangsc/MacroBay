@@ -79,6 +79,24 @@ function invoke(input: Readonly<{
     if (connectionId === undefined) return badInput()
     return service.getPortfolioSnapshot({ connectionId })
   })
+  register(RETROSPECT_READ_METHODS.listTrades, async (payload) => {
+    const record = recordOf(payload)
+    if (record === undefined) return badInput()
+    const connectionId = record.connectionId === undefined ? undefined : stringOf(record.connectionId)
+    if (record.connectionId !== undefined && connectionId === undefined) return badInput()
+    const marketKind = record.marketKind === undefined ? 'all' : record.marketKind
+    if (marketKind !== 'all' && marketKind !== 'spot' && marketKind !== 'derivative') return badInput()
+    return service.listTrades({
+      ...(connectionId === undefined ? {} : { connectionId }),
+      marketKind
+    })
+  })
+  register(RETROSPECT_READ_METHODS.getTradeDetail, async (payload) => {
+    const record = recordOf(payload)
+    const tradeId = stringOf(record?.tradeId)
+    if (record === undefined || tradeId === undefined) return badInput()
+    return service.getTradeDetail(tradeId)
+  })
   registerMutation(RETROSPECT_CONFIG_METHODS.saveConnection, async (payload) => {
     const record = recordOf(payload)
     const exchangeId = stringOf(record?.exchangeId)

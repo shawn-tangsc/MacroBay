@@ -36,7 +36,7 @@ import {
   type HealthDocument
 } from './healthStore'
 import { buildConnectionState, healthFromProbe } from './connectionStateView'
-import { runTradeReadOnlyResyncFallback } from './tradeReadFallback'
+import { emptyTradeDetailView, emptyTradeListView, runTradeReadOnlyResyncFallback } from './tradeReadFallback'
 import { createEgressIpProbe } from './egressIpProbe'
 import type { PortfolioService } from './portfolioService'
 import type { TradeService } from './tradeService'
@@ -138,6 +138,14 @@ export function createRetrospectService(deps: RetrospectServiceDeps): Retrospect
     getState: () => serial(buildState),
 
     getEgressIp,
+
+    listTrades: async (input = {}) => tradeService === undefined
+      ? emptyTradeListView(now())
+      : tradeService.listTrades(input),
+
+    getTradeDetail: async (tradeId) => tradeService === undefined
+      ? emptyTradeDetailView(now())
+      : tradeService.getTradeDetail(tradeId),
 
     getPortfolioSnapshot: (input) => {
       if (portfolioService === undefined) return Promise.reject(new Error('portfolio-service-unavailable'))

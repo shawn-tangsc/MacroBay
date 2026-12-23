@@ -18,6 +18,7 @@ import type {
   TestConnectionInput
 } from '../contracts/connectionState'
 import type { EgressIpResult } from '../contracts/egressIp'
+import type { TradeDetailView, TradeListInput, TradeListView } from '../contracts/tradeRead'
 import type { PortfolioSnapshotView } from '../contracts/portfolioSnapshot'
 import type { PortfolioService, PortfolioServiceDeps } from './portfolioService'
 import type { TradeService, TradeServiceDeps } from './tradeService'
@@ -52,6 +53,8 @@ export type RetrospectService = Readonly<{
   getEgressIp: () => Promise<EgressIpResult>
   /** 持仓读口：按连接或不带（全部）+ 按币种汇总标来源；不落盘、不写日志。 */
   getPortfolioSnapshot: (input?: Readonly<{ connectionId?: string }>) => Promise<PortfolioSnapshotView>
+  listTrades: (input?: TradeListInput) => Promise<TradeListView>
+  getTradeDetail: (tradeId: string) => Promise<TradeDetailView>
   saveConnection: (input: SaveConnectionInput) => Promise<ServiceResult<RetrospectStateView>>
   setCredentials: (input: SetCredentialsInput) => Promise<ServiceResult<RetrospectStateView>>
   revealCredential: (input: RevealCredentialInput) => Promise<ServiceResult<Readonly<{ value: string }>>>
