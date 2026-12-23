@@ -109,3 +109,20 @@ describe('三小项受众也落素材（用户 2026-12-14）', () => {
     expect(none.some(row => row.field.startsWith('audience'))).toBe(false)
   })
 })
+
+describe('event_kind 由第一问判出后落判读素材（S4，2026-12-24）', () => {
+  it('magnitude 带 eventKind 时写一行 interpretation 的 event_kind，覆盖准入占位 other', () => {
+    const withKind = { ...record, magnitude: { eventKind: 'corporate' } }
+    const rows = newsInterpretationMaterialRowsOf(withKind as never, at)
+    const kindRows = rows.filter(row => row.field === 'event_kind')
+    expect(kindRows).toEqual([
+      expect.objectContaining({ itemId: record.itemId, field: 'event_kind', source: 'interpretation', textValue: 'corporate', at })
+    ])
+  })
+
+  it('没有 eventKind 时不写这一行（不拿 other 顶）', () => {
+    const withMagnitude = { ...record, magnitude: { score: 14 } }
+    const rows = newsInterpretationMaterialRowsOf(withMagnitude as never, at)
+    expect(rows.some(row => row.field === 'event_kind')).toBe(false)
+  })
+})

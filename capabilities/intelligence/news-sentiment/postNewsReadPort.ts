@@ -25,7 +25,7 @@ export type NewsPostReadPort = Readonly<{
 const listByItemOf = (database: DatabaseSync, itemId: string): readonly NewsMaterialStoredRow[] => {
   const rows = database.prepare(`
     select item_id, field, source, ordinal, text_value, num_value, bool_value, unit, at
-      from news_material where item_id = ? order by field asc, ordinal asc
+      from news_material where item_id = ? order by field asc, ordinal asc, at asc, rowid asc
   `).all(itemId) as Array<Record<string, unknown>>
   return rows.map((row) => ({
     itemId: String(row.item_id),

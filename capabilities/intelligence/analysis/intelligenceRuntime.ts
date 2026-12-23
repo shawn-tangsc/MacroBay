@@ -13,6 +13,7 @@ import type {
   IntelligenceRuntimeReads
 } from './newsSentimentSnapshotContext'
 import type { NewsSentimentStore } from '../news-sentiment/newsSentimentStore'
+import type { NewsSentimentEventKind } from '../schema/newsSentiment'
 import { configureNewsSentimentProductId } from '../news-sentiment/newsSentimentIdentity'
 import { registerIntelligenceIpc, type IntelligenceIpcServicePorts } from '../ipc/registerIntelligenceIpc'
 import { createIntelligenceSelfRuntime, type IntelligenceSelfRuntime } from '../application/intelligenceSelfRuntime'
@@ -280,6 +281,8 @@ export function configuredIntelligenceNewsAccess(): Readonly<{
   latestNewsSentimentByStoryKey: (storyKey: string, asOf: string) => ReturnType<IntelligenceSelfRuntime['newsStore']> extends infer S ? S extends { getLatestSentimentByStoryKey: (...args: never[]) => infer R } ? R : unknown : never
   escalationByItemId: (itemId: string) => unknown
   newsBodyOf: (itemId: string) => string | undefined
+  /** 申猴第一问的 13 类事件类回写：只改这条新闻最新一行的 event_kind（S4）。 */
+  recordNewsEventKind: (itemId: string, eventKind: NewsSentimentEventKind | undefined) => void
   newsPushMagnitudeOf: ReturnType<typeof createNewsPushMagnitudeOf>
   magnitudeOf: ReturnType<typeof createNewsDetailMagnitudeOf>
   onSignalsQueued: ReturnType<typeof newsSentimentEscalationHandoff>
@@ -293,6 +296,7 @@ export function configuredIntelligenceNewsAccess(): Readonly<{
     latestNewsSentimentByStoryKey: (storyKey, asOf) => storeOf()?.getLatestSentimentByStoryKey(storyKey, asOf) as never,
     escalationByItemId: (itemId) => storeOf()?.escalations?.get?.(itemId),
     newsBodyOf: (itemId) => storeOf()?.getDocument(itemId)?.bodyText,
+    recordNewsEventKind: (itemId, eventKind) => { storeOf()?.updateEventKind(itemId, eventKind) },
     newsPushMagnitudeOf: createNewsPushMagnitudeOf(() => storeOf() as never),
     magnitudeOf: createNewsDetailMagnitudeOf(() => storeOf() as never),
     onSignalsQueued: newsSentimentEscalationHandoff(() => storeOf() as never, () => new Date().toISOString())

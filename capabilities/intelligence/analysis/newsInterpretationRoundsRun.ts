@@ -3,12 +3,13 @@ import type { AnalysisConclusionDirection, EvidenceSnapshot } from '@capabilitie
 import { newsAudienceGroupsEmpty, newsAudienceTextOf, parseNewsAudienceGroups } from '@capabilities/briefing/browser'
 import type { NewsInterpretationBody } from '@capabilities/briefing/browser'
 import { emptyAnalysisModelVocabulary, type MarketAnalysisReadableNames } from '@capabilities/shared-contracts'
-import { eventKindOf } from '../schema/newsSentiment'
+import { eventKindOf, type NewsSentimentEventKind } from '../schema/newsSentiment'
 import { isMarketReading } from './analysisNewsReadingPredicate'
 import { meetsDeepReviewScore, meetsEnterListScore } from '../news-sentiment/newsSentimentMagnitude'
 import { magnitudeSystemFor } from '../news-sentiment/newsSentimentMagnitudePrompt'
 import {
-  magnitudeOfWeightedScoreAnswer, missingWeightedScoreItems, newsWeightedScoreQuestion, weightedScoreRetryQuestion
+  eventKindOfWeightedScoreAnswer, magnitudeOfWeightedScoreAnswer, missingWeightedScoreItems,
+  newsWeightedScoreQuestion, weightedScoreRetryQuestion
 } from './newsWeightedScore'
 import { newsTitleOf } from './newsConclusionCopy'
 import { selectNewsPromptFacts, selectNewsRelevantReadings } from './newsPromptSlice'
@@ -114,6 +115,12 @@ export async function runNewsInterpretationRounds(input: Readonly<{
   readingHistory?: NewsReadingHistoryLookup
   /** 评分阶段判出的事件类（`event_kind`）：只用于时效线的放宽判断，不再问一次模型。 */
   eventKind?: string
+  /**
+   * 第一问判出的 13 类事件类回写（S4，2026-12-24）：落到 `news_sentiment.event_kind`。
+   * 模型没答出类时写 `undefined`（清掉准入占位的 `other`，不拿占位冒充分类）。
+   * 回写失败只留一行诊断，不影响这次判读。
+   */
+  recordNewsEventKind?: (itemId: string, eventKind: NewsSentimentEventKind | undefined) => void
   /** 这条新闻的发布时刻（ISO）：事件时间取不到时拿它当上限。 */
   publishedAt?: string
   /** 新闻正文（本地只做翻译后，申猴第一问评分与事实摘取要自己读原文）。 */
@@ -304,6 +311,21 @@ export async function runNewsInterpretationRounds(input: Readonly<{
         calls
       }
     }
+    // 13 类事件类（S4）：第一问顺手判的 `eventKind=` 一行，不另开调用、也不进分数。
+    // 缺/越界 = 这次没有类（不猜、不拿 other 顶），回写 NULL 让下游「没有 event_kind 就不进候选」。
+    const scoredEventKind = eventKindOfWeightedScoreAnswer(scoringAnswer).eventKind
+    if (itemId !== undefined && itemId.trim().length > 0 && input.recordNewsEventKind !== undefined) {
+      try {
+        input.recordNewsEventKind(itemId, scoredEventKind)
+      } catch (error) {
+        console.log(JSON.stringify({
+          marker: 'MI_NEWS_EVENT_KIND_WRITE_FAILED',
+          runId: input.runId,
+          itemId,
+          message: error instanceof Error ? error.message : String(error)
+        }))
+      }
+    }
     if (score === undefined || !meetsEnterListScore(score)) {
       return {
         ok: false,
@@ -321,7 +343,10 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       answerText: factsAnswer,
       ...(input.publishedAt === undefined || !Number.isFinite(Date.parse(input.publishedAt)) ? {} : { publishedAtMs: Date.parse(input.publishedAt) }),
       nowMs: Date.parse(input.snapshot.asOf),
-      ...(input.eventKind === undefined ? {} : { eventKind: input.eventKind })
+      // 本次第一问判出的类优先（不再问一次模型）；没答出类才退回调用方给的已有类。
+      ...(scoredEventKind !== undefined
+        ? { eventKind: scoredEventKind }
+        : input.eventKind === undefined ? {} : { eventKind: input.eventKind })
     })
     if (staleness.state === 'stale') {
       const sentence = newsEventStaleSentenceOf(staleness)
@@ -464,7 +489,9 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       gaps: [],
       ...(deepReview === undefined ? {} : { deepReview }),
       ...(newsAudienceGroupsEmpty(audienceGroups) ? {} : { audience: audienceGroups }),
-      magnitude
+      magnitude: scoredEventKind === undefined || magnitude === undefined
+        ? magnitude
+        : { ...magnitude, eventKind: scoredEventKind }
     }
     return {
       ok: true, paragraphs, body, calls,

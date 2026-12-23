@@ -77,6 +77,8 @@ export type NewsInterpretationMagnitude = Readonly<{
   s3Reason?: string
   s4Reason?: string
   s5Reason?: string
+  /** 第一问顺手判出的 13 类事件类（S4，2026-12-24）：只作分类与交接候选输入，不进分数。 */
+  eventKind?: string
 }>
 
 export type NewsInterpretationGap = Readonly<{

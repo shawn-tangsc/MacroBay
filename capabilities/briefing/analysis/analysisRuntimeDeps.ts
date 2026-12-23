@@ -142,6 +142,11 @@ export type AnalysisRuntimeDeps = Readonly<{
    * corporate 是 7 天）。读不到就当未知——那时走默认 72 小时，不猜类别。
    */
   newsEventKindOf?: (itemId: string) => string | undefined
+  /**
+   * 申猴第一问的 13 类事件类回写（S4，2026-12-24）：把本次判出的 `event_kind` 落回
+   * `news_sentiment`，下次读取（时效放宽、候选筛、详情）拿到的才是真类。缺省不写。
+   */
+  recordNewsEventKind?: (itemId: string, eventKind: import('@capabilities/intelligence').NewsSentimentEventKind | undefined) => void
   /** 本地只做翻译后，申猴第一问评分/第 2 问事实要读回正文：按 itemId 取新闻正文文本；缺席则只给标题与摘录。 */
   newsBodyOf?: (itemId: string) => string | undefined
   /** 结论推送的留痕出口；缺省写 `MI_ANALYSIS_CONCLUSION_PUSH_*` marker（见 `defaultPushDiagnostic`）。 */

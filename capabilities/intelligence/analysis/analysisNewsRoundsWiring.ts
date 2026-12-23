@@ -45,6 +45,8 @@ export async function newsRoundsWiringOf(input: Readonly<{
   readingHistory?: NewsReadingHistoryLookup
   /** 评分阶段判出的事件类（`event_kind`）：时效线的放宽判断只用它，不再问一次模型。 */
   eventKind?: string
+  /** 第一问判出的 `event_kind` 回写（S4）：写回 `news_sentiment`，让后续读取拿到真类。 */
+  recordNewsEventKind?: (itemId: string, eventKind: import('../schema/newsSentiment').NewsSentimentEventKind | undefined) => void
   /** 本地只做翻译后，申猴要读原文做第一问评分与事实摘取：按 itemId 取正文文本。 */
   readArticleText?: (itemId: string) => string | undefined
   /** 装配注入的合并词表（读数题面用）；缺省只按裸标识符显示。 */
@@ -92,6 +94,7 @@ export async function newsRoundsWiringOf(input: Readonly<{
         timeoutMs: input.timeoutMs,
         ...(input.readingHistory === undefined ? {} : { readingHistory: input.readingHistory }),
         ...(input.eventKind === undefined ? {} : { eventKind: input.eventKind }),
+        ...(input.recordNewsEventKind === undefined ? {} : { recordNewsEventKind: input.recordNewsEventKind }),
         ...(publishedAt === undefined ? {} : { publishedAt }),
         ...(articleText === undefined ? {} : { articleText }),
         ...(input.signal === undefined ? {} : { signal: input.signal }),

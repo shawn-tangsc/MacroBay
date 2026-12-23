@@ -132,7 +132,9 @@ export function createNewsMaterialStore(filePath: string) {
     listByItem(itemId: string): readonly NewsMaterialStoredRow[] {
       const rows = db.prepare(`
         select item_id, field, source, ordinal, text_value, num_value, bool_value, unit, at
-          from news_material where item_id = ? order by field asc, ordinal asc
+          from news_material where item_id = ?
+-- S4（2026-12-24）：同一字段两侧都写时，后写的（at 更晚）覆盖先写的（准入占位 other → 申猴分类）。
+          order by field asc, ordinal asc, at asc, rowid asc
       `).all(itemId) as Array<Record<string, unknown>>
       return rows.map(row => ({
         itemId: String(row.item_id),

@@ -9,6 +9,7 @@ import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 import type {
   NewsDocumentRecord,
+  NewsSentimentEventKind,
   NewsSentimentRecord
 } from '../schema/newsSentiment'
 import {
@@ -223,6 +224,22 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         `)
         .get(itemId, asOf) as Record<string, unknown> | undefined
       return row ? toSentiment(row) : undefined
+    },
+
+    /**
+     * 申猴判读回写事件类（S4，2026-12-24）：只改这条新闻**最新那一行**的 `event_kind`，不动历史行。
+     *
+     * 准入占位行写的 `other` 只是占位，不是分类：申猴没答出 event_kind 时写 NULL，
+     * 让读侧看到「没有类」，不拿占位的 `other` 冒充一个真实分类（下游「没有 event_kind 就不进候选」）。
+     */
+    updateEventKind(itemId: string, eventKind: NewsSentimentEventKind | undefined): number {
+      const result = db.prepare(`
+        update news_sentiment set event_kind = ?
+        where item_id = ? and scored_at = (
+          select max(scored_at) from news_sentiment where item_id = ?
+        )
+      `).run(eventKind ?? null, itemId, itemId)
+      return Number(result.changes)
     },
 
     /**

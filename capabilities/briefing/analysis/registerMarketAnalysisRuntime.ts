@@ -119,6 +119,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   escalationByItemId?: (itemId: string) => import('@capabilities/intelligence').NewsSentimentEscalationRow | undefined
   /** 本地只做翻译后，申猴第一问评分/事实要读原文：按 itemId 取正文文本；缺省只给标题与摘录。 */
   newsBodyOf?: (itemId: string) => string | undefined
+  /** 申猴第一问判出的 13 类事件类回写（S4）：写回 `news_sentiment.event_kind`；缺省不写。 */
+  recordNewsEventKind?: (itemId: string, eventKind: import('@capabilities/intelligence').NewsSentimentEventKind | undefined) => void
   /** 判读推送门槛读口（评分侧 GDELT 三字段，装配根包 store）；缺省＝不知道→不推并留诊断。 */
   newsPushMagnitudeOf?: import('./analysisLines').AnalysisLinePersistDeps['newsPushMagnitudeOf']
   /** 殿行要的「这条新闻判成什么」读口（评分库，装配处注入）；读不到给 undefined，殿行只缺「结果」那半句。 */
@@ -220,6 +222,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       ? { latestNewsSentimentByStoryKey: input.latestNewsSentimentByStoryKey }
       : {}),
     ...(input.newsBodyOf === undefined ? {} : { newsBodyOf: input.newsBodyOf }),
+    ...(input.recordNewsEventKind === undefined ? {} : { recordNewsEventKind: input.recordNewsEventKind }),
     timeZone,
     readingHistory: createNewsReadingHistoryLookup({ dataDir: input.dataDir }), ...(input.latestNewsSentiment === undefined ? {} : { newsEventKindOf: (itemId: string) => { try { return input.latestNewsSentiment!(itemId, now())?.eventKind } catch { return undefined } } }), // 上一期读口（运行时建一次、只读懒打开）与时效线要的事件类
     // 盘口档走五问（用户 17:3x）；其它档不受影响。

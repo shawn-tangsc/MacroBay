@@ -43,6 +43,9 @@ export function newsInterpretationMaterialRowsOf(
   // 深评取素材都按这套字段读，两份不各起名。
   const magnitude = record.magnitude
   if (magnitude !== undefined) {
+    // 13 类事件类（S4，2026-12-24）：第一问判出的类落成判读素材行，覆盖准入占位的 `other`
+    // （读口按写入时刻先后合并，后写的 interpretation 行生效）。
+    pushText('event_kind', magnitude.eventKind)
     pushNum('magnitude', magnitude.magnitude)
     pushNum('magnitude_score', magnitude.score)
     pushNum('magnitude_s1', magnitude.s1)

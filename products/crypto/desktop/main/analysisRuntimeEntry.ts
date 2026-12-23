@@ -70,6 +70,7 @@ registerPlatformAnalysisRuntimeFactory((ports) => {
     latestNewsSentimentByStoryKey: news.latestNewsSentimentByStoryKey as never,
     escalationByItemId: news.escalationByItemId as never,
     newsBodyOf: news.newsBodyOf,
+    recordNewsEventKind: news.recordNewsEventKind,
     ...(baseline === undefined ? {} : { newsAnalysisBaseline: baseline }),
     onSignalsQueued: news.onSignalsQueued as never,
     ...(resolved.reads.readItem === undefined ? {} : { readItem: resolved.reads.readItem }),
