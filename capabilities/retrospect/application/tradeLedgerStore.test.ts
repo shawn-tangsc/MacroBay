@@ -504,13 +504,13 @@ describe('交易账本存储（B3-1）', () => {
       status: 'succeeded', startedAt: '2026-12-20T00:00:00.000Z', finishedAt: '2026-12-20T00:00:00.000Z',
       counts: { fetched: 0, inserted: 0, duplicates: 0 }, failureReasonCode: null
     })
+    store.upsertExecutions([execution()])
     const deleted = store.pruneSyncRuns('2026-12-23T00:00:00.000Z', 90, 200)
     expect(deleted).toBe(6)
     expect(store.listSyncRuns('binance-primary')).toHaveLength(200)
     expect(store.listSyncRuns('binance-primary').some((run) => run.runId === 'run-old')).toBe(false)
     expect(store.listSyncRuns('okx-primary').map((run) => run.runId)).toEqual(['run-okx'])
-    // 账本/成交不受影响：写入的成交仍能读回
-    store.upsertExecutions([execution()])
+    // 账本/成交不受影响：prune 前写入的成交仍在
     expect(store.listExecutions('binance-primary')).toHaveLength(1)
     store.close()
   })

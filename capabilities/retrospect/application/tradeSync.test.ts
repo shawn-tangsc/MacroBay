@@ -11,7 +11,7 @@ import { binanceExchangeDefinition } from '../sources/exchanges/binance'
 import { okxExchangeDefinition } from '../sources/exchanges/okx'
 import { createTradeLedgerStore } from './tradeLedgerStore'
 import { createTradeService } from './tradeService'
-import { syncConnectionTradeData } from './tradeSyncService'
+import { shouldAdvanceBackfill, syncConnectionTradeData } from './tradeSyncService'
 
 const dirs: string[] = []
 afterEach(() => {
@@ -187,7 +187,7 @@ describe('交易同步服务（B3-2）', () => {
         && call.url.searchParams.has('startTime') && call.url.searchParams.has('endTime'))
       .map((call) => Number(call.url.searchParams.get('endTime')) - Number(call.url.searchParams.get('startTime')))
     expect(derivativeSpans.length).toBeGreaterThan(0)
-    expect(derivativeSpans.every((span) => span <= 604_800_000)).toBe(true)
+    expect(derivativeSpans.every((span) => span < 7 * 24 * 60 * 60 * 1_000)).toBe(true)
 
     const trades = ledger.readTrades('binance-primary')
     expect(trades).toHaveLength(3)
@@ -522,5 +522,44 @@ describe('交易同步服务（B3-2）', () => {
     expect(ledger.listExecutions('binance-primary').map((execution) => execution.exchangeRecordId).sort())
       .toEqual(['1', '100'])
     ledger.close()
+  })
+
+  it('长回补队列判断：合约部分 symbol 未完成 → 任务先走 backfill；做完后转 incremental；现货长回补同样按完成位', () => {
+    const instruments: InstrumentMeta[] = Array.from({ length: 3 }, (_, index) => ({
+      exchangeId: 'binance', nativeInstrumentId: `Q${index}USDT`, marketKind: 'derivative' as const,
+      baseAsset: `Q${index}`, quoteAsset: 'USDT', settlementAsset: 'USDT', contractSize: null
+    }))
+    const state = (marketKind: 'spot' | 'derivative', symbolKey: string, completedAt: string | null) => ({
+      connectionId: 'binance-primary', exchangeId: 'binance', marketKind, symbolKey,
+      earliestTradeId: null, earliestAt: null, completedAt, updatedAt: NOW_1
+    })
+    const derivativeStates = instruments.map((item, index) =>
+      state('derivative', item.nativeInstrumentId, index === 2 ? null : NOW_1))
+    expect(shouldAdvanceBackfill({
+      definition: binanceExchangeDefinition, instruments, activeSpot: [], states: derivativeStates
+    })).toBe(true)
+    expect(shouldAdvanceBackfill({
+      definition: binanceExchangeDefinition, instruments, activeSpot: [],
+      states: instruments.map((item) => state('derivative', item.nativeInstrumentId, NOW_1))
+    })).toBe(false)
+    // 币安现货：活跃 symbol 的断点未完成 → 继续 backfill；完成后 false
+    const baseStates = instruments.map((item) => state('derivative', item.nativeInstrumentId, NOW_1))
+    expect(shouldAdvanceBackfill({
+      definition: binanceExchangeDefinition, instruments, activeSpot: ['BTCUSDT'], states: baseStates
+    })).toBe(true)
+    expect(shouldAdvanceBackfill({
+      definition: binanceExchangeDefinition, instruments, activeSpot: ['BTCUSDT'],
+      states: [...baseStates, state('spot', 'BTCUSDT', NOW_1)]
+    })).toBe(false)
+    // OKX documented-floor：'*' 断点未完成 → true；完成后 false
+    expect(shouldAdvanceBackfill({
+      definition: okxExchangeDefinition, instruments: OKX_INSTRUMENTS, activeSpot: [], states: []
+    })).toBe(true)
+    expect(shouldAdvanceBackfill({
+      definition: okxExchangeDefinition, instruments: OKX_INSTRUMENTS,
+      activeSpot: [], states: OKX_INSTRUMENTS.filter((item) => item.marketKind === 'derivative')
+        .map((item) => ({ ...state('derivative', item.nativeInstrumentId, NOW_1), exchangeId: 'okx' }))
+        .concat([{ ...state('spot', '*', NOW_1), exchangeId: 'okx' }])
+    })).toBe(false)
   })
 })

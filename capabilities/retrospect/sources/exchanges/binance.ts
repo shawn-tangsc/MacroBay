@@ -42,11 +42,12 @@ const SPOT_FILLS = endpoint({
 const DERIVATIVE_ACCOUNT = endpoint({ id: 'binance.derivative-account', kind: 'positions', origin: FUTURES, path: '/fapi/v2/account' })
 const POSITION_RISK = endpoint({ id: 'binance.position-risk', kind: 'positions', origin: FUTURES, path: '/fapi/v3/positionRisk' })
 const COIN_M_POSITIONS = endpoint({ id: 'binance.coin-m-positions', kind: 'positions', origin: COIN_M, path: '/dapi/v1/positionRisk' })
+// 币安 U 本位 userTrades 的 startTime/endTime 官方上限为 7 天；按保守口径切块 <7 天（604_799_999ms）。
 const DERIVATIVE_FILLS = endpoint({
   id: 'binance.derivative-fills', kind: 'fills', origin: FUTURES, path: '/fapi/v1/userTrades',
   needsInstrument: true, accountScope: 'derivative', marketKind: 'derivative', paging: {
     limitParam: 'limit', limit: 1000, startParam: 'startTime', endParam: 'endTime',
-    cursorParam: 'fromId', windowOnlyFirstPage: true, maxWindowMs: 604_800_000,
+    cursorParam: 'fromId', windowOnlyFirstPage: true, maxWindowMs: 604_799_999,
     nextCursor: nextBinanceFillCursor
   }
 })

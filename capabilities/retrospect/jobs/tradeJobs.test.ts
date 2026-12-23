@@ -108,6 +108,8 @@ describe('交易任务定义与注册（B3-3a）', () => {
     const balanced = desiredTradeSchedules([slot({ effectivePolicy: 'balanced' })])
     expect(balanced.find((item) => item.id === 'retrospect.trade-sync:okx-primary')?.trigger)
       .toEqual({ kind: 'interval', intervalMs: 60_000, anchor: 'lastComplete' })
+    // §3.5：均衡档不排周期对账（只在启动/启用首轮覆盖）；只有实时档有 15 分钟对账
+    expect(balanced.some((item) => item.id.startsWith('retrospect.trade-reconcile:'))).toBe(false)
     for (const variant of [
       slot({ effectivePolicy: 'manual' }),
       slot({ tradeSyncEnabled: false }),

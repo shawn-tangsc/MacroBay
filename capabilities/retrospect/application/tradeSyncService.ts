@@ -33,6 +33,32 @@ const DAY_MS = 24 * 60 * 60 * 1_000
 /** 每轮最多推进的合约 symbol 数；用尽后由 trade_backfill_state 下一轮继续，不从头重复。 */
 const DERIVATIVE_SYMBOLS_PER_RUN = 10
 
+
+/** 是否存在尚未走完的长回补队列：定时任务据此先跑 backfill 分轮推进，完成后再 incremental。 */
+export function shouldAdvanceBackfill(input: Readonly<{
+  definition: ExchangeDefinition
+  instruments: readonly InstrumentMeta[]
+  activeSpot: readonly string[]
+  states: readonly TradeBackfillState[]
+}>): boolean {
+  const supportedDerivative = input.instruments
+    .filter((instrument) => instrument.marketKind === 'derivative')
+    .map((instrument) => instrument.nativeInstrumentId)
+  for (const symbol of supportedDerivative) {
+    const state = input.states.find((item) => item.marketKind === 'derivative' && item.symbolKey === symbol)
+    if (state === undefined || state.completedAt === null) return true
+  }
+  const spot = input.definition.sync.tradeWindows.spot
+  if (spot.mode === 'documented-floor') {
+    const state = input.states.find((item) => item.marketKind === 'spot' && item.symbolKey === '*')
+    return state === undefined || state.completedAt === null
+  }
+  return input.activeSpot.some((symbol) => {
+    const state = input.states.find((item) => item.marketKind === 'spot' && item.symbolKey === symbol)
+    return state === undefined || state.completedAt === null
+  })
+}
+
 export async function syncConnectionTradeData(input: Readonly<{
   connectionId: string
   exchangeId: string

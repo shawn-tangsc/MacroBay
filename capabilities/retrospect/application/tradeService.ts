@@ -18,7 +18,7 @@ import { createInstrumentMetadataStore } from './instrumentMetadataStore'
 import { loadExchangeInstruments } from './instrumentMetadataService'
 import { createPortfolioSnapshotStore } from './portfolioSnapshotStore'
 import { createTradeLedgerStore } from './tradeLedgerStore'
-import { syncConnectionTradeData, type TradeSyncMode } from './tradeSyncService'
+import { shouldAdvanceBackfill, syncConnectionTradeData, type TradeSyncMode } from './tradeSyncService'
 
 export type TradeSyncOutcome =
   | Readonly<{ ok: true }>
@@ -105,6 +105,12 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
             })
           }
         }
+        const effectiveMode: TradeSyncMode = mode === 'incremental' && shouldAdvanceBackfill({
+          definition,
+          instruments: metadata.instruments,
+          activeSpot: [...activeSpot].sort(),
+          states: ledger.readBackfillStates(connectionId)
+        }) ? 'backfill' : mode
         const outcome = await syncConnectionTradeData({
           connectionId,
           exchangeId: record.exchangeId,
@@ -114,7 +120,7 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
           ledger,
           fetchImpl: deps.fetchImpl,
           nowIso: checkedAt,
-          mode,
+          mode: effectiveMode,
           activeSymbols: {
             spot: [...activeSpot].sort(),
             derivative: [...activeDerivative].sort()
@@ -128,7 +134,7 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
             lastError: null
           }))
           deps.log?.('info', 'retrospect.trades.synced', {
-            connectionId, exchangeId: record.exchangeId, mode,
+            connectionId, exchangeId: record.exchangeId, mode: effectiveMode,
             fetched: outcome.counts.fetched, inserted: outcome.counts.inserted
           })
           return { ok: true }
@@ -139,7 +145,7 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
           lastError: Object.freeze({ code: errorCode, at: checkedAt })
         }))
         deps.log?.('warn', 'retrospect.trades.sync-failed', {
-          connectionId, exchangeId: record.exchangeId, mode, reason: errorCode
+          connectionId, exchangeId: record.exchangeId, mode: effectiveMode, reason: errorCode
         })
         return { ok: false, errorCode }
       } catch {

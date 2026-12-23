@@ -116,10 +116,13 @@ export function desiredTradeSchedules(slots: readonly ExchangeSlotView[]): reado
       displayName: slot.displayName,
       intervalMs: pollInterval ?? 60_000
     }))
-    definitions.push(tradeReconcileJobDefinition({
-      connectionId: slot.connectionId,
-      displayName: slot.displayName
-    }))
+    // §3.5：均衡档只在启动/启用首轮覆盖，不排周期对账；只有实时档约 15 分钟对账。
+    if (slot.effectivePolicy === 'realtime') {
+      definitions.push(tradeReconcileJobDefinition({
+        connectionId: slot.connectionId,
+        displayName: slot.displayName
+      }))
+    }
   }
   return Object.freeze(definitions)
 }
