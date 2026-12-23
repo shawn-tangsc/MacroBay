@@ -2,6 +2,8 @@ import { useEffect, useRef, type ReactElement } from 'react'
 
 import { usePageActive } from '@platform/ui/shell/PageActivationContext'
 
+import dragonHeroUrl from './assets/dragon-hero.webp'
+import dragonUiUrl from './assets/dragon-ui.png'
 import { DRAGON_WORKBENCH_STATIC_HTML } from './dragonWorkbenchStaticHtml'
 import { mountDragonWorkbenchStaticController, type DragonWorkbenchStaticHandle } from './dragonWorkbenchStaticController'
 import './dragonWorkbench.css'
@@ -24,6 +26,11 @@ export function DragonWorkbenchStaticView(): ReactElement {
   useEffect(() => {
     const node = rootRef.current
     if (node === null) return undefined
+    // 静态 HTML 里的相对 assets 路径在应用路由下解析不到；用打包后的资源地址替换头像与立绘。
+    const mark = node.querySelector<HTMLImageElement>('img.mark')
+    if (mark !== null) mark.src = dragonUiUrl
+    const hero = node.querySelector<HTMLImageElement>('img.hero')
+    if (hero !== null) hero.src = dragonHeroUrl
     const controller = mountDragonWorkbenchStaticController(node)
     controllerRef.current = controller
     controller.setActive(active)
