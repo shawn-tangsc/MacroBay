@@ -360,10 +360,13 @@ describe('交易页签（B3-4）', () => {
     stub({
       readAt: READ_AT, trades: [], unassignedIncome: [entry], historyCoverage: []
     })
-    const host = await mount(stateOf([slotOf({ exchangeId: 'binance' })]))
+    const host = await mount(stateOf([slotOf({ exchangeId: 'binance', tradeSyncComplete: true })]))
     await flush()
     await act(async () => buttonByText(host, '未归属收入 1').click())
     await flush()
+    expect(host.textContent).toContain('1 条')
+    expect(host.textContent).not.toContain('已列 1 条')
+    expect(host.textContent).not.toContain('交易同步完成前，这里只列已确认的未归属收入')
     expect(host.textContent).toContain('这些收入无法确定只属于哪一笔交易，因此没有计入任何一笔交易的盈亏。')
     expect(host.textContent).toContain('资金费')
     expect(host.textContent).toContain('-0.50 USDT')
@@ -373,7 +376,7 @@ describe('交易页签（B3-4）', () => {
     stub({
       readAt: READ_AT, trades: [], unassignedIncome: [], historyCoverage: []
     })
-    const emptyHost = await mount(stateOf([slotOf({ exchangeId: 'binance' })]))
+    const emptyHost = await mount(stateOf([slotOf({ exchangeId: 'binance', tradeSyncComplete: true })]))
     await flush()
     await act(async () => {
       const buttons = [...emptyHost.querySelectorAll<HTMLButtonElement>('button')]
@@ -381,5 +384,44 @@ describe('交易页签（B3-4）', () => {
     })
     await flush()
     expect(emptyHost.textContent).toContain('没有未归属收入。')
+  })
+
+  it('回补中未归属收入：顶部入口不带条数；面板列已确认记录并说明之后可能增加', async () => {
+    const entry = income()
+    stub({ readAt: READ_AT, trades: [], unassignedIncome: [entry], historyCoverage: [] })
+    const host = await mount(stateOf([slotOf({ exchangeId: 'binance', tradeSyncComplete: false })]))
+    await flush()
+    expect(host.querySelector('.retrospect-trades__unassigned')?.textContent?.trim()).toBe('未归属收入')
+    await act(async () => buttonByText(host, '未归属收入').click())
+    await flush()
+    expect(host.textContent).toContain('已列 1 条')
+    expect(host.textContent).toContain('交易同步完成前，这里只列已确认的未归属收入；之后可能还会增加。')
+    expect(host.querySelectorAll('.retrospect-unassigned-row')).toHaveLength(1)
+  })
+
+  it('回补中无未归属记录：给同步未完成空态，不显示「没有未归属收入」结论', async () => {
+    stub({ readAt: READ_AT, trades: [], unassignedIncome: [], historyCoverage: [] })
+    const host = await mount(stateOf([slotOf({ exchangeId: 'binance', tradeSyncComplete: false })]))
+    await flush()
+    await act(async () => buttonByText(host, '未归属收入').click())
+    await flush()
+    expect(host.textContent).toContain('交易同步还没有完成')
+    expect(host.textContent).toContain('交易同步完成后，这里会显示完整的未归属收入。')
+    expect(host.textContent).not.toContain('没有未归属收入。')
+    expect(host.textContent).not.toContain('这些收入没有归属到任何一笔交易。')
+  })
+
+  it('两连接一完成一回补中：入口仍按回补中不带条数', async () => {
+    stub({ readAt: READ_AT, trades: [], unassignedIncome: [income()], historyCoverage: [] })
+    const host = await mount(stateOf([
+      slotOf({ exchangeId: 'binance', tradeSyncComplete: true }),
+      slotOf({ exchangeId: 'okx', tradeSyncComplete: false })
+    ]))
+    await flush()
+    expect(host.querySelector('.retrospect-trades__unassigned')?.textContent?.trim()).toBe('未归属收入')
+    await act(async () => buttonByText(host, '未归属收入').click())
+    await flush()
+    expect(host.textContent).toContain('已列 1 条')
+    expect(host.textContent).toContain('交易同步完成前，这里只列已确认的未归属收入；之后可能还会增加。')
   })
 })

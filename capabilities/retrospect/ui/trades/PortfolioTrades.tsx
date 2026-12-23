@@ -229,6 +229,7 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
     && usableSlots.every((slot) => slot.lastTradeSyncAt === null)
   const syncIncomplete = usableTrades.length === 0
     && usableSlots.some((slot) => slot.lastTradeSyncAt === null || slot.tradeSyncComplete !== true)
+  const unassignedPending = usableSlots.some((slot) => slot.tradeSyncComplete !== true)
   const listedConnectionIds = new Set(list.trades.map((trade) => trade.connectionId))
   const showExchangeFilter = usableSlots.length >= 2 && usableSlots.every((slot) =>
     slot.connectionId !== null && listedConnectionIds.has(slot.connectionId))
@@ -276,7 +277,8 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
         className="retrospect-trades__unassigned"
         onClick={() => { setView('unassigned'); setSelectedId(null); setDetail(null) }}
         type="button">
-        {t(unassigned.length > 0 ? 'retrospect.trades.unassignedCount' : 'retrospect.trades.unassigned', {
+        {t(!unassignedPending && unassigned.length > 0
+          ? 'retrospect.trades.unassignedCount' : 'retrospect.trades.unassigned', {
           n: unassigned.length
         })}
       </button>
@@ -327,6 +329,7 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
       <UnassignedIncomeView
         entries={unassigned}
         exchangeNameOf={exchangeNameOf}
+        pending={unassignedPending}
         onBack={backFromUnassigned} />
     </>)
   }

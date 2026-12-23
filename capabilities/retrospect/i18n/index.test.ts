@@ -126,4 +126,21 @@ describe('retrospect 两语文案表', () => {
       expect(text).not.toContain('15 seconds')
     }
   })
+
+  it('交易筛选空态英文与 N58 回补中未归属文案按原型逐字', () => {
+    const zh = retrospectText['zh-CN']
+    const en = retrospectText['en-US']
+    expect(zh['retrospect.trades.empty.reasonFiltered']).toBe('可以清除或调整筛选后再看。')
+    expect(en['retrospect.trades.empty.reasonFiltered']).toBe('Clear or adjust the filters and try again.')
+    expect(zh['retrospect.trades.unassigned.countListed']).toBe('已列 {n} 条')
+    expect(en['retrospect.trades.unassigned.countListed']).toBe('{n} listed so far')
+    expect(zh['retrospect.trades.unassigned.pendingNotice'])
+      .toBe('交易同步完成前，这里只列已确认的未归属收入；之后可能还会增加。')
+    expect(en['retrospect.trades.unassigned.pendingNotice'])
+      .toBe('Until trade sync completes, only unattributed income confirmed so far is listed; more may appear later.')
+    expect(zh['retrospect.trades.unassigned.pendingEmptyReason'])
+      .toBe('交易同步完成后，这里会显示完整的未归属收入。')
+    expect(en['retrospect.trades.unassigned.pendingEmptyReason'])
+      .toBe('Complete unattributed income will appear after trade sync completes.')
+  })
 })

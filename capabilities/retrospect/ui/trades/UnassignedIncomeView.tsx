@@ -6,6 +6,7 @@ import type { ReactElement } from 'react'
 
 import { ChevronLeft } from 'lucide-react'
 
+import { InlineNotice } from '@platform/ui/components/inline-notice'
 import { StateView } from '@platform/ui/components/state'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 
@@ -16,6 +17,8 @@ import { amountWithAsset, unassignedReasonKey, unassignedTypeKey } from './trade
 export type UnassignedIncomeViewProps = Readonly<{
   entries: readonly UnassignedIncomeEntry[]
   exchangeNameOf: (exchangeId: string) => string
+  /** 任一可用连接交易回补未完成（含从未同步/null）：当前列表不是最终值。 */
+  pending: boolean
   onBack: () => void
 }>
 
@@ -31,16 +34,30 @@ export function UnassignedIncomeView(props: UnassignedIncomeViewProps): ReactEle
     </button>
     <div className="retrospect-trade-subhead">
       <h3>{t('retrospect.trades.unassigned.title')}</h3>
-      <span>{t('retrospect.trades.unassigned.count', { n: rows.length })}</span>
+      <span>{t(props.pending ? 'retrospect.trades.unassigned.countListed' : 'retrospect.trades.unassigned.count', {
+        n: rows.length
+      })}</span>
     </div>
     <p className="retrospect-trades__meta">{t('retrospect.trades.unassigned.explain')}</p>
+    {props.pending && rows.length > 0
+      ? <InlineNotice resolveText={t} tone="info" wrap>
+        {t('retrospect.trades.unassigned.pendingNotice')}
+      </InlineNotice>
+      : null}
     {rows.length === 0
-      ? <StateView
-        productReason={{ key: 'retrospect.trades.unassigned.emptyReason', resolve: (key) => t(key) }}
-        productTitle={{ key: 'retrospect.trades.unassigned.empty', resolve: (key) => t(key) }}
-        reasonCode="nothing-in-window"
-        size="md"
-        state="empty" />
+      ? (props.pending
+        ? <StateView
+          productReason={{ key: 'retrospect.trades.unassigned.pendingEmptyReason', resolve: (key) => t(key) }}
+          productTitle={{ key: 'retrospect.trades.syncPendingTitle', resolve: (key) => t(key) }}
+          reasonCode="not-yet"
+          size="md"
+          state="empty" />
+        : <StateView
+          productReason={{ key: 'retrospect.trades.unassigned.emptyReason', resolve: (key) => t(key) }}
+          productTitle={{ key: 'retrospect.trades.unassigned.empty', resolve: (key) => t(key) }}
+          reasonCode="nothing-in-window"
+          size="md"
+          state="empty" />)
       : <div className="retrospect-unassigned-list">
         {rows.map((entry) => {
           const reasonKey = unassignedReasonKey(entry.reasonCode)
