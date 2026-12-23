@@ -2,19 +2,24 @@ import type { JobContext } from '@platform/jobs'
 
 import {
   currentPostCandidateSourceReadPort,
-  type PostCandidateSourceBloggerPost,
-  type PostCandidateSourceReadPort,
-  type PostCandidateSourceWorthyItem
+  type PostCandidateSourceReadPort
 } from '../contracts/candidateSourcePort'
+import { bloggerCandidateOf, newsCandidateOf, worthyCandidateOf } from './candidateSourceMapping'
 import { handleSubmitPostCandidate } from './toolHandlers'
 
 type JobLog = Pick<JobContext, 'log'>
 type SubmitFn = (candidate: Record<string, unknown>) => Promise<unknown> | unknown
 type SubmitOutcome = 'added' | 'duplicate' | 'failed'
+type Counts = Record<SubmitOutcome, number>
+
+/** 新闻素材只取最近 24 小时内发布且已判读落库的（产品定稿 §2.10.3；可调）。 */
+export const CANDIDATE_NEWS_WINDOW_MS = 24 * 60 * 60 * 1_000
 
 export type CandidateSourceSyncDeps = Readonly<{
   port?: PostCandidateSourceReadPort
   submit?: SubmitFn
+  /** 用例注入：计算新闻 24h 窗口起点（默认 Date.now）。 */
+  now?: () => number
 }>
 
 function recordOf(raw: unknown): Record<string, unknown> | undefined {
@@ -50,50 +55,22 @@ async function submitOne(
   }
 }
 
-/** 热点 worthy 单条映射（§9.6）：缺 interpretedAt/interpretation 或身份字段的条跳过。 */
-export function worthyCandidateOf(item: PostCandidateSourceWorthyItem): Record<string, unknown> | undefined {
-  const slug = item.slug.trim()
-  const tag = item.topicTag.trim()
-  const url = item.topicUrl.trim()
-  const interpretation = item.interpretation?.trim() ?? ''
-  const interpretedAt = item.interpretedAt?.trim() ?? ''
-  if (slug === '' || tag === '' || url === '' || interpretation === '' || interpretedAt === '') return undefined
-  return {
-    pool: 'material',
-    contentKind: 'text',
-    text: interpretation,
-    title: tag,
-    url,
-    sourceKind: 'analysis',
-    sourceRef: `square-hot-topic:${slug}`,
-    sourceLabel: tag,
-    submittedBy: 'zodiac-monkey',
-    providerKind: 'agent',
-    idempotencyKey: `hot-topic:${slug}:${interpretedAt}`
-  }
-}
-
-/** 博主帖单条映射（§9.6）：unreadable/空正文跳过；标「观点」由 pool:'view' 表达，不硬造 title。 */
-export function bloggerCandidateOf(post: PostCandidateSourceBloggerPost): Record<string, unknown> | undefined {
-  if (post.textState === 'unreadable') return undefined
-  const text = post.text
-  const id = post.id.trim()
-  const handle = post.handle.trim()
-  const url = post.url.trim()
-  if (id === '' || handle === '' || url === '' || text.trim() === '') return undefined
-  const published = Date.parse(post.postedAt)
-  return {
-    pool: 'view',
-    contentKind: 'text',
-    text,
-    url,
-    sourceKind: 'external',
-    sourceRef: `x-post:${id}`,
-    sourceLabel: handle.startsWith('@') ? handle : `@${handle}`,
-    ...(Number.isFinite(published) ? { sourcePublishedAt: published } : {}),
-    submittedBy: 'zodiac-monkey',
-    providerKind: 'agent',
-    idempotencyKey: `x-post:${id}`
+async function runItems<T>(
+  items: readonly T[],
+  map: (item: T) => Record<string, unknown> | undefined,
+  skipMetadata: (item: T) => Record<string, unknown>,
+  skipMessage: string,
+  submit: SubmitFn,
+  log: JobLog['log'],
+  counts: Counts
+): Promise<void> {
+  for (const item of items) {
+    const candidate = map(item)
+    if (candidate === undefined) {
+      await log({ level: 'info', message: skipMessage, metadata: skipMetadata(item) })
+      continue
+    }
+    counts[await submitOne(candidate, candidate.sourceRef as string, submit, log)] += 1
   }
 }
 
@@ -101,7 +78,7 @@ async function syncWorthy(
   port: PostCandidateSourceReadPort,
   submit: SubmitFn,
   log: JobLog['log'],
-  counts: Record<SubmitOutcome, number>
+  counts: Counts
 ): Promise<void> {
   let view: Awaited<ReturnType<PostCandidateSourceReadPort['readWorthyTopics']>>
   try {
@@ -131,67 +108,111 @@ async function syncWorthy(
     })
     return
   }
-  for (const item of view.items) {
-    const candidate = worthyCandidateOf(item)
-    if (candidate === undefined) {
-      await log({
-        level: 'warn',
-        message: 'candidate source: worthy item incomplete, skipped',
-        metadata: { slug: item.slug }
-      })
-      continue
-    }
-    counts[await submitOne(candidate, candidate.sourceRef as string, submit, log)] += 1
-  }
+  await runItems(
+    view.items, worthyCandidateOf, (item) => ({ slug: item.slug }),
+    'candidate source: worthy item incomplete, skipped', submit, log, counts
+  )
 }
 
 async function syncBlogger(
   port: PostCandidateSourceReadPort,
   submit: SubmitFn,
   log: JobLog['log'],
-  counts: Record<SubmitOutcome, number>
+  counts: Counts
 ): Promise<void> {
-  let feed: Awaited<ReturnType<PostCandidateSourceReadPort['readBloggerPosts']>>
-  try {
-    feed = await port.readBloggerPosts()
-  } catch (error) {
-    await log({
-      level: 'warn',
-      message: 'candidate source: blogger posts read failed',
-      metadata: { message: error instanceof Error ? error.message : String(error) }
-    })
-    return
-  }
-  if (feed.state === 'unavailable') {
-    await log({
-      level: 'warn',
-      message: 'candidate source: blogger posts unavailable',
-      metadata: { reason: feed.reason ?? 'unknown' }
-    })
-    return
-  }
-  if (feed.state === 'empty') return
-  for (const post of feed.items) {
-    const candidate = bloggerCandidateOf(post)
-    if (candidate === undefined) {
+  let cursor: string | undefined
+  const seen = new Set<string>()
+  for (;;) {
+    let feed: Awaited<ReturnType<PostCandidateSourceReadPort['readBloggerPosts']>>
+    try {
+      feed = await port.readBloggerPosts(cursor === undefined ? undefined : { cursor })
+    } catch (error) {
       await log({
-        level: 'info',
-        message: 'candidate source: blogger post unreadable or empty, skipped',
-        metadata: { postId: post.id, textState: post.textState }
+        level: 'warn',
+        message: 'candidate source: blogger posts read failed',
+        metadata: { message: error instanceof Error ? error.message : String(error) }
       })
-      continue
+      return
     }
-    counts[await submitOne(candidate, candidate.sourceRef as string, submit, log)] += 1
+    if (feed.state === 'unavailable') {
+      await log({
+        level: 'warn',
+        message: 'candidate source: blogger posts unavailable',
+        metadata: { reason: feed.reason ?? 'unknown' }
+      })
+      return
+    }
+    if (feed.state === 'empty') return
+    await runItems(
+      feed.items, bloggerCandidateOf, (post) => ({ postId: post.id, textState: post.textState }),
+      'candidate source: blogger post unreadable or empty, skipped', submit, log, counts
+    )
+    const next = feed.nextCursor?.trim() ?? ''
+    if (next === '' || seen.has(next)) return
+    seen.add(next)
+    cursor = next
+  }
+}
+
+async function syncNews(
+  port: PostCandidateSourceReadPort,
+  submit: SubmitFn,
+  log: JobLog['log'],
+  counts: Counts,
+  nowMs: number
+): Promise<void> {
+  const reader = port.readNewsMaterials
+  if (typeof reader !== 'function') {
+    await log({
+      level: 'warn',
+      message: 'candidate source: news materials unavailable',
+      metadata: { reason: 'not-wired' }
+    })
+    return
+  }
+  const since = new Date(nowMs - CANDIDATE_NEWS_WINDOW_MS).toISOString()
+  let cursor: string | undefined
+  const seen = new Set<string>()
+  for (;;) {
+    let view: Awaited<ReturnType<PostCandidateSourceReadPort['readNewsMaterials']>>
+    try {
+      view = await reader({ since, ...(cursor === undefined ? {} : { cursor }) })
+    } catch (error) {
+      await log({
+        level: 'warn',
+        message: 'candidate source: news materials read failed',
+        metadata: { message: error instanceof Error ? error.message : String(error) }
+      })
+      return
+    }
+    if (view.state === 'unavailable') {
+      await log({
+        level: 'warn',
+        message: 'candidate source: news materials unavailable',
+        metadata: { reason: view.reason ?? 'unknown' }
+      })
+      return
+    }
+    if (view.state === 'empty') return
+    await runItems(
+      view.items, newsCandidateOf, (item) => ({ itemId: item.itemId }),
+      'candidate source: news material incomplete, skipped', submit, log, counts
+    )
+    const next = view.nextCursor?.trim() ?? ''
+    if (next === '' || seen.has(next)) return
+    seen.add(next)
+    cursor = next
   }
 }
 
 /**
  * `we-media.candidate-source-sync`（interval 5 分钟）：
- * 读申猴热点 worthy 与白名单博主帖，逐条走现有 `submitCandidate` 唯一写口（经工具 handler）。
- * - 热点 worthy：available 且非 stale，pool=material；缺 interpretedAt/interpretation 跳过；
- * - 博主帖：available 全量（不按价格影响/lead 筛），pool=view；unreadable/空正文跳过；
- * - 读口未接线/unavailable 记 warn 不写（读不到不是空）；empty 无动作；
- * - 单条失败只记日志不阻断其它；入池由现有 gate 请求路径入队初读，不直接叫醒、不跳过初读。
+ * 读申猴热点 worthy、白名单博主帖（游标翻完）、24h 已判读新闻素材（游标翻完），
+ * 逐条走现有 `submitCandidate` 唯一写口（经工具 handler）。
+ * - 热点 worthy：available 非 stale，pool=material、contentKind=link；幂等 hot-topic:<slug>（终身一次）；
+ * - 博主帖：available 全量（不筛价格影响/lead），pool 暂保持 view；游标翻页取全；
+ * - 新闻素材：readNewsMaterials 未落地/unavailable 记 warn 不写；since=now-24h，游标翻页取全；
+ * - 单条失败只记日志不阻断；入池由现有 gate 请求路径入队初读（新入池才入队，重复不重复入队）。
  */
 export async function runCandidateSourceSyncJob(context: JobLog, deps: CandidateSourceSyncDeps = {}): Promise<void> {
   const port = deps.port ?? currentPostCandidateSourceReadPort()
@@ -200,9 +221,11 @@ export async function runCandidateSourceSyncJob(context: JobLog, deps: Candidate
     return
   }
   const submit: SubmitFn = deps.submit ?? ((candidate) => handleSubmitPostCandidate(candidate))
-  const counts: Record<SubmitOutcome, number> = { added: 0, duplicate: 0, failed: 0 }
+  const counts: Counts = { added: 0, duplicate: 0, failed: 0 }
+  const nowMs = (deps.now ?? Date.now)()
   await syncWorthy(port, submit, context.log, counts)
   await syncBlogger(port, submit, context.log, counts)
+  await syncNews(port, submit, context.log, counts, nowMs)
   if (counts.added + counts.duplicate + counts.failed > 0) {
     await context.log({
       level: 'info',

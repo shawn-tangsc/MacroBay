@@ -47,6 +47,8 @@ export type PostCandidateSourceBloggerQuery = Readonly<{
   limit?: number
   handle?: string
   itemId?: string
+  /** 游标分页（按 postedAt desc, id desc）；仅 available 时给 nextCursor。 */
+  cursor?: string
 }>
 
 export type PostCandidateSourceBloggerFeed =
@@ -55,6 +57,7 @@ export type PostCandidateSourceBloggerFeed =
     asOf?: string
     generatedAt?: string
     items: readonly PostCandidateSourceBloggerPost[]
+    nextCursor?: string
   }>
   | Readonly<{
     state: 'empty'
@@ -69,9 +72,38 @@ export type PostCandidateSourceBloggerFeed =
     reason?: string
   }>
 
+/** 申猴已判读并落 news_material 的新闻素材（§9.7）；confirmation 为原值（缺行不出现）。 */
+export type PostCandidateSourceNewsMaterial = Readonly<{
+  itemId: string
+  title: string
+  text: string
+  url?: string
+  sourceId: string
+  sourceName?: string
+  publishedAt?: string
+  judgedAt: string
+  confirmation?: string
+}>
+
+export type PostCandidateSourceNewsMaterialsQuery = Readonly<{
+  since?: string
+  cursor?: string
+  limit?: number
+}>
+
+export type PostCandidateSourceNewsMaterialsView =
+  | Readonly<{
+    state: 'available'
+    items: readonly PostCandidateSourceNewsMaterial[]
+    nextCursor?: string
+  }>
+  | Readonly<{ state: 'empty'; cause: 'no-judged' | string }>
+  | Readonly<{ state: 'unavailable'; reason?: string }>
+
 export type PostCandidateSourceReadPort = Readonly<{
   readWorthyTopics: () => Promise<PostCandidateSourceWorthyView>
   readBloggerPosts: (query?: PostCandidateSourceBloggerQuery) => Promise<PostCandidateSourceBloggerFeed>
+  readNewsMaterials: (input?: PostCandidateSourceNewsMaterialsQuery) => Promise<PostCandidateSourceNewsMaterialsView>
 }>
 
 let currentSourcePort: PostCandidateSourceReadPort | undefined

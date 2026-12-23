@@ -109,6 +109,7 @@ describe('E5 不混入边界（2026-12-24）', () => {
     const contract = readFileSync(resolve(here, '../contracts/candidateSourcePort.ts'), 'utf8')
     expect(contract).toContain('readWorthyTopics')
     expect(contract).toContain('readBloggerPosts')
+    expect(contract).toContain('readNewsMaterials')
     expect(contract).not.toMatch(/@capabilities\/intelligence|@capabilities\/event-trade|node:sqlite/u)
   })
 })
