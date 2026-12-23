@@ -173,9 +173,8 @@
 
 .retrospect-settings__card--disabled {
   border-color: var(--border-subtle);
-  background: var(--surface-soft);
+  background: var(--surface-strong);
   cursor: default;
-  opacity: 0.72;
 }
 
 .retrospect-settings__card--disabled:hover {
@@ -186,9 +185,8 @@
   color: var(--text-secondary);
 }
 
-.retrospect-settings__card-meta--placeholder {
-  display: block;
-  min-height: var(--line-meta);
+.retrospect-settings__card--disabled .retrospect-settings__card-meta {
+  color: var(--muted);
 }
 
 .retrospect-settings__form,

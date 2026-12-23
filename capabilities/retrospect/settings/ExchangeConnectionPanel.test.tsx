@@ -232,7 +232,7 @@ describe('ExchangeConnectionPanel（B1 配置面）', () => {
       expect(card.className).toContain('retrospect-settings__card--disabled')
       expect(card.querySelector('.retrospect-settings__card-top')).not.toBeNull()
       expect(card.querySelector('.retrospect-settings__card-check')).not.toBeNull()
-      expect(card.querySelector('.retrospect-settings__card-meta')).not.toBeNull()
+      expect(card.querySelector('.retrospect-settings__card-meta')?.textContent).toBe('暂不可配置')
       expect(card.tabIndex).toBe(-1)
     }
     expect(host.querySelectorAll('.retrospect-settings__waitlist-row')).toHaveLength(0)
@@ -525,6 +525,13 @@ describe('ExchangeConnectionPanel（B1 配置面）', () => {
     expect(host.textContent).toContain('Exchange accounts and sync')
     expect(host.textContent).toContain('Last checked 2026-12-22 20:00 GMT+8')
     expect(host.textContent).not.toContain('UTC+8')
+    const waitlist = [...host.querySelectorAll<HTMLElement>('[data-waitlist-card]')]
+    expect(waitlist).toHaveLength(6)
+    for (const card of waitlist) {
+      expect(card.textContent).toContain('Not yet supported')
+      expect(card.querySelector('.retrospect-settings__card-meta')?.textContent).toBe('Not configurable yet')
+      expect(card.querySelector('button, input, select, textarea, [role="switch"], [role="button"], [tabindex]')).toBeNull()
+    }
   })
 
   it('对外 IP：打开设置面只取一次、表单态在披露之后字段之前、两所同值、切卡不重发；加载中与有值读屏语义', async () => {

@@ -32,7 +32,7 @@ export function ExchangeWaitlist(props: Readonly<{
             <span className="retrospect-settings__card-name">{localize(entry.displayName)}</span>
             <StatusPill labelKey="retrospect.settings.waitlistStatus" resolveText={t} tone="muted" />
           </span>
-          <span aria-hidden="true" className="retrospect-settings__card-meta retrospect-settings__card-meta--placeholder" />
+          <span className="retrospect-settings__card-meta">{t('retrospect.settings.waitlistCardMeta')}</span>
         </li>)}
       </ul>
     </div>
