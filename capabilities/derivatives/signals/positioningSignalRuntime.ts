@@ -60,17 +60,29 @@ function reach(value: number, digits = 2): string {
   return Math.abs(value).toFixed(digits)
 }
 
-function triggerTitleOf(hit: PositioningTriggerHit): string {
-  switch (hit.triggerType) {
-    case 'crowd-buildup': return hit.side === 'short' ? '空头拥挤' : '多头拥挤'
-    case 'liq-band-near': return '临近强平带'
-    case 'funding-pre-settlement': return '结算前预估费率'
-    case 'new-long': return '新多进场'
-    case 'new-short': return '新空在堆'
-    case 'short-covering': return '空头回补'
-    case 'divergence': return '大户与散户背离'
-    default: return hit.triggerType
-  }
+const TRIGGER_TITLE_TABLE = Object.freeze({
+  'crowd-buildup': Object.freeze({
+    'zh-CN': Object.freeze({ long: '多头拥挤', short: '空头拥挤' }),
+    'en-US': Object.freeze({ long: 'Crowding building (longs)', short: 'Crowding building (shorts)' })
+  }),
+  'liq-band-near': Object.freeze({ 'zh-CN': '临近强平带', 'en-US': 'Liquidation band nearby' }),
+  'funding-pre-settlement': Object.freeze({ 'zh-CN': '结算前预估费率', 'en-US': 'Pre-settlement funding' }),
+  'new-long': Object.freeze({ 'zh-CN': '新多进场', 'en-US': 'New longs entering' }),
+  'new-short': Object.freeze({ 'zh-CN': '新空在堆', 'en-US': 'New shorts building' }),
+  'short-covering': Object.freeze({ 'zh-CN': '空头回补', 'en-US': 'Short covering' }),
+  divergence: Object.freeze({ 'zh-CN': '大户与散户背离', 'en-US': 'Smart money vs crowd divergence' }),
+  'oi-flush': Object.freeze({ 'zh-CN': '确认 / 记录｜多头被清', 'en-US': 'Confirmed / recorded · longs flushed' }),
+  'funding-sign-flip': Object.freeze({ 'zh-CN': '确认 / 记录｜费率符号反转', 'en-US': 'Confirmed / recorded · funding sign flip' }),
+  daily: Object.freeze({ 'zh-CN': '日常读数', 'en-US': 'Daily reading' }),
+  'data-gap': Object.freeze({ 'zh-CN': '数据缺口', 'en-US': 'Data gap' })
+} as const)
+
+/** 触发名的中英两份在同一张表里：标题、正文与信号标签都按语言从这里取。 */
+function triggerTitleOf(hit: PositioningTriggerHit, language: 'zh-CN' | 'en-US' = 'zh-CN'): string {
+  const entry = TRIGGER_TITLE_TABLE[hit.triggerType] as Readonly<Record<'zh-CN' | 'en-US', string | Readonly<{ long: string; short: string }>>> | undefined
+  if (entry === undefined) return hit.triggerType
+  const value = entry[language]
+  return typeof value === 'string' ? value : value[hit.side === 'short' ? 'short' : 'long']
 }
 
 /** 一条命中 → 两种语言的成品标题 / 正文 / 理由（来源文案在能力侧，平台只挑语言）。 */
@@ -98,7 +110,7 @@ export function renderPositioningTrigger(hit: PositioningTriggerHit): Rendered {
     case 'new-short':
     case 'short-covering':
       zhBody = `价格 4h ${pct(value.priceReturn4hPct ?? 0)}、OI 4h ${pct(value.openInterestChange4hPct ?? 0)}——${triggerTitleOf(hit)}。`
-      enBody = `Price 4h ${pct(value.priceReturn4hPct ?? 0)} with 4h OI ${pct(value.openInterestChange4hPct ?? 0)} — ${triggerTitleOf(hit)}.`
+      enBody = `Price 4h ${pct(value.priceReturn4hPct ?? 0)} with 4h OI ${pct(value.openInterestChange4hPct ?? 0)} — ${triggerTitleOf(hit, 'en-US')}.`
       break
     case 'divergence':
       zhBody = `大户持仓比 1h ${pct(value.topPositionsChangePct ?? 0)}、全账户比 ${pct(value.allAccountsChangePct ?? 0)}——大户与散户方向相反。`
@@ -115,7 +127,7 @@ export function renderPositioningTrigger(hit: PositioningTriggerHit): Rendered {
       reason: '规则命中，且读数达到这条规则的阈值。'
     }),
     'en-US': Object.freeze({
-      title: `${asset} perpetual · ${triggerTitleOf(hit)}`,
+      title: `${asset} perpetual · ${triggerTitleOf(hit, 'en-US')}`,
       body: enBody,
       reason: 'A rule matched and its reading reached the threshold.'
     })

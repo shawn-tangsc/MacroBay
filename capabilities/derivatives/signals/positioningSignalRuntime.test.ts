@@ -8,9 +8,10 @@ import {
   createPositioningSignalSchedule,
   createPositioningTriggerRunner,
   moduleSignalOf,
+  renderPositioningTrigger,
   type PositioningWorkRecord
 } from './positioningSignalRuntime'
-import { evaluateDailyTiers, evaluateLeadingTriggers } from '../analysis/positioningTriggerEvaluation'
+import { evaluateDailyTiers, evaluateLeadingTriggers, type PositioningTriggerHit } from '../analysis/positioningTriggerEvaluation'
 import { readPositioningGateState, type PositioningSignalReads } from './positioningGateState'
 
 const asOf = '2026-12-24T01:15:00.000Z'
@@ -79,7 +80,7 @@ describe('positioning trigger state and signals', () => {
       builder: 'moduleSignal', moduleId: 'open-interest', ruleId: 'crowd-buildup', asset: 'btc', cadence: 'intraday'
     })
     expect(request.rendered?.['zh-CN']?.title).toBe('🐶 戌狗 · BTC 永续 · 多头拥挤')
-    expect(request.rendered?.['en-US']?.title).toBe('🐶 Dog · BTC perpetual · 多头拥挤')
+    expect(request.rendered?.['en-US']?.title).toBe('🐶 Dog · BTC perpetual · Crowding building (longs)')
     expect(request.rendered?.['en-US']?.body).not.toMatch(/[\u4e00-\u9fff]/u)
   })
 
@@ -103,6 +104,52 @@ describe('positioning trigger state and signals', () => {
     })
     const second = await crossed.query({ asOf })
     expect(second.filter(signal => signal.ruleId === 'positioning-reading-cross').map(signal => signal.asset)).toEqual(['btc'])
+  })
+})
+
+describe('notification copy is language-complete', () => {
+  const hitOf = (
+    triggerType: PositioningTriggerHit['triggerType'],
+    extra: Partial<PositioningTriggerHit> = {}
+  ): PositioningTriggerHit => ({
+    triggerType, asset: 'BTC', strength: 'medium', observedAt: asOf,
+    bucketMs: 15 * 60_000, moduleId: 'open-interest', values: {}, ...extra
+  })
+  const cases: ReadonlyArray<readonly [PositioningTriggerHit, string]> = [
+    [hitOf('crowd-buildup', { side: 'long', bucketMs: 4 * 60 * 60_000 }), '多头拥挤'],
+    [hitOf('crowd-buildup', { side: 'short', bucketMs: 4 * 60 * 60_000 }), '空头拥挤'],
+    [hitOf('liq-band-near', { side: 'below' }), '临近强平带'],
+    [hitOf('funding-pre-settlement', { moduleId: 'funding-rate', bucketMs: 8 * 60 * 60_000 }), '结算前预估费率'],
+    [hitOf('new-long', { bucketMs: 4 * 60 * 60_000 }), '新多进场'],
+    [hitOf('new-short', { bucketMs: 4 * 60 * 60_000 }), '新空在堆'],
+    [hitOf('short-covering', { bucketMs: 4 * 60 * 60_000 }), '空头回补'],
+    [hitOf('divergence', { bucketMs: 60 * 60_000 }), '大户与散户背离']
+  ]
+
+  it('english signal titles and bodies contain no CJK; chinese titles keep their names', () => {
+    for (const [hit, zhName] of cases) {
+      const rendered = renderPositioningTrigger(hit)
+      expect(rendered['zh-CN']!.title, hit.triggerType).toContain(zhName)
+      expect(rendered['en-US']!.title, hit.triggerType).not.toMatch(/[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/u)
+      expect(rendered['en-US']!.body, hit.triggerType).not.toMatch(/[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/u)
+      expect(rendered['en-US']!.reason, hit.triggerType).not.toMatch(/[\u3400-\u9fff]/u)
+    }
+  })
+
+  it('english titles carry the english trigger names', () => {
+    const expected: ReadonlyArray<readonly [PositioningTriggerHit, string]> = [
+      [cases[0]![0], 'Crowding building (longs)'],
+      [cases[1]![0], 'Crowding building (shorts)'],
+      [cases[2]![0], 'Liquidation band nearby'],
+      [cases[3]![0], 'Pre-settlement funding'],
+      [cases[4]![0], 'New longs entering'],
+      [cases[5]![0], 'New shorts building'],
+      [cases[6]![0], 'Short covering'],
+      [cases[7]![0], 'Smart money vs crowd divergence']
+    ]
+    for (const [hit, name] of expected) {
+      expect(renderPositioningTrigger(hit)['en-US']!.title).toContain(name)
+    }
   })
 })
 
