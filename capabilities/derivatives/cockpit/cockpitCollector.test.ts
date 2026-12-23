@@ -75,6 +75,7 @@ function fakeRemote(options?: { failFirstWith429?: boolean }) {
     },
     basis: async () => undefined,
     arbitrage: async () => undefined,
+    binancePremiumIndex: async () => undefined,
     binanceFundingPercent8h: async () => undefined
   }
   return { remote, calls }

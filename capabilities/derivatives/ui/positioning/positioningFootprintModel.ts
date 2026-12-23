@@ -39,7 +39,8 @@ export type FootprintBar = Readonly<{
  * 清算参考层的一条价格带（2026-12-07）：只取估算层里最密集的几个价位，各按该资产的采集档宽
  * 张开一条带——带宽用**同一把尺**，读者才能把它和足迹图的行对上。
  *
- * 这一层是**模型估算**，不是交易所强平数据：界面上必须带「估算」两字，且它永不进分析快照。
+ * 这一层是**模型估算**，不是交易所强平数据：界面上必须带「估算」两字。原「永不进分析快照」
+ * 已被用户同意的方向文档 d77c73e（2026-12-24，X4）作废：按估算 caveat 进分析快照。
  */
 export type FootprintLiquidationBand = Readonly<{ lowPrice: number; highPrice: number; notionalUsd: number }>
 

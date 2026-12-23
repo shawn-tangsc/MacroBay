@@ -91,5 +91,20 @@ export const MARKET_ANALYSIS_CONTEXT_CAVEATS = Object.freeze({
    * 最密成交带在、但这个资产的现价不在载荷里（老载荷或那一格没有收盘价），所以「现价在哪一侧、
    * 差多少」判不了；其余三个数照出。这是兼容缺口，不是数据坏了。
    */
-  futuresCrowdingPositionUnknown: 'futures-crowding-position-unknown'
+  futuresCrowdingPositionUnknown: 'futures-crowding-position-unknown',
+  /** X4（2026-12-24）：premiumIndex / 预估费率 / 基差这一路读不到、确实没有、或源时间过期。 */
+  derivativesPremiumIndexUnavailable: 'derivatives-premium-index-unavailable',
+  derivativesPremiumIndexEmpty: 'derivatives-premium-index-empty',
+  derivativesPremiumIndexStale: 'derivatives-premium-index-stale',
+  /** X4：清算快照（估算）读不到 / 没有 / 过期 / 缺 B1a 标记价（距离不写）。 */
+  derivativesLiquidationBandsUnavailable: 'derivatives-liquidation-bands-unavailable',
+  derivativesLiquidationBandsEmpty: 'derivatives-liquidation-bands-empty',
+  derivativesLiquidationBandsStale: 'derivatives-liquidation-bands-stale',
+  derivativesLiquidationBandsEstimated: 'derivatives-liquidation-bands-estimated',
+  derivativesLiquidationBandsMarkPriceUnavailable: 'derivatives-liquidation-bands-mark-price-unavailable',
+  /** X4：分位读不到，或各 metric 样本不足（不写分位、闸门不响）。 */
+  derivativesPercentilesUnavailable: 'derivatives-percentiles-unavailable',
+  derivativesPercentileOiInsufficientSamples: 'derivatives-percentile-oi-insufficient-samples',
+  derivativesPercentileFundingInsufficientSamples: 'derivatives-percentile-funding-insufficient-samples',
+  derivativesPercentileRatioInsufficientSamples: 'derivatives-percentile-ratio-insufficient-samples'
 } as const)

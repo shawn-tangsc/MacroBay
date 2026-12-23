@@ -8,6 +8,7 @@ import {
 } from '@capabilities/shared-contracts'
 import type { FundingDomainQueryService } from '../contracts/fundingDomainQueryService'
 import { projectFunding, projectFuturesCrowding } from './fundingDomainProjection'
+import { projectDerivativesAnalysisExtras } from './derivativesAnalysisExtrasProjection'
 
 /**
  * `funding` 这一域在分析上下文里的**装配**：两条读数一起取、投影一次、再叠合约拥挤度。
@@ -52,4 +53,16 @@ export async function projectFundingDomain(input: Readonly<{
       observations, 'funding', MARKET_ANALYSIS_CONTEXT_CAVEATS.futuresCrowdingUnavailable
     )
   } else caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.futuresCrowdingNotConfigured)
+
+  /**
+   * X4（2026-12-24，d77c73e 用户已同意强平带进分析快照）：premiumIndex 预估费率/基差、
+   * 强平带估算、三组分位。读口没配这一口（老装配/测试）就跳过；配了但读失败由 safeProject 记缺口。
+   */
+  if (queryService.queryAnalysisExtras !== undefined) {
+    const extras = await safeQuery(() => queryService.queryAnalysisExtras!({ asOf }))
+    safeProject(
+      () => projectDerivativesAnalysisExtras({ extras, asOf, facts, caveats }),
+      observations, 'funding', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable
+    )
+  }
 }

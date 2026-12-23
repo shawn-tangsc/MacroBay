@@ -5,6 +5,7 @@ import {
   parseLiquidationOrders,
   parseMaxPain,
   parseNetPositionV2,
+  parsePremiumIndexSnapshot,
   parseWhalePositions,
   type ArbitrageRow,
   type BasisSnapshot,
@@ -12,6 +13,7 @@ import {
   type LiquidationOrder,
   type MaxPainSnapshot,
   type NetPositionPoint,
+  type PremiumIndexSnapshot,
   type WhalePosition
 } from './cockpitReadings'
 
@@ -93,6 +95,8 @@ export type CockpitRemote = Readonly<{
   arbitrage: (input: Readonly<{ asset: CockpitRemoteAsset; asOf: string }>) => Promise<Readonly<{ venues: Readonly<Record<string, number>> }> | undefined>
   /** 币安当期费率（%/8h）：读口要它来算跨所价差与中性区判定。 */
   binanceFundingPercent8h: (input: Readonly<{ asset: CockpitRemoteAsset; asOf: string }>) => Promise<number | undefined>
+  /** 币安 premiumIndex 全量读数（X4）：nextFundingTime + 预估费率 + 当期费率；同一份解析。 */
+  binancePremiumIndex: (input: Readonly<{ asset: CockpitRemoteAsset; asOf: string }>) => Promise<PremiumIndexSnapshot | undefined>
   /**
    * 最近一次失败的读法（端点 + 原因码）。采集轮只有它能分清「被限流」与「真读不到」：
    * 前者退避后重试一次，后者重试也只是白花额度。
@@ -319,19 +323,25 @@ export function createCockpitRemote(deps: CockpitRemoteDeps): CockpitRemote {
       })
     },
 
-    async binanceFundingPercent8h({ asset }) {
-      return cached(`funding:${asset}`, async () => {
+    async binancePremiumIndex({ asset }) {
+      return cached(`premium-index:${asset}`, async () => {
         const query = new URLSearchParams({ symbol: cockpitRemotePolicy.pairByAsset[asset] })
         const payload = await readJson('funding',
           `${cockpitRemotePolicy.binance.premiumIndex}?${query.toString()}`, { authenticated: false })
-        if (payload === null || typeof payload !== 'object') return undefined
-        const entry = (Array.isArray(payload) ? payload[0] : payload) as Record<string, unknown> | undefined
-        if (entry === undefined) return undefined
-        const rate = Number(entry.lastFundingRate)
-        if (!Number.isFinite(rate)) return undefined
-        // 源是小数（0.0001 = 0.01%）；契约里是百分数。
-        return rate * 100
+        if (payload === undefined) return undefined
+        return ok(parsePremiumIndexSnapshot(payload))
       })
+    },
+
+    async binanceFundingPercent8h({ asset }) {
+      const reading = await cached(`premium-index:${asset}`, async () => {
+        const query = new URLSearchParams({ symbol: cockpitRemotePolicy.pairByAsset[asset] })
+        const payload = await readJson('funding',
+          `${cockpitRemotePolicy.binance.premiumIndex}?${query.toString()}`, { authenticated: false })
+        if (payload === undefined) return undefined
+        return ok(parsePremiumIndexSnapshot(payload))
+      })
+      return reading?.lastFundingRatePercent8h
     }
   }
 }

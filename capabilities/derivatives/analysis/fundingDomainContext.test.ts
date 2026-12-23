@@ -84,4 +84,34 @@ describe('资金域上下文装配', () => {
       caveats: ['query-unavailable']
     })
   })
+
+  it('X4：queryAnalysisExtras 的预估费率/强平带/分位进快照，强平带必带估算 caveat', async () => {
+    const extras = {
+      asOf,
+      premiumIndex: { state: 'available' as const, btc: { state: 'available' as const, observedAt, value: {
+        nextFundingTime: '2026-12-24T08:00:00.000Z', estimatedFundingRatePercent: 0.0123, basisRatePercent: 0.0045
+      } } },
+      liquidationBands: { state: 'available' as const, btc: { state: 'available' as const, observedAt, value: {
+        levels: [{ price: 99_000, notionalUsd: 150_000_000 }, { price: 101_000, notionalUsd: 80_000_000 }],
+        totalNotionalUsd: 230_000_000, markPrice: 100_000
+      } } },
+      percentiles: { state: 'available' as const, btc: { state: 'available' as const, observedAt: asOf, value: {
+        openInterestChange4hPct: 2.1, openInterestChange4hPercentile: 88.5, gaps: [] as const
+      } } }
+    }
+    const service = {
+      queryFundingRateHistory: vi.fn(async () => funding),
+      queryOpenInterestHistory: vi.fn(async () => positioning),
+      queryAnalysisExtras: vi.fn(async () => extras)
+    }
+    const { facts, caveats, observations } = empty()
+    await projectFundingDomain({ queryService: service, asOf, facts, caveats, observations })
+
+    expect(service.queryAnalysisExtras).toHaveBeenCalledWith({ asOf })
+    expect(facts.some((entry) => entry.metric === 'funding-estimated-rate-percent')).toBe(true)
+    expect(facts.some((entry) => entry.metric === 'liquidation-band-below-distance-pct')).toBe(true)
+    expect(facts.some((entry) => entry.metric === 'open-interest-change-4h-percentile')).toBe(true)
+    expect(caveats.has('derivatives-liquidation-bands-estimated')).toBe(true)
+    expect(observations.funding).toMatchObject({ queryState: 'available' })
+  })
 })

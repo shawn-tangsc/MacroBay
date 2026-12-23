@@ -7,6 +7,7 @@ import type {
 
 import { DERIVATIVES_DOG_AGENT_ID } from '../agents/roles'
 import { FUTURES_CROWDING_FACT_METRIC_LIST } from '../contracts/futuresCrowdingFacts'
+import { DERIVATIVES_ANALYSIS_FACT_METRIC_LIST } from '../contracts/derivativesAnalysisExtras'
 import {
   buildPositioningPrompt,
   derivativesReadableNames,
@@ -40,7 +41,8 @@ const derivativesContextMetrics: readonly AnalysisContextMetric[] = Object.freez
     'open-interest-notional-usd',
     'open-interest-change-24h-pct',
     'positioning-state',
-    ...FUTURES_CROWDING_FACT_METRIC_LIST
+    ...FUTURES_CROWDING_FACT_METRIC_LIST,
+    ...DERIVATIVES_ANALYSIS_FACT_METRIC_LIST
   ].map((code) => Object.freeze({ code, factIds: Object.freeze([]) }))
 )
 
@@ -49,7 +51,19 @@ const derivativesContextCaveats: readonly AnalysisContextCaveat[] = Object.freez
   Object.freeze({ code: 'futures-crowding-not-configured' }),
   Object.freeze({ code: 'futures-crowding-unavailable' }),
   Object.freeze({ code: 'futures-crowding-empty' }),
-  Object.freeze({ code: 'futures-crowding-position-unknown' })
+  Object.freeze({ code: 'futures-crowding-position-unknown' }),
+  Object.freeze({ code: 'derivatives-premium-index-unavailable' }),
+  Object.freeze({ code: 'derivatives-premium-index-empty' }),
+  Object.freeze({ code: 'derivatives-premium-index-stale' }),
+  Object.freeze({ code: 'derivatives-liquidation-bands-unavailable' }),
+  Object.freeze({ code: 'derivatives-liquidation-bands-empty' }),
+  Object.freeze({ code: 'derivatives-liquidation-bands-stale' }),
+  Object.freeze({ code: 'derivatives-liquidation-bands-estimated' }),
+  Object.freeze({ code: 'derivatives-liquidation-bands-mark-price-unavailable' }),
+  Object.freeze({ code: 'derivatives-percentiles-unavailable' }),
+  Object.freeze({ code: 'derivatives-percentile-oi-insufficient-samples' }),
+  Object.freeze({ code: 'derivatives-percentile-funding-insufficient-samples' }),
+  Object.freeze({ code: 'derivatives-percentile-ratio-insufficient-samples' })
 ])
 
 const OPEN_INTEREST_SIGNAL_TRIGGER_PREFIX = 'signal.open-interest.'

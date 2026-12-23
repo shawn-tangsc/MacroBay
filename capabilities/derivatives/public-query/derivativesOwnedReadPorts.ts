@@ -24,6 +24,8 @@ import { createSignalledFundingSignFlipRefresh } from '../signals/fundingSignFli
 import { createSignalledOpenInterestRefresh } from '../signals/openInterestSignalNotifier'
 import { createBinanceMarkPriceClient } from '../perp-mark-price/binanceMarkPriceClient'
 import { createPerpMarkPriceReadPort } from '../perp-mark-price/perpMarkPriceRead'
+import { PERP_MARK_PRICE_BASES } from '../contracts/perpMarkPrice'
+import { queryDerivativesAnalysisExtras } from '../analysis/derivativesAnalysisExtrasQuery'
 import { createFundingRateHistorySqliteStore, fundingRateHistoryStoragePolicy } from '../store/fundingRateHistoryStore'
 import { createFuturesCrowdingSqliteStore, futuresCrowdingStoragePolicy } from '../store/futuresCrowdingStore'
 import { createPerpetualPositioningSqliteStore, perpetualPositioningStoragePolicy } from '../store/perpetualPositioningStore'
@@ -257,6 +259,59 @@ export function createDerivativesOwnedReadPorts(ports: DerivativesOwnedReadPortP
     ...(ports.notifications === undefined ? {} : { submit: ports.notifications.submit })
   })
 
+  /**
+   * X4（2026-12-24）：分析读数的三块。premiumIndex 走 cockpitRemote 同一 parser；
+   * 清算带只读现有库快照（不现取外网）；分位从既有库序列算（样本不足记缺口）；
+   * 距强平带现价用 B1a 标记价读口（失败就不写距离）。
+   */
+  const queryAnalysisExtras = (input: Readonly<{ asOf: string }>) => queryDerivativesAnalysisExtras({
+    premiumIndex: async (asset) => {
+      const reading = await cockpitRuntime.remote.binancePremiumIndex({ asset, asOf: input.asOf })
+      if (reading === undefined) return { state: 'unavailable' as const }
+      return {
+        state: 'available' as const,
+        value: {
+          observedAtMs: reading.observedAtMs,
+          ...(reading.nextFundingTimeMs === undefined ? {} : { nextFundingTimeMs: reading.nextFundingTimeMs }),
+          ...(reading.estimatedFundingRatePercent8h === undefined ? {} : { estimatedFundingRatePercent8h: reading.estimatedFundingRatePercent8h })
+        }
+      }
+    },
+    basis: async (asset) => {
+      const basis = await cockpitRuntime.remote.basis({ asset, asOf: input.asOf })
+      return basis === undefined ? undefined : { basisRate: basis.basisRate }
+    },
+    liquidation: async (asset, asOf) => {
+      if (futuresCrowdingStore === undefined) return { state: 'unavailable' as const }
+      const read = await futuresCrowdingStore.readLiquidation({ asset, asOf, maxAgeMs: 30 * 24 * 60 * 60 * 1_000 })
+      if (read.state !== 'available') return read
+      return {
+        state: 'available' as const,
+        value: { collectedBucketMs: read.value.collectedBucketMs, levels: read.value.levels }
+      }
+    },
+    markPrice: async (asset) => {
+      const reading = await perpMarkPriceReader.readPerpMarkPrice({ priceBasis: PERP_MARK_PRICE_BASES[asset] })
+      return reading.ok ? reading.price : undefined
+    },
+    openInterestSeries: async (asset, asOf) => {
+      const read = await queryOpenInterestHistoryAsync({ asOf, window: '7d', store: perpetualPositioningStore })
+      if (read.state !== 'available') return undefined
+      return read[asset].map((point) => ({ observedAt: point.observedAt, notionalUsd: point.notionalUsd }))
+    },
+    fundingSeries: async (asset, asOf) => {
+      const read = await fundingRateHistoryStore.read({ asOf, points: 200 })
+      if (read.state !== 'available') return undefined
+      return read[asset].map((point) => ({ observedAt: point.observedAt, ratePercent: point.ratePercent }))
+    },
+    ratioSeries: async (asset, asOf) => {
+      if (futuresCrowdingStore === undefined) return undefined
+      const read = await futuresCrowdingStore.readRatioSeries({ asset, asOf, windowMs: 7 * 24 * 60 * 60 * 1_000 })
+      if (read.state !== 'available') return undefined
+      return read.value.map((row) => ({ bucketMs: row.bucketMs, topPositions: row.topPositions }))
+    }
+  }, input.asOf)
+
   return {
     fundingRateHistoryStore,
     perpetualPositioningStore,
@@ -268,6 +323,7 @@ export function createDerivativesOwnedReadPorts(ports: DerivativesOwnedReadPortP
     queryLiquidationMapReference: (input) => futuresCrowding.liquidationMap(input),
     queryFootprintDensity: (input) => futuresCrowding.footprint(input),
     perpMarkPriceReader,
+    queryAnalysisExtras,
     ...(futuresCrowdingCollector === undefined ? {} : { syncFuturesCrowdingSchedules: () => futuresCrowdingCollector.sync() }),
     sourceRefresh: {
       fundingRateHistory: fundingRateHistoryWithSignals,

@@ -123,6 +123,62 @@ export function parseBasis(payload: unknown): CockpitReadState<readonly BasisPoi
 
 // ── 基差快照（币安 /futures/data/basis 最后一条）：三个字段一起取，缺一个就整份读不到 ──
 export type BasisSnapshot = Readonly<{ basisRate: number; futuresPrice: number; indexPrice: number }>
+/**
+ * 币安 `premiumIndex`（2026-12-24 X4）：现价/预估费率/基差都从这一份解析，不另写第二份。
+ *
+ * 预估费率按币安定义：`premium + clamp(interestRate − premium, ±0.05%)`，其中
+ * `premium = (markPrice − indexPrice) / indexPrice`；返回百分数（%/8h）。
+ * `markPrice/indexPrice/interestRate/nextFundingTime` 缺失时对应字段缺省（老调用只取 lastFundingRate 仍可用）。
+ */
+export type PremiumIndexSnapshot = Readonly<{
+  lastFundingRatePercent8h: number
+  observedAtMs: number
+  nextFundingTimeMs?: number
+  estimatedFundingRatePercent8h?: number
+  markPrice?: number
+  indexPrice?: number
+  interestRate?: number
+}>
+
+const FUNDING_INTEREST_RATE_CLAMP = 0.0005
+
+export function parsePremiumIndexSnapshot(payload: unknown): CockpitReadState<PremiumIndexSnapshot> {
+  const entry = record(Array.isArray(payload) ? payload[0] : payload)
+  if (entry === undefined) return { state: 'unavailable' }
+  const lastFundingRate = numeric(entry.lastFundingRate)
+  const observedAtMs = numeric(entry.time)
+  if (lastFundingRate === undefined || !Number.isFinite(lastFundingRate)
+    || observedAtMs === undefined || !Number.isSafeInteger(observedAtMs) || observedAtMs <= 0) {
+    return { state: 'unavailable' }
+  }
+  const markPrice = numeric(entry.markPrice)
+  const indexPrice = numeric(entry.indexPrice)
+  const interestRate = numeric(entry.interestRate)
+  const nextFundingTimeMs = numeric(entry.nextFundingTime)
+  const hasEstimated = markPrice !== undefined && indexPrice !== undefined && interestRate !== undefined
+    && markPrice > 0 && indexPrice > 0
+  const estimatedFundingRatePercent8h = hasEstimated
+    ? (() => {
+        const premium = (markPrice - indexPrice) / indexPrice
+        const clamped = Math.min(FUNDING_INTEREST_RATE_CLAMP, Math.max(-FUNDING_INTEREST_RATE_CLAMP, interestRate - premium))
+        return (premium + clamped) * 100
+      })()
+    : undefined
+  return {
+    state: 'available',
+    value: Object.freeze({
+      lastFundingRatePercent8h: lastFundingRate * 100,
+      observedAtMs,
+      ...(nextFundingTimeMs !== undefined && Number.isSafeInteger(nextFundingTimeMs) && nextFundingTimeMs > 0
+        ? { nextFundingTimeMs } : {}),
+      ...(estimatedFundingRatePercent8h === undefined ? {} : { estimatedFundingRatePercent8h }),
+      ...(markPrice === undefined ? {} : { markPrice }),
+      ...(indexPrice === undefined ? {} : { indexPrice }),
+      ...(interestRate === undefined ? {} : { interestRate })
+    })
+  }
+}
+
 export function parseBasisSnapshot(payload: unknown): CockpitReadState<BasisSnapshot> {
   const rows = rowsOf(payload)
   if (rows === undefined) return { state: 'unavailable' }

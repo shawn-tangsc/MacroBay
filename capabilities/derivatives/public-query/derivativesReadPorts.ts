@@ -4,6 +4,7 @@ import {
 } from '../contracts/fundingRateHistoryContracts'
 import type { FundingDomainQueryService } from '../contracts/fundingDomainQueryService'
 import type { FuturesCrowdingSnapshotData } from '../contracts/futuresCrowdingFacts'
+import type { DerivativesAnalysisExtras } from '../contracts/derivativesAnalysisExtras'
 import type { FootprintDensityResult } from '../contracts/footprintDensity'
 import type { LiquidationMapReferenceResult } from '../contracts/liquidationMapReference'
 import type { LongShortRatioResult } from '../contracts/longShortRatio'
@@ -43,6 +44,8 @@ export type DerivativesReadPortInput = Readonly<{
   queryFootprintDensity?: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<FootprintDensityResult>
   /** data-sources 采集作业按源开关触发的刷新口（由本能力自建读口构造）。 */
   sourceRefresh?: DerivativesSourceRefreshPort
+  /** X4 derivatives 分析读数（premiumIndex/强平带/分位）；缺省时投影跳过，不补假数。 */
+  queryAnalysisExtras?: (input: Readonly<{ asOf: string }>) => Promise<DerivativesAnalysisExtras>
   /** 币永续标记价读口（辰龙同源价 B1a）：装配注入；缺省回显式 not-wired。 */
   perpMarkPriceReader?: PerpMarkPriceReader
 }>
@@ -115,7 +118,10 @@ function createFundingReadPort(input: DerivativesReadPortInput): FundingDomainQu
     hasFuturesCrowding: () => input.hasFuturesCrowding?.() ?? false,
     queryFuturesCrowdingSnapshot: async (queryInput) => input.queryFuturesCrowdingSnapshot === undefined
       ? { state: 'unavailable' as const }
-      : input.queryFuturesCrowdingSnapshot(queryInput)
+      : input.queryFuturesCrowdingSnapshot(queryInput),
+    ...(input.queryAnalysisExtras === undefined
+      ? {}
+      : { queryAnalysisExtras: (queryInput: Readonly<{ asOf: string }>) => input.queryAnalysisExtras!(queryInput) })
   })
 }
 
@@ -189,6 +195,12 @@ export const derivativesReadPorts: DerivativesReadPorts = Object.freeze({
         return Promise.resolve({ state: 'unavailable' as const })
       }
       return port.queryFuturesCrowdingSnapshot(input)
+    },
+    get queryAnalysisExtras() {
+      const port = fundingReadPort()
+      return port.queryAnalysisExtras === undefined
+        ? undefined
+        : (input: Readonly<{ asOf: string }>) => port.queryAnalysisExtras!(input)
     }
   }),
   readPerpMarkPriceAt: (input) => {

@@ -1,4 +1,5 @@
 import type { FuturesCrowdingSnapshotData } from './futuresCrowdingFacts'
+import type { DerivativesAnalysisExtras } from './derivativesAnalysisExtras'
 import type { FundingRateHistoryQueryInput, FundingRateHistoryResult } from './fundingRateHistoryContracts'
 import type { OpenInterestHistoryResult } from './openInterestHistory'
 
@@ -13,4 +14,9 @@ export type FundingDomainQueryService = Readonly<{
   hasFuturesCrowding?: () => boolean
   /** **只读库**的合约拥挤度快照（不现取）；过期或空由调用方记 caveat。 */
   queryFuturesCrowdingSnapshot?: (input: { asOf: string }) => Promise<FuturesCrowdingSnapshotData>
+  /**
+   * X4 derivatives 三块读数（premiumIndex 预估费率/基差、清算带估算、分位）。
+   * 可选：老装配/测试没有这一口时投影跳过（不补假数）；装配后每块自带四态与缺口。
+   */
+  queryAnalysisExtras?: (input: { asOf: string }) => Promise<DerivativesAnalysisExtras>
 }>
