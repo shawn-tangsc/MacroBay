@@ -189,7 +189,16 @@ export type ExchangeDefinition = Readonly<{
       income: readonly ReadOnlyEndpoint[]
       orders?: readonly ReadOnlyEndpoint[]
     }>
-    stream?: Readonly<{ endpoints: readonly ReadOnlyEndpoint[] }>
+    stream?: Readonly<{
+      endpoints: readonly ReadOnlyEndpoint[]
+      /** 实时流通道（数据声明）：listenKey 会话端点 + 平台 WebSocket 基址（不含密钥）。 */
+      channels?: readonly Readonly<{
+        accountScope: string
+        marketKind: InstrumentMarketKind
+        listenKeyEndpoint: ReadOnlyEndpoint
+        websocketBaseUrl: string
+      }>[]
+    }>
   }>
   /** 成交/收入/订单解析器（适配器吸收两所字段差异；默认按行 payload 原样留档）。 */
   tradeData: ExchangeTradeParsing

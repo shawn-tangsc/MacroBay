@@ -4,6 +4,8 @@
  */
 import { join } from 'node:path'
 
+import type { PlatformWebSocketConstructor } from '@platform/network/platformWebSocket'
+
 import type { ExchangeCatalogEntry } from '../contracts/exchangeCatalog'
 import type { RetrospectCommandErrorCode } from '../contracts/connectionState'
 import type { ReconstructionMark, TradeHistoryCoverage } from '../contracts/tradeLedger'
@@ -15,10 +17,12 @@ import type { createCredentialStore } from './credentialStore'
 import type { createConnectionStore } from './connectionStore'
 import { emptyConnectionHealth, type ConnectionHealthRecord } from './healthStore'
 import { createInstrumentMetadataStore } from './instrumentMetadataStore'
+import { callReadEndpoint } from './exchangeProbe'
 import { loadExchangeInstruments } from './instrumentMetadataService'
 import { createPortfolioSnapshotStore } from './portfolioSnapshotStore'
 import { createTradeLedgerStore } from './tradeLedgerStore'
 import { shouldAdvanceBackfill, syncConnectionTradeData, type TradeSyncMode } from './tradeSyncService'
+import { createTradeStreamManager } from './tradeStreamManager'
 
 export type TradeSyncOutcome =
   | Readonly<{ ok: true }>
@@ -29,6 +33,9 @@ export type TradeService = Readonly<{
   listTrades: (input?: TradeListInput) => Promise<TradeListView>
   getTradeDetail: (tradeId: string) => Promise<TradeDetailView>
   pruneSyncRuns: () => Promise<number>
+  /** 按当前配置建立/拆除币安用户数据流（仅 realtime）；无平台 WebSocket 注入时为空操作。 */
+  reconcileStreams: () => Promise<void>
+  disposeStreams: () => void
   close: () => void
 }>
 
@@ -41,6 +48,7 @@ export type TradeServiceDeps = Readonly<{
   connectionStore: ReturnType<typeof createConnectionStore>
   writeHealth: (connectionId: string, mutate: (previous: ConnectionHealthRecord | undefined) => ConnectionHealthRecord) => Promise<void>
   credentialStore: ReturnType<typeof createCredentialStore>
+  createPlatformWebSocket?: () => PlatformWebSocketConstructor
 }>
 
 export function createTradeService(deps: TradeServiceDeps): TradeService {
@@ -50,6 +58,12 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
   const instrumentStore = createInstrumentMetadataStore(databasePath)
   const snapshotStore = createPortfolioSnapshotStore(databasePath)
   const inFlight = new Set<string>()
+  const streamSymbols = new Map<string, { spot: Set<string>; derivative: Set<string> }>()
+  const rememberStreamSymbols = (connectionId: string, marketKind: 'spot' | 'derivative', symbols: readonly string[]): void => {
+    const entry = streamSymbols.get(connectionId) ?? { spot: new Set<string>(), derivative: new Set<string>() }
+    for (const symbol of symbols) entry[marketKind].add(symbol)
+    streamSymbols.set(connectionId, entry)
+  }
 
   const syncConnectionTrades = async (connectionId: string, mode: TradeSyncMode): Promise<TradeSyncOutcome> => {
     if (inFlight.has(connectionId)) return { ok: false, errorCode: 'sync-in-progress' }
@@ -80,6 +94,11 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
         const snapshot = snapshotStore.read(connectionId)
         const activeSpot = new Set<string>()
         const activeDerivative = new Set<string>()
+        const streamed = streamSymbols.get(connectionId)
+        if (streamed !== undefined) {
+          for (const symbol of streamed.spot) activeSpot.add(symbol)
+          for (const symbol of streamed.derivative) activeDerivative.add(symbol)
+        }
         for (const account of snapshot?.accounts ?? []) {
           if (account.status !== 'ok') continue
           for (const balance of account.balances ?? []) {
@@ -128,6 +147,7 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
           marks
         })
         if (outcome.status === 'succeeded') {
+          streamSymbols.delete(connectionId)
           await deps.writeHealth(connectionId, (previous) => Object.freeze({
             ...(previous ?? emptyHealth),
             ...(mode === 'resync' ? { lastResyncAt: checkedAt } : {}),
@@ -272,11 +292,66 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
     })
   }
 
+  const streamManager = deps.createPlatformWebSocket === undefined
+    ? undefined
+    : createTradeStreamManager({
+      createPlatformWebSocket: deps.createPlatformWebSocket(),
+      sync: async (connectionId) => { await syncConnectionTrades(connectionId, 'incremental') },
+      onSymbols: rememberStreamSymbols,
+      ...(deps.log === undefined ? {} : { log: deps.log })
+    })
+
+  const reconcileStreams = async (): Promise<void> => {
+    if (streamManager === undefined) return
+    const document = await deps.connectionStore.read()
+    const targets = []
+    for (const record of document.connections) {
+      if (!record.enabled || !record.tradeSyncEnabled) continue
+      const policy = record.syncPolicy ?? document.syncDefaults.policy
+      if (policy !== 'realtime') continue
+      const resolved = resolveWriteTarget(catalog, record.exchangeId)
+      if (!resolved.ok) continue
+      const definition = resolved.entry.definition
+      if (definition.sync.realtime !== 'stream' || definition.sync.stream?.channels === undefined) continue
+      const read = await deps.credentialStore.readFields(record.connectionId, definition)
+      if (!read.ok) continue
+      for (const channel of definition.sync.stream.channels) {
+        targets.push({
+          key: `${record.connectionId}:${channel.accountScope}`,
+          connectionId: record.connectionId,
+          exchangeId: record.exchangeId,
+          accountScope: channel.accountScope,
+          marketKind: channel.marketKind,
+          websocketBaseUrl: channel.websocketBaseUrl,
+          backoffMs: definition.rateLimit.backoffMs,
+          createListenKey: async (): Promise<string | null> => {
+            const nowIso = deps.now()
+            const result = await callReadEndpoint({
+              definition, endpoint: channel.listenKeyEndpoint, credentials: read.fields,
+              nowMs: Number.isFinite(Date.parse(nowIso)) ? Date.parse(nowIso) : Date.now(),
+              fetchImpl: deps.fetchImpl, afterCredentialProbe: true
+            })
+            if (!result.ok) return null
+            const raw = result.raw
+            if (typeof raw !== 'object' || raw === null) return null
+            const listenKey = (raw as Record<string, unknown>).listenKey
+            return typeof listenKey === 'string' && listenKey !== '' ? listenKey : null
+          },
+          parseSignals: (raw: unknown) => definition.tradeData.streamSignals?.(raw)
+            ?? { listenKeyExpired: false, symbols: [] }
+        })
+      }
+    }
+    streamManager.reconcile(targets)
+  }
+
   return Object.freeze({
     syncConnectionTrades,
     listTrades,
     getTradeDetail,
     pruneSyncRuns: async () => ledger.pruneSyncRuns(deps.now()),
-    close: () => { snapshotStore.close(); ledger.close() }
+    reconcileStreams,
+    disposeStreams: () => { streamManager?.dispose() },
+    close: () => { streamManager?.dispose(); snapshotStore.close(); ledger.close() }
   })
 }

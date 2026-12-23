@@ -131,7 +131,8 @@ export function createRetrospectService(deps: RetrospectServiceDeps): Retrospect
     ...(deps.log === undefined ? {} : { log: deps.log }),
     connectionStore,
     credentialStore,
-    writeHealth
+    writeHealth,
+    ...(deps.createPlatformWebSocket === undefined ? {} : { createPlatformWebSocket: deps.createPlatformWebSocket })
   })
 
   return {
@@ -144,6 +145,8 @@ export function createRetrospectService(deps: RetrospectServiceDeps): Retrospect
     syncTrades: async (connectionId, mode) => tradeService === undefined ? { ok: false as const, errorCode: 'not-enabled' as const } : tradeService.syncConnectionTrades(connectionId, mode),
 
     pruneSyncRuns: async () => tradeService === undefined ? 0 : tradeService.pruneSyncRuns(),
+    reconcileStreams: async () => { if (tradeService !== undefined) await tradeService.reconcileStreams() },
+    disposeStreams: () => { tradeService?.disposeStreams() },
 
     getPortfolioSnapshot: (input) => {
       if (portfolioService === undefined) return Promise.reject(new Error('portfolio-service-unavailable'))

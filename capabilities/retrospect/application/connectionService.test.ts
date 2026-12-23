@@ -485,6 +485,8 @@ describe('retrospect 连接服务（B1）', () => {
           executions: [], unassignedIncome: [], historyCoverage: []
         }),
         pruneSyncRuns: async () => 0,
+        reconcileStreams: async () => undefined,
+        disposeStreams: () => undefined,
         close: () => undefined
       })
     })

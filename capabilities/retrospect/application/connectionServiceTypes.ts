@@ -2,6 +2,7 @@
  * 午马连接服务的依赖端口与服务契约（技术设计 §9.1 / §9.2）。
  */
 import type { SecretVault } from '@platform/secrets/secretVaultTypes'
+import type { PlatformWebSocketConstructor } from '@platform/network/platformWebSocket'
 
 import type { ExchangeCatalogEntry, ExchangeCatalogViewEntry } from '../contracts/exchangeCatalog'
 import type {
@@ -44,6 +45,8 @@ export type RetrospectServiceDeps = Readonly<{
   portfolioServiceFactory?: (deps: PortfolioServiceDeps) => PortfolioService
   /** 主进程装配注入的交易同步服务工厂（SQLite 账本只在主进程加载）。 */
   tradeServiceFactory?: (deps: TradeServiceDeps) => TradeService
+  /** 平台 WebSocket 工厂（只在主进程装配注入；能力内不裸连）。 */
+  createPlatformWebSocket?: () => PlatformWebSocketConstructor
 }>
 
 export type RetrospectService = Readonly<{
@@ -59,6 +62,9 @@ export type RetrospectService = Readonly<{
   syncTrades?: (connectionId: string, mode: 'backfill' | 'resync' | 'incremental') => Promise<TradeSyncOutcome>
   /** 保留期清理：只删超期 sync_runs；无 SQLite 装配返回 0。 */
   pruneSyncRuns?: () => Promise<number>
+  /** 按当前配置建立/拆除实时用户数据流（仅 realtime、仅平台 WebSocket）。 */
+  reconcileStreams?: () => Promise<void>
+  disposeStreams?: () => void
   saveConnection: (input: SaveConnectionInput) => Promise<ServiceResult<RetrospectStateView>>
   setCredentials: (input: SetCredentialsInput) => Promise<ServiceResult<RetrospectStateView>>
   revealCredential: (input: RevealCredentialInput) => Promise<ServiceResult<Readonly<{ value: string }>>>

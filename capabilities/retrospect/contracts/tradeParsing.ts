@@ -77,8 +77,15 @@ export type ParsedOrderDraft = Readonly<{
   payload: unknown
 }>
 
+export type StreamSignal = Readonly<{
+  listenKeyExpired: boolean
+  symbols: readonly Readonly<{ symbol: string; marketKind: 'spot' | 'derivative' }>[]
+}>
+
 export type ExchangeTradeParsing = Readonly<{
   parseFills: (raw: unknown, context: TradeParseContext) => readonly ParsedFillDraft[]
   parseIncome: (raw: unknown, context: TradeParseContext) => readonly ParsedIncomeDraft[]
   parseOrders: (raw: unknown, context: TradeParseContext) => readonly ParsedOrderDraft[]
+  /** 用户数据流事件只取会话过期/品种信号，成交事实仍由 REST 增量去重入库。 */
+  streamSignals?: (raw: unknown) => StreamSignal
 }>

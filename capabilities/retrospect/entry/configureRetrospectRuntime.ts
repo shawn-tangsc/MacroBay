@@ -192,7 +192,9 @@ export function configureRetrospectRuntime(
     portfolioServiceFactory: createPortfolioService,
     tradeServiceFactory: createTradeService,
     ...(ports.probeEgressIp === undefined ? {} : { probeEgressIp: ports.probeEgressIp }),
-    ...(ports.log === undefined ? {} : { log: ports.log })
+    ...(ports.log === undefined ? {} : { log: ports.log }),
+    ...(ports.createPlatformWebSocket === undefined
+      ? {} : { createPlatformWebSocket: ports.createPlatformWebSocket })
   })
   const jobRuntime = ports.jobRuntime
   const syncSchedules = async (): Promise<void> => {
@@ -200,6 +202,7 @@ export function configureRetrospectRuntime(
     try {
       await syncRetrospectSnapshotSchedules(service, jobRuntime)
       await syncRetrospectTradeSchedules(service, jobRuntime)
+      await service.reconcileStreams?.()
     } catch {
       ports.log?.('warn', 'retrospect.snapshot.schedule-sync-failed')
     }
@@ -217,6 +220,6 @@ export function configureRetrospectRuntime(
   }
   return {
     start: syncSchedules,
-    dispose: () => undefined
+    dispose: () => { service.disposeStreams?.() }
   }
 }

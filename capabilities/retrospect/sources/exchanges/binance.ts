@@ -340,6 +340,24 @@ function parseBinanceCoinMPositions(raw: unknown): ParsedSnapshotAccount {
   return { status: 'ok', positions: Object.freeze(positions), missingReasons: [] }
 }
 
+function parseBinanceStreamSignals(raw: unknown): {
+  listenKeyExpired: boolean; symbols: readonly { symbol: string; marketKind: 'spot' | 'derivative' }[]
+} {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { listenKeyExpired: false, symbols: [] }
+  const record = raw as Record<string, unknown>
+  if (record.e === 'listenKeyExpired') return { listenKeyExpired: true, symbols: [] }
+  if (record.e === 'executionReport' && typeof record.s === 'string' && record.s !== '') {
+    return { listenKeyExpired: false, symbols: [{ symbol: record.s, marketKind: 'spot' }] }
+  }
+  if (record.e === 'ORDER_TRADE_UPDATE' && typeof record.o === 'object' && record.o !== null) {
+    const order = record.o as Record<string, unknown>
+    if (typeof order.s === 'string' && order.s !== '') {
+      return { listenKeyExpired: false, symbols: [{ symbol: order.s, marketKind: 'derivative' }] }
+    }
+  }
+  return { listenKeyExpired: false, symbols: [] }
+}
+
 export const binanceExchangeDefinition: ExchangeDefinition = Object.freeze({
   exchangeId: 'binance',
   displayName: Object.freeze({ 'zh-CN': '币安', 'en-US': 'Binance' }),
@@ -398,7 +416,21 @@ export const binanceExchangeDefinition: ExchangeDefinition = Object.freeze({
       income: Object.freeze([INCOME]),
       orders: Object.freeze([ORDERS_SPOT, ORDERS_FUTURES])
     }),
-    stream: Object.freeze({ endpoints: Object.freeze([LISTEN_KEY_SPOT, LISTEN_KEY_FUTURES]) })
+    stream: Object.freeze({
+      endpoints: Object.freeze([LISTEN_KEY_SPOT, LISTEN_KEY_FUTURES]),
+      channels: Object.freeze([
+        Object.freeze({
+          accountScope: 'spot', marketKind: 'spot' as const,
+          listenKeyEndpoint: LISTEN_KEY_SPOT,
+          websocketBaseUrl: 'wss://stream.binance.com:9443/ws'
+        }),
+        Object.freeze({
+          accountScope: 'derivative', marketKind: 'derivative' as const,
+          listenKeyEndpoint: LISTEN_KEY_FUTURES,
+          websocketBaseUrl: 'wss://fstream.binance.com/ws'
+        })
+      ])
+    })
   }),
   rateLimit: Object.freeze({ requestsPerWindow: 1200, windowMs: 60_000, backoffMs: Object.freeze([1_000, 2_000, 4_000]) }),
   errorMapping: Object.freeze({
@@ -415,7 +447,8 @@ export const binanceExchangeDefinition: ExchangeDefinition = Object.freeze({
   tradeData: Object.freeze({
     parseFills: parseBinanceFills,
     parseIncome: parseBinanceIncome,
-    parseOrders: parseBinanceOrders
+    parseOrders: parseBinanceOrders,
+    streamSignals: parseBinanceStreamSignals
   }),
   buildRequest,
   errorCodeOf
