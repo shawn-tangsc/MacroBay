@@ -267,7 +267,9 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
         type: 'object',
         properties: {
           candidateId: { type: 'string', description: '候选 id' },
-          reason: { type: 'string', description: '重试说明（可空）' }
+          reason: { type: 'string', description: '重试说明（可空）' },
+          submittedBy: { type: 'string', description: '重试方角色名或 agentId（可选；如实声明，平台不猜；不传记 system）' },
+          submittedByLabel: { type: 'string', description: '重试方显示名（可选）' }
         },
         required: ['candidateId']
       },

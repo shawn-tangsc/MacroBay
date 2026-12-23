@@ -49,6 +49,16 @@ describe('候选池 MCP 工具外壳（S3）', () => {
     expect(requiredOf('pick_post_candidates')).toEqual(['pickPass', 'primaryMaterialId'])
   })
 
+  it('retry schema 接受可选的 submittedBy/submittedByLabel（不传仍按 system 记）', () => {
+    const schema = toolOf('retry_post_candidate').inputSchema as {
+      properties?: Record<string, unknown>
+      required?: readonly string[]
+    }
+    expect(schema.properties).toHaveProperty('submittedBy')
+    expect(schema.properties).toHaveProperty('submittedByLabel')
+    expect(schema.required).toEqual(['candidateId'])
+  })
+
   it('submit schema：submittedBy 必填、submittedByLabel 可选；时间字段收 ISO 字符串或毫秒', () => {
     const schema = toolOf('submit_post_candidate').inputSchema as {
       properties?: Record<string, { type?: unknown }>

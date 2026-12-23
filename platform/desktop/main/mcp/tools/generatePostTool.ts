@@ -195,9 +195,8 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
         text: candidateText,
         ...(textOf(title) === '' ? {} : { title: textOf(title) }),
         ...(argUrl === '' ? {} : { url: argUrl }),
-        sourceKind,
-        ...(itemId === undefined ? {} : { sourceRef: itemId }),
-        ...(sourceLabel === '' ? {} : { sourceLabel }),
+        // PRD v16：来源名与引用都取不到时不写来源引用/类型（来源未记录，不判成「来源读不到」）。
+        ...(sourceLabel === '' ? {} : { sourceLabel, sourceKind, ...(itemId === undefined ? {} : { sourceRef: itemId }) }),
         ...(quoted?.sentAt === undefined || quoted.sentAt.trim() === '' ? {} : { sourcePublishedAt: quoted.sentAt }),
         ...(readerMessage === undefined ? {} : { userRequest: readerMessage }),
         submittedBy,

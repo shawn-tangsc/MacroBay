@@ -161,6 +161,15 @@ describe('generate_post：改成投候选素材（S4）', () => {
     expect(c.calls[0]?.sourceLabel).toBe('某条新闻标题')
   })
 
+  it('⑤c PRD v16：来源名取不到时（无标题/无来源角色）不写 sourceRef/sourceKind，按来源未记录而非读不到', async () => {
+    const { tool, calls } = harness()
+    await tool.call!({ materialTitle: '', materialBody: '一段没有标题的正文\n素材 id：item-binance-square-news:777' })
+    expect(calls).toHaveLength(1)
+    expect('sourceLabel' in (calls[0] ?? {})).toBe(false)
+    expect('sourceRef' in (calls[0] ?? {})).toBe(false)
+    expect('sourceKind' in (calls[0] ?? {})).toBe(false)
+  })
+
   it('⑥ 不去重：同一素材再调一次就是再投一条候选（两次都提交）', async () => {
     const { tool, calls } = harness()
     const first = (await tool.call!({ materialTitle: '标题', materialBody: '正文' })) as ToolResult
