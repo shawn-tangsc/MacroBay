@@ -76,6 +76,27 @@ async function click(el: Element | null | undefined): Promise<void> {
   await flush()
 }
 
+/** happy-dom 没有布局：按卡片 id 注入「3 行 clamp 下是否溢出」的实测尺寸。 */
+let clippedBloggerIds: readonly string[] = []
+function stubBloggerOverflow(ids: readonly string[]): void {
+  clippedBloggerIds = ids
+  Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
+    configurable: true,
+    get(this: HTMLElement) {
+      const id = this.classList.contains('blogger-text')
+        ? (this.closest('.blogger-card') as HTMLElement | null)?.dataset.bloggerId
+        : undefined
+      return id !== undefined && clippedBloggerIds.includes(id) ? 80 : 40
+    }
+  })
+  Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+    configurable: true,
+    get(this: HTMLElement) {
+      return this.classList.contains('blogger-text') ? 40 : 0
+    }
+  })
+}
+
 beforeEach(() => {
   vi.useFakeTimers()
   stubReducedMotion(false)
@@ -93,6 +114,9 @@ afterEach(() => {
   vi.unstubAllGlobals()
   testWindow.matchMedia = originalMatchMedia
   HTMLCanvasElement.prototype.getContext = originalGetContext
+  delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollHeight
+  delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientHeight
+  clippedBloggerIds = []
 })
 
 describe('申猴 · 情报黑市 v2 静态还原', () => {
@@ -307,6 +331,8 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
   })
 
   it('博主帖块：卡片只有 @handle/时间/正文/展开收起/原帖，无评分或分析字段；展开后显示截断提示', async () => {
+    // 第 2 条按实际布局被 3 行截断，第 1 条放得下。
+    stubBloggerOverflow(['x-post-fixture-2'])
     const el = await renderPage()
     const panel = el.querySelector('.blogger-panel')!
     expect(panel.querySelector('.panel-h h2')?.textContent).toContain('博主帖')
@@ -343,6 +369,22 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
       expect(panel.querySelector(forbidden), forbidden).toBeNull()
     }
     expect(el.querySelector('.news-list .blogger-card')).toBeNull()
+  })
+
+  it('博主帖展开后，整屏轮播定时重渲染不把展开状态冲掉', async () => {
+    stubBloggerOverflow(['x-post-fixture-2'])
+    const el = await renderPage()
+    const second = el.querySelectorAll<HTMLElement>('.blogger-card')[1]!
+    const toggle = second.querySelector<HTMLButtonElement>('.blogger-toggle')!
+    await click(toggle)
+    expect(second.classList.contains('expanded')).toBe(true)
+
+    // 轮播 3.4s 一跳，推过两跳触发整屏重渲染；展开态、文案、aria 都保留。
+    act(() => { vi.advanceTimersByTime(7000) })
+    await flush()
+    expect(second.classList.contains('expanded')).toBe(true)
+    expect(second.querySelector('.blogger-toggle')?.textContent).toBe('收起')
+    expect(second.querySelector('.blogger-toggle')?.getAttribute('aria-expanded')).toBe('true')
   })
 
   it('博主帖原帖链接只认 http(s)：javascript: 与相对路径不渲染链接', async () => {

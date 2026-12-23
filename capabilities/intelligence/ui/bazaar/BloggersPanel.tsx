@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactElement } from 'react'
 
 import { resolveStateViewText } from '@platform/ui/components/state'
 
@@ -6,7 +6,8 @@ import { BazaarEmptyState, BazaarErrorState, BazaarLoading } from './BazaarStatu
 import {
   BAZAAR_BLOGGER_TEXT_LIMIT,
   isHttpBloggerUrl,
-  type BazaarBloggerFeed
+  type BazaarBloggerFeed,
+  type BazaarBloggerPost
 } from './bloggersModel'
 import { bazaarKey, type BazaarResolveText } from './bazaarModel'
 import type { BazaarTime } from './bazaarTime'
@@ -19,6 +20,79 @@ export type BloggersPanelProps = Readonly<{
   resolveText: BazaarResolveText
   time: BazaarTime
 }>
+
+/**
+ * 正文在 3 行 clamp 下是否真的被截掉：以实际布局为准，不看字数。
+ * 3 行内已放得下的帖不出「展开全文」，否则按钮点了看不到更多正文。
+ */
+export function isBloggerTextClipped(node: Pick<HTMLElement, 'scrollHeight' | 'clientHeight'>): boolean {
+  return node.scrollHeight > node.clientHeight + 1
+}
+
+type BloggerCardProps = Readonly<{
+  post: BazaarBloggerPost
+  expanded: boolean
+  onToggle: (id: string) => void
+  resolveText: BazaarResolveText
+  time: BazaarTime
+  unreadableText: string
+}>
+
+function BloggerCard(props: BloggerCardProps): ReactElement {
+  const { post, expanded: isExpanded, onToggle, resolveText: t, time, unreadableText } = props
+  const textRef = useRef<HTMLDivElement | null>(null)
+  const [clipped, setClipped] = useState(false)
+  const textAvailable = post.textState === 'available'
+
+  useLayoutEffect(() => {
+    const node = textRef.current
+    if (node === null) return
+    // 展开时 clamp 已取消，量出来永远不溢出；保留收起时测得的结果，收起后再重测。
+    if (isExpanded) return
+    const measure = (): void => {
+      setClipped(isBloggerTextClipped(node))
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => { observer.disconnect() }
+  }, [isExpanded, post.text, textAvailable])
+
+  const handle = post.handle.startsWith('@') ? post.handle : `@${post.handle}`
+  const showToggle = textAvailable && clipped
+  return (
+    <article className={isExpanded ? 'blogger-card expanded' : 'blogger-card'} data-blogger-id={post.id}>
+      <div className="blogger-head">
+        <span className="blogger-handle">{handle}</span>
+        <span className="blogger-time">{time.dateTime(post.postedAt)}</span>
+      </div>
+      <div className="blogger-text" ref={textRef}>
+        {textAvailable ? post.text : <span className="blogger-unreadable">{unreadableText}</span>}
+        {textAvailable && isExpanded && post.truncated === true ? (
+          <span className="blogger-truncated">{t(bazaarKey('bloggers.truncated'), { n: BAZAAR_BLOGGER_TEXT_LIMIT })}</span>
+        ) : null}
+      </div>
+      <div className="blogger-foot">
+        {showToggle ? (
+          <button
+            type="button"
+            className="blogger-toggle"
+            aria-expanded={isExpanded}
+            onClick={() => onToggle(post.id)}
+          >
+            {t(bazaarKey(isExpanded ? 'bloggers.collapse' : 'bloggers.expand'))}
+          </button>
+        ) : <span />}
+        {isHttpBloggerUrl(post.url) ? (
+          <a className="blogger-link" href={post.url} target="_blank" rel="noreferrer">
+            {t(bazaarKey('bloggers.original'))}
+          </a>
+        ) : null}
+      </div>
+    </article>
+  )
+}
 
 /**
  * 中列第三块：博主帖（白名单博主观点帖，独立滚动；不评分/不判读/不触发/不推送）。
@@ -66,43 +140,17 @@ export function BloggersPanel(props: BloggersPanelProps): ReactElement {
             />
           </div>
         ) : null}
-        {feed.state === 'available' ? feed.items.map((post) => {
-          const isExpanded = expanded.has(post.id)
-          const textAvailable = post.textState === 'available'
-          const long = textAvailable && post.text.length > 70
-          const handle = post.handle.startsWith('@') ? post.handle : `@${post.handle}`
-          return (
-            <article key={post.id} className={isExpanded ? 'blogger-card expanded' : 'blogger-card'} data-blogger-id={post.id}>
-              <div className="blogger-head">
-                <span className="blogger-handle">{handle}</span>
-                <span className="blogger-time">{time.dateTime(post.postedAt)}</span>
-              </div>
-              <div className="blogger-text">
-                {textAvailable ? post.text : <span className="blogger-unreadable">{unreadableText}</span>}
-                {textAvailable && isExpanded && post.truncated === true ? (
-                  <span className="blogger-truncated">{t(bazaarKey('bloggers.truncated'), { n: BAZAAR_BLOGGER_TEXT_LIMIT })}</span>
-                ) : null}
-              </div>
-              <div className="blogger-foot">
-                {long ? (
-                  <button
-                    type="button"
-                    className="blogger-toggle"
-                    aria-expanded={isExpanded}
-                    onClick={() => toggle(post.id)}
-                  >
-                    {t(bazaarKey(isExpanded ? 'bloggers.collapse' : 'bloggers.expand'))}
-                  </button>
-                ) : <span />}
-                {isHttpBloggerUrl(post.url) ? (
-                  <a className="blogger-link" href={post.url} target="_blank" rel="noreferrer">
-                    {t(bazaarKey('bloggers.original'))}
-                  </a>
-                ) : null}
-              </div>
-            </article>
-          )
-        }) : null}
+        {feed.state === 'available' ? feed.items.map((post) => (
+          <BloggerCard
+            key={post.id}
+            post={post}
+            expanded={expanded.has(post.id)}
+            onToggle={toggle}
+            resolveText={t}
+            time={time}
+            unreadableText={unreadableText}
+          />
+        )) : null}
       </div>
     </div>
   )
