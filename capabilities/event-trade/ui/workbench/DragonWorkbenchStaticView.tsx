@@ -3,10 +3,14 @@ import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { SideDrawer } from '@platform/ui/components/side-drawer'
 import { usePageActive } from '@platform/ui/shell/PageActivationContext'
 
+import dogHeadUrl from './assets/dog-head.png'
 import dragonHeroUrl from './assets/dragon-hero.webp'
 import dragonUiUrl from './assets/dragon-ui.png'
+import goatHeadUrl from './assets/goat-head.png'
 import monkeyHeadUrl from './assets/monkey-head.png'
 import oxHeadUrl from './assets/ox-head.png'
+import ratHeadUrl from './assets/rat-head.png'
+import tigerHeadUrl from './assets/tiger-head.png'
 import { startDragonWorkbenchLiveData } from './dragonWorkbenchLiveData'
 import { DRAGON_WORKBENCH_STATIC_HTML } from './dragonWorkbenchStaticHtml'
 import {
@@ -47,7 +51,8 @@ export function DragonWorkbenchStaticView(): ReactElement {
     const monkey = node.querySelector<HTMLImageElement>('img[data-agent-avatar="monkey"]')
     if (monkey !== null) monkey.src = monkeyHeadUrl
     const controller = mountDragonWorkbenchStaticController(node, {
-      openDetail: (next) => { setDetail(next) }
+      openDetail: (next) => { setDetail(next) },
+      avatarUrl: (key) => ({ rat: ratHeadUrl, dog: dogHeadUrl, tiger: tigerHeadUrl, goat: goatHeadUrl })[key]
     })
     controllerRef.current = controller
     controller.setActive(active)

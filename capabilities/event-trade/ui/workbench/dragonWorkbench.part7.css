@@ -151,3 +151,14 @@
 /* 丑牛 / 申猴队列头像：头部裁图铺满圆形头像位（不是整张立绘缩小） */
 .dragon-wb #queue .q-col-h .av.sm{overflow:hidden;}
 .dragon-wb #queue .q-col-h .av.sm img[data-agent-avatar]{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;}
+
+/* 抽屉证据四卡：子鼠 / 戌狗 / 寅虎 / 未羊的头部头像铺满圆形头像位 */
+.dragon-wb .d-evcard .av.sm{overflow:hidden;}
+.dragon-wb .d-evcard .av.sm img[data-agent-avatar]{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;}
+
+/* SideDrawer 在 .dragon-wb 内被页面 reset 抹掉了内边距，这里恢复平台抽屉自己的间距，并把标题恢复设计稿字号 */
+.dragon-wb .side-drawer .side-drawer__header{padding:14px 16px;gap:8px;}
+.dragon-wb .side-drawer .side-drawer__header h2{font-size:var(--dw-fs1);font-weight:var(--dw-fw1);}
+.dragon-wb .side-drawer .side-drawer__body{padding:16px;}
+.dragon-wb .side-drawer .side-drawer__meta{margin-top:4px;}
+.dragon-wb .side-drawer .side-drawer__footer{padding:6px 16px;}

@@ -358,6 +358,21 @@ function applyMarket(root: HTMLElement, snapshot: MarketSnapshot): void {
   const readings = snapshot.state === 'unavailable' ? [] : snapshot.readings
   const byId = (id: string) => readings.find((reading) => reading.seriesId === id)
   const dxy = byId('dxy-real') ?? byId('dxy-synthetic')
+  const tiles = root.querySelectorAll<HTMLElement>('#pricing .tiles > .tile')
+  if (dxy === undefined) {
+    setTile(tiles[3] ?? null, '拿不到', '—')
+  } else {
+    const ret24 = dxy.returns['24h']
+    const abs = ret24 === undefined ? undefined : dxy.level * ret24 / 100
+    setTile(tiles[3] ?? null, dxy.level.toFixed(2),
+      ret24 === undefined ? '—' : `${signed(abs ?? 0, 2)} (${signed(ret24, 2)}%)`, signClass(ret24))
+    const tag = tiles[3]?.querySelector<HTMLElement>('i.tag')
+    if (tag !== null && tag !== undefined) {
+      const synth = dxy.synthetic === true || dxy.seriesId === 'dxy-synthetic'
+      tag.textContent = synth ? '合成' : ''
+      tag.hidden = !synth
+    }
+  }
   const dxyCard = cardByTitle(root, '美元指数')
   if (dxyCard) {
     const synth = dxy?.synthetic === true || dxy?.seriesId === 'dxy-synthetic'

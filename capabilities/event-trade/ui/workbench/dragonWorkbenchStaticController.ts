@@ -18,6 +18,8 @@ export type DragonWorkbenchDetail = Readonly<{
 
 export type DragonWorkbenchStaticHost = Readonly<{
   openDetail: (detail: DragonWorkbenchDetail) => void
+  /** 证据卡的四个生肖头像（由视图按打包后的资源地址给）。 */
+  avatarUrl?: (key: 'rat' | 'dog' | 'tiger' | 'goat') => string | undefined
 }>
 
 export type DragonWorkbenchStaticHandle = Readonly<{
@@ -141,7 +143,6 @@ export function mountDragonWorkbenchStaticController(root: HTMLElement, host: Dr
   }
 
   // 抽屉（设计稿 app.js render/closeDrawer 原样，静态示例数据）
-  const svgCache: Record<string, string> = {}
   const D = DRAGON_STATIC_DETAILS.D as unknown as Loose
   const RX = DRAGON_STATIC_DETAILS.RX as unknown as Loose
   const RE = DRAGON_STATIC_DETAILS.RE as unknown as Loose
@@ -151,7 +152,9 @@ export function mountDragonWorkbenchStaticController(root: HTMLElement, host: Dr
   function evidSection(note: string): string {
     const cards = ['rat', 'dog', 'tiger', 'goat'].map((k) => {
       const e = EV[k] as Loose
-      return `<div class="d-evcard"><div class="d-evcard-h"><span class="av sm" style="color:${e.color}">${svgCache[k] ?? ''}</span><b>${e.title}</b><span>${e.sub}</span></div>` +
+      const avatarUrl = host.avatarUrl?.(k as 'rat' | 'dog' | 'tiger' | 'goat')
+      const avatar = avatarUrl === undefined ? '' : `<img data-agent-avatar="${k}" src="${avatarUrl}" alt=""/>`
+      return `<div class="d-evcard"><div class="d-evcard-h"><span class="av sm" style="color:${e.color}">${avatar}</span><b>${e.title}</b><span>${e.sub}</span></div>` +
         (e.rows as Array<[string, string]>).map((r) => `<div class="dkv"><span>${r[0]}</span>${r[1]}</div>`).join('') + '</div>'
     }).join('')
     return `<section class="d-sec d-evid"><h3>证据</h3><p class="d-evid-note">${note}</p><div class="d-evgrid">${cards}</div></section>`
