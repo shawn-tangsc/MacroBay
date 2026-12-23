@@ -367,6 +367,31 @@ describe('交易页签状态与修复判据（B3-4）', () => {
     expect(host.textContent).not.toContain('方向未知')
   })
 
+  it('列表行「已实现」显示毛额（10）而不是净额（9.7），费用/资金费分项照旧；详情显示净额', async () => {
+    const item = trade({
+      tradeId: 'gross', realizedPnl: {
+        asset: 'USDT', gross: '10', fees: '0.2', funding: '-0.1', otherIncome: '0',
+        net: '9.7', availability: 'available', source: 'reconstructed'
+      }
+    })
+    stubInvoke((method) => {
+      if (method === RETROSPECT_READ_METHODS.listTrades) return listOf({ trades: [item] })
+      if (method === RETROSPECT_READ_METHODS.getTradeDetail) return emptyDetail(item)
+      throw new Error(`unexpected ${method}`)
+    })
+    const host = await mount(stateOf([slotOf({ exchangeId: 'binance', tradeSyncComplete: true })]))
+    await flush()
+    const row = host.querySelector('.retrospect-trade-row')!
+    expect(row.textContent).toContain('+10 USDT')
+    expect(row.textContent).not.toContain('9.7')
+    expect(row.textContent).toContain('手续费 0.2')
+    expect(row.textContent).toContain('资金费 -0.1')
+    await act(async () => host.querySelector<HTMLButtonElement>('.retrospect-trade-row')!.click())
+    await flush()
+    expect(host.textContent).toContain('已实现净额')
+    expect(host.textContent).toContain('+9.7 USDT')
+  })
+
   it('详情 trade=null 用 StateView 错误态与产品文案，不用普通段落', async () => {
     const item = trade({ tradeId: 'gone' })
     stubInvoke((method) => {

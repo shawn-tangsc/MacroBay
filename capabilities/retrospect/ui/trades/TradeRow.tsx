@@ -28,9 +28,11 @@ export function TradeRow(props: TradeRowProps): ReactElement {
   const isOpen = trade.closedAt === null
   const realized = () => {
     if (review) return t('retrospect.trades.pnlWithheld')
-    if (trade.realizedPnl.availability !== 'available') return t('retrospect.portfolio.unavailable')
-    const amount = trade.realizedPnl.net ?? trade.realizedPnl.gross
-    return amountWithAsset(t, signedMoney(amount), trade.realizedPnl.asset)
+    // 列表行显示已实现盈亏（毛）；净额只在详情/复盘展示，gross 缺失时不回退 net、不写 0。
+    if (trade.realizedPnl.availability !== 'available' || trade.realizedPnl.gross === null) {
+      return t('retrospect.portfolio.unavailable')
+    }
+    return amountWithAsset(t, signedMoney(trade.realizedPnl.gross), trade.realizedPnl.asset)
   }
   const unrealized = (): string | null => {
     if (!isOpen || review) return null
