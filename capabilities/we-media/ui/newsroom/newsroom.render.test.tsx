@@ -310,6 +310,162 @@ describe('巳蛇 · 新闻编辑部实时刷新（殿事件 + 焦点/可见性�
   })
 })
 
+describe('S4 D1：候选池刷新/切换后校验选中', () => {
+  const cand = (id: string, pool: 'material' | 'view' = 'material'): CandidateBoardRow => ({
+    id, pool, contentKind: 'text', text: `候选 ${id}`,
+    sourceKind: 'external', sourceLabel: 'Binance', sourceState: 'ok',
+    providerKind: 'module', providerId: 'module:news', providerLabel: '新闻模块',
+    enteredAt: 1_767_000_000_000, status: 'pooled', canWrite: 'writable',
+    validityKind: 'none', imageState: 'none', writable: true, validityState: 'ok',
+    createdAt: 1_767_000_000_000, updatedAt: 1_767_000_000_000
+  })
+  const boardOf = (material: readonly CandidateBoardRow[], view: readonly CandidateBoardRow[] = []) => ({
+    state: 'available' as const,
+    board: {
+      pools: {
+        material: { items: material, counts: { writable: material.length, total: material.length } },
+        view: { items: view, counts: { writable: view.length, total: view.length } }
+      },
+      gateStrip: [], recentDecision: null
+    }
+  })
+  const detailOf = (rowValue: CandidateBoardRow): CandidateDetail => ({ ...rowValue, decisions: [], recentDecision: null })
+
+  function candidateClient(input: {
+    rows?: readonly PostBoardListRow[]
+    board: () => Promise<ReturnType<typeof boardOf> | { state: 'unavailable'; reasonCode: string }>
+    detail?: (id: string) => Promise<{ state: 'available'; candidate: CandidateDetail | null }>
+  }): { client: NewsroomReadClient; emit: () => void } {
+    let emit: (() => void) | undefined
+    const rows = input.rows ?? []
+    const client: NewsroomReadClient = {
+      listBoard: async () => ({ state: 'available', rows, counts: {
+        drafting: rows.filter((entry) => entry.boardState === 'drafting').length,
+        published: rows.filter((entry) => entry.boardState === 'published').length
+      } }),
+      postDetail: async (postId) => {
+        const found = rows.find((entry) => entry.postId === postId)
+        return found === undefined ? null : sourceOf(found, { bodyText: '正文' })
+      },
+      listRuntime: async () => ({ state: 'available', orders: [] }),
+      candidateBoard: async () => await input.board() as never,
+      candidateDetail: input.detail ?? (async (id) => ({ state: 'available' as const, candidate: detailOf(cand(id)) })),
+      subscribeEvents: (handler) => { emit = handler; return () => { emit = undefined } }
+    }
+    return { client, emit: () => { emit?.() } }
+  }
+
+  it('被挑走/过期/作废（池刷新后选中 id 不在池里）→ 清选中、清旧详情并切最新已发；无已发则空态', async () => {
+    const pub = row({ postId: 'post-pub-latest', boardState: 'published', title: '最新已发', bodyChars: 2 })
+    let material: CandidateBoardRow[] = [cand('cand-a'), cand('cand-b')]
+    const { client, emit } = candidateClient({ rows: [pub], board: async () => boardOf(material) })
+    const el = renderPage(client)
+    await settle()
+    act(() => { (el.querySelector('#matPool .cand[data-i="0"]') as HTMLButtonElement).click() })
+    await settle()
+    expect(el.querySelector('#detail .cand-detail')).not.toBeNull()
+
+    material = [cand('cand-b')]
+    act(() => { emit() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(el.querySelector('#detail .cand-detail')).toBeNull()
+    expect(el.querySelector('#detail .kicker')?.textContent).toBe('已发成帖 · published')
+
+    // 无已发：清选中后落回空态，不停留在旧候选。
+    act(() => { root?.unmount() })
+    root = null
+    host?.remove()
+    host = null
+    material = [cand('cand-c')]
+    const none = candidateClient({ rows: [], board: async () => boardOf(material) })
+    const el2 = renderPage(none.client)
+    await settle()
+    act(() => { (el2.querySelector('#matPool .cand[data-i="0"]') as HTMLButtonElement).click() })
+    await settle()
+    expect(el2.querySelector('#detail .cand-detail')).not.toBeNull()
+    material = []
+    act(() => { none.emit() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(el2.querySelector('#detail .cand-detail')).toBeNull()
+    expect(el2.textContent ?? '').toContain('点选候选素材、候选观点、在编订单或已发成帖，查看详情')
+  })
+
+  it('示例选中后真实池到来（sample → real）→ 清选中与示例详情', async () => {
+    let material: CandidateBoardRow[] = []
+    const { client, emit } = candidateClient({ rows: [], board: async () => boardOf(material) })
+    const el = renderPage(client)
+    await settle()
+    act(() => { (el.querySelector('#matPool .cand') as HTMLButtonElement).click() })
+    await settle()
+    expect(el.querySelector('#detail .cd-demo')).not.toBeNull()
+
+    material = [cand('cand-real')]
+    act(() => { emit() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(el.querySelector('#detail .cd-demo')).toBeNull()
+    expect(el.querySelector('#detail .cand-detail')).toBeNull()
+    expect(el.textContent ?? '').toContain('点选候选素材、候选观点、在编订单或已发成帖，查看详情')
+  })
+
+  it('池读不到（error）不清选中：旧详情保留；刷新后仍在池则保持选中', async () => {
+    let fail = false
+    const { client, emit } = candidateClient({
+      rows: [],
+      board: async () => fail
+        ? { state: 'unavailable' as const, reasonCode: 'candidate-board-unreadable' }
+        : boardOf([cand('cand-stay')])
+    })
+    const el = renderPage(client)
+    await settle()
+    act(() => { (el.querySelector('#matPool .cand[data-i="0"]') as HTMLButtonElement).click() })
+    await settle()
+    expect(el.querySelector('#detail .cand-detail')).not.toBeNull()
+
+    // 刷新后仍在池：保持选中与详情。
+    act(() => { emit() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(el.querySelector('#detail .cand-detail')).not.toBeNull()
+
+    // 池读不到：保留选中（读不到不等于没有）。
+    fail = true
+    act(() => { emit() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(el.querySelector('#detail .cand-detail')).not.toBeNull()
+    expect(el.querySelector('#matPool .state-view[data-state="error"]')).not.toBeNull()
+  })
+
+  it('旧详情请求晚到不得覆盖已清状态（in-flight 竞态保护）', async () => {
+    let material: CandidateBoardRow[] = [cand('cand-slow')]
+    let resolveDetail: ((value: { state: 'available'; candidate: CandidateDetail | null }) => void) | undefined
+    const { client, emit } = candidateClient({
+      rows: [],
+      board: async () => boardOf(material),
+      detail: () => new Promise((resolve) => { resolveDetail = resolve })
+    })
+    const el = renderPage(client)
+    await settle()
+    act(() => { (el.querySelector('#matPool .cand[data-i="0"]') as HTMLButtonElement).click() })
+    await settle()
+    expect(el.querySelector('#detail .loading-state')).not.toBeNull()
+
+    material = []
+    act(() => { emit() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(el.querySelector('#detail .cand-detail')).toBeNull()
+
+    act(() => { resolveDetail?.({ state: 'available', candidate: detailOf(cand('cand-slow')) }) })
+    await settle()
+    expect(el.querySelector('#detail .cand-detail')).toBeNull()
+    expect(el.textContent ?? '').toContain('点选候选素材、候选观点、在编订单或已发成帖，查看详情')
+  })
+})
+
 afterEach(() => {
   if (root !== null) {
     act(() => { root?.unmount() })

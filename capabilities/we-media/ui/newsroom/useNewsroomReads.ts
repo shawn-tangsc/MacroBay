@@ -72,6 +72,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
   const wasActiveRef = useRef(active)
   const activeRef = useRef(active)
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const candidateDetailRequestRef = useRef(0)
   const boardRef = useRef<NewsroomBoardState>({ state: 'loading' })
 
   useEffect(() => { boardRef.current = board }, [board])
@@ -199,7 +200,27 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     return () => { ref.alive = false }
   }, [loadCandidatePool, candidateReload.view])
 
+  /**
+   * 候选池刷新/切换后校验选中：池 real 时选中必须在 items 里；池 sample 时只保留示例选中（无 id）；
+   * loading/error 不清（读不到不等于没有）。离开池/示例→真实就清选中并落回默认选中（最新已发或空态），
+   * 旧详情一起清掉，不留在旧内容上。
+   */
   useEffect(() => {
+    if (selection.kind !== 'candidate') return
+    const poolState = selection.pool === 'material' ? candidateMaterial : candidateView
+    if (poolState.state === 'loading' || poolState.state === 'error') return
+    const stillInPool = poolState.state === 'real'
+      ? selection.id !== undefined && poolState.items.some((item) => item.id === selection.id)
+      : selection.id === undefined
+    if (stillInPool) return
+    candidateDetailRequestRef.current += 1
+    setCandidateDetail({ state: 'empty' })
+    setSelection(defaultSelectionOf(board.state === 'ready' ? board.rows : []))
+  }, [selection, candidateMaterial, candidateView, board])
+
+  useEffect(() => {
+    const requestId = candidateDetailRequestRef.current + 1
+    candidateDetailRequestRef.current = requestId
     if (selection.kind !== 'candidate' || selection.id === undefined) {
       setCandidateDetail({ state: 'empty' })
       return undefined
@@ -211,13 +232,13 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     let alive = true
     setCandidateDetail({ state: 'loading' })
     void client.candidateDetail(selection.id).then((result) => {
-      if (!alive) return
+      if (!alive || candidateDetailRequestRef.current !== requestId) return
       if (result.state === 'unavailable' || result.candidate === null) {
         setCandidateDetail({ state: 'error' })
         return
       }
       setCandidateDetail({ state: 'real', candidate: result.candidate })
-    }).catch(() => { if (alive) setCandidateDetail({ state: 'error' }) })
+    }).catch(() => { if (alive && candidateDetailRequestRef.current === requestId) setCandidateDetail({ state: 'error' }) })
     return () => { alive = false }
   }, [client, selection, candidateDetailReload])
 
