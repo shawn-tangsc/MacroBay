@@ -2,6 +2,8 @@ import type { IntelligenceItem } from '../schema/intelligenceItem'
 import type { MetricIntelligenceEvent } from '../schema/intelligenceMetricEvent'
 import type { NewsSentimentQuery, NewsSentimentRecord } from '../schema/newsSentiment'
 import type { NewsSentimentView } from '../contracts/newsSentimentUiContracts'
+import type { BloggerFeedQuery, BloggerFeedView } from '../contracts/bloggerPosts'
+import type { PostCandidateSourceReadPort, WorthyTopicsResult } from '../contracts/postCandidateSource'
 import type {
   MonkeyHandoffReadInput,
   MonkeyHandoffReadPage,
@@ -25,6 +27,7 @@ import {
 } from '../analysis/intelligenceRuntime'
 import { SQUARE_HOT_TOPICS_SOURCE_ID } from '../square-hot-topics/squareHotTopicsJob'
 import { postNewsReadPort, type NewsPostReadPort } from '../news-sentiment/postNewsReadPort'
+import { readWorthyTopicsAt } from '../square-hot-topics/squareHotTopicsWorthy'
 import { createNewsSentimentRetentionTarget } from '../news-sentiment/newsSentimentRetention'
 import { createMonkeyHandoffRetentionTarget } from '../store/monkeyHandoffStore'
 import { decideItemTriggerSeverity, isNewsSeveritySource } from '../analysis/analysisItemSeverity'
@@ -33,6 +36,8 @@ import {
   type IntelligenceReadPort,
   type IntelligenceReadPortInput
 } from './intelligenceReadPort'
+
+export type { PostCandidateSourceReadPort, WorthyTopicItem, WorthyTopicsResult } from '../contracts/postCandidateSource'
 
 /**
  * intelligence 的进程内公开读口对象（§4.1.20.2，manifest `readPorts` 指向这里）。
@@ -59,6 +64,8 @@ export type IntelligenceReadPorts = Readonly<{
   isNewsSeveritySource: typeof isNewsSeveritySource
   /** 发帖线读口（we-media 经 `ports.readPorts.get('intelligence')` 取；实现仍是本包 `postNewsReadPort`）。 */
   postNewsReadPort: NewsPostReadPort
+  /** 申猴 → 巳蛇 候选来源读口：热点 worthy + 白名单博主帖全量（不走交接单 / lead，E5）。 */
+  postCandidateSourceReadPort: PostCandidateSourceReadPort
   /** 持久化条目读口（macro-research 经 `ports.readPorts.get('intelligence')` 晚取）；未装配时为 undefined。 */
   readonly readItem: PersistedNewsItemReader | undefined
   /**
@@ -151,6 +158,47 @@ export const listLatestNewsSentiment: IntelligenceReadPorts['listLatestNewsSenti
 export const newsJudgementOf: IntelligenceReadPorts['newsJudgementOf'] = (itemId) =>
   configuredIntelligenceRuntime()?.reads.newsJudgementOf?.(itemId)
 
+export type PostCandidateSourceReadPortDeps = Readonly<{
+  readWorthyTopics: () => WorthyTopicsResult | Promise<WorthyTopicsResult>
+  readBloggerPosts?: (query?: BloggerFeedQuery) => Promise<BloggerFeedView>
+}>
+
+/**
+ * 不传 limit = 要 7 天窗内全部白名单帖（「博主帖全量给巳蛇」）：把上限交给读函数自己裁，
+ * 不在读口再抄一个数字——它的默认 30 是页面展示口径，到这里会漏帖。
+ */
+function bloggerFeedQueryForAll(query: BloggerFeedQuery | undefined): BloggerFeedQuery {
+  if (query === undefined) return { limit: Number.MAX_SAFE_INTEGER }
+  return query.limit === undefined ? { ...query, limit: Number.MAX_SAFE_INTEGER } : query
+}
+
+/** 读口构造（方便用例注入）；生产用下面的单例：worthy 走晚绑定热点库，博主帖走自建运行时读口。 */
+export function createPostCandidateSourceReadPort(deps: PostCandidateSourceReadPortDeps): PostCandidateSourceReadPort {
+  return Object.freeze({
+    readWorthyTopics: async () => deps.readWorthyTopics(),
+    readBloggerPosts: async (query) => {
+      const reader = deps.readBloggerPosts
+      if (reader === undefined) {
+        const now = new Date().toISOString()
+        return { state: 'unavailable', asOf: now, generatedAt: now, reason: 'blogger-feed-reader-unwired' }
+      }
+      return reader(bloggerFeedQueryForAll(query))
+    }
+  })
+}
+
+export const postCandidateSourceReadPort: PostCandidateSourceReadPort = Object.freeze({
+  readWorthyTopics: async () => readWorthyTopicsAt(new Date().toISOString()),
+  readBloggerPosts: async (query) => {
+    const reader = configuredIntelligenceSelfRuntime()?.reads.readBloggerFeed
+    if (reader === undefined) {
+      const now = new Date().toISOString()
+      return { state: 'unavailable', asOf: now, generatedAt: now, reason: 'blogger-feed-reader-unwired' }
+    }
+    return reader(bloggerFeedQueryForAll(query))
+  }
+})
+
 export const intelligenceReadPorts: IntelligenceReadPorts = Object.freeze({
   querySentimentSnapshot,
   querySentimentSeries,
@@ -168,6 +216,7 @@ export const intelligenceReadPorts: IntelligenceReadPorts = Object.freeze({
   decideItemTriggerSeverity,
   isNewsSeveritySource,
   postNewsReadPort,
+  postCandidateSourceReadPort,
   get readItem() {
     return configuredIntelligenceRuntime()?.reads.readItem
   },

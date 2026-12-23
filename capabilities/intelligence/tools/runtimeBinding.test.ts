@@ -7,6 +7,7 @@ import { createJobRuntime } from '@platform/jobs'
 
 import { configureIntelligenceRuntime } from '../analysis/intelligenceRuntime'
 import { intelligenceReadPorts } from '../public-query/intelligenceReadPorts'
+import { createSquareHotTopicsStore, squareHotTopicsStoragePolicy } from '../square-hot-topics/squareHotTopicsStore'
 import { handleGetSourceHealthTool, handleQueryRelatedEventsTool } from './intelligenceQueryTools'
 import { handleGetNewsMaterial, handleQueryNewsSentiment } from './newsTools'
 import {
@@ -37,6 +38,7 @@ afterEach(() => {
 describe('intelligence tool runtime binding', () => {
   it('binds query and news tools from the self runtime built by configureIntelligenceRuntime', async () => {
     dir = mkdtempSync(join(tmpdir(), 'intelligence-tool-runtime-'))
+    const dataDir = dir
     jobRuntime = createJobRuntime()
     configureIntelligenceRuntime({
       productId: 'test-product',
@@ -94,5 +96,39 @@ describe('intelligence tool runtime binding', () => {
     expect(intelligenceReadPorts.rawRecordStore).toBeDefined()
     expect(intelligenceReadPorts.fetchText).toBeTypeOf('function')
     expect(intelligenceReadPorts.listMetricEvents()).toEqual([])
+
+    // 候选来源读口（§9.6）：worthy 现读晚绑定的热点库、博主帖走自建运行时读口；两读口同一 runtime。
+    const candidateSource = intelligenceReadPorts.postCandidateSourceReadPort
+    await expect(candidateSource.readWorthyTopics()).resolves.toEqual({ state: 'empty', cause: 'not-captured' })
+    await expect(candidateSource.readBloggerPosts()).resolves.toMatchObject({ state: 'empty', cause: 'no-posts' })
+    const hotStore = createSquareHotTopicsStore(join(dataDir, squareHotTopicsStoragePolicy.fileName))
+    const capturedAt = new Date().toISOString()
+    hotStore.replaceCapture({
+      capturedAt,
+      sourcePage: 'https://www.binance.com/en/square/trends',
+      items: [
+        { rank: 1, topicTag: '#Worthy', topicUrl: 'https://www.binance.com/en/square/hashtag/Worthy', discussingCount: 120 },
+        { rank: 2, topicTag: '#Plain', topicUrl: 'https://www.binance.com/en/square/hashtag/Plain', discussingCount: 20 }
+      ]
+    })
+    hotStore.applyTopicInterpretation({ slug: 'Worthy', interpretation: '三段解读', interpretedAt: capturedAt })
+    hotStore.applyPatrolResult({ slug: 'Worthy', postWorthy: true, postReason: '值得发帖' })
+    hotStore.applyTopicInterpretation({ slug: 'Plain', interpretation: '解读', interpretedAt: capturedAt })
+    hotStore.applyPatrolResult({ slug: 'Plain', postWorthy: false })
+    await expect(candidateSource.readWorthyTopics()).resolves.toEqual({
+      state: 'available',
+      capturedAt,
+      stale: false,
+      items: [{
+        slug: 'Worthy',
+        topicTag: '#Worthy',
+        topicUrl: 'https://www.binance.com/en/square/hashtag/Worthy',
+        rank: 1,
+        discussingCount: 120,
+        interpretation: '三段解读',
+        postReason: '值得发帖',
+        interpretedAt: capturedAt
+      }]
+    })
   })
 })

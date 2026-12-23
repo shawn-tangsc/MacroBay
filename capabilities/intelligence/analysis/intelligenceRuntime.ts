@@ -44,6 +44,7 @@ import {
   type NewsSentimentQueryPort
 } from '../tools/newsTools'
 import { createNewsMaterialReadAccess } from '../store/newsMaterialReadAccess'
+import { setWorthyTopicsReader } from '../square-hot-topics/squareHotTopicsWorthy'
 import { createNewsDetailMagnitudeOf, createNewsPushMagnitudeOf } from './analysisNewsPushMagnitudeWiring'
 import { newsSentimentEscalationHandoff } from '../news-sentiment/newsSentimentEscalationHandoff'
 import type { NewsBodyEnrichment } from './analysisNewsBodyEnsure'
@@ -183,6 +184,7 @@ export function configureIntelligenceRuntime(
     setIntelligenceReadToolsPort(undefined)
     setIntelligenceSourceOpsToolsPort(undefined)
     setBloggerPostsToolReader(undefined)
+    setWorthyTopicsReader(undefined)
     return
   }
   configuredPorts = ports
