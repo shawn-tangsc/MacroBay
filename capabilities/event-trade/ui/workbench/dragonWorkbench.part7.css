@@ -219,7 +219,7 @@
 }
 .dragon-wb.is-land.is-no-scen #queue{align-self:stretch;}
 .dragon-wb.is-sq #viewOverview{
-  grid-template-rows:max-content 276px 206px 300px 232px max-content !important;
+  grid-template-rows:max-content 276px 206px max-content max-content max-content !important;
   grid-template-areas:"pricing pricing pricing" "stage now now" "stage now now" "crew scen scen" "queue queue queue" "macro macro macro" !important;
 }
 .dragon-wb.is-sq.is-no-scen #viewOverview{
@@ -227,7 +227,7 @@
   grid-template-areas:"pricing pricing pricing" "stage now now" "stage now now" "queue queue queue" "macro macro macro" !important;
 }
 .dragon-wb.is-port #viewOverview{
-  grid-template-rows:max-content 350px 200px 320px 240px max-content !important;
+  grid-template-rows:max-content 350px 200px max-content max-content max-content !important;
   grid-template-areas:"pricing pricing" "stage now" "stage now" "crew scen" "queue queue" "macro macro" !important;
 }
 .dragon-wb.is-port.is-no-scen #viewOverview{
@@ -254,6 +254,13 @@
 .dragon-wb #crew .dw-log-row .st.wait{color:var(--gold);}
 .dragon-wb #crew .dw-log-row .st.stop{color:var(--muted);}
 .dragon-wb #crew .dw-worklog-empty{padding:8px 12px;color:var(--muted);font-size:var(--dw-fs6);}
-.dragon-wb.is-port #crew{align-self:start !important;height:auto !important;}
+.dragon-wb.is-port #crew{align-self:start !important;height:196px !important;min-height:196px;}
 .dragon-wb.is-port #crew .crew-grid{align-content:start !important;gap:8px;}
 .dragon-wb.is-port #crew .member{padding:8px 12px;}
+
+/* 无事件时卡片按内容高度收起，不再把整行撑出大片空白；有内容时封顶并在卡内滚动 */
+.dragon-wb.is-sq #scen,.dragon-wb.is-port #scen{align-self:start !important;max-height:300px;}
+.dragon-wb.is-sq #queue,.dragon-wb.is-port #queue{align-self:start !important;max-height:232px;}
+.dragon-wb.is-sq #scen .scen-body,.dragon-wb.is-port #scen .scen-body{overflow-y:auto;}
+.dragon-wb.is-sq #queue .q-list,.dragon-wb.is-port #queue .q-list{overflow-y:auto;}
+
