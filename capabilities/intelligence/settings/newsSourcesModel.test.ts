@@ -29,12 +29,12 @@ describe('news sources convergence (schema 唯一真源)', () => {
     expect(settings?.sources).toEqual(NEWS_SENTIMENT_SOURCE_IDS)
   })
 
-  it('registers x-articles once (planned pending whitelist) with reader-safe names and approved copy', () => {
+  it('registers x-articles once (live with 10-account whitelist) with reader-safe names and approved copy', () => {
     const sources = intelligenceCapabilityManifest.sources.filter((entry) => entry.sourceId === 'x-articles')
     expect(sources).toHaveLength(1)
     const entry = sources[0]!
     expect(entry.providerId).toBe('x')
-    expect(entry.catalog?.readiness).toBe('planned')
+    expect(entry.catalog?.readiness).toBe('live')
     expect(entry.catalog?.readinessNote).toContain('白名单')
     expect(entry.catalog?.trustLevel).toBe('medium')
     expect(entry.catalog?.displayName).toBe('X')
@@ -47,7 +47,17 @@ describe('news sources convergence (schema 唯一真源)', () => {
     expect(entry.catalog?.adapterType).toBe('rest-api-poller')
     expect(entry.catalog?.supportsSentiment).toBe(true)
     expect(entry.catalog?.adapterConfig.apiBaseUrl).toBe('https://api.fxtwitter.com/2')
-    expect(entry.catalog?.adapterConfig.accounts).toEqual([])
+    expect(entry.provider.readiness).toBe('live')
+    expect(entry.catalog?.adapterConfig.maxAgeDays).toBe(14)
+    const accounts = entry.catalog?.adapterConfig.accounts as ReadonlyArray<{ restId: string; handle: string }>
+    expect(accounts).toHaveLength(10)
+    expect(accounts.map((account) => account.handle)).toEqual([
+      'binance', 'coinbase', 'okx', 'SECGov', 'ethereum', 'solana', 'chainlink', 'arbitrum', 'OpenZeppelin', 'CertiK'
+    ])
+    expect(accounts.map((account) => account.restId)).toEqual([
+      '877807935493033984', '574032254', '867617849208037377', '18481050', '2312333412',
+      '951329744804392960', '1530530365', '1332033418088099843', '765981595383857152', '993673575230996480'
+    ])
     expect(intelligenceCapabilityManifest.sources.some((candidate) => candidate.sourceId === 'x-accounts')).toBe(false)
     expect(intelligenceCapabilityManifest.sources.some((candidate) => candidate.sourceId === 'x-bloggers')).toBe(false)
   })

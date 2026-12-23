@@ -11,6 +11,8 @@ import { NEWS_SENTIMENT_LIMITS } from '../schema/newsSentiment'
  * `entityMap` 的 http/https 链接转 `[文字](url)`，其它 scheme 只留文字。
  */
 export const X_ARTICLES_DEFAULT_MAX_AGE_DAYS = 2
+/** 早于 2000 年的发布时间视为接口占位值（实测 `article.created_at` 可能返回 1970-01-01）。 */
+const MIN_VALID_ARTICLE_TIME_MS = Date.UTC(2000, 0, 1)
 
 const X_ARTICLE_STATUS_ORIGIN = 'https://x.com'
 const MEDIA_URL_KEYS = new Set(['url', 'original_img_url', 'preview_image_url', 'thumbnail_url', 'transcode_url', 'media_url_https'])
@@ -117,6 +119,22 @@ export function publishedAtOf(raw: unknown): { publishedAt: string; publishedAtR
   return undefined
 }
 
+/**
+ * 文章发布时间：优先 `article.created_at`；无效或早于 2000 年时回退外层帖子的
+ * `created_at`/`created_timestamp`（实测 Binance/Coinbase/OKX/SECGov/Ethereum/CertiK
+ * 的列表 `article.created_at` 是 1970 占位值，而帖子时间才是真实发布时间）。
+ */
+export function articlePublishedAtOf(
+  articleRaw: unknown,
+  postRaw: unknown
+): { publishedAt: string; publishedAtRaw: string } | undefined {
+  const articleTime = publishedAtOf(articleRaw)
+  if (articleTime !== undefined && Date.parse(articleTime.publishedAt) >= MIN_VALID_ARTICLE_TIME_MS) {
+    return articleTime
+  }
+  return publishedAtOf(postRaw) ?? articleTime
+}
+
 export function isWithinMaxAge(publishedAt: string, now: Date, maxAgeDays: number): boolean {
   const publishedMs = Date.parse(publishedAt)
   if (!Number.isFinite(publishedMs)) return false
@@ -144,7 +162,7 @@ export function parseXArticleStatusResponse(bodyText: string): XArticleDetail {
     ? status.author as Record<string, unknown>
     : undefined
   const authorScreenName = trimString(author?.screen_name)
-  const published = publishedAtOf(article.created_at ?? status.created_at ?? status.created_timestamp)
+  const published = articlePublishedAtOf(article.created_at, status.created_at ?? status.created_timestamp)
   if (!articleId || !statusId || !title || !authorScreenName || published === undefined) {
     throw new Error('X Article detail response is missing an id, title, author or publish time.')
   }

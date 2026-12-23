@@ -137,6 +137,24 @@ describe('xArticlesParser · 列表', () => {
     ]), NOW, 2)).toEqual([])
   })
 
+  it('falls back to the post created_at when article.created_at is the 1970 placeholder (real account shape)', () => {
+    const row = listRow({ statusId: '111', articleId: '2135521027203481600', title: 'A', createdAt: '1970-01-01T00:00:00.000Z' })
+    row.created_at = 'Fri Dec 11 12:28:40 +0000 2026'
+    const rows = parseXArticlesListResponse(listBody([row]), NOW, 14)
+    expect(rows[0]).toMatchObject({
+      articleId: '2135521027203481600',
+      createdAt: '2026-12-11T12:28:40.000Z',
+      createdTimestamp: Date.parse('2026-12-11T12:28:40.000Z')
+    })
+  })
+
+  it('still prefers a valid article.created_at over the outer post time', () => {
+    const row = listRow({ statusId: '111', articleId: '2135521027203481600', title: 'A', createdAt: '2026-12-20T00:00:00.000Z' })
+    row.created_at = 'Fri Dec 11 12:28:40 +0000 2026'
+    const rows = parseXArticlesListResponse(listBody([row]), NOW, 14)
+    expect(rows[0]?.createdAt).toBe('2026-12-20T00:00:00.000Z')
+  })
+
   it('throws on API error codes, non-JSON and pages whose rows are all unusable', () => {
     expect(() => parseXArticlesListResponse(JSON.stringify({ code: 500, results: [], cursor: { top: null, bottom: null } }), NOW))
       .toThrow('code 500')
@@ -188,6 +206,12 @@ describe('xArticlesParser · 详情与正文', () => {
     const detail = parseXArticleStatusResponse(body)
     expect(detail.bodyText).toBe('')
     expect(extractXArticleBody({ json: body })).toEqual({ text: '', chars: 0, state: 'too-short' })
+  })
+
+  it('falls back to the status created_at when detail article.created_at is the 1970 placeholder', () => {
+    const detail = parseXArticleStatusResponse(detailStatus({ createdAt: '1970-01-01T00:00:00.000Z' }))
+    expect(detail.createdAt).toBe('2026-12-23T03:21:49.000Z')
+    expect(xArticleRawPayloadOf(detail).publishedAt).toBe('2026-12-23T03:21:49.000Z')
   })
 
   it('marks a long valid body available and throws on error codes / missing article', () => {

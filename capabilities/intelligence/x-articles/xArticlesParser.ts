@@ -8,8 +8,8 @@ import type {
 } from '@capabilities/data-sources'
 
 import {
+  articlePublishedAtOf,
   isWithinMaxAge,
-  publishedAtOf,
   readApiPayload,
   readId,
   trimString,
@@ -19,6 +19,7 @@ import {
 } from './xArticlesText'
 
 export {
+  articlePublishedAtOf,
   buildXArticleStatusUrl,
   extractXArticleBody,
   parseXArticleStatusResponse,
@@ -140,7 +141,7 @@ export function parseXArticlesListResponse(
       ? record.author as Record<string, unknown>
       : undefined
     const authorScreenName = trimString(author?.screen_name)
-    const published = publishedAtOf(article?.created_at ?? record.created_at ?? record.created_timestamp)
+    const published = articlePublishedAtOf(article?.created_at, record.created_at ?? record.created_timestamp)
     if (!statusId || !articleId || !title || !authorScreenName || published === undefined) {
       bad += 1
       continue
@@ -208,7 +209,7 @@ export function parseXArticleRawPayload(payload: unknown): ParsedIntelligenceRec
   const screenName = trimString(record.authorScreenName)
   const url = trimString(record.url)
   const publishedRaw = trimString(record.publishedAtRaw ?? record.publishedAt)
-  const published = publishedRaw === undefined ? undefined : publishedAtOf(publishedRaw)
+  const published = publishedRaw === undefined ? undefined : articlePublishedAtOf(publishedRaw, undefined)
   const bodyText = typeof record.bodyText === 'string' ? record.bodyText : ''
   if (!articleId || !title || !screenName || !url || published === undefined) {
     throw new Error('X Article payload is missing an article id, title, author, url or publish time.')
