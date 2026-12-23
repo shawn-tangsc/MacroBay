@@ -158,7 +158,7 @@ describe('HomePage', () => {
     expect(container?.querySelector('.mbh-tasks .state-view')).not.toBeNull()
   })
 
-  it('角色卡是真实 button：aria-pressed/可访问名/选中态按角色 accent；点击切换回调', async () => {
+  it('角色卡是真实 button：aria-pressed/可访问名/选中态用 is-selected；点击切换回调', async () => {
     const onToggleRole = vi.fn()
     await act(async () => {
       root?.render(createElement(HomePage, {

@@ -576,9 +576,9 @@ button.mbh-card {
   outline-offset: 2px;
 }
 .mbh-card.is-selected {
-  border-color: var(--accent, var(--vio));
-  background: color-mix(in srgb, var(--accent, var(--vio)) 16%, transparent);
-  box-shadow: 0 0 0 1px var(--accent, var(--vio));
+  border-color: rgba(255, 255, 255, 0.30);
+  background: rgba(255, 255, 255, 0.10);
+  box-shadow: none;
 }
 .mbh-card:before {
   content: "";

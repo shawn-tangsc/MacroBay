@@ -78,3 +78,36 @@ describe('宽屏两栏样式', () => {
     expect(declared('.mbh-card', 'padding')).toBe('5px 6px')
   })
 })
+
+describe('角色卡选中态样式（中性抬升，角色色只留左侧竖条）', () => {
+  /** 取文件根级某条选择器的声明块（不限定媒体查询）。 */
+  const rootDeclared = (selector: string, property: string): string | null => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+    const rule = new RegExp(`(?:^|\\n)\\s*${escaped}\\s*\\{([^}]*)\\}`, 'u').exec(CSS)
+    if (rule === null) return null
+    const line = new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*([^;]+)`, 'u').exec(rule[1] ?? '')
+    return line?.[1]?.trim() ?? null
+  }
+  const selectedRule = (): string => {
+    const rule = /(?:^|\n)\s*\.mbh-card\.is-selected\s*\{([^}]*)\}/u.exec(CSS)
+    return rule?.[1] ?? ''
+  }
+
+  it('选中的卡是中性浅高亮：不再把角色 accent 刷到边框/底色/外圈', () => {
+    const block = selectedRule()
+    expect(block).not.toBe('')
+    expect(block).not.toContain('--accent')
+    expect(block).not.toContain('color-mix')
+    expect(rootDeclared('.mbh-card.is-selected', 'background')).toBe('rgba(255, 255, 255, 0.10)')
+    expect(rootDeclared('.mbh-card.is-selected', 'border-color')).toBe('rgba(255, 255, 255, 0.30)')
+    expect(rootDeclared('.mbh-card.is-selected', 'box-shadow')).toBe('none')
+  })
+
+  it('未选中卡、左侧 accent 条与键盘焦点环保持不变', () => {
+    expect(rootDeclared('.mbh-card', 'background')).toBe('rgba(255, 255, 255, 0.04)')
+    expect(rootDeclared('.mbh-card', 'border')).toBe('1px solid rgba(255, 255, 255, 0.07)')
+    expect(rootDeclared('.mbh-card:before', 'background')).toBe('var(--accent, var(--vio))')
+    expect(rootDeclared('.mbh-card--button:focus-visible', 'outline')).toBe('2px solid var(--accent, var(--vio))')
+    expect(rootDeclared('.mbh-card--button:focus-visible', 'outline-offset')).toBe('2px')
+  })
+})
