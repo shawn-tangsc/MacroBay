@@ -4,6 +4,8 @@
  * 不是新闻、不评分、不判读、不推送。数据来自 raw record（sourceId='x-bloggers'），
  * 不建新表；只读 IPC 与巳蛇只读工具共用同一份读函数。
  */
+import type { BloggerMediaView } from './bloggerMediaView'
+export type { BloggerMediaView } from './bloggerMediaView'
 export type BloggerPostView = Readonly<{
   id: string
   /** X screen_name（不含 @；展示时加 @）。 */
@@ -15,6 +17,8 @@ export type BloggerPostView = Readonly<{
   text: string
   textState: 'available' | 'unreadable'
   truncated?: boolean
+  /** 规范化媒体清单（最多 4 条；缺/全坏时省略，不出现空数组）。旧 v1 payload 无此字段。 */
+  media?: readonly BloggerMediaView[]
 }>
 
 export type BloggerFeedCause = 'no-posts' | 'no-whitelist' | 'source-disabled'
@@ -25,6 +29,8 @@ export type BloggerFeedView =
     asOf: string
     generatedAt: string
     items: readonly BloggerPostView[]
+    /** 游标分页：还有下一页时给（按 postedAt desc, id desc）；仅 available 时出现。 */
+    nextCursor?: string
   }>
   | Readonly<{
     state: 'empty'
@@ -49,6 +55,8 @@ export type BloggerFeedQuery = Readonly<{
   handle?: string
   /** 单条：按 status id（或 raw record id）取。 */
   itemId?: string
+  /** 游标：上一页最后一条的 `(postedAt, id)`；按 postedAt desc, id desc 取下一页。 */
+  cursor?: string
 }>
 
 export const BLOGGER_FEED_DEFAULT_LIMIT = 30

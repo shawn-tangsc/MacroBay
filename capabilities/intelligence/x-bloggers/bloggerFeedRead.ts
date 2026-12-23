@@ -16,6 +16,7 @@ import {
 } from '../contracts/bloggerPosts'
 import { NEWS_SENTIMENT_LIMITS } from '../schema/newsSentiment'
 import { trimString, xStatusIdFromUrl } from '../x-articles/xArticlesText'
+import { readBloggerMediaFromPayload } from './bloggerMedia'
 import { xArticlesAccountsOf } from '../x-articles/xArticlesParser'
 
 export type BloggerFeedReaderDeps = Readonly<{
@@ -65,13 +66,35 @@ function clampLimit(value: unknown): number {
   return Math.max(1, Math.min(BLOGGER_FEED_MATERIAL_MAX_LIMIT, numeric))
 }
 
+/** 游标分页（按 postedAt desc, id desc）：游标就是不透明串，内容是上一页最后一条的 (postedAt, id)。 */
+type BloggerFeedCursor = Readonly<{ postedAt: string; id: string }>
+
+function encodeBloggerCursor(cursor: BloggerFeedCursor): string {
+  return Buffer.from(JSON.stringify(cursor), 'utf8').toString('base64url')
+}
+
+function decodeBloggerCursor(value: string): BloggerFeedCursor | undefined {
+  try {
+    const parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8')) as unknown
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined
+    const row = parsed as Record<string, unknown>
+    if (typeof row.postedAt !== 'string' || typeof row.id !== 'string' || row.id === '') return undefined
+    const ms = Date.parse(row.postedAt)
+    if (!Number.isFinite(ms)) return undefined
+    return { postedAt: new Date(ms).toISOString(), id: row.id }
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * 博主帖只读读函数：页面 IPC 与巳蛇工具共用。
  *
  * 数据源是 raw record（sourceId='x-bloggers'，7 天保留）；不建新表、不读 news_sentiment。
  * - `empty` 的 cause 分开 no-whitelist / source-disabled / no-posts；
  * - raw payload 读不到/hash 不符 → 该条 `textState:'unreadable'`（text 为空串，不是没有文字）；
- * - 读库抛错 → `unavailable`（不画成 empty）。
+ * - 读库抛错 → `unavailable`（不画成 empty）；
+ * - 游标分页：按 postedAt desc, id desc，`nextCursor` 只在 available 且还有下一页时给。
  */
 export function createBloggerFeedReader(deps: BloggerFeedReaderDeps): (query?: BloggerFeedQuery) => Promise<BloggerFeedView> {
   return async (query: BloggerFeedQuery = {}): Promise<BloggerFeedView> => {
@@ -82,6 +105,11 @@ export function createBloggerFeedReader(deps: BloggerFeedReaderDeps): (query?: B
       return { state: 'unavailable', asOf: rawAsOf, generatedAt, reason: 'invalid-as-of' }
     }
     const asOf = new Date(asOfMs).toISOString()
+    const cursorText = typeof query.cursor === 'string' && query.cursor.trim().length > 0 ? query.cursor.trim() : undefined
+    const cursor = cursorText === undefined ? undefined : decodeBloggerCursor(cursorText)
+    if (cursorText !== undefined && cursor === undefined) {
+      return { state: 'unavailable', asOf, generatedAt, reason: 'invalid-cursor' }
+    }
     try {
       const definition = deps.resolveDefinition()
       if (definition === undefined) {
@@ -138,6 +166,7 @@ export function createBloggerFeedReader(deps: BloggerFeedReaderDeps): (query?: B
           truncated = true
         }
         const displayName = trimString(payload?.displayName) ?? meta.displayName
+        const media = readBloggerMediaFromPayload(payload?.media)
         items.push({
           id,
           handle,
@@ -146,13 +175,26 @@ export function createBloggerFeedReader(deps: BloggerFeedReaderDeps): (query?: B
           url,
           text,
           textState,
-          ...(truncated ? { truncated: true } : {})
+          ...(truncated ? { truncated: true } : {}),
+          ...(media.length > 0 ? { media } : {})
         })
       }
       items.sort((left, right) => right.postedAt.localeCompare(left.postedAt) || right.id.localeCompare(left.id))
-      const limited = items.slice(0, limit)
+      const after = cursor === undefined
+        ? items
+        : items.filter(item => item.postedAt < cursor.postedAt
+          || (item.postedAt === cursor.postedAt && item.id < cursor.id))
+      const limited = after.slice(0, limit)
       if (limited.length === 0) return { state: 'empty', asOf, generatedAt, cause: 'no-posts' }
-      return { state: 'available', asOf, generatedAt, items: limited }
+      const last = limited[limited.length - 1]!
+      const hasMore = after.length > limited.length
+      return {
+        state: 'available',
+        asOf,
+        generatedAt,
+        items: limited,
+        ...(hasMore ? { nextCursor: encodeBloggerCursor({ postedAt: last.postedAt, id: last.id }) } : {})
+      }
     } catch (error) {
       return {
         state: 'unavailable',

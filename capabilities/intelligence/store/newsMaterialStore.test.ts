@@ -11,6 +11,33 @@ const ITEM = 'item-binance-square-news:398176303996591'
 const AT = '2026-12-13T11:00:00.000Z'
 
 describe('news_material：一行一个字段', () => {
+  it('listJudgedItems：只列有判读行的条目，judgedAt 取判读行最新 at；按 judgedAt desc, itemId desc 游标翻页', () => {
+    const store = createNewsMaterialStore(':memory:')
+    store.append([
+      { itemId: 'item-a', field: 'fact_text', source: 'scoring', textValue: '评分事实', at: '2026-12-24T01:00:00.000Z' },
+      { itemId: 'item-a', field: 'interpretation_fact', source: 'interpretation', textValue: '判读一', at: '2026-12-24T02:00:00.000Z' },
+      { itemId: 'item-a', field: 'deep_review_transfer', source: 'interpretation', boolValue: false, at: '2026-12-24T02:05:00.000Z' },
+      { itemId: 'item-b', field: 'interpretation_fact', source: 'interpretation', textValue: '判读二', at: '2026-12-24T03:00:00.000Z' },
+      { itemId: 'item-c', field: 'fact_text', source: 'scoring', textValue: '只有评分', at: '2026-12-24T04:00:00.000Z' }
+    ])
+    expect(store.listJudgedItems({ limit: 10 })).toEqual([
+      { itemId: 'item-b', judgedAt: '2026-12-24T03:00:00.000Z' },
+      { itemId: 'item-a', judgedAt: '2026-12-24T02:05:00.000Z' }
+    ])
+    expect(store.listJudgedItems({ limit: 10, after: { judgedAt: '2026-12-24T03:00:00.000Z', itemId: 'item-b' } }))
+      .toEqual([{ itemId: 'item-a', judgedAt: '2026-12-24T02:05:00.000Z' }])
+    expect(store.listJudgedItems({ limit: 1 })).toHaveLength(1)
+  })
+
+  it('listJudgedItems：同一 judgedAt 按 itemId desc 稳定排序', () => {
+    const store = createNewsMaterialStore(':memory:')
+    store.append([
+      { itemId: 'item-a', field: 'interpretation_fact', source: 'interpretation', textValue: '甲', at: '2026-12-24T02:00:00.000Z' },
+      { itemId: 'item-b', field: 'interpretation_fact', source: 'interpretation', textValue: '乙', at: '2026-12-24T02:00:00.000Z' }
+    ])
+    expect(store.listJudgedItems({ limit: 10 }).map(row => row.itemId)).toEqual(['item-b', 'item-a'])
+  })
+
   it('写入后按字段读回：单值/多值/数字/布尔/敏感度各归位', () => {
     const store = createNewsMaterialStore(':memory:')
     store.append([

@@ -147,11 +147,44 @@ export function createNewsMaterialStore(filePath: string) {
         ...(row.unit == null ? {} : { unit: String(row.unit) }),
         at: String(row.at)
       }))
+    },
+
+    /**
+     * 判读过的条目（有 `source='interpretation'` 行）：`judgedAt` 取判读行最新 `at`，
+     * 按 `judgedAt desc, itemId desc` 排；`after` 取严格更旧的一页，最多回 `limit` 行。
+     * 新闻素材进候选池的列表读口用（§9.7）——发布时间窗口在 `news_material` 里没有，由上层按
+     * 新闻库的 `publishedAt` 再筛。
+     */
+    listJudgedItems(input: Readonly<{
+      after?: Readonly<{ judgedAt: string; itemId: string }>
+      limit: number
+    }>): readonly JudgedNewsMaterialItem[] {
+      const conditions: string[] = []
+      const params: Array<string | number> = []
+      if (input.after !== undefined) {
+        conditions.push('(judged_at < ? or (judged_at = ? and item_id < ?))')
+        params.push(input.after.judgedAt, input.after.judgedAt, input.after.itemId)
+      }
+      const where = conditions.length === 0 ? '' : `where ${conditions.join(' and ')}`
+      const rows = db.prepare(`
+        select item_id, judged_at from (
+          select item_id, max(at) as judged_at
+            from news_material
+           where source = 'interpretation'
+           group by item_id
+        ) ${where}
+        order by judged_at desc, item_id desc
+        limit ?
+      `).all(...params, Math.max(1, Math.floor(input.limit))) as Array<Record<string, unknown>>
+      return rows.map(row => ({ itemId: String(row.item_id), judgedAt: String(row.judged_at) }))
     }
   }
 }
 
 export type NewsMaterialStore = ReturnType<typeof createNewsMaterialStore>
+
+/** 一条已判读的新闻（判读行最新 `at` 即 `judgedAt`）。 */
+export type JudgedNewsMaterialItem = Readonly<{ itemId: string; judgedAt: string }>
 
 /** 读口依赖的只有这一件事：按条目取行（测试可传内存实现）。 */
 export type NewsMaterialStoreRead = Pick<NewsMaterialStore, 'listByItem'>

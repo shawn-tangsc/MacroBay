@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { BloggerFeedView } from '../contracts/bloggerPosts'
+import { BLOGGER_FEED_MATERIAL_MAX_LIMIT } from '../contracts/bloggerPosts'
 import type { WorthyTopicsResult } from './intelligenceReadPorts'
+import type { NewsMaterialsFeed } from '../contracts/postCandidateSource'
 import {
   createPostCandidateSourceReadPort,
   intelligenceReadPorts,
@@ -34,10 +36,23 @@ const FEED: BloggerFeedView = {
 
 const EMPTY_WORTHY: WorthyTopicsResult = { state: 'empty', cause: 'no-worthy' }
 
-describe('postCandidateSourceReadPort：申猴三类素材给巳蛇候选池的读口（§9.6，2026-12-24）', () => {
-  it('读口对象只暴露 worthy 与博主帖两个方法（不含交接单 / lead 读口）', () => {
+const NEWS: NewsMaterialsFeed = {
+  state: 'available',
+  items: [{
+    itemId: 'item-1',
+    title: 'BTC 上涨',
+    text: '事实句',
+    sourceId: 'coindesk-rss',
+    publishedAt: '2026-12-24T04:00:00.000Z',
+    judgedAt: '2026-12-24T05:00:00.000Z',
+    confirmation: 'official'
+  }]
+}
+
+describe('postCandidateSourceReadPort：申猴三类素材给巳蛇候选池的读口（§9.6 / §9.7，2026-12-24）', () => {
+  it('读口对象只暴露 worthy / 博主帖 / 新闻素材三个方法（不含交接单 / lead 读口）', () => {
     expect(Object.keys(intelligenceReadPorts.postCandidateSourceReadPort).sort())
-      .toEqual(['readBloggerPosts', 'readWorthyTopics'])
+      .toEqual(['readBloggerPosts', 'readNewsMaterials', 'readWorthyTopics'])
     expect(intelligenceReadPorts.postCandidateSourceReadPort).toBe(postCandidateSourceReadPort)
   })
 
@@ -68,6 +83,8 @@ describe('postCandidateSourceReadPort：申猴三类素材给巳蛇候选池的�
     if (feed.state !== 'available') throw new Error('expected available')
     // 两条都在：可读的观点帖与 textState=unreadable 的都原样返回，筛选留给读方。
     expect(feed.items.map(item => item.id)).toEqual(['1', '2'])
+    await port.readBloggerPosts({ cursor: 'page-2' })
+    expect(read).toHaveBeenCalledWith({ cursor: 'page-2', limit: BLOGGER_FEED_MATERIAL_MAX_LIMIT })
 
     for (const view of [
       { state: 'empty', asOf: 'x', generatedAt: 'x', cause: 'no-whitelist' },
@@ -113,5 +130,30 @@ describe('postCandidateSourceReadPort：申猴三类素材给巳蛇候选池的�
       .resolves.toEqual({ state: 'unavailable', reason: 'worthy-topics-reader-unwired' })
     await expect(postCandidateSourceReadPort.readBloggerPosts())
       .resolves.toMatchObject({ state: 'unavailable', reason: 'blogger-feed-reader-unwired' })
+    await expect(postCandidateSourceReadPort.readNewsMaterials({ since: '2026-12-23T06:00:00.000Z' }))
+      .resolves.toEqual({ state: 'unavailable', reason: 'news-materials-reader-unwired' })
+  })
+
+  it('新闻素材三态原样透传（available 带 nextCursor / empty no-judged / unavailable 带原因）', async () => {
+    const read = vi.fn(async () => NEWS)
+    const port = createPostCandidateSourceReadPort({ readWorthyTopics: () => EMPTY_WORTHY, readNewsMaterials: read })
+    await expect(port.readNewsMaterials({ since: '2026-12-23T06:00:00.000Z' }))
+      .resolves.toEqual(NEWS)
+    expect(read).toHaveBeenCalledWith({ since: '2026-12-23T06:00:00.000Z' })
+    for (const view of [
+      { state: 'empty', cause: 'no-judged' },
+      { state: 'unavailable', reason: 'news-material-store-unavailable' }
+    ] as const) {
+      const next = createPostCandidateSourceReadPort({
+        readWorthyTopics: () => EMPTY_WORTHY,
+        readNewsMaterials: () => view
+      })
+      await expect(next.readNewsMaterials()).resolves.toEqual(view)
+    }
+  })
+
+  it('新闻素材读函数未注入 → unavailable 带原因（读不到不是空）', async () => {
+    const port = createPostCandidateSourceReadPort({ readWorthyTopics: () => EMPTY_WORTHY })
+    await expect(port.readNewsMaterials()).resolves.toEqual({ state: 'unavailable', reason: 'news-materials-reader-unwired' })
   })
 })

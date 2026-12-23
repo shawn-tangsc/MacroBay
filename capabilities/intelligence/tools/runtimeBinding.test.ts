@@ -8,6 +8,8 @@ import { createJobRuntime } from '@platform/jobs'
 import { configureIntelligenceRuntime } from '../analysis/intelligenceRuntime'
 import { intelligenceReadPorts } from '../public-query/intelligenceReadPorts'
 import { createSquareHotTopicsStore, squareHotTopicsStoragePolicy } from '../square-hot-topics/squareHotTopicsStore'
+import { createNewsMaterialStore } from '../store/newsMaterialStore'
+import { createNewsSentimentSqliteStore } from '../news-sentiment/newsSentimentStore'
 import { handleGetSourceHealthTool, handleQueryRelatedEventsTool } from './intelligenceQueryTools'
 import { handleGetNewsMaterial, handleQueryNewsSentiment } from './newsTools'
 import {
@@ -128,6 +130,56 @@ describe('intelligence tool runtime binding', () => {
         interpretation: '三段解读',
         postReason: '值得发帖',
         interpretedAt: capturedAt
+      }]
+    })
+
+    // 新闻素材列表读口（§9.7）：判读行进、窗口按发布时间、confirmation 原值带出；真库写入可再读回。
+    const materialStore = createNewsMaterialStore(join(dataDir, 'intelligence-news-material.sqlite'))
+    const publishedAt = new Date(Date.parse(capturedAt) - 3_600_000).toISOString()
+    materialStore.append([
+      { itemId: 'item-feed', field: 'title', source: 'scoring', textValue: 'Original title', at: capturedAt },
+      { itemId: 'item-feed', field: 'title_zh', source: 'scoring', textValue: '中文标题', at: capturedAt },
+      { itemId: 'item-feed', field: 'fact_text', source: 'scoring', textValue: '事实句', at: capturedAt },
+      { itemId: 'item-feed', field: 'interpretation_fact', source: 'interpretation', textValue: '判读句', at: capturedAt },
+      { itemId: 'item-feed', field: 'confirmation', source: 'interpretation', textValue: 'official', at: capturedAt }
+    ])
+    const sentimentStore = createNewsSentimentSqliteStore(join(dataDir, 'intelligence-news-sentiment.sqlite'))
+    sentimentStore.upsertSentiment({
+      itemId: 'item-feed',
+      sourceId: 'coindesk-rss',
+      publishedAt,
+      scoredAt: capturedAt,
+      polarity: 'neutral',
+      confidence: 60,
+      symbols: [],
+      reasonCode: 'news.general.v1',
+      caveats: [],
+      engine: 'model',
+      title: 'Original title',
+      titleZh: '中文标题'
+    } as never)
+    sentimentStore.upsertDocument({
+      itemId: 'item-feed',
+      sourceId: 'coindesk-rss',
+      url: 'https://example.com/feed',
+      fetchedAt: capturedAt,
+      bodyChars: 10,
+      state: 'available'
+    } as never)
+    const feed = await candidateSource.readNewsMaterials({
+      since: new Date(Date.parse(capturedAt) - 24 * 3_600_000).toISOString()
+    })
+    expect(feed).toMatchObject({
+      state: 'available',
+      items: [{
+        itemId: 'item-feed',
+        title: '中文标题',
+        text: '事实句',
+        url: 'https://example.com/feed',
+        sourceId: 'coindesk-rss',
+        confirmation: 'official',
+        judgedAt: capturedAt,
+        publishedAt
       }]
     })
   })

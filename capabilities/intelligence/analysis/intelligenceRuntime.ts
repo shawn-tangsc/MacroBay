@@ -44,6 +44,7 @@ import {
   type NewsSentimentQueryPort
 } from '../tools/newsTools'
 import { createNewsMaterialReadAccess } from '../store/newsMaterialReadAccess'
+import { createNewsMaterialsFeedReader, setNewsMaterialsFeedReader } from '../news-sentiment/newsMaterialsFeedRead'
 import { setWorthyTopicsReader } from '../square-hot-topics/squareHotTopicsWorthy'
 import { createNewsDetailMagnitudeOf, createNewsPushMagnitudeOf } from './analysisNewsPushMagnitudeWiring'
 import { newsSentimentEscalationHandoff } from '../news-sentiment/newsSentimentEscalationHandoff'
@@ -185,10 +186,15 @@ export function configureIntelligenceRuntime(
     setIntelligenceSourceOpsToolsPort(undefined)
     setBloggerPostsToolReader(undefined)
     setWorthyTopicsReader(undefined)
+    setNewsMaterialsFeedReader(undefined)
     return
   }
   configuredPorts = ports
   configuredSelf = createIntelligenceSelfRuntime(ports)
+  setNewsMaterialsFeedReader(createNewsMaterialsFeedReader({
+    dataDir: () => ports.dataDir,
+    newsStore: () => configuredSelf?.newsStore()
+  }))
   configureNewsSentimentProductId(ports.productId)
   installIntelligenceReadPortForRuntime(configuredSelf.readPort)
   bindIntelligenceToolPorts(ports, configuredSelf)

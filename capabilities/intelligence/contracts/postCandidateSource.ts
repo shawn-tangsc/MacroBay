@@ -1,11 +1,11 @@
 import type { BloggerFeedQuery, BloggerFeedView } from './bloggerPosts'
 
 /**
- * 申猴 → 巳蛇 候选来源读口（§9.6，2026-12-24）：热点 worthy + 白名单博主帖全量。
+ * 申猴 → 巳蛇 候选来源读口（§9.6 / §9.7，2026-12-24）：热点 worthy + 白名单博主帖全量 + 已判读新闻素材。
  *
- * 只读 intelligence 自己的热点榜与博主帖读口（`squareHotTopicsStore` / `readBloggerFeed`）；
- * 不走交接单 / `lead` / 读者推送稿（E5）。we-media 经 `ports.readPorts.get('intelligence')`
- * 晚取同一个对象，不在自己那边读 intelligence 的库表。
+ * 只读 intelligence 自己的热点榜 / 博主帖读口 / `news_material`（并 join 自己的 `news_sentiment` /
+ * `news_document` 取标题、来源、发布时间、链接）；不走交接单 / `lead` / 读者推送稿（E5）。
+ * we-media 经 `ports.readPorts.get('intelligence')` 晚取同一个对象，不在自己那边读 intelligence 的库表。
  */
 
 /** 申猴已判值得发帖、且解读已完成的一条热点话题（给发帖线做候选素材）。 */
@@ -33,7 +33,44 @@ export type WorthyTopicsResult =
   | Readonly<{ state: 'empty'; cause: 'not-captured' | 'no-worthy' }>
   | Readonly<{ state: 'unavailable'; reason: string }>
 
+/** 申猴已判读并落 `news_material` 的一条新闻素材（§9.7；`confirmation` 为原值，缺行不出现）。 */
+export type NewsCandidateMaterial = Readonly<{
+  itemId: string
+  /** 中文标题优先（`title_zh` 有则用、无则原题）；都没有就不送这条。 */
+  title: string
+  /** 判读事实句 `fact_text`，缺则 `interpretation_fact`；两者皆空不送（不拿标题冒充正文）。 */
+  text: string
+  /** `news_document.url`；没有这条文档就不出现。 */
+  url?: string
+  sourceId: string
+  /** 来源注册表里的显示名；查不到就不出现（不拿 sourceId 冒充名字）。 */
+  sourceName?: string
+  publishedAt?: string
+  /** 判读侧 `source='interpretation'` 行里最新的 `at`。 */
+  judgedAt: string
+  /** `news_material` 里的确认状态原值（official / multi-source / rumor）；没有该行就不出现。 */
+  confirmation?: string
+}>
+
+export type NewsMaterialsQuery = Readonly<{
+  /** 发布时间（`publishedAt`）窗口起点（ISO）；缺省不按时间筛。 */
+  since?: string
+  /** 游标：上一页最后一条的 `(judgedAt, itemId)`，按 judgedAt desc, itemId desc 取下一页。 */
+  cursor?: string
+  limit?: number
+}>
+
+export type NewsMaterialsFeed =
+  | Readonly<{
+    state: 'available'
+    items: readonly NewsCandidateMaterial[]
+    nextCursor?: string
+  }>
+  | Readonly<{ state: 'empty'; cause: 'no-judged' }>
+  | Readonly<{ state: 'unavailable'; reason: string }>
+
 export type PostCandidateSourceReadPort = Readonly<{
   readWorthyTopics: () => Promise<WorthyTopicsResult>
   readBloggerPosts: (query?: BloggerFeedQuery) => Promise<BloggerFeedView>
+  readNewsMaterials: (input?: NewsMaterialsQuery) => Promise<NewsMaterialsFeed>
 }>

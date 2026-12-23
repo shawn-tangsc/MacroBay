@@ -220,4 +220,53 @@ describe('bloggerFeedRead', () => {
     const read = readerWith({ posts: [] })
     await expect(read({ asOf: 'not-a-date' })).resolves.toMatchObject({ state: 'unavailable', reason: 'invalid-as-of' })
   })
+
+  it('paginates by postedAt desc, id desc with cursor; nextCursor only when more pages exist', async () => {
+    const posts = [
+      post({ id: 'a', postedAt: '2026-12-23T10:00:00.000Z' }),
+      post({ id: 'c', postedAt: '2026-12-23T12:00:00.000Z' }),
+      post({ id: 'b', postedAt: '2026-12-23T12:00:00.000Z' }),
+      post({ id: 'e', postedAt: '2026-12-23T09:00:00.000Z' }),
+      post({ id: 'd', postedAt: '2026-12-23T09:00:00.000Z' })
+    ]
+    const read = readerWith({ posts })
+    const first = await read({ limit: 2 })
+    if (first.state !== 'available') throw new Error('expected available')
+    expect(first.items.map(item => item.id)).toEqual(['c', 'b'])
+    expect(first.nextCursor).toBeTypeOf('string')
+    const second = await read({ limit: 2, cursor: first.nextCursor })
+    if (second.state !== 'available') throw new Error('expected available')
+    expect(second.items.map(item => item.id)).toEqual(['a', 'e'])
+    expect(second.nextCursor).toBeTypeOf('string')
+    const third = await read({ limit: 2, cursor: second.nextCursor })
+    if (third.state !== 'available') throw new Error('expected available')
+    expect(third.items.map(item => item.id)).toEqual(['d'])
+    expect(third.nextCursor).toBeUndefined()
+  })
+
+  it('cursor pages the full 7-day set without duplicates or gaps (material sync path)', async () => {
+    const posts = Array.from({ length: 75 }, (_, index) => post({
+      id: String(3000 + index),
+      postedAt: new Date(Date.UTC(2026, 11, 23, 12) - index * 3600_000).toISOString()
+    }))
+    const read = readerWith({ posts })
+    const seen: string[] = []
+    let cursor: string | undefined
+    for (let page = 0; page < 10; page += 1) {
+      const view = await read(cursor === undefined
+        ? { limit: BLOGGER_FEED_MATERIAL_MAX_LIMIT }
+        : { limit: BLOGGER_FEED_MATERIAL_MAX_LIMIT, cursor })
+      if (view.state !== 'available') throw new Error('expected available')
+      seen.push(...view.items.map(item => item.id))
+      if (view.nextCursor === undefined) break
+      cursor = view.nextCursor
+    }
+    expect(seen).toHaveLength(75)
+    expect(new Set(seen).size).toBe(75)
+  })
+
+  it('rejects a malformed cursor as unavailable (not empty)', async () => {
+    const read = readerWith({ posts: [post({ id: '1' })] })
+    await expect(read({ cursor: 'not-a-cursor' })).resolves.toMatchObject({ state: 'unavailable', reason: 'invalid-cursor' })
+  })
 })

@@ -3,7 +3,7 @@ import type { MetricIntelligenceEvent } from '../schema/intelligenceMetricEvent'
 import type { NewsSentimentQuery, NewsSentimentRecord } from '../schema/newsSentiment'
 import type { NewsSentimentView } from '../contracts/newsSentimentUiContracts'
 import { BLOGGER_FEED_MATERIAL_MAX_LIMIT, type BloggerFeedQuery, type BloggerFeedView } from '../contracts/bloggerPosts'
-import type { PostCandidateSourceReadPort, WorthyTopicsResult } from '../contracts/postCandidateSource'
+import type { NewsMaterialsFeed, NewsMaterialsQuery, PostCandidateSourceReadPort, WorthyTopicsResult } from '../contracts/postCandidateSource'
 import type {
   MonkeyHandoffReadInput,
   MonkeyHandoffReadPage,
@@ -27,6 +27,7 @@ import {
 } from '../analysis/intelligenceRuntime'
 import { SQUARE_HOT_TOPICS_SOURCE_ID } from '../square-hot-topics/squareHotTopicsJob'
 import { postNewsReadPort, type NewsPostReadPort } from '../news-sentiment/postNewsReadPort'
+import { readNewsMaterialsBound } from '../news-sentiment/newsMaterialsFeedRead'
 import { readWorthyTopicsAt } from '../square-hot-topics/squareHotTopicsWorthy'
 import { createNewsSentimentRetentionTarget } from '../news-sentiment/newsSentimentRetention'
 import { createMonkeyHandoffRetentionTarget } from '../store/monkeyHandoffStore'
@@ -37,7 +38,14 @@ import {
   type IntelligenceReadPortInput
 } from './intelligenceReadPort'
 
-export type { PostCandidateSourceReadPort, WorthyTopicItem, WorthyTopicsResult } from '../contracts/postCandidateSource'
+export type {
+  NewsCandidateMaterial,
+  NewsMaterialsFeed,
+  NewsMaterialsQuery,
+  PostCandidateSourceReadPort,
+  WorthyTopicItem,
+  WorthyTopicsResult
+} from '../contracts/postCandidateSource'
 
 /**
  * intelligence 的进程内公开读口对象（§4.1.20.2，manifest `readPorts` 指向这里）。
@@ -161,6 +169,7 @@ export const newsJudgementOf: IntelligenceReadPorts['newsJudgementOf'] = (itemId
 export type PostCandidateSourceReadPortDeps = Readonly<{
   readWorthyTopics: () => WorthyTopicsResult | Promise<WorthyTopicsResult>
   readBloggerPosts?: (query?: BloggerFeedQuery) => Promise<BloggerFeedView>
+  readNewsMaterials?: (input?: NewsMaterialsQuery) => NewsMaterialsFeed | Promise<NewsMaterialsFeed>
 }>
 
 /**
@@ -183,6 +192,11 @@ export function createPostCandidateSourceReadPort(deps: PostCandidateSourceReadP
         return { state: 'unavailable', asOf: now, generatedAt: now, reason: 'blogger-feed-reader-unwired' }
       }
       return reader(bloggerFeedQueryForAll(query))
+    },
+    readNewsMaterials: async (input) => {
+      const reader = deps.readNewsMaterials
+      if (reader === undefined) return { state: 'unavailable', reason: 'news-materials-reader-unwired' }
+      return reader(input)
     }
   })
 }
@@ -196,7 +210,8 @@ export const postCandidateSourceReadPort: PostCandidateSourceReadPort = Object.f
       return { state: 'unavailable', asOf: now, generatedAt: now, reason: 'blogger-feed-reader-unwired' }
     }
     return reader(bloggerFeedQueryForAll(query))
-  }
+  },
+  readNewsMaterials: async (input) => readNewsMaterialsBound(input)
 })
 
 export const intelligenceReadPorts: IntelligenceReadPorts = Object.freeze({
