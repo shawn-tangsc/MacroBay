@@ -608,3 +608,7 @@
 .ox-workbench button.mi-clock__category{cursor:pointer;transition:transform .15s ease}
 .ox-workbench button.mi-clock__category:hover .mi-clock__category-name{border-color:rgba(200,255,110,.85);box-shadow:0 0 10px rgba(200,255,110,.35)}
 .ox-workbench button.mi-clock__category:focus-visible{outline:2px solid rgba(200,255,110,.8);outline-offset:2px}
+
+/* 标准表 / 未入标准表：放进事件面板头右上角，用启用/停用同款分段样式 */
+.ox-workbench .ev-panel .panel-h .ox-wb-seg{margin-left:auto;padding:2px}
+.ox-workbench .ox-wb-seg-tabs button{font-family:var(--font);font-size:11.5px;padding:3px 10px}

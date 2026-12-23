@@ -1,7 +1,5 @@
 import { useState, type ReactElement } from 'react'
 
-import { Tabs } from '@platform/ui/components/tabs'
-
 import { macroEconomicCalendarClient } from '../read/macroEconomicCalendarClient'
 
 import { useOxWorkbenchText } from './oxWorkbenchTextRuntime'
@@ -137,12 +135,6 @@ export function OxWorkbenchEventsPanel(props: Readonly<{
   const unmappedDay = props.unmapped.filter((item) => item.day === props.day)
   const groups = dayGroupsOf(props.events, props.day, props.timeZone, t)
   const fill = (template: string, n: number): string => template.replace('{count}', String(n))
-  const resolveTabText = (key: string): string => {
-    if (key === 'oxWorkbench.events.tabStandard') return e.tabs.standard
-    if (key === 'oxWorkbench.events.tabUnmapped') return e.tabs.unmapped
-    if (key === 'oxWorkbench.events.tabsAria') return e.tabsAria
-    return key
-  }
   const standardPanel = (
     <div className="ev-detail">
       {props.state === 'loading' && count === 0 ? <div className="evd-col evd-col-only"><div className="ox-wb-empty">{e.loading}</div></div> : null}
@@ -203,18 +195,24 @@ export function OxWorkbenchEventsPanel(props: Readonly<{
   )
   return (
     <section className="panel ev-panel" id="evPanel">
-      <div className="panel-h"><h2>{dayTitleOf(props.day, e.titleTemplate)}</h2></div>
-      <Tabs
-        items={[
-          { value: 'standard', labelKey: 'oxWorkbench.events.tabStandard', labelParams: { count: String(count) } },
-          { value: 'unmapped', labelKey: 'oxWorkbench.events.tabUnmapped', labelParams: { count: String(unmappedDay.length) } }
-        ]}
-        value={tab}
-        onChange={(value) => setTab(value === 'unmapped' ? 'unmapped' : 'standard')}
-        ariaLabelKey="oxWorkbench.events.tabsAria"
-        resolveText={resolveTabText}
-        panels={{ standard: standardPanel, unmapped: unmappedPanel }}
-      />
+      <div className="panel-h">
+        <h2>{dayTitleOf(props.day, e.titleTemplate)}</h2>
+        <div className="ox-wb-seg ox-wb-seg-tabs" role="group" aria-label={e.tabsAria}>
+          <button
+            type="button"
+            className={tab === 'standard' ? 'on' : ''}
+            aria-pressed={tab === 'standard'}
+            onClick={() => setTab('standard')}
+          >{fill(e.tabs.standard, count)}</button>
+          <button
+            type="button"
+            className={tab === 'unmapped' ? 'on' : ''}
+            aria-pressed={tab === 'unmapped'}
+            onClick={() => setTab('unmapped')}
+          >{fill(e.tabs.unmapped, unmappedDay.length)}</button>
+        </div>
+      </div>
+      {tab === 'standard' ? standardPanel : unmappedPanel}
     </section>
   )
 }

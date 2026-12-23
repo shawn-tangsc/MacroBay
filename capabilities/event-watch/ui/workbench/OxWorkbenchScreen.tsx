@@ -9,7 +9,6 @@ import { OxWorkbenchStageCanvas } from './OxWorkbenchStageCanvas'
 import { OxWorkbenchCalendarPanel, OxWorkbenchEventsPanel, OxWorkbenchQueuePanel } from './OxWorkbenchPanels'
 import { useOxWorkbenchActive, useOxWorkbenchReducedMotion } from './oxWorkbenchMotion'
 import { queueRowsOf } from './oxWorkbenchModel'
-import { intelligenceReminderClient } from '../read/intelligenceReminderClient'
 import { useOxWorkbenchLive } from './useOxWorkbenchLive'
 import { useOxWorkbenchText } from './oxWorkbenchTextRuntime'
 
@@ -46,26 +45,6 @@ export function OxWorkbenchScreen(props: Readonly<{ onOpenClock?: () => void }>)
   const [statusIndex, setStatusIndex] = useState(0)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const triggerRef = useRef<HTMLElement | null>(null)
-  const [enabled, setEnabled] = useState<boolean | undefined>(undefined)
-  const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    let live = true
-    void intelligenceReminderClient.read().then((view) => { if (live) setEnabled(view.enabled) }).catch(() => { if (live) setEnabled(false) })
-    return () => { live = false }
-  }, [])
-
-  const toggleEnabled = (next: boolean): void => {
-    if (saving || enabled === undefined) return
-    const previous = enabled
-    setSaving(true)
-    setEnabled(next)
-    void intelligenceReminderClient.write({ enabled: next }).then((outcome) => {
-      if (outcome.state === 'saved') setEnabled(outcome.settings.enabled)
-      else if (outcome.reason === 'write-failed') setEnabled(outcome.settings.enabled)
-      else setEnabled(previous)
-    }).catch(() => { setEnabled(previous) }).finally(() => { setSaving(false) })
-  }
 
   useLayoutEffect(() => {
     const host = hostRef.current
@@ -123,10 +102,6 @@ export function OxWorkbenchScreen(props: Readonly<{ onOpenClock?: () => void }>)
             </div>
           </div>
           <div className="top-right">
-            <div className="ox-wb-seg" role="group" aria-label={t.top.toggle}>
-              <button type="button" className={enabled === true ? 'on' : ''} aria-pressed={enabled === true} disabled={enabled === undefined || saving} onClick={() => toggleEnabled(true)}>{t.top.toggle}</button>
-              <button type="button" className={enabled === false ? 'on' : ''} aria-pressed={enabled === false} disabled={enabled === undefined || saving} onClick={() => toggleEnabled(false)}>{t.top.disable}</button>
-            </div>
             <div className="last-act">{t.top.lastAction} <b>{t.top.lastTime}</b></div>
           </div>
         </header>
