@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { bazaarFixtureSnapshot } from './bazaarFixtureData'
 import { createBazaarFixtureClients } from './bazaar.fixtures'
+import type { NewsSentimentAutoAnalysisView } from '../../news-sentiment/newsSentimentAutoAnalysis'
 import { resolveStateViewText } from '@platform/ui/components/state'
 import { BazaarPage, BazaarScreen } from './BazaarScreen'
 import { BazaarSurface } from './BazaarSurface'
@@ -256,6 +257,100 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelector('.blogger-panel, .blogger-list, .blogger-card')).toBeNull()
     expect(el.textContent).not.toContain('博主帖')
     expect(el.textContent).not.toContain('敬请期待')
+  })
+
+  it('分析状态 tag：五态渲染在 meta 最前（tag→事件类→来源→标的），未触发原因只放 title/aria，无值不出 tag', async () => {
+    const autoStates: ReadonlyArray<NewsSentimentAutoAnalysisView | undefined> = [
+      { state: 'published' },
+      { state: 'pending', runStatus: 'queued' },
+      { state: 'pending', runStatus: 'running' },
+      { state: 'not-triggered', reasonCode: 'sentiment-stale' },
+      { state: 'no-record' },
+      { state: 'not-triggered' },
+      { state: 'not-triggered', reasonCode: 'sentiment-some-new-code' },
+      undefined,
+      { state: 'pending' }
+    ]
+    const news = bazaarFixtureSnapshot.news.map((item, index) => {
+      if (index >= autoStates.length) return item
+      const auto = autoStates[index]
+      return {
+        ...item,
+        ...(index === 0 ? { eventKind: 'listing', symbols: ['BTC'] } : {}),
+        ...(auto === undefined ? {} : { autoAnalysis: auto })
+      }
+    })
+    const el = await renderPage({ snapshot: { ...bazaarFixtureSnapshot, news } })
+    const rows = [...el.querySelectorAll<HTMLButtonElement>('.news-item')]
+    expect(rows).toHaveLength(60)
+    const tagOf = (row: HTMLButtonElement): HTMLElement | null => row.querySelector<HTMLElement>('.analysis-tag')
+
+    // 顺序：分析状态 tag → 事件类 → 来源 → 标的；tag 非交互、无独立焦点。
+    const meta0 = rows[0]!.querySelector('.meta')!
+    expect([...meta0.children].map((node) => node.className)).toEqual([
+      'analysis-tag analysis-tag--published', 'badge-kind', '', ''
+    ])
+    expect([...meta0.children].map((node) => node.textContent)).toEqual([
+      '已分析', '上币·上线', 'CoinDesk 新闻', 'BTC'
+    ])
+    const published = tagOf(rows[0]!)!
+    expect(published.tagName).toBe('SPAN')
+    expect(published.hasAttribute('tabindex')).toBe(false)
+    expect(published.getAttribute('aria-label')).toBe('分析状态：已分析')
+    expect(published.hasAttribute('title')).toBe(false)
+
+    const queued = tagOf(rows[1]!)!
+    expect(queued.textContent).toBe('已排上队')
+    expect(queued.className).toBe('analysis-tag analysis-tag--queued')
+    expect(queued.getAttribute('aria-label')).toBe('分析状态：已排上队')
+    expect(queued.hasAttribute('title')).toBe(false)
+
+    const running = tagOf(rows[2]!)!
+    expect(running.textContent).toBe('正在分析')
+    expect(running.className).toBe('analysis-tag analysis-tag--running')
+    expect(running.getAttribute('aria-label')).toBe('分析状态：正在分析')
+    expect(running.hasAttribute('title')).toBe(false)
+
+    const notTriggered = tagOf(rows[3]!)!
+    expect(notTriggered.textContent).toBe('未触发')
+    expect(notTriggered.className).toBe('analysis-tag analysis-tag--not-triggered')
+    expect(notTriggered.getAttribute('title')).toBe('未触发：发布已超过 3 小时')
+    expect(notTriggered.getAttribute('aria-label')).toBe('分析状态：未触发，发布已超过 3 小时')
+    // 原因句只在 title/aria，不上可见正文，也不出现原因码。
+    expect(rows[3]!.querySelector('.meta')?.textContent).not.toContain('发布已超过 3 小时')
+    expect(rows[3]!.textContent).not.toContain('sentiment-stale')
+
+    const noRecord = tagOf(rows[4]!)!
+    expect(noRecord.textContent).toBe('没有触发记录')
+    expect(noRecord.className).toBe('analysis-tag analysis-tag--no-record')
+    expect(noRecord.getAttribute('aria-label')).toBe('分析状态：没有触发记录')
+    expect(noRecord.hasAttribute('title')).toBe(false)
+
+    // 没有 reasonCode / 查不到码：兜底「原因没记录」，原始码不上屏。
+    const unknownReason = tagOf(rows[5]!)!
+    expect(unknownReason.textContent).toBe('未触发')
+    expect(unknownReason.getAttribute('title')).toBe('未触发：原因没记录')
+    expect(unknownReason.getAttribute('aria-label')).toBe('分析状态：未触发，原因没记录')
+    const unknownCode = tagOf(rows[6]!)!
+    expect(unknownCode.getAttribute('title')).toBe('未触发：原因没记录')
+    expect(rows[6]!.textContent).not.toContain('sentiment-some-new-code')
+    expect(rows[6]!.textContent).not.toContain('some-new-code')
+
+    // 无值：不出 tag、不留占位（meta 第一个子元素就是来源）。
+    expect(tagOf(rows[7]!)).toBeNull()
+    const meta7 = rows[7]!.querySelector('.meta')!
+    expect(meta7.children).toHaveLength(1)
+    expect(meta7.children[0]?.className).toBe('')
+    expect(meta7.children[0]?.textContent).toBe('CoinDesk 新闻')
+
+    // pending 没有 runStatus 时按「已排上队」。
+    expect(tagOf(rows[8]!)?.textContent).toBe('已排上队')
+    expect(tagOf(rows[8]!)?.className).toBe('analysis-tag analysis-tag--queued')
+
+    // 一行至多一枚；未注入状态的其余行没有 tag。
+    expect(el.querySelectorAll('.analysis-tag')).toHaveLength(8)
+    expect(rows[9]!.querySelector('.analysis-tag')).toBeNull()
+    expect([...el.querySelectorAll('.analysis-tag')].every((node) => node.tagName === 'SPAN')).toBe(true)
   })
 
   it('情报条轮播只用前 5 条热点（第 6 条起不上屏）', async () => {

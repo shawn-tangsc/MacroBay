@@ -4,6 +4,8 @@
  * 真实阶段由 `useBazaarLiveData` 把读口结果映射成本屏 view 模型；这里不读 IPC/存储。
  * 所有可见文字都经 `resolveText(bazaarKey(...))`，不在这里写句子字面量。
  */
+import type { NewsSentimentAutoAnalysisView } from '../../news-sentiment/newsSentimentAutoAnalysis'
+
 export const BAZAAR_KEY_BASE = 'pages.intelligence.bazaar'
 
 export type BazaarResolveText = (
@@ -98,6 +100,8 @@ export type BazaarNewsItem = Readonly<{
   scored: boolean
   /** 真实读口的显式判读态（仅收录 / 已判）；旧静态夹具可缺。 */
   judgmentState?: 'judged' | 'admission-only'
+  /** 列表行自动分析状态（读口可选字段）：无值/未知不出 tag，不造「分析失败」。 */
+  autoAnalysis?: NewsSentimentAutoAnalysisView
   /** 分析结论读口四态；`none` 不画，`empty`（已发布但投影无可画块）画玻璃卡提示，`failed` 落块级错误。 */
   analysisState?: 'available' | 'none' | 'empty' | 'failed'
   analysisFailureReason?: string
@@ -203,6 +207,66 @@ export function bazaarDeepReadText(value: string | null | undefined, resolveText
   if (value === null || value === undefined) return ''
   const key = DEEP_READ_KEYS[value.trim().toLowerCase()]
   return key === undefined ? '' : resolveText(bazaarKey(`news.${key}`))
+}
+
+export type BazaarAnalysisTagTone = 'published' | 'queued' | 'running' | 'not-triggered' | 'no-record'
+
+export type BazaarAnalysisTag = Readonly<{
+  tone: BazaarAnalysisTagTone
+  label: string
+  /** 仅 `not-triggered` 带原因，供 hover（title）；其他态为 null。 */
+  title: string | null
+  /** 读屏名；始终带「分析状态：」前缀，`not-triggered` 带原因。 */
+  aria: string
+}>
+
+/**
+ * 列表行自动分析状态 → 五态 tag view（产品终审 §十）：
+ * `published` 已分析 / `pending` + `running` 正在分析 / `pending` 其他 已排上队 /
+ * `not-triggered` 未触发（原因只在 title 与 aria） / `no-record` 没有触发记录。
+ * 无值或未知态返回 null（不渲染、不留位、不造「分析失败」）。
+ */
+export function bazaarAnalysisTag(
+  view: NewsSentimentAutoAnalysisView | undefined,
+  resolveText: BazaarResolveText
+): BazaarAnalysisTag | null {
+  if (view === undefined) return null
+  const labelOf = (key: string): string => resolveText(bazaarKey(`analysisState.label.${key}`))
+  if (view.state === 'published') {
+    const label = labelOf('published')
+    return { tone: 'published', label, title: null, aria: resolveText(bazaarKey('analysisState.aria'), { state: label }) }
+  }
+  if (view.state === 'pending') {
+    const running = view.runStatus === 'running'
+    const label = labelOf(running ? 'running' : 'queued')
+    return {
+      tone: running ? 'running' : 'queued',
+      label,
+      title: null,
+      aria: resolveText(bazaarKey('analysisState.aria'), { state: label })
+    }
+  }
+  if (view.state === 'no-record') {
+    const label = labelOf('noRecord')
+    return { tone: 'no-record', label, title: null, aria: resolveText(bazaarKey('analysisState.aria'), { state: label }) }
+  }
+  if (view.state !== 'not-triggered') return null
+  const label = labelOf('notTriggered')
+  const unknown = resolveText(bazaarKey('analysisState.reasonUnknown'))
+  let reason = unknown
+  if (view.reasonCode !== undefined && view.reasonCode !== '') {
+    const key = bazaarKey(`analysisState.reasons.${view.reasonCode}`)
+    const text = resolveText(key)
+    // 查不到码（解析器原样返回完整键或去掉 bazaar 前缀的键）落兜底；原始 reasonCode 不上屏。
+    const stripped = key.startsWith(`${BAZAAR_KEY_BASE}.`) ? key.slice(BAZAAR_KEY_BASE.length + 1) : key
+    if (text !== key && text !== stripped && text !== '') reason = text
+  }
+  return {
+    tone: 'not-triggered',
+    label,
+    title: resolveText(bazaarKey('analysisState.withReason'), { state: label, reason }),
+    aria: resolveText(bazaarKey('analysisState.ariaWithReason'), { state: label, reason })
+  }
 }
 
 /** 情报条顺序：按发布时间降序的舆情与按 rank 升序的热点交替（news0, hot0, news1, hot1, ...）。 */

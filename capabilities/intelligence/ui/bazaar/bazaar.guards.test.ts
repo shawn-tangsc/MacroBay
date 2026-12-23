@@ -326,6 +326,69 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(css).not.toContain('min-height:503px')
   })
 
+  it('分析状态 tag：五态色 token、10px/600/行高 12+1px 边框=14px、meta 首位；不用 StatusPill、不占粉色', () => {
+    const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
+    expect(css).toContain('.mi-bazaar .analysis-tag{display:inline-flex;align-items:center;flex:none;white-space:nowrap;font-family:var(--bz-mono);font-size:var(--bz-fs-10);font-weight:var(--bz-fw-600);line-height:12px;padding:0 6px;border-radius:999px;border:1px solid color-mix(in srgb,var(--bz-tag-color) 38%,transparent);background:color-mix(in srgb,var(--bz-tag-color) 12%,transparent);color:var(--bz-tag-color)}')
+    expect(css).toContain('.mi-bazaar .analysis-tag--published{--bz-tag-color:var(--bz-lime)}')
+    expect(css).toContain('.mi-bazaar .analysis-tag--queued{--bz-tag-color:var(--bz-gold)}')
+    expect(css).toContain('.mi-bazaar .analysis-tag--running{--bz-tag-color:var(--bz-cyan)}')
+    expect(css).toContain('.mi-bazaar .analysis-tag--not-triggered{--bz-tag-color:var(--bz-vio)}')
+    expect(css).toContain('.mi-bazaar .analysis-tag--no-record{--bz-tag-color:var(--bz-muted)}')
+    expect(css).not.toMatch(/\.mi-bazaar \.analysis-tag[^{]*\{[^}]*--bz-tag-color:var\(--bz-mag\)/u)
+    const flow = readFileSync(join(BAZAAR_DIR, 'NewsFlowPanel.tsx'), 'utf8')
+    expect(flow).not.toContain('StatusPill')
+    expect(flow).not.toContain('status-pill')
+    const tagIndex = flow.indexOf('analysis-tag')
+    const kindIndex = flow.indexOf('badge-kind')
+    const sourceIndex = flow.indexOf("{source === ''")
+    const symbolsIndex = flow.indexOf('item.symbols.length')
+    expect(tagIndex).toBeGreaterThan(-1)
+    expect(tagIndex).toBeLessThan(kindIndex)
+    expect(kindIndex).toBeLessThan(sourceIndex)
+    expect(sourceIndex).toBeLessThan(symbolsIndex)
+  })
+
+  it('分析状态文案终审：五态词中英短词、hover/aria 模板、9 个原因句逐字与门户旧键不动', () => {
+    const zh = bazaarText['zh-CN'].analysisState
+    const en = bazaarText['en-US'].analysisState
+    expect(zh.label).toEqual({
+      published: '已分析', queued: '已排上队', running: '正在分析', notTriggered: '未触发', noRecord: '没有触发记录'
+    })
+    expect(en.label).toEqual({
+      published: 'Analysed', queued: 'Queued', running: 'Analysing', notTriggered: 'Not triggered', noRecord: 'No trigger record'
+    })
+    expect(zh.withReason).toBe('{state}：{reason}')
+    expect(en.withReason).toBe('{state}: {reason}')
+    expect(zh.reasonUnknown).toBe('原因没记录')
+    expect(en.reasonUnknown).toBe('reason not recorded')
+    expect(zh.aria).toBe('分析状态：{state}')
+    expect(en.aria).toBe('Analysis status: {state}')
+    expect(zh.ariaWithReason).toBe('分析状态：{state}，{reason}')
+    expect(en.ariaWithReason).toBe('Analysis status: {state}, {reason}')
+    expect(Object.keys(zh.reasons).sort()).toEqual([
+      'deep-read-declined', 'sentiment-before-enabled', 'sentiment-below-magnitude', 'sentiment-invalid-time',
+      'sentiment-magnitude-absent', 'sentiment-no-judgment', 'sentiment-no-story-key', 'sentiment-rules-engine',
+      'sentiment-stale'
+    ])
+    expect(Object.keys(en.reasons).sort()).toEqual(Object.keys(zh.reasons).sort())
+    expect(zh.reasons['sentiment-rules-engine']).toBe('规则判断，不触发自动分析')
+    expect(zh.reasons['sentiment-stale']).toBe('发布已超过 3 小时')
+    expect(zh.reasons['deep-read-declined']).toBe('不值得深读')
+    expect(zh.reasons['sentiment-below-magnitude']).toBe('量级不到进列表的门槛')
+    expect(zh.reasons['sentiment-magnitude-absent']).toBe('还没有量级判定')
+    expect(zh.reasons['sentiment-no-story-key']).toBe('挑不出实体，无法归并')
+    expect(zh.reasons['sentiment-before-enabled']).toBe('早于自动分析启用的时刻')
+    expect(zh.reasons['sentiment-invalid-time']).toBe('时间读不出来，不判断')
+    expect(zh.reasons['sentiment-no-judgment']).toBe('这条新闻的判定暂时读不到')
+    expect(en.reasons['sentiment-stale']).toBe('published more than 3 hours ago')
+    expect(en.reasons['sentiment-below-magnitude']).toBe('below the list threshold')
+    // 门户旧键保持原路径（本次只加 bazaar 自持键）。
+    const portalCopy = readFileSync(join(REPO_ROOT, 'capabilities/intelligence/ui/news-sentiment/newsSentimentAutoAnalysisCopy.ts'), 'utf8')
+    expect(portalCopy).toContain("const BASE = 'pages.intelligence.portal.newsSentiment.autoAnalysis'")
+    expect(portalCopy).toContain('text(`${BASE}.noRecord`)')
+    expect([...bazaarTextKeys('zh-CN')].some((key) => key.includes('portal'))).toBe(false)
+  })
+
   it('副手卡上下叠放且无终端内容区；标题链接不新增元素、无原链接段', () => {
     const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
     const deputies = cssBlock(css, '.mi-bazaar .deputies')

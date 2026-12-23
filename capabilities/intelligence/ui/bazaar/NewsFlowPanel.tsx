@@ -4,6 +4,7 @@ import { resolveStateViewText } from '@platform/ui/components/state'
 
 import {
   BAZAAR_WINDOWS,
+  bazaarAnalysisTag,
   bazaarKey,
   bazaarNewsKindText,
   bazaarSourceText,
@@ -113,6 +114,7 @@ export function NewsFlowPanel(props: NewsFlowPanelProps): ReactElement {
               const active = selectedId === item.id
               const kind = bazaarNewsKindText(item.eventKind, t)
               const source = bazaarSourceText(item.source, t)
+              const tag = bazaarAnalysisTag(item.autoAnalysis, t)
               return (
                 <button
                   key={item.id}
@@ -126,6 +128,15 @@ export function NewsFlowPanel(props: NewsFlowPanelProps): ReactElement {
                   <div>
                     <div className="ttl">{item.title}</div>
                     <div className="meta">
+                      {tag === null ? null : (
+                        <span
+                          className={`analysis-tag analysis-tag--${tag.tone}`}
+                          aria-label={tag.aria}
+                          {...(tag.title === null ? {} : { title: tag.title })}
+                        >
+                          {tag.label}
+                        </span>
+                      )}
                       {kind === '' ? null : <span className="badge-kind">{kind}</span>}
                       {source === '' ? null : <span>{source}</span>}
                       {item.symbols.length === 0 ? null : <span>{item.symbols.join(' · ')}</span>}

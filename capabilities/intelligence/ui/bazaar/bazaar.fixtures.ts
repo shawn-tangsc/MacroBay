@@ -25,6 +25,7 @@ function viewOf(item: BazaarNewsItem): NewsSentimentItemView {
     reasonCode: 'other',
     ...(item.eventKind === null ? {} : { eventKind: item.eventKind as never }),
     judgmentState: item.judgmentState ?? (item.scored ? 'judged' : 'admission-only'),
+    ...(item.autoAnalysis === undefined ? {} : { autoAnalysis: item.autoAnalysis }),
     engine: 'model',
     caveats: []
   }

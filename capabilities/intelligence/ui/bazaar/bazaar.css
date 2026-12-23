@@ -281,6 +281,12 @@
 .mi-bazaar .news-item .ttl{font-size:var(--bz-fs-12-5);line-height:1.35;font-weight:var(--bz-fw-600);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .mi-bazaar .news-item .meta{margin-top:2px;display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-family:var(--bz-mono);font-size:var(--bz-fs-10);color:var(--bz-muted)}
 .mi-bazaar .badge-kind{padding:0 6px;border-radius:999px;border:1px solid var(--bz-c20);color:var(--bz-c35)}
+.mi-bazaar .analysis-tag{display:inline-flex;align-items:center;flex:none;white-space:nowrap;font-family:var(--bz-mono);font-size:var(--bz-fs-10);font-weight:var(--bz-fw-600);line-height:12px;padding:0 6px;border-radius:999px;border:1px solid color-mix(in srgb,var(--bz-tag-color) 38%,transparent);background:color-mix(in srgb,var(--bz-tag-color) 12%,transparent);color:var(--bz-tag-color)}
+.mi-bazaar .analysis-tag--published{--bz-tag-color:var(--bz-lime)}
+.mi-bazaar .analysis-tag--queued{--bz-tag-color:var(--bz-gold)}
+.mi-bazaar .analysis-tag--running{--bz-tag-color:var(--bz-cyan)}
+.mi-bazaar .analysis-tag--not-triggered{--bz-tag-color:var(--bz-vio)}
+.mi-bazaar .analysis-tag--no-record{--bz-tag-color:var(--bz-muted)}
 .mi-bazaar .daysep{font-family:var(--bz-mono);font-size:var(--bz-fs-9-5);color:var(--bz-cyan);padding:4px 8px 2px;letter-spacing:.06em}
 
 .mi-bazaar .filters{display:flex;gap:5px;flex-wrap:wrap}

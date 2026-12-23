@@ -164,6 +164,30 @@ export const bazaarText = {
       cftcRss: 'CFTC 监管公告',
       xArticles: 'X'
     },
+    analysisState: {
+      label: {
+        published: '已分析',
+        queued: '已排上队',
+        running: '正在分析',
+        notTriggered: '未触发',
+        noRecord: '没有触发记录'
+      },
+      withReason: '{state}：{reason}',
+      reasonUnknown: '原因没记录',
+      aria: '分析状态：{state}',
+      ariaWithReason: '分析状态：{state}，{reason}',
+      reasons: {
+        'sentiment-rules-engine': '规则判断，不触发自动分析',
+        'deep-read-declined': '不值得深读',
+        'sentiment-below-magnitude': '量级不到进列表的门槛',
+        'sentiment-magnitude-absent': '还没有量级判定',
+        'sentiment-no-story-key': '挑不出实体，无法归并',
+        'sentiment-stale': '发布已超过 3 小时',
+        'sentiment-before-enabled': '早于自动分析启用的时刻',
+        'sentiment-invalid-time': '时间读不出来，不判断',
+        'sentiment-no-judgment': '这条新闻的判定暂时读不到'
+      }
+    },
     sensitivity: {
       high: '高',
       medium: '中',
@@ -325,6 +349,30 @@ export const bazaarText = {
       federalReserveRss: 'Federal Reserve press releases',
       cftcRss: 'CFTC regulatory notices',
       xArticles: 'X'
+    },
+    analysisState: {
+      label: {
+        published: 'Analysed',
+        queued: 'Queued',
+        running: 'Analysing',
+        notTriggered: 'Not triggered',
+        noRecord: 'No trigger record'
+      },
+      withReason: '{state}: {reason}',
+      reasonUnknown: 'reason not recorded',
+      aria: 'Analysis status: {state}',
+      ariaWithReason: 'Analysis status: {state}, {reason}',
+      reasons: {
+        'sentiment-rules-engine': 'judged by the fallback rules; not auto-analysed',
+        'deep-read-declined': 'not worth a deeper read',
+        'sentiment-below-magnitude': 'below the list threshold',
+        'sentiment-magnitude-absent': 'no magnitude grade yet',
+        'sentiment-no-story-key': 'no named entities, so it cannot be merged',
+        'sentiment-stale': 'published more than 3 hours ago',
+        'sentiment-before-enabled': 'published before auto analysis was enabled',
+        'sentiment-invalid-time': 'time could not be read, so it is not judged',
+        'sentiment-no-judgment': 'the judgment for this story could not be read'
+      }
     },
     sensitivity: {
       high: 'High',

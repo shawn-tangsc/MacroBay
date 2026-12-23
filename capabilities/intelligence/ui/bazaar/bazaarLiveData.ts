@@ -131,7 +131,8 @@ export function mapBazaarNewsItem(
     bodyChars: 0,
     analyzed: false,
     scored: judgmentState !== 'admission-only',
-    judgmentState
+    judgmentState,
+    ...(item.autoAnalysis === undefined ? {} : { autoAnalysis: item.autoAnalysis })
   }
 }
 
