@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { ExchangeDefinition, InstrumentMeta } from '../contracts/exchangeDefinition'
 import type { ExecutionRecord } from '../contracts/tradeLedger'
 import { reconstructTrades } from '../domain/tradeReconstruction'
+import { fetchTradeData } from './tradeFetch'
 import { binanceExchangeDefinition } from '../sources/exchanges/binance'
 import { okxExchangeDefinition } from '../sources/exchanges/okx'
 import { createInstrumentMetadataStore } from './instrumentMetadataStore'
@@ -339,7 +340,41 @@ describe('交易同步服务（B3-2）', () => {
     expect(sol.reasonCodes).toContain('history-window-truncated')
     expect(ledger.readUnassignedIncome('okx-primary')).toHaveLength(1)
     expect(ledger.readUnassignedIncome('okx-primary')[0]?.reasonCode).toBe('unsupported-income-type')
+    // documented-floor 的 '*' 完成标记已写入；完成位齐全后不再重复 backfill
+    const states = ledger.readBackfillStates('okx-primary')
+    expect(states.find((state) => state.marketKind === 'spot' && state.symbolKey === '*')?.completedAt).toBe(NOW_1)
+    expect(states.find((state) => state.marketKind === 'derivative' && state.symbolKey === '*')?.completedAt).toBe(NOW_1)
+    expect(shouldAdvanceBackfill({
+      definition: okxExchangeDefinition, instruments: OKX_INSTRUMENTS, activeSpot: [], states
+    })).toBe(false)
     ledger.close()
+  })
+
+  it('成交抓取失败原因具体化：-1121 记 unsupported-symbol（该标的跳过不拖垮整批），-1104 记 invalid-request', async () => {
+    const instruments = [BINANCE_INSTRUMENTS[0]!]
+    const callWith = (status: number, body: unknown, pathOnly?: string): typeof fetch => (async (input: RequestInfo | URL) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url)
+      if (pathOnly !== undefined && url.pathname !== pathOnly) return fakeResponse([])
+      return fakeResponse(body, status)
+    }) as unknown as typeof fetch
+    const base = {
+      definition: binanceExchangeDefinition, connectionId: 'binance-primary', nowIso: NOW_1, nowMs: Date.parse(NOW_1),
+      credentials: { apiKey: 'k', apiSecret: 's' }, instruments,
+      windows: { spot: null, derivative: { startMs: Date.parse(NOW_1) - 30 * DAY_MS, endMs: Date.parse(NOW_1) } },
+      spotSymbols: [{ symbol: 'ETHARS', window: null, initialCursor: '0' }],
+      derivativeSymbols: [], source: 'rest-backfill' as const, sleep: async () => undefined
+    }
+    const unsupported = await fetchTradeData({
+      ...base, fetchImpl: callWith(400, { code: -1121, msg: 'Invalid symbol.' }, '/api/v3/myTrades')
+    })
+    expect(unsupported.ok).toBe(true)
+    expect(unsupported.reasonCodes).toEqual([])
+    expect(unsupported.skippedSymbols).toEqual([{ marketKind: 'spot', symbol: 'ETHARS' }])
+    const invalid = await fetchTradeData({
+      ...base, fetchImpl: callWith(400, { code: -1104, msg: 'Not all sent parameters were read.' }, '/api/v3/myTrades')
+    })
+    expect(invalid.ok).toBe(false)
+    expect(invalid.reasonCodes).toEqual(['invalid-request'])
   })
 
   it('游标分页：满页后带 fromId 取下一页，后续页不再带窗口参数；三条成交全部入库', async () => {
@@ -552,16 +587,24 @@ describe('交易同步服务（B3-2）', () => {
       definition: binanceExchangeDefinition, instruments, activeSpot: ['BTCUSDT'],
       states: [...baseStates, state('spot', 'BTCUSDT', NOW_1)]
     })).toBe(false)
-    // OKX documented-floor：'*' 断点未完成 → true；完成后 false
+    // OKX 账户级 fills：documented-floor spot 与 derivative 都用单一 '*' 完成标记；
+    // 仅按 symbol 写入的旧 derivative 行不足以判定完成。
     expect(shouldAdvanceBackfill({
       definition: okxExchangeDefinition, instruments: OKX_INSTRUMENTS, activeSpot: [], states: []
     })).toBe(true)
+    const okxSpotDone = [{ ...state('spot', '*', NOW_1), exchangeId: 'okx' }]
+    expect(shouldAdvanceBackfill({
+      definition: okxExchangeDefinition, instruments: OKX_INSTRUMENTS, activeSpot: [], states: okxSpotDone
+    })).toBe(true)
     expect(shouldAdvanceBackfill({
       definition: okxExchangeDefinition, instruments: OKX_INSTRUMENTS,
-      activeSpot: [], states: OKX_INSTRUMENTS.filter((item) => item.marketKind === 'derivative')
-        .map((item) => ({ ...state('derivative', item.nativeInstrumentId, NOW_1), exchangeId: 'okx' }))
-        .concat([{ ...state('spot', '*', NOW_1), exchangeId: 'okx' }])
+      activeSpot: [], states: [...okxSpotDone, { ...state('derivative', '*', NOW_1), exchangeId: 'okx' }]
     })).toBe(false)
+    expect(shouldAdvanceBackfill({
+      definition: okxExchangeDefinition, instruments: OKX_INSTRUMENTS,
+      activeSpot: [], states: okxSpotDone.concat(OKX_INSTRUMENTS.filter((item) => item.marketKind === 'derivative')
+        .map((item) => ({ ...state('derivative', item.nativeInstrumentId, NOW_1), exchangeId: 'okx' })))
+    })).toBe(true)
   })
 
   it('币安现货跨轮续跑：首轮中途失败保存 resume_trade_id，下一轮从续跑游标继续（不从 0 重跑）', async () => {

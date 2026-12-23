@@ -238,7 +238,7 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
           })
           return { ok: true }
         }
-        const errorCode = outcome.reasonCodes[0] ?? 'unknown'
+        const errorCode = outcome.reasonCodes[0] ?? 'source-unreadable'
         await deps.writeHealth(connectionId, (previous) => Object.freeze({
           ...(previous ?? emptyHealth),
           lastError: Object.freeze({ code: errorCode, at: checkedAt })

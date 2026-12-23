@@ -52,6 +52,21 @@ describe('两所账户快照解析（B2-2）', () => {
     expect(parsed.missingReasons).toContain('missing-field')
   })
 
+  it('币安现货余额映射符号：优先 USDT 计价对，不再取同基础资产的随意计价对（如 ETHARS）', () => {
+    const source = sourceOf(binanceExchangeDefinition, { kind: 'balances', accountScope: 'spot' })
+    const instruments: readonly InstrumentMeta[] = [
+      { exchangeId: 'binance', nativeInstrumentId: 'ETHARS', marketKind: 'spot', baseAsset: 'ETH', quoteAsset: 'ARS', settlementAsset: null, contractSize: null },
+      { exchangeId: 'binance', nativeInstrumentId: 'ETHUSDT', marketKind: 'spot', baseAsset: 'ETH', quoteAsset: 'USDT', settlementAsset: null, contractSize: null },
+      { exchangeId: 'binance', nativeInstrumentId: 'USDTAED', marketKind: 'spot', baseAsset: 'USDT', quoteAsset: 'AED', settlementAsset: null, contractSize: null }
+    ]
+    const parsed = source.parse({ balances: [
+      { asset: 'ETH', free: '1' },
+      { asset: 'USDT', free: '10' }
+    ] }, contextOf(binanceExchangeDefinition, instruments, source))
+    expect(parsed.balances?.[0]).toMatchObject({ asset: 'ETH', nativeInstrumentId: 'ETHUSDT' })
+    expect(parsed.balances?.[1]).toMatchObject({ asset: 'USDT', nativeInstrumentId: null })
+  })
+
   it('币安合约：方向由 positionSide 或 signed positionAmt 决定、名义取绝对值、摘要与元数据映射', () => {
     const source = sourceOf(binanceExchangeDefinition, { kind: 'positions', accountScope: 'derivative' })
     const parsed = source.parse({

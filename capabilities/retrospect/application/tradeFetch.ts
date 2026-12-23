@@ -40,12 +40,16 @@ export type TradeFetchInput = Readonly<{
   sleep?: (ms: number) => Promise<void>
 }>
 
+export type SkippedSymbol = Readonly<{ marketKind: 'spot' | 'derivative'; symbol: string }>
+
 export type TradeFetchResult = Readonly<{
   ok: boolean
   reasonCodes: readonly ReasonCode[]
   rawRecords: readonly RawRecord[]
   executions: readonly ExecutionRecord[]
   incomes: readonly IncomeRecord[]
+  /** 交易所明确拒绝的标的（unsupported-symbol）：该标的本轮跳过但不拖垮整批回补。 */
+  skippedSymbols: readonly SkippedSymbol[]
 }>
 
 type PageContext = Readonly<{
@@ -60,6 +64,16 @@ type PageContext = Readonly<{
 }>
 
 type RawPage = Readonly<{ raw: unknown }> | Readonly<{ failure: ReasonCode }>
+
+function tradeFailureReason(definition: ExchangeDefinition, result: EndpointCallResult): ReasonCode {
+  if (result.ok) return 'unknown'
+  const mapped = result.exchangeCode === null ? undefined : definition.errorMapping.tradeCodes?.[result.exchangeCode]
+  if (mapped !== undefined) return mapped
+  if (result.failure === 'unknown') {
+    return result.exchangeCode === null ? 'source-unreadable' : 'invalid-request'
+  }
+  return result.failure
+}
 
 function queryFor(
   endpoint: ReadOnlyEndpoint, window: TradeFetchWindow | null, cursor: string | null, pageIndex: number
@@ -98,7 +112,7 @@ async function fetchPagesInWindow(
   for (let pageIndex = 0; pageIndex < MAX_PAGES_PER_WINDOW; pageIndex += 1) {
     const query = queryFor(context.endpoint, window, cursor, pageIndex)
     const result = await context.request(context.endpoint, context.nativeInstrumentId, query)
-    if (!result.ok) return [...pages, { failure: result.failure as ReasonCode }]
+    if (!result.ok) return [...pages, { failure: tradeFailureReason(context.definition, result) }]
     pages.push({ raw: result.raw })
     if (paging === undefined) return pages
     const entries = rawEntries(result.raw)
@@ -107,11 +121,11 @@ async function fetchPagesInWindow(
     if (paging.pageParam !== undefined) continue
     const next = paging.nextCursor?.(result.raw) ?? null
     if (next === null) return pages
-    if (seenCursors.has(next)) return [...pages, { failure: 'unknown' as const }]
+    if (seenCursors.has(next)) return [...pages, { failure: 'source-unreadable' as const }]
     seenCursors.add(next)
     cursor = next
   }
-  return [...pages, { failure: 'unknown' as const }]
+  return [...pages, { failure: 'history-window-truncated' as const }]
 }
 
 /** 时间窗超过单次上限（如币安现货 myTrades 要求 <24h）时按窗口上限切块，每块独立分页。 */
@@ -144,6 +158,7 @@ export async function fetchTradeData(input: TradeFetchInput): Promise<TradeFetch
   const rawRecords: RawRecord[] = []
   const executions: ExecutionRecord[] = []
   const incomes: IncomeRecord[] = []
+  const skippedSymbols: SkippedSymbol[] = []
   const rate = definition.rateLimit
   const minIntervalMs = rate.requestsPerWindow > 0 ? rate.windowMs / rate.requestsPerWindow : 0
   let nextAllowedAt = 0
@@ -197,7 +212,15 @@ export async function fetchTradeData(input: TradeFetchInput): Promise<TradeFetch
     }
     const pages = await fetchEndpointPages(pageContext(endpoint, nativeInstrumentId), window, initialCursor)
     for (const page of pages) {
-      if ('failure' in page) { reasons.add(page.failure); break }
+      if ('failure' in page) {
+        if (page.failure === 'unsupported-symbol' && nativeInstrumentId !== undefined
+          && (context.marketKind === 'spot' || context.marketKind === 'derivative')) {
+          skippedSymbols.push({ marketKind: context.marketKind, symbol: nativeInstrumentId })
+        } else {
+          reasons.add(page.failure)
+        }
+        break
+      }
       let drafts
       try {
         drafts = definition.tradeData.parseFills(page.raw, context)
@@ -325,6 +348,7 @@ export async function fetchTradeData(input: TradeFetchInput): Promise<TradeFetch
     reasonCodes: Object.freeze([...reasons]),
     rawRecords: Object.freeze(rawRecords),
     executions: Object.freeze(executions),
-    incomes: Object.freeze(incomes)
+    incomes: Object.freeze(incomes),
+    skippedSymbols: Object.freeze(skippedSymbols)
   })
 }

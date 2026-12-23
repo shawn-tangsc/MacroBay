@@ -152,6 +152,8 @@ export type ExchangeErrorMapping = Readonly<{
   codes: Readonly<Record<string, ConnectionFailureCode>>
   /** 凭证探测成功后，这些错误码表示「只读权限不足」。 */
   permissionCodes: readonly string[]
+  /** 成交/收入抓取专属的错误码 → 具体原因码（如 invalid symbol → unsupported-symbol）。 */
+  tradeCodes?: Readonly<Record<string, ReasonCode>>
 }>
 
 export type ExchangeDefinition = Readonly<{

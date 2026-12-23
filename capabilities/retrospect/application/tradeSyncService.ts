@@ -34,6 +34,11 @@ const DAY_MS = 24 * 60 * 60 * 1_000
 const DERIVATIVE_SYMBOLS_PER_RUN = 10
 
 
+function definitionEndpointsNeedsInstrument(definition: ExchangeDefinition): boolean {
+  return definition.sync.endpoints.fills.some((endpoint) =>
+    endpoint.marketKind === 'derivative' && endpoint.needsInstrument === true)
+}
+
 /** 是否存在尚未走完的长回补队列：定时任务据此先跑 backfill 分轮推进，完成后再 incremental。 */
 export function shouldAdvanceBackfill(input: Readonly<{
   definition: ExchangeDefinition
@@ -44,9 +49,17 @@ export function shouldAdvanceBackfill(input: Readonly<{
   const supportedDerivative = input.instruments
     .filter((instrument) => instrument.marketKind === 'derivative')
     .map((instrument) => instrument.nativeInstrumentId)
-  for (const symbol of supportedDerivative) {
-    const state = input.states.find((item) => item.marketKind === 'derivative' && item.symbolKey === symbol)
-    if (state === undefined || state.completedAt === null) return true
+  const derivativeFills = input.definition.sync.endpoints.fills.filter((endpoint) => endpoint.marketKind === 'derivative')
+  const derivativePerSymbol = derivativeFills.some((endpoint) => endpoint.needsInstrument === true)
+  if (derivativePerSymbol) {
+    for (const symbol of supportedDerivative) {
+      const state = input.states.find((item) => item.marketKind === 'derivative' && item.symbolKey === symbol)
+      if (state === undefined || state.completedAt === null) return true
+    }
+  } else if (derivativeFills.length > 0) {
+    // 账户级成交流（如 OKX fills-history，needsInstrument=false）不按 symbol 抓取：单一 '*' 完成标记。
+    const star = input.states.find((item) => item.marketKind === 'derivative' && item.symbolKey === '*')
+    if (star === undefined || star.completedAt === null) return true
   }
   const spot = input.definition.sync.tradeWindows.spot
   if (spot.mode === 'documented-floor') {
@@ -115,11 +128,23 @@ export async function syncConnectionTradeData(input: Readonly<{
     ...storedDerivative.map((item) => item.nativeInstrumentId)
   ].filter((symbol) => supportedDerivative.has(symbol)))
 
-  // 合约 symbol 队列：增量只查活跃集合（空数组=零请求，不回退全量）；
-  // 回补/重同步按每 symbol 持久化完成位分批推进，预算/轮次用尽后下轮继续。
+  // 合约队列：只对按 symbol 抓取的端点（needsInstrument=true）分批推进；
+  // 账户级成交流（needsInstrument=false）一次抓取覆盖全部合约，用单一 '*' 完成标记。
+  const derivativePerSymbol = definitionEndpointsNeedsInstrument(definition)
   let derivativeSymbolsForFetch: readonly string[]
   if (input.mode === 'incremental') {
     derivativeSymbolsForFetch = [...activeDerivative].sort()
+  } else if (!derivativePerSymbol) {
+    if (input.mode === 'resync') {
+      const previous = ledger.readBackfillStates(connectionId, 'derivative')
+        .find((state) => state.symbolKey === '*')
+      ledger.writeBackfillState({
+        connectionId, exchangeId, marketKind: 'derivative', symbolKey: '*',
+        earliestTradeId: previous?.earliestTradeId ?? null, earliestAt: previous?.earliestAt ?? null,
+        resumeTradeId: null, completedAt: null, updatedAt: input.nowIso
+      })
+    }
+    derivativeSymbolsForFetch = []
   } else {
     let states = ledger.readBackfillStates(connectionId, 'derivative')
     if (input.mode === 'resync') {
@@ -204,7 +229,11 @@ export async function syncConnectionTradeData(input: Readonly<{
     finishedAt: null, counts: { fetched: 0, inserted: 0, duplicates: 0 }, failureReasonCode: null
   })
 
-  const persistSpotBackfill = (ok: boolean, fetchedExecutions: readonly ExecutionRecord[]): void => {
+  const persistSpotBackfill = (
+    ok: boolean,
+    fetchedExecutions: readonly ExecutionRecord[],
+    skippedSpotSymbols: ReadonlySet<string> = new Set()
+  ): void => {
     if (input.mode === 'incremental') return
     const allSpot = ledger.listExecutions(connectionId).filter((item) => item.marketKind === 'spot')
     const states = ledger.readBackfillStates(connectionId, 'spot')
@@ -237,6 +266,7 @@ export async function syncConnectionTradeData(input: Readonly<{
       const previous = states.find((item) => item.symbolKey === symbol)
       // 续跑游标只按本轮该 symbol 的取数进度前进（起始游标 + 本轮实际返回的成交），
       // 绝不读账本全量最大 id：账本里可能已有更近期的记录，否则会跳过中间未取的历史段。
+      const skipped = skippedSpotSymbols.has(symbol)
       const startCursor = spotFetches.get(symbol) ?? '0'
       let maxFetchedId: number | null = null
       for (const row of fetchedExecutions) {
@@ -249,12 +279,12 @@ export async function syncConnectionTradeData(input: Readonly<{
       const advanced = maxFetchedId !== null && (startNumeric === null || maxFetchedId >= startNumeric)
         ? String(maxFetchedId + 1)
         : startCursor
-      const resumeTradeId = ok ? null : advanced
+      const resumeTradeId = ok || skipped ? null : advanced
       ledger.writeBackfillState({
         connectionId, exchangeId, marketKind: 'spot', symbolKey: symbol,
         earliestTradeId: sorted[0]?.exchangeRecordId ?? previous?.earliestTradeId ?? null,
         earliestAt: sorted[0]?.occurredAt ?? previous?.earliestAt ?? null,
-        resumeTradeId, completedAt: ok ? input.nowIso : null, updatedAt: input.nowIso
+        resumeTradeId, completedAt: ok || skipped ? input.nowIso : null, updatedAt: input.nowIso
       })
     }
   }
@@ -289,8 +319,10 @@ export async function syncConnectionTradeData(input: Readonly<{
     }
 
     if (!fetched.ok) {
-      persistSpotBackfill(false, fetched.executions)
-      ledger.finishSyncRun(runId, 'failed', counts, input.nowIso, fetched.reasonCodes[0] ?? 'unknown')
+      persistSpotBackfill(false, fetched.executions, new Set(
+        fetched.skippedSymbols.filter((item) => item.marketKind === 'spot').map((item) => item.symbol)
+      ))
+      ledger.finishSyncRun(runId, 'failed', counts, input.nowIso, fetched.reasonCodes[0] ?? 'source-unreadable')
       return Object.freeze({
         runId, status: 'failed' as const, counts, reasonCodes: fetched.reasonCodes, applied: false
       })
@@ -318,22 +350,39 @@ export async function syncConnectionTradeData(input: Readonly<{
     })
 
     // 现货回补状态（覆盖说明的派生输入）：只记事实最早点、续跑游标与完成时刻，不编造。
-    persistSpotBackfill(true, fetched.executions)
+    persistSpotBackfill(true, fetched.executions, new Set(
+      fetched.skippedSymbols.filter((item) => item.marketKind === 'spot').map((item) => item.symbol)
+    ))
     if (input.mode !== 'incremental') {
       const derivativeExecutions = executions.filter((item) => item.marketKind === 'derivative')
-      for (const symbol of derivativeSymbolsForFetch) {
-        const rows = derivativeExecutions.filter((item) => item.nativeInstrumentId === symbol)
+      if (!derivativePerSymbol) {
+        const rows = derivativeExecutions
           .slice().sort((left, right) => left.occurredAt.localeCompare(right.occurredAt))
         const previous = ledger.readBackfillStates(connectionId, 'derivative')
-          .find((state) => state.symbolKey === symbol)
+          .find((state) => state.symbolKey === '*')
         ledger.writeBackfillState({
-          connectionId, exchangeId, marketKind: 'derivative', symbolKey: symbol,
+          connectionId, exchangeId, marketKind: 'derivative', symbolKey: '*',
           earliestTradeId: rows[0]?.exchangeRecordId ?? previous?.earliestTradeId ?? null,
           earliestAt: rows[0]?.occurredAt ?? previous?.earliestAt ?? null,
           resumeTradeId: null,
           completedAt: input.nowIso,
           updatedAt: input.nowIso
         })
+      } else {
+        for (const symbol of derivativeSymbolsForFetch) {
+          const rows = derivativeExecutions.filter((item) => item.nativeInstrumentId === symbol)
+            .slice().sort((left, right) => left.occurredAt.localeCompare(right.occurredAt))
+          const previous = ledger.readBackfillStates(connectionId, 'derivative')
+            .find((state) => state.symbolKey === symbol)
+          ledger.writeBackfillState({
+            connectionId, exchangeId, marketKind: 'derivative', symbolKey: symbol,
+            earliestTradeId: rows[0]?.exchangeRecordId ?? previous?.earliestTradeId ?? null,
+            earliestAt: rows[0]?.occurredAt ?? previous?.earliestAt ?? null,
+            resumeTradeId: null,
+            completedAt: input.nowIso,
+            updatedAt: input.nowIso
+          })
+        }
       }
     }
 

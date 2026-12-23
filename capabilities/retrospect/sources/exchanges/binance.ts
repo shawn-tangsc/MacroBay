@@ -168,8 +168,16 @@ function parseInstruments(raw: unknown, marketKind: 'spot' | 'derivative'): read
   return Object.freeze(items)
 }
 
+/** 现货余额对应的下单/成交符号：优先主计价 USDT，其次 USDC；不再取该基础资产的第一个随意计价对（如 ETHARS）。 */
+const SPOT_BALANCE_QUOTE_PREFERENCE = ['USDT', 'USDC'] as const
+
 function binanceSpotInstrumentOf(context: SnapshotParseContext, asset: string): string | null {
-  return context.instruments.find((item) => item.marketKind === 'spot' && item.baseAsset === asset)?.nativeInstrumentId ?? null
+  for (const quote of SPOT_BALANCE_QUOTE_PREFERENCE) {
+    const matched = context.instruments.find((item) =>
+      item.marketKind === 'spot' && item.baseAsset === asset && item.quoteAsset === quote)
+    if (matched !== undefined) return matched.nativeInstrumentId
+  }
+  return null
 }
 
 function parseBinanceSpotSnapshot(raw: unknown, context: SnapshotParseContext): ParsedSnapshotAccount {
@@ -451,7 +459,16 @@ export const binanceExchangeDefinition: ExchangeDefinition = Object.freeze({
       '-1001': 'exchange-unavailable' as const,
       '-1121': 'unknown' as const
     }),
-    permissionCodes: Object.freeze(['-2015'])
+    permissionCodes: Object.freeze(['-2015']),
+    tradeCodes: Object.freeze({
+      '-1121': 'unsupported-symbol' as const,
+      '-1100': 'invalid-request' as const,
+      '-1102': 'invalid-request' as const,
+      '-1104': 'invalid-request' as const,
+      '-1123': 'invalid-request' as const,
+      '-1130': 'invalid-request' as const,
+      '-1021': 'invalid-request' as const
+    })
   }),
   probeInstrumentId: 'BTCUSDT',
   tradeData: Object.freeze({

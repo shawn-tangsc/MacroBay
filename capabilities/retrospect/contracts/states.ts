@@ -117,6 +117,8 @@ export const REASON_CODES = [
   'instrument-metadata-unavailable',
   'unsupported-income-type',
   'unsupported-market',
+  'unsupported-symbol',
+  'invalid-request',
   'no-matching-trade',
   'multiple-candidates',
   'no-open-lifecycle',
