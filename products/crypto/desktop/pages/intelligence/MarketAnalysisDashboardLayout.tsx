@@ -19,6 +19,7 @@ import {
   useAnalysisDrawerDrag,
   useAnalysisDrawerWheel
 } from '@capabilities/briefing/ui'
+import { EventTradeConclusionCard } from '@capabilities/event-trade/ui'
 import { sideLayersCoverDrawer, useSideLayerOrder } from './sideLayerOrder'
 import type { CrossAssetEventLine } from '@capabilities/market-watch/ui'
 import { chartEventSelection, openEventDetailThenRecord, type SelectedCalendarEvent } from '@capabilities/event-watch/ui'
@@ -371,5 +372,6 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
         {analysisDrawerOpen ? hallNode : null}
       </AnalysisDrawerSurface>
       : null}
+    {conclusionHost === null ? null : createPortal(<EventTradeConclusionCard />, conclusionHost)}
   </div>
 }

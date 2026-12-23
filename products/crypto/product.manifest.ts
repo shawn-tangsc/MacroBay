@@ -82,6 +82,17 @@ export const cryptoProductManifest = {
         hidden: true,
         capabilityId: 'event-watch',
         module: './desktop/pages/ox-workbench'
+      },
+      {
+        // 辰龙 · 事件工作台（2026-12-24 用户定）：整页静态版式，后续逐块接真实读口；
+        // 隐藏页只由首页辰龙节点按 capabilityId 打开（辰龙仍属 macro-research）。
+        id: 'dragon-workbench',
+        title: { 'zh-CN': '辰龙 · 事件工作台', 'en-US': 'Dragon · Event Workbench' },
+        icon: 'chart-candlestick',
+        order: 60,
+        hidden: true,
+        capabilityId: 'macro-research',
+        module: './desktop/pages/dragon-workbench'
       }
     ],
     /* 首页真实模式的页头动作（§9.12，用户 2026-12-18 真机）：立即分析 + 生成帖子。

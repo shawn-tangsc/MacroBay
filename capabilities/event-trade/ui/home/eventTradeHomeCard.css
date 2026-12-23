@@ -1,0 +1,110 @@
+/* 辰龙 · 首页结论卡（静态版第一阶段的卡槽语言：沿用工作台深色 token 语义） */
+.et-home-card {
+  --et-bg: #0a0816;
+  --et-border: #8c78ff38;
+  --et-text: #eef2ff;
+  --et-muted: #9aa3c7;
+  --et-cyan: #3dfff0;
+  --et-lime: #7cff6b;
+  --et-gold: #ffd36b;
+  --et-fs-1: 11px;
+  --et-fs-2: 12px;
+  --et-fs-3: 10px;
+  --et-fs-4: 11.5px;
+  --et-fs-5: 13px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--et-border);
+  background: linear-gradient(160deg, #b48cff14, var(--et-bg) 60%);
+  color: var(--et-text);
+}
+
+.et-home-card__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--et-fs-1);
+  color: var(--et-muted);
+  letter-spacing: 0.02em;
+}
+
+.et-home-card__head h3 {
+  margin: 0;
+  font-size: var(--et-fs-2);
+  font-weight: 650;
+  color: var(--et-text);
+}
+
+.et-home-card__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--et-lime);
+  box-shadow: 0 0 8px var(--et-lime);
+}
+
+.et-home-card__badge {
+  margin-left: auto;
+  font-size: var(--et-fs-3);
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid #7cff6b66;
+  color: var(--et-lime);
+}
+
+.et-home-card__list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.et-home-card__row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 8px;
+  border-top: 1px solid #8c78ff1f;
+}
+
+.et-home-card__row:first-child { border-top: 0; padding-top: 0; }
+
+.et-home-card__event {
+  font-size: var(--et-fs-4);
+  color: var(--et-text);
+  font-weight: 600;
+}
+
+.et-home-card__action {
+  font-size: var(--et-fs-5);
+  font-weight: 650;
+  color: var(--et-cyan);
+}
+
+.et-home-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--et-fs-3);
+  color: var(--et-muted);
+}
+
+.et-home-card__expiry {
+  font-size: var(--et-fs-3);
+  color: var(--et-gold);
+}
+
+.et-home-card__stop {
+  font-size: var(--et-fs-3);
+  color: var(--et-muted);
+  line-height: 1.4;
+}
+
+.et-home-card__more {
+  margin-top: 8px;
+  font-size: var(--et-fs-3);
+  color: var(--et-muted);
+  text-align: right;
+}

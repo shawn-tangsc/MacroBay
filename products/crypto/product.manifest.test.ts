@@ -76,6 +76,16 @@ describe('market-intelligence product manifest', () => {
         hidden: true,
         capabilityId: 'event-watch',
         module: './desktop/pages/ox-workbench'
+      },
+      {
+        // 辰龙 · 事件工作台：路由级隐藏页，首页辰龙节点按 capabilityId 打开（辰龙属 macro-research）。
+        id: 'dragon-workbench',
+        title: { 'zh-CN': '辰龙 · 事件工作台', 'en-US': 'Dragon · Event Workbench' },
+        icon: 'chart-candlestick',
+        order: 60,
+        hidden: true,
+        capabilityId: 'macro-research',
+        module: './desktop/pages/dragon-workbench'
       }
     ])
 
@@ -107,6 +117,12 @@ describe('market-intelligence product manifest', () => {
       hidden: true,
       capabilityId: 'event-watch',
       routePath: '/crypto/ox-workbench'
+    })
+    expect(productMenuEntries.find((entry) => entry.id === 'crypto.dragon-workbench')).toMatchObject({
+      productId: 'crypto',
+      hidden: true,
+      capabilityId: 'macro-research',
+      routePath: '/crypto/dragon-workbench'
     })
     expect(productMenuEntries
       .filter((entry) => entry.productId === 'crypto' && (!('hidden' in entry) || entry.hidden !== true))

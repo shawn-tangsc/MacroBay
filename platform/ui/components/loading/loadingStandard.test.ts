@@ -37,6 +37,11 @@ const DESIGNED_MOTION_EXCEPTIONS: ReadonlyArray<{ path: string; reason: string }
     path: 'capabilities/derivatives/ui/cockpit/detail/dogDetail.css',
     reason:
       '戌狗详情页设计稿的常驻装饰动效 1:1（脉冲/呼吸/扫描/全息盘/光晕，用户 2026-12-22 定样式与动画不改设计），带 prefers-reduced-motion 停动（dcdaa5222）'
+  },
+  {
+    path: 'capabilities/event-trade/ui/workbench/dragonWorkbench.css',
+    reason:
+      '辰龙工作台 12-24 设计稿的常驻装饰动效 1:1（立绘呼吸/全息盘三环/舞台脉冲，用户 2026-12-24 定静态版照稿），带 prefers-reduced-motion 停动与页签不活动 paused'
   }
 ]
 function walk(root: string, extensions: readonly string[]): string[] {
