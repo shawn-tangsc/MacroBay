@@ -48,6 +48,8 @@ import {
 } from '@capabilities/sentiment'
 import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
 import { createIntelligenceEventPublisher } from './intelligenceEventPublisher'
+import { createMonkeyHandoffStore, monkeyHandoffStorePolicy, type MonkeyHandoffStore } from '../store/monkeyHandoffStore'
+import type { MonkeyHandoffRecord, MonkeyHandoffWriteRecord } from '../contracts/monkeyHandoff'
 import { intelligenceNewItemQueuedJobIds } from './newItemQueuedJobs'
 import { createIntelligenceSquareHotTopicsRuntime } from './squareHotTopicsRuntime'
 import { createBloggerFeedReader } from '../x-bloggers/bloggerFeedRead'
@@ -118,6 +120,10 @@ export type IntelligenceSelfRuntime = Readonly<{
   sourcesService: IntelligenceSourcesService
   profileStore: SourceProfileStore
   newsStore: () => NewsSentimentStore | undefined
+  /** 申猴 → 辰龙 交接记录库（独立 SQLite；打不开时 undefined，读写显式失败）。 */
+  monkeyHandoffStore: MonkeyHandoffStore | undefined
+  /** 唯一写入出口：确定性 upsert（同 eventKey 幂等升级）→ 发布最小指针事件。 */
+  upsertMonkeyHandoff: (input: MonkeyHandoffWriteRecord) => Promise<MonkeyHandoffRecord>
   storageReason: () => NewsSentimentStorageReason | undefined
   readPort: IntelligenceReadPort
   reads: {
@@ -237,6 +243,9 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     sourceItems: sourceItemReader,
     queuedJobsForNewItems: intelligenceNewItemQueuedJobIds()
   }
+  const eventPublisher = ports.eventBusRuntime === undefined
+    ? undefined
+    : createIntelligenceEventPublisher(ports.eventBusRuntime, ports.productId)
   const pipelineStatePath = join(dataDir, 'intelligence-pipeline-state.json')
   const pipeline = createIntelligencePipeline({
     bindings,
@@ -250,7 +259,7 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     runtimeStateStorage: createIntelligenceRuntimeStateJsonStorage(join(dataDir, 'intelligence-runtime-state.json')),
     runtimeStateHistorySnapshot: readIntelligenceRuntimeStateHistorySync(join(dataDir, 'intelligence-runtime-state-history.json')),
     runtimeStateHistoryStorage: createIntelligenceRuntimeStateHistoryJsonStorage(join(dataDir, 'intelligence-runtime-state-history.json')),
-    ...(ports.eventBusRuntime === undefined ? {} : { eventPublisher: createIntelligenceEventPublisher(ports.eventBusRuntime, ports.productId) }),
+    ...(eventPublisher === undefined ? {} : { eventPublisher }),
     ...(ports.notifications === undefined ? {} : {
       clearAlarmByIdentity: async (input: Readonly<{ eventTypeId: string; dedupeVars: Readonly<Record<string, string>> }>) => {
         ports.notifications?.clearAlarmByIdentity(input as never)
@@ -285,6 +294,22 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
   } catch (error) {
     storageReason = newsSentimentReasonOf(error)
     newsSentimentStore = undefined
+  }
+  const clock = ports.now ?? (() => new Date().toISOString())
+  let monkeyHandoffStore: MonkeyHandoffStore | undefined
+  try {
+    monkeyHandoffStore = createMonkeyHandoffStore(join(dataDir, monkeyHandoffStorePolicy.fileName), { now: clock })
+  } catch (error) {
+    ports.log?.('error', 'monkey-handoff-store-open-failed', {
+      error: error instanceof Error ? error.message : String(error)
+    })
+    monkeyHandoffStore = undefined
+  }
+  const upsertMonkeyHandoff = async (input: MonkeyHandoffWriteRecord): Promise<MonkeyHandoffRecord> => {
+    if (monkeyHandoffStore === undefined) throw new Error('monkey-handoff-store-unavailable')
+    const record = monkeyHandoffStore.upsert(input)
+    if (eventPublisher !== undefined) await eventPublisher.publishMonkeyHandoff(record)
+    return record
   }
   const newsJudgementOf = createWorkLogNewsJudgement({
     storeOf: () => newsSentimentStore,
@@ -458,6 +483,8 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     translationService,
     profileStore,
     newsStore: () => newsSentimentStore,
+    monkeyHandoffStore,
+    upsertMonkeyHandoff,
     storageReason: () => storageReason,
     readPort,
     reads: {

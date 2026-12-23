@@ -2,6 +2,11 @@ import type { IntelligenceItem } from '../schema/intelligenceItem'
 import type { MetricIntelligenceEvent } from '../schema/intelligenceMetricEvent'
 import type { NewsSentimentQuery, NewsSentimentRecord } from '../schema/newsSentiment'
 import type { NewsSentimentView } from '../contracts/newsSentimentUiContracts'
+import type {
+  MonkeyHandoffReadInput,
+  MonkeyHandoffReadPage,
+  MonkeyHandoffReadPort
+} from '../contracts/monkeyHandoff'
 import type { NewsWorkLogJudgement } from '../contracts/newsWorkLogContent'
 import type { PersistedNewsItemReader } from '../store/persistedNewsItemReader'
 import type {
@@ -21,6 +26,7 @@ import {
 import { SQUARE_HOT_TOPICS_SOURCE_ID } from '../square-hot-topics/squareHotTopicsJob'
 import { postNewsReadPort, type NewsPostReadPort } from '../news-sentiment/postNewsReadPort'
 import { createNewsSentimentRetentionTarget } from '../news-sentiment/newsSentimentRetention'
+import { createMonkeyHandoffRetentionTarget } from '../store/monkeyHandoffStore'
 import { decideItemTriggerSeverity, isNewsSeveritySource } from '../analysis/analysisItemSeverity'
 import {
   createIntelligenceReadPort,
@@ -42,6 +48,9 @@ export type IntelligenceReadPorts = Readonly<{
   getEvidenceExcerpt: IntelligenceReadPort['getEvidenceExcerpt']
   getSourceHealth: IntelligenceReadPort['getSourceHealth']
   queryNewsSentiment: (input: NewsSentimentQuery) => Promise<NewsSentimentView>
+  /** 申猴 → 辰龙 交接读口：两个方法不合并（event 仅 handoff，lead 仅 lead）。 */
+  queryMonkeyHandoffEvents: (input?: MonkeyHandoffReadInput) => Promise<MonkeyHandoffReadPage>
+  queryMonkeyHandoffLeads: (input?: MonkeyHandoffReadInput) => Promise<MonkeyHandoffReadPage>
   listItems: () => readonly IntelligenceItem[]
   listRevisions: () => readonly Readonly<{ itemId: string; detectedAt: string }>[]
   listLatestNewsSentiment: (itemId: string, asOf: string) => NewsSentimentRecord | undefined
@@ -121,6 +130,18 @@ export const queryNewsSentiment = async (input: NewsSentimentQuery): Promise<New
   }
 }
 
+function requireMonkeyHandoffStore() {
+  const store = configuredIntelligenceSelfRuntime()?.monkeyHandoffStore
+  if (store === undefined) throw new Error('monkey-handoff-store-unavailable')
+  return store
+}
+
+export const queryMonkeyHandoffEvents: IntelligenceReadPorts['queryMonkeyHandoffEvents'] = async (input) =>
+  requireMonkeyHandoffStore().queryEvents(input)
+
+export const queryMonkeyHandoffLeads: IntelligenceReadPorts['queryMonkeyHandoffLeads'] = async (input) =>
+  requireMonkeyHandoffStore().queryLeads(input)
+
 export const listItems: IntelligenceReadPorts['listItems'] = () =>
   configuredIntelligenceRuntime()?.reads.listItems() ?? []
 export const listRevisions: IntelligenceReadPorts['listRevisions'] = () =>
@@ -138,6 +159,8 @@ export const intelligenceReadPorts: IntelligenceReadPorts = Object.freeze({
   getEvidenceExcerpt,
   getSourceHealth,
   queryNewsSentiment,
+  queryMonkeyHandoffEvents,
+  queryMonkeyHandoffLeads,
   listItems,
   listRevisions,
   listLatestNewsSentiment,
@@ -150,7 +173,30 @@ export const intelligenceReadPorts: IntelligenceReadPorts = Object.freeze({
   },
   get newsRetentionTarget() {
     const store = configuredNewsRetentionStore()
-    return store === undefined ? undefined : createNewsSentimentRetentionTarget(store)
+    const newsTarget = store === undefined ? undefined : createNewsSentimentRetentionTarget(store)
+    const handoffStore = configuredIntelligenceSelfRuntime()?.monkeyHandoffStore
+    const handoffTarget = handoffStore === undefined ? undefined : createMonkeyHandoffRetentionTarget(handoffStore)
+    if (newsTarget !== undefined && handoffTarget === undefined) return newsTarget
+    if (newsTarget === undefined && handoffTarget !== undefined) return handoffTarget
+    if (newsTarget === undefined) return undefined
+    const news = newsTarget
+    const handoffs = handoffTarget!
+    return {
+      retention: (input: Parameters<RetainedStore['retention']>[0]) => {
+        const left = news.retention(input)
+        const right = handoffs.retention(input)
+        return {
+          thinned: left.thinned + right.thinned,
+          deleted: left.deleted + right.deleted,
+          oldestKeptAtMs: null,
+          capped: left.capped || right.capped
+        }
+      },
+      note: (key: string, value: string) => {
+        news.note(key, value)
+        handoffs.note(key, value)
+      }
+    }
   },
   get sourceProfileStore() {
     return configuredIntelligenceSelfRuntime()?.profileStore

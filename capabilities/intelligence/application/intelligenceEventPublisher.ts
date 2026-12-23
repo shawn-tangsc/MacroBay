@@ -1,4 +1,10 @@
 import type { EventBusRuntime } from '@platform/message-bus'
+import {
+  MONKEY_HANDOFF_EVENT_SCHEMA_VERSION,
+  MONKEY_HANDOFF_EVENT_TOPIC,
+  type MonkeyHandoffEventPayload,
+  type MonkeyHandoffRecord
+} from '../contracts/monkeyHandoff'
 
 import type { IntelligenceEventCluster } from '@capabilities/intelligence'
 import type { IntelligenceItem } from '@capabilities/intelligence'
@@ -39,6 +45,8 @@ export type IntelligenceEventPublisher = {
     health: IntelligenceEventSourceHealth
     previousStatus?: IntelligenceEventSourceHealth['runtimeStatus']
   }) => Promise<void>
+  /** 申猴交接记录 upsert 后发布最小指针（每 revision 一条幂等键）；事件只做唤醒，辰龙读读口为准。 */
+  publishMonkeyHandoff: (record: MonkeyHandoffRecord) => Promise<void>
 }
 
 export function createIntelligenceEventPublisher(
@@ -150,6 +158,25 @@ export function createIntelligenceEventPublisher(
         schemaVersion: INTELLIGENCE_EVENT_SCHEMA_VERSION,
         idempotencyKey: `${productId}:source-health:${health.sourceId}:${health.runtimeStatus}:${payload.changedAt}:v${INTELLIGENCE_EVENT_SCHEMA_VERSION}`,
         occurredAt: payload.changedAt,
+        payload
+      })
+    },
+
+    async publishMonkeyHandoff(record) {
+      const payload: MonkeyHandoffEventPayload = {
+        handoffId: record.handoffId,
+        eventKey: record.eventKey,
+        handoffKind: record.handoffKind,
+        ...(record.handoffKind === 'event' ? { handoffDecision: record.handoffDecision } : {}),
+        revision: record.revision,
+        updatedAt: record.updatedAt
+      }
+      await eventBus.publishDurably({
+        topic: MONKEY_HANDOFF_EVENT_TOPIC,
+        producer: { owner: 'product', productId },
+        schemaVersion: MONKEY_HANDOFF_EVENT_SCHEMA_VERSION,
+        idempotencyKey: `${productId}:monkey.handoff:${record.eventKey}:r${record.revision}`,
+        occurredAt: record.updatedAt,
         payload
       })
     }

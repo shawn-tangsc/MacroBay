@@ -186,6 +186,7 @@ export type { NewsWorkLogContent, NewsWorkLogJudgement } from './contracts/newsW
 export * from './contracts/newsDeepReviewPackage'
 export * from './contracts/newsEventKindLabels'
 export * from './contracts/intelligenceEvents'
+export * from './contracts/monkeyHandoff'
 export * from './contracts/intelligenceQueryContracts'
 export { newsQualityCriteria } from './contracts/newsQualityCriteria'
 export { newsBudgetLimits } from './contracts/newsBudgetLimits'
@@ -453,6 +454,12 @@ export {
   type MonkeyNewsWorkRow,
   type MonkeyWorkStatus
 } from './store/monkeyNewsWorkStore'
+export {
+  createMonkeyHandoffStore,
+  createMonkeyHandoffRetentionTarget,
+  monkeyHandoffStorePolicy,
+  type MonkeyHandoffStore
+} from './store/monkeyHandoffStore'
 export {
   NEWS_DIGEST_BOT,
   NEWS_DIGEST_QUESTION,
