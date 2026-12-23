@@ -303,4 +303,16 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     registerHallSurfacesPort(port)
     expect(hallSurfaceEntryOf('we-media')).toMatchObject({ state: 'open' })
   })
+
+  it('工作记录窄档（≤1240）列表不压成 0 高：.worklog{flex:none} + .worklog-list{flex:0 0 auto;max-height:200px}', () => {
+    const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
+    const start = css.indexOf('@container newsroom (max-width: 1240px)')
+    expect(start).toBeGreaterThan(-1)
+    const block = css.slice(start, css.indexOf('\n}', start))
+    expect(block).toContain('.we-newsroom .worklog{flex:none}')
+    expect(block).toContain('.we-newsroom .worklog-list{flex:0 0 auto;max-height:200px}')
+    // 宽档（≥1241）仍填满剩余高度、内部滚动。
+    expect(css).toContain('.we-newsroom .worklog{position:relative;z-index:3;flex:1 1 auto;min-height:0')
+    expect(css).toContain('.we-newsroom .worklog-list{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden')
+  })
 })
