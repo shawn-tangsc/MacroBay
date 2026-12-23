@@ -130,8 +130,9 @@
   --bz-fw-700: 700;
 }
 .mi-bazaar, .mi-bazaar *{box-sizing:border-box;margin:0;padding:0}
-/* 通用重置只管本页自绘按钮；平台 IconButton（.icon-button）保留组件自身的颜色/悬停/焦点。 */
-.mi-bazaar button:not(.icon-button){font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+/* 通用重置只管本页自绘按钮；平台 IconButton（.icon-button）保留组件自身的颜色/悬停/焦点。
+   :where() 内不计优先级，重置保持 (0,1,1)，不压过 .hot-card/.news-item/错误态按钮等 (0,2,0) 规则。 */
+.mi-bazaar button:not(:where(.icon-button)){font:inherit;color:inherit;background:none;border:none;cursor:pointer}
 
 
 

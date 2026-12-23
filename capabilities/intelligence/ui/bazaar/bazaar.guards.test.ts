@@ -423,10 +423,37 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(surface).not.toContain('onOpenSettings')
   })
 
-  it('通用 button 重置不作用到平台 IconButton；齿轮用平台默认色，抽屉标题行暗底特例仅限 header', () => {
+  it('通用 button 重置排除平台 IconButton 且保持 (0,1,1) 低优先级；齿轮用平台默认色，抽屉标题行暗底特例仅限 header', () => {
     const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
-    expect(css).toContain('.mi-bazaar button:not(.icon-button){font:inherit;color:inherit;background:none;border:none;cursor:pointer}')
+    expect(css).toContain('.mi-bazaar button:not(:where(.icon-button)){font:inherit;color:inherit;background:none;border:none;cursor:pointer}')
     expect(css).not.toMatch(/\.mi-bazaar button\{/u)
+    // 不允许用不带 :where 的 :not(.icon-button)：那会把重置抬到 (0,2,1)，压过热点卡/舆情行/错误态按钮。
+    expect(css).not.toContain('.mi-bazaar button:not(.icon-button)')
+    const resetLine = css.split('\n').find((line) => line.startsWith('.mi-bazaar button:not('))
+    expect(resetLine).toBeDefined()
+    const resetSelector = resetLine!.slice(0, resetLine!.indexOf('{'))
+    const specificity = (selector: string): readonly [number, number, number] => {
+      let text = selector.replace(/:where\([^()]*\)/gu, ' ')
+      text = text.replace(/:(?:not|is)\(([^()]*)\)/gu, ' $1 ')
+      const ids = (text.match(/#[A-Za-z_][\w-]*/gu) ?? []).length
+      const classes = (text.match(/\.[A-Za-z_][\w-]*|\[[^\]]*\]/gu) ?? []).length
+      const rest = text.replace(/#[A-Za-z_][\w-]*|\.[A-Za-z_][\w-]*|\[[^\]]*\]|:[A-Za-z-]+(?:\([^)]*\))?/gu, ' ')
+      const elements = rest.split(/[\s>+~]+/u).filter((token) => token !== '' && token !== '*').length
+      return [ids, classes, elements]
+    }
+    const compare = (left: readonly [number, number, number], right: readonly [number, number, number]): number =>
+      left[0] - right[0] || left[1] - right[1] || left[2] - right[2]
+    const reset = specificity(resetSelector)
+    expect(reset).toEqual([0, 1, 1])
+    // 本页自绘按钮与平台错误态按钮的规则至少是 (0,2,0)，必须高于通用重置才能保留默认底/边框/强调色。
+    for (const competitor of [
+      '.mi-bazaar .hot-card',
+      '.mi-bazaar .news-item',
+      '.mi-bazaar .filters button',
+      '.state-view--error .state-view__action'
+    ]) {
+      expect(compare(reset, specificity(competitor)), competitor).toBeLessThan(0)
+    }
     // 本页顶栏/齿轮不写颜色覆盖（平台 IconButton 给 --muted / hover / focus）。
     expect(css).not.toMatch(/\.mi-bazaar \.(?:top|pills)[^{]*\.icon-button/u)
     // 既有抽屉标题行暗底特例仍保留，且不扩散到抽屉正文（正文里的 IconButton 不在本页）。
