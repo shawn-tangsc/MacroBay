@@ -217,7 +217,7 @@ describe('S2 derivatives hooks 驱动 golden 四项对拍', () => {
             },
             profileLabels: { triggerMacro: '宏观', triggerSentiment: '舆情', holdings: '持仓', funding: '费率' },
             extras: {
-              profile: { id: '06-positioning@1', text: profileText }
+              profile: { id: '06-positioning@2', text: profileText }
             },
             callbacks: {
               isMarketReactionFact: fact => isMarketReactionFact({ metric: fact.metric, freshness: fact.freshness ?? '' }),

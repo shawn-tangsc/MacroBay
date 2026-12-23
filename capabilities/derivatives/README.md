@@ -352,7 +352,7 @@ derivatives 成员已在 `ee7c4ecdc` / `8838eb4f9` 删除，旧产品查询壳�
   无小弟。纯数据，不 import 实现；角色行由本包唯一声明，漂移由产品侧
   `derivativesPackageManifest.test.ts` 钉住。
 - `skills/positioning/SKILL.md` —— 戌狗技能：逐资产四步（四象限 → 只用大户持仓比 → 费率符号与松紧 → 下一拍看什么），
-  含精度、触发+冷却、失败与记录口径；产品 `contracts/agentSkills.ts` 的 `positioning-skill-v1.module` 指向
+  含精度、触发+冷却、失败与记录口径；产品 `contracts/agentSkills.ts` 的 `positioning-skill-v2.module` 指向
   `@capabilities/derivatives/skills/positioning`。同目录 `positioningSkillSteps.test.ts` 是它的静态守卫。
 
 ### `jobs/` / `health/` / `entry/`

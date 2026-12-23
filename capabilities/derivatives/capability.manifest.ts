@@ -17,7 +17,7 @@ import { derivativesSourceEntries } from './sources/entries'
 import {
   DERIVATIVES_DOG_AGENT_ID, derivativesAgentDeclarations, type DerivativesAgentDeclaration
 } from './agents/roles'
-import { FUTURES_CROWDING_JOB_IDS } from './contracts/derivativesIdentity'
+import { FUTURES_CROWDING_JOB_IDS, POSITIONING_SIGNAL_JOB_ID } from './contracts/derivativesIdentity'
 import { DERIVATIVES_PUBLIC_QUERY_METHODS } from './contracts/publicQueryMethods'
 
 export { DERIVATIVES_DOG_AGENT_ID, derivativesAgentDeclarations, type DerivativesAgentDeclaration }
@@ -133,7 +133,8 @@ export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Obje
   jobs: Object.freeze([
     Object.freeze({ id: FUTURES_CROWDING_JOB_IDS.ratio }),
     Object.freeze({ id: FUTURES_CROWDING_JOB_IDS.footprint }),
-    Object.freeze({ id: FUTURES_CROWDING_JOB_IDS.liquidation })
+    Object.freeze({ id: FUTURES_CROWDING_JOB_IDS.liquidation }),
+    Object.freeze({ id: POSITIONING_SIGNAL_JOB_ID })
   ]),
   /** 源项配置（S4）：positioning 四格 + quotes 的 BTC/ETH/纳指三格。 */
   settings: Object.freeze([

@@ -193,6 +193,9 @@ export const capabilityRegistry = [
         },
         {
           "id": "market-intelligence.collect-futures-crowding-liquidation"
+        },
+        {
+          "id": "market-intelligence.positioning-signals"
         }
       ],
       "texts": {

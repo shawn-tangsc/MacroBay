@@ -7,6 +7,7 @@ import { DERIVATIVES_PRODUCT_ID, derivativesJobId } from '../contracts/derivativ
 import type { OpenInterestHistoryResult } from '../contracts/openInterestHistory'
 import { liquidationHintPolicy } from '../contracts/openInterestPositioning'
 import { renderOpenInterestSentence } from '../i18n/openInterestNotificationSentences'
+import { markConfirmSignalRendered } from '../i18n/confirmSignalCopy'
 
 /**
  * 持仓量这条腿的通知出站（通知目录 §四之三）：规则命中一次，就对读者说一次。
@@ -117,7 +118,7 @@ export function buildOpenInterestSignalRequest(
     producerId: OPEN_INTEREST_PRODUCER_ID,
     signalSeverity: signal.severity,
     dedupeVars,
-    rendered,
+    rendered: markConfirmSignalRendered(rendered),
     actions: [] as const,
     occurredAt: signal.observedAt
   }

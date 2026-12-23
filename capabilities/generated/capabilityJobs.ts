@@ -61,6 +61,10 @@ export const capabilityJobs = [
     "capabilityId": "derivatives"
   },
   {
+    "id": "market-intelligence.positioning-signals",
+    "capabilityId": "derivatives"
+  },
+  {
     "id": "market-intelligence.calendarReleaseAnalysis",
     "capabilityId": "event-watch"
   },

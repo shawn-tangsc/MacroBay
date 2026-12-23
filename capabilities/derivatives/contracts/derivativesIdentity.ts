@@ -32,3 +32,6 @@ export const FUTURES_CROWDING_JOB_IDS = Object.freeze({
 export const DERIVATIVES_NOTIFICATION_EVENT_IDS = Object.freeze({
   signalTriggered: `${DERIVATIVES_PRODUCT_ID}.signal.triggered`
 } as const)
+
+/** 戌狗先行触发与日常读数的 15 分钟作业（2026-12-24 X5/X6）。 */
+export const POSITIONING_SIGNAL_JOB_ID = derivativesJobId('positioning-signals')

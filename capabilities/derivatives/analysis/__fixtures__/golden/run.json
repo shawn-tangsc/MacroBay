@@ -17,8 +17,8 @@
     "modelId": null,
     "validationMode": null,
     "policyVersion": "cryptoMarketAnalysisTriggerPolicy.v1",
-    "promptVersion": "06-positioning@1",
-    "skillVersion": "positioning-skill-v1",
+    "promptVersion": "06-positioning@2",
+    "skillVersion": "positioning-skill-v2",
     "outputSchemaVersion": 3,
     "jobRunId": null,
     "traceId": null,
@@ -29,6 +29,6 @@
     "completedAt": null
   },
   "proseLanguage": "zh-CN",
-  "profileId": "06-positioning@1",
+  "profileId": "06-positioning@2",
   "significanceSignals": []
 }

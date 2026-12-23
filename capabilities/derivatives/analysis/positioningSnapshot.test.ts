@@ -38,7 +38,7 @@ function run(): AnalysisRun {
     analysisPhase: 'initial', triggerKey: 'signal.open-interest.oi-liquidation-proxy', idempotencyKey: 'idem',
     status: 'queued', attempt: 1, retryOfRunId: null, modelProviderId: null, modelId: null,
     policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
-    promptVersion: '06-positioning@1', skillVersion: 'positioning-skill-v1', outputSchemaVersion: 3,
+    promptVersion: '06-positioning@2', skillVersion: 'positioning-skill-v2', outputSchemaVersion: 3,
     jobRunId: null, traceId: null, failureCode: null, failureDetailCode: null, validationMode: null,
     queuedAt: AS_OF, startedAt: null, completedAt: null
   }

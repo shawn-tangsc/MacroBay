@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { readFile, writeFile } from 'node:fs/promises'
 
 import type { DataSourcesReadPorts } from '@capabilities/data-sources'
 import { zeroXRouterSourcePolicy } from '@capabilities/data-sources/browser'
@@ -26,6 +27,14 @@ import { createBinanceMarkPriceClient } from '../perp-mark-price/binanceMarkPric
 import { createPerpMarkPriceReadPort } from '../perp-mark-price/perpMarkPriceRead'
 import { PERP_MARK_PRICE_BASES } from '../contracts/perpMarkPrice'
 import { queryDerivativesAnalysisExtras } from '../analysis/derivativesAnalysisExtrasQuery'
+import { buildPositioningSnapshot } from '../analysis/positioningSnapshot'
+import {
+  createPositioningSignalProducer,
+  createPositioningSignalSchedule,
+  createPositioningTriggerRunner
+} from '../signals/positioningSignalRuntime'
+import type { PositioningSignalReads } from '../signals/positioningGateState'
+import type { PositioningTierSnapshot } from '../analysis/positioningTriggerEvaluation'
 import { createFundingRateHistorySqliteStore, fundingRateHistoryStoragePolicy } from '../store/fundingRateHistoryStore'
 import { createFuturesCrowdingSqliteStore, futuresCrowdingStoragePolicy } from '../store/futuresCrowdingStore'
 import { createPerpetualPositioningSqliteStore, perpetualPositioningStoragePolicy } from '../store/perpetualPositioningStore'
@@ -57,6 +66,10 @@ export type DerivativesOwnedReadPortPorts = Pick<CapabilityRuntimePorts, 'dataDi
 export type DerivativesOwnedReadPortsResult = DerivativesReadPortInput & Readonly<{
   /** 启动时按源开关挂/摘三条合约拥挤度采集作业；生产入口 `configureDerivativesRuntime` 调用。 */
   syncFuturesCrowdingSchedules?: () => Promise<void>
+  /** 戌狗先行触发的查询 producer（注册给平台查询分发，走既有信号扫描）。 */
+  positioningSignals?: Readonly<{ query: (input: Readonly<{ asOf: string }>) => Promise<readonly unknown[]> }>
+  /** 启动时按源开关挂/摘 15 分钟触发与日常读数作业。 */
+  syncPositioningSignalSchedules?: () => Promise<void>
 }>
 
 type SentimentReadPortShape = Readonly<{
@@ -312,6 +325,133 @@ export function createDerivativesOwnedReadPorts(ports: DerivativesOwnedReadPortP
     }
   }, input.asOf)
 
+  /* X5/X6（2026-12-24）：先行触发信号、日常读数与 15 分钟作业。 */
+  const positioningTiersPath = join(ports.dataDir, 'positioning-reading-tiers.json')
+  const readPreviousTiers = async (): Promise<PositioningTierSnapshot | undefined> => {
+    try {
+      const raw = await readFile(positioningTiersPath, 'utf8')
+      const parsed = JSON.parse(raw) as { tiers?: PositioningTierSnapshot }
+      return parsed.tiers
+    } catch {
+      return undefined
+    }
+  }
+  const writePreviousTiers = async (tiers: PositioningTierSnapshot, asOf: string): Promise<void> => {
+    try {
+      await writeFile(positioningTiersPath, JSON.stringify({ asOf, tiers }))
+    } catch {
+      // 跨档基线写失败只是下一轮重新比一次，不拖垮本轮读数。
+    }
+  }
+  const positioningSignalReads: PositioningSignalReads = {
+    buildFacts: async (asOf) => {
+      const snapshot = await buildPositioningSnapshot({
+        run: {
+          id: 'positioning-signals', analysisKind: 'market', triggerKey: 'schedule.positioning.signals',
+          queuedAt: asOf, eventGroupId: 'positioning-signals', snapshotId: '', schemaVersion: 1, policyVersion: ''
+        } as never,
+        now: asOf,
+        timeZone: 'UTC',
+        getLanguage: async () => 'zh-CN'
+      })
+      return snapshot.facts
+    },
+    readPrice4hPct: async (asOf) => {
+      type CrossAssetRead = Readonly<{
+        queryCrossAssetSnapshot?: (input: Readonly<{ range: '24h'; asOf: string; knowledgeAt: string }>) => Promise<unknown>
+      }>
+      const marketWatch = ports.readPorts.get<CrossAssetRead>('market-watch')
+      if (marketWatch?.queryCrossAssetSnapshot === undefined) return {}
+      try {
+        const snapshot = await marketWatch.queryCrossAssetSnapshot({ range: '24h', asOf, knowledgeAt: asOf }) as {
+          closedReturns?: Record<string, Record<string, { state?: string; value?: unknown }>>
+        } | undefined
+        const valueOf = (id: string): number | undefined => {
+          const metric = snapshot?.closedReturns?.[id]?.['4h']
+          return metric !== undefined && (metric.state === 'available' || metric.state === 'closed')
+            && typeof metric.value === 'number' && Number.isFinite(metric.value)
+            ? metric.value
+            : undefined
+        }
+        const btc = valueOf('btc')
+        const eth = valueOf('eth')
+        return {
+          ...(btc === undefined ? {} : { BTC: btc }),
+          ...(eth === undefined ? {} : { ETH: eth })
+        }
+      } catch {
+        return {}
+      }
+    },
+    readOpenInterestChange15mPct: async (asOf) => {
+      try {
+        const read = await queryOpenInterestHistoryAsync({ asOf, window: '24h', store: perpetualPositioningStore })
+        if (read.state !== 'available') return {}
+        const out: Partial<Record<'BTC' | 'ETH', number>> = {}
+        for (const [key, subject] of [['btc', 'BTC'], ['eth', 'ETH']] as const) {
+          const points = read[key]
+          const last = points.at(-1)
+          const prev = points.at(-2)
+          if (last !== undefined && prev !== undefined && prev.notionalUsd > 0) {
+            out[subject] = ((last.notionalUsd - prev.notionalUsd) / prev.notionalUsd) * 100
+          }
+        }
+        return out
+      } catch {
+        return {}
+      }
+    },
+    readRatios: async (asOf) => {
+      if (futuresCrowdingStore === undefined) return {}
+      const out: Partial<Record<'BTC' | 'ETH', Readonly<{
+        topPositions: number
+        previousTopPositions?: number
+        allAccounts: number
+        previousAllAccounts?: number
+      }>>> = {}
+      for (const [key, subject] of [['btc', 'BTC'], ['eth', 'ETH']] as const) {
+        try {
+          const read = await futuresCrowdingStore.readRatioSeries({ asset: key, asOf, windowMs: 2 * 60 * 60 * 1_000 })
+          if (read.state !== 'available' || read.value.length === 0) continue
+          const latest = read.value.at(-1)!
+          const previous = read.value.at(-2)
+          out[subject] = {
+            topPositions: latest.topPositions,
+            allAccounts: latest.allAccounts,
+            ...(previous === undefined ? {} : {
+              previousTopPositions: previous.topPositions,
+              previousAllAccounts: previous.allAccounts
+            })
+          }
+        } catch {
+          // 单个资产的比值序列读不到：这一条按缺，不拿另一资产顶。
+        }
+      }
+      return out
+    }
+  }
+  const positioningRunner = createPositioningTriggerRunner({
+    reads: positioningSignalReads,
+    now: () => new Date().toISOString(),
+    ...(ports.notifications === undefined ? {} : { submit: ports.notifications.submit }),
+    readPreviousTiers,
+    writePreviousTiers,
+    ...(log === undefined ? {} : { log })
+  })
+  const positioningSignalProducer = createPositioningSignalProducer({
+    reads: positioningSignalReads,
+    now: () => new Date().toISOString(),
+    readPreviousTiers
+  })
+  const positioningSignalSchedule = ports.jobRuntime === undefined
+    ? undefined
+    : createPositioningSignalSchedule({
+        jobRuntime: ports.jobRuntime,
+        run: () => positioningRunner.run(),
+        isEnabled: positioningEnabled,
+        ...(log === undefined ? {} : { log })
+      })
+
   return {
     fundingRateHistoryStore,
     perpetualPositioningStore,
@@ -325,6 +465,8 @@ export function createDerivativesOwnedReadPorts(ports: DerivativesOwnedReadPortP
     perpMarkPriceReader,
     queryAnalysisExtras,
     ...(futuresCrowdingCollector === undefined ? {} : { syncFuturesCrowdingSchedules: () => futuresCrowdingCollector.sync() }),
+    positioningSignals: positioningSignalProducer,
+    ...(positioningSignalSchedule === undefined ? {} : { syncPositioningSignalSchedules: () => positioningSignalSchedule.sync() }),
     sourceRefresh: {
       fundingRateHistory: fundingRateHistoryWithSignals,
       openInterest: openInterestWithSignals

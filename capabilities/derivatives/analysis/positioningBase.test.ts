@@ -106,9 +106,9 @@ describe('derivatives base 钩子：提示词材料', () => {
     const spec = await buildPositioningPrompt(contextOf())
     expect(spec.profileId).toBe(positioningProfile.id)
     expect(spec.promptVersion).toBe(POSITIONING_PROMPT_VERSION)
-    expect(spec.promptVersion).toBe('06-positioning@1')
+    expect(spec.promptVersion).toBe('06-positioning@2')
     expect(spec.skillVersion).toBe(POSITIONING_SKILL_VERSION)
-    expect(spec.skillVersion).toBe('positioning-skill-v1')
+    expect(spec.skillVersion).toBe('positioning-skill-v2')
     expect(spec.outputSchemaVersion).toBe(3)
     // §4.1.15：outputContract 只交领域扩展，不再复制平台整份 schema 骨架。
     expect(spec.outputContract).toBe(POSITIONING_OUTPUT_CONTRACT)

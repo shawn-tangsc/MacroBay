@@ -51,7 +51,7 @@ export const analysisProfilesByCategory = Object.freeze({
   ratePath: UST_RATES_POLICY_PATH,
   fearGreed: { id: '03-fear-greed@1', file: '03-fear-greed.md', object: 'coin' as const },
   funds: { id: '04-capital@1', file: '04-capital.md', object: 'coin' as const },
-  perpetualPosition: { id: '06-positioning@1', file: '06-positioning.md', object: 'coin' as const },
+  perpetualPosition: { id: '06-positioning@2', file: '06-positioning.md', object: 'coin' as const },
   scheduledOpen: { id: '09-session-open@1', file: '09-session-open.md', object: 'coin' as const },
   readerRerun: { id: '10-manual-rerun@1', file: '10-manual-rerun.md', object: 'coin' as const },
   macroRelease: { id: '08-macro-calendar@1', file: '08-macro-calendar.md', object: 'event' as const },
@@ -76,8 +76,8 @@ export const analysisProfilesByModuleId = Object.freeze({
   'fear-greed': { id: '03-fear-greed@1', file: '03-fear-greed.md', object: 'coin' as const },
   capital: { id: '04-capital@1', file: '04-capital.md', object: 'coin' as const },
   'etf-flows': { id: '05-etf-flows@1', file: '05-etf-flows.md', object: 'coin' as const },
-  'open-interest': { id: '06-positioning@1', file: '06-positioning.md', object: 'coin' as const },
-  'funding-rate': { id: '06-positioning@1', file: '06-positioning.md', object: 'coin' as const },
+  'open-interest': { id: '06-positioning@2', file: '06-positioning.md', object: 'coin' as const },
+  'funding-rate': { id: '06-positioning@2', file: '06-positioning.md', object: 'coin' as const },
   'news-sentiment': { id: '07-news-sentiment@1', file: '07-news-sentiment.md', object: 'narrative' as const },
   'macro-calendar': { id: '08-macro-calendar@1', file: '08-macro-calendar.md', object: 'event' as const }
 })

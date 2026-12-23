@@ -1,4 +1,5 @@
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
+import { registerCapabilityQuerySignalProducer } from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
 
 import {
   configureDerivativesRuntime as configureDerivativesRuntimeCore,
@@ -43,6 +44,12 @@ export function configureDerivativesRuntime(
     ...(ports.log === undefined ? {} : { log: ports.log })
   })
   configureDerivativesReadPorts(owned)
+  // 戌狗先行触发的查询 producer：注册到平台查询分发，走既有 15 分钟信号扫描（调模型 + 推送）。
+  if (owned.positioningSignals !== undefined) {
+    registerCapabilityQuerySignalProducer('derivatives', owned.positioningSignals)
+  }
   // 启动时对一次源开关：挂上三条采集作业（关掉的不挂、摘掉）。与旧装配根同一位置。
   void owned.syncFuturesCrowdingSchedules?.()
+  // X5/X6：15 分钟触发与日常读数作业，按源开关挂 / 摘。
+  void owned.syncPositioningSignalSchedules?.()
 }

@@ -84,7 +84,7 @@ describe('S2 切前 golden 夹具（§4.1.15）', () => {
     expect(messagesFixture).toHaveLength(2)
     expect(messagesFixture[0]?.role).toBe('system')
     expect(messagesFixture[1]?.role).toBe('user')
-    expect(messagesFixture[0]?.content).toContain('本次导读（06-positioning@1）')
+    expect(messagesFixture[0]?.content).toContain('本次导读（06-positioning@2）')
     expect(messagesFixture[0]?.content).toContain('动作句')
     expect(messagesFixture[0]?.content).toContain('字段结构如下')
   })
@@ -92,8 +92,8 @@ describe('S2 切前 golden 夹具（§4.1.15）', () => {
   it('base.buildPrompt 交档位/版本/导读/题面/切片/领域规则/词表，outputContract 仅领域扩展', async () => {
     const spec = await buildPositioningPrompt(runContext())
     expect(spec.profileId).toBe(positioningProfile.id)
-    expect(spec.promptVersion).toBe('06-positioning@1')
-    expect(spec.skillVersion).toBe('positioning-skill-v1')
+    expect(spec.promptVersion).toBe('06-positioning@2')
+    expect(spec.skillVersion).toBe('positioning-skill-v2')
     expect(spec.outputSchemaVersion).toBe(3)
     // 2026-12-24 新输出口径：领域规则按建议 → 依据 → 要盯的三件事 → 什么情况下改口重写；
     // 不带领域词的共享规则与共享骨架不复制进能力 systemRules（仍归平台渲染层）。

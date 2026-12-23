@@ -5,6 +5,7 @@ import { fundingSignFlipSignalsFromHistory } from '../analysis/fundingSignFlipSi
 import type { FundingRateHistoryResult } from '../contracts/fundingRateHistoryContracts'
 import { DERIVATIVES_PRODUCT_ID, derivativesJobId } from '../contracts/derivativesIdentity'
 import { renderFundingSignFlipSentence } from '../i18n/fundingSignFlipNotificationSentences'
+import { markConfirmSignalRendered } from '../i18n/confirmSignalCopy'
 
 /**
  * 费率符号反转这条腿的通知出站：规则命中一次，就对读者说一次。
@@ -83,7 +84,7 @@ export function buildFundingSignFlipNotificationRequest(
       asset: signal.asset,
       cadence: 'intraday' as const
     },
-    rendered,
+    rendered: markConfirmSignalRendered(rendered),
     actions: [] as const,
     occurredAt: signal.observedAt
   }

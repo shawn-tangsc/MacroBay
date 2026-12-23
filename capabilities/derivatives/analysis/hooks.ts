@@ -68,8 +68,8 @@ const derivativesContextCaveats: readonly AnalysisContextCaveat[] = Object.freez
 
 const OPEN_INTEREST_SIGNAL_TRIGGER_PREFIX = 'signal.open-interest.'
 const FUNDING_RATE_SIGNAL_TRIGGER_PREFIX = 'signal.funding-rate.'
-/** 与 briefing 分析导读表 `analysisProfilesByModuleId` 的 06-positioning@1 同字。 */
-const POSITIONING_PROMPT_VERSION = '06-positioning@1'
+/** 与 briefing 分析导读表 `analysisProfilesByModuleId` 的 06-positioning@2 同字。 */
+const POSITIONING_PROMPT_VERSION = '06-positioning@2'
 
 function slotsFor(triggerPrefix: string, moduleId: 'open-interest' | 'funding-rate'): AnalysisCapabilityHookSlots {
   return Object.freeze({

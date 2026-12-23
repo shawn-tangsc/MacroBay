@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { DERIVATIVES_PUBLIC_QUERY_METHODS } from './contracts/publicQueryMethods'
-import { FUTURES_CROWDING_JOB_IDS } from './contracts/derivativesIdentity'
+import { FUTURES_CROWDING_JOB_IDS, POSITIONING_SIGNAL_JOB_ID } from './contracts/derivativesIdentity'
 import { derivativesCapabilityManifest } from './capability.manifest'
 import { derivativesReadPorts } from './index'
 
@@ -21,10 +21,10 @@ const READ_PORT_ENTRYPOINTS = [
 ] as const
 
 describe('derivatives capability.manifest 声明', () => {
-  it('jobs 声明与 FUTURES_CROWDING_JOB_IDS 逐项一致', () => {
+  it('jobs 声明与采集 / 触发作业 id 逐项一致', () => {
     const declared = (derivativesCapabilityManifest.jobs ?? []).map(job => job.id).sort()
-    expect(declared).toEqual(Object.values(FUTURES_CROWDING_JOB_IDS).sort())
-    expect(declared).toHaveLength(3)
+    expect(declared).toEqual([...Object.values(FUTURES_CROWDING_JOB_IDS), POSITIONING_SIGNAL_JOB_ID].sort())
+    expect(declared).toHaveLength(4)
   })
 
   it('公开读口 entrypoints 全部声明且为 public', () => {
