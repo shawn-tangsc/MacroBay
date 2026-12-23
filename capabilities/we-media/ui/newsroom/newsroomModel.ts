@@ -89,6 +89,25 @@ export type NewsroomRuntimeRead =
   | Readonly<{ state: 'available'; orders: readonly NewsroomRunningOrder[] }>
   | Readonly<{ state: 'unavailable'; reasonCode: string }>
 
+/** 最近工作记录行（真实 `agentHall.list` 投影；title 已按 hall copy 解析或回落 summary，不印键名）。 */
+export type NewsroomWorkLogEntry = Readonly<{
+  seq: number
+  workKey: string
+  occurredAt: string
+  actorKey: string
+  status: string
+  title?: string
+}>
+
+export type NewsroomWorkLogRead =
+  | Readonly<{ state: 'available'; items: readonly NewsroomWorkLogEntry[] }>
+  | Readonly<{ state: 'unavailable'; reasonCode: string }>
+
+export type NewsroomWorkLogState =
+  | Readonly<{ state: 'loading' }>
+  | Readonly<{ state: 'error' }>
+  | Readonly<{ state: 'ready'; rows: readonly NewsroomWorkLogEntry[] }>
+
 /** 单帖详情的视图（服务侧已映射写手名/算好字数/给 ISO 时刻）。 */
 export type NewsroomPostDetail = Readonly<{
   id: string

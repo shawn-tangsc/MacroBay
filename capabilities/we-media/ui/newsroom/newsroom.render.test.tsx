@@ -13,6 +13,7 @@ import { NewsroomSurface } from './NewsroomSurface'
 import type { NewsroomRunningOrder, NewsroomRuntimeRead } from './newsroomModel'
 import { resolveNewsroomKeyText } from './newsroomTextRuntime'
 import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext'
+import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 const originalMatchMedia = window.matchMedia
 const originalGetContext = HTMLCanvasElement.prototype.getContext
@@ -101,6 +102,7 @@ function clientOf(input: Readonly<{
   candidateBoard?: NewsroomReadClient['candidateBoard']
   candidateDetail?: NewsroomReadClient['candidateDetail']
   subscribeEvents?: NewsroomReadClient['subscribeEvents']
+  listWorkLogs?: NewsroomReadClient['listWorkLogs']
 }>): NewsroomReadClient {
   const rows = input.rows ?? []
   const runtimeSource = input.runtime
@@ -123,7 +125,8 @@ function clientOf(input: Readonly<{
     },
     ...(input.candidateBoard === undefined ? {} : { candidateBoard: input.candidateBoard }),
     ...(input.candidateDetail === undefined ? {} : { candidateDetail: input.candidateDetail }),
-    ...(input.subscribeEvents === undefined ? {} : { subscribeEvents: input.subscribeEvents })
+    ...(input.subscribeEvents === undefined ? {} : { subscribeEvents: input.subscribeEvents }),
+    ...(input.listWorkLogs === undefined ? {} : { listWorkLogs: input.listWorkLogs })
   }
 }
 
@@ -486,6 +489,86 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
     expect(el.querySelector('#detail .cd-pos')?.textContent).toContain('2 / 2')
     expect(el.querySelector('#detail .cand-detail .cand-no')?.textContent)
       .toBe(el.querySelector('#matPool .cand[data-i="1"] .cand-no')?.textContent)
+  })
+})
+
+describe('巳蛇 · 最近工作记录面板（真实 agentHall 数据）', () => {
+  const screen = (client: NewsroomReadClient) => createElement(ShellTimeZoneProvider, {
+    timeZone: 'Asia/Shanghai',
+    children: createElement(NewsroomScreen, {
+      resolveText: resolveZh,
+      client,
+      formatTime: (iso: string) => `FMT(${iso})`
+    })
+  })
+
+  it('真实映射：时刻按读者时区、角色显示名、状态词芯片、标题不印键名、只读无假点击', async () => {
+    vi.setSystemTime(new Date('2026-12-23T08:00:00.000Z'))
+    const items = [
+      { seq: 3, workKey: 'w3', occurredAt: '2026-12-23T07:00:00.000Z', actorKey: 'zodiac-snake', status: 'running', title: '巳蛇正在判一条素材' },
+      { seq: 2, workKey: 'w2', occurredAt: '2026-12-23T06:30:00.000Z', actorKey: 'publish-writer-molin', status: 'succeeded', title: '墨鳞交了三候选' },
+      { seq: 1, workKey: 'w1', occurredAt: '2026-12-22T15:00:00.000Z', actorKey: 'publish-material-canglin', status: 'failed', title: '苍鳞素材单失败' },
+      { seq: 0, workKey: 'w0', occurredAt: '2026-12-22T14:00:00.000Z', actorKey: 'publish-writer-canglin', status: 'refused' }
+    ]
+    const el = renderElement(screen(clientOf({
+      rows: [],
+      listWorkLogs: async () => ({ state: 'available', items })
+    })))
+    await settle()
+    expect(el.querySelector('#workLogPanel .worklog-h h2')?.textContent).toBe('最近工作记录')
+    const rows = Array.from(el.querySelectorAll('#workLogPanel .worklog-row'))
+    expect(rows).toHaveLength(4)
+    expect(rows[0]!.querySelector('.wr-time')?.textContent).toBe('15:00')
+    expect(rows[0]!.querySelector('.wr-who')?.textContent).toBe('巳蛇')
+    expect(rows[0]!.querySelector('.wr-msg')?.textContent).toBe('巳蛇正在判一条素材')
+    expect(rows[0]!.querySelector('.worklog-st.st-running')?.textContent).toBe('进行中')
+    expect(rows[1]!.querySelector('.wr-time')?.textContent).toBe('14:30')
+    expect(rows[1]!.querySelector('.wr-who')?.textContent).toBe('墨鳞')
+    expect(rows[1]!.querySelector('.worklog-st.st-succeeded')?.textContent).toBe('已完成')
+    expect(rows[2]!.querySelector('.wr-time')?.textContent).toBe('12-22 23:00')
+    expect(rows[2]!.querySelector('.wr-who')?.textContent).toBe('苍鳞')
+    expect(rows[2]!.querySelector('.worklog-st.st-failed')?.textContent).toBe('失败')
+    expect(rows[3]!.querySelector('.wr-msg')?.textContent).toBe('未记录标题')
+    expect(rows[3]!.querySelector('.worklog-st.st-refused')?.textContent).toBe('已驳回')
+    // 只读：行里没有按钮；不印文案键名。
+    expect(el.querySelector('#workLogPanel .worklog-row button')).toBeNull()
+    expect(el.querySelector('#workLogPanel')?.textContent ?? '').not.toContain('workLog.')
+    expect(el.querySelector('#workLogPanel')?.textContent ?? '').not.toContain('role.')
+  })
+
+  it('空态与读不到分开；读不到有重试；事件到达合并重读工作记录', async () => {
+    let fail = false
+    let calls = 0
+    let emit: (() => void) | undefined
+    const client = clientOf({
+      rows: [],
+      listWorkLogs: async () => {
+        calls += 1
+        return fail
+          ? { state: 'unavailable' as const, reasonCode: 'worklog-unavailable' }
+          : { state: 'available' as const, items: [] }
+      },
+      subscribeEvents: (handler) => { emit = handler; return () => { emit = undefined } }
+    })
+    const el = renderPage(client)
+    await settle()
+    expect(el.querySelector('#workLogPanel .state-view[data-state="empty"]')?.textContent).toContain('还没有工作记录')
+    expect(el.querySelector('#workLogPanel .state-view[data-state="error"]')).toBeNull()
+    expect(calls).toBe(1)
+
+    fail = true
+    act(() => { emit?.() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(calls).toBe(2)
+    expect(el.querySelector('#workLogPanel .state-view[data-state="error"]')?.textContent).toContain('这次没读到工作记录')
+    const retry = el.querySelector('#workLogPanel .state-view__action') as HTMLElement | null
+    expect(retry).not.toBeNull()
+    fail = false
+    act(() => { retry?.click() })
+    await settle()
+    expect(calls).toBe(3)
+    expect(el.querySelector('#workLogPanel .state-view[data-state="empty"]')).not.toBeNull()
   })
 })
 

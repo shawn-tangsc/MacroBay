@@ -8,7 +8,9 @@ import {
   NEWSROOM_STEPS,
   type NewsroomCurrentStep,
   type NewsroomRunningOrder,
-  type NewsroomRuntimeRead
+  type NewsroomRuntimeRead,
+  type NewsroomWorkLogEntry,
+  type NewsroomWorkLogRead
 } from '../newsroom/newsroomModel'
 
 export const NEWSROOM_ACTOR_KEYS = Object.freeze([
@@ -21,12 +23,16 @@ export const NEWSROOM_ACTOR_KEYS = Object.freeze([
   'publish-writer-yinlin'
 ] as const)
 
+export const NEWSROOM_WORKLOG_LIMIT = 20
+
 export type NewsroomReadClient = Readonly<{
   listBoard: () => Promise<PostBoardListResult>
   postDetail: (postId: string) => Promise<PostRunSource | null>
   listRuntime: () => Promise<NewsroomRuntimeRead>
   candidateBoard?: (input?: CandidateBoardInput) => Promise<CandidateBoardResult>
   candidateDetail?: (id: string) => Promise<CandidateDetailResult>
+  /** 最近工作记录（真实 agentHall.list + copy 解析标题；按时间新→旧，最多 20 条）。 */
+  listWorkLogs?: (language: 'zh-CN' | 'en-US') => Promise<NewsroomWorkLogRead>
   /**
    * 订阅殿的新增/活动事件（真实事件源是 `window.platform.agentHall.onAppended/onActivity`）；
    * 只当「可能有变化」的信号，载荷不解析；防抖与重读由调用方（useNewsroomReads）做。
@@ -37,6 +43,7 @@ export type NewsroomReadClient = Readonly<{
 export type NewsroomHallHost = Readonly<{
   list: (input?: unknown) => Promise<unknown>
   detail: (workKey: string) => Promise<unknown>
+  copy?: (input?: unknown) => Promise<unknown>
 }>
 
 function hostOf(): NewsroomHallHost | undefined {
@@ -134,6 +141,107 @@ async function readRunningOrders(host: NewsroomHallHost): Promise<NewsroomRuntim
   }
 }
 
+function copyParamsOf(raw: unknown): Readonly<Record<string, string | number>> | undefined {
+  const record = objectOf(raw)
+  if (record === undefined) return undefined
+  const clean: Record<string, string | number> = {}
+  for (const [name, value] of Object.entries(record)) {
+    if (typeof value === 'string' || typeof value === 'number') clean[name] = value
+    else if (typeof value === 'boolean') clean[name] = String(value)
+  }
+  return Object.keys(clean).length === 0 ? undefined : Object.freeze(clean)
+}
+
+type WorkLogRaw = Readonly<{
+  seq?: unknown
+  workKey?: unknown
+  revision?: unknown
+  occurredAt?: unknown
+  recordedAt?: unknown
+  actorKey?: unknown
+  status?: unknown
+  titleKey?: unknown
+  titleParams?: unknown
+  summary?: unknown
+}>
+
+function workLogTitleFallbackOf(raw: WorkLogRaw): string | undefined {
+  const summary = textOf(raw.summary)
+  return summary
+}
+
+/**
+ * 最近工作记录：按 we-media 执行者取 reportableOnly 列表（平台既有规则已排掉 skipped/不可汇报行），
+ * titleKey+titleParams 经 `agentHall.copy` 批量解析成可见文字；copy 解不出回落 summary，
+ * 再没有就不显示标题（绝不印键名/不编内容）。copy 不可用不影响列表，只是标题走回落。
+ */
+async function readWorkLog(host: NewsroomHallHost, language: 'zh-CN' | 'en-US'): Promise<NewsroomWorkLogRead> {
+  try {
+    const page = envelopeField(await host.list({
+      actorKeys: [...NEWSROOM_ACTOR_KEYS],
+      limit: NEWSROOM_WORKLOG_LIMIT,
+      reportableOnly: true
+    }), 'page') as { items?: unknown } | undefined
+    const items = Array.isArray(page?.items) ? page.items : []
+    const allowed = new Set<string>(NEWSROOM_ACTOR_KEYS)
+    const rows = items
+      .map((entry) => objectOf(entry) as WorkLogRaw | undefined)
+      .filter((entry): entry is WorkLogRaw => {
+        if (entry === undefined) return false
+        const actorKey = textOf(entry.actorKey)
+        const status = textOf(entry.status)
+        return actorKey !== undefined && allowed.has(actorKey) && status !== undefined && status !== 'skipped' && textOf(entry.workKey) !== undefined
+      })
+      .map((entry) => ({
+        seq: typeof entry.seq === 'number' && Number.isFinite(entry.seq) ? entry.seq : 0,
+        workKey: String(entry.workKey),
+        revision: typeof entry.revision === 'number' && Number.isFinite(entry.revision) ? entry.revision : 0,
+        occurredAt: textOf(entry.occurredAt) ?? textOf(entry.recordedAt) ?? '',
+        actorKey: String(entry.actorKey),
+        status: String(entry.status),
+        titleKey: textOf(entry.titleKey),
+        titleParams: copyParamsOf(entry.titleParams),
+        summary: workLogTitleFallbackOf(entry)
+      }))
+      .sort((left, right) => (Date.parse(right.occurredAt) || 0) - (Date.parse(left.occurredAt) || 0)
+        || right.seq - left.seq)
+    const deduped = rows.filter((row, index) => rows.findIndex((candidate) =>
+      candidate.workKey === row.workKey && candidate.revision === row.revision) === index)
+    let texts: readonly (string | null)[] = []
+    if (deduped.length > 0 && host.copy !== undefined && deduped.every((row) => row.titleKey !== undefined)) {
+      try {
+        const copied = await host.copy({
+          language,
+          requests: deduped.map((row) => Object.freeze({
+            key: row.titleKey!,
+            ...(row.titleParams === undefined ? {} : { params: row.titleParams })
+          }))
+        }) as { state?: unknown; texts?: unknown }
+        if (copied.state === 'available' && Array.isArray(copied.texts)) {
+          texts = copied.texts.map((value) => typeof value === 'string' && value.trim() !== '' ? value : null)
+        }
+      } catch {
+        texts = []
+      }
+    }
+    const entries: NewsroomWorkLogEntry[] = deduped.map((row, index) => {
+      const copied = texts[index]
+      const title = typeof copied === 'string' && copied.trim() !== '' ? copied : row.summary
+      return Object.freeze({
+        seq: row.seq,
+        workKey: row.workKey,
+        occurredAt: row.occurredAt,
+        actorKey: row.actorKey,
+        status: row.status,
+        ...(title === undefined || title.trim() === '' ? {} : { title })
+      })
+    })
+    return Object.freeze({ state: 'available', items: Object.freeze(entries) })
+  } catch {
+    return Object.freeze({ state: 'unavailable', reasonCode: 'worklog-unavailable' })
+  }
+}
+
 export type NewsroomReadDeps = Readonly<{
   board?: Readonly<{ list: () => Promise<PostBoardListResult> }>
   postSource?: Readonly<{ postRunSource: (requestKey: string) => Promise<PostRunSource | null> }>
@@ -178,6 +286,11 @@ export function createNewsroomReadClient(deps: NewsroomReadDeps = {}): NewsroomR
     },
     candidateBoard: (input) => candidates.board(input),
     candidateDetail: (id) => candidates.detail(id),
+    listWorkLogs: async (language) => {
+      const host = deps.hall ?? hostOf()
+      if (host === undefined) return Object.freeze({ state: 'unavailable', reasonCode: 'agent-hall-bridge-missing' })
+      return readWorkLog(host, language)
+    },
     subscribeEvents: deps.events ?? subscribeHallEvents
   })
 }

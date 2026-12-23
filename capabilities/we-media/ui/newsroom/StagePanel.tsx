@@ -8,6 +8,7 @@ import snakeStage from './assets/snake-stage.png'
 import daotongOrb from './assets/daotong-orb.png'
 import { CrewBoard } from './CrewBoard'
 import { StageCanvas } from './StageCanvas'
+import { WorkLogPanel } from './WorkLogPanel'
 import {
   dispatchLineText,
   handoffArrowText,
@@ -17,8 +18,10 @@ import {
   stepOf,
   whoTextOf,
   type NewsroomResolveText,
-  type NewsroomRuntimeView
+  type NewsroomRuntimeView,
+  type NewsroomWorkLogState
 } from './newsroomModel'
+import type { NewsroomTime } from './newsroomTime'
 
 export type StagePanelProps = Readonly<{
   runtime: NewsroomRuntimeView
@@ -26,6 +29,9 @@ export type StagePanelProps = Readonly<{
   reducedMotion: boolean
   paused?: boolean
   onRetryRuntime: () => void
+  workLogs: NewsroomWorkLogState
+  onRetryWorkLogs: () => void
+  time: NewsroomTime
 }>
 
 function passClassOf(who: 'snake' | 'cang' | 'mo'): string {
@@ -42,7 +48,7 @@ function whoClassOf(who: 'snake' | 'cang' | 'mo'): string {
 
 /** 左舞台：立绘 + 全息 + 交接卡 + 巳蛇状态行 + 小道童调度行 + 6 工位（真实运行态驱动）。 */
 export function StagePanel(props: StagePanelProps): ReactElement {
-  const { runtime, resolveText: t, reducedMotion, paused = false, onRetryRuntime } = props
+  const { runtime, resolveText: t, reducedMotion, paused = false, onRetryRuntime, workLogs, onRetryWorkLogs, time } = props
   const running = runtime.state === 'running'
   const latest = running ? runtime.latest : undefined
   const stepIndex = latest?.currentStep?.index
@@ -153,6 +159,7 @@ export function StagePanel(props: StagePanelProps): ReactElement {
       </div>
 
       <CrewBoard runtime={runtime} resolveText={t} />
+      <WorkLogPanel state={workLogs} resolveText={t} time={time} onRetry={onRetryWorkLogs} />
     </aside>
   )
 }

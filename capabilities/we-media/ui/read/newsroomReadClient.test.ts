@@ -130,4 +130,62 @@ describe('新闻编辑部读口', () => {
       vi.unstubAllGlobals()
     }
   })
+
+  it('最近工作记录：按 we-media 执行者取 reportableOnly 列表，copy 批量解标题，按时间新→旧；skipped 不进；解不出回落 summary', async () => {
+    const list = vi.fn(async () => page([
+      item({ seq: 1, workKey: 'postgen:old', occurredAt: '2026-12-23T07:00:00.000Z', actorKey: 'zodiac-snake', titleKey: 'workLog.hall.snake', titleParams: { object: '旧单' }, summary: '旧摘要' }),
+      item({ seq: 2, workKey: 'postgen:new', occurredAt: '2026-12-23T08:00:00.000Z', actorKey: 'publish-writer-molin', titleKey: 'workLog.hall.writer', titleParams: { object: '新单' }, summary: '新摘要' }),
+      item({ seq: 3, workKey: 'postgen:skip', occurredAt: '2026-12-23T09:00:00.000Z', actorKey: 'zodiac-snake', status: 'skipped', titleKey: 'k', summary: '跳过' }),
+      item({ seq: 4, workKey: 'askbot:other', occurredAt: '2026-12-23T09:30:00.000Z', actorKey: 'chief', titleKey: 'k', summary: '别的角色' })
+    ]))
+    const copy = vi.fn(async (input: unknown) => {
+      const requests = (input as { requests: Array<{ key: string }> }).requests
+      return { state: 'available', texts: requests.map((request) => request.key === 'workLog.hall.snake' ? '巳蛇工作标题' : null) }
+    })
+    const result = await createNewsroomReadClient({ hall: { list, detail: vi.fn(), copy } }).listWorkLogs?.('zh-CN')
+    expect(list).toHaveBeenCalledWith(expect.objectContaining({
+      reportableOnly: true, limit: 20,
+      actorKeys: expect.arrayContaining(['zodiac-snake', 'publish-writer-molin', 'publish-writer-canglin'])
+    }))
+    expect(copy).toHaveBeenCalledWith(expect.objectContaining({ language: 'zh-CN' }))
+    expect(result).toMatchObject({ state: 'available' })
+    if (result?.state !== 'available') return
+    expect(result.items.map((row) => row.workKey)).toEqual(['postgen:new', 'postgen:old'])
+    expect(result.items[0]).toMatchObject({
+      seq: 2, actorKey: 'publish-writer-molin', status: 'running', title: '新摘要'
+    })
+    expect(result.items[1]).toMatchObject({ title: '巳蛇工作标题' })
+    // 解不出的键名不出现。
+    expect(JSON.stringify(result)).not.toContain('workLog.hall.writer')
+    expect(JSON.stringify(result)).not.toContain('workLog.hall.snake')
+  })
+
+  it('最近工作记录读不到 → unavailable；copy 不可用不影响列表，标题回落 summary', async () => {
+    const hall = { list: vi.fn(async () => { throw new Error('down') }), detail: vi.fn() }
+    await expect(createNewsroomReadClient({ hall }).listWorkLogs?.('zh-CN')).resolves.toEqual({
+      state: 'unavailable', reasonCode: 'worklog-unavailable'
+    })
+    const list = vi.fn(async () => page([
+      item({ seq: 1, workKey: 'postgen:a', actorKey: 'zodiac-snake', titleKey: 'k', summary: '摘要兜底' })
+    ]))
+    const copy = vi.fn(async () => ({ state: 'unavailable', reasonCode: 'agent-hall-copy-unconfigured' }))
+    const result = await createNewsroomReadClient({ hall: { list, detail: vi.fn(), copy } }).listWorkLogs?.('zh-CN')
+    expect(result).toMatchObject({ state: 'available', items: [{ title: '摘要兜底' }] })
+  })
+
+  it('最近工作记录：occurredAt 缺失回落 recordedAt，不调 detail', async () => {
+    const detail = vi.fn()
+    const list = vi.fn(async () => page([
+      item({
+        seq: 1, workKey: 'postgen:fallback', occurredAt: undefined, recordedAt: '2026-12-23T05:00:00.000Z',
+        actorKey: 'zodiac-snake', titleKey: 'k', summary: '摘要'
+      })
+    ]))
+    const result = await createNewsroomReadClient({ hall: { list, detail } }).listWorkLogs?.('zh-CN')
+    expect(result).toMatchObject({
+      state: 'available',
+      items: [{ occurredAt: '2026-12-23T05:00:00.000Z', title: '摘要' }]
+    })
+    expect(detail).not.toHaveBeenCalled()
+  })
 })

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
+
 import type { NewsroomReadClient } from '../read/newsroomReadClient'
 import {
   defaultSelectionOf,
@@ -12,6 +14,7 @@ import {
   type NewsroomPoolKind,
   type NewsroomPostDetail,
   type NewsroomRuntimeView,
+  type NewsroomWorkLogState,
   type NewsroomSelection,
   type PostDetailView
 } from './newsroomModel'
@@ -21,6 +24,7 @@ export type NewsroomReads = Readonly<{
   active: boolean
   board: NewsroomBoardState
   runtime: NewsroomRuntimeView
+  workLogs: NewsroomWorkLogState
   selection: NewsroomSelection
   detail: PostDetailView
   writing: NewsroomListState
@@ -37,6 +41,7 @@ export type NewsroomReads = Readonly<{
   retryBoard: () => void
   retryDetail: () => void
   retryRuntime: () => void
+  retryWorkLogs: () => void
 }>
 
 function boardErrorOf(): NewsroomBoardState { return { state: 'error' } }
@@ -56,12 +61,15 @@ export const NEWSROOM_REFRESH_DEBOUNCE_MS = 200
  */
 export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
   const active = useNewsroomActive()
+  const language = useShellLanguage()
   const [board, setBoard] = useState<NewsroomBoardState>({ state: 'loading' })
   const [runtime, setRuntime] = useState<NewsroomRuntimeView>({ state: 'loading' })
+  const [workLogs, setWorkLogs] = useState<NewsroomWorkLogState>({ state: 'loading' })
   const [selection, setSelection] = useState<NewsroomSelection>({ kind: 'none' })
   const [detail, setDetail] = useState<PostDetailView>({ state: 'loading' })
   const [boardReload, setBoardReload] = useState(0)
   const [runtimeReload, setRuntimeReload] = useState(0)
+  const [workLogsReload, setWorkLogsReload] = useState(0)
   const [detailReload, setDetailReload] = useState(0)
   const [candidateDetailReload, setCandidateDetailReload] = useState(0)
   const [listEpoch, setListEpoch] = useState(0)
@@ -88,6 +96,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
   const reloadAll = useCallback((): void => {
     setBoardReload((value) => value + 1)
     setRuntimeReload((value) => value + 1)
+    setWorkLogsReload((value) => value + 1)
     setCandidateReload((value) => ({ material: value.material + 1, view: value.view + 1 }))
   }, [])
 
@@ -165,6 +174,22 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     }).catch(() => { if (alive) setRuntime({ state: 'unavailable' }) })
     return () => { alive = false }
   }, [client, runtimeReload])
+
+  useEffect(() => {
+    let alive = true
+    if (client.listWorkLogs === undefined) {
+      setWorkLogs({ state: 'error' })
+      return undefined
+    }
+    setWorkLogs({ state: 'loading' })
+    void client.listWorkLogs(language).then((result) => {
+      if (!alive) return
+      setWorkLogs(result.state === 'unavailable'
+        ? { state: 'error' }
+        : { state: 'ready', rows: result.items })
+    }).catch(() => { if (alive) setWorkLogs({ state: 'error' }) })
+    return () => { alive = false }
+  }, [client, language, workLogsReload])
 
   const loadCandidatePool = useCallback((pool: NewsroomPoolKind, aliveRef: { alive: boolean }): void => {
     const setter = pool === 'material' ? setCandidateMaterial : setCandidateView
@@ -328,6 +353,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
   }, [])
   const retryDetail = useCallback((): void => { setDetailReload((value) => value + 1) }, [])
   const retryRuntime = useCallback((): void => { setRuntimeReload((value) => value + 1) }, [])
+  const retryWorkLogs = useCallback((): void => { setWorkLogsReload((value) => value + 1) }, [])
   const retryCandidatePool = useCallback((pool: NewsroomPoolKind): void => {
     setCandidateReload((value) => ({ ...value, [pool]: value[pool] + 1 }))
   }, [])
@@ -349,6 +375,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     active,
     board,
     runtime,
+    workLogs,
     selection,
     detail,
     writing,
@@ -364,6 +391,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     retryCandidateDetail,
     retryBoard,
     retryDetail,
-    retryRuntime
+    retryRuntime,
+    retryWorkLogs
   })
 }

@@ -39,6 +39,9 @@ export function NewsroomBody(props: NewsroomBodyProps): ReactElement {
           reducedMotion={reducedMotion}
           paused={!reads.active}
           onRetryRuntime={reads.retryRuntime}
+          workLogs={reads.workLogs}
+          onRetryWorkLogs={reads.retryWorkLogs}
+          time={time}
         />
         <section className="mid">
           <CandidatePools

@@ -29,6 +29,17 @@ export const newsroomText = {
       snake: '巳蛇', cang: '苍鳞', mo: '墨鳞',
       bai: '白鳞', qing: '青鳞', jin: '金鳞', yin: '银鳞', daotong: '小道童一卦'
     },
+    worklog: {
+      title: '最近工作记录',
+      empty: '还没有工作记录',
+      error: '这次没读到工作记录',
+      actorUnknown: '未记录角色',
+      titleMissing: '未记录标题',
+      status: {
+        queued: '排队中', running: '进行中', succeeded: '已完成',
+        failed: '失败', stopped: '已停止', refused: '已驳回', skipped: '已跳过', unknown: '未记录状态'
+      }
+    },
     handoff: {
       step: '【{step}】{n}',
       next: '下一棒 → {who}【{step}】',
@@ -244,6 +255,17 @@ export const newsroomText = {
     role: {
       snake: 'Snake', cang: 'Canglin', mo: 'Molin',
       bai: 'Bailin', qing: 'Qinglin', jin: 'Jinlin', yin: 'Yinlin', daotong: 'Daotong Yigua'
+    },
+    worklog: {
+      title: 'Recent work log',
+      empty: 'No work entries yet',
+      error: "Couldn't read the work log",
+      actorUnknown: 'Role not recorded',
+      titleMissing: 'No title recorded',
+      status: {
+        queued: 'Queued', running: 'Running', succeeded: 'Done',
+        failed: 'Failed', stopped: 'Stopped', refused: 'Refused', skipped: 'Skipped', unknown: 'Status unknown'
+      }
     },
     handoff: {
       step: '[{step}] {n}',

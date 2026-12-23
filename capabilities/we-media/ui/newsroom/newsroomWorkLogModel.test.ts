@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest'
+
+import { makeNewsroomTime } from './newsroomTime'
+import { workLogActorLabelKeyOf, workLogStatusViewOf, workLogTimeTextOf } from './newsroomWorkLogModel'
+
+const time = makeNewsroomTime('UTC', 'en-US')
+const NOW = '2026-12-23T08:00:00.000Z'
+
+describe('最近工作记录视图模型', () => {
+  it('时刻：当天 HH:MM；非今天带 MM-DD；非法/缺失返回 undefined（界面显示 —）', () => {
+    expect(workLogTimeTextOf('2026-12-23T07:05:00.000Z', time, NOW)).toBe('07:05')
+    expect(workLogTimeTextOf('2026-12-22T23:05:00.000Z', time, NOW)).toBe('12-22 23:05')
+    expect(workLogTimeTextOf('2025-12-31T23:05:00.000Z', time, NOW)).toBe('12-31 23:05')
+    expect(workLogTimeTextOf('', time, NOW)).toBeUndefined()
+    expect(workLogTimeTextOf('not-a-date', time, NOW)).toBeUndefined()
+  })
+
+  it('状态词与芯片档位固定；旧值映射与未知状态兜底', () => {
+    expect(workLogStatusViewOf('queued')).toMatchObject({ labelKey: 'pages.weMedia.newsroom.worklog.status.queued', code: 'queued' })
+    expect(workLogStatusViewOf('running')).toMatchObject({ code: 'running' })
+    expect(workLogStatusViewOf('succeeded')).toMatchObject({ code: 'succeeded' })
+    expect(workLogStatusViewOf('recorded')).toEqual(workLogStatusViewOf('succeeded'))
+    expect(workLogStatusViewOf('failed')).toMatchObject({ code: 'failed' })
+    expect(workLogStatusViewOf('refused')).toMatchObject({ code: 'refused' })
+    expect(workLogStatusViewOf('stopped')).toMatchObject({ code: 'stopped' })
+    expect(workLogStatusViewOf('abandoned')).toEqual(workLogStatusViewOf('stopped'))
+    expect(workLogStatusViewOf('skipped')).toMatchObject({ code: 'skipped' })
+    expect(workLogStatusViewOf('mystery')).toMatchObject({ labelKey: 'pages.weMedia.newsroom.worklog.status.unknown', code: 'unknown' })
+  })
+
+  it('执行者映射到真实角色名键；未登记角色不露内部 id', () => {
+    expect(workLogActorLabelKeyOf('zodiac-snake')).toBe('pages.weMedia.newsroom.role.snake')
+    expect(workLogActorLabelKeyOf('publish-writer-molin')).toBe('pages.weMedia.newsroom.role.mo')
+    expect(workLogActorLabelKeyOf('publish-material-canglin')).toBe('pages.weMedia.newsroom.role.cang')
+    expect(workLogActorLabelKeyOf('mystery-actor')).toBe('pages.weMedia.newsroom.worklog.actorUnknown')
+  })
+})
