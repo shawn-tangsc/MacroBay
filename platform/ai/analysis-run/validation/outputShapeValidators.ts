@@ -28,6 +28,11 @@ export type OutputShapeConfig = Readonly<{
   conclusionWrittenKeys: readonly string[]
   topLevelKeys: readonly string[]
   requiredOutputKeys: readonly string[]
+  /**
+   * 本档有没有方向题：false 时 conclusion.direction 与顶层 directions 可省、可空；
+   * 若仍出现，字段形状与五词闭集照查。缺省 true（旧档行为不变）。
+   */
+  directionRequired?: boolean
 }>
 
 export function shapePolicyOf(config: OutputShapeConfig): ClaimShapesPolicy {
@@ -40,7 +45,10 @@ export function shapePolicyOf(config: OutputShapeConfig): ClaimShapesPolicy {
 export function topLevelShapeDefect(value: unknown, config: OutputShapeConfig): AnalysisShapeDefect | undefined {
   if (!isPlainRecord(value)) return 'shape:not-an-object'
   const present = Object.keys(value)
-  const missing = config.requiredOutputKeys.filter((key) => !Object.prototype.hasOwnProperty.call(value, key))
+  const requiredKeys = config.directionRequired === false
+    ? config.requiredOutputKeys.filter((key) => key !== 'directions')
+    : config.requiredOutputKeys
+  const missing = requiredKeys.filter((key) => !Object.prototype.hasOwnProperty.call(value, key))
   const extra = present.filter((key) => !config.topLevelKeys.includes(key))
   if (missing.length === 0 && extra.length === 0 && present.length <= config.topLevelKeys.length) return undefined
   const details = [
@@ -71,8 +79,15 @@ export function factEvidenceMismatchHint(
 
 export function isConclusion(value: unknown, config: OutputShapeConfig, policy: ClaimShapesPolicy): boolean {
   if (!isPlainRecord(value)) return false
-  if (!hasExactKeys(value, config.conclusionWrittenKeys)) return false
-  return typeof value.direction === 'string' && config.analysisDirectionKeys.includes(value.direction)
+  const directionRequired = config.directionRequired !== false
+  const requiredKeys = directionRequired
+    ? config.conclusionWrittenKeys
+    : config.conclusionWrittenKeys.filter((key) => key !== 'direction')
+  if (!hasExactKeys(value, requiredKeys, directionRequired ? [] : ['direction'])) return false
+  const directionValid = value.direction === undefined
+    ? !directionRequired
+    : typeof value.direction === 'string' && config.analysisDirectionKeys.includes(value.direction)
+  return directionValid
     && isBoundedText(value.summary, policy)
     && isBoundedText(value.change, policy)
     && isBoundedText(value.causalChain, policy)

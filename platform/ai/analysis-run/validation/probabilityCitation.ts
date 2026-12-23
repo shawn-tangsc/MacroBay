@@ -30,7 +30,7 @@ export type ProseBearingOutput = Readonly<{
   scenarios: readonly Readonly<{ baseCase: string; conditions: readonly string[]; invalidation?: string | Readonly<{ statement: string }> }>[]
   transmissionHypotheses: readonly Readonly<{ statement: string }>[]
   nextCatalysts: readonly Readonly<{ statement: string }>[]
-  directions: readonly Readonly<{ rationale: string }>[]
+  directions?: readonly Readonly<{ rationale: string }>[]
 }>
 
 export function policyProbabilityDefect<TDefect extends string>(
@@ -74,7 +74,7 @@ export function untracedProsePercentageDefect<TDefect extends string>(
     ]),
     ...output.transmissionHypotheses.map(hypothesis => hypothesis.statement),
     ...output.nextCatalysts.map(catalyst => catalyst.statement),
-    ...output.directions.map(direction => direction.rationale),
+    ...(output.directions ?? []).map(direction => direction.rationale),
     ...extraProse
   ].join('\n')
   for (const written of percentagesWithDecimals(prose)) {

@@ -9,7 +9,7 @@ export type ReferenceBearingOutput = Readonly<{
   supportingEvidence: readonly Readonly<{ evidenceRefId: string }>[]
   counterEvidence: readonly Readonly<{ evidenceRefId: string }>[]
   nextCatalysts: readonly Readonly<{ evidenceRefIds: readonly string[] }>[]
-  directions: readonly Readonly<{ evidenceRefIds: readonly string[] }>[]
+  directions?: readonly Readonly<{ evidenceRefIds: readonly string[] }>[]
   evidenceRefs: readonly string[]
 }>
 
@@ -30,7 +30,7 @@ export function hasKnownReferences(
     ...output.supportingEvidence.map((claim) => claim.evidenceRefId),
     ...output.counterEvidence.map((claim) => claim.evidenceRefId),
     ...output.nextCatalysts.flatMap((claim) => claim.evidenceRefIds),
-    ...output.directions.flatMap(entry => entry.evidenceRefIds),
+    ...(output.directions ?? []).flatMap(entry => entry.evidenceRefIds),
     ...output.evidenceRefs
   ]
   return referencedFactIds.every((reference) => factIds.has(reference)) &&

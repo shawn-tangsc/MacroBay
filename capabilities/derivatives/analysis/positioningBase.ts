@@ -52,10 +52,10 @@ import { positioningProfile } from './positioningProfile'
  */
 type PositioningAnalysisId = 'open-interest' | 'funding-rate'
 
-/** 与 briefing 分析导读表 `analysisProfilesByModuleId` 的 06-positioning@1 同字。 */
-export const POSITIONING_PROMPT_VERSION = '06-positioning@1'
-/** 与产品 `agentSkills` 的 `positioning-skill-v1` 同字。 */
-export const POSITIONING_SKILL_VERSION = 'positioning-skill-v1'
+/** 与 briefing 分析导读表 `analysisProfilesByModuleId` 的 06-positioning@2 同字。 */
+export const POSITIONING_PROMPT_VERSION = '06-positioning@2'
+/** 与产品 `agentSkills` 的 `positioning-skill-v2` 同字。 */
+export const POSITIONING_SKILL_VERSION = 'positioning-skill-v2'
 
 const POSITIONING_ANALYSIS_IDS: readonly PositioningAnalysisId[] = Object.freeze([
   'open-interest',
@@ -299,6 +299,8 @@ function validatorConfig(): OutputValidatorConfig {
     conclusionWrittenKeys: marketAnalysisConclusionFields.writtenKeys,
     topLevelKeys: ANALYSIS_OUTPUT_TOP_LEVEL_KEYS,
     requiredOutputKeys: REQUIRED_OUTPUT_KEYS,
+    // 戌狗没有方向题：direction 与顶层 directions 可省（若仍出现，五词闭集与完整形状照查）。
+    directionRequired: positioningProfile.chipQuestionId !== undefined,
     unsafeOutput: {
       ...marketAnalysisUnsafeOutputPolicy,
       redactionMarker: 'MI_ANALYSIS_REDACTION'

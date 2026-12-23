@@ -92,7 +92,7 @@ export function resolveTriggerFocus(snapshot: FocusSnapshot): TriggerFocus {
 export type TriggerFocusOutput = Readonly<{
   supportingEvidence: readonly Readonly<{ evidenceRefId: string }>[]
   marketReaction: readonly Readonly<{ evidenceRefIds: readonly string[] }>[]
-  directions: readonly Readonly<{ evidenceRefIds: readonly string[] }>[]
+  directions?: readonly Readonly<{ evidenceRefIds: readonly string[] }>[]
 }>
 
 /** Evidence cited where the conclusion reasons, not where it lists what it knows. */
@@ -100,7 +100,7 @@ function reasoningEvidenceIds(output: TriggerFocusOutput): ReadonlySet<string> {
   return new Set([
     ...output.supportingEvidence.map(claim => claim.evidenceRefId),
     ...output.marketReaction.flatMap(claim => claim.evidenceRefIds),
-    ...output.directions.flatMap(entry => entry.evidenceRefIds)
+    ...(output.directions ?? []).flatMap(entry => entry.evidenceRefIds)
   ])
 }
 

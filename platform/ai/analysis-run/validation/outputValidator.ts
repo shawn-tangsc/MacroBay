@@ -156,7 +156,7 @@ export function validateAnalysisOutput<TValue = unknown>(
     ['supportingEvidence', isEvidenceClaims(config.sectionFields.supportingEvidence, shapePolicy)],
     ['counterEvidence', isEvidenceClaims(config.sectionFields.counterEvidence, shapePolicy)],
     ['scenarios', (section) => isScenarios(section, config, shapePolicy)],
-    ['directions', (section) => isDirections(section, config, shapePolicy)],
+    ['directions', (section) => (config.directionRequired === false && section === undefined) || isDirections(section, config, shapePolicy)],
     ['nextCatalysts', (section) => isCatalysts(section, config, shapePolicy)],
     ['dataCaveats', (section) => isBoundedTextCollection(section, shapePolicy)],
     ['evidenceRefs', (section) => isNonEmptyStringCollection(section, shapePolicy)]
@@ -178,18 +178,21 @@ export function validateAnalysisOutput<TValue = unknown>(
     supportingEvidence: readonly Readonly<{ evidenceRefId: string }>[]
     counterEvidence: readonly Readonly<{ evidenceRefId: string }>[]
     scenarios: readonly Readonly<{ invalidation?: unknown }>[]
-    directions: readonly Readonly<{ horizon: string; direction: string; evidenceRefIds: readonly string[] }>[]
+    directions?: readonly Readonly<{ horizon: string; direction: string; evidenceRefIds: readonly string[] }>[]
     nextCatalysts: readonly Readonly<{ evidenceRefIds: readonly string[] }>[]
     evidenceRefs: readonly string[]
   }
 
   const visibleRule = readerVisibleTextRuleOf(output, config.internalReasonCodes)
   if (visibleRule !== undefined) contentProblem(visibleRule)
-  if (!hasCompleteDirectionHorizons(output.directions, config)) return invalidSchema(analysisValidationRules.directionHorizonsIncomplete)
-  if (!output.directions.every(entry => (config.directionAdviceKeys as readonly string[]).includes(entry.direction))) {
+  const directions = output.directions ?? []
+  if ((config.directionRequired !== false || directions.length > 0) && !hasCompleteDirectionHorizons(directions, config)) {
+    return invalidSchema(analysisValidationRules.directionHorizonsIncomplete)
+  }
+  if (!directions.every(entry => (config.directionAdviceKeys as readonly string[]).includes(entry.direction))) {
     return invalidSchema(analysisValidationRules.directionNotAllowed)
   }
-  if (!output.directions.flatMap(entry => entry.evidenceRefIds).every(reference => evidenceRefIds.has(reference))) {
+  if (!directions.flatMap(entry => entry.evidenceRefIds).every(reference => evidenceRefIds.has(reference))) {
     contentProblem(analysisValidationRules.directionEvidenceMismatch)
   }
   if (!hasKnownReferences(output, factIds, evidenceRefIds)) contentProblem(analysisValidationRules.unknownReference)
