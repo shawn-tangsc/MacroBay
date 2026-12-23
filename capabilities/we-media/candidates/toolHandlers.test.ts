@@ -121,8 +121,41 @@ describe('S3 agent 工具 handler（submit/get/read/decide/retry）', () => {
     })).resolves.toEqual({ ok: true, status: 'gate_failed' })
     await expect(handleRetryPostCandidate({ candidateId: failedSubmit.candidateId, reason: '重试' })).resolves.toEqual({ ok: true, status: 'pending_gate' })
     expect(store.candidateDetail(failedSubmit.candidateId)?.recentDecision).toMatchObject({
-      kind: 'retry', decidedByKind: 'system', decidedBy: 'retry_post_candidate'
+      kind: 'retry', decidedByKind: 'system', decidedBy: 'system'
     })
+  })
+
+  it('retry 归属按调用方声明：名册能解析记显示名（agent），解析不到原样记声明值并审计；无声明记 system', async () => {
+    const { database, store } = seeded()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      const submit = await handleSubmitPostCandidate({
+        pool: 'material', contentKind: 'text', text: '重试归属素材', submittedBy: 'zodiac-monkey'
+      }) as { candidateId: string }
+      const id = submit.candidateId
+      claim(database, id, 'sess-retry-1')
+      await handleDecidePostCandidate({ candidateId: id, gateSessionId: 'sess-retry-1', outcome: 'failed', reason: '未成' })
+      await expect(handleRetryPostCandidate({ candidateId: id, submittedBy: 'zodiac-monkey', reason: '再试' }))
+        .resolves.toEqual({ ok: true, status: 'pending_gate' })
+      expect(store.candidateDetail(id)?.recentDecision).toMatchObject({
+        kind: 'retry', decidedByKind: 'agent', decidedBy: '申猴 · 情报黑市'
+      })
+      expect(warn).not.toHaveBeenCalledWith('post-candidate-provider-unresolved', expect.anything())
+
+      claim(database, id, 'sess-retry-2')
+      await handleDecidePostCandidate({ candidateId: id, gateSessionId: 'sess-retry-2', outcome: 'failed', reason: '仍未成' })
+      await expect(handleRetryPostCandidate({
+        candidateId: id, submittedBy: 'mystery-agent', submittedByLabel: '夜猫'
+      })).resolves.toEqual({ ok: true, status: 'pending_gate' })
+      expect(store.candidateDetail(id)?.recentDecision).toMatchObject({
+        kind: 'retry', decidedByKind: 'agent', decidedBy: '夜猫'
+      })
+      expect(warn).toHaveBeenCalledWith('post-candidate-provider-unresolved', expect.objectContaining({
+        submittedBy: 'mystery-agent', submittedByLabel: '夜猫', candidateId: id
+      }))
+    } finally {
+      warn.mockRestore()
+    }
   })
 
   it('提交方：按名册解析显示名；解析不到原样记声明值并写 post-candidate-provider-unresolved 审计日志', async () => {

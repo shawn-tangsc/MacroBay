@@ -30,7 +30,7 @@ export function createCandidateAutoIntake(input: CandidateAutoIntakeInput): () =
     } catch {
       material = undefined
     }
-    if (material === undefined || material.title.trim() === '' || (material.body.trim() === '' && material.url === undefined)) {
+    if (material === undefined || (material.body.trim() === '' && material.url === undefined)) {
       return { ok: false, detail: '没有可投的新闻素材', seconds: 0 }
     }
     const body = material.body
@@ -49,7 +49,8 @@ export function createCandidateAutoIntake(input: CandidateAutoIntakeInput): () =
       ...(url === undefined || url === '' ? {} : { url }),
       sourceKind: 'news',
       ...(material.itemId.trim() === '' ? {} : { sourceRef: material.itemId.trim() }),
-      sourceLabel: labels.sourceLabel,
+      // 来源取该条新闻标题；标题为空才回落本地化「新闻库 / News library」。
+      sourceLabel: material.title.trim() !== '' ? material.title.trim() : labels.sourceLabel,
       ...(Number.isFinite(published) ? { sourcePublishedAt: published } : {}),
       submittedBy: 'user',
       submittedByLabel: labels.providerLabel,

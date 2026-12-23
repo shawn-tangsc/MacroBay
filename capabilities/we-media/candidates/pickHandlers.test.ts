@@ -148,7 +148,7 @@ describe('S4 挑选 handler：list / pick → 起单全链路', () => {
     await flush()
     expect(store.candidateDetail(released)).toMatchObject({ status: 'pooled' })
     expect(store.candidateDetail(released)?.recentDecision).toMatchObject({ kind: 'unassign', decidedBy: 'run-ended' })
-    const releasedState = (database.prepare('select state from publish_post where id = ?').get('postgen:released@2026-12-23T00:00:00.000Z') as { state: 'rejected' }).state
+    const releasedState = (database.prepare('select state from publish_post where id = ?').get('postgen:released@2026-12-23T00:00:00.000Z') as { state: 'discarded' }).state
     expect(releasedState).not.toBe('writing')
     expect(toBoardState(releasedState)).toBe('not-published')
 
@@ -190,7 +190,7 @@ describe('S4 挑选 handler：list / pick → 起单全链路', () => {
     await flush()
     expect(store.candidateDetail(expiring)).toMatchObject({ status: 'expired' })
     expect(store.candidateDetail(expiring)?.recentDecision).toMatchObject({ kind: 'expire', decidedBy: 'run-ended-expired' })
-    expect((database.prepare('select state from publish_post where id = ?').get('postgen:late@2026-12-23T00:00:00.000Z') as { state: string }).state).toBe('rejected')
+    expect((database.prepare('select state from publish_post where id = ?').get('postgen:late@2026-12-23T00:00:00.000Z') as { state: string }).state).toBe('discarded')
   })
 
   it('形状校验：缺 pickPass/primaryMaterialId、补充素材重复或含主素材、view 当主素材都拒绝且不落状态', async () => {
@@ -231,7 +231,7 @@ describe('S4 挑选 handler：list / pick → 起单全链路', () => {
     expect(picked.structuredContent).toMatchObject({ ok: true, workKey: WORK_KEY, pickedCandidateIds: [id] })
   })
 
-  it('重启孤儿收口：在编行移出 drafting（expired → not-published），picked 候选按当前有效期回 pooled/expired', async () => {
+  it('重启孤儿收口：在编行移出 drafting（discarded → not-published），picked 候选按当前有效期回 pooled/expired', async () => {
     const { database, store, state } = seeded()
     const future = pooled(database, store, state, 'orphan-future')
     const expiring = pooled(database, store, state, 'orphan-exp', {}, { validUntil: NOW + HOUR })
@@ -256,8 +256,8 @@ describe('S4 挑选 handler：list / pick → 起单全链路', () => {
     state.now += 2 * HOUR
     settleOrphanedCandidateOrders([workKeyFuture, workKeyExpiring])
     const stateOf = (workKey: string): string => (database.prepare('select state from publish_post where id = ?').get(workKey) as { state: string }).state
-    expect(stateOf(workKeyFuture)).toBe('expired')
-    expect(stateOf(workKeyExpiring)).toBe('expired')
+    expect(stateOf(workKeyFuture)).toBe('discarded')
+    expect(stateOf(workKeyExpiring)).toBe('discarded')
     // 不进 drafting 列表（映射到 not-published）。
     const boardStates = store.listBoardPosts().rows.map((row) => row.postId)
     expect(boardStates).not.toContain(workKeyFuture)

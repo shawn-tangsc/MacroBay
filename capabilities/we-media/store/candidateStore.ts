@@ -94,7 +94,7 @@ export type CandidateStorePort = Readonly<{
   /** 起单失败补偿：候选回 pooled、pass 恢复未用。 */
   rollbackPick: (input: Readonly<{ pass: string; candidateIds: readonly string[] }>) => number
   /** 成帖前结束/重启孤儿：把在编订单行移出 drafting（published 行不会被倒退）。 */
-  closePostWithoutPublish: (input: Readonly<{ postId: string; state: 'rejected' | 'expired' }>) => 'updated' | 'absent'
+  closePostWithoutPublish: (input: Readonly<{ postId: string; state: 'discarded' }>) => 'updated' | 'absent'
 }>
 
 export function createCandidateStorePort(database: DatabaseSync, now: () => number): CandidateStorePort {

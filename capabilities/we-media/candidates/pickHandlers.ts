@@ -130,15 +130,15 @@ export async function handlePickPostCandidates(raw: unknown): Promise<unknown> {
       rejectStart?.(new Error(result.detail.trim() !== '' ? result.detail : 'runner-finished-before-start'))
       return
     }
-    // 无成帖结束：在编订单行移出 drafting（产品口径未定前取 rejected → not-published），候选按当前有效期回池。
-    port.closePostWithoutPublish({ postId: workKey, state: 'rejected' })
+    // 无成帖结束：在编订单行移出 drafting 落 discarded → not-published（产品口径 v16），候选按当前有效期回池。
+    port.closePostWithoutPublish({ postId: workKey, state: 'discarded' })
     port.releasePickedCandidatesByPost(workKey)
   }, (error: unknown) => {
     if (workKey === undefined) {
       rejectStart?.(error)
       return
     }
-    port.closePostWithoutPublish({ postId: workKey, state: 'rejected' })
+    port.closePostWithoutPublish({ postId: workKey, state: 'discarded' })
     port.releasePickedCandidatesByPost(workKey)
   })
   try {

@@ -292,17 +292,38 @@ export async function handleDecidePostCandidate(
   })
 }
 
-export async function handleRetryPostCandidate(raw: unknown): Promise<unknown> {
+export async function handleRetryPostCandidate(
+  raw: unknown,
+  context: CandidateToolContext = {}
+): Promise<unknown> {
   const input = recordOf(raw)
   const candidateId = textOf(input.candidateId)
   if (candidateId === undefined) return toolShapeError('candidateId')
   const port = currentCandidateToolPort()
   if (port === undefined) return Object.freeze({ ok: false, reason: 'candidates-not-wired' })
-  return port.retryCandidate({
+  // 重试归属：调用方声明（与提交同一套声明；名册解析显示名，解析不到原样记声明值 + 审计）；
+  // 拿不到声明/平台身份时如实记 system，不冒充 user 或巳蛇。
+  const declaredBy = textOf(input.submittedBy) ?? textOf(input.providerId) ?? textOf(context.agentId)
+  const submittedByLabel = textOf(input.submittedByLabel) ?? textOf(input.providerLabel)
+  const provider = declaredBy === undefined
+    ? undefined
+    : resolveCandidateProvider({
+        providerKind: 'agent',
+        submittedBy: declaredBy,
+        ...(submittedByLabel === undefined ? {} : { submittedByLabel })
+      })
+  const result = port.retryCandidate({
     candidateId,
     ...(optionalString(input.reason) === undefined ? {} : { reason: optionalString(input.reason)! }),
-    // MCP 拿不到调用者身份：重试按系统动作留痕，不冒充 user 或巳蛇。
-    decidedBy: 'retry_post_candidate',
-    decidedByKind: 'system'
+    decidedBy: provider === undefined ? 'system' : provider.providerLabel,
+    decidedByKind: provider === undefined ? 'system' : 'agent'
   })
+  if (result.ok && provider !== undefined && !provider.resolved) {
+    logUnresolvedCandidateProvider({
+      declared: provider.declared,
+      ...(submittedByLabel === undefined ? {} : { submittedByLabel }),
+      candidateId
+    })
+  }
+  return result
 }

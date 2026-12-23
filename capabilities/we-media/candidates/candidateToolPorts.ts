@@ -29,7 +29,7 @@ export type CandidateToolPort = Readonly<{
   openPostForCandidate: (input: Readonly<{ id: string; originRef: string }>) => 'opened' | 'existing'
   releasePickedCandidatesByPost: (postId: string) => number
   rollbackPick: (input: Readonly<{ pass: string; candidateIds: readonly string[] }>) => number
-  closePostWithoutPublish: (input: Readonly<{ postId: string; state: 'rejected' | 'expired' }>) => 'updated' | 'absent'
+  closePostWithoutPublish: (input: Readonly<{ postId: string; state: 'discarded' }>) => 'updated' | 'absent'
 }>
 
 let currentPort: CandidateToolPort | undefined
@@ -75,7 +75,7 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
 }
 
 /**
- * 重启孤儿收口（工作记录已标失败之后）：把 publish_post 在编行移出 drafting（expired → not-published），
+ * 重启孤儿收口（工作记录已标失败之后）：把 publish_post 在编行移出 drafting（discarded → not-published），
  * 并把 picked 候选按当前有效期回 pooled/expired（留痕）；非候选单/非 picked 一律不动。
  */
 export function settleOrphanedCandidateOrders(workKeys: readonly string[]): number {
@@ -84,7 +84,7 @@ export function settleOrphanedCandidateOrders(workKeys: readonly string[]): numb
   let released = 0
   for (const workKey of new Set(workKeys)) {
     try {
-      port.closePostWithoutPublish({ postId: workKey, state: 'expired' })
+      port.closePostWithoutPublish({ postId: workKey, state: 'discarded' })
       released += port.releasePickedCandidatesByPost(workKey)
     } catch {
       // 一条收不了不挡后面；工作记录那一侧已留失败标记。

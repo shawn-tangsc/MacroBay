@@ -38,7 +38,8 @@ describe('S4 殿/首页「生成帖子」按钮自动投料端口', () => {
     expect(detail).toMatchObject({
       status: 'pending_gate', pool: 'material', contentKind: 'text', title: '一条可用新闻',
       text: '正文原文', url: 'https://example.com/news/1', sourceKind: 'news', sourceRef: 'item-1',
-      providerKind: 'user', providerLabel: '用户', sourcePublishedAt: Date.parse('2026-12-23T01:00:00.000Z')
+      providerKind: 'user', providerLabel: '用户', sourceLabel: '一条可用新闻',
+      sourcePublishedAt: Date.parse('2026-12-23T01:00:00.000Z')
     })
     expect(detail.decisions.map((entry) => entry.kind)).toEqual(['submit'])
   })
@@ -73,6 +74,16 @@ describe('S4 殿/首页「生成帖子」按钮自动投料端口', () => {
     const result = await intake()
     expect(result.ok).toBe(true)
     const detail = store.candidateDetail(String(result.candidateId))!
-    expect(detail).toMatchObject({ providerLabel: 'User', sourceLabel: 'News library' })
+    expect(detail).toMatchObject({ providerLabel: 'User', sourceLabel: '一条可用新闻' })
+    // 标题为空才回落本地化的「新闻库 / News library」。
+    const untitled = createCandidateAutoIntake({
+      dataDir: '/tmp/never-read', readLatest: () => ({ ...material, title: '' }),
+      language: async () => 'en-US'
+    })
+    const untitledResult = await untitled()
+    expect(untitledResult.ok).toBe(true)
+    expect(store.candidateDetail(String(untitledResult.candidateId))).toMatchObject({
+      providerLabel: 'User', sourceLabel: 'News library'
+    })
   })
 })

@@ -356,7 +356,7 @@ export function retryCandidate(
       `insert into we_media_candidate_decision (
         candidate_id, kind, from_status, to_status, outcome, reason, decided_by_kind, decided_by, decided_at
       ) values (?, 'retry', 'gate_failed', 'pending_gate', 'retry', ?, ?, ?, ?)`
-    ).run(input.candidateId, input.reason ?? null, input.decidedByKind ?? 'system', input.decidedBy ?? 'retry_post_candidate', nowMs)
+    ).run(input.candidateId, input.reason ?? null, input.decidedByKind ?? 'system', input.decidedBy ?? 'system', nowMs)
     database.exec('commit')
     return Object.freeze({ ok: true, status: 'pending_gate' })
   } catch (error) {
