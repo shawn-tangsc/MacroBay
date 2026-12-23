@@ -240,9 +240,7 @@
 .dragon-wb .dw-macro-row .mi-policy-card{min-height:260px;}
 
 /* 小弟区：页签切换「小弟 / 工作」；工作记录同戌狗 / 丑牛（agentHall 读口），竖屏不再拉伸居中 */
-.dragon-wb #crew .crew-tabs{display:inline-flex;gap:4px;margin-left:auto;}
-.dragon-wb #crew .crew-tabs button{font-size:var(--dw-fs5);padding:3px 9px;border-radius:999px;border:1px solid var(--dw-c103);color:var(--muted);background:transparent;white-space:nowrap;}
-.dragon-wb #crew .crew-tabs button.on{color:var(--text);border-color:var(--dw-c23);background:var(--dw-c110);}
+.dragon-wb #crew .crew-tabs{margin-left:auto;}
 .dragon-wb #crew .dw-worklog{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:10px;}
 .dragon-wb #crew .dw-log-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 8px;border-radius:8px;border:1px solid var(--dw-c103);background:var(--dw-c104);font-size:var(--dw-fs6);min-width:0;}
 .dragon-wb #crew .dw-log-row .t{font-family:var(--mono);color:var(--muted);white-space:nowrap;}

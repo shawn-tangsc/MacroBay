@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type ReactElement } from 'react'
 
 import { LoadingState } from '@platform/ui/components/loading'
+import { Segmented } from '@platform/ui/components/segmented'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
@@ -107,21 +108,13 @@ export function DragonWorkbenchCrew(): ReactElement {
     <>
       <div className="panel-h">
         <h2>辰龙 <span>小弟</span></h2>
-        <div className="crew-tabs" role="tablist">
-          <button
-            aria-selected={tab === 'crew'}
-            className={tab === 'crew' ? 'on' : ''}
-            role="tab"
-            type="button"
-            onClick={() => { setTab('crew') }}
-          >小弟</button>
-          <button
-            aria-selected={tab === 'work'}
-            className={tab === 'work' ? 'on' : ''}
-            role="tab"
-            type="button"
-            onClick={() => { setTab('work') }}
-          >工作</button>
+        <div className="dw-tabs-host crew-tabs">
+          <Segmented
+            items={[{ value: 'crew', labelKey: '小弟' }, { value: 'work', labelKey: '工作' }]}
+            value={tab}
+            onChange={(next) => { setTab(next === 'work' ? 'work' : 'crew') }}
+            ariaLabelKey="小弟与工作切换"
+            resolveText={(key) => key} />
         </div>
       </div>
       {tab === 'work' ? <CrewWorkLog /> : (
