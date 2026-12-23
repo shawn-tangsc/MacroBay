@@ -12,6 +12,8 @@ import { queryFundingRateHistoryAsync } from '../funding-rate/fundingRateHistory
 import { queryOpenInterestHistoryAsync } from '../open-interest/openInterestHistoryQuery'
 import type { FundingRateHistoryStore } from '../store/fundingRateHistoryStore'
 import type { PerpetualPositioningStore } from '../store/perpetualPositioningStore'
+import type { PerpMarkPriceReader } from '../contracts/perpMarkPrice'
+import { notWiredPerpMarkPriceReader } from '../perp-mark-price/perpMarkPriceRead'
 
 /**
  * derivatives 的进程内公开读口对象（§4.1.19 ① / §4.1.20.2，manifest `readPorts` 指向这里）。
@@ -41,6 +43,8 @@ export type DerivativesReadPortInput = Readonly<{
   queryFootprintDensity?: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<FootprintDensityResult>
   /** data-sources 采集作业按源开关触发的刷新口（由本能力自建读口构造）。 */
   sourceRefresh?: DerivativesSourceRefreshPort
+  /** 币永续标记价读口（辰龙同源价 B1a）：装配注入；缺省回显式 not-wired。 */
+  perpMarkPriceReader?: PerpMarkPriceReader
 }>
 
 export type DerivativesSourceRefreshPort = Readonly<{
@@ -52,6 +56,8 @@ export type DerivativesSourceRefreshPort = Readonly<{
 
 export type DerivativesReadPorts = Readonly<{
   funding: FundingDomainQueryService
+  readPerpMarkPriceAt: PerpMarkPriceReader['readPerpMarkPriceAt']
+  readPerpMarkPrice: PerpMarkPriceReader['readPerpMarkPrice']
   readonly sourceRefresh?: DerivativesSourceRefreshPort
 }>
 
@@ -115,7 +121,12 @@ function createFundingReadPort(input: DerivativesReadPortInput): FundingDomainQu
 
 export function createDerivativesReadPorts(input: DerivativesReadPortInput = {}): DerivativesReadPorts {
   const funding = createFundingReadPort(input)
-  return Object.freeze({ funding })
+  const perpMarkPrice = input.perpMarkPriceReader ?? notWiredPerpMarkPriceReader
+  return Object.freeze({
+    funding,
+    readPerpMarkPriceAt: (query) => perpMarkPrice.readPerpMarkPriceAt(query),
+    readPerpMarkPrice: (query) => perpMarkPrice.readPerpMarkPrice(query)
+  })
 }
 
 export function createDerivativesQueryReadServices(
@@ -141,7 +152,14 @@ export function configureDerivativesReadPorts(input: DerivativesReadPortInput | 
   const services = input === undefined ? undefined : createDerivativesQueryReadServices(input)
   configuredServices = services
   configuredSourceRefresh = input?.sourceRefresh
-  configuredReadPort = services === undefined ? undefined : Object.freeze({ funding: services.funding })
+  const perpMarkPrice = input?.perpMarkPriceReader ?? notWiredPerpMarkPriceReader
+  configuredReadPort = services === undefined
+    ? undefined
+    : Object.freeze({
+        funding: services.funding,
+        readPerpMarkPriceAt: (query) => perpMarkPrice.readPerpMarkPriceAt(query),
+        readPerpMarkPrice: (query) => perpMarkPrice.readPerpMarkPrice(query)
+      })
 }
 
 export function derivativesReadPortsConfigured(): boolean {
@@ -173,6 +191,14 @@ export const derivativesReadPorts: DerivativesReadPorts = Object.freeze({
       return port.queryFuturesCrowdingSnapshot(input)
     }
   }),
+  readPerpMarkPriceAt: (input) => {
+    const port = configuredReadPort?.readPerpMarkPriceAt ?? notWiredPerpMarkPriceReader.readPerpMarkPriceAt
+    return port(input)
+  },
+  readPerpMarkPrice: (input) => {
+    const port = configuredReadPort?.readPerpMarkPrice ?? notWiredPerpMarkPriceReader.readPerpMarkPrice
+    return port(input)
+  },
   get sourceRefresh() {
     return configuredSourceRefresh
   }

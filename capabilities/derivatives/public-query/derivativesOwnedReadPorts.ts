@@ -22,6 +22,8 @@ import { queryOpenInterestHistoryAsync } from '../open-interest/openInterestHist
 import { createOpenInterestRefreshService } from '../open-interest/openInterestRefreshService'
 import { createSignalledFundingSignFlipRefresh } from '../signals/fundingSignFlipNotifier'
 import { createSignalledOpenInterestRefresh } from '../signals/openInterestSignalNotifier'
+import { createBinanceMarkPriceClient } from '../perp-mark-price/binanceMarkPriceClient'
+import { createPerpMarkPriceReadPort } from '../perp-mark-price/perpMarkPriceRead'
 import { createFundingRateHistorySqliteStore, fundingRateHistoryStoragePolicy } from '../store/fundingRateHistoryStore'
 import { createFuturesCrowdingSqliteStore, futuresCrowdingStoragePolicy } from '../store/futuresCrowdingStore'
 import { createPerpetualPositioningSqliteStore, perpetualPositioningStoragePolicy } from '../store/perpetualPositioningStore'
@@ -217,6 +219,20 @@ export function createDerivativesOwnedReadPorts(ports: DerivativesOwnedReadPortP
       return false
     }
   }
+  const perpMarkPriceSourceState = async (): Promise<'enabled' | 'disabled' | 'unwired'> => {
+    const port = dataSources()
+    if (port?.crossAssetProfiles === undefined) return 'unwired'
+    try {
+      const profile = await port.crossAssetProfiles.resolveProfile('binance-futures-positioning')
+      return profile?.enabled === true ? 'enabled' : 'disabled'
+    } catch {
+      return 'unwired'
+    }
+  }
+  const perpMarkPriceReader = createPerpMarkPriceReadPort({
+    client: createBinanceMarkPriceClient({ platformFetch: ports.platformFetch }),
+    sourceState: perpMarkPriceSourceState
+  })
   const fundingRateHistoryRefresh = createFundingRateHistoryRefreshService({
     isEnabled: positioningEnabled,
     requestHistory: createBinanceFundingRateHistoryClient({ platformFetch: ports.platformFetch }).requestHistory,
@@ -251,6 +267,7 @@ export function createDerivativesOwnedReadPorts(ports: DerivativesOwnedReadPortP
     queryLongShortRatio: (input) => futuresCrowding.ratios(input),
     queryLiquidationMapReference: (input) => futuresCrowding.liquidationMap(input),
     queryFootprintDensity: (input) => futuresCrowding.footprint(input),
+    perpMarkPriceReader,
     ...(futuresCrowdingCollector === undefined ? {} : { syncFuturesCrowdingSchedules: () => futuresCrowdingCollector.sync() }),
     sourceRefresh: {
       fundingRateHistory: fundingRateHistoryWithSignals,

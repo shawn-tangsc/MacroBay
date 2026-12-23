@@ -135,6 +135,14 @@ export {
   derivativesReadPortsConfigured,
   type DerivativesReadPortInput
 } from './public-query/derivativesReadPorts'
+export * from './contracts/perpMarkPrice'
+export { createBinanceMarkPriceClient, type BinanceMarkPriceClient } from './perp-mark-price/binanceMarkPriceClient'
+export {
+  createPerpMarkPriceReadPort,
+  notWiredPerpMarkPriceReader,
+  type PerpMarkPriceReadDeps,
+  type PerpMarkPriceSourceState
+} from './perp-mark-price/perpMarkPriceRead'
 
 /* 合约驾驶舱的服务侧：采集、读数拼装与运行期（W1）。 */
 export {

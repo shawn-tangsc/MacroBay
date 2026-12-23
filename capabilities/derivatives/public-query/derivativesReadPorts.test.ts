@@ -7,6 +7,7 @@ import {
   derivativesReadPortsConfigured,
   derivativesQueryReadServices
 } from './derivativesReadPorts'
+import { PERP_MARK_PRICE_BASES } from '../contracts/perpMarkPrice'
 
 const AS_OF = '2026-12-21T00:00:00.000Z'
 
@@ -27,6 +28,11 @@ describe('derivativesReadPorts（manifest readPorts 导出对象）', () => {
     await expect(derivativesReadPorts.funding.queryFuturesCrowdingSnapshot?.({ asOf: AS_OF })).resolves.toEqual({
       state: 'unavailable'
     })
+    await expect(derivativesReadPorts.readPerpMarkPrice({ priceBasis: PERP_MARK_PRICE_BASES.btc }))
+      .resolves.toEqual({ ok: false, reason: 'not-wired' })
+    await expect(derivativesReadPorts.readPerpMarkPriceAt({
+      priceBasis: PERP_MARK_PRICE_BASES.btc, at: AS_OF
+    })).resolves.toEqual({ ok: false, reason: 'not-wired' })
   })
 
   it('绑定 stores 后经包内查询实现读库；unavailable 状态由查询实现给出', async () => {
@@ -74,7 +80,18 @@ describe('derivativesReadPorts（manifest readPorts 导出对象）', () => {
     const port = createDerivativesReadPorts()
     expect(Object.isFrozen(port)).toBe(true)
     expect(Object.isFrozen(port.funding)).toBe(true)
-    expect(Object.keys(port)).toEqual(['funding'])
+    expect(Object.keys(port)).toEqual(['funding', 'readPerpMarkPriceAt', 'readPerpMarkPrice'])
+  })
+
+  it('永续标记价读口绑定后按原样转发；未绑定时仍回 not-wired', async () => {
+    const readPerpMarkPrice = async () => ({ ok: false as const, reason: 'mark-price-unavailable' as const })
+    const readPerpMarkPriceAt = async () => ({ ok: false as const, reason: 'no-bar-at-or-before' as const })
+    configureDerivativesReadPorts({ perpMarkPriceReader: { readPerpMarkPrice, readPerpMarkPriceAt } })
+    await expect(derivativesReadPorts.readPerpMarkPrice({ priceBasis: PERP_MARK_PRICE_BASES.btc }))
+      .resolves.toEqual({ ok: false, reason: 'mark-price-unavailable' })
+    await expect(derivativesReadPorts.readPerpMarkPriceAt({
+      priceBasis: PERP_MARK_PRICE_BASES.btc, at: AS_OF
+    })).resolves.toEqual({ ok: false, reason: 'no-bar-at-or-before' })
   })
 
   it('IPC 读口未配置时逐项回显式 unavailable', async () => {
