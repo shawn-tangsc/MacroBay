@@ -30,6 +30,17 @@ export { CALENDAR_LANDED_COUNTRY_CODES, DEFAULT_CALENDAR_LANDED_COUNTRIES, MAX_C
 export { calendarFactMetricNames } from './contracts/calendarReaderEnteredFacts'
 export type { CalendarBackfillDayInput, CalendarBackfillDayStateResult, CalendarBackfillIdentity, CalendarBackfillItem, CalendarBackfillItemState, CalendarBackfillStateResult, ClearMacroEconomicCalendarManualValueInput, ClearMacroEconomicCalendarReleaseTimeInput, DashboardSourceConnectionResult, MacroCalendarInterpretationInput, MacroCalendarInterpretationView, MacroCalendarProviderActionResult, MacroCalendarProviderPageResult, MacroCalendarProviderPageState, MacroCalendarProviderScheduleResult, MacroCalendarSettingsProviderId, MacroEconomicCalendarEventView, MacroEconomicCalendarImportance, MacroEconomicCalendarManualValueResult, MacroEconomicCalendarReleaseTimeResult, ManualBlsIcsImportResult, ManualBlsIcsInput, ManualBlsIcsPreview, RefreshBlsEmploymentReleaseInput, RefreshBlsEmploymentReleaseResult, RefreshFedFomcDecisionInput, RefreshFedFomcDecisionResult, RequestCalendarBackfillInput, RequestCalendarBackfillResult, RequestTodayBackfillResult, SaveMacroCalendarProviderInput, SetMacroEconomicCalendarManualValueInput, SetMacroEconomicCalendarReleaseTimeInput, SyncBlsEmploymentScheduleInput, SyncBlsScheduleAndValuesResult } from './contracts/economicCalendarQueryContracts'
 export { MACRO_ECONOMIC_CALENDAR_IPC_METHODS, calendarBackfillItems, fedFomcOfficialValueProjectionPolicy, macroCalendarProviderSettingsPolicy } from './contracts/economicCalendarQueryContracts'
+export type {
+  MacroReleaseBranchMatchKey, MacroReleaseBranchTemplateEntry, MacroReleaseConsensusKind,
+  MacroReleaseEligibility, MacroReleaseFactOrigin, MacroReleaseFactValueState, MacroReleaseFomcDecisionState,
+  MacroReleaseMarketConsensusBucket, MacroReleaseMeasure, MacroReleasePolymarketConsensusState,
+  MacroReleasePublishedAtState, MacroReleaseQuery, MacroReleaseRateBand, MacroReleaseReadResult,
+  MacroReleaseRow, MacroReleaseThreshold
+} from './contracts/macroReleaseReadContracts'
+export {
+  MACRO_RELEASE_DATA_BRANCH_TEMPLATE, MACRO_RELEASE_ELIGIBILITY_RULE, MACRO_RELEASE_FOMC_BRANCH_TEMPLATE,
+  isMacroReleaseQuery
+} from './contracts/macroReleaseReadContracts'
 export { indicatorNameOf, indicatorNames, registeredEventNames, resolveIndicatorNameId } from './contracts/indicatorNames'
 export { isRegisteredReleaseKey, normalizedReleaseText, providerReleaseIdentityPolicy, providerReleaseKeyFor, providerReleaseTitleKey, registeredReleaseIdentities } from './contracts/macroCalendarReleaseIdentity'
 export { formatIndicatorCardDeviation, formatIndicatorCardValue, macroIndicatorDeviation } from './contracts/macroIndicatorCardDisplay'

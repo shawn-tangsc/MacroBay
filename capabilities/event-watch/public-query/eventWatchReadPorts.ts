@@ -6,6 +6,7 @@ import type { MacroEconomicCalendarQueryService } from '../macro-calendar/macroE
 import type { PolicyPathFactStore } from '@capabilities/macro-research'
 import type { PolicyPathObservationStore } from '@capabilities/macro-research'
 import type { PolicyPathMarketLinkStore } from '@capabilities/macro-research'
+import type { MacroReleaseReadResult } from '../contracts/macroReleaseReadContracts'
 import type { ZodiacHallWriter } from '../macro-calendar/zodiacHallIndex'
 
 /** event-watch 日历后端对 macro-research 暴露的同进程句柄（政策路径存储与分析/查询共用同一个库句柄）。 */
@@ -40,6 +41,7 @@ export function configureEventWatchCalendarBackend(
  */
 const calendarReadPort = createCalendarReadPort()
 let boundRefreshNow: ((input: Readonly<{ timeoutMs: number }>) => Promise<unknown>) | undefined
+let boundMacroReleaseRead: ((input: unknown) => Promise<MacroReleaseReadResult>) | undefined
 
 /** 源档案/开关变化后由 data-sources 经读口转给日历运行时的三个动作。 */
 export type EventWatchSourceWatchPort = Readonly<{
@@ -59,10 +61,12 @@ export function configureEventWatchReadPorts(
   input: Readonly<{
     marketCalendarQuery?: MarketCalendarBinding
     macroEconomicCalendarQuery?: MacroEconomicCalendarQuery
+    macroReleaseRead?: (input: unknown) => Promise<MacroReleaseReadResult>
   }> | undefined
 ): void {
   calendarReadPort.setMarketCalendarQuery(input?.marketCalendarQuery)
   calendarReadPort.setMacroEconomicCalendarQuery(input?.macroEconomicCalendarQuery)
+  boundMacroReleaseRead = input?.macroReleaseRead
 }
 
 /** 日历补跑命令（briefing 的「立刻采集」）：由日历装配根晚绑定；未绑定时如实回失败码。 */
@@ -78,6 +82,11 @@ export const eventWatchReadPorts = Object.freeze({
   queryMarketCalendarMonth: calendarReadPort.queryMarketCalendarMonth,
   queryMarketCalendarFreshness: calendarReadPort.queryMarketCalendarFreshness,
   readUsEquityTradingDayClosures: calendarReadPort.readUsEquityTradingDayClosures,
+  /** 辰龙发布级读口（§2.5 / B4a）：未绑定时回 unavailable，不把未接线说成「没有发布」。 */
+  queryMacroReleases: (input: unknown): Promise<MacroReleaseReadResult> =>
+    boundMacroReleaseRead === undefined
+      ? Promise.resolve({ state: 'unavailable', failureCode: 'query-unavailable' } as const)
+      : boundMacroReleaseRead(input),
   calendarCommands: Object.freeze({
     refreshNow: (input: Readonly<{ timeoutMs: number }>) =>
       boundRefreshNow === undefined

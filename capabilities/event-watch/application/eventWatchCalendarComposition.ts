@@ -210,6 +210,7 @@ export function startEventWatchCalendarComposition(input: EventWatchCalendarComp
       sourceCredentials,
       queryMacroEconomicCalendarMonth: (queryInput: unknown) =>
         macroEconomicCalendarQueryService.queryMonth(queryInput as never),
+      fetchText: (url, sourceId) => fetchText(url, sourceId),
       workLogWrites: eventWatchWorkLogWritePoints,
       getDailyBriefingSettingsView: releaseSearchDeps.getSettingsView
     },

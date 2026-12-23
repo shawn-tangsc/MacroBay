@@ -37,3 +37,15 @@ export {
   type CalendarReadPortInput,
   type MacroEconomicCalendarQuery
 } from './calendarReadPort'
+
+export {
+  createMacroReleaseRead,
+  type MacroReleaseMonthReader,
+  type MacroReleaseOfficialMonthReader,
+  type MacroReleaseReadDeps
+} from './macroReleaseReadPort'
+export {
+  buildOfficialPublishedAtLookup,
+  type MacroReleaseMarketConsensusReader,
+  type OfficialPublishedAtLookup
+} from '../macro-calendar/macroReleaseRowBuilder'

@@ -22,7 +22,11 @@ export { polymarketConsensusPolicy }
  * 「数有、地址没有」的中间态——读者看到的每个盘口数字都点得开。
  */
 export type PolymarketConsensusReading =
-  | Readonly<{ state: 'ok'; value: number; marketVolume: number; asOf: string; provenance: 'market-implied'; marketUrl: string }>
+  | Readonly<{
+      state: 'ok'; value: number; marketVolume: number; asOf: string; provenance: 'market-implied'; marketUrl: string
+      /** 原始档位与各自的 yes 概率，**不折叠、不归一**（抽屉的市场概率与 Brier 对照要用原始桶）。 */
+      buckets: readonly ConsensusBucket[]
+    }>
   | Readonly<{ state: 'unavailable'; reason: 'no-market' | 'no-buckets' | 'no-volume' | 'after-release' | 'read-failed' }>
 
 export type PolymarketFetchText = (url: string) => Promise<string>
@@ -95,7 +99,9 @@ export async function readPolymarketConsensus(input: Readonly<{
   return {
     state: 'ok', value, marketVolume: marketVolume!, asOf: input.asOf, provenance: 'market-implied',
     // 走到这里 slug 已经被 `eventExists` 核对过，地址就是那一场；不在别处再拼一次。
-    marketUrl: polymarketEventUrl(slug)
+    marketUrl: polymarketEventUrl(slug),
+    // 原始桶（标签 + yes 概率，按源顺序）原样带出：中位数反推只读它，消费方也要能用它。
+    buckets: Object.freeze(buckets.map((bucket) => Object.freeze({ ...bucket })))
   }
 }
 

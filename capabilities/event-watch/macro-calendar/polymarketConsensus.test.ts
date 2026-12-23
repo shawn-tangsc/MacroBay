@@ -34,7 +34,13 @@ describe('readPolymarketConsensus', () => {
     expect(reading).toEqual({
       state: 'ok', value: 3.2, marketVolume: 33213.499325, asOf: beforeRelease, provenance: 'market-implied',
       // 地址是这一场的站内页：slug 已经在 `?slug=` 那一步精确核对过，不是按名字拼的。
-      marketUrl: 'https://polymarket.com/event/core-pce-yoy-october-2026'
+      marketUrl: 'https://polymarket.com/event/core-pce-yoy-october-2026',
+      // 原始桶原样保留（不折叠、不归一）：yes 概率就是源给的数，合计不等于 1 也照抄。
+      buckets: [
+        { label: '3.1%', yes: 0.0855, lower: 3.1, upper: 3.1 },
+        { label: '3.2%', yes: 0.595, lower: 3.2, upper: 3.2 },
+        { label: '3.3%', yes: 0.23, lower: 3.3, upper: 3.3 }
+      ]
     })
   })
 

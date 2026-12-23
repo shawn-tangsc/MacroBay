@@ -10,6 +10,8 @@ export type CalendarReadingsDependencies = Readonly<{
   sourceProfileStore: Readonly<{ listProfiles: () => Promise<readonly Readonly<{ sourceId?: string; enabled?: boolean }>[]> }>
   sourceCredentials: Readonly<{ getByRef: (ref: string) => Promise<Readonly<{ apiKey?: string }> | null | undefined> }>
   queryMacroEconomicCalendarMonth?: (input: unknown) => unknown
+  /** 盘口共识的取数出口（由装配注入，走平台网络层）；未给时读口写 `not-wired`，不造数。 */
+  fetchText?: (url: string, sourceId: string) => Promise<string>
   workLogWrites: Parameters<typeof wireCalendarBroadcastWorkLog>[0]['workLogWrites']
   getDailyBriefingSettingsView: () => Promise<ReleaseValueLookupSettingsView>
 }>
@@ -20,6 +22,9 @@ import { createStandardMonthPageReader } from '@capabilities/event-watch'
 import { readReadyInterpretationText } from '@capabilities/event-watch/browser'
 import { calendarValueKey } from '@capabilities/event-watch/browser'
 import { configureEventWatchCalendarCommands, configureEventWatchReadPorts } from '../public-query/eventWatchReadPorts'
+import { createMacroReleaseRead } from '../public-query/macroReleaseReadPort'
+import { mapMarketConsensus } from './macroReleaseRowBuilder'
+import { readPolymarketConsensus } from './polymarketConsensus'
 import { webBackfillAlternates } from '@capabilities/event-watch/browser'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
@@ -259,6 +264,22 @@ export function wireCalendarReadings(input: Readonly<{
       })
     }
   }
+  const macroReleaseRead = createMacroReleaseRead({
+    readMonth: (queryInput) => standardCalendarReader.queryMonth(queryInput),
+    ...(input.dependencies.queryMacroEconomicCalendarMonth === undefined
+      ? {}
+      : {
+          readOfficialMonth: (queryInput: Readonly<{ month: string; asOf: string }>) =>
+            input.dependencies.queryMacroEconomicCalendarMonth!(queryInput) as never
+        }),
+    ...(input.dependencies.fetchText === undefined
+      ? {}
+      : {
+          readMarketConsensus: async (consensus) => mapMarketConsensus(await readPolymarketConsensus({
+            ...consensus, fetchText: (url) => input.dependencies.fetchText!(url, 'policy-path-market')
+          }))
+        })
+  })
   // 能力公开读口（manifest `readPorts`）：月读口与官方日历月查询都从实际服务绑进来。
   configureEventWatchReadPorts({
     marketCalendarQuery: marketCalendarBinding,
@@ -269,7 +290,8 @@ export function wireCalendarReadings(input: Readonly<{
             queryMonth: (queryInput: unknown) =>
               input.dependencies.queryMacroEconomicCalendarMonth!(queryInput) as never
           }
-        })
+        }),
+    macroReleaseRead
   })
   // **休市表年度拉取**（R47 §4）：和上面三件作业同一处注册——日历自己的装配点。
   // 启用才注册；启动补拉一次（表新鲜时 0 请求，判据与计数在 runtime 里）。
