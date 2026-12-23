@@ -413,7 +413,19 @@ describe('top bar Position review button (B2-6)', () => {
       readAt: asOf
     }
     const snapshot: PortfolioSnapshotView = {
-      readAt: asOf, connections: [], coinGroups: [], unmapped: [], unsupported: []
+      readAt: asOf, connections: [], coinGroups: [], unmapped: [], unsupported: [],
+      overview: {
+        derivativeEquity: {
+          label: 'total', caliber: 'derivative-equity', unit: 'USDT', total: null,
+          availability: 'unavailable', components: [], missingReasons: []
+        },
+        derivativeUnrealizedPnl: {
+          label: 'total', caliber: 'derivative-unrealized-pnl', unit: 'USDT', total: null,
+          availability: 'unavailable', components: [], missingReasons: []
+        },
+        spotCoverage: { coinCount: null, rowCount: null, availability: 'unavailable', missingReasons: [] },
+        excludedSources: []
+      }
     }
     const invoke = vi.fn(async (_productId: string, method: string) => {
       if (method === 'retrospect.getState') return state

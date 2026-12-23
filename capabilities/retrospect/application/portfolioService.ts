@@ -13,6 +13,7 @@ import type { ReasonCode } from '../contracts/states'
 import { exchangeCatalog } from '../sources/exchanges/catalog'
 import { pendingExchanges, resolveWriteTarget } from '../domain/exchangeCatalog'
 import { aggregatePortfolio } from '../domain/portfolioAggregation'
+import { buildPortfolioOverview } from '../domain/portfolioOverview'
 import type { createCredentialStore } from './credentialStore'
 import type { createConnectionStore } from './connectionStore'
 import { emptyConnectionHealth, type ConnectionHealthRecord } from './healthStore'
@@ -133,29 +134,27 @@ export function createPortfolioService(deps: PortfolioServiceDeps): PortfolioSer
       }))
       const readAt = state.readAt
       const pending = pendingExchanges(catalog).map((entry) => ({ exchangeId: entry.exchangeId }))
-      if (input.connectionId === undefined) {
-        return Object.freeze({ readAt, ...aggregatePortfolio({ slots, snapshots, now: readAt, pendingExchanges: pending }) })
-      }
-      const connectionId = input.connectionId
-      const slot = slots.find((candidate) => candidate.connectionId === connectionId)
-      if (slot === undefined) {
+      const viewOf = (
+        scopedSlots: readonly typeof slots[number][],
+        scopedSnapshots: readonly typeof snapshots[number][],
+        scopedPending: readonly Readonly<{ exchangeId: string }>[]
+      ) => {
+        const aggregation = aggregatePortfolio({
+          slots: scopedSlots, snapshots: scopedSnapshots, now: readAt, pendingExchanges: scopedPending
+        })
         return Object.freeze({
           readAt,
-          connections: Object.freeze([]),
-          coinGroups: Object.freeze([]),
-          unmapped: Object.freeze([]),
-          unsupported: Object.freeze([])
+          ...aggregation,
+          overview: buildPortfolioOverview({
+            slots: scopedSlots, connections: aggregation.connections, pendingExchanges: scopedPending
+          })
         })
       }
-      return Object.freeze({
-        readAt,
-        ...aggregatePortfolio({
-          slots: [slot],
-          snapshots: snapshots.filter((snapshot) => snapshot.connectionId === connectionId),
-          now: readAt,
-          pendingExchanges: pending
-        })
-      })
+      if (input.connectionId === undefined) return viewOf(slots, snapshots, pending)
+      const connectionId = input.connectionId
+      const slot = slots.find((candidate) => candidate.connectionId === connectionId)
+      if (slot === undefined) return viewOf([], [], [])
+      return viewOf([slot], snapshots.filter((snapshot) => snapshot.connectionId === connectionId), [])
     },
     refreshSnapshot: (connectionId: string) => {
       const existing = inFlight.get(connectionId)

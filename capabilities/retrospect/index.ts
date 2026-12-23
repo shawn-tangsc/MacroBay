@@ -29,6 +29,7 @@ export * from './domain/syncPolicy'
 export * from './domain/instrument'
 export * from './domain/portfolioConnections'
 export * from './domain/portfolioAggregation'
+export * from './domain/portfolioOverview'
 export { reconstructTrades } from './domain/tradeReconstruction'
 export { exchangeCatalog, listExchanges } from './sources/exchanges/catalog'
 export {

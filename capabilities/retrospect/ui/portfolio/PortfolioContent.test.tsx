@@ -11,8 +11,9 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import type { ExchangeSlotView, RetrospectStateView } from '../../contracts/connectionState'
-import type { PortfolioConnectionView, PortfolioSnapshotView } from '../../contracts/portfolioSnapshot'
+import type { PortfolioConnectionView, PortfolioOverview, PortfolioSnapshotView } from '../../contracts/portfolioSnapshot'
 import { RETROSPECT_READ_METHODS } from '../../contracts/methods'
+import { buildPortfolioOverview } from '../../domain/portfolioOverview'
 import * as retrospectUi from '../index'
 import { PortfolioDrawer } from '../index'
 
@@ -61,6 +62,41 @@ function stateOf(slots: readonly ExchangeSlotView[]): RetrospectStateView {
   return { syncDefaults: { policy: 'balanced' }, slots, readAt: READ_AT }
 }
 
+function emptyOverview(): PortfolioOverview {
+  const total = (caliber: PortfolioOverview['derivativeEquity']['caliber']) => ({
+    label: 'total' as const, caliber, unit: 'USDT', total: null,
+    availability: 'unavailable' as const, components: [], missingReasons: []
+  })
+  return {
+    derivativeEquity: total('derivative-equity'),
+    derivativeUnrealizedPnl: total('derivative-unrealized-pnl'),
+    spotCoverage: { coinCount: null, rowCount: null, availability: 'unavailable', missingReasons: [] },
+    excludedSources: []
+  }
+}
+
+function overviewFor(
+  state: RetrospectStateView,
+  connections: readonly PortfolioConnectionView[],
+  pending: readonly Readonly<{ exchangeId: string }>[] = []
+): PortfolioOverview {
+  return buildPortfolioOverview({
+    slots: state.slots.map((slot) => ({
+      connectionId: slot.connectionId,
+      exchangeId: slot.exchangeId,
+      displayName: slot.displayName,
+      configured: slot.hasCredentials && slot.connectionId !== null,
+      enabled: slot.enabled,
+      status: slot.status,
+      failureCode: slot.failureCode,
+      effectivePolicy: slot.effectivePolicy,
+      lastErrorCode: slot.lastError?.code ?? null
+    })),
+    connections,
+    pendingExchanges: pending
+  })
+}
+
 function snapshotOfState(state: RetrospectStateView): PortfolioSnapshotView {
   const connections: PortfolioConnectionView[] = state.slots
     .filter((slot) => slot.hasCredentials && slot.connectionId !== null)
@@ -78,7 +114,7 @@ function snapshotOfState(state: RetrospectStateView): PortfolioSnapshotView {
       lastErrorCode: null,
       historical: false
     }))
-  return { readAt: state.readAt, connections, coinGroups: [], unmapped: [], unsupported: [] }
+  return { readAt: state.readAt, connections, coinGroups: [], unmapped: [], unsupported: [], overview: emptyOverview() }
 }
 
 function stubGetState(
@@ -237,6 +273,7 @@ describe('午马驾驶舱抽屉（首页节点 / 殿里 / 顶部按钮同一只�
     ])
     const snapshot: PortfolioSnapshotView = {
       readAt: READ_AT,
+      overview: emptyOverview(),
       connections: [
         {
           connectionId: 'binance-primary', exchangeId: 'binance', displayName: { 'zh-CN': '币安', 'en-US': 'Binance' },
@@ -300,6 +337,8 @@ describe('午马驾驶舱抽屉（首页节点 / 殿里 / 顶部按钮同一只�
     expect(host.textContent).toContain('不支持的市场')
     expect(host.textContent).toContain('BTCUSD_PERP')
     expect(host.textContent).not.toContain('当前没有持仓。')
+    expect(host.textContent).not.toContain('部分数据不可用')
+    expect(host.textContent).not.toContain('暂时拿不到合计')
   })
 
   it('按币种视图：组内小节与合计、OKX 两钱包组成、待接入未计入；交易页签不渲染', async () => {
@@ -309,6 +348,7 @@ describe('午马驾驶舱抽屉（首页节点 / 殿里 / 顶部按钮同一只�
     ])
     const snapshot: PortfolioSnapshotView = {
       readAt: READ_AT,
+      overview: emptyOverview(),
       connections: [
         {
           connectionId: 'binance-primary', exchangeId: 'binance', displayName: { 'zh-CN': '币安', 'en-US': 'Binance' },
@@ -360,5 +400,135 @@ describe('午马驾驶舱抽屉（首页节点 / 殿里 / 顶部按钮同一只�
     expect(host.textContent).toContain('交易账户 0.1432 + 资金账户 0.04')
     expect(host.textContent).toContain('未计入：bybit 待接入')
     expect(host.textContent).not.toContain('交易页签')
+  })
+
+  it('顶部总览：跨所合计与各所组成、现货覆盖（未估值）、未计入；数据齐全时不出现具名缺失横幅', async () => {
+    const state = stateOf([
+      slotOf({ exchangeId: 'binance', hasCredentials: true, status: 'ready', enabled: true, connectionId: 'binance-primary' }),
+      slotOf({ exchangeId: 'okx', hasCredentials: true, status: 'ready', enabled: true, connectionId: 'okx-primary' })
+    ])
+    const connections: PortfolioConnectionView[] = [
+      {
+        connectionId: 'binance-primary', exchangeId: 'binance', displayName: { 'zh-CN': '币安', 'en-US': 'Binance' },
+        observedAt: READ_AT, fetchedAt: READ_AT, freshness: 'fresh', availability: 'fresh', snapshotStatus: 'complete',
+        missingReasons: [], lastErrorCode: null, historical: false,
+        accounts: [
+          { accountScope: 'spot', kind: 'balances', status: 'ok', missingReasons: [], balances: [
+            { asset: 'BTC', nativeInstrumentId: 'BTCUSDT', free: '0.2', locked: '0', total: '0.2', valuation: null, valuationAvailability: 'unavailable' }
+          ] },
+          { accountScope: 'derivative', kind: 'positions', status: 'ok', missingReasons: [], summary: { equity: '6284.73', equityAsset: 'USDT', unrealizedPnl: '58.87' }, positions: [] }
+        ]
+      },
+      {
+        connectionId: 'okx-primary', exchangeId: 'okx', displayName: { 'zh-CN': 'OKX（欧易）', 'en-US': 'OKX' },
+        observedAt: READ_AT, fetchedAt: READ_AT, freshness: 'fresh', availability: 'fresh', snapshotStatus: 'complete',
+        missingReasons: [], lastErrorCode: null, historical: false,
+        accounts: [
+          { accountScope: 'spot', kind: 'balances', wallet: 'trading', status: 'ok', missingReasons: [], balances: [
+            { asset: 'BTC', nativeInstrumentId: 'BTC-USDT', free: '0.1', locked: '0', total: '0.1', valuation: null, valuationAvailability: 'unavailable' }
+          ] },
+          { accountScope: 'spot', kind: 'balances', wallet: 'funding', status: 'ok', missingReasons: [], balances: [] },
+          { accountScope: 'derivative', kind: 'summary', status: 'ok', missingReasons: [], summary: { equity: '3284.17', equityAsset: 'USDT', unrealizedPnl: '24.97' } }
+        ]
+      }
+    ]
+    const snapshot: PortfolioSnapshotView = {
+      readAt: READ_AT,
+      connections,
+      coinGroups: [],
+      unmapped: [],
+      unsupported: [],
+      overview: overviewFor(state, connections, [{ exchangeId: 'bybit' }])
+    }
+    stubGetState(state, snapshot)
+    const host = await mount(<PortfolioDrawer onClose={() => undefined} />)
+    await waitFor(() => host.textContent?.includes('总览') ?? false)
+    expect(host.querySelector('[data-portfolio-overview]')).not.toBeNull()
+    expect(host.textContent).toContain('合约权益合计')
+    expect(host.textContent).toContain('合约未实现盈亏合计')
+    expect(host.textContent).toContain('9568.9 USDT')
+    expect(host.textContent).toContain('83.84 USDT')
+    expect(host.textContent).toContain('币安 6284.73 USDT')
+    expect(host.textContent).toContain('OKX（欧易） 3284.17 USDT')
+    expect(host.textContent).toContain('现货 1 个币种（未估值）')
+    expect(host.textContent).toContain('未计入：bybit 待接入')
+    expect(host.textContent).not.toContain('部分数据不可用')
+    expect(host.textContent).not.toContain('暂时拿不到合计')
+    expect(host.textContent).not.toContain('总资产')
+  })
+
+  it('顶部总览：一个启用连接未同步时标部分、仍给可用合计，并用具名句说明是谁为什么', async () => {
+    const state = stateOf([
+      slotOf({ exchangeId: 'binance', hasCredentials: true, status: 'ready', enabled: true, connectionId: 'binance-primary' }),
+      slotOf({ exchangeId: 'okx', hasCredentials: true, status: 'ready', enabled: true, connectionId: 'okx-primary' })
+    ])
+    const connections: PortfolioConnectionView[] = [
+      {
+        connectionId: 'binance-primary', exchangeId: 'binance', displayName: { 'zh-CN': '币安', 'en-US': 'Binance' },
+        observedAt: READ_AT, fetchedAt: READ_AT, freshness: 'fresh', availability: 'fresh', snapshotStatus: 'complete',
+        missingReasons: [], lastErrorCode: null, historical: false,
+        accounts: [
+          { accountScope: 'spot', kind: 'balances', status: 'ok', missingReasons: [], balances: [] },
+          { accountScope: 'derivative', kind: 'positions', status: 'ok', missingReasons: [], summary: { equity: '6284.73', equityAsset: 'USDT', unrealizedPnl: '58.87' }, positions: [] }
+        ]
+      },
+      {
+        connectionId: 'okx-primary', exchangeId: 'okx', displayName: { 'zh-CN': 'OKX（欧易）', 'en-US': 'OKX' },
+        observedAt: null, fetchedAt: null, freshness: 'unknown', availability: 'never-synced', snapshotStatus: null,
+        missingReasons: ['not-yet-synced'], lastErrorCode: null, historical: false, accounts: []
+      }
+    ]
+    const snapshot: PortfolioSnapshotView = {
+      readAt: READ_AT,
+      connections,
+      coinGroups: [],
+      unmapped: [],
+      unsupported: [],
+      overview: overviewFor(state, connections)
+    }
+    stubGetState(state, snapshot)
+    const host = await mount(<PortfolioDrawer onClose={() => undefined} />)
+    await waitFor(() => host.textContent?.includes('部分数据不可用：') ?? false)
+    expect(host.textContent).toContain('部分数据不可用：')
+    expect(host.textContent).toContain('OKX（欧易）：尚未同步')
+    expect(host.textContent).toContain('6284.73 USDT')
+    expect(host.textContent).toContain('不可用（尚未同步）')
+  })
+
+  it('具名「部分数据不可用」：缺标的规格/标记价时写出哪部分为什么；缺失项写不可用，不印内部码', async () => {
+    const state = stateOf([
+      slotOf({ exchangeId: 'binance', hasCredentials: true, status: 'ready', enabled: true, connectionId: 'binance-primary' })
+    ])
+    const connections: PortfolioConnectionView[] = [{
+      connectionId: 'binance-primary', exchangeId: 'binance', displayName: { 'zh-CN': '币安', 'en-US': 'Binance' },
+      observedAt: READ_AT, fetchedAt: READ_AT, freshness: 'fresh', availability: 'partial', snapshotStatus: 'partial',
+      missingReasons: ['instrument-metadata-unavailable'], lastErrorCode: null, historical: false,
+      accounts: [
+        { accountScope: 'spot', kind: 'balances', status: 'ok', missingReasons: [], balances: [] },
+        {
+          accountScope: 'derivative', kind: 'positions', status: 'ok', missingReasons: ['missing-field'],
+          summary: { equity: '6284.73', equityAsset: 'USDT', unrealizedPnl: '58.87' },
+          positions: [{
+            instrumentId: 'ETHUSDT', nativeInstrumentId: 'ETHUSDT', positionSide: 'long', quantity: '1.5', quantityUnit: 'base',
+            nativeQuantity: '1.5', nativeQuantityUnit: 'base', baseAsset: 'ETH', quoteAsset: 'USDT', settlementAsset: 'USDT',
+            contractSize: '1', entryPrice: '3000', markPrice: null, liquidationPrice: null, notional: '4650',
+            initialMargin: '310', unrealizedPnl: '150', leverage: '10', marginAsset: 'USDT',
+            availability: 'missing', missingReasons: ['missing-field']
+          }]
+        }
+      ]
+    }]
+    const snapshot: PortfolioSnapshotView = {
+      readAt: READ_AT, connections, coinGroups: [], unmapped: [], unsupported: [],
+      overview: overviewFor(state, connections)
+    }
+    stubGetState(state, snapshot)
+    const host = await mount(<PortfolioDrawer onClose={() => undefined} />)
+    await waitFor(() => host.textContent?.includes('部分数据不可用：') ?? false)
+    expect(host.textContent).toContain('部分数据不可用：标的规格未取到。其余仍可查看。')
+    expect(host.textContent).toContain('暂不可用：标记价、强平价')
+    expect(host.textContent).toContain('标记价 不可用')
+    expect(host.textContent).toContain('强平价 不可用')
+    expect(host.textContent).not.toContain('instrument-metadata-unavailable')
   })
 })

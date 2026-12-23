@@ -22,7 +22,7 @@ import type {
   TotalValue
 } from '../../contracts/portfolioSnapshot'
 import { useRetrospectText } from '../../i18n'
-import { contractMarketLabel, liquidationBuffer, sumNullable, walletLabel } from './portfolioModel'
+import { contractMarketLabel, liquidationBuffer, reasonsText, sumNullable, walletLabel } from './portfolioModel'
 
 type T = (key: string, params?: Readonly<Record<string, string | number>>) => string
 type Localize = (text: Readonly<{ 'zh-CN': string; 'en-US': string }>) => string
@@ -247,31 +247,18 @@ export function PortfolioCoinView(props: Readonly<{
         time: view.observedAt === null ? t('retrospect.portfolio.neverSyncedTitle') : formatTime(view.observedAt, 'minute')
       })
     }
-    if (view.availability === 'partial') push('retrospect.portfolio.partialNotice')
+    if (view.availability === 'partial') {
+      const reasons = [...view.missingReasons, ...(view.lastErrorCode === null ? [] : [view.lastErrorCode])]
+      push('retrospect.portfolio.partialNamed', {
+        missing: reasonsText(t, reasons.length > 0 ? reasons : ['source-unreadable'])
+      })
+    }
     if (view.availability === 'unavailable') push('retrospect.portfolio.networkTitle', undefined, 'danger')
     return lines
   })
 
   return <div className="retrospect-pos-coin-view">
     {problemNotices}
-    <div className="retrospect-pos-brokers">
-      {snapshot.connections.map((view) => {
-        const accounts = view.accounts
-        const summaries = accounts
-          .filter((account) => account.status === 'ok' && account.summary !== undefined && account.summary !== null)
-          .map((account) => account.summary!)
-        const equity = summaries.length === 0 ? null : summaries.some((item) => item.equity === null) ? null : summaries[0]!.equity
-        const upnl = summaries.length === 0 ? null : summaries.some((item) => item.unrealizedPnl === null) ? null : summaries[0]!.unrealizedPnl
-        return <div className="retrospect-pos-broker-row" key={view.connectionId}>
-          <span className="retrospect-pos-source">{localize(view.displayName)}</span>
-          <span className="retrospect-pos-meta">{t('retrospect.portfolio.equity')} {equity ?? t('retrospect.portfolio.unavailable')}</span>
-          <span className="retrospect-pos-meta">{t('retrospect.portfolio.unrealizedShort')} {upnl === null ? t('retrospect.portfolio.unavailable') : `${upnl} USDT`}</span>
-          <span className="retrospect-pos-meta">{view.observedAt === null
-            ? t('retrospect.portfolio.neverSyncedTitle')
-            : t('retrospect.portfolio.metaConn', { time: formatTime(view.observedAt, 'minute') })}</span>
-        </div>
-      })}
-    </div>
     {snapshot.coinGroups.length === 0
       ? <p className="retrospect-pos-meta">{t('retrospect.portfolio.emptyTitle')}</p>
       : snapshot.coinGroups.map((group) => <CoinSection

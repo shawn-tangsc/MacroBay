@@ -161,6 +161,10 @@ describe('getPortfolioSnapshot 读口与真实快照刷新（B2-3）', () => {
       availability: 'never-synced', historical: false, snapshotStatus: null
     })
     expect(before.coinGroups).toEqual([])
+    expect(before.overview.derivativeEquity).toMatchObject({
+      total: null, availability: 'unavailable', missingReasons: ['not-yet-synced']
+    })
+    expect(before.overview.spotCoverage).toMatchObject({ coinCount: null, rowCount: null, availability: 'unavailable' })
 
     const refreshed = await service.refreshSnapshot({ connectionId: 'okx-primary' })
     expect(refreshed.ok).toBe(true)
@@ -180,13 +184,30 @@ describe('getPortfolioSnapshot 读口与真实快照刷新（B2-3）', () => {
       nativeInstrumentId: 'ETH-USDT-SWAP', quantity: '1.5', nativeQuantity: '15', notional: '4650'
     })
     expect(eth.longNotionalTotal).toMatchObject({ total: '4650', availability: 'complete', unit: 'USDT' })
+    const okxSummary = after.connections.find((view) => view.exchangeId === 'okx')!
+      .accounts.find((account) => account.summary !== null && account.summary !== undefined)!.summary!
+    expect(after.overview.derivativeEquity).toMatchObject({
+      total: okxSummary.equity, availability: 'complete', unit: 'USDT', missingReasons: []
+    })
+    expect(after.overview.derivativeEquity.components).toMatchObject([{
+      exchangeId: 'okx', connectionId: 'okx-primary', value: okxSummary.equity, unit: 'USDT',
+      availability: 'available', freshness: 'fresh', missingReasons: []
+    }])
+    expect(after.overview.derivativeUnrealizedPnl.total).toBe(okxSummary.unrealizedPnl)
+    expect(after.overview.spotCoverage).toMatchObject({
+      coinCount: 2, rowCount: 3, availability: 'complete', missingReasons: []
+    })
 
     const single = await service.getPortfolioSnapshot({ connectionId: 'okx-primary' })
     expect(single.connections.map((view) => view.exchangeId)).toEqual(['okx'])
     expect(single.coinGroups.map((group) => group.asset)).toEqual(['BTC', 'USDT', 'ETH'])
+    expect(single.overview.derivativeEquity.components.map((item) => item.connectionId)).toEqual(['okx-primary'])
+    expect(single.overview.excludedSources).toEqual([])
     const unknown = await service.getPortfolioSnapshot({ connectionId: 'binance-primary' })
     expect(unknown.connections).toEqual([])
     expect(unknown.coinGroups).toEqual([])
+    expect(unknown.overview.derivativeEquity).toMatchObject({ total: null, availability: 'unavailable', components: [] })
+    expect(unknown.overview.excludedSources).toEqual([])
   })
 
   it('元数据缓存 TTL 24h 内不重复取；刷新失败保留上次成功快照并标 stale；从未成功不落空快照', async () => {

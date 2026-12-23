@@ -14,6 +14,7 @@ import type { PortfolioSnapshotView } from '../../contracts/portfolioSnapshot'
 import { useRetrospectText } from '../../i18n'
 import { PortfolioCoinView } from './PortfolioCoinView'
 import { ExchangeBlock } from './PortfolioExchangeView'
+import { PortfolioOverviewSection } from './PortfolioOverviewSection'
 
 export type PortfolioPositionsProps = Readonly<{
   state: RetrospectStateView
@@ -40,28 +41,34 @@ export function PortfolioPositions(props: Readonly<PortfolioPositionsProps>): Re
   </div>
 
   return <div className="retrospect-positions">
-    <div className="retrospect-pos-top">
-      <Segmented
-        ariaLabelKey="retrospect.portfolio.viewLabel"
-        items={[
-          { value: 'exchange', labelKey: 'retrospect.portfolio.viewExchange' },
-          { value: 'coin', labelKey: 'retrospect.portfolio.viewCoin' }
-        ]}
-        onChange={(value) => { setView(value as 'exchange' | 'coin') }}
-        resolveText={t}
-        value={view} />
-      <span className="retrospect-pos-meta">
-        {t('retrospect.portfolio.metaBase', { time: formatTime(props.snapshot.readAt, 'minute') })}
-      </span>
-    </div>
     <Tabs
       ariaLabelKey="retrospect.portfolio.tabsLabel"
       items={[{ value: 'positions', labelKey: 'retrospect.portfolio.tabPositions' }]}
       onChange={() => undefined}
       panels={{
-        positions: view === 'exchange'
-          ? exchangeView
-          : <PortfolioCoinView snapshot={props.snapshot} state={props.state} />
+        positions: <>
+          <PortfolioOverviewSection
+            connections={props.snapshot.connections}
+            overview={props.snapshot.overview}
+            state={props.state} />
+          <div className="retrospect-pos-top">
+            <Segmented
+              ariaLabelKey="retrospect.portfolio.viewLabel"
+              items={[
+                { value: 'exchange', labelKey: 'retrospect.portfolio.viewExchange' },
+                { value: 'coin', labelKey: 'retrospect.portfolio.viewCoin' }
+              ]}
+              onChange={(value) => { setView(value as 'exchange' | 'coin') }}
+              resolveText={t}
+              value={view} />
+            <span className="retrospect-pos-meta">
+              {t('retrospect.portfolio.metaBase', { time: formatTime(props.snapshot.readAt, 'minute') })}
+            </span>
+          </div>
+          {view === 'exchange'
+            ? exchangeView
+            : <PortfolioCoinView snapshot={props.snapshot} state={props.state} />}
+        </>
       }}
       resolveText={t}
       value="positions" />

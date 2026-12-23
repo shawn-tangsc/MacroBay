@@ -26,6 +26,8 @@ import { useRetrospectText } from '../../i18n'
 import {
   contractMarketLabel,
   liquidationBuffer,
+  positionMissingFields,
+  reasonsText,
   sumNullable,
   walletLabel
 } from './portfolioModel'
@@ -148,7 +150,12 @@ function noticeKeyOf(
       time: staleTime
     })
   }
-  if (view.availability === 'partial') add('caution', 'retrospect.portfolio.partialNotice')
+  if (view.availability === 'partial') {
+    const reasons = [...view.missingReasons, ...(view.lastErrorCode === null ? [] : [view.lastErrorCode])]
+    add('caution', 'retrospect.portfolio.partialNamed', {
+      missing: reasonsText(t, reasons.length > 0 ? reasons : ['source-unreadable'])
+    })
+  }
   if (walletMissing) add('caution', 'retrospect.portfolio.walletMissingNotice')
   return notices
 }
@@ -252,14 +259,20 @@ function positionLines(position: DerivativePosition, t: T, marketLabel: string):
   const unavailable = t('retrospect.portfolio.unavailable')
   const value = (item: string | null): string => item ?? unavailable
   const buffer = liquidationBuffer(position.markPrice, position.liquidationPrice)
-  const lev = position.leverage === null ? unavailable : `${position.leverage}×`
+  const fields = positionMissingFields(position, t)
+  const cell = (labelKey: string, text: string): ReactElement => <span className="retrospect-pos-detail">
+    <span className="retrospect-pos-detail-label">{t(labelKey)}</span> <span>{text}</span>
+  </span>
   return <div className="retrospect-pos-asset" key={`${position.nativeInstrumentId}:${position.positionSide ?? ''}`}>
-    <div className="retrospect-pos-asset-title">
-      <span className="retrospect-pos-symbol">{position.nativeInstrumentId}</span>
-      <span className="retrospect-pos-tag">{position.positionSide === 'short' ? t('retrospect.portfolio.sideShort') : t('retrospect.portfolio.sideLong')}</span>
-    </div>
-    <div className="retrospect-pos-right">
-      {t('retrospect.portfolio.unrealizedShort')} {position.unrealizedPnl === null ? unavailable : `${position.unrealizedPnl} USDT`}
+    <div className="retrospect-pos-asset-head">
+      <div className="retrospect-pos-asset-title">
+        <span className="retrospect-pos-symbol">{position.nativeInstrumentId}</span>
+        <span className="retrospect-pos-tag">{position.positionSide === 'short' ? t('retrospect.portfolio.sideShort') : t('retrospect.portfolio.sideLong')}</span>
+        <span className="retrospect-pos-tag">{marketLabel}</span>
+      </div>
+      <div className="retrospect-pos-right">
+        {t('retrospect.portfolio.unrealizedShort')} {position.unrealizedPnl === null ? unavailable : `${position.unrealizedPnl} USDT`}
+      </div>
     </div>
     <div className="retrospect-pos-meta">{t('retrospect.portfolio.contractLine1', {
       qty: value(position.quantity),
@@ -274,17 +287,19 @@ function positionLines(position: DerivativePosition, t: T, marketLabel: string):
         qty: position.quantity
       })}</div>
       : null}
-    <div className="retrospect-pos-meta">{t('retrospect.portfolio.contractLine2', {
-      entry: value(position.entryPrice),
-      mark: value(position.markPrice),
-      margin: value(position.initialMargin),
-      lev
-    })}</div>
-    <div className="retrospect-pos-meta">{t('retrospect.portfolio.contractLine3', {
-      liq: value(position.liquidationPrice),
-      buffer: buffer ?? unavailable
-    })}</div>
-    <div className="retrospect-pos-meta">{marketLabel}</div>
+    <div className="retrospect-pos-details">
+      {cell('retrospect.portfolio.detailEntry', value(position.entryPrice))}
+      {cell('retrospect.portfolio.detailMark', value(position.markPrice))}
+      {cell('retrospect.portfolio.detailMargin', position.initialMargin === null ? unavailable : `${position.initialMargin} USDT`)}
+      {cell('retrospect.portfolio.detailLeverage', position.leverage === null ? unavailable : `${position.leverage}×`)}
+      {cell('retrospect.portfolio.detailLiq', value(position.liquidationPrice))}
+      {cell('retrospect.portfolio.detailBuffer', buffer ?? unavailable)}
+    </div>
+    {fields.length > 0
+      ? <div className="retrospect-pos-missing">{t('retrospect.portfolio.positionMissing', {
+        fields: fields.join(t('retrospect.settings.listSeparator'))
+      })}</div>
+      : null}
   </div>
 }
 
@@ -335,17 +350,9 @@ export function ExchangeBlock(props: Readonly<{
           size="md"
           state="empty" />
         : <>
-          <div className="retrospect-pos-metrics">
-            <div className="retrospect-pos-metric">
-              <span className="retrospect-pos-metric-label">{t('retrospect.portfolio.equity')}</span>
-              <span className="retrospect-pos-metric-value">{summary.equity.value ?? t('retrospect.portfolio.unavailable')}</span>
-            </div>
-            <div className="retrospect-pos-metric">
-              <span className="retrospect-pos-metric-label">{t('retrospect.portfolio.unrealized')}</span>
-              <span className="retrospect-pos-metric-value">
-                {summary.unrealized.value === null ? t('retrospect.portfolio.unavailable') : `${summary.unrealized.value} USDT`}
-              </span>
-            </div>
+          <div className="retrospect-pos-summary-line">
+            <span>{t('retrospect.portfolio.equity')} {summary.equity.value ?? t('retrospect.portfolio.unavailable')}</span>
+            <span>{t('retrospect.portfolio.unrealizedShort')} {summary.unrealized.value === null ? t('retrospect.portfolio.unavailable') : `${summary.unrealized.value} USDT`}</span>
           </div>
           <SpotSection accounts={accounts} t={t} />
           <section className="retrospect-pos-section">

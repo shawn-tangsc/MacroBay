@@ -245,5 +245,52 @@ export type PortfolioAggregation = Readonly<{
   unsupported: readonly PortfolioUnsupportedPosition[]
 }>
 
-/** `getPortfolioSnapshot` 读口返回：聚合视图 + 读取时刻（UTC）。 */
-export type PortfolioSnapshotView = PortfolioAggregation & Readonly<{ readAt: string }>
+export const OVERVIEW_CALIBER_VALUES = ['derivative-equity', 'derivative-unrealized-pnl'] as const
+export type OverviewCaliber = (typeof OVERVIEW_CALIBER_VALUES)[number]
+
+export type OverviewTotalComponent = Readonly<{
+  exchangeId: string
+  connectionId: string
+  value: Money | null
+  /** 该所摘要单位（v1 为 USDT）；不换算。 */
+  unit: string | null
+  /** available=有值；unavailable/missing=该所这项拿不到/字段不全。 */
+  availability: Availability
+  freshness: Freshness
+  /** 该所缺数/不可用原因（含 stale/lastError/mixed-settlement-unit 等）。 */
+  missingReasons: readonly ReasonCode[]
+}>
+
+export type OverviewTotal = Readonly<{
+  label: 'total'
+  caliber: OverviewCaliber
+  /** 目标单位，v1 固定 'USDT'。 */
+  unit: string
+  total: Money | null
+  availability: TotalAvailability
+  components: readonly OverviewTotalComponent[]
+  missingReasons: readonly ReasonCode[]
+}>
+
+export type SpotCoverage = Readonly<{
+  /** 非零余额去重币种数；不估值、不跨币种相加。 */
+  coinCount: number | null
+  /** 非零余额来源行数（connection+accountScope+wallet+asset）。 */
+  rowCount: number | null
+  availability: TotalAvailability
+  missingReasons: readonly ReasonCode[]
+}>
+
+/** 驾驶舱顶部跨所「总览」（技术设计 §4.2 / N50）。 */
+export type PortfolioOverview = Readonly<{
+  derivativeEquity: OverviewTotal
+  derivativeUnrealizedPnl: OverviewTotal
+  spotCoverage: SpotCoverage
+  excludedSources: readonly ExcludedSource[]
+}>
+
+/** `getPortfolioSnapshot` 读口返回：聚合视图 + 读取时刻（UTC）+ 同批派生的跨所总览。 */
+export type PortfolioSnapshotView = PortfolioAggregation & Readonly<{
+  readAt: string
+  overview: PortfolioOverview
+}>
