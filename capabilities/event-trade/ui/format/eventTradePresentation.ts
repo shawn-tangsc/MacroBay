@@ -76,3 +76,15 @@ export function marketImpliedText(implied: MarketImplied): string {
   const value = implied.consensusValue === undefined ? '拿不到' : `${implied.consensusValue}${implied.unit ?? ''}`
   return `${implied.market} 共识 ${value}（采样 ${implied.sampledAt}）`
 }
+
+const POLICY_OUTCOME_LABEL: Readonly<Record<string, string>> = {
+  'no-change': '维持',
+  'hike-25': '加息 25bp',
+  'hike-50-plus': '加息 50bp 或更多',
+  'cut-25': '降息 25bp',
+  'cut-50-plus': '降息 50bp 或更多'
+}
+
+export function policyOutcomeLabel(outcome: string): string {
+  return POLICY_OUTCOME_LABEL[outcome] ?? outcome
+}

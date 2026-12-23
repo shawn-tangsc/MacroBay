@@ -12,6 +12,7 @@ import type {
   HomeEventTradeConclusionCard
 } from '../../contracts/eventTradeRecords'
 import type { DxyHistoryView } from '../../contracts/dxyHistory'
+import type { MacroReleaseQuery, MacroReleaseReadResult } from '@capabilities/event-watch/browser'
 
 type Invoke = (method: string, payload?: unknown) => Promise<unknown>
 
@@ -70,6 +71,14 @@ export function createEventTradeClient(invoke: Invoke = invokeRegisteredMethod) 
         input,
         ['available', 'empty', 'unavailable'],
         unavailable as DxyHistoryView
+      )
+    },
+    queryMacroReleases(input: MacroReleaseQuery): Promise<MacroReleaseReadResult> {
+      return call(
+        EVENT_TRADE_PUBLIC_QUERY_METHODS.queryMacroReleases,
+        input,
+        ['available', 'unavailable'],
+        { state: 'unavailable', failureCode: 'query-unavailable' } as MacroReleaseReadResult
       )
     }
   }

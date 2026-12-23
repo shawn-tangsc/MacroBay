@@ -14,6 +14,7 @@ import {
   type DerivativesMarkPriceReadPort,
   type MarketWatchPriceReadPort
 } from '../application/instrumentPriceReader'
+import { configureEventWatchReleaseRead, type EventWatchReleaseReadPort } from '../application/macroReleases'
 import { configureEventTradeStore } from '../application/readModels'
 import { registerEventTradeIpc } from '../ipc/registerEventTradeIpc'
 import { createEventTradeSqliteStore, eventTradeStorePolicy, type EventTradeStore } from '../store/eventTradeStore'
@@ -26,6 +27,7 @@ let store: EventTradeStore | undefined
 export function configureEventTradeRuntime(ports: EventTradePlatformRuntimePorts | undefined): void {
   if (ports === undefined) {
     configureInstrumentPriceReads(undefined)
+    configureEventWatchReleaseRead(undefined)
     configureEventTradeStore(undefined)
     store?.close()
     store = undefined
@@ -33,6 +35,7 @@ export function configureEventTradeRuntime(ports: EventTradePlatformRuntimePorts
   }
   const marketWatch = ports.readPorts.get<MarketWatchPriceReadPort>('market-watch')
   const derivatives = ports.readPorts.get<DerivativesMarkPriceReadPort>('derivatives')
+  configureEventWatchReleaseRead(ports.readPorts.get<EventWatchReleaseReadPort>('event-watch'))
   configureInstrumentPriceReads({
     ...(marketWatch === undefined ? {} : { marketWatch }),
     ...(derivatives === undefined ? {} : { derivatives })

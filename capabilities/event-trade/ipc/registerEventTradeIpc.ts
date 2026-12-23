@@ -11,6 +11,8 @@ import {
   queryHomeEventTradeConclusionCard
 } from '../application/readModels'
 import { queryDxyHistory } from '../application/dxyHistory'
+import { queryMacroReleases } from '../application/macroReleases'
+import { isMacroReleaseQuery } from '@capabilities/event-watch/browser'
 import { EVENT_TRADE_PUBLIC_QUERY_METHODS } from '../contracts/publicQueryMethods'
 
 type Payload = Readonly<Record<string, unknown>>
@@ -58,4 +60,9 @@ export function registerEventTradeIpc(productId: string, register: ProductIpcReg
       ...(input.days === undefined ? {} : { days: input.days })
     })
   })
+  register(productId, EVENT_TRADE_PUBLIC_QUERY_METHODS.queryMacroReleases, payload => {
+    if (!isMacroReleaseQuery(payload)) return { state: 'unavailable', failureCode: 'input-invalid' }
+    return queryMacroReleases(payload)
+  })
+
 }

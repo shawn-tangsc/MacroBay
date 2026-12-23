@@ -192,3 +192,7 @@
 .dragon-wb.is-land #now .now-body{max-height:328px;}
 .dragon-wb.is-sq #now .now-body{grid-template-columns:repeat(3,minmax(0,1fr));max-height:300px;}
 .dragon-wb.is-port #now .now-body{grid-template-columns:minmax(0,1fr);grid-template-rows:none;max-height:420px;}
+
+/* React 接管区块的宿主：让组件子节点直接成为 .panel 的列向子项 */
+.dragon-wb .live-host{display:contents;}
+.dragon-wb #scenLive > .panel-h, .dragon-wb #queueLive > .panel-h{display:flex;}

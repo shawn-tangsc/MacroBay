@@ -6,6 +6,7 @@
  */
 import { eligibleInstruments, priceBasisFor } from '../application/assetConfig'
 import { queryDxyHistory } from '../application/dxyHistory'
+import { queryMacroReleases } from '../application/macroReleases'
 import { readInstrumentPriceAt, readLiveInstrumentPrice } from '../application/instrumentPriceReader'
 import {
   queryCurrentEventTrades,
@@ -25,5 +26,6 @@ export const eventTradeReadPorts = Object.freeze({
   queryEventTradeRecords,
   queryEventTradeDetail,
   queryHomeEventTradeConclusionCard,
-  queryDxyHistory
+  queryDxyHistory,
+  queryMacroReleases
 })

@@ -4,5 +4,6 @@ export const EVENT_TRADE_PUBLIC_QUERY_METHODS = Object.freeze({
   queryEventTradeRecords: 'eventTrade.records.query',
   queryEventTradeDetail: 'eventTrade.detail.query',
   queryHomeEventTradeConclusionCard: 'eventTrade.homeConclusionCard.query',
-  queryDxyHistory: 'eventTrade.dxyHistory.query'
+  queryDxyHistory: 'eventTrade.dxyHistory.query',
+  queryMacroReleases: 'eventTrade.macroReleases.query'
 } as const)

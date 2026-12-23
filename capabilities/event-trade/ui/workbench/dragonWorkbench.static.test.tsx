@@ -131,6 +131,19 @@ beforeEach(() => {
     totalCount: 3,
     items: [item('zodiac-dragon:e1:btc'), item('zodiac-dragon:e1:eth', { instrument: 'eth', priceBasis: ETH_BASIS })]
   })
+  const inTwoDays = new Date(Date.now() + 2 * 24 * 60 * 60 * 1_000).toISOString()
+  const inThreeDays = new Date(Date.now() + 3 * 24 * 60 * 60 * 1_000).toISOString()
+  const release = (releaseKey: string, title: string, scheduledAt: string) => ({
+    releaseKey, title, countryCode: 'US', isFomc: false, scheduledAt, timePrecision: 'minute',
+    publishedAt: { state: 'missing' }, eligibility: { eligible: true, rule: 'event-watch:us-tier1-12-codes-or-fomc' },
+    primaryMeasure: { observationKey: releaseKey, title, actual: { state: 'missing' }, consensus: { state: 'missing' }, previous: { state: 'missing' }, consensusKind: 'none', surprise: null, polymarketConsensus: { state: 'not-applicable' } },
+    measures: [], branchTemplate: [], threshold: null, polymarketConsensus: { state: 'not-applicable' },
+    coverage: 'available', sourceObservedAt: scheduledAt, asOf: scheduledAt
+  })
+  vi.spyOn(eventTradeClient, 'queryMacroReleases').mockResolvedValue({
+    state: 'available', asOf: new Date().toISOString(), from: new Date().toISOString(), to: inThreeDays,
+    releases: [release('e1', '美国 · 11 月核心 PCE 年率', inTwoDays), release('e2', '美国 · 12 月非农就业', inThreeDays)]
+  } as never)
 })
 
 afterEach(() => {
@@ -178,10 +191,13 @@ describe('辰龙工作台静态页', () => {
     expect(dom.querySelector('#crew')).toBeNull()
     expect(dom.querySelector('#evid')).toBeNull()
     expect(dom.querySelector('[data-dragon-workbench="static"]')).not.toBeNull()
+    expect(dom.querySelectorAll('#stageKpis .kpi')).toHaveLength(3)
+    expect(dom.querySelectorAll('#queueLive .q-col')).toHaveLength(2)
   })
 
-  it('Tab 切换与轮播手动切换保持在本区块内', () => {
+  it('Tab 切换与轮播手动切换保持在本区块内', async () => {
     const dom = mount()
+    await flush()
     const recordsTab = dom.querySelector<HTMLButtonElement>('[data-tab="records"]')
     expect(recordsTab).not.toBeNull()
     act(() => { recordsTab!.click() })
@@ -190,12 +206,12 @@ describe('辰龙工作台静态页', () => {
     act(() => { dom.querySelector<HTMLButtonElement>('[data-tab="now"]')!.click() })
     expect(dom.querySelector<HTMLElement>('#now')?.hidden).toBe(false)
 
-    const slides = [...dom.querySelectorAll<HTMLElement>('#scen .scen-slide')]
-    expect(slides.length).toBeGreaterThan(1)
-    expect(slides[0]?.hidden).toBe(false)
-    act(() => { dom.querySelector<HTMLButtonElement>('[data-scen-next]')!.click() })
-    expect(slides[1]?.hidden).toBe(false)
-    expect(dom.querySelector('#scenIdx')?.textContent).toBe(`2 / ${slides.length}`)
+    const tabs = [...dom.querySelectorAll<HTMLElement>('#scen .scen-tab')]
+    expect(tabs.length).toBeGreaterThan(1)
+    expect(dom.querySelector('#scenIdx')?.textContent).toBe(`1 / ${tabs.length}`)
+    await act(async () => { dom.querySelector<HTMLButtonElement>('[data-scen-next]')!.click(); await Promise.resolve() })
+    expect(dom.querySelector('#scenIdx')?.textContent).toBe(`2 / ${tabs.length}`)
+    expect(dom.querySelector('#scen .scen-slide')?.textContent).toContain('非农就业')
     const controller = readFileSync(resolve(process.cwd(), 'capabilities/event-trade/ui/workbench/dragonWorkbenchStaticController.ts'), 'utf8')
     expect(controller).not.toContain('setInterval')
   })

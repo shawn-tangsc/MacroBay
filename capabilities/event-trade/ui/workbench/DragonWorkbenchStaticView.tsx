@@ -15,6 +15,9 @@ import tigerHeadUrl from './assets/tiger-head.png'
 import { DragonWorkbenchMacroLive } from './DragonWorkbenchMacroLive'
 import { DragonWorkbenchNowLive } from './DragonWorkbenchNowLive'
 import { DragonWorkbenchRecordsLive } from './DragonWorkbenchRecordsLive'
+import { DragonWorkbenchQueueLive } from './DragonWorkbenchQueueLive'
+import { DragonWorkbenchScenariosLive } from './DragonWorkbenchScenariosLive'
+import { DragonWorkbenchStageLive } from './DragonWorkbenchStageLive'
 import { startDragonWorkbenchLiveData } from './dragonWorkbenchLiveData'
 import { DRAGON_WORKBENCH_STATIC_HTML } from './dragonWorkbenchStaticHtml'
 import {
@@ -48,6 +51,9 @@ export function DragonWorkbenchStaticView({ resolveText }: DragonWorkbenchStatic
   const [nowCountHost, setNowCountHost] = useState<HTMLElement | null>(null)
   const [recordsHost, setRecordsHost] = useState<HTMLElement | null>(null)
   const [recordsCountHost, setRecordsCountHost] = useState<HTMLElement | null>(null)
+  const [stageHost, setStageHost] = useState<HTMLElement | null>(null)
+  const [scenHost, setScenHost] = useState<HTMLElement | null>(null)
+  const [queueHost, setQueueHost] = useState<HTMLElement | null>(null)
   const active = usePageActive()
   const [detail, setDetail] = useState<DragonWorkbenchDetail | null>(null)
   // 静态壳 DOM 只由 dangerouslySetInnerHTML 写一次；这里把元素本身 memo 住，
@@ -81,6 +87,9 @@ export function DragonWorkbenchStaticView({ resolveText }: DragonWorkbenchStatic
     setNowCountHost(node.querySelector<HTMLElement>('#nowCount'))
     setRecordsHost(node.querySelector<HTMLElement>('#recordsLive'))
     setRecordsCountHost(node.querySelector<HTMLElement>('#recordsCount'))
+    setStageHost(node.querySelector<HTMLElement>('#stageKpis'))
+    setScenHost(node.querySelector<HTMLElement>('#scenLive'))
+    setQueueHost(node.querySelector<HTMLElement>('#queueLive'))
     const stopLiveData = startDragonWorkbenchLiveData(node)
     return () => {
       stopLiveData()
@@ -105,6 +114,9 @@ export function DragonWorkbenchStaticView({ resolveText }: DragonWorkbenchStatic
         <DragonWorkbenchNowLive openDetail={setDetail} countHost={nowCountHost} />, nowHost)}
       {recordsHost === null ? null : createPortal(
         <DragonWorkbenchRecordsLive openDetail={setDetail} countHost={recordsCountHost} />, recordsHost)}
+      {stageHost === null ? null : createPortal(<DragonWorkbenchStageLive />, stageHost)}
+      {scenHost === null ? null : createPortal(<DragonWorkbenchScenariosLive />, scenHost)}
+      {queueHost === null ? null : createPortal(<DragonWorkbenchQueueLive oxAvatarUrl={oxHeadUrl} monkeyAvatarUrl={monkeyHeadUrl} />, queueHost)}
       {detail === null ? null : (
         <SideDrawer
           title={detail.title}
