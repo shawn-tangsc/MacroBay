@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { parseImpactGradeAnswer } from './newsSentimentImpactGradeQuestion'
 import { IMPACT_GRADE_ANSWER_FORMAT, magnitudeSystemFor } from './newsSentimentMagnitudePrompt'
+import { NEWS_SENTIMENT_EVENT_KINDS } from '../schema/newsSentiment'
 
 /** 清单式那一问（2026-12-15）：六行键值、S1–S4 各带一句依据；缺项不猜。 */
 describe('量级清单问答', () => {
@@ -51,5 +52,33 @@ describe('量级清单问答', () => {
     // capital-flow 只有锚点、没有真实例子（产品经理标明真库零行，不编）
     expect(magnitudeSystemFor('capital-flow')).toContain('这一类的「重大」')
     expect(magnitudeSystemFor('capital-flow')).not.toContain('这一类的真实例子')
+  })
+
+  it('eventKind（13 类写回）：闭集内收下并带依据，闭集外/缺席当没答', () => {
+    const ok = parseImpactGradeAnswer([
+      'S1=1 | 一笔融资', 'S2=1 | 一家公司', 'S3=0 | 一次性事件', 'S4=0 | 日常', 'S5=3 | 3 小时前',
+      'systemic=否', 'sensitivity=中', 'eventKind=corporate | 公司完成 2 亿美元融资'
+    ].join('\n'))
+    expect(ok.eventKind).toBe('corporate')
+    expect(ok.eventKindReason).toBe('公司完成 2 亿美元融资')
+    expect(ok.segments).toBe(8)
+
+    const alias = parseImpactGradeAnswer('event_kind=corporate | 公司动作\nS1=0')
+    expect(alias.eventKind).toBe('corporate')
+
+    const outside = parseImpactGradeAnswer('eventKind=not-a-kind | 自造类')
+    expect(outside.eventKind).toBeUndefined()
+    const absent = parseImpactGradeAnswer('S1=0 | 无金额')
+    expect(absent.eventKind).toBeUndefined()
+  })
+
+  it('第一问也问 13 类事件类：格式行 + 每类判据/边界/反例都在题面', () => {
+    const text = magnitudeSystemFor(undefined)
+    expect(IMPACT_GRADE_ANSWER_FORMAT).toContain('eventKind=13 类之一 | 一句依据')
+    expect(text).toContain('严格按下面 8 行回答')
+    for (const kind of NEWS_SENTIMENT_EVENT_KINDS) expect(text).toContain(`${kind} = `)
+    expect(text).toContain('类间边界')
+    expect(text).toContain('真库反例')
+    expect(text).toContain('都套不上就写 other')
   })
 })

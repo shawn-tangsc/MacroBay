@@ -1,4 +1,9 @@
 import { NEWS_SENTIMENT_EVENT_KINDS, type NewsSentimentEventKind } from '../schema/newsSentiment'
+import {
+  NEWS_SENTIMENT_EVENT_KIND_BOUNDARIES,
+  NEWS_SENTIMENT_EVENT_KIND_COUNTER_EXAMPLES,
+  NEWS_SENTIMENT_EVENT_KIND_CRITERIA
+} from './newsSentimentDirectionPrompt'
 
 /**
  * 量级题面的「按类锚点 + 真实例子」表（用户 2026-12-13：按行业标准分类评分）。
@@ -194,7 +199,12 @@ export const NEWS_MAGNITUDE_MISSING_FACT_GUIDANCE: readonly string[] = [
   '只有真的读不到新闻内容、整条判不了时，才把读不到的那一项留空，并在 `|` 后写明读不到什么（例如 `S1= | 读不到正文`）；不要把「没读到」写成 0。'
 ]
 
-/** 回答格式：7 行、每行一个键值；S1–S5 每行后面跟一句依据（`|` 之后）。 */
+/**
+ * 回答格式：8 行、每行一个键值；S1–S5 每行后面跟一句依据（`|` 之后）。
+ *
+ * `eventKind`（13 类）2026-12-24 加回：12-16 后准入占位行写死 `other`，候选筛、7 天时效放宽与
+ * 跨媒体归并都拿不到输入（S4）。由申猴第一问顺手判、不另开一次调用；这一项只判类，不进分数。
+ */
 export const IMPACT_GRADE_ANSWER_FORMAT = [
   'S1=0-3 | 一句依据',
   'S2=0-3 | 一句依据',
@@ -202,7 +212,8 @@ export const IMPACT_GRADE_ANSWER_FORMAT = [
   'S4=0-3 | 一句依据',
   'S5=0-3 | 一句依据',
   'systemic=是/否',
-  'sensitivity=高/中/低'
+  'sensitivity=高/中/低',
+  'eventKind=13 类之一 | 一句依据'
 ]
 
 /**
@@ -213,12 +224,20 @@ export const IMPACT_GRADE_ANSWER_FORMAT = [
  */
 export function magnitudeSystemFor(eventKind: NewsSentimentEventKind | undefined): string {
   const lines: string[] = [
-    '你只做打分。严格按下面 7 行回答，每行一个键；不要 JSON、不要解释段落、不要加标题。',
+    '你只做打分与归类。严格按下面 8 行回答，每行一个键；不要 JSON、不要解释段落、不要加标题。',
     ...IMPACT_GRADE_ANSWER_FORMAT,
     '',
     '【五个小项，各 0–3 的整数；S1–S5 后面 `|` 之后写一句依据（原文里有什么支撑这个分）】',
     ...NEWS_MAGNITUDE_GENERAL_ANCHORS,
-    ...NEWS_MAGNITUDE_MISSING_FACT_GUIDANCE
+    ...NEWS_MAGNITUDE_MISSING_FACT_GUIDANCE,
+    '',
+    '【事件类 eventKind：13 类闭集，只选一个，只判类、不参与上面的分数】',
+    ...NEWS_SENTIMENT_EVENT_KINDS.map(kind => `${kind} = ${NEWS_SENTIMENT_EVENT_KIND_CRITERIA[kind]}`),
+    '类间边界：',
+    ...NEWS_SENTIMENT_EVENT_KIND_BOUNDARIES,
+    '真库反例（这些是以前判错的行，不要重复）：',
+    ...NEWS_SENTIMENT_EVENT_KIND_COUNTER_EXAMPLES,
+    '只能写上面 13 个值之一（原样英文小写）；都套不上就写 other，不要留空、不要自造类；`|` 之后写一句依据（原文哪句话让你归到这一类）。'
   ]
   const anchor = eventKind === undefined ? undefined : NEWS_MAGNITUDE_CLASS_ANCHORS[eventKind]
   if (anchor !== undefined) {

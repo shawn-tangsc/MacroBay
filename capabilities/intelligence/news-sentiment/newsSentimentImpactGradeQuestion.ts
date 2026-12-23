@@ -8,11 +8,16 @@
  * 这里只做**解析**：一行一个键、按 `|` 切依据；认不出的项留空，不猜、不拿默认值顶上。
  */
 import type { NewsMagnitudeChecklist } from './newsSentimentMagnitude'
+import { NEWS_SENTIMENT_EVENT_KINDS, type NewsSentimentEventKind } from '../schema/newsSentiment'
 
 export type ParsedImpactGrade = Readonly<
   NewsMagnitudeChecklist & {
     systemic?: boolean
     sensitivity?: 'high' | 'medium' | 'low'
+    /** 13 类事件类（S4 写回）：闭集外的值当没答，不猜；缺席就不进候选。 */
+    eventKind?: NewsSentimentEventKind
+    /** `eventKind` 那一行 `|` 之后的一句依据（原文哪句话让它归到这一类）。 */
+    eventKindReason?: string
     /** 每项那句依据（键 `s1`–`s5`）；模型没写就不出现这一键。 */
     evidences?: Readonly<Partial<Record<'s1' | 's2' | 's3' | 's4' | 's5', string>>>
     /** 解出来的键数（日志用；不参与判失败）。 */
@@ -28,6 +33,7 @@ const SENSITIVITY: Readonly<Record<string, 'high' | 'medium' | 'low'>> = Object.
 })
 
 const ITEM_KEYS = ['s1', 's2', 's3', 's4', 's5'] as const
+const EVENT_KINDS: ReadonlySet<string> = new Set<string>(NEWS_SENTIMENT_EVENT_KINDS)
 
 /**
  * 解析六行答案。
@@ -56,6 +62,21 @@ export function parseImpactGradeAnswer(text: string): ParsedImpactGrade {
   const systemicRaw = systemicMatch?.[1]?.toLowerCase()
   const sensitivityMatch = cleaned.match(/sensitivity\s*[=:：]\s*(高|中|中性|低|high|medium|low)/i)
   const sensitivity = sensitivityMatch === null ? undefined : SENSITIVITY[sensitivityMatch[1]!.toLowerCase()]
+  // `eventKind=` / `event_kind=` 那一行：值必须在 13 类闭集里（大小写与前后空白容错），
+  // 闭集外或没写 = 这一项没答（不猜、不拿 other 顶）；`|` 之后的一句依据收下。
+  let eventKind: NewsSentimentEventKind | undefined
+  let eventKindReason: string | undefined
+  for (const rawLine of cleaned.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (line.length === 0) continue
+    const match = line.match(/^event[\s_-]?kind\s*[=:：]\s*([A-Za-z][A-Za-z-]*)/i)
+    if (match === null) continue
+    const value = match[1]!.toLowerCase()
+    if (EVENT_KINDS.has(value)) eventKind = value as NewsSentimentEventKind
+    const reason = line.split(/[|｜]/).slice(1).join('|').trim()
+    if (reason.length > 0) eventKindReason = reason.slice(0, 80)
+    break
+  }
   const solved = ITEM_KEYS.filter((key) => found[key] !== undefined).length
   return {
     ...(found.s1 === undefined ? {} : { s1: found.s1 }),
@@ -65,7 +86,10 @@ export function parseImpactGradeAnswer(text: string): ParsedImpactGrade {
     ...(found.s5 === undefined ? {} : { s5: found.s5 }),
     ...(systemicRaw === undefined ? {} : { systemic: systemicRaw === '是' || systemicRaw === 'yes' || systemicRaw === 'true' }),
     ...(sensitivity === undefined ? {} : { sensitivity }),
+    ...(eventKind === undefined ? {} : { eventKind }),
+    ...(eventKindReason === undefined ? {} : { eventKindReason }),
     ...(Object.keys(evidences).length === 0 ? {} : { evidences }),
     segments: solved + (systemicRaw === undefined ? 0 : 1) + (sensitivity === undefined ? 0 : 1)
+      + (eventKind === undefined ? 0 : 1)
   }
 }

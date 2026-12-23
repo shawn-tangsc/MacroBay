@@ -1,5 +1,6 @@
 import { synthesizeMagnitudeOf, type NewsMagnitude } from '../news-sentiment/newsSentimentMagnitude'
 import { parseImpactGradeAnswer } from '../news-sentiment/newsSentimentImpactGradeQuestion'
+import type { NewsSentimentEventKind } from '../schema/newsSentiment'
 
 /**
  * 申猴第一问：权重评分（2026-12-16）。
@@ -17,7 +18,7 @@ export function newsWeightedScoreQuestion(input: Readonly<{
   factSummary?: Readonly<{ facts: string; quotes: readonly string[] }>
 }>): string {
   return [
-    '先给这条新闻做权重评分。按上面的 7 行格式回答，不要写别的。',
+    '先给这条新闻做权重评分并归一个事件类。按上面的 8 行格式回答，不要写别的。',
     `标题：${input.title}`,
     ...(input.itemId === undefined || input.itemId.trim() === '' ? [] : [`条目 id（itemId）：${input.itemId.trim()}`]),
     ...(input.publishedAt === undefined ? [] : [`发布时间（UTC）：${input.publishedAt}`]),
@@ -29,7 +30,7 @@ export function newsWeightedScoreQuestion(input: Readonly<{
       `已知事实：${input.factSummary.facts}`,
       ...(input.factSummary.quotes.length === 0 ? [] : [`原文引句：${input.factSummary.quotes.join(' / ')}`])
     ]),
-    '材料不够时，先调用 get_news_material 读取这条新闻的素材，再按要求的 7 行格式回答。'
+    '材料不够时，先调用 get_news_material 读取这条新闻的素材，再按要求的 8 行格式回答。'
   ].join('\n')
 }
 
@@ -44,6 +45,25 @@ export type WeightedScoreItem = (typeof WEIGHTED_SCORE_ITEMS)[number]
 export function missingWeightedScoreItems(answer: string): readonly WeightedScoreItem[] {
   const parsed = parseImpactGradeAnswer(answer)
   return WEIGHTED_SCORE_ITEMS.filter(item => parsed[item] === undefined)
+}
+
+/**
+ * 第一问顺手答的 13 类事件类（2026-12-24 写回，S4）：只解 `eventKind=` 那一行。
+ *
+ * **不是评分的必答项**：缺这一行或值不在闭集里，只是这次没有类（不猜、不拿 `other` 顶、
+ * 不判整条评分失败）；下游按「没有 event_kind 就不进候选」处理。这样一条分类没答出来
+ * 不会把已经答完的 S1–S5 与后面的判读一起拖死。
+ */
+export function eventKindOfWeightedScoreAnswer(answer: string): Readonly<{
+  eventKind?: NewsSentimentEventKind
+  reason?: string
+}> {
+  const parsed = parseImpactGradeAnswer(answer)
+  if (parsed.eventKind === undefined) return {}
+  return {
+    eventKind: parsed.eventKind,
+    ...(parsed.eventKindReason === undefined ? {} : { reason: parsed.eventKindReason })
+  }
 }
 
 /**
