@@ -7,24 +7,26 @@
 
 .zd-root .main { position: relative; }
 
-/* 竖版：两列名单落回左栏（1080×1895 画布内，main 起点 y=64），成交密集带贴底。 */
-.zd-root:not(.zd-land) .main > .right-lists #m-live {
-  position: absolute;
-  left: 23px;
-  top: 790px;
-  width: 370px;
-  height: 376px;
-  margin: 0;
+/* 竖版：两列名单纳入左栏滚动流（工作记录在照片下方），原 376 高不变。 */
+.zd-root:not(.zd-land) .stage-panel .right-lists {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 0 0 auto;
+  margin: 8px 10px 0;
 }
-.zd-root:not(.zd-land) .main > .right-lists #m-whale {
-  position: absolute;
-  left: 23px;
-  top: 1174px;
-  width: 370px;
+.zd-root:not(.zd-land) .stage-panel .right-lists #m-live,
+.zd-root:not(.zd-land) .stage-panel .right-lists #m-whale {
+  position: static;
+  left: auto;
+  top: auto;
+  width: auto;
   height: 376px;
+  min-height: 0;
   margin: 0;
+  flex: 0 0 376px;
 }
-.zd-root:not(.zd-land) .stage-panel #m-vp { margin-top: auto; }
+.zd-root:not(.zd-land) .stage-panel #m-vp { margin-top: 8px; }
 
 /* 横屏：第三列由 right-lists 自己排（flex 1.05 / 1.35 与设计一致）。 */
 .zd-root.zd-land .main > .right-lists #m-live,
@@ -223,3 +225,168 @@
 .zd-root .stage-panel #m-vp .mi-positioning-footprint__plot { flex: 1 1 auto; min-height: 0; height: auto; }
 .zd-root .cockpit #m-lsr .chart > .mi-positioning-ratio { display: flex; flex-direction: column; }
 .zd-root .cockpit #m-lsr .mi-positioning-ratio__plot { flex: 1 1 auto; min-height: 0; height: auto; }
+
+/* 左舞台滚动（2026-12-24 工作记录落码，方案 A）：现有元素尺寸不变，仅容器纵向滚动。 */
+.zd-root .stage-panel {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--zd-scroll) transparent;
+}
+.zd-root .stage-panel::-webkit-scrollbar { width: 6px; }
+.zd-root .stage-panel::-webkit-scrollbar-thumb { background: var(--zd-scroll); border-radius: 999px; }
+.zd-root:not(.zd-land) .stage-panel > * { flex: 0 0 auto; }
+
+/* 横屏：第三列名单仍由 right-lists 自己排；左栏把工作记录纳入滚动，尺寸不变。 */
+.zd-root.zd-land .stage-panel {
+  position: static;
+  grid-template-rows: auto auto auto auto minmax(209px, 1fr);
+  align-content: start;
+}
+.zd-root.zd-land .stage-panel .zd-worklog { grid-column: 1; grid-row: 2; margin: 0 0 0 10px; }
+.zd-root.zd-land .stage-panel .dog-status { grid-column: 1; grid-row: 3; margin: 0 0 0 10px; align-self: start; }
+.zd-root.zd-land .stage-panel .duty { grid-column: 1; grid-row: 4; margin: 0 0 0 10px; align-self: start; }
+.zd-root.zd-land .stage-panel #m-vp { grid-column: 1; grid-row: 5; margin: 0 0 0 10px; min-height: 209px; display: flex; flex-direction: column; }
+.zd-root.zd-land .stage-panel .right-lists {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  bottom: 12px;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* 工作记录块（2026-12-24 规格 v1）：照片下方、值班条上方；370/368×164，首屏 3 条可滚。 */
+.zd-root .zd-worklog {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  margin: 8px 10px 0;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--zd-c20);
+  background: var(--zd-panel);
+  backdrop-filter: blur(10px);
+}
+.zd-root .zd-worklog__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 6px;
+  border-bottom: 1px solid var(--zd-c51);
+}
+.zd-root .zd-worklog__title {
+  font-size: var(--zd-fs-12-5);
+  font-weight: var(--zd-fw-650);
+  line-height: 1.35;
+  letter-spacing: .02em;
+  color: var(--zd-text);
+}
+.zd-root .zd-worklog__list {
+  list-style: none;
+  max-height: 130px;
+  padding: 4px 6px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--zd-scroll) transparent;
+}
+.zd-root .zd-worklog__list::-webkit-scrollbar { width: 5px; }
+.zd-root .zd-worklog__list::-webkit-scrollbar-thumb { background: var(--zd-scroll); border-radius: 999px; }
+.zd-root .zd-worklog__list:focus-visible { outline: 2px solid var(--zd-cyan); outline-offset: -2px; }
+.zd-root .zd-worklog__state {
+  max-height: 130px;
+  min-height: 130px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  font-size: var(--zd-fs-10-5);
+  color: var(--zd-muted);
+}
+.zd-root .zd-worklog__state .state-view { padding: 8px 12px; }
+.zd-root .zd-worklog__state .loading-state { min-height: 0; padding: 8px 12px; }
+.zd-root .wl-row {
+  flex: none;
+  min-height: 38px;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--zd-c67);
+  background: var(--zd-c66);
+}
+.zd-root .wl-time {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-family: var(--zd-mono);
+  font-size: var(--zd-fs-10);
+  line-height: 1.2;
+  color: var(--zd-muted);
+  white-space: nowrap;
+}
+.zd-root .wl-main { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.zd-root .wl-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.zd-root .wl-line1 { line-height: 14px; }
+.zd-root .wl-line2 { line-height: 13px; }
+.zd-root .wl-object {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--zd-font);
+  font-size: var(--zd-fs-11-5);
+  font-weight: var(--zd-fw-500);
+  color: var(--zd-text);
+}
+.zd-root .wl-status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-family: var(--zd-mono);
+  font-size: var(--zd-fs-10);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.zd-root .wl-status::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.zd-root .wl-status.ok { color: var(--zd-lime); border-color: var(--zd-c14); }
+.zd-root .wl-status.run { color: var(--zd-cyan); border-color: var(--zd-c36); }
+.zd-root .wl-status.bad { color: var(--zd-bear); border-color: color-mix(in srgb, var(--zd-bear) 45%, transparent); }
+.zd-root .wl-status.stop { color: var(--zd-muted); border-color: var(--zd-c16); }
+.zd-root .wl-status.wait { color: var(--zd-gold); border-color: var(--zd-c69); }
+.zd-root .wl-trigger {
+  flex: none;
+  font-family: var(--zd-mono);
+  font-size: var(--zd-fs-10);
+  color: var(--zd-cyan);
+  white-space: nowrap;
+}
+.zd-root .wl-trigger.rule { color: var(--zd-gold); }
+.zd-root .wl-summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--zd-font);
+  font-size: var(--zd-fs-10-5);
+  color: var(--zd-muted);
+}

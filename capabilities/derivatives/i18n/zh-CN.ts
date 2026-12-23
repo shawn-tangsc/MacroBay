@@ -423,6 +423,31 @@ export const derivativesTextZh = {
     chartHeatAria: '清算热力图：价位档与小时交叉处的估算待清算金额',
     chartBarsAria: '爆仓历史柱：每小时的多单与空单爆仓金额',
     liquidationLayerUnavailable: '清算参考层未配置或读不到',
-    loading: '正在读取…'
+    loading: '正在读取…',
+    worklog: {
+      title: '工作记录',
+      loading: '正在读取工作记录…',
+      objectMissing: '对象未提供',
+      triggerAi: 'AI 研判',
+      triggerRule: '规则触发',
+      status: {
+        queued: '排队中',
+        running: '进行中',
+        succeeded: '已完成',
+        failed: '失败',
+        stopped: '已停止',
+        skipped: '已跳过',
+        refused: '已拒绝',
+        unknown: '未知'
+      }
+    }
+  },
+  derivatives: {
+    worklog: {
+      emptyTitle: '这段时间没有工作记录',
+      emptyBody: '戌狗跑过的工作会出现在这里',
+      errorTitle: '工作记录没读到',
+      errorBody: '可以再试一次'
+    }
   }
 }

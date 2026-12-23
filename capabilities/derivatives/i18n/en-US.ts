@@ -400,6 +400,31 @@ export const derivativesTextEn = {
     chartHeatAria: 'Liquidation heatmap: estimated liquidation notional by price band and hour',
     chartBarsAria: 'Liquidation history bars: long and short liquidations by hour',
     liquidationLayerUnavailable: 'Liquidation reference layer is not configured or unreadable',
-    loading: 'Loading…'
+    loading: 'Loading…',
+    worklog: {
+      title: 'Work log',
+      loading: 'Loading work log…',
+      objectMissing: 'Object not provided',
+      triggerAi: 'AI review',
+      triggerRule: 'Rule trigger',
+      status: {
+        queued: 'Queued',
+        running: 'Running',
+        succeeded: 'Completed',
+        failed: 'Failed',
+        stopped: 'Stopped',
+        skipped: 'Skipped',
+        refused: 'Refused',
+        unknown: 'Unknown'
+      }
+    }
+  },
+  derivatives: {
+    worklog: {
+      emptyTitle: 'No work log in this window',
+      emptyBody: 'Work Dog has run will appear here',
+      errorTitle: 'Work log could not be read',
+      errorBody: 'Try again'
+    }
   }
 }

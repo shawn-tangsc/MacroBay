@@ -23,6 +23,7 @@ import {
 } from './dogDetailModel'
 import { DogDetailSlot, slotKindOf } from './DogDetailSlot'
 import { dogDetailPanelTones } from './DogDetailTone'
+import { DogDetailWorkLog } from './DogDetailWorkLog'
 
 /** 戌狗详情主体：左舞台（场景 / 值班 / 本职 / 成交密集带）+ 右驾驶舱 + 两列名单。 */
 export function DogDetailMain(): React.JSX.Element {
@@ -76,11 +77,16 @@ export function DogDetailMain(): React.JSX.Element {
           <div className="lantern" aria-hidden="true" />
           <div className="scene-tag"><span className="dot" />{resolve(runtimeRunning ? 'dogDetail.sceneTagDuty' : 'dogDetail.sceneTag')}</div>
         </div>
+        <DogDetailWorkLog />
         <div className="dog-status">
           <span className="dot" /><span className="who-mini">{resolve('dogDetail.dogName')}</span>
           <span id="dogStatus">{statusText}</span>
         </div>
         <DogDetailDuty />
+        <div className="right-lists">
+          <DogDetailLiveList />
+          <DogDetailWhaleList />
+        </div>
         <div className="side-lists">
           <div className="panel" id="m-vp">
             <DogDetailPanelHead
@@ -253,10 +259,6 @@ export function DogDetailMain(): React.JSX.Element {
           </div>
         </div>
       </section>
-      <div className="right-lists">
-        <DogDetailLiveList />
-        <DogDetailWhaleList />
-      </div>
     </div>
   )
 }

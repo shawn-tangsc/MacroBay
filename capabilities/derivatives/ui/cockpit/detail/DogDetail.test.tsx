@@ -396,7 +396,10 @@ describe('界面设计复签项 D1–D8', () => {
   it('R1：真实初值（所有读口尚未返回）显示加载，不先闪错误态', async () => {
     const globals = window as unknown as { platform?: unknown }
     const original = globals.platform
-    globals.platform = { products: { invoke: () => new Promise(() => undefined) } }
+    globals.platform = {
+      products: { invoke: () => new Promise(() => undefined) },
+      agentHall: { list: () => new Promise(() => undefined) }
+    }
     try {
       const host = await mount({})
       expect(host.querySelectorAll('.state-view--error')).toHaveLength(0)
@@ -887,5 +890,34 @@ describe('用户 2026-12-23：面板标题灯统一用平台 CardStatusLight 且
     expect(tones['m-hist']).toBe('warn')
     expect(tones['m-heat']).toBe('warn')
     expect(tones['m-whale']).toBe('muted')
+  })
+})
+
+describe('工作记录块落位与左栏滚动（2026-12-24）', () => {
+  it('scene → 工作记录 → dog-status → duty → 名单 → 成交密集带；竖版名单进左栏滚动流，横屏第三列不动', async () => {
+    const globals = window as unknown as { platform?: unknown }
+    const original = globals.platform
+    globals.platform = { agentHall: { list: () => new Promise(() => undefined) } }
+    try {
+      const host = await mount()
+      const stage = host.querySelector('.stage-panel')!
+      const scene = stage.querySelector('#scene')!
+      const worklog = stage.querySelector('#worklog')!
+      expect(scene.nextElementSibling).toBe(worklog)
+      expect(worklog.nextElementSibling?.classList.contains('dog-status')).toBe(true)
+      const duty = stage.querySelector('.duty')!
+      const rightLists = stage.querySelector('.right-lists')!
+      expect(duty.nextElementSibling).toBe(rightLists)
+      expect(rightLists.nextElementSibling?.classList.contains('side-lists')).toBe(true)
+      expect(stage.querySelector('#m-live')).not.toBeNull()
+      expect(stage.querySelector('#m-whale')).not.toBeNull()
+      expect(stage.querySelector('#m-vp')).not.toBeNull()
+      const css = readFileSync(join(import.meta.dirname, 'dogDetailExtra.css'), 'utf8')
+      expect(css).toMatch(/\.zd-root \.stage-panel\s*\{[^}]*overflow-y:\s*auto/u)
+      expect(css).toMatch(/\.zd-root:not\(\.zd-land\) \.stage-panel \.right-lists/u)
+      expect(css).toMatch(/\.zd-root\.zd-land \.stage-panel \.right-lists\s*\{[^}]*position:\s*absolute/u)
+    } finally {
+      globals.platform = original
+    }
   })
 })
