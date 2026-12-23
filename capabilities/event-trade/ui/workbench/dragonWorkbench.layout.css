@@ -204,7 +204,6 @@
 .dragon-wb.is-land #scen .bi{line-height:1.25;}
 .dragon-wb.is-land #scen .scen-mkt{gap:1px 6px;}
 .dragon-wb.is-land #scen .scen-mkt span,.dragon-wb.is-land #scen .scen-mkt b{font-size: var(--dw-fs3);margin-right:2px;}
-.dragon-wb .top-right{gap:10px;}
 .dragon-wb .mini-note{font-style:normal;font-size: var(--dw-fs18);color:var(--muted);font-weight: var(--dw-fw7);margin-left:3px;white-space:nowrap;}
 .dragon-wb .rec-mkt .tag{font-size: var(--dw-fs3);}
 .dragon-wb .scen-note{flex:0 0 auto;font-size: var(--dw-fs3);line-height:1.45;color:var(--muted);padding:0 2px;}

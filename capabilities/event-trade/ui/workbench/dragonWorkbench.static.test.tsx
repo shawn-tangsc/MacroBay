@@ -62,6 +62,8 @@ describe('辰龙工作台静态页', () => {
     expect(sections).toEqual(['pricing', 'now', 'scen', 'queue', 'macro'])
     expect(dom.querySelectorAll('#pricing .tiles > .tile')).toHaveLength(6)
     expect(dom.querySelector('#pricing .panel-h')).toBeNull()
+    // 页头不再有「启用」开关（用户 12-24 定）
+    expect(dom.querySelector('#app .toggle')).toBeNull()
     expect(dom.querySelector('#crew')).toBeNull()
     expect(dom.querySelector('#evid')).toBeNull()
     expect(dom.querySelector('[data-dragon-workbench="static"]')).not.toBeNull()
