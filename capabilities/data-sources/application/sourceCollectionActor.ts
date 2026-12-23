@@ -82,6 +82,7 @@ export function createSourceCollectionStreamLineDeps(input: Readonly<{
       if (actorKey === undefined) return undefined
       return input.roleNameOf(actorKey, language) ?? ''
     },
+    actorKeyOf: (sourceId) => sourceCollectionActorOf(sourceId),
     sourceNameOf: (sourceId, language) => sourceCollectionNameOf(sourceId, language)
   }
 }
@@ -89,5 +90,6 @@ export function createSourceCollectionStreamLineDeps(input: Readonly<{
 /** 未注入角色名时的流水依赖：所有源都不写流水行（actorNameOf 恒为 undefined）。 */
 export const NO_SOURCE_COLLECTION_STREAM_LINE_DEPS: SourceCollectionStreamLineDeps = Object.freeze({
   actorNameOf: () => undefined,
+  actorKeyOf: () => undefined,
   sourceNameOf: (sourceId, language) => sourceCollectionNameOf(sourceId, language)
 })

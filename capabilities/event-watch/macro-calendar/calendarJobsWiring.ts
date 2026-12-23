@@ -130,6 +130,7 @@ export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInpu
       beginSourceCollectionStreamLine: (streamInput) => beginBaseSourceCollectionStreamLine(streamInput, {
         actorNameOf: (id, language) => id.startsWith('macro-calendar-')
           ? (language === 'en-US' ? 'Ox' : '丑牛') : undefined,
+        actorKeyOf: (id) => id.startsWith('macro-calendar-') ? 'zodiac-ox' : undefined,
         sourceNameOf: (id) => id
       })
     })

@@ -9,7 +9,7 @@
  */
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { platformText } from '../../i18n/platformText'
 import { HomePage } from './HomePage'
@@ -156,5 +156,31 @@ describe('HomePage', () => {
     })
     expect(container?.querySelector('.mbh-tasks-fixed-role-note')).toBeNull()
     expect(container?.querySelector('.mbh-tasks .state-view')).not.toBeNull()
+  })
+
+  it('角色卡是真实 button：aria-pressed/可访问名/选中态按角色 accent；点击切换回调', async () => {
+    const onToggleRole = vi.fn()
+    await act(async () => {
+      root?.render(createElement(HomePage, {
+        language: 'zh-CN',
+        screen: SNAPSHOT,
+        selectedRoleId: 'beta',
+        onToggleRole
+      }))
+    })
+    const cards = [...(container?.querySelectorAll<HTMLButtonElement>('.mbh-card') ?? [])]
+    expect(cards).toHaveLength(2)
+    const beta = cards.find((node) => node.querySelector('.mbh-cn')?.textContent === '乙')!
+    const gamma = cards.find((node) => node.querySelector('.mbh-cn')?.textContent === '丙')!
+    expect(beta.tagName).toBe('BUTTON')
+    expect(beta.getAttribute('aria-pressed')).toBe('true')
+    expect(beta.getAttribute('aria-label')).toBe('按角色筛选：乙')
+    expect(beta.classList.contains('is-selected')).toBe(true)
+    expect(gamma.getAttribute('aria-pressed')).toBe('false')
+    expect(gamma.classList.contains('is-selected')).toBe(false)
+    act(() => { beta.click() })
+    expect(onToggleRole).toHaveBeenCalledWith('beta')
+    act(() => { gamma.click() })
+    expect(onToggleRole).toHaveBeenCalledWith('gamma')
   })
 })

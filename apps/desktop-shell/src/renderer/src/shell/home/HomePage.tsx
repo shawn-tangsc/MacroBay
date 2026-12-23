@@ -9,7 +9,7 @@
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import { HomeHeaderStatusProvider } from '@platform/home/headerStatusSlot'
 import { agentAvatarUrlOf } from '@platform/agent-hall/desktop/avatarUrls'
-import { StateView } from '@platform/ui/components/state'
+import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 import { usePageActive } from '@platform/ui/shell/PageActivationContext'
 import { Button } from 'antd'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -37,6 +37,14 @@ export type HomePageProps = Readonly<{
   selectedTaskId?: string | null
   /** 页头动作槽（由容器挂产品组件；壳不认识业务，也不给组件传 props）。 */
   headerActions?: React.ReactNode
+  /** 当前按哪个角色筛选任务与 zsh 流水；null/缺省＝全部。 */
+  selectedRoleId?: string | null
+  /** 点角色卡切换筛选（同角色再点一次取消）。 */
+  onToggleRole?: (roleId: string) => void
+  /** 按角色筛选的数据还在读：任务区走统一加载态，不先画空态。 */
+  tasksLoading?: boolean
+  tasksError?: string
+  onRetryTasks?: () => void
   /** 该能力是否有可打开的落点（隐藏页或 surface 抽屉；由壳按生成注册表给出；无落点返回 false）。 */
   canOpenCapability?: (capabilityId: string) => boolean
   /** 打开该能力的落点（隐藏页或 surface 抽屉）；trigger 为被点击的节点，供抽屉关闭后回焦。 */
@@ -47,9 +55,15 @@ export type HomePageProps = Readonly<{
   onReturnFocusHandled?: () => void
 }>
 
-function HomeRoleCard({ role, statusLabel }: Readonly<{ role: ResolvedHomeRole; statusLabel: string }>): React.ReactElement {
-  return (
-    <div className="mbh-card" style={{ ['--accent' as string]: role.accent }}>
+function HomeRoleCard({ role, statusLabel, selected, onToggle, label }: Readonly<{
+  role: ResolvedHomeRole
+  statusLabel: string
+  selected?: boolean
+  onToggle?: () => void
+  label?: string
+}>): React.ReactElement {
+  const body = (
+    <>
       <div className="mbh-cn">{role.name}</div>
       <div className="mbh-meta">{role.roleTitle}</div>
       <span className="mbh-st" data-status={role.status}>
@@ -61,7 +75,21 @@ function HomeRoleCard({ role, statusLabel }: Readonly<{ role: ResolvedHomeRole; 
           <i style={{ width: `${Math.max(0, Math.min(100, role.usagePercent))}%` }} />
         </div>
       )}
-    </div>
+    </>
+  )
+  const style = { ['--accent' as string]: role.accent }
+  if (onToggle === undefined) return <div className="mbh-card" style={style}>{body}</div>
+  return (
+    <button
+      type="button"
+      className={`mbh-card mbh-card--button${selected === true ? ' is-selected' : ''}`}
+      style={style}
+      aria-pressed={selected === true}
+      aria-label={label}
+      onClick={onToggle}
+    >
+      {body}
+    </button>
   )
 }
 
@@ -124,6 +152,11 @@ export function HomePage({
   onOpenTask,
   selectedTaskId,
   headerActions,
+  selectedRoleId,
+  onToggleRole,
+  tasksLoading,
+  tasksError,
+  onRetryTasks,
   canOpenCapability,
   onOpenCapability,
   returnFocus,
@@ -322,7 +355,16 @@ export function HomePage({
             ) : (
               <div className="mbh-cards">
                 {roleCards.map((role) => (
-                  <HomeRoleCard key={role.id} role={role} statusLabel={copy.status[role.status]} />
+                  <HomeRoleCard
+                    key={role.id}
+                    role={role}
+                    statusLabel={copy.status[role.status]}
+                    selected={selectedRoleId === role.id}
+                    {...(onToggleRole === undefined ? {} : {
+                      onToggle: () => onToggleRole(role.id),
+                      label: fillTemplate(copy.panels.filterRole, { name: role.name })
+                    })}
+                  />
                 ))}
               </div>
             )}
@@ -342,7 +384,16 @@ export function HomePage({
               <div className="mbh-task-meta">{screen.usage.meta}</div>
             </div>
             <div className="mbh-tasks">
-              {taskGroups.length === 0 ? (
+              {tasksError !== undefined ? (
+                <StateView
+                  state="error"
+                  reasonCode="operation-failed"
+                  details={{ bodyText: tasksError }}
+                  action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: onRetryTasks ?? (() => undefined) }}
+                />
+              ) : tasksLoading === true ? (
+                <StateView state="loading" />
+              ) : taskGroups.length === 0 ? (
                 screen.tasksHiddenFixedRoles === true
                   ? <p className="mbh-tasks-fixed-role-note">{copy.panels.tasksFixedRoleOnly}</p>
                   : <StateView state="empty" reasonCode="not-yet" />

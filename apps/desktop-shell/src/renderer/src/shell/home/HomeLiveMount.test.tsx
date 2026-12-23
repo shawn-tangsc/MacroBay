@@ -603,4 +603,109 @@ describe('首页真实模式：三态与数据', () => {
     expect(fake.calls.filter((call) => call.method === 'stream').length).toBeGreaterThan(streamCallsBefore)
     expect(dom.textContent).toContain('line-after')
   })
+
+  it('点角色卡按该角色重拉任务（actorKeys）并支持加载更早；取消筛选恢复原列表与游标；无任务走空态', async () => {
+    const projectionAB: AgentHallProjection = {
+      ...projection,
+      roster: [
+        ...projection.roster,
+        { agentId: 'lead-b', capabilityId: 'cap-b', role: 'lead', title: title('乙', 'B'), roleTitle: title('岗位乙', 'Role B'), order: 2 }
+      ],
+      declarations: [
+        ...projection.declarations,
+        { actorKey: 'lead-b', enabled: true, payloadSchemaVersion: 1, eventKinds: ['work'], titleKeys: [], detailRef: [], payload: { fields: [] } }
+      ]
+    }
+    const listCalls: Array<Record<string, unknown> | undefined> = []
+    const fake = fakeLive({
+      projection: async () => projectionAB,
+      list: async (input) => {
+        listCalls.push(input as Record<string, unknown> | undefined)
+        const actorKeys = (input as { actorKeys?: readonly string[] } | undefined)?.actorKeys
+        if (actorKeys?.includes('lead-b')) return pageOf([], { nextBeforeSeq: null })
+        if (actorKeys?.includes('lead-a')) {
+          if (typeof (input as { beforeSeq?: number } | undefined)?.beforeSeq === 'number') {
+            return pageOf([itemOf(3, { actorKey: 'lead-a' })], { hasMore: false })
+          }
+          return pageOf([itemOf(10, { actorKey: 'lead-a' }), itemOf(9, { actorKey: 'lead-a' })], { hasMore: true, nextBeforeSeq: 9 })
+        }
+        return pageOf([itemOf(10, { actorKey: 'lead-a' }), itemOf(9, { actorKey: 'lead-b' })], { hasMore: false })
+      }
+    })
+    const dom = await render(fake.ports)
+    expect(dom.querySelectorAll('.mbh-task')).toHaveLength(2)
+    const roleCard = (name: string): HTMLButtonElement => {
+      const card = [...dom.querySelectorAll<HTMLButtonElement>('.mbh-card')]
+        .find((node) => node.querySelector('.mbh-cn')?.textContent === name)
+      expect(card).toBeDefined()
+      return card!
+    }
+    const cardA = roleCard('甲')
+    expect(cardA.tagName).toBe('BUTTON')
+    expect(cardA.getAttribute('aria-pressed')).toBe('false')
+    expect(cardA.getAttribute('aria-label')).toBe('按角色筛选：甲')
+    await act(async () => { cardA.click() })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(listCalls.some((call) => (call?.actorKeys as string[] | undefined)?.[0] === 'lead-a')).toBe(true)
+    expect(roleCard('甲').getAttribute('aria-pressed')).toBe('true')
+    expect([...dom.querySelectorAll('.mbh-whoname')].every((node) => (node.textContent ?? '').includes('甲'))).toBe(true)
+
+    const earlier = [...dom.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.includes(platformText['zh-CN'].home.panels.loadEarlier))
+    expect(earlier).toBeDefined()
+    await act(async () => { earlier!.click() })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(listCalls.some((call) => call?.beforeSeq === 9 && (call?.actorKeys as string[] | undefined)?.[0] === 'lead-a')).toBe(true)
+    expect(dom.querySelectorAll('.mbh-task')).toHaveLength(3)
+
+    // 再点同一张角色卡取消筛选：恢复原列表（两条），不重新拉第一页。
+    const callsBeforeCancel = listCalls.length
+    await act(async () => { roleCard('甲').click() })
+    expect(dom.querySelectorAll('.mbh-task')).toHaveLength(2)
+    expect(roleCard('甲').getAttribute('aria-pressed')).toBe('false')
+    expect(listCalls.length).toBe(callsBeforeCancel)
+
+    // 无该角色任务：显示现有空态。
+    await act(async () => { roleCard('乙').click() })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(dom.querySelector('.mbh-tasks .state-view[data-state="empty"]')).not.toBeNull()
+    expect(dom.querySelectorAll('.mbh-task')).toHaveLength(0)
+  })
+
+  it('点角色卡按 actorKey 筛选 zsh 流水，再点恢复全部；场景/值班条不因筛选改变', async () => {
+    const projectionAB: AgentHallProjection = {
+      ...projection,
+      roster: [
+        ...projection.roster,
+        { agentId: 'lead-b', capabilityId: 'cap-b', role: 'lead', title: title('乙', 'B'), roleTitle: title('岗位乙', 'Role B'), order: 2 }
+      ],
+      declarations: [
+        ...projection.declarations,
+        { actorKey: 'lead-b', enabled: true, payloadSchemaVersion: 1, eventKinds: ['work'], titleKeys: [], detailRef: [], payload: { fields: [] } }
+      ]
+    }
+    const lines: readonly HallLine[] = [
+      { seq: 1, at: T, text: 'line-a', roleColor: 'sky', actorKey: 'lead-a' },
+      { seq: 2, at: T, text: 'line-b', roleColor: 'gold', actorKey: 'lead-b' }
+    ]
+    const fake = fakeLive({
+      projection: async () => projectionAB,
+      stream: async () => lines,
+      list: async () => pageOf([itemOf(10, { actorKey: 'lead-a' }), itemOf(9, { actorKey: 'lead-b' })])
+    })
+    const dom = await render(fake.ports)
+    expect(dom.querySelectorAll('.mbh-term .mbh-row')).toHaveLength(2)
+    const dutyBefore = dom.querySelector('.mbh-duty-strip')?.textContent
+    const roleCard = (name: string): HTMLButtonElement =>
+      [...dom.querySelectorAll<HTMLButtonElement>('.mbh-card')]
+        .find((node) => node.querySelector('.mbh-cn')?.textContent === name)!
+    await act(async () => { roleCard('甲').click() })
+    expect(dom.querySelectorAll('.mbh-term .mbh-row')).toHaveLength(1)
+    expect(dom.querySelector('.mbh-term')?.textContent).toContain('line-a')
+    expect(dom.querySelector('.mbh-term')?.textContent).not.toContain('line-b')
+    expect(dom.querySelector('.mbh-duty-strip')?.textContent).toBe(dutyBefore)
+    await act(async () => { roleCard('甲').click() })
+    expect(dom.querySelectorAll('.mbh-term .mbh-row')).toHaveLength(2)
+    expect(dom.querySelector('.mbh-term')?.textContent).toContain('line-b')
+  })
 })

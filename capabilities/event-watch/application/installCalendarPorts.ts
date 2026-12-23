@@ -47,6 +47,7 @@ export function installLegacyCalendarPorts(): void {
           actorNameOf: (sourceId, language) => sourceId.startsWith('macro-calendar-')
             ? (language === 'en-US' ? 'Ox' : '丑牛')
             : undefined,
+          actorKeyOf: (sourceId) => sourceId.startsWith('macro-calendar-') ? 'zodiac-ox' : undefined,
           sourceNameOf: (sourceId) => sourceId
         })
       })

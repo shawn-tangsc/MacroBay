@@ -111,6 +111,7 @@ export function hallStreamLineTextOf(input: HallStreamLineInput): Readonly<{
   text: string
   parts?: readonly HallLinePart[]
   roleColor?: string
+  actorKey?: string
 }> {
   const language = currentHallStreamLanguage()
   const actorName = displayNameOf(input.actorKey, language)
@@ -155,7 +156,8 @@ export function hallStreamLineTextOf(input: HallStreamLineInput): Readonly<{
   return Object.freeze({
     text,
     ...(parts === undefined ? {} : { parts }),
-    ...(roleColor === undefined ? {} : { roleColor })
+    ...(roleColor === undefined ? {} : { roleColor }),
+    ...(input.actorKey.trim() === '' ? {} : { actorKey: input.actorKey })
   })
 }
 
@@ -176,7 +178,8 @@ export function appendWorkLogStreamLine(input: HallStreamLineInput): void {
   appendHallLine({
     text: line.text,
     ...(line.parts === undefined ? {} : { parts: line.parts }),
-    ...(line.roleColor === undefined ? {} : { roleColor: line.roleColor })
+    ...(line.roleColor === undefined ? {} : { roleColor: line.roleColor }),
+    ...(line.actorKey === undefined ? {} : { actorKey: line.actorKey })
   })
 }
 

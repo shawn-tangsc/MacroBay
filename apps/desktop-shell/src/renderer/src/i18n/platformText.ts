@@ -64,6 +64,8 @@ export type PlatformText = {
       openTask: string
       /** 首页能力节点的可访问名（点击打开该能力的隐藏页）。 */
       openCapability: string
+      /** 角色卡的可访问名（点击按该角色筛选任务与 zsh 流水；再点一次取消）。 */
+      filterRole: string
     }
     /** 固定席位（中枢 / 对外频道）的副标题；名字来自投影 fixedRoles。 */
     fixed: {
@@ -1779,7 +1781,8 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         tasksEmpty: '还没有工作记录',
         tasksFixedRoleOnly: '这里只列各模块的工作；小道童与祖师爷的动作不在任务里显示。',
         openTask: '打开详情：{name} · {job} · {badge}',
-        openCapability: '打开：{name}'
+        openCapability: '打开：{name}',
+        filterRole: '按角色筛选：{name}'
       },
       fixed: {
         coordinator: 'Chief Bot · 调配中枢',
@@ -3301,7 +3304,8 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         tasksEmpty: 'No work records yet',
         tasksFixedRoleOnly: 'Only module work is listed here; actions by the Chief and the Founder are not shown as tasks.',
         openTask: 'Open details: {name} · {job} · {badge}',
-        openCapability: 'Open: {name}'
+        openCapability: 'Open: {name}',
+        filterRole: 'Filter by role: {name}'
       },
       fixed: {
         coordinator: 'Chief Bot · dispatch',

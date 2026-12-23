@@ -564,6 +564,22 @@
   overflow: hidden;
   min-height: 0;
 }
+button.mbh-card {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.mbh-card--button:focus-visible {
+  outline: 2px solid var(--accent, var(--vio));
+  outline-offset: 2px;
+}
+.mbh-card.is-selected {
+  border-color: var(--accent, var(--vio));
+  background: color-mix(in srgb, var(--accent, var(--vio)) 16%, transparent);
+  box-shadow: 0 0 0 1px var(--accent, var(--vio));
+}
 .mbh-card:before {
   content: "";
   position: absolute;

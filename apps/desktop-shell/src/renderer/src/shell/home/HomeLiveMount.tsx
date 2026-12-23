@@ -30,6 +30,7 @@ import { HomeHeaderActionsMount } from './HomeHeaderActionsMount'
 import { useHomeCopyResolver } from './homeCopyResolver'
 import { buildHomeLiveScreen, homeCopyRequestsOf } from './homeLiveScreen'
 import type { HomeReturnFocusRequest } from './useHomeReturnFocus'
+import { useHomeRoleFilter } from './useHomeRoleFilter'
 
 export const HOME_LIVE_PAGE_LIMIT = 20
 
@@ -66,6 +67,9 @@ export function HomeLiveMount(props: Readonly<{
   const [state, setState] = useState<LiveState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [loadingOlder, setLoadingOlder] = useState(false)
+  const { selectedRoleId, roleView, toggleRole, retryRole, loadOlderRole } = useHomeRoleFilter({
+    ports, language, limit: HOME_LIVE_PAGE_LIMIT
+  })
   const [detail, setDetail] = useState<WorkLogDetail | null>(null)
   const [openKey, setOpenKey] = useState<string | null>(null)
   const detailRequestRef = useRef(0)
@@ -280,6 +284,7 @@ export function HomeLiveMount(props: Readonly<{
   }, [ports, language, attempt])
 
   const loadOlder = useCallback((): void => {
+    if (loadOlderRole()) return
     if (loadingOlder || !hasMoreRef.current || itemsRef.current.length === 0) return
     const oldest = olderCursorRef.current
     if (oldest === null) return
@@ -312,25 +317,45 @@ export function HomeLiveMount(props: Readonly<{
         setLoadingOlder(false)
       }
     })()
-  }, [loadingOlder, ports, language])
+  }, [loadOlderRole, loadingOlder, ports, language])
 
-  const screen = useMemo(
-    () =>
-      state.status === 'ready'
-        ? buildHomeLiveScreen({
-            language,
-            ...(timeZone === undefined ? {} : { timeZone }),
-            projection: state.projection,
-            statuses: state.statuses,
-            items: state.items,
-            hiddenFixedRoleItems: state.hiddenFixedRoleItems,
-            lines: state.lines,
-            hiddenFixedRoleCount: state.hiddenFixedRoleCount,
-            copyTexts: state.copyTexts
-          })
-        : null,
-    [state, language, timeZone]
-  )
+  const screen = useMemo(() => {
+    if (state.status !== 'ready') return null
+    const baseScreen = buildHomeLiveScreen({
+      language,
+      ...(timeZone === undefined ? {} : { timeZone }),
+      projection: state.projection,
+      statuses: state.statuses,
+      items: state.items,
+      hiddenFixedRoleItems: state.hiddenFixedRoleItems,
+      lines: state.lines,
+      hiddenFixedRoleCount: state.hiddenFixedRoleCount,
+      copyTexts: state.copyTexts
+    })
+    if (roleView === null) return baseScreen
+    const currentRole = roleView
+    const activeItems = currentRole.status === 'ready' ? currentRole.items : []
+    const activeCopyTexts = currentRole.status === 'ready' ? currentRole.copyTexts : []
+    const activeLines = state.lines.filter((line) => line.actorKey === currentRole.actorId)
+    const activeScreen = buildHomeLiveScreen({
+      language,
+      ...(timeZone === undefined ? {} : { timeZone }),
+      projection: state.projection,
+      statuses: state.statuses,
+      items: activeItems,
+      hiddenFixedRoleItems: [],
+      lines: activeLines,
+      hiddenFixedRoleCount: 0,
+      copyTexts: activeCopyTexts
+    })
+    const { tasksHiddenFixedRoles: _baseHidden, ...baseRest } = baseScreen
+    return {
+      ...baseRest,
+      tasks: activeScreen.tasks,
+      terminalIntro: activeScreen.terminalIntro,
+      ...(activeScreen.tasksHiddenFixedRoles === true ? { tasksHiddenFixedRoles: true as const } : {})
+    }
+  }, [roleView, state, language, timeZone])
 
   if (state.status === 'loading') return <StateView state="loading" size="lg" />
   if (state.status === 'error') {
@@ -352,11 +377,17 @@ export function HomeLiveMount(props: Readonly<{
         {...(timeZone === undefined ? {} : { timeZone })}
         screen={screen!}
         onLoadEarlier={loadOlder}
-        hasMoreTasks={state.hasMore}
-        loadingEarlier={loadingOlder}
+        {...(roleView === null
+          ? { hasMoreTasks: state.hasMore, loadingEarlier: loadingOlder }
+          : { hasMoreTasks: roleView.hasMore, loadingEarlier: roleView.loadingOlder })}
         onOpenTask={openTask}
         selectedTaskId={detail?.workKey ?? openKey}
         headerActions={<HomeHeaderActionsMount />}
+        selectedRoleId={selectedRoleId}
+        onToggleRole={toggleRole}
+        tasksLoading={roleView?.status === 'loading'}
+        {...(roleView?.status === 'error' && roleView.reason !== undefined ? { tasksError: roleView.reason } : {})}
+        onRetryTasks={retryRole}
         {...(canOpenCapability === undefined ? {} : { canOpenCapability })}
         {...(onOpenCapability === undefined ? {} : { onOpenCapability })}
         {...(returnFocus === undefined ? {} : { returnFocus })}

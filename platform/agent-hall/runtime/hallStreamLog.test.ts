@@ -198,4 +198,12 @@ describe('zsh 流水分段/角色色/采集标记（2026-12-18 最终版）', ()
     expect(line.parts).toBeUndefined()
     expect(line.roleColor).toBeUndefined()
   })
+
+  it('actorKey 原样存入 HallLine（首页按角色筛选流水的稳定身份）；未给则缺省', () => {
+    const line = appendHallLine({ text: 'lead-a 的动作', actorKey: 'lead-a' })
+    expect(line.actorKey).toBe('lead-a')
+    const plain = appendHallLine({ text: '没有角色' })
+    expect(plain.actorKey).toBeUndefined()
+    expect(appendHallLine({ text: '空角色', actorKey: '   ' }).actorKey).toBeUndefined()
+  })
 })

@@ -33,6 +33,8 @@ export type HallLine = Readonly<{
   parts?: readonly HallLinePart[]
   /** 标题段角色身份色的色名（14 色之一，壳层 actorColors 是唯一色值出处）；未知/解不出则缺省。 */
   roleColor?: string
+  /** 产生这一行的角色身份（工作记录写入的 actorKey）；首页按角色筛选流水时只认它，不猜颜色/文本。 */
+  actorKey?: string
   /** 定时采集行：整行一律例行灰（失败词仍单独标红）。 */
   routine?: true
 }>
@@ -103,6 +105,7 @@ export function appendHallLine(input: Readonly<{
   text: string
   parts?: readonly HallLinePart[]
   roleColor?: string
+  actorKey?: string
   routine?: boolean
 }>): HallLine {
   const text = sanitizeHallLineText(input.text)
@@ -110,12 +113,16 @@ export function appendHallLine(input: Readonly<{
   const roleColor = parts === undefined || typeof input.roleColor !== 'string' || input.roleColor.trim() === ''
     ? undefined
     : input.roleColor.trim()
+  const actorKey = typeof input.actorKey === 'string' && input.actorKey.trim() !== ''
+    ? input.actorKey.trim()
+    : undefined
   const line: HallLine = Object.freeze({
     seq: nextSeq++,
     at: new Date().toISOString(),
     text,
     ...(parts === undefined ? {} : { parts }),
     ...(roleColor === undefined ? {} : { roleColor }),
+    ...(actorKey === undefined ? {} : { actorKey }),
     ...(input.routine === true ? { routine: true as const } : {})
   })
   lines.push(line)
