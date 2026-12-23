@@ -23,6 +23,7 @@ import type { EgressIpResult } from '../contracts/egressIp'
 import { useRetrospectText } from '../i18n'
 import { retrospectConnectionClient } from '../ui/read/connectionClient'
 import { ExchangeCredentialSection } from './ExchangeCredentialSection'
+import { ExchangeWaitlist } from './ExchangeWaitlist'
 import { ConnectionStatusSection, PermissionChecksSection } from './ExchangeStatusSections'
 import { ConnectionSyncSection, CredentialActionsSection } from './ExchangeSyncSections'
 import {
@@ -373,18 +374,7 @@ export function ExchangeConnectionPanel(props: ExchangeConnectionPanelProps): Re
           </button>
         })}
       </div>
-      <div className="retrospect-settings__waitlist">
-        <div className="retrospect-settings__section-head">
-          <h3>{t('retrospect.settings.waitlistTitle')} {pendingEntries.length}</h3>
-        </div>
-        <p className="retrospect-settings__hint">{t('retrospect.settings.waitlistDescription')}</p>
-        <ul className="retrospect-settings__waitlist-rows">
-          {pendingEntries.map((entry) => <li className="retrospect-settings__waitlist-row" key={entry.exchangeId}>
-            <span>{localize(entry.displayName)}</span>
-            <StatusPill labelKey="retrospect.settings.waitlistStatus" resolveText={t} tone="muted" />
-          </li>)}
-        </ul>
-      </div>
+      <ExchangeWaitlist pendingEntries={pendingEntries} />
     </section>
 
     <section className="retrospect-settings__section" aria-label={t('retrospect.settings.globalDefault')}>

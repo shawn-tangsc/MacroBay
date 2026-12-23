@@ -142,7 +142,6 @@
   color: var(--accent);
 }
 
-.retrospect-settings__waitlist-rows,
 .retrospect-settings__check-rows {
   display: flex;
   flex-direction: column;
@@ -152,7 +151,6 @@
   list-style: none;
 }
 
-.retrospect-settings__waitlist-row,
 .retrospect-settings__check-row {
   display: flex;
   align-items: center;
@@ -163,9 +161,34 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.retrospect-settings__waitlist-row:last-child,
 .retrospect-settings__check-row:last-child {
   border-bottom: none;
+}
+
+.retrospect-settings__waitlist-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.retrospect-settings__card--disabled {
+  border-color: var(--border-subtle);
+  background: var(--surface-soft);
+  cursor: default;
+  opacity: 0.72;
+}
+
+.retrospect-settings__card--disabled:hover {
+  border-color: var(--border-subtle);
+}
+
+.retrospect-settings__card--disabled .retrospect-settings__card-name {
+  color: var(--text-secondary);
+}
+
+.retrospect-settings__card-meta--placeholder {
+  display: block;
+  min-height: var(--line-meta);
 }
 
 .retrospect-settings__form,

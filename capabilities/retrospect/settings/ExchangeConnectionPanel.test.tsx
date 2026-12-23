@@ -197,7 +197,7 @@ function buttonByText(host: ParentNode, text: string): HTMLButtonElement {
 }
 
 describe('ExchangeConnectionPanel（B1 配置面）', () => {
-  it('初始态：两卡可切换、待接入 6 行只读、全局默认均衡；无顶部触发按钮；切换后焦点回选中卡', async () => {
+  it('初始态：两卡可切换、待接入 6 张同款禁用卡、全局默认均衡；无顶部触发按钮；切换后焦点回选中卡', async () => {
     const service = makeService()
     const { host } = await mountPanel(service)
     expect(host.textContent).toContain('交易所账户与同步')
@@ -218,14 +218,27 @@ describe('ExchangeConnectionPanel（B1 配置面）', () => {
     expect(cards[1]?.getAttribute('aria-pressed')).toBe('false')
     const cardTop = cards[0]?.querySelector('.retrospect-settings__card-top')
     expect(cardTop?.firstElementChild?.classList.contains('retrospect-settings__card-check')).toBe(true)
-    const waitlist = [...host.querySelectorAll<HTMLElement>('.retrospect-settings__waitlist-row')]
+    const waitlist = [...host.querySelectorAll<HTMLElement>('[data-waitlist-card]')]
     expect(waitlist).toHaveLength(6)
-    expect(waitlist.map((row) => row.firstElementChild?.textContent)).toEqual(['Bybit', 'Bitget', 'Gate', 'HTX', 'Coinbase', 'Kraken'])
-    for (const row of waitlist) {
-      expect(row.querySelector('button, input, [role="switch"], [tabindex]')).toBeNull()
-      expect(row.textContent).toContain('待接入')
-      expect(row.tagName).toBe('LI')
+    expect(waitlist.map((card) => card.getAttribute('data-waitlist-card')))
+      .toEqual(['bybit', 'bitget', 'gate', 'htx', 'coinbase', 'kraken'])
+    expect(waitlist.map((card) => card.querySelector('.retrospect-settings__card-name')?.textContent))
+      .toEqual(['Bybit', 'Bitget', 'Gate', 'HTX', 'Coinbase', 'Kraken'])
+    for (const card of waitlist) {
+      expect(card.querySelector('button, input, select, textarea, [role="switch"], [role="button"], [tabindex]')).toBeNull()
+      expect(card.textContent).toContain('待接入')
+      expect(card.tagName).toBe('LI')
+      expect(card.getAttribute('aria-disabled')).toBe('true')
+      expect(card.className).toContain('retrospect-settings__card--disabled')
+      expect(card.querySelector('.retrospect-settings__card-top')).not.toBeNull()
+      expect(card.querySelector('.retrospect-settings__card-check')).not.toBeNull()
+      expect(card.querySelector('.retrospect-settings__card-meta')).not.toBeNull()
+      expect(card.tabIndex).toBe(-1)
     }
+    expect(host.querySelectorAll('.retrospect-settings__waitlist-row')).toHaveLength(0)
+    waitlist[0]!.click()
+    await flush()
+    expect(cards[0]?.getAttribute('aria-pressed')).toBe('true')
     await act(async () => { cards[1]!.click() })
     await flush()
     expect(cards[1]?.getAttribute('aria-pressed')).toBe('true')
