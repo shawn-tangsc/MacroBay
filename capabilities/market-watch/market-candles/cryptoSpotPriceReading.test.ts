@@ -27,14 +27,14 @@ const jsonResponse = (body: unknown, status = 200, headers: Record<string, strin
 
 function legWith(input: {
   now?: () => number
-  fetch?: (url: string) => Promise<Response>
+  respond?: (url: string) => Promise<Response>
   enabled?: boolean
 } = {}) {
   const urls: string[] = []
   const fetchImpl: typeof fetch = async (url, init) => {
     void init
     urls.push(String(url))
-    if (input.fetch !== undefined) return input.fetch(String(url))
+    if (input.respond !== undefined) return input.respond(String(url))
     return jsonResponse([])
   }
   const leg = createCryptoSpotPriceLeg({
@@ -56,7 +56,7 @@ const BARS = [
 
 describe('readCryptoSpotPriceAt：Binance 现货 5m，不用 fapi 合约 K 线', () => {
   it('取 close ≤ at 的最近已收盘 5m 现货 bar，未来 bar 不参与', async () => {
-    const { leg, urls } = legWith({ fetch: async () => jsonResponse(BARS) })
+    const { leg, urls } = legWith({ respond: async () => jsonResponse(BARS) })
     const reading = await leg.readAt({ priceBasis: basisOf(), at: AT })
     expect(reading).toMatchObject({
       ok: true,
@@ -78,7 +78,7 @@ describe('readCryptoSpotPriceAt：Binance 现货 5m，不用 fapi 合约 K 线',
       kline(Date.parse('2026-12-23T11:50:00Z'), '95'),
       kline(Date.parse('2026-12-23T11:55:00Z'), '100')
     ]
-    const { leg } = legWith({ fetch: async () => jsonResponse(olderBars) })
+    const { leg } = legWith({ respond: async () => jsonResponse(olderBars) })
     const tooOld = await leg.readAt({ priceBasis: basisOf(), at: '2026-12-23T12:06:00.000Z' })
     expect(tooOld).toMatchObject({ ok: false, reason: 'bar-too-old' })
     const loosened = await leg.readAt({
@@ -89,7 +89,7 @@ describe('readCryptoSpotPriceAt：Binance 现货 5m，不用 fapi 合约 K 线',
 
   it('没到收盘的当前 bar 不许当已收盘', async () => {
     const nowMs = Date.parse('2026-12-23T12:02:00Z') // 12:00 bar 要在 12:05 才收
-    const { leg } = legWith({ now: () => nowMs, fetch: async () => jsonResponse(BARS) })
+    const { leg } = legWith({ now: () => nowMs, respond: async () => jsonResponse(BARS) })
     const reading = await leg.readAt({
       priceBasis: basisOf(), at: '2026-12-23T12:10:00.000Z', toleranceMs: 20 * 60_000
     })
@@ -97,11 +97,11 @@ describe('readCryptoSpotPriceAt：Binance 现货 5m，不用 fapi 合约 K 线',
   })
 
   it('源成功但无 bar → no-bar-at-or-before；池外/品种不符/源不符先拒', async () => {
-    const empty = await legWith({ fetch: async () => jsonResponse([]) })
+    const empty = await legWith({ respond: async () => jsonResponse([]) })
       .leg.readAt({ priceBasis: basisOf(), at: AT })
     expect(empty).toMatchObject({ ok: false, reason: 'no-bar-at-or-before' })
 
-    const bad = legWith({ fetch: async () => jsonResponse(BARS) })
+    const bad = legWith({ respond: async () => jsonResponse(BARS) })
     expect(await bad.leg.readAt({ priceBasis: basisOf({ symbol: 'ETHUSDT' }), at: AT }))
       .toMatchObject({ ok: false, reason: 'instrument-unsupported' })
     expect(await bad.leg.readAt({ priceBasis: basisOf({ sourceId: 'binance-futures-positioning' as never }), at: AT }))
@@ -112,20 +112,20 @@ describe('readCryptoSpotPriceAt：Binance 现货 5m，不用 fapi 合约 K 线',
   })
 
   it('源关不掉用缓存/不发请求；超频、不可达、坏响应各有原因码', async () => {
-    const disabled = legWith({ enabled: false, fetch: async () => jsonResponse(BARS) })
+    const disabled = legWith({ enabled: false, respond: async () => jsonResponse(BARS) })
     expect(await disabled.leg.readAt({ priceBasis: basisOf(), at: AT }))
       .toMatchObject({ ok: false, reason: 'source-disabled' })
     expect(disabled.urls).toHaveLength(0)
 
-    const limited = legWith({ fetch: async () => jsonResponse({ code: -1003 }, 429, { 'retry-after': '5' }) })
+    const limited = legWith({ respond: async () => jsonResponse({ code: -1003 }, 429, { 'retry-after': '5' }) })
     expect(await limited.leg.readAt({ priceBasis: basisOf(), at: AT }))
       .toMatchObject({ ok: false, reason: 'provider-rate-limited' })
 
-    const down = legWith({ fetch: async () => jsonResponse({ msg: 'down' }, 500) })
+    const down = legWith({ respond: async () => jsonResponse({ msg: 'down' }, 500) })
     expect(await down.leg.readAt({ priceBasis: basisOf(), at: AT }))
       .toMatchObject({ ok: false, reason: 'provider-unavailable' })
 
-    const broken = legWith({ fetch: async () => new Response('not-json', { status: 200 }) })
+    const broken = legWith({ respond: async () => new Response('not-json', { status: 200 }) })
     expect(await broken.leg.readAt({ priceBasis: basisOf(), at: AT }))
       .toMatchObject({ ok: false, reason: 'provider-unavailable' })
   })
@@ -142,7 +142,7 @@ describe('readCryptoSpotLivePrice：Binance 现货最新价，5 秒缓存、源�
     let calls = 0
     const { leg } = legWith({
       now: () => clock,
-      fetch: async (url) => {
+      respond: async (url) => {
         calls += 1
         expect(url).toContain('/api/v3/ticker/24hr')
         expect(url).toContain('symbol=BTCUSDT')
@@ -171,32 +171,32 @@ describe('readCryptoSpotLivePrice：Binance 现货最新价，5 秒缓存、源�
   it('无源时刻或源时刻太旧 → quote-stale，不拿旧价顶', async () => {
     const noTime = legWith({
       now: () => liveNow,
-      fetch: async () => jsonResponse({ symbol: 'BTCUSDT', lastPrice: '50123.45' })
+      respond: async () => jsonResponse({ symbol: 'BTCUSDT', lastPrice: '50123.45' })
     })
     expect(await noTime.leg.readLive({ priceBasis: basisOf() }))
       .toMatchObject({ ok: false, reason: 'quote-stale' })
 
     const old = legWith({
       now: () => liveNow,
-      fetch: async () => jsonResponse(ticker(liveNow - 61_000))
+      respond: async () => jsonResponse(ticker(liveNow - 61_000))
     })
     expect(await old.leg.readLive({ priceBasis: basisOf() }))
       .toMatchObject({ ok: false, reason: 'quote-stale' })
   })
 
   it('源关/品种不符/429 各有原因码，不伪装成现价', async () => {
-    const disabled = legWith({ enabled: false, fetch: async () => jsonResponse(ticker(liveNow)) })
+    const disabled = legWith({ enabled: false, respond: async () => jsonResponse(ticker(liveNow)) })
     expect(await disabled.leg.readLive({ priceBasis: basisOf() }))
       .toMatchObject({ ok: false, reason: 'source-disabled' })
     expect(disabled.urls).toHaveLength(0)
 
-    const bad = legWith({ now: () => liveNow, fetch: async () => jsonResponse(ticker(liveNow)) })
+    const bad = legWith({ now: () => liveNow, respond: async () => jsonResponse(ticker(liveNow)) })
     expect(await bad.leg.readLive({ priceBasis: basisOf({ symbol: 'ETHUSDT' }) }))
       .toMatchObject({ ok: false, reason: 'instrument-unsupported' })
 
     const limited = legWith({
       now: () => liveNow,
-      fetch: async () => jsonResponse({ code: -1003 }, 429, { 'retry-after': '5' })
+      respond: async () => jsonResponse({ code: -1003 }, 429, { 'retry-after': '5' })
     })
     expect(await limited.leg.readLive({ priceBasis: basisOf() }))
       .toMatchObject({ ok: false, reason: 'provider-rate-limited' })
