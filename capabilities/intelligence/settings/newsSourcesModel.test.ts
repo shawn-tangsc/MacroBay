@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { intelligenceCapabilityManifest } from '../capability.manifest'
 import { NEWS_SENTIMENT_BODY_SOURCE_IDS, NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
-import { NEWS_SENTIMENT_SOURCE_IDS as MODEL_SOURCE_IDS, newsSentimentSourceModule } from './newsSourcesModel'
+import { newsSentimentSourceModule } from './newsSourcesModel'
 import { newsSentimentSourceNames } from './newsSentimentSettingsText'
 
 describe('news sources convergence (schema 唯一真源)', () => {
@@ -13,7 +13,6 @@ describe('news sources convergence (schema 唯一真源)', () => {
     expect(ids).not.toContain('x-bloggers')
     expect([...NEWS_SENTIMENT_BODY_SOURCE_IDS]).toContain('x-articles')
     expect(NEWS_SENTIMENT_SOURCE_IDS).toHaveLength(8)
-    expect(MODEL_SOURCE_IDS).toEqual(NEWS_SENTIMENT_SOURCE_IDS)
   })
 
   it('derives the settings grid cells and manifest settings sources from the same list', () => {

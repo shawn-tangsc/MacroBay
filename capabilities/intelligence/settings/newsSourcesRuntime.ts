@@ -2,11 +2,11 @@ import type { SourcesUiRuntime } from '@capabilities/data-sources'
 import { invokeRegisteredMethod } from '@platform/desktop/ipc/invokeRegisteredMethod'
 
 import {
-  NEWS_SENTIMENT_SOURCE_IDS,
   newsCellEnabledOrDefault,
   newsCellIdOf,
   newsSentimentSourceModule
 } from './newsSourcesModel'
+import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
 
 /**
  * 舆情源项配置的 **data-sources 运行时**（2026-12-19 S2）：产品 `sourcesUiRuntime` 里舆情那一块

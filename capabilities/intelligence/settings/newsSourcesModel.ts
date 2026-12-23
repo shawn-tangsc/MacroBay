@@ -8,8 +8,6 @@ import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
  * 这里只有数据与纯函数：哪几个源项挂在舆情上、格子身份与旧屏逐字一致（`cellKey` 显式
  * 等于源 id——读者存过的格级开关主键，换不换由读者设置决定，不跟显示名漂）。
  */
-export { NEWS_SENTIMENT_SOURCE_IDS }
-
 /** 一条新闻源项格：身份与旧产品表同一份（`label` 是旧表里的展示格名，`cellKey` 显式给）。 */
 function newsCell(label: string, sourceId: string): DashboardCellShape {
   return Object.freeze({ label, cellKey: sourceId, sourceId })

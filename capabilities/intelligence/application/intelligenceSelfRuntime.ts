@@ -88,7 +88,7 @@ import {
   sanitizeIntelligenceText,
   serializeProcessingLabels
 } from '../judgement/intelligenceItemLabels'
-import { NEWS_SENTIMENT_SOURCE_IDS } from '../settings/newsSourcesModel'
+import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
 import type { NewsSentimentQuery } from '../schema/newsSentiment'
 import type { IntelligenceIpcServicePorts } from '../ipc/registerIntelligenceIpc'
 import { resolveNewsSentimentModel } from '../news-sentiment/newsSentimentSettings'
