@@ -333,7 +333,7 @@ export function discardCandidate(
 /** 判定未成重试：gate_failed → pending_gate，留痕 retry；不自动循环。 */
 export function retryCandidate(
   database: DatabaseSync,
-  input: Readonly<{ candidateId: string; reason?: string; decidedBy?: string }>,
+  input: Readonly<{ candidateId: string; reason?: string; decidedBy?: string; decidedByKind?: CandidateDecidedByKind }>,
   nowMs: number
 ): CandidateRetryResult {
   database.exec('begin immediate')
@@ -355,8 +355,8 @@ export function retryCandidate(
     database.prepare(
       `insert into we_media_candidate_decision (
         candidate_id, kind, from_status, to_status, outcome, reason, decided_by_kind, decided_by, decided_at
-      ) values (?, 'retry', 'gate_failed', 'pending_gate', 'retry', ?, 'user', ?, ?)`
-    ).run(input.candidateId, input.reason ?? null, input.decidedBy ?? 'user', nowMs)
+      ) values (?, 'retry', 'gate_failed', 'pending_gate', 'retry', ?, ?, ?, ?)`
+    ).run(input.candidateId, input.reason ?? null, input.decidedByKind ?? 'system', input.decidedBy ?? 'retry_post_candidate', nowMs)
     database.exec('commit')
     return Object.freeze({ ok: true, status: 'pending_gate' })
   } catch (error) {

@@ -1,5 +1,6 @@
 import type { PostCandidateAutoIntakeResult } from '@platform/ai/agent/frameworks/dsh/registerDshIpc'
 
+import { candidateIntakeLabelsOf } from '../i18n/candidateIntakeLabels'
 import { readLatestNewsMaterial, type PostGenerationMaterial } from '../workflow/postGenerationMaterial'
 import { handleSubmitPostCandidate } from './toolHandlers'
 
@@ -9,6 +10,8 @@ export type CandidateAutoIntakeInput = Readonly<{
   readLatest?: () => PostGenerationMaterial | undefined
   /** 用例注入：候选提交 handler（默认走 we-media 工具 handler）。 */
   submit?: (input: unknown) => Promise<unknown> | unknown
+  /** 当前界面语言（平台注入 getAppLanguage）；提供方/来源标签按它取中英两套。 */
+  language?: () => Promise<'zh-CN' | 'en-US'>
 }>
 
 /**
@@ -33,6 +36,10 @@ export function createCandidateAutoIntake(input: CandidateAutoIntakeInput): () =
     const body = material.body
     const url = material.url?.trim()
     const contentKind = body.trim() !== '' ? 'text' : 'link'
+    const language = input.language === undefined
+      ? 'zh-CN'
+      : await input.language().catch(() => 'zh-CN' as const)
+    const labels = candidateIntakeLabelsOf(language)
     const published = material.publishedAt.trim() === '' ? Number.NaN : Date.parse(material.publishedAt)
     const candidate: Record<string, unknown> = {
       pool: 'material',
@@ -42,10 +49,10 @@ export function createCandidateAutoIntake(input: CandidateAutoIntakeInput): () =
       ...(url === undefined || url === '' ? {} : { url }),
       sourceKind: 'news',
       ...(material.itemId.trim() === '' ? {} : { sourceRef: material.itemId.trim() }),
-      sourceLabel: '新闻库',
+      sourceLabel: labels.sourceLabel,
       ...(Number.isFinite(published) ? { sourcePublishedAt: published } : {}),
       submittedBy: 'user',
-      submittedByLabel: '用户',
+      submittedByLabel: labels.providerLabel,
       providerKind: 'user'
     }
     let result: unknown

@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createPublishBoardStore } from '../store/publishBoardStore'
 import { setCandidateMediaPort } from './candidateMedia'
@@ -120,5 +120,34 @@ describe('S3 agent 工具 handler（submit/get/read/decide/retry）', () => {
       candidateId: failedSubmit.candidateId, gateSessionId: 'sess-3', outcome: 'failed', reason: '读不到图'
     })).resolves.toEqual({ ok: true, status: 'gate_failed' })
     await expect(handleRetryPostCandidate({ candidateId: failedSubmit.candidateId, reason: '重试' })).resolves.toEqual({ ok: true, status: 'pending_gate' })
+    expect(store.candidateDetail(failedSubmit.candidateId)?.recentDecision).toMatchObject({
+      kind: 'retry', decidedByKind: 'system', decidedBy: 'retry_post_candidate'
+    })
+  })
+
+  it('提交方：按名册解析显示名；解析不到原样记声明值并写 post-candidate-provider-unresolved 审计日志', async () => {
+    const { store } = seeded()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      const resolved = await handleSubmitPostCandidate({
+        pool: 'material', contentKind: 'text', text: '申猴投递', submittedBy: 'zodiac-monkey', submittedByLabel: '随便写的称呼'
+      }) as { candidateId: string }
+      expect(store.candidateDetail(resolved.candidateId)).toMatchObject({
+        providerId: 'zodiac-monkey', providerLabel: '申猴 · 情报黑市'
+      })
+      expect(warn).not.toHaveBeenCalledWith('post-candidate-provider-unresolved', expect.anything())
+
+      const unresolved = await handleSubmitPostCandidate({
+        pool: 'material', contentKind: 'text', text: '陌生人投递', submittedBy: 'mystery-agent', submittedByLabel: '夜猫'
+      }) as { candidateId: string }
+      expect(store.candidateDetail(unresolved.candidateId)).toMatchObject({
+        providerId: 'mystery-agent', providerLabel: '夜猫'
+      })
+      expect(warn).toHaveBeenCalledWith('post-candidate-provider-unresolved', expect.objectContaining({
+        submittedBy: 'mystery-agent', submittedByLabel: '夜猫', candidateId: unresolved.candidateId
+      }))
+    } finally {
+      warn.mockRestore()
+    }
   })
 })

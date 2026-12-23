@@ -136,6 +136,7 @@ export function wirePostBoard(input: Readonly<{
         enqueueGate: async () => { await input.jobRuntime!.enqueueManual(WE_MEDIA_CANDIDATE_GATE_JOB) },
         enqueuePick: async () => { await input.jobRuntime!.enqueueManual(WE_MEDIA_CANDIDATE_PICK_JOB) },
         hasInFlightGate: () => board.inFlightGateId() !== undefined,
+        hasPendingGate: () => board.hasPendingGate(),
         claimNextGate: (sessionId) => board.claimNextPendingGate(sessionId),
         failGate: (failure) => board.failGateCandidate(failure),
         sweepGateTimeouts: (timeoutMs) => board.sweepTimedOutGates(timeoutMs),

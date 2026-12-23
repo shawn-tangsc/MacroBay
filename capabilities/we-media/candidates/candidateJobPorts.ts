@@ -13,6 +13,8 @@ export type CandidateJobPort = Readonly<{
   /** 队列入队 `we-media.candidate-pick`（manual）：初读 accept 后叫一次挑选。 */
   enqueuePick: () => Promise<void>
   hasInFlightGate: () => boolean
+  /** 有没有未占用的 pending_gate（无在判会话时 expiry job 入队自愈）。 */
+  hasPendingGate: () => boolean
   claimNextGate: (sessionId: string) => Readonly<{ candidate: CandidateDetail; attempts: number }> | null
   failGate: (input: Readonly<{ candidateId: string; reason: string; sessionId?: string }>) => boolean
   sweepGateTimeouts: (timeoutMs: number) => number

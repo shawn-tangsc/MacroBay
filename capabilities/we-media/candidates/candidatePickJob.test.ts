@@ -21,6 +21,7 @@ function jobPortOf(store: ReturnType<typeof createPublishBoardStore>): Candidate
     enqueueGate: async () => undefined,
     enqueuePick: async () => undefined,
     hasInFlightGate: () => store.inFlightGateId() !== undefined,
+    hasPendingGate: () => store.hasPendingGate(),
     claimNextGate: (sessionId) => store.claimNextPendingGate(sessionId),
     failGate: (failure) => store.failGateCandidate(failure),
     sweepGateTimeouts: (timeoutMs) => store.sweepTimedOutGates(timeoutMs),
@@ -72,11 +73,13 @@ describe('S4 候选挑选作业（we-media.candidate-pick）', () => {
     const log = fakeLog()
     const port = jobPortOf(store)
     setCandidateJobPort(port)
-    await runCandidatePickJob({ log: log.log }, { port, wake: wake as never })
+    await runCandidatePickJob({ log: log.log, jobRunId: 'pick-run-1' }, { port, wake: wake as never })
     expect(calls).toHaveLength(1)
     expect(calls[0]!.botName).toBe('巳蛇 · 新闻编辑部')
-    expect(calls[0]!.idempotencyKey).toMatch(/^we-media\.candidate-pick:pick-/u)
-    const pass = calls[0]!.idempotencyKey.slice('we-media.candidate-pick:'.length)
+    expect(calls[0]!.idempotencyKey).toBe('we-media.candidate-pick:pick-run-1')
+    const pass = /pickPass：(pick-[0-9a-f-]+)/u.exec(calls[0]!.text)?.[1] ?? ''
+    expect(pass).not.toBe('')
+    expect(calls[0]!.idempotencyKey).not.toContain(pass)
     expect(calls[0]!.text).toContain(`pickPass：${pass}`)
     expect(calls[0]!.text).toContain('素材 1 条、观点 1 条')
     const row = database.prepare('select * from we_media_candidate_pick_pass where pass = ?').get(pass) as Record<string, unknown>
@@ -84,10 +87,12 @@ describe('S4 候选挑选作业（we-media.candidate-pick）', () => {
     expect(Number(row.expires_at)).toBe(Number(row.created_at) + 30 * 60_000)
     // pass 不上日志（metadata 与文本都不带）。
     expect(JSON.stringify(log.entries)).not.toContain(pass)
-    // 未用未过期：再叫一次复用同一 pass 与同一个幂等键。
-    await runCandidatePickJob({ log: log.log }, { port, wake: wake as never })
+    // 未用未过期：第二次 accept 复用同一 pass，但幂等键用本次 jobRunId（不同键），确保真的再次叫醒。
+    await runCandidatePickJob({ log: log.log, jobRunId: 'pick-run-2' }, { port, wake: wake as never })
     expect(calls).toHaveLength(2)
-    expect(calls[1]!.idempotencyKey).toBe(calls[0]!.idempotencyKey)
+    expect(calls[1]!.idempotencyKey).toBe('we-media.candidate-pick:pick-run-2')
+    expect(calls[1]!.idempotencyKey).not.toBe(calls[0]!.idempotencyKey)
+    expect(calls[1]!.idempotencyKey).not.toContain(pass)
     expect(calls[1]!.text).toContain(`pickPass：${pass}`)
     // pass 不进候选留痕（detail/decision 无 pass）。
     expect(JSON.stringify(store.candidateDetail(material))).not.toContain(pass)
@@ -100,7 +105,7 @@ describe('S4 候选挑选作业（we-media.candidate-pick）', () => {
     const log = fakeLog()
     const port = jobPortOf(store)
     const failWake = async () => ({ ok: false as const, code: 'bot-not-found', attempts: 1 })
-    await runCandidatePickJob({ log: log.log }, { port, wake: failWake as never })
+    await runCandidatePickJob({ log: log.log, jobRunId: 'pick-run-fail' }, { port, wake: failWake as never })
     expect(store.candidateDetail(material)?.status).toBe('pooled')
     expect(log.entries.some((entry) => entry.level === 'warn' && entry.message.includes('wake failed'))).toBe(true)
     const pass = database.prepare('select pass, used_at, expires_at from we_media_candidate_pick_pass').get() as { pass: string; used_at: number | null; expires_at: number }

@@ -41,6 +41,14 @@ export function inFlightGateId(database: DatabaseSync): string | undefined {
   return row?.id
 }
 
+/** 有没有尚未被占用（gate_session_id is null）的待初读候选：expiry job 用它自愈积压。 */
+export function hasPendingGate(database: DatabaseSync): boolean {
+  return database.prepare(
+    `select 1 as found from we_media_candidate
+      where status = 'pending_gate' and gate_session_id is null limit 1`
+  ).get() !== undefined
+}
+
 /** CAS 占用最老的待初读候选（entered_at asc, id asc）：写 gate_session_id/gate_claimed_at/gate_attempts+1。 */
 export function claimNextPendingGate(
   database: DatabaseSync,

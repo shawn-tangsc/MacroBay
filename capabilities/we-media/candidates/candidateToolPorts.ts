@@ -17,7 +17,7 @@ import type {
 export type CandidateToolPort = Readonly<{
   submitCandidate: (input: CandidateSubmitInput) => CandidateSubmitResult
   decideCandidate: (input: CandidateDecideInput) => CandidateDecideResult
-  retryCandidate: (input: Readonly<{ candidateId: string; reason?: string; decidedBy?: string }>) => CandidateRetryResult
+  retryCandidate: (input: Readonly<{ candidateId: string; reason?: string; decidedBy?: string; decidedByKind?: 'agent' | 'module' | 'user' | 'system' }>) => CandidateRetryResult
   candidateDetail: (id: string) => CandidateDetail | null
   /** 候选当前状态与初读会话（read/decide 只认本次会话的待初读候选）。 */
   gateStateOf: (candidateId: string) => Readonly<{ status: CandidateStatus; gateSessionId?: string }> | undefined
@@ -29,6 +29,7 @@ export type CandidateToolPort = Readonly<{
   openPostForCandidate: (input: Readonly<{ id: string; originRef: string }>) => 'opened' | 'existing'
   releasePickedCandidatesByPost: (postId: string) => number
   rollbackPick: (input: Readonly<{ pass: string; candidateIds: readonly string[] }>) => number
+  closePostWithoutPublish: (input: Readonly<{ postId: string; state: 'rejected' | 'expired' }>) => 'updated' | 'absent'
 }>
 
 let currentPort: CandidateToolPort | undefined
@@ -68,6 +69,26 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
     attachPickedPost: (input) => port.attachPickedPost(input),
     openPostForCandidate: (input) => port.openPostForCandidate(input),
     releasePickedCandidatesByPost: (postId) => port.releasePickedCandidatesByPost(postId),
-    rollbackPick: (input) => port.rollbackPick(input)
+    rollbackPick: (input) => port.rollbackPick(input),
+    closePostWithoutPublish: (input) => port.closePostWithoutPublish(input)
   })
+}
+
+/**
+ * 重启孤儿收口（工作记录已标失败之后）：把 publish_post 在编行移出 drafting（expired → not-published），
+ * 并把 picked 候选按当前有效期回 pooled/expired（留痕）；非候选单/非 picked 一律不动。
+ */
+export function settleOrphanedCandidateOrders(workKeys: readonly string[]): number {
+  const port = currentPort
+  if (port === undefined) return 0
+  let released = 0
+  for (const workKey of new Set(workKeys)) {
+    try {
+      port.closePostWithoutPublish({ postId: workKey, state: 'expired' })
+      released += port.releasePickedCandidatesByPost(workKey)
+    } catch {
+      // 一条收不了不挡后面；工作记录那一侧已留失败标记。
+    }
+  }
+  return released
 }

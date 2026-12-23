@@ -2,6 +2,7 @@ import type { CandidateContentKind, CandidatePool, CandidateProviderKind, Candid
 import type { CandidateDecisionOutcome, CandidateSubmitResult } from '../contracts/candidateWrite'
 import { currentCandidateMediaPort } from './candidateMedia'
 import { currentCandidateToolPort } from './candidateToolPorts'
+import { logUnresolvedCandidateProvider, resolveCandidateProvider } from './providerIdentity'
 
 export type CandidateToolContext = Readonly<{ agentId?: string; agentSessionId?: string }>
 
@@ -56,10 +57,16 @@ export async function handleSubmitPostCandidate(
   if (contentKind === 'image' && imageUrl === undefined && imageRef === undefined && text.trim() === '') return toolShapeError('imageUrl-or-text')
   const sourceKind = typeof input.sourceKind === 'string' ? input.sourceKind : 'unknown'
   if (!SOURCE_KINDS.has(sourceKind as CandidateSourceKind)) return toolShapeError('sourceKind')
-  // 提交方是调用方声明值（MCP 拿不到调用者身份）：优先 submittedBy/submittedByLabel，兼容旧 providerId。
-  const providerId = textOf(input.submittedBy) ?? textOf(input.providerId) ?? textOf(context.agentId) ?? 'agent'
-  const providerLabel = textOf(input.submittedByLabel) ?? textOf(input.providerLabel) ?? providerId
   const providerKind: CandidateProviderKind = input.providerKind === 'user' ? 'user' : 'agent'
+  // 提交方是调用方声明值（MCP 拿不到调用者身份）：按名册解析显示名，解析不到原样记声明值 + 审计日志。
+  const submittedByLabel = textOf(input.submittedByLabel) ?? textOf(input.providerLabel)
+  const declaredBy = textOf(input.submittedBy) ?? textOf(input.providerId)
+  const provider = resolveCandidateProvider({
+    providerKind,
+    ...(declaredBy === undefined ? {} : { submittedBy: declaredBy }),
+    ...(submittedByLabel === undefined ? {} : { submittedByLabel }),
+    ...(textOf(context.agentId) === undefined ? {} : { fallbackContextAgentId: textOf(context.agentId)! })
+  })
   const port = currentCandidateToolPort()
   if (port === undefined) return Object.freeze({ ok: false, reason: 'candidates-not-wired' })
   let resolvedImageRef = imageRef
@@ -104,12 +111,19 @@ export async function handleSubmitPostCandidate(
     ...(timeValue(input.sourcePublishedAt) === undefined ? {} : { sourcePublishedAt: timeValue(input.sourcePublishedAt)! }),
     ...(optionalString(input.userRequest) === undefined ? {} : { userRequest: optionalString(input.userRequest)! }),
     providerKind,
-    providerId,
-    providerLabel,
+    providerId: provider.providerId,
+    providerLabel: provider.providerLabel,
     ...(timeValue(input.eventAt) === undefined ? {} : { eventAt: timeValue(input.eventAt)! }),
     ...(optionalString(input.idempotencyKey) === undefined ? {} : { idempotencyKey: optionalString(input.idempotencyKey)! })
   })
   if (!result.ok) return result
+  if (!provider.resolved) {
+    logUnresolvedCandidateProvider({
+      declared: provider.declared,
+      ...(submittedByLabel === undefined ? {} : { submittedByLabel }),
+      candidateId: result.candidate.id
+    })
+  }
   return Object.freeze({
     ok: true,
     candidateId: result.candidate.id,
@@ -287,6 +301,8 @@ export async function handleRetryPostCandidate(raw: unknown): Promise<unknown> {
   return port.retryCandidate({
     candidateId,
     ...(optionalString(input.reason) === undefined ? {} : { reason: optionalString(input.reason)! }),
-    decidedBy: 'zodiac-snake'
+    // MCP 拿不到调用者身份：重试按系统动作留痕，不冒充 user 或巳蛇。
+    decidedBy: 'retry_post_candidate',
+    decidedByKind: 'system'
   })
 }

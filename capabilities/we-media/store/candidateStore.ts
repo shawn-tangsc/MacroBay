@@ -20,6 +20,7 @@ import {
   claimNextPendingGate,
   failGateCandidate,
   gateStateOf,
+  hasPendingGate,
   inFlightGateId,
   sweepTimedOutGates
 } from './candidateGate'
@@ -44,7 +45,7 @@ import {
   type CandidatePickMoveResult,
   type CandidatePickableResult
 } from './candidatePick'
-import { openPostRow } from './publishBoardOpenedPost'
+import { openPostRow, setPostStateRow } from './publishBoardOpenedPost'
 
 /** 候选两池/详情/写口/初读作业共用的帖子库端口（与发帖三表同一连接、同一服务时钟）。 */
 export type CandidateStorePort = Readonly<{
@@ -59,7 +60,7 @@ export type CandidateStorePort = Readonly<{
   /** S3 丢弃/作废（只允许未成单候选）。 */
   discardCandidate: (input: Readonly<{ candidateId: string; reason: string; decidedBy?: string; decidedByKind?: 'agent' | 'user' | 'module' | 'system' }>) => CandidateDiscardResult
   /** S3 判定未成重试（gate_failed → pending_gate）。 */
-  retryCandidate: (input: Readonly<{ candidateId: string; reason?: string; decidedBy?: string }>) => CandidateRetryResult
+  retryCandidate: (input: Readonly<{ candidateId: string; reason?: string; decidedBy?: string; decidedByKind?: 'agent' | 'module' | 'user' | 'system' }>) => CandidateRetryResult
   /** S3 到期移出（pooled 且 valid_until <= now → expired + decision expire）。 */
   expireCandidates: () => CandidateExpireResult
   /** S3 初读占用：当前被占用（gate_session_id 非空）的待初读候选 id。 */
@@ -72,6 +73,8 @@ export type CandidateStorePort = Readonly<{
   sweepTimedOutGates: (timeoutMs: number) => number
   /** 候选当前状态与初读会话（read/decide 校验 gateSessionId）。 */
   gateStateOf: (candidateId: string) => Readonly<{ status: CandidateStatus; gateSessionId?: string }> | undefined
+  /** 有没有未占用的 pending_gate（expiry 作业自愈积压用）。 */
+  hasPendingGate: () => boolean
   /** S4 挑选：复用或生成一次性 pickPass（30 分钟、未用可复用）。 */
   issuePickPass: (trigger: string) => CandidatePickIssue
   /** S4 挑选：池里可挑条数（给叫醒消息用）。 */
@@ -90,6 +93,8 @@ export type CandidateStorePort = Readonly<{
   releasePickedCandidatesByPost: (postId: string) => number
   /** 起单失败补偿：候选回 pooled、pass 恢复未用。 */
   rollbackPick: (input: Readonly<{ pass: string; candidateIds: readonly string[] }>) => number
+  /** 成帖前结束/重启孤儿：把在编订单行移出 drafting（published 行不会被倒退）。 */
+  closePostWithoutPublish: (input: Readonly<{ postId: string; state: 'rejected' | 'expired' }>) => 'updated' | 'absent'
 }>
 
 export function createCandidateStorePort(database: DatabaseSync, now: () => number): CandidateStorePort {
@@ -111,6 +116,7 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
     failGateCandidate: (input) => failGateCandidate(database, input, now()),
     sweepTimedOutGates: (timeoutMs) => sweepTimedOutGates(database, timeoutMs, now()),
     gateStateOf: (candidateId) => gateStateOf(database, candidateId),
+    hasPendingGate: () => hasPendingGate(database),
     issuePickPass: (trigger) => issueOrReusePickPass(database, { trigger }, now()),
     pickableCounts: () => pickableCounts(database, now()),
     pickableCandidates: (pickPass) => listPickableCandidates(database, pickPass, now()),
@@ -119,6 +125,7 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
     openPostForCandidate: (input) => openPostRow(database, { id: input.id, at: now(), originRef: input.originRef, originKind: 'candidate' }),
     markCandidatesUsedByPost: (postId) => markCandidatesUsedByPost(database, postId, now()),
     releasePickedCandidatesByPost: (postId) => releasePickedCandidatesByPost(database, postId, now()),
-    rollbackPick: (input) => rollbackPick(database, input, now())
+    rollbackPick: (input) => rollbackPick(database, input, now()),
+    closePostWithoutPublish: (input) => setPostStateRow(database, input.postId, input.state, now())
   }
 }

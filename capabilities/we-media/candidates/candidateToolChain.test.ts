@@ -36,6 +36,7 @@ function jobPortOf(store: ReturnType<typeof createPublishBoardStore>, enqueued: 
     enqueueGate: async () => { enqueued.count += 1 },
     enqueuePick: async () => undefined,
     hasInFlightGate: () => store.inFlightGateId() !== undefined,
+    hasPendingGate: () => store.hasPendingGate(),
     claimNextGate: (sessionId) => store.claimNextPendingGate(sessionId),
     failGate: (failure) => store.failGateCandidate(failure),
     sweepGateTimeouts: (timeoutMs) => store.sweepTimedOutGates(timeoutMs),

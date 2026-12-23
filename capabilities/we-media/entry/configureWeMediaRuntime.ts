@@ -29,6 +29,7 @@ type ConfiguredWeMediaRuntime = Readonly<{
   log?: LogFn
   submitNotification?: (request: NotificationSubmitRequest) => Promise<unknown>
   registerIpc?: ProductIpcRegistrar
+  getAppLanguage?: () => Promise<'zh-CN' | 'en-US'>
   /** 新闻读口：统一端口经 `ports.readPorts.get('intelligence')?.postNewsReadPort` 取。 */
   newsReadPort?: PostNewsReadPort
 }>
@@ -60,7 +61,10 @@ function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
   applyCandidateJobSchedules(ports.jobRuntime)
   // 平台候选工具外壳（postCandidateTools）只做 schema/转发；handler 在这里接上，否则一直回「未接线」。
   wireCandidateToolPorts()
-  setPostCandidateAutoIntake(createCandidateAutoIntake({ dataDir: ports.dataDir }))
+  setPostCandidateAutoIntake(createCandidateAutoIntake({
+    dataDir: ports.dataDir,
+    ...(ports.getAppLanguage === undefined ? {} : { language: ports.getAppLanguage })
+  }))
 }
 
 /**
@@ -85,6 +89,7 @@ export function configureWeMediaRuntime(ports: CapabilityRuntimePorts | undefine
     ...(ports.log === undefined ? {} : { log: ports.log }),
     submitNotification: (request) => ports.notifications.submit(request),
     registerIpc: ports.ipc.register,
+    getAppLanguage: ports.getAppLanguage,
     ...(intelligence?.postNewsReadPort === undefined ? {} : { newsReadPort: intelligence.postNewsReadPort })
   })
 }

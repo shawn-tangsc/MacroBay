@@ -6,7 +6,8 @@ import type { PostGenerationRequest, PostGenerationRunner } from '@platform/ai/a
 import { setPostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
 import { createPostCandidateTools, setPostCandidateToolPorts } from '@platform/desktop/main/mcp/tools/postCandidateTools'
 import { createPublishBoardStore } from '../store/publishBoardStore'
-import { setCandidateToolPort, createCandidateToolPort } from './candidateToolPorts'
+import { toBoardState } from '../contracts/publishBoard'
+import { setCandidateToolPort, createCandidateToolPort, settleOrphanedCandidateOrders } from './candidateToolPorts'
 import { handleListPostCandidates, handlePickPostCandidates } from './pickHandlers'
 import { wireCandidateToolPorts } from './wireCandidateTools'
 
@@ -147,12 +148,16 @@ describe('S4 挑选 handler：list / pick → 起单全链路', () => {
     await flush()
     expect(store.candidateDetail(released)).toMatchObject({ status: 'pooled' })
     expect(store.candidateDetail(released)?.recentDecision).toMatchObject({ kind: 'unassign', decidedBy: 'run-ended' })
+    const releasedState = (database.prepare('select state from publish_post where id = ?').get('postgen:released@2026-12-23T00:00:00.000Z') as { state: 'rejected' }).state
+    expect(releasedState).not.toBe('writing')
+    expect(toBoardState(releasedState)).toBe('not-published')
 
     const used = pooled(database, store, state, 'used')
     const pass2 = store.issuePickPass('gate-accept')
     const runnerUsed: PostGenerationRunner = (request) => {
       const workKey = 'postgen:used@2026-12-23T00:00:00.000Z'
       request?.onStart?.(workKey)
+      store.setPostState(workKey, 'published', state.now)
       store.markCandidatesUsedByPost(workKey)
       return Promise.resolve({ ok: true, detail: 'succeeded', seconds: 1 })
     }
@@ -160,6 +165,7 @@ describe('S4 挑选 handler：list / pick → 起单全链路', () => {
     await handlePickPostCandidates({ pickPass: pass2.pass, primaryMaterialId: used })
     await flush()
     expect(store.candidateDetail(used)).toMatchObject({ status: 'used' })
+    expect((database.prepare('select state from publish_post where id = ?').get('postgen:used@2026-12-23T00:00:00.000Z') as { state: string }).state).toBe('published')
 
     const expiring = pooled(database, store, state, 'expiring', {}, { validUntil: NOW + 2 * HOUR })
     const pass3 = store.issuePickPass('gate-accept')
@@ -184,6 +190,7 @@ describe('S4 挑选 handler：list / pick → 起单全链路', () => {
     await flush()
     expect(store.candidateDetail(expiring)).toMatchObject({ status: 'expired' })
     expect(store.candidateDetail(expiring)?.recentDecision).toMatchObject({ kind: 'expire', decidedBy: 'run-ended-expired' })
+    expect((database.prepare('select state from publish_post where id = ?').get('postgen:late@2026-12-23T00:00:00.000Z') as { state: string }).state).toBe('rejected')
   })
 
   it('形状校验：缺 pickPass/primaryMaterialId、补充素材重复或含主素材、view 当主素材都拒绝且不落状态', async () => {
@@ -222,5 +229,41 @@ describe('S4 挑选 handler：list / pick → 起单全链路', () => {
     const picked = await pickTool.call({ pickPass: pass.pass, primaryMaterialId: id })
     expect(picked.isError).not.toBe(true)
     expect(picked.structuredContent).toMatchObject({ ok: true, workKey: WORK_KEY, pickedCandidateIds: [id] })
+  })
+
+  it('重启孤儿收口：在编行移出 drafting（expired → not-published），picked 候选按当前有效期回 pooled/expired', async () => {
+    const { database, store, state } = seeded()
+    const future = pooled(database, store, state, 'orphan-future')
+    const expiring = pooled(database, store, state, 'orphan-exp', {}, { validUntil: NOW + HOUR })
+    const workKeyFuture = 'postgen:orphan-future@2026-12-23T00:00:00.000Z'
+    const workKeyExpiring = 'postgen:orphan-exp@2026-12-23T00:00:00.000Z'
+
+    const pass1 = store.issuePickPass('gate-accept')
+    setPostGenerationRunner((request) => {
+      request?.onStart?.(workKeyFuture)
+      return new Promise(() => {})
+    })
+    await handlePickPostCandidates({ pickPass: pass1.pass, primaryMaterialId: future })
+    const pass2 = store.issuePickPass('gate-accept')
+    setPostGenerationRunner((request) => {
+      request?.onStart?.(workKeyExpiring)
+      return new Promise(() => {})
+    })
+    await handlePickPostCandidates({ pickPass: pass2.pass, primaryMaterialId: expiring })
+    expect(store.candidateDetail(future)?.status).toBe('picked')
+    expect(store.candidateDetail(expiring)?.status).toBe('picked')
+
+    state.now += 2 * HOUR
+    settleOrphanedCandidateOrders([workKeyFuture, workKeyExpiring])
+    const stateOf = (workKey: string): string => (database.prepare('select state from publish_post where id = ?').get(workKey) as { state: string }).state
+    expect(stateOf(workKeyFuture)).toBe('expired')
+    expect(stateOf(workKeyExpiring)).toBe('expired')
+    // 不进 drafting 列表（映射到 not-published）。
+    const boardStates = store.listBoardPosts().rows.map((row) => row.postId)
+    expect(boardStates).not.toContain(workKeyFuture)
+    expect(boardStates).not.toContain(workKeyExpiring)
+    expect(store.candidateDetail(future)?.status).toBe('pooled')
+    expect(store.candidateDetail(expiring)).toMatchObject({ status: 'expired' })
+    expect(store.candidateDetail(expiring)?.recentDecision).toMatchObject({ kind: 'expire', decidedBy: 'run-ended-expired' })
   })
 })

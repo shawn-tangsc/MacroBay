@@ -4,7 +4,7 @@ import type { JobContext } from '@platform/jobs'
 import { weMediaLeadRole } from '../agents/roles'
 import { currentCandidateJobPort, type CandidateJobPort } from './candidateJobPorts'
 
-type JobLog = Pick<JobContext, 'log'>
+type JobLog = Pick<JobContext, 'log' | 'jobRunId'>
 
 /**
  * `we-media.candidate-pick`（manual）：初读 accept 入池后叫醒巳蛇挑一次。
@@ -12,8 +12,9 @@ type JobLog = Pick<JobContext, 'log'>
  * 唤醒消息给 pickPass、两池可挑条数与 list/pick 工具提示。叫醒失败只记日志，不改候选状态、不重试刷状态；
  * pass 不上日志、不进渲染层（只放在唤醒消息里）。
  */
-export function candidatePickWakeKeyOf(pass: string): string {
-  return `we-media.candidate-pick:${pass}`
+/** 幂等键用本次 jobRunId（同一轮重试同键）；pass 只留在唤醒消息正文，不进 requestId。 */
+export function candidatePickWakeKeyOf(jobRunId: string): string {
+  return `we-media.candidate-pick:${jobRunId}`
 }
 
 export function candidatePickWakeTextOf(input: Readonly<{
@@ -49,7 +50,7 @@ export async function runCandidatePickJob(context: JobLog, deps: CandidatePickJo
     outcome = await wake({
       botName: weMediaLeadRole.title,
       text: candidatePickWakeTextOf({ pass: issued.pass, counts }),
-      idempotencyKey: candidatePickWakeKeyOf(issued.pass)
+      idempotencyKey: candidatePickWakeKeyOf(context.jobRunId)
     })
   } catch (error) {
     outcome = { ok: false, code: `wake-threw:${error instanceof Error ? error.message : String(error)}`, attempts: 0 }

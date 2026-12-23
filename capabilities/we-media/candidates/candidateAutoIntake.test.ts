@@ -63,4 +63,16 @@ describe('S4 殿/首页「生成帖子」按钮自动投料端口', () => {
     })
     await expect(thrown()).resolves.toMatchObject({ ok: false, detail: '候选提交暂时不可用 · 稍后再试' })
   })
+
+  it('标签按界面语言取中英两套（英文界面不露中文）', async () => {
+    const { store } = seeded()
+    const intake = createCandidateAutoIntake({
+      dataDir: '/tmp/never-read', readLatest: () => material,
+      language: async () => 'en-US'
+    })
+    const result = await intake()
+    expect(result.ok).toBe(true)
+    const detail = store.candidateDetail(String(result.candidateId))!
+    expect(detail).toMatchObject({ providerLabel: 'User', sourceLabel: 'News library' })
+  })
 })

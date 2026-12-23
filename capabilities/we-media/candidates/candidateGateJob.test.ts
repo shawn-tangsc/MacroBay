@@ -37,6 +37,7 @@ function jobPortOf(store: ReturnType<typeof createPublishBoardStore>, enqueued: 
     enqueueGate: async () => { enqueued.count += 1 },
     enqueuePick: async () => undefined,
     hasInFlightGate: () => store.inFlightGateId() !== undefined,
+    hasPendingGate: () => store.hasPendingGate(),
     claimNextGate: (sessionId) => store.claimNextPendingGate(sessionId),
     failGate: (failure) => store.failGateCandidate(failure),
     sweepGateTimeouts: (timeoutMs) => store.sweepTimedOutGates(timeoutMs),
@@ -227,5 +228,25 @@ describe('S3 候选初读作业（we-media.candidate-gate）', () => {
     expect(enqueued.count).toBe(2)
     await expect(handleRetryPostCandidate({ candidateId: submitted.candidateId, reason: '重试' })).resolves.toEqual({ ok: true, status: 'pending_gate' })
     expect(enqueued.count).toBe(3)
+  })
+
+  it('到期 job 自愈 pending_gate 积压：无在判会话且有未占用 pending_gate → 每轮入队 gate；有在判会话不入队', async () => {
+    const { store, state } = seeded()
+    const first = submit(store, state, 'backlog-1')
+    const enqueued = { count: 0 }
+    const port = jobPortOf(store, enqueued)
+    await runCandidateExpiryJob({ log: fakeLog().log }, { port })
+    expect(enqueued.count).toBe(1)
+    expect(store.candidateDetail(first)?.status).toBe('pending_gate')
+    // 有在判会话且还有未占用 pending_gate：不重复入队（一次只判一条）。
+    const claimed = store.claimNextPendingGate('sess-in-flight')
+    expect(claimed?.candidate.id).toBe(first)
+    submit(store, state, 'backlog-2')
+    await runCandidateExpiryJob({ log: fakeLog().log }, { port })
+    expect(enqueued.count).toBe(1)
+    // 在判释放后仍积压 → 重新入队自愈。
+    store.failGateCandidate({ candidateId: first, reason: 'wake-failed', sessionId: 'sess-in-flight' })
+    await runCandidateExpiryJob({ log: fakeLog().log }, { port })
+    expect(enqueued.count).toBe(2)
   })
 })

@@ -3,6 +3,7 @@ import type { JobRuntime } from '@platform/jobs'
 import { setPostGenerationProgressReader, setPostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
 
 import { registerPostCapabilityWiring } from './registerPostCapabilityWiring'
+import { settleOrphanedCandidateOrders } from '../candidates/candidateToolPorts'
 import { wirePostBoard } from './wirePostBoard'
 import { wirePostRevise } from './wirePostRevise'
 import { wireSubmitDeliveryPorts } from './submitDeliveryPorts'
@@ -81,11 +82,13 @@ export function wirePostAskBotWorkflow(input: Readonly<{
    * 重启丢单（2026-12-14 真机）：上一进程没跑完的 postgen 单在启动时**明白地**收口成失败
    * （「应用重启，单没走完」），不留一片「进行中」的假象；payload 全部继承，之后带群名上报仍可兜底收口。
    */
-  closeRestartOrphanedPostOrders({
+  const orphanResult = closeRestartOrphanedPostOrders({
     workLog: input.workLog,
     now: () => Date.now(),
     ...(input.log === undefined ? {} : { log: (event: string, fields?: Record<string, unknown>) => input.log?.('info', event, fields) })
   })
+  // 重启孤儿：工作记录收口的同时，把在编行移出 drafting 并把 picked 候选按当前有效期回 pooled/expired。
+  settleOrphanedCandidateOrders([...orphanResult.closed, ...orphanResult.failed])
   // 显式提交通道（2026-12-14）：11 个标记与留痕字段表的语义在这里注册一次，平台工具只留通道。
   wireSubmitDeliveryPorts()
   // 兜底收口（用户 2026-12-14）：业务侧没上报、平台查不到这单时，小道童可代报一次——记录由这里写。
