@@ -231,6 +231,10 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(first.querySelector('.foot')).toBeNull()
     expect(first.textContent).not.toContain('宏观数据发布')
     expect(el.querySelector('.hot-panel .meta')?.textContent).toBe('抓取 2026-12-10 14:13 · 5 条 · 榜单已过期')
+    // 第 5 张与其它卡同宽、只落左格：网格里只有 5 张真卡，不补占位元素。
+    const grid = el.querySelector('.hot-grid')
+    expect(grid?.children).toHaveLength(5)
+    expect([...el.querySelectorAll('.hot-grid > *')].every((node) => node.classList.contains('hot-card'))).toBe(true)
 
     // 事件类仍留在热点详情（不在卡片上重复）。
     await click(first)

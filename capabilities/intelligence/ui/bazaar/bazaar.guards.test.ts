@@ -278,10 +278,12 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     }
   })
 
-  it('v3 紧凑版：热点只画前 5 的 2 列紧凑卡（第 5 张占满），新闻紧凑行与面板头收紧', () => {
+  it('v3 紧凑版：热点只画前 5 的 2 列同宽紧凑卡（第 5 张只落左格、不跨行），新闻紧凑行与面板头收紧', () => {
     const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
     expect(css).toContain('.mi-bazaar .hot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px 10px 9px;overflow:auto}')
-    expect(css).toContain('.mi-bazaar .hot-card:last-child:nth-child(odd){grid-column:1/-1}')
+    // 第 5 张与其它卡同宽、只落左格：不再有跨行规则，也没有占位卡/新元素。
+    expect(css).not.toContain('.hot-card:last-child:nth-child(odd)')
+    expect(css).not.toMatch(/\.mi-bazaar \.hot-card[^{}]*\{[^}]*grid-column/u)
     expect(css).toContain('.mi-bazaar .hot-card{text-align:left;padding:6px 8px;border-radius:9px;')
     expect(css).toContain('.mi-bazaar .hot-card .title{font-size:var(--bz-fs-12);line-height:1.35;font-weight:var(--bz-fw-600);display:-webkit-box;-webkit-line-clamp:2;')
     expect(css).not.toContain('.mi-bazaar .hot-card .foot')
@@ -308,14 +310,17 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect([...zhKeys].some((key) => key.includes('blogger'))).toBe(false)
   })
 
-  it('热点状态槽按 v3 前 5 条紧凑卡常态高度保高（166/222/166/198/166/222/166/222；状态态 meta 隐藏、头行 39）', () => {
+  it('热点状态槽按 v3 第 5 张同宽后 5 条紧凑卡常态高度保高（182/239/182/215/166/239/166/239；状态态 meta 隐藏、头行 39）', () => {
     const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
-    expect(css).toContain('.mi-bazaar .hot-state{grid-column:1/-1;min-height:166px;')
+    expect(css).toContain('.mi-bazaar .hot-state{grid-column:1/-1;min-height:182px;')
     expect(css).toContain('@container (min-width:1241px) and (max-width:1360px) and (max-height:940px)')
-    expect(cssBlock(css, '@container (min-width:1241px) and (max-width:1360px) and (max-height:940px)')).toContain('min-height:222px')
-    expect(cssBlock(css, '@container (max-width:1036px) and (min-height:941px)')).toContain('min-height:198px')
-    expect(cssBlock(css, '@container (max-width:900px) and (max-height:940px)')).toContain('min-height:222px')
-    expect(cssBlock(css, '@container (max-width:420px)')).toContain('min-height:222px')
+    expect(cssBlock(css, '@container (min-width:1241px) and (max-width:1360px) and (max-height:940px)')).toContain('min-height:239px')
+    expect(cssBlock(css, '@container (max-width:1240px) and (min-height:941px)')).toContain('min-height:182px')
+    expect(cssBlock(css, '@container (max-width:1036px) and (min-height:941px)')).toContain('min-height:215px')
+    expect(cssBlock(css, '@container (max-width:900px) and (max-height:940px)')).toContain('min-height:239px')
+    expect(cssBlock(css, '@container (max-width:420px)')).toContain('min-height:239px')
+    expect(css).not.toContain('min-height:222px')
+    expect(css).not.toContain('min-height:198px')
     expect(css).not.toContain('min-height:200px')
     expect(css).not.toContain('min-height:486px')
     expect(css).not.toContain('min-height:503px')
