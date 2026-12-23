@@ -187,6 +187,9 @@ function sanitizeFailureMessage(message: string | null | undefined): string | nu
     || stripped.includes('News sentiment request failed')
     || stripped.includes('News sentiment is unavailable')
     || stripped.includes('Square hot topics board')
+    || stripped.includes('Blogger feed')
+    || stripped.startsWith('x-bloggers')
+    || stripped === 'invalid-as-of'
     || /\bSQLITE_[A-Z0-9_]+\b/u.test(stripped)) {
     return null
   }

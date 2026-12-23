@@ -4,6 +4,7 @@
  */
 import type { NewsSentimentItemDetail, NewsSentimentItemView } from '../../contracts/newsSentimentUiContracts'
 import type { NewsAnalysisDetailView } from '../../contracts/newsAnalysisRead'
+import type { BloggerFeedView } from '../../contracts/bloggerPosts'
 import type { SquareHotTopicsBoardView } from '../../contracts/squareHotTopicsBoard'
 import type { BazaarHotTopic, BazaarNewsItem, BazaarPatrolEntry, BazaarStaticSnapshot, BazaarWindowId } from './bazaarModel'
 import { BAZAAR_WINDOW_MS } from './bazaarModel'
@@ -124,8 +125,34 @@ export type BazaarFixtureOptions = Readonly<{
   detailMissing?: boolean
   analysisFailed?: boolean
   analysisEmpty?: boolean
+  bloggerFeed?: BloggerFeedView
   calls?: { query: QueryInput[] }
 }>
+
+const defaultBloggerFeed: BloggerFeedView = {
+  state: 'available',
+  asOf: '2026-12-22T14:30:16.000Z',
+  generatedAt: '2026-12-22T14:30:16.000Z',
+  items: [
+    {
+      id: 'x-post-fixture-1',
+      handle: 'market_analyst',
+      postedAt: '2026-12-22T12:00:00.000Z',
+      url: 'https://x.com/market_analyst/status/1',
+      text: '短期波动不改中期结构，链上筹码仍在累积。',
+      textState: 'available'
+    },
+    {
+      id: 'x-post-fixture-2',
+      handle: 'onchain_researcher',
+      postedAt: '2026-12-22T11:00:00.000Z',
+      url: 'https://x.com/onchain_researcher/status/2',
+      text: '这是一条用于测试展开式的较长观点帖，观点内容超过三行截断阈值，需要读者点击展开全文后才能读完整段内容，用于验证原地展开与收起，并确认截断提示只在展开之后出现。',
+      textState: 'available',
+      truncated: true
+    }
+  ]
+}
 
 export function createBazaarFixtureClients(options: BazaarFixtureOptions = {}) {
   const snapshot = options.snapshot ?? bazaarFixtureSnapshot
@@ -198,5 +225,8 @@ export function createBazaarFixtureClients(options: BazaarFixtureOptions = {}) {
       return boardOf(snapshot.hotTopics, snapshot.meta.hotExpired, snapshot.meta.hotCapturedAt)
     }
   }
-  return { client, boardClient, calls }
+  const bloggerClient = {
+    getFeed: async (): Promise<BloggerFeedView> => options.bloggerFeed ?? defaultBloggerFeed
+  }
+  return { client, boardClient, bloggerClient, calls }
 }

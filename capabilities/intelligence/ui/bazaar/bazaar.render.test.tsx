@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bazaarFixtureSnapshot } from './bazaarFixtureData'
 import { createBazaarFixtureClients } from './bazaar.fixtures'
 import type { NewsSentimentAutoAnalysisView } from '../../news-sentiment/newsSentimentAutoAnalysis'
+import type { BloggerFeedView } from '../../contracts/bloggerPosts'
 import { resolveStateViewText } from '@platform/ui/components/state'
 import { BazaarPage, BazaarScreen } from './BazaarScreen'
 import { BazaarSurface } from './BazaarSurface'
@@ -61,9 +62,9 @@ async function renderElement(element: ReturnType<typeof createElement>): Promise
 }
 
 async function renderPage(options: Parameters<typeof createBazaarFixtureClients>[0] = {}): Promise<HTMLDivElement> {
-  const { client, boardClient } = createBazaarFixtureClients(options)
+  const { client, boardClient, bloggerClient } = createBazaarFixtureClients(options)
   return renderElement(createElement(BazaarPage, {
-    client, boardClient,
+    client, boardClient, bloggerClient,
     resolveText: resolveZh,
     time: timeUtc
   }))
@@ -214,7 +215,8 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     // 页面形态传了回调才有齿轮；殿里抽屉（BazaarSurface）永远不传、不出齿轮。
     const fixture = createBazaarFixtureClients()
     const surface = await renderElement(createElement(BazaarSurface, {
-      onClose: () => undefined, client: fixture.client, boardClient: fixture.boardClient
+      onClose: () => undefined, client: fixture.client, boardClient: fixture.boardClient,
+      bloggerClient: fixture.bloggerClient
     }))
     expect(surface.querySelector('.side-drawer__body .top .pills')).not.toBeNull()
     expect(surface.querySelector('.side-drawer__body .top .pills')?.children).toHaveLength(1)
@@ -287,7 +289,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelector('.detail-body h3')?.textContent).toBe(bazaarFixtureSnapshot.hotTopics[0]!.tag)
   })
 
-  it('v3 紧凑版：新闻行时间只留 HH:MM（日期由日分组承担），60 条与元信息不变，无博主帖块', async () => {
+  it('v3 紧凑版：新闻行时间只留 HH:MM（日期由日分组承担），60 条与元信息不变；中列三块并存', async () => {
     const el = await renderPage()
     const rows = [...el.querySelectorAll<HTMLButtonElement>('.news-item')]
     expect(rows).toHaveLength(60)
@@ -297,10 +299,137 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(first.querySelector('.ttl')?.textContent).toBe(bazaarFixtureSnapshot.news[0]!.title)
     expect(first.querySelector('.meta')?.textContent).toContain('CoinDesk 新闻')
     expect(el.querySelector('.daysep')).not.toBeNull()
-    // Phase 1 不渲染博主帖块，也没有「敬请期待」占位。
-    expect(el.querySelector('.blogger-panel, .blogger-list, .blogger-card')).toBeNull()
-    expect(el.textContent).not.toContain('博主帖')
-    expect(el.textContent).not.toContain('敬请期待')
+    const mid = el.querySelector('.mid')!
+    expect(mid.children).toHaveLength(3)
+    expect(mid.children[0]?.className).toContain('hot-panel')
+    expect(mid.children[1]?.className).toContain('news-panel')
+    expect(mid.children[2]?.className).toContain('blogger-panel')
+  })
+
+  it('博主帖块：卡片只有 @handle/时间/正文/展开收起/原帖，无评分或分析字段；展开后显示截断提示', async () => {
+    const el = await renderPage()
+    const panel = el.querySelector('.blogger-panel')!
+    expect(panel.querySelector('.panel-h h2')?.textContent).toContain('博主帖')
+    expect(panel.querySelector('.panel-h h2 span')?.textContent).toBe('博主的观点与解读')
+    const cards = [...panel.querySelectorAll<HTMLElement>('.blogger-card')]
+    expect(cards).toHaveLength(2)
+    const first = cards[0]!
+    expect(first.querySelector('.blogger-handle')?.textContent).toBe('@market_analyst')
+    expect(first.querySelector('.blogger-time')?.textContent).toBe('12-22 12:00')
+    expect(first.querySelector('.blogger-text')?.textContent).toBe('短期波动不改中期结构，链上筹码仍在累积。')
+    expect(first.querySelector('.blogger-toggle')).toBeNull()
+    const link = first.querySelector('a.blogger-link')
+    expect(link?.textContent).toBe('原帖')
+    expect(link?.getAttribute('href')).toBe('https://x.com/market_analyst/status/1')
+    expect(link?.getAttribute('target')).toBe('_blank')
+    expect(link?.getAttribute('rel')).toBe('noreferrer')
+
+    const second = cards[1]!
+    const toggle = second.querySelector<HTMLButtonElement>('.blogger-toggle')!
+    expect(toggle.textContent).toBe('展开全文')
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(second.classList.contains('expanded')).toBe(false)
+    expect(second.querySelector('.blogger-truncated')).toBeNull()
+    await click(toggle)
+    expect(second.classList.contains('expanded')).toBe(true)
+    expect(second.querySelector('.blogger-toggle')?.textContent).toBe('收起')
+    expect(second.querySelector('.blogger-toggle')?.getAttribute('aria-expanded')).toBe('true')
+    expect(second.querySelector('.blogger-truncated')?.textContent).toBe('只显示前 8000 字')
+    await click(second.querySelector('.blogger-toggle'))
+    expect(second.classList.contains('expanded')).toBe(false)
+    expect(second.querySelector('.blogger-toggle')?.textContent).toBe('展开全文')
+
+    for (const forbidden of ['.badge-kind', '.analysis-tag', '.mag-stat', '.chip', '.analysis-card']) {
+      expect(panel.querySelector(forbidden), forbidden).toBeNull()
+    }
+    expect(el.querySelector('.news-list .blogger-card')).toBeNull()
+  })
+
+  it('博主帖原帖链接只认 http(s)：javascript: 与相对路径不渲染链接', async () => {
+    const at = '2026-12-22T14:30:16.000Z'
+    const post = (id: string, url: string): BloggerFeedView => ({
+      state: 'available', asOf: at, generatedAt: at,
+      items: [{ id, handle: `h_${id}`, postedAt: '2026-12-22T12:00:00.000Z', url, text: '短帖', textState: 'available' }]
+    })
+    const renderOne = async (id: string, url: string): Promise<HTMLDivElement> => {
+      const el = await renderPage({ bloggerFeed: post(id, url) })
+      const host = el
+      return host
+    }
+    const httpsEl = await renderOne('a', 'https://x.com/a/status/1')
+    expect(httpsEl.querySelector('.blogger-card a.blogger-link')?.getAttribute('href')).toBe('https://x.com/a/status/1')
+    act(() => { root?.unmount() }); root = null
+    const httpEl = await renderOne('b', 'http://example.com/b')
+    expect(httpEl.querySelector('.blogger-card a.blogger-link')?.getAttribute('href')).toBe('http://example.com/b')
+    act(() => { root?.unmount() }); root = null
+    const jsEl = await renderOne('c', 'javascript:alert(1)')
+    expect(jsEl.querySelector('.blogger-card a')).toBeNull()
+    act(() => { root?.unmount() }); root = null
+    const relEl = await renderOne('d', '/relative')
+    expect(relEl.querySelector('.blogger-card a')).toBeNull()
+  })
+
+  it('博主帖状态：加载用平台组件；读失败显示原因并可重试；no-posts 空态无按钮', async () => {
+    const at = '2026-12-22T14:30:16.000Z'
+    const fixture = createBazaarFixtureClients()
+    const loading = await renderElement(createElement(BazaarPage, {
+      client: fixture.client,
+      boardClient: fixture.boardClient,
+      bloggerClient: { getFeed: () => new Promise<BloggerFeedView>(() => undefined) },
+      resolveText: resolveZh,
+      time: timeUtc
+    }))
+    expect(loading.querySelector('.blogger-panel .loading-state')).not.toBeNull()
+    act(() => { root?.unmount() }); root = null
+
+    const failedFeed: BloggerFeedView = {
+      state: 'unavailable', asOf: at, generatedAt: at, reason: 'news database locked'
+    }
+    const getFeed = vi.fn(async () => failedFeed)
+    const failedEl = await renderElement(createElement(BazaarPage, {
+      client: fixture.client,
+      boardClient: fixture.boardClient,
+      bloggerClient: { getFeed },
+      resolveText: resolveZh,
+      time: timeUtc
+    }))
+    await flush()
+    const failedPanel = failedEl.querySelector('.blogger-panel')!
+    expect(failedPanel.querySelector('[data-state="error"]')).not.toBeNull()
+    expect(failedPanel.textContent).toContain('博主帖没有读出来：news database locked')
+    expect(getFeed).toHaveBeenCalledTimes(1)
+    const retry = [...failedPanel.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent === '重试')
+    await click(retry)
+    expect(getFeed).toHaveBeenCalledTimes(2)
+    act(() => { root?.unmount() }); root = null
+
+    const emptyEl = await renderPage({
+      bloggerFeed: { state: 'empty', asOf: at, generatedAt: at, cause: 'no-posts' }
+    })
+    const emptyPanel = emptyEl.querySelector('.blogger-panel')!
+    expect(emptyPanel.querySelector('[data-state="empty"]')).not.toBeNull()
+    expect(emptyPanel.textContent).toContain('最近 7 天没有博主发帖')
+    expect(emptyPanel.querySelector('button')).toBeNull()
+  })
+
+  it('博主帖 no-whitelist / source-disabled 整块不显示且中列回到两块；内部原因码不上屏', async () => {
+    const at = '2026-12-22T14:30:16.000Z'
+    for (const cause of ['no-whitelist', 'source-disabled'] as const) {
+      const el = await renderPage({
+        bloggerFeed: { state: 'empty', asOf: at, generatedAt: at, cause }
+      })
+      expect(el.querySelector('.blogger-panel')).toBeNull()
+      expect(el.querySelector('.mid.mid--no-bloggers')?.children).toHaveLength(2)
+      expect(el.textContent).not.toContain('白名单')
+      act(() => { root?.unmount() }); root = null
+    }
+    const unreadable = resolveStateViewText('zh-CN', 'ui.state.error.reason.unreadable')
+    const el = await renderPage({
+      bloggerFeed: { state: 'unavailable', asOf: at, generatedAt: at, reason: 'x-bloggers-source-not-registered' }
+    })
+    const text = el.querySelector('.blogger-panel')?.textContent ?? ''
+    expect(text).toContain(`博主帖没有读出来：${unreadable}`)
+    expect(text).not.toContain('x-bloggers-source-not-registered')
   })
 
   it('分析状态 tag：五态渲染在 meta 最前（tag→事件类→来源→标的），未触发原因只放 title/aria，无值不出 tag', async () => {
@@ -449,7 +578,10 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     const target = document.createElement('button')
     document.body.appendChild(target)
     const fixture = createBazaarFixtureClients()
-    const el = await renderElement(createElement(BazaarSurface, { onClose, returnFocusTo: target, client: fixture.client, boardClient: fixture.boardClient }))
+    const el = await renderElement(createElement(BazaarSurface, {
+      onClose, returnFocusTo: target, client: fixture.client, boardClient: fixture.boardClient,
+      bloggerClient: fixture.bloggerClient
+    }))
     expect(el.querySelector('.mi-bazaar--surface .side-drawer')).not.toBeNull()
     expect(el.querySelector('.side-drawer__header .top')).toBeNull()
     expect(el.querySelector('.side-drawer__header header')).toBeNull()
@@ -471,13 +603,18 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
   })
 
   it('青尾/墨尾是内联 SVG 小人；页面与抽屉/两屏同时挂载时 mask id 唯一，不再渲染旧 PNG 头像', async () => {
+    const fixture = createBazaarFixtureClients()
     const el = await renderElement(createElement('div', null,
       createElement(BazaarScreen, {
-        client: createBazaarFixtureClients().client,
-        boardClient: createBazaarFixtureClients().boardClient,
+        client: fixture.client,
+        boardClient: fixture.boardClient,
+        bloggerClient: fixture.bloggerClient,
         resolveText: resolveZh, time: timeUtc
       }),
-      createElement(BazaarSurface, { onClose: () => undefined, client: createBazaarFixtureClients().client, boardClient: createBazaarFixtureClients().boardClient })
+      createElement(BazaarSurface, {
+        onClose: () => undefined, client: fixture.client, boardClient: fixture.boardClient,
+        bloggerClient: fixture.bloggerClient
+      })
     ))
     expect(el.querySelectorAll('img.badge')).toHaveLength(0)
     const badges = [...el.querySelectorAll<SVGSVGElement>('svg.badge')]

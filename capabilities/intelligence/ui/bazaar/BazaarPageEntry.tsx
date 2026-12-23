@@ -3,7 +3,8 @@ import type { ReactElement } from 'react'
 import { useBazaarTextResolver } from './bazaarTextRuntime'
 import { useBazaarTime } from './bazaarTime'
 import { BazaarPage } from './BazaarScreen'
-import type { BazaarLiveBoardClient, BazaarLiveClient } from './useBazaarLiveData'
+import { bloggerFeedClient } from '../read/bloggerFeedClient'
+import type { BazaarBloggerClient, BazaarLiveBoardClient, BazaarLiveClient } from './useBazaarLiveData'
 
 /**
  * 生肖殿 → 隐藏页「申猴 · 情报黑市」的零 prop 页面入口。
@@ -12,6 +13,7 @@ import type { BazaarLiveBoardClient, BazaarLiveClient } from './useBazaarLiveDat
 export function BazaarPageEntry(props: Readonly<{
   client?: BazaarLiveClient
   boardClient?: BazaarLiveBoardClient
+  bloggerClient?: BazaarBloggerClient
   /** 页面形态的设置入口回调：由产品页传入并挂设置中心宿主；不传则顶栏没有齿轮。 */
   onOpenSettings?: () => void
 }>): ReactElement {
@@ -23,6 +25,7 @@ export function BazaarPageEntry(props: Readonly<{
       time={time}
       {...(props.client === undefined ? {} : { client: props.client })}
       {...(props.boardClient === undefined ? {} : { boardClient: props.boardClient })}
+      bloggerClient={props.bloggerClient ?? bloggerFeedClient}
       {...(props.onOpenSettings === undefined ? {} : { onOpenSettings: props.onOpenSettings })}
       topBarAs="div"
     />

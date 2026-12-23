@@ -139,6 +139,16 @@ export const bazaarText = {
       deepReviewYes: '要转',
       deepReviewNo: '不转'
     },
+    bloggers: {
+      title: '博主帖',
+      subtitle: '博主的观点与解读',
+      emptyNoPosts: '最近 7 天没有博主发帖',
+      unavailable: '博主帖没有读出来：{reason}',
+      expand: '展开全文',
+      collapse: '收起',
+      original: '原帖',
+      truncated: '只显示前 {n} 字'
+    },
     time: {
       daySep: '{month} 月 {day} 日'
     },
@@ -327,6 +337,16 @@ export const bazaarText = {
       deepReviewTitle: 'Send for deep review?',
       deepReviewYes: 'Yes',
       deepReviewNo: 'No'
+    },
+    bloggers: {
+      title: 'Blogger posts',
+      subtitle: 'Opinion and commentary from bloggers',
+      emptyNoPosts: 'No blogger posts in the last 7 days.',
+      unavailable: 'Blogger posts could not be read: {reason}',
+      expand: 'Show full post',
+      collapse: 'Show less',
+      original: 'Original post',
+      truncated: 'Showing the first {n} characters.'
     },
     time: {
       daySep: '{month}/{day}'

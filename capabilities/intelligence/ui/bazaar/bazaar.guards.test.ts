@@ -301,14 +301,43 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(flow).toContain('className="when">{time.listTime(item.publishedAt)}</div>')
   })
 
-  it('Phase 1 不渲染博主帖块（无结构、无样式、无文案键）', () => {
+  it('博主帖块：中列第三块、文案终审键、只读字段与样式、无白名单/源关闭整块隐藏', () => {
     const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
-    expect(css).not.toContain('blogger')
-    for (const name of SOURCE_FILES.filter((file) => file.endsWith('.tsx') || file.endsWith('.ts'))) {
-      expect(sourceOf(name), name).not.toContain('blogger')
+    expect(css).toContain('.mi-bazaar .mid{display:grid;grid-template-rows:auto minmax(0,1fr) minmax(0,0.72fr);gap:10px;min-height:0}')
+    expect(css).toContain('.mi-bazaar .mid.mid--no-bloggers{grid-template-rows:auto minmax(0,1fr)}')
+    expect(css).toContain('.mi-bazaar .blogger-panel .panel-h{padding:10px 12px 8px}')
+    expect(css).toContain('.mi-bazaar .blogger-list{overflow:auto;padding:4px 6px 8px;min-height:0;flex:1}')
+    expect(css).toContain('.mi-bazaar .blogger-card{padding:7px 9px 8px;border-radius:10px;border:1px solid var(--bz-c89);background:var(--bz-c90);margin-bottom:6px}')
+    expect(css).toContain('.mi-bazaar .blogger-text{font-size:var(--bz-fs-12);line-height:1.55;color:var(--bz-c38);display:-webkit-box;-webkit-line-clamp:3;')
+    expect(css).toContain('.mi-bazaar .blogger-card.expanded .blogger-text{display:block;-webkit-line-clamp:unset;overflow:visible}')
+    expect(css).toContain('.mi-bazaar .blogger-toggle{font-family:var(--bz-mono);font-size:var(--bz-fs-9-5);color:var(--bz-cyan);')
+    expect(css).toContain('.mi-bazaar .blogger-link{')
+    expect(cssBlock(css, '@container (max-width:640px)')).toContain('.mi-bazaar .blogger-panel{flex:none;height:clamp(260px,36cqh,340px)}')
+    expect(bazaarText['zh-CN'].bloggers).toEqual({
+      title: '博主帖', subtitle: '博主的观点与解读', emptyNoPosts: '最近 7 天没有博主发帖',
+      unavailable: '博主帖没有读出来：{reason}', expand: '展开全文', collapse: '收起',
+      original: '原帖', truncated: '只显示前 {n} 字'
+    })
+    expect(bazaarText['en-US'].bloggers).toEqual({
+      title: 'Blogger posts', subtitle: 'Opinion and commentary from bloggers',
+      emptyNoPosts: 'No blogger posts in the last 7 days.', unavailable: 'Blogger posts could not be read: {reason}',
+      expand: 'Show full post', collapse: 'Show less', original: 'Original post',
+      truncated: 'Showing the first {n} characters.'
+    })
+    // 不落「无白名单 / 接口未恢复 / 提示句」键。
+    const allKeys = [...bazaarTextKeys('zh-CN')]
+    expect(allKeys.some((key) => key.includes('emptyNoWhitelist') || key.includes('emptyNotReady') || key.includes('Hint'))).toBe(false)
+    const panel = readFileSync(join(BAZAAR_DIR, 'BloggersPanel.tsx'), 'utf8')
+    for (const forbidden of ['magnitude', 'polarity', 'analysisState', 'autoAnalysis', 'badge-kind', 'analysis-tag', 'dangerouslySetInnerHTML']) {
+      expect(panel, forbidden).not.toContain(forbidden)
     }
-    const zhKeys = bazaarTextKeys('zh-CN')
-    expect([...zhKeys].some((key) => key.includes('blogger'))).toBe(false)
+    // no-posts 才是读者空态；no-whitelist / source-disabled 整块不显示（由读口 cause 决定）。
+    const model = readFileSync(join(BAZAAR_DIR, 'bloggersModel.ts'), 'utf8')
+    expect(model).toContain("view.cause === 'no-posts' ? 'empty' : 'hidden'")
+    expect(model).toContain('isHttpBloggerUrl')
+    // 页面与殿里抽屉都用能力自持的真实博主帖 client。
+    expect(readFileSync(join(BAZAAR_DIR, 'BazaarPageEntry.tsx'), 'utf8')).toContain('bloggerFeedClient')
+    expect(readFileSync(join(BAZAAR_DIR, 'BazaarSurface.tsx'), 'utf8')).toContain('bloggerFeedClient')
   })
 
   it('热点状态槽按 v3 第 5 张同宽后 5 条紧凑卡常态高度保高（182/239/182/215/166/239/166/239；状态态 meta 隐藏、头行 39）', () => {

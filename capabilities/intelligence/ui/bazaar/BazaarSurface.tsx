@@ -6,13 +6,15 @@ import { bazaarKey } from './bazaarModel'
 import { useBazaarTextResolver } from './bazaarTextRuntime'
 import { useBazaarTime } from './bazaarTime'
 import { BazaarScreen } from './BazaarScreen'
-import type { BazaarLiveBoardClient, BazaarLiveClient } from './useBazaarLiveData'
+import { bloggerFeedClient } from '../read/bloggerFeedClient'
+import type { BazaarBloggerClient, BazaarLiveBoardClient, BazaarLiveClient } from './useBazaarLiveData'
 
 export type BazaarSurfaceProps = Readonly<{
   onClose: () => void
   returnFocusTo?: HTMLElement | null
   client?: BazaarLiveClient
   boardClient?: BazaarLiveBoardClient
+  bloggerClient?: BazaarBloggerClient
 }>
 
 /**
@@ -21,7 +23,7 @@ export type BazaarSurfaceProps = Readonly<{
  * （同一份 `BazaarScreen`）；宽度取所在容器可用宽度，不写死 1440/1280。
  */
 export function BazaarSurface(props: BazaarSurfaceProps): ReactElement {
-  const { onClose, returnFocusTo, client, boardClient } = props
+  const { onClose, returnFocusTo, client, boardClient, bloggerClient } = props
   const resolveText = useBazaarTextResolver()
   const time = useBazaarTime()
   const measureRef = useRef<HTMLDivElement | null>(null)
@@ -54,6 +56,7 @@ export function BazaarSurface(props: BazaarSurfaceProps): ReactElement {
           time={time}
           {...(client === undefined ? {} : { client })}
           {...(boardClient === undefined ? {} : { boardClient })}
+          bloggerClient={bloggerClient ?? bloggerFeedClient}
           includeTopBar
           topBarAs="div"
           brandHeading="div"

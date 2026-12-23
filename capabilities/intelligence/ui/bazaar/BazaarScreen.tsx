@@ -12,12 +12,13 @@ import {
   type BazaarWindowId
 } from './bazaarModel'
 import { useDocumentVisible, usePrefersReducedMotion } from './bazaarMotion'
-import { useBazaarLiveData, type BazaarLiveBoardClient, type BazaarLiveClient } from './useBazaarLiveData'
+import { useBazaarLiveData, type BazaarBloggerClient, type BazaarLiveBoardClient, type BazaarLiveClient } from './useBazaarLiveData'
 import { bazaarFailureReason } from './bazaarLiveData'
 import { newsSentimentClient } from '../read/newsSentimentClient'
 import { squareHotTopicsBoardClient } from '../read/squareHotTopicsBoardClient'
 import type { BazaarTime } from './bazaarTime'
 import { BazaarTopBar } from './BazaarTopBar'
+import { BloggersPanel } from './BloggersPanel'
 import { DetailPanel } from './DetailPanel'
 import { HotTopicsPanel } from './HotTopicsPanel'
 import { NewsFlowPanel } from './NewsFlowPanel'
@@ -31,6 +32,7 @@ export type BazaarScreenProps = Readonly<{
   /** 真实读口（默认走能力自持 client；测试可注入）。 */
   client?: BazaarLiveClient
   boardClient?: BazaarLiveBoardClient
+  bloggerClient?: BazaarBloggerClient
   /** 把设计 `.top` 与正文一起渲染进 `.app`（页面与抽屉正文都用它；`SideDrawer` 只出平台标题行）。 */
   includeTopBar?: boolean
   /** 顶栏外层标签：入口需要避免 `<header>` 语义/嵌套时传 `div`。 */
@@ -59,7 +61,7 @@ const DECK_INTERVAL_MS = 3400
 export function BazaarScreen(props: BazaarScreenProps): ReactElement {
   const {
     resolveText, time, includeTopBar = false, topBarAs = 'header', brandHeading = 'h1',
-    client = newsSentimentClient, boardClient = squareHotTopicsBoardClient, onOpenSettings
+    client = newsSentimentClient, boardClient = squareHotTopicsBoardClient, bloggerClient, onOpenSettings
   } = props
   const pageActive = usePageActive()
   const reducedMotion = usePrefersReducedMotion()
@@ -73,6 +75,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
   const live = useBazaarLiveData({
     client,
     boardClient,
+    ...(bloggerClient === undefined ? {} : { bloggerClient }),
     windowId,
     selectedNewsId,
     active,
@@ -135,6 +138,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
   const hotFailure = bazaarFailureReason({ message: live.hot.message }, failureTexts)
   const patrolFailure = bazaarFailureReason({ message: live.patrol.message }, failureTexts)
   const detailFailure = bazaarFailureReason({ message: live.detail.message }, failureTexts)
+  const bloggersFailure = bazaarFailureReason({ reason: live.bloggers.reason, message: live.bloggers.reason }, failureTexts)
 
   const main = (
     <div className="main">
@@ -149,7 +153,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
         resolveText={resolveText}
         time={time}
       />
-      <section className="mid">
+      <section className={live.bloggers.state === 'hidden' ? 'mid mid--no-bloggers' : 'mid'}>
         <HotTopicsPanel
           items={hotSorted}
           state={live.hot.state}
@@ -176,6 +180,16 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
           resolveText={resolveText}
           time={time}
         />
+        {live.bloggers.state === 'hidden' ? null : (
+          <BloggersPanel
+            feed={live.bloggers}
+            failureReason={bloggersFailure.reason}
+            failureNeedsRestart={bloggersFailure.needsRestart}
+            onRetry={live.retryBloggers}
+            resolveText={resolveText}
+            time={time}
+          />
+        )}
       </section>
       <DetailPanel
         selection={selection}
@@ -219,13 +233,14 @@ export type BazaarPageProps = Readonly<{
   time: BazaarTime
   client?: BazaarLiveClient
   boardClient?: BazaarLiveBoardClient
+  bloggerClient?: BazaarBloggerClient
   topBarAs?: 'header' | 'div'
   onOpenSettings?: () => void
 }>
 
 /** 整页宿主形态（页面宿主将来可用）：同一份 BazaarScreen + 自有容器与顶栏。 */
 export function BazaarPage(props: BazaarPageProps): ReactElement {
-  const { resolveText, time, topBarAs = 'header', client, boardClient, onOpenSettings } = props
+  const { resolveText, time, topBarAs = 'header', client, boardClient, bloggerClient, onOpenSettings } = props
   return (
     <div className="mi-bazaar mi-bazaar-page" data-task="busy">
       <BazaarScreen
@@ -233,6 +248,7 @@ export function BazaarPage(props: BazaarPageProps): ReactElement {
         time={time}
         {...(client === undefined ? {} : { client })}
         {...(boardClient === undefined ? {} : { boardClient })}
+        {...(bloggerClient === undefined ? {} : { bloggerClient })}
         includeTopBar
         topBarAs={topBarAs}
         {...(onOpenSettings === undefined ? {} : { onOpenSettings })}

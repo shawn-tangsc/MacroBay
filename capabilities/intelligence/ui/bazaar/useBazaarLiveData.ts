@@ -2,6 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 
 import type { NewsSentimentClient } from '../read/newsSentimentClient'
 import type { SquareHotTopicsBoardClient } from '../read/squareHotTopicsBoardClient'
+import type { BloggerFeedClient } from '../read/bloggerFeedClient'
+import {
+  BLOGGER_FEED_DEFAULT_LIMIT,
+  BLOGGER_FEED_DEFAULT_WINDOW
+} from '../../contracts/bloggerPosts'
 import {
   BAZAAR_NEWS_QUERY_LIMIT,
   selectBazaarNewsItems,
@@ -19,14 +24,18 @@ import {
   type BazaarLiveNews,
   type BazaarLivePatrol
 } from './bazaarLiveData'
+import { mapBloggerFeed, type BazaarBloggerFeed } from './bloggersModel'
 
 export type BazaarLiveClient = Pick<NewsSentimentClient, 'query' | 'getItem' | 'getPatrol'>
 export type BazaarLiveBoardClient = Pick<SquareHotTopicsBoardClient, 'getBoard'>
+export type BazaarBloggerClient = Pick<BloggerFeedClient, 'getFeed'>
 
 const INITIAL_NEWS: BazaarLiveNews = { state: 'loading', items: [], newestAt: null, reason: null, message: null }
 const INITIAL_HOT: BazaarLiveHot = { state: 'loading', items: [], capturedAt: null, expired: false, message: null }
 const INITIAL_PATROL: BazaarLivePatrol = { state: 'loading', rounds: [], message: null }
 const INITIAL_DETAIL: BazaarLiveDetail = { state: 'idle', item: undefined, message: null }
+const INITIAL_BLOGGERS: BazaarBloggerFeed = { state: 'loading', items: [], reason: null }
+const HIDDEN_BLOGGERS: BazaarBloggerFeed = { state: 'hidden', items: [], reason: null }
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -35,6 +44,7 @@ function messageOf(error: unknown): string {
 export function useBazaarLiveData(input: Readonly<{
   client: BazaarLiveClient
   boardClient: BazaarLiveBoardClient
+  bloggerClient?: BazaarBloggerClient
   windowId: BazaarWindowId
   selectedNewsId: string | null
   active: boolean
@@ -44,20 +54,24 @@ export function useBazaarLiveData(input: Readonly<{
   hot: BazaarLiveHot
   patrol: BazaarLivePatrol
   detail: BazaarLiveDetail
+  bloggers: BazaarBloggerFeed
   retryNews: () => void
   retryHot: () => void
   retryPatrol: () => void
   retryDetail: () => void
+  retryBloggers: () => void
 }> {
-  const { client, boardClient, windowId, selectedNewsId, active, time } = input
+  const { client, boardClient, bloggerClient, windowId, selectedNewsId, active, time } = input
   const [news, setNews] = useState<BazaarLiveNews>(INITIAL_NEWS)
   const [hot, setHot] = useState<BazaarLiveHot>(INITIAL_HOT)
   const [patrol, setPatrol] = useState<BazaarLivePatrol>(INITIAL_PATROL)
   const [detail, setDetail] = useState<BazaarLiveDetail>(INITIAL_DETAIL)
+  const [bloggers, setBloggers] = useState<BazaarBloggerFeed>(bloggerClient === undefined ? HIDDEN_BLOGGERS : INITIAL_BLOGGERS)
   const [newsNonce, setNewsNonce] = useState(0)
   const [hotNonce, setHotNonce] = useState(0)
   const [patrolNonce, setPatrolNonce] = useState(0)
   const [detailNonce, setDetailNonce] = useState(0)
+  const [bloggerNonce, setBloggerNonce] = useState(0)
 
   useEffect(() => {
     if (!active) return undefined
@@ -164,10 +178,32 @@ export function useBazaarLiveData(input: Readonly<{
     return () => { cancelled = true }
   }, [client, selectedNewsId, active, detailNonce, time.language])
 
+  useEffect(() => {
+    if (bloggerClient === undefined) {
+      setBloggers(HIDDEN_BLOGGERS)
+      return undefined
+    }
+    if (!active) return undefined
+    let cancelled = false
+    setBloggers(INITIAL_BLOGGERS)
+    const asOf = new Date().toISOString()
+    void bloggerClient.getFeed({
+      asOf, window: BLOGGER_FEED_DEFAULT_WINDOW, limit: BLOGGER_FEED_DEFAULT_LIMIT
+    }).then((view) => {
+      if (cancelled) return
+      setBloggers(mapBloggerFeed(view))
+    }).catch((error: unknown) => {
+      if (cancelled) return
+      setBloggers({ state: 'unavailable', items: [], reason: messageOf(error) })
+    })
+    return () => { cancelled = true }
+  }, [bloggerClient, active, bloggerNonce])
+
   const retryNews = useCallback(() => { setNewsNonce((value) => value + 1) }, [])
   const retryHot = useCallback(() => { setHotNonce((value) => value + 1) }, [])
   const retryPatrol = useCallback(() => { setPatrolNonce((value) => value + 1) }, [])
   const retryDetail = useCallback(() => { setDetailNonce((value) => value + 1) }, [])
+  const retryBloggers = useCallback(() => { setBloggerNonce((value) => value + 1) }, [])
 
-  return { news, hot, patrol, detail, retryNews, retryHot, retryPatrol, retryDetail }
+  return { news, hot, patrol, detail, bloggers, retryNews, retryHot, retryPatrol, retryDetail, retryBloggers }
 }

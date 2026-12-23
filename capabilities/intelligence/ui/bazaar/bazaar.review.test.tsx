@@ -117,6 +117,7 @@ describe('申猴 · 情报黑市复核修改', () => {
       children: createElement(BazaarScreen, {
         client: fixture.client,
         boardClient: fixture.boardClient,
+        bloggerClient: fixture.bloggerClient,
         resolveText: resolveZh, time: timeUtc, includeTopBar: true
       })
     })
@@ -196,7 +197,7 @@ describe('申猴 · 情报黑市复核修改', () => {
     }
     const fixture = createBazaarFixtureClients({ snapshot: single })
     const el = await renderElement(createElement(BazaarPage, {
-      client: fixture.client, boardClient: fixture.boardClient,
+      client: fixture.client, boardClient: fixture.boardClient, bloggerClient: fixture.bloggerClient,
       resolveText: resolveZh, time: timeUtc, topBarAs: 'div'
     }))
     const oldFront = el.querySelector('.slip.front')
@@ -265,7 +266,7 @@ describe('申猴 · 情报黑市复核修改', () => {
   it('BazaarPageEntry 零 prop 走同一 BazaarScreen（页面形态）；TopBar 支持 as="div" 避免嵌套 header', async () => {
     const fixture = createBazaarFixtureClients()
     const el = await renderElement(createElement(BazaarPageEntry, {
-      client: fixture.client, boardClient: fixture.boardClient
+      client: fixture.client, boardClient: fixture.boardClient, bloggerClient: fixture.bloggerClient
     }))
     expect(el.querySelector('.mi-bazaar.mi-bazaar-page')).not.toBeNull()
     expect(el.querySelector('.top')?.textContent ?? '').toContain('申猴 · 情报黑市')
@@ -288,7 +289,8 @@ describe('申猴 · 情报黑市复核修改', () => {
   it('抽屉平台标题行/关闭键走 bz 暗色 token；抽屉品牌标题降为非 heading，页面保留 h1；两入口 top 用 div', async () => {
     const fixture = createBazaarFixtureClients()
     const surface = await renderElement(createElement(BazaarSurface, {
-      onClose: () => undefined, client: fixture.client, boardClient: fixture.boardClient
+      onClose: () => undefined, client: fixture.client, boardClient: fixture.boardClient,
+      bloggerClient: fixture.bloggerClient
     }))
     expect(surface.querySelector('.mi-bazaar--surface')?.getAttribute('data-task')).toBe('busy')
     expect(surface.querySelector('.side-drawer__body .top .pill')?.textContent).toBe('BUSY · 班组在动')
@@ -299,7 +301,7 @@ describe('申猴 · 情报黑市复核修改', () => {
     act(() => { root?.unmount() })
     root = null
     const page = await renderElement(createElement(BazaarPageEntry, {
-      client: fixture.client, boardClient: fixture.boardClient
+      client: fixture.client, boardClient: fixture.boardClient, bloggerClient: fixture.bloggerClient
     }))
     expect(page.querySelector('.brand .brand-title')?.tagName).toBe('H1')
     expect(page.querySelector('.top')?.tagName).toBe('DIV')
