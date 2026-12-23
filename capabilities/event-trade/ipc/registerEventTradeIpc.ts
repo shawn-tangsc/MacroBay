@@ -12,6 +12,7 @@ import {
 } from '../application/readModels'
 import { queryDxyHistory } from '../application/dxyHistory'
 import { queryMacroReleases } from '../application/macroReleases'
+import { queryMonkeyHandoffQueues } from '../application/monkeyHandoffReceiver'
 import { isMacroReleaseQuery } from '@capabilities/event-watch/browser'
 import { EVENT_TRADE_PUBLIC_QUERY_METHODS } from '../contracts/publicQueryMethods'
 
@@ -63,6 +64,12 @@ export function registerEventTradeIpc(productId: string, register: ProductIpcReg
   register(productId, EVENT_TRADE_PUBLIC_QUERY_METHODS.queryMacroReleases, payload => {
     if (!isMacroReleaseQuery(payload)) return { state: 'unavailable', failureCode: 'input-invalid' }
     return queryMacroReleases(payload)
+  })
+  register(productId, EVENT_TRADE_PUBLIC_QUERY_METHODS.queryEventTradeQueues, payload => {
+    const input = payloadOf(payload)
+    if (input === undefined) return queryMonkeyHandoffQueues()
+    if (input.asOf !== undefined && typeof input.asOf !== 'string') return { state: 'unavailable', reason: 'invalid-request' }
+    return queryMonkeyHandoffQueues(input.asOf === undefined ? {} : { asOf: input.asOf })
   })
 
 }

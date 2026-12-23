@@ -5,5 +5,7 @@ export const EVENT_TRADE_PUBLIC_QUERY_METHODS = Object.freeze({
   queryEventTradeDetail: 'eventTrade.detail.query',
   queryHomeEventTradeConclusionCard: 'eventTrade.homeConclusionCard.query',
   queryDxyHistory: 'eventTrade.dxyHistory.query',
-  queryMacroReleases: 'eventTrade.macroReleases.query'
+  queryMacroReleases: 'eventTrade.macroReleases.query',
+  /** 申猴交接接收后的两类队列（确认事件 / 线索）；只读已落库的事件工作。 */
+  queryEventTradeQueues: 'eventTrade.queues.query'
 } as const)

@@ -15,6 +15,12 @@ import {
   type MarketWatchPriceReadPort
 } from '../application/instrumentPriceReader'
 import { configureEventWatchReleaseRead, type EventWatchReleaseReadPort } from '../application/macroReleases'
+import {
+  configureMonkeyHandoffReadPort,
+  configureMonkeyHandoffStore
+} from '../application/monkeyHandoffReceiver'
+import { MONKEY_HANDOFF_EVENT_TOPIC, type MonkeyHandoffReadPort } from '../contracts/monkeyHandoff'
+import { receiveMonkeyHandoffs } from '../application/monkeyHandoffReceiver'
 import { configureEventTradeStore } from '../application/readModels'
 import { registerEventTradeIpc } from '../ipc/registerEventTradeIpc'
 import { createEventTradeSqliteStore, eventTradeStorePolicy, type EventTradeStore } from '../store/eventTradeStore'
@@ -23,11 +29,14 @@ export type EventTradePlatformRuntimePorts = Pick<CapabilityRuntimePorts, 'readP
   & Partial<Pick<CapabilityRuntimePorts, 'ipc' | 'productId'>>
 
 let store: EventTradeStore | undefined
+const HANDOFF_CONSUMER_ID = 'event-trade.monkey-handoff'
 
 export function configureEventTradeRuntime(ports: EventTradePlatformRuntimePorts | undefined): void {
   if (ports === undefined) {
     configureInstrumentPriceReads(undefined)
     configureEventWatchReleaseRead(undefined)
+    configureMonkeyHandoffReadPort(undefined)
+    configureMonkeyHandoffStore(undefined)
     configureEventTradeStore(undefined)
     store?.close()
     store = undefined
@@ -36,6 +45,8 @@ export function configureEventTradeRuntime(ports: EventTradePlatformRuntimePorts
   const marketWatch = ports.readPorts.get<MarketWatchPriceReadPort>('market-watch')
   const derivatives = ports.readPorts.get<DerivativesMarkPriceReadPort>('derivatives')
   configureEventWatchReleaseRead(ports.readPorts.get<EventWatchReleaseReadPort>('event-watch'))
+  // 申猴交接：只经 intelligence 公开读口（queryMonkeyHandoffEvents / queryMonkeyHandoffLeads），不读内部表。
+  configureMonkeyHandoffReadPort(ports.readPorts.get<MonkeyHandoffReadPort>('intelligence'))
   configureInstrumentPriceReads({
     ...(marketWatch === undefined ? {} : { marketWatch }),
     ...(derivatives === undefined ? {} : { derivatives })
@@ -44,11 +55,33 @@ export function configureEventTradeRuntime(ports: EventTradePlatformRuntimePorts
   try {
     store = createEventTradeSqliteStore(join(ports.dataDir, eventTradeStorePolicy.fileName))
     configureEventTradeStore(store)
+    configureMonkeyHandoffStore(store)
   } catch {
     store = undefined
     configureEventTradeStore(undefined)
+    configureMonkeyHandoffStore(undefined)
   }
   if (ports.ipc !== undefined && ports.productId !== undefined) {
     registerEventTradeIpc(ports.productId, ports.ipc.register)
   }
+  // 申猴写交接后发平台事件；收到后调公开读口取完整记录并更新事件工作（幂等）。
+  ports.eventBusRuntime.unregisterConsumer(HANDOFF_CONSUMER_ID)
+  ports.eventBusRuntime.registerConsumer({
+    consumerId: HANDOFF_CONSUMER_ID,
+    owner: 'product',
+    productId: ports.productId,
+    topics: [MONKEY_HANDOFF_EVENT_TOPIC]
+  }, async () => {
+    const view = await receiveMonkeyHandoffs({ now: ports.now() })
+    if (view.state === 'available' && view.triggerRequests.length > 0) {
+      ports.log?.('info', 'EVENT_TRADE_HANDOFF_TRIGGER_REQUESTED', {
+        triggerRequests: view.triggerRequests.map((request) => ({
+          eventKey: request.eventKey,
+          handoffId: request.handoffId,
+          instruments: request.instruments
+        }))
+      })
+    }
+  })
+  return { dispose: () => ports.eventBusRuntime.unregisterConsumer(HANDOFF_CONSUMER_ID) }
 }

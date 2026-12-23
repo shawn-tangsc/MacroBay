@@ -25,6 +25,11 @@ export function configureEventTradeStore(store: EventTradeStore | undefined): vo
   configuredStore = store
 }
 
+/** 发布路径 / 接收端共用的已接线 store（未接线回 undefined，由调用方回 not-wired）。 */
+export function configuredEventTradeStore(): EventTradeStore | undefined {
+  return configuredStore
+}
+
 function instrumentRank(instrument: EventTradeInstrument): number {
   if (instrument === 'btc') return 0
   if (instrument === 'eth') return 1

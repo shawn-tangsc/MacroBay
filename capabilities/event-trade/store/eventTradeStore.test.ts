@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
+
 import { priceBasisFor } from '../application/assetConfig'
 import type { EventTradeRevision, EventTradeReviewRecord } from '../contracts/eventTradeRecords'
 import { createEventTradeSqliteStore, eventTradeStorePolicy, type EventTradeStore } from './eventTradeStore'
@@ -97,5 +99,43 @@ describe('event-trade SQLite store', () => {
     store.close()
     expect(store.readRevisions()).toBeUndefined()
     expect(store.readReviews()).toBeUndefined()
+  })
+
+  it('v2 事件工作按 eventKey 幂等 upsert；v1 旧库原地迁移不丢旧 revision（不删表）', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mi-event-trade-'))
+    dirs.push(dir)
+    const file = join(dir, eventTradeStorePolicy.fileName)
+    // 手工造 v1 库：只有 revisions / reviews，user_version = 1
+    const legacy = openSqliteDatabase(file)
+    legacy.exec(`
+      create table event_trade_revisions (
+        record_id text not null, version integer not null, published_at text not null,
+        expiry_due_at text not null, payload_json text not null, primary key (record_id, version)
+      );
+      create table event_trade_reviews (
+        record_id text not null, version integer not null, attempt integer not null,
+        outcome text not null, computed_at text not null, payload_json text not null,
+        primary key (record_id, version, attempt)
+      );
+    `)
+    legacy.prepare('insert into event_trade_revisions (record_id, version, published_at, expiry_due_at, payload_json) values (?, ?, ?, ?, ?)')
+      .run('zodiac-dragon:e1:btc', 1, '2026-12-24T01:00:00.000Z', '2026-12-24T03:00:00.000Z', JSON.stringify(revision('zodiac-dragon:e1:btc', 1)))
+    legacy.exec('pragma user_version = 1;')
+    legacy.close()
+
+    const migrated = createEventTradeSqliteStore(file)
+    opened.push(migrated)
+    expect(migrated.readRevisions()).toHaveLength(1)
+    const work = {
+      eventKey: 'monkey:story:nvda-ceo', handoffId: 'h-1', kind: 'event' as const, status: 'triggered' as const,
+      title: '英伟达 · CEO 黄仁勋复职', type: 'personnel' as const, confirmation: 'official' as const,
+      confirmedAt: '2026-12-24T00:58:00.000Z', firstSeenAt: '2026-12-24T00:50:00.000Z',
+      dataCutoff: '2026-12-24T00:57:00.000Z', updatedAt: '2026-12-24T01:00:00.000Z',
+      affectedSymbols: ['NVDA'], eligibleInstruments: ['NVDA' as const], outOfPool: []
+    }
+    expect(migrated.upsertEventWork(work)).toBe('inserted')
+    expect(migrated.upsertEventWork({ ...work, updatedAt: '2026-12-24T01:05:00.000Z' })).toBe('inserted')
+    expect(migrated.listEventWorks()).toHaveLength(1)
+    expect(migrated.getEventWork('monkey:story:nvda-ceo')?.updatedAt).toBe('2026-12-24T01:05:00.000Z')
   })
 })
