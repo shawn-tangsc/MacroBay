@@ -44,7 +44,6 @@ export const workLogText = {
       // 布尔格子的两个词只此一处：写侧存 true/false，读侧按它翻。
       boolean: { yes: '是', no: '否' },
       dog: { oiWindow: '持仓窗口', fundingWindow: '资金费率窗口', gaps: '缺口' },
-      horse: { connection: '连接', reasons: '原因' }
     },
     hall: {
       title: '十二生肖殿',
@@ -341,7 +340,6 @@ export const workLogText = {
       },
       boolean: { yes: 'Yes', no: 'No' },
       dog: { oiWindow: 'Open-interest window', fundingWindow: 'Funding window', gaps: 'Gaps' },
-      horse: { connection: 'Connection', reasons: 'Reasons' }
     },
     hall: {
       title: 'Zodiac hall',

@@ -171,10 +171,15 @@ export function registerRetrospectTradeJobs(
     } catch {
       outcome = { ok: false as const, errorCode: 'source-unreadable' as const }
     }
+    const skippedSymbols = outcome.skippedSymbols ?? []
+    const skippedSuffix = skippedSymbols.length === 0
+      ? ''
+      : ` skipped=${skippedSymbols.length} skippedSymbols=${skippedSymbols
+        .map((item) => `${item.marketKind}:${item.symbol}:${item.reason}`).join(',')}`
     if (outcome.ok) {
       await context.log({
         level: 'info',
-        message: `${handlerId} result=succeeded connectionId=${connectionId}`
+        message: `${handlerId} result=succeeded connectionId=${connectionId}${skippedSuffix}`
       })
       await context.result?.({ counts: { total: 1, succeeded: 1, failed: 0, skipped: 0 } })
       return
@@ -183,7 +188,7 @@ export function registerRetrospectTradeJobs(
     const skipped = SKIPPED_CODES.has(outcome.errorCode)
     await context.log({
       level: skipped ? 'info' : 'warn',
-      message: `${handlerId} result=${skipped ? 'skipped' : 'failed'} connectionId=${connectionId} reason=${outcome.errorCode}`
+      message: `${handlerId} result=${skipped ? 'skipped' : 'failed'} connectionId=${connectionId} reason=${outcome.errorCode}${skippedSuffix}`
     })
     await context.result?.(skipped
       ? { counts: { total: 1, succeeded: 0, failed: 0, skipped: 1 }, reasonCode }

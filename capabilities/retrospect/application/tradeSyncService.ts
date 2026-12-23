@@ -15,7 +15,7 @@ import type {
 } from '../contracts/tradeLedger'
 import { compareMoney } from '../domain/money'
 import { reconstructTrades } from '../domain/tradeReconstruction'
-import { fetchTradeData, type SpotSymbolFetch } from './tradeFetch'
+import { fetchTradeData, type SkippedSymbol, type SpotSymbolFetch } from './tradeFetch'
 import type { TradeLedgerStore } from './tradeLedgerStore'
 
 export type TradeSyncMode = 'backfill' | 'resync' | 'incremental'
@@ -26,6 +26,7 @@ export type TradeSyncOutcome = Readonly<{
   counts: SyncRunCounts
   reasonCodes: readonly ReasonCode[]
   applied: boolean
+  skippedSymbols: readonly SkippedSymbol[]
 }>
 
 export const INCREMENTAL_OVERLAP_MS = 12 * 60 * 60 * 1_000
@@ -324,7 +325,8 @@ export async function syncConnectionTradeData(input: Readonly<{
       ))
       ledger.finishSyncRun(runId, 'failed', counts, input.nowIso, fetched.reasonCodes[0] ?? 'source-unreadable')
       return Object.freeze({
-        runId, status: 'failed' as const, counts, reasonCodes: fetched.reasonCodes, applied: false
+        runId, status: 'failed' as const, counts, reasonCodes: fetched.reasonCodes, applied: false,
+        skippedSymbols: fetched.skippedSymbols
       })
     }
 
@@ -394,14 +396,15 @@ export async function syncConnectionTradeData(input: Readonly<{
     })
     ledger.finishSyncRun(runId, 'succeeded', counts, input.nowIso, null)
     return Object.freeze({
-      runId, status: 'succeeded' as const, counts, reasonCodes: [], applied: true
+      runId, status: 'succeeded' as const, counts, reasonCodes: [], applied: true,
+      skippedSymbols: fetched.skippedSymbols
     })
   } catch {
     ledger.finishSyncRun(runId, 'failed', { fetched: 0, inserted: 0, duplicates: 0 }, input.nowIso, 'source-unreadable')
     return Object.freeze({
       runId, status: 'failed' as const,
       counts: { fetched: 0, inserted: 0, duplicates: 0 },
-      reasonCodes: ['source-unreadable' as const], applied: false
+      reasonCodes: ['source-unreadable' as const], applied: false, skippedSymbols: []
     })
   }
 }

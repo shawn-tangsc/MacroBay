@@ -40,7 +40,11 @@ export type TradeFetchInput = Readonly<{
   sleep?: (ms: number) => Promise<void>
 }>
 
-export type SkippedSymbol = Readonly<{ marketKind: 'spot' | 'derivative'; symbol: string }>
+export type SkippedSymbol = Readonly<{
+  marketKind: 'spot' | 'derivative'
+  symbol: string
+  reason: 'unsupported-symbol'
+}>
 
 export type TradeFetchResult = Readonly<{
   ok: boolean
@@ -215,7 +219,7 @@ export async function fetchTradeData(input: TradeFetchInput): Promise<TradeFetch
       if ('failure' in page) {
         if (page.failure === 'unsupported-symbol' && nativeInstrumentId !== undefined
           && (context.marketKind === 'spot' || context.marketKind === 'derivative')) {
-          skippedSymbols.push({ marketKind: context.marketKind, symbol: nativeInstrumentId })
+          skippedSymbols.push({ marketKind: context.marketKind, symbol: nativeInstrumentId, reason: 'unsupported-symbol' })
         } else {
           reasons.add(page.failure)
         }

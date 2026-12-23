@@ -369,7 +369,7 @@ describe('交易同步服务（B3-2）', () => {
     })
     expect(unsupported.ok).toBe(true)
     expect(unsupported.reasonCodes).toEqual([])
-    expect(unsupported.skippedSymbols).toEqual([{ marketKind: 'spot', symbol: 'ETHARS' }])
+    expect(unsupported.skippedSymbols).toEqual([{ marketKind: 'spot', symbol: 'ETHARS', reason: 'unsupported-symbol' }])
     const invalid = await fetchTradeData({
       ...base, fetchImpl: callWith(400, { code: -1104, msg: 'Not all sent parameters were read.' }, '/api/v3/myTrades')
     })

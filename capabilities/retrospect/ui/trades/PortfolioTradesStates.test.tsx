@@ -287,6 +287,28 @@ describe('交易页签状态与修复判据（B3-4）', () => {
     expect(complete.textContent).not.toContain('交易同步还没有完成')
   })
 
+  it('有交易但被市场筛选掉且同步未完成时，显示筛选空态 + 清除筛选，不显示同步未完成', async () => {
+    const item = trade({ tradeId: 'hidden-by-market', status: 'closed', marketKind: 'derivative' })
+    stubInvoke((method) => {
+      if (method === RETROSPECT_READ_METHODS.listTrades) return listOf({ trades: [item] })
+      throw new Error(`unexpected ${method}`)
+    })
+    const host = await mount(stateOf([slotOf({
+      exchangeId: 'binance', lastTradeSyncAt: '2026-12-22T09:00:00.000Z', tradeSyncComplete: false
+    })]))
+    await flush()
+    expect(host.querySelectorAll('.retrospect-trade-row')).toHaveLength(1)
+    const market = host.querySelector<HTMLSelectElement>('select[aria-label="市场"]')!
+    await act(async () => {
+      market.value = 'spot'
+      market.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await flush()
+    expect(host.textContent).toContain('没有符合筛选的交易。')
+    expect(host.textContent).not.toContain('交易同步还没有完成')
+    expect([...host.querySelectorAll('button')].some((button) => button.textContent?.trim() === '清除筛选')).toBe(true)
+  })
+
   it('交易所筛选只在两家可用且各有交易时出现；仅一方有交易不显示', async () => {
     const binanceTrade = trade({ tradeId: 'b1' })
     const okxTrade = trade({ tradeId: 'o1', connectionId: 'okx-primary', exchangeId: 'okx' })
@@ -390,6 +412,48 @@ describe('交易页签状态与修复判据（B3-4）', () => {
     await flush()
     expect(host.textContent).toContain('已实现净额')
     expect(host.textContent).toContain('+9.70 USDT')
+  })
+
+  it('进行中详情不渲染平仓/持仓时长/平仓数量/平均平仓价（不适用非缺失）；已平仓缺失才显示不可用+原因', async () => {
+    const openTrade = trade({
+      tradeId: 'open-detail', status: 'open', closedAt: null, exitPrice: null,
+      quantities: { opened: '1', closed: null, remaining: '1' },
+      unrealizedPnl: { asset: 'USDT', amount: '1', markPrice: '101', observedAt: '2026-12-23T00:00:00.000Z', availability: 'available', source: 'computed-from-mark' }
+    })
+    const closedMissing = trade({
+      tradeId: 'closed-missing', exitPrice: null, reasonCodes: ['missing-field'],
+      quantities: { opened: '1', closed: null, remaining: '0' }
+    })
+    stubInvoke((method, payload) => {
+      if (method === RETROSPECT_READ_METHODS.listTrades) {
+        return listOf({ trades: [openTrade, closedMissing] })
+      }
+      if (method === RETROSPECT_READ_METHODS.getTradeDetail) {
+        const id = (payload as { tradeId: string }).tradeId
+        return emptyDetail(id === 'open-detail' ? openTrade : closedMissing)
+      }
+      throw new Error(`unexpected ${method}`)
+    })
+    const host = await mount(stateOf([slotOf({ exchangeId: 'binance', tradeSyncComplete: true })]))
+    await flush()
+    await act(async () => buttonByText(host, '进行中').click())
+    await flush()
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-trade-id="open-detail"]')!.click())
+    await flush()
+    expect(host.textContent).not.toContain('平仓数量')
+    expect(host.textContent).not.toContain('平均平仓价')
+    expect(host.textContent).not.toContain('持仓时长')
+    expect(host.textContent).not.toContain('平仓2026')
+    await act(async () => buttonByText(host, '交易列表').click())
+    await flush()
+    await act(async () => buttonByText(host, '已平仓').click())
+    await flush()
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-trade-id="closed-missing"]')!.click())
+    await flush()
+    expect(host.textContent).toContain('平仓数量')
+    expect(host.textContent).toContain('平均平仓价')
+    expect(host.textContent).toContain('部分字段缺失')
+    expect(host.textContent).toContain('不可用')
   })
 
   it('详情 trade=null 用 StateView 错误态与产品文案，不用普通段落', async () => {

@@ -220,9 +220,10 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
     pair: pairOptions.includes(filters.pair) ? filters.pair : 'all'
   }
   const rows = filterTrades(usableTrades, effective, nowMs)
-  const allNeverSynced = usableSlots.length > 0 && usableSlots.every((slot) => slot.lastTradeSyncAt === null)
-  const syncIncomplete = usableSlots.some((slot) =>
-    slot.lastTradeSyncAt === null || slot.tradeSyncComplete !== true)
+  const allNeverSynced = usableTrades.length === 0 && usableSlots.length > 0
+    && usableSlots.every((slot) => slot.lastTradeSyncAt === null)
+  const syncIncomplete = usableTrades.length === 0
+    && usableSlots.some((slot) => slot.lastTradeSyncAt === null || slot.tradeSyncComplete !== true)
   const listedConnectionIds = new Set(list.trades.map((trade) => trade.connectionId))
   const showExchangeFilter = usableSlots.length >= 2 && usableSlots.every((slot) =>
     slot.connectionId !== null && listedConnectionIds.has(slot.connectionId))
@@ -396,36 +397,34 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
       </div>
     </div>
     {rows.length === 0
-      ? allNeverSynced
+      ? statusRows.length > 0
         ? <StateView
-          productReason={{ key: 'retrospect.trades.neverSyncedReason', resolve: (key) => t(key) }}
-          productTitle={{ key: 'retrospect.trades.neverSyncedTitle', resolve: (key) => t(key) }}
-          reasonCode="not-yet"
+          action={{ labelKey: STATE_VIEW_ACTION_KEYS.clear_filter, onSelect: resetFilters }}
+          productReason={{ key: 'retrospect.trades.empty.reasonFiltered', resolve: (key) => t(key) }}
+          productTitle={{ key: 'retrospect.trades.empty.filtered', resolve: (key) => t(key) }}
+          reasonCode="filtered-out"
           size="md"
           state="empty" />
-        : syncIncomplete
+        : allNeverSynced
           ? <StateView
-            productReason={{ key: 'retrospect.trades.syncPendingReason', resolve: (key) => t(key) }}
-            productTitle={{ key: 'retrospect.trades.syncPendingTitle', resolve: (key) => t(key) }}
+            productReason={{ key: 'retrospect.trades.neverSyncedReason', resolve: (key) => t(key) }}
+            productTitle={{ key: 'retrospect.trades.neverSyncedTitle', resolve: (key) => t(key) }}
             reasonCode="not-yet"
             size="md"
             state="empty" />
-          : <StateView
-          {...(statusRows.length === 0
-            ? { productTitle: { key: statusLabelKey, resolve: (key: string) => t(key) } }
-            : {
-              action: { labelKey: STATE_VIEW_ACTION_KEYS.clear_filter, onSelect: resetFilters },
-              productTitle: { key: 'retrospect.trades.empty.filtered', resolve: (key: string) => t(key) }
-            })}
-          productReason={{
-            key: statusRows.length === 0
-              ? 'retrospect.trades.empty.reasonDefault'
-              : 'retrospect.trades.empty.reasonFiltered',
-            resolve: (key) => t(key)
-          }}
-          reasonCode={statusRows.length === 0 ? 'nothing-in-window' : 'filtered-out'}
-          size="md"
-          state="empty" />
+          : syncIncomplete
+            ? <StateView
+              productReason={{ key: 'retrospect.trades.syncPendingReason', resolve: (key) => t(key) }}
+              productTitle={{ key: 'retrospect.trades.syncPendingTitle', resolve: (key) => t(key) }}
+              reasonCode="not-yet"
+              size="md"
+              state="empty" />
+            : <StateView
+              productReason={{ key: 'retrospect.trades.empty.reasonDefault', resolve: (key) => t(key) }}
+              productTitle={{ key: statusLabelKey, resolve: (key) => t(key) }}
+              reasonCode="nothing-in-window"
+              size="md"
+              state="empty" />
       : <>
         {effective.market !== 'derivative' && spotRows.length > 0
           ? <section className="retrospect-trade-group" data-market="spot">

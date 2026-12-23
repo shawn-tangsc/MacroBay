@@ -103,10 +103,7 @@ describe('午马 v2 身份与声明（B0）', () => {
     expect(retrospectActorDeclaration.eventKinds).toEqual(['work'])
     expect(retrospectActorDeclaration.titleKeys).toEqual([])
     expect(retrospectActorDeclaration.detailRef).toEqual([])
-    expect(retrospectActorDeclaration.payload.fields.map((field) => field.name))
-      .not.toContain('snapshotStatus')
-    expect(retrospectActorDeclaration.payload.fields.map((field) => field.name))
-      .not.toContain('ledgerStatus')
+    expect(retrospectActorDeclaration.payload.fields).toEqual([])
   })
 
   it('B2-C 声明 surfaces.portfolio-cockpit + jobs；仍不提前声明 cards/entrypoints/internalTools/sources', () => {

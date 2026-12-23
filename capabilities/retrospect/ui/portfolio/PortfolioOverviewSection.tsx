@@ -17,7 +17,7 @@ import type {
   PortfolioOverview
 } from '../../contracts/portfolioSnapshot'
 import { useRetrospectText } from '../../i18n'
-import { formatMoney } from '../format/retrospectDisplayFormat'
+import { formatMoney, formatQuantity } from '../format/retrospectDisplayFormat'
 import {
   connectionLightTone,
   exchangeNameOf,
@@ -36,7 +36,11 @@ function TotalBlock(props: Readonly<{
 }>): ReactElement {
   const { total, t } = props
   const unavailable = t('retrospect.portfolio.unavailable')
-  const totalText = total.total === null ? unavailable : `${formatMoney(total.total)} ${total.unit}`
+  const formatValue = (value: string, unit: string | null): string =>
+    unit === 'USDT' ? formatMoney(value) : formatQuantity(value)
+  const totalText = total.total === null
+    ? unavailable
+    : `${formatValue(total.total, total.unit)} ${total.unit}`
   return <div className="retrospect-overview__total" data-overview-caliber={total.caliber}>
     <div className="retrospect-overview__total-head">
       <span className="retrospect-overview__total-label">{t(props.titleKey)}</span>
@@ -51,7 +55,7 @@ function TotalBlock(props: Readonly<{
       {total.components.map((component) => {
         const name = props.nameOf(component.exchangeId)
         const value = component.availability === 'available' && component.value !== null
-          ? `${formatMoney(component.value)} ${component.unit ?? ''}`.trim()
+          ? `${formatValue(component.value, component.unit ?? null)} ${component.unit ?? ''}`.trim()
           : unavailable
         const reasons = component.missingReasons.length > 0
           ? reasonsText(t, component.missingReasons)

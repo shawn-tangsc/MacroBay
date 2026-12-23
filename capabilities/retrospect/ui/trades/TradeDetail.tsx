@@ -98,12 +98,13 @@ export function TradeDetail(props: TradeDetailProps): ReactElement {
         : fact('retrospect.trades.detail.fact.closed', formatTime(trade.closedAt, 'minute'))}
       {held === null ? null : fact('retrospect.trades.detail.fact.held', held)}
       {fact('retrospect.trades.detail.fact.qtyOpened', quantityWithAsset(t, trade.quantities.opened, detail.baseAsset))}
-      {fact('retrospect.trades.detail.fact.qtyClosed',
+      {trade.closedAt === null ? null : fact('retrospect.trades.detail.fact.qtyClosed',
         quantityWithAsset(t, trade.quantities.closed, detail.baseAsset))}
       {fact('retrospect.trades.detail.fact.remaining',
         quantityWithAsset(t, trade.quantities.remaining, detail.baseAsset))}
       {fact('retrospect.trades.detail.fact.avgEntry', priceText(trade.entryPrice))}
-      {fact('retrospect.trades.detail.fact.avgExit', priceText(trade.exitPrice))}
+      {trade.closedAt === null ? null
+        : fact('retrospect.trades.detail.fact.avgExit', priceText(trade.exitPrice))}
     </section>
 
     <section className="retrospect-trade-pnl" aria-label={t('retrospect.trades.detail.realized')}>

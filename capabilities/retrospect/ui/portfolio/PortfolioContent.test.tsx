@@ -538,4 +538,36 @@ describe('午马驾驶舱抽屉（首页节点 / 殿里 / 顶部按钮同一只�
     expect(host.textContent).toContain('强平价 不可用')
     expect(host.textContent).not.toContain('instrument-metadata-unavailable')
   })
+
+  it('总览组成单位非 USDT（如 BUSD）按数量规则格式化，不套用 USDT 金额规则', async () => {
+    const state = stateOf([
+      slotOf({ exchangeId: 'binance', hasCredentials: true, status: 'ready', enabled: true, connectionId: 'binance-primary' })
+    ])
+    const connections: PortfolioConnectionView[] = [{
+      connectionId: 'binance-primary', exchangeId: 'binance', displayName: { 'zh-CN': '币安', 'en-US': 'Binance' },
+      observedAt: READ_AT, fetchedAt: READ_AT, freshness: 'fresh', availability: 'fresh', snapshotStatus: 'complete',
+      missingReasons: [], lastErrorCode: null, historical: false, accounts: []
+    }]
+    const base = emptyOverview()
+    const overview: PortfolioOverview = {
+      ...base,
+      derivativeEquity: {
+        ...base.derivativeEquity,
+        unit: 'BUSD',
+        total: '0.012345',
+        availability: 'complete',
+        components: [{
+          exchangeId: 'binance', connectionId: 'binance-primary', value: '0.012345',
+          unit: 'BUSD', availability: 'available', freshness: 'fresh', missingReasons: []
+        }]
+      }
+    }
+    stubGetState(state, {
+      readAt: READ_AT, connections, coinGroups: [], unmapped: [], unsupported: [], overview
+    })
+    const host = await mount(<PortfolioDrawer onClose={() => undefined} />)
+    await waitFor(() => host.textContent?.includes('总览') ?? false)
+    expect(host.textContent).toContain('0.01235 BUSD')
+    expect(host.textContent).not.toContain('0.012345')
+  })
 })

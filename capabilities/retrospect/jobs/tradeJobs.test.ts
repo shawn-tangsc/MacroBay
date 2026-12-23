@@ -186,6 +186,22 @@ describe('交易任务定义与注册（B3-3a）', () => {
       level: 'warn',
       message: 'retrospect.trade-sync result=failed connectionId=okx-primary reason=source-unreadable'
     }])
+
+    const skippedService2 = serviceOf({
+      syncTrades: vi.fn(async () => ({
+        ok: true as const,
+        skippedSymbols: [{ marketKind: 'derivative' as const, symbol: 'BTCUSD_PERP', reason: 'unsupported-symbol' as const }]
+      }))
+    })
+    const fake4 = fakeRuntime()
+    registerRetrospectTradeJobs(skippedService2, fake4.runtime)
+    const withSkipped = contextOf('run-skipped-symbol')
+    await fake4.handlers.get('retrospect.trade-sync')!({ connectionId: 'okx-primary' }, withSkipped.context)
+    expect(withSkipped.logs).toEqual([{
+      level: 'info',
+      message: 'retrospect.trade-sync result=succeeded connectionId=okx-primary skipped=1 skippedSymbols=derivative:BTCUSD_PERP:unsupported-symbol'
+    }])
+    expect(withSkipped.logs).toHaveLength(1)
   })
 
   it('保留期清理 handler 只调 pruneSyncRuns 并写结论；失败写失败计数', async () => {

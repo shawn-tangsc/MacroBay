@@ -107,4 +107,23 @@ describe('retrospect 两语文案表', () => {
       }
     }
   })
+
+  it('设置面采集节奏四键按 5b834a7/§6.28 定稿逐字，且无旧 15 秒/15s 残留', () => {
+    const zh = retrospectText['zh-CN']
+    const en = retrospectText['en-US']
+    expect(zh['retrospect.settings.strategy.manualDesc']).toBe('只在你点「刷新快照」或「重同步交易」时更新；账户快照与交易同步都不自动更新。')
+    expect(zh['retrospect.settings.strategy.balancedDesc']).toBe('每 5 分钟刷新账户快照；交易同步开启时每 1 分钟拉取成交和收入。')
+    expect(zh['retrospect.settings.strategy.realtimeDesc']).toBe('每 5 分钟刷新账户快照；交易同步开启时每 1 分钟更新成交（有实时流的连接走推送并每 1 分钟用接口兜底）；对账约每 15 分钟一次。')
+    expect(zh['retrospect.settings.pollLine']).toBe('交易同步开启时每 1 分钟轮询一次，v1 不建私有流。')
+    expect(en['retrospect.settings.strategy.manualDesc']).toBe('Updates only when you choose Refresh snapshot or Resync trades; neither account snapshots nor trade sync update automatically.')
+    expect(en['retrospect.settings.strategy.balancedDesc']).toBe('Refreshes account snapshots every 5 minutes; fetches fills and income every minute when trade sync is on.')
+    expect(en['retrospect.settings.strategy.realtimeDesc']).toBe('Refreshes account snapshots every 5 minutes. When trade sync is on, fills update every minute (connections with a live stream use the stream plus a once-a-minute REST fallback); reconciliation runs about every 15 minutes.')
+    expect(en['retrospect.settings.pollLine']).toBe('Polls every minute when trade sync is on; no private stream in v1.')
+    for (const text of [zh['retrospect.settings.strategy.manualDesc']!, zh['retrospect.settings.strategy.balancedDesc']!, zh['retrospect.settings.strategy.realtimeDesc']!, zh['retrospect.settings.pollLine']!]) {
+      expect(text).not.toContain('15 秒')
+    }
+    for (const text of [en['retrospect.settings.strategy.manualDesc']!, en['retrospect.settings.strategy.balancedDesc']!, en['retrospect.settings.strategy.realtimeDesc']!, en['retrospect.settings.pollLine']!]) {
+      expect(text).not.toContain('15 seconds')
+    }
+  })
 })

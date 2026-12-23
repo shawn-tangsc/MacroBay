@@ -11,26 +11,7 @@ export const retrospectActorDeclaration: WorkLogActorDeclaration = {
   "enabled": true,
   "payloadSchemaVersion": 1,
   "payload": {
-    "fields": [
-      {
-        "name": "connection",
-        "records": "这条快照同步属于哪条连接（connectionId + 交易所）",
-        "whenMissing": "unavailable",
-        "visible": true,
-        "labelKeys": [
-          "pages.intelligence.portal.dashboard.workLog.field.horse.connection"
-        ]
-      },
-      {
-        "name": "reasons",
-        "records": "未成功时的原因码列表（闭集），不记正文与凭据",
-        "whenMissing": "empty",
-        "visible": true,
-        "labelKeys": [
-          "pages.intelligence.portal.dashboard.workLog.field.horse.reasons"
-        ]
-      }
-    ]
+    "fields": []
   },
   "writePoints": [],
   "eventKinds": [

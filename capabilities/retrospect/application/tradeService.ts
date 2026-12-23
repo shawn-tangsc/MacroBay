@@ -26,8 +26,8 @@ import { shouldAdvanceBackfill, syncConnectionTradeData, type TradeSyncMode } fr
 import { createTradeStreamManager } from './tradeStreamManager'
 
 export type TradeSyncOutcome =
-  | Readonly<{ ok: true }>
-  | Readonly<{ ok: false; errorCode: RetrospectCommandErrorCode }>
+  | Readonly<{ ok: true; skippedSymbols?: readonly import('./tradeFetch').SkippedSymbol[] }>
+  | Readonly<{ ok: false; errorCode: RetrospectCommandErrorCode; skippedSymbols?: readonly import('./tradeFetch').SkippedSymbol[] }>
 
 export type TradeService = Readonly<{
   syncConnectionTrades: (connectionId: string, mode: TradeSyncMode) => Promise<TradeSyncOutcome>
@@ -234,9 +234,12 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
           }))
           deps.log?.('info', 'retrospect.trades.synced', {
             connectionId, exchangeId: record.exchangeId, mode: effectiveMode,
-            fetched: outcome.counts.fetched, inserted: outcome.counts.inserted
+            fetched: outcome.counts.fetched, inserted: outcome.counts.inserted,
+            ...(outcome.skippedSymbols.length === 0 ? {} : {
+              skipped: outcome.skippedSymbols.length, skippedSymbols: outcome.skippedSymbols
+            })
           })
-          return { ok: true }
+          return { ok: true, ...(outcome.skippedSymbols.length === 0 ? {} : { skippedSymbols: outcome.skippedSymbols }) }
         }
         const errorCode = outcome.reasonCodes[0] ?? 'source-unreadable'
         await deps.writeHealth(connectionId, (previous) => Object.freeze({
@@ -246,7 +249,10 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
         deps.log?.('warn', 'retrospect.trades.sync-failed', {
           connectionId, exchangeId: record.exchangeId, mode: effectiveMode, reason: errorCode
         })
-        return { ok: false, errorCode }
+        return {
+          ok: false, errorCode,
+          ...(outcome.skippedSymbols.length === 0 ? {} : { skippedSymbols: outcome.skippedSymbols })
+        }
       } catch {
         const errorCode = 'source-unreadable' as const
         await deps.writeHealth(connectionId, (previous) => Object.freeze({
