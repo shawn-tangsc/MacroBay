@@ -86,3 +86,22 @@
 
 /* 平台 tabs.css 的 .tabs 带 flex-direction:column；工作台这两个页签是横排按钮，必须显式改回 row */
 .dragon-wb .tabs{flex-direction:row;flex-wrap:nowrap;}
+
+/* 接下来事件头压成一行：标题 + 级别 + 日期/倒计时/状态同排，右侧对齐，不再折成两行 */
+.dragon-wb.is-land #scen .scen-title,
+.dragon-wb.is-sq #scen .scen-title,
+.dragon-wb.is-port #scen .scen-title{
+  display:flex !important;flex-direction:row !important;flex-wrap:nowrap !important;
+  align-items:baseline !important;gap:3px 8px !important;}
+.dragon-wb.is-land #scen .scen-title > b,
+.dragon-wb.is-sq #scen .scen-title > b,
+.dragon-wb.is-port #scen .scen-title > b{
+  min-width:0;white-space:nowrap !important;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;}
+.dragon-wb.is-land #scen .scen-title > .tag,
+.dragon-wb.is-sq #scen .scen-title > .tag,
+.dragon-wb.is-port #scen .scen-title > .tag{flex:0 0 auto;}
+.dragon-wb.is-land #scen .scen-when,
+.dragon-wb.is-sq #scen .scen-when,
+.dragon-wb.is-port #scen .scen-when{
+  grid-column:auto !important;grid-row:auto !important;justify-self:auto !important;
+  width:auto !important;margin-left:auto !important;white-space:nowrap !important;flex:0 0 auto;}
