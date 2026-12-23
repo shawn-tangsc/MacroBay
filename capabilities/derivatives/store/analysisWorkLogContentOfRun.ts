@@ -11,6 +11,10 @@ import {
   type AnalysisWorkLogContent,
   type AnalysisWorkLogReading
 } from './analysisWorkLogContent'
+import {
+  positioningJudgementFromFacts,
+  type PositioningJudgement
+} from '../analysis/positioningJudgement'
 
 /**
  * 殿上「戌狗 · 永续持仓 / 资金费率」运行行（`ai-action`）的对象与摘要（Chief 2026-12-11）。
@@ -37,9 +41,16 @@ export function analysisWorkLogRunContent(input: Readonly<{
   moduleId: string
   readings: readonly AnalysisWorkLogReading[]
   conclusion?: Readonly<{ summary?: string }>
+  /** X7：规则代码生成的判断底稿；只随有读数的记录写入（no-reading 行保持空对象）。 */
+  judgement?: PositioningJudgement
 }>): AnalysisWorkLogRunContent {
   const content = analysisWorkLogContent(input)
-  return withoutNamedPlaceholder(content)
+  const base = withoutNamedPlaceholder(content)
+  if (input.judgement === undefined || base.payload.completeness === 'no-reading') return base
+  return Object.freeze({
+    titleParams: base.titleParams,
+    payload: Object.freeze({ ...base.payload, judgement: input.judgement })
+  })
 }
 
 /** 从快照事实（JSON 已解析或内存数组）取本线要的读数；不造数、不过手别人的指标。 */
@@ -76,11 +87,18 @@ export function analysisWorkLogContentOfRun(
   if (!OWNED_MODULES.has(moduleId)) return undefined
 
   const snapshotId = typeof run.snapshot_id === 'string' ? run.snapshot_id : ''
-  const readings = snapshotId === '' ? [] : readingsOf(database, snapshotId)
+  const facts = snapshotId === '' ? [] : factsOf(database, snapshotId)
+  const readings = analysisWorkLogReadingsFromFacts(facts)
+  const triggerKey = typeof run.trigger_key === 'string' ? run.trigger_key : undefined
+  const judgement = positioningJudgementFromFacts({
+    facts,
+    ...(triggerKey === undefined ? {} : { triggerKey })
+  })
   const conclusion = conclusionOf(database, runId, summary)
   return analysisWorkLogRunContent({
     moduleId,
     readings,
+    ...(judgement === undefined ? {} : { judgement }),
     ...(conclusion === undefined ? {} : { conclusion })
   })
 }
@@ -99,8 +117,8 @@ function withoutNamedPlaceholder(content: AnalysisWorkLogContent): AnalysisWorkL
   })
 }
 
-/** 这次运行自己快照里的读数：只取本线认的那几个指标，别的模块的事实一律不过手。 */
-function readingsOf(database: DatabaseSync, snapshotId: string): readonly AnalysisWorkLogReading[] {
+/** 这次运行自己快照里的原始事实；判断底稿与读数都从这一份来，不另取数。 */
+function factsOf(database: DatabaseSync, snapshotId: string): readonly unknown[] {
   const snapshot = database.prepare('select facts_json from mi_analysis_snapshots where id = ? limit 1').get(snapshotId) as Record<string, unknown> | undefined
   if (snapshot === undefined || typeof snapshot.facts_json !== 'string') return []
   let facts: unknown
@@ -109,7 +127,7 @@ function readingsOf(database: DatabaseSync, snapshotId: string): readonly Analys
   } catch {
     return []
   }
-  return analysisWorkLogReadingsFromFacts(facts)
+  return Array.isArray(facts) ? facts : []
 }
 
 /** 结论只用这次运行自己的那句；读不到就不拼第二行，不拿别的运行凑。 */

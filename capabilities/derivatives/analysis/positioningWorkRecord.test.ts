@@ -118,6 +118,35 @@ describe('W2 derivatives buildWorkRecord / 内容 provider', () => {
     database.close()
   })
 
+  it('writes the rule-generated judgement (X7) into payload, never from the model', () => {
+    const record = buildPositioningWorkRecord(context())!
+    const judgement = record.payload?.judgement as Record<string, unknown>
+    expect(judgement.schemaVersion).toBe(1)
+    expect(judgement.triggerType).toBe('oi-flush')
+    expect(judgement.triggerStrength).toBeNull()
+    expect(judgement.positionState).toMatchObject({
+      BTC: { state: 'short-covering', missing: [] },
+      ETH: { state: 'new-long', missing: [] }
+    })
+    expect(judgement.watch).toHaveLength(3)
+    expect((judgement.watch as readonly Record<string, unknown>[])[0]).toMatchObject({
+      readingKey: 'funding-estimated-rate-percent'
+    })
+    expect((judgement.watch as readonly Record<string, unknown>[])[2]).toMatchObject({
+      readingKey: 'liquidation-band-below-distance-pct'
+    })
+    expect(judgement.scope).toEqual({ venue: 'binance-usdm-futures', assets: ['BTC', 'ETH'], window: '24h' })
+    expect(judgement.asOf).toBe(snapshot.facts[0] ? (snapshot.facts[0] as { asOf?: string }).asOf : undefined)
+  })
+
+  it('keeps the no-reading row clean: no judgement key when there are no facts', () => {
+    const record = buildPositioningWorkRecord({
+      ...context(),
+      snapshot: { ...snapshot, facts: [] } as never
+    })!
+    expect(record.payload).toEqual({ completeness: 'no-reading' })
+  })
+
   it('两条分析身份 base 都挂上 buildWorkRecord', () => {
     for (const contribution of derivativesAnalysisHookContributions) {
       expect(contribution.base?.buildWorkRecord).toBe(buildPositioningWorkRecord)

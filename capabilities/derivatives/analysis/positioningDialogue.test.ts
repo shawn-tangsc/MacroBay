@@ -7,11 +7,10 @@ import { derivativesAnalysisVocabulary } from './analysisVocabulary'
 import { positioningNarrativeSectionLabels, positioningProfile } from './positioningProfile'
 
 /**
- * 戌狗六问的配置与对话守卫（B4-4 从产品 `analysisSessionProfilesPositioning.test.ts` 迁回）。
+ * 戌狗四问的配置与对话守卫（2026-12-24 新输出口径）。
  *
- * 能力包只经平台 `runSessionDialogueForProfile` 跑 positioningProfile，不再 import 产品
- * 对话适配器（`analysisSessionDialogueExecution` / `analysisSessionDialogueRecord` /
- * `analysisSessionDialoguePrototype`）：题面/白名单/四段映射归本包，对话引擎归平台。
+ * 四块：建议 → 依据（仓位状态）→ 要盯的三件事 → 什么情况下改口；
+ * 没有方向问（chip）、没有「建议 / 避免」两行动作问、没有环境三件套。
  */
 
 const fact = (metric: string, value: number | string, unit: string | null, subject = 'BTC'): SessionDialogueEngineFact => ({
@@ -19,7 +18,6 @@ const fact = (metric: string, value: number | string, unit: string | null, subje
   sourceLabel: '来源', factId: `f-${metric}-${subject}`, evidenceRefId: `e-${metric}-${subject}`
 })
 
-/** 那次失败运行的读数形状，加上环境三块与一条代币化纳指（用来证明价格只取币）。 */
 const positioningFacts: readonly SessionDialogueEngineFact[] = [
   fact('open-interest-notional-usd', 5_254_000_000, 'USD', 'BTC'),
   fact('open-interest-change-24h-pct', 1.66, 'percent', 'BTC'),
@@ -27,14 +25,16 @@ const positioningFacts: readonly SessionDialogueEngineFact[] = [
   fact('open-interest-change-24h-pct', 5.33, 'percent', 'ETH'),
   fact('funding-rate-percent', 0.007514, 'percent', 'BTC'),
   fact('funding-rate-percent', -0.000422, 'percent', 'ETH'),
-  fact('positioning-state', 'refilling', null, 'BTC'),
   fact('price-return-24h', 3.7, 'percent', 'BTC'),
-  fact('price-return-2h', 0.4, 'percent', 'BTC'),
   fact('price-return-24h', -0.28, 'percent', 'QQQUSDT'),
-  fact('change-1d-usd', -120_000_000, 'USD', 'stablecoins'),
-  fact('etf-net-flow-usd', 84_000_000, 'USD', 'BTC'),
-  fact('event-name', '零售销售(年率)', null, 'economic-indicator'),
-  fact('scheduled-at', '2026-12-07T05:00:00.000Z', 'UTC', 'economic-indicator'),
+  fact('long-short-ratio-top-position', 1.6476, null, 'BTC'),
+  fact('long-short-ratio-top-account', 2.1368, null, 'BTC'),
+  fact('long-short-ratio-all-account', 1.9621, null, 'BTC'),
+  fact('footprint-densest-low-usd', 44400, 'USD', 'BTC'),
+  fact('footprint-densest-high-usd', 44700, 'USD', 'BTC'),
+  fact('footprint-densest-share-percent', 12.5, 'percent', 'BTC'),
+  fact('footprint-densest-distance-pct', 2.5, 'percent', 'BTC'),
+  // 环境三件套已不在白名单里；放一条进去证明它不会被带进任一段。
   fact('fear-greed-band', 'neutral', null, 'fear-greed-index')
 ]
 
@@ -44,12 +44,10 @@ const subjectsOf = (id: string): readonly string[] | undefined =>
   positioningProfile.questions.find(question => question.id === id)?.subjects
 
 const answers = [
-  'BTC 持仓 52.54 亿美元、24 小时 +1.66%，价格 24 小时 +3.7%，价涨仓增＝新多进场；ETH 持仓 +5.33%，同向。',
-  'BTC 费率 0.007514%、ETH −0.000422%：正费率多头付空头，负费率空头付多头；相对中性水平偏松，不接近拥挤。',
-  '资金面：稳定币净流出、BTC 现货 ETF 净流入；宏观：最近一场是零售销售，05:00 公布；情绪不在极值档。',
-  '接下来看持仓是否继续缩、下一次结算费率是否延续这个符号；不再同向就是这次判断失效。',
-  '局面：杠杆在加、费率不紧。\n建议：分批减仓，等确认。\n避免：不追第一根放量。',
-  '方向：震荡｜置信度：中'
+  'BTC 新多：别追多；有多单的降杠杆；空仓等 OI 转减。ETH 新多，同法。',
+  'BTC 新多：持仓 52.54 亿美元、24 小时 +1.66%，价格 24 小时 +3.7%；费率 0.007514% 偏松；大户持仓比 1.6476。ETH 同向。',
+  '下一次结算时间这次没给到（具名缺口）；盯持仓 24 小时 +1.66% 与价格 24 小时 +3.7% 是否同向；强平带距离这次没给到（具名缺口）。',
+  '持仓或价格任一转向：由加仓转去杠杆，或价格由涨转跌，就改口。'
 ]
 
 async function runPositioning() {
@@ -78,42 +76,47 @@ async function runPositioning() {
 }
 
 describe('戌狗：问法要引用的读数必须在白名单里', () => {
-  it('第一问带持仓与价格两条腿，价格只要 24 小时', () => {
+  it('第一问带杠杆面读数，价格只要 24 小时，标的只限 BTC/ETH', () => {
     const metrics = metricsOf('previous')
-    for (const metric of ['open-interest-notional-usd', 'open-interest-change-24h-pct', 'price-return-24h']) {
+    for (const metric of ['open-interest-notional-usd', 'open-interest-change-24h-pct', 'price-return-24h', 'funding-rate-percent']) {
       expect(metrics).toContain(metric)
     }
     expect(metrics).not.toContain('price-return-2h')
     expect(subjectsOf('previous')).toEqual(['BTC', 'ETH'])
   })
 
-  it('第二问只讲费率：白名单就是费率与组合态', () => {
+  it('第二问是依据：带持仓、价格、费率与三条多空比，不带旧组合态', () => {
     const metrics = metricsOf('judgement')
     expect(metrics).toContain('funding-rate-percent')
-    expect(metrics).toContain('positioning-state')
     expect(metrics).toContain('price-return-24h')
-    expect(metrics).not.toContain('open-interest-change-24h-pct')
+    expect(metrics).toContain('long-short-ratio-top-position')
+    expect(metrics).not.toContain('positioning-state')
   })
 
-  it('第三问的环境三块都在白名单里', () => {
-    const metrics = metricsOf('transmission')
+  it('环境三件套不在任何一个问的白名单里，也没有 transmission 这一问', () => {
+    const all = positioningProfile.questions.flatMap(question => question.metrics)
     for (const metric of ['change-1d-usd', 'etf-net-flow-usd', 'event-name', 'scheduled-at', 'fear-greed-band']) {
-      expect(metrics).toContain(metric)
+      expect(all).not.toContain(metric)
+    }
+    expect(positioningProfile.questions.some(question => question.id === 'transmission')).toBe(false)
+  })
+
+  it('四段映射：每块只取自己那一问', () => {
+    const sections = positioningProfile.narrative.sections
+    for (const key of ['previous', 'judgement', 'expectation', 'plan'] as const) {
+      expect(sections.find(section => section.key === key)?.from).toEqual([key])
     }
   })
 
-  it('四段映射：费率段只含费率，环境与「盯什么」合成一段', () => {
-    const sections = positioningProfile.narrative.sections
-    expect(sections.find(section => section.key === 'judgement')?.from).toEqual(['judgement'])
-    expect(sections.find(section => section.key === 'expectation')?.from).toEqual(['transmission', 'expectation'])
-  })
-
-  it('照问法作答不会被判「查无出处」，整条不失败', async () => {
+  it('照问法作答不会被判「查无出处」，整条不失败，且没有方向 / 两行动作', async () => {
     const { result } = await runPositioning()
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
-    expect(String(result.narrative.previous)).toContain('价涨仓增')
-    expect(String(result.narrative.judgement)).not.toContain('持仓')
+    expect(String(result.narrative.previous)).toContain('别追多')
+    expect(String(result.narrative.judgement)).toContain('新多')
+    expect(result.narrative.direction).toBeUndefined()
+    expect(result.narrative.confidence).toBeUndefined()
+    expect(result.sessionPlan).toBeUndefined()
   })
 
   it('时间轴那一行的四段用戌狗自己那套标题', async () => {
@@ -121,18 +124,12 @@ describe('戌狗：问法要引用的读数必须在白名单里', () => {
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
     const labels = positioningNarrativeSectionLabels['zh-CN']
-    const body = [
-      `${labels.previous}\n${result.narrative.previous}`,
-      `${labels.judgement}\n${result.narrative.judgement}`,
-      `${labels.expectation}\n${result.narrative.expectation}`,
-      `${labels.plan}\n建议：${result.sessionPlan?.suggested}\n避免：${result.sessionPlan?.avoid}`
-    ].join('\n\n')
-    expect(body).toContain('持仓与价格')
-    expect(body).toContain('费率与拥挤')
-    expect(body).not.toContain('过去 8 小时')
+    expect(labels).toEqual({ previous: '建议', judgement: '依据', expectation: '要盯的三件事', plan: '什么情况下改口' })
+    expect(String(result.narrative.judgement)).toContain('0.007514%')
+    expect(String(result.narrative.expectation)).toContain('具名缺口')
   })
 
-  it('第一问的读数里没有代币化纳指', async () => {
+  it('读数里没有代币化纳指', async () => {
     const { prompts } = await runPositioning()
     const first = prompts[0] ?? ''
     const readings = first.split('\n').filter(line => line.includes('价格收益'))
@@ -142,27 +139,39 @@ describe('戌狗：问法要引用的读数必须在白名单里', () => {
   })
 })
 
-describe('戌狗：精度与不取平均的要求写在问法里', () => {
+describe('戌狗：新口径写进问法里', () => {
   const questionOf = (id: string) => positioningProfile.questions.find(question => question.id === id)
 
-  it('第一问要求照抄给到的位数，三条多空比不许平均成一个数', () => {
+  it('第一问：建议优先、动作句、不写方向词', () => {
     const question = questionOf('previous')
-    expect(question?.zh).toContain('每个数按给到的原样精度写')
-    expect(question?.zh).toContain('不凑整、不补 0、不把三条平均成一个数')
-    expect(question?.en).toContain('no rounding, no padding zeros, never averaged into one number')
+    expect(question?.zh).toContain('第一句就是动作句')
+    expect(question?.zh).toContain('不写行情方向词')
+    expect(question?.en).toContain('no market-direction words')
   })
 
-  it('第一问：两个资产不同象限就分两段，不许取平均', () => {
+  it('第一问：照抄给到的位数，三条多空比不许平均成一个数', () => {
+    const question = questionOf('previous')
+    expect(question?.zh).toContain('不凑整、不补 0')
+    expect(question?.zh).toContain('三条多空比不许平均成一个数')
+    expect(question?.en).toContain('never average the three into one number')
+  })
+
+  it('两个资产不同象限就分开，不许取平均', () => {
     const question = questionOf('previous')
     expect(question?.zh).toContain('不许取平均')
-    expect(question?.zh).toContain('「两者整体」')
-    expect(question?.en).toContain('never averaged, never folded into one "overall" sentence')
+    expect(question?.zh).toContain('两者整体')
+    expect(question?.en).toContain('never average them')
   })
 
-  it('第二问：费率必须带符号，0.000178% 不许写成 0%', () => {
+  it('第二问：仓位状态五档与费率必须带符号', () => {
     const question = questionOf('judgement')
-    expect(question?.zh).toContain('费率值必须带符号、按给到的原样精度写')
-    expect(question?.zh).toContain('0.000178% 不许写成 0% 或 0.00%')
-    expect(question?.en).toContain('0.000178% must never become 0% or 0.00%')
+    for (const state of ['新多', '空头回补', '新空', '多头被清', '判不出']) expect(question?.zh).toContain(state)
+    expect(question?.zh).toContain('0.000178% 不许写成 0%')
+  })
+
+  it('第三问要带数、距离、时间；第四问是可核对条件且是散文', () => {
+    expect(questionOf('expectation')?.zh).toContain('带数、距离、时间')
+    expect(questionOf('plan')?.zh).toContain('可核对的条件')
+    expect(questionOf('plan')?.shape).toBe('prose')
   })
 })

@@ -232,7 +232,293 @@
         "object": "BTC 永续 · 费率 +0.0062%"
       },
       "payload": {
-        "summary": "正费率：多头付给空头；可去驾驶舱「成本」段核对"
+        "summary": "正费率：多头付给空头；可去驾驶舱「成本」段核对",
+        "judgement": {
+          "schemaVersion": 1,
+          "triggerType": "funding-sign-flip",
+          "triggerStrength": null,
+          "positionState": {
+            "BTC": {
+              "state": "short-covering",
+              "missing": [],
+              "inputs": {
+                "openInterestChange24hPct": -6.5,
+                "priceReturn24hPct": 2
+              }
+            },
+            "ETH": {
+              "state": "new-long",
+              "missing": [],
+              "inputs": {
+                "openInterestChange24hPct": 6.4,
+                "priceReturn24hPct": 2
+              }
+            }
+          },
+          "watch": [
+            {
+              "readingKey": "funding-estimated-rate-percent",
+              "unit": "percent",
+              "assets": {
+                "BTC": {
+                  "state": "unavailable",
+                  "reason": "not-in-snapshot"
+                },
+                "ETH": {
+                  "state": "unavailable",
+                  "reason": "not-in-snapshot"
+                }
+              }
+            },
+            {
+              "readingKey": "open-interest-change-24h-pct",
+              "unit": "percent",
+              "assets": {
+                "BTC": {
+                  "state": "available",
+                  "value": -6.5,
+                  "observedAt": "2026-12-19T23:45:00.000Z"
+                },
+                "ETH": {
+                  "state": "available",
+                  "value": 6.4,
+                  "observedAt": "2026-12-19T23:45:00.000Z"
+                }
+              }
+            },
+            {
+              "readingKey": "liquidation-band-below-distance-pct",
+              "unit": "percent",
+              "assets": {
+                "BTC": {
+                  "state": "unavailable",
+                  "reason": "not-in-snapshot"
+                },
+                "ETH": {
+                  "state": "unavailable",
+                  "reason": "not-in-snapshot"
+                }
+              }
+            }
+          ],
+          "flipConditions": [
+            {
+              "asset": "BTC",
+              "readingKey": "open-interest-change-24h-pct",
+              "op": "gte",
+              "threshold": 0,
+              "intent": "state-exit"
+            },
+            {
+              "asset": "BTC",
+              "readingKey": "price-return-24h",
+              "op": "lte",
+              "threshold": 0,
+              "intent": "state-exit"
+            },
+            {
+              "asset": "ETH",
+              "readingKey": "open-interest-change-24h-pct",
+              "op": "lte",
+              "threshold": 0,
+              "intent": "state-exit"
+            },
+            {
+              "asset": "ETH",
+              "readingKey": "price-return-24h",
+              "op": "lte",
+              "threshold": 0,
+              "intent": "state-exit"
+            }
+          ],
+          "readingRefs": [
+            {
+              "metric": "open-interest-notional-usd",
+              "subject": "BTC",
+              "value": 8940000000,
+              "unit": "USD",
+              "observedAt": "2026-12-19T23:45:00.000Z",
+              "sourceId": "binance-futures-positioning"
+            },
+            {
+              "metric": "open-interest-notional-usd",
+              "subject": "ETH",
+              "value": 2460000000,
+              "unit": "USD",
+              "observedAt": "2026-12-19T23:45:00.000Z",
+              "sourceId": "binance-futures-positioning"
+            },
+            {
+              "metric": "open-interest-change-24h-pct",
+              "subject": "BTC",
+              "value": -6.5,
+              "unit": "percent",
+              "observedAt": "2026-12-19T23:45:00.000Z",
+              "sourceId": "binance-futures-positioning"
+            },
+            {
+              "metric": "open-interest-change-24h-pct",
+              "subject": "ETH",
+              "value": 6.4,
+              "unit": "percent",
+              "observedAt": "2026-12-19T23:45:00.000Z",
+              "sourceId": "binance-futures-positioning"
+            },
+            {
+              "metric": "price-return-24h",
+              "subject": "BTC",
+              "value": 2,
+              "unit": "percent",
+              "observedAt": "2026-12-20T00:00:00.000Z",
+              "sourceId": "binance-futures-positioning"
+            },
+            {
+              "metric": "price-return-24h",
+              "subject": "ETH",
+              "value": 2,
+              "unit": "percent",
+              "observedAt": "2026-12-20T00:00:00.000Z",
+              "sourceId": "binance-futures-positioning"
+            },
+            {
+              "metric": "funding-rate-percent",
+              "subject": "BTC",
+              "value": 0.0062,
+              "unit": "percent",
+              "observedAt": "2026-12-20T00:00:00.000Z",
+              "sourceId": "binance-futures-positioning"
+            },
+            {
+              "metric": "funding-rate-percent",
+              "subject": "ETH",
+              "value": -0.0031,
+              "unit": "percent",
+              "observedAt": "2026-12-20T00:00:00.000Z",
+              "sourceId": "binance-futures-positioning"
+            },
+            {
+              "metric": "long-short-ratio-top-position",
+              "subject": "BTC",
+              "value": 1.6476,
+              "unit": null,
+              "observedAt": "2026-12-19T23:00:00.000Z",
+              "sourceId": "0xrouter-futures-long-short-ratio"
+            },
+            {
+              "metric": "long-short-ratio-top-position",
+              "subject": "ETH",
+              "value": 1.7263,
+              "unit": null,
+              "observedAt": "2026-12-19T23:00:00.000Z",
+              "sourceId": "0xrouter-futures-long-short-ratio"
+            },
+            {
+              "metric": "long-short-ratio-top-account",
+              "subject": "BTC",
+              "value": 2.1368,
+              "unit": null,
+              "observedAt": "2026-12-19T23:00:00.000Z",
+              "sourceId": "0xrouter-futures-long-short-ratio"
+            },
+            {
+              "metric": "long-short-ratio-top-account",
+              "subject": "ETH",
+              "value": 2.3795,
+              "unit": null,
+              "observedAt": "2026-12-19T23:00:00.000Z",
+              "sourceId": "0xrouter-futures-long-short-ratio"
+            },
+            {
+              "metric": "long-short-ratio-all-account",
+              "subject": "BTC",
+              "value": 1.9621,
+              "unit": null,
+              "observedAt": "2026-12-19T23:00:00.000Z",
+              "sourceId": "0xrouter-futures-long-short-ratio"
+            },
+            {
+              "metric": "long-short-ratio-all-account",
+              "subject": "ETH",
+              "value": 1.6151,
+              "unit": null,
+              "observedAt": "2026-12-19T23:00:00.000Z",
+              "sourceId": "0xrouter-futures-long-short-ratio"
+            },
+            {
+              "metric": "footprint-densest-low-usd",
+              "subject": "BTC",
+              "value": 44400,
+              "unit": "USD",
+              "observedAt": "2026-12-19T23:00:00.000Z",
+              "sourceId": "0xrouter"
+            },
+            {
+              "metric": "footprint-densest-low-usd",
+              "subject": "ETH",
+              "value": 1400,
+              "unit": "USD",
+              "observedAt": "2026-12-19T23:00:00.000Z",
+              "sourceId": "0xrouter"
+            },
+            {
+              "metric": "footprint-densest-high-usd",
+              "subject": "BTC",
+              "value": 44700,
+              "unit": "USD",
+              "observedAt": "2026-12-19T23:00:00.000Z",
+              "sourceId": "0xrouter"
+            },
+            {
+              "metric": "footprint-densest-high-usd",
+              "subject": "ETH",
+              "value": 1420,
+              "unit": "USD",
+              "observedAt": "2026-12-19T23:00:00.000Z",
+              "sourceId": "0xrouter"
+            },
+            {
+              "metric": "footprint-densest-share-percent",
+              "subject": "BTC",
+              "value": 12.5,
+              "unit": "percent",
+              "observedAt": "2026-12-19T23:00:00.000Z",
+              "sourceId": "0xrouter"
+            },
+            {
+              "metric": "footprint-densest-share-percent",
+              "subject": "ETH",
+              "value": 9.1,
+              "unit": "percent",
+              "observedAt": "2026-12-19T23:00:00.000Z",
+              "sourceId": "0xrouter"
+            },
+            {
+              "metric": "footprint-densest-distance-pct",
+              "subject": "BTC",
+              "value": 112.75167785234899,
+              "unit": "percent",
+              "observedAt": "2026-12-19T23:00:00.000Z",
+              "sourceId": "0xrouter"
+            },
+            {
+              "metric": "footprint-densest-distance-pct",
+              "subject": "ETH",
+              "value": 128.8732394366197,
+              "unit": "percent",
+              "observedAt": "2026-12-19T23:00:00.000Z",
+              "sourceId": "0xrouter"
+            }
+          ],
+          "asOf": "2026-12-20T00:00:00.000Z",
+          "scope": {
+            "venue": "binance-usdm-futures",
+            "assets": [
+              "BTC",
+              "ETH"
+            ],
+            "window": "24h"
+          }
+        }
       }
     }
   }

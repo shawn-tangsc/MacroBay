@@ -80,7 +80,19 @@ describe('derivatives analysis hook contributions', () => {
         'futures-crowding-not-configured',
         'futures-crowding-unavailable',
         'futures-crowding-empty',
-        'futures-crowding-position-unknown'
+        'futures-crowding-position-unknown',
+        'derivatives-premium-index-unavailable',
+        'derivatives-premium-index-empty',
+        'derivatives-premium-index-stale',
+        'derivatives-liquidation-bands-unavailable',
+        'derivatives-liquidation-bands-empty',
+        'derivatives-liquidation-bands-stale',
+        'derivatives-liquidation-bands-estimated',
+        'derivatives-liquidation-bands-mark-price-unavailable',
+        'derivatives-percentiles-unavailable',
+        'derivatives-percentile-oi-insufficient-samples',
+        'derivatives-percentile-funding-insufficient-samples',
+        'derivatives-percentile-ratio-insufficient-samples'
       ])
       const metrics = await slots.contextMetrics?.({} as never)
       expect(metrics?.map(item => item.code)).toEqual(expect.arrayContaining([

@@ -8,6 +8,7 @@ import {
   analysisWorkLogReadingsFromFacts,
   analysisWorkLogRunContent
 } from '../store/analysisWorkLogContentOfRun'
+import { positioningJudgementFromFacts } from './positioningJudgement'
 
 const POSITIONING_MODULES = new Set(['open-interest', 'funding-rate'])
 
@@ -29,9 +30,15 @@ export function buildPositioningWorkRecord(
   const summary = typeof output?.conclusion?.summary === 'string' && output.conclusion.summary.trim() !== ''
     ? output.conclusion.summary
     : undefined
+  const judgement = positioningJudgementFromFacts({
+    facts: input.snapshot.facts,
+    ...(typeof input.run.triggerKey === 'string' ? { triggerKey: input.run.triggerKey } : {}),
+    asOf: input.snapshot.asOf
+  })
   const content = analysisWorkLogRunContent({
     moduleId,
     readings: analysisWorkLogReadingsFromFacts(input.snapshot.facts),
+    ...(judgement === undefined ? {} : { judgement }),
     ...(summary === undefined ? {} : { conclusion: { summary } })
   })
   return Object.freeze({
