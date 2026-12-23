@@ -40,28 +40,34 @@ export type UsEquityPriceBasis = Readonly<{
 
 export type PriceBasis = CryptoSpotPriceBasis | CryptoPerpPriceBasis | UsEquityPriceBasis
 
-/** 失败原因码闭集：一个原因一个码，不折成一句「没有」。 */
-export type PriceFailureReason =
-  | 'not-wired'
-  | 'source-disabled'
-  | 'credential-invalid'
-  | 'provider-rate-limited'
-  | 'provider-unavailable'
-  | 'symbol-not-in-pool'
-  | 'instrument-unsupported'
-  | 'no-quote-at-source'
-  | 'quote-stale'
-  | 'quote-closed'
-  | 'quote-pre-session'
-  | 'session-closed'
-  | 'window-crosses-close'
-  | 'session-unknown'
-  | 'session-unsupported'
-  | 'no-bar-at-or-before'
-  | 'bar-too-old'
-  | 'before-retention'
-  | 'mark-price-unavailable'
-  | 'storage-unavailable'
+/**
+ * 失败原因码闭集：一个原因一个码，不折成一句「没有」。
+ * 值即唯一来源，`PriceFailureReason` 由它派生；各能力只转出，不另抄一份。
+ */
+export const PRICE_FAILURE_REASONS = Object.freeze([
+  'not-wired',
+  'source-disabled',
+  'credential-invalid',
+  'provider-rate-limited',
+  'provider-unavailable',
+  'symbol-not-in-pool',
+  'instrument-unsupported',
+  'no-quote-at-source',
+  'quote-stale',
+  'quote-closed',
+  'quote-pre-session',
+  'session-closed',
+  'window-crosses-close',
+  'session-unknown',
+  'session-unsupported',
+  'no-bar-at-or-before',
+  'bar-too-old',
+  'before-retention',
+  'mark-price-unavailable',
+  'storage-unavailable'
+] as const)
+
+export type PriceFailureReason = (typeof PRICE_FAILURE_REASONS)[number]
 
 /** 读口能返回的时段闭集（`continuous` 只给 24/7 的币）。 */
 export type InstrumentPriceSession = 'continuous' | 'pre-market' | 'regular' | 'after-hours'

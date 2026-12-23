@@ -7,45 +7,17 @@
  * - `readPerpMarkPrice`：现价，取 `premiumIndex.markPrice`，`observedAt` 用源 `time`；
  *   源时间缺失或超过新鲜阈值回 `quote-stale`，不拿旧价顶。
  * 失败一律是 §2.7.6 的闭集原因码，不返回 undefined。
+ *
+ * 失败码闭集与 `priceBasis` 类型只有一份，已归 `shared-contracts/instrumentPrice.ts`；
+ * 这里只转出同一份定义，供本腿的类型签名与既有引用点继续使用，不再自带副本。
  */
 
-export type PerpMarkPriceAsset = 'btc' | 'eth'
+import type { CryptoPerpPriceBasis, PriceFailureReason } from '@capabilities/shared-contracts'
 
-export type CryptoPerpPriceBasis = Readonly<{
-  market: 'crypto-perp'
-  instrument: PerpMarkPriceAsset
-  sourceId: 'binance-futures-positioning'
-  venue: 'binance-usdm-futures'
-  symbol: 'BTCUSDT' | 'ETHUSDT'
-  quoteCurrency: 'USDT'
-  priceKind: 'mark-price'
-}>
+export { PRICE_FAILURE_REASONS } from '@capabilities/shared-contracts'
+export type { CryptoPerpPriceBasis, PriceFailureReason }
 
-/** §2.7.6 失败原因码闭集（与统一读口共用一套，不另造近义词）。 */
-export const PRICE_FAILURE_REASONS = [
-  'not-wired',
-  'source-disabled',
-  'credential-invalid',
-  'provider-rate-limited',
-  'provider-unavailable',
-  'symbol-not-in-pool',
-  'instrument-unsupported',
-  'no-quote-at-source',
-  'quote-stale',
-  'quote-closed',
-  'quote-pre-session',
-  'session-closed',
-  'window-crosses-close',
-  'session-unknown',
-  'session-unsupported',
-  'no-bar-at-or-before',
-  'bar-too-old',
-  'before-retention',
-  'mark-price-unavailable',
-  'storage-unavailable'
-] as const
-
-export type PriceFailureReason = (typeof PRICE_FAILURE_REASONS)[number]
+export type PerpMarkPriceAsset = CryptoPerpPriceBasis['instrument']
 
 export type PerpMarkPriceAtReading =
   | Readonly<{
