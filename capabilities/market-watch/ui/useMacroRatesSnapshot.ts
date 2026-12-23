@@ -120,11 +120,13 @@ export function useMacroRatesSnapshot({ client, disabled = false, refreshToken =
 
     const poll = async (): Promise<void> => {
       attempt += 1
+      const attemptNo = attempt
       const startedAt = Date.now()
-      logDashboardReadTrace({ card: 'ust-rates', phase: 'read-start', gate: 'open', attempt, sinceMountMs: sinceMountMs() })
-      try {
-        const result = await withQueryDeadline(client.query())
-        if (!active) return
+      logDashboardReadTrace({ card: 'ust-rates', phase: 'read-start', gate: 'open', attempt: attemptNo, sinceMountMs: sinceMountMs() })
+      let applied = false
+      const settle = (result: MacroRatesSnapshotView): void => {
+        if (!active || applied) return
+        applied = true
         settled = true
         clearTimeout(capTimer)
         // 第一次清除：拿到了答案（无论 available / empty / unavailable）。迟到的成功也走这里。
@@ -136,12 +138,19 @@ export function useMacroRatesSnapshot({ client, disabled = false, refreshToken =
           card: 'ust-rates',
           phase: 'read-settle',
           gate: 'open',
-          attempt,
+          attempt: attemptNo,
           sinceMountMs: sinceMountMs(),
           ok: result.state !== 'unavailable',
           reason: result.state,
           durationMs: Date.now() - startedAt
         })
+      }
+      const query = client.query()
+      // 冷启动时主进程正忙，invoke 可能超过 10 秒才回。墙钟只能让界面先落可重试状态，
+      // 已经发出的读不能丢：它稍后回来仍然要落成 ready（否则第一次进页面就一直是读不到）。
+      void query.then((result) => { settle(result) }, () => undefined)
+      try {
+        settle(await withQueryDeadline(query))
       } catch (error) {
         if (!active) return
         const timedOut = error instanceof QueryDeadlineError
@@ -149,7 +158,7 @@ export function useMacroRatesSnapshot({ client, disabled = false, refreshToken =
           card: 'ust-rates',
           phase: 'read-settle',
           gate: 'open',
-          attempt,
+          attempt: attemptNo,
           sinceMountMs: sinceMountMs(),
           ok: false,
           reason: timedOut ? 'timeout' : 'error',
@@ -159,8 +168,10 @@ export function useMacroRatesSnapshot({ client, disabled = false, refreshToken =
         // 不另造第三个判据）。有旧数据时保持旧行，下一轮恢复即回 ready。
         if (snapshotRef.current !== undefined) setState('ready')
       }
-      // Always the daily cadence: nothing in this snapshot can change between two closes.
-      if (active) timer = setTimeout(() => { void poll() }, macroRatesViewPolicy.settledQueryMs)
+      if (!active) return
+      // 超时/失败后不能等满 5 分钟才重读：主进程忙完就能恢复（每次 5 秒，成功后才回到日频节奏）。
+      const retryMs = applied ? macroRatesViewPolicy.settledQueryMs : 5_000
+      timer = setTimeout(() => { void poll() }, retryMs)
     }
     void poll()
     return () => {
