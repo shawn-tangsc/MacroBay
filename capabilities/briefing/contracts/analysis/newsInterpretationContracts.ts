@@ -81,6 +81,9 @@ export type NewsInterpretationMagnitude = Readonly<{
   eventKind?: string
 }>
 
+/** 申猴对这条新闻的确认状态（E1，2026-12-24）：原值三态，缺席 = 未判。 */
+export type NewsInterpretationConfirmation = 'official' | 'multi-source' | 'rumor'
+
 export type NewsInterpretationGap = Readonly<{
   item: NewsInterpretationGapItem
   state: NewsInterpretationGapState
@@ -149,6 +152,11 @@ export type NewsInterpretationRecord = Readonly<{
    */
   magnitude?: NewsInterpretationMagnitude
   /**
+   * 确认状态（E1，2026-12-24）：来自突发交接题面；非候选 / 没拿到交接判定时缺席（不写默认值）。
+   * 巳蛇写稿按原值标「已确认 / 未确认」，`rumor` = 未确认。
+   */
+  confirmation?: NewsInterpretationConfirmation
+  /**
    * 三小项受众（用户 2026-12-14）：谁最关心 / 谁受损 / 谁受益。
    *
    * 从同一问按 `|` 切出来的三段；缺哪项只缺哪项（`无 / 不知道` 记缺席，不写占位）。
@@ -159,7 +167,7 @@ export type NewsInterpretationRecord = Readonly<{
 
 /** 模型产出的结构化正文之外的部分：身份字段由写入侧补。 */
 export type NewsInterpretationBody = Pick<
-  NewsInterpretationRecord, 'analysisKind' | 'schemaVersion' | 'what' | 'reading' | 'outlook' | 'gaps' | 'deepReview' | 'audience' | 'magnitude'
+  NewsInterpretationRecord, 'analysisKind' | 'schemaVersion' | 'what' | 'reading' | 'outlook' | 'gaps' | 'deepReview' | 'audience' | 'magnitude' | 'confirmation'
 >
 
 /**

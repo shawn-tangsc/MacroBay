@@ -11,7 +11,7 @@ import type { NewsMaterialRow } from '../contracts/newsMaterialFields'
  * 做成纯函数，用例能直接断言行形状，不用起库。
  */
 export function newsInterpretationMaterialRowsOf(
-  record: Pick<NewsInterpretationRecord, 'itemId' | 'what' | 'reading' | 'outlook' | 'audience' | 'magnitude'>,
+  record: Pick<NewsInterpretationRecord, 'itemId' | 'what' | 'reading' | 'outlook' | 'audience' | 'magnitude' | 'confirmation'>,
   at: string
 ): readonly NewsMaterialRow[] {
   const rows: NewsMaterialRow[] = []
@@ -30,6 +30,8 @@ export function newsInterpretationMaterialRowsOf(
   }
 
   pushText('interpretation_fact', record.what?.action)
+  // 确认状态（E1，2026-12-24）：原值三态；没拿到交接判定就缺席，不补默认、不写成未确认。
+  pushText('confirmation', record.confirmation)
   pushText('market', record.what?.whyRelated)
   pushText('transmission', record.outlook?.mechanism)
   pushText('invalidation', record.outlook?.invalidationText)

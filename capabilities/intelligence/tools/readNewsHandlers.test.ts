@@ -67,7 +67,7 @@ describe('news sentiment handlers', () => {
 
 describe('get_news_material：新闻判读素材（2026-12-13 用户：巳蛇直接问申猴要结论）', () => {
   const materials = {
-    text: { event_kind: '大额转账', interpretation_fact: '某交易所转出 1 万枚 BTC', audience: '持仓读者', transmission: '卖压上升', invalidation: '资金回流', economic_impact: '短线偏空', deep_read_reason: '涉及巨鲸', deep_review_reason: '值得深评', reading_verdict: '读数对得上' },
+    text: { event_kind: '大额转账', confirmation: 'official', interpretation_fact: '某交易所转出 1 万枚 BTC', audience: '持仓读者', transmission: '卖压上升', invalidation: '资金回流', economic_impact: '短线偏空', deep_read_reason: '涉及巨鲸', deep_review_reason: '值得深评', reading_verdict: '读数对得上' },
     lists: { entity: ['某交易所', '巨鲸'], market: ['BTC', 'ETH'] },
     numbers: { magnitude: 4 },
     booleans: { systemic: true, sensitivity_check: false, deep_read: true, reading_contradiction: false, deep_review_transfer: true },
@@ -83,6 +83,7 @@ describe('get_news_material：新闻判读素材（2026-12-13 用户：巳蛇直
     expect(out.judgedAt).toBe('2026-12-13T01:00:00.000Z')
     const material = out.material as Record<string, unknown>
     expect(material.eventKind).toBe('大额转账')
+    expect(material.confirmation).toBe('official')
     expect(material.entities).toEqual(['某交易所', '巨鲸'])
     expect(material.markets).toEqual(['BTC', 'ETH'])
     expect(material.magnitude).toBe(4)

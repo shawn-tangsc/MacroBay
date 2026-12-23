@@ -56,6 +56,7 @@ const scoringFields = [
 /** 判读侧写的素材（每条来自判读那一问的解析结果）。 */
 const interpretationFields = [
   { field: 'interpretation_fact', kind: 'text', label: '这条新闻是什么' },
+  { field: 'confirmation', kind: 'text', label: '确认状态' },
   { field: 'market', kind: 'text', label: '影响哪个市场' },
   { field: 'transmission', kind: 'text', label: '传导' },
   { field: 'reading_verdict', kind: 'text', label: '读数核对结论' },

@@ -451,6 +451,7 @@ export async function runNewsInterpretationRounds(input: Readonly<{
      * 解析不出形状就这次不写（不猜、不写 not-handoff）；非候选不调用模型，由写侧记 not-breaking。
      * 交接失败只留一行诊断——判读已经成功，不因内部线索失败改判。
      */
+    let handoffConfirmation: NewsInterpretationBody['confirmation']
     if (input.recordNewsHandoff !== undefined && itemId !== undefined && itemId.trim().length > 0 && scoredEventKind !== undefined) {
       try {
         const handoffBase = {
@@ -478,6 +479,7 @@ export async function runNewsInterpretationRounds(input: Readonly<{
           }), calls); calls += 1
           const handoffAnswer = parseNewsHandoffAnswer(handoffAnswerText, pool)
           if (handoffAnswer !== undefined) {
+            handoffConfirmation = handoffAnswer.confirmation
             await input.recordNewsHandoff({ ...handoffBase, answer: handoffAnswer })
           }
         } else {
@@ -543,6 +545,7 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       gaps: [],
       ...(deepReview === undefined ? {} : { deepReview }),
       ...(newsAudienceGroupsEmpty(audienceGroups) ? {} : { audience: audienceGroups }),
+      ...(handoffConfirmation === undefined ? {} : { confirmation: handoffConfirmation }),
       magnitude: scoredEventKind === undefined || magnitude === undefined
         ? magnitude
         : { ...magnitude, eventKind: scoredEventKind }

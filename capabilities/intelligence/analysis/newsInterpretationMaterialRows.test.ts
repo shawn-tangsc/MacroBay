@@ -126,3 +126,19 @@ describe('event_kind 由第一问判出后落判读素材（S4，2026-12-24）',
     expect(rows.some(row => row.field === 'event_kind')).toBe(false)
   })
 })
+
+describe('confirmation 确认状态落判读素材（E1，2026-12-24）', () => {
+  it('取到确认状态时写一行 interpretation 的 confirmation（原值三态）', () => {
+    for (const value of ['official', 'multi-source', 'rumor'] as const) {
+      const rows = newsInterpretationMaterialRowsOf({ ...record, confirmation: value } as never, at)
+      expect(rows.filter(row => row.field === 'confirmation')).toEqual([
+        expect.objectContaining({ itemId: record.itemId, field: 'confirmation', source: 'interpretation', textValue: value, at })
+      ])
+    }
+  })
+
+  it('没拿到确认状态时不写这一行（缺席＝未判，不写未确认）', () => {
+    const rows = newsInterpretationMaterialRowsOf(record as never, at)
+    expect(rows.some(row => row.field === 'confirmation')).toBe(false)
+  })
+})

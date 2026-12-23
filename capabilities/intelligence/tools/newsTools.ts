@@ -80,6 +80,7 @@ const newsMaterialOutputSchema = {
       type: 'object',
       properties: {
         eventKind: { type: 'string' },
+        confirmation: { type: 'string', enum: ['official', 'multi-source', 'rumor'] },
         entities: { type: 'array', items: { type: 'string' } },
         magnitude: { type: 'number' },
         systemic: { type: 'boolean' },
@@ -145,7 +146,7 @@ export const newsMaterialTool: CapabilityToolDeclaration = Object.freeze({
   description:
     '读取某条新闻**判读出来的结构化素材**（一行一个字段）。'
     + '返回字段：`state`、`itemId`、`judgedAt`（这批字段最近一次写入的判读时间），以及 `material` 里的一项一字段——'
-    + '`eventKind` 事件类、`entities` 涉及实体、`magnitude` 量级、`systemic` 系统性、`sensitivity` 市场敏感度（high/medium/low）、'
+    + '`eventKind` 事件类、`confirmation` 确认状态（official/multi-source/rumor；缺席＝未判）、`entities` 涉及实体、`magnitude` 量级、`systemic` 系统性、`sensitivity` 市场敏感度（high/medium/low）、'
     + '`audience` 谁最关心、`worthDeepRead` 值不值得深读与 `deepReadReason` 理由、`interpretation` 这条新闻是什么、'
     + '`markets` 影响哪个市场、`transmission` 传导、`readings` 读数核对、`invalidation` 什么情况下会变、'
     + '`economicImpact` 经济影响、`transferToDeepReview` 要不要转深评与 `transferReason` 理由；另带 `failedFields` 字段级缺失与 `message`。'
@@ -267,6 +268,7 @@ export async function handleGetNewsMaterial(input: unknown): Promise<unknown> {
   }
   const material = {
     ...(textOf(materials, 'event_kind') === undefined ? {} : { eventKind: textOf(materials, 'event_kind') }),
+    ...(textOf(materials, 'confirmation') === undefined ? {} : { confirmation: textOf(materials, 'confirmation') }),
     ...(listOf(materials, 'entity') === undefined ? {} : { entities: listOf(materials, 'entity') }),
     ...(materials.numbers.magnitude === undefined ? {} : { magnitude: materials.numbers.magnitude }),
     ...(materials.booleans.systemic === undefined ? {} : { systemic: materials.booleans.systemic }),

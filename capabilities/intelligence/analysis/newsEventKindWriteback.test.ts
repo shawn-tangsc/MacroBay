@@ -100,6 +100,7 @@ describe('突发交接接线（A6–A9，2026-12-24）', () => {
     if (!outcome.ok) return
     // 判读 7 次 + 突发交接 1 次。
     expect(outcome.calls).toBe(8)
+    expect(outcome.body.confirmation).toBe('official')
     expect(recordNewsHandoff).toHaveBeenCalledTimes(1)
     const handoffInput = recordNewsHandoff.mock.calls[0]![0] as Record<string, unknown>
     expect(handoffInput).toMatchObject({
@@ -128,6 +129,7 @@ describe('突发交接接线（A6–A9，2026-12-24）', () => {
     expect(outcome.ok).toBe(true)
     if (!outcome.ok) return
     expect(outcome.calls).toBe(7)
+    expect(outcome.body.confirmation).toBeUndefined()
     expect(recordNewsHandoff).toHaveBeenCalledTimes(1)
     const handoffInput = recordNewsHandoff.mock.calls[0]![0] as Record<string, unknown>
     expect(handoffInput.eventKind).toBe('listing')
