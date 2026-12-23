@@ -7,6 +7,10 @@ import { setPostCandidateToolPorts } from '@platform/desktop/main/mcp/tools/post
 import { setPostCandidateAutoIntake } from '@platform/ai/agent/frameworks/dsh/registerDshIpc'
 
 import type { PostNewsReadPort } from '../contracts/newsPort'
+import {
+  registerPostCandidateSourceReadPort,
+  type PostCandidateSourceReadPort
+} from '../contracts/candidateSourcePort'
 import { registerCandidateIpc } from '../ipc/candidateIpc'
 import { registerPostBoardListIpc } from '../ipc/postBoardIpc'
 import { registerPostRunSourceIpc } from '../ipc/postRunSourceIpc'
@@ -32,12 +36,15 @@ type ConfiguredWeMediaRuntime = Readonly<{
   getAppLanguage?: () => Promise<'zh-CN' | 'en-US'>
   /** 新闻读口：统一端口经 `ports.readPorts.get('intelligence')?.postNewsReadPort` 取。 */
   newsReadPort?: PostNewsReadPort
+  /** 候选来源读口：热点 worthy / 博主帖（intelligence 的 `postCandidateSourceReadPort`）。 */
+  candidateSourceReadPort?: PostCandidateSourceReadPort
 }>
 
 let configuredRuntime: ConfiguredWeMediaRuntime | undefined
 
 function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
   configuredRuntime = ports
+  registerPostCandidateSourceReadPort(ports?.candidateSourceReadPort)
   if (ports === undefined) {
     setPostCandidateToolPorts(null)
     setPostCandidateAutoIntake(undefined)
@@ -80,7 +87,10 @@ export function configureWeMediaRuntime(ports: CapabilityRuntimePorts | undefine
     applyRuntime(undefined)
     return
   }
-  const intelligence = ports.readPorts.get<{ postNewsReadPort?: PostNewsReadPort }>('intelligence')
+  const intelligence = ports.readPorts.get<{
+    postNewsReadPort?: PostNewsReadPort
+    postCandidateSourceReadPort?: PostCandidateSourceReadPort
+  }>('intelligence')
   applyRuntime({
     productId: ports.productId,
     workLog: ports.workLog,
@@ -90,7 +100,10 @@ export function configureWeMediaRuntime(ports: CapabilityRuntimePorts | undefine
     submitNotification: (request) => ports.notifications.submit(request),
     registerIpc: ports.ipc.register,
     getAppLanguage: ports.getAppLanguage,
-    ...(intelligence?.postNewsReadPort === undefined ? {} : { newsReadPort: intelligence.postNewsReadPort })
+    ...(intelligence?.postNewsReadPort === undefined ? {} : { newsReadPort: intelligence.postNewsReadPort }),
+    ...(intelligence?.postCandidateSourceReadPort === undefined
+      ? {}
+      : { candidateSourceReadPort: intelligence.postCandidateSourceReadPort })
   })
 }
 
