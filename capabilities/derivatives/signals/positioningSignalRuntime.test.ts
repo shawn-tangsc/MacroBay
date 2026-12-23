@@ -79,7 +79,7 @@ describe('positioning trigger state and signals', () => {
       builder: 'moduleSignal', moduleId: 'open-interest', ruleId: 'crowd-buildup', asset: 'btc', cadence: 'intraday'
     })
     expect(request.rendered?.['zh-CN']?.title).toBe('🐶 戌狗 · BTC 永续 · 多头拥挤')
-    expect(request.rendered?.['en-US']?.title).toBe('🐶 Dog · BTC perpetual · crowded longs')
+    expect(request.rendered?.['en-US']?.title).toBe('🐶 Dog · BTC perpetual · 多头拥挤')
     expect(request.rendered?.['en-US']?.body).not.toMatch(/[\u4e00-\u9fff]/u)
   })
 

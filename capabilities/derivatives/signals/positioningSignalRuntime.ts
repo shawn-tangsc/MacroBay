@@ -73,20 +73,6 @@ function triggerTitleOf(hit: PositioningTriggerHit): string {
   }
 }
 
-/** 英文标题 / 正文用的触发名（不把中文触发名混进英文通知）。 */
-function triggerTitleEnOf(hit: PositioningTriggerHit): string {
-  switch (hit.triggerType) {
-    case 'crowd-buildup': return hit.side === 'short' ? 'crowded shorts' : 'crowded longs'
-    case 'liq-band-near': return 'near liquidation band'
-    case 'funding-pre-settlement': return 'pre-settlement funding estimate'
-    case 'new-long': return 'new longs'
-    case 'new-short': return 'new shorts'
-    case 'short-covering': return 'short covering'
-    case 'divergence': return 'large traders vs crowd divergence'
-    default: return hit.triggerType
-  }
-}
-
 /** 一条命中 → 两种语言的成品标题 / 正文 / 理由（来源文案在能力侧，平台只挑语言）。 */
 export function renderPositioningTrigger(hit: PositioningTriggerHit): Rendered {
   const value = hit.values
@@ -112,7 +98,7 @@ export function renderPositioningTrigger(hit: PositioningTriggerHit): Rendered {
     case 'new-short':
     case 'short-covering':
       zhBody = `价格 4h ${pct(value.priceReturn4hPct ?? 0)}、OI 4h ${pct(value.openInterestChange4hPct ?? 0)}——${triggerTitleOf(hit)}。`
-      enBody = `Price 4h ${pct(value.priceReturn4hPct ?? 0)} with 4h OI ${pct(value.openInterestChange4hPct ?? 0)} — ${triggerTitleEnOf(hit)}.`
+      enBody = `Price 4h ${pct(value.priceReturn4hPct ?? 0)} with 4h OI ${pct(value.openInterestChange4hPct ?? 0)} — ${triggerTitleOf(hit)}.`
       break
     case 'divergence':
       zhBody = `大户持仓比 1h ${pct(value.topPositionsChangePct ?? 0)}、全账户比 ${pct(value.allAccountsChangePct ?? 0)}——大户与散户方向相反。`
@@ -129,7 +115,7 @@ export function renderPositioningTrigger(hit: PositioningTriggerHit): Rendered {
       reason: '规则命中，且读数达到这条规则的阈值。'
     }),
     'en-US': Object.freeze({
-      title: `${asset} perpetual · ${triggerTitleEnOf(hit)}`,
+      title: `${asset} perpetual · ${triggerTitleOf(hit)}`,
       body: enBody,
       reason: 'A rule matched and its reading reached the threshold.'
     })
