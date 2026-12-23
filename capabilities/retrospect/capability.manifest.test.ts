@@ -54,7 +54,7 @@ function productionSourceFiles(dir: string, out: string[] = []): readonly string
 }
 
 describe('午马 v2 身份与声明（B0）', () => {
-  it('manifest 升到 v6（B2-A surfaces + B2-B 读口 + B2-C 任务），名称/summary 按新定位重写，旧定位 0 残留', () => {
+  it('manifest 升到 v8（B2-A surfaces + B2-B 读口 + B2-C/B3-3a 任务），名称/summary 按新定位重写，旧定位 0 残留', () => {
     const manifest = retrospectCapabilityManifest
     expect(manifest.id).toBe('retrospect')
     expect(manifest.version).toBe(8)

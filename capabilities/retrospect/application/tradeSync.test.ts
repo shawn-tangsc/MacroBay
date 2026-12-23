@@ -470,7 +470,7 @@ describe('交易同步服务（B3-2）', () => {
     const two = await syncConnectionTradeData({
       connectionId: 'binance-primary', exchangeId: 'binance', definition: binanceExchangeDefinition,
       credentials: { apiKey: 'k', apiSecret: 's' }, instruments, ledger, activeSymbols: { spot: [], derivative: [] },
-      fetchImpl: second.fetchImpl, nowIso: NOW_2, mode: 'resync', sleep: async () => undefined
+      fetchImpl: second.fetchImpl, nowIso: NOW_2, mode: 'backfill', sleep: async () => undefined
     })
     expect(two.status).toBe('succeeded')
     expect(new Set(second.symbols)).toEqual(new Set(expectedSecond))
@@ -531,7 +531,7 @@ describe('交易同步服务（B3-2）', () => {
     }))
     const state = (marketKind: 'spot' | 'derivative', symbolKey: string, completedAt: string | null) => ({
       connectionId: 'binance-primary', exchangeId: 'binance', marketKind, symbolKey,
-      earliestTradeId: null, earliestAt: null, completedAt, updatedAt: NOW_1
+      earliestTradeId: null, earliestAt: null, resumeTradeId: null, completedAt, updatedAt: NOW_1
     })
     const derivativeStates = instruments.map((item, index) =>
       state('derivative', item.nativeInstrumentId, index === 2 ? null : NOW_1))
@@ -540,10 +540,10 @@ describe('交易同步服务（B3-2）', () => {
     })).toBe(true)
     expect(shouldAdvanceBackfill({
       definition: binanceExchangeDefinition, instruments, activeSpot: [],
-      states: instruments.map((item) => state('derivative', item.nativeInstrumentId, NOW_1))
+      states: [...instruments.map((item) => state('derivative', item.nativeInstrumentId, NOW_1)), state('spot', '*', NOW_1)]
     })).toBe(false)
     // 币安现货：活跃 symbol 的断点未完成 → 继续 backfill；完成后 false
-    const baseStates = instruments.map((item) => state('derivative', item.nativeInstrumentId, NOW_1))
+    const baseStates = [...instruments.map((item) => state('derivative', item.nativeInstrumentId, NOW_1)), state('spot', '*', NOW_1)]
     expect(shouldAdvanceBackfill({
       definition: binanceExchangeDefinition, instruments, activeSpot: ['BTCUSDT'], states: baseStates
     })).toBe(true)
@@ -561,5 +561,91 @@ describe('交易同步服务（B3-2）', () => {
         .map((item) => ({ ...state('derivative', item.nativeInstrumentId, NOW_1), exchangeId: 'okx' }))
         .concat([{ ...state('spot', '*', NOW_1), exchangeId: 'okx' }])
     })).toBe(false)
+  })
+
+  it('币安现货跨轮续跑：首轮中途失败保存 resume_trade_id，下一轮从续跑游标继续（不从 0 重跑）', async () => {
+    const ledger = createTradeLedgerStore(fileOf())
+    const baseSpotFill = binanceExchangeDefinition.sync.endpoints.fills[0]!
+    const pagedDefinition: ExchangeDefinition = {
+      ...binanceExchangeDefinition,
+      sync: {
+        ...binanceExchangeDefinition.sync,
+        endpoints: { fills: [{ ...baseSpotFill, paging: { ...baseSpotFill.paging!, limit: 2 } }], income: [] }
+      }
+    }
+    const item = (id: number, time: string) => ({
+      symbol: 'BTCUSDT', id, orderId: id, price: '30000', qty: '0.1', quoteQty: '3000',
+      commission: '0.003', commissionAsset: 'USDT', time: Date.parse(time), isBuyer: true, isMaker: false
+    })
+    const calls: Call[] = []
+    const firstFetch = (async (input: RequestInfo | URL) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url)
+      calls.push({ url })
+      const fromId = url.searchParams.get('fromId')
+      if (fromId === '0') return fakeResponse([item(1, '2026-12-01T00:00:00.000Z'), item(2, '2026-12-01T01:00:00.000Z')])
+      return fakeResponse({ code: -1001, msg: 'unavailable' }, 503)
+    }) as unknown as typeof fetch
+    const failed = await syncConnectionTradeData({
+      connectionId: 'binance-primary', exchangeId: 'binance', definition: pagedDefinition,
+      credentials: { apiKey: 'k', apiSecret: 's' }, instruments: [BINANCE_INSTRUMENTS[0]!], ledger,
+      activeSymbols: { spot: ['BTCUSDT'], derivative: [] },
+      fetchImpl: firstFetch, nowIso: NOW_1, mode: 'resync', sleep: async () => undefined
+    })
+    expect(failed.status).toBe('failed')
+    expect(ledger.listExecutions('binance-primary').map((execution) => execution.exchangeRecordId).sort())
+      .toEqual(['1', '2'])
+    const state = ledger.readBackfillStates('binance-primary', 'spot').find((entry) => entry.symbolKey === 'BTCUSDT')!
+    expect(state.resumeTradeId).toBe('3')
+    expect(state.completedAt).toBeNull()
+
+    const secondCalls: Call[] = []
+    const secondFetch = (async (input: RequestInfo | URL) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url)
+      secondCalls.push({ url })
+      const fromId = url.searchParams.get('fromId')
+      if (fromId === '3') return fakeResponse([item(3, '2026-12-01T02:00:00.000Z')])
+      return fakeResponse([])
+    }) as unknown as typeof fetch
+    const second = await syncConnectionTradeData({
+      connectionId: 'binance-primary', exchangeId: 'binance', definition: pagedDefinition,
+      credentials: { apiKey: 'k', apiSecret: 's' }, instruments: [BINANCE_INSTRUMENTS[0]!], ledger,
+      activeSymbols: { spot: ['BTCUSDT'], derivative: [] },
+      fetchImpl: secondFetch, nowIso: NOW_2, mode: 'backfill', sleep: async () => undefined
+    })
+    expect(second.status).toBe('succeeded')
+    expect(secondCalls[0]?.url.searchParams.get('fromId')).toBe('3')
+    expect(secondCalls.some((call) => call.url.searchParams.get('fromId') === '0')).toBe(false)
+    expect(ledger.listExecutions('binance-primary').map((execution) => execution.exchangeRecordId).sort())
+      .toEqual(['1', '2', '3'])
+    const done = ledger.readBackfillStates('binance-primary', 'spot').find((entry) => entry.symbolKey === 'BTCUSDT')!
+    expect(done.completedAt).not.toBeNull()
+    expect(done.resumeTradeId).toBeNull()
+    ledger.close()
+  })
+
+  it('币安现货无活跃/已知 symbol：回补写 symbol_key=* 完成标记，覆盖判断不再长期停在未同步', async () => {
+    const ledger = createTradeLedgerStore(fileOf())
+    const baseSpotFill = binanceExchangeDefinition.sync.endpoints.fills[0]!
+    const spotOnlyDefinition: ExchangeDefinition = {
+      ...binanceExchangeDefinition,
+      sync: {
+        ...binanceExchangeDefinition.sync,
+        endpoints: { fills: [baseSpotFill], income: [] }
+      }
+    }
+    const fetchImpl = (async () => { throw new Error('should not request') }) as unknown as typeof fetch
+    const outcome = await syncConnectionTradeData({
+      connectionId: 'binance-primary', exchangeId: 'binance', definition: spotOnlyDefinition,
+      credentials: { apiKey: 'k', apiSecret: 's' }, instruments: [BINANCE_INSTRUMENTS[0]!], ledger,
+      activeSymbols: { spot: [], derivative: [] },
+      fetchImpl, nowIso: NOW_1, mode: 'backfill', sleep: async () => undefined
+    })
+    expect(outcome.status).toBe('succeeded')
+    const states = ledger.readBackfillStates('binance-primary', 'spot')
+    expect(states).toMatchObject([{ symbolKey: '*', completedAt: NOW_1, resumeTradeId: null }])
+    expect(shouldAdvanceBackfill({
+      definition: spotOnlyDefinition, instruments: [BINANCE_INSTRUMENTS[0]!], activeSpot: [], states
+    })).toBe(false)
+    ledger.close()
   })
 })

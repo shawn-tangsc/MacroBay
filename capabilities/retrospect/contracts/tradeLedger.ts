@@ -294,6 +294,8 @@ export type TradeBackfillState = Readonly<{
   symbolKey: string
   earliestTradeId: string | null
   earliestAt: string | null
+  /** 长回补续跑游标（币安现货 fromId）；与 earliest 语义分开。 */
+  resumeTradeId: string | null
   completedAt: string | null
   updatedAt: string
 }>

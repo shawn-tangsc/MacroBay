@@ -73,7 +73,7 @@ describe('交易账本存储（B3-1）', () => {
       db.close()
       return { version: Number(row.user_version), migrations: migrations.map((item) => item.version) }
     })()
-    expect(versionRow.version).toBe(3)
+    expect(versionRow.version).toBe(4)
     expect(versionRow.migrations).toContain(2)
 
     const reopenedSnapshots = createPortfolioSnapshotStore(file)
@@ -88,7 +88,7 @@ describe('交易账本存储（B3-1）', () => {
     again.close()
 
     const future = openSqliteDatabase(file)
-    future.exec('PRAGMA user_version = 4')
+    future.exec('PRAGMA user_version = 5')
     future.close()
     expect(() => createTradeLedgerStore(file)).toThrow('storage-schema-unavailable')
   })
@@ -453,7 +453,7 @@ describe('交易账本存储（B3-1）', () => {
     const check = openSqliteDatabase(file)
     const row = check.prepare('PRAGMA user_version').get() as { user_version?: number }
     check.close()
-    expect(Number(row.user_version)).toBe(3)
+    expect(Number(row.user_version)).toBe(4)
     store.close()
   })
 

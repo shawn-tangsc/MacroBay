@@ -98,7 +98,7 @@ describe('交易读口（B3-3a）', () => {
     })
     seed.writeBackfillState({
       connectionId: 'binance-primary', exchangeId: 'binance', marketKind: 'spot', symbolKey: 'BTCUSDT',
-      earliestTradeId: 'e1', earliestAt: '2026-10-08T00:00:00.000Z',
+      earliestTradeId: 'e1', earliestAt: '2026-10-08T00:00:00.000Z', resumeTradeId: null,
       completedAt: '2026-12-23T00:00:00.000Z', updatedAt: '2026-12-23T00:00:00.000Z'
     })
     seed.close()

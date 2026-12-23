@@ -2,13 +2,13 @@
  * `retrospect.sqlite` 交易账本表与 schema 版本（技术设计 §6.1，含 2026-12-23 市场分轨 v3）。
  *
  * v1 = 持仓快照 + 标的缓存；v2 追加交易账本表；v3 追加 trades.market_kind（旧行按 executions 回填）、
- * executions 的原始数量列、trade_backfill_state。迁移原地、单事务、幂等、不删表；读侧拒绝未来版本。
+ * executions 的原始数量列、trade_backfill_state；v4 为 trade_backfill_state 增 resume_trade_id。迁移原地、单事务、幂等、不删表；读侧拒绝未来版本。
  */
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { TradeMarketKind } from '../contracts/tradeLedger'
 
-export const RETROSPECT_SCHEMA_VERSION = 3
+export const RETROSPECT_SCHEMA_VERSION = 4
 export const RETROSPECT_MIN_SCHEMA_VERSION = 1
 
 const TRADE_LEDGER_TABLES = [
@@ -162,6 +162,7 @@ const TRADE_LEDGER_TABLES = [
     symbol_key TEXT NOT NULL,
     earliest_trade_id TEXT,
     earliest_at TEXT,
+    resume_trade_id TEXT,
     completed_at TEXT,
     updated_at TEXT NOT NULL,
     PRIMARY KEY (connection_id, exchange_id, market_kind, symbol_key)
@@ -215,6 +216,7 @@ function migrateV3(db: DatabaseSync, now: string): void {
   db.exec('BEGIN IMMEDIATE')
   try {
     for (const statement of TRADE_LEDGER_TABLES) db.exec(statement)
+    addColumnIfMissing(db, 'trade_backfill_state', 'resume_trade_id', 'TEXT')
     addColumnIfMissing(db, 'executions', 'native_quantity', 'TEXT')
     addColumnIfMissing(db, 'executions', 'native_quantity_unit', 'TEXT')
     addColumnIfMissing(db, 'executions', 'contract_size', 'TEXT')
@@ -250,6 +252,7 @@ function migrateV3(db: DatabaseSync, now: string): void {
     db.prepare('INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)')
       .run(RETROSPECT_MIN_SCHEMA_VERSION, now)
     db.prepare('INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(2, now)
+    db.prepare('INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(3, now)
     db.prepare('INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)')
       .run(RETROSPECT_SCHEMA_VERSION, now)
     db.exec(`PRAGMA user_version=${RETROSPECT_SCHEMA_VERSION}`)

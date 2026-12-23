@@ -53,6 +53,10 @@ export function shouldAdvanceBackfill(input: Readonly<{
     const state = input.states.find((item) => item.marketKind === 'spot' && item.symbolKey === '*')
     return state === undefined || state.completedAt === null
   }
+  if (input.activeSpot.length === 0) {
+    const star = input.states.find((item) => item.marketKind === 'spot' && item.symbolKey === '*')
+    return star === undefined || star.completedAt === null
+  }
   return input.activeSpot.some((symbol) => {
     const state = input.states.find((item) => item.marketKind === 'spot' && item.symbolKey === symbol)
     return state === undefined || state.completedAt === null
@@ -118,6 +122,18 @@ export async function syncConnectionTradeData(input: Readonly<{
     derivativeSymbolsForFetch = [...activeDerivative].sort()
   } else {
     let states = ledger.readBackfillStates(connectionId, 'derivative')
+    if (input.mode === 'resync') {
+      // 显式 resync 重置合约完成位，按批重新覆盖全部受支持 symbol。
+      for (const symbol of [...supportedDerivative].sort()) {
+        const previous = states.find((state) => state.symbolKey === symbol)
+        ledger.writeBackfillState({
+          connectionId, exchangeId, marketKind: 'derivative', symbolKey: symbol,
+          earliestTradeId: previous?.earliestTradeId ?? null, earliestAt: previous?.earliestAt ?? null,
+          resumeTradeId: null, completedAt: null, updatedAt: input.nowIso
+        })
+      }
+      states = ledger.readBackfillStates(connectionId, 'derivative')
+    }
     const completed = new Set(states.filter((state) => state.completedAt !== null).map((state) => state.symbolKey))
     let pending = [...supportedDerivative].sort().filter((symbol) => !completed.has(symbol))
     if (pending.length === 0 && supportedDerivative.size > 0) {
@@ -127,7 +143,7 @@ export async function syncConnectionTradeData(input: Readonly<{
         ledger.writeBackfillState({
           connectionId, exchangeId, marketKind: 'derivative', symbolKey: symbol,
           earliestTradeId: previous?.earliestTradeId ?? null, earliestAt: previous?.earliestAt ?? null,
-          completedAt: null, updatedAt: input.nowIso
+          resumeTradeId: null, completedAt: null, updatedAt: input.nowIso
         })
       }
       states = ledger.readBackfillStates(connectionId, 'derivative')
@@ -154,11 +170,31 @@ export async function syncConnectionTradeData(input: Readonly<{
         symbol, window: { startMs: start, endMs: validNow }
       }))
     } else {
-      // 首次与重同步从最早边界（fromId=0）向最新续页，重复由 (connection,exchange,type,key) 去重吸收；
-      // 这样本地已有近期记录时仍能补回更早的现货成交（不能从本地 max+1 只补新）。
-      spotSymbols = [...activeSpot].sort().map((symbol) => ({
-        symbol, window: null, initialCursor: '0'
-      }))
+      // 首次/显式重同步从 fromId=0 起；中途失败/预算用尽保存 resume_trade_id，下一轮从续跑游标继续；
+      // 已 completed 的 symbol 在 backfill 轮次中跳过，直到全部完成后才切 incremental。
+      let states = ledger.readBackfillStates(connectionId, 'spot')
+      if (input.mode === 'resync') {
+        for (const symbol of [...activeSpot].sort()) {
+          const previous = states.find((state) => state.symbolKey === symbol)
+          ledger.writeBackfillState({
+            connectionId, exchangeId, marketKind: 'spot', symbolKey: symbol,
+            earliestTradeId: previous?.earliestTradeId ?? null, earliestAt: previous?.earliestAt ?? null,
+            resumeTradeId: '0', completedAt: null, updatedAt: input.nowIso
+          })
+        }
+        states = ledger.readBackfillStates(connectionId, 'spot')
+      }
+      spotSymbols = [...activeSpot].sort().flatMap((symbol) => {
+        const state = states.find((item) => item.symbolKey === symbol)
+        if (input.mode === 'backfill' && state?.completedAt !== null && state?.completedAt !== undefined) {
+          return []
+        }
+        return [{
+          symbol,
+          window: null,
+          initialCursor: input.mode === 'resync' ? '0' : state?.resumeTradeId ?? '0'
+        }]
+      })
     }
   }
 
@@ -167,6 +203,53 @@ export async function syncConnectionTradeData(input: Readonly<{
     runId, connectionId, exchangeId, kind: input.mode, status: 'running', startedAt: input.nowIso,
     finishedAt: null, counts: { fetched: 0, inserted: 0, duplicates: 0 }, failureReasonCode: null
   })
+
+  const persistSpotBackfill = (ok: boolean): void => {
+    if (input.mode === 'incremental') return
+    const allSpot = ledger.listExecutions(connectionId).filter((item) => item.marketKind === 'spot')
+    const states = ledger.readBackfillStates(connectionId, 'spot')
+    if (spotConfig.mode === 'documented-floor') {
+      const sorted = allSpot.slice().sort((left, right) => left.occurredAt.localeCompare(right.occurredAt))
+      const previous = states.find((item) => item.symbolKey === '*')
+      ledger.writeBackfillState({
+        connectionId, exchangeId, marketKind: 'spot', symbolKey: '*',
+        earliestTradeId: sorted[0]?.exchangeRecordId ?? previous?.earliestTradeId ?? null,
+        earliestAt: sorted[0]?.occurredAt ?? previous?.earliestAt ?? null,
+        resumeTradeId: null, completedAt: ok ? input.nowIso : null, updatedAt: input.nowIso
+      })
+      return
+    }
+    const symbols = activeSpot.size === 0 ? [] : [...activeSpot].sort()
+    if (symbols.length === 0) {
+      const previousStar = states.find((item) => item.symbolKey === '*')
+      ledger.writeBackfillState({
+        connectionId, exchangeId, marketKind: 'spot', symbolKey: '*',
+        earliestTradeId: null, earliestAt: previousStar?.earliestAt ?? null,
+        resumeTradeId: null, completedAt: ok ? input.nowIso : null, updatedAt: input.nowIso
+      })
+      return
+    }
+    const attempted = new Set((spotSymbols ?? []).map((item) => item.symbol))
+    for (const symbol of symbols) {
+      if (!attempted.has(symbol)) continue
+      const rows = allSpot.filter((item) => item.nativeInstrumentId === symbol)
+      const sorted = rows.slice().sort((left, right) => left.occurredAt.localeCompare(right.occurredAt))
+      const previous = states.find((item) => item.symbolKey === symbol)
+      let maxId: number | null = null
+      for (const row of rows) {
+        if (row.exchangeRecordId === null || !/^\d+$/u.test(row.exchangeRecordId)) continue
+        const value = Number(row.exchangeRecordId)
+        if (maxId === null || value > maxId) maxId = value
+      }
+      const resumeTradeId = ok ? null : (maxId === null ? previous?.resumeTradeId ?? '0' : String(maxId + 1))
+      ledger.writeBackfillState({
+        connectionId, exchangeId, marketKind: 'spot', symbolKey: symbol,
+        earliestTradeId: sorted[0]?.exchangeRecordId ?? previous?.earliestTradeId ?? null,
+        earliestAt: sorted[0]?.occurredAt ?? previous?.earliestAt ?? null,
+        resumeTradeId, completedAt: ok ? input.nowIso : null, updatedAt: input.nowIso
+      })
+    }
+  }
 
   try {
     const fetched = await fetchTradeData({
@@ -198,6 +281,7 @@ export async function syncConnectionTradeData(input: Readonly<{
     }
 
     if (!fetched.ok) {
+      persistSpotBackfill(false)
       ledger.finishSyncRun(runId, 'failed', counts, input.nowIso, fetched.reasonCodes[0] ?? 'unknown')
       return Object.freeze({
         runId, status: 'failed' as const, counts, reasonCodes: fetched.reasonCodes, applied: false
@@ -225,34 +309,8 @@ export async function syncConnectionTradeData(input: Readonly<{
       appliedAt: input.nowIso
     })
 
-    // 现货回补状态（覆盖说明的派生输入）：只记事实最早点与完成时刻，不编造。
-    const allSpot = executions.filter((item) => item.marketKind === 'spot')
-    const writeState = (symbolKey: string): void => {
-      const rows = symbolKey === '*'
-        ? allSpot
-        : allSpot.filter((item) => item.nativeInstrumentId === symbolKey)
-      const sorted = rows.slice().sort((left, right) => left.occurredAt.localeCompare(right.occurredAt))
-      const earliest = sorted[0]
-      const previous = ledger.readBackfillStates(connectionId, 'spot').find((item) => item.symbolKey === symbolKey)
-      const state: TradeBackfillState = {
-        connectionId,
-        exchangeId,
-        marketKind: 'spot',
-        symbolKey,
-        earliestTradeId: earliest?.exchangeRecordId ?? previous?.earliestTradeId ?? null,
-        earliestAt: earliest?.occurredAt ?? previous?.earliestAt ?? null,
-        completedAt: input.mode === 'incremental'
-          ? previous?.completedAt ?? null
-          : input.nowIso,
-        updatedAt: input.nowIso
-      }
-      ledger.writeBackfillState(state)
-    }
-    if (spotConfig.mode === 'documented-floor') {
-      writeState('*')
-    } else {
-      for (const symbol of activeSpot) writeState(symbol)
-    }
+    // 现货回补状态（覆盖说明的派生输入）：只记事实最早点、续跑游标与完成时刻，不编造。
+    persistSpotBackfill(true)
     if (input.mode !== 'incremental') {
       const derivativeExecutions = executions.filter((item) => item.marketKind === 'derivative')
       for (const symbol of derivativeSymbolsForFetch) {
@@ -264,6 +322,7 @@ export async function syncConnectionTradeData(input: Readonly<{
           connectionId, exchangeId, marketKind: 'derivative', symbolKey: symbol,
           earliestTradeId: rows[0]?.exchangeRecordId ?? previous?.earliestTradeId ?? null,
           earliestAt: rows[0]?.occurredAt ?? previous?.earliestAt ?? null,
+          resumeTradeId: null,
           completedAt: input.nowIso,
           updatedAt: input.nowIso
         })

@@ -342,9 +342,11 @@ export function createTradeLedgerStore(filePath: string): TradeLedgerStore {
         const reasonCode = text(row, 'reason_code')
         if (!REASON_SET.has(reasonCode)) throw new Error('trade-ledger-corrupt')
         const amount = nullableText(row, 'amount')
+        const marketKind = text(row, 'market_kind')
+        if (marketKind !== 'spot' && marketKind !== 'derivative') throw new Error('trade-ledger-corrupt')
         return {
           id: text(row, 'income_id'), connectionId: text(row, 'connection_id'), exchangeId: text(row, 'exchange_id'),
-          accountScope: text(row, 'account_scope'), marketKind: text(row, 'market_kind') === 'spot' ? 'spot' as const : 'derivative' as const,
+          accountScope: text(row, 'account_scope'), marketKind,
           entryType: text(row, 'entry_type') as UnassignedIncomeEntry['entryType'],
           amount, asset: nullableText(row, 'asset'), occurredAt: text(row, 'occurred_at'),
           instrumentId: nullableText(row, 'instrument_id'), nativeInstrumentId: nullableText(row, 'native_instrument_id'),
@@ -413,19 +415,21 @@ export function createTradeLedgerStore(filePath: string): TradeLedgerStore {
         connectionId: text(row, 'connection_id'), exchangeId: text(row, 'exchange_id'),
         marketKind: text(row, 'market_kind') === 'spot' ? 'spot' as const : 'derivative' as const,
         symbolKey: text(row, 'symbol_key'), earliestTradeId: nullableText(row, 'earliest_trade_id'),
-        earliestAt: nullableText(row, 'earliest_at'), completedAt: nullableText(row, 'completed_at'),
-        updatedAt: text(row, 'updated_at')
+        earliestAt: nullableText(row, 'earliest_at'), resumeTradeId: nullableText(row, 'resume_trade_id'),
+        completedAt: nullableText(row, 'completed_at'), updatedAt: text(row, 'updated_at')
       }))
     },
 
     writeBackfillState: (state) => {
       db.prepare(`INSERT INTO trade_backfill_state (
-        connection_id, exchange_id, market_kind, symbol_key, earliest_trade_id, earliest_at, completed_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(connection_id, exchange_id, market_kind, symbol_key) DO UPDATE SET
+        connection_id, exchange_id, market_kind, symbol_key, earliest_trade_id, earliest_at,
+        resume_trade_id, completed_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(connection_id, exchange_id, market_kind, symbol_key) DO UPDATE SET
           earliest_trade_id = excluded.earliest_trade_id, earliest_at = excluded.earliest_at,
+          resume_trade_id = excluded.resume_trade_id,
           completed_at = excluded.completed_at, updated_at = excluded.updated_at`)
         .run(state.connectionId, state.exchangeId, state.marketKind, state.symbolKey,
-          state.earliestTradeId, state.earliestAt, state.completedAt, state.updatedAt)
+          state.earliestTradeId, state.earliestAt, state.resumeTradeId, state.completedAt, state.updatedAt)
     },
 
     pruneSyncRuns: (nowIso, maxAgeDays = 90, perConnectionMax = 200) => {
