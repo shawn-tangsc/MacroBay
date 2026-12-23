@@ -142,7 +142,7 @@ export const bazaarText = {
     bloggers: {
       title: '博主帖',
       subtitle: '博主的观点与解读',
-      emptyNoPosts: '最近 7 天没有博主发帖',
+      emptyNoPosts: '最近 7 天没有带图或视频的博主帖',
       unavailable: '博主帖没有读出来：{reason}',
       expand: '展开全文',
       collapse: '收起',
@@ -341,7 +341,7 @@ export const bazaarText = {
     bloggers: {
       title: 'Blogger posts',
       subtitle: 'Opinion and commentary from bloggers',
-      emptyNoPosts: 'No blogger posts in the last 7 days.',
+      emptyNoPosts: 'No blogger posts with images or video in the last 7 days.',
       unavailable: 'Blogger posts could not be read: {reason}',
       expand: 'Show full post',
       collapse: 'Show less',

@@ -408,7 +408,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     })
     const emptyPanel = emptyEl.querySelector('.blogger-panel')!
     expect(emptyPanel.querySelector('[data-state="empty"]')).not.toBeNull()
-    expect(emptyPanel.textContent).toContain('最近 7 天没有博主发帖')
+    expect(emptyPanel.textContent).toContain('最近 7 天没有带图或视频的博主帖')
     expect(emptyPanel.querySelector('button')).toBeNull()
   })
 
