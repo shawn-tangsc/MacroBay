@@ -216,7 +216,7 @@ export async function receiveMonkeyHandoffs(input: Readonly<{ now?: string; asOf
       handoffId: record.handoffId,
       title: record.title,
       eventType: record.type,
-      confirmedAt: record.confirmedAt,
+      confirmedAt: record.confirmedAt as string,
       dataCutoff: record.dataCutoff,
       instruments: pool.eligible
     }))

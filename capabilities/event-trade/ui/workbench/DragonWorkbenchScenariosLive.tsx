@@ -4,7 +4,7 @@ import { LoadingState } from '@platform/ui/components/loading'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import type { MacroReleaseFactValueState, MacroReleaseRow } from '@capabilities/event-watch/browser'
 
-import { useMacroReleaseWindow } from './useMacroReleaseWindow'
+import { useMacroReleaseWindow, useNextKnownRelease } from './useMacroReleaseWindow'
 
 function eventTimeMs(row: MacroReleaseRow): number {
   if (row.scheduledAt !== undefined) {
@@ -38,7 +38,7 @@ function thresholdText(row: MacroReleaseRow): string {
 
 function whenText(row: MacroReleaseRow, formatTime: (instant: string) => string): string {
   if (row.scheduledAt !== undefined) return formatTime(row.scheduledAt)
-  if (row.scheduledDate !== undefined) return `${row.scheduledDate}（日期）`
+  if (row.scheduledDate !== undefined) return `${row.scheduledDate} · 待排时刻`
   return '时刻未定'
 }
 
@@ -71,17 +71,23 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
   const events = view.state === 'available'
     ? view.releases.filter((row) => isUpcoming(row, fromMs)).sort((left, right) => eventTimeMs(left) - eventTimeMs(right))
     : []
-  const at = events.length === 0 ? 0 : Math.min(index, events.length - 1)
-  const current = events[at]
+  // D6：短窗口（14 天）没有下一场时，向更宽窗口找下一个已知日程；只展示最早一条。
+  const wideView = useNextKnownRelease(400, view.state === 'available' && events.length === 0)
+  const wideEvents = wideView?.state === 'available'
+    ? wideView.releases.filter((row) => isUpcoming(row, fromMs)).sort((left, right) => eventTimeMs(left) - eventTimeMs(right)).slice(0, 1)
+    : []
+  const shownEvents = events.length > 0 ? events : wideEvents
+  const at = shownEvents.length === 0 ? 0 : Math.min(index, shownEvents.length - 1)
+  const current = shownEvents[at]
 
   return (
     <>
       <div className="panel-h" ref={headerRef}>
         <h2>接下来事件与情景预案 <span>按发布先后</span></h2>
         <span className="h-right scen-nav">
-          <button aria-label="上一场事件" className="scen-arrow" data-scen-prev="" type="button" onClick={() => setIndex((at - 1 + events.length) % Math.max(1, events.length))}>‹</button>
-          <span className="scen-idx" id="scenIdx">{events.length === 0 ? '0 / 0' : `${at + 1} / ${events.length}`}</span>
-          <button aria-label="下一场事件" className="scen-arrow" data-scen-next="" type="button" onClick={() => setIndex((at + 1) % Math.max(1, events.length))}>›</button>
+          <button aria-label="上一场事件" className="scen-arrow" data-scen-prev="" type="button" onClick={() => setIndex((at - 1 + shownEvents.length) % Math.max(1, shownEvents.length))}>‹</button>
+          <span className="scen-idx" id="scenIdx">{shownEvents.length === 0 ? '0 / 0' : `${at + 1} / ${shownEvents.length}`}</span>
+          <button aria-label="下一场事件" className="scen-arrow" data-scen-next="" type="button" onClick={() => setIndex((at + 1) % Math.max(1, shownEvents.length))}>›</button>
         </span>
       </div>
       {view.state === 'loading' ? <LoadingState label="读取中" minHeight={80} /> : null}
@@ -91,10 +97,10 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
           <button className="go" type="button" onClick={reload}>再试一次</button>
         </p>
       ) : null}
-      {events.length > 0 ? (
+      {shownEvents.length > 0 ? (
         <>
           <div aria-label="接下来事件" className="scen-rail" role="tablist">
-            {events.map((row, position) => (
+            {shownEvents.map((row, position) => (
               <button
                 key={row.releaseKey}
                 aria-selected={position === at}

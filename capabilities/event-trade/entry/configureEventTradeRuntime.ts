@@ -25,13 +25,13 @@ import { configureEventTradeStore } from '../application/readModels'
 import { registerEventTradeIpc } from '../ipc/registerEventTradeIpc'
 import { createEventTradeSqliteStore, eventTradeStorePolicy, type EventTradeStore } from '../store/eventTradeStore'
 
-export type EventTradePlatformRuntimePorts = Pick<CapabilityRuntimePorts, 'readPorts' | 'dataDir'>
-  & Partial<Pick<CapabilityRuntimePorts, 'ipc' | 'productId'>>
+export type EventTradePlatformRuntimePorts = Pick<CapabilityRuntimePorts, 'readPorts' | 'dataDir' | 'eventBusRuntime'>
+  & Partial<Pick<CapabilityRuntimePorts, 'ipc' | 'productId' | 'now' | 'log'>>
 
 let store: EventTradeStore | undefined
 const HANDOFF_CONSUMER_ID = 'event-trade.monkey-handoff'
 
-export function configureEventTradeRuntime(ports: EventTradePlatformRuntimePorts | undefined): void {
+export function configureEventTradeRuntime(ports: EventTradePlatformRuntimePorts | undefined): Readonly<{ dispose: () => void }> | undefined {
   if (ports === undefined) {
     configureInstrumentPriceReads(undefined)
     configureEventWatchReleaseRead(undefined)
@@ -72,7 +72,7 @@ export function configureEventTradeRuntime(ports: EventTradePlatformRuntimePorts
     productId: ports.productId,
     topics: [MONKEY_HANDOFF_EVENT_TOPIC]
   }, async () => {
-    const view = await receiveMonkeyHandoffs({ now: ports.now() })
+    const view = await receiveMonkeyHandoffs({ now: (ports.now ?? (() => new Date().toISOString()))() })
     if (view.state === 'available' && view.triggerRequests.length > 0) {
       ports.log?.('info', 'EVENT_TRADE_HANDOFF_TRIGGER_REQUESTED', {
         triggerRequests: view.triggerRequests.map((request) => ({
