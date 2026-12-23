@@ -12,10 +12,13 @@ export const bazaarText = {
     brand: {
       title: '申猴 · 情报黑市',
       badge: 'INTELLIGENCE BAZAAR',
-      sub: '观潮 / MacroBay · 7 个新闻源 · 热点另榜'
+      sub: '观潮 / MacroBay · {count} 个新闻源 · 热点另榜'
     },
     pill: {
       busy: 'BUSY · 班组在动'
+    },
+    settings: {
+      open: '情报黑市设置'
     },
     state: {
       listUnavailable: '舆情流水没有读出来：{reason}',
@@ -198,10 +201,13 @@ export const bazaarText = {
     brand: {
       title: 'Monkey · Intelligence Bazaar',
       badge: 'INTELLIGENCE BAZAAR',
-      sub: 'MacroBay · 7 news sources · hot topics on a separate board'
+      sub: 'MacroBay · {count} news sources · hot topics on a separate board'
     },
     pill: {
       busy: 'BUSY · Crew working'
+    },
+    settings: {
+      open: 'Intelligence settings'
     },
     state: {
       listUnavailable: 'The sentiment stream could not be read: {reason}',

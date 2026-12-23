@@ -5,6 +5,7 @@
  * 所有可见文字都经 `resolveText(bazaarKey(...))`，不在这里写句子字面量。
  */
 import type { NewsSentimentAutoAnalysisView } from '../../news-sentiment/newsSentimentAutoAnalysis'
+import { NEWS_SENTIMENT_SOURCE_IDS } from '../../schema/newsSentiment'
 
 export const BAZAAR_KEY_BASE = 'pages.intelligence.bazaar'
 
@@ -16,6 +17,9 @@ export type BazaarResolveText = (
 export function bazaarKey(path: string): string {
   return `${BAZAAR_KEY_BASE}.${path}`
 }
+
+/** 品牌副标题里的新闻源数：直接取准入/评分同一份真源清单（不用 availableSources，不随窗口变）。 */
+export const BAZAAR_NEWS_SOURCE_COUNT = NEWS_SENTIMENT_SOURCE_IDS.length
 
 export type BazaarWindowId = 'all' | '1h' | '4h' | '24h' | '7d'
 

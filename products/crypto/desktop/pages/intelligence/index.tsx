@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { ErrorBoundary } from '@platform/ui/components/error-boundary'
 
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
+import { usePageActive } from '@platform/ui/shell/PageActivationContext'
 
 import { productText } from '../../shared/i18n/productText'
 import { intelligenceSentimentOptionsCardClient } from '@capabilities/sentiment/ui'
@@ -14,7 +15,7 @@ import { CryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
 import { DailyBriefingPage } from '@capabilities/briefing/ui'
 import { settingsHubEntryFromShellNavigation, type SettingsHubPageRequest } from './settingsHubEntry'
 import { openSettingsHub as openSettingsHubRequest, type SettingsHubEntryId } from '@capabilities/settings-hub/ui'
-import { SettingsHubHost } from './SettingsHubMount'
+import { SettingsHubHost } from '../../shared/settings/SettingsHubMount'
 import { DailyBriefingGeneratedBanner } from '@capabilities/briefing/ui'
 import { openWebSearchSettings } from '../../shared/navigation/productShellNavigation'
 import { MarketAnalysisDashboardLayout } from './MarketAnalysisDashboardLayout'
@@ -86,6 +87,7 @@ function IntelligencePageBody(): React.ReactElement {
     () => ({ read: () => cellEnabledClient.read(), readSelection: () => cellEnabledClient.readSelection() }),
     []
   )
+  const pageActive = usePageActive()
   const language = useShellLanguage()
   const text = productText[language].pages.intelligence.portal
   const now = useCallback(() => new Date(), [])
@@ -244,7 +246,7 @@ function IntelligencePageBody(): React.ReactElement {
         </ErrorBoundary>
       )}
       {/* 产品根宿主：dashboard 与 briefing 两个视图共用；宿主挂载期间 openSettingsHub 返回 true。 */}
-      <SettingsHubHost onRequest={handleSettingsHubRequest} />
+      <SettingsHubHost onRequest={handleSettingsHubRequest} active={pageActive} />
     </div>
   )
 }

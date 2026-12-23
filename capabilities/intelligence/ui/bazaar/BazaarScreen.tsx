@@ -37,6 +37,8 @@ export type BazaarScreenProps = Readonly<{
   topBarAs?: 'header' | 'div'
   /** 抽屉里的平台标题已是 h2，品牌标题降为非 heading（视觉不变）；页面形态保留 h1。 */
   brandHeading?: 'h1' | 'div'
+  /** 仅页面形态传（产品页挂设置中心宿主并传回调）；抽屉不传，顶栏不出齿轮。 */
+  onOpenSettings?: () => void
 }>
 
 type DeckState = Readonly<{
@@ -57,7 +59,7 @@ const DECK_INTERVAL_MS = 3400
 export function BazaarScreen(props: BazaarScreenProps): ReactElement {
   const {
     resolveText, time, includeTopBar = false, topBarAs = 'header', brandHeading = 'h1',
-    client = newsSentimentClient, boardClient = squareHotTopicsBoardClient
+    client = newsSentimentClient, boardClient = squareHotTopicsBoardClient, onOpenSettings
   } = props
   const pageActive = usePageActive()
   const reducedMotion = usePrefersReducedMotion()
@@ -202,6 +204,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
             resolveText={resolveText}
             as={topBarAs}
             brandHeading={brandHeading}
+            {...(onOpenSettings === undefined ? {} : { onOpenSettings })}
           />
           {main}
         </div>
@@ -217,11 +220,12 @@ export type BazaarPageProps = Readonly<{
   client?: BazaarLiveClient
   boardClient?: BazaarLiveBoardClient
   topBarAs?: 'header' | 'div'
+  onOpenSettings?: () => void
 }>
 
 /** 整页宿主形态（页面宿主将来可用）：同一份 BazaarScreen + 自有容器与顶栏。 */
 export function BazaarPage(props: BazaarPageProps): ReactElement {
-  const { resolveText, time, topBarAs = 'header', client, boardClient } = props
+  const { resolveText, time, topBarAs = 'header', client, boardClient, onOpenSettings } = props
   return (
     <div className="mi-bazaar mi-bazaar-page" data-task="busy">
       <BazaarScreen
@@ -231,6 +235,7 @@ export function BazaarPage(props: BazaarPageProps): ReactElement {
         {...(boardClient === undefined ? {} : { boardClient })}
         includeTopBar
         topBarAs={topBarAs}
+        {...(onOpenSettings === undefined ? {} : { onOpenSettings })}
       />
     </div>
   )

@@ -12,6 +12,8 @@ import type { BazaarLiveBoardClient, BazaarLiveClient } from './useBazaarLiveDat
 export function BazaarPageEntry(props: Readonly<{
   client?: BazaarLiveClient
   boardClient?: BazaarLiveBoardClient
+  /** 页面形态的设置入口回调：由产品页传入并挂设置中心宿主；不传则顶栏没有齿轮。 */
+  onOpenSettings?: () => void
 }>): ReactElement {
   const resolveText = useBazaarTextResolver()
   const time = useBazaarTime()
@@ -21,6 +23,7 @@ export function BazaarPageEntry(props: Readonly<{
       time={time}
       {...(props.client === undefined ? {} : { client: props.client })}
       {...(props.boardClient === undefined ? {} : { boardClient: props.boardClient })}
+      {...(props.onOpenSettings === undefined ? {} : { onOpenSettings: props.onOpenSettings })}
       topBarAs="div"
     />
   )

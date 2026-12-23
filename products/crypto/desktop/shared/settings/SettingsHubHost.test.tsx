@@ -90,6 +90,42 @@ describe('crypto 产品根 settings-hub 宿主', () => {
     expect(onRequest).not.toHaveBeenCalled()
   })
 
+  it('active=false 不注册；切回 active 恢复；两页同时挂着时只有活动页接手（单槽不被隐藏页顶掉）', async () => {
+    const first = vi.fn()
+    const second = vi.fn()
+    const renderTwo = async (firstActive: boolean, secondActive: boolean): Promise<void> => {
+      await act(async () => {
+        root!.render(
+          <ShellLanguageProvider language="zh-CN">
+            <SettingsHubHost onRequest={first} active={firstActive} />
+            <SettingsHubHost onRequest={second} active={secondActive} />
+          </ShellLanguageProvider>
+        )
+      })
+    }
+    await mount(<SettingsHubHost onRequest={first} active={false} />)
+    expect(openSettingsHub({ entry: 'module:intelligence' })).toBe(false)
+    expect(first).not.toHaveBeenCalled()
+
+    // 两页同时在树里（WorkspacePageHost 切页签不卸载）：只由 active 的那页注册并接手。
+    await renderTwo(false, true)
+    expect(openSettingsHub({ entry: 'module:intelligence' })).toBe(true)
+    expect(second).toHaveBeenCalledTimes(1)
+    expect(first).not.toHaveBeenCalled()
+
+    // 切到第一页：隐藏页注销，第一页接手；请求仍只落活动页。
+    first.mockClear()
+    second.mockClear()
+    await renderTwo(true, false)
+    expect(openSettingsHub({ entry: 'module:intelligence' })).toBe(true)
+    expect(first).toHaveBeenCalledTimes(1)
+    expect(second).not.toHaveBeenCalled()
+
+    // 活动页变 inactive：宿主槽清空，openSettingsHub 返回 false。
+    await renderTwo(false, false)
+    expect(openSettingsHub({ entry: 'module:intelligence' })).toBe(false)
+  })
+
   it('SettingsHubMount 把入口与 focusTarget 透传给 SettingsHubDrawer；重建只保留一只抽屉；关闭回调生效', async () => {
     const onClose = vi.fn()
     const host = await mount(

@@ -10,7 +10,7 @@ import {
 } from '@capabilities/settings-hub/ui'
 import { derivativesText } from '@capabilities/derivatives/ui'
 
-import { productText } from '../../shared/i18n/productText'
+import { productText } from '../i18n/productText'
 import { intelligenceSourcesClient } from '@capabilities/data-sources/ui'
 import { useSourcesUiRuntime } from '../../settings/intelligence-sources/sourcesUiRuntime'
 
@@ -76,12 +76,18 @@ export function SettingsHubMount({ open, onClose, initialEntry, initialFocusTarg
  */
 export function SettingsHubHost(props: Readonly<{
   onRequest: (request: SettingsHubOpenRequest) => void
+  /** WorkspacePageHost 切页签不卸载页面：只在当前页活动时注册，避免隐藏页把单槽宿主顶掉。 */
+  active?: boolean
 }>): null {
   const onRequestRef = useRef(props.onRequest)
   onRequestRef.current = props.onRequest
-  useEffect(() => registerSettingsHubHost((incoming) => {
-    onRequestRef.current(incoming)
-    return true
-  }), [])
+  const active = props.active !== false
+  useEffect(() => {
+    if (!active) return undefined
+    return registerSettingsHubHost((incoming) => {
+      onRequestRef.current(incoming)
+      return true
+    })
+  }, [active])
   return null
 }

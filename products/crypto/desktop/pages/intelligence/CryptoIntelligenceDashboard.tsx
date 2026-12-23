@@ -83,7 +83,7 @@ import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { usePolicyPathReading } from '@capabilities/macro-research/ui'
 import { dashboardCrossAssetText, type CryptoDashboardText } from './cryptoDashboardText'
 import type { CalendarDashboardInjectedProps } from './calendarDashboardInjectedProps'
-import { SettingsHubMount } from './SettingsHubMount'
+import { SettingsHubMount } from '../../shared/settings/SettingsHubMount'
 
 const defaultCrossAssetClient = createCrossAssetObservationClient()
 

@@ -11,7 +11,8 @@ import { hallSurfaceEntryOf, resetHallSurfacesPortForTests } from '@platform/age
 
 import { intelligenceCapabilityManifest } from '../../capability.manifest'
 import { bazaarText, bazaarTextKeys, fillBazaarTemplate, resolveBazaarText } from '../../i18n/bazaarText'
-import { bazaarKey, bazaarSourceText } from './bazaarModel'
+import { BAZAAR_NEWS_SOURCE_COUNT, bazaarKey, bazaarSourceText } from './bazaarModel'
+import { NEWS_SENTIMENT_SOURCE_IDS } from '../../schema/newsSentiment'
 import { resolveBazaarKeyText } from './bazaarTextRuntime'
 import { bazaarFixtureSnapshot } from './bazaarFixtureData'
 
@@ -387,6 +388,39 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(portalCopy).toContain("const BASE = 'pages.intelligence.portal.newsSentiment.autoAnalysis'")
     expect(portalCopy).toContain('text(`${BASE}.noRecord`)')
     expect([...bazaarTextKeys('zh-CN')].some((key) => key.includes('portal'))).toBe(false)
+  })
+
+  it('设置入口与副标题计数：平台 IconButton 同键同文、count 取 schema 单一真源、≤520 .pills 贴右', () => {
+    const topBar = readFileSync(join(BAZAAR_DIR, 'BazaarTopBar.tsx'), 'utf8')
+    expect(topBar).toContain("import { IconButton } from '@platform/ui/components/icon-button'")
+    expect(topBar).toContain("import { Settings } from 'lucide-react'")
+    expect(topBar).toContain("ariaLabelKey={bazaarKey('settings.open')}")
+    expect(topBar).toContain("tooltipKey={bazaarKey('settings.open')}")
+    expect(topBar).toContain('size="sm"')
+    expect(topBar).toContain('variant="plain"')
+    expect(topBar).toContain('BAZAAR_NEWS_SOURCE_COUNT')
+    expect(topBar).toContain('onOpenSettings === undefined ? null')
+    // 不写手写按钮：齿轮必须走平台 IconButton。
+    expect(topBar).not.toContain('<button')
+    const zh = bazaarText['zh-CN']
+    const en = bazaarText['en-US']
+    expect(zh.settings.open).toBe('情报黑市设置')
+    expect(en.settings.open).toBe('Intelligence settings')
+    expect(zh.brand.sub).toBe('观潮 / MacroBay · {count} 个新闻源 · 热点另榜')
+    expect(en.brand.sub).toBe('MacroBay · {count} news sources · hot topics on a separate board')
+    // count 取配置的新闻源清单（与准入/评分同一真源），不取 availableSources。
+    expect(BAZAAR_NEWS_SOURCE_COUNT).toBe(NEWS_SENTIMENT_SOURCE_IDS.length)
+    expect(BAZAAR_NEWS_SOURCE_COUNT).toBe(8)
+    expect(NEWS_SENTIMENT_SOURCE_IDS).not.toContain('x-accounts')
+    expect(NEWS_SENTIMENT_SOURCE_IDS).not.toContain('x-bloggers')
+    const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
+    expect(cssBlock(css, '@container (max-width:520px)')).toContain('.mi-bazaar .pills{margin-left:auto}')
+    // 不覆盖平台 IconButton 样式、不加齿轮专属颜色。
+    expect(css).not.toContain('.mi-bazaar .pills .icon-button')
+    expect(css).not.toContain('.mi-bazaar .top .icon-button')
+    // 殿里抽屉永不传设置回调，所以没有齿轮。
+    const surface = readFileSync(join(BAZAAR_DIR, 'BazaarSurface.tsx'), 'utf8')
+    expect(surface).not.toContain('onOpenSettings')
   })
 
   it('副手卡上下叠放且无终端内容区；标题链接不新增元素、无原链接段', () => {

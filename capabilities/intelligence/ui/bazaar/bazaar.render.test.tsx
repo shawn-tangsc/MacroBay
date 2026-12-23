@@ -104,7 +104,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelector('.top')?.textContent ?? '').not.toContain('真实抓取')
     expect(el.querySelector('.top')?.textContent ?? '').not.toContain('自动交给申猴')
     expect(el.querySelector('.brand h1')?.textContent).toContain('申猴 · 情报黑市')
-    expect(el.querySelector('.brand .sub')?.textContent).toBe('观潮 / MacroBay · 7 个新闻源 · 热点另榜')
+    expect(el.querySelector('.brand .sub')?.textContent).toBe('观潮 / MacroBay · 8 个新闻源 · 热点另榜')
 
     expect(el.querySelectorAll('.hot-card')).toHaveLength(5)
     expect(el.querySelector('.hot-card .rank')?.textContent).toBe('#1')
@@ -181,11 +181,55 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     const barHost = await renderElement(createElement(BazaarTopBar, { resolveText: resolveZh, as: 'div' }))
     expect(barHost.querySelectorAll('.pill')).toHaveLength(1)
     expect(barHost.querySelector('.pill')?.textContent).toBe('BUSY · 班组在动')
+    expect(barHost.querySelector('.pills')?.children).toHaveLength(1)
+    expect(barHost.querySelector('.pills .icon-button')).toBeNull()
     expect(barHost.querySelector('.top')?.textContent ?? '').not.toContain('真实抓取')
     expect(barHost.querySelector('.top')?.textContent ?? '').not.toContain('自动交给申猴')
     expect(vi.getTimerCount()).toBe(0)
     act(() => { vi.advanceTimersByTime(5000) })
     expect(barHost.querySelector('.pill')?.textContent).toBe('BUSY · 班组在动')
+  })
+
+  it('页面形态右上角设置入口：BUSY 后一枚平台 IconButton（22×22/字形 14），点击调回调一次；抽屉没有齿轮', async () => {
+    const onOpen = vi.fn()
+    const barHost = await renderElement(createElement(BazaarTopBar, {
+      resolveText: resolveZh, as: 'div', onOpenSettings: onOpen
+    }))
+    const pills = barHost.querySelector('.pills')!
+    expect(pills.children).toHaveLength(2)
+    expect(pills.children[0]?.className).toContain('pill live')
+    const gear = pills.querySelector<HTMLButtonElement>('button.icon-button')
+    expect(gear).not.toBeNull()
+    expect(gear?.getAttribute('aria-label')).toBe('情报黑市设置')
+    expect(gear?.style.width).toBe('22px')
+    expect(gear?.style.height).toBe('22px')
+    expect(gear?.querySelector('svg')?.getAttribute('width')).toBe('14')
+    expect(gear?.querySelector('svg')?.getAttribute('height')).toBe('14')
+    expect(gear?.getAttribute('data-state')).toBeNull()
+    await click(gear)
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    act(() => { root?.unmount() })
+    root = null
+
+    // 页面形态传了回调才有齿轮；殿里抽屉（BazaarSurface）永远不传、不出齿轮。
+    const fixture = createBazaarFixtureClients()
+    const surface = await renderElement(createElement(BazaarSurface, {
+      onClose: () => undefined, client: fixture.client, boardClient: fixture.boardClient
+    }))
+    expect(surface.querySelector('.side-drawer__body .top .pills')).not.toBeNull()
+    expect(surface.querySelector('.side-drawer__body .top .pills')?.children).toHaveLength(1)
+    expect(surface.querySelector('.side-drawer__body .top .pills .icon-button')).toBeNull()
+  })
+
+  it('页面形态设置入口中英：aria 与 tooltip 同键同文（英文 Intelligence settings）', async () => {
+    const resolveEn = (key: string, params?: Readonly<Record<string, string | number>>): string =>
+      resolveBazaarKeyText('en-US', key, params)
+    const barHost = await renderElement(createElement(BazaarTopBar, {
+      resolveText: resolveEn, as: 'div', onOpenSettings: () => undefined
+    }))
+    expect(barHost.querySelector('.brand .sub')?.textContent)
+      .toBe('MacroBay · 8 news sources · hot topics on a separate board')
+    expect(barHost.querySelector('button.icon-button')?.getAttribute('aria-label')).toBe('Intelligence settings')
   })
 
   it('点热点卡/舆情行换详情；窗口五档只筛列表、右栏保持原选', async () => {

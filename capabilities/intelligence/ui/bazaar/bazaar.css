@@ -441,6 +441,7 @@
   .mi-bazaar .brand{min-width:0}
   .mi-bazaar .brand .sub{white-space:normal}
   .mi-bazaar .pills{gap:6px}
+  .mi-bazaar .pills{margin-left:auto}
 }
 /* 热点状态槽按 v3 第 5 张同宽后的 5 条紧凑卡常态高度预留，避免加载落定上下跳（不新增骨架卡）。
    状态态 meta 隐藏，头行均为 39（1280/860/420 常态头行含换行的 meta 为 63，状态态回到 39）；
