@@ -97,6 +97,54 @@ describe('registerIntelligenceJobs', () => {
     expect(() => assertJobRunOutcome(payload as never)).not.toThrow()
   })
 
+  it('treats an empty round marked emptyIsNormal as success, while unmarked zero-new sources still get collect.empty', async () => {
+    const handlers = new Map<string, JobHandler>()
+    const jobRuntime = {
+      registerHandler(handlerId: string, handler: JobHandler) { handlers.set(handlerId, handler) },
+      enqueueDefinition: vi.fn(async () => ({ id: 'run-x' }))
+    } as unknown as JobRuntime
+    const xEmpty = vi.fn(async () => ({
+      queuedJobs: [] as string[],
+      counts: { httpCalls: 10, fetchedBytes: 232_895, parsed: 0, appended: 0, duplicates: 0 },
+      emptyIsNormal: true
+    }))
+    registerTestJobs(jobRuntime, { pipeline: { ...createPipelineStub(), collectSource: xEmpty } as IntelligencePipeline })
+    let xPayload: unknown
+    const xContext = createContext('x-empty-run', { result: async (outcome) => { xPayload = outcome } })
+    await handlers.get(INTELLIGENCE_COLLECT_SOURCE_JOB)!({ sourceId: 'x-articles' }, xContext)
+    expect(xPayload).toEqual({ counts: { total: 0, succeeded: 0, failed: 0, skipped: 0 } })
+    expect(() => assertJobRunOutcome(xPayload as never)).not.toThrow()
+    expect(xContext.log).toHaveBeenCalledWith(expect.objectContaining({
+      level: 'info',
+      message: expect.stringContaining('Collected x-articles')
+    }))
+    const xLogCalls = (xContext.log as unknown as {
+      mock: { calls: ReadonlyArray<readonly [Readonly<{ level: string }>]> }
+    }).mock.calls
+    expect(xLogCalls.every(([entry]) => entry.level === 'info')).toBe(true)
+
+    const handlers2 = new Map<string, JobHandler>()
+    const jobRuntime2 = {
+      registerHandler(handlerId: string, handler: JobHandler) { handlers2.set(handlerId, handler) },
+      enqueueDefinition: vi.fn(async () => ({ id: 'run-y' }))
+    } as unknown as JobRuntime
+    const otherEmpty = vi.fn(async () => ({
+      queuedJobs: [] as string[],
+      counts: { httpCalls: 1, fetchedBytes: 100, parsed: 0, appended: 0, duplicates: 0 }
+    }))
+    registerTestJobs(jobRuntime2, { pipeline: { ...createPipelineStub(), collectSource: otherEmpty } as IntelligencePipeline })
+    let otherPayload: unknown
+    const otherContext = createContext('other-empty-run', { result: async (outcome) => { otherPayload = outcome } })
+    await handlers2.get(INTELLIGENCE_COLLECT_SOURCE_JOB)!({ sourceId: 'coindesk-rss' }, otherContext)
+    expect(otherPayload).toEqual({
+      counts: { total: 1, succeeded: 0, failed: 1, skipped: 0 },
+      reasonCode: 'collect.empty'
+    })
+    expect(otherContext.log).toHaveBeenCalledWith(expect.objectContaining({
+      message: expect.stringContaining('Collected coindesk-rss')
+    }))
+  })
+
   it('enqueues downstream jobs returned by collect and normalize handlers', async () => {
     const handlers = new Map<string, JobHandler>()
     const enqueueDefinition = vi.fn(async () => ({ id: 'run-1' }))

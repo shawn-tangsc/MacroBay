@@ -170,7 +170,7 @@ export function createXArticlesAdapter(deps: XArticlesAdapterDeps = {}): Intelli
       if (abortReason !== undefined) throw new Error(`X Articles collection aborted: ${abortReason}`)
       if (budgetExhausted) throw new Error('X Articles request budget was exhausted before any article was fetched.')
       if (failureMessages.length > 0) throw new Error(`X Articles details failed for every candidate: ${failureMessages.join('; ')}`)
-      return { records: [] }
+      return { records: [], emptyIsNormal: true }
     }
     if (budgetExhausted && requests >= maxRequests && picked.length > 0) {
       // 预算打满时本轮提前结束：已取到的记录照常交付，剩下的留给下一轮。

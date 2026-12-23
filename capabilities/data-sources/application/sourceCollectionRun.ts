@@ -60,6 +60,8 @@ export type SourceCollectionResult = Readonly<{
   reason?: string
   /** 部分失败的失败单元摘要（同时并入源健康与运行结果）。 */
   partialFailure?: IntelligenceSourcePartialFailure
+  /** 有请求但零解析是正常空轮（由适配器显式声明），作业层不得记成 `collect.empty`。 */
+  emptyIsNormal?: boolean
   /** 抓取层带回来的排障信息（状态码、实际 URL、应答头、首段正文）。只进作业日志，不进界面。 */
   diagnostic?: string
 }>
@@ -154,12 +156,14 @@ export async function collectSourceOnce(
     }
     let rawInputs: AppendRawRecordInput[]
     let partialFailure: IntelligenceSourcePartialFailure | undefined
+    let emptyIsNormal = false
     if (fixtureText && deps.fixtureRecords) {
       rawInputs = deps.fixtureRecords(sourceId, runId, fixtureText, adapter.parserVersion)
     } else if (adapter.collectDetailed !== undefined) {
       const outcome = await adapter.collectDetailed(collectInput)
       rawInputs = outcome.records
       partialFailure = outcome.partialFailure
+      emptyIsNormal = outcome.emptyIsNormal === true
     } else {
       rawInputs = await adapter.collect(collectInput)
     }
@@ -206,7 +210,8 @@ export async function collectSourceOnce(
     await deps.recordSuccess(sourceId, checkpoint, formatSourceCheckpointPreview(checkpoint))
     return {
       queuedJobs: appended > 0 ? [...deps.queuedJobsForNewItems] : [],
-      counts
+      counts,
+      ...(emptyIsNormal ? { emptyIsNormal: true } : {})
     }
   } catch (error) {
     const reason = error instanceof Error ? error.message : 'Collection failed.'

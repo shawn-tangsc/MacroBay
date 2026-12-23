@@ -77,6 +77,11 @@ export type IntelligenceSourcePartialFailure = Readonly<{
 export type IntelligenceSourceCollectOutcome = Readonly<{
   records: AppendRawRecordInput[]
   partialFailure?: IntelligenceSourcePartialFailure
+  /**
+   * 本轮「抓取成功但确实没有新条目」属于正常结果（如按账号轮询、不是每轮都有新帖的源）。
+   * 未声明时沿用通用语义：有请求、零解析算 `collect.empty` 异常。
+   */
+  emptyIsNormal?: boolean
 }>
 
 export type IntelligenceSourceAdapter = {

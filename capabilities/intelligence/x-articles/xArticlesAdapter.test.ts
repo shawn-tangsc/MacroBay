@@ -336,6 +336,19 @@ describe('xArticlesAdapter', () => {
     expect(logs.some((line) => JSON.parse(line).marker === 'mi.x-articles.round-aborted')).toBe(true)
   })
 
+  it('marks a clean no-new-articles round as emptyIsNormal, while a real error still rejects', async () => {
+    const accounts = [{ restId: '3178231' }]
+    const { calls, fetchText } = fakeFetch(() => listBody([]))
+    const adapter = createXArticlesAdapter({ now: () => NOW, log: () => undefined })
+    const outcome = await adapter.collectDetailed!({ config: configWith(accounts), runId: 'run-1', fetchText })
+    expect(outcome).toEqual({ records: [], emptyIsNormal: true })
+    expect(calls).toEqual(['https://api.fxtwitter.com/2/profile/id:3178231/articles'])
+
+    const failing = fakeFetch(() => { throw new Error('HTTP 500 while fetching x-articles.') })
+    await expect(adapter.collectDetailed!({ config: configWith(accounts), runId: 'run-2', fetchText: failing.fetchText }))
+      .rejects.toThrow('aborted: HTTP 500')
+  })
+
   it('registers only x-articles (Phase 2 sources stay unregistered and out of the adapter)', () => {
     const adapter = getIntelligenceAdapter('x-articles')
     expect(adapter?.adapterType).toBe('rest-api-poller')

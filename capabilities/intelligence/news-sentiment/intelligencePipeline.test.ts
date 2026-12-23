@@ -702,6 +702,39 @@ describe('intelligencePipeline', () => {
     expect(failed.queuedJobs).toEqual([])
   })
 
+  it('keeps source health healthy across repeated normal empty rounds (emptyIsNormal)', async () => {
+    const adapter = {
+      adapterType: 'rss-poller',
+      parserVersion: 'test-v1',
+      supportedSourceIds: ['coindesk-rss'],
+      collect: async () => [],
+      collectDetailed: async () => ({ records: [], emptyIsNormal: true })
+    }
+    const prior = runtimeState({
+      status: 'failed',
+      consecutiveFailures: 2,
+      lastFailureAt: '2026-12-23T18:00:00.000Z'
+    })
+    const profileStore = createSourceProfileStore(createInMemoryProfileStorage())
+    const pipeline = createIntelligencePipeline({
+      profileStore,
+      runtimeStateSnapshot: [prior],
+      runtimeStateHistorySnapshot: [prior],
+      getAdapter: (sourceId) => (sourceId === 'coindesk-rss' ? adapter as never : undefined)
+    })
+
+    for (const runId of ['empty-1', 'empty-2']) {
+      const result = await pipeline.collectSource({ sourceId: 'coindesk-rss', runId })
+      expect(result.reasonCode).toBeUndefined()
+      expect(result.emptyIsNormal).toBe(true)
+      expect(result.counts).toMatchObject({ parsed: 0, appended: 0, duplicates: 0 })
+      const health = pipeline.getHealth('coindesk-rss')
+      expect(health?.runtimeStatus).toBe('healthy')
+      expect(health?.consecutiveFailures).toBe(0)
+      expect(health?.lastRunSummary).toContain('appended=0')
+    }
+  })
+
   it('counts fetched bytes as UTF-8 bytes, not string length', async () => {
     // 2026-11-21 排查被带偏两轮：日志写 `30562 byte(s)`，实际数的是 `body.length`（字符）。
     // 同一条正文里有多字节字符时，字节数必须大于字符数。

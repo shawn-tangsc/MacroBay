@@ -233,4 +233,42 @@ describe('collectSourceOnce uses injected ports, not a global registry', () => {
     expect(recordFailure).toHaveBeenCalledWith(definition.sourceId, 'account 3178231: HTTP 404')
     expect(recordSuccess).not.toHaveBeenCalled()
   })
+
+  it('passes emptyIsNormal through and records success for a clean zero-new round', async () => {
+    const adapter = {
+      adapterType: 'rss-poller',
+      parserVersion: 'v1',
+      supportedSourceIds: [definition.sourceId],
+      collect: vi.fn(async () => []),
+      collectDetailed: vi.fn(async () => ({ records: [], emptyIsNormal: true }))
+    } as unknown as IntelligenceSourceAdapter
+    const recordSuccess = vi.fn(async () => undefined)
+    const recordFailure = vi.fn(async () => undefined)
+    const result = await collectSourceOnce({
+      resolveDefinition: (id) => (id === definition.sourceId ? definition : undefined),
+      getAdapter: (id) => (id === definition.sourceId ? adapter : undefined),
+      sourceItems,
+      queuedJobsForNewItems: [],
+      resolveProfile: async (sourceId) => ({
+        profileId: `${sourceId}-profile`,
+        sourceId,
+        enabled: true,
+        collectionPreset: 'balanced',
+        scopePolicy: 'all',
+        rawArchiveEnabled: true,
+        retentionMode: 'balanced',
+        autoReplayAfterParserUpgrade: true,
+        updatedAt: '2026-12-18T00:00:00.000Z'
+      }),
+      appendRawRecord: () => true,
+      recordSuccess,
+      recordFailure
+    }, { sourceId: definition.sourceId, runId: 'run-1' })
+
+    expect(result.reasonCode).toBeUndefined()
+    expect(result.emptyIsNormal).toBe(true)
+    expect(result.counts).toMatchObject({ parsed: 0, appended: 0, duplicates: 0 })
+    expect(recordSuccess).toHaveBeenCalledOnce()
+    expect(recordFailure).not.toHaveBeenCalled()
+  })
 })

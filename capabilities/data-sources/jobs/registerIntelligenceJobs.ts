@@ -194,6 +194,7 @@ export function registerIntelligenceJobs(jobRuntime: JobRuntime, deps: Intellige
           + (result.diagnostic === undefined ? '' : ` [${result.diagnostic}]`)
       })
       const empty = result.reasonCode === undefined && counts.httpCalls > 0 && counts.parsed === 0
+        && result.emptyIsNormal !== true
       const reasonCode = result.reasonCode ?? (empty ? 'collect.empty' : undefined)
       const partialFailure = result.reasonCode === 'partial-failure' ? result.partialFailure : undefined
       await context.result?.({
