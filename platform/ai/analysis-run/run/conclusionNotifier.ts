@@ -23,7 +23,8 @@ export type AnalysisConclusionNotice = Readonly<{
   bucket: string
   moduleId?: string | null
   summary: string
-  conclusionDirection: 'bullish' | 'bearish' | 'range' | 'undecided' | 'mixed'
+  /** 没有方向题的档不传；下文也不传 direction。 */
+  conclusionDirection?: 'bullish' | 'bearish' | 'range' | 'undecided' | 'mixed'
   sessionPlan?: Readonly<{ avoid: string; suggested: string }>
   narrativeSections?: readonly string[]
   trigger?: Readonly<{
@@ -109,7 +110,7 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
           ...(notice.sessionPlan === undefined ? {} : { sessionPlan: notice.sessionPlan }),
           ...(notice.narrativeSections === undefined ? {} : { narrativeSections: notice.narrativeSections }),
           ...(notice.trigger === undefined ? {} : { trigger: notice.trigger }),
-          direction: notice.conclusionDirection,
+          ...(notice.conclusionDirection === undefined ? {} : { direction: notice.conclusionDirection }),
           originCategory: deps.bindings.triggerOriginOf({
             triggerKey: notice.triggerKey,
             moduleId: notice.moduleId ?? null

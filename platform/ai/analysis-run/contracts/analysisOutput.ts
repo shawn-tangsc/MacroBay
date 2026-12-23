@@ -20,7 +20,8 @@ export type DirectionAdvice = Readonly<{
 }>
 
 export type AnalysisConclusion<TExtra extends object = {}> = Readonly<{
-  direction: AnalysisConclusionDirection
+  /** 模型输出仍必须写（见 `marketAnalysisConclusionFields.writtenKeys`）；读侧容缺，供没有方向题的档。 */
+  direction?: AnalysisConclusionDirection
   /** The one-sentence verdict: mechanism and its effect on the asset. */
   summary: string
   /** What moved since the previous snapshot; states "no change" instead of inventing one. */

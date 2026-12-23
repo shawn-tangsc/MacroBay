@@ -187,7 +187,7 @@ export const marketRuntimeLine: AnalysisLine = Object.freeze({
             ...(validated.sessionPlan === undefined ? {} : { sessionPlan: validated.sessionPlan }),
             // 正文四段与时间轴同一份（用户 2026-12-08）：推送不再另拼「结论 + 建议/避免」。
             ...narrativeForPush(validated as unknown as { sessionNarrative?: unknown }),
-            conclusionDirection: validated.conclusion.direction,
+            ...(validated.conclusion.direction === undefined ? {} : { conclusionDirection: validated.conclusion.direction }),
             occurredAt: deps.now
           }))
           // 三种结局都落一行（2026-12-09）：日志会轮转，库里这一行才是「那时到底推没推」的最终账。

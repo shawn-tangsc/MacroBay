@@ -36,7 +36,7 @@ export const ANALYST_SHARED_WRITING_RULES = Object.freeze([
     /** 渲染契约：界面与推送按这个闭集取色取值。 */
     id: 'three-directions',
     // 词表从 `ANALYSIS_DIRECTION_TERMS` 来：题面怎么写与解析认什么不许各写一份。
-    text: `方向只取这五个词之一：${ANALYSIS_DIRECTION_TERMS.join('、')}。判不出写「暂不判断」并说清缺哪项，证据互相打架写「信号冲突」并说清哪两条——这两个词不许写成「震荡」。`
+    text: `方向题要方向时才用这五个词之一：${ANALYSIS_DIRECTION_TERMS.join('、')}。判不出写「暂不判断」并说清缺哪项，证据互相打架写「信号冲突」并说清哪两条——这两个词不许写成「震荡」。要仓位状态、动作建议或别的形态的角色，按它自己的 skill 写，不写方向词。`
   },
   {
     /** 读者可见语义：两种「没有」不能合并。 */

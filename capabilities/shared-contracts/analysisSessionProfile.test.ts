@@ -24,6 +24,13 @@ describe('分析档位共享形状（shared-contracts）', () => {
     expect(specs[2]).toMatchObject({ shape: 'chip-line', fatal: false, metrics: [] })
   })
 
+  it('题面自带 shape 优先于按 id 的旧默认（如用 plan 题写散文改口）', () => {
+    const specs = specsOf([
+      { id: 'plan' as const, zh: '什么情况下改口', en: 'When would the call change', shape: 'prose' }
+    ], {}, [], [], {}, {})
+    expect(specs[0]).toMatchObject({ id: 'plan', shape: 'prose' })
+  })
+
   it('槽位闭集是固定三场，触发键一一对应；闭集外的键不猜', () => {
     expect(analysisSessionSlots).toEqual(['asia', 'europe', 'us'])
     expect(analysisSessionSlots.map(triggerKeyForSlot)).toEqual(['schedule.asia.open', 'schedule.europe.open', 'schedule.us.open'])

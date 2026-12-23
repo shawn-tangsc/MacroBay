@@ -35,7 +35,7 @@ export type SessionDialogueOutcome =
   | Readonly<{
     kind: 'ok'
     narrative: Readonly<{ previous: string; judgement: string; expectation: string; plan: string; direction?: AnalysisDirectionTerm; confidence?: '高' | '中' | '低' }>
-    sessionPlan: Readonly<{ avoid: string; suggested: string }>
+    sessionPlan?: Readonly<{ avoid: string; suggested: string }>
     /** 每一问原文（发布解读那档按问题 id 取用）。 */
     answers: Readonly<Partial<Record<string, string>>>
     /** 这一跑缺了哪几问、为什么：结构化缺口要跟着正文一起出去。 */
@@ -214,7 +214,7 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
       ...(outcome.narrative.direction === undefined ? {} : { direction: outcome.narrative.direction as AnalysisDirectionTerm }),
       ...(outcome.narrative.confidence === undefined ? {} : { confidence: outcome.narrative.confidence })
     },
-    sessionPlan: outcome.sessionPlan,
+    ...(outcome.sessionPlan === undefined ? {} : { sessionPlan: outcome.sessionPlan }),
     answers: outcome.answers,
     gaps: outcome.gaps,
     missingReadings: outcome.missingReadings,

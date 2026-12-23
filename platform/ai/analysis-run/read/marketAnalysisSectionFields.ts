@@ -1,5 +1,6 @@
 import type {
   AnalysisConclusion,
+  AnalysisConclusionDirection,
   Catalyst,
   DirectionAdvice,
   EvidenceClaim,
@@ -32,7 +33,8 @@ export const marketAnalysisSectionFields = Object.freeze({
  * 结论段：新输出必须写 `writtenKeys`；`readOnlyHistoricalKeys` 是旧摘要还在、
  * 渲染端必须认得但新输出不许写的键（`newsImpact`）。
  */
-const conclusionSection = analysisSectionFieldsOf<AnalysisConclusion & { newsImpact?: unknown }>({
+// 模型输出的结论仍必须写 direction；读侧容缺（没有方向题的档不写），所以类型上分开算。
+const conclusionSection = analysisSectionFieldsOf<AnalysisConclusion & { direction: AnalysisConclusionDirection; newsImpact?: unknown }>({
   direction: true,
   summary: true,
   change: true,
@@ -45,5 +47,7 @@ const conclusionSection = analysisSectionFieldsOf<AnalysisConclusion & { newsImp
 
 export const marketAnalysisConclusionFields = Object.freeze({
   writtenKeys: conclusionSection.required,
-  readOnlyHistoricalKeys: conclusionSection.optional
+  readOnlyHistoricalKeys: conclusionSection.optional,
+  /** 读侧可以缺席的键：没有方向题的档（如戌狗）写出的结论不带 direction。 */
+  readOptionalKeys: Object.freeze(['direction'])
 })

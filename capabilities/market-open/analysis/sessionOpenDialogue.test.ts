@@ -70,9 +70,9 @@ describe('盘口五问编排', () => {
     expect(q4Missing.kind).toBe('ok')
     if (q4Missing.kind !== 'ok') return
     // Q4 没答：建议/避免写**带原因**的兜底句（不再写「依据不足」），不算整条失败。
-    expect(q4Missing.sessionPlan.suggested).toContain('没拿到可用回答')
-    expect(q4Missing.sessionPlan.suggested).toContain('原因：没等到回答')
-    expect(q4Missing.sessionPlan.suggested).not.toContain('依据不足')
+    expect(q4Missing.sessionPlan?.suggested).toContain('没拿到可用回答')
+    expect(q4Missing.sessionPlan?.suggested).toContain('原因：没等到回答')
+    expect(q4Missing.sessionPlan?.suggested).not.toContain('依据不足')
   })
 
   /**
@@ -300,7 +300,7 @@ describe('第四问的真实原文（2026-12-06 20:02 那盘）', () => {
     expect(result.answers.plan).not.toContain('建议：')
     expect(result.answers.plan).not.toContain('\\n')
     // 动作两行没有从 JSON 里被抠出来（我们不再解析它）。
-    expect(result.sessionPlan.suggested).not.toContain('分批轻仓试多')
+    expect(result.sessionPlan?.suggested).not.toContain('分批轻仓试多')
     // 其余四段照发。
     expect(result.narrative.previous).toContain('1.90%')
     expect(result.narrative.judgement).toContain('杠杆')

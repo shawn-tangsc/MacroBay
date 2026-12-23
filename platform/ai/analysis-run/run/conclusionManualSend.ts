@@ -68,7 +68,7 @@ export function createAnalysisConclusionManualSend(deps: AnalysisConclusionManua
       ...(sourceAgentId === undefined ? {} : { sourceAgentId }),
       ...buildAnalysisConclusionRequest({
         summary: conclusion.summary,
-        direction: conclusion.direction,
+        ...(conclusion.direction === undefined ? {} : { direction: conclusion.direction }),
         originModuleId: run.moduleId ?? null,
         originCategory: deps.bindings.triggerOriginOf({
           triggerKey: run.triggerKey,

@@ -34,6 +34,9 @@ export type SessionDialogueEngineQuestion = SessionDialogueQuestion & Readonly<{
 export type SessionDialogueEngineProfile = Readonly<{
   id: string
   questions: readonly SessionDialogueEngineQuestion[]
+  /** 本档声明的动作问 / 方向问题 id；缺席＝本档没有这两问（不落旧默认）。 */
+  chipQuestionId?: string | null
+  planQuestionId?: string | null
 }>
 
 export type SessionDialogueEngineFact = Readonly<{
@@ -110,7 +113,7 @@ export type SessionDialogueEngineOutcome =
   | Readonly<{
     kind: 'ok'
     narrative: Readonly<{ previous: string; judgement: string; expectation: string; plan: string; direction?: string; confidence?: '高' | '中' | '低' }>
-    sessionPlan: Readonly<{ avoid: string; suggested: string }>
+    sessionPlan?: Readonly<{ avoid: string; suggested: string }>
     answers: Readonly<Partial<Record<string, string>>>
     gaps: readonly Readonly<{ questionId: string; reason: string }>[]
     missingReadings: readonly string[]
@@ -253,6 +256,8 @@ export async function runSessionDialogueForProfile(input: SessionDialogueEngineI
     questions: { id: profile.id, questions: profile.questions },
     fatalIds: profile.questions.filter(question => question.fatal === true).map(question => question.id),
     directionTerms: input.directionTerms,
+    chipQuestionId: profile.chipQuestionId ?? null,
+    planQuestionId: profile.planQuestionId ?? null,
     ...(input.triggerBrief === undefined ? {} : { triggerBrief: input.triggerBrief }),
     ...(input.triggerBriefGap === undefined ? {} : { triggerBriefGap: input.triggerBriefGap }),
     ...(input.triggerBriefQuestionIds === undefined ? {} : { triggerBriefQuestionIds: input.triggerBriefQuestionIds }),
@@ -294,7 +299,7 @@ export async function runSessionDialogueForProfile(input: SessionDialogueEngineI
   return {
     kind: 'ok',
     narrative: review?.narrative ?? dialogue.narrative,
-    sessionPlan: dialogue.sessionPlan,
+    ...(dialogue.sessionPlan === undefined ? {} : { sessionPlan: dialogue.sessionPlan }),
     answers: dialogue.answers,
     gaps: dialogue.gaps,
     missingReadings: dialogue.missingReadings,

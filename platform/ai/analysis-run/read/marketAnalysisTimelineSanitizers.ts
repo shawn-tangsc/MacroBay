@@ -304,17 +304,17 @@ function sanitizeConclusion(value: unknown): AnalysisConclusion | undefined | fa
   // R37 加、R39 C 从市场线契约移除）。渲染侧认两组并集——少认一个历史键，旧摘要就整份不可读。
   if (!isExactRecordWithOptionals(
     value,
-    marketAnalysisConclusionFields.writtenKeys,
-    marketAnalysisConclusionFields.readOnlyHistoricalKeys
+    marketAnalysisConclusionFields.writtenKeys.filter(key => !(marketAnalysisConclusionFields.readOptionalKeys as readonly string[]).includes(key)),
+    [...marketAnalysisConclusionFields.readOnlyHistoricalKeys, ...marketAnalysisConclusionFields.readOptionalKeys]
   )) return false
-  const direction = sanitizeDirectionKey(value.direction)
-  if (!direction || !isText(value.summary) || !isText(value.change) || !isText(value.causalChain) ||
+  const direction = value.direction === undefined ? undefined : sanitizeDirectionKey(value.direction)
+  if ((value.direction !== undefined && direction === undefined) || !isText(value.summary) || !isText(value.change) || !isText(value.causalChain) ||
     !(value.macro === null || isText(value.macro)) || !(value.evidenceStrength === null || isText(value.evidenceStrength))) return false
   const conditions = readStringList(value.conditions, MAX_MODEL_LIST_ITEMS)
   const dataGaps = readStringList(value.dataGaps, MAX_MODEL_LIST_ITEMS)
   if (!conditions || !dataGaps) return false
   return {
-    direction,
+    ...(direction === undefined ? {} : { direction }),
     summary: value.summary,
     change: value.change,
     causalChain: value.causalChain,

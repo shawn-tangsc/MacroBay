@@ -69,4 +69,37 @@ describe('createHooksSessionDialogueDriver', () => {
       language: 'zh-CN'
     })).rejects.toThrow('analysis-session-profile-missing:missing-profile')
   })
+
+  it('未声明 chip/plan 题的 profile 不产出 direction 与 sessionPlan', async () => {
+    const proseProfile: AnalysisSessionProfile = {
+      id: 'session-open',
+      questions: [
+        { id: 'previous', zh: '上一问', en: 'Previous', shape: 'prose', fatal: true, metrics: [] },
+        { id: 'plan', zh: '什么情况下改口', en: 'When the call changes', shape: 'prose', fatal: false, metrics: [] }
+      ],
+      narrative: {
+        labels: 'session-open',
+        sections: [{ key: 'previous', from: ['previous'] }, { key: 'plan', from: ['plan'] }]
+      },
+      summaryFrom: 'previous'
+    }
+    const proseRegistry: AnalysisHookRegistry = {
+      ...registry,
+      definitions: () => [{ ...hooks, dialogue: { profiles: [proseProfile], zodiacProfile: [{ zodiacKey: 'scheduledOpen', profileId: 'session-open' }] } }]
+    }
+    const driver = createHooksSessionDialogueDriver(proseRegistry, ports)
+    const outcome = await driver.run({
+      runId: 'run-prose',
+      asOf,
+      profileId: 'session-open',
+      facts: [],
+      evidenceRefs: [],
+      language: 'zh-CN',
+      invokeText: async () => ({ ok: true, text: '如果 OI 转减再改口。' })
+    })
+    expect(outcome.kind).toBe('ok')
+    if (outcome.kind !== 'ok') return
+    expect(Object.hasOwn(outcome.narrative, 'direction')).toBe(false)
+    expect(Object.hasOwn(outcome, 'sessionPlan')).toBe(false)
+  })
 })

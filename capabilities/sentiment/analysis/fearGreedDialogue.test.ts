@@ -169,7 +169,7 @@ describe('寅虎六问：每问只带自己那一层读数', () => {
     if (result.kind !== 'ok') return
     expect(sectionOf(result, 'judgement')).toContain('六路：')
     expect(sectionOf(result, 'judgement')).toContain('跌了才怕')
-    expect(result.sessionPlan.suggested).toBe('先不动，等确认。')
+    expect(result.sessionPlan?.suggested).toBe('先不动，等确认。')
   })
 
   it('多路证据那一问失败只缺那一段，整条照发，价格印证仍在', async () => {

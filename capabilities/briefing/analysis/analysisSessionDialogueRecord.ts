@@ -43,10 +43,11 @@ function firstSentenceOf(text: string): string | undefined {
 }
 
 export type DialogueRecord = Readonly<{
-  direction: AnalysisConclusionDirection
+  /** 本档没有方向题时不写（不是 undecided）。 */
+  direction?: AnalysisConclusionDirection
   value: Readonly<{
     conclusion: Readonly<{
-      direction: AnalysisConclusionDirection
+      direction?: AnalysisConclusionDirection
       summary: string
       change: string
       causalChain: string
@@ -65,7 +66,7 @@ export type DialogueRecord = Readonly<{
     nextCatalysts: readonly never[]
     dataCaveats: readonly never[]
     evidenceRefs: readonly never[]
-    sessionPlan: Readonly<{ avoid: string; suggested: string }>
+    sessionPlan?: Readonly<{ avoid: string; suggested: string }>
     /** 逐问痕迹与判读状态（2026-12-15）：与 `conclusion` / `sessionNarrative` 同层，形状见契约。 */
     sessionTrace?: readonly Readonly<{ questionId: string; text: string }>[]
     judged?: Readonly<{ state: 'judged' | 'undecided'; reasonCode?: string }>
@@ -127,6 +128,24 @@ export const PROFILE_SECTION_LABELS: Readonly<Record<(typeof PROFILE_SECTION_KEY
   expectation: '判断',
   plan: '操作建议'
 })
+
+/**
+ * 各档自己的四段标题（只给缺段落那条缺口句用）：按 `profile.narrative.labels` 取。
+ *
+ * 没有登记的档沿用 `PROFILE_SECTION_LABELS`；戌狗的四段是「建议 / 依据 / 要盯的三件事 / 什么情况下改口」。
+ */
+const PROFILE_SECTION_LABELS_BY_KIND: Readonly<Record<string, Readonly<Record<(typeof PROFILE_SECTION_KEYS)[number], string>>>> = Object.freeze({
+  positioning: Object.freeze({
+    previous: '建议',
+    judgement: '依据',
+    expectation: '要盯的三件事',
+    plan: '什么情况下改口'
+  })
+})
+
+function sectionLabelsOf(profile: SessionProfile): Readonly<Record<(typeof PROFILE_SECTION_KEYS)[number], string>> {
+  return PROFILE_SECTION_LABELS_BY_KIND[profile.narrative.labels] ?? PROFILE_SECTION_LABELS
+}
 
 export function gapOr(value: string | undefined): string {
   const text = (value ?? '').trim()
@@ -239,10 +258,11 @@ export function dialogueRecordOf(input: Readonly<{
 }>): DialogueRecord {
   const triggerBasis = input.triggerBasis ?? narrativeTriggerBasisOf(input.repository, input.run)
   const { dialogue, profile } = input
-  // 数据不够判方向时，芯片一律「暂不判断」——不让模型用一句话把不确定性说成方向。
+  // 没有方向题的档不写方向（不落 undecided）；有芯片的档照旧：数据不够判方向时，芯片一律
+  // 「暂不判断」——不让模型用一句话把不确定性说成方向。
   // 芯片就是模型给的那一行，代码不改写它（用户 2026-12-09：不许用固定规则卡 AI 输出）。
   // 判不出方向这件事写在题面里（「判不出方向写『暂不判断』」），不靠这里兜。
-  const direction = directionOf(dialogue.narrative)
+  const direction = profile.chipQuestionId === undefined ? undefined : directionOf(dialogue.narrative)
   /**
    * 四段由**配置**合成（2026-12-06 23:0x 参数化）：一段可以由一问或多问组成
    * （发布解读的「传导与定价」就是两问拼的），拼法是配置里的 `sections.from`。
@@ -303,7 +323,10 @@ export function dialogueRecordOf(input: Readonly<{
    * 记录里不写 chip/plan，读者面也不写 call_index（重试会整体挪位）。
    * 空答案不落：那一步没产出就不占一行（宁缺不凑，不拿别的步骤文本顶替）。
    */
-  const STEP_ID_OF: Readonly<Record<string, string>> = { chip: 'direction', plan: 'action' }
+  const STEP_ID_OF: Readonly<Record<string, string>> = {
+    ...(profile.chipQuestionId === undefined ? {} : { [profile.chipQuestionId]: 'direction' }),
+    ...(profile.planQuestionId === undefined ? {} : { [profile.planQuestionId]: 'action' })
+  }
   const sessionTrace = profile.questions
     .map(question => ({
       questionId: STEP_ID_OF[String(question.id)] ?? String(question.id),
@@ -311,7 +334,9 @@ export function dialogueRecordOf(input: Readonly<{
     }))
     .filter(entry => entry.text !== '')
   /** 这次有没有下判断：模型在方向那一行自己标的；没标就整项不写（不按方向推断）。 */
-  const judgedState = parseSessionChip(dialogue.answers.chip ?? '', ANALYSIS_DIRECTION_TERMS).judged
+  const judgedState = profile.chipQuestionId === undefined
+    ? undefined
+    : parseSessionChip(dialogue.answers[profile.chipQuestionId] ?? '', ANALYSIS_DIRECTION_TERMS).judged
   const judged = judgedState === undefined ? undefined : { state: judgedState }
   const eventNarrative = quiet
     ? { previous: composed.previous ?? '', judgement: composed.judgement ?? '', expectation: composed.expectation ?? '', plan: composed.plan ?? '', kind: narratedKind, quiet: true as const }
@@ -325,14 +350,14 @@ export function dialogueRecordOf(input: Readonly<{
     ? (calendarEvent ? (composed.previous ?? '') : dialogue.narrative.plan)
     : firstSentenceOf(summarySource) ?? composed.previous ?? ''
   return {
-    direction,
+    ...(direction === undefined ? {} : { direction }),
     value: {
       // 逐问痕迹与判读状态是**payload 顶层**字段（形状由市场状态定，2026-12-15）：
       // 与 conclusion / sessionNarrative 并列，读者面的八步折叠与状态牌直接读它们。
       sessionTrace,
       ...(judged === undefined ? {} : { judged }),
       conclusion: {
-        direction,
+        ...(direction === undefined ? {} : { direction }),
         summary,
         // 短版的「论证」就是因果：落到 causalChain；「变化」那一栏没有，留空串。
         change: quiet ? '' : (composed.previous ?? ''),
@@ -356,13 +381,16 @@ export function dialogueRecordOf(input: Readonly<{
             // 判据是「这一段没有任何一问给出回答」——缺口分支也会往 answers 里写缺口句，
             // 所以「拼出来是空串」永远不成立，不能拿它当判据。
             .filter(key => (profile.narrative.sections.find(section => section.key === key)?.from ?? []).every(questionId => dialogue.answers[questionId] === undefined))
-            .map(key => `「${PROFILE_SECTION_LABELS[key]}」这一段这次没有内容`)
+            .map(key => `「${sectionLabelsOf(profile)[key]}」这一段这次没有内容`)
         ]
       },
       knownFacts: [], transmissionHypotheses: [], marketReaction: [], supportingEvidence: [], counterEvidence: [],
       scenarios: [], directions: [], nextCatalysts: [], dataCaveats: [], evidenceRefs: [],
       // 短版不给动作两行：空串让渲染层的 `readSessionPlan` 判成「没有这一段」，而不是印出兜底句。
-      sessionPlan: quiet ? { suggested: '', avoid: '' } : dialogue.sessionPlan,
+      // 没有动作问的档不写这个键（不是两行空串）。
+      ...(quiet
+        ? { sessionPlan: { suggested: '', avoid: '' } }
+        : dialogue.sessionPlan === undefined ? {} : { sessionPlan: dialogue.sessionPlan }),
       /**
        * 资金面卡上那句「一句话故事」：**模型原话**，这里一个字都不改、不拼。
        * 那一问没答（或这档没有这一问）就不带字段——卡上「有就画、没有就不画」。

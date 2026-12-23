@@ -7,6 +7,7 @@ import {
   parseSessionPlanLines,
   sessionGapReasonText,
   untracedProseNumber,
+  type SessionDialogueChip,
   type SessionDialogueAnswerShape
 } from '../prompt/sessionDialogueMessages'
 
@@ -50,7 +51,8 @@ export type SessionDialogueResult =
   | Readonly<{
     kind: 'ok'
     narrative: { previous: string; judgement: string; expectation: string; plan: string; direction?: string; confidence?: '高' | '中' | '低' }
-    sessionPlan: { avoid: string; suggested: string }
+    /** 本档没有动作问时不产出（不是空两行）。 */
+    sessionPlan?: { avoid: string; suggested: string }
     /** 每一问的原文（按问题 id）：七问那档由调用方自己组装四段，不再塞进盘口那四个键。 */
     answers: Readonly<Partial<Record<string, string>>>
     gaps: readonly Readonly<{ questionId: string; reason: string }>[]
@@ -75,9 +77,12 @@ export type SessionDialogueDeps = Readonly<{
   language: 'zh-CN' | 'en-US'
   /** 方向词闭集（芯片解析用）；由调用方传入。 */
   directionTerms: readonly string[]
-  /** 方向那一问/动作那一问的题 id；缺省就是 `chip` / `plan`。 */
-  chipQuestionId?: string
-  planQuestionId?: string
+  /**
+   * 方向那一问/动作那一问的题 id：`undefined`＝沿用旧默认 `chip` / `plan`；
+   * `null`＝本档没有这一问（不解析、不产 direction / confidence / sessionPlan）。
+   */
+  chipQuestionId?: string | null
+  planQuestionId?: string | null
   snapshotNumbers: readonly number[]
   now: () => number
   /** 某一问重试了：留痕（超时重试必须能查到，不然一次超时会被当成模型没答）。 */
@@ -136,8 +141,8 @@ export async function runSessionDialogue(deps: SessionDialogueDeps): Promise<Ses
   const gaps = new Map<string, string>()
   const textOf = (output: { ok: true; text: string } | { ok: false; errorCode: string }): string => output.ok ? output.text : ''
   let callIndex = 0
-  const chipId = deps.chipQuestionId ?? 'chip'
-  const planId = deps.planQuestionId ?? 'plan'
+  const chipId = deps.chipQuestionId === undefined ? 'chip' : deps.chipQuestionId
+  const planId = deps.planQuestionId === undefined ? 'plan' : deps.planQuestionId
   for (const question of deps.questions.questions) {
     // 前面几问已经确认的读数行（去重、保序）：只喂事实，不喂原句。
     const answeredIds = new Set(answers.map(answer => answer.id))
@@ -149,7 +154,7 @@ export async function runSessionDialogue(deps: SessionDialogueDeps): Promise<Ses
       .filter((line, index, all) => all.indexOf(line) === index)
     const priorFacts = allPriorFacts.filter(line => !shownHere.has(line))
     // 芯片那一问只回一行方向，给它结论问的首句当依据——只放一句，不回灌整段。
-    const directionBasis = question.id === chipId && answeredIds.has('judgement')
+    const directionBasis = chipId !== null && question.id === chipId && answeredIds.has('judgement')
       ? (byIdFirstSentence(answers.find(answer => answer.id === 'judgement')?.text))
       : undefined
     const startedAt = deps.now()
@@ -258,34 +263,42 @@ export async function runSessionDialogue(deps: SessionDialogueDeps): Promise<Ses
   }
 
   const byId = new Map(answers.map(answer => [answer.id, answer.text]))
-  const chipAnswer = byId.get(chipId) ?? ''
-  const chip = parseSessionChip(chipAnswer, deps.directionTerms)
+  const chipAnswer = chipId === null ? '' : (byId.get(chipId) ?? '')
+  const chip: SessionDialogueChip = chipId === null ? {} : parseSessionChip(chipAnswer, deps.directionTerms)
   // 方向那一行解析不出闭集之一：只记录，不拦、不丢这一段、不给读者加标注。
-  if (chip.direction === undefined && chipAnswer.trim() !== '') {
+  if (chipId !== null && chip.direction === undefined && chipAnswer.trim() !== '') {
     deps.onUnchecked?.({ questionId: chipId, kind: 'direction-chip' })
   }
-  const plan = parseSessionPlanLines(byId.get(planId) ?? '')
+  const plan = planId === null ? undefined : parseSessionPlanLines(byId.get(planId) ?? '')
   /** 「这次没拿到动作」的兜底句：带原因；原因缺失也说清是未完成，不留空白。 */
   const planFallback = (): string => {
+    if (planId === null) return ''
     const reason = gaps.get(planId)
     return reason === undefined
       ? '这次没有可用的回答，所以不给具体动作。'
       : `这次没拿到可用回答（原因：${sessionGapReasonText(reason)}），所以不给具体动作。`
   }
+  const planAnswer = byId.get('plan') ?? gapText
   return {
     kind: 'ok',
     narrative: {
       previous: byId.get('previous') ?? gapText,
       judgement: byId.get('judgement') ?? gapText,
       expectation: byId.get('expectation') ?? gapText,
-      plan: (byId.get('plan') ?? gapText).replace(/^\s*建议[：:].*$/gmu, '').replace(/^\s*避免[：:].*$/gmu, '').trim() || gapText,
+      plan: planId === null
+        ? planAnswer
+        : (planAnswer.replace(/^\s*建议[：:].*$/gmu, '').replace(/^\s*避免[：:].*$/gmu, '').trim() || gapText),
       ...(chip.direction === undefined ? {} : { direction: chip.direction }),
       ...(chip.confidence === undefined ? {} : { confidence: chip.confidence })
     },
-    sessionPlan: {
-      suggested: plan.suggested ?? planFallback(),
-      avoid: plan.avoid ?? planFallback()
-    },
+    ...(plan === undefined
+      ? {}
+      : {
+          sessionPlan: {
+            suggested: plan.suggested ?? planFallback(),
+            avoid: plan.avoid ?? planFallback()
+          }
+        }),
     answers: Object.fromEntries(answers.map(answer => [answer.id, answer.text])),
     gaps: [...gaps.entries()].map(([questionId, reason]) => ({ questionId, reason })),
     missingReadings: [...new Set(deps.slices.flatMap(slice => slice.missing ?? []))]

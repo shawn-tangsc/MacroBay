@@ -125,7 +125,7 @@ describe('戌狗：问法要引用的读数必须在白名单里', () => {
       `${labels.previous}\n${result.narrative.previous}`,
       `${labels.judgement}\n${result.narrative.judgement}`,
       `${labels.expectation}\n${result.narrative.expectation}`,
-      `${labels.plan}\n建议：${result.sessionPlan.suggested}\n避免：${result.sessionPlan.avoid}`
+      `${labels.plan}\n建议：${result.sessionPlan?.suggested}\n避免：${result.sessionPlan?.avoid}`
     ].join('\n\n')
     expect(body).toContain('持仓与价格')
     expect(body).toContain('费率与拥挤')

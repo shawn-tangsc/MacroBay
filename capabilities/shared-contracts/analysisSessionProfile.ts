@@ -17,7 +17,13 @@ export type SessionOpenQuestionId =
   | 'report'
   | 'story'
 
-export type SessionOpenQuestion = Readonly<{ id: SessionOpenQuestionId; zh: string; en: string }>
+export type SessionOpenQuestion = Readonly<{
+  id: SessionOpenQuestionId
+  zh: string
+  en: string
+  /** 这一问的返回形状；不给时按问题 id 的旧口径（chip 一行 / plan 两行动作 / 其余散文）。 */
+  shape?: 'prose' | 'prose-plus-two-lines' | 'chip-line'
+}>
 
 export type SessionOpenQuestionSet = Readonly<{
   id: 'session-open' | 'calendar-event' | 'ust-rates' | 'market-state' | 'market-state-weekly' | 'capital' | 'capital-quiet' | 'fear-greed' | 'positioning'
@@ -60,9 +66,9 @@ export type SessionProfile = Readonly<{
       from: readonly SessionOpenQuestionId[]
     }>[]
   }>
-  /** 动作段（建议/避免）与芯片分别取哪一问。 */
-  planQuestionId: SessionOpenQuestionId
-  chipQuestionId: SessionOpenQuestionId
+  /** 动作段（建议/避免）与芯片分别取哪一问；本档没有这两问时不声明（没有就是没有，不落兜底）。 */
+  planQuestionId?: SessionOpenQuestionId
+  chipQuestionId?: SessionOpenQuestionId
   /** 时间轴那一行（也是推送正文第一行）取哪一问的**首句**；不给就沿用旧口径。 */
   summaryFrom?: SessionOpenQuestionId
   /** 这一档要不要把本次运行的账本触发读数（阈值与触发值）注入问答。 */
@@ -93,7 +99,7 @@ export function specsOf(
       id: question.id,
       zh: question.zh,
       en: question.en,
-      shape: question.id === 'chip' ? 'chip-line' as const : question.id === 'plan' ? 'prose-plus-two-lines' as const : 'prose' as const,
+      shape: question.shape ?? (question.id === 'chip' ? 'chip-line' as const : question.id === 'plan' ? 'prose-plus-two-lines' as const : 'prose' as const),
       fatal: fatal.includes(question.id),
       metrics: metrics[question.id] ?? [],
       ...(recentEvents.includes(question.id) ? { recentEvents: true } : {}),

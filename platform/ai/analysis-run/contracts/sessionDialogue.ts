@@ -30,8 +30,9 @@ export type AnalysisSessionProfile = Readonly<{
       from: readonly string[]
     }>[]
   }>
-  planQuestionId: string
-  chipQuestionId: string
+  /** 本档没有动作问 / 方向问时不声明；缺席＝不解析、不产 sessionPlan / direction。 */
+  planQuestionId?: string
+  chipQuestionId?: string
   summaryFrom?: string
   triggerBrief?: boolean
   triggerBriefQuestionIds?: readonly string[]

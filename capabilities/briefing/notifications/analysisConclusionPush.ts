@@ -109,7 +109,7 @@ export function analysisConclusionPushEligible(input: Readonly<{ triggerKey: str
 export function buildAnalysisConclusionBody(input: Readonly<{
   summary: string
   reason?: string
-  direction: AnalysisConclusionDirection
+  direction?: AnalysisConclusionDirection
   sessionPlan?: Readonly<{ avoid: string; suggested: string }>
   narrativeSections?: readonly string[]
   trigger?: Readonly<{
@@ -125,7 +125,7 @@ export function buildAnalysisConclusionBody(input: Readonly<{
 
 export function buildAnalysisConclusionRequest(input: Readonly<{
   summary: string
-  direction: AnalysisConclusionDirection
+  direction?: AnalysisConclusionDirection
   originCategory?: string
   sessionPlan?: Readonly<{ avoid: string; suggested: string }>
   narrativeSections?: readonly string[]

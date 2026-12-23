@@ -111,7 +111,7 @@ export type AnalysisConclusionPushInput = Readonly<{
   cutoff: string
   signalDirection: 'bullish' | 'bearish'
   signalFactIds?: readonly string[]
-  conclusion: Readonly<{ direction: AnalysisConclusionDirection; summary: string }>
+  conclusion: Readonly<{ direction?: AnalysisConclusionDirection; summary: string }>
   citedFactIds: readonly string[]
   timeZone: string
   sentToday: Readonly<{ byBucket: number; module: number }>
@@ -151,7 +151,8 @@ export function bodyLanguageOf(text: string): AnalysisPushLanguage {
 export function buildAnalysisConclusionBody(input: Readonly<{
   summary: string
   reason?: string
-  direction: AnalysisConclusionDirection
+  /** 没有方向题的档不传；不传就不渲染方向词。 */
+  direction?: AnalysisConclusionDirection
   sessionPlan?: Readonly<{ avoid: string; suggested: string }>
 }> & NarrativePushInput, bindings: ConclusionPushBindings): Readonly<{ text: string; language: AnalysisPushLanguage }> {
   const summary = input.summary.trim()
@@ -160,7 +161,7 @@ export function buildAnalysisConclusionBody(input: Readonly<{
   const language = bodyLanguageOf(summary)
   const body = `${summary}${half}`
   const lines = splitConclusionLines(body)
-  const term = directionTerm(input.direction, language, bindings)
+  const term = input.direction === undefined ? '' : directionTerm(input.direction, language, bindings)
   const planLines = composePlanLines(input.sessionPlan, language)
   const narrativeBody = composeNarrativePushBody({
     language,
@@ -252,7 +253,7 @@ function renderedCopyFor(
  */
 export function buildAnalysisConclusionRequest(input: Readonly<{
   summary: string
-  direction: AnalysisConclusionDirection
+  direction?: AnalysisConclusionDirection
   /** 这次运行的来源分类（`triggerOriginOf` 的结果）；缺省与认不出都落 `unknown`。 */
   originCategory?: string
   sessionPlan?: Readonly<{ avoid: string; suggested: string }>
@@ -272,7 +273,8 @@ export function buildAnalysisConclusionRequest(input: Readonly<{
   bodyByLanguage?: Readonly<Record<'zh-CN' | 'en-US', string>>
 }>, bindings: ConclusionPushBindings): Omit<NotificationSubmitRequest, 'eventTypeId'> {
   const body = buildAnalysisConclusionBody({
-    summary: input.summary, direction: input.direction,
+    summary: input.summary,
+    ...(input.direction === undefined ? {} : { direction: input.direction }),
     ...(input.sessionPlan === undefined ? {} : { sessionPlan: input.sessionPlan }),
     ...(input.narrativeSections === undefined ? {} : { narrativeSections: input.narrativeSections }),
     ...(input.trigger === undefined ? {} : { trigger: input.trigger })
