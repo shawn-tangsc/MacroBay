@@ -69,6 +69,18 @@ export function openPortfolioSettings(slots: readonly ExchangeSlotView[]): void 
   })
 }
 
+/** 打开设置面并传入不透明 focusTarget（N2-4：连接 id / exchangeId / connectionId:trade-sync 由设置面解释）。 */
+export function openPortfolioSettingsAt(
+  slots: readonly ExchangeSlotView[],
+  focusTarget: string
+): void {
+  openSettingsHub({
+    entry: settingsHubModuleEntryId('retrospect'),
+    settingId: 'exchange-connections',
+    focusTarget
+  })
+}
+
 /** 交易页签「去开启」：按 N2-3 打开设置面并聚焦该连接的交易同步开关。 */
 export function openTradeSyncSettings(slots: readonly ExchangeSlotView[]): void {
   const slot = slots.find((item) => item.connectionId !== null && item.enabled && item.hasCredentials

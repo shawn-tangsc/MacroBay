@@ -479,9 +479,9 @@ describe('retrospect 连接服务（B1）', () => {
           calls.push([connectionId, mode])
           return { ok: true as const }
         },
-        listTrades: async () => ({ readAt: '', trades: [], unassignedIncome: [], historyCoverage: [] }),
+        listTrades: async () => ({ readAt: '', trades: [], unassignedIncome: [], historyCoverage: [], baseAssets: [] }),
         getTradeDetail: async () => ({
-          readAt: '', trade: null, versions: [], executionLinks: [], incomeLinks: [],
+          readAt: '', trade: null, baseAsset: null, versions: [], executionLinks: [], incomeLinks: [],
           executions: [], unassignedIncome: [], historyCoverage: []
         }),
         pruneSyncRuns: async () => 0,

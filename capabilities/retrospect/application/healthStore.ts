@@ -31,6 +31,10 @@ export type ConnectionHealthRecord = Readonly<{
   lastError: Readonly<{ code: ReasonCode; at: string }> | null
   lastSnapshotAt: string | null
   lastResyncAt: string | null
+  /** 最近一次交易同步成功时刻（不限模式）；旧 health 缺该字段按 null 读。 */
+  lastTradeSyncAt?: string | null
+  /** 交易回补队列是否已全部走完（true=完成，false=仍有未完成回补，null=未知/旧文件）。 */
+  tradeSyncComplete?: boolean | null
   /** 实时用户数据流状态（每市场一条）；旧 health 缺该字段按无流/disabled 读。 */
   streams?: readonly StreamHealthRecord[]
 }>
@@ -56,6 +60,10 @@ export function isHealthDocument(value: unknown): value is HealthDocument {
     const record = item as Record<string, unknown>
     if (typeof record.exchangeId !== 'string' || !Array.isArray(record.permissionChecks)
       || !Array.isArray(record.writeFlags)) return false
+    if (record.lastTradeSyncAt !== undefined && record.lastTradeSyncAt !== null
+      && typeof record.lastTradeSyncAt !== 'string') return false
+    if (record.tradeSyncComplete !== undefined && record.tradeSyncComplete !== null
+      && typeof record.tradeSyncComplete !== 'boolean') return false
     if (record.streams === undefined) return true
     if (!Array.isArray(record.streams)) return false
     return record.streams.every((entry) => {
@@ -108,6 +116,8 @@ export function emptyConnectionHealth(exchangeId: string, permissionIds: readonl
     lastSuccessAt: null,
     lastError: null,
     lastSnapshotAt: null,
-    lastResyncAt: null
+    lastResyncAt: null,
+    lastTradeSyncAt: null,
+    tradeSyncComplete: null
   })
 }

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { ExecutionRecord, IncomeRecord } from '../contracts/tradeLedger'
 import { reconstructTrades } from '../domain/tradeReconstruction'
+import { createInstrumentMetadataStore } from './instrumentMetadataStore'
 import { createTradeLedgerStore } from './tradeLedgerStore'
 import { createTradeService } from './tradeService'
 
@@ -114,12 +115,28 @@ describe('交易读口（B3-3a）', () => {
       credentialStore: { readFields: async () => ({ ok: false as const, errorCode: 'invalid-credentials' as const }) } as never,
       writeHealth: async () => undefined
     })
+    const instruments = createInstrumentMetadataStore(join(dir, 'retrospect.sqlite'))
+    instruments.replace('binance', [
+      {
+        exchangeId: 'binance', nativeInstrumentId: 'BTCUSDT', marketKind: 'spot', baseAsset: 'BTC',
+        quoteAsset: 'USDT', settlementAsset: null, contractSize: null
+      },
+      {
+        exchangeId: 'binance', nativeInstrumentId: 'ETHUSDT', marketKind: 'derivative', baseAsset: 'ETH',
+        quoteAsset: 'USDT', settlementAsset: 'USDT', contractSize: null
+      }
+    ], '2026-12-23T00:00:00.000Z')
+    instruments.close()
     try {
       const all = await service.listTrades()
       expect(all.trades.map((trade) => trade.marketKind)).toEqual(['derivative', 'spot'])
       const spotList = await service.listTrades({ marketKind: 'spot' })
       expect(spotList.trades).toHaveLength(1)
       expect(spotList.trades[0]?.marketKind).toBe('spot')
+      expect(spotList.baseAssets).toContainEqual({
+        connectionId: 'binance-primary', exchangeId: 'binance', marketKind: 'spot',
+        nativeInstrumentId: 'BTCUSDT', baseAsset: 'BTC'
+      })
       const derivativeList = await service.listTrades({ marketKind: 'derivative' })
       expect(derivativeList.trades.map((trade) => trade.marketKind)).toEqual(['derivative'])
       expect(spotList.unassignedIncome).toMatchObject([{ reasonCode: 'unsupported-income-type', availability: 'available', marketKind: 'spot' }])
@@ -145,6 +162,7 @@ describe('交易读口（B3-3a）', () => {
       const spotTrade = spotList.trades[0]!
       const detail = await service.getTradeDetail(spotTrade.tradeId)
       expect(detail.trade?.tradeId).toBe(spotTrade.tradeId)
+      expect(detail.baseAsset).toBe('BTC')
       expect(detail.versions).toHaveLength(1)
       expect(detail.executionLinks).toHaveLength(1)
       expect(detail.incomeLinks).toHaveLength(0)

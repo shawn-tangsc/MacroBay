@@ -40,7 +40,7 @@ export function statusToneOf(trade: Trade): 'warn' | 'info' | 'muted' {
 export function directionKeyOf(trade: Trade): string {
   if (trade.direction === 'long' || trade.direction === 'net-long') return 'retrospect.portfolio.sideLong'
   if (trade.direction === 'short' || trade.direction === 'net-short') return 'retrospect.portfolio.sideShort'
-  return 'retrospect.trades.detail.unknown'
+  return 'retrospect.portfolio.unavailable'
 }
 
 export function marketLabelOf(
@@ -171,7 +171,32 @@ export function tradeActionKey(role: string): string {
 export function executionSideKey(side: string): string {
   if (side === 'buy') return 'retrospect.trades.detail.sideBuy'
   if (side === 'sell') return 'retrospect.trades.detail.sideSell'
-  return 'retrospect.trades.detail.sideUnknown'
+  return 'retrospect.portfolio.unavailable'
+}
+
+/** 非需核对交易的原因码人话句（如 missing-field → 部分字段缺失）；无原因码不显示。 */
+export function nonReviewReasonText(
+  t: (key: string) => string,
+  trade: Trade
+): string | null {
+  if (needsReview(trade) || trade.reasonCodes.length === 0) return null
+  const labels = [...new Set(trade.reasonCodes)].map((code) => {
+    const key = `retrospect.portfolio.reason.${code}`
+    const text = t(key)
+    return text === key ? t('retrospect.portfolio.reason.other') : text
+  })
+  return labels.join(t('retrospect.settings.listSeparator'))
+}
+
+export function quantityWithAsset(
+  t: (key: string, params?: Readonly<Record<string, string | number>>) => string,
+  quantity: string | null,
+  baseAsset: string | null
+): string {
+  if (quantity === null) return t('retrospect.portfolio.unavailable')
+  return t('retrospect.trades.detail.amountAsset', {
+    amount: quantity, asset: baseAsset ?? t('retrospect.portfolio.unavailable')
+  })
 }
 
 export function amountWithAsset(

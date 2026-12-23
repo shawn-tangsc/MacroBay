@@ -15,7 +15,7 @@ function slot(overrides: Partial<ExchangeSlotView> = {}): ExchangeSlotView {
     connectionId: 'okx-primary', status: 'ready', enabled: true, hasCredentials: true,
     credentialFields: [], permissions: [], failureCode: null, writeFlags: [], syncPolicy: null,
     effectivePolicy: 'realtime', tradeSyncEnabled: true, lastTestAt: null, lastSuccessAt: null,
-    lastError: null, lastSnapshotAt: null, lastResyncAt: null, streams: [], ...overrides
+    lastError: null, lastSnapshotAt: null, lastResyncAt: null, lastTradeSyncAt: null, tradeSyncComplete: null, streams: [], ...overrides
   }
 }
 
@@ -76,8 +76,8 @@ function serviceOf(overrides: Partial<RetrospectService> = {}): RetrospectServic
         excludedSources: []
       }
     }),
-    listTrades: async () => ({ readAt: '', trades: [], unassignedIncome: [], historyCoverage: [] }),
-    getTradeDetail: async () => ({ readAt: '', trade: null, versions: [], executionLinks: [], incomeLinks: [], executions: [], unassignedIncome: [], historyCoverage: [] }),
+    listTrades: async () => ({ readAt: '', trades: [], unassignedIncome: [], historyCoverage: [], baseAssets: [] }),
+    getTradeDetail: async () => ({ readAt: '', trade: null, baseAsset: null, versions: [], executionLinks: [], incomeLinks: [], executions: [], unassignedIncome: [], historyCoverage: [] }),
     syncTrades: vi.fn(async () => ({ ok: true as const })),
     pruneSyncRuns: vi.fn(async () => 0),
     saveConnection: async () => ({ ok: false, errorCode: 'unknown' }),

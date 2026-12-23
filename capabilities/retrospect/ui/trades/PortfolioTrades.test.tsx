@@ -36,7 +36,7 @@ function slotOf(overrides: Partial<ExchangeSlotView> & { exchangeId: string }): 
     displayName: display, connectionId: `${exchangeId}-primary`, status: 'ready', enabled: true,
     hasCredentials: true, credentialFields: [], permissions: [], failureCode: null, writeFlags: [],
     syncPolicy: null, effectivePolicy: 'balanced', tradeSyncEnabled: true, lastTestAt: null,
-    lastSuccessAt: null, lastError: null, lastSnapshotAt: null, lastResyncAt: null, streams: [],
+    lastSuccessAt: null, lastError: null, lastSnapshotAt: null, lastResyncAt: null, lastTradeSyncAt: null, tradeSyncComplete: null, streams: [],
     ...overrides, exchangeId
   }
 }
@@ -97,14 +97,17 @@ const COVERAGE: TradeHistoryCoverage = {
 
 function emptyDetail(tradeValue: Trade | null): TradeDetailView {
   return {
-    readAt: READ_AT, trade: tradeValue, versions: [], executionLinks: [], incomeLinks: [],
+    readAt: READ_AT, trade: tradeValue, baseAsset: 'BTC', versions: [], executionLinks: [], incomeLinks: [],
     executions: [], unassignedIncome: [], historyCoverage: [COVERAGE]
   }
 }
 
-function stub(list: TradeListView, detail?: (tradeId: string) => TradeDetailView): ReturnType<typeof vi.fn> {
+type ListFixture = Omit<TradeListView, 'baseAssets'> & { baseAssets?: TradeListView['baseAssets'] }
+
+function stub(list: ListFixture, detail?: (tradeId: string) => TradeDetailView): ReturnType<typeof vi.fn> {
+  const fullList: TradeListView = { ...list, baseAssets: list.baseAssets ?? [] }
   const invoke = vi.fn(async (_productId: string, method: string, payload?: { tradeId?: string }) => {
-    if (method === RETROSPECT_READ_METHODS.listTrades) return list
+    if (method === RETROSPECT_READ_METHODS.listTrades) return fullList
     if (method === RETROSPECT_READ_METHODS.getTradeDetail) {
       return detail === undefined ? emptyDetail(null) : detail(payload?.tradeId ?? '')
     }
@@ -261,6 +264,7 @@ describe('交易页签（B3-4）', () => {
       readAt: READ_AT, trades: [spotGap], unassignedIncome: [], historyCoverage: [COVERAGE]
     }, () => ({
       ...emptyDetail({ ...spotGap, exchangeId: 'okx', connectionId: 'okx-primary' }),
+      baseAsset: 'ETH',
       executions: [executionNear],
       executionLinks: [{
         tradeId: spotGap.tradeId, executionId: executionNear.executionId, role: 'close',
@@ -273,7 +277,11 @@ describe('交易页签（B3-4）', () => {
       unassignedIncome: [income({ connectionId: 'okx-primary', exchangeId: 'okx', id: 'okx-income-1' })]
     } as TradeDetailView))
     const state = stateOf([
-      slotOf({ exchangeId: 'okx', displayName: { 'zh-CN': 'OKX（欧易）', 'en-US': 'OKX' } })
+      slotOf({
+        exchangeId: 'okx', displayName: { 'zh-CN': 'OKX（欧易）', 'en-US': 'OKX' },
+        lastSnapshotAt: '2026-12-22T08:00:00.000Z', lastTradeSyncAt: '2026-12-22T09:00:00.000Z',
+        tradeSyncComplete: true
+      })
     ])
     const host = await mount(state)
     await flush()
@@ -282,14 +290,19 @@ describe('交易页签（B3-4）', () => {
     const row = host.querySelector<HTMLButtonElement>('.retrospect-trade-row')!
     await act(async () => row.click())
     await flush()
+    expect(host.textContent).toContain('数据截至 2026-12-22 16:00 GMT+8 · 金额单位 USDT')
+    expect(host.textContent).not.toContain('数据截至 2026-12-23 20:00')
+    expect(host.textContent).toContain('开仓数量1 ETH')
+    expect(host.textContent).toContain('数量 0.5 ETH')
+    expect(host.textContent).toContain('原始 5 张 × 0.1 ETH/张 = 0.5 ETH')
     expect(host.textContent).toContain('更早的成交无法从交易所取回；这笔交易的成本与盈亏无法完整计算，不给盈亏结论。当前持仓数量仍以「持仓」页为准。')
-    expect(host.textContent).toContain('原始 5 张 × 0.1 = 0.5')
     expect(host.textContent).toContain('手续费 0.1 USDT')
     expect(host.textContent).toContain('归属到这笔交易的资金费与收入')
     expect(host.textContent).toContain('资金费')
     expect(host.textContent).toContain('需核对，暂不显示')
-    expect(host.textContent).toContain('未归属收入')
-    expect(host.textContent).toContain('找不到对应的持仓周期')
+    // 连接级未归属收入不再出现在单笔详情
+    expect(host.textContent).not.toContain('未归属收入')
+    expect(document.activeElement?.classList.contains('retrospect-trade-back')).toBe(true)
     expect(host.textContent).not.toContain('+9.7')
     expect(host.textContent).not.toContain('9.7 USDT')
     await act(async () => buttonByText(host, '交易列表').click())

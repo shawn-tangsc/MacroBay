@@ -62,6 +62,10 @@ export type ExchangeSlotView = Readonly<{
   lastError: ConnectionErrorView | null
   lastSnapshotAt: string | null
   lastResyncAt: string | null
+  /** 最近一次交易同步成功时刻（不限模式；旧 health 缺字段为 null）。 */
+  lastTradeSyncAt: string | null
+  /** 交易回补队列是否已全部完成（旧 health 缺字段/未知为 null）。 */
+  tradeSyncComplete: boolean | null
   streams: readonly StreamStatusView[]
 }>
 

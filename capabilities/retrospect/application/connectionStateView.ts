@@ -55,6 +55,8 @@ export function healthFromProbe(
     lastError: probe.passed ? null : previous?.lastError ?? null,
     lastSnapshotAt: previous?.lastSnapshotAt ?? null,
     lastResyncAt: previous?.lastResyncAt ?? null,
+    ...(previous?.lastTradeSyncAt === undefined ? {} : { lastTradeSyncAt: previous.lastTradeSyncAt }),
+    ...(previous?.tradeSyncComplete === undefined ? {} : { tradeSyncComplete: previous.tradeSyncComplete }),
     ...(previous?.streams === undefined ? {} : { streams: previous.streams })
   })
 }
@@ -130,6 +132,8 @@ export async function buildConnectionState(input: Readonly<{
       lastError: health?.lastError ?? null,
       lastSnapshotAt: health?.lastSnapshotAt ?? null,
       lastResyncAt: health?.lastResyncAt ?? null,
+      lastTradeSyncAt: health?.lastTradeSyncAt ?? null,
+      tradeSyncComplete: health?.tradeSyncComplete ?? null,
       streams: Object.freeze(streams)
     }))
   }

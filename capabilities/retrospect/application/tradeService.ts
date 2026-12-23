@@ -219,9 +219,17 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
         })
         if (outcome.status === 'succeeded') {
           streamSymbols.delete(connectionId)
+          const stillPending = shouldAdvanceBackfill({
+            definition,
+            instruments: metadata.instruments,
+            activeSpot: [...activeSpot].sort(),
+            states: ledger.readBackfillStates(connectionId)
+          })
           await deps.writeHealth(connectionId, (previous) => Object.freeze({
             ...(previous ?? emptyHealth),
             ...(mode === 'resync' ? { lastResyncAt: checkedAt } : {}),
+            lastTradeSyncAt: checkedAt,
+            tradeSyncComplete: !stillPending,
             lastError: null
           }))
           deps.log?.('info', 'retrospect.trades.synced', {
@@ -311,6 +319,12 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
     return Object.freeze(coverage)
   }
 
+  const baseAssetOf = (exchangeId: string, marketKind: 'spot' | 'derivative', nativeInstrumentId: string): string | null => {
+    const meta = instrumentStore.read(exchangeId).instruments
+      .find((item) => item.marketKind === marketKind && item.nativeInstrumentId === nativeInstrumentId)
+    return meta?.baseAsset ?? null
+  }
+
   const listTrades = async (input: TradeListInput = {}): Promise<TradeListView> => {
     const filter = input.marketKind ?? 'all'
     const trades = ledger.readTrades(input.connectionId)
@@ -325,11 +339,22 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
     const unassignedIncome = connectionIds.flatMap((id) => [...ledger.readUnassignedIncome(id)])
       .filter((entry) => filter === 'all' || entry.marketKind === filter)
       .sort((left, right) => right.occurredAt.localeCompare(left.occurredAt) || left.id.localeCompare(right.id))
+    const baseAssets = new Map<string, TradeListView['baseAssets'][number]>()
+    for (const trade of trades) {
+      const key = `${trade.connectionId}|${trade.marketKind}|${trade.nativeInstrumentId}`
+      if (baseAssets.has(key)) continue
+      baseAssets.set(key, Object.freeze({
+        connectionId: trade.connectionId, exchangeId: trade.exchangeId,
+        marketKind: trade.marketKind, nativeInstrumentId: trade.nativeInstrumentId,
+        baseAsset: baseAssetOf(trade.exchangeId, trade.marketKind, trade.nativeInstrumentId)
+      }))
+    }
     return Object.freeze({
       readAt: deps.now(),
       trades: Object.freeze(trades),
       unassignedIncome: Object.freeze(unassignedIncome),
-      historyCoverage: await coverageFor(input.connectionId)
+      historyCoverage: await coverageFor(input.connectionId),
+      baseAssets: Object.freeze([...baseAssets.values()])
     })
   }
 
@@ -337,7 +362,7 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
     const trade = ledger.readTrade(tradeId)
     if (trade === null) {
       return Object.freeze({
-        readAt: deps.now(), trade: null, versions: [], executionLinks: [], incomeLinks: [],
+        readAt: deps.now(), trade: null, baseAsset: null, versions: [], executionLinks: [], incomeLinks: [],
         executions: [], unassignedIncome: [], historyCoverage: []
       })
     }
@@ -351,6 +376,7 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
     return Object.freeze({
       readAt: deps.now(),
       trade,
+      baseAsset: baseAssetOf(trade.exchangeId, trade.marketKind, trade.nativeInstrumentId),
       versions: ledger.readTradeVersions(tradeId),
       executionLinks,
       incomeLinks: ledger.readIncomeLinks(tradeId),

@@ -1,12 +1,15 @@
 /**
  * 交易详情（B3-4）：事实、已实现/未实现分列、归属收入、成交时间线；需核对不给盈亏结论。
  * 早期成交不可取回的现货交易另给说明段，时间线只列可取回成交（读口只返回可取回执行）。
+ * 数据截至取该连接快照时点（asOf），不用读取时刻；缺失字段写「不可用」并给原因。
  */
 import type { ReactElement } from 'react'
+import { useEffect, useRef } from 'react'
 
 import { ChevronLeft } from 'lucide-react'
 
 import { InlineNotice } from '@platform/ui/components/inline-notice'
+import { StateView } from '@platform/ui/components/state'
 import { StatusPill } from '@platform/ui/components/status-pill'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 
@@ -14,33 +17,46 @@ import type { TradeDetailView } from '../../contracts/tradeRead'
 import { useRetrospectText } from '../../i18n'
 import {
   amountWithAsset, directionKeyOf, durationText, executionSideKey, incomeTypeKey, isEarlySpotGap,
-  marketLabelOf, needsReview, reviewReasonKeyOf, signedMoney, statusKeyOf, statusToneOf, tradeActionKey
+  marketLabelOf, needsReview, nonReviewReasonText, quantityWithAsset, reviewReasonKeyOf, signedMoney,
+  statusKeyOf, statusToneOf, tradeActionKey
 } from './tradeUiModel'
 
 export type TradeDetailProps = Readonly<{
   detail: TradeDetailView
   exchangeName: string
+  /** 该交易所属连接的账户快照时点；null 表示还没有成功同步。 */
+  asOf: string | null
   onBack: () => void
 }>
 
 export function TradeDetail(props: TradeDetailProps): ReactElement {
   const { t } = useRetrospectText()
   const formatTime = useShellTimeFormat()
+  const backRef = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => { backRef.current?.focus() }, [])
   const detail = props.detail
   const trade = detail.trade
+  const back = <button className="retrospect-trade-back" onClick={props.onBack} ref={backRef} type="button">
+    <ChevronLeft aria-hidden="true" size={14} />
+    <span>{t('retrospect.trades.detail.back')}</span>
+  </button>
   if (trade === null) {
     return <div className="retrospect-trade-detail">
-      <button className="retrospect-trade-back" onClick={props.onBack} type="button">
-        <ChevronLeft aria-hidden="true" size={14} />
-        <span>{t('retrospect.trades.detail.back')}</span>
-      </button>
-      <p className="retrospect-trades__meta">{t('retrospect.portfolio.unavailable')}</p>
+      {back}
+      <StateView
+        productReason={{ key: 'retrospect.trades.detail.notFoundReason', resolve: (key) => t(key) }}
+        productTitle={{ key: 'retrospect.trades.detail.notFoundTitle', resolve: (key) => t(key) }}
+        reasonCode="unavailable"
+        size="md"
+        state="error" />
     </div>
   }
   const review = needsReview(trade)
   const isOpen = trade.closedAt === null
   const held = trade.closedAt === null ? null : durationText(t, trade.openedAt, trade.closedAt)
-  const unknown = t('retrospect.trades.detail.unknown')
+  const unavailable = t('retrospect.portfolio.unavailable')
+  const base = detail.baseAsset ?? unavailable
+  const nonReviewReason = nonReviewReasonText(t, trade)
   const fact = (labelKey: string, value: string): ReactElement => <div className="retrospect-trade-fact">
     <span className="retrospect-trade-fact__label">{t(labelKey)}</span>
     <span className="retrospect-trade-fact__value">{value}</span>
@@ -52,24 +68,24 @@ export function TradeDetail(props: TradeDetailProps): ReactElement {
     </div>
 
   return <div className="retrospect-trade-detail" data-trade-detail="true">
-    <button className="retrospect-trade-back" onClick={props.onBack} type="button">
-      <ChevronLeft aria-hidden="true" size={14} />
-      <span>{t('retrospect.trades.detail.back')}</span>
-    </button>
+    {back}
     <div className="retrospect-trade-detail__head">
       <span className="retrospect-pos-tag">{props.exchangeName}</span>
-      <h3>{trade.nativeInstrumentId}</h3>
+      <h3 tabIndex={-1}>{trade.nativeInstrumentId}</h3>
       <span>{t(directionKeyOf(trade))}</span>
       <span>{marketLabelOf(t, trade)}</span>
       <StatusPill labelKey={statusKeyOf(trade)} resolveText={t} tone={statusToneOf(trade)} />
     </div>
     <p className="retrospect-trades__meta">
-      {t('retrospect.trades.detail.asOf', { time: formatTime(detail.readAt, 'minute') })}
+      {props.asOf === null
+        ? t('retrospect.trades.neverSynced')
+        : t('retrospect.trades.detail.asOf', { time: formatTime(props.asOf, 'minute') })}
     </p>
     {review ? <InlineNotice resolveText={t} tone="caution" wrap>
       {t(reviewReasonKeyOf(trade))}
     </InlineNotice> : null}
     {review ? <p className="retrospect-trade-note">{t('retrospect.trades.detail.needsReview')}</p> : null}
+    {nonReviewReason === null ? null : <p className="retrospect-trade-note">{nonReviewReason}</p>}
     {review && isEarlySpotGap(trade)
       ? <p className="retrospect-trade-note">{t('retrospect.trades.detail.historyUnavailable')}</p>
       : null}
@@ -79,12 +95,13 @@ export function TradeDetail(props: TradeDetailProps): ReactElement {
       {trade.closedAt === null ? null
         : fact('retrospect.trades.detail.fact.closed', formatTime(trade.closedAt, 'minute'))}
       {held === null ? null : fact('retrospect.trades.detail.fact.held', held)}
-      {fact('retrospect.trades.detail.fact.qtyOpened', trade.quantities.opened ?? unknown)}
-      {trade.quantities.closed === null ? null
-        : fact('retrospect.trades.detail.fact.qtyClosed', trade.quantities.closed)}
-      {fact('retrospect.trades.detail.fact.remaining', trade.quantities.remaining ?? unknown)}
-      {fact('retrospect.trades.detail.fact.avgEntry', trade.entryPrice ?? unknown)}
-      {trade.exitPrice === null ? null : fact('retrospect.trades.detail.fact.avgExit', trade.exitPrice)}
+      {fact('retrospect.trades.detail.fact.qtyOpened', quantityWithAsset(t, trade.quantities.opened, detail.baseAsset))}
+      {fact('retrospect.trades.detail.fact.qtyClosed',
+        quantityWithAsset(t, trade.quantities.closed, detail.baseAsset))}
+      {fact('retrospect.trades.detail.fact.remaining',
+        quantityWithAsset(t, trade.quantities.remaining, detail.baseAsset))}
+      {fact('retrospect.trades.detail.fact.avgEntry', trade.entryPrice ?? unavailable)}
+      {fact('retrospect.trades.detail.fact.avgExit', trade.exitPrice ?? unavailable)}
     </section>
 
     <section className="retrospect-trade-pnl" aria-label={t('retrospect.trades.detail.realized')}>
@@ -92,7 +109,7 @@ export function TradeDetail(props: TradeDetailProps): ReactElement {
       {review
         ? <p className="retrospect-trade-note">{t('retrospect.trades.pnlWithheld')}</p>
         : trade.realizedPnl.availability !== 'available'
-          ? <p className="retrospect-trade-note">{t('retrospect.portfolio.unavailable')}</p>
+          ? <p className="retrospect-trade-note">{unavailable}</p>
           : <>
             {moneyLine('retrospect.trades.detail.gross', trade.realizedPnl.gross, trade.realizedPnl.asset, true)}
             {moneyLine('retrospect.trades.detail.fees', trade.realizedPnl.fees, trade.realizedPnl.asset)}
@@ -108,7 +125,7 @@ export function TradeDetail(props: TradeDetailProps): ReactElement {
           : trade.marketKind === 'spot'
             ? <p className="retrospect-trade-note">{t('retrospect.portfolio.spotNotValued')}</p>
             : trade.unrealizedPnl.availability !== 'available' || trade.unrealizedPnl.amount === null
-              ? <p className="retrospect-trade-note">{t('retrospect.portfolio.unavailable')}</p>
+              ? <p className="retrospect-trade-note">{unavailable}</p>
               : moneyLine('retrospect.trades.detail.unrealized', trade.unrealizedPnl.amount, trade.unrealizedPnl.asset, true)}
       </> : null}
     </section>
@@ -127,8 +144,9 @@ export function TradeDetail(props: TradeDetailProps): ReactElement {
               ? <span className="retrospect-trade-fill__native">
                 {t('retrospect.trades.detail.fillNative', {
                   count: execution.nativeQuantity,
-                  face: execution.contractSize ?? unknown,
-                  base: execution.baseQuantity ?? unknown
+                  face: execution.contractSize ?? unavailable,
+                  base,
+                  baseQty: execution.baseQuantity ?? unavailable
                 })}
               </span>
               : null
@@ -139,18 +157,21 @@ export function TradeDetail(props: TradeDetailProps): ReactElement {
                 <span>{t(executionSideKey(execution.side))}</span>
               </div>
               <div className="retrospect-trade-fill__line">
-                <span>{t('retrospect.trades.detail.fillPrice', { price: execution.price ?? unknown })}</span>
-                <span>{t('retrospect.trades.detail.fillQty', { qty: execution.baseQuantity ?? unknown })}</span>
+                <span>{t('retrospect.trades.detail.fillPrice', { price: execution.price ?? unavailable })}</span>
+                <span>{t('retrospect.trades.detail.fillQty', {
+                  qty: quantityWithAsset(t, execution.baseQuantity, detail.baseAsset)
+                })}</span>
               </div>
               {native}
               <div className="retrospect-trade-fill__line">
                 <span>{t('retrospect.trades.detail.fillFee', {
-                  fee: execution.fee === null ? unknown
-                    : amountWithAsset(t, execution.fee, execution.feeAsset)
+                  fee: execution.fee === null ? unavailable
+                    : amountWithAsset(t, execution.fee, execution.feeAsset ?? unavailable)
                 })}</span>
                 {review || execution.realizedPnl === null ? null
                   : <span>{t('retrospect.trades.detail.fillRealized', {
-                    pnl: amountWithAsset(t, signedMoney(execution.realizedPnl), execution.realizedPnlAsset)
+                    pnl: amountWithAsset(t, signedMoney(execution.realizedPnl),
+                      execution.realizedPnlAsset ?? unavailable)
                   })}</span>}
               </div>
             </div>
@@ -172,27 +193,6 @@ export function TradeDetail(props: TradeDetailProps): ReactElement {
           </div>)}
         </div>}
     </section>
-
-    {detail.unassignedIncome.length === 0
-      ? null
-      : <section className="retrospect-trade-income">
-        <h4>{t('retrospect.trades.detail.unassignedHeading')}</h4>
-        <p className="retrospect-trade-note">{t('retrospect.trades.unassigned.explain')}</p>
-        <div className="retrospect-trade-income__list">
-          {detail.unassignedIncome.map((entry) => {
-            const reasonKey = `retrospect.trades.unassigned.reason.${entry.reasonCode}`
-            const reasonText = t(reasonKey)
-            return <div className="retrospect-trade-income__row" key={entry.id}>
-              <span>{t(incomeTypeKey(entry.entryType))}</span>
-              <b>{amountWithAsset(t, entry.amount, entry.asset)}</b>
-              <span className="retrospect-trades__meta">{formatTime(entry.occurredAt, 'minute')}</span>
-              <span className="retrospect-trades__meta">
-                {reasonText === reasonKey ? t('retrospect.trades.unassigned.reason.unknown') : reasonText}
-              </span>
-            </div>
-          })}
-        </div>
-      </section>}
 
     {isOpen
       ? <p className="retrospect-trade-note">{t('retrospect.trades.detail.reviewOpen')}</p>

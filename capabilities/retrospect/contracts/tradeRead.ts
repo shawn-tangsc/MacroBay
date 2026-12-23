@@ -13,16 +13,29 @@ export type TradeListInput = Readonly<{
   marketKind?: TradeMarketFilter
 }>
 
+export type TradeBaseAssetView = Readonly<{
+  connectionId: string
+  exchangeId: string
+  marketKind: Trade['marketKind']
+  nativeInstrumentId: string
+  /** 来自标的元数据；缺失为 null，不猜、不用符号字符串推导。 */
+  baseAsset: string | null
+}>
+
 export type TradeListView = Readonly<{
   readAt: string
   trades: readonly Trade[]
   unassignedIncome: readonly UnassignedIncomeEntry[]
   historyCoverage: readonly TradeHistoryCoverage[]
+  /** 列表行数量单位（按连接/市场/原生符号；缺失 baseAsset 为 null）。 */
+  baseAssets: readonly TradeBaseAssetView[]
 }>
 
 export type TradeDetailView = Readonly<{
   readAt: string
   trade: Trade | null
+  /** 该交易基础资产（来自标的元数据，供数量/原始张数折算显示；缺失 null）。 */
+  baseAsset: string | null
   versions: readonly TradeVersion[]
   executionLinks: readonly TradeExecutionLink[]
   incomeLinks: readonly TradeIncomeLink[]

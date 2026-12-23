@@ -9,6 +9,7 @@ import type { ExecutionRecord } from '../contracts/tradeLedger'
 import { reconstructTrades } from '../domain/tradeReconstruction'
 import { binanceExchangeDefinition } from '../sources/exchanges/binance'
 import { okxExchangeDefinition } from '../sources/exchanges/okx'
+import { createInstrumentMetadataStore } from './instrumentMetadataStore'
 import { createTradeLedgerStore } from './tradeLedgerStore'
 import { createTradeService } from './tradeService'
 import { shouldAdvanceBackfill, syncConnectionTradeData } from './tradeSyncService'
@@ -695,6 +696,45 @@ describe('交易同步服务（B3-2）', () => {
     expect(ids).toContain('900')
     expect(ids).toContain('1000')
     ledger.close()
+  })
+
+  it('交易同步成功（不限模式）写 lastTradeSyncAt 与 tradeSyncComplete 到 health；resync 之外也更新', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'retrospect-sync-health-'))
+    dirs.push(dir)
+    let health: import('./healthStore').ConnectionHealthRecord | undefined
+    const record = {
+      connectionId: 'binance-primary', exchangeId: 'binance', displayName: 'Binance', enabled: true,
+      credentialRef: { ownerType: 'platform' as const, ownerId: 'retrospect' as const, namespace: 'exchange-credentials' as const },
+      syncPolicy: null, tradeSyncEnabled: true, createdAt: NOW_1, updatedAt: NOW_1
+    }
+    const service = createTradeService({
+      dataDir: dir, now: () => NOW_1,
+      fetchImpl: (async (input: RequestInfo | URL) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+        if (url.includes('/fapi/v1/userTrades') || url.includes('/fapi/v1/income')
+          || url.includes('/api/v3/myTrades')) return fakeResponse([])
+        throw new Error(`unexpected ${url}`)
+      }) as unknown as typeof fetch,
+      connectionStore: {
+        read: async () => ({ schemaVersion: 1, syncDefaults: { policy: 'balanced' as const }, connections: [record] }),
+        write: async () => undefined
+      } as never,
+      credentialStore: { readFields: async () => ({ ok: true as const, fields: { apiKey: 'k', apiSecret: 's' } }) } as never,
+      writeHealth: async (_connectionId, mutate) => { health = mutate(health) }
+    })
+    const instruments = createInstrumentMetadataStore(join(dir, 'retrospect.sqlite'))
+    instruments.replace('binance', BINANCE_INSTRUMENTS, NOW_1)
+    instruments.close()
+    try {
+      const outcome = await service.syncConnectionTrades('binance-primary', 'incremental')
+      expect(outcome).toEqual({ ok: true })
+      expect(health?.lastTradeSyncAt).toBe(NOW_1)
+      expect(health?.tradeSyncComplete).toBe(true)
+      expect(health?.lastResyncAt).toBeNull()
+      expect(health?.lastError).toBeNull()
+    } finally {
+      service.close()
+    }
   })
 
   it('币安现货无活跃/已知 symbol：回补写 symbol_key=* 完成标记，覆盖判断不再长期停在未同步', async () => {

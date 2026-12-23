@@ -52,7 +52,7 @@ function slotOf(overrides: Readonly<Partial<ExchangeSlotView>> & Readonly<{ exch
     lastSuccessAt: null,
     lastError: null,
     lastSnapshotAt: null,
-    lastResyncAt: null,
+    lastResyncAt: null, lastTradeSyncAt: null, tradeSyncComplete: null,
     streams: [],
     ...overrides,
     exchangeId
@@ -136,10 +136,10 @@ function stubGetState(
           return typeof snapshot === 'function' ? snapshot() : snapshot
         }
         if (method === RETROSPECT_READ_METHODS.listTrades) {
-          return { readAt: READ_AT, trades: [], unassignedIncome: [], historyCoverage: [] }
+          return { readAt: READ_AT, trades: [], unassignedIncome: [], historyCoverage: [], baseAssets: [] }
         }
         if (method === RETROSPECT_READ_METHODS.getTradeDetail) {
-          return { readAt: READ_AT, trade: null, versions: [], executionLinks: [], incomeLinks: [], executions: [], unassignedIncome: [], historyCoverage: [] }
+          return { readAt: READ_AT, trade: null, baseAsset: null, versions: [], executionLinks: [], incomeLinks: [], executions: [], unassignedIncome: [], historyCoverage: [] }
         }
         throw new Error(`unexpected method ${method}`)
       })

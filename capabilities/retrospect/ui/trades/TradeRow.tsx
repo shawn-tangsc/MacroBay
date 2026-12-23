@@ -1,6 +1,6 @@
 /**
  * 交易行（B3-4）：来源标签 + 原生符号 + 方向 + 市场名 + 状态药丸；右侧已实现/未实现。
- * 需核对不给盈亏结论；进行中现货未实现写「未估值」；不造假、不补 0。
+ * 需核对不给盈亏结论；进行中现货未实现写「未估值」；缺字段写「不可用」并给原因；不补 0。
  */
 import type { ReactElement } from 'react'
 
@@ -10,11 +10,12 @@ import type { Trade } from '../../contracts/tradeLedger'
 import { useRetrospectText } from '../../i18n'
 import {
   amountWithAsset, directionKeyOf, durationText, lastActivityIso, marketLabelOf, needsReview,
-  reviewReasonKeyOf, signedMoney, statusKeyOf, statusToneOf
+  nonReviewReasonText, quantityWithAsset, reviewReasonKeyOf, signedMoney, statusKeyOf, statusToneOf
 } from './tradeUiModel'
 
 export type TradeRowProps = Readonly<{
   trade: Trade
+  baseAsset: string | null
   exchangeName: string
   formatTime: (iso: string, style: 'minute') => string
   onOpen: (tradeId: string) => void
@@ -46,6 +47,9 @@ export function TradeRow(props: TradeRowProps): ReactElement {
       fees: trade.realizedPnl.fees ?? t('retrospect.portfolio.unavailable'),
       funding: signedMoney(trade.realizedPnl.funding) ?? t('retrospect.portfolio.unavailable')
     })
+  const reason = review
+    ? t(reviewReasonKeyOf(trade))
+    : nonReviewReasonText(t, trade)
 
   return <button
     className="retrospect-trade-row"
@@ -75,16 +79,16 @@ export function TradeRow(props: TradeRowProps): ReactElement {
         </span>}
       </span>
     </span>
-    {review
-      ? <span className="retrospect-trade-row__reason">{t(reviewReasonKeyOf(trade))}</span>
-      : null}
+    {reason === null
+      ? null
+      : <span className="retrospect-trade-row__reason">{reason}</span>}
     <span className="retrospect-trade-row__metas">
       {isOpen
         ? <>
           <span>{t('retrospect.trades.row.openLine', {
             open: props.formatTime(trade.openedAt, 'minute'),
-            remaining: trade.quantities.remaining ?? t('retrospect.portfolio.unavailable'),
-            entry: trade.entryPrice ?? t('retrospect.trades.detail.unknown')
+            remaining: quantityWithAsset(t, trade.quantities.remaining, props.baseAsset),
+            entry: trade.entryPrice ?? t('retrospect.portfolio.unavailable')
           })}</span>
           <span>{costs} · {t('retrospect.trades.row.updated', {
             time: props.formatTime(lastActivityIso(trade), 'minute')
@@ -94,11 +98,11 @@ export function TradeRow(props: TradeRowProps): ReactElement {
           <span>{t('retrospect.trades.row.closedLine', {
             open: props.formatTime(trade.openedAt, 'minute'),
             close: props.formatTime(trade.closedAt!, 'minute'),
-            held: held ?? t('retrospect.trades.detail.unknown')
+            held: held ?? t('retrospect.portfolio.unavailable')
           })}</span>
           <span>{t('retrospect.trades.row.avgLine', {
-            entry: trade.entryPrice ?? t('retrospect.trades.detail.unknown'),
-            exit: trade.exitPrice ?? t('retrospect.trades.detail.unknown')
+            entry: trade.entryPrice ?? t('retrospect.portfolio.unavailable'),
+            exit: trade.exitPrice ?? t('retrospect.portfolio.unavailable')
           })}</span>
           <span>{costs}</span>
         </>}

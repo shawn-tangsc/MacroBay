@@ -21,7 +21,7 @@ import { failureLabelKey } from '../../settings/exchangeConnectionPanelModel'
 import { useRetrospectText } from '../../i18n'
 import { retrospectConnectionClient } from '../read/connectionClient'
 import {
-  openPortfolioSettings, openTradeSyncSettings
+  openPortfolioSettings, openPortfolioSettingsAt, openTradeSyncSettings
 } from '../portfolio/usePortfolioState'
 import {
   DEFAULT_TRADE_FILTERS, configuredSlots, excludedReasonKeyOf, filterTrades, needsReview, usableConnectionIds,
@@ -48,8 +48,10 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [detailPhase, setDetailPhase] = useState<DetailPhase>('idle')
   const [detail, setDetail] = useState<TradeDetailView | null>(null)
-  const pendingFocusId = useRef<string | null>(null)
+  const pendingFocusRef = useRef<Readonly<{ kind: 'row'; id: string } | { kind: 'unassigned' }> | null>(null)
   const requestRef = useRef(0)
+  const detailRequestRef = useRef(0)
+  const containerRef = useRef<HTMLDivElement | null>(null)
 
   const load = useCallback(async (): Promise<void> => {
     const requestId = requestRef.current + 1
@@ -71,35 +73,54 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
   }, [load])
 
   const openTrade = useCallback(async (tradeId: string): Promise<void> => {
+    const requestId = detailRequestRef.current + 1
+    detailRequestRef.current = requestId
     setSelectedId(tradeId)
     setDetail(null)
     setDetailPhase('loading')
     try {
       const next = await retrospectConnectionClient.getTradeDetail({ tradeId })
+      if (detailRequestRef.current !== requestId) return
       setDetail(next)
       setDetailPhase('ready')
     } catch {
-      setDetailPhase('error')
+      if (detailRequestRef.current === requestId) setDetailPhase('error')
     }
   }, [])
 
   const backToList = (): void => {
-    pendingFocusId.current = selectedId
+    if (selectedId !== null) pendingFocusRef.current = { kind: 'row', id: selectedId }
+    detailRequestRef.current += 1
     setSelectedId(null)
     setDetail(null)
     setDetailPhase('idle')
     setView('list')
   }
 
+  const backFromUnassigned = (): void => {
+    pendingFocusRef.current = { kind: 'unassigned' }
+    setView('list')
+  }
+
   useEffect(() => {
     if (selectedId !== null || view !== 'list') return
-    const id = pendingFocusId.current
-    if (id === null) return
-    pendingFocusId.current = null
-    const row = document.querySelector<HTMLButtonElement>(
-      `.retrospect-trade-row[data-trade-id="${CSS.escape(id)}"]`)
-    row?.focus()
+    const pending = pendingFocusRef.current
+    if (pending === null) return
+    pendingFocusRef.current = null
+    if (pending.kind === 'row') {
+      const row = containerRef.current?.querySelector<HTMLButtonElement>(
+        `.retrospect-trade-row[data-trade-id="${CSS.escape(pending.id)}"]`)
+      row?.focus()
+    } else {
+      containerRef.current?.querySelector<HTMLButtonElement>('.retrospect-trades__unassigned')?.focus()
+    }
   })
+
+  // 进入详情/未归属收入时把焦点移到返回按钮（tabIndex=-1 不参与 Tab 序列但可编程聚焦）。
+  useEffect(() => {
+    if (selectedId === null && view !== 'unassigned') return
+    containerRef.current?.querySelector<HTMLElement>('.retrospect-trade-back')?.focus()
+  }, [selectedId, view, detailPhase])
 
   const usableIds = usableConnectionIds(props.state.slots)
   const usableSlots = props.state.slots.filter((slot) =>
@@ -126,6 +147,10 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
       labelKey: STATE_VIEW_ACTION_KEYS.open_settings,
       onSelect: () => { openTradeSyncSettings([slot]) }
     }
+    const plainAction = {
+      labelKey: STATE_VIEW_ACTION_KEYS.open_settings,
+      onSelect: () => { openPortfolioSettingsAt(props.state.slots, slot.connectionId ?? slot.exchangeId) }
+    }
     if (slot.connectionId !== null && slot.hasCredentials && slot.enabled && !slot.tradeSyncEnabled) {
       return <StateView
         action={action}
@@ -141,7 +166,7 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
         ? 'retrospect.portfolio.permissionTitle'
         : 'retrospect.portfolio.connectionFailedTitle'
       return <StateView
-        action={action}
+        action={plainAction}
         productActionLabel={{ key: 'retrospect.portfolio.actionAccount', resolve: (key) => t(key) }}
         productReason={{
           key: failureLabelKey(slot.failureCode ?? 'unknown'),
@@ -153,10 +178,10 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
         state="error" />
     }
     const titleKey = slot.connectionId !== null && !slot.hasCredentials
-      ? 'retrospect.trades.excluded.cleared'
+      ? 'retrospect.trades.clearedTitle'
       : 'retrospect.portfolio.disabledTitle'
     return <StateView
-      action={action}
+      action={plainAction}
       productActionLabel={{ key: 'retrospect.portfolio.actionAccount', resolve: (key) => t(key) }}
       productReason={{ key: excludedReasonKeyOf(slot) ?? 'retrospect.trades.excluded.failed', resolve: (key) => t(key) }}
       productTitle={{ key: titleKey, resolve: (key) => t(key) }}
@@ -166,7 +191,7 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
   }
 
   const wrapper = (children: ReactElement): ReactElement =>
-    <div className="retrospect-trades" data-retrospect-trades="true">{children}</div>
+    <div className="retrospect-trades" data-retrospect-trades="true" ref={containerRef}>{children}</div>
 
   if (phase === 'loading') {
     return wrapper(<LoadingState label={t('retrospect.trades.loading')} layout="inline" size="sm" />)
@@ -195,9 +220,16 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
     pair: pairOptions.includes(filters.pair) ? filters.pair : 'all'
   }
   const rows = filterTrades(usableTrades, effective, nowMs)
-  const allNeverSynced = usableTrades.length === 0 && usableIds.size > 0
-    && [...usableIds].every((id) => list.historyCoverage
-      .find((item) => item.connectionId === id)?.missingReasons.includes('not-yet-synced') === true)
+  const allNeverSynced = usableSlots.length > 0 && usableSlots.every((slot) => slot.lastTradeSyncAt === null)
+  const syncIncomplete = usableSlots.some((slot) =>
+    slot.lastTradeSyncAt === null || slot.tradeSyncComplete !== true)
+  const listedConnectionIds = new Set(list.trades.map((trade) => trade.connectionId))
+  const showExchangeFilter = usableSlots.length >= 2 && usableSlots.every((slot) =>
+    slot.connectionId !== null && listedConnectionIds.has(slot.connectionId))
+  const baseAssetOf = (trade: { connectionId: string; marketKind: string; nativeInstrumentId: string }): string | null =>
+    list.baseAssets.find((item) => item.connectionId === trade.connectionId
+      && item.marketKind === trade.marketKind
+      && item.nativeInstrumentId === trade.nativeInstrumentId)?.baseAsset ?? null
   const spotRows = rows.filter((trade) => trade.marketKind === 'spot')
   const derivativeRows = rows.filter((trade) => trade.marketKind === 'derivative')
   const resetFilters = (): void => {
@@ -237,9 +269,9 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
     <p className="retrospect-trades__meta">
       {usableSlots.map((slot) => t('retrospect.trades.connSynced', {
         exchange: localize(slot.displayName),
-        time: slot.lastResyncAt === null
+        time: slot.lastTradeSyncAt === null
           ? t('retrospect.trades.neverSynced')
-          : formatTime(slot.lastResyncAt, 'minute')
+          : formatTime(slot.lastTradeSyncAt, 'minute')
       })).join(' · ')}
     </p>
   </>
@@ -265,7 +297,10 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
           state="error" />
       </>)
     }
+    const detailSlot = props.state.slots.find((slot) =>
+      slot.connectionId === detail.trade?.connectionId)
     return wrapper(<TradeDetail
+      asOf={detailSlot?.lastSnapshotAt ?? null}
       detail={detail}
       exchangeName={exchangeNameOf(detail.trade?.exchangeId ?? '')}
       onBack={backToList} />)
@@ -277,7 +312,7 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
       <UnassignedIncomeView
         entries={unassigned}
         exchangeNameOf={exchangeNameOf}
-        onBack={() => { setView('list') }} />
+        onBack={backFromUnassigned} />
     </>)
   }
 
@@ -324,7 +359,7 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
         resolveText={t}
         value={filters.status} />
       <div className="retrospect-trades__selects">
-        {usableSlots.length >= 2
+        {showExchangeFilter
           ? <select
             aria-label={t('retrospect.trades.filterExchange')}
             onChange={(event) => { setFilters({ ...filters, exchange: event.target.value, pair: 'all' }) }}
@@ -368,7 +403,14 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
           reasonCode="not-yet"
           size="md"
           state="empty" />
-        : <StateView
+        : syncIncomplete
+          ? <StateView
+            productReason={{ key: 'retrospect.trades.syncPendingReason', resolve: (key) => t(key) }}
+            productTitle={{ key: 'retrospect.trades.syncPendingTitle', resolve: (key) => t(key) }}
+            reasonCode="not-yet"
+            size="md"
+            state="empty" />
+          : <StateView
           {...(statusRows.length === 0
             ? { productTitle: { key: statusLabelKey, resolve: (key: string) => t(key) } }
             : {
@@ -393,6 +435,7 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
             </div>
             <p className="retrospect-trades__meta retrospect-trade-group__note">{t('retrospect.trades.spotNote')}</p>
             {spotRows.map((trade) => <TradeRow
+              baseAsset={baseAssetOf(trade)}
               exchangeName={exchangeNameOf(trade.exchangeId)}
               formatTime={formatTime}
               key={trade.tradeId}
@@ -407,6 +450,7 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
               <span>{derivativeRows.length}</span>
             </div>
             {derivativeRows.map((trade) => <TradeRow
+              baseAsset={baseAssetOf(trade)}
               exchangeName={exchangeNameOf(trade.exchangeId)}
               formatTime={formatTime}
               key={trade.tradeId}

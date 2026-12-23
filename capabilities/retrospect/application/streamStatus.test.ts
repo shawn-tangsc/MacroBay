@@ -126,6 +126,23 @@ describe('实时流状态落 health 与读口（B3-3b 必改 2）', () => {
     })
     expect(next.slots.find((slot) => slot.exchangeId === 'binance')?.streams.map((item) => item.status))
       .toEqual(['live', 'blocked'])
+
+    // 交易同步时点/完成位：旧 health 缺字段按 null 读；有字段按值投影
+    expect(oldBinance.lastTradeSyncAt).toBeNull()
+    expect(oldBinance.tradeSyncComplete).toBeNull()
+    const withSync: ConnectionHealthRecord = Object.freeze({
+      ...emptyConnectionHealth('binance', []),
+      lastTradeSyncAt: NOW, tradeSyncComplete: true
+    })
+    const syncState = await buildConnectionState({
+      catalog: exchangeCatalog, document,
+      healthDocument: { schemaVersion: 1, connections: { 'binance-primary': withSync } },
+      credentialStore: { describeFields: async () => ({}) } as never,
+      testingIds: new Set(), readAt: NOW
+    })
+    expect(syncState.slots.find((slot) => slot.exchangeId === 'binance')).toMatchObject({
+      lastTradeSyncAt: NOW, tradeSyncComplete: true
+    })
   })
 
   it('TradeService：建流→connecting/live 落 health 重读；目标移除/交易同步关闭→disabled 并关闭 socket', async () => {

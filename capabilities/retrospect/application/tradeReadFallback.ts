@@ -59,6 +59,7 @@ export async function runTradeReadOnlyResyncFallback(input: Readonly<{
   await input.writeHealth(record.connectionId, (previous) => Object.freeze({
     ...(previous ?? emptyHealth),
     lastResyncAt: checkedAt,
+    lastTradeSyncAt: checkedAt,
     lastError: null
   }))
   input.log?.('info', 'retrospect.trades.read-check-passed', {
@@ -69,12 +70,12 @@ export async function runTradeReadOnlyResyncFallback(input: Readonly<{
 
 /** 无 SQLite 交易服务装配时的读口兜底：只返回空视图，不假装有数据。 */
 export function emptyTradeListView(readAt: string): import('../contracts/tradeRead').TradeListView {
-  return Object.freeze({ readAt, trades: [], unassignedIncome: [], historyCoverage: [] })
+  return Object.freeze({ readAt, trades: [], unassignedIncome: [], historyCoverage: [], baseAssets: [] })
 }
 
 export function emptyTradeDetailView(readAt: string): import('../contracts/tradeRead').TradeDetailView {
   return Object.freeze({
-    readAt, trade: null, versions: [], executionLinks: [], incomeLinks: [],
+    readAt, trade: null, baseAsset: null, versions: [], executionLinks: [], incomeLinks: [],
     executions: [], unassignedIncome: [], historyCoverage: []
   })
 }
