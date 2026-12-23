@@ -219,3 +219,39 @@
 
 /* 事件队列合并成单列（用户 2026-12-24：不用丑牛一列、申猴一列） */
 .dragon-wb #queue .q-body{grid-template-columns:minmax(0,1fr) !important;}
+
+/* 尺寸稳定（用户 2026-12-24）：各档位网格行高按设计稿固定，面板撑满所在格子，
+   加载中与加载完高度一致；内容多时在面板内部滚动。 */
+.dragon-wb #now{align-self:stretch;}
+.dragon-wb #now .now-body{flex:1 1 auto;min-height:0;max-height:none !important;overflow-y:auto;}
+.dragon-wb #stage{align-self:stretch;}
+.dragon-wb #scen,.dragon-wb #queue{align-self:stretch;}
+.dragon-wb.is-land #viewOverview{
+  grid-template-rows:max-content 328px 460px max-content !important;
+  grid-template-areas:"pricing pricing pricing" "stage now now" "stage scen queue" "macro macro macro" !important;
+}
+.dragon-wb.is-land.is-no-scen #viewOverview{
+  grid-template-rows:max-content 328px 460px max-content !important;
+  grid-template-areas:"pricing pricing pricing" "stage now now" "stage queue queue" "macro macro macro" !important;
+}
+.dragon-wb.is-land.is-no-scen #queue{align-self:stretch;}
+.dragon-wb.is-sq #viewOverview{
+  grid-template-rows:max-content 276px 206px 300px 232px max-content !important;
+  grid-template-areas:"pricing pricing pricing" "stage now now" "stage now now" "scen scen scen" "queue queue queue" "macro macro macro" !important;
+}
+.dragon-wb.is-sq.is-no-scen #viewOverview{
+  grid-template-rows:max-content 276px 206px 232px max-content !important;
+  grid-template-areas:"pricing pricing pricing" "stage now now" "stage now now" "queue queue queue" "macro macro macro" !important;
+}
+.dragon-wb.is-port #viewOverview{
+  grid-template-rows:max-content 350px 200px 320px 240px max-content !important;
+  grid-template-areas:"pricing pricing" "stage now" "stage now" "scen scen" "queue queue" "macro macro" !important;
+}
+.dragon-wb.is-port.is-no-scen #viewOverview{
+  grid-template-rows:max-content 350px 200px 240px max-content !important;
+  grid-template-areas:"pricing pricing" "stage now" "stage now" "queue queue" "macro macro" !important;
+}
+/* 宏观读数复用卡片：加载占位与读到后的高度接近，避免加载完跳一下 */
+.dragon-wb .dw-macro-live .mi-ust .loading-state,
+.dragon-wb .dw-macro-live .mi-ust .state-view{min-height:330px;}
+.dragon-wb .dw-macro-row .mi-policy-card{min-height:260px;}
