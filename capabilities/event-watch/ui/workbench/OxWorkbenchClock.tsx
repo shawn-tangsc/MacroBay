@@ -1,4 +1,7 @@
 import { useLayoutEffect, useRef, type ReactElement } from 'react'
+import { Maximize2 } from 'lucide-react'
+
+import { IconButton } from '@platform/ui/components/icon-button'
 
 import rimUrl from '../clock/assets/clock-rim.webp'
 
@@ -28,8 +31,8 @@ function arrowPath(angleDeg: number): string {
 }
 
 /** 核心指标钟表（按 event-watch/ui/clock 源码几何复刻；只做整体等比缩放）。 */
-export function OxWorkbenchClock(props: Readonly<{ text: OxWorkbenchText['clock'] }>): ReactElement {
-  const { text } = props
+export function OxWorkbenchClock(props: Readonly<{ text: OxWorkbenchText['clock']; onOpen?: () => void }>): ReactElement {
+  const { text, onOpen } = props
   const areaRef = useRef<HTMLDivElement | null>(null)
   const wrapRef = useRef<HTMLDivElement | null>(null)
   const clockRef = useRef<HTMLDivElement | null>(null)
@@ -71,7 +74,19 @@ export function OxWorkbenchClock(props: Readonly<{ text: OxWorkbenchText['clock'
   }
   return (
     <section className="panel clock-panel" id="clockPanel">
-      <div className="panel-h"><h2>{text.title}</h2></div>
+      <div className="panel-h">
+        <h2>{text.title}</h2>
+        {onOpen === undefined ? null : (
+          <IconButton
+            ariaLabelKey="oxWorkbench.clock.open"
+            icon={Maximize2}
+            onSelect={() => onOpen()}
+            resolveText={(key) => key === 'oxWorkbench.clock.open' ? text.open : key}
+            size="sm"
+            variant="plain"
+          />
+        )}
+      </div>
       <div className="clock-area" id="clockArea" ref={areaRef}>
         <div className="clock-scale" id="clockScale" ref={wrapRef}>
           <div

@@ -5,7 +5,7 @@
 export const oxWorkbenchText = {
   'zh-CN': {
     brand: { title: '丑牛 · 事件工作台', em: 'EVENT DESK', sub: '宏观经济数据发布解读 · 今天哪几场发布要盯、每一场走到哪一步、没走完的卡在哪' },
-    top: { toggle: '启用', lastAction: '最近动作', lastTime: '今天 09:12' },
+    top: { toggle: '启用', disable: '停用', lastAction: '最近动作', lastTime: '今天 09:12' },
     stage: {
       name: '丑牛 · 事件监听台',
       duty: '读日历上每场发布的名字、时刻与剩余时间；发布到点后，讲这一场的偏离与含义。',
@@ -25,7 +25,7 @@ export const oxWorkbenchText = {
     },
     log: { title: '最近工作记录' },
     clock: {
-      title: '核心指标', name: '核心 PCE', badge: '23 小时后', label: '预期 · 盘口', value: '3.30%',
+      title: '核心指标', open: '打开关键指标', name: '核心 PCE', badge: '23 小时后', label: '预期 · 盘口', value: '3.30%',
       factsConsensus: '共识', factsPrevious: '前值', consensus: '3.4%', previous: '3.3%',
       catPce: 'PCE', catRate: '利率', more: '另有 CPI · 非农 · 利率', cpi: 'CPI', payrolls: '非农'
     },
@@ -80,7 +80,7 @@ export const oxWorkbenchText = {
   },
   'en-US': {
     brand: { title: 'Ox · Event Workbench', em: 'EVENT DESK', sub: 'Macro release desk: what to watch today, where each release stands, and what is stuck' },
-    top: { toggle: 'Enabled', lastAction: 'Last action', lastTime: 'Today 09:12' },
+    top: { toggle: 'On', disable: 'Off', lastAction: 'Last action', lastTime: 'Today 09:12' },
     stage: {
       name: 'Ox · Calendar Monitor',
       duty: 'Reads each release on the calendar, its time and remaining wait; after release, explains the deviation and meaning.',
@@ -100,7 +100,7 @@ export const oxWorkbenchText = {
     },
     log: { title: 'Recent work' },
     clock: {
-      title: 'Key indicator', name: 'Core PCE', badge: 'in 23 hours', label: 'Expected · market', value: '3.30%',
+      title: 'Key indicator', open: 'Open key indicators', name: 'Core PCE', badge: 'in 23 hours', label: 'Expected · market', value: '3.30%',
       factsConsensus: 'Consensus', factsPrevious: 'Previous', consensus: '3.4%', previous: '3.3%',
       catPce: 'PCE', catRate: 'Rate', more: 'Also CPI · Payrolls · Rate', cpi: 'CPI', payrolls: 'Payrolls'
     },

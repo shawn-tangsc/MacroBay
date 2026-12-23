@@ -1,4 +1,3 @@
-import { Switch } from 'antd'
 import { useLayoutEffect, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react'
 
 import { EVENT_WATCH_AGENT_AVATAR_URL } from '../agentAvatar'
@@ -36,7 +35,7 @@ function fitOf(width: number, height: number): Fit {
 }
 
 /** 丑牛 · 事件工作台（页签页与殿里 full 抽屉共用同一份内容）。 */
-export function OxWorkbenchScreen(): ReactElement {
+export function OxWorkbenchScreen(props: Readonly<{ onOpenClock?: () => void }>): ReactElement {
   const t = useOxWorkbenchText()
   const live = useOxWorkbenchLive()
   const active = useOxWorkbenchActive()
@@ -124,18 +123,10 @@ export function OxWorkbenchScreen(): ReactElement {
             </div>
           </div>
           <div className="top-right">
-            <label className="ox-wb-toggle">
-              <span>{t.top.toggle}</span>
-              <Switch
-                aria-label={t.top.toggle}
-                checked={enabled ?? false}
-                className="ox-wb-switch"
-                disabled={enabled === undefined}
-                loading={saving || enabled === undefined}
-                onChange={toggleEnabled}
-                size="small"
-              />
-            </label>
+            <div className="ox-wb-seg" role="group" aria-label={t.top.toggle}>
+              <button type="button" className={enabled === true ? 'on' : ''} aria-pressed={enabled === true} disabled={enabled === undefined || saving} onClick={() => toggleEnabled(true)}>{t.top.toggle}</button>
+              <button type="button" className={enabled === false ? 'on' : ''} aria-pressed={enabled === false} disabled={enabled === undefined || saving} onClick={() => toggleEnabled(false)}>{t.top.disable}</button>
+            </div>
             <div className="last-act">{t.top.lastAction} <b>{t.top.lastTime}</b></div>
           </div>
         </header>
@@ -157,7 +148,7 @@ export function OxWorkbenchScreen(): ReactElement {
             <div className="ox-status"><span className="dot" /><span className="who-mini">{t.clock.name}</span><span id="oxStatus">{t.stage.status[statusIndex]}</span></div>
           </aside>
           <OxWorkbenchCrew animate={animate} reducedMotion={reducedMotion} />
-          <OxWorkbenchClock text={t.clock} />
+          <OxWorkbenchClock text={t.clock} {...(props.onOpenClock === undefined ? {} : { onOpen: props.onOpenClock })} />
           <OxWorkbenchQueuePanel rows={queueRows} state={live.state} onOpen={() => openEvent()} />
           <OxWorkbenchCalendarPanel
             month={live.month}
