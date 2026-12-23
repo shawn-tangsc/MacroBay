@@ -40,11 +40,23 @@ describe('W7：丑牛上网取证写进工作日志（殿上能看到）', () =>
     database.close()
   })
 
-  it('没补到：也有一行，状态是失败（不冒充成功）', () => {
+  it('没补到值：也有一行，但状态是 skipped（数据还缺不是失败）', () => {
     const database = openDatabase()
     const write = eventWatchWorkLogWritePoints
     write.webBackfillRecorded({ action: 'consensus', objectKey: 'US|US.CPI.NSA.YOY|2026-11',
-      occurredAt: '2026-12-09T12:30:00.000Z', state: 'failed', reasonCode: 'not-found' })
+      occurredAt: '2026-12-09T12:30:00.000Z', state: 'skipped', reasonCode: 'not-found' })
+    const row = database.prepare(`select status, detail_ref_json from agent_hall_work_log`).get() as
+      { status: string; detail_ref_json: string }
+    expect(row.status).toBe('skipped')
+    expect(JSON.parse(row.detail_ref_json)).toMatchObject({ reasonCode: 'not-found' })
+    database.close()
+  })
+
+  it('真出错才记失败', () => {
+    const database = openDatabase()
+    const write = eventWatchWorkLogWritePoints
+    write.webBackfillRecorded({ action: 'consensus', objectKey: 'US|US.CPI.NSA.YOY|2026-11',
+      occurredAt: '2026-12-09T12:30:00.000Z', state: 'failed', reasonCode: 'source-error' })
     const row = database.prepare(`select status from agent_hall_work_log`).get() as { status: string }
     expect(row.status).toBe('failed')
     database.close()

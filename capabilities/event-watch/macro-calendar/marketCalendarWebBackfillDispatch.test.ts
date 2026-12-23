@@ -157,7 +157,7 @@ describe('日历 → 分析师 的调度', () => {
     expect(queueRowOf(db)).toMatchObject({ status: 'found', last_result: 'value-present' })
     // 殿上不再新增：这一拍一行都没写（第一拍那行是它自己没找到，留作历史）
     expect(workLog.webBackfillRecorded).toHaveBeenCalledTimes(1)
-    expect(workLog.webBackfillRecorded.mock.calls[0]![0]).toMatchObject({ state: 'failed', reasonCode: 'not-found' })
+    expect(workLog.webBackfillRecorded.mock.calls[0]![0]).toMatchObject({ state: 'skipped', reasonCode: 'not-found' })
     db.close()
   })
 
@@ -450,7 +450,7 @@ describe('手动派单建的群：只随手动那一行走', () => {
     await runWebBackfillTick(db, { now: () => minutesAfter(11),
       askAnalyst: async () => ({ kind: 'not-found' as const, reason: 'no page' }), workLog })
     const entry = workLog.webBackfillRecorded.mock.calls[0][0] as Record<string, unknown>
-    expect(entry).toMatchObject({ state: 'failed', reasonCode: 'not-found' })
+    expect(entry).toMatchObject({ state: 'skipped', reasonCode: 'not-found' })
     expect('groupName' in entry, '群这条线已关：摘要里不许再出现群').toBe(false)
     db.close()
   })
@@ -478,7 +478,7 @@ describe('手动派单建的群：只随手动那一行走', () => {
     await runWebBackfillTick(db, { now: () => minutesAfter(11),
       askAnalyst: async () => ({ kind: 'not-found' as const, reason: 'no page' }), workLog })
     const entry = workLog.webBackfillRecorded.mock.calls[0][0] as Record<string, unknown>
-    expect(entry).toMatchObject({ state: 'failed', reasonCode: 'not-found' })
+    expect(entry).toMatchObject({ state: 'skipped', reasonCode: 'not-found' })
     expect('groupName' in entry, '自动派的行不许凭空带群名').toBe(false)
     db.close()
   })

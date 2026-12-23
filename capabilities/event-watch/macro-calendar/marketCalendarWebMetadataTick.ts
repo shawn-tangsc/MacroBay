@@ -266,7 +266,8 @@ async function dispatchRow(
   }
   if (reply.kind === 'not-found' || reply.kind === 'no-public-page') {
     recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt, result: reply.kind })
-    recordHall({ state: 'failed', reasonCode: reply.kind })
+    // 没找到公开页 = 这一拍没取到值，不是失败（数据可能本来就没公布 / 还缺）。
+    recordHall({ state: 'skipped', reasonCode: reply.kind })
     await settleMember('failed')
     return Object.freeze({ eventKey: row.eventKey, result: reply.kind })
   }

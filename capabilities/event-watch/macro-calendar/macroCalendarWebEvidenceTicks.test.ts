@@ -39,7 +39,7 @@ describe('取证两拍的殿行写点', () => {
 
     expect(workLog.webBackfillRecorded).toHaveBeenCalledTimes(1)
     expect(workLog.webBackfillRecorded.mock.calls[0][0]).toMatchObject({
-      objectKey: 'US|US.CPI.NSA.YOY|2026-11', state: 'failed', reasonCode: 'not-found'
+      objectKey: 'US|US.CPI.NSA.YOY|2026-11', state: 'skipped', reasonCode: 'not-found'
     })
     db.close()
   })

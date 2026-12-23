@@ -17,7 +17,7 @@ export type WebBackfillActionKind = typeof webBackfillActionKinds[number]
 
 export type WebBackfillActionOutcome =
   | Readonly<{ state: 'done'; domain?: string }>
-  | Readonly<{ state: 'failed'; reasonCode: 'not-found' | 'no-public-page' | 'source-error' | 'timeout' | 'rejected' }>
+  | Readonly<{ state: 'skipped' | 'failed'; reasonCode: 'not-found' | 'no-public-page' | 'source-error' | 'timeout' | 'rejected' }>
 
 export function recordWebBackfillHallEntry(input: Readonly<{
   writer: ZodiacHallWriter | undefined
@@ -41,7 +41,7 @@ export function recordWebBackfillHallEntry(input: Readonly<{
       objectKey: `${input.action}:${input.objectKey}`,
       occurredAt: input.attemptedAt,
       state: input.outcome.state,
-      ...(input.outcome.state === 'failed' ? { reasonCode: input.outcome.reasonCode } : {}),
+      ...(input.outcome.state !== 'done' ? { reasonCode: input.outcome.reasonCode } : {}),
       detailTable: input.detailTable,
       detailId: input.detailId
     })

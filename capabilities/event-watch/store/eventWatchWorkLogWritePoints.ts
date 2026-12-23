@@ -80,7 +80,9 @@ export function buildEventWatchWebBackfillWorkRecord(input: WebBackfillInput): W
   return Object.freeze({
     workKey: `web-backfill:${input.action}:${input.objectKey}`,
     actorId: eventWatchActorDeclaration.actorKey,
-    event: input.state === 'done' ? 'finish' : 'fail',
+    // 没取到值（数据本身还缺）不是失败：记成 skipped（stop + terminal），失败只留给真出错或被拒。
+    event: input.state === 'done' ? 'finish' : input.state === 'skipped' ? 'stop' : 'fail',
+    ...(input.state === 'skipped' ? { terminal: 'skipped' as const } : {}),
     occurredAt: input.occurredAt,
     titleKey,
     ...(object === undefined ? {} : { titleParams: Object.freeze({ object }) }),

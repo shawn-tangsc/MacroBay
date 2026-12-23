@@ -14,7 +14,7 @@ export type WebBackfillInput = Readonly<{
   action: 'consensus' | 'release-time' | 'official-source'
   objectKey: string
   occurredAt: string
-  state: 'done' | 'failed'
+  state: 'done' | 'skipped' | 'failed'
   reasonCode?: string
   domain?: string
   push?: Readonly<{ state: string; decision?: string; reason: string }>
@@ -108,7 +108,7 @@ export function writeWebBackfillRow(
       ...(object === undefined ? {} : { titleParams: { object } }),
       payload: summary === '' ? {} : { summary },
       eventKind: WORK_LOG_UNIFIED_EVENT_KIND,
-      status: unifiedWriteStatusOf(input.state === 'done' ? 'succeeded' : 'failed'),
+      status: unifiedWriteStatusOf(input.state === 'done' ? 'succeeded' : input.state === 'skipped' ? 'skipped' : 'failed'),
       titleKey,
       triggerRuleId: null
     } satisfies WorkLogEntryInput

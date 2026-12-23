@@ -19,7 +19,7 @@ export type WebBackfillRecordedEntry = Readonly<{
   action: 'consensus' | 'release-time' | 'official-source'
   objectKey: string
   occurredAt: string
-  state: 'done' | 'failed'
+  state: 'done' | 'skipped' | 'failed'
   reasonCode?: string
   domain?: string
   push?: Readonly<{ state: string; decision?: string; reason: string }>

@@ -147,6 +147,13 @@ describe('W7 上网取证', () => {
       event: 'fail', detailRef: { action: 'release-time', reasonCode: 'not-found' },
       payload: { summary: '公布时刻 · x 期' }
     })
+    const skipped = buildEventWatchWebBackfillWorkRecord({
+      action: 'release-time', objectKey: 'US|US.FOMC.2026-12-09|x|y',
+      occurredAt: '2026-12-09T12:00:00.000Z', state: 'skipped', reasonCode: 'not-found'
+    })
+    expect(skipped).toMatchObject({
+      event: 'stop', terminal: 'skipped', detailRef: { action: 'release-time', reasonCode: 'not-found' }
+    })
   })
 
   it('按 (workKey, occurredAt) 去重，同一尝试重试不追加、换时刻是新行', () => {

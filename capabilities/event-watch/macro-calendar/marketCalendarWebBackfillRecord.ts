@@ -28,7 +28,10 @@ export async function recordDispatchedAttempt(input: Readonly<{
   workLog.webBackfillRecorded({
     action: dispatched.measure === 'consensus' ? 'consensus' : 'official-source',
     objectKey: dispatched.valueKey, occurredAt,
-    state: dispatched.result === 'found' ? 'done' : 'failed',
+    // 没找到 / 超时 / 没有手段 = 这一拍没取到值（数据还缺），不是失败；只有真出错或被拒才记 failed。
+    state: dispatched.result === 'found' ? 'done'
+      : dispatched.result === 'not-found' || dispatched.result === 'timeout' || dispatched.result === 'no-means' ? 'skipped'
+        : 'failed',
     ...(dispatched.result === 'found' ? {} : { reasonCode: dispatched.result }),
     ...(dispatched.push === undefined ? {} : { push: dispatched.push }),
     ...(dispatched.domain === undefined ? {} : { domain: dispatched.domain }),
