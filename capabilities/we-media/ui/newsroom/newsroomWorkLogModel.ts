@@ -59,7 +59,7 @@ function roleKeyFromActorName(actor: string): string | undefined {
 export function workLogActorLabelKeyOf(actorKey: string, executor?: string): string {
   if (executor !== undefined) {
     const byExecutor = roleKeyFromActorName(executor)
-    return newsroomKey(byExecutor ?? 'worklog.actorUnknown')
+    if (byExecutor !== undefined) return newsroomKey(byExecutor)
   }
   const roleKey = ACTOR_ROLE_KEY[actorKey]
   return newsroomKey(roleKey ?? 'worklog.actorUnknown')

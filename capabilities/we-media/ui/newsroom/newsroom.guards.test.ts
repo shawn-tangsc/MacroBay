@@ -184,6 +184,9 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     }
     expect(newsroomText['zh-CN'].pool.materialEmpty).toContain('还没有候选素材')
     expect(newsroomText['zh-CN'].pool.viewEmpty).toContain('还没有候选观点')
+    expect(newsroomText['en-US'].pool.materialEmpty).toBe("No candidate material yet: items that pass Snake's first read will appear here")
+    expect(newsroomText['en-US'].pool.viewEmpty).toBe("No candidate angles yet: items that pass Snake's first read will appear here")
+    expect(newsroomText['en-US'].pool.materialEmpty).not.toContain('\u2019')
     expect(Object.keys(newsroomText['zh-CN'].pool)).toContain('meta')
     expect(Object.keys(newsroomText['zh-CN'].pool)).toContain('intake')
     expect('notConnected' in newsroomText['zh-CN'].pool).toBe(false)

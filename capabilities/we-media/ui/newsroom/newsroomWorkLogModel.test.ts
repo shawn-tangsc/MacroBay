@@ -37,6 +37,8 @@ describe('最近工作记录视图模型', () => {
     expect(workLogActorLabelKeyOf('zodiac-snake', '墨鳞 · 观点评论')).toBe('pages.weMedia.newsroom.role.mo')
     expect(workLogActorLabelKeyOf('zodiac-snake', '苍鳞 · 素材')).toBe('pages.weMedia.newsroom.role.cang')
     expect(workLogActorLabelKeyOf('zodiac-snake', 'Snake')).toBe('pages.weMedia.newsroom.role.snake')
-    expect(workLogActorLabelKeyOf('zodiac-snake', '陌生角色')).toBe('pages.weMedia.newsroom.worklog.actorUnknown')
+    // 末棒认不出 → 回落 actorKey；actorKey 也认不出才显示未记录角色。
+    expect(workLogActorLabelKeyOf('zodiac-snake', '陌生角色')).toBe('pages.weMedia.newsroom.role.snake')
+    expect(workLogActorLabelKeyOf('mystery-actor', '陌生角色')).toBe('pages.weMedia.newsroom.worklog.actorUnknown')
   })
 })
