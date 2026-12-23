@@ -15,6 +15,7 @@ import { INTELLIGENCE_IPC_CHANNELS } from '@capabilities/intelligence/browser'
 import { DATA_SOURCES_IPC_METHODS, SYNC_RUN_IPC_METHODS } from '@capabilities/data-sources/browser'
 import { provenanceMethods } from '../../../platform/ai/analysis-run/contracts/provenanceContracts'
 import { RETROSPECT_B1_METHODS } from '@capabilities/retrospect'
+import { EVENT_TRADE_PUBLIC_QUERY_METHODS } from '@capabilities/event-trade/browser'
 
 /**
  * 市场情报产品的 IPC 路由清单（封版基线）。
@@ -116,6 +117,8 @@ export const marketIntelligenceServiceRoutes: NonNullable<ProductManifest['servi
     { method: 'intelligence.macro.economicCalendar.testProviderConnection' },
     { method: 'intelligence.dashboardSourceConnection.test' },
     ...RETROSPECT_B1_METHODS.map(method => ({ method })),
+    // 辰龙事件交易四个只读口（现在建议 / 记录 / 详情 / 首页结论卡，B2）。
+    ...Object.values(EVENT_TRADE_PUBLIC_QUERY_METHODS).map(method => ({ method })),
     ...Object.values(DERIVATIVES_PUBLIC_QUERY_METHODS).map(method => ({ method })),
     ...Object.values(MARKET_WATCH_PUBLIC_QUERY_METHODS).map(method => ({ method })),
     ...Object.values(FUNDS_LEDGER_PUBLIC_QUERY_METHODS).map(method => ({ method })),

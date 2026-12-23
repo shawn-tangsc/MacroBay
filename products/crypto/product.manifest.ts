@@ -114,6 +114,7 @@ export const cryptoProductManifest = {
   capabilities: [
     'briefing',
     'derivatives',
+    'event-trade',
     'event-watch',
     'funds-ledger',
     'intelligence',
