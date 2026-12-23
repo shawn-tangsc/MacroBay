@@ -123,7 +123,16 @@ function clientOf(input: Readonly<{
       if (typeof runtimeSource === 'function') return runtimeSource()
       return runtimeSource ?? { state: 'available', orders: [] }
     },
-    ...(input.candidateBoard === undefined ? {} : { candidateBoard: input.candidateBoard }),
+    candidateBoard: input.candidateBoard ?? (async () => ({
+      state: 'available' as const,
+      board: {
+        pools: {
+          material: { items: [], counts: { writable: 0, total: 0 } },
+          view: { items: [], counts: { writable: 0, total: 0 } }
+        },
+        gateStrip: [], recentDecision: null
+      }
+    })),
     ...(input.candidateDetail === undefined ? {} : { candidateDetail: input.candidateDetail }),
     ...(input.subscribeEvents === undefined ? {} : { subscribeEvents: input.subscribeEvents }),
     ...(input.listWorkLogs === undefined ? {} : { listWorkLogs: input.listWorkLogs })
@@ -395,20 +404,22 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
     expect(el2.textContent ?? '').toContain('点选候选素材、候选观点、在编订单或已发成帖，查看详情')
   })
 
-  it('示例选中后真实池到来（sample → real）→ 清选中与示例详情', async () => {
+  it('真实池从空到有候选（real empty → real）→ 显示真实卡，无示例残留', async () => {
     let material: CandidateBoardRow[] = []
     const { client, emit } = candidateClient({ rows: [], board: async () => boardOf(material) })
     const el = renderPage(client)
     await settle()
-    act(() => { (el.querySelector('#matPool .cand') as HTMLButtonElement).click() })
-    await settle()
-    expect(el.querySelector('#detail .cd-demo')).not.toBeNull()
+    expect(el.querySelector('#matPool .state-view[data-state="empty"]')?.textContent).toContain('还没有候选素材')
+    expect(el.querySelectorAll('#matPool .cand')).toHaveLength(0)
+    expect(el.textContent ?? '').not.toContain('演示数据')
 
     material = [cand('cand-real')]
     act(() => { emit() })
     await act(async () => { await vi.advanceTimersByTimeAsync(250) })
     await settle()
-    expect(el.querySelector('#detail .cd-demo')).toBeNull()
+    expect(el.querySelectorAll('#matPool .cand')).toHaveLength(1)
+    expect(el.querySelector('#matPool .cand .cand-text')?.textContent).toBe('候选 cand-real')
+    expect(el.querySelector('#matPool .state-view[data-state="empty"]')).toBeNull()
     expect(el.querySelector('#detail .cand-detail')).toBeNull()
     expect(el.textContent ?? '').toContain('点选候选素材、候选观点、在编订单或已发成帖，查看详情')
   })
@@ -604,6 +615,26 @@ describe('巳蛇 · 最近工作记录面板（真实 agentHall 数据）', () =
     await settle()
     expect(el.querySelector('#workLogPanel .loading-state')?.textContent).toContain('正在读取工作记录…')
   })
+
+  it('执行者取 payload.steps 最后一棒的实际经手人：actorKey=巳蛇但最后一棒是墨鳞/苍鳞时显示小弟名；无 steps 回落巳蛇', async () => {
+    const items = [
+      { seq: 3, workKey: 'w3', occurredAt: '2026-12-23T07:00:00.000Z', actorKey: 'zodiac-snake', executor: '墨鳞 · 观点评论', status: 'running', title: '墨鳞写了正文' },
+      { seq: 2, workKey: 'w2', occurredAt: '2026-12-23T06:30:00.000Z', actorKey: 'zodiac-snake', executor: '苍鳞 · 素材', status: 'succeeded', title: '苍鳞交素材单' },
+      { seq: 1, workKey: 'w1', occurredAt: '2026-12-23T06:00:00.000Z', actorKey: 'zodiac-snake', status: 'succeeded', title: '无步骤回落' }
+    ]
+    const el = renderElement(screen(clientOf({
+      rows: [],
+      listWorkLogs: async () => ({ state: 'available', items })
+    })))
+    await settle()
+    const rows = Array.from(el.querySelectorAll('#workLogPanel .worklog-row'))
+    expect(rows[0]!.querySelector('.wr-who')?.textContent).toBe('墨鳞')
+    expect(rows[1]!.querySelector('.wr-who')?.textContent).toBe('苍鳞')
+    expect(rows[2]!.querySelector('.wr-who')?.textContent).toBe('巳蛇')
+    // 标题/状态/时刻不变。
+    expect(rows[0]!.querySelector('.wr-msg')?.textContent).toBe('墨鳞写了正文')
+    expect(rows[0]!.querySelector('.worklog-st')?.textContent).toBe('进行中')
+  })
 })
 
 afterEach(() => {
@@ -640,7 +671,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('.top')?.textContent ?? '').not.toContain('0 已发')
   })
 
-  it('真实两列 + 默认选最新已发 + 详情字段 + 候选示例 + 6 蛇形头像', async () => {
+  it('真实两列 + 默认选最新已发 + 详情字段 + 候选真实空态 + 6 蛇形头像', async () => {
     const { rows, details } = detailedRows()
     const client = clientOf({ rows, details })
     const el = renderPage(client)
@@ -669,15 +700,16 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('#detail .flow')).toBeNull()
     expect(el.querySelector('#detail')?.textContent ?? '').not.toContain('一单 11 棒')
 
-    // 候选池：无真实数据时显示带「演示数据」标注的 22:48 v4 示例 9+9，不混进真实计数。
+    // 候选池：只显示真实读口；真实为空显示平台空态，不再有示例/演示数据。
     expect(el.querySelectorAll('.cand-panel')).toHaveLength(2)
-    expect(el.querySelectorAll('.cand')).toHaveLength(18)
-    expect(el.querySelectorAll('.cand.rejected')).toHaveLength(2)
-    expect(el.querySelectorAll('.cand-note')).toHaveLength(2)
-    expect(el.querySelector('.cand-note')?.textContent ?? '').toContain('演示数据')
-    expect(el.querySelector('.mat-panel .panel-h .meta')?.textContent).toBe('示例 · 入库 8/9')
-    expect(el.querySelector('.view-panel .panel-h .meta')?.textContent).toBe('示例 · 入库 8/9')
-    expect(el.querySelector('.cand-row')?.textContent ?? '').not.toContain('0/0')
+    expect(el.querySelectorAll('.cand')).toHaveLength(0)
+    expect(el.querySelectorAll('.cand-note')).toHaveLength(0)
+    expect(el.querySelector('#matPool .state-view[data-state="empty"]')?.textContent).toContain('还没有候选素材')
+    expect(el.querySelector('#viewPool .state-view[data-state="empty"]')?.textContent).toContain('还没有候选观点')
+    expect(el.querySelector('.mat-panel .panel-h .meta')?.textContent).toBe('')
+    expect(el.querySelector('.view-panel .panel-h .meta')?.textContent).toBe('')
+    expect(el.querySelector('.cand-row')?.textContent ?? '').not.toContain('演示数据')
+    expect(el.querySelector('.cand-row')?.textContent ?? '').not.toContain('示例')
     expect(el.querySelector('.cand-row .state-view__action')).toBeNull()
 
     // 6 工位全待命，头像为蛇形内联 SVG（currentColor、aria-hidden、mask id 唯一）。
@@ -741,36 +773,19 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('#detail .muted')?.textContent).toBe('只有正文')
   })
 
-  it('候选池示例：池头入库 8/9、9+9 示例与初读不写虚线卡；点示例进底部详情且带演示标识', async () => {
+  it('候选池无示例：真实为空显示平台空态，不出现演示数据/示例字样', async () => {
     const { rows, details } = detailedRows()
     const el = renderPage(clientOf({ rows, details }))
     await settle()
-    expect(el.querySelectorAll('#matPool .cand')).toHaveLength(9)
-    expect(el.querySelectorAll('#viewPool .cand')).toHaveLength(9)
-    expect(el.querySelectorAll('#matPool .cand.rejected')).toHaveLength(1)
-    expect(el.querySelectorAll('#matPool .cand-intake')).toHaveLength(9)
-    expect(el.querySelectorAll('#matPool .cand-intake .life')).toHaveLength(9)
-    expect(el.querySelectorAll('#matPool .cand-ureq')).toHaveLength(5)
-    expect(el.querySelector('#matPool .cand .cand-intake')?.textContent ?? '').toContain('可写')
-    expect(el.querySelector('#matPool .cand .cand-intake')?.textContent ?? '').toContain('有效')
-    const rejected = el.querySelector('#matPool .cand.rejected') as HTMLButtonElement
-    expect(rejected.querySelector('.cand-st')?.textContent).toBe('初读不写')
-    const viewCard = el.querySelector('#viewPool .cand') as HTMLButtonElement
-    act(() => { viewCard.click() })
-    await settle()
-    expect(el.querySelector('#detail .cand-detail')).not.toBeNull()
-    expect(el.querySelector('#detail .kicker')?.textContent).toBe('候选观点 · 详情 · 尚未成帖')
-    expect(el.querySelector('#detail .cd-demo')?.textContent ?? '').toContain('演示数据')
-    expect(el.querySelector('#detail .cd-cols')).not.toBeNull()
+    expect(el.querySelectorAll('.cand')).toHaveLength(0)
+    expect(el.querySelectorAll('.cand-note')).toHaveLength(0)
+    expect(el.querySelector('#matPool .state-view[data-state="empty"]')?.textContent).toContain('还没有候选素材')
+    expect(el.querySelector('#viewPool .state-view[data-state="empty"]')?.textContent).toContain('还没有候选观点')
+    expect(el.textContent ?? '').not.toContain('演示数据')
+    expect(el.textContent ?? '').not.toContain('示例 · 入库')
+    expect(el.textContent ?? '').not.toContain('Sample data')
     expect(el.querySelector('#detail .flow')).toBeNull()
-    expect(el.querySelector('#detail .cd-intake')?.textContent ?? '').toContain('巳蛇 · 编辑部主任')
-    // 点已发成帖切回帖子详情，候选示例不改舞台。
-    const pub = el.querySelector('#pubList .news-item') as HTMLButtonElement
-    act(() => { pub.click() })
-    await settle()
-    expect(el.querySelector('#detail .kicker')?.textContent).toBe('已发成帖 · published')
-    expect(el.querySelector('#detail .flow')).toBeNull()
-    expect(el.querySelector('#detail')?.textContent ?? '').not.toContain('一单 11 棒')
+    expect(el.querySelector('#detail')?.textContent ?? '').toContain('已发成帖 · published')
   })
 
   it('有运行单且当前棒已记录：BUSY、交接卡/调度行、苍墨忙态；详情不含 11 棒流程', async () => {
@@ -984,7 +999,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('#detail .cd-side .cd-kv:nth-child(3) .v')?.textContent).toBe('来源未记录')
   })
 
-  it('S2 候选按池独立：素材读不到显示错误+重试，不拿示例顶；另一池真实为空显示带标注示例', async () => {
+  it('S2 候选按池独立：素材读不到显示错误+重试，另一池真实为空显示空态；重试后素材变空态', async () => {
     let materialCalls = 0
     const candidateBoard = vi.fn(async (input?: { pool?: string }) => {
       if (input?.pool === 'material') {
@@ -1007,19 +1022,15 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     await settle()
     expect(el.querySelector('#matPool .state-view[data-state="error"]')?.textContent ?? '').toContain('这次没读到候选素材')
     expect(el.querySelectorAll('#matPool .cand')).toHaveLength(0)
-    expect(el.querySelector('#matPool')?.textContent ?? '').not.toContain('入库 8/9')
-    expect(el.querySelectorAll('#viewPool .cand')).toHaveLength(9)
-    expect(el.querySelector('.view-panel .panel-h .meta')?.textContent).toBe('示例 · 入库 8/9')
-    const viewSample = el.querySelector('#viewPool .cand') as HTMLButtonElement
-    act(() => { viewSample.click() })
-    await settle()
-    expect(el.querySelector('#detail .cd-demo')?.getAttribute('data-reason')).toBe('empty')
-    expect(el.querySelector('#detail .cd-demo .icon-button, #detail .cd-demo button')).not.toBeNull()
+    expect(el.querySelectorAll('#viewPool .cand')).toHaveLength(0)
+    expect(el.querySelector('#viewPool .state-view[data-state="empty"]')?.textContent).toContain('还没有候选观点')
+    expect(el.querySelector('.view-panel .panel-h .meta')?.textContent).toBe('')
     const retry = el.querySelector('#matPool .state-view__action') as HTMLButtonElement
     act(() => { retry.click() })
     await settle()
     expect(materialCalls).toBe(2)
-    expect(el.querySelector('.mat-panel .panel-h .meta')?.textContent).toBe('示例 · 入库 8/9')
+    expect(el.querySelector('#matPool .state-view[data-state="empty"]')?.textContent).toContain('还没有候选素材')
+    expect(el.querySelector('.mat-panel .panel-h .meta')?.textContent).toBe('')
   })
 
   it('列表读不到（错误+重试，不画空），详情读不到同样错误+重试，重试成功显示真值', async () => {

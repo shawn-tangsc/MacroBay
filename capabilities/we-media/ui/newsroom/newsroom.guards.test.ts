@@ -42,7 +42,10 @@ const BANNED = [
   '整理素材中',
   '写快讯中',
   '盯盘口中',
-  '写深评中'
+  '写深评中',
+  '演示数据',
+  'Sample data',
+  '示例 · 入库'
 ]
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -174,35 +177,36 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(newsroomText['zh-CN'].detail.kickerWriting).toBe('在编订单 · drafting')
     expect(newsroomText['zh-CN'].detail.chipWriting).toBe('drafting')
     expect(newsroomText['zh-CN'].pill.idle).toBe('IDLE · 班组待命')
-    // 用户新口径：无真实候选数据时显示带标注示例；候选池 v4 键恢复，未接入态键退场。
-    expect(newsroomText['zh-CN'].pool.demoBadge).toBe('演示数据')
-    expect(newsroomText['zh-CN'].pool.demoNote).toBe('演示数据 · 尚未接入真实候选')
-    expect(newsroomText['en-US'].pool.demoBadge).toBe('Sample data')
+    // 用户 02:08：候选池示例全部退出，只保留真实读数与真实空态文案。
+    for (const key of ['demoBadge', 'demoNote', 'demoEmptyLabel', 'demoMeta']) {
+      expect(key in newsroomText['zh-CN'].pool).toBe(false)
+      expect(key in newsroomText['en-US'].pool).toBe(false)
+    }
+    expect(newsroomText['zh-CN'].pool.materialEmpty).toContain('还没有候选素材')
+    expect(newsroomText['zh-CN'].pool.viewEmpty).toContain('还没有候选观点')
     expect(Object.keys(newsroomText['zh-CN'].pool)).toContain('meta')
     expect(Object.keys(newsroomText['zh-CN'].pool)).toContain('intake')
     expect('notConnected' in newsroomText['zh-CN'].pool).toBe(false)
     expect(OpenKeysOf('zh-CN')).toEqual(OpenKeysOf('en-US'))
   })
 
-  it('候选示例数据只在 UI 展示层使用（不写库/不参与真实计数），读不到仍由真实读口错误态处理', () => {
-    const demo = join(NEWSROOM_DIR, 'newsroomDemoCandidates.ts')
-    expect(existsSync(demo)).toBe(true)
-    const demoSource = readFileSync(demo, 'utf8')
-    expect(demoSource).toContain('NEWSROOM_DEMO_CANDIDATES')
-    expect(demoSource).not.toContain('insert into')
-    const nonUi = walk(join(REPO_ROOT, 'capabilities/we-media'))
-      .filter((file) => !file.includes('/ui/'))
-      .map((file) => readFileSync(file, 'utf8'))
-    expect(nonUi.some((source) => source.includes('newsroomDemoCandidates') || source.includes('NEWSROOM_DEMO_CANDIDATES'))).toBe(false)
-    // 说明句 pool.demoNote 只能进 ⓘ（helpTrigger），正文只放短标签 pool.demoBadge。
-    for (const file of ['CandidatePools.tsx', 'CandidateDetailBody.tsx']) {
-      const source = readFileSync(join(NEWSROOM_DIR, file), 'utf8')
-      expect(source).not.toContain(">{t(newsroomKey('pool.demoNote'))}")
-      expect(source).toContain("newsroomKey('pool.demoBadge')")
-      for (const line of source.split('\n')) {
-        if (line.includes("'pool.demoNote'")) expect(line).toContain('helpTrigger(')
-      }
-    }
+  it('候选示例已全部移除：示例文件/示例详情不存在，候选池只走真实读口与空态，读不到仍是错误+重试', () => {
+    expect(existsSync(join(NEWSROOM_DIR, 'newsroomDemoCandidates.ts'))).toBe(false)
+    expect(existsSync(join(NEWSROOM_DIR, 'CandidateDetailBody.tsx'))).toBe(false)
+    const source = readFileSync(join(NEWSROOM_DIR, 'CandidatePools.tsx'), 'utf8')
+    expect(source).not.toContain('NEWSROOM_DEMO_CANDIDATES')
+    expect(source).not.toContain('demoBadge')
+    expect(source).not.toContain('DemoCards')
+    expect(source).toContain('state="empty"')
+    expect(source).toContain("'pages.weMedia.newsroom.pool.materialEmpty'")
+    expect(source).toContain("'pages.weMedia.newsroom.pool.viewEmpty'")
+    expect(source).toContain('state="error"')
+    const model = readFileSync(join(NEWSROOM_DIR, 'newsroomModel.ts'), 'utf8')
+    expect(model).not.toContain("state: 'sample'")
+    expect(model).not.toContain('sampleReason')
+    const hook = readFileSync(join(NEWSROOM_DIR, 'useNewsroomReads.ts'), 'utf8')
+    expect(hook).not.toContain("'sample'")
+    expect(hook).not.toContain('onSelectCandidate')
   })
 
   it('D5：字数只由服务侧给（契约必带 bodyChars，界面不算）；D6 按 PRD v7 不补静止点', () => {

@@ -71,7 +71,7 @@ export type NewsroomSelection =
   | Readonly<{ kind: 'none' }>
   | Readonly<{ kind: 'writing'; id: string }>
   | Readonly<{ kind: 'published'; id: string }>
-  | Readonly<{ kind: 'candidate'; pool: NewsroomPoolKind; index: number; id?: string; sampleReason?: 'not-wired' | 'empty' }>
+  | Readonly<{ kind: 'candidate'; pool: NewsroomPoolKind; index: number; id: string }>
 
 export type NewsroomPoolKind = 'material' | 'view'
 
@@ -95,6 +95,8 @@ export type NewsroomWorkLogEntry = Readonly<{
   workKey: string
   occurredAt: string
   actorKey: string
+  /** post-generation 记录：payload.steps 最后一棒的 actor（真实经手人显示名）；无则回落 actorKey。 */
+  executor?: string
   status: string
   title?: string
 }>
@@ -170,7 +172,6 @@ export type NewsroomRuntimeView =
 export type CandidatePoolState =
   | Readonly<{ state: 'loading' }>
   | Readonly<{ state: 'error' }>
-  | Readonly<{ state: 'sample'; reason: 'not-wired' | 'empty' }>
   | Readonly<{ state: 'real'; items: readonly CandidateBoardRow[]; counts: CandidateBoardCounts }>
 
 export type CandidateDetailState =

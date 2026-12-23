@@ -1,6 +1,5 @@
 import type { ReactElement } from 'react'
 
-import { CandidateDetailBody } from './CandidateDetailBody'
 import { CandidateDetailRealBody } from './CandidateDetailRealBody'
 import { CandidatePools } from './CandidatePools'
 import { PostDetailPanel } from './PostDetailPanel'
@@ -48,7 +47,6 @@ export function NewsroomBody(props: NewsroomBodyProps): ReactElement {
             material={reads.candidatePools.material}
             view={reads.candidatePools.view}
             selection={reads.selection}
-            onSelect={reads.onSelectCandidate}
             onSelectReal={reads.onSelectRealCandidate}
             onRetry={reads.retryCandidatePool}
             resolveText={resolveText}
@@ -73,24 +71,15 @@ export function NewsroomBody(props: NewsroomBodyProps): ReactElement {
         </section>
         <section className="panel detail" id="detail">
           {reads.selection.kind === 'candidate' ? (
-            reads.selection.id !== undefined ? (
-              <CandidateDetailRealBody
-                state={reads.candidateDetail}
-                pool={reads.selection.pool}
-                index={reads.selection.index}
-                total={selectedPool?.state === 'real' ? selectedPool.items.length : reads.selection.index + 1}
-                resolveText={resolveText}
-                time={time}
-                onRetry={reads.retryCandidateDetail}
-              />
-            ) : (
-              <CandidateDetailBody
-                pool={reads.selection.pool}
-                index={reads.selection.index}
-                sampleReason={reads.selection.sampleReason ?? 'not-wired'}
-                resolveText={resolveText}
-              />
-            )
+            <CandidateDetailRealBody
+              state={reads.candidateDetail}
+              pool={reads.selection.pool}
+              index={reads.selection.index}
+              total={selectedPool?.state === 'real' ? selectedPool.items.length : reads.selection.index + 1}
+              resolveText={resolveText}
+              time={time}
+              onRetry={reads.retryCandidateDetail}
+            />
           ) : (
             <PostDetailPanel
               view={reads.detail}

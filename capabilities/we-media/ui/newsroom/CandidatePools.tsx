@@ -1,27 +1,19 @@
 import type { ReactElement } from 'react'
 
-import { helpTrigger } from '@platform/ui/components/popover'
 import { LoadingState } from '@platform/ui/components/loading'
 import { StateView } from '@platform/ui/components/state'
 
 import type { CandidateBoardRow, CandidateValidityState } from '../../contracts/candidate'
 import {
   canWriteText,
-  isRejectedIntake,
-  isUserProvider,
   lifeClassOf,
   lifeText,
-  poolMetaCounts,
   poolNumberText,
   poolReadNoText,
   poolStateText,
-  providerKindText,
-  providerWhoText,
   sourceTextOf,
-  validityText,
   type NewsroomLife
 } from './newsroomCandidateModel'
-import { NEWSROOM_DEMO_CANDIDATES } from './newsroomDemoCandidates'
 import {
   newsroomKey,
   type CandidatePoolState,
@@ -35,7 +27,6 @@ export type CandidatePoolsProps = Readonly<{
   material: CandidatePoolState
   view: CandidatePoolState
   selection: NewsroomSelection
-  onSelect: (pool: NewsroomPoolKind, index: number, reason?: 'not-wired' | 'empty') => void
   onSelectReal: (pool: NewsroomPoolKind, index: number, id: string) => void
   onRetry: (pool: NewsroomPoolKind) => void
   resolveText: NewsroomResolveText
@@ -67,69 +58,6 @@ function realValidityText(row: CandidateBoardRow, t: NewsroomResolveText, time: 
       : t(newsroomKey('pool.validityUntil'), { time: time.instant(isoOf(row.validUntil)) })
   }
   return t(newsroomKey('pool.validity.none'))
-}
-
-function DemoCards(props: Readonly<{
-  pool: NewsroomPoolKind
-  selection: NewsroomSelection
-  onSelect: (pool: NewsroomPoolKind, index: number, reason?: 'not-wired' | 'empty') => void
-  reason: 'not-wired' | 'empty'
-  resolveText: NewsroomResolveText
-}>): ReactElement {
-  const { pool, selection, onSelect, reason, resolveText: t } = props
-  const items = pool === 'material' ? NEWSROOM_DEMO_CANDIDATES.pools.material : NEWSROOM_DEMO_CANDIDATES.pools.view
-  const isActive = (index: number): boolean =>
-    selection.kind === 'candidate' && selection.pool === pool && selection.id === undefined && selection.index === index
-  return (
-    <>
-      {items.map((item, index) => {
-        const rejected = isRejectedIntake(item.intake)
-        const active = isActive(index)
-        const state = rejected ? poolReadNoText(t) : poolStateText(pool, t)
-        const src: string | null = 'src' in item && typeof item.src === 'string' ? item.src : null
-        return (
-          <button
-            key={`${pool}-${index}`}
-            type="button"
-            className={`cand${rejected ? ' rejected' : ''}${active ? ' active' : ''}`}
-            aria-pressed={active}
-            data-pool={pool}
-            data-i={index}
-            onClick={() => { onSelect(pool, index, reason) }}
-          >
-            <div className="cand-top">
-              <span className="cand-no">{poolNumberText(pool, index, t)}</span>
-              <span className={`cand-st${pool === 'view' ? ' pick' : ''}`}>{state}</span>
-            </div>
-            <div className="cand-text">{item.text}</div>
-            <div className="cand-by">
-              <span className="k">{t(newsroomKey('pool.provider.label'))}</span>
-              <span className="who">{providerWhoText(item.by, t)}</span>
-              <span className={`kind-tag t-${item.by}`}>{providerKindText(item.by, t)}</span>
-            </div>
-            <div className="cand-intake">
-              <span className="k">{t(newsroomKey('pool.intake.label'))}</span>
-              <span className={`w${rejected ? ' no' : ''}`}>{canWriteText(item.intake.canWrite, t)}</span>
-              <span className="ttl">{t(newsroomKey('pool.intake.validityValue'), { ttl: validityText(item.intake.validity, t) })}</span>
-              <span className={`life ${lifeClassOf(item.intake.life)}`}>{lifeText(item.intake.life, t)}</span>
-            </div>
-            {isUserProvider(item.by) ? (
-              <div className="cand-ureq">
-                <span className="k">{t(newsroomKey('pool.ureq.label'))}</span>
-                <span className="v">{t(newsroomKey('pool.ureq.cardValue'))}</span>
-              </div>
-            ) : null}
-            {pool === 'material' ? (
-              <div className="cand-src">
-                <span className="k">{t(newsroomKey('pool.sourceLabel'))}</span>
-                <span className={`v${src === null ? ' none' : ''}`}>{src ?? t(newsroomKey('pool.sourceNone'))}</span>
-              </div>
-            ) : null}
-          </button>
-        )
-      })}
-    </>
-  )
 }
 
 function RealCards(props: Readonly<{
@@ -203,34 +131,24 @@ function Panel(props: Readonly<{
   pool: NewsroomPoolKind
   state: CandidatePoolState
   selection: NewsroomSelection
-  onSelect: (pool: NewsroomPoolKind, index: number, reason?: 'not-wired' | 'empty') => void
   onSelectReal: (pool: NewsroomPoolKind, index: number, id: string) => void
   onRetry: (pool: NewsroomPoolKind) => void
   resolveText: NewsroomResolveText
   time: NewsroomTime
 }>): ReactElement {
-  const { pool, state, selection, onSelect, onSelectReal, onRetry, resolveText: t, time } = props
+  const { pool, state, selection, onSelectReal, onRetry, resolveText: t, time } = props
   const isMaterial = pool === 'material'
   const title = t(newsroomKey(isMaterial ? 'pool.materialTitle' : 'pool.viewTitle'))
   const sub = t(newsroomKey(isMaterial ? 'pool.materialSub' : 'pool.viewSub'))
-  const demoCounts = poolMetaCounts(NEWSROOM_DEMO_CANDIDATES, pool)
-  const meta = state.state === 'real'
+  const meta = state.state === 'real' && state.items.length > 0
     ? t(newsroomKey('pool.meta'), { stored: state.counts.writable, total: state.counts.total })
-    : state.state === 'sample'
-      ? t(newsroomKey('pool.demoMeta'), { stored: demoCounts.stored, total: demoCounts.total })
-      : ''
+    : ''
   return (
     <div className={`panel cand-panel${isMaterial ? ' mat-panel' : ' view-panel'}`}>
       <div className="panel-h">
         <h2>{title} <span>{sub}</span></h2>
         <div className="meta">{meta}</div>
       </div>
-      {state.state === 'sample' ? (
-        <div className="cand-note" data-reason={state.reason}>
-          <span>{t(newsroomKey('pool.demoBadge'))}</span>
-          {helpTrigger({ text: state.reason === 'empty' ? t(newsroomKey('pool.demoEmptyLabel')) : t(newsroomKey('pool.demoNote')) })}
-        </div>
-      ) : null}
       <div className="cand-list" id={isMaterial ? 'matPool' : 'viewPool'}>
         {state.state === 'loading' ? (
           <LoadingState label={t(newsroomKey('loading'))} size="sm" />
@@ -252,8 +170,22 @@ function Panel(props: Readonly<{
               productReason={{ key: 'pages.weMedia.newsroom.pool.viewError', resolve: t }}
             />
           )
-        ) : state.state === 'sample' ? (
-          <DemoCards pool={pool} reason={state.reason} selection={selection} onSelect={onSelect} resolveText={t} />
+        ) : state.items.length === 0 ? (
+          isMaterial ? (
+            <StateView
+              state="empty"
+              reasonCode="nothing-in-window"
+              size="sm"
+              productReason={{ key: 'pages.weMedia.newsroom.pool.materialEmpty', resolve: t }}
+            />
+          ) : (
+            <StateView
+              state="empty"
+              reasonCode="nothing-in-window"
+              size="sm"
+              productReason={{ key: 'pages.weMedia.newsroom.pool.viewEmpty', resolve: t }}
+            />
+          )
         ) : (
           <RealCards pool={pool} items={state.items} selection={selection} onSelectReal={onSelectReal} resolveText={t} time={time} />
         )}
@@ -262,31 +194,13 @@ function Panel(props: Readonly<{
   )
 }
 
-/** 候选素材 / 候选观点两池：每池独立 加载/读不到/真实/示例；真实为空或未接入才显示带标注示例。 */
+/** 候选两池（S2 起只读真实数据；加载/空/读不到三态，空态用平台 StateView empty）。 */
 export function CandidatePools(props: CandidatePoolsProps): ReactElement {
-  const { material, view, selection, onSelect, onSelectReal, onRetry, resolveText, time } = props
+  const { material, view, selection, onSelectReal, onRetry, resolveText, time } = props
   return (
-    <div className="cand-row" id="candRow">
-      <Panel
-        pool="material"
-        state={material}
-        selection={selection}
-        onSelect={onSelect}
-        onSelectReal={onSelectReal}
-        onRetry={onRetry}
-        resolveText={resolveText}
-        time={time}
-      />
-      <Panel
-        pool="view"
-        state={view}
-        selection={selection}
-        onSelect={onSelect}
-        onSelectReal={onSelectReal}
-        onRetry={onRetry}
-        resolveText={resolveText}
-        time={time}
-      />
+    <div className="cand-row">
+      <Panel pool="material" state={material} selection={selection} onSelectReal={onSelectReal} onRetry={onRetry} resolveText={resolveText} time={time} />
+      <Panel pool="view" state={view} selection={selection} onSelectReal={onSelectReal} onRetry={onRetry} resolveText={resolveText} time={time} />
     </div>
   )
 }

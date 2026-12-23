@@ -188,4 +188,31 @@ describe('新闻编辑部读口', () => {
     })
     expect(detail).not.toHaveBeenCalled()
   })
+
+  it('最近工作记录：postgen 记录带 payload.steps 最后一棒 actor（实际经手人）；无 steps/非 postgen 不输出 executor', async () => {
+    const list = vi.fn(async () => page([
+      item({
+        seq: 2, workKey: 'postgen:with-steps', actorKey: 'zodiac-snake', titleKey: 'k', summary: '带步骤',
+        payload: {
+          kind: 'post-generation',
+          steps: [{ actor: '苍鳞 · 素材' }, { actor: '墨鳞 · 观点评论' }, { actor: '巳蛇 · 新闻编辑部' }]
+        }
+      }),
+      item({
+        seq: 1, workKey: 'postgen:no-steps', actorKey: 'zodiac-snake', titleKey: 'k', summary: '无步骤',
+        payload: { kind: 'post-generation' }
+      }),
+      item({
+        seq: 0, workKey: 'askbot:other', actorKey: 'zodiac-snake', titleKey: 'k', summary: '非 postgen',
+        payload: { kind: 'other', steps: [{ actor: '墨鳞 · 观点评论' }] }
+      })
+    ]))
+    const result = await createNewsroomReadClient({ hall: { list, detail: vi.fn() } }).listWorkLogs?.('zh-CN')
+    expect(result).toMatchObject({ state: 'available' })
+    if (result?.state !== 'available') return
+    const byKey = new Map(result.items.map((row) => [row.workKey, row]))
+    expect(byKey.get('postgen:with-steps')?.executor).toBe('巳蛇 · 新闻编辑部')
+    expect(byKey.get('postgen:no-steps')?.executor).toBeUndefined()
+    expect(byKey.get('askbot:other')?.executor).toBeUndefined()
+  })
 })

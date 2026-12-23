@@ -163,6 +163,7 @@ type WorkLogRaw = Readonly<{
   titleKey?: unknown
   titleParams?: unknown
   summary?: unknown
+  payload?: unknown
 }>
 
 function workLogTitleFallbackOf(raw: WorkLogRaw): string | undefined {
@@ -201,7 +202,8 @@ async function readWorkLog(host: NewsroomHallHost, language: 'zh-CN' | 'en-US'):
         status: String(entry.status),
         titleKey: textOf(entry.titleKey),
         titleParams: copyParamsOf(entry.titleParams),
-        summary: workLogTitleFallbackOf(entry)
+        summary: workLogTitleFallbackOf(entry),
+        payload: objectOf(entry.payload)
       }))
       .sort((left, right) => (Date.parse(right.occurredAt) || 0) - (Date.parse(left.occurredAt) || 0)
         || right.seq - left.seq)
@@ -227,11 +229,18 @@ async function readWorkLog(host: NewsroomHallHost, language: 'zh-CN' | 'en-US'):
     const entries: NewsroomWorkLogEntry[] = deduped.map((row, index) => {
       const copied = texts[index]
       const title = typeof copied === 'string' && copied.trim() !== '' ? copied : row.summary
+      // post-generation 记录：实际做最后一棒的人写在 payload.steps 最后一项 actor（真实显示名）。
+      const steps = row.workKey.startsWith('postgen:') && row.payload?.kind === 'post-generation'
+        ? (Array.isArray(row.payload.steps) ? row.payload.steps : [])
+        : []
+      const lastStep = objectOf(steps.at(-1))
+      const executor = lastStep === undefined ? undefined : textOf(lastStep.actor)
       return Object.freeze({
         seq: row.seq,
         workKey: row.workKey,
         occurredAt: row.occurredAt,
         actorKey: row.actorKey,
+        ...(executor === undefined ? {} : { executor }),
         status: row.status,
         ...(title === undefined || title.trim() === '' ? {} : { title })
       })

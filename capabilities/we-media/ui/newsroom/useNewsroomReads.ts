@@ -32,7 +32,6 @@ export type NewsroomReads = Readonly<{
   selectedId?: string
   onSelectWriting: (row: NewsroomBoardRow) => void
   onSelectPublished: (row: NewsroomBoardRow) => void
-  onSelectCandidate: (pool: NewsroomPoolKind, index: number, reason?: 'not-wired' | 'empty') => void
   onSelectRealCandidate: (pool: NewsroomPoolKind, index: number, id: string) => void
   candidatePools: Readonly<{ material: CandidatePoolState; view: CandidatePoolState }>
   candidateDetail: CandidateDetailState
@@ -194,7 +193,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
   const loadCandidatePool = useCallback((pool: NewsroomPoolKind, aliveRef: { alive: boolean }): void => {
     const setter = pool === 'material' ? setCandidateMaterial : setCandidateView
     if (client.candidateBoard === undefined) {
-      setter({ state: 'sample', reason: 'not-wired' })
+      setter({ state: 'error' })
       return
     }
     setter({ state: 'loading' })
@@ -205,10 +204,6 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
         return
       }
       const data = result.board.pools[pool]
-      if (data.items.length === 0) {
-        setter({ state: 'sample', reason: 'empty' })
-        return
-      }
       setter({ state: 'real', items: data.items, counts: data.counts })
     }).catch(() => { if (aliveRef.alive) setter({ state: 'error' }) })
   }, [client])
@@ -226,9 +221,8 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
   }, [loadCandidatePool, candidateReload.view])
 
   /**
-   * 候选池刷新/切换后校验选中：池 real 时选中必须在 items 里；池 sample 时只保留示例选中（无 id）；
-   * loading/error 不清（读不到不等于没有）。离开池/示例→真实就清选中并落回默认选中（最新已发或空态），
-   * 旧详情一起清掉，不留在旧内容上。
+   * 候选池刷新/切换后校验选中：选中必须在 read 的 items 里；loading/error 不清（读不到不等于没有）。
+   * 离开池就清选中并落回默认选中（最新已发或空态），旧详情一起清掉，不留在旧内容上。
    */
   useEffect(() => {
     if (selection.kind !== 'candidate') return
@@ -240,10 +234,6 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
       setSelection(defaultSelectionOf(board.state === 'ready' ? board.rows : []))
     }
     if (poolState.state === 'real') {
-      if (selection.id === undefined) {
-        clear()
-        return
-      }
       const currentIndex = poolState.items.findIndex((item) => item.id === selection.id)
       if (currentIndex < 0) {
         clear()
@@ -253,14 +243,12 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
       if (currentIndex !== selection.index) setSelection({ ...selection, index: currentIndex })
       return
     }
-    // 池回到示例态：带 id 的真实选中清掉；无 id 的示例选中保留。
-    if (selection.id !== undefined) clear()
   }, [selection, candidateMaterial, candidateView, board])
 
   useEffect(() => {
     const requestId = candidateDetailRequestRef.current + 1
     candidateDetailRequestRef.current = requestId
-    if (selection.kind !== 'candidate' || selection.id === undefined) {
+    if (selection.kind !== 'candidate') {
       setCandidateDetail({ state: 'empty' })
       return undefined
     }
@@ -341,9 +329,6 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
   const onSelectPublished = useCallback((row: NewsroomBoardRow): void => {
     setSelection({ kind: 'published', id: row.postId })
   }, [])
-  const onSelectCandidate = useCallback((pool: NewsroomPoolKind, index: number, reason: 'not-wired' | 'empty' = 'not-wired'): void => {
-    setSelection({ kind: 'candidate', pool, index, sampleReason: reason })
-  }, [])
   const onSelectRealCandidate = useCallback((pool: NewsroomPoolKind, index: number, id: string): void => {
     setSelection({ kind: 'candidate', pool, index, id })
   }, [])
@@ -383,7 +368,6 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     ...(selectedId === undefined ? {} : { selectedId }),
     onSelectWriting,
     onSelectPublished,
-    onSelectCandidate,
     onSelectRealCandidate,
     candidatePools: Object.freeze({ material: candidateMaterial, view: candidateView }),
     candidateDetail,

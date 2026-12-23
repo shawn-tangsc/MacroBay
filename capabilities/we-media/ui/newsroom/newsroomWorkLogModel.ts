@@ -35,8 +35,32 @@ const ACTOR_ROLE_KEY: Readonly<Record<string, string>> = Object.freeze({
   'publish-material-canglin': 'role.cang'
 })
 
-/** 执行者真实显示名（本屏 role.* 文案键）；不在名册用中性占位，不露内部 id。 */
-export function workLogActorLabelKeyOf(actorKey: string): string {
+const ACTOR_NAME_ROLE_KEY: Readonly<Record<string, string>> = Object.freeze({
+  '巳蛇': 'role.snake', Snake: 'role.snake',
+  '苍鳞': 'role.cang', Canglin: 'role.cang',
+  '白鳞': 'role.bai', Bailin: 'role.bai',
+  '青鳞': 'role.qing', Qinglin: 'role.qing',
+  '墨鳞': 'role.mo', Molin: 'role.mo',
+  '金鳞': 'role.jin', Jinlin: 'role.jin',
+  '银鳞': 'role.yin', Yinlin: 'role.yin'
+})
+
+function roleKeyFromActorName(actor: string): string | undefined {
+  const trimmed = actor.trim()
+  if (trimmed === '') return undefined
+  const head = trimmed.split('·')[0]?.trim() ?? trimmed
+  return ACTOR_NAME_ROLE_KEY[head] ?? ACTOR_NAME_ROLE_KEY[trimmed]
+}
+
+/**
+ * 执行者真实显示名（本屏 role.* 文案键）：post-generation 记录优先用 payload.steps 最后一棒的 actor
+ * （实际经手人）；无 steps/非 postgen 回落 actorKey 映射；不在名册用中性占位，不露内部 id。
+ */
+export function workLogActorLabelKeyOf(actorKey: string, executor?: string): string {
+  if (executor !== undefined) {
+    const byExecutor = roleKeyFromActorName(executor)
+    return newsroomKey(byExecutor ?? 'worklog.actorUnknown')
+  }
   const roleKey = ACTOR_ROLE_KEY[actorKey]
   return newsroomKey(roleKey ?? 'worklog.actorUnknown')
 }

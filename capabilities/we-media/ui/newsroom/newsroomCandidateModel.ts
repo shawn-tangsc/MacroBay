@@ -4,37 +4,9 @@ import {
   type NewsroomResolveText
 } from './newsroomModel'
 
-/** 候选池示例/真实展示共用模型（S1 只读示例；S2 真实读口接上后复用派生）。 */
-export type NewsroomProviderKind = 'module' | 'agent' | 'hou' | 'image' | 'link' | 'user'
+/** 真实候选展示模型（S2 读口接上后共用派生；只服务真实读口）。 */
 export type NewsroomCanWrite = 'yes' | 'no'
-export type NewsroomValidity = '24h' | '12h' | '48h' | '3d' | '7d' | 'nextData' | 'none'
 export type NewsroomLife = 'ok' | 'soon' | 'gone' | 'no'
-
-export type NewsroomIntake = Readonly<{
-  canWrite: NewsroomCanWrite
-  validity: NewsroomValidity
-  life: NewsroomLife
-}>
-
-export type NewsroomDemoMaterialItem = Readonly<{
-  text: string
-  src: string | null
-  by: NewsroomProviderKind
-  intake: NewsroomIntake
-}>
-
-export type NewsroomDemoViewItem = Readonly<{
-  text: string
-  by: NewsroomProviderKind
-  intake: NewsroomIntake
-}>
-
-export type NewsroomDemoCandidateSnapshot = Readonly<{
-  pools: Readonly<{
-    material: readonly NewsroomDemoMaterialItem[]
-    view: readonly NewsroomDemoViewItem[]
-  }>
-}>
 
 export function poolNumberText(pool: NewsroomPoolKind, index: number, resolveText: NewsroomResolveText): string {
   const n = String(index + 1).padStart(2, '0')
@@ -49,42 +21,8 @@ export function poolReadNoText(resolveText: NewsroomResolveText): string {
   return resolveText(newsroomKey('pool.stateReadNo'))
 }
 
-/** 池头「入库 X/Y」：X = 初读写「可写」的条数，Y = 池内总条数（分母含「初读不写」卡）。 */
-export function poolMetaCounts(
-  snapshot: NewsroomDemoCandidateSnapshot,
-  pool: NewsroomPoolKind
-): Readonly<{ stored: number; total: number }> {
-  const items = snapshot.pools[pool]
-  return {
-    stored: items.filter((item) => item.intake.canWrite !== 'no').length,
-    total: items.length
-  }
-}
-
-export function isRejectedIntake(intake: NewsroomIntake): boolean {
-  return intake.canWrite === 'no'
-}
-
-const USER_PROVIDERS: readonly NewsroomProviderKind[] = ['user', 'image', 'link']
-
-export function isUserProvider(by: NewsroomProviderKind): boolean {
-  return USER_PROVIDERS.includes(by)
-}
-
-export function providerWhoText(by: NewsroomProviderKind, resolveText: NewsroomResolveText): string {
-  return resolveText(newsroomKey(`pool.provider.${by}.who`))
-}
-
-export function providerKindText(by: NewsroomProviderKind, resolveText: NewsroomResolveText): string {
-  return resolveText(newsroomKey(`pool.provider.${by}.kind`))
-}
-
 export function canWriteText(canWrite: NewsroomCanWrite, resolveText: NewsroomResolveText): string {
   return resolveText(newsroomKey(canWrite === 'yes' ? 'pool.write.yes' : 'pool.write.no'))
-}
-
-export function validityText(validity: NewsroomValidity, resolveText: NewsroomResolveText): string {
-  return resolveText(newsroomKey(`pool.validity.${validity}`))
 }
 
 export function lifeText(life: NewsroomLife, resolveText: NewsroomResolveText): string {

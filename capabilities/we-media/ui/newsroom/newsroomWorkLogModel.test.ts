@@ -33,5 +33,10 @@ describe('最近工作记录视图模型', () => {
     expect(workLogActorLabelKeyOf('publish-writer-molin')).toBe('pages.weMedia.newsroom.role.mo')
     expect(workLogActorLabelKeyOf('publish-material-canglin')).toBe('pages.weMedia.newsroom.role.cang')
     expect(workLogActorLabelKeyOf('mystery-actor')).toBe('pages.weMedia.newsroom.worklog.actorUnknown')
+    // postgen 记录优先用 steps 最后一棒的真实经手人，不按署名的 actorKey 一律显示巳蛇。
+    expect(workLogActorLabelKeyOf('zodiac-snake', '墨鳞 · 观点评论')).toBe('pages.weMedia.newsroom.role.mo')
+    expect(workLogActorLabelKeyOf('zodiac-snake', '苍鳞 · 素材')).toBe('pages.weMedia.newsroom.role.cang')
+    expect(workLogActorLabelKeyOf('zodiac-snake', 'Snake')).toBe('pages.weMedia.newsroom.role.snake')
+    expect(workLogActorLabelKeyOf('zodiac-snake', '陌生角色')).toBe('pages.weMedia.newsroom.worklog.actorUnknown')
   })
 })
