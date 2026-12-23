@@ -86,4 +86,5 @@ export const CREATE_TABLES_SQL = `
 export const CREATE_INDEXES_SQL = `
   create index if not exists idx_news_sentiment_published on news_sentiment(published_at);
   create index if not exists idx_news_sentiment_story on news_sentiment(story_key, published_at);
+  create index if not exists idx_news_sentiment_source_published on news_sentiment(source_id, published_at);
 `

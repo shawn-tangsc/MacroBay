@@ -87,7 +87,10 @@ export function createNewsSentimentQuery(deps: {
         if (input.lightweight === true) {
           // 轻量单源补查：只取窗口内该源最新条目；不跑 readiness/coverage、不读 autoAnalysis、
           // 不做空窗口未判定审计，也不返回 summary/availableSources/latestKnownItemAt/modelUnavailable。
-          const subsetRows = deps.store.listLatestSentiment({ from, to: asOf, limit: 500 })
+          const subsetRows = deps.store.listLatestSentiment({
+            from, to: asOf, limit: 500,
+            ...(input.sourceId === undefined ? {} : { sourceId: input.sourceId })
+          })
           const subsetItems = new Map(deps.pipeline.listItems().map((item) => [item.itemId, item]))
           const subsetVisible = visibleRowsOf(scopedRowsOf(subsetRows, subsetItems, input.scope), input)
           return {
@@ -100,9 +103,17 @@ export function createNewsSentimentQuery(deps: {
           }
         }
         const readiness = await readReadiness(deps.readSourceReadiness, asOf)
-        const rows = deps.store.listLatestSentiment({ from, to: asOf, limit: 500 })
+        const rows = deps.store.listLatestSentiment({
+          from, to: asOf, limit: 500,
+          ...(input.sourceId === undefined ? {} : { sourceId: input.sourceId })
+        })
         const itemsById = new Map(deps.pipeline.listItems().map((item) => [item.itemId, item]))
         const scopedRows = scopedRowsOf(rows, itemsById, input.scope)
+        // availableSources 的口径是「窗口内出过判定行的源，先于 source 过滤」；
+        // 带 sourceId 时可见行已下推到 SQL，这份另从全源窗口读一次（只给来源选项，不用于 items）。
+        const sourceOptionRows = input.sourceId === undefined
+          ? scopedRows
+          : scopedRowsOf(deps.store.listLatestSentiment({ from, to: asOf, limit: 500 }), itemsById, input.scope)
         // 来源筛选项 = 「这段窗口里出过判定行的源」∪「开着的舆情源」。两条都要读：
         // 一个开着的源今天恰好没有条目（Fed 那种一天几篇的源很常见），读者仍要能选中它去看空态；
         // 而配置里已经关掉、行还在的源也不能从选项里消失（否则历史条目选不出来）。
@@ -113,7 +124,7 @@ export function createNewsSentimentQuery(deps: {
         const availableSources = [
           ...new Map([
             ...sourceNames(readiness?.enabledSourceIds ?? []),
-            ...sourceNames(scopedRows.map((row) => row.sourceId))
+            ...sourceNames(sourceOptionRows.map((row) => row.sourceId))
           ].map((source) => [source.sourceId, source.sourceName])).entries()
         ].map(([sourceId, sourceName]) => ({ sourceId, sourceName })).sort((left, right) => left.sourceName.localeCompare(right.sourceName))
         const visible = visibleRowsOf(scopedRows, input)

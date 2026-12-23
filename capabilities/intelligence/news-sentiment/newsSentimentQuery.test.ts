@@ -392,6 +392,65 @@ describe('lightweight single-source supplement (lists source fallback)', () => {
   })
 })
 
+describe('source filter pushed into the store (more than 500 rows in the window)', () => {
+  const asOf = '2026-10-24T13:00:00.000Z'
+  const base = Date.parse('2026-10-24T12:00:00.000Z')
+  const items: Array<{ itemId: string; sourceId: string; title: string; publishedAt: string }> = []
+  const store = createNewsSentimentSqliteStore(':memory:')
+  for (let index = 0; index < 600; index += 1) {
+    const publishedAt = new Date(base - index * 1_000).toISOString()
+    items.push({ itemId: `item-high-${index}`, sourceId: 'binance-square-news', title: `High ${index}`, publishedAt })
+    store.upsertSentiment({
+      itemId: `item-high-${index}`, sourceId: 'binance-square-news', publishedAt, scoredAt: publishedAt,
+      polarity: 'neutral', strength: 1, confidence: 50, symbols: [], reasonCode: 'news.no-rule.v1',
+      engine: 'model', modelRef: 'p:m', ruleId: 'news.no-rule.v1', caveats: []
+    })
+  }
+  const lowPublishedAt = '2026-10-24T11:00:00.000Z'
+  items.push({ itemId: 'item-low-x', sourceId: 'x-articles', title: 'X long article', publishedAt: lowPublishedAt })
+  store.upsertSentiment({
+    itemId: 'item-low-x', sourceId: 'x-articles', publishedAt: lowPublishedAt, scoredAt: lowPublishedAt,
+    polarity: 'neutral', strength: 1, confidence: 50, symbols: [], reasonCode: 'news.no-rule.v1',
+    engine: 'model', modelRef: 'p:m', ruleId: 'news.no-rule.v1', caveats: []
+  })
+  const service = () => createNewsSentimentQuery({
+    store,
+    pipeline: { listItems: () => items as never },
+    now: () => asOf
+  })
+
+  it('store 的 sourceId 下推到 SQL：全源 500 行看不到的旧低频源，按 source 能取到', () => {
+    const globalRows = store.listLatestSentiment({ from: '1970-01-01T00:00:00.000Z', to: asOf, limit: 500 })
+    expect(globalRows).toHaveLength(500)
+    expect(globalRows.some((row) => row.itemId === 'item-low-x')).toBe(false)
+    const xRows = store.listLatestSentiment({
+      from: '1970-01-01T00:00:00.000Z', to: asOf, limit: 500, sourceId: 'x-articles'
+    })
+    expect(xRows.map((row) => row.itemId)).toEqual(['item-low-x'])
+  })
+
+  it('完整查询带 sourceId 能取到 600 条高频之外的低频 X 帖，availableSources 仍保留全源窗口', async () => {
+    const main = await service().query({ asOf, window: '24h', limit: 100 })
+    expect(main.items).toHaveLength(100)
+    expect(main.items.some((item) => item.sourceId === 'x-articles')).toBe(false)
+    const view = await service().query({ asOf, window: '24h', sourceId: 'x-articles', limit: 1 })
+    expect(view.state).toBe('available')
+    expect(view.items.map((item) => item.itemId)).toEqual(['item-low-x'])
+    const sourceIds = (view.availableSources ?? []).map((source) => source.sourceId)
+    // 来源选项仍按「窗口内全源（全局上限内）」给，不会因为 sourceId 下推而只剩 x-articles。
+    expect(sourceIds).toContain('binance-square-news')
+    expect(sourceIds).not.toEqual(['x-articles'])
+  })
+
+  it('轻量单源补查带 sourceId 能取到 600 条高频之外的低频 X 帖', async () => {
+    const view = await service().query({
+      asOf, window: '24h', sourceId: 'x-articles', limit: 1, lightweight: true
+    })
+    expect(view.state).toBe('available')
+    expect(view.items.map((item) => item.itemId)).toEqual(['item-low-x'])
+  })
+})
+
 describe('an empty window that actually has unjudged news', () => {
   // 2026-11-18：规则没命中就不再写判定行，于是「窗口里没有行」可能意味着「有新闻但还没判」。
   // 两者在界面上都是空列表，但「这段时间没有相关消息」在后者是假话。

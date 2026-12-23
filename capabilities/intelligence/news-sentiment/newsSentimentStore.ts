@@ -284,24 +284,26 @@ export function createNewsSentimentSqliteStore(filePath: string) {
       return row ? toSentiment(row) : undefined
     },
 
-    listLatestSentiment(input: { from: string; to: string; limit?: number }): NewsSentimentRecord[] {
+    listLatestSentiment(input: { from: string; to: string; limit?: number; sourceId?: string }): NewsSentimentRecord[] {
       const limit = Math.max(1, Math.min(input.limit ?? 500, 500))
       // 同一条历史脏数据可能同时有 model 与 rules 两行：**按优先级取 model**，
       // 不是「谁后写谁赢」（2026-12-07 规则覆盖模型判定的事故）。
-      const rows = db
-        .prepare(`
+      // sourceId 下推到 SQL：窗口内全源评分行超过上限时，低频源最新一条不能因为全源排序被截掉。
+      const statement = db.prepare(`
           select * from (
             select s.*, row_number() over (
               partition by item_id order by scored_at desc
             ) as rn
             from news_sentiment s
-            where s.scored_at <= ? and s.engine = 'model'
+            where s.scored_at <= ? and s.engine = 'model'${input.sourceId === undefined ? '' : ' and s.source_id = ?'}
           )
           where rn = 1 and published_at >= ? and published_at <= ?
           order by published_at desc
           limit ?
         `)
-        .all(input.to, input.from, input.to, limit) as Array<Record<string, unknown>>
+      const rows = (input.sourceId === undefined
+        ? statement.all(input.to, input.from, input.to, limit)
+        : statement.all(input.to, input.sourceId, input.from, input.to, limit)) as Array<Record<string, unknown>>
       return rows.map(toSentiment)
     },
 
