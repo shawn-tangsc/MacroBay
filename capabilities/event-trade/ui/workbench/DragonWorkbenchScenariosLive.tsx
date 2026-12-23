@@ -3,7 +3,9 @@ import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { LoadingState } from '@platform/ui/components/loading'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import type { MacroReleaseFactValueState, MacroReleaseRow } from '@capabilities/event-watch/browser'
+import { policyPathReadingClient, usePolicyPathReading } from '@capabilities/macro-research/ui'
 
+import { policyOutcomeLabel } from '../format/eventTradePresentation'
 import { useMacroReleaseWindow, useNextKnownRelease } from './useMacroReleaseWindow'
 
 function eventTimeMs(row: MacroReleaseRow): number {
@@ -56,6 +58,8 @@ function isUpcoming(row: MacroReleaseRow, fromMs: number): boolean {
 export function DragonWorkbenchScenariosLive(): ReactElement {
   const formatTime = useShellTimeFormat()
   const { view, reload } = useMacroReleaseWindow(14)
+  const policy = usePolicyPathReading(policyPathReadingClient, true)
+  const reading = policy.result?.state === 'available' ? policy.result.reading : undefined
   const headerRef = useRef<HTMLDivElement | null>(null)
 
   // 旧版曾在没有事件时给 #scen 加 hidden 并给根节点加 is-no-scen；热更新后这些残留会让卡片
@@ -79,6 +83,18 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
   const shownEvents = events.length > 0 ? events : wideEvents
   const at = shownEvents.length === 0 ? 0 : Math.min(index, shownEvents.length - 1)
   const current = shownEvents[at]
+  const currentDay = current === undefined ? undefined : current.scheduledDate ?? current.scheduledAt?.slice(0, 10)
+  const fomcReading = current?.isFomc === true && reading !== undefined && currentDay === reading.meetingDate ? reading : undefined
+  const policyPending = policy.result === undefined
+  const fomcPricing = fomcReading?.probability === undefined
+    ? (policyPending ? '…' : '拿不到')
+    : `${policyOutcomeLabel(fomcReading.probability.outcome)} ${(fomcReading.probability.value * 100).toFixed(1)}%`
+  const policyRange = reading?.targetRange === undefined
+    ? (policyPending ? '…' : '拿不到')
+    : `${reading.targetRange.lowerPercent.toFixed(2)}–${reading.targetRange.upperPercent.toFixed(2)}%`
+  const sepMedian = reading?.sep?.medianCurrentYear === undefined
+    ? (policyPending ? '…' : '拿不到')
+    : `${reading.sep.medianCurrentYear.toFixed(1)}%（${reading.sep.asOf.slice(5, 10)}）`
 
   return (
     <>
@@ -122,10 +138,21 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
                     <span className="scen-when"><em>{whenText(current, formatTime)}</em><span className="scen-state-inline">· 预案未写</span></span>
                   </div>
                   <div className="scen-mkt">
-                    <div><span>市场预期</span><b>{factText(current.primaryMeasure.consensus, current.primaryMeasure.unit)}</b></div>
-                    <div><span>前值</span><b>{factText(current.primaryMeasure.previous, current.primaryMeasure.unit)}</b></div>
-                    <div><span>市场定价</span><b className="c-gold">{marketPricing(current)}</b></div>
-                    <div><span>判定阈值</span><b>{thresholdText(current)}</b></div>
+                    {current.isFomc ? (
+                      <>
+                        <div><span>市场定价</span><b className="c-gold">{fomcPricing}</b></div>
+                        <div><span>当前政策区间</span><b>{policyRange}</b></div>
+                        <div><span>SEP 中位</span><b>{sepMedian}</b></div>
+                        <div><span>判定阈值</span><b>25bp 档</b></div>
+                      </>
+                    ) : (
+                      <>
+                        <div><span>市场预期</span><b>{factText(current.primaryMeasure.consensus, current.primaryMeasure.unit)}</b></div>
+                        <div><span>前值</span><b>{factText(current.primaryMeasure.previous, current.primaryMeasure.unit)}</b></div>
+                        <div><span>市场定价</span><b className="c-gold">{marketPricing(current)}</b></div>
+                        <div><span>判定阈值</span><b>{thresholdText(current)}</b></div>
+                      </>
+                    )}
                   </div>
                 </div>
                 <div className="br-wait">

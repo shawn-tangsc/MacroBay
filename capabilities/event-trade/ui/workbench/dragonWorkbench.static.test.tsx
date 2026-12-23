@@ -14,6 +14,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CurrentEventTradeItem, EventTradeDetailView, EventTradeReviewRecord, EventTradeRevision } from '../../contracts/eventTradeRecords'
+import { policyPathReadingClient } from '@capabilities/macro-research/ui'
 import { eventTradeClient } from '../read/eventTradeClient'
 import { EventTradeConclusionCard } from '../home/EventTradeConclusionCard'
 import { DragonWorkbenchPageEntry } from './DragonWorkbenchPageEntry'
@@ -247,6 +248,68 @@ describe('辰龙工作台静态页', () => {
     await flush()
     expect(dom.querySelector('#crew .dw-worklog, #crew .dw-worklog-empty')).not.toBeNull()
     expect(dom.querySelectorAll('#crew .member')).toHaveLength(0)
+  })
+
+  it('事件队列把最近 24 小时已发布的一级事件也查出来', async () => {
+    const calls: Array<{ from: string; to: string }> = []
+    const past = new Date(Date.now() - 10 * 60 * 60 * 1_000).toISOString()
+    vi.spyOn(eventTradeClient, 'queryMacroReleases').mockImplementation(async (input) => {
+      calls.push({ from: input.from, to: input.to })
+      return {
+      state: 'available', asOf: new Date().toISOString(), from: input.from, to: input.to,
+      releases: [{
+        releaseKey: 'past|1', title: '美国 · 11 月核心 PCE 年率', countryCode: 'US', isFomc: false,
+        scheduledAt: past, timePrecision: 'minute', publishedAt: { state: 'present', value: past, origin: 'source' },
+        eligibility: { eligible: true, rule: 'event-watch:us-tier1-12-codes-or-fomc' },
+        primaryMeasure: { observationKey: 'o', title: '核心 PCE', actual: { state: 'present', value: 0.2 }, consensus: { state: 'present', value: 0.2 }, previous: { state: 'present', value: 0.1 }, consensusKind: 'vendor', surprise: null, polymarketConsensus: { state: 'not-applicable' } },
+        measures: [], branchTemplate: [], threshold: null, polymarketConsensus: { state: 'not-applicable' },
+        coverage: 'available', sourceObservedAt: past, asOf: past
+      }]
+      } as never
+    })
+    const dom = remount(() => createElement(DragonWorkbenchPageEntry))
+    await flush()
+    const queueCall = calls.find((call) => Date.now() - Date.parse(call.from) > 23 * 60 * 60 * 1_000 && Date.now() - Date.parse(call.from) < 25 * 60 * 60 * 1_000)
+    expect(queueCall).not.toBeUndefined()
+    expect(dom.querySelector('#queue')?.textContent).toContain('11 月核心 PCE 年率')
+  })
+
+  it('FOMC 轮播卡显示市场定价 / 政策区间 / SEP，不拿数据类的市场预期与前值占位', async () => {
+    const day = new Date(Date.now() + 30 * 24 * 60 * 60 * 1_000).toISOString().slice(0, 10)
+    vi.spyOn(eventTradeClient, 'queryMacroReleases').mockResolvedValue({
+      state: 'available', asOf: new Date().toISOString(), from: new Date().toISOString(), to: new Date(Date.now() + 400 * 24 * 60 * 60 * 1_000).toISOString(),
+      releases: [{
+        releaseKey: 'fomc|' + day, title: '美联储议息会议', countryCode: 'US', isFomc: true,
+        scheduledDate: day, timePrecision: 'date', publishedAt: { state: 'missing' },
+        eligibility: { eligible: true, rule: 'event-watch:us-tier1-12-codes-or-fomc' },
+        primaryMeasure: { observationKey: 'o', title: '议息会议', actual: { state: 'missing' }, consensus: { state: 'missing' }, previous: { state: 'missing' }, consensusKind: 'none', surprise: null, polymarketConsensus: { state: 'not-applicable' } },
+        measures: [], branchTemplate: [], threshold: null, polymarketConsensus: { state: 'not-applicable' },
+        coverage: 'available', sourceObservedAt: new Date().toISOString(), asOf: new Date().toISOString()
+      }]
+    } as never)
+    vi.spyOn(policyPathReadingClient, 'read').mockResolvedValue({
+      state: 'available', asOf: new Date().toISOString(),
+      reading: {
+        meetingDate: day, daysUntilMeeting: 30, hasProjectionMaterials: false, phase: { kind: 'normal' },
+        probability: { outcome: 'hike-25', value: 0.868 },
+        targetRange: { lowerPercent: 3.75, upperPercent: 4 },
+        sep: { asOf: '2026-12-09', medianPath: { y2026: 4.1 }, medianCurrentYear: 4.1, sourceUrl: 'https://example.test' },
+        staleness: 'live'
+      }
+    } as never)
+    const dom = remount(() => createElement(DragonWorkbenchPageEntry))
+    await flush()
+    await flush()
+    const scen = dom.querySelector('#scen')?.textContent ?? ''
+    expect(scen).toContain('市场定价')
+    expect(scen).toContain('加息 25bp 86.8%')
+    expect(scen).toContain('当前政策区间')
+    expect(scen).toContain('3.75–4.00%')
+    expect(scen).toContain('SEP 中位')
+    expect(scen).toContain('4.1%')
+    expect(scen).not.toContain('市场预期')
+    expect(scen).not.toContain('前值')
+    expect(dom.querySelector('#stageKpis')?.textContent).toContain('美联储议息会议')
   })
 
   it('旧版留下的 hidden / is-no-scen 在挂载时被清掉，卡片恢复可见', async () => {

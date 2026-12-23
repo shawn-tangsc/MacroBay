@@ -8,7 +8,7 @@ import { eventTradeClient } from '../read/eventTradeClient'
 export type ReleaseWindowView = Readonly<{ state: 'loading' }> | MacroReleaseReadResult
 
 /** 读未来 N 天的丑牛发布级日程（B4a）：按 asOf 现算窗口，60 秒重读。 */
-export function useMacroReleaseWindow(days: number): Readonly<{ view: ReleaseWindowView; reload: () => void }> {
+export function useMacroReleaseWindow(days: number, pastDays = 0): Readonly<{ view: ReleaseWindowView; reload: () => void }> {
   const language = useShellLanguage()
   const locale = language === 'en-US' ? 'en' : 'zh'
   const [view, setView] = useState<ReleaseWindowView>({ state: 'loading' })
@@ -19,14 +19,15 @@ export function useMacroReleaseWindow(days: number): Readonly<{ view: ReleaseWin
     const run = async (): Promise<void> => {
       const now = new Date()
       const asOf = now.toISOString()
+      const from = new Date(now.getTime() - pastDays * 24 * 60 * 60 * 1_000).toISOString()
       const to = new Date(now.getTime() + days * 24 * 60 * 60 * 1_000).toISOString()
-      const next = await eventTradeClient.queryMacroReleases({ from: asOf, to, asOf, locale })
+      const next = await eventTradeClient.queryMacroReleases({ from, to, asOf, locale })
       if (active) setView(next)
     }
     void run()
     const timer = setInterval(() => { void run() }, 60_000)
     return () => { active = false; clearInterval(timer) }
-  }, [days, locale, tick])
+  }, [days, pastDays, locale, tick])
 
   return { view, reload: () => setTick((value) => value + 1) }
 }

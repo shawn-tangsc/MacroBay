@@ -35,7 +35,8 @@ function stateLabel(row: MacroReleaseRow, nowMs: number): string {
  */
 export function DragonWorkbenchQueueLive(): ReactElement {
   const formatTime = useShellTimeFormat()
-  const { view, reload } = useMacroReleaseWindow(7)
+  // 页头写「未来 7 天 · 最近 24 小时」：过去 24 小时已发布的一级事件也要在队列里，不能只查未来。
+  const { view, reload } = useMacroReleaseWindow(7, 1)
   const nowMs = Date.now()
   const rows = view.state === 'available'
     ? view.releases.filter((row) => row.eligibility.eligible).sort((left, right) => eventTimeMs(left) - eventTimeMs(right))

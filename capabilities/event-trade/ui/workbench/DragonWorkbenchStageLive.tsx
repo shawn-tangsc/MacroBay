@@ -5,7 +5,7 @@ import { policyPathReadingClient, usePolicyPathReading } from '@capabilities/mac
 import { eventTradeClient } from '../read/eventTradeClient'
 import { policyOutcomeLabel } from '../format/eventTradePresentation'
 import type { MacroReleaseRow } from '@capabilities/event-watch/browser'
-import { useMacroReleaseWindow } from './useMacroReleaseWindow'
+import { useMacroReleaseWindow, useNextKnownRelease } from './useMacroReleaseWindow'
 
 type TradeCount = Readonly<{ state: 'loading' }> | Readonly<{ state: 'ready'; count: number }> | Readonly<{ state: 'unavailable' }>
 
@@ -64,16 +64,34 @@ export function DragonWorkbenchStageLive(): ReactElement {
       .filter((row) => { const ms = eventTimeMs(row); return ms !== undefined && ms >= nowMs })
       .sort((left, right) => (eventTimeMs(left) ?? 0) - (eventTimeMs(right) ?? 0))
     : []
-  const nextEvent = upcoming[0]
+  // D6：7 天窗口没有下一场时，向更宽窗口取下一个已知日程（如 FOMC 日期行），不让「下一场」停在暂无。
+  const wideView = useNextKnownRelease(400, releases.view.state === 'available' && upcoming.length === 0)
+  const wideNext = wideView?.state === 'available'
+    ? wideView.releases.filter((row) => row.eligibility.eligible)
+      .filter((row) => { const ms = eventTimeMs(row); return ms !== undefined && ms >= nowMs })
+      .sort((left, right) => (eventTimeMs(left) ?? 0) - (eventTimeMs(right) ?? 0))
+      .slice(0, 1)
+    : []
+  const nextEvent = upcoming[0] ?? wideNext[0]
   const nextMs = nextEvent === undefined ? undefined : eventTimeMs(nextEvent)
   const nextValue = releases.view.state === 'loading'
     ? '…'
     : releases.view.state === 'unavailable'
       ? '拿不到'
-      : nextEvent === undefined
-        ? '暂无'
-        : nextEvent.title
-  const nextSub = nextEvent === undefined ? '' : nextMs === undefined ? '' : countdownText(nextMs, nowMs)
+      : nextEvent !== undefined
+        ? nextEvent.title
+        : wideView === undefined
+          ? '…'
+          : wideView.state === 'unavailable'
+            ? '拿不到'
+            : '暂无'
+  const nextSub = nextEvent === undefined
+    ? ''
+    : nextEvent.scheduledAt !== undefined && nextMs !== undefined
+      ? countdownText(nextMs, nowMs)
+      : nextEvent.scheduledDate !== undefined
+        ? `${nextEvent.scheduledDate} · 待排时刻`
+        : ''
 
   const probability = reading?.probability
   const marketValue = policy.result === undefined
