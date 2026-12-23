@@ -427,6 +427,8 @@ export const binanceExchangeDefinition: ExchangeDefinition = Object.freeze({
           accountScope: 'spot', marketKind: 'spot' as const,
           listenKeyEndpoint: LISTEN_KEY_SPOT,
           renewEndpoint: LISTEN_KEY_SPOT_RENEW,
+          // 现货续期官方要求 ?listenKey=...；合约 PUT /fapi/v1/listenKey 不接受该查询参数（按 API Key 会话续期）。
+          renewKeyParam: 'listenKey',
           renewIntervalMs: LISTEN_KEY_RENEW_INTERVAL_MS,
           websocketBaseUrl: 'wss://stream.binance.com:9443/ws'
         }),

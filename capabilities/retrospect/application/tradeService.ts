@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import type { PlatformWebSocketConstructor } from '@platform/network/platformWebSocket'
 
 import type { ExchangeCatalogEntry } from '../contracts/exchangeCatalog'
+import type { ExchangePermissionCheckId } from '../contracts/exchangeDefinition'
 import type { RetrospectCommandErrorCode } from '../contracts/connectionState'
 import type { ReconstructionMark, TradeHistoryCoverage } from '../contracts/tradeLedger'
 import type { TradeDetailView, TradeListInput, TradeListView } from '../contracts/tradeRead'
@@ -95,6 +96,44 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
         })
       }
     })
+  }
+
+  // 启动真相：health 里上一进程的 live/reconnecting/blocked 不属于当前进程。
+  // 每次 reconcileStreams 先把不是当前目标的流写成 disabled；仍属目标的活动通道原样保留。
+  const resetInactiveStreams = async (
+    connectionId: string,
+    exchangeId: string,
+    permissionIds: readonly ExchangePermissionCheckId[],
+    declared: readonly Readonly<{ accountScope: string; marketKind: 'spot' | 'derivative' }>[],
+    desiredStatusByKey: ReadonlyMap<string, 'disabled' | 'connecting' | 'live' | 'reconnecting' | 'blocked'>
+  ): Promise<void> => {
+    try {
+      await deps.writeHealth(connectionId, (previous) => {
+        const base = previous ?? emptyConnectionHealth(exchangeId, permissionIds)
+        const existing = [...(base.streams ?? [])]
+        const seen = new Set(existing.map((item) => `${item.accountScope}:${item.marketKind}`))
+        for (const channel of declared) {
+          const key = `${channel.accountScope}:${channel.marketKind}`
+          if (seen.has(key)) continue
+          existing.push({
+            accountScope: channel.accountScope, marketKind: channel.marketKind,
+            status: desiredStatusByKey.get(key) ?? 'disabled',
+            lastChangedAt: deps.now(), lastErrorCode: null
+          })
+        }
+        const streams = existing.map((item) => {
+          const key = `${item.accountScope}:${item.marketKind}`
+          const status = desiredStatusByKey.get(key) ?? 'disabled'
+          if (item.status === status && (status !== 'disabled' || item.lastErrorCode === null)) return item
+          return Object.freeze({
+            ...item, status, lastChangedAt: deps.now(), lastErrorCode: null
+          })
+        })
+        return Object.freeze({ ...base, streams: Object.freeze(streams) })
+      })
+    } catch {
+      deps.log?.('warn', 'retrospect.stream.reset-failed', { connectionId })
+    }
   }
 
   const syncConnectionTrades = async (connectionId: string, mode: TradeSyncMode): Promise<TradeSyncOutcome> => {
@@ -335,63 +374,83 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
     })
 
   const reconcileStreams = async (): Promise<void> => {
-    if (streamManager === undefined) return
     const document = await deps.connectionStore.read()
     const targets = []
+    const managerStates = new Map(
+      (streamManager?.snapshot() ?? []).map((item) => [item.key, item.state] as const))
     for (const record of document.connections) {
-      if (!record.enabled || !record.tradeSyncEnabled) continue
-      const policy = record.syncPolicy ?? document.syncDefaults.policy
-      if (policy !== 'realtime') continue
       const resolved = resolveWriteTarget(catalog, record.exchangeId)
       if (!resolved.ok) continue
       const definition = resolved.entry.definition
-      if (definition.sync.realtime !== 'stream' || definition.sync.stream?.channels === undefined) continue
-      const read = await deps.credentialStore.readFields(record.connectionId, definition)
-      if (!read.ok) continue
-      for (const channel of definition.sync.stream.channels) {
-        const renewEndpoint = channel.renewEndpoint
-        const renewIntervalMs = channel.renewIntervalMs
-        targets.push({
-          key: `${record.connectionId}:${channel.accountScope}`,
-          connectionId: record.connectionId,
-          exchangeId: record.exchangeId,
-          accountScope: channel.accountScope,
-          marketKind: channel.marketKind,
-          websocketBaseUrl: channel.websocketBaseUrl,
-          backoffMs: definition.rateLimit.backoffMs,
-          createListenKey: async (): Promise<string | null> => {
-            const nowIso = deps.now()
-            const result = await callReadEndpoint({
-              definition, endpoint: channel.listenKeyEndpoint, credentials: read.fields,
-              nowMs: Number.isFinite(Date.parse(nowIso)) ? Date.parse(nowIso) : Date.now(),
-              fetchImpl: deps.fetchImpl, afterCredentialProbe: true
-            })
-            if (!result.ok) return null
-            const raw = result.raw
-            if (typeof raw !== 'object' || raw === null) return null
-            const listenKey = (raw as Record<string, unknown>).listenKey
-            return typeof listenKey === 'string' && listenKey !== '' ? listenKey : null
-          },
-          ...(renewEndpoint === undefined || renewIntervalMs === undefined
-            ? {} : {
-              renewIntervalMs,
-              renewListenKey: async (listenKey: string): Promise<boolean> => {
+      const desiredStatusByKey = new Map<string, 'connecting' | 'live' | 'reconnecting' | 'blocked'>()
+      const channelDefs = definition.sync.stream?.channels ?? []
+      if (
+        streamManager !== undefined
+        && record.enabled
+        && record.tradeSyncEnabled
+        && (record.syncPolicy ?? document.syncDefaults.policy) === 'realtime'
+        && definition.sync.realtime === 'stream'
+        && channelDefs.length > 0
+      ) {
+        const read = await deps.credentialStore.readFields(record.connectionId, definition)
+        if (read.ok) {
+          for (const channel of channelDefs) {
+            const renewEndpoint = channel.renewEndpoint
+            const renewIntervalMs = channel.renewIntervalMs
+            const renewKeyParam = channel.renewKeyParam
+            const managerState = managerStates.get(`${record.connectionId}:${channel.accountScope}`)
+            desiredStatusByKey.set(
+              `${channel.accountScope}:${channel.marketKind}`,
+              managerState === undefined || managerState === 'closed' ? 'connecting' : managerState
+            )
+            targets.push({
+              key: `${record.connectionId}:${channel.accountScope}`,
+              connectionId: record.connectionId,
+              exchangeId: record.exchangeId,
+              accountScope: channel.accountScope,
+              marketKind: channel.marketKind,
+              websocketBaseUrl: channel.websocketBaseUrl,
+              backoffMs: definition.rateLimit.backoffMs,
+              createListenKey: async (): Promise<string | null> => {
                 const nowIso = deps.now()
                 const result = await callReadEndpoint({
-                  definition, endpoint: renewEndpoint, credentials: read.fields,
+                  definition, endpoint: channel.listenKeyEndpoint, credentials: read.fields,
                   nowMs: Number.isFinite(Date.parse(nowIso)) ? Date.parse(nowIso) : Date.now(),
-                  fetchImpl: deps.fetchImpl, afterCredentialProbe: true,
-                  query: { listenKey }
+                  fetchImpl: deps.fetchImpl, afterCredentialProbe: true
                 })
-                return result.ok
-              }
-            }),
-          parseSignals: (raw: unknown) => definition.tradeData.streamSignals?.(raw)
-            ?? { listenKeyExpired: false, symbols: [] }
-        })
+                if (!result.ok) return null
+                const raw = result.raw
+                if (typeof raw !== 'object' || raw === null) return null
+                const listenKey = (raw as Record<string, unknown>).listenKey
+                return typeof listenKey === 'string' && listenKey !== '' ? listenKey : null
+              },
+              ...(renewEndpoint === undefined || renewIntervalMs === undefined
+                ? {} : {
+                  renewIntervalMs,
+                  renewListenKey: async (listenKey: string): Promise<boolean> => {
+                    const nowIso = deps.now()
+                    const result = await callReadEndpoint({
+                      definition, endpoint: renewEndpoint, credentials: read.fields,
+                      nowMs: Number.isFinite(Date.parse(nowIso)) ? Date.parse(nowIso) : Date.now(),
+                      fetchImpl: deps.fetchImpl, afterCredentialProbe: true,
+                      ...(renewKeyParam === undefined ? {} : { query: { [renewKeyParam]: listenKey } })
+                    })
+                    return result.ok
+                  }
+                }),
+              parseSignals: (raw: unknown) => definition.tradeData.streamSignals?.(raw)
+                ?? { listenKeyExpired: false, symbols: [] }
+            })
+          }
+        }
       }
+      await resetInactiveStreams(
+        record.connectionId, record.exchangeId,
+        definition.permissionChecks.map((check) => check.id),
+        channelDefs, desiredStatusByKey
+      )
     }
-    streamManager.reconcile(targets)
+    streamManager?.reconcile(targets)
     await streamStatusChain
   }
 

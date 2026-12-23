@@ -380,6 +380,31 @@ describe('OKX 只读适配器', () => {
     expect(spot[0]).toMatchObject({ nativeInstrumentId: 'BTC-USDT', marketKind: 'spot', contractSize: null })
   })
 
+  it('币安 listenKey 续期请求参数按官方区分：现货带 listenKey、合约不带查询参数', () => {
+    const channels = binanceExchangeDefinition.sync.stream?.channels ?? []
+    const spot = channels.find((channel) => channel.marketKind === 'spot')!
+    const derivative = channels.find((channel) => channel.marketKind === 'derivative')!
+    expect(spot.renewKeyParam).toBe('listenKey')
+    expect(derivative.renewKeyParam).toBeUndefined()
+    expect(spot.renewEndpoint?.method).toBe('PUT')
+    expect(derivative.renewEndpoint?.method).toBe('PUT')
+    const spotRequest = binanceExchangeDefinition.buildRequest(spot.renewEndpoint!, {
+      credentials: { apiKey: 'key', apiSecret: 'secret' }, nowMs: NOW_MS,
+      query: { listenKey: 'spot-key' }
+    })
+    expect(spotRequest.method).toBe('PUT')
+    expect(spotRequest.url).toBe('https://api.binance.com/api/v3/userDataStream?listenKey=spot-key')
+    expect(spotRequest.headers['X-MBX-APIKEY']).toBe('key')
+    expect(spotRequest.url).not.toContain('signature')
+    const futuresRequest = binanceExchangeDefinition.buildRequest(derivative.renewEndpoint!, {
+      credentials: { apiKey: 'key', apiSecret: 'secret' }, nowMs: NOW_MS
+    })
+    expect(futuresRequest.method).toBe('PUT')
+    expect(futuresRequest.url).toBe('https://fapi.binance.com/fapi/v1/listenKey')
+    expect(futuresRequest.url).not.toContain('listenKey=')
+    expect(futuresRequest.headers['X-MBX-APIKEY']).toBe('key')
+  })
+
   it('definition 的同步/面值声明对 B2/B3 可用', () => {
     const def = okxExchangeDefinition
     expect(def.sync.backfillWindowDays).toBe(30)

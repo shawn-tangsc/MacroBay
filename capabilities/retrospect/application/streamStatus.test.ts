@@ -165,6 +165,13 @@ describe('实时流状态落 health 与读口（B3-3b 必改 2）', () => {
         status: 'live', lastChangedAt: NOW, lastErrorCode: null
       })
 
+      // 再次 reconcile 不得把仍在活动的 live 通道重置成 connecting 或新建 socket
+      await service.reconcileStreams()
+      await flush()
+      expect(health?.streams?.find((item) => item.marketKind === 'spot')).toMatchObject({ status: 'live' })
+      expect(FakeSocket.instances).toHaveLength(2)
+      expect(spotSocket.closed).toBe(false)
+
       spotSocket.error()
       await flush()
       expect(health?.streams?.find((item) => item.marketKind === 'spot')).toMatchObject({
@@ -180,6 +187,64 @@ describe('实时流状态落 health 与读口（B3-3b 必改 2）', () => {
     } finally {
       service.close()
       await flush()
+    }
+  })
+
+  it('启动真相：旧 health 有 live + 无 WebSocket 或目标已移除 → reconcile 后 disabled，读口不返回 live', async () => {
+    const stale: ConnectionHealthRecord = Object.freeze({
+      ...emptyConnectionHealth('binance', []),
+      streams: [
+        {
+          accountScope: 'spot', marketKind: 'spot' as const, status: 'live' as const,
+          lastChangedAt: NOW, lastErrorCode: null
+        },
+        {
+          accountScope: 'derivative', marketKind: 'derivative' as const, status: 'reconnecting' as const,
+          lastChangedAt: NOW, lastErrorCode: 'socket-closed'
+        }
+      ]
+    })
+    let health: ConnectionHealthRecord | undefined = stale
+    const noSocketService = createTradeService({
+      dataDir: tmpDir(), now: () => NOW,
+      fetchImpl: (async () => { throw new Error('no network') }) as unknown as typeof fetch,
+      connectionStore: { read: async () => binanceDocument(), write: async () => undefined } as never,
+      credentialStore: { readFields: async () => ({ ok: true as const, fields: { apiKey: 'k', apiSecret: 's' } }) } as never,
+      writeHealth: async (_connectionId, mutate) => { health = mutate(health) }
+    })
+    try {
+      await noSocketService.reconcileStreams()
+      expect(health?.streams?.map((item) => item.status)).toEqual(['disabled', 'disabled'])
+      expect(health?.streams?.every((item) => item.lastErrorCode === null)).toBe(true)
+      const state = await buildConnectionState({
+        catalog: exchangeCatalog, document: binanceDocument(),
+        healthDocument: { schemaVersion: 1, connections: { 'binance-primary': health! } },
+        credentialStore: { describeFields: async () => ({}) } as never,
+        testingIds: new Set(), readAt: NOW
+      })
+      expect(state.slots.find((slot) => slot.exchangeId === 'binance')?.streams
+        .every((item) => item.status === 'disabled')).toBe(true)
+    } finally {
+      noSocketService.close()
+    }
+
+    FakeSocket.instances = []
+    let withSocketService: ReturnType<typeof createTradeService> | undefined
+    health = stale
+    withSocketService = createTradeService({
+      dataDir: tmpDir(), now: () => NOW,
+      fetchImpl: (async () => { throw new Error('should not request') }) as unknown as typeof fetch,
+      connectionStore: { read: async () => binanceDocument({ tradeSyncEnabled: false }), write: async () => undefined } as never,
+      credentialStore: { readFields: async () => ({ ok: true as const, fields: { apiKey: 'k', apiSecret: 's' } }) } as never,
+      writeHealth: async (_connectionId, mutate) => { health = mutate(health) },
+      createPlatformWebSocket: () => FakeSocket as unknown as PlatformWebSocketConstructor
+    })
+    try {
+      await withSocketService.reconcileStreams()
+      expect(FakeSocket.instances).toHaveLength(0)
+      expect(health?.streams?.every((item) => item.status === 'disabled')).toBe(true)
+    } finally {
+      withSocketService.close()
     }
   })
 })

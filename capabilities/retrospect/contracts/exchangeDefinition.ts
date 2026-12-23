@@ -198,6 +198,8 @@ export type ExchangeDefinition = Readonly<{
         listenKeyEndpoint: ReadOnlyEndpoint
         /** 续期同一 listenKey 的只读会话端点（session-key，PUT）；缺省不续期。 */
         renewEndpoint?: ReadOnlyEndpoint
+        /** 续期查询参数名（如现货 `listenKey`）；缺省表示该所续期端点不接受/不需要 listenKey 查询参数。 */
+        renewKeyParam?: string
         /** 有效期内续期间隔（毫秒）；如 listenKey 约 60 分钟有效 → 约 30 分钟续期。 */
         renewIntervalMs?: number
         websocketBaseUrl: string
