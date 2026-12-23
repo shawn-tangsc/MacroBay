@@ -85,18 +85,20 @@ describe('辰龙工作台静态页', () => {
     expect(controller).not.toContain('setInterval')
   })
 
-  it('点击建议卡打开判断详情抽屉，关闭后抽屉隐藏', () => {
+  it('点击建议卡用平台 SideDrawer 打开判断详情，关闭后抽屉卸载', () => {
     const dom = mount()
     const card = dom.querySelector<HTMLElement>('[data-open]')
     expect(card).not.toBeNull()
     act(() => { card!.click() })
-    const drawer = dom.querySelector<HTMLElement>('#drawerRoot')
-    expect(drawer?.hidden).toBe(false)
+    const drawer = dom.querySelector<HTMLElement>('[data-side-drawer]')
+    expect(drawer).not.toBeNull()
     expect(drawer?.textContent).toContain('判断详情')
     expect(drawer?.textContent).toContain('方向概率')
     expect(drawer?.textContent).toContain('核对')
-    act(() => { drawer!.querySelector<HTMLButtonElement>('[data-close]')!.click() })
-    expect(dom.querySelector<HTMLElement>('#drawerRoot')?.hidden).toBe(true)
+    expect(drawer?.querySelector('.side-drawer__scrim[data-side-drawer-scrim]')).toBeNull()
+    expect(dom.querySelector('.side-drawer__scrim')).not.toBeNull()
+    act(() => { drawer!.querySelector<HTMLButtonElement>('.side-drawer__controls button')!.click() })
+    expect(dom.querySelector<HTMLElement>('[data-side-drawer]')).toBeNull()
   })
 
   it('首页结论卡静态摘要最多两条并显式「还有 N 条」；不出现队列/定价/证据/记录/复盘', () => {

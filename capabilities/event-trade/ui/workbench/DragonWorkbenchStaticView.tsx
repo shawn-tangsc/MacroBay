@@ -1,11 +1,16 @@
-import { useEffect, useRef, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 
+import { SideDrawer } from '@platform/ui/components/side-drawer'
 import { usePageActive } from '@platform/ui/shell/PageActivationContext'
 
 import dragonHeroUrl from './assets/dragon-hero.webp'
 import dragonUiUrl from './assets/dragon-ui.png'
 import { DRAGON_WORKBENCH_STATIC_HTML } from './dragonWorkbenchStaticHtml'
-import { mountDragonWorkbenchStaticController, type DragonWorkbenchStaticHandle } from './dragonWorkbenchStaticController'
+import {
+  mountDragonWorkbenchStaticController,
+  type DragonWorkbenchDetail,
+  type DragonWorkbenchStaticHandle
+} from './dragonWorkbenchStaticController'
 import './dragonWorkbench.css'
 import './dragonWorkbench.sections.css'
 import './dragonWorkbench.layout.css'
@@ -17,11 +22,13 @@ import './dragonWorkbench.part7.css'
 /**
  * 辰龙工作台 · 第一阶段静态版（按 12-24 桌面设计稿 1:1）。
  * 示例内容只作版式占位，不进入接口/快照；后续逐块接真实读口。
+ * 抽屉正文保持设计稿不变，外层的遮罩 / 面板 / 标题栏 / 关闭键 / Esc / 回焦用平台 `SideDrawer`。
  */
 export function DragonWorkbenchStaticView(): ReactElement {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const controllerRef = useRef<DragonWorkbenchStaticHandle | null>(null)
   const active = usePageActive()
+  const [detail, setDetail] = useState<DragonWorkbenchDetail | null>(null)
 
   useEffect(() => {
     const node = rootRef.current
@@ -31,7 +38,9 @@ export function DragonWorkbenchStaticView(): ReactElement {
     if (mark !== null) mark.src = dragonUiUrl
     const hero = node.querySelector<HTMLImageElement>('img.hero')
     if (hero !== null) hero.src = dragonHeroUrl
-    const controller = mountDragonWorkbenchStaticController(node)
+    const controller = mountDragonWorkbenchStaticController(node, {
+      openDetail: (next) => { setDetail(next) }
+    })
     controllerRef.current = controller
     controller.setActive(active)
     return () => {
@@ -47,11 +56,20 @@ export function DragonWorkbenchStaticView(): ReactElement {
   }, [active])
 
   return (
-    <div
-      ref={rootRef}
-      className="dragon-wb"
-      data-dragon-workbench="static"
-      dangerouslySetInnerHTML={{ __html: DRAGON_WORKBENCH_STATIC_HTML }}
-    />
+    <div ref={rootRef} className="dragon-wb" data-dragon-workbench="static">
+      <div className="dragon-wb__static" dangerouslySetInnerHTML={{ __html: DRAGON_WORKBENCH_STATIC_HTML }} />
+      {detail === null ? null : (
+        <SideDrawer
+          title={detail.title}
+          placement="left"
+          widthPx={560}
+          onClose={() => { setDetail(null) }}
+          returnFocusTo={detail.trigger}
+          actions={<span className="tag gold">辰龙 · 事件驱动策略师</span>}
+        >
+          <div className="drawer-body" dangerouslySetInnerHTML={{ __html: detail.bodyHtml }} />
+        </SideDrawer>
+      )}
+    </div>
   )
 }

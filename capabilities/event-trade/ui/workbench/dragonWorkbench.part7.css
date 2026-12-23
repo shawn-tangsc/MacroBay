@@ -60,3 +60,29 @@
 @media (prefers-reduced-motion:reduce){
   .dragon-wb, .dragon-wb *, .dragon-wb *::before, .dragon-wb *::after{animation: none !important;transition: none !important}
 }
+
+/* 抽屉正文改挂平台 SideDrawer 壳：正文 padding 归壳，内容样式照旧；值列标签仍整行显示 */
+.dragon-wb .side-drawer .drawer-body{padding:0;gap:12px;overflow:visible;}
+.dragon-wb .side-drawer .d-evcard .dkv span{white-space:nowrap;}
+.dragon-wb .side-drawer .dkv span{flex:0 0 auto;white-space:nowrap;}
+
+/* 小弟本期不渲染：把 sq / port 里给 crew 留的格子收回，避免左栏/整行留大块空白 */
+.dragon-wb.is-sq #viewOverview{
+  grid-template-areas:
+    "stage now now"
+    "stage now now"
+    "scen scen scen"
+    "queue queue queue"
+    "pricing pricing pricing"
+    "macro macro macro" !important;}
+.dragon-wb.is-port #viewOverview{
+  grid-template-areas:
+    "stage now"
+    "stage now"
+    "scen scen"
+    "queue queue"
+    "pricing pricing"
+    "macro macro" !important;}
+
+/* 平台 tabs.css 的 .tabs 带 flex-direction:column；工作台这两个页签是横排按钮，必须显式改回 row */
+.dragon-wb .tabs{flex-direction:row;flex-wrap:nowrap;}

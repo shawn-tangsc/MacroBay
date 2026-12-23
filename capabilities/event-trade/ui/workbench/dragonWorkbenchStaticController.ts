@@ -9,14 +9,24 @@ import { DRAGON_STATIC_DETAILS } from './dragonWorkbenchStaticDetails'
 
 type Loose = Record<string, any>
 
+export type DragonWorkbenchDetail = Readonly<{
+  title: string
+  /** 抽屉正文（内容保持设计稿不变）；外层的遮罩 / 面板 / 标题栏 / 关闭键由平台 SideDrawer 提供。 */
+  bodyHtml: string
+  trigger: HTMLElement | null
+}>
+
+export type DragonWorkbenchStaticHost = Readonly<{
+  openDetail: (detail: DragonWorkbenchDetail) => void
+}>
+
 export type DragonWorkbenchStaticHandle = Readonly<{
   setActive: (active: boolean) => void
   destroy: () => void
 }>
 
-export function mountDragonWorkbenchStaticController(root: HTMLElement): DragonWorkbenchStaticHandle {
+export function mountDragonWorkbenchStaticController(root: HTMLElement, host: DragonWorkbenchStaticHost): DragonWorkbenchStaticHandle {
   const app = root.querySelector<HTMLElement>('#app')
-  const drawerRoot = root.querySelector<HTMLElement>('#drawerRoot')
   let disposed = false
   let active = false
   let stageRaf: number | undefined
@@ -179,8 +189,8 @@ export function mountDragonWorkbenchStaticController(root: HTMLElement): DragonW
     }).join('')
     return `<section class="d-sec d-evid"><h3>证据</h3><p class="d-evid-note">${note}</p><div class="d-evgrid">${cards}</div></section>`
   }
-  function renderDrawer(id: string | null): void {
-    if (!drawerRoot || id === null) return
+  function renderDrawer(id: string | null, trigger: HTMLElement | null): void {
+    if (id === null) return
     let title = ''
     let body = ''
     if (D[id]) {
@@ -244,18 +254,7 @@ export function mountDragonWorkbenchStaticController(root: HTMLElement): DragonW
         `<div class="d-note">纸面盈亏不乘投入档、不乘股数仓位；美股纸面做空不涉及真实借券，盘前 / 盘后跳空风险在复盘写。</div>` +
         evidSection('这条已了结记录当时冻结的证据（示意）：相关性、资金与持仓、情绪与波动、资金流；每张卡各自截至时刻；正式实现取当时冻结的那一份。')
     } else return
-    drawerRoot.innerHTML =
-      `<div class="scrim" data-close></div><aside class="drawer" role="dialog" aria-modal="true">` +
-      `<div class="drawer-head"><span class="d-ico">▤</span><b>${title}</b>` +
-      `<span class="tag gold">辰龙 · 事件驱动策略师</span>` +
-      `<button class="d-close" type="button" data-close aria-label="关闭">×</button></div>` +
-      `<div class="drawer-body">${body}</div></aside>`
-    drawerRoot.hidden = false
-  }
-  function closeDrawer(): void {
-    if (!drawerRoot) return
-    drawerRoot.hidden = true
-    drawerRoot.innerHTML = ''
+    host.openDetail({ title, bodyHtml: body, trigger })
   }
 
   // 轮播（手动切换，不自动播放）
@@ -274,9 +273,8 @@ export function mountDragonWorkbenchStaticController(root: HTMLElement): DragonW
   const onClick = (event: Event): void => {
     const target = event.target as Element | null
     if (!target || typeof target.closest !== 'function') return
-    if (target.closest('[data-close]')) { closeDrawer(); return }
     const open = target.closest('[data-open]')
-    if (open) { renderDrawer(open.getAttribute('data-open')); return }
+    if (open) { renderDrawer(open.getAttribute('data-open'), open instanceof HTMLElement ? open : null); return }
 
     if (!target.closest('[data-info]')) qa('.rec-info-pop').forEach((p) => { p.hidden = true })
     const info = target.closest('[data-info]')
@@ -361,11 +359,7 @@ export function mountDragonWorkbenchStaticController(root: HTMLElement): DragonW
     if (target.closest('[data-pricing-close]')) return
   }
 
-  const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape') closeDrawer()
-  }
   root.addEventListener('click', onClick)
-  window.addEventListener('keydown', onKeyDown)
   showScen(0)
   paintPcCurve()
 
@@ -381,10 +375,8 @@ export function mountDragonWorkbenchStaticController(root: HTMLElement): DragonW
       if (stageRaf !== undefined) cancelAnimationFrame(stageRaf)
       stageRaf = undefined
       root.removeEventListener('click', onClick)
-      window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('resize', onResize)
       resizeObserver?.disconnect()
-      closeDrawer()
     }
   })
 }
