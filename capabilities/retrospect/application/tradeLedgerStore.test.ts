@@ -480,4 +480,37 @@ describe('交易账本存储（B3-1）', () => {
     }])
     store.close()
   })
+
+  it('retention-prune：只删超过 90 天或每连接超过 200 条的 sync_runs，保留最近 200 条', () => {
+    const store = createTradeLedgerStore(fileOf())
+    const old = '2026-08-01T00:00:00.000Z'
+    store.startSyncRun({
+      runId: 'run-old', connectionId: 'binance-primary', exchangeId: 'binance', kind: 'backfill',
+      status: 'succeeded', startedAt: old, finishedAt: old,
+      counts: { fetched: 0, inserted: 0, duplicates: 0 }, failureReasonCode: null
+    })
+    for (let index = 0; index < 205; index += 1) {
+      const startedAt = new Date(Date.parse('2026-12-01T00:00:00.000Z') + index * 60_000).toISOString()
+      store.startSyncRun({
+        runId: `run-${String(index).padStart(3, '0')}`, connectionId: 'binance-primary', exchangeId: 'binance',
+        kind: 'incremental', status: 'succeeded', startedAt, finishedAt: startedAt,
+        counts: { fetched: 0, inserted: 0, duplicates: 0 }, failureReasonCode: null
+      })
+    }
+    // 另一条连接一条旧记录不应被这次清理误删（按连接保留 200 条）
+    store.startSyncRun({
+      runId: 'run-okx', connectionId: 'okx-primary', exchangeId: 'okx', kind: 'incremental',
+      status: 'succeeded', startedAt: '2026-12-20T00:00:00.000Z', finishedAt: '2026-12-20T00:00:00.000Z',
+      counts: { fetched: 0, inserted: 0, duplicates: 0 }, failureReasonCode: null
+    })
+    const deleted = store.pruneSyncRuns('2026-12-23T00:00:00.000Z', 90, 200)
+    expect(deleted).toBe(6)
+    expect(store.listSyncRuns('binance-primary')).toHaveLength(200)
+    expect(store.listSyncRuns('binance-primary').some((run) => run.runId === 'run-old')).toBe(false)
+    expect(store.listSyncRuns('okx-primary').map((run) => run.runId)).toEqual(['run-okx'])
+    // 账本/成交不受影响：写入的成交仍能读回
+    store.upsertExecutions([execution()])
+    expect(store.listExecutions('binance-primary')).toHaveLength(1)
+    store.close()
+  })
 })
