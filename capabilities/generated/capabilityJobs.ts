@@ -157,6 +157,18 @@ export const capabilityJobs = [
     "capabilityId": "retrospect"
   },
   {
+    "id": "retrospect.trade-sync",
+    "capabilityId": "retrospect"
+  },
+  {
+    "id": "retrospect.trade-reconcile",
+    "capabilityId": "retrospect"
+  },
+  {
+    "id": "retrospect.retention-prune",
+    "capabilityId": "retrospect"
+  },
+  {
     "id": "market-intelligence.collect-option-skew",
     "capabilityId": "sentiment"
   },

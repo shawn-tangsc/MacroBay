@@ -39,6 +39,13 @@ export {
   snapshotJobDefinition
 } from './jobs/snapshotJob'
 export {
+  buildRetrospectTradeJobDefinitions,
+  desiredTradeSchedules,
+  retentionPruneJobDefinition,
+  tradeReconcileJobDefinition,
+  tradeSyncJobDefinition
+} from './jobs/tradeJobs'
+export {
   createRetrospectService,
   type RetrospectService,
   type RetrospectServiceDeps

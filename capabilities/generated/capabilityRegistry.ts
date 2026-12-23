@@ -1319,6 +1319,15 @@ export const capabilityRegistry = [
       "jobs": [
         {
           "id": "retrospect.snapshot-refresh"
+        },
+        {
+          "id": "retrospect.trade-sync"
+        },
+        {
+          "id": "retrospect.trade-reconcile"
+        },
+        {
+          "id": "retrospect.retention-prune"
         }
       ],
       "texts": {

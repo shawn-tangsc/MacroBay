@@ -22,6 +22,10 @@ import {
   registerRetrospectSnapshotHandler,
   syncRetrospectSnapshotSchedules
 } from '../jobs/snapshotJob'
+import {
+  registerRetrospectTradeJobs,
+  syncRetrospectTradeSchedules
+} from '../jobs/tradeJobs'
 
 function recordOf(payload: unknown): Record<string, unknown> | undefined {
   return typeof payload === 'object' && payload !== null && !Array.isArray(payload)
@@ -195,6 +199,7 @@ export function configureRetrospectRuntime(
     if (jobRuntime === undefined) return
     try {
       await syncRetrospectSnapshotSchedules(service, jobRuntime)
+      await syncRetrospectTradeSchedules(service, jobRuntime)
     } catch {
       ports.log?.('warn', 'retrospect.snapshot.schedule-sync-failed')
     }
@@ -202,6 +207,10 @@ export function configureRetrospectRuntime(
   invoke({ ports, service, onChanged: syncSchedules })
   if (jobRuntime !== undefined) {
     registerRetrospectSnapshotHandler(service, jobRuntime, {
+      record: (input) => { recordWork(input) },
+      now: ports.now
+    })
+    registerRetrospectTradeJobs(service, jobRuntime, {
       record: (input) => { recordWork(input) },
       now: ports.now
     })

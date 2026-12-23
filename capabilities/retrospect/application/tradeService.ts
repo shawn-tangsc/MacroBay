@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 import type { ExchangeCatalogEntry } from '../contracts/exchangeCatalog'
 import type { RetrospectCommandErrorCode } from '../contracts/connectionState'
-import type { TradeHistoryCoverage } from '../contracts/tradeLedger'
+import type { ReconstructionMark, TradeHistoryCoverage } from '../contracts/tradeLedger'
 import type { TradeDetailView, TradeListInput, TradeListView } from '../contracts/tradeRead'
 import { exchangeCatalog } from '../sources/exchanges/catalog'
 import { resolveWriteTarget } from '../domain/exchangeCatalog'
@@ -28,6 +28,7 @@ export type TradeService = Readonly<{
   syncConnectionTrades: (connectionId: string, mode: TradeSyncMode) => Promise<TradeSyncOutcome>
   listTrades: (input?: TradeListInput) => Promise<TradeListView>
   getTradeDetail: (tradeId: string) => Promise<TradeDetailView>
+  pruneSyncRuns: () => Promise<number>
   close: () => void
 }>
 
@@ -89,6 +90,21 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
             if (position.nativeInstrumentId !== '') activeDerivative.add(position.nativeInstrumentId)
           }
         }
+        const marks: ReconstructionMark[] = []
+        for (const account of snapshot?.accounts ?? []) {
+          if (account.status !== 'ok') continue
+          for (const position of account.positions ?? []) {
+            if (position.markPrice === null) continue
+            marks.push({
+              accountScope: account.accountScope,
+              marketKind: 'derivative',
+              nativeInstrumentId: position.nativeInstrumentId,
+              instrumentId: position.instrumentId,
+              price: position.markPrice,
+              observedAt: snapshot?.observedAt ?? checkedAt
+            })
+          }
+        }
         const outcome = await syncConnectionTradeData({
           connectionId,
           exchangeId: record.exchangeId,
@@ -102,7 +118,8 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
           activeSymbols: {
             spot: [...activeSpot].sort(),
             derivative: [...activeDerivative].sort()
-          }
+          },
+          marks
         })
         if (outcome.status === 'succeeded') {
           await deps.writeHealth(connectionId, (previous) => Object.freeze({
@@ -221,6 +238,7 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
     syncConnectionTrades,
     listTrades,
     getTradeDetail,
+    pruneSyncRuns: async () => ledger.pruneSyncRuns(deps.now()),
     close: () => { snapshotStore.close(); ledger.close() }
   })
 }

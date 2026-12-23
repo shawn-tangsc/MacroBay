@@ -21,7 +21,7 @@ import type { EgressIpResult } from '../contracts/egressIp'
 import type { TradeDetailView, TradeListInput, TradeListView } from '../contracts/tradeRead'
 import type { PortfolioSnapshotView } from '../contracts/portfolioSnapshot'
 import type { PortfolioService, PortfolioServiceDeps } from './portfolioService'
-import type { TradeService, TradeServiceDeps } from './tradeService'
+import type { TradeService, TradeServiceDeps, TradeSyncOutcome } from './tradeService'
 import type { ConnectionHealthRecord } from './healthStore'
 
 /** 健康状态唯一串行写口：两条连接可并行取数，但 health.json 的读改写只走这一条队列。 */
@@ -55,6 +55,10 @@ export type RetrospectService = Readonly<{
   getPortfolioSnapshot: (input?: Readonly<{ connectionId?: string }>) => Promise<PortfolioSnapshotView>
   listTrades: (input?: TradeListInput) => Promise<TradeListView>
   getTradeDetail: (tradeId: string) => Promise<TradeDetailView>
+  /** 任务/同步用：按模式执行单连接交易同步（不暴露为 IPC 读口）。 */
+  syncTrades?: (connectionId: string, mode: 'backfill' | 'resync' | 'incremental') => Promise<TradeSyncOutcome>
+  /** 保留期清理：只删超期 sync_runs；无 SQLite 装配返回 0。 */
+  pruneSyncRuns?: () => Promise<number>
   saveConnection: (input: SaveConnectionInput) => Promise<ServiceResult<RetrospectStateView>>
   setCredentials: (input: SetCredentialsInput) => Promise<ServiceResult<RetrospectStateView>>
   revealCredential: (input: RevealCredentialInput) => Promise<ServiceResult<Readonly<{ value: string }>>>

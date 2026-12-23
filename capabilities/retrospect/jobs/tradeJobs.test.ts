@@ -1,0 +1,198 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import type { WorkRecordInput } from '@platform/agent-hall'
+import type { JobContext, JobHandler, ScheduledJobDefinition } from '@platform/jobs'
+
+import type { ExchangeSlotView, RetrospectStateView } from '../contracts/connectionState'
+import type { RetrospectService } from '../application/connectionServiceTypes'
+import {
+  desiredTradeSchedules, registerRetrospectTradeJobs, syncRetrospectTradeSchedules
+} from './tradeJobs'
+
+function slot(overrides: Partial<ExchangeSlotView> = {}): ExchangeSlotView {
+  return {
+    exchangeId: 'okx', displayName: { 'zh-CN': 'OKX（欧易）', 'en-US': 'OKX' },
+    connectionId: 'okx-primary', status: 'ready', enabled: true, hasCredentials: true,
+    credentialFields: [], permissions: [], failureCode: null, writeFlags: [], syncPolicy: null,
+    effectivePolicy: 'realtime', tradeSyncEnabled: true, lastTestAt: null, lastSuccessAt: null,
+    lastError: null, lastSnapshotAt: null, lastResyncAt: null, ...overrides
+  }
+}
+
+function stateOf(slots: readonly ExchangeSlotView[]): RetrospectStateView {
+  return { syncDefaults: { policy: 'balanced' }, slots, readAt: '2026-12-23T00:00:00.000Z' }
+}
+
+function fakeRuntime(): {
+  runtime: {
+    registerHandler: (id: string, handler: JobHandler) => void
+    setSchedule: (definition: ScheduledJobDefinition) => void
+    removeSchedule: (id: string) => void
+    listSchedules: () => readonly ScheduledJobDefinition[]
+  }
+  handlers: Map<string, JobHandler>
+  schedules: Map<string, ScheduledJobDefinition>
+  removed: string[]
+} {
+  const handlers = new Map<string, JobHandler>()
+  const schedules = new Map<string, ScheduledJobDefinition>()
+  const removed: string[] = []
+  return {
+    handlers, schedules, removed,
+    runtime: {
+      registerHandler: (id, handler) => { handlers.set(id, handler) },
+      setSchedule: (definition) => { schedules.set(definition.id, definition) },
+      removeSchedule: (id) => { schedules.delete(id); removed.push(id) },
+      listSchedules: () => [...schedules.values()]
+    }
+  }
+}
+
+function contextOf(jobRunId: string): Readonly<{ context: JobContext; logs: unknown[]; results: unknown[] }> {
+  const logs: unknown[] = []
+  const results: unknown[] = []
+  return {
+    logs, results,
+    context: {
+      jobRunId, signal: new AbortController().signal,
+      log: async (entry) => { logs.push(entry) },
+      progress: async () => undefined,
+      result: async (outcome) => { results.push(outcome) }
+    }
+  }
+}
+
+function serviceOf(overrides: Partial<RetrospectService> = {}): RetrospectService {
+  return {
+    getState: async () => stateOf([slot()]),
+    getExchangeCatalog: async () => [],
+    getEgressIp: async () => ({ state: 'unavailable', reason: 'network-error', checkedAt: '' }),
+    getPortfolioSnapshot: async () => ({
+      readAt: '', connections: [], coinGroups: [], unmapped: [], unsupported: [],
+      overview: {
+        derivativeEquity: { label: 'total', caliber: 'derivative-equity', unit: 'USDT', total: null, availability: 'unavailable', components: [], missingReasons: [] },
+        derivativeUnrealizedPnl: { label: 'total', caliber: 'derivative-unrealized-pnl', unit: 'USDT', total: null, availability: 'unavailable', components: [], missingReasons: [] },
+        spotCoverage: { coinCount: null, rowCount: null, availability: 'unavailable', missingReasons: [] },
+        excludedSources: []
+      }
+    }),
+    listTrades: async () => ({ readAt: '', trades: [], unassignedIncome: [], historyCoverage: [] }),
+    getTradeDetail: async () => ({ readAt: '', trade: null, versions: [], executionLinks: [], incomeLinks: [], unassignedIncome: [], historyCoverage: [] }),
+    syncTrades: vi.fn(async () => ({ ok: true as const })),
+    pruneSyncRuns: vi.fn(async () => 0),
+    saveConnection: async () => ({ ok: false, errorCode: 'unknown' }),
+    setCredentials: async () => ({ ok: false, errorCode: 'unknown' }),
+    revealCredential: async () => ({ ok: false, errorCode: 'unknown' }),
+    testConnection: async () => ({ ok: false, errorCode: 'unknown' }),
+    setConnectionEnabled: async () => ({ ok: false, errorCode: 'unknown' }),
+    setSyncPolicy: async () => ({ ok: false, errorCode: 'unknown' }),
+    setTradeSyncEnabled: async () => ({ ok: false, errorCode: 'unknown' }),
+    refreshSnapshot: async () => ({ ok: false, errorCode: 'unknown' }),
+    resyncTrades: async () => ({ ok: false, errorCode: 'unknown' }),
+    clearCredentials: async () => ({ ok: false, errorCode: 'unknown' }),
+    ...overrides
+  } as RetrospectService
+}
+
+describe('交易任务定义与注册（B3-3a）', () => {
+  it('按连接生成：实时 OKX 15s、均衡 60s；手动档/关闭/停用/无凭据不出现；retention-prune 每天一个', () => {
+    const okx = desiredTradeSchedules([slot()])
+    expect(okx.map((item) => item.id)).toEqual([
+      'retrospect.retention-prune',
+      'retrospect.trade-sync:okx-primary',
+      'retrospect.trade-reconcile:okx-primary'
+    ])
+    expect(okx.find((item) => item.id === 'retrospect.trade-sync:okx-primary')?.trigger)
+      .toEqual({ kind: 'interval', intervalMs: 15_000, anchor: 'lastComplete' })
+    expect(okx.find((item) => item.id === 'retrospect.retention-prune')?.audience).toBe('internal')
+    const balanced = desiredTradeSchedules([slot({ effectivePolicy: 'balanced' })])
+    expect(balanced.find((item) => item.id === 'retrospect.trade-sync:okx-primary')?.trigger)
+      .toEqual({ kind: 'interval', intervalMs: 60_000, anchor: 'lastComplete' })
+    for (const variant of [
+      slot({ effectivePolicy: 'manual' }),
+      slot({ tradeSyncEnabled: false }),
+      slot({ enabled: false }),
+      slot({ hasCredentials: false, enabled: false }),
+      slot({ connectionId: null, hasCredentials: false, enabled: false })
+    ]) {
+      expect(desiredTradeSchedules([variant]).map((item) => item.id)).toEqual(['retrospect.retention-prune'])
+    }
+  })
+
+  it('同步排期：停用/关闭的那条连接被注销，另一条保留；snapshot 定义不被误删', async () => {
+    const fake = fakeRuntime()
+    fake.schedules.set('retrospect.snapshot-refresh:okx-primary', {
+      id: 'retrospect.snapshot-refresh:okx-primary', owner: 'capability', capabilityId: 'retrospect',
+      handlerId: 'retrospect.snapshot-refresh', title: { 'zh-CN': 'x', 'en-US': 'x' },
+      audience: 'user', trigger: { kind: 'interval', intervalMs: 60_000, anchor: 'lastComplete' },
+      payload: {}, concurrencyKey: 'x'
+    })
+    const service = serviceOf({
+      getState: async () => stateOf([
+        slot({ tradeSyncEnabled: true }),
+        slot({
+          exchangeId: 'binance', connectionId: 'binance-primary', displayName: { 'zh-CN': '币安', 'en-US': 'Binance' },
+          effectivePolicy: 'balanced', tradeSyncEnabled: false
+        })
+      ])
+    })
+    await syncRetrospectTradeSchedules(service, fake.runtime)
+    expect(fake.schedules.has('retrospect.trade-sync:okx-primary')).toBe(true)
+    expect(fake.schedules.has('retrospect.trade-reconcile:okx-primary')).toBe(true)
+    expect(fake.schedules.has('retrospect.retention-prune')).toBe(true)
+    expect(fake.schedules.has('retrospect.trade-sync:binance-primary')).toBe(false)
+    expect(fake.removed).toContain('retrospect.trade-sync:binance-primary')
+    expect(fake.schedules.has('retrospect.snapshot-refresh:okx-primary')).toBe(true)
+  })
+
+  it('handler 留痕：start→finish；失败/跳过 start→fail/stop skipped；不写凭据；跳过记原因码', async () => {
+    const fake = fakeRuntime()
+    const records: WorkRecordInput[] = []
+    const service = serviceOf({ syncTrades: vi.fn(async () => ({ ok: true as const })) })
+    registerRetrospectTradeJobs(service, fake.runtime, { record: (input) => { records.push(input) } })
+    const handler = fake.handlers.get('retrospect.trade-sync')!
+    const ok = contextOf('run-ok')
+    await handler({ connectionId: 'okx-primary' }, ok.context)
+    expect(records.map((item) => [item.workKey, item.event])).toEqual([
+      ['horse:ledger:run-ok', 'start'],
+      ['horse:ledger:run-ok', 'finish']
+    ])
+    expect(records[0]?.titleKey).toBe('pages.intelligence.portal.dashboard.workLog.title.horse.ledger')
+    expect(JSON.stringify(records)).not.toMatch(/apiKey|secret|passphrase|key-plain/iu)
+    expect(ok.results).toContainEqual({ counts: { total: 1, succeeded: 1, failed: 0, skipped: 0 } })
+    expect(service.syncTrades).toHaveBeenCalledWith('okx-primary', 'incremental')
+
+    records.length = 0
+    const skippedService = serviceOf({
+      syncTrades: vi.fn(async () => ({ ok: false as const, errorCode: 'not-enabled' as const }))
+    })
+    const fake2 = fakeRuntime()
+    registerRetrospectTradeJobs(skippedService, fake2.runtime, { record: (input) => { records.push(input) } })
+    const skipped = contextOf('run-skip')
+    await fake2.handlers.get('retrospect.trade-sync')!({ connectionId: 'okx-primary' }, skipped.context)
+    expect(records.map((item) => item.event)).toEqual(['start', 'stop'])
+    expect(records[1]?.terminal).toBe('skipped')
+    expect(records[1]?.payload).toMatchObject({ ledgerStatus: 'skipped', reasons: ['not-enabled'] })
+    expect(records[0]?.payload).not.toHaveProperty('apiKey')
+  })
+
+  it('保留期清理 handler 只调 pruneSyncRuns 并写结论；失败写失败计数', async () => {
+    const fake = fakeRuntime()
+    const service = serviceOf({ pruneSyncRuns: vi.fn(async () => 5) })
+    registerRetrospectTradeJobs(service, fake.runtime)
+    const ok = contextOf('prune-1')
+    await fake.handlers.get('retrospect.retention-prune')!({}, ok.context)
+    expect(service.pruneSyncRuns).toHaveBeenCalledTimes(1)
+    expect(ok.results).toContainEqual({ counts: { total: 1, succeeded: 1, failed: 0, skipped: 0 } })
+
+    const failing = serviceOf({ pruneSyncRuns: vi.fn(async () => { throw new Error('boom') }) })
+    const fake2 = fakeRuntime()
+    registerRetrospectTradeJobs(failing, fake2.runtime)
+    const bad = contextOf('prune-2')
+    await fake2.handlers.get('retrospect.retention-prune')!({}, bad.context)
+    expect(bad.results).toContainEqual({
+      counts: { total: 1, succeeded: 0, failed: 1, skipped: 0 },
+      reasonCode: 'retrospect.retention.failed'
+    })
+  })
+})

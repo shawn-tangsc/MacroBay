@@ -10,7 +10,9 @@ import { randomUUID } from 'node:crypto'
 
 import type { ExchangeDefinition, InstrumentMeta } from '../contracts/exchangeDefinition'
 import type { ReasonCode } from '../contracts/states'
-import type { SyncRunCounts, SyncRunStatus, TradeBackfillState } from '../contracts/tradeLedger'
+import type {
+  ReconstructionMark, SyncRunCounts, SyncRunStatus, TradeBackfillState
+} from '../contracts/tradeLedger'
 import { compareMoney } from '../domain/money'
 import { reconstructTrades } from '../domain/tradeReconstruction'
 import { fetchTradeData, type SpotSymbolFetch } from './tradeFetch'
@@ -42,6 +44,8 @@ export async function syncConnectionTradeData(input: Readonly<{
   nowIso: string
   mode: TradeSyncMode
   activeSymbols?: Readonly<{ spot: readonly string[]; derivative: readonly string[] }>
+  /** 同连接最新快照的 markPrice（不新增外部请求）；缺失不填 0，由重建写 unavailable+missing-field。 */
+  marks?: readonly ReconstructionMark[]
   sleep?: (ms: number) => Promise<void>
 }>): Promise<TradeSyncOutcome> {
   const { connectionId, exchangeId, definition, ledger } = input
@@ -184,6 +188,7 @@ export async function syncConnectionTradeData(input: Readonly<{
       windows: windowsForReconstruction,
       executions,
       incomeEntries,
+      ...(input.marks === undefined ? {} : { marks: input.marks }),
       now: input.nowIso
     })
     ledger.applyReconstruction({

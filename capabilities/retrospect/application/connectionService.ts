@@ -139,13 +139,11 @@ export function createRetrospectService(deps: RetrospectServiceDeps): Retrospect
 
     getEgressIp,
 
-    listTrades: async (input = {}) => tradeService === undefined
-      ? emptyTradeListView(now())
-      : tradeService.listTrades(input),
+    listTrades: async (input = {}) => tradeService === undefined ? emptyTradeListView(now()) : tradeService.listTrades(input),
+    getTradeDetail: async (tradeId) => tradeService === undefined ? emptyTradeDetailView(now()) : tradeService.getTradeDetail(tradeId),
+    syncTrades: async (connectionId, mode) => tradeService === undefined ? { ok: false as const, errorCode: 'not-enabled' as const } : tradeService.syncConnectionTrades(connectionId, mode),
 
-    getTradeDetail: async (tradeId) => tradeService === undefined
-      ? emptyTradeDetailView(now())
-      : tradeService.getTradeDetail(tradeId),
+    pruneSyncRuns: async () => tradeService === undefined ? 0 : tradeService.pruneSyncRuns(),
 
     getPortfolioSnapshot: (input) => {
       if (portfolioService === undefined) return Promise.reject(new Error('portfolio-service-unavailable'))

@@ -57,6 +57,8 @@ export type TradeLedgerStore = Readonly<{
   listSyncRuns: (connectionId?: string) => readonly SyncRun[]
   readBackfillStates: (connectionId: string, marketKind?: TradeBackfillState['marketKind']) => readonly TradeBackfillState[]
   writeBackfillState: (state: TradeBackfillState) => void
+  /** 只删超期 sync_runs（超过 90 天或每连接超过 200 条），不碰账本/复盘/版本/元数据。 */
+  pruneSyncRuns: (nowIso: string, maxAgeDays?: number, perConnectionMax?: number) => number
   close: () => void
 }>
 
@@ -423,6 +425,39 @@ export function createTradeLedgerStore(filePath: string): TradeLedgerStore {
           completed_at = excluded.completed_at, updated_at = excluded.updated_at`)
         .run(state.connectionId, state.exchangeId, state.marketKind, state.symbolKey,
           state.earliestTradeId, state.earliestAt, state.completedAt, state.updatedAt)
+    },
+
+    pruneSyncRuns: (nowIso, maxAgeDays = 90, perConnectionMax = 200) => {
+      const nowMs = Date.parse(nowIso)
+      let deleted = 0
+      db.exec('BEGIN IMMEDIATE')
+      try {
+        if (Number.isFinite(nowMs)) {
+          const cutoff = new Date(nowMs - maxAgeDays * 24 * 60 * 60 * 1_000).toISOString()
+          const result = db.prepare('DELETE FROM sync_runs WHERE started_at < ?').run(cutoff)
+          deleted += count(result.changes)
+        }
+        const connections = db.prepare('SELECT DISTINCT connection_id, exchange_id FROM sync_runs').all() as Row[]
+        for (const row of connections) {
+          const keep = db.prepare(`SELECT run_id FROM sync_runs WHERE connection_id = ? AND exchange_id = ?
+            ORDER BY started_at DESC, run_id DESC LIMIT ?`)
+            .all(text(row, 'connection_id'), text(row, 'exchange_id'), perConnectionMax) as Row[]
+          const keepIds = keep.map((item) => text(item, 'run_id'))
+          const all = db.prepare('SELECT run_id FROM sync_runs WHERE connection_id = ? AND exchange_id = ?')
+            .all(text(row, 'connection_id'), text(row, 'exchange_id')) as Row[]
+          for (const item of all) {
+            const id = text(item, 'run_id')
+            if (keepIds.includes(id)) continue
+            const result = db.prepare('DELETE FROM sync_runs WHERE run_id = ?').run(id)
+            deleted += count(result.changes)
+          }
+        }
+        db.exec('COMMIT')
+      } catch (error) {
+        db.exec('ROLLBACK')
+        throw error
+      }
+      return deleted
     },
 
     close: () => { db.close() }

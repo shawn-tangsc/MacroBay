@@ -101,8 +101,11 @@ describe('午马 v2 身份与声明（B0）', () => {
     expect(retrospectActorDeclaration.enabled).toBe(true)
     expect(retrospectActorDeclaration.writePoints).toEqual(['W1'])
     expect(retrospectActorDeclaration.eventKinds).toEqual(['work'])
-    expect(retrospectActorDeclaration.titleKeys).toEqual(['pages.intelligence.portal.dashboard.workLog.title.horse.snapshot'])
-    expect(retrospectActorDeclaration.detailRef).toEqual(['snapshot'])
+    expect(retrospectActorDeclaration.titleKeys).toEqual([
+      'pages.intelligence.portal.dashboard.workLog.title.horse.snapshot',
+      'pages.intelligence.portal.dashboard.workLog.title.horse.ledger'
+    ])
+    expect(retrospectActorDeclaration.detailRef).toEqual(['snapshot', 'run'])
     expect(retrospectActorDeclaration.explicitlyExcluded).toContain('B2')
   })
 
@@ -126,7 +129,12 @@ describe('午马 v2 身份与声明（B0）', () => {
       primary: true,
       data: { entrypoints: ['get_portfolio_snapshot'] }
     }])
-    expect(retrospectCapabilityManifest.jobs).toEqual([{ id: 'retrospect.snapshot-refresh' }])
+    expect(retrospectCapabilityManifest.jobs).toEqual([
+      { id: 'retrospect.snapshot-refresh' },
+      { id: 'retrospect.trade-sync' },
+      { id: 'retrospect.trade-reconcile' },
+      { id: 'retrospect.retention-prune' }
+    ])
   })
 
   it('B3-3a 方法 16 条：出口 IP、持仓快照与交易列表/详情读进入读方法常量与 manifest ipc', () => {

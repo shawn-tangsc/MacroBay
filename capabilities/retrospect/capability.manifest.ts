@@ -16,7 +16,10 @@ import {
   RETROSPECT_HORSE_AGENT_ID, retrospectAgentDeclarations, type RetrospectAgentDeclaration
 } from './agents/roles'
 import { RETROSPECT_B1_METHODS } from './contracts/methods'
-import { RETROSPECT_SNAPSHOT_JOB_ID } from './contracts/jobs'
+import {
+  RETROSPECT_RETENTION_PRUNE_JOB_ID, RETROSPECT_SNAPSHOT_JOB_ID,
+  RETROSPECT_TRADE_RECONCILE_JOB_ID, RETROSPECT_TRADE_SYNC_JOB_ID
+} from './contracts/jobs'
 
 export { RETROSPECT_HORSE_AGENT_ID, retrospectAgentDeclarations, type RetrospectAgentDeclaration }
 
@@ -71,7 +74,12 @@ export const retrospectCapabilityManifest: RetrospectCapabilityManifest = Object
   }),
   ipc: Object.freeze(RETROSPECT_B1_METHODS.map((method) => Object.freeze({ id: method, channel: method }))),
   /** B2-C：每连接账户快照任务（运行期按连接生成定义并注册/注销）。 */
-  jobs: Object.freeze([Object.freeze({ id: RETROSPECT_SNAPSHOT_JOB_ID })]),
+  jobs: Object.freeze([
+    Object.freeze({ id: RETROSPECT_SNAPSHOT_JOB_ID }),
+    Object.freeze({ id: RETROSPECT_TRADE_SYNC_JOB_ID }),
+    Object.freeze({ id: RETROSPECT_TRADE_RECONCILE_JOB_ID }),
+    Object.freeze({ id: RETROSPECT_RETENTION_PRUNE_JOB_ID })
+  ]),
   /** B2-A：驾驶舱抽屉唯一实现（首页节点、殿里 `SurfaceHost`、产品顶部按钮同一只抽屉）。 */
   surfaces: Object.freeze([
     Object.freeze({

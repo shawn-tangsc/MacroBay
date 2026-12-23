@@ -117,7 +117,7 @@ describe('retrospect 运行时装配（B1）', () => {
     })
   })
 
-  it('jobRuntime 存在时注册快照 handler；start 按当前状态同步排期（无启用连接时零定义）', async () => {
+  it('jobRuntime 存在时注册快照/交易/清理 handler 与读口；start 按当前状态同步排期（无连接时只有保留期清理）', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'retrospect-runtime-'))
     dirs.push(dir)
     const registered = new Map<string, (payload: unknown) => unknown>()
@@ -137,8 +137,13 @@ describe('retrospect 运行时装配（B1）', () => {
       }
     } as unknown as CapabilityRuntimePorts)
     expect(handlers.has('retrospect.snapshot-refresh')).toBe(true)
+    expect(handlers.has('retrospect.trade-sync')).toBe(true)
+    expect(handlers.has('retrospect.trade-reconcile')).toBe(true)
+    expect(handlers.has('retrospect.retention-prune')).toBe(true)
     expect(registered.has('retrospect.getPortfolioSnapshot')).toBe(true)
+    expect(registered.has('retrospect.listTrades')).toBe(true)
+    expect(registered.has('retrospect.getTradeDetail')).toBe(true)
     await lifecycle!.start()
-    expect(schedules.size).toBe(0)
+    expect([...schedules.keys()]).toEqual(['retrospect.retention-prune'])
   })
 })

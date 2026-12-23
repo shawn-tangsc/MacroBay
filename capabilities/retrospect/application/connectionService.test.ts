@@ -484,6 +484,7 @@ describe('retrospect 连接服务（B1）', () => {
           readAt: '', trade: null, versions: [], executionLinks: [], incomeLinks: [],
           unassignedIncome: [], historyCoverage: []
         }),
+        pruneSyncRuns: async () => 0,
         close: () => undefined
       })
     })
