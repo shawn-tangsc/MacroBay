@@ -2,7 +2,7 @@
  * 殿的 zsh 监听帧：**主进程纯内存环形缓冲，不是记录**（设计 §9.5）。
  *
  * - 上限 `HALL_STREAM_LIMIT = 100`：满了丢最旧；`seq` 进程内从 1 自增，退出应用即空；
- * - 结构只有 `{ seq, at, text, parts?, roleColor?, routine? }`；写入只走 `appendHallLine`；
+ * - 结构只有 `{ seq, at, text, parts?, roleColor?, actorKey?, routine? }`；写入只走 `appendHallLine`；
  * - **写的一刻脱敏一次**：不带 token/凭据、不带本机绝对路径、不带正文（换行抹平 + 截断上限），
  *   读口与推送都读同一份干净内容；
  * - 不落库、不建表、不迁移、不做清理；与 `workLogPolicy` 的保留参数互不引用；

@@ -416,7 +416,7 @@ export function HomePage({
                   </div>
                 </section>
               ))}
-              {hasMoreTasks === true && onLoadEarlier !== undefined ? (
+              {hasMoreTasks === true && tasksError === undefined && tasksLoading !== true && onLoadEarlier !== undefined ? (
                 <Button size="small" className="ant-secondary-button mbh-earlier" disabled={loadingEarlier === true} onClick={onLoadEarlier}>
                   {copy.panels.loadEarlier}
                 </Button>

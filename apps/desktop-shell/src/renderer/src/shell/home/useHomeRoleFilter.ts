@@ -80,6 +80,7 @@ export function useHomeRoleFilter(input: Readonly<{
     loadRoleFirstPage(actorId)
   }, [commitRoleView, loadRoleFirstPage])
 
+  /** 重试筛选：首屏或加载更早失败后统一重拉该角色第一页（失败态不渲染「加载更早」）。 */
   const retryRole = useCallback((): void => {
     const actorId = roleViewRef.current?.actorId
     if (actorId !== undefined) loadRoleFirstPage(actorId)

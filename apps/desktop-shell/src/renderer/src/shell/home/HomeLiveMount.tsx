@@ -379,7 +379,10 @@ export function HomeLiveMount(props: Readonly<{
         onLoadEarlier={loadOlder}
         {...(roleView === null
           ? { hasMoreTasks: state.hasMore, loadingEarlier: loadingOlder }
-          : { hasMoreTasks: roleView.hasMore, loadingEarlier: roleView.loadingOlder })}
+          : {
+              hasMoreTasks: roleView.status === 'ready' ? roleView.hasMore : false,
+              loadingEarlier: roleView.loadingOlder
+            })}
         onOpenTask={openTask}
         selectedTaskId={detail?.workKey ?? openKey}
         headerActions={<HomeHeaderActionsMount />}

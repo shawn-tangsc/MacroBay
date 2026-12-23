@@ -49,4 +49,17 @@ describe('beginSourceCollectionStreamLine', () => {
     beginSourceCollectionStreamLine({ sourceId: 'known-source', sourceName: '备用名' }, deps).skip()
     expect(readHallLines()[0]?.text).toBe('申猴 · 定时采集 · 备用名 · 已跳过')
   })
+
+  it('actorKeyOf 有值时 finish / fail / skip 三种结果行都带 actorKey', () => {
+    const keyedDeps: SourceCollectionStreamLineDeps = {
+      ...deps,
+      actorKeyOf: (sourceId) => (sourceId === 'known-source' ? 'zodiac-monkey' : undefined)
+    }
+    beginSourceCollectionStreamLine({ sourceId: 'known-source' }, keyedDeps).finish()
+    beginSourceCollectionStreamLine({ sourceId: 'known-source' }, keyedDeps).fail({ reasonCode: 'collect-failed' })
+    beginSourceCollectionStreamLine({ sourceId: 'known-source' }, keyedDeps).skip()
+    const lines = readHallLines()
+    expect(lines).toHaveLength(3)
+    expect(lines.map((line) => line.actorKey)).toEqual(['zodiac-monkey', 'zodiac-monkey', 'zodiac-monkey'])
+  })
 })

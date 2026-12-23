@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 
+import { installLegacyCalendarPorts } from './installCalendarPorts'
 import {
   calendarNotificationAuthor,
   calendarNotificationSentence,
@@ -16,6 +18,7 @@ import {
 
 afterEach(() => {
   resetCalendarPortsForTest()
+  resetHallStreamForTests()
   vi.restoreAllMocks()
 })
 
@@ -56,6 +59,15 @@ describe('event-watch calendar ports', () => {
     const events = warn.mock.calls.map((call) => String(call[0]))
     expect(events).toContain('calendar-notification-copy-port-unregistered')
     expect(events).toContain('calendar-notification-author-port-unregistered')
+  })
+
+  it('installLegacyCalendarPorts 装配的采集流水写点把 macro-calendar-* 映射为 zodiac-ox', () => {
+    installLegacyCalendarPorts()
+    emitCalendarStreamLine({ sourceId: 'macro-calendar-fed', outcome: 'completed', added: 1 })
+    const lines = readHallLines()
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatchObject({ actorKey: 'zodiac-ox', routine: true })
+    expect(lines[0]?.text).toContain('丑牛')
   })
 
   it('forwards notification copy and author to bound ports', () => {

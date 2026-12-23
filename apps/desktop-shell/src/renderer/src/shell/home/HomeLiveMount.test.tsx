@@ -708,4 +708,49 @@ describe('首页真实模式：三态与数据', () => {
     expect(dom.querySelectorAll('.mbh-term .mbh-row')).toHaveLength(2)
     expect(dom.querySelector('.mbh-term')?.textContent).toContain('line-b')
   })
+
+  it('筛选视图里加载更早失败：不渲染点了无反应的「加载更早」；重试重拉该角色第一页并恢复', async () => {
+    const listCalls: Array<Record<string, unknown> | undefined> = []
+    let roleOlderFailed = false
+    const fake = fakeLive({
+      list: async (input) => {
+        listCalls.push(input as Record<string, unknown> | undefined)
+        const actorKeys = (input as { actorKeys?: readonly string[] } | undefined)?.actorKeys
+        if (actorKeys?.includes('lead-a')) {
+          if (typeof (input as { beforeSeq?: number } | undefined)?.beforeSeq === 'number') {
+            roleOlderFailed = true
+            throw new Error('older failed')
+          }
+          return pageOf([itemOf(10, { actorKey: 'lead-a' })], { hasMore: true, nextBeforeSeq: 10 })
+        }
+        return pageOf([itemOf(10, { actorKey: 'lead-a' })])
+      }
+    })
+    const dom = await render(fake.ports)
+    const roleCard = (): HTMLButtonElement =>
+      [...dom.querySelectorAll<HTMLButtonElement>('.mbh-card')]
+        .find((node) => node.querySelector('.mbh-cn')?.textContent === '甲')!
+    const earlierButton = (): HTMLButtonElement | undefined =>
+      [...dom.querySelectorAll<HTMLButtonElement>('button')]
+        .find((button) => button.textContent?.includes(platformText['zh-CN'].home.panels.loadEarlier))
+    await act(async () => { roleCard().click() })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(earlierButton()).toBeDefined()
+    await act(async () => { earlierButton()!.click() })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(roleOlderFailed).toBe(true)
+    expect(dom.querySelector('.mbh-tasks [data-state="error"]')).not.toBeNull()
+    expect(earlierButton()).toBeUndefined()
+    await act(async () => {
+      const retry = [...dom.querySelectorAll<HTMLButtonElement>('.mbh-tasks button')]
+        .find((button) => button.textContent?.includes('重试'))
+      expect(retry).toBeDefined()
+      retry!.click()
+    })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(dom.querySelector('.mbh-tasks [data-state="error"]')).toBeNull()
+    expect(dom.querySelectorAll('.mbh-task')).toHaveLength(1)
+    expect(listCalls.filter((call) => (call?.actorKeys as string[] | undefined)?.[0] === 'lead-a'
+      && (call as { beforeSeq?: number } | undefined)?.beforeSeq === undefined).length).toBeGreaterThanOrEqual(2)
+  })
 })

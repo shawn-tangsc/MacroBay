@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
+import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 
 import type { JobContext } from '@platform/jobs'
 
@@ -159,4 +160,37 @@ describe('日历后台作业装配：时间补齐', () => {
     expect(table).toBeUndefined()
     db.close()
   })
+
+  it('采集作业写点的 zsh 流水把 macro-calendar-* 映射为 zodiac-ox', async () => {
+    resetHallStreamForTests()
+    const db = database()
+    const handlers = new Map<string, (payload: unknown, context: JobContext) => Promise<void>>()
+    createMacroCalendarJobsWiring({
+      jobRuntime: {
+        registerHandler: (handlerId: string, handler: (payload: unknown, context: JobContext) => Promise<void>) => {
+          handlers.set(handlerId, handler)
+        },
+        setSchedule: () => undefined, removeSchedule: () => undefined,
+        enqueueStartup: async () => ({ id: 'x' }), enqueueDefinition: async () => ({ id: 'x' }),
+        getRun: () => undefined
+      } as never,
+      profiles: { list: async () => [{ providerId: 'macro-calendar-fed', enabled: true }] } as never,
+      health: { collectAndUpdateHealth: async ({ descriptorId }: { descriptorId: string }) => ({
+        providerId: 'macro-calendar-fed', descriptorId, state: 'updated', healthStatus: 'healthy',
+        consecutiveFailures: 0
+      }) } as never,
+      database: db,
+      readActual: async () => undefined
+    })
+    const handler = handlers.get(macroCalendarScheduleJobPolicy.handlerId)
+    expect(handler).toBeTypeOf('function')
+    await handler!({}, { jobRunId: 'run-key', signal: new AbortController().signal } as JobContext)
+    const lines = readHallLines()
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatchObject({ actorKey: 'zodiac-ox', routine: true })
+    expect(lines[0]?.text).toContain('丑牛')
+    resetHallStreamForTests()
+    db.close()
+  })
+
 })
