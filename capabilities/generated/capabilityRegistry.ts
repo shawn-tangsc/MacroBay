@@ -1675,7 +1675,7 @@ export const capabilityRegistry = [
           "color": "green",
           "order": 606,
           "skills": ["publish-material", "capability-map", "plain-speech"],
-          "tools": ["get_news_material", "get_news_sentiment_item", "get_latest_conclusion", "get_cross_asset_snapshot", "get_macro_market_snapshot", "get_daily_pulse", "get_evidence_excerpt", "query_macro_calendar", "get_policy_path", "get_source_health"],
+          "tools": ["get_news_material", "get_news_sentiment_item", "get_latest_conclusion", "get_cross_asset_snapshot", "get_macro_market_snapshot", "get_daily_pulse", "get_evidence_excerpt", "query_macro_calendar", "get_policy_path", "get_source_health", "get_blogger_posts"],
           "description": "梳理素材：按《梳理素材》的表用只读工具取各线已落库的结论，必要时上网找原文、链接与发布时间；只出素材单（七项，缺的写清），不判能不能出、不判稿子过不过、不写正文、不判深评。",
           "personaLine": "你只做素材单：先判这次写什么，再按《梳理素材》的表去对应那条线取；每条带来源与时点，上网找来的必须带链接与抓取时刻；缺的写「缺：哪项＋为什么」，不判能不能出、不判过不过、不写正文、不判深评。说话与素材单都**干净利落**：短、直说、不铺陈、不啰嗦、不堆废话，能一句说完不说两句。",
           "builtinTools": ["web_fetch", "web_search"],
