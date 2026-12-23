@@ -65,9 +65,10 @@ describe('丑牛 · 事件工作台：形状与口径', () => {
     expect(source).not.toContain('Maximize2')
     expect(source).toContain('className="clock-panel"')
     // 工作台的全局 reset 与颜色 token 不能压到共享卡内部：压到就会把光字牌、描边、内距改掉。
+    // 排除必须包在 :where() 里：裸 :not(复杂选择器) 会把 reset 的特异度抬到 (0,4,0)，压掉全页自己的边距。
     const workbenchCss = readFileSync(join(DIR, 'oxWorkbench.css'), 'utf8')
-    expect(workbenchCss).toContain('.ox-workbench :not(.ox-clock-card):not(.ox-clock-card *)')
-    expect(workbenchCss).toContain('.ox-workbench button:not(.ox-clock-card *)')
+    expect(workbenchCss).toContain('.ox-workbench :where(:not(.ox-clock-card):not(.ox-clock-card *))')
+    expect(workbenchCss).toContain('.ox-workbench button:where(:not(.ox-clock-card *))')
     expect(workbenchCss).not.toMatch(/\.ox-workbench\s+\.mi-clock\s*\{/u)
     const clockCss = readFileSync(join(DIR, 'oxWorkbenchClock.css'), 'utf8')
     expect(clockCss).not.toMatch(/\.mi-clock[^{]*\{/u)
