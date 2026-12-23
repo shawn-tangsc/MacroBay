@@ -5,3 +5,4 @@
 export { DragonWorkbenchPageEntry } from './workbench/DragonWorkbenchPageEntry'
 export { DragonWorkbenchStaticView } from './workbench/DragonWorkbenchStaticView'
 export { EventTradeConclusionCard } from './home/EventTradeConclusionCard'
+export { createEventTradeClient, eventTradeClient } from './read/eventTradeClient'

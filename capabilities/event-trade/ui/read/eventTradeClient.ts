@@ -1,0 +1,69 @@
+/**
+ * 事件交易 · 渲染层读口 client（四个只读查询）。
+ * 经平台 `invokeRegisteredMethod` 走 IPC；调用失败/答复形状不对一律回 unavailable，不当空态。
+ */
+import { invokeRegisteredMethod } from '@platform/desktop/ipc/invokeRegisteredMethod'
+
+import { EVENT_TRADE_PUBLIC_QUERY_METHODS } from '../../contracts/publicQueryMethods'
+import type {
+  CurrentEventTradesView,
+  EventTradeDetailView,
+  EventTradeRecordsView,
+  HomeEventTradeConclusionCard
+} from '../../contracts/eventTradeRecords'
+
+type Invoke = (method: string, payload?: unknown) => Promise<unknown>
+
+const unavailable = Object.freeze({ state: 'unavailable' as const, reason: 'invoke-failed' })
+
+function isObjectWithState(raw: unknown): raw is { state: string } {
+  return raw !== null && typeof raw === 'object' && typeof (raw as { state?: unknown }).state === 'string'
+}
+
+export function createEventTradeClient(invoke: Invoke = invokeRegisteredMethod) {
+  const call = async <T,>(method: string, payload: unknown, allowed: readonly string[], fallback: T): Promise<T> => {
+    try {
+      const raw = await invoke(method, payload)
+      if (!isObjectWithState(raw) || !allowed.includes(raw.state)) return fallback
+      return raw as T
+    } catch {
+      return fallback
+    }
+  }
+  return {
+    queryCurrentTrades(asOf: string): Promise<CurrentEventTradesView> {
+      return call(
+        EVENT_TRADE_PUBLIC_QUERY_METHODS.queryCurrentEventTrades,
+        { asOf },
+        ['available', 'empty', 'unavailable'],
+        unavailable as CurrentEventTradesView
+      )
+    },
+    queryRecords(): Promise<EventTradeRecordsView> {
+      return call(
+        EVENT_TRADE_PUBLIC_QUERY_METHODS.queryEventTradeRecords,
+        {},
+        ['available', 'empty', 'unavailable'],
+        unavailable as EventTradeRecordsView
+      )
+    },
+    queryDetail(input: Readonly<{ recordId: string; version?: number; asOf?: string }>): Promise<EventTradeDetailView> {
+      return call(
+        EVENT_TRADE_PUBLIC_QUERY_METHODS.queryEventTradeDetail,
+        input,
+        ['available', 'unavailable'],
+        unavailable as EventTradeDetailView
+      )
+    },
+    queryHomeConclusionCard(asOf: string): Promise<HomeEventTradeConclusionCard> {
+      return call(
+        EVENT_TRADE_PUBLIC_QUERY_METHODS.queryHomeEventTradeConclusionCard,
+        { asOf },
+        ['available', 'empty', 'unavailable'],
+        unavailable as HomeEventTradeConclusionCard
+      )
+    }
+  }
+}
+
+export const eventTradeClient = createEventTradeClient()
