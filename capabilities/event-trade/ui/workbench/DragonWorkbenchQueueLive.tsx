@@ -35,16 +35,19 @@ function stateLabel(row: MacroReleaseRow, nowMs: number): string {
  */
 export function DragonWorkbenchQueueLive(): ReactElement {
   const formatTime = useShellTimeFormat()
-  // 页头写「未来 7 天 · 最近 24 小时」：过去 24 小时已发布的一级事件也要在队列里，不能只查未来。
-  const { view, reload } = useMacroReleaseWindow(7, 1)
+  // 日程队列只看未来 7 天；过去已发布的场次不进队列（用户 2026-12-24：怎么是过去的事件？）。
+  const { view, reload } = useMacroReleaseWindow(7)
   const nowMs = Date.now()
   const rows = view.state === 'available'
-    ? view.releases.filter((row) => row.eligibility.eligible).sort((left, right) => eventTimeMs(left) - eventTimeMs(right))
+    ? view.releases
+      .filter((row) => row.eligibility.eligible)
+      .filter((row) => eventTimeMs(row) >= nowMs - 60_000)
+      .sort((left, right) => eventTimeMs(left) - eventTimeMs(right))
     : []
 
   return (
     <>
-      <div className="panel-h"><h2>事件队列</h2><span className="h-right">未来 7 天 · 最近 24 小时</span></div>
+      <div className="panel-h"><h2>事件队列</h2><span className="h-right">未来 7 天</span></div>
       <div className="q-body">
         <div className="q-col">
           <div className="q-list">

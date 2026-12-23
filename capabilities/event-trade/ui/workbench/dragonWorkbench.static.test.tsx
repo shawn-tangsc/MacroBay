@@ -250,7 +250,7 @@ describe('辰龙工作台静态页', () => {
     expect(dom.querySelectorAll('#crew .member')).toHaveLength(0)
   })
 
-  it('事件队列把最近 24 小时已发布的一级事件也查出来', async () => {
+  it('事件队列只查未来 7 天，过去 24 小时已发布的事件不进队列', async () => {
     const calls: Array<{ from: string; to: string }> = []
     const past = new Date(Date.now() - 10 * 60 * 60 * 1_000).toISOString()
     vi.spyOn(eventTradeClient, 'queryMacroReleases').mockImplementation(async (input) => {
@@ -269,9 +269,9 @@ describe('辰龙工作台静态页', () => {
     })
     const dom = remount(() => createElement(DragonWorkbenchPageEntry))
     await flush()
-    const queueCall = calls.find((call) => Date.now() - Date.parse(call.from) > 23 * 60 * 60 * 1_000 && Date.now() - Date.parse(call.from) < 25 * 60 * 60 * 1_000)
-    expect(queueCall).not.toBeUndefined()
-    expect(dom.querySelector('#queue')?.textContent).toContain('11 月核心 PCE 年率')
+    expect(calls.length).toBeGreaterThan(0)
+    for (const call of calls) expect(Date.parse(call.from)).toBeGreaterThanOrEqual(Date.now() - 5_000)
+    expect(dom.querySelector('#queue')?.textContent).not.toContain('核心 PCE')
   })
 
   it('FOMC 轮播卡显示市场定价 / 政策区间 / SEP，不拿数据类的市场预期与前值占位', async () => {
