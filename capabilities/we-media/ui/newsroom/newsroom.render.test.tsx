@@ -464,6 +464,29 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
     expect(el.querySelector('#detail .cand-detail')).toBeNull()
     expect(el.textContent ?? '').toContain('点选候选素材、候选观点、在编订单或已发成帖，查看详情')
   })
+
+  it('新候选入池排到首位后，仍在池的选中项保持且详情编号同步为卡片当前编号', async () => {
+    let material: CandidateBoardRow[] = [cand('cand-old')]
+    const { client, emit } = candidateClient({ rows: [], board: async () => boardOf(material) })
+    const el = renderPage(client)
+    await settle()
+    act(() => { (el.querySelector('#matPool .cand[data-i="0"]') as HTMLButtonElement).click() })
+    await settle()
+    expect(el.querySelector('#detail .cd-pos')?.textContent).toContain('1 / 1')
+    expect(el.querySelector('#detail .cand-detail .cand-no')?.textContent)
+      .toBe(el.querySelector('#matPool .cand[data-i="0"] .cand-no')?.textContent)
+
+    material = [cand('cand-new'), cand('cand-old')]
+    act(() => { emit() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    // 选中的仍是旧候选：卡片现在在第 2 位，详情编号与卡片一致。
+    expect(el.querySelector('#matPool .cand[data-i="0"] .cand-text')?.textContent).toBe('候选 cand-new')
+    expect(el.querySelector('#matPool .cand[data-i="1"] .cand-text')?.textContent).toBe('候选 cand-old')
+    expect(el.querySelector('#detail .cd-pos')?.textContent).toContain('2 / 2')
+    expect(el.querySelector('#detail .cand-detail .cand-no')?.textContent)
+      .toBe(el.querySelector('#matPool .cand[data-i="1"] .cand-no')?.textContent)
+  })
 })
 
 afterEach(() => {

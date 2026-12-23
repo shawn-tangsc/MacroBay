@@ -209,13 +209,27 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     if (selection.kind !== 'candidate') return
     const poolState = selection.pool === 'material' ? candidateMaterial : candidateView
     if (poolState.state === 'loading' || poolState.state === 'error') return
-    const stillInPool = poolState.state === 'real'
-      ? selection.id !== undefined && poolState.items.some((item) => item.id === selection.id)
-      : selection.id === undefined
-    if (stillInPool) return
-    candidateDetailRequestRef.current += 1
-    setCandidateDetail({ state: 'empty' })
-    setSelection(defaultSelectionOf(board.state === 'ready' ? board.rows : []))
+    const clear = (): void => {
+      candidateDetailRequestRef.current += 1
+      setCandidateDetail({ state: 'empty' })
+      setSelection(defaultSelectionOf(board.state === 'ready' ? board.rows : []))
+    }
+    if (poolState.state === 'real') {
+      if (selection.id === undefined) {
+        clear()
+        return
+      }
+      const currentIndex = poolState.items.findIndex((item) => item.id === selection.id)
+      if (currentIndex < 0) {
+        clear()
+        return
+      }
+      // 仍在池里但排序变化（新候选入池/旧候选离池）：下标同步到当前项，详情编号与卡片编号一致。
+      if (currentIndex !== selection.index) setSelection({ ...selection, index: currentIndex })
+      return
+    }
+    // 池回到示例态：带 id 的真实选中清掉；无 id 的示例选中保留。
+    if (selection.id !== undefined) clear()
   }, [selection, candidateMaterial, candidateView, board])
 
   useEffect(() => {
