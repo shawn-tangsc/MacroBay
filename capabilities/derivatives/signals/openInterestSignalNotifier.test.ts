@@ -67,12 +67,12 @@ describe('open interest signal notification', () => {
     expect(request.titleParams).toBeUndefined()
     expect(request.rendered).toEqual({
       'zh-CN': {
-        title: '确认 / 记录｜BTC 多头爆仓加剧',
+        title: '🐶 戌狗 · 确认 / 记录｜BTC 多头爆仓加剧',
         body: '多头被强制平仓：15 分钟跌 2.7%（强阈值 2.5%），成交放大 3.4 倍，规模约 74 亿美元',
         reason: '规则命中，且读数达到这条规则的阈值。'
       },
       'en-US': {
-        title: 'Confirmed / recorded · BTC long liquidations deepened',
+        title: '🐶 Dog · Confirmed / recorded · BTC long liquidations deepened',
         body: 'Longs forced out: down 2.7% in 15 min (strong threshold 2.5%), volume 3.4×, about $7.4B',
         reason: 'A rule matched and the reading reached its threshold.'
       }
@@ -110,7 +110,7 @@ describe('open interest signal notification', () => {
     await notify()
     const request = submit.mock.calls[0]![0]
     expect(request.signalSeverity).toBe('medium')
-    expect(request.rendered?.['zh-CN']!.title).toBe('确认 / 记录｜BTC 多头爆仓')
+    expect(request.rendered?.['zh-CN']!.title).toBe('🐶 戌狗 · 确认 / 记录｜BTC 多头爆仓')
     expect(request.rendered?.['zh-CN']!.body).toBe('多头被强制平仓：15 分钟跌 1.6%（阈值 1.5%），成交放大 2.2 倍，规模约 74 亿美元')
     expect(request.rendered?.['en-US']!.body).toBe('Longs forced out: down 1.6% in 15 min (threshold 1.5%), volume 2.2×, about $7.4B')
   })
@@ -181,12 +181,12 @@ describe('the alert names the side that was liquidated', () => {
     const request = submit.mock.calls[0]![0]
     // 方向由规则 id 说死，而这个 id 是从 hint 的 direction 映射来的，不是通知层猜的。
     expect(request.dedupeVars).toMatchObject({ moduleId: 'open-interest', ruleId: 'oi-short-liquidation-proxy', cadence: 'intraday' })
-    expect(request.rendered?.['zh-CN']!.title).toBe('确认 / 记录｜BTC 空头爆仓加剧')
+    expect(request.rendered?.['zh-CN']!.title).toBe('🐶 戌狗 · 确认 / 记录｜BTC 空头爆仓加剧')
     expect(request.rendered?.['zh-CN']!.body).toContain('涨 1.8%')
     // 正文取的是带符号的涨幅（+1.8），不是跌幅（−2.7）：两个数故意不同，取错就红。
     expect(request.rendered?.['zh-CN']!.body).not.toContain('跌')
     expect(request.rendered?.['zh-CN']!.body).not.toContain('2.7%')
-    expect(request.rendered?.['en-US']!.title).toBe('Confirmed / recorded · BTC short liquidations deepened')
+    expect(request.rendered?.['en-US']!.title).toBe('🐶 Dog · Confirmed / recorded · BTC short liquidations deepened')
     expect(request.rendered?.['en-US']!.body).toContain('up 1.8%')
     expect(request.rendered?.['en-US']!.body).not.toMatch(/down|fell/iu)
     // 英文那份不许回落到中文：出现汉字就说明它读了另一张表。
@@ -199,7 +199,7 @@ describe('the alert names the side that was liquidated', () => {
     })
     await notify()
     expect(submit.mock.calls[0]![0].signalSeverity).toBe('medium')
-    expect(submit.mock.calls[0]![0].rendered?.['zh-CN']!.title).toBe('确认 / 记录｜BTC 空头爆仓')
+    expect(submit.mock.calls[0]![0].rendered?.['zh-CN']!.title).toBe('🐶 戌狗 · 确认 / 记录｜BTC 空头爆仓')
     expect(submit.mock.calls[0]![0].rendered?.['zh-CN']!.body).toContain('涨 0.9%（阈值 1.5%）')
   })
 

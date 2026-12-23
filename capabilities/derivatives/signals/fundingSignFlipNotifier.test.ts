@@ -44,8 +44,8 @@ describe('funding sign flip notification', () => {
     // 0.007514 走一位小数会印成 `0.0%`，正文等于没写；四位有效数字才印得出来。
     expect(rendered['zh-CN']!.body).toBe('前值 −0.000422% → 现值 +0.007514%（11-28 08:00 GMT+8 结算）；费率由负转正，多头开始向空头付费')
     expect(rendered['en-US']!.body).toBe('−0.000422% → +0.007514% at the 11-28 08:00 GMT+8 settlement; funding turned positive, so longs now pay shorts')
-    expect(rendered['zh-CN']!.title).toBe('确认 / 记录｜ETH 资金费率转正')
-    expect(rendered['en-US']!.title).toBe('Confirmed / recorded · ETH funding turned positive')
+    expect(rendered['zh-CN']!.title).toBe('🐶 戌狗 · 确认 / 记录｜ETH 资金费率转正')
+    expect(rendered['en-US']!.title).toBe('🐶 Dog · Confirmed / recorded · ETH funding turned positive')
     for (const language of ['zh-CN', 'en-US'] as const) {
       expect(rendered[language]!.body).not.toContain('0.0%')
       expect(rendered[language]!.body).not.toContain('−-')
@@ -57,7 +57,7 @@ describe('funding sign flip notification', () => {
       values: { ratePct: -0.000422, previousRatePct: 0.007514, turnedSign: -1 }
     }), 'Asia/Shanghai')
     const rendered = request!.rendered!
-    expect(rendered['zh-CN']!.title).toBe('确认 / 记录｜ETH 资金费率转负')
+    expect(rendered['zh-CN']!.title).toBe('🐶 戌狗 · 确认 / 记录｜ETH 资金费率转负')
     expect(rendered['zh-CN']!.body).toBe('前值 +0.007514% → 现值 −0.000422%（11-28 08:00 GMT+8 结算）；费率由正转负，空头开始向多头付费')
     expect(rendered['en-US']!.body).toBe('+0.007514% → −0.000422% at the 11-28 08:00 GMT+8 settlement; funding turned negative, so shorts now pay longs')
   })
