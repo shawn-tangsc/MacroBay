@@ -84,8 +84,8 @@
     "pricing pricing"
     "macro macro" !important;}
 
-/* 平台 tabs.css 的 .tabs 带 flex-direction:column；工作台这两个页签是横排按钮，必须显式改回 row */
-.dragon-wb .tabs{flex-direction:row;flex-wrap:nowrap;}
+/* 平台分段选择组件承载「现在 / 记录」页签：宿主只负责横排，样式归平台 Segmented */
+.dragon-wb .dw-tabs-host{display:inline-flex;align-items:center;min-width:0;}
 
 /* 接下来事件头压成一行：标题 + 级别 + 日期/倒计时/状态同排，右侧对齐，不再折成两行 */
 .dragon-wb.is-land #scen .scen-title,
