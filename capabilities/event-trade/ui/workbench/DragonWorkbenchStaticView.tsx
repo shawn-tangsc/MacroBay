@@ -12,6 +12,7 @@ import monkeyHeadUrl from './assets/monkey-head.png'
 import oxHeadUrl from './assets/ox-head.png'
 import ratHeadUrl from './assets/rat-head.png'
 import tigerHeadUrl from './assets/tiger-head.png'
+import { DragonWorkbenchCrew } from './DragonWorkbenchCrew'
 import { DragonWorkbenchMacroLive } from './DragonWorkbenchMacroLive'
 import { DragonWorkbenchNowLive } from './DragonWorkbenchNowLive'
 import { DragonWorkbenchRecordsLive } from './DragonWorkbenchRecordsLive'
@@ -54,6 +55,7 @@ export function DragonWorkbenchStaticView({ resolveText }: DragonWorkbenchStatic
   const [recordsCountHost, setRecordsCountHost] = useState<HTMLElement | null>(null)
   const [stageHost, setStageHost] = useState<HTMLElement | null>(null)
   const [scenHost, setScenHost] = useState<HTMLElement | null>(null)
+  const [crewHost, setCrewHost] = useState<HTMLElement | null>(null)
   const [queueHost, setQueueHost] = useState<HTMLElement | null>(null)
   const [nowTabsHost, setNowTabsHost] = useState<HTMLElement | null>(null)
   const [recordsTabsHost, setRecordsTabsHost] = useState<HTMLElement | null>(null)
@@ -93,9 +95,14 @@ export function DragonWorkbenchStaticView({ resolveText }: DragonWorkbenchStatic
     setRecordsCountHost(node.querySelector<HTMLElement>('#recordsCount'))
     setStageHost(node.querySelector<HTMLElement>('#stageKpis'))
     setScenHost(node.querySelector<HTMLElement>('#scenLive'))
+    setCrewHost(node.querySelector<HTMLElement>('#crewLive'))
     setQueueHost(node.querySelector<HTMLElement>('#queueLive'))
     setNowTabsHost(node.querySelector<HTMLElement>('#nowTabs'))
     setRecordsTabsHost(node.querySelector<HTMLElement>('#recordsTabs'))
+    // 清掉旧版无事件隐藏留下的 hidden / is-no-scen，卡片不再空占网格行。
+    const scenSection = node.querySelector<HTMLElement>('#scen')
+    if (scenSection !== null) scenSection.hidden = false
+    node.classList.remove('is-no-scen')
     const stopLiveData = startDragonWorkbenchLiveData(node)
     return () => {
       stopLiveData()
@@ -130,6 +137,7 @@ export function DragonWorkbenchStaticView({ resolveText }: DragonWorkbenchStatic
       {recordsHost === null ? null : createPortal(
         <DragonWorkbenchRecordsLive openDetail={setDetail} countHost={recordsCountHost} />, recordsHost)}
       {stageHost === null ? null : createPortal(<DragonWorkbenchStageLive />, stageHost)}
+      {crewHost === null ? null : createPortal(<DragonWorkbenchCrew />, crewHost)}
       {scenHost === null ? null : createPortal(<DragonWorkbenchScenariosLive />, scenHost)}
       {queueHost === null ? null : createPortal(<DragonWorkbenchQueueLive />, queueHost)}
       {nowTabsHost === null ? null : createPortal(<DragonWorkbenchTabsSwitch value={tab} onChange={setTab} />, nowTabsHost)}

@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 
 import { LoadingState } from '@platform/ui/components/loading'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
@@ -56,6 +56,16 @@ function isUpcoming(row: MacroReleaseRow, fromMs: number): boolean {
 export function DragonWorkbenchScenariosLive(): ReactElement {
   const formatTime = useShellTimeFormat()
   const { view, reload } = useMacroReleaseWindow(14)
+  const headerRef = useRef<HTMLDivElement | null>(null)
+
+  // 旧版曾在没有事件时给 #scen 加 hidden 并给根节点加 is-no-scen；热更新后这些残留会让卡片
+  // 继续被 CSS 隐藏、空出整行高度。挂载时把残留状态清掉，保证卡片始终可见。
+  useEffect(() => {
+    const section = headerRef.current?.closest<HTMLElement>('#scen')
+    if (section == null) return
+    section.removeAttribute('hidden')
+    section.closest('.dragon-wb')?.classList.remove('is-no-scen')
+  }, [])
   const [index, setIndex] = useState(0)
   const fromMs = Date.now() - 60_000
   const events = view.state === 'available'
@@ -66,7 +76,7 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
 
   return (
     <>
-      <div className="panel-h">
+      <div className="panel-h" ref={headerRef}>
         <h2>接下来事件与情景预案 <span>按发布先后</span></h2>
         <span className="h-right scen-nav">
           <button aria-label="上一场事件" className="scen-arrow" data-scen-prev="" type="button" onClick={() => setIndex((at - 1 + events.length) % Math.max(1, events.length))}>‹</button>

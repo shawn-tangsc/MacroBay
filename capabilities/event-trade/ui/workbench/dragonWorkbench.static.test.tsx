@@ -2,7 +2,7 @@
 /**
  * 辰龙工作台静态壳 + 已接真实读口区块：
  *  - 区块顺序：定价背景 → 舞台/Tab → 轮播 → 事件队列 → 宏观读数；
- *  - 小弟区与主页证据图不渲染；
+ *  - 小弟区按设计稿展示两个占位小弟，主页证据图不渲染；
  *  - 现在·纸面建议 / 纸面记录与复盘 / 首页结论卡走 event-trade 读口（此处 mock 客户端）；
  *  - Tab 切换、轮播手动切换、抽屉打开/关闭保持静态页内交互。
  */
@@ -17,6 +17,7 @@ import type { CurrentEventTradeItem, EventTradeDetailView, EventTradeReviewRecor
 import { eventTradeClient } from '../read/eventTradeClient'
 import { EventTradeConclusionCard } from '../home/EventTradeConclusionCard'
 import { DragonWorkbenchPageEntry } from './DragonWorkbenchPageEntry'
+import { DragonWorkbenchScenariosLive } from './DragonWorkbenchScenariosLive'
 
 let container: HTMLDivElement | undefined
 let root: Root | undefined
@@ -188,7 +189,11 @@ describe('辰龙工作台静态页', () => {
     expect(dom.querySelectorAll('#pricing .tiles > .tile')).toHaveLength(6)
     expect(dom.querySelector('#pricing .panel-h')).toBeNull()
     expect(dom.querySelector('#app .toggle')).toBeNull()
-    expect(dom.querySelector('#crew')).toBeNull()
+    expect(dom.querySelectorAll('#crew .member')).toHaveLength(2)
+    expect(dom.querySelector('#crew')?.textContent).toContain('逆鳞 · 读数')
+    expect(dom.querySelector('#crew')?.textContent).toContain('龙须 · 情景')
+    expect(dom.querySelectorAll('#crew .member .av svg')).toHaveLength(2)
+    expect(dom.querySelectorAll('#crew .member .st.idle')).toHaveLength(2)
     expect(dom.querySelector('#evid')).toBeNull()
     expect(dom.querySelector('[data-dragon-workbench="static"]')).not.toBeNull()
     expect(dom.querySelectorAll('#stageKpis .kpi')).toHaveLength(3)
@@ -230,6 +235,21 @@ describe('辰龙工作台静态页', () => {
     expect(scen?.textContent).toContain('接下来事件与情景预案')
     expect(scen?.textContent).not.toContain('没有一级')
     expect(dom.querySelector('#scenIdx')?.textContent).toBe('0 / 0')
+  })
+
+  it('旧版留下的 hidden / is-no-scen 在挂载时被清掉，卡片恢复可见', async () => {
+    const host = document.createElement('div')
+    host.className = 'dragon-wb is-no-scen'
+    host.innerHTML = '<section class="panel" id="scen" hidden><div id="scenLive"></div></section>'
+    document.body.append(host)
+    const target = host.querySelector<HTMLElement>('#scenLive')!
+    const localRoot = createRoot(target)
+    await act(async () => { localRoot.render(createElement(DragonWorkbenchScenariosLive)); await Promise.resolve() })
+    await flush()
+    expect(host.querySelector<HTMLElement>('#scen')?.hidden).toBe(false)
+    expect(host.classList.contains('is-no-scen')).toBe(false)
+    act(() => { localRoot.unmount() })
+    host.remove()
   })
 
   it('现在 · 纸面建议读口为空时是紧凑空态（读不到与空态分开）', async () => {
