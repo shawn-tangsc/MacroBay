@@ -103,7 +103,8 @@ describe('单连接内交易重建（B3-1 审核补记）', () => {
     })
     expect(partialResult.executionLinks.map((link) => link.role)).toEqual(['open', 'reduce'])
     expect(partialResult.incomeLinks).toEqual([{
-      tradeId: running?.tradeId, incomeId: funding.incomeId, entryType: 'funding', amount: '-0.2', asset: 'USDT'
+      tradeId: running?.tradeId, incomeId: funding.incomeId, entryType: 'funding', amount: '-0.2', asset: 'USDT',
+      occurredAt: funding.occurredAt
     }])
 
     const close = execution({

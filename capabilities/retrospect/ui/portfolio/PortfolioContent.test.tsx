@@ -135,6 +135,12 @@ function stubGetState(
           if (snapshot === undefined) return fallback
           return typeof snapshot === 'function' ? snapshot() : snapshot
         }
+        if (method === RETROSPECT_READ_METHODS.listTrades) {
+          return { readAt: READ_AT, trades: [], unassignedIncome: [], historyCoverage: [] }
+        }
+        if (method === RETROSPECT_READ_METHODS.getTradeDetail) {
+          return { readAt: READ_AT, trade: null, versions: [], executionLinks: [], incomeLinks: [], executions: [], unassignedIncome: [], historyCoverage: [] }
+        }
         throw new Error(`unexpected method ${method}`)
       })
     }
@@ -342,7 +348,7 @@ describe('午马驾驶舱抽屉（首页节点 / 殿里 / 顶部按钮同一只�
     expect(host.textContent).not.toContain('暂时拿不到合计')
   })
 
-  it('按币种视图：组内小节与合计、OKX 两钱包组成、待接入未计入；交易页签不渲染', async () => {
+  it('按币种视图：组内小节与合计、OKX 两钱包组成、待接入未计入；抽屉有持仓/交易两个页签', async () => {
     const state = stateOf([
       slotOf({ exchangeId: 'binance', hasCredentials: true, status: 'ready', enabled: true, connectionId: 'binance-primary' }),
       slotOf({ exchangeId: 'okx', hasCredentials: true, status: 'ready', enabled: true, connectionId: 'okx-primary' })
@@ -390,9 +396,9 @@ describe('午马驾驶舱抽屉（首页节点 / 殿里 / 顶部按钮同一只�
     stubGetState(state, snapshot)
     const host = await mount(<PortfolioDrawer onClose={() => undefined} />)
     await waitFor(() => host.textContent?.includes('按币种') ?? false)
-    // 只渲染「持仓」页签；交易页签不出现
+    // 抽屉恢复「持仓」「交易」两个页签
     expect(host.querySelector('[role="tab"]')?.textContent).toBe('持仓')
-    expect([...host.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent)).toEqual(['持仓'])
+    expect([...host.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent)).toEqual(['持仓', '交易'])
     await act(async () => buttonByText(host, '按币种').click())
     await flush()
     expect(host.textContent).toContain('BTC')

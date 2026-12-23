@@ -324,12 +324,15 @@ export function createTradeLedgerStore(filePath: string): TradeLedgerStore {
     },
 
     readIncomeLinks: (tradeId) => {
-      const rows = db.prepare('SELECT trade_id, income_id, entry_type, amount, asset FROM trade_income_links WHERE trade_id = ?')
-        .all(tradeId) as Row[]
+      const rows = db.prepare(`SELECT l.trade_id, l.income_id, l.entry_type, l.amount, l.asset,
+        i.occurred_at AS occurred_at FROM trade_income_links l
+        LEFT JOIN income_entries i ON i.income_id = l.income_id
+        WHERE l.trade_id = ?`).all(tradeId) as Row[]
       return rows.map((row) => ({
         tradeId: text(row, 'trade_id'), incomeId: text(row, 'income_id'),
         entryType: text(row, 'entry_type') as TradeIncomeLink['entryType'],
-        amount: nullableText(row, 'amount'), asset: nullableText(row, 'asset')
+        amount: nullableText(row, 'amount'), asset: nullableText(row, 'asset'),
+        occurredAt: nullableText(row, 'occurred_at')
       }))
     },
 

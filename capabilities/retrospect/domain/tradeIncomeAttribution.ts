@@ -124,7 +124,7 @@ export function attributeIncome(
     })
     incomeLinks.push({
       tradeId: target.tradeId, incomeId: entry.incomeId, entryType: entry.entryType,
-      amount: entry.amount, asset: entry.asset
+      amount: entry.amount, asset: entry.asset, occurredAt: entry.occurredAt
     })
     if (entry.entryType === 'funding') {
       const list = fundingByTrade.get(target.tradeId) ?? []

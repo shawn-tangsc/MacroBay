@@ -15,6 +15,7 @@ import { useRetrospectText } from '../../i18n'
 import { PortfolioCoinView } from './PortfolioCoinView'
 import { ExchangeBlock } from './PortfolioExchangeView'
 import { PortfolioOverviewSection } from './PortfolioOverviewSection'
+import { PortfolioTrades } from '../trades/PortfolioTrades'
 
 export type PortfolioPositionsProps = Readonly<{
   state: RetrospectStateView
@@ -25,6 +26,7 @@ export function PortfolioPositions(props: Readonly<PortfolioPositionsProps>): Re
   const { t, localize } = useRetrospectText()
   const formatTime = useShellTimeFormat()
   const [view, setView] = useState<'exchange' | 'coin'>('exchange')
+  const [tab, setTab] = useState<'positions' | 'trades'>('positions')
   const slotsById = new Map(props.state.slots.flatMap((slot) =>
     slot.connectionId === null ? [] : [[slot.connectionId, slot] as const]))
 
@@ -43,8 +45,11 @@ export function PortfolioPositions(props: Readonly<PortfolioPositionsProps>): Re
   return <div className="retrospect-positions">
     <Tabs
       ariaLabelKey="retrospect.portfolio.tabsLabel"
-      items={[{ value: 'positions', labelKey: 'retrospect.portfolio.tabPositions' }]}
-      onChange={() => undefined}
+      items={[
+        { value: 'positions', labelKey: 'retrospect.portfolio.tabPositions' },
+        { value: 'trades', labelKey: 'retrospect.trades.tab' }
+      ]}
+      onChange={(value) => { setTab(value === 'trades' ? 'trades' : 'positions') }}
       panels={{
         positions: <>
           <PortfolioOverviewSection
@@ -68,9 +73,10 @@ export function PortfolioPositions(props: Readonly<PortfolioPositionsProps>): Re
           {view === 'exchange'
             ? exchangeView
             : <PortfolioCoinView snapshot={props.snapshot} state={props.state} />}
-        </>
+        </>,
+        trades: <PortfolioTrades state={props.state} />
       }}
       resolveText={t}
-      value="positions" />
+      value={tab} />
   </div>
 }

@@ -227,6 +227,8 @@ export type TradeIncomeLink = Readonly<{
   entryType: IncomeEntryType
   amount: Money | null
   asset: string | null
+  /** 收入到账时间（来自 income_entries；明细列表显示时间）。 */
+  occurredAt: string | null
 }>
 
 export type IncomeAssignment = Readonly<{
