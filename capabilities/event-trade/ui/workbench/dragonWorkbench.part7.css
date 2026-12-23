@@ -238,3 +238,22 @@
 .dragon-wb .dw-macro-live .mi-ust .loading-state,
 .dragon-wb .dw-macro-live .mi-ust .state-view{min-height:330px;}
 .dragon-wb .dw-macro-row .mi-policy-card{min-height:260px;}
+
+/* 小弟区：页签切换「小弟 / 工作」；工作记录同戌狗 / 丑牛（agentHall 读口），竖屏不再拉伸居中 */
+.dragon-wb #crew .crew-tabs{display:inline-flex;gap:4px;margin-left:auto;}
+.dragon-wb #crew .crew-tabs button{font-size:var(--dw-fs5);padding:3px 9px;border-radius:999px;border:1px solid var(--dw-c103);color:var(--muted);background:transparent;white-space:nowrap;}
+.dragon-wb #crew .crew-tabs button.on{color:var(--text);border-color:var(--dw-c23);background:var(--dw-c110);}
+.dragon-wb #crew .dw-worklog{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:10px;}
+.dragon-wb #crew .dw-log-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 8px;border-radius:8px;border:1px solid var(--dw-c103);background:var(--dw-c104);font-size:var(--dw-fs6);min-width:0;}
+.dragon-wb #crew .dw-log-row .t{font-family:var(--mono);color:var(--muted);white-space:nowrap;}
+.dragon-wb #crew .dw-log-row .msg{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text);}
+.dragon-wb #crew .dw-log-row .st{font-size:var(--dw-fs5);padding:2px 8px;border-radius:999px;border:1px solid var(--dw-c103);white-space:nowrap;}
+.dragon-wb #crew .dw-log-row .st.ok{color:var(--lime);}
+.dragon-wb #crew .dw-log-row .st.bad{color:var(--bear);}
+.dragon-wb #crew .dw-log-row .st.run{color:var(--cyan);}
+.dragon-wb #crew .dw-log-row .st.wait{color:var(--gold);}
+.dragon-wb #crew .dw-log-row .st.stop{color:var(--muted);}
+.dragon-wb #crew .dw-worklog-empty{padding:8px 12px;color:var(--muted);font-size:var(--dw-fs6);}
+.dragon-wb.is-port #crew{align-self:start !important;height:auto !important;}
+.dragon-wb.is-port #crew .crew-grid{align-content:start !important;gap:8px;}
+.dragon-wb.is-port #crew .member{padding:8px 12px;}

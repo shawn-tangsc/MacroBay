@@ -237,6 +237,18 @@ describe('辰龙工作台静态页', () => {
     expect(dom.querySelector('#scenIdx')?.textContent).toBe('0 / 0')
   })
 
+  it('小弟区用页签切换「小弟 / 工作」，工作页读 agentHall', async () => {
+    const dom = mount()
+    await flush()
+    const tabs = [...dom.querySelectorAll<HTMLButtonElement>('#crew .crew-tabs button')]
+    expect(tabs.map((button) => button.textContent)).toEqual(['小弟', '工作'])
+    expect(dom.querySelectorAll('#crew .member')).toHaveLength(2)
+    await act(async () => { tabs[1]!.click(); await Promise.resolve() })
+    await flush()
+    expect(dom.querySelector('#crew .dw-worklog, #crew .dw-worklog-empty')).not.toBeNull()
+    expect(dom.querySelectorAll('#crew .member')).toHaveLength(0)
+  })
+
   it('旧版留下的 hidden / is-no-scen 在挂载时被清掉，卡片恢复可见', async () => {
     const host = document.createElement('div')
     host.className = 'dragon-wb is-no-scen'
