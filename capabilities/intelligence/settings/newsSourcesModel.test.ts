@@ -58,7 +58,14 @@ describe('news sources convergence (schema 唯一真源)', () => {
       '951329744804392960', '1530530365', '1332033418088099843', '765981595383857152', '993673575230996480'
     ])
     expect(intelligenceCapabilityManifest.sources.some((candidate) => candidate.sourceId === 'x-accounts')).toBe(false)
-    expect(intelligenceCapabilityManifest.sources.some((candidate) => candidate.sourceId === 'x-bloggers')).toBe(false)
+    const bloggers = intelligenceCapabilityManifest.sources.find((candidate) => candidate.sourceId === 'x-bloggers')
+    expect(bloggers?.providerId).toBe('x')
+    expect(bloggers?.catalog?.supportsSentiment).toBe(false)
+    expect(bloggers?.provider.purposes).toEqual([])
+    expect(bloggers?.catalog?.readiness).toBe('planned')
+    expect(bloggers?.catalog?.adapterConfig.accounts).toEqual([])
+    expect(bloggers?.catalog?.adapterConfig.maxAgeDays).toBe(7)
+    expect(NEWS_SENTIMENT_SOURCE_IDS).not.toContain('x-bloggers')
   })
 
   it('has zh/en setting names for every news source, with the approved X copy', () => {

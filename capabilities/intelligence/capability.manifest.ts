@@ -174,6 +174,12 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
       handler: Object.freeze({ module: './tools/newsTools.ts', export: 'handleGetNewsMaterial' })
     }),
     Object.freeze({
+      id: 'get_blogger_posts',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/bloggerPostsTool.ts', export: 'bloggerPostsTool' }),
+      handler: Object.freeze({ module: './tools/bloggerPostsTool.ts', export: 'handleGetBloggerPosts' })
+    }),
+    Object.freeze({
       id: 'get_news_sentiment_item',
       access: 'public' as const,
       tool: Object.freeze({ module: './tools/newsTools.ts', export: 'newsSentimentItemTool' }),

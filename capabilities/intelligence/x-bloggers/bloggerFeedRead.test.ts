@@ -1,0 +1,195 @@
+import { describe, expect, it } from 'vitest'
+
+import { createRawRecordStore } from '@capabilities/data-sources'
+import type { IntelligenceSourceDefinition, RawIntelligenceRecord } from '@capabilities/data-sources'
+
+import { createBloggerFeedReader } from './bloggerFeedRead'
+import { xBloggerRawRecordOf, type XBloggerPost } from './xBloggersParser'
+
+const NOW = '2026-12-24T05:00:00.000Z'
+
+function post(overrides: Partial<XBloggerPost> & { id: string }): XBloggerPost {
+  return {
+    id: overrides.id,
+    handle: overrides.handle ?? 'Cobie',
+    ...(overrides.displayName ? { displayName: overrides.displayName } : {}),
+    postedAt: overrides.postedAt ?? '2026-12-23T21:00:00.000Z',
+    url: overrides.url ?? `https://x.com/${overrides.handle ?? 'Cobie'}/status/${overrides.id}`,
+    text: overrides.text ?? `Opinion post ${overrides.id}`,
+    mediaCount: 1
+  }
+}
+
+function definitionWith(accounts: readonly Record<string, unknown>[], readiness: 'live' | 'planned' = 'live'): IntelligenceSourceDefinition {
+  return {
+    sourceId: 'x-bloggers',
+    displayName: 'X blogger posts',
+    sourceGroup: 'mainstream-news',
+    adapterType: 'rest-api-poller',
+    executionMode: 'polling',
+    authMode: 'none',
+    category: 'mainstream-news',
+    trustLevel: 'medium',
+    language: 'en',
+    defaultCollectionPreset: 'balanced',
+    defaultRetentionMode: 'balanced',
+    defaultScopePolicy: 'all',
+    supportsSentiment: false,
+    supportsRunNow: true,
+    supportsReplay: true,
+    collectionOwner: 'adapter',
+    sourceSpecificFields: [],
+    visibility: 'visible',
+    parserStrategy: 'x-bloggers-v1',
+    adapterConfig: { apiBaseUrl: 'https://api.fxtwitter.com/2', accounts, maxAgeDays: 7 },
+    readiness,
+    sourceKind: 'social-sentiment',
+    applicabilityMode: 'market-domain',
+    focusMarkets: ['digital-assets']
+  } as IntelligenceSourceDefinition
+}
+
+function readerWith(options: {
+  posts?: readonly XBloggerPost[]
+  accounts?: readonly Record<string, unknown>[]
+  enabled?: boolean
+  readiness?: 'live' | 'planned'
+  rawRecordStore?: Parameters<typeof createBloggerFeedReader>[0]['rawRecordStore']
+  now?: string
+} = {}) {
+  const store = createRawRecordStore()
+  for (const entry of options.posts ?? []) {
+    const record = xBloggerRawRecordOf({
+      config: { sourceId: 'x-bloggers' } as never,
+      runId: 'run-1',
+      post: entry
+    })
+    expect(store.appendRawRecord(record)).toBeDefined()
+  }
+  const definition = definitionWith(options.accounts ?? [{ restId: '1' }], options.readiness ?? 'live')
+  return createBloggerFeedReader({
+    rawRecordStore: options.rawRecordStore ?? store,
+    resolveDefinition: () => definition,
+    resolveProfile: async () => ({
+      profileId: 'x-bloggers-profile',
+      sourceId: 'x-bloggers',
+      enabled: options.enabled ?? true,
+      collectionPreset: 'balanced',
+      scopePolicy: 'all',
+      rawArchiveEnabled: true,
+      retentionMode: 'balanced',
+      autoReplayAfterParserUpgrade: true,
+      updatedAt: NOW
+    }),
+    now: () => options.now ?? NOW
+  })
+}
+
+describe('bloggerFeedRead', () => {
+  it('reads raw records as available, sorted newest first with default limit 30 and handle/displayName', async () => {
+    const posts = [
+      post({ id: '1', postedAt: '2026-12-20T10:00:00.000Z', handle: 'Cobie', displayName: 'Cobie' }),
+      post({ id: '2', postedAt: '2026-12-23T21:00:00.000Z', handle: '0xngmi', displayName: '0xngmi' }),
+      post({ id: '3', postedAt: '2026-12-22T10:00:00.000Z', handle: 'EmberCN', text: '中文观点帖' })
+    ]
+    const read = readerWith({ posts })
+    const view = await read({})
+    expect(view).toMatchObject({ state: 'available', asOf: NOW, generatedAt: NOW })
+    if (view.state !== 'available') throw new Error('expected available')
+    expect(view.items.map((item) => item.id)).toEqual(['2', '3', '1'])
+    expect(view.items[0]).toEqual({
+      id: '2',
+      handle: '0xngmi',
+      displayName: '0xngmi',
+      postedAt: '2026-12-23T21:00:00.000Z',
+      url: 'https://x.com/0xngmi/status/2',
+      text: 'Opinion post 2',
+      textState: 'available'
+    })
+    expect(view.items[2]?.handle).toBe('Cobie')
+  })
+
+  it('separates empty causes: no-whitelist, source-disabled and no-posts', async () => {
+    expect(await readerWith({ accounts: [] })({})).toMatchObject({ state: 'empty', cause: 'no-whitelist' })
+    expect(await readerWith({ enabled: false })({})).toMatchObject({ state: 'empty', cause: 'source-disabled' })
+    expect(await readerWith({ readiness: 'planned' })({})).toMatchObject({ state: 'empty', cause: 'source-disabled' })
+    expect(await readerWith({ posts: [] })({})).toMatchObject({ state: 'empty', cause: 'no-posts' })
+  })
+
+  it('applies 7d/24h windows, handle, itemId, limit and 8000-char truncation', async () => {
+    const posts = [
+      post({ id: 'old', postedAt: '2026-12-10T00:00:00.000Z' }),
+      post({ id: 'recent', postedAt: '2026-12-23T21:00:00.000Z', handle: 'Cobie' }),
+      post({ id: 'other', postedAt: '2026-12-22T21:00:00.000Z', handle: '0xngmi', text: 'x'.repeat(9000) })
+    ]
+    const read = readerWith({ posts })
+    const seven = await read({})
+    if (seven.state !== 'available') throw new Error('expected available')
+    expect(seven.items.map((item) => item.id)).toEqual(['recent', 'other'])
+    const day = await read({ window: '24h' })
+    if (day.state !== 'available') throw new Error('expected available')
+    expect(day.items.map((item) => item.id)).toEqual(['recent'])
+    const byHandle = await read({ handle: '@0xngmi' })
+    if (byHandle.state !== 'available') throw new Error('expected available')
+    expect(byHandle.items[0]).toMatchObject({ id: 'other', textState: 'available', truncated: true })
+    expect(byHandle.items[0]?.text).toHaveLength(8000)
+    const byId = await read({ itemId: 'recent' })
+    if (byId.state !== 'available') throw new Error('expected available')
+    expect(byId.items.map((item) => item.id)).toEqual(['recent'])
+    expect((await read({ limit: 1 })).state).toBe('available')
+  })
+
+  it('marks a payload that cannot be read as textState unreadable, never as empty text', async () => {
+    const record = {
+      rawRecordId: 'raw-1',
+      sourceId: 'x-bloggers',
+      runId: 'run-1',
+      externalId: '999',
+      sourceUrl: 'https://x.com/Cobie/status/999',
+      publishedAt: '2026-12-23T21:00:00.000Z',
+      detectedAt: '2026-12-24T00:00:00.000Z',
+      payloadFormat: 'json',
+      payloadRefType: 'file',
+      payloadFileRef: 'missing-payload.json',
+      payloadHash: 'hash',
+      sourceDedupeKey: 'x:post:999',
+      processingOwner: 'generic-intelligence',
+      processingState: 'ignored',
+      parserVersion: 'x-bloggers-v1',
+      storageTier: 'hot',
+      archiveStatus: 'none',
+      payloadMetaJson: JSON.stringify({ handle: 'Cobie', displayName: 'Cobie' })
+    } as RawIntelligenceRecord
+    const read = readerWith({
+      rawRecordStore: {
+        listBySourceId: () => [record],
+        readPayloadBody: () => ({ state: 'missing' })
+      }
+    })
+    const view = await read({})
+    expect(view).toMatchObject({
+      state: 'available',
+      items: [{
+        id: '999',
+        handle: 'Cobie',
+        displayName: 'Cobie',
+        postedAt: '2026-12-23T21:00:00.000Z',
+        url: 'https://x.com/Cobie/status/999',
+        text: '',
+        textState: 'unreadable'
+      }]
+    })
+  })
+
+  it('returns unavailable on read failure or invalid asOf, never as empty', async () => {
+    const failing = readerWith({
+      rawRecordStore: {
+        listBySourceId: () => { throw new Error('raw-store-failed') },
+        readPayloadBody: () => ({ state: 'missing' })
+      }
+    })
+    await expect(failing({})).resolves.toMatchObject({ state: 'unavailable', reason: 'raw-store-failed' })
+    const read = readerWith({ posts: [] })
+    await expect(read({ asOf: 'not-a-date' })).resolves.toMatchObject({ state: 'unavailable', reason: 'invalid-as-of' })
+  })
+})

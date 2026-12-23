@@ -16,6 +16,7 @@ export type IntelligenceIgnoredReasonCode =
   | 'payload-too-large'
   | 'parser-unsupported-shape'
   | 'source-not-implemented'
+  | 'opinion-material-only'
 
 export type ClassifiedSourceEvent = {
   outcome: SourceRelevanceOutcome

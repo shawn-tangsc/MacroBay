@@ -45,6 +45,17 @@ function buildClassifierInput(input: {
 }
 
 function dispatchClassifier(sourceId: string, classifierInput: SourceClassifierInput): ClassifiedSourceEvent {
+  if (sourceId === 'x-bloggers') {
+    return {
+      outcome: 'ignore',
+      eventSubtype: 'blogger-opinion',
+      confidence: 100,
+      affectedScopes: [],
+      sentimentEligible: false,
+      ignoredReasonCode: 'opinion-material-only',
+      caveats: []
+    }
+  }
   if (sourceId === 'federal-reserve-rss') {
     return classifyFedText(classifierInput)
   }

@@ -349,12 +349,12 @@ describe('xArticlesAdapter', () => {
       .rejects.toThrow('aborted: HTTP 500')
   })
 
-  it('registers only x-articles (Phase 2 sources stay unregistered and out of the adapter)', () => {
+  it('registers x-articles and x-bloggers separately (x-accounts stays unregistered)', () => {
     const adapter = getIntelligenceAdapter('x-articles')
     expect(adapter?.adapterType).toBe('rest-api-poller')
     expect(adapter?.parserVersion).toBe('x-articles-v1')
     expect(adapter?.supportedSourceIds).toEqual(['x-articles'])
     expect(getIntelligenceAdapter('x-accounts')).toBeUndefined()
-    expect(getIntelligenceAdapter('x-bloggers')).toBeUndefined()
+    expect(getIntelligenceAdapter('x-bloggers')?.supportedSourceIds).toEqual(['x-bloggers'])
   })
 })

@@ -21,30 +21,31 @@ import { evidenceExcerptTool as capabilityToolMetadata14 } from "@capabilities/i
 import { intelligenceTimelineTool as capabilityToolMetadata15 } from "@capabilities/intelligence/tools/intelligenceReadTools"
 import { latestConclusionTool as capabilityToolMetadata16 } from "@capabilities/intelligence/tools/intelligenceReadTools"
 import { newsMaterialTool as capabilityToolMetadata17 } from "@capabilities/intelligence/tools/newsTools"
-import { newsSentimentItemTool as capabilityToolMetadata18 } from "@capabilities/intelligence/tools/newsTools"
-import { sourceHealthTool as capabilityToolMetadata19 } from "@capabilities/intelligence/tools/intelligenceQueryTools"
-import { queryImpactTimelineTool as capabilityToolMetadata20 } from "@capabilities/intelligence/tools/intelligenceQueryTools"
-import { queryNewsSentimentTool as capabilityToolMetadata21 } from "@capabilities/intelligence/tools/newsTools"
-import { queryRelatedEventsTool as capabilityToolMetadata22 } from "@capabilities/intelligence/tools/intelligenceQueryTools"
-import { operationsHealthTool as capabilityToolMetadata23 } from "@capabilities/intelligence/tools/intelligenceSourceOpsTools"
-import { listSourcesTool as capabilityToolMetadata24 } from "@capabilities/intelligence/tools/intelligenceSourceOpsTools"
-import { sourceDetailTool as capabilityToolMetadata25 } from "@capabilities/intelligence/tools/intelligenceSourceOpsTools"
-import { translationStatusTool as capabilityToolMetadata26 } from "@capabilities/intelligence/tools/intelligenceSourceOpsTools"
-import { describeCapabilitiesTool as capabilityToolMetadata27 } from "@capabilities/intelligence/tools/describeCapabilitiesTool"
-import { macroRatesSnapshotTool as capabilityToolMetadata28 } from "@capabilities/macro-research/tools/macroRatesSnapshotTool"
-import { policyPathTool as capabilityToolMetadata29 } from "@capabilities/macro-research/tools/policyPathTool"
-import { crossAssetSnapshotTool as capabilityToolMetadata30 } from "@capabilities/market-watch/tools/crossAssetSnapshotTool"
-import { marketAnalysisContextTool as capabilityToolMetadata31 } from "@capabilities/market-watch/tools/marketAnalysisContextTool"
-import { priceCandlesTool as capabilityToolMetadata32 } from "@capabilities/market-watch/tools/priceCandlesTool"
-import { marketQuoteTool as capabilityToolMetadata33 } from "@capabilities/market-watch/tools/marketQuoteTool"
-import { dashboardFeedStatusTool as capabilityToolMetadata34 } from "@capabilities/market-watch/tools/dashboardFeedStatusTool"
-import { macroMarketSnapshotTool as capabilityToolMetadata35 } from "@capabilities/market-watch/tools/macroMarketSnapshotTool"
-import { configureCrossAssetInterfaceTool as capabilityToolMetadata36 } from "@capabilities/market-watch/tools/crossAssetWriteTool"
-import { marketDivergenceTool as capabilityToolMetadata37 } from "@capabilities/market-watch/tools/marketDivergenceTool"
-import { querySentimentSnapshotTool as capabilityToolMetadata38 } from "@capabilities/sentiment/tools/sentimentQueryTools"
-import { querySentimentSeriesTool as capabilityToolMetadata39 } from "@capabilities/sentiment/tools/sentimentQueryTools"
-import { fearGreedSnapshotTool as capabilityToolMetadata40 } from "@capabilities/sentiment/tools/dashboardFactTools"
-import { sentimentOptionsCardTool as capabilityToolMetadata41 } from "@capabilities/sentiment/tools/dashboardFactTools"
+import { bloggerPostsTool as capabilityToolMetadata18 } from "@capabilities/intelligence/tools/bloggerPostsTool"
+import { newsSentimentItemTool as capabilityToolMetadata19 } from "@capabilities/intelligence/tools/newsTools"
+import { sourceHealthTool as capabilityToolMetadata20 } from "@capabilities/intelligence/tools/intelligenceQueryTools"
+import { queryImpactTimelineTool as capabilityToolMetadata21 } from "@capabilities/intelligence/tools/intelligenceQueryTools"
+import { queryNewsSentimentTool as capabilityToolMetadata22 } from "@capabilities/intelligence/tools/newsTools"
+import { queryRelatedEventsTool as capabilityToolMetadata23 } from "@capabilities/intelligence/tools/intelligenceQueryTools"
+import { operationsHealthTool as capabilityToolMetadata24 } from "@capabilities/intelligence/tools/intelligenceSourceOpsTools"
+import { listSourcesTool as capabilityToolMetadata25 } from "@capabilities/intelligence/tools/intelligenceSourceOpsTools"
+import { sourceDetailTool as capabilityToolMetadata26 } from "@capabilities/intelligence/tools/intelligenceSourceOpsTools"
+import { translationStatusTool as capabilityToolMetadata27 } from "@capabilities/intelligence/tools/intelligenceSourceOpsTools"
+import { describeCapabilitiesTool as capabilityToolMetadata28 } from "@capabilities/intelligence/tools/describeCapabilitiesTool"
+import { macroRatesSnapshotTool as capabilityToolMetadata29 } from "@capabilities/macro-research/tools/macroRatesSnapshotTool"
+import { policyPathTool as capabilityToolMetadata30 } from "@capabilities/macro-research/tools/policyPathTool"
+import { crossAssetSnapshotTool as capabilityToolMetadata31 } from "@capabilities/market-watch/tools/crossAssetSnapshotTool"
+import { marketAnalysisContextTool as capabilityToolMetadata32 } from "@capabilities/market-watch/tools/marketAnalysisContextTool"
+import { priceCandlesTool as capabilityToolMetadata33 } from "@capabilities/market-watch/tools/priceCandlesTool"
+import { marketQuoteTool as capabilityToolMetadata34 } from "@capabilities/market-watch/tools/marketQuoteTool"
+import { dashboardFeedStatusTool as capabilityToolMetadata35 } from "@capabilities/market-watch/tools/dashboardFeedStatusTool"
+import { macroMarketSnapshotTool as capabilityToolMetadata36 } from "@capabilities/market-watch/tools/macroMarketSnapshotTool"
+import { configureCrossAssetInterfaceTool as capabilityToolMetadata37 } from "@capabilities/market-watch/tools/crossAssetWriteTool"
+import { marketDivergenceTool as capabilityToolMetadata38 } from "@capabilities/market-watch/tools/marketDivergenceTool"
+import { querySentimentSnapshotTool as capabilityToolMetadata39 } from "@capabilities/sentiment/tools/sentimentQueryTools"
+import { querySentimentSeriesTool as capabilityToolMetadata40 } from "@capabilities/sentiment/tools/sentimentQueryTools"
+import { fearGreedSnapshotTool as capabilityToolMetadata41 } from "@capabilities/sentiment/tools/dashboardFactTools"
+import { sentimentOptionsCardTool as capabilityToolMetadata42 } from "@capabilities/sentiment/tools/dashboardFactTools"
 
 export type GeneratedCapabilityTool = Readonly<{
   capabilityId: string
@@ -170,146 +171,152 @@ export const capabilityTools = [
   },
   {
     capabilityId: "intelligence",
-    toolName: "get_news_sentiment_item",
+    toolName: "get_blogger_posts",
     metadata: capabilityToolMetadata18,
+    loadHandler: () => import("@capabilities/intelligence/tools/bloggerPostsTool").then((module) => module.handleGetBloggerPosts)
+  },
+  {
+    capabilityId: "intelligence",
+    toolName: "get_news_sentiment_item",
+    metadata: capabilityToolMetadata19,
     loadHandler: () => import("@capabilities/intelligence/tools/newsTools").then((module) => module.handleGetNewsSentimentItem)
   },
   {
     capabilityId: "intelligence",
     toolName: "get_source_health",
-    metadata: capabilityToolMetadata19,
+    metadata: capabilityToolMetadata20,
     loadHandler: () => import("@capabilities/intelligence/tools/intelligenceQueryTools").then((module) => module.handleGetSourceHealthTool)
   },
   {
     capabilityId: "intelligence",
     toolName: "query_impact_timeline",
-    metadata: capabilityToolMetadata20,
+    metadata: capabilityToolMetadata21,
     loadHandler: () => import("@capabilities/intelligence/tools/intelligenceQueryTools").then((module) => module.handleQueryImpactTimelineTool)
   },
   {
     capabilityId: "intelligence",
     toolName: "query_news_sentiment",
-    metadata: capabilityToolMetadata21,
+    metadata: capabilityToolMetadata22,
     loadHandler: () => import("@capabilities/intelligence/tools/newsTools").then((module) => module.handleQueryNewsSentiment)
   },
   {
     capabilityId: "intelligence",
     toolName: "query_related_events",
-    metadata: capabilityToolMetadata22,
+    metadata: capabilityToolMetadata23,
     loadHandler: () => import("@capabilities/intelligence/tools/intelligenceQueryTools").then((module) => module.handleQueryRelatedEventsTool)
   },
   {
     capabilityId: "intelligence",
     toolName: "get_operations_health",
-    metadata: capabilityToolMetadata23,
+    metadata: capabilityToolMetadata24,
     loadHandler: () => import("@capabilities/intelligence/tools/intelligenceSourceOpsTools").then((module) => module.handleGetOperationsHealthTool)
   },
   {
     capabilityId: "intelligence",
     toolName: "list_intelligence_sources",
-    metadata: capabilityToolMetadata24,
+    metadata: capabilityToolMetadata25,
     loadHandler: () => import("@capabilities/intelligence/tools/intelligenceSourceOpsTools").then((module) => module.handleListIntelligenceSourcesTool)
   },
   {
     capabilityId: "intelligence",
     toolName: "get_source_detail",
-    metadata: capabilityToolMetadata25,
+    metadata: capabilityToolMetadata26,
     loadHandler: () => import("@capabilities/intelligence/tools/intelligenceSourceOpsTools").then((module) => module.handleGetSourceDetailTool)
   },
   {
     capabilityId: "intelligence",
     toolName: "get_translation_status",
-    metadata: capabilityToolMetadata26,
+    metadata: capabilityToolMetadata27,
     loadHandler: () => import("@capabilities/intelligence/tools/intelligenceSourceOpsTools").then((module) => module.handleGetTranslationStatusTool)
   },
   {
     capabilityId: "intelligence",
     toolName: "describe_intelligence_capabilities",
-    metadata: capabilityToolMetadata27,
+    metadata: capabilityToolMetadata28,
     loadHandler: () => import("@capabilities/intelligence/tools/describeCapabilitiesTool").then((module) => module.handleDescribeIntelligenceCapabilitiesTool)
   },
   {
     capabilityId: "macro-research",
     toolName: "get_macro_rates_snapshot",
-    metadata: capabilityToolMetadata28,
+    metadata: capabilityToolMetadata29,
     loadHandler: () => import("@capabilities/macro-research/tools/macroRatesSnapshotTool").then((module) => module.handleGetMacroRatesSnapshot)
   },
   {
     capabilityId: "macro-research",
     toolName: "get_policy_path",
-    metadata: capabilityToolMetadata29,
+    metadata: capabilityToolMetadata30,
     loadHandler: () => import("@capabilities/macro-research/tools/policyPathTool").then((module) => module.handleGetPolicyPath)
   },
   {
     capabilityId: "market-watch",
     toolName: "get_cross_asset_snapshot",
-    metadata: capabilityToolMetadata30,
+    metadata: capabilityToolMetadata31,
     loadHandler: () => import("@capabilities/market-watch/tools/marketWatchToolHandlers").then((module) => module.handleGetCrossAssetSnapshotTool)
   },
   {
     capabilityId: "market-watch",
     toolName: "get_market_analysis_context",
-    metadata: capabilityToolMetadata31,
+    metadata: capabilityToolMetadata32,
     loadHandler: () => import("@capabilities/market-watch/tools/marketWatchToolHandlers").then((module) => module.handleGetMarketAnalysisContextTool)
   },
   {
     capabilityId: "market-watch",
     toolName: "get_price_candles",
-    metadata: capabilityToolMetadata32,
+    metadata: capabilityToolMetadata33,
     loadHandler: () => import("@capabilities/market-watch/tools/priceCandlesTool").then((module) => module.handleGetPriceCandles)
   },
   {
     capabilityId: "market-watch",
     toolName: "get_market_quote",
-    metadata: capabilityToolMetadata33,
+    metadata: capabilityToolMetadata34,
     loadHandler: () => import("@capabilities/market-watch/tools/marketQuoteTool").then((module) => module.handleGetMarketQuote)
   },
   {
     capabilityId: "market-watch",
     toolName: "get_dashboard_feed_status",
-    metadata: capabilityToolMetadata34,
+    metadata: capabilityToolMetadata35,
     loadHandler: () => import("@capabilities/market-watch/tools/dashboardFeedStatusTool").then((module) => module.handleGetDashboardFeedStatus)
   },
   {
     capabilityId: "market-watch",
     toolName: "get_macro_market_snapshot",
-    metadata: capabilityToolMetadata35,
+    metadata: capabilityToolMetadata36,
     loadHandler: () => import("@capabilities/market-watch/tools/macroMarketSnapshotTool").then((module) => module.handleGetMacroMarketSnapshot)
   },
   {
     capabilityId: "market-watch",
     toolName: "configure_cross_asset_interface",
-    metadata: capabilityToolMetadata36,
+    metadata: capabilityToolMetadata37,
     loadHandler: () => import("@capabilities/market-watch/tools/marketWatchToolHandlers").then((module) => module.handleConfigureCrossAssetInterfaceTool)
   },
   {
     capabilityId: "market-watch",
     toolName: "get_market_divergence",
-    metadata: capabilityToolMetadata37,
+    metadata: capabilityToolMetadata38,
     loadHandler: () => import("@capabilities/market-watch/tools/marketDivergenceTool").then((module) => module.handleGetMarketDivergence)
   },
   {
     capabilityId: "sentiment",
     toolName: "query_sentiment_snapshot",
-    metadata: capabilityToolMetadata38,
+    metadata: capabilityToolMetadata39,
     loadHandler: () => import("@capabilities/sentiment/tools/sentimentQueryTools").then((module) => module.handleQuerySentimentSnapshot)
   },
   {
     capabilityId: "sentiment",
     toolName: "query_sentiment_series",
-    metadata: capabilityToolMetadata39,
+    metadata: capabilityToolMetadata40,
     loadHandler: () => import("@capabilities/sentiment/tools/sentimentQueryTools").then((module) => module.handleQuerySentimentSeries)
   },
   {
     capabilityId: "sentiment",
     toolName: "get_fear_greed_snapshot",
-    metadata: capabilityToolMetadata40,
+    metadata: capabilityToolMetadata41,
     loadHandler: () => import("@capabilities/sentiment/tools/dashboardFactTools").then((module) => module.handleGetFearGreedSnapshot)
   },
   {
     capabilityId: "sentiment",
     toolName: "get_sentiment_options_card",
-    metadata: capabilityToolMetadata41,
+    metadata: capabilityToolMetadata42,
     loadHandler: () => import("@capabilities/sentiment/tools/dashboardFactTools").then((module) => module.handleGetSentimentOptionsCard)
   }
 ] as const satisfies readonly GeneratedCapabilityTool[]

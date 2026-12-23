@@ -50,6 +50,8 @@ import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
 import { createIntelligenceEventPublisher } from './intelligenceEventPublisher'
 import { intelligenceNewItemQueuedJobIds } from './newItemQueuedJobs'
 import { createIntelligenceSquareHotTopicsRuntime } from './squareHotTopicsRuntime'
+import { createBloggerFeedReader } from '../x-bloggers/bloggerFeedRead'
+import type { BloggerFeedQuery, BloggerFeedView } from '../contracts/bloggerPosts'
 import { createIntelligenceReadPort, type IntelligenceReadPort } from '../public-query/intelligenceReadPort'
 import { createIntelligenceService } from './intelligenceService'
 import { createWorkLogNewsJudgement } from '../news-sentiment/workLogNewsJudgementInjection'
@@ -124,6 +126,7 @@ export type IntelligenceSelfRuntime = Readonly<{
     listRevisions: () => ReturnType<ReturnType<typeof createIntelligencePipeline>['listRevisions']>
     latestNewsSentiment: (itemId: string, asOf: string) => ReturnType<NewsSentimentStore['getLatestSentiment']>
     queryNewsSentiment?: { query: (input: NewsSentimentQuery) => Promise<unknown> }
+    readBloggerFeed: (query?: BloggerFeedQuery) => Promise<BloggerFeedView>
     newsJudgementOf: (itemId: string) => ReturnType<ReturnType<typeof createWorkLogNewsJudgement>>
     evidence: IntelligenceReadPort
     getSourceHealth: IntelligenceReadPort['getSourceHealth']
@@ -183,6 +186,18 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
         catch { return undefined }
       }
     })
+  })
+  const readBloggerFeed = createBloggerFeedReader({
+    rawRecordStore,
+    resolveDefinition: () => getIntelligenceSourceDefinition('x-bloggers'),
+    resolveProfile: async () => {
+      try {
+        return await profileStore.resolveProfile('x-bloggers')
+      } catch {
+        return undefined
+      }
+    },
+    now: ports.now ?? (() => new Date().toISOString())
   })
   const credentialStore = createIntelligenceCredentialStore(
     createIntelligenceCredentialJsonStorage(join(dataDir, 'intelligence-credentials.json'))
@@ -424,6 +439,7 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
       readBoard
     },
     queries: readPort,
+    bloggerFeed: readBloggerFeed,
     enqueuePipelineJobs: async (jobIds, payload) => {
       await enqueueIntelligencePipelineJobs(ports.jobRuntime, jobIds, payload === undefined ? {} : { ...payload }, {
         titleOf: (handlerId) => `Intelligence ${handlerId.split('.').pop() ?? handlerId}`
@@ -450,6 +466,7 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
       listRevisions: () => pipeline.listRevisions(),
       latestNewsSentiment,
       queryNewsSentiment,
+      readBloggerFeed,
       newsJudgementOf,
       evidence: readPort,
       getSourceHealth: readPort.getSourceHealth

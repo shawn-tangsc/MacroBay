@@ -184,6 +184,7 @@ export const intelligenceSourcesText = {
     'binance-api-updates': '维护备用，暂不向读者提供内容',
     'binance-square-news': '币安广场新闻流（Binance News）：加密与宏观快讯；读者会在舆情里看到它的条目',
     'x-articles': 'X 官方账号发布的 X 长文：标题、正文与原帖链接',
+    'x-bloggers': '白名单博主的观点帖，只供阅读与观点素材；不评分、不分析、不推送',
     'binance-futures-positioning': '永续合约的持仓名义额与资金费率',
     '0xrouter-futures-long-short-ratio': '币安单所的多空比三条序列（大户持仓、大户账户、全市场账户），近 7 天',
     'binance-futures-long-short-ratio': '币安直连的多空比三条序列（大户持仓、大户账户、全市场账户），近 7 天；免费、不计 0xRouter 额度',
@@ -274,7 +275,8 @@ export const intelligenceSourcesText = {
     'coinbase-status': 'Coinbase 运行状态', 'kraken-status': 'Kraken 运行状态',
     'kraken-system-status': 'Kraken 系统状态', 'solana-status': 'Solana 运行状态',
     'github-releases': 'GitHub 版本发布',
-    'x-articles': 'X 长文'
+    'x-articles': 'X 长文',
+    'x-bloggers': 'X 博主帖'
   },
   providerNames: {
     fed: '美联储', bea: '美国经济分析局', bls: '美国劳工统计局', fred: 'FRED', 'policy-path': 'Polymarket',
@@ -418,6 +420,7 @@ export const intelligenceSourcesText = {
     'ethereum-foundation-blog': 'Ethereum Foundation 博客',
     'github-releases': 'GitHub Releases',
     'x-articles': 'X 长文',
+    'x-bloggers': 'X 博主帖',
     'sec-rss': 'SEC RSS',
     'cftc-rss': 'CFTC RSS',
     'federal-reserve-rss': 'Federal Reserve RSS',
@@ -842,6 +845,7 @@ export const intelligenceSourcesText = {
     'binance-api-updates': 'Maintenance only; nothing here is shown to readers yet',
     'binance-square-news': 'Binance Square news feed (Binance News): crypto and macro briefs; readers see its items in the Sentiment section',
     'x-articles': 'X Articles from official X accounts: title, body and a link to the original post',
+    'x-bloggers': 'Opinion posts from whitelisted bloggers, for reading and commentary only; not scored, analysed or pushed.',
     'binance-futures-positioning': 'Perpetual open interest and the funding rate',
     '0xrouter-futures-long-short-ratio': 'Binance-only long/short ratio, three series (top positions, top accounts, all accounts), last 7 days',
     'binance-futures-long-short-ratio': 'Binance direct long/short ratio, three series (top positions, top accounts, all accounts), last 7 days; free and outside the 0xRouter quota',
@@ -924,7 +928,8 @@ export const intelligenceSourcesText = {
     'coinbase-status': 'Coinbase status', 'kraken-status': 'Kraken status',
     'kraken-system-status': 'Kraken system status', 'solana-status': 'Solana status',
     'github-releases': 'GitHub releases',
-    'x-articles': 'X Articles'
+    'x-articles': 'X Articles',
+    'x-bloggers': 'X blogger posts'
   },
   providerNames: {
     fed: 'Federal Reserve', bea: 'Bureau of Economic Analysis', bls: 'Bureau of Labor Statistics', fred: 'FRED', 'policy-path': 'Polymarket',
@@ -1057,6 +1062,7 @@ export const intelligenceSourcesText = {
     'ethereum-foundation-blog': 'Ethereum Foundation Blog',
     'github-releases': 'GitHub Releases',
     'x-articles': 'X Articles',
+    'x-bloggers': 'X Blogger Posts',
     'sec-rss': 'SEC RSS',
     'cftc-rss': 'CFTC RSS',
     'federal-reserve-rss': 'Federal Reserve RSS',

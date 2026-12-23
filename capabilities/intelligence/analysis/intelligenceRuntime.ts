@@ -35,6 +35,7 @@ import {
 } from '@platform/ai/product-tools/capabilityCatalog'
 import { setIntelligenceCapabilitiesCatalogPort } from '../tools/describeCapabilitiesTool'
 import { setIntelligenceQueryToolsPort } from '../tools/intelligenceQueryTools'
+import { setBloggerPostsToolReader } from '../tools/bloggerPostsTool'
 import {
   setNewsMaterialItemResolver,
   setNewsMaterialsToolReader,
@@ -178,6 +179,7 @@ export function configureIntelligenceRuntime(
     setNewsMaterialItemResolver(undefined)
     setIntelligenceReadToolsPort(undefined)
     setIntelligenceSourceOpsToolsPort(undefined)
+    setBloggerPostsToolReader(undefined)
     return
   }
   configuredPorts = ports
@@ -217,6 +219,7 @@ export function configureIntelligenceRuntime(
     getSourceHealth: input => readPort.getSourceHealth(input as never)
   })
   setNewsSentimentQueryPort(() => configuredSelf?.ipc.newsSentiment?.query as NewsSentimentQueryPort | undefined)
+  setBloggerPostsToolReader(configuredSelf.reads.readBloggerFeed)
   setNewsMaterialsToolReader(createNewsMaterialReadAccess({ dataDir: () => ports.dataDir }))
   setNewsMaterialItemResolver(({ title, publishedAt }) => {
     const store = configuredSelf?.newsStore()
@@ -244,6 +247,7 @@ export function configureIntelligenceRuntimeForTests(input: IntelligenceRuntimeT
     configuredSelf = undefined
     configureNewsSentimentProductId(undefined)
     installIntelligenceReadPortForRuntime(undefined)
+    setBloggerPostsToolReader(undefined)
     return
   }
   testInput = input

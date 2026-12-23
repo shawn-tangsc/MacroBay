@@ -76,6 +76,8 @@ export type RawRecordStore = {
   markIgnored: (rawRecordId: string, audit: IgnoredRawRecordAudit) => RawIntelligenceRecord | undefined
   listUnprocessed: (limit?: number) => RawIntelligenceRecord[]
   listByProcessingOwner: (owner: RawProcessingOwner, limit?: number) => RawIntelligenceRecord[]
+  /** 按 sourceId 取原始记录（只读；博主帖读口等按源读取用，不改变 retention/状态）。 */
+  listBySourceId: (sourceId: string) => RawIntelligenceRecord[]
   listSafeSummaries: (limit?: number) => SafeRawRecordSummary[]
   inspectSnapshot: () => { recordCount: number; serializedBytes: number; macroCalendarInlineBodyBytes: number }
   updateArchiveRef: (
@@ -427,6 +429,9 @@ export function createRawRecordStore(deps?: {
         .filter((record) => record.processingOwner === owner)
         .sort((left, right) => left.detectedAt.localeCompare(right.detectedAt) || left.rawRecordId.localeCompare(right.rawRecordId))
         .slice(0, limit)
+    },
+    listBySourceId(sourceId) {
+      return [...records.values()].filter((record) => record.sourceId === sourceId)
     },
     listSafeSummaries(limit = 100) {
       return [...records.values()]

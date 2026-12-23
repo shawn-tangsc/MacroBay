@@ -46,6 +46,8 @@ export const weMediaLeadRole: WeMediaRoleRow = Object.freeze(
       'get_news_sentiment_item', 'get_source_health', 'get_intelligence_timeline',
       // 2026-12-13 用户：巳蛇要能直接问申猴要某条新闻的结论（结构化素材，只读）。
       'get_news_material',
+      // 2026-12-24 r55：博主帖观点素材（只读，不评分/不判读；引用须署名 @handle 与原帖链接）。
+      'get_blogger_posts',
       // S3 候选初读工具（平台 MCP 工具名；仅提示，不是权限）。
       'read_post_candidate', 'decide_post_candidate', 'get_post_candidate',
       // S4 候选挑选工具（仅提示，不是 ACL）。

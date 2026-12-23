@@ -1,6 +1,7 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import type { NewsSentimentQuery } from '../schema/newsSentiment'
+import type { BloggerFeedQuery, BloggerFeedView } from '../contracts/bloggerPosts'
 import type { createIntelligenceService } from '../application/intelligenceService'
 import type { IntelligenceReadPort } from '../public-query/intelligenceReadPort'
 import { INTELLIGENCE_IPC_CHANNELS } from '../contracts/intelligenceIpcMethods'
@@ -33,6 +34,8 @@ export type IntelligenceIpcServicePorts = Readonly<{
   }>
   /** 六条情报只读查询（新闻情绪快照/序列、相关事件、影响时间线、来源健康、证据摘录）。 */
   queries?: IntelligenceReadPort
+  /** 博主帖只读读口（申猴·情报黑市页面）：与巳蛇 get_blogger_posts 共用同一读函数。 */
+  bloggerFeed?: (query?: BloggerFeedQuery) => Promise<BloggerFeedView>
   /** 流水线重建/重判作业入队（作业身份与文案由装配方持有）。 */
   enqueuePipelineJobs?: (
     jobIds: readonly string[],
@@ -155,6 +158,12 @@ export function registerIntelligenceIpc(
     const readBoard = newsSentiment()?.readBoard
     if (readBoard === undefined) throw new Error('Square hot topics board is unavailable.')
     return readBoard()
+  })
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.getBloggerFeed, async (payload) => {
+    const read = ports.bloggerFeed
+    if (read === undefined) throw new Error('Blogger feed is unavailable.')
+    return read((payload ?? {}) as BloggerFeedQuery)
   })
 
   register(productId, INTELLIGENCE_IPC_CHANNELS.getNewsSentimentItem, async (payload) => {
