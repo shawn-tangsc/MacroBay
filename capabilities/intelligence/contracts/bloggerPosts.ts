@@ -43,7 +43,7 @@ export type BloggerFeedQuery = Readonly<{
   asOf?: string
   /** 只读窗口；默认 7d（保留期 7 天，不提供全历史）。 */
   window?: '24h' | '7d'
-  /** 默认与上限都是 30（PRD 7 天/30 条）。 */
+  /** 页面/lead 判读默认 30 条（PRD 7 天/30 条）；只读函数硬上限见 BLOGGER_FEED_MATERIAL_MAX_LIMIT。 */
   limit?: number
   /** 按 @handle 过滤（可带或不带 @）。 */
   handle?: string
@@ -52,7 +52,10 @@ export type BloggerFeedQuery = Readonly<{
 }>
 
 export const BLOGGER_FEED_DEFAULT_LIMIT = 30
+/** 页面（`getBloggerFeed`）展示上限：PRD 7 天/30 条。 */
 export const BLOGGER_FEED_MAX_LIMIT = 30
+/** 只读函数与 material 工具（get_blogger_posts）的硬上限：7 天窗内全量可读，防单次输出过大。 */
+export const BLOGGER_FEED_MATERIAL_MAX_LIMIT = 200
 export const BLOGGER_FEED_DEFAULT_WINDOW: '7d' = '7d'
 export const BLOGGER_FEED_WINDOW_MS = Object.freeze({
   '24h': 24 * 60 * 60 * 1_000,

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createRawRecordStore } from '@capabilities/data-sources'
 import type { IntelligenceSourceDefinition, RawIntelligenceRecord } from '@capabilities/data-sources'
 
+import { BLOGGER_FEED_MATERIAL_MAX_LIMIT } from '../contracts/bloggerPosts'
 import { createBloggerFeedReader } from './bloggerFeedRead'
 import { xBloggerRawRecordOf, type XBloggerPost } from './xBloggersParser'
 
@@ -179,6 +180,33 @@ describe('bloggerFeedRead', () => {
         textState: 'unreadable'
       }]
     })
+  })
+
+  it('returns more than 30 posts when the caller asks up to the material max (full 7-day material)', async () => {
+    const posts = Array.from({ length: 35 }, (_, index) => post({
+      id: String(1000 + index),
+      postedAt: new Date(Date.UTC(2026, 11, 23, 12) - index * 3600_000).toISOString()
+    }))
+    const read = readerWith({ posts })
+    const page = await read({})
+    if (page.state !== 'available') throw new Error('expected available')
+    expect(page.items).toHaveLength(30)
+    const full = await read({ limit: BLOGGER_FEED_MATERIAL_MAX_LIMIT })
+    if (full.state !== 'available') throw new Error('expected available')
+    expect(full.items).toHaveLength(35)
+    expect(full.items[0]?.id).toBe('1000')
+    expect(full.items[34]?.id).toBe('1034')
+  })
+
+  it('caps an oversized request at the material max (200)', async () => {
+    const posts = Array.from({ length: 205 }, (_, index) => post({
+      id: String(2000 + index),
+      postedAt: new Date(Date.UTC(2026, 11, 23, 12) - index * 1800_000).toISOString()
+    }))
+    const read = readerWith({ posts })
+    const full = await read({ limit: 9999 })
+    if (full.state !== 'available') throw new Error('expected available')
+    expect(full.items).toHaveLength(200)
   })
 
   it('returns unavailable on read failure or invalid asOf, never as empty', async () => {

@@ -1,7 +1,7 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import type { NewsSentimentQuery } from '../schema/newsSentiment'
-import type { BloggerFeedQuery, BloggerFeedView } from '../contracts/bloggerPosts'
+import { BLOGGER_FEED_MAX_LIMIT, type BloggerFeedQuery, type BloggerFeedView } from '../contracts/bloggerPosts'
 import type { createIntelligenceService } from '../application/intelligenceService'
 import type { IntelligenceReadPort } from '../public-query/intelligenceReadPort'
 import { INTELLIGENCE_IPC_CHANNELS } from '../contracts/intelligenceIpcMethods'
@@ -163,7 +163,10 @@ export function registerIntelligenceIpc(
   register(productId, INTELLIGENCE_IPC_CHANNELS.getBloggerFeed, async (payload) => {
     const read = ports.bloggerFeed
     if (read === undefined) throw new Error('Blogger feed is unavailable.')
-    return read((payload ?? {}) as BloggerFeedQuery)
+    const input = (payload ?? {}) as BloggerFeedQuery
+    return read(input.limit === undefined || input.limit <= BLOGGER_FEED_MAX_LIMIT
+      ? input
+      : { ...input, limit: BLOGGER_FEED_MAX_LIMIT })
   })
 
   register(productId, INTELLIGENCE_IPC_CHANNELS.getNewsSentimentItem, async (payload) => {

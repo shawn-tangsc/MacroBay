@@ -11,7 +11,7 @@ import type {
 } from '../contracts/bloggerPosts'
 import {
   BLOGGER_FEED_DEFAULT_LIMIT,
-  BLOGGER_FEED_MAX_LIMIT,
+  BLOGGER_FEED_MATERIAL_MAX_LIMIT,
   BLOGGER_FEED_WINDOW_MS
 } from '../contracts/bloggerPosts'
 import { NEWS_SENTIMENT_LIMITS } from '../schema/newsSentiment'
@@ -62,7 +62,7 @@ function handleFromUrl(url: string | undefined): string | undefined {
 
 function clampLimit(value: unknown): number {
   const numeric = typeof value === 'number' && Number.isFinite(value) ? Math.floor(value) : BLOGGER_FEED_DEFAULT_LIMIT
-  return Math.max(1, Math.min(BLOGGER_FEED_MAX_LIMIT, numeric))
+  return Math.max(1, Math.min(BLOGGER_FEED_MATERIAL_MAX_LIMIT, numeric))
 }
 
 /**
