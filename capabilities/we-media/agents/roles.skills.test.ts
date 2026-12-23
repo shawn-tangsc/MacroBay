@@ -74,6 +74,7 @@ describe('E5 不混入边界（2026-12-24）', () => {
       /@capabilities\/event-trade/u,
       /eventTradeReadPorts/u,
       /queryMonkeyHandoffs/u,
+      /queryMonkeyHandoff(?:Events|Leads)/u,
       /querySuddenEventHandoffs/u,
       /monkeyHandoff/u,
       /intelligence\.monkey\.handoff/u,
@@ -99,9 +100,15 @@ describe('E5 不混入边界（2026-12-24）', () => {
     }
   })
 
-  it('we-media 只从 intelligence 的 readPorts 取 postNewsReadPort', () => {
+  it('we-media 只从 intelligence 的 readPorts 取 postNewsReadPort 与 postCandidateSourceReadPort', () => {
     const runtime = readFileSync(resolve(here, '../entry/configureWeMediaRuntime.ts'), 'utf8')
     const keys = [...runtime.matchAll(/readPorts\.get(?:<[^>]*>)?\(\s*'([^']+)'\s*\)/gu)].map((match) => match[1])
     expect([...new Set(keys)]).toEqual(['intelligence'])
+    expect(runtime).toContain('postCandidateSourceReadPort')
+    expect(runtime).not.toMatch(/queryMonkeyHandoff|handoffReadPort|leadReadPort|readerPush/iu)
+    const contract = readFileSync(resolve(here, '../contracts/candidateSourcePort.ts'), 'utf8')
+    expect(contract).toContain('readWorthyTopics')
+    expect(contract).toContain('readBloggerPosts')
+    expect(contract).not.toMatch(/@capabilities\/intelligence|@capabilities\/event-trade|node:sqlite/u)
   })
 })

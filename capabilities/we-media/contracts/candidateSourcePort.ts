@@ -1,0 +1,86 @@
+/**
+ * 申猴 → 巳蛇 候选来源读口（2026-12-24，§9.6）：热点 worthy 与白名单博主帖进候选池。
+ *
+ * 边界：we-media 不 import intelligence 实现、不直读 intelligence 的库表；由装配期经
+ * `ports.readPorts.get('intelligence')?.postCandidateSourceReadPort` 晚取同一个读口对象。
+ * 两者都只返回申猴自己的热点榜与博主帖读口结果，不碰交接单 / 线索 / 读者推送稿（E5）。
+ */
+export type PostCandidateSourceWorthyItem = Readonly<{
+  slug: string
+  topicTag: string
+  topicUrl: string
+  rank: number
+  discussingCount?: number
+  importance?: number
+  eventKind?: string
+  interpretation?: string
+  postReason?: string
+  interpretedAt?: string
+}>
+
+export type PostCandidateSourceWorthyView =
+  | Readonly<{
+    state: 'available'
+    capturedAt: string
+    /** 旧榜仍返回 items，但 stale=true：we-media 跳过，不拿旧榜当新榜。 */
+    stale: boolean
+    items: readonly PostCandidateSourceWorthyItem[]
+  }>
+  | Readonly<{ state: 'empty'; cause: 'not-captured' | 'no-worthy' }>
+  | Readonly<{ state: 'unavailable'; reason?: string }>
+
+export type PostCandidateSourceBloggerPost = Readonly<{
+  id: string
+  handle: string
+  displayName?: string
+  postedAt: string
+  url: string
+  /** 原帖文本；textState='unreadable' 时为空串，不是「没有文字」。 */
+  text: string
+  textState: 'available' | 'unreadable'
+  truncated?: boolean
+}>
+
+export type PostCandidateSourceBloggerQuery = Readonly<{
+  asOf?: string
+  window?: '24h' | '7d'
+  limit?: number
+  handle?: string
+  itemId?: string
+}>
+
+export type PostCandidateSourceBloggerFeed =
+  | Readonly<{
+    state: 'available'
+    asOf?: string
+    generatedAt?: string
+    items: readonly PostCandidateSourceBloggerPost[]
+  }>
+  | Readonly<{
+    state: 'empty'
+    asOf?: string
+    generatedAt?: string
+    cause: string
+  }>
+  | Readonly<{
+    state: 'unavailable'
+    asOf?: string
+    generatedAt?: string
+    reason?: string
+  }>
+
+export type PostCandidateSourceReadPort = Readonly<{
+  readWorthyTopics: () => Promise<PostCandidateSourceWorthyView>
+  readBloggerPosts: (query?: PostCandidateSourceBloggerQuery) => Promise<PostCandidateSourceBloggerFeed>
+}>
+
+let currentSourcePort: PostCandidateSourceReadPort | undefined
+
+export function registerPostCandidateSourceReadPort(port: PostCandidateSourceReadPort | undefined): void {
+  currentSourcePort = port
+}
+
+/** 没登记＝读不到（同步作业按 unavailable 处理并记 warn，不写任何候选）。 */
+export function currentPostCandidateSourceReadPort(): PostCandidateSourceReadPort | undefined {
+  return currentSourcePort
+}

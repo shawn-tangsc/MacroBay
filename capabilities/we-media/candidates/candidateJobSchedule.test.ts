@@ -6,7 +6,8 @@ import { weMediaCapabilityManifest } from '../capability.manifest'
 import {
   WE_MEDIA_CANDIDATE_EXPIRY_JOB,
   WE_MEDIA_CANDIDATE_GATE_JOB,
-  WE_MEDIA_CANDIDATE_PICK_JOB
+  WE_MEDIA_CANDIDATE_PICK_JOB,
+  WE_MEDIA_CANDIDATE_SOURCE_SYNC_JOB
 } from '../contracts/candidateJobIds'
 import { applyCandidateJobSchedules, candidatePickJobDefinition } from './candidateJobSchedule'
 
@@ -18,11 +19,12 @@ afterEach(() => {
 })
 
 describe('S4 候选作业调度：manual 定义必须 setSchedule 才能 enqueueManual', () => {
-  it('applyCandidateJobSchedules 挂上 gate/expiry/pick 三条定义；pick 是 manual', () => {
+  it('applyCandidateJobSchedules 挂上 gate/expiry/pick/source-sync 四条定义；pick 是 manual', () => {
     const setSchedule = vi.fn()
     applyCandidateJobSchedules({ setSchedule } as never)
     expect(setSchedule.mock.calls.map(([definition]) => (definition as { id: string }).id)).toEqual([
-      WE_MEDIA_CANDIDATE_GATE_JOB, WE_MEDIA_CANDIDATE_EXPIRY_JOB, WE_MEDIA_CANDIDATE_PICK_JOB
+      WE_MEDIA_CANDIDATE_GATE_JOB, WE_MEDIA_CANDIDATE_EXPIRY_JOB, WE_MEDIA_CANDIDATE_PICK_JOB,
+      WE_MEDIA_CANDIDATE_SOURCE_SYNC_JOB
     ])
     expect(candidatePickJobDefinition()).toMatchObject({
       id: WE_MEDIA_CANDIDATE_PICK_JOB,

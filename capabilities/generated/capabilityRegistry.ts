@@ -1771,6 +1771,24 @@ export const capabilityRegistry = [
             "export": "handleCandidatePickJob"
           },
           "timeoutMs": 60000
+        },
+        {
+          "id": "we-media.candidate-source-sync",
+          "title": {
+            "zh-CN": "候选来源同步",
+            "en-US": "Candidate source sync"
+          },
+          "audience": "internal",
+          "trigger": {
+            "kind": "interval",
+            "intervalMs": 300000,
+            "anchor": "lastComplete"
+          },
+          "handler": {
+            "module": "./candidates/candidateSourceSyncJob.ts",
+            "export": "handleCandidateSourceSyncJob"
+          },
+          "timeoutMs": 60000
         }
       ]
     }

@@ -46,7 +46,8 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
   return Object.freeze({
     submitCandidate: (input) => {
       const result = port.submitCandidate(input)
-      if (result.ok) requestCandidateGate()
+      // 新入池才入队初读；幂等重复（同 idempotencyKey）不重复入队。
+      if (result.ok && !result.idempotent) requestCandidateGate()
       return result
     },
     decideCandidate: (input) => {

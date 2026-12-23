@@ -18,9 +18,11 @@ import { weMediaLeadRole, weMediaRoleRows } from './agents/roles'
 import { weMediaNotificationEvents } from './notifications/events'
 import {
   CANDIDATE_EXPIRY_INTERVAL_MS,
+  CANDIDATE_SOURCE_SYNC_INTERVAL_MS,
   WE_MEDIA_CANDIDATE_EXPIRY_JOB,
   WE_MEDIA_CANDIDATE_GATE_JOB,
-  WE_MEDIA_CANDIDATE_PICK_JOB
+  WE_MEDIA_CANDIDATE_PICK_JOB,
+  WE_MEDIA_CANDIDATE_SOURCE_SYNC_JOB
 } from './contracts/candidateJobIds'
 export { weMediaNotificationEvents } from './notifications/events'
 
@@ -94,6 +96,14 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
       audience: 'internal' as const,
       trigger: Object.freeze({ kind: 'manual' as const }),
       handler: Object.freeze({ module: './candidates/candidatePickJob.ts', export: 'handleCandidatePickJob' }),
+      timeoutMs: 60_000
+    }),
+    Object.freeze({
+      id: WE_MEDIA_CANDIDATE_SOURCE_SYNC_JOB,
+      title: Object.freeze({ 'zh-CN': '候选来源同步', 'en-US': 'Candidate source sync' }),
+      audience: 'internal' as const,
+      trigger: Object.freeze({ kind: 'interval' as const, intervalMs: CANDIDATE_SOURCE_SYNC_INTERVAL_MS, anchor: 'lastComplete' as const }),
+      handler: Object.freeze({ module: './candidates/candidateSourceSyncJob.ts', export: 'handleCandidateSourceSyncJob' }),
       timeoutMs: 60_000
     })
   ]),
