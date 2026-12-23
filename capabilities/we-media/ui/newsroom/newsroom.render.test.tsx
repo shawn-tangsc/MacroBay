@@ -786,7 +786,7 @@ describe('帖子详情右上角「细节」→ 完整生成详情抽屉', () => 
 
     act(() => { resolvePending?.({ state: 'unavailable', reasonCode: 'agent-hall-unreadable' }) })
     await settle()
-    expect(document.body.querySelector('#postGenDetailDrawer .state-view[data-state="error"]')?.textContent).toContain('这次没读到生成详情')
+    expect(document.body.querySelector('#postGenDetailDrawer .state-view[data-state="error"]')?.textContent).toContain('这次没读到这一单的生成详情')
     act(() => { (document.body.querySelector('#postGenDetailDrawer .state-view__action') as HTMLElement).click() })
     await settle()
     expect(copyCalls).toBe(1)

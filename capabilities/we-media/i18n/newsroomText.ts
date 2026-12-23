@@ -230,7 +230,7 @@ export const newsroomText = {
       open: '细节',
       title: '生成详情',
       loading: '正在读取生成详情…',
-      error: '这次没读到生成详情',
+      error: '这次没读到这一单的生成详情',
       empty: '这一单没有生成记录'
     },
     flow: {
@@ -462,7 +462,7 @@ export const newsroomText = {
       open: 'Details',
       title: 'Generation details',
       loading: 'Loading generation details…',
-      error: "Couldn't read generation details",
+      error: "Couldn't read this order's generation details",
       empty: 'No generation record for this order'
     },
     flow: {
