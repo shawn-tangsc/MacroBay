@@ -44,6 +44,9 @@ function readReading(value: unknown): PolicyPathReading | undefined {
   const settlement = readSettlement(value.settlement)
   return {
     meetingDate: value.meetingDate,
+    // 本场会议的精确时刻：图上「本场会议 12-23 03:00」与秒级倒计时靠它。只透传服务端给的串，
+    // 缺席就不带（与 followingMeeting.meetingAt 同一规则），不拿日期补一个假时刻。
+    ...(typeof value.meetingAt === 'string' ? { meetingAt: value.meetingAt } : {}),
     daysUntilMeeting: value.daysUntilMeeting,
     hasProjectionMaterials: value.hasProjectionMaterials,
     phase: readPhase(value.phase),

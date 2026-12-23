@@ -47,11 +47,30 @@ describe('policy path client sanitizer', () => {
     }))
     if (kept.state !== 'available') throw new Error('the reading itself must survive')
     expect(kept.reading.followingMeeting?.meetingDate).toBe('2027-01-27')
+    expect(kept.reading.followingMeeting?.meetingAt).toBe('2027-01-27T19:00:00.000Z')
     expect(kept.reading.followingMeeting?.probability.series).toHaveLength(1)
 
     const halfFilled = sanitize(reading({ followingMeeting: { meetingDate: '2027-01-27' } }))
     if (halfFilled.state !== 'available') throw new Error('the reading itself must survive')
     expect(halfFilled.reading.followingMeeting).toBeUndefined()
+  })
+
+  /**
+   * 本场会议的精确时刻也要到界面：利率数学期望的「本场会议 12-23 03:00」与利率路径的秒级倒计时
+   * 都读它。服务端给了就原样带出，没给或不是串就不带（不拿日期补一个假时刻）。
+   */
+  it('keeps the current meeting instant when given, and omits it otherwise', () => {
+    const kept = sanitize(reading({ meetingAt: '2026-12-09T19:00:00.000Z' }))
+    if (kept.state !== 'available') throw new Error('the reading itself must survive')
+    expect(kept.reading.meetingAt).toBe('2026-12-09T19:00:00.000Z')
+
+    const absent = sanitize(reading())
+    if (absent.state !== 'available') throw new Error('the reading itself must survive')
+    expect(absent.reading).not.toHaveProperty('meetingAt')
+
+    const invalid = sanitize(reading({ meetingAt: { at: '2026-12-09T19:00:00.000Z' } }))
+    if (invalid.state !== 'available') throw new Error('the reading itself must survive')
+    expect(invalid.reading).not.toHaveProperty('meetingAt')
   })
 
   it('keeps the settlement strip and the distribution it was priced from', () => {
