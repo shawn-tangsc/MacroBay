@@ -53,7 +53,7 @@ function isUpcoming(row: MacroReleaseRow, fromMs: number): boolean {
 }
 
 /** 接下来事件与情景预案（B4a 真实日程）：只放丑牛一级 12 码 + FOMC；预案还没写就写「预案未写」，不造分支。 */
-export function DragonWorkbenchScenariosLive(): ReactElement {
+export function DragonWorkbenchScenariosLive(): ReactElement | null {
   const formatTime = useShellTimeFormat()
   const { view, reload } = useMacroReleaseWindow(14)
   const [index, setIndex] = useState(0)
