@@ -279,8 +279,8 @@
 .retrospect-overview__head h3 {
   margin: 0;
   color: var(--text-strong);
-  font-size: var(--font-section);
-  line-height: var(--line-section);
+  font-size: var(--font-card-title);
+  line-height: var(--line-card-title);
   font-weight: 600;
 }
 
@@ -315,8 +315,8 @@
 
 .retrospect-overview__total-value {
   color: var(--text-strong);
-  font-size: var(--font-section);
-  line-height: var(--line-section);
+  font-size: var(--font-metric-sm);
+  line-height: 1.05;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
