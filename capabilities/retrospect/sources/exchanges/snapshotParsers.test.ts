@@ -168,6 +168,58 @@ describe('两所账户快照解析（B2-2）', () => {
     })
   })
 
+  it('OKX 空持仓：未实现盈亏为事实 0 且无 missing-field；有持仓缺摘要仍 missing-field；零仓行不算持仓', () => {
+    const summarySource = sourceOf(okxExchangeDefinition, { kind: 'summary', accountScope: 'derivative' })
+    const context = contextOf(okxExchangeDefinition, OKX_INSTRUMENTS, summarySource)
+    const empty = summarySource.parse({
+      code: '0', data: [{ totalEq: '1429.82', details: [] }]
+    }, context, [{ code: '0', data: [] }])
+    expect(empty.status).toBe('ok')
+    expect(empty.summary).toEqual({ equity: '1429.82', equityAsset: 'USDT', unrealizedPnl: '0' })
+    expect(empty.missingReasons).toEqual([])
+
+    const zeroRows = summarySource.parse({
+      code: '0', data: [{ totalEq: '1429.82', details: [] }]
+    }, context, [{ code: '0', data: [{ instId: 'ETH-USDT-SWAP', pos: '0' }] }])
+    expect(zeroRows.summary?.unrealizedPnl).toBe('0')
+    expect(zeroRows.missingReasons).toEqual([])
+
+    const withPosition = summarySource.parse({
+      code: '0', data: [{ totalEq: '1429.82', details: [] }]
+    }, context, [{ code: '0', data: [{ instId: 'ETH-USDT-SWAP', pos: '1' }] }])
+    expect(withPosition.summary?.unrealizedPnl).toBeNull()
+    expect(withPosition.missingReasons).toContain('missing-field')
+
+    // 持仓不可读（companion 结构非法）不得写 0
+    const unreadablePositions = summarySource.parse({
+      code: '0', data: [{ totalEq: '1429.82', details: [] }]
+    }, context, [{ code: '0', data: 'bad' }])
+    expect(unreadablePositions.summary?.unrealizedPnl).toBeNull()
+    expect(unreadablePositions.missingReasons).toContain('missing-field')
+  })
+
+  it('OKX 现货标的映射：优先 USDT 计价、其次 USDC、都没有则 null（USDT 自身不对应 AED 等随意计价对）', () => {
+    const source = sourceOf(okxExchangeDefinition, { kind: 'balances', accountScope: 'spot', wallet: 'trading' })
+    const instruments: readonly InstrumentMeta[] = [
+      { exchangeId: 'okx', nativeInstrumentId: 'BTC-AED', marketKind: 'spot', baseAsset: 'BTC', quoteAsset: 'AED', settlementAsset: null, contractSize: null },
+      { exchangeId: 'okx', nativeInstrumentId: 'BTC-USDT', marketKind: 'spot', baseAsset: 'BTC', quoteAsset: 'USDT', settlementAsset: null, contractSize: null },
+      { exchangeId: 'okx', nativeInstrumentId: 'USDT-AED', marketKind: 'spot', baseAsset: 'USDT', quoteAsset: 'AED', settlementAsset: null, contractSize: null },
+      { exchangeId: 'okx', nativeInstrumentId: 'ETH-USDC', marketKind: 'spot', baseAsset: 'ETH', quoteAsset: 'USDC', settlementAsset: null, contractSize: null },
+      { exchangeId: 'okx', nativeInstrumentId: 'ETH-USDT', marketKind: 'spot', baseAsset: 'ETH', quoteAsset: 'USDT', settlementAsset: null, contractSize: null },
+      { exchangeId: 'okx', nativeInstrumentId: 'SOL-USDC', marketKind: 'spot', baseAsset: 'SOL', quoteAsset: 'USDC', settlementAsset: null, contractSize: null },
+      { exchangeId: 'okx', nativeInstrumentId: 'SOL-AED', marketKind: 'spot', baseAsset: 'SOL', quoteAsset: 'AED', settlementAsset: null, contractSize: null }
+    ]
+    const parsed = source.parse({
+      code: '0', data: [{ details: [
+        { ccy: 'BTC', cashBal: '1' }, { ccy: 'USDT', cashBal: '10' },
+        { ccy: 'ETH', cashBal: '2' }, { ccy: 'SOL', cashBal: '3' }
+      ] }]
+    }, contextOf(okxExchangeDefinition, instruments, source))
+    expect(parsed.balances?.map((item) => [item.asset, item.nativeInstrumentId])).toEqual([
+      ['BTC', 'BTC-USDT'], ['USDT', null], ['ETH', 'ETH-USDT'], ['SOL', 'SOL-USDC']
+    ])
+  })
+
   it('OKX 合约元数据缺失：不猜面值/币种，数量留空并标 instrument-metadata-unavailable', () => {
     const source = sourceOf(okxExchangeDefinition, { kind: 'positions', accountScope: 'derivative' })
     const parsed = source.parse({

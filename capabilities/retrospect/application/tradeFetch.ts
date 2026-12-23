@@ -32,6 +32,12 @@ export type TradeFetchInput = Readonly<{
   nowIso: string
   nowMs: number
   windows: Readonly<{ spot: TradeFetchWindow | null; derivative: TradeFetchWindow }>
+  /** 收入账单的独立时间窗（按自己的游标推进，避免每轮重拉完整窗口）；缺省沿用 fills 窗口。 */
+  incomeWindows?: Readonly<{
+    spot?: TradeFetchWindow
+    derivative?: TradeFetchWindow
+    all?: TradeFetchWindow
+  }>
   spotSymbols?: readonly SpotSymbolFetch[]
   /** 增量时只查活跃合约标的；缺省做全量（回补/重同步有预算与限流）。 */
   derivativeSymbols?: readonly string[]
@@ -394,11 +400,11 @@ export async function fetchTradeData(input: TradeFetchInput): Promise<TradeFetch
   for (const endpoint of definition.sync.endpoints.income) {
     if (endpoint.marketKind === 'spot' && input.windows.spot === null) continue
     if (endpoint.marketKind === 'derivative') {
-      await consumeIncome(endpoint, input.windows.derivative)
+      await consumeIncome(endpoint, input.incomeWindows?.derivative ?? input.windows.derivative)
     } else if (endpoint.marketKind === 'spot') {
-      await consumeIncome(endpoint, input.windows.spot as TradeFetchWindow)
+      await consumeIncome(endpoint, input.incomeWindows?.spot ?? input.windows.spot as TradeFetchWindow)
     } else {
-      await consumeIncome(endpoint, incomeWindow)
+      await consumeIncome(endpoint, input.incomeWindows?.all ?? incomeWindow)
     }
   }
 

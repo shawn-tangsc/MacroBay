@@ -20,7 +20,7 @@ export type TradeFilterState = Readonly<{
 }>
 
 export const DEFAULT_TRADE_FILTERS: TradeFilterState = Object.freeze({
-  status: 'closed', exchange: 'all', market: 'all', pair: 'all', time: 'all'
+  status: 'open', exchange: 'all', market: 'all', pair: 'all', time: 'all'
 })
 
 export function needsReview(trade: Trade): boolean {
@@ -36,6 +36,38 @@ export function statusKeyOf(trade: Trade): string {
 export function statusToneOf(trade: Trade): 'warn' | 'info' | 'muted' {
   if (needsReview(trade)) return 'warn'
   return trade.status === 'open' ? 'info' : 'muted'
+}
+
+export type TradeStatusCounts = Readonly<Record<TradeStatusFilter, number>>
+
+/** 按 needs-review / open / closed 互斥分档统计（只用于状态空态的原因行文字）。 */
+export function statusCountsOf(trades: readonly Trade[]): TradeStatusCounts {
+  const counts = { open: 0, closed: 0, needsReview: 0 }
+  for (const trade of trades) {
+    if (needsReview(trade)) counts.needsReview += 1
+    else if (trade.status === 'open') counts.open += 1
+    else counts.closed += 1
+  }
+  return counts
+}
+
+const STATUS_KEYS: Readonly<Record<TradeStatusFilter, string>> = {
+  open: 'retrospect.trades.status.open',
+  closed: 'retrospect.trades.status.closed',
+  needsReview: 'retrospect.trades.status.needsReview'
+}
+
+/** 当前状态以外仍有记录的状态摘要（如「已平仓 6 笔、需核对 1 笔」）；都没有则 null。 */
+export function otherStatusSummary(
+  t: (key: string, params?: Readonly<Record<string, string | number>>) => string,
+  counts: TradeStatusCounts,
+  current: TradeStatusFilter
+): string | null {
+  const order: readonly TradeStatusFilter[] = ['open', 'closed', 'needsReview']
+  const parts = order
+    .filter((status) => status !== current && counts[status] > 0)
+    .map((status) => t('retrospect.trades.statusCount', { status: t(STATUS_KEYS[status]), n: counts[status] }))
+  return parts.length === 0 ? null : parts.join(t('retrospect.settings.listSeparator'))
 }
 
 export function directionKeyOf(trade: Trade): string {

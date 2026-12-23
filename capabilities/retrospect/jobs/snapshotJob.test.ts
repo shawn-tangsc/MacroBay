@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { JobContext, JobHandler, ScheduledJobDefinition } from '@platform/jobs'
+import { readHallLines } from '@platform/agent-hall'
 
 import type { ExchangeSlotView, RetrospectStateView } from '../contracts/connectionState'
 import { RETROSPECT_SNAPSHOT_JOB_ID } from '../contracts/jobs'
@@ -195,5 +196,49 @@ describe('账户快照任务（B2-C）', () => {
       counts: { total: 1, succeeded: 0, failed: 0, skipped: 1 },
       reasonCode: 'retrospect.snapshot.not-enabled'
     })
+  })
+
+  it('每次运行写一行首页 zsh 例行流水：成功/失败/跳过带角色与交易所显示名，无「进行中」、无凭据', async () => {
+    const { runtime, handlers } = runtimeOf()
+    const refreshSnapshot = vi.fn()
+    const slots = [slotOf({ exchangeId: 'binance' }), slotOf({ exchangeId: 'okx' })]
+    const service = { getState: vi.fn(async () => stateOf(slots)), refreshSnapshot }
+    await buildRetrospectJobDefinitions(service, runtime)
+    const handler = handlers.get(RETROSPECT_SNAPSHOT_JOB_ID)!
+    const added = (before: number) => readHallLines().filter((line) => line.seq > before)
+
+    refreshSnapshot.mockResolvedValueOnce({ ok: true })
+    let before = readHallLines().at(-1)?.seq ?? 0
+    await handler({ connectionId: 'binance-primary' }, contextOf().context)
+    let lines = added(before)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatchObject({
+      routine: true, actorKey: 'zodiac-horse',
+      text: '午马 · 持仓复盘 · 账户快照 · 币安 · 已完成'
+    })
+    expect(lines[0]?.parts).toBeUndefined()
+
+    refreshSnapshot.mockResolvedValueOnce({ ok: false, errorCode: 'network-error' })
+    before = readHallLines().at(-1)?.seq ?? 0
+    await handler({ connectionId: 'okx-primary' }, contextOf().context)
+    lines = added(before)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]?.text).toBe('午马 · 持仓复盘 · 账户快照 · OKX（欧易） · 失败 · 暂时连不上交易所')
+    expect(lines[0]?.parts?.some((part) => part.kind === 'failure' && part.text === '失败')).toBe(true)
+
+    refreshSnapshot.mockResolvedValueOnce({ ok: false, errorCode: 'not-enabled' })
+    before = readHallLines().at(-1)?.seq ?? 0
+    await handler({ connectionId: 'okx-primary' }, contextOf().context)
+    lines = added(before)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]?.text).toBe('午马 · 持仓复盘 · 账户快照 · OKX（欧易） · 已跳过 · 连接未启用')
+
+    before = readHallLines().at(-1)?.seq ?? 0
+    await handler({}, contextOf().context)
+    lines = added(before)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]?.text).toBe('午马 · 持仓复盘 · 账户快照 · 已跳过 · 任务参数无效')
+    expect(JSON.stringify(readHallLines())).not.toContain('进行中')
+    expect(JSON.stringify(readHallLines())).not.toMatch(/apiKey|apiSecret|secret-value|signature/u)
   })
 })

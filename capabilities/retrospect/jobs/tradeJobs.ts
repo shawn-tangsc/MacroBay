@@ -13,6 +13,7 @@ import {
   RETROSPECT_RETENTION_PRUNE_JOB_ID, RETROSPECT_TRADE_RECONCILE_JOB_ID, RETROSPECT_TRADE_SYNC_JOB_ID
 } from '../contracts/jobs'
 import type { RetrospectService } from '../application/connectionServiceTypes'
+import { appendCollectionLine, collectionTargetOf } from './collectionStreamLine'
 
 type TradeJobService = Pick<RetrospectService, 'getState' | 'syncTrades' | 'pruneSyncRuns'>
 type TradeJobRuntime = Pick<JobRuntime, 'registerHandler' | 'setSchedule' | 'removeSchedule'>
@@ -148,11 +149,13 @@ export function registerRetrospectTradeJobs(
   _options: TradeJobOptions = {}
 ): void {
   const makeSyncHandler = (handlerId: string): JobHandler => async (payload, context) => {
+    const action = handlerId === RETROSPECT_TRADE_SYNC_JOB_ID ? 'tradeSync' : 'tradeReconcile'
     const connectionId = typeof payload === 'object' && payload !== null
       && typeof (payload as { connectionId?: unknown }).connectionId === 'string'
       ? (payload as { connectionId: string }).connectionId
       : undefined
     if (connectionId === undefined) {
+      appendCollectionLine({ action, outcome: 'skipped', reasonCode: 'invalid-payload' })
       await context.log({
         level: 'warn',
         message: `${handlerId} result=skipped connectionId=unknown reason=invalid-payload`
@@ -177,6 +180,9 @@ export function registerRetrospectTradeJobs(
       : ` skipped=${skippedSymbols.length} skippedSymbols=${skippedSymbols
         .map((item) => `${item.marketKind}:${item.symbol}:${item.reason}`).join(',')}`
     if (outcome.ok) {
+      appendCollectionLine({
+        action, target: await collectionTargetOf(service, connectionId), outcome: 'done'
+      })
       await context.log({
         level: 'info',
         message: `${handlerId} result=succeeded connectionId=${connectionId}${skippedSuffix}`
@@ -189,6 +195,10 @@ export function registerRetrospectTradeJobs(
     const failure = outcome.failure
     const failureSuffix = failure === undefined ? ''
       : ` endpoint=${failure.endpointId}${failure.symbol === null ? '' : ` symbol=${failure.symbol}`}${failure.exchangeCode === null ? '' : ` exchangeCode=${failure.exchangeCode}`}`
+    appendCollectionLine({
+      action, target: await collectionTargetOf(service, connectionId),
+      outcome: skipped ? 'skipped' : 'failed', reasonCode: outcome.errorCode
+    })
     await context.log({
       level: skipped ? 'info' : 'warn',
       message: `${handlerId} result=${skipped ? 'skipped' : 'failed'} connectionId=${connectionId} reason=${outcome.errorCode}${failureSuffix}${skippedSuffix}`
@@ -206,6 +216,7 @@ export function registerRetrospectTradeJobs(
     try {
       deleted = service.pruneSyncRuns === undefined ? 0 : await service.pruneSyncRuns()
     } catch {
+      appendCollectionLine({ action: 'retentionPrune', outcome: 'failed', reasonCode: 'prune-failed' })
       await context.log({
         level: 'warn', message: 'retrospect.retention-prune result=failed reason=prune-failed'
       })
@@ -215,6 +226,7 @@ export function registerRetrospectTradeJobs(
       })
       return
     }
+    appendCollectionLine({ action: 'retentionPrune', outcome: 'done', pruned: deleted })
     await context.log({
       level: 'info', message: `retrospect.retention-prune result=succeeded pruned=${deleted}`
     })

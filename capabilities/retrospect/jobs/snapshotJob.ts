@@ -12,6 +12,7 @@ import type { LocalizedText } from '@platform/product-manifest'
 import type { ExchangeSlotView } from '../contracts/connectionState'
 import { RETROSPECT_SNAPSHOT_JOB_ID } from '../contracts/jobs'
 import { SNAPSHOT_REFRESH_INTERVAL_MS } from '../domain/freshness'
+import { appendCollectionLine, collectionTargetOf } from './collectionStreamLine'
 
 type SnapshotRefreshOutcome =
   | Readonly<{ ok: true }>
@@ -93,6 +94,7 @@ export function registerRetrospectSnapshotHandler(
       ? (payload as { connectionId: string }).connectionId
       : undefined
     if (connectionId === undefined) {
+      appendCollectionLine({ action: 'snapshot', outcome: 'skipped', reasonCode: 'invalid-payload' })
       await context.log({
         level: 'warn',
         message: 'retrospect.snapshot result=skipped connectionId=unknown reason=invalid-payload'
@@ -110,6 +112,9 @@ export function registerRetrospectSnapshotHandler(
       result = { ok: false, errorCode: 'source-unreadable' }
     }
     if (result.ok) {
+      appendCollectionLine({
+        action: 'snapshot', target: await collectionTargetOf(service, connectionId), outcome: 'done'
+      })
       await context.log({
         level: 'info',
         message: `retrospect.snapshot result=succeeded connectionId=${connectionId}`
@@ -121,6 +126,10 @@ export function registerRetrospectSnapshotHandler(
     const skipped = result.errorCode === 'not-enabled'
       || result.errorCode === 'connection-not-found'
       || result.errorCode === 'exchange-not-implemented'
+    appendCollectionLine({
+      action: 'snapshot', target: await collectionTargetOf(service, connectionId),
+      outcome: skipped ? 'skipped' : 'failed', reasonCode: result.errorCode
+    })
     await context.log({
       level: skipped ? 'info' : 'warn',
       message: `retrospect.snapshot result=${skipped ? 'skipped' : 'failed'} connectionId=${connectionId} reason=${result.errorCode}`

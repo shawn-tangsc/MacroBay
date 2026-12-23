@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { JobContext, JobHandler, ScheduledJobDefinition } from '@platform/jobs'
+import { readHallLines } from '@platform/agent-hall'
 
 import type { ExchangeSlotView, RetrospectStateView } from '../contracts/connectionState'
 import type { RetrospectService } from '../application/connectionServiceTypes'
@@ -241,5 +242,72 @@ describe('交易任务定义与注册（B3-3a）', () => {
       counts: { total: 1, succeeded: 0, failed: 1, skipped: 0 },
       reasonCode: 'retrospect.retention.failed'
     })
+  })
+
+  it('每次运行写一行首页 zsh 例行流水：交易同步/对账/清理的成功、失败、跳过与角色筛选', async () => {
+    const added = (before: number) => readHallLines().filter((line) => line.seq > before)
+    let before = readHallLines().at(-1)?.seq ?? 0
+    const okFake = fakeRuntime()
+    registerRetrospectTradeJobs(serviceOf({ syncTrades: vi.fn(async () => ({ ok: true as const })) }), okFake.runtime)
+    await okFake.handlers.get('retrospect.trade-sync')!({ connectionId: 'okx-primary' }, contextOf('zsh-ok').context)
+    let lines = added(before)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatchObject({
+      routine: true, actorKey: 'zodiac-horse',
+      text: '午马 · 持仓复盘 · 交易同步 · OKX（欧易） · 已完成'
+    })
+
+    // 对账动作名单独成行
+    before = readHallLines().at(-1)?.seq ?? 0
+    await okFake.handlers.get('retrospect.trade-reconcile')!({ connectionId: 'okx-primary' }, contextOf('zsh-rec').context)
+    lines = added(before)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]?.text).toBe('午马 · 持仓复盘 · 交易对账 · OKX（欧易） · 已完成')
+
+    before = readHallLines().at(-1)?.seq ?? 0
+    const failFake = fakeRuntime()
+    registerRetrospectTradeJobs(serviceOf({
+      syncTrades: vi.fn(async () => ({ ok: false as const, errorCode: 'source-unreadable' as const }))
+    }), failFake.runtime)
+    await failFake.handlers.get('retrospect.trade-sync')!({ connectionId: 'okx-primary' }, contextOf('zsh-fail').context)
+    lines = added(before)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]?.text).toBe('午马 · 持仓复盘 · 交易同步 · OKX（欧易） · 失败 · 数据读不到')
+    expect(lines[0]?.parts?.some((part) => part.kind === 'failure' && part.text === '失败')).toBe(true)
+
+    before = readHallLines().at(-1)?.seq ?? 0
+    const skipFake = fakeRuntime()
+    registerRetrospectTradeJobs(serviceOf({
+      syncTrades: vi.fn(async () => ({ ok: false as const, errorCode: 'not-enabled' as const }))
+    }), skipFake.runtime)
+    await skipFake.handlers.get('retrospect.trade-sync')!({ connectionId: 'okx-primary' }, contextOf('zsh-skip').context)
+    lines = added(before)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]?.text).toBe('午马 · 持仓复盘 · 交易同步 · OKX（欧易） · 已跳过 · 连接未启用')
+
+    before = readHallLines().at(-1)?.seq ?? 0
+    const pruneFake = fakeRuntime()
+    registerRetrospectTradeJobs(serviceOf({ pruneSyncRuns: vi.fn(async () => 5) }), pruneFake.runtime)
+    await pruneFake.handlers.get('retrospect.retention-prune')!({}, contextOf('zsh-prune').context)
+    lines = added(before)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]?.text).toBe('午马 · 持仓复盘 · 保留期清理 · 已完成 · 清理 5 条')
+
+    before = readHallLines().at(-1)?.seq ?? 0
+    const pruneFailFake = fakeRuntime()
+    registerRetrospectTradeJobs(serviceOf({
+      pruneSyncRuns: vi.fn(async () => { throw new Error('boom') })
+    }), pruneFailFake.runtime)
+    await pruneFailFake.handlers.get('retrospect.retention-prune')!({}, contextOf('zsh-prune-fail').context)
+    lines = added(before)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]?.text).toBe('午马 · 持仓复盘 · 保留期清理 · 失败 · 清理没有完成')
+
+    // 所有新流水行都是午马角色的例行灰行，无进行中、无凭据
+    const horseLines = readHallLines().filter((line) => line.actorKey === 'zodiac-horse')
+    expect(horseLines.length).toBeGreaterThan(0)
+    expect(horseLines.every((line) => line.routine === true)).toBe(true)
+    expect(JSON.stringify(readHallLines())).not.toContain('进行中')
+    expect(JSON.stringify(readHallLines())).not.toMatch(/apiKey|apiSecret|secret-value|signature/u)
   })
 })

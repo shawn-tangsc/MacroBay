@@ -7,7 +7,6 @@ import { join } from 'node:path'
 import type { PlatformWebSocketConstructor } from '@platform/network/platformWebSocket'
 
 import type { ExchangeCatalogEntry } from '../contracts/exchangeCatalog'
-import type { ExchangePermissionCheckId } from '../contracts/exchangeDefinition'
 import type { RetrospectCommandErrorCode } from '../contracts/connectionState'
 import type { ReconstructionMark, TradeHistoryCoverage } from '../contracts/tradeLedger'
 import type { TradeDetailView, TradeListInput, TradeListView } from '../contracts/tradeRead'
@@ -22,6 +21,8 @@ import { callReadEndpoint } from './exchangeProbe'
 import { loadExchangeInstruments } from './instrumentMetadataService'
 import { createPortfolioSnapshotStore } from './portfolioSnapshotStore'
 import { createTradeLedgerStore } from './tradeLedgerStore'
+import { createInactiveStreamReset } from './streamStatusReset'
+import { createUnassignedIncomeReader } from './unassignedIncomeReader'
 import { shouldAdvanceBackfill, syncConnectionTradeData, type TradeSyncMode } from './tradeSyncService'
 import { createTradeStreamManager } from './tradeStreamManager'
 
@@ -58,6 +59,13 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
   const ledger = createTradeLedgerStore(databasePath)
   const instrumentStore = createInstrumentMetadataStore(databasePath)
   const snapshotStore = createPortfolioSnapshotStore(databasePath)
+  const readVisibleUnassignedIncome = createUnassignedIncomeReader({
+    ledger,
+    definitionOf: (exchangeId) => {
+      const resolved = resolveWriteTarget(catalog, exchangeId)
+      return resolved.ok ? resolved.entry.definition : null
+    }
+  })
   const inFlight = new Set<string>()
   const streamSymbols = new Map<string, { spot: Set<string>; derivative: Set<string> }>()
   const rememberStreamSymbols = (connectionId: string, marketKind: 'spot' | 'derivative', symbols: readonly string[]): void => {
@@ -98,43 +106,7 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
     })
   }
 
-  // 启动真相：health 里上一进程的 live/reconnecting/blocked 不属于当前进程。
-  // 每次 reconcileStreams 先把不是当前目标的流写成 disabled；仍属目标的活动通道原样保留。
-  const resetInactiveStreams = async (
-    connectionId: string,
-    exchangeId: string,
-    permissionIds: readonly ExchangePermissionCheckId[],
-    declared: readonly Readonly<{ accountScope: string; marketKind: 'spot' | 'derivative' }>[],
-    desiredStatusByKey: ReadonlyMap<string, 'disabled' | 'connecting' | 'live' | 'reconnecting' | 'blocked'>
-  ): Promise<void> => {
-    try {
-      await deps.writeHealth(connectionId, (previous) => {
-        const base = previous ?? emptyConnectionHealth(exchangeId, permissionIds)
-        const existing = [...(base.streams ?? [])]
-        const seen = new Set(existing.map((item) => `${item.accountScope}:${item.marketKind}`))
-        for (const channel of declared) {
-          const key = `${channel.accountScope}:${channel.marketKind}`
-          if (seen.has(key)) continue
-          existing.push({
-            accountScope: channel.accountScope, marketKind: channel.marketKind,
-            status: desiredStatusByKey.get(key) ?? 'disabled',
-            lastChangedAt: deps.now(), lastErrorCode: null
-          })
-        }
-        const streams = existing.map((item) => {
-          const key = `${item.accountScope}:${item.marketKind}`
-          const status = desiredStatusByKey.get(key) ?? 'disabled'
-          if (item.status === status && (status !== 'disabled' || item.lastErrorCode === null)) return item
-          return Object.freeze({
-            ...item, status, lastChangedAt: deps.now(), lastErrorCode: null
-          })
-        })
-        return Object.freeze({ ...base, streams: Object.freeze(streams) })
-      })
-    } catch {
-      deps.log?.('warn', 'retrospect.stream.reset-failed', { connectionId })
-    }
-  }
+  const resetInactiveStreams = createInactiveStreamReset(deps)
 
   const syncConnectionTrades = async (connectionId: string, mode: TradeSyncMode): Promise<TradeSyncOutcome> => {
     if (inFlight.has(connectionId)) return { ok: false, errorCode: 'sync-in-progress' }
@@ -338,7 +310,10 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
     const connectionIds = input.connectionId === undefined
       ? document.connections.map((connection) => connection.connectionId)
       : [input.connectionId]
-    const unassignedIncome = connectionIds.flatMap((id) => [...ledger.readUnassignedIncome(id)])
+    const unassignedIncome = connectionIds.flatMap((id) => {
+      const exchangeId = document.connections.find((connection) => connection.connectionId === id)?.exchangeId
+      return [...(exchangeId === undefined ? ledger.readUnassignedIncome(id) : readVisibleUnassignedIncome(id, exchangeId))]
+    })
       .filter((entry) => filter === 'all' || entry.marketKind === filter)
       .sort((left, right) => right.occurredAt.localeCompare(left.occurredAt) || left.id.localeCompare(right.id))
     const baseAssets = new Map<string, TradeListView['baseAssets'][number]>()
@@ -384,7 +359,7 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
       incomeLinks: ledger.readIncomeLinks(tradeId),
       executions: Object.freeze(executions),
       unassignedIncome: Object.freeze(
-        [...ledger.readUnassignedIncome(trade.connectionId)]
+        [...readVisibleUnassignedIncome(trade.connectionId, trade.exchangeId)]
           .sort((left, right) => right.occurredAt.localeCompare(left.occurredAt) || left.id.localeCompare(right.id))
       ),
       historyCoverage: await coverageFor(trade.connectionId)
@@ -446,11 +421,31 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
                   nowMs: Number.isFinite(Date.parse(nowIso)) ? Date.parse(nowIso) : Date.now(),
                   fetchImpl: deps.fetchImpl, afterCredentialProbe: true
                 })
-                if (!result.ok) return null
+                if (!result.ok) {
+                  deps.log?.('warn', 'retrospect.stream.listen-key-failed', {
+                    connectionId: record.connectionId, exchangeId: record.exchangeId,
+                    accountScope: channel.accountScope, endpoint: channel.listenKeyEndpoint.id,
+                    reason: result.failure, exchangeCode: result.exchangeCode
+                  })
+                  return null
+                }
                 const raw = result.raw
-                if (typeof raw !== 'object' || raw === null) return null
+                if (typeof raw !== 'object' || raw === null) {
+                  deps.log?.('warn', 'retrospect.stream.listen-key-failed', {
+                    connectionId: record.connectionId, exchangeId: record.exchangeId,
+                    accountScope: channel.accountScope, endpoint: channel.listenKeyEndpoint.id,
+                    reason: 'listen-key-unavailable', exchangeCode: null
+                  })
+                  return null
+                }
                 const listenKey = (raw as Record<string, unknown>).listenKey
-                return typeof listenKey === 'string' && listenKey !== '' ? listenKey : null
+                if (typeof listenKey === 'string' && listenKey !== '') return listenKey
+                deps.log?.('warn', 'retrospect.stream.listen-key-failed', {
+                  connectionId: record.connectionId, exchangeId: record.exchangeId,
+                  accountScope: channel.accountScope, endpoint: channel.listenKeyEndpoint.id,
+                  reason: 'listen-key-unavailable', exchangeCode: null
+                })
+                return null
               },
               ...(renewEndpoint === undefined || renewIntervalMs === undefined
                 ? {} : {

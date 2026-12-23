@@ -112,6 +112,9 @@ export async function syncConnectionTradeData(input: Readonly<{
     .map((cursor) => Date.parse(cursor))
     .filter((ms) => Number.isFinite(ms))
   const cursorMs = cursorIso.length === 0 ? null : Math.min(...cursorIso)
+  const incomeCursorText = ledger.readCursor(connectionId, exchangeId, 'income')?.cursor ?? null
+  const incomeCursorRaw = incomeCursorText === null ? Number.NaN : Date.parse(incomeCursorText)
+  const incomeCursorMs = Number.isFinite(incomeCursorRaw) ? incomeCursorRaw : null
 
   const derivativeFetchStartMs = input.mode === 'incremental' && cursorMs !== null
     ? Math.max(derivativeStartMs, cursorMs - INCREMENTAL_OVERLAP_MS)
@@ -129,7 +132,10 @@ export async function syncConnectionTradeData(input: Readonly<{
   ].filter((symbol) => supportedSpot.has(symbol)))
   const activeDerivative = new Set<string>([
     ...(input.activeSymbols?.derivative ?? []),
-    ...storedDerivative.map((item) => item.nativeInstrumentId)
+    ...storedDerivative.map((item) => item.nativeInstrumentId),
+    // 同连接 derivative 收入记录出现的 symbol 也算已知：优先回补，收入才能尽快归属。
+    ...ledger.listIncomeEntries(connectionId).flatMap((item) =>
+      item.marketKind === 'derivative' && item.nativeInstrumentId !== null ? [item.nativeInstrumentId] : [])
   ].filter((symbol) => supportedDerivative.has(symbol)))
 
   // 合约队列：只对按 symbol 抓取的端点（needsInstrument=true）分批推进；
@@ -164,7 +170,13 @@ export async function syncConnectionTradeData(input: Readonly<{
       states = ledger.readBackfillStates(connectionId, 'derivative')
     }
     const completed = new Set(states.filter((state) => state.completedAt !== null).map((state) => state.symbolKey))
-    let pending = [...supportedDerivative].sort().filter((symbol) => !completed.has(symbol))
+    // 活跃/账本已知/当前持仓的合约 symbol 先行，其余 metadata 标的按稳定顺序随后；
+    // 让用户现有持仓与成交立即重建，不必等字母序队列轮到。
+    const orderedDerivative = [
+      ...[...activeDerivative].filter((symbol) => supportedDerivative.has(symbol)).sort(),
+      ...[...supportedDerivative].filter((symbol) => !activeDerivative.has(symbol)).sort()
+    ]
+    let pending = orderedDerivative.filter((symbol) => !completed.has(symbol))
     if (pending.length === 0 && supportedDerivative.size > 0) {
       // 上一轮已覆盖全部合约 symbol：开始新一轮（重新按批推进），不改动已落库的成交。
       for (const symbol of [...supportedDerivative].sort()) {
@@ -176,7 +188,7 @@ export async function syncConnectionTradeData(input: Readonly<{
         })
       }
       states = ledger.readBackfillStates(connectionId, 'derivative')
-      pending = [...supportedDerivative].sort()
+      pending = orderedDerivative
     }
     derivativeSymbolsForFetch = pending.slice(0, DERIVATIVE_SYMBOLS_PER_RUN)
   }
@@ -302,6 +314,14 @@ export async function syncConnectionTradeData(input: Readonly<{
   }
 
   try {
+    // 收入用自己的游标：首次/重同步抓完整窗口一次，之后只取 cursor−12h 起；成功才由下方推进。
+    const incomeStartFrom = (windowStartMs: number): number => {
+      const fullStart = input.mode === 'resync' || incomeCursorMs === null
+        ? windowStartMs
+        : Math.max(windowStartMs, incomeCursorMs - INCREMENTAL_OVERLAP_MS)
+      return Math.min(validNow, fullStart)
+    }
+    const incomeAllStart = Math.min(derivativeStartMs, spotFetchWindow?.startMs ?? derivativeStartMs)
     const fetched = await fetchTradeData({
       definition,
       connectionId,
@@ -312,6 +332,12 @@ export async function syncConnectionTradeData(input: Readonly<{
       windows: {
         spot: spotFetchWindow,
         derivative: { startMs: derivativeFetchStartMs, endMs: validNow }
+      },
+      incomeWindows: {
+        derivative: { startMs: incomeStartFrom(derivativeStartMs), endMs: validNow },
+        ...(spotFetchWindow === null
+          ? {} : { spot: { startMs: incomeStartFrom(spotFetchWindow.startMs), endMs: validNow } }),
+        all: { startMs: incomeStartFrom(incomeAllStart), endMs: validNow }
       },
       ...(spotSymbols === undefined ? {} : { spotSymbols }),
       derivativeSymbols: derivativeSymbolsForFetch,

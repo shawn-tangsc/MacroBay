@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { PlatformWebSocketConstructor } from '@platform/network/platformWebSocket'
 
-import { createTradeStreamManager, type TradeStreamTarget } from './tradeStreamManager'
+import { createTradeStreamManager, RECOVERY_INTERVAL_MS, type TradeStreamTarget } from './tradeStreamManager'
 
 class FakeSocket {
   static instances: FakeSocket[] = []
@@ -126,8 +126,64 @@ describe('用户数据流管理（B3-3b）', () => {
     expect(manager.snapshot()[0]).toMatchObject({ state: 'blocked', attempts: 3 })
     scheduler.runTimers(0)
     expect(sync).toHaveBeenCalledWith('binance-primary')
-    // 不再排新的重连计时器
-    expect(scheduler.timers.some((timer) => !timer.cancelled && timer.ms > 0)).toBe(false)
+    // 不再排 backoff 重连计时器，只留一个 5 分钟恢复探针
+    expect(scheduler.timers.filter((timer) => !timer.cancelled && timer.ms > 0).map((timer) => timer.ms))
+      .toEqual([RECOVERY_INTERVAL_MS])
+  })
+
+  it('listenKey 首次全失败→blocked→5 分钟单探针；探针失败回 blocked 再等 5 分钟，探针成功→live', async () => {
+    FakeSocket.instances = []
+    const scheduler = harness()
+    const sync = vi.fn(async () => undefined)
+    const createListenKey = vi.fn()
+      .mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null).mockResolvedValue('key-ok')
+    const onStatus = vi.fn()
+    const manager = createTradeStreamManager({
+      createPlatformWebSocket: scheduler.createPlatformWebSocket(),
+      sync, onSymbols: () => undefined, onStatus,
+      schedule: (fn, ms) => { const timer = { fn, ms, cancelled: false }; scheduler.timers.push(timer); return timer },
+      cancel: (handle) => { (handle as Timer).cancelled = true }
+    })
+    manager.reconcile([target({ createListenKey })])
+    await scheduler.flush()
+    scheduler.runTimers(10)
+    await scheduler.flush()
+    scheduler.runTimers(20)
+    await scheduler.flush()
+    expect(createListenKey).toHaveBeenCalledTimes(3)
+    expect(manager.snapshot()[0]).toMatchObject({ state: 'blocked', attempts: 3 })
+    expect(onStatus).toHaveBeenLastCalledWith(expect.objectContaining({
+      status: 'blocked', lastErrorCode: 'listen-key-unavailable'
+    }))
+    expect(scheduler.timers.filter((timer) => !timer.cancelled && timer.ms === RECOVERY_INTERVAL_MS)).toHaveLength(1)
+    scheduler.runTimers(0)
+    expect(sync).toHaveBeenCalledWith('binance-primary')
+    // REST 同步成功不会重开流（不按 sync 触发）；只有探针到点才试
+    await scheduler.flush()
+    expect(createListenKey).toHaveBeenCalledTimes(3)
+
+    // 第一次探针：listenKey 仍失败 → 回 blocked，排下一个单探针
+    scheduler.runTimers(RECOVERY_INTERVAL_MS)
+    await scheduler.flush()
+    expect(createListenKey).toHaveBeenCalledTimes(4)
+    expect(manager.snapshot()[0]?.state).toBe('blocked')
+    expect(FakeSocket.instances).toHaveLength(0)
+    expect(scheduler.timers.filter((timer) => !timer.cancelled && timer.ms === RECOVERY_INTERVAL_MS)).toHaveLength(1)
+    expect(onStatus).toHaveBeenLastCalledWith(expect.objectContaining({
+      status: 'blocked', lastErrorCode: 'listen-key-unavailable'
+    }))
+
+    // 第二次探针成功：listenKey→socket→live，不再有探针
+    scheduler.runTimers(RECOVERY_INTERVAL_MS)
+    await scheduler.flush()
+    expect(createListenKey).toHaveBeenCalledTimes(5)
+    expect(FakeSocket.instances).toHaveLength(1)
+    expect(FakeSocket.instances[0]?.url).toBe('wss://stream.example/ws/key-ok')
+    FakeSocket.instances[0]!.open()
+    expect(manager.snapshot()[0]?.state).toBe('live')
+    expect(onStatus).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'live', lastErrorCode: null }))
+    expect(scheduler.timers.filter((timer) => !timer.cancelled && timer.ms === RECOVERY_INTERVAL_MS)).toHaveLength(0)
   })
 
   it('listenKey 续期：live 期间按间隔只续同一 key、不新建 socket；续期失败按 backoff 重连', async () => {

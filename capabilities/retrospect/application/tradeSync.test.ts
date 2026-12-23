@@ -902,4 +902,136 @@ describe('交易同步服务（B3-2）', () => {
     })).toBe(false)
     ledger.close()
   })
+
+  it('合约回补队列：当前持仓/流/收入已知 symbol 优先，批次保持 10 个/轮', async () => {
+    const ledger = createTradeLedgerStore(fileOf())
+    const instruments: InstrumentMeta[] = Array.from({ length: 12 }, (_, index) => ({
+      exchangeId: 'binance', nativeInstrumentId: `SYM${String(index).padStart(2, '0')}USDT`,
+      marketKind: 'derivative' as const, baseAsset: `S${index}`, quoteAsset: 'USDT',
+      settlementAsset: 'USDT', contractSize: null
+    }))
+    ledger.upsertIncomeEntries([{
+      incomeId: 'binance-primary:binance:income:inc-10', connectionId: 'binance-primary', exchangeId: 'binance',
+      exchangeRecordId: 'inc-10', rawRecordKey: 'inc-10', accountScope: 'derivative', marketKind: 'derivative',
+      nativeInstrumentId: 'SYM10USDT', instrumentId: 'binance:SYM10USDT', positionSide: 'long',
+      entryType: 'funding', rawType: null, amount: '-0.5', asset: 'USDT',
+      occurredAt: '2026-12-20T00:00:00.000Z', source: 'rest-backfill'
+    }])
+    const symbols: string[] = []
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url)
+      if (url.pathname === '/fapi/v1/userTrades') {
+        symbols.push(url.searchParams.get('symbol') ?? '')
+        return fakeResponse([])
+      }
+      if (url.pathname === '/fapi/v1/income' || url.pathname === '/api/v3/myTrades') return fakeResponse([])
+      throw new Error(`unexpected ${url.pathname}`)
+    }) as unknown as typeof fetch
+    const outcome = await syncConnectionTradeData({
+      connectionId: 'binance-primary', exchangeId: 'binance', definition: binanceExchangeDefinition,
+      credentials: { apiKey: 'k', apiSecret: 's' }, instruments, ledger,
+      activeSymbols: { spot: [], derivative: ['SYM11USDT'] },
+      fetchImpl, nowIso: NOW_1, mode: 'backfill', sleep: async () => undefined
+    })
+    expect(outcome.status).toBe('succeeded')
+    expect(symbols[0]).toBe('SYM10USDT')
+    expect(symbols).toContain('SYM11USDT')
+    expect(new Set(symbols)).toEqual(new Set([
+      'SYM00USDT', 'SYM01USDT', 'SYM02USDT', 'SYM03USDT', 'SYM04USDT',
+      'SYM05USDT', 'SYM06USDT', 'SYM07USDT', 'SYM10USDT', 'SYM11USDT'
+    ]))
+    ledger.close()
+  })
+
+  it('收入账单按自身游标推进：首次回补抓完整 30 天，后续回补只从 incomeCursor−12h 起；成交窗口不变', async () => {
+    const ledger = createTradeLedgerStore(fileOf())
+    const first = binanceFetch()
+    await syncConnectionTradeData({
+      connectionId: 'binance-primary', exchangeId: 'binance', definition: binanceExchangeDefinition,
+      credentials: { apiKey: 'k', apiSecret: 's' }, instruments: BINANCE_INSTRUMENTS, ledger,
+      activeSymbols: { spot: ['BTCUSDT'], derivative: [] },
+      fetchImpl: first.fetchImpl, nowIso: NOW_1, mode: 'backfill'
+    })
+    const firstIncome = first.calls.find((call) => call.url.pathname === '/fapi/v1/income')!
+    expect(firstIncome.url.searchParams.get('startTime')).toBe(String(Date.parse(NOW_1) - 30 * DAY_MS))
+
+    const second = binanceFetch()
+    const outcome = await syncConnectionTradeData({
+      connectionId: 'binance-primary', exchangeId: 'binance', definition: binanceExchangeDefinition,
+      credentials: { apiKey: 'k', apiSecret: 's' }, instruments: BINANCE_INSTRUMENTS, ledger,
+      activeSymbols: { spot: ['BTCUSDT'], derivative: [] },
+      fetchImpl: second.fetchImpl, nowIso: NOW_3, mode: 'backfill'
+    })
+    expect(outcome.status).toBe('succeeded')
+    const incomeCall = second.calls.find((call) => call.url.pathname === '/fapi/v1/income')!
+    expect(incomeCall.url.searchParams.get('startTime'))
+      .toBe(String(Date.parse(NOW_1) - 12 * 60 * 60 * 1_000))
+    const fillCall = second.calls.find((call) => call.url.pathname === '/fapi/v1/userTrades'
+      && call.url.searchParams.get('symbol') === 'ETHUSDT')!
+    expect(fillCall.url.searchParams.get('startTime')).toBe(String(Date.parse(NOW_3) - 30 * DAY_MS))
+    expect(ledger.readCursor('binance-primary', 'binance', 'income')?.cursor).toBe(NOW_3)
+    ledger.close()
+  })
+
+  it('未归属收入读侧排除待回补 symbol：只有该 symbol 回补完成后仍无匹配才返回', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'retrospect-sync-unassigned-'))
+    dirs.push(dir)
+    const record = {
+      connectionId: 'binance-primary', exchangeId: 'binance', displayName: 'Binance', enabled: true,
+      credentialRef: { ownerType: 'platform' as const, ownerId: 'retrospect' as const, namespace: 'exchange-credentials' as const },
+      syncPolicy: null, tradeSyncEnabled: true, createdAt: NOW_1, updatedAt: NOW_1
+    }
+    const service = createTradeService({
+      dataDir: dir, now: () => NOW_1,
+      fetchImpl: (async () => { throw new Error('should not request') }) as unknown as typeof fetch,
+      connectionStore: {
+        read: async () => ({ schemaVersion: 1, syncDefaults: { policy: 'balanced' as const }, connections: [record] }),
+        write: async () => undefined
+      } as never,
+      credentialStore: { readFields: async () => ({ ok: false as const, errorCode: 'missing-field' as const }) } as never,
+      writeHealth: async () => undefined
+    })
+    const ledger = createTradeLedgerStore(join(dir, 'retrospect.sqlite'))
+    const income = (id: string, symbol: string) => ({
+      incomeId: `binance-primary:binance:income:${id}`, connectionId: 'binance-primary', exchangeId: 'binance',
+      exchangeRecordId: id, rawRecordKey: id, accountScope: 'derivative', marketKind: 'derivative' as const,
+      nativeInstrumentId: symbol, instrumentId: `binance:${symbol}`, positionSide: 'long' as const,
+      entryType: 'funding' as const, rawType: null, amount: '-0.5', asset: 'USDT',
+      occurredAt: '2026-12-20T00:00:00.000Z', source: 'rest-backfill' as const
+    })
+    ledger.upsertIncomeEntries([income('i1', 'ETHUSDT'), income('i2', 'SOLUSDT')])
+    const execution: ExecutionRecord = {
+      executionId: 'binance-primary:binance:execution:spot-1', connectionId: 'binance-primary', exchangeId: 'binance',
+      exchangeRecordId: 'spot-1', rawRecordKey: 'spot-1', accountScope: 'spot', marketKind: 'spot',
+      nativeInstrumentId: 'BTCUSDT', instrumentId: 'binance:BTCUSDT', quoteAsset: 'USDT', side: 'buy',
+      positionSide: 'long', baseQuantity: '0.1', nativeQuantity: null, nativeQuantityUnit: null, contractSize: null,
+      price: '30000', quoteQuantity: '3000', fee: '0.003', feeAsset: 'USDT', feeType: 'taker',
+      realizedPnl: null, realizedPnlAsset: null, occurredAt: '2026-12-20T00:00:00.000Z', source: 'rest-backfill'
+    }
+    ledger.upsertExecutions([execution])
+    const windows = { spot: null, derivative: '2026-11-23T00:00:00.000Z' }
+    const reconstruction = reconstructTrades({
+      connectionId: 'binance-primary', exchangeId: 'binance', windows,
+      executions: ledger.listExecutions('binance-primary'),
+      incomeEntries: ledger.listIncomeEntries('binance-primary'), now: NOW_1
+    })
+    ledger.applyReconstruction({
+      connectionId: 'binance-primary', exchangeId: 'binance', windows, result: reconstruction, appliedAt: NOW_1
+    })
+    ledger.writeBackfillState({
+      connectionId: 'binance-primary', exchangeId: 'binance', marketKind: 'derivative', symbolKey: 'SOLUSDT',
+      earliestTradeId: null, earliestAt: null, resumeTradeId: null, completedAt: NOW_1, updatedAt: NOW_1
+    })
+    try {
+      expect(ledger.readUnassignedIncome('binance-primary')).toHaveLength(2)
+      const list = await service.listTrades({})
+      expect(list.unassignedIncome.map((entry) => entry.nativeInstrumentId)).toEqual(['SOLUSDT'])
+      const trade = list.trades[0]!
+      const detail = await service.getTradeDetail(trade.tradeId)
+      expect(detail.unassignedIncome.map((entry) => entry.nativeInstrumentId)).toEqual(['SOLUSDT'])
+    } finally {
+      service.close()
+      ledger.close()
+    }
+  })
 })

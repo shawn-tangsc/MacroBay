@@ -29,6 +29,9 @@ export type TradeStreamTarget = Readonly<{
 export type TradeStreamState = 'connecting' | 'live' | 'reconnecting' | 'blocked' | 'closed'
 export type StreamReportedStatus = 'disabled' | 'connecting' | 'live' | 'reconnecting' | 'blocked'
 
+/** blocked 后的单个恢复探针间隔（与适配器 backoffMs 分开的常量单点）；同一 channel 同时只有一个探针。 */
+export const RECOVERY_INTERVAL_MS = 5 * 60_000
+
 export type StreamStatusEvent = Readonly<{
   connectionId: string
   exchangeId: string
@@ -58,6 +61,7 @@ type Channel = {
   retryTimer: unknown
   syncTimer: unknown
   renewTimer: unknown
+  probeTimer: unknown
   listenKey: string | null
   reportedStatus: StreamReportedStatus | null
   reportedError: string | null
@@ -82,6 +86,17 @@ export function createTradeStreamManager(deps: TradeStreamManagerDeps): TradeStr
     if (channel.retryTimer !== null) { cancel(channel.retryTimer); channel.retryTimer = null }
     if (channel.syncTimer !== null) { cancel(channel.syncTimer); channel.syncTimer = null }
     if (channel.renewTimer !== null) { cancel(channel.renewTimer); channel.renewTimer = null }
+    if (channel.probeTimer !== null) { cancel(channel.probeTimer); channel.probeTimer = null }
+  }
+
+  const scheduleRecoveryProbe = (channel: Channel): void => {
+    if (channel.disposed || channel.probeTimer !== null) return
+    channel.probeTimer = schedule(() => {
+      channel.probeTimer = null
+      if (channel.disposed || channel.state !== 'blocked') return
+      channel.attempts = 0
+      void openChannel(channel, true)
+    }, RECOVERY_INTERVAL_MS)
   }
 
   const report = (channel: Channel, status: StreamReportedStatus, errorCode: string | null = null): void => {
@@ -146,6 +161,7 @@ export function createTradeStreamManager(deps: TradeStreamManagerDeps): TradeStr
         connectionId: channel.target.connectionId, accountScope: channel.target.accountScope, reason
       })
       triggerSync(channel, 0)
+      scheduleRecoveryProbe(channel)
       return
     }
     channel.state = 'reconnecting'
@@ -242,7 +258,7 @@ export function createTradeStreamManager(deps: TradeStreamManagerDeps): TradeStr
     }
   }
 
-  const openChannel = async (channel: Channel): Promise<void> => {
+  const openChannel = async (channel: Channel, recovery = false): Promise<void> => {
     if (channel.disposed) return
     channel.state = 'connecting'
     report(channel, 'connecting', null)
@@ -255,6 +271,17 @@ export function createTradeStreamManager(deps: TradeStreamManagerDeps): TradeStr
     }
     if (channel.disposed || channel.generation !== generation) return
     if (listenKey === null || listenKey === '') {
+      if (recovery) {
+        // 恢复探针只给一次机会：仍失败就回 blocked，并在 5 分钟后排下一个单探针。
+        channel.state = 'blocked'
+        report(channel, 'blocked', 'listen-key-unavailable')
+        deps.log?.('warn', 'retrospect.stream.blocked', {
+          connectionId: channel.target.connectionId, accountScope: channel.target.accountScope,
+          reason: 'listen-key-unavailable'
+        })
+        scheduleRecoveryProbe(channel)
+        return
+      }
       handleDisconnect(channel, 'listen-key-unavailable')
       return
     }
@@ -263,7 +290,7 @@ export function createTradeStreamManager(deps: TradeStreamManagerDeps): TradeStr
 
   const startChannel = (target: TradeStreamTarget): void => {
     const channel: Channel = {
-      target, state: 'connecting', socket: null, retryTimer: null, syncTimer: null, renewTimer: null,
+      target, state: 'connecting', socket: null, retryTimer: null, syncTimer: null, renewTimer: null, probeTimer: null,
       listenKey: null, reportedStatus: null, reportedError: null,
       attempts: 0, disposed: false, generation: 0
     }

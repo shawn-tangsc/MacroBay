@@ -151,6 +151,49 @@ describe('账户快照拉取（B2-2）', () => {
     })
   })
 
+  it('OKX 无合约持仓：未实现盈亏为事实 0、无 missing-field、快照 complete；positions 读不到仍 partial+missing-field', async () => {
+    const { fetchImpl } = recordingFetch(okxRoutes({
+      '/api/v5/account/balance': () => fakeResponse({
+        code: '0',
+        data: [{
+          totalEq: '1429.82',
+          details: [{ ccy: 'BTC', cashBal: '0.1432', availBal: '0.1432', frozenBal: '0', eq: '0.1432' }]
+        }]
+      }),
+      '/api/v5/account/positions': () => fakeResponse({ code: '0', data: [] })
+    }))
+    const snapshot = await fetchAccountSnapshot({
+      definition: okxExchangeDefinition,
+      connectionId: 'okx-primary',
+      credentials: { apiKey: 'key', apiSecret: 'secret', passphrase: 'pass' },
+      fetchImpl,
+      now: () => NOW
+    })
+    expect(snapshot.status).toBe('complete')
+    expect(snapshot.missingReasons).toEqual([])
+    const summary = snapshot.accounts.find((account) => account.kind === 'summary')
+    expect(summary?.status).toBe('ok')
+    expect(summary?.summary).toEqual({ equity: '1429.82', equityAsset: 'USDT', unrealizedPnl: '0' })
+    expect(summary?.missingReasons).toEqual([])
+    expect(snapshot.accounts.find((account) => account.kind === 'positions')).toMatchObject({
+      status: 'ok', positions: [], missingReasons: []
+    })
+
+    const positionsFailed = recordingFetch(okxRoutes({
+      '/api/v5/account/positions': () => fakeResponse({ code: '50001', msg: 'system error' }, 500)
+    }))
+    const partial = await fetchAccountSnapshot({
+      definition: okxExchangeDefinition,
+      connectionId: 'okx-primary',
+      credentials: { apiKey: 'key', apiSecret: 'secret', passphrase: 'pass' },
+      fetchImpl: positionsFailed.fetchImpl,
+      now: () => NOW
+    })
+    expect(partial.status).toBe('partial')
+    const partialSummary = partial.accounts.find((account) => account.kind === 'summary')
+    expect(partialSummary?.missingReasons).toContain('missing-field')
+  })
+
   it('任一钱包端点失败：该块 unavailable、整体 partial，其余块照常；原因码闭集', async () => {
     const { fetchImpl } = recordingFetch(okxRoutes({
       '/api/v5/asset/balances': () => fakeResponse({ code: '50001', msg: 'system error' }, 500)

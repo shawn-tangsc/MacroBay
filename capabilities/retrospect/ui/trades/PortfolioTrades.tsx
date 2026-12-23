@@ -24,7 +24,8 @@ import {
   openPortfolioSettings, openPortfolioSettingsAt, openTradeSyncSettings
 } from '../portfolio/usePortfolioState'
 import {
-  DEFAULT_TRADE_FILTERS, configuredSlots, excludedReasonKeyOf, filterTrades, needsReview, usableConnectionIds,
+  DEFAULT_TRADE_FILTERS, configuredSlots, excludedReasonKeyOf, filterTrades, needsReview, otherStatusSummary,
+  statusCountsOf, usableConnectionIds,
   type TradeFilterState, type TradeTimeFilter, type TradeUiMarketFilter
 } from './tradeUiModel'
 import { TradeDetail } from './TradeDetail'
@@ -165,14 +166,13 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
       const titleKey = slot.failureCode === 'permission-insufficient'
         ? 'retrospect.portfolio.permissionTitle'
         : 'retrospect.portfolio.connectionFailedTitle'
+      const reasonProp = { key: failureLabelKey(slot.failureCode ?? 'unknown'), resolve: (key: string) => t(key) }
+      const titleProp = { key: titleKey, resolve: (key: string) => t(key) }
       return <StateView
         action={plainAction}
         productActionLabel={{ key: 'retrospect.portfolio.actionAccount', resolve: (key) => t(key) }}
-        productReason={{
-          key: failureLabelKey(slot.failureCode ?? 'unknown'),
-          resolve: (key) => t(key)
-        }}
-        productTitle={{ key: titleKey, resolve: (key) => t(key) }}
+        productReason={reasonProp}
+        productTitle={titleProp}
         reasonCode="unavailable"
         size="md"
         state="error" />
@@ -180,11 +180,16 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
     const titleKey = slot.connectionId !== null && !slot.hasCredentials
       ? 'retrospect.trades.clearedTitle'
       : 'retrospect.portfolio.disabledTitle'
+    const reasonProp = {
+      key: excludedReasonKeyOf(slot) ?? 'retrospect.trades.excluded.failed',
+      resolve: (key: string) => t(key)
+    }
+    const titleProp = { key: titleKey, resolve: (key: string) => t(key) }
     return <StateView
       action={plainAction}
       productActionLabel={{ key: 'retrospect.portfolio.actionAccount', resolve: (key) => t(key) }}
-      productReason={{ key: excludedReasonKeyOf(slot) ?? 'retrospect.trades.excluded.failed', resolve: (key) => t(key) }}
-      productTitle={{ key: titleKey, resolve: (key) => t(key) }}
+      productReason={reasonProp}
+      productTitle={titleProp}
       reasonCode="target-disabled"
       size="md"
       state="disabled" />
@@ -241,6 +246,15 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
     : filters.status === 'needsReview'
       ? 'retrospect.trades.empty.needsReview'
       : 'retrospect.trades.empty.closed'
+  const otherSummary = otherStatusSummary(t, statusCountsOf(usableTrades), filters.status)
+  const statusTitleProp = { key: statusLabelKey, resolve: (key: string) => t(key) }
+  const otherSummaryReason = otherSummary === null
+    ? { key: 'retrospect.trades.empty.reasonNone', resolve: (key: string) => t(key) }
+    : {
+      key: 'retrospect.trades.empty.otherStates',
+      params: { summary: otherSummary },
+      resolve: (key: string, params?: Readonly<Record<string, string | number>>) => t(key, params)
+    }
 
   const top = <>
     <div className="retrospect-trades__top">
@@ -420,8 +434,8 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
               size="md"
               state="empty" />
             : <StateView
-              productReason={{ key: 'retrospect.trades.empty.reasonDefault', resolve: (key) => t(key) }}
-              productTitle={{ key: statusLabelKey, resolve: (key) => t(key) }}
+              productReason={otherSummaryReason}
+              productTitle={statusTitleProp}
               reasonCode="nothing-in-window"
               size="md"
               state="empty" />

@@ -142,7 +142,7 @@ describe('交易页签状态与修复判据（B3-4）', () => {
     stubInvoke((method) => {
       if (method === RETROSPECT_READ_METHODS.listTrades) {
         if (fail) { fail = false; throw new Error('boom') }
-        return listOf({ trades: [trade()] })
+        return listOf({ trades: [trade({ status: 'open', closedAt: null })] })
       }
       throw new Error(`unexpected ${method}`)
     })
@@ -156,7 +156,7 @@ describe('交易页签状态与修复判据（B3-4）', () => {
 
   it('详情读失败给错误态，可返回列表也可重试成功', async () => {
     let fail = true
-    const item = trade({ tradeId: 'a1' })
+    const item = trade({ tradeId: 'a1', status: 'open', closedAt: null })
     stubInvoke((method) => {
       if (method === RETROSPECT_READ_METHODS.listTrades) return listOf({ trades: [item] })
       if (method === RETROSPECT_READ_METHODS.getTradeDetail) {
@@ -238,8 +238,8 @@ describe('交易页签状态与修复判据（B3-4）', () => {
   })
 
   it('详情慢请求失效：A 未回→返回并打开 B→B 先回、A 后回→只显示 B', async () => {
-    const tradeA = trade({ tradeId: 'a', nativeInstrumentId: 'AAA' })
-    const tradeB = trade({ tradeId: 'b', nativeInstrumentId: 'BBB' })
+    const tradeA = trade({ tradeId: 'a', nativeInstrumentId: 'AAA', status: 'open', closedAt: null })
+    const tradeB = trade({ tradeId: 'b', nativeInstrumentId: 'BBB', status: 'open', closedAt: null })
     const pending = new Map<string, ReturnType<typeof deferred<TradeDetailView>>>()
     stubInvoke((method, payload) => {
       if (method === RETROSPECT_READ_METHODS.listTrades) return listOf({ trades: [tradeA, tradeB] })
@@ -267,7 +267,7 @@ describe('交易页签状态与修复判据（B3-4）', () => {
     expect(host.querySelector('.retrospect-trade-detail__head h3')?.textContent).toBe('BBB')
   })
 
-  it('现货已完成、合约未完成时不显示已平仓空态；全部完成才允许空态', async () => {
+  it('同步未完成且无任何交易时不显示状态空态；全部完成才允许状态空态', async () => {
     stubInvoke((method) => {
       if (method === RETROSPECT_READ_METHODS.listTrades) return listOf()
       throw new Error(`unexpected ${method}`)
@@ -277,18 +277,47 @@ describe('交易页签状态与修复判据（B3-4）', () => {
     })]))
     await flush()
     expect(incomplete.textContent).toContain('交易同步还没有完成')
-    expect(incomplete.textContent).not.toContain('还没有已平仓的交易。')
+    expect(incomplete.textContent).not.toContain('当前没有进行中的交易。')
 
     const complete = await mount(stateOf([slotOf({
       exchangeId: 'binance', lastTradeSyncAt: '2026-12-22T09:00:00.000Z', tradeSyncComplete: true
     })]))
     await flush()
-    expect(complete.textContent).toContain('还没有已平仓的交易。')
+    expect(complete.textContent).toContain('当前没有进行中的交易。')
+    expect(complete.textContent).toContain('当前同步范围内没有交易记录。')
     expect(complete.textContent).not.toContain('交易同步还没有完成')
   })
 
+  it('状态空态说明其他状态还有交易（含笔数）；所有状态都为 0 时说明同步范围内没有记录', async () => {
+    const closed = trade({ tradeId: 'c1', status: 'closed' })
+    const closed2 = trade({ tradeId: 'c2', status: 'closed' })
+    const review = trade({
+      tradeId: 'r1', status: 'needs-review', reconstructionStatus: 'needs-review', reliability: 'needs-review',
+      reasonCodes: ['history-window-truncated']
+    })
+    stubInvoke((method) => {
+      if (method === RETROSPECT_READ_METHODS.listTrades) return listOf({ trades: [closed, closed2, review] })
+      throw new Error(`unexpected ${method}`)
+    })
+    const other = await mount(stateOf([slotOf({
+      exchangeId: 'binance', lastTradeSyncAt: '2026-12-22T09:00:00.000Z', tradeSyncComplete: true
+    })]))
+    await flush()
+    expect(other.textContent).toContain('当前没有进行中的交易。')
+    expect(other.textContent).toContain('其他状态还有交易：已平仓 2 笔、需核对 1 笔。可切换上方状态查看。')
+    expect(other.textContent).not.toContain('当前筛选下没有可显示的记录。')
+    expect(other.textContent).not.toContain('当前同步范围内没有交易记录。')
+    // 切到已平仓能看到记录；状态分段按钮本身不带条数
+    expect(buttonByText(other, '已平仓').textContent?.trim()).toBe('已平仓')
+    await act(async () => buttonByText(other, '已平仓').click())
+    await flush()
+    expect(other.querySelectorAll('.retrospect-trade-row')).toHaveLength(2)
+  })
+
   it('有交易但被市场筛选掉且同步未完成时，显示筛选空态 + 清除筛选，不显示同步未完成', async () => {
-    const item = trade({ tradeId: 'hidden-by-market', status: 'closed', marketKind: 'derivative' })
+    const item = trade({
+      tradeId: 'hidden-by-market', status: 'open', closedAt: null, marketKind: 'derivative'
+    })
     stubInvoke((method) => {
       if (method === RETROSPECT_READ_METHODS.listTrades) return listOf({ trades: [item] })
       throw new Error(`unexpected ${method}`)
@@ -310,8 +339,10 @@ describe('交易页签状态与修复判据（B3-4）', () => {
   })
 
   it('交易所筛选只在两家可用且各有交易时出现；仅一方有交易不显示', async () => {
-    const binanceTrade = trade({ tradeId: 'b1' })
-    const okxTrade = trade({ tradeId: 'o1', connectionId: 'okx-primary', exchangeId: 'okx' })
+    const binanceTrade = trade({ tradeId: 'b1', status: 'open', closedAt: null })
+    const okxTrade = trade({
+      tradeId: 'o1', connectionId: 'okx-primary', exchangeId: 'okx', status: 'open', closedAt: null
+    })
     const slots = [
       slotOf({ exchangeId: 'binance', tradeSyncComplete: true }),
       slotOf({ exchangeId: 'okx', tradeSyncComplete: true })
@@ -391,7 +422,7 @@ describe('交易页签状态与修复判据（B3-4）', () => {
 
   it('列表行「已实现」显示毛额（10）而不是净额（9.7），费用/资金费分项照旧；详情显示净额', async () => {
     const item = trade({
-      tradeId: 'gross', realizedPnl: {
+      tradeId: 'gross', status: 'open', closedAt: null, realizedPnl: {
         asset: 'USDT', gross: '10', fees: '0.2', funding: '-0.1', otherIncome: '0',
         net: '9.7', availability: 'available', source: 'reconstructed'
       }
@@ -457,7 +488,7 @@ describe('交易页签状态与修复判据（B3-4）', () => {
   })
 
   it('详情 trade=null 用 StateView 错误态与产品文案，不用普通段落', async () => {
-    const item = trade({ tradeId: 'gone' })
+    const item = trade({ tradeId: 'gone', status: 'open', closedAt: null })
     stubInvoke((method) => {
       if (method === RETROSPECT_READ_METHODS.listTrades) return listOf({ trades: [item] })
       if (method === RETROSPECT_READ_METHODS.getTradeDetail) return emptyDetail(null)

@@ -181,7 +181,13 @@ function okxDataOf(raw: unknown): readonly unknown[] | null {
 }
 
 function okxSpotInstrumentOf(context: SnapshotParseContext, asset: string): string | null {
-  return context.instruments.find((item) => item.marketKind === 'spot' && item.baseAsset === asset)?.nativeInstrumentId ?? null
+  // 与币安余额映射同一口径：优先 USDT 计价，其次 USDC；都没有则不猜（如稳定币自身无对应交易对）。
+  for (const quote of ['USDT', 'USDC'] as const) {
+    const matched = context.instruments.find((item) =>
+      item.marketKind === 'spot' && item.baseAsset === asset && item.quoteAsset === quote)
+    if (matched !== undefined) return matched.nativeInstrumentId
+  }
+  return null
 }
 
 function parseOkxTradingBalances(raw: unknown, context: SnapshotParseContext): ParsedSnapshotAccount {
@@ -260,7 +266,20 @@ function parseOkxFundingBalances(raw: unknown, context: SnapshotParseContext): P
   }
 }
 
-function parseOkxDerivativeSummary(raw: unknown): ParsedSnapshotAccount {
+function okxOpenPositionCount(raw: unknown): number | null {
+  const data = okxDataOf(raw)
+  if (data === null) return null
+  let count = 0
+  for (const row of data) {
+    if (typeof row !== 'object' || row === null) return null
+    const pos = moneyOf((row as { pos?: unknown }).pos)
+    if (pos === null) return null
+    if (!isZeroMoney(pos)) count += 1
+  }
+  return count
+}
+
+function parseOkxDerivativeSummary(raw: unknown, _context: SnapshotParseContext, companions: readonly unknown[] = []): ParsedSnapshotAccount {
   const data = okxDataOf(raw)
   const account = data?.[0]
   if (data === null || data.length === 0 || typeof account !== 'object' || account === null) {
@@ -274,10 +293,13 @@ function parseOkxDerivativeSummary(raw: unknown): ParsedSnapshotAccount {
   const equity = moneyOf(marginRow?.eq) ?? (typeof account === 'object' && account !== null
     ? moneyOf((account as Record<string, unknown>).totalEq)
     : null)
+  // 无持仓时未实现盈亏是事实 0；只有持仓非空且摘要缺字段才不可用（传了 companions 才判定）。
+  const openPositions = companions.length === 0 ? null : okxOpenPositionCount(companions[0])
   const summary = {
     equity,
     equityAsset: 'USDT',
-    unrealizedPnl: marginRow === undefined ? null : moneyOf(marginRow.upl)
+    unrealizedPnl: (marginRow === undefined ? null : moneyOf(marginRow.upl))
+      ?? (openPositions === 0 ? '0' : null)
   }
   return {
     status: 'ok',
@@ -395,6 +417,7 @@ export const okxExchangeDefinition: ExchangeDefinition = Object.freeze({
       accountScope: 'derivative',
       kind: 'summary' as const,
       endpoint: SPOT_BALANCE,
+      companions: Object.freeze([POSITIONS]),
       parse: parseOkxDerivativeSummary
     }),
     Object.freeze({

@@ -151,6 +151,22 @@ export const retrospectText: Readonly<Record<RetrospectLanguage, Readonly<Record
     'retrospect.settings.revealFailed': '无法读取该字段。',
     'retrospect.settings.untested': '还没有校验',
     'retrospect.portfolio.title': '午马 · 持仓复盘',
+    'retrospect.stream.task.snapshot': '账户快照',
+    'retrospect.stream.task.tradeSync': '交易同步',
+    'retrospect.stream.task.tradeReconcile': '交易对账',
+    'retrospect.stream.task.retentionPrune': '保留期清理',
+    'retrospect.stream.lineDone': '{title} · {task} · {exchange} · {result}',
+    'retrospect.stream.lineWithReason': '{title} · {task} · {exchange} · {result} · {reason}',
+    'retrospect.stream.lineWithReasonNoExchange': '{title} · {task} · {result} · {reason}',
+    'retrospect.stream.linePruneDone': '{title} · {task} · {result} · 清理 {count} 条',
+    'retrospect.stream.reason.exchange-not-implemented': '交易所暂不支持',
+    'retrospect.stream.reason.sync-in-progress': '上一轮同步还没结束',
+    'retrospect.stream.reason.connection-not-found': '找不到这条连接',
+    'retrospect.stream.reason.invalid-payload': '任务参数无效',
+    'retrospect.stream.reason.not-ready': '连接还没就绪',
+    'retrospect.stream.reason.invalid-sync-policy': '同步策略设置无效',
+    'retrospect.stream.reason.prune-failed': '清理没有完成',
+    'retrospect.stream.reason.other': '其他原因（{code}）',
     'retrospect.portfolio.metaConnected': '只读账户 · {exchange}',
     'retrospect.portfolio.metaDisconnected': '只读账户 · 未连接',
     'retrospect.portfolio.exchangeJoiner': ' + ',
@@ -274,6 +290,7 @@ export const retrospectText: Readonly<Record<RetrospectLanguage, Readonly<Record
     ,'retrospect.trades.status.open': '进行中'
     ,'retrospect.trades.status.closed': '已平仓'
     ,'retrospect.trades.status.needsReview': '需核对'
+    ,'retrospect.trades.statusCount': '{status} {n} 笔'
     ,'retrospect.trades.filterExchange': '交易所'
     ,'retrospect.trades.filterMarket': '市场'
     ,'retrospect.trades.filterPair': '币对'
@@ -307,7 +324,8 @@ export const retrospectText: Readonly<Record<RetrospectLanguage, Readonly<Record
     ,'retrospect.trades.excluded.failed': '交易数据不可用。'
     ,'retrospect.trades.loading': '正在读取交易记录…'
     ,'retrospect.trades.loadingDetail': '正在读取交易详情…'
-    ,'retrospect.trades.empty.reasonDefault': '当前筛选下没有可显示的记录。'
+    ,'retrospect.trades.empty.otherStates': '其他状态还有交易：{summary}。可切换上方状态查看。'
+    ,'retrospect.trades.empty.reasonNone': '当前同步范围内没有交易记录。'
     ,'retrospect.trades.empty.reasonFiltered': '可以清除或调整筛选后再看。'
     ,'retrospect.trades.unassigned.emptyReason': '这些收入没有归属到任何一笔交易。'
     ,'retrospect.trades.detail.factsHeading': '交易事实'
@@ -533,6 +551,22 @@ export const retrospectText: Readonly<Record<RetrospectLanguage, Readonly<Record
     'retrospect.settings.revealFailed': 'Couldn\'t read this field.',
     'retrospect.settings.untested': 'Not checked yet',
     'retrospect.portfolio.title': 'Horse · Position review',
+    'retrospect.stream.task.snapshot': 'Account snapshot',
+    'retrospect.stream.task.tradeSync': 'Trade sync',
+    'retrospect.stream.task.tradeReconcile': 'Trade reconcile',
+    'retrospect.stream.task.retentionPrune': 'Retention prune',
+    'retrospect.stream.lineDone': '{title} · {task} · {exchange} · {result}',
+    'retrospect.stream.lineWithReason': '{title} · {task} · {exchange} · {result} · {reason}',
+    'retrospect.stream.lineWithReasonNoExchange': '{title} · {task} · {result} · {reason}',
+    'retrospect.stream.linePruneDone': '{title} · {task} · {result} · {count} pruned',
+    'retrospect.stream.reason.exchange-not-implemented': 'This exchange is not supported yet',
+    'retrospect.stream.reason.sync-in-progress': 'The previous sync is still running',
+    'retrospect.stream.reason.connection-not-found': 'This connection no longer exists',
+    'retrospect.stream.reason.invalid-payload': 'The task payload is invalid',
+    'retrospect.stream.reason.not-ready': 'The connection is not ready',
+    'retrospect.stream.reason.invalid-sync-policy': 'The sync policy setting is invalid',
+    'retrospect.stream.reason.prune-failed': 'The cleanup did not complete',
+    'retrospect.stream.reason.other': 'Other reason ({code})',
     'retrospect.portfolio.metaConnected': 'Read-only account · {exchange}',
     'retrospect.portfolio.metaDisconnected': 'Read-only account · not connected',
     'retrospect.portfolio.exchangeJoiner': ' + ',
@@ -656,6 +690,7 @@ export const retrospectText: Readonly<Record<RetrospectLanguage, Readonly<Record
     ,'retrospect.trades.status.open': 'Open'
     ,'retrospect.trades.status.closed': 'Closed'
     ,'retrospect.trades.status.needsReview': 'Needs review'
+    ,'retrospect.trades.statusCount': '{status}: {n}'
     ,'retrospect.trades.filterExchange': 'Exchange'
     ,'retrospect.trades.filterMarket': 'Market'
     ,'retrospect.trades.filterPair': 'Pair'
@@ -689,7 +724,8 @@ export const retrospectText: Readonly<Record<RetrospectLanguage, Readonly<Record
     ,'retrospect.trades.excluded.failed': 'Trade data is unavailable.'
     ,'retrospect.trades.loading': 'Loading trades…'
     ,'retrospect.trades.loadingDetail': 'Loading trade details…'
-    ,'retrospect.trades.empty.reasonDefault': 'No records to show under the current filter.'
+    ,'retrospect.trades.empty.otherStates': 'Other statuses have trades: {summary}. Switch the status above to view them.'
+    ,'retrospect.trades.empty.reasonNone': 'No trades in the current sync scope.'
     ,'retrospect.trades.empty.reasonFiltered': 'Clear or adjust the filters to see more.'
     ,'retrospect.trades.unassigned.emptyReason': 'None of these income entries belong to a trade.'
     ,'retrospect.trades.detail.factsHeading': 'Trade facts'

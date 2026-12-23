@@ -164,7 +164,7 @@ function selectByLabel(host: ParentNode, label: string): HTMLSelectElement {
 }
 
 describe('交易页签（B3-4）', () => {
-  it('默认已平仓按现货/合约分组带条数；进行中现货长期持有照常显示且未实现未估值', async () => {
+  it('默认进行中且长期持有现货照常显示、未实现未估值；切到已平仓才按现货/合约分组带条数', async () => {
     const closedSpot = trade({
       tradeId: 'spot-closed', marketKind: 'spot', accountScope: 'spot', status: 'closed',
       openedAt: '2026-10-08T00:00:00.000Z', closedAt: '2026-12-20T00:00:00.000Z'
@@ -189,6 +189,13 @@ describe('交易页签（B3-4）', () => {
     const host = await mount(stateOf([slotOf({ exchangeId: 'binance' })]))
     await flush()
     expect(host.textContent).toContain('合约最近 30 天 · 现货尽量回溯（以交易所可取回为准）')
+    // 默认进行中：第一眼就能看到进行中的交易；长期持有现货照常显示、未实现未估值
+    expect(host.textContent).toContain('现货1')
+    expect(host.textContent).toContain('未估值')
+    expect(host.querySelector('.retrospect-trade-row')?.textContent).not.toContain('需核对')
+    // 已平仓需读者主动切换
+    await act(async () => buttonByText(host, '已平仓').click())
+    await flush()
     const groups = [...host.querySelectorAll<HTMLElement>('.retrospect-trade-group')]
     expect(groups.map((group) => group.getAttribute('data-market'))).toEqual(['spot', 'derivative'])
     expect(groups[0]?.querySelector('.retrospect-trade-group__head')?.textContent).toBe('现货2')
@@ -209,12 +216,6 @@ describe('交易页签（B3-4）', () => {
     })
     await flush()
 
-    await act(async () => buttonByText(host, '进行中').click())
-    await flush()
-    expect(host.textContent).toContain('现货1')
-    expect(host.textContent).toContain('未估值')
-    const openRow = host.querySelector('.retrospect-trade-row')
-    expect(openRow?.textContent).not.toContain('需核对')
   })
 
   it('需核对：现货早期不可取回与合约窗口跨越各有具名原因、不给盈亏结论；市场筛选分组', async () => {
@@ -314,8 +315,10 @@ describe('交易页签（B3-4）', () => {
   })
 
   it('一家可用一家交易同步未开启：提示具名原因且只列可用所；全部不可用给状态与去开启聚焦 trade-sync', async () => {
-    const binanceTrade = trade({ tradeId: 'b1', status: 'closed' })
-    const okxTrade = trade({ tradeId: 'o1', connectionId: 'okx-primary', exchangeId: 'okx', status: 'closed' })
+    const binanceTrade = trade({ tradeId: 'b1', status: 'open', closedAt: null })
+    const okxTrade = trade({
+      tradeId: 'o1', connectionId: 'okx-primary', exchangeId: 'okx', status: 'open', closedAt: null
+    })
     stub({
       readAt: READ_AT, trades: [binanceTrade, okxTrade], unassignedIncome: [], historyCoverage: []
     })
