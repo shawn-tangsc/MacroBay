@@ -4,6 +4,7 @@ import type { CandidateBoardInput, CandidateBoardResult, CandidateDetailResult }
 import { createPostBoardListClient } from './postBoardClient'
 import { createPostRunSourceClient } from './postRunSourceClient'
 import { createCandidateClient } from './candidateClient'
+import { createPostGenDetailClient, type PostGenDetailClient } from './postGenDetailClient'
 import {
   NEWSROOM_STEPS,
   type NewsroomCurrentStep,
@@ -33,6 +34,8 @@ export type NewsroomReadClient = Readonly<{
   candidateDetail?: (id: string) => Promise<CandidateDetailResult>
   /** 最近工作记录（真实 agentHall.list + copy 解析标题；按时间新→旧，最多 20 条）。 */
   listWorkLogs?: (language: 'zh-CN' | 'en-US') => Promise<NewsroomWorkLogRead>
+  /** 帖子详情抽屉：取某单完整生成记录并按界面语言批量解析产品文案。 */
+  postGenDetail?: PostGenDetailClient
   /**
    * 订阅殿的新增/活动事件（真实事件源是 `window.platform.agentHall.onAppended/onActivity`）；
    * 只当「可能有变化」的信号，载荷不解析；防抖与重读由调用方（useNewsroomReads）做。
@@ -261,6 +264,8 @@ export type NewsroomReadDeps = Readonly<{
   hall?: NewsroomHallHost
   /** 用例注入：事件源订阅（返回退订）；不传走 window.platform.agentHall 的 onAppended + onActivity。 */
   events?: (handler: () => void) => () => void
+  /** 用例注入：帖子详情抽屉读口；不传走 window.platform.agentHall.detail/copy。 */
+  postGenDetail?: PostGenDetailClient
 }>
 
 function subscribeHallEvents(handler: () => void): () => void {
@@ -300,6 +305,7 @@ export function createNewsroomReadClient(deps: NewsroomReadDeps = {}): NewsroomR
       if (host === undefined) return Object.freeze({ state: 'unavailable', reasonCode: 'agent-hall-bridge-missing' })
       return readWorkLog(host, language)
     },
-    subscribeEvents: deps.events ?? subscribeHallEvents
+    subscribeEvents: deps.events ?? subscribeHallEvents,
+    postGenDetail: deps.postGenDetail ?? createPostGenDetailClient()
   })
 }

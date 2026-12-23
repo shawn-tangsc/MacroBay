@@ -8,12 +8,16 @@ import type { PostBoardListResult, PostBoardListRow } from '../../contracts/post
 import type { PostRunSource } from '../../contracts/postRunSource'
 import type { CandidateBoardData, CandidateBoardRow, CandidateDetail } from '../../contracts/candidate'
 import type { NewsroomReadClient } from '../read/newsroomReadClient'
+import type { PostGenDetailClient } from '../read/postGenDetailClient'
 import { NewsroomScreen } from './NewsroomScreen'
 import { NewsroomSurface } from './NewsroomSurface'
 import type { NewsroomRunningOrder, NewsroomRuntimeRead } from './newsroomModel'
 import { resolveNewsroomKeyText } from './newsroomTextRuntime'
 import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
+import type { WorkLogDetail } from '@platform/agent-hall'
+import { POST_RUN_TEXT } from '../postRunDetail/postRunDetailText'
+import { POST_GEN_DETAIL_COPY_KEYS } from '../postGenerationDetail/postGenerationDetailCopyKeys'
 
 const originalMatchMedia = window.matchMedia
 const originalGetContext = HTMLCanvasElement.prototype.getContext
@@ -103,6 +107,7 @@ function clientOf(input: Readonly<{
   candidateDetail?: NewsroomReadClient['candidateDetail']
   subscribeEvents?: NewsroomReadClient['subscribeEvents']
   listWorkLogs?: NewsroomReadClient['listWorkLogs']
+  postGenDetail?: PostGenDetailClient
 }>): NewsroomReadClient {
   const rows = input.rows ?? []
   const runtimeSource = input.runtime
@@ -135,7 +140,8 @@ function clientOf(input: Readonly<{
     })),
     ...(input.candidateDetail === undefined ? {} : { candidateDetail: input.candidateDetail }),
     ...(input.subscribeEvents === undefined ? {} : { subscribeEvents: input.subscribeEvents }),
-    ...(input.listWorkLogs === undefined ? {} : { listWorkLogs: input.listWorkLogs })
+    ...(input.listWorkLogs === undefined ? {} : { listWorkLogs: input.listWorkLogs }),
+    ...(input.postGenDetail === undefined ? {} : { postGenDetail: input.postGenDetail })
   }
 }
 
@@ -634,6 +640,185 @@ describe('巳蛇 · 最近工作记录面板（真实 agentHall 数据）', () =
     // 标题/状态/时刻不变。
     expect(rows[0]!.querySelector('.wr-msg')?.textContent).toBe('墨鳞写了正文')
     expect(rows[0]!.querySelector('.worklog-st')?.textContent).toBe('进行中')
+  })
+})
+
+describe('帖子详情右上角「细节」→ 完整生成详情抽屉', () => {
+  function genDetailOfWork(workKey: string): WorkLogDetail {
+    return {
+      workKey,
+      bodyState: 'ok',
+      items: [{
+        seq: 1, workKey, revision: 1, actorKey: 'zodiac-snake', moduleId: null,
+        eventKind: 'ai-action', status: 'succeeded', titleKey: '', titleParams: {},
+        occurredAt: '2026-12-23T07:00:00.000Z', recordedAt: '2026-12-23T07:00:00.000Z',
+        bodyState: 'ok', detailRef: { groupName: '巳蛇 · 生成帖子 · 某单' },
+        payload: {
+          kind: 'post-generation', schema: 2, ok: true, seconds: 12, detail: '完成',
+          news: { title: '某单' },
+          steps: [
+            { index: 0, actor: '巳蛇 · 新闻编辑部', name: '初判', data: '能', at: '2026-12-23T07:00:00.000Z' },
+            { index: 1, actor: '苍鳞 · 素材', name: '素材单', data: '素材单', at: '2026-12-23T07:01:00.000Z' }
+          ],
+          post: { title: '某标题', body: '某正文' },
+          delivery: { state: 'none', channel: 'phone', at: null, reason: 'no-channel' }
+        }
+      }] as never
+    }
+  }
+  const copyOk = async (_language: 'zh-CN' | 'en-US', keys: readonly string[]) => ({
+    state: 'available' as const, texts: keys.map(() => '文案')
+  })
+
+  it('有生成记录的帖子显示细节按钮；点击打开平台 Drawer，复用旧八块（正文/过程/步骤可见），copy 按界面语言批量解析', async () => {
+    const workKey = 'postgen:detail-1'
+    const postRow = row({ postId: workKey, boardState: 'published', title: '已发标题', bodyChars: 4 })
+    const detail = genDetailOfWork(workKey)
+    const copyCalls: Array<{ language: string; keys: readonly string[] }> = []
+    const el = renderPage(clientOf({
+      rows: [postRow],
+      details: new Map([[workKey, sourceOf(postRow, { bodyText: '已发正文' })]]),
+      postGenDetail: {
+        readDetail: async () => ({ state: 'available', detail }),
+        resolveCopy: async (language, keys) => {
+          copyCalls.push({ language, keys })
+          return copyOk(language, keys)
+        }
+      }
+    }))
+    await settle()
+    const trigger = el.querySelector('#detail .detail-head .detail-details') as HTMLButtonElement | null
+    expect(trigger).not.toBeNull()
+    expect(trigger?.textContent).toBe('细节')
+    expect(trigger?.querySelector('svg.lucide[aria-hidden="true"]')).not.toBeNull()
+    expect(trigger?.getAttribute('class')).toContain('detail-details')
+    act(() => { trigger?.click() })
+    await settle()
+    await settle()
+    const drawer = document.body.querySelector('#postGenDetailDrawer')
+    expect(drawer).not.toBeNull()
+    expect(document.body.querySelector('.drawer--large.drawer--modal')).not.toBeNull()
+    expect(document.body.querySelector('.drawer__title')?.textContent).toBe('生成详情')
+    expect(drawer?.querySelector('.post-run__post-title')?.textContent).toBe('某标题')
+    expect((drawer?.querySelectorAll('.post-run__tl-row') ?? []).length).toBeGreaterThanOrEqual(2)
+    expect(drawer?.textContent ?? '').toContain('素材单')
+    expect(copyCalls).toHaveLength(1)
+    expect(copyCalls[0]!.language).toBe('zh-CN')
+    expect(copyCalls[0]!.keys.length).toBeLessThanOrEqual(200)
+    expect(copyCalls[0]!.keys).toEqual([...POST_GEN_DETAIL_COPY_KEYS])
+    expect(copyCalls[0]!.keys).toContain(POST_RUN_TEXT.group.material)
+    expect(drawer?.textContent ?? '').not.toContain('pages.intelligence.')
+    // 关闭后回到原文章，原详情按钮仍在（抽屉内容卸载）。
+    const close = document.body.querySelector('.drawer__header-actions button') as HTMLButtonElement | null
+    expect(close).not.toBeNull()
+    act(() => { close?.click() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+    await settle()
+    expect(document.body.querySelector('#postGenDetailDrawer')).toBeNull()
+    expect(el.querySelector('#detail h3')?.textContent).toBe('已发标题')
+    expect(el.querySelector('#detail .detail-head .detail-details')).not.toBeNull()
+    expect(document.activeElement).toBe(el.querySelector('#detail .detail-head .detail-details'))
+  })
+
+  it('旧 pub- 单不显示细节入口；生成帖按 postgen 键显示（无记录由抽屉空态承接）', async () => {
+    const oldRow = row({ postId: 'pub-old-1', boardState: 'published', title: '旧帖', bodyChars: 2 })
+    let oldReads = 0
+    const oldEl = renderPage(clientOf({
+      rows: [oldRow],
+      details: new Map([[oldRow.postId, sourceOf(oldRow, { bodyText: '旧正文' })]]),
+      postGenDetail: {
+        readDetail: async () => { oldReads += 1; return { state: 'available', detail: genDetailOfWork(oldRow.postId) } },
+        resolveCopy: copyOk
+      }
+    }))
+    await settle()
+    expect(oldEl.querySelector('#detail .detail-head .detail-details')).toBeNull()
+    expect(oldReads).toBe(0)
+    act(() => { root?.unmount() })
+    root = null
+    host?.remove()
+    host = null
+
+    const missingRow = row({ postId: 'postgen:missing-1', boardState: 'published', title: '无记录', bodyChars: 2 })
+    const el = renderPage(clientOf({
+      rows: [missingRow],
+      details: new Map([[missingRow.postId, sourceOf(missingRow, { bodyText: '正文' })]]),
+      postGenDetail: {
+        readDetail: async () => ({ state: 'available', detail: { workKey: missingRow.postId, bodyState: 'ok', items: [] } as never }),
+        resolveCopy: copyOk
+      }
+    }))
+    await settle()
+    expect(el.querySelector('#detail .detail-head .detail-details')).not.toBeNull()
+  })
+
+  it('抽屉三态：加载 → 读不到可重试 → copy 失败可重试 → 成功；无记录时显示空态不拿错误顶', async () => {
+    const workKey = 'postgen:states-1'
+    const postRow = row({ postId: workKey, boardState: 'published', title: '状态帖', bodyChars: 2 })
+    let resolvePending: ((value: { state: 'unavailable'; reasonCode: string }) => void) | undefined
+    let readCalls = 0
+    let copyCalls = 0
+    let copyFail = true
+    const detail = genDetailOfWork(workKey)
+    const el = renderPage(clientOf({
+      rows: [postRow],
+      details: new Map([[workKey, sourceOf(postRow, { bodyText: '正文' })]]),
+      postGenDetail: {
+        readDetail: async () => {
+          readCalls += 1
+          if (readCalls === 1) {
+            return await new Promise<{ state: 'unavailable'; reasonCode: string }>((resolve) => { resolvePending = resolve })
+          }
+          return { state: 'available', detail }
+        },
+        resolveCopy: async (language, keys) => {
+          copyCalls += 1
+          return copyFail
+            ? { state: 'unavailable' as const, reasonCode: 'agent-hall-copy-unconfigured' }
+            : copyOk(language, keys)
+        }
+      }
+    }))
+    await settle()
+    act(() => { (el.querySelector('#detail .detail-head .detail-details') as HTMLButtonElement).click() })
+    await settle()
+    expect(document.body.querySelector('#postGenDetailDrawer .loading-state')?.textContent).toContain('正在读取生成详情…')
+
+    act(() => { resolvePending?.({ state: 'unavailable', reasonCode: 'agent-hall-unreadable' }) })
+    await settle()
+    expect(document.body.querySelector('#postGenDetailDrawer .state-view[data-state="error"]')?.textContent).toContain('这次没读到生成详情')
+    act(() => { (document.body.querySelector('#postGenDetailDrawer .state-view__action') as HTMLElement).click() })
+    await settle()
+    expect(copyCalls).toBe(1)
+    expect(document.body.querySelector('#postGenDetailDrawer .state-view[data-state="error"]')).not.toBeNull()
+    copyFail = false
+    act(() => { (document.body.querySelector('#postGenDetailDrawer .state-view__action') as HTMLElement).click() })
+    await settle()
+    expect(copyCalls).toBe(2)
+    expect(document.body.querySelector('#postGenDetailDrawer .post-run__post-title')?.textContent).toBe('某标题')
+
+    // 无记录：读到空 items → 空态（不是错误）。
+    act(() => { root?.unmount() })
+    root = null
+    host?.remove()
+    host = null
+    const emptyRow = row({ postId: 'postgen:empty-1', boardState: 'published', title: '空记录', bodyChars: 2 })
+    const el2 = renderPage(clientOf({
+      rows: [emptyRow],
+      details: new Map([[emptyRow.postId, sourceOf(emptyRow, { bodyText: '正文' })]]),
+      postGenDetail: {
+        readDetail: async () => ({
+          state: 'available' as const,
+          detail: { workKey: emptyRow.postId, bodyState: 'ok', items: [] }
+        }),
+        resolveCopy: copyOk
+      }
+    }))
+    await settle()
+    act(() => { (el2.querySelector('#detail .detail-head .detail-details') as HTMLButtonElement).click() })
+    await settle()
+    expect(document.body.querySelector('#postGenDetailDrawer .state-view[data-state="empty"]')?.textContent).toContain('这一单没有生成记录')
+    expect(document.body.querySelector('#postGenDetailDrawer .state-view[data-state="error"]')).toBeNull()
   })
 })
 

@@ -1,8 +1,17 @@
-import type { ReactElement } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 
+import { Button } from 'antd'
+import { Info } from 'lucide-react'
+
+import type { WorkLogDetail } from '@platform/agent-hall'
+import { Drawer } from '@platform/ui/components/drawer'
 import { LoadingState } from '@platform/ui/components/loading'
 import { StateView } from '@platform/ui/components/state'
+import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
+import { PostGenerationDetailContent } from '../postGenerationDetail/PostGenerationDetailContent'
+import { POST_GEN_DETAIL_COPY_KEYS } from '../postGenerationDetail/postGenerationDetailCopyKeys'
+import { createPostGenDetailClient, type PostGenDetailClient } from '../read/postGenDetailClient'
 import {
   newsroomKey,
   showGroupName,
@@ -17,7 +26,17 @@ export type PostDetailPanelProps = Readonly<{
   onRetry: () => void
   resolveText: NewsroomResolveText
   time: NewsroomTime
+  /** 用例/嵌入可注入帖子详情抽屉读口；不传走 agentHall.detail/copy。 */
+  detailClient?: PostGenDetailClient
+  /** 仅 Newsroom 页面/抽屉宿主传 true；殿 TaskDetailDrawer 内的同一组件不传（禁止抽屉叠抽屉）。 */
+  detailsEntry?: boolean
 }>
+
+type DrawerState =
+  | Readonly<{ state: 'loading' }>
+  | Readonly<{ state: 'error' }>
+  | Readonly<{ state: 'empty' }>
+  | Readonly<{ state: 'ready'; detail: WorkLogDetail; texts: readonly (string | null)[] }>
 
 function writerTextOf(post: NewsroomPostDetail, t: NewsroomResolveText): string {
   return post.writerName === undefined
@@ -51,7 +70,67 @@ function chipsOf(t: NewsroomResolveText, time: NewsroomTime, post: NewsroomPostD
  * 页面第三列套 `.panel.detail`；殿 `postgen` 内容槽直接复用它。
  */
 export function PostDetailPanel(props: PostDetailPanelProps): ReactElement {
-  const { view, onRetry, resolveText: t, time } = props
+  const { view, onRetry, resolveText: t, time, detailClient: injectedClient, detailsEntry = false } = props
+  const detailClient = useMemo(() => injectedClient ?? createPostGenDetailClient(), [injectedClient])
+  const language = useShellLanguage()
+  const post = view.state === 'post' ? view.post : undefined
+  const postId = post?.id
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [drawerReload, setDrawerReload] = useState(0)
+  const [drawer, setDrawer] = useState<DrawerState>({ state: 'loading' })
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const wasOpenRef = useRef(false)
+  const hasRecord = detailsEntry && postId !== undefined && postId.startsWith('postgen:')
+
+  useEffect(() => {
+    if (drawerOpen) {
+      wasOpenRef.current = true
+      return
+    }
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false
+      triggerRef.current?.focus()
+    }
+  }, [drawerOpen])
+
+  useEffect(() => {
+    if (!drawerOpen || postId === undefined) return undefined
+    let alive = true
+    setDrawer({ state: 'loading' })
+    const load = async (): Promise<void> => {
+      const read = await detailClient.readDetail(postId)
+      if (!alive) return
+      if (read.state !== 'available') {
+        setDrawer({ state: 'error' })
+        return
+      }
+      const latest = read.detail.items.at(-1)
+      if (latest === undefined || latest.payload === undefined || latest.payload === null) {
+        setDrawer({ state: 'empty' })
+        return
+      }
+      const copy = await detailClient.resolveCopy(language, POST_GEN_DETAIL_COPY_KEYS)
+      if (!alive) return
+      if (copy.state !== 'available' || !copy.texts.some((text) => typeof text === 'string' && text.trim() !== '')) {
+        setDrawer({ state: 'error' })
+        return
+      }
+      setDrawer({ state: 'ready', detail: read.detail, texts: copy.texts })
+    }
+    void load().catch(() => { if (alive) setDrawer({ state: 'error' }) })
+    return () => { alive = false }
+  }, [drawerOpen, drawerReload, postId, language, detailClient])
+
+  const drawerResolveText = useCallback((key: string, params?: Readonly<Record<string, string | number>>): string => {
+    if (drawer.state !== 'ready') return ''
+    const index = POST_GEN_DETAIL_COPY_KEYS.indexOf(key)
+    const raw = index < 0 ? null : drawer.texts[index]
+    if (typeof raw !== 'string') return t(newsroomKey('dash'))
+    if (params === undefined) return raw
+    return raw.replace(/\{(\w+)\}/gu, (whole, name: string) => (params[name] === undefined ? whole : String(params[name])))
+  }, [drawer, t])
+
+  const closeDrawer = useCallback((): void => { setDrawerOpen(false) }, [])
   if (view.state === 'empty') {
     return (
       <div className="detail-body detail-state">
@@ -97,29 +176,82 @@ export function PostDetailPanel(props: PostDetailPanelProps): ReactElement {
       </div>
     )
   }
-  const post = view.post
-  const drafting = post.boardState === 'drafting'
-  const titleEmpty = post.title.trim() === ''
-  const bodyEmpty = post.bodyText.trim() === ''
+  const postView = view.post
+  const drafting = postView.boardState === 'drafting'
+  const titleEmpty = postView.title.trim() === ''
+  const bodyEmpty = postView.bodyText.trim() === ''
   const title = titleEmpty
     ? t(newsroomKey(drafting ? 'detail.titleEmpty' : 'detail.untitled'))
-    : post.title
+    : postView.title
   const bodyText = bodyEmpty
     ? t(newsroomKey(drafting && titleEmpty ? 'detail.bodyEmpty' : 'detail.bodyEmptyBody'))
-    : post.bodyText
+    : postView.bodyText
   return (
-    <div className="detail-body">
-      <div className="kicker">{t(newsroomKey(drafting ? 'detail.kickerWriting' : 'detail.kickerPublished'))}</div>
-      <h3>{title}</h3>
-      {chipsOf(t, time, post)}
-      <div className="section">
-        <h4>{t(newsroomKey(drafting ? 'detail.sectionBody' : 'detail.sectionBodyFinal'))}</h4>
-        {drafting ? <p className="muted">{bodyText}</p> : <pre>{bodyText}</pre>}
+    <>
+      <div className="detail-body">
+        <div className="detail-head">
+          <div className="kicker">{t(newsroomKey(drafting ? 'detail.kickerWriting' : 'detail.kickerPublished'))}</div>
+          {hasRecord ? (
+            <Button
+              ref={triggerRef}
+              type="text"
+              size="small"
+              className="detail-details"
+              onClick={() => { setDrawerOpen(true) }}
+            >
+              <Info size={14} aria-hidden="true" className="lucide" />
+              <span>{t(newsroomKey('detailDetails.open'))}</span>
+            </Button>
+          ) : null}
+        </div>
+        <h3>{title}</h3>
+        {chipsOf(t, time, postView)}
+        <div className="section">
+          <h4>{t(newsroomKey(drafting ? 'detail.sectionBody' : 'detail.sectionBodyFinal'))}</h4>
+          {drafting ? <p className="muted">{bodyText}</p> : <pre>{bodyText}</pre>}
+        </div>
+        <div className="section">
+          <h4>{t(newsroomKey('detail.sectionWriter'))}</h4>
+          <p className="muted">{writerTextOf(postView, t)}</p>
+        </div>
       </div>
-      <div className="section">
-        <h4>{t(newsroomKey('detail.sectionWriter'))}</h4>
-        <p className="muted">{writerTextOf(post, t)}</p>
-      </div>
-    </div>
+      {hasRecord && postId !== undefined ? (
+        <Drawer
+          open={drawerOpen}
+          onClose={closeDrawer}
+          size="large"
+          side="right"
+          header="titled"
+          contentPadding="default"
+          titleKey={newsroomKey('detailDetails.title')}
+          resolveText={(key) => t(key)}
+          mode="modal"
+          destroyOnHidden
+        >
+          <div className="post-detail-drawer" id="postGenDetailDrawer">
+            {drawer.state === 'loading' ? (
+              <LoadingState label={t(newsroomKey('detailDetails.loading'))} size="sm" />
+            ) : drawer.state === 'error' ? (
+              <StateView
+                state="error"
+                reasonCode="unreadable"
+                size="sm"
+                action={{ labelKey: 'ui.state.action.retry', onSelect: () => { setDrawerReload((value) => value + 1) } }}
+                productReason={{ key: 'pages.weMedia.newsroom.detailDetails.error', resolve: t }}
+              />
+            ) : drawer.state === 'empty' ? (
+              <StateView
+                state="empty"
+                reasonCode="nothing-in-window"
+                size="sm"
+                productReason={{ key: 'pages.weMedia.newsroom.detailDetails.empty', resolve: t }}
+              />
+            ) : (
+              <PostGenerationDetailContent detail={drawer.detail} resolveText={drawerResolveText} />
+            )}
+          </div>
+        </Drawer>
+      ) : null}
+    </>
   )
 }

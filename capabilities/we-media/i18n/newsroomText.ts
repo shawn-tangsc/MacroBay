@@ -226,6 +226,13 @@ export const newsroomText = {
       listError: '这次没读到发帖记录',
       detailError: '这一单的详情这次没读到'
     },
+    detailDetails: {
+      open: '细节',
+      title: '生成详情',
+      loading: '正在读取生成详情…',
+      error: '这次没读到生成详情',
+      empty: '这一单没有生成记录'
+    },
     flow: {
       sid: '【{step}】'
     }
@@ -450,6 +457,13 @@ export const newsroomText = {
       writerValue: 'Recorded writer: {name}',
       listError: "Couldn't read post records",
       detailError: "Couldn't read this post's details"
+    },
+    detailDetails: {
+      open: 'Details',
+      title: 'Generation details',
+      loading: 'Loading generation details…',
+      error: "Couldn't read generation details",
+      empty: 'No generation record for this order'
     },
     flow: {
       sid: '[{step}]'

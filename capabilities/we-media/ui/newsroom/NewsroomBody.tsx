@@ -10,11 +10,13 @@ import { usePrefersReducedMotion } from './newsroomMotion'
 import type { NewsroomResolveText } from './newsroomModel'
 import type { NewsroomTime } from './newsroomTime'
 import type { NewsroomReads } from './useNewsroomReads'
+import type { PostGenDetailClient } from '../read/postGenDetailClient'
 
 export type NewsroomBodyProps = Readonly<{
   reads: NewsroomReads
   resolveText: NewsroomResolveText
   time: NewsroomTime
+  postGenDetail?: PostGenDetailClient
 }>
 
 /**
@@ -22,7 +24,7 @@ export type NewsroomBodyProps = Readonly<{
  * S1 起只消费真实读口状态；没有 3.6s 定时器、没有静态数组兜底。
  */
 export function NewsroomBody(props: NewsroomBodyProps): ReactElement {
-  const { reads, resolveText, time } = props
+  const { reads, resolveText, time, postGenDetail } = props
   const reducedMotion = usePrefersReducedMotion()
   const selectedPool = reads.selection.kind === 'candidate' ? reads.candidatePools[reads.selection.pool] : undefined
   return (
@@ -83,6 +85,8 @@ export function NewsroomBody(props: NewsroomBodyProps): ReactElement {
           ) : (
             <PostDetailPanel
               view={reads.detail}
+              detailsEntry
+              {...(postGenDetail === undefined ? {} : { detailClient: postGenDetail })}
               onRetry={reads.detail.state === 'board-unavailable' ? reads.retryBoard : reads.retryDetail}
               resolveText={resolveText}
               time={time}
