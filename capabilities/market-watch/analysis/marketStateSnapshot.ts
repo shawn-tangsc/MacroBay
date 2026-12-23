@@ -47,6 +47,9 @@ import { createPriceCandlesAccess } from '../market-candles/priceCandlesAccess'
 import { setPriceCandlesToolAccess } from '../tools/priceCandlesTool'
 import type { UsEquityTradingDayClosures } from '@capabilities/event-watch/browser'
 import { registerMarketCandlesRetentionJob } from '../market-candles/marketCandlesRetentionJob'
+import { createUsEquityPriceLeg } from '../market-candles/usEquityPriceReading'
+import { createCryptoSpotPriceLeg } from '../market-candles/cryptoSpotPriceReading'
+import { configureInstrumentPriceReads } from '../public-query/instrumentPriceReads'
 import { wireCrossAssetFromRuntimePorts, type CrossAssetCapabilityPorts } from '../cross-asset/crossAssetWiring'
 import { configureMarketWatchSignalProducers } from '../signals/marketWatchSignalProducers'
 import { registerTraceabilityOwners } from './traceabilityOwners'
@@ -127,6 +130,7 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
     setDashboardFeedStatusToolReader(undefined)
     setMacroMarketSnapshotToolReader(undefined)
     setPriceCandlesToolAccess(undefined)
+    configureInstrumentPriceReads(undefined)
     setConfigureCrossAssetWriteToolDeps(undefined)
     resetMarketWatchIpcRegistration()
     return
@@ -201,6 +205,13 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
     readFailure: () => readCrossAssetFailure()
   })
   const dataSources = ports.readPorts.get<Partial<DataSourcesReadPorts>>('data-sources')
+  const cryptoSpotLeg = dataSources?.crossAssetProfiles === undefined
+    ? undefined
+    : createCryptoSpotPriceLeg({
+      profileStore: dataSources.crossAssetProfiles,
+      fetch: ports.platformFetch
+    })
+  let usEquityLeg: ReturnType<typeof createUsEquityPriceLeg> | undefined
   if (dataSources?.crossAssetProfiles === undefined || dataSources.sourceCredentials === undefined) {
     setPriceCandlesToolAccess(undefined)
   } else {
@@ -209,15 +220,21 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
     const eventWatch = ports.readPorts.get<{
       readUsEquityTradingDayClosures?: (years: readonly number[]) => UsEquityTradingDayClosures | undefined
     }>('event-watch')
-    setPriceCandlesToolAccess(createPriceCandlesAccess({
+    const access = createPriceCandlesAccess({
       dataDir: () => ports.dataDir,
       profileStore: crossAssetProfiles,
       credentialStore: { getByRef: async credentialRef => (await sourceCredentials.getByRef(credentialRef)) ?? null },
       ...(eventWatch?.readUsEquityTradingDayClosures === undefined
         ? {}
         : { readTradingDayClosures: eventWatch.readUsEquityTradingDayClosures })
-    }))
+    })
+    setPriceCandlesToolAccess(access)
+    usEquityLeg = createUsEquityPriceLeg(access)
   }
+  configureInstrumentPriceReads({
+    ...(usEquityLeg === undefined ? {} : { usEquity: usEquityLeg }),
+    ...(cryptoSpotLeg === undefined ? {} : { cryptoSpot: cryptoSpotLeg })
+  })
 }
 
 export function marketWatchRuntimeConfigured(): boolean {

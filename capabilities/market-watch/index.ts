@@ -99,6 +99,8 @@ export * from './market-candles/twelveDataQuoteClient'
 export * from './market-candles/usEquityQuote'
 export * from './market-candles/usEquitySession'
 export * from './market-candles/usEquityUniverse'
+export * from './market-candles/usEquityPriceReading'
+export * from './market-candles/cryptoSpotPriceReading'
 export * from './market-candles/marketCandlesRetentionJob'
 export * from './divergence/marketDivergenceQuery'
 export * from './divergence/priceLegReading'
@@ -181,6 +183,14 @@ export {
 } from './tools/priceCandlesTool'
 export { handleGetMarketQuote, marketQuoteTool } from './tools/marketQuoteTool'
 export { queryUsEquityQuote } from './public-query/marketWatchReadPorts'
+export {
+  configureInstrumentPriceReads,
+  readCryptoSpotLivePrice,
+  readCryptoSpotPriceAt,
+  readUsEquityLivePrice,
+  readUsEquityPriceAt,
+  type InstrumentPriceLegs
+} from './public-query/instrumentPriceReads'
 export {
   dashboardFeedStatusTool,
   handleGetDashboardFeedStatus,

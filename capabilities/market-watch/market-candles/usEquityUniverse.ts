@@ -1,3 +1,5 @@
+import type { UsEquitySymbol } from '@capabilities/shared-contracts'
+
 /**
  * 美股个股行情池（产品 2026-12-23 口径，初值 10 只，闭集）。
  *
@@ -8,7 +10,7 @@
 export type UsEquityKind = 'equity' | 'etf'
 
 export type UsEquityInstrument = Readonly<{
-  symbol: string
+  symbol: UsEquitySymbol
   exchange: 'Nasdaq' | 'NYSE Arca'
   kind: UsEquityKind
   name: Readonly<{ 'zh-CN': string; 'en-US': string }>
@@ -27,7 +29,7 @@ export const usEquityUniverse: readonly UsEquityInstrument[] = Object.freeze([
   Object.freeze({ symbol: 'SPY', exchange: 'NYSE Arca', kind: 'etf', name: Object.freeze({ 'zh-CN': '标普500 ETF', 'en-US': 'SPDR S&P 500 ETF' }) })
 ])
 
-export const usEquitySymbols: readonly string[] = Object.freeze(
+export const usEquitySymbols: readonly UsEquitySymbol[] = Object.freeze(
   usEquityUniverse.map((instrument) => instrument.symbol)
 )
 
@@ -35,6 +37,6 @@ export function usEquityInstrumentOf(symbol: string): UsEquityInstrument | undef
   return usEquityUniverse.find((instrument) => instrument.symbol === symbol)
 }
 
-export function isUsEquitySymbol(symbol: string): boolean {
+export function isUsEquitySymbol(symbol: string): symbol is UsEquitySymbol {
   return usEquityInstrumentOf(symbol) !== undefined
 }

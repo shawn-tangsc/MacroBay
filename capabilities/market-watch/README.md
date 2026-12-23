@@ -126,6 +126,22 @@ crossAsset 装配的唯一公开入口是 `wireCrossAssetFromRuntimePorts`（只
 - **AI 分析 / 每日简报纳入**：均为 **exclude**（按需报价与历史是查询工具，不是冻结事实；将来要当
   证据时逐条按 contextual 提 include；简报将来要加「美股收盘」行时另提 include）。
 
+### 同源价读口（辰龙契约 §2.7，B1a）
+
+- **美股腿**：`readUsEquityPriceAt` / `readUsEquityLivePrice`（`market-candles/usEquityPriceReading.ts`）。
+  时点价取 `close <= at` 的最近根已收盘 5m bar，默认容差 5m，不看未来 bar；盘前 / 盘后 5m
+  已实测当前 Basic key 不支持（`prepost=true` 403），如实回 `session-unsupported`，不跨时段补；
+  休市 `session-closed`、日历坏 `session-unknown`；可选 `windowMs` 查 `at + windowMs` 是否跨休市
+  （`window-crosses-close`）。现价只用 `/quote`：要求 `observedAt` 在当前时段开始之后且同一交易日，
+  否则 `quote-pre-session` / `quote-stale`，不拿昨收或 5m bar 顶。
+- **币现货腿**：`readCryptoSpotPriceAt` / `readCryptoSpotLivePrice`（`market-candles/cryptoSpotPriceReading.ts`）。
+  只打 `api.binance.com` 现货 `/api/v3/klines`（5m）与 `/api/v3/ticker/24hr`，**不用 fapi 合约 K 线**；
+  受 `binance-spot-market` 源开关约束，现价缓存 5 秒，源时刻过期回 `quote-stale`。
+- **契约**：`capabilities/shared-contracts/instrumentPrice.ts`（`PriceBasis` / `PriceFailureReason` /
+  `InstrumentPriceAtReading` / `LiveInstrumentPriceReading`）；公开读口挂在 `marketWatchReadPorts`
+  上（`readUsEquityPriceAt`、`readUsEquityLivePrice`、`readCryptoSpotPriceAt`、`readCryptoSpotLivePrice`），
+  未接线回 `not-wired`，不返回 `undefined`。统一入口与分发归 `event-trade`（B1b）。
+
 ### `macro-market/` — `macro-market` 行情半（bar 族、采集、快照、存储、拒绝、session）
 
 - `marketQuoteSeries.ts` — bar 族登记：`macroMarketBarSeries` / `macroMarketBarSeriesIds`（rates/

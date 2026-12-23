@@ -11,7 +11,7 @@ import { createPriceCandlesService, type PriceCandlesResult } from './priceCandl
 import { createTwelveDataCandlesClient } from './twelveDataCandlesClient'
 import { createTwelveDataQuoteClient } from './twelveDataQuoteClient'
 import { createUsEquityQuoteService, equityQuotePolicy, type EquityQuoteResult } from './usEquityQuote'
-import { usEquitySessionAt } from './usEquitySession'
+import { usEquitySessionAt, type UsEquitySessionReading } from './usEquitySession'
 
 /**
  * 把「按需取一段 K 线」接到模块表面上的那一层。
@@ -32,6 +32,10 @@ export type PriceCandlesRange = Readonly<{
 export type PriceCandlesAccess = Readonly<{
   get: (range: PriceCandlesRange) => Promise<PriceCandlesResult>
   quote: (symbol: string) => Promise<EquityQuoteResult>
+  /** 给同源价时段门用；与报价共用同一份交易日历与时刻口径。 */
+  sessionAt: (atMs: number) => UsEquitySessionReading
+  /** 同源价读口要用同一个时钟判「当前时段 / 新鲜度」。 */
+  now: () => number
 }>
 
 const provider = marketCandlesProviders['twelve-data-market']!
@@ -74,6 +78,10 @@ export function createPriceCandlesAccess(input: Readonly<{
   })
   const client = createTwelveDataCandlesClient({ now, fetch: fetchJson })
   const quoteClient = createTwelveDataQuoteClient({ fetch: fetchJson })
+  const sessionAt = (atMs: number): UsEquitySessionReading =>
+    usEquitySessionAt(atMs, {
+      ...(input.readTradingDayClosures === undefined ? {} : { readClosures: input.readTradingDayClosures })
+    })
 
   async function get(range: PriceCandlesRange): Promise<PriceCandlesResult> {
     const profile = await input.profileStore.resolveProfile(provider.providerId)
@@ -112,11 +120,9 @@ export function createPriceCandlesAccess(input: Readonly<{
       credential: () => credential,
       now,
       sourceEnabled: profile.enabled !== false,
-      sessionOf: atMs => usEquitySessionAt(atMs, {
-        ...(input.readTradingDayClosures === undefined ? {} : { readClosures: input.readTradingDayClosures })
-      })
+      sessionOf: sessionAt
     }).quote(symbol)
   }
 
-  return { get, quote }
+  return { get, quote, sessionAt, now }
 }

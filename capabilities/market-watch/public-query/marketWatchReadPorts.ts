@@ -19,6 +19,12 @@ import { readMarketWatchBtcDayClose } from './marketWatchRuntimeAccess'
 import { queryMarketWatchModuleSignals } from '../signals/marketWatchSignalProducers'
 import { getBoundPriceCandlesAccess } from '../tools/priceCandlesTool'
 import type { EquityQuoteResult } from '../market-candles/usEquityQuote'
+import {
+  readCryptoSpotLivePrice,
+  readCryptoSpotPriceAt,
+  readUsEquityLivePrice,
+  readUsEquityPriceAt
+} from './instrumentPriceReads'
 
 /**
  * market-watch 的公开读口（§4.1.19 ①）：跨资产快照、背离、美元/黄金宏观市场快照、看板来源状态。
@@ -77,6 +83,10 @@ export const marketWatchReadPorts = Object.freeze({
   getCrossAssetQueryFailure,
   queryMarketDivergence,
   queryUsEquityQuote,
+  readUsEquityPriceAt,
+  readUsEquityLivePrice,
+  readCryptoSpotPriceAt,
+  readCryptoSpotLivePrice,
   queryMacroMarketSnapshot,
   dashboardFeedStatus,
   /** 保留期目标（`retain-market-history` 作业晚取）：调用时才读当前已登记的 store 与缺站原因。 */
