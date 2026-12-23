@@ -91,7 +91,7 @@ describe('macro-research analysis hook contribution', () => {
     expect(metricCodes.has('policy-expectation-change-24h')).toBe(true)
     for (const metric of metrics) expect(metric.factIds).toEqual([metric.code])
 
-    expect(slots.profiles?.map((item) => item.id)).toEqual(['ust-rates'])
+    expect(slots.profiles?.map((item) => item.id)).toEqual(['ust-rates', 'event-trade-plan', 'event-trade-call', 'event-trade-review'])
     expect(slots.profiles?.[0]).toMatchObject({
       triggerKeys: ['signal.ust-rates.'],
       moduleIds: ['ust-rates'],

@@ -21,6 +21,27 @@ export const MACRO_RESEARCH_TRIGGER_KEYS = Object.freeze({
   manualInitial: 'manual.initial'
 } as const)
 
+/**
+ * 事件交易新触发（辰龙技术契约 §1 / §9.8 B5）：自动触发来源的新一类，键形 `event-trade.<phase>`。
+ *
+ * 键名与入队口归框架线 / briefing。辰龙 hook 按这个前缀认领到三个分析档，不再用
+ * `moduleId === 'ust-rates'` 兜全量；三条旧触发在 D8 退役前仍由旧档读。
+ */
+export const EVENT_TRADE_TRIGGER_KEYS = Object.freeze({
+  plan: 'event-trade.plan',
+  conclusion: 'event-trade.conclusion',
+  expiryReview: 'event-trade.expiry-review',
+  prefix: 'event-trade.'
+} as const)
+
+export function eventTradePhaseOfTriggerKey(triggerKey: string): 'plan' | 'conclusion' | 'expiry-review' | undefined {
+  const key = triggerKey.trim()
+  if (key === EVENT_TRADE_TRIGGER_KEYS.plan) return 'plan'
+  if (key === EVENT_TRADE_TRIGGER_KEYS.conclusion) return 'conclusion'
+  if (key === EVENT_TRADE_TRIGGER_KEYS.expiryReview) return 'expiry-review'
+  return undefined
+}
+
 export function isMacroResearchAnalysisTrigger(triggerKey: string | undefined, moduleId?: string | null): boolean {
   const key = triggerKey?.trim() ?? ''
   if (key === MACRO_RESEARCH_TRIGGER_KEYS.dailyMacro) return true

@@ -15,6 +15,7 @@ import {
 import { changeValuesForPrompt } from '@platform/ai/analysis-run/validation/changeValues'
 import { isUnchangedSnapshot, printedChangeValuePairs } from '@platform/ai/analysis-run/freeze/snapshotChange'
 import { resolveTriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
+import { buildAnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/referenceHandles'
 import {
   analysisProfileTexts,
   MARKET_ANALYSIS_CONTEXT_CAVEATS,
@@ -40,6 +41,16 @@ import {
   MACRO_RESEARCH_MODULE_ID
 } from '../contracts/analysisTrigger'
 import { macroResearchAnalysisVocabulary } from './analysisVocabulary'
+import {
+  EVENT_TRADE_EXTENSION_KEYS,
+  EVENT_TRADE_SNAPSHOT_FACT_METRICS,
+  eventTradeExtensionDefect,
+  eventTradeExtensionEvidenceRefs,
+  eventTradePrompt,
+  type EventTradeBranchTemplateEntry,
+  type EventTradeShapeContext
+} from './eventTradeOutput'
+import { eventTradeProfileOfTriggerKey, type EventTradeProfile } from './eventTradeProfiles'
 import { ustRatesProfile } from './ustRatesProfile'
 
 /**
@@ -85,6 +96,16 @@ export const macroResearchReadableNames: AnalysisReadableNames = Object.freeze({
  * （手动键 / 模块键）。未登记的 `signal.ust-rates.*` 不认领（沿用产品旧角色规则）。
  */
 export function matchMacroResearchTrigger(input: AnalysisTriggerInput): AnalysisTriggerMatch | undefined {
+  const eventTradeProfile = eventTradeProfileOfTriggerKey(input.triggerKey)
+  if (eventTradeProfile !== undefined) {
+    return Object.freeze({
+      capabilityId: 'macro-research',
+      analysisKind: 'market',
+      analysisId: MACRO_RESEARCH_MODULE_ID,
+      profileId: eventTradeProfile.id,
+      ...(input.moduleId === undefined ? {} : { moduleId: input.moduleId })
+    })
+  }
   if (!isMacroResearchAnalysisTrigger(input.triggerKey, input.moduleId)) return undefined
   return Object.freeze({
     capabilityId: 'macro-research',
@@ -144,6 +165,8 @@ export const MACRO_RESEARCH_OUTPUT_CONTRACT = [
 
 /** 本能力 base.buildPrompt：档位题面、切片口径、领域导读与领域输出契约扩展都来自本包与 briefing 公开入口。 */
 export async function buildMacroResearchPrompt(input: AnalysisRunContext): Promise<AnalysisPromptSpec> {
+  const eventTradeProfile = eventTradeProfileOfTriggerKey(input.run.triggerKey)
+  if (eventTradeProfile !== undefined) return eventTradePrompt(eventTradeProfile)
   const language = (await input.getLanguage?.()) ?? 'zh-CN'
   return Object.freeze({
     profileId: ustRatesProfile.id,
@@ -243,12 +266,156 @@ function validatorConfig(): OutputValidatorConfig {
   }
 }
 
+type EventTradeFactView = Readonly<{ metric: string; subject?: string | null; value?: unknown }>
+
+/**
+ * 事件交易三档的快照上下文：分支模板 / 可交易标的 / 可选价位与读数，全部来自本次冻结快照的
+ * 事实（指标名唯一一份在 `eventTradeOutput.ts`）。缺了就是形状失败（fail-closed），不跳过校验。
+ */
+function eventTradeShapeContextOf(
+  kind: EventTradeShapeContext['kind'],
+  facts: readonly EventTradeFactView[]
+): EventTradeShapeContext {
+  const branchTemplate: EventTradeBranchTemplateEntry[] = []
+  const eligibleInstruments: string[] = []
+  const levels: Record<string, string[]> = {}
+  const availableReadings: string[] = []
+  for (const fact of facts) {
+    const subject = typeof fact.subject === 'string' ? fact.subject.trim() : ''
+    if (subject.length === 0) continue
+    if (fact.metric === EVENT_TRADE_SNAPSHOT_FACT_METRICS.branchTemplate) {
+      const tone = typeof fact.value === 'string' ? fact.value.trim() : ''
+      if (tone === 'high' || tone === 'mid' || tone === 'low') branchTemplate.push({ match: subject, tone })
+    } else if (fact.metric === EVENT_TRADE_SNAPSHOT_FACT_METRICS.eligibleInstrument) {
+      if (!eligibleInstruments.includes(subject)) eligibleInstruments.push(subject)
+    } else if (fact.metric === EVENT_TRADE_SNAPSHOT_FACT_METRICS.level) {
+      const separator = subject.lastIndexOf(':')
+      if (separator > 0) {
+        const instrument = subject.slice(0, separator)
+        const levelRef = subject.slice(separator + 1)
+        const list = levels[instrument] ?? (levels[instrument] = [])
+        if (!list.includes(levelRef)) list.push(levelRef)
+      }
+    } else if (fact.metric === EVENT_TRADE_SNAPSHOT_FACT_METRICS.reading) {
+      if (!availableReadings.includes(subject)) availableReadings.push(subject)
+    }
+  }
+  return { kind, branchTemplate, eligibleInstruments, levelRefsByInstrument: levels, availableReadings }
+}
+
+/** 扩展段里的 `evidenceRefIds` 也走同一套短句柄：校验前换回真实 id，供落库 / 复盘引用。 */
+function eventTradeResolvedOutput(
+  output: unknown,
+  extensionKey: string,
+  referenceMap: ReturnType<typeof buildAnalysisReferenceMap>
+): unknown {
+  if (output === null || typeof output !== 'object' || Array.isArray(output)) return output
+  const record = output as Record<string, unknown>
+  const resolveIds = (value: unknown): unknown => Array.isArray(value)
+    ? value.map(entry => {
+      if (typeof entry !== 'string') return entry
+      const key = entry.trim()
+      return referenceMap.evidenceIdByHandle.get(key.toLowerCase()) ?? referenceMap.evidenceIdByHandle.get(key) ?? entry
+    })
+    : value
+  const extension = record[extensionKey]
+  if (extension === null || typeof extension !== 'object' || Array.isArray(extension)) return output
+  const ext = extension as Record<string, unknown>
+  const resolved: Record<string, unknown> = { ...ext }
+  if (ext.evidenceRefIds !== undefined) resolved.evidenceRefIds = resolveIds(ext.evidenceRefIds)
+  if (Array.isArray(ext.calls)) {
+    resolved.calls = ext.calls.map(entry => {
+      if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return entry
+      const call = entry as Record<string, unknown>
+      return call.evidenceRefIds === undefined ? call : { ...call, evidenceRefIds: resolveIds(call.evidenceRefIds) }
+    })
+  }
+  return { ...record, [extensionKey]: resolved }
+}
+
+function verdictOfValidationResult(result: ReturnType<typeof validateAnalysisOutput>): AnalysisValidationVerdict {
+  if (result.ok) {
+    return {
+      ok: true,
+      output: result.value,
+      ...(result.redactions.length === 0 ? {} : { redactions: result.redactions }),
+      ...(result.notApplicable === undefined ? {} : { notApplicable: result.notApplicable }),
+      ...(result.contentNotes === undefined ? {} : { contentNotes: result.contentNotes })
+    }
+  }
+  return {
+    ok: false,
+    errorCode: result.errorCode,
+    detailCode: result.detail ?? result.rule ?? result.errorCode,
+    ...(result.rule === undefined ? {} : { rule: result.rule }),
+    ...(result.detail === undefined ? {} : { detail: result.detail })
+  }
+}
+
+/**
+ * 事件交易三个分析档的校验：公共骨架 + 一个顶层扩展键（shape 规则在 `eventTradeOutput.ts`）。
+ * 不跑触发焦点与政策概率引用规则（那是旧 `ust-rates` 档的题面要求）；扩展里的证据引用走内容规则
+ * `unknown-reference`（回问一次，仍对不上照发并注）。
+ */
+function validateEventTradeAnalysisOutput(
+  input: AnalysisValidateContext,
+  profile: EventTradeProfile
+): AnalysisValidationVerdict {
+  const extensionKey = profile.kind === 'plan' ? EVENT_TRADE_EXTENSION_KEYS.plan
+    : profile.kind === 'conclusion' ? EVENT_TRADE_EXTENSION_KEYS.conclusion
+      : EVENT_TRADE_EXTENSION_KEYS.review
+  const referenceMap = buildAnalysisReferenceMap({ facts: input.snapshot.facts, evidenceRefs: input.snapshot.evidenceRefs })
+  const output = eventTradeResolvedOutput(input.output, extensionKey, referenceMap)
+  const shapeContext = eventTradeShapeContextOf(profile.kind, input.snapshot.facts)
+  const evidenceIds = new Set(input.snapshot.evidenceRefs.map(ref => ref.evidenceRefId))
+  const config: OutputValidatorConfig = {
+    ...validatorConfig(),
+    topLevelKeys: [...ANALYSIS_OUTPUT_TOP_LEVEL_KEYS, extensionKey],
+    requiredOutputKeys: [...REQUIRED_OUTPUT_KEYS, extensionKey],
+    directionRequired: false,
+    probabilityCitation: {
+      policyProbabilityMetric: 'event-trade-policy-probability-not-cited',
+      defects: {
+        absent: 'policy-probability-citation',
+        conclusionPercentage: 'policy-probability-citation',
+        proseNumberNotInSnapshot: 'prose-number-citation'
+      }
+    },
+    contentChecks: [context => {
+      const extension = context.output !== null && typeof context.output === 'object' && !Array.isArray(context.output)
+        ? (context.output as Record<string, unknown>)[extensionKey]
+        : undefined
+      const unknownRefs = eventTradeExtensionEvidenceRefs(extension).filter(ref => !evidenceIds.has(ref))
+      return unknownRefs.length === 0 ? [] : [{
+        rule: 'unknown-reference',
+        detail: `事件交易扩展引用了本次快照没有的证据引用：${unknownRefs.slice(0, 3).join('、')}`
+      }]
+    }],
+    extraShapeChecks: [record => eventTradeExtensionDefect(record, profile.kind, shapeContext)]
+  }
+  const result = validateAnalysisOutput(
+    JSON.stringify(output),
+    { facts: input.snapshot.facts, evidenceRefs: input.snapshot.evidenceRefs },
+    config,
+    undefined,
+    {
+      moduleId: input.run.moduleId ?? null,
+      triggerKey: input.run.triggerKey,
+      triggerEventKey: input.run.triggerEventKey ?? null
+    },
+    { settleContent: input.settleContent === true }
+  )
+  return verdictOfValidationResult(result)
+}
+
 /**
  * 本能力 base.validateOutput：平台形状/引用/脱敏/概率引用骨架 + 本能力领域规则
  * （政策路径概率引用、散文百分数出处）。其它能力的领域 contentChecks 由平台校验装配统一合并；
- * 这里不引别包。
+ * 这里不引别包。事件交易三个新档按触发键走 `validateEventTradeAnalysisOutput`。
  */
 export async function validateMacroResearchOutput(input: AnalysisValidateContext): Promise<AnalysisValidationVerdict> {
+  const eventTradeProfile = eventTradeProfileOfTriggerKey(input.run.triggerKey)
+  if (eventTradeProfile !== undefined) return validateEventTradeAnalysisOutput(input, eventTradeProfile)
   const language = (await input.getLanguage?.()) ?? 'zh-CN'
   const readableNames = mergeAnalysisModelVocabulary(macroResearchAnalysisVocabulary)
   const changeValues = input.snapshot.change === undefined
@@ -274,20 +441,5 @@ export async function validateMacroResearchOutput(input: AnalysisValidateContext
     },
     { settleContent: input.settleContent === true }
   )
-  if (result.ok) {
-    return {
-      ok: true,
-      output: result.value,
-      ...(result.redactions.length === 0 ? {} : { redactions: result.redactions }),
-      ...(result.notApplicable === undefined ? {} : { notApplicable: result.notApplicable }),
-      ...(result.contentNotes === undefined ? {} : { contentNotes: result.contentNotes })
-    }
-  }
-  return {
-    ok: false,
-    errorCode: result.errorCode,
-    detailCode: result.detail ?? result.rule ?? result.errorCode,
-    ...(result.rule === undefined ? {} : { rule: result.rule }),
-    ...(result.detail === undefined ? {} : { detail: result.detail })
-  }
+  return verdictOfValidationResult(result)
 }

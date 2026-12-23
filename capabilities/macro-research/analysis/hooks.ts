@@ -12,6 +12,7 @@ import {
   MACRO_RESEARCH_TRIGGER_KEYS
 } from '../contracts/analysisTrigger'
 import { macroResearchAnalysisVocabulary } from './analysisVocabulary'
+import { eventTradeProfileDeclarations } from './eventTradeProfiles'
 import {
   buildMacroResearchPrompt,
   MACRO_RESEARCH_PROMPT_VERSION,
@@ -129,7 +130,8 @@ export const macroResearchAnalysisHookContributions = Object.freeze([
           triggerKeys: Object.freeze([MACRO_RESEARCH_TRIGGER_KEYS.ustRatesPrefix]),
           moduleIds: Object.freeze([MACRO_RESEARCH_MODULE_ID]),
           promptVersion: MACRO_RESEARCH_PROMPT_VERSION
-        })
+        }),
+        ...eventTradeProfileDeclarations
       ]),
       dialogue: Object.freeze({
         profiles: Object.freeze([ustRatesProfile])
