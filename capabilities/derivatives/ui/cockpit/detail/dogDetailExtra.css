@@ -395,3 +395,22 @@
   font-size: var(--zd-fs-10-5);
   color: var(--zd-muted);
 }
+
+/* 右侧驾驶舱顺序（2026-12-24 用户）：爆仓历史柱 + 多空比移到清算地图/热力图之前；
+   行高模板同步换位，面板自身高度不变（hist/lsr 保留原 .9fr 竖版 / 1.25fr 横屏）。 */
+.zd-root:not(.zd-land) .cockpit {
+  grid-template-rows: auto minmax(0, .9fr) minmax(0, 1.15fr) minmax(0, 1fr);
+}
+.zd-root:not(.zd-land) #m-oi { grid-row: 1; }
+.zd-root:not(.zd-land) #m-hist { grid-row: 2; }
+.zd-root:not(.zd-land) #m-lsr { grid-row: 2; }
+.zd-root:not(.zd-land) #m-liqmap { grid-row: 3; }
+.zd-root:not(.zd-land) #m-heat { grid-row: 4; }
+.zd-root.zd-land .cockpit {
+  grid-template-rows: 300px minmax(0, 1.25fr) minmax(0, 1.15fr);
+}
+.zd-root.zd-land #m-oi { grid-row: 1; }
+.zd-root.zd-land #m-hist { grid-column: 1; grid-row: 2; }
+.zd-root.zd-land #m-lsr { grid-column: 2; grid-row: 2; }
+.zd-root.zd-land #m-liqmap { grid-column: 1; grid-row: 3; }
+.zd-root.zd-land #m-heat { grid-column: 2; grid-row: 3; }

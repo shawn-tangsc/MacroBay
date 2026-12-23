@@ -947,3 +947,31 @@ describe('工作记录块落位与左栏滚动（2026-12-24）', () => {
     expect(css).toMatch(/\.zd-root \.main \.right-lists \.liq-list > \*,\s*\.zd-root \.main \.right-lists \.whale > \*\s*\{[^}]*flex:\s*0 0 auto/u)
   })
 })
+
+describe('右侧驾驶舱面板顺序（2026-12-24）', () => {
+  it('持仓/费率 → 爆仓历史柱 + 多空比 → 清算地图 → 清算热力图；两档网格行同步换位且面板高度模板不变', async () => {
+    const globals = window as unknown as { platform?: unknown }
+    const original = globals.platform
+    globals.platform = { agentHall: { list: () => new Promise(() => undefined) } }
+    try {
+      const host = await mount()
+      const order = [...host.querySelectorAll('#cockpit > .panel')].map((node) => node.id)
+      expect(order).toEqual(['m-oi', 'm-hist', 'm-lsr', 'm-liqmap', 'm-heat'])
+      const css = readFileSync(join(import.meta.dirname, 'dogDetailExtra.css'), 'utf8')
+      // 竖版：行高从 [auto,1.15,1,0.9] 换位成 [auto,0.9,1.15,1]，hist/lsr 保留 .9fr
+      expect(css).toMatch(/\.zd-root:not\(\.zd-land\) \.cockpit\s*\{[^}]*grid-template-rows:\s*auto minmax\(0, \.9fr\) minmax\(0, 1\.15fr\) minmax\(0, 1fr\)/u)
+      expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-hist\s*\{[^}]*grid-row:\s*2/u)
+      expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-lsr\s*\{[^}]*grid-row:\s*2/u)
+      expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-liqmap\s*\{[^}]*grid-row:\s*3/u)
+      expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-heat\s*\{[^}]*grid-row:\s*4/u)
+      // 横屏：hist/lsr 占 row2（保留原 1.25fr），liqmap/heat 占 row3（保留原 1.15fr）
+      expect(css).toMatch(/\.zd-root\.zd-land \.cockpit\s*\{[^}]*grid-template-rows:\s*300px minmax\(0, 1\.25fr\) minmax\(0, 1\.15fr\)/u)
+      expect(css).toMatch(/\.zd-root\.zd-land #m-hist\s*\{[^}]*grid-column:\s*1;[^}]*grid-row:\s*2/u)
+      expect(css).toMatch(/\.zd-root\.zd-land #m-lsr\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*2/u)
+      expect(css).toMatch(/\.zd-root\.zd-land #m-liqmap\s*\{[^}]*grid-column:\s*1;[^}]*grid-row:\s*3/u)
+      expect(css).toMatch(/\.zd-root\.zd-land #m-heat\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*3/u)
+    } finally {
+      globals.platform = original
+    }
+  })
+})

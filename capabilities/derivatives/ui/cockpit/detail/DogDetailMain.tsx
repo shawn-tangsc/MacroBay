@@ -126,6 +126,53 @@ export function DogDetailMain(): React.JSX.Element {
       </aside>
       <section className="cockpit" id="cockpit">
         <DogDetailOiPanel />
+        <div className="panel" id="m-hist">
+          <DogDetailPanelHead title={resolve('cockpitDrawer.anchorLiquidationBars')} tone={tones.liquidations} />
+          <div className="chart">
+            {(() => {
+              if (readings.extrasLoading) return <div className="zd-slot-state"><DogDetailSlot kind="loading" /></div>
+              if (barsState.state !== 'available') {
+                return (
+                  <div className="zd-slot-state">
+                    <DogDetailSlot kind={barsState.state === 'empty' ? 'empty' : 'error'} onRetry={readings.reloadExtras} />
+                  </div>
+                )
+              }
+              if (barsState.value.length === 0) return <div className="zd-slot-state"><DogDetailSlot kind="empty" /></div>
+              return <CockpitLiquidationBars extras={readings.extras} text={copy.cockpitDrawer} formatTime={formatTime} caption={false} fillHeight />
+            })()}
+          </div>
+          {bars !== undefined && bars.length > 0 && barsPeak !== undefined ? (
+            <div className="note">
+              {resolve('dogDetail.barsCaption', {
+                value: formatUsd(barsPeak),
+                count: String(bars.length),
+                from: formatTime(bars[0]!.bucketAt, 'minute'),
+                to: formatTime(bars[bars.length - 1]!.bucketAt, 'minute')
+              })}
+            </div>
+          ) : null}
+        </div>
+        <div className="panel" id="m-lsr">
+          <DogDetailPanelHead title={resolve('positioning.ratioTitle')} tone={tones.ratios} />
+          <div className="chart">
+            {(() => {
+              const kind = slotKindOf(ratioState.state)
+              if (kind !== undefined) {
+                return <div className="zd-slot-state"><DogDetailSlot kind={kind} onRetry={readings.ratio.reload} /></div>
+              }
+              if (ratioState.state !== 'available') return null
+              return (
+                <PositioningRatioChart
+                  result={ratioState.result}
+                  text={copy.positioning}
+                  asset={readings.asset}
+                  onAssetChange={(next) => { readings.setAsset(next) }}
+                  compact />
+              )
+            })()}
+          </div>
+        </div>
         <div className="panel" id="m-liqmap">
           <DogDetailPanelHead title={resolve('cockpitDrawer.anchorMap')} meta={resolve('cockpitDrawer.heatmapEstimate')} tone={tones.map} />
           {zones !== undefined && mapPrice !== undefined ? (
@@ -209,53 +256,6 @@ export function DogDetailMain(): React.JSX.Element {
             )}
             <span className="muted">{resolve('cockpitDrawer.heatmapLegendBrighter')}</span>
             <span className="muted">{resolve('cockpitDrawer.heatmapLegendEmpty')}</span>
-          </div>
-        </div>
-        <div className="panel" id="m-hist">
-          <DogDetailPanelHead title={resolve('cockpitDrawer.anchorLiquidationBars')} tone={tones.liquidations} />
-          <div className="chart">
-            {(() => {
-              if (readings.extrasLoading) return <div className="zd-slot-state"><DogDetailSlot kind="loading" /></div>
-              if (barsState.state !== 'available') {
-                return (
-                  <div className="zd-slot-state">
-                    <DogDetailSlot kind={barsState.state === 'empty' ? 'empty' : 'error'} onRetry={readings.reloadExtras} />
-                  </div>
-                )
-              }
-              if (barsState.value.length === 0) return <div className="zd-slot-state"><DogDetailSlot kind="empty" /></div>
-              return <CockpitLiquidationBars extras={readings.extras} text={copy.cockpitDrawer} formatTime={formatTime} caption={false} fillHeight />
-            })()}
-          </div>
-          {bars !== undefined && bars.length > 0 && barsPeak !== undefined ? (
-            <div className="note">
-              {resolve('dogDetail.barsCaption', {
-                value: formatUsd(barsPeak),
-                count: String(bars.length),
-                from: formatTime(bars[0]!.bucketAt, 'minute'),
-                to: formatTime(bars[bars.length - 1]!.bucketAt, 'minute')
-              })}
-            </div>
-          ) : null}
-        </div>
-        <div className="panel" id="m-lsr">
-          <DogDetailPanelHead title={resolve('positioning.ratioTitle')} tone={tones.ratios} />
-          <div className="chart">
-            {(() => {
-              const kind = slotKindOf(ratioState.state)
-              if (kind !== undefined) {
-                return <div className="zd-slot-state"><DogDetailSlot kind={kind} onRetry={readings.ratio.reload} /></div>
-              }
-              if (ratioState.state !== 'available') return null
-              return (
-                <PositioningRatioChart
-                  result={ratioState.result}
-                  text={copy.positioning}
-                  asset={readings.asset}
-                  onAssetChange={(next) => { readings.setAsset(next) }}
-                  compact />
-              )
-            })()}
           </div>
         </div>
       </section>
