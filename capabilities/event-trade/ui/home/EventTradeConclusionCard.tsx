@@ -1,17 +1,36 @@
-import type { ReactElement } from 'react'
+import { useEffect, useState, type ReactElement } from 'react'
 
-import { DRAGON_STATIC_DETAILS } from '../workbench/dragonWorkbenchStaticDetails'
+import { LoadingState } from '@platform/ui/components/loading'
+import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
+
+import type { HomeEventTradeConclusionCard } from '../../contracts/eventTradeRecords'
+import { eventTradeClient } from '../read/eventTradeClient'
+import { actionLine, allocationLabel, confidenceLabel, stopSummary } from '../format/eventTradePresentation'
 import './eventTradeHomeCard.css'
 
+type View = Readonly<{ state: 'loading' }> | HomeEventTradeConclusionCard
+
 /**
- * 辰龙 · 事件驱动策略师 · 首页结论卡（第一阶段静态版：设计稿示例数据占位）。
+ * 辰龙 · 事件驱动策略师 · 首页结论卡（真实读口 queryHomeEventTradeConclusionCard）。
  * 只放当前未过期的建议摘要：卡内最多 2 条 + 显式「还有 N 条」；不出现队列/定价/证据/记录/复盘。
- * 后续接 `queryHomeEventTradeConclusionCard` 读口与空/读不到态。
+ * 空态固定文案「现在没有未过期的交易建议」；读不到是单独的错误态 + 再试一次。
  */
 export function EventTradeConclusionCard(): ReactElement {
-  const advice = Object.values(DRAGON_STATIC_DETAILS.D as Record<string, Record<string, unknown>>)
-  const shown = advice.slice(0, 2)
-  const rest = Math.max(0, advice.length - shown.length)
+  const formatTime = useShellTimeFormat()
+  const [view, setView] = useState<View>({ state: 'loading' })
+  const [reloadTick, setReloadTick] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    const run = async (): Promise<void> => {
+      const next = await eventTradeClient.queryHomeConclusionCard(new Date().toISOString())
+      if (active) setView(next)
+    }
+    void run()
+    const timer = setInterval(() => { void run() }, 60_000)
+    return () => { active = false; clearInterval(timer) }
+  }, [reloadTick])
+
   return (
     <section className="et-home-card" aria-label="辰龙 · 事件驱动策略师">
       <header className="et-home-card__head">
@@ -19,22 +38,36 @@ export function EventTradeConclusionCard(): ReactElement {
         <h3>辰龙 · 事件驱动策略师</h3>
         <span className="et-home-card__badge">启用</span>
       </header>
-      <ul className="et-home-card__list">
-        {shown.map((item) => (
-          <li className="et-home-card__row" key={String(item.ev)}>
-            <div className="et-home-card__event">{String(item.ev)}</div>
-            <div className="et-home-card__action">{String(item.act)}</div>
-            <div className="et-home-card__meta">
-              <span>方向概率 {String(item.prob)}</span>
-              <span>置信度 {String(item.conf)}</span>
-              <span>{String(item.invest)}</span>
-            </div>
-            <div className="et-home-card__expiry">{String(item.expiry)}</div>
-            <div className="et-home-card__stop">止损：{Array.isArray(item.stops) ? (item.stops as string[])[0] ?? '' : ''}</div>
-          </li>
-        ))}
-      </ul>
-      {rest > 0 ? <div className="et-home-card__more">还有 {rest} 条 · 查看全部</div> : null}
+      {view.state === 'loading' ? <LoadingState label="读取中" minHeight={48} /> : null}
+      {view.state === 'unavailable' ? (
+        <div className="et-home-card__more">
+          现在拿不到交易建议（{view.reason}）
+          <button className="et-home-card__retry" type="button" onClick={() => setReloadTick((value) => value + 1)}>再试一次</button>
+        </div>
+      ) : null}
+      {view.state === 'empty' ? <div className="et-home-card__more">现在没有未过期的交易建议</div> : null}
+      {view.state === 'available' ? (
+        <>
+          <ul className="et-home-card__list">
+            {view.items.map((item) => (
+              <li className="et-home-card__row" key={`${item.recordId}:${item.version}`}>
+                <div className="et-home-card__event">{item.eventName}</div>
+                <div className="et-home-card__action">{actionLine(item.action, item.instrument, item.instrumentKind)}</div>
+                <div className="et-home-card__meta">
+                  <span>方向概率 {item.directionProbability}%</span>
+                  <span>置信度 {confidenceLabel(item.confidence)}</span>
+                  <span>{allocationLabel(item.allocation)}</span>
+                </div>
+                <div className="et-home-card__expiry">{formatTime(item.expiresAt)} 到期</div>
+                <div className="et-home-card__stop">止损：{stopSummary(item.stop, 1).join('；')}</div>
+              </li>
+            ))}
+          </ul>
+          {view.totalCount > view.items.length
+            ? <div className="et-home-card__more">还有 {view.totalCount - view.items.length} 条 · 查看全部</div>
+            : null}
+        </>
+      ) : null}
     </section>
   )
 }

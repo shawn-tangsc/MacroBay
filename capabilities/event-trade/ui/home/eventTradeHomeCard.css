@@ -108,3 +108,12 @@
   color: var(--et-muted);
   text-align: right;
 }
+
+.et-home-card__retry {
+  margin-left: 8px;
+  border: 0;
+  background: none;
+  color: var(--et-cyan);
+  font-size: var(--et-fs-3);
+  cursor: pointer;
+}

@@ -13,6 +13,8 @@ import oxHeadUrl from './assets/ox-head.png'
 import ratHeadUrl from './assets/rat-head.png'
 import tigerHeadUrl from './assets/tiger-head.png'
 import { DragonWorkbenchMacroLive } from './DragonWorkbenchMacroLive'
+import { DragonWorkbenchNowLive } from './DragonWorkbenchNowLive'
+import { DragonWorkbenchRecordsLive } from './DragonWorkbenchRecordsLive'
 import { startDragonWorkbenchLiveData } from './dragonWorkbenchLiveData'
 import { DRAGON_WORKBENCH_STATIC_HTML } from './dragonWorkbenchStaticHtml'
 import {
@@ -42,6 +44,10 @@ export function DragonWorkbenchStaticView({ resolveText }: DragonWorkbenchStatic
   const rootRef = useRef<HTMLDivElement | null>(null)
   const controllerRef = useRef<DragonWorkbenchStaticHandle | null>(null)
   const [macroHost, setMacroHost] = useState<HTMLElement | null>(null)
+  const [nowHost, setNowHost] = useState<HTMLElement | null>(null)
+  const [nowCountHost, setNowCountHost] = useState<HTMLElement | null>(null)
+  const [recordsHost, setRecordsHost] = useState<HTMLElement | null>(null)
+  const [recordsCountHost, setRecordsCountHost] = useState<HTMLElement | null>(null)
   const active = usePageActive()
   const [detail, setDetail] = useState<DragonWorkbenchDetail | null>(null)
   // 静态壳 DOM 只由 dangerouslySetInnerHTML 写一次；这里把元素本身 memo 住，
@@ -71,6 +77,10 @@ export function DragonWorkbenchStaticView({ resolveText }: DragonWorkbenchStatic
     controllerRef.current = controller
     controller.setActive(active)
     setMacroHost(node.querySelector<HTMLElement>('#macroLive'))
+    setNowHost(node.querySelector<HTMLElement>('#nowLive'))
+    setNowCountHost(node.querySelector<HTMLElement>('#nowCount'))
+    setRecordsHost(node.querySelector<HTMLElement>('#recordsLive'))
+    setRecordsCountHost(node.querySelector<HTMLElement>('#recordsCount'))
     const stopLiveData = startDragonWorkbenchLiveData(node)
     return () => {
       stopLiveData()
@@ -91,6 +101,10 @@ export function DragonWorkbenchStaticView({ resolveText }: DragonWorkbenchStatic
       {/* 宏观读数区块复用现成的国债收益率卡 / 利率数学期望 / 利率路径卡（不再手画曲线与表格）。 */}
       {macroHost === null ? null : createPortal(
         <DragonWorkbenchMacroLive {...(resolveText === undefined ? {} : { resolveText })} />, macroHost)}
+      {nowHost === null ? null : createPortal(
+        <DragonWorkbenchNowLive openDetail={setDetail} countHost={nowCountHost} />, nowHost)}
+      {recordsHost === null ? null : createPortal(
+        <DragonWorkbenchRecordsLive openDetail={setDetail} countHost={recordsCountHost} />, recordsHost)}
       {detail === null ? null : (
         <SideDrawer
           title={detail.title}

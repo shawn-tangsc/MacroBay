@@ -1,23 +1,95 @@
 // @vitest-environment happy-dom
 /**
- * 辰龙工作台第一阶段静态页：
- *  - 区块顺序：页头 → 舞台 → 现在/记录 Tab → 轮播 → 事件队列 → 定价背景 → 宏观读数；
+ * 辰龙工作台静态壳 + 已接真实读口区块：
+ *  - 区块顺序：定价背景 → 舞台/Tab → 轮播 → 事件队列 → 宏观读数；
  *  - 小弟区与主页证据图不渲染；
- *  - Tab 切换、轮播手动切换、抽屉打开/关闭为静态页内交互；
- *  - 首页辰龙结论卡只放摘要、最多 2 条 + 还有 N 条。
+ *  - 现在·纸面建议 / 纸面记录与复盘 / 首页结论卡走 event-trade 读口（此处 mock 客户端）；
+ *  - Tab 切换、轮播手动切换、抽屉打开/关闭保持静态页内交互。
  */
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { act, createElement } from 'react'
+import { act, createElement, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { CurrentEventTradeItem, EventTradeDetailView, EventTradeReviewRecord, EventTradeRevision } from '../../contracts/eventTradeRecords'
+import { eventTradeClient } from '../read/eventTradeClient'
 import { EventTradeConclusionCard } from '../home/EventTradeConclusionCard'
 import { DragonWorkbenchPageEntry } from './DragonWorkbenchPageEntry'
 
 let container: HTMLDivElement | undefined
 let root: Root | undefined
+
+const asOf = '2026-12-24T02:00:00.000Z'
+const BTC_BASIS = { market: 'crypto-spot' as const, instrument: 'btc' as const, sourceId: 'binance-spot-market' as const, venue: 'binance-spot' as const, symbol: 'BTCUSDT' as const, quoteCurrency: 'USDT' as const }
+const ETH_BASIS = { ...BTC_BASIS, instrument: 'eth' as const, symbol: 'ETHUSDT' as const }
+
+function item(recordId: string, overrides: Partial<CurrentEventTradeItem> = {}): CurrentEventTradeItem {
+  return {
+    recordId,
+    version: 1,
+    eventName: '美国 · 11 月核心 PCE 年率',
+    eventSourceType: 'scheduled',
+    action: 'buy',
+    instrument: 'btc',
+    instrumentKind: 'crypto-spot',
+    directionProbability: 61,
+    confidence: 'medium',
+    allocation: 'less',
+    stop: [{ kind: 'price', instrument: 'btc', comparator: 'below', levelRef: '24h-low' }],
+    priceBasis: BTC_BASIS,
+    entry: { price: 90000, at: '2026-12-24T01:00:00.000Z', observedAt: '2026-12-24T01:00:00.000Z', resolution: '5m' },
+    publishedAt: '2026-12-24T01:00:00.000Z',
+    expiresAt: '2026-12-24T03:00:00.000Z',
+    ...overrides
+  }
+}
+
+function revision(recordId: string): EventTradeRevision {
+  return {
+    recordId,
+    version: 1,
+    eventKey: 'US.CORE_PCE.2026-12',
+    eventName: '美国 · 11 月核心 PCE 年率',
+    eventSourceType: 'scheduled',
+    instrument: 'btc',
+    instrumentKind: 'crypto-spot',
+    action: 'buy',
+    allocation: 'less',
+    horizon: '60m',
+    stop: [{ kind: 'price', instrument: 'btc', comparator: 'below', levelRef: '24h-low' }],
+    directionProbability: 61,
+    directionProbabilityBasis: '盘口与近期读数',
+    confidence: 'medium',
+    confidenceBasis: '证据齐',
+    basis: '依据',
+    evidenceRefIds: ['ev-1'],
+    why: '因为',
+    priceBasis: BTC_BASIS,
+    entry: { price: 90000, at: '2026-12-24T01:00:00.000Z', observedAt: '2026-12-24T01:00:00.000Z', resolution: '5m' },
+    expiryDueAt: '2026-12-24T03:00:00.000Z',
+    publishedAt: '2026-12-24T01:00:00.000Z',
+    dataCutoff: '2026-12-24T00:55:00.000Z',
+    runId: 'run-1',
+    snapshot: { id: 'snap-1', sha256: 'a'.repeat(64) },
+    marketImplied: { state: 'none' }
+  }
+}
+
+function detail(recordId: string): EventTradeDetailView {
+  const review: EventTradeReviewRecord = {
+    recordId,
+    version: 1,
+    attempt: 1,
+    exitPrice: 90900,
+    exitObservedAt: '2026-12-24T03:00:00.000Z',
+    returnPercent: 1,
+    outcome: 'hit',
+    computedAt: '2026-12-24T03:05:00.000Z'
+  }
+  return { state: 'available', phase: 'closed', revision: revision(recordId), review, brier: 0.1521 }
+}
 
 beforeEach(() => {
   container = document.createElement('div')
@@ -34,9 +106,35 @@ beforeEach(() => {
     removeListener: () => undefined,
     dispatchEvent: () => false
   })) as unknown as typeof window.matchMedia
+  vi.spyOn(eventTradeClient, 'queryCurrentTrades').mockResolvedValue({ state: 'empty', asOf })
+  vi.spyOn(eventTradeClient, 'queryRecords').mockResolvedValue({
+    state: 'available',
+    records: [{
+      recordId: 'zodiac-dragon:e1:btc',
+      version: 1,
+      eventName: '美国 · 11 月核心 PCE 年率',
+      action: 'buy',
+      instrument: 'btc',
+      entryPrice: 90000,
+      exitPrice: 90900,
+      returnPercent: 1,
+      outcome: 'hit',
+      brier: 0.1521,
+      closedAt: '2026-12-24T03:05:00.000Z'
+    }],
+    counts: { hit: 1, miss: 0, stopped: 0, unreviewed: 0 }
+  })
+  vi.spyOn(eventTradeClient, 'queryDetail').mockImplementation(async (input) => detail(input.recordId))
+  vi.spyOn(eventTradeClient, 'queryHomeConclusionCard').mockResolvedValue({
+    state: 'available',
+    asOf,
+    totalCount: 3,
+    items: [item('zodiac-dragon:e1:btc'), item('zodiac-dragon:e1:eth', { instrument: 'eth', priceBasis: ETH_BASIS })]
+  })
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   if (root !== undefined) {
     const current = root
     root = undefined
@@ -47,9 +145,24 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
+async function flush(): Promise<void> {
+  await act(async () => { await Promise.resolve(); await Promise.resolve() })
+}
+
 function mount(): HTMLDivElement {
   act(() => { root?.render(createElement(DragonWorkbenchPageEntry)) })
   return container!
+}
+
+function remount(node: () => ReactElement): HTMLDivElement {
+  act(() => { root?.unmount() })
+  container?.remove()
+  document.body.replaceChildren()
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  act(() => { root?.render(node()) })
+  return container
 }
 
 describe('辰龙工作台静态页', () => {
@@ -57,12 +170,10 @@ describe('辰龙工作台静态页', () => {
     const dom = mount()
     expect(dom.querySelector('.dragon-wb #app')).not.toBeNull()
     expect(dom.querySelector('.brand h1')?.textContent).toContain('辰龙 · 事件驱动策略师')
-    // 定价背景 6 格读数条在最上面（用户 12-24 定），不再是大卡片
     const sections = [...dom.querySelectorAll<HTMLElement>('#pricing, #now, #scen, #queue, #macro')].map((node) => node.id)
     expect(sections).toEqual(['pricing', 'now', 'scen', 'queue', 'macro'])
     expect(dom.querySelectorAll('#pricing .tiles > .tile')).toHaveLength(6)
     expect(dom.querySelector('#pricing .panel-h')).toBeNull()
-    // 页头不再有「启用」开关（用户 12-24 定）
     expect(dom.querySelector('#app .toggle')).toBeNull()
     expect(dom.querySelector('#crew')).toBeNull()
     expect(dom.querySelector('#evid')).toBeNull()
@@ -85,41 +196,74 @@ describe('辰龙工作台静态页', () => {
     act(() => { dom.querySelector<HTMLButtonElement>('[data-scen-next]')!.click() })
     expect(slides[1]?.hidden).toBe(false)
     expect(dom.querySelector('#scenIdx')?.textContent).toBe(`2 / ${slides.length}`)
-    // 手动轮播：控制器里没有 setInterval（轮播只由点击驱动）
     const controller = readFileSync(resolve(process.cwd(), 'capabilities/event-trade/ui/workbench/dragonWorkbenchStaticController.ts'), 'utf8')
     expect(controller).not.toContain('setInterval')
   })
 
-  it('现在 · 纸面建议没有未过期建议时是紧凑空态（用户 12-24：常规可能一条都没有，不占一大块）', () => {
+  it('现在 · 纸面建议读口为空时是紧凑空态（读不到与空态分开）', async () => {
     const dom = mount()
+    await flush()
     expect(dom.querySelectorAll('#now article.rec')).toHaveLength(0)
     expect(dom.querySelector('#now .now-empty')?.textContent).toBe('现在没有未过期的交易建议')
+    vi.spyOn(eventTradeClient, 'queryCurrentTrades').mockResolvedValue({ state: 'unavailable', reason: 'not-wired' })
+    const dom2 = remount(() => createElement(DragonWorkbenchPageEntry))
+    await flush()
+    expect(dom2.querySelector('#now .now-empty')?.textContent).toContain('现在拿不到交易建议（not-wired）')
   })
 
-  it('点击复盘记录用平台 SideDrawer 打开复盘详情，关闭后抽屉卸载', () => {
+  it('现在 · 纸面建议有数据时按读口渲染卡片，点开是平台 SideDrawer 判断详情', async () => {
+    vi.spyOn(eventTradeClient, 'queryCurrentTrades').mockResolvedValue({ state: 'available', asOf, items: [item('zodiac-dragon:e1:btc')] })
+    vi.spyOn(eventTradeClient, 'queryDetail').mockResolvedValue({ state: 'available', phase: 'open', revision: revision('zodiac-dragon:e1:btc') })
     const dom = mount()
-    const row = dom.querySelector<HTMLElement>('#records table.recs tbody tr[data-open]')
-    expect(row).not.toBeNull()
-    act(() => { row!.click() })
+    await flush()
+    const card = dom.querySelector<HTMLElement>('#now article.rec')
+    expect(card).not.toBeNull()
+    expect(card?.textContent).toContain('买入开多 · BTC 现货')
+    expect(card?.textContent).toContain('61%')
+    await act(async () => { card!.click(); await Promise.resolve(); await Promise.resolve() })
     const drawer = dom.querySelector<HTMLElement>('[data-side-drawer]')
     expect(drawer).not.toBeNull()
-    expect(drawer?.textContent).toContain('复盘详情')
+    expect(drawer?.textContent).toContain('判断详情')
     expect(drawer?.textContent).toContain('方向概率')
-    expect(drawer?.textContent).toContain('核对')
-    expect(drawer?.querySelector('.side-drawer__scrim[data-side-drawer-scrim]')).toBeNull()
+    expect(drawer?.textContent).toContain('还没到期，到期后核对')
     expect(dom.querySelector('.side-drawer__scrim')).not.toBeNull()
     act(() => { drawer!.querySelector<HTMLButtonElement>('.side-drawer__controls button')!.click() })
     expect(dom.querySelector<HTMLElement>('[data-side-drawer]')).toBeNull()
   })
 
-  it('首页结论卡静态摘要最多两条并显式「还有 N 条」；不出现队列/定价/证据/记录/复盘', () => {
+  it('纸面记录与复盘读口有数据时渲染表格行，点开是复盘详情抽屉', async () => {
+    const dom = mount()
+    await flush()
+    const row = dom.querySelector<HTMLElement>('#records tbody tr')
+    expect(row).not.toBeNull()
+    expect(row?.textContent).toContain('命中')
+    await act(async () => { row!.click(); await Promise.resolve(); await Promise.resolve() })
+    const drawer = dom.querySelector<HTMLElement>('[data-side-drawer]')
+    expect(drawer).not.toBeNull()
+    expect(drawer?.textContent).toContain('复盘详情')
+    expect(drawer?.textContent).toContain('方向概率')
+    expect(drawer?.textContent).toContain('核对')
+    act(() => { drawer!.querySelector<HTMLButtonElement>('.side-drawer__controls button')!.click() })
+    expect(dom.querySelector<HTMLElement>('[data-side-drawer]')).toBeNull()
+  })
+
+  it('首页结论卡读口最多两条并显式「还有 N 条」；空态与读不到分开；不出现队列/定价/证据/记录/复盘', async () => {
     act(() => { root?.render(createElement(EventTradeConclusionCard)) })
+    await flush()
     const dom = container!
     expect(dom.querySelectorAll('.et-home-card__row')).toHaveLength(2)
     expect(dom.querySelector('.et-home-card__more')?.textContent).toContain('还有 1 条')
     for (const forbidden of ['事件队列', '定价背景', '证据', '纸面记录', '复盘']) {
       expect(dom.textContent).not.toContain(forbidden)
     }
+    vi.spyOn(eventTradeClient, 'queryHomeConclusionCard').mockResolvedValue({ state: 'empty' })
+    const emptyDom = remount(() => createElement(EventTradeConclusionCard))
+    await flush()
+    expect(emptyDom.querySelector('.et-home-card__more')?.textContent).toBe('现在没有未过期的交易建议')
+    vi.spyOn(eventTradeClient, 'queryHomeConclusionCard').mockResolvedValue({ state: 'unavailable', reason: 'not-wired' })
+    const unavailableDom = remount(() => createElement(EventTradeConclusionCard))
+    await flush()
+    expect(unavailableDom.textContent).toContain('现在拿不到交易建议（not-wired）')
   })
 })
 
