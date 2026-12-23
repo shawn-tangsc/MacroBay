@@ -2,7 +2,7 @@ import type { IntelligenceItem } from '../schema/intelligenceItem'
 import type { MetricIntelligenceEvent } from '../schema/intelligenceMetricEvent'
 import type { NewsSentimentQuery, NewsSentimentRecord } from '../schema/newsSentiment'
 import type { NewsSentimentView } from '../contracts/newsSentimentUiContracts'
-import type { BloggerFeedQuery, BloggerFeedView } from '../contracts/bloggerPosts'
+import { BLOGGER_FEED_MATERIAL_MAX_LIMIT, type BloggerFeedQuery, type BloggerFeedView } from '../contracts/bloggerPosts'
 import type { PostCandidateSourceReadPort, WorthyTopicsResult } from '../contracts/postCandidateSource'
 import type {
   MonkeyHandoffReadInput,
@@ -164,12 +164,12 @@ export type PostCandidateSourceReadPortDeps = Readonly<{
 }>
 
 /**
- * 不传 limit = 要 7 天窗内全部白名单帖（「博主帖全量给巳蛇」）：把上限交给读函数自己裁，
- * 不在读口再抄一个数字——它的默认 30 是页面展示口径，到这里会漏帖。
+ * 不传 limit = 要 7 天窗内全部白名单帖（「博主帖全量给巳蛇」）：用只读函数的硬上限
+ * （material 上限），不是页面用的 30 条默认——那个口径到这里会漏帖。
  */
 function bloggerFeedQueryForAll(query: BloggerFeedQuery | undefined): BloggerFeedQuery {
-  if (query === undefined) return { limit: Number.MAX_SAFE_INTEGER }
-  return query.limit === undefined ? { ...query, limit: Number.MAX_SAFE_INTEGER } : query
+  if (query === undefined) return { limit: BLOGGER_FEED_MATERIAL_MAX_LIMIT }
+  return query.limit === undefined ? { ...query, limit: BLOGGER_FEED_MATERIAL_MAX_LIMIT } : query
 }
 
 /** 读口构造（方便用例注入）；生产用下面的单例：worthy 走晚绑定热点库，博主帖走自建运行时读口。 */
