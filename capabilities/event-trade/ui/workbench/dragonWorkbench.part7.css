@@ -147,3 +147,7 @@
     "queue queue"
     "macro macro" !important;}
 .dragon-wb #pricing{display:block;min-width:0;}
+
+/* 丑牛 / 申猴队列头像：头部裁图铺满圆形头像位（不是整张立绘缩小） */
+.dragon-wb #queue .q-col-h .av.sm{overflow:hidden;}
+.dragon-wb #queue .q-col-h .av.sm img[data-agent-avatar]{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;}

@@ -5,6 +5,8 @@ import { usePageActive } from '@platform/ui/shell/PageActivationContext'
 
 import dragonHeroUrl from './assets/dragon-hero.webp'
 import dragonUiUrl from './assets/dragon-ui.png'
+import monkeyHeadUrl from './assets/monkey-head.png'
+import oxHeadUrl from './assets/ox-head.png'
 import { startDragonWorkbenchLiveData } from './dragonWorkbenchLiveData'
 import { DRAGON_WORKBENCH_STATIC_HTML } from './dragonWorkbenchStaticHtml'
 import {
@@ -39,6 +41,11 @@ export function DragonWorkbenchStaticView(): ReactElement {
     if (mark !== null) mark.src = dragonUiUrl
     const hero = node.querySelector<HTMLImageElement>('img.hero')
     if (hero !== null) hero.src = dragonHeroUrl
+    // 事件队列两列用丑牛 / 申猴官方立绘裁出的头部头像（只要一小块，不把整张立绘缩小）。
+    const ox = node.querySelector<HTMLImageElement>('img[data-agent-avatar="ox"]')
+    if (ox !== null) ox.src = oxHeadUrl
+    const monkey = node.querySelector<HTMLImageElement>('img[data-agent-avatar="monkey"]')
+    if (monkey !== null) monkey.src = monkeyHeadUrl
     const controller = mountDragonWorkbenchStaticController(node, {
       openDetail: (next) => { setDetail(next) }
     })
