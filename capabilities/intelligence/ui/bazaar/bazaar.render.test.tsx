@@ -786,14 +786,14 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
     expect(bodyShort.textContent).toContain('正文太短，判断依据只有标题与摘要。')
   })
 
-  it('窗口切档把 window 下到服务侧 query（scope market、limit 60）', async () => {
+  it('窗口切档把 window 下到服务侧 query（scope market、拉 100 条候选池）', async () => {
     const calls = {
-      query: [] as { asOf: string; window: 'all' | '1h' | '4h' | '24h' | '7d'; scope?: string; limit?: number }[]
+      query: [] as { asOf: string; window: 'all' | '1h' | '4h' | '24h' | '7d'; scope?: string; sourceId?: string; limit?: number }[]
     }
     const el = await renderPage({ calls })
-    expect(calls.query[0]).toMatchObject({ window: 'all', scope: 'market', limit: 60 })
+    expect(calls.query[0]).toMatchObject({ window: 'all', scope: 'market', limit: 100 })
     await click(el.querySelector('.filters button[data-window="1h"]'))
-    expect(calls.query.at(-1)).toMatchObject({ window: '1h', scope: 'market', limit: 60 })
+    expect(calls.query.at(-1)).toMatchObject({ window: '1h', scope: 'market', limit: 100 })
     expect(el.querySelectorAll('.news-item')).toHaveLength(1)
   })
 
@@ -812,5 +812,48 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
     }))
     expect([...el.querySelectorAll('.daysep')].map((node) => node.textContent))
       .toEqual(['12 月 23 日', '12 月 22 日'])
+  })
+
+  it('列表来源保底：低频来源最新一条不被 60 条挤掉；窗口内无条时不出现；总数仍 60、顺序仍按时间', async () => {
+    const newest = Date.parse(bazaarFixtureSnapshot.meta.exportedAt)
+    const base = bazaarFixtureSnapshot.news[0]!
+    // 高频源 120 条占满 60 条展示位和 100 条候选池；低频源只有 1 条且比这 120 条都旧（候选池外，第 121 位）。
+    const highFreq = Array.from({ length: 120 }, (_, index) => ({
+      ...base,
+      id: `high-freq-${index}`,
+      source: 'binance-square-news',
+      publishedAt: new Date(newest - index * 10_000).toISOString(),
+      title: `高频新闻 ${index}`
+    }))
+    const lowFreq = {
+      ...base,
+      id: 'x-article-old',
+      source: 'x-articles',
+      publishedAt: new Date(newest - 3 * 60 * 60 * 1000).toISOString(),
+      title: 'X 低频长文'
+    }
+    const calls = {
+      query: [] as { asOf: string; window: 'all' | '1h' | '4h' | '24h' | '7d'; scope?: string; sourceId?: string; limit?: number }[]
+    }
+    const el = await renderPage({ snapshot: { ...bazaarFixtureSnapshot, news: [...highFreq, lowFreq] }, calls })
+    const rows = [...el.querySelectorAll<HTMLButtonElement>('.news-item')]
+    expect(rows).toHaveLength(60)
+    // 顺序仍按发布时间新→旧：高频最新在前，低频来源的那条最旧在最后。
+    expect(rows[0]?.querySelector('.ttl')?.textContent).toBe('高频新闻 0')
+    expect(rows[1]?.querySelector('.ttl')?.textContent).toBe('高频新闻 1')
+    expect(rows[59]?.querySelector('.ttl')?.textContent).toBe('X 低频长文')
+    expect(rows[59]?.querySelector('.meta')?.textContent).toBe('X')
+    expect(rows.filter((row) => row.querySelector('.meta')?.textContent === 'X')).toHaveLength(1)
+    // 池里没有低频来源，按 sourceId 补查了它的最新一条（读口契约不变）。
+    expect(calls.query).toContainEqual(expect.objectContaining({
+      window: 'all', scope: 'market', sourceId: 'x-articles', limit: 1
+    }))
+
+    // 切到 1 小时窗口：低频来源在窗口内确实没有条目，就不出现；总数仍 60。
+    await click(el.querySelector('.filters button[data-window="1h"]'))
+    const hourRows = [...el.querySelectorAll<HTMLButtonElement>('.news-item')]
+    expect(hourRows).toHaveLength(60)
+    expect(hourRows.some((row) => row.querySelector('.meta')?.textContent === 'X')).toBe(false)
+    expect(hourRows[0]?.querySelector('.ttl')?.textContent).toBe('高频新闻 0')
   })
 })

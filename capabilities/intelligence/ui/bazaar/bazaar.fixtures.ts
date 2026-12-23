@@ -9,7 +9,7 @@ import type { BazaarHotTopic, BazaarNewsItem, BazaarPatrolEntry, BazaarStaticSna
 import { BAZAAR_WINDOW_MS } from './bazaarModel'
 import { bazaarFixtureSnapshot } from './bazaarFixtureData'
 
-type QueryInput = { asOf: string; window: BazaarWindowId; limit?: number }
+type QueryInput = { asOf: string; window: BazaarWindowId; scope?: string; sourceId?: string; limit?: number }
 
 function viewOf(item: BazaarNewsItem): NewsSentimentItemView {
   return {
@@ -156,8 +156,13 @@ export function createBazaarFixtureClients(options: BazaarFixtureOptions = {}) {
         }
       }
       const ms = input.window === 'all' ? undefined : BAZAAR_WINDOW_MS[input.window]
-      const items = snapshot.news
+      const windowRows = snapshot.news
         .filter((item) => ms === undefined || Date.parse(item.publishedAt) >= Date.parse(asOf) - ms)
+        .sort((left, right) => right.publishedAt.localeCompare(left.publishedAt))
+      const availableSources = [...new Set(windowRows.map((item) => item.source))]
+        .map((sourceId) => ({ sourceId, sourceName: sourceId }))
+      const items = windowRows
+        .filter((item) => input.sourceId === undefined || item.source === input.sourceId)
         .slice(0, Math.max(1, Math.min(input.limit ?? 100, 100)))
         .map(viewOf)
       return {
@@ -166,6 +171,7 @@ export function createBazaarFixtureClients(options: BazaarFixtureOptions = {}) {
         generatedAt: input.asOf,
         window: input.window,
         items,
+        availableSources,
         caveats: []
       }
     },

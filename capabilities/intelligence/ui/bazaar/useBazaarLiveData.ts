@@ -2,7 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 
 import type { NewsSentimentClient } from '../read/newsSentimentClient'
 import type { SquareHotTopicsBoardClient } from '../read/squareHotTopicsBoardClient'
-import type { BazaarWindowId } from './bazaarModel'
+import {
+  BAZAAR_NEWS_QUERY_LIMIT,
+  selectBazaarNewsItems,
+  type BazaarNewsItem,
+  type BazaarWindowId
+} from './bazaarModel'
 import type { BazaarTime } from './bazaarTime'
 import {
   mapBazaarHotBoard,
@@ -59,7 +64,10 @@ export function useBazaarLiveData(input: Readonly<{
     let cancelled = false
     setNews({ state: 'loading', items: [], newestAt: null, reason: null, message: null })
     const asOf = new Date().toISOString()
-    void client.query({ asOf, window: windowId, scope: 'market', limit: 60 }).then((view) => {
+    const load = async (): Promise<void> => {
+      // 先拉 100 条候选池（读口 limit 上限），再给池里没有的窗口来源按 sourceId 补查最新一条，
+      // 最后按「每个来源保底最新一条 + 其余按时间补满 60」选列表（总数仍 60）。
+      const view = await client.query({ asOf, window: windowId, scope: 'market', limit: BAZAAR_NEWS_QUERY_LIMIT })
       if (cancelled) return
       if (view.state === 'unavailable') {
         setNews({ state: 'unavailable', items: [], newestAt: null, reason: view.unavailableReason ?? null, message: null })
@@ -69,9 +77,35 @@ export function useBazaarLiveData(input: Readonly<{
         setNews({ state: 'empty', items: [], newestAt: null, reason: null, message: null })
         return
       }
-      const items = view.items.map((item) => mapBazaarNewsItem(item, time.language))
-      setNews({ state: 'available', items, newestAt: items[0]?.publishedAt ?? null, reason: null, message: null })
-    }).catch((error: unknown) => {
+      const pool = view.items.map((item) => mapBazaarNewsItem(item, time.language))
+      const poolSources = new Set(pool.map((item) => item.source))
+      const missingSources = [...new Set((view.availableSources ?? []).map((source) => source.sourceId))]
+        .filter((sourceId) => !poolSources.has(sourceId))
+      const extras: BazaarNewsItem[] = []
+      if (missingSources.length > 0) {
+        const views = await Promise.all(missingSources.map(async (sourceId) => {
+          try {
+            return await client.query({ asOf, window: windowId, scope: 'market', sourceId, limit: 1 })
+          } catch {
+            return undefined
+          }
+        }))
+        if (cancelled) return
+        for (const extraView of views) {
+          if (extraView === undefined || extraView.state !== 'available') continue
+          for (const item of extraView.items) extras.push(mapBazaarNewsItem(item, time.language))
+        }
+      }
+      const items = selectBazaarNewsItems([...pool, ...extras])
+      setNews({
+        state: items.length === 0 ? 'empty' : 'available',
+        items,
+        newestAt: items[0]?.publishedAt ?? null,
+        reason: null,
+        message: null
+      })
+    }
+    void load().catch((error: unknown) => {
       if (cancelled) return
       setNews({ state: 'unavailable', items: [], newestAt: null, reason: null, message: messageOf(error) })
     })

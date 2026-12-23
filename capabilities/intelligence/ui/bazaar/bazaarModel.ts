@@ -24,6 +24,10 @@ export const BAZAAR_WINDOWS: readonly BazaarWindowId[] = Object.freeze(['all', '
 /** 情报黑市热点面板只展示热榜前 5 条（接口与采集仍给整榜）。 */
 export const BAZAAR_HOT_VISIBLE_LIMIT = 5
 
+/** 舆情流水列表最多展示 60 条；取数先拉 100 条候选池（读口上限），再在本地做来源保底。 */
+export const BAZAAR_NEWS_LIST_LIMIT = 60
+export const BAZAAR_NEWS_QUERY_LIMIT = 100
+
 export const BAZAAR_WINDOW_MS: Readonly<Record<Exclude<BazaarWindowId, 'all'>, number>> = Object.freeze({
   '1h': 3_600_000,
   '4h': 14_400_000,
@@ -109,6 +113,55 @@ export type BazaarNewsItem = Readonly<{
   extractedEventKind?: string | null
   checks?: readonly BazaarNewsCheck[]
 }>
+
+/**
+ * 舆情流水列表构成（产品口径）：所选窗口内，**每个有判定行的来源保底保留其最新一条**
+ * （只在窗口内无条时缺席），其余名额按发布时间新→旧补满 60，总数不超过 60，顺序仍是时间新→旧。
+ * 输入是候选池（可能含为保底额外补查的低频源最新一条）；重复 id 去重。
+ */
+export function selectBazaarNewsItems(
+  candidates: readonly BazaarNewsItem[],
+  limit: number = BAZAAR_NEWS_LIST_LIMIT
+): readonly BazaarNewsItem[] {
+  const seen = new Set<string>()
+  const sorted = candidates
+    .filter((item) => {
+      if (seen.has(item.id)) return false
+      seen.add(item.id)
+      return true
+    })
+    .sort((left, right) => right.publishedAt.localeCompare(left.publishedAt))
+  // 每个来源在窗口内的最新一条（sorted 已按时间降序，首次出现即最新）。
+  const guaranteedIds = new Set<string>()
+  const seenSources = new Set<string>()
+  for (const item of sorted) {
+    if (seenSources.has(item.source)) continue
+    seenSources.add(item.source)
+    guaranteedIds.add(item.id)
+  }
+  if (guaranteedIds.size >= limit) {
+    // 来源数达到上限时仍保持总数 60，按时间取前 60 个来源的保底条目。
+    const out: BazaarNewsItem[] = []
+    for (const item of sorted) {
+      if (out.length >= limit) break
+      if (guaranteedIds.has(item.id)) out.push(item)
+    }
+    return out
+  }
+  const out: BazaarNewsItem[] = []
+  let fillers = 0
+  const fillerBudget = limit - guaranteedIds.size
+  for (const item of sorted) {
+    if (out.length >= limit) break
+    if (guaranteedIds.has(item.id)) {
+      out.push(item)
+    } else if (fillers < fillerBudget) {
+      out.push(item)
+      fillers += 1
+    }
+  }
+  return out
+}
 
 export type BazaarPatrolEntry = Readonly<{
   at: string
