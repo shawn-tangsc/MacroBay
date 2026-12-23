@@ -40,4 +40,11 @@ describe('申猴的职责（角色 + 技能文档）', () => {
     // 两个判据不同：深读看重要性，发帖还要看在上升期且与市场有关。
     expect(skill).toContain('上升期')
   })
+
+  it('S10 role copy: no stale 六源 / local-model judgement wording; local model only translates titles', () => {
+    expect(role!.description).not.toContain('六源')
+    expect(role!.description).not.toContain('本地模型判')
+    expect(role!.description).toContain('本地模型只做中文标题翻译')
+    expect(role!.description).toContain('X 长文')
+  })
 })

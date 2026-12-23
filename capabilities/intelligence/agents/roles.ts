@@ -26,7 +26,7 @@ export const intelligenceAgentRoles: readonly CapabilityAgentRoleRow[] = Object.
     heightCm: 128,
     moduleName: "情报黑市",
     moduleNameEn: "Intelligence",
-    description: "看六源新闻的极性与强度，并负责两件工作：①重点舆情解读（触发式——本地模型判「值得深读」才接，出影响哪个市场、哪些读数印证、什么情况失效）；②定时巡热点（每 30 分钟一轮——看币安广场榜单的新进榜、掉榜、讨论数跃升，对本地模型判「值得深读」的话题出三段解读，把「值得发帖」的标出来供发帖线取用）。抓取不归它：抓取是脚本的活，它只做判读。",
+    description: "看新闻源的极性与强度（含 X 长文），并负责两件工作：①重点舆情解读（触发式——申猴判「值得深读」才接，出影响哪个市场、哪些读数印证、什么情况失效）；②定时巡热点（每 30 分钟一轮——看币安广场榜单的新进榜、掉榜、讨论数跃升，对申猴判「值得深读」的话题出三段解读，把「值得发帖」的标出来供发帖线取用）。本地模型只做中文标题翻译，不做判断、分类与评分。抓取不归它：抓取是脚本的活，它只做判读。",
     skillIds: ["news-sentiment-analysis-skill-v1", "plain-speech-skill-v1"],
     tools: ["get_market_analysis_context", "query_news_sentiment", "get_news_sentiment_item", "get_news_material", "get_intelligence_timeline", "get_evidence_excerpt", "explain_figure"],
     order: "0900"
