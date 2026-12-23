@@ -422,6 +422,8 @@ export function createPositioningSignalSchedule(deps: Readonly<{
     async sync() {
       deps.jobRuntime.registerHandler(POSITIONING_SIGNAL_JOB_ID, async () => {
         try {
+          // 读者中途关掉源项：作业定义还挂着，但这一轮不跑（与采集作业同一道自查）。
+          if (!(await deps.isEnabled())) return
           await deps.run()
         } catch (error) {
           deps.log?.('warn', 'MI_POSITIONING_SIGNALS_JOB_FAILED', { reason: String(error).slice(0, 200) })
