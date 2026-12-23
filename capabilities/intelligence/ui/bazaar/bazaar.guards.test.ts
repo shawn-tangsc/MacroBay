@@ -291,6 +291,24 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     }
   })
 
+  it('解读两段阅读卡与行内链接样式：≥680 容器两列、prose 13/1.75/100%、链接青虚线', () => {
+    const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
+    expect(css).toContain('.mi-bazaar .read-stack{container-type:inline-size;margin-top:14px}')
+    const wide = cssBlock(css, '@container (min-width:680px)')
+    expect(wide).toContain('.mi-bazaar .read-grid{grid-template-columns:repeat(2,minmax(0,1fr))}')
+    expect(css).toContain('.mi-bazaar .read-copy{position:relative;min-width:0;padding:11px 13px 12px;border-radius:12px;')
+    expect(css).toContain('border-left:2px solid var(--bz-cyan)')
+    expect(css).toContain('.mi-bazaar .read-copy--market{border-left-color:var(--bz-vio)}')
+    expect(css).toContain('.mi-bazaar .prose{font-family:inherit;font-size:var(--bz-fs-13);line-height:1.75;letter-spacing:.01em;color:var(--bz-text);white-space:normal;overflow-wrap:anywhere;word-break:normal}')
+    expect(css).toContain('.mi-bazaar .prose a{color:var(--bz-cyan);text-decoration:none;border-bottom:1px dashed var(--bz-c67)')
+    expect(css).toContain('.mi-bazaar .prose a:focus-visible{')
+    const detail = readFileSync(join(BAZAAR_DIR, 'NewsDetail.tsx'), 'utf8')
+    expect(detail).toContain('className="read-stack"')
+    expect(detail).toContain('read-copy--fact')
+    expect(detail).toContain('read-copy--market')
+    expect(detail).not.toContain('dangerouslySetInnerHTML')
+  })
+
   it('入口走殿里头像 surface（bazaar / primary），不占左侧产品主菜单；生成物有装载器', () => {
     expect(intelligenceCapabilityManifest.surfaces).toEqual([
       {

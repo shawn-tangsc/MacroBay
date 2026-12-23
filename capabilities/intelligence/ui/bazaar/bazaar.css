@@ -300,6 +300,28 @@
 .mi-bazaar .section p, .mi-bazaar .section pre{font-size:var(--bz-fs-12-5);line-height:1.65;color:var(--bz-c38);white-space:pre-wrap;word-break:break-word;font-family:inherit}
 .mi-bazaar .section .muted{color:var(--bz-muted)}
 .mi-bazaar .section a{color:var(--bz-cyan);text-decoration:none;border-bottom:1px dashed var(--bz-c62);word-break:break-all}
+
+/* ===== 解读 · 事实 / 解读 · 市场影响：可读正文卡；.prose 同一规则供分析卡同源正文复用 ===== */
+.mi-bazaar .read-stack{container-type:inline-size;margin-top:14px}
+.mi-bazaar .read-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:start}
+@container (min-width:680px){
+  .mi-bazaar .read-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.mi-bazaar .read-copy{position:relative;min-width:0;padding:11px 13px 12px;border-radius:12px;
+  border:1px solid var(--bz-c89);border-left:2px solid var(--bz-cyan);
+  background:var(--bz-c90);box-shadow:inset 0 1px 0 var(--bz-c82)}
+.mi-bazaar .read-copy--market{border-left-color:var(--bz-vio)}
+.mi-bazaar .read-copy:only-child{grid-column:1/-1}
+.mi-bazaar .read-copy h4{display:flex;align-items:center;gap:6px;margin-bottom:7px;color:var(--bz-c86);font-size:var(--bz-fs-11);font-weight:var(--bz-fw-600);letter-spacing:.05em}
+.mi-bazaar .read-copy h4::before{content:"";flex:none;width:3px;height:10px;border-radius:2px;background:var(--bz-cyan);box-shadow:0 0 8px var(--bz-c62)}
+.mi-bazaar .read-copy--market h4::before{background:var(--bz-vio);box-shadow:0 0 8px var(--bz-c87)}
+.mi-bazaar .prose{font-family:inherit;font-size:var(--bz-fs-13);line-height:1.75;letter-spacing:.01em;color:var(--bz-text);white-space:normal;overflow-wrap:anywhere;word-break:normal}
+.mi-bazaar .prose p{margin:0;font-size:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;white-space:inherit;word-break:inherit}
+.mi-bazaar .prose p + p{margin-top:10px}
+.mi-bazaar .prose a{color:var(--bz-cyan);text-decoration:none;border-bottom:1px dashed var(--bz-c67);overflow-wrap:anywhere;word-break:normal}
+.mi-bazaar .prose a:hover{color:var(--bz-cyan);border-bottom-color:var(--bz-cyan);border-bottom-style:solid}
+.mi-bazaar .prose a:focus-visible{color:var(--bz-cyan);border-bottom-color:var(--bz-cyan);border-bottom-style:solid;outline:2px solid var(--bz-cyan);outline-offset:2px;border-radius:2px}
+
 .mi-bazaar .mag-stats{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .mi-bazaar .mag-stat{font-family:var(--bz-mono);font-size:var(--bz-fs-10);padding:2px 8px;border-radius:999px;border:1px solid var(--bz-c20);color:var(--bz-muted);white-space:nowrap}
 .mi-bazaar .mag-stat.mag{color:var(--bz-gold);border-color:var(--bz-c44)}

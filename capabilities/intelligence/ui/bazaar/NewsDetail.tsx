@@ -13,6 +13,7 @@ import {
 } from './bazaarModel'
 import { bazaarFailureReason } from './bazaarLiveData'
 import { BazaarErrorState } from './BazaarStatus'
+import { BazaarProse } from './bazaarProse'
 import type { BazaarTime } from './bazaarTime'
 
 const SCALE_KEYS = ['s1', 's2', 's3', 's4', 's5'] as const
@@ -130,6 +131,23 @@ export function NewsDetail({ item, resolveText: t, time, onRetryAnalysis }: News
     )
   }
   const checks = (item.checks ?? []).filter((check) => check && check.effect !== 'unrelated')
+  const readBlocks: ReactElement[] = []
+  if (interpretationFact !== '' && interpretationFact !== fact) {
+    readBlocks.push(
+      <section className="read-copy read-copy--fact" key="fact">
+        <h4>{t(bazaarKey('news.interpretationFactTitle'))}</h4>
+        <BazaarProse text={interpretationFact} />
+      </section>
+    )
+  }
+  if (item.market) {
+    readBlocks.push(
+      <section className="read-copy read-copy--market" key="market">
+        <h4>{t(bazaarKey('news.marketTitle'))}</h4>
+        <BazaarProse text={item.market} />
+      </section>
+    )
+  }
 
   const hasEvidence = stats.length > 0 || scaleRows.length > 0
   const cards: ReactElement[] = []
@@ -227,10 +245,11 @@ export function NewsDetail({ item, resolveText: t, time, onRetryAnalysis }: News
       ) : null}
       {item.titleEn ? <Section title={t(bazaarKey('news.originalTitle'))}><p>{item.titleEn}</p></Section> : null}
       {fact !== '' ? <Section title={t(bazaarKey('news.factTitle'))}><p>{fact}</p></Section> : null}
-      {interpretationFact !== '' && interpretationFact !== fact ? (
-        <Section title={t(bazaarKey('news.interpretationFactTitle'))}><p>{interpretationFact}</p></Section>
+      {readBlocks.length > 0 ? (
+        <div className="read-stack">
+          <div className="read-grid">{readBlocks}</div>
+        </div>
       ) : null}
-      {item.market ? <Section title={t(bazaarKey('news.marketTitle'))}><p>{item.market}</p></Section> : null}
       {bodyExcerpt === '' && item.bodyState === 'failed' ? (
         <div className="section"><p className="muted">{t(bazaarKey('state.bodyFailed'))}</p></div>
       ) : null}
