@@ -219,13 +219,17 @@ describe('辰龙工作台静态页', () => {
     expect(controller).not.toContain('setInterval')
   })
 
-  it('接下来事件为空时整个卡片隐藏不显示', async () => {
+  it('接下来事件为空时卡片仍显示，但不渲染空态文字', async () => {
     vi.spyOn(eventTradeClient, 'queryMacroReleases').mockResolvedValue({
       state: 'available', asOf: new Date().toISOString(), from: new Date().toISOString(), to: new Date().toISOString(), releases: []
     } as never)
     const dom = remount(() => createElement(DragonWorkbenchPageEntry))
     await flush()
-    expect(dom.querySelector<HTMLElement>('#scen')?.hidden).toBe(true)
+    const scen = dom.querySelector<HTMLElement>('#scen')
+    expect(scen?.hidden).toBe(false)
+    expect(scen?.textContent).toContain('接下来事件与情景预案')
+    expect(scen?.textContent).not.toContain('没有一级')
+    expect(dom.querySelector('#scenIdx')?.textContent).toBe('0 / 0')
   })
 
   it('现在 · 纸面建议读口为空时是紧凑空态（读不到与空态分开）', async () => {

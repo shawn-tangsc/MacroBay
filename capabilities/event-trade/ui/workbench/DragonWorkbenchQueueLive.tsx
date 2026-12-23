@@ -31,7 +31,7 @@ function stateLabel(row: MacroReleaseRow, nowMs: number): string {
 
 /**
  * 事件队列（单列，用户 2026-12-24：不用丑牛一列、申猴一列）：
- * 日程行来自丑牛发布级读口（未来 7 天一级 + FOMC）；突发在 D14 未接前只留状态「确认状态未接入」。
+ * 只列丑牛发布级读口（未来 7 天一级 + FOMC）的真实事件；突发要等申猴确认（D14）接入后再显示。
  */
 export function DragonWorkbenchQueueLive(): ReactElement {
   const formatTime = useShellTimeFormat()
@@ -59,11 +59,6 @@ export function DragonWorkbenchQueueLive(): ReactElement {
                 <span className="chip">{stateLabel(row, nowMs)}</span>
               </div>
             ))}
-            <div className="q-row q-row-sudden">
-              <time>突发</time>
-              <b>申猴确认后手递</b>
-              <span className="chip">确认状态未接入</span>
-            </div>
           </div>
         </div>
       </div>

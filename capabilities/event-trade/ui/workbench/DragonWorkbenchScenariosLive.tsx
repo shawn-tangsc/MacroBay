@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import { useState, type ReactElement } from 'react'
 
 import { LoadingState } from '@platform/ui/components/loading'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
@@ -53,7 +53,7 @@ function isUpcoming(row: MacroReleaseRow, fromMs: number): boolean {
 }
 
 /** 接下来事件与情景预案（B4a 真实日程）：只放丑牛一级 12 码 + FOMC；预案还没写就写「预案未写」，不造分支。 */
-export function DragonWorkbenchScenariosLive(): ReactElement | null {
+export function DragonWorkbenchScenariosLive(): ReactElement {
   const formatTime = useShellTimeFormat()
   const { view, reload } = useMacroReleaseWindow(14)
   const [index, setIndex] = useState(0)
@@ -63,26 +63,6 @@ export function DragonWorkbenchScenariosLive(): ReactElement | null {
     : []
   const at = events.length === 0 ? 0 : Math.min(index, events.length - 1)
   const current = events[at]
-  const hideCard = view.state === 'available' && events.length === 0
-
-  useEffect(() => {
-    const section = document.getElementById('scen')
-    if (section === null) return
-    const root = section.closest('.dragon-wb')
-    if (hideCard) {
-      section.setAttribute('hidden', '')
-      root?.classList.add('is-no-scen')
-    } else {
-      section.removeAttribute('hidden')
-      root?.classList.remove('is-no-scen')
-    }
-  }, [hideCard])
-  useEffect(() => () => {
-    const root = document.getElementById('scen')?.closest('.dragon-wb')
-    root?.classList.remove('is-no-scen')
-  }, [])
-
-  if (hideCard) return null
 
   return (
     <>
