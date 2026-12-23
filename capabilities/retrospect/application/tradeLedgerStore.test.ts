@@ -389,6 +389,14 @@ describe('交易账本存储（B3-1）', () => {
     db3.prepare("UPDATE executions SET side = 'buy', fee = 'not-a-number' WHERE execution_id = ?").run(open.executionId)
     db3.close()
     expect(() => store.listExecutions('binance-primary')).toThrow('trade-ledger-corrupt')
+
+    const db4 = openSqliteDatabase(file)
+    db4.prepare(`INSERT INTO trade_backfill_state (connection_id, exchange_id, market_kind, symbol_key,
+      earliest_trade_id, earliest_at, resume_trade_id, completed_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run('binance-primary', 'binance', 'weird', 'BTCUSDT',
+      null, null, null, null, '2026-12-23T00:00:00.000Z')
+    db4.close()
+    expect(() => store.readBackfillStates('binance-primary')).toThrow('trade-ledger-corrupt')
     store.close()
   })
 

@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto'
 import type { ExchangeDefinition, InstrumentMeta } from '../contracts/exchangeDefinition'
 import type { ReasonCode } from '../contracts/states'
 import type {
-  ReconstructionMark, SyncRunCounts, SyncRunStatus, TradeBackfillState
+  ExecutionRecord, ReconstructionMark, SyncRunCounts, SyncRunStatus, TradeBackfillState
 } from '../contracts/tradeLedger'
 import { compareMoney } from '../domain/money'
 import { reconstructTrades } from '../domain/tradeReconstruction'
@@ -204,7 +204,7 @@ export async function syncConnectionTradeData(input: Readonly<{
     finishedAt: null, counts: { fetched: 0, inserted: 0, duplicates: 0 }, failureReasonCode: null
   })
 
-  const persistSpotBackfill = (ok: boolean): void => {
+  const persistSpotBackfill = (ok: boolean, fetchedExecutions: readonly ExecutionRecord[]): void => {
     if (input.mode === 'incremental') return
     const allSpot = ledger.listExecutions(connectionId).filter((item) => item.marketKind === 'spot')
     const states = ledger.readBackfillStates(connectionId, 'spot')
@@ -229,19 +229,27 @@ export async function syncConnectionTradeData(input: Readonly<{
       })
       return
     }
-    const attempted = new Set((spotSymbols ?? []).map((item) => item.symbol))
+    const spotFetches = new Map((spotSymbols ?? []).map((item) => [item.symbol, item.initialCursor ?? '0']))
     for (const symbol of symbols) {
-      if (!attempted.has(symbol)) continue
+      if (!spotFetches.has(symbol)) continue
       const rows = allSpot.filter((item) => item.nativeInstrumentId === symbol)
       const sorted = rows.slice().sort((left, right) => left.occurredAt.localeCompare(right.occurredAt))
       const previous = states.find((item) => item.symbolKey === symbol)
-      let maxId: number | null = null
-      for (const row of rows) {
+      // 续跑游标只按本轮该 symbol 的取数进度前进（起始游标 + 本轮实际返回的成交），
+      // 绝不读账本全量最大 id：账本里可能已有更近期的记录，否则会跳过中间未取的历史段。
+      const startCursor = spotFetches.get(symbol) ?? '0'
+      let maxFetchedId: number | null = null
+      for (const row of fetchedExecutions) {
+        if (row.marketKind !== 'spot' || row.nativeInstrumentId !== symbol) continue
         if (row.exchangeRecordId === null || !/^\d+$/u.test(row.exchangeRecordId)) continue
         const value = Number(row.exchangeRecordId)
-        if (maxId === null || value > maxId) maxId = value
+        if (maxFetchedId === null || value > maxFetchedId) maxFetchedId = value
       }
-      const resumeTradeId = ok ? null : (maxId === null ? previous?.resumeTradeId ?? '0' : String(maxId + 1))
+      const startNumeric = /^\d+$/u.test(startCursor) ? Number(startCursor) : null
+      const advanced = maxFetchedId !== null && (startNumeric === null || maxFetchedId >= startNumeric)
+        ? String(maxFetchedId + 1)
+        : startCursor
+      const resumeTradeId = ok ? null : advanced
       ledger.writeBackfillState({
         connectionId, exchangeId, marketKind: 'spot', symbolKey: symbol,
         earliestTradeId: sorted[0]?.exchangeRecordId ?? previous?.earliestTradeId ?? null,
@@ -281,7 +289,7 @@ export async function syncConnectionTradeData(input: Readonly<{
     }
 
     if (!fetched.ok) {
-      persistSpotBackfill(false)
+      persistSpotBackfill(false, fetched.executions)
       ledger.finishSyncRun(runId, 'failed', counts, input.nowIso, fetched.reasonCodes[0] ?? 'unknown')
       return Object.freeze({
         runId, status: 'failed' as const, counts, reasonCodes: fetched.reasonCodes, applied: false
@@ -310,7 +318,7 @@ export async function syncConnectionTradeData(input: Readonly<{
     })
 
     // 现货回补状态（覆盖说明的派生输入）：只记事实最早点、续跑游标与完成时刻，不编造。
-    persistSpotBackfill(true)
+    persistSpotBackfill(true, fetched.executions)
     if (input.mode !== 'incremental') {
       const derivativeExecutions = executions.filter((item) => item.marketKind === 'derivative')
       for (const symbol of derivativeSymbolsForFetch) {

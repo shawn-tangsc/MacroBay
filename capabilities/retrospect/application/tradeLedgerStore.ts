@@ -411,13 +411,17 @@ export function createTradeLedgerStore(filePath: string): TradeLedgerStore {
       const rows = (marketKind === undefined
         ? db.prepare('SELECT * FROM trade_backfill_state WHERE connection_id = ? ORDER BY market_kind, symbol_key').all(connectionId)
         : db.prepare('SELECT * FROM trade_backfill_state WHERE connection_id = ? AND market_kind = ? ORDER BY symbol_key').all(connectionId, marketKind)) as Row[]
-      return rows.map((row) => ({
-        connectionId: text(row, 'connection_id'), exchangeId: text(row, 'exchange_id'),
-        marketKind: text(row, 'market_kind') === 'spot' ? 'spot' as const : 'derivative' as const,
-        symbolKey: text(row, 'symbol_key'), earliestTradeId: nullableText(row, 'earliest_trade_id'),
-        earliestAt: nullableText(row, 'earliest_at'), resumeTradeId: nullableText(row, 'resume_trade_id'),
-        completedAt: nullableText(row, 'completed_at'), updatedAt: text(row, 'updated_at')
-      }))
+      return rows.map((row) => {
+        const marketKind = text(row, 'market_kind')
+        if (marketKind !== 'spot' && marketKind !== 'derivative') throw new Error('trade-ledger-corrupt')
+        return {
+          connectionId: text(row, 'connection_id'), exchangeId: text(row, 'exchange_id'),
+          marketKind,
+          symbolKey: text(row, 'symbol_key'), earliestTradeId: nullableText(row, 'earliest_trade_id'),
+          earliestAt: nullableText(row, 'earliest_at'), resumeTradeId: nullableText(row, 'resume_trade_id'),
+          completedAt: nullableText(row, 'completed_at'), updatedAt: text(row, 'updated_at')
+        }
+      })
     },
 
     writeBackfillState: (state) => {

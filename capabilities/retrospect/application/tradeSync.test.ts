@@ -623,6 +623,80 @@ describe('交易同步服务（B3-2）', () => {
     ledger.close()
   })
 
+  it('币安现货续跑游标按本轮进度：账本已有近期高 id（900/1000）时从 0 回补失败仍写 101，不从全量最大 id 跳段', async () => {
+    const ledger = createTradeLedgerStore(fileOf())
+    const baseSpotFill = binanceExchangeDefinition.sync.endpoints.fills[0]!
+    const pagedDefinition: ExchangeDefinition = {
+      ...binanceExchangeDefinition,
+      sync: {
+        ...binanceExchangeDefinition.sync,
+        endpoints: { fills: [{ ...baseSpotFill, paging: { ...baseSpotFill.paging!, limit: 2 } }], income: [] }
+      }
+    }
+    const makeExecution = (id: number, occurredAt: string): ExecutionRecord => ({
+      executionId: `binance-primary:binance:execution:${id}`, connectionId: 'binance-primary', exchangeId: 'binance',
+      exchangeRecordId: String(id), rawRecordKey: String(id), accountScope: 'spot', marketKind: 'spot',
+      nativeInstrumentId: 'BTCUSDT', instrumentId: 'binance:BTCUSDT', quoteAsset: 'USDT', side: 'buy',
+      positionSide: 'long', baseQuantity: '0.1', nativeQuantity: null, nativeQuantityUnit: null, contractSize: null,
+      price: '30000', quoteQuantity: null, fee: '0.003', feeAsset: 'USDT', feeType: 'taker',
+      realizedPnl: null, realizedPnlAsset: null, occurredAt, source: 'rest-backfill'
+    })
+    ledger.upsertExecutions([
+      makeExecution(900, '2026-12-20T00:00:00.000Z'),
+      makeExecution(1000, '2026-12-21T00:00:00.000Z')
+    ])
+    const item = (id: number) => ({
+      symbol: 'BTCUSDT', id, orderId: id, price: '30000', qty: '0.1', quoteQty: '3000',
+      commission: '0.003', commissionAsset: 'USDT', time: Date.parse('2026-12-01T00:00:00.000Z') + id * 60_000,
+      isBuyer: true, isMaker: false
+    })
+    const firstCalls: Call[] = []
+    const firstFetch = (async (input: RequestInfo | URL) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url)
+      firstCalls.push({ url })
+      const fromId = url.searchParams.get('fromId')
+      if (fromId === '0') {
+        return fakeResponse(Array.from({ length: 100 }, (_, index) => item(index + 1)))
+      }
+      return fakeResponse({ code: -1001, msg: 'unavailable' }, 503)
+    }) as unknown as typeof fetch
+    const failed = await syncConnectionTradeData({
+      connectionId: 'binance-primary', exchangeId: 'binance', definition: pagedDefinition,
+      credentials: { apiKey: 'k', apiSecret: 's' }, instruments: [BINANCE_INSTRUMENTS[0]!], ledger,
+      activeSymbols: { spot: ['BTCUSDT'], derivative: [] },
+      fetchImpl: firstFetch, nowIso: NOW_1, mode: 'resync', sleep: async () => undefined
+    })
+    expect(failed.status).toBe('failed')
+    expect(firstCalls.map((call) => call.url.searchParams.get('fromId'))).toEqual(['0', '101'])
+    const state = ledger.readBackfillStates('binance-primary', 'spot').find((entry) => entry.symbolKey === 'BTCUSDT')!
+    expect(state.resumeTradeId).toBe('101')
+    expect(state.completedAt).toBeNull()
+
+    const secondCalls: Call[] = []
+    const secondFetch = (async (input: RequestInfo | URL) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url)
+      secondCalls.push({ url })
+      return fakeResponse([])
+    }) as unknown as typeof fetch
+    const second = await syncConnectionTradeData({
+      connectionId: 'binance-primary', exchangeId: 'binance', definition: pagedDefinition,
+      credentials: { apiKey: 'k', apiSecret: 's' }, instruments: [BINANCE_INSTRUMENTS[0]!], ledger,
+      activeSymbols: { spot: ['BTCUSDT'], derivative: [] },
+      fetchImpl: secondFetch, nowIso: NOW_2, mode: 'backfill', sleep: async () => undefined
+    })
+    expect(second.status).toBe('succeeded')
+    expect(secondCalls[0]?.url.searchParams.get('fromId')).toBe('101')
+    const done = ledger.readBackfillStates('binance-primary', 'spot').find((entry) => entry.symbolKey === 'BTCUSDT')!
+    expect(done.completedAt).not.toBeNull()
+    expect(done.resumeTradeId).toBeNull()
+    const ids = ledger.listExecutions('binance-primary').map((execution) => execution.exchangeRecordId)
+    expect(ids).toContain('1')
+    expect(ids).toContain('100')
+    expect(ids).toContain('900')
+    expect(ids).toContain('1000')
+    ledger.close()
+  })
+
   it('币安现货无活跃/已知 symbol：回补写 symbol_key=* 完成标记，覆盖判断不再长期停在未同步', async () => {
     const ledger = createTradeLedgerStore(fileOf())
     const baseSpotFill = binanceExchangeDefinition.sync.endpoints.fills[0]!
