@@ -34,6 +34,8 @@ export type TradeEndpointPaging = Readonly<{
   /** 游标分页：下一页参数由 nextCursor 从上一页原始响应取出。 */
   cursorParam?: string
   windowOnlyFirstPage?: boolean
+  /** 单个时间窗上限（毫秒）；如币安现货 myTrades 要求 startTime/endTime < 24h。 */
+  maxWindowMs?: number
   nextCursor?: (raw: unknown) => string | null
 }>
 
@@ -173,6 +175,15 @@ export type ExchangeDefinition = Readonly<{
     realtime: 'stream' | 'polling'
     backfillWindowDays: number
     pollIntervalMs?: number
+    /** 按市场的可回溯边界与取数方式（技术设计 §4.3 #17；数据声明，通用代码不写交易所分支）。 */
+    tradeWindows: Readonly<{
+      derivative: Readonly<{ mode: 'rolling'; lookbackDays: number }>
+      spot: Readonly<{
+        mode: 'earliest-available' | 'documented-floor'
+        documentedRetentionDays?: number
+        perSymbol: boolean
+      }>
+    }>
     endpoints: Readonly<{
       fills: readonly ReadOnlyEndpoint[]
       income: readonly ReadOnlyEndpoint[]

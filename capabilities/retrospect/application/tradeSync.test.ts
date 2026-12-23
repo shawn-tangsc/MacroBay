@@ -48,7 +48,7 @@ const OKX_INSTRUMENTS: readonly InstrumentMeta[] = [
 
 type Call = { url: URL }
 
-function binanceFetch(options: Readonly<{ failIncome?: boolean }> = {}): { fetchImpl: typeof fetch; calls: Call[] } {
+function binanceFetch(options: Readonly<{ failIncome?: boolean; extraIncome?: boolean }> = {}): { fetchImpl: typeof fetch; calls: Call[] } {
   const calls: Call[] = []
   const fetchImpl = (async (input: RequestInfo | URL) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url)
@@ -94,7 +94,11 @@ function binanceFetch(options: Readonly<{ failIncome?: boolean }> = {}): { fetch
         {
           symbol: '', incomeType: 'WELCOME_BONUS', income: '5', asset: 'USDT',
           time: Date.parse('2026-12-01T04:00:00.000Z'), tranId: 32
-        }
+        },
+        ...(options.extraIncome === true ? [{
+          symbol: 'ETHUSDT', incomeType: 'FUNDING_FEE', income: '-0.05', asset: 'USDT',
+          time: Date.parse('2026-12-22T20:00:00.000Z'), tranId: 40
+        }] : [])
       ])
     }
     throw new Error(`unexpected request ${url.pathname}`)
@@ -158,6 +162,7 @@ describe('交易同步服务（B3-2）', () => {
     const outcome = await syncConnectionTradeData({
       connectionId: 'binance-primary', exchangeId: 'binance', definition: binanceExchangeDefinition,
       credentials: { apiKey: 'k', apiSecret: 's' }, instruments: BINANCE_INSTRUMENTS, ledger,
+      activeSymbols: { spot: ['BTCUSDT'], derivative: [] },
       fetchImpl, nowIso: NOW_1, mode: 'backfill'
     })
     expect(outcome.status).toBe('succeeded')
@@ -167,8 +172,9 @@ describe('交易同步服务（B3-2）', () => {
     const windowStart = String(nowMs - 30 * DAY_MS)
     const spotFill = calls.find((call) => call.url.pathname === '/api/v3/myTrades')!
     expect(spotFill.url.searchParams.get('symbol')).toBe('BTCUSDT')
-    expect(spotFill.url.searchParams.get('startTime')).toBe(windowStart)
-    expect(spotFill.url.searchParams.get('endTime')).toBe(String(nowMs))
+    expect(spotFill.url.searchParams.get('fromId')).toBe('0')
+    expect(spotFill.url.searchParams.get('startTime')).toBeNull()
+    expect(spotFill.url.searchParams.get('endTime')).toBeNull()
     expect(spotFill.url.searchParams.get('limit')).toBe('1000')
     expect(calls.some((call) => call.url.pathname === '/api/v3/myTrades'
       && call.url.searchParams.get('symbol') !== 'BTCUSDT')).toBe(false)
@@ -179,7 +185,7 @@ describe('交易同步服务（B3-2）', () => {
     expect(eth.status).toBe('open')
     expect(eth.quantities).toEqual({ opened: '1', closed: '0.4', remaining: '0.6' })
     expect(eth.realizedPnl).toMatchObject({ asset: 'USDT', gross: '8', fees: '1.5', funding: '-0.2', net: '6.3', availability: 'available' })
-    expect(eth.unrealizedPnl).toMatchObject({ amount: null, availability: 'missing' })
+    expect(eth.unrealizedPnl).toMatchObject({ amount: null, availability: 'unavailable' })
     const spot = trades.find((trade) => trade.nativeInstrumentId === 'BTCUSDT')!
     expect(spot.status).toBe('open')
     expect(spot.quantities.opened).toBe('0.1')
@@ -205,30 +211,33 @@ describe('交易同步服务（B3-2）', () => {
     await syncConnectionTradeData({
       connectionId: 'binance-primary', exchangeId: 'binance', definition: binanceExchangeDefinition,
       credentials: { apiKey: 'k', apiSecret: 's' }, instruments: BINANCE_INSTRUMENTS, ledger,
+      activeSymbols: { spot: ['BTCUSDT'], derivative: [] },
       fetchImpl: first.fetchImpl, nowIso: NOW_1, mode: 'backfill'
     })
     const eth = ledger.readTrades('binance-primary').find((trade) => trade.nativeInstrumentId === 'ETHUSDT')!
     const otherExecution: ExecutionRecord = {
-      executionId: 'okx-1', connectionId: 'okx-primary', exchangeId: 'okx', exchangeRecordId: 'x1',
+      executionId: 'okx-primary:okx:okx-1', connectionId: 'okx-primary', exchangeId: 'okx', exchangeRecordId: 'x1',
       rawRecordKey: 'x1', accountScope: 'derivative', marketKind: 'derivative',
       nativeInstrumentId: 'ETH-USDT-SWAP', instrumentId: 'okx:ETH-USDT-SWAP', quoteAsset: 'USDT',
-      side: 'buy', positionSide: 'long', baseQuantity: '1', price: '100', quoteQuantity: null,
+      side: 'buy', positionSide: 'long', baseQuantity: '1', nativeQuantity: null,
+      nativeQuantityUnit: null, contractSize: null, price: '100', quoteQuantity: null,
       fee: '0.1', feeAsset: 'USDT', feeType: 'taker', realizedPnl: null, realizedPnlAsset: null,
       occurredAt: '2026-12-01T00:00:00.000Z', source: 'rest-backfill'
     }
     ledger.upsertExecutions([otherExecution])
     const otherResult = reconstructTrades({
-      connectionId: 'okx-primary', exchangeId: 'okx', windowStart: '2026-12-01T00:00:00.000Z',
+      connectionId: 'okx-primary', exchangeId: 'okx', windows: { spot: null, derivative: '2026-12-01T00:00:00.000Z' },
       executions: [otherExecution], incomeEntries: [], now: NOW_1
     })
     ledger.applyReconstruction({
-      connectionId: 'okx-primary', exchangeId: 'okx', windowStart: null, result: otherResult, appliedAt: NOW_1
+      connectionId: 'okx-primary', exchangeId: 'okx', windows: { spot: null, derivative: null }, result: otherResult, appliedAt: NOW_1
     })
 
     const second = binanceFetch()
     const resynced = await syncConnectionTradeData({
       connectionId: 'binance-primary', exchangeId: 'binance', definition: binanceExchangeDefinition,
       credentials: { apiKey: 'k', apiSecret: 's' }, instruments: BINANCE_INSTRUMENTS, ledger,
+      activeSymbols: { spot: ['BTCUSDT'], derivative: [] },
       fetchImpl: second.fetchImpl, nowIso: NOW_2, mode: 'resync'
     })
     expect(resynced.status).toBe('succeeded')
@@ -243,6 +252,7 @@ describe('交易同步服务（B3-2）', () => {
     const failed = await syncConnectionTradeData({
       connectionId: 'binance-primary', exchangeId: 'binance', definition: binanceExchangeDefinition,
       credentials: { apiKey: 'k', apiSecret: 's' }, instruments: BINANCE_INSTRUMENTS, ledger,
+      activeSymbols: { spot: ['BTCUSDT'], derivative: [] },
       fetchImpl: failing.fetchImpl, nowIso: NOW_3, mode: 'resync'
     })
     expect(failed.status).toBe('failed')
@@ -264,19 +274,26 @@ describe('交易同步服务（B3-2）', () => {
     await syncConnectionTradeData({
       connectionId: 'binance-primary', exchangeId: 'binance', definition: binanceExchangeDefinition,
       credentials: { apiKey: 'k', apiSecret: 's' }, instruments: BINANCE_INSTRUMENTS, ledger,
+      activeSymbols: { spot: ['BTCUSDT'], derivative: [] },
       fetchImpl: first.fetchImpl, nowIso: NOW_1, mode: 'backfill'
     })
-    const incremental = binanceFetch()
+    const incremental = binanceFetch({ extraIncome: true })
     const outcome = await syncConnectionTradeData({
       connectionId: 'binance-primary', exchangeId: 'binance', definition: binanceExchangeDefinition,
       credentials: { apiKey: 'k', apiSecret: 's' }, instruments: BINANCE_INSTRUMENTS, ledger,
+      activeSymbols: { spot: ['BTCUSDT'], derivative: [] },
       fetchImpl: incremental.fetchImpl, nowIso: NOW_2, mode: 'incremental'
     })
     expect(outcome.status).toBe('succeeded')
-    expect(incremental.calls.every((call) => call.url.searchParams.get('startTime') === String(Date.parse(NOW_1)))).toBe(true)
+    expect(incremental.calls.every((call) => call.url.searchParams.get('startTime')
+      === String(Date.parse(NOW_1) - 12 * 60 * 60 * 1_000))).toBe(true)
     expect(incremental.calls.every((call) => call.url.searchParams.get('endTime') === String(Date.parse(NOW_2)))).toBe(true)
     expect(ledger.readCursor('binance-primary', 'binance', 'trades')?.cursor).toBe(NOW_2)
     expect(ledger.readTrades('binance-primary')).toHaveLength(3)
+    // 游标前 4 小时才到的资金费落在重叠回看窗口内，被再次抓到并归入 ETH 交易。
+    const eth = ledger.readTrades('binance-primary').find((trade) => trade.nativeInstrumentId === 'ETHUSDT')!
+    expect(eth.realizedPnl.funding).toBe('-0.25')
+    expect(ledger.readIncomeLinks(eth.tradeId).some((link) => link.amount === '-0.05')).toBe(true)
     ledger.close()
   })
 
@@ -293,8 +310,11 @@ describe('交易同步服务（B3-2）', () => {
     expect(fillsCalls.map((call) => call.url.searchParams.get('instType')).sort()).toEqual(['SPOT', 'SWAP'])
     for (const call of fillsCalls) {
       expect(call.url.searchParams.get('limit')).toBe('100')
-      expect(call.url.searchParams.get('begin')).toBe(String(Date.parse(NOW_1) - 30 * DAY_MS))
     }
+    expect(fillsCalls.find((call) => call.url.searchParams.get('instType') === 'SPOT')?.url.searchParams.get('begin'))
+      .toBe(String(Date.parse(NOW_1) - 90 * DAY_MS))
+    expect(fillsCalls.find((call) => call.url.searchParams.get('instType') === 'SWAP')?.url.searchParams.get('begin'))
+      .toBe(String(Date.parse(NOW_1) - 30 * DAY_MS))
     const trades = ledger.readTrades('okx-primary')
     expect(trades).toHaveLength(3)
     const eth = trades.find((trade) => trade.nativeInstrumentId === 'ETH-USDT-SWAP')!
@@ -336,18 +356,20 @@ describe('交易同步服务（B3-2）', () => {
         symbol: 'BTCUSDT', id, orderId: id, price: '30000', qty: '0.1', quoteQty: '3000',
         commission: '0.003', commissionAsset: 'USDT', time: Date.parse(time), isBuyer: true, isMaker: false
       })
-      if (fromId === null) return fakeResponse([item(1, '2026-12-01T00:00:00.000Z'), item(2, '2026-12-01T01:00:00.000Z')])
+      if (fromId === '0') return fakeResponse([item(1, '2026-12-01T00:00:00.000Z'), item(2, '2026-12-01T01:00:00.000Z')])
       if (fromId === '3') return fakeResponse([item(3, '2026-12-01T02:00:00.000Z')])
       return fakeResponse([])
     }) as unknown as typeof fetch
     const outcome = await syncConnectionTradeData({
       connectionId: 'binance-primary', exchangeId: 'binance', definition: pagedDefinition,
       credentials: { apiKey: 'k', apiSecret: 's' }, instruments: [BINANCE_INSTRUMENTS[0]!],
+      activeSymbols: { spot: ['BTCUSDT'], derivative: [] },
       ledger, fetchImpl, nowIso: NOW_1, mode: 'backfill'
     })
     expect(outcome.status).toBe('succeeded')
     expect(calls).toHaveLength(2)
-    expect(calls[0]?.url.searchParams.get('startTime')).not.toBeNull()
+    expect(calls[0]?.url.searchParams.get('fromId')).toBe('0')
+    expect(calls[0]?.url.searchParams.get('startTime')).toBeNull()
     expect(calls[1]?.url.searchParams.get('fromId')).toBe('3')
     expect(calls[1]?.url.searchParams.get('startTime')).toBeNull()
     expect(ledger.listExecutions('binance-primary')).toHaveLength(3)

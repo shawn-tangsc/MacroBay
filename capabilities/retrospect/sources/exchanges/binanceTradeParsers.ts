@@ -80,7 +80,7 @@ export function parseBinanceFills(raw: unknown, context: TradeParseContext): rea
     const feeAmount = moneyOf(item.commission)
     const maker = marketKind === 'spot' ? item.isMaker : item.maker
     const positionSide = marketKind === 'spot'
-      ? 'both' as const : binancePositionSide(item.positionSide, 'both')
+      ? 'long' as const : binancePositionSide(item.positionSide, 'both')
     drafts.push(Object.freeze({
       exchangeRecordId,
       accountScope,
@@ -91,6 +91,9 @@ export function parseBinanceFills(raw: unknown, context: TradeParseContext): rea
       side,
       positionSide,
       baseQuantity: moneyOf(item.qty),
+      nativeQuantity: null,
+      nativeQuantityUnit: null,
+      contractSize: null,
       price: moneyOf(item.price),
       quoteQuantity: moneyOf(item.quoteQty),
       fee: feeAmount === null ? null : absMoney(feeAmount),

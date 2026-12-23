@@ -10,13 +10,13 @@ import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 import { REASON_CODES, type ReasonCode } from '../contracts/states'
 import type {
   ExecutionRecord, IncomeRecord, OrderRecord, RawRecord, ReconstructionResult, SyncCursor,
-  SyncRun, SyncRunKind, SyncRunStatus, Trade, TradeExecutionLink, TradeIncomeLink, TradeVersion,
-  UnassignedIncomeEntry
+  SyncRun, SyncRunKind, SyncRunStatus, Trade, TradeBackfillState, TradeExecutionLink,
+  TradeIncomeLink, TradeVersion, UnassignedIncomeEntry
 } from '../contracts/tradeLedger'
 import { digest } from '../domain/tradeDecimal'
 import {
-  count, nullableText, parseJson, parseTradeSnapshot, rowToExecution, rowToIncome, rowToOrder,
-  rowToRawRecord, text, tradeIdentity, type Row
+  assertScopedId, count, nullableText, parseJson, parseTradeSnapshot, rowToExecution, rowToIncome,
+  rowToOrder, rowToRawRecord, text, tradeIdentity, type Row
 } from './tradeLedgerRows'
 import { ensureTradeLedgerSchema } from './tradeLedgerSchema'
 
@@ -25,8 +25,8 @@ const REASON_SET = new Set<string>(REASON_CODES)
 export type ApplyReconstructionInput = Readonly<{
   connectionId: string
   exchangeId: string
-  /** null = 全连接重建；否则只替换窗口内派生交易与归因，窗口外保留。 */
-  windowStart: string | null
+  /** 按市场的窗口；derivative 窗口内替换/窗口外保留，spot 全量重建该连接全部现货交易。 */
+  windows: Readonly<{ spot: string | null; derivative: string | null }>
   result: ReconstructionResult
   appliedAt: string
 }>
@@ -55,6 +55,8 @@ export type TradeLedgerStore = Readonly<{
     failureReasonCode: ReasonCode | null
   ) => void
   listSyncRuns: (connectionId?: string) => readonly SyncRun[]
+  readBackfillStates: (connectionId: string, marketKind?: TradeBackfillState['marketKind']) => readonly TradeBackfillState[]
+  writeBackfillState: (state: TradeBackfillState) => void
   close: () => void
 }>
 
@@ -96,17 +98,22 @@ export function createTradeLedgerStore(filePath: string): TradeLedgerStore {
       return rows.map(rowToRawRecord)
     },
 
-    upsertExecutions: (records) => insertCount(records, `INSERT OR IGNORE INTO executions (
+    upsertExecutions: (records) => {
+      for (const record of records) assertScopedId('execution', record.connectionId, record.exchangeId, record.executionId)
+      return insertCount(records, `INSERT OR IGNORE INTO executions (
       execution_id, connection_id, exchange_id, exchange_record_id, raw_record_key, account_scope,
       market_kind, native_instrument_id, instrument_id, quote_asset, side, position_side,
-      base_quantity, price, quote_quantity, fee, fee_asset, fee_type, realized_pnl,
-      realized_pnl_asset, occurred_at, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      base_quantity, native_quantity, native_quantity_unit, contract_size, price, quote_quantity,
+      fee, fee_asset, fee_type, realized_pnl,
+      realized_pnl_asset, occurred_at, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     (record: ExecutionRecord) => [
       record.executionId, record.connectionId, record.exchangeId, record.exchangeRecordId, record.rawRecordKey,
       record.accountScope, record.marketKind, record.nativeInstrumentId, record.instrumentId, record.quoteAsset,
-      record.side, record.positionSide, record.baseQuantity, record.price, record.quoteQuantity, record.fee,
+      record.side, record.positionSide, record.baseQuantity, record.nativeQuantity,
+      record.nativeQuantityUnit, record.contractSize, record.price, record.quoteQuantity, record.fee,
       record.feeAsset, record.feeType, record.realizedPnl, record.realizedPnlAsset, record.occurredAt, record.source
-    ]),
+    ])
+    },
 
     listExecutions: (connectionId) => {
       const rows = db.prepare('SELECT * FROM executions WHERE connection_id = ? ORDER BY occurred_at, execution_id')
@@ -114,7 +121,9 @@ export function createTradeLedgerStore(filePath: string): TradeLedgerStore {
       return rows.map(rowToExecution)
     },
 
-    upsertOrders: (records) => insertCount(records, `INSERT OR IGNORE INTO orders (
+    upsertOrders: (records) => {
+      for (const record of records) assertScopedId('order', record.connectionId, record.exchangeId, record.orderId)
+      return insertCount(records, `INSERT OR IGNORE INTO orders (
       order_id, connection_id, exchange_id, exchange_record_id, raw_record_key, account_scope,
       market_kind, native_instrument_id, instrument_id, side, order_type, status,
       base_quantity, filled_quantity, price, occurred_at, updated_at, source)
@@ -124,7 +133,8 @@ export function createTradeLedgerStore(filePath: string): TradeLedgerStore {
       record.accountScope, record.marketKind, record.nativeInstrumentId, record.instrumentId, record.side,
       record.orderType, record.status, record.baseQuantity, record.filledQuantity, record.price,
       record.occurredAt, record.updatedAt, record.source
-    ]),
+    ])
+    },
 
     listOrders: (connectionId) => {
       const rows = db.prepare('SELECT * FROM orders WHERE connection_id = ? ORDER BY occurred_at, order_id')
@@ -132,7 +142,9 @@ export function createTradeLedgerStore(filePath: string): TradeLedgerStore {
       return rows.map(rowToOrder)
     },
 
-    upsertIncomeEntries: (records) => insertCount(records, `INSERT OR IGNORE INTO income_entries (
+    upsertIncomeEntries: (records) => {
+      for (const record of records) assertScopedId('income', record.connectionId, record.exchangeId, record.incomeId)
+      return insertCount(records, `INSERT OR IGNORE INTO income_entries (
       income_id, connection_id, exchange_id, exchange_record_id, raw_record_key, account_scope,
       market_kind, native_instrument_id, instrument_id, position_side, entry_type, raw_type,
       amount, asset, occurred_at, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -141,7 +153,8 @@ export function createTradeLedgerStore(filePath: string): TradeLedgerStore {
       record.accountScope, record.marketKind, record.nativeInstrumentId, record.instrumentId,
       record.positionSide, record.entryType, record.rawType, record.amount, record.asset,
       record.occurredAt, record.source
-    ]),
+    ])
+    },
 
     listIncomeEntries: (connectionId) => {
       const rows = db.prepare('SELECT * FROM income_entries WHERE connection_id = ? ORDER BY occurred_at, income_id')
@@ -150,44 +163,79 @@ export function createTradeLedgerStore(filePath: string): TradeLedgerStore {
     },
 
     applyReconstruction: (input) => {
-      const { connectionId, exchangeId, windowStart, result, appliedAt } = input
+      const { connectionId, exchangeId, windows, result, appliedAt } = input
       db.exec('BEGIN IMMEDIATE')
       try {
-        const existing = db.prepare(`SELECT trade_id, closed_at, last_execution_at FROM trades
+        const existing = db.prepare(`SELECT trade_id, market_kind, last_execution_at FROM trades
           WHERE connection_id = ? AND exchange_id = ?`).all(connectionId, exchangeId) as Row[]
-        const affected = existing.filter((row) =>
-          windowStart === null
-          || (stringOrNull(row.last_execution_at) ?? '') >= windowStart
-          || row.closed_at === null).map((row) => text(row, 'trade_id'))
-
-        if (windowStart === null) {
-          db.prepare('UPDATE income_entries SET assignment_status = ?, assigned_trade_id = NULL, reason_code = NULL WHERE connection_id = ? AND exchange_id = ?')
-            .run('unassigned', connectionId, exchangeId)
-        } else {
-          db.prepare(`UPDATE income_entries SET assignment_status = ?, assigned_trade_id = NULL, reason_code = NULL
-            WHERE connection_id = ? AND exchange_id = ? AND occurred_at >= ?`)
-            .run('unassigned', connectionId, exchangeId, windowStart)
+        const resultIds = new Set(result.trades.map((trade) => trade.tradeId))
+        const affected: Array<{ tradeId: string; marketKind: 'spot' | 'derivative' }> = []
+        for (const row of existing) {
+          const tradeId = text(row, 'trade_id')
+          const marketKind = text(row, 'market_kind') === 'spot' ? 'spot' as const : 'derivative' as const
+          if (marketKind === 'spot') {
+            // 现货全量重建该连接全部现货交易。
+            affected.push({ tradeId, marketKind })
+            continue
+          }
+          const windowStart = windows.derivative
+          if (windowStart === null || resultIds.has(tradeId)
+            || (stringOrNull(row.last_execution_at) ?? '') >= windowStart) {
+            affected.push({ tradeId, marketKind })
+          }
         }
-        for (const tradeId of affected) {
-          db.prepare('UPDATE income_entries SET assignment_status = ?, assigned_trade_id = NULL, reason_code = NULL WHERE connection_id = ? AND exchange_id = ? AND assigned_trade_id = ?')
-            .run('unassigned', connectionId, exchangeId, tradeId)
-          db.prepare('DELETE FROM trade_execution_links WHERE trade_id = ?').run(tradeId)
-          db.prepare('DELETE FROM trade_income_links WHERE trade_id = ?').run(tradeId)
+        const resetIncomeIds = new Set<string>()
+        const collectReset = (marketKind: 'spot' | 'derivative', windowStart: string | null): void => {
+          const rows = (windowStart === null
+            ? db.prepare(`SELECT income_id FROM income_entries
+              WHERE connection_id = ? AND exchange_id = ? AND market_kind = ?`)
+              .all(connectionId, exchangeId, marketKind)
+            : db.prepare(`SELECT income_id FROM income_entries
+              WHERE connection_id = ? AND exchange_id = ? AND market_kind = ? AND occurred_at >= ?`)
+              .all(connectionId, exchangeId, marketKind, windowStart)) as Row[]
+          for (const row of rows) resetIncomeIds.add(text(row, 'income_id'))
+          if (windowStart === null) {
+            db.prepare(`UPDATE income_entries SET assignment_status = ?, assigned_trade_id = NULL, reason_code = NULL
+              WHERE connection_id = ? AND exchange_id = ? AND market_kind = ?`)
+              .run('unassigned', connectionId, exchangeId, marketKind)
+          } else {
+            db.prepare(`UPDATE income_entries SET assignment_status = ?, assigned_trade_id = NULL, reason_code = NULL
+              WHERE connection_id = ? AND exchange_id = ? AND market_kind = ? AND occurred_at >= ?`)
+              .run('unassigned', connectionId, exchangeId, marketKind, windowStart)
+          }
+        }
+        collectReset('spot', null)
+        collectReset('derivative', windows.derivative == null ? null : windows.derivative)
+        for (const item of affected) {
+          const { tradeId, marketKind } = item
+          const windowStart = marketKind === 'spot' ? null : windows.derivative
+          if (marketKind === 'derivative' && windowStart !== null && resultIds.has(tradeId)) {
+            // 交易仍在本轮结果里：只替换窗口内链接，窗口外的历史链接保留。
+            db.prepare('DELETE FROM trade_execution_links WHERE trade_id = ? AND occurred_at >= ?')
+              .run(tradeId, windowStart)
+            db.prepare(`DELETE FROM trade_income_links WHERE trade_id = ? AND income_id IN (
+              SELECT income_id FROM income_entries
+              WHERE connection_id = ? AND exchange_id = ? AND occurred_at >= ?)`)
+              .run(tradeId, connectionId, exchangeId, windowStart)
+          } else {
+            db.prepare('DELETE FROM trade_execution_links WHERE trade_id = ?').run(tradeId)
+            db.prepare('DELETE FROM trade_income_links WHERE trade_id = ?').run(tradeId)
+          }
           db.prepare('DELETE FROM trades WHERE trade_id = ?').run(tradeId)
         }
-
         const versionStmt = db.prepare('SELECT version, snapshot_json FROM trade_versions WHERE trade_id = ? ORDER BY version DESC LIMIT 1')
         const insertVersion = db.prepare('INSERT OR IGNORE INTO trade_versions (version_id, trade_id, version, created_at, snapshot_json) VALUES (?, ?, ?, ?, ?)')
         const upsertTrade = db.prepare(`INSERT INTO trades (
-          trade_id, connection_id, exchange_id, status, opened_at, closed_at, last_execution_at,
-          version, latest_version_id, trade_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          trade_id, connection_id, exchange_id, market_kind, status, opened_at, closed_at, last_execution_at,
+          version, latest_version_id, trade_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(trade_id) DO UPDATE SET
             connection_id = excluded.connection_id, exchange_id = excluded.exchange_id,
+            market_kind = excluded.market_kind,
             status = excluded.status, opened_at = excluded.opened_at, closed_at = excluded.closed_at,
             last_execution_at = excluded.last_execution_at, version = excluded.version,
             latest_version_id = excluded.latest_version_id, trade_json = excluded.trade_json`)
         for (const trade of result.trades) {
-          const latestVersionRow = versionStmt.get(trade.tradeId) as Row | undefined
+        const latestVersionRow = versionStmt.get(trade.tradeId) as Row | undefined
           const latestSnapshot = latestVersionRow === undefined
             ? null : parseTradeSnapshot(parseJson(latestVersionRow.snapshot_json))
           let stored: Trade
@@ -201,7 +249,7 @@ export function createTradeLedgerStore(filePath: string): TradeLedgerStore {
             insertVersion.run(versionId, trade.tradeId, nextVersion, appliedAt, JSON.stringify(stored))
           }
           upsertTrade.run(
-            stored.tradeId, stored.connectionId, stored.exchangeId, stored.status, stored.openedAt,
+            stored.tradeId, stored.connectionId, stored.exchangeId, stored.marketKind, stored.status, stored.openedAt,
             stored.closedAt, stored.lastExecutionAt, stored.version, stored.latestVersionId, JSON.stringify(stored)
           )
         }
@@ -222,6 +270,17 @@ export function createTradeLedgerStore(filePath: string): TradeLedgerStore {
             assignment.assignmentStatus, assignment.assignedTradeId, assignment.reasonCode,
             assignment.incomeId, connectionId, exchangeId
           )
+        }
+        const checkStmt = db.prepare(`SELECT assignment_status, reason_code FROM income_entries
+          WHERE connection_id = ? AND exchange_id = ? AND income_id = ?`)
+        for (const incomeId of resetIncomeIds) {
+          const row = checkStmt.get(connectionId, exchangeId, incomeId) as Row | undefined
+          if (row === undefined) continue
+          const status = stringOrNull(row.assignment_status)
+          const reason = stringOrNull(row.reason_code)
+          if (status === 'assigned') continue
+          if (status === 'unassigned' && reason !== null && REASON_SET.has(reason)) continue
+          throw new Error('trade-ledger-assignment-incomplete')
         }
         db.exec('COMMIT')
       } catch (error) {
@@ -341,6 +400,29 @@ export function createTradeLedgerStore(filePath: string): TradeLedgerStore {
           failureReasonCode: failure as ReasonCode | null
         }
       })
+    },
+
+    readBackfillStates: (connectionId, marketKind) => {
+      const rows = (marketKind === undefined
+        ? db.prepare('SELECT * FROM trade_backfill_state WHERE connection_id = ? ORDER BY market_kind, symbol_key').all(connectionId)
+        : db.prepare('SELECT * FROM trade_backfill_state WHERE connection_id = ? AND market_kind = ? ORDER BY symbol_key').all(connectionId, marketKind)) as Row[]
+      return rows.map((row) => ({
+        connectionId: text(row, 'connection_id'), exchangeId: text(row, 'exchange_id'),
+        marketKind: text(row, 'market_kind') === 'spot' ? 'spot' as const : 'derivative' as const,
+        symbolKey: text(row, 'symbol_key'), earliestTradeId: nullableText(row, 'earliest_trade_id'),
+        earliestAt: nullableText(row, 'earliest_at'), completedAt: nullableText(row, 'completed_at'),
+        updatedAt: text(row, 'updated_at')
+      }))
+    },
+
+    writeBackfillState: (state) => {
+      db.prepare(`INSERT INTO trade_backfill_state (
+        connection_id, exchange_id, market_kind, symbol_key, earliest_trade_id, earliest_at, completed_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(connection_id, exchange_id, market_kind, symbol_key) DO UPDATE SET
+          earliest_trade_id = excluded.earliest_trade_id, earliest_at = excluded.earliest_at,
+          completed_at = excluded.completed_at, updated_at = excluded.updated_at`)
+        .run(state.connectionId, state.exchangeId, state.marketKind, state.symbolKey,
+          state.earliestTradeId, state.earliestAt, state.completedAt, state.updatedAt)
     },
 
     close: () => { db.close() }

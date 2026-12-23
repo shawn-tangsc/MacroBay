@@ -95,7 +95,7 @@ export function parseOkxFills(raw: unknown, context: TradeParseContext): readonl
       : marketKind === 'derivative' ? (contractSize === null ? null : multiplyMoney(rawSize, contractSize)) : rawSize
     const feeAmount = moneyOf(item.fee)
     const execType = item.execType
-    const realized = moneyOf(item.fillPnl)
+    const realized = marketKind === 'spot' ? null : moneyOf(item.fillPnl)
     drafts.push(Object.freeze({
       exchangeRecordId,
       accountScope,
@@ -104,8 +104,11 @@ export function parseOkxFills(raw: unknown, context: TradeParseContext): readonl
       instrumentId: meta === undefined ? null : instrumentKey(context.exchangeId, meta.nativeInstrumentId),
       quoteAsset: meta?.quoteAsset ?? null,
       side,
-      positionSide: marketKind === 'spot' ? 'both' : okxPositionSide(item.posSide),
+      positionSide: marketKind === 'spot' ? 'long' : okxPositionSide(item.posSide),
       baseQuantity,
+      nativeQuantity: rawSize,
+      nativeQuantityUnit: marketKind === 'derivative' ? 'contract' : 'base',
+      contractSize,
       price: moneyOf(item.fillPx),
       quoteQuantity: null,
       fee: feeAmount === null ? null : absMoney(feeAmount),

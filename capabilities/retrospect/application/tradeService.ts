@@ -8,11 +8,13 @@ import type { ExchangeCatalogEntry } from '../contracts/exchangeCatalog'
 import type { RetrospectCommandErrorCode } from '../contracts/connectionState'
 import { exchangeCatalog } from '../sources/exchanges/catalog'
 import { resolveWriteTarget } from '../domain/exchangeCatalog'
+import { compareMoney } from '../domain/money'
 import type { createCredentialStore } from './credentialStore'
 import type { createConnectionStore } from './connectionStore'
 import { emptyConnectionHealth, type ConnectionHealthRecord } from './healthStore'
 import { createInstrumentMetadataStore } from './instrumentMetadataStore'
 import { loadExchangeInstruments } from './instrumentMetadataService'
+import { createPortfolioSnapshotStore } from './portfolioSnapshotStore'
 import { createTradeLedgerStore } from './tradeLedgerStore'
 import { syncConnectionTradeData, type TradeSyncMode } from './tradeSyncService'
 
@@ -41,6 +43,7 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
   const databasePath = join(deps.dataDir, 'retrospect.sqlite')
   const ledger = createTradeLedgerStore(databasePath)
   const instrumentStore = createInstrumentMetadataStore(databasePath)
+  const snapshotStore = createPortfolioSnapshotStore(databasePath)
   const inFlight = new Set<string>()
 
   const syncConnectionTrades = async (connectionId: string, mode: TradeSyncMode): Promise<TradeSyncOutcome> => {
@@ -69,6 +72,19 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
           now: deps.now,
           store: instrumentStore
         })
+        const snapshot = snapshotStore.read(connectionId)
+        const activeSpot = new Set<string>()
+        const activeDerivative = new Set<string>()
+        for (const account of snapshot?.accounts ?? []) {
+          if (account.status !== 'ok') continue
+          for (const balance of account.balances ?? []) {
+            if (balance.nativeInstrumentId !== null && balance.total !== null
+              && compareMoney(balance.total, '0') > 0) activeSpot.add(balance.nativeInstrumentId)
+          }
+          for (const position of account.positions ?? []) {
+            if (position.nativeInstrumentId !== '') activeDerivative.add(position.nativeInstrumentId)
+          }
+        }
         const outcome = await syncConnectionTradeData({
           connectionId,
           exchangeId: record.exchangeId,
@@ -78,7 +94,11 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
           ledger,
           fetchImpl: deps.fetchImpl,
           nowIso: checkedAt,
-          mode
+          mode,
+          activeSymbols: {
+            spot: [...activeSpot].sort(),
+            derivative: [...activeDerivative].sort()
+          }
         })
         if (outcome.status === 'succeeded') {
           await deps.writeHealth(connectionId, (previous) => Object.freeze({
@@ -119,6 +139,6 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
 
   return Object.freeze({
     syncConnectionTrades,
-    close: () => { ledger.close() }
+    close: () => { snapshotStore.close(); ledger.close() }
   })
 }

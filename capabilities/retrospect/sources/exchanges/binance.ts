@@ -35,7 +35,8 @@ const SPOT_FILLS = endpoint({
   id: 'binance.spot-fills', kind: 'fills', origin: SPOT, path: '/api/v3/myTrades', needsInstrument: true,
   accountScope: 'spot', marketKind: 'spot', paging: {
     limitParam: 'limit', limit: 1000, startParam: 'startTime', endParam: 'endTime',
-    cursorParam: 'fromId', windowOnlyFirstPage: true, nextCursor: nextBinanceFillCursor
+    cursorParam: 'fromId', windowOnlyFirstPage: true, maxWindowMs: 86_399_999,
+    nextCursor: nextBinanceFillCursor
   }
 })
 const DERIVATIVE_ACCOUNT = endpoint({ id: 'binance.derivative-account', kind: 'positions', origin: FUTURES, path: '/fapi/v2/account' })
@@ -386,6 +387,10 @@ export const binanceExchangeDefinition: ExchangeDefinition = Object.freeze({
   sync: Object.freeze({
     realtime: 'stream' as const,
     backfillWindowDays: 30,
+    tradeWindows: Object.freeze({
+      derivative: Object.freeze({ mode: 'rolling' as const, lookbackDays: 30 }),
+      spot: Object.freeze({ mode: 'earliest-available' as const, perSymbol: true })
+    }),
     endpoints: Object.freeze({
       fills: Object.freeze([SPOT_FILLS, DERIVATIVE_FILLS]),
       income: Object.freeze([INCOME]),

@@ -408,6 +408,12 @@ export const okxExchangeDefinition: ExchangeDefinition = Object.freeze({
     realtime: 'polling' as const,
     backfillWindowDays: 30,
     pollIntervalMs: 15_000,
+    tradeWindows: Object.freeze({
+      derivative: Object.freeze({ mode: 'rolling' as const, lookbackDays: 30 }),
+      spot: Object.freeze({
+        mode: 'documented-floor' as const, documentedRetentionDays: 90, perSymbol: false
+      })
+    }),
     endpoints: Object.freeze({
       fills: Object.freeze([SPOT_FILLS, DERIVATIVE_FILLS]),
       income: Object.freeze([INCOME]),

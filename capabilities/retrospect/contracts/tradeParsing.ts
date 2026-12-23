@@ -3,6 +3,7 @@
  *
  * 适配器把交易所私有字段翻成这些 draft（含原始 payload 供 raw_records 留档）；
  * 通用同步服务负责补 connectionId/exchangeId/去重键与确定性记录 id。
+ * 现货成交的 positionSide 由适配器归一为 'long'（现货没有做空/反手开空）。
  */
 import type { Money } from '../domain/money'
 import type { InstrumentMeta } from './exchangeDefinition'
@@ -29,6 +30,10 @@ export type ParsedFillDraft = Readonly<{
   side: TradeSide
   positionSide: PositionSide
   baseQuantity: Money | null
+  /** 交易所原始数量/单位与面值（OKX 合约必须并列保留，供详情核对）。 */
+  nativeQuantity: Money | null
+  nativeQuantityUnit: 'contract' | 'base' | null
+  contractSize: Money | null
   price: Money | null
   quoteQuantity: Money | null
   fee: Money | null

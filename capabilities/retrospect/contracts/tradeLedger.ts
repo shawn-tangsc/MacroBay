@@ -76,6 +76,7 @@ export type RawRecord = Readonly<{
 }>
 
 export type ExecutionRecord = Readonly<{
+  /** 全局唯一 id，必须包含 `${connectionId}:${exchangeId}:` 前缀（跨连接同原生 id 不冲突）。 */
   executionId: string
   connectionId: string
   exchangeId: string
@@ -90,6 +91,10 @@ export type ExecutionRecord = Readonly<{
   side: TradeSide
   positionSide: PositionSide
   baseQuantity: Money | null
+  /** 交易所原始数量与单位（如 OKX 合约张数），与折算后的 baseQuantity 并列保留。 */
+  nativeQuantity: Money | null
+  nativeQuantityUnit: 'contract' | 'base' | null
+  contractSize: Money | null
   price: Money | null
   quoteQuantity: Money | null
   fee: Money | null
@@ -102,6 +107,7 @@ export type ExecutionRecord = Readonly<{
 }>
 
 export type OrderRecord = Readonly<{
+  /** 全局唯一 id，必须包含 `${connectionId}:${exchangeId}:` 前缀。 */
   orderId: string
   connectionId: string
   exchangeId: string
@@ -123,6 +129,7 @@ export type OrderRecord = Readonly<{
 }>
 
 export type IncomeRecord = Readonly<{
+  /** 全局唯一 id，必须包含 `${connectionId}:${exchangeId}:` 前缀。 */
   incomeId: string
   connectionId: string
   exchangeId: string
@@ -148,11 +155,14 @@ export type TradeQuantities = Readonly<{
 }>
 
 export type TradeRealizedPnl = Readonly<{
-  /** 已实现盈亏的名义资产；缺失或生命周期内单位不一致时为 null。 */
+  /** 已实现盈亏的计价/结算资产（生命周期内成交的 quoteAsset/realizedPnlAsset 唯一一致）；不得用手续费资产推导。 */
   asset: string | null
   gross: Money | null
   fees: Money | null
+  /** 归属资金费（仅 funding 类收入）。 */
   funding: Money | null
+  /** 归属的返佣/佣金等非 realized-pnl 类收入；realized-pnl 与成交已实现同源，不重复计入。 */
+  otherIncome: Money | null
   net: Money | null
   availability: Availability
   source: ReconstructedPnlSource | null
@@ -171,6 +181,7 @@ export type Trade = Readonly<{
   tradeId: string
   connectionId: string
   exchangeId: string
+  marketKind: TradeMarketKind
   accountScope: string
   instrumentId: string
   nativeInstrumentId: string
@@ -274,11 +285,36 @@ export type ReconstructionMark = Readonly<{
   observedAt: string
 }>
 
+export type TradeBackfillState = Readonly<{
+  connectionId: string
+  exchangeId: string
+  marketKind: TradeMarketKind
+  symbolKey: string
+  earliestTradeId: string | null
+  earliestAt: string | null
+  completedAt: string | null
+  updatedAt: string
+}>
+
+export type TradeBoundaryKind = 'documented-floor' | 'earliest-returned' | 'none'
+
+export type TradeHistoryCoverage = Readonly<{
+  connectionId: string
+  exchangeId: string
+  marketKind: 'spot'
+  earliestAvailableAt: string | null
+  documentedFloorAt: string | null
+  boundaryKind: TradeBoundaryKind
+  olderHistoryUnavailable: boolean
+  scopeNote?: 'known-spot-symbols' | 'all-spot-symbols'
+  missingReasons: readonly ReasonCode[]
+}>
+
 export type ReconstructionInput = Readonly<{
   connectionId: string
   exchangeId: string
-  /** 滚动窗口起点（ISO UTC）；早于它的成交不参与重建。 */
-  windowStart: string
+  /** 按市场类型的窗口起点（ISO UTC）；null = 不截断（现货全历史）。 */
+  windows: Readonly<{ spot: string | null; derivative: string | null }>
   executions: readonly ExecutionRecord[]
   incomeEntries: readonly IncomeRecord[]
   marks?: readonly ReconstructionMark[]

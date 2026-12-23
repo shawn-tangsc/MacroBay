@@ -78,8 +78,9 @@ describe('币安成交/收入/订单解析（B3-2）', () => {
     }], context({ accountScope: 'spot', marketKind: 'spot' }))
     expect(drafts).toEqual([{
       exchangeRecordId: '1', accountScope: 'spot', marketKind: 'spot', nativeInstrumentId: 'BTCUSDT',
-      instrumentId: 'binance:BTCUSDT', quoteAsset: 'USDT', side: 'buy', positionSide: 'both',
-      baseQuantity: '0.1', price: '50000', quoteQuantity: '5000', fee: '0.005', feeAsset: 'USDT',
+      instrumentId: 'binance:BTCUSDT', quoteAsset: 'USDT', side: 'buy', positionSide: 'long',
+      baseQuantity: '0.1', nativeQuantity: null, nativeQuantityUnit: null, contractSize: null,
+      price: '50000', quoteQuantity: '5000', fee: '0.005', feeAsset: 'USDT',
       feeType: 'taker', realizedPnl: null, realizedPnlAsset: null,
       occurredAt: '2023-11-14T22:13:20.000Z',
       payload: {
@@ -160,6 +161,15 @@ describe('OKX 成交/收入/订单解析（B3-2）', () => {
     }))
     expect(missingMeta[0]?.baseQuantity).toBeNull()
     expect(missingMeta[0]?.positionSide).toBe('both')
+    // 现货 fillPnl 不作为已实现盈亏（现货不估值，避免误判 realized-pnl-divergence）
+    const spotWithPnl = okxExchangeDefinition.tradeData.parseFills({ code: '0', data: [{
+      side: 'sell', fillSz: '0.1', fillPx: '2100', fillPnl: '-5', instId: 'ETH-USDT',
+      billId: 'b3', ts: '1700000000000'
+    }] }, context({
+      exchangeId: 'okx', accountScope: 'spot', marketKind: 'spot', instruments: OKX_INSTRUMENTS
+    }))
+    expect(spotWithPnl[0]?.realizedPnl).toBeNull()
+    expect(spotWithPnl[0]?.positionSide).toBe('long')
   })
 
   it('收入账单：资金费（8/173、174）、交易已实现、自动换币返佣、未映射区分，保留原始码', () => {

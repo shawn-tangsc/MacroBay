@@ -1,10 +1,11 @@
 /**
- * 单连接内交易重建（技术设计 §4.3，B3-1）：纯函数，不读库、不调网络。
+ * 单连接内交易重建（技术设计 §4.3 + B3-1 审核补记）：纯函数，不读库、不调网络。
  *
  * - 只在同一连接、同一交易所、同一账户范围、同一标的（+ 持仓方向）内重建，不跨所；
- * - 开/加/减/部分平/平/反手；双向持仓互不抵消；
- * - 已实现与未实现分列，手续费/资金费分列，未归属收入单列；
- * - 歧义（窗口跨越、缺字段、交易所已实现对不上）→ `needs-review`，不给盈亏结论。
+ * - 开/加/减/部分平/平/反手；双向持仓互不抵消；现货强制长仓语义；
+ * - `windowStart` 生效：窗口前已平仓历史不重建；窗口前开仓、仍未平/窗口内平仓 → needs-review；
+ * - 已实现/未实现、手续费/资金费/其他收入分列，盈亏资产取成交的计价/结算资产；
+ * - 歧义（窗口跨越、缺字段、收入无法归属、交易所已实现对不上）→ `needs-review`，不给盈亏结论。
  */
 import type {
   ExecutionRecord,
@@ -13,15 +14,18 @@ import type {
   Trade,
   TradeExecutionLink,
   TradeLinkRole,
-  TradeRealizedPnl,
   TradeVersion
 } from '../contracts/tradeLedger'
-import type { Availability, ReasonCode } from '../contracts/states'
+import type { ReasonCode } from '../contracts/states'
 import {
   addMoney, compareMoney, isMoney, multiplyMoney, normalizeMoney, subtractMoney
 } from './money'
 import { digest, divideDecimal } from './tradeDecimal'
-import { attributeIncome, unassignedIncomeInTradeWindow } from './tradeIncomeAttribution'
+import { attributeIncome, type TradeLifecycleRef } from './tradeIncomeAttribution'
+import {
+  buildRealizedPnl, buildUnrealizedPnl, resolvePnlAsset,
+  type ExecutionAssetPair, type FeeEntry
+} from './tradePnl'
 
 type Group = Readonly<{
   connectionId: string
@@ -47,7 +51,8 @@ type Draft = {
   remainingQty: string
   openedCost: string
   exitValue: string
-  fees: Array<{ amount: string | null; asset: string | null }>
+  fees: FeeEntry[]
+  assets: ExecutionAssetPair[]
   links: TradeExecutionLink[]
   reportMismatch: boolean
   needsReview: boolean
@@ -57,7 +62,7 @@ type Draft = {
   broken: boolean
 }
 
-function lifecycleRef(draft: Draft) {
+function lifecycleRef(draft: Draft): TradeLifecycleRef {
   return {
     tradeId: draft.tradeId,
     connectionId: draft.key.connectionId,
@@ -76,6 +81,17 @@ function lifecycleRef(draft: Draft) {
 }
 
 function groupOf(execution: ExecutionRecord): Group | null {
+  if (execution.marketKind === 'spot') {
+    return {
+      connectionId: execution.connectionId,
+      exchangeId: execution.exchangeId,
+      accountScope: execution.accountScope,
+      marketKind: execution.marketKind,
+      nativeInstrumentId: execution.nativeInstrumentId,
+      instrumentId: execution.instrumentId,
+      positionSide: 'long'
+    }
+  }
   if (execution.positionSide === 'unknown') return null
   return {
     connectionId: execution.connectionId,
@@ -112,12 +128,13 @@ function newDraft(
     lastExecutionAt: execution.occurredAt,
     openedAt: execution.occurredAt,
     closedAt: null,
-    openedQty: kind === 'normal' ? '0' : execution.baseQuantity ?? '0',
-    closedQty: kind === 'normal' ? '0' : execution.baseQuantity ?? '0',
+    openedQty: kind === 'normal' ? '0' : '0',
+    closedQty: '0',
     remainingQty: '0',
     openedCost: '0',
     exitValue: '0',
     fees: [],
+    assets: [],
     links: [],
     reportMismatch: false,
     needsReview: kind !== 'normal',
@@ -128,12 +145,16 @@ function newDraft(
   }
 }
 
+function noteAsset(draft: Draft, execution: ExecutionRecord): void {
+  draft.assets.push({ quoteAsset: execution.quoteAsset, realizedPnlAsset: execution.realizedPnlAsset })
+}
+
 function pushFee(draft: Draft, execution: ExecutionRecord): void {
   draft.fees.push({ amount: execution.fee, asset: execution.feeAsset })
 }
 
 /** 反手成交的手续费按平/开数量比例分给两段，避免同一笔手续费重复计入。 */
-function splitFee(execution: ExecutionRecord, partQty: string): { amount: string | null; asset: string | null } {
+function splitFee(execution: ExecutionRecord, partQty: string): FeeEntry {
   if (execution.fee === null || !isMoney(execution.fee) || execution.baseQuantity === null) {
     return { amount: null, asset: execution.feeAsset }
   }
@@ -146,74 +167,53 @@ function openPart(draft: Draft, execution: ExecutionRecord, qty: string, role: T
   draft.openedCost = addMoney(draft.openedCost, multiplyMoney(qty, execution.price ?? '0'))
   draft.remainingQty = addMoney(draft.remainingQty, qty)
   draft.lastExecutionAt = execution.occurredAt
+  noteAsset(draft, execution)
   draft.links.push({
     tradeId: draft.tradeId, executionId: execution.executionId, role,
     baseQuantity: qty, price: execution.price, occurredAt: execution.occurredAt
   })
 }
 
-function reducePart(draft: Draft, execution: ExecutionRecord, qty: string, role: TradeLinkRole): string {
+function reducePart(
+  draft: Draft, execution: ExecutionRecord, qty: string, role: TradeLinkRole, compareRealized: boolean
+): void {
   const entry = divideDecimal(draft.openedCost, draft.openedQty)
   const gross = draft.direction === 'long' || draft.direction === 'net-long'
     ? multiplyMoney(subtractMoney(execution.price ?? '0', entry), qty)
     : multiplyMoney(subtractMoney(entry, execution.price ?? '0'), qty)
-  if (execution.realizedPnl !== null && isMoney(execution.realizedPnl) && !draft.needsReview) {
+  if (compareRealized && execution.realizedPnl !== null && isMoney(execution.realizedPnl) && !draft.needsReview) {
     if (compareMoney(normalizeMoney(execution.realizedPnl), normalizeMoney(gross)) !== 0) draft.reportMismatch = true
   }
   draft.closedQty = addMoney(draft.closedQty, qty)
   draft.remainingQty = subtractMoney(draft.remainingQty, qty)
   draft.exitValue = addMoney(draft.exitValue, multiplyMoney(qty, execution.price ?? '0'))
   draft.lastExecutionAt = execution.occurredAt
+  noteAsset(draft, execution)
   draft.links.push({
     tradeId: draft.tradeId, executionId: execution.executionId, role,
     baseQuantity: qty, price: execution.price, occurredAt: execution.occurredAt
   })
   if (compareMoney(draft.remainingQty, '0') === 0) draft.closedAt = execution.occurredAt
-  return gross
 }
 
-function finalizeRealized(draft: Draft, unassignedInWindow: boolean): TradeRealizedPnl {
-  if (draft.needsReview || draft.orphan) {
-    return {
-      asset: null, gross: null, fees: null, funding: null, net: null,
-      availability: 'missing', source: null
-    }
-  }
-  const zeroClosed = compareMoney(draft.closedQty, '0') === 0
-  const assets = new Set<string>()
-  for (const fee of draft.fees) if (fee.asset !== null) assets.add(fee.asset)
-  const asset = assets.size === 1 ? [...assets][0] ?? null : null
-  if (zeroClosed) {
-    return {
-      asset, gross: null, fees: null, funding: null, net: null,
-      availability: 'not-applicable', source: null
-    }
-  }
-  const gross = draft.direction === 'long' || draft.direction === 'net-long'
-    ? subtractMoney(draft.exitValue, multiplyMoney(divideDecimal(draft.openedCost, draft.openedQty), draft.closedQty))
-    : subtractMoney(multiplyMoney(divideDecimal(draft.openedCost, draft.openedQty), draft.closedQty), draft.exitValue)
-  let fees: string | null = '0'
-  for (const fee of draft.fees) {
-    if (fee.amount === null || !isMoney(fee.amount) || fee.asset === null) {
-      fees = null
-      draft.extraReasons.add('missing-field')
-      break
-    }
-    if (asset === null || fee.asset !== asset) {
-      fees = null
-      draft.extraReasons.add('mixed-settlement-unit')
-      break
-    }
-    fees = addMoney(fees, fee.amount)
-  }
-  if (unassignedInWindow) {
-    draft.extraReasons.add('missing-field')
-    return { asset, gross, fees, funding: null, net: null, availability: 'missing', source: 'reconstructed' }
-  }
-  return {
-    asset, gross, fees, funding: '0', net: null,
-    availability: fees === null ? 'missing' : 'available', source: 'reconstructed'
-  }
+function orphanTrade(
+  group: Group, execution: ExecutionRecord, direction: Trade['direction'], quantity: string
+): Draft {
+  const orphan = newDraft(group, execution, direction, 'orphan', 'orphan')
+  orphan.closedAt = execution.occurredAt
+  orphan.closedQty = quantity
+  noteAsset(orphan, execution)
+  orphan.links.push({
+    tradeId: orphan.tradeId, executionId: execution.executionId, role: 'reduce',
+    baseQuantity: quantity, price: execution.price, occurredAt: execution.occurredAt
+  })
+  orphan.reviewReasons.add('history-window-truncated')
+  return orphan
+}
+
+function nonZeroReportedPnl(execution: ExecutionRecord): boolean {
+  return execution.realizedPnl !== null && isMoney(execution.realizedPnl)
+    && compareMoney(normalizeMoney(execution.realizedPnl), '0') !== 0
 }
 
 export function reconstructTrades(input: ReconstructionInput): ReconstructionResult {
@@ -239,7 +239,7 @@ export function reconstructTrades(input: ReconstructionInput): ReconstructionRes
         connectionId: execution.connectionId, exchangeId: execution.exchangeId,
         accountScope: execution.accountScope, marketKind: execution.marketKind,
         nativeInstrumentId: execution.nativeInstrumentId, instrumentId: execution.instrumentId,
-        positionSide: 'both'
+        positionSide: execution.marketKind === 'spot' ? 'long' : 'both'
       }
       const draft = newDraft(fallback, execution, 'unknown', 'broken', 'broken')
       draft.links.push({
@@ -247,7 +247,6 @@ export function reconstructTrades(input: ReconstructionInput): ReconstructionRes
         baseQuantity: execution.baseQuantity, price: execution.price, occurredAt: execution.occurredAt
       })
       drafts.push(draft)
-      reasons.add('missing-field')
       continue
     }
     const key = [
@@ -272,16 +271,13 @@ export function reconstructTrades(input: ReconstructionInput): ReconstructionRes
         const direction: Trade['direction'] = group.positionSide === 'both'
           ? (execution.side === 'buy' ? 'net-short' : 'net-long')
           : group.positionSide
-        const orphan = newDraft(group, execution, direction, 'orphan', 'orphan')
-        orphan.orphan = true
-        orphan.closedAt = execution.occurredAt
-        orphan.links.push({
-          tradeId: orphan.tradeId, executionId: execution.executionId, role: 'reduce',
-          baseQuantity: quantity, price: execution.price, occurredAt: execution.occurredAt
-        })
-        orphan.reviewReasons.add('history-window-truncated')
-        drafts.push(orphan)
-        reasons.add('history-window-truncated')
+        drafts.push(orphanTrade(group, execution, direction, quantity))
+        continue
+      }
+      if (group.positionSide === 'both' && nonZeroReportedPnl(execution)) {
+        // 单向合约无持仓却收到交易所非零已实现盈亏：在平窗口前仓位，不伪造反向开仓。
+        const direction: Trade['direction'] = execution.side === 'buy' ? 'net-short' : 'net-long'
+        drafts.push(orphanTrade(group, execution, direction, quantity))
         continue
       }
       const direction: Trade['direction'] = group.positionSide === 'both'
@@ -301,22 +297,20 @@ export function reconstructTrades(input: ReconstructionInput): ReconstructionRes
       continue
     }
 
-    // 减仓：可能部分平、全平，或在净持仓模式下反手。
+    // 减仓：部分平、全平，或净持仓合约反手；现货/单向超卖不新建空仓。
     const reduceQty = compareMoney(quantity, current.remainingQty) <= 0 ? quantity : current.remainingQty
     const leftover = compareMoney(quantity, current.remainingQty) > 0
       ? subtractMoney(quantity, current.remainingQty) : '0'
     const closes = compareMoney(reduceQty, current.remainingQty) === 0
-    const reduceRole: TradeLinkRole = leftover !== '0'
-      ? (group.positionSide === 'both' ? 'reverse-close' : 'close')
-      : closes ? 'close' : 'reduce'
-    reducePart(current, execution, reduceQty, reduceRole)
+    const canReverse = leftover !== '0' && group.positionSide === 'both' && group.marketKind !== 'spot'
+    const reduceRole: TradeLinkRole = canReverse ? 'reverse-close' : closes ? 'close' : 'reduce'
+    reducePart(current, execution, reduceQty, reduceRole, leftover === '0')
     if (leftover === '0') {
       pushFee(current, execution)
-    } else if (group.positionSide === 'both') {
+    } else if (canReverse) {
       current.fees.push(splitFee(execution, reduceQty))
-      const reverseGroup: Group = { ...group, positionSide: 'both' }
       const direction: Trade['direction'] = current.direction === 'net-long' ? 'net-short' : 'net-long'
-      const next = newDraft(reverseGroup, execution, direction, 'normal', 'reverse')
+      const next = newDraft({ ...group, positionSide: 'both' }, execution, direction, 'normal', 'reverse')
       next.fees.push(splitFee(execution, leftover))
       openPart(next, execution, leftover, 'reverse-open')
       drafts.push(next)
@@ -325,71 +319,80 @@ export function reconstructTrades(input: ReconstructionInput): ReconstructionRes
       current.fees.push(splitFee(execution, reduceQty))
       current.needsReview = true
       current.reviewReasons.add('missing-execution')
-      reasons.add('missing-execution')
       openByKey.delete(key)
     }
     if (current.reportMismatch) {
       current.needsReview = true
       current.reviewReasons.add('realized-pnl-divergence')
-      reasons.add('realized-pnl-divergence')
     }
   }
 
-  const attribution = attributeIncome(drafts.map(lifecycleRef), input.incomeEntries, input.now)
-  const { assignments: incomeAssignments, priorityLinks: incomeLinks, unassignedIncome, fundingByTrade } = attribution
+  // 窗口边界按市场：derivative 截断窗口前已平仓历史并标记窗口前开仓；spot 窗口为 null 时不截断。
+  const windowOf = (draft: Draft): string | null => input.windows[draft.key.marketKind]
+  const inWindow = drafts.filter((draft) => {
+    const windowStart = windowOf(draft)
+    return windowStart === null || !(draft.closedAt !== null && draft.lastExecutionAt < windowStart)
+  })
+  for (const draft of inWindow) {
+    const windowStart = windowOf(draft)
+    if (windowStart !== null && draft.firstExecutionAt < windowStart) {
+      draft.needsReview = true
+      draft.reviewReasons.add('history-window-truncated')
+      reasons.add('history-window-truncated')
+    }
+  }
+
+  const attribution = attributeIncome(inWindow.map(lifecycleRef), input.incomeEntries, input.windows, input.now)
+  for (const draft of inWindow) {
+    for (const reason of attribution.windowReasonsByTrade.get(draft.tradeId) ?? []) {
+      draft.needsReview = true
+      draft.reviewReasons.add(reason)
+    }
+  }
 
   const versions: TradeVersion[] = []
-  const trades: Trade[] = drafts.map((draft) => {
-    const fundingEntries = fundingByTrade.get(draft.tradeId) ?? []
-    const fundingAssets = new Set(fundingEntries.map((item) => item.asset))
-    const unassignedInWindow = unassignedIncomeInTradeWindow(lifecycleRef(draft), unassignedIncome, input.now)
-    const realized = finalizeRealized(draft, unassignedInWindow)
-    const fundingAsset = fundingEntries.length === 0
-      ? '0'
-      : fundingAssets.size === 1 && realized.asset !== null && fundingAssets.has(realized.asset)
-        ? fundingEntries.reduce((sum, entry) => addMoney(sum, entry.amount as string), '0')
-        : null
-    if (fundingAsset === null && realized.gross !== null) draft.extraReasons.add('missing-field')
-    const realizedPnl = recoverFunding(draft, realized, fundingAsset)
-    const open = draft.closedAt === null && !draft.needsReview && !draft.orphan
-    let unrealized = {
-      asset: realized.asset, amount: null as string | null, markPrice: null as string | null,
-      observedAt: null as string | null, availability: 'not-applicable' as Availability,
-      source: null as 'computed-from-mark' | null
-    }
-    if (open) {
-      const mark = input.marks?.find((item) =>
-        item.accountScope === draft.key.accountScope && item.marketKind === draft.key.marketKind
-        && item.nativeInstrumentId === draft.key.nativeInstrumentId
-        && (item.instrumentId === draft.key.instrumentId || draft.key.instrumentId === null))
-      const entryPrice = divideDecimal(draft.openedCost, draft.openedQty)
-      if (mark === undefined || realized.asset === null) {
-        unrealized = { ...unrealized, availability: 'missing' }
-        draft.extraReasons.add('missing-field')
-      } else {
-        const positive = draft.direction === 'long' || draft.direction === 'net-long'
-        const perUnit = positive
-          ? subtractMoney(mark.price, entryPrice) : subtractMoney(entryPrice, mark.price)
-        unrealized = {
-          asset: realized.asset,
-          amount: multiplyMoney(perUnit, draft.remainingQty),
-          markPrice: mark.price, observedAt: mark.observedAt,
-          availability: 'available', source: 'computed-from-mark'
-        }
-      }
-    }
-    const reviewReasons = [...draft.reviewReasons]
-    const extraReasons = [...draft.extraReasons]
-    const allReasons = [...new Set<ReasonCode>([...reviewReasons, ...extraReasons])]
-    const needsReview = draft.needsReview || reviewReasons.length > 0
-    const status: Trade['status'] = needsReview ? 'needs-review' : draft.closedAt === null ? 'open' : 'closed'
-    for (const reason of allReasons) reasons.add(reason)
+  const trades: Trade[] = inWindow.map((draft) => {
+    const needsReview = draft.needsReview || draft.reviewReasons.size > 0
+    const assetInfo = resolvePnlAsset(draft.assets)
     const entryPrice = draft.openedQty === '0' ? null : normalizeMoney(divideDecimal(draft.openedCost, draft.openedQty))
     const exitPrice = draft.closedQty === '0' ? null : normalizeMoney(divideDecimal(draft.exitValue, draft.closedQty))
+    const realized = buildRealizedPnl({
+      needsReview,
+      direction: draft.direction,
+      pnlAsset: assetInfo.asset,
+      assetReason: assetInfo.reason,
+      entryPrice,
+      closedQty: draft.closedQty,
+      exitValue: draft.exitValue,
+      fees: draft.fees,
+      fundingEntries: attribution.fundingByTrade.get(draft.tradeId) ?? [],
+      otherIncomeEntries: attribution.otherIncomeByTrade.get(draft.tradeId) ?? []
+    })
+    for (const reason of realized.reasons) draft.extraReasons.add(reason)
+    const mark = needsReview || draft.closedAt !== null || draft.key.marketKind === 'spot' ? null : (input.marks ?? []).find((item) =>
+      item.accountScope === draft.key.accountScope && item.marketKind === draft.key.marketKind
+      && item.nativeInstrumentId === draft.key.nativeInstrumentId
+      && (item.instrumentId === draft.key.instrumentId || draft.key.instrumentId === null)) ?? null
+    const unrealized = buildUnrealizedPnl({
+      marketKind: draft.key.marketKind,
+      needsReview,
+      isClosed: draft.closedAt !== null,
+      direction: draft.direction,
+      pnlAsset: assetInfo.asset,
+      entryPrice,
+      remainingQty: draft.remainingQty,
+      mark: mark === null ? null : { price: mark.price, observedAt: mark.observedAt }
+    })
+    for (const reason of unrealized.reasons) draft.extraReasons.add(reason)
+    const allReasons = [...new Set<ReasonCode>([...draft.reviewReasons, ...draft.extraReasons])]
+    const finalNeedsReview = needsReview || draft.reviewReasons.size > 0
+    const status: Trade['status'] = finalNeedsReview ? 'needs-review' : draft.closedAt === null ? 'open' : 'closed'
+    for (const reason of allReasons) reasons.add(reason)
     const identity: Omit<Trade, 'version' | 'latestVersionId'> = {
       tradeId: draft.tradeId,
       connectionId: draft.key.connectionId,
       exchangeId: draft.key.exchangeId,
+      marketKind: draft.key.marketKind,
       accountScope: draft.key.accountScope,
       instrumentId: draft.key.instrumentId ?? draft.key.nativeInstrumentId,
       nativeInstrumentId: draft.key.nativeInstrumentId,
@@ -405,13 +408,13 @@ export function reconstructTrades(input: ReconstructionInput): ReconstructionRes
         : draft.orphan
           ? { opened: null, closed: draft.closedQty, remaining: null }
           : { opened: draft.openedQty, closed: draft.closedQty, remaining: draft.remainingQty },
-      entryPrice: draft.needsReview ? null : entryPrice,
-      exitPrice: draft.needsReview ? null : exitPrice,
-      realizedPnl,
-      unrealizedPnl: unrealized,
-      reliability: needsReview ? 'needs-review'
+      entryPrice: finalNeedsReview ? null : entryPrice,
+      exitPrice: finalNeedsReview ? null : exitPrice,
+      realizedPnl: realized.realizedPnl,
+      unrealizedPnl: unrealized.unrealizedPnl,
+      reliability: finalNeedsReview ? 'needs-review'
         : allReasons.length > 0 ? 'incomplete' : 'confirmed',
-      reconstructionStatus: needsReview ? 'needs-review' : 'ok',
+      reconstructionStatus: finalNeedsReview ? 'needs-review' : 'ok',
       reasonCodes: allReasons
     }
     const versionId = `tv_${digest([draft.tradeId, '1', JSON.stringify(identity)])}`
@@ -423,22 +426,10 @@ export function reconstructTrades(input: ReconstructionInput): ReconstructionRes
   return {
     trades,
     versions,
-    executionLinks: drafts.flatMap((draft) => draft.links),
-    incomeLinks,
-    assignments: incomeAssignments,
-    unassignedIncome,
+    executionLinks: inWindow.flatMap((draft) => draft.links),
+    incomeLinks: attribution.incomeLinks,
+    assignments: attribution.assignments,
+    unassignedIncome: attribution.unassignedIncome,
     reasonCodes: [...reasons]
   }
-}
-
-function recoverFunding(draft: Draft, realized: TradeRealizedPnl, funding: string | null): TradeRealizedPnl {
-  if (realized.availability !== 'available' && realized.availability !== 'missing') return realized
-  if (realized.gross === null) return realized
-  if (funding === null) {
-    return { ...realized, funding: null, net: null, availability: 'missing' }
-  }
-  if (realized.fees === null) {
-    return { ...realized, funding, net: null, availability: 'missing' }
-  }
-  return { ...realized, funding, net: addMoney(subtractMoney(realized.gross, realized.fees), funding) }
 }
