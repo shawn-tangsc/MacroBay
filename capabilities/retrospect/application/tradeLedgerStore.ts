@@ -345,7 +345,7 @@ export function createTradeLedgerStore(filePath: string): TradeLedgerStore {
           entryType: text(row, 'entry_type') as UnassignedIncomeEntry['entryType'],
           amount, asset: nullableText(row, 'asset'), occurredAt: text(row, 'occurred_at'),
           instrumentId: nullableText(row, 'instrument_id'), nativeInstrumentId: nullableText(row, 'native_instrument_id'),
-          reasonCode: reasonCode as ReasonCode, availability: amount === null ? 'missing' : 'available'
+          reasonCode: reasonCode as ReasonCode, availability: amount === null ? 'unavailable' : 'available'
         }
       })
     },

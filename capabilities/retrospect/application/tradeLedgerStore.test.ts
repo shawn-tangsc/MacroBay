@@ -455,4 +455,29 @@ describe('交易账本存储（B3-1）', () => {
     expect(Number(row.user_version)).toBe(3)
     store.close()
   })
+
+  it('未归属收入缺字段读回 availability=unavailable（missing 只留给确实没有）', () => {
+    const store = createTradeLedgerStore(fileOf())
+    const missing = income({
+      incomeId: 'binance-primary:binance:in-missing', exchangeRecordId: 'in-missing',
+      rawRecordKey: 'in-missing', entryType: 'other', rawType: 'ODD', amount: null, asset: null,
+      occurredAt: '2026-12-01T01:00:00.000Z'
+    })
+    store.upsertIncomeEntries([missing])
+    const result = reconstructTrades({
+      connectionId: 'binance-primary', exchangeId: 'binance',
+      windows: { spot: null, derivative: '2026-12-01T00:00:00.000Z' },
+      executions: [], incomeEntries: [missing], now: '2026-12-23T00:00:00.000Z'
+    })
+    store.applyReconstruction({
+      connectionId: 'binance-primary', exchangeId: 'binance',
+      windows: { spot: null, derivative: '2026-12-01T00:00:00.000Z' },
+      result, appliedAt: '2026-12-23T00:00:00.000Z'
+    })
+    expect(store.readUnassignedIncome('binance-primary')).toMatchObject([{
+      id: 'binance-primary:binance:in-missing', reasonCode: 'unsupported-income-type',
+      amount: null, availability: 'unavailable'
+    }])
+    store.close()
+  })
 })

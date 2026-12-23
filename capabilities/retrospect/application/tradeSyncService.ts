@@ -28,16 +28,8 @@ export type TradeSyncOutcome = Readonly<{
 
 export const INCREMENTAL_OVERLAP_MS = 12 * 60 * 60 * 1_000
 const DAY_MS = 24 * 60 * 60 * 1_000
-
-function numericNextId(ids: readonly (string | null)[]): string {
-  let max = -1
-  for (const id of ids) {
-    if (id === null || !/^\d+$/u.test(id)) continue
-    const value = Number(id)
-    if (Number.isFinite(value) && value > max) max = value
-  }
-  return String(max + 1)
-}
+/** 每轮最多推进的合约 symbol 数；用尽后由 trade_backfill_state 下一轮继续，不从头重复。 */
+const DERIVATIVE_SYMBOLS_PER_RUN = 10
 
 export async function syncConnectionTradeData(input: Readonly<{
   connectionId: string
@@ -76,14 +68,43 @@ export async function syncConnectionTradeData(input: Readonly<{
 
   const storedSpot = ledger.listExecutions(connectionId).filter((item) => item.marketKind === 'spot')
   const storedDerivative = ledger.listExecutions(connectionId).filter((item) => item.marketKind === 'derivative')
+  const supportedSpot = new Set(input.instruments
+    .filter((instrument) => instrument.marketKind === 'spot').map((instrument) => instrument.nativeInstrumentId))
+  const supportedDerivative = new Set(input.instruments
+    .filter((instrument) => instrument.marketKind === 'derivative').map((instrument) => instrument.nativeInstrumentId))
   const activeSpot = new Set<string>([
     ...(input.activeSymbols?.spot ?? []),
     ...storedSpot.map((item) => item.nativeInstrumentId)
-  ])
+  ].filter((symbol) => supportedSpot.has(symbol)))
   const activeDerivative = new Set<string>([
     ...(input.activeSymbols?.derivative ?? []),
     ...storedDerivative.map((item) => item.nativeInstrumentId)
-  ])
+  ].filter((symbol) => supportedDerivative.has(symbol)))
+
+  // 合约 symbol 队列：增量只查活跃集合（空数组=零请求，不回退全量）；
+  // 回补/重同步按每 symbol 持久化完成位分批推进，预算/轮次用尽后下轮继续。
+  let derivativeSymbolsForFetch: readonly string[]
+  if (input.mode === 'incremental') {
+    derivativeSymbolsForFetch = [...activeDerivative].sort()
+  } else {
+    let states = ledger.readBackfillStates(connectionId, 'derivative')
+    const completed = new Set(states.filter((state) => state.completedAt !== null).map((state) => state.symbolKey))
+    let pending = [...supportedDerivative].sort().filter((symbol) => !completed.has(symbol))
+    if (pending.length === 0 && supportedDerivative.size > 0) {
+      // 上一轮已覆盖全部合约 symbol：开始新一轮（重新按批推进），不改动已落库的成交。
+      for (const symbol of [...supportedDerivative].sort()) {
+        const previous = states.find((state) => state.symbolKey === symbol)
+        ledger.writeBackfillState({
+          connectionId, exchangeId, marketKind: 'derivative', symbolKey: symbol,
+          earliestTradeId: previous?.earliestTradeId ?? null, earliestAt: previous?.earliestAt ?? null,
+          completedAt: null, updatedAt: input.nowIso
+        })
+      }
+      states = ledger.readBackfillStates(connectionId, 'derivative')
+      pending = [...supportedDerivative].sort()
+    }
+    derivativeSymbolsForFetch = pending.slice(0, DERIVATIVE_SYMBOLS_PER_RUN)
+  }
 
   let spotFetchWindow: Readonly<{ startMs: number; endMs: number }> | null = null
   let spotSymbols: readonly SpotSymbolFetch[] | undefined
@@ -103,11 +124,11 @@ export async function syncConnectionTradeData(input: Readonly<{
         symbol, window: { startMs: start, endMs: validNow }
       }))
     } else {
-      spotSymbols = [...activeSpot].sort().map((symbol) => {
-        const ids = storedSpot.filter((item) => item.nativeInstrumentId === symbol)
-          .map((item) => item.exchangeRecordId)
-        return { symbol, window: null, initialCursor: numericNextId(ids) }
-      })
+      // 首次与重同步从最早边界（fromId=0）向最新续页，重复由 (connection,exchange,type,key) 去重吸收；
+      // 这样本地已有近期记录时仍能补回更早的现货成交（不能从本地 max+1 只补新）。
+      spotSymbols = [...activeSpot].sort().map((symbol) => ({
+        symbol, window: null, initialCursor: '0'
+      }))
     }
   }
 
@@ -130,8 +151,7 @@ export async function syncConnectionTradeData(input: Readonly<{
         derivative: { startMs: derivativeFetchStartMs, endMs: validNow }
       },
       ...(spotSymbols === undefined ? {} : { spotSymbols }),
-      ...(input.mode === 'incremental' && activeDerivative.size > 0
-        ? { derivativeSymbols: [...activeDerivative].sort() } : {}),
+      derivativeSymbols: derivativeSymbolsForFetch,
       instruments: input.instruments,
       source: input.mode === 'incremental' ? 'rest-incremental' : 'rest-backfill',
       ...(input.sleep === undefined ? {} : { sleep: input.sleep })
@@ -201,6 +221,22 @@ export async function syncConnectionTradeData(input: Readonly<{
       writeState('*')
     } else {
       for (const symbol of activeSpot) writeState(symbol)
+    }
+    if (input.mode !== 'incremental') {
+      const derivativeExecutions = executions.filter((item) => item.marketKind === 'derivative')
+      for (const symbol of derivativeSymbolsForFetch) {
+        const rows = derivativeExecutions.filter((item) => item.nativeInstrumentId === symbol)
+          .slice().sort((left, right) => left.occurredAt.localeCompare(right.occurredAt))
+        const previous = ledger.readBackfillStates(connectionId, 'derivative')
+          .find((state) => state.symbolKey === symbol)
+        ledger.writeBackfillState({
+          connectionId, exchangeId, marketKind: 'derivative', symbolKey: symbol,
+          earliestTradeId: rows[0]?.exchangeRecordId ?? previous?.earliestTradeId ?? null,
+          earliestAt: rows[0]?.occurredAt ?? previous?.earliestAt ?? null,
+          completedAt: input.nowIso,
+          updatedAt: input.nowIso
+        })
+      }
     }
 
     ledger.writeCursor({

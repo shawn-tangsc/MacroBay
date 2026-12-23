@@ -47,13 +47,22 @@ function okxSide(value: unknown): TradeSide {
   return 'unknown'
 }
 
+/**
+ * OKX 官方账单类型表（Get bills / bills-archive）：
+ * type: 1 Transfer / 2 Trade / 3 Delivery / 4 Auto token conversion / 5 Liquidation /
+ *       6 Margin transfer / 7 Interest deduction / 8 Funding fee / 9 ADL / 10 Clawback /
+ *       11 System token conversion / 12 Strategy transfer / 13 ddh；
+ * subType: 173 Funding fee expense / 174 Funding fee income 等。
+ * 映射到闭集：资金费（type 8 或 subType 173/174）→ funding；
+ * 成交/交割/强平/ADL/回补/系统转换（2/3/5/9/10/11）→ realized-pnl（与成交已实现同源，不重复计入净额）；
+ * 其余（1 划转、4 自动换币、6 保证金划转、7 利息扣减、12/13 等）认不出属本题非 realized-pnl 收入 → other，
+ * 并保留 rawType（type:subType）供核对。auto token conversion 不是返佣；interest deduction 不是手续费。
+ */
 function okxIncomeType(type: unknown, subType: unknown): IncomeEntryType {
   if (subType === '173' || subType === '174' || type === '8') return 'funding'
-  if (type === '4') return 'rebate'
   if (type === '2' || type === '3' || type === '5' || type === '9' || type === '10' || type === '11') {
     return 'realized-pnl'
   }
-  if (type === '7') return 'commission'
   return 'other'
 }
 

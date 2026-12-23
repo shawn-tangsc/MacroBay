@@ -46,7 +46,8 @@ const DERIVATIVE_FILLS = endpoint({
   id: 'binance.derivative-fills', kind: 'fills', origin: FUTURES, path: '/fapi/v1/userTrades',
   needsInstrument: true, accountScope: 'derivative', marketKind: 'derivative', paging: {
     limitParam: 'limit', limit: 1000, startParam: 'startTime', endParam: 'endTime',
-    cursorParam: 'fromId', windowOnlyFirstPage: true, nextCursor: nextBinanceFillCursor
+    cursorParam: 'fromId', windowOnlyFirstPage: true, maxWindowMs: 604_800_000,
+    nextCursor: nextBinanceFillCursor
   }
 })
 const INCOME = endpoint({

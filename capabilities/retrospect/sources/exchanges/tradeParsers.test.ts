@@ -183,7 +183,7 @@ describe('OKX 成交/收入/订单解析（B3-2）', () => {
     const drafts = okxExchangeDefinition.tradeData.parseIncome(raw, context({
       exchangeId: 'okx', accountScope: null, marketKind: null, instruments: OKX_INSTRUMENTS
     }))
-    expect(drafts.map((draft) => draft.entryType)).toEqual(['funding', 'funding', 'realized-pnl', 'rebate', 'other'])
+    expect(drafts.map((draft) => draft.entryType)).toEqual(['funding', 'funding', 'realized-pnl', 'other', 'other'])
     expect(drafts.map((draft) => draft.rawType)).toEqual(['8:173', '8:174', '2:1', '4:0', '99:0'])
     expect(drafts[0]).toMatchObject({
       exchangeRecordId: 'b1', accountScope: 'derivative', marketKind: 'derivative',
