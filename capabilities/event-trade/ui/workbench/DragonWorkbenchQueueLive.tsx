@@ -29,11 +29,11 @@ function stateLabel(row: MacroReleaseRow, nowMs: number): string {
   return eventTimeMs(row) < nowMs ? '已到时间' : '预案未写'
 }
 
-/** 事件队列：日程列用丑牛发布级读口（一级 + FOMC，未来 7 天）；突发列 D14 未接，写「确认状态未接入」。 */
-export function DragonWorkbenchQueueLive({
-  oxAvatarUrl,
-  monkeyAvatarUrl
-}: Readonly<{ oxAvatarUrl: string; monkeyAvatarUrl: string }>): ReactElement {
+/**
+ * 事件队列（单列，用户 2026-12-24：不用丑牛一列、申猴一列）：
+ * 日程行来自丑牛发布级读口（未来 7 天一级 + FOMC）；突发在 D14 未接前只留状态「确认状态未接入」。
+ */
+export function DragonWorkbenchQueueLive(): ReactElement {
   const formatTime = useShellTimeFormat()
   const { view, reload } = useMacroReleaseWindow(7)
   const nowMs = Date.now()
@@ -46,11 +46,10 @@ export function DragonWorkbenchQueueLive({
       <div className="panel-h"><h2>事件队列</h2><span className="h-right">未来 7 天 · 最近 24 小时</span></div>
       <div className="q-body">
         <div className="q-col">
-          <div className="q-h q-col-h"><span className="av sm"><img data-agent-avatar="ox" src={oxAvatarUrl} alt="丑牛" /></span><b>日程事件</b><span>丑牛 · 美国一级</span></div>
           <div className="q-list">
             {view.state === 'loading' ? <LoadingState label="读取中" minHeight={60} /> : null}
             {view.state === 'unavailable' ? (
-              <p className="q-sub">日程事件拿不到（{view.failureCode}）<button className="go" type="button" onClick={reload}>再试一次</button></p>
+              <p className="q-sub">事件拿不到（{view.failureCode}）<button className="go" type="button" onClick={reload}>再试一次</button></p>
             ) : null}
             {rows.map((row) => (
               <div className="q-row" key={row.releaseKey}>
@@ -60,12 +59,11 @@ export function DragonWorkbenchQueueLive({
                 <span className="chip">{stateLabel(row, nowMs)}</span>
               </div>
             ))}
-          </div>
-        </div>
-        <div className="q-col">
-          <div className="q-h q-col-h"><span className="av sm"><img data-agent-avatar="monkey" src={monkeyAvatarUrl} alt="申猴" /></span><b>突发</b><span>申猴确认后手递</span></div>
-          <div className="q-list">
-            <p className="q-sub">确认状态未接入；突发只做观察与背景，不进建议。</p>
+            <div className="q-row q-row-sudden">
+              <time>突发</time>
+              <b>申猴确认后手递</b>
+              <span className="chip">确认状态未接入</span>
+            </div>
           </div>
         </div>
       </div>

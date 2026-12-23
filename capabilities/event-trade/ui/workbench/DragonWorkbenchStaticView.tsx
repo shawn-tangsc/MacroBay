@@ -18,6 +18,7 @@ import { DragonWorkbenchRecordsLive } from './DragonWorkbenchRecordsLive'
 import { DragonWorkbenchQueueLive } from './DragonWorkbenchQueueLive'
 import { DragonWorkbenchScenariosLive } from './DragonWorkbenchScenariosLive'
 import { DragonWorkbenchStageLive } from './DragonWorkbenchStageLive'
+import { DragonWorkbenchTabsSwitch, type DragonWorkbenchTab } from './DragonWorkbenchTabsSwitch'
 import { startDragonWorkbenchLiveData } from './dragonWorkbenchLiveData'
 import { DRAGON_WORKBENCH_STATIC_HTML } from './dragonWorkbenchStaticHtml'
 import {
@@ -54,6 +55,9 @@ export function DragonWorkbenchStaticView({ resolveText }: DragonWorkbenchStatic
   const [stageHost, setStageHost] = useState<HTMLElement | null>(null)
   const [scenHost, setScenHost] = useState<HTMLElement | null>(null)
   const [queueHost, setQueueHost] = useState<HTMLElement | null>(null)
+  const [nowTabsHost, setNowTabsHost] = useState<HTMLElement | null>(null)
+  const [recordsTabsHost, setRecordsTabsHost] = useState<HTMLElement | null>(null)
+  const [tab, setTab] = useState<DragonWorkbenchTab>('now')
   const active = usePageActive()
   const [detail, setDetail] = useState<DragonWorkbenchDetail | null>(null)
   // 静态壳 DOM 只由 dangerouslySetInnerHTML 写一次；这里把元素本身 memo 住，
@@ -90,6 +94,8 @@ export function DragonWorkbenchStaticView({ resolveText }: DragonWorkbenchStatic
     setStageHost(node.querySelector<HTMLElement>('#stageKpis'))
     setScenHost(node.querySelector<HTMLElement>('#scenLive'))
     setQueueHost(node.querySelector<HTMLElement>('#queueLive'))
+    setNowTabsHost(node.querySelector<HTMLElement>('#nowTabs'))
+    setRecordsTabsHost(node.querySelector<HTMLElement>('#recordsTabs'))
     const stopLiveData = startDragonWorkbenchLiveData(node)
     return () => {
       stopLiveData()
@@ -104,6 +110,15 @@ export function DragonWorkbenchStaticView({ resolveText }: DragonWorkbenchStatic
     controllerRef.current?.setActive(active)
   }, [active])
 
+  useEffect(() => {
+    const node = rootRef.current
+    if (node === null) return
+    const now = node.querySelector<HTMLElement>('#now')
+    const records = node.querySelector<HTMLElement>('#records')
+    if (now !== null) now.hidden = tab === 'records'
+    if (records !== null) records.hidden = tab !== 'records'
+  }, [tab, nowHost, recordsHost])
+
   return (
     <div ref={rootRef} className="dragon-wb" data-dragon-workbench="static">
       {staticShell}
@@ -116,7 +131,9 @@ export function DragonWorkbenchStaticView({ resolveText }: DragonWorkbenchStatic
         <DragonWorkbenchRecordsLive openDetail={setDetail} countHost={recordsCountHost} />, recordsHost)}
       {stageHost === null ? null : createPortal(<DragonWorkbenchStageLive />, stageHost)}
       {scenHost === null ? null : createPortal(<DragonWorkbenchScenariosLive />, scenHost)}
-      {queueHost === null ? null : createPortal(<DragonWorkbenchQueueLive oxAvatarUrl={oxHeadUrl} monkeyAvatarUrl={monkeyHeadUrl} />, queueHost)}
+      {queueHost === null ? null : createPortal(<DragonWorkbenchQueueLive />, queueHost)}
+      {nowTabsHost === null ? null : createPortal(<DragonWorkbenchTabsSwitch value={tab} onChange={setTab} />, nowTabsHost)}
+      {recordsTabsHost === null ? null : createPortal(<DragonWorkbenchTabsSwitch value={tab} onChange={setTab} />, recordsTabsHost)}
       {detail === null ? null : (
         <SideDrawer
           title={detail.title}

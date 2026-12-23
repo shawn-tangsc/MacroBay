@@ -196,3 +196,26 @@
 /* React 接管区块的宿主：让组件子节点直接成为 .panel 的列向子项 */
 .dragon-wb .live-host{display:contents;}
 .dragon-wb #scenLive > .panel-h, .dragon-wb #queueLive > .panel-h{display:flex;}
+
+/* 宽屏布局回到设计稿比例（2026-12-24）：舞台跨两行撑满，row3 固定 460；定价背景条在顶部；
+   现在区按内容高（空态紧凑），没有情景预案时队列横跨右侧两列，不再留一个空格子。 */
+.dragon-wb.is-land #viewOverview{
+  grid-template-columns:340px minmax(0,1.45fr) minmax(500px,.95fr);
+  grid-template-rows:max-content max-content 460px max-content !important;
+  grid-template-areas:
+    "pricing pricing pricing"
+    "stage now now"
+    "stage scen queue"
+    "macro macro macro" !important;
+}
+.dragon-wb.is-land.is-no-scen #viewOverview{
+  grid-template-areas:
+    "pricing pricing pricing"
+    "stage now now"
+    "stage queue queue"
+    "macro macro macro" !important;
+}
+.dragon-wb.is-land.is-no-scen #queue{align-self:start;}
+
+/* 事件队列合并成单列（用户 2026-12-24：不用丑牛一列、申猴一列） */
+.dragon-wb #queue .q-body{grid-template-columns:minmax(0,1fr) !important;}

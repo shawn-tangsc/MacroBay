@@ -192,18 +192,21 @@ describe('辰龙工作台静态页', () => {
     expect(dom.querySelector('#evid')).toBeNull()
     expect(dom.querySelector('[data-dragon-workbench="static"]')).not.toBeNull()
     expect(dom.querySelectorAll('#stageKpis .kpi')).toHaveLength(3)
-    expect(dom.querySelectorAll('#queueLive .q-col')).toHaveLength(2)
+    expect(dom.querySelectorAll('#queueLive .q-col')).toHaveLength(1)
+    expect(dom.querySelector('#nowTabs .segmented')).not.toBeNull()
   })
 
   it('Tab 切换与轮播手动切换保持在本区块内', async () => {
     const dom = mount()
     await flush()
-    const recordsTab = dom.querySelector<HTMLButtonElement>('[data-tab="records"]')
-    expect(recordsTab).not.toBeNull()
-    act(() => { recordsTab!.click() })
+    const recordsTab = [...dom.querySelectorAll<HTMLButtonElement>('#nowTabs button')].find((button) => button.textContent === '纸面记录与复盘')
+    expect(recordsTab).not.toBeUndefined()
+    await act(async () => { recordsTab!.click(); await Promise.resolve() })
     expect(dom.querySelector<HTMLElement>('#records')?.hidden).toBe(false)
     expect(dom.querySelector<HTMLElement>('#now')?.hidden).toBe(true)
-    act(() => { dom.querySelector<HTMLButtonElement>('[data-tab="now"]')!.click() })
+    const nowTab = [...dom.querySelectorAll<HTMLButtonElement>('#recordsTabs button')].find((button) => button.textContent === '现在 · 纸面建议')
+    expect(nowTab).not.toBeUndefined()
+    await act(async () => { nowTab!.click(); await Promise.resolve() })
     expect(dom.querySelector<HTMLElement>('#now')?.hidden).toBe(false)
 
     const tabs = [...dom.querySelectorAll<HTMLElement>('#scen .scen-tab')]

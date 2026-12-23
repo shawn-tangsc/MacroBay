@@ -68,9 +68,19 @@ export function DragonWorkbenchScenariosLive(): ReactElement | null {
   useEffect(() => {
     const section = document.getElementById('scen')
     if (section === null) return
-    if (hideCard) section.setAttribute('hidden', '')
-    else section.removeAttribute('hidden')
+    const root = section.closest('.dragon-wb')
+    if (hideCard) {
+      section.setAttribute('hidden', '')
+      root?.classList.add('is-no-scen')
+    } else {
+      section.removeAttribute('hidden')
+      root?.classList.remove('is-no-scen')
+    }
   }, [hideCard])
+  useEffect(() => () => {
+    const root = document.getElementById('scen')?.closest('.dragon-wb')
+    root?.classList.remove('is-no-scen')
+  }, [])
 
   if (hideCard) return null
 
