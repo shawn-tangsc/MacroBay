@@ -31,7 +31,7 @@ export function WorkLogPanel(props: WorkLogPanelProps): ReactElement {
       </div>
       <div className="worklog-list" id="workLogBody">
         {state.state === 'loading' ? (
-          <LoadingState label={t(newsroomKey('loading'))} size="sm" />
+          <LoadingState label={t(newsroomKey('worklog.loading'))} size="sm" />
         ) : state.state === 'error' ? (
           <StateView
             state="error"
@@ -51,7 +51,7 @@ export function WorkLogPanel(props: WorkLogPanelProps): ReactElement {
           rows.map((row) => {
             const status = workLogStatusViewOf(row.status)
             const timeText = workLogTimeTextOf(row.occurredAt, time, nowIso)
-            const title = row.title ?? t(newsroomKey('worklog.titleMissing'))
+            const title = row.title ?? t(newsroomKey('dash'))
             return (
               <div className="worklog-row" key={`${row.workKey}:${String(row.seq)}`}>
                 <span className="wr-time">{timeText ?? t(newsroomKey('dash'))}</span>

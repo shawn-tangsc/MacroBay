@@ -528,8 +528,8 @@ describe('巳蛇 · 最近工作记录面板（真实 agentHall 数据）', () =
     expect(rows[2]!.querySelector('.wr-time')?.textContent).toBe('12-22 23:00')
     expect(rows[2]!.querySelector('.wr-who')?.textContent).toBe('苍鳞')
     expect(rows[2]!.querySelector('.worklog-st.st-failed')?.textContent).toBe('失败')
-    expect(rows[3]!.querySelector('.wr-msg')?.textContent).toBe('未记录标题')
-    expect(rows[3]!.querySelector('.worklog-st.st-refused')?.textContent).toBe('已驳回')
+    expect(rows[3]!.querySelector('.wr-msg')?.textContent).toBe('—')
+    expect(rows[3]!.querySelector('.worklog-st.st-refused')?.textContent).toBe('已拒绝')
     // 只读：行里没有按钮；不印文案键名。
     expect(el.querySelector('#workLogPanel .worklog-row button')).toBeNull()
     expect(el.querySelector('#workLogPanel')?.textContent ?? '').not.toContain('workLog.')
@@ -540,8 +540,32 @@ describe('巳蛇 · 最近工作记录面板（真实 agentHall 数据）', () =
     let fail = false
     let calls = 0
     let emit: (() => void) | undefined
+    let boardCalls = 0
+    let runtimeCalls = 0
+    let candidateCalls = 0
     const client = clientOf({
       rows: [],
+      board: async () => {
+        boardCalls += 1
+        return { state: 'available' as const, rows: [], counts: { drafting: 0, published: 0 } }
+      },
+      runtime: async () => {
+        runtimeCalls += 1
+        return { state: 'available' as const, orders: [] }
+      },
+      candidateBoard: async () => {
+        candidateCalls += 1
+        return {
+          state: 'available' as const,
+          board: {
+            pools: {
+              material: { items: [], counts: { writable: 0, total: 0 } },
+              view: { items: [], counts: { writable: 0, total: 0 } }
+            },
+            gateStrip: [], recentDecision: null
+          }
+        }
+      },
       listWorkLogs: async () => {
         calls += 1
         return fail
@@ -564,11 +588,21 @@ describe('巳蛇 · 最近工作记录面板（真实 agentHall 数据）', () =
     expect(el.querySelector('#workLogPanel .state-view[data-state="error"]')?.textContent).toContain('这次没读到工作记录')
     const retry = el.querySelector('#workLogPanel .state-view__action') as HTMLElement | null
     expect(retry).not.toBeNull()
+    const countsBeforeRetry = { board: boardCalls, runtime: runtimeCalls, candidate: candidateCalls }
     fail = false
     act(() => { retry?.click() })
     await settle()
     expect(calls).toBe(3)
+    // 重试只重读工作记录：发帖列表/运行态/候选池调用次数不变。
+    expect({ board: boardCalls, runtime: runtimeCalls, candidate: candidateCalls }).toEqual(countsBeforeRetry)
     expect(el.querySelector('#workLogPanel .state-view[data-state="empty"]')).not.toBeNull()
+  })
+
+  it('加载态用工作记录专属文案', async () => {
+    const pending = new Promise<never>(() => {})
+    const el = renderPage(clientOf({ rows: [], listWorkLogs: () => pending }))
+    await settle()
+    expect(el.querySelector('#workLogPanel .loading-state')?.textContent).toContain('正在读取工作记录…')
   })
 })
 

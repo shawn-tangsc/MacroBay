@@ -31,13 +31,13 @@ export const newsroomText = {
     },
     worklog: {
       title: '最近工作记录',
+      loading: '正在读取工作记录…',
       empty: '还没有工作记录',
       error: '这次没读到工作记录',
       actorUnknown: '未记录角色',
-      titleMissing: '未记录标题',
       status: {
-        queued: '排队中', running: '进行中', succeeded: '已完成',
-        failed: '失败', stopped: '已停止', refused: '已驳回', skipped: '已跳过', unknown: '未记录状态'
+        queued: '已排队', running: '进行中', succeeded: '已完成',
+        failed: '失败', stopped: '已中止', refused: '已拒绝', skipped: '已跳过', unknown: '未记录状态'
       }
     },
     handoff: {
@@ -258,13 +258,13 @@ export const newsroomText = {
     },
     worklog: {
       title: 'Recent work log',
+      loading: 'Loading work records…',
       empty: 'No work entries yet',
       error: "Couldn't read the work log",
       actorUnknown: 'Role not recorded',
-      titleMissing: 'No title recorded',
       status: {
-        queued: 'Queued', running: 'Running', succeeded: 'Done',
-        failed: 'Failed', stopped: 'Stopped', refused: 'Refused', skipped: 'Skipped', unknown: 'Status unknown'
+        queued: 'Queued', running: 'Running', succeeded: 'Succeeded',
+        failed: 'Failed', stopped: 'Abandoned', refused: 'Refused', skipped: 'Skipped', unknown: 'Status unknown'
       }
     },
     handoff: {
