@@ -35,11 +35,11 @@ const cellEnabledIo = {
  * 核心指标钟表：直接复用看板那一个 `ClockCardSlot`（`ClockCard`），数据走看板同一组读口。
  *
  * 四类名字牌是真按钮：悬停 / 聚焦弹出与看板相同的浮层（下一期、已发布值、盘口）。
- * 打开关键指标抽屉只走卡自带的日历入口（与看板同一颗图标）；工作台不再额外加第二颗。
- * 工作台只负责外框标题与按容器等比缩放；卡本身一个像素都不重画。
+ * 工作台里的钟表只做展示：卡自带的日历入口也不渲染（用户 2026-12-23 确认不要），
+ * 不接任何抽屉；工作台只负责外框标题与按容器等比缩放，卡本身一个像素都不重画。
  */
-export function OxWorkbenchClock(props: Readonly<{ text: OxWorkbenchText['clock']; onOpen?: () => void }>): ReactElement {
-  const { text, onOpen } = props
+export function OxWorkbenchClock(props: Readonly<{ text: OxWorkbenchText['clock'] }>): ReactElement {
+  const { text } = props
   const language = useShellLanguage()
   const locale = language === 'en-US' ? 'en-US' : 'zh-CN'
   const timeZone = useShellTimeZone()
@@ -127,7 +127,7 @@ export function OxWorkbenchClock(props: Readonly<{ text: OxWorkbenchText['clock'
       </div>
       <div className="clock-area" id="clockArea" ref={areaRef}>
         <div className="clock-scale" id="clockScale" ref={wrapRef}>
-          <div className={onOpen === undefined ? 'ox-clock-card ox-clock-no-action' : 'ox-clock-card'} ref={cardRef}>
+          <div className="ox-clock-card" ref={cardRef}>
             <ClockCardSlot
               locale={locale}
               text={{ policyPath: policyPathText[locale] }}
@@ -140,9 +140,10 @@ export function OxWorkbenchClock(props: Readonly<{ text: OxWorkbenchText['clock'
               reloadPolicy={policyPathRead.reload}
               probability={probability}
               fed={fed}
-              onOpenDrawer={() => onOpen?.()}
+              onOpenDrawer={() => undefined}
               resolveKey={resolveKey}
               readCalendarMonth={readCalendarMonth}
+              hideCalendarAction
             />
           </div>
         </div>

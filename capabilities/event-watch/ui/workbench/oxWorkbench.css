@@ -462,7 +462,6 @@
 .ox-wb-land .evd-more{padding-top:5px;padding-bottom:5px}
 .ox-wb-land .evd-h{padding-top:2px}
 .ox-wb-land .cal-cell ul{max-height:12px}
-.ox-workbench .ox-clock-card.ox-clock-no-action .mi-clock__action{display:none}
 .ox-workbench .crew-tabs{display:none}
 .ox-wb-port .main{
   grid-template-columns:420px minmax(0,1fr) 304px;

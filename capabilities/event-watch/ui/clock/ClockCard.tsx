@@ -142,7 +142,7 @@ export type ClockCardText = Readonly<{
   enableSource: string
 }>
 
-export function ClockCard({ model, text, actionLabelKey, onOpenDetail, onOpenCalendar, resolveText, policyState, onOpenPolicySources, policyNotice }: Readonly<{
+export function ClockCard({ model, text, actionLabelKey, onOpenDetail, onOpenCalendar, resolveText, policyState, onOpenPolicySources, policyNotice, hideCalendarAction = false }: Readonly<{
   model: ClockCardModel
   /** 政策那一块的状态：读到就正常画牌；未启用/读不到都只影响这一块，别的牌照旧。 */
   policyState?: 'disabled' | 'unreadable'
@@ -159,6 +159,8 @@ export function ClockCard({ model, text, actionLabelKey, onOpenDetail, onOpenCal
   onOpenDetail: () => void
   onOpenCalendar: () => void
   resolveText: (key: string) => string
+  /** 宿主不需要卡片自带的日历入口时（如只做展示的工作台）整个按钮不渲染，不留一个隐藏的假控件。 */
+  hideCalendarAction?: boolean
 }>): React.ReactElement {
   const notice = policyNotice
     ?? (policyState === undefined ? undefined : {
@@ -292,9 +294,9 @@ export function ClockCard({ model, text, actionLabelKey, onOpenDetail, onOpenCal
       })}
 
       {/* 叠在右上角：绝对定位，不挤动卡内任何计算值。点击复用「请求序号 → 打开抽屉」那条路。 */}
-      <div className="mi-clock__action">
+      {hideCalendarAction ? null : <div className="mi-clock__action">
         <IconButton ariaLabelKey={actionLabelKey} icon={Calendar} size="sm" variant="overlay" resolveText={resolveText} onSelect={onOpenCalendar} />
-      </div>
+      </div>}
 
       {/* 政策块的降级说明：**看得见**的一行（不是只藏在 ⓘ 里），未启用时还带一条去设置的路。
           只在政策那一块表达：主位与另外三块牌照常画。 */}

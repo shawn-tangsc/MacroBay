@@ -31,7 +31,7 @@ type ClockFact = Parameters<typeof clockScheduleMetrics>[0]['facts'][number]
  */
 export function ClockCardSlot({
   locale, text, today, nowIso, events, facts, reading: input_reading, policyUnavailable, reloadPolicy,
-  probability, fed, onConfigureSources, onManageSource, onOpenDrawer, resolveKey, slot, readCalendarMonth
+  probability, fed, onConfigureSources, onManageSource, onOpenDrawer, resolveKey, slot, readCalendarMonth, hideCalendarAction = false
 }: Readonly<{
   locale: 'zh-CN' | 'en-US'
   text: Readonly<{ policyPath: ClockPolicyPathCopy }>
@@ -57,6 +57,8 @@ export function ClockCardSlot({
   readCalendarMonth?: (month: string, asOf: string) => Promise<MarketCalendarMonthRead | null>
   /** 右栏那一格的挂点：给了就 portal 过去（页面层级不再被撑开）。 */
   slot?: HTMLDivElement | null
+  /** 不渲染卡自带的日历入口（工作台只展示，不要这个按钮）。 */
+  hideCalendarAction?: boolean
 }>): React.ReactElement {
   const reading = input_reading
   /**
@@ -109,6 +111,7 @@ export function ClockCardSlot({
     actionLabelKey="pages.intelligence.portal.calendarCard.openCalendar"
     onOpenDetail={onOpenDrawer}
     onOpenCalendar={onOpenDrawer}
+    hideCalendarAction={hideCalendarAction}
     resolveText={resolveKey}
     {...policyPresentation({
       text, probability, fed, unavailable: policyUnavailable, reloadPolicy, resolveKey,

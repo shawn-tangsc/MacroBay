@@ -34,7 +34,7 @@ function fitOf(width: number, height: number): Fit {
 }
 
 /** 丑牛 · 事件工作台（页签页与殿里 full 抽屉共用同一份内容）。 */
-export function OxWorkbenchScreen(props: Readonly<{ onOpenClock?: () => void }>): ReactElement {
+export function OxWorkbenchScreen(): ReactElement {
   const t = useOxWorkbenchText()
   const live = useOxWorkbenchLive()
   const active = useOxWorkbenchActive()
@@ -123,7 +123,7 @@ export function OxWorkbenchScreen(props: Readonly<{ onOpenClock?: () => void }>)
             <div className="ox-status"><span className="dot" /><span className="who-mini">{t.clock.name}</span><span id="oxStatus">{t.stage.status[statusIndex]}</span></div>
           </aside>
           <OxWorkbenchCrew animate={animate} reducedMotion={reducedMotion} />
-          <OxWorkbenchClock text={t.clock} {...(props.onOpenClock === undefined ? {} : { onOpen: props.onOpenClock })} />
+          <OxWorkbenchClock text={t.clock} />
           <OxWorkbenchQueuePanel rows={queueRows} state={live.state} onOpen={() => openEvent()} />
           <OxWorkbenchCalendarPanel
             month={live.month}
