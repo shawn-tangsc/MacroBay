@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { migratePostCircleColumns, migratePublishBoardColumns } from './publishBoardMigrations'
 
 import { fillOpenedVersionRow, openPostRow, setPostStateRow } from './publishBoardOpenedPost'
+import { discardEmptyWritingPosts, type EmptyWritingSweepResult } from './emptyWritingSweep'
 import { listPublishBoardPosts } from './publishBoardList'
 import type { PostBoardListData } from '../contracts/postBoardList'
 import { writerDisplayName } from '../agents/writerNames'
@@ -135,6 +136,8 @@ type PublishBoardStoreBase = Readonly<{
   openPost: (input: Readonly<{ id: string; at?: number; originRef?: string; originKind?: 'news' | 'hot-topic' | 'reader' | 'candidate' }>) => 'opened' | 'existing'
   /** 推进数据层状态；行不存在返回 `absent`，不凭空造。 */
   setPostState: (postId: string, state: PublishPostState, nowMs?: number) => 'updated' | 'absent'
+  /** 启动对账：空壳 writing（所有版本 title/body 皆空）→ discarded，picked 候选按现有规则释放回池。 */
+  reconcileEmptyWritingPosts: () => EmptyWritingSweepResult
   /** 发布那一刻补全开单时那行空版本（不插第二行，也不冲掉已写的 timeline）。 */
   fillOpenedVersion: (input: AppendVersionInput) => 'filled' | 'absent'
   /** 追加一版 + 它的证据（同一事务）。已存在 → 返回 `existing`，**不覆盖**。 */
@@ -208,6 +211,7 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
       ...(input.originKind === undefined ? {} : { originKind: input.originKind })
     }),
     setPostState: (postId, state, nowMs) => setPostStateRow(database, postId, state, at(nowMs)),
+    reconcileEmptyWritingPosts: () => discardEmptyWritingPosts(database, now()),
     fillOpenedVersion: (input) => fillOpenedVersionRow(database, input),
 
     appendVersion(input) {

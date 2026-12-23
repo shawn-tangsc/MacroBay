@@ -61,6 +61,21 @@ export function wirePostBoard(input: Readonly<{
   log?: LogFn
 }>): void {
   const board = createPublishBoardStoreIfAvailable(input.dataDir, input.log)
+  // 启动对账（2026-12-24）：收口上一进程遗留的空壳在编稿；只做这一次，不加定时扫描、不叫醒任何 bot。
+  if (board !== undefined) {
+    try {
+      const swept = board.reconcileEmptyWritingPosts()
+      if (swept.discarded.length > 0 || swept.released > 0) {
+        input.log?.('info', 'we-media-empty-writing-discarded', {
+          posts: swept.discarded, released: swept.released
+        })
+      }
+    } catch (error) {
+      input.log?.('warn', 'we-media-empty-writing-sweep-failed', {
+        message: error instanceof Error ? error.message : String(error)
+      })
+    }
+  }
   /**
    * 频道里那条也要有发送者头（2026-12-14 用户「这个推送的巳蛇的头呢」）：取法与通知推送同一处
    * （角色表 → `🐍 巳蛇 · 新闻编辑部`），平台不手写名字，也不把这一行写进记录。
