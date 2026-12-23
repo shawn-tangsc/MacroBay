@@ -15,7 +15,9 @@ import type {
 } from '../contracts/tradeLedger'
 import { compareMoney } from '../domain/money'
 import { reconstructTrades } from '../domain/tradeReconstruction'
-import { fetchTradeData, type SkippedSymbol, type SpotSymbolFetch } from './tradeFetch'
+import {
+  fetchTradeData, type SkippedSymbol, type SpotSymbolFetch, type TradeFetchFailure
+} from './tradeFetch'
 import type { TradeLedgerStore } from './tradeLedgerStore'
 
 export type TradeSyncMode = 'backfill' | 'resync' | 'incremental'
@@ -27,6 +29,7 @@ export type TradeSyncOutcome = Readonly<{
   reasonCodes: readonly ReasonCode[]
   applied: boolean
   skippedSymbols: readonly SkippedSymbol[]
+  failure?: TradeFetchFailure
 }>
 
 export const INCREMENTAL_OVERLAP_MS = 12 * 60 * 60 * 1_000
@@ -288,6 +291,14 @@ export async function syncConnectionTradeData(input: Readonly<{
         resumeTradeId, completedAt: ok || skipped ? input.nowIso : null, updatedAt: input.nowIso
       })
     }
+    // 不再属于当前活跃/已知集合的旧断点行（如早期错误映射的 ETHARS 等）不删除，标记完成后忽略。
+    const activeSymbols = new Set(symbols)
+    for (const state of states) {
+      if (state.symbolKey === '*' || activeSymbols.has(state.symbolKey) || state.completedAt !== null) continue
+      ledger.writeBackfillState({
+        ...state, resumeTradeId: null, completedAt: input.nowIso, updatedAt: input.nowIso
+      })
+    }
   }
 
   try {
@@ -326,7 +337,8 @@ export async function syncConnectionTradeData(input: Readonly<{
       ledger.finishSyncRun(runId, 'failed', counts, input.nowIso, fetched.reasonCodes[0] ?? 'source-unreadable')
       return Object.freeze({
         runId, status: 'failed' as const, counts, reasonCodes: fetched.reasonCodes, applied: false,
-        skippedSymbols: fetched.skippedSymbols
+        skippedSymbols: fetched.skippedSymbols,
+        ...(fetched.failures[0] === undefined ? {} : { failure: fetched.failures[0] })
       })
     }
 

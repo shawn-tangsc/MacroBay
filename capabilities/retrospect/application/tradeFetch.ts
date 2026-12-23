@@ -38,12 +38,21 @@ export type TradeFetchInput = Readonly<{
   instruments: readonly InstrumentMeta[]
   source: RawRecordSource
   sleep?: (ms: number) => Promise<void>
+  /** 每次实际请求时取签名时间戳（默认 Date.now）；窗口时间仍用 nowMs，避免长批次请求超过 recvWindow。 */
+  requestNowMs?: () => number
 }>
 
 export type SkippedSymbol = Readonly<{
   marketKind: 'spot' | 'derivative'
   symbol: string
   reason: 'unsupported-symbol'
+}>
+
+export type TradeFetchFailure = Readonly<{
+  endpointId: string
+  symbol: string | null
+  exchangeCode: string | null
+  reason: ReasonCode
 }>
 
 export type TradeFetchResult = Readonly<{
@@ -54,6 +63,8 @@ export type TradeFetchResult = Readonly<{
   incomes: readonly IncomeRecord[]
   /** 交易所明确拒绝的标的（unsupported-symbol）：该标的本轮跳过但不拖垮整批回补。 */
   skippedSymbols: readonly SkippedSymbol[]
+  /** 失败请求定位信息（首个失败；不含响应正文与凭据）。 */
+  failures: readonly TradeFetchFailure[]
 }>
 
 type PageContext = Readonly<{
@@ -67,7 +78,13 @@ type PageContext = Readonly<{
     query: Readonly<Record<string, string>>) => Promise<EndpointCallResult>
 }>
 
-type RawPage = Readonly<{ raw: unknown }> | Readonly<{ failure: ReasonCode }>
+type RawPageFailure = Readonly<{
+  failure: ReasonCode
+  endpointId: string
+  symbol: string | null
+  exchangeCode: string | null
+}>
+type RawPage = Readonly<{ raw: unknown }> | RawPageFailure
 
 function tradeFailureReason(definition: ExchangeDefinition, result: EndpointCallResult): ReasonCode {
   if (result.ok) return 'unknown'
@@ -116,20 +133,40 @@ async function fetchPagesInWindow(
   for (let pageIndex = 0; pageIndex < MAX_PAGES_PER_WINDOW; pageIndex += 1) {
     const query = queryFor(context.endpoint, window, cursor, pageIndex)
     const result = await context.request(context.endpoint, context.nativeInstrumentId, query)
-    if (!result.ok) return [...pages, { failure: tradeFailureReason(context.definition, result) }]
+    if (!result.ok) {
+      return [...pages, {
+        failure: tradeFailureReason(context.definition, result),
+        endpointId: context.endpoint.id,
+        symbol: context.nativeInstrumentId ?? null,
+        exchangeCode: result.exchangeCode
+      }]
+    }
     pages.push({ raw: result.raw })
     if (paging === undefined) return pages
     const entries = rawEntries(result.raw)
-    if (entries === null) return [...pages, { failure: 'source-unreadable' as const }]
+    if (entries === null) {
+      return [...pages, {
+        failure: 'source-unreadable' as const, endpointId: context.endpoint.id,
+        symbol: context.nativeInstrumentId ?? null, exchangeCode: null
+      }]
+    }
     if (entries.length < paging.limit) return pages
     if (paging.pageParam !== undefined) continue
     const next = paging.nextCursor?.(result.raw) ?? null
     if (next === null) return pages
-    if (seenCursors.has(next)) return [...pages, { failure: 'source-unreadable' as const }]
+    if (seenCursors.has(next)) {
+      return [...pages, {
+        failure: 'source-unreadable' as const, endpointId: context.endpoint.id,
+        symbol: context.nativeInstrumentId ?? null, exchangeCode: null
+      }]
+    }
     seenCursors.add(next)
     cursor = next
   }
-  return [...pages, { failure: 'history-window-truncated' as const }]
+  return [...pages, {
+    failure: 'history-window-truncated' as const, endpointId: context.endpoint.id,
+    symbol: context.nativeInstrumentId ?? null, exchangeCode: null
+  }]
 }
 
 /** 时间窗超过单次上限（如币安现货 myTrades 要求 <24h）时按窗口上限切块，每块独立分页。 */
@@ -163,6 +200,7 @@ export async function fetchTradeData(input: TradeFetchInput): Promise<TradeFetch
   const executions: ExecutionRecord[] = []
   const incomes: IncomeRecord[] = []
   const skippedSymbols: SkippedSymbol[] = []
+  const failures: TradeFetchFailure[] = []
   const rate = definition.rateLimit
   const minIntervalMs = rate.requestsPerWindow > 0 ? rate.windowMs / rate.requestsPerWindow : 0
   let nextAllowedAt = 0
@@ -180,11 +218,12 @@ export async function fetchTradeData(input: TradeFetchInput): Promise<TradeFetch
       if (wait > 0) await sleep(wait)
       nextAllowedAt = Date.now() + minIntervalMs
       totalRequests += 1
+      const requestNow = (input.requestNowMs ?? (() => Date.now()))()
       const result = await callReadEndpoint({
         definition,
         endpoint,
         credentials: input.credentials,
-        nowMs,
+        nowMs: Number.isFinite(requestNow) ? requestNow : nowMs,
         fetchImpl: input.fetchImpl,
         afterCredentialProbe: true,
         ...(nativeInstrumentId === undefined ? {} : { nativeInstrumentId }),
@@ -222,6 +261,9 @@ export async function fetchTradeData(input: TradeFetchInput): Promise<TradeFetch
           skippedSymbols.push({ marketKind: context.marketKind, symbol: nativeInstrumentId, reason: 'unsupported-symbol' })
         } else {
           reasons.add(page.failure)
+          failures.push(Object.freeze({
+            endpointId: page.endpointId, symbol: page.symbol, exchangeCode: page.exchangeCode, reason: page.failure
+          }))
         }
         break
       }
@@ -230,6 +272,10 @@ export async function fetchTradeData(input: TradeFetchInput): Promise<TradeFetch
         drafts = definition.tradeData.parseFills(page.raw, context)
       } catch {
         reasons.add('source-unreadable')
+        failures.push(Object.freeze({
+          endpointId: endpoint.id, symbol: nativeInstrumentId ?? null, exchangeCode: null,
+          reason: 'source-unreadable' as const
+        }))
         break
       }
       for (const draft of drafts) {
@@ -264,12 +310,21 @@ export async function fetchTradeData(input: TradeFetchInput): Promise<TradeFetch
     }
     const pages = await fetchEndpointPages(pageContext(endpoint), window, undefined)
     for (const page of pages) {
-      if ('failure' in page) { reasons.add(page.failure); break }
+      if ('failure' in page) {
+        reasons.add(page.failure)
+        failures.push(Object.freeze({
+          endpointId: page.endpointId, symbol: page.symbol, exchangeCode: page.exchangeCode, reason: page.failure
+        }))
+        break
+      }
       let drafts
       try {
         drafts = definition.tradeData.parseIncome(page.raw, context)
       } catch {
         reasons.add('source-unreadable')
+        failures.push(Object.freeze({
+          endpointId: endpoint.id, symbol: null, exchangeCode: null, reason: 'source-unreadable' as const
+        }))
         break
       }
       for (const draft of drafts) {
@@ -353,6 +408,7 @@ export async function fetchTradeData(input: TradeFetchInput): Promise<TradeFetch
     rawRecords: Object.freeze(rawRecords),
     executions: Object.freeze(executions),
     incomes: Object.freeze(incomes),
-    skippedSymbols: Object.freeze(skippedSymbols)
+    skippedSymbols: Object.freeze(skippedSymbols),
+    failures: Object.freeze(failures)
   })
 }

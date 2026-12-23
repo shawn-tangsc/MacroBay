@@ -186,9 +186,12 @@ export function registerRetrospectTradeJobs(
     }
     const reasonCode = `retrospect.trade.${outcome.errorCode}`
     const skipped = SKIPPED_CODES.has(outcome.errorCode)
+    const failure = outcome.failure
+    const failureSuffix = failure === undefined ? ''
+      : ` endpoint=${failure.endpointId}${failure.symbol === null ? '' : ` symbol=${failure.symbol}`}${failure.exchangeCode === null ? '' : ` exchangeCode=${failure.exchangeCode}`}`
     await context.log({
       level: skipped ? 'info' : 'warn',
-      message: `${handlerId} result=${skipped ? 'skipped' : 'failed'} connectionId=${connectionId} reason=${outcome.errorCode}${skippedSuffix}`
+      message: `${handlerId} result=${skipped ? 'skipped' : 'failed'} connectionId=${connectionId} reason=${outcome.errorCode}${failureSuffix}${skippedSuffix}`
     })
     await context.result?.(skipped
       ? { counts: { total: 1, succeeded: 0, failed: 0, skipped: 1 }, reasonCode }

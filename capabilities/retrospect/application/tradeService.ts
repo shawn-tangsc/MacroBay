@@ -26,8 +26,8 @@ import { shouldAdvanceBackfill, syncConnectionTradeData, type TradeSyncMode } fr
 import { createTradeStreamManager } from './tradeStreamManager'
 
 export type TradeSyncOutcome =
-  | Readonly<{ ok: true; skippedSymbols?: readonly import('./tradeFetch').SkippedSymbol[] }>
-  | Readonly<{ ok: false; errorCode: RetrospectCommandErrorCode; skippedSymbols?: readonly import('./tradeFetch').SkippedSymbol[] }>
+  | Readonly<{ ok: true; skippedSymbols?: readonly import('./tradeFetch').SkippedSymbol[]; failure?: import('./tradeFetch').TradeFetchFailure }>
+  | Readonly<{ ok: false; errorCode: RetrospectCommandErrorCode; skippedSymbols?: readonly import('./tradeFetch').SkippedSymbol[]; failure?: import('./tradeFetch').TradeFetchFailure }>
 
 export type TradeService = Readonly<{
   syncConnectionTrades: (connectionId: string, mode: TradeSyncMode) => Promise<TradeSyncOutcome>
@@ -235,11 +235,9 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
           deps.log?.('info', 'retrospect.trades.synced', {
             connectionId, exchangeId: record.exchangeId, mode: effectiveMode,
             fetched: outcome.counts.fetched, inserted: outcome.counts.inserted,
-            ...(outcome.skippedSymbols.length === 0 ? {} : {
-              skipped: outcome.skippedSymbols.length, skippedSymbols: outcome.skippedSymbols
-            })
+            ...(outcome.skippedSymbols.length === 0 ? {} : { skipped: outcome.skippedSymbols.length, skippedSymbols: outcome.skippedSymbols })
           })
-          return { ok: true, ...(outcome.skippedSymbols.length === 0 ? {} : { skippedSymbols: outcome.skippedSymbols }) }
+          return { ok: true, ...(outcome.skippedSymbols.length === 0 ? {} : { skippedSymbols: outcome.skippedSymbols }), ...(outcome.failure === undefined ? {} : { failure: outcome.failure }) }
         }
         const errorCode = outcome.reasonCodes[0] ?? 'source-unreadable'
         await deps.writeHealth(connectionId, (previous) => Object.freeze({
@@ -247,12 +245,10 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
           lastError: Object.freeze({ code: errorCode, at: checkedAt })
         }))
         deps.log?.('warn', 'retrospect.trades.sync-failed', {
-          connectionId, exchangeId: record.exchangeId, mode: effectiveMode, reason: errorCode
+          connectionId, exchangeId: record.exchangeId, mode: effectiveMode, reason: errorCode,
+          ...(outcome.failure === undefined ? {} : { endpoint: outcome.failure.endpointId, symbol: outcome.failure.symbol, exchangeCode: outcome.failure.exchangeCode })
         })
-        return {
-          ok: false, errorCode,
-          ...(outcome.skippedSymbols.length === 0 ? {} : { skippedSymbols: outcome.skippedSymbols })
-        }
+        return { ok: false, errorCode, ...(outcome.skippedSymbols.length === 0 ? {} : { skippedSymbols: outcome.skippedSymbols }), ...(outcome.failure === undefined ? {} : { failure: outcome.failure }) }
       } catch {
         const errorCode = 'source-unreadable' as const
         await deps.writeHealth(connectionId, (previous) => Object.freeze({

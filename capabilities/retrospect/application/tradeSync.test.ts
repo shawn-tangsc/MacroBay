@@ -350,6 +350,57 @@ describe('交易同步服务（B3-2）', () => {
     ledger.close()
   })
 
+  it('每个请求的签名时间戳重新取当前时刻，长批次不会沿用固定 nowMs 超过 recvWindow', async () => {
+    let tick = 1_000_000
+    const stamps: string[] = []
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url)
+      const stamp = url.searchParams.get('timestamp')
+      if (stamp !== null) stamps.push(stamp)
+      return fakeResponse([])
+    }) as unknown as typeof fetch
+    const result = await fetchTradeData({
+      definition: binanceExchangeDefinition, connectionId: 'binance-primary', nowIso: NOW_1, nowMs: Date.parse(NOW_1),
+      credentials: { apiKey: 'k', apiSecret: 's' }, instruments: [BINANCE_INSTRUMENTS[0]!],
+      windows: { spot: null, derivative: { startMs: Date.parse(NOW_1) - 30 * DAY_MS, endMs: Date.parse(NOW_1) } },
+      spotSymbols: [{ symbol: 'BTCUSDT', window: null, initialCursor: '0' }],
+      derivativeSymbols: [], source: 'rest-backfill', sleep: async () => undefined,
+      fetchImpl, requestNowMs: () => { tick += 1_000; return tick }
+    })
+    expect(result.ok).toBe(true)
+    expect(stamps.length).toBeGreaterThanOrEqual(2)
+    expect(stamps[0]).toBe('1001000')
+    expect(stamps[1]).toBe('1002000')
+    expect(stamps[0]).not.toBe(String(Date.parse(NOW_1)))
+  })
+
+  it('不再活跃的旧现货断点行被标记完成并忽略，不再卡住覆盖/队列', async () => {
+    const ledger = createTradeLedgerStore(fileOf())
+    ledger.writeBackfillState({
+      connectionId: 'binance-primary', exchangeId: 'binance', marketKind: 'spot', symbolKey: 'ETHARS',
+      earliestTradeId: null, earliestAt: null, resumeTradeId: '0', completedAt: null, updatedAt: NOW_1
+    })
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url.includes('/api/v3/myTrades') || url.includes('/fapi/v1/userTrades') || url.includes('/fapi/v1/income')) {
+        return fakeResponse([])
+      }
+      throw new Error(`unexpected ${url}`)
+    }) as unknown as typeof fetch
+    const outcome = await syncConnectionTradeData({
+      connectionId: 'binance-primary', exchangeId: 'binance', definition: binanceExchangeDefinition,
+      credentials: { apiKey: 'k', apiSecret: 's' }, instruments: BINANCE_INSTRUMENTS, ledger,
+      activeSymbols: { spot: ['BTCUSDT'], derivative: [] },
+      fetchImpl, nowIso: NOW_1, mode: 'backfill', sleep: async () => undefined
+    })
+    expect(outcome.status).toBe('succeeded')
+    const stale = ledger.readBackfillStates('binance-primary', 'spot').find((state) => state.symbolKey === 'ETHARS')!
+    expect(stale.completedAt).toBe(NOW_1)
+    expect(ledger.readBackfillStates('binance-primary', 'spot').find((state) => state.symbolKey === 'BTCUSDT')?.completedAt)
+      .toBe(NOW_1)
+    ledger.close()
+  })
+
   it('成交抓取失败原因具体化：-1121 记 unsupported-symbol（该标的跳过不拖垮整批），-1104 记 invalid-request', async () => {
     const instruments = [BINANCE_INSTRUMENTS[0]!]
     const callWith = (status: number, body: unknown, pathOnly?: string): typeof fetch => (async (input: RequestInfo | URL) => {
@@ -375,6 +426,9 @@ describe('交易同步服务（B3-2）', () => {
     })
     expect(invalid.ok).toBe(false)
     expect(invalid.reasonCodes).toEqual(['invalid-request'])
+    expect(invalid.failures[0]).toEqual({
+      endpointId: 'binance.spot-fills', symbol: 'ETHARS', exchangeCode: '-1104', reason: 'invalid-request'
+    })
   })
 
   it('游标分页：满页后带 fromId 取下一页，后续页不再带窗口参数；三条成交全部入库', async () => {
@@ -775,6 +829,49 @@ describe('交易同步服务（B3-2）', () => {
       expect(health?.tradeSyncComplete).toBe(true)
       expect(health?.lastResyncAt).toBeNull()
       expect(health?.lastError).toBeNull()
+    } finally {
+      service.close()
+    }
+  })
+
+  it('tradeService 失败日志带 endpoint/symbol/exchangeCode 且 health.lastError 为具名 invalid-request', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'retrospect-sync-fail-log-'))
+    dirs.push(dir)
+    let health: import('./healthStore').ConnectionHealthRecord | undefined
+    const logs: Array<Record<string, unknown>> = []
+    const record = {
+      connectionId: 'binance-primary', exchangeId: 'binance', displayName: 'Binance', enabled: true,
+      credentialRef: { ownerType: 'platform' as const, ownerId: 'retrospect' as const, namespace: 'exchange-credentials' as const },
+      syncPolicy: null, tradeSyncEnabled: true, createdAt: NOW_1, updatedAt: NOW_1
+    }
+    const service = createTradeService({
+      dataDir: dir, now: () => NOW_1,
+      log: (level, event, fields) => { logs.push({ level, event, ...(fields ?? {}) }) },
+      fetchImpl: (async (input: RequestInfo | URL) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+        if (url.includes('/fapi/v1/userTrades')) return fakeResponse({ code: -1104, msg: 'Not all sent parameters were read.' }, 400)
+        if (url.includes('/api/v3/myTrades') || url.includes('/fapi/v1/income')) return fakeResponse([])
+        throw new Error(`unexpected ${url}`)
+      }) as unknown as typeof fetch,
+      connectionStore: {
+        read: async () => ({ schemaVersion: 1, syncDefaults: { policy: 'balanced' as const }, connections: [record] }),
+        write: async () => undefined
+      } as never,
+      credentialStore: { readFields: async () => ({ ok: true as const, fields: { apiKey: 'k', apiSecret: 's' } }) } as never,
+      writeHealth: async (_connectionId, mutate) => { health = mutate(health) }
+    })
+    const instruments = createInstrumentMetadataStore(join(dir, 'retrospect.sqlite'))
+    instruments.replace('binance', BINANCE_INSTRUMENTS, NOW_1)
+    instruments.close()
+    try {
+      const outcome = await service.syncConnectionTrades('binance-primary', 'backfill')
+      expect(outcome.ok).toBe(false)
+      expect(health?.lastError?.code).toBe('invalid-request')
+      const failedLog = logs.find((entry) => entry.event === 'retrospect.trades.sync-failed')
+      expect(failedLog).toMatchObject({
+        reason: 'invalid-request', endpoint: 'binance.derivative-fills', symbol: 'ETHUSDT', exchangeCode: '-1104'
+      })
+      expect(JSON.stringify(logs)).not.toMatch(/apiKey|apiSecret|secret-value|signature/u)
     } finally {
       service.close()
     }

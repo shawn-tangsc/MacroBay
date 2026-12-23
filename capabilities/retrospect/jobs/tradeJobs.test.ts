@@ -187,6 +187,25 @@ describe('交易任务定义与注册（B3-3a）', () => {
       message: 'retrospect.trade-sync result=failed connectionId=okx-primary reason=source-unreadable'
     }])
 
+    const detailedService = serviceOf({
+      syncTrades: vi.fn(async () => ({
+        ok: false as const, errorCode: 'invalid-request' as const,
+        failure: {
+          endpointId: 'binance.derivative-fills', symbol: '0GUSDT', exchangeCode: '-1104',
+          reason: 'invalid-request' as const
+        }
+      }))
+    })
+    const fakeDetail = fakeRuntime()
+    registerRetrospectTradeJobs(detailedService, fakeDetail.runtime)
+    const detail = contextOf('run-failure-detail')
+    await fakeDetail.handlers.get('retrospect.trade-sync')!({ connectionId: 'binance-primary' }, detail.context)
+    expect(detail.logs).toEqual([{
+      level: 'warn',
+      message: 'retrospect.trade-sync result=failed connectionId=binance-primary reason=invalid-request endpoint=binance.derivative-fills symbol=0GUSDT exchangeCode=-1104'
+    }])
+    expect(detail.logs).toHaveLength(1)
+
     const skippedService2 = serviceOf({
       syncTrades: vi.fn(async () => ({
         ok: true as const,
