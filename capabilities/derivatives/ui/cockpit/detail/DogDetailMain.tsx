@@ -76,8 +76,8 @@ export function DogDetailMain(): React.JSX.Element {
           </div>
           <div className="lantern" aria-hidden="true" />
           <div className="scene-tag"><span className="dot" />{resolve(runtimeRunning ? 'dogDetail.sceneTagDuty' : 'dogDetail.sceneTag')}</div>
+          <DogDetailWorkLog />
         </div>
-        <DogDetailWorkLog />
         <div className="dog-status">
           <span className="dot" /><span className="who-mini">{resolve('dogDetail.dogName')}</span>
           <span id="dogStatus">{statusText}</span>

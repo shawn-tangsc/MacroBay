@@ -7,7 +7,8 @@
 
 .zd-root .main { position: relative; }
 
-/* 竖版：两列名单纳入左栏滚动流（工作记录在照片下方），原 376 高不变。 */
+/* 竖版：两列名单纳入左栏滚动流；376 → 270，腾出的高度全部给下方成交密集带（#m-vp flex 撑满）。
+   工作记录叠在照片下部，不占左栏流高度；横屏第三列仍走原布局。 */
 .zd-root:not(.zd-land) .stage-panel .right-lists {
   display: flex;
   flex-direction: column;
@@ -21,12 +22,16 @@
   left: auto;
   top: auto;
   width: auto;
-  height: 376px;
+  height: 270px;
   min-height: 0;
   margin: 0;
-  flex: 0 0 376px;
+  flex: 0 0 270px;
 }
-.zd-root:not(.zd-land) .stage-panel #m-vp { margin-top: 8px; }
+.zd-root:not(.zd-land) .stage-panel #m-vp {
+  flex: 1 1 auto;
+  min-height: 250px;
+  margin-top: 8px;
+}
 
 /* 横屏：第三列由 right-lists 自己排（flex 1.05 / 1.35 与设计一致）。 */
 .zd-root.zd-land .main > .right-lists #m-live,
@@ -237,16 +242,10 @@
 .zd-root .stage-panel::-webkit-scrollbar-thumb { background: var(--zd-scroll); border-radius: 999px; }
 .zd-root:not(.zd-land) .stage-panel > * { flex: 0 0 auto; }
 
-/* 横屏：第三列名单仍由 right-lists 自己排；左栏把工作记录纳入滚动，尺寸不变。 */
+/* 横屏：第三列名单仍由 right-lists 自己排（绝对定位回 main 第三列）；stage-panel 恢复原网格。 */
 .zd-root.zd-land .stage-panel {
   position: static;
-  grid-template-rows: auto auto auto auto minmax(209px, 1fr);
-  align-content: start;
 }
-.zd-root.zd-land .stage-panel .zd-worklog { grid-column: 1; grid-row: 2; margin: 0 0 0 10px; }
-.zd-root.zd-land .stage-panel .dog-status { grid-column: 1; grid-row: 3; margin: 0 0 0 10px; align-self: start; }
-.zd-root.zd-land .stage-panel .duty { grid-column: 1; grid-row: 4; margin: 0 0 0 10px; align-self: start; }
-.zd-root.zd-land .stage-panel #m-vp { grid-column: 1; grid-row: 5; margin: 0 0 0 10px; min-height: 209px; display: flex; flex-direction: column; }
 .zd-root.zd-land .stage-panel .right-lists {
   position: absolute;
   right: 12px;
@@ -260,12 +259,18 @@
   min-width: 0;
 }
 
-/* 工作记录块（2026-12-24 规格 v1）：照片下方、值班条上方；370/368×164，首屏 3 条可滚。 */
+/* 工作记录块（2026-12-24 用户改落位）：叠在照片下部；370/368×164，首屏 3 条可滚。
+   照片左下角 scene-tag 上移让位（8 底距 + 164 工作记录 + 8 间距 = 180）。 */
+.zd-root .scene-tag { bottom: 180px; }
+.zd-root.zd-land .zd-worklog { left: 10px; right: 0; }
 .zd-root .zd-worklog {
-  position: relative;
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
   z-index: 3;
   flex: none;
-  margin: 8px 10px 0;
+  margin: 0;
   overflow: hidden;
   border-radius: 14px;
   border: 1px solid var(--zd-c20);
