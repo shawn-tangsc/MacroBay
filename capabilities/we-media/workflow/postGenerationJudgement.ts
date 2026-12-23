@@ -62,6 +62,19 @@ const humanEventKindOf = (value: string | undefined): string | undefined => {
   return EVENT_KIND_TEXT[value.trim().toLowerCase()] ?? '其他事件'
 }
 
+/** 申猴确认状态原值 → 写稿口径（原值保留在括号里；缺字段给「未记录」，未知原值照实显示）。 */
+const CONFIRMATION_TEXT: Readonly<Record<string, string>> = {
+  official: '已确认（官方原文/官方账号发布）',
+  'multi-source': '已确认（两个及以上互相独立来源报道）',
+  rumor: '未确认（单一来源、匿名信源或未经证实）'
+}
+const confirmationLineOf = (value: string | undefined): string => {
+  const raw = value?.trim() ?? ''
+  if (raw === '') return '确认状态：未记录'
+  const label = CONFIRMATION_TEXT[raw.toLowerCase()]
+  return label === undefined ? `确认状态：未识别（原值 ${raw}）` : `确认状态：${label}（${raw}）`
+}
+
 /** 判读字段 → 一行一项（字段名与 `get_news_material` 的返回同一套，不另起词）。 */
 export function judgementTextOf(materials: PostNewsMaterialView): string {
   const text = materials.text
@@ -83,6 +96,7 @@ export function judgementTextOf(materials: PostNewsMaterialView): string {
     lineOf('读数矛盾', flag('reading_contradiction')),
     lineOf('什么情况下会变', text['invalidation']),
     lineOf('经济影响', text['economic_impact']),
+    confirmationLineOf(text['confirmation']),
   ].filter((line): line is string => line !== undefined).join('\n')
 }
 
@@ -188,4 +202,3 @@ export function readJudgementOf(dataDir: string, material: PostGenerationMateria
     }
   }
 }
-

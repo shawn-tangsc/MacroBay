@@ -140,7 +140,9 @@ export const weMediaDeputyRoles: readonly WeMediaRoleRow[] = Object.freeze([
     tools: [
       'get_news_material', 'get_news_sentiment_item', 'get_latest_conclusion', 'get_cross_asset_snapshot',
       'get_macro_market_snapshot', 'get_daily_pulse', 'get_evidence_excerpt', 'query_macro_calendar',
-      'get_policy_path', 'get_source_health'
+      'get_policy_path', 'get_source_health',
+      // 2026-12-24 r55：博主帖观点/争议素材（只读、不评分/不判读；引用须署名 @handle 与原帖链接）。
+      'get_blogger_posts'
     ],
     builtinTools: ['web_fetch', 'web_search'],
     order: '0606',

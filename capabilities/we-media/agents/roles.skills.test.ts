@@ -1,5 +1,5 @@
-import { existsSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
@@ -7,6 +7,18 @@ import { describe, expect, it } from 'vitest'
 import { weMediaDeputyRoles, weMediaLeadRole } from './roles'
 
 const here = dirname(fileURLToPath(import.meta.url))
+const packageRoot = resolve(here, '..')
+
+function sourceFiles(dir: string): string[] {
+  const files: string[] = []
+  for (const name of readdirSync(dir)) {
+    if (name === 'node_modules' || name === 'generated') continue
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) files.push(...sourceFiles(path))
+    else if (/\.(ts|tsx|mts)$/u.test(name) && !/\.test\./u.test(name)) files.push(path)
+  }
+  return files
+}
 
 describe('巳蛇候选初读技能与工具提示', () => {
   it('weMediaLeadRole 挂上 publish-candidate-gate 技能，并提示初读与挑选工具；小弟不挂', () => {
@@ -25,5 +37,71 @@ describe('巳蛇候选初读技能与工具提示', () => {
 
   it('技能目录 publish-candidate-gate/SKILL.md 存在', () => {
     expect(existsSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'))).toBe(true)
+  })
+})
+
+describe('博主帖只读观点/争议素材（E4，2026-12-24）', () => {
+  it('巳蛇与苍鳞的工具表都含 get_blogger_posts', () => {
+    expect(weMediaLeadRole.tools).toContain('get_blogger_posts')
+    const canglin = weMediaDeputyRoles.find((role) => role.zodiacKey === 'material-canglin')
+    expect(canglin?.tools).toContain('get_blogger_posts')
+  })
+
+  it('三本技能都写明博主帖只作观点/争议素材与引用要求，素材单带确认状态', () => {
+    const material = readFileSync(resolve(here, '../skills/publish-material/SKILL.md'), 'utf8')
+    expect(material).toContain('get_blogger_posts')
+    expect(material).toContain('观点／争议素材')
+    expect(material).toContain('@handle')
+    expect(material).toContain('发布时间')
+    expect(material).toContain("textState='unreadable'")
+    expect(material).toContain('不进 `news_material`、不评新闻分')
+    expect(material).toContain('确认状态')
+    expect(material).toContain('未记录')
+    const write = readFileSync(resolve(here, '../skills/publish-write/SKILL.md'), 'utf8')
+    expect(write).toContain('确认状态按素材单／申猴判读的「确认状态」写')
+    expect(write).toContain('博主帖只能当观点／争议素材')
+    expect(write).toContain('@handle 与原帖链接')
+    const review = readFileSync(resolve(here, '../skills/publish-review/SKILL.md'), 'utf8')
+    expect(review).toContain('确认状态核对')
+    expect(review).toContain('博主帖引用核对')
+    expect(review).toContain('argument-unsound')
+  })
+})
+
+describe('E5 不混入边界（2026-12-24）', () => {
+  it('we-media 源码不 import event-trade，也不含申猴交接/读者推送读口', () => {
+    const forbidden = [
+      /@capabilities\/event-trade/u,
+      /eventTradeReadPorts/u,
+      /queryMonkeyHandoffs/u,
+      /querySuddenEventHandoffs/u,
+      /monkeyHandoff/u,
+      /intelligence\.monkey\.handoff/u,
+      /readerPush/u,
+      /reader-push/u
+    ]
+    const hits: string[] = []
+    for (const file of sourceFiles(packageRoot)) {
+      const source = readFileSync(file, 'utf8')
+      for (const pattern of forbidden) {
+        if (pattern.test(source)) hits.push(`${file} :: ${pattern}`)
+      }
+    }
+    expect(hits).toEqual([])
+  })
+
+  it('角色工具表不含交接单、线索决定或读者推送稿工具', () => {
+    const forbidden = /handoff|monkey|eventTrade|event_trade|readerPush|reader_push|leadDecision/iu
+    for (const role of [weMediaLeadRole, ...weMediaDeputyRoles]) {
+      for (const tool of role.tools) {
+        expect(tool, `${role.zodiacKey} 的工具表混入了 ${tool}`).not.toMatch(forbidden)
+      }
+    }
+  })
+
+  it('we-media 只从 intelligence 的 readPorts 取 postNewsReadPort', () => {
+    const runtime = readFileSync(resolve(here, '../entry/configureWeMediaRuntime.ts'), 'utf8')
+    const keys = [...runtime.matchAll(/readPorts\.get(?:<[^>]*>)?\(\s*'([^']+)'\s*\)/gu)].map((match) => match[1])
+    expect([...new Set(keys)]).toEqual(['intelligence'])
   })
 })
