@@ -1,39 +1,12 @@
 /*
  * 丑牛工作台的钟表外框。
  *
- * 卡本体与看板是同一个组件（`ClockCard`，样式在 `clockCard.css`）：四类光字牌、悬停浮层、
- * 中心表盘、流光都已由那一份提供。这里只做两件工作台独有的事：
- * 1. 按工作台的暗色调给卡换上本页 token；
- * 2. 给外层缩放容器一个固定 252×248 的盒子（缩放由 OxWorkbenchClock 按容器尺寸写 transform）。
- * 不再重画卡里的任何几何、颜色或交互。
+ * 卡本体与看板是同一个组件（`ClockCard`，样式全在 `clockCard.css`）：颜色、圆角、描边、
+ * 光字牌、悬停浮层、中心表盘与流光都由那一份定义。这里只做两件不碰卡内部的事：
+ * 1. 给缩放容器一个固定 252×248 的盒子（缩放由 OxWorkbenchClock 按容器尺寸写 transform）；
+ * 2. 把卡片字体恢复成应用根字体——工作台页面自己的字体栈不作用于这张共享卡。
+ * 不再覆盖卡内的任何 token、尺寸或交互（此前工作台的全局 reset 与颜色覆盖会压掉光字牌和描边）。
  */
-.ox-workbench .mi-clock{
-  --mi-clock-time-past: #875d81;
-  --mi-clock-time-future: #222f4a;
-  --mi-clock-action-inset: 8px;
-  --mi-clock-overlay-z: 100;
-  --mi-clock-flow: #d8ff62;
-  --mi-clock-name-ink: #f4f9ff;
-  --mi-clock-cat-rate: #b994ff;
-  --mi-clock-cat-cpi: #63d8d2;
-  --mi-clock-cat-payrolls: #ef9ecb;
-  --mi-clock-cat-pce: #7fb8f5;
-  --text: #e8eefc;
-  --muted: #8b93b3;
-  --muted-strong: #b6bfd8;
-  --accent: #ffd36b;
-  --caution: #ffd36b;
-  --border: rgba(140,160,200,.28);
-  --border-strong: rgba(160,180,210,.45);
-  --surface-raised: rgba(18,28,48,.92);
-  --font-meta: 11px;
-  --line-meta: 1.25;
-  --font-body: 12px;
-  --line-body: 1.35;
-  --font-metric-md: 30px;
-  border-color: transparent;
-  border-radius: 0;
-}
 .ox-workbench .clock-scale .ox-clock-card{
   position: absolute;
   left: 0;
@@ -41,4 +14,5 @@
   width: 252px;
   height: 248px;
   transform-origin: top left;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
