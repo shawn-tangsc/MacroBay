@@ -4,3 +4,4 @@
  */
 export * from './contracts/assetConfig'
 export * from './contracts/tradeCondition'
+export * from './contracts/eventTradeRecords'
