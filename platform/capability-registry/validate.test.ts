@@ -52,8 +52,11 @@ describe('capability manifest 校验规则', () => {
     expect(() => validate([entry('alpha', { name: { 'zh-CN': '只有中文' } as never })])).toThrow(/en-US/u)
   })
 
-  it('requires exactly one lead and deputies owned by that lead', () => {
-    expect(() => validate([entry('alpha', { agents: [] })])).toThrow(/恰好有一个 lead/u)
+  it('allows an agentless capability, and requires one lead when agents are declared', () => {
+    expect(() => validate([entry('alpha', { agents: [] })])).not.toThrow()
+    expect(() => validate([entry('alpha', {
+      agents: [{ id: 'a-dep', role: 'deputy', owner: 'a-lead' }]
+    })])).toThrow(/恰好有一个 lead/u)
     expect(() => validate([entry('alpha', {
       agents: [{ id: 'a-lead', role: 'lead' }, { id: 'a-lead2', role: 'lead' }]
     })])).toThrow(/恰好有一个 lead/u)

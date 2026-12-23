@@ -119,8 +119,10 @@ export function validateCapabilityManifests(
       add(`${label}: agents 必须是数组`)
     } else {
       const leads = manifest.agents.filter((agent) => agent.role === 'lead')
-      if (leads.length !== 1) {
-        add(`${label}: agents 必须恰好有一个 lead（实际 ${leads.length} 个）`)
+      // 纯执行能力可以没有角色（agents: []）：不占殿格、不建 Bot、不做名册条目；
+      // 一旦声明了角色，仍必须恰好一个 lead，小弟才有所属。
+      if (manifest.agents.length > 0 && leads.length !== 1) {
+        add(`${label}: agents 非空时必须恰好有一个 lead（实际 ${leads.length} 个）`)
       }
       const leadId = leads.length === 1 ? leads[0]!.id : undefined
       const localAgentIds = new Set<string>()
