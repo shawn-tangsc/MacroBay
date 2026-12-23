@@ -62,8 +62,16 @@ describe('news sources convergence (schema 唯一真源)', () => {
     expect(bloggers?.providerId).toBe('x')
     expect(bloggers?.catalog?.supportsSentiment).toBe(false)
     expect(bloggers?.provider.purposes).toEqual([])
-    expect(bloggers?.catalog?.readiness).toBe('planned')
-    expect(bloggers?.catalog?.adapterConfig.accounts).toEqual([])
+    expect(bloggers?.catalog?.readiness).toBe('live')
+    expect(bloggers?.provider.readiness).toBe('live')
+    const bloggerAccounts = bloggers?.catalog?.adapterConfig.accounts as ReadonlyArray<{ restId: string; handle: string }>
+    expect(bloggerAccounts.map((account) => account.handle)).toEqual([
+      'ki_young_ju', 'EmberCN', 'nic_carter', 'LynAldenContact', 'CryptoHayes', 'VitalikButerin', 'hasufl'
+    ])
+    expect(bloggerAccounts.map((account) => account.restId)).toEqual([
+      '302505363', '1499656309565657089', '420308365', '823766058909761536',
+      '983993370048630785', '295218901', '566534886'
+    ])
     expect(bloggers?.catalog?.adapterConfig.maxAgeDays).toBe(7)
     expect(NEWS_SENTIMENT_SOURCE_IDS).not.toContain('x-bloggers')
   })
