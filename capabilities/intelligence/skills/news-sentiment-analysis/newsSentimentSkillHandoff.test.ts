@@ -36,4 +36,12 @@ describe('申猴技能文档 · 三块数据与交接', () => {
     expect(SKILL).not.toContain('本地评分模型给的话题重要性')
     expect(SKILL).not.toContain('判据由本地模型先给')
   })
+
+  it('keeps 巳蛇 material supply separate from the 辰龙 lead decision', () => {
+    // 用户 2026-12-24：博主帖全量给巳蛇；lead 判定只决定给不给辰龙，不筛掉给巳蛇的一路。
+    expect(SKILL).toContain('不筛给巳蛇这一路')
+    expect(SKILL).toContain('全量')
+    expect(SKILL).toContain('@handle')
+    expect(SKILL).toContain('原帖链接')
+  })
 })
