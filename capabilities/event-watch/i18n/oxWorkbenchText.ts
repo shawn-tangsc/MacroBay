@@ -25,9 +25,8 @@ export const oxWorkbenchText = {
     },
     log: { title: '最近工作记录' },
     clock: {
-      title: '核心指标', open: '打开关键指标', name: '核心 PCE', badge: '23 小时后', label: '预期 · 盘口', value: '3.30%',
-      factsConsensus: '共识', factsPrevious: '前值', consensus: '3.4%', previous: '3.3%',
-      catPce: 'PCE', catRate: '利率', more: '另有 CPI · 非农 · 利率', cpi: 'CPI', payrolls: '非农'
+      title: '核心指标', open: '打开关键指标', name: '核心 PCE', openCalendar: '打开经济日历',
+      enableSources: '去启用', configureSources: '去设置配置', unreadable: '暂时读不到', retry: '再试一次'
     },
     queue: {
       title: '未来 24 小时发布队列', hint: '按时间排序：时刻 → 还有多久',
@@ -100,9 +99,8 @@ export const oxWorkbenchText = {
     },
     log: { title: 'Recent work' },
     clock: {
-      title: 'Key indicator', open: 'Open key indicators', name: 'Core PCE', badge: 'in 23 hours', label: 'Expected · market', value: '3.30%',
-      factsConsensus: 'Consensus', factsPrevious: 'Previous', consensus: '3.4%', previous: '3.3%',
-      catPce: 'PCE', catRate: 'Rate', more: 'Also CPI · Payrolls · Rate', cpi: 'CPI', payrolls: 'Payrolls'
+      title: 'Key indicator', open: 'Open key indicators', name: 'Core PCE', openCalendar: 'Open the economic calendar',
+      enableSources: 'Enable in settings', configureSources: 'Configure in settings', unreadable: 'Temporarily unavailable', retry: 'Try again'
     },
     queue: {
       title: 'Next 24h release queue', hint: 'Chronological: time → time remaining',

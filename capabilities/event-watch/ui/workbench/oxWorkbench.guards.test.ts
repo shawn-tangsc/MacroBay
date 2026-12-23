@@ -51,6 +51,17 @@ describe('丑牛 · 事件工作台：形状与口径', () => {
     expect(css).not.toMatch(/(^|[^.])\.ox-workbench\s+\/\*/u)
   })
 
+  it('钟表与数字看板共用同一组件和读口，不再复刻一份静态钟', () => {
+    const source = readFileSync(join(DIR, 'OxWorkbenchClock.tsx'), 'utf8')
+    expect(source).toContain("from '../clock/ClockCardSlot'")
+    expect(source).toContain('<ClockCardSlot')
+    expect(source).toContain('usePolicyPathReading')
+    expect(source).toContain('useMacroIndicatorFacts')
+    expect(source).toContain('useCurveReleaseEvents')
+    expect(source).not.toContain('arrowPath')
+    expect(source).not.toContain('mi-clock__svg')
+  })
+
   it('页签页与 full 抽屉共用内容，事件详情复用产品 CalendarInspector', () => {
     const surface = eventWatchCapabilityManifest.surfaces.find((entry) => entry.id === 'ox-workbench')
     expect(surface).toMatchObject({ kind: 'drawer', primary: true, component: './ui/workbench/OxWorkbenchSurface' })

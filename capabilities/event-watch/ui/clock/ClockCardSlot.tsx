@@ -48,8 +48,9 @@ export function ClockCardSlot({
   reloadPolicy: () => void
   probability: CellReadDecision
   fed: CellReadDecision
-  onConfigureSources: () => void
-  onManageSource: (focus: Readonly<{ business: 'dashboard'; moduleKey: 'policy-path'; cellId: string }>) => void
+  /** 宿主没有配置/设置入口时可以不给：政策块只写原因句，不画一个点了没反应的按钮。 */
+  onConfigureSources?: () => void
+  onManageSource?: (focus: Readonly<{ business: 'dashboard'; moduleKey: 'policy-path'; cellId: string }>) => void
   onOpenDrawer: () => void
   resolveKey: (key: string) => string
   /** 页面已有的月读口：近 30 天的仓位变化期走它，不新开客户端。 */
@@ -109,7 +110,11 @@ export function ClockCardSlot({
     onOpenDetail={onOpenDrawer}
     onOpenCalendar={onOpenDrawer}
     resolveText={resolveKey}
-    {...policyPresentation({ text, probability, fed, unavailable: policyUnavailable, reloadPolicy, onConfigureSources, onManageSource, resolveKey })}
+    {...policyPresentation({
+      text, probability, fed, unavailable: policyUnavailable, reloadPolicy, resolveKey,
+      ...(onConfigureSources === undefined ? {} : { onConfigureSources }),
+      ...(onManageSource === undefined ? {} : { onManageSource })
+    })}
     />
   </ErrorBoundary>}</SlotHost>
 }
@@ -129,8 +134,8 @@ export function policyPresentation(input: Readonly<{
   fed: CellReadDecision
   unavailable: boolean
   reloadPolicy: () => void
-  onConfigureSources: () => void
-  onManageSource: (focus: Readonly<{ business: 'dashboard'; moduleKey: 'policy-path'; cellId: string }>) => void
+  onConfigureSources?: () => void
+  onManageSource?: (focus: Readonly<{ business: 'dashboard'; moduleKey: 'policy-path'; cellId: string }>) => void
   resolveKey: (key: string) => string
 }>): Readonly<Record<string, unknown>> {
   const notice = policyNoticeOf(input)
@@ -139,7 +144,7 @@ export function policyPresentation(input: Readonly<{
     : input.unavailable ? 'unreadable' as const : undefined
   return {
     ...(policyState === undefined ? {} : { policyState }),
-    ...(policyState === 'disabled' ? { onOpenPolicySources: input.onConfigureSources } : {}),
+    ...(policyState === 'disabled' && input.onConfigureSources !== undefined ? { onOpenPolicySources: input.onConfigureSources } : {}),
     ...(notice === undefined ? {} : { policyNotice: notice })
   }
 }
@@ -151,24 +156,31 @@ Readonly<{ sentence: string; actionLabel?: string; onAction?: () => void }> | un
   if (sourceOff !== undefined && sourceOff.kind === 'source-disabled') {
     return {
       sentence: text.policyPath.dependencySourceOff.replace('{source}', resolveKey(`settings.intelligenceSources.sourceNames.${sourceOff.sourceId}`)),
-      actionLabel: resolveKey('pages.intelligence.portal.data.enableSources'),
-      onAction: input.onConfigureSources
+      ...(input.onConfigureSources === undefined ? {} : {
+        actionLabel: resolveKey('pages.intelligence.portal.data.enableSources'),
+        onAction: input.onConfigureSources
+      })
     }
   }
   const offCells = [probability, fed].filter((decision) => decision.kind !== 'read')
   if (offCells.length === 2) {
     return {
       sentence: text.policyPath.bothCellsOff,
-      actionLabel: resolveKey('pages.intelligence.portal.data.configureSources'),
-      onAction: input.onConfigureSources
+      ...(input.onConfigureSources === undefined ? {} : {
+        actionLabel: resolveKey('pages.intelligence.portal.data.configureSources'),
+        onAction: input.onConfigureSources
+      })
     }
   }
   if (offCells.length === 1) {
     const cellKey = probability.kind === 'read' ? 'fed' as const : 'probability' as const
+    const onManageSource = input.onManageSource
     return {
       sentence: cellKey === 'fed' ? text.policyPath.fedCellOff : text.policyPath.probabilityCellOff,
-      actionLabel: resolveKey('pages.intelligence.portal.data.enableSources'),
-      onAction: () => input.onManageSource({ business: 'dashboard', moduleKey: 'policy-path', cellId: dashboardCellId('policy-path', cellKey) })
+      ...(onManageSource === undefined ? {} : {
+        actionLabel: resolveKey('pages.intelligence.portal.data.enableSources'),
+        onAction: () => onManageSource({ business: 'dashboard', moduleKey: 'policy-path', cellId: dashboardCellId('policy-path', cellKey) })
+      })
     }
   }
   if (input.unavailable) {
