@@ -39,7 +39,7 @@ import './macroIndicatorDrawer.css'
  * 产品侧组件与文案、读口全部经 `slots` 注入（能力包不 import 产品）：产品挂载位传适配对象。
  */
 
-export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget, onConfigure, onRetryPolicy, policyReading, policyText, onOpenPolicyDetail, releaseEvents, cardFacts, cardFactsUnreadable, calendarBlock, now, readCalendarMonth, slots }: Readonly<{
+export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget, onConfigure, onRetryPolicy, policyReading, policyText, onOpenPolicyDetail, releaseEvents, cardFacts, cardFactsUnreadable, calendarBlock, now, readCalendarMonth, slots, hideOxContent = false }: Readonly<{
   locale: 'zh-CN' | 'en-US'
   /**
    * 受控开关。宿主**常挂**这个组件、只翻 `open`，关闭动画与「焦点回原位」才跑得完；
@@ -94,6 +94,8 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
    * 不许在这里另开通道——两处各读一次，格子里有点、右列却没有行。
    */
   readCalendarMonth?: (month: string, asOf: string) => Promise<MarketCalendarMonthRead | null>
+  /** 丑牛工作台打开时不显示丑牛相关内容（事业部、补采入口、让丑牛查）。 */
+  hideOxContent?: boolean
   /**
    * 读数没读出来时的唯一动作：重读一次，不跳转。
    *
@@ -387,9 +389,9 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
       <div className="mk-col-r" ref={dayListRef}>
         {/* 块在上：同一份 calendarData 渲染出来的节点，抽屉不复制写法、也不再读一次。 */}
         {calendarBlockNode}
-        {backfillEntry.row}
+        {hideOxContent ? null : backfillEntry.row}
         {/* 「丑牛事业部」：日历卡正下方、同列同宽（用户 2026-12-10，Chief 定宿位）。 */}
-        <OxDivisionBlock locale={locale} backfillText={calendarText as unknown as EconomicCalendarText} />
+        {hideOxContent ? null : <OxDivisionBlock locale={locale} backfillText={calendarText as unknown as EconomicCalendarText} />}
         {releases.state === 'unavailable'
           ? <StateView state="error" reasonCode="unreadable"
             action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: releases.reload }} />
@@ -414,7 +416,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
                 {...(dayEvents.length === 0 && dayStatus.kind !== 'marker'
                   ? { emptyText: calendarText.unifiedDay.empty } : {})}
                 marketSources={[]}
-                trailingOf={backfillEntry.trailingOf}
+                {...(hideOxContent ? {} : { trailingOf: backfillEntry.trailingOf })}
                 missingValueLabel={text.mkDay.valueMissing} intervalRows={marketStructureRangesOnDay(selectedDay).map((id) => (text.mkDay.intervalRows as Record<string, string>)[id] ?? id)}
                 repeatCountLabel={text.mkDay.repeatCount}
                 sourceTabs={{

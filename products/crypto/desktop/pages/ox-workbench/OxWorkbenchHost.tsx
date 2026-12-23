@@ -44,6 +44,7 @@ export function OxWorkbenchHost(): ReactElement {
         locale={locale}
         policyText={portalText.dashboard.policyPath}
         slots={macroIndicatorDrawerSlots}
+        hideOxContent
         {...(policyPath?.state === 'available' ? { policyReading: policyPath.reading } : {})}
         onRetryPolicy={policyPathRead.reload}
         releaseEvents={releaseEvents}

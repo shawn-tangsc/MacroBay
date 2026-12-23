@@ -602,3 +602,9 @@
 .ox-workbench .ox-wb-seg button{font-family:var(--mono);font-size:12px;font-weight:600;padding:4px 14px;border-radius:7px;color:var(--muted);background:transparent}
 .ox-workbench .ox-wb-seg button.on{color:#06040f;background:linear-gradient(180deg,#e9f0ff,#b9c6ff);box-shadow:0 0 12px rgba(180,140,255,.35)}
 .ox-workbench .ox-wb-seg button:disabled{opacity:.6;cursor:default}
+
+.ox-workbench .ox-wb-seg button:hover:not(:disabled){color:var(--text)}
+.ox-workbench .ox-wb-seg button.on:hover:not(:disabled){color:#06040f}
+.ox-workbench button.mi-clock__category{cursor:pointer;transition:transform .15s ease}
+.ox-workbench button.mi-clock__category:hover .mi-clock__category-name{border-color:rgba(200,255,110,.85);box-shadow:0 0 10px rgba(200,255,110,.35)}
+.ox-workbench button.mi-clock__category:focus-visible{outline:2px solid rgba(200,255,110,.8);outline-offset:2px}

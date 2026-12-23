@@ -57,6 +57,9 @@ export function OxWorkbenchClock(props: Readonly<{ text: OxWorkbenchText['clock'
     window.addEventListener('resize', fitClock)
     return () => { window.removeEventListener('resize', fitClock) }
   }, [])
+  const renderCategory = (category: 'pce' | 'rate' | 'cpi' | 'payrolls', pos: Readonly<{ x: number; y: number }>, label: string): ReactElement => onOpen === undefined
+    ? <div className="mi-clock__category" data-category={category} style={{ left: pos.x + 'px', top: pos.y + 'px' }}><span className="mi-clock__category-name">{label}</span></div>
+    : <button type="button" className="mi-clock__category" data-category={category} style={{ left: pos.x + 'px', top: pos.y + 'px' }} onClick={onOpen} aria-label={label}><span className="mi-clock__category-name">{label}</span></button>
   const pceAngle = 8
   const rateAngle = 180
   const cpiAngle = 90
@@ -120,18 +123,10 @@ export function OxWorkbenchClock(props: Readonly<{ text: OxWorkbenchText['clock'
               <p className="mi-clock__value">{text.value}</p>
               <span className="mi-clock__facts">{text.factsConsensus} <b>{text.consensus}</b> · {text.factsPrevious} <b>{text.previous}</b></span>
             </div>
-            <div className="mi-clock__category" data-category="pce" style={{ left: pcePos.x + 'px', top: pcePos.y + 'px' }}>
-              <span className="mi-clock__category-name">{text.catPce}</span>
-            </div>
-            <div className="mi-clock__category" data-category="rate" style={{ left: ratePos.x + 'px', top: ratePos.y + 'px' }}>
-              <span className="mi-clock__category-name">{text.catRate}</span>
-            </div>
-            <div className="mi-clock__category" data-category="cpi" style={{ left: cpiPos.x + 'px', top: cpiPos.y + 'px' }}>
-              <span className="mi-clock__category-name">{text.cpi}</span>
-            </div>
-            <div className="mi-clock__category" data-category="payrolls" style={{ left: payrollsPos.x + 'px', top: payrollsPos.y + 'px' }}>
-              <span className="mi-clock__category-name">{text.payrolls}</span>
-            </div>
+            {renderCategory('pce', pcePos, text.catPce)}
+            {renderCategory('rate', ratePos, text.catRate)}
+            {renderCategory('cpi', cpiPos, text.cpi)}
+            {renderCategory('payrolls', payrollsPos, text.payrolls)}
           </div>
         </div>
       </div>
