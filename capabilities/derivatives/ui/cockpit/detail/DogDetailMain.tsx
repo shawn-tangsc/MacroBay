@@ -83,10 +83,6 @@ export function DogDetailMain(): React.JSX.Element {
           <span id="dogStatus">{statusText}</span>
         </div>
         <DogDetailDuty />
-        <div className="right-lists">
-          <DogDetailLiveList />
-          <DogDetailWhaleList />
-        </div>
         <div className="side-lists">
           <div className="panel" id="m-vp">
             <DogDetailPanelHead
@@ -122,6 +118,10 @@ export function DogDetailMain(): React.JSX.Element {
               })()}
             </div>
           </div>
+        </div>
+        <div className="right-lists">
+          <DogDetailLiveList />
+          <DogDetailWhaleList />
         </div>
       </aside>
       <section className="cockpit" id="cockpit">

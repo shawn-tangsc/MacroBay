@@ -894,7 +894,7 @@ describe('用户 2026-12-23：面板标题灯统一用平台 CardStatusLight 且
 })
 
 describe('工作记录块落位与左栏滚动（2026-12-24）', () => {
-  it('工作记录叠在照片下部（scene 内），照片 → dog-status → duty → 名单 → 成交密集带；横屏第三列不动', async () => {
+  it('工作记录叠在照片下部（scene 内），照片 → 值班 → 本职 → 成交密集带 → 实时爆仓 → 巨鲸；横屏第三列不动', async () => {
     const globals = window as unknown as { platform?: unknown }
     const original = globals.platform
     globals.platform = { agentHall: { list: () => new Promise(() => undefined) } }
@@ -909,8 +909,11 @@ describe('工作记录块落位与左栏滚动（2026-12-24）', () => {
       expect(scene.nextElementSibling?.classList.contains('dog-status')).toBe(true)
       const duty = stage.querySelector('.duty')!
       const rightLists = stage.querySelector('.right-lists')!
-      expect(duty.nextElementSibling).toBe(rightLists)
-      expect(rightLists.nextElementSibling?.classList.contains('side-lists')).toBe(true)
+      const sideLists = stage.querySelector('.side-lists')!
+      expect(duty.nextElementSibling).toBe(sideLists)
+      expect(sideLists.nextElementSibling).toBe(rightLists)
+      expect([...stage.querySelectorAll('#m-vp, #m-live, #m-whale')].map((node) => node.id))
+        .toEqual(['m-vp', 'm-live', 'm-whale'])
       expect(stage.querySelector('#m-live')).not.toBeNull()
       expect(stage.querySelector('#m-whale')).not.toBeNull()
       expect(stage.querySelector('#m-vp')).not.toBeNull()
@@ -926,23 +929,20 @@ describe('工作记录块落位与左栏滚动（2026-12-24）', () => {
     }
   })
 
-  it('工作记录叠在照片内不占流高；两块名单降到 270，成交密集带首屏占满剩余 472（原 250）', () => {
+  it('两块名单恢复 376，成交密集带回到 250 且排在名单前；首屏总高 1795 不超出左栏可视 1805', () => {
     const css = readFileSync(join(import.meta.dirname, 'dogDetailExtra.css'), 'utf8')
     const rule = /\.zd-root:not\(\.zd-land\) \.stage-panel \.right-lists #m-live,\s*\.zd-root:not\(\.zd-land\) \.stage-panel \.right-lists #m-whale\s*\{([^}]*)\}/u.exec(css)?.[1] ?? ''
     const height = Number(/height:\s*(\d+)px/u.exec(rule)?.[1])
     const basis = Number(/flex:\s*0 0 (\d+)px/u.exec(rule)?.[1])
     expect(height).toBeGreaterThan(0)
     expect(height).toBe(basis)
-    expect(height, '两块名单高度').toBe(270)
-    expect(height).toBeLessThan(376)
+    expect(height, '两块名单高度').toBe(376)
     // 左栏可视 1805（1080×1895 画布去掉 64 顶栏与 main 上下 24 内距）；工作记录绝对定位不占流高
-    const fixed = 520 + (8 + 37) + (8 + 196) + (8 + height + 8 + height) + 8
-    const footprintHeight = 1805 - fixed
-    expect(footprintHeight, '成交密集带首屏高度（原 250）').toBe(472)
-    expect(footprintHeight).toBeGreaterThan(250)
-    expect(fixed + footprintHeight).toBe(1805)
-    expect(css).toMatch(/\.zd-root:not\(\.zd-land\) \.stage-panel #m-vp\s*\{[^}]*flex:\s*1 1 auto/u)
-    expect(css).toMatch(/\.zd-root:not\(\.zd-land\) \.stage-panel #m-vp\s*\{[^}]*min-height:\s*250px/u)
+    const total = 520 + (8 + 37) + (8 + 196) + (8 + 250) + (8 + height + 8 + height)
+    expect(total, '竖版左栏总高').toBe(1795)
+    expect(total, '首屏超出左栏可视区').toBeLessThanOrEqual(1805)
+    expect(css).toMatch(/\.zd-root:not\(\.zd-land\) \.stage-panel #m-vp\s*\{[^}]*flex:\s*0 0 250px/u)
+    expect(css).not.toMatch(/\.zd-root:not\(\.zd-land\) \.stage-panel #m-vp\s*\{[^}]*flex:\s*1 1 auto/u)
     expect(css).toMatch(/\.zd-root \.main \.right-lists \.liq-list,\s*\.zd-root \.main \.right-lists \.whale\s*\{[^}]*overflow-y:\s*auto/u)
     expect(css).toMatch(/\.zd-root \.main \.right-lists \.liq-list > \*,\s*\.zd-root \.main \.right-lists \.whale > \*\s*\{[^}]*flex:\s*0 0 auto/u)
   })

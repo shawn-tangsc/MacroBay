@@ -7,8 +7,8 @@
 
 .zd-root .main { position: relative; }
 
-/* 竖版：两列名单纳入左栏滚动流；376 → 270，腾出的高度全部给下方成交密集带（#m-vp flex 撑满）。
-   工作记录叠在照片下部，不占左栏流高度；横屏第三列仍走原布局。 */
+/* 竖版：两列名单纳入左栏滚动流，恢复原 376 高；成交密集带排在名单之前、回到原 250 高
+   （2026-12-24 用户改顺序：成交密集带放到实时爆仓列表上面）。工作记录叠在照片下部，不占流高。 */
 .zd-root:not(.zd-land) .stage-panel .right-lists {
   display: flex;
   flex-direction: column;
@@ -22,14 +22,14 @@
   left: auto;
   top: auto;
   width: auto;
-  height: 270px;
+  height: 376px;
   min-height: 0;
   margin: 0;
-  flex: 0 0 270px;
+  flex: 0 0 376px;
 }
 .zd-root:not(.zd-land) .stage-panel #m-vp {
-  flex: 1 1 auto;
-  min-height: 250px;
+  flex: 0 0 250px;
+  min-height: 0;
   margin-top: 8px;
 }
 
