@@ -28,7 +28,8 @@ const QUOTED: ChannelTurnMaterial = Object.freeze({
   title: '被引用那条的标题',
   lookup: 'push-record' as const,
   itemId: 'item-binance-square-news:398483682207362',
-  sentAt: '2026-12-14T05:00:00.000Z'
+  sentAt: '2026-12-14T05:00:00.000Z',
+  sourceAgentName: '申猴 · 重点舆情'
 })
 
 type ToolResult = Readonly<{ content: ReadonlyArray<{ type: 'text'; text: string }>; structuredContent?: Record<string, unknown>; isError?: boolean }>
@@ -41,13 +42,15 @@ function harness(overrides: Readonly<{
   submit?: (input: Readonly<Record<string, unknown>>) => Promise<unknown> | unknown
 }> = {}) {
   const calls: Array<Record<string, unknown>> = []
-  const tool = createGeneratePostTool({
+  const raw = createGeneratePostTool({
     submitCandidate: (input) => {
       calls.push({ ...input })
       return (overrides.submit ?? okSubmit)(input)
     },
     readMaterial: () => (overrides.material === undefined ? null : overrides.material)
   })
+  // 大多数用例只关心素材映射：默认带一个声明提交方；专门测缺 submittedBy 的用例用 raw 工具。
+  const tool: McpServerTool = { ...raw, call: (input) => raw.call!({ submittedBy: 'test-bot', ...(input as Record<string, unknown>) }) }
   return { tool, calls }
 }
 
@@ -68,7 +71,8 @@ describe('generate_post：改成投候选素材（S4）', () => {
       contentKind: 'text',
       text: '正文原文',
       title: '标题',
-      submittedBy: 'generate_post'
+      submittedBy: 'test-bot',
+      sourceLabel: '标题'
     })
     expect(calls[0]?.url).toBeUndefined()
     expect(calls[0]?.idempotencyKey).toBeUndefined()
@@ -83,7 +87,8 @@ describe('generate_post：改成投候选素材（S4）', () => {
       title: QUOTED.title,
       sourceRef: 'item-binance-square-news:398483682207362',
       sourceKind: 'news',
-      sourcePublishedAt: '2026-12-14T05:00:00.000Z'
+      sourcePublishedAt: '2026-12-14T05:00:00.000Z',
+      sourceLabel: '申猴 · 重点舆情'
     }])
     expect(String(calls[0]?.text)).toContain('被引用那条的正文原文')
   })
@@ -125,14 +130,35 @@ describe('generate_post：改成投候选素材（S4）', () => {
     expect('userRequest' in (second.calls[0] ?? {})).toBe(false)
   })
 
-  it('⑤ 提交方：不传默认 generate_post（不冒充别的角色）；传了就用声明值', async () => {
-    const a = harness()
-    await a.tool.call!({ materialTitle: '标题', materialBody: '正文' })
-    expect(a.calls[0]?.submittedBy).toBe('generate_post')
-
+  it('⑤ 提交方：如实转交调用方声明的 submittedBy/submittedByLabel；不传就明确报错，不把内部工具名当提交方', async () => {
     const b = harness()
     await b.tool.call!({ materialTitle: '标题', materialBody: '正文', submittedBy: 'zodiac-monkey', submittedByLabel: '申猴 · 新闻' })
     expect(b.calls[0]).toMatchObject({ submittedBy: 'zodiac-monkey', submittedByLabel: '申猴 · 新闻' })
+
+    const calls: unknown[] = []
+    const raw = createGeneratePostTool({
+      submitCandidate: (input) => { calls.push(input); return okSubmit() },
+      readMaterial: () => null
+    })
+    const missing = (await raw.call!({ materialTitle: '标题', materialBody: '正文' })) as ToolResult
+    expect(missing.isError).toBe(true)
+    expect(textOf(missing)).toContain('submittedBy')
+    expect(missing.structuredContent).toMatchObject({ ok: false, reason: 'submitted-by-missing' })
+    expect(calls).toHaveLength(0)
+  })
+
+  it('⑤b sourceLabel：显式传入优先 → 推送来源角色名 → 新闻标题；有 label 就不会被读口判成「来源读不到」', async () => {
+    const a = harness()
+    await a.tool.call!({ materialTitle: '标题', materialBody: '正文', sourceLabel: '币安广场' })
+    expect(a.calls[0]?.sourceLabel).toBe('币安广场')
+
+    const b = harness({ material: QUOTED })
+    await b.tool.call!({ materialTitle: '', materialBody: '' })
+    expect(b.calls[0]?.sourceLabel).toBe('申猴 · 重点舆情')
+
+    const c = harness()
+    await c.tool.call!({ materialTitle: '某条新闻标题', materialBody: '正文' })
+    expect(c.calls[0]?.sourceLabel).toBe('某条新闻标题')
   })
 
   it('⑥ 不去重：同一素材再调一次就是再投一条候选（两次都提交）', async () => {
@@ -171,10 +197,10 @@ describe('generate_post：改成投候选素材（S4）', () => {
       retry: () => ({ ok: true })
     })
     const tool = createGeneratePostTool({ readMaterial: () => null })
-    const result = (await tool.call!({ materialTitle: '标题', materialBody: '正文' })) as ToolResult
+    const result = (await tool.call!({ materialTitle: '标题', materialBody: '正文', submittedBy: 'test-bot' })) as ToolResult
     expect(textOf(result)).toContain('cand-9')
     expect(seen).toHaveLength(1)
-    expect(seen[0]).toMatchObject({ pool: 'material', submittedBy: 'generate_post' })
+    expect(seen[0]).toMatchObject({ pool: 'material', submittedBy: 'test-bot' })
   })
 
   it('⑩ 注册点：同一台 MCP 服务的工具清单里有 generate_post 与候选工具', async () => {

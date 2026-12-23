@@ -113,10 +113,11 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
         materialBody: { type: 'string', description: '读者引用那条新闻的正文原文，原样（不要概括、不要改写）' },
         materialUrl: { type: 'string', description: '只给链接时传（如 X 上的帖子地址，仅 http/https）' },
         readerMessage: { type: 'string', description: '读者这一轮的原话/附加要求，原样逐字（作为候选的用户口头要求保存）；读者没说不传' },
-        submittedBy: { type: 'string', description: '提交方角色名（可选；不传记 generate_post，不冒充别的角色）' },
+        sourceLabel: { type: 'string', description: '来源显示名（可选；不传记推送来源角色名或新闻标题）' },
+        submittedBy: { type: 'string', description: '提交方角色名或 agentId（必填；如实声明你自己，平台不猜）' },
         submittedByLabel: { type: 'string', description: '提交方显示名（可选）' }
       },
-      required: ['materialTitle', 'materialBody']
+      required: ['materialTitle', 'materialBody', 'submittedBy']
     },
     async call(raw: unknown) {
       const input = (raw ?? {}) as Record<string, unknown>
@@ -173,8 +174,21 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
           ? 'external'
           : 'unknown'
       const readerMessage = typeof input.readerMessage === 'string' && input.readerMessage !== '' ? input.readerMessage : undefined
-      const submittedBy = textOf(input.submittedBy) !== '' ? textOf(input.submittedBy) : 'generate_post'
+      // 2026-12-23 产品/架构：不把内部工具名 `generate_post` 当提交方上屏；MCP 拿不到调用者身份，要求调用方如实声明白己。
+      const submittedBy = textOf(input.submittedBy)
+      if (submittedBy === '') {
+        log?.('generate-post-tool-missing-submitter', {})
+        return {
+          content: [{ type: 'text' as const, text: '缺少提交方：请传 submittedBy（你自己的角色名或 agentId，如实声明，不能留空）。' }],
+          structuredContent: { ok: false, reason: 'submitted-by-missing' },
+          isError: true
+        }
+      }
       const submittedByLabel = textOf(input.submittedByLabel)
+      // 来源显示名：显式传入优先 → 推送来源角色名 → 新闻标题；都没有就不传（不编）。
+      const explicitSourceLabel = textOf(input.sourceLabel)
+      const quotedSourceName = quoted === null ? '' : textOf((quoted as Readonly<{ sourceAgentName?: string }>).sourceAgentName)
+      const sourceLabel = explicitSourceLabel !== '' ? explicitSourceLabel : quotedSourceName !== '' ? quotedSourceName : textOf(title)
       const payload: Record<string, unknown> = {
         pool: 'material',
         contentKind,
@@ -183,6 +197,7 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
         ...(argUrl === '' ? {} : { url: argUrl }),
         sourceKind,
         ...(itemId === undefined ? {} : { sourceRef: itemId }),
+        ...(sourceLabel === '' ? {} : { sourceLabel }),
         ...(quoted?.sentAt === undefined || quoted.sentAt.trim() === '' ? {} : { sourcePublishedAt: quoted.sentAt }),
         ...(readerMessage === undefined ? {} : { userRequest: readerMessage }),
         submittedBy,
