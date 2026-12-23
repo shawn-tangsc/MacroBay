@@ -308,14 +308,15 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect([...zhKeys].some((key) => key.includes('blogger'))).toBe(false)
   })
 
-  it('热点状态槽按 v3 前 5 条紧凑卡常态高度保高（166/222/166/198/166/222/166/200）', () => {
+  it('热点状态槽按 v3 前 5 条紧凑卡常态高度保高（166/222/166/198/166/222/166/222；状态态 meta 隐藏、头行 39）', () => {
     const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
     expect(css).toContain('.mi-bazaar .hot-state{grid-column:1/-1;min-height:166px;')
     expect(css).toContain('@container (min-width:1241px) and (max-width:1360px) and (max-height:940px)')
     expect(cssBlock(css, '@container (min-width:1241px) and (max-width:1360px) and (max-height:940px)')).toContain('min-height:222px')
     expect(cssBlock(css, '@container (max-width:1036px) and (min-height:941px)')).toContain('min-height:198px')
     expect(cssBlock(css, '@container (max-width:900px) and (max-height:940px)')).toContain('min-height:222px')
-    expect(cssBlock(css, '@container (max-width:420px)')).toContain('min-height:200px')
+    expect(cssBlock(css, '@container (max-width:420px)')).toContain('min-height:222px')
+    expect(css).not.toContain('min-height:200px')
     expect(css).not.toContain('min-height:486px')
     expect(css).not.toContain('min-height:503px')
   })
