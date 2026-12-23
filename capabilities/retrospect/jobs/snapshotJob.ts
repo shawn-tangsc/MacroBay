@@ -8,7 +8,6 @@
  */
 import type { JobHandler, JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
 import type { LocalizedText } from '@platform/product-manifest'
-import type { WorkRecordInput } from '@platform/agent-hall'
 
 import type { ExchangeSlotView } from '../contracts/connectionState'
 import { RETROSPECT_SNAPSHOT_JOB_ID } from '../contracts/jobs'
@@ -26,12 +25,8 @@ type SnapshotJobRuntime = Pick<JobRuntime, 'registerHandler' | 'setSchedule' | '
 type SnapshotScheduleRuntime = SnapshotJobRuntime & Partial<Pick<JobRuntime, 'listSchedules'>>
 
 export type SnapshotJobOptions = Readonly<{
-  /** 平台注入的工作记录写入口（`recordWork`）；测试可注入替身。 */
-  record?: (input: WorkRecordInput) => void
   now?: () => string
 }>
-
-const SNAPSHOT_WORK_TITLE_KEY = 'pages.intelligence.portal.dashboard.workLog.title.horse.snapshot'
 
 export function snapshotJobDefinition(input: Readonly<{
   connectionId: string
@@ -90,60 +85,24 @@ function syncSchedules(runtime: SnapshotScheduleRuntime, slots: readonly Exchang
 export function registerRetrospectSnapshotHandler(
   service: SnapshotJobService,
   runtime: SnapshotJobRuntime,
-  options: SnapshotJobOptions = {}
+  _options: SnapshotJobOptions = {}
 ): void {
-  const now = options.now ?? (() => new Date().toISOString())
-  const writeWork = (input: WorkRecordInput): void => {
-    if (options.record === undefined) return
-    try {
-      options.record(input)
-    } catch {
-      // 工作记录写失败只记日志，不拦快照同步本身（由平台日志兜底）。
-    }
-  }
   const handler: JobHandler = async (payload, context) => {
-    const workKey = `horse:snapshot:${context.jobRunId}`
-    const startedAt = now()
     const connectionId = typeof payload === 'object' && payload !== null
       && typeof (payload as { connectionId?: unknown }).connectionId === 'string'
       ? (payload as { connectionId: string }).connectionId
       : undefined
     if (connectionId === undefined) {
-      writeWork({
-        workKey,
-        actorId: 'zodiac-horse',
-        event: 'start',
-        occurredAt: startedAt,
-        titleKey: SNAPSHOT_WORK_TITLE_KEY,
-        detailRef: { snapshot: 'invalid-payload' },
-        payload: { snapshotStatus: 'running', reasons: [] }
+      await context.log({
+        level: 'warn',
+        message: 'retrospect.snapshot result=skipped connectionId=unknown reason=invalid-payload'
       })
-      writeWork({
-        workKey,
-        actorId: 'zodiac-horse',
-        event: 'stop',
-        occurredAt: now(),
-        titleKey: SNAPSHOT_WORK_TITLE_KEY,
-        detailRef: { snapshot: 'invalid-payload' },
-        terminal: 'skipped',
-        payload: { snapshotStatus: 'skipped', reasons: [] }
-      })
-      await context.log({ level: 'warn', message: 'snapshot job missing connectionId; skipped' })
       await context.result?.({
         counts: { total: 1, succeeded: 0, failed: 0, skipped: 1 },
         reasonCode: 'retrospect.snapshot.invalid-payload'
       })
       return
     }
-    writeWork({
-      workKey,
-      actorId: 'zodiac-horse',
-      event: 'start',
-      occurredAt: startedAt,
-      titleKey: SNAPSHOT_WORK_TITLE_KEY,
-      detailRef: { snapshot: connectionId },
-      payload: { connection: { connectionId }, snapshotStatus: 'running', reasons: [] }
-    })
     let result: SnapshotRefreshOutcome
     try {
       result = await service.refreshSnapshot({ connectionId })
@@ -151,16 +110,10 @@ export function registerRetrospectSnapshotHandler(
       result = { ok: false, errorCode: 'source-unreadable' }
     }
     if (result.ok) {
-      writeWork({
-        workKey,
-        actorId: 'zodiac-horse',
-        event: 'finish',
-        occurredAt: now(),
-        titleKey: SNAPSHOT_WORK_TITLE_KEY,
-        detailRef: { snapshot: connectionId },
-        payload: { connection: { connectionId }, snapshotStatus: 'succeeded', reasons: [] }
+      await context.log({
+        level: 'info',
+        message: `retrospect.snapshot result=succeeded connectionId=${connectionId}`
       })
-      await context.log({ level: 'info', message: `snapshot refreshed: ${connectionId}` })
       await context.result?.({ counts: { total: 1, succeeded: 1, failed: 0, skipped: 0 } })
       return
     }
@@ -168,21 +121,10 @@ export function registerRetrospectSnapshotHandler(
     const skipped = result.errorCode === 'not-enabled'
       || result.errorCode === 'connection-not-found'
       || result.errorCode === 'exchange-not-implemented'
-    writeWork({
-      workKey,
-      actorId: 'zodiac-horse',
-      event: skipped ? 'stop' : 'fail',
-      occurredAt: now(),
-      titleKey: SNAPSHOT_WORK_TITLE_KEY,
-      detailRef: { snapshot: connectionId },
-      ...(skipped ? { terminal: 'skipped' as const } : {}),
-      payload: {
-        connection: { connectionId },
-        snapshotStatus: skipped ? 'skipped' : 'failed',
-        reasons: [result.errorCode]
-      }
+    await context.log({
+      level: skipped ? 'info' : 'warn',
+      message: `retrospect.snapshot result=${skipped ? 'skipped' : 'failed'} connectionId=${connectionId} reason=${result.errorCode}`
     })
-    await context.log({ level: 'warn', message: `snapshot not refreshed: ${result.errorCode}` })
     await context.result?.(skipped
       ? { counts: { total: 1, succeeded: 0, failed: 0, skipped: 1 }, reasonCode }
       : { counts: { total: 1, succeeded: 0, failed: 1, skipped: 0 }, reasonCode, reasons: { [reasonCode]: 1 } })

@@ -283,7 +283,7 @@ describe('OKX 只读适配器', () => {
       expect(call.url).not.toContain('okx-pass-value')
     }
     expect(okxExchangeDefinition.sync.realtime).toBe('polling')
-    expect(okxExchangeDefinition.sync.pollIntervalMs).toBe(15_000)
+    expect(okxExchangeDefinition.sync.pollIntervalMs).toBe(60_000)
   })
 
   it('缺 Passphrase 不外发请求；IP 白名单/凭证无效/限流/缺权限映射正确', async () => {

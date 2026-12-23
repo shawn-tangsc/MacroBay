@@ -122,7 +122,7 @@ export const retrospectText: Readonly<Record<RetrospectLanguage, Readonly<Record
     'retrospect.settings.streamFallbackLine': '实时流已断开，正在使用定时快照。',
     'retrospect.settings.pollLabel': '成交更新',
     'retrospect.settings.pollPill': '轮询',
-    'retrospect.settings.pollLine': '交易同步开启时约每 15 秒轮询一次，v1 不建私有流。',
+    'retrospect.settings.pollLine': '交易同步开启时约每 1 分钟轮询一次，v1 不建私有流。',
     'retrospect.settings.refresh': '刷新快照',
     'retrospect.settings.resync': '重同步交易',
     'retrospect.settings.refreshBusy': '正在刷新快照…',
@@ -252,6 +252,8 @@ export const retrospectText: Readonly<Record<RetrospectLanguage, Readonly<Record
     ,'retrospect.portfolio.reason.partial-accounts': '部分账户读不到'
     ,'retrospect.portfolio.reason.unsupported-market': '不支持的市场未计入'
     ,'retrospect.portfolio.reason.other': '有数据暂时拿不到'
+    ,'retrospect.portfolio.reason.unsupported-symbol': '交易所不支持该标的'
+    ,'retrospect.portfolio.reason.invalid-request': '请求参数被交易所拒绝'
     ,'retrospect.portfolio.detailEntry': '开仓价'
     ,'retrospect.portfolio.detailMark': '标记价'
     ,'retrospect.portfolio.detailMargin': '保证金'
@@ -502,7 +504,7 @@ export const retrospectText: Readonly<Record<RetrospectLanguage, Readonly<Record
     'retrospect.settings.streamFallbackLine': 'The live stream is disconnected. Using scheduled snapshots.',
     'retrospect.settings.pollLabel': 'Fill updates',
     'retrospect.settings.pollPill': 'Polling',
-    'retrospect.settings.pollLine': 'Polls about every 15 seconds when trade sync is on; no private stream in v1.',
+    'retrospect.settings.pollLine': 'Polls about once a minute when trade sync is on; no private stream in v1.',
     'retrospect.settings.refresh': 'Refresh snapshot',
     'retrospect.settings.resync': 'Resync trades',
     'retrospect.settings.refreshBusy': 'Refreshing snapshot…',
@@ -632,6 +634,8 @@ export const retrospectText: Readonly<Record<RetrospectLanguage, Readonly<Record
     ,'retrospect.portfolio.reason.partial-accounts': 'some accounts are unreadable'
     ,'retrospect.portfolio.reason.unsupported-market': 'unsupported markets are excluded'
     ,'retrospect.portfolio.reason.other': 'some data is unavailable'
+    ,'retrospect.portfolio.reason.unsupported-symbol': 'The exchange does not support this symbol'
+    ,'retrospect.portfolio.reason.invalid-request': 'The exchange rejected the request parameters'
     ,'retrospect.portfolio.detailEntry': 'Entry'
     ,'retrospect.portfolio.detailMark': 'Mark'
     ,'retrospect.portfolio.detailMargin': 'Margin'

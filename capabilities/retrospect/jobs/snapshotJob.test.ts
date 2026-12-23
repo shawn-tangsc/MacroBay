@@ -81,9 +81,9 @@ describe('账户快照任务（B2-C）', () => {
       owner: 'capability', capabilityId: 'retrospect', handlerId: RETROSPECT_SNAPSHOT_JOB_ID,
       audience: 'user', payload: { connectionId: 'binance-primary' },
       concurrencyKey: 'retrospect:binance-primary:snapshot',
-      trigger: { kind: 'interval', intervalMs: 60_000, anchor: 'lastComplete' }
+      trigger: { kind: 'interval', intervalMs: 300_000, anchor: 'lastComplete' }
     })
-    expect(definitions[1]?.trigger).toEqual({ kind: 'interval', intervalMs: 120_000, anchor: 'lastComplete' })
+    expect(definitions[1]?.trigger).toEqual({ kind: 'interval', intervalMs: 300_000, anchor: 'lastComplete' })
     expect(definitions[0]?.titleParams).toEqual({ exchange: { 'zh-CN': '币安', 'en-US': 'Binance' } })
 
     expect(desiredSnapshotSchedules([
@@ -161,45 +161,39 @@ describe('账户快照任务（B2-C）', () => {
     }])
   })
 
-  it('工作记录写点：成功/失败/跳过都留痕（start→finish/fail/stop skipped），不含凭据与正文', async () => {
+  it('采集任务不写工作记录：每次运行只打一行结果日志（成功/失败/跳过 + connectionId + 真实原因码）', async () => {
     const { runtime, handlers } = runtimeOf()
-    const writes: Array<Record<string, unknown>> = []
     const refreshSnapshot = vi.fn()
     const service = { getState: vi.fn(async () => stateOf([])), refreshSnapshot }
-    await buildRetrospectJobDefinitions(service, runtime, {
-      record: (input) => { writes.push(input as unknown as Record<string, unknown>) },
-      now: () => NOW
-    })
+    await buildRetrospectJobDefinitions(service, runtime, { now: () => NOW })
     const handler = handlers.get(RETROSPECT_SNAPSHOT_JOB_ID)!
 
     refreshSnapshot.mockResolvedValueOnce({ ok: true })
-    await handler({ connectionId: 'binance-primary' }, contextOf().context)
-    expect(writes.map((entry) => entry.event)).toEqual(['start', 'finish'])
-    expect(writes[0]).toMatchObject({
-      workKey: 'horse:snapshot:run-1',
-      actorId: 'zodiac-horse',
-      titleKey: 'pages.intelligence.portal.dashboard.workLog.title.horse.snapshot',
-      detailRef: { snapshot: 'binance-primary' },
-      payload: { connection: { connectionId: 'binance-primary' }, snapshotStatus: 'running', reasons: [] }
-    })
-    expect(writes[1]).toMatchObject({ event: 'finish', payload: { snapshotStatus: 'succeeded', reasons: [] } })
+    const ok = contextOf()
+    await handler({ connectionId: 'binance-primary' }, ok.context)
+    expect(ok.logs).toEqual([{
+      level: 'info', message: 'retrospect.snapshot result=succeeded connectionId=binance-primary'
+    }])
+    expect(ok.results).toContainEqual({ counts: { total: 1, succeeded: 1, failed: 0, skipped: 0 } })
 
-    writes.length = 0
     refreshSnapshot.mockResolvedValueOnce({ ok: false, errorCode: 'network-error' })
-    await handler({ connectionId: 'okx-primary' }, contextOf().context)
-    expect(writes.map((entry) => entry.event)).toEqual(['start', 'fail'])
-    expect(writes[1]).toMatchObject({
-      payload: { connection: { connectionId: 'okx-primary' }, snapshotStatus: 'failed', reasons: ['network-error'] }
-    })
+    const failed = contextOf()
+    await handler({ connectionId: 'okx-primary' }, failed.context)
+    expect(failed.logs).toEqual([{
+      level: 'warn',
+      message: 'retrospect.snapshot result=failed connectionId=okx-primary reason=network-error'
+    }])
 
-    writes.length = 0
     refreshSnapshot.mockResolvedValueOnce({ ok: false, errorCode: 'not-enabled' })
-    await handler({ connectionId: 'okx-primary' }, contextOf().context)
-    expect(writes.map((entry) => entry.event)).toEqual(['start', 'stop'])
-    expect(writes[1]).toMatchObject({
-      terminal: 'skipped',
-      payload: { snapshotStatus: 'skipped', reasons: ['not-enabled'] }
+    const skipped = contextOf()
+    await handler({ connectionId: 'okx-primary' }, skipped.context)
+    expect(skipped.logs).toEqual([{
+      level: 'info',
+      message: 'retrospect.snapshot result=skipped connectionId=okx-primary reason=not-enabled'
+    }])
+    expect(skipped.results).toContainEqual({
+      counts: { total: 1, succeeded: 0, failed: 0, skipped: 1 },
+      reasonCode: 'retrospect.snapshot.not-enabled'
     })
-    expect(JSON.stringify(writes)).not.toMatch(/apiKey|apiSecret|passphrase|secret-value/u)
   })
 })

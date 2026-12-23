@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { WorkRecordInput } from '@platform/agent-hall'
 import type { JobContext, JobHandler, ScheduledJobDefinition } from '@platform/jobs'
 
 import type { ExchangeSlotView, RetrospectStateView } from '../contracts/connectionState'
@@ -95,7 +94,7 @@ function serviceOf(overrides: Partial<RetrospectService> = {}): RetrospectServic
 }
 
 describe('交易任务定义与注册（B3-3a）', () => {
-  it('按连接生成：实时 OKX 15s、均衡 60s；手动档/关闭/停用/无凭据不出现；retention-prune 每天一个', () => {
+  it('按连接生成：非手动档交易同步统一 1 分钟（OKX 轮询也不再 15 秒）；手动/关闭/停用/无凭据不出现', () => {
     const okx = desiredTradeSchedules([slot()])
     expect(okx.map((item) => item.id)).toEqual([
       'retrospect.retention-prune',
@@ -103,7 +102,7 @@ describe('交易任务定义与注册（B3-3a）', () => {
       'retrospect.trade-reconcile:okx-primary'
     ])
     expect(okx.find((item) => item.id === 'retrospect.trade-sync:okx-primary')?.trigger)
-      .toEqual({ kind: 'interval', intervalMs: 15_000, anchor: 'lastComplete' })
+      .toEqual({ kind: 'interval', intervalMs: 60_000, anchor: 'lastComplete' })
     expect(okx.find((item) => item.id === 'retrospect.retention-prune')?.audience).toBe('internal')
     const balanced = desiredTradeSchedules([slot({ effectivePolicy: 'balanced' })])
     expect(balanced.find((item) => item.id === 'retrospect.trade-sync:okx-primary')?.trigger)
@@ -147,35 +146,46 @@ describe('交易任务定义与注册（B3-3a）', () => {
     expect(fake.schedules.has('retrospect.snapshot-refresh:okx-primary')).toBe(true)
   })
 
-  it('handler 留痕：start→finish；失败/跳过 start→fail/stop skipped；不写凭据；跳过记原因码', async () => {
+  it('采集任务不写工作记录：每次运行只打一行结果日志（成功/失败/跳过 + connectionId + 真实原因码）', async () => {
     const fake = fakeRuntime()
-    const records: WorkRecordInput[] = []
     const service = serviceOf({ syncTrades: vi.fn(async () => ({ ok: true as const })) })
-    registerRetrospectTradeJobs(service, fake.runtime, { record: (input) => { records.push(input) } })
+    registerRetrospectTradeJobs(service, fake.runtime)
     const handler = fake.handlers.get('retrospect.trade-sync')!
     const ok = contextOf('run-ok')
     await handler({ connectionId: 'okx-primary' }, ok.context)
-    expect(records.map((item) => [item.workKey, item.event])).toEqual([
-      ['horse:ledger:run-ok', 'start'],
-      ['horse:ledger:run-ok', 'finish']
-    ])
-    expect(records[0]?.titleKey).toBe('pages.intelligence.portal.dashboard.workLog.title.horse.ledger')
-    expect(JSON.stringify(records)).not.toMatch(/apiKey|secret|passphrase|key-plain/iu)
+    expect(ok.logs).toEqual([{
+      level: 'info', message: 'retrospect.trade-sync result=succeeded connectionId=okx-primary'
+    }])
     expect(ok.results).toContainEqual({ counts: { total: 1, succeeded: 1, failed: 0, skipped: 0 } })
     expect(service.syncTrades).toHaveBeenCalledWith('okx-primary', 'incremental')
 
-    records.length = 0
     const skippedService = serviceOf({
       syncTrades: vi.fn(async () => ({ ok: false as const, errorCode: 'not-enabled' as const }))
     })
     const fake2 = fakeRuntime()
-    registerRetrospectTradeJobs(skippedService, fake2.runtime, { record: (input) => { records.push(input) } })
+    registerRetrospectTradeJobs(skippedService, fake2.runtime)
     const skipped = contextOf('run-skip')
     await fake2.handlers.get('retrospect.trade-sync')!({ connectionId: 'okx-primary' }, skipped.context)
-    expect(records.map((item) => item.event)).toEqual(['start', 'stop'])
-    expect(records[1]?.terminal).toBe('skipped')
-    expect(records[1]?.payload).toMatchObject({ ledgerStatus: 'skipped', reasons: ['not-enabled'] })
-    expect(records[0]?.payload).not.toHaveProperty('apiKey')
+    expect(skipped.logs).toEqual([{
+      level: 'info',
+      message: 'retrospect.trade-sync result=skipped connectionId=okx-primary reason=not-enabled'
+    }])
+    expect(skipped.results).toContainEqual({
+      counts: { total: 1, succeeded: 0, failed: 0, skipped: 1 },
+      reasonCode: 'retrospect.trade.not-enabled'
+    })
+
+    const failedService = serviceOf({
+      syncTrades: vi.fn(async () => ({ ok: false as const, errorCode: 'source-unreadable' as const }))
+    })
+    const fake3 = fakeRuntime()
+    registerRetrospectTradeJobs(failedService, fake3.runtime)
+    const failed = contextOf('run-fail')
+    await fake3.handlers.get('retrospect.trade-sync')!({ connectionId: 'okx-primary' }, failed.context)
+    expect(failed.logs).toEqual([{
+      level: 'warn',
+      message: 'retrospect.trade-sync result=failed connectionId=okx-primary reason=source-unreadable'
+    }])
   })
 
   it('保留期清理 handler 只调 pruneSyncRuns 并写结论；失败写失败计数', async () => {

@@ -6,7 +6,6 @@
  * - 能力包不写产品 id；产品路由由 `productServiceRoutes` 从能力入口取常量展开。
  */
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
-import { recordWork } from '@platform/agent-hall'
 import { join } from 'node:path'
 
 import type { RetrospectCommandErrorCode } from '../contracts/connectionState'
@@ -209,14 +208,8 @@ export function configureRetrospectRuntime(
   }
   invoke({ ports, service, onChanged: syncSchedules })
   if (jobRuntime !== undefined) {
-    registerRetrospectSnapshotHandler(service, jobRuntime, {
-      record: (input) => { recordWork(input) },
-      now: ports.now
-    })
-    registerRetrospectTradeJobs(service, jobRuntime, {
-      record: (input) => { recordWork(input) },
-      now: ports.now
-    })
+    registerRetrospectSnapshotHandler(service, jobRuntime, { now: ports.now })
+    registerRetrospectTradeJobs(service, jobRuntime, { now: ports.now })
   }
   return {
     start: syncSchedules,

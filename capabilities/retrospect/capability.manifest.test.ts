@@ -97,16 +97,16 @@ describe('午马 v2 身份与声明（B0）', () => {
     expect(agent.roleTitle).toEqual({ 'zh-CN': '持仓复盘', 'en-US': 'Position review' })
   })
 
-  it('工作记录声明随 B2 启用（首页不再 offline），快照同步写点与标题键已落', () => {
+  it('工作记录声明保持启用，但采集任务不写工作记录（写点/标题键已收掉，等 B4 复盘写点）', () => {
     expect(retrospectActorDeclaration.enabled).toBe(true)
-    expect(retrospectActorDeclaration.writePoints).toEqual(['W1'])
+    expect(retrospectActorDeclaration.writePoints).toEqual([])
     expect(retrospectActorDeclaration.eventKinds).toEqual(['work'])
-    expect(retrospectActorDeclaration.titleKeys).toEqual([
-      'pages.intelligence.portal.dashboard.workLog.title.horse.snapshot',
-      'pages.intelligence.portal.dashboard.workLog.title.horse.ledger'
-    ])
-    expect(retrospectActorDeclaration.detailRef).toEqual(['snapshot', 'run'])
-    expect(retrospectActorDeclaration.explicitlyExcluded).toContain('B2')
+    expect(retrospectActorDeclaration.titleKeys).toEqual([])
+    expect(retrospectActorDeclaration.detailRef).toEqual([])
+    expect(retrospectActorDeclaration.payload.fields.map((field) => field.name))
+      .not.toContain('snapshotStatus')
+    expect(retrospectActorDeclaration.payload.fields.map((field) => field.name))
+      .not.toContain('ledgerStatus')
   })
 
   it('B2-C 声明 surfaces.portfolio-cockpit + jobs；仍不提前声明 cards/entrypoints/internalTools/sources', () => {

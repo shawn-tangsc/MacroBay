@@ -14,16 +14,16 @@ describe('retrospect 新鲜度计算', () => {
     expect(computeFreshness('manual', null, now)).toBe('unknown')
   })
 
-  it('均衡档超过 2 个 60 秒周期才过期', () => {
-    expect(freshnessThresholdMs('balanced')).toBe(120_000)
-    expect(computeFreshness('balanced', '2026-12-22T11:58:00.000Z', now)).toBe('fresh')
-    expect(computeFreshness('balanced', '2026-12-22T11:57:59.999Z', now)).toBe('stale')
+  it('均衡档超过 2 个 5 分钟周期才过期', () => {
+    expect(freshnessThresholdMs('balanced')).toBe(600_000)
+    expect(computeFreshness('balanced', '2026-12-22T11:50:00.000Z', now)).toBe('fresh')
+    expect(computeFreshness('balanced', '2026-12-22T11:49:59.999Z', now)).toBe('stale')
   })
 
-  it('实时档超过 2 个 120 秒周期才过期', () => {
-    expect(freshnessThresholdMs('realtime')).toBe(240_000)
-    expect(computeFreshness('realtime', '2026-12-22T11:56:00.000Z', now)).toBe('fresh')
-    expect(computeFreshness('realtime', '2026-12-22T11:55:59.999Z', now)).toBe('stale')
+  it('实时档同样按 5 分钟快照周期，超过 2 个周期才过期', () => {
+    expect(freshnessThresholdMs('realtime')).toBe(600_000)
+    expect(computeFreshness('realtime', '2026-12-22T11:50:00.000Z', now)).toBe('fresh')
+    expect(computeFreshness('realtime', '2026-12-22T11:49:59.999Z', now)).toBe('stale')
   })
 
   it('时点缺失或不可解析是 unknown，不冒充 fresh 也不冒充 stale', () => {

@@ -407,7 +407,7 @@ export const okxExchangeDefinition: ExchangeDefinition = Object.freeze({
   sync: Object.freeze({
     realtime: 'polling' as const,
     backfillWindowDays: 30,
-    pollIntervalMs: 15_000,
+    pollIntervalMs: 60_000,
     tradeWindows: Object.freeze({
       derivative: Object.freeze({ mode: 'rolling' as const, lookbackDays: 30 }),
       spot: Object.freeze({

@@ -22,22 +22,6 @@ export const retrospectActorDeclaration: WorkLogActorDeclaration = {
         ]
       },
       {
-        "name": "snapshotStatus",
-        "records": "这次同步的结果（succeeded / failed / skipped 与快照状态）",
-        "whenMissing": "unavailable",
-        "visible": true,
-        "labelKeys": [
-          "pages.intelligence.portal.dashboard.workLog.field.horse.snapshotStatus"
-        ]
-      },
-      {
-        "name": "ledgerStatus",
-        "records": "交易同步/对账的结果（succeeded / failed / skipped）",
-        "whenMissing": "unavailable",
-        "visible": true,
-        "labelKeys": ["pages.intelligence.portal.dashboard.workLog.field.horse.ledgerStatus"]
-      },
-      {
         "name": "reasons",
         "records": "未成功时的原因码列表（闭集），不记正文与凭据",
         "whenMissing": "empty",
@@ -48,19 +32,11 @@ export const retrospectActorDeclaration: WorkLogActorDeclaration = {
       }
     ]
   },
-  "writePoints": [
-    "W1"
-  ],
+  "writePoints": [],
   "eventKinds": [
     "work"
   ],
-  "titleKeys": [
-    "pages.intelligence.portal.dashboard.workLog.title.horse.snapshot",
-    "pages.intelligence.portal.dashboard.workLog.title.horse.ledger"
-  ],
-  "detailRef": [
-    "snapshot",
-    "run"
-  ],
-  "explicitlyExcluded": "B2 起快照同步写点已落；B3-3a 起交易同步/对账写点已落（均 start → finish/fail/stop skipped）；单笔复盘写点随 B4 补齐。只记连接、结果与原因码，不记正文、凭据与完整外部响应。"
+  "titleKeys": [],
+  "detailRef": [],
+  "explicitlyExcluded": "账户快照、交易同步、对账、保留期清理都是采集任务，不是 agent 级工作，不写工作记录（用户 2026-12-24 定）；当前只有任务日志。单笔复盘写点随 B4 补齐。只记连接、结果与原因码，不记正文、凭据与完整外部响应。"
 }

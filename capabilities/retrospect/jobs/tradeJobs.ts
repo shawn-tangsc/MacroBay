@@ -7,14 +7,11 @@
  */
 import type { JobHandler, JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
 import type { LocalizedText } from '@platform/product-manifest'
-import type { WorkRecordInput } from '@platform/agent-hall'
 
 import type { ExchangeSlotView } from '../contracts/connectionState'
 import {
   RETROSPECT_RETENTION_PRUNE_JOB_ID, RETROSPECT_TRADE_RECONCILE_JOB_ID, RETROSPECT_TRADE_SYNC_JOB_ID
 } from '../contracts/jobs'
-import { implementedExchanges } from '../domain/exchangeCatalog'
-import { exchangeCatalog } from '../sources/exchanges/catalog'
 import type { RetrospectService } from '../application/connectionServiceTypes'
 
 type TradeJobService = Pick<RetrospectService, 'getState' | 'syncTrades' | 'pruneSyncRuns'>
@@ -22,18 +19,10 @@ type TradeJobRuntime = Pick<JobRuntime, 'registerHandler' | 'setSchedule' | 'rem
 type TradeScheduleRuntime = TradeJobRuntime & Partial<Pick<JobRuntime, 'listSchedules'>>
 
 export type TradeJobOptions = Readonly<{
-  record?: (input: WorkRecordInput) => void
   now?: () => string
 }>
-
-const TRADE_WORK_TITLE_KEY = 'pages.intelligence.portal.dashboard.workLog.title.horse.ledger'
 const RECONCILE_INTERVAL_MS = 15 * 60 * 1_000
 const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1_000
-
-function pollIntervalOf(exchangeId: string): number | null {
-  const entry = implementedExchanges(exchangeCatalog).find((item) => item.exchangeId === exchangeId)
-  return entry?.definition.sync.pollIntervalMs ?? null
-}
 
 function scheduleDefinition(input: Readonly<{
   id: string
@@ -110,11 +99,11 @@ export function desiredTradeSchedules(slots: readonly ExchangeSlotView[]): reado
   for (const slot of slots) {
     if (slot.connectionId === null || !slot.hasCredentials || !slot.enabled) continue
     if (!slot.tradeSyncEnabled || slot.effectivePolicy === 'manual') continue
-    const pollInterval = slot.effectivePolicy === 'realtime' ? pollIntervalOf(slot.exchangeId) : null
     definitions.push(tradeSyncJobDefinition({
       connectionId: slot.connectionId,
       displayName: slot.displayName,
-      intervalMs: pollInterval ?? 60_000
+      // 用户 2026-12-24 定：交易同步非手动档统一 1 分钟一次。
+      intervalMs: 60_000
     }))
     // §3.5：均衡档只在启动/启用首轮覆盖，不排周期对账；只有实时档约 15 分钟对账。
     if (slot.effectivePolicy === 'realtime') {
@@ -156,48 +145,24 @@ const SKIPPED_CODES = new Set(['not-enabled', 'connection-not-found', 'exchange-
 export function registerRetrospectTradeJobs(
   service: TradeJobService,
   runtime: TradeJobRuntime,
-  options: TradeJobOptions = {}
+  _options: TradeJobOptions = {}
 ): void {
-  const now = options.now ?? (() => new Date().toISOString())
-  const writeWork = (input: WorkRecordInput): void => {
-    if (options.record === undefined) return
-    try {
-      options.record(input)
-    } catch {
-      // 工作记录写失败不拦同步本身。
-    }
-  }
-
   const makeSyncHandler = (handlerId: string): JobHandler => async (payload, context) => {
-    const workKey = `horse:ledger:${context.jobRunId}`
-    const startedAt = now()
     const connectionId = typeof payload === 'object' && payload !== null
       && typeof (payload as { connectionId?: unknown }).connectionId === 'string'
       ? (payload as { connectionId: string }).connectionId
       : undefined
     if (connectionId === undefined) {
-      writeWork({
-        workKey, actorId: 'zodiac-horse', event: 'start', occurredAt: startedAt,
-        titleKey: TRADE_WORK_TITLE_KEY, detailRef: { run: 'invalid-payload' },
-        payload: { ledgerStatus: 'running', reasons: [] }
+      await context.log({
+        level: 'warn',
+        message: `${handlerId} result=skipped connectionId=unknown reason=invalid-payload`
       })
-      writeWork({
-        workKey, actorId: 'zodiac-horse', event: 'stop', occurredAt: now(),
-        titleKey: TRADE_WORK_TITLE_KEY, detailRef: { run: 'invalid-payload' },
-        terminal: 'skipped', payload: { ledgerStatus: 'skipped', reasons: [] }
-      })
-      await context.log({ level: 'warn', message: `${handlerId} missing connectionId; skipped` })
       await context.result?.({
         counts: { total: 1, succeeded: 0, failed: 0, skipped: 1 },
         reasonCode: 'retrospect.trade.invalid-payload'
       })
       return
     }
-    writeWork({
-      workKey, actorId: 'zodiac-horse', event: 'start', occurredAt: startedAt,
-      titleKey: TRADE_WORK_TITLE_KEY, detailRef: { run: connectionId },
-      payload: { connection: { connectionId }, ledgerStatus: 'running', reasons: [] }
-    })
     let outcome
     try {
       outcome = service.syncTrades === undefined
@@ -207,28 +172,19 @@ export function registerRetrospectTradeJobs(
       outcome = { ok: false as const, errorCode: 'source-unreadable' as const }
     }
     if (outcome.ok) {
-      writeWork({
-        workKey, actorId: 'zodiac-horse', event: 'finish', occurredAt: now(),
-        titleKey: TRADE_WORK_TITLE_KEY, detailRef: { run: connectionId },
-        payload: { connection: { connectionId }, ledgerStatus: 'succeeded', reasons: [] }
+      await context.log({
+        level: 'info',
+        message: `${handlerId} result=succeeded connectionId=${connectionId}`
       })
-      await context.log({ level: 'info', message: `trades synced: ${connectionId}` })
       await context.result?.({ counts: { total: 1, succeeded: 1, failed: 0, skipped: 0 } })
       return
     }
     const reasonCode = `retrospect.trade.${outcome.errorCode}`
     const skipped = SKIPPED_CODES.has(outcome.errorCode)
-    writeWork({
-      workKey, actorId: 'zodiac-horse', event: skipped ? 'stop' : 'fail', occurredAt: now(),
-      titleKey: TRADE_WORK_TITLE_KEY, detailRef: { run: connectionId },
-      ...(skipped ? { terminal: 'skipped' as const } : {}),
-      payload: {
-        connection: { connectionId },
-        ledgerStatus: skipped ? 'skipped' : 'failed',
-        reasons: [outcome.errorCode]
-      }
+    await context.log({
+      level: skipped ? 'info' : 'warn',
+      message: `${handlerId} result=${skipped ? 'skipped' : 'failed'} connectionId=${connectionId} reason=${outcome.errorCode}`
     })
-    await context.log({ level: 'warn', message: `trade sync not completed: ${outcome.errorCode}` })
     await context.result?.(skipped
       ? { counts: { total: 1, succeeded: 0, failed: 0, skipped: 1 }, reasonCode }
       : { counts: { total: 1, succeeded: 0, failed: 1, skipped: 0 }, reasonCode, reasons: { [reasonCode]: 1 } })
@@ -242,14 +198,18 @@ export function registerRetrospectTradeJobs(
     try {
       deleted = service.pruneSyncRuns === undefined ? 0 : await service.pruneSyncRuns()
     } catch {
-      await context.log({ level: 'warn', message: 'retention prune failed' })
+      await context.log({
+        level: 'warn', message: 'retrospect.retention-prune result=failed reason=prune-failed'
+      })
       await context.result?.({
         counts: { total: 1, succeeded: 0, failed: 1, skipped: 0 },
         reasonCode: 'retrospect.retention.failed'
       })
       return
     }
-    await context.log({ level: 'info', message: `sync_runs pruned: ${deleted}` })
+    await context.log({
+      level: 'info', message: `retrospect.retention-prune result=succeeded pruned=${deleted}`
+    })
     await context.result?.({ counts: { total: 1, succeeded: 1, failed: 0, skipped: 0 } })
   }
   runtime.registerHandler(RETROSPECT_RETENTION_PRUNE_JOB_ID, pruneHandler)

@@ -7,11 +7,11 @@
  */
 import type { Freshness, SyncPolicy } from '../contracts/states'
 
-/** 各档账户快照刷新周期（技术设计 §3.5：均衡约 60 秒、实时约 120 秒；手动不定时）。 */
+/** 各档账户快照刷新周期（用户 2026-12-24 定：均衡/实时均 5 分钟；手动不定时）。 */
 export const SNAPSHOT_REFRESH_INTERVAL_MS: Readonly<Record<SyncPolicy, number | null>> = Object.freeze({
   manual: null,
-  balanced: 60_000,
-  realtime: 120_000
+  balanced: 5 * 60_000,
+  realtime: 5 * 60_000
 })
 
 /** 超过刷新周期 2 倍判过期；手动档不判过期，返回 null。 */
