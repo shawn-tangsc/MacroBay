@@ -5,6 +5,7 @@
  * 酉鸡（market-open）与辰龙（macro-research）改为依赖本能力包，不再各装一份分发。
  */
 import { eligibleInstruments, priceBasisFor } from '../application/assetConfig'
+import { queryDxyHistory } from '../application/dxyHistory'
 import { readInstrumentPriceAt, readLiveInstrumentPrice } from '../application/instrumentPriceReader'
 import {
   queryCurrentEventTrades,
@@ -23,5 +24,6 @@ export const eventTradeReadPorts = Object.freeze({
   queryCurrentEventTrades,
   queryEventTradeRecords,
   queryEventTradeDetail,
-  queryHomeEventTradeConclusionCard
+  queryHomeEventTradeConclusionCard,
+  queryDxyHistory
 })

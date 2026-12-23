@@ -10,6 +10,7 @@ import {
   queryEventTradeRecords,
   queryHomeEventTradeConclusionCard
 } from '../application/readModels'
+import { queryDxyHistory } from '../application/dxyHistory'
 import { EVENT_TRADE_PUBLIC_QUERY_METHODS } from '../contracts/publicQueryMethods'
 
 type Payload = Readonly<Record<string, unknown>>
@@ -44,5 +45,17 @@ export function registerEventTradeIpc(productId: string, register: ProductIpcReg
     const input = payloadOf(payload)
     if (input === undefined || typeof input.asOf !== 'string') return { state: 'unavailable', reason: 'invalid-request' }
     return queryHomeEventTradeConclusionCard({ asOf: input.asOf })
+  })
+  register(productId, EVENT_TRADE_PUBLIC_QUERY_METHODS.queryDxyHistory, payload => {
+    const input = payloadOf(payload)
+    if (input === undefined) return queryDxyHistory()
+    if (input.asOf !== undefined && typeof input.asOf !== 'string') return { state: 'unavailable', reason: 'invalid-request' }
+    if (input.days !== undefined && (typeof input.days !== 'number' || !Number.isInteger(input.days))) {
+      return { state: 'unavailable', reason: 'invalid-request' }
+    }
+    return queryDxyHistory({
+      ...(input.asOf === undefined ? {} : { asOf: input.asOf }),
+      ...(input.days === undefined ? {} : { days: input.days })
+    })
   })
 }

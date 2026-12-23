@@ -11,6 +11,7 @@ import type {
   EventTradeRecordsView,
   HomeEventTradeConclusionCard
 } from '../../contracts/eventTradeRecords'
+import type { DxyHistoryView } from '../../contracts/dxyHistory'
 
 type Invoke = (method: string, payload?: unknown) => Promise<unknown>
 
@@ -61,6 +62,14 @@ export function createEventTradeClient(invoke: Invoke = invokeRegisteredMethod) 
         { asOf },
         ['available', 'empty', 'unavailable'],
         unavailable as HomeEventTradeConclusionCard
+      )
+    },
+    queryDxyHistory(input: Readonly<{ asOf?: string; days?: number }> = {}): Promise<DxyHistoryView> {
+      return call(
+        EVENT_TRADE_PUBLIC_QUERY_METHODS.queryDxyHistory,
+        input,
+        ['available', 'empty', 'unavailable'],
+        unavailable as DxyHistoryView
       )
     }
   }
