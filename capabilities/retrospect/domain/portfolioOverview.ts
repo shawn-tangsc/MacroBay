@@ -209,7 +209,6 @@ function buildSpotCoverage(
 export function buildPortfolioOverview(input: Readonly<{
   slots: readonly PortfolioSlotInput[]
   connections: readonly PortfolioConnectionView[]
-  pendingExchanges?: readonly Readonly<{ exchangeId: string }>[]
 }>): PortfolioOverview {
   const viewByConnection = new Map(input.connections.map((view) => [view.connectionId, view]))
   const excludedSources: ExcludedSource[] = []
@@ -223,11 +222,6 @@ export function buildPortfolioOverview(input: Readonly<{
       ? 'not-configured' : 'disabled'
     excludedSources.push(Object.freeze({
       exchangeId: slot.exchangeId, connectionId: slot.connectionId, reason
-    }))
-  }
-  for (const pending of input.pendingExchanges ?? []) {
-    excludedSources.push(Object.freeze({
-      exchangeId: pending.exchangeId, connectionId: null, reason: 'pending' as const
     }))
   }
   return Object.freeze({

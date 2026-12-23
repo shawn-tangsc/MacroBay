@@ -36,7 +36,6 @@ export function buildTotal(input: Readonly<{
   slots: readonly PortfolioSlotInput[]
   views: ReadonlyMap<string, PortfolioConnectionView>
   snapshots: ReadonlyMap<string, AccountSnapshot>
-  pendingExchanges?: readonly Readonly<{ exchangeId: string }>[]
 }>): TotalValue | null {
   const sources = input.kind === 'spot'
     ? input.group.spot
@@ -205,9 +204,6 @@ export function buildTotal(input: Readonly<{
     }
   }
 
-  for (const pending of input.pendingExchanges ?? []) {
-    excludedSources.push({ exchangeId: pending.exchangeId, connectionId: null, reason: 'pending' })
-  }
   const mixedUnits = input.kind !== 'spot' && units.size > 1
   if (mixedUnits) addMissing('mixed-settlement-unit')
   const usable = components.filter((component) => component.availability === 'available' && component.value !== null)

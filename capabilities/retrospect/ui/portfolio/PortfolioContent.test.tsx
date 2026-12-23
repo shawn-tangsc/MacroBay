@@ -78,8 +78,7 @@ function emptyOverview(): PortfolioOverview {
 
 function overviewFor(
   state: RetrospectStateView,
-  connections: readonly PortfolioConnectionView[],
-  pending: readonly Readonly<{ exchangeId: string }>[] = []
+  connections: readonly PortfolioConnectionView[]
 ): PortfolioOverview {
   return buildPortfolioOverview({
     slots: state.slots.map((slot) => ({
@@ -93,8 +92,7 @@ function overviewFor(
       effectivePolicy: slot.effectivePolicy,
       lastErrorCode: slot.lastError?.code ?? null
     })),
-    connections,
-    pendingExchanges: pending
+    connections
   })
 }
 
@@ -330,7 +328,8 @@ describe('午马驾驶舱抽屉（首页节点 / 殿里 / 顶部按钮同一只�
     stubGetState(state, snapshot)
     const host = await mount(<PortfolioDrawer onClose={() => undefined} />)
     await waitFor(() => host.textContent?.includes('合约权益（USDT）') ?? false)
-    expect(host.textContent).toContain('6284.73')
+    expect(host.querySelectorAll('.retrospect-pos-ex-head [data-card-status-light]')).toHaveLength(2)
+    expect(host.textContent).toContain('6,284.73')
     expect(host.textContent).toContain('58.87 USDT')
     expect(host.textContent).toContain('BTCUSDT')
     expect(host.textContent).toContain('0.2 BTC')
@@ -340,7 +339,7 @@ describe('午马驾驶舱抽屉（首页节点 / 殿里 / 顶部按钮同一只�
     expect(host.textContent).toContain('0.1832 BTC')
     expect(host.textContent).toContain('ETHUSDT')
     expect(host.textContent).toContain('U 本位合约')
-    expect(host.textContent).toContain('强平价 2500')
+    expect(host.textContent).toContain('强平价 2,500')
     expect(host.textContent).toContain('不支持的市场')
     expect(host.textContent).toContain('BTCUSD_PERP')
     expect(host.textContent).not.toContain('当前没有持仓。')
@@ -348,7 +347,7 @@ describe('午马驾驶舱抽屉（首页节点 / 殿里 / 顶部按钮同一只�
     expect(host.textContent).not.toContain('暂时拿不到合计')
   })
 
-  it('按币种视图：组内小节与合计、OKX 两钱包组成、待接入未计入；抽屉有持仓/交易两个页签', async () => {
+  it('按币种视图：组内小节与合计、OKX 两钱包组成、未接入六家不进未计入；抽屉有持仓/交易两个页签', async () => {
     const state = stateOf([
       slotOf({ exchangeId: 'binance', hasCredentials: true, status: 'ready', enabled: true, connectionId: 'binance-primary' }),
       slotOf({ exchangeId: 'okx', hasCredentials: true, status: 'ready', enabled: true, connectionId: 'okx-primary' })
@@ -384,7 +383,7 @@ describe('午马驾驶舱抽屉（首页节点 / 殿里 / 顶部按钮同一只�
             { exchangeId: 'okx', connectionId: 'okx-primary', nativeInstrumentId: 'BTC-USDT', accountScope: 'spot', wallet: 'trading', value: '0.1432', availability: 'available', freshness: 'fresh' },
             { exchangeId: 'okx', connectionId: 'okx-primary', nativeInstrumentId: 'BTC-USDT', accountScope: 'spot', wallet: 'funding', value: '0.04', availability: 'available', freshness: 'fresh' }
           ],
-          excludedSources: [{ exchangeId: 'bybit', connectionId: null, reason: 'pending' }],
+          excludedSources: [],
           missingReasons: []
         },
         longNotionalTotal: null,
@@ -405,7 +404,6 @@ describe('午马驾驶舱抽屉（首页节点 / 殿里 / 顶部按钮同一只�
     expect(host.textContent).toContain('现货数量')
     expect(host.textContent).toContain('0.3832 base-asset')
     expect(host.textContent).toContain('交易账户 0.1432 + 资金账户 0.04')
-    expect(host.textContent).toContain('未计入：bybit 待接入')
     expect(host.textContent).not.toContain('交易页签')
   })
 
@@ -445,20 +443,22 @@ describe('午马驾驶舱抽屉（首页节点 / 殿里 / 顶部按钮同一只�
       coinGroups: [],
       unmapped: [],
       unsupported: [],
-      overview: overviewFor(state, connections, [{ exchangeId: 'bybit' }])
+      overview: overviewFor(state, connections)
     }
     stubGetState(state, snapshot)
     const host = await mount(<PortfolioDrawer onClose={() => undefined} />)
     await waitFor(() => host.textContent?.includes('总览') ?? false)
     expect(host.querySelector('[data-portfolio-overview]')).not.toBeNull()
+    expect(host.querySelectorAll('[data-portfolio-overview] [data-card-status-light]')).toHaveLength(4)
     expect(host.textContent).toContain('合约权益合计')
     expect(host.textContent).toContain('合约未实现盈亏合计')
-    expect(host.textContent).toContain('9568.9 USDT')
+    expect(host.textContent).toContain('9,568.90 USDT')
     expect(host.textContent).toContain('83.84 USDT')
-    expect(host.textContent).toContain('币安 6284.73 USDT')
-    expect(host.textContent).toContain('OKX（欧易） 3284.17 USDT')
+    expect(host.textContent).toContain('币安 6,284.73 USDT')
+    expect(host.textContent).toContain('OKX（欧易） 3,284.17 USDT')
     expect(host.textContent).toContain('现货 1 个币种（未估值）')
-    expect(host.textContent).toContain('未计入：bybit 待接入')
+    expect(host.textContent).not.toContain('待接入')
+    expect(host.textContent).not.toContain('未计入')
     expect(host.textContent).not.toContain('部分数据不可用')
     expect(host.textContent).not.toContain('暂时拿不到合计')
     expect(host.textContent).not.toContain('总资产')
@@ -498,7 +498,7 @@ describe('午马驾驶舱抽屉（首页节点 / 殿里 / 顶部按钮同一只�
     await waitFor(() => host.textContent?.includes('部分数据不可用：') ?? false)
     expect(host.textContent).toContain('部分数据不可用：')
     expect(host.textContent).toContain('OKX（欧易）：尚未同步')
-    expect(host.textContent).toContain('6284.73 USDT')
+    expect(host.textContent).toContain('6,284.73 USDT')
     expect(host.textContent).toContain('不可用（尚未同步）')
   })
 

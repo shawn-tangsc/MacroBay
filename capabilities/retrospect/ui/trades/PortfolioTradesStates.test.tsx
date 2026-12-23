@@ -382,14 +382,14 @@ describe('交易页签状态与修复判据（B3-4）', () => {
     const host = await mount(stateOf([slotOf({ exchangeId: 'binance', tradeSyncComplete: true })]))
     await flush()
     const row = host.querySelector('.retrospect-trade-row')!
-    expect(row.textContent).toContain('+10 USDT')
+    expect(row.textContent).toContain('+10.00 USDT')
     expect(row.textContent).not.toContain('9.7')
-    expect(row.textContent).toContain('手续费 0.2')
-    expect(row.textContent).toContain('资金费 -0.1')
+    expect(row.textContent).toContain('手续费 0.20')
+    expect(row.textContent).toContain('资金费 -0.10')
     await act(async () => host.querySelector<HTMLButtonElement>('.retrospect-trade-row')!.click())
     await flush()
     expect(host.textContent).toContain('已实现净额')
-    expect(host.textContent).toContain('+9.7 USDT')
+    expect(host.textContent).toContain('+9.70 USDT')
   })
 
   it('详情 trade=null 用 StateView 错误态与产品文案，不用普通段落', async () => {

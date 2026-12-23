@@ -1,6 +1,8 @@
 /**
  * 驾驶舱持仓视图的纯展示模型（B2-4）：金额/相对比例/交易所标签/连接摘要，不存取数、不造数。
  */
+import type { CardStatusLightTone } from '@platform/ui/components/card-status-light'
+
 import type { ExchangeSlotView, RetrospectStateView } from '../../contracts/connectionState'
 import type {
   DerivativePosition,
@@ -9,6 +11,7 @@ import type {
   TotalComponent
 } from '../../contracts/portfolioSnapshot'
 import { addMoney, type Money } from '../../domain/money'
+import { formatPercent } from '../format/retrospectDisplayFormat'
 
 export function sumNullable(values: readonly (Money | null)[]): Readonly<{ value: Money | null; partial: boolean }> {
   if (values.length === 0) return { value: null, partial: false }
@@ -41,13 +44,59 @@ export function walletLabel(
   return wallet
 }
 
-/** 距强平价的百分比缓冲（仅展示派生值；价格缺失/非法返回 null，不猜）。 */
+function decimalScaled(value: string): Readonly<{ digits: bigint; scale: number }> | null {
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/u.exec(value)
+  if (match === null) return null
+  const negative = match[1] === '-'
+  const fraction = match[3] ?? ''
+  const digits = BigInt(`${match[2]}${fraction}`)
+  return { digits: negative ? -digits : digits, scale: fraction.length }
+}
+
+/** 距强平价的百分比缓冲（仅展示派生值；价格缺失/非法返回 null，不猜；纯十进制计算后走共享 formatter）。 */
 export function liquidationBuffer(mark: string | null, liq: string | null): string | null {
   if (mark === null || liq === null) return null
-  const markNumber = Number(mark)
-  const liqNumber = Number(liq)
-  if (!Number.isFinite(markNumber) || !Number.isFinite(liqNumber) || markNumber <= 0) return null
-  return `${(Math.abs(markNumber - liqNumber) / markNumber * 100).toFixed(2)}%`
+  const markParts = decimalScaled(mark)
+  const liqParts = decimalScaled(liq)
+  if (markParts === null || liqParts === null) return null
+  const scale = Math.max(markParts.scale, liqParts.scale)
+  const markDigits = markParts.digits * 10n ** BigInt(scale - markParts.scale)
+  const liqDigits = liqParts.digits * 10n ** BigInt(scale - liqParts.scale)
+  if (markDigits <= 0n) return null
+  const diff = markDigits > liqDigits ? markDigits - liqDigits : liqDigits - markDigits
+  const precision = 10n
+  const percentScaled = (diff * 100n * 10n ** precision) / markDigits
+  const text = percentScaled.toString().padStart(Number(precision) + 1, '0')
+  const percentValue = `${text.slice(0, -Number(precision))}.${text.slice(-Number(precision))}`
+  return formatPercent(percentValue)
+}
+
+/** 交易所连接信号灯（B2-18）：用 slot + 快照视图只读派生；过期/部分/测试中必须 warn。 */
+export function connectionLightTone(
+  slot: ExchangeSlotView | undefined,
+  view: PortfolioConnectionView | undefined
+): CardStatusLightTone {
+  if (slot === undefined || slot.connectionId === null || !slot.hasCredentials || !slot.enabled
+    || slot.status === 'disabled' || slot.status === 'not-configured') {
+    return 'muted'
+  }
+  if (slot.status === 'failed' || view?.availability === 'unavailable') return 'bad'
+  if (
+    view === undefined
+    || view.availability === 'never-synced'
+    || view.availability === 'syncing'
+    || view.availability === 'stale'
+    || view.availability === 'partial'
+    || view.freshness === 'stale'
+    || view.snapshotStatus === 'partial'
+    || view.lastErrorCode !== null
+    || slot.lastError !== null
+    || slot.status === 'testing'
+  ) {
+    return 'warn'
+  }
+  if (slot.status === 'ready' && view.availability === 'fresh') return 'ok'
+  return 'warn'
 }
 
 export function slotByConnection(
@@ -118,11 +167,9 @@ export function excludedSourcesText(
     grouped.set(source.exchangeId, list)
   }
   return [...grouped.entries()].map(([exchangeId, reasons]) => {
-    const labels = [...new Set(reasons)].map((reason) => reason === 'pending'
-      ? t('retrospect.settings.waitlistStatus')
-      : reason === 'not-configured'
-        ? t('retrospect.settings.status.not-configured')
-        : t('retrospect.settings.status.disabled'))
+    const labels = [...new Set(reasons)].map((reason) => reason === 'not-configured'
+      ? t('retrospect.settings.status.not-configured')
+      : t('retrospect.settings.status.disabled'))
     return `${nameOf(exchangeId)} ${labels.join('/')}`
   }).join(t('retrospect.settings.listSeparator'))
 }

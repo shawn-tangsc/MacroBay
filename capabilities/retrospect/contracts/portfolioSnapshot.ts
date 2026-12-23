@@ -112,7 +112,7 @@ export type TotalComponent = Readonly<{
   freshness: Freshness
 }>
 
-export type ExcludedSourceReason = 'not-configured' | 'disabled' | 'pending' | 'unsupported-market'
+export type ExcludedSourceReason = 'not-configured' | 'disabled' | 'unsupported-market'
 
 export type ExcludedSource = Readonly<{
   exchangeId: string

@@ -6,6 +6,7 @@
  */
 import type { ReactElement } from 'react'
 
+import { CardStatusLight, type CardStatusLightTone } from '@platform/ui/components/card-status-light'
 import { InlineNotice } from '@platform/ui/components/inline-notice'
 import { StatusPill } from '@platform/ui/components/status-pill'
 
@@ -16,7 +17,9 @@ import type {
   PortfolioOverview
 } from '../../contracts/portfolioSnapshot'
 import { useRetrospectText } from '../../i18n'
+import { formatMoney } from '../format/retrospectDisplayFormat'
 import {
+  connectionLightTone,
   exchangeNameOf,
   excludedSourcesText,
   reasonsText
@@ -28,11 +31,12 @@ function TotalBlock(props: Readonly<{
   total: OverviewTotal
   titleKey: string
   nameOf: (exchangeId: string) => string
+  lightToneOf: (connectionId: string, exchangeId: string) => CardStatusLightTone
   t: T
 }>): ReactElement {
   const { total, t } = props
   const unavailable = t('retrospect.portfolio.unavailable')
-  const totalText = total.total === null ? unavailable : `${total.total} ${total.unit}`
+  const totalText = total.total === null ? unavailable : `${formatMoney(total.total)} ${total.unit}`
   return <div className="retrospect-overview__total" data-overview-caliber={total.caliber}>
     <div className="retrospect-overview__total-head">
       <span className="retrospect-overview__total-label">{t(props.titleKey)}</span>
@@ -47,12 +51,13 @@ function TotalBlock(props: Readonly<{
       {total.components.map((component) => {
         const name = props.nameOf(component.exchangeId)
         const value = component.availability === 'available' && component.value !== null
-          ? `${component.value} ${component.unit ?? ''}`.trim()
+          ? `${formatMoney(component.value)} ${component.unit ?? ''}`.trim()
           : unavailable
         const reasons = component.missingReasons.length > 0
           ? reasonsText(t, component.missingReasons)
           : component.availability === 'available' ? '' : reasonsText(t, ['source-unreadable'])
         return <span className="retrospect-overview__component" key={`${component.connectionId}:${component.exchangeId}`}>
+          <CardStatusLight tone={props.lightToneOf(component.connectionId, component.exchangeId)} />
           {name} {value}{reasons === '' ? '' : `（${reasons}）`}
         </span>
       })}
@@ -72,6 +77,11 @@ export function PortfolioOverviewSection(props: Readonly<{
   const slotsById = new Map(props.state.slots.flatMap((slot) =>
     slot.connectionId === null ? [] : [[slot.connectionId, slot] as const]))
   const nameOf = (exchangeId: string): string => exchangeNameOf(views, slotsById, exchangeId, localize)
+  const lightToneOf = (connectionId: string, exchangeId: string): CardStatusLightTone => {
+    const slot = slotsById.get(connectionId)
+      ?? props.state.slots.find((item) => item.exchangeId === exchangeId)
+    return connectionLightTone(slot, views.get(connectionId))
+  }
   const excluded = excludedSourcesText(t, overview.excludedSources, nameOf)
   const spotText = overview.spotCoverage.availability === 'unavailable'
     ? t('retrospect.portfolio.overviewSpotUnavailable')
@@ -111,8 +121,8 @@ export function PortfolioOverviewSection(props: Readonly<{
       <h3>{t('retrospect.portfolio.overviewTitle')}</h3>
     </div>
     <div className="retrospect-overview__totals">
-      <TotalBlock nameOf={nameOf} t={t} titleKey="retrospect.portfolio.overviewEquityTotal" total={overview.derivativeEquity} />
-      <TotalBlock nameOf={nameOf} t={t} titleKey="retrospect.portfolio.overviewUnrealizedTotal" total={overview.derivativeUnrealizedPnl} />
+      <TotalBlock lightToneOf={lightToneOf} nameOf={nameOf} t={t} titleKey="retrospect.portfolio.overviewEquityTotal" total={overview.derivativeEquity} />
+      <TotalBlock lightToneOf={lightToneOf} nameOf={nameOf} t={t} titleKey="retrospect.portfolio.overviewUnrealizedTotal" total={overview.derivativeUnrealizedPnl} />
     </div>
     <div className="retrospect-overview__spot">
       <span>{spotText}</span>

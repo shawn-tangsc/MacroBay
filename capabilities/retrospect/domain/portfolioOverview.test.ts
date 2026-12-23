@@ -70,8 +70,7 @@ describe('驾驶舱跨所总览（N50）', () => {
             summaryAccount('summary', '3284.17', '24.97')
           ]
         })
-      ],
-      pendingExchanges: [{ exchangeId: 'bybit' }]
+      ]
     })
     expect(overview.derivativeEquity).toMatchObject({
       label: 'total', caliber: 'derivative-equity', unit: 'USDT', total: '9568.9', availability: 'complete', missingReasons: []
@@ -82,8 +81,7 @@ describe('驾驶舱跨所总览（N50）', () => {
     expect(overview.spotCoverage).toEqual({ coinCount: 2, rowCount: 3, availability: 'complete', missingReasons: [] })
     expect(overview.excludedSources).toEqual([
       { exchangeId: 'bybit', connectionId: 'bybit-primary', reason: 'not-configured' },
-      { exchangeId: 'okx', connectionId: 'okx-old', reason: 'disabled' },
-      { exchangeId: 'bybit', connectionId: null, reason: 'pending' }
+      { exchangeId: 'okx', connectionId: 'okx-old', reason: 'disabled' }
     ])
   })
 
@@ -203,12 +201,11 @@ describe('驾驶舱跨所总览（N50）', () => {
 
     const excludedOnly = buildPortfolioOverview({
       slots: [slot({ connectionId: null, exchangeId: 'binance', configured: false, enabled: false, status: 'not-configured' })],
-      connections: [],
-      pendingExchanges: [{ exchangeId: 'bybit' }]
+      connections: []
     })
     expect(excludedOnly.derivativeEquity).toMatchObject({ total: null, availability: 'unavailable', components: [], missingReasons: [] })
     expect(excludedOnly.spotCoverage).toEqual({ coinCount: null, rowCount: null, availability: 'unavailable', missingReasons: [] })
     expect(excludedOnly.excludedSources.map((item) => [item.exchangeId, item.reason]))
-      .toEqual([['binance', 'not-configured'], ['bybit', 'pending']])
+      .toEqual([['binance', 'not-configured']])
   })
 })

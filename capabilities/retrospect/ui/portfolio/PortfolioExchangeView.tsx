@@ -6,6 +6,7 @@ import type { ReactElement } from 'react'
 
 import { Info } from 'lucide-react'
 
+import { CardStatusLight } from '@platform/ui/components/card-status-light'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { InlineNotice } from '@platform/ui/components/inline-notice'
 import { Popover } from '@platform/ui/components/popover'
@@ -24,6 +25,10 @@ import type {
 } from '../../contracts/portfolioSnapshot'
 import { useRetrospectText } from '../../i18n'
 import {
+  formatCount, formatMoney, formatMultiple, formatPrice, formatQuantity
+} from '../format/retrospectDisplayFormat'
+import {
+  connectionLightTone,
   contractMarketLabel,
   liquidationBuffer,
   positionMissingFields,
@@ -194,7 +199,7 @@ function SpotSection(props: Readonly<{
   const multiWallet = balanceAccounts.length > 1
   if (assetOrder.length === 0 && !multiWallet) return null
   const unavailable = t('retrospect.portfolio.unavailable')
-  const qty = (value: string | null): string => value ?? unavailable
+  const qty = (value: string | null): string => value === null ? unavailable : formatQuantity(value)
 
   return <section className="retrospect-pos-section">
     <div className="retrospect-pos-subhead">
@@ -233,7 +238,7 @@ function SpotSection(props: Readonly<{
               </div>
             })}
             <div className="retrospect-pos-wallet-total">
-              {t('retrospect.portfolio.walletTotal')} {total === null ? unavailable : `${total} ${asset}`}
+              {t('retrospect.portfolio.walletTotal')} {total === null ? unavailable : `${formatQuantity(total)} ${asset}`}
             </div>
           </div>
         }
@@ -257,7 +262,9 @@ function SpotSection(props: Readonly<{
 
 function positionLines(position: DerivativePosition, t: T, marketLabel: string): ReactElement {
   const unavailable = t('retrospect.portfolio.unavailable')
-  const value = (item: string | null): string => item ?? unavailable
+  const quantityText = (item: string | null): string => item === null ? unavailable : formatQuantity(item)
+  const moneyText = (item: string | null): string => item === null ? unavailable : formatMoney(item)
+  const priceText = (item: string | null): string => item === null ? unavailable : formatPrice(item)
   const buffer = liquidationBuffer(position.markPrice, position.liquidationPrice)
   const fields = positionMissingFields(position, t)
   const cell = (labelKey: string, text: string): ReactElement => <span className="retrospect-pos-detail">
@@ -271,28 +278,28 @@ function positionLines(position: DerivativePosition, t: T, marketLabel: string):
         <span className="retrospect-pos-tag">{marketLabel}</span>
       </div>
       <div className="retrospect-pos-right">
-        {t('retrospect.portfolio.unrealizedShort')} {position.unrealizedPnl === null ? unavailable : `${position.unrealizedPnl} USDT`}
+        {t('retrospect.portfolio.unrealizedShort')} {position.unrealizedPnl === null ? unavailable : `${moneyText(position.unrealizedPnl)} USDT`}
       </div>
     </div>
     <div className="retrospect-pos-meta">{t('retrospect.portfolio.contractLine1', {
-      qty: value(position.quantity),
-      notional: value(position.notional)
+      qty: quantityText(position.quantity),
+      notional: moneyText(position.notional)
     })}</div>
     {position.nativeQuantityUnit === 'contract' && position.nativeQuantity !== null
       && position.contractSize !== null && position.quantity !== null && position.baseAsset !== null
       ? <div className="retrospect-pos-meta">{t('retrospect.portfolio.rawLine', {
-        count: position.nativeQuantity,
-        face: position.contractSize,
+        count: formatCount(position.nativeQuantity),
+        face: formatQuantity(position.contractSize),
         base: position.baseAsset,
-        qty: position.quantity
+        qty: formatQuantity(position.quantity)
       })}</div>
       : null}
     <div className="retrospect-pos-details">
-      {cell('retrospect.portfolio.detailEntry', value(position.entryPrice))}
-      {cell('retrospect.portfolio.detailMark', value(position.markPrice))}
-      {cell('retrospect.portfolio.detailMargin', position.initialMargin === null ? unavailable : `${position.initialMargin} USDT`)}
-      {cell('retrospect.portfolio.detailLeverage', position.leverage === null ? unavailable : `${position.leverage}×`)}
-      {cell('retrospect.portfolio.detailLiq', value(position.liquidationPrice))}
+      {cell('retrospect.portfolio.detailEntry', priceText(position.entryPrice))}
+      {cell('retrospect.portfolio.detailMark', priceText(position.markPrice))}
+      {cell('retrospect.portfolio.detailMargin', position.initialMargin === null ? unavailable : `${moneyText(position.initialMargin)} USDT`)}
+      {cell('retrospect.portfolio.detailLeverage', position.leverage === null ? unavailable : formatMultiple(position.leverage))}
+      {cell('retrospect.portfolio.detailLiq', priceText(position.liquidationPrice))}
       {cell('retrospect.portfolio.detailBuffer', buffer ?? unavailable)}
     </div>
     {fields.length > 0
@@ -333,6 +340,7 @@ export function ExchangeBlock(props: Readonly<{
 
   return <section className="retrospect-pos-exchange" data-exchange-block={view.exchangeId}>
     <header className="retrospect-pos-ex-head">
+      <CardStatusLight tone={connectionLightTone(slot, view)} />
       <h3>{localize(view.displayName)}</h3>
       {view.historical ? <StatusPill labelKey="retrospect.portfolio.historyTag" resolveText={t} tone="muted" /> : null}
       <span className="retrospect-pos-meta">{metaLine}</span>
@@ -351,8 +359,8 @@ export function ExchangeBlock(props: Readonly<{
           state="empty" />
         : <>
           <div className="retrospect-pos-summary-line">
-            <span>{t('retrospect.portfolio.equity')} {summary.equity.value ?? t('retrospect.portfolio.unavailable')}</span>
-            <span>{t('retrospect.portfolio.unrealizedShort')} {summary.unrealized.value === null ? t('retrospect.portfolio.unavailable') : `${summary.unrealized.value} USDT`}</span>
+            <span>{t('retrospect.portfolio.equity')} {summary.equity.value === null ? t('retrospect.portfolio.unavailable') : `${formatMoney(summary.equity.value)} USDT`}</span>
+            <span>{t('retrospect.portfolio.unrealizedShort')} {summary.unrealized.value === null ? t('retrospect.portfolio.unavailable') : `${formatMoney(summary.unrealized.value)} USDT`}</span>
           </div>
           <SpotSection accounts={accounts} t={t} />
           <section className="retrospect-pos-section">
@@ -380,7 +388,9 @@ export function ExchangeBlock(props: Readonly<{
                     <span className="retrospect-pos-tag">{position.side === 'short' ? t('retrospect.portfolio.sideShort') : t('retrospect.portfolio.sideLong')}</span>
                     <StatusPill labelKey="retrospect.portfolio.metaUnavailableTag" resolveText={t} tone="muted" />
                   </div>
-                  <div className="retrospect-pos-meta">{t('retrospect.portfolio.rawOnly', { count: position.nativeQuantity ?? t('retrospect.portfolio.unavailable') })}</div>
+                  <div className="retrospect-pos-meta">{t('retrospect.portfolio.rawOnly', {
+                    count: position.nativeQuantity === null ? t('retrospect.portfolio.unavailable') : formatCount(position.nativeQuantity)
+                  })}</div>
                 </div>)}
               </div>
             </section>
@@ -399,7 +409,9 @@ export function ExchangeBlock(props: Readonly<{
                     <span className="retrospect-pos-tag">{position.side === 'short' ? t('retrospect.portfolio.sideShort') : t('retrospect.portfolio.sideLong')}</span>
                     <StatusPill labelKey="retrospect.portfolio.unsupported" resolveText={t} tone="warn" />
                   </div>
-                  <div className="retrospect-pos-meta">{t('retrospect.portfolio.rawOnly', { count: position.nativeQuantity ?? t('retrospect.portfolio.unavailable') })}</div>
+                  <div className="retrospect-pos-meta">{t('retrospect.portfolio.rawOnly', {
+                    count: position.nativeQuantity === null ? t('retrospect.portfolio.unavailable') : formatCount(position.nativeQuantity)
+                  })}</div>
                 </div>)}
               </div>
             </section>

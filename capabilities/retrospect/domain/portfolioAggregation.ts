@@ -20,7 +20,6 @@ export function aggregatePortfolio(input: Readonly<{
   slots: readonly PortfolioSlotInput[]
   snapshots: readonly AccountSnapshot[]
   now: string
-  pendingExchanges?: readonly Readonly<{ exchangeId: string }>[]
 }>): PortfolioAggregation {
   const connections = buildPortfolioConnections(input)
   const snapshots = new Map(input.snapshots.map((snapshot) => [snapshot.connectionId, snapshot]))
@@ -131,15 +130,12 @@ export function aggregatePortfolio(input: Readonly<{
       shortSources: Object.freeze(group.short),
       spotTotal: buildTotal({
         kind: 'spot', group, slots: input.slots, views, snapshots,
-        ...(input.pendingExchanges === undefined ? {} : { pendingExchanges: input.pendingExchanges })
       }),
       longNotionalTotal: buildTotal({
         kind: 'long', group, slots: input.slots, views, snapshots,
-        ...(input.pendingExchanges === undefined ? {} : { pendingExchanges: input.pendingExchanges })
       }),
       shortNotionalTotal: buildTotal({
         kind: 'short', group, slots: input.slots, views, snapshots,
-        ...(input.pendingExchanges === undefined ? {} : { pendingExchanges: input.pendingExchanges })
       })
     }))
   }

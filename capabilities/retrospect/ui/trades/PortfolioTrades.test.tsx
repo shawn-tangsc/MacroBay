@@ -296,7 +296,7 @@ describe('交易页签（B3-4）', () => {
     expect(host.textContent).toContain('数量 0.5 ETH')
     expect(host.textContent).toContain('原始 5 张 × 0.1 ETH/张 = 0.5 ETH')
     expect(host.textContent).toContain('更早的成交无法从交易所取回；这笔交易的成本与盈亏无法完整计算，不给盈亏结论。当前持仓数量仍以「持仓」页为准。')
-    expect(host.textContent).toContain('手续费 0.1 USDT')
+    expect(host.textContent).toContain('手续费 0.10 USDT')
     expect(host.textContent).toContain('归属到这笔交易的资金费与收入')
     expect(host.textContent).toContain('资金费')
     expect(host.textContent).toContain('需核对，暂不显示')
@@ -363,7 +363,7 @@ describe('交易页签（B3-4）', () => {
     await flush()
     expect(host.textContent).toContain('这些收入无法确定只属于哪一笔交易，因此没有计入任何一笔交易的盈亏。')
     expect(host.textContent).toContain('资金费')
-    expect(host.textContent).toContain('-0.5 USDT')
+    expect(host.textContent).toContain('-0.50 USDT')
     expect(host.textContent).toContain('找不到对应的持仓周期')
     expect(host.textContent).toContain('BTCUSDT')
 

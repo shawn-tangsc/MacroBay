@@ -11,7 +11,7 @@ import type { RetrospectCommandErrorCode, RetrospectStateView } from '../contrac
 import type { PortfolioSnapshotView } from '../contracts/portfolioSnapshot'
 import type { ReasonCode } from '../contracts/states'
 import { exchangeCatalog } from '../sources/exchanges/catalog'
-import { pendingExchanges, resolveWriteTarget } from '../domain/exchangeCatalog'
+import { resolveWriteTarget } from '../domain/exchangeCatalog'
 import { aggregatePortfolio } from '../domain/portfolioAggregation'
 import { buildPortfolioOverview } from '../domain/portfolioOverview'
 import type { createCredentialStore } from './credentialStore'
@@ -133,28 +133,26 @@ export function createPortfolioService(deps: PortfolioServiceDeps): PortfolioSer
         lastErrorCode: slot.lastError?.code ?? null
       }))
       const readAt = state.readAt
-      const pending = pendingExchanges(catalog).map((entry) => ({ exchangeId: entry.exchangeId }))
       const viewOf = (
         scopedSlots: readonly typeof slots[number][],
-        scopedSnapshots: readonly typeof snapshots[number][],
-        scopedPending: readonly Readonly<{ exchangeId: string }>[]
+        scopedSnapshots: readonly typeof snapshots[number][]
       ) => {
         const aggregation = aggregatePortfolio({
-          slots: scopedSlots, snapshots: scopedSnapshots, now: readAt, pendingExchanges: scopedPending
+          slots: scopedSlots, snapshots: scopedSnapshots, now: readAt
         })
         return Object.freeze({
           readAt,
           ...aggregation,
           overview: buildPortfolioOverview({
-            slots: scopedSlots, connections: aggregation.connections, pendingExchanges: scopedPending
+            slots: scopedSlots, connections: aggregation.connections
           })
         })
       }
-      if (input.connectionId === undefined) return viewOf(slots, snapshots, pending)
+      if (input.connectionId === undefined) return viewOf(slots, snapshots)
       const connectionId = input.connectionId
       const slot = slots.find((candidate) => candidate.connectionId === connectionId)
-      if (slot === undefined) return viewOf([], [], [])
-      return viewOf([slot], snapshots.filter((snapshot) => snapshot.connectionId === connectionId), [])
+      if (slot === undefined) return viewOf([], [])
+      return viewOf([slot], snapshots.filter((snapshot) => snapshot.connectionId === connectionId))
     },
     refreshSnapshot: (connectionId: string) => {
       const existing = inFlight.get(connectionId)

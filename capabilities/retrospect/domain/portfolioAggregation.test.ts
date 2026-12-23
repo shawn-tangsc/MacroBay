@@ -396,7 +396,7 @@ describe('持仓聚合与同口径合计（B2-2）', () => {
     expect(result.unmapped).toEqual([])
   })
 
-  it('待接入进 excludedSources；不支持市场单列不进分组/合计/不算空；不同结算单位不混加', () => {
+  it('未接入六家不进 excludedSources；不支持市场单列不进分组/合计/不算空；不同结算单位不混加', () => {
     const pending = aggregatePortfolio({
       slots: [slotOf({ exchangeId: 'binance' })],
       snapshots: [snapshotOf('binance-primary', 'binance', [
@@ -405,16 +405,12 @@ describe('持仓聚合与同口径合计（B2-2）', () => {
         ]),
         positionAccount([position({ nativeInstrumentId: 'ETHUSDT', settlementAsset: 'USDT', notional: '1000' })])
       ])],
-      now: NOW,
-      pendingExchanges: [{ exchangeId: 'bybit' }, { exchangeId: 'bitget' }]
+      now: NOW
     })
-    expect(pending.coinGroups.find((group) => group.asset === 'BTC')?.spotTotal?.excludedSources).toEqual(expect.arrayContaining([
-      { exchangeId: 'bybit', connectionId: null, reason: 'pending' },
-      { exchangeId: 'bitget', connectionId: null, reason: 'pending' }
-    ]))
-    expect(pending.coinGroups.find((group) => group.asset === 'ETH')?.longNotionalTotal?.excludedSources).toEqual(expect.arrayContaining([
-      { exchangeId: 'bybit', connectionId: null, reason: 'pending' }
-    ]))
+    expect(pending.coinGroups.find((group) => group.asset === 'BTC')?.spotTotal?.excludedSources ?? [])
+      .toEqual([])
+    expect(pending.coinGroups.find((group) => group.asset === 'ETH')?.longNotionalTotal?.excludedSources ?? [])
+      .toEqual([])
 
     const unsupported = aggregatePortfolio({
       slots: [slotOf({ exchangeId: 'binance' })],

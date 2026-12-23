@@ -15,6 +15,7 @@ import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 
 import type { TradeDetailView } from '../../contracts/tradeRead'
 import { useRetrospectText } from '../../i18n'
+import { formatCount, formatPrice, formatQuantity } from '../format/retrospectDisplayFormat'
 import {
   amountWithAsset, directionKeyOf, durationText, executionSideKey, incomeTypeKey, isEarlySpotGap,
   marketLabelOf, needsReview, nonReviewReasonText, quantityWithAsset, reviewReasonKeyOf, signedMoney,
@@ -56,6 +57,7 @@ export function TradeDetail(props: TradeDetailProps): ReactElement {
   const held = trade.closedAt === null ? null : durationText(t, trade.openedAt, trade.closedAt)
   const unavailable = t('retrospect.portfolio.unavailable')
   const base = detail.baseAsset ?? unavailable
+  const priceText = (value: string | null): string => value === null ? unavailable : formatPrice(value)
   const nonReviewReason = nonReviewReasonText(t, trade)
   const fact = (labelKey: string, value: string): ReactElement => <div className="retrospect-trade-fact">
     <span className="retrospect-trade-fact__label">{t(labelKey)}</span>
@@ -100,8 +102,8 @@ export function TradeDetail(props: TradeDetailProps): ReactElement {
         quantityWithAsset(t, trade.quantities.closed, detail.baseAsset))}
       {fact('retrospect.trades.detail.fact.remaining',
         quantityWithAsset(t, trade.quantities.remaining, detail.baseAsset))}
-      {fact('retrospect.trades.detail.fact.avgEntry', trade.entryPrice ?? unavailable)}
-      {fact('retrospect.trades.detail.fact.avgExit', trade.exitPrice ?? unavailable)}
+      {fact('retrospect.trades.detail.fact.avgEntry', priceText(trade.entryPrice))}
+      {fact('retrospect.trades.detail.fact.avgExit', priceText(trade.exitPrice))}
     </section>
 
     <section className="retrospect-trade-pnl" aria-label={t('retrospect.trades.detail.realized')}>
@@ -143,10 +145,10 @@ export function TradeDetail(props: TradeDetailProps): ReactElement {
             const native = execution.nativeQuantity !== null && execution.nativeQuantityUnit === 'contract'
               ? <span className="retrospect-trade-fill__native">
                 {t('retrospect.trades.detail.fillNative', {
-                  count: execution.nativeQuantity,
-                  face: execution.contractSize ?? unavailable,
+                  count: formatCount(execution.nativeQuantity),
+                  face: execution.contractSize === null ? unavailable : formatQuantity(execution.contractSize),
                   base,
-                  baseQty: execution.baseQuantity ?? unavailable
+                  baseQty: execution.baseQuantity === null ? unavailable : formatQuantity(execution.baseQuantity)
                 })}
               </span>
               : null
@@ -157,7 +159,7 @@ export function TradeDetail(props: TradeDetailProps): ReactElement {
                 <span>{t(executionSideKey(execution.side))}</span>
               </div>
               <div className="retrospect-trade-fill__line">
-                <span>{t('retrospect.trades.detail.fillPrice', { price: execution.price ?? unavailable })}</span>
+                <span>{t('retrospect.trades.detail.fillPrice', { price: priceText(execution.price) })}</span>
                 <span>{t('retrospect.trades.detail.fillQty', {
                   qty: quantityWithAsset(t, execution.baseQuantity, detail.baseAsset)
                 })}</span>

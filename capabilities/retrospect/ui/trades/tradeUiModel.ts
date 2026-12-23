@@ -4,6 +4,7 @@
  */
 import type { ExchangeSlotView } from '../../contracts/connectionState'
 import type { Trade } from '../../contracts/tradeLedger'
+import { formatMoney, formatQuantity } from '../format/retrospectDisplayFormat'
 
 export type TradeStatusFilter = 'open' | 'closed' | 'needsReview'
 export type TradeUiMarketFilter = 'all' | 'spot' | 'derivative'
@@ -126,9 +127,19 @@ export function filterTrades(
 
 export function signedMoney(value: string | null): string | null {
   if (value === null) return null
-  const number = Number(value)
-  if (!Number.isFinite(number)) return value
-  return number > 0 ? `+${value}` : value
+  const trimmed = value.trim()
+  if (trimmed === '' || trimmed.startsWith('-') || /^[+0.]+$/u.test(trimmed)) return trimmed
+  return `+${trimmed}`
+}
+
+/** 按资产选择显示规则（USDT=金额，其余=数量），保留前置 + 号（盈亏）；只改显示。 */
+export function formatAssetNumber(amount: string | null, asset: string | null): string | null {
+  if (amount === null) return null
+  const trimmed = amount.trim()
+  const plus = trimmed.startsWith('+')
+  const raw = plus && trimmed.length > 1 ? trimmed.slice(1) : trimmed
+  const formatted = asset === 'USDT' ? formatMoney(raw) : formatQuantity(raw)
+  return plus ? `+${formatted}` : formatted
 }
 
 export function durationText(
@@ -193,9 +204,10 @@ export function quantityWithAsset(
   quantity: string | null,
   baseAsset: string | null
 ): string {
-  if (quantity === null) return t('retrospect.portfolio.unavailable')
+  // 单位缺失时整项显示不可用，不出现「1 不可用」这类半截数值。
+  if (quantity === null || baseAsset === null) return t('retrospect.portfolio.unavailable')
   return t('retrospect.trades.detail.amountAsset', {
-    amount: quantity, asset: baseAsset ?? t('retrospect.portfolio.unavailable')
+    amount: formatQuantity(quantity), asset: baseAsset
   })
 }
 
@@ -204,8 +216,9 @@ export function amountWithAsset(
   amount: string | null,
   asset: string | null
 ): string {
-  if (amount === null) return t('retrospect.portfolio.unavailable')
+  const formatted = formatAssetNumber(amount, asset)
+  if (formatted === null) return t('retrospect.portfolio.unavailable')
   return asset === null || asset === ''
-    ? t('retrospect.trades.detail.amountOnly', { amount })
-    : t('retrospect.trades.detail.amountAsset', { amount, asset })
+    ? t('retrospect.trades.detail.amountOnly', { amount: formatted })
+    : t('retrospect.trades.detail.amountAsset', { amount: formatted, asset })
 }

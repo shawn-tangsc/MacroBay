@@ -22,6 +22,9 @@ import type {
   TotalValue
 } from '../../contracts/portfolioSnapshot'
 import { useRetrospectText } from '../../i18n'
+import {
+  formatCount, formatMoney, formatMultiple, formatPrice, formatQuantity
+} from '../format/retrospectDisplayFormat'
 import { contractMarketLabel, liquidationBuffer, reasonsText, sumNullable, walletLabel } from './portfolioModel'
 
 type T = (key: string, params?: Readonly<Record<string, string | number>>) => string
@@ -60,15 +63,15 @@ function TotalRow(props: Readonly<{
     excluded.set(source.exchangeId, list)
   }
   const excludedText = [...excluded.entries()].map(([exchangeId, reasons]) => {
-    const labels = [...new Set(reasons)].map((reason) => reason === 'pending'
-      ? t('retrospect.settings.waitlistStatus')
-      : reason === 'not-configured'
-        ? t('retrospect.settings.status.not-configured')
-        : t('retrospect.settings.status.disabled'))
+    const labels = [...new Set(reasons)].map((reason) => reason === 'not-configured'
+      ? t('retrospect.settings.status.not-configured')
+      : t('retrospect.settings.status.disabled'))
     const name = exchangeNameOf(views, slotsById, exchangeId, localize)
     return `${name} ${labels.join('/')}`
   }).join(t('retrospect.settings.listSeparator'))
 
+  const formatTotalValue = (value: string): string =>
+    total.unit === 'USDT' ? formatMoney(value) : formatQuantity(value)
   const componentText = [...grouped.entries()].map(([exchangeId, components]) => {
     const name = exchangeNameOf(views, slotsById, exchangeId, localize)
     if (components.every((component) => component.availability === 'missing')) return `${name} ${t('retrospect.portfolio.noHoldings')}`
@@ -79,11 +82,12 @@ function TotalRow(props: Readonly<{
       const exchangeSum = sumNullable(components.map((component) => component.value))
       const parts = components.map((component) => {
         const wallet = walletLabel(t, component.wallet)
-        return wallet === null ? `${component.value}` : `${wallet} ${component.value}`
+        const formatted = formatTotalValue(component.value!)
+        return wallet === null ? formatted : `${wallet} ${formatted}`
       }).join(' + ')
-      return `${name} ${exchangeSum.value ?? unavailable} ${total.unit}（${parts}）`
+      return `${name} ${exchangeSum.value === null ? unavailable : formatTotalValue(exchangeSum.value)} ${total.unit}（${parts}）`
     }
-    return `${name} ${components[0]!.value} ${total.unit}`
+    return `${name} ${formatTotalValue(components[0]!.value!)} ${total.unit}`
   }).join(` ${t('retrospect.portfolio.exchangeJoiner').trim()} `)
 
   return <div className="retrospect-pos-total" data-total-status={total.availability} data-total-kind={kind}>
@@ -97,7 +101,7 @@ function TotalRow(props: Readonly<{
           : null}
       {total.availability === 'unavailable'
         ? null
-        : <b className="retrospect-pos-total-value">{total.total === null ? unavailable : `${total.total} ${total.unit}`}</b>}
+        : <b className="retrospect-pos-total-value">{total.total === null ? unavailable : `${formatTotalValue(total.total)} ${total.unit}`}</b>}
     </div>
     {componentText === '' ? null : <div className="retrospect-pos-total-components">{componentText}</div>}
     {excludedText === '' ? null : <div className="retrospect-pos-meta">
@@ -120,7 +124,8 @@ function SpotSourceRow(props: Readonly<{ source: PortfolioSpotSource; asset: str
       <StatusPill labelKey="retrospect.portfolio.spotNotValued" resolveText={t} tone="muted" />
     </div>
     <div className="retrospect-pos-meta">{t('retrospect.portfolio.spotSourceLine', {
-      total: source.availability === 'available' && source.quantity !== null ? source.quantity : unavailable,
+      total: source.availability === 'available' && source.quantity !== null
+        ? formatQuantity(source.quantity) : unavailable,
       unit: asset
     })}</div>
   </div>
@@ -129,11 +134,13 @@ function SpotSourceRow(props: Readonly<{ source: PortfolioSpotSource; asset: str
 function DerivativeSourceRow(props: Readonly<{ source: PortfolioDerivativeSource; t: T; exchangeName: string; baseAsset: string }>): ReactElement {
   const { source, t, exchangeName } = props
   const unavailable = t('retrospect.portfolio.unavailable')
-  const value = (item: string | null): string => item ?? unavailable
+  const quantityText = (item: string | null): string => item === null ? unavailable : formatQuantity(item)
+  const moneyText = (item: string | null): string => item === null ? unavailable : formatMoney(item)
+  const priceText = (item: string | null): string => item === null ? unavailable : formatPrice(item)
   const name = exchangeName
   const wallet = walletLabel(t, source.wallet)
   const buffer = liquidationBuffer(source.markPrice, source.liquidationPrice)
-  const lev = source.leverage === null ? unavailable : `${source.leverage}×`
+  const lev = source.leverage === null ? unavailable : formatMultiple(source.leverage)
   return <div className="retrospect-pos-asset">
     <div className="retrospect-pos-asset-title">
       <span className="retrospect-pos-source">{name}</span>
@@ -143,21 +150,23 @@ function DerivativeSourceRow(props: Readonly<{ source: PortfolioDerivativeSource
       <span className="retrospect-pos-tag">{source.side === 'short' ? t('retrospect.portfolio.sideShort') : t('retrospect.portfolio.sideLong')}</span>
     </div>
     <div className="retrospect-pos-right">
-      {t('retrospect.portfolio.unrealizedShort')} {source.unrealizedPnl === null ? unavailable : `${source.unrealizedPnl} USDT`}
+      {t('retrospect.portfolio.unrealizedShort')} {source.unrealizedPnl === null ? unavailable : `${moneyText(source.unrealizedPnl)} USDT`}
     </div>
     <div className="retrospect-pos-meta">{t('retrospect.portfolio.contractLine1', {
-      qty: value(source.quantity), notional: value(source.notional)
+      qty: quantityText(source.quantity), notional: moneyText(source.notional)
     })}</div>
     {source.nativeQuantityUnit === 'contract' && source.nativeQuantity !== null && source.contractSize !== null && source.quantity !== null
       ? <div className="retrospect-pos-meta">{t('retrospect.portfolio.rawLine', {
-        count: source.nativeQuantity, face: source.contractSize, base: props.baseAsset, qty: source.quantity
+        count: formatCount(source.nativeQuantity), face: formatQuantity(source.contractSize),
+        base: props.baseAsset, qty: formatQuantity(source.quantity)
       })}</div>
       : null}
     <div className="retrospect-pos-meta">{t('retrospect.portfolio.contractLine2', {
-      entry: value(source.entryPrice), mark: value(source.markPrice), margin: value(source.initialMargin), lev
+      entry: priceText(source.entryPrice), mark: priceText(source.markPrice),
+      margin: moneyText(source.initialMargin), lev
     })}</div>
     <div className="retrospect-pos-meta">{t('retrospect.portfolio.contractLine3', {
-      liq: value(source.liquidationPrice), buffer: buffer ?? unavailable
+      liq: priceText(source.liquidationPrice), buffer: buffer ?? unavailable
     })}</div>
   </div>
 }
@@ -281,7 +290,9 @@ export function PortfolioCoinView(props: Readonly<{
             <span className="retrospect-pos-tag">{item.side === 'short' ? t('retrospect.portfolio.sideShort') : t('retrospect.portfolio.sideLong')}</span>
             <StatusPill labelKey="retrospect.portfolio.metaUnavailableTag" resolveText={t} tone="muted" />
           </div>
-          <div className="retrospect-pos-meta">{t('retrospect.portfolio.rawOnly', { count: item.nativeQuantity ?? unavailable })}</div>
+          <div className="retrospect-pos-meta">{t('retrospect.portfolio.rawOnly', {
+            count: item.nativeQuantity === null ? unavailable : formatCount(item.nativeQuantity)
+          })}</div>
         </div>)}
       </div>
       : null}
@@ -299,7 +310,9 @@ export function PortfolioCoinView(props: Readonly<{
             <span className="retrospect-pos-tag">{item.side === 'short' ? t('retrospect.portfolio.sideShort') : t('retrospect.portfolio.sideLong')}</span>
             <StatusPill labelKey="retrospect.portfolio.unsupported" resolveText={t} tone="warn" />
           </div>
-          <div className="retrospect-pos-meta">{t('retrospect.portfolio.rawOnly', { count: item.nativeQuantity ?? unavailable })}</div>
+          <div className="retrospect-pos-meta">{t('retrospect.portfolio.rawOnly', {
+            count: item.nativeQuantity === null ? unavailable : formatCount(item.nativeQuantity)
+          })}</div>
         </div>)}
       </div>
       : null}
