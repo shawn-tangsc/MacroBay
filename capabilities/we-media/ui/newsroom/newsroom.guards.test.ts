@@ -322,4 +322,9 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(css).toContain('.we-newsroom .worklog{position:relative;z-index:3;flex:1 1 auto;min-height:0')
     expect(css).toContain('.we-newsroom .worklog-list{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden')
   })
+
+  it('在编订单网格里的加载/空/读不到状态跨满整行（不占两列中的左半列）', () => {
+    const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
+    expect(css).toContain('.we-newsroom .hot-grid > .state-view, .we-newsroom .hot-grid > .loading-state{grid-column:1/-1}')
+  })
 })
