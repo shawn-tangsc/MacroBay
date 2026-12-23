@@ -313,7 +313,11 @@ export function createPositioningTriggerRunner(deps: Readonly<{
 
       for (const hit of hits) {
         const triggerKey = `signal.${hit.moduleId}.${hit.triggerType}`
-        const judgement = positioningJudgementFromFacts({ facts, triggerKey, asOf })
+        const baseJudgement = positioningJudgementFromFacts({ facts, triggerKey, asOf })
+        // 信号强度由闸门给定（medium / high），判断底稿的 triggerStrength 跟它同源，不再恒 null。
+        const judgement = baseJudgement === undefined
+          ? undefined
+          : { ...baseJudgement, triggerStrength: hit.strength }
         const record: PositioningWorkRecord = {
           workKey: `positioning:${hit.triggerType}:${hit.asset}:${hit.observedAt}`,
           actorId: 'zodiac-dog',

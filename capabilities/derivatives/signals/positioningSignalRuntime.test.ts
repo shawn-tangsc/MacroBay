@@ -123,7 +123,7 @@ describe('positioning trigger runner', () => {
     const hitRecord = records.find(record => record.workKey.startsWith('positioning:crowd-buildup:'))!
     expect(hitRecord.titleParams).toEqual({ object: 'BTC 永续 · 多头拥挤' })
     expect(hitRecord.payload?.gate).toMatchObject({ triggerType: 'crowd-buildup', strength: 'high', moduleId: 'open-interest' })
-    expect((hitRecord.payload?.judgement as Record<string, unknown>).schemaVersion).toBe(1)
+    expect(hitRecord.payload?.judgement).toMatchObject({ schemaVersion: 1, triggerType: 'crowd-buildup', triggerStrength: 'high' })
     const daily = records.filter(record => record.workKey.startsWith('positioning:daily:'))
     expect(daily).toHaveLength(2)
     expect(daily[0]!.payload?.daily).toMatchObject({ asset: 'BTC', full: false, positionState: 'new-long' })
