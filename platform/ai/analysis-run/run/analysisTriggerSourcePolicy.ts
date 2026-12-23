@@ -111,6 +111,14 @@ export function createAnalysisTriggerSourcePolicy(config: AnalysisTriggerSourceP
     if (triggerKey === 'news.manual') return 'news'
     if (config.isScheduledSlotTriggerKey(triggerKey)) return 'scheduled'
     if (isSignalTriggerKey(triggerKey)) {
+      /**
+       * 日历发布分析（`release-initial` / `release-review`，带相位映射的规则）是显式排期的
+       * 事件窗口触发，不再按数据变化过一次显著性闸：它们走事件线，由模块闸（macro-calendar
+       * 为 pass-through）直接排队。若按 `calendar` 线走，闸门拿不到「变化」就会判
+       * significance-below-threshold，等待行两小时后变成 window-expired（2026-12-23 真机）。
+       */
+      const ruleId = signalRuleIdOf(triggerKey)
+      if (ruleId !== undefined && config.signalRulePhases[ruleId] !== undefined) return 'event'
       return signalModuleOf(triggerKey) === config.calendarLineModuleId ? 'calendar' : 'event'
     }
     return 'calendar'
