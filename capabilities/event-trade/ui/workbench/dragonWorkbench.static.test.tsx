@@ -90,14 +90,20 @@ describe('辰龙工作台静态页', () => {
     expect(controller).not.toContain('setInterval')
   })
 
-  it('点击建议卡用平台 SideDrawer 打开判断详情，关闭后抽屉卸载', () => {
+  it('现在 · 纸面建议没有未过期建议时是紧凑空态（用户 12-24：常规可能一条都没有，不占一大块）', () => {
     const dom = mount()
-    const card = dom.querySelector<HTMLElement>('[data-open]')
-    expect(card).not.toBeNull()
-    act(() => { card!.click() })
+    expect(dom.querySelectorAll('#now article.rec')).toHaveLength(0)
+    expect(dom.querySelector('#now .now-empty')?.textContent).toBe('现在没有未过期的交易建议')
+  })
+
+  it('点击复盘记录用平台 SideDrawer 打开复盘详情，关闭后抽屉卸载', () => {
+    const dom = mount()
+    const row = dom.querySelector<HTMLElement>('#records table.recs tbody tr[data-open]')
+    expect(row).not.toBeNull()
+    act(() => { row!.click() })
     const drawer = dom.querySelector<HTMLElement>('[data-side-drawer]')
     expect(drawer).not.toBeNull()
-    expect(drawer?.textContent).toContain('判断详情')
+    expect(drawer?.textContent).toContain('复盘详情')
     expect(drawer?.textContent).toContain('方向概率')
     expect(drawer?.textContent).toContain('核对')
     expect(drawer?.querySelector('.side-drawer__scrim[data-side-drawer-scrim]')).toBeNull()

@@ -178,3 +178,17 @@
 .dragon-wb .dw-macro-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start;min-width:0;}
 .dragon-wb .dw-macro-row .mk-dash-expectation{margin:0;border:1px solid var(--dw-c61);border-radius:14px;background:var(--dw-c86);}
 .dragon-wb .dw-macro-row .mi-policy-card{margin:0;}
+
+/* 现在 · 纸面建议按内容自适应高度（用户 12-24：常规可能一条数据都没有，不要固定占一大块）。
+   空态只占一行；有数据时按内容长，到上限后在容器内滚动，舞台随所在行伸缩。 */
+.dragon-wb #now{align-self:start;}
+.dragon-wb #now .now-body{flex:0 0 auto;min-height:0;overflow-y:auto;grid-auto-rows:auto;}
+.dragon-wb #now .now-empty{margin:0;padding:4px 2px;color:var(--muted);font-size:var(--dw-fs6);line-height:1.5;}
+.dragon-wb.is-land #viewOverview{grid-template-rows:max-content max-content max-content max-content !important;}
+.dragon-wb.is-sq #viewOverview{grid-template-rows:max-content auto auto max-content 230px max-content !important;}
+.dragon-wb.is-port #viewOverview{grid-template-rows:max-content auto auto max-content 250px max-content !important;}
+.dragon-wb.is-sq #stage{min-height:400px;}
+.dragon-wb.is-port #stage{min-height:520px;}
+.dragon-wb.is-land #now .now-body{max-height:328px;}
+.dragon-wb.is-sq #now .now-body{grid-template-columns:repeat(3,minmax(0,1fr));max-height:300px;}
+.dragon-wb.is-port #now .now-body{grid-template-columns:minmax(0,1fr);grid-template-rows:none;max-height:420px;}
