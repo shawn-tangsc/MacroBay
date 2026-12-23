@@ -42,5 +42,6 @@ export const providerLinks: ProviderLinks = {
   coinbase: { website: 'https://www.coinbase.com/' },
   kraken: { website: 'https://www.kraken.com/' },
   solana: { website: 'https://solana.com/' },
-  github: { website: 'https://github.com/' }
+  github: { website: 'https://github.com/' },
+  x: { website: 'https://x.com/' }
 }

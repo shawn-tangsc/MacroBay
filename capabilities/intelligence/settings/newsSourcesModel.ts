@@ -1,34 +1,25 @@
 import type { DashboardCellShape, DashboardSourceModuleShape, SourceCadenceReadout } from '@capabilities/data-sources'
+import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
 
 /**
- * intelligence 的**舆情源项配置**数据（2026-12-19 S2）：四个新闻源，从产品
- * `dashboardSourceModules` 的 `news` 模块与 `sourcesUiRuntime` 搬进能力包。
+ * intelligence 的**舆情源项配置**数据（2026-12-19 S2；2026-12-23 收敛）：源清单不再手写第二份，
+ * 直接派生自 `schema/newsSentiment.ts` 的 `NEWS_SENTIMENT_SOURCE_IDS`（与准入/评分/正文表同一份真源）。
  *
  * 这里只有数据与纯函数：哪几个源项挂在舆情上、格子身份与旧屏逐字一致（`cellKey` 显式
  * 等于源 id——读者存过的格级开关主键，换不换由读者设置决定，不跟显示名漂）。
  */
-export const NEWS_SENTIMENT_SOURCE_IDS = Object.freeze([
-  'sec-rss',
-  'coindesk-rss',
-  'binance-announcements',
-  'okx-latest-announcements'
-] as const)
+export { NEWS_SENTIMENT_SOURCE_IDS }
 
 /** 一条新闻源项格：身份与旧产品表同一份（`label` 是旧表里的展示格名，`cellKey` 显式给）。 */
 function newsCell(label: string, sourceId: string): DashboardCellShape {
   return Object.freeze({ label, cellKey: sourceId, sourceId })
 }
 
-/** 舆情这一个模块 → 四个新闻源。 */
+/** 舆情这一个模块 → `NEWS_SENTIMENT_SOURCE_IDS` 里的全部新闻源（当前 8 个，含 x-articles）。 */
 export const newsSentimentSourceModule: DashboardSourceModuleShape = Object.freeze({
   id: 'news',
   labelKey: 'pages.intelligence.portal.newsSentiment.title',
-  cells: Object.freeze([
-    newsCell('新闻条目', 'sec-rss'),
-    newsCell('新闻条目', 'coindesk-rss'),
-    newsCell('新闻条目', 'binance-announcements'),
-    newsCell('新闻条目', 'okx-latest-announcements')
-  ]),
+  cells: Object.freeze(NEWS_SENTIMENT_SOURCE_IDS.map((sourceId) => newsCell('新闻条目', sourceId))),
   sourceIds: Object.freeze([...NEWS_SENTIMENT_SOURCE_IDS])
 })
 

@@ -64,6 +64,11 @@ export type IntelligenceSourceAdapter = {
     runId: string
     fetchText?: (url: string) => Promise<string>
     fetchMetricTarget?: (target: import('./resolveMetricFetchTargets').MetricFetchTarget, sourceId: string) => Promise<string>
+    /**
+     * 采集前查询某个源去重键是否已经落过库（可选的读口）。给「要先知道哪些没见过、
+     * 才去取详情」的源用；没注入时按「都未见」处理，写库那一步仍会按去重键挡掉重复。
+     */
+    isKnownDuplicate?: (sourceDedupeKey: string) => boolean
   }) => Promise<AppendRawRecordInput[]>
   parseRawRecord: (input: {
     config: IntelligenceSourceConfig

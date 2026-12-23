@@ -12,6 +12,11 @@ import {
   binanceSquarePostIdFromUrl,
   extractBinanceSquareNewsBody
 } from '../square-hot-topics/binanceSquareNewsParser'
+import {
+  buildXArticleStatusUrl,
+  extractXArticleBody,
+  xStatusIdFromUrl
+} from '../x-articles/xArticlesParser'
 import type { NewsSentimentStore } from './newsSentimentStore'
 
 export type NewsArticleFetcher = (url: string) => Promise<{ status: number; bodyText: string }>
@@ -106,10 +111,14 @@ export function createNewsSentimentEnrichmentService(deps: {
         const binanceCode = item.sourceId === 'binance-announcements' && url ? binanceAnnouncementCodeFromUrl(url) : undefined
         // 广场帖子：网页 `/square/post/<id>` 走正文口取 `bodyTextOnly`，不去解析那个对爬虫返回挑战页的网页。
         const squarePostId = item.sourceId === 'binance-square-news' && url ? binanceSquarePostIdFromUrl(url) : undefined
+        // X 长文：不抓 x.com 页面（登录墙），按状态 id 走公开只读接口取 blocks JSON。
+        const xStatusId = item.sourceId === 'x-articles' && url ? xStatusIdFromUrl(url) : undefined
         const fetchUrl = item.sourceId === 'binance-announcements'
           ? (binanceCode ? binanceAnnouncementDetailUrl(binanceCode) : undefined)
           : item.sourceId === 'binance-square-news'
             ? (squarePostId ? binanceSquareContentDetailUrl(squarePostId) : undefined)
+            : item.sourceId === 'x-articles'
+              ? (xStatusId ? buildXArticleStatusUrl(xStatusId) : undefined)
             : url
         if (!url) {
           deps.store.upsertDocument(failedDocument(item, '', 'url-missing', deps.now()))
@@ -225,6 +234,7 @@ export function createNewsSentimentEnrichmentService(deps: {
 function extract(sourceId: string, bodyText: string): ReturnType<typeof extractNewsBody> {
   if (sourceId === 'binance-announcements') return extractBinanceAnnouncementBody({ json: bodyText })
   if (sourceId === 'binance-square-news') return extractBinanceSquareNewsBody({ json: bodyText })
+  if (sourceId === 'x-articles') return extractXArticleBody({ json: bodyText })
   return extractNewsBody({ sourceId, html: bodyText })
 }
 

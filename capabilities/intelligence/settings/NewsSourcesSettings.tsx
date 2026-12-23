@@ -22,7 +22,7 @@ import { useNewsSourceCadence } from './useNewsSourceCadence'
 /**
  * intelligence 设置面 · **舆情源项配置**（2026-12-19 S2）。
  *
- * 四个新闻源（SEC / CoinDesk / 币安公告 / OKX 公告）的开关与采集频率档：与旧「业务设置 → 舆情」
+ * `NEWS_SENTIMENT_SOURCE_IDS` 里全部新闻源（含 X 长文）的开关与采集频率档：与旧「业务设置 → 舆情」
  * 屏同一份数据、同一份渲染（复用 data-sources 的通用展示件），写入走同一批方法与 payload：
  * `intelligence.readCellEnabled` / `intelligence.setCellEnabled`（`{ cellId, enabled }`）与
  * `intelligenceSources.saveProfile`（`toSaveProfileInput` 同一份形状）。

@@ -9,10 +9,10 @@ describe('news sentiment source readiness', () => {
     const readiness = summarizeNewsSentimentReadiness([
       row('sec-rss', 'disabled'), row('coindesk-rss', 'disabled'),
       row('binance-announcements', 'disabled'), row('binance-square-news', 'disabled'), row('okx-latest-announcements', 'disabled'),
-      row('federal-reserve-rss', 'disabled'), row('cftc-rss', 'disabled')
+      row('federal-reserve-rss', 'disabled'), row('cftc-rss', 'disabled'), row('x-articles', 'disabled')
     ])
-    // 2026-11-28 起舆情源是七个（币安广场新闻流接进舆情）。
-    expect(readiness).toMatchObject({ total: 7, enabledCount: 0, failedCount: 0, neverRanCount: 0 })
+    // 2026-11-28 起舆情源是七个（币安广场新闻流接进舆情）；2026-12-23 加入 X 长文后是八个。
+    expect(readiness).toMatchObject({ total: 8, enabledCount: 0, failedCount: 0, neverRanCount: 0 })
     expect(readiness.failedSourceIds).toEqual([])
     expect(readiness.lastSuccessAt).toBeUndefined()
   })
@@ -22,9 +22,9 @@ describe('news sentiment source readiness', () => {
       row('sec-rss', 'pending'), row('coindesk-rss', 'failed', '2026-10-01T00:00:00.000Z'),
       row('binance-announcements', 'fresh', '2026-10-31T20:00:00.000Z'), row('binance-square-news', 'disabled'),
       row('okx-latest-announcements', 'disabled'),
-      row('federal-reserve-rss', 'disabled'), row('cftc-rss', 'disabled')
+      row('federal-reserve-rss', 'disabled'), row('cftc-rss', 'disabled'), row('x-articles', 'disabled')
     ])
-    expect(readiness).toMatchObject({ total: 7, enabledCount: 3, failedCount: 1, neverRanCount: 1 })
+    expect(readiness).toMatchObject({ total: 8, enabledCount: 3, failedCount: 1, neverRanCount: 1 })
     expect(readiness.failedSourceIds).toEqual(['coindesk-rss'])
     expect(readiness.neverRanSourceIds).toEqual(['sec-rss'])
     // The newest success among the enabled sources, not the first one in registry order.
@@ -36,9 +36,10 @@ describe('news sentiment source readiness', () => {
       row('sec-rss', 'stale', '2026-10-20T00:00:00.000Z'), row('coindesk-rss', 'stale', '2026-10-21T00:00:00.000Z'),
       row('binance-announcements', 'stale', '2026-10-22T00:00:00.000Z'), row('binance-square-news', 'stale', '2026-10-22T00:00:00.000Z'),
       row('okx-latest-announcements', 'stale', '2026-10-23T00:00:00.000Z'),
-      row('federal-reserve-rss', 'stale', '2026-10-18T00:00:00.000Z'), row('cftc-rss', 'stale', '2026-10-19T00:00:00.000Z')
+      row('federal-reserve-rss', 'stale', '2026-10-18T00:00:00.000Z'), row('cftc-rss', 'stale', '2026-10-19T00:00:00.000Z'),
+      row('x-articles', 'stale', '2026-10-22T00:00:00.000Z')
     ])
-    expect(readiness).toMatchObject({ enabledCount: 7, failedCount: 0, neverRanCount: 0 })
+    expect(readiness).toMatchObject({ enabledCount: 8, failedCount: 0, neverRanCount: 0 })
     expect(readiness.lastSuccessAt).toBe('2026-10-23T00:00:00.000Z')
   })
 
@@ -51,12 +52,13 @@ describe('news sentiment source readiness', () => {
       { sourceId: 'binance-square-news', productionState: 'fresh', collectionIntervalMs: 15 * 60_000 },
       { sourceId: 'okx-latest-announcements', productionState: 'disabled', collectionIntervalMs: 6 * 60 * 60_000 },
       { sourceId: 'federal-reserve-rss', productionState: 'fresh' },
-      { sourceId: 'cftc-rss', productionState: 'fresh' }
+      { sourceId: 'cftc-rss', productionState: 'fresh' },
+      { sourceId: 'x-articles', productionState: 'fresh' }
     ])
     expect(readiness.maxCollectionIntervalMs).toBe(30 * 60_000)
     // 抽屉的来源筛选项要列出「开着的源」，所以这份摘要得带上它们（disable 的那个不在里面）。
     expect(readiness.enabledSourceIds).toEqual([
-      'sec-rss', 'coindesk-rss', 'binance-announcements', 'binance-square-news', 'federal-reserve-rss', 'cftc-rss'
+      'sec-rss', 'coindesk-rss', 'binance-announcements', 'binance-square-news', 'federal-reserve-rss', 'cftc-rss', 'x-articles'
     ])
     expect(summarizeNewsSentimentReadiness([
       { sourceId: 'sec-rss', productionState: 'fresh' }

@@ -204,5 +204,11 @@ export const providerSites: readonly ProviderSiteDefinition[] = [
     "displayName": "GitHub",
     "category": "system",
     "credential": "none"
+  },
+  {
+    "providerId": "x",
+    "displayName": "X (Twitter)",
+    "category": "crypto",
+    "credential": "none"
   }
 ]

@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest'
+
+import { intelligenceCapabilityManifest } from '../capability.manifest'
+import { NEWS_SENTIMENT_BODY_SOURCE_IDS, NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
+import { NEWS_SENTIMENT_SOURCE_IDS as MODEL_SOURCE_IDS, newsSentimentSourceModule } from './newsSourcesModel'
+import { newsSentimentSourceNames } from './newsSentimentSettingsText'
+
+describe('news sources convergence (schema 唯一真源)', () => {
+  it('adds x-articles (Phase 1) to admission and body lists, and leaves Phase 2 sources out', () => {
+    const ids = [...NEWS_SENTIMENT_SOURCE_IDS]
+    expect(ids).toContain('x-articles')
+    expect(ids).not.toContain('x-accounts')
+    expect(ids).not.toContain('x-bloggers')
+    expect([...NEWS_SENTIMENT_BODY_SOURCE_IDS]).toContain('x-articles')
+    expect(NEWS_SENTIMENT_SOURCE_IDS).toHaveLength(8)
+    expect(MODEL_SOURCE_IDS).toEqual(NEWS_SENTIMENT_SOURCE_IDS)
+  })
+
+  it('derives the settings grid cells and manifest settings sources from the same list', () => {
+    expect(newsSentimentSourceModule.sourceIds).toEqual(NEWS_SENTIMENT_SOURCE_IDS)
+    expect(newsSentimentSourceModule.cells.map((cell) => cell.sourceId)).toEqual(NEWS_SENTIMENT_SOURCE_IDS)
+    expect(newsSentimentSourceModule.cells.map((cell) => cell.cellKey)).toEqual(NEWS_SENTIMENT_SOURCE_IDS)
+    // 旧屏四个源仍使用逐字一致的格键（读者已存的格级开关主键）。
+    for (const oldKey of ['sec-rss', 'coindesk-rss', 'binance-announcements', 'okx-latest-announcements']) {
+      const cell = newsSentimentSourceModule.cells.find((candidate) => candidate.sourceId === oldKey)
+      expect(cell?.cellKey).toBe(oldKey)
+    }
+    const settings = intelligenceCapabilityManifest.settings.find((entry) => entry.id === 'news-sources')
+    expect(settings?.sources).toEqual(NEWS_SENTIMENT_SOURCE_IDS)
+  })
+
+  it('registers x-articles once (planned pending whitelist) with reader-safe names and approved copy', () => {
+    const sources = intelligenceCapabilityManifest.sources.filter((entry) => entry.sourceId === 'x-articles')
+    expect(sources).toHaveLength(1)
+    const entry = sources[0]!
+    expect(entry.providerId).toBe('x')
+    expect(entry.catalog?.readiness).toBe('planned')
+    expect(entry.catalog?.readinessNote).toContain('白名单')
+    expect(entry.catalog?.trustLevel).toBe('medium')
+    expect(entry.catalog?.displayName).toBe('X')
+    expect(entry.catalog?.displayNameZh).toBe('X')
+    expect(entry.provider.displayName).toBe('X')
+    expect(entry.provider.displayNameZh).toBe('X')
+    expect(entry.provider.requiresProxy).toBe(false)
+    expect(entry.provider.purposes).toEqual(['sentiment'])
+    expect(entry.catalog?.parserStrategy).toBe('x-articles-v1')
+    expect(entry.catalog?.adapterType).toBe('rest-api-poller')
+    expect(entry.catalog?.supportsSentiment).toBe(true)
+    expect(entry.catalog?.adapterConfig.accounts).toEqual([])
+    expect(intelligenceCapabilityManifest.sources.some((candidate) => candidate.sourceId === 'x-accounts')).toBe(false)
+    expect(intelligenceCapabilityManifest.sources.some((candidate) => candidate.sourceId === 'x-bloggers')).toBe(false)
+  })
+
+  it('has zh/en setting names for every news source, with the approved X copy', () => {
+    for (const language of ['zh-CN', 'en-US'] as const) {
+      for (const sourceId of NEWS_SENTIMENT_SOURCE_IDS) {
+        expect(newsSentimentSourceNames[language][sourceId], `${language}:${sourceId}`).toBeTruthy()
+      }
+    }
+    expect(newsSentimentSourceNames['zh-CN']['x-articles']).toBe('X 长文')
+    expect(newsSentimentSourceNames['en-US']['x-articles']).toBe('X Articles')
+  })
+})

@@ -357,6 +357,8 @@ export function createIntelligencePipeline(deps: IntelligencePipelineDeps): Inte
           sourceItems: bindings.sourceItems,
           queuedJobsForNewItems: bindings.queuedJobsForNewItems,
           resolveProfile: (id) => profileStore.resolveProfile(id),
+          hasRawRecord: (sourceId, sourceDedupeKey) =>
+            rawRecordStore.findBySourceDedupeKey(sourceId, sourceDedupeKey) !== undefined,
           appendRawRecord: (rawInput) => rawRecordStore.appendRawRecord(rawInput),
           recordSuccess: recordCollectionSuccess,
           recordFailure: recordCollectionFailure,

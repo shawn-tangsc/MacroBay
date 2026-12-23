@@ -101,4 +101,42 @@ describe('collectSourceOnce uses injected ports, not a global registry', () => {
     expect(result).toEqual({ queuedJobs: [], counts: EMPTY_SOURCE_COLLECTION_COUNTS })
     expect(resolveDefinition).not.toHaveBeenCalled()
   })
+
+  it('passes the injected raw-record lookup to adapters that filter known duplicates before details', async () => {
+    const raw = { sourceId: definition.sourceId, externalId: 'a' } as AppendRawRecordInput
+    const collect = vi.fn(async (input: { isKnownDuplicate?: (key: string) => boolean }) => {
+      expect(input.isKnownDuplicate?.('x:article:1')).toBe(true)
+      expect(input.isKnownDuplicate?.('x:article:2')).toBe(false)
+      return [raw]
+    })
+    const adapter = {
+      adapterType: 'rss-poller',
+      parserVersion: 'v1',
+      supportedSourceIds: [definition.sourceId],
+      collect
+    } as unknown as IntelligenceSourceAdapter
+    const result = await collectSourceOnce({
+      resolveDefinition: (id) => (id === definition.sourceId ? definition : undefined),
+      getAdapter: (id) => (id === definition.sourceId ? adapter : undefined),
+      sourceItems,
+      queuedJobsForNewItems: [],
+      resolveProfile: async (sourceId) => ({
+        profileId: `${sourceId}-profile`,
+        sourceId,
+        enabled: true,
+        collectionPreset: 'balanced',
+        scopePolicy: 'all',
+        rawArchiveEnabled: true,
+        retentionMode: 'balanced',
+        autoReplayAfterParserUpgrade: true,
+        updatedAt: '2026-12-18T00:00:00.000Z'
+      }),
+      hasRawRecord: (_sourceId, sourceDedupeKey) => sourceDedupeKey === 'x:article:1',
+      appendRawRecord: () => true,
+      recordSuccess: vi.fn(async () => undefined),
+      recordFailure: vi.fn(async () => undefined)
+    }, { sourceId: definition.sourceId, runId: 'run-1' })
+    expect(collect).toHaveBeenCalledOnce()
+    expect(result.counts).toMatchObject({ parsed: 1, appended: 1, duplicates: 0 })
+  })
 })

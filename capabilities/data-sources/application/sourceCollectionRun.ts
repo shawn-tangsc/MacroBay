@@ -68,6 +68,8 @@ export type SourceCollectionDeps = Readonly<{
   resolveProfile: (sourceId: string) => Promise<IntelligenceSourceProfile>
   /** 本地夹具路径（测试与回放用）；不给就走真实抓取。 */
   fixtureRecords?: (sourceId: string, runId: string, text: string, parserVersion: string) => AppendRawRecordInput[]
+  /** 源去重键是否已经落过库（选填）：给需要先筛「未见条目」再取详情的适配器。 */
+  hasRawRecord?: (sourceId: string, sourceDedupeKey: string) => boolean
   /** 写一条原始记录；返回 false 表示被去重键挡住。 */
   appendRawRecord: (input: AppendRawRecordInput) => unknown
   recordSuccess: (sourceId: string, checkpoint: Record<string, unknown> | undefined, summary: string) => Promise<void>
@@ -133,7 +135,8 @@ export async function collectSourceOnce(
           },
           fetchMetricTarget: deps.fetchMetricTarget
             ? async (target, sid) => deps.fetchMetricTarget!(target, sid ?? sourceId)
-            : undefined
+            : undefined,
+          isKnownDuplicate: (sourceDedupeKey) => deps.hasRawRecord?.(sourceId, sourceDedupeKey) === true
         })
 
     let appended = 0

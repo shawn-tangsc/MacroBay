@@ -528,7 +528,7 @@ export const capabilityRegistry = [
             "en-US": "News source settings"
           },
           "component": "./settings/NewsSourcesSettings",
-          "sources": ["sec-rss", "coindesk-rss", "binance-announcements", "okx-latest-announcements"]
+          "sources": ["sec-rss", "coindesk-rss", "binance-announcements", "binance-square-news", "okx-latest-announcements", "federal-reserve-rss", "cftc-rss", "x-articles"]
         },
         {
           "id": "content-processing",

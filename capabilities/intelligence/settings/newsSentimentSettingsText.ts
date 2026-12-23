@@ -122,15 +122,23 @@ export const newsSentimentSettingsText: Readonly<Record<'zh-CN' | 'en-US', Reado
 export const newsSentimentSourceNames: Readonly<Record<'zh-CN' | 'en-US', Readonly<Record<string, string>>>> = Object.freeze({
   "zh-CN": Object.freeze({
     "binance-announcements": "币安公告",
+    "binance-square-news": "币安广场",
+    "cftc-rss": "CFTC 监管公告",
     "coindesk-rss": "CoinDesk 新闻",
+    "federal-reserve-rss": "美联储新闻稿",
     "okx-latest-announcements": "OKX 最新公告",
     "sec-rss": "SEC 监管公告",
+    "x-articles": "X 长文",
   }),
   "en-US": Object.freeze({
     "binance-announcements": "Binance announcements",
+    "binance-square-news": "Binance Square",
+    "cftc-rss": "CFTC regulatory notices",
     "coindesk-rss": "CoinDesk news",
+    "federal-reserve-rss": "Federal Reserve press releases",
     "okx-latest-announcements": "OKX latest announcements",
     "sec-rss": "SEC regulatory notices",
+    "x-articles": "X Articles",
   }),
 })
 
