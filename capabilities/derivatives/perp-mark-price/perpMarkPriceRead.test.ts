@@ -115,6 +115,20 @@ describe('币永续标记价读口：同源、不看未来、容差与缓存', (
     expect(fake.requestMarkPriceKlines).toHaveBeenCalledTimes(2)
   })
 
+  it('早于 8 天保留窗的 at 回 before-retention，不请求 K 线、也不拿旧 bar 成功', async () => {
+    const oldMs = BASE - 8 * 24 * 60 * 60_000 - 1
+    const fake = fakeClient({
+      klines: async () => ({
+        ok: true as const,
+        bars: [{ openMs: oldMs - 300_000, closeMs: oldMs, close: 30000 }]
+      })
+    })
+    const reader = createPerpMarkPriceReadPort({ client: fake.client, now: () => BASE })
+    await expect(reader.readPerpMarkPriceAt({ priceBasis: BTC, at: new Date(oldMs).toISOString() }))
+      .resolves.toEqual({ ok: false, reason: 'before-retention' })
+    expect(fake.requestMarkPriceKlines).toHaveBeenCalledTimes(0)
+  })
+
   it('源开关：关闭 → source-disabled；未接线 → not-wired；不对外呼', async () => {
     const fake = fakeClient()
     const disabled = createPerpMarkPriceReadPort({

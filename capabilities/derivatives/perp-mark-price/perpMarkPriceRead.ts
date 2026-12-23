@@ -98,6 +98,7 @@ export function createPerpMarkPriceReadPort(deps: PerpMarkPriceReadDeps): PerpMa
       if (source !== undefined) return source
 
       const nowMs = now()
+      if (atMs < nowMs - perpMarkPricePolicy.atRetentionMs) return fail('before-retention')
       const cacheKey = `${basis.symbol}|${atMs}|${toleranceMs}`
       const cached = atCache.get(cacheKey)
       if (cached !== undefined && cached.expiresAtMs > nowMs) return cached.reading

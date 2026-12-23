@@ -104,6 +104,8 @@ export const perpMarkPricePolicy = Object.freeze({
   liveFreshnessMs: 60_000,
   /** 同一时点查询的短缓存，命中则不再外呼。 */
   atCacheTtlMs: 60_000,
+  /** 币 5m 热 8 天（§2.7.7）：早于这个窗口的 at 回 before-retention，不请求、不拿旧 bar 顶。 */
+  atRetentionMs: 8 * 24 * 60 * 60 * 1_000,
   requestTimeoutMs: 8_000,
   maximumResponseBytes: 512 * 1024,
   maximumKlineLimit: 500
