@@ -3,6 +3,7 @@ import { useState, type ReactElement } from 'react'
 import { macroEconomicCalendarClient } from '../read/macroEconomicCalendarClient'
 
 import { useOxWorkbenchText } from './oxWorkbenchTextRuntime'
+import './oxWorkbenchQueueEmpty.css'
 import { calendarItemVisible, dayGroupsOf, dayTitleOf, eventsOfDay, monthCells, monthTitleOf } from './oxWorkbenchModel'
 import type { OxQueueRow } from './oxWorkbenchModel'
 import type { OxWorkbenchEvent, OxWorkbenchLive, OxWorkbenchUnmapped } from './useOxWorkbenchLive'
@@ -10,16 +11,17 @@ import type { OxWorkbenchEvent, OxWorkbenchLive, OxWorkbenchUnmapped } from './u
 export function OxWorkbenchQueuePanel(props: Readonly<{ rows: readonly OxQueueRow[]; state: OxWorkbenchLive['state']; onOpen: () => void }>): ReactElement {
   const t = useOxWorkbenchText()
   const q = t.queue
+  const empty = props.state === 'ready' && props.rows.length === 0
   return (
     <section className="panel queue-panel" id="queuePanel">
       <div className="panel-h">
         <h2>{q.title}</h2>
         <div className="meta hint-meta">{q.hint}</div>
       </div>
-      <div className="queue-body" id="queueBody">
+      <div className={empty ? 'queue-body is-empty' : 'queue-body'} id="queueBody">
         {props.state === 'error' ? <div className="ox-wb-empty">{q.unreadable}</div> : null}
         {props.state === 'loading' && props.rows.length === 0 ? <div className="ox-wb-empty">{q.loading}</div> : null}
-        {props.state === 'ready' && props.rows.length === 0 ? <div className="ox-wb-empty">{q.empty}</div> : null}
+        {empty ? <QueueEmpty message={q.empty} /> : null}
         {props.rows.map((r) => (
           <div className="q-row" key={r.key}>
             <div className="t">{r.dayLabel ? <small>{r.dayLabel}</small> : null}{r.time}</div>
@@ -40,6 +42,49 @@ export function OxWorkbenchQueuePanel(props: Readonly<{ rows: readonly OxQueueRo
         <div className="q-tip">{q.tip}</div>
       </div>
     </section>
+  )
+}
+
+/** 空状态：24 小时细线圆环（虚线轨道 + 24 刻度 + 顶部起点）与空时间轴，文案在圆环下方。 */
+function QueueEmpty({ message }: Readonly<{ message: string }>): ReactElement {
+  const ticks = []
+  for (let i = 0; i < 24; i += 1) {
+    const a = (i / 24) * Math.PI * 2 - Math.PI / 2
+    const major = i % 6 === 0
+    const r1 = major ? 38 : 40.5
+    const r2 = 44
+    ticks.push(
+      <line
+        key={i}
+        className={major ? 'qe-tick major' : 'qe-tick'}
+        x1={(60 + r1 * Math.cos(a)).toFixed(2)}
+        y1={(60 + r1 * Math.sin(a)).toFixed(2)}
+        x2={(60 + r2 * Math.cos(a)).toFixed(2)}
+        y2={(60 + r2 * Math.sin(a)).toFixed(2)}
+      />
+    )
+  }
+  return (
+    <div className="q-empty" role="status">
+      <svg className="qe-ring" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="qeGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#b48cff" stopOpacity=".85" />
+            <stop offset="1" stopColor="#3dfff0" stopOpacity=".75" />
+          </linearGradient>
+        </defs>
+        <circle className="qe-glow" cx="60" cy="60" r="50" />
+        <circle className="qe-outer" cx="60" cy="60" r="50" />
+        <circle className="qe-track" cx="60" cy="60" r="46" />
+        <g className="qe-ticks">{ticks}</g>
+        <circle className="qe-inner" cx="60" cy="60" r="31" />
+        <circle className="qe-start" cx="60" cy="14" r="2.4" />
+        <line className="qe-axis" x1="44" y1="60" x2="76" y2="60" />
+        <circle className="qe-end" cx="44" cy="60" r="2" />
+        <circle className="qe-end" cx="76" cy="60" r="2" />
+      </svg>
+      <div className="q-empty-msg">{message}</div>
+    </div>
   )
 }
 

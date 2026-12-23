@@ -38,6 +38,20 @@ describe('丑牛 · 事件工作台：形状与口径', () => {
     expect(readFileSync(join(DIR, 'oxWorkbenchModel.ts'), 'utf8')).toContain("event.tier === 1 || event.tier === 2 || event.importance === 'high'")
   })
 
+  it('发布队列空状态按设计：24 小时圆环 + 空时间轴 + 原句文案，没有按钮或假行', () => {
+    const panels = readFileSync(join(DIR, 'OxWorkbenchPanels.tsx'), 'utf8')
+    expect(panels).toContain('function QueueEmpty')
+    expect(panels).toContain('qe-ring')
+    expect(panels).toContain('qe-axis')
+    expect(panels).toContain('queue-body is-empty')
+    const emptyCss = readFileSync(join(DIR, 'oxWorkbenchQueueEmpty.css'), 'utf8')
+    expect(emptyCss).toContain('.ox-workbench .queue-body.is-empty')
+    expect(emptyCss).toContain('.qe-track')
+    expect(emptyCss).toContain('.q-empty-msg')
+    const text = oxWorkbenchText['zh-CN']
+    expect(text.queue.empty).toBe('未来 24 小时没有已录入的发布')
+  })
+
   it('主页动效与巳蛇/申猴一致：粒子网、beam、圈速、减少动效与停动都在', () => {
     const css = readFileSync(join(DIR, 'oxWorkbench.css'), 'utf8')
     expect(css).toContain('.ox-workbench .stage-canvas')
