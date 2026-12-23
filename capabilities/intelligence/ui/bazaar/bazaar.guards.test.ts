@@ -423,6 +423,17 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(surface).not.toContain('onOpenSettings')
   })
 
+  it('通用 button 重置不作用到平台 IconButton；齿轮用平台默认色，抽屉标题行暗底特例仅限 header', () => {
+    const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
+    expect(css).toContain('.mi-bazaar button:not(.icon-button){font:inherit;color:inherit;background:none;border:none;cursor:pointer}')
+    expect(css).not.toMatch(/\.mi-bazaar button\{/u)
+    // 本页顶栏/齿轮不写颜色覆盖（平台 IconButton 给 --muted / hover / focus）。
+    expect(css).not.toMatch(/\.mi-bazaar \.(?:top|pills)[^{]*\.icon-button/u)
+    // 既有抽屉标题行暗底特例仍保留，且不扩散到抽屉正文（正文里的 IconButton 不在本页）。
+    expect(css).toContain('.mi-bazaar--surface .side-drawer__header .icon-button{color:var(--bz-muted)}')
+    expect(css).not.toContain('.mi-bazaar--surface .side-drawer__body .icon-button')
+  })
+
   it('副手卡上下叠放且无终端内容区；标题链接不新增元素、无原链接段', () => {
     const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
     const deputies = cssBlock(css, '.mi-bazaar .deputies')

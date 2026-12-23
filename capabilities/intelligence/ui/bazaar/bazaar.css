@@ -130,7 +130,8 @@
   --bz-fw-700: 700;
 }
 .mi-bazaar, .mi-bazaar *{box-sizing:border-box;margin:0;padding:0}
-.mi-bazaar button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+/* 通用重置只管本页自绘按钮；平台 IconButton（.icon-button）保留组件自身的颜色/悬停/焦点。 */
+.mi-bazaar button:not(.icon-button){font:inherit;color:inherit;background:none;border:none;cursor:pointer}
 
 
 
@@ -485,6 +486,7 @@
 .mi-bazaar--surface .side-drawer{container-type:size;background:radial-gradient(1100px 700px at 18% 20%,var(--bz-c11),transparent 55%),radial-gradient(900px 600px at 78% 18%,var(--bz-c7),transparent 50%),radial-gradient(800px 500px at 60% 90%,var(--bz-c49),transparent 55%),var(--bz-bg);color:var(--bz-text);font-family:var(--bz-font)}
 .mi-bazaar--surface .side-drawer__header{background:var(--bz-c52);border-bottom-color:var(--bz-c13);color:var(--bz-text)}
 .mi-bazaar--surface .side-drawer__header h2{color:var(--bz-text);font-family:var(--bz-font)}
+/* 殿里抽屉标题行恒暗（bz token）：平台 --muted 跟壳层浅色主题会偏暗，保留这条暗底映射；齿轮在 .top，不受此特例影响。 */
 .mi-bazaar--surface .side-drawer__header .icon-button{color:var(--bz-muted)}
 .mi-bazaar--surface .side-drawer__header .icon-button:hover:not(:disabled),
 .mi-bazaar--surface .side-drawer__header .icon-button.ant-btn:not(:disabled):hover{background:var(--bz-c34);color:var(--bz-text)}
