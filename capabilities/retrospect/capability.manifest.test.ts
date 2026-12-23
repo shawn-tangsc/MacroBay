@@ -57,7 +57,7 @@ describe('午马 v2 身份与声明（B0）', () => {
   it('manifest 升到 v6（B2-A surfaces + B2-B 读口 + B2-C 任务），名称/summary 按新定位重写，旧定位 0 残留', () => {
     const manifest = retrospectCapabilityManifest
     expect(manifest.id).toBe('retrospect')
-    expect(manifest.version).toBe(7)
+    expect(manifest.version).toBe(8)
     expect(manifest.name).toEqual({ 'zh-CN': '持仓复盘台', 'en-US': 'Position review desk' })
     const summary = JSON.stringify(manifest.summary)
     expect(summary).toContain('币安')

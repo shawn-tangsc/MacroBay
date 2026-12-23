@@ -1260,7 +1260,7 @@ export const capabilityRegistry = [
     id: "retrospect",
     declaration: {
       "id": "retrospect",
-      "version": 7,
+      "version": 8,
       "name": {
         "zh-CN": "持仓复盘台",
         "en-US": "Position review desk"

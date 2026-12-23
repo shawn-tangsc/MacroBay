@@ -77,7 +77,7 @@ function serviceOf(overrides: Partial<RetrospectService> = {}): RetrospectServic
       }
     }),
     listTrades: async () => ({ readAt: '', trades: [], unassignedIncome: [], historyCoverage: [] }),
-    getTradeDetail: async () => ({ readAt: '', trade: null, versions: [], executionLinks: [], incomeLinks: [], unassignedIncome: [], historyCoverage: [] }),
+    getTradeDetail: async () => ({ readAt: '', trade: null, versions: [], executionLinks: [], incomeLinks: [], executions: [], unassignedIncome: [], historyCoverage: [] }),
     syncTrades: vi.fn(async () => ({ ok: true as const })),
     pruneSyncRuns: vi.fn(async () => 0),
     saveConnection: async () => ({ ok: false, errorCode: 'unknown' }),

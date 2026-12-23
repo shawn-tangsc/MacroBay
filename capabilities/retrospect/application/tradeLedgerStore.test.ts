@@ -173,7 +173,8 @@ describe('交易账本存储（B3-1）', () => {
     expect(store.readTrades('binance-primary')).toHaveLength(2)
     expect(store.readTrades('okx-primary')).toHaveLength(1)
     expect(store.readUnassignedIncome('binance-primary')).toEqual([{
-      id: 'binance-primary:binance:in-other', connectionId: 'binance-primary', exchangeId: 'binance', entryType: 'other',
+      id: 'binance-primary:binance:in-other', connectionId: 'binance-primary', exchangeId: 'binance',
+      accountScope: 'derivative', marketKind: 'derivative', entryType: 'other',
       amount: '-0.2', asset: 'USDT', occurredAt: '2026-12-01T01:30:00.000Z',
       instrumentId: 'binance:ETHUSDT', nativeInstrumentId: 'ETHUSDT',
       reasonCode: 'unsupported-income-type', availability: 'available'

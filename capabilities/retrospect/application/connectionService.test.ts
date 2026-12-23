@@ -482,7 +482,7 @@ describe('retrospect 连接服务（B1）', () => {
         listTrades: async () => ({ readAt: '', trades: [], unassignedIncome: [], historyCoverage: [] }),
         getTradeDetail: async () => ({
           readAt: '', trade: null, versions: [], executionLinks: [], incomeLinks: [],
-          unassignedIncome: [], historyCoverage: []
+          executions: [], unassignedIncome: [], historyCoverage: []
         }),
         pruneSyncRuns: async () => 0,
         close: () => undefined

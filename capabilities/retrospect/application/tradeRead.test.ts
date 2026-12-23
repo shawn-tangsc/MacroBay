@@ -39,12 +39,20 @@ function enabledConnectionDocument(): unknown {
   return {
     schemaVersion: 1,
     syncDefaults: { policy: 'balanced' },
-    connections: [{
-      connectionId: 'binance-primary', exchangeId: 'binance', displayName: 'Binance',
-      enabled: true, tradeSyncEnabled: true,
-      credentialRef: { ownerType: 'platform', ownerId: 'retrospect', namespace: 'exchange-credentials' },
-      syncPolicy: null, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z'
-    }]
+    connections: [
+      {
+        connectionId: 'binance-primary', exchangeId: 'binance', displayName: 'Binance',
+        enabled: true, tradeSyncEnabled: true,
+        credentialRef: { ownerType: 'platform', ownerId: 'retrospect', namespace: 'exchange-credentials' },
+        syncPolicy: null, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z'
+      },
+      {
+        connectionId: 'okx-primary', exchangeId: 'okx', displayName: 'OKX',
+        enabled: true, tradeSyncEnabled: true,
+        credentialRef: { ownerType: 'platform', ownerId: 'retrospect', namespace: 'exchange-credentials' },
+        syncPolicy: null, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z'
+      }
+    ]
   }
 }
 
@@ -61,8 +69,13 @@ describe('交易读口（B3-3a）', () => {
       instrumentId: 'binance:ETHUSDT', positionSide: 'long', price: '200', occurredAt: '2026-12-20T00:00:00.000Z'
     })
     const badIncome = income()
+    const okxOnlyIncome = income({
+      incomeId: 'okx-primary:okx:income:oi1', connectionId: 'okx-primary', exchangeId: 'okx',
+      exchangeRecordId: 'oi1', rawRecordKey: 'oi1', accountScope: 'derivative', marketKind: 'derivative',
+      entryType: 'other', rawType: 'ODD', occurredAt: '2026-12-19T00:00:00.000Z'
+    })
     seed.upsertExecutions([spot, derivative])
-    seed.upsertIncomeEntries([badIncome])
+    seed.upsertIncomeEntries([badIncome, okxOnlyIncome])
     const result = reconstructTrades({
       connectionId: 'binance-primary', exchangeId: 'binance',
       windows: { spot: null, derivative: '2026-12-01T00:00:00.000Z' },
@@ -72,6 +85,21 @@ describe('交易读口（B3-3a）', () => {
       connectionId: 'binance-primary', exchangeId: 'binance',
       windows: { spot: null, derivative: '2026-12-01T00:00:00.000Z' },
       result, appliedAt: '2026-12-23T00:00:00.000Z'
+    })
+    const okxResult = reconstructTrades({
+      connectionId: 'okx-primary', exchangeId: 'okx',
+      windows: { spot: null, derivative: '2026-12-01T00:00:00.000Z' },
+      executions: [], incomeEntries: [okxOnlyIncome], now: '2026-12-23T00:00:00.000Z'
+    })
+    seed.applyReconstruction({
+      connectionId: 'okx-primary', exchangeId: 'okx',
+      windows: { spot: null, derivative: '2026-12-01T00:00:00.000Z' },
+      result: okxResult, appliedAt: '2026-12-23T00:00:00.000Z'
+    })
+    seed.writeBackfillState({
+      connectionId: 'binance-primary', exchangeId: 'binance', marketKind: 'spot', symbolKey: 'BTCUSDT',
+      earliestTradeId: 'e1', earliestAt: '2026-10-08T00:00:00.000Z',
+      completedAt: '2026-12-23T00:00:00.000Z', updatedAt: '2026-12-23T00:00:00.000Z'
     })
     seed.close()
 
@@ -94,19 +122,37 @@ describe('交易读口（B3-3a）', () => {
       expect(spotList.trades[0]?.marketKind).toBe('spot')
       const derivativeList = await service.listTrades({ marketKind: 'derivative' })
       expect(derivativeList.trades.map((trade) => trade.marketKind)).toEqual(['derivative'])
-      expect(spotList.unassignedIncome).toMatchObject([{ reasonCode: 'unsupported-income-type', availability: 'available' }])
-      expect(spotList.historyCoverage).toEqual([{
+      expect(spotList.unassignedIncome).toMatchObject([{ reasonCode: 'unsupported-income-type', availability: 'available', marketKind: 'spot' }])
+      // 只有未归属收入、没有任何交易的连接也必须出现在列表（不能从 trades 推导连接集合）
+      expect(all.unassignedIncome.map((entry) => entry.connectionId).sort()).toEqual(['binance-primary', 'okx-primary'])
+      expect(derivativeList.trades.every((trade) => trade.marketKind === 'derivative')).toBe(true)
+      expect(derivativeList.unassignedIncome.map((entry) => entry.connectionId)).toEqual(['okx-primary'])
+      expect(derivativeList.unassignedIncome[0]).toMatchObject({ marketKind: 'derivative', accountScope: 'derivative' })
+      expect(spotList.unassignedIncome.every((entry) => entry.connectionId === 'binance-primary')).toBe(true)
+      expect(spotList.historyCoverage.find((entry) => entry.connectionId === 'binance-primary')).toEqual({
         connectionId: 'binance-primary', exchangeId: 'binance', marketKind: 'spot',
         earliestAvailableAt: '2026-10-08T00:00:00.000Z', documentedFloorAt: null,
-        boundaryKind: 'earliest-returned', olderHistoryUnavailable: true,
+        boundaryKind: 'earliest-returned', olderHistoryUnavailable: false,
         scopeNote: 'known-spot-symbols', missingReasons: []
-      }])
+      })
+      const okxCoverage = all.historyCoverage.find((entry) => entry.connectionId === 'okx-primary')!
+      expect(okxCoverage).toMatchObject({
+        boundaryKind: 'documented-floor', olderHistoryUnavailable: true,
+        scopeNote: 'all-spot-symbols'
+      })
+      expect(okxCoverage.missingReasons).toEqual(['history-window-truncated', 'not-yet-synced'])
+      expect(okxCoverage.documentedFloorAt).not.toBeNull()
       const spotTrade = spotList.trades[0]!
       const detail = await service.getTradeDetail(spotTrade.tradeId)
       expect(detail.trade?.tradeId).toBe(spotTrade.tradeId)
       expect(detail.versions).toHaveLength(1)
       expect(detail.executionLinks).toHaveLength(1)
       expect(detail.incomeLinks).toHaveLength(0)
+      expect(detail.executions).toHaveLength(1)
+      expect(detail.executions[0]).toMatchObject({
+        side: 'buy', baseQuantity: '1', price: '100', fee: '1', feeAsset: 'USDT',
+        nativeQuantity: null, nativeQuantityUnit: null, occurredAt: '2026-10-08T00:00:00.000Z'
+      })
       expect(detail.unassignedIncome).toHaveLength(1)
       expect(detail.historyCoverage).toHaveLength(1)
       const missing = await service.getTradeDetail('not-a-trade')

@@ -168,9 +168,11 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
       const resolved = resolveWriteTarget(catalog, record.exchangeId)
       if (!resolved.ok) continue
       const spot = resolved.entry.definition.sync.tradeWindows.spot
-      const spotExecutions = ledger.listExecutions(record.connectionId)
+      const executions = ledger.listExecutions(record.connectionId)
         .filter((execution) => execution.marketKind === 'spot')
-      const earliest = spotExecutions.map((execution) => execution.occurredAt).sort()[0] ?? null
+      const earliest = executions.map((execution) => execution.occurredAt).sort()[0] ?? null
+      const states = ledger.readBackfillStates(record.connectionId, 'spot')
+      const stateComplete = states.length > 0 && states.every((state) => state.completedAt !== null)
       const documentedFloorAt = spot.mode === 'documented-floor'
         ? new Date((Number.isFinite(nowMs) ? nowMs : Date.now())
           - (spot.documentedRetentionDays ?? 90) * 24 * 60 * 60 * 1_000).toISOString()
@@ -178,6 +180,25 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
       const boundaryKind: TradeHistoryCoverage['boundaryKind'] = spot.mode === 'documented-floor'
         ? 'documented-floor'
         : earliest === null ? 'none' : 'earliest-returned'
+      const missingReasons = new Set<TradeHistoryCoverage['missingReasons'][number]>()
+      let olderHistoryUnavailable: boolean
+      if (spot.mode === 'documented-floor') {
+        // 交易所只保留固定回溯期：更早历史必然不可取回；首轮未完成/未同步另外标明。
+        olderHistoryUnavailable = true
+        missingReasons.add('history-window-truncated')
+        if (!stateComplete) missingReasons.add('not-yet-synced')
+      } else if (earliest === null && states.length === 0) {
+        // 尚未回补过（无成交也无断点）：不能声称已到最早。
+        olderHistoryUnavailable = true
+        missingReasons.add('not-yet-synced')
+      } else if (!stateComplete) {
+        // 回补仍在进行/未覆盖全部已知 symbol：更早历史可能还能取，不能显示已到最早。
+        olderHistoryUnavailable = true
+        missingReasons.add('history-window-truncated')
+        if (states.length === 0) missingReasons.add('not-yet-synced')
+      } else {
+        olderHistoryUnavailable = false
+      }
       coverage.push(Object.freeze({
         connectionId: record.connectionId,
         exchangeId: record.exchangeId,
@@ -185,9 +206,9 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
         earliestAvailableAt: earliest,
         documentedFloorAt,
         boundaryKind,
-        olderHistoryUnavailable: spot.mode === 'documented-floor' || earliest !== null,
+        olderHistoryUnavailable,
         ...(spot.perSymbol ? { scopeNote: 'known-spot-symbols' as const } : { scopeNote: 'all-spot-symbols' as const }),
-        missingReasons: []
+        missingReasons: Object.freeze([...missingReasons])
       }))
     }
     return Object.freeze(coverage)
@@ -199,10 +220,13 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
       .filter((trade) => filter === 'all' || trade.marketKind === filter)
       .slice()
       .sort((left, right) => right.openedAt.localeCompare(left.openedAt) || left.tradeId.localeCompare(right.tradeId))
+    // 连接集合来自连接记录（不是从 trades 推导）：只有未归属收入、没有交易的连接也要列出。
+    const document = await deps.connectionStore.read()
     const connectionIds = input.connectionId === undefined
-      ? [...new Set(trades.map((trade) => trade.connectionId))]
+      ? document.connections.map((connection) => connection.connectionId)
       : [input.connectionId]
     const unassignedIncome = connectionIds.flatMap((id) => [...ledger.readUnassignedIncome(id)])
+      .filter((entry) => filter === 'all' || entry.marketKind === filter)
       .sort((left, right) => right.occurredAt.localeCompare(left.occurredAt) || left.id.localeCompare(right.id))
     return Object.freeze({
       readAt: deps.now(),
@@ -217,15 +241,23 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
     if (trade === null) {
       return Object.freeze({
         readAt: deps.now(), trade: null, versions: [], executionLinks: [], incomeLinks: [],
-        unassignedIncome: [], historyCoverage: []
+        executions: [], unassignedIncome: [], historyCoverage: []
       })
     }
+    const executionLinks = ledger.readExecutionLinks(tradeId)
+    const linkedIds = new Set(executionLinks.map((link) => link.executionId))
+    const executions = ledger.listExecutions(trade.connectionId)
+      .filter((execution) => linkedIds.has(execution.executionId))
+      .slice()
+      .sort((left, right) => left.occurredAt.localeCompare(right.occurredAt)
+        || left.executionId.localeCompare(right.executionId))
     return Object.freeze({
       readAt: deps.now(),
       trade,
       versions: ledger.readTradeVersions(tradeId),
-      executionLinks: ledger.readExecutionLinks(tradeId),
+      executionLinks,
       incomeLinks: ledger.readIncomeLinks(tradeId),
+      executions: Object.freeze(executions),
       unassignedIncome: Object.freeze(
         [...ledger.readUnassignedIncome(trade.connectionId)]
           .sort((left, right) => right.occurredAt.localeCompare(left.occurredAt) || left.id.localeCompare(right.id))

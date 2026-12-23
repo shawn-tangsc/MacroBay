@@ -334,8 +334,8 @@ export function createTradeLedgerStore(filePath: string): TradeLedgerStore {
     },
 
     readUnassignedIncome: (connectionId) => {
-      const rows = db.prepare(`SELECT income_id, connection_id, exchange_id, entry_type, amount, asset,
-        occurred_at, instrument_id, native_instrument_id, reason_code FROM income_entries
+      const rows = db.prepare(`SELECT income_id, connection_id, exchange_id, account_scope, market_kind,
+        entry_type, amount, asset, occurred_at, instrument_id, native_instrument_id, reason_code FROM income_entries
         WHERE connection_id = ? AND assignment_status = 'unassigned' AND reason_code IS NOT NULL
         ORDER BY occurred_at, income_id`).all(connectionId) as Row[]
       return rows.map((row) => {
@@ -344,6 +344,7 @@ export function createTradeLedgerStore(filePath: string): TradeLedgerStore {
         const amount = nullableText(row, 'amount')
         return {
           id: text(row, 'income_id'), connectionId: text(row, 'connection_id'), exchangeId: text(row, 'exchange_id'),
+          accountScope: text(row, 'account_scope'), marketKind: text(row, 'market_kind') === 'spot' ? 'spot' as const : 'derivative' as const,
           entryType: text(row, 'entry_type') as UnassignedIncomeEntry['entryType'],
           amount, asset: nullableText(row, 'asset'), occurredAt: text(row, 'occurred_at'),
           instrumentId: nullableText(row, 'instrument_id'), nativeInstrumentId: nullableText(row, 'native_instrument_id'),

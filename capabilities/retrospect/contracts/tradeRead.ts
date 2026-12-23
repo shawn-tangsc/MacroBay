@@ -2,7 +2,7 @@
  * 交易读口契约（B3-3a）：列表与详情只读取交易账本与覆盖说明，不重算、不造数。
  */
 import type {
-  Trade, TradeExecutionLink, TradeHistoryCoverage, TradeIncomeLink, TradeVersion, UnassignedIncomeEntry
+  ExecutionRecord, Trade, TradeExecutionLink, TradeHistoryCoverage, TradeIncomeLink, TradeVersion, UnassignedIncomeEntry
 } from './tradeLedger'
 
 export const TRADE_MARKET_FILTER_VALUES = ['all', 'spot', 'derivative'] as const
@@ -26,6 +26,8 @@ export type TradeDetailView = Readonly<{
   versions: readonly TradeVersion[]
   executionLinks: readonly TradeExecutionLink[]
   incomeLinks: readonly TradeIncomeLink[]
+  /** 交易涉及的执行记录（时间线用：方向/价格/数量/原生单位/手续费/该笔已实现盈亏）。 */
+  executions: readonly ExecutionRecord[]
   unassignedIncome: readonly UnassignedIncomeEntry[]
   historyCoverage: readonly TradeHistoryCoverage[]
 }>

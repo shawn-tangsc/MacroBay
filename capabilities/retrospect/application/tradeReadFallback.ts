@@ -75,6 +75,6 @@ export function emptyTradeListView(readAt: string): import('../contracts/tradeRe
 export function emptyTradeDetailView(readAt: string): import('../contracts/tradeRead').TradeDetailView {
   return Object.freeze({
     readAt, trade: null, versions: [], executionLinks: [], incomeLinks: [],
-    unassignedIncome: [], historyCoverage: []
+    executions: [], unassignedIncome: [], historyCoverage: []
   })
 }

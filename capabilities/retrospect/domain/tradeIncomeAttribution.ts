@@ -91,6 +91,7 @@ export function attributeIncome(
       })
       unassignedIncome.push({
         id: entry.incomeId, connectionId: entry.connectionId, exchangeId: entry.exchangeId,
+        accountScope: entry.accountScope, marketKind: entry.marketKind,
         entryType: entry.entryType, amount: entry.amount, asset: entry.asset, occurredAt: entry.occurredAt,
         instrumentId: entry.instrumentId, nativeInstrumentId: entry.nativeInstrumentId,
         reasonCode, availability: entry.amount === null ? 'unavailable' : 'available'

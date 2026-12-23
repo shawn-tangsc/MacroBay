@@ -240,6 +240,8 @@ export type UnassignedIncomeEntry = Readonly<{
   id: string
   connectionId: string
   exchangeId: string
+  accountScope: string
+  marketKind: TradeMarketKind
   entryType: IncomeEntryType
   amount: Money | null
   asset: string | null
