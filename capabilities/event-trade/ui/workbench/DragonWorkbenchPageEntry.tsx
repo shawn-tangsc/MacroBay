@@ -1,11 +1,11 @@
 import type { ReactElement } from 'react'
 
-import { DragonWorkbenchStaticView } from './DragonWorkbenchStaticView'
+import { DragonWorkbenchStaticView, type DragonWorkbenchStaticViewProps } from './DragonWorkbenchStaticView'
 
 /**
  * 辰龙工作台隐藏页入口：由首页十二生肖殿辰龙节点打开。
- * 第一阶段是静态版式（设计稿示例内容占位，不接读口）；后续逐块接真实读口与状态。
+ * 当前为静态版式（设计稿示例内容占位）＋已接的现有宏观读口。
  */
-export function DragonWorkbenchPageEntry(): ReactElement {
-  return <DragonWorkbenchStaticView />
+export function DragonWorkbenchPageEntry(props: DragonWorkbenchStaticViewProps): ReactElement {
+  return <DragonWorkbenchStaticView {...props} />
 }

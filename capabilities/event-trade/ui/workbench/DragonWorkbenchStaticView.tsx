@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { createPortal } from 'react-dom'
 
 import { SideDrawer } from '@platform/ui/components/side-drawer'
 import { usePageActive } from '@platform/ui/shell/PageActivationContext'
@@ -11,6 +12,7 @@ import monkeyHeadUrl from './assets/monkey-head.png'
 import oxHeadUrl from './assets/ox-head.png'
 import ratHeadUrl from './assets/rat-head.png'
 import tigerHeadUrl from './assets/tiger-head.png'
+import { DragonWorkbenchMacroLive } from './DragonWorkbenchMacroLive'
 import { startDragonWorkbenchLiveData } from './dragonWorkbenchLiveData'
 import { DRAGON_WORKBENCH_STATIC_HTML } from './dragonWorkbenchStaticHtml'
 import {
@@ -31,11 +33,23 @@ import './dragonWorkbench.part7.css'
  * 示例内容只作版式占位，不进入接口/快照；后续逐块接真实读口。
  * 抽屉正文保持设计稿不变，外层的遮罩 / 面板 / 标题栏 / 关闭键 / Esc / 回焦用平台 `SideDrawer`。
  */
-export function DragonWorkbenchStaticView(): ReactElement {
+export type DragonWorkbenchStaticViewProps = Readonly<{
+  /** 产品文案解析器：复用来的宏观卡（国债收益率卡等）按它取现成的产品文案。 */
+  resolveText?: (key: string) => string
+}>
+
+export function DragonWorkbenchStaticView({ resolveText }: DragonWorkbenchStaticViewProps): ReactElement {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const controllerRef = useRef<DragonWorkbenchStaticHandle | null>(null)
+  const [macroHost, setMacroHost] = useState<HTMLElement | null>(null)
   const active = usePageActive()
   const [detail, setDetail] = useState<DragonWorkbenchDetail | null>(null)
+  // 静态壳 DOM 只由 dangerouslySetInnerHTML 写一次；这里把元素本身 memo 住，
+  // 避免挂载后状态变化导致 React 重新写入 innerHTML（会冲掉控制器绑上的交互状态）。
+  const staticShell = useMemo(
+    () => <div className="dragon-wb__static" dangerouslySetInnerHTML={{ __html: DRAGON_WORKBENCH_STATIC_HTML }} />,
+    []
+  )
 
   useEffect(() => {
     const node = rootRef.current
@@ -56,6 +70,7 @@ export function DragonWorkbenchStaticView(): ReactElement {
     })
     controllerRef.current = controller
     controller.setActive(active)
+    setMacroHost(node.querySelector<HTMLElement>('#macroLive'))
     const stopLiveData = startDragonWorkbenchLiveData(node)
     return () => {
       stopLiveData()
@@ -72,7 +87,10 @@ export function DragonWorkbenchStaticView(): ReactElement {
 
   return (
     <div ref={rootRef} className="dragon-wb" data-dragon-workbench="static">
-      <div className="dragon-wb__static" dangerouslySetInnerHTML={{ __html: DRAGON_WORKBENCH_STATIC_HTML }} />
+      {staticShell}
+      {/* 宏观读数区块复用现成的国债收益率卡 / 利率数学期望 / 利率路径卡（不再手画曲线与表格）。 */}
+      {macroHost === null ? null : createPortal(
+        <DragonWorkbenchMacroLive {...(resolveText === undefined ? {} : { resolveText })} />, macroHost)}
       {detail === null ? null : (
         <SideDrawer
           title={detail.title}

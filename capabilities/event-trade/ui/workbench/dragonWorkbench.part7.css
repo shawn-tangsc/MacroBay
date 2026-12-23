@@ -162,3 +162,19 @@
 .dragon-wb .side-drawer .side-drawer__body{padding:16px;}
 .dragon-wb .side-drawer .side-drawer__meta{margin-top:4px;}
 .dragon-wb .side-drawer .side-drawer__footer{padding:6px 16px;}
+
+/* 宏观读数复用现成组件（国债收益率卡 / 利率数学期望 / 利率路径卡）：容器布局与门户色 token 映射。
+   复用组件住在 .dw-macro-live 里，页面 reset 不再作用于它们（见 dragonWorkbench.css 的 :not）。 */
+.dragon-wb .dw-macro-live{display:flex;flex-direction:column;gap:8px;min-width:0;
+  --mi-dashboard-positive: var(--bull);
+  --mi-dashboard-negative: var(--bear);
+  --mi-dashboard-chart-gold: var(--gold);
+  --mi-dashboard-chart-dxy: var(--blue);
+  --mi-dashboard-chart-qqq: var(--bull);
+  --mi-dashboard-chart-eth: var(--vio);
+  --mi-dashboard-chart-btc: var(--gold);
+  --mi-chart-label-size: var(--dw-fs16);}
+.dragon-wb .dw-macro-live .mi-ust{border:1px solid var(--dw-c61);border-radius:14px;background:var(--dw-c86);}
+.dragon-wb .dw-macro-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start;min-width:0;}
+.dragon-wb .dw-macro-row .mk-dash-expectation{margin:0;border:1px solid var(--dw-c61);border-radius:14px;background:var(--dw-c86);}
+.dragon-wb .dw-macro-row .mi-policy-card{margin:0;}
