@@ -5,6 +5,7 @@ import { usePageActive } from '@platform/ui/shell/PageActivationContext'
 
 import dragonHeroUrl from './assets/dragon-hero.webp'
 import dragonUiUrl from './assets/dragon-ui.png'
+import { startDragonWorkbenchLiveData } from './dragonWorkbenchLiveData'
 import { DRAGON_WORKBENCH_STATIC_HTML } from './dragonWorkbenchStaticHtml'
 import {
   mountDragonWorkbenchStaticController,
@@ -43,7 +44,9 @@ export function DragonWorkbenchStaticView(): ReactElement {
     })
     controllerRef.current = controller
     controller.setActive(active)
+    const stopLiveData = startDragonWorkbenchLiveData(node)
     return () => {
+      stopLiveData()
       controllerRef.current = null
       controller.destroy()
     }

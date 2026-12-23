@@ -140,39 +140,6 @@ export function mountDragonWorkbenchStaticController(root: HTMLElement, host: Dr
     })
   }
 
-  // 定价背景 · 期限曲线（设计稿 app.js paintPcCurve 原样）
-  const pcView = { mode: 'norm', win: '3m' }
-  const PC_ENDS = [22, 10, 2, -6, -14]
-  const PC_LV = [4.40, 4.81, 4.82, 4.99, 5.38]
-  const PC_WIG = [0, -6, 4, -3, 7, -5, 3, 6, -4, 2, 5]
-  function paintPcCurve(): void {
-    if (!q('#pcCurve0')) return
-    const wf = pcView.win === '1m' ? 0.5 : pcView.win === '3m' ? 1 : 1.8
-    for (let k = 0; k < 5; k += 1) {
-      const el = q(`#pcCurve${k}`)
-      if (!el) return
-      const pts: string[] = []
-      for (let i = 0; i < 11; i += 1) {
-        const x = 44 + (628 - 44) * i / 10
-        let y: number
-        if (pcView.mode === 'norm') {
-          y = 114 - (PC_ENDS[k]! * wf) * (i / 10) - PC_WIG[k]! * (i / 10) - (i % 2 ? 3 : -2) * (wf * 0.5) * (i / 10)
-        } else {
-          const v = PC_LV[k]! - (PC_ENDS[k]! / 100) * Math.min(wf, 1) * (1 - i / 10) + (PC_WIG[k]! / 3) * (i / 10)
-          y = 158 - (v - 4.2) / 1.4 * 132
-        }
-        pts.push(`${Math.round(x)},${Math.round(y)}`)
-      }
-      el.setAttribute('points', pts.join(' '))
-    }
-    const ys = pcView.mode === 'norm' ? ['+40bp', '+20bp', '0bp', '−20bp'] : ['5.0%', '4.8%', '4.6%', '4.4%']
-    ys.forEach((v, i) => { const t = q(`#pcCurveY${i}`); if (t) t.textContent = v })
-    const starts: Record<string, string> = { '1m': '11-21', '3m': '09-21', '1y': '12-21-25' }
-    const x0 = q('#pcCurveX0'); if (x0) x0.textContent = starts[pcView.win] ?? ''
-    qa('[data-pc-curve-mode]').forEach((b) => b.classList.toggle('on', b.getAttribute('data-pc-curve-mode') === pcView.mode))
-    qa('[data-pc-curve-win]').forEach((b) => b.classList.toggle('on', b.getAttribute('data-pc-curve-win') === pcView.win))
-  }
-
   // 抽屉（设计稿 app.js render/closeDrawer 原样，静态示例数据）
   const svgCache: Record<string, string> = {}
   const D = DRAGON_STATIC_DETAILS.D as unknown as Loose
@@ -295,10 +262,6 @@ export function mountDragonWorkbenchStaticController(root: HTMLElement, host: Dr
       pop.hidden = false
       return
     }
-    const mb = target.closest('[data-pc-curve-mode]')
-    if (mb) { pcView.mode = mb.getAttribute('data-pc-curve-mode') ?? 'norm'; paintPcCurve(); return }
-    const wb = target.closest('[data-pc-curve-win]')
-    if (wb) { pcView.win = wb.getAttribute('data-pc-curve-win') ?? '3m'; paintPcCurve(); return }
     const bm = target.closest('[data-branch-more]')
     if (bm) {
       const key = bm.getAttribute('data-branch-more')
@@ -361,7 +324,6 @@ export function mountDragonWorkbenchStaticController(root: HTMLElement, host: Dr
 
   root.addEventListener('click', onClick)
   showScen(0)
-  paintPcCurve()
 
   return Object.freeze({
     setActive(next: boolean): void {

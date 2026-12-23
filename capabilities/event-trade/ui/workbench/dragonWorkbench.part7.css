@@ -119,3 +119,31 @@
   display:grid !important;
   grid-template-columns:minmax(0,1fr) !important;
   max-width:none !important;}
+
+/* 定价背景挪到最上面：只保留 6 格读数条（用户 12-24 定），不再是大卡片 */
+.dragon-wb.is-land #viewOverview{
+  grid-template-rows:max-content 328px max-content max-content !important;
+  grid-template-areas:
+    "pricing pricing pricing"
+    "stage now now"
+    "stage scen queue"
+    "macro macro macro" !important;}
+.dragon-wb.is-sq #viewOverview{
+  grid-template-rows:max-content 220px 180px max-content 230px max-content !important;
+  grid-template-areas:
+    "pricing pricing pricing"
+    "stage now now"
+    "stage now now"
+    "scen scen scen"
+    "queue queue queue"
+    "macro macro macro" !important;}
+.dragon-wb.is-port #viewOverview{
+  grid-template-rows:max-content 350px 200px max-content 250px max-content !important;
+  grid-template-areas:
+    "pricing pricing"
+    "stage now"
+    "stage now"
+    "scen scen"
+    "queue queue"
+    "macro macro" !important;}
+.dragon-wb #pricing{display:block;min-width:0;}

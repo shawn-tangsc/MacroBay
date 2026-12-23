@@ -57,8 +57,11 @@ describe('辰龙工作台静态页', () => {
     const dom = mount()
     expect(dom.querySelector('.dragon-wb #app')).not.toBeNull()
     expect(dom.querySelector('.brand h1')?.textContent).toContain('辰龙 · 事件驱动策略师')
-    const sections = [...dom.querySelectorAll<HTMLElement>('#now, #scen, #queue, #pricing, #macro')].map((node) => node.id)
-    expect(sections).toEqual(['now', 'scen', 'queue', 'pricing', 'macro'])
+    // 定价背景 6 格读数条在最上面（用户 12-24 定），不再是大卡片
+    const sections = [...dom.querySelectorAll<HTMLElement>('#pricing, #now, #scen, #queue, #macro')].map((node) => node.id)
+    expect(sections).toEqual(['pricing', 'now', 'scen', 'queue', 'macro'])
+    expect(dom.querySelectorAll('#pricing .tiles > .tile')).toHaveLength(6)
+    expect(dom.querySelector('#pricing .panel-h')).toBeNull()
     expect(dom.querySelector('#crew')).toBeNull()
     expect(dom.querySelector('#evid')).toBeNull()
     expect(dom.querySelector('[data-dragon-workbench="static"]')).not.toBeNull()
