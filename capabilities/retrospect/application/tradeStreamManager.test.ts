@@ -130,6 +130,65 @@ describe('用户数据流管理（B3-3b）', () => {
     expect(scheduler.timers.some((timer) => !timer.cancelled && timer.ms > 0)).toBe(false)
   })
 
+  it('listenKey 续期：live 期间按间隔只续同一 key、不新建 socket；续期失败按 backoff 重连', async () => {
+    FakeSocket.instances = []
+    const scheduler = harness()
+    const renew = vi.fn(async () => true)
+    const onStatus = vi.fn()
+    const manager = createTradeStreamManager({
+      createPlatformWebSocket: scheduler.createPlatformWebSocket(),
+      sync: async () => undefined, onSymbols: () => undefined, onStatus,
+      schedule: (fn, ms) => { const timer = { fn, ms, cancelled: false }; scheduler.timers.push(timer); return timer },
+      cancel: (handle) => { (handle as Timer).cancelled = true }
+    })
+    manager.reconcile([target({ renewListenKey: renew, renewIntervalMs: 1_000 })])
+    await scheduler.flush()
+    FakeSocket.instances[0]!.open()
+    expect(onStatus).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'live', lastErrorCode: null }))
+    expect(scheduler.timers.some((timer) => timer.ms === 1_000 && !timer.cancelled)).toBe(true)
+
+    scheduler.runTimers(1_000)
+    await scheduler.flush()
+    expect(renew).toHaveBeenCalledWith('listen-key-1')
+    expect(FakeSocket.instances).toHaveLength(1)
+    expect(FakeSocket.instances[0]?.closed).toBe(false)
+    expect(manager.snapshot()[0]?.state).toBe('live')
+    expect(scheduler.timers.some((timer) => timer.ms === 1_000 && !timer.cancelled)).toBe(true)
+
+    renew.mockResolvedValueOnce(false)
+    scheduler.runTimers(1_000)
+    await scheduler.flush()
+    expect(manager.snapshot()[0]?.state).toBe('reconnecting')
+    expect(FakeSocket.instances[0]?.closed).toBe(true)
+    expect(scheduler.timers.some((timer) => timer.ms === 10 && !timer.cancelled)).toBe(true)
+    expect(onStatus).toHaveBeenLastCalledWith(expect.objectContaining({
+      status: 'reconnecting', lastErrorCode: 'listen-key-renew-failed'
+    }))
+  })
+
+  it('无关可解析消息不触发防抖同步；状态迁移上报 connecting→live→disabled，并保留 listenKey 过期重连', async () => {
+    FakeSocket.instances = []
+    const scheduler = harness()
+    const sync = vi.fn(async () => undefined)
+    const onStatus = vi.fn()
+    const manager = createTradeStreamManager({
+      createPlatformWebSocket: scheduler.createPlatformWebSocket(),
+      sync, onSymbols: () => undefined, onStatus,
+      schedule: (fn, ms) => { const timer = { fn, ms, cancelled: false }; scheduler.timers.push(timer); return timer },
+      cancel: (handle) => { (handle as Timer).cancelled = true }
+    })
+    manager.reconcile([target()])
+    expect(onStatus).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'connecting', lastErrorCode: null }))
+    await scheduler.flush()
+    FakeSocket.instances[0]!.open()
+    expect(onStatus).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'live', lastErrorCode: null }))
+    FakeSocket.instances[0]!.message({ e: 'accountUpdate' })
+    expect(scheduler.timers.some((timer) => timer.ms === 300)).toBe(false)
+    expect(sync).not.toHaveBeenCalled()
+    manager.reconcile([])
+    expect(onStatus).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'disabled', lastErrorCode: null }))
+  })
+
   it('目标被移除/停用/交易同步关闭或 realtime 改走时关闭 socket、清计时器、不再重试', async () => {
     FakeSocket.instances = []
     const scheduler = harness()

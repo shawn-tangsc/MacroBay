@@ -54,7 +54,8 @@ export function healthFromProbe(
     lastSuccessAt: previous?.lastSuccessAt ?? null,
     lastError: probe.passed ? null : previous?.lastError ?? null,
     lastSnapshotAt: previous?.lastSnapshotAt ?? null,
-    lastResyncAt: previous?.lastResyncAt ?? null
+    lastResyncAt: previous?.lastResyncAt ?? null,
+    ...(previous?.streams === undefined ? {} : { streams: previous.streams })
   })
 }
 
@@ -90,6 +91,18 @@ export async function buildConnectionState(input: Readonly<{
     const allAvailable = health !== undefined
       && health.lastTestOutcome === 'passed'
       && permissions.every((item) => item.status === 'available')
+    const healthStreams = health?.streams ?? []
+    const streams = (definition.sync.stream?.channels ?? []).map((channel) => {
+      const recorded = healthStreams.find((item) =>
+        item.accountScope === channel.accountScope && item.marketKind === channel.marketKind)
+      return Object.freeze({
+        accountScope: channel.accountScope,
+        marketKind: channel.marketKind,
+        status: recorded?.status ?? 'disabled' as const,
+        lastChangedAt: recorded?.lastChangedAt ?? null,
+        lastErrorCode: recorded?.lastErrorCode ?? null
+      })
+    })
     let status: ConnectionStatus
     if (record === undefined || !hasCredentials) status = 'not-configured'
     else if (input.testingIds.has(record.connectionId)) status = 'testing'
@@ -116,7 +129,8 @@ export async function buildConnectionState(input: Readonly<{
       lastSuccessAt: health?.lastSuccessAt ?? null,
       lastError: health?.lastError ?? null,
       lastSnapshotAt: health?.lastSnapshotAt ?? null,
-      lastResyncAt: health?.lastResyncAt ?? null
+      lastResyncAt: health?.lastResyncAt ?? null,
+      streams: Object.freeze(streams)
     }))
   }
   return Object.freeze({

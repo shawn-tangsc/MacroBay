@@ -402,7 +402,8 @@ describe('top bar Position review button (B2-6)', () => {
       lastSuccessAt: null,
       lastError: null,
       lastSnapshotAt: null,
-      lastResyncAt: null
+      lastResyncAt: null,
+      streams: []
     }
   }
 

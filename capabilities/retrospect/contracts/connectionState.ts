@@ -4,11 +4,13 @@
  * 状态字段一律闭集枚举；原因码按码查表出句子，码不上屏；密钥只给是否已填与掩码预览。
  */
 import type { LocalizedText } from '@platform/product-manifest'
+import type { InstrumentMarketKind } from './exchangeDefinition'
 import type {
   ConnectionFailureCode,
   ConnectionStatus,
   PermissionItemStatus,
   ReasonCode,
+  StreamStatus,
   SyncPolicy
 } from './states'
 import type { ConnectionFailureCode as FailureCode } from './states'
@@ -32,6 +34,15 @@ export type PermissionCheckView = Readonly<{
 
 export type ConnectionErrorView = Readonly<{ code: ReasonCode; at: string }>
 
+/** 实时用户数据流状态（读口只读；旧 health 缺字段按 disabled 读）。 */
+export type StreamStatusView = Readonly<{
+  accountScope: string
+  marketKind: InstrumentMarketKind
+  status: StreamStatus
+  lastChangedAt: string | null
+  lastErrorCode: string | null
+}>
+
 export type ExchangeSlotView = Readonly<{
   exchangeId: string
   displayName: LocalizedText
@@ -51,6 +62,7 @@ export type ExchangeSlotView = Readonly<{
   lastError: ConnectionErrorView | null
   lastSnapshotAt: string | null
   lastResyncAt: string | null
+  streams: readonly StreamStatusView[]
 }>
 
 export type RetrospectStateView = Readonly<{

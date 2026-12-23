@@ -3,13 +3,21 @@
  */
 import { createJsonFileStorage } from '@platform/storage/jsonFileStorage'
 
-import type { ExchangePermissionCheckId } from '../contracts/exchangeDefinition'
-import type { ConnectionFailureCode, PermissionItemStatus, ReasonCode } from '../contracts/states'
+import type { ExchangePermissionCheckId, InstrumentMarketKind } from '../contracts/exchangeDefinition'
+import { STREAM_STATUS_VALUES, type ConnectionFailureCode, type PermissionItemStatus, type ReasonCode, type StreamStatus } from '../contracts/states'
 
 export type HealthPermissionItem = Readonly<{
   id: ExchangePermissionCheckId
   status: PermissionItemStatus
   checkedAt: string | null
+}>
+
+export type StreamHealthRecord = Readonly<{
+  accountScope: string
+  marketKind: InstrumentMarketKind
+  status: StreamStatus
+  lastChangedAt: string
+  lastErrorCode: string | null
 }>
 
 export type ConnectionHealthRecord = Readonly<{
@@ -23,6 +31,8 @@ export type ConnectionHealthRecord = Readonly<{
   lastError: Readonly<{ code: ReasonCode; at: string }> | null
   lastSnapshotAt: string | null
   lastResyncAt: string | null
+  /** 实时用户数据流状态（每市场一条）；旧 health 缺该字段按无流/disabled 读。 */
+  streams?: readonly StreamHealthRecord[]
 }>
 
 export type HealthDocument = Readonly<{
@@ -44,8 +54,21 @@ export function isHealthDocument(value: unknown): value is HealthDocument {
   return Object.values(doc.connections as Record<string, unknown>).every((item) => {
     if (typeof item !== 'object' || item === null) return false
     const record = item as Record<string, unknown>
-    return typeof record.exchangeId === 'string' && Array.isArray(record.permissionChecks)
-      && Array.isArray(record.writeFlags)
+    if (typeof record.exchangeId !== 'string' || !Array.isArray(record.permissionChecks)
+      || !Array.isArray(record.writeFlags)) return false
+    if (record.streams === undefined) return true
+    if (!Array.isArray(record.streams)) return false
+    return record.streams.every((entry) => {
+      if (typeof entry !== 'object' || entry === null) return false
+      const stream = entry as Record<string, unknown>
+      return typeof stream.accountScope === 'string'
+        && (stream.marketKind === 'spot' || stream.marketKind === 'derivative')
+        && typeof stream.status === 'string'
+        && (STREAM_STATUS_VALUES as readonly string[]).includes(stream.status)
+        && typeof stream.lastChangedAt === 'string'
+        && (stream.lastErrorCode === undefined || stream.lastErrorCode === null
+          || typeof stream.lastErrorCode === 'string')
+    })
   })
 }
 

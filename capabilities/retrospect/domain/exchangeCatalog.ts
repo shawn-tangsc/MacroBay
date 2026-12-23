@@ -71,14 +71,14 @@ export function definitionEndpoints(definition: ExchangeDefinition): readonly Re
   ]
 }
 
-/** 只读端点守卫（§8.1）：端点只能来自读类闭集；只有 session-key 允许 POST。 */
+/** 只读端点守卫（§8.1）：端点只能来自读类闭集；只有 session-key 允许 POST/PUT（listenKey 会话管理）。 */
 export function exchangeEndpointViolations(endpoint: ReadOnlyEndpoint): readonly string[] {
   const violations: string[] = []
   if (!(READ_ONLY_ENDPOINT_KINDS as readonly string[]).includes(endpoint.kind)) {
     violations.push(`端点 ${endpoint.id} 使用非只读类型 ${String(endpoint.kind)}`)
   }
   const isSessionKey = endpoint.kind === 'session-key'
-  if (endpoint.method !== 'GET' && !(isSessionKey && endpoint.method === 'POST')) {
+  if (endpoint.method !== 'GET' && !(isSessionKey && (endpoint.method === 'POST' || endpoint.method === 'PUT'))) {
     violations.push(`端点 ${endpoint.id} 不是只读方法：${endpoint.method}`)
   }
   if (!endpoint.origin.startsWith('https://')) violations.push(`端点 ${endpoint.id} 源站不是 https`)

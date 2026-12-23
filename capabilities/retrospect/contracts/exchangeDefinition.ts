@@ -2,7 +2,7 @@
  * 交易所只读适配器契约（技术设计 §3.4）。
  *
  * 端点全部来自定义表（读者不能填 URL）；`kind` 是闭集，只允许读类端点；
- * `method` 除 `session-key`（listenKey 只读会话管理）外一律 `GET`。
+ * `method` 除 `session-key`（listenKey 只读会话管理，允许 GET/POST/PUT）外一律 `GET`。
  * 两所名字、端点和解析器只住在 `sources/exchanges/`，通用代码不写死交易所或市场常量。
  */
 import type { LocalizedText } from '@platform/product-manifest'
@@ -42,7 +42,7 @@ export type TradeEndpointPaging = Readonly<{
 export type ReadOnlyEndpoint = Readonly<{
   id: string
   kind: ReadOnlyEndpointKind
-  method: 'GET' | 'POST'
+  method: 'GET' | 'POST' | 'PUT'
   /** 定义表里的固定源站（https）。 */
   origin: string
   path: string
@@ -143,7 +143,7 @@ export type ExchangeRequestInput = Readonly<{
 
 export type BuiltExchangeRequest = Readonly<{
   url: string
-  method: 'GET' | 'POST'
+  method: 'GET' | 'POST' | 'PUT'
   headers: Readonly<Record<string, string>>
 }>
 
@@ -196,6 +196,10 @@ export type ExchangeDefinition = Readonly<{
         accountScope: string
         marketKind: InstrumentMarketKind
         listenKeyEndpoint: ReadOnlyEndpoint
+        /** 续期同一 listenKey 的只读会话端点（session-key，PUT）；缺省不续期。 */
+        renewEndpoint?: ReadOnlyEndpoint
+        /** 有效期内续期间隔（毫秒）；如 listenKey 约 60 分钟有效 → 约 30 分钟续期。 */
+        renewIntervalMs?: number
         websocketBaseUrl: string
       }>[]
     }>

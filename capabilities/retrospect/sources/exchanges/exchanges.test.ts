@@ -64,6 +64,15 @@ describe('retrospect 只读端点与目录守卫（B1：implemented 必须带完
     } as unknown as ReadOnlyEndpoint
     expect(exchangeEndpointViolations(sessionPost)).toEqual([])
 
+    const sessionPut = {
+      id: 'x.listen-renew', kind: 'session-key', method: 'PUT', origin: 'https://example.test', path: '/listen'
+    } as unknown as ReadOnlyEndpoint
+    expect(exchangeEndpointViolations(sessionPut)).toEqual([])
+    const balancePut = {
+      id: 'x.balance-put', kind: 'account-balance', method: 'PUT', origin: 'https://example.test', path: '/balance'
+    } as unknown as ReadOnlyEndpoint
+    expect(exchangeEndpointViolations(balancePut).some((message) => message.includes('不是只读方法'))).toBe(true)
+
     const withBadEndpoint = [
       {
         exchangeId: 'vendor-a',

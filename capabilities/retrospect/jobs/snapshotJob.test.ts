@@ -33,6 +33,7 @@ function slotOf(overrides: Readonly<Partial<ExchangeSlotView>> & Readonly<{ exch
     lastError: null,
     lastSnapshotAt: null,
     lastResyncAt: null,
+    streams: [],
     ...overrides
   }
 }

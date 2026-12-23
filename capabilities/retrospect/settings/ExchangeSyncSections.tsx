@@ -3,14 +3,27 @@ import type { ReactElement } from 'react'
 import { Button, Switch } from 'antd'
 
 import { Segmented } from '@platform/ui/components/segmented'
+import { StatusPill } from '@platform/ui/components/status-pill'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 
-import type { ExchangeSlotView } from '../contracts/connectionState'
+import type { ExchangeSlotView, StreamStatusView } from '../contracts/connectionState'
 import type { ConnectionFailureCode, SyncPolicy } from '../contracts/states'
 import { useRetrospectText } from '../i18n'
 import { failureLabelKey } from './exchangeConnectionPanelModel'
 
 const STRATEGY_VALUES: readonly SyncPolicy[] = ['manual', 'balanced', 'realtime']
+
+export type StreamDisplayStatus = 'live' | 'reconnecting' | 'blocked'
+
+/** 一连接多市场流按最差状态聚合；connecting 不显示（原型无此档），disabled 忽略。 */
+export function aggregateStreamStatus(streams: readonly StreamStatusView[]): StreamDisplayStatus | null {
+  const active = streams.filter((item) => item.status !== 'disabled')
+  if (active.some((item) => item.status === 'blocked')) return 'blocked'
+  if (active.some((item) => item.status === 'reconnecting')) return 'reconnecting'
+  if (active.some((item) => item.status === 'connecting')) return null
+  if (active.some((item) => item.status === 'live')) return 'live'
+  return null
+}
 
 export function ConnectionSyncSection(props: Readonly<{
   slot: ExchangeSlotView
@@ -70,9 +83,28 @@ export function ConnectionSyncSection(props: Readonly<{
       </p>}
     {slot.effectivePolicy === 'realtime' && slot.enabled
       ? props.isStream
-        ? <div className="retrospect-settings__stream-row">
-          <span>{t('retrospect.settings.streamLive')}</span>
-        </div>
+        ? (() => {
+          if (!slot.tradeSyncEnabled) return null
+          const streamStatus = aggregateStreamStatus(slot.streams)
+          if (streamStatus === null) return null
+          return <div className="retrospect-settings__stream-row">
+            <span>{t('retrospect.settings.streamLive')}</span>
+            <StatusPill
+              labelKey={streamStatus === 'live'
+                ? 'retrospect.settings.streamPillLive'
+                : streamStatus === 'reconnecting'
+                  ? 'retrospect.settings.streamPillReconnecting'
+                  : 'retrospect.settings.streamPillFallback'}
+              resolveText={t}
+              tone={streamStatus === 'live' ? 'ok' : 'warn'} />
+            {streamStatus === 'reconnecting'
+              ? <span className="retrospect-settings__meta">{t('retrospect.settings.streamReconnectingLine')}</span>
+              : null}
+            {streamStatus === 'blocked'
+              ? <span className="retrospect-settings__meta">{t('retrospect.settings.streamFallbackLine')}</span>
+              : null}
+          </div>
+        })()
         : <div className="retrospect-settings__stream-row">
           <span>{t('retrospect.settings.pollLabel')} · {t('retrospect.settings.pollPill')}</span>
           <span className="retrospect-settings__meta">{t('retrospect.settings.pollLine')}</span>

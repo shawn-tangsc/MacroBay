@@ -154,7 +154,7 @@ function invoke(input: Readonly<{
       policy
     })
   })
-  register(RETROSPECT_CONFIG_METHODS.setTradeSyncEnabled, async (payload) => {
+  registerMutation(RETROSPECT_CONFIG_METHODS.setTradeSyncEnabled, async (payload) => {
     const record = recordOf(payload)
     const connectionId = stringOf(record?.connectionId)
     if (record === undefined || connectionId === undefined || typeof record.enabled !== 'boolean') return badInput()

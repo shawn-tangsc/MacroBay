@@ -15,7 +15,7 @@ function slot(overrides: Partial<ExchangeSlotView> = {}): ExchangeSlotView {
     connectionId: 'okx-primary', status: 'ready', enabled: true, hasCredentials: true,
     credentialFields: [], permissions: [], failureCode: null, writeFlags: [], syncPolicy: null,
     effectivePolicy: 'realtime', tradeSyncEnabled: true, lastTestAt: null, lastSuccessAt: null,
-    lastError: null, lastSnapshotAt: null, lastResyncAt: null, ...overrides
+    lastError: null, lastSnapshotAt: null, lastResyncAt: null, streams: [], ...overrides
   }
 }
 

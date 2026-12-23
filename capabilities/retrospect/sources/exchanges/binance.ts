@@ -25,7 +25,7 @@ const SPOT = 'https://api.binance.com'
 const FUTURES = 'https://fapi.binance.com'
 const COIN_M = 'https://dapi.binance.com'
 
-const endpoint = (input: Omit<ReadOnlyEndpoint, 'method'> & { method?: 'GET' | 'POST' }): ReadOnlyEndpoint => Object.freeze({
+const endpoint = (input: Omit<ReadOnlyEndpoint, 'method'> & { method?: 'GET' | 'POST' | 'PUT' }): ReadOnlyEndpoint => Object.freeze({
   method: 'GET',
   ...input
 })
@@ -70,7 +70,11 @@ const ORDERS_FUTURES = endpoint({
   accountScope: 'derivative', marketKind: 'derivative'
 })
 const LISTEN_KEY_SPOT = endpoint({ id: 'binance.listen-key-spot', kind: 'session-key', method: 'POST', origin: SPOT, path: '/api/v3/userDataStream' })
+const LISTEN_KEY_SPOT_RENEW = endpoint({ id: 'binance.listen-key-spot-renew', kind: 'session-key', method: 'PUT', origin: SPOT, path: '/api/v3/userDataStream' })
 const LISTEN_KEY_FUTURES = endpoint({ id: 'binance.listen-key-futures', kind: 'session-key', method: 'POST', origin: FUTURES, path: '/fapi/v1/listenKey' })
+const LISTEN_KEY_FUTURES_RENEW = endpoint({ id: 'binance.listen-key-futures-renew', kind: 'session-key', method: 'PUT', origin: FUTURES, path: '/fapi/v1/listenKey' })
+// listenKey 约 60 分钟有效；每 30 分钟对同一 key 续期，避免整点 Natural 过期断流。
+const LISTEN_KEY_RENEW_INTERVAL_MS = 30 * 60 * 1_000
 
 const WRITE_PERMISSION_FIELDS = [
   'enableWithdrawals', 'enableSpotAndMarginTrading', 'permitsUniversalTransfer', 'enableMargin',
@@ -417,16 +421,20 @@ export const binanceExchangeDefinition: ExchangeDefinition = Object.freeze({
       orders: Object.freeze([ORDERS_SPOT, ORDERS_FUTURES])
     }),
     stream: Object.freeze({
-      endpoints: Object.freeze([LISTEN_KEY_SPOT, LISTEN_KEY_FUTURES]),
+      endpoints: Object.freeze([LISTEN_KEY_SPOT, LISTEN_KEY_SPOT_RENEW, LISTEN_KEY_FUTURES, LISTEN_KEY_FUTURES_RENEW]),
       channels: Object.freeze([
         Object.freeze({
           accountScope: 'spot', marketKind: 'spot' as const,
           listenKeyEndpoint: LISTEN_KEY_SPOT,
+          renewEndpoint: LISTEN_KEY_SPOT_RENEW,
+          renewIntervalMs: LISTEN_KEY_RENEW_INTERVAL_MS,
           websocketBaseUrl: 'wss://stream.binance.com:9443/ws'
         }),
         Object.freeze({
           accountScope: 'derivative', marketKind: 'derivative' as const,
           listenKeyEndpoint: LISTEN_KEY_FUTURES,
+          renewEndpoint: LISTEN_KEY_FUTURES_RENEW,
+          renewIntervalMs: LISTEN_KEY_RENEW_INTERVAL_MS,
           websocketBaseUrl: 'wss://fstream.binance.com/ws'
         })
       ])

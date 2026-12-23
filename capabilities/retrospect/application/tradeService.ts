@@ -65,6 +65,38 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
     streamSymbols.set(connectionId, entry)
   }
 
+  // 流状态落 health 与快照/交易健康共用同一串行写口（writeHealth 内部队列），只合并 streams 字段。
+  let streamStatusChain: Promise<void> = Promise.resolve()
+  const recordStreamStatus = (event: Readonly<{
+    connectionId: string; exchangeId: string; accountScope: string
+    marketKind: 'spot' | 'derivative'; status: string; lastErrorCode: string | null
+  }>): void => {
+    streamStatusChain = streamStatusChain.then(async () => {
+      const resolved = resolveWriteTarget(catalog, event.exchangeId)
+      const permissionIds = resolved.ok ? resolved.entry.definition.permissionChecks.map((check) => check.id) : []
+      try {
+        await deps.writeHealth(event.connectionId, (previous) => {
+          const base = previous ?? emptyConnectionHealth(event.exchangeId, permissionIds)
+          const streams = [...(base.streams ?? [])]
+          const next = Object.freeze({
+            accountScope: event.accountScope, marketKind: event.marketKind,
+            status: event.status as 'disabled' | 'connecting' | 'live' | 'reconnecting' | 'blocked',
+            lastChangedAt: deps.now(), lastErrorCode: event.lastErrorCode
+          })
+          const index = streams.findIndex((item) =>
+            item.accountScope === event.accountScope && item.marketKind === event.marketKind)
+          if (index >= 0) streams[index] = next; else streams.push(next)
+          return Object.freeze({ ...base, streams: Object.freeze(streams) })
+        })
+      } catch {
+        // health 写失败不阻断流与同步；下次状态迁移会再写。
+        deps.log?.('warn', 'retrospect.stream.status-write-failed', {
+          connectionId: event.connectionId, accountScope: event.accountScope
+        })
+      }
+    })
+  }
+
   const syncConnectionTrades = async (connectionId: string, mode: TradeSyncMode): Promise<TradeSyncOutcome> => {
     if (inFlight.has(connectionId)) return { ok: false, errorCode: 'sync-in-progress' }
     inFlight.add(connectionId)
@@ -298,6 +330,7 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
       createPlatformWebSocket: deps.createPlatformWebSocket(),
       sync: async (connectionId) => { await syncConnectionTrades(connectionId, 'incremental') },
       onSymbols: rememberStreamSymbols,
+      onStatus: recordStreamStatus,
       ...(deps.log === undefined ? {} : { log: deps.log })
     })
 
@@ -316,6 +349,8 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
       const read = await deps.credentialStore.readFields(record.connectionId, definition)
       if (!read.ok) continue
       for (const channel of definition.sync.stream.channels) {
+        const renewEndpoint = channel.renewEndpoint
+        const renewIntervalMs = channel.renewIntervalMs
         targets.push({
           key: `${record.connectionId}:${channel.accountScope}`,
           connectionId: record.connectionId,
@@ -337,12 +372,27 @@ export function createTradeService(deps: TradeServiceDeps): TradeService {
             const listenKey = (raw as Record<string, unknown>).listenKey
             return typeof listenKey === 'string' && listenKey !== '' ? listenKey : null
           },
+          ...(renewEndpoint === undefined || renewIntervalMs === undefined
+            ? {} : {
+              renewIntervalMs,
+              renewListenKey: async (listenKey: string): Promise<boolean> => {
+                const nowIso = deps.now()
+                const result = await callReadEndpoint({
+                  definition, endpoint: renewEndpoint, credentials: read.fields,
+                  nowMs: Number.isFinite(Date.parse(nowIso)) ? Date.parse(nowIso) : Date.now(),
+                  fetchImpl: deps.fetchImpl, afterCredentialProbe: true,
+                  query: { listenKey }
+                })
+                return result.ok
+              }
+            }),
           parseSignals: (raw: unknown) => definition.tradeData.streamSignals?.(raw)
             ?? { listenKeyExpired: false, symbols: [] }
         })
       }
     }
     streamManager.reconcile(targets)
+    await streamStatusChain
   }
 
   return Object.freeze({
