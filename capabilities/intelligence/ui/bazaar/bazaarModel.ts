@@ -19,6 +19,9 @@ export type BazaarWindowId = 'all' | '1h' | '4h' | '24h' | '7d'
 
 export const BAZAAR_WINDOWS: readonly BazaarWindowId[] = Object.freeze(['all', '1h', '4h', '24h', '7d'])
 
+/** 情报黑市热点面板只展示热榜前 5 条（接口与采集仍给整榜）。 */
+export const BAZAAR_HOT_VISIBLE_LIMIT = 5
+
 export const BAZAAR_WINDOW_MS: Readonly<Record<Exclude<BazaarWindowId, 'all'>, number>> = Object.freeze({
   '1h': 3_600_000,
   '4h': 14_400_000,
@@ -38,6 +41,11 @@ export type BazaarHotTopic = Readonly<{
   change: string | null
   postWorthy: boolean | null
 }>
+
+/** 热点展示范围：按 rank 升序取前 5（不足 5 条按实际条数）。 */
+export function bazaarTopHotTopics(items: readonly BazaarHotTopic[]): readonly BazaarHotTopic[] {
+  return [...items].sort((left, right) => left.rank - right.rank).slice(0, BAZAAR_HOT_VISIBLE_LIMIT)
+}
 
 export type BazaarNewsCheck = Readonly<{
   effect: string
@@ -157,7 +165,7 @@ export function bazaarNewsKindText(eventKind: string | null | undefined, resolve
   return bazaarEventKindText(eventKind, resolveText)
 }
 
-/** 热点卡片/详情的事件类：`other` 也显示「其他」（按 v2）。 */
+/** 热点详情的事件类：`other` 也显示「其他」（按 v2）。 */
 export function bazaarHotKindText(eventKind: string | null | undefined, resolveText: BazaarResolveText): string {
   return bazaarEventKindText(eventKind, resolveText)
 }
@@ -169,7 +177,8 @@ const SOURCE_KEYS: Readonly<Record<string, string>> = Object.freeze({
   'binance-square-news': 'binanceSquareNews',
   'okx-latest-announcements': 'okxLatestAnnouncements',
   'federal-reserve-rss': 'federalReserveRss',
-  'cftc-rss': 'cftcRss'
+  'cftc-rss': 'cftcRss',
+  'x-articles': 'xArticles'
 })
 
 export function bazaarSourceText(sourceId: string, resolveText: BazaarResolveText): string {

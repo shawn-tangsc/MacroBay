@@ -2,7 +2,7 @@
  * 申猴 · 情报黑市 — 原稿 v1（/Users/tangsicheng/Desktop/申猴情报黑市）的 1:1 转写。
  * 全部选择器收进 .mi-bazaar 作用域；设计 :root 的颜色/字号/字重收进本作用域 token，选择器只用 var()。
  * 断点按宿主容器（@container，无命名，最近的 size 容器即宿主）；默认就是原稿忙碌动效，
- * prefers-reduced-motion 下 CSS 与 JS 都真停；页签不活动时由 JS 停轮播/打字机/粒子。
+ * prefers-reduced-motion 下 CSS 与 JS 都真停；页签不活动时由 JS 停轮播/粒子/特征动画。
  */
 .mi-bazaar{
   --bz-bg: #06040f;
@@ -247,7 +247,7 @@
 @keyframes bz-loadBar{0%{transform:translateX(-120%)}100%{transform:translateX(260%)}}
 
 
-.mi-bazaar .mid{display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px;min-height:0}
+.mi-bazaar .mid{display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;min-height:0}
 .mi-bazaar .panel{border-radius:16px;border:1px solid var(--bz-c14);background:var(--bz-panel);backdrop-filter:blur(10px);min-height:0;overflow:hidden;display:flex;flex-direction:column}
 .mi-bazaar .panel-h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px 9px;border-bottom:1px solid var(--bz-c16);flex-wrap:wrap}
 .mi-bazaar .panel-h h2{font-size:var(--bz-fs-13);font-weight:var(--bz-fw-650);letter-spacing:.02em;white-space:nowrap}
@@ -255,31 +255,34 @@
 .mi-bazaar .panel-h .meta{font-family:var(--bz-mono);font-size:var(--bz-fs-10);color:var(--bz-muted)}
 .mi-bazaar .news-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 
-.mi-bazaar .hot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:9px 12px 11px;overflow:auto}
-.mi-bazaar .hot-state{grid-column:1/-1;min-height:486px;display:flex;align-items:center;justify-content:center}
-.mi-bazaar .hot-grid > .loading-state.hot-state{min-height:486px}
+.mi-bazaar .hot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px 10px 9px;overflow:auto}
+.mi-bazaar .hot-state{grid-column:1/-1;min-height:166px;display:flex;align-items:center;justify-content:center}
+.mi-bazaar .hot-grid > .loading-state.hot-state{min-height:166px}
 .mi-bazaar .detail-state{height:100%;display:flex;align-items:center;justify-content:center;padding:16px}
-.mi-bazaar .hot-card{text-align:left;padding:8px 10px;border-radius:11px;cursor:pointer;background:var(--bz-c24);border:1px solid var(--bz-c17);
+.mi-bazaar .hot-card{text-align:left;padding:6px 8px;border-radius:9px;cursor:pointer;background:var(--bz-c24);border:1px solid var(--bz-c17);
   transition:border-color .15s,transform .15s,box-shadow .15s}
 .mi-bazaar .hot-card:hover, .mi-bazaar .hot-card.active{border-color:var(--bz-c47);box-shadow:0 0 0 1px var(--bz-c42),0 8px 24px var(--bz-c5)}
-.mi-bazaar .hot-card .toprow{display:flex;align-items:center;gap:7px;margin-bottom:4px}
-.mi-bazaar .rank{font-family:var(--bz-mono);font-size:var(--bz-fs-11);font-weight:var(--bz-fw-700);color:var(--bz-gold);min-width:22px;height:20px;border-radius:7px;display:grid;place-items:center;
+.mi-bazaar .hot-card:last-child:nth-child(odd){grid-column:1/-1}
+.mi-bazaar .hot-card .toprow{display:flex;align-items:center;gap:6px;margin-bottom:3px}
+.mi-bazaar .rank{font-family:var(--bz-mono);font-size:var(--bz-fs-10);font-weight:var(--bz-fw-700);color:var(--bz-gold);min-width:20px;height:18px;border-radius:6px;display:grid;place-items:center;
   background:var(--bz-c40);border:1px solid var(--bz-c43)}
-.mi-bazaar .imp{margin-left:auto;font-family:var(--bz-mono);font-size:var(--bz-fs-10);color:var(--bz-mag);border:1px solid var(--bz-c50);padding:0 6px;border-radius:999px}
-.mi-bazaar .hot-card .title{font-size:var(--bz-fs-12-5);line-height:1.4;font-weight:var(--bz-fw-600)}
-.mi-bazaar .hot-card .foot{margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;font-family:var(--bz-mono);font-size:var(--bz-fs-10);color:var(--bz-muted)}
-.mi-bazaar .hot-card .foot b{color:var(--bz-cyan);font-weight:var(--bz-fw-600)}
-.mi-bazaar .kind{font-size:var(--bz-fs-10);padding:0 6px;border-radius:999px;border:1px solid var(--bz-c20);color:var(--bz-c35)}
+.mi-bazaar .disc{font-family:var(--bz-mono);font-size:var(--bz-fs-10);color:var(--bz-muted);white-space:nowrap}
+.mi-bazaar .imp{margin-left:auto;font-family:var(--bz-mono);font-size:var(--bz-fs-10);color:var(--bz-mag);border:1px solid var(--bz-c50);padding:0 5px;border-radius:999px;white-space:nowrap}
+.mi-bazaar .hot-card .title{font-size:var(--bz-fs-12);line-height:1.35;font-weight:var(--bz-fw-600);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 
-.mi-bazaar .news-list{overflow:auto;padding:6px 8px 10px;min-height:0;flex:1}
-.mi-bazaar .news-item{width:100%;text-align:left;padding:8px 10px;border-radius:11px;margin-bottom:3px;border:1px solid transparent;background:transparent;cursor:pointer;
-  display:grid;grid-template-columns:78px 1fr;gap:10px;align-items:start}
+.mi-bazaar .news-panel .panel-h{padding:9px 12px 7px;gap:8px}
+.mi-bazaar .news-panel .news-tools{gap:6px}
+.mi-bazaar .news-panel .filters{gap:4px}
+.mi-bazaar .news-panel .filters button{padding:2px 6px}
+.mi-bazaar .news-list{overflow:auto;padding:4px 6px 8px;min-height:0;flex:1}
+.mi-bazaar .news-item{width:100%;text-align:left;padding:6px 8px;border-radius:9px;margin-bottom:2px;border:1px solid transparent;background:transparent;cursor:pointer;
+  display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:start}
 .mi-bazaar .news-item:hover, .mi-bazaar .news-item.active{background:var(--bz-c39);border-color:var(--bz-c60)}
 .mi-bazaar .news-item .when{font-family:var(--bz-mono);font-size:var(--bz-fs-10);color:var(--bz-muted);line-height:1.35;padding-top:2px}
-.mi-bazaar .news-item .ttl{font-size:var(--bz-fs-12-5);line-height:1.45;font-weight:var(--bz-fw-600)}
-.mi-bazaar .news-item .meta{margin-top:4px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-family:var(--bz-mono);font-size:var(--bz-fs-10);color:var(--bz-muted)}
+.mi-bazaar .news-item .ttl{font-size:var(--bz-fs-12-5);line-height:1.35;font-weight:var(--bz-fw-600);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mi-bazaar .news-item .meta{margin-top:2px;display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-family:var(--bz-mono);font-size:var(--bz-fs-10);color:var(--bz-muted)}
 .mi-bazaar .badge-kind{padding:0 6px;border-radius:999px;border:1px solid var(--bz-c20);color:var(--bz-c35)}
-.mi-bazaar .daysep{font-family:var(--bz-mono);font-size:var(--bz-fs-10);color:var(--bz-cyan);padding:6px 10px 3px;letter-spacing:.06em}
+.mi-bazaar .daysep{font-family:var(--bz-mono);font-size:var(--bz-fs-9-5);color:var(--bz-cyan);padding:4px 8px 2px;letter-spacing:.06em}
 
 .mi-bazaar .filters{display:flex;gap:5px;flex-wrap:wrap}
 .mi-bazaar .filters button{font-family:var(--bz-mono);font-size:var(--bz-fs-10);padding:3px 8px;border-radius:999px;border:1px solid var(--bz-c19);color:var(--bz-muted)}
@@ -396,12 +399,12 @@
   }
   .mi-bazaar .detail{grid-column:1 / -1;max-height:none;min-height:0;height:auto}
 }
-/* 两列 + 短宿主：去掉终端后左栏仍需容纳立绘、状态、流转线和两张竖排副手卡；
-   原稿 188px 顶行放不下，改为 560px 顶行 + 页面纵向滚动，详情仍 620px。1080×1920 不受影响。 */
-@container (max-width:1240px) and (max-height:940px){
+/* 两列 + 短宿主：中列热点前 5 + 舆情流水两块都要留空间，顶行改 840px + 页面纵向滚动，
+   详情仍 620px。1440/1080×1920 不受影响（1080×1920 高 1920 > 1560）。 */
+@container (max-width:1240px) and (max-height:1560px){
   .mi-bazaar .app{height:auto;min-height:100cqh;grid-template-rows:56px auto}
-  .mi-bazaar .main{height:auto;min-height:0;grid-template-rows:560px 620px}
-  .mi-bazaar .stage-panel{height:560px}
+  .mi-bazaar .main{height:auto;min-height:0;grid-template-rows:840px 620px}
+  .mi-bazaar .stage-panel{height:840px}
 }
 @container (max-height:940px){
   .mi-bazaar .dep{padding:7px 8px 8px}
@@ -434,29 +437,32 @@
   .mi-bazaar .brand .sub{white-space:normal}
   .mi-bazaar .pills{gap:6px}
 }
-/* 热点状态槽按 10 条榜常态高度预留，避免加载落定上下跳（不新增骨架卡）。 */
+/* 热点状态槽按 v3 前 5 条紧凑卡的常态高度预留，避免加载落定上下跳（不新增骨架卡）。
+   §2.13 实测热点面板高 224/280/224/256/224/280/224/280（1440/1280/1080/1036/1240/860/640/420），
+   减去面板头 41px（420 窄档头行换行约 63px）与 .hot-grid 上下 padding 17px，得槽内高
+   166/222/166/198/166/222/166/200。v3 未画热点状态，实机值待界面设计复核。 */
 @container (min-width:1241px) and (max-width:1360px) and (max-height:940px){
-  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:503px}
+  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:222px}
 }
 @container (max-width:1240px) and (min-height:941px){
-  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:468px}
+  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:166px}
 }
 @container (max-width:1036px) and (min-height:941px){
-  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:503px}
+  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:198px}
 }
 @container (max-width:1240px) and (max-height:940px){
-  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:416px}
+  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:166px}
 }
 @container (max-width:900px) and (max-height:940px){
-  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:463px}
+  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:222px}
 }
 @container (max-width:640px){
-  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:245px}
+  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:166px}
   .mi-bazaar .detail-state{min-height:260px}
   .mi-bazaar .detail > .loading-state{min-height:260px}
 }
 @container (max-width:420px){
-  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:221px}
+  .mi-bazaar .hot-state, .mi-bazaar .hot-grid > .loading-state.hot-state{min-height:200px}
 }
 
 

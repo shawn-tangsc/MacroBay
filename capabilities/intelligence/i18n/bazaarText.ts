@@ -161,7 +161,8 @@ export const bazaarText = {
       binanceSquareNews: '币安广场新闻',
       okxLatestAnnouncements: 'OKX 公告',
       federalReserveRss: '美联储新闻稿',
-      cftcRss: 'CFTC 监管公告'
+      cftcRss: 'CFTC 监管公告',
+      xArticles: 'X'
     },
     sensitivity: {
       high: '高',
@@ -322,7 +323,8 @@ export const bazaarText = {
       binanceSquareNews: 'Binance Square News',
       okxLatestAnnouncements: 'OKX announcements',
       federalReserveRss: 'Federal Reserve press releases',
-      cftcRss: 'CFTC regulatory notices'
+      cftcRss: 'CFTC regulatory notices',
+      xArticles: 'X'
     },
     sensitivity: {
       high: 'High',

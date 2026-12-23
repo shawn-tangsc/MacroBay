@@ -46,7 +46,7 @@ function groupByDay(items: readonly BazaarNewsItem[], time: BazaarTime, resolveT
   return groups
 }
 
-/** 中列下半：舆情流水（窗口五档服务侧筛选 + 按读者时区日键分组的新闻行）。 */
+/** 中列下半：舆情流水（窗口五档服务侧筛选 + 按读者时区日键分组的紧凑新闻行）。 */
 export function NewsFlowPanel(props: NewsFlowPanelProps): ReactElement {
   const {
     items, state, newestAt, window, onWindowChange, selectedId, onSelect, onRetry,
@@ -122,11 +122,7 @@ export function NewsFlowPanel(props: NewsFlowPanelProps): ReactElement {
                   aria-pressed={active}
                   onClick={() => onSelect(item.id)}
                 >
-                  <div className="when">
-                    {time.listDay(item.publishedAt)}
-                    <br />
-                    {time.listTime(item.publishedAt)}
-                  </div>
+                  <div className="when">{time.listTime(item.publishedAt)}</div>
                   <div>
                     <div className="ttl">{item.title}</div>
                     <div className="meta">

@@ -270,7 +270,7 @@ describe('申猴 · 情报黑市复核修改', () => {
     expect(el.querySelector('.mi-bazaar.mi-bazaar-page')).not.toBeNull()
     expect(el.querySelector('.top')?.textContent ?? '').toContain('申猴 · 情报黑市')
     expect(el.querySelector('.top .pill')?.textContent).toBe('BUSY · 班组在动')
-    expect(el.querySelectorAll('.hot-card')).toHaveLength(10)
+    expect(el.querySelectorAll('.hot-card')).toHaveLength(5)
     expect(el.querySelector('.mi-bazaar-page')?.getAttribute('data-task')).toBe('busy')
     expect(vi.getTimerCount()).toBeGreaterThan(0)
     act(() => { vi.advanceTimersByTime(3400) })

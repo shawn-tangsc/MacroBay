@@ -11,7 +11,8 @@ import { hallSurfaceEntryOf, resetHallSurfacesPortForTests } from '@platform/age
 
 import { intelligenceCapabilityManifest } from '../../capability.manifest'
 import { bazaarText, bazaarTextKeys, fillBazaarTemplate, resolveBazaarText } from '../../i18n/bazaarText'
-import { bazaarKey } from './bazaarModel'
+import { bazaarKey, bazaarSourceText } from './bazaarModel'
+import { resolveBazaarKeyText } from './bazaarTextRuntime'
 import { bazaarFixtureSnapshot } from './bazaarFixtureData'
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../..')
@@ -91,7 +92,16 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
       policy: '政策·监管规则', marketMove: '行情波动', etfFlow: 'ETF 资金流',
       capitalFlow: '资金流', corporate: '公司动态', other: '其他'
     })
-    expect(Object.keys(bazaarText['zh-CN'].source)).toHaveLength(7)
+    expect(Object.keys(bazaarText['zh-CN'].source)).toHaveLength(8)
+    const resolve = (key: string, params?: Readonly<Record<string, string | number>>): string =>
+      resolveBazaarKeyText('zh-CN', key, params)
+    // X 长文在读者内容面统一显示 X（产品 2026-12-23 终审）；配置面的「X 长文」不在这里。
+    expect(bazaarText['zh-CN'].source.xArticles).toBe('X')
+    expect(bazaarText['en-US'].source.xArticles).toBe('X')
+    expect(bazaarSourceText('x-articles', resolve)).toBe('X')
+    // Phase 2 的两个 X 源不提前登记（不显示、不假就绪）。
+    expect(bazaarSourceText('x-accounts', resolve)).toBe('')
+    expect(bazaarSourceText('x-bloggers', resolve)).toBe('')
   })
 
   it('测试夹具保留 v2 真实导出样本：热点 10 / 舆情 60 / 有判读 11 / 巡榜 2，且不夹带预格式化时刻', () => {
@@ -221,15 +231,20 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     }
   })
 
-  it('原稿 v1 断点：≤1240 两列 470px + 详情落底 620px；≤1240 且 ≤940 高 560/620 短宿主；1080 内容区约 1036 仍两列', () => {
+  it('断点：≤1240 两列 470px + 详情落底 620px；≤1240 且 ≤1560 高 840/620 短宿主；1080 内容区约 1036 仍两列', () => {
     const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
     const twoCol = cssBlock(css, '@container (max-width:1240px)')
     expect(twoCol).toContain('grid-template-columns:470px minmax(0,1fr)')
     expect(twoCol).toContain('grid-template-rows:minmax(0,1fr) 620px')
     expect(twoCol).toContain('.mi-bazaar .detail{grid-column:1 / -1;max-height:none;min-height:0;height:auto}')
-    const short = cssBlock(css, '@container (max-width:1240px) and (max-height:940px)')
-    expect(short).toContain('.mi-bazaar .main{height:auto;min-height:0;grid-template-rows:560px 620px}')
-    expect(short).toContain('.mi-bazaar .stage-panel{height:560px}')
+    const short = cssBlock(css, '@container (max-width:1240px) and (max-height:1560px)')
+    expect(short).toContain('.mi-bazaar .main{height:auto;min-height:0;grid-template-rows:840px 620px}')
+    expect(short).toContain('.mi-bazaar .stage-panel{height:840px}')
+    expect(css).not.toContain('grid-template-rows:560px 620px')
+    expect(css).not.toContain('.mi-bazaar .stage-panel{height:560px}')
+    // 1080×1920 高 1920 > 1560，不命中短宿主 840 规则。
+    expect(css).not.toContain('and (max-height:1900px)')
+    expect(1920).toBeGreaterThan(1560)
     // 更窄单列兜底（≤640）不得命中 1080 窗口内容区（约 1036）。
     const narrowHeader = '@container (max-width:640px)'
     expect(cssBlock(css, narrowHeader)).toContain('grid-template-columns:minmax(0,1fr)')
@@ -261,6 +276,48 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     ]) {
       expect(detail).toContain(modifier)
     }
+  })
+
+  it('v3 紧凑版：热点只画前 5 的 2 列紧凑卡（第 5 张占满），新闻紧凑行与面板头收紧', () => {
+    const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
+    expect(css).toContain('.mi-bazaar .hot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px 10px 9px;overflow:auto}')
+    expect(css).toContain('.mi-bazaar .hot-card:last-child:nth-child(odd){grid-column:1/-1}')
+    expect(css).toContain('.mi-bazaar .hot-card{text-align:left;padding:6px 8px;border-radius:9px;')
+    expect(css).toContain('.mi-bazaar .hot-card .title{font-size:var(--bz-fs-12);line-height:1.35;font-weight:var(--bz-fw-600);display:-webkit-box;-webkit-line-clamp:2;')
+    expect(css).not.toContain('.mi-bazaar .hot-card .foot')
+    expect(css).toContain('.mi-bazaar .news-panel .panel-h{padding:9px 12px 7px;gap:8px}')
+    expect(css).toContain('.mi-bazaar .news-panel .filters button{padding:2px 6px}')
+    expect(css).toContain('grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:start}')
+    expect(css).toContain('.mi-bazaar .news-item .ttl{font-size:var(--bz-fs-12-5);line-height:1.35;font-weight:var(--bz-fw-600);display:-webkit-box;-webkit-line-clamp:2;')
+    const hotPanel = readFileSync(join(BAZAAR_DIR, 'HotTopicsPanel.tsx'), 'utf8')
+    expect(hotPanel).not.toContain('bazaarHotKindText')
+    expect(hotPanel).not.toContain('className="kind"')
+    expect(hotPanel).not.toContain('hot.coin')
+    const flow = readFileSync(join(BAZAAR_DIR, 'NewsFlowPanel.tsx'), 'utf8')
+    expect(flow).not.toContain('time.listDay')
+    expect(flow).toContain('className="when">{time.listTime(item.publishedAt)}</div>')
+  })
+
+  it('Phase 1 不渲染博主帖块（无结构、无样式、无文案键）', () => {
+    const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
+    expect(css).not.toContain('blogger')
+    for (const name of SOURCE_FILES.filter((file) => file.endsWith('.tsx') || file.endsWith('.ts'))) {
+      expect(sourceOf(name), name).not.toContain('blogger')
+    }
+    const zhKeys = bazaarTextKeys('zh-CN')
+    expect([...zhKeys].some((key) => key.includes('blogger'))).toBe(false)
+  })
+
+  it('热点状态槽按 v3 前 5 条紧凑卡常态高度保高（166/222/166/198/166/222/166/200）', () => {
+    const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
+    expect(css).toContain('.mi-bazaar .hot-state{grid-column:1/-1;min-height:166px;')
+    expect(css).toContain('@container (min-width:1241px) and (max-width:1360px) and (max-height:940px)')
+    expect(cssBlock(css, '@container (min-width:1241px) and (max-width:1360px) and (max-height:940px)')).toContain('min-height:222px')
+    expect(cssBlock(css, '@container (max-width:1036px) and (min-height:941px)')).toContain('min-height:198px')
+    expect(cssBlock(css, '@container (max-width:900px) and (max-height:940px)')).toContain('min-height:222px')
+    expect(cssBlock(css, '@container (max-width:420px)')).toContain('min-height:200px')
+    expect(css).not.toContain('min-height:486px')
+    expect(css).not.toContain('min-height:503px')
   })
 
   it('副手卡上下叠放且无终端内容区；标题链接不新增元素、无原链接段', () => {

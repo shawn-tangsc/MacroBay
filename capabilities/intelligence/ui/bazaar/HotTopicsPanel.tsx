@@ -3,7 +3,6 @@ import type { ReactElement } from 'react'
 import { resolveStateViewText } from '@platform/ui/components/state'
 
 import {
-  bazaarHotKindText,
   bazaarKey,
   formatBazaarNumber,
   type BazaarHotTopic,
@@ -26,7 +25,7 @@ export type HotTopicsPanelProps = Readonly<{
   time: BazaarTime
 }>
 
-/** 中列上半：热点追踪（10 张卡 + 抓取/过期头行；加载/失败/未抓取按块落位）。 */
+/** 中列上半：热点追踪（前 5 张紧凑卡 + 抓取/过期头行；加载/失败/未抓取按块落位）。 */
 export function HotTopicsPanel(props: HotTopicsPanelProps): ReactElement {
   const { items, state, capturedAt, expired, failureReason, onRetry, selectedRank, onSelect, resolveText: t, time } = props
   const dash = t(bazaarKey('common.dash'))
@@ -66,28 +65,22 @@ export function HotTopicsPanel(props: HotTopicsPanelProps): ReactElement {
         ) : null}
         {state === 'available' ? items.map((hot) => {
           const active = selectedRank === hot.rank
-          const kind = bazaarHotKindText(hot.eventKind, t)
           return (
             <button
               key={hot.rank}
               type="button"
               className={active ? 'hot-card active' : 'hot-card'}
               data-rank={String(hot.rank)}
+              title={hot.tag}
               aria-pressed={active}
               onClick={() => onSelect(hot.rank)}
             >
               <div className="toprow">
                 <span className="rank">#{hot.rank}</span>
-                {kind === '' ? null : <span className="kind">{kind}</span>}
+                <span className="disc">{t(bazaarKey('hot.discussing'), { n: formatBazaarNumber(hot.discussing, time.locale) })}</span>
                 <span className="imp">{t(bazaarKey('hot.importance'), { n: hot.importance ?? dash })}</span>
               </div>
               <div className="title">{hot.tag}</div>
-              <div className="foot">
-                <span>{t(bazaarKey('hot.discussing'), { n: formatBazaarNumber(hot.discussing, time.locale) })}</span>
-                {hot.coin === null || hot.coin === '' ? null : (
-                  <span>{hot.coin} {hot.change ?? ''}</span>
-                )}
-              </div>
             </button>
           )
         }) : null}

@@ -105,10 +105,10 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelector('.brand h1')?.textContent).toContain('申猴 · 情报黑市')
     expect(el.querySelector('.brand .sub')?.textContent).toBe('观潮 / MacroBay · 7 个新闻源 · 热点另榜')
 
-    expect(el.querySelectorAll('.hot-card')).toHaveLength(10)
+    expect(el.querySelectorAll('.hot-card')).toHaveLength(5)
     expect(el.querySelector('.hot-card .rank')?.textContent).toBe('#1')
     const hotMeta = el.querySelector('.hot-panel .meta')?.textContent ?? ''
-    expect(hotMeta).toBe('抓取 2026-12-10 14:13 · 10 条 · 榜单已过期')
+    expect(hotMeta).toBe('抓取 2026-12-10 14:13 · 5 条 · 榜单已过期')
     expect(el.querySelectorAll('.news-item')).toHaveLength(60)
     expect(el.querySelector('.news-panel .meta')?.textContent).toBe('60 条 · 最新 12-22 13:42')
 
@@ -217,6 +217,58 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelectorAll('.news-item')).toHaveLength(60)
   })
 
+  it('v3 紧凑版：热点只画 rank 1–5，卡面只留排名/讨论/重要性/标题，事件类与币种涨跌不上卡', async () => {
+    const el = await renderPage()
+    const cards = [...el.querySelectorAll<HTMLButtonElement>('.hot-card')]
+    expect(cards.map((card) => card.dataset.rank)).toEqual(['1', '2', '3', '4', '5'])
+    const first = cards[0]!
+    expect(first.getAttribute('title')).toBe(bazaarFixtureSnapshot.hotTopics[0]!.tag)
+    expect(first.querySelector('.toprow .rank')?.textContent).toBe('#1')
+    expect(first.querySelector('.toprow .disc')?.textContent).toBe('讨论 417')
+    expect(first.querySelector('.toprow .imp')?.textContent).toBe('重要性 4')
+    expect(first.querySelector('.title')?.textContent).toBe(bazaarFixtureSnapshot.hotTopics[0]!.tag)
+    expect(first.querySelector('.kind')).toBeNull()
+    expect(first.querySelector('.foot')).toBeNull()
+    expect(first.textContent).not.toContain('宏观数据发布')
+    expect(el.querySelector('.hot-panel .meta')?.textContent).toBe('抓取 2026-12-10 14:13 · 5 条 · 榜单已过期')
+
+    // 事件类仍留在热点详情（不在卡片上重复）。
+    await click(first)
+    expect(el.querySelector('.detail-body')?.textContent).toContain('宏观数据发布')
+    expect(el.querySelector('.detail-body h3')?.textContent).toBe(bazaarFixtureSnapshot.hotTopics[0]!.tag)
+  })
+
+  it('v3 紧凑版：新闻行时间只留 HH:MM（日期由日分组承担），60 条与元信息不变，无博主帖块', async () => {
+    const el = await renderPage()
+    const rows = [...el.querySelectorAll<HTMLButtonElement>('.news-item')]
+    expect(rows).toHaveLength(60)
+    const first = rows[0]!
+    expect(first.querySelector('.when')?.textContent).toBe('13:42')
+    expect(first.querySelector('.when')?.querySelector('br')).toBeNull()
+    expect(first.querySelector('.ttl')?.textContent).toBe(bazaarFixtureSnapshot.news[0]!.title)
+    expect(first.querySelector('.meta')?.textContent).toContain('CoinDesk 新闻')
+    expect(el.querySelector('.daysep')).not.toBeNull()
+    // Phase 1 不渲染博主帖块，也没有「敬请期待」占位。
+    expect(el.querySelector('.blogger-panel, .blogger-list, .blogger-card')).toBeNull()
+    expect(el.textContent).not.toContain('博主帖')
+    expect(el.textContent).not.toContain('敬请期待')
+  })
+
+  it('情报条轮播只用前 5 条热点（第 6 条起不上屏）', async () => {
+    const el = await renderPage()
+    const shown = new Set<string>()
+    // 5 条热点与 60 条舆情交替：推进 12 拍会经过全部 5 条热点；若仍放入 10 条，第 11 拍就是热榜第 6 条。
+    for (let tick = 0; tick < 12; tick += 1) {
+      act(() => { vi.advanceTimersByTime(3400) })
+      const front = el.querySelector('.slip.front .st')?.textContent
+      if (front !== undefined && front !== null) shown.add(front)
+    }
+    for (const hot of bazaarFixtureSnapshot.hotTopics.slice(0, 5)) {
+      expect(shown.has(hot.tag)).toBe(true)
+    }
+    expect(shown.has(bazaarFixtureSnapshot.hotTopics[5]!.tag)).toBe(false)
+  })
+
   it('减少动效时不轮播、终端整段静态输出，卸载后定时器清零', async () => {
     stubReducedMotion(true)
     const raf = vi.fn((_cb: FrameRequestCallback) => 1)
@@ -261,7 +313,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelector('.side-drawer__header')?.textContent ?? '').toContain('申猴 · 情报黑市')
     expect(el.querySelector('.side-drawer__body .top')?.textContent ?? '').toContain('申猴 · 情报黑市')
     expect(el.querySelector('.side-drawer__body .mi-bz-screen .main')).not.toBeNull()
-    expect(el.querySelectorAll('.hot-card')).toHaveLength(10)
+    expect(el.querySelectorAll('.hot-card')).toHaveLength(5)
     expect(el.querySelector('.mi-bazaar--surface')?.getAttribute('data-task')).toBe('busy')
     expect(el.querySelector('.side-drawer__body .top .pill')?.textContent).toBe('BUSY · 班组在动')
     expect(vi.getTimerCount()).toBeGreaterThan(0)
@@ -497,8 +549,8 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
     const queryCountBefore = calls.query.length
     const relaunch = vi.fn()
     const host = globalThis as unknown as { window: { platform?: unknown } }
-    const previousPlatform = host.window.platform
-    host.window.platform = { app: { relaunch } }
+    const previousPlatform = host['window'].platform
+    host['window'].platform = { app: { relaunch } }
     try {
       const restart = [...newer.querySelectorAll<HTMLButtonElement>('.news-list button')]
         .find((node) => node.textContent === '重启应用')
@@ -506,8 +558,8 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
       expect(relaunch).toHaveBeenCalledTimes(1)
       expect(calls.query.length).toBe(queryCountBefore)
     } finally {
-      if (previousPlatform === undefined) delete host.window.platform
-      else host.window.platform = previousPlatform
+      if (previousPlatform === undefined) delete host['window'].platform
+      else host['window'].platform = previousPlatform
     }
   })
 

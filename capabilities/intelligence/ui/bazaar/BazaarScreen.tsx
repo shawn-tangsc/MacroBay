@@ -4,6 +4,7 @@ import { usePageActive } from '@platform/ui/shell/PageActivationContext'
 import { resolveStateViewText } from '@platform/ui/components/state'
 
 import {
+  bazaarTopHotTopics,
   buildBazaarDeckItems,
   type BazaarDeckItem,
   type BazaarResolveText,
@@ -77,7 +78,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
   })
 
   const newsSorted = live.news.items
-  const hotSorted = live.hot.items
+  const hotSorted = useMemo(() => bazaarTopHotTopics(live.hot.items), [live.hot.items])
   const deckItems = useMemo(
     () => buildBazaarDeckItems(newsSorted, hotSorted),
     [newsSorted, hotSorted]
@@ -91,10 +92,10 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
       setSelection({ kind: 'news', id: firstNews.id })
       return
     }
-    if (live.hot.state === 'available' && live.hot.items[0] !== undefined) {
-      setSelection({ kind: 'hot', rank: live.hot.items[0].rank })
+    if (live.hot.state === 'available' && hotSorted[0] !== undefined) {
+      setSelection({ kind: 'hot', rank: hotSorted[0].rank })
     }
-  }, [live.news, live.hot, selection.kind])
+  }, [live.news, live.hot, hotSorted, selection.kind])
 
   useEffect(() => {
     setDeck({ index: 0, leaving: undefined, transition: 0 })
@@ -122,7 +123,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
   }, [deck.leaving])
 
   const hasSelectable = (live.news.state === 'available' && live.news.items.length > 0)
-    || (live.hot.state === 'available' && live.hot.items.length > 0)
+    || (live.hot.state === 'available' && hotSorted.length > 0)
   const nothingReadable = live.news.state === 'unavailable' || live.hot.state === 'unavailable'
   const failureTexts = {
     unreadable: resolveStateViewText(time.language, 'ui.state.error.reason.unreadable'),
@@ -148,7 +149,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
       />
       <section className="mid">
         <HotTopicsPanel
-          items={live.hot.items}
+          items={hotSorted}
           state={live.hot.state}
           capturedAt={live.hot.capturedAt}
           expired={live.hot.expired}
@@ -176,7 +177,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
       </section>
       <DetailPanel
         selection={selection}
-        hotTopics={live.hot.items}
+        hotTopics={hotSorted}
         hotCapturedAt={live.hot.capturedAt}
         patrol={live.patrol}
         newsDetail={live.detail}
