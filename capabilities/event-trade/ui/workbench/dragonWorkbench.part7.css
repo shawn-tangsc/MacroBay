@@ -264,3 +264,10 @@
 .dragon-wb.is-sq #scen .scen-body,.dragon-wb.is-port #scen .scen-body{overflow-y:auto;}
 .dragon-wb.is-sq #queue .q-list,.dragon-wb.is-port #queue .q-list{overflow-y:auto;}
 
+/* DXY 走势图：鼠标移上去是十字光标并出十字线 / 圆点 / 日期数值提示 */
+.dragon-wb .pc-chart{cursor:crosshair;}
+.dragon-wb .pc-chart .dxy-cross{stroke:var(--dw-c15);stroke-width:1;stroke-dasharray:3 3;pointer-events:none;}
+.dragon-wb .pc-chart .dxy-dot{fill:var(--blue);stroke:var(--bg);stroke-width:1.5;pointer-events:none;}
+.dragon-wb .pc-chart .dxy-tip{pointer-events:none;}
+.dragon-wb .pc-chart .dxy-tip-rect{fill:var(--dw-c4);stroke:var(--dw-c15);}
+.dragon-wb .pc-chart .dxy-tip-text{fill:var(--text);font-size:var(--dw-fs6);font-family:var(--mono);}

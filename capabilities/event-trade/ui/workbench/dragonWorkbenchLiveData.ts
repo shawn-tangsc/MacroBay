@@ -15,6 +15,7 @@ import {
 } from '@capabilities/macro-research/ui'
 import { createMacroMarketSnapshotClient } from '@capabilities/market-watch/ui'
 import { eventTradeClient } from '../read/eventTradeClient'
+import { bindDxyChart, drawDxyChart, showDxyChartMessage } from './dragonWorkbenchDxyChart'
 
 type RatesSnapshot = Awaited<ReturnType<ReturnType<typeof createMacroRatesSnapshotClient>['query']>>
 type MarketSnapshot = Awaited<ReturnType<ReturnType<typeof createMacroMarketSnapshotClient>['query']>>
@@ -119,35 +120,6 @@ function applyPolicy(root: HTMLElement, result: PolicyResult): void {
   }
 }
 
-function drawDxyChart(svg: SVGSVGElement, points: readonly Readonly<{ at: string; value: number }>[]): void {
-  if (points.length < 2) {
-    svg.innerHTML = '<text x="320" y="62" text-anchor="middle" class="grid">走势点不足</text>'
-    return
-  }
-  const values = points.map((point) => point.value)
-  let lo = Math.min(...values)
-  let hi = Math.max(...values)
-  if (lo === hi) { lo -= 0.5; hi += 0.5 }
-  const pad = (hi - lo) * 0.08
-  lo -= pad; hi += pad
-  const X0 = 12; const X1 = 628; const Y0 = 16; const Y1 = 96
-  const xOf = (index: number): number => X0 + (X1 - X0) * index / (points.length - 1)
-  const yOf = (value: number): number => Y1 - (value - lo) / (hi - lo) * (Y1 - Y0)
-  const polyline = points.map((point, index) => `${Math.round(xOf(index))},${Math.round(yOf(point.value))}`).join(' ')
-  const day = (iso: string): string => iso.slice(5, 10)
-  const first = points[0]!
-  const middle = points[Math.floor((points.length - 1) / 2)]!
-  const later = points[Math.floor((points.length - 1) * 0.75)]!
-  const last = points[points.length - 1]!
-  svg.innerHTML =
-    '<line class="axis" x1="12" x2="628" y1="96" y2="96"></line>' +
-    `<polyline fill="none" points="${polyline}" stroke="var(--blue)" stroke-width="1.7"></polyline>` +
-    `<text x="12" y="114">${day(first.at)}</text>` +
-    `<text x="220" y="114">${day(middle.at)}</text>` +
-    `<text x="430" y="114">${day(later.at)}</text>` +
-    `<text text-anchor="end" x="628" y="114">${day(last.at)}</text>`
-}
-
 async function applyMarket(root: HTMLElement, snapshot: MarketSnapshot): Promise<void> {
   const readings = snapshot.state === 'unavailable' ? [] : snapshot.readings
   const byId = (id: string) => readings.find((reading) => reading.seriesId === id)
@@ -198,7 +170,7 @@ async function applyMarket(root: HTMLElement, snapshot: MarketSnapshot): Promise
       const chart = dxyCard.querySelector<SVGSVGElement>('svg.pc-chart')
       if (chart !== null) {
         if (history.state === 'available') drawDxyChart(chart, history.points)
-        else chart.innerHTML = `<text x="320" y="62" text-anchor="middle" class="grid">${history.state === 'empty' ? '走势历史暂无数据点' : `走势历史拿不到（${history.reason}）`}</text>`
+        else showDxyChartMessage(chart, history.state === 'empty' ? '走势历史暂无数据点' : `走势历史拿不到（${history.reason}）`)
       }
       const historyNote = history.state === 'available'
         ? '走势为近 7 天历史点。'
@@ -239,6 +211,7 @@ export function startDragonWorkbenchLiveData(root: HTMLElement): () => void {
   const rates = createMacroRatesSnapshotClient()
   const market = createMacroMarketSnapshotClient()
   let disposed = false
+  const unbindCharts = Array.from(root.querySelectorAll<SVGSVGElement>('svg.pc-chart')).map((chart) => bindDxyChart(chart))
 
   const load = async (): Promise<void> => {
     const [ratesSnapshot, marketSnapshot, policy] = await Promise.all([
@@ -256,5 +229,6 @@ export function startDragonWorkbenchLiveData(root: HTMLElement): () => void {
   return () => {
     disposed = true
     clearInterval(timer)
+    for (const unbind of unbindCharts) unbind()
   }
 }
