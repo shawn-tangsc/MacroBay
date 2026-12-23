@@ -105,3 +105,17 @@
 .dragon-wb.is-port #scen .scen-when{
   grid-column:auto !important;grid-row:auto !important;justify-self:auto !important;
   width:auto !important;margin-left:auto !important;white-space:nowrap !important;flex:0 0 auto;}
+
+/* 四分支并排：4 张卡一行 4 列（用户 2026-12-24 定），列表收成单列避免卡内再挤 */
+.dragon-wb.is-land #scen .branches[data-count="4"],
+.dragon-wb.is-sq #scen .branches[data-count="4"],
+.dragon-wb.is-port #scen .branches[data-count="4"]{
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  grid-template-rows:1fr !important;
+  align-items:stretch !important;}
+.dragon-wb.is-land #scen .branches[data-count="4"] .br-list,
+.dragon-wb.is-sq #scen .branches[data-count="4"] .br-list,
+.dragon-wb.is-port #scen .branches[data-count="4"] .br-list{
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) !important;
+  max-width:none !important;}
