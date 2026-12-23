@@ -111,7 +111,10 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
      */
     Object.freeze({ id: 'get_post_candidate', access: 'public' as const }),
     Object.freeze({ id: 'read_post_candidate', access: 'public' as const }),
-    Object.freeze({ id: 'decide_post_candidate', access: 'public' as const })
+    Object.freeze({ id: 'decide_post_candidate', access: 'public' as const }),
+    /** S4 挑选工具名（平台 `postCandidateTools.ts` 持有 schema；仅用于角色 tools 解析）。 */
+    Object.freeze({ id: 'list_post_candidates', access: 'public' as const }),
+    Object.freeze({ id: 'pick_post_candidates', access: 'public' as const })
   ]),
   /**
    * 殿里点巳蛇头像打开「巳蛇 · 新闻编辑部」（2026-12-22 23:02 用户改入口：不走左侧主菜单）。
