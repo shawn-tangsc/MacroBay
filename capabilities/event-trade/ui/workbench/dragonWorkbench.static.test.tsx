@@ -216,6 +216,15 @@ describe('辰龙工作台静态页', () => {
     expect(controller).not.toContain('setInterval')
   })
 
+  it('接下来事件为空时整个卡片隐藏不显示', async () => {
+    vi.spyOn(eventTradeClient, 'queryMacroReleases').mockResolvedValue({
+      state: 'available', asOf: new Date().toISOString(), from: new Date().toISOString(), to: new Date().toISOString(), releases: []
+    } as never)
+    const dom = remount(() => createElement(DragonWorkbenchPageEntry))
+    await flush()
+    expect(dom.querySelector<HTMLElement>('#scen')?.hidden).toBe(true)
+  })
+
   it('现在 · 纸面建议读口为空时是紧凑空态（读不到与空态分开）', async () => {
     const dom = mount()
     await flush()

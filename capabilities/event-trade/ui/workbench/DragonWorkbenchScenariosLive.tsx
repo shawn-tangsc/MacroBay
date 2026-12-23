@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react'
+import { useEffect, useState, type ReactElement } from 'react'
 
 import { LoadingState } from '@platform/ui/components/loading'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
@@ -63,6 +63,16 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
     : []
   const at = events.length === 0 ? 0 : Math.min(index, events.length - 1)
   const current = events[at]
+  const hideCard = view.state === 'available' && events.length === 0
+
+  useEffect(() => {
+    const section = document.getElementById('scen')
+    if (section === null) return
+    if (hideCard) section.setAttribute('hidden', '')
+    else section.removeAttribute('hidden')
+  }, [hideCard])
+
+  if (hideCard) return null
 
   return (
     <>
@@ -81,7 +91,6 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
           <button className="go" type="button" onClick={reload}>再试一次</button>
         </p>
       ) : null}
-      {view.state === 'available' && events.length === 0 ? <p className="now-empty">接下来 14 天没有一级日程事件</p> : null}
       {events.length > 0 ? (
         <>
           <div aria-label="接下来事件" className="scen-rail" role="tablist">

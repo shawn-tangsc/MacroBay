@@ -52,7 +52,6 @@ export function DragonWorkbenchQueueLive({
             {view.state === 'unavailable' ? (
               <p className="q-sub">日程事件拿不到（{view.failureCode}）<button className="go" type="button" onClick={reload}>再试一次</button></p>
             ) : null}
-            {view.state === 'available' && rows.length === 0 ? <p className="q-sub">未来 7 天没有一级日程事件</p> : null}
             {rows.map((row) => (
               <div className="q-row" key={row.releaseKey}>
                 <time>{whenText(row, formatTime)}</time>
