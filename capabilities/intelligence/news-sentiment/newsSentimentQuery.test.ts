@@ -321,6 +321,77 @@ describe('empty windows carry their cause', () => {
   })
 })
 
+describe('lightweight single-source supplement (lists source fallback)', () => {
+  const readiness = {
+    total: 4, enabledCount: 4, failedCount: 1, neverRanCount: 0,
+    failedSourceIds: ['sec-rss'], neverRanSourceIds: [],
+    lastSuccessAt: '2026-10-24T12:00:00.000Z'
+  }
+
+  it('returns only the newest item of the requested source and skips readiness/autoAnalysis/summary', async () => {
+    const readSourceReadiness = vi.fn(async () => readiness)
+    const readAutoAnalysis = vi.fn(async () => new Map([['story-a', { state: 'published' as const }]]))
+    const view = await createNewsSentimentQuery({
+      store: seed(),
+      pipeline: { listItems: () => ITEMS },
+      readSourceReadiness,
+      readAutoAnalysis,
+      now: () => '2026-10-24T13:00:00.000Z'
+    }).query({
+      asOf: '2026-10-24T13:00:00.000Z', window: '24h', sourceId: 'coindesk-rss', limit: 1, lightweight: true
+    })
+    expect(view.state).toBe('available')
+    expect(view.items.map((item) => item.itemId)).toEqual(['item-a'])
+    expect(view.items[0]?.autoAnalysis).toBeUndefined()
+    expect(view.readiness).toBeUndefined()
+    expect(view.availableSources).toBeUndefined()
+    expect(view.latestKnownItemAt).toBeUndefined()
+    expect(view.summary).toBeUndefined()
+    expect(view.modelUnavailable).toBeUndefined()
+    expect(readSourceReadiness).not.toHaveBeenCalled()
+    expect(readAutoAnalysis).not.toHaveBeenCalled()
+  })
+
+  it('empty lightweight supplement does not run unjudged audit/readiness/judging state', async () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    const getLatestSentiment = vi.fn(() => { throw new Error('lightweight must not audit unjudged items') })
+    const readSourceReadiness = vi.fn(async () => readiness)
+    const readJudgingState = vi.fn(async () => 'model-off' as const)
+    const view = await createNewsSentimentQuery({
+      // 两个 admitted item 都没有判定行：完整 query 会逐条走 getLatestSentiment 做未判定审计。
+      store: { ...store, getLatestSentiment } as typeof store,
+      pipeline: { listItems: () => ITEMS },
+      readSourceReadiness,
+      readJudgingState,
+      now: () => '2026-10-24T13:00:00.000Z'
+    }).query({
+      asOf: '2026-10-24T13:00:00.000Z', window: '24h', sourceId: 'federal-reserve-rss', limit: 1, lightweight: true
+    })
+    expect(view.state).toBe('empty')
+    expect(view.items).toEqual([])
+    expect(view.unjudgedInWindow).toBeUndefined()
+    expect(view.unjudgedCause).toBeUndefined()
+    expect(view.readiness).toBeUndefined()
+    expect(view.latestKnownItemAt).toBeUndefined()
+    expect(readSourceReadiness).not.toHaveBeenCalled()
+    expect(readJudgingState).not.toHaveBeenCalled()
+    expect(getLatestSentiment).not.toHaveBeenCalled()
+  })
+
+  it('omitting the flag keeps the full read: readiness runs and is returned', async () => {
+    const readSourceReadiness = vi.fn(async () => readiness)
+    const view = await createNewsSentimentQuery({
+      store: seed(),
+      pipeline: { listItems: () => ITEMS },
+      readSourceReadiness,
+      now: () => '2026-10-24T13:00:00.000Z'
+    }).query({ asOf: '2026-10-24T13:00:00.000Z', window: '24h', sourceId: 'coindesk-rss', limit: 1 })
+    expect(readSourceReadiness).toHaveBeenCalledTimes(1)
+    expect(view.readiness).toEqual(readiness)
+    expect(view.latestKnownItemAt).toBe('2026-10-24T12:00:00.000Z')
+  })
+})
+
 describe('an empty window that actually has unjudged news', () => {
   // 2026-11-18：规则没命中就不再写判定行，于是「窗口里没有行」可能意味着「有新闻但还没判」。
   // 两者在界面上都是空列表，但「这段时间没有相关消息」在后者是假话。

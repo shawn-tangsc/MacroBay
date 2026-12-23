@@ -682,7 +682,7 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
     root = null
 
     const calls = {
-      query: [] as { asOf: string; window: 'all' | '1h' | '4h' | '24h' | '7d'; scope?: string; limit?: number }[]
+      query: [] as { asOf: string; window: 'all' | '1h' | '4h' | '24h' | '7d'; scope?: string; sourceId?: string; limit?: number; lightweight?: boolean }[]
     }
     const newer = await renderPage({ listState: 'unavailable', unavailableReason: 'version-newer', calls })
     expect(newer.querySelector('.news-list')?.textContent).toContain(resolveStateViewText('zh-CN', 'ui.state.error.reason.needs-restart'))
@@ -832,10 +832,11 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
 
   it('窗口切档把 window 下到服务侧 query（scope market、拉 100 条候选池）', async () => {
     const calls = {
-      query: [] as { asOf: string; window: 'all' | '1h' | '4h' | '24h' | '7d'; scope?: string; sourceId?: string; limit?: number }[]
+      query: [] as { asOf: string; window: 'all' | '1h' | '4h' | '24h' | '7d'; scope?: string; sourceId?: string; limit?: number; lightweight?: boolean }[]
     }
     const el = await renderPage({ calls })
     expect(calls.query[0]).toMatchObject({ window: 'all', scope: 'market', limit: 100 })
+    expect(calls.query[0]?.lightweight).toBeUndefined()
     await click(el.querySelector('.filters button[data-window="1h"]'))
     expect(calls.query.at(-1)).toMatchObject({ window: '1h', scope: 'market', limit: 100 })
     expect(el.querySelectorAll('.news-item')).toHaveLength(1)
@@ -877,7 +878,7 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
       title: 'X 低频长文'
     }
     const calls = {
-      query: [] as { asOf: string; window: 'all' | '1h' | '4h' | '24h' | '7d'; scope?: string; sourceId?: string; limit?: number }[]
+      query: [] as { asOf: string; window: 'all' | '1h' | '4h' | '24h' | '7d'; scope?: string; sourceId?: string; limit?: number; lightweight?: boolean }[]
     }
     const el = await renderPage({ snapshot: { ...bazaarFixtureSnapshot, news: [...highFreq, lowFreq] }, calls })
     const rows = [...el.querySelectorAll<HTMLButtonElement>('.news-item')]
@@ -888,9 +889,9 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
     expect(rows[59]?.querySelector('.ttl')?.textContent).toBe('X 低频长文')
     expect(rows[59]?.querySelector('.meta')?.textContent).toBe('X')
     expect(rows.filter((row) => row.querySelector('.meta')?.textContent === 'X')).toHaveLength(1)
-    // 池里没有低频来源，按 sourceId 补查了它的最新一条（读口契约不变）。
+    // 池里没有低频来源，按 sourceId 轻量补查了它的最新一条。
     expect(calls.query).toContainEqual(expect.objectContaining({
-      window: 'all', scope: 'market', sourceId: 'x-articles', limit: 1
+      window: 'all', scope: 'market', sourceId: 'x-articles', limit: 1, lightweight: true
     }))
 
     // 切到 1 小时窗口：低频来源在窗口内确实没有条目，就不出现；总数仍 60。
@@ -899,5 +900,30 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
     expect(hourRows).toHaveLength(60)
     expect(hourRows.some((row) => row.querySelector('.meta')?.textContent === 'X')).toBe(false)
     expect(hourRows[0]?.querySelector('.ttl')?.textContent).toBe('高频新闻 0')
+  })
+
+  it('单源补查失败不拖垮列表：补查抛错只丢该源保底，主列表仍正常展示', async () => {
+    const fixture = createBazaarFixtureClients()
+    const base = fixture.client
+    const client = {
+      ...base,
+      query: async (input: { asOf: string; window: 'all' | '1h' | '4h' | '24h' | '7d'; scope?: string; sourceId?: string; limit?: number; lightweight?: boolean }) => {
+        if (input.sourceId !== undefined) throw new Error('supplement read failed')
+        const view = await base.query(input)
+        if (view.state !== 'available') return view
+        return {
+          ...view,
+          availableSources: [
+            ...(view.availableSources ?? []),
+            { sourceId: 'federal-reserve-rss', sourceName: 'Federal Reserve RSS' }
+          ]
+        }
+      }
+    }
+    const el = await renderElement(createElement(BazaarPage, {
+      client, boardClient: fixture.boardClient, resolveText: resolveZh, time: timeUtc
+    }))
+    expect(el.querySelector('.news-list [data-state="error"]')).toBeNull()
+    expect(el.querySelectorAll('.news-item')).toHaveLength(60)
   })
 })

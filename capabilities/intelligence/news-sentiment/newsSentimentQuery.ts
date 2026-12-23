@@ -83,17 +83,26 @@ export function createNewsSentimentQuery(deps: {
       }
 
       try {
-        const readiness = await readReadiness(deps.readSourceReadiness, asOf)
         const from = new Date(Date.parse(asOf) - NEWS_SENTIMENT_WINDOW_MS[window]).toISOString()
+        if (input.lightweight === true) {
+          // 轻量单源补查：只取窗口内该源最新条目；不跑 readiness/coverage、不读 autoAnalysis、
+          // 不做空窗口未判定审计，也不返回 summary/availableSources/latestKnownItemAt/modelUnavailable。
+          const subsetRows = deps.store.listLatestSentiment({ from, to: asOf, limit: 500 })
+          const subsetItems = new Map(deps.pipeline.listItems().map((item) => [item.itemId, item]))
+          const subsetVisible = visibleRowsOf(scopedRowsOf(subsetRows, subsetItems, input.scope), input)
+          return {
+            state: subsetVisible.length === 0 ? 'empty' : 'available',
+            asOf,
+            generatedAt,
+            window,
+            items: subsetVisible.map((row) => toItemView(row, subsetItems.get(row.itemId))),
+            caveats: [...new Set(subsetVisible.flatMap((row) => row.caveats))]
+          }
+        }
+        const readiness = await readReadiness(deps.readSourceReadiness, asOf)
         const rows = deps.store.listLatestSentiment({ from, to: asOf, limit: 500 })
         const itemsById = new Map(deps.pipeline.listItems().map((item) => [item.itemId, item]))
-        const scopedRows = rows
-          .filter((row) => {
-            const item = itemsById.get(row.itemId)
-            if (!item) return false
-            return !isRoutineNewsNotice({ title: item.title, polarity: row.polarity, strength: row.strength })
-          })
-          .filter((row) => matchesScope(row, input.scope))
+        const scopedRows = scopedRowsOf(rows, itemsById, input.scope)
         // 来源筛选项 = 「这段窗口里出过判定行的源」∪「开着的舆情源」。两条都要读：
         // 一个开着的源今天恰好没有条目（Fed 那种一天几篇的源很常见），读者仍要能选中它去看空态；
         // 而配置里已经关掉、行还在的源也不能从选项里消失（否则历史条目选不出来）。
@@ -107,11 +116,7 @@ export function createNewsSentimentQuery(deps: {
             ...sourceNames(scopedRows.map((row) => row.sourceId))
           ].map((source) => [source.sourceId, source.sourceName])).entries()
         ].map(([sourceId, sourceName]) => ({ sourceId, sourceName })).sort((left, right) => left.sourceName.localeCompare(right.sourceName))
-        const visible = scopedRows
-          .filter((row) => !input.direction || input.direction === 'all' || row.polarity === input.direction)
-          .filter((row) => !input.sourceId || row.sourceId === input.sourceId)
-          .sort((left, right) => right.publishedAt.localeCompare(left.publishedAt))
-          .slice(0, Math.max(1, Math.min(input.limit ?? 100, 100)))
+        const visible = visibleRowsOf(scopedRows, input)
 
         // One reading for both purposes: the stale state ("this window has nothing, but something
         // earlier did") and the card's age badge must never come from two different places, or one
@@ -326,6 +331,33 @@ async function readReadiness(
 function matchesScope(row: NewsSentimentRecord, scope: NewsSentimentQuery['scope']): boolean {
   if (!scope || scope === 'market') return true
   return row.symbols.includes(scope)
+}
+
+/** 窗口内的条目（有对应 item、不是例行通知、命中 scope）；完整查询与轻量补查共用同一筛选。 */
+function scopedRowsOf(
+  rows: readonly NewsSentimentRecord[],
+  itemsById: ReadonlyMap<string, IntelligenceItem>,
+  scope: NewsSentimentQuery['scope']
+): NewsSentimentRecord[] {
+  return rows
+    .filter((row) => {
+      const item = itemsById.get(row.itemId)
+      if (!item) return false
+      return !isRoutineNewsNotice({ title: item.title, polarity: row.polarity, strength: row.strength })
+    })
+    .filter((row) => matchesScope(row, scope))
+}
+
+/** 方向/来源筛选 + 时间新→旧 + limit（读口上限 100）。 */
+function visibleRowsOf(
+  scopedRows: readonly NewsSentimentRecord[],
+  input: NewsSentimentQuery
+): NewsSentimentRecord[] {
+  return scopedRows
+    .filter((row) => !input.direction || input.direction === 'all' || row.polarity === input.direction)
+    .filter((row) => !input.sourceId || row.sourceId === input.sourceId)
+    .sort((left, right) => right.publishedAt.localeCompare(left.publishedAt))
+    .slice(0, Math.max(1, Math.min(input.limit ?? 100, 100)))
 }
 
 function polarityToLabel(polarity: NewsPolarity): 'positive' | 'negative' | 'neutral' | 'mixed' {

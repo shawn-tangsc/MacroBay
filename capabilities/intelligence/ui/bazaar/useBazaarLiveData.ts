@@ -85,7 +85,9 @@ export function useBazaarLiveData(input: Readonly<{
       if (missingSources.length > 0) {
         const views = await Promise.all(missingSources.map(async (sourceId) => {
           try {
-            return await client.query({ asOf, window: windowId, scope: 'market', sourceId, limit: 1 })
+            return await client.query({
+              asOf, window: windowId, scope: 'market', sourceId, limit: 1, lightweight: true
+            })
           } catch {
             return undefined
           }

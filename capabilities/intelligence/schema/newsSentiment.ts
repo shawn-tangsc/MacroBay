@@ -423,6 +423,14 @@ export type NewsSentimentQuery = {
   direction?: 'all' | NewsPolarity
   sourceId?: string
   limit?: number
+  /**
+   * 轻量单源补查（默认 false）：只回答「这个源在窗口内最新的一条是什么」。
+   * 跳过 readiness/availableSources、autoAnalysis、空窗口未判定审计（countUnjudgedInWindow）、
+   * summary、latestKnownItemAt 与 modelUnavailable；返回 NewsSentimentView 的最小子集
+   * （state/asOf/generatedAt/window/items/caveats）。只供列表按来源保底补查（sourceId + limit 1）；
+   * 首屏、完整列表与空态说明不能传。
+   */
+  lightweight?: boolean
 }
 
 /**

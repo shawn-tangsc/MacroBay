@@ -9,7 +9,7 @@ import type { BazaarHotTopic, BazaarNewsItem, BazaarPatrolEntry, BazaarStaticSna
 import { BAZAAR_WINDOW_MS } from './bazaarModel'
 import { bazaarFixtureSnapshot } from './bazaarFixtureData'
 
-type QueryInput = { asOf: string; window: BazaarWindowId; scope?: string; sourceId?: string; limit?: number }
+type QueryInput = { asOf: string; window: BazaarWindowId; scope?: string; sourceId?: string; limit?: number; lightweight?: boolean }
 
 function viewOf(item: BazaarNewsItem): NewsSentimentItemView {
   return {
