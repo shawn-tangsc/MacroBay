@@ -26,6 +26,17 @@ const SCORE = (eventKindLine: string | undefined, s1 = '2') => [
 const fullPassInvoke = (eventKindLine: string | undefined) => vi.fn(async (request: { messages: readonly { content: string }[] }) => {
   const question = request.messages.at(-1)!.content
   if (question.includes('权重评分')) return { ok: true as const, text: SCORE(eventKindLine) }
+  if (question.includes('突发交接')) return {
+    ok: true as const,
+    text: [
+      'type=corporate-action',
+      'subject=NVIDIA',
+      'fact=英伟达宣布 CEO 变更。',
+      'confirmation=official | 公司官网公告',
+      'instruments=NVDA',
+      'gaps=无'
+    ].join('\n')
+  }
   const text = question.includes('发生了什么') ? '英伟达宣布 CEO 变更。'
     : question.includes('影响哪个资产') ? '影响 NVDA，经估值传导。'
       : question.includes('印证') ? '都不沾'
@@ -74,5 +85,63 @@ describe('第一问 eventKind 写回（S4，2026-12-24）', () => {
     if (!outcome.ok) return
     expect(outcome.body.magnitude?.eventKind).toBeUndefined()
     expect(recordNewsEventKind).toHaveBeenCalledWith('item-1', undefined)
+  })
+})
+
+describe('突发交接接线（A6–A9，2026-12-24）', () => {
+  it('候选（corporate）多问一次交接题面（+1 次调用），解析结果交给写侧', async () => {
+    const recordNewsHandoff = vi.fn()
+    const outcome = await runNewsInterpretationRounds({
+      runId: 'mi-ar-handoff', snapshot, language: 'zh-CN',
+      invokeText: fullPassInvoke('eventKind=corporate | 公司动作'),
+      recordNewsHandoff
+    })
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    // 判读 7 次 + 突发交接 1 次。
+    expect(outcome.calls).toBe(8)
+    expect(recordNewsHandoff).toHaveBeenCalledTimes(1)
+    const handoffInput = recordNewsHandoff.mock.calls[0]![0] as Record<string, unknown>
+    expect(handoffInput).toMatchObject({
+      itemId: 'item-1',
+      eventKind: 'corporate',
+      title: 'NVIDIA announces CEO change',
+      score: 22,
+      answer: {
+        type: 'corporate-action',
+        subject: 'NVIDIA',
+        fact: '英伟达宣布 CEO 变更。',
+        confirmation: 'official',
+        affectedSymbols: ['NVDA'],
+        gaps: []
+      }
+    })
+  })
+
+  it('非候选（listing）不追问模型，只交给写侧记 not-breaking', async () => {
+    const recordNewsHandoff = vi.fn()
+    const outcome = await runNewsInterpretationRounds({
+      runId: 'mi-ar-non-candidate', snapshot, language: 'zh-CN',
+      invokeText: fullPassInvoke('eventKind=listing | 上架公告'),
+      recordNewsHandoff
+    })
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(outcome.calls).toBe(7)
+    expect(recordNewsHandoff).toHaveBeenCalledTimes(1)
+    const handoffInput = recordNewsHandoff.mock.calls[0]![0] as Record<string, unknown>
+    expect(handoffInput.eventKind).toBe('listing')
+    expect(handoffInput.answer).toBeUndefined()
+  })
+
+  it('没有 eventKind 时不进候选、不调写侧', async () => {
+    const recordNewsHandoff = vi.fn()
+    const outcome = await runNewsInterpretationRounds({
+      runId: 'mi-ar-no-kind', snapshot, language: 'zh-CN',
+      invokeText: fullPassInvoke(undefined),
+      recordNewsHandoff
+    })
+    expect(outcome.ok).toBe(true)
+    expect(recordNewsHandoff).not.toHaveBeenCalled()
   })
 })

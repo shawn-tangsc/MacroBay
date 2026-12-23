@@ -47,6 +47,8 @@ export async function newsRoundsWiringOf(input: Readonly<{
   eventKind?: string
   /** 第一问判出的 `event_kind` 回写（S4）：写回 `news_sentiment`，让后续读取拿到真类。 */
   recordNewsEventKind?: (itemId: string, eventKind: import('../schema/newsSentiment').NewsSentimentEventKind | undefined) => void
+  /** 候选新闻的突发交接写侧（A6–A9）：模型只回字段，代码按门槛写 event 记录与三态。 */
+  recordNewsHandoff?: (input: import('./monkeyHandoffWrite').NewsHandoffWriteInput) => Promise<void> | void
   /** 本地只做翻译后，申猴要读原文做第一问评分与事实摘取：按 itemId 取正文文本。 */
   readArticleText?: (itemId: string) => string | undefined
   /** 装配注入的合并词表（读数题面用）；缺省只按裸标识符显示。 */
@@ -95,6 +97,7 @@ export async function newsRoundsWiringOf(input: Readonly<{
         ...(input.readingHistory === undefined ? {} : { readingHistory: input.readingHistory }),
         ...(input.eventKind === undefined ? {} : { eventKind: input.eventKind }),
         ...(input.recordNewsEventKind === undefined ? {} : { recordNewsEventKind: input.recordNewsEventKind }),
+        ...(input.recordNewsHandoff === undefined ? {} : { recordNewsHandoff: input.recordNewsHandoff }),
         ...(publishedAt === undefined ? {} : { publishedAt }),
         ...(articleText === undefined ? {} : { articleText }),
         ...(input.signal === undefined ? {} : { signal: input.signal }),

@@ -291,3 +291,10 @@ export {
 } from './analysisNewsPushMagnitudeWiring'
 export * from './newsTriggerPointerGuard'
 export { buildAnalysisTaskMessages, type AnalysisTask } from './analysisTaskMessage'
+export {
+  buildNewsHandoffWrite,
+  MONKEY_HANDOFF_STALE_AFTER_MS,
+  monkeyHandoffMagnitudeTier,
+  type NewsHandoffBuildInput,
+  type NewsHandoffWriteInput
+} from './monkeyHandoffWrite'

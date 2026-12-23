@@ -147,6 +147,11 @@ export type AnalysisRuntimeDeps = Readonly<{
    * `news_sentiment`，下次读取（时效放宽、候选筛、详情）拿到的才是真类。缺省不写。
    */
   recordNewsEventKind?: (itemId: string, eventKind: import('@capabilities/intelligence').NewsSentimentEventKind | undefined) => void
+  /**
+   * 申猴第一问判出 13 类后，对候选跑一次突发交接题面，把解析结果交给写侧（A6–A9，2026-12-24）：
+   * 代码按门槛写 event 交接记录与三态，模型只回字段。缺省不跑、不写。
+   */
+  recordNewsHandoff?: (input: import('@capabilities/intelligence').NewsHandoffWriteInput) => Promise<void> | void
   /** 本地只做翻译后，申猴第一问评分/第 2 问事实要读回正文：按 itemId 取新闻正文文本；缺席则只给标题与摘录。 */
   newsBodyOf?: (itemId: string) => string | undefined
   /** 结论推送的留痕出口；缺省写 `MI_ANALYSIS_CONCLUSION_PUSH_*` marker（见 `defaultPushDiagnostic`）。 */

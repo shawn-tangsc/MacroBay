@@ -13,6 +13,9 @@ import {
 } from './newsWeightedScore'
 import { newsTitleOf } from './newsConclusionCopy'
 import { selectNewsPromptFacts, selectNewsRelevantReadings } from './newsPromptSlice'
+import { isNewsHandoffCandidate, newsHandoffQuestion, parseNewsHandoffAnswer } from './newsHandoffQuestion'
+import type { NewsHandoffWriteInput } from './monkeyHandoffWrite'
+import { MONKEY_HANDOFF_INSTRUMENT_POOL } from '../contracts/monkeyHandoff'
 import { anchorsOf, noteDetachedAnswer } from './newsRoundDetachedNote'
 import {
   newsNoBaselineNoticeOf, newsReadingBaselineLineOf, newsReadingBaselinesHaveComparison, newsReadingBaselinesOf,
@@ -121,6 +124,11 @@ export async function runNewsInterpretationRounds(input: Readonly<{
    * 回写失败只留一行诊断，不影响这次判读。
    */
   recordNewsEventKind?: (itemId: string, eventKind: NewsSentimentEventKind | undefined) => void
+  /**
+   * 候选新闻的突发交接写侧（A6–A9，2026-12-24）：只对 `event_kind` 落在候选集的条目跑一次交接题面
+   * （整条最多 +1 次调用），解析结果交给写侧；非候选不调用模型，只由写侧记一条 `not-handoff:not-breaking`。
+   */
+  recordNewsHandoff?: (input: NewsHandoffWriteInput) => Promise<void> | void
   /** 这条新闻的发布时刻（ISO）：事件时间取不到时拿它当上限。 */
   publishedAt?: string
   /** 新闻正文（本地只做翻译后，申猴第一问评分与事实摘取要自己读原文）。 */
@@ -437,6 +445,52 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       .find(section => paragraphs[section].trim().length === 0)
     if (missingSection !== undefined) {
       return { ok: false, errorCode: 'news-no-output', detailCode: `news-no-output:${missingSection}`, calls }
+    }
+    /**
+     * 突发交接（A6–A9）：只对候选（`event_kind` 落在候选集）跑一次题面，整条最多 +1 次调用；
+     * 解析不出形状就这次不写（不猜、不写 not-handoff）；非候选不调用模型，由写侧记 not-breaking。
+     * 交接失败只留一行诊断——判读已经成功，不因内部线索失败改判。
+     */
+    if (input.recordNewsHandoff !== undefined && itemId !== undefined && itemId.trim().length > 0 && scoredEventKind !== undefined) {
+      try {
+        const handoffBase = {
+          itemId,
+          eventKind: scoredEventKind,
+          title,
+          ...(score === undefined ? {} : { score }),
+          ...(magnitude?.sensitivity === undefined ? {} : { sensitivity: magnitude.sensitivity }),
+          ...(factsText.length === 0 ? {} : { interpretationSummary: factsText }),
+          ...(input.publishedAt === undefined ? {} : { publishedAt: input.publishedAt }),
+          dataCutoff: input.snapshot.asOf,
+          ...(typeof triggerFact?.sourceId === 'string' ? { sourceId: triggerFact.sourceId } : {}),
+          ...(input.sourceLabel === undefined ? {} : { sourceName: input.sourceLabel }),
+          ...(input.sourceUrl === undefined ? {} : { sourceUrl: input.sourceUrl })
+        }
+        if (isNewsHandoffCandidate(scoredEventKind)) {
+          const pool = MONKEY_HANDOFF_INSTRUMENT_POOL.map(entry => entry.symbol)
+          const handoffAnswerText = await ask(newsHandoffQuestion({
+            title,
+            itemId,
+            ...(input.publishedAt === undefined ? {} : { publishedAt: input.publishedAt }),
+            ...(input.articleText === undefined ? {} : { articleText: input.articleText }),
+            ...(input.factSummary === undefined ? {} : { factSummary: input.factSummary }),
+            pool
+          }), calls); calls += 1
+          const handoffAnswer = parseNewsHandoffAnswer(handoffAnswerText, pool)
+          if (handoffAnswer !== undefined) {
+            await input.recordNewsHandoff({ ...handoffBase, answer: handoffAnswer })
+          }
+        } else {
+          await input.recordNewsHandoff(handoffBase)
+        }
+      } catch (error) {
+        console.log(JSON.stringify({
+          marker: 'MI_NEWS_HANDOFF_FAILED',
+          runId: input.runId,
+          itemId,
+          message: error instanceof Error ? error.message : String(error)
+        }))
+      }
     }
     // 完整五段文案：模板负责身份行、来源、链接与顺序（推送与卡片读同一份）。
     const rendered = assembleNewsInterpretation({

@@ -47,6 +47,8 @@ import { createNewsMaterialReadAccess } from '../store/newsMaterialReadAccess'
 import { createNewsDetailMagnitudeOf, createNewsPushMagnitudeOf } from './analysisNewsPushMagnitudeWiring'
 import { newsSentimentEscalationHandoff } from '../news-sentiment/newsSentimentEscalationHandoff'
 import type { NewsBodyEnrichment } from './analysisNewsBodyEnsure'
+import { monkeyHandoffEventKeyOf } from '../contracts/monkeyHandoff'
+import { buildNewsHandoffWrite, type NewsHandoffWriteInput } from './monkeyHandoffWrite'
 
 /**
  * intelligence 能力运行时端口的唯一持有处（§4.1.20.6 ①）。
@@ -283,6 +285,8 @@ export function configuredIntelligenceNewsAccess(): Readonly<{
   newsBodyOf: (itemId: string) => string | undefined
   /** 申猴第一问的 13 类事件类回写：只改这条新闻最新一行的 event_kind（S4）。 */
   recordNewsEventKind: (itemId: string, eventKind: NewsSentimentEventKind | undefined) => void
+  /** 申猴新闻 → 辰龙 event 交接的确定性写侧（A6–A9，2026-12-24）：门槛在代码，模型只回字段。 */
+  recordNewsHandoff: (input: NewsHandoffWriteInput) => Promise<void>
   newsPushMagnitudeOf: ReturnType<typeof createNewsPushMagnitudeOf>
   magnitudeOf: ReturnType<typeof createNewsDetailMagnitudeOf>
   onSignalsQueued: ReturnType<typeof newsSentimentEscalationHandoff>
@@ -297,6 +301,25 @@ export function configuredIntelligenceNewsAccess(): Readonly<{
     escalationByItemId: (itemId) => storeOf()?.escalations?.get?.(itemId),
     newsBodyOf: (itemId) => storeOf()?.getDocument(itemId)?.bodyText,
     recordNewsEventKind: (itemId, eventKind) => { storeOf()?.updateEventKind(itemId, eventKind) },
+    recordNewsHandoff: async (input) => {
+      const handoffStore = self.monkeyHandoffStore
+      if (handoffStore === undefined) throw new Error('monkey-handoff-store-unavailable')
+      const row = storeOf()?.getNewestSentiment(input.itemId)
+      const storyKey = input.storyKey?.trim() ? input.storyKey.trim() : row?.storyKey
+      const handoffId = storyKey?.trim() ? storyKey.trim() : `item:${input.itemId}`
+      const write = buildNewsHandoffWrite({
+        ...input,
+        title: input.title.trim().length > 0 ? input.title : (row?.title ?? input.itemId),
+        ...(storyKey === undefined ? {} : { storyKey }),
+        ...(input.sourceId === undefined && row?.sourceId !== undefined ? { sourceId: row.sourceId } : {}),
+        ...(input.sourceName === undefined && row?.sourceId !== undefined ? { sourceName: row.sourceId } : {}),
+        ...(input.publishedAt === undefined && row?.publishedAt !== undefined ? { publishedAt: row.publishedAt } : {}),
+        now: new Date().toISOString(),
+        existing: handoffStore.getByEventKey(monkeyHandoffEventKeyOf(handoffId))
+      })
+      if (write === undefined) return
+      await self.upsertMonkeyHandoff(write)
+    },
     newsPushMagnitudeOf: createNewsPushMagnitudeOf(() => storeOf() as never),
     magnitudeOf: createNewsDetailMagnitudeOf(() => storeOf() as never),
     onSignalsQueued: newsSentimentEscalationHandoff(() => storeOf() as never, () => new Date().toISOString())
