@@ -58,7 +58,7 @@ export async function handleGetSquareHotTopics(): Promise<SquareHotTopicsToolRes
 }
 
 export const squareHotTopicsToolDescription =
-  '读取币安广场「热门话题」榜单（排名、话题标签、币种、涨跌、讨论数）。'
+  '读取币安广场「热门话题」榜单（排名、话题标签、币种、涨跌、浏览数/热度）。'
   + `限制：采集粒度是 ${squareHotTopicsPolicy.cadenceMs / 60_000} 分钟一次，最多滞后一个周期；`
   + `返回的 capturedAt 是这一次成功抓到的时间，stale 为真表示已超过 ${squareHotTopicsPolicy.staleAfterMs / 60_000} 分钟；`
   + '库里没有时返回错误码而不是空列表；它不是实时行情，也不能据此判断盘中变化。只读，不触发采集。'

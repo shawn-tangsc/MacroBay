@@ -38,7 +38,7 @@ describe('申猴的职责（角色 + 技能文档）', () => {
   it('tells the skill what to look at when patrolling, and what counts as worth reading', () => {
     expect(skill).toContain('定时巡热点')
     expect(skill).toContain('值得深读')
-    for (const field of ['新进榜', '掉榜', '讨论数跃升']) expect(skill, field).toContain(field)
+    for (const field of ['新进榜', '掉榜', '浏览数跃升']) expect(skill, field).toContain(field)
     // 30 分钟一轮是节奏，写死在这里，改节奏必须同时改文档。
     expect(skill).toContain('30 分钟')
   })

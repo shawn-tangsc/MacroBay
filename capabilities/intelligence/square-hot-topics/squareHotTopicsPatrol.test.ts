@@ -4,6 +4,7 @@ import { deservesPosting } from '../contracts/squareHotTopicsPatrol'
 import {
   dailySummarySlotOf,
   deservesPostingOf,
+  isRisingTopic,
   patrolNeeded,
   summarizeBoardChange,
   worthyTopics
@@ -48,12 +49,13 @@ describe('值得发帖：一处判据（契约）', () => {
     expect(deservesPostingOf(hot)).toBe(true)
     expect(deservesPostingOf({ ...hot, classificationJson: JSON.stringify({ marketImpact: false }) })).toBe(false)
     expect(deservesPostingOf({ ...hot, importance: 2 })).toBe(false)
-    expect(deservesPostingOf({ ...hot, discussingPrev: 100, discussingCount: 110 })).toBe(false)
+    // 老话题（seenCount>1）且浏览数只涨 10%：不是上升期。
+    expect(deservesPostingOf({ ...hot, seenCount: 2, discussingPrev: 100, discussingCount: 110 })).toBe(false)
   })
 })
 
 describe('榜单变化摘要与巡榜闸', () => {
-  it('新进榜 / 掉榜 / 讨论数跃升 / 名次前进都记进摘要', () => {
+  it('新进榜 / 掉榜 / 浏览数跃升 / 名次前进都记进摘要', () => {
     const a = state({ slug: 'a', topicUrl: 'https://x/a', seenCount: 1 })
     const b = state({ slug: 'b', topicUrl: 'https://x/b', seenCount: 3, discussingPrev: 100, discussingCount: 160 })
     const c = state({ slug: 'c', topicUrl: 'https://x/c', seenCount: 3, rank: 2, rankPrev: 6 })
@@ -77,6 +79,51 @@ describe('榜单变化摘要与巡榜闸', () => {
     expect(patrolNeeded(flat, worthyTopics([state({ importance: 3 })]))).toBe(true)
     const changed = summarizeBoardChange([state({ seenCount: 1 })], [])
     expect(patrolNeeded(changed, [])).toBe(true)
+  })
+})
+
+describe('上升期判据（2026-12-24：新上榜 / 首次抓到算上升）', () => {
+  const worthyBase = {
+    importance: 4,
+    classificationJson: JSON.stringify({ marketImpact: true, deepRead: true })
+  } as const
+
+  it('新上榜（seenCount<=1）或无上轮可比 → rising true，首轮 worthy 可成立', () => {
+    const fresh = state({ seenCount: 1, ...worthyBase })
+    expect(isRisingTopic(fresh)).toBe(true)
+    expect(deservesPostingOf(fresh)).toBe(true)
+    // 老话题但无上轮可比读数（例如采集停摆后恢复）：同样按上升处理。
+    const noPrev = state({ seenCount: 2, discussingPrev: undefined, rankPrev: undefined, ...worthyBase })
+    expect(isRisingTopic(noPrev)).toBe(true)
+    expect(deservesPostingOf(noPrev)).toBe(true)
+  })
+
+  it('老话题不涨不算 rising、不 worthy', () => {
+    const flat = state({
+      seenCount: 3,
+      discussingPrev: 100,
+      discussingCount: 110,
+      rank: 2,
+      rankPrev: 2,
+      ...worthyBase
+    })
+    expect(isRisingTopic(flat)).toBe(false)
+    expect(deservesPostingOf(flat)).toBe(false)
+  })
+
+  it('老话题浏览数涨 ≥50% 或名次升 ≥5 仍算 rising', () => {
+    expect(isRisingTopic(state({ seenCount: 3, discussingPrev: 100, discussingCount: 150, rank: 5, rankPrev: 5 }))).toBe(true)
+    expect(isRisingTopic(state({ seenCount: 3, discussingPrev: 100, discussingCount: 110, rank: 2, rankPrev: 7 }))).toBe(true)
+    // 名次升 3 名（现行阈）仍算；仅升 2 名不算。
+    expect(isRisingTopic(state({ seenCount: 3, discussingPrev: 100, discussingCount: 110, rank: 3, rankPrev: 6 }))).toBe(true)
+    expect(isRisingTopic(state({ seenCount: 3, discussingPrev: 100, discussingCount: 110, rank: 3, rankPrev: 5 }))).toBe(false)
+  })
+
+  it('首轮 10 条全为新上榜 → 每条都 rising，worthy 判据不再全 0', () => {
+    const states = Array.from({ length: 10 }, (_, index) =>
+      state({ slug: `t${index}`, seenCount: 1, ...worthyBase })
+    )
+    expect(states.every((entry) => deservesPostingOf(entry))).toBe(true)
   })
 })
 

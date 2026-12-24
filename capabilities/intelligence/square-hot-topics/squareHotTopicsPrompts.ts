@@ -47,7 +47,7 @@ function topicContext(topic: SquareHotTopicTopicState): string {
     `话题：${topic.topicTag}`,
     `链接：${topic.topicUrl}`,
     `排名：${topic.rank}`,
-    `讨论数：${topic.discussingCount === undefined ? '未给出' : String(topic.discussingCount)}`
+    `浏览数（页面热度读数）：${topic.discussingCount === undefined ? '未给出' : String(topic.discussingCount)}`
   ].join('\n')
 }
 
@@ -58,7 +58,7 @@ export function buildClassifyQuestionMessages(question: HotTopicClassifyQuestion
     : question === 'event-kind'
       ? `它属于哪一类事件？只回一个词，从这几个里选：${EVENT_KIND_HELP}。示例不是穷举，按定义选：ETF 净流入/流出选 etf-flow；稳定币与交易所资金流选 capital-flow；价格涨跌本身才是 market-move。不要解释。`
       : question === 'importance'
-        ? `重要性 1–5，只回一个数字。它判的是「这条新闻本身有多重、相关人群多在意」，不是「对加密市场的影响范围」；看涉及主体的地位、金额与规模的绝对量级、罕见程度、波及人数与范围、是否已被广泛讨论（讨论数只作参考）；不许用「是否影响 BTC/ETH」当依据。标尺：${IMPORTANCE_HELP}。不要解释。`
+        ? `重要性 1–5，只回一个数字。它判的是「这条新闻本身有多重、相关人群多在意」，不是「对加密市场的影响范围」；看涉及主体的地位、金额与规模的绝对量级、罕见程度、波及人数与范围、是否已被广泛传播（浏览数只作参考）；不许用「是否影响 BTC/ETH」当依据。标尺：${IMPORTANCE_HELP}。不要解释。`
         : question === 'why'
           ? '一句话说清为什么值得看（不超过 40 字）。只回这一句。'
           : question === 'audience'
@@ -83,12 +83,12 @@ export function buildInterpretQuestionMessages(input: {
     topicContext(topic),
     `事件类：${classification.eventKind ?? '未判'}`,
     `为什么值得看：${classification.why ?? '未给出'}`,
-    `同轮其它话题：${peers.map((peer) => `${peer.topicTag}(第${peer.rank}、${peer.discussingCount ?? '未知'}讨论)`).join('；') || '无'}`
+    `同轮其它话题：${peers.map((peer) => `${peer.topicTag}(第${peer.rank}、${peer.discussingCount ?? '未知'}次浏览)`).join('；') || '无'}`
   ].join('\n')
   const ask = question === 'what'
     ? '用不超过 80 字说清大家在争什么。只回这一段。'
     : question === 'why-hot'
-      ? '用不超过 100 字说清它凭什么这么热：必须引用题面给的排名、讨论数或同轮对比。只回这一段。'
+      ? '用不超过 100 字说清它凭什么这么热：必须引用题面给的排名、浏览数或同轮对比。只回这一段。'
       : '用不超过 60 字说清什么情况它就凉了：指到具体读数或区间。只回这一段。'
   return [
     {

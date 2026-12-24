@@ -152,7 +152,7 @@ export async function judgeHotTopicLeads(input: Readonly<{
       `话题：${topic.topicTag}`,
       `链接：${topic.topicUrl}`,
       `排名：${topic.rank}`,
-      `讨论数：${topic.discussingCount === undefined ? '未给出' : String(topic.discussingCount)}`,
+      `浏览数（页面热度读数）：${topic.discussingCount === undefined ? '未给出' : String(topic.discussingCount)}`,
       `抓取时刻（UTC）：${isoOr(input.capturedAt, nowIso)}`
     ]
     const result = await input.ask([{ role: 'user', content: monkeyLeadQuestion({ context, pool }) }])

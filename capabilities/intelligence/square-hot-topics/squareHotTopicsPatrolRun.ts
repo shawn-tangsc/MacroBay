@@ -60,11 +60,11 @@ export function buildPatrolMessages(
     '只写这些，不要 JSON、不要解释、不要编造榜单里没有的数字。'
   ].join('')
   const user = [
-    `榜单变化：新进 ${change.newTopics.length} 条、掉榜 ${change.dropped.length} 条、讨论数跃升 ${change.surges.length} 条。`,
+    `榜单变化：新进 ${change.newTopics.length} 条、掉榜 ${change.dropped.length} 条、浏览数跃升 ${change.surges.length} 条。`,
     `值得深读的话题（共 ${worthy.length} 条）：`,
     ...worthy.map((state) => [
       `## ${state.topicTag}`,
-      `排名 ${state.rank}，讨论数 ${state.discussingCount ?? '未给'}，重要性 ${state.importance ?? '未判'}，` +
+      `排名 ${state.rank}，浏览数 ${state.discussingCount ?? '未给'}，重要性 ${state.importance ?? '未判'}，` +
         `市场影响 ${state.classificationJson?.includes('"marketImpact":true') ? '是' : '否'}，` +
         `较上一轮 ${isRisingTopic(state) ? '在上升' : '未上升'}。`
     ].join('\n'))
@@ -243,7 +243,7 @@ export async function runSquareHotTopicsDailySummary(input: {
       role: 'user' as const,
       content: [
         `当前榜单 ${states.length} 条；值得发帖 ${postWorthy.length} 条${postWorthy.length === 0 ? '' : `：${postWorthy.map((state) => state.topicTag).join('、')}`}。`,
-        ...states.map((state) => `${state.topicTag}（排名 ${state.rank}，讨论 ${state.discussingCount ?? '未给'}，重要性 ${state.importance ?? '未判'}）`)
+        ...states.map((state) => `${state.topicTag}（排名 ${state.rank}，浏览 ${state.discussingCount ?? '未给'}，重要性 ${state.importance ?? '未判'}）`)
       ].join('\n')
     }
   ]

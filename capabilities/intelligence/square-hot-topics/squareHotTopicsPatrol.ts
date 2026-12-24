@@ -12,8 +12,19 @@ export type SquareHotTopicsBoardChange = Readonly<{
   changed: boolean
 }>
 
-/** 讨论数较上一轮涨 50% 以上，或名次比上一轮前进 3 名以上。 */
+/** 首次上榜，或没有上一轮可比读数（seenCount<=1 / 无 discussingPrev 与 rankPrev）。 */
+function isFirstSighting(state: SquareHotTopicTopicState): boolean {
+  return state.seenCount <= 1 || (state.discussingPrev === undefined && state.rankPrev === undefined)
+}
+
+/**
+ * 上升期（用户 2026-12-24 定：新上榜 / 首次抓到算上升）：
+ * - 新进榜或没有上一轮可比读数 → 上升；
+ * - 有上轮后：浏览数较上一轮涨 50% 以上，或名次比上一轮前进 3 名以上。
+ * 注意字段名沿用 `discussingCount`，2026-12-24 起页面给的是「次浏览」（浏览数/热度读数）。
+ */
 export function isRisingTopic(state: SquareHotTopicTopicState): boolean {
+  if (isFirstSighting(state)) return true
   const countUp = state.discussingCount !== undefined
     && state.discussingPrev !== undefined
     && state.discussingPrev > 0
@@ -28,7 +39,9 @@ export function summarizeBoardChange(
 ): SquareHotTopicsBoardChange {
   const currentUrls = new Set(current.map((state) => state.topicUrl))
   const newTopics = current.filter((state) => state.seenCount === 1).map((state) => state.slug)
-  const surges = current.filter((state) => state.seenCount > 1 && isRisingTopic(state)).map((state) => state.slug)
+  const surges = current
+    .filter((state) => state.seenCount > 1 && !isFirstSighting(state) && isRisingTopic(state))
+    .map((state) => state.slug)
   const dropped = previousUrls.filter((url) => !currentUrls.has(url))
   return {
     newTopics,
