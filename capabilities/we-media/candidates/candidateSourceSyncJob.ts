@@ -5,6 +5,7 @@ import {
   type PostCandidateSourceReadPort
 } from '../contracts/candidateSourcePort'
 import type { ActiveBloggerCandidateRef } from '../store/candidateWithdraw'
+import { BLOGGER_VALUE_DROP_REASON } from '../store/candidateWithdraw'
 import type { CandidateEnrichInput, CandidateEnrichResult } from '../contracts/candidateWrite'
 import {
   bloggerCandidateOf,
@@ -14,6 +15,7 @@ import {
   worthyEnrichedTextOf
 } from './candidateSourceMapping'
 import { currentCandidateToolPort } from './candidateToolPorts'
+import { requestCandidateGate } from './candidateJobPorts'
 import { handleSubmitPostCandidate } from './toolHandlers'
 
 type JobLog = Pick<JobContext, 'log'>
@@ -39,6 +41,10 @@ export type CandidateSourceSyncDeps = Readonly<{
   listActiveBloggerCandidates?: () => readonly ActiveBloggerCandidateRef[]
   /** 用例注入：按 sourceRef 撤下 active x-post 候选的唯一写口（默认经当前候选工具端口）。 */
   withdrawBloggerCandidates?: (input: Readonly<{ sourceRefs: readonly string[]; reason: string }>) => readonly string[]
+  /** 用例注入：已被价值门槛撤下的 x-post 候选（keep 后恢复用；默认经当前候选工具端口）。 */
+  listValueWithdrawnBloggerCandidates?: () => readonly ActiveBloggerCandidateRef[]
+  /** 用例注入：价值判 keep 后恢复原候选的唯一写口（默认经当前候选工具端口）。 */
+  restoreBloggerCandidates?: (input: Readonly<{ sourceRefs: readonly string[] }>) => readonly string[]
 }>
 
 function recordOf(raw: unknown): Record<string, unknown> | undefined {
@@ -271,18 +277,25 @@ async function syncBlogger(
 
 /**
  * 博主帖「信息价值」门槛（r55 §4.5）：候选表里 active 的 x-post 候选（pending_gate/gate_failed/pooled）
- * 按申猴价值状态读口撤下非 keep 的候选；picked/used/expired/discarded 不动。
+ * 按申猴价值状态读口撤下非 keep 的候选；价值后来判 keep 的已撤下候选恢复原候选（同 id/原 active 状态）；
+ * picked/used/expired/非价值原因 discarded 不动。
  * `unavailable`/读口未接/抛错只记 warn 跳过本轮（不当成 all drop）；values 缺 key 的未知 ref 不误撤。
  */
 async function syncBloggerValueGate(
   port: PostCandidateSourceReadPort,
   listActive: () => readonly ActiveBloggerCandidateRef[],
+  listWithdrawn: () => readonly ActiveBloggerCandidateRef[],
   withdraw: (input: Readonly<{ sourceRefs: readonly string[]; reason: string }>) => readonly string[],
+  restore: (input: Readonly<{ sourceRefs: readonly string[] }>) => readonly string[],
   log: JobLog['log']
 ): Promise<void> {
-  let refs: readonly string[]
+  let activeRefs: readonly string[]
+  let withdrawnRefs: readonly string[]
   try {
-    refs = [...new Set(listActive()
+    activeRefs = [...new Set(listActive()
+      .map((entry) => entry.sourceRef)
+      .filter((ref) => typeof ref === 'string' && ref.startsWith('x-post:') && ref.trim().length > 0))]
+    withdrawnRefs = [...new Set(listWithdrawn()
       .map((entry) => entry.sourceRef)
       .filter((ref) => typeof ref === 'string' && ref.startsWith('x-post:') && ref.trim().length > 0))]
   } catch (error) {
@@ -293,6 +306,7 @@ async function syncBloggerValueGate(
     })
     return
   }
+  const refs = [...new Set([...activeRefs, ...withdrawnRefs])]
   if (refs.length === 0) return
   const reader = port.readBloggerPostValueStates
   if (typeof reader !== 'function') {
@@ -331,25 +345,47 @@ async function syncBloggerValueGate(
     })
     return
   }
-  const withdrawRefs = refs.filter((ref) => {
+  const withdrawRefs = activeRefs.filter((ref) => {
     const value = values[ref]
-    // 只认显式 drop/unjudged；values 缺 key（未知/缺失 ref）不误撤。
+    // active 候选里显式 drop/unjudged 先撤下（unjudged 暂不展示）；判 keep 后下面会恢复原候选。
+    // values 缺 key（未知/缺失 ref）不误撤。
     return value === 'drop' || value === 'unjudged'
   })
-  if (withdrawRefs.length === 0) return
+  if (withdrawRefs.length > 0) {
+    try {
+      const withdrawn = withdraw({ sourceRefs: withdrawRefs, reason: BLOGGER_VALUE_DROP_REASON })
+      if (withdrawn.length > 0) {
+        await log({
+          level: 'info',
+          message: 'candidate source: blogger candidates withdrawn by value gate',
+          metadata: { count: withdrawn.length, reason: BLOGGER_VALUE_DROP_REASON }
+        })
+      }
+    } catch (error) {
+      await log({
+        level: 'warn',
+        message: 'candidate source: blogger candidates withdraw failed',
+        metadata: { message: error instanceof Error ? error.message : String(error) }
+      })
+    }
+  }
+  // 价值判成 keep 的已撤下候选恢复原候选（同 id，不重新投递）；unjudged/drop 保持撤下。
+  const restoreRefs = withdrawnRefs.filter((ref) => values[ref] === 'keep')
+  if (restoreRefs.length === 0) return
   try {
-    const withdrawn = withdraw({ sourceRefs: withdrawRefs, reason: 'blogger-value-drop' })
-    if (withdrawn.length > 0) {
+    const restored = restore({ sourceRefs: restoreRefs })
+    if (restored.length > 0) {
       await log({
         level: 'info',
-        message: 'candidate source: blogger candidates withdrawn by value gate',
-        metadata: { count: withdrawn.length, reason: 'blogger-value-drop' }
+        message: 'candidate source: blogger candidates restored by value keep',
+        metadata: { count: restored.length, reason: 'blogger-value-keep' }
       })
+      requestCandidateGate()
     }
   } catch (error) {
     await log({
       level: 'warn',
-      message: 'candidate source: blogger candidates withdraw failed',
+      message: 'candidate source: blogger candidates restore failed',
       metadata: { message: error instanceof Error ? error.message : String(error) }
     })
   }
@@ -431,11 +467,24 @@ export async function runCandidateSourceSyncJob(context: JobLog, deps: Candidate
   const withdrawBloggerCandidates: (input: Readonly<{ sourceRefs: readonly string[]; reason: string }>) => readonly string[] =
     deps.withdrawBloggerCandidates
     ?? ((input) => currentCandidateToolPort()?.withdrawBloggerCandidates(input) ?? [])
+  const listValueWithdrawnBloggerCandidates: () => readonly ActiveBloggerCandidateRef[] =
+    deps.listValueWithdrawnBloggerCandidates
+    ?? (() => currentCandidateToolPort()?.listValueWithdrawnBloggerCandidateRefs() ?? [])
+  const restoreBloggerCandidates: (input: Readonly<{ sourceRefs: readonly string[] }>) => readonly string[] =
+    deps.restoreBloggerCandidates
+    ?? ((input) => currentCandidateToolPort()?.restoreBloggerCandidates(input) ?? [])
   const counts: Counts = { added: 0, duplicate: 0, enriched: 0, skipped: 0, failed: 0 }
   const nowMs = (deps.now ?? Date.now)()
   await syncNewHotTopics(port, submit, context.log, counts, nowMs)
   await syncWorthy(port, submit, enrich, context.log, counts)
-  await syncBloggerValueGate(port, listActiveBloggerCandidates, withdrawBloggerCandidates, context.log)
+  await syncBloggerValueGate(
+    port,
+    listActiveBloggerCandidates,
+    listValueWithdrawnBloggerCandidates,
+    withdrawBloggerCandidates,
+    restoreBloggerCandidates,
+    context.log
+  )
   await syncBlogger(port, submit, context.log, counts)
   await syncNews(port, submit, context.log, counts, nowMs)
   if (counts.added + counts.duplicate + counts.enriched + counts.skipped + counts.failed > 0) {

@@ -134,6 +134,76 @@ describe('博主帖信息价值门槛：we-media 候选撤下（r55 §4.5）', (
     expect(rowOf(database, picked).status).toBe('picked')
   })
 
+  it('restores the original candidate (same id, original active status) when a value-withdrawn candidate later becomes keep; drop/unjudged stay withdrawn; idempotent', async () => {
+    const { database, store } = seeded()
+    const pending = seedCandidate(database, store, 'x-post:pending', 'pending_gate')
+    const gateFailed = seedCandidate(database, store, 'x-post:gatefailed', 'gate_failed')
+    const pooled = seedCandidate(database, store, 'x-post:pooled', 'pooled')
+    const staysUnjudged = seedCandidate(database, store, 'x-post:unjudged', 'pooled')
+    const staysDrop = seedCandidate(database, store, 'x-post:drop', 'pending_gate')
+    const userDiscarded = seedCandidate(database, store, 'x-post:user-discarded', 'pending_gate')
+    store.discardCandidate({ candidateId: userDiscarded, reason: 'user-picked-other' })
+    const { log, entries } = fakeLog()
+    const totalBefore = Number((database.prepare('select count(*) as n from we_media_candidate').get() as { n: number }).n)
+
+    // 第一轮：picked? 全部按非 keep 撤下（unjudged/drop 都在此列；用户自己弃的不在价值撤下范围）。
+    await runCandidateSourceSyncJob({ log }, {
+      port: portWithValues(async () => ({
+        state: 'available', asOf: '2026-12-25T00:00:00.000Z',
+        values: {
+          'x-post:pending': 'unjudged', 'x-post:gatefailed': 'drop', 'x-post:pooled': 'drop',
+          'x-post:unjudged': 'unjudged', 'x-post:drop': 'drop', 'x-post:user-discarded': 'keep'
+        }
+      })),
+      now: () => NOW
+    })
+    for (const id of [pending, gateFailed, pooled, staysUnjudged, staysDrop]) {
+      expect(rowOf(database, id).status).toBe('discarded')
+    }
+    expect(rowOf(database, userDiscarded).status).toBe('discarded')
+
+    // 第二轮：原来 unjudged 的 pending 变成 keep → 恢复原候选（同 id，pending_gate）；其余非 keep 仍撤下。
+    await runCandidateSourceSyncJob({ log }, {
+      port: portWithValues(async () => ({
+        state: 'available', asOf: '2026-12-25T00:01:00.000Z',
+        values: {
+          'x-post:pending': 'keep', 'x-post:gatefailed': 'keep', 'x-post:pooled': 'keep',
+          'x-post:unjudged': 'unjudged', 'x-post:drop': 'drop', 'x-post:user-discarded': 'keep'
+        }
+      })),
+      now: () => NOW + 1
+    })
+    expect(rowOf(database, pending).status).toBe('pending_gate')
+    expect(rowOf(database, pending).status_reason).toBeNull()
+    const restoreDecision = decisionsOf(database, pending).find((d) => d.reason === 'blogger-value-keep')
+    expect(restoreDecision).toMatchObject({
+      kind: 'recheck', from_status: 'discarded', to_status: 'pending_gate',
+      outcome: 'restored', decided_by_kind: 'system'
+    })
+    expect(rowOf(database, gateFailed).status).toBe('gate_failed')
+    expect(rowOf(database, pooled).status).toBe('pooled')
+    expect(decisionsOf(database, gateFailed).find((d) => d.reason === 'blogger-value-keep')).toMatchObject({ to_status: 'gate_failed' })
+    expect(decisionsOf(database, pooled).find((d) => d.reason === 'blogger-value-keep')).toMatchObject({ to_status: 'pooled' })
+    expect(rowOf(database, staysUnjudged).status).toBe('discarded')
+    expect(rowOf(database, staysDrop).status).toBe('discarded')
+    // 用户/别的原因 discarded 的不被价值恢复；候选总数不增（原 id 回池）。
+    expect(rowOf(database, userDiscarded).status).toBe('discarded')
+    expect(Number((database.prepare('select count(*) as n from we_media_candidate').get() as { n: number }).n)).toBe(totalBefore)
+    expect(entries.some((entry) => entry.message === 'candidate source: blogger candidates restored by value keep')).toBe(true)
+
+    // 第三轮：已恢复的不再重复恢复/写决策。
+    const decisionCount = decisionsOf(database, pending).length
+    await runCandidateSourceSyncJob({ log }, {
+      port: portWithValues(async () => ({
+        state: 'available', asOf: '2026-12-25T00:02:00.000Z',
+        values: { 'x-post:pending': 'keep', 'x-post:gatefailed': 'keep', 'x-post:pooled': 'keep', 'x-post:unjudged': 'unjudged', 'x-post:drop': 'drop' }
+      })),
+      now: () => NOW + 2
+    })
+    expect(decisionsOf(database, pending)).toHaveLength(decisionCount)
+    expect(rowOf(database, pending).status).toBe('pending_gate')
+  })
+
   it('value reader unavailable or throwing does not withdraw anything and logs a warn (never treats it as all drop)', async () => {
     const { database, store } = seeded()
     const pending = seedCandidate(database, store, 'x-post:pending', 'pending_gate')

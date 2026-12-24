@@ -43,6 +43,8 @@ export type CandidateToolPort = Readonly<{
   closePostWithoutPublish: (input: Readonly<{ postId: string; state: 'discarded' }>) => 'updated' | 'absent'
   listActiveBloggerCandidateRefs: () => readonly ActiveBloggerCandidateRef[]
   withdrawBloggerCandidates: (input: Readonly<{ sourceRefs: readonly string[]; reason: string }>) => readonly string[]
+  listValueWithdrawnBloggerCandidateRefs: () => readonly ActiveBloggerCandidateRef[]
+  restoreBloggerCandidates: (input: Readonly<{ sourceRefs: readonly string[] }>) => readonly string[]
 }>
 
 let currentPort: CandidateToolPort | undefined
@@ -95,7 +97,9 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
     rollbackPick: (input) => port.rollbackPick(input),
     closePostWithoutPublish: (input) => port.closePostWithoutPublish(input),
     listActiveBloggerCandidateRefs: () => port.listActiveBloggerCandidateRefs(),
-    withdrawBloggerCandidates: (input) => port.withdrawBloggerCandidates(input)
+    withdrawBloggerCandidates: (input) => port.withdrawBloggerCandidates(input),
+    listValueWithdrawnBloggerCandidateRefs: () => port.listValueWithdrawnBloggerCandidateRefs(),
+    restoreBloggerCandidates: (input) => port.restoreBloggerCandidates(input)
   })
 }
 

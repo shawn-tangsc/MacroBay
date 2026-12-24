@@ -40,6 +40,8 @@ import {
 import { enrichCandidate } from './candidateEnrich'
 import {
   listActiveBloggerCandidateRefs,
+  listValueWithdrawnBloggerCandidateRefs,
+  restoreBloggerCandidates,
   withdrawBloggerCandidates,
   type ActiveBloggerCandidateRef
 } from './candidateWithdraw'
@@ -132,6 +134,10 @@ export type CandidateStorePort = Readonly<{
   listActiveBloggerCandidateRefs: () => readonly ActiveBloggerCandidateRef[]
   /** §4.5 按 sourceRef 撤下 active x-post 候选（system 决策留痕，reason 闭集）；返回撤下的候选 id。 */
   withdrawBloggerCandidates: (input: Readonly<{ sourceRefs: readonly string[]; reason: string }>) => readonly string[]
+  /** §4.5 已被价值门槛撤下（最后一次决策=blogger-value-drop）的 x-post 候选。 */
+  listValueWithdrawnBloggerCandidateRefs: () => readonly ActiveBloggerCandidateRef[]
+  /** §4.5 价值判 keep 后恢复原候选（同 id，写 system recheck 决策）；返回恢复的候选 id。 */
+  restoreBloggerCandidates: (input: Readonly<{ sourceRefs: readonly string[] }>) => readonly string[]
 }>
 
 export function createCandidateStorePort(database: DatabaseSync, now: () => number): CandidateStorePort {
@@ -176,6 +182,8 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
     rollbackPick: (input) => rollbackPick(database, input, now()),
     closePostWithoutPublish: (input) => setPostStateRow(database, input.postId, input.state, now()),
     listActiveBloggerCandidateRefs: () => listActiveBloggerCandidateRefs(database),
-    withdrawBloggerCandidates: (input) => withdrawBloggerCandidates(database, input, now())
+    withdrawBloggerCandidates: (input) => withdrawBloggerCandidates(database, input, now()),
+    listValueWithdrawnBloggerCandidateRefs: () => listValueWithdrawnBloggerCandidateRefs(database),
+    restoreBloggerCandidates: (input) => restoreBloggerCandidates(database, input, now())
   }
 }
