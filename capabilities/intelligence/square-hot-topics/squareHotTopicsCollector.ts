@@ -77,15 +77,18 @@ export const SQUARE_HOT_TOPICS_PAGE_URL = 'https://www.binance.com/zh-CN/square/
 const CHALLENGE_MAX_RETRIES = 2
 const CHALLENGE_RETRY_DELAY_MS = 3_500
 
-/** 讨论数的两种写法：英文站 `838 Discussing`、中文站 `958 人讨论中`。等待条件与纯函数共用这一条。 */
-const DISCUSSION_COUNT_PATTERN = '人讨论中|Discussing'
+/**
+ * 热度读数的写法：英文站 `838 Discussing`、旧中文站 `958 人讨论中`、2026-12-24 现行中文站
+ * `990,412 次浏览`。等待条件与纯函数共用这一条。
+ */
+const DISCUSSION_COUNT_PATTERN = '人讨论中|Discussing|次浏览'
 
 /**
  * 行作用域表达式：**就绪判定与取值共用这一段，只留一份**（2026-12-06 与 12-07 两次同一个 bug）。
  *
- * 真实 DOM：话题链接**自身就是一行**——链接文本里含排名、`#话题`、币种、涨跌、讨论数
- * （`1#量子威胁下…BTC+0.37%958 人讨论中`）。所以「这一行」= 从链接自身开始、向上找到的
- * 第一个「只含 1 个话题链接」的节点；链接自身满足时就直接用它。
+ * 真实 DOM：话题链接**自身就是一行**——链接文本里含排名、`#话题`、币种、涨跌、读数
+ * （旧 `958 人讨论中`，2026-12-24 现行 `990,412 次浏览`）。所以「这一行」= 从链接自身开始、
+ * 向上找到的第一个「只含 1 个话题链接」的节点；链接自身满足时就直接用它。
  *
  * 旧版从**父节点**开始找：真实页面的父节点已经是整张列表（10 个链接），一路爬到列表，
  * 于是十行都取到列表/第一行的读数（12-06 全是 838、12-07 全是 1623）。两份脚本各写一套，
@@ -110,11 +113,12 @@ export const SQUARE_HOT_TOPICS_ROW_SCOPE_EXPRESSION = `(anchor) => {
 }`
 
 /**
- * 等待条件的纯函数版本：`href` 指向话题，且**这一行自己的文本**里出现讨论数。
+ * 等待条件的纯函数版本：`href` 指向话题，且**这一行自己的文本**里出现热度读数
+ * （旧文案 `N 人讨论中` / `N Discussing`，2026-12-24 现行中文页 `N 次浏览`）。
  *
  * 2026-12-06 事故：真实 DOM 的链接文本以排名数字开头（`1#话题名BTC+0.37%958 人讨论中`），
  * 旧条件要求「文本以 `#` 开头」，于是每轮都等不满 25 秒。行是不是就绪只看两件事：
- * 链接指向话题、这一行有讨论数——不看从哪个字开头。用例把真实文本 `1#…` 喂进来必须判真。
+ * 链接指向话题、这一行有读数——不看从哪个字开头。用例把真实文本 `1#…` 喂进来必须判真。
  */
 export function isSquareHotTopicsRowReady(input: { href: string; rowText: string }): boolean {
   return input.href.includes('/hashtag/') && new RegExp(DISCUSSION_COUNT_PATTERN).test(input.rowText)
@@ -123,7 +127,7 @@ export function isSquareHotTopicsRowReady(input: { href: string; rowText: string
 /** 等什么：榜单行的锚点出现即就绪（表达式，不是函数体）。 */
 /**
  * 等什么才算「榜单出来了」：**至少有一行真正的榜单行**——链接指向 `/hashtag/`，
- * 且这一行自己的文本出现 `人讨论中` / `Discussing`。
+ * 且这一行自己的文本出现现行读数文案 `次浏览`（旧的 `人讨论中` / `Discussing` 也保留）。
  *
  * 不再要求链接文本以 `#` 开头（真实 DOM 是 `1#话题…`，排名数字在前），也不再看整页文本
  * （导航、侧栏、别的区块都可能带讨论数字样，会让条件提前为真）。行作用域与取值脚本同一套：

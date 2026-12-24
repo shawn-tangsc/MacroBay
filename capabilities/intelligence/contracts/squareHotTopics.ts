@@ -49,7 +49,10 @@ export type SquareHotTopicRow = Readonly<{
   coinSymbol?: string
   /** 涨跌，页面原样字符串（如 `-0.99%`）——不做数值计算，避免把展示串当读数。 */
   coinChange?: string
-  /** 讨论数（页面写 `3,866 Discussing`）；缺这一项就不出现。 */
+  /**
+   * 页面的热度读数（旧文案 `3,866 Discussing` / `958 人讨论中`；2026-12-24 现行中文页 `990,412 次浏览`）。
+   * 字段名沿用 `discussingCount`；缺这一项就不出现（不是 0）。
+   */
   discussingCount?: number
 }>
 

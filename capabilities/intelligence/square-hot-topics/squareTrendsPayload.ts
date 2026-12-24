@@ -90,11 +90,13 @@ export type SquareRawRow = Readonly<{
 /** 行文本里「币种 + 涨跌」的成对形状：`BTC -0.99%`。没有涨跌的行不算有币种。 */
 const COIN_CHANGE = /\b(BTC|ETH|SOL|BNB|XRP|DOGE|ADA|AVAX|LINK|TON|TRX|SUI)\b\s*([+-]?\d+(?:\.\d+)?%)/iu
 /**
- * 讨论数的两种写法：英文站 `838 Discussing`、中文站 `958 人讨论中`。
+ * 热度读数的写法：英文站 `838 Discussing`、旧中文站 `958 人讨论中`、2026-12-24 现行中文站
+ * `990,412 次浏览`。
  *
- * 只认一种会让另一站的十行**恒缺讨论数**——而「缺」与「没有」是两件事，不能靠猜。
+ * 只认一种会让那一站的十行**恒缺读数**——而「缺」与「没有」是两件事，不能靠猜。
+ * 字段名沿用 `discussingCount`（下游按「页面的热度读数」消费）。
  */
-const DISCUSSING = /([\d,]+)\s*(?:Discussing|人讨论中)/iu
+const DISCUSSING = /([\d,]+)\s*(?:Discussing|人讨论中|次浏览)/iu
 
 export function classifySquareTrends(snapshot: SquarePageSnapshot): SquareTrendsRead {
   if (looksLikeChallengePage(snapshot)) return { state: 'failure', reason: 'waf-blocked' }
@@ -177,7 +179,7 @@ function absoluteUrl(href: string, baseUrl?: string): string {
 }
 
 /**
- * 讨论数：页面写 `3,866 Discussing`，也接受已经是数字的值。
+ * 热度读数：页面写 `3,866 Discussing` / `958 人讨论中` / `990,412 次浏览`，也接受已经是数字的值。
  *
  * 读不出来就**不出现**这个字段——「这一次页面没给」与「0 条讨论」是两件事，不许折成 0。
  */
