@@ -91,7 +91,18 @@ export const policyPathText = {
     delayed: '延迟',
     stale: '陈旧',
     unavailable: '数据不可用',
-    loading: '正在加载利率路径…'
+    loading: '正在加载利率路径…',
+    deskOwner: '辰龙 · 宏观利率',
+    deskMeta: '约 10 分钟 · 截至 {asOf} · Polymarket · 采样 {sample}',
+    deskMetaNoSample: '约 10 分钟 · 截至 {asOf} · Polymarket',
+    deskCompare: '较上一日',
+    deskRestLabel: '其余',
+    deskRestList: '（含{list}）',
+    deskLastVote: '上次投票',
+    deskNote: '约 10 分钟读取一次 · 各已开市 FOMC 议息盘；分段概率合计 = 100%。源状态随 live / delayed / stale 显示。',
+    deskCountdownDays: '还有 {days} 天',
+    deskCountdownHours: '还有 {hours} 小时 {minutes} 分',
+    deskCountdownMinutes: '还有 {minutes} 分 {seconds} 秒'
   },
   'en-US': {
     title: 'Policy path',
@@ -174,6 +185,17 @@ export const policyPathText = {
     delayed: 'Delayed',
     stale: 'Stale',
     unavailable: 'Unavailable',
-    loading: 'Loading the policy path…'
+    loading: 'Loading the policy path…',
+    deskOwner: 'Dragon · Macro rates',
+    deskMeta: '≈10 min · as of {asOf} · Polymarket · sampled {sample}',
+    deskMetaNoSample: '≈10 min · as of {asOf} · Polymarket',
+    deskCompare: 'vs prior day',
+    deskRestLabel: 'Other',
+    deskRestList: ' (incl. {list})',
+    deskLastVote: 'Last vote',
+    deskNote: 'Read about every 10 minutes · each opened FOMC decision market; bucket probabilities sum to 100%. Source status follows live / delayed / stale.',
+    deskCountdownDays: '{days} days left',
+    deskCountdownHours: '{hours}h {minutes}m left',
+    deskCountdownMinutes: '{minutes}m {seconds}s left'
   }
 } as const

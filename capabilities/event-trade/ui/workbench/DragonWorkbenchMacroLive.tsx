@@ -15,6 +15,8 @@ import {
 } from '@capabilities/macro-research/ui'
 import { useMacroRatesSnapshot } from '@capabilities/market-watch/ui'
 
+import { DragonWorkbenchRatePathLive } from './DragonWorkbenchRatePathLive'
+
 /** 产品文案解析器（`pages.intelligence.portal.dashboard.*` 等键）；由产品页注入，能力包不认识产品。 */
 export type DragonWorkbenchResolveText = (key: string) => string
 
@@ -35,7 +37,8 @@ export function DragonWorkbenchMacroLive({
   const [refreshToken, setRefreshToken] = useState(0)
   const rates = useMacroRatesSnapshot({ client: ratesClient, refreshToken })
   const policy = usePolicyPathReading(policyPathReadingClient, true)
-  const reading = policy.result?.state === 'available' ? policy.result.reading : undefined
+  const available = policy.result?.state === 'available' ? policy.result : undefined
+  const reading = available?.reading
   const month = reading === undefined ? '' : policyPathMonth(reading.meetingDate, locale)
 
   return (
@@ -57,9 +60,12 @@ export function DragonWorkbenchMacroLive({
           onRetry={policy.reload}
         />
         <PolicyPathTextProvider resolveText={resolve}>
-          {reading === undefined
+          {available === undefined
             ? <PolicyPathUnavailable state="unreadable" text={text} onRetry={policy.reload} />
-            : <PolicyPathCard reading={reading} text={text} month={month} />}
+            : available.reading.phase.kind === 'settlement'
+              // 结算期的结算条与「已定价/偏鹰」不在工作台设计稿里，仍用总览卡。
+              ? <PolicyPathCard reading={available.reading} text={text} month={month} />
+              : <DragonWorkbenchRatePathLive reading={available.reading} readAt={available.asOf} locale={locale} />}
         </PolicyPathTextProvider>
       </div>
     </>

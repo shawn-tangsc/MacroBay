@@ -73,7 +73,7 @@ const signedCount = (value: number): string => `${value > 0 ? '+' : ''}${value}`
  * answer is only a fallback for older payloads, because a card that always says "维持" would be
  * wrong the first time the committee moves.
  */
-function lastActionOf(reading: PolicyPathReading, settlement: PolicyPathSettlement | undefined, text: PolicyPathCardText): string {
+export function policyPathLastAction(reading: PolicyPathReading, settlement: PolicyPathSettlement | undefined, text: PolicyPathCardText): string {
   const outcome = reading.lastDecision?.outcome ?? settlement?.actualOutcome
   if (!outcome) return '—'
   // A hold stays one short word here; only a real move needs the band spelled out.
@@ -251,7 +251,7 @@ export function PolicyPathCard({ reading, text, month, onOpen}: Readonly<{
           {
             label: text.lastVote,
             value: reading.lastDecision?.vote
-              ? `${lastActionOf(reading, settlement, text)} · ${reading.lastDecision.vote.for}–${reading.lastDecision.vote.against}`
+              ? `${policyPathLastAction(reading, settlement, text)} · ${reading.lastDecision.vote.for}–${reading.lastDecision.vote.against}`
               : '—',
             // The numbers ride as parameters, not as a sentence built here: the template stays in the
             // copy table and the callsite only formats what it already knows.
