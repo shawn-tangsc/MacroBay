@@ -34,6 +34,9 @@ describe('get_policy_path capability tool', () => {
       timeoutMs: 5_000
     })
     expect(policyPathTool.inputSchema).toMatchObject({ required: ['asOf'], additionalProperties: false })
+    expect(policyPathTool.description).toContain('expectationBp')
+    expect(policyPathTool.description).toContain('五档完整分布')
+    expect(policyPathTool.description).toContain('24h/7d')
   })
 
   it('answers with the same reading the panel shows and names the price caveat', async () => {
@@ -52,6 +55,50 @@ describe('get_policy_path capability tool', () => {
     expect(result.reading.probability).not.toHaveProperty('series')
     expect(result.reading.probability).not.toHaveProperty('seriesTruncated')
     expect(result.reading.probability).toMatchObject({ outcome: 'hike-25', value: 0.71 })
+  })
+
+  it('补期望水平 expectationBp（用现有 expectationBp 算法算序列末点，五档完整分布一并保留）', async () => {
+    withReading(reading)
+    const result = await handleGetPolicyPath({ asOf: '2026-10-30T15:01:00.000Z' }) as {
+      reading: { probability?: Record<string, unknown> }
+    }
+    // 0.28*0 + 0.71*25 + 0.01*(-25) = 17.5bp
+    expect(result.reading.probability).toMatchObject({
+      outcome: 'hike-25', value: 0.71, expectationBp: 17.5
+    })
+    const distribution = {
+      'no-change': 0.2, 'hike-25': 0.3, 'hike-50-plus': 0.1, 'cut-25': 0.3, 'cut-50-plus': 0.1
+    }
+    withReading({
+      ...reading,
+      probability: { venue: 'polymarket', outcome: 'hike-25', value: 0.3, asOf: '2026-10-30T15:00:00.000Z', distribution }
+    })
+    const withDistribution = await handleGetPolicyPath({ asOf: '2026-10-30T15:01:00.000Z' }) as {
+      reading: { probability?: Record<string, unknown> }
+    }
+    // 0.3*25 + 0.1*50 + 0.3*(-25) + 0.1*(-50) = 0
+    expect(withDistribution.reading.probability).toMatchObject({ expectationBp: 0, distribution })
+  })
+
+  it('下一场会议的盘口同样去掉逐点序列并补期望水平', async () => {
+    withReading({
+      ...reading,
+      followingMeeting: {
+        meetingDate: '2027-01-27',
+        probability: {
+          venue: 'polymarket', outcome: 'no-change', value: 0.6, asOf: '2026-10-30T15:00:00.000Z',
+          series: [
+            { at: '2026-10-30T15:00:00.000Z', values: { 'no-change': 0.6, 'hike-25': 0.4, 'hike-50-plus': 0, 'cut-25': 0, 'cut-50-plus': 0 } }
+          ]
+        }
+      }
+    })
+    const result = await handleGetPolicyPath({ asOf: '2026-10-30T15:01:00.000Z' }) as {
+      reading: { followingMeeting?: { probability: Record<string, unknown>; meetingDate: string } }
+    }
+    expect(result.reading.followingMeeting?.meetingDate).toBe('2027-01-27')
+    expect(result.reading.followingMeeting?.probability).not.toHaveProperty('series')
+    expect(result.reading.followingMeeting?.probability).toMatchObject({ outcome: 'no-change', expectationBp: 10 })
   })
 
   it('marks a missing 24h change and a stale SEP meeting as caveats', async () => {

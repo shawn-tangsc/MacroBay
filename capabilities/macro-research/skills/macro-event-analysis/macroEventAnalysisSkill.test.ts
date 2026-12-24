@@ -98,7 +98,8 @@ describe('辰龙 skill v2 的取数与边界', () => {
    * 机构预期数据库、中性利率）。写进要求就是让模型写一屏「拿不到」。
    */
   it('never asks for data this platform does not have', () => {
-    for (const unsupported of ['点阵图', 'JGB', 'YCC', '信用脉冲', '机构预期数据库', 'SEP', '中性利率读数']) {
+    // SEP 现在由 get_policy_path 提供（2026-12-24 用户定：政策路径保留 SEP），不再列为不存在的读数。
+    for (const unsupported of ['点阵图', 'JGB', 'YCC', '信用脉冲', '机构预期数据库', '中性利率读数']) {
       // 「没有中性利率读数」这句是**缺口说明**，允许出现；其余一律不许出现在要求里。
       if (unsupported === '中性利率读数') continue
       expect(SKILL, `搬进了平台没有的数据：${unsupported}`).not.toContain(unsupported)
@@ -130,13 +131,25 @@ describe('辰龙 skill v2 的取数顺序', () => {
     expect(SKILL).toContain('没有浏览器驱动')
   })
 
-  it('keeps web-sourced numbers out of the body, and sends them to the gap list instead', () => {
-    expect(SKILL).toContain('正文里的数字只能来自这里')
-    expect(SKILL).toContain('联网拿到的数字没有 `evidenceRef`')
-    expect(SKILL).toContain('这次本机库没有这项读数，联网取到的数字不入正文')
+  it('allows tool-fetched readings in the body with source/as-of, marks them unchecked, and keeps web numbers as external only', () => {
+    expect(SKILL).toContain('工具取到、但不在冻结快照里的数字照常写进正文')
+    expect(SKILL).toContain('unchecked')
+    expect(SKILL).toContain('不会因此回问、拦截或要求删改')
+    expect(SKILL).toContain('不能冒充实际值 / 预期 / 前值')
     // 二手来源的要价：来源名 + 时刻 + 链接，缺一不采信。
     expect(SKILL).toContain('必须写清来源名与时刻')
     expect(SKILL).toContain('不给链接的不采信')
+  })
+
+  it('tells the model to call the six read-only tools when the frozen slice is not enough', () => {
+    expect(SKILL).toContain('本机库的六个只读工具')
+    expect(SKILL).toContain('按需调用')
+    expect(SKILL).toContain('写明工具来源与读数截至时刻')
+    expect(SKILL).toContain('一年区间')
+    expect(SKILL).toContain('当前值一年分位')
+    expect(SKILL).toContain('单日变动一年分位')
+    expect(SKILL).toContain('期望水平（bp）')
+    expect(SKILL).toContain('离岸人民币')
   })
 
   it('names every web failure so a gap is never silent', () => {
