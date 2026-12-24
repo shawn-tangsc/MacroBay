@@ -126,7 +126,7 @@ describe('申猴 · 情报黑市复核修改', () => {
     expect(vi.getTimerCount()).toBe(0)
     expect(raf).not.toHaveBeenCalled()
     expect(el.querySelectorAll('.dep .term .caret')).toHaveLength(0)
-    expect(el.querySelectorAll('.top .pill')).toHaveLength(1)
+    expect(el.querySelectorAll('.top .pill')).toHaveLength(0)
 
     act(() => { vi.advanceTimersByTime(7000) })
     expect(el.querySelector('.slip.front')).toBeNull()
@@ -146,14 +146,18 @@ describe('申猴 · 情报黑市复核修改', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('忙态热点状态语剥前导 #（复用同一文案口径，不出现 ##）', async () => {
+  it('热点状态语按归属青尾 + 待命（无真实任务状态不写正在盯榜），流转线只留青尾 盯榜', async () => {
     const el = await renderElement(pageElement())
     act(() => { vi.advanceTimersByTime(3400) })
     expect(el.querySelector('.slip.front')?.classList.contains('hot')).toBe(true)
     const status = el.querySelector('.monkey-status span:last-child')?.textContent ?? ''
     const tag = bazaarFixtureSnapshot.hotTopics[0]!.tag
-    expect(status).toBe(`申猴盯热点 #1：${tag.replace(/^#/u, '')}`)
-    expect(status).not.toContain('##')
+    expect(status).toBe(`待命：${tag}`)
+    expect(status).not.toContain('正在')
+    expect(status).not.toContain('申猴盯热点')
+    expect(el.querySelector('.monkey-status .who-mini')?.textContent).toBe('青尾')
+    expect(el.querySelector('.slip.front .scan')?.textContent).toBe('青尾 · 待命')
+    expect(el.querySelector('.flow-label')?.textContent).toBe('青尾 盯榜')
   })
 
   it('忙态连推 6×3400ms：热点切到未判读新闻不崩溃，卡片无终端区', async () => {
@@ -306,9 +310,9 @@ describe('申猴 · 情报黑市复核修改', () => {
     }))
     expect(el.querySelector('.mi-bazaar.mi-bazaar-page')).not.toBeNull()
     expect(el.querySelector('.top')?.textContent ?? '').toContain('申猴 · 情报黑市')
-    expect(el.querySelector('.top .pill')?.textContent).toBe('BUSY · 班组在动')
+    expect(el.querySelector('.top .pill')).toBeNull()
     expect(el.querySelectorAll('.hot-card')).toHaveLength(5)
-    expect(el.querySelector('.mi-bazaar-page')?.getAttribute('data-task')).toBe('busy')
+    expect(el.querySelector('.mi-bazaar-page')?.getAttribute('data-task')).toBeNull()
     expect(vi.getTimerCount()).toBeGreaterThan(0)
     act(() => { vi.advanceTimersByTime(3400) })
     expect(el.querySelector('.slip.front .st')?.textContent).toBe(bazaarFixtureSnapshot.hotTopics[0]!.tag)
@@ -328,8 +332,8 @@ describe('申猴 · 情报黑市复核修改', () => {
       onClose: () => undefined, client: fixture.client, boardClient: fixture.boardClient,
       bloggerClient: fixture.bloggerClient
     }))
-    expect(surface.querySelector('.mi-bazaar--surface')?.getAttribute('data-task')).toBe('busy')
-    expect(surface.querySelector('.side-drawer__body .top .pill')?.textContent).toBe('BUSY · 班组在动')
+    expect(surface.querySelector('.mi-bazaar--surface')?.getAttribute('data-task')).toBeNull()
+    expect(surface.querySelector('.side-drawer__body .top .pill')).toBeNull()
     expect(surface.querySelector('.side-drawer__header h2')?.textContent ?? '').toContain('申猴 · 情报黑市')
     expect(surface.querySelector('.side-drawer__body .brand h1')).toBeNull()
     expect(surface.querySelector('.side-drawer__body .brand .brand-title')?.tagName).toBe('DIV')

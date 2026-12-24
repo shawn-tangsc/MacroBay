@@ -141,6 +141,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
     return () => { clearTimeout(timer) }
   }, [deck.leaving])
 
+  const newsRunning = live.news.items.some((item) => item.autoAnalysis?.state === 'pending' && item.autoAnalysis.runStatus === 'running')
   const hasSelectable = (live.news.state === 'available' && live.news.items.length > 0)
     || (live.hot.state === 'available' && hotSorted.length > 0)
     || (live.bloggers.state === 'available' && live.bloggers.items.length > 0)
@@ -236,6 +237,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
             resolveText={resolveText}
             as={topBarAs}
             brandHeading={brandHeading}
+            running={newsRunning}
             {...(onOpenSettings === undefined ? {} : { onOpenSettings })}
           />
           {main}
@@ -260,7 +262,7 @@ export type BazaarPageProps = Readonly<{
 export function BazaarPage(props: BazaarPageProps): ReactElement {
   const { resolveText, time, topBarAs = 'header', client, boardClient, bloggerClient, onOpenSettings } = props
   return (
-    <div className="mi-bazaar mi-bazaar-page" data-task="busy">
+    <div className="mi-bazaar mi-bazaar-page">
       <BazaarScreen
         resolveText={resolveText}
         time={time}

@@ -15,7 +15,7 @@ export const bazaarText = {
       sub: '观潮 / MacroBay · {count} 个新闻源 · 热点另榜'
     },
     pill: {
-      busy: 'BUSY · 班组在动'
+      running: '申猴 · 正在分析'
     },
     settings: {
       open: '情报黑市设置'
@@ -43,28 +43,25 @@ export const bazaarText = {
     },
     stage: {
       monkey: '申猴',
-      statusNews: '申猴判读：{title}',
-      statusHot: '申猴盯热点 #{rank}：{tag}',
-      statusHotPrefix: '申猴盯热点 ',
-      statusHotRank: '#{rank}',
-      statusHotSuffix: '：{tag}',
+      idle: '待命',
+      stateUnknown: '状态未知',
+      statusPattern: '{state}：{subject}',
       flowQing: '青尾 取数',
       flowMo: '墨尾 提炼',
       flowMonkey: '申猴 终审',
+      flowQingWatch: '青尾 盯榜',
       arrow: '→',
       deputyQing: '青尾',
       deputyMo: '墨尾',
       roleQing: '取数 · zodiac-monkey-fetch',
-      roleMo: '提炼 · zodiac-monkey-digest',
-      busyQing: '正在取数',
-      busyMo: '正在提炼'
+      roleMo: '提炼 · zodiac-monkey-digest'
     },
     slip: {
       hot: '热点 #{rank}',
       captured: '抓取 {time}',
-      scanHot: '申猴盯榜',
+      scanPattern: '{who} · {state}',
+      blogger: '博主帖',
       news: '舆情',
-      scanNews: '申猴判读中',
       importance: '重要性 {n}',
       discussing: '讨论 {n}'
     },
@@ -222,7 +219,7 @@ export const bazaarText = {
       sub: 'MacroBay · {count} news sources · hot topics on a separate board'
     },
     pill: {
-      busy: 'BUSY · Crew working'
+      running: 'Monkey · Analysing'
     },
     settings: {
       open: 'Intelligence settings'
@@ -250,28 +247,25 @@ export const bazaarText = {
     },
     stage: {
       monkey: 'Monkey',
-      statusNews: 'Monkey reading: {title}',
-      statusHot: 'Monkey watching hot topic #{rank}: {tag}',
-      statusHotPrefix: 'Monkey watching hot topic ',
-      statusHotRank: '#{rank}',
-      statusHotSuffix: ': {tag}',
+      idle: 'Idle',
+      stateUnknown: 'Status unknown',
+      statusPattern: '{state}: {subject}',
       flowQing: 'Qingwei · Fetch',
       flowMo: 'Mowei · Distill',
       flowMonkey: 'Monkey final review',
+      flowQingWatch: 'Qingwei · Watching the board',
       arrow: '→',
       deputyQing: 'Qingwei',
       deputyMo: 'Mowei',
       roleQing: 'Fetch · zodiac-monkey-fetch',
-      roleMo: 'Distill · zodiac-monkey-digest',
-      busyQing: 'Fetching',
-      busyMo: 'Distilling'
+      roleMo: 'Distill · zodiac-monkey-digest'
     },
     slip: {
       hot: 'Hot topic #{rank}',
       captured: 'Captured {time}',
-      scanHot: 'Monkey watching the board',
+      scanPattern: '{who} · {state}',
+      blogger: 'Blogger post',
       news: 'Sentiment',
-      scanNews: 'Monkey reading',
       importance: 'Importance {n}',
       discussing: 'Discussions {n}'
     },

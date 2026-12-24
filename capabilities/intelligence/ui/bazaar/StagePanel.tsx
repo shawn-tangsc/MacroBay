@@ -1,10 +1,12 @@
 import type { ReactElement } from 'react'
 
 import {
+  bazaarAnalysisTag,
   bazaarKey,
   bazaarNewsKindText,
   bazaarSourceText,
   formatBazaarNumber,
+  type BazaarAnalysisTagTone,
   type BazaarDeckItem,
   type BazaarResolveText
 } from './bazaarModel'
@@ -25,6 +27,59 @@ export type StagePanelProps = Readonly<{
   time: BazaarTime
 }>
 
+type StageTone = BazaarAnalysisTagTone | 'idle' | 'unknown'
+type StageOwner = 'monkey' | 'qing' | 'mo'
+
+type StageState = Readonly<{
+  owner: StageOwner
+  ownerName: string
+  tone: StageTone
+  state: string
+  subject: string
+  /** 只有未触发带原因（hover / aria），不上屏。 */
+  title?: string
+  aria?: string
+}>
+
+/**
+ * 当前条目在舞台上的归属与真实状态：
+ * 舆情看 autoAnalysis（无值/未知 → 状态未知，不推断）；热点/博主帖暂无真实任务读口 → 待命。
+ */
+function stageStateOf(item: BazaarDeckItem, t: BazaarResolveText): StageState {
+  if (item.kind === 'hot') {
+    return {
+      owner: 'qing',
+      ownerName: t(bazaarKey('stage.deputyQing')),
+      tone: 'idle',
+      state: t(bazaarKey('stage.idle')),
+      subject: item.item.tag
+    }
+  }
+  const tag = bazaarAnalysisTag(item.item.autoAnalysis, t)
+  if (tag === null) {
+    return {
+      owner: 'monkey',
+      ownerName: t(bazaarKey('stage.monkey')),
+      tone: 'unknown',
+      state: t(bazaarKey('stage.stateUnknown')),
+      subject: item.item.title
+    }
+  }
+  return {
+    owner: 'monkey',
+    ownerName: t(bazaarKey('stage.monkey')),
+    tone: tag.tone,
+    state: tag.label,
+    subject: item.item.title,
+    ...(tag.title === null ? {} : { title: tag.title }),
+    aria: tag.aria
+  }
+}
+
+function scanTextOf(state: StageState, t: BazaarResolveText): string {
+  return t(bazaarKey('slip.scanPattern'), { who: state.ownerName, state: state.state })
+}
+
 function SlipContent(props: Readonly<{
   item: BazaarDeckItem
   hotCapturedAt: string
@@ -32,6 +87,7 @@ function SlipContent(props: Readonly<{
   time: BazaarTime
 }>): ReactElement {
   const { item, hotCapturedAt, resolveText: t, time } = props
+  const state = stageStateOf(item, t)
   if (item.kind === 'hot') {
     const hot = item.item
     const dash = t(bazaarKey('common.dash'))
@@ -40,7 +96,7 @@ function SlipContent(props: Readonly<{
         <div className="sh">
           <span className="k">{t(bazaarKey('slip.hot'), { rank: hot.rank })}</span>
           <span>{t(bazaarKey('slip.captured'), { time: time.dateTime(hotCapturedAt) })}</span>
-          <span className="scan">{t(bazaarKey('slip.scanHot'))}</span>
+          <span className={`scan tone-${state.tone}`}>{scanTextOf(state, t)}</span>
         </div>
         <div className="st">{hot.tag}</div>
         <div className="sf">
@@ -60,7 +116,7 @@ function SlipContent(props: Readonly<{
       <div className="sh">
         <span className="k">{t(bazaarKey('slip.news'))}</span>
         <span>{sourceLine}</span>
-        <span className="scan">{t(bazaarKey('slip.scanNews'))}</span>
+        <span className={`scan tone-${state.tone}`}>{scanTextOf(state, t)}</span>
       </div>
       <div className="st">{news.title}</div>
       {kind === '' ? null : <div className="sf"><span className="badge-kind">{kind}</span></div>}
@@ -108,20 +164,28 @@ function Deck(props: Readonly<{
   )
 }
 
-/** 左班组舞台：立绘 + 全息盘 + 情报条卡堆 + 申猴状态 + 流转标签 + 青尾/墨尾终端。 */
+/** 左班组舞台：立绘 + 全息盘 + 情报条卡堆 + 当前条目归属/真实状态 + 职责图例 + 青尾/墨尾终端。 */
 export function StagePanel(props: StagePanelProps): ReactElement {
   const { reducedMotion, active, deckItems, deckIndex, leaving, transition, hotCapturedAt, resolveText: t, time } = props
   const length = deckItems.length
   const current = length === 0 ? undefined : deckItems[deckIndex % length]
   const title = current === undefined ? '' : current.kind === 'hot' ? current.item.tag : current.item.title
   const animating = !reducedMotion && active
-  const status = current === undefined
-    ? ''
-    : current.kind === 'hot'
-      ? <>{t(bazaarKey('stage.statusHotPrefix'))}<b>{t(bazaarKey('stage.statusHotRank'), { rank: current.item.rank })}</b>{t(bazaarKey('stage.statusHotSuffix'), { tag: current.item.tag.replace(/^#/u, '') })}</>
-      : t(bazaarKey('stage.statusNews'), { title: current.item.title })
-  const qingStatus = t(bazaarKey('stage.busyQing'))
-  const moStatus = t(bazaarKey('stage.busyMo'))
+  const state = current === undefined ? undefined : stageStateOf(current, t)
+  const status = state === undefined ? '' : t(bazaarKey('stage.statusPattern'), { state: state.state, subject: state.subject })
+  const ownerName = state?.ownerName ?? t(bazaarKey('stage.monkey'))
+  const idle = t(bazaarKey('stage.idle'))
+  const flow = current?.kind === 'hot'
+    ? <span>{t(bazaarKey('stage.flowQingWatch'))}</span>
+    : (
+      <>
+        <span>{t(bazaarKey('stage.flowQing'))}</span>
+        <i>{t(bazaarKey('stage.arrow'))}</i>
+        <span>{t(bazaarKey('stage.flowMo'))}</span>
+        <i>{t(bazaarKey('stage.arrow'))}</i>
+        <span>{t(bazaarKey('stage.flowMonkey'))}</span>
+      </>
+    )
   return (
     <aside className="stage-panel">
       <StageCanvas animate={animating} reducedMotion={reducedMotion} />
@@ -137,38 +201,44 @@ export function StagePanel(props: StagePanelProps): ReactElement {
         </div>
         <Deck deckItems={deckItems} deckIndex={deckIndex} leaving={leaving} transition={transition} hotCapturedAt={hotCapturedAt} resolveText={t} time={time} />
       </div>
-      <div className="monkey-status">
+      <div
+        className="monkey-status"
+        data-state={state?.tone ?? 'unknown'}
+        data-owner={state?.owner ?? 'monkey'}
+        {...(state?.title === undefined ? {} : { title: state.title })}
+      >
         <span className="dot" />
-        <span className="who-mini">{t(bazaarKey('stage.monkey'))}</span>
-        <span>{status}</span>
+        <span className="who-mini">{ownerName}</span>
+        <span
+          {...(state?.title === undefined ? {} : { title: state.title })}
+          {...(state?.aria === undefined ? {} : { 'aria-label': state.aria })}
+        >
+          {status}
+        </span>
       </div>
-      <div className="flow-label">
-        <span>{t(bazaarKey('stage.flowQing'))}</span>
-        <i>{t(bazaarKey('stage.arrow'))}</i>
-        <span>{t(bazaarKey('stage.flowMo'))}</span>
-        <i>{t(bazaarKey('stage.arrow'))}</i>
-        <span>{t(bazaarKey('stage.flowMonkey'))}</span>
-      </div>
+      <div className="flow-label">{flow}</div>
       <div className="deputies">
         <DeputyTerminal
           who="qing"
           name={t(bazaarKey('stage.deputyQing'))}
           role={t(bazaarKey('stage.roleQing'))}
-          status={qingStatus}
+          status={idle}
           title={title}
           animate={animating}
           reducedMotion={reducedMotion}
           slot={0}
+          idle
         />
         <DeputyTerminal
           who="mo"
           name={t(bazaarKey('stage.deputyMo'))}
           role={t(bazaarKey('stage.roleMo'))}
-          status={moStatus}
+          status={idle}
           title={title}
           animate={animating}
           reducedMotion={reducedMotion}
           slot={1}
+          idle
         />
       </div>
     </aside>
