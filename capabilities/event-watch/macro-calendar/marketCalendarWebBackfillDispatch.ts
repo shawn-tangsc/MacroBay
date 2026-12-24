@@ -14,8 +14,6 @@ import {
 } from '@capabilities/event-watch/browser'
 import { calendarStandardTablePolicy } from '@capabilities/event-watch/browser'
 import { oxDivisionTaskKeyOf } from './marketCalendarWebMetadataTick'
-import { calendarEvidenceGroupPolicy } from './calendarEvidenceGroup'
-import { attachEvidenceGroups, type ManualEvidenceGroupPort } from './calendarEvidenceGroupAttach'
 import type { EvidenceTaskRecorder } from '../contracts/calendarTaskPorts'
 import { recordDispatchedAttempt } from './marketCalendarWebBackfillRecord'
 
@@ -83,11 +81,6 @@ export type WebBackfillTickOutcome = Readonly<{
      * 「判断过」与「没看」因此能分开。
      */
     push?: import('./marketCalendarWebBackfillPush').CalendarValueFilledPushOutcome
-    /**
-     * 这一条手动派时建的群（没有就是自动派的：殿上那行不写「值在群里」）。
-     * 从队列行带出来，**与 push 是两个独立的轴**：群名是「人在群里等」，push 是「读者收到了没有」。
-     */
-    groupName?: string
     /** 补到的那个值（只有 found 才有）：W7 的指针要能看出补的是多少。 */
     value?: string
     /** 进入「不再重试」那一档（任务链据此收终态）；补到值时的来源域名（摘要写「值已写入，来自 <域名>」）。 */
@@ -220,8 +213,6 @@ export async function runWebBackfillTick(
       & Readonly<{ evidenceTask?: EvidenceTaskRecorder }>
     /** 小弟实体：派前 `ensureTask`（读者手动派的那几条入队时已建好，这里复用它）、跑完 `settle`。 */
     members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
-    /** 建群口（旁路）。自动拍默认不建群：开关在 calendarEvidenceGroupPolicy 一处。 */
-    requestGroup?: ManualEvidenceGroupPort
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }
     & WebBackfillPushDeps>
 ): Promise<WebBackfillTickOutcome> {
@@ -248,7 +239,6 @@ async function dispatchOne(
   database: DatabaseSync,
   nowMs: number,
   input: Readonly<{ now: () => Date; askAnalyst: WebBackfillAnalyst; timeoutMs?: number
-    requestGroup?: ManualEvidenceGroupPort
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
     & WebBackfillPushDeps
 ): Promise<Readonly<{ first?: NonNullable<WebBackfillTickOutcome['dispatched']>; closed: number }>> {
@@ -268,29 +258,8 @@ async function dispatchOne(
         { valueKey: row.valueKey, measure: row.measure, stage: 'due' })
       continue
     }
-    /**
-     * 后台自动派单**默认不建群**（用户 2026-12-12：一小时六拍会把侧栏撑满，群里也没有活人交接）。
-     * 开关只在 `calendarEvidenceGroupPolicy.groupsForScheduledBackfill` 一处；开着但没接线只落一行日志，
-     * 不许因为「建不了群」把这一拍放掉。
-     */
-    let groupName = row.groupName
-    if (groupName === undefined && calendarEvidenceGroupPolicy.groupsForScheduledBackfill) {
-      if (input.requestGroup === undefined) {
-        input.log?.('warn', 'macro-calendar.evidence-group.groups-not-available', { objectKey: row.valueKey })
-      } else {
-        // 群在干活之前就建好（人进群时活还在跑），不是事后补一个空群。
-        // 任务身份与手动派单两侧同一拼法（`taskKey`），重放/重启落回同一条任务链。
-        const requestKey = oxDivisionTaskKeyOf({ field: row.measure, eventKey: row.valueKey })
-        const [created] = await attachEvidenceGroups(database, [{ requestKey, valueKey: row.valueKey }],
-          { requestGroup: input.requestGroup, now: new Date(nowMs) })
-        if (created?.state === 'created') groupName = created.groupName
-      }
-    }
     const outcome = await dispatchRow(database, row, nowMs, input, closedRef)
-    if (outcome !== undefined && first === undefined) {
-      first = Object.freeze({ ...outcome,
-        ...(groupName === undefined ? {} : { groupName }) })
-    }
+    if (outcome !== undefined && first === undefined) first = outcome
   }
   return Object.freeze({ ...(first === undefined ? {} : { first }), closed: closedRef.count })
 }
@@ -301,7 +270,6 @@ async function dispatchRow(
   nowMs: number,
   input: Readonly<{ now: () => Date; askAnalyst: WebBackfillAnalyst; timeoutMs?: number
     members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
-    requestGroup?: ManualEvidenceGroupPort
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
     & WebBackfillPushDeps,
   closedRef: { count: number }

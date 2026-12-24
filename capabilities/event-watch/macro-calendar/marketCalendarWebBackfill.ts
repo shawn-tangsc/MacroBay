@@ -200,15 +200,6 @@ export function ensureWebBackfillTables(database: DatabaseSync): void {
   }
 }
 
-/** 把群名写到这一条任务上（手动派单才写；失败只记日志，不影响取证）。 */
-export function setWebBackfillGroupName(database: DatabaseSync, input: Readonly<{
-  valueKey: string; measure: string; groupName: string
-}>): void {
-  ensureWebBackfillTables(database)
-  database.prepare(`update ${EVENTS} set group_name = ? where value_key = ? and measure = ?`)
-    .run(input.groupName, input.valueKey, input.measure)
-}
-
 /**
  * 入队：**同一 (valueKey, measure) 只排一次**；已在队里的不动（`due_at` 改一次等于改历史）。
  * 返回真正新增的行数——扫描方据此打日志，不住在调用点自己算。

@@ -347,7 +347,7 @@ export { toUtcIsoFromOfficialEasternTime } from './macro-calendar/macroCalendarT
 export { eventPairVerdict } from './macro-calendar/marketCalendarEventPairing'
 export { marketCalendarObservationEventKey, marketCalendarObservationPolicy, normalizeMarketCalendarEvent, readMarketCalendarObservations } from './macro-calendar/marketCalendarObservationNormalization'
 export type { MacroCalendarProviderObservation, MacroCalendarProviderObservationSet } from './macro-calendar/marketCalendarObservationNormalization'
-export { domainOfSourceUrl, dueWebBackfill, enqueueWebBackfill, ensureWebBackfillTables, nextWebBackfillAttemptAt, recordWebBackfillAttempt, setWebBackfillGroupName, webBackfillAlternates, webBackfillEligibility, webBackfillScope, webBackfillSnippetMaximum, withoutWebBackfillActuals, writeWebBackfillValue } from './macro-calendar/marketCalendarWebBackfill'
+export { domainOfSourceUrl, dueWebBackfill, enqueueWebBackfill, ensureWebBackfillTables, nextWebBackfillAttemptAt, recordWebBackfillAttempt, webBackfillAlternates, webBackfillEligibility, webBackfillScope, webBackfillSnippetMaximum, withoutWebBackfillActuals, writeWebBackfillValue } from './macro-calendar/marketCalendarWebBackfill'
 export type { WebBackfillRelease, WebBackfillRow, WebBackfillWriteInput } from './macro-calendar/marketCalendarWebBackfill'
 export { createNarwhalCalendarAssembly, narwhalCalendarCredentialRef } from './macro-calendar/narwhal-calendar/narwhalCalendarAssembly'
 export { narwhalCalendarSweepPolicy, narwhalCalendarTickPolicy } from './macro-calendar/narwhal-calendar/narwhalCalendarJob'

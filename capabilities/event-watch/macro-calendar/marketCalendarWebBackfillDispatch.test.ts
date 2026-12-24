@@ -434,7 +434,7 @@ describe('写回闸门仍然有效', () => {
  * **群名与推送是两条独立的轴**（架构师 2026-12-11）：手动派的那一条失败时殿上要写
  * 「值在群里：<群名>」；自动每 10 分钟一拍不建群，殿行里就不该出现这个键。
  */
-describe('手动派单建的群：只随手动那一行走', () => {
+describe('队列里残留的群名不再进入 W7', () => {
   const seedWithGroup = (db: DatabaseSync): void => {
     ensureWebBackfillTables(db)
     db.prepare(`insert into mi_calendar_web_backfill
@@ -452,23 +452,6 @@ describe('手动派单建的群：只随手动那一行走', () => {
     const entry = workLog.webBackfillRecorded.mock.calls[0][0] as Record<string, unknown>
     expect(entry).toMatchObject({ state: 'skipped', reasonCode: 'not-found' })
     expect('groupName' in entry, '群这条线已关：摘要里不许再出现群').toBe(false)
-    db.close()
-  })
-
-  it('自动每 10 分钟拍出去的：零次建群请求（开关默认关，`calendarEvidenceGroupPolicy` 一处）', async () => {
-    const db = database()
-    const requestGroup = vi.fn(async () => ({ state: 'created' as const, groupName: '取证·不该建' }))
-    const log = vi.fn()
-    const workLog = { webBackfillRecorded: vi.fn((_: unknown) => true) }
-    await runWebBackfillTick(db, { now: () => minutesAfter(11), askAnalyst: async () => foundReply(),
-      workLog, requestGroup, log })
-
-    expect(requestGroup, '自动拍不建群：群里没有活人在交接，一小时六拍会把侧栏撑满').not.toHaveBeenCalled()
-    expect(log.mock.calls.map((call) => call.slice(0, 2).join(':')))
-      .not.toContain('info:macro-calendar.evidence-group.created')
-    const row = db.prepare(`select group_name from mi_calendar_web_backfill
-      where value_key = ? and measure = 'actual'`).get(valueKey) as { group_name: string | null }
-    expect(row.group_name).toBeNull()
     db.close()
   })
 

@@ -90,7 +90,7 @@ export function registerMacroEconomicCalendarIpc(
       members?: Pick<import('../oxDivisionMemberStore').OxDivisionMemberStore, 'ensureTask'>
       /** 任务链写口（`calendar-evidence:<requestKey>`）。 */
       evidenceTask?: import('../../contracts/calendarTaskPorts').EvidenceTaskRecorder
-      log?: import('../calendarEvidenceGroupAttach').ManualBackfillLogFn }>
+      log?: import('../marketCalendarManualBackfill').ManualBackfillLogFn }>
   },
   blsEmploymentRefresh?: BlsEmploymentMvpRefreshService,
   blsEmploymentSchedule?: BlsScheduleAndValuesSyncWorkflow,

@@ -4,12 +4,8 @@ import { calendarStandardTablePolicy } from '@capabilities/event-watch/browser'
 import { tierOfMetricKey } from '@capabilities/event-watch/browser'
 import { officialSourceBackfillDurations, releaseTimeBackfillDurations, remainingAttempts } from '@capabilities/event-watch/browser'
 import {
-  enqueueWebBackfill, ensureWebBackfillTables, setWebBackfillGroupName, webBackfillScope, type WebBackfillRow
+  enqueueWebBackfill, ensureWebBackfillTables, webBackfillScope, type WebBackfillRow
 } from '@capabilities/event-watch/browser'
-import {
-  recordEvidenceTaskSteps, type EvidenceGroupQueuedRow, type EvidenceGroupTask,
-  type ManualBackfillLogFn, type ManualEvidenceGroupPort
-} from './calendarEvidenceGroupAttach'
 import type { EvidenceTaskRecorder } from '../contracts/calendarTaskPorts'
 import { parseWebBackfillJson } from '@capabilities/event-watch/browser'
 import {
@@ -40,6 +36,8 @@ import {
  */
 
 /** 三行各对应一件可查的事（键与队列的 field / measure 一一对应；列表定义在契约里，只此一份）。 */
+export type ManualBackfillLogFn = (level: 'info' | 'warn', event: string, fields?: Record<string, unknown>) => void
+
 export const manualBackfillItems = calendarBackfillItems
 export type ManualBackfillItem = CalendarBackfillItem
 
@@ -400,15 +398,13 @@ export async function requestCalendarBackfill(
     readReleaseTime?: (eventKey: string) => Readonly<{ source?: string }> | undefined
     /** 小弟实体：派单当场建（读者按了就该在事业部看到它在干），跑完由 tick `settle`。 */
     members?: Pick<OxDivisionMemberStore, 'ensureTask'>
-    /** 手动派单才建的群（旁路：建群失败不影响取证）。 */
-    requestGroup?: ManualEvidenceGroupPort
-    /** 任务链（`calendar-evidence:<requestKey>`）：accepted → working（带群名）→ 终态。 */
+    /** 任务链（`calendar-evidence:<requestKey>`）：accepted → working → 终态。 */
     evidenceTask?: EvidenceTaskRecorder
     log?: ManualBackfillLogFn }>
 ): Promise<RequestCalendarBackfillResult> {
   const result = enqueueManualBackfill(database, input)
   await ensureMembersFor(result.queued, input.members, input.now)
-  await recordEvidenceTaskSteps(database, groupTasksOf(groupRowsOf(result.queued)), input)
+  recordQueuedEvidenceTaskSteps(result.queued, input)
   const state = calendarBackfillStateOf(database, { identity: input.identity, nowMs: input.now.getTime(),
     ...(input.readReleaseTime === undefined ? {} : { readReleaseTime: input.readReleaseTime }) })
   return Object.freeze({ ...state, enqueued: result.enqueued })
@@ -419,33 +415,33 @@ export async function requestTodayBackfill(
   database: DatabaseSync, input: Readonly<{ now: Date
     /** 同上：这一批当场建小弟，事业部立刻能看到有几条在干。 */
     members?: Pick<OxDivisionMemberStore, 'ensureTask'>
-    /** 每条值各建一个群（一任务一群）；群名按那一条事件的显示名。 */
-    requestGroup?: ManualEvidenceGroupPort
-    /** 任务链：每条值一行 accepted → working（带群名）。 */
+    /** 任务链：每条值一行 accepted → working。 */
     evidenceTask?: EvidenceTaskRecorder
     log?: ManualBackfillLogFn }>
 ): Promise<RequestTodayBackfillResult> {
   const result = enqueueTodayMissingBackfill(database, input)
   await ensureMembersFor(result.queued, input.members, input.now)
-  await recordEvidenceTaskSteps(database, groupTasksOf(groupRowsOf(result.queued)), input)
+  recordQueuedEvidenceTaskSteps(result.queued, input)
   return Object.freeze({ state: 'queued', enqueued: result.enqueued })
 }
 
 
-/** 建群只看「派了什么、哪条事件」：从入队条目里取这三段，不把整个条目搬过去。 */
-function groupRowsOf(queued: readonly ManualBackfillQueuedEntry[]): readonly EvidenceGroupQueuedRow[] {
-  return queued.map((entry) => Object.freeze({ item: entry.item, taskKey: entry.taskKey,
-    countryCode: entry.identity.countryCode, metricKey: entry.identity.metricKey,
-    periodKey: entry.identity.periodKey, ...(entry.eventName === undefined ? {} : { eventName: entry.eventName }) }))
-}
-
-/** 一任务一群：每一条值各一条任务（只查时刻/官网的那几条不建群，群里没人在等一个值）。 */
-function groupTasksOf(rows: readonly EvidenceGroupQueuedRow[]): readonly EvidenceGroupTask[] {
-  return rows.filter((row) => row.item === 'consensus').map((row) => Object.freeze({
-    requestKey: row.taskKey,
-    valueKey: `${row.countryCode}|${row.metricKey}|${row.periodKey}`,
-    periodKey: row.periodKey,
-    ...(row.eventName === undefined ? {} : { eventName: row.eventName }) }))
+/** 每条共识任务记 accepted → working 两行（建群已删；任务链本身保留）。 */
+function recordQueuedEvidenceTaskSteps(
+  queued: readonly ManualBackfillQueuedEntry[],
+  input: Readonly<{ now: Date; evidenceTask?: EvidenceTaskRecorder }>
+): void {
+  const tasks = queued.filter((entry) => entry.item === 'consensus')
+  if (tasks.length === 0 || input.evidenceTask === undefined) return
+  const occurredAt = input.now.toISOString()
+  for (const entry of tasks) {
+    const valueKey = `${entry.identity.countryCode}|${entry.identity.metricKey}|${entry.identity.periodKey}`
+    input.evidenceTask({ requestKey: entry.taskKey, status: 'running', step: 'accepted', occurredAt, objectKey: valueKey })
+  }
+  for (const entry of tasks) {
+    const valueKey = `${entry.identity.countryCode}|${entry.identity.metricKey}|${entry.identity.periodKey}`
+    input.evidenceTask({ requestKey: entry.taskKey, status: 'running', step: 'working', occurredAt, objectKey: valueKey })
+  }
 }
 
 /**

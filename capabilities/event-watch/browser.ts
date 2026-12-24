@@ -154,7 +154,7 @@ export { decisionEventMetricKeyForTitleKey, filterVisibleByTier, isDecisionEvent
 export { groupKeyOf, groupUnmappedByRelease } from './macro-calendar/marketCalendarUnmappedGrouping'
 export { displayValueFromJson, valueObjectFromJson } from './macro-calendar/marketCalendarValueEncoding'
 export type { WebBackfillRelease, WebBackfillRow, WebBackfillWriteInput } from './macro-calendar/marketCalendarWebBackfill'
-export { domainOfSourceUrl, dueWebBackfill, enqueueWebBackfill, ensureWebBackfillTables, nextWebBackfillAttemptAt, recordWebBackfillAttempt, setWebBackfillGroupName, webBackfillAlternates, webBackfillEligibility, webBackfillScope, webBackfillSnippetMaximum, withoutWebBackfillActuals, writeWebBackfillValue } from './macro-calendar/marketCalendarWebBackfill'
+export { domainOfSourceUrl, dueWebBackfill, enqueueWebBackfill, ensureWebBackfillTables, nextWebBackfillAttemptAt, recordWebBackfillAttempt, webBackfillAlternates, webBackfillEligibility, webBackfillScope, webBackfillSnippetMaximum, withoutWebBackfillActuals, writeWebBackfillValue } from './macro-calendar/marketCalendarWebBackfill'
 export { zeroXRouterSourceMetricMappings } from './macro-calendar/marketCalendarZeroXRouterSourceMappings'
 export type { MarketStructureDay, MarketStructureOverride, MarketStructureRange, MarketStructureRuleId } from './macro-calendar/marketStructureSchedule'
 export { isMarketStructureEvent, marketStructureEventKey, marketStructureEventKeys, marketStructureNamePriority, marketStructurePriorityOf, marketStructureRangeRules, marketStructureSchedule } from './macro-calendar/marketStructureSchedule'

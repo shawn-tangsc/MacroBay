@@ -7,7 +7,6 @@ import {
   manualBackfillItemsOf, requestCalendarBackfill, requestTodayBackfill
 } from '@capabilities/event-watch'
 import { calendarEventKeyOfIdentity } from '@capabilities/event-watch'
-import { evidenceGroupPortFromAskBot } from '@capabilities/event-watch'
 
 /**
  * **手动触发补采**（用户 2026-12-10；Chief 六条判据）。
@@ -268,114 +267,6 @@ describe('手动触发补采：进的是自动那条队列', () => {
 })
 
 /**
- * **一件事一个群**（用户 2026-12-11）：只有读者手动派的那一条建群，群名写进这一条任务；
- * 建群失败只是「群未建·原因」，**一次已经入队的取证照常跑**。自动那一拍根本不带这个口。
- */
-describe('手动派单才建群', () => {
-  const cpi = identity('US.CPI.NSA.YOY', '2026-11')
-
-  it('手动派一条 → 只请一次建群，群名写到这一条共识行上，名字用源标题', async () => {
-    const database = openDatabase()
-    const requestGroup = vi.fn(async (_: Readonly<{ eventName?: string; nowMs: number }>) =>
-      ({ state: 'created' as const, groupName: '取证·美国核心 CPI 年率' }))
-    const result = await requestCalendarBackfill(database, { identity: cpi, now: now(),
-      requestGroup, items: ['consensus'] })
-
-    expect(result.enqueued).toBe(1)
-    expect(requestGroup).toHaveBeenCalledTimes(1)
-    expect(requestGroup.mock.calls[0][0]).toMatchObject({ eventName: '美国核心 CPI 年率' })
-    const row = database.prepare(`select group_name from mi_calendar_web_backfill
-      where value_key = 'US|US.CPI.NSA.YOY|2026-11' and measure = 'consensus'`).get() as { group_name: string }
-    expect(row.group_name).toBe('取证·美国核心 CPI 年率')
-    database.close()
-  })
-
-  it('回执解析不出/超时 → 不写群名、只记一行原因，取证照常排队（不入队才算失败）', async () => {
-    const database = openDatabase()
-    const log = vi.fn()
-    const result = await requestCalendarBackfill(database, { identity: cpi, now: now(), log,
-      requestGroup: async () => ({ state: 'unavailable' as const, reason: 'group-reply-missing' }),
-      items: ['consensus'] })
-
-    expect(result.enqueued, '群没建成，取证仍要在队里').toBe(1)
-    const row = database.prepare(`select status, group_name from mi_calendar_web_backfill
-      where value_key = 'US|US.CPI.NSA.YOY|2026-11' and measure = 'consensus'`).get() as
-      { status: string; group_name: string | null }
-    expect(row).toMatchObject({ status: 'pending', group_name: null })
-    expect(log).toHaveBeenCalledWith('warn', 'macro-calendar.evidence-group.unavailable',
-      expect.objectContaining({ reason: 'group-reply-missing' }))
-    database.close()
-  })
-
-  it('只查时刻/官网（这一单没有值）→ 不建群：群里没人在等一个值', async () => {
-    const database = openDatabase()
-    const requestGroup = vi.fn(async () => ({ state: 'created' as const, groupName: '取证·不该出现' }))
-    const result = await requestCalendarBackfill(database, { identity: cpi, now: now(),
-      requestGroup, items: ['release-time'] })
-    expect(result.enqueued).toBe(1)
-    expect(requestGroup).not.toHaveBeenCalled()
-    database.close()
-  })
-
-  it('没接建群口 → 队列照旧（不建群不是失败）', async () => {
-    const database = openDatabase()
-    const result = await requestCalendarBackfill(database, { identity: cpi, now: now(), items: ['consensus'] })
-    expect(result.enqueued).toBe(1)
-    const row = database.prepare(`select group_name from mi_calendar_web_backfill`).get() as { group_name: string | null }
-    expect(row.group_name).toBeNull()
-    database.close()
-  })
-
-  it('「补今天缺的」一任务一群：3 条要补 → 3 次建群请求、3 行各带自己的群名', async () => {
-    const database = openDatabaseThreeEvents()
-    // 每次建群回一个带指标名的群名（真实那一侧由 calendarEvidenceGroup 按事件名生成）。
-    const requestGroup = vi.fn(async (input: Readonly<{ eventName?: string; nowMs: number }>) =>
-      ({ state: 'created' as const, groupName: `取证·${input.eventName ?? '00:30'}` }))
-    const result = await requestTodayBackfill(database, { now: now(), requestGroup })
-
-    expect(result).toMatchObject({ state: 'queued', enqueued: 3 })
-    expect(requestGroup, '一任务一群：三条要补就是三个群').toHaveBeenCalledTimes(3)
-    expect(requestGroup.mock.calls.map(([input]) => input.eventName).sort())
-      .toEqual(['美国 PPI 年率', '美国初请失业金人数', '美国核心 CPI 年率'])
-    const groups = database.prepare(`select value_key, group_name from mi_calendar_web_backfill
-      where measure = 'consensus'`).all() as Array<{ value_key: string; group_name: string }>
-    groups.sort((left, right) => left.value_key.localeCompare(right.value_key))
-    expect(groups).toHaveLength(3)
-    expect(groups).toEqual([
-      { value_key: 'US|US.CPI.NSA.YOY|2026-11', group_name: '取证·美国核心 CPI 年率' },
-      { value_key: 'US|US.JOBLESS_CLAIMS_INITIAL.SA.COUNT|2026-12', group_name: '取证·美国初请失业金人数' },
-      { value_key: 'US|US.PPI.NSA.YOY|2026-11', group_name: '取证·美国 PPI 年率' }
-    ])
-    database.close()
-  })
-
-  it('一批里某一条建群失败：只管那一条（不写群名、记原因），另外两条照常建成', async () => {
-    const database = openDatabaseThreeEvents()
-    const log = vi.fn()
-    const requestGroup = vi.fn(async (input: Readonly<{ eventName?: string; nowMs: number }>) =>
-      input.eventName === '美国 PPI 年率'
-        ? { state: 'unavailable' as const, reason: 'timeout' }
-        : { state: 'created' as const, groupName: `取证·${input.eventName}` })
-    const result = await requestTodayBackfill(database, { now: now(), requestGroup, log })
-
-    expect(result, '建群失败不许吞掉任何一条取证').toMatchObject({ state: 'queued', enqueued: 3 })
-    const groups = database.prepare(`select value_key, status, group_name from mi_calendar_web_backfill
-      where measure = 'consensus'`).all() as Array<{ value_key: string;
-        status: string; group_name: string | null }>
-    groups.sort((left, right) => left.value_key.localeCompare(right.value_key))
-    expect(groups.map((row) => [row.value_key, row.status, row.group_name])).toEqual([
-      ['US|US.CPI.NSA.YOY|2026-11', 'pending', '取证·美国核心 CPI 年率'],
-      ['US|US.JOBLESS_CLAIMS_INITIAL.SA.COUNT|2026-12', 'pending', '取证·美国初请失业金人数'],
-      ['US|US.PPI.NSA.YOY|2026-11', 'pending', null]
-    ])
-    expect(log).toHaveBeenCalledWith('warn', 'macro-calendar.evidence-group.unavailable',
-      expect.objectContaining({ reason: 'timeout', objectKey: 'US|US.PPI.NSA.YOY|2026-11' }))
-    database.close()
-  })
-})
-
-
-/**
  * **平台入口接进来的形状**（Chief 2026-12-12，照 `a9045e6c7`）：产品侧只接
  * `askOtherBot({ botName, goal })`，目标固定是主 Bot；这一层把三态和 `GROUP:` 解析仍交给
  * `calendarEvidenceGroup` 一处。**建群失败一律旁路**：不许把已经入队的取证判成失败。
@@ -411,114 +302,23 @@ describe('生产口径：不建群', () => {
   })
 })
 
-describe('平台入口接进来的建群口', () => {
-  it('① 注入这个形状且回执有 GROUP: → 三条任务三次请求，三行各带自己的群名', async () => {
-    const database = openDatabaseThreeEvents()
-    const asked: Array<Readonly<{ botName: string; goal: string }>> = []
-    const groupNameOf = (goal: string): string => /群名「([^」]+)」/.exec(goal)?.[1] ?? ''
-    const requestGroup = evidenceGroupPortFromAskBot(async (goal) => {
-      asked.push(goal)
-      // 回执只认整行 GROUP:<群名>：把这一单自己要的群名回给调用方（真实那一侧由主 Bot 建群后回同一串）。
-      return { ok: true as const, text: `好的，已建群。\nGROUP:${groupNameOf(goal.goal)}`, status: 'ok' as const }
-    })
-    const result = await requestTodayBackfill(database, { now: now(), requestGroup })
-
-    expect(result).toMatchObject({ state: 'queued', enqueued: 3 })
-    expect(asked, '三条要补 = 三次建群请求').toHaveLength(3)
-    expect(new Set(asked.map((goal) => goal.botName)), '目标只许是主 Bot，不写字面量').toEqual(new Set(['小道童一卦']))
-    const planned = asked.map((goal) => groupNameOf(goal.goal))
-    expect(new Set(planned).size, '三条任务的群名必须能区分').toBe(3)
-    expect(planned.every((name) => name.startsWith('取证·'))).toBe(true)
-    const groups = database.prepare(`select group_name from mi_calendar_web_backfill
-      where measure = 'consensus'`).all() as Array<{ group_name: string }>
-    expect(new Set(groups.map((row) => row.group_name)), '每行的群名就是它自己那一单的').toEqual(new Set(planned))
-    database.close()
-  })
-
-  it('重放同一条：不新建第二个群，群名按库里那一串（标准 §2 P1）', async () => {
-    const database = openDatabase()
-    const cpi = identity('US.CPI.NSA.YOY', '2026-11')
-    const requestGroup = vi.fn(async (_input: Readonly<{ eventName?: string; nowMs: number }>) => {
-      // 第一次按下去是 00:30 的群；若重算会变成另一个名字（时分不同），这里故意回一个带时分差的名字。
-      return { state: 'created' as const, groupName: '取证·美国核心 CPI 年率' }
-    })
-    await requestCalendarBackfill(database, { identity: cpi, now: now(), requestGroup, items: ['consensus'] })
-    const first = database.prepare(`select group_name from mi_calendar_web_backfill
-      where value_key = 'US|US.CPI.NSA.YOY|2026-11'`).get() as { group_name: string }
-
-    // 读者再按一次（同一任务重放）：到点提回现在，但**不许再建群**、群名不许变。
-    const again = await requestCalendarBackfill(database, {
-      identity: cpi, now: new Date('2026-12-10T09:00:00.000Z'), requestGroup, items: ['consensus'] })
-    expect(again.enqueued).toBe(1)
-    expect(requestGroup, '重放不新建群').toHaveBeenCalledTimes(1)
-    const second = database.prepare(`select group_name from mi_calendar_web_backfill
-      where value_key = 'US|US.CPI.NSA.YOY|2026-11'`).get() as { group_name: string }
-    expect(second.group_name).toBe(first.group_name)
-    database.close()
-  })
-
-  it('③ 迟到回执（补问才拿到 GROUP:）→ 队列行照样写群名', async () => {
-    const database = openDatabase()
-    const cpi = identity('US.CPI.NSA.YOY', '2026-11')
-    let asked = 0
-    // 首问只有一句客气话、没有 GROUP:；补问才回整行 —— 与 `groupCreate` 的真机形状一致。
-    const askOtherBot = async (_goal: Readonly<{ botName: string; goal: string }>) => {
-      asked += 1
-      return asked === 1
-        ? { ok: true as const, text: '好的，我去建。', status: 'ok' as const }
-        : { ok: true as const, text: 'GROUP:取证·美国核心 CPI 年率', status: 'ok' as const }
-    }
-    const result = await requestCalendarBackfill(database, { identity: cpi, now: now(), items: ['consensus'],
-      requestGroup: evidenceGroupPortFromAskBot(askOtherBot) })
-
-    expect(result.enqueued).toBe(1)
-    expect(asked, '首问 + 一次补问').toBe(2)
-    const row = database.prepare(`select group_name from mi_calendar_web_backfill
-      where value_key = 'US|US.CPI.NSA.YOY|2026-11'`).get() as { group_name: string }
-    expect(row.group_name, '迟到回执也是回执：群名照样落这一行').toBe('取证·美国核心 CPI 年率')
-    database.close()
-  })
-
-  it('② 平台回 quota-exceeded / ask-bot-unavailable → 三行都不带群名、取证全在、没有一条判失败', async () => {
-    for (const code of ['quota-exceeded', 'ask-bot-unavailable']) {
-      const database = openDatabaseThreeEvents()
-      const log = vi.fn()
-      const requestGroup = evidenceGroupPortFromAskBot(async () => ({ ok: false as const, code }))
-      const result = await requestTodayBackfill(database, { now: now(), requestGroup, log })
-
-      expect(result, `${code}：一条取证都不许丢`).toMatchObject({ state: 'queued', enqueued: 3 })
-      const rows = database.prepare(`select status, group_name from mi_calendar_web_backfill
-        where measure = 'consensus'`).all() as Array<{ status: string; group_name: string | null }>
-      expect(rows.map((row) => [row.status, row.group_name]), `${code}：全是排队中、都没有群名`)
-        .toEqual([['pending', null], ['pending', null], ['pending', null]])
-      // 每一条各留一行原因（一任务一群，失败也按条记），原因就是平台给的那个码。
-      expect(log.mock.calls.filter(([, event, fields]) => event === 'macro-calendar.evidence-group.unavailable'
-        && (fields as { reason?: string }).reason === code)).toHaveLength(3)
-      database.close()
-    }
-  })
-})
-
-
 /**
- * **任务链**（Chief 2026-12-12）：一次手动派单 → 每条值两行（accepted → working），
- * 建群成功的那几条 working 带群名；与 W7 尝试行并存，不合成一条。
+ * **任务链**（Chief 2026-12-12）：一次手动派单 → 每条值两行（accepted → working）；
+ * 建群已删，不再带群名；与 W7 尝试行并存，不合成一条。
  */
 describe('手动派单的任务链', () => {
-  it('一批 3 条：3 次 accepted、3 次 working，成群的带群名', async () => {
+  it('一批 3 条：3 次 accepted、3 次 working，不再带群名', async () => {
     const database = openDatabaseThreeEvents()
     const calls: Array<Readonly<{ requestKey: string; status: string; step: string; groupName?: string }>> = []
     const evidenceTask = (input: Readonly<{ requestKey: string; status: string; step: string
       groupName?: string }>): boolean => { calls.push(input); return true }
-    const requestGroup = vi.fn(async (input: Readonly<{ eventName?: string; nowMs: number }>) =>
-      ({ state: 'created' as const, groupName: `取证·${input.eventName ?? '00:30'}` }))
-    await requestTodayBackfill(database, { now: now(), requestGroup, evidenceTask })
+    await requestTodayBackfill(database, { now: now(), evidenceTask })
 
     expect(calls.filter((call) => call.step === 'accepted')).toHaveLength(3)
     const working = calls.filter((call) => call.step === 'working')
     expect(working).toHaveLength(3)
     expect(working.every((call) => call.status === 'running')).toBe(true)
-    expect(working.every((call) => call.groupName !== undefined)).toBe(true)
+    expect(working.every((call) => call.groupName === undefined)).toBe(true)
     // 任务身份与小弟/尝试行同一拼法：`consensus|<国家>|<码>|<期次>`。
     expect(new Set(calls.map((call) => call.requestKey)))
       .toEqual(new Set(['consensus|US|US.CPI.NSA.YOY|2026-11',
