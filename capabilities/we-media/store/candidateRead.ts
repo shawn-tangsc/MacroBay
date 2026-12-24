@@ -229,9 +229,10 @@ function poolOf(rows: readonly CandidateBoardRow[], pool: CandidatePool): Candid
 
 /**
  * 池面板读：
- * - 可写有效（status='pooled' 且未过期）与初读不写（status='rejected' 且 unwritable）进池；
+ * - 只返回已入库可写未过期（status='pooled'、can_write='writable'、未过期）；入池＝入库；
+ * - 初读不写（rejected/unwritable）与其它不入库状态不进候选池列表（记录/判定仍可按 id 查详情）；
  * - 已过期（valid_until <= now）不进池；其它状态不进池；
- * - 新→旧按 entered_at；counts.writable = 可写条数，total = 池内总条数（含初读不写）。
+ * - 新→旧按 entered_at；counts.writable / total 只算池内可见项。
  * 服务时钟由调用方传入（store.now）。
  */
 export function readCandidateBoard(database: DatabaseSync, input: CandidateBoardInput, nowMs: number): CandidateBoardData {
@@ -240,15 +241,11 @@ export function readCandidateBoard(database: DatabaseSync, input: CandidateBoard
     ? database.prepare(
       `select * from we_media_candidate
         where (status = 'pooled' and can_write = 'writable' and (valid_until is null or valid_until > ?))
-           or (status = 'rejected' and can_write = 'unwritable')
         order by entered_at desc, id asc`
     ).all(nowMs)
     : database.prepare(
       `select * from we_media_candidate
-        where pool = ? and (
-          (status = 'pooled' and can_write = 'writable' and (valid_until is null or valid_until > ?))
-          or (status = 'rejected' and can_write = 'unwritable')
-        )
+        where pool = ? and status = 'pooled' and can_write = 'writable' and (valid_until is null or valid_until > ?)
         order by entered_at desc, id asc`
     ).all(pool, nowMs)) as ReadonlyArray<Record<string, unknown>>
   const mapped = rows.map((raw) => {

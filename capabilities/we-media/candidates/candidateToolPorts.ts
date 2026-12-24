@@ -6,7 +6,7 @@ import type {
   CandidateSubmitInput,
   CandidateSubmitResult
 } from '../contracts/candidateWrite'
-import { requestCandidateGate, requestCandidatePick } from './candidateJobPorts'
+import { requestCandidateGate } from './candidateJobPorts'
 import type {
   CandidatePickMoveInput,
   CandidatePickMoveResult,
@@ -52,10 +52,8 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
     },
     decideCandidate: (input) => {
       const result = port.decideCandidate(input)
-      if (result.ok) {
-        requestCandidateGate()
-        if (result.status === 'pooled') requestCandidatePick()
-      }
+      // 入池只进池：绝不自动入队挑选、不签 pass、不叫醒、不生成（用户 12-24：生成必须手动触发）。
+      if (result.ok) requestCandidateGate()
       return result
     },
     retryCandidate: (input) => {

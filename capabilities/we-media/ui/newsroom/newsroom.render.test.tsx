@@ -1087,14 +1087,14 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     }
     const viewRow: CandidateBoardRow = {
       ...realRow, id: 'cand-real-v', pool: 'view', text: '真实观点正文', providerKind: 'agent', userRequest: '别写太猛',
-      status: 'rejected', canWrite: 'unwritable', validityKind: 'none', validUntil: undefined, writable: false, validityState: 'not_stored'
+      status: 'pooled', canWrite: 'writable', validityKind: 'none', validUntil: undefined, writable: true, validityState: 'ok'
     }
     const boardFor = (pool?: string) => ({
       state: 'available' as const,
       board: {
         pools: {
           material: { items: pool === 'view' ? [] : [realRow], counts: { writable: pool === 'view' ? 0 : 1, total: pool === 'view' ? 0 : 1 } },
-          view: { items: pool === 'material' ? [] : [viewRow], counts: { writable: 0, total: pool === 'material' ? 0 : 1 } }
+          view: { items: pool === 'material' ? [] : [viewRow], counts: { writable: pool === 'material' ? 0 : 1, total: pool === 'material' ? 0 : 1 } }
         },
         gateStrip: [], recentDecision: null
       }
@@ -1117,7 +1117,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(candidateBoard).toHaveBeenCalledWith({ pool: 'material' })
     expect(candidateBoard).toHaveBeenCalledWith({ pool: 'view' })
     expect(el.querySelector('.mat-panel .panel-h .meta')?.textContent).toBe('入库 1/1')
-    expect(el.querySelector('.view-panel .panel-h .meta')?.textContent).toBe('入库 0/1')
+    expect(el.querySelector('.view-panel .panel-h .meta')?.textContent).toBe('入库 1/1')
     expect(el.querySelectorAll('.cand-note')).toHaveLength(0)
     expect(el.querySelectorAll('#matPool .cand')).toHaveLength(1)
     expect(el.querySelector('#matPool .cand .cand-text')?.textContent).toBe('真实素材正文')
@@ -1126,7 +1126,8 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('#matPool .cand .cand-intake')?.textContent ?? '').toContain('可写')
     expect(el.querySelector('#matPool .cand .cand-intake')?.textContent ?? '').toContain('24 小时')
     expect(el.querySelector('#matPool .cand .cand-meta')?.textContent ?? '').toContain('入池')
-    expect(el.querySelector('#viewPool .cand.rejected .cand-st')?.textContent).toBe('初读不写')
+    expect(el.querySelector('#viewPool .cand.rejected')).toBeNull()
+    expect(el.querySelector('#viewPool .cand .cand-text')?.textContent).toBe('真实观点正文')
     expect(el.querySelector('#viewPool .cand-ureq .v')?.textContent).toBe('别写太猛')
     expect(el.querySelector('#matPool .cand-ureq')).toBeNull()
     const card = el.querySelector('#matPool .cand') as HTMLButtonElement

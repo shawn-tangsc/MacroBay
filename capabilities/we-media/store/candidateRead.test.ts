@@ -77,7 +77,7 @@ describe('候选池表与只读读口（S2）', () => {
     expect(() => insertCandidate(database, { id: 'bad3', validity_kind: 'forever' })).toThrow()
   })
 
-  it('池只返回 pooled 可写有效 + rejected 初读不写；已过期/其它态不进池；counts 与 新→旧', () => {
+  it('池只返回 pooled 可写有效；rejected 不入库不进池（详情/判定留痕仍可查）；已过期/其它态不进池；counts 与 新→旧', () => {
     const { database, store } = seeded()
     insertCandidate(database, { id: 'c-ok-null', entered_at: NOW - 6 * HOUR })
     insertCandidate(database, { id: 'c-ok-duration', entered_at: NOW - 5 * HOUR, validity_kind: 'duration', validity_hours: 24, valid_until: NOW + 7 * HOUR, judged_at: NOW - HOUR })
@@ -106,10 +106,14 @@ describe('候选池表与只读读口（S2）', () => {
     expect(soonDuration?.validUntil).toBe(NOW + 6 * HOUR)
 
     const view = board.pools.view
-    expect(view.items.map((row) => row.id)).toEqual(['c-reject'])
-    expect(view.items[0]).toMatchObject({ writable: false, validityState: 'not_stored', canWrite: 'unwritable', status: 'rejected', text: '' })
-    expect(view.counts).toEqual({ writable: 0, total: 1 })
+    expect(view.items).toEqual([])
+    expect(view.counts).toEqual({ writable: 0, total: 0 })
     expect(material.counts).toEqual({ writable: 4, total: 4 })
+    // rejected 记录与判定理由仍在库/详情留痕（不删、不丢，只是不进候选池列表）。
+    expect(store.candidateDetail('c-reject')).toMatchObject({
+      status: 'rejected', canWrite: 'unwritable', statusReason: '不写',
+      recentDecision: { kind: 'gate', outcome: 'reject', reason: '不写' }
+    })
 
     expect(board.gateStrip.map((item) => item.id)).toEqual(['c-pending', 'c-gate-failed'])
     expect(board.gateStrip[1]).toMatchObject({ status: 'gate_failed', gateLastError: 'timeout' })

@@ -9,7 +9,6 @@ import {
   lifeClassOf,
   lifeText,
   poolNumberText,
-  poolReadNoText,
   poolStateText,
   sourceTextOf,
   type NewsroomLife
@@ -44,10 +43,6 @@ function lifeOf(state: CandidateValidityState): NewsroomLife {
   return 'no'
 }
 
-function readinessOf(row: CandidateBoardRow): 'rejected' | 'pooled' {
-  return row.status === 'rejected' || row.canWrite === 'unwritable' ? 'rejected' : 'pooled'
-}
-
 function realValidityText(row: CandidateBoardRow, t: NewsroomResolveText, time: NewsroomTime): string {
   if (row.validityKind === 'duration' && row.validityHours !== undefined) {
     return t(newsroomKey('pool.validityHours'), { n: row.validityHours })
@@ -72,9 +67,8 @@ function RealCards(props: Readonly<{
   return (
     <>
       {items.map((row, index) => {
-        const rejected = readinessOf(row) === 'rejected'
         const active = selection.kind === 'candidate' && selection.pool === pool && selection.id === row.id
-        const state = rejected ? poolReadNoText(t) : poolStateText(pool, t)
+        const state = poolStateText(pool, t)
         const life = lifeOf(row.validityState)
         const title = row.text.trim() !== '' ? row.text : (row.title ?? row.url ?? '')
         const userRequest = row.userRequest !== undefined && row.userRequest.trim() !== '' ? row.userRequest : undefined
@@ -82,7 +76,7 @@ function RealCards(props: Readonly<{
           <button
             key={row.id}
             type="button"
-            className={`cand${rejected ? ' rejected' : ''}${active ? ' active' : ''}`}
+            className={`cand${active ? ' active' : ''}`}
             aria-pressed={active}
             data-pool={pool}
             data-i={index}
@@ -100,7 +94,7 @@ function RealCards(props: Readonly<{
             </div>
             <div className="cand-intake">
               <span className="k">{t(newsroomKey('pool.intake.label'))}</span>
-              <span className={`w${rejected ? ' no' : ''}`}>{canWriteText(row.canWrite === 'writable' ? 'yes' : 'no', t)}</span>
+              <span className="w">{canWriteText(row.canWrite === 'writable' ? 'yes' : 'no', t)}</span>
               <span className="ttl">{t(newsroomKey('pool.intake.validityValue'), { ttl: realValidityText(row, t, time) })}</span>
               <span className={`life ${lifeClassOf(life)}`}>{lifeText(life, t)}</span>
             </div>

@@ -27,7 +27,9 @@ function jobPortOf(store: ReturnType<typeof createPublishBoardStore>): Candidate
     sweepGateTimeouts: (timeoutMs) => store.sweepTimedOutGates(timeoutMs),
     expireCandidates: () => store.expireCandidates().expired,
     issuePickPass: (trigger) => store.issuePickPass(trigger),
-    pickableCounts: () => store.pickableCounts()
+    pickableCounts: () => store.pickableCounts(),
+    pickableMainCounts: () => store.pickableMainCounts(),
+    activePickPass: () => store.activePickPass()
   }
 }
 
@@ -73,28 +75,29 @@ describe('S4 候选挑选作业（we-media.candidate-pick）', () => {
     const log = fakeLog()
     const port = jobPortOf(store)
     setCandidateJobPort(port)
-    await runCandidatePickJob({ log: log.log, jobRunId: 'pick-run-1' }, { port, wake: wake as never })
+    await runCandidatePickJob({ log: log.log, jobRunId: 'pick-run-1' }, { port, wake: wake as never }, { trigger: 'user-button' })
     expect(calls).toHaveLength(1)
     expect(calls[0]!.botName).toBe('巳蛇 · 新闻编辑部')
-    expect(calls[0]!.idempotencyKey).toBe('we-media.candidate-pick:pick-run-1')
+    expect(calls[0]!.idempotencyKey).toMatch(/^we-media\.candidate-pick:user:\d+$/u)
     const pass = /pickPass：(pick-[0-9a-f-]+)/u.exec(calls[0]!.text)?.[1] ?? ''
     expect(pass).not.toBe('')
     expect(calls[0]!.idempotencyKey).not.toContain(pass)
     expect(calls[0]!.text).toContain(`pickPass：${pass}`)
-    expect(calls[0]!.text).toContain('素材 1 条、观点 1 条')
-    expect(calls[0]!.text).toContain('primaryMaterialId 或 primaryViewId')
-    expect(calls[0]!.text).toContain('只给 primaryViewId 时观点作主内容')
-    expect(calls[0]!.text).toContain('只当观点、不当事实与读数')
+    expect(calls[0]!.text).toContain('用户点了「生成帖子」')
+    expect(calls[0]!.text).toContain('AI 自己判断，代码不设分数/门槛')
+    expect(calls[0]!.text).toContain('`primaryMaterialId`')
+    expect(calls[0]!.text).toContain('`primaryViewId`')
+    expect(calls[0]!.text).toContain('只当观点不当事实与读数')
     const row = database.prepare('select * from we_media_candidate_pick_pass where pass = ?').get(pass) as Record<string, unknown>
-    expect(row).toMatchObject({ used_at: null, trigger: 'gate-accept' })
+    expect(row).toMatchObject({ used_at: null, trigger: 'user-button' })
+    expect(calls[0]!.idempotencyKey).toBe(`we-media.candidate-pick:user:${String(row.created_at)}`)
     expect(Number(row.expires_at)).toBe(Number(row.created_at) + 30 * 60_000)
     // pass 不上日志（metadata 与文本都不带）。
     expect(JSON.stringify(log.entries)).not.toContain(pass)
-    // 未用未过期：第二次 accept 复用同一 pass，但幂等键用本次 jobRunId（不同键），确保真的再次叫醒。
-    await runCandidatePickJob({ log: log.log, jobRunId: 'pick-run-2' }, { port, wake: wake as never })
+    // 未用未过期：同一 pass（同 createdAt）再次作业复用同一 pass，幂等键同键（由宿主去重）。
+    await runCandidatePickJob({ log: log.log, jobRunId: 'pick-run-2' }, { port, wake: wake as never }, { trigger: 'user-button' })
     expect(calls).toHaveLength(2)
-    expect(calls[1]!.idempotencyKey).toBe('we-media.candidate-pick:pick-run-2')
-    expect(calls[1]!.idempotencyKey).not.toBe(calls[0]!.idempotencyKey)
+    expect(calls[1]!.idempotencyKey).toBe(calls[0]!.idempotencyKey)
     expect(calls[1]!.idempotencyKey).not.toContain(pass)
     expect(calls[1]!.text).toContain(`pickPass：${pass}`)
     // pass 不进候选留痕（detail/decision 无 pass）。
@@ -108,7 +111,7 @@ describe('S4 候选挑选作业（we-media.candidate-pick）', () => {
     const log = fakeLog()
     const port = jobPortOf(store)
     const failWake = async () => ({ ok: false as const, code: 'bot-not-found', attempts: 1 })
-    await runCandidatePickJob({ log: log.log, jobRunId: 'pick-run-fail' }, { port, wake: failWake as never })
+    await runCandidatePickJob({ log: log.log, jobRunId: 'pick-run-fail' }, { port, wake: failWake as never }, { trigger: 'user-button' })
     expect(store.candidateDetail(material)?.status).toBe('pooled')
     expect(log.entries.some((entry) => entry.level === 'warn' && entry.message.includes('wake failed'))).toBe(true)
     const pass = database.prepare('select pass, used_at, expires_at from we_media_candidate_pick_pass').get() as { pass: string; used_at: number | null; expires_at: number }
@@ -117,7 +120,7 @@ describe('S4 候选挑选作业（we-media.candidate-pick）', () => {
     expect(JSON.stringify(log.entries)).not.toContain(pass.pass)
   })
 
-  it('初读 accept 入池后经工具端口入队挑选作业（一次）；reject/failed 不入队', () => {
+  it('初读 accept 只入池：不入队挑选、不签 pass、不叫醒（reject/failed 同样）', () => {
     const { database, store, state } = seeded()
     let pickEnqueued = 0
     setCandidateJobPort({
@@ -142,7 +145,7 @@ describe('S4 候选挑选作业（we-media.candidate-pick）', () => {
       candidateId: accepted, sessionId: 'sess-accept', outcome: 'accept',
       canWrite: 'writable', validityKind: 'none', reason: '可写'
     })).toEqual({ ok: true, status: 'pooled' })
-    expect(pickEnqueued).toBe(1)
+    expect(pickEnqueued).toBe(0)
     const rejected = make('reject')
     expect(port.decideCandidate({
       candidateId: rejected, sessionId: 'sess-reject', outcome: 'reject',
@@ -152,6 +155,22 @@ describe('S4 候选挑选作业（we-media.candidate-pick）', () => {
     expect(port.decideCandidate({
       candidateId: failed, sessionId: 'sess-failed', outcome: 'failed', reason: '读不到'
     })).toEqual({ ok: true, status: 'gate_failed' })
-    expect(pickEnqueued).toBe(1)
+    expect(pickEnqueued).toBe(0)
+  })
+
+  it('无 payload / gate-accept / 旧队列残留任务一律 no-op：不签 pass、不叫醒', async () => {
+    const { database, store, state } = seeded()
+    pooled(store, state, 'm-leaky')
+    const port = jobPortOf(store)
+    const passAfter = (): number => Number((database.prepare('select count(*) as n from we_media_candidate_pick_pass').get() as { n: number }).n)
+    const calls: unknown[] = []
+    const wake = async (input: unknown) => { calls.push(input); return { ok: true as const, botId: 'snake-bot', attempts: 1 } }
+    const log = fakeLog()
+    await runCandidatePickJob({ log: log.log, jobRunId: 'legacy-none' }, { port, wake: wake as never })
+    await runCandidatePickJob({ log: log.log, jobRunId: 'legacy-gate' }, { port, wake: wake as never }, { trigger: 'gate-accept' })
+    await runCandidatePickJob({ log: log.log, jobRunId: 'legacy-bad' }, { port, wake: wake as never }, { trigger: 'auto' })
+    expect(passAfter()).toBe(0)
+    expect(calls).toHaveLength(0)
+    expect(log.entries.some((entry) => entry.message.includes('ignored'))).toBe(true)
   })
 })

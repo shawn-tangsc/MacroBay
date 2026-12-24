@@ -43,7 +43,9 @@ function jobPortOf(store: ReturnType<typeof createPublishBoardStore>, enqueued: 
     sweepGateTimeouts: (timeoutMs) => store.sweepTimedOutGates(timeoutMs),
     expireCandidates: () => store.expireCandidates().expired,
     issuePickPass: (trigger) => store.issuePickPass(trigger),
-    pickableCounts: () => store.pickableCounts()
+    pickableCounts: () => store.pickableCounts(),
+    pickableMainCounts: () => store.pickableMainCounts(),
+    activePickPass: () => store.activePickPass()
   }
 }
 

@@ -125,6 +125,10 @@ export function issueOrReusePickPass(
         order by created_at asc, pass asc limit 1`
     ).get(nowMs) as Readonly<{ pass: string; created_at: number; expires_at: number }> | undefined
     if (existing !== undefined) {
+      // 复用 gate-accept 的旧 pass 被用户点击采用时，trigger 升为 user-button（不降级）。
+      if (input.trigger === 'user-button') {
+        database.prepare(`update we_media_candidate_pick_pass set "trigger" = 'user-button' where pass = ?`).run(existing.pass)
+      }
       database.exec('commit')
       return Object.freeze({ pass: existing.pass, createdAt: existing.created_at, expiresAt: existing.expires_at, reused: true })
     }
@@ -140,6 +144,22 @@ export function issueOrReusePickPass(
     rollback(database)
     throw error
   }
+}
+
+/** 当前未用未过期的 pickPass（挑 oldest；与 issueOrReuse 同一顺序）；没有返回 undefined。 */
+export function activePickPass(
+  database: DatabaseSync,
+  nowMs: number
+): Readonly<{ pass: string; trigger: string; createdAt: number; expiresAt: number }> | undefined {
+  const row = database.prepare(
+    `select pass, "trigger" as trigger, created_at, expires_at from we_media_candidate_pick_pass
+      where used_at is null and expires_at > ?
+      order by created_at asc, pass asc limit 1`
+  ).get(nowMs) as Readonly<{ pass: string; trigger: string; created_at: number; expires_at: number }> | undefined
+  if (row === undefined) return undefined
+  return Object.freeze({
+    pass: row.pass, trigger: row.trigger, createdAt: row.created_at, expiresAt: row.expires_at
+  })
 }
 
 /** 凭 pass 列出两池可挑候选（pooled + writable + 未过期）；凭据不合法返回具名原因。 */
@@ -185,6 +205,19 @@ export function pickableCounts(
   const board = readCandidateBoard(database, {}, nowMs)
   const count = (pool: CandidatePool): number =>
     board.pools[pool].items.filter((row) => row.status === 'pooled' && row.writable).length
+  return Object.freeze({ material: count('material'), view: count('view') })
+}
+
+/** 可作主内容的可挑数（pooled+writable+未过期且有正文或链接；纯图/空不计）。 */
+export function pickableMainCounts(
+  database: DatabaseSync,
+  nowMs: number
+): Readonly<{ material: number; view: number }> {
+  const board = readCandidateBoard(database, {}, nowMs)
+  const usable = (row: { text: string; url?: string }): boolean =>
+    row.text.trim() !== '' || (row.url ?? '').trim() !== ''
+  const count = (pool: CandidatePool): number =>
+    board.pools[pool].items.filter((row) => row.status === 'pooled' && row.writable && usable(row)).length
   return Object.freeze({ material: count('material'), view: count('view') })
 }
 

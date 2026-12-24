@@ -42,7 +42,9 @@ function jobPortOf(store: ReturnType<typeof createPublishBoardStore>, enqueued: 
     sweepGateTimeouts: (timeoutMs) => store.sweepTimedOutGates(timeoutMs),
     expireCandidates: () => store.expireCandidates().expired,
     issuePickPass: (trigger) => store.issuePickPass(trigger),
-    pickableCounts: () => store.pickableCounts()
+    pickableCounts: () => store.pickableCounts(),
+    pickableMainCounts: () => store.pickableMainCounts(),
+    activePickPass: () => store.activePickPass()
   }
 }
 
@@ -156,7 +158,7 @@ describe('S3 工具端到端：submit → 初读作业 → read → decide → �
     // S2 池读口可见（初读通过的真实候选）。
     expect(store.candidateBoard().pools.material.items.map((row) => row.id)).toContain(textId)
 
-    // 7) 链接：read 走平台 page reader 文本，reject 进初读不写卡（仍在池里、不可写）。
+    // 7) 链接：read 走平台 page reader 文本，reject 不入库、不进池（详情/判定留痕仍可查）。
     await runCandidateGateJob({ log: noLog }, { port: jobPortOf(store, enqueued), wake: wake as never })
     expect(wakes).toHaveLength(2)
     expect(wakes[1]!.text).toContain(`candidateId：${linkId}`)
@@ -172,7 +174,8 @@ describe('S3 工具端到端：submit → 初读作业 → read → decide → �
     })
     expect(structuredOf(rejected)).toMatchObject({ ok: true, status: 'rejected' })
     const poolAfterReject = store.candidateBoard().pools.view.items
-    expect(poolAfterReject.find((row) => row.id === linkId)).toMatchObject({ status: 'rejected', writable: false, validityState: 'not_stored' })
+    expect(poolAfterReject.some((row) => row.id === linkId)).toBe(false)
+    expect(store.candidateDetail(linkId)).toMatchObject({ status: 'rejected', statusReason: '不值' })
 
     // 8) 图片：read 返回 MCP image 内容块；failed → 重试回 pending_gate → 再叫醒并 accept。
     await runCandidateGateJob({ log: noLog }, { port: jobPortOf(store, enqueued), wake: wake as never })
@@ -210,7 +213,8 @@ describe('S3 工具端到端：submit → 初读作业 → read → decide → �
     const poolAfterExpiry = store.candidateBoard().pools
     expect(poolAfterExpiry.material.items.some((row) => row.id === textId)).toBe(false)
     expect(poolAfterExpiry.material.items.some((row) => row.id === imageId)).toBe(false)
-    // 初读不写卡不因到期消失。
-    expect(poolAfterExpiry.view.items.some((row) => row.id === linkId)).toBe(true)
+    // 初读不写候选仍不进池；详情留痕保留。
+    expect(poolAfterExpiry.view.items.some((row) => row.id === linkId)).toBe(false)
+    expect(store.candidateDetail(linkId)).toMatchObject({ status: 'rejected' })
   })
 })

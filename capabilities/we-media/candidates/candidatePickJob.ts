@@ -7,28 +7,29 @@ import { currentCandidateJobPort, type CandidateJobPort } from './candidateJobPo
 type JobLog = Pick<JobContext, 'log' | 'jobRunId'>
 
 /**
- * `we-media.candidate-pick`（manual）：初读 accept 入池后叫醒巳蛇挑一次。
- * 已有未用且未过期的 pickPass 就复用，否则生成一条 30 分钟的 pass；
- * 唤醒消息给 pickPass、两池可挑条数与 list/pick 工具提示。叫醒失败只记日志，不改候选状态、不重试刷状态；
- * pass 不上日志、不进渲染层（只放在唤醒消息里）。
+ * `we-media.candidate-pick`（manual）：**只由用户显式点击「生成帖子」触发（user-button）**。
+ * 用户 12-24 定：初读 accept 入池只进池，不自动入队挑选、不签 pass、不叫醒、不生成；
+ * 无 payload / gate-accept / 旧队列残留任务一律 no-op（只记日志，不签/复用 pass、不叫醒）。
+ *
+ * user-button：先重读可作主内容数（抛错/为 0 不签 pass 不叫醒）→ 复用/签发 30 分钟 pickPass
+ * （复用 gate-accept 旧 pass 时 trigger 升 user-button）→ 叫醒巳蛇；幂等键
+ * `we-media.candidate-pick:user:<createdAt>`（不含 pass、不含凭据），pass 只进唤醒正文。
  */
-/** 幂等键用本次 jobRunId（同一轮重试同键）；pass 只留在唤醒消息正文，不进 requestId。 */
-export function candidatePickWakeKeyOf(jobRunId: string): string {
-  return `we-media.candidate-pick:${jobRunId}`
+export function candidatePickUserWakeKeyOf(createdAt: number): string {
+  return `we-media.candidate-pick:user:${String(createdAt)}`
 }
 
 export function candidatePickWakeTextOf(input: Readonly<{
   pass: string
-  counts: Readonly<{ material: number; view: number }>
+  counts?: Readonly<{ material: number; view: number }>
 }>): string {
   return [
-    `候选池里有可挑候选：素材 ${String(input.counts.material)} 条、观点 ${String(input.counts.view)} 条。`,
-    `本次挑选凭据 pickPass：${input.pass}`,
-    '先调 `list_post_candidates({ pickPass })` 看两池可挑候选（编号、池、标题/正文、提供方、有效期状态）；',
-    '愿挑就调 `pick_post_candidates({ pickPass, primaryMaterialId?, primaryViewId?, supplementaryMaterialIds?, readerMessage? })`：'
-      + '主内容可用 primaryMaterialId 或 primaryViewId，至少给一个；两者都给时 material 主、view 补充；只给 primaryViewId 时观点作主内容（只当观点、不当事实与读数，引用须带 @handle 与原帖链接）；'
-      + '补充素材只用 supplementaryMaterialIds（仅素材池、有正文或链接，纯图片不作素材）；观点最多 1 条；',
-    '选中后这一单按标准流程走完整 11 棒；不挑可以忽略，凭据 30 分钟后自动失效，不必勉强挑。'
+    '用户点了「生成帖子」：请从候选素材池/候选观点池里，挑出你认为最能引起读者共鸣的一组（AI 自己判断，代码不设分数/门槛）。',
+    '主内容至少 1 条：`primaryMaterialId`（素材池可写、有正文或链接）或 `primaryViewId`（观点池可作主内容的观点，须标观点、只当观点不当事实与读数）；'
+      + '两者都给时 material 为主、view 为补充（观点最多 1 条）；补充素材只用 `supplementaryMaterialIds`（素材池）；纯图片不能作主内容。',
+    '先用 `list_post_candidates({ pickPass })` 看两池，愿挑就调 `pick_post_candidates(...)`，挑中按标准流程走完整 11 棒；'
+      + '挑不出/不合适就不挑，不要勉强，凭据 30 分钟后自动失效。',
+    `本次挑选凭据 pickPass：${input.pass}`
   ].join('\n')
 }
 
@@ -37,13 +38,49 @@ export type CandidatePickJobDeps = Readonly<{
   wake?: typeof wakeDshBotByName
 }>
 
-export async function runCandidatePickJob(context: JobLog, deps: CandidatePickJobDeps = {}): Promise<void> {
+/** payload 只认 `{ trigger: 'user-button' }`；其它（无/坏/旧 gate-accept）一律返回 undefined。 */
+export function candidatePickTriggerOf(payload: unknown): 'user-button' | undefined {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) return undefined
+  return (payload as Record<string, unknown>).trigger === 'user-button' ? 'user-button' : undefined
+}
+
+export async function runCandidatePickJob(
+  context: JobLog,
+  deps: CandidatePickJobDeps = {},
+  payload?: unknown
+): Promise<void> {
   const port = deps.port ?? currentCandidateJobPort()
   if (port === undefined) {
     await context.log({ level: 'warn', message: 'candidate pick: port not wired' })
     return
   }
-  const issued = port.issuePickPass('gate-accept')
+  if (candidatePickTriggerOf(payload) !== 'user-button') {
+    await context.log({
+      level: 'info',
+      message: 'candidate pick: ignored (only user-button trigger may start a pick)'
+    })
+    return
+  }
+  let mainCounts: Readonly<{ material: number; view: number }>
+  try {
+    mainCounts = port.pickableMainCounts()
+  } catch (error) {
+    await context.log({
+      level: 'warn',
+      message: 'candidate pick: main counts unreadable (no pass issued, no wake)',
+      metadata: { message: error instanceof Error ? error.message : String(error) }
+    })
+    return
+  }
+  if (mainCounts.material + mainCounts.view === 0) {
+    await context.log({
+      level: 'info',
+      message: 'candidate pick: no pickable main content, skipped (no pass issued, no wake)',
+      metadata: { material: mainCounts.material, view: mainCounts.view }
+    })
+    return
+  }
+  const issued = port.issuePickPass('user-button')
   const counts = port.pickableCounts()
   const wake = deps.wake ?? wakeDshBotByName
   let outcome: Awaited<ReturnType<typeof wakeDshBotByName>>
@@ -51,7 +88,7 @@ export async function runCandidatePickJob(context: JobLog, deps: CandidatePickJo
     outcome = await wake({
       botName: weMediaLeadRole.title,
       text: candidatePickWakeTextOf({ pass: issued.pass, counts }),
-      idempotencyKey: candidatePickWakeKeyOf(context.jobRunId)
+      idempotencyKey: candidatePickUserWakeKeyOf(issued.createdAt)
     })
   } catch (error) {
     outcome = { ok: false, code: `wake-threw:${error instanceof Error ? error.message : String(error)}`, attempts: 0 }
@@ -59,18 +96,18 @@ export async function runCandidatePickJob(context: JobLog, deps: CandidatePickJo
   if (!outcome.ok) {
     await context.log({
       level: 'warn',
-      message: 'candidate pick: wake failed (candidate state unchanged)',
+      message: 'candidate pick: wake failed (candidate state unchanged, pass kept)',
       metadata: { code: outcome.code, reused: issued.reused, material: counts.material, view: counts.view }
     })
     return
   }
   await context.log({
     level: 'info',
-    message: 'candidate pick: woke snake',
+    message: 'candidate pick: woke snake for user-button request',
     metadata: { reused: issued.reused, material: counts.material, view: counts.view }
   })
 }
 
-export async function handleCandidatePickJob(_payload: unknown, context: JobContext): Promise<void> {
-  await runCandidatePickJob(context)
+export async function handleCandidatePickJob(payload: unknown, context: JobContext): Promise<void> {
+  await runCandidatePickJob(context, {}, payload)
 }

@@ -32,12 +32,14 @@ import {
   submitCandidate
 } from './candidateWrite'
 import {
+  activePickPass,
   attachPickedPost,
   issueOrReusePickPass,
   listPickableCandidates,
   markCandidatesUsedByPost,
   pickCandidates,
   pickableCounts,
+  pickableMainCounts,
   releasePickedCandidatesByPost,
   rollbackPick,
   type CandidatePickIssue,
@@ -79,6 +81,10 @@ export type CandidateStorePort = Readonly<{
   issuePickPass: (trigger: string) => CandidatePickIssue
   /** S4 挑选：池里可挑条数（给叫醒消息用）。 */
   pickableCounts: () => Readonly<{ material: number; view: number }>
+  /** 可作主内容的可挑数（pooled+writable+未过期且有正文或链接）。 */
+  pickableMainCounts: () => Readonly<{ material: number; view: number }>
+  /** 当前未用未过期 pickPass（含 trigger）；没有 undefined。 */
+  activePickPass: () => Readonly<{ pass: string; trigger: string; createdAt: number; expiresAt: number }> | undefined
   /** S4 挑选：凭 pass 列出两池可挑候选（pooled + writable + 未过期）。 */
   pickableCandidates: (pickPass: string) => CandidatePickableResult
   /** S4 挑选：校验 + 消耗 pass + 逐条 CAS pooled→picked（同一事务）。 */
@@ -119,6 +125,8 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
     hasPendingGate: () => hasPendingGate(database),
     issuePickPass: (trigger) => issueOrReusePickPass(database, { trigger }, now()),
     pickableCounts: () => pickableCounts(database, now()),
+    pickableMainCounts: () => pickableMainCounts(database, now()),
+    activePickPass: () => activePickPass(database, now()),
     pickableCandidates: (pickPass) => listPickableCandidates(database, pickPass, now()),
     pickCandidates: (input) => pickCandidates(database, input, now()),
     attachPickedPost: (input) => attachPickedPost(database, input.postId, input.candidateIds, now()),
