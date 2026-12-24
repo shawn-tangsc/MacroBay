@@ -32,6 +32,7 @@ import {
 import {
   analysisRunLineOf,
   isDailyMacroTriggerKey,
+  isEventTradeTriggerKey,
   isGateEligible,
   isWeeklyRegimeTriggerKey,
   signalModuleOf
@@ -49,7 +50,9 @@ export type ModuleGateInput = Readonly<{
 configureAnalysisModuleGates<ModuleGateInput>({
   modules: moduleSignalPolicy.modules,
   contributions: capabilityAnalysisHookContributions,
-  moduleIdOf: signalModuleOf
+  // event-trade 三档不是 signal.<module>.* 键形：显式映射到宏观模块的 pass-through 模块闸，
+  // 让事件线直接排队；模块未登记时仍 fail-closed（undefined → unregistered）。
+  moduleIdOf: triggerKey => isEventTradeTriggerKey(triggerKey) ? 'ust-rates' : signalModuleOf(triggerKey)
 })
 
 const weeklyRegimeReasonCode = marketWatchAnalysisHookContributions

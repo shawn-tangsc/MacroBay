@@ -185,7 +185,12 @@ export async function buildEventTradeSnapshotAddition(input: EventTradeSnapshotI
     } else {
       try {
         const from = new Date(Date.parse(asOf) - 2 * 86_400_000).toISOString()
-        const to = new Date(Date.parse(asOf) + 10 * 86_400_000).toISOString()
+        /**
+         * 预案是持续刷新的：日期型（只有 scheduledDate、待排时刻）事件在 60 天内就可能先出预案，
+         * 所以 plan 档要把发布行查询窗拉到覆盖 60 天提前量；conclusion / expiry-review 维持原窗。
+         */
+        const lookaheadDays = input.profile.kind === 'plan' ? 65 : 10
+        const to = new Date(Date.parse(asOf) + lookaheadDays * 86_400_000).toISOString()
         const result = await input.sources.queryMacroReleases({ from, to, asOf, locale: 'zh' })
         row = result.state === 'available' ? result.releases.find(candidate => candidate.releaseKey === releaseKey) : undefined
         if (result.state !== 'available') caveats.push(EVENT_TRADE_SNAPSHOT_CAVEATS.releaseUnavailable)

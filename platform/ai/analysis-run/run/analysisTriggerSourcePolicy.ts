@@ -28,6 +28,11 @@ export type AnalysisTriggerSourcePolicyConfig = Readonly<{
   signalRulePhases: Readonly<Record<string, 'initial' | 'review'>>
   calendarLineModuleId: string
   isScheduledSlotTriggerKey: (triggerKey: string) => boolean
+  /**
+   * 显式排期的事件窗口触发（如 `event-trade.plan/conclusion/expiry-review`）：走 event 线
+   * （模块闸 pass-through 直接排队），不按数据变化过显著性闸；也不进入 `signal.*` 形状。
+   */
+  eventLineTriggerKeys?: readonly string[]
 }>
 
 export const analysisTriggerSources: readonly AnalysisTriggerSource[] = ['calendar-refresh', 'session-slot', 'manual']
@@ -63,6 +68,8 @@ export function createAnalysisTriggerSourcePolicy(config: AnalysisTriggerSourceP
   const isWeeklyRegimeTriggerKey = (triggerKey: string): boolean =>
     triggerKey.startsWith(config.weeklyRegimeTriggerKeyPrefix)
   const isDailyMacroTriggerKey = (triggerKey: string): boolean => triggerKey === config.dailyMacroTriggerKey
+  const eventLineTriggerKeys = new Set(config.eventLineTriggerKeys ?? [])
+  const isEventLineTriggerKey = (triggerKey: string): boolean => eventLineTriggerKeys.has(triggerKey)
 
   const signalModuleOf = (triggerKey: string): string | undefined => {
     if (!isSignalTriggerKey(triggerKey)) return undefined
@@ -92,7 +99,7 @@ export function createAnalysisTriggerSourcePolicy(config: AnalysisTriggerSourceP
   }
 
   const automaticTriggerKeyRules: readonly Readonly<{
-    source: 'calendar-refresh' | 'session-slot' | 'weekly-regime' | 'daily-macro' | 'module-signal'
+    source: 'calendar-refresh' | 'session-slot' | 'weekly-regime' | 'daily-macro' | 'module-signal' | 'event-line'
     matches: (triggerKey: string) => boolean
     sample: string
     decidedByReasonCode: boolean
@@ -104,12 +111,21 @@ export function createAnalysisTriggerSourcePolicy(config: AnalysisTriggerSourceP
       sample: `${config.weeklyRegimeTriggerKeyPrefix}2026-W51`, decidedByReasonCode: true
     }),
     Object.freeze({ source: 'daily-macro' as const, matches: isDailyMacroTriggerKey, sample: config.dailyMacroTriggerKey, decidedByReasonCode: true }),
-    Object.freeze({ source: 'module-signal' as const, matches: isSignalTriggerKey, sample: 'signal.market-state.sharp-move', decidedByReasonCode: false })
+    Object.freeze({ source: 'module-signal' as const, matches: isSignalTriggerKey, sample: 'signal.market-state.sharp-move', decidedByReasonCode: false }),
+    ...((config.eventLineTriggerKeys ?? []).length === 0
+      ? []
+      : [Object.freeze({
+        source: 'event-line' as const,
+        matches: isEventLineTriggerKey,
+        sample: config.eventLineTriggerKeys![0]!,
+        decidedByReasonCode: true
+      })])
   ])
 
   const analysisRunLineOf = (triggerKey: string): AnalysisRunLine => {
     if (triggerKey === 'news.manual') return 'news'
     if (config.isScheduledSlotTriggerKey(triggerKey)) return 'scheduled'
+    if (isEventLineTriggerKey(triggerKey)) return 'event'
     if (isSignalTriggerKey(triggerKey)) {
       /**
        * 日历发布分析（`release-initial` / `release-review`，带相位映射的规则）是显式排期的

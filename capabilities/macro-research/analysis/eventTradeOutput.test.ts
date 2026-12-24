@@ -289,6 +289,8 @@ describe('event-trade prompts and trigger routing', () => {
     expect(planRules).toContain('primary')
     expect(planRules).toContain('不猜公布值')
     expect(planRules).toContain('突发高影响事件没有预案')
+    expect(planRules).toContain('持续刷新')
+    expect(planRules).not.toContain('只用于日程发布前 6 小时')
     const call = await buildMacroResearchPrompt(runContext('event-trade.conclusion'))
     expect(call.profileId).toBe('event-trade-call')
     expect(call.promptVersion).toBe('event-trade-call@2')

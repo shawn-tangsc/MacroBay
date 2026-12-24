@@ -4,7 +4,7 @@ import { moduleSignalPolicy } from '@capabilities/briefing/browser'
 import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import { capabilityAnalysisHookContributions } from '@capabilities/generated/capabilityAnalysisHooks'
 import { marketWatchAnalysisHookContributions } from '@capabilities/market-watch'
-import { macroResearchAnalysisHookContributions } from '@capabilities/macro-research'
+import { EVENT_TRADE_TRIGGER_KEYS, macroResearchAnalysisHookContributions } from '@capabilities/macro-research'
 import { eventWatchAnalysisHookContributions } from '@capabilities/event-watch'
 import {
   configureAnalysisTriggerSourcePolicy,
@@ -45,6 +45,13 @@ const signalRulePhases = Object.freeze({
   'release-review': 'review' as const
 })
 
+/** 辰龙事件交易三档的自动触发键（契约 §1 / §9.8）：显式排期、走 event 线、不过显著性闸。 */
+const eventTradeTriggerKeys = Object.freeze([
+  EVENT_TRADE_TRIGGER_KEYS.plan,
+  EVENT_TRADE_TRIGGER_KEYS.conclusion,
+  EVENT_TRADE_TRIGGER_KEYS.expiryReview
+] as const)
+
 configureAnalysisTriggerSourcePolicy({
   base: sharedAnalysisTriggerSourcePolicy as AnalysisTriggerSourcePolicyBase,
   weeklyRegimeTriggerKeyPrefix: weeklyTriggerKeyPrefix,
@@ -52,6 +59,7 @@ configureAnalysisTriggerSourcePolicy({
   signalModuleIds: moduleSignalPolicy.modules,
   signalRulePhases,
   calendarLineModuleId,
+  eventLineTriggerKeys: eventTradeTriggerKeys,
   // 结算点定期快评是定时档：登记进 scheduled 线，但不进显著性闸（category 精确键，闸门对非合格键直接放行）。
   isScheduledSlotTriggerKey: (triggerKey: string) =>
     isScheduledSlotTriggerKey(triggerKey) || triggerKey === positioningSettlementTriggerKey
@@ -77,6 +85,10 @@ export type AnalysisRunLine = PlatformAnalysisRunLine
 /** 冻结入口认的触发来源：手动/盘口/日历/宏观每日等豁免键，或已登记的自动键规则。 */
 export function isRegisteredTriggerKey(triggerKey: string): boolean {
   return isGateExempt(triggerKey) || automaticTriggerKeyRules.some(rule => rule.matches(triggerKey))
+}
+
+export function isEventTradeTriggerKey(triggerKey: string): boolean {
+  return (eventTradeTriggerKeys as readonly string[]).includes(triggerKey)
 }
 
 export function signalModuleOf(triggerKey: string): ModuleSignalModuleId | undefined {

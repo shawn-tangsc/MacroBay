@@ -165,4 +165,35 @@ describe('event-trade snapshot addition', () => {
     })
     expect(addition.facts.some(entry => entry.metric === EVENT_TRADE_SNAPSHOT_FACT_METRICS.level)).toBe(false)
   })
+
+  it('plan 档的发布行查询窗覆盖 60 天提前量（日期型远日期事件也能拿到分支模板）；conclusion 维持原窗', async () => {
+    const farAsOf = '2026-12-24T00:00:00.000Z'
+    const farRow = {
+      ...releaseRow(),
+      releaseKey: 'us-fomc-decision|2027-01-27',
+      title: '美国 · FOMC 利率决议',
+      isFomc: true,
+      scheduledAt: undefined,
+      scheduledDate: '2027-01-27',
+      timePrecision: 'date'
+    } as unknown as MacroReleaseRow
+    let seenTo = ''
+    const farSources = sources({
+      queryMacroReleases: async (query: Readonly<{ from: string; to: string; asOf: string }>): Promise<MacroReleaseReadResult> => {
+        seenTo = query.to
+        const inWindow = Date.parse(query.to) >= Date.parse('2027-01-27T00:00:00.000Z')
+        return { state: 'available', asOf: query.asOf, from: query.from, to: query.to, releases: inWindow ? [farRow] : [] }
+      }
+    })
+    const plan = await buildEventTradeSnapshotAddition({
+      profile: profile('plan'), triggerEventKey: 'bull:us-fomc-decision|2027-01-27', asOf: farAsOf, sources: farSources
+    })
+    expect(Date.parse(seenTo) - Date.parse(farAsOf)).toBeGreaterThanOrEqual(60 * 86_400_000)
+    expect(plan.facts.filter(entry => entry.metric === EVENT_TRADE_SNAPSHOT_FACT_METRICS.branchTemplate)).toHaveLength(3)
+    const conclusion = await buildEventTradeSnapshotAddition({
+      profile: profile('conclusion'), triggerEventKey: 'bull:us-fomc-decision|2027-01-27', asOf: farAsOf, sources: farSources
+    })
+    expect(conclusion.caveats).toContain(EVENT_TRADE_SNAPSHOT_CAVEATS.releaseMissing)
+    expect(conclusion.facts.some(entry => entry.metric === EVENT_TRADE_SNAPSHOT_FACT_METRICS.branchTemplate)).toBe(false)
+  })
 })

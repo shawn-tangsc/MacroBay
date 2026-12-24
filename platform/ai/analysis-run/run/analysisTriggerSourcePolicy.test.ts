@@ -21,7 +21,8 @@ function policy(): ReturnType<typeof createAnalysisTriggerSourcePolicy> {
     signalModuleIds: ['macro-calendar', 'market-state'],
     signalRulePhases: { 'release-initial': 'initial', 'release-review': 'review' },
     calendarLineModuleId: 'macro-calendar',
-    isScheduledSlotTriggerKey: () => false
+    isScheduledSlotTriggerKey: () => false,
+    eventLineTriggerKeys: ['event-trade.plan', 'event-trade.conclusion', 'event-trade.expiry-review']
   })
 }
 
@@ -35,5 +36,17 @@ describe('analysisTriggerSourcePolicy.analysisRunLineOf', () => {
     expect(policy().analysisRunLineOf('signal.macro-calendar.macro-surprise')).toBe('calendar')
     expect(policy().analysisRunLineOf('signal.market-state.sharp-move')).toBe('event')
     expect(policy().analysisRunLineOf('calendar.refresh')).toBe('calendar')
+  })
+
+  it('event-trade 三档是已登记的自动触发来源、走 event 线（不过显著性闸）', () => {
+    const current = policy()
+    for (const key of ['event-trade.plan', 'event-trade.conclusion', 'event-trade.expiry-review']) {
+      expect(current.analysisRunLineOf(key)).toBe('event')
+      expect(current.automaticTriggerKeyRules.some(rule => rule.matches(key))).toBe(true)
+      expect(current.isSignalTriggerKey(key)).toBe(false)
+    }
+    // 精确键，不是前缀认领：未登记的 event-trade 风格键仍不认
+    expect(current.analysisRunLineOf('event-trade.unknown')).toBe('calendar')
+    expect(current.automaticTriggerKeyRules.some(rule => rule.matches('event-trade.unknown'))).toBe(false)
   })
 })

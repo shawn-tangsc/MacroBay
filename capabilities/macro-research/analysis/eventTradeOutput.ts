@@ -283,7 +283,7 @@ export function eventTradeSystemRules(profile: EventTradeProfile): readonly stri
   if (profile.kind === 'plan') {
     return [
       ...common,
-      '本档只用于日程发布前 6 小时内的预案；突发高影响事件没有预案、不走本档（突发确认即结论）。',
+      '本档用于日程事件发布前的预案，且会随时间持续刷新：同一事件可多次出预案，新结果覆盖为最新一份；不论事件已有具体时刻还是只有日期（待排时刻），都先按现有信息给出当前这份预案。突发高影响事件没有预案、不走本档（突发确认即结论）。',
       '`eventTradePlan` 形状：{"schemaVersion":1,"kind":"plan","branches":[{"id":"分支模板键","match":"分支模板键","label":"分支名","condition":"条件人话","tone":"high|mid|low","primary":true|false,"base":true|false,"probability":0-100整数,"calls":[]}]}。branches 2–4 条、逐一覆盖输入给出的分支模板（match 集合一一对应，不增不减不重复；id 与 match 相同），tone 照抄模板。label 写这张分支的人话名（如「高于预期」「加息 25bp」），condition 写条件（如「≥ +0.2pp」）。probability 是模型情景概率，0–100 整数、各支合计 100（误差 ±2）。恰有一条分支的 primary 或 base 为 true（高亮基准支，模型自标，不能两条都高亮）。',
       '每支的 calls 写这一支下每只受影响标的的动作：只写输入「本次可交易标的」里的标的，每只至多一条；action 只取 buy / sell / no-op；no-op 时 allocation 与 horizon 写 null、stop 写 []；非 no-op 时 allocation 取 less / normal / more、horizon 写 "60m"、stop 写 1–3 条 TradeCondition。不操作 / 等定价的分支把 calls 写成 []。',
       '预案不是预测：不猜公布值、不提前指向某一方向；分支互斥且覆盖全部结果由你的 label / condition 写清（代码不读句子，只按模板与形状校验）。只给有依据的标的写动作，没依据的标的不写（那只标的不判断）。'
