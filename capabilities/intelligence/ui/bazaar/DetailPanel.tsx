@@ -132,10 +132,12 @@ export function DetailPanel(props: DetailPanelProps): ReactElement {
     if (bloggerPost === undefined) {
       return <section className="panel detail"><div className="detail-empty">{t(bazaarKey('detail.empty'))}</div></section>
     }
+    // key 按帖 + 媒体签名：换帖或同帖媒体刷新都重挂详情，上一帖的图片失败下标不带过来。
+    const bloggerKey = `${bloggerPost.id}:${(bloggerPost.media ?? []).map((item) => item.previewUrl).join('|')}`
     return (
       <section className="panel detail">
         <div className="detail-body">
-          <BloggerDetail post={bloggerPost} resolveText={t} time={time} />
+          <BloggerDetail key={bloggerKey} post={bloggerPost} resolveText={t} time={time} />
         </div>
       </section>
     )

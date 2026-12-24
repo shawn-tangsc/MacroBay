@@ -477,6 +477,36 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelector('a.blogger-media')?.getAttribute('href')).toBe('https://x.com/hasufl/status/5')
   })
 
+  it('切换博主帖时媒体失败状态不串：A 帖首图失败后点 B 帖，B 的格子仍有 img 且不是失败占位', async () => {
+    const el = await renderPage({
+      bloggerFeed: bloggerFeedView([
+        bloggerPost({
+          id: 'x-post-a', handle: 'a', url: 'https://x.com/a/status/1', text: 'A 帖',
+          media: [{ kind: 'photo', previewUrl: 'https://pbs.twimg.com/media/a.jpg' }]
+        }),
+        bloggerPost({
+          id: 'x-post-b', handle: 'b', url: 'https://x.com/b/status/2', text: 'B 帖',
+          media: [{ kind: 'photo', previewUrl: 'https://pbs.twimg.com/media/b.jpg' }]
+        })
+      ])
+    })
+    const buttons = [...el.querySelectorAll<HTMLButtonElement>('.blogger-card .blogger-open')]
+    await click(buttons[0])
+    const firstImg = el.querySelector('.blogger-media-tile img')
+    expect(firstImg).not.toBeNull()
+    act(() => { firstImg!.dispatchEvent(new Event('error')) })
+    await flush()
+    expect(el.querySelector('.blogger-media-tile')?.classList.contains('is-failed')).toBe(true)
+
+    await click(buttons[1])
+    expect(el.querySelector('.blogger-detail-head h3')?.textContent).toBe('@b')
+    expect(el.querySelector('.blogger-detail-text')?.textContent).toBe('B 帖')
+    const bTile = el.querySelector('.blogger-media-tile')!
+    expect(bTile.classList.contains('is-failed')).toBe(false)
+    expect(bTile.querySelector('img')).not.toBeNull()
+    expect(bTile.textContent).not.toContain('图片没有读出来')
+  })
+
   it('博主帖详情：正文读不到用详情句；超长标截断提示；媒体无效不渲染媒体块', async () => {
     const el = await renderPage({
       bloggerFeed: bloggerFeedView([
