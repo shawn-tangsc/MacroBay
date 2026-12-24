@@ -323,7 +323,8 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
 
   /**
    * 生产页面宿主：有 Tab 快照时由 `WorkspaceTabStrip` 提供 tablist 语义、`WorkspacePageHost` 提供
-   * tabpanel 语义（全部 `open` 的实例同时挂载、非活动项 `hidden` 就地隐藏）；没有快照即回退既有直接切页。
+   * tabpanel 语义（首次激活前不渲染正文，激活过的 `open` 实例常驻、非活动项 `hidden` 就地隐藏）；
+   * 没有快照即回退既有直接切页。
    */
   function renderWorkspacePages(): React.ReactElement {
     const state = workspaceTabState

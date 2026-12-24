@@ -111,6 +111,21 @@ function PageView(props: {
   )
 }
 
+/** 记录真实子组件渲染与首轮读（模拟挂载时发读请求的页面），证明未激活页零读。 */
+function ReadProbe(props: {
+  instanceKey: string
+  renders: string[]
+  reads: string[]
+  unmounts: string[]
+}): React.ReactElement {
+  props.renders.push(props.instanceKey)
+  useEffect(() => {
+    props.reads.push(props.instanceKey)
+    return () => { props.unmounts.push(props.instanceKey) }
+  }, [props.instanceKey, props.reads, props.unmounts])
+  return <div data-page-view={props.instanceKey} />
+}
+
 /** 读壳层下发的页签活动状态：隐藏页必须读到「已暂停」，但组件仍在树上。 */
 function ActivationProbe({ id }: { id: string }): React.ReactElement {
   const paused = usePageVisibilityPaused()
@@ -175,18 +190,64 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
     expect(host.panel(b)?.tabIndex).toBe(-1)
   })
 
-  it('tells the hidden tab it is paused, and both stay mounted across a switch', async () => {
+  it('does not mount or read a page before its first activation, then keeps it mounted after switching away', async () => {
     const f = fixture()
     const a = await f.open('home')
     const b = await f.open('settings')
+    const renders: string[] = []
+    const reads: string[] = []
+    const unmounts: string[] = []
+    const host = await renderHost({
+      store: f.store,
+      renderPage: (tab) => (
+        <ReadProbe
+          instanceKey={tab.workspaceInstanceKey}
+          renders={renders}
+          reads={reads}
+          unmounts={unmounts} />
+      )
+    })
+    // 快照恢复后只有 b 是活动页；a 从没被激活过 ⇒ 子组件不渲染、不发首读。
+    expect(host.panel(a)?.hidden).toBe(true)
+    expect(renders.filter((key) => key === a)).toHaveLength(0)
+    expect(reads.filter((key) => key === a)).toHaveLength(0)
+    expect(host.panel(a)?.querySelector('[data-page-view]')).toBeNull()
+    expect(renders.filter((key) => key === b).length).toBeGreaterThan(0)
+    expect(reads.filter((key) => key === b)).toHaveLength(1)
+
+    await f.activate(a)
+    await host.refresh()
+    expect(host.panel(a)?.hidden).toBe(false)
+    expect(renders.filter((key) => key === a).length).toBeGreaterThan(0)
+    expect(reads.filter((key) => key === a)).toHaveLength(1)
+    expect(host.panel(a)?.querySelector('[data-page-view]')).not.toBeNull()
+
+    await f.activate(b)
+    await host.refresh()
+    expect(host.panel(a)?.hidden).toBe(true)
+    expect(reads.filter((key) => key === a)).toHaveLength(1)
+    expect(host.panel(a)?.querySelector('[data-page-view]')).not.toBeNull()
+    expect(unmounts).toEqual([])
+
+    await f.activate(a)
+    await host.refresh()
+    expect(reads.filter((key) => key === a)).toHaveLength(1)
+    expect(host.panel(a)?.querySelector('[data-page-view]')).not.toBeNull()
+  })
+
+  it('tells the hidden tab it is paused, and both stay mounted across a switch', async () => {
+    const f = fixture()
+    const a = await f.open('home')
     const host = await renderHost({
       store: f.store,
       renderPage: (tab) => <ActivationProbe id={tab.workspaceInstanceKey} />
     })
+    const b = await f.open('settings')
+    await host.refresh()
     const pausedOf = (key: string): string | null | undefined =>
       host.panel(key)?.querySelector('[data-probe]')?.getAttribute('data-paused')
 
-    // b 后开 ⇒ 活动项；a 被隐藏 ⇒ 页面读到的是「已暂停」，但节点还在
+    // a 先激活过、b 后开 ⇒ 活动项 b；a 被隐藏 ⇒ 页面读到的是「已暂停」，但节点还在
     expect(pausedOf(b)).toBe('false')
     expect(pausedOf(a)).toBe('true')
     expect(host.panel(a)?.querySelector('[data-probe]')).not.toBeNull()
@@ -201,7 +262,6 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
   it('keeps every page mounted across A→B→A so component state and DOM identity survive', async () => {
     const f = fixture()
     const a = await f.open('home')
-    const b = await f.open('settings')
     const host = await renderHost({ store: f.store })
 
     const inputA = host.panel(a)!.querySelector<HTMLInputElement>('input')!
@@ -210,6 +270,8 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
       inputA.dispatchEvent(new Event('input', { bubbles: true }))
     })
 
+    const b = await f.open('settings')
+    await host.refresh()
     await f.activate(a)
     await host.refresh()
     await f.activate(b)
@@ -228,8 +290,9 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
   it('unmounts exactly the closed instance and keeps the sibling mounted', async () => {
     const f = fixture()
     const a = await f.open('home')
-    const b = await f.open('settings')
     const host = await renderHost({ store: f.store })
+    const b = await f.open('settings')
+    await host.refresh()
     await f.close(b)
     await host.refresh()
     expect(host.unmounts).toEqual([b])
@@ -241,10 +304,11 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
   it('keeps multi-instance pages of the same pageId separated in state and identity', async () => {
     const f = fixture()
     const first = await f.open('sample.alpha')
+    const host = await renderHost({ store: f.store })
     const second = await f.store
       .openTab({ requestScope: 'main', hostEpoch: 1, requestId: 'multi', expectedRevision: f.store.getSnapshot().layoutRevision, pageId: 'sample.alpha', newInstance: true })
       .then((result) => result.workspaceInstanceKey as string)
-    const host = await renderHost({ store: f.store })
+    await host.refresh()
     expect(first).not.toBe(second)
     const inputFirst = host.panel(first)!.querySelector<HTMLInputElement>('input')!
     await act(async () => {

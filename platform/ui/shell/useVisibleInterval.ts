@@ -8,7 +8,7 @@ import { usePageActive } from '@platform/ui/shell/PageActivationContext'
  * 两道闸，缺一不可：
  * - `document.visibilityState`：整个窗口切到后台时停表（原有行为）；
  * - `usePageActive()`：窗口在前台、但这一页是被隐藏的页签时也停表
- *   （工作区的页签全部常驻挂载，只有活动的那一个在看；隐藏页空转就是白造垃圾）。
+ *   （工作区的页签激活过后常驻挂载，只有活动的那一个在看；首次激活前不挂载；隐藏页空转就是白造垃圾）。
  *
  * 它仍是兜底不是主路径——采集写库会发 `intelligence.dataChanged`，信号正常时这条定时器只是空转。
  * 留在活动页签上时上限仍是各处自传的 5 分钟。
