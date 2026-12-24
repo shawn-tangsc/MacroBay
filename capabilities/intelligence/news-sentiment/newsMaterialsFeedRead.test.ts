@@ -11,7 +11,7 @@ import {
 } from './newsMaterialsFeedRead'
 
 type Judged = Readonly<{ itemId: string; judgedAt: string }>
-type SentimentStub = Readonly<{ title?: string; titleZh?: string; sourceId?: string; publishedAt?: string }>
+type SentimentStub = Readonly<{ title?: string; titleZh?: string; sourceId?: string; publishedAt?: string; storyKey?: string }>
 
 function materials(text: Record<string, string>): NewsMaterials {
   return { text, lists: {}, numbers: {}, booleans: {}, failed: [] }
@@ -125,6 +125,58 @@ describe('readNewsMaterialsFeed：新闻素材进候选池列表读口（§9.7 /
     if (result.state !== 'available') throw new Error('expected available')
     expect(result.items.map(item => item.itemId)).toEqual(['item-title-fallback'])
     expect(result.items[0]?.title).toBe('中文标题')
+  })
+
+  it('storyKey / eventKey：storyKey 取最新判定、有则带出，eventKey 用同一格式 monkey:<storyKey>；缺就不出现（不猜）', () => {
+    const source = sourceOf({
+      judged: [
+        { itemId: 'with-story', judgedAt: '2026-12-24T05:00:00.000Z' },
+        { itemId: 'no-story', judgedAt: '2026-12-24T04:00:00.000Z' }
+      ],
+      materials: {
+        'with-story': materials({ title: '有归并键', fact_text: '事实' }),
+        'no-story': materials({ title: '没有归并键', fact_text: '事实' })
+      },
+      sentiments: {
+        'with-story': { sourceId: 'sec-rss', publishedAt: '2026-12-24T03:00:00.000Z', storyKey: 'story:2026-12-24:btc-etf' },
+        'no-story': { sourceId: 'sec-rss', publishedAt: '2026-12-24T03:00:00.000Z' }
+      }
+    })
+    const result = readNewsMaterialsFeed(source, {})
+    if (result.state !== 'available') throw new Error('expected available')
+    expect(result.items[0]).toMatchObject({
+      itemId: 'with-story',
+      storyKey: 'story:2026-12-24:btc-etf',
+      eventKey: 'monkey:story:2026-12-24:btc-etf'
+    })
+    expect(result.items[1]?.itemId).toBe('no-story')
+    expect('storyKey' in result.items[1]!).toBe(false)
+    expect('eventKey' in result.items[1]!).toBe(false)
+  })
+
+  it('storyKey/eventKey 不影响窗口与分页：带与不带 storyKey 的条仍按 judgedAt desc, itemId desc 同一游标翻完', () => {
+    const source = sourceOf({
+      judged: [
+        { itemId: 'item-a', judgedAt: '2026-12-24T05:00:00.000Z' },
+        { itemId: 'item-b', judgedAt: '2026-12-24T04:00:00.000Z' }
+      ],
+      materials: {
+        'item-a': materials({ title: 'A', fact_text: 'fact A' }),
+        'item-b': materials({ title: 'B', fact_text: 'fact B' })
+      },
+      sentiments: {
+        'item-a': { sourceId: 'sec-rss', publishedAt: '2026-12-24T03:00:00.000Z', storyKey: 'story:2026-12-24:a' },
+        'item-b': { sourceId: 'sec-rss', publishedAt: '2026-12-24T03:00:00.000Z' }
+      }
+    })
+    const first = readNewsMaterialsFeed(source, { limit: 1, since: '2026-12-23T06:00:00.000Z' })
+    if (first.state !== 'available') throw new Error('expected available')
+    expect(first.items.map(item => item.itemId)).toEqual(['item-a'])
+    expect(first.nextCursor).toBeTypeOf('string')
+    const second = readNewsMaterialsFeed(source, { limit: 1, cursor: first.nextCursor, since: '2026-12-23T06:00:00.000Z' })
+    if (second.state !== 'available') throw new Error('expected available')
+    expect(second.items.map(item => item.itemId)).toEqual(['item-b'])
+    expect(second.nextCursor).toBeUndefined()
   })
 
   it('两者皆空不送：fact_text 与 interpretation_fact 都空、缺标题或缺 sourceId 的条目跳过（不拿标题冒充正文）', () => {

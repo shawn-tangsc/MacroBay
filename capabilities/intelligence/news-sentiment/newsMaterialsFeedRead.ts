@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { createSourceCatalog, currentSourceRegistry } from '@capabilities/data-sources/browser'
 
 import type { NewsCandidateMaterial, NewsMaterialsFeed, NewsMaterialsQuery } from '../contracts/postCandidateSource'
+import { monkeyHandoffEventKeyOf } from '../contracts/monkeyHandoff'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
 import {
   createNewsMaterialStoreOrUndefined,
@@ -37,7 +38,7 @@ type NewsMaterialsCursor = Readonly<{ judgedAt: string; itemId: string }>
 export type NewsMaterialsFeedSource = Readonly<{
   listJudgedItems: (input: Readonly<{ after?: NewsMaterialsCursor; limit: number }>) => readonly JudgedNewsMaterialItem[]
   readMaterials: (itemId: string) => NewsMaterials | undefined
-  newestSentiment: (itemId: string) => Pick<NewsSentimentRecord, 'title' | 'titleZh' | 'sourceId' | 'publishedAt'> | undefined
+  newestSentiment: (itemId: string) => Pick<NewsSentimentRecord, 'title' | 'titleZh' | 'sourceId' | 'publishedAt' | 'storyKey'> | undefined
   documentOf: (itemId: string) => Readonly<{ url: string; sourceId?: string }> | undefined
   sourceNameOf: (sourceId: string) => string | undefined
 }>
@@ -88,6 +89,7 @@ function candidateOf(
   const url = clean(document?.url)
   const sourceName = clean(source.sourceNameOf(sourceId))
   const confirmation = clean(materials.text.confirmation)
+  const storyKey = clean(sentiment?.storyKey)
   return {
     itemId: row.itemId,
     title,
@@ -97,7 +99,9 @@ function candidateOf(
     ...(sourceName === undefined ? {} : { sourceName }),
     ...(publishedAt === undefined ? {} : { publishedAt }),
     judgedAt: row.judgedAt,
-    ...(confirmation === undefined ? {} : { confirmation })
+    ...(confirmation === undefined ? {} : { confirmation }),
+    ...(storyKey === undefined ? {} : { storyKey }),
+    ...(storyKey === undefined ? {} : { eventKey: monkeyHandoffEventKeyOf(storyKey) })
   }
 }
 

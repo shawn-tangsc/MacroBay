@@ -156,7 +156,8 @@ describe('intelligence tool runtime binding', () => {
       caveats: [],
       engine: 'model',
       title: 'Original title',
-      titleZh: '中文标题'
+      titleZh: '中文标题',
+      storyKey: 'story:2026-12-24:item-feed'
     } as never)
     sentimentStore.upsertDocument({
       itemId: 'item-feed',
@@ -179,7 +180,9 @@ describe('intelligence tool runtime binding', () => {
         sourceId: 'coindesk-rss',
         confirmation: 'official',
         judgedAt: capturedAt,
-        publishedAt
+        publishedAt,
+        storyKey: 'story:2026-12-24:item-feed',
+        eventKey: 'monkey:story:2026-12-24:item-feed'
       }]
     })
   })

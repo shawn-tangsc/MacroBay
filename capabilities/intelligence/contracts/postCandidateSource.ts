@@ -50,6 +50,13 @@ export type NewsCandidateMaterial = Readonly<{
   judgedAt: string
   /** `news_material` 里的确认状态原值（official / multi-source / rumor）；没有该行就不出现。 */
   confirmation?: string
+  /** 最新判定的 `news_sentiment.story_key`（归并键）；没有就不出现（不编）。 */
+  storyKey?: string
+  /**
+   * 申猴稳定给的 `monkey:<storyKey>`（与交接记录同一格式）；只在有 `storyKey` 时带出，
+   * 没有就不出现（不拿 `monkey:item:<itemId>` 猜）。只作上下文线索，不当硬去重键。
+   */
+  eventKey?: string
 }>
 
 export type NewsMaterialsQuery = Readonly<{
