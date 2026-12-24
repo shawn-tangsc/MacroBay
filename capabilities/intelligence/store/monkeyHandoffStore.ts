@@ -231,11 +231,9 @@ export function createMonkeyHandoffStore(
     return record
   }
 
-  const queryPage = (kind: 'event' | 'lead', input: MonkeyHandoffReadInput = {}): MonkeyHandoffReadPage => {
+  const queryEventsPage = (input: MonkeyHandoffReadInput = {}): MonkeyHandoffReadPage => {
     const limit = clampLimit(input.limit)
-    const clauses: string[] = [kind === 'event'
-      ? "handoff_kind = 'event' and handoff_decision = 'handoff'"
-      : "handoff_kind = 'lead'"]
+    const clauses: string[] = ["handoff_kind = 'event' and handoff_decision = 'handoff'"]
     const params: Array<string | number> = []
     if (input.updatedSince !== undefined) { clauses.push('updated_at >= ?'); params.push(input.updatedSince) }
     if (input.asOf !== undefined) { clauses.push('updated_at <= ?'); params.push(input.asOf) }
@@ -340,8 +338,7 @@ export function createMonkeyHandoffStore(
   return {
     getByEventKey,
     upsert,
-    queryEvents: (input?: MonkeyHandoffReadInput) => queryPage('event', input),
-    queryLeads: (input?: MonkeyHandoffReadInput) => queryPage('lead', input),
+    queryEvents: queryEventsPage,
     queryLeadsFiltered,
     deleteLeadByEventKey,
     pruneMonkeyHandoffs

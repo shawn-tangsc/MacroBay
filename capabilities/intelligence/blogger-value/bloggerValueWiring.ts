@@ -3,6 +3,7 @@ import type { JobRuntime } from '@platform/jobs'
 import { createMonkeyDigestAgentTaskRunner } from '../application/monkeyDigestAgent'
 import type { IntelligenceSelfRuntime } from '../application/intelligenceSelfRuntimeTypes'
 import { bloggerValueGatePolicy } from '../contracts/bloggerValueVerdict'
+import { xBloggerDedupeKey } from '../x-bloggers/xBloggersParser'
 import { registerBloggerValueJob } from './bloggerValueJob'
 import { runBloggerValueSweep } from './bloggerValueSweep'
 import {
@@ -53,6 +54,8 @@ export function registerBloggerValueRuntime(input: Readonly<{
       dataDir: input.dataDir,
       valueStore,
       readRawRecord: (rawRecordId) => self.rawRecordStore.getRawRecord(rawRecordId),
+      findCurrentRawRecord: (postId) =>
+        self.rawRecordStore.findBySourceDedupeKey(bloggerValueGatePolicy.rawSourceId, xBloggerDedupeKey(postId)),
       readPayloadBody: (record) => self.rawRecordStore.readPayloadBody(record),
       rawRemoval: self.rawRecordStore as unknown as BloggerValueRawRemovalPort,
       derivedPurge: self.pipeline as unknown as BloggerValueDerivedPurgePort,

@@ -148,6 +148,8 @@ function harness(
     dataDir,
     valueStore,
     readRawRecord: raw.rawStore.getRawRecord,
+    findCurrentRawRecord: (postId) =>
+      [...raw.records.values()].find((record) => record.sourceId === 'x-bloggers' && record.sourceDedupeKey === `x:post:${postId}`),
     readPayloadBody: raw.rawStore.readPayloadBody,
     rawRemoval: overrides.rawRemoval ?? raw.removal,
     derivedPurge,
@@ -205,7 +207,7 @@ describe('博主帖信息价值闸门一轮', () => {
     // keep 帖的 lead 判定/handoff 不受损；drop 帖的 x-post lead 被删；hot-topic lead 不动。
     expect(h.leadJudgmentStore.get('x-post:keep-1')).toBeDefined()
     expect(h.leadJudgmentStore.get('x-post:drop-1')).toBeUndefined()
-    expect(h.handoffStore.queryLeads().items.map((item) => item.handoffId).sort()).toEqual(['hot:fed', 'x-post:keep-1'])
+    expect(h.handoffStore.queryLeadsFiltered({}, () => true).items.map((item) => item.handoffId).sort()).toEqual(['hot:fed', 'x-post:keep-1'])
 
     const backupPath = join(h.dataDir, 'backups', 'blogger-value-purge', 'batch-1', 'drop-1.json')
     expect(existsSync(backupPath)).toBe(true)
@@ -371,5 +373,36 @@ describe('博主帖信息价值闸门一轮', () => {
     expect(h.valueStore.getVerdict('x-post:old-drop-pending')).toBeDefined()
     expect(existsSync(oldFile)).toBe(false)
     expect(h.valueStore.listAudit({ action: 'pruned' })).toHaveLength(1)
+  })
+
+  it('drop 帖清理后被重新采集：再 sweep 按当前 raw 清掉（不调模型、不新写 verdict），二次 sweep 删 0 幂等', async () => {
+    const h = harness([{ post: post('drop-1', 'DROP 推广'), detectedAt: '2026-12-24T10:00:00.000Z' }])
+    await runBloggerValueSweep(h.deps)
+    expect(h.raw.records.size).toBe(0)
+    expect(h.valueStore.getVerdict('x-post:drop-1')).toMatchObject({ cleanupState: 'done' })
+    expect(h.ask).toHaveBeenCalledTimes(1)
+    const rawAuditsAfterFirst = h.valueStore.listAudit({ postKey: 'x-post:drop-1', action: 'raw-deleted' }).length
+
+    // 同一帖被 /media 重新采集：新 rawRecordId，同一去重键 x:post:drop-1。
+    const recollected = h.raw.append(post('drop-1', 'DROP 推广'), '2026-12-24T11:00:00.000Z')
+    expect(recollected.rawRecordId).not.toBe(h.rawIdByPost.get('drop-1'))
+    expect(h.raw.records.size).toBe(1)
+
+    const second = await runBloggerValueSweep(h.deps)
+    expect(second).toMatchObject({ judged: 0, rescanned: 1, rescanRemoved: 1 })
+    expect(h.ask).toHaveBeenCalledTimes(1) // 不调模型
+    expect(h.raw.records.size).toBe(0)
+    expect(h.valueStore.getVerdict('x-post:drop-1')).toMatchObject({
+      cleanupState: 'done',
+      rawRecordId: recollected.rawRecordId
+    })
+    expect(h.valueStore.listAudit({ postKey: 'x-post:drop-1', action: 'raw-deleted' })).toHaveLength(rawAuditsAfterFirst + 1)
+    expect(h.valueStore.listAudit({ postKey: 'x-post:drop-1', action: 'verdict-recorded' })).toHaveLength(1)
+    expect(h.valueStore.listAudit({ postKey: 'x-post:drop-1', action: 'verdict-replaced' })).toHaveLength(0)
+
+    const third = await runBloggerValueSweep(h.deps)
+    expect(third).toMatchObject({ rescanned: 1, rescanRemoved: 0 })
+    expect(h.raw.records.size).toBe(0)
+    expect(h.valueStore.listAudit({ postKey: 'x-post:drop-1', action: 'raw-deleted' })).toHaveLength(rawAuditsAfterFirst + 1)
   })
 })

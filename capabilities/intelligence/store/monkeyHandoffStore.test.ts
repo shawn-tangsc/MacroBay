@@ -73,7 +73,7 @@ describe('monkeyHandoffStore', () => {
     })
     if (pending.handoffKind !== 'event') throw new Error('expected event')
     expect(store.queryEvents()).toEqual({ items: [] })
-    expect(store.queryLeads()).toEqual({ items: [] })
+    expect(store.queryLeadsFiltered({}, () => true)).toEqual({ items: [] })
 
     now = '2026-12-24T02:10:00.000Z'
     const handed = store.upsert(eventWrite({
@@ -123,7 +123,7 @@ describe('monkeyHandoffStore', () => {
     expect(lead).not.toHaveProperty('confirmation')
     expect(lead).not.toHaveProperty('handoffDecision')
     expect(lead.deliveries.chenlong).toBe('lead')
-    expect(store.queryLeads().items.map((item) => item.handoffId)).toEqual(['hot:fed-rate'])
+    expect(store.queryLeadsFiltered({}, () => true).items.map((item) => item.handoffId)).toEqual(['hot:fed-rate'])
     expect(store.queryEvents().items).toEqual([])
     // 未确认新闻 lead 可原地升 event；热点 / X 帖 key 不同不自动升级（同 handoffId 也拒绝）。
     const newsLead = store.upsert(leadWrite({
@@ -132,7 +132,7 @@ describe('monkeyHandoffStore', () => {
     expect(newsLead.handoffKind).toBe('lead')
     const upgraded = store.upsert(eventWrite({ handoffId: 'story-news', handoffDecision: 'handoff', confirmation: 'official' }))
     expect(upgraded.handoffKind).toBe('event')
-    expect(store.queryLeads().items.map((item) => item.handoffId)).toEqual(['hot:fed-rate'])
+    expect(store.queryLeadsFiltered({}, () => true).items.map((item) => item.handoffId)).toEqual(['hot:fed-rate'])
     expect(store.queryEvents().items.map((item) => item.handoffId)).toEqual(['story-news'])
     expect(() => store.upsert(eventWrite({ handoffId: 'hot:fed-rate', handoffDecision: 'handoff', confirmation: 'official' })))
       .toThrow('monkey-handoff-lead-cannot-upgrade-outside-news')
@@ -160,15 +160,15 @@ describe('monkeyHandoffStore', () => {
       store.upsert(leadWrite({ handoffId: id }))
       now = new Date(Date.parse(now) + 60_000).toISOString()
     }
-    const first = store.queryLeads({ limit: 2 })
+    const first = store.queryLeadsFiltered({ limit: 2 }, () => true)
     expect(first.items.map((item) => item.handoffId)).toEqual(['hot:a', 'hot:b'])
     expect(first.nextCursor).toEqual({ updatedAt: '2026-12-24T01:01:00.000Z', eventKey: 'monkey:hot:b' })
-    const second = store.queryLeads({ limit: 2, cursor: first.nextCursor })
+    const second = store.queryLeadsFiltered({ limit: 2, cursor: first.nextCursor }, () => true)
     expect(second.items.map((item) => item.handoffId)).toEqual(['hot:c'])
     expect(second.nextCursor).toBeUndefined()
-    expect(store.queryLeads({ updatedSince: '2026-12-24T01:01:00.000Z' }).items.map((item) => item.handoffId))
+    expect(store.queryLeadsFiltered({ updatedSince: '2026-12-24T01:01:00.000Z' }, () => true).items.map((item) => item.handoffId))
       .toEqual(['hot:b', 'hot:c'])
-    expect(store.queryLeads({ asOf: '2026-12-24T01:01:00.000Z' }).items.map((item) => item.handoffId))
+    expect(store.queryLeadsFiltered({ asOf: '2026-12-24T01:01:00.000Z' }, () => true).items.map((item) => item.handoffId))
       .toEqual(['hot:a', 'hot:b'])
   })
 
@@ -182,7 +182,7 @@ describe('monkeyHandoffStore', () => {
     store.upsert(leadWrite({ handoffId: 'hot:fresh' }))
     const result = store.pruneMonkeyHandoffs({ atMs: Date.parse('2026-12-31T12:00:00.000Z') })
     expect(result).toEqual({ deleted: 2, capped: false })
-    expect(store.queryLeads().items.map((item) => item.handoffId)).toEqual(['hot:fresh'])
+    expect(store.queryLeadsFiltered({}, () => true).items.map((item) => item.handoffId)).toEqual(['hot:fresh'])
     expect(store.queryEvents().items).toEqual([])
   })
 
@@ -240,14 +240,21 @@ describe('monkeyHandoffStore', () => {
     const store = createMonkeyHandoffStore(':memory:', { now: () => '2026-12-24T01:10:00.000Z' })
     store.upsert(eventWrite({ handoffDecision: 'handoff', confirmation: 'official' }))
     store.upsert(leadWrite({ handoffId: 'x-post:p1', sourceKind: 'x-post', sourceRef: { handle: '@hasufl', postId: 'p1' } }))
-    expect(store.queryLeads().items.map((item) => item.handoffId)).toEqual(['x-post:p1'])
+    expect(store.queryLeadsFiltered({}, () => true).items.map((item) => item.handoffId)).toEqual(['x-post:p1'])
     expect(store.queryEvents().items.map((item) => item.handoffId)).toEqual(['story-1'])
 
     const deleted = store.deleteLeadByEventKey(monkeyHandoffEventKeyOf('x-post:p1'))
     expect(deleted?.handoffId).toBe('x-post:p1')
-    expect(store.queryLeads()).toEqual({ items: [] })
+    expect(store.queryLeadsFiltered({}, () => true)).toEqual({ items: [] })
     expect(store.deleteLeadByEventKey(monkeyHandoffEventKeyOf('x-post:p1'))).toBeUndefined()
     expect(store.deleteLeadByEventKey(monkeyHandoffEventKeyOf('story-1'))).toBeUndefined()
     expect(store.queryEvents().items.map((item) => item.handoffId)).toEqual(['story-1'])
+  })
+
+  it('queryLeads 已移除：lead 只走 queryLeadsFiltered（辰龙读口先过滤再分页）；event 读口保留', () => {
+    const store = createMonkeyHandoffStore(':memory:')
+    expect('queryLeads' in store).toBe(false)
+    expect(typeof store.queryLeadsFiltered).toBe('function')
+    expect(typeof store.queryEvents).toBe('function')
   })
 })

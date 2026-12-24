@@ -23,13 +23,20 @@ export async function cleanupBloggerValueDrop(
   const now = deps.now()
   const postKey = verdict.postKey
   const eventKey = monkeyHandoffEventKeyOf(postKey)
-  const rawRecord = verdict.rawRecordId === undefined ? undefined : deps.readRawRecord(verdict.rawRecordId)
+  // drop 帖被重新采集会得到新的 rawRecordId：按帖子身份现查当前 raw，旧 id 只作兜底。
+  const currentRaw = deps.findCurrentRawRecord(verdict.postId)
+  const rawRecord = currentRaw ?? (verdict.rawRecordId === undefined ? undefined : deps.readRawRecord(verdict.rawRecordId))
+  const targetRawRecordId = currentRaw?.rawRecordId ?? verdict.rawRecordId
   const rawPost = rawRecord === undefined ? undefined : bloggerRawPostOf(rawRecord, deps.readPayloadBody)
   const leadJudgment = deps.leadJudgmentStore?.get(postKey)
   const handoff = deps.handoffStore?.getByEventKey(eventKey)
   const handoffLead = handoff?.handoffKind === 'lead' ? handoff : undefined
   let removed = false
   try {
+    if (currentRaw !== undefined && currentRaw.rawRecordId !== verdict.rawRecordId) {
+      // 判定行对齐到当前 raw（重新采集后的新 id）；即使随后删除失败，下轮也按当前 id 续跑。
+      deps.valueStore.setRawRecordId(postKey, currentRaw.rawRecordId, now)
+    }
     if (!rescan) {
       const existingBackup = verdict.backupRef === undefined ? undefined : join(deps.dataDir, verdict.backupRef)
       if (existingBackup === undefined || !existsSync(existingBackup)) {
@@ -80,11 +87,11 @@ export async function cleanupBloggerValueDrop(
       }
     }
 
-    if (verdict.rawRecordId !== undefined) {
+    if (targetRawRecordId !== undefined) {
       if (deps.rawRemoval.deleteRawRecordsByIds === undefined) {
         return { state: 'pending', reason: 'raw-removal-api-unavailable' }
       }
-      const rawResult = deps.rawRemoval.deleteRawRecordsByIds([verdict.rawRecordId], { allowRecordDecrease: 'explicit-delete' })
+      const rawResult = deps.rawRemoval.deleteRawRecordsByIds([targetRawRecordId], { allowRecordDecrease: 'explicit-delete' })
       const removedRaw = rawResult.deletedIds.length > 0 || rawResult.deletedPayloadFiles > 0
       if (!rescan || removedRaw) {
         deps.valueStore.appendAudit({
@@ -92,7 +99,7 @@ export async function cleanupBloggerValueDrop(
           postKey,
           action: 'raw-deleted',
           detail: {
-            rawRecordId: verdict.rawRecordId,
+            rawRecordId: targetRawRecordId,
             deletedIds: rawResult.deletedIds,
             skippedIds: rawResult.skippedIds
           },
@@ -111,7 +118,7 @@ export async function cleanupBloggerValueDrop(
       if (deps.derivedPurge.purgeDerivedForRawRecords === undefined) {
         return { state: 'pending', reason: 'derived-purge-api-unavailable' }
       }
-      const derived = await deps.derivedPurge.purgeDerivedForRawRecords([verdict.rawRecordId])
+      const derived = await deps.derivedPurge.purgeDerivedForRawRecords([targetRawRecordId])
       const removedDerived = derived.removedItemIds.length + derived.removedRevisions + derived.removedAssessments
         + derived.removedImpacts + derived.removedSignals > 0
       if (!rescan || removedDerived) {

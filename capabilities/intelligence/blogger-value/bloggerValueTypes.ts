@@ -53,6 +53,12 @@ export type BloggerValueCleanupDeps = Readonly<{
   dataDir: string
   valueStore: MonkeyPostValueStore
   readRawRecord: (rawRecordId: string) => RawIntelligenceRecord | undefined
+  /**
+   * 按帖子身份（statusId）现查当前 raw record（`x-bloggers` + dedupe key `x:post:<id>`）。
+   * drop 清理会删 raw 并移出去重索引，同帖被下一轮 `/media` 重新采集后会得到新 rawRecordId；
+   * 清理/复扫必须按当前 id 删，不能只认判定行里第一次的 rawRecordId。
+   */
+  findCurrentRawRecord: (postId: string) => RawIntelligenceRecord | undefined
   readPayloadBody: (record: RawIntelligenceRecord) => RawPayloadRead
   rawRemoval: BloggerValueRawRemovalPort
   derivedPurge: BloggerValueDerivedPurgePort

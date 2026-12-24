@@ -264,6 +264,11 @@ export function createMonkeyPostValueStore(filePath: string) {
     db.prepare('update monkey_post_value set backup_ref = ?, updated_at = ? where post_key = ?').run(backupRef, now, postKey)
   }
 
+  /** 判定行改记当前 rawRecordId（drop 帖被重新采集后，清理按当前 id 删并把判定行对齐）。 */
+  const setRawRecordId = (postKey: string, rawRecordId: string, now: string): void => {
+    db.prepare('update monkey_post_value set raw_record_id = ?, updated_at = ? where post_key = ?').run(rawRecordId, now, postKey)
+  }
+
   const getAttempt = (postKey: string): MonkeyPostValueAttempt | undefined => {
     const row = db.prepare('select * from monkey_post_value_attempt where post_key = ?').get(postKey) as Record<string, unknown> | undefined
     return row === undefined ? undefined : attemptOf(row)
@@ -357,6 +362,7 @@ export function createMonkeyPostValueStore(filePath: string) {
     recordVerdict,
     setCleanupState,
     setBackupRef,
+    setRawRecordId,
     getAttempt,
     recordAttempt,
     clearAttempt,
