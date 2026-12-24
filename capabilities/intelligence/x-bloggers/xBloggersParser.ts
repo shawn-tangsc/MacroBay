@@ -7,6 +7,9 @@ import type {
   ParsedIntelligenceRecord
 } from '@capabilities/data-sources'
 
+import type { BloggerMediaView } from '../contracts/bloggerMediaView'
+import { normalizeXBloggerMediaFromApi } from './bloggerMedia'
+
 import {
   isWithinMaxAge,
   publishedAtOf,
@@ -23,7 +26,7 @@ import {
  * 跳过 `reposted_by`（纯转推）与 `replying_to`（纯回复）；不递归抓引用/thread。
  * 博主帖不评分、不进 news_sentiment，只写 raw record（7 天保留）供只读读口使用。
  */
-export const X_BLOGGERS_PARSER_VERSION = 'x-bloggers-v1'
+export const X_BLOGGERS_PARSER_VERSION = 'x-bloggers-v2'
 export const X_BLOGGERS_DEFAULT_MAX_AGE_DAYS = 7
 export const X_BLOGGERS_MAX_ACCOUNTS_PER_POLL = 20
 export const X_BLOGGERS_MAX_POSTS_PER_POLL = 30
@@ -39,6 +42,8 @@ export type XBloggerPost = Readonly<{
   text: string
   lang?: string
   mediaCount: number
+  /** 规范化后的媒体清单（photo 原图 / video·gif 封面；最多 4 条）。无可用媒体时省略。 */
+  media?: readonly BloggerMediaView[]
 }>
 
 export type XBloggerRawPayload = Readonly<{
@@ -52,6 +57,7 @@ export type XBloggerRawPayload = Readonly<{
   text: string
   lang?: string
   mediaCount: number
+  media?: readonly BloggerMediaView[]
 }>
 
 export function xBloggerDedupeKey(statusId: string): string {
@@ -60,6 +66,12 @@ export function xBloggerDedupeKey(statusId: string): string {
 
 export function buildXBloggersMediaUrl(account: { restId: string }, apiBaseUrl: string): string {
   return `${apiBaseUrl.replace(/\/+$/, '')}/profile/id:${account.restId}/media`
+}
+
+/** 单帖状态地址（旧 raw payload 回填媒体时用；只接受数字 status id）。 */
+export function buildXBloggerStatusUrl(statusId: string, apiBaseUrl: string): string | undefined {
+  if (!/^\d+$/.test(statusId)) return undefined
+  return `${apiBaseUrl.replace(/\/+$/, '')}/status/${statusId}`
 }
 
 function mediaCountOf(media: unknown): number {
@@ -71,6 +83,46 @@ function mediaCountOf(media: unknown): number {
     if (Array.isArray(record[key])) count += (record[key] as unknown[]).length
   }
   return count
+}
+
+type XBloggerRowResult =
+  | Readonly<{ kind: 'post'; post: XBloggerPost }>
+  | Readonly<{ kind: 'skip' }>
+  | Readonly<{ kind: 'malformed' }>
+
+function xBloggerRowResult(record: Record<string, unknown>, now: Date, maxAgeDays: number): XBloggerRowResult {
+  if (record.reposted_by !== null && record.reposted_by !== undefined) return { kind: 'skip' }
+  if (record.replying_to !== null && record.replying_to !== undefined) return { kind: 'skip' }
+  const text = typeof record.text === 'string' ? record.text.trim() : ''
+  if (text.length === 0) return { kind: 'skip' }
+  const mediaCount = mediaCountOf(record.media)
+  if (mediaCount === 0) return { kind: 'skip' }
+  const media = normalizeXBloggerMediaFromApi(record.media)
+  const id = readId(record.id)
+  const author = record.author && typeof record.author === 'object'
+    ? record.author as Record<string, unknown>
+    : undefined
+  const handle = trimString(author?.screen_name)
+  const published = publishedAtOf(record.created_at ?? record.created_timestamp)
+  if (!id || !handle || published === undefined) return { kind: 'malformed' }
+  if (!isWithinMaxAge(published.publishedAt, now, maxAgeDays)) return { kind: 'skip' }
+  const displayName = trimString(author?.name)
+  const lang = trimString(record.lang)
+  return {
+    kind: 'post',
+    post: {
+      id,
+      handle,
+      ...(displayName ? { displayName } : {}),
+      postedAt: published.publishedAt,
+      ...(published.publishedAtRaw ? { postedAtRaw: published.publishedAtRaw } : {}),
+      url: xArticleStatusPermalink(handle, id),
+      text,
+      ...(lang ? { lang } : {}),
+      mediaCount,
+      ...(media.length > 0 ? { media } : {})
+    }
+  }
 }
 
 /**
@@ -93,43 +145,40 @@ export function parseXBloggersMediaResponse(
       malformed += 1
       continue
     }
-    const record = row as Record<string, unknown>
-    if (record.reposted_by !== null && record.reposted_by !== undefined) continue
-    if (record.replying_to !== null && record.replying_to !== undefined) continue
-    const text = typeof record.text === 'string' ? record.text.trim() : ''
-    if (text.length === 0) continue
-    const mediaCount = mediaCountOf(record.media)
-    if (mediaCount === 0) continue
-    const id = readId(record.id)
-    const author = record.author && typeof record.author === 'object'
-      ? record.author as Record<string, unknown>
-      : undefined
-    const handle = trimString(author?.screen_name)
-    const published = publishedAtOf(record.created_at ?? record.created_timestamp)
-    if (!id || !handle || published === undefined) {
+    const result = xBloggerRowResult(row as Record<string, unknown>, now, maxAgeDays)
+    if (result.kind === 'malformed') {
       malformed += 1
       continue
     }
-    if (!isWithinMaxAge(published.publishedAt, now, maxAgeDays)) continue
-    if (posts.has(id)) continue
-    const displayName = trimString(author?.name)
-    const lang = trimString(record.lang)
-    posts.set(id, {
-      id,
-      handle,
-      ...(displayName ? { displayName } : {}),
-      postedAt: published.publishedAt,
-      ...(published.publishedAtRaw ? { postedAtRaw: published.publishedAtRaw } : {}),
-      url: xArticleStatusPermalink(handle, id),
-      text,
-      ...(lang ? { lang } : {}),
-      mediaCount
-    })
+    if (result.kind === 'skip') continue
+    if (posts.has(result.post.id)) continue
+    posts.set(result.post.id, result.post)
   }
   if (posts.size === 0 && malformed > 0) {
     throw new Error('X blogger media response carried no usable rows.')
   }
   return [...posts.values()]
+}
+
+/**
+ * 解析 `/2/status/<statusId>` 单帖响应（只用于回填旧 raw record 的媒体）：
+ * 与 `/media` 行同一套过滤口径；不合口径/超窗/坏响应返回 undefined，调用方保留旧记录。
+ */
+export function parseXBloggerSingleStatusResponse(
+  bodyText: string,
+  now: Date,
+  maxAgeDays: number = X_BLOGGERS_DEFAULT_MAX_AGE_DAYS
+): XBloggerPost | undefined {
+  let payload: Record<string, unknown>
+  try {
+    payload = readApiPayload(bodyText, 'X blogger status')
+  } catch {
+    return undefined
+  }
+  const status = payload.status
+  if (!status || typeof status !== 'object' || Array.isArray(status)) return undefined
+  const result = xBloggerRowResult(status as Record<string, unknown>, now, maxAgeDays)
+  return result.kind === 'post' ? result.post : undefined
 }
 
 export function xBloggerRawPayloadOf(post: XBloggerPost): XBloggerRawPayload {
@@ -143,7 +192,8 @@ export function xBloggerRawPayloadOf(post: XBloggerPost): XBloggerRawPayload {
     url: post.url,
     text: post.text,
     ...(post.lang ? { lang: post.lang } : {}),
-    mediaCount: post.mediaCount
+    mediaCount: post.mediaCount,
+    ...(post.media && post.media.length > 0 ? { media: post.media } : {})
   }
 }
 
