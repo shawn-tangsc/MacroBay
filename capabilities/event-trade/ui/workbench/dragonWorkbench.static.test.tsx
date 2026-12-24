@@ -412,6 +412,59 @@ describe('辰龙工作台静态页', () => {
     host.remove()
   })
 
+  it('情景预案按事件读最新一份：有预案渲染 branches，空才写预案未写，读不到给重试', async () => {
+    const plan = {
+      state: 'available', asOf,
+      record: {
+        eventKey: 'bull:e1', eventName: '美国 · 11 月核心 PCE 年率', version: 2,
+        generatedAt: '2026-12-25T07:00:00.000Z', runId: 'run-plan-1', snapshot: { id: 'snap-1', sha256: 'b'.repeat(64) },
+        plan: {
+          schemaVersion: 1, kind: 'plan',
+          branches: [
+            { id: 'above', match: 'above', label: '高于预期', condition: '≥ +0.2pp', tone: 'high', primary: true, base: false, probability: 30,
+              calls: [
+                { instrument: 'btc', action: 'sell', allocation: 'less', horizon: '60m', stop: [{ kind: 'price', instrument: 'btc', comparator: 'above', levelRef: '24h-high' }] },
+                { instrument: 'eth', action: 'no-op', allocation: null, horizon: null, stop: [] }
+              ] },
+            { id: 'inline', match: 'inline', label: '符合预期', condition: '−0.2pp ~ +0.2pp', tone: 'mid', primary: false, base: false, probability: 50, calls: [] },
+            { id: 'below', match: 'below', label: '低于预期', condition: '≤ −0.2pp', tone: 'low', primary: false, base: false, probability: 20,
+              calls: [{ instrument: 'eth', action: 'buy', allocation: 'normal', horizon: '60m', stop: [{ kind: 'price', instrument: 'eth', comparator: 'below', levelRef: '24h-low' }] }] }
+          ]
+        }
+      }
+    }
+    const empty = { state: 'empty', asOf, eventKey: 'bull:e2' }
+    const queryPlan = vi.spyOn(eventTradeClient, 'queryPlan').mockImplementation(async ({ eventKey }) => (eventKey === 'bull:e1' ? plan : empty) as never)
+    const dom = mount()
+    await flush()
+    await flush()
+    expect(queryPlan).toHaveBeenCalledWith(expect.objectContaining({ eventKey: 'bull:e1' }))
+    const scen = dom.querySelector('#scen')
+    expect(scen?.textContent).toContain('预案已写 · 3 条')
+    const branches = [...(scen?.querySelectorAll('.branches .branch') ?? [])]
+    expect(branches).toHaveLength(3)
+    expect(branches[0]?.textContent).toContain('高于预期')
+    expect(branches[0]?.textContent).toContain('≥ +0.2pp')
+    expect(branches[0]?.textContent).toContain('30%')
+    expect(branches[0]?.textContent).toContain('卖出开空 · BTC')
+    expect(branches[1]?.querySelector('.br-wait')?.textContent).toContain('不操作 · 等定价')
+    expect(branches[2]?.textContent).toContain('买入开多 · ETH')
+    // 切到下一场，按下一场的 eventKey 重新读；那一场没有预案，写「预案未写」。
+    const nextTab = scen?.querySelectorAll<HTMLButtonElement>('.scen-tab')[1]
+    await act(async () => { nextTab?.click() })
+    await flush()
+    await flush()
+    expect(queryPlan).toHaveBeenCalledWith(expect.objectContaining({ eventKey: 'bull:e2' }))
+    expect(dom.querySelector('#scen')?.textContent).toContain('预案未写')
+    // 读不到不是「没有」：显示读不到与重试。
+    queryPlan.mockResolvedValue({ state: 'unavailable', reason: 'not-wired' } as never)
+    const dom2 = remount(() => createElement(DragonWorkbenchPageEntry))
+    await flush()
+    await flush()
+    expect(dom2.querySelector('#scen')?.textContent).toContain('预案读不到（not-wired）')
+    expect(dom2.querySelector('#scen .now-empty .go')?.textContent).toBe('再试一次')
+  })
+
   it('现在 · 纸面建议读口为空时是紧凑空态（读不到与空态分开）', async () => {
     const dom = mount()
     await flush()

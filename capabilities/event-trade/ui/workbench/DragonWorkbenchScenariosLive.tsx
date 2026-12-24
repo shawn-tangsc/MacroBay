@@ -5,7 +5,10 @@ import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import type { MacroReleaseFactValueState, MacroReleaseRow } from '@capabilities/event-watch/browser'
 import { policyPathReadingClient, usePolicyPathReading } from '@capabilities/macro-research/ui'
 
-import { policyOutcomeLabel } from '../format/eventTradePresentation'
+import type { EventTradePlanBranch, EventTradePlanView } from '../../contracts/eventTradePlan'
+import type { TradeCondition } from '../../contracts/tradeCondition'
+import { actionVerb, allocationLabel, policyOutcomeLabel, stopSummary } from '../format/eventTradePresentation'
+import { eventTradeClient } from '../read/eventTradeClient'
 import { useMacroReleaseWindow, useNextKnownRelease } from './useMacroReleaseWindow'
 
 function eventTimeMs(row: MacroReleaseRow): number {
@@ -54,6 +57,37 @@ function isUpcoming(row: MacroReleaseRow, fromMs: number): boolean {
   return eventTimeMs(row) >= fromMs
 }
 
+type PlanCall = Readonly<{
+  instrument: string
+  action: 'buy' | 'sell' | 'no-op'
+  allocation: 'less' | 'normal' | 'more' | null
+  stop: readonly TradeCondition[]
+}>
+
+type ActionablePlanCall = Omit<PlanCall, 'action'> & Readonly<{ action: 'buy' | 'sell' }>
+
+/** 预案分支里的 call 只按事件交易契约的形状读；形状不合的项不渲染（入库前已校验）。 */
+function planCallOf(raw: Readonly<Record<string, unknown>>): PlanCall | undefined {
+  const instrument = typeof raw.instrument === 'string' ? raw.instrument : undefined
+  const action = raw.action === 'buy' || raw.action === 'sell' || raw.action === 'no-op' ? raw.action : undefined
+  if (instrument === undefined || action === undefined) return undefined
+  const allocation = raw.allocation === 'less' || raw.allocation === 'normal' || raw.allocation === 'more' ? raw.allocation : null
+  const stop = Array.isArray(raw.stop) ? raw.stop as readonly TradeCondition[] : []
+  return { instrument, action, allocation, stop }
+}
+
+function planInstrumentName(instrument: string): string {
+  if (instrument === 'btc') return 'BTC'
+  if (instrument === 'eth') return 'ETH'
+  return `${instrument} 美股`
+}
+
+function branchToneClass(branch: EventTradePlanBranch): string {
+  if (branch.tone === 'high') return 'br-hi'
+  if (branch.tone === 'low') return 'br-lo'
+  return 'br-mid mid'
+}
+
 /** 接下来事件与情景预案（B4a 真实日程）：只放丑牛一级 12 码 + FOMC；预案还没写就写「预案未写」，不造分支。 */
 export function DragonWorkbenchScenariosLive(): ReactElement {
   const formatTime = useShellTimeFormat()
@@ -96,6 +130,35 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
     ? (policyPending ? '…' : '拿不到')
     : `${reading.sep.medianCurrentYear.toFixed(1)}%（${reading.sep.asOf.slice(5, 10)}）`
 
+  // 预案按事件读取（持续刷新：每 60s 重新读最新版），选中的是哪一场就读哪一场。
+  const currentEventKey = current === undefined ? undefined : `bull:${current.releaseKey}`
+  const [plan, setPlan] = useState<EventTradePlanView | undefined>(undefined)
+  const [planReload, setPlanReload] = useState(0)
+  useEffect(() => {
+    if (currentEventKey === undefined) {
+      setPlan(undefined)
+      return undefined
+    }
+    let active = true
+    setPlan(undefined)
+    const load = async (): Promise<void> => {
+      const next = await eventTradeClient.queryPlan({ eventKey: currentEventKey, asOf: new Date().toISOString() })
+      if (active) setPlan(next)
+    }
+    void load()
+    const timer = setInterval(() => { void load() }, 60_000)
+    return () => {
+      active = false
+      clearInterval(timer)
+    }
+  }, [currentEventKey, planReload])
+  const planStateLabel = plan === undefined
+    ? '· 预案读取中'
+    : plan.state === 'available'
+      ? `· 预案已写 · ${plan.record.plan.branches.length} 条`
+      : plan.state === 'empty' ? '· 预案未写' : '· 预案读不到'
+  const planBranches = plan?.state === 'available' ? plan.record.plan.branches : []
+
   return (
     <>
       <div className="panel-h" ref={headerRef}>
@@ -135,7 +198,7 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
                   <div className="scen-title">
                     <b>{current.title}</b>
                     <span className="tag gold">一级</span>
-                    <span className="scen-when"><em>{whenText(current, formatTime)}</em><span className="scen-state-inline">· 预案未写</span></span>
+                    <span className="scen-when"><em>{whenText(current, formatTime)}</em><span className="scen-state-inline">{planStateLabel}</span></span>
                   </div>
                   <div className="scen-mkt">
                     {current.isFomc ? (
@@ -155,10 +218,51 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
                     )}
                   </div>
                 </div>
-                <div className="br-wait">
-                  <b>预案未写</b>
-                  <span>{current.primaryMeasure.title}</span>
-                </div>
+                {plan === undefined ? <LoadingState label="读取中" minHeight={40} /> : null}
+                {plan?.state === 'unavailable' ? (
+                  <p className="now-empty">
+                    预案读不到（{plan.reason}）
+                    <button className="go" type="button" onClick={() => setPlanReload((value) => value + 1)}>再试一次</button>
+                  </p>
+                ) : null}
+                {plan?.state === 'empty' ? (
+                  <div className="br-wait">
+                    <b>预案未写</b>
+                    <span>{current.primaryMeasure.title}</span>
+                  </div>
+                ) : null}
+                {planBranches.length > 0 ? (
+                  <div className="branches" data-count={planBranches.length}>
+                    {planBranches.map((branch) => {
+                      const calls = branch.calls.map(planCallOf).filter((call): call is ActionablePlanCall => call !== undefined && call.action !== 'no-op')
+                      return (
+                        <div key={branch.id} className={`br branch ${branchToneClass(branch)}${branch.primary || branch.base ? ' on' : ''}`}>
+                          <div className="br-h">
+                            <div><span>{branch.label}</span><b>{branch.condition}</b></div>
+                            <strong>{branch.probability}%</strong>
+                          </div>
+                          <div className="br-bar"><i style={{ width: `${branch.probability}%` }} /></div>
+                          {calls.length === 0 ? (
+                            <div className="br-wait"><b>不操作 · 等定价</b><span>窗口 60 分钟</span></div>
+                          ) : (
+                            <div className="br-list">
+                              {calls.map((call) => {
+                                const stops = stopSummary(call.stop, 1).join('；')
+                                return (
+                                  <div className="bi" key={call.instrument}>
+                                    <b className={call.action === 'buy' ? 'c-bull' : 'c-bear'}>{`${actionVerb(call.action)} · ${planInstrumentName(call.instrument)}`}</b>
+                                    <span>{call.allocation === null ? '' : allocationLabel(call.allocation)}</span>
+                                    {stops === '' ? null : <em>{stops}</em>}
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : null}
               </div>
             )}
           </div>
