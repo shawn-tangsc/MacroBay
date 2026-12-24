@@ -131,7 +131,11 @@ export function createAskBot(deps: {
   botExists: (botId: string) => boolean
   /** 花名册里的全部 bot（含重置留下的历史副本）：只给 `ask-bot-resolved` 算「还有哪些同名的」。 */
   rosterBots?: () => readonly Readonly<{ id: string; name: string }>[]
-  invoke: (input: { botId: string; goal: string; requestKey: string; timeoutMs: number; signal?: AbortSignal }) => Promise<AskBotInvocationResult>
+  invoke: (input: {
+    botId: string; goal: string; requestKey: string; timeoutMs: number; signal?: AbortSignal
+    /** 目标角色身份（chief / channel-bot 固定角色不换段；通用层按它识别）。 */
+    roleId?: string
+  }) => Promise<AskBotInvocationResult>
   /** 异步完成时把正文投回频道（唯一出口由频道层提供）；不传就不投。 */
   deliverAsync?: (input: {
     text: string
@@ -192,10 +196,16 @@ export function createAskBot(deps: {
   // 防环：登记挂到那一轮真的结束（见 dshAskBotChain 头注）。
   const chain = createAskBotChain()
 
-  async function invokeTarget(botId: string, text: string, requestKey: string, signal?: AbortSignal): Promise<AskBotInvocationResult> {
+  async function invokeTarget(
+    botId: string, text: string, requestKey: string, roleId: string | undefined, signal?: AbortSignal
+  ): Promise<AskBotInvocationResult> {
     chain.enter(botId)
     try {
-      return await deps.invoke({ botId, goal: text, requestKey, timeoutMs: ASK_BOT_INNER_TIMEOUT_MS, ...(signal === undefined ? {} : { signal }) })
+      return await deps.invoke({
+        botId, goal: text, requestKey, timeoutMs: ASK_BOT_INNER_TIMEOUT_MS,
+        ...(roleId === undefined ? {} : { roleId }),
+        ...(signal === undefined ? {} : { signal })
+      })
         .catch(() => ({ ok: false as const, code: 'invoke-failed' as const }))
     } finally {
       chain.leave(botId)
@@ -300,8 +310,8 @@ export function createAskBot(deps: {
         ...(caller?.sessionId === undefined ? {} : { sessionId: caller.sessionId }),
         ...(caller?.dispatchId === undefined ? {} : { dispatchId: caller.dispatchId })
       },
-      ask: makeAsk((text) => invokeTarget(resolution.botId, text, `${key}:ask`), (code) => deps.log?.('ask-bot-ask-failed', { requestKey: key, code })),
-      askWithStatus: makeAskWithStatus((text) => invokeTarget(resolution.botId, text, `${key}:ask`)),
+      ask: makeAsk((text) => invokeTarget(resolution.botId, text, `${key}:ask`, resolution.roleId), (code) => deps.log?.('ask-bot-ask-failed', { requestKey: key, code })),
+      askWithStatus: makeAskWithStatus((text) => invokeTarget(resolution.botId, text, `${key}:ask`, resolution.roleId)),
       log: (event, fields) => { deps.log?.(event, fields) },
       askOther: makeAskOther({
         depth, run: (goal) => run(goal, depth + 1),
@@ -392,7 +402,7 @@ export function createAskBot(deps: {
     try {
       // 普通提问（没有 workflow）：40 秒内答完就同步回；超时交回执，内层继续跑。
       const windowMs = input.syncWindowMs ?? deps.syncWindowMs ?? ASK_BOT_SYNC_WINDOW_MS
-      const invocationPromise = invokeTarget(resolution.botId, goal, key)
+      const invocationPromise = invokeTarget(resolution.botId, goal, key, resolution.roleId)
       const raced = await Promise.race([
         invocationPromise.then((value) => ({ kind: 'settled' as const, value })),
         new Promise<{ kind: 'expired' }>((resolve) => {
