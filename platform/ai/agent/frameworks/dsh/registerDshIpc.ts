@@ -16,7 +16,7 @@ import { IpcChannels } from '@platform/desktop/ipc/channels.ts'
  * 返回固定语义码给界面映射文案（组件不得读 detail 猜状态）。detail 只作排查，不上屏。
  */
 export const POST_CANDIDATE_PICK_CODES = Object.freeze([
-  'handed', 'busy', 'empty', 'unreadable', 'failed', 'not-wired'
+  'handed', 'busy', 'empty', 'scoring', 'unreadable', 'failed', 'not-wired'
 ] as const)
 export type PostCandidatePickCode = typeof POST_CANDIDATE_PICK_CODES[number]
 export type PostCandidatePickResult = Readonly<{ ok: boolean; code: PostCandidatePickCode; detail?: string }>

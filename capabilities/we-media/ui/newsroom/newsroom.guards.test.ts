@@ -368,27 +368,31 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(pools).not.toContain('total: state.counts')
   })
 
-  it('顶栏生成帖子按钮（97597db）：复用平台组件与同一端口，8 键文案逐字对齐，不动两药丸/不新增 IPC/job', () => {
+  it('顶栏生成帖子按钮：复用平台组件与同一端口，9 态文案逐字对齐，不动两药丸/不新增 IPC/job', () => {
     const topbar = readFileSync(join(NEWSROOM_DIR, 'NewsroomTopBar.tsx'), 'utf8')
     expect(topbar).toContain("import { HallPostGenerationButton } from '@platform/agent-hall/desktop/HallPostGenerationButton'")
     expect(topbar.indexOf('{runtimePill}')).toBeLessThan(topbar.indexOf('{sourcePill}'))
     expect(topbar.indexOf('{sourcePill}')).toBeLessThan(topbar.indexOf('<HallPostGenerationButton'))
     expect(topbar).toContain("newsroomKey('postGeneration.label')")
     expect(topbar).toContain("newsroomKey('postGeneration.notWired')")
+    expect(topbar).toContain("newsroomKey('postGeneration.started')")
+    expect(topbar).toContain("newsroomKey('postGeneration.scoring')")
     expect(topbar).not.toContain('ipcRenderer')
     expect(topbar).not.toContain('enqueueManual')
     expect(newsroomText['zh-CN'].postGeneration).toEqual({
-      label: '生成帖子', running: '正在交给巳蛇', handed: '已交给巳蛇挑选',
-      poolEmpty: '候选池里没有可写的素材', unreadable: '读不到候选池，稍后再试',
-      busy: '巳蛇正在挑选上一单', failed: '没交给巳蛇，稍后再试',
+      label: '生成帖子', running: '正在按评分生成', started: '已开始生成',
+      scoring: '候选还在评分，稍后再试', poolEmpty: '现在没有可选的素材',
+      unreadable: '读不到候选池，稍后再试', busy: '上一单还在处理，稍后再试',
+      failed: '没开始生成，稍后再试',
       notWired: '生成帖子（未接线：主进程桥没连上）'
     })
     expect(newsroomText['en-US'].postGeneration).toEqual({
-      label: 'Generate post', running: 'Handing it to the editor', handed: 'Handed to the editor to pick',
-      poolEmpty: 'No writable material in either pool',
+      label: 'Generate post', running: 'Starting with the top score', started: 'Generation started',
+      scoring: 'Candidates are still being scored · try again later',
+      poolEmpty: 'No candidate is selectable right now',
       unreadable: "Couldn't read the candidate pools · try again later",
-      busy: 'The editor is still picking the last one',
-      failed: "Couldn't hand it to the editor · try again later",
+      busy: 'Still processing the last post · try again later',
+      failed: "Couldn't start generation · try again later",
       notWired: 'Generate post (not wired: the main-process bridge is not connected)'
     })
     const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')

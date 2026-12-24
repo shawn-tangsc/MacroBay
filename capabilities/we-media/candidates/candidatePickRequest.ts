@@ -42,16 +42,18 @@ export function createCandidatePickRequest(
     }
     inFlight = true
     try {
-      let candidates: readonly AutoPickCandidate[]
+      let selection
       try {
-        candidates = port.selectAutoPickCandidates()
+        selection = port.autoPickSelection()
       } catch (error) {
         return Object.freeze({
           ok: false, code: 'unreadable',
           detail: error instanceof Error ? error.message : String(error)
         })
       }
-      if (candidates.length === 0) return Object.freeze({ ok: false, code: 'empty' })
+      if (selection.baseCount === 0) return Object.freeze({ ok: false, code: 'empty' })
+      if (selection.candidates.length === 0) return Object.freeze({ ok: false, code: 'scoring' })
+      const candidates: readonly AutoPickCandidate[] = selection.candidates
 
       let eligible = candidates
       let hotUnreadable = false

@@ -88,6 +88,14 @@ afterEach(() => {
 })
 
 describe('§9.13.3 按钮按分确定性自动挑选', () => {
+  it('基础候选存在但都没有 fresh 分 → scoring（先于热点读取）；基础候选为空 → empty', async () => {
+    const { database, store, state } = seeded()
+    pooled(database, store, state, 'unscored-a', { score: null, sourceRef: 'square-hot-topic:slug-x' })
+    pooled(database, store, state, 'unscored-b', { score: null })
+    setPostGenerationRunner(runnerCapturing([]))
+    expect(await createCandidatePickRequest()()).toEqual({ ok: false, code: 'scoring' })
+  })
+
   it('两池合并按总分→hook→audience→timing→source→wallet→writable→enteredAt 取第一条；未评分不参与', async () => {
     const { database, store, state } = seeded()
     const unrated = pooled(database, store, state, 'unrated', { score: null })

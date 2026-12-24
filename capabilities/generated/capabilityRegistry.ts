@@ -1765,22 +1765,6 @@ export const capabilityRegistry = [
           "timeoutMs": 60000
         },
         {
-          "id": "we-media.candidate-pick",
-          "title": {
-            "zh-CN": "候选挑选",
-            "en-US": "Candidate pick"
-          },
-          "audience": "internal",
-          "trigger": {
-            "kind": "manual"
-          },
-          "handler": {
-            "module": "./candidates/candidatePickJob.ts",
-            "export": "handleCandidatePickJob"
-          },
-          "timeoutMs": 60000
-        },
-        {
           "id": "we-media.candidate-source-sync",
           "title": {
             "zh-CN": "候选来源同步",
@@ -1795,6 +1779,24 @@ export const capabilityRegistry = [
           "handler": {
             "module": "./candidates/candidateSourceSyncJob.ts",
             "export": "handleCandidateSourceSyncJob"
+          },
+          "timeoutMs": 60000
+        },
+        {
+          "id": "we-media.candidate-score",
+          "title": {
+            "zh-CN": "候选补评分",
+            "en-US": "Candidate backfill score"
+          },
+          "audience": "internal",
+          "trigger": {
+            "kind": "interval",
+            "intervalMs": 30000,
+            "anchor": "lastComplete"
+          },
+          "handler": {
+            "module": "./candidates/candidateScoreJob.ts",
+            "export": "handleCandidateScoreJob"
           },
           "timeoutMs": 60000
         }

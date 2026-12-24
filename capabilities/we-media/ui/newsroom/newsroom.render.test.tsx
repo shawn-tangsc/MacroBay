@@ -1317,7 +1317,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     target.remove()
   })
 
-  it('顶栏右上角生成帖子按钮（97597db）：两宿主都有、8 键文案、各 code 出状态，不替换两药丸', async () => {
+  it('顶栏右上角生成帖子按钮：两宿主都有、9 态新文案、各 code 出状态，不替换两药丸', async () => {
     const dsh = { postGeneration: vi.fn(async () => ({ ok: true, code: 'handed' })) }
     ;(window as unknown as { platform?: unknown }).platform = { dsh }
     const el = renderPage(clientOf({ rows: [] }))
@@ -1332,20 +1332,21 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     let resolve!: (value: { ok: boolean; code: string }) => void
     dsh.postGeneration.mockImplementationOnce(() => new Promise((done) => { resolve = done }))
     await act(async () => { btn().click() })
-    expect(btn().textContent).toContain('正在交给巳蛇')
+    expect(btn().textContent).toContain('正在按评分生成')
     expect(btn().classList.contains('ant-btn-loading')).toBe(true)
     await act(async () => { resolve({ ok: true, code: 'handed' }) })
     await settle()
-    expect(btn().textContent).toContain('已交给巳蛇挑选')
-    expect(pills.querySelector('[role="status"]')?.textContent).toBe('已交给巳蛇挑选')
+    expect(btn().textContent).toContain('已开始生成')
+    expect(pills.querySelector('[role="status"]')?.textContent).toBe('已开始生成')
     await act(async () => { vi.advanceTimersByTime(4_000) })
     await settle()
 
     const cases: Array<[string, string, number]> = [
-      ['empty', '候选池里没有可写的素材', 4_000],
+      ['scoring', '候选还在评分，稍后再试', 3_000],
+      ['empty', '现在没有可选的素材', 4_000],
       ['unreadable', '读不到候选池，稍后再试', 3_000],
-      ['busy', '巳蛇正在挑选上一单', 4_000],
-      ['failed', '没交给巳蛇，稍后再试', 3_000]
+      ['busy', '上一单还在处理，稍后再试', 4_000],
+      ['failed', '没开始生成，稍后再试', 3_000]
     ]
     for (const [code, expected, ms] of cases) {
       dsh.postGeneration.mockResolvedValueOnce({ ok: false, code })

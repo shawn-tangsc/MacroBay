@@ -75,7 +75,8 @@ export function HomeHeaderActions(): React.ReactElement {
     />
     <HallPostGenerationButton
       failedText={resolve(`${TEXT_PREFIX}.postGenerationFailed`)}
-      handedText={resolve(`${TEXT_PREFIX}.postGenerationHanded`)}
+      startedText={resolve(`${TEXT_PREFIX}.postGenerationStarted`)}
+      scoringText={resolve(`${TEXT_PREFIX}.postGenerationScoring`)}
       label={resolve(`${TEXT_PREFIX}.postGeneration`)}
       notWiredText={resolve(`${TEXT_PREFIX}.postGenerationNotWired`)}
       poolEmptyText={resolve(`${TEXT_PREFIX}.postGenerationPoolEmpty`)}

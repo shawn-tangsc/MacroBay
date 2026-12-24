@@ -5,12 +5,13 @@ import { Button } from 'antd'
  * 殿/首页/新闻编辑部顶栏的「生成帖子」按钮（2026-12-24 手动触发挑选；界面设计 4fc4a28 定稿）。
  *
  * 按钮只负责这一次点击的同步回执：主进程按固定 code 返回
- * handed / busy / empty / unreadable / failed / not-wired；组件按 code 映射原位态，**绝不读 detail 猜**。
+ * handed（已按评分选定并起单）/ busy / empty / scoring / unreadable / failed / not-wired；
+ * 组件按 code 映射原位态，**绝不读 detail 猜**。
  *
  * 边界（PRD §2.9 / A61）：
  * - 不弹窗、不展开、按钮旁不堆字、不显示候选 id 或单号；无颜色变化；反馈只借用按钮文字 + 屏读 role=status。
  * - 等待期 AntD `Button loading` 环 + runningText（真实耗时，不设最短延迟/不造假进度）。
- * - handed 4s、empty 4s、busy 4s、unreadable 3s、failed 3s 后回 idle；反馈期禁用，恢复后焦点回按钮。
+ * - handed→started 4s、empty 4s、busy 4s、scoring 3s、unreadable 3s、failed 3s 后回 idle；反馈期禁用，恢复后焦点回按钮。
  * - not-wired（桥没连上或主进程端口未接线）常驻禁用 + notWiredText 可访问名/title。
  * - 计时器在卸载或再次点击前清掉；不用 interval、不轮询。
  * - 文案一律由调用方解析后传入（组件里零字面量）。
@@ -35,12 +36,13 @@ const SR_ONLY: React.CSSProperties = Object.freeze({
   border: 0
 })
 
-type ResultPhase = 'handed' | 'empty' | 'unreadable' | 'busy' | 'failed'
+type ResultPhase = 'started' | 'empty' | 'scoring' | 'unreadable' | 'busy' | 'failed'
 type FeedbackPhase = 'idle' | 'running' | ResultPhase
 
 const RESULT_DELAY_MS: Readonly<Record<ResultPhase, number>> = Object.freeze({
-  handed: 4_000,
+  started: 4_000,
   empty: 4_000,
+  scoring: 3_000,
   unreadable: 3_000,
   busy: 4_000,
   failed: 3_000
@@ -50,7 +52,8 @@ export type HallPostGenerationButtonProps = Readonly<{
   label: string
   notWiredText: string
   runningText: string
-  handedText: string
+  startedText: string
+  scoringText: string
   poolEmptyText: string
   unreadableText: string
   busyText: string
@@ -59,8 +62,9 @@ export type HallPostGenerationButtonProps = Readonly<{
 
 function resultPhaseOf(code: string | undefined): ResultPhase {
   switch (code) {
-    case 'handed': return 'handed'
+    case 'handed': return 'started'
     case 'empty': return 'empty'
+    case 'scoring': return 'scoring'
     case 'unreadable': return 'unreadable'
     case 'busy': return 'busy'
     default: return 'failed'
@@ -132,8 +136,9 @@ export function HallPostGenerationButton(props: HallPostGenerationButtonProps): 
   const busy = phase !== 'idle'
   const resultText = (next: ResultPhase): string => {
     switch (next) {
-      case 'handed': return props.handedText
+      case 'started': return props.startedText
       case 'empty': return props.poolEmptyText
+      case 'scoring': return props.scoringText
       case 'unreadable': return props.unreadableText
       case 'busy': return props.busyText
       case 'failed': return props.failedText

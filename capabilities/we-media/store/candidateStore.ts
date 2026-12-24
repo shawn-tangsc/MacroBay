@@ -43,7 +43,7 @@ import {
   rollbackPick
 } from './candidatePick'
 import { pickCandidateDirect, type CandidateDirectPickResult } from './candidateDirectPick'
-import { selectAutoPickCandidates, type AutoPickCandidate } from './candidateAutoPick'
+import { autoPickSelection, selectAutoPickCandidates, type AutoPickCandidate, type AutoPickSelection } from './candidateAutoPick'
 import {
   activeScoreBatch,
   createScoreBatch,
@@ -94,6 +94,8 @@ export type CandidateStorePort = Readonly<{
   pickCandidateDirect: (input: Readonly<{ candidateId: string; reason?: string }>) => CandidateDirectPickResult
   /** §9.13.3 按钮按分自动挑选的唯一排序读口（只出 fresh 分、两池合并、未评不参与）。 */
   selectAutoPickCandidates: () => readonly AutoPickCandidate[]
+  /** §9.13.3 按钮一次取数（baseCount + fresh 排序列）。 */
+  autoPickSelection: () => AutoPickSelection
   /** §9.13.5 补评：交分（一次性批次；全量通过才写分）。 */
   scoreCandidatesByBatch: (input: Readonly<{ batchId?: unknown; scores?: unknown }>) => ScoreBatchResult
   /** §9.13.5 补评 job：待补评候选（pooled+writable+未过期+有正文/链接+缺分/过期分）。 */
@@ -140,6 +142,7 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
     hasPendingGate: () => hasPendingGate(database),
     pickCandidateDirect: (input) => pickCandidateDirect(database, input, now()),
     selectAutoPickCandidates: () => selectAutoPickCandidates(database, now()),
+    autoPickSelection: () => autoPickSelection(database, now()),
     scoreCandidatesByBatch: (input) => scoreCandidatesByBatch(database, input, now()),
     pendingScoreCandidates: (limit, maxChars) => pendingScoreCandidates(database, now(), limit, maxChars),
     hasUnscoredCandidates: () => hasUnscoredCandidates(database, now()),

@@ -37,8 +37,8 @@ describe('生成帖子按钮 IPC（手动触发挑选）', () => {
     expect(await call()).toMatchObject({ ok: false, code: 'not-wired', detail: '生成帖子未接线' })
   })
 
-  it('注册了挑选请求端口：透传 handed/empty/unreadable/busy/failed 固定码与 detail', async () => {
-    for (const code of ['handed', 'empty', 'unreadable', 'busy', 'failed'] as const) {
+  it('注册了挑选请求端口：透传 handed/scoring/empty/unreadable/busy/failed 固定码与 detail', async () => {
+    for (const code of ['handed', 'scoring', 'empty', 'unreadable', 'busy', 'failed'] as const) {
       const detail = code === 'handed' ? undefined : `detail-${code}`
       setPostCandidatePickRequest(async () => ({
         ok: code === 'handed', code, ...(detail === undefined ? {} : { detail })

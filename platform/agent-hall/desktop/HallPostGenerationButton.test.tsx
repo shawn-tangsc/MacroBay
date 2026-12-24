@@ -9,21 +9,22 @@ import { HallPostGenerationButton } from '@platform/agent-hall/desktop/HallPostG
 /**
  * 殿/首页「生成帖子」按钮（2026-12-24 手动触发挑选，4fc4a28 定稿）：
  * ① 没接线（桥没连上或 code=not-wired）：disabled + 可访问名/title 说清「未接线」；
- * ② 点击 → AntD loading 环 + 正在交给巳蛇；按 code 显示 handed(4s)/empty(4s)/unreadable(3s)/busy(4s)/failed(3s)；
+ * ② 点击 → AntD loading 环 + 正在按评分生成；按 code 显示 handed→started(4s)/scoring(3s)/empty(4s)/unreadable(3s)/busy(4s)/failed(3s)；
  * ③ 不弹窗/不浮层/按钮旁不堆字、不显示 detail/候选 id；role=status 播 running 与结果句、回 idle 清空；
  * ④ 卸载/再点前清计时器；不用 interval；焦点留在按钮。
  */
 const TEXT = {
   'zh-CN': {
-    label: '生成帖子', running: '正在交给巳蛇', notWired: '未接线，先接入 DSH',
-    handed: '已交给巳蛇挑选', empty: '候选池里没有可写的素材', unreadable: '读不到候选池，稍后再试',
-    busy: '巳蛇正在挑选上一单', failed: '没交给巳蛇，稍后再试'
+    label: '生成帖子', running: '正在按评分生成', notWired: '未接线，先接入 DSH',
+    started: '已开始生成', scoring: '候选还在评分，稍后再试', empty: '现在没有可选的素材',
+    unreadable: '读不到候选池，稍后再试', busy: '上一单还在处理，稍后再试', failed: '没开始生成，稍后再试'
   },
   'en-US': {
-    label: 'Generate post', running: 'Handing it to the editor', notWired: 'not wired yet',
-    handed: 'Handed to the editor to pick', empty: 'No writable material in either pool',
+    label: 'Generate post', running: 'Starting with the top score', notWired: 'not wired yet',
+    started: 'Generation started', scoring: 'Candidates are still being scored · try again later',
+    empty: 'No candidate is selectable right now',
     unreadable: "Couldn't read the candidate pools · try again later",
-    busy: 'The editor is still picking the last one', failed: "Couldn't hand it to the editor · try again later"
+    busy: 'Still processing the last post · try again later', failed: "Couldn't start generation · try again later"
   }
 } as const
 
@@ -40,7 +41,8 @@ const render = (bridge?: Readonly<{ postGeneration: PostGeneration }>, language:
       <HallPostGenerationButton
         busyText={text.busy}
         failedText={text.failed}
-        handedText={text.handed}
+        startedText={text.started}
+        scoringText={text.scoring}
         label={text.label}
         notWiredText={text.notWired}
         poolEmptyText={text.empty}
@@ -84,7 +86,7 @@ describe('the hall post-generation button', () => {
     expect(button().disabled).toBe(false)
   })
 
-  it('点击 → loading 环 + running 文案/屏读；handed 禁用 4 秒后恢复并回焦、清空屏读', async () => {
+  it('点击 → loading 环 + running 文案/屏读；handed 映射 started 禁用 4 秒后恢复并回焦、清空屏读', async () => {
     vi.useFakeTimers()
     let resolve!: (value: Result) => void
     const postGeneration = vi.fn(() => new Promise<Result>((done) => { resolve = done }))
@@ -99,8 +101,8 @@ describe('the hall post-generation button', () => {
 
     await act(async () => { resolve({ ok: true, code: 'handed', detail: 'cand-secret' }) })
     expect(button().disabled).toBe(true)
-    expect(button().textContent).toContain(TEXT['zh-CN'].handed)
-    expect(statusNode().textContent).toBe(TEXT['zh-CN'].handed)
+    expect(button().textContent).toContain(TEXT['zh-CN'].started)
+    expect(statusNode().textContent).toBe(TEXT['zh-CN'].started)
     expect(host.textContent).not.toContain('cand-secret')
     await act(async () => { vi.advanceTimersByTime(3_999) })
     expect(button().disabled).toBe(true)
@@ -111,10 +113,11 @@ describe('the hall post-generation button', () => {
     expect(document.activeElement).toBe(button())
   })
 
-  it('empty 4 秒 / unreadable 3 秒 / busy 4 秒 / failed 3 秒各回对应句，不读 detail', async () => {
+  it('scoring 3 秒 / empty 4 秒 / unreadable 3 秒 / busy 4 秒 / failed 3 秒各回对应句，不读 detail', async () => {
     vi.useFakeTimers()
     const cases: Array<{ code: string; text: string; ms: number }> = [
       { code: 'empty', text: TEXT['zh-CN'].empty, ms: 4_000 },
+      { code: 'scoring', text: TEXT['zh-CN'].scoring, ms: 3_000 },
       { code: 'unreadable', text: TEXT['zh-CN'].unreadable, ms: 3_000 },
       { code: 'busy', text: TEXT['zh-CN'].busy, ms: 4_000 },
       { code: 'failed', text: TEXT['zh-CN'].failed, ms: 3_000 }
@@ -202,7 +205,7 @@ describe('the hall post-generation button', () => {
     await act(async () => { button().click() })
     expect(statusNode().textContent).toBe(TEXT['en-US'].running)
     await act(async () => { resolve({ ok: true, code: 'handed' }) })
-    expect(button().textContent).toContain(TEXT['en-US'].handed)
-    expect(statusNode().textContent).toBe(TEXT['en-US'].handed)
+    expect(button().textContent).toContain(TEXT['en-US'].started)
+    expect(statusNode().textContent).toBe(TEXT['en-US'].started)
   })
 })

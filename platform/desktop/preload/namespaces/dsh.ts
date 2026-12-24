@@ -11,7 +11,7 @@ export function createDshNamespace(ipcRenderer: IpcRenderer) {
     postGeneration: () =>
       ipcRenderer.invoke(IpcChannels.agentPostGeneration) as Promise<{
         ok: boolean
-        code: 'handed' | 'busy' | 'empty' | 'unreadable' | 'failed' | 'not-wired'
+        code: 'handed' | 'busy' | 'empty' | 'scoring' | 'unreadable' | 'failed' | 'not-wired'
         detail?: string
       }>,
     /** 候选卡右键「生成帖子」：只传候选 id，返回固定语义码（§9.12）。 */

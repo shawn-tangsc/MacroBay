@@ -11,7 +11,7 @@ import type {
 } from '../contracts/candidateWrite'
 import { requestCandidateGate } from './candidateJobPorts'
 import type { CandidateDirectPickResult } from '../store/candidateDirectPick'
-import type { AutoPickCandidate } from '../store/candidateAutoPick'
+import type { AutoPickCandidate, AutoPickSelection } from '../store/candidateAutoPick'
 import type { ScoreBatchResult } from '../store/candidateBackfill'
 
 /** 候选工具（S3）用到的唯一写口/读口；由 `wirePostBoard` 在打开帖子库后接线。 */
@@ -28,6 +28,7 @@ export type CandidateToolPort = Readonly<{
   pickCandidateDirect: (input: Readonly<{ candidateId: string; reason?: string }>) => CandidateDirectPickResult
   /** §9.13.3：按钮按分自动挑选的唯一排序读口。 */
   selectAutoPickCandidates: () => readonly AutoPickCandidate[]
+  autoPickSelection: () => AutoPickSelection
   /** §9.13.5 补评工具 score_post_candidates 的写口。 */
   scoreCandidatesByBatch: (input: Readonly<{ batchId?: unknown; scores?: unknown }>) => ScoreBatchResult
   attachPickedPost: (input: Readonly<{ postId: string; candidateIds: readonly string[] }>) => number
@@ -77,6 +78,7 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
     gateStateOf: (candidateId) => port.gateStateOf(candidateId),
     pickCandidateDirect: (input) => port.pickCandidateDirect(input),
     selectAutoPickCandidates: () => port.selectAutoPickCandidates(),
+    autoPickSelection: () => port.autoPickSelection(),
     scoreCandidatesByBatch: (input) => port.scoreCandidatesByBatch(input),
     attachPickedPost: (input) => port.attachPickedPost(input),
     openPostForCandidate: (input) => port.openPostForCandidate(input),

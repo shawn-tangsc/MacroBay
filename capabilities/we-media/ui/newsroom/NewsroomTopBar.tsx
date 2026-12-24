@@ -53,7 +53,8 @@ export function NewsroomTopBar(props: NewsroomTopBarProps): ReactElement {
         <HallPostGenerationButton
           busyText={t(newsroomKey('postGeneration.busy'))}
           failedText={t(newsroomKey('postGeneration.failed'))}
-          handedText={t(newsroomKey('postGeneration.handed'))}
+          startedText={t(newsroomKey('postGeneration.started'))}
+          scoringText={t(newsroomKey('postGeneration.scoring'))}
           label={t(newsroomKey('postGeneration.label'))}
           notWiredText={t(newsroomKey('postGeneration.notWired'))}
           poolEmptyText={t(newsroomKey('postGeneration.poolEmpty'))}
