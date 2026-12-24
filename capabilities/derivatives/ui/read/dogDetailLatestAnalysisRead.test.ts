@@ -29,20 +29,68 @@ function hostOf(rows: readonly unknown[], details: Readonly<Record<string, unkno
   list: ReturnType<typeof vi.fn>
   detail: ReturnType<typeof vi.fn>
 } {
-  const list = vi.fn(async () => ({ state: 'available', page: { items: rows } }))
+  const list = vi.fn(async (input?: unknown) => {
+    // 按真实 list 读口的 event_kind 过滤口径：传了 eventKinds 就只返回匹配的行。
+    const kinds = (input as { eventKinds?: readonly string[] } | undefined)?.eventKinds
+    const items = kinds === undefined
+      ? rows
+      : rows.filter((item) => kinds.includes(String((item as { eventKind?: unknown }).eventKind ?? '')))
+    return { state: 'available', page: { items } }
+  })
   const detailFn = vi.fn(async (workKey: string) => details[workKey] ?? { state: 'unavailable' })
   return { host: { list, detail: detailFn }, list, detail: detailFn }
 }
 
 describe('戌狗最近分析结论读口', () => {
-  it('list 只按角色与 AI 分析过滤，取最近 5 条、不带 reportableOnly', async () => {
+  it('list 不按 eventKind 过滤（新分析行 event_kind=work），按角色取 20 条、不带 reportableOnly', async () => {
     const { host, list } = hostOf([], {})
     await readDogDetailLatestAnalysis({ host })
     expect(list).toHaveBeenCalledWith({
       actorKeys: ['zodiac-dog'],
-      eventKinds: ['ai-action'],
-      limit: 5,
+      limit: 20,
       includeUnproductive: true
+    })
+    expect(list.mock.calls[0]![0]).not.toHaveProperty('eventKinds')
+    expect(list.mock.calls[0]![0]).not.toHaveProperty('reportableOnly')
+  })
+
+  it('真实 list 形状：event_kind=work 的新行与旧 ai-action 行都算分析行；非 run 行被筛掉', async () => {
+    const rows = [
+      // 最新的这一条不是分析运行行（别的 work 行）：不能顶掉最近分析结论。
+      { ...row('positioning:daily:BTC:2026-12-25T06:00:00.000Z', 'succeeded', '2026-12-25T06:00:00.000Z', 30), eventKind: 'work' },
+      // 统一写入口落的新分析行：event_kind=work，workKey=run:<runId>，detailRef={runId}。
+      { ...row('run:new', 'succeeded', '2026-12-25T05:30:00.000Z', 20), eventKind: 'work', detailRef: { runId: 'new' } },
+      // 旧记录：event_kind=ai-action，只有 workKey 是 run:。
+      { ...row('run:old', 'succeeded', '2026-12-25T04:30:00.000Z', 10), eventKind: 'ai-action' }
+    ]
+    const { host } = hostOf(rows, {
+      'run:new': detail(['新行结论。']),
+      'run:old': detail(['旧行结论。'])
+    })
+    expect(await readDogDetailLatestAnalysis({ host })).toEqual({
+      state: 'ready',
+      conclusion: {
+        paragraphs: ['新行结论。'],
+        triggerReason: '资金费率结算点快评',
+        occurredAt: '2026-12-25T05:30:00.000Z',
+        running: false,
+        latestFailed: false
+      }
+    })
+    // 只留旧 ai-action 行时同样能读到。
+    const legacy = hostOf([rows[2]!], { 'run:old': detail(['旧行结论。']) })
+    expect(await readDogDetailLatestAnalysis({ host: legacy.host })).toMatchObject({
+      state: 'ready',
+      conclusion: { paragraphs: ['旧行结论。'] }
+    })
+    // 只有 detailRef.runId、workKey 不以 run: 开头的行也认（按规格 OR 条件）。
+    const byRef = hostOf(
+      [{ ...row('analysis:other', 'succeeded', '2026-12-25T05:30:00.000Z', 20), eventKind: 'work', detailRef: { runId: 'other' } }],
+      { 'analysis:other': detail(['按 runId 认出来的结论。']) }
+    )
+    expect(await readDogDetailLatestAnalysis({ host: byRef.host })).toMatchObject({
+      state: 'ready',
+      conclusion: { paragraphs: ['按 runId 认出来的结论。'] }
     })
   })
 

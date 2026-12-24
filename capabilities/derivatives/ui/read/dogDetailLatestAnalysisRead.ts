@@ -1,9 +1,11 @@
 /**
  * 戌狗详情页「最近分析结论」读口投影（2026-12-25，规格 v2 §5/§7）。
  *
- * 走现有 `window.platform.agentHall.list({ actorKeys: ['zodiac-dog'], eventKinds: ['ai-action'], limit: 5 })`
+ * 走现有 `window.platform.agentHall.list({ actorKeys: ['zodiac-dog'], limit: 20, includeUnproductive: true })`
  * 与 `agentHall.detail(workKey)`，不新增 IPC、不轮询、不编样例：
- * - 最新一次运行用 list 的第一条（按时间/seq 新→旧）；状态闭集 queued/running/succeeded/failed/stopped/skipped/refused；
+ * - 统一写入口落的新分析行 `event_kind='work'`（不是旧 `ai-action`），所以 list 不按 eventKind 过滤，
+ *   在投影里按 `workKey` 以 `run:` 开头或 `detailRef.runId` 存在筛出分析运行行（旧 `ai-action` 行同样兼容）；
+ * - 最新一次运行用筛选后的第一条（按时间/seq 新→旧）；状态闭集 queued/running/succeeded/failed/stopped/skipped/refused；
  * - 最近一条可读结论 = 成功且 `detail.analysisBody.paragraphs` 非空的运行；
  * - 最新一次在跑/失败时保留上一条可读结论（带它自己的时刻），并标 running / latestFailed；
  * - 最新一次成功但正文读不到（过期 / 在别的库 / detailUnavailable）与「没有留下结论」分开；
@@ -37,7 +39,9 @@ export type DogDetailLatestAnalysisHost = Readonly<{
 }>
 
 const ACTOR_KEYS = Object.freeze(['zodiac-dog'])
-const LIST_LIMIT = 5
+/** 先多取一些再按分析行筛，避免别的 work 行把最近 5 条分析挤出去。 */
+const LIST_LIMIT = 20
+const ANALYSIS_RUN_LIMIT = 5
 
 function hostOf(): DogDetailLatestAnalysisHost | undefined {
   const scope = globalThis as { window?: { platform?: { agentHall?: unknown } } }
@@ -137,7 +141,6 @@ export async function readDogDetailLatestAnalysis(input: Readonly<{
   try {
     const envelope = objectOf(await host.list({
       actorKeys: [...ACTOR_KEYS],
-      eventKinds: ['ai-action'],
       limit: LIST_LIMIT,
       includeUnproductive: true
     }))
@@ -149,6 +152,10 @@ export async function readDogDetailLatestAnalysis(input: Readonly<{
       const item = objectOf(value)
       const workKey = textOf(item?.workKey)
       if (item === undefined || workKey === undefined) return []
+      // 统一写入口的新行 event_kind='work'，旧行 event_kind='ai-action'：只认「分析运行」这一形状。
+      const detailRef = objectOf(item.detailRef)
+      const runId = textOf(detailRef?.runId)
+      if (!workKey.startsWith('run:') && runId === undefined) return []
       return [{
         workKey,
         status: statusOf(item.status),
@@ -157,6 +164,7 @@ export async function readDogDetailLatestAnalysis(input: Readonly<{
       }]
     })
     rows.sort((left, right) => sortKey(right.occurredAt) - sortKey(left.occurredAt) || right.seq - left.seq)
+    rows = rows.slice(0, ANALYSIS_RUN_LIMIT)
   } catch {
     return Object.freeze({ state: 'error' as const })
   }
