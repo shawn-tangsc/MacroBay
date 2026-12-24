@@ -198,7 +198,8 @@ describe('辰龙工作台静态页', () => {
     expect(dom.querySelector('#evid')).toBeNull()
     expect(dom.querySelector('[data-dragon-workbench="static"]')).not.toBeNull()
     expect(dom.querySelectorAll('#stageKpis .kpi')).toHaveLength(3)
-    expect(dom.querySelectorAll('#queueLive .q-col')).toHaveLength(1)
+    expect(dom.querySelectorAll('#queueLive .q-col-h')).toHaveLength(0)
+    expect(dom.querySelectorAll('#queueLive .q-list')).toHaveLength(1)
     expect(dom.querySelector('#nowTabs .segmented')).not.toBeNull()
   })
 
@@ -236,6 +237,37 @@ describe('辰龙工作台静态页', () => {
     expect(scen?.textContent).toContain('接下来事件与情景预案')
     expect(scen?.textContent).not.toContain('没有一级')
     expect(dom.querySelector('#scenIdx')?.textContent).toBe('0 / 0')
+  })
+
+  it('事件队列接申猴确认突发与线索：线索标「线索 · 观察中」、背景事件写原因', async () => {
+    vi.spyOn(eventTradeClient, 'queryEventTradeQueues').mockResolvedValue({
+      state: 'available',
+      asOf: new Date().toISOString(),
+      triggerRequests: [],
+      eventQueue: [{
+        eventKey: 'monkey:h-1', handoffId: 'h-1', kind: 'event', status: 'background', title: '币安监控标签公告',
+        type: 'corporate-action', confirmation: 'official', confirmedAt: '2026-12-24T02:00:00.000Z',
+        magnitude: 'medium', sensitivity: 'high', firstSeenAt: '2026-12-24T01:58:00.000Z',
+        dataCutoff: '2026-12-24T01:59:00.000Z', updatedAt: '2026-12-24T02:00:00.000Z',
+        affectedSymbols: ['BNB'], eligibleInstruments: [], outOfPool: ['BNB'], blockedReason: 'no-eligible-instrument'
+      }],
+      leadQueue: [{
+        eventKey: 'monkey:lead-1', handoffId: 'lead-1', kind: 'lead', status: 'lead-observed', title: '某科技公司高管变动传闻',
+        sourceKind: 'x-post', sourceRef: { handle: '@a' }, confirmation: null, confirmedAt: null,
+        firstSeenAt: '2026-12-24T01:40:00.000Z', dataCutoff: '2026-12-24T01:45:00.000Z', updatedAt: '2026-12-24T01:45:00.000Z',
+        affectedSymbols: ['NVDA'], eligibleInstruments: ['NVDA'], outOfPool: [], reason: '可能影响价格交易'
+      }]
+    } as never)
+    const dom = remount(() => createElement(DragonWorkbenchPageEntry))
+    await flush()
+    const queue = dom.querySelector('#queue')
+    expect(queue?.textContent).not.toContain('日程事件')
+    expect(queue?.textContent).not.toContain('确认突发')
+    expect(queue?.textContent).toContain('币安监控标签公告')
+    expect(queue?.textContent).toContain('背景事件 · 池内无受影响标的')
+    expect(queue?.textContent).toContain('线索 · 观察中')
+    expect(queue?.textContent).toContain('博主帖')
+    expect(queue?.textContent).toContain('某科技公司高管变动传闻')
   })
 
   it('小弟区用页签切换「小弟 / 工作」，工作页读 agentHall', async () => {
