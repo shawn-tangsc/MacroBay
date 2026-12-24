@@ -25,6 +25,7 @@
 .dragon-wb .q-row time{font-family:var(--mono);font-size: var(--dw-fs6);color:var(--muted);flex:0 0 72px;}
 .dragon-wb .q-row b{flex:1 1 auto;min-width:0;font-weight: var(--dw-fw6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .dragon-wb .q-row .chip{flex:0 0 auto;}
+.dragon-wb .q-row .q-sub-inline{flex:0 0 auto;font-size: var(--dw-fs5);color:var(--muted);white-space:nowrap;}
 .dragon-wb .pr-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:8px;padding:8px 12px 10px;}
 .dragon-wb .tiles{flex:0 0 auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;}
 .dragon-wb .tile{border-radius:10px;border:1px solid var(--dw-c49);background:var(--dw-c50);padding:6px 8px;min-width:0;}

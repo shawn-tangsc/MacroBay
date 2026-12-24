@@ -21,15 +21,21 @@ import {
 } from '../application/monkeyHandoffReceiver'
 import { MONKEY_HANDOFF_EVENT_TOPIC, type MonkeyHandoffReadPort } from '../contracts/monkeyHandoff'
 import { receiveMonkeyHandoffs } from '../application/monkeyHandoffReceiver'
+import { EVENT_TRADE_WORK_SWEEP_JOB_ID } from '../contracts/eventTradePhases'
+import {
+  publishCompletedEventTradeConclusions,
+  runEventTradeWorkSweep
+} from '../application/eventTradeTriggers'
 import { configureEventTradeStore } from '../application/readModels'
 import { registerEventTradeIpc } from '../ipc/registerEventTradeIpc'
 import { createEventTradeSqliteStore, eventTradeStorePolicy, type EventTradeStore } from '../store/eventTradeStore'
 
-export type EventTradePlatformRuntimePorts = Pick<CapabilityRuntimePorts, 'readPorts' | 'dataDir' | 'eventBusRuntime'>
+export type EventTradePlatformRuntimePorts = Pick<CapabilityRuntimePorts, 'readPorts' | 'dataDir' | 'eventBusRuntime' | 'jobRuntime'>
   & Partial<Pick<CapabilityRuntimePorts, 'ipc' | 'productId' | 'now' | 'log'>>
 
 let store: EventTradeStore | undefined
 const HANDOFF_CONSUMER_ID = 'event-trade.monkey-handoff'
+let workSweepRegistered = false
 
 export function configureEventTradeRuntime(ports: EventTradePlatformRuntimePorts | undefined): Readonly<{ dispose: () => void }> | undefined {
   if (ports === undefined) {
@@ -64,8 +70,37 @@ export function configureEventTradeRuntime(ports: EventTradePlatformRuntimePorts
   if (ports.ipc !== undefined && ports.productId !== undefined) {
     registerEventTradeIpc(ports.productId, ports.ipc.register)
   }
+  // 触发相位扫描 + 结论发布：走 @platform/jobs（60s interval），不调模型；入队走平台分析运行时。
+  const nowOf = (): string => (ports.now ?? (() => new Date().toISOString()))()
+  if (!workSweepRegistered && typeof ports.jobRuntime?.registerHandler === 'function') {
+    workSweepRegistered = true
+    ports.jobRuntime.registerHandler(EVENT_TRADE_WORK_SWEEP_JOB_ID, async () => {
+      const now = nowOf()
+      const swept = await runEventTradeWorkSweep({ now })
+      if (swept.state === 'completed' && swept.queued > 0) {
+        ports.log?.('info', 'EVENT_TRADE_WORK_SWEEP', { queued: swept.queued, requests: swept.requests.map((request) => `${request.eventKey}:${request.phase}`) })
+      }
+      const published = await publishCompletedEventTradeConclusions({ now })
+      if (published.state === 'completed' && published.published > 0) {
+        ports.log?.('info', 'EVENT_TRADE_CONCLUSIONS_PUBLISHED', { published: published.published, skipped: published.skipped })
+      }
+    })
+  }
+  if (typeof ports.jobRuntime?.setSchedule === 'function') ports.jobRuntime.setSchedule({
+    id: EVENT_TRADE_WORK_SWEEP_JOB_ID,
+    owner: 'capability',
+    capabilityId: 'event-trade',
+    handlerId: EVENT_TRADE_WORK_SWEEP_JOB_ID,
+    title: 'Event trade work sweep',
+    audience: 'internal',
+    trigger: { kind: 'interval', intervalMs: 60_000, anchor: 'lastStart' },
+    payload: {}
+  })
   // 申猴写交接后发平台事件；收到后调公开读口取完整记录并更新事件工作（幂等）。
-  ports.eventBusRuntime.unregisterConsumer(HANDOFF_CONSUMER_ID)
+  if (typeof ports.eventBusRuntime?.registerConsumer !== 'function') {
+    return { dispose: () => undefined }
+  }
+  if (typeof ports.eventBusRuntime.unregisterConsumer === 'function') ports.eventBusRuntime.unregisterConsumer(HANDOFF_CONSUMER_ID)
   ports.eventBusRuntime.registerConsumer({
     consumerId: HANDOFF_CONSUMER_ID,
     owner: 'product',
@@ -82,6 +117,8 @@ export function configureEventTradeRuntime(ports: EventTradePlatformRuntimePorts
         }))
       })
     }
+    // 收到确认事件后立刻跑一拍相位扫描（触发结论入队），不等 60s。
+    await runEventTradeWorkSweep({ now: nowOf() })
   })
-  return { dispose: () => ports.eventBusRuntime.unregisterConsumer(HANDOFF_CONSUMER_ID) }
+  return { dispose: () => { if (typeof ports.eventBusRuntime.unregisterConsumer === 'function') ports.eventBusRuntime.unregisterConsumer(HANDOFF_CONSUMER_ID) } }
 }

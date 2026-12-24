@@ -1,0 +1,189 @@
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { configureInstrumentPriceReads } from './instrumentPriceReader'
+import { configureEventWatchReleaseRead } from './macroReleases'
+import { configureEventTradeStore } from './readModels'
+import { createEventTradeSqliteStore } from '../store/eventTradeStore'
+import {
+  listDueEventTradeWork,
+  publishCompletedEventTradeConclusions,
+  runEventTradeWorkSweep,
+  type EventTradeTriggerRuntime
+} from './eventTradeTriggers'
+import type { EventWorkRecord } from '../contracts/monkeyHandoff'
+
+const NOW = '2026-12-24T12:00:00.000Z'
+
+function release(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    releaseKey: 'US.CORE_PCE.2026-11',
+    title: '美国 · 11 月核心 PCE 年率',
+    countryCode: 'US',
+    isFomc: false,
+    scheduledAt: '2026-12-24T15:30:00.000Z',
+    publishedAt: { state: 'missing' },
+    eligibility: { eligible: true, rule: 'event-watch:us-tier1-12-codes-or-fomc' },
+    primaryMeasure: { title: '核心 PCE 年率', unit: '%' },
+    measures: [],
+    branchTemplate: [],
+    threshold: null,
+    polymarketConsensus: { state: 'not-applicable' },
+    coverage: 'available',
+    sourceObservedAt: NOW,
+    asOf: NOW,
+    ...overrides
+  }
+}
+
+function work(overrides: Partial<EventWorkRecord> = {}): EventWorkRecord {
+  return {
+    eventKey: 'monkey:h-1', handoffId: 'h-1', kind: 'event', status: 'triggered', title: '英伟达 · CEO 黄仁勋复职',
+    type: 'personnel', confirmation: 'official', confirmedAt: '2026-12-24T11:55:00.000Z',
+    magnitude: 'high', sensitivity: 'high', firstSeenAt: '2026-12-24T11:50:00.000Z',
+    dataCutoff: '2026-12-24T11:54:00.000Z', updatedAt: '2026-12-24T11:55:00.000Z',
+    affectedSymbols: ['NVDA'], eligibleInstruments: ['NVDA'], outOfPool: [], triggeredAt: '2026-12-24T11:55:00.000Z',
+    ...overrides
+  }
+}
+
+function setup(releases: readonly Record<string, unknown>[], works: readonly EventWorkRecord[] = []) {
+  const store = createEventTradeSqliteStore(':memory:')
+  configureEventTradeStore(store)
+  for (const item of works) store.upsertEventWork(item)
+  configureEventWatchReleaseRead({
+    queryMacroReleases: async (input) => {
+      const query = input as { from: string; to: string; asOf: string }
+      return { state: 'available', asOf: query.asOf, from: query.from, to: query.to, releases: releases as never }
+    }
+  })
+  configureInstrumentPriceReads({
+    marketWatch: {
+      readCryptoSpotPriceAt: async (at) => ({
+        ok: true, price: 90000, observedAt: at.at, resolution: '5m', session: 'continuous',
+        sourceId: at.priceBasis.sourceId, symbol: at.priceBasis.symbol, priceBasis: at.priceBasis
+      })
+    }
+  })
+  return store
+}
+
+function fakeRuntime(input: {
+  conclusions?: readonly { analysisRunId: string; summaryRef: string | null }[]
+  run?: unknown
+  summary?: unknown
+} = {}): { runtime: EventTradeTriggerRuntime; requested: string[] } {
+  const requested: string[] = []
+  return {
+    requested,
+    runtime: {
+      requestAnalysis: async ({ eventKey, phase, triggerKey }) => {
+        requested.push(`${eventKey}:${phase}:${triggerKey}`)
+        return 'queued'
+      },
+      listConclusions: () => input.conclusions ?? [],
+      getRun: () => input.run,
+      getSummary: () => input.summary,
+      getEventGroup: () => ({ eventRefs: ['bull:US.CORE_PCE.2026-11'] })
+    }
+  }
+}
+
+afterEach(() => {
+  configureEventTradeStore(undefined)
+  configureEventWatchReleaseRead(undefined)
+  configureInstrumentPriceReads(undefined)
+})
+
+describe('事件交易相位触发与结论发布', () => {
+  it('T−6h 预案 / 发布 +15m 结论 / 结论 +60m 到期复盘按相位各入队一次；二三级（eligible=false）不进', async () => {
+    const store = setup([
+      release({ releaseKey: 'US.CORE_PCE.2026-11', scheduledAt: '2026-12-24T17:00:00.000Z' }), // T−5h → 预案
+      release({ releaseKey: 'US.CPI.2026-11', publishedAt: { state: 'present', value: '2026-12-24T11:40:00.000Z', origin: 'source' }, scheduledAt: '2026-12-24T11:30:00.000Z' }), // +20m → 结论
+      release({ releaseKey: 'US.NFP.2026-11', publishedAt: { state: 'present', value: '2026-12-24T10:30:00.000Z', origin: 'source' }, scheduledAt: '2026-12-24T10:30:00.000Z' }), // +75m 已过、+90m 内 → 到期复盘
+      release({ releaseKey: 'US.RETAIL.2026-11', eligibility: { eligible: false }, scheduledAt: '2026-12-24T16:00:00.000Z' })
+    ])
+    const { runtime, requested } = fakeRuntime()
+    const due = await listDueEventTradeWork(NOW)
+    expect(due.map((request) => `${request.eventKey}:${request.phase}`).sort()).toEqual([
+      'bull:US.CORE_PCE.2026-11:plan',
+      'bull:US.CPI.2026-11:conclusion',
+      'bull:US.NFP.2026-11:expiry-review'
+    ])
+    const swept = await runEventTradeWorkSweep({ now: NOW, runtime })
+    expect(swept.state).toBe('completed')
+    expect(swept.queued).toBe(3)
+    expect(requested.sort()).toEqual([
+      'bull:US.CORE_PCE.2026-11:plan:event-trade.plan',
+      'bull:US.CPI.2026-11:conclusion:event-trade.conclusion',
+      'bull:US.NFP.2026-11:expiry-review:event-trade.expiry-review'
+    ])
+    // 同拍再扫不重复入队
+    const again = await runEventTradeWorkSweep({ now: NOW, runtime })
+    expect(again.queued).toBe(0)
+    expect(await listDueEventTradeWork(NOW)).toEqual([])
+    expect(store.listPhaseRuns()).toHaveLength(3)
+    expect(store.listPhaseRuns()?.find((run) => run.phase === 'plan')?.eventName).toBe('美国 · 11 月核心 PCE 年率')
+  })
+
+  it('申猴确认事件（triggered）触发即结论；lead（lead-observed）零触发', async () => {
+    const store = setup([], [
+      work({ eventKey: 'monkey:h-1', status: 'triggered', triggeredAt: '2026-12-24T11:58:00.000Z' }),
+      {
+        eventKey: 'monkey:lead-1', handoffId: 'lead-1', kind: 'lead', status: 'lead-observed', title: '线索',
+        sourceKind: 'news', sourceRef: { itemId: 'i-1' }, confirmation: null, confirmedAt: null,
+        firstSeenAt: '2026-12-24T11:50:00.000Z', dataCutoff: '2026-12-24T11:55:00.000Z', updatedAt: '2026-12-24T11:55:00.000Z',
+        affectedSymbols: ['BTC'], eligibleInstruments: ['btc'], outOfPool: [], reason: '可能影响价格交易'
+      }
+    ])
+    const { runtime, requested } = fakeRuntime()
+    const swept = await runEventTradeWorkSweep({ now: NOW, runtime })
+    expect(swept.queued).toBe(1)
+    expect(requested).toEqual(['monkey:h-1:conclusion:event-trade.conclusion'])
+    expect(store.getPhaseRun('monkey:h-1', 'conclusion')?.status).toBe('requested')
+    expect(store.getPhaseRun('monkey:lead-1', 'conclusion')).toBeUndefined()
+  })
+
+  it('已完成的 event-trade.conclusion 运行（verdict=act）→ publishEventTradeRevisions 落不可变判断记录；重复扫不重复', async () => {
+    const store = setup([release({
+      releaseKey: 'US.CORE_PCE.2026-11',
+      scheduledAt: '2026-12-24T11:30:00.000Z',
+      publishedAt: { state: 'present', value: '2026-12-24T11:40:00.000Z', origin: 'source' }
+    })])
+    store.recordPhaseRun({ eventKey: 'bull:US.CORE_PCE.2026-11', phase: 'conclusion', requestedAt: NOW, status: 'requested', eventName: '美国 · 11 月核心 PCE 年率' })
+    const { runtime } = fakeRuntime({
+      conclusions: [{ analysisRunId: 'run-1', summaryRef: 'sum-1' }],
+      run: {
+        id: 'run-1', status: 'succeeded', triggerKey: 'event-trade.conclusion', triggerEventKey: null,
+        eventGroupId: 'group-1', snapshotId: 'snap-1', snapshotHash: 'a'.repeat(64), completedAt: '2026-12-24T11:56:00.000Z'
+      },
+      summary: {
+        eventTradeCall: {
+          schemaVersion: 1, kind: 'conclusion', verdict: 'act', why: '事件依据',
+          calls: [{
+            instrument: 'btc', action: 'buy', allocation: 'less', horizon: '60m',
+            stop: [{ kind: 'price', instrument: 'btc', comparator: 'below', levelRef: '24h-low' }],
+            directionProbability: 61, directionProbabilityBasis: '依据', confidence: 'medium', confidenceBasis: '依据',
+            basis: '依据', evidenceRefIds: ['ev-1']
+          }]
+        }
+      }
+    })
+    const result = await publishCompletedEventTradeConclusions({ now: NOW, runtime })
+    expect(result).toEqual({ state: 'completed', published: 1, skipped: 0 })
+    const revisions = store.readRevisions()!
+    expect(revisions).toHaveLength(1)
+    expect(revisions[0]).toMatchObject({
+      recordId: 'zodiac-dragon:bull:US.CORE_PCE.2026-11:btc',
+      eventName: '美国 · 11 月核心 PCE 年率',
+      eventSourceType: 'scheduled',
+      instrumentKind: 'crypto-spot',
+      action: 'buy',
+      directionProbability: 61,
+      entry: { price: 90000 },
+      expiryDueAt: '2026-12-24T12:56:00.000Z'
+    })
+    const again = await publishCompletedEventTradeConclusions({ now: NOW, runtime })
+    expect(again.published).toBe(0)
+    expect(store.readRevisions()).toHaveLength(1)
+  })
+})

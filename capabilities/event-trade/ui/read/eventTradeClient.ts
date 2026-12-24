@@ -12,6 +12,7 @@ import type {
   HomeEventTradeConclusionCard
 } from '../../contracts/eventTradeRecords'
 import type { DxyHistoryView } from '../../contracts/dxyHistory'
+import type { MonkeyHandoffQueuesView } from '../../contracts/monkeyHandoff'
 import type { MacroReleaseQuery, MacroReleaseReadResult } from '@capabilities/event-watch/browser'
 
 type Invoke = (method: string, payload?: unknown) => Promise<unknown>
@@ -79,6 +80,15 @@ export function createEventTradeClient(invoke: Invoke = invokeRegisteredMethod) 
         input,
         ['available', 'unavailable'],
         { state: 'unavailable', failureCode: 'query-unavailable' } as MacroReleaseReadResult
+      )
+    },
+    /** 申猴交接接收后的两类队列（确认事件 / 线索）：只读已落库事件工作，不主动读申猴。 */
+    queryEventTradeQueues(input: Readonly<{ asOf?: string }> = {}): Promise<MonkeyHandoffQueuesView> {
+      return call(
+        EVENT_TRADE_PUBLIC_QUERY_METHODS.queryEventTradeQueues,
+        input,
+        ['available', 'empty', 'unavailable'],
+        unavailable as MonkeyHandoffQueuesView
       )
     }
   }

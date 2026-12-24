@@ -11,11 +11,13 @@ import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 import type { EventTradeRevision, EventTradeReviewRecord } from '../contracts/eventTradeRecords'
 import type { EventWorkRecord, EventWorkStatus } from '../contracts/monkeyHandoff'
+import type { EventTradePhase, EventTradePhaseRun } from '../contracts/eventTradePhases'
 
 export const eventTradeStorePolicy = Object.freeze({
   fileName: 'event-trade.sqlite',
   /** v2：新增 `event_trade_event_works`（申猴交接接收后的事件工作状态，按 eventKey 幂等）。 */
-  schemaVersion: 2
+  /** v3：新增 `event_trade_phase_runs`（plan / conclusion / expiry-review 相位请求幂等记录）。 */
+  schemaVersion: 3
 })
 
 export type EventTradeWriteOutcome = 'inserted' | 'existing' | 'unavailable'
@@ -71,6 +73,19 @@ function eventWorkProblem(value: unknown): string | undefined {
   return undefined
 }
 
+const EVENT_TRADE_PHASES: readonly EventTradePhase[] = ['plan', 'conclusion', 'expiry-review']
+
+function phaseRunProblem(value: unknown): string | undefined {
+  if (value === null || typeof value !== 'object') return 'not-object'
+  const r = value as Partial<EventTradePhaseRun>
+  if (typeof r.eventKey !== 'string' || r.eventKey.length === 0) return 'eventKey'
+  if (r.phase === undefined || !EVENT_TRADE_PHASES.includes(r.phase)) return 'phase'
+  if (!isCanonicalUtc(r.requestedAt)) return 'requestedAt'
+  if (r.status !== 'requested' && r.status !== 'unavailable') return 'status'
+  if (typeof r.eventName !== 'string') return 'eventName'
+  return undefined
+}
+
 function migrate(database: ReturnType<typeof openSqliteDatabase>): void {
   const row = database.prepare('pragma user_version').get() as { user_version?: number } | undefined
   const current = typeof row?.user_version === 'number' ? row.user_version : 0
@@ -108,6 +123,19 @@ function migrate(database: ReturnType<typeof openSqliteDatabase>): void {
           status text not null,
           updated_at text not null,
           payload_json text not null
+        );
+      `)
+    }
+    if (current < 3) {
+      database.exec(`
+        create table if not exists event_trade_phase_runs (
+          event_key text not null,
+          phase text not null,
+          requested_at text not null,
+          status text not null,
+          event_name text not null,
+          detail text,
+          primary key (event_key, phase)
         );
       `)
     }
@@ -215,6 +243,53 @@ export function createEventTradeSqliteStore(filePath: string) {
           works.push(parsed as EventWorkRecord)
         }
         return works
+      } catch {
+        return undefined
+      }
+    },
+    getPhaseRun(eventKey: string, phase: EventTradePhase): EventTradePhaseRun | undefined {
+      try {
+        const row = database.prepare('select requested_at, status, event_name, detail from event_trade_phase_runs where event_key = ? and phase = ?')
+          .get(eventKey, phase) as { requested_at?: string; status?: string; event_name?: string; detail?: string | null } | undefined
+        if (row === undefined || row.requested_at === undefined || row.status === undefined || row.event_name === undefined) return undefined
+        const run: EventTradePhaseRun = Object.freeze({
+          eventKey, phase, requestedAt: row.requested_at, status: row.status as EventTradePhaseRun['status'], eventName: row.event_name,
+          ...(typeof row.detail === 'string' ? { detail: row.detail } : {})
+        })
+        return phaseRunProblem(run) === undefined ? run : undefined
+      } catch {
+        return undefined
+      }
+    },
+    /** 相位请求幂等：同 (eventKey, phase) 已存在则不覆盖；返回 inserted / existing / unavailable。 */
+    recordPhaseRun(run: EventTradePhaseRun): EventTradeWriteOutcome {
+      if (phaseRunProblem(run) !== undefined) return 'unavailable'
+      try {
+        const result = database.prepare(
+          'insert or ignore into event_trade_phase_runs (event_key, phase, requested_at, status, event_name, detail) values (?, ?, ?, ?, ?, ?)'
+        ).run(run.eventKey, run.phase, run.requestedAt, run.status, run.eventName, run.detail ?? null)
+        if (Number(result.changes) > 0) return 'inserted'
+        return 'existing'
+      } catch {
+        return 'unavailable'
+      }
+    },
+    listPhaseRuns(): readonly EventTradePhaseRun[] | undefined {
+      try {
+        const rows = database.prepare('select event_key, phase, requested_at, status, event_name, detail from event_trade_phase_runs order by event_key asc, phase asc').all() as Array<{
+          event_key: string; phase: string; requested_at: string; status: string; event_name: string; detail: string | null
+        }>
+        const runs: EventTradePhaseRun[] = []
+        for (const row of rows) {
+          const run: EventTradePhaseRun = Object.freeze({
+            eventKey: row.event_key, phase: row.phase as EventTradePhase, requestedAt: row.requested_at,
+            status: row.status as EventTradePhaseRun['status'], eventName: row.event_name,
+            ...(typeof row.detail === 'string' ? { detail: row.detail } : {})
+          })
+          if (phaseRunProblem(run) !== undefined) return undefined
+          runs.push(run)
+        }
+        return runs
       } catch {
         return undefined
       }

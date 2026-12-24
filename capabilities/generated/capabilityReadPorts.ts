@@ -5,6 +5,7 @@ import type { CapabilityReadPortsEntry } from '@platform/capability-registry/ass
 import { dataSourcesReadPorts as data_sourcesReadPorts } from "@capabilities/data-sources"
 import { briefingReadPorts as briefingReadPorts } from "@capabilities/briefing"
 import { derivativesReadPorts as derivativesReadPorts } from "@capabilities/derivatives"
+import { eventTradeReadPorts as event_tradeReadPorts } from "@capabilities/event-trade"
 import { eventWatchReadPorts as event_watchReadPorts } from "@capabilities/event-watch"
 import { fundsLedgerReadPorts as funds_ledgerReadPorts } from "@capabilities/funds-ledger"
 import { intelligenceReadPorts as intelligenceReadPorts } from "@capabilities/intelligence"
@@ -16,6 +17,7 @@ export const capabilityReadPorts = [
   { capabilityId: "data-sources", readPorts: data_sourcesReadPorts },
   { capabilityId: "briefing", readPorts: briefingReadPorts },
   { capabilityId: "derivatives", readPorts: derivativesReadPorts },
+  { capabilityId: "event-trade", readPorts: event_tradeReadPorts },
   { capabilityId: "event-watch", readPorts: event_watchReadPorts },
   { capabilityId: "funds-ledger", readPorts: funds_ledgerReadPorts },
   { capabilityId: "intelligence", readPorts: intelligenceReadPorts },
