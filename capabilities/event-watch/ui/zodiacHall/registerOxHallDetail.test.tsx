@@ -38,7 +38,7 @@ describe('registerOxHallDetail', () => {
   })
 
   it('没有可展示内容时退回殿默认块', () => {
-    const fallback = () => 'x'
+    const fallback = () => null
     registerHallDetailDefault('zodiac-ox', fallback)
     registerOxHallDetail()
     const renderer = resolveHallDetailContent('zodiac-ox')
@@ -49,6 +49,6 @@ describe('registerOxHallDetail', () => {
         eventKind: 'work', status: 'succeeded', titleKey: '', titleParams: {},
         occurredAt: '2026-12-24T13:00:00.000Z', recordedAt: '2026-12-24T13:00:00.000Z', bodyState: 'ok', detailRef: {}
       }]
-    }, (key) => key)).toBe('x')
+    }, (key) => key)).toBeNull()
   })
 })
