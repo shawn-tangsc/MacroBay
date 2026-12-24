@@ -958,22 +958,39 @@ describe('右侧驾驶舱面板顺序（2026-12-25 v2）', () => {
       const order = [...host.querySelectorAll('#cockpit > .panel')].map((node) => node.id)
       expect(order).toEqual(['m-latest', 'm-oi', 'm-hist', 'm-lsr', 'm-liqmap', 'm-heat'])
       const css = readFileSync(join(import.meta.dirname, 'dogDetailExtra.css'), 'utf8')
-      // 竖版：结论卡与 hist/lsr 各 201.56px，持仓 auto，下面两图仍吃剩余空间
-      expect(css).toMatch(/\.zd-root:not\(\.zd-land\) \.cockpit\s*\{[^}]*grid-template-rows:\s*201\.56px auto 201\.56px minmax\(0, 1\.15fr\) minmax\(0, 1fr\)/u)
+      // 竖版：结论卡 201.56px、hist/lsr 各 186.56px（各降 15），持仓 auto，下面两图吃剩余空间（按 1.15:1 分得省出的 30）
+      expect(css).toMatch(/\.zd-root:not\(\.zd-land\) \.cockpit\s*\{[^}]*grid-template-rows:\s*201\.56px auto 186\.56px minmax\(0, 1\.15fr\) minmax\(0, 1fr\)/u)
       expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-latest\s*\{[^}]*grid-column:\s*1 \/ -1;[^}]*grid-row:\s*1/u)
       expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-oi\s*\{[^}]*grid-row:\s*2/u)
       expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-hist\s*\{[^}]*grid-row:\s*3/u)
       expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-lsr\s*\{[^}]*grid-row:\s*3/u)
       expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-liqmap\s*\{[^}]*grid-row:\s*4/u)
       expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-heat\s*\{[^}]*grid-row:\s*5/u)
-      // 横屏：结论卡 172.04 → 持仓 300 → hist/lsr 各 172.04 → liqmap/heat 各 1.15fr
-      expect(css).toMatch(/\.zd-root\.zd-land \.cockpit\s*\{[^}]*grid-template-rows:\s*172\.04px 300px 172\.04px minmax\(0, 1\.15fr\)/u)
+      // 横屏：结论卡 172.04 → 持仓 300 → hist/lsr 各 157.04（各降 15）→ liqmap/heat 同行吃剩余高度
+      expect(css).toMatch(/\.zd-root\.zd-land \.cockpit\s*\{[^}]*grid-template-rows:\s*172\.04px 300px 157\.04px minmax\(0, 1\.15fr\)/u)
       expect(css).toMatch(/\.zd-root\.zd-land #m-latest\s*\{[^}]*grid-column:\s*1 \/ -1;[^}]*grid-row:\s*1/u)
       expect(css).toMatch(/\.zd-root\.zd-land #m-oi\s*\{[^}]*grid-row:\s*2/u)
       expect(css).toMatch(/\.zd-root\.zd-land #m-hist\s*\{[^}]*grid-column:\s*1;[^}]*grid-row:\s*3/u)
       expect(css).toMatch(/\.zd-root\.zd-land #m-lsr\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*3/u)
       expect(css).toMatch(/\.zd-root\.zd-land #m-liqmap\s*\{[^}]*grid-column:\s*1;[^}]*grid-row:\s*4/u)
       expect(css).toMatch(/\.zd-root\.zd-land #m-heat\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*4/u)
+    } finally {
+      globals.platform = original
+    }
+  })
+
+  it('爆仓历史柱卡底部不再有那行「最高/桶/区间」说明，图区是卡内最后一块并吃满余高', async () => {
+    const globals = window as unknown as { platform?: unknown }
+    const original = globals.platform
+    globals.platform = { agentHall: { list: () => new Promise(() => undefined), detail: () => new Promise(() => undefined) } }
+    try {
+      const host = await mount()
+      const panel = host.querySelector('#m-hist')!
+      expect(panel.querySelector('.note'), '爆仓历史柱底部说明应已删除').toBeNull()
+      const text = panel.textContent ?? ''
+      expect(text).not.toContain('最高')
+      expect(text).not.toContain('→')
+      expect(panel.lastElementChild?.className).toContain('chart')
     } finally {
       globals.platform = original
     }

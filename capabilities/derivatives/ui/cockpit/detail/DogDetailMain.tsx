@@ -20,7 +20,7 @@ import { DogDetailOiPanel } from './DogDetailOiPanel'
 import { DogDetailPanelHead } from './DogDetailPanelHead'
 import {
   dogDetailHeatThresholds, dogDetailMapThresholds, dogDetailMapZones, dogDetailMoney,
-  formatMovePct, formatPrice, formatUsd
+  formatMovePct, formatPrice
 } from './dogDetailModel'
 import { DogDetailSlot, slotKindOf } from './DogDetailSlot'
 import { dogDetailPanelTones } from './DogDetailTone'
@@ -47,10 +47,6 @@ export function DogDetailMain(): React.JSX.Element {
   const heatState = readings.extras.liquidationHeatmap
   const heatThresholds = heatState?.state === 'available' ? dogDetailHeatThresholds(heatState.value.cells) : undefined
   const barsState = readings.extras.liquidationBars
-  const bars = barsState.state === 'available' ? [...barsState.value].sort((left, right) => Date.parse(left.bucketAt) - Date.parse(right.bucketAt)) : undefined
-  const barsPeak = bars === undefined || bars.length === 0
-    ? undefined
-    : Math.max(...bars.map((row) => Math.max(row.longUsd, row.shortUsd)))
   const canLayer = readings.footprint.state.state === 'available' && mapState.state === 'available'
   const layerLabel = resolve('positioning.liquidationToggle')
   const layerReason = resolve('dogDetail.liquidationLayerUnavailable')
@@ -144,16 +140,6 @@ export function DogDetailMain(): React.JSX.Element {
               return <CockpitLiquidationBars extras={readings.extras} text={copy.cockpitDrawer} formatTime={formatTime} caption={false} fillHeight />
             })()}
           </div>
-          {bars !== undefined && bars.length > 0 && barsPeak !== undefined ? (
-            <div className="note">
-              {resolve('dogDetail.barsCaption', {
-                value: formatUsd(barsPeak),
-                count: String(bars.length),
-                from: formatTime(bars[0]!.bucketAt, 'minute'),
-                to: formatTime(bars[bars.length - 1]!.bucketAt, 'minute')
-              })}
-            </div>
-          ) : null}
         </div>
         <div className="panel" id="m-lsr">
           <DogDetailPanelHead title={resolve('positioning.ratioTitle')} tone={tones.ratios} />
