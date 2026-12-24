@@ -20,6 +20,33 @@ type View =
 const REFRESH_INTERVAL_MS = 60_000
 const STALE_AFTER_MS = 24 * 60 * 60 * 1_000
 
+type MacroSection = Readonly<{ label: string; paragraphs: readonly string[]; lead?: boolean }>
+
+/** 四段正文按读者顺序拆成带标签的区块；定价段里的空行把「已定价」与「推翻条件」分开。 */
+function macroSectionsOf(paragraphs: readonly string[]): readonly MacroSection[] | undefined {
+  if (paragraphs.length !== 4) return undefined
+  const [conclusion, why, expectation, plan] = paragraphs
+  if (conclusion === undefined || why === undefined || expectation === undefined || plan === undefined) return undefined
+  const expectationParts = expectation.split(/\n\s*\n/u).map(part => part.trim()).filter(part => part.length > 0)
+  const head: MacroSection[] = [
+    { label: '结论', paragraphs: [conclusion], lead: true },
+    { label: '为什么', paragraphs: [why] }
+  ]
+  if (expectationParts.length >= 2) {
+    return [
+      ...head,
+      { label: '已定价多少', paragraphs: [expectationParts[0]!] },
+      { label: '什么情况推翻', paragraphs: expectationParts.slice(1) },
+      { label: '接下来怎么做', paragraphs: [plan] }
+    ]
+  }
+  return [
+    ...head,
+    { label: '已定价多少与什么情况推翻', paragraphs: [expectation] },
+    { label: '接下来怎么做', paragraphs: [plan] }
+  ]
+}
+
 export function DragonWorkbenchMacroReadLive({ refreshToken, metaHost }: Readonly<{
   refreshToken?: number
   /** 卡片标题右边的日期与过期标记挂载点。 */
@@ -79,14 +106,31 @@ export function DragonWorkbenchMacroReadLive({ refreshToken, metaHost }: Readonl
   }
   if (view.state === 'empty') return <p className="macro-read-empty">还没有宏观解读</p>
 
+  const sections = macroSectionsOf(view.paragraphs)
   return (
     <>
       {meta}
-      <div className="macro-read-paragraphs">
-        {view.paragraphs.map((paragraph, index) => (
-          <p key={index} className={index === 0 ? 'macro-read-lead' : undefined}>{paragraph}</p>
-        ))}
-      </div>
+      {sections === undefined ? (
+        <div className="macro-read-paragraphs">
+          {view.paragraphs.map((paragraph, index) => (
+            <p key={index}>{paragraph}</p>
+          ))}
+        </div>
+      ) : (
+        <div className="macro-read-sections">
+          {sections.map((section) => (
+            <div
+              key={section.label}
+              className={`macro-read-section${section.lead === true ? ' macro-read-section--lead' : ''}`}
+            >
+              <span className="macro-read-label">{section.label}</span>
+              <div className="macro-read-section__body">
+                {section.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </>
   )
 }

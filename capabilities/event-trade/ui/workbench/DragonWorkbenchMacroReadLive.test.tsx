@@ -42,18 +42,24 @@ function mount(metaHost?: HTMLElement): HTMLDivElement {
 }
 
 describe('辰龙工作台最新宏观解读卡片', () => {
-  it('展示最新一份宏观解读的四段正文（不限来源），首段作结论加粗', async () => {
+  it('最新一份宏观解读按结论/为什么/定价/推翻/接下来分块展示', async () => {
     mocks.read.mockResolvedValue({
       busy: false,
       pushableRunId: 'mi-ar-manual',
       conclusion: { runId: 'mi-ar-manual', paragraphs: ['手动旧结论'] },
-      latest: { runId: 'mi-ar-daily', paragraphs: ['结论一句', '为什么', '已定价与推翻', '接下来怎么做'] }
+      latest: {
+        runId: 'mi-ar-daily',
+        paragraphs: ['结论一句', '为什么', '已定价 87%\n\n若实际利率跌回 2.75% 以下则改', '接下来怎么做']
+      }
     })
     const dom = mount()
     await flush()
-    const paragraphs = [...dom.querySelectorAll('.macro-read-paragraphs p')].map((node) => node.textContent)
-    expect(paragraphs).toEqual(['结论一句', '为什么', '已定价与推翻', '接下来怎么做'])
-    expect(dom.querySelector('.macro-read-paragraphs p')?.className).toContain('macro-read-lead')
+    const labels = [...dom.querySelectorAll('.macro-read-label')].map((node) => node.textContent)
+    expect(labels).toEqual(['结论', '为什么', '已定价多少', '什么情况推翻', '接下来怎么做'])
+    const paragraphs = [...dom.querySelectorAll('.macro-read-section__body p')].map((node) => node.textContent)
+    expect(paragraphs).toEqual(['结论一句', '为什么', '已定价 87%', '若实际利率跌回 2.75% 以下则改', '接下来怎么做'])
+    expect(dom.querySelector('.macro-read-section--lead .macro-read-label')?.textContent).toBe('结论')
+    expect(dom.querySelector('.macro-read-section--lead .macro-read-section__body p')?.textContent).toBe('结论一句')
     expect(dom.textContent).not.toContain('手动旧结论')
   })
 

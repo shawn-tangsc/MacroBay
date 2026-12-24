@@ -1,21 +1,37 @@
-/* 最新宏观解读：放在「现在·纸面建议」正上方（用户 2026-12-25）。
-   宽屏与方屏占纸面卡片同宽的那两列；窄屏时独占一行，避免把正文压成一列窄字。 */
+/* 最新宏观解读：放在「现在·纸面建议」正上方同一列（用户 2026-12-25）。 */
 .dragon-wb #macroRead{grid-area:macroRead;min-width:0;align-self:start;}
-.dragon-wb #macroRead .macro-read-body{display:flex;flex-direction:column;gap:6px;padding:10px 14px 12px;min-width:0;}
+.dragon-wb #macroRead .macro-read-body{display:flex;flex-direction:column;min-width:0;padding:12px 16px 14px;}
 .dragon-wb #macroRead .macro-read-date{font-variant-numeric:tabular-nums;white-space:nowrap;}
-.dragon-wb #macroRead .macro-read-paragraphs{display:flex;flex-direction:column;gap:6px;min-width:0;}
-.dragon-wb #macroRead .macro-read-paragraphs p{margin:0;white-space:pre-wrap;font-size:var(--dw-fs6);line-height:1.6;color:var(--dw-c16);}
-.dragon-wb #macroRead .macro-read-paragraphs p:first-child{font-size:var(--dw-fs8);font-weight:var(--dw-fw1);line-height:1.5;color:var(--text);}
+.dragon-wb #macroRead .macro-read-sections{display:flex;flex-direction:column;min-width:0;}
+.dragon-wb #macroRead .macro-read-section{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:start;min-width:0;padding:8px 0;border-top:1px solid var(--dw-c14);}
+.dragon-wb #macroRead .macro-read-section:first-child{border-top:0;padding-top:0;}
+.dragon-wb #macroRead .macro-read-section:last-child{padding-bottom:0;}
+.dragon-wb #macroRead .macro-read-label{font-size:var(--dw-fs7);line-height:1.7;color:var(--muted);}
+.dragon-wb #macroRead .macro-read-section--lead .macro-read-label{color:var(--cyan);}
+.dragon-wb #macroRead .macro-read-section__body{display:flex;flex-direction:column;gap:6px;min-width:0;}
+.dragon-wb #macroRead .macro-read-section__body p{margin:0;white-space:pre-wrap;font-size:var(--dw-fs2);line-height:1.65;color:var(--dw-c16);}
+.dragon-wb #macroRead .macro-read-section--lead .macro-read-section__body p{font-size:var(--dw-fs22);font-weight:var(--dw-fw1);line-height:1.5;color:var(--text);}
+/* 旧四段平铺时的兜底样式（正文不足四段或段序异常时不硬套标签）。 */
+.dragon-wb #macroRead .macro-read-paragraphs{display:flex;flex-direction:column;gap:8px;min-width:0;}
+.dragon-wb #macroRead .macro-read-paragraphs p{margin:0;white-space:pre-wrap;font-size:var(--dw-fs2);line-height:1.65;color:var(--dw-c16);}
+.dragon-wb #macroRead .macro-read-paragraphs p:first-child{font-size:var(--dw-fs22);font-weight:var(--dw-fw1);line-height:1.5;color:var(--text);}
 .dragon-wb #macroRead .macro-read-empty{margin:0;display:flex;align-items:center;gap:8px;font-size:var(--dw-fs6);line-height:1.5;color:var(--muted);}
 .dragon-wb #macroRead .macro-read-empty .go{font-size:var(--dw-fs2);color:var(--cyan);padding:2px 0;}
 
-/* 辰龙照片回到加「最新宏观解读」之前的高度（用户 2026-12-25）：不再跟着右侧两张卡片一起长高。 */
+/* 辰龙照片回到加「最新宏观解读」之前的高度（用户 2026-12-25），并与小弟区相邻排在同一左列。 */
 .dragon-wb.is-land .left-col{align-self:start;}
 .dragon-wb.is-land #stage{height:558px;}
-.dragon-wb.is-sq #stage{height:492px;align-self:start;}
-.dragon-wb.is-port #stage{height:560px;align-self:start;}
+.dragon-wb.is-sq .left-col,
+.dragon-wb.is-port .left-col{display:flex;flex-direction:column;gap:10px;align-self:start;min-width:0;min-height:0;}
+.dragon-wb.is-sq .left-col > #stage{flex:0 0 492px;height:492px;align-self:stretch;}
+.dragon-wb.is-port .left-col > #stage{flex:0 0 560px;height:560px;align-self:stretch;}
+.dragon-wb.is-sq .left-col > #crew,
+.dragon-wb.is-port .left-col > #crew{align-self:stretch !important;}
 
-/* 纸面建议高度减半（用户 2026-12-25）：下面各档的 now 行高都取原来的一半。 */
+/* 纸面建议高度减半（用户 2026-12-25）；窄屏可滚动时一次完整显示一张（scroll-snap）。 */
+.dragon-wb.is-port #now .now-body{display:flex;flex-direction:column;gap:8px;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;padding-bottom:0;}
+.dragon-wb.is-port #now .now-body > .rec{flex:0 0 100%;width:100%;scroll-snap-align:start;scroll-snap-stop:always;}
+
 .dragon-wb.is-land #viewOverview{
   grid-template-rows:max-content max-content 164px 460px max-content !important;
   grid-template-areas:
@@ -35,13 +51,13 @@
     "macro macro macro" !important;
 }
 .dragon-wb.is-sq #viewOverview{
-  grid-template-rows:max-content max-content 138px 103px max-content 230px max-content !important;
+  grid-template-rows:max-content max-content 138px 103px max-content max-content max-content !important;
   grid-template-areas:
     "pricing pricing pricing"
     "stage macroRead macroRead"
     "stage now now"
     "stage now now"
-    "crew scen scen"
+    "stage scen scen"
     "queue queue queue"
     "macro macro macro" !important;
 }
@@ -62,7 +78,7 @@
     "stage macroRead"
     "stage now"
     "stage now"
-    "crew scen"
+    "stage scen"
     "queue queue"
     "macro macro" !important;
 }
