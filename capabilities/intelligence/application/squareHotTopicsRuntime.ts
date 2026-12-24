@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 import { createAnalysisInvocation } from '@platform/ai/analysis-run/run/invocation'
 import { resolveAnalysisAuthorRuntime } from '@platform/ai/agent/capabilities/runtime'
-import { runAgentTaskInBotLane } from './hotTopicsBotLane'
+import { createHotTopicsAgentTaskRunner } from './hotTopicsAgentTask'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import type { SourceProfileStore } from '@capabilities/data-sources'
@@ -211,45 +211,30 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
   const laneLog = (event: string, fields: Readonly<Record<string, unknown>>) => {
     input.log?.('warn', event, fields)
   }
-  const askAgent: SquareHotTopicsAskPort = async (messages) => {
-    const taskId = `square-hot-topics:${Date.now()}-${Math.floor(Math.random() * 1e6)}`
-    // 整段调用包进按青尾 botId 的进程级车道（2026-12-25）：与 ask_bot / 频道应答共用同一把锁，
-    // 同 bot 并发时排队等上一单整段结束，不在中途把会话切走（不退回旧 part）。
-    return runAgentTaskInBotLane({
-      agentId: INTELLIGENCE_MONKEY_FETCH_AGENT_ID,
-      workKey: taskId,
-      log: laneLog
-    }, async () => {
-      const result = await hotTopicsInvocation.invokeText({
-        taskId,
-        messages: messages.map((message) => ({ role: message.role, content: message.content })),
-        timeoutMs: 90_000
-      })
-      return result.ok ? { ok: true, text: result.text } : { ok: false, code: result.errorCode }
-    })
-  }
+  // 青尾：一次任务（分类批次/巡榜/日报/热点 lead 轮）共用一段，任务之间各换一段；整段持 bot 车道。
+  const hotAgentTasks = createHotTopicsAgentTaskRunner({
+    agentId: INTELLIGENCE_MONKEY_FETCH_AGENT_ID,
+    runPrefix: 'square-hot-topics',
+    invocation: hotTopicsInvocation,
+    laneLog
+  })
+  const askAgent: SquareHotTopicsAskPort = hotAgentTasks.ask
+  const runHotTask = hotAgentTasks.run
   // 博主帖 lead 判定归墨尾（2026-12-24 用户定）：与热点/新闻分开的调用身份。
   const bloggerLeadInvocation = createAnalysisInvocation({
     resolveRuntime: async () => resolveAnalysisAuthorRuntime(INTELLIGENCE_MONKEY_DIGEST_AGENT_ID),
     timeoutMs: 90_000,
     buildTaskMessages: buildAnalysisTaskMessages
   })
-  const askDigest: SquareHotTopicsAskPort = async (messages) => {
-    const taskId = `monkey-blogger-lead:${Date.now()}-${Math.floor(Math.random() * 1e6)}`
-    // 整段调用包进按墨尾 botId 的进程级车道（2026-12-25）。
-    return runAgentTaskInBotLane({
-      agentId: INTELLIGENCE_MONKEY_DIGEST_AGENT_ID,
-      workKey: taskId,
-      log: laneLog
-    }, async () => {
-      const result = await bloggerLeadInvocation.invokeText({
-        taskId,
-        messages: messages.map((message) => ({ role: message.role, content: message.content })),
-        timeoutMs: 90_000
-      })
-      return result.ok ? { ok: true, text: result.text } : { ok: false, code: result.errorCode }
-    })
-  }
+  // 墨尾：一次博主帖 lead 判定轮共用一段，任务之间各换一段；整段持 bot 车道。
+  const digestAgentTasks = createHotTopicsAgentTaskRunner({
+    agentId: INTELLIGENCE_MONKEY_DIGEST_AGENT_ID,
+    runPrefix: 'monkey-blogger-lead',
+    invocation: bloggerLeadInvocation,
+    laneLog
+  })
+  const askDigest: SquareHotTopicsAskPort = digestAgentTasks.ask
+  const runDigestTask = digestAgentTasks.run
   // lead 判定的「判过即留痕」库（含否），避免同一话题/帖子每轮重复问模型。
   const leadJudgmentStore = (() => {
     try {
@@ -274,31 +259,32 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
         log
       })
       const processed = await runSquareHotTopicsClassificationWithNotice(
-        () => processSquareHotTopicsBatch({
+        () => runHotTask('classify', () => processSquareHotTopicsBatch({
           store: squareHotTopicsStore,
           askAgent,
           now: () => new Date().toISOString(),
           log,
           onMarketInfoDecided: marketInfoNotifier
-        }),
+        })),
         notifyNewTopicsAfterMarketInfo
       )
-      await runSquareHotTopicsPatrol({
+      await runHotTask('patrol', () => runSquareHotTopicsPatrol({
         store: squareHotTopicsStore,
         askAgent,
         now: () => new Date().toISOString(),
         log,
         ...(processed.localFailure === undefined ? {} : { localModelFailure: processed.localFailure })
-      })
-      await runSquareHotTopicsDailySummary({
+      }))
+      await runHotTask('summary', () => runSquareHotTopicsDailySummary({
         store: squareHotTopicsStore,
         askAgent,
         now: () => new Date().toISOString(),
         timeZone: input.getTimeZone(),
         log
-      })
+      }))
       // 热点与博主帖的 lead 判定（2026-12-24 晚补）：不拦在采集/分类失败里，单独 try。
       if (input.upsertMonkeyHandoff !== undefined && leadJudgmentStore !== undefined) {
+        const upsertHandoff = input.upsertMonkeyHandoff
         try {
           const nowIso = new Date().toISOString()
           const latest = squareHotTopicsStore.readLatest(nowIso)
@@ -309,26 +295,26 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
                 .filter((slug): slug is string => slug !== undefined)
             )
             const topics = squareHotTopicsStore.listTopicStates().filter((topic) => inBoard.has(topic.slug))
-            await judgeHotTopicLeads({
+            await runHotTask('lead', () => judgeHotTopicLeads({
               topics,
               capturedAt: latest.capture.capturedAt,
               ask: askAgent,
               store: leadJudgmentStore,
-              upsertHandoff: input.upsertMonkeyHandoff,
+              upsertHandoff,
               now: () => new Date().toISOString(),
               log
-            })
+            }))
           }
           if (input.readBloggerFeed !== undefined) {
             const feed = await input.readBloggerFeed({ window: '7d', limit: BLOGGER_FEED_MATERIAL_MAX_LIMIT })
-            await judgeBloggerPostLeads({
+            await runDigestTask('lead', () => judgeBloggerPostLeads({
               feed,
               ask: askDigest,
               store: leadJudgmentStore,
-              upsertHandoff: input.upsertMonkeyHandoff,
+              upsertHandoff,
               now: () => new Date().toISOString(),
               log
-            })
+            }))
           }
         } catch (error) {
           log('warn', 'Monkey lead judging failed', {

@@ -60,14 +60,24 @@ describe('热点/博主帖模型调用进平台 bot 车道（2026-12-25）', () 
     expect(maxActive).toBe(2)
   })
 
-  it('两处调用都已接入 runAgentTaskInBotLane（青尾 askAgent / 墨尾 askDigest）', () => {
-    const source = readFileSync(
+  it('热点/博主帖两套任务都接入了 bot 车道（青尾/墨尾各一个 runner）', () => {
+    const runtime = readFileSync(
       join(process.cwd(), 'capabilities/intelligence/application/squareHotTopicsRuntime.ts'),
       'utf8'
     )
-    const wrapped = source.match(/runAgentTaskInBotLane\(\{/g) ?? []
-    expect(wrapped).toHaveLength(2)
-    expect(source).toContain('agentId: INTELLIGENCE_MONKEY_FETCH_AGENT_ID')
-    expect(source).toContain('agentId: INTELLIGENCE_MONKEY_DIGEST_AGENT_ID')
+    const runner = readFileSync(
+      join(process.cwd(), 'capabilities/intelligence/application/hotTopicsAgentTask.ts'),
+      'utf8'
+    )
+    expect(runtime.match(/createHotTopicsAgentTaskRunner\(\{/g) ?? []).toHaveLength(2)
+    expect(runtime).toContain('agentId: INTELLIGENCE_MONKEY_FETCH_AGENT_ID')
+    expect(runtime).toContain('agentId: INTELLIGENCE_MONKEY_DIGEST_AGENT_ID')
+    expect(runtime).toContain("runHotTask('classify'")
+    expect(runtime).toContain("runHotTask('patrol'")
+    expect(runtime).toContain("runHotTask('summary'")
+    expect(runtime).toContain("runHotTask('lead'")
+    expect(runtime).toContain("runDigestTask('lead'")
+    expect(runner).toContain('runAgentTaskInBotLane({')
+    expect(runner).toContain('`${scope.runId}:q${scope.calls}`')
   })
 })
