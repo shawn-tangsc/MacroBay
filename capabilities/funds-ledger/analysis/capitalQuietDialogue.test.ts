@@ -98,7 +98,7 @@ function run(facts: readonly SessionDialogueEngineFact[], invokeText: ReturnType
 function sectionOf(
   profile: typeof capitalProfile | typeof capitalQuietProfile,
   answers: Readonly<Partial<Record<string, string>>>,
-  key: 'previous' | 'judgement' | 'expectation' | 'plan'
+  key: string
 ): string {
   return (profile.narrative.sections.find(entry => entry.key === key)?.from ?? [])
     .map(id => answers[id] ?? '')
@@ -136,7 +136,7 @@ describe('资金面平静日短版', () => {
     expect(labels.expectation).toBe('判断')
     expect(labels.plan).toBe('操作建议')
     const body = capitalQuietProfile.narrative.sections
-      .map(entry => `${labels[entry.key]}\n${sectionOf(capitalQuietProfile, result.answers, entry.key)}`)
+      .map(entry => `${labels[entry.key as keyof typeof labels]}\n${sectionOf(capitalQuietProfile, result.answers, entry.key)}`)
       .join('\n')
     expect(body.startsWith('结论\n')).toBe(true)
     expect(body).toContain('论据')

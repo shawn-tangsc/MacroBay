@@ -61,6 +61,16 @@ describe('分析正文读口', () => {
     expect(body?.paragraphs).toEqual(['钱在流出。', '两条腿同向。', '继续看 7 日。', '先不动。'])
   })
 
+  it('单段档：sessionNarrative 只有 report 时正文就是这一段，不落回 conclusion 的三份副本', () => {
+    const withReport = {
+      ...summary({ change: '副本一', causalChain: '副本二', summary: '副本三' }),
+      sessionNarrative: { report: 'BTC/ETH 都是新多，别追多；有单的降杠杆。', kind: 'positioning' }
+    } as unknown as AnalysisSummary
+    const body = analysisBodyOf(reader({ summary: withReport, run: run('signal.open-interest.liq-band-near') }), 'mi-ar-1')
+    expect(body?.paragraphs).toEqual(['BTC/ETH 都是新多，别追多；有单的降杠杆。'])
+    expect(body?.triggerReason).toBe('临近强平带')
+  })
+
   it('没有摘要 → undefined（不造一段「暂无」）', () => {
     expect(analysisBodyOf(reader({ run: run('signal.capital.stablecoin-daily-arrival') }), 'mi-ar-1')).toBeUndefined()
   })

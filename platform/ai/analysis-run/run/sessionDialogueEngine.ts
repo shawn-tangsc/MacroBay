@@ -1,4 +1,5 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
+import type { AnalysisSessionNarrative } from '../contracts/sessionDialogue'
 
 import type {
   AnalysisSelfReviewContext,
@@ -37,6 +38,10 @@ export type SessionDialogueEngineProfile = Readonly<{
   /** 本档声明的动作问 / 方向问题 id；缺席＝本档没有这两问（不落旧默认）。 */
   chipQuestionId?: string | null
   planQuestionId?: string | null
+  /** 本档声明的读者面 narrative 段；缺席＝沿用旧四段默认。 */
+  narrative?: Readonly<{
+    sections: readonly Readonly<{ key: string; from: readonly string[] }>[]
+  }>
 }>
 
 export type SessionDialogueEngineFact = Readonly<{
@@ -112,7 +117,7 @@ export type SessionDialogueEngineInput = Readonly<{
 export type SessionDialogueEngineOutcome =
   | Readonly<{
     kind: 'ok'
-    narrative: Readonly<{ previous: string; judgement: string; expectation: string; plan: string; direction?: string; confidence?: '高' | '中' | '低' }>
+    narrative: AnalysisSessionNarrative
     sessionPlan?: Readonly<{ avoid: string; suggested: string }>
     answers: Readonly<Partial<Record<string, string>>>
     gaps: readonly Readonly<{ questionId: string; reason: string }>[]
@@ -133,45 +138,42 @@ export type SessionDialogueEngineOutcome =
     authorSessionId?: string
   }>
 
-type NarrativeShape = Readonly<{ previous: string; judgement: string; expectation: string; plan: string; direction?: string; confidence?: '高' | '中' | '低' }>
+const LEGACY_SECTION_KEYS = ['previous', 'judgement', 'expectation', 'plan'] as const
 
-const sectionKeys = ['previous', 'judgement', 'expectation', 'plan'] as const
+const sectionKeysOf = (profile: SessionDialogueEngineProfile): readonly string[] =>
+  profile.narrative?.sections.map(section => section.key) ?? LEGACY_SECTION_KEYS
 
-function narrativeOf(value: unknown): NarrativeShape | undefined {
+function narrativeOf(value: unknown, sectionKeys: readonly string[]): AnalysisSessionNarrative | undefined {
   if (value === null || typeof value !== 'object') return undefined
   const record = value as Record<string, unknown>
-  const candidate = (typeof record.previous === 'string' && typeof record.judgement === 'string'
-    && typeof record.expectation === 'string' && typeof record.plan === 'string')
+  const complete = (candidate: Record<string, unknown>): boolean =>
+    sectionKeys.every(key => typeof candidate[key] === 'string')
+  const candidate = complete(record)
     ? record
     : (record.narrative !== null && typeof record.narrative === 'object'
       ? record.narrative as Record<string, unknown>
       : undefined)
-  if (candidate === undefined
-    || typeof candidate.previous !== 'string' || typeof candidate.judgement !== 'string'
-    || typeof candidate.expectation !== 'string' || typeof candidate.plan !== 'string') return undefined
+  if (candidate === undefined || !complete(candidate)) return undefined
   const direction = typeof candidate.direction === 'string' ? candidate.direction : undefined
   const confidence = candidate.confidence === '高' || candidate.confidence === '中' || candidate.confidence === '低'
     ? candidate.confidence
     : undefined
   return {
-    previous: candidate.previous,
-    judgement: candidate.judgement,
-    expectation: candidate.expectation,
-    plan: candidate.plan,
+    ...Object.fromEntries(sectionKeys.map(key => [key, candidate[key] as string])),
     ...(direction === undefined ? {} : { direction }),
     ...(confidence === undefined ? {} : { confidence })
   }
 }
 
 /** 自审结果落成记录：改后/未通过都照发，只记 verdict 与条数。 */
-function reviewRecordOf(outcome: AnalysisSelfReviewOutcome): SessionDialogueSelfReviewRecord {
+function reviewRecordOf(outcome: AnalysisSelfReviewOutcome, sectionKeys: readonly string[]): SessionDialogueSelfReviewRecord {
   const issues = Array.isArray(outcome.issues) ? outcome.issues : []
   let correctedCount = 0
   for (const item of issues) {
     if (item === null || typeof item !== 'object') continue
     const issue = item as Record<string, unknown>
     const where = typeof issue.where === 'string' ? issue.where.trim() : ''
-    if (!sectionKeys.includes(where as (typeof sectionKeys)[number])) continue
+    if (!sectionKeys.includes(where)) continue
     if (typeof issue.corrected === 'string' && issue.corrected.trim() !== '') correctedCount += 1
   }
   return {
@@ -184,8 +186,9 @@ function reviewRecordOf(outcome: AnalysisSelfReviewOutcome): SessionDialogueSelf
 
 async function selfReviewOf(
   input: SessionDialogueEngineInput,
-  dialogue: Extract<SessionDialogueResult, { kind: 'ok' }>
-): Promise<Readonly<{ narrative: NarrativeShape; record: SessionDialogueSelfReviewRecord }> | undefined> {
+  dialogue: Extract<SessionDialogueResult, { kind: 'ok' }>,
+  sectionKeys: readonly string[]
+): Promise<Readonly<{ narrative: AnalysisSessionNarrative; record: SessionDialogueSelfReviewRecord }> | undefined> {
   if (input.selfReview === undefined || input.invokeText === undefined) return undefined
   const output = { ...dialogue.narrative }
   const context: AnalysisSelfReviewContext & Readonly<{ invokeText?: AnalysisSelfReviewInvokeText }> = {
@@ -206,10 +209,10 @@ async function selfReviewOf(
     outcome = undefined
   }
   if (outcome === undefined) return undefined
-  const reviewed = narrativeOf(outcome.output)
+  const reviewed = narrativeOf(outcome.output, sectionKeys)
   return {
     narrative: reviewed === undefined ? dialogue.narrative : { ...dialogue.narrative, ...reviewed },
-    record: reviewRecordOf(outcome)
+    record: reviewRecordOf(outcome, sectionKeys)
   }
 }
 
@@ -256,12 +259,14 @@ export async function runSessionDialogueForProfile(input: SessionDialogueEngineI
   })
   let authorBotId: string | undefined
   let authorSessionId: string | undefined
+  const sectionKeys = sectionKeysOf(profile)
   const dialogue = await runSessionDialogue({
     questions: { id: profile.id, questions: profile.questions },
     fatalIds: profile.questions.filter(question => question.fatal === true).map(question => question.id),
     directionTerms: input.directionTerms,
     chipQuestionId: profile.chipQuestionId ?? null,
     planQuestionId: profile.planQuestionId ?? null,
+    ...(profile.narrative === undefined ? {} : { narrativeSections: profile.narrative.sections }),
     ...(input.triggerBrief === undefined ? {} : { triggerBrief: input.triggerBrief }),
     ...(input.triggerBriefGap === undefined ? {} : { triggerBriefGap: input.triggerBriefGap }),
     ...(input.triggerBriefQuestionIds === undefined ? {} : { triggerBriefQuestionIds: input.triggerBriefQuestionIds }),
@@ -304,7 +309,7 @@ export async function runSessionDialogueForProfile(input: SessionDialogueEngineI
       ...(authorSessionId === undefined ? {} : { authorSessionId })
     }
   }
-  const review = await selfReviewOf(input, dialogue)
+  const review = await selfReviewOf(input, dialogue, sectionKeys)
   return {
     kind: 'ok',
     narrative: review?.narrative ?? dialogue.narrative,

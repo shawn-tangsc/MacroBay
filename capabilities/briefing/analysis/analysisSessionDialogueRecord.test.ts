@@ -125,3 +125,61 @@ describe('辰龙宏观解读五问的记录映射（2026-12-25，无 chip/direct
     ])
   })
 })
+
+const singleReportProfile: SessionProfile = {
+  id: 'positioning',
+  questions: [
+    { id: 'reasoning', zh: '仓位在说什么', en: 'What the positioning says', shape: 'prose', fatal: false, metrics: [] },
+    { id: 'invalidation', zh: '最近的风险在哪', en: 'Where the nearest risk is', shape: 'prose', fatal: false, metrics: [] },
+    { id: 'report', zh: '写给客户的一段话', en: 'The note for the reader', shape: 'prose', fatal: true, metrics: [] }
+  ],
+  narrative: {
+    labels: 'positioning',
+    sections: [{ key: 'report', from: ['report'] }]
+  },
+  summaryFrom: 'report'
+}
+
+const singleDialogue = (answers: Record<string, string>): Extract<SessionDialogueOutcome, { kind: 'ok' }> => ({
+  kind: 'ok',
+  narrative: { report: answers.report ?? '这次没拿到。' },
+  answers,
+  gaps: [],
+  missingReadings: [],
+  profileId: 'positioning'
+})
+
+describe('声明式单段 narrative：只落 report，不再按四段拼', () => {
+  it('三问只展示 report：sessionNarrative 只有 report + kind，摘要与两栏副本取这一段', () => {
+    const report = 'BTC、ETH 的永续都是新多，费率也到了 93 分位——这波涨是杠杆堆出来的，现在追多的性价比很差。有单的把杠杆降下来。'
+    const record = dialogueRecordOf({
+      dialogue: singleDialogue({
+        reasoning: 'BTC/ETH 都是新多，费率 93 分位。',
+        invalidation: '下方密集带与强平带。',
+        report
+      }),
+      profile: singleReportProfile
+    })
+    expect(record.value.sessionNarrative.report).toBe(report)
+    expect(record.value.sessionNarrative.kind).toBe('positioning')
+    for (const legacy of ['previous', 'judgement', 'expectation', 'plan']) {
+      expect(Object.hasOwn(record.value.sessionNarrative, legacy), legacy).toBe(false)
+    }
+    expect(record.value.conclusion.summary).toBe('BTC、ETH 的永续都是新多，费率也到了 93 分位——这波涨是杠杆堆出来的，现在追多的性价比很差。')
+    expect(record.value.conclusion.change).toBe(report)
+    expect(record.value.conclusion.causalChain).toBe(report)
+    expect('direction' in record).toBe(false)
+    expect('sessionPlan' in record.value).toBe(false)
+    expect(record.value.sessionTrace?.map(entry => entry.questionId)).toEqual(['reasoning', 'invalidation', 'report'])
+  })
+
+  it('report 没答时只给这一段具名缺口，不补旧四段的缺口', () => {
+    const record = dialogueRecordOf({
+      dialogue: singleDialogue({ reasoning: '仓位在说什么。', invalidation: '最近风险在哪。' }),
+      profile: singleReportProfile
+    })
+    expect(record.value.conclusion.dataGaps).toContain('「正文」这一段这次没有内容')
+    expect(record.value.conclusion.dataGaps.join('\n')).not.toContain('操作建议')
+    expect(record.value.conclusion.dataGaps.join('\n')).not.toContain('要盯的三件事')
+  })
+})

@@ -319,14 +319,15 @@ export type MarketAnalysisTimelineDetail = Readonly<{
     /** v2 摘要记录正文的生成语言；旧记录没有这个字段。 */
     proseLanguage?: 'zh-CN' | 'en-US'
     /**
-     * 盘口四段（用户 2026-12-06 21:3x）：过去 8 小时 / 原因 / 后面 8 小时预期 / 操作建议。
-     * 可选：没有它的旧记录（以及别的档）仍按六块渲染——历史不回改。
+     * 读者面正文：旧档四段（previous/judgement/expectation/plan），单段档只落 `report`
+     * （如戌狗）。可选：没有它的旧记录仍按六块渲染——历史不回改。
      */
     sessionNarrative?: Readonly<{
-      previous: string
-      judgement: string
-      expectation: string
-      plan: string
+      previous?: string
+      judgement?: string
+      expectation?: string
+      plan?: string
+      report?: string
       direction?: string
       confidence?: string
       /** 这四段是哪一档（2026-12-06）：缺省＝盘口那套；`calendar-event` 用发布解读的四个标题。 */

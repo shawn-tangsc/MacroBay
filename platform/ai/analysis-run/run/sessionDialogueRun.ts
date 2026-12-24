@@ -1,4 +1,5 @@
 import type { SessionSliceFamily } from '../prompt/sessionDialogueSlices'
+import type { AnalysisSessionNarrative } from '../contracts/sessionDialogue'
 
 import {
   buildSessionQuestionMessage,
@@ -52,7 +53,7 @@ export type SessionDialogueSlice = Readonly<{
 export type SessionDialogueResult =
   | Readonly<{
     kind: 'ok'
-    narrative: { previous: string; judgement: string; expectation: string; plan: string; direction?: string; confidence?: '高' | '中' | '低' }
+    narrative: AnalysisSessionNarrative
     /** 本档没有动作问时不产出（不是空两行）。 */
     sessionPlan?: { avoid: string; suggested: string }
     /** 每一问的原文（按问题 id）：七问那档由调用方自己组装四段，不再塞进盘口那四个键。 */
@@ -85,6 +86,11 @@ export type SessionDialogueDeps = Readonly<{
    */
   chipQuestionId?: string | null
   planQuestionId?: string | null
+  /**
+   * 本档声明的读者面 narrative 段（`key` 与取哪几问）；给了就按声明动态合成，
+   * 不再写死 previous/judgement/expectation/plan 四段。
+   */
+  narrativeSections?: readonly Readonly<{ key: string; from: readonly string[] }>[]
   snapshotNumbers: readonly number[]
   now: () => number
   /** 某一问重试了：留痕（超时重试必须能查到，不然一次超时会被当成模型没答）。 */
@@ -286,15 +292,28 @@ export async function runSessionDialogue(deps: SessionDialogueDeps): Promise<Ses
       : `这次没拿到可用回答（原因：${sessionGapReasonText(reason)}），所以不给具体动作。`
   }
   const planAnswer = byId.get('plan') ?? gapText
+  const narrative: Record<string, string> = {}
+  if (deps.narrativeSections === undefined) {
+    narrative.previous = byId.get('previous') ?? gapText
+    narrative.judgement = byId.get('judgement') ?? gapText
+    narrative.expectation = byId.get('expectation') ?? gapText
+    narrative.plan = planId === null
+      ? planAnswer
+      : (planAnswer.replace(/^\s*建议[：:].*$/gmu, '').replace(/^\s*避免[：:].*$/gmu, '').trim() || gapText)
+  } else {
+    for (const section of deps.narrativeSections) {
+      const joined = section.from.length === 0
+        ? ''
+        : section.from.map(id => byId.get(id) ?? gapText).join('\n\n')
+      narrative[section.key] = section.key === 'plan' && planId !== null
+        ? (joined.replace(/^\s*建议[：:].*$/gmu, '').replace(/^\s*避免[：:].*$/gmu, '').trim() || gapText)
+        : joined
+    }
+  }
   return {
     kind: 'ok',
     narrative: {
-      previous: byId.get('previous') ?? gapText,
-      judgement: byId.get('judgement') ?? gapText,
-      expectation: byId.get('expectation') ?? gapText,
-      plan: planId === null
-        ? planAnswer
-        : (planAnswer.replace(/^\s*建议[：:].*$/gmu, '').replace(/^\s*避免[：:].*$/gmu, '').trim() || gapText),
+      ...narrative,
       ...(chip.direction === undefined ? {} : { direction: chip.direction }),
       ...(chip.confidence === undefined ? {} : { confidence: chip.confidence })
     },

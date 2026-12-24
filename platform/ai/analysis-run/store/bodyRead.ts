@@ -1,5 +1,6 @@
 import type { AnalysisRun } from '../contracts/analysisRun'
 import type { AnalysisSummary } from '../contracts/analysisOutput'
+import { analysisNarrativeSectionOrder } from '../contracts/sessionDialogue'
 
 /**
  * 「这次分析写了什么、为什么跑」的读口（Chief 2026-12-12）。
@@ -43,7 +44,18 @@ const TRIGGER_REASON: Readonly<Record<Language, Readonly<Record<string, string>>
     'signal.ust-rates.policy-path-repricing': '利率路径重定价',
     'signal.news-sentiment.strong-story': '重点舆情',
     'signal.open-interest.oi-liquidation-proxy': '持仓骤降',
+    'signal.open-interest.oi-short-liquidation-proxy': '空头被清',
+    'signal.open-interest.crowd-buildup': '拥挤度累积',
+    'signal.open-interest.liq-band-near': '临近强平带',
+    'signal.open-interest.new-long': '新多进场',
+    'signal.open-interest.new-short': '新空在堆',
+    'signal.open-interest.short-covering': '空头回补',
+    'signal.open-interest.divergence': '大户与散户背离',
+    'signal.open-interest.oi-flush': '多头被清确认',
+    'signal.open-interest.positioning-reading-cross': '日常读数跨档',
     'signal.funding-rate.funding-sign-flip': '资金费率符号反转',
+    'signal.funding-rate.funding-pre-settlement': '结算前预估费率',
+    'schedule.positioning.settlement': '资金费率结算点快评',
     'calendar.refresh': '日历数据更新',
     'manual.refresh': '你手动触发',
     'manual.initial': '你手动触发',
@@ -64,7 +76,18 @@ const TRIGGER_REASON: Readonly<Record<Language, Readonly<Record<string, string>>
     'signal.ust-rates.policy-path-repricing': 'Policy path repricing',
     'signal.news-sentiment.strong-story': 'Top story',
     'signal.open-interest.oi-liquidation-proxy': 'Open interest slide',
+    'signal.open-interest.oi-short-liquidation-proxy': 'Shorts flushed',
+    'signal.open-interest.crowd-buildup': 'Crowding building',
+    'signal.open-interest.liq-band-near': 'Liquidation band nearby',
+    'signal.open-interest.new-long': 'New longs entering',
+    'signal.open-interest.new-short': 'New shorts building',
+    'signal.open-interest.short-covering': 'Short covering',
+    'signal.open-interest.divergence': 'Large traders vs crowd divergence',
+    'signal.open-interest.oi-flush': 'Long flush confirmed',
+    'signal.open-interest.positioning-reading-cross': 'Daily reading crossed a tier',
     'signal.funding-rate.funding-sign-flip': 'Funding sign flip',
+    'signal.funding-rate.funding-pre-settlement': 'Pre-settlement funding',
+    'schedule.positioning.settlement': 'Funding settlement flash',
     'calendar.refresh': 'Calendar updated',
     'manual.refresh': 'You triggered it',
     'manual.initial': 'You triggered it',
@@ -137,15 +160,17 @@ export function analysisBodyOf(
     if (typeof value === 'string' && value.trim() !== '') paragraphs.push(value.trim())
   }
   /**
-   * 多轮问答那几档（资金面/盘口/发布解读…）的正文在 `sessionNarrative` 的四段里，
-   * 顺序就是读者读的顺序（结论 → 论据 → 判断 → 操作建议）；`conclusion.change/causalChain`
-   * 只是其中两段的副本，只读它会把后半篇丢掉。
+   * 多轮问答那几档的正文在 `sessionNarrative` 里：旧四段按读者顺序读，
+   * 单段档（如戌狗）只落 `report`，正文就是这一段；`conclusion.change/causalChain`
+   * 只是其中部分的副本，只读它会把整段丢掉。
    */
   // `sessionNarrative` 是能力扩展字段，平台摘要信封不声明它：只读存在性，不把它写进平台契约。
   const narrative = (summary as AnalysisSummary & Readonly<{ sessionNarrative?: Readonly<Record<string, unknown>> }>).sessionNarrative
-  const hasNarrative = narrative !== undefined && ['previous', 'judgement', 'expectation', 'plan'].some(key => typeof narrative[key] === 'string' && String(narrative[key]).trim() !== '')
+  const hasNarrative = narrative !== undefined && analysisNarrativeSectionOrder.some(
+    key => typeof narrative[key] === 'string' && String(narrative[key]).trim() !== ''
+  )
   if (hasNarrative) {
-    for (const key of ['previous', 'judgement', 'expectation', 'plan'] as const) push(narrative[key])
+    for (const key of analysisNarrativeSectionOrder) push(narrative[key])
   } else {
     // 结构化那几档：读者顺序 变化 → 因果 → 条件 → 结论摘要，不另造句子。
     push(conclusion.change)

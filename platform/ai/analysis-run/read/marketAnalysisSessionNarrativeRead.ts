@@ -24,9 +24,11 @@ export function readSessionNarrative(value: unknown): SessionNarrativeRead | und
    * 免得一条写坏的长记录被当成短版放过去。
    */
   const quiet = record.quiet === true
-  if (quiet) {
-    if (!isText(record.previous) || !isText(record.expectation)) return undefined
-  } else if (!isText(record.previous) || !isText(record.judgement) || !isText(record.expectation) || !isText(record.plan)) return undefined
+  const legacyComplete = quiet
+    ? isText(record.previous) && isText(record.expectation)
+    : isText(record.previous) && isText(record.judgement) && isText(record.expectation) && isText(record.plan)
+  const hasReport = isText(record.report)
+  if (!legacyComplete && !hasReport) return undefined
   /**
    * 方向认**与题面、解析同一张**词表：只认前三个词时，「暂不判断」「信号冲突」写进了记录、
    * 读回来却没有了——读者看到的是「这一跑没给方向」，与「判不出 / 证据打架」都不同。
@@ -37,13 +39,19 @@ export function readSessionNarrative(value: unknown): SessionNarrativeRead | und
   const confidence = record.confidence === '高' || record.confidence === '中' || record.confidence === '低' ? record.confidence : undefined
   const kind = record.kind === 'calendar-event' ? 'calendar-event' as const
     : record.kind === 'market-state' ? 'market-state' as const
-      : record.kind === 'capital' ? 'capital' as const
-        : undefined
+      : record.kind === 'positioning' ? 'positioning' as const
+        : record.kind === 'capital' ? 'capital' as const
+          : undefined
   return {
-    previous: record.previous,
-    judgement: quiet ? '' : record.judgement as string,
-    expectation: record.expectation,
-    plan: quiet ? '' : record.plan as string,
+    ...(legacyComplete
+      ? {
+          previous: record.previous as string,
+          judgement: quiet ? '' : record.judgement as string,
+          expectation: record.expectation as string,
+          plan: quiet ? '' : record.plan as string
+        }
+      : {}),
+    ...(hasReport ? { report: record.report as string } : {}),
     ...(quiet ? { quiet: true as const } : {}),
     ...(readTrigger(value as Record<string, unknown>) === undefined ? {} : { trigger: readTrigger(value as Record<string, unknown>) }),
     ...(kind === undefined ? {} : { kind }),

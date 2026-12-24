@@ -44,6 +44,7 @@ import {
   type AnalysisRecordBuilderPolicy
 } from '@platform/ai/analysis-run/run/recordBuilders'
 import { nextSummaryVersionOf } from '@platform/ai/analysis-run/run/summaryVersion'
+import { narrativeSectionsOf } from '@platform/ai/analysis-run/run/timelineNarrativeSections'
 
 /**
  * 市场线（R39 §2）。
@@ -231,9 +232,7 @@ function narrativeForPush(summary: Readonly<{ sessionNarrative?: unknown }>): Re
   const narrative = summary.sessionNarrative
   if (typeof narrative !== 'object' || narrative === null) return {}
   const record = narrative as Record<string, unknown>
-  const textOf = (value: unknown): string => typeof value === 'string' ? value.trim() : ''
-  const sections = [textOf(record.previous), textOf(record.judgement), textOf(record.expectation), textOf(record.plan)]
-    .filter(section => section !== '')
+  const sections = narrativeSectionsOf({ sessionNarrative: record }).narrativeSections ?? []
   const trigger = record.trigger
   const hasTrigger = typeof trigger === 'object' && trigger !== null && typeof (trigger as { ruleId?: unknown }).ruleId === 'string'
   return {

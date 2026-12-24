@@ -38,6 +38,12 @@ export type SessionOpenQuestionSet = Readonly<{
 
 export type SessionProfileId = 'session-open' | 'calendar-event' | 'ust-rates' | 'market-state' | 'market-state-weekly' | 'fear-greed' | 'positioning' | 'capital' | 'capital-quiet'
 
+/**
+ * 读者面 narrative 的段键：旧四段（previous/judgement/expectation/plan）与单段正文（report）。
+ * 档位可以在 `narrative.sections` 里只声明其中一段（如只声明 `report`），不再要求四段齐全。
+ */
+export type SessionNarrativeSectionKey = 'previous' | 'judgement' | 'expectation' | 'plan' | 'report'
+
 export type SessionQuestionSpec = Readonly<{
   id: SessionOpenQuestionId
   zh: string
@@ -71,11 +77,11 @@ export type SessionProfile = Readonly<{
    */
   dragonSectionSources?: Readonly<Partial<Record<DragonSectionKey, SessionOpenQuestionId>>>
   questions: readonly SessionQuestionSpec[]
-  /** 四段人话的来源与标题：每段给「从哪几问答里取」与显示用哪套标题。 */
+  /** 读者面正文的来源与标题：每段给「从哪几问答里取」与显示用哪套标题；可只声明一段（如 `report`）。 */
   narrative: Readonly<{
     labels: 'session-open' | 'calendar-event' | 'ust-rates' | 'market-state' | 'fear-greed' | 'positioning' | 'capital'
     sections: readonly Readonly<{
-      key: 'previous' | 'judgement' | 'expectation' | 'plan'
+      key: SessionNarrativeSectionKey
       from: readonly SessionOpenQuestionId[]
     }>[]
   }>

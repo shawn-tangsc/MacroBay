@@ -1,5 +1,7 @@
+import { analysisNarrativeSectionOrder } from '../contracts/sessionDialogue'
+
 /**
- * 时间轴条目里的正文四段（结论 / 论据 / 判断 / 操作建议），只取非空段。
+ * 时间轴条目里的正文段（旧四段或单段 report），只取非空段。
  *
  * 行里读到的顺序与详情同一份 `sessionNarrative`，只是不带标签；哪一段被丢掉由记录层的
  * `dataGaps` 点名。
@@ -11,19 +13,14 @@ export type TimelineNarrative = Readonly<{
 }>
 
 export type SummaryNarrativeSource = Readonly<{
-  sessionNarrative?: Readonly<{
-    previous?: unknown
-    judgement?: unknown
-    expectation?: unknown
-    plan?: unknown
-    confidence?: unknown
-  }>
+  sessionNarrative?: Readonly<Record<string, unknown>>
 }>
 
 export function narrativeSectionsOf(summary: SummaryNarrativeSource | undefined): TimelineNarrative {
   const narrative = summary?.sessionNarrative
   if (narrative === undefined) return {}
-  const sections = [narrative.previous, narrative.judgement, narrative.expectation, narrative.plan]
+  const sections = analysisNarrativeSectionOrder
+    .map(key => narrative[key])
     .map(section => (typeof section === 'string' ? section.trim() : ''))
     .filter(section => section !== '')
   if (sections.length === 0) return {}

@@ -271,12 +271,16 @@ type MarketAnalysisSummaryExtras = Readonly<{
   sessionPlan?: Readonly<{ avoid: string; suggested: string }>
   /** 资金面卡上那句「一句话故事」；只来自模型输出。 */
   fundsStory?: string
-  /** 定时盘口的四段人话。 */
+  /**
+   * 读者面正文：旧档四段（previous/judgement/expectation/plan），
+   * 单段档只写 `report`（如戌狗）。可缺省、可按档位声明只落其中几段。
+   */
   sessionNarrative?: Readonly<{
-    previous: string
-    judgement: string
-    expectation: string
-    plan: string
+    previous?: string
+    judgement?: string
+    expectation?: string
+    plan?: string
+    report?: string
     direction?: AnalysisDirectionTerm
     confidence?: '高' | '中' | '低'
     kind?: 'session-open' | 'calendar-event' | 'ust-rates' | 'market-state' | 'fear-greed' | 'positioning' | 'capital'

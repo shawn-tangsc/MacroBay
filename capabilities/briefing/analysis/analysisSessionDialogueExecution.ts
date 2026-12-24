@@ -34,7 +34,8 @@ export { dialogueFailureCodeOf, dialogueFailureDetailCodeOf }
 export type SessionDialogueOutcome =
   | Readonly<{
     kind: 'ok'
-    narrative: Readonly<{ previous: string; judgement: string; expectation: string; plan: string; direction?: AnalysisDirectionTerm; confidence?: '高' | '中' | '低' }>
+    /** 按档位声明的段键动态落键（旧四段或单段 report）；可带方向/置信度。 */
+    narrative: Readonly<Record<string, string> & { direction?: AnalysisDirectionTerm; confidence?: '高' | '中' | '低' }>
     sessionPlan?: Readonly<{ avoid: string; suggested: string }>
     /** 每一问原文（发布解读那档按问题 id 取用）。 */
     answers: Readonly<Partial<Record<string, string>>>
@@ -211,10 +212,9 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
   return {
     kind: 'ok',
     narrative: {
-      previous: outcome.narrative.previous,
-      judgement: outcome.narrative.judgement,
-      expectation: outcome.narrative.expectation,
-      plan: outcome.narrative.plan,
+      ...Object.fromEntries(
+        Object.entries(outcome.narrative).filter(([key]) => key !== 'direction' && key !== 'confidence')
+      ) as Record<string, string>,
       ...(outcome.narrative.direction === undefined ? {} : { direction: outcome.narrative.direction as AnalysisDirectionTerm }),
       ...(outcome.narrative.confidence === undefined ? {} : { confidence: outcome.narrative.confidence })
     },

@@ -2,7 +2,7 @@ import { readerWordsOf } from '@platform/ai/analysis-run/contracts/readerWords'
 import { ANALYSIS_DIRECTION_KEY_OF_TERM, ANALYSIS_DIRECTION_TERMS, type AnalysisDirectionTerm } from '@capabilities/briefing/browser'
 import type { AnalysisConclusionDirection } from '@capabilities/briefing/browser'
 import type { SessionDialogueOutcome } from './analysisSessionDialogueExecution'
-import type { SessionProfile } from '@capabilities/shared-contracts'
+import type { SessionNarrativeSectionKey, SessionProfile } from '@capabilities/shared-contracts'
 import { parseSessionChip } from '@platform/ai/analysis-run/prompt/sessionDialogueMessages'
 import { dragonGapsOf, dragonPricingOf, dragonSectionSources, dragonSurpriseOf, dragonWorkOf } from '@capabilities/macro-research'
 
@@ -137,11 +137,12 @@ function gapReasonText(reason: string): string {
  * 少一段就少一条缺口，也就等于悄悄发布了一份三段的分析。
  */
 export const PROFILE_SECTION_KEYS = Object.freeze(['previous', 'judgement', 'expectation', 'plan'] as const)
-export const PROFILE_SECTION_LABELS: Readonly<Record<(typeof PROFILE_SECTION_KEYS)[number], string>> = Object.freeze({
+export const PROFILE_SECTION_LABELS: Readonly<Record<SessionNarrativeSectionKey, string>> = Object.freeze({
   previous: '结论',
   judgement: '论据',
   expectation: '判断',
-  plan: '操作建议'
+  plan: '操作建议',
+  report: '正文'
 })
 
 /**
@@ -149,23 +150,25 @@ export const PROFILE_SECTION_LABELS: Readonly<Record<(typeof PROFILE_SECTION_KEY
  *
  * 没有登记的档沿用 `PROFILE_SECTION_LABELS`；戌狗的四段是「建议 / 依据 / 要盯的三件事 / 什么情况下改口」。
  */
-const PROFILE_SECTION_LABELS_BY_KIND: Readonly<Record<string, Readonly<Record<(typeof PROFILE_SECTION_KEYS)[number], string>>>> = Object.freeze({
+const PROFILE_SECTION_LABELS_BY_KIND: Readonly<Record<string, Readonly<Record<SessionNarrativeSectionKey, string>>>> = Object.freeze({
   positioning: Object.freeze({
     previous: '建议',
     judgement: '依据',
     expectation: '要盯的三件事',
-    plan: '什么情况下改口'
+    plan: '什么情况下改口',
+    report: '正文'
   }),
   /** 辰龙宏观解读（`ust-rates`，2026-12-25）：四段标题按读者顺序（契约 §12.3）。 */
   'ust-rates': Object.freeze({
     previous: '结论',
     judgement: '为什么',
     expectation: '已定价多少与什么情况推翻',
-    plan: '接下来看什么、怎么做'
+    plan: '接下来看什么、怎么做',
+    report: '正文'
   })
 })
 
-function sectionLabelsOf(profile: SessionProfile): Readonly<Record<(typeof PROFILE_SECTION_KEYS)[number], string>> {
+function sectionLabelsOf(profile: SessionProfile): Readonly<Record<SessionNarrativeSectionKey, string>> {
   return PROFILE_SECTION_LABELS_BY_KIND[profile.narrative.labels] ?? PROFILE_SECTION_LABELS
 }
 
@@ -297,10 +300,11 @@ export function dialogueRecordOf(input: Readonly<{
   const reviewedSections = dialogue.selfReview === undefined
     ? undefined
     : (dialogue.narrative as unknown as Readonly<Record<string, string | undefined>>)
+  const sectionKeys = profile.narrative.sections.map(section => section.key)
   const composed = Object.fromEntries(profile.narrative.sections.map((section) => [
     section.key,
     section.from.map(id => reviewedSections?.[id] ?? gapOr(dialogue.answers[id])).join('\n\n')
-  ])) as Partial<Record<'previous' | 'judgement' | 'expectation' | 'plan', string>>
+  ])) as Partial<Record<SessionNarrativeSectionKey, string>>
   /**
    * 平静日短版（用户 2026-12-08）：只有两段。
    *
@@ -361,17 +365,20 @@ export function dialogueRecordOf(input: Readonly<{
     ? undefined
     : parseSessionChip(dialogue.answers[profile.chipQuestionId] ?? '', ANALYSIS_DIRECTION_TERMS).judged
   const judged = judgedState === undefined ? undefined : { state: judgedState }
+  const composedSections = Object.fromEntries(sectionKeys.map(key => [key, composed[key] ?? '']))
   const eventNarrative = quiet
-    ? { previous: composed.previous ?? '', judgement: composed.judgement ?? '', expectation: composed.expectation ?? '', plan: composed.plan ?? '', kind: narratedKind, quiet: true as const }
-    : { ...composed, kind: narratedKind }
+    ? { ...composedSections, kind: narratedKind, quiet: true as const }
+    : { ...composedSections, kind: narratedKind }
   /**
    * 时间轴那一行（也是推送正文第一行）：配置说取哪一问的首句，配置没说就沿用旧口径——
    * 盘口取动作那句、发布解读取第一段。首句取不到（那一问是缺口句）就落回第一段。
    */
   const summarySource = profile.summaryFrom === undefined ? undefined : dialogue.answers[profile.summaryFrom]
+  const firstSectionKey = sectionKeys[0]
+  const firstSectionText = firstSectionKey === undefined ? '' : (composed[firstSectionKey] ?? '')
   const summary = summarySource === undefined
-    ? (calendarEvent ? (composed.previous ?? '') : dialogue.narrative.plan)
-    : firstSentenceOf(summarySource) ?? composed.previous ?? ''
+    ? (calendarEvent ? (composed.previous ?? firstSectionText) : (dialogue.narrative.plan ?? firstSectionText))
+    : firstSentenceOf(summarySource) ?? composed.previous ?? firstSectionText
   return {
     ...(direction === undefined ? {} : { direction }),
     value: {
@@ -383,8 +390,8 @@ export function dialogueRecordOf(input: Readonly<{
         ...(direction === undefined ? {} : { direction }),
         summary,
         // 短版的「论证」就是因果：落到 causalChain；「变化」那一栏没有，留空串。
-        change: quiet ? '' : (composed.previous ?? ''),
-        causalChain: quiet ? (composed.judgement ?? '') : (composed.judgement ?? ''),
+        change: quiet ? '' : (composed.previous ?? firstSectionText),
+        causalChain: quiet ? (composed.judgement ?? '') : (composed.judgement ?? firstSectionText),
         conditions: [], macro: null, evidenceStrength: null,
         // 正文写缺口时，这一栏必须有对应条目：空数组会让界面上「缺口」那栏显示「没有缺口」，
         // 而正文正在讲三条腿没读数（2026-12-07 真机）。缺口一条对应「哪一问、为什么没答」。
@@ -400,7 +407,7 @@ export function dialogueRecordOf(input: Readonly<{
           ...((dialogue.missingReadings ?? []).length === 0
             ? []
             : [`这次没给到的读数：${(dialogue.missingReadings ?? []).join('、')}`]),
-          ...PROFILE_SECTION_KEYS
+          ...sectionKeys
             // 判据是「这一段没有任何一问给出回答」——缺口分支也会往 answers 里写缺口句，
             // 所以「拼出来是空串」永远不成立，不能拿它当判据。
             .filter(key => (profile.narrative.sections.find(section => section.key === key)?.from ?? []).every(questionId => dialogue.answers[questionId] === undefined))
@@ -421,12 +428,12 @@ export function dialogueRecordOf(input: Readonly<{
       ...(storyIsAnswered(dialogue) ? { fundsStory: fundsStoryOf(dialogue.answers.story)! } : {}),
       ...(dragonWork === undefined ? {} : { dragonWork }),
       // 触发句是**结构化**的：正文那一句由渲染层按语言拼，服务端不写死中文；手动触发没有它。
-      sessionNarrative: readerWordsInNarrative(
-        eventNarrative === undefined
-          ? { ...dialogue.narrative, ...composed, ...(triggerBasis === undefined ? {} : { trigger: triggerBasis }) }
-          : { ...dialogue.narrative, ...eventNarrative, ...(triggerBasis === undefined ? {} : { trigger: triggerBasis }) },
-        input.run?.id ?? 'unknown-run'
-      )
+      sessionNarrative: readerWordsInNarrative({
+        ...eventNarrative,
+        ...(dialogue.narrative.direction === undefined ? {} : { direction: dialogue.narrative.direction }),
+        ...(dialogue.narrative.confidence === undefined ? {} : { confidence: dialogue.narrative.confidence }),
+        ...(triggerBasis === undefined ? {} : { trigger: triggerBasis })
+      }, input.run?.id ?? 'unknown-run', sectionKeys)
     }
   }
 }
@@ -437,10 +444,14 @@ export function dialogueRecordOf(input: Readonly<{
  * **存进去的就是读者读到的**：三面（详情 / 时间轴 / 推送）读同一份，不再各换一次。
  * 只换词：不删句、不改发不发、不判内容；换了几处记一行日志，事后能对账。
  */
-function readerWordsInNarrative<T extends Readonly<Record<string, unknown>>>(narrative: T, runId: string): T {
+function readerWordsInNarrative<T extends Readonly<Record<string, unknown>>>(
+  narrative: T,
+  runId: string,
+  sectionKeys: readonly string[]
+): T {
   let changed = 0
   const out: Record<string, unknown> = { ...narrative }
-  for (const key of ['previous', 'judgement', 'expectation', 'plan'] as const) {
+  for (const key of sectionKeys) {
     const value = out[key]
     if (typeof value !== 'string' || value === '') continue
     const { text, replaced } = readerWordsOf(value)

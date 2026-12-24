@@ -7,6 +7,20 @@
  */
 export type AnalysisSessionQuestionFamily = Readonly<{ zh: string; en: string }>
 
+/** 读者面 narrative 的段键：旧四段 + 单段正文 `report`（与能力侧共享契约同字）。 */
+export type AnalysisNarrativeSectionKey = 'previous' | 'judgement' | 'expectation' | 'plan' | 'report'
+
+/** 读者顺序的已知段键；单段档只有 `report` 非空，旧档四个都在。 */
+export const analysisNarrativeSectionOrder: readonly AnalysisNarrativeSectionKey[] = Object.freeze([
+  'previous', 'judgement', 'expectation', 'plan', 'report'
+])
+
+/** 对话引擎交出的 narrative：按档位声明的段键动态落在键上，可带方向/置信度。 */
+export type AnalysisSessionNarrative = Readonly<Record<string, string> & {
+  direction?: string
+  confidence?: '高' | '中' | '低'
+}>
+
 export type AnalysisSessionQuestionSpec = Readonly<{
   id: string
   zh: string
@@ -28,7 +42,7 @@ export type AnalysisSessionProfile = Readonly<{
   narrative: Readonly<{
     labels: string
     sections: readonly Readonly<{
-      key: 'previous' | 'judgement' | 'expectation' | 'plan'
+      key: AnalysisNarrativeSectionKey
       from: readonly string[]
     }>[]
   }>
