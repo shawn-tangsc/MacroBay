@@ -43,7 +43,7 @@ function accept(
   const claimed = store.claimNextPendingGate(`sess-${key}`)
   expect(claimed?.candidate.id).toBe(id)
   const result = store.decideCandidate({
-    candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', canWrite: 'writable',
+    candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
     validityKind: 'none', reason: '可写'
   })
   if (!result.ok) throw new Error(result.reason)
@@ -59,7 +59,7 @@ function reject(
   const claimed = store.claimNextPendingGate(`sess-${key}`)
   expect(claimed?.candidate.id).toBe(id)
   const result = store.decideCandidate({
-    candidateId: id, sessionId: `sess-${key}`, outcome: 'reject', canWrite: 'unwritable',
+    candidateId: id, sessionId: `sess-${key}`, outcome: 'reject', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'unwritable',
     validityKind: 'none', reason: '不写'
   })
   if (!result.ok) throw new Error(result.reason)

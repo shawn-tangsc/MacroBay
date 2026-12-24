@@ -90,7 +90,7 @@ describe('启动对账：空壳在编稿', () => {
       const id = submitted(store, state, 'back')
       database.prepare('update we_media_candidate set gate_session_id = ? where id = ?').run('sess-back', id)
       const decision = store.decideCandidate({
-        candidateId: id, sessionId: 'sess-back', outcome: 'accept', canWrite: 'writable',
+        candidateId: id, sessionId: 'sess-back', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
         validityKind: 'none', reason: '可以写'
       })
       if (!decision.ok) throw new Error(decision.reason)
@@ -100,7 +100,7 @@ describe('启动对账：空壳在编稿', () => {
       const id = submitted(store, state, 'expiring')
       database.prepare('update we_media_candidate set gate_session_id = ? where id = ?').run('sess-expiring', id)
       const decision = store.decideCandidate({
-        candidateId: id, sessionId: 'sess-expiring', outcome: 'accept', canWrite: 'writable',
+        candidateId: id, sessionId: 'sess-expiring', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
         validityKind: 'until_next_release', validUntil: NOW + 2 * HOUR, reason: '可以写'
       })
       if (!decision.ok) throw new Error(decision.reason)

@@ -97,15 +97,15 @@ describe('S3 候选初读作业（we-media.candidate-gate）', () => {
 
     // 会话不匹配拒绝；会话匹配才落库并清占用；然后才轮到下一条。
     expect(store.decideCandidate({
-      candidateId: first, sessionId: 'wrong-session', outcome: 'accept', canWrite: 'writable', validityKind: 'none'
+      candidateId: first, sessionId: 'wrong-session', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none'
     })).toMatchObject({ ok: false, reason: 'session-mismatch' })
     expect(store.decideCandidate({
-      candidateId: first, sessionId: firstSession, outcome: 'accept', canWrite: 'writable', validityKind: 'none', reason: '可写'
+      candidateId: first, sessionId: firstSession, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none', reason: '可写'
     })).toEqual({ ok: true, status: 'pooled' })
     expect((database.prepare('select gate_session_id from we_media_candidate where id = ?').get(first) as { gate_session_id: string | null }).gate_session_id).toBeNull()
     // 重复判定 / 并发只一次成功。
     expect(store.decideCandidate({
-      candidateId: first, sessionId: firstSession, outcome: 'accept', canWrite: 'writable', validityKind: 'none'
+      candidateId: first, sessionId: firstSession, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none'
     })).toEqual({ ok: true, status: 'pooled', idempotent: true })
 
     await runCandidateGateJob({ log }, { port, wake: wake as never })
@@ -184,7 +184,7 @@ describe('S3 候选初读作业（we-media.candidate-gate）', () => {
       const claimed = store.claimNextPendingGate(sessionId)
       expect(claimed?.candidate.id).toBe(id)
       const decision = store.decideCandidate({
-        candidateId: id, sessionId, outcome: 'accept', canWrite: 'writable',
+        candidateId: id, sessionId, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
         validityKind: validUntil === undefined ? 'none' : 'until_next_release',
         ...(validUntil === undefined ? {} : { validUntil })
       })

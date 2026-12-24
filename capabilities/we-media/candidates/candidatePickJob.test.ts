@@ -47,7 +47,7 @@ function pooled(store: ReturnType<typeof createPublishBoardStore>, state: { now:
   const claimed = store.claimNextPendingGate(`sess-${key}`)
   expect(claimed?.candidate.id).toBe(id)
   expect(store.decideCandidate({
-    candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', canWrite: 'writable', validityKind: 'none', reason: '可写'
+    candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none', reason: '可写'
   })).toEqual({ ok: true, status: 'pooled' })
   return id
 }
@@ -166,13 +166,13 @@ describe('S4 候选挑选作业（we-media.candidate-pick）', () => {
     }
     const accepted = make('accept')
     expect(port.decideCandidate({
-      candidateId: accepted, sessionId: 'sess-accept', outcome: 'accept',
+      candidateId: accepted, sessionId: 'sess-accept', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 },
       canWrite: 'writable', validityKind: 'none', reason: '可写'
     })).toEqual({ ok: true, status: 'pooled' })
     expect(pickEnqueued).toBe(0)
     const rejected = make('reject')
     expect(port.decideCandidate({
-      candidateId: rejected, sessionId: 'sess-reject', outcome: 'reject',
+      candidateId: rejected, sessionId: 'sess-reject', outcome: 'reject', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 },
       canWrite: 'unwritable', validityKind: 'none', reason: '不值'
     })).toEqual({ ok: true, status: 'rejected' })
     const failed = make('failed')

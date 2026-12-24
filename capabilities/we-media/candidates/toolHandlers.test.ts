@@ -99,18 +99,18 @@ describe('S3 agent 工具 handler（submit/get/read/decide/retry）', () => {
     const id = submitView.candidateId
     claim(database, id, 'sess-1')
     await expect(handleDecidePostCandidate({
-      candidateId: id, gateSessionId: 'sess-1', outcome: 'accept', canWrite: 'writable', validityKind: 'duration', validityHours: 24, reason: '可写'
+      candidateId: id, gateSessionId: 'sess-1', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'duration', validityHours: 24, reason: '可写'
     }, { agentId: 'zodiac-snake' })).resolves.toEqual({ ok: true, status: 'pooled' })
     expect(store.candidateDetail(id)).toMatchObject({ status: 'pooled', validityKind: 'duration', validityHours: 24, validityState: 'ok' })
     expect(store.candidateDetail(id)?.recentDecision).toMatchObject({ kind: 'gate', decidedBy: 'zodiac-snake', outcome: 'accept' })
     await expect(handleDecidePostCandidate({
-      candidateId: id, gateSessionId: 'sess-1', outcome: 'accept', canWrite: 'writable', validityKind: 'none'
+      candidateId: id, gateSessionId: 'sess-1', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none'
     })).resolves.toEqual({ ok: true, status: 'pooled', idempotent: true })
 
     const rejectSubmit = await handleSubmitPostCandidate({ pool: 'material', contentKind: 'text', text: '不收素材' }, { agentId: 'intelligence' }) as { candidateId: string }
     claim(database, rejectSubmit.candidateId, 'sess-2')
     await expect(handleDecidePostCandidate({
-      candidateId: rejectSubmit.candidateId, gateSessionId: 'sess-2', outcome: 'reject', canWrite: 'unwritable', validityKind: 'none', reason: '不值'
+      candidateId: rejectSubmit.candidateId, gateSessionId: 'sess-2', outcome: 'reject', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'unwritable', validityKind: 'none', reason: '不值'
     })).resolves.toEqual({ ok: true, status: 'rejected' })
     expect(store.candidateDetail(rejectSubmit.candidateId)?.validityState).toBe('not_stored')
 

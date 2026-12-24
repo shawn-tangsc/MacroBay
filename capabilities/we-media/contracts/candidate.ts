@@ -34,6 +34,31 @@ export type CandidateDecisionKind = (typeof CANDIDATE_DECISION_KINDS)[number]
 export const CANDIDATE_DECIDED_BY_KINDS = ['agent', 'user', 'module', 'system'] as const
 export type CandidateDecidedByKind = (typeof CANDIDATE_DECIDED_BY_KINDS)[number]
 
+/** 六维原始档位（§9.13；代码只做范围校验与总分算术，不设及格线）。 */
+export type CandidateScoreDims = Readonly<{
+  audience: number
+  hook: number
+  wallet: number
+  timing: number
+  source: number
+  writable: number
+}>
+
+export type CandidateScoreOrigin = 'gate' | 'backfill'
+
+/** 读口实际给出的 fresh 总分与六维（score 只在 score_content_hash===content_hash 时出现）。 */
+export type CandidateScore = Readonly<{
+  total: number
+  audience: number
+  hook: number
+  wallet: number
+  timing: number
+  source: number
+  writable: number
+  scoredAt: number
+  origin: CandidateScoreOrigin
+}>
+
 export type CandidateBoardRow = Readonly<{
   id: string
   pool: CandidatePool
@@ -75,6 +100,8 @@ export type CandidateBoardRow = Readonly<{
   supersedesCandidateId?: string
   supersededByCandidateId?: string
   eventKey?: string
+  /** 总分（只有 fresh 评分才有；缺失=未评分，0 是有效分）。 */
+  score?: number
   createdAt: number
   updatedAt: number
 }>
@@ -118,6 +145,8 @@ export type CandidateDecision = Readonly<{
   sessionId?: string
   relatedCandidateId?: string
   relation?: 'duplicate-of' | 'supersedes' | 'superseded-by'
+  scoreTotal?: number
+  scoreDims?: CandidateScoreDims
   decidedAt: number
 }>
 
@@ -144,10 +173,13 @@ export type CandidateSourcePost = Readonly<{
   groupName?: string
 }>
 
-export type CandidateDetail = CandidateBoardRow & Readonly<{
+export type CandidateDetail = Omit<CandidateBoardRow, 'score'> & Readonly<{
   sourcePost?: CandidateSourcePost
   decisions: readonly CandidateDecision[]
   recentDecision: CandidateDecision | null
+  /** 六维 + 总分（只认 fresh；未评/分数过期时不出现）。 */
+  score?: CandidateScore
+  scoreFresh: boolean
 }>
 
 export type CandidateDetailResult =

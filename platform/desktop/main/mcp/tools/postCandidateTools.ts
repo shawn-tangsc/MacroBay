@@ -286,6 +286,8 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
         '初读用：对一条待初读候选给出结论（accept=进池可写，reject=初读不写，failed=判定未成）。'
         + 'accept 必须 canWrite=writable 并给有效期 validityKind（duration 带 validityHours>0，或 until_next_release 带具体 validUntil 时刻，或 none）；'
         + 'reject 必须 canWrite=unwritable、validityKind=none 并写理由；failed 必须写理由。形状不合会被拒绝，不要猜默认值。'
+        + 'accept 与 reject 都必须给六维 score（audience 0-5、hook/wallet/timing/source/writable 各 0-3，整数）；'
+        + '代码按公式算总分并落库（只算术与范围校验，不设及格线/不当 accept/reject 门槛）；failed 不打分。'
         + 'duplicateOf 只许 reject：同一事实重复，填原候选 id；supersedesId 只许 accept：同事件新进展，填被替换的旧 pooled 候选 id；'
         + '结构化指针只能指向与当前候选同一池的候选（素材对素材、观点对观点）；异池同题只能写进 reason，不能作指针/替换；'
         + '两者不得同给或自指，与 outcome 不配会被拒。'
@@ -302,6 +304,19 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
           validityHours: { type: 'number', description: 'validityKind=duration 时的有效小时数（>0）' },
           validUntil: { ...timeField, description: 'validityKind=until_next_release 时的到期时刻（ISO 或毫秒，必须晚于现在）' },
           reason: { type: 'string', description: '初读结论的理由（原样展示给用户）' },
+          score: {
+            type: 'object',
+            description: '六维评分（accept/reject 必填；failed 不评）：audience 0-5，其余各 0-3，均为整数',
+            properties: {
+              audience: { type: 'integer', minimum: 0, maximum: 5 },
+              hook: { type: 'integer', minimum: 0, maximum: 3 },
+              wallet: { type: 'integer', minimum: 0, maximum: 3 },
+              timing: { type: 'integer', minimum: 0, maximum: 3 },
+              source: { type: 'integer', minimum: 0, maximum: 3 },
+              writable: { type: 'integer', minimum: 0, maximum: 3 }
+            },
+            required: ['audience', 'hook', 'wallet', 'timing', 'source', 'writable']
+          },
           duplicateOf: { type: 'string', description: '同一事实重复时的原候选 id（只许 outcome=reject）' },
           supersedesId: { type: 'string', description: '同事件新进展时被替换的旧 pooled 候选 id（只许 outcome=accept）' }
         },

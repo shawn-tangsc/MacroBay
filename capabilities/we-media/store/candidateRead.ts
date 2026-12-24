@@ -14,11 +14,14 @@ import type {
   CandidateGateStripItem,
   CandidatePool,
   CandidateProviderKind,
+  CandidateScore,
+  CandidateScoreOrigin,
   CandidateSourceKind,
   CandidateStatus,
   CandidateValidityKind,
   CandidateValidityState
 } from '../contracts/candidate'
+import { isScoreFresh, parseStoredScoreDims } from './candidateScore'
 
 const DEFAULT_POOL: CandidatePool = 'material'
 
@@ -179,6 +182,7 @@ function boardRowOf(raw: Record<string, unknown>, nowMs: number, sourceState: Ca
     ...(row.supersedesCandidateId === undefined ? {} : { supersedesCandidateId: row.supersedesCandidateId }),
     ...(row.supersededByCandidateId === undefined ? {} : { supersededByCandidateId: row.supersededByCandidateId }),
     ...(row.eventKey === undefined ? {} : { eventKey: row.eventKey }),
+    ...(isScoreFresh(raw) ? { score: Number(raw.score_total) } : {}),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt
   })
@@ -204,6 +208,11 @@ function decisionOf(raw: Record<string, unknown>): CandidateDecision {
     ...(raw.relation === 'duplicate-of' || raw.relation === 'supersedes' || raw.relation === 'superseded-by'
       ? { relation: raw.relation }
       : {}),
+    ...(numberOf(raw.score_total) === undefined ? {} : { scoreTotal: numberOf(raw.score_total)! }),
+    ...((() => {
+      const dims = parseStoredScoreDims(raw.score_dims_json)
+      return dims === undefined ? {} : { scoreDims: dims }
+    })()),
     decidedAt: Number(raw.decided_at)
   })
 }
@@ -312,14 +321,30 @@ export function readCandidateDetail(database: DatabaseSync, id: string, nowMs: n
   if (raw === undefined) return null
   const row = rowOf(raw)
   const rule = sourceOf(database, row)
-  const base = boardRowOf(raw, nowMs, rule.sourceState)
+  const { score: _boardScore, ...base } = boardRowOf(raw, nowMs, rule.sourceState)
   const decisions = (database.prepare(
     'select * from we_media_candidate_decision where candidate_id = ? order by decided_at asc, id asc'
   ).all(id) as ReadonlyArray<Record<string, unknown>>).map(decisionOf)
+  const scoreFresh = isScoreFresh(raw)
+  const score: CandidateScore | undefined = scoreFresh
+    ? Object.freeze({
+        total: Number(raw.score_total),
+        audience: Number(raw.score_audience ?? 0),
+        hook: Number(raw.score_hook ?? 0),
+        wallet: Number(raw.score_wallet ?? 0),
+        timing: Number(raw.score_timing ?? 0),
+        source: Number(raw.score_source ?? 0),
+        writable: Number(raw.score_writable ?? 0),
+        scoredAt: Number(raw.scored_at ?? 0),
+        origin: (raw.score_origin === 'backfill' ? 'backfill' : 'gate') as CandidateScoreOrigin
+      })
+    : undefined
   return Object.freeze({
     ...base,
     ...rule,
     decisions: Object.freeze(decisions),
-    recentDecision: decisions.length === 0 ? null : decisions[decisions.length - 1]!
+    recentDecision: decisions.length === 0 ? null : decisions[decisions.length - 1]!,
+    scoreFresh,
+    ...(score === undefined ? {} : { score })
   })
 }

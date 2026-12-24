@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type {
   CandidateCanWrite,
   CandidateDecidedByKind,
+  CandidateScoreDims,
   CandidateStatus,
   CandidateValidityKind
 } from '../contracts/candidate'
@@ -11,6 +12,7 @@ import type {
   CandidateDecideResult,
   CandidateSupersedeResult
 } from '../contracts/candidateWrite'
+import { CANDIDATE_SCORE_VERSION, scoreTotalOf, validateScoreDims } from './candidateScore'
 
 const VALIDITY_KINDS = new Set<CandidateValidityKind>(['duration', 'until_next_release', 'none'])
 
@@ -34,12 +36,13 @@ export type DecisionRow = {
   url: string | null
   image_ref: string | null
   image_state: string
+  content_hash: string
 }
 
 export function readDecisionRow(database: DatabaseSync, id: string): DecisionRow | undefined {
   return database.prepare(
     `select id, pool, status, gate_session_id, can_write, valid_until,
-            content_kind, text, url, image_ref, image_state
+            content_kind, text, url, image_ref, image_state, content_hash
        from we_media_candidate where id = ?`
   ).get(id) as DecisionRow | undefined
 }
@@ -134,6 +137,12 @@ export function decideCandidate(
   if (duplicateOf === input.candidateId || supersedesId === input.candidateId) return invalidDecision('dedupe-self')
   if (duplicateOf !== undefined && input.outcome !== 'reject') return invalidDecision('duplicateOf-outcome')
   if (supersedesId !== undefined && input.outcome !== 'accept') return invalidDecision('supersedesId-outcome')
+  let scoreDims: CandidateScoreDims | undefined
+  if (input.outcome === 'accept' || input.outcome === 'reject') {
+    const validated = validateScoreDims(input.score)
+    if (!validated.ok) return invalidDecision(validated.detail)
+    scoreDims = validated.dims
+  }
   const relation: 'duplicate-of' | 'supersedes' | null =
     duplicateOf !== undefined ? 'duplicate-of' : supersedesId !== undefined ? 'supersedes' : null
   const relatedId = duplicateOf ?? supersedesId ?? null
@@ -240,17 +249,30 @@ export function decideCandidate(
       ) return dedupeTargetInvalid(database, `supersedesId:${supersedesId}:not-pooled-writable`)
     }
 
+    const scoreSet = scoreDims === undefined
+      ? ''
+      : `, score_total = ?, score_audience = ?, score_hook = ?, score_wallet = ?, score_timing = ?,
+         score_source = ?, score_writable = ?, scored_at = ?, score_content_hash = ?,
+         score_version = ?, score_origin = 'gate'`
     const changed = database.prepare(
       `update we_media_candidate
           set status = ?, can_write = ?, validity_kind = ?, validity_hours = ?, valid_until = ?,
               status_reason = ?, validity_reason = ?, status_by = ?, status_at = ?, judged_at = ?,
               gate_session_id = null, gate_claimed_at = null, updated_at = ?,
-              duplicate_of_candidate_id = ?, supersedes_candidate_id = ?
+              duplicate_of_candidate_id = ?, supersedes_candidate_id = ?${scoreSet}
         where id = ? and status = 'pending_gate' and gate_session_id = ?`
     ).run(
       target, canWrite, validityKind, validityHours ?? null, validUntil ?? null,
       statusReason ?? null, validityReason ?? null, input.decidedBy ?? 'zodiac-snake', nowMs, judgedAt ?? null,
-      nowMs, duplicateOf ?? null, supersedesId ?? null, input.candidateId, sessionId
+      nowMs, duplicateOf ?? null, supersedesId ?? null,
+      ...(scoreDims === undefined
+        ? []
+        : [
+            scoreTotalOf(scoreDims),
+            scoreDims.audience, scoreDims.hook, scoreDims.wallet, scoreDims.timing,
+            scoreDims.source, scoreDims.writable, nowMs, row.content_hash, CANDIDATE_SCORE_VERSION
+          ]),
+      input.candidateId, sessionId
     )
     if (Number(changed.changes) !== 1) {
       database.exec('rollback')
@@ -271,11 +293,14 @@ export function decideCandidate(
     database.prepare(
       `insert into we_media_candidate_decision (
         candidate_id, kind, from_status, to_status, outcome, can_write, validity_kind, validity_hours, valid_until,
-        reason, decided_by_kind, decided_by, session_id, decided_at, related_candidate_id, relation
-      ) values (?, 'gate', 'pending_gate', ?, ?, ?, ?, ?, ?, ?, 'agent', ?, ?, ?, ?, ?)`
+        reason, decided_by_kind, decided_by, session_id, decided_at, related_candidate_id, relation,
+        score_total, score_dims_json
+      ) values (?, 'gate', 'pending_gate', ?, ?, ?, ?, ?, ?, ?, 'agent', ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       input.candidateId, target, input.outcome, canWrite, validityKind, validityHours ?? null, validUntil ?? null,
-      reason ?? null, input.decidedBy ?? 'zodiac-snake', sessionId, nowMs, relatedId, relation
+      reason ?? null, input.decidedBy ?? 'zodiac-snake', sessionId, nowMs, relatedId, relation,
+      scoreDims === undefined ? null : scoreTotalOf(scoreDims),
+      scoreDims === undefined ? null : JSON.stringify(scoreDims)
     )
     database.exec('commit')
     return Object.freeze({ ok: true, status: target })

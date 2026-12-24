@@ -520,7 +520,7 @@ describe('§13 新热点候选入池与后到解读补写', () => {
     const claimed = store.claimNextPendingGate('sess-r1')
     expect(claimed?.candidate.id).toBe(id)
     expect(store.decideCandidate({
-      candidateId: id, sessionId: 'sess-r1', outcome: 'reject', canWrite: 'unwritable', validityKind: 'none', reason: '先不写'
+      candidateId: id, sessionId: 'sess-r1', outcome: 'reject', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'unwritable', validityKind: 'none', reason: '先不写'
     })).toEqual({ ok: true, status: 'rejected' })
     expect(enqueued.gate).toBe(1)
     const worthy = worthyAvailable([{
@@ -544,7 +544,7 @@ describe('§13 新热点候选入池与后到解读补写', () => {
     const claimedAgain = store.claimNextPendingGate('sess-r2')
     expect(claimedAgain?.candidate.id).toBe(id)
     expect(store.decideCandidate({
-      candidateId: id, sessionId: 'sess-r2', outcome: 'reject', canWrite: 'unwritable', validityKind: 'none', reason: '还是不写'
+      candidateId: id, sessionId: 'sess-r2', outcome: 'reject', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'unwritable', validityKind: 'none', reason: '还是不写'
     })).toEqual({ ok: true, status: 'rejected' })
     await runCandidateSourceSyncJob({ log }, {
       port: portOf(worthy, { state: 'empty', cause: 'no-posts' }, newsEmpty(), newHotEmpty()),

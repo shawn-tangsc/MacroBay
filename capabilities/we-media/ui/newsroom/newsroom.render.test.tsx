@@ -359,7 +359,7 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
       gateStrip: [], recentDecision: null
     }
   })
-  const detailOf = (rowValue: CandidateBoardRow): CandidateDetail => ({ ...rowValue, decisions: [], recentDecision: null })
+  const detailOf = (rowValue: CandidateBoardRow): CandidateDetail => ({ ...rowValue, decisions: [], recentDecision: null, scoreFresh: false, score: undefined })
 
   function candidateClient(input: {
     rows?: readonly PostBoardListRow[]
@@ -1111,9 +1111,11 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
       ...realRow, decisions: [
         { id: 1, candidateId: realRow.id, kind: 'gate', outcome: 'accept', canWrite: 'writable', validityKind: 'duration', validityHours: 24, validUntil: 1_767_300_000_000, reason: '值得写', decidedByKind: 'agent', decidedBy: 'zodiac-snake', decidedAt: 1_767_000_000_000 }
       ],
-      recentDecision: { id: 1, candidateId: realRow.id, kind: 'gate', outcome: 'accept', canWrite: 'writable', validityKind: 'duration', validityHours: 24, validUntil: 1_767_300_000_000, reason: '值得写', decidedByKind: 'agent', decidedBy: 'zodiac-snake', decidedAt: 1_767_000_000_000 }
+      recentDecision: { id: 1, candidateId: realRow.id, kind: 'gate', outcome: 'accept', canWrite: 'writable', validityKind: 'duration', validityHours: 24, validUntil: 1_767_300_000_000, reason: '值得写', decidedByKind: 'agent', decidedBy: 'zodiac-snake', decidedAt: 1_767_000_000_000 },
+      scoreFresh: false,
+      score: undefined
     }
-    const viewDetail: CandidateDetail = { ...viewRow, decisions: [], recentDecision: null }
+    const viewDetail: CandidateDetail = { ...viewRow, decisions: [], recentDecision: null, scoreFresh: false, score: undefined }
     const candidateBoard = vi.fn(async (input?: { pool?: string }) => boardFor(input?.pool))
     const el = renderPage(clientOf({
       rows: [], candidateBoard,
@@ -1181,8 +1183,8 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
       }
     }
     const details = new Map<string, CandidateDetail>([
-      [unavailableRow.id, { ...unavailableRow, decisions: [], recentDecision: null }],
-      [absentRow.id, { ...absentRow, decisions: [], recentDecision: null }]
+      [unavailableRow.id, { ...unavailableRow, decisions: [], recentDecision: null, scoreFresh: false, score: undefined }],
+      [absentRow.id, { ...absentRow, decisions: [], recentDecision: null, scoreFresh: false, score: undefined }]
     ])
     const el = renderPage(clientOf({
       rows: [],

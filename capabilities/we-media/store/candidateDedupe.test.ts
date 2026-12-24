@@ -51,7 +51,7 @@ function accepted(
   const id = submit(store, state, key, overrides)
   claim(database, id, `sess-${key}`)
   const result = store.decideCandidate({
-    candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', canWrite: 'writable',
+    candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
     validityKind: 'none', reason: '可写'
   })
   if (!result.ok) throw new Error(result.detail ?? result.reason)
@@ -143,7 +143,7 @@ describe('decide_post_candidate 结构化去重（§9.10.2）', () => {
     const dupId = submit(store, state, 'dup', { title: '重复事实', text: '转述' })
     claim(database, dupId, 'sess-dup')
     expect(store.decideCandidate({
-      candidateId: dupId, sessionId: 'sess-dup', outcome: 'reject', canWrite: 'unwritable',
+      candidateId: dupId, sessionId: 'sess-dup', outcome: 'reject', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'unwritable',
       validityKind: 'none', reason: '同题重复于 orig', duplicateOf: original
     })).toEqual({ ok: true, status: 'rejected' })
     const detail = store.candidateDetail(dupId)!
@@ -161,7 +161,7 @@ describe('decide_post_candidate 结构化去重（§9.10.2）', () => {
     const newId = submit(store, state, 'new', { title: '新事件新进展', text: '新事实', url: 'https://example.com/new-event' })
     claim(database, newId, 'sess-new')
     expect(store.decideCandidate({
-      candidateId: newId, sessionId: 'sess-new', outcome: 'accept', canWrite: 'writable',
+      candidateId: newId, sessionId: 'sess-new', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
       validityKind: 'none', reason: '同事件有新进展', supersedesId: oldId
     })).toEqual({ ok: true, status: 'pooled' })
     const current = store.candidateDetail(newId)!
@@ -187,8 +187,8 @@ describe('decide_post_candidate 结构化去重（§9.10.2）', () => {
     const viewTarget = accepted(database, store, state, 'target-view', { pool: 'view', title: 'V1', sourceKind: 'external' })
     const id = submit(store, state, 'cur', { title: 'C1' })
     claim(database, id, 'sess-c')
-    const rejectBase = { candidateId: id, sessionId: 'sess-c', outcome: 'reject' as const, canWrite: 'unwritable' as const, validityKind: 'none' as const, reason: '重复' }
-    const acceptBase = { candidateId: id, sessionId: 'sess-c', outcome: 'accept' as const, canWrite: 'writable' as const, validityKind: 'none' as const, reason: '新进展' }
+    const rejectBase = { candidateId: id, sessionId: 'sess-c', outcome: 'reject' as const, score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'unwritable' as const, validityKind: 'none' as const, reason: '重复' }
+    const acceptBase = { candidateId: id, sessionId: 'sess-c', outcome: 'accept' as const, score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable' as const, validityKind: 'none' as const, reason: '新进展' }
     expect(store.decideCandidate({ ...rejectBase, duplicateOf: target, supersedesId: target })).toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'dedupe-both' })
     expect(store.decideCandidate({ ...rejectBase, duplicateOf: id })).toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'dedupe-self' })
     expect(store.decideCandidate({ ...acceptBase, duplicateOf: target })).toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'duplicateOf-outcome' })
@@ -208,7 +208,7 @@ describe('decide_post_candidate 结构化去重（§9.10.2）', () => {
     const target = accepted(database, store, state, 't', { title: 'T2' })
     const id = submit(store, state, 'idem-cur', { title: 'Cur2' })
     claim(database, id, 'sess-i')
-    const input = { candidateId: id, sessionId: 'sess-i', outcome: 'reject' as const, canWrite: 'unwritable' as const, validityKind: 'none' as const, reason: '重复', duplicateOf: target }
+    const input = { candidateId: id, sessionId: 'sess-i', outcome: 'reject' as const, score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'unwritable' as const, validityKind: 'none' as const, reason: '重复', duplicateOf: target }
     expect(store.decideCandidate(input)).toEqual({ ok: true, status: 'rejected' })
     const decisionsBefore = countOf(database, 'we_media_candidate_decision')
     expect(store.decideCandidate(input)).toEqual({ ok: true, status: 'rejected', idempotent: true })
@@ -221,7 +221,7 @@ describe('decide_post_candidate 结构化去重（§9.10.2）', () => {
     // cur2 已 pooled；用新 pending 候选验证同会话重放 accept+supersedesId。
     const pending = submit(store, state, 'sup-cur', { title: 'SupCur' })
     claim(database, pending, 'sess-s')
-    const accept = { candidateId: pending, sessionId: 'sess-s', outcome: 'accept' as const, canWrite: 'writable' as const, validityKind: 'none' as const, reason: '新进展', supersedesId: oldId }
+    const accept = { candidateId: pending, sessionId: 'sess-s', outcome: 'accept' as const, score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable' as const, validityKind: 'none' as const, reason: '新进展', supersedesId: oldId }
     expect(store.decideCandidate(accept)).toEqual({ ok: true, status: 'pooled' })
     const oldDecisions = store.candidateDetail(oldId)?.decisions.length
     expect(store.decideCandidate(accept)).toEqual({ ok: true, status: 'pooled', idempotent: true })

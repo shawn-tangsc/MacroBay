@@ -141,18 +141,18 @@ describe('S3 工具端到端：submit → 初读作业 → read → decide → �
 
     // 6) session 不匹配 / 重复判定只一次成功。
     const wrong = await decide.call({
-      candidateId: textId, gateSessionId: 'wrong', outcome: 'accept', canWrite: 'writable', validityKind: 'none'
+      candidateId: textId, gateSessionId: 'wrong', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none'
     })
     expect(wrong.isError).toBe(true)
     expect(structuredOf(wrong)).toMatchObject({ ok: false, reason: 'session-mismatch' })
     const accepted = await decide.call({
-      candidateId: textId, gateSessionId: firstSession, outcome: 'accept', canWrite: 'writable',
+      candidateId: textId, gateSessionId: firstSession, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
       validityKind: 'duration', validityHours: 1, reason: '可以写'
     })
     expect(accepted.isError).not.toBe(true)
     expect(structuredOf(accepted)).toMatchObject({ ok: true, status: 'pooled' })
     const duplicate = await decide.call({
-      candidateId: textId, gateSessionId: firstSession, outcome: 'accept', canWrite: 'writable', validityKind: 'none'
+      candidateId: textId, gateSessionId: firstSession, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none'
     })
     expect(duplicate.isError).toBeUndefined()
     expect(structuredOf(duplicate)).toEqual({ ok: true, status: 'pooled', idempotent: true })
@@ -170,7 +170,7 @@ describe('S3 工具端到端：submit → 初读作业 → read → decide → �
       read: { link: { state: 'available', title: '链接标题', text: '链接正文文本' } }
     })
     const rejected = await decide.call({
-      candidateId: linkId, gateSessionId: linkSession, outcome: 'reject',
+      candidateId: linkId, gateSessionId: linkSession, outcome: 'reject', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 },
       canWrite: 'unwritable', validityKind: 'none', reason: '不值'
     })
     expect(structuredOf(rejected)).toMatchObject({ ok: true, status: 'rejected' })
@@ -199,7 +199,7 @@ describe('S3 工具端到端：submit → 初读作业 → read → decide → �
     expect(wakes).toHaveLength(4)
     const retrySession = (database.prepare('select gate_session_id from we_media_candidate where id = ?').get(imageId) as { gate_session_id: string }).gate_session_id
     const imageAccepted = await decide.call({
-      candidateId: imageId, gateSessionId: retrySession, outcome: 'accept', canWrite: 'writable',
+      candidateId: imageId, gateSessionId: retrySession, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
       validityKind: 'duration', validityHours: 1, reason: '可写'
     })
     expect(structuredOf(imageAccepted)).toMatchObject({ ok: true, status: 'pooled' })

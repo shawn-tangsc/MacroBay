@@ -37,6 +37,8 @@ export type CandidateContextPoolItem = Readonly<{
   validityState: CandidateValidityState
   enteredAt: number
   eventKey?: string
+  /** fresh 总分（缺失=未评分；0 是有效分）。 */
+  score?: number
 }>
 
 export type CandidateContextActiveItem = Readonly<{

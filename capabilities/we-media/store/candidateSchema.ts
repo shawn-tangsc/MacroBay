@@ -61,6 +61,17 @@ function candidateTableSql(tableName: string): string {
     gate_last_attempt_at  integer,
     idempotency_key       text,
     content_hash          text not null,
+    score_total           integer,
+    score_audience        integer,
+    score_hook            integer,
+    score_wallet          integer,
+    score_timing          integer,
+    score_source          integer,
+    score_writable        integer,
+    scored_at             integer,
+    score_content_hash    text,
+    score_version         integer,
+    score_origin          text,
     duplicate_of_candidate_id      text,
     supersedes_candidate_id        text,
     superseded_by_candidate_id     text,
@@ -135,6 +146,8 @@ export function createCandidateSchema(database: DatabaseSync): void {
         session_id        text,
         related_candidate_id text,
         relation          text check (relation in ('duplicate-of','supersedes','superseded-by')),
+        score_total       integer,
+        score_dims_json   text,
         decided_at        integer not null
       );
       create index if not exists we_media_candidate_decision_candidate
@@ -146,6 +159,13 @@ export function createCandidateSchema(database: DatabaseSync): void {
         used_at     integer,
         "trigger"   text not null
       );
+      create table if not exists we_media_candidate_score_batch (
+        batch_id    text primary key,
+        items_json  text not null,
+        created_at  integer not null,
+        expires_at  integer not null,
+        used_at     integer
+      );
       create table if not exists we_media_candidate_dedupe (
         key          text primary key,
         kind         text not null check (kind in ('url','title')),
@@ -154,6 +174,7 @@ export function createCandidateSchema(database: DatabaseSync): void {
       );
     `)
     migrateCandidateDedupeColumns(database)
+    migrateCandidateScoreColumns(database)
     database.exec('commit')
   } catch (error) {
     database.exec('rollback')
@@ -184,4 +205,42 @@ export function migrateCandidateDedupeColumns(database: DatabaseSync): void {
     ['related_candidate_id', 'text'],
     ['relation', "text check (relation in ('duplicate-of','supersedes','superseded-by'))"]
   ])
+}
+
+/** 旧库原地补评分列与补评批次表（§9.13，只加列/加表，不回填；旧行 score 为 null＝未评分）。 */
+export function migrateCandidateScoreColumns(database: DatabaseSync): void {
+  const addMissing = (table: string, columns: readonly (readonly [string, string])[]): void => {
+    const names = new Set((database.prepare(`pragma table_info(${table})`).all() as ReadonlyArray<Record<string, unknown>>)
+      .map((column) => String(column.name)))
+    if (names.size === 0) return
+    for (const [name, type] of columns) {
+      if (!names.has(name)) database.exec(`alter table ${table} add column ${name} ${type}`)
+    }
+  }
+  addMissing('we_media_candidate', [
+    ['score_total', 'integer'],
+    ['score_audience', 'integer'],
+    ['score_hook', 'integer'],
+    ['score_wallet', 'integer'],
+    ['score_timing', 'integer'],
+    ['score_source', 'integer'],
+    ['score_writable', 'integer'],
+    ['scored_at', 'integer'],
+    ['score_content_hash', 'text'],
+    ['score_version', 'integer'],
+    ['score_origin', 'text']
+  ])
+  addMissing('we_media_candidate_decision', [
+    ['score_total', 'integer'],
+    ['score_dims_json', 'text']
+  ])
+  database.exec(`
+    create table if not exists we_media_candidate_score_batch (
+      batch_id    text primary key,
+      items_json  text not null,
+      created_at  integer not null,
+      expires_at  integer not null,
+      used_at     integer
+    );
+  `)
 }

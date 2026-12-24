@@ -25,6 +25,7 @@ type EnrichRow = Readonly<{
   event_at: number | null
   status: CandidateStatus
   picked_post_id: string | null
+  gate_session_id: string | null
   content_hash: string
 }>
 
@@ -75,7 +76,7 @@ export function enrichCandidate(
     const row = database.prepare(
       `select id, pool, content_kind, text, title, url, image_ref, source_kind, source_ref,
               source_label, user_request, provider_kind, provider_id, event_at, status,
-              picked_post_id, content_hash
+              picked_post_id, gate_session_id, content_hash
          from we_media_candidate
         where ${clauses.join(' and ')}
         order by created_at asc, id asc limit 1`
@@ -90,9 +91,13 @@ export function enrichCandidate(
       database.exec('commit')
       return Object.freeze({ ok: false, reason: 'not-enrichable', currentStatus: row.status })
     }
+    if (row.status === 'pending_gate' && row.gate_session_id !== null) {
+      database.exec('commit')
+      return Object.freeze({ ok: false, reason: 'not-enrichable', currentStatus: row.status, detail: 'gate-in-flight' })
+    }
     if (requeueRequested) {
       const already = database.prepare(
-        `select 1 as hit from we_media_candidate_decision where candidate_id = ? and kind = 'recheck' limit 1`
+        `select 1 as hit from we_media_candidate_decision where candidate_id = ? and reason = 'worthy-recheck' limit 1`
       ).get(row.id) as { hit: number } | undefined
       if (already !== undefined) {
         database.exec('commit')
@@ -127,6 +132,9 @@ export function enrichCandidate(
       const changed = database.prepare(
         `update we_media_candidate
             set text = ?, title = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?,
+                score_total = null, score_audience = null, score_hook = null, score_wallet = null,
+                score_timing = null, score_source = null, score_writable = null, scored_at = null,
+                score_content_hash = null, score_version = null, score_origin = null,
                 status = 'pending_gate', status_reason = null, status_by = null, status_at = null,
                 can_write = 'writable', validity_kind = 'none', validity_hours = null, valid_until = null,
                 validity_reason = null, judged_at = null, expired_at = null,
@@ -146,11 +154,48 @@ export function enrichCandidate(
       database.exec('commit')
       return Object.freeze({ ok: true, id: row.id, updated: true, requeued: true })
     }
-    database.prepare(
-      `update we_media_candidate
-          set text = ?, title = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?
-        where id = ? and status in ('pending_gate','pooled','gate_failed') and picked_post_id is null`
-    ).run(nextText, nextTitle, nextSourceLabel, nextEventAt, nextHash, nowMs, row.id)
+    if (row.status === 'pooled') {
+      const changed = database.prepare(
+        `update we_media_candidate
+            set text = ?, title = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?,
+                score_total = null, score_audience = null, score_hook = null, score_wallet = null,
+                score_timing = null, score_source = null, score_writable = null, scored_at = null,
+                score_content_hash = null, score_version = null, score_origin = null,
+                status = 'pending_gate', status_reason = null, status_by = null, status_at = null,
+                can_write = 'writable', validity_kind = 'none', validity_hours = null, valid_until = null,
+                validity_reason = null, judged_at = null, expired_at = null,
+                gate_session_id = null, gate_claimed_at = null, gate_attempts = 0,
+                gate_last_error = null, gate_last_attempt_at = null
+          where id = ? and status = 'pooled' and picked_post_id is null`
+      ).run(nextText, nextTitle, nextSourceLabel, nextEventAt, nextHash, nowMs, row.id)
+      if (Number(changed.changes) !== 1) {
+        database.exec('rollback')
+        return Object.freeze({ ok: false, reason: 'not-enrichable', currentStatus: row.status })
+      }
+      database.prepare(
+        `insert into we_media_candidate_decision (
+          candidate_id, kind, from_status, to_status, outcome, reason, decided_by_kind, decided_by, decided_at
+        ) values (?, 'recheck', 'pooled', 'pending_gate', 'content-updated', 'content-updated', 'system', 'candidate-enrich', ?)`
+      ).run(row.id, nowMs)
+      database.exec('commit')
+      return Object.freeze({ ok: true, id: row.id, updated: true, requeued: true })
+    }
+    if (row.status === 'pending_gate') {
+      database.prepare(
+        `update we_media_candidate
+            set text = ?, title = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?,
+                score_total = null, score_audience = null, score_hook = null, score_wallet = null,
+                score_timing = null, score_source = null, score_writable = null, scored_at = null,
+                score_content_hash = null, score_version = null, score_origin = null
+          where id = ? and status in ('pending_gate','gate_failed') and picked_post_id is null`
+      ).run(nextText, nextTitle, nextSourceLabel, nextEventAt, nextHash, nowMs, row.id)
+    } else {
+      database.prepare(
+        `update we_media_candidate
+            set text = ?, title = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?
+          where id = ? and status in ('pending_gate','gate_failed') and picked_post_id is null`
+      ).run(nextText, nextTitle, nextSourceLabel, nextEventAt, nextHash, nowMs, row.id)
+    }
     database.exec('commit')
     return Object.freeze({ ok: true, id: row.id, updated: true })
   } catch (error) {

@@ -58,7 +58,7 @@ function pooled(
   const claimed = store.claimNextPendingGate(`sess-${key}`)
   expect(claimed?.candidate.id).toBe(id)
   expect(store.decideCandidate({
-    candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', canWrite: 'writable',
+    candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
     validityKind: validity.validUntil === undefined ? 'none' : 'until_next_release',
     ...(validity.validUntil === undefined ? {} : { validUntil: validity.validUntil }),
     reason: '可写'

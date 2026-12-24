@@ -51,7 +51,7 @@ function decisionCountOf(database: DatabaseSync, id: string): number {
 }
 
 describe('候选窄写口 enrichCandidate（§13 后到解读补写）', () => {
-  it('pending_gate/pooled 可补写 title/text/sourceLabel/eventAt/contentHash；不改 id/状态/decision/占用/picked', () => {
+  it('pending_gate 无会话可补写（在途跳过）；pooled 内容变清分并 recheck 重入初读', () => {
     const { database, store, state } = seeded()
     const pendingId = submitted(store)
     claim(database, pendingId, 'sess-pending')
@@ -59,6 +59,15 @@ describe('候选窄写口 enrichCandidate（§13 后到解读补写）', () => {
     const decisions = decisionCountOf(database, pendingId)
     const enrichedText = '#话题（币安广场热榜第 1 名 · 浏览 1,000）\n\n解读原话\n\n发帖理由'
     state.now = NOW + HOUR
+    expect(store.enrichCandidate({
+      idempotencyKey: 'hot-topic:topic-a',
+      sourceRef: 'square-hot-topic:topic-a',
+      text: enrichedText,
+      title: '#话题（更新）',
+      sourceLabel: '#话题（更新）',
+      eventAt: state.now
+    })).toMatchObject({ ok: false, reason: 'not-enrichable', currentStatus: 'pending_gate', detail: 'gate-in-flight' })
+    database.prepare('update we_media_candidate set gate_session_id = null where id = ?').run(pendingId)
     const result = store.enrichCandidate({
       idempotencyKey: 'hot-topic:topic-a',
       sourceRef: 'square-hot-topic:topic-a',
@@ -70,7 +79,7 @@ describe('候选窄写口 enrichCandidate（§13 后到解读补写）', () => {
     expect(result).toEqual({ ok: true, id: pendingId, updated: true })
     const after = rowOf(database, pendingId)
     expect(after).toMatchObject({
-      id: pendingId, status: 'pending_gate', gate_session_id: 'sess-pending',
+      id: pendingId, status: 'pending_gate', gate_session_id: null,
       text: enrichedText, title: '#话题（更新）', source_label: '#话题（更新）', event_at: state.now
     })
     expect(after.content_hash).not.toBe(before.content_hash)
@@ -86,11 +95,16 @@ describe('候选窄写口 enrichCandidate（§13 后到解读补写）', () => {
     })
     claim(database, pooledId, 'sess-pooled')
     expect(store.decideCandidate({
-      candidateId: pooledId, sessionId: 'sess-pooled', outcome: 'accept', canWrite: 'writable', validityKind: 'none'
+      candidateId: pooledId, sessionId: 'sess-pooled', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none'
     })).toEqual({ ok: true, status: 'pooled' })
     expect(store.enrichCandidate({ sourceRef: 'square-hot-topic:pooled', text: '再次补写' }))
-      .toEqual({ ok: true, id: pooledId, updated: true })
-    expect(rowOf(database, pooledId)).toMatchObject({ status: 'pooled', text: '再次补写' })
+      .toEqual({ ok: true, id: pooledId, updated: true, requeued: true })
+    expect(rowOf(database, pooledId)).toMatchObject({
+      status: 'pending_gate', text: '再次补写', score_total: null, score_content_hash: null
+    })
+    expect(store.candidateDetail(pooledId)?.recentDecision).toMatchObject({
+      kind: 'recheck', fromStatus: 'pooled', toStatus: 'pending_gate', outcome: 'content-updated'
+    })
     expect(rowOf(database, pooledId).picked_post_id).toBeNull()
   })
 
@@ -134,7 +148,7 @@ describe('候选窄写口 enrichCandidate（§13 后到解读补写）', () => {
     })
     claim(database, id, 'sess-r1')
     expect(store.decideCandidate({
-      candidateId: id, sessionId: 'sess-r1', outcome: 'reject', canWrite: 'unwritable', validityKind: 'none', reason: '当时不写'
+      candidateId: id, sessionId: 'sess-r1', outcome: 'reject', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'unwritable', validityKind: 'none', reason: '当时不写'
     })).toEqual({ ok: true, status: 'rejected' })
     const before = rowOf(database, id)
     expect(store.enrichCandidate({
@@ -156,7 +170,7 @@ describe('候选窄写口 enrichCandidate（§13 后到解读补写）', () => {
     // 再判不写：已用过这一次例外，不再重排队。
     claim(database, id, 'sess-r2')
     expect(store.decideCandidate({
-      candidateId: id, sessionId: 'sess-r2', outcome: 'reject', canWrite: 'unwritable', validityKind: 'none', reason: '还是不看'
+      candidateId: id, sessionId: 'sess-r2', outcome: 'reject', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'unwritable', validityKind: 'none', reason: '还是不看'
     })).toEqual({ ok: true, status: 'rejected' })
     expect(store.enrichCandidate({
       idempotencyKey: 'hot-topic:rejected', sourceRef: 'square-hot-topic:rejected', text: '又一轮解读', requeueRejected: true

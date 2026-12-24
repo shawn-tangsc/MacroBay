@@ -1,0 +1,187 @@
+import { DatabaseSync } from 'node:sqlite'
+
+import { describe, expect, it } from 'vitest'
+
+import { scoreTotalOf, validateScoreDims } from './candidateScore'
+import { createPublishBoardStore } from './publishBoardStore'
+
+const NOW = 20_000_000_000
+const SCORE = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
+
+function seeded() {
+  const database = new DatabaseSync(':memory:')
+  const state = { now: NOW }
+  const store = createPublishBoardStore(database, () => state.now)
+  return { database, store, state }
+}
+
+function submit(store: ReturnType<typeof createPublishBoardStore>, key: string): string {
+  const result = store.submitCandidate({
+    pool: 'material', contentKind: 'text', text: `候选 ${key}`,
+    providerKind: 'agent', providerId: 'zodiac-monkey', providerLabel: '申猴',
+    sourceKind: 'analysis', sourceRef: `square-hot-topic:${key}`, sourceLabel: key,
+    idempotencyKey: `hot-topic:${key}`
+  })
+  if (!result.ok) throw new Error(result.detail)
+  return result.candidate.id
+}
+
+function claimed(store: ReturnType<typeof createPublishBoardStore>, key: string): { id: string; session: string } {
+  const id = submit(store, key)
+  const session = `sess-${key}`
+  const claim = store.claimNextPendingGate(session)
+  expect(claim?.candidate.id).toBe(id)
+  return { id, session }
+}
+
+function rowOf(database: DatabaseSync, id: string): Record<string, unknown> {
+  return database.prepare('select * from we_media_candidate where id = ?').get(id) as Record<string, unknown>
+}
+
+describe('§9.13 候选评分：公式/校验/初评落库/fresh/enrich 清分与重初评', () => {
+  it('总分公式四舍五入、0 分有效；六维形状/整数/越界具名拒绝', () => {
+    expect(scoreTotalOf({ audience: 0, hook: 0, wallet: 0, timing: 0, source: 0, writable: 0 })).toBe(0)
+    expect(scoreTotalOf({ audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 })).toBe(100)
+    expect(scoreTotalOf(SCORE)).toBe(70)
+    expect(scoreTotalOf({ audience: 1, hook: 1, wallet: 1, timing: 1, source: 1, writable: 1 })).toBe(30)
+    expect(validateScoreDims(SCORE)).toEqual({ ok: true, dims: SCORE })
+    expect(validateScoreDims({ ...SCORE, audience: 6 })).toEqual({ ok: false, detail: 'score.audience' })
+    expect(validateScoreDims({ ...SCORE, hook: 1.5 })).toEqual({ ok: false, detail: 'score.hook' })
+    expect(validateScoreDims({ ...SCORE, timing: -1 })).toEqual({ ok: false, detail: 'score.timing' })
+    const { source: _source, ...missing } = SCORE
+    expect(validateScoreDims(missing)).toEqual({ ok: false, detail: 'score.source' })
+    expect(validateScoreDims(null)).toEqual({ ok: false, detail: 'score' })
+  })
+
+  it('accept/reject 必填合法六维：缺分/越界 invalid-shape 不改状态、不耗会话；failed 不打分', () => {
+    const { database, store } = seeded()
+    const { id, session } = claimed(store, 's1')
+    expect(store.decideCandidate({
+      candidateId: id, sessionId: session, outcome: 'accept', canWrite: 'writable', validityKind: 'none'
+    })).toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'score' })
+    expect(store.decideCandidate({
+      candidateId: id, sessionId: session, outcome: 'accept', canWrite: 'writable', validityKind: 'none', score: { ...SCORE, hook: 4 }
+    })).toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'score.hook' })
+    expect(store.candidateDetail(id)).toMatchObject({ status: 'pending_gate', scoreFresh: false })
+    expect(rowOf(database, id)).toMatchObject({ gate_session_id: session, score_total: null })
+    expect(store.decideCandidate({
+      candidateId: id, sessionId: session, outcome: 'accept', canWrite: 'writable', validityKind: 'none', score: SCORE
+    })).toEqual({ ok: true, status: 'pooled' })
+    expect(rowOf(database, id)).toMatchObject({
+      score_total: 70, score_audience: 4, score_hook: 2, score_wallet: 2, score_timing: 2,
+      score_source: 2, score_writable: 2, score_content_hash: rowOf(database, id).content_hash,
+      score_version: 1, score_origin: 'gate', scored_at: NOW
+    })
+    expect(store.candidateDetail(id)).toMatchObject({
+      scoreFresh: true,
+      score: { total: 70, audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2, origin: 'gate', scoredAt: NOW }
+    })
+    expect(store.candidateDetail(id)?.recentDecision).toMatchObject({
+      kind: 'gate', outcome: 'accept', scoreTotal: 70, scoreDims: SCORE
+    })
+    expect(store.candidateBoard().pools.material.items.find((row) => row.id === id)?.score).toBe(70)
+
+    const rejected = claimed(store, 's2')
+    expect(store.decideCandidate({
+      candidateId: rejected.id, sessionId: rejected.session, outcome: 'reject', canWrite: 'unwritable', validityKind: 'none',
+      reason: '不写', score: { audience: 0, hook: 0, wallet: 0, timing: 0, source: 0, writable: 0 }
+    })).toEqual({ ok: true, status: 'rejected' })
+    expect(rowOf(database, rejected.id)).toMatchObject({ score_total: 0, score_origin: 'gate' })
+    expect(store.candidateDetail(rejected.id)).toMatchObject({
+      status: 'rejected', scoreFresh: true, score: { total: 0 }
+    })
+    expect(store.candidateBoard().pools.material.items.some((row) => row.id === rejected.id)).toBe(false)
+
+    const failed = claimed(store, 's3')
+    expect(store.decideCandidate({
+      candidateId: failed.id, sessionId: failed.session, outcome: 'failed', reason: '读不到', score: { bogus: true }
+    })).toEqual({ ok: true, status: 'gate_failed' })
+    expect(rowOf(database, failed.id)).toMatchObject({
+      score_total: null, score_audience: null, score_content_hash: null, score_origin: null
+    })
+    expect(store.candidateDetail(failed.id)?.recentDecision).toMatchObject({ kind: 'gate', outcome: 'failed' })
+    expect(store.candidateDetail(failed.id)?.recentDecision?.scoreTotal).toBeUndefined()
+  })
+
+  it('只认 fresh 分：content_hash 变了旧分不出现、卡片未评分；enrich 规则按状态清分/排队', () => {
+    const { database, store, state } = seeded()
+    const { id, session } = claimed(store, 'fresh')
+    expect(store.decideCandidate({
+      candidateId: id, sessionId: session, outcome: 'accept', canWrite: 'writable', validityKind: 'none', score: SCORE
+    })).toEqual({ ok: true, status: 'pooled' })
+    database.prepare("update we_media_candidate set content_hash = 'changed-hash' where id = ?").run(id)
+    expect(store.candidateDetail(id)).toMatchObject({ scoreFresh: false })
+    expect(store.candidateDetail(id)?.score).toBeUndefined()
+    expect(store.candidateBoard().pools.material.items.find((row) => row.id === id)?.score).toBeUndefined()
+
+    // 恢复 fresh，模拟池内候选内容变更（enrich）：清分 + pooled→pending_gate + recheck/requeue。
+    database.prepare('update we_media_candidate set content_hash = score_content_hash where id = ?').run(id)
+    expect(store.candidateDetail(id)?.scoreFresh).toBe(true)
+    state.now = NOW + 1_000
+    expect(store.enrichCandidate({ idempotencyKey: 'hot-topic:fresh', text: '热点新解读' })).toEqual({
+      ok: true, id, updated: true, requeued: true
+    })
+    expect(rowOf(database, id)).toMatchObject({
+      status: 'pending_gate', text: '热点新解读', score_total: null, score_audience: null,
+      score_content_hash: null, score_origin: null, valid_until: null, gate_session_id: null
+    })
+    expect(store.candidateDetail(id)?.recentDecision).toMatchObject({
+      kind: 'recheck', fromStatus: 'pooled', toStatus: 'pending_gate', outcome: 'content-updated', decidedBy: 'candidate-enrich'
+    })
+    expect(store.candidateBoard().pools.material.items.some((row) => row.id === id)).toBe(false)
+  })
+
+  it('enrich：在途 pending_gate 暂不补写（下轮再试）；无会话 pending_gate 改内容并清分，不排队不写 recheck', () => {
+    const { database, store, state } = seeded()
+    const inflight = claimed(store, 'inflight')
+    database.prepare("update we_media_candidate set score_total = 50, score_content_hash = content_hash where id = ?").run(inflight.id)
+    expect(store.enrichCandidate({ idempotencyKey: 'hot-topic:inflight', text: '新内容' })).toMatchObject({
+      ok: false, reason: 'not-enrichable', currentStatus: 'pending_gate', detail: 'gate-in-flight'
+    })
+    expect(rowOf(database, inflight.id)).toMatchObject({ text: '候选 inflight', score_total: 50 })
+    expect((database.prepare('select count(*) as n from we_media_candidate_decision where candidate_id = ?').get(inflight.id) as { n: number }).n).toBe(1)
+
+    const idle = claimed(store, 'idle')
+    database.prepare("update we_media_candidate set gate_session_id = null, score_total = 50, score_content_hash = content_hash where id = ?").run(idle.id)
+    state.now = NOW + 2_000
+    expect(store.enrichCandidate({ idempotencyKey: 'hot-topic:idle', text: '无会话新内容' })).toEqual({
+      ok: true, id: idle.id, updated: true
+    })
+    expect(rowOf(database, idle.id)).toMatchObject({
+      status: 'pending_gate', text: '无会话新内容', score_total: null, score_content_hash: null
+    })
+    expect((database.prepare('select count(*) as n from we_media_candidate_decision where candidate_id = ?').get(idle.id) as { n: number }).n).toBe(1)
+  })
+
+  it('旧库迁移只加评分列/批次表：旧行 score 保持 null（未评分不补 0）', () => {
+    const database = new DatabaseSync(':memory:')
+    database.exec(`create table we_media_candidate (
+      id text primary key, pool text not null, content_kind text not null, text text not null default '',
+      url text, image_ref text, image_state text not null default 'none', image_error text, title text,
+      source_kind text not null, source_ref text, source_label text, source_published_at integer, user_request text,
+      provider_kind text not null, provider_id text not null, provider_label text not null, event_at integer,
+      entered_at integer not null, created_at integer not null, updated_at integer not null,
+      status text not null, status_reason text, status_by text, status_at integer,
+      can_write text not null default 'writable', validity_kind text not null default 'none', validity_hours integer,
+      valid_until integer, validity_reason text, judged_at integer, expired_at integer, picked_post_id text,
+      picked_by text, picked_at integer, used_at integer, gate_session_id text, gate_claimed_at integer,
+      gate_attempts integer not null default 0, gate_last_error text, gate_last_attempt_at integer,
+      idempotency_key text, content_hash text not null
+    )`)
+    database.prepare(`insert into we_media_candidate (
+      id, pool, content_kind, text, source_kind, provider_kind, provider_id, provider_label,
+      entered_at, created_at, updated_at, status, can_write, validity_kind, gate_attempts, content_hash
+    ) values ('old-1','material','text','旧候选','unknown','agent','monkey','申猴',1,1,1,'pooled','writable','none',0,'h1')`).run()
+    const store = createPublishBoardStore(database, () => NOW)
+    const columns = (database.prepare('pragma table_info(we_media_candidate)').all() as Array<{ name: string }>).map((c) => c.name)
+    expect(columns).toContain('score_total')
+    expect(columns).toContain('score_origin')
+    expect((database.prepare('pragma table_info(we_media_candidate_decision)').all() as Array<{ name: string }>).map((c) => c.name))
+      .toContain('score_dims_json')
+    expect((database.prepare("select name from sqlite_master where type='table' and name='we_media_candidate_score_batch'").get() as { name?: string } | undefined)?.name)
+      .toBe('we_media_candidate_score_batch')
+    expect(store.candidateDetail('old-1')).toMatchObject({ status: 'pooled', scoreFresh: false })
+    expect(store.candidateDetail('old-1')?.score).toBeUndefined()
+    expect(store.candidateBoard().pools.material.items.find((row) => row.id === 'old-1')?.score).toBeUndefined()
+  })
+})

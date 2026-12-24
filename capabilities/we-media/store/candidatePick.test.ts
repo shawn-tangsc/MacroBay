@@ -45,7 +45,7 @@ function pooled(
   const decision = store.decideCandidate({
     candidateId: id,
     sessionId: `sess-${key}`,
-    outcome: 'accept',
+    outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 },
     canWrite: 'writable',
     validityKind: validity.validUntil === undefined ? 'none' : 'until_next_release',
     ...(validity.validUntil === undefined ? {} : { validUntil: validity.validUntil }),
@@ -77,7 +77,7 @@ describe('S4 候选挑选：pickPass 与 pooled→picked', () => {
     const v = pooled(database, s2, st2, 'v', { pool: 'view' })
     const rejectedId = submitted(s2, st2, 'rej')
     database.prepare('update we_media_candidate set gate_session_id = ? where id = ?').run('sess-rej', rejectedId)
-    s2.decideCandidate({ candidateId: rejectedId, sessionId: 'sess-rej', outcome: 'reject', canWrite: 'unwritable', validityKind: 'none', reason: '不值' })
+    s2.decideCandidate({ candidateId: rejectedId, sessionId: 'sess-rej', outcome: 'reject', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'unwritable', validityKind: 'none', reason: '不值' })
     const pass = s2.issuePickPass('gate-accept')
     const listed = s2.pickableCandidates(pass.pass)
     expect(listed).toMatchObject({ ok: true, counts: { material: 1, view: 1 } })
@@ -100,7 +100,7 @@ describe('S4 候选挑选：pickPass 与 pooled→picked', () => {
     const view = pooled(database, store, state, 'view', { pool: 'view', userRequest: '用户原话' })
     const rejected = submitted(store, state, 'rejected')
     database.prepare('update we_media_candidate set gate_session_id = ? where id = ?').run('sess-rejected', rejected)
-    store.decideCandidate({ candidateId: rejected, sessionId: 'sess-rejected', outcome: 'reject', canWrite: 'unwritable', validityKind: 'none', reason: '不值' })
+    store.decideCandidate({ candidateId: rejected, sessionId: 'sess-rejected', outcome: 'reject', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'unwritable', validityKind: 'none', reason: '不值' })
     const pass = store.issuePickPass('gate-accept')
 
     expect(store.pickCandidates({ pickPass: 'missing', primaryMaterialId: primary })).toEqual({ ok: false, reason: 'pass-missing' })

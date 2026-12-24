@@ -158,6 +158,7 @@ export function readCandidateContext(
         status: 'pooled' as const,
         validityState: row.validityState,
         enteredAt: row.enteredAt,
+        ...(row.score === undefined ? {} : { score: row.score }),
         ...(row.eventKey === undefined ? {} : { eventKey: row.eventKey })
       })
       const poolCursor = cursor !== undefined && cursor.s === 'pool' ? cursor : undefined

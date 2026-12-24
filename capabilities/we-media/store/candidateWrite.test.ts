@@ -72,15 +72,15 @@ describe('S3 候选唯一写口（submit/decide/discard/retry/expire）', () => 
     const id = submitted(store)
     claim(database, id)
 
-    const invalid = store.decideCandidate({ candidateId: id, sessionId: 'sess-1', outcome: 'accept', canWrite: 'unwritable', validityKind: 'none' })
+    const invalid = store.decideCandidate({ candidateId: id, sessionId: 'sess-1', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'unwritable', validityKind: 'none' })
     expect(invalid).toMatchObject({ ok: false, reason: 'invalid-shape' })
-    const badHours = store.decideCandidate({ candidateId: id, sessionId: 'sess-1', outcome: 'accept', canWrite: 'writable', validityKind: 'duration' })
+    const badHours = store.decideCandidate({ candidateId: id, sessionId: 'sess-1', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'duration' })
     expect(badHours).toMatchObject({ ok: false, reason: 'invalid-shape' })
-    const badSession = store.decideCandidate({ candidateId: id, sessionId: 'sess-other', outcome: 'accept', canWrite: 'writable', validityKind: 'none' })
+    const badSession = store.decideCandidate({ candidateId: id, sessionId: 'sess-other', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none' })
     expect(badSession).toMatchObject({ ok: false, reason: 'session-mismatch' })
 
     const decided = store.decideCandidate({
-      candidateId: id, sessionId: 'sess-1', outcome: 'accept', canWrite: 'writable',
+      candidateId: id, sessionId: 'sess-1', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
       validityKind: 'duration', validityHours: 24, reason: '可以写'
     })
     expect(decided).toEqual({ ok: true, status: 'pooled' })
@@ -93,10 +93,10 @@ describe('S3 候选唯一写口（submit/decide/discard/retry/expire）', () => 
     expect(detail.recentDecision).toMatchObject({ kind: 'gate', outcome: 'accept', sessionId: 'sess-1' })
     expect(detail.decisions.map((entry) => entry.kind)).toEqual(['submit', 'gate'])
     expect(store.decideCandidate({
-      candidateId: id, sessionId: 'sess-1', outcome: 'accept', canWrite: 'writable', validityKind: 'none'
+      candidateId: id, sessionId: 'sess-1', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none'
     })).toEqual({ ok: true, status: 'pooled', idempotent: true })
     expect(store.decideCandidate({
-      candidateId: id, sessionId: 'sess-1', outcome: 'reject', canWrite: 'unwritable', validityKind: 'none', reason: '改判'
+      candidateId: id, sessionId: 'sess-1', outcome: 'reject', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'unwritable', validityKind: 'none', reason: '改判'
     })).toMatchObject({ ok: false, reason: 'conflict', currentStatus: 'pooled' })
   })
 
@@ -105,12 +105,12 @@ describe('S3 候选唯一写口（submit/decide/discard/retry/expire）', () => 
     const releaseId = submitted(store, { idempotencyKey: 'release' })
     claim(database, releaseId)
     expect(store.decideCandidate({
-      candidateId: releaseId, sessionId: 'sess-1', outcome: 'accept', canWrite: 'writable',
+      candidateId: releaseId, sessionId: 'sess-1', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
       validityKind: 'until_next_release', validityHours: 12 as never, reason: '至下次公布'
     })).toMatchObject({ ok: false, reason: 'invalid-shape' })
     const until = NOW + 6 * HOUR
     expect(store.decideCandidate({
-      candidateId: releaseId, sessionId: 'sess-1', outcome: 'accept', canWrite: 'writable',
+      candidateId: releaseId, sessionId: 'sess-1', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
       validityKind: 'until_next_release', validUntil: until
     })).toEqual({ ok: true, status: 'pooled' })
     expect(store.candidateDetail(releaseId)?.validUntil).toBe(until)
@@ -118,17 +118,17 @@ describe('S3 候选唯一写口（submit/decide/discard/retry/expire）', () => 
     const noneId = submitted(store, { idempotencyKey: 'none' })
     claim(database, noneId)
     expect(store.decideCandidate({
-      candidateId: noneId, sessionId: 'sess-1', outcome: 'accept', canWrite: 'writable', validityKind: 'none'
+      candidateId: noneId, sessionId: 'sess-1', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none'
     })).toEqual({ ok: true, status: 'pooled' })
     expect(store.candidateDetail(noneId)?.validUntil).toBeUndefined()
 
     const rejectId = submitted(store, { idempotencyKey: 'reject' })
     claim(database, rejectId)
     expect(store.decideCandidate({
-      candidateId: rejectId, sessionId: 'sess-1', outcome: 'reject', canWrite: 'unwritable', validityKind: 'none'
+      candidateId: rejectId, sessionId: 'sess-1', outcome: 'reject', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'unwritable', validityKind: 'none'
     })).toMatchObject({ ok: false, reason: 'invalid-shape' })
     expect(store.decideCandidate({
-      candidateId: rejectId, sessionId: 'sess-1', outcome: 'reject', canWrite: 'unwritable', validityKind: 'none', reason: '不写'
+      candidateId: rejectId, sessionId: 'sess-1', outcome: 'reject', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'unwritable', validityKind: 'none', reason: '不写'
     })).toEqual({ ok: true, status: 'rejected' })
     expect(store.candidateDetail(rejectId)).toMatchObject({
       status: 'rejected', canWrite: 'unwritable', validityKind: 'none', validityState: 'not_stored', writable: false
@@ -159,7 +159,7 @@ describe('S3 候选唯一写口（submit/decide/discard/retry/expire）', () => 
 
     const pooledId = submitted(store, { idempotencyKey: 'discard-pooled' })
     claim(database, pooledId)
-    store.decideCandidate({ candidateId: pooledId, sessionId: 'sess-1', outcome: 'accept', canWrite: 'writable', validityKind: 'none' })
+    store.decideCandidate({ candidateId: pooledId, sessionId: 'sess-1', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none' })
     database.prepare(`update we_media_candidate set status = 'picked', picked_post_id = 'post-1' where id = ?`).run(pooledId)
     expect(store.discardCandidate({ candidateId: pooledId, reason: '用户丢弃' })).toMatchObject({ ok: false, reason: 'conflict', currentStatus: 'picked' })
   })
@@ -170,7 +170,7 @@ describe('S3 候选唯一写口（submit/decide/discard/retry/expire）', () => 
       const id = submitted(store, { idempotencyKey: key })
       claim(database, id, `sess-${key}`)
       expect(store.decideCandidate({
-        candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', canWrite: 'writable',
+        candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
         validityKind: 'until_next_release', validUntil
       })).toEqual({ ok: true, status: 'pooled' })
       return id
@@ -179,7 +179,7 @@ describe('S3 候选唯一写口（submit/decide/discard/retry/expire）', () => 
     const futureId = make('future', NOW + 10 * HOUR)
     const noneId = submitted(store, { idempotencyKey: 'none-expire' })
     claim(database, noneId, 'sess-none-expire')
-    store.decideCandidate({ candidateId: noneId, sessionId: 'sess-none-expire', outcome: 'accept', canWrite: 'writable', validityKind: 'none' })
+    store.decideCandidate({ candidateId: noneId, sessionId: 'sess-none-expire', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none' })
     const pickedId = make('picked', NOW + HOUR)
     database.prepare(`update we_media_candidate set status = 'picked', picked_post_id = 'post-1' where id = ?`).run(pickedId)
     const usedId = make('used', NOW + HOUR)

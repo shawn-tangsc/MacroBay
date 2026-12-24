@@ -60,6 +60,8 @@ export type CandidateDecideInput = Readonly<{
   duplicateOf?: string
   /** 同一事件新进展：只许 outcome='accept'；指向被替换的 pooled 候选 id。 */
   supersedesId?: string
+  /** 初评六维评分（accept/reject 必填；failed 不评忽略）。 */
+  score?: unknown
 }>
 
 export type CandidateDecideResult =

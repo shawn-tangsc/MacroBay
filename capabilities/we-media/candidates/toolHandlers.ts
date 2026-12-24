@@ -290,6 +290,9 @@ export async function handleDecidePostCandidate(
   const supersedesId = textOf(input.supersedesId)
   if (input.duplicateOf !== undefined && duplicateOf === undefined) return toolShapeError('duplicateOf')
   if (input.supersedesId !== undefined && supersedesId === undefined) return toolShapeError('supersedesId')
+  if (input.score !== undefined && (input.score === null || typeof input.score !== 'object' || Array.isArray(input.score))) {
+    return toolShapeError('score')
+  }
   const port = currentCandidateToolPort()
   if (port === undefined) return Object.freeze({ ok: false, reason: 'candidates-not-wired' })
   return port.decideCandidate({
@@ -303,6 +306,7 @@ export async function handleDecidePostCandidate(
     ...(reason === undefined ? {} : { reason }),
     ...(duplicateOf === undefined ? {} : { duplicateOf }),
     ...(supersedesId === undefined ? {} : { supersedesId }),
+    ...(input.score === undefined ? {} : { score: input.score }),
     // 工具只放进巳蛇白名单；记录署名固定 zodiac-snake，不由工具入参改。
     decidedBy: 'zodiac-snake'
   })
