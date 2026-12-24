@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement, type UIEvent } from 'react'
 
 import { LoadingState } from '@platform/ui/components/loading'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
@@ -107,7 +107,8 @@ function useMonkeyQueues(): Readonly<{ view: MonkeyHandoffQueuesView | undefined
 /**
  * 事件队列（两栏设计稿，2026-12-25 按设计稿还原）：
  * 左栏「日程事件」= 丑牛未来 7 天一级 + FOMC；右栏「突发」= 申猴确认突发 + 线索。
- * 两栏各带头像与来源，各先显示 3 条，超过时给「展开…全部 N 条」；空态行不渲染，读不到给错误 + 重试。
+ * 两栏是两张内部卡片，各带头像与标题；每批 3 条，滚动到底部继续加载下一批（同移动端信息流）。
+ * 空态行不渲染，读不到给错误 + 重试。
  */
 export function DragonWorkbenchQueueLive(): ReactElement {
   const timeZone = useShellTimeZone()
@@ -126,14 +127,31 @@ export function DragonWorkbenchQueueLive(): ReactElement {
     : []
   const monkeyEvents = monkey.view?.state === 'available' ? monkey.view.eventQueue : []
   const monkeyLeads = monkey.view?.state === 'available' ? monkey.view.leadQueue : []
-  const [scheduledExpanded, setScheduledExpanded] = useState(false)
-  const [breakingExpanded, setBreakingExpanded] = useState(false)
+  const [scheduledShown, setScheduledShown] = useState(3)
+  const [breakingShown, setBreakingShown] = useState(3)
+  const scheduledListRef = useRef<HTMLDivElement | null>(null)
+  const breakingListRef = useRef<HTMLDivElement | null>(null)
   const breaking = [
     ...monkeyEvents.map((work) => ({ key: `event:${work.eventKey}`, kind: 'event' as const, work, at: Date.parse(work.confirmedAt ?? work.firstSeenAt) })),
     ...monkeyLeads.map((work) => ({ key: `lead:${work.eventKey}`, kind: 'lead' as const, work, at: Date.parse(work.firstSeenAt) }))
   ].sort((left, right) => (Number.isFinite(right.at) ? right.at : 0) - (Number.isFinite(left.at) ? left.at : 0))
-  const shownScheduled = scheduledExpanded ? rows : rows.slice(0, 3)
-  const shownBreaking = breakingExpanded ? breaking : breaking.slice(0, 3)
+  const shownScheduled = rows.slice(0, scheduledShown)
+  const shownBreaking = breaking.slice(0, breakingShown)
+  const onScrollMore = (event: UIEvent<HTMLDivElement>, total: number, setShown: (update: (value: number) => number) => void): void => {
+    const list = event.currentTarget
+    if (list.scrollTop + list.clientHeight < list.scrollHeight - 24) return
+    setShown((value) => Math.min(Math.max(total, 3), value + 3))
+  }
+  // 列表还没滚动条却仍有未显示的条目时（卡片还有空位），自动再放一批；
+  // 这样不会出现“第三条以下还有内容，但没得滚、也触发不了加载”。
+  useEffect(() => {
+    const fill = (list: HTMLDivElement | null, shown: number, total: number, setShown: (update: (value: number) => number) => void): void => {
+      if (list === null || shown >= total || list.clientHeight === 0) return
+      if (list.scrollHeight <= list.clientHeight + 4) setShown((value) => Math.min(total, value + 3))
+    }
+    fill(scheduledListRef.current, scheduledShown, rows.length, setScheduledShown)
+    fill(breakingListRef.current, breakingShown, breaking.length, setBreakingShown)
+  }, [scheduledShown, breakingShown, rows.length, breaking.length])
 
   return (
     <>
@@ -143,9 +161,8 @@ export function DragonWorkbenchQueueLive(): ReactElement {
           <div className="q-h q-col-h">
             <span className="av sm"><img data-agent-avatar="ox" src={oxHeadUrl} alt="" /></span>
             <b>日程事件</b>
-            <span>丑牛 · 美国一级</span>
           </div>
-          <div className="q-list">
+          <div className="q-list" ref={scheduledListRef} onScroll={(event) => onScrollMore(event, rows.length, setScheduledShown)}>
             {view.state === 'loading' ? <LoadingState label="读取中" minHeight={40} /> : null}
             {view.state === 'unavailable' ? (
               <p className="q-sub">日程事件拿不到（{view.failureCode}）<button className="go" type="button" onClick={reload}>再试一次</button></p>
@@ -161,20 +178,14 @@ export function DragonWorkbenchQueueLive(): ReactElement {
                 </div>
               )
             })}
-            {rows.length > 3 ? (
-              <button className="q-more-btn" type="button" onClick={() => setScheduledExpanded((value) => !value)}>
-                {scheduledExpanded ? '收起' : `展开未来 7 天全部 ${rows.length} 条`}
-              </button>
-            ) : null}
           </div>
         </div>
         <div className="q-col">
           <div className="q-h q-col-h">
             <span className="av sm"><img data-agent-avatar="monkey" src={monkeyHeadUrl} alt="" /></span>
             <b>突发</b>
-            <span>申猴确认后手递</span>
           </div>
-          <div className="q-list">
+          <div className="q-list" ref={breakingListRef} onScroll={(event) => onScrollMore(event, breaking.length, setBreakingShown)}>
             {monkey.view === undefined ? <LoadingState label="读取中" minHeight={40} /> : null}
             {monkey.view?.state === 'unavailable' ? (
               <p className="q-sub">确认与线索拿不到（{monkey.view.reason}）<button className="go" type="button" onClick={monkey.reload}>再试一次</button></p>
@@ -210,11 +221,6 @@ export function DragonWorkbenchQueueLive(): ReactElement {
                 </div>
               )
             })}
-            {breaking.length > 3 ? (
-              <button className="q-more-btn" type="button" onClick={() => setBreakingExpanded((value) => !value)}>
-                {breakingExpanded ? '收起' : `展开最近 24 小时全部 ${breaking.length} 条`}
-              </button>
-            ) : null}
           </div>
         </div>
       </div>

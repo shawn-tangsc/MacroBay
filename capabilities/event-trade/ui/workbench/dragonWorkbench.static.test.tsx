@@ -273,9 +273,9 @@ describe('辰龙工作台静态页', () => {
     const columns = [...(queue?.querySelectorAll('.q-col') ?? [])]
     expect(columns).toHaveLength(2)
     expect(columns[0]?.querySelector('.q-col-h')?.textContent).toContain('日程事件')
-    expect(columns[0]?.textContent).toContain('丑牛 · 美国一级')
     expect(columns[1]?.querySelector('.q-col-h')?.textContent).toContain('突发')
-    expect(columns[1]?.textContent).toContain('申猴确认后手递')
+    expect(queue?.textContent).not.toContain('丑牛 · 美国一级')
+    expect(queue?.textContent).not.toContain('申猴确认后手递')
     expect(queue?.querySelector('.panel-h .h-right')?.textContent).toBe('未来 7 天 · 最近 24 小时')
     expect(queue?.textContent).toContain('币安监控标签公告')
     expect(queue?.textContent).toContain('背景事件 · 池内无受影响标的')
@@ -297,7 +297,7 @@ describe('辰龙工作台静态页', () => {
     expect(leadRow?.nextElementSibling?.textContent).toContain('NVDA')
   })
 
-  it('事件队列每栏先显示 3 条，超过时出现「展开…全部 N 条」并可收起', async () => {
+  it('事件队列每栏是内部卡片，每批 3 条，滚动到底部继续加载下一批', async () => {
     const event = (index: number) => ({
       eventKey: `monkey:many-${index}`, handoffId: `many-${index}`, kind: 'event' as const, status: 'triggered' as const,
       title: `突发事件 ${index}`, type: 'policy' as const, confirmation: 'official' as const,
@@ -313,11 +313,14 @@ describe('辰龙工作台静态页', () => {
     await flush()
     const column = dom.querySelectorAll('#queue .q-col')[1]
     expect(column?.querySelectorAll('.q-item')).toHaveLength(3)
-    const more = column?.querySelector<HTMLButtonElement>('.q-more-btn')
-    expect(more?.textContent).toBe('展开最近 24 小时全部 4 条')
-    await act(async () => { more?.click() })
+    const list = column?.querySelector<HTMLDivElement>('.q-list')
+    Object.defineProperty(list!, 'clientHeight', { value: 120, configurable: true })
+    Object.defineProperty(list!, 'scrollHeight', { value: 160, configurable: true })
+    Object.defineProperty(list!, 'scrollTop', { value: 40, writable: true, configurable: true })
+    await act(async () => {
+      list!.dispatchEvent(new Event('scroll', { bubbles: true }))
+    })
     expect(column?.querySelectorAll('.q-item')).toHaveLength(4)
-    expect(more?.textContent).toBe('收起')
   })
 
   it('小弟区用页签切换「小弟 / 工作」，工作页读 agentHall', async () => {

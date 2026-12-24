@@ -13,8 +13,30 @@
 /* 宽屏档事件队列只占右侧一列，放不下两栏；竖着排两段（设计稿窄版就是两段）。 */
 .dragon-wb.is-land #viewOverview #queue .q-body{
   grid-template-columns:minmax(0,1fr) !important;
-  grid-template-rows:auto auto !important;
+  grid-template-rows:minmax(0,1fr) minmax(0,1fr) !important;
   gap:8px !important;}
+
+/* 两栏各占满卡片高度；列表自己滚动，滚到底继续加载下一批。 */
+.dragon-wb.is-sq #viewOverview #queue .q-body,
+.dragon-wb.is-port #viewOverview #queue .q-body{
+  grid-template-rows:minmax(0,1fr) !important;}
+.dragon-wb #viewOverview #queue .q-list{
+  flex:1 1 auto !important;
+  min-height:0;
+  overflow-y:auto;}
+
+/* 日程事件 / 突发 是队列面板里的两张内部卡片。 */
+.dragon-wb #viewOverview #queue .q-col{
+  min-width:0;
+  padding:8px 10px 6px;
+  border-radius:14px;
+  border:1px solid var(--dw-c61);
+  background:var(--dw-c86);}
+
+/* 栏头只留头像 + 标题：去掉「丑牛 · 美国一级 / 申猴确认后手递」后居中排。 */
+.dragon-wb #viewOverview #queue .q-col-h{
+  justify-content:center;}
+.dragon-wb #viewOverview #queue .q-col-h > .av{margin-left:0 !important;}
 
 .dragon-wb #viewOverview #queue .q-row{
   align-items:center !important;
