@@ -180,6 +180,11 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.newsItemArrived)]: zh.arrival.title,
     [BODY(IDS.newsItemArrived)]: zh.arrival.body,
     [REASON(IDS.newsItemArrived)]: zh.arrival.reason,
+    // 热点榜新上榜整批推手机（用户 2026-12-24；产品终稿 r53 03 §十七）：
+    // 标题带条数、正文逐行由能力侧拼成品（`renderSquareHotTopicsNewBatch`），这一格是模板/回退。
+    [TITLE(IDS.squareHotTopicsNewTopics)]: '🐵 申猴 · 新上榜热点 {count} 条',
+    [BODY(IDS.squareHotTopicsNewTopics)]: '{items}',
+    [REASON(IDS.squareHotTopicsNewTopics)]: '这一轮热点榜有新上榜的话题，推给你看看。',
     // 分析额度那条正文里的线名：句子属于产品自己的分析线，平台文案表里不再寄存（v2.59）。
     'notification.analysis-line.market-intelligence.event': '行情变动分析',
     'notification.analysis-line.market-intelligence.calendar': '日历事件分析',
@@ -263,6 +268,10 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.newsItemArrived)]: en.arrival.title,
     [BODY(IDS.newsItemArrived)]: en.arrival.body,
     [REASON(IDS.newsItemArrived)]: en.arrival.reason,
+    // Hot-board new topics pushed to the phone as one batch (user decision 2026-12-24; product final r53 03 §17).
+    [TITLE(IDS.squareHotTopicsNewTopics)]: '🐵 Monkey · {count} new hot topics',
+    [BODY(IDS.squareHotTopicsNewTopics)]: '{items}',
+    [REASON(IDS.squareHotTopicsNewTopics)]: 'New topics appeared on the hot board this round, so here they are.',
     // Line names used inside the analysis-quota sentence: they belong to this product's analysis lines,
     // so the platform copy table no longer carries them (v2.59).
     'notification.analysis-line.market-intelligence.event': 'market-move analysis',

@@ -3,9 +3,9 @@ import type { NotificationEventPolicyEntry } from '@platform/notifications/contr
 /** 签署人（情报模块产品经理）。改档位只能由签署人改，签名哈希守卫会拦。 */
 export const SIGNED_BY = '情报模块产品经理' as const
 /** 签署日期。 */
-export const SIGNED_AT = '2026-12-15' as const
+export const SIGNED_AT = '2026-12-24' as const
 /** 对 `canonicalApprovalText({ formatVersion: 1, signedBy: SIGNED_BY, signedAt: SIGNED_AT, events })` 的 sha256（UTF-8 字节）。 */
-export const SIGNATURE = 'sha256:4c1612e2646564aef950150e7beacbe03ea2768df1e5a6435dc72cdefa211911' as const
+export const SIGNATURE = 'sha256:c1967b2ed2a5fd7bff721c370dd6a9b1d699e5085951ec9c1481ff5377b4a31b' as const
 
 /**
  * **签署记录（2026-12-13，补签）**：上一份签名停在 2026-12-02（`da35aa88a` 舆情撤强度分档那次），
@@ -175,6 +175,17 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
    * 同一事件只报一次。所以声明侧**不写 `dailyLimit`**（缺省不限），这里也不额外收紧。
    */
   'market-intelligence.market-state.regime-changed': {
+    approvedDisruptionLevels: ['center', 'channel'],
+    approvedBypassQuietHours: false
+  },
+  /**
+   * 热点榜新上榜话题整批推手机（用户 2026-12-24：「以后有新的热点，抓到，给我一批都推到手机上」）。
+   *
+   * **批 `center` + `channel`（手机）**：手机推送 + 中心留痕；不批桌面/toast、不穿免打扰。
+   * 依据：产品终稿 r53 03 §十七、架构裁定 r56 §12；Chief 2026-12-24 派平台设置线落表。
+   * 去重键由声明侧定：`square-hot-topics:new:{batchKey}`（一批一条，同批重试合并）。
+   */
+  'market-intelligence.square-hot-topics.new-topics': {
     approvedDisruptionLevels: ['center', 'channel'],
     approvedBypassQuietHours: false
   }

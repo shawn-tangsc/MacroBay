@@ -129,6 +129,13 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
   newsItemArrived: 'market-intelligence.news.item-arrived',
   /** N12：信号唤起的那次分析出结论了（只在这一条路径发）。 */
   analysisConclusion: 'market-intelligence.analysis.conclusion',
+  /**
+   * 热点榜每轮采集成功后，本轮新上榜的话题整批推一条（用户 2026-12-24：
+   * 「以后有新的热点，抓到，给我一批都推到手机上」）。只等青尾 `market-info` 第一问
+   * （有市场信息才推），不等其余分类问/解读/worthy/lead；同一 slug 终身只推一次；
+   * 只推手机与中心留痕，不穿免打扰。
+   */
+  squareHotTopicsNewTopics: 'market-intelligence.square-hot-topics.new-topics',
   /** 「测试群能力」跑完一句话（用户 2026-12-13）：自测结果推手机。 */
   /**
    * 「生成帖子」这条新线的结果（用户 2026-12-13：推送这条要标成测试）。

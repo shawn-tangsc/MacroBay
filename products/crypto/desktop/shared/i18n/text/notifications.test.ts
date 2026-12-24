@@ -65,6 +65,20 @@ describe('market intelligence notification copy', () => {
     }
   })
 
+  it('registers the hot-board new-topics batch copy in both languages (user 2026-12-24)', () => {
+    // 新上榜热点整批推手机（产品终稿 r53 03 §十七）：事件 id 由架构定，
+    // 三格（标题/正文/理由）中英都要在，成品句由能力侧 rendered 覆盖，这张表是回退。
+    const title = notificationEventTitleKey(IDS.squareHotTopicsNewTopics)
+    const body = notificationEventBodyKey(IDS.squareHotTopicsNewTopics)
+    const reason = notificationEventReasonKey(IDS.squareHotTopicsNewTopics)
+    expect(lookup('zh-CN', title)).toBe('🐵 申猴 · 新上榜热点 {count} 条')
+    expect(lookup('en-US', title)).toBe('🐵 Monkey · {count} new hot topics')
+    expect(lookup('zh-CN', body)).toBe('{items}')
+    expect(lookup('en-US', body)).toBe('{items}')
+    expect(lookup('zh-CN', reason)).toBe('这一轮热点榜有新上榜的话题，推给你看看。')
+    expect(lookup('en-US', reason)).toBe('New topics appeared on the hot board this round, so here they are.')
+  })
+
   it('still names the missing sentences when a declaration has no copy', () => {
     // 反向用例（Chief 的验收标准：把它改坏，用例必须红）。用一个**没有文案**的声明喂进去，
     // 门禁必须点名它——否则「加一条事件」是静默的，第二天界面上就会出现一行键名。
