@@ -101,5 +101,31 @@ export function createMonkeyLeadJudgmentStore(filePath: string) {
     )
   }
 
-  return { get, record }
+  /**
+   * 按判定时刻读记录（含否），`from`/`to` 为闭区间（ISO）。给每日摘要取「窗口内判为 lead 的博主帖」用；
+   * 只读，不写库。结果按 `judgedAt desc, key asc` 排，调用方自己按业务时间再排。
+   */
+  const list = (input: Readonly<{ from?: string; to?: string }> = {}): readonly MonkeyLeadJudgment[] => {
+    const clauses: string[] = []
+    const params: string[] = []
+    if (input.from !== undefined) { clauses.push('judged_at >= ?'); params.push(input.from) }
+    if (input.to !== undefined) { clauses.push('judged_at <= ?'); params.push(input.to) }
+    const where = clauses.length === 0 ? '' : `where ${clauses.join(' and ')}`
+    const rows = db.prepare(`select * from monkey_lead_judgment ${where} order by judged_at desc, key asc`)
+      .all(...params) as Record<string, unknown>[]
+    return rows.flatMap((row) => {
+      if (typeof row.key !== 'string' || typeof row.content_sig !== 'string' || typeof row.judged_at !== 'string') return []
+      return [{
+        key: row.key,
+        contentSig: row.content_sig,
+        affects: row.affects === 1,
+        ...(typeof row.reason === 'string' && row.reason.length > 0 ? { reason: row.reason } : {}),
+        affectedSymbols: stringsOf(row.affected_symbols_json),
+        gaps: stringsOf(row.gaps_json),
+        judgedAt: row.judged_at
+      }]
+    })
+  }
+
+  return { get, record, list }
 }

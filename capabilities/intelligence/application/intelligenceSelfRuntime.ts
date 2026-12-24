@@ -342,7 +342,7 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     currentScoring = pieces.scoring
     return rebuilt.quarantinedCopy ? { quarantinedCopy: rebuilt.quarantinedCopy } : {}
   }
-  const { squareHotTopicsJob, readPatrol, readBoard } = createIntelligenceSquareHotTopicsRuntime({
+  const { squareHotTopicsJob, leadJudgmentStore, readPatrol, readBoard } = createIntelligenceSquareHotTopicsRuntime({
     dataDir,
     jobRuntime: ports.jobRuntime,
     ...(ports.log === undefined ? {} : { log: ports.log }),
@@ -485,6 +485,9 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     },
     ipc,
     squareHotTopicsJob,
+    newsMaterialStore: () => pieces?.newsMaterialStore,
+    leadJudgmentStore,
+    readInterestProfile: () => newsInterestProfileStore.read(),
     rawRecordStore,
     fetchText
   }

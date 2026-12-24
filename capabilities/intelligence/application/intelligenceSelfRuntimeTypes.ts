@@ -12,6 +12,9 @@ import type { createIntelligenceService } from './intelligenceService'
 import type { createWorkLogNewsJudgement } from '../news-sentiment/workLogNewsJudgementInjection'
 import type { MonkeyHandoffStore } from '../store/monkeyHandoffStore'
 import type { createSquareHotTopicsJob } from '../square-hot-topics/squareHotTopicsJob'
+import type { MonkeyLeadJudgmentStore } from '../store/monkeyLeadJudgmentStore'
+import type { NewsMaterialStore } from '../store/newsMaterialStore'
+import type { NewsInterestProfile } from '../contracts/newsInterestProfile'
 
 export type IntelligenceSelfRuntime = Readonly<{
   pipeline: ReturnType<typeof createIntelligencePipeline>
@@ -47,6 +50,10 @@ export type IntelligenceSelfRuntime = Readonly<{
   }
   ipc: IntelligenceIpcServicePorts
   squareHotTopicsJob?: ReturnType<typeof createSquareHotTopicsJob>
+  /** 每日摘要的只读投影：素材库（每次现取）、lead 判定库（含否）、关注画像（现读盘）。 */
+  newsMaterialStore: () => NewsMaterialStore | undefined
+  leadJudgmentStore: MonkeyLeadJudgmentStore | undefined
+  readInterestProfile: () => NewsInterestProfile
   /** 供装配层注册缓存/保留期时复用的同一份实例（不新建第二份）。 */
   translationService: ReturnType<typeof createIntelligenceTranslationService>
   rawRecordStore: ReturnType<typeof createRawRecordStore>

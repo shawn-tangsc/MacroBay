@@ -17,3 +17,6 @@ export const INTELLIGENCE_REEVALUATE_CLUSTERS_JOB = jobDefinitionIdOf(LEGACY_JOB
 export const INTELLIGENCE_REEVALUATE_SENTIMENT_SCOPES_JOB = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'reevaluateSentimentScopes')
 
 export const INTELLIGENCE_SWEEP_NEWS_DISPATCH_JOB = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'sweepNewsAnalysisDispatch')
+
+/** 每日「申猴情报摘要」（r57 P1）：每天 20:00 读者设置时区，按读者时区日期幂等。 */
+export const INTELLIGENCE_DAILY_DIGEST_JOB = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'sendMonkeyDailyDigest')

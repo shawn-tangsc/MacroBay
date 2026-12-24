@@ -22,5 +22,19 @@ export const intelligenceNotificationEvents: readonly NotificationEventDeclarati
     dedupeKeyTemplate: 'square-hot-topics:new:{batchKey}',
     dedupeUnit: 'occurrence',
     requestedBypassQuietHours: false
+  }),
+  /**
+   * 每日「申猴情报摘要」（r57 P1，2026-12-25）：每天 20:00（读者设置时区）把过去 24 小时的
+   * 要闻/热点/博主观点收口成一条通知。中心 + 手机（`center` 恒在，申请侧只申请 `channel`），
+   * 不穿免打扰；无动作、无链接；按读者时区日期幂等（`monkey-daily-digest:{localDate}`）。
+   */
+  notificationEvent(IDS.monkeyDailyDigest, {
+    category: 'reminder',
+    body: true,
+    requiresUserAction: false,
+    requestedDisruptionLevels: ['channel'],
+    dedupeKeyTemplate: 'monkey-daily-digest:{localDate}',
+    dedupeUnit: 'occurrence',
+    requestedBypassQuietHours: false
   })
 ])

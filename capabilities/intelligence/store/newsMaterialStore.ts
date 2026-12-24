@@ -157,10 +157,16 @@ export function createNewsMaterialStore(filePath: string) {
      */
     listJudgedItems(input: Readonly<{
       after?: Readonly<{ judgedAt: string; itemId: string }>
+      /** 判读时刻下限（含）：只返回 `judgedAt >= since` 的条目（每日摘要的过去 24h 窗口用）。 */
+      since?: string
       limit: number
     }>): readonly JudgedNewsMaterialItem[] {
       const conditions: string[] = []
       const params: Array<string | number> = []
+      if (input.since !== undefined) {
+        conditions.push('judged_at >= ?')
+        params.push(input.since)
+      }
       if (input.after !== undefined) {
         conditions.push('(judged_at < ? or (judged_at = ? and item_id < ?))')
         params.push(input.after.judgedAt, input.after.judgedAt, input.after.itemId)

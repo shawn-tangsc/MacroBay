@@ -10,5 +10,7 @@ export const INTELLIGENCE_PRODUCT_ID = INTELLIGENCE_PRODUCT_ID_PARTS.join('-') a
 export const INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
   newsItemArrived: `${INTELLIGENCE_PRODUCT_ID}.news.item-arrived`,
   /** 本轮热点榜新上榜话题整批推手机（架构 §12，2026-12-24）。 */
-  squareHotTopicsNewTopics: `${INTELLIGENCE_PRODUCT_ID}.square-hot-topics.new-topics`
+  squareHotTopicsNewTopics: `${INTELLIGENCE_PRODUCT_ID}.square-hot-topics.new-topics`,
+  /** 每日「申猴情报摘要」（r57 P1，2026-12-25）：每天 20:00 读者时区，中心 + 手机。 */
+  monkeyDailyDigest: `${INTELLIGENCE_PRODUCT_ID}.monkey.daily-digest`
 } as const)

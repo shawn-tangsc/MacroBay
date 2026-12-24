@@ -31,6 +31,7 @@ import {
 } from '../tools/intelligenceReadHandlers'
 import { registerIntelligencePipelineJobs } from '../jobs/registerIntelligencePipelineJobs'
 import { INTELLIGENCE_SWEEP_NEWS_DISPATCH_JOB } from '../jobs/jobIds'
+import { registerNewsDailyDigestRuntime } from '../daily-digest/newsDailyDigestWiring'
 import {
   buildPlatformCapabilityCatalog,
   CAPABILITY_DISCOVERY_DOMAIN_ORDER
@@ -65,7 +66,7 @@ export type IntelligenceRuntimePorts = Pick<
   | 'productId' | 'dataDir' | 'now' | 'newId' | 'jobRuntime' | 'workerRuntime' | 'eventBusRuntime'
   | 'ipc' | 'notifications' | 'platformFetch' | 'structuredModelInvocation' | 'analysisRepository'
   | 'readPorts' | 'webSearch' | 'webEvidence' | 'readPlatformPage' | 'getAppLanguage' | 'getTimeZone' | 'getProviderState'
-  | 'registerCache'
+  | 'registerCache' | 'onSettingsCommitted'
 > & Readonly<{ log?: CapabilityRuntimePorts['log'] }>
 
 /** 测试注入面：只给用例用，不参与产品装配（生产只走 `configureIntelligenceRuntime(ports)`）。 */
@@ -113,6 +114,8 @@ let configuredSelf: IntelligenceSelfRuntime | undefined
 let testInput: IntelligenceRuntimeTestInput | undefined
 const registeredRegistrars = new WeakSet<object>()
 const registeredJobRuntimes = new WeakSet<object>()
+/** 每日摘要的调度/监听清理句柄（configure(undefined) 与 dispose 时释放）。 */
+let newsDailyDigestDispose: (() => void) | undefined
 
 function syncIpc(): void {
   const ports = configuredPorts
@@ -176,8 +179,10 @@ function bindIntelligenceToolPorts(ports: IntelligenceRuntimePorts, self: Intell
 
 export function configureIntelligenceRuntime(
   ports: IntelligenceRuntimePorts | undefined
-): Readonly<{ start: () => Promise<void> }> | void {
+): Readonly<{ start: () => Promise<void>; dispose?: () => void }> | void {
   if (ports === undefined) {
+    newsDailyDigestDispose?.()
+    newsDailyDigestDispose = undefined
     configuredPorts = undefined
     configuredSelf = undefined
     configureNewsSentimentProductId(undefined)
@@ -221,6 +226,13 @@ export function configureIntelligenceRuntime(
       trigger: { kind: 'interval', intervalMs: 10 * 60 * 1000, anchor: 'lastComplete' },
       payload: {}
     })
+    // r57 P1：每日「申猴情报摘要」——每天 20:00 读者时区调度，按读者时区日期幂等。
+    newsDailyDigestDispose?.()
+    newsDailyDigestDispose = registerNewsDailyDigestRuntime({
+      jobRuntime: ports.jobRuntime,
+      ports,
+      self: () => configuredSelf
+    }).dispose
   }
   if (ports.log !== undefined) setNewsSentimentLogSink((level, marker, fields) => ports.log?.(level, marker, fields))
   wireNewsWorkflow({ register: registerAskBotWorkflow, dataDir: ports.dataDir, ...(ports.log === undefined ? {} : { log: ports.log }) })
@@ -264,7 +276,11 @@ export function configureIntelligenceRuntime(
     // Startup chain: materialise default profiles and restore saved sources. Without this the
     // source-owned schedules (macro market, real DXY, Binance XAU, cross-asset index, ...) are never
     // armed, so every collector only runs its one startup tick after a restart.
-    start: async () => { await configuredSelf?.sourcesService.initializeRuntime() }
+    start: async () => { await configuredSelf?.sourcesService.initializeRuntime() },
+    dispose: () => {
+      newsDailyDigestDispose?.()
+      newsDailyDigestDispose = undefined
+    }
   }
 }
 

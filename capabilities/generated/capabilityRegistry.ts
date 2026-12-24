@@ -884,6 +884,9 @@ export const capabilityRegistry = [
           "id": "market-intelligence.sweepNewsAnalysisDispatch"
         },
         {
+          "id": "market-intelligence.sendMonkeyDailyDigest"
+        },
+        {
           "id": "market-intelligence.assessChangedItems"
         },
         {

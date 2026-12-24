@@ -369,6 +369,8 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
   })
   return {
     squareHotTopicsJob,
+    /** lead 判定记录库（含否）：每日摘要取「窗口内判为可能影响价格交易」的博主帖时只读它。 */
+    leadJudgmentStore,
     readPatrol,
     /** 申猴 worthy 话题现读（给发帖线候选来源读口）：同一份 store，只出已判 worthy 且解读完成的话题。 */
     readWorthyTopics: (now: string = new Date().toISOString()) => buildWorthyTopicsResult(squareHotTopicsStore, now),

@@ -129,6 +129,10 @@ export const capabilityJobs = [
     "capabilityId": "intelligence"
   },
   {
+    "id": "market-intelligence.sendMonkeyDailyDigest",
+    "capabilityId": "intelligence"
+  },
+  {
     "id": "market-intelligence.assessChangedItems",
     "capabilityId": "intelligence"
   },

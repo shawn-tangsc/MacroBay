@@ -29,6 +29,20 @@ describe('news_material：一行一个字段', () => {
     expect(store.listJudgedItems({ limit: 1 })).toHaveLength(1)
   })
 
+  it('listJudgedItems：since 只返回判读时刻不早于下限的条目（每日摘要的过去 24h 窗口）', () => {
+    const store = createNewsMaterialStore(':memory:')
+    store.append([
+      { itemId: 'item-old', field: 'interpretation_fact', source: 'interpretation', textValue: '旧', at: '2026-12-24T01:00:00.000Z' },
+      { itemId: 'item-edge', field: 'interpretation_fact', source: 'interpretation', textValue: '边', at: '2026-12-24T02:00:00.000Z' },
+      { itemId: 'item-new', field: 'interpretation_fact', source: 'interpretation', textValue: '新', at: '2026-12-24T03:00:00.000Z' }
+    ])
+    expect(store.listJudgedItems({ limit: 10, since: '2026-12-24T02:00:00.000Z' })).toEqual([
+      { itemId: 'item-new', judgedAt: '2026-12-24T03:00:00.000Z' },
+      { itemId: 'item-edge', judgedAt: '2026-12-24T02:00:00.000Z' }
+    ])
+    expect(store.listJudgedItems({ limit: 10, since: '2026-12-24T03:00:00.000Z' }).map((row) => row.itemId)).toEqual(['item-new'])
+  })
+
   it('listJudgedItems：同一 judgedAt 按 itemId desc 稳定排序', () => {
     const store = createNewsMaterialStore(':memory:')
     store.append([
