@@ -1,35 +1,18 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useMemo, useRef, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
 import { Button } from 'antd'
 import { Bot } from 'lucide-react'
 import { LoadingState } from '@platform/ui/components/loading'
 import { StateView } from '@platform/ui/components/state'
-import {
-  AiInterpretationSection as PlatformAiInterpretationSection,
-  type AiInterpretationSectionCopy,
-  type AiInterpretationSectionViewProps
-} from '@platform/ui/components/ai-interpretation'
-import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { productText } from '../../shared/i18n/productText'
 import { openDshAgentDrawer } from '../../shared/navigation/productShellNavigation'
-import { NewsSentimentFeature, NewsSentimentUiProvider, newsInterpretationClient, newsSentimentClient, readInterpretationSummary, requestNewsInterpretation, type NewsSentimentUiRuntime, usableTranslatedTitle } from '@capabilities/intelligence/ui'
-import { newsInterpretationResultCopy } from '@capabilities/intelligence/browser'
+import { NewsSentimentFeature, NewsSentimentUiProvider, newsSentimentClient, type NewsSentimentUiRuntime } from '@capabilities/intelligence/ui'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { analysisWorkspacePolicy } from '../../../contracts/analysisWorkspaceContracts'
 import { ANALYSIS_RUN_IPC_METHODS } from '@platform/ai/analysis-run/contracts/analysisRunIpcMethods'
 import type { MacroCalendarEventContextResult } from '@capabilities/event-watch'
 import { formatCalendarEventFactContext } from '@capabilities/event-watch/ui'
-
-/**
- * 「AI 解读」槽位的产品文案适配：平台件只认已按语言解析好的 `copy`，这里从当前语言
- * 产品文案表取 `mi.aiInterpretation` 注入；平台组件本身不 import 产品词表。
- */
-export function ProductAiInterpretationSection(props: AiInterpretationSectionViewProps): React.ReactElement | null {
-  const language = useShellLanguage()
-  const copy: AiInterpretationSectionCopy = productText[language].mi.aiInterpretation
-  return <PlatformAiInterpretationSection {...props} copy={copy} />
-}
 
 type Props = {
   text: typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']
@@ -45,7 +28,6 @@ type Props = {
   /** Its key and month, needed to read the facts the system holds for it. */
   selectedEventKey?: string
   selectedEventMonth?: string
-  onClearSelectedContext?: () => void
   /**
    * 透传给舆情 feature：打开配置抽屉并落到「采集与数据」的舆情组。
    * **必须收 focus**：feature 知道自己要的是哪一组，中间层把参数丢掉，读者就会停在第一屏。
@@ -87,16 +69,11 @@ const CLOSE_AGENT_KEY = 'pages.intelligence.portal.calendarCard.closeAgent'
  * Agent column: policy header, zodiac hall, calendar card and news sentiment.
  * The calendar event / news selection feeds the agent conversation context.
  */
-export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenSettings, card, railHeader, hall, floatingText, compact = false, suppressed = false, onSheetOpenChange, newsHost, sheetOpen, selectedContextLabel, selectedEventKey, selectedEventMonth, onClearSelectedContext }: Props): React.ReactElement {
+export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenSettings, card, railHeader, hall, floatingText, compact = false, suppressed = false, onSheetOpenChange, newsHost, sheetOpen, selectedContextLabel, selectedEventKey, selectedEventMonth }: Props): React.ReactElement {
   const t = text.analysisWorkspace
   const resolveProductText = useProductTextKey()
   const container = useRef<HTMLElement>(null)
   const panes = useRef<HTMLDivElement>(null)
-  const [selectedNews, setSelectedNews] = useState<{ itemId: string; title: string }>()
-
-  useEffect(() => {
-    if (selectedContextLabel) setSelectedNews(undefined)
-  }, [selectedContextLabel])
   // A selected calendar event travels with the question as an identity reference, so the agent
   // knows exactly which event is being asked about.
   const calendarContext = selectedContextLabel ? {
@@ -111,36 +88,12 @@ export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenS
       return formatCalendarEventFactContext(data, text.calendarCard.eventContext)
     } } : {})
   } : undefined
-  const newsContext = selectedNews ? {
-    label: selectedNews.title,
-    reference: `[${text.newsSentiment.title}: ${selectedNews.title}]`,
-    payload: { itemId: selectedNews.itemId },
-    facts: async () => {
-      const detail = await newsSentimentClient.getItem({ itemId: selectedNews.itemId, asOf: new Date().toISOString() })
-      if (!detail) return `${text.newsSentiment.title}: ${selectedNews.title}`
-      const body = detail.bodyExcerpt ?? ''
-      return [
-        `${text.newsSentiment.title}: ${selectedNews.title}`,
-        `${text.newsSentiment.drawer.filters.source}: ${detail.sourceName} · ${detail.publishedAt}`,
-        `${text.newsSentiment.labels[detail.polarity] ?? detail.polarity}${typeof detail.strength === 'number' ? ` · 强度 ${detail.strength}/5` : ''}${typeof detail.confidence === 'number' ? ` · ${detail.confidence}%` : ''}`,
-        body.slice(0, 3_000)
-      ].join('\n')
-    }
-  } : undefined
   const newsRuntime = useMemo<NewsSentimentUiRuntime>(() => ({
     text: resolveProductText,
-    sentimentClient: newsSentimentClient,
-    interpretationClient: {
-      read: newsInterpretationClient.read,
-      request: requestNewsInterpretation,
-      readSummary: readInterpretationSummary
-    },
-    interpretationCopy: newsInterpretationResultCopy,
-    aiInterpretationSlot: ProductAiInterpretationSection
+    sentimentClient: newsSentimentClient
   }), [resolveProductText])
   const newsNode = <NewsSentimentUiProvider runtime={newsRuntime}><NewsSentimentFeature
     {...(onOpenSettings === undefined ? {} : { onOpenSettings })}
-    onSelectContext={(item) => { onClearSelectedContext?.(); setSelectedNews({ itemId: item.itemId, title: usableTranslatedTitle(item, language) ?? item.title }) }}
   /></NewsSentimentUiProvider>
   return <aside ref={container} className="mi-analysis-agent-workspace" aria-label={t.title}>
     {/* The policy card keeps its own row; the calendar and the news share what is left in half. */}

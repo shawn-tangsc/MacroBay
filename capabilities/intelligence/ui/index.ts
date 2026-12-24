@@ -19,12 +19,8 @@ export {
 export { SQUARE_HOT_TOPICS_DAILY_SUMMARY_SLOTS } from '../square-hot-topics/squareHotTopicsPatrol'
 export type { NewsSentimentFilters } from './news-sentiment/types'
 export {
-  NEWS_INTERPRETATION_POLL_MS,
-  NEWS_INTERPRETATION_WAIT_MS,
-  NEWS_SENTIMENT_BACKOFF_REASON_CODE,
   NEWS_SENTIMENT_VISIBLE_STEP,
   NewsSentimentCard,
-  NewsSentimentDrawer,
   NewsSentimentFeature,
   NewsSentimentUiProvider,
   createIconTextResolver,
@@ -76,14 +72,6 @@ export {
 export { registerNewsAnalysisHallDetail } from './zodiacHall/newsAnalysisDetail/registerNewsAnalysisHallDetail'
 export { formatTokenCount } from './zodiacHall/tokenCount'
 export { NEWS_INTERPRETATION_IPC_METHODS, NEWS_SENTIMENT_IPC_METHODS } from '../contracts/newsIpcMethods'
-export {
-  newsInterpretationClient,
-  readInterpretationSummary,
-  requestNewsInterpretation,
-  type NewsInterpretationClient,
-  type NewsInterpretationRequestClientView,
-  type NewsInterpretationRequestViewFitsPort
-} from './read/newsInterpretationClient'
 export {
   NewsSentimentClientError,
   createNewsSentimentClient,

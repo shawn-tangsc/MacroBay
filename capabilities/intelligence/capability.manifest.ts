@@ -23,7 +23,7 @@
  * - `cards` 已落：新闻情绪卡，组件在 `ui/news-sentiment/NewsSentimentCard`，界面设计已签三项
  *   （改前改后组件与文案键对照、值集 3/5/6 不变、无新增可见文案键或键名漂移）。
  * - `surfaces`：只声明申猴 · 情报黑市（`bazaar`）——殿里点头像直接打开整屏抽屉（设计 §1.2）。
- *   抽屉 `NewsSentimentDrawer` 仍只在包内 `NewsSentimentFeature` 里开，没有独立挂载点，不在这里声明。
+ *   旧「舆情」抽屉已按用户口径移除；卡片 `NewsSentimentFeature` 仍挂在产品工作台，不在这里声明页面。
  * - `jobs` 不进 manifest（合同无此字段）：调度 id 已按「包内只存后缀、注册方拼产品前缀」做在
  *   `square-hot-topics/squareHotTopicsJob.ts`。
  */

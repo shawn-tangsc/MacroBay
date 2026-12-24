@@ -6,11 +6,7 @@ import type {
   NewsSentimentUnavailableView
 } from '../../contracts/newsSentimentUiContracts'
 import type { NewsSentimentPatrolView } from '../../news-sentiment/newsSentimentPatrolView'
-import type {
-  NewsSentimentQuery,
-  NewsSentimentSettings,
-  NewsSentimentSettingsView
-} from '../../schema/newsSentiment'
+import type { NewsSentimentQuery } from '../../schema/newsSentiment'
 
 export class NewsSentimentClientError extends Error {
   constructor(message: string) {
@@ -45,10 +41,6 @@ export type NewsSentimentClient = Readonly<{
   getItem: (input: { itemId: string; asOf: string }) => Promise<NewsSentimentItemDetail | undefined>
   /** 热点巡榜/每日综述（只读）：IPC 只加这一个方法，既有方法形状不动。 */
   getPatrol: () => Promise<NewsSentimentPatrolView>
-  getSettings: () => Promise<NewsSentimentSettingsView>
-  saveSettings: (patch: Partial<NewsSentimentSettings>) => Promise<NewsSentimentSettingsView>
-  rescore: () => Promise<{ queued: boolean }>
-  rebuild: () => Promise<{ queued: boolean; quarantinedCopy?: string }>
 }>
 
 export function createNewsSentimentClient(invoke: Invoke = platformInvoke): NewsSentimentClient {
@@ -84,10 +76,6 @@ export function createNewsSentimentClient(invoke: Invoke = platformInvoke): News
     },
     getItem: (input) => call<NewsSentimentItemDetail | undefined>(NEWS_SENTIMENT_IPC_METHODS.getNewsSentimentItem, input),
     getPatrol: () => call<NewsSentimentPatrolView>(NEWS_SENTIMENT_IPC_METHODS.getNewsSentimentPatrol),
-    getSettings: () => call<NewsSentimentSettingsView>(NEWS_SENTIMENT_IPC_METHODS.getNewsSentimentSettings),
-    saveSettings: (patch) => call<NewsSentimentSettingsView>(NEWS_SENTIMENT_IPC_METHODS.saveNewsSentimentSettings, patch),
-    rescore: () => call<{ queued: boolean }>(NEWS_SENTIMENT_IPC_METHODS.rescoreNewsSentiment),
-    rebuild: () => call<{ queued: boolean; quarantinedCopy?: string }>(NEWS_SENTIMENT_IPC_METHODS.rebuildNewsSentiment)
   }
 }
 

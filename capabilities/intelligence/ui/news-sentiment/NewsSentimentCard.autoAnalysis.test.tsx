@@ -19,18 +19,8 @@ const runtime: NewsSentimentUiRuntime = {
   sentimentClient: {
     query: async () => ({ state: 'unavailable', asOf: '', generatedAt: '', window: 'all', items: [], caveats: [] }),
     getItem: async () => undefined,
-    getPatrol: async () => ({ rounds: [], dailySummaries: [] }),
-    getSettings: async () => ({ settings: { modelScoringEnabled: false, providerId: '', modelId: '', updatedAt: '' }, resolution: { source: 'unavailable' } }),
-    saveSettings: async () => ({ settings: { modelScoringEnabled: false, providerId: '', modelId: '', updatedAt: '' }, resolution: { source: 'unavailable' } }),
-    rescore: async () => ({ queued: true }),
-    rebuild: async () => ({ queued: true })
-  },
-  interpretationClient: {
-    read: async (itemId) => ({ state: 'unreadable', itemId }),
-    request: async (itemId) => ({ state: 'unreachable', itemId }),
-    readSummary: async () => undefined
-  },
-  interpretationCopy: () => ({ sentenceKey: '', action: null })
+    getPatrol: async () => ({ rounds: [], dailySummaries: [] })
+  }
 }
 
 function view(items: NewsSentimentView['items']): NewsSentimentView {
@@ -79,7 +69,6 @@ async function mountCard(sentimentView: NewsSentimentView): Promise<HTMLElement>
           loading={false}
           onIncludeNeutralChange={() => undefined}
           onRefresh={() => undefined}
-          onSelectItem={() => undefined}
           onWidenWindow={() => undefined}
           view={sentimentView}
         />
@@ -133,13 +122,14 @@ describe('news card auto analysis line', () => {
       .toContain('mi-news-sentiment__driver-meta')
   })
 
-  it('puts the reason in the row button accessible name', async () => {
-    // 整行是一个 button，`aria-label` 会覆盖行内文字：不带进可访问名，读屏读者就听不到原因。
+  it('keeps the reason as visible row text on a non-interactive row (drawer removed)', async () => {
     const container = await mountCard(view([
       { ...base, autoAnalysis: { state: 'not-triggered', reasonCode: 'sentiment-below-magnitude' } }
     ]))
-    const row = container.querySelector<HTMLButtonElement>('.mi-news-sentiment__drivers button')
-    expect(row?.getAttribute('aria-label')).toContain('未触发：量级不到进列表的门槛')
+    const row = container.querySelector<HTMLElement>('.mi-news-sentiment__row')
+    expect(row?.tagName).toBe('DIV')
+    expect(row?.querySelector('button')).toBeNull()
+    expect(row?.textContent).toContain('未触发：量级不到进列表的门槛')
   })
 
   it('falls back to a real sentence when the recorded code has no copy', async () => {

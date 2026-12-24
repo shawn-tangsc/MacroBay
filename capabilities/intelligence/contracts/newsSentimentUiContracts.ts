@@ -29,10 +29,6 @@ export type NewsSentimentClientPort = Readonly<{
   query: (input: NewsSentimentQuery) => Promise<NewsSentimentUnavailableView>
   getItem: (input: Readonly<{ itemId: string; asOf: string }>) => Promise<NewsSentimentItemDetail | undefined>
   getPatrol: () => Promise<NewsSentimentPatrolView>
-  getSettings: () => Promise<NewsSentimentSettingsView>
-  saveSettings: (patch: Partial<NewsSentimentSettings>) => Promise<NewsSentimentSettingsView>
-  rescore: () => Promise<{ queued: boolean }>
-  rebuild: () => Promise<{ queued: boolean; quarantinedCopy?: string }>
 }>
 
 /**

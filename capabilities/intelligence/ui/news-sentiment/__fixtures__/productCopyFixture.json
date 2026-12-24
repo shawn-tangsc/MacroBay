@@ -5,42 +5,7 @@
         "intelligence": {
           "portal": {
             "newsSentiment": {
-              "hotTopics": {
-                "tabSentiment": "舆情",
-                "tabPatrol": "热点巡榜",
-                "tabDaily": "每日综述",
-                "tabsLabel": "热点视图",
-                "loading": "正在读取…",
-                "noChange": "这一轮榜单没有变化，没有叫申猴",
-                "changeTitle": "这一轮变化",
-                "newTopics": "新进榜",
-                "dropped": "掉榜",
-                "surges": "讨论数跃升",
-                "roundSummary": "{newTopics} {newCount} · {dropped} {droppedCount} · {surges} {surgeCount}",
-                "changeLine": "{newTopics}：{newCount} · {dropped}：{droppedCount} · {surges}：{surgeCount}",
-                "interpretationTitle": "申猴解读",
-                "noInterpretation": "这一轮没有解读",
-                "postWorthyTitle": "这一轮标出的值得发帖",
-                "postWorthyEmpty": "这一轮没有值得发帖的话题",
-                "postWorthyReason": "理由：{reason}",
-                "failurePrefix": "这一轮叫了申猴，但没读出解读结果：",
-                "degradedPrefix": "这一轮没判出来：",
-                "failureTimeout": "模型服务超时",
-                "failureBudget": "额度用尽",
-                "failureUnavailable": "模型服务不可用",
-                "failureModelOff": "本地模型未启用",
-                "failureEmpty": "返回为空",
-                "failureOther": "其他原因",
-                "dailyTodayTitle": "今天",
-                "dailySlotMissing": "这个时段还没有综述",
-                "dailyHistoryTitle": "更早的综述",
-                "agentCalled": "这一轮叫了申猴",
-                "agentNotCalled": "这一轮没叫申猴"
-              },
               "title": "重点舆情",
-              "windowAll": "最近 100 条",
-              "loading": "正在读取舆情…",
-              "unavailable": "舆情暂时不可用。",
               "staleRead": "这次刷新没读出来，下面是上一次的读数。",
               "scoringPaused": {
                 "unavailable": "判定模型暂时不可用，判定暂停",
@@ -48,23 +13,11 @@
               },
               "retry": "重试",
               "refresh": "刷新",
-              "labels": {
-                "bullish": "偏多",
-                "bearish": "偏空",
-                "neutral": "中性",
-                "mixed": "分歧"
-              },
-              "engine": {
-                "model": "模型",
-                "basis": "判据"
-              },
               "neutralFilter": {
                 "label": "中性",
                 "all": "带中性",
                 "exclude": "不带中性"
               },
-              "openItem": "打开这条舆情：{title}",
-              "openItemWithAnalysis": "打开这条舆情：{title}（{analysis}）",
               "updatedAt": "更新于 {time}",
               "autoAnalysis": {
                 "label": "未触发",
@@ -113,49 +66,8 @@
                   "escalated-body-missing": "正文没抓到，已交给深读去取"
                 }
               },
-              "settings": "舆情设置",
               "drawer": {
-                "title": "舆情",
-                "filters": {
-                  "direction": "方向",
-                  "source": "来源",
-                  "scope": "对象",
-                  "all": "不限"
-                },
-                "scope": {
-                  "market": "全市场",
-                  "BTC": "BTC",
-                  "ETH": "ETH"
-                },
-                "columns": {
-                  "time": "时间",
-                  "title": "标题",
-                  "polarity": "方向",
-                  "source": "来源",
-                  "symbols": "标的"
-                },
-                "detail": {
-                  "evidence": "证据引文",
-                  "audience": "谁最关心",
-                  "reason": "结论",
-                  "body": "原文",
-                  "expandBody": "展开全文",
-                  "collapseBody": "收起",
-                  "backoffNotice": "连续几次没跑成，自动分析已暂停；手动分析成功一次即可恢复。",
-                  "analyseNow": "立即分析",
-                  "confidence": "置信",
-                  "noBody": "仅依据标题与摘要判断",
-                  "prompt": "提示词",
-                  "openOriginal": "原文链接"
-                },
-                "emptyFiltered": "当前筛选没有结果。",
-                "moreActions": "更多操作",
-                "clearFilters": "清除筛选",
-                "loadMore": "加载更多",
-                "settings": "设置",
-                "menuInterpretation": "AI 解读",
-                "menuInterpretationView": "查看 AI 解读",
-                "menuInterpretationAgain": "再次解读"
+                "emptyFiltered": "当前筛选没有结果。"
               },
               "availability": {
                 "missing": "还没有配置来源",
@@ -169,20 +81,6 @@
                 "reasonDisabled": "四个新闻源都没有启用；启用之后这里才有内容。",
                 "reasonFailed": "四个新闻源都启用着，但这次采集失败。",
                 "reasonNeverRan": "四个新闻源都启用着，但还没有跑过一次。"
-              },
-              "settingsModal": {
-                "title": "舆情设置",
-                "modelScoring": "使用模型判断新闻方向",
-                "model": "判断模型",
-                "rebuild": "重新抓取所有正文",
-                "rebuilding": "正在清空并重建…",
-                "rebuilt": "已清空正文与判断并重新抓取，稍后刷新。",
-                "rebuildFailed": "重建失败，请重试。",
-                "rebuiltWithCopy": "旧库已原样留存一份副本，新库已建好。刷新本页即可使用新库。",
-                "save": "保存",
-                "cancel": "取消",
-                "saved": "已保存",
-                "failed": "保存失败"
               }
             },
             "dashboard": {
@@ -313,42 +211,7 @@
         "intelligence": {
           "portal": {
             "newsSentiment": {
-              "hotTopics": {
-                "tabSentiment": "Sentiment",
-                "tabPatrol": "Hot topics patrol",
-                "tabDaily": "Daily summaries",
-                "tabsLabel": "Hot topics views",
-                "loading": "Reading…",
-                "noChange": "No change on the board this round; the agent was not called",
-                "changeTitle": "This round",
-                "newTopics": "New",
-                "dropped": "Dropped",
-                "surges": "Surge in discussion",
-                "roundSummary": "{newTopics} {newCount} · {dropped} {droppedCount} · {surges} {surgeCount}",
-                "changeLine": "{newTopics}: {newCount} · {dropped}: {droppedCount} · {surges}: {surgeCount}",
-                "interpretationTitle": "Agent read",
-                "noInterpretation": "No readout this round",
-                "postWorthyTitle": "Post-worthy this round",
-                "postWorthyEmpty": "No post-worthy topic this round",
-                "postWorthyReason": "Reason: {reason}",
-                "failurePrefix": "The agent was called but returned no readout: ",
-                "degradedPrefix": "This round produced no readout: ",
-                "failureTimeout": "model service timed out",
-                "failureBudget": "quota exhausted",
-                "failureUnavailable": "model service unavailable",
-                "failureModelOff": "the local model is turned off",
-                "failureEmpty": "empty response",
-                "failureOther": "other reason",
-                "dailyTodayTitle": "Today",
-                "dailySlotMissing": "No summary for this slot yet",
-                "dailyHistoryTitle": "Earlier summaries",
-                "agentCalled": "The agent was called this round",
-                "agentNotCalled": "The agent was not called this round"
-              },
               "title": "Key sentiment",
-              "windowAll": "Latest 100",
-              "loading": "Loading news sentiment…",
-              "unavailable": "News sentiment is unavailable.",
               "staleRead": "The refresh failed; the readings below are from the last successful read.",
               "scoringPaused": {
                 "unavailable": "The judgment model is temporarily unavailable; judgment is paused",
@@ -356,23 +219,11 @@
               },
               "retry": "Retry",
               "refresh": "Refresh",
-              "labels": {
-                "bullish": "Bullish",
-                "bearish": "Bearish",
-                "neutral": "Neutral",
-                "mixed": "Mixed"
-              },
-              "engine": {
-                "model": "Model",
-                "basis": "Basis"
-              },
               "neutralFilter": {
                 "label": "Neutral",
                 "all": "With neutral",
                 "exclude": "Without neutral"
               },
-              "openItem": "Open this story: {title}",
-              "openItemWithAnalysis": "Open this story: {title} ({analysis})",
               "updatedAt": "Updated {time}",
               "autoAnalysis": {
                 "label": "Not triggered",
@@ -421,49 +272,8 @@
                   "escalated-body-missing": "The full text was missing; handed to the deep read to fetch it"
                 }
               },
-              "settings": "Sentiment settings",
               "drawer": {
-                "title": "News sentiment",
-                "filters": {
-                  "direction": "Direction",
-                  "source": "Source",
-                  "scope": "Scope",
-                  "all": "Any"
-                },
-                "scope": {
-                  "market": "Market",
-                  "BTC": "BTC",
-                  "ETH": "ETH"
-                },
-                "columns": {
-                  "time": "Time",
-                  "title": "Title",
-                  "polarity": "Direction",
-                  "source": "Source",
-                  "symbols": "Symbols"
-                },
-                "detail": {
-                  "evidence": "Evidence quote",
-                  "audience": "Who cares most",
-                  "reason": "Conclusion",
-                  "body": "Original",
-                  "expandBody": "Show full text",
-                  "collapseBody": "Show less",
-                  "backoffNotice": "Automatic analysis is paused after repeated failures; one successful manual run restores it.",
-                  "analyseNow": "Analyse now",
-                  "confidence": "Confidence",
-                  "noBody": "Judged from the headline and summary only",
-                  "prompt": "Prompt",
-                  "openOriginal": "Open original"
-                },
-                "emptyFiltered": "No items match these filters.",
-                "moreActions": "More actions",
-                "clearFilters": "Clear filters",
-                "loadMore": "Load more",
-                "settings": "Settings",
-                "menuInterpretation": "AI interpretation",
-                "menuInterpretationView": "View AI interpretation",
-                "menuInterpretationAgain": "Interpret again"
+                "emptyFiltered": "No items match these filters."
               },
               "availability": {
                 "missing": "No sources configured yet",
@@ -477,20 +287,6 @@
                 "reasonDisabled": "All four news sources are switched off; turn one on to see items here.",
                 "reasonFailed": "All four news sources are on, but this collection failed.",
                 "reasonNeverRan": "All four news sources are on, but none has run yet."
-              },
-              "settingsModal": {
-                "title": "Sentiment settings",
-                "modelScoring": "Use a model to judge news direction",
-                "model": "Judging model",
-                "rebuild": "Refetch all bodies",
-                "rebuilding": "Clearing and rebuilding…",
-                "rebuilt": "Bodies and judgments cleared; refetching now. Refresh shortly.",
-                "rebuildFailed": "Rebuild failed. Try again.",
-                "rebuiltWithCopy": "The old store was kept as an unmodified copy and a new one is ready. Refresh this page to start using it.",
-                "save": "Save",
-                "cancel": "Cancel",
-                "saved": "Saved",
-                "failed": "Could not save"
               }
             },
             "dashboard": {

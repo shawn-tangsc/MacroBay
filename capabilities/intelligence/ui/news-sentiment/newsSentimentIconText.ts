@@ -7,24 +7,14 @@ import type { NewsSentimentTextResolver } from './runtime'
  * error, not a runtime surprise.
  */
 export const NEWS_SENTIMENT_ICON_KEYS = [
-  'news.sentiment.settings',
-  'news.sentiment.refresh',
-  'news.sentiment.more',
-  'news.sentiment.interpretation',
-  'news.sentiment.interpretationView',
-  'news.sentiment.interpretationAgain'
+  'news.sentiment.refresh'
 ] as const
 
 export type NewsSentimentIconKey = (typeof NEWS_SENTIMENT_ICON_KEYS)[number]
 
 /** 图标键 → 产品文案的完整点分键；改文案键时只改这一张映射。 */
 const ICON_TEXT_KEYS: Record<NewsSentimentIconKey, string> = {
-  'news.sentiment.settings': 'pages.intelligence.portal.newsSentiment.settings',
-  'news.sentiment.refresh': 'pages.intelligence.portal.newsSentiment.refresh',
-  'news.sentiment.more': 'pages.intelligence.portal.newsSentiment.drawer.moreActions',
-  'news.sentiment.interpretation': 'pages.intelligence.portal.newsSentiment.drawer.menuInterpretation',
-  'news.sentiment.interpretationView': 'pages.intelligence.portal.newsSentiment.drawer.menuInterpretationView',
-  'news.sentiment.interpretationAgain': 'pages.intelligence.portal.newsSentiment.drawer.menuInterpretationAgain'
+  'news.sentiment.refresh': 'pages.intelligence.portal.newsSentiment.refresh'
 }
 
 /**

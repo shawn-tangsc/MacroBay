@@ -66,7 +66,6 @@ export function NewsSentimentCard(props: {
   loading: boolean
   failed: boolean
   onRefresh: () => void
-  onSelectItem: (item: NewsSentimentItemView) => void
   /**
    * 「来源没有启用」的去处：**只打开配置抽屉**（`focus.business = 'sentiment'`），不替读者开源。
    * 不给就不画那颗动作——留一颗点了没反应的按钮就是假控件。
@@ -246,23 +245,10 @@ export function NewsSentimentCard(props: {
                * 不解释「为什么没跑」——它们本来就在跑或跑过了。
                */
               const autoSentence = newsSentimentAutoAnalysisSentence(text, item.autoAnalysis)
-              // 可访问名要把这句带上：整行是一个 button，`aria-label` 会覆盖行内文字，
-              // 不带就等于对读屏读者隐藏了这条新闻「为什么没分析」的唯一出口。
               const translatedTitle = usableTranslatedTitle(item, locale)
-              const rowTitle = translatedTitle ?? item.title
-              const openLabel = autoSentence === undefined
-                ? text(`${BASE}.openItem`, { title: rowTitle })
-                : text(`${BASE}.openItemWithAnalysis`, { title: rowTitle, analysis: autoSentence })
               return (
-                // 整行即动作（ui-spec「可点击行」）：保留原生 button 与既有 class，antd `Button` 表达不了
-                // 这种多行富内容（换它要重写高度/内距），所以这里按组件表达不了登记。可访问名说明点开去哪；
-                // 键盘可达与焦点环由原生 button 与全仓统一的 `:focus-visible` 提供；悬停底色在样式表里一条。
-                <button
-                  aria-label={openLabel}
-                  key={item.itemId}
-                  onClick={() => props.onSelectItem(item)}
-                  type="button"
-                >
+                // 旧抽屉已移除，行不再承载「打开详情」动作：退回纯内容行（div），不呈现 button 语义。
+                <div className="mi-news-sentiment__row" key={item.itemId}>
                   <span className="mi-news-sentiment__driver-line">
                     {/* 「谁最关心」只在详情里画一行（界面设计 2026-12-09 复核）：它是开放长度文本，
                         放进这一行的 flex 里会和标题互相压缩——标签折成两行、标题每行少一半字。
@@ -277,7 +263,7 @@ export function NewsSentimentCard(props: {
                     </span>
                     {autoSentence === undefined ? null : <span data-news-sentiment-auto-analysis>{autoSentence}</span>}
                   </small>
-                </button>
+                </div>
               )
             })}
           </div>

@@ -285,13 +285,14 @@ mi: { aiInterpretation: aiInterpretationCopy['zh-CN'] },
             retryAnalysis: '重试分析', attemptFailed: '上次分析未发布',
             /* 2026-12-20 界面设计复核：非失败终态行的整句模板（原因句走 failureReasons / failure.details）。 */
             attemptNotPublished: '上次分析未发布：{reason}',
-            postGeneration: '生成帖子', postGenerationRunning: '正在交给巳蛇',
-            /* 2026-12-24 手动触发挑选：按钮自身文字（4 秒/3 秒后恢复），不弹窗、不加旁字、不露 id。 */
-            postGenerationHanded: '已交给巳蛇挑选',
-            postGenerationPoolEmpty: '候选池里没有可写的素材',
+            postGeneration: '生成帖子', postGenerationRunning: '正在按评分生成',
+            /* 2026-12-25 按分自动起单：9 态文案（4 秒/3 秒后恢复），不弹窗、不加旁字、不露 id。 */
+            postGenerationStarted: '已开始生成',
+            postGenerationScoring: '候选还在评分，稍后再试',
+            postGenerationPoolEmpty: '现在没有可选的素材',
             postGenerationUnreadable: '读不到候选池，稍后再试',
-            postGenerationBusy: '巳蛇正在挑选上一单',
-            postGenerationFailed: '没交给巳蛇，稍后再试',
+            postGenerationBusy: '上一单还在处理，稍后再试',
+            postGenerationFailed: '没开始生成，稍后再试',
             /* 主进程桥没连上时按钮的可访问名：说清「为什么点不了」，不留死按钮（2026-12-18 用户真机）。 */
             postGenerationNotWired: '生成帖子（未接线：主进程桥没连上）',
             /**
@@ -445,45 +446,9 @@ mi: { aiInterpretation: aiInterpretationCopy['zh-CN'] },
             status: { published: '已发布', stale: '已过期', superseded: '已替代', running: '正在解析', failed: '解析失败', pending: '待验证', confirmed: '已确认', 'partially-confirmed': '部分确认', invalidated: '已失效', expired: '已到期', 'insufficient-data': '数据不足' }
           },
           newsSentiment: {
-            hotTopics: {
-              tabSentiment: '舆情',
-              tabPatrol: '热点巡榜',
-              tabDaily: '每日综述',
-              tabsLabel: '热点视图',
-              loading: '正在读取…',
-              noChange: '这一轮榜单没有变化，没有叫申猴',
-              changeTitle: '这一轮变化',
-              newTopics: '新进榜',
-              dropped: '掉榜',
-              surges: '讨论数跃升',
-              /* 一行里的可见标点都在模板里：JSX 只传数字，拼句子归文案表。 */
-              roundSummary: '{newTopics} {newCount} · {dropped} {droppedCount} · {surges} {surgeCount}',
-              changeLine: '{newTopics}：{newCount} · {dropped}：{droppedCount} · {surges}：{surgeCount}',
-              interpretationTitle: '申猴解读',
-              noInterpretation: '这一轮没有解读',
-              postWorthyTitle: '这一轮标出的值得发帖',
-              postWorthyEmpty: '这一轮没有值得发帖的话题',
-              postWorthyReason: '理由：{reason}',
-              failurePrefix: '这一轮叫了申猴，但没读出解读结果：',
-              degradedPrefix: '这一轮没判出来：',
-              failureTimeout: '模型服务超时',
-              failureBudget: '额度用尽',
-              failureUnavailable: '模型服务不可用',
-              failureModelOff: '本地模型未启用',
-              failureEmpty: '返回为空',
-              failureOther: '其他原因',
-              dailyTodayTitle: '今天',
-              dailySlotMissing: '这个时段还没有综述',
-              dailyHistoryTitle: '更早的综述',
-              agentCalled: '这一轮叫了申猴',
-              agentNotCalled: '这一轮没叫申猴'
-            },
             title: '重点舆情',
             // 原来这里叫「全部」，但查询一次最多返回 100 条：窗口名必须说出上限，否则读者以为
             // 看到的是全部历史。`MI-5-D6`。
-            windowAll: '最近 100 条',
-            loading: '正在读取舆情…',
-            unavailable: '舆情暂时不可用。',
             staleRead: '这次刷新没读出来，下面是上一次的读数。',
             // 判定模型暂停（页面 2026-12-11 签字）：自己关的与坏了必须两句话，且都不带按钮、不带时刻。
             scoringPaused: {
@@ -492,20 +457,13 @@ mi: { aiInterpretation: aiInterpretationCopy['zh-CN'] },
             },
             retry: '重试',
             refresh: '刷新',
-            labels: { bullish: '偏多', bearish: '偏空', neutral: '中性', mixed: '分歧' },
             // 规则判断的四个词只在这里一份：列表角标、详情判据、可访问名都用它，不另造第二个同义词。
             // 「不会推送手机」只指手机这一条：手机推送（旧的舆情提醒）已随评分侧链退役；桌面 `news.item-arrived` 不认 engine，
             // 规则判定仍可能弹桌面，所以整句里不许省掉「手机」。
-            engine: {
-              model: '模型',
-              basis: '判据'
-            },
             neutralFilter: { label: '中性', all: '带中性', exclude: '不带中性' },
             // 仅用于「整行即动作」那两处的可访问名（`aria-label`），不显示在界面上。
-            openItem: '打开这条舆情：{title}',
             // 整行是一个按钮，`aria-label` 会覆盖行内文字：这句「为什么没自动分析」要进可访问名，
             // 否则对读屏读者它等于不存在（界面设计 2026-11-27 签字要求）。
-            openItemWithAnalysis: '打开这条舆情：{title}（{analysis}）',
             // 与「数据已过期 · 最后更新 {time}」同一个字段（latestKnownItemAt）、同一个格式化器，
             // 两处永远指向同一时刻。
             updatedAt: '更新于 {time}',
@@ -532,23 +490,7 @@ mi: { aiInterpretation: aiInterpretationCopy['zh-CN'] },
                 'sentiment-no-judgment': '这条新闻的判定暂时读不到'
               }
             },
-            settings: '舆情设置',
-            drawer: {
-              title: '舆情',
-              filters: { direction: '方向', source: '来源', scope: '对象', all: '不限' },
-              scope: { market: '全市场', BTC: 'BTC', ETH: 'ETH' },
-              columns: { time: '时间', title: '标题', polarity: '方向', source: '来源', symbols: '标的' },
-              detail: { evidence: '证据引文', audience: '谁最关心', reason: '结论', body: '原文', expandBody: '展开全文', collapseBody: '收起', backoffNotice: '连续几次没跑成，自动分析已暂停；手动分析成功一次即可恢复。', analyseNow: '立即分析', confidence: '置信', noBody: '仅依据标题与摘要判断', prompt: '提示词', openOriginal: '原文链接' },
-              emptyFiltered: '当前筛选没有结果。',
-              moreActions: '更多操作',
-              clearFilters: '清除筛选',
-              loadMore: '加载更多',
-              settings: '设置',
-              // 右键菜单的「AI 解读」四态（动作名，不是节标题）。
-              menuInterpretation: 'AI 解读',
-              menuInterpretationView: '查看 AI 解读',
-              menuInterpretationAgain: '再次解读'
-            },
+            drawer: { emptyFiltered: '当前筛选没有结果。' },
             availability: {
               missing: '还没有配置来源',
               disabled: '来源没有启用',
@@ -562,17 +504,6 @@ mi: { aiInterpretation: aiInterpretationCopy['zh-CN'] },
               reasonFailed: '四个新闻源都启用着，但这次采集失败。',
               reasonNeverRan: '四个新闻源都启用着，但还没有跑过一次。'
             },
-            settingsModal: {
-              title: '舆情设置',
-              modelScoring: '使用模型判断新闻方向',
-              model: '判断模型',
-              rebuild: '重新抓取所有正文', rebuilding: '正在清空并重建…', rebuilt: '已清空正文与判断并重新抓取，稍后刷新。', rebuildFailed: '重建失败，请重试。',
-              rebuiltWithCopy: '旧库已原样留存一份副本，新库已建好。刷新本页即可使用新库。',
-              save: '保存',
-              cancel: '取消',
-              saved: '已保存',
-              failed: '保存失败'
-            }
           },
           analysisDrawer: { title: '分析时间轴', open: '分析时间轴', failureList: '失败明细', close: '关闭' },
           dashboard: {
@@ -1989,13 +1920,14 @@ mi: { aiInterpretation: aiInterpretationCopy['en-US'] },
           analysisTimeline: {
             retryAnalysis: 'Retry analysis', attemptFailed: 'Last analysis was not published',
             attemptNotPublished: 'Last analysis was not published: {reason}',
-            postGeneration: 'Generate post', postGenerationRunning: 'Handing it to the editor',
-            /* 英文用 the editor 指巳蛇（不含中文、直撇号）。 */
-            postGenerationHanded: 'Handed to the editor to pick',
-            postGenerationPoolEmpty: 'No writable material in either pool',
+            postGeneration: 'Generate post', postGenerationRunning: 'Starting with the top score',
+            /* 9-state copy for score-driven generation (straight apostrophes, no Chinese). */
+            postGenerationStarted: 'Generation started',
+            postGenerationScoring: 'Candidates are still being scored · try again later',
+            postGenerationPoolEmpty: 'No candidate is selectable right now',
             postGenerationUnreadable: "Couldn't read the candidate pools · try again later",
-            postGenerationBusy: 'The editor is still picking the last one',
-            postGenerationFailed: "Couldn't hand it to the editor · try again later",
+            postGenerationBusy: 'Still processing the last post · try again later',
+            postGenerationFailed: "Couldn't start generation · try again later",
             /* Accessible name when the host bridge is missing: say why it cannot be clicked. */
             postGenerationNotWired: 'Generate post (not wired: the main-process bridge is not connected)',
             /** The "Analyze now" chain picker (user, 2026-12-07): five chains that can run with nothing bound. */
@@ -2125,44 +2057,8 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             status: { published: 'Published', stale: 'Stale', superseded: 'Superseded', running: 'Analyzing now', failed: 'Analysis failed', pending: 'Pending', confirmed: 'Confirmed', 'partially-confirmed': 'Partially confirmed', invalidated: 'Invalidated', expired: 'Expired', 'insufficient-data': 'Insufficient data' }
           },
           newsSentiment: {
-            hotTopics: {
-              tabSentiment: 'Sentiment',
-              tabPatrol: 'Hot topics patrol',
-              tabDaily: 'Daily summaries',
-              tabsLabel: 'Hot topics views',
-              loading: 'Reading…',
-              noChange: 'No change on the board this round; the agent was not called',
-              changeTitle: 'This round',
-              newTopics: 'New',
-              dropped: 'Dropped',
-              surges: 'Surge in discussion',
-              /* Visible punctuation lives in the template: JSX passes numbers only. */
-              roundSummary: '{newTopics} {newCount} · {dropped} {droppedCount} · {surges} {surgeCount}',
-              changeLine: '{newTopics}: {newCount} · {dropped}: {droppedCount} · {surges}: {surgeCount}',
-              interpretationTitle: 'Agent read',
-              noInterpretation: 'No readout this round',
-              postWorthyTitle: 'Post-worthy this round',
-              postWorthyEmpty: 'No post-worthy topic this round',
-              postWorthyReason: 'Reason: {reason}',
-              failurePrefix: 'The agent was called but returned no readout: ',
-              degradedPrefix: 'This round produced no readout: ',
-              failureTimeout: 'model service timed out',
-              failureBudget: 'quota exhausted',
-              failureUnavailable: 'model service unavailable',
-              failureModelOff: 'the local model is turned off',
-              failureEmpty: 'empty response',
-              failureOther: 'other reason',
-              dailyTodayTitle: 'Today',
-              dailySlotMissing: 'No summary for this slot yet',
-              dailyHistoryTitle: 'Earlier summaries',
-              agentCalled: 'The agent was called this round',
-              agentNotCalled: 'The agent was not called this round'
-            },
             title: 'Key sentiment',
             // The query returns at most 100 rows, so the window names its cap instead of saying "All".
-            windowAll: 'Latest 100',
-            loading: 'Loading news sentiment…',
-            unavailable: 'News sentiment is unavailable.',
             staleRead: 'The refresh failed; the readings below are from the last successful read.',
             scoringPaused: {
               unavailable: 'The judgment model is temporarily unavailable; judgment is paused',
@@ -2170,15 +2066,8 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             },
             retry: 'Retry',
             refresh: 'Refresh',
-            labels: { bullish: 'Bullish', bearish: 'Bearish', neutral: 'Neutral', mixed: 'Mixed' },
-            engine: {
-              model: 'Model',
-              basis: 'Basis'
-            },
             neutralFilter: { label: 'Neutral', all: 'With neutral', exclude: 'Without neutral' },
             // Accessible name only (aria-label) for the two whole-row actions; it never appears on screen.
-            openItem: 'Open this story: {title}',
-            openItemWithAnalysis: 'Open this story: {title} ({analysis})',
             updatedAt: 'Updated {time}',
             // Same block as the Chinese table: a rejected story has no timeline row, so the reason
             // lives on the card. Reason codes never reach the screen.
@@ -2203,23 +2092,8 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 'sentiment-no-judgment': 'the judgment for this story could not be read'
               }
             },
-            settings: 'Sentiment settings',
 
-            drawer: {
-              title: 'News sentiment',
-              filters: { direction: 'Direction', source: 'Source', scope: 'Scope', all: 'Any' },
-              scope: { market: 'Market', BTC: 'BTC', ETH: 'ETH' },
-              columns: { time: 'Time', title: 'Title', polarity: 'Direction', source: 'Source', symbols: 'Symbols' },
-              detail: { evidence: 'Evidence quote', audience: 'Who cares most', reason: 'Conclusion', body: 'Original', expandBody: 'Show full text', collapseBody: 'Show less', backoffNotice: 'Automatic analysis is paused after repeated failures; one successful manual run restores it.', analyseNow: 'Analyse now', confidence: 'Confidence', noBody: 'Judged from the headline and summary only', prompt: 'Prompt', openOriginal: 'Open original' },
-              emptyFiltered: 'No items match these filters.',
-              moreActions: 'More actions',
-              clearFilters: 'Clear filters',
-              loadMore: 'Load more',
-              settings: 'Settings',
-              menuInterpretation: 'AI interpretation',
-              menuInterpretationView: 'View AI interpretation',
-              menuInterpretationAgain: 'Interpret again'
-            },
+            drawer: { emptyFiltered: 'No items match these filters.' },
             availability: {
               missing: 'No sources configured yet',
               disabled: 'Sources are off',
@@ -2233,17 +2107,6 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               reasonFailed: 'All four news sources are on, but this collection failed.',
               reasonNeverRan: 'All four news sources are on, but none has run yet.'
             },
-            settingsModal: {
-              title: 'Sentiment settings',
-              modelScoring: 'Use a model to judge news direction',
-              model: 'Judging model',
-              rebuild: 'Refetch all bodies', rebuilding: 'Clearing and rebuilding…', rebuilt: 'Bodies and judgments cleared; refetching now. Refresh shortly.', rebuildFailed: 'Rebuild failed. Try again.',
-              rebuiltWithCopy: 'The old store was kept as an unmodified copy and a new one is ready. Refresh this page to start using it.',
-              save: 'Save',
-              cancel: 'Cancel',
-              saved: 'Saved',
-              failed: 'Could not save'
-            }
           },
           analysisDrawer: { title: 'Analysis timeline', open: 'Analysis timeline', failureList: 'Failure details', close: 'Close' },
           dashboard: {

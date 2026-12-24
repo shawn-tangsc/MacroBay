@@ -15,8 +15,8 @@ import {
 describe('news sentiment tier words retired', () => {
   for (const language of ['zh-CN', 'en-US'] as const) {
     it(`no tier words left in card copy or notification settings - ${language}`, () => {
-      const detail = productText[language].pages.intelligence.portal.newsSentiment.drawer.detail as unknown as Record<string, unknown>
-      expect(detail.strengthLevels).toBeUndefined()
+      const ns = productText[language].pages.intelligence.portal.newsSentiment as unknown as Record<string, unknown>
+      expect(JSON.stringify(ns)).not.toContain('strengthLevels')
       const settingsKeys = Object.keys(intelligenceNotificationText[language])
       expect(settingsKeys.filter((key) => key.startsWith('pages.intelligence.notification.threshold.'))).toEqual([])
       // 设置项与 IPC 都已退役：两语里不许再有 pushThreshold 这类键。
