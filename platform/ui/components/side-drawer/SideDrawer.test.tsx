@@ -309,3 +309,68 @@ describe('legacy class names during the migration window', () => {
     }
   })
 })
+
+/**
+ * B2-20：placement="right" 的 inline 档仍走同一套遮罩 / inert / 关闭路径，只换几何与方向；
+ * overlay 即使传 right 仍是无遮罩 + portal；默认 placement 仍是 left。
+ */
+describe('placement right keeps the inline interaction contract', () => {
+  function mountInContainer(input: { placement?: 'left' | 'right'; layer?: 'inline' | 'overlay'; onClose: () => void }) {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    act(() => root.render(createElement('div', { className: 'container' },
+      createElement('p', { id: 'behind', className: 'behind' }, '看板 / 时间轴'),
+      createElement(SideDrawer, {
+        title: '持仓复盘', onClose: input.onClose,
+        ...(input.placement === undefined ? {} : { placement: input.placement }),
+        ...(input.layer === undefined ? {} : { layer: input.layer }),
+        children: createElement('p', null, '内容')
+      }))))
+    return { host, root }
+  }
+
+  it('defaults to data-placement="left"', () => {
+    const mounted = mountInContainer({ onClose: vi.fn() })
+    try {
+      expect(mounted.host.querySelector('.side-drawer')!.getAttribute('data-placement')).toBe('left')
+    } finally {
+      act(() => { mounted.root.unmount() })
+      mounted.host.remove()
+    }
+  })
+
+  it('renders data-placement="right" with the same mask, inert and close path', () => {
+    const onClose = vi.fn()
+    const mounted = mountInContainer({ placement: 'right', onClose })
+    const behind = mounted.host.querySelector('#behind')!
+    try {
+      const panel = mounted.host.querySelector('.side-drawer')!
+      expect(panel.getAttribute('data-placement')).toBe('right')
+      expect(panel.className).not.toContain('side-drawer--overlay')
+      expect(mounted.host.querySelector('[data-side-drawer-scrim]')).not.toBeNull()
+      expect(behind.hasAttribute('inert')).toBe(true)
+      act(() => { (mounted.host.querySelector('[data-side-drawer-scrim]') as HTMLElement).click() })
+      expect(onClose).toHaveBeenCalledTimes(1)
+    } finally {
+      act(() => { mounted.root.unmount() })
+      expect(behind.hasAttribute('inert')).toBe(false)
+      mounted.host.remove()
+    }
+  })
+
+  it('keeps overlay with placement right portaled and maskless', () => {
+    const mounted = mountInContainer({ placement: 'right', layer: 'overlay', onClose: vi.fn() })
+    try {
+      const panel = document.body.querySelector('.side-drawer--overlay')
+      expect(panel).not.toBeNull()
+      expect(panel!.getAttribute('data-placement')).toBe('right')
+      expect(document.body.querySelector('[data-side-drawer-scrim]')).toBeNull()
+      // overlay 仍挂 body，不在宿主的容器里。
+      expect(mounted.host.querySelector('.side-drawer')).toBeNull()
+    } finally {
+      act(() => { mounted.root.unmount() })
+      mounted.host.remove()
+    }
+  })
+})

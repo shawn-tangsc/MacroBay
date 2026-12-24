@@ -23,6 +23,20 @@
 }
 
 /*
+ * 右侧 inline 档（B2-20，2026-12-25 用户反馈）：报告/驾驶舱抽屉从内容区右边向左滑入。
+ * 定位仍相对内容区的定位容器（与 left 一样是 absolute，不是窗口 fixed）：右/上/下贴齐内容区，
+ * 宽度沿用基础规则 `min(var(--side-drawer-width), 100%)`，内容区窄于 520 时退到 100% 也不越出；
+ * 左缘描边、阴影朝左、右缘无描边，无圆角。只排除 overlay 档：left 与 overlay 一字不改。
+ */
+.side-drawer[data-placement="right"]:not(.side-drawer--overlay) {
+  inset: 0 0 0 auto;
+  border-right: 0;
+  border-left: 1px solid var(--border);
+  box-shadow: -12px 0 32px color-mix(in srgb, var(--text) 18%, transparent);
+  animation: side-drawer-in-right var(--motion-enter) ease-out;
+}
+
+/*
  * 叠在平台 modal 之上（第二层抽屉盖在第一层上）：挂 body + `--layer-modal-top`。
  * **不加遮罩、不设焦点陷阱**——下面那层仍可点、仍可见（那层是读者自己刚打开的，再压暗像换了页）。
  * `no-drag` 不是可选项：拖拽区按几何矩形算，不看 z-index 和 DOM。这层铺满窗高，标题栏正好压进
@@ -101,6 +115,12 @@
   to { transform: none; opacity: 1; }
 }
 
+@keyframes side-drawer-in-right {
+  from { transform: translateX(12px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .side-drawer { animation: none; }
+  .side-drawer[data-placement="right"]:not(.side-drawer--overlay) { animation: none; }
 }
