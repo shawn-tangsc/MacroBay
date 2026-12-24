@@ -309,20 +309,19 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(css).toContain('.mi-bazaar .blogger-list{overflow:auto;padding:4px 6px 8px;min-height:0;flex:1}')
     expect(css).toContain('.mi-bazaar .blogger-card{padding:7px 9px 8px;border-radius:10px;border:1px solid var(--bz-c89);background:var(--bz-c90);margin-bottom:6px}')
     expect(css).toContain('.mi-bazaar .blogger-text{font-size:var(--bz-fs-12);line-height:1.55;color:var(--bz-c38);display:-webkit-box;-webkit-line-clamp:3;')
-    expect(css).toContain('.mi-bazaar .blogger-card.expanded .blogger-text{display:block;-webkit-line-clamp:unset;overflow:visible}')
-    expect(css).toContain('.mi-bazaar .blogger-toggle{font-family:var(--bz-mono);font-size:var(--bz-fs-9-5);color:var(--bz-cyan);')
+    // 列表里不存在展开/收起：没有 expanded 覆盖、没有 toggle 按钮样式。
+    expect(css).not.toContain('.blogger-card.expanded')
+    expect(css).not.toContain('.blogger-toggle')
     expect(css).toContain('.mi-bazaar .blogger-link{')
     expect(cssBlock(css, '@container (max-width:640px)')).toContain('.mi-bazaar .blogger-panel{flex:none;height:clamp(260px,36cqh,340px)}')
     expect(bazaarText['zh-CN'].bloggers).toEqual({
       title: '博主帖', subtitle: '博主的观点与解读', emptyNoPosts: '最近 7 天没有带图或视频的博主帖',
-      unavailable: '博主帖没有读出来：{reason}', expand: '展开全文', collapse: '收起',
-      original: '原帖', truncated: '只显示前 {n} 字'
+      unavailable: '博主帖没有读出来：{reason}', original: '原帖'
     })
     expect(bazaarText['en-US'].bloggers).toEqual({
       title: 'Blogger posts', subtitle: 'Opinion and commentary from bloggers',
       emptyNoPosts: 'No blogger posts with images or video in the last 7 days.', unavailable: 'Blogger posts could not be read: {reason}',
-      expand: 'Show full post', collapse: 'Show less', original: 'Original post',
-      truncated: 'Showing the first {n} characters.'
+      original: 'Original post'
     })
     // 不落「无白名单 / 接口未恢复 / 提示句」键。
     const allKeys = [...bazaarTextKeys('zh-CN')]

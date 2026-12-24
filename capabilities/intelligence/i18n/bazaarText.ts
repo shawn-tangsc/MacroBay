@@ -144,10 +144,7 @@ export const bazaarText = {
       subtitle: '博主的观点与解读',
       emptyNoPosts: '最近 7 天没有带图或视频的博主帖',
       unavailable: '博主帖没有读出来：{reason}',
-      expand: '展开全文',
-      collapse: '收起',
-      original: '原帖',
-      truncated: '只显示前 {n} 字'
+      original: '原帖'
     },
     time: {
       daySep: '{month} 月 {day} 日'
@@ -343,10 +340,7 @@ export const bazaarText = {
       subtitle: 'Opinion and commentary from bloggers',
       emptyNoPosts: 'No blogger posts with images or video in the last 7 days.',
       unavailable: 'Blogger posts could not be read: {reason}',
-      expand: 'Show full post',
-      collapse: 'Show less',
-      original: 'Original post',
-      truncated: 'Showing the first {n} characters.'
+      original: 'Original post'
     },
     time: {
       daySep: '{month}/{day}'
