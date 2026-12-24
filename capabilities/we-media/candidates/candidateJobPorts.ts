@@ -1,4 +1,9 @@
 import type { CandidateDetail } from '../contracts/candidate'
+import type {
+  ActiveScoreBatch,
+  PendingScoreCandidate,
+  ScoreBatchCandidate
+} from '../store/candidateBackfill'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly<Record<string, unknown>>) => void
 
@@ -16,6 +21,12 @@ export type CandidateJobPort = Readonly<{
   failGate: (input: Readonly<{ candidateId: string; reason: string; sessionId?: string }>) => boolean
   sweepGateTimeouts: (timeoutMs: number) => number
   expireCandidates: () => number
+  /** §9.13.5 补评：待补评候选（pooled+writable+未过期+缺分/过期分，按入池序）。 */
+  pendingScoreCandidates: (limit?: number, maxChars?: number) => readonly PendingScoreCandidate[]
+  hasUnscoredCandidates: () => boolean
+  activeScoreBatch: () => ActiveScoreBatch | undefined
+  createScoreBatch: (input: Readonly<{ batchId: string; items: readonly ScoreBatchCandidate[]; createdAt: number; expiresAt: number }>) => void
+  discardScoreBatch: (batchId: string) => void
   log?: LogFn
 }>
 
@@ -27,6 +38,17 @@ export function setCandidateJobPort(port: CandidateJobPort | undefined): void {
 
 export function currentCandidateJobPort(): CandidateJobPort | undefined {
   return currentPort
+}
+
+let scoreScheduleSync: ((hasPending: boolean) => void) | undefined
+
+export function setCandidateScoreScheduleSync(next: ((hasPending: boolean) => void) | undefined): void {
+  scoreScheduleSync = next
+}
+
+/** 有未评分才 setSchedule / 清零 removeSchedule（临时自收口作业）。 */
+export function syncCandidateScoreSchedule(hasPending: boolean): void {
+  scoreScheduleSync?.(hasPending)
 }
 
 /** 入队初读作业；没接线/入队失败如实记日志，不阻断已经提交/判定的这次写入。 */

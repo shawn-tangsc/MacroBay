@@ -41,7 +41,8 @@ export const CANDIDATE_TOOL_NAMES = Object.freeze([
   'read_post_candidate',
   'list_post_candidate_context',
   'decide_post_candidate',
-  'retry_post_candidate'
+  'retry_post_candidate',
+  'score_post_candidates'
 ] as const)
 
 /** 候选工具未接线（能力没启动 / 帖子库没打开）时的固定话，模型照此如实说，不编。 */
@@ -61,6 +62,8 @@ export type PostCandidateToolPorts = Readonly<{
   context?: (input: unknown) => Promise<unknown> | unknown
   decide: (input: unknown, context: CandidateToolContext) => Promise<unknown> | unknown
   retry: (input: unknown) => Promise<unknown> | unknown
+  /** §9.13.5 补评：一次性批次交六维分。 */
+  score?: (input: unknown) => Promise<unknown> | unknown
 }>
 
 let ports: PostCandidateToolPorts | null = null
@@ -329,6 +332,43 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
         required: ['candidateId']
       },
       call: async (raw: unknown) => await call('retry_post_candidate', ports?.retry, raw)
+    },
+    {
+      name: 'score_post_candidates',
+      description:
+        '给现有池补评分（一次性批次）：用唤醒消息里的 scoreBatchId 与候选列表，按同一张六维评分表给每条打分后交分。'
+        + 'scores 必须正好覆盖该批次每条候选（无缺/无重/无外）；缺项、非整数、越界、批次过期/已用、候选内容或状态已变都会整批被拒，不写部分分。'
+        + '只写分数（score_origin=backfill），不改候选状态/decision/初读占用。',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          scoreBatchId: { type: 'string', description: '补评批次 id（唤醒消息里给的 scoreBatchId）' },
+          scores: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                candidateId: { type: 'string' },
+                score: {
+                  type: 'object',
+                  properties: {
+                    audience: { type: 'integer', minimum: 0, maximum: 5 },
+                    hook: { type: 'integer', minimum: 0, maximum: 3 },
+                    wallet: { type: 'integer', minimum: 0, maximum: 3 },
+                    timing: { type: 'integer', minimum: 0, maximum: 3 },
+                    source: { type: 'integer', minimum: 0, maximum: 3 },
+                    writable: { type: 'integer', minimum: 0, maximum: 3 }
+                  },
+                  required: ['audience', 'hook', 'wallet', 'timing', 'source', 'writable']
+                }
+              },
+              required: ['candidateId', 'score']
+            }
+          }
+        },
+        required: ['scoreBatchId', 'scores']
+      },
+      call: async (raw: unknown) => await call('score_post_candidates', ports?.score, raw)
     }
   ]
 }

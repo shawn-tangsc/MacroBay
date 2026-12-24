@@ -40,6 +40,11 @@ function jobPortOf(store: ReturnType<typeof createPublishBoardStore>, enqueued: 
     failGate: (failure) => store.failGateCandidate(failure),
     sweepGateTimeouts: (timeoutMs) => store.sweepTimedOutGates(timeoutMs),
     expireCandidates: () => store.expireCandidates().expired,
+    pendingScoreCandidates: () => [],
+    hasUnscoredCandidates: () => false,
+    activeScoreBatch: () => undefined,
+    createScoreBatch: () => undefined,
+    discardScoreBatch: () => undefined,
   }
 }
 

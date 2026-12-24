@@ -348,6 +348,16 @@ export async function handleRetryPostCandidate(
   return result
 }
 
+/** `score_post_candidates({ scoreBatchId, scores })`（§9.13.5）：补评批次一次性交分。 */
+export async function handleScorePostCandidates(raw: unknown): Promise<unknown> {
+  const input = recordOf(raw)
+  const scoreBatchId = textOf(input.scoreBatchId)
+  if (scoreBatchId === undefined) return toolShapeError('scoreBatchId')
+  const port = currentCandidateToolPort()
+  if (port === undefined) return Object.freeze({ ok: false, reason: 'candidates-not-wired' })
+  return port.scoreCandidatesByBatch({ batchId: scoreBatchId, scores: input.scores })
+}
+
 /** `list_post_candidate_context`（§9.10.1）：初评（gateSessionId+candidateId）只读同题上下文。 */
 export async function handleListPostCandidateContext(raw: unknown): Promise<unknown> {
   const input = recordOf(raw)

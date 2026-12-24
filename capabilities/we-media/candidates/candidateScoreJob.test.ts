@@ -1,0 +1,150 @@
+import { DatabaseSync } from 'node:sqlite'
+
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { createPublishBoardStore } from '../store/publishBoardStore'
+import type { CandidateJobPort } from './candidateJobPorts'
+import { setCandidateJobPort, setCandidateScoreScheduleSync } from './candidateJobPorts'
+import { candidateScoreWakeKeyOf, candidateScoreWakeTextOf, runCandidateScoreJob } from './candidateScoreJob'
+
+const NOW = 40_000_000_000
+const SCORE = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
+
+function seeded() {
+  const database = new DatabaseSync(':memory:')
+  const state = { now: NOW }
+  const store = createPublishBoardStore(database, () => state.now)
+  const port: CandidateJobPort = {
+    enqueueGate: async () => undefined,
+    hasInFlightGate: () => store.inFlightGateId() !== undefined,
+    hasPendingGate: () => store.hasPendingGate(),
+    claimNextGate: (sessionId) => store.claimNextPendingGate(sessionId),
+    failGate: (failure) => store.failGateCandidate(failure),
+    sweepGateTimeouts: (timeoutMs) => store.sweepTimedOutGates(timeoutMs),
+    expireCandidates: () => store.expireCandidates().expired,
+    pendingScoreCandidates: (limit, maxChars) => store.pendingScoreCandidates(limit, maxChars),
+    hasUnscoredCandidates: () => store.hasUnscoredCandidates(),
+    activeScoreBatch: () => store.activeScoreBatch(),
+    createScoreBatch: (value) => store.createScoreBatch(value),
+    discardScoreBatch: (batchId) => store.discardScoreBatch(batchId)
+  }
+  setCandidateJobPort(port)
+  return { database, store, state, port }
+}
+
+function pooledUnscored(
+  database: DatabaseSync,
+  store: ReturnType<typeof createPublishBoardStore>,
+  state: { now: number },
+  key: string,
+  text = `候选 ${key}`
+): string {
+  state.now += 1_000
+  const submitted = store.submitCandidate({
+    pool: 'material', contentKind: 'text', text,
+    providerKind: 'agent', providerId: 'zodiac-monkey', providerLabel: '申猴',
+    sourceKind: 'analysis', sourceRef: `topic:${key}`, sourceLabel: key, idempotencyKey: `key-${key}`
+  })
+  if (!submitted.ok) throw new Error(submitted.detail)
+  const id = submitted.candidate.id
+  store.claimNextPendingGate(`sess-${key}`)
+  store.decideCandidate({
+    candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', canWrite: 'writable', validityKind: 'none', score: SCORE
+  })
+  database.prepare(
+    `update we_media_candidate
+        set score_total = null, score_audience = null, score_hook = null, score_wallet = null,
+            score_timing = null, score_source = null, score_writable = null, scored_at = null,
+            score_content_hash = null, score_version = null, score_origin = null
+      where id = ?`
+  ).run(id)
+  return id
+}
+
+function fakeLog() {
+  const entries: Array<{ level: string; message: string; metadata?: Record<string, unknown> }> = []
+  return {
+    entries,
+    log: async (entry: { level: 'debug' | 'info' | 'warn' | 'error'; message: string; metadata?: Record<string, unknown> }) => {
+      entries.push(entry)
+    }
+  }
+}
+
+afterEach(() => {
+  setCandidateJobPort(undefined)
+  setCandidateScoreScheduleSync(undefined)
+})
+
+describe('§9.13.5 现有池补评分 job（we-media.candidate-score）', () => {
+  it('无待补评：不建批次不 wake，日志 remaining=0 并请求移除调度', async () => {
+    const { state } = seeded()
+    const syncs: boolean[] = []
+    setCandidateScoreScheduleSync((has) => { syncs.push(has) })
+    const wake = async () => { throw new Error('should not wake') }
+    const { log, entries } = fakeLog()
+    await runCandidateScoreJob({ log }, { wake: wake as never, now: () => state.now })
+    expect(syncs).toEqual([false])
+    expect(entries.some((entry) => entry.level === 'info' && entry.metadata?.remaining === 0)).toBe(true)
+  })
+
+  it('取最多 5 条建批并 wake 巳蛇一次；有未用未过期批次则 no-op；唤醒文案含 batchId/每条原文/交分指令', async () => {
+    const { database, store, state } = seeded()
+    for (let index = 0; index < 7; index += 1) pooledUnscored(database, store, state, `k${index}`)
+    const calls: Array<{ botName: string; text: string; idempotencyKey: string }> = []
+    const wake = async (input: { botName: string; text: string; idempotencyKey: string }) => {
+      calls.push(input)
+      return { ok: true as const, botId: 'snake-bot', attempts: 1 }
+    }
+    const syncs: boolean[] = []
+    setCandidateScoreScheduleSync((has) => { syncs.push(has) })
+    const { log } = fakeLog()
+    await runCandidateScoreJob({ log }, { wake: wake as never, now: () => state.now })
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.botName).toContain('巳蛇')
+    expect(calls[0]!.text).toContain('scoreBatchId')
+    expect(calls[0]!.text).toContain('score_post_candidates')
+    expect(calls[0]!.text).toContain('候选 k0')
+    expect(calls[0]!.text).not.toContain('候选 k5')
+    const batch = store.activeScoreBatch()!
+    expect(batch.items).toHaveLength(5)
+    expect(calls[0]!.idempotencyKey).toBe(candidateScoreWakeKeyOf(batch.batchId))
+    expect(syncs[syncs.length - 1]).toBe(true)
+    expect(candidateScoreWakeTextOf(batch.batchId, store.pendingScoreCandidates(5, 6_000))).toContain('六维评分表')
+
+    await runCandidateScoreJob({ log }, { wake: wake as never, now: () => state.now })
+    expect(calls).toHaveLength(1)
+  })
+
+  it('wake 失败作废批次并记 warn，下次重试可再建；交分后下一轮取下一批、清零后移除调度', async () => {
+    const { database, store, state } = seeded()
+    const ids = [0, 1, 2].map((index) => pooledUnscored(database, store, state, `m${index}`))
+    const failWake = async () => ({ ok: false as const, code: 'bot-busy', attempts: 0 })
+    const { log, entries } = fakeLog()
+    await runCandidateScoreJob({ log }, { wake: failWake as never, now: () => state.now })
+    expect(store.activeScoreBatch()).toBeUndefined()
+    expect(entries.some((entry) => entry.level === 'warn' && entry.message.includes('wake failed'))).toBe(true)
+    expect(store.pendingScoreCandidates().length).toBe(3)
+
+    const okWake = async () => ({ ok: true as const, botId: 'snake-bot', attempts: 1 })
+    await runCandidateScoreJob({ log }, { wake: okWake as never, now: () => state.now })
+    const batch = store.activeScoreBatch()!
+    expect(store.scoreCandidatesByBatch({
+      batchId: batch.batchId,
+      scores: ids.map((candidateId) => ({ candidateId, score: SCORE }))
+    })).toMatchObject({ ok: true, scored: 3 })
+    const syncs: boolean[] = []
+    setCandidateScoreScheduleSync((has) => { syncs.push(has) })
+    await runCandidateScoreJob({ log }, { wake: okWake as never, now: () => state.now })
+    expect(syncs).toEqual([false])
+  })
+
+  it('正文≤6000 字：整条候选超出时至少先取第一条，不阻断推进', async () => {
+    const { database, store, state } = seeded()
+    const big = pooledUnscored(database, store, state, 'big', '甲'.repeat(7_000))
+    const small = pooledUnscored(database, store, state, 'small', '乙'.repeat(10))
+    expect(store.pendingScoreCandidates(5, 6_000).map((item) => item.id)).toEqual([big])
+    expect(big).toBeDefined()
+    expect(small).toBeDefined()
+  })
+})

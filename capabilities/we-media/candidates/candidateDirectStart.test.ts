@@ -26,6 +26,11 @@ function seeded() {
     failGate: () => false,
     sweepGateTimeouts: () => 0,
     expireCandidates: () => 0,
+    pendingScoreCandidates: () => [],
+    hasUnscoredCandidates: () => false,
+    activeScoreBatch: () => undefined,
+    createScoreBatch: () => undefined,
+    discardScoreBatch: () => undefined,
   }
   setCandidateToolPort(createCandidateToolPort(store))
   setCandidateJobPort(jobPort)

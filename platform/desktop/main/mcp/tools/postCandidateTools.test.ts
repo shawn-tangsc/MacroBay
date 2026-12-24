@@ -23,13 +23,14 @@ const okPorts = (overrides: Partial<PostCandidateToolPorts> = {}): PostCandidate
   context: () => ({ ok: true, mode: 'pick', sections: {} }),
   decide: () => ({ ok: true, status: 'pooled' }),
   retry: () => ({ ok: true, status: 'pending_gate' }),
+  score: () => ({ ok: true, batchId: 'batch-1', scored: 1 }),
   ...overrides
 })
 
 afterEach(() => { setPostCandidateToolPorts(null) })
 
 describe('候选池 MCP 工具外壳（S3）', () => {
-  it('六把工具（S3 五把 + 同题上下文）都在同一份清单里；旧 list/pick 已退休', () => {
+  it('七把工具（S3 五把 + 同题上下文 + 补评分）都在同一份清单里；旧 list/pick 已退休', () => {
     const names = toolsOf().map((entry) => entry.name).sort()
     expect(names).toEqual([
       'decide_post_candidate',
@@ -37,6 +38,7 @@ describe('候选池 MCP 工具外壳（S3）', () => {
       'list_post_candidate_context',
       'read_post_candidate',
       'retry_post_candidate',
+      'score_post_candidates',
       'submit_post_candidate'
     ])
     const requiredOf = (name: string): unknown => (toolOf(name).inputSchema as { required?: unknown }).required
@@ -45,6 +47,7 @@ describe('候选池 MCP 工具外壳（S3）', () => {
     expect(requiredOf('read_post_candidate')).toEqual(['gateSessionId', 'candidateId'])
     expect(requiredOf('decide_post_candidate')).toEqual(['gateSessionId', 'candidateId', 'outcome'])
     expect(requiredOf('retry_post_candidate')).toEqual(['candidateId'])
+    expect(requiredOf('score_post_candidates')).toEqual(['scoreBatchId', 'scores'])
   })
 
   it('retry schema 接受可选的 submittedBy/submittedByLabel（不传仍按 system 记）', () => {
@@ -69,7 +72,7 @@ describe('候选池 MCP 工具外壳（S3）', () => {
     expect(schema.properties?.eventAt?.type).toEqual(['string', 'number'])
   })
 
-  it('未接线时六把都如实回未接线（isError + 固定文案），不假装成功', async () => {
+  it('未接线时七把都如实回未接线（isError + 固定文案），不假装成功', async () => {
     for (const tool of toolsOf()) {
       const result = (await tool.call({})) as McpToolCallResult
       expect(result.isError).toBe(true)
@@ -256,7 +259,8 @@ describe('候选池 MCP 工具外壳（S3）', () => {
     await provider.start()
     const names = (listed?.() ?? []).map((entry) => entry.name)
     for (const name of [
-      'submit_post_candidate', 'get_post_candidate', 'read_post_candidate', 'list_post_candidate_context', 'decide_post_candidate', 'retry_post_candidate'
+      'submit_post_candidate', 'get_post_candidate', 'read_post_candidate', 'list_post_candidate_context',
+      'decide_post_candidate', 'retry_post_candidate', 'score_post_candidates'
     ]) {
       expect(names).toContain(name)
     }

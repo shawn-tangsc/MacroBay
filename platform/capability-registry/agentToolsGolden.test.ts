@@ -16,7 +16,7 @@ const EXPECTED_TOOLS: Readonly<Record<string, readonly string[]>> = Object.freez
   'zodiac-tiger': ['get_fear_greed_snapshot', 'get_sentiment_options_card', 'get_daily_pulse', 'get_latest_conclusion', 'get_evidence_excerpt'],
   'zodiac-rabbit': ['get_daily_pulse', 'get_latest_conclusion', 'query_macro_calendar', 'get_intelligence_timeline', 'get_source_health'],
   'zodiac-dragon': ['get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure', 'query_macro_calendar', 'get_market_analysis_context'],
-  'zodiac-snake': ['get_latest_conclusion', 'get_evidence_excerpt', 'get_cross_asset_snapshot', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_daily_pulse', 'query_macro_calendar', 'query_news_sentiment', 'get_news_sentiment_item', 'get_source_health', 'get_intelligence_timeline', 'get_news_material', 'get_blogger_posts', 'read_post_candidate', 'decide_post_candidate', 'get_post_candidate', 'list_post_candidate_context'],
+  'zodiac-snake': ['get_latest_conclusion', 'get_evidence_excerpt', 'get_cross_asset_snapshot', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_daily_pulse', 'query_macro_calendar', 'query_news_sentiment', 'get_news_sentiment_item', 'get_source_health', 'get_intelligence_timeline', 'get_news_material', 'get_blogger_posts', 'read_post_candidate', 'decide_post_candidate', 'get_post_candidate', 'list_post_candidate_context', 'score_post_candidates'],
   // R52 B0：午马改为「持仓 + 复盘」，旧情报读口全部剥离；新读口工具随 B2–B4 落地时再逐个加入。
   'zodiac-horse': [],
   'zodiac-goat': ['get_capital_conditions_snapshot', 'get_daily_pulse', 'get_market_analysis_context', 'get_source_health', 'get_evidence_excerpt'],
@@ -59,6 +59,7 @@ const EXPECTED_ENTRYPOINTS: Readonly<Record<string, string>> = Object.freeze({
   get_sentiment_options_card: 'sentiment:internal',
   get_source_health: 'intelligence:public',
   list_post_candidate_context: 'we-media:public',
+  score_post_candidates: 'we-media:public',
   query_impact_timeline: 'intelligence:public',
   query_macro_calendar: 'event-watch:public',
   query_news_sentiment: 'intelligence:public',
@@ -85,7 +86,7 @@ describe('C4-1 golden: agent tools and tool entrypoints', () => {
 
   it('each in-use tool has exactly one entrypoint declaration with the derived owner and access', () => {
     const ids = Object.keys(EXPECTED_ENTRYPOINTS)
-    expect(ids).toHaveLength(26)
+    expect(ids).toHaveLength(27)
     for (const id of ids) {
       const matches = entries.filter((item) => item.id === id)
       expect(matches, id).toHaveLength(1)

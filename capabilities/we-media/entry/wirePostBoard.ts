@@ -9,9 +9,14 @@ import { createPostRunSourceReader, setPostRunSourceReader } from '../contracts/
 import { createPostBoardListReader, setPostBoardListReader } from '../contracts/postBoardListReader'
 import { createCandidateReader, setCandidateReader } from '../contracts/candidateReader'
 import { createCandidateToolPort, setCandidateToolPort } from '../candidates/candidateToolPorts'
-import { setCandidateJobPort } from '../candidates/candidateJobPorts'
+import {
+  setCandidateJobPort,
+  setCandidateScoreScheduleSync,
+  syncCandidateScoreSchedule
+} from '../candidates/candidateJobPorts'
+import { candidateScoreJobDefinition } from '../candidates/candidateJobSchedule'
 import { createCandidateMediaPort, setCandidateMediaPort } from '../candidates/candidateMedia'
-import { WE_MEDIA_CANDIDATE_GATE_JOB } from '../contracts/candidateJobIds'
+import { WE_MEDIA_CANDIDATE_GATE_JOB, WE_MEDIA_CANDIDATE_SCORE_JOB } from '../contracts/candidateJobIds'
 import { setPublishChannelPostRecordHook } from '@platform/desktop/main/mcp/tools/publishChannelPostTool'
 import { setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
 import { postGenerationSenderHeadOf } from '../workflow/postGenerationNotifier'
@@ -145,6 +150,13 @@ export function wirePostBoard(input: Readonly<{
   // S3 候选工具的唯一写口/读口（供平台 MCP/agent 工具调用）；库打不开＝工具报未接线。
   setCandidateToolPort(board === undefined ? undefined : createCandidateToolPort(board))
   // 候选初读/到期作业端口（@platform/jobs）：写/判定/重试成功后 enqueueManual；不另造定时器。
+  const scoreScheduleSync = board === undefined || input.jobRuntime === undefined
+    ? undefined
+    : (hasPending: boolean): void => {
+        if (hasPending) input.jobRuntime!.setSchedule(candidateScoreJobDefinition())
+        else input.jobRuntime!.removeSchedule(WE_MEDIA_CANDIDATE_SCORE_JOB)
+      }
+  setCandidateScoreScheduleSync(scoreScheduleSync)
   setCandidateJobPort(board === undefined || input.jobRuntime === undefined
     ? undefined
     : {
@@ -155,8 +167,16 @@ export function wirePostBoard(input: Readonly<{
         failGate: (failure) => board.failGateCandidate(failure),
         sweepGateTimeouts: (timeoutMs) => board.sweepTimedOutGates(timeoutMs),
         expireCandidates: () => board.expireCandidates().expired,
+        pendingScoreCandidates: (limit, maxChars) => board.pendingScoreCandidates(limit, maxChars),
+        hasUnscoredCandidates: () => board.hasUnscoredCandidates(),
+        activeScoreBatch: () => board.activeScoreBatch(),
+        createScoreBatch: (value) => board.createScoreBatch(value),
+        discardScoreBatch: (batchId) => board.discardScoreBatch(batchId),
         ...(input.log === undefined ? {} : { log: input.log })
       })
+  if (board !== undefined && input.jobRuntime !== undefined) {
+    syncCandidateScoreSchedule(board.hasUnscoredCandidates())
+  }
   // 候选图片/链接读取端口：图片落 we-media 专属的 contentAddressedBlobs 目录；链接走平台 publicPageReader。
   setCandidateMediaPort(board === undefined
     ? undefined

@@ -1,0 +1,170 @@
+import { DatabaseSync } from 'node:sqlite'
+
+import { describe, expect, it } from 'vitest'
+
+import { createPublishBoardStore } from './publishBoardStore'
+
+const NOW = 30_000_000_000
+const SCORE = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
+
+function seeded() {
+  const database = new DatabaseSync(':memory:')
+  const state = { now: NOW }
+  const store = createPublishBoardStore(database, () => state.now)
+  return { database, store, state }
+}
+
+function pooledUnscored(
+  database: DatabaseSync,
+  store: ReturnType<typeof createPublishBoardStore>,
+  state: { now: number },
+  key: string,
+  text = `候选 ${key}`
+): string {
+  state.now += 1_000
+  const submitted = store.submitCandidate({
+    pool: 'material', contentKind: 'text', text,
+    providerKind: 'agent', providerId: 'zodiac-monkey', providerLabel: '申猴',
+    sourceKind: 'analysis', sourceRef: `topic:${key}`, sourceLabel: key, idempotencyKey: `key-${key}`
+  })
+  if (!submitted.ok) throw new Error(submitted.detail)
+  const id = submitted.candidate.id
+  store.claimNextPendingGate(`sess-${key}`)
+  if (!store.decideCandidate({
+    candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', canWrite: 'writable', validityKind: 'none', score: SCORE
+  }).ok) throw new Error('decide failed')
+  database.prepare(
+    `update we_media_candidate
+        set score_total = null, score_audience = null, score_hook = null, score_wallet = null,
+            score_timing = null, score_source = null, score_writable = null, scored_at = null,
+            score_content_hash = null, score_version = null, score_origin = null
+      where id = ?`
+  ).run(id)
+  return id
+}
+
+function batchOf(
+  database: DatabaseSync,
+  store: ReturnType<typeof createPublishBoardStore>,
+  ids: readonly string[],
+  nowMs: number,
+  batchId = 'batch-1'
+): void {
+  store.createScoreBatch({
+    batchId,
+    items: ids.map((id) => ({
+      candidateId: id,
+      contentHash: String((database.prepare('select content_hash from we_media_candidate where id = ?').get(id) as { content_hash: string }).content_hash)
+    })),
+    createdAt: nowMs,
+    expiresAt: nowMs + 30 * 60_000
+  })
+}
+
+function scoresOf(ids: readonly string[]): Array<{ candidateId: string; score: typeof SCORE }> {
+  return ids.map((candidateId) => ({ candidateId, score: SCORE }))
+}
+
+describe('§9.13.5 现有池补评分（批次/交分）', () => {
+  it('待补评只取 pooled+writable+未过期+可用+缺分/过期分，按入池序；fresh 分/终态不补', () => {
+    const { database, store, state } = seeded()
+    const a = pooledUnscored(database, store, state, 'a', '一'.repeat(10))
+    const b = pooledUnscored(database, store, state, 'b', '二'.repeat(10))
+    const fresh = (() => {
+      state.now += 1_000
+      const sub = store.submitCandidate({
+        pool: 'material', contentKind: 'text', text: '有分候选', providerKind: 'agent', providerId: 'zodiac-monkey',
+        providerLabel: '申猴', sourceKind: 'analysis', sourceRef: 'topic:fresh', sourceLabel: 'fresh', idempotencyKey: 'key-fresh'
+      })
+      if (!sub.ok) throw new Error(sub.detail)
+      store.claimNextPendingGate('sess-fresh')
+      store.decideCandidate({ candidateId: sub.candidate.id, sessionId: 'sess-fresh', outcome: 'accept', canWrite: 'writable', validityKind: 'none', score: SCORE })
+      return sub.candidate.id
+    })()
+    expect(store.pendingScoreCandidates(5, 6_000).map((item) => item.id)).toEqual([a, b])
+    expect(store.hasUnscoredCandidates()).toBe(true)
+    expect(store.pendingScoreCandidates(1, 6_000).map((item) => item.id)).toEqual([a])
+    expect(store.pendingScoreCandidates(5, 15).map((item) => item.id)).toEqual([a])
+    expect(store.pendingScoreCandidates(5, 6_000).some((item) => item.id === fresh)).toBe(false)
+    database.prepare("update we_media_candidate set status = 'picked' where id = ?").run(b)
+    expect(store.pendingScoreCandidates(5, 6_000).map((item) => item.id)).toEqual([a])
+    database.prepare("update we_media_candidate set valid_until = ? where id = ?").run(NOW, a)
+    expect(store.pendingScoreCandidates(5, 6_000)).toEqual([])
+    expect(store.hasUnscoredCandidates()).toBe(false)
+  })
+
+  it('交分成功：一批一事务写六维+总分+hash+origin=backfill，批次置 used，不改状态/decision', () => {
+    const { database, store, state } = seeded()
+    const a = pooledUnscored(database, store, state, 'a')
+    const b = pooledUnscored(database, store, state, 'b')
+    batchOf(database, store, [a, b], state.now)
+    const decisions = Number((database.prepare('select count(*) as n from we_media_candidate_decision').get() as { n: number }).n)
+    expect(store.scoreCandidatesByBatch({ batchId: 'batch-1', scores: scoresOf([a, b]) }))
+      .toEqual({ ok: true, batchId: 'batch-1', scored: 2 })
+    for (const id of [a, b]) {
+      const row = database.prepare('select * from we_media_candidate where id = ?').get(id) as Record<string, unknown>
+      expect(row).toMatchObject({
+        status: 'pooled', score_total: 70, score_audience: 4, score_hook: 2, score_origin: 'backfill',
+        score_content_hash: row.content_hash, score_version: 1, scored_at: state.now
+      })
+    }
+    expect(Number((database.prepare('select count(*) as n from we_media_candidate_decision').get() as { n: number }).n)).toBe(decisions)
+    expect(Number((database.prepare("select count(*) as n from we_media_candidate_score_batch where used_at is not null").get() as { n: number }).n)).toBe(1)
+    expect(store.hasUnscoredCandidates()).toBe(false)
+    expect(store.scoreCandidatesByBatch({ batchId: 'batch-1', scores: scoresOf([a, b]) }))
+      .toMatchObject({ ok: false, reason: 'batch-used' })
+  })
+
+  it('整批拒绝：缺/重/外/形状错、批次缺失/过期、内容变、状态变、重复交分均不写部分分', () => {
+    const { database, store, state } = seeded()
+    const a = pooledUnscored(database, store, state, 'a')
+    const b = pooledUnscored(database, store, state, 'b')
+    batchOf(database, store, [a, b], state.now)
+    expect(store.scoreCandidatesByBatch({ batchId: 'batch-1', scores: [{ candidateId: a, score: SCORE }] }))
+      .toMatchObject({ ok: false, reason: 'scores-mismatch' })
+    expect(store.scoreCandidatesByBatch({ batchId: 'batch-1', scores: scoresOf([a, a]) }))
+      .toMatchObject({ ok: false, reason: 'invalid-shape' })
+    expect(store.scoreCandidatesByBatch({ batchId: 'batch-1', scores: [...scoresOf([a, b]), { candidateId: 'extra', score: SCORE }] }))
+      .toMatchObject({ ok: false, reason: 'scores-mismatch' })
+    expect(store.scoreCandidatesByBatch({ batchId: 'batch-1', scores: [{ candidateId: a, score: { ...SCORE, audience: 9 } }, { candidateId: b, score: SCORE }] }))
+      .toMatchObject({ ok: false, reason: 'invalid-shape' })
+    expect(store.scoreCandidatesByBatch({ batchId: 'missing', scores: scoresOf([a, b]) }))
+      .toMatchObject({ ok: false, reason: 'batch-missing' })
+    database.prepare("update we_media_candidate set content_hash = 'changed' where id = ?").run(b)
+    expect(store.scoreCandidatesByBatch({ batchId: 'batch-1', scores: scoresOf([a, b]) }))
+      .toMatchObject({ ok: false, reason: 'content-changed', detail: b })
+    expect((database.prepare('select score_total from we_media_candidate where id = ?').get(a) as { score_total: number | null }).score_total).toBeNull()
+    state.now += 31 * 60_000
+    expect(store.scoreCandidatesByBatch({ batchId: 'batch-1', scores: scoresOf([a, b]) }))
+      .toMatchObject({ ok: false, reason: 'batch-expired' })
+
+    // 状态变化 / 已有 fresh 分
+    const { database: db2, store: store2, state: state2 } = seeded()
+    const c = pooledUnscored(db2, store2, state2, 'c')
+    const d = pooledUnscored(db2, store2, state2, 'd')
+    batchOf(db2, store2, [c, d], state2.now, 'batch-2')
+    db2.prepare("update we_media_candidate set status = 'picked' where id = ?").run(d)
+    expect(store2.scoreCandidatesByBatch({ batchId: 'batch-2', scores: scoresOf([c, d]) }))
+      .toMatchObject({ ok: false, reason: 'status-changed', detail: d })
+    expect((db2.prepare('select score_total from we_media_candidate where id = ?').get(c) as { score_total: number | null }).score_total).toBeNull()
+
+    const { database: db3, store: store3, state: state3 } = seeded()
+    const e = pooledUnscored(db3, store3, state3, 'e')
+    batchOf(db3, store3, [e], state3.now, 'batch-3')
+    db3.prepare("update we_media_candidate set score_total = 50, score_content_hash = content_hash where id = ?").run(e)
+    expect(store3.scoreCandidatesByBatch({ batchId: 'batch-3', scores: scoresOf([e]) }))
+      .toMatchObject({ ok: false, reason: 'score-already-fresh', detail: e })
+  })
+
+  it('activeScoreBatch 只认未用未过期；discard 后可用于重建', () => {
+    const { database, store, state } = seeded()
+    const a = pooledUnscored(database, store, state, 'a')
+    expect(store.activeScoreBatch()).toBeUndefined()
+    batchOf(database, store, [a], state.now)
+    expect(store.activeScoreBatch()).toMatchObject({ batchId: 'batch-1' })
+    store.discardScoreBatch('batch-1')
+    expect(store.activeScoreBatch()).toBeUndefined()
+    store.createScoreBatch({ batchId: 'expired', items: [], createdAt: state.now, expiresAt: state.now - 1 })
+    expect(store.activeScoreBatch()).toBeUndefined()
+  })
+})

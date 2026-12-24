@@ -2,9 +2,11 @@ import type { JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
 
 import {
   CANDIDATE_EXPIRY_INTERVAL_MS,
+  CANDIDATE_SCORE_INTERVAL_MS,
   CANDIDATE_SOURCE_SYNC_INTERVAL_MS,
   WE_MEDIA_CANDIDATE_EXPIRY_JOB,
   WE_MEDIA_CANDIDATE_GATE_JOB,
+  WE_MEDIA_CANDIDATE_SCORE_JOB,
   WE_MEDIA_CANDIDATE_SOURCE_SYNC_JOB
 } from '../contracts/candidateJobIds'
 
@@ -53,6 +55,21 @@ export function candidateSourceSyncJobDefinition(): ScheduledJobDefinition<Recor
     title: { 'zh-CN': '候选来源同步', 'en-US': 'Candidate source sync' },
     audience: 'internal',
     trigger: { kind: 'interval', intervalMs: CANDIDATE_SOURCE_SYNC_INTERVAL_MS, anchor: 'lastComplete' },
+    payload: {},
+    timeoutMs: 60_000
+  }
+}
+
+/** 现有池补评分（临时自收口）：只有存在未评分候选时才 setSchedule，清零 removeSchedule（不在 apply 里常驻）。 */
+export function candidateScoreJobDefinition(): ScheduledJobDefinition<Record<string, never>> {
+  return {
+    id: WE_MEDIA_CANDIDATE_SCORE_JOB,
+    owner: 'capability',
+    capabilityId: 'we-media',
+    handlerId: WE_MEDIA_CANDIDATE_SCORE_JOB,
+    title: { 'zh-CN': '候选补评分', 'en-US': 'Candidate backfill score' },
+    audience: 'internal',
+    trigger: { kind: 'interval', intervalMs: CANDIDATE_SCORE_INTERVAL_MS, anchor: 'lastComplete' },
     payload: {},
     timeoutMs: 60_000
   }

@@ -44,6 +44,18 @@ import {
 } from './candidatePick'
 import { pickCandidateDirect, type CandidateDirectPickResult } from './candidateDirectPick'
 import { selectAutoPickCandidates, type AutoPickCandidate } from './candidateAutoPick'
+import {
+  activeScoreBatch,
+  createScoreBatch,
+  discardScoreBatch,
+  hasUnscoredCandidates,
+  pendingScoreCandidates,
+  scoreCandidatesByBatch,
+  type ActiveScoreBatch,
+  type PendingScoreCandidate,
+  type ScoreBatchCandidate,
+  type ScoreBatchResult
+} from './candidateBackfill'
 import { openPostRow, setPostStateRow } from './publishBoardOpenedPost'
 
 /** 候选两池/详情/写口/初读作业共用的帖子库端口（与发帖三表同一连接、同一服务时钟）。 */
@@ -82,6 +94,14 @@ export type CandidateStorePort = Readonly<{
   pickCandidateDirect: (input: Readonly<{ candidateId: string; reason?: string }>) => CandidateDirectPickResult
   /** §9.13.3 按钮按分自动挑选的唯一排序读口（只出 fresh 分、两池合并、未评不参与）。 */
   selectAutoPickCandidates: () => readonly AutoPickCandidate[]
+  /** §9.13.5 补评：交分（一次性批次；全量通过才写分）。 */
+  scoreCandidatesByBatch: (input: Readonly<{ batchId?: unknown; scores?: unknown }>) => ScoreBatchResult
+  /** §9.13.5 补评 job：待补评候选（pooled+writable+未过期+有正文/链接+缺分/过期分）。 */
+  pendingScoreCandidates: (limit?: number, maxChars?: number) => readonly PendingScoreCandidate[]
+  hasUnscoredCandidates: () => boolean
+  activeScoreBatch: () => ActiveScoreBatch | undefined
+  createScoreBatch: (input: Readonly<{ batchId: string; items: readonly ScoreBatchCandidate[]; createdAt: number; expiresAt: number }>) => void
+  discardScoreBatch: (batchId: string) => void
   /** 起单成功后关联候选到 picked_post_id（开单行由调用方另开）。 */
   attachPickedPost: (input: Readonly<{ postId: string; candidateIds: readonly string[] }>) => number
   /** 候选来源订单开单行：originKind='candidate'、originRef=主素材候选 id。 */
@@ -120,6 +140,12 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
     hasPendingGate: () => hasPendingGate(database),
     pickCandidateDirect: (input) => pickCandidateDirect(database, input, now()),
     selectAutoPickCandidates: () => selectAutoPickCandidates(database, now()),
+    scoreCandidatesByBatch: (input) => scoreCandidatesByBatch(database, input, now()),
+    pendingScoreCandidates: (limit, maxChars) => pendingScoreCandidates(database, now(), limit, maxChars),
+    hasUnscoredCandidates: () => hasUnscoredCandidates(database, now()),
+    activeScoreBatch: () => activeScoreBatch(database, now()),
+    createScoreBatch: (input) => createScoreBatch(database, input),
+    discardScoreBatch: (batchId) => discardScoreBatch(database, batchId, now()),
     attachPickedPost: (input) => attachPickedPost(database, input.postId, input.candidateIds, now()),
     openPostForCandidate: (input) => openPostRow(database, { id: input.id, at: now(), originRef: input.originRef, originKind: 'candidate' }),
     markCandidatesUsedByPost: (postId) => markCandidatesUsedByPost(database, postId, now()),

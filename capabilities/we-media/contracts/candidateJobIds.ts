@@ -6,6 +6,8 @@ export const WE_MEDIA_CANDIDATE_GATE_JOB = jobDefinitionIdOf('we-media', 'candid
 export const WE_MEDIA_CANDIDATE_EXPIRY_JOB = jobDefinitionIdOf('we-media', 'candidate-expiry')
 /** 候选来源同步（interval 5 分钟；读申猴热点 worthy 与博主帖，逐条走 submitCandidate 入池，不直接叫醒）。 */
 export const WE_MEDIA_CANDIDATE_SOURCE_SYNC_JOB = jobDefinitionIdOf('we-media', 'candidate-source-sync')
+/** 现有池补评分（临时条件调度：有未评分才 setSchedule，清零 removeSchedule）。 */
+export const WE_MEDIA_CANDIDATE_SCORE_JOB = jobDefinitionIdOf('we-media', 'candidate-score')
 
 /** 初读占用超时：超过这个时长仍未给结论按处理失败（gate_failed，可重试），不是内容结论。 */
 export const CANDIDATE_GATE_TIMEOUT_MS = 10 * 60_000
@@ -13,3 +15,5 @@ export const CANDIDATE_GATE_TIMEOUT_MS = 10 * 60_000
 export const CANDIDATE_EXPIRY_INTERVAL_MS = 60_000
 /** 申猴候选来源同步间隔（5 分钟；@platform/jobs interval，不另造定时器）。 */
 export const CANDIDATE_SOURCE_SYNC_INTERVAL_MS = 5 * 60_000
+/** 补评分临时调度间隔（30 秒；有未评分候选时才挂）。 */
+export const CANDIDATE_SCORE_INTERVAL_MS = 30_000
