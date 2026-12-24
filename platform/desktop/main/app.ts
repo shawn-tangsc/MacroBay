@@ -52,6 +52,7 @@ import { applySessionProxySettings } from '../../network/applySessionProxySettin
 import { assertProxySettingsPatchAccepted } from '../../network/proxySettingsGuard'
 import { DIRECT_PROBE_ENDPOINTS, isLoopbackProxyEndpoint, isProxyEndpointReachable, parseResolvedProxy, probeDirectEgress } from '../../network/proxySelfTest'
 import { createShellTimeZoneProvider } from './shellTimeZone'
+import { registerRemoteMediaProtocol, registerRemoteMediaScheme } from './remoteMediaProtocol'
 import { createJsonFileStorage } from '../../storage/jsonFileStorage'
 import { listQuarantineCopies } from '../../storage/quarantine/quarantineCopies'
 import { composeUpdateCheck } from './composition/updateCheck'
@@ -203,6 +204,8 @@ const {
 // 出网守卫：模块加载期安装，早于 `app.whenReady()`，也早于任何 Node/undici 出网。
 // 启动顺序、来路与「只兜一个系统调用」的边界见 platform/network/socketTypeOfServiceGuard.ts。
 installSocketTypeOfServiceGuard({ log: appLog.log })
+// `app-image://remote-media` 的 scheme 必须在 app ready 之前登记为特权 scheme。
+registerRemoteMediaScheme()
 const webSearchCredentialStore = createWebSearchCredentialStore(
   createJsonFileStorage(join(app.getPath('userData'), 'platform', 'web-search-credentials.json'), { providers: {} })
 )
@@ -606,7 +609,8 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   appLog.log('info', 'app.ready')
   // 提供者默认拿运行时系统时区；显式设置的时区要在任何消费者构造之前解析一次。
   await shellTimeZone.refresh()
-  // T1：`app-image://` 只读协议只在这里 handle 一次；scheme 已在模块加载时注册为特权 scheme。
+  // `app-image://remote-media` 的 handler 只在这里注册一次；scheme 已在模块加载期登记。
+  registerRemoteMediaProtocol()
 
   /**
    * PLAT-26（D5 根因）：**先注册受控通道、再建窗**。`createMainWindow()` 只加载 about:blank，但 preload 已挂，
