@@ -37,6 +37,7 @@ function setup(now: () => string, timeZone: () => string) {
     readWorthyTopics: () => ({ state: 'empty', cause: 'not-captured' }),
     listLeadJudgments: () => [],
     handoffLeadOf: () => undefined,
+    isBloggerPostKeep: () => true,
     readInterestProfile: () => EMPTY_NEWS_INTEREST_PROFILE,
     readBriefingListedNews: async () => ({ state: 'none', date: '2026-12-25', readAt: now() }),
     store,

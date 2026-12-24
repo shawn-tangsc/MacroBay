@@ -8,7 +8,8 @@
  *   **不带** confirmation / handoffDecision / magnitude / sensitivity / type，不叫「已确认事件」。
  *
  * 身份：`handoffId` 是稳定键本体，`eventKey = monkey:${handoffId}` 是唯一对外键。
- * 读口两个方法分开：`queryMonkeyHandoffEvents`（仅 event + handoff）与 `queryMonkeyHandoffLeads`（仅 lead）。
+ * 读口两个方法分开：`queryMonkeyHandoffEvents`（仅 event + handoff）与 `queryMonkeyHandoffLeads`
+ * （仅 lead；用户 2026-12-25 纠正：辰龙只收舆情（新闻）lead，hot-topic / x-post lead 不从这里返回）。
  */
 
 export type MonkeyHandoffKind = 'event' | 'lead'

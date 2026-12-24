@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createRawRecordStore } from '@capabilities/data-sources'
 import { BLOGGER_FEED_MATERIAL_MAX_LIMIT, BLOGGER_FEED_MAX_LIMIT } from '../contracts/bloggerPosts'
+import { bloggerPostKeyOf, contentSigOfText } from '../contracts/bloggerValueVerdict'
 import { INTELLIGENCE_IPC_CHANNELS } from '../contracts/intelligenceIpcMethods'
 import { createBloggerFeedReader } from '../x-bloggers/bloggerFeedRead'
 import { xBloggerRawRecordOf } from '../x-bloggers/xBloggersParser'
@@ -85,18 +86,19 @@ describe('get_blogger_posts tool', () => {
 
   it('defaults to the material max so 7-day whitelist posts beyond the page 30 are all returned', async () => {
     const store = createRawRecordStore()
-    for (let index = 0; index < 35; index += 1) {
+    const posts = Array.from({ length: 35 }, (_, index) => ({
+      id: String(3000 + index),
+      handle: 'EmberCN',
+      postedAt: new Date(Date.UTC(2026, 11, 23, 12) - index * 3600_000).toISOString(),
+      url: `https://x.com/EmberCN/status/${3000 + index}`,
+      text: `opinion ${index}`,
+      mediaCount: 1
+    }))
+    for (const post of posts) {
       expect(store.appendRawRecord(xBloggerRawRecordOf({
         config: { sourceId: 'x-bloggers' } as never,
         runId: 'run-1',
-        post: {
-          id: String(3000 + index),
-          handle: 'EmberCN',
-          postedAt: new Date(Date.UTC(2026, 11, 23, 12) - index * 3600_000).toISOString(),
-          url: `https://x.com/EmberCN/status/${3000 + index}`,
-          text: `opinion ${index}`,
-          mediaCount: 1
-        }
+        post
       }))).toBeDefined()
     }
     const read = createBloggerFeedReader({
@@ -117,7 +119,12 @@ describe('get_blogger_posts tool', () => {
         autoReplayAfterParserUpgrade: true,
         updatedAt: '2026-12-24T05:00:00.000Z'
       }),
-      now: () => '2026-12-24T05:00:00.000Z'
+      now: () => '2026-12-24T05:00:00.000Z',
+      readValueVerdicts: () => posts.map((post) => ({
+        postKey: bloggerPostKeyOf(post.id),
+        verdict: 'keep' as const,
+        contentSig: contentSigOfText(post.text)
+      }))
     })
     setBloggerPostsToolReader(read)
     const page = await read({})
@@ -152,17 +159,19 @@ describe('get_blogger_posts tool', () => {
     await expect(Promise.resolve(handlers.get(INTELLIGENCE_IPC_CHANNELS.getBloggerFeed)!({}))).rejects.toThrow('Blogger feed is unavailable.')
   })
 
-  it('供料读口与 lead verdict/交接库解耦：判否/未判/判不出都不筛 feed（静态反向守卫）', () => {
+  it('供料读口与 lead verdict/交接库解耦：判否/未判/判不出都不筛 feed；价值门槛只走 readValueVerdicts（静态反向守卫）', () => {
     const read = readFileSync(new URL('../x-bloggers/bloggerFeedRead.ts', import.meta.url), 'utf8')
     const tool = readFileSync(new URL('./bloggerPostsTool.ts', import.meta.url), 'utf8')
-    for (const forbidden of ['monkey_lead_verdict', 'monkeyHandoff', 'monkey_handoff', 'leadVerdict', 'verdict', 'queryMonkeyHandoffLeads']) {
+    // lead 判定/交接库仍与 feed 解耦；信息价值门槛（r55 §十二）是独立依赖 readValueVerdicts。
+    for (const forbidden of ['monkey_lead_verdict', 'monkeyHandoff', 'monkey_handoff', 'leadVerdict', 'queryMonkeyHandoffLeads']) {
       expect(read, forbidden).not.toContain(forbidden)
       expect(tool, forbidden).not.toContain(forbidden)
     }
-    // 读函数依赖只有 raw record / 定义 / profile / now：没有任何 lead 判定或交接读口。
+    // 读函数依赖只有 raw record / 定义 / profile / now / 价值判定读口：没有任何 lead 判定或交接读口。
     expect(read).toContain("rawRecordStore: Pick<RawRecordStore, 'listBySourceId' | 'readPayloadBody'>")
     expect(read).toContain('resolveDefinition')
     expect(read).toContain('resolveProfile')
+    expect(read).toContain('readValueVerdicts')
     expect(read).not.toContain('readPorts')
   })
 })

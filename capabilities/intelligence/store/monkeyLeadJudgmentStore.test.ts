@@ -23,4 +23,16 @@ describe('monkey_lead_judgment：按判定时刻读（含否）', () => {
     ])
     expect(store.list().map((row) => row.key)).toEqual(['x-post:p2', 'x-post:p1', 'x-post:p3'])
   })
+
+  it('deleteByKey 返回被删行并移除；不存在返回 undefined', () => {
+    const store = createMonkeyLeadJudgmentStore(':memory:')
+    store.record({
+      key: 'x-post:p1', contentSig: 'p1', affects: true, reason: '影响风险资产',
+      affectedSymbols: ['BTC'], gaps: [], judgedAt: '2026-12-25T10:00:00.000Z'
+    })
+    const deleted = store.deleteByKey('x-post:p1')
+    expect(deleted).toMatchObject({ key: 'x-post:p1', affects: true, reason: '影响风险资产' })
+    expect(store.get('x-post:p1')).toBeUndefined()
+    expect(store.deleteByKey('x-post:p1')).toBeUndefined()
+  })
 })

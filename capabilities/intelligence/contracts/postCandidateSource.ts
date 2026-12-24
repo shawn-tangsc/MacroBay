@@ -140,6 +140,18 @@ export type NewHotTopicsFeed =
   | Readonly<{ state: 'empty'; cause: 'no-new-topics' }>
   | Readonly<{ state: 'unavailable'; reason: string }>
 
+/** 博主帖「信息价值」状态（r55 §十二 / 设计 §4.5）：给巳蛇候选撤下用；未判/未知 = `unjudged`。 */
+export type BloggerPostValueState = 'keep' | 'drop' | 'unjudged'
+
+export type BloggerPostValueStatesResult =
+  | Readonly<{
+    state: 'available'
+    /** 键是调用方传入的 ref（`x-post:<statusId>`）原样；未判/未知为 `unjudged`。 */
+    values: Readonly<Record<string, BloggerPostValueState>>
+    asOf: string
+  }>
+  | Readonly<{ state: 'unavailable'; reason: string }>
+
 export type PostCandidateSourceReadPort = Readonly<{
   readWorthyTopics: () => Promise<WorthyTopicsResult>
   /** 当前榜有市场信息的话题 + 势能（不只 worthy；marketInfo!==true 不返回）；现场复核「现在还热不热」用；不碰交接/lead/推送。 */
@@ -148,4 +160,6 @@ export type PostCandidateSourceReadPort = Readonly<{
   readNewHotTopics: (input?: NewHotTopicsQuery) => Promise<NewHotTopicsFeed>
   readBloggerPosts: (query?: BloggerFeedQuery) => Promise<BloggerFeedView>
   readNewsMaterials: (input?: NewsMaterialsQuery) => Promise<NewsMaterialsFeed>
+  /** 博主帖信息价值状态（r55）：读价值库；读失败返回 `unavailable`，不当成「都没有」。 */
+  readBloggerPostValueStates: (refs: readonly string[]) => Promise<BloggerPostValueStatesResult>
 }>

@@ -93,6 +93,7 @@ function setup(overrides: Partial<NewsDailyDigestSources> = {}) {
     readWorthyTopics: () => ({ state: 'available', capturedAt: NOW, stale: false, items: [] }),
     listLeadJudgments: () => [],
     handoffLeadOf: () => undefined,
+    isBloggerPostKeep: () => true,
     readInterestProfile: () => EMPTY_NEWS_INTEREST_PROFILE,
     readBriefingListedNews: async () => ({ state: 'none', date: LOCAL_DATE, readAt: NOW }),
     store: digestStore,
@@ -147,6 +148,33 @@ describe('每日申猴情报摘要运行器', () => {
     expect(digestStore.get(LOCAL_DATE, 'Asia/Shanghai')).toMatchObject({
       state: 'sent', notificationRecordId: 'rec-1', counts: { news: 1, hotTopics: 1, bloggerViews: 1 }
     })
+  })
+
+  it('博主观点只取 keep 的 x-post lead（价值门槛）；drop/未判不进摘要', async () => {
+    const { materialStore, sentiments, submit, sources } = setup({
+      listLeadJudgments: () => [
+        {
+          key: 'x-post:p1', contentSig: 'p1', affects: true, reason: '圣诞盲盒推广',
+          affectedSymbols: [], gaps: [], judgedAt: '2026-12-25T10:30:00.000Z'
+        },
+        {
+          key: 'x-post:p2', contentSig: 'p2', affects: true, reason: '利率路径仍是市场主线',
+          affectedSymbols: [], gaps: [], judgedAt: '2026-12-25T10:20:00.000Z'
+        }
+      ],
+      handoffLeadOf: (statusId) => statusId === 'p1'
+        ? leadRecord('p1', 'promo', '2026-12-25T10:00:00.000Z')
+        : statusId === 'p2' ? leadRecord('p2', 'hasufl', '2026-12-25T10:10:00.000Z') : undefined,
+      isBloggerPostKeep: (statusId) => statusId === 'p2'
+    })
+    addJudgedNews(materialStore, { itemId: 'n1', title: 'Fed hikes', magnitude: 'high' })
+    sentiments.set('n1', { title: 'Fed hikes', sourceId: 'fed-rss', publishedAt: '2026-12-25T09:00:00.000Z' })
+    const result = await runNewsDailyDigest(sources)
+    expect(result.state).toBe('sent')
+    const body = submit.mock.calls[0]![0].rendered?.['zh-CN']?.body ?? ''
+    expect(body).toContain('博主观点\n1. @hasufl：利率路径仍是市场主线')
+    expect(body).not.toContain('promo')
+    expect(body).not.toContain('圣诞盲盒推广')
   })
 
   it('reason 标 internal：手机实发只含 title+空行+body、不印理由句；中心/留档仍有 reason', async () => {

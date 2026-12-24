@@ -55,9 +55,12 @@ const NEWS: NewsMaterialsFeed = {
 }
 
 describe('postCandidateSourceReadPort：申猴三类素材给巳蛇候选池的读口（§9.6 / §9.7，2026-12-24）', () => {
-  it('读口对象只暴露 worthy / 当前热点榜 / 新上榜热点 / 博主帖 / 新闻素材五个方法（不含交接单 / lead 读口）', () => {
+  it('读口对象只暴露 worthy / 当前热点榜 / 新上榜热点 / 博主帖 / 新闻素材 / 博主帖价值状态（不含交接单 / lead 读口）', () => {
     expect(Object.keys(intelligenceReadPorts.postCandidateSourceReadPort).sort())
-      .toEqual(['readBloggerPosts', 'readHotTopicBoard', 'readNewHotTopics', 'readNewsMaterials', 'readWorthyTopics'])
+      .toEqual([
+        'readBloggerPostValueStates', 'readBloggerPosts', 'readHotTopicBoard',
+        'readNewHotTopics', 'readNewsMaterials', 'readWorthyTopics'
+      ])
     expect(intelligenceReadPorts.postCandidateSourceReadPort).toBe(postCandidateSourceReadPort)
   })
 

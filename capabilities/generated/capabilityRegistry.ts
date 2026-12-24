@@ -887,6 +887,9 @@ export const capabilityRegistry = [
           "id": "market-intelligence.sendMonkeyDailyDigest"
         },
         {
+          "id": "market-intelligence.judgeBloggerPostValue"
+        },
+        {
           "id": "market-intelligence.assessChangedItems"
         },
         {

@@ -127,5 +127,13 @@ export function createMonkeyLeadJudgmentStore(filePath: string) {
     })
   }
 
-  return { get, record, list }
+  /** 按 key 删除一条判定（r55 价值 drop 清理用）；返回被删的行（备份/审计用），不存在返回 undefined。 */
+  const deleteByKey = (key: string): MonkeyLeadJudgment | undefined => {
+    const existing = get(key)
+    if (existing === undefined) return undefined
+    db.prepare('delete from monkey_lead_judgment where key = ?').run(key)
+    return existing
+  }
+
+  return { get, record, list, deleteByKey }
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createRawRecordStore } from '@capabilities/data-sources'
 import type { AppendRawRecordInput, IntelligenceSourceDefinition } from '@capabilities/data-sources'
 
+import { bloggerPostKeyOf, contentSigOfText } from '../contracts/bloggerValueVerdict'
 import { createBloggerFeedReader } from './bloggerFeedRead'
 
 const NOW = '2026-12-24T05:00:00.000Z'
@@ -72,7 +73,21 @@ function readerWith(records: readonly AppendRawRecordInput[]) {
       autoReplayAfterParserUpgrade: true,
       updatedAt: NOW
     }),
-    now: () => NOW
+    now: () => NOW,
+    // 媒体展示用例的帖都按 keep 处理；价值门槛由专门用例覆盖。
+    readValueVerdicts: () => records.flatMap((record) => {
+      try {
+        const payload = JSON.parse(record.payloadBody ?? '{}') as { id?: unknown; text?: unknown }
+        if (typeof payload.id !== 'string' || typeof payload.text !== 'string') return []
+        return [{
+          postKey: bloggerPostKeyOf(payload.id),
+          verdict: 'keep' as const,
+          contentSig: contentSigOfText(payload.text)
+        }]
+      } catch {
+        return []
+      }
+    })
   })
 }
 

@@ -35,6 +35,8 @@ export type NewsDailyDigestSources = Readonly<{
   listLeadJudgments: (input: Readonly<{ from: string; to: string }>) => readonly MonkeyLeadJudgment[]
   /** 按 `x-post:<statusId>` 取 lead 交接记录（拿 handle / 原帖正文 / 原帖时间）。 */
   handoffLeadOf: (statusId: string) => MonkeyHandoffRecord | undefined
+  /** 博主帖信息价值门槛（r55 §十二）：只让 keep（且当前正文与判定一致）的帖入「博主观点」。 */
+  isBloggerPostKeep: (statusId: string) => boolean
   readInterestProfile: () => NewsInterestProfile
   readBriefingListedNews: (input: DailyDigestBriefingReadInput) => Promise<DailyDigestBriefingReadResult> | undefined
   store: NewsDailyDigestStore

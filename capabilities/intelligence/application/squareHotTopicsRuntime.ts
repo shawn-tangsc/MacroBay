@@ -4,19 +4,19 @@ import type { CapabilityRuntimePorts } from '@platform/capability-registry/runti
 import { createAnalysisInvocation } from '@platform/ai/analysis-run/run/invocation'
 import { resolveAnalysisAuthorRuntime } from '@platform/ai/agent/capabilities/runtime'
 import { createHotTopicsAgentTaskRunner } from './hotTopicsAgentTask'
+import { createMonkeyDigestAgentTaskRunner } from './monkeyDigestAgent'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import type { SourceProfileStore } from '@capabilities/data-sources'
 
 import { buildAnalysisTaskMessages } from '../analysis/analysisTaskMessage'
-import { INTELLIGENCE_MONKEY_DIGEST_AGENT_ID, INTELLIGENCE_MONKEY_FETCH_AGENT_ID } from '../agents/roles'
+import { INTELLIGENCE_MONKEY_FETCH_AGENT_ID } from '../agents/roles'
 import type { SquareHotTopicsBoardView } from '../contracts/squareHotTopicsBoard'
 import { BLOGGER_FEED_MATERIAL_MAX_LIMIT, type BloggerFeedQuery, type BloggerFeedView } from '../contracts/bloggerPosts'
 import type { MonkeyHandoffRecord, MonkeyHandoffWriteRecord } from '../contracts/monkeyHandoff'
-import { judgeBloggerPostLeads, judgeHotTopicLeads } from '../analysis/monkeyLeadWiring'
+import { judgeBloggerPostLeads } from '../analysis/monkeyLeadWiring'
 import type { NewsSentimentSettings } from '../schema/newsSentiment'
 import { createMonkeyLeadJudgmentStore, monkeyLeadJudgmentStorePolicy } from '../store/monkeyLeadJudgmentStore'
-import { squareHotTopicSlug } from '../square-hot-topics/squareHotTopicsLifecycle'
 import {
   createSquareHotTopicsCollector,
   type PlatformPageRead,
@@ -221,16 +221,9 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
   const askAgent: SquareHotTopicsAskPort = hotAgentTasks.ask
   const runHotTask = hotAgentTasks.run
   // 博主帖 lead 判定归墨尾（2026-12-24 用户定）：与热点/新闻分开的调用身份。
-  const bloggerLeadInvocation = createAnalysisInvocation({
-    resolveRuntime: async () => resolveAnalysisAuthorRuntime(INTELLIGENCE_MONKEY_DIGEST_AGENT_ID),
-    timeoutMs: 90_000,
-    buildTaskMessages: buildAnalysisTaskMessages
-  })
-  // 墨尾：一次博主帖 lead 判定轮共用一段，任务之间各换一段；整段持 bot 车道。
-  const digestAgentTasks = createHotTopicsAgentTaskRunner({
-    agentId: INTELLIGENCE_MONKEY_DIGEST_AGENT_ID,
+  // 墨尾的 invocation + 任务边界与信息价值闸门共用同一份构造（r55 §十二）。
+  const digestAgentTasks = createMonkeyDigestAgentTaskRunner({
     runPrefix: 'monkey-blogger-lead',
-    invocation: bloggerLeadInvocation,
     laneLog
   })
   const askDigest: SquareHotTopicsAskPort = digestAgentTasks.ask
@@ -282,29 +275,12 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
         timeZone: input.getTimeZone(),
         log
       }))
-      // 热点与博主帖的 lead 判定（2026-12-24 晚补）：不拦在采集/分类失败里，单独 try。
+      // 博主帖 lead 判定（2026-12-24 晚补）：不拦在采集/分类失败里，单独 try。
+      // 用户 2026-12-25 纠正：辰龙只收舆情（新闻）lead；热点 lead 判定已停（没有消费者，省模型调用）。
+      // x-post lead 仍写内部 handoff 供每日摘要「博主观点」，但 queryMonkeyHandoffLeads 只返回 news lead。
       if (input.upsertMonkeyHandoff !== undefined && leadJudgmentStore !== undefined) {
         const upsertHandoff = input.upsertMonkeyHandoff
         try {
-          const nowIso = new Date().toISOString()
-          const latest = squareHotTopicsStore.readLatest(nowIso)
-          if (latest !== undefined) {
-            const inBoard = new Set(
-              latest.capture.items
-                .map((item) => squareHotTopicSlug(item.topicUrl))
-                .filter((slug): slug is string => slug !== undefined)
-            )
-            const topics = squareHotTopicsStore.listTopicStates().filter((topic) => inBoard.has(topic.slug))
-            await runHotTask('lead', () => judgeHotTopicLeads({
-              topics,
-              capturedAt: latest.capture.capturedAt,
-              ask: askAgent,
-              store: leadJudgmentStore,
-              upsertHandoff,
-              now: () => new Date().toISOString(),
-              log
-            }))
-          }
           if (input.readBloggerFeed !== undefined) {
             const feed = await input.readBloggerFeed({ window: '7d', limit: BLOGGER_FEED_MATERIAL_MAX_LIMIT })
             await runDigestTask('lead', () => judgeBloggerPostLeads({

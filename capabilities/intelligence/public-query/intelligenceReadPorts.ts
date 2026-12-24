@@ -4,6 +4,8 @@ import type { NewsSentimentQuery, NewsSentimentRecord } from '../schema/newsSent
 import type { NewsSentimentView } from '../contracts/newsSentimentUiContracts'
 import { BLOGGER_FEED_MATERIAL_MAX_LIMIT, type BloggerFeedQuery, type BloggerFeedView } from '../contracts/bloggerPosts'
 import type {
+  BloggerPostValueState,
+  BloggerPostValueStatesResult,
   HotTopicBoardResult,
   NewHotTopicsFeed,
   NewHotTopicsQuery,
@@ -17,6 +19,7 @@ import type {
   MonkeyHandoffReadPage,
   MonkeyHandoffReadPort
 } from '../contracts/monkeyHandoff'
+import { createBloggerValueVisibility } from '../blogger-value/bloggerValueVisibility'
 import type { NewsWorkLogJudgement } from '../contracts/newsWorkLogContent'
 import type { PersistedNewsItemReader } from '../store/persistedNewsItemReader'
 import type {
@@ -48,6 +51,8 @@ import {
 } from './intelligenceReadPort'
 
 export type {
+  BloggerPostValueState,
+  BloggerPostValueStatesResult,
   HotTopicBoardItem,
   HotTopicBoardResult,
   NewHotTopicsFeed,
@@ -169,8 +174,13 @@ function requireMonkeyHandoffStore() {
 export const queryMonkeyHandoffEvents: IntelligenceReadPorts['queryMonkeyHandoffEvents'] = async (input) =>
   requireMonkeyHandoffStore().queryEvents(input)
 
+/**
+ * 申猴 → 辰龙 lead 读口（用户 2026-12-25 纠正）：辰龙只收**舆情（新闻）** lead；hot-topic / x-post
+ * lead 一律不返回（过滤在 store 查询层先做再分页，不页内筛）。`event` 交接与
+ * `queryMonkeyHandoffEvents` 不动。x-post lead 行仍保留给每日摘要「博主观点」内部使用，但不会从这里出去。
+ */
 export const queryMonkeyHandoffLeads: IntelligenceReadPorts['queryMonkeyHandoffLeads'] = async (input) =>
-  requireMonkeyHandoffStore().queryLeads(input)
+  requireMonkeyHandoffStore().queryLeadsFiltered(input, (record) => record.sourceKind === 'news')
 
 export const listItems: IntelligenceReadPorts['listItems'] = () =>
   configuredIntelligenceRuntime()?.reads.listItems() ?? []
@@ -187,6 +197,8 @@ export type PostCandidateSourceReadPortDeps = Readonly<{
   readNewHotTopics?: (input?: NewHotTopicsQuery) => NewHotTopicsFeed | Promise<NewHotTopicsFeed>
   readBloggerPosts?: (query?: BloggerFeedQuery) => Promise<BloggerFeedView>
   readNewsMaterials?: (input?: NewsMaterialsQuery) => NewsMaterialsFeed | Promise<NewsMaterialsFeed>
+  /** 博主帖信息价值状态（r55 §十二）：给巳蛇候选撤下；未接 → unavailable。 */
+  readBloggerPostValueStates?: (refs: readonly string[]) => BloggerPostValueStatesResult | Promise<BloggerPostValueStatesResult>
 }>
 
 /**
@@ -224,6 +236,11 @@ export function createPostCandidateSourceReadPort(deps: PostCandidateSourceReadP
       const reader = deps.readNewsMaterials
       if (reader === undefined) return { state: 'unavailable', reason: 'news-materials-reader-unwired' }
       return reader(input)
+    },
+    readBloggerPostValueStates: async (refs) => {
+      const reader = deps.readBloggerPostValueStates
+      if (reader === undefined) return { state: 'unavailable', reason: 'blogger-value-store-unavailable' }
+      return reader(refs)
     }
   }
   return Object.freeze(port)
@@ -241,7 +258,22 @@ export const postCandidateSourceReadPort: PostCandidateSourceReadPort = Object.f
     }
     return reader(bloggerFeedQueryForAll(query))
   },
-  readNewsMaterials: async (input) => readNewsMaterialsBound(input)
+  readNewsMaterials: async (input) => readNewsMaterialsBound(input),
+  readBloggerPostValueStates: async (refs) => {
+    const self = configuredIntelligenceSelfRuntime()
+    const valueStore = self?.bloggerValueStore
+    if (self === undefined || valueStore === undefined) {
+      return { state: 'unavailable', reason: 'blogger-value-store-unavailable' }
+    }
+    try {
+      const visibility = createBloggerValueVisibility({ valueStore, rawRecordStore: self.rawRecordStore })
+      const values: Record<string, BloggerPostValueState> = {}
+      for (const ref of refs) values[ref] = visibility.stateOf(ref)
+      return { state: 'available', values, asOf: new Date().toISOString() }
+    } catch {
+      return { state: 'unavailable', reason: 'blogger-value-store-unavailable' }
+    }
+  }
 })
 
 export const intelligenceReadPorts: IntelligenceReadPorts = Object.freeze({

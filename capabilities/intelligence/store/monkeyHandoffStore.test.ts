@@ -213,4 +213,41 @@ describe('monkeyHandoffStore', () => {
     })
     expect(calls[1]?.payload).not.toHaveProperty('handoffDecision')
   })
+
+  it('queryLeadsFiltered 先过滤再分页：被过滤的 x-post 不占页内条数，游标指向最后返回项', () => {
+    let now = '2026-12-24T01:00:00.000Z'
+    const store = createMonkeyHandoffStore(':memory:', { now: () => now })
+    const add = (handoffId: string) => {
+      store.upsert(leadWrite({ handoffId }))
+      now = new Date(Date.parse(now) + 60_000).toISOString()
+    }
+    add('hot:a')
+    add('x-post:drop')
+    add('hot:b')
+    add('x-post:keep')
+    add('hot:c')
+    const keep = (record: { handoffId: string }) => record.handoffId !== 'x-post:drop'
+    const first = store.queryLeadsFiltered({ limit: 2 }, keep)
+    expect(first.items.map((item) => item.handoffId)).toEqual(['hot:a', 'hot:b'])
+    const second = store.queryLeadsFiltered({ limit: 2, cursor: first.nextCursor }, keep)
+    expect(second.items.map((item) => item.handoffId)).toEqual(['x-post:keep', 'hot:c'])
+    expect(second.nextCursor).toBeUndefined()
+    // 全部被过滤时返回空页且无游标（不画成「还有下一页」）。
+    expect(store.queryLeadsFiltered({ limit: 10 }, () => false)).toEqual({ items: [] })
+  })
+
+  it('deleteLeadByEventKey 只删 lead：同库 event 行不动，event key 不被删', () => {
+    const store = createMonkeyHandoffStore(':memory:', { now: () => '2026-12-24T01:10:00.000Z' })
+    store.upsert(eventWrite({ handoffDecision: 'handoff', confirmation: 'official' }))
+    store.upsert(leadWrite({ handoffId: 'x-post:p1', sourceKind: 'x-post', sourceRef: { handle: '@hasufl', postId: 'p1' } }))
+    expect(store.queryLeads().items.map((item) => item.handoffId)).toEqual(['x-post:p1'])
+    expect(store.queryEvents().items.map((item) => item.handoffId)).toEqual(['story-1'])
+
+    const deleted = store.deleteLeadByEventKey(monkeyHandoffEventKeyOf('x-post:p1'))
+    expect(deleted?.handoffId).toBe('x-post:p1')
+    expect(store.queryLeads()).toEqual({ items: [] })
+    expect(store.deleteLeadByEventKey(monkeyHandoffEventKeyOf('x-post:p1'))).toBeUndefined()
+    expect(store.deleteLeadByEventKey(monkeyHandoffEventKeyOf('story-1'))).toBeUndefined()
+    expect(store.queryEvents().items.map((item) => item.handoffId)).toEqual(['story-1'])
+  })
 })

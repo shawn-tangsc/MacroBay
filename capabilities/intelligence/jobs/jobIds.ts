@@ -20,3 +20,6 @@ export const INTELLIGENCE_SWEEP_NEWS_DISPATCH_JOB = jobDefinitionIdOf(LEGACY_JOB
 
 /** 每日「申猴情报摘要」（r57 P1）：每天 20:00 读者设置时区，按读者时区日期幂等。 */
 export const INTELLIGENCE_DAILY_DIGEST_JOB = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'sendMonkeyDailyDigest')
+
+/** 博主帖「信息价值」闸门（r55 §十二）：5 分钟一轮，判 keep/drop 并清理 drop。 */
+export const INTELLIGENCE_BLOGGER_VALUE_JOB = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'judgeBloggerPostValue')

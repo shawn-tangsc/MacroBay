@@ -4,6 +4,7 @@ import { createRawRecordStore } from '@capabilities/data-sources'
 import type { IntelligenceSourceDefinition, RawIntelligenceRecord } from '@capabilities/data-sources'
 
 import { BLOGGER_FEED_MATERIAL_MAX_LIMIT } from '../contracts/bloggerPosts'
+import { bloggerPostKeyOf, contentSigOfText } from '../contracts/bloggerValueVerdict'
 import { createBloggerFeedReader } from './bloggerFeedRead'
 import { xBloggerRawRecordOf, type XBloggerPost } from './xBloggersParser'
 
@@ -56,10 +57,12 @@ function readerWith(options: {
   enabled?: boolean
   readiness?: 'live' | 'planned'
   rawRecordStore?: Parameters<typeof createBloggerFeedReader>[0]['rawRecordStore']
+  readValueVerdicts?: Parameters<typeof createBloggerFeedReader>[0]['readValueVerdicts']
   now?: string
 } = {}) {
   const store = createRawRecordStore()
-  for (const entry of options.posts ?? []) {
+  const posts = options.posts ?? []
+  for (const entry of posts) {
     const record = xBloggerRawRecordOf({
       config: { sourceId: 'x-bloggers' } as never,
       runId: 'run-1',
@@ -82,7 +85,13 @@ function readerWith(options: {
       autoReplayAfterParserUpgrade: true,
       updatedAt: NOW
     }),
-    now: () => options.now ?? NOW
+    now: () => options.now ?? NOW,
+    // 默认把本用例建的帖都标成 keep（价值门槛由专门用例覆盖）；不传 posts 的自定义 raw store 用例自行给。
+    readValueVerdicts: options.readValueVerdicts ?? (() => posts.map((entry) => ({
+      postKey: bloggerPostKeyOf(entry.id),
+      verdict: 'keep' as const,
+      contentSig: contentSigOfText(entry.text)
+    })))
   })
 }
 
@@ -167,19 +176,17 @@ describe('bloggerFeedRead', () => {
         readPayloadBody: () => ({ state: 'missing' })
       }
     })
-    const view = await read({})
-    expect(view).toMatchObject({
-      state: 'available',
-      items: [{
-        id: '999',
-        handle: 'Cobie',
-        displayName: 'Cobie',
-        postedAt: '2026-12-23T21:00:00.000Z',
-        url: 'https://x.com/Cobie/status/999',
-        text: '',
-        textState: 'unreadable'
-      }]
+    // r55 §十二：读不到正文的帖按未判处理（不展示），不当成「没有文字」放行。
+    await expect(read({})).resolves.toMatchObject({ state: 'empty', cause: 'no-posts' })
+    // 即使价值库里有 keep 判定，读不到正文仍不展示（正文签名无法核对）。
+    const withKeep = readerWith({
+      rawRecordStore: {
+        listBySourceId: () => [record],
+        readPayloadBody: () => ({ state: 'missing' })
+      },
+      readValueVerdicts: () => [{ postKey: bloggerPostKeyOf('999'), verdict: 'keep', contentSig: contentSigOfText('') }]
     })
+    await expect(withKeep({})).resolves.toMatchObject({ state: 'empty', cause: 'no-posts' })
   })
 
   it('returns more than 30 posts when the caller asks up to the material max (full 7-day material)', async () => {

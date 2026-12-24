@@ -15,6 +15,7 @@ import type { createSquareHotTopicsJob } from '../square-hot-topics/squareHotTop
 import type { MonkeyLeadJudgmentStore } from '../store/monkeyLeadJudgmentStore'
 import type { NewsMaterialStore } from '../store/newsMaterialStore'
 import type { NewsInterestProfile } from '../contracts/newsInterestProfile'
+import type { MonkeyPostValueStore } from '../store/monkeyPostValueStore'
 
 export type IntelligenceSelfRuntime = Readonly<{
   pipeline: ReturnType<typeof createIntelligencePipeline>
@@ -53,6 +54,8 @@ export type IntelligenceSelfRuntime = Readonly<{
   /** 每日摘要的只读投影：素材库（每次现取）、lead 判定库（含否）、关注画像（现读盘）。 */
   newsMaterialStore: () => NewsMaterialStore | undefined
   leadJudgmentStore: MonkeyLeadJudgmentStore | undefined
+  /** 博主帖「信息价值」判定库（r55 §十二）：读口/闸门/清理共用这一份；打不开时为 undefined。 */
+  bloggerValueStore: MonkeyPostValueStore | undefined
   readInterestProfile: () => NewsInterestProfile
   /** 供装配层注册缓存/保留期时复用的同一份实例（不新建第二份）。 */
   translationService: ReturnType<typeof createIntelligenceTranslationService>

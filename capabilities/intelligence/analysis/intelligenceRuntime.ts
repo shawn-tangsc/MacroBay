@@ -32,6 +32,7 @@ import {
 import { registerIntelligencePipelineJobs } from '../jobs/registerIntelligencePipelineJobs'
 import { INTELLIGENCE_SWEEP_NEWS_DISPATCH_JOB } from '../jobs/jobIds'
 import { registerNewsDailyDigestRuntime } from '../daily-digest/newsDailyDigestWiring'
+import { registerBloggerValueRuntime } from '../blogger-value/bloggerValueWiring'
 import {
   buildPlatformCapabilityCatalog,
   CAPABILITY_DISCOVERY_DOMAIN_ORDER
@@ -116,6 +117,8 @@ const registeredRegistrars = new WeakSet<object>()
 const registeredJobRuntimes = new WeakSet<object>()
 /** 每日摘要的调度/监听清理句柄（configure(undefined) 与 dispose 时释放）。 */
 let newsDailyDigestDispose: (() => void) | undefined
+/** 博主帖信息价值闸门 job 的清理句柄。 */
+let bloggerValueDispose: (() => void) | undefined
 
 function syncIpc(): void {
   const ports = configuredPorts
@@ -183,6 +186,8 @@ export function configureIntelligenceRuntime(
   if (ports === undefined) {
     newsDailyDigestDispose?.()
     newsDailyDigestDispose = undefined
+    bloggerValueDispose?.()
+    bloggerValueDispose = undefined
     configuredPorts = undefined
     configuredSelf = undefined
     configureNewsSentimentProductId(undefined)
@@ -233,6 +238,15 @@ export function configureIntelligenceRuntime(
       ports,
       self: () => configuredSelf
     }).dispose
+    // r55 §十二：博主帖「信息价值」闸门——5 分钟一轮，判 keep/drop 并清理 drop。
+    bloggerValueDispose?.()
+    bloggerValueDispose = registerBloggerValueRuntime({
+      jobRuntime: ports.jobRuntime,
+      dataDir: ports.dataDir,
+      now: ports.now,
+      ...(ports.log === undefined ? {} : { log: ports.log }),
+      self: () => configuredSelf
+    }).dispose
   }
   if (ports.log !== undefined) setNewsSentimentLogSink((level, marker, fields) => ports.log?.(level, marker, fields))
   wireNewsWorkflow({ register: registerAskBotWorkflow, dataDir: ports.dataDir, ...(ports.log === undefined ? {} : { log: ports.log }) })
@@ -280,6 +294,8 @@ export function configureIntelligenceRuntime(
     dispose: () => {
       newsDailyDigestDispose?.()
       newsDailyDigestDispose = undefined
+      bloggerValueDispose?.()
+      bloggerValueDispose = undefined
     }
   }
 }

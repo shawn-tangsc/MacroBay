@@ -38,6 +38,7 @@ import { NEWS_SENTIMENT_SOURCE_IDS } from './schema/newsSentiment'
 import { intelligenceNotificationEvents } from './notifications/events'
 import {
   INTELLIGENCE_ASSESS_CHANGED_ITEMS_JOB,
+  INTELLIGENCE_BLOGGER_VALUE_JOB,
   INTELLIGENCE_DAILY_DIGEST_JOB,
   INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB,
   INTELLIGENCE_REEVALUATE_CLUSTERS_JOB,
@@ -265,6 +266,7 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
     Object.freeze({ id: INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB }),
     Object.freeze({ id: INTELLIGENCE_SWEEP_NEWS_DISPATCH_JOB }),
     Object.freeze({ id: INTELLIGENCE_DAILY_DIGEST_JOB }),
+    Object.freeze({ id: INTELLIGENCE_BLOGGER_VALUE_JOB }),
     Object.freeze({ id: INTELLIGENCE_ASSESS_CHANGED_ITEMS_JOB }),
     Object.freeze({ id: INTELLIGENCE_REFRESH_SENTIMENT_AGGREGATES_JOB }),
     Object.freeze({ id: INTELLIGENCE_REEVALUATE_CLUSTERS_JOB }),

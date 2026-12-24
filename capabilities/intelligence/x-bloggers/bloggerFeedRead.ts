@@ -14,52 +14,25 @@ import {
   BLOGGER_FEED_MATERIAL_MAX_LIMIT,
   BLOGGER_FEED_WINDOW_MS
 } from '../contracts/bloggerPosts'
-import { NEWS_SENTIMENT_LIMITS } from '../schema/newsSentiment'
-import { trimString, xStatusIdFromUrl } from '../x-articles/xArticlesText'
-import { readBloggerMediaFromPayload } from './bloggerMedia'
+import {
+  bloggerPostKeyOf,
+  isBloggerPostKeep,
+  type BloggerValueVerdictRecord
+} from '../contracts/bloggerValueVerdict'
 import { xArticlesAccountsOf } from '../x-articles/xArticlesParser'
+import { bloggerRawPostOf } from './bloggerRawPost'
 
 export type BloggerFeedReaderDeps = Readonly<{
   rawRecordStore: Pick<RawRecordStore, 'listBySourceId' | 'readPayloadBody'>
   resolveDefinition: () => IntelligenceSourceDefinition | undefined
   resolveProfile: () => Promise<IntelligenceSourceProfile | undefined>
   now: () => string
+  /**
+   * 信息价值判定读口（r55 §十二）：只返回 `keep` 且 `contentSig` 与当前正文一致的帖；
+   * `drop`/未判/签名不一致一律不返回。读失败（抛错）→ 整个读口 `unavailable`，绝不退成 empty。
+   */
+  readValueVerdicts: () => readonly BloggerValueVerdictRecord[]
 }>
-
-type BloggerMeta = Readonly<{
-  handle?: string
-  displayName?: string
-  truncated?: boolean
-}>
-
-function readMeta(raw: string | undefined): BloggerMeta {
-  if (!raw?.trim()) return {}
-  try {
-    const parsed = JSON.parse(raw) as Record<string, unknown>
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
-    const handle = trimString(parsed.handle)
-    const displayName = trimString(parsed.displayName)
-    return {
-      ...(handle ? { handle } : {}),
-      ...(displayName ? { displayName } : {}),
-      ...(parsed.truncated === true ? { truncated: true } : {})
-    }
-  } catch {
-    return {}
-  }
-}
-
-function handleFromUrl(url: string | undefined): string | undefined {
-  if (url === undefined) return undefined
-  try {
-    const parsed = new URL(url)
-    const host = parsed.hostname.toLowerCase().replace(/^www\./, '')
-    if (host !== 'x.com' && host !== 'twitter.com' && host !== 'mobile.twitter.com') return undefined
-    return parsed.pathname.split('/').filter(Boolean)[0]
-  } catch {
-    return undefined
-  }
-}
 
 function clampLimit(value: unknown): number {
   const numeric = typeof value === 'number' && Number.isFinite(value) ? Math.floor(value) : BLOGGER_FEED_DEFAULT_LIMIT
@@ -91,8 +64,10 @@ function decodeBloggerCursor(value: string): BloggerFeedCursor | undefined {
  * 博主帖只读读函数：页面 IPC 与巳蛇工具共用。
  *
  * 数据源是 raw record（sourceId='x-bloggers'，7 天保留）；不建新表、不读 news_sentiment。
+ * - **信息价值门槛（r55 §十二）**：先按价值库剔除 `drop`/未判/`contentSig` 不一致的帖，再做
+ *   时间/句柄/itemId/分页过滤；读不到正文的帖按未判处理（不展示）；价值库读失败 → `unavailable`
+ *   （`blogger-value-store-unavailable`），不画成 empty；
  * - `empty` 的 cause 分开 no-whitelist / source-disabled / no-posts；
- * - raw payload 读不到/hash 不符 → 该条 `textState:'unreadable'`（text 为空串，不是没有文字）；
  * - 读库抛错 → `unavailable`（不画成 empty）；
  * - 游标分页：按 postedAt desc, id desc，`nextCursor` 只在 available 且还有下一页时给。
  */
@@ -131,52 +106,43 @@ export function createBloggerFeedReader(deps: BloggerFeedReaderDeps): (query?: B
         : undefined
       const wantedItemId = typeof query.itemId === 'string' && query.itemId.trim().length > 0 ? query.itemId.trim() : undefined
 
+      let verdicts: Map<string, BloggerValueVerdictRecord>
+      try {
+        verdicts = new Map(deps.readValueVerdicts().map((record) => [record.postKey, record]))
+      } catch {
+        return { state: 'unavailable', asOf, generatedAt, reason: 'blogger-value-store-unavailable' }
+      }
+
       const records = deps.rawRecordStore.listBySourceId('x-bloggers')
       const items: BloggerPostView[] = []
       for (const record of records) {
-        const meta = readMeta(record.payloadMetaJson)
-        const read = deps.rawRecordStore.readPayloadBody(record)
-        let payload: Record<string, unknown> | undefined
-        if (read.state === 'inline' || read.state === 'file') {
-          try {
-            const parsed = JSON.parse(read.body) as unknown
-            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-              && (parsed as Record<string, unknown>).kind === 'x-blogger-post') {
-              payload = parsed as Record<string, unknown>
-            }
-          } catch {
-            payload = undefined
-          }
-        }
-        const id = trimString(payload?.id) ?? record.externalId ?? xStatusIdFromUrl(record.sourceUrl ?? '')
-        const url = trimString(payload?.url) ?? record.sourceUrl
-        const postedAtRaw = trimString(payload?.postedAt) ?? record.publishedAt
-        const handle = trimString(payload?.handle) ?? meta.handle ?? handleFromUrl(url)
-        if (!id || !url || !postedAtRaw || !handle) continue
-        const postedMs = Date.parse(postedAtRaw)
+        const post = bloggerRawPostOf(record, (entry) => deps.rawRecordStore.readPayloadBody(entry))
+        if (post === undefined) continue
+        // 读不到正文的帖按未判处理（不展示），不当成「没有文字」放行。
+        if (post.textState !== 'available') continue
+        const verdict = verdicts.get(bloggerPostKeyOf(post.id))
+        if (!isBloggerPostKeep({
+          verdict: verdict?.verdict,
+          contentSig: verdict?.contentSig,
+          currentSig: post.contentSig
+        })) continue
+        const postedMs = Date.parse(post.postedAt)
         if (!Number.isFinite(postedMs) || postedMs > asOfMs || postedMs < cutoffMs) continue
-        if (wantedHandle !== undefined && handle.toLowerCase() !== wantedHandle) continue
-        if (wantedItemId !== undefined && wantedItemId !== id && wantedItemId !== record.rawRecordId && wantedItemId !== `x:post:${id}`) continue
-        const rawText = typeof payload?.text === 'string' && payload.text.trim().length > 0 ? payload.text : undefined
-        const textState: BloggerPostView['textState'] = rawText === undefined ? 'unreadable' : 'available'
-        let text = rawText ?? ''
-        let truncated = payload?.truncated === true || meta.truncated === true
-        if (text.length > NEWS_SENTIMENT_LIMITS.bodyChars) {
-          text = text.slice(0, NEWS_SENTIMENT_LIMITS.bodyChars)
-          truncated = true
-        }
-        const displayName = trimString(payload?.displayName) ?? meta.displayName
-        const media = readBloggerMediaFromPayload(payload?.media)
+        if (wantedHandle !== undefined && post.handle.toLowerCase() !== wantedHandle) continue
+        if (wantedItemId !== undefined
+          && wantedItemId !== post.id
+          && wantedItemId !== post.rawRecordId
+          && wantedItemId !== `x:post:${post.id}`) continue
         items.push({
-          id,
-          handle,
-          ...(displayName ? { displayName } : {}),
-          postedAt: new Date(postedMs).toISOString(),
-          url,
-          text,
-          textState,
-          ...(truncated ? { truncated: true } : {}),
-          ...(media.length > 0 ? { media } : {})
+          id: post.id,
+          handle: post.handle,
+          ...(post.displayName ? { displayName: post.displayName } : {}),
+          postedAt: post.postedAt,
+          url: post.url,
+          text: post.text,
+          textState: post.textState,
+          ...(post.truncated ? { truncated: true } : {}),
+          ...(post.media === undefined ? {} : { media: post.media })
         })
       }
       items.sort((left, right) => right.postedAt.localeCompare(left.postedAt) || right.id.localeCompare(left.id))

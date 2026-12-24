@@ -6,6 +6,7 @@ import type { JobRuntime } from '@platform/jobs'
 import { createSourceCatalog, currentSourceRegistry } from '@capabilities/data-sources/browser'
 
 import type { IntelligenceSelfRuntime } from '../application/intelligenceSelfRuntimeTypes'
+import { createBloggerValueVisibility } from '../blogger-value/bloggerValueVisibility'
 import { monkeyHandoffEventKeyOf } from '../contracts/monkeyHandoff'
 import type { DailyDigestBriefingReadPort } from '../contracts/newsDailyDigest'
 import { EMPTY_NEWS_INTEREST_PROFILE } from '../contracts/newsInterestProfile'
@@ -68,6 +69,14 @@ export function registerNewsDailyDigestRuntime(input: Readonly<{
     readWorthyTopics: (now) => readWorthyTopicsAt(now),
     listLeadJudgments: ({ from, to }) => input.self()?.leadJudgmentStore?.list({ from, to }) ?? [],
     handoffLeadOf: (statusId) => input.self()?.monkeyHandoffStore?.getByEventKey(monkeyHandoffEventKeyOf(`x-post:${statusId}`)),
+    isBloggerPostKeep: (statusId) => {
+      const self = input.self()
+      if (self === undefined) throw new Error('blogger-value-store-unavailable')
+      return createBloggerValueVisibility({
+        valueStore: self.bloggerValueStore,
+        rawRecordStore: self.rawRecordStore
+      }).isPostKeep(statusId)
+    },
     readInterestProfile: () => input.self()?.readInterestProfile() ?? EMPTY_NEWS_INTEREST_PROFILE,
     readBriefingListedNews: (request) => {
       const port = input.ports.readPorts?.get<DailyDigestBriefingReadPort>('briefing')

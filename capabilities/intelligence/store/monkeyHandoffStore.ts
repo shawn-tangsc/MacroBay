@@ -254,6 +254,64 @@ export function createMonkeyHandoffStore(
     return { items: Object.freeze(items), ...(nextCursor === undefined ? {} : { nextCursor }) }
   }
 
+  /**
+   * 只取经 `filter` 放行的 lead（辰龙读口只留 news；r55 价值门槛也曾用同一能力）：**先过滤再分页**。
+   * 逐批扫描，`keep` 对每条 lead 调用；凑满一页后继续确认是否还有下一条命中行，避免页内被过滤掉的
+   * 记录导致少条、重复扫描或多给一个空页游标。
+   */
+  const queryLeadsFiltered = (
+    input: MonkeyHandoffReadInput = {},
+    keep: (record: LeadHandoffRecord) => boolean
+  ): MonkeyHandoffReadPage => {
+    const limit = clampLimit(input.limit)
+    const baseClauses: string[] = ["handoff_kind = 'lead'"]
+    const baseParams: Array<string | number> = []
+    if (input.updatedSince !== undefined) { baseClauses.push('updated_at >= ?'); baseParams.push(input.updatedSince) }
+    if (input.asOf !== undefined) { baseClauses.push('updated_at <= ?'); baseParams.push(input.asOf) }
+    const items: LeadHandoffRecord[] = []
+    let cursor = input.cursor
+    let lastReturned: MonkeyHandoffCursor | undefined
+    let hasMore = false
+    const batchSize = 200
+    for (;;) {
+      const clauses = [...baseClauses]
+      const params = [...baseParams]
+      if (cursor !== undefined) {
+        clauses.push('(updated_at > ? or (updated_at = ? and event_key > ?))')
+        params.push(cursor.updatedAt, cursor.updatedAt, cursor.eventKey)
+      }
+      const rows = db.prepare(`select * from monkey_handoff where ${clauses.join(' and ')} order by updated_at asc, event_key asc limit ?`)
+        .all(...params, batchSize) as Row[]
+      if (rows.length === 0) break
+      for (const row of rows) {
+        const record = toRecord(row)
+        if (record === undefined || record.handoffKind !== 'lead') continue
+        if (!keep(record)) continue
+        if (items.length >= limit) {
+          // 已凑满一页还找到下一条命中行：确有下一页，游标指向本页最后一条返回项。
+          hasMore = true
+          break
+        }
+        items.push(record)
+        lastReturned = { updatedAt: String(row.updated_at), eventKey: String(row.event_key) }
+      }
+      if (hasMore) break
+      if (rows.length < batchSize) break
+      const lastRow = rows[rows.length - 1]!
+      cursor = { updatedAt: String(lastRow.updated_at), eventKey: String(lastRow.event_key) }
+    }
+    const nextCursor = hasMore ? lastReturned : undefined
+    return { items: Object.freeze(items), ...(nextCursor === undefined ? {} : { nextCursor }) }
+  }
+
+  /** 只删 lead 行（按 event_key 精确命中）；event / hot 行不动。返回被删的行（备份/审计用）。 */
+  const deleteLeadByEventKey = (eventKey: string): LeadHandoffRecord | undefined => {
+    const existing = getByEventKey(eventKey)
+    if (existing === undefined || existing.handoffKind !== 'lead') return undefined
+    db.prepare("delete from monkey_handoff where event_key = ? and handoff_kind = 'lead'").run(eventKey)
+    return existing
+  }
+
   const pruneMonkeyHandoffs = (input: Readonly<{ atMs?: number }> = {}): Readonly<{ deleted: number; capped: boolean }> => {
     const atMs = input.atMs ?? Date.parse(now())
     const eventCutoff = new Date(atMs - monkeyHandoffStorePolicy.eventRetentionMs).toISOString()
@@ -279,7 +337,15 @@ export function createMonkeyHandoffStore(
     return { deleted: toDelete.length, capped }
   }
 
-  return { getByEventKey, upsert, queryEvents: (input?: MonkeyHandoffReadInput) => queryPage('event', input), queryLeads: (input?: MonkeyHandoffReadInput) => queryPage('lead', input), pruneMonkeyHandoffs }
+  return {
+    getByEventKey,
+    upsert,
+    queryEvents: (input?: MonkeyHandoffReadInput) => queryPage('event', input),
+    queryLeads: (input?: MonkeyHandoffReadInput) => queryPage('lead', input),
+    queryLeadsFiltered,
+    deleteLeadByEventKey,
+    pruneMonkeyHandoffs
+  }
 }
 
 export function createMonkeyHandoffRetentionTarget(store: Pick<MonkeyHandoffStore, 'pruneMonkeyHandoffs'>): RetainedStore {

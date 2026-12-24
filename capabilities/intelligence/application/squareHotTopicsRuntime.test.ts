@@ -186,4 +186,10 @@ describe('热点分析执行者（用户 2026-12-24：热点归青尾，不用�
     expect(processingSource).not.toContain('questionModel')
     expect(processingSource).not.toContain('input.askLocal')
   })
+
+  it('不再调用热点 lead 判定（用户 2026-12-25：辰龙只收舆情新闻 lead）；x-post 内部 lead 判定保留给每日摘要', () => {
+    expect(runtimeSource).not.toContain('judgeHotTopicLeads')
+    expect(runtimeSource).not.toContain("runHotTask('lead'")
+    expect(runtimeSource).toContain('judgeBloggerPostLeads')
+  })
 })

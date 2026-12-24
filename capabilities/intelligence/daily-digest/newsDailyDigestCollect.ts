@@ -197,6 +197,8 @@ export function collectBloggerLeads(
     if (!judgment.affects || !judgment.key.startsWith('x-post:')) return []
     const statusId = judgment.key.slice('x-post:'.length)
     if (statusId.length === 0) return []
+    // 价值门槛：drop/未判/读不到一律不入「博主观点」（r55 §十二；读失败由 runner 按组降级）。
+    if (!sources.isBloggerPostKeep(statusId)) return []
     const record = sources.handoffLeadOf(statusId)
     if (record === undefined || record.handoffKind !== 'lead' || record.sourceKind !== 'x-post') return []
     const handle = handleOf(record)

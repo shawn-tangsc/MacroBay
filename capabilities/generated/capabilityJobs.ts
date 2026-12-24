@@ -133,6 +133,10 @@ export const capabilityJobs = [
     "capabilityId": "intelligence"
   },
   {
+    "id": "market-intelligence.judgeBloggerPostValue",
+    "capabilityId": "intelligence"
+  },
+  {
     "id": "market-intelligence.assessChangedItems",
     "capabilityId": "intelligence"
   },

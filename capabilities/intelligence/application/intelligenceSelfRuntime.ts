@@ -54,7 +54,7 @@ import { createNewsInterestProfileStore, newsInterestProfilePolicy } from '../st
 import { createTranslationFallbackModelReader } from './translationFallbackModel'
 import { intelligenceNewItemQueuedJobIds } from './newItemQueuedJobs'
 import { createIntelligenceSquareHotTopicsRuntime } from './squareHotTopicsRuntime'
-import { createBloggerFeedReader } from '../x-bloggers/bloggerFeedRead'
+import { createBloggerRuntime } from './bloggerFeedRuntime'
 import type { BloggerFeedQuery, BloggerFeedView } from '../contracts/bloggerPosts'
 import { createIntelligenceReadPort, type IntelligenceReadPort } from '../public-query/intelligenceReadPort'
 import { createIntelligenceService } from './intelligenceService'
@@ -159,9 +159,10 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
       }
     })
   })
-  const readBloggerFeed = createBloggerFeedReader({
+  // 博主帖「信息价值」判定库（r55 §十二）+ feed 读口：打不开时 feed 报 unavailable。
+  const { valueStore: bloggerValueStore, readBloggerFeed } = createBloggerRuntime({
+    dataDir,
     rawRecordStore,
-    resolveDefinition: () => getIntelligenceSourceDefinition('x-bloggers'),
     resolveProfile: async () => {
       try {
         return await profileStore.resolveProfile('x-bloggers')
@@ -169,7 +170,8 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
         return undefined
       }
     },
-    now: ports.now ?? (() => new Date().toISOString())
+    now: ports.now ?? (() => new Date().toISOString()),
+    ...(ports.log === undefined ? {} : { log: ports.log })
   })
   const credentialStore = createIntelligenceCredentialStore(
     createIntelligenceCredentialJsonStorage(join(dataDir, 'intelligence-credentials.json'))
@@ -490,6 +492,7 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     squareHotTopicsJob,
     newsMaterialStore: () => pieces?.newsMaterialStore,
     leadJudgmentStore,
+    bloggerValueStore,
     readInterestProfile: () => newsInterestProfileStore.read(),
     rawRecordStore,
     fetchText
