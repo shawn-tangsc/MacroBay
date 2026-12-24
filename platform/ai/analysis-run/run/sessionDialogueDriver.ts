@@ -28,6 +28,8 @@ export type SessionDialogueDriverRunInput = Readonly<{
   asOf: string
   triggerKey?: string
   zodiacKey?: string
+  /** 触发所属模块：带 moduleId 的手动/运行选档（如 manual.refresh + ust-rates 落宏观解读档）。 */
+  moduleId?: string | null
   profileId?: string
   facts: readonly SessionDialogueEngineFact[]
   evidenceRefs: readonly unknown[]
@@ -44,7 +46,7 @@ export type SessionDialogueDriverRunInput = Readonly<{
 }>
 
 export type HooksSessionDialogueDriver = Readonly<{
-  profileFor(input: Readonly<{ triggerKey?: string; zodiacKey?: string }>): AnalysisSessionProfile | undefined
+  profileFor(input: Readonly<{ triggerKey?: string; zodiacKey?: string; moduleId?: string | null }>): AnalysisSessionProfile | undefined
   run(input: SessionDialogueDriverRunInput): Promise<SessionDialogueEngineOutcome>
 }>
 
@@ -60,7 +62,7 @@ export function createHooksSessionDialogueDriver(
   const profiles = sessionProfilesFromContributions(contributions)
   const mappings = sessionProfileMappingsFromContributions(contributions)
 
-  const profileFor = (input: Readonly<{ triggerKey?: string; zodiacKey?: string }>): AnalysisSessionProfile | undefined => {
+  const profileFor = (input: Readonly<{ triggerKey?: string; zodiacKey?: string; moduleId?: string | null }>): AnalysisSessionProfile | undefined => {
     const id = sessionProfileIdForRun(mappings, input)
     return id === undefined ? undefined : profiles[id]
   }
@@ -69,7 +71,11 @@ export function createHooksSessionDialogueDriver(
     profileFor,
     async run(input) {
       const profileId = input.profileId
-        ?? sessionProfileIdForRun(mappings, { ...(input.triggerKey === undefined ? {} : { triggerKey: input.triggerKey }), ...(input.zodiacKey === undefined ? {} : { zodiacKey: input.zodiacKey }) })
+        ?? sessionProfileIdForRun(mappings, {
+          ...(input.triggerKey === undefined ? {} : { triggerKey: input.triggerKey }),
+          ...(input.zodiacKey === undefined ? {} : { zodiacKey: input.zodiacKey }),
+          ...(input.moduleId === undefined ? {} : { moduleId: input.moduleId })
+        })
       const profile = profileId === undefined ? undefined : profiles[profileId]
       if (profile === undefined) {
         throw new Error(`analysis-session-profile-missing:${profileId ?? input.triggerKey ?? 'unknown'}`)

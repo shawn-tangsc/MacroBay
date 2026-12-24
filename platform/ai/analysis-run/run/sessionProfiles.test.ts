@@ -45,6 +45,25 @@ describe('sessionProfiles', () => {
     expect(sessionProfileIdForRun(mappings, { triggerKey: 'manual.refresh' })).toBeUndefined()
   })
 
+  it('moduleId-scoped prefixes: manual.refresh + ust-rates picks ust-rates, others keep zodiac fallback', () => {
+    const mappings = {
+      triggerKeyProfilePrefixes: [
+        { prefix: 'manual.refresh', moduleId: 'ust-rates', profileId: 'ust-rates' },
+        { prefix: 'manual.refresh', moduleId: 'other', profileId: 'other-profile' }
+      ],
+      zodiacProfile: [{ zodiacKey: 'macro-calendar', profileId: 'calendar-event' }]
+    }
+    expect(sessionProfileIdForRun(mappings, { triggerKey: 'manual.refresh', zodiacKey: 'macro-calendar', moduleId: 'ust-rates' }))
+      .toBe('ust-rates')
+    expect(sessionProfileIdForRun(mappings, { triggerKey: 'manual.refresh', zodiacKey: 'macro-calendar', moduleId: 'other' }))
+      .toBe('other-profile')
+    // 不带模块身份 / 其它模块：不落 ust-rates，按 zodiacKey 回落
+    expect(sessionProfileIdForRun(mappings, { triggerKey: 'manual.refresh', zodiacKey: 'macro-calendar' }))
+      .toBe('calendar-event')
+    expect(sessionProfileIdForRun(mappings, { triggerKey: 'manual.refresh', zodiacKey: 'macro-calendar', moduleId: 'x' }))
+      .toBe('calendar-event')
+  })
+
   it('collects selection mappings from capability dialogue declarations', () => {
     const mappings = sessionProfileMappingsFromContributions([
       {

@@ -141,7 +141,8 @@ export type AnalysisDialogueHooks = Readonly<{
    */
   profiles: readonly AnalysisDialogueProfileDeclaration[]
   /** 触发键前缀 → 档位 id（周档等一个生肖下有多档时用）。 */
-  triggerKeyProfilePrefixes?: readonly Readonly<{ prefix: string; profileId: string }>[]
+  /** 触发键前缀 → 档位；给了 `moduleId` 就只对带该 moduleId 的运行生效。 */
+  triggerKeyProfilePrefixes?: readonly Readonly<{ prefix: string; moduleId?: string | null; profileId: string }>[]
   /** 生肖角色键 → 档位 id。 */
   zodiacProfile?: readonly Readonly<{ zodiacKey: string; profileId: string }>[]
   /** 同一档位按事实换档（如资金面平静日短版）。 */

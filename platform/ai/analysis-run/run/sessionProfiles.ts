@@ -21,7 +21,11 @@ export function sessionProfilesFromContributions(
 }
 
 export type SessionProfileMappings = Readonly<{
-  triggerKeyProfilePrefixes: readonly Readonly<{ prefix: string; profileId: string }>[]
+  /**
+   * 触发键前缀 → 档位。`moduleId` 可选：给了就只对带该 `moduleId` 的运行生效
+   * （如 `manual.refresh` + `moduleId:'ust-rates'` 只给宏观解读档，不影响别的模块手动重跑）。
+   */
+  triggerKeyProfilePrefixes: readonly Readonly<{ prefix: string; moduleId?: string | null; profileId: string }>[]
   zodiacProfile: readonly Readonly<{ zodiacKey: string; profileId: string }>[]
 }>
 
@@ -29,7 +33,7 @@ export type SessionProfileMappings = Readonly<{
 export function sessionProfileMappingsFromContributions(
   contributions: readonly Pick<AnalysisCapabilityHookContribution, 'slots'>[]
 ): SessionProfileMappings {
-  const triggerKeyProfilePrefixes: Array<Readonly<{ prefix: string; profileId: string }>> = []
+  const triggerKeyProfilePrefixes: Array<Readonly<{ prefix: string; moduleId?: string | null; profileId: string }>> = []
   const zodiacProfile: Array<Readonly<{ zodiacKey: string; profileId: string }>> = []
   for (const contribution of contributions) {
     const dialogue = contribution.slots.dialogue
@@ -48,15 +52,19 @@ export function sessionProfileMappingsFromContributions(
 
 export function sessionProfileIdForRun(
   mappings: Readonly<{
-    triggerKeyProfilePrefixes?: readonly Readonly<{ prefix: string; profileId: string }>[]
+    triggerKeyProfilePrefixes?: readonly Readonly<{ prefix: string; moduleId?: string | null; profileId: string }>[]
     zodiacProfile?: readonly Readonly<{ zodiacKey: string; profileId: string }>[]
   }>,
-  input: Readonly<{ triggerKey?: string; zodiacKey?: string }>
+  input: Readonly<{ triggerKey?: string; zodiacKey?: string; moduleId?: string | null }>
 ): string | undefined {
   const triggerKey = input.triggerKey ?? ''
   const prefixMatch = [...(mappings.triggerKeyProfilePrefixes ?? [])]
-    .sort((left, right) => right.prefix.length - left.prefix.length)
-    .find(mapping => triggerKey.startsWith(mapping.prefix))
+    .filter(mapping => triggerKey.startsWith(mapping.prefix)
+      && (mapping.moduleId === undefined || mapping.moduleId === input.moduleId))
+    .sort((left, right) =>
+      right.prefix.length - left.prefix.length
+      || (right.moduleId !== undefined ? 1 : 0) - (left.moduleId !== undefined ? 1 : 0))
+    .find(() => true)
   if (prefixMatch !== undefined) return prefixMatch.profileId
   if (input.zodiacKey === undefined) return undefined
   return mappings.zodiacProfile?.find(mapping => mapping.zodiacKey === input.zodiacKey)?.profileId
@@ -103,7 +111,7 @@ export function configuredSessionProfileIdOf(zodiacKey?: string): string | undef
 }
 
 export function configuredSessionProfileIdForRun(
-  input: Readonly<{ triggerKey?: string; zodiacKey?: string }>
+  input: Readonly<{ triggerKey?: string; zodiacKey?: string; moduleId?: string | null }>
 ): string | undefined {
   if (configured === undefined) throw new Error('analysis-run: session-profiles-not-configured')
   return sessionProfileIdForRun(configured.mappings, input) ?? configuredSessionProfileIdOf(input.zodiacKey)

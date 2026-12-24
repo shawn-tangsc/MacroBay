@@ -90,6 +90,10 @@ configureSessionProfiles({
     triggerKeyProfilePrefixes: [
       { prefix: 'signal.ust-rates.', profileId: 'ust-rates' },
       { prefix: analysisTriggerSourcePolicy.weeklyRegimeTriggerKeyPrefix, profileId: 'market-state-weekly' },
+      // 宏观抽屉「叫辰龙解读」：同一组 manual 键带 moduleId:'ust-rates' 才落新宏观解读档；
+      // 不带 moduleId 的仍按 zodiacKey 走其它档（日历发布解读 calendar-event 不受影响）。
+      { prefix: 'manual.refresh', moduleId: 'ust-rates', profileId: 'ust-rates' },
+      { prefix: 'manual.initial', moduleId: 'ust-rates', profileId: 'ust-rates' },
       ...collectedDialogueMappings.triggerKeyProfilePrefixes
     ],
     zodiacProfile: [
