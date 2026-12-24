@@ -79,14 +79,29 @@ export type DialogueRecord = Readonly<{
 
 /** 段→问 的映射反过来：问→段，好把执行层回传的证据挂到段上。 */
 function invertSectionSources(
-  evidence: Readonly<Partial<Record<string, readonly string[]>>>
+  evidence: Readonly<Partial<Record<string, readonly string[]>>>,
+  sources: Readonly<Partial<Record<string, string>>> = dragonSectionSources
 ): Readonly<Partial<Record<string, readonly string[]>>> {
   const byQuestion: Record<string, readonly string[]> = {}
-  for (const [key, question] of Object.entries(dragonSectionSources) as [string, string][]) {
+  for (const question of Object.values(sources)) {
+    if (question === undefined) continue
     const refs = evidence[question]
     if (refs !== undefined) byQuestion[question] = refs
   }
   return byQuestion
+}
+
+/** 这一档的六段来源：档位自己配了就按它，没配沿用全局（发布解读即此）。 */
+function sectionSourcesOf(profile: SessionProfile): Readonly<Partial<Record<string, string>>> {
+  return profile.dragonSectionSources ?? dragonSectionSources
+}
+
+/**
+ * 传给 `dragonWorkOf` / `dragonGapsOf` 的 `sources`（契约 §12.3）：两函数补可选 `sources`
+ * 形参后立即生效；未补前被忽略、沿用其自身解析，不改变其它档行为。
+ */
+function sectionSourcesParamOf(profile: SessionProfile): { sources: Readonly<Partial<Record<string, string>>> } {
+  return { sources: sectionSourcesOf(profile) }
 }
 
 /** 七问里某段没答：按缺口三态写一句，不留空段（与四段渲染的缺口句同一口径）。 */
@@ -140,6 +155,13 @@ const PROFILE_SECTION_LABELS_BY_KIND: Readonly<Record<string, Readonly<Record<(t
     judgement: '依据',
     expectation: '要盯的三件事',
     plan: '什么情况下改口'
+  }),
+  /** 辰龙宏观解读（`ust-rates`，2026-12-25）：四段标题按读者顺序（契约 §12.3）。 */
+  'ust-rates': Object.freeze({
+    previous: '结论',
+    judgement: '为什么',
+    expectation: '已定价多少与什么情况推翻',
+    plan: '接下来看什么、怎么做'
   })
 })
 
@@ -297,8 +319,9 @@ export function dialogueRecordOf(input: Readonly<{
       order: profile.dragonSectionOrder,
       answers: dialogue.answers as Readonly<Partial<Record<string, string>>>,
       // 每一段挂它自己那一问引用的证据（执行层回传），同一个数只挂它自己的。
-      ...(dialogue.sectionEvidence === undefined ? {} : { evidenceRefsByQuestion: invertSectionSources(dialogue.sectionEvidence) }),
-      ...(dialogue.gaps === undefined ? {} : { gaps: dragonGapsOf({ gaps: dialogue.gaps, observedAt: input.observedAt ?? new Date().toISOString() }) }),
+      ...(dialogue.sectionEvidence === undefined ? {} : { evidenceRefsByQuestion: invertSectionSources(dialogue.sectionEvidence, sectionSourcesOf(profile)) }),
+      ...(dialogue.gaps === undefined ? {} : { gaps: dragonGapsOf({ gaps: dialogue.gaps, observedAt: input.observedAt ?? new Date().toISOString(), ...sectionSourcesParamOf(profile) }) }),
+      ...sectionSourcesParamOf(profile),
       ...(input.facts === undefined ? {} : { surprise: dragonSurpriseOf(input.facts), pricing: dragonPricingOf(input.facts) })
     })
   /**

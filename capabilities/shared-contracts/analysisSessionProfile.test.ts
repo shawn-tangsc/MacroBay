@@ -31,6 +31,16 @@ describe('分析档位共享形状（shared-contracts）', () => {
     expect(specs[0]).toMatchObject({ id: 'plan', shape: 'prose' })
   })
 
+  it('每问可自带 outputContract：specsOf 原样带出，没给的保持不变', () => {
+    const specs = specsOf([
+      { id: 'plan' as const, zh: '怎么做', en: 'What to do', shape: 'prose-plus-two-lines', outputContract: '自定义输出约定（含缺口、数据截至）' },
+      { id: 'chip' as const, zh: '方向', en: 'Direction', outputContract: '' }
+    ], {}, [], [], {}, {})
+    expect(specs[0]?.outputContract).toBe('自定义输出约定（含缺口、数据截至）')
+    expect(specs[1]?.outputContract).toBe('')
+    expect('outputContract' in (specs[0] ?? {})).toBe(true)
+  })
+
   it('槽位闭集是固定三场，触发键一一对应；闭集外的键不猜', () => {
     expect(analysisSessionSlots).toEqual(['asia', 'europe', 'us'])
     expect(analysisSessionSlots.map(triggerKeyForSlot)).toEqual(['schedule.asia.open', 'schedule.europe.open', 'schedule.us.open'])

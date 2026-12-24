@@ -14,6 +14,11 @@ export type SessionDialogueQuestionLike = Readonly<{
   en: string
   /** 这一问的返回形状；缺省按 id 落入旧口径。 */
   shape?: SessionDialogueAnswerShape
+  /**
+   * 这一问自己的输出约定：给了就替代平台按 shape 追加的通用约定；空串＝不追加。
+   * 不给＝沿用通用约定（其它档不改）。
+   */
+  outputContract?: string
 }>
 
 export type SessionAnswerFailurePolicy = 'fail-run' | 'gap-section'
@@ -57,11 +62,14 @@ export function buildSessionQuestionMessage(input: Readonly<{
     ? '## 前面几问已经确认的读数'
     : '## 前面几问的答案'
   const shape = answerShapeOf(input.question.id, input.question.shape)
-  const contract = shape === 'chip-line'
+  const genericContract = shape === 'chip-line'
     ? '**只回一行**：`方向：偏多/偏空/震荡`，不要别的字。'
     : shape === 'prose-plus-two-lines'
       ? '**先用一句话说怎么打**，然后另起两行固定写「建议：…」与「避免：…」各一句；这两行只写动作，不许出现数字、百分比或价位；不要 JSON。'
       : ''
+  const contract = input.question.outputContract === undefined
+    ? genericContract
+    : input.question.outputContract.trim()
   const lines = [
     ...(prior === '' ? [] : [priorHeading, prior, '']),
     `## ${ask}`,

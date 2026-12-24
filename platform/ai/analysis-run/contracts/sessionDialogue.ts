@@ -17,6 +17,8 @@ export type AnalysisSessionQuestionSpec = Readonly<{
   recentEvents?: boolean
   subjects?: readonly string[]
   family?: AnalysisSessionQuestionFamily
+  /** 这一问自己的输出约定；给了就替代平台按 shape 的通用约定（空串＝不追加）。 */
+  outputContract?: string
 }>
 
 export type AnalysisSessionProfile = Readonly<{

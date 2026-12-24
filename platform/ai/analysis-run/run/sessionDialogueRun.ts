@@ -26,6 +26,8 @@ export type SessionDialogueQuestion = Readonly<{
   zh: string
   en: string
   shape?: SessionDialogueAnswerShape
+  /** 这一问自己的输出约定（给了就替代平台按 shape 的通用约定；空串＝不追加）。 */
+  outputContract?: string
 }>
 
 export type SessionDialogueQuestionSet = Readonly<{

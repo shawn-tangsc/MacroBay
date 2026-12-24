@@ -14,6 +14,7 @@ export type SessionOpenQuestionId =
   | 'move' | 'nature' | 'sync' | 'watch'
   | 'flow' | 'persistence' | 'divergence'
   | 'conclusion' | 'reasoning' | 'action'
+  | 'why' | 'invalidation'
   | 'report'
   | 'story'
 
@@ -23,6 +24,11 @@ export type SessionOpenQuestion = Readonly<{
   en: string
   /** 这一问的返回形状；不给时按问题 id 的旧口径（chip 一行 / plan 两行动作 / 其余散文）。 */
   shape?: 'prose' | 'prose-plus-two-lines' | 'chip-line'
+  /**
+   * 这一问自己的输出约定：给了就**替代**平台按 shape 追加的通用约定；空串＝不追加任何通用约定。
+   * 不给＝沿用平台通用约定（其它档行为不变）。用于题面本身已经写清输出行数的档（如辰龙宏观解读）。
+   */
+  outputContract?: string
 }>
 
 export type SessionOpenQuestionSet = Readonly<{
@@ -48,6 +54,8 @@ export type SessionQuestionSpec = Readonly<{
   subjects?: readonly string[]
   /** 这一问要的是哪一族读数：切出 0 条时用它写具名缺口（可选；不给沿用旧行为）。 */
   family?: SessionQuestionFamily
+  /** 这一问自己的输出约定（见 `SessionOpenQuestion.outputContract`）：给了就替代平台按 shape 的通用约定。 */
+  outputContract?: string
 }>
 
 /** 「缺的是哪一族读数」的读者话术（两种语言各一句）。 */
@@ -57,6 +65,11 @@ export type SessionProfile = Readonly<{
   id: SessionProfileId
   /** 六段结构化记录的顺序（辰龙那档）；没写的档不产六段记录。 */
   dragonSectionOrder?: readonly DragonSectionKey[]
+  /**
+   * 六段各取哪一问（按档位）：给了就用这份映射；缺席＝沿用全局 `dragonSectionSources`
+   * （`calendar-event` 发布解读即此路径）。只列有来源的段，没列的段不写、不造缺口。
+   */
+  dragonSectionSources?: Readonly<Partial<Record<DragonSectionKey, SessionOpenQuestionId>>>
   questions: readonly SessionQuestionSpec[]
   /** 四段人话的来源与标题：每段给「从哪几问答里取」与显示用哪套标题。 */
   narrative: Readonly<{
@@ -104,7 +117,8 @@ export function specsOf(
       metrics: metrics[question.id] ?? [],
       ...(recentEvents.includes(question.id) ? { recentEvents: true } : {}),
       ...(family === undefined ? {} : { family }),
-      ...(subjects[question.id] === undefined ? {} : { subjects: subjects[question.id]! })
+      ...(subjects[question.id] === undefined ? {} : { subjects: subjects[question.id]! }),
+      ...(question.outputContract === undefined ? {} : { outputContract: question.outputContract })
     }
   })
 }
