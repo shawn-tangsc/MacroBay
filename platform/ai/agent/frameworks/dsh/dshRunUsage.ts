@@ -39,9 +39,19 @@ export type DshRunUsageOptions = Readonly<{
   now?: number
 }>
 
+/** 一个会话（如群房间）整段任务的真实用量汇总；缺项不补 0。 */
+export type DshSessionUsage = Readonly<{
+  input?: number
+  output?: number
+  cached?: number
+  calls: number
+}>
+
 const ZSTD_MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd])
 const DEFAULT_MAX_AGE_MS = 60 * 60 * 1000
 const DEFAULT_MAX_FILES = 32
+/** 群任务可跑到 60 分钟，收口后再写记录：按会话精确读时给足 24 小时窗口。 */
+const DEFAULT_SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000
 const CACHE_LIMIT = 16
 
 type ParsedCache = Readonly<{
@@ -71,6 +81,52 @@ export function readDshRunUsages(
     const runs = usagesOfFile(file)
     const found = runs?.get(id)
     if (found !== undefined) return found
+  }
+  return undefined
+}
+
+/**
+ * 读一个**会话**整段的真实用量（群房间 = 每次任务新建的独立 session，房间内全部
+ * `assistant/message` 的 usage 都归这一单；不会串到别的群/别的任务）。
+ *
+ * 与 `readDshRunUsages` 的区别：群房间的消息没有 `analysis:`/`text:` 前缀的 rpcId，
+ * 因此不按 rpcId 归组，直接按精确 sessionId 找到会话文件后汇总整份日志里每条带 usage 的
+ * `assistant/message`（一条 = 一次模型调用）。读不到文件/没有 usage 返回 `undefined`，
+ * 不拿字符数换算、不写 0。
+ */
+export function readDshSessionUsage(
+  sessionId: string,
+  options: DshRunUsageOptions = {}
+): DshSessionUsage | undefined {
+  const id = sessionId.trim()
+  if (id === '') return undefined
+  const home = options.dshHome ?? dshProcessAccess()?.dshHome
+  if (home === undefined || home === '') return undefined
+  const now = options.now ?? Date.now()
+  const since = now - (options.maxAgeMs ?? DEFAULT_SESSION_MAX_AGE_MS)
+  const file = sessionFileOf(home, id, since)
+  if (file === undefined) return undefined
+  const text = decodeSessionLog(file)
+  if (text === undefined) return undefined
+  return parseSessionUsage(text)
+}
+
+function sessionFileOf(home: string, sessionId: string, since: number): string | undefined {
+  const root = join(home, 'sessions')
+  let workspaces: string[]
+  try {
+    workspaces = readdirSync(root)
+  } catch {
+    return undefined
+  }
+  for (const workspace of workspaces) {
+    const file = join(root, workspace, sessionId, 'session.v4.jsonl.zstd')
+    try {
+      const stat = statSync(file)
+      if (stat.isFile() && stat.mtimeMs >= since) return file
+    } catch {
+      // 这个 workspace 下没有该会话，继续找。
+    }
   }
   return undefined
 }
@@ -253,6 +309,49 @@ function parseUsage(text: string): ReadonlyMap<string, readonly DshRunCallUsage[
     if (usages.length > 0) out.set(runId, usages)
   }
   return out
+}
+
+/** 汇总整份会话日志里所有带 usage 的 `assistant/message`（一条 = 一次模型调用）。 */
+function parseSessionUsage(text: string): DshSessionUsage | undefined {
+  let calls = 0
+  let input = 0
+  let output = 0
+  let cached = 0
+  let seenInput = false
+  let seenOutput = false
+  let seenCached = false
+  for (const line of text.split('\n')) {
+    if (line.trim() === '') continue
+    let event: { type?: unknown; data?: Record<string, unknown> }
+    try {
+      event = JSON.parse(line) as typeof event
+    } catch {
+      continue
+    }
+    if (event.type !== 'assistant/message') continue
+    const usage = event.data?.usage
+    if (usage === null || typeof usage !== 'object') continue
+    const record = usage as Record<string, unknown>
+    const inputTokens = countOf(record.inputTokens)
+    const outputTokens = countOf(record.outputTokens)
+    const cacheRead = countOf(record.cacheReadTokens)
+    const cacheWrite = countOf(record.cacheWriteTokens)
+    if (inputTokens === undefined && outputTokens === undefined && cacheRead === undefined && cacheWrite === undefined) continue
+    calls += 1
+    if (inputTokens !== undefined || cacheRead !== undefined || cacheWrite !== undefined) seenInput = true
+    if (outputTokens !== undefined) seenOutput = true
+    if (cacheRead !== undefined) seenCached = true
+    input += (inputTokens ?? 0) + (cacheRead ?? 0) + (cacheWrite ?? 0)
+    output += outputTokens ?? 0
+    cached += cacheRead ?? 0
+  }
+  if (calls === 0) return undefined
+  return Object.freeze({
+    ...(seenInput ? { input } : {}),
+    ...(seenOutput ? { output } : {}),
+    ...(seenCached ? { cached } : {}),
+    calls
+  })
 }
 
 /** `analysis:<runId>:<轮次>` / `text:<runId>:...`；runId 里没有冒号。 */

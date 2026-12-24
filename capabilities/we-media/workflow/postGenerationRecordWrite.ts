@@ -10,6 +10,7 @@
  * 业务字段怎么算仍归调用方（这里不判内容、不改原文）。
  */
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
+import { readDshSessionUsage } from '@platform/ai/agent/capabilities/runtime'
 
 import type { PostWorkLogAppendPort, PostWorkLogStorePort } from '../contracts/workLogPort'
 import { appendMergedVersion } from '../contracts/versionedAppend'
@@ -30,6 +31,18 @@ export function appendRunVersion(input: Readonly<{
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }>): number | undefined {
   const at = new Date().toISOString()
+  /**
+   * 群任务收口时按房间会话（每次任务新建的独立 session）汇总整单真实用量：
+   * 同一条记录多次写终态也每次都读整段、不累加；读不到就写 `tokensUnavailable: true`（不补 0）。
+   */
+  const tokenFields: Readonly<Record<string, unknown>> = input.status === 'running' || input.run.roomId === ''
+    ? {}
+    : (() => {
+      const usage = readDshSessionUsage(input.run.roomId)
+      return usage === undefined
+        ? { tokens: undefined, tokensUnavailable: true }
+        : { tokens: usage, tokensUnavailable: undefined }
+    })()
   try {
     return appendMergedVersion(input.workLog, {
       workKey: input.run.workKey,
@@ -49,7 +62,8 @@ export function appendRunVersion(input: Readonly<{
     } as never, (latest) => ({
       // 别人写的键先摆着，本流程自己的字段盖自己的那部分。
       ...(latest ?? {}),
-      ...input.payload
+      ...input.payload,
+      ...tokenFields
     }), {
       fallbackRevision: input.revision,
       log: (event: string, fields?: Record<string, unknown>) => input.log?.('warn', event, fields)

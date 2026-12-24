@@ -5,7 +5,7 @@ import { zstdCompressSync } from 'node:zlib'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { readDshRunUsages } from './dshRunUsage'
+import { readDshRunUsages, readDshSessionUsage } from './dshRunUsage'
 
 /** 每一行一个 zstd 帧：DSH 的会话文件就是多帧拼接，Node 一次只解第一帧。 */
 function writeSession(home: string, sessionId: string, events: readonly unknown[]): string {
@@ -135,5 +135,38 @@ describe('DSH 会话日志里的真实 token 用量', () => {
     expect(readDshRunUsages('mi-ar-spliced', { dshHome: home, now: Date.now() })).toEqual([
       { input: 50, output: 4, cached: 10 }
     ])
+  })
+})
+
+describe('按会话汇总整段任务的用量（群房间）', () => {
+  it('群房间整段日志里所有带 usage 的 assistant/message 都归这一单，不要求 rpcId 前缀', () => {
+    const home = homeOf()
+    writeSession(home, 'room-1', [
+      turn(1),
+      { type: 'user/message', data: { message: { content: [{ type: 'text', text: '开场' }] } } },
+      answer(1, 1, { inputTokens: 100, outputTokens: 20, cacheReadTokens: 50, cacheWriteTokens: 10 }),
+      turn(2),
+      { type: 'user/message', data: { message: { content: [{ type: 'text', text: '初判' }] } } },
+      answer(2, 1, { inputTokens: 30, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 }),
+      answer(2, 2, { inputTokens: 7, outputTokens: 3, cacheReadTokens: 2, cacheWriteTokens: 0 })
+    ])
+
+    expect(readDshSessionUsage('room-1', { dshHome: home, now: Date.now() })).toEqual({
+      input: 199, output: 28, cached: 52, calls: 3
+    })
+  })
+
+  it('只认这个 sessionId 的房间；别的群/任务不串账，读不到/没 usage 返回 undefined', () => {
+    const home = homeOf()
+    writeSession(home, 'room-a', [answer(1, 1, { inputTokens: 10, outputTokens: 2 })])
+    writeSession(home, 'room-b', [answer(1, 1, { inputTokens: 99, outputTokens: 9 })])
+
+    expect(readDshSessionUsage('room-a', { dshHome: home, now: Date.now() })).toEqual({ input: 10, output: 2, calls: 1 })
+    expect(readDshSessionUsage('room-b', { dshHome: home, now: Date.now() })).toEqual({ input: 99, output: 9, calls: 1 })
+    expect(readDshSessionUsage('room-missing', { dshHome: home, now: Date.now() })).toBeUndefined()
+
+    const noUsage = homeOf()
+    writeSession(noUsage, 'room-none', [{ type: 'assistant/message', data: { turn: 1, step: 1 } }])
+    expect(readDshSessionUsage('room-none', { dshHome: noUsage, now: Date.now() })).toBeUndefined()
   })
 })

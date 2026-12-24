@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs'
-import { mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { zstdCompressSync } from 'node:zlib'
 
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
@@ -12,6 +12,7 @@ import { forgetPostDeliveryOnceForTest } from '@platform/channels/channelPostDel
 import { setPublishChannelPostPorts } from '@platform/channels/publishChannelPostCore'
 
 import { forgetGroupTaskRoomsForTest, setGroupTaskRooms } from '@platform/ai/agent/capabilities/groupTask'
+import { setDshProcessAccess } from '@platform/ai/agent/capabilities/runtime'
 import type { HostRoomClient } from '@platform/ai/agent/capabilities/rooms'
 import {
   postRevisionDraftOf,
@@ -1314,5 +1315,61 @@ describe('同一份记录多写者：写这一刻以最新一版为底合并', (
     expect((payload.plan as Record<string, unknown>).form).toBe('opinion-comment')
     expect((payload.revise as Record<string, unknown>).delivery).toMatchObject({ state: 'sent' })
     expect((payload.reviseChannel as Record<string, unknown>).conversationKey).toBe('conv-777')
+  })
+})
+
+describe('群任务收口写 payload.tokens（按房间会话真实 usage）', () => {
+  const writeRoomSession = (home: string, sessionId: string, usages: ReadonlyArray<Record<string, unknown>>): void => {
+    const dir = join(home, 'sessions', 'ws', sessionId)
+    mkdirSync(dir, { recursive: true })
+    const events = usages.flatMap((usage, index) => [
+      { type: 'turn/start', data: { turn: index + 1 } },
+      { type: 'assistant/message', data: { turn: index + 1, step: 1, usage } }
+    ])
+    const frames = events.map((event) => zstdCompressSync(Buffer.from(`${JSON.stringify(event)}\n`)))
+    writeFileSync(join(dir, 'session.v4.jsonl.zstd'), Buffer.concat(frames))
+  }
+  const payloadsOf = (db: DatabaseSync): Array<Record<string, unknown>> =>
+    (db.prepare(`select payload_json from ${workLogPolicy.table} order by seq`).all() as Array<{ payload_json: string }>)
+      .map((row) => JSON.parse(String(row.payload_json)) as Record<string, unknown>)
+
+  it('收口时按房间 session 汇总整单 token 写入 payload.tokens；多次更新不重复累加', async () => {
+    const { db, store } = seededStore()
+    setGroupTaskRooms(fakeRooms(1).client)
+    const home = mkdtempSync(join(tmpdir(), 'dsh-home-'))
+    writeRoomSession(home, 'room-1', [
+      { inputTokens: 100, outputTokens: 20, cacheReadTokens: 50, cacheWriteTokens: 10 },
+      { inputTokens: 30, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 }
+    ])
+    setDshProcessAccess({ start: async () => ({ state: 'ready', url: 'http://127.0.0.1:1/?token=x' }) as never, dshHome: home, fetchImpl: fetch })
+    try {
+      const result = await createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })()
+      expect(result.ok, result.detail).toBe(true)
+      const payloads = payloadsOf(db)
+      const finalPayload = payloads.at(-1)!
+      expect(finalPayload.tokens).toEqual({ input: 190, output: 25, cached: 50, calls: 2 })
+      // 终态写过不止一版时每版都是整单汇总，不是逐版累加翻倍。
+      const withTokens = payloads.filter((payload) => payload.tokens !== undefined)
+      expect(withTokens.length).toBeGreaterThanOrEqual(1)
+      expect(withTokens.every((payload) => (payload.tokens as { input: number }).input === 190)).toBe(true)
+    } finally {
+      setDshProcessAccess(undefined)
+    }
+  })
+
+  it('读不到房间会话日志 → tokensUnavailable: true，不写假 0', async () => {
+    const { db, store } = seededStore()
+    setGroupTaskRooms(fakeRooms(1).client)
+    const home = mkdtempSync(join(tmpdir(), 'dsh-home-empty-'))
+    setDshProcessAccess({ start: async () => ({ state: 'ready', url: 'http://127.0.0.1:1/?token=x' }) as never, dshHome: home, fetchImpl: fetch })
+    try {
+      const result = await createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })()
+      expect(result.ok, result.detail).toBe(true)
+      const finalPayload = payloadsOf(db).at(-1)!
+      expect(finalPayload.tokens).toBeUndefined()
+      expect(finalPayload.tokensUnavailable).toBe(true)
+    } finally {
+      setDshProcessAccess(undefined)
+    }
   })
 })
