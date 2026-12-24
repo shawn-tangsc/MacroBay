@@ -46,6 +46,7 @@ import { resolveBriefingRunAllowedTools } from '../service/dailyBriefAgentAllowe
 import { macroWebReadFromHooks } from '../service/webSearchHooks'
 import { registerDailyBriefingIpc } from '../ipc/registerDailyBriefingIpc'
 import { configureBriefingReadPorts } from '../public-query/briefingReadPorts'
+import { createDailyBriefingListedNewsQuery } from '../read/dailyBriefingListedNews'
 
 /** briefing 的 runtime 生命周期（平台 `CapabilityRuntimeConfigurator` 的返回形状）。 */
 export type BriefingRuntimeLifecycle = Readonly<{
@@ -114,7 +115,6 @@ export function configureBriefingRuntime(ports: CapabilityRuntimePorts | undefin
     return
   }
   configuredRuntime = ports
-  configureBriefingReadPorts({ readPorts: ports.readPorts })
 
   const dataDir = ports.dataDir
   const now = ports.now
@@ -232,6 +232,12 @@ export function configureBriefingRuntime(ports: CapabilityRuntimePorts | undefin
     productId: ports.productId,
     ...(ports.capturePoster === undefined ? {} : { capture: ports.capturePoster as never }),
     workLogWrites
+  })
+  // 读口在日报库建好后再绑：当日已列新闻 id 只读同一份 dailyBriefings 存储。
+  configureBriefingReadPorts({
+    readPorts: ports.readPorts,
+    now,
+    listedNewsQuery: createDailyBriefingListedNewsQuery({ list: dailyBriefingStore.list, now })
   })
 
   // 跨能力读口晚绑定：装配完成后调用时才取。缺读口时返回显式 unavailable/undefined，不造数。

@@ -12,6 +12,7 @@ import {
   briefingRuntimeConfigured,
   configuredBriefingRuntime,
   configureBriefingRuntime,
+  createDailyBriefingSqliteStore,
   DAILY_BRIEFING_IPC_METHODS,
   DAILY_BRIEFING_JOB
 } from '@capabilities/briefing'
@@ -169,5 +170,36 @@ describe('briefing runtime configure (unified CapabilityRuntimePorts)', () => {
     expect(briefingRuntimeConfigured()).toBe(false)
     expect(configuredBriefingRuntime()).toBeUndefined()
     expect(briefingReadPorts.queryMacroHistoryAsOf({ series: 'us10y', asOf: '2026-12-20T00:00:00.000Z' })).toBeUndefined()
+  })
+
+  it('binds queryDailyBriefingListedNewsIds to the daily briefings store (none and available)', async () => {
+    configureBriefingRuntime(harness().ports)
+    // 读通且当日无简报 → none（不是 unavailable）。
+    await expect(briefingReadPorts.queryDailyBriefingListedNewsIds({ date: '2026-12-21' })).resolves.toEqual({
+      state: 'none', date: '2026-12-21', readAt: '2026-12-21T00:00:00.000Z'
+    })
+
+    const store = createDailyBriefingSqliteStore(join(dir!, 'daily-briefings.sqlite'))
+    await store.put({
+      date: '2026-12-21',
+      periodId: 'default',
+      locale: 'zh-CN',
+      generatedAt: '2026-12-21T00:00:00.000Z',
+      windowStart: '2026-12-20T00:00:00.000Z',
+      windowEnd: '2026-12-21T00:00:00.000Z',
+      document: {
+        schemaVersion: 6,
+        policyVersion: 'daily-briefing.v17',
+        edition: { date: '2026-12-21', periodId: 'default', locale: 'zh-CN' },
+        news: { items: [{ itemId: 'n1' }, { itemId: 'n2' }], macro: [] }
+      } as never
+    })
+    await expect(briefingReadPorts.queryDailyBriefingListedNewsIds({ date: '2026-12-21' })).resolves.toEqual({
+      state: 'available',
+      date: '2026-12-21',
+      editionCount: 1,
+      itemIds: ['n1', 'n2'],
+      readAt: '2026-12-21T00:00:00.000Z'
+    })
   })
 })
