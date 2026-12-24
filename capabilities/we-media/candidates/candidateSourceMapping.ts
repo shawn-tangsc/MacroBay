@@ -78,6 +78,7 @@ export function newsCandidateOf(item: PostCandidateSourceNewsMaterial): Record<s
     sourceRef: itemId,
     sourceLabel,
     ...(Number.isFinite(published) ? { sourcePublishedAt: published } : {}),
+    ...(item.eventKey === undefined || item.eventKey.trim() === '' ? {} : { eventKey: item.eventKey.trim() }),
     submittedBy: 'zodiac-monkey',
     providerKind: 'agent',
     idempotencyKey: `news:${itemId}`

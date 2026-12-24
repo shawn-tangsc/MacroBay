@@ -60,6 +60,10 @@ function rowOf(raw: Record<string, unknown>): {
   judgedAt?: number
   expiredAt?: number
   pickedPostId?: string
+  duplicateOfCandidateId?: string
+  supersedesCandidateId?: string
+  supersededByCandidateId?: string
+  eventKey?: string
   createdAt: number
   updatedAt: number
   gateLastError?: string
@@ -95,6 +99,10 @@ function rowOf(raw: Record<string, unknown>): {
     ...(numberOf(raw.judged_at) === undefined ? {} : { judgedAt: numberOf(raw.judged_at)! }),
     ...(numberOf(raw.expired_at) === undefined ? {} : { expiredAt: numberOf(raw.expired_at)! }),
     ...(textOf(raw.picked_post_id) === undefined ? {} : { pickedPostId: textOf(raw.picked_post_id)! }),
+    ...(textOf(raw.duplicate_of_candidate_id) === undefined ? {} : { duplicateOfCandidateId: textOf(raw.duplicate_of_candidate_id)! }),
+    ...(textOf(raw.supersedes_candidate_id) === undefined ? {} : { supersedesCandidateId: textOf(raw.supersedes_candidate_id)! }),
+    ...(textOf(raw.superseded_by_candidate_id) === undefined ? {} : { supersededByCandidateId: textOf(raw.superseded_by_candidate_id)! }),
+    ...(textOf(raw.event_key) === undefined ? {} : { eventKey: textOf(raw.event_key)! }),
     createdAt: Number(raw.created_at),
     updatedAt: Number(raw.updated_at),
     ...(textOf(raw.gate_last_error) === undefined ? {} : { gateLastError: textOf(raw.gate_last_error)! }),
@@ -167,6 +175,10 @@ function boardRowOf(raw: Record<string, unknown>, nowMs: number, sourceState: Ca
     writable: row.canWrite === 'writable' && (validityState === 'ok' || validityState === 'soon'),
     validityState,
     ...(row.pickedPostId === undefined ? {} : { pickedPostId: row.pickedPostId }),
+    ...(row.duplicateOfCandidateId === undefined ? {} : { duplicateOfCandidateId: row.duplicateOfCandidateId }),
+    ...(row.supersedesCandidateId === undefined ? {} : { supersedesCandidateId: row.supersedesCandidateId }),
+    ...(row.supersededByCandidateId === undefined ? {} : { supersededByCandidateId: row.supersededByCandidateId }),
+    ...(row.eventKey === undefined ? {} : { eventKey: row.eventKey }),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt
   })
@@ -188,6 +200,10 @@ function decisionOf(raw: Record<string, unknown>): CandidateDecision {
     ...(textOf(raw.decided_by_kind) === undefined ? {} : { decidedByKind: String(raw.decided_by_kind) as CandidateDecidedByKind }),
     ...(textOf(raw.decided_by) === undefined ? {} : { decidedBy: String(raw.decided_by) }),
     ...(textOf(raw.session_id) === undefined ? {} : { sessionId: String(raw.session_id) }),
+    ...(textOf(raw.related_candidate_id) === undefined ? {} : { relatedCandidateId: String(raw.related_candidate_id) }),
+    ...(raw.relation === 'duplicate-of' || raw.relation === 'supersedes' || raw.relation === 'superseded-by'
+      ? { relation: raw.relation }
+      : {}),
     decidedAt: Number(raw.decided_at)
   })
 }

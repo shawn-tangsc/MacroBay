@@ -105,7 +105,7 @@ describe('S3 agent 工具 handler（submit/get/read/decide/retry）', () => {
     expect(store.candidateDetail(id)?.recentDecision).toMatchObject({ kind: 'gate', decidedBy: 'zodiac-snake', outcome: 'accept' })
     await expect(handleDecidePostCandidate({
       candidateId: id, gateSessionId: 'sess-1', outcome: 'accept', canWrite: 'writable', validityKind: 'none'
-    })).resolves.toMatchObject({ ok: false, reason: 'conflict', currentStatus: 'pooled' })
+    })).resolves.toEqual({ ok: true, status: 'pooled', idempotent: true })
 
     const rejectSubmit = await handleSubmitPostCandidate({ pool: 'material', contentKind: 'text', text: '不收素材' }, { agentId: 'intelligence' }) as { candidateId: string }
     claim(database, rejectSubmit.candidateId, 'sess-2')

@@ -20,6 +20,7 @@ const okPorts = (overrides: Partial<PostCandidateToolPorts> = {}): PostCandidate
   submit: () => ({ ok: true, candidateId: 'cand-1', status: 'pending_gate', idempotent: false }),
   get: () => ({ ok: true, candidate: { id: 'cand-1', status: 'pooled' } }),
   read: () => ({ ok: true, candidate: { id: 'cand-1', text: '原文' }, read: { text: 'available', image: { state: 'none' }, link: { state: 'none' } } }),
+  context: () => ({ ok: true, mode: 'pick', sections: {} }),
   decide: () => ({ ok: true, status: 'pooled' }),
   retry: () => ({ ok: true, status: 'pending_gate' }),
   ...overrides
@@ -28,11 +29,12 @@ const okPorts = (overrides: Partial<PostCandidateToolPorts> = {}): PostCandidate
 afterEach(() => { setPostCandidateToolPorts(null) })
 
 describe('候选池 MCP 工具外壳（S3）', () => {
-  it('七把工具（S3 五把 + S4 list/pick）都在同一份清单里，schema 必填项符合契约', () => {
+  it('八把工具（S3 五把 + S4 list/pick + 同题上下文）都在同一份清单里，schema 必填项符合契约', () => {
     const names = toolsOf().map((entry) => entry.name).sort()
     expect(names).toEqual([
       'decide_post_candidate',
       'get_post_candidate',
+      'list_post_candidate_context',
       'list_post_candidates',
       'pick_post_candidates',
       'read_post_candidate',
@@ -71,7 +73,7 @@ describe('候选池 MCP 工具外壳（S3）', () => {
     expect(schema.properties?.eventAt?.type).toEqual(['string', 'number'])
   })
 
-  it('未接线时七把都如实回未接线（isError + 固定文案），不假装成功', async () => {
+  it('未接线时八把都如实回未接线（isError + 固定文案），不假装成功', async () => {
     for (const tool of toolsOf()) {
       const result = (await tool.call({})) as McpToolCallResult
       expect(result.isError).toBe(true)
@@ -166,6 +168,43 @@ describe('候选池 MCP 工具外壳（S3）', () => {
     ])
   })
 
+  it('list_post_candidate_context 入参透传 context；decide 透传 duplicateOf/supersedesId；schema 含新字段', async () => {
+    const seen: Array<{ tool: string; input: unknown }> = []
+    const record = (tool: string) => (input: unknown) => { seen.push({ tool, input }); return { ok: true } }
+    setPostCandidateToolPorts(okPorts({ context: record('context'), decide: record('decide') }))
+    const contextInput = { gateSessionId: 'sess-1', candidateId: 'cand-1', section: 'pool', cursor: 'c1', limit: 20 }
+    const pickContextInput = { pickPass: 'pass-1' }
+    await toolOf('list_post_candidate_context').call(contextInput)
+    await toolOf('list_post_candidate_context').call(pickContextInput)
+    const rejectDup = {
+      gateSessionId: 'sess-1', candidateId: 'cand-1', outcome: 'reject', canWrite: 'unwritable',
+      validityKind: 'none', reason: '同题重复', duplicateOf: 'cand-orig'
+    }
+    const acceptSup = {
+      gateSessionId: 'sess-1', candidateId: 'cand-2', outcome: 'accept', canWrite: 'writable',
+      validityKind: 'none', reason: '新进展', supersedesId: 'cand-old'
+    }
+    await toolOf('decide_post_candidate').call(rejectDup)
+    await toolOf('decide_post_candidate').call(acceptSup)
+    expect(seen).toEqual([
+      { tool: 'context', input: contextInput },
+      { tool: 'context', input: pickContextInput },
+      { tool: 'decide', input: rejectDup },
+      { tool: 'decide', input: acceptSup }
+    ])
+    const schema = toolOf('decide_post_candidate').inputSchema as { properties?: Record<string, unknown>; required?: readonly string[] }
+    expect(schema.properties).toHaveProperty('duplicateOf')
+    expect(schema.properties).toHaveProperty('supersedesId')
+    expect(schema.required).not.toContain('duplicateOf')
+    expect(schema.required).not.toContain('supersedesId')
+    const contextSchema = toolOf('list_post_candidate_context').inputSchema as { properties?: Record<string, unknown>; required?: unknown }
+    expect(contextSchema.properties).toHaveProperty('gateSessionId')
+    expect(contextSchema.properties).toHaveProperty('pickPass')
+    expect(contextSchema.properties).toHaveProperty('section')
+    expect(contextSchema.properties).toHaveProperty('cursor')
+    expect(contextSchema.properties).toHaveProperty('limit')
+  })
+
   it('gateSessionId 为主；旧名 sessionId 在兼容期补成 gateSessionId 再转交', async () => {
     const seen: unknown[] = []
     const record = (input: unknown) => { seen.push(input); return { ok: true } }
@@ -209,7 +248,7 @@ describe('候选池 MCP 工具外壳（S3）', () => {
     await provider.start()
     const names = (listed?.() ?? []).map((entry) => entry.name)
     for (const name of [
-      'submit_post_candidate', 'get_post_candidate', 'read_post_candidate', 'decide_post_candidate', 'retry_post_candidate',
+      'submit_post_candidate', 'get_post_candidate', 'read_post_candidate', 'list_post_candidate_context', 'decide_post_candidate', 'retry_post_candidate',
       'list_post_candidates', 'pick_post_candidates'
     ]) {
       expect(names).toContain(name)

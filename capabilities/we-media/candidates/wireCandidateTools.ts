@@ -5,7 +5,8 @@ import {
   handleGetPostCandidate,
   handleReadPostCandidate,
   handleRetryPostCandidate,
-  handleSubmitPostCandidate
+  handleSubmitPostCandidate,
+  handleListPostCandidateContext
 } from './toolHandlers'
 import { handleListPostCandidates, handlePickPostCandidates } from './pickHandlers'
 
@@ -21,6 +22,7 @@ export function wireCandidateToolPorts(): void {
     decide: handleDecidePostCandidate,
     retry: handleRetryPostCandidate,
     list: handleListPostCandidates,
-    pick: handlePickPostCandidates
+    pick: handlePickPostCandidates,
+    context: handleListPostCandidateContext
   })
 }

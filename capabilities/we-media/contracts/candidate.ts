@@ -70,6 +70,11 @@ export type CandidateBoardRow = Readonly<{
   /** 派生：ok/soon/gone/not_stored；已过期行不会进池列表（详情可查）。 */
   validityState: CandidateValidityState
   pickedPostId?: string
+  /** 同题/同事件结构化去重指针（§9.10；详情与记录可查）。 */
+  duplicateOfCandidateId?: string
+  supersedesCandidateId?: string
+  supersededByCandidateId?: string
+  eventKey?: string
   createdAt: number
   updatedAt: number
 }>
@@ -111,6 +116,8 @@ export type CandidateDecision = Readonly<{
   decidedByKind?: CandidateDecidedByKind
   decidedBy?: string
   sessionId?: string
+  relatedCandidateId?: string
+  relation?: 'duplicate-of' | 'supersedes' | 'superseded-by'
   decidedAt: number
 }>
 

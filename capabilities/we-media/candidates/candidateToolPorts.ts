@@ -1,4 +1,5 @@
 import type { CandidateDetail, CandidateStatus } from '../contracts/candidate'
+import type { CandidateContextInput, CandidateContextResult } from '../contracts/candidateContext'
 import type {
   CandidateDecideInput,
   CandidateDecideResult,
@@ -19,6 +20,7 @@ export type CandidateToolPort = Readonly<{
   decideCandidate: (input: CandidateDecideInput) => CandidateDecideResult
   retryCandidate: (input: Readonly<{ candidateId: string; reason?: string; decidedBy?: string; decidedByKind?: 'agent' | 'module' | 'user' | 'system' }>) => CandidateRetryResult
   candidateDetail: (id: string) => CandidateDetail | null
+  candidateContext: (input: CandidateContextInput) => CandidateContextResult
   /** 候选当前状态与初读会话（read/decide 只认本次会话的待初读候选）。 */
   gateStateOf: (candidateId: string) => Readonly<{ status: CandidateStatus; gateSessionId?: string }> | undefined
   /** S4：凭 pass 列出两池可挑候选。 */
@@ -62,6 +64,7 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
       return result
     },
     candidateDetail: (id) => port.candidateDetail(id),
+    candidateContext: (input) => port.candidateContext(input),
     gateStateOf: (candidateId) => port.gateStateOf(candidateId),
     pickableCandidates: (pickPass) => port.pickableCandidates(pickPass),
     pickCandidates: (input) => port.pickCandidates(input),

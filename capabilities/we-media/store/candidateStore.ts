@@ -16,6 +16,8 @@ import type {
   CandidateSubmitResult
 } from '../contracts/candidateWrite'
 import { readCandidateBoard, readCandidateDetail } from './candidateRead'
+import { readCandidateContext } from './candidateContext'
+import type { CandidateContextInput, CandidateContextResult } from '../contracts/candidateContext'
 import {
   claimNextPendingGate,
   failGateCandidate,
@@ -56,6 +58,8 @@ export type CandidateStorePort = Readonly<{
   candidateBoard: (input?: CandidateBoardInput) => CandidateBoardData
   /** 候选详情只读（任意状态；不存在 = null）。 */
   candidateDetail: (id: string) => CandidateDetail | null
+  /** 初评/挑选只读同题上下文（池/在编/已发分页，§9.10.1）。 */
+  candidateContext: (input: CandidateContextInput) => CandidateContextResult
   /** S3 入池唯一写口（pending_gate + submit 留痕；幂等）。 */
   submitCandidate: (input: CandidateSubmitInput) => CandidateSubmitResult
   /** S3 初判决定（CAS pending_gate；shape 校验）。 */
@@ -110,6 +114,7 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
   return {
     candidateBoard: (input = {}) => readCandidateBoard(database, input, now()),
     candidateDetail: (id) => readCandidateDetail(database, id, now()),
+    candidateContext: (input) => readCandidateContext(database, input, now()),
     submitCandidate: (input) => submitCandidate(database, input, now()),
     decideCandidate: (input) => decideCandidate(database, input, now()),
     discardCandidate: (input) => discardCandidate(database, input, now()),

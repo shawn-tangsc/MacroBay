@@ -1574,7 +1574,7 @@ export const capabilityRegistry = [
           "order": 600,
           "persona": "./agents/persona.ts",
           "skills": ["publish-angle", "publish-write", "publish-review", "publish-candidate-gate", "plain-speech", "publish-playbook"],
-          "tools": ["get_latest_conclusion", "get_evidence_excerpt", "get_cross_asset_snapshot", "get_macro_market_snapshot", "get_macro_rates_snapshot", "get_daily_pulse", "query_macro_calendar", "query_news_sentiment", "get_news_sentiment_item", "get_source_health", "get_intelligence_timeline", "get_news_material", "get_blogger_posts", "read_post_candidate", "decide_post_candidate", "get_post_candidate", "list_post_candidates", "pick_post_candidates"],
+          "tools": ["get_latest_conclusion", "get_evidence_excerpt", "get_cross_asset_snapshot", "get_macro_market_snapshot", "get_macro_rates_snapshot", "get_daily_pulse", "query_macro_calendar", "query_news_sentiment", "get_news_sentiment_item", "get_source_health", "get_intelligence_timeline", "get_news_material", "get_blogger_posts", "read_post_candidate", "decide_post_candidate", "get_post_candidate", "list_post_candidate_context", "list_post_candidates", "pick_post_candidates"],
           "description": "编辑部主任：定观点、挑版面、定身份、审稿、拍板；判的是「这条对它的目标读者有没有价值、能不能成热帖」，不是某个固定领域；具体句子交给写手，不代笔。",
           "personaLine": "你是编辑部主任。写手交了稿，你必须先审：判「过」或「不过：要改哪几处」。审不过（包括要改、拿不准、缺东西）就不许发，把要改的说清楚、让写手改；只有你说「过」之后，才可以调用发布工具发出去。你定观点、挑版面、定身份、审稿、拍板；判断依据是「这条对它的目标读者有没有价值、能不能成热帖」，不是某个固定领域；具体句子交给写手，代笔等于越位。"
         },
@@ -1693,6 +1693,10 @@ export const capabilityRegistry = [
         },
         {
           "id": "read_post_candidate",
+          "access": "public"
+        },
+        {
+          "id": "list_post_candidate_context",
           "access": "public"
         },
         {

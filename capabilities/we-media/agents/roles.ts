@@ -49,7 +49,7 @@ export const weMediaLeadRole: WeMediaRoleRow = Object.freeze(
       // 2026-12-24 r55：博主帖观点素材（只读，不评分/不判读；引用须署名 @handle 与原帖链接）。
       'get_blogger_posts',
       // S3 候选初读工具（平台 MCP 工具名；仅提示，不是权限）。
-      'read_post_candidate', 'decide_post_candidate', 'get_post_candidate',
+      'read_post_candidate', 'decide_post_candidate', 'get_post_candidate', 'list_post_candidate_context',
       // S4 候选挑选工具（仅提示，不是 ACL）。
       'list_post_candidates', 'pick_post_candidates'
     ],

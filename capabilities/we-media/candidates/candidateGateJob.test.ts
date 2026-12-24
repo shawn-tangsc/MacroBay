@@ -106,7 +106,7 @@ describe('S3 候选初读作业（we-media.candidate-gate）', () => {
     // 重复判定 / 并发只一次成功。
     expect(store.decideCandidate({
       candidateId: first, sessionId: firstSession, outcome: 'accept', canWrite: 'writable', validityKind: 'none'
-    })).toMatchObject({ ok: false, reason: 'conflict', currentStatus: 'pooled' })
+    })).toEqual({ ok: true, status: 'pooled', idempotent: true })
 
     await runCandidateGateJob({ log }, { port, wake: wake as never })
     expect(calls).toHaveLength(2)

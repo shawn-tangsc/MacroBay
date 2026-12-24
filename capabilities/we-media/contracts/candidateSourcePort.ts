@@ -83,6 +83,9 @@ export type PostCandidateSourceNewsMaterial = Readonly<{
   publishedAt?: string
   judgedAt: string
   confirmation?: string
+  /** 申猴事件键/故事键（可选；只作上下文线索，不作硬幂等键）。 */
+  storyKey?: string
+  eventKey?: string
 }>
 
 export type PostCandidateSourceNewsMaterialsQuery = Readonly<{

@@ -154,8 +154,8 @@ describe('S3 工具端到端：submit → 初读作业 → read → decide → �
     const duplicate = await decide.call({
       candidateId: textId, gateSessionId: firstSession, outcome: 'accept', canWrite: 'writable', validityKind: 'none'
     })
-    expect(duplicate.isError).toBe(true)
-    expect(structuredOf(duplicate)).toMatchObject({ ok: false, reason: 'conflict', currentStatus: 'pooled' })
+    expect(duplicate.isError).toBeUndefined()
+    expect(structuredOf(duplicate)).toEqual({ ok: true, status: 'pooled', idempotent: true })
     // S2 池读口可见（初读通过的真实候选）。
     expect(store.candidateBoard().pools.material.items.map((row) => row.id)).toContain(textId)
 

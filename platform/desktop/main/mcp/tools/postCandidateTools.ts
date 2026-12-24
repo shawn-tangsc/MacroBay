@@ -27,6 +27,7 @@ export const CANDIDATE_TOOL_NAMES = Object.freeze([
   'submit_post_candidate',
   'get_post_candidate',
   'read_post_candidate',
+  'list_post_candidate_context',
   'decide_post_candidate',
   'retry_post_candidate'
 ] as const)
@@ -50,6 +51,8 @@ export type PostCandidateToolPorts = Readonly<{
   submit: (input: unknown, context: CandidateToolContext) => Promise<unknown> | unknown
   get: (input: unknown) => Promise<unknown> | unknown
   read: (input: unknown) => Promise<unknown> | unknown
+  /** 初评/挑选：只读同题上下文（池/在编/已发，§9.10.1）；未注册时工具如实回未接线。 */
+  context?: (input: unknown) => Promise<unknown> | unknown
   decide: (input: unknown, context: CandidateToolContext) => Promise<unknown> | unknown
   retry: (input: unknown) => Promise<unknown> | unknown
   /** S4：`list_post_candidates` / `pick_post_candidates` 的业务 handler；未注册时工具如实回未接线。 */
@@ -236,11 +239,35 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
       call: async (raw: unknown) => await call('read_post_candidate', ports?.read, withGateSessionId(raw))
     },
     {
+      name: 'list_post_candidate_context',
+      description:
+        '初评/挑选看同题线索（只读）：gate 模式带 gateSessionId+candidateId（本次待初读候选），'
+        + '挑选模式带 pickPass。返回当前池（已入库可写未过期）、在编/审中、已发单的紧凑条目'
+        + '（标题、来源、链接、id、状态、正文前 160 字）；不返回全文、图片/链接正文或凭据。'
+        + '省略 section 时 gate 回池+在编+已发、pick 回在编+已发；翻页带 section+cursor；limit 默认 50、上限 100。'
+        + '同不同题由你判断，代码不按关键词/相似度筛选。',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          gateSessionId: { type: 'string', description: '初读会话 id（gate 模式必带，与 candidateId 配对）' },
+          sessionId: { type: 'string', description: '旧参数名（兼容期保留，等同 gateSessionId）' },
+          candidateId: { type: 'string', description: '当前待初读候选 id（gate 模式必带）' },
+          pickPass: { type: 'string', description: '挑选凭据（pick 模式必带；与 gateSessionId/candidateId 二选一）' },
+          section: { type: 'string', enum: ['pool', 'active', 'published'], description: '要翻页的区；省略时按模式返回默认区第一页' },
+          cursor: { type: 'string', description: '上一页 nextCursor（须同时给 section）' },
+          limit: { type: 'number', description: '每页条数，默认 50、上限 100' }
+        }
+      },
+      call: async (raw: unknown) => await call('list_post_candidate_context', ports?.context, raw)
+    },
+    {
       name: 'decide_post_candidate',
       description:
         '初读用：对一条待初读候选给出结论（accept=进池可写，reject=初读不写，failed=判定未成）。'
         + 'accept 必须 canWrite=writable 并给有效期 validityKind（duration 带 validityHours>0，或 until_next_release 带具体 validUntil 时刻，或 none）；'
         + 'reject 必须 canWrite=unwritable、validityKind=none 并写理由；failed 必须写理由。形状不合会被拒绝，不要猜默认值。'
+        + 'duplicateOf 只许 reject：同一事实重复，填原候选 id；supersedesId 只许 accept：同事件新进展，填被替换的旧 pooled 候选 id；'
+        + '两者不得同给或自指，与 outcome 不配会被拒。'
         + '理由 reason 会原样展示给用户。',
       inputSchema: {
         type: 'object',
@@ -253,7 +280,9 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
           validityKind: { type: 'string', enum: ['duration', 'until_next_release', 'none'], description: '有效期类型' },
           validityHours: { type: 'number', description: 'validityKind=duration 时的有效小时数（>0）' },
           validUntil: { ...timeField, description: 'validityKind=until_next_release 时的到期时刻（ISO 或毫秒，必须晚于现在）' },
-          reason: { type: 'string', description: '初读结论的理由（原样展示给用户）' }
+          reason: { type: 'string', description: '初读结论的理由（原样展示给用户）' },
+          duplicateOf: { type: 'string', description: '同一事实重复时的原候选 id（只许 outcome=reject）' },
+          supersedesId: { type: 'string', description: '同事件新进展时被替换的旧 pooled 候选 id（只许 outcome=accept）' }
         },
         required: ['gateSessionId', 'candidateId', 'outcome']
       },

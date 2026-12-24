@@ -26,6 +26,9 @@ export function candidatePickWakeTextOf(input: Readonly<{
 }>): string {
   return [
     '用户点了「生成帖子」：请从候选素材池/候选观点池里，挑出你认为最能引起读者共鸣的一组（AI 自己判断，代码不设分数/门槛）。',
+    '「最合适」＝已入库、可写、未过期、有正文或链接的候选中，最可能让人点开、读完、转发的那条（赚曝光），不等于最重要/最稳；'
+      + '先按技能里的评分表排出短名单，最后结合当前时效、是否已发/在编同题快评拍板（分数不落库不上屏）。',
+    '先调 `list_post_candidate_context({ pickPass })` 看已发/在编同题：写过同题不再写（有新进展才续写），同题多条只取最强一条、其余不当补充。',
     '主内容至少 1 条：`primaryMaterialId`（素材池可写、有正文或链接）或 `primaryViewId`（观点池可作主内容的观点，须标观点、只当观点不当事实与读数）；'
       + '两者都给时 material 为主、view 为补充（观点最多 1 条）；补充素材只用 `supplementaryMaterialIds`（素材池）；纯图片不能作主内容。',
     '先用 `list_post_candidates({ pickPass })` 看两池，愿挑就调 `pick_post_candidates(...)`，挑中按标准流程走完整 11 棒；'

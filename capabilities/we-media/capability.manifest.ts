@@ -121,6 +121,7 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
      */
     Object.freeze({ id: 'get_post_candidate', access: 'public' as const }),
     Object.freeze({ id: 'read_post_candidate', access: 'public' as const }),
+    Object.freeze({ id: 'list_post_candidate_context', access: 'public' as const }),
     Object.freeze({ id: 'decide_post_candidate', access: 'public' as const }),
     /** S4 挑选工具名（平台 `postCandidateTools.ts` 持有 schema；仅用于角色 tools 解析）。 */
     Object.freeze({ id: 'list_post_candidates', access: 'public' as const }),

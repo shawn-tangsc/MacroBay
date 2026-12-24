@@ -94,6 +94,9 @@ describe('S3 候选唯一写口（submit/decide/discard/retry/expire）', () => 
     expect(detail.decisions.map((entry) => entry.kind)).toEqual(['submit', 'gate'])
     expect(store.decideCandidate({
       candidateId: id, sessionId: 'sess-1', outcome: 'accept', canWrite: 'writable', validityKind: 'none'
+    })).toEqual({ ok: true, status: 'pooled', idempotent: true })
+    expect(store.decideCandidate({
+      candidateId: id, sessionId: 'sess-1', outcome: 'reject', canWrite: 'unwritable', validityKind: 'none', reason: '改判'
     })).toMatchObject({ ok: false, reason: 'conflict', currentStatus: 'pooled' })
   })
 

@@ -1,4 +1,9 @@
 import type { CandidateContentKind, CandidatePool, CandidateProviderKind, CandidateSourceKind } from '../contracts/candidate'
+import {
+  CANDIDATE_CONTEXT_SECTIONS,
+  type CandidateContextInput,
+  type CandidateContextSection
+} from '../contracts/candidateContext'
 import type { CandidateDecisionOutcome, CandidateSubmitResult } from '../contracts/candidateWrite'
 import { currentCandidateMediaPort } from './candidateMedia'
 import { currentCandidateToolPort } from './candidateToolPorts'
@@ -114,6 +119,7 @@ export async function handleSubmitPostCandidate(
     providerId: provider.providerId,
     providerLabel: provider.providerLabel,
     ...(timeValue(input.eventAt) === undefined ? {} : { eventAt: timeValue(input.eventAt)! }),
+    ...(optionalString(input.eventKey) === undefined ? {} : { eventKey: optionalString(input.eventKey)! }),
     ...(optionalString(input.idempotencyKey) === undefined ? {} : { idempotencyKey: optionalString(input.idempotencyKey)! })
   })
   if (!result.ok) return result
@@ -276,6 +282,10 @@ export async function handleDecidePostCandidate(
   const validityHours = finiteNumber(input.validityHours)
   const validUntil = timeValue(input.validUntil)
   const reason = optionalString(input.reason)
+  const duplicateOf = textOf(input.duplicateOf)
+  const supersedesId = textOf(input.supersedesId)
+  if (input.duplicateOf !== undefined && duplicateOf === undefined) return toolShapeError('duplicateOf')
+  if (input.supersedesId !== undefined && supersedesId === undefined) return toolShapeError('supersedesId')
   const port = currentCandidateToolPort()
   if (port === undefined) return Object.freeze({ ok: false, reason: 'candidates-not-wired' })
   return port.decideCandidate({
@@ -287,6 +297,8 @@ export async function handleDecidePostCandidate(
     ...(validityHours === undefined ? {} : { validityHours }),
     ...(validUntil === undefined ? {} : { validUntil }),
     ...(reason === undefined ? {} : { reason }),
+    ...(duplicateOf === undefined ? {} : { duplicateOf }),
+    ...(supersedesId === undefined ? {} : { supersedesId }),
     // 工具只放进巳蛇白名单；记录署名固定 zodiac-snake，不由工具入参改。
     decidedBy: 'zodiac-snake'
   })
@@ -326,4 +338,40 @@ export async function handleRetryPostCandidate(
     })
   }
   return result
+}
+
+/** `list_post_candidate_context`（§9.10.1）：初评（gateSessionId+candidateId）或挑选（pickPass）只读同题上下文。 */
+export async function handleListPostCandidateContext(raw: unknown): Promise<unknown> {
+  const input = recordOf(raw)
+  const gateSessionId = textOf(input.gateSessionId) ?? textOf(input.sessionId)
+  const candidateId = textOf(input.candidateId)
+  const pickPass = textOf(input.pickPass)
+  let section: CandidateContextSection | undefined
+  if (input.section !== undefined) {
+    if (typeof input.section !== 'string' || !(CANDIDATE_CONTEXT_SECTIONS as readonly string[]).includes(input.section)) {
+      return toolShapeError('section')
+    }
+    section = input.section as CandidateContextSection
+  }
+  let cursor: string | undefined
+  if (input.cursor !== undefined) {
+    if (typeof input.cursor !== 'string' || input.cursor === '') return toolShapeError('cursor')
+    cursor = input.cursor
+  }
+  let limit: number | undefined
+  if (input.limit !== undefined) {
+    if (typeof input.limit !== 'number' || !Number.isFinite(input.limit)) return toolShapeError('limit')
+    limit = input.limit
+  }
+  const port = currentCandidateToolPort()
+  if (port === undefined) return Object.freeze({ ok: false, reason: 'candidates-not-wired' })
+  const contextInput: CandidateContextInput = Object.freeze({
+    ...(gateSessionId === undefined ? {} : { gateSessionId }),
+    ...(candidateId === undefined ? {} : { candidateId }),
+    ...(pickPass === undefined ? {} : { pickPass }),
+    ...(section === undefined ? {} : { section }),
+    ...(cursor === undefined ? {} : { cursor }),
+    ...(limit === undefined ? {} : { limit })
+  })
+  return port.candidateContext(contextInput)
 }

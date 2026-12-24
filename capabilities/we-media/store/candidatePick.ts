@@ -119,6 +119,12 @@ function passFailureOf(database: DatabaseSync, pass: string, nowMs: number): Pas
   return row
 }
 
+/** 只读校验 pickPass（list/context 等不改状态的读口共用）：合法返回 undefined，否则具名原因。 */
+export function checkPickPass(database: DatabaseSync, pass: string, nowMs: number): CandidatePickPassReason | undefined {
+  const checked = passFailureOf(database, pass, nowMs)
+  return typeof checked === 'string' ? checked : undefined
+}
+
 /** 已有未用且未过期的 pass 就复用，否则随机生成一条并写表（trigger 记来源）。 */
 export function issueOrReusePickPass(
   database: DatabaseSync,

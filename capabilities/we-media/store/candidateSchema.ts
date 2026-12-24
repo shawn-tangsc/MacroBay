@@ -60,7 +60,11 @@ function candidateTableSql(tableName: string): string {
     gate_last_error       text,
     gate_last_attempt_at  integer,
     idempotency_key       text,
-    content_hash          text not null
+    content_hash          text not null,
+    duplicate_of_candidate_id      text,
+    supersedes_candidate_id        text,
+    superseded_by_candidate_id     text,
+    event_key                      text
   )`
 }
 
@@ -129,6 +133,8 @@ export function createCandidateSchema(database: DatabaseSync): void {
         decided_by_kind   text check (decided_by_kind in ('agent','user','module','system')),
         decided_by        text,
         session_id        text,
+        related_candidate_id text,
+        relation          text check (relation in ('duplicate-of','supersedes','superseded-by')),
         decided_at        integer not null
       );
       create index if not exists we_media_candidate_decision_candidate
@@ -140,10 +146,42 @@ export function createCandidateSchema(database: DatabaseSync): void {
         used_at     integer,
         "trigger"   text not null
       );
+      create table if not exists we_media_candidate_dedupe (
+        key          text primary key,
+        kind         text not null check (kind in ('url','title')),
+        candidate_id text not null references we_media_candidate(id),
+        created_at   integer not null
+      );
     `)
+    migrateCandidateDedupeColumns(database)
     database.exec('commit')
   } catch (error) {
     database.exec('rollback')
     throw error
   }
+}
+
+/**
+ * 旧库原地补去重/同题列（§9.10，只加列、不重建、不回填）：
+ * 候选表 4 列、decision 表 2 列。幂等；由 createCandidateSchema 在事务内调用。
+ */
+export function migrateCandidateDedupeColumns(database: DatabaseSync): void {
+  const addMissing = (table: string, columns: readonly (readonly [string, string])[]): void => {
+    const names = new Set((database.prepare(`pragma table_info(${table})`).all() as ReadonlyArray<Record<string, unknown>>)
+      .map((column) => String(column.name)))
+    if (names.size === 0) return
+    for (const [name, type] of columns) {
+      if (!names.has(name)) database.exec(`alter table ${table} add column ${name} ${type}`)
+    }
+  }
+  addMissing('we_media_candidate', [
+    ['duplicate_of_candidate_id', 'text'],
+    ['supersedes_candidate_id', 'text'],
+    ['superseded_by_candidate_id', 'text'],
+    ['event_key', 'text']
+  ])
+  addMissing('we_media_candidate_decision', [
+    ['related_candidate_id', 'text'],
+    ['relation', "text check (relation in ('duplicate-of','supersedes','superseded-by'))"]
+  ])
 }
