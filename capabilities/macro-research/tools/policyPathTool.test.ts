@@ -37,6 +37,8 @@ describe('get_policy_path capability tool', () => {
     expect(policyPathTool.description).toContain('expectationBp')
     expect(policyPathTool.description).toContain('五档完整分布')
     expect(policyPathTool.description).toContain('24h/7d')
+    expect(policyPathTool.description).toContain('range30dCoverage')
+    expect(policyPathTool.description).toContain('range30d-coverage-incomplete')
   })
 
   it('answers with the same reading the panel shows and names the price caveat', async () => {
@@ -78,6 +80,48 @@ describe('get_policy_path capability tool', () => {
     }
     // 0.3*25 + 0.1*50 + 0.3*(-25) + 0.1*(-50) = 0
     expect(withDistribution.reading.probability).toMatchObject({ expectationBp: 0, distribution })
+  })
+
+  it('range30d 未满 30 天：返回实际覆盖起止/天数/观测条数，并加 range30d-coverage-incomplete caveat', async () => {
+    const series = [
+      { at: '2026-12-09T20:52:00.000Z', values: { 'no-change': 0.3, 'hike-25': 0.7, 'hike-50-plus': 0, 'cut-25': 0, 'cut-50-plus': 0 } },
+      { at: '2026-12-24T16:37:00.000Z', values: { 'no-change': 0.25, 'hike-25': 0.75, 'hike-50-plus': 0, 'cut-25': 0, 'cut-50-plus': 0 } }
+    ]
+    withReading({
+      ...reading,
+      probability: { ...reading.probability, asOf: '2026-12-24T16:37:00.000Z', range30d: { min: 0.25, max: 0.7 }, series }
+    })
+    const result = await handleGetPolicyPath({ asOf: '2026-12-24T16:37:00.000Z' }) as {
+      caveats: string[]
+      reading: { probability?: Record<string, unknown> }
+    }
+    expect(result.reading.probability).not.toHaveProperty('series')
+    expect(result.reading.probability?.range30dCoverage).toEqual({
+      windowDays: 30,
+      observedFrom: '2026-12-09T20:52:00.000Z',
+      observedTo: '2026-12-24T16:37:00.000Z',
+      coveredDays: 14.8,
+      observationCount: 2,
+      complete: false
+    })
+    expect(result.caveats).toContain('range30d-coverage-incomplete')
+  })
+
+  it('range30d 覆盖满 30 天：complete=true 且不加 incomplete caveat', async () => {
+    const series = [
+      { at: '2026-12-01T00:00:00.000Z', values: { 'no-change': 0.3, 'hike-25': 0.7, 'hike-50-plus': 0, 'cut-25': 0, 'cut-50-plus': 0 } },
+      { at: '2026-12-31T00:00:00.000Z', values: { 'no-change': 0.25, 'hike-25': 0.75, 'hike-50-plus': 0, 'cut-25': 0, 'cut-50-plus': 0 } }
+    ]
+    withReading({
+      ...reading,
+      probability: { ...reading.probability, asOf: '2026-12-31T00:00:00.000Z', range30d: { min: 0.25, max: 0.7 }, series }
+    })
+    const result = await handleGetPolicyPath({ asOf: '2026-12-31T00:00:00.000Z' }) as {
+      caveats: string[]
+      reading: { probability?: Record<string, unknown> }
+    }
+    expect(result.reading.probability?.range30dCoverage).toMatchObject({ coveredDays: 30, complete: true })
+    expect(result.caveats).not.toContain('range30d-coverage-incomplete')
   })
 
   it('下一场会议的盘口同样去掉逐点序列并补期望水平', async () => {

@@ -20,6 +20,9 @@ describe('辰龙宏观解读 skill：按需用只读工具取数 + 历史参照'
     expect(skill).toContain('期望水平（bp）')
     expect(skill).toContain('离岸人民币')
     expect(skill).toContain('按 from/to')
+    expect(skill).toContain('range30dCoverage')
+    expect(skill).toContain('不许写「近 30 日区间」')
+    expect(skill).toContain('未满 30 天写实际覆盖起止与天数')
   })
 
   it('要求工具读数写清工具来源与读数截至时刻，并说明不在快照里的数只记 unchecked', () => {
