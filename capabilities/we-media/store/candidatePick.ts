@@ -162,6 +162,14 @@ export function activePickPass(
   })
 }
 
+/** 作废一条未用 pass（叫醒失败时释放 user-button 在途凭据，让用户下次点击可重新发起）。 */
+export function invalidatePickPass(database: DatabaseSync, pass: string, nowMs: number): boolean {
+  const result = database.prepare(
+    'update we_media_candidate_pick_pass set used_at = ? where pass = ? and used_at is null'
+  ).run(nowMs, pass)
+  return Number(result.changes ?? 0) > 0
+}
+
 /** 凭 pass 列出两池可挑候选（pooled + writable + 未过期）；凭据不合法返回具名原因。 */
 export function listPickableCandidates(
   database: DatabaseSync,

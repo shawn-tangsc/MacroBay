@@ -363,7 +363,7 @@ describe('生成帖子：新线走群任务运行时', () => {
       publishedAt: '2026-12-24T01:00:00.000Z', url: 'https://x.com/Cobie/status/p1', source: 'external'
     })
     expect(payload.judgement).toMatchObject({
-      state: 'unavailable', source: 'get_news_material', itemId: '', reason: null,
+      state: 'unavailable', source: 'candidate-view', itemId: '', reason: null,
       message: '本条主内容是观点/争议素材（非新闻），没有申猴新闻判读；观点只当观点、不当事实与读数；引用须带 @handle 与原帖链接',
       text: ''
     })

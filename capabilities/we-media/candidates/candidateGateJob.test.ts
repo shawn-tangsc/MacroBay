@@ -45,7 +45,8 @@ function jobPortOf(store: ReturnType<typeof createPublishBoardStore>, enqueued: 
     issuePickPass: (trigger) => store.issuePickPass(trigger),
     pickableCounts: () => store.pickableCounts(),
     pickableMainCounts: () => store.pickableMainCounts(),
-    activePickPass: () => store.activePickPass()
+    activePickPass: () => store.activePickPass(),
+    invalidatePickPass: (pass) => store.invalidatePickPass(pass)
   }
 }
 

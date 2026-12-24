@@ -127,4 +127,14 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     expect(review).toContain('观点主内容核对')
     expect(review).toContain('不得以「无申猴判读」判不过')
   })
+
+  it('publish-candidate-gate 抽调说明按方案②：primaryMaterialId?/primaryViewId? 至少一个，观点可作主内容', () => {
+    const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
+    expect(gate).toContain('pick_post_candidates({ pickPass, primaryMaterialId?, primaryViewId?, supplementaryMaterialIds?, readerMessage? })')
+    expect(gate).toContain('两个 primary 至少给一个')
+    expect(gate).toContain('只给 primaryViewId')
+    expect(gate).toContain('只当观点或争议素材')
+    expect(gate).toContain('@handle')
+    expect(gate).not.toContain('至少 1 条主素材')
+  })
 })

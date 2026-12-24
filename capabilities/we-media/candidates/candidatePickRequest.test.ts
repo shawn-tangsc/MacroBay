@@ -22,6 +22,7 @@ function portOf(overrides: Partial<CandidateJobPort> = {}): Readonly<{
     pickableCounts: () => ({ material: 1, view: 1 }),
     pickableMainCounts: () => ({ material: 1, view: 1 }),
     activePickPass: () => undefined,
+    invalidatePickPass: () => false,
     ...overrides
   }
   return { port, enqueued }

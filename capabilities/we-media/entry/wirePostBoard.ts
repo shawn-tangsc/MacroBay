@@ -153,8 +153,9 @@ export function wirePostBoard(input: Readonly<{
         enqueuePick: async (payload) => {
           // 平台 enqueueManual 不收 payload；用户点击这条走 enqueueDefinition（带 payload、用户动作不静默）。
           const definition = candidatePickJobDefinition()
+          const jobDefinition = { ...definition, payload: { ...definition.payload, ...(payload ?? {}) } }
           await input.jobRuntime!.enqueueDefinition(
-            { ...definition, payload: { ...definition.payload, ...(payload ?? {}) } } as never,
+            jobDefinition,
             { bypassStartupQuiet: true }
           )
         },
@@ -168,6 +169,7 @@ export function wirePostBoard(input: Readonly<{
         pickableCounts: () => board.pickableCounts(),
         pickableMainCounts: () => board.pickableMainCounts(),
         activePickPass: () => board.activePickPass(),
+        invalidatePickPass: (pass) => board.invalidatePickPass(pass),
         ...(input.log === undefined ? {} : { log: input.log })
       })
   // 候选图片/链接读取端口：图片落 we-media 专属的 contentAddressedBlobs 目录；链接走平台 publicPageReader。

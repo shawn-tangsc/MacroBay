@@ -94,10 +94,17 @@ export async function runCandidatePickJob(
     outcome = { ok: false, code: `wake-threw:${error instanceof Error ? error.message : String(error)}`, attempts: 0 }
   }
   if (!outcome.ok) {
+    // 叫醒失败必须释放本次 user-button 在途凭据（下一次点击才能重新入队叫醒，不陷入 30 分钟 busy）。
+    let released = false
+    try {
+      released = port.invalidatePickPass(issued.pass)
+    } catch {
+      released = false
+    }
     await context.log({
       level: 'warn',
-      message: 'candidate pick: wake failed (candidate state unchanged, pass kept)',
-      metadata: { code: outcome.code, reused: issued.reused, material: counts.material, view: counts.view }
+      message: 'candidate pick: wake failed (candidate state unchanged, pass invalidated)',
+      metadata: { code: outcome.code, reused: issued.reused, released, material: counts.material, view: counts.view }
     })
     return
   }

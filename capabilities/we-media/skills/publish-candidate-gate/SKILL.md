@@ -36,8 +36,8 @@
 
 ## 挑选候选
 
-被叫醒挑选时，消息里有一次性的 `pickPass`：
+被叫醒挑选时（只有用户点「生成帖子」才会叫醒你挑选），消息里有一次性的 `pickPass`：
 1. 调 `list_post_candidates({ pickPass })` 看候选池里可写、未过期的素材和观点；
-2. 自己选：至少 1 条主素材，可带补充素材；观点 0 或 1 条；期限紧、来源实、有把握的优先；
-3. 调 `pick_post_candidates({ pickPass, primaryMaterialId, supplementaryMaterialIds?, primaryViewId?, readerMessage? })`；
-4. 被挑中的候选转成「已选进订单」，这一单仍从 11 棒首棒开始完整走；候选正文与 `userRequest` 要原样带进这一单。
+2. 自己选：主内容至少 1 条——`primaryMaterialId`（素材池可写、有正文或链接）或 `primaryViewId`（观点池可作主内容的观点，须有正文或链接）；只给 primaryViewId 时观点/博主帖作主内容；两者都给时 material 为主、view 为补充；补充素材只用 `supplementaryMaterialIds`（仅素材池）；观点最多 1 条；纯图片不能作主内容；期限紧、来源实、有把握的优先；
+3. 调 `pick_post_candidates({ pickPass, primaryMaterialId?, primaryViewId?, supplementaryMaterialIds?, readerMessage? })`（两个 primary 至少给一个）；
+4. 观点/博主帖作主内容时只当观点或争议素材，不当事实与读数、引用带 @handle 与原帖链接；被挑中的候选转成「已选进订单」，这一单仍从 11 棒首棒开始完整走；候选正文与 `userRequest` 要原样带进这一单。

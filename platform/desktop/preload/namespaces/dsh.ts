@@ -9,6 +9,10 @@ import { IpcChannels } from '../../ipc/channels'
 export function createDshNamespace(ipcRenderer: IpcRenderer) {
   return {
     postGeneration: () =>
-      ipcRenderer.invoke(IpcChannels.agentPostGeneration) as Promise<{ ok: boolean; detail: string; seconds: number }>
+      ipcRenderer.invoke(IpcChannels.agentPostGeneration) as Promise<{
+        ok: boolean
+        code: 'handed' | 'busy' | 'empty' | 'unreadable' | 'failed' | 'not-wired'
+        detail?: string
+      }>
   }
 }

@@ -27,6 +27,8 @@ export type CandidateJobPort = Readonly<{
   pickableMainCounts: () => Readonly<{ material: number; view: number }>
   /** 当前未用未过期的 pickPass（含 trigger）；没有返回 undefined。 */
   activePickPass: () => Readonly<{ pass: string; trigger: string; createdAt: number; expiresAt: number }> | undefined
+  /** 作废一条未用 pass（wake 失败时释放 user-button 在途凭据）。 */
+  invalidatePickPass: (pass: string) => boolean
   log?: LogFn
 }>
 

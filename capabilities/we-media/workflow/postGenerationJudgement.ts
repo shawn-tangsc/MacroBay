@@ -37,7 +37,7 @@ export const VIEW_ORIGIN_JUDGEMENT_MESSAGE =
 export function viewOriginJudgementOf(): PostGenerationJudgement {
   return Object.freeze({
     state: 'unavailable' as const,
-    source: 'get_news_material' as const,
+    source: 'candidate-view' as const,
     itemId: '',
     message: VIEW_ORIGIN_JUDGEMENT_MESSAGE,
     text: ''
@@ -48,8 +48,8 @@ export type PostGenerationJudgement = Readonly<{
   state: 'available' | 'unavailable'
   /** 取不到的原因码（available 时没有这个键）；四值，别写整句。 */
   reason?: JudgementReason
-  /** 读的是哪个口（写进记录，核账用）。 */
-  source: 'get_news_material'
+  /** 读的是哪个口（写进记录，核账用）；观点主内容没有新闻判读，记 candidate-view。 */
+  source: 'get_news_material' | 'candidate-view'
   itemId: string
   message?: string
   /** 一行一项的成段判读（给群里与记录看）。 */

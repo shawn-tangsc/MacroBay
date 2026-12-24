@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createPublishBoardStore } from '../store/publishBoardStore'
 import { setCandidateJobPort, type CandidateJobPort } from './candidateJobPorts'
 import { runCandidatePickJob } from './candidatePickJob'
+import { createCandidatePickRequest } from './candidatePickRequest'
 import { createCandidateToolPort } from './candidateToolPorts'
 
 const NOW = 70_000_000_000
@@ -29,7 +30,8 @@ function jobPortOf(store: ReturnType<typeof createPublishBoardStore>): Candidate
     issuePickPass: (trigger) => store.issuePickPass(trigger),
     pickableCounts: () => store.pickableCounts(),
     pickableMainCounts: () => store.pickableMainCounts(),
-    activePickPass: () => store.activePickPass()
+    activePickPass: () => store.activePickPass(),
+    invalidatePickPass: (pass) => store.invalidatePickPass(pass)
   }
 }
 
@@ -105,19 +107,39 @@ describe('S4 候选挑选作业（we-media.candidate-pick）', () => {
     expect(JSON.stringify(store.candidateDetail(view))).not.toContain(pass)
   })
 
-  it('叫醒失败只记日志，不改候选状态；pass 留着仍可在下次复用', async () => {
+  it('叫醒失败释放 user-button pass：不改候选；下次点击重新 handed 并可再次叫醒（不陷入 30 分钟 busy）', async () => {
     const { database, store, state } = seeded()
     const material = pooled(store, state, 'm')
     const log = fakeLog()
     const port = jobPortOf(store)
-    const failWake = async () => ({ ok: false as const, code: 'bot-not-found', attempts: 1 })
+    const wakes: Array<{ text: string; idempotencyKey: string }> = []
+    const failWake = async (input: { text: string; idempotencyKey: string }) => {
+      wakes.push(input)
+      return { ok: false as const, code: 'bot-not-found', attempts: 1 }
+    }
     await runCandidatePickJob({ log: log.log, jobRunId: 'pick-run-fail' }, { port, wake: failWake as never }, { trigger: 'user-button' })
     expect(store.candidateDetail(material)?.status).toBe('pooled')
     expect(log.entries.some((entry) => entry.level === 'warn' && entry.message.includes('wake failed'))).toBe(true)
     const pass = database.prepare('select pass, used_at, expires_at from we_media_candidate_pick_pass').get() as { pass: string; used_at: number | null; expires_at: number }
-    expect(pass.used_at).toBeNull()
+    expect(pass.used_at).not.toBeNull()
     expect(pass.expires_at).toBeGreaterThan(state.now)
+    expect(store.activePickPass()).toBeUndefined()
     expect(JSON.stringify(log.entries)).not.toContain(pass.pass)
+    // 下次点击：不再 busy → 重新入队 handed。
+    await expect(createCandidatePickRequest({ port })()).resolves.toEqual({ ok: true, code: 'handed' })
+    // 下一次作业签发新 pass 并再次叫醒（新 createdAt → 新幂等键）。
+    state.now += 1_000
+    const okWake = async (input: { text: string; idempotencyKey: string }) => {
+      wakes.push(input)
+      return { ok: true as const, botId: 'snake-bot', attempts: 1 }
+    }
+    await runCandidatePickJob({ log: log.log, jobRunId: 'pick-run-ok' }, { port, wake: okWake as never }, { trigger: 'user-button' })
+    expect(wakes).toHaveLength(2)
+    const secondPass = /pickPass：(pick-[0-9a-f-]+)/u.exec(wakes[1]!.text)?.[1] ?? ''
+    expect(secondPass).not.toBe('')
+    expect(secondPass).not.toBe(pass.pass)
+    expect(wakes[1]!.idempotencyKey).not.toBe(wakes[0]!.idempotencyKey)
+    expect(store.activePickPass()).toMatchObject({ pass: secondPass, trigger: 'user-button' })
   })
 
   it('初读 accept 只入池：不入队挑选、不签 pass、不叫醒（reject/failed 同样）', () => {
