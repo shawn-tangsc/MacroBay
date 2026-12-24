@@ -185,6 +185,24 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.squareHotTopicsNewTopics)]: '🐵 申猴 · 新上榜热点 {count} 条',
     [BODY(IDS.squareHotTopicsNewTopics)]: '{items}',
     [REASON(IDS.squareHotTopicsNewTopics)]: '这一轮热点榜有新上榜的话题，推给你看看。',
+    // 事件交易（辰龙）五类通知（技术契约 §5 / §10.3，2026-12-24 晚定）。
+    // 只用已本地化的参数（eventName / instrument / directionProbability / conditionIndex），
+    // 不把 action / confidence / outcome 这类原始枚举直接印给读者。
+    [TITLE(IDS.eventTradeScheduledConclusion)]: '🐉 辰龙 · 交易建议 · {eventName}',
+    [BODY(IDS.eventTradeScheduledConclusion)]: '{instrument} · 方向概率 {directionProbability}%。纸面建议，不是你的账户；点开看动作、止损与到期。',
+    [REASON(IDS.eventTradeScheduledConclusion)]: '你打开了辰龙事件交易的日程结论提醒。',
+    [TITLE(IDS.eventTradeSuddenConclusion)]: '🐉 辰龙 · 突发交易建议 · {eventName}',
+    [BODY(IDS.eventTradeSuddenConclusion)]: '{instrument} · 方向概率 {directionProbability}%。纸面建议，不是你的账户；点开看动作、止损与到期。',
+    [REASON(IDS.eventTradeSuddenConclusion)]: '你打开了辰龙事件交易的突发结论提醒。',
+    [TITLE(IDS.eventTradeStopTriggered)]: '🐉 辰龙 · 止损触发 · {eventName}',
+    [BODY(IDS.eventTradeStopTriggered)]: '{instrument} 触发了止损条件（第 {conditionIndex} 条）；这条建议已经止损平仓。',
+    [REASON(IDS.eventTradeStopTriggered)]: '你打开了辰龙事件交易的止损提醒。',
+    [TITLE(IDS.eventTradeWaitTriggered)]: '🐉 辰龙 · 等确认已触发 · {eventName}',
+    [BODY(IDS.eventTradeWaitTriggered)]: '{instrument} 的等待条件满足了，已经按预写方案开仓，窗口从现在起算 60 分钟。',
+    [REASON(IDS.eventTradeWaitTriggered)]: '你打开了辰龙事件交易的等确认提醒。',
+    [TITLE(IDS.eventTradeExpiryReview)]: '🐉 辰龙 · 到期复盘 · {eventName}',
+    [BODY(IDS.eventTradeExpiryReview)]: '{instrument} 的窗口已经走完，复盘出来了；点开看结果和不足。',
+    [REASON(IDS.eventTradeExpiryReview)]: '你打开了辰龙事件交易的到期复盘提醒。',
     // 分析额度那条正文里的线名：句子属于产品自己的分析线，平台文案表里不再寄存（v2.59）。
     'notification.analysis-line.market-intelligence.event': '行情变动分析',
     'notification.analysis-line.market-intelligence.calendar': '日历事件分析',
@@ -272,6 +290,23 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.squareHotTopicsNewTopics)]: '🐵 Monkey · {count} new hot topics',
     [BODY(IDS.squareHotTopicsNewTopics)]: '{items}',
     [REASON(IDS.squareHotTopicsNewTopics)]: 'New topics appeared on the hot board this round, so here they are.',
+    // Event-trade notifications for Dragon (contract §5 / §10.3, decided 2026-12-24 evening).
+    // Only localized params are used; raw enum codes (action / confidence / outcome) are never printed.
+    [TITLE(IDS.eventTradeScheduledConclusion)]: '🐉 Dragon · Trade call · {eventName}',
+    [BODY(IDS.eventTradeScheduledConclusion)]: '{instrument} · {directionProbability}% directional probability. Paper call, not your account; open it for the action, stop and expiry.',
+    [REASON(IDS.eventTradeScheduledConclusion)]: 'You turned on scheduled-conclusion alerts for Dragon event trades.',
+    [TITLE(IDS.eventTradeSuddenConclusion)]: '🐉 Dragon · Breaking trade call · {eventName}',
+    [BODY(IDS.eventTradeSuddenConclusion)]: '{instrument} · {directionProbability}% directional probability. Paper call, not your account; open it for the action, stop and expiry.',
+    [REASON(IDS.eventTradeSuddenConclusion)]: 'You turned on breaking-conclusion alerts for Dragon event trades.',
+    [TITLE(IDS.eventTradeStopTriggered)]: '🐉 Dragon · Stop triggered · {eventName}',
+    [BODY(IDS.eventTradeStopTriggered)]: '{instrument} hit stop condition #{conditionIndex}; the call is closed at the stop.',
+    [REASON(IDS.eventTradeStopTriggered)]: 'You turned on stop alerts for Dragon event trades.',
+    [TITLE(IDS.eventTradeWaitTriggered)]: '🐉 Dragon · Wait condition met · {eventName}',
+    [BODY(IDS.eventTradeWaitTriggered)]: 'The wait condition for {instrument} was met; the pre-written call was opened and its 60-minute window starts now.',
+    [REASON(IDS.eventTradeWaitTriggered)]: 'You turned on wait-trigger alerts for Dragon event trades.',
+    [TITLE(IDS.eventTradeExpiryReview)]: '🐉 Dragon · Expiry review · {eventName}',
+    [BODY(IDS.eventTradeExpiryReview)]: 'The window for {instrument} has ended and the review is ready; open it for the outcome and lessons.',
+    [REASON(IDS.eventTradeExpiryReview)]: 'You turned on expiry-review alerts for Dragon event trades.',
     // Line names used inside the analysis-quota sentence: they belong to this product's analysis lines,
     // so the platform copy table no longer carries them (v2.59).
     'notification.analysis-line.market-intelligence.event': 'market-move analysis',

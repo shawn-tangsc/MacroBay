@@ -168,7 +168,13 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
    * 判据是**数字**，不是「刷新返回 updated」：主备源切换那一轮数没变，不弹。
    */
   capitalFlowEtfUpdated: 'market-intelligence.capital-flow.etf-updated',
-  capitalFlowStablecoinUpdated: 'market-intelligence.capital-flow.stablecoin-updated'
+  capitalFlowStablecoinUpdated: 'market-intelligence.capital-flow.stablecoin-updated',
+  /** 事件交易（辰龙）五类通知（技术契约 §5 / §10.3，2026-12-24 晚定）：各自独立开关、默认开。 */
+  eventTradeScheduledConclusion: 'market-intelligence.event-trade.scheduled-conclusion',
+  eventTradeSuddenConclusion: 'market-intelligence.event-trade.sudden-conclusion',
+  eventTradeStopTriggered: 'market-intelligence.event-trade.stop-triggered',
+  eventTradeWaitTriggered: 'market-intelligence.event-trade.wait-triggered',
+  eventTradeExpiryReview: 'market-intelligence.event-trade.expiry-review'
 })
 
 /**

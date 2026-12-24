@@ -5,7 +5,7 @@ export const SIGNED_BY = '情报模块产品经理' as const
 /** 签署日期。 */
 export const SIGNED_AT = '2026-12-24' as const
 /** 对 `canonicalApprovalText({ formatVersion: 1, signedBy: SIGNED_BY, signedAt: SIGNED_AT, events })` 的 sha256（UTF-8 字节）。 */
-export const SIGNATURE = 'sha256:c1967b2ed2a5fd7bff721c370dd6a9b1d699e5085951ec9c1481ff5377b4a31b' as const
+export const SIGNATURE = 'sha256:9f607e918244ac66d0947c6e7b29e799db736f8ff2a5b30378c99024f7035b43' as const
 
 /**
  * **签署记录（2026-12-13，补签）**：上一份签名停在 2026-12-02（`da35aa88a` 舆情撤强度分档那次），
@@ -187,6 +187,43 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
    */
   'market-intelligence.square-hot-topics.new-topics': {
     approvedDisruptionLevels: ['center', 'channel'],
+    approvedBypassQuietHours: false
+  },
+  /**
+   * **事件交易（辰龙）五类通知（签署人 2026-12-24 签；技术契约 §5 / §10.3，docs-private `46d2b20`）**：
+   * 日程结论、突发结论、止损触发、等确认触发、到期复盘。生产方 `event-trade`；声明在
+   * `capabilities/event-trade/notifications/events.ts`（requested `toast` + `channel`）。
+   *
+   * **批 `center` + `toast` + `channel`（手机）**：用户 2026-12-24「这种重要结论都要实时推送到我的手机」——
+   * 结论 / 止损 / 等确认 / 到期复盘都要读者当场知道；不批 `desktop`（沿用「桌面只留失败 / 系统状态」）、
+   * 不穿免打扰（`approvedBypassQuietHours: false`）。五类各自独立开关、默认开；发布 / 命中 / 落库即发
+   * （实时，发到所有已启用通道）；一条建议（recordId + version）每类至多一条。
+   * **不推**：`pass`（不做）、背景事件、`lead` 线索、模型调用失败、形状 / 证据回问后无结论、执行不了
+   * （`event_trade_execution_blocks`，不是建议）、`unavailable` 读不到——不走到通知，不另建事件；不复用
+   * `analysis.conclusion`。
+   *
+   * 文案键由 `notificationEvent(id, …)` 机械生成（title / body / reason），两语在
+   * `desktop/shared/i18n/text/notifications.ts`；只用已本地化参数（eventName / instrument /
+   * directionProbability / conditionIndex），不把 action / confidence / outcome 原始枚举印给读者。
+   */
+  'market-intelligence.event-trade.scheduled-conclusion': {
+    approvedDisruptionLevels: ['center', 'toast', 'channel'],
+    approvedBypassQuietHours: false
+  },
+  'market-intelligence.event-trade.sudden-conclusion': {
+    approvedDisruptionLevels: ['center', 'toast', 'channel'],
+    approvedBypassQuietHours: false
+  },
+  'market-intelligence.event-trade.stop-triggered': {
+    approvedDisruptionLevels: ['center', 'toast', 'channel'],
+    approvedBypassQuietHours: false
+  },
+  'market-intelligence.event-trade.wait-triggered': {
+    approvedDisruptionLevels: ['center', 'toast', 'channel'],
+    approvedBypassQuietHours: false
+  },
+  'market-intelligence.event-trade.expiry-review': {
+    approvedDisruptionLevels: ['center', 'toast', 'channel'],
     approvedBypassQuietHours: false
   }
 })
