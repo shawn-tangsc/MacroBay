@@ -88,7 +88,7 @@
     "macro macro macro" !important;
 }
 .dragon-wb.is-port #viewOverview{
-  grid-template-rows:max-content max-content 140px 95px 300px max-content max-content !important;
+  grid-template-rows:max-content max-content 127px 84px 300px max-content max-content !important;
   grid-template-areas:
     "pricing pricing"
     "stage macroRead"
@@ -99,7 +99,7 @@
     "macro macro" !important;
 }
 .dragon-wb.is-port.is-no-scen #viewOverview{
-  grid-template-rows:max-content max-content 140px 95px 240px max-content !important;
+  grid-template-rows:max-content max-content 127px 84px 240px max-content !important;
   grid-template-areas:
     "pricing pricing"
     "stage macroRead"
