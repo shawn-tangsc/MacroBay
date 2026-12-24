@@ -23,6 +23,18 @@ export type PostGenerationSeedCandidate = Readonly<{
   text: string
   url?: string
   userRequest?: string
+  /** §9.11 起单时该热点候选的当前榜快照（只读补充；不可核时不出现）。 */
+  hotTopicSnapshot?: PostGenerationHotTopicSnapshot
+}>
+
+export type PostGenerationHotTopicSnapshot = Readonly<{
+  slug: string
+  rank?: number
+  discussingCount?: number
+  rankDelta?: number
+  discussingDelta?: number
+  rising?: boolean
+  capturedAt?: string
 }>
 
 export type PostGenerationRequest = Readonly<{

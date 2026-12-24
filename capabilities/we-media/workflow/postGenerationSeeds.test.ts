@@ -55,4 +55,31 @@ describe('S4 候选来源进开场词与记录', () => {
     // 11 棒顺序与交接说明不受 seed 影响。
     expect(withSeeds.replace(`${seedCandidatesBlockOf(seeds).join('\n')}\n`, '')).toBe(without)
   })
+
+  it('§9.11 hotTopicSnapshot：有快照的 seed 另起「起单时热点快照」行，旧热度只当历史；其它 seed 逐字不变', () => {
+    const withSnapshot = [
+      {
+        ...seeds[0]!,
+        hotTopicSnapshot: {
+          slug: 'slug-a', rank: 2, discussingCount: 120, rankDelta: 3, discussingDelta: 40,
+          rising: true, capturedAt: '2026-12-24T10:00:00.000Z'
+        }
+      },
+      ...seeds.slice(1)
+    ]
+    const plainBefore = seedCandidatesBlockOf(seeds).join('\n')
+    const block = seedCandidatesBlockOf(withSnapshot).join('\n')
+    expect(block).toContain('起单时热点快照（slug：slug-a；抓取时刻：2026-12-24T10:00:00.000Z；排名 2；讨论 120；排名变化 +3；讨论变化 +40；上升中：是）')
+    expect(block).toContain('候选原文里的旧热度数字只当入池时历史，不写成现在')
+    expect(block).toContain('主素材原文')
+    // 无快照的 seed 块保持逐字一致（去掉新增快照行与前面相同的 seed 文本）。
+    const snapshotLine = block.split('\n').find((line) => line.startsWith('起单时热点快照'))!
+    expect(block.replace(`${snapshotLine}\n`, '')).toBe(plainBefore)
+    expect(seedCandidatesPayloadOf(withSnapshot)).toEqual({ seedCandidates: withSnapshot })
+    const material = { itemId: 'item-1', title: '热点', body: '正文', publishedAt: '2026-12-24T00:00:00.000Z' }
+    const judgement = { state: 'unavailable' as const, source: 'get_news_material' as const, itemId: '', message: '没有 item id', text: '' }
+    const names = { canglin: '苍鳞 · 素材', snake: '巳蛇 · 新闻编辑部', writer: '墨鳞 · 观点评论' }
+    expect(goalOf(material, names, judgement, undefined, '2026-12-24T10:00:00.000Z', withSnapshot))
+      .toContain('起单时热点快照')
+  })
 })

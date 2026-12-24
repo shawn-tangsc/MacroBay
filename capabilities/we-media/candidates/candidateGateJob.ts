@@ -39,7 +39,7 @@ export function candidateGateWakeTextOf(candidate: CandidateDetail, sessionId: s
     '',
     '请只处理这一条：先调 `read_post_candidate({ gateSessionId, candidateId })` 看全文、来源、图片与链接正文，'
       + '再调 `decide_post_candidate({ gateSessionId, candidateId, outcome, canWrite, validityKind, validityHours?, validUntil?, reason })` 给出结论、有效期与理由。',
-    '判前调 `list_post_candidate_context({ gateSessionId, candidateId })` 看池/在编/已发的同题线索（标题/来源/链接/id/状态）；同题判断规则见技能。',
+    '判前调 `list_post_candidate_context({ gateSessionId, candidateId })` 看池/在编/已发的同题线索（标题/来源/链接/id/状态）与顶层 `hotTopics` 当前热点榜/势能；同题与热点判断规则见技能。',
     '读不到/看不了图就用 outcome `failed` 如实记，不猜；不传或传错 gateSessionId 会被拒；已判的不要重复判。'
   ]
   return lines.join('\n')

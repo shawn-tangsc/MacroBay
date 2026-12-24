@@ -141,16 +141,18 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
   it('§9.10 提示词：评分表/最合适/同题三层与 context 提示在技能/唤醒里，代码不做分数或语义去重', () => {
     const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
     for (const phrase of [
-      '评分表', '受众面 25', '爆点强度 25', '钱包相关 20', '时效 15', '来源硬度 10', '可写度 5',
+      '评分表', '受众面 25', '爆点强度 25', '钱包相关 20', '时效与势能 15', '来源硬度 10', '可写度 5',
       '≥85 首选', '70–84 能写', '55–69 备选', '<55 不建议', '最合适', 'list_post_candidate_context',
-      'duplicateOf', 'supersedesId', '已发或在编同题不再写'
+      'duplicateOf', 'supersedesId', '已发或在编同题不再写', 'hotTopics', '现场复核', '不可核'
     ]) expect(gate).toContain(phrase)
     expect(gate).not.toContain('虚线卡留在池里')
     const gateWake = readFileSync(resolve(here, '../candidates/candidateGateJob.ts'), 'utf8')
     expect(gateWake).toContain('list_post_candidate_context({ gateSessionId, candidateId })')
+    expect(gateWake).toContain('hotTopics')
     const pickWake = readFileSync(resolve(here, '../candidates/candidatePickJob.ts'), 'utf8')
     expect(pickWake).toContain('list_post_candidate_context({ pickPass })')
     expect(pickWake).toContain('最合适')
+    expect(pickWake).toContain('hotTopics')
     const write = readFileSync(resolve(here, '../store/candidateWrite.ts'), 'utf8')
     expect(write).toContain('normalizeCandidateUrl')
     expect(write).toContain('normalizeCandidateTitle')

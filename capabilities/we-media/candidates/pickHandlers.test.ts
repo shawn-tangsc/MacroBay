@@ -6,6 +6,7 @@ import type { PostGenerationRequest, PostGenerationRunner } from '@platform/ai/a
 import { setPostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
 import { createPostCandidateTools, setPostCandidateToolPorts } from '@platform/desktop/main/mcp/tools/postCandidateTools'
 import { createPublishBoardStore } from '../store/publishBoardStore'
+import { registerPostCandidateSourceReadPort, type PostCandidateSourceReadPort } from '../contracts/candidateSourcePort'
 import { toBoardState } from '../contracts/publishBoard'
 import { setCandidateToolPort, createCandidateToolPort, settleOrphanedCandidateOrders } from './candidateToolPorts'
 import { handleListPostCandidates, handlePickPostCandidates } from './pickHandlers'
@@ -59,6 +60,7 @@ afterEach(() => {
   setPostGenerationRunner(undefined)
   setPostCandidateToolPorts(null)
   setCandidateToolPort(undefined)
+  registerPostCandidateSourceReadPort(undefined)
 })
 
 describe('S4 挑选 handler：list / pick → 起单全链路', () => {
@@ -339,5 +341,98 @@ describe('S4 挑选 handler：list / pick → 起单全链路', () => {
     expect(store.candidateDetail(future)?.status).toBe('pooled')
     expect(store.candidateDetail(expiring)).toMatchObject({ status: 'expired' })
     expect(store.candidateDetail(expiring)?.recentDecision).toMatchObject({ kind: 'expire', decidedBy: 'run-ended-expired' })
+  })
+
+  it('§9.11 热点快照：热点主/补充候选取 available 非 stale 当前榜快照进 seedCandidates；非热点不附', async () => {
+    const { database, store, state } = seeded()
+    const hotPrimary = pooled(database, store, state, 'hot-main', {
+      title: '热点 A', text: '热点解读 A', url: 'https://example.com/topic-a',
+      sourceKind: 'analysis', sourceRef: 'square-hot-topic:slug-a'
+    })
+    const hotSupp = pooled(database, store, state, 'hot-supp', {
+      title: '热点 B', text: '热点解读 B', url: 'https://example.com/topic-b',
+      sourceKind: 'analysis', sourceRef: 'square-hot-topic:slug-b'
+    })
+    const pass = store.issuePickPass('gate-accept')
+    let boardCalls = 0
+    registerPostCandidateSourceReadPort({
+      readWorthyTopics: async () => ({ state: 'empty', cause: 'no-worthy' }),
+      readBloggerPosts: async () => ({ state: 'empty', cause: 'no-posts' }),
+      readNewsMaterials: async () => ({ state: 'empty', cause: 'no-judged' }),
+      readHotTopicBoard: async () => {
+        boardCalls += 1
+        return {
+          state: 'available', capturedAt: '2026-12-24T10:00:00.000Z', stale: false,
+          items: [
+            { slug: 'slug-a', topicTag: '热点 A', topicUrl: 'https://example.com/topic-a', rank: 2, discussingCount: 120, rankDelta: 3, discussingDelta: 40, rising: true },
+            { slug: 'slug-b', topicTag: '热点 B', topicUrl: 'https://example.com/topic-b', rank: 9, discussingCount: 30, rankDelta: -2, discussingDelta: -5, rising: false }
+          ]
+        }
+      }
+    })
+    const requests: PostGenerationRequest[] = []
+    setPostGenerationRunner((request) => {
+      requests.push(request!)
+      request?.onStart?.(WORK_KEY)
+      return new Promise(() => {})
+    })
+    const picked = await handlePickPostCandidates({
+      pickPass: pass.pass, primaryMaterialId: hotPrimary, supplementaryMaterialIds: [hotSupp]
+    })
+    expect(picked).toMatchObject({ ok: true })
+    expect(boardCalls).toBe(1)
+    const seeds = requests[0]!.seedCandidates!
+    expect(seeds[0]!.hotTopicSnapshot).toEqual({
+      slug: 'slug-a', rank: 2, discussingCount: 120, rankDelta: 3, discussingDelta: 40,
+      rising: true, capturedAt: '2026-12-24T10:00:00.000Z'
+    })
+    expect(seeds[1]!.hotTopicSnapshot).toMatchObject({ slug: 'slug-b', rank: 9, rising: false })
+  })
+
+  it('§9.11 快照不可核（stale/unavailable）不附快照、不编数字；未选热点候选不调用读口', async () => {
+    const { database, store, state } = seeded()
+    const nonHot = pooled(database, store, state, 'plain')
+    let calls = 0
+    registerPostCandidateSourceReadPort({
+      readWorthyTopics: async () => ({ state: 'empty', cause: 'no-worthy' }),
+      readBloggerPosts: async () => ({ state: 'empty', cause: 'no-posts' }),
+      readNewsMaterials: async () => ({ state: 'empty', cause: 'no-judged' }),
+      readHotTopicBoard: async () => { calls += 1; throw new Error('should-not-be-called') }
+    })
+    const pass = store.issuePickPass('gate-accept')
+    const requests: PostGenerationRequest[] = []
+    setPostGenerationRunner((request) => {
+      requests.push(request!)
+      request?.onStart?.(WORK_KEY)
+      return new Promise(() => {})
+    })
+    await handlePickPostCandidates({ pickPass: pass.pass, primaryMaterialId: nonHot })
+    expect(calls).toBe(0)
+    expect('hotTopicSnapshot' in requests[0]!.seedCandidates![0]!).toBe(false)
+
+    for (const board of [
+      { state: 'available' as const, capturedAt: '2026-12-24T09:00:00.000Z', stale: true, items: [{ slug: 'slug-c', topicTag: '热点 C', topicUrl: 'https://example.com/c', rank: 1, discussingCount: 99, rising: true }] },
+      { state: 'unavailable' as const, reason: 'hot-db-down' }
+    ]) {
+      registerPostCandidateSourceReadPort({
+        readWorthyTopics: async () => ({ state: 'empty', cause: 'no-worthy' }),
+        readBloggerPosts: async () => ({ state: 'empty', cause: 'no-posts' }),
+        readNewsMaterials: async () => ({ state: 'empty', cause: 'no-judged' }),
+        readHotTopicBoard: async () => board
+      })
+      const hot = pooled(database, store, state, `hot-${board.state}`, {
+        title: `热点 C ${board.state}`, text: '解读', sourceKind: 'analysis', sourceRef: 'square-hot-topic:slug-c',
+        url: `https://example.com/c-${board.state}`
+      })
+      const passNext = store.issuePickPass('gate-accept')
+      const reqs: PostGenerationRequest[] = []
+      setPostGenerationRunner((request) => {
+        reqs.push(request!)
+        request?.onStart?.(WORK_KEY)
+        return new Promise(() => {})
+      })
+      await handlePickPostCandidates({ pickPass: passNext.pass, primaryMaterialId: hot })
+      expect('hotTopicSnapshot' in reqs[0]!.seedCandidates![0]!).toBe(false)
+    }
   })
 })

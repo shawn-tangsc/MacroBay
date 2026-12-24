@@ -4,6 +4,10 @@ import {
   type CandidateContextInput,
   type CandidateContextSection
 } from '../contracts/candidateContext'
+import {
+  currentPostCandidateSourceReadPort,
+  type PostCandidateSourceHotTopicBoard
+} from '../contracts/candidateSourcePort'
 import type { CandidateDecisionOutcome, CandidateSubmitResult } from '../contracts/candidateWrite'
 import { currentCandidateMediaPort } from './candidateMedia'
 import { currentCandidateToolPort } from './candidateToolPorts'
@@ -373,5 +377,29 @@ export async function handleListPostCandidateContext(raw: unknown): Promise<unkn
     ...(cursor === undefined ? {} : { cursor }),
     ...(limit === undefined ? {} : { limit })
   })
-  return port.candidateContext(contextInput)
+  const result = port.candidateContext(contextInput)
+  if (!result.ok) return result
+  const sourcePort = currentPostCandidateSourceReadPort()
+  let hotTopics: PostCandidateSourceHotTopicBoard
+  if (sourcePort === undefined || typeof sourcePort.readHotTopicBoard !== 'function') {
+    hotTopics = Object.freeze({ state: 'unavailable' as const, reason: 'hot-topic-reader-unwired' })
+  } else {
+    try {
+      const board = await sourcePort.readHotTopicBoard()
+      if (
+        board !== null && typeof board === 'object'
+        && (board.state === 'available' || board.state === 'empty' || board.state === 'unavailable')
+      ) {
+        hotTopics = board
+      } else {
+        hotTopics = Object.freeze({ state: 'unavailable' as const, reason: 'hot-topic-read-failed' })
+      }
+    } catch (error) {
+      hotTopics = Object.freeze({
+        state: 'unavailable' as const,
+        reason: error instanceof Error ? error.message : String(error)
+      })
+    }
+  }
+  return Object.freeze({ ...result, hotTopics })
 }

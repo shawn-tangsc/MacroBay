@@ -5,6 +5,7 @@ import {
 } from '@platform/ai/agent/capabilities/postGeneration'
 
 import { currentCandidateToolPort } from './candidateToolPorts'
+import { currentPostCandidateSourceReadPort, type PostCandidateSourceHotTopicItem } from '../contracts/candidateSourcePort'
 
 function recordOf(raw: unknown): Record<string, unknown> {
   return raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {}
@@ -12,6 +13,57 @@ function recordOf(raw: unknown): Record<string, unknown> {
 
 function textOf(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined
+}
+
+function hotTopicSnapshotOf(
+  slug: string,
+  item: PostCandidateSourceHotTopicItem,
+  capturedAt: string
+): Readonly<{
+  slug: string
+  rank?: number
+  discussingCount?: number
+  rankDelta?: number
+  discussingDelta?: number
+  rising?: boolean
+  capturedAt?: string
+}> {
+  return Object.freeze({
+    slug,
+    ...(item.rank === undefined || !Number.isFinite(item.rank) ? {} : { rank: item.rank }),
+    ...(item.discussingCount === undefined || !Number.isFinite(item.discussingCount) ? {} : { discussingCount: item.discussingCount }),
+    ...(item.rankDelta === undefined || !Number.isFinite(item.rankDelta) ? {} : { rankDelta: item.rankDelta }),
+    ...(item.discussingDelta === undefined || !Number.isFinite(item.discussingDelta) ? {} : { discussingDelta: item.discussingDelta }),
+    ...(item.rising === undefined ? {} : { rising: item.rising }),
+    ...(capturedAt === '' ? {} : { capturedAt })
+  })
+}
+
+/** §9.11：只有选中了热点候选才读当前榜（available 且非 stale 才给快照；不可核不出现、不编）。 */
+async function hotTopicSnapshotsOf(
+  candidates: readonly Readonly<{ sourceRef?: string }>[]
+): Promise<ReadonlyMap<string, ReturnType<typeof hotTopicSnapshotOf>>> {
+  const slugs = new Set<string>()
+  for (const candidate of candidates) {
+    const ref = candidate.sourceRef
+    if (ref !== undefined && ref.startsWith('square-hot-topic:')) slugs.add(ref.slice('square-hot-topic:'.length))
+  }
+  const result = new Map<string, ReturnType<typeof hotTopicSnapshotOf>>()
+  if (slugs.size === 0) return result
+  const sourcePort = currentPostCandidateSourceReadPort()
+  if (sourcePort === undefined || typeof sourcePort.readHotTopicBoard !== 'function') return result
+  let board: Awaited<ReturnType<NonNullable<typeof sourcePort.readHotTopicBoard>>>
+  try {
+    board = await sourcePort.readHotTopicBoard()
+  } catch {
+    return result
+  }
+  if (board.state !== 'available' || board.stale === true) return result
+  for (const slug of slugs) {
+    const item = board.items.find((entry) => entry.slug === slug)
+    if (item !== undefined) result.set(slug, hotTopicSnapshotOf(slug, item, board.capturedAt))
+  }
+  return result
 }
 
 function failure(reason: string, detail: string): Readonly<{ ok: false; reason: string; detail: string }> {
@@ -79,6 +131,7 @@ export async function handlePickPostCandidates(raw: unknown): Promise<unknown> {
     port.rollbackPick({ pass: pickPass, candidateIds })
     return failure('start-failed', 'runner-not-wired')
   }
+  const hotSnapshots = await hotTopicSnapshotsOf(moved.candidates)
   const seedCandidates: readonly PostGenerationSeedCandidate[] = moved.candidates.map((candidate) => Object.freeze({
     candidateId: candidate.id,
     pool: candidate.pool,
@@ -86,7 +139,13 @@ export async function handlePickPostCandidates(raw: unknown): Promise<unknown> {
     text: candidate.text,
     ...(candidate.title === undefined ? {} : { title: candidate.title }),
     ...(candidate.url === undefined ? {} : { url: candidate.url }),
-    ...(candidate.userRequest === undefined ? {} : { userRequest: candidate.userRequest })
+    ...(candidate.userRequest === undefined ? {} : { userRequest: candidate.userRequest }),
+    ...(candidate.sourceRef !== undefined && candidate.sourceRef.startsWith('square-hot-topic:')
+      ? (() => {
+          const snapshot = hotSnapshots.get(candidate.sourceRef!.slice('square-hot-topic:'.length))
+          return snapshot === undefined ? {} : { hotTopicSnapshot: snapshot }
+        })()
+      : {})
   }))
   const body = primary.text
   const textEmpty = body.trim() === ''

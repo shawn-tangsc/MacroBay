@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createPublishBoardStore } from './publishBoardStore'
 import { createCandidateToolPort, setCandidateToolPort } from '../candidates/candidateToolPorts'
 import { handleListPostCandidateContext } from '../candidates/toolHandlers'
+import { registerPostCandidateSourceReadPort, type PostCandidateSourceReadPort } from '../contracts/candidateSourcePort'
 
 const NOW = 50_000_000_000
 
@@ -81,12 +82,12 @@ function post(
   })
 }
 
-afterEach(() => { setCandidateToolPort(undefined) })
+afterEach(() => { setCandidateToolPort(undefined); registerPostCandidateSourceReadPort(undefined) })
 
 describe('初评/挑选同题上下文 readCandidateContext（§9.10.1）', () => {
   it('gate 模式：只读校验会话，返回 self（无 gateSessionId/全文）+ 默认三区；池排除 rejected/过期/自身，preview≤160', () => {
     const { store, state } = seeded()
-    const longMaterial = accept(store, state, 'long', { text: '甲'.repeat(200), title: '长素材', url: 'https://example.com/long', eventKey: 'evt-9' })
+    const longMaterial = accept(store, state, 'long', { text: '甲'.repeat(200), title: '长素材', url: 'https://example.com/long', eventKey: 'evt-9', sourceRef: 'square-hot-topic:slug-hot', sourceKind: 'analysis' })
     const viewPooled = accept(store, state, 'view-pool', { pool: 'view', sourceKind: 'external', title: '观点', text: '短观点' })
     const rejected = reject(store, state, 'rejected')
     const self = submit(store, state, 'self', { text: '当前待初读全文不应出现在上下文', title: '当前候选' })
@@ -106,7 +107,7 @@ describe('初评/挑选同题上下文 readCandidateContext（§9.10.1）', () =
     const longItem = pool.items.find((item) => item.id === longMaterial)!
     expect(longItem.textPreview).toHaveLength(160)
     expect(longItem.textPreview).toBe('甲'.repeat(160))
-    expect(longItem).toMatchObject({ title: '长素材', url: 'https://example.com/long', eventKey: 'evt-9', status: 'pooled' })
+    expect(longItem).toMatchObject({ title: '长素材', url: 'https://example.com/long', eventKey: 'evt-9', sourceRef: 'square-hot-topic:slug-hot', status: 'pooled' })
     expect(JSON.stringify(out)).not.toContain('甲'.repeat(161))
     expect(pool.items.some((item) => item.id === rejected)).toBe(false)
     expect(pool.items.some((item) => item.id === self)).toBe(false)
@@ -229,5 +230,50 @@ describe('初评/挑选同题上下文 readCandidateContext（§9.10.1）', () =
       .resolves.toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'section' })
     await expect(handleListPostCandidateContext({ gateSessionId: 'sess-h', candidateId: self, limit: '5' }))
       .resolves.toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'limit' })
+  })
+
+  it('handler 顶层 hotTopics：available 原样（可与 pool.sourceRef square-hot-topic:slug 对应）；empty/stale 原样；未接线/抛错→unavailable 不转空', async () => {
+    const { store, state } = seeded()
+    accept(store, state, 'hot-item', {
+      text: '热点解读', title: '热点 A', sourceRef: 'square-hot-topic:slug-a', sourceKind: 'analysis', url: 'https://example.com/topic-a'
+    })
+    const self = submit(store, state, 'hot-self', { text: '待读' })
+    store.claimNextPendingGate('sess-hot')
+    setCandidateToolPort(createCandidateToolPort(store))
+    const board = {
+      state: 'available' as const, capturedAt: '2026-12-24T10:00:00.000Z', stale: false,
+      items: [{ slug: 'slug-a', topicTag: '热点 A', topicUrl: 'https://example.com/topic-a', rank: 1, discussingCount: 50, rankDelta: 2, discussingDelta: 20, rising: true, postWorthy: true }]
+    }
+    const portOf = (impl: PostCandidateSourceReadPort['readHotTopicBoard']): PostCandidateSourceReadPort => ({
+      readWorthyTopics: async () => ({ state: 'empty', cause: 'no-worthy' }),
+      readBloggerPosts: async () => ({ state: 'empty', cause: 'no-posts' }),
+      readNewsMaterials: async () => ({ state: 'empty', cause: 'no-judged' }),
+      ...(impl === undefined ? {} : { readHotTopicBoard: impl })
+    })
+    registerPostCandidateSourceReadPort(portOf(async () => board))
+    const available = await handleListPostCandidateContext({ gateSessionId: 'sess-hot', candidateId: self, section: 'pool' }) as Record<string, unknown>
+    expect(available).toMatchObject({ ok: true, hotTopics: board })
+    expect((available.sections as { pool?: { items?: Array<{ sourceRef?: string }> } } | undefined)?.pool?.items?.[0]?.sourceRef)
+      .toBe('square-hot-topic:slug-a')
+    expect(JSON.stringify(available)).not.toContain('sess-hot')
+
+    registerPostCandidateSourceReadPort(portOf(async () => ({ state: 'empty', cause: 'not-captured' })))
+    await expect(handleListPostCandidateContext({ pickPass: 'p' })).resolves.toMatchObject({ ok: false, reason: 'pass-missing' })
+    // pick 模式注册一个可用 pass，确认 empty 原样返回不转空。
+    const pass = store.issuePickPass('user-button')
+    await expect(handleListPostCandidateContext({ pickPass: pass.pass }))
+      .resolves.toMatchObject({ ok: true, mode: 'pick', hotTopics: { state: 'empty', cause: 'not-captured' } })
+    registerPostCandidateSourceReadPort(portOf(async () => ({ state: 'available', capturedAt: '2026-12-24T10:00:00.000Z', stale: true, items: [] })))
+    await expect(handleListPostCandidateContext({ pickPass: pass.pass }))
+      .resolves.toMatchObject({ ok: true, hotTopics: { state: 'available', stale: true } })
+    registerPostCandidateSourceReadPort(portOf(async () => { throw new Error('hot-db-down') }))
+    await expect(handleListPostCandidateContext({ pickPass: pass.pass }))
+      .resolves.toMatchObject({ ok: true, hotTopics: { state: 'unavailable', reason: 'hot-db-down' } })
+    registerPostCandidateSourceReadPort(portOf(undefined))
+    await expect(handleListPostCandidateContext({ pickPass: pass.pass }))
+      .resolves.toMatchObject({ ok: true, hotTopics: { state: 'unavailable', reason: 'hot-topic-reader-unwired' } })
+    registerPostCandidateSourceReadPort(undefined)
+    await expect(handleListPostCandidateContext({ pickPass: pass.pass }))
+      .resolves.toMatchObject({ ok: true, hotTopics: { state: 'unavailable', reason: 'hot-topic-reader-unwired' } })
   })
 })

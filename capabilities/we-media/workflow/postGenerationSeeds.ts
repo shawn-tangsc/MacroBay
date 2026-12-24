@@ -18,6 +18,19 @@ export function seedCandidatesBlockOf(
     lines.push(`【${roleLabelOf(seed)}】候选 id：${seed.candidateId}${seed.title === undefined || seed.title.trim() === '' ? '' : `｜标题：${seed.title}`}`)
     if (seed.text.trim() !== '') lines.push(`原文：\n${seed.text}`)
     if (seed.url !== undefined && seed.url.trim() !== '') lines.push(`链接：${seed.url}`)
+    if (seed.hotTopicSnapshot !== undefined) {
+      const snap = seed.hotTopicSnapshot
+      const bits: string[] = []
+      if (snap.rank !== undefined) bits.push(`排名 ${snap.rank}`)
+      if (snap.discussingCount !== undefined) bits.push(`讨论 ${snap.discussingCount}`)
+      if (snap.rankDelta !== undefined) bits.push(`排名变化 ${snap.rankDelta > 0 ? '+' : ''}${snap.rankDelta}`)
+      if (snap.discussingDelta !== undefined) bits.push(`讨论变化 ${snap.discussingDelta > 0 ? '+' : ''}${snap.discussingDelta}`)
+      if (snap.rising !== undefined) bits.push(`上升中：${snap.rising ? '是' : '否'}`)
+      lines.push(
+        `起单时热点快照（slug：${snap.slug}；抓取时刻：${snap.capturedAt ?? '未记录'}；${bits.join('；')}）`
+        + '——以此为准，候选原文里的旧热度数字只当入池时历史，不写成现在'
+      )
+    }
     if (seed.userRequest !== undefined && seed.userRequest.trim() !== '') {
       lines.push(`用户口头要求（原话，照读不改写、不忽略）：${seed.userRequest}`)
     }

@@ -16,7 +16,49 @@ export type PostCandidateSourceWorthyItem = Readonly<{
   interpretation?: string
   postReason?: string
   interpretedAt?: string
+  // §9.11 势能信号（缺 prev 的字段不出现、不补 0；由申猴巡榜唯一实现给）
+  seenCount?: number
+  firstSeenAt?: string
+  lastSeenAt?: string
+  rankPrev?: number
+  rankDelta?: number
+  discussingPrev?: number
+  discussingDelta?: number
+  newlyListed?: boolean
+  rising?: boolean
 }>
+
+export type PostCandidateSourceHotTopicItem = Readonly<{
+  slug: string
+  topicTag: string
+  topicUrl: string
+  rank: number
+  discussingCount?: number
+  importance?: number
+  eventKind?: string
+  postWorthy?: boolean
+  postReason?: string
+  interpretedAt?: string
+  seenCount?: number
+  firstSeenAt?: string
+  lastSeenAt?: string
+  rankPrev?: number
+  rankDelta?: number
+  discussingPrev?: number
+  discussingDelta?: number
+  newlyListed?: boolean
+  rising?: boolean
+}>
+
+export type PostCandidateSourceHotTopicBoard =
+  | Readonly<{
+    state: 'available'
+    capturedAt: string
+    stale: boolean
+    items: readonly PostCandidateSourceHotTopicItem[]
+  }>
+  | Readonly<{ state: 'empty'; cause: 'not-captured' | string }>
+  | Readonly<{ state: 'unavailable'; reason?: string }>
 
 export type PostCandidateSourceWorthyView =
   | Readonly<{
@@ -107,6 +149,8 @@ export type PostCandidateSourceReadPort = Readonly<{
   readWorthyTopics: () => Promise<PostCandidateSourceWorthyView>
   readBloggerPosts: (query?: PostCandidateSourceBloggerQuery) => Promise<PostCandidateSourceBloggerFeed>
   readNewsMaterials: (input?: PostCandidateSourceNewsMaterialsQuery) => Promise<PostCandidateSourceNewsMaterialsView>
+  /** §9.11 当前热点榜（全部话题+势能信号；只读，不碰交接/lead/推送）。 */
+  readHotTopicBoard?: () => Promise<PostCandidateSourceHotTopicBoard>
 }>
 
 let currentSourcePort: PostCandidateSourceReadPort | undefined

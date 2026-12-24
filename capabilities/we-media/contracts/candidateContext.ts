@@ -1,4 +1,5 @@
 import type { CandidatePool, CandidateStatus, CandidateValidityState } from './candidate'
+import type { PostCandidateSourceHotTopicBoard } from './candidateSourcePort'
 
 /** 初评/挑选只读同题上下文（§9.10.1）。 */
 export const CANDIDATE_CONTEXT_SECTIONS = ['pool', 'active', 'published'] as const
@@ -71,7 +72,14 @@ export type CandidateContextSections = Readonly<{
 }>
 
 export type CandidateContextResult =
-  | Readonly<{ ok: true; mode: 'gate' | 'pick'; self?: CandidateContextSelf; sections: CandidateContextSections }>
+  | Readonly<{
+      ok: true
+      mode: 'gate' | 'pick'
+      self?: CandidateContextSelf
+      sections: CandidateContextSections
+      /** §9.11 当前热点榜（handler 顶层附加；不放进分页 sections、不经候选池过滤）。 */
+      hotTopics?: PostCandidateSourceHotTopicBoard
+    }>
   | Readonly<{
       ok: false
       reason: 'invalid-shape' | 'not-found' | 'conflict' | 'session-mismatch' | 'pass-missing' | 'pass-used' | 'pass-expired'
