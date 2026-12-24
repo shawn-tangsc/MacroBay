@@ -96,3 +96,25 @@ export function marketInfoOfClassification(classificationJson: string | undefine
     return undefined
   }
 }
+
+/**
+ * 热点势能信号（§9.11，2026-12-24）：由当前榜状态里的上轮读数算出，供 worthy 读口与当前榜读口带出。
+ * 缺的原始值（rankPrev / discussingPrev / discussingCount）就不出现对应字段，不补 0、不猜变化。
+ */
+export type HotTopicMomentum = Readonly<{
+  seenCount: number
+  firstSeenAt: string
+  lastSeenAt: string
+  /** 上一轮排名；没有上轮读数就不出现。 */
+  rankPrev?: number
+  /** `rankPrev - rank`：正数=名次上升（数字变小）。 */
+  rankDelta?: number
+  /** 上一轮浏览数；没有就不出现。 */
+  discussingPrev?: number
+  /** `discussingCount - discussingPrev`：正数=浏览增加；任一侧缺席就不出现。 */
+  discussingDelta?: number
+  /** 首次抓到（`seenCount === 1`）。 */
+  newlyListed: boolean
+  /** 现行巡榜上升判据 `isRisingTopic` 的结论（唯一实现）。 */
+  rising: boolean
+}>

@@ -43,7 +43,12 @@ import {
   type SquareHotTopicsLatest
 } from '../square-hot-topics/squareHotTopicsStore'
 import { setSquareHotTopicsReader } from '../square-hot-topics/squareHotTopicsTool'
-import { buildWorthyTopicsResult, setWorthyTopicsReader } from '../square-hot-topics/squareHotTopicsWorthy'
+import {
+  buildHotTopicBoardResult,
+  buildWorthyTopicsResult,
+  setHotTopicBoardReader,
+  setWorthyTopicsReader
+} from '../square-hot-topics/squareHotTopicsWorthy'
 
 /** 当前榜只读视图的数据来源（store 的两个读口；同一份 store，不开第二份库）。 */
 export type SquareHotTopicsBoardSource = Readonly<{
@@ -323,6 +328,7 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
   })()
   setSquareHotTopicsReader((now) => squareHotTopicsStore.readLatest(now))
   setWorthyTopicsReader((now) => buildWorthyTopicsResult(squareHotTopicsStore, now))
+  setHotTopicBoardReader((now) => buildHotTopicBoardResult(squareHotTopicsStore, now))
   bindNewHotTopicsReader(squareHotTopicsStore, () => new Date().toISOString())
   const readPatrol = () => ({
     rounds: squareHotTopicsStore.listPatrolRounds().map((round) => {
@@ -351,6 +357,8 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
     readPatrol,
     /** 申猴 worthy 话题现读（给发帖线候选来源读口）：同一份 store，只出已判 worthy 且解读完成的话题。 */
     readWorthyTopics: (now: string = new Date().toISOString()) => buildWorthyTopicsResult(squareHotTopicsStore, now),
+    /** 当前榜有市场信息的话题 + 势能（marketInfo===true；false 与未判不返回；给候选上下文现场复核）：同一份 store，不带 interpretation 全文。 */
+    readHotTopicBoard: (now: string = new Date().toISOString()) => buildHotTopicBoardResult(squareHotTopicsStore, now),
     /** 当前榜只读（申猴·情报黑市用）：同一份 store 现读，`now` 可注入供确定性测试。 */
     readBoard: (now: string = new Date().toISOString()): SquareHotTopicsBoardView =>
       buildSquareHotTopicsBoard(squareHotTopicsStore, now)

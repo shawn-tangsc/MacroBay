@@ -4,6 +4,7 @@ import { deservesPosting } from '../contracts/squareHotTopicsPatrol'
 import {
   dailySummarySlotOf,
   deservesPostingOf,
+  hotTopicMomentumOf,
   isUselessHotTopic,
   isRisingTopic,
   patrolNeeded,
@@ -164,5 +165,52 @@ describe('每日三次综述的时段（8/12/18，读者时区）', () => {
   it('按传入时区算，不是按 UTC 写死', () => {
     expect(dailySummarySlotOf('2026-12-10T12:00:00.000Z', 'UTC')).toBe('12:00')
     expect(dailySummarySlotOf('2026-12-10T12:00:00.000Z', 'Asia/Shanghai')).toBeUndefined()
+  })
+})
+
+describe('hotTopicMomentumOf：热点势能信号（§9.11，2026-12-24）', () => {
+  it('新进榜：newlyListed=true、rising=true；没有上轮读数时 prev/delta 字段都不出现（不补 0）', () => {
+    const momentum = hotTopicMomentumOf(state({ seenCount: 1, discussingCount: 120 }))
+    expect(momentum).toEqual({
+      seenCount: 1,
+      firstSeenAt: '2026-12-10T00:00:00.000Z',
+      lastSeenAt: '2026-12-10T00:30:00.000Z',
+      newlyListed: true,
+      rising: true
+    })
+    expect('rankPrev' in momentum).toBe(false)
+    expect('rankDelta' in momentum).toBe(false)
+    expect('discussingPrev' in momentum).toBe(false)
+    expect('discussingDelta' in momentum).toBe(false)
+  })
+
+  it('上升：浏览数较上轮 ≥1.5 倍或名次前进 ≥3；delta 正数=上升/增加', () => {
+    const byCount = hotTopicMomentumOf(state({ seenCount: 2, discussingPrev: 100, discussingCount: 160, rankPrev: 5, rank: 4 }))
+    expect(byCount).toMatchObject({
+      newlyListed: false, rising: true, rankPrev: 5, rankDelta: 1, discussingPrev: 100, discussingDelta: 60
+    })
+    const byRank = hotTopicMomentumOf(state({ seenCount: 3, discussingPrev: 100, discussingCount: 110, rankPrev: 6, rank: 3 }))
+    expect(byRank).toMatchObject({ rising: true, rankDelta: 3, discussingDelta: 10 })
+  })
+
+  it('平稳与回落：rising=false；delta 为 0 或负数也照实给', () => {
+    const flat = hotTopicMomentumOf(state({ seenCount: 3, discussingPrev: 100, discussingCount: 110, rankPrev: 2, rank: 2 }))
+    expect(flat).toMatchObject({ newlyListed: false, rising: false, rankDelta: 0, discussingDelta: 10 })
+    const falling = hotTopicMomentumOf(state({ seenCount: 4, discussingPrev: 200, discussingCount: 120, rankPrev: 1, rank: 3 }))
+    expect(falling).toMatchObject({ newlyListed: false, rising: false, rankDelta: -2, discussingDelta: -80 })
+  })
+
+  it('缺 discussingCount 或上轮读数时只给能算的字段，不补 0', () => {
+    const noCount = hotTopicMomentumOf(state({ seenCount: 2, discussingCount: undefined, discussingPrev: 100, rankPrev: 2, rank: 2 }))
+    expect(noCount).toMatchObject({ discussingPrev: 100, rankPrev: 2, rankDelta: 0 })
+    expect('discussingDelta' in noCount).toBe(false)
+    const noPrev = hotTopicMomentumOf(state({ seenCount: 2, discussingCount: 120 }))
+    expect('discussingPrev' in noPrev).toBe(false)
+    expect('discussingDelta' in noPrev).toBe(false)
+    expect('rankPrev' in noPrev).toBe(false)
+    expect('rankDelta' in noPrev).toBe(false)
+    // seenCount>1 且无 prev：现行 isRisingTopic 按首见算上升；newlyListed 仍只看 seenCount===1。
+    expect(noPrev.newlyListed).toBe(false)
+    expect(noPrev.rising).toBe(true)
   })
 })

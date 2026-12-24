@@ -113,6 +113,11 @@ describe('intelligence tool runtime binding', () => {
         { rank: 2, topicTag: '#Plain', topicUrl: 'https://www.binance.com/en/square/hashtag/Plain', discussingCount: 20 }
       ]
     })
+    // 产品 §十九：worthy/当前榜读口只返回有市场信息（marketInfo===true）的话题。
+    const worthInfo = { importance: 4, marketImpact: true, marketInfo: true }
+    const plainInfo = { importance: 2, marketImpact: false, marketInfo: true }
+    hotStore.applyTopicClassification({ slug: 'Worthy', classification: worthInfo, interpretedState: 'pending' })
+    hotStore.applyTopicClassification({ slug: 'Plain', classification: plainInfo, interpretedState: 'none' })
     hotStore.applyTopicInterpretation({ slug: 'Worthy', interpretation: '三段解读', interpretedAt: capturedAt })
     hotStore.applyPatrolResult({ slug: 'Worthy', postWorthy: true, postReason: '值得发帖' })
     hotStore.applyTopicInterpretation({ slug: 'Plain', interpretation: '解读', interpretedAt: capturedAt })
@@ -126,12 +131,51 @@ describe('intelligence tool runtime binding', () => {
         topicTag: '#Worthy',
         topicUrl: 'https://www.binance.com/en/square/hashtag/Worthy',
         rank: 1,
+        seenCount: 1,
+        firstSeenAt: capturedAt,
+        lastSeenAt: capturedAt,
+        newlyListed: true,
+        rising: true,
         discussingCount: 120,
+        importance: 4,
         interpretation: '三段解读',
         postReason: '值得发帖',
         interpretedAt: capturedAt
       }]
     })
+    // 当前榜读口（§9.11）：有市场信息的话题（含非 worthy）+ 势能，不带 interpretation 全文；同一份 store。
+    const board = await candidateSource.readHotTopicBoard()
+    expect(board).toMatchObject({
+      state: 'available',
+      capturedAt,
+      stale: false,
+      items: [
+        {
+          slug: 'Worthy',
+          rank: 1,
+          seenCount: 1,
+          newlyListed: true,
+          rising: true,
+          discussingCount: 120,
+          importance: 4,
+          postWorthy: true,
+          postReason: '值得发帖',
+          interpretedAt: capturedAt
+        },
+        {
+          slug: 'Plain',
+          rank: 2,
+          seenCount: 1,
+          newlyListed: true,
+          rising: true,
+          discussingCount: 20,
+          importance: 2,
+          postWorthy: false
+        }
+      ]
+    })
+    if (board.state !== 'available') throw new Error('expected available')
+    expect('interpretation' in board.items[0]!).toBe(false)
 
     // 新闻素材列表读口（§9.7）：判读行进、窗口按发布时间、confirmation 原值带出；真库写入可再读回。
     const materialStore = createNewsMaterialStore(join(dataDir, 'intelligence-news-material.sqlite'))

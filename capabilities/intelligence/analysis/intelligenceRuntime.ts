@@ -45,7 +45,7 @@ import {
 } from '../tools/newsTools'
 import { createNewsMaterialReadAccess } from '../store/newsMaterialReadAccess'
 import { createNewsMaterialsFeedReader, setNewsMaterialsFeedReader } from '../news-sentiment/newsMaterialsFeedRead'
-import { setWorthyTopicsReader } from '../square-hot-topics/squareHotTopicsWorthy'
+import { setHotTopicBoardReader, setWorthyTopicsReader } from '../square-hot-topics/squareHotTopicsWorthy'
 import { createNewsDetailMagnitudeOf, createNewsPushMagnitudeOf } from './analysisNewsPushMagnitudeWiring'
 import { newsSentimentEscalationHandoff } from '../news-sentiment/newsSentimentEscalationHandoff'
 import type { NewsBodyEnrichment } from './analysisNewsBodyEnsure'
@@ -190,6 +190,7 @@ export function configureIntelligenceRuntime(
     setIntelligenceSourceOpsToolsPort(undefined)
     setBloggerPostsToolReader(undefined)
     setWorthyTopicsReader(undefined)
+    setHotTopicBoardReader(undefined)
     setNewsMaterialsFeedReader(undefined)
     return
   }

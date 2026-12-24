@@ -1,5 +1,5 @@
 import { deservesPosting } from '../contracts/squareHotTopicsPatrol'
-import { marketInfoOfClassification } from '../contracts/squareHotTopics'
+import { marketInfoOfClassification, type HotTopicMomentum } from '../contracts/squareHotTopics'
 import type { SquareHotTopicTopicState } from './squareHotTopicsStore'
 
 /**
@@ -32,6 +32,25 @@ export function isRisingTopic(state: SquareHotTopicTopicState): boolean {
     && state.discussingCount >= state.discussingPrev * 1.5
   const rankUp = state.rankPrev !== undefined && state.rank <= state.rankPrev - 3
   return countUp || rankUp
+}
+
+/**
+ * 热点势能信号（§9.11，2026-12-24）：从当前榜状态里的上轮读数算变化，供 worthy 读口与当前榜读口带出。
+ * 缺的原始值（`rankPrev` / `discussingPrev` / `discussingCount`）就不出现对应字段，不补 0、不猜变化。
+ */
+export function hotTopicMomentumOf(state: SquareHotTopicTopicState): HotTopicMomentum {
+  return {
+    seenCount: state.seenCount,
+    firstSeenAt: state.firstSeenAt,
+    lastSeenAt: state.lastSeenAt,
+    ...(state.rankPrev === undefined ? {} : { rankPrev: state.rankPrev, rankDelta: state.rankPrev - state.rank }),
+    ...(state.discussingPrev === undefined ? {} : { discussingPrev: state.discussingPrev }),
+    ...(state.discussingPrev !== undefined && state.discussingCount !== undefined
+      ? { discussingDelta: state.discussingCount - state.discussingPrev }
+      : {}),
+    newlyListed: state.seenCount === 1,
+    rising: isRisingTopic(state)
+  }
 }
 
 export function summarizeBoardChange(

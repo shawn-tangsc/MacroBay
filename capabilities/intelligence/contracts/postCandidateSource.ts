@@ -1,4 +1,5 @@
 import type { BloggerFeedQuery, BloggerFeedView } from './bloggerPosts'
+import type { HotTopicMomentum } from './squareHotTopics'
 
 /**
  * 申猴 → 巳蛇 候选来源读口（§9.6 / §9.7，2026-12-24）：热点 worthy + 白名单博主帖全量 + 已判读新闻素材。
@@ -9,7 +10,7 @@ import type { BloggerFeedQuery, BloggerFeedView } from './bloggerPosts'
  */
 
 /** 申猴已判值得发帖、且解读已完成的一条热点话题（给发帖线做候选素材）。 */
-export type WorthyTopicItem = Readonly<{
+export type WorthyTopicItem = HotTopicMomentum & Readonly<{
   slug: string
   topicTag: string
   topicUrl: string
@@ -21,6 +22,43 @@ export type WorthyTopicItem = Readonly<{
   postReason?: string
   interpretedAt?: string
 }>
+
+/**
+ * 当前榜只读（§9.11，2026-12-24）：给候选上下文现场复核「现在还热不热」用。
+ * 每条是当前榜**有市场信息的话题**（`marketInfo === true`；false 与未判都不返回，保留原榜 rank），
+ * 不只 worthy，带势能字段 + postWorthy?/postReason?/interpretedAt?，
+ * **不带 `interpretation` 全文**（原文在候选里）。
+ */
+export type HotTopicBoardItem = Readonly<{
+  slug: string
+  topicTag: string
+  topicUrl: string
+  rank: number
+  rankPrev?: number
+  rankDelta?: number
+  discussingCount?: number
+  discussingPrev?: number
+  discussingDelta?: number
+  seenCount: number
+  newlyListed: boolean
+  rising: boolean
+  importance?: number
+  eventKind?: string
+  postWorthy?: boolean
+  postReason?: string
+  interpretedAt?: string
+}>
+
+export type HotTopicBoardResult =
+  | Readonly<{
+    state: 'available'
+    capturedAt: string
+    /** 旧榜（超过 90 分钟沿用上限）照实返回 `stale=true`，由读方按不可核处理。 */
+    stale: boolean
+    items: readonly HotTopicBoardItem[]
+  }>
+  | Readonly<{ state: 'empty'; cause: 'not-captured' }>
+  | Readonly<{ state: 'unavailable'; reason: string }>
 
 export type WorthyTopicsResult =
   | Readonly<{
@@ -104,6 +142,8 @@ export type NewHotTopicsFeed =
 
 export type PostCandidateSourceReadPort = Readonly<{
   readWorthyTopics: () => Promise<WorthyTopicsResult>
+  /** 当前榜有市场信息的话题 + 势能（不只 worthy；marketInfo!==true 不返回）；现场复核「现在还热不热」用；不碰交接/lead/推送。 */
+  readHotTopicBoard: () => Promise<HotTopicBoardResult>
   /** 新上榜热点全量（默认近 24h、上限 50、firstCapturedAt 新→旧）；不读 notified_at。 */
   readNewHotTopics: (input?: NewHotTopicsQuery) => Promise<NewHotTopicsFeed>
   readBloggerPosts: (query?: BloggerFeedQuery) => Promise<BloggerFeedView>

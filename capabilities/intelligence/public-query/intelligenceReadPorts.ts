@@ -4,6 +4,7 @@ import type { NewsSentimentQuery, NewsSentimentRecord } from '../schema/newsSent
 import type { NewsSentimentView } from '../contracts/newsSentimentUiContracts'
 import { BLOGGER_FEED_MATERIAL_MAX_LIMIT, type BloggerFeedQuery, type BloggerFeedView } from '../contracts/bloggerPosts'
 import type {
+  HotTopicBoardResult,
   NewHotTopicsFeed,
   NewHotTopicsQuery,
   NewsMaterialsFeed,
@@ -36,7 +37,7 @@ import { SQUARE_HOT_TOPICS_SOURCE_ID } from '../square-hot-topics/squareHotTopic
 import { postNewsReadPort, type NewsPostReadPort } from '../news-sentiment/postNewsReadPort'
 import { readNewsMaterialsBound } from '../news-sentiment/newsMaterialsFeedRead'
 import { readNewHotTopicsAt } from '../square-hot-topics/newHotTopicsRead'
-import { readWorthyTopicsAt } from '../square-hot-topics/squareHotTopicsWorthy'
+import { readHotTopicBoardAt, readWorthyTopicsAt } from '../square-hot-topics/squareHotTopicsWorthy'
 import { createNewsSentimentRetentionTarget } from '../news-sentiment/newsSentimentRetention'
 import { createMonkeyHandoffRetentionTarget } from '../store/monkeyHandoffStore'
 import { decideItemTriggerSeverity, isNewsSeveritySource } from '../analysis/analysisItemSeverity'
@@ -47,6 +48,8 @@ import {
 } from './intelligenceReadPort'
 
 export type {
+  HotTopicBoardItem,
+  HotTopicBoardResult,
   NewHotTopicsFeed,
   NewHotTopicsQuery,
   NewsCandidateMaterial,
@@ -57,6 +60,7 @@ export type {
   WorthyTopicItem,
   WorthyTopicsResult
 } from '../contracts/postCandidateSource'
+export type { HotTopicMomentum } from '../contracts/squareHotTopics'
 
 /**
  * intelligence 的进程内公开读口对象（§4.1.20.2，manifest `readPorts` 指向这里）。
@@ -179,6 +183,7 @@ export const newsJudgementOf: IntelligenceReadPorts['newsJudgementOf'] = (itemId
 
 export type PostCandidateSourceReadPortDeps = Readonly<{
   readWorthyTopics: () => WorthyTopicsResult | Promise<WorthyTopicsResult>
+  readHotTopicBoard?: () => HotTopicBoardResult | Promise<HotTopicBoardResult>
   readNewHotTopics?: (input?: NewHotTopicsQuery) => NewHotTopicsFeed | Promise<NewHotTopicsFeed>
   readBloggerPosts?: (query?: BloggerFeedQuery) => Promise<BloggerFeedView>
   readNewsMaterials?: (input?: NewsMaterialsQuery) => NewsMaterialsFeed | Promise<NewsMaterialsFeed>
@@ -195,8 +200,13 @@ function bloggerFeedQueryForAll(query: BloggerFeedQuery | undefined): BloggerFee
 
 /** 读口构造（方便用例注入）；生产用下面的单例：worthy 走晚绑定热点库，博主帖走自建运行时读口。 */
 export function createPostCandidateSourceReadPort(deps: PostCandidateSourceReadPortDeps): PostCandidateSourceReadPort {
-  return Object.freeze({
+  const port: PostCandidateSourceReadPort = {
     readWorthyTopics: async () => deps.readWorthyTopics(),
+    readHotTopicBoard: async () => {
+      const reader = deps.readHotTopicBoard
+      if (reader === undefined) return { state: 'unavailable', reason: 'hot-topic-board-reader-unwired' }
+      return reader()
+    },
     readNewHotTopics: async (input) => {
       const reader = deps.readNewHotTopics
       if (reader === undefined) return { state: 'unavailable', reason: 'new-hot-topics-reader-unwired' }
@@ -215,11 +225,13 @@ export function createPostCandidateSourceReadPort(deps: PostCandidateSourceReadP
       if (reader === undefined) return { state: 'unavailable', reason: 'news-materials-reader-unwired' }
       return reader(input)
     }
-  })
+  }
+  return Object.freeze(port)
 }
 
 export const postCandidateSourceReadPort: PostCandidateSourceReadPort = Object.freeze({
   readWorthyTopics: async () => readWorthyTopicsAt(new Date().toISOString()),
+  readHotTopicBoard: async () => readHotTopicBoardAt(new Date().toISOString()),
   readNewHotTopics: async (input) => readNewHotTopicsAt(input),
   readBloggerPosts: async (query) => {
     const reader = configuredIntelligenceSelfRuntime()?.reads.readBloggerFeed

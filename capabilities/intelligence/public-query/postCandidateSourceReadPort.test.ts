@@ -19,6 +19,11 @@ const WORTHY: WorthyTopicsResult = {
     topicTag: '#Alpha',
     topicUrl: 'https://www.binance.com/en/square/hashtag/Alpha',
     rank: 1,
+    seenCount: 1,
+    firstSeenAt: '2026-12-24T03:30:00.000Z',
+    lastSeenAt: '2026-12-24T03:30:00.000Z',
+    newlyListed: true,
+    rising: true,
     interpretation: '三段解读',
     interpretedAt: '2026-12-24T03:45:00.000Z'
   }]
@@ -50,9 +55,9 @@ const NEWS: NewsMaterialsFeed = {
 }
 
 describe('postCandidateSourceReadPort：申猴三类素材给巳蛇候选池的读口（§9.6 / §9.7，2026-12-24）', () => {
-  it('读口对象只暴露 worthy / 博主帖 / 新闻素材三个方法（不含交接单 / lead 读口）', () => {
+  it('读口对象只暴露 worthy / 当前热点榜 / 新上榜热点 / 博主帖 / 新闻素材五个方法（不含交接单 / lead 读口）', () => {
     expect(Object.keys(intelligenceReadPorts.postCandidateSourceReadPort).sort())
-      .toEqual(['readBloggerPosts', 'readNewsMaterials', 'readWorthyTopics'])
+      .toEqual(['readBloggerPosts', 'readHotTopicBoard', 'readNewHotTopics', 'readNewsMaterials', 'readWorthyTopics'])
     expect(intelligenceReadPorts.postCandidateSourceReadPort).toBe(postCandidateSourceReadPort)
   })
 
@@ -132,6 +137,8 @@ describe('postCandidateSourceReadPort：申猴三类素材给巳蛇候选池的�
       .resolves.toMatchObject({ state: 'unavailable', reason: 'blogger-feed-reader-unwired' })
     await expect(postCandidateSourceReadPort.readNewsMaterials({ since: '2026-12-23T06:00:00.000Z' }))
       .resolves.toEqual({ state: 'unavailable', reason: 'news-materials-reader-unwired' })
+    await expect(postCandidateSourceReadPort.readHotTopicBoard())
+      .resolves.toEqual({ state: 'unavailable', reason: 'hot-topic-board-reader-unwired' })
   })
 
   it('新闻素材三态原样透传（available 带 nextCursor / empty no-judged / unavailable 带原因）', async () => {
@@ -155,5 +162,42 @@ describe('postCandidateSourceReadPort：申猴三类素材给巳蛇候选池的�
   it('新闻素材读函数未注入 → unavailable 带原因（读不到不是空）', async () => {
     const port = createPostCandidateSourceReadPort({ readWorthyTopics: () => EMPTY_WORTHY })
     await expect(port.readNewsMaterials()).resolves.toEqual({ state: 'unavailable', reason: 'news-materials-reader-unwired' })
+  })
+
+  it('当前热点榜三态原样透传（available / empty not-captured / unavailable 带原因）', async () => {
+    const available = {
+      state: 'available' as const,
+      capturedAt: '2026-12-24T03:30:00.000Z',
+      stale: false,
+      items: [{
+        slug: 'Alpha',
+        topicTag: '#Alpha',
+        topicUrl: 'https://www.binance.com/en/square/hashtag/Alpha',
+        rank: 1,
+        seenCount: 1,
+        newlyListed: true,
+        rising: true
+      }]
+    }
+    const port = createPostCandidateSourceReadPort({
+      readWorthyTopics: () => EMPTY_WORTHY,
+      readHotTopicBoard: () => available
+    })
+    await expect(port.readHotTopicBoard()).resolves.toEqual(available)
+    for (const view of [
+      { state: 'empty', cause: 'not-captured' },
+      { state: 'unavailable', reason: 'hot-topic-board-reader-unwired' }
+    ] as const) {
+      const next = createPostCandidateSourceReadPort({
+        readWorthyTopics: () => EMPTY_WORTHY,
+        readHotTopicBoard: () => view
+      })
+      await expect(next.readHotTopicBoard()).resolves.toEqual(view)
+    }
+  })
+
+  it('当前热点榜读函数未注入 → unavailable 带原因（读不到不是空）', async () => {
+    const port = createPostCandidateSourceReadPort({ readWorthyTopics: () => EMPTY_WORTHY })
+    await expect(port.readHotTopicBoard()).resolves.toEqual({ state: 'unavailable', reason: 'hot-topic-board-reader-unwired' })
   })
 })
