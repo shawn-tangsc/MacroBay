@@ -27,7 +27,7 @@ import {
   submitGroupTaskDelivery,
   type SubmitDeliveryResult
 } from '@platform/ai/agent/capabilities/groupTask'
-import { postWorkKeyOfTicket } from './generatePostTool'
+import { lookupPostWorkKey } from './generatePostTool'
 import { finishStateOf } from '@platform/ai/agent/capabilities/postGeneration'
 
 /**
@@ -91,7 +91,7 @@ export function markerOfStep(markers: readonly string[], stepNameOfMarker: (mark
 export type SubmitDeliveryToolDeps = Readonly<{
   log?: LogFn
   now?: () => number
-  /** 用例注入：票据 → 单号（生产走 generate_post 的记忆表）。 */
+  /** 用例注入：单号/群名 → workKey（生产走持久记录查单）。 */
   ticketOf?: (ticket: string) => string | undefined
   /** 用例注入：现在在跑的单一览（生产读运行时台账）。 */
   orders?: typeof runningGroupTaskOrders
@@ -125,7 +125,7 @@ function orderOf(
 export function createSubmitDeliveryTool(deps: SubmitDeliveryToolDeps = {}): McpServerTool {
   const log = deps.log
   const now = deps.now ?? (() => Date.now())
-  const ticketOf = deps.ticketOf ?? ((ticket: string) => postWorkKeyOfTicket(ticket))
+  const ticketOf = deps.ticketOf ?? ((ticket: string) => lookupPostWorkKey(ticket).workKey)
   const ordersOf = deps.orders ?? runningGroupTaskOrders
   // 不叫 `submit*`：生产者门禁按名字认提交通知，凡是 `submit…(` 都要求能解析出事件 id；
   // 这一处是群任务交付，本来就没有通知事件，名字撞上只会被当成「解析不了的提交通知」而红。

@@ -182,6 +182,20 @@ describe('§9.14 频道 A：带素材/观点直起单', () => {
     expect(countOf(database, 'publish_post')).toBe(0)
   })
 
+  it('needs-material 按部分判定：素材只有标题+观点可用 / 观点只有标题+素材可用都拒，不悄悄起单或丢观点', async () => {
+    const { database } = seeded()
+    const requests: PostGenerationRequest[] = []
+    setPostGenerationRunner(runnerCapturing(requests))
+    expect(await runChannelOrder({
+      submittedBy: 'test-bot', materialTitle: '只有素材标题', viewpointTitle: '观点', viewpointBody: '可用观点正文'
+    })).toEqual({ ok: false, code: 'needs-material' })
+    expect(await runChannelOrder({
+      submittedBy: 'test-bot', materialTitle: '素材', materialBody: '可用素材正文', viewpointTitle: '只有观点标题'
+    })).toEqual({ ok: false, code: 'needs-material' })
+    expect(requests).toHaveLength(0)
+    expect(countOf(database, 'publish_post')).toBe(0)
+  })
+
   it('时效硬闸 refused：runner 未 onStart 返回 ok+0s → refused + detail，不建群/无在编单/命中候选回滚 pooled', async () => {
     const { database, store, state } = seeded()
     const id = pooledCandidate(database, store, state, 'stale')

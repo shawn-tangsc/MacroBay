@@ -99,7 +99,7 @@ export function createRevisePostTool(deps: RevisePostToolDeps = {}): McpServerTo
     inputSchema: {
       type: 'object',
       properties: {
-        ticket: { type: 'string', description: 'generate_post 受理时给的票据（或这一单的单号）；不传就按最近一单' },
+        ticket: { type: 'string', description: '这一单的单号（或群名）；不传就按最近一单' },
         feedback: { type: 'string', description: '读者这一轮的原话，逐字传：不摘要、不删减、不替它改写成要求' }
       },
       required: ['feedback'],
@@ -160,7 +160,7 @@ export function createRevisePostTool(deps: RevisePostToolDeps = {}): McpServerTo
       else deps.log?.('post-revise-channel-recorded', { workKey, recorded: recordPostRevisionChannel(workKey, { conversationKey: turn.conversationKey }) })
       deps.log?.('post-revise-sent', { hasRoomName: (target.roomName ?? '') !== '' })
       /**
-       * 受理即返回（与 generate_post 同款）：续单那段在后台盯群、等到审稿结论后写第 N+1 版。
+       * 受理即返回：续单那段在后台盯群、等到审稿结论后写第 N+1 版。
        * 没接线就如实说「只发了话」，不假装会改。
        */
       const runner = deps.reviseRunner ?? postReviseRunnerOf()

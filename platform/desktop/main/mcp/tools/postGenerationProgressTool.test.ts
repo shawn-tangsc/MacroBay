@@ -5,7 +5,6 @@ import type { McpServerTool } from '../../../../mcp/server'
 import { resetPostDispatchDedupeForTest } from '@platform/ai/agent/capabilities/postGeneration'
 import type { PostGenerationProgress } from '@platform/ai/agent/capabilities/postGeneration'
 import { createDshMcpToolsProvider } from '../../composition/dshMcpToolsProvider'
-import { forgetPostTicketsForTest, rememberPostTicket } from './generatePostTool'
 import { createPostGenerationProgressTool, PROGRESS_DONE, PROGRESS_NOT_FOUND, progressLineOf } from './postGenerationProgressTool'
 
 /**
@@ -22,18 +21,12 @@ type ToolResult = Readonly<{ content: ReadonlyArray<{ type: 'text'; text: string
 const textOf = (result: unknown): string => (result as ToolResult).content[0]!.text
 
 beforeEach(() => {
-  forgetPostTicketsForTest()
   resetPostDispatchDedupeForTest()
 })
 
-/**
- * 巳蛇挑选起单后才会产生单号（2026-12-23：`generate_post` 改投候选，不再直接起单/发票据）；
- * 进度口仍按票据查巳蛇挑选产生的订单。
- */
+/** `generate_post` 已不发票据；进度口按单号/群名查真实订单。 */
 async function acceptOne(): Promise<string> {
-  const ticket = 'p-20261213-abc1'
-  rememberPostTicket(ticket, 'postgen:巳蛇 · 生成帖子 · 某帖@2026-12-13T22:00:00.000Z')
-  return ticket
+  return 'postgen:巳蛇 · 生成帖子 · 某帖@2026-12-13T22:00:00.000Z'
 }
 
 const progressToolOf = (progress: PostGenerationProgress | undefined) => createPostGenerationProgressTool({
@@ -41,9 +34,9 @@ const progressToolOf = (progress: PostGenerationProgress | undefined) => createP
 })
 
 describe('进度口：只读、三种回执、查不到如实说', () => {
-  it('① 受理时就拿到单号（不等跑完），按票据能查到这一单', async () => {
+  it('① 按单号能查到这一单', async () => {
     const ticket = await acceptOne()
-    expect(ticket.startsWith('p-')).toBe(true)
+    expect(ticket.startsWith('postgen:')).toBe(true)
     const tool = progressToolOf({ workKey: 'x', status: 'running', detail: '还在跑 · 第 1 轮 · 青鳞 · 快讯 正在写', settled: false })
     const result = await tool.call!({ ticket })
     expect(textOf(result)).toContain('还在跑')

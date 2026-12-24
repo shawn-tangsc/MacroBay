@@ -58,7 +58,7 @@ export function createPostGenerationProgressTool(deps: PostGenerationProgressToo
     inputSchema: {
       type: 'object',
       properties: {
-        ticket: { type: 'string', description: 'generate_post 受理时给的票据；不传就按最近一单查' }
+        ticket: { type: 'string', description: '这一单的单号（或群名）；不传就按最近一单查' }
       },
       required: []
     },

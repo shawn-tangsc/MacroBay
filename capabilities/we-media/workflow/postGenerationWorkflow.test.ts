@@ -421,6 +421,31 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(rooms.notices[0]).toContain('初判：先算事件时间距今多久')
   })
 
+  it('§9.14 混合来源 seed：池候选 + 频道观点用中性标题；池行带候选 id、频道行省候选 id', async () => {
+    const { store } = seededStore()
+    const rooms = fakeRooms(1)
+    setGroupTaskRooms(rooms.client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read' })
+    const seedCandidates = [
+      {
+        candidateId: 'cand-pool-hit', pool: 'material' as const, role: 'primary' as const,
+        title: '池内素材', text: '池内素材正文',
+        gateConclusion: { canWrite: 'writable' as const, validityKind: 'none' as const, reason: '可写', decidedAt: 1 }
+      },
+      {
+        candidateId: 'channel:test-view', pool: 'view' as const, role: 'view' as const,
+        title: '频道观点', text: '频道观点正文', origin: 'channel' as const
+      }
+    ]
+    const result = await runner({ title: '池内素材', body: '池内素材正文', source: 'quoted', seedCandidates })
+    expect(result.ok, result.detail).toBe(true)
+    const opening = rooms.posts[0]!
+    expect(opening).toContain('本单素材（候选池候选 + 频道读者提供）：')
+    expect(opening).toContain('【主素材】候选 id：cand-pool-hit')
+    expect(opening).not.toContain('候选 id：channel:test-view')
+    expect(opening).toContain('【观点】标题：频道观点')
+  })
+
   it('只给一个链接 → 照样建群跑，记录写 source: external，开场带「素材链接」让苍鳞去抓', async () => {
     const { db, store } = seededStore()
     const rooms = fakeRooms(1)

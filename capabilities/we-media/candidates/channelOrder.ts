@@ -94,7 +94,8 @@ export async function runChannelOrder(raw: ChannelOrderInput = {}): Promise<Chan
     }
     return result('failed', picked.detail)
   }
-  if (!materialHasContent && !viewpointHasContent) return result('needs-material')
+  if (hasMaterialFields && !materialHasContent) return result('needs-material')
+  if (hasViewpointFields && !viewpointHasContent) return result('needs-material')
 
   const port = currentCandidateToolPort()
   if (port === undefined) return result('not-wired', 'candidates-not-wired')
@@ -118,6 +119,7 @@ export async function runChannelOrder(raw: ChannelOrderInput = {}): Promise<Chan
         candidates.push(picked.candidate)
         matchedId = matched
       } else {
+        const fallbackTitle = materialBody.trim().split('\n')[0]?.trim() || '读者提供的素材'
         const kind: NonNullable<PickedCandidateSource['sourceKind']> =
           itemId !== '' || sourceKindRaw === 'news'
             ? 'news'
@@ -126,7 +128,7 @@ export async function runChannelOrder(raw: ChannelOrderInput = {}): Promise<Chan
           id: `channel:${randomUUID()}`,
           role: 'primary',
           pool: 'material',
-          ...(materialTitle === '' ? {} : { title: materialTitle }),
+          title: materialTitle === '' ? fallbackTitle : materialTitle,
           text: materialBody,
           ...(materialUrl === '' ? {} : { url: materialUrl }),
           sourceKind: kind,
@@ -139,11 +141,12 @@ export async function runChannelOrder(raw: ChannelOrderInput = {}): Promise<Chan
 
     if (viewpointHasContent) {
       const hasPrimary = candidates.some((candidate) => candidate.role === 'primary')
+      const viewTitle = viewpointTitle === '' ? '读者提供的观点' : viewpointTitle
       candidates.push(Object.freeze({
         id: `channel:${randomUUID()}`,
         role: hasPrimary ? 'view' : 'primary',
         pool: 'view',
-        ...(viewpointTitle === '' ? {} : { title: viewpointTitle }),
+        title: viewTitle,
         text: viewpointBody,
         ...(viewpointUrl === '' ? {} : { url: viewpointUrl }),
         sourceKind: 'external'

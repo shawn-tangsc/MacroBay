@@ -5,11 +5,11 @@ import type { ChannelTurnMaterial } from '../../../../channels/currentChannelTur
 import { forgetPostLookupForTest, setPostLookup } from '@platform/ai/agent/capabilities/postGeneration'
 import {
   createGeneratePostTool,
-  forgetPostTicketsForTest,
   latestPostWorkKey,
   lookupPostWorkKey,
   GENERATE_POST_NEEDS_MATERIAL,
-  GENERATE_POST_NOT_WIRED
+  GENERATE_POST_NOT_WIRED,
+  GENERATE_POST_READER_TEXT
 } from './generatePostTool'
 import { setPostCandidateToolPorts } from './postCandidateTools'
 import { createDshMcpToolsProvider } from '../../composition/dshMcpToolsProvider'
@@ -151,29 +151,48 @@ describe('generate_post：§9.14 频道两类入口（不再投候选）', () =>
     expect('materialSourceLabel' in (d.calls[0] ?? {})).toBe(false)
   })
 
-  it('⑩ 固定回执码映射：空/评分/读不到/忙/拒时效/失败/未接线；不读 detail 泄露候选 id', async () => {
-    const cases: Array<[string, string, string]> = [
-      ['scoring', '候选还在评分，稍后再试。', ''],
-      ['empty', '现在没有可选的素材。', ''],
-      ['unreadable', '读不到候选池，稍后再试。', ''],
-      ['busy', '上一单还在处理，稍后再试。', ''],
-      ['refused', '事件已过时效', '事件已过时效'],
-      ['failed', '没开始生成，稍后再试。', 'detail']
+  it('⑩ 固定回执码映射逐字 PRD §2.12.3：空/评分/读不到/忙/拒时效/失败/未接线；detail 不上屏', async () => {
+    const cases: Array<[keyof typeof GENERATE_POST_READER_TEXT, string]> = [
+      ['scoring', '候选还在评分，稍后再试。'],
+      ['empty', '现在没有可选的素材。'],
+      ['unreadable', '读不到候选池，稍后再试。'],
+      ['busy', '现在正忙，稍后再试。'],
+      ['refused', '这条素材已经过了时效，不能拿来生成帖子。'],
+      ['failed', '没开始生成，稍后再试。']
     ]
-    for (const [code, text, detail] of cases) {
-      const { tool } = harness({ order: async () => ({ ok: false, code, ...(detail === '' ? {} : { detail }) }) })
+    for (const [code, text] of cases) {
+      const detail = 'secret-detail-do-not-show'
+      const { tool } = harness({ order: async () => ({ ok: false, code, detail }) })
       const result = (await tool.call!({ materialTitle: '标题', materialBody: '正文' })) as ToolResult
-      expect(result.structuredContent).toMatchObject({ ok: false, code })
-      if (code === 'refused') expect(textOf(result)).toBe('事件已过时效')
-      else if (code === 'failed') expect(textOf(result)).toContain('没开始生成，稍后再试。')
-      else expect(textOf(result)).toBe(text)
-      expect(JSON.stringify(result)).not.toContain('candidateId')
+      expect(result.structuredContent).toMatchObject({ ok: false, code, detail })
+      expect(textOf(result)).toBe(text)
+      expect(textOf(result)).not.toContain('secret-detail-do-not-show')
+      expect(JSON.stringify(result.content)).not.toContain('candidateId')
     }
     const notWired = harness({ order: async () => ({ ok: false, code: 'not-wired' }) })
     const result = (await notWired.tool.call!({ materialTitle: '标题', materialBody: '正文' })) as ToolResult
     expect(result.isError).toBe(true)
     expect(textOf(result)).toBe(GENERATE_POST_NOT_WIRED)
     expect(result.structuredContent).toEqual({ ok: false, code: 'not-wired' })
+  })
+
+  it('⑩b 守卫：9 条中英定稿逐字一致，detail 不进 content', async () => {
+    expect(GENERATE_POST_READER_TEXT).toEqual({
+      started: { zh: '已开始生成。', en: 'Generation started.' },
+      'needs-material': {
+        zh: '这条素材还缺正文或链接：请把标题和正文（或链接）发给我，我再开始生成。',
+        en: "This material needs a body or a link. Send me the title and body (or a link), and I'll start."
+      },
+      scoring: { zh: '候选还在评分，稍后再试。', en: 'Candidates are still being scored · try again later.' },
+      empty: { zh: '现在没有可选的素材。', en: 'No candidate is selectable right now.' },
+      unreadable: { zh: '读不到候选池，稍后再试。', en: "Couldn't read the candidate pools · try again later." },
+      refused: { zh: '这条素材已经过了时效，不能拿来生成帖子。', en: "This material is past its usable window, so I can't write a post from it." },
+      busy: { zh: '现在正忙，稍后再试。', en: 'Still busy · try again later.' },
+      failed: { zh: '没开始生成，稍后再试。', en: "Couldn't start generation · try again later." },
+      'not-wired': { zh: '生成功能还没接上，暂时不能开始生成。', en: "Generation isn't connected yet, so I can't start right now." }
+    })
+    expect(GENERATE_POST_NEEDS_MATERIAL).toBe(GENERATE_POST_READER_TEXT['needs-material'].zh)
+    expect(GENERATE_POST_NOT_WIRED).toBe(GENERATE_POST_READER_TEXT['not-wired'].zh)
   })
 
   it('⑪ 默认走平台候选工具端口 channelOrder；端口未接线回 not-wired；不再调 submit', async () => {
@@ -219,7 +238,6 @@ describe('重启后按记录找单（lookupPostWorkKey）', () => {
   const entry = (workKey: string, groupName: string, at: string) => ({ workKey, groupName, at })
 
   const withLookup = (entries: readonly { workKey: string; groupName: string; at: string }[], run: () => void) => {
-    forgetPostTicketsForTest()
     setPostLookup({
       latest: () => entries[0]?.workKey,
       byGroup: (query: string) => {
@@ -231,7 +249,7 @@ describe('重启后按记录找单（lookupPostWorkKey）', () => {
       },
       recentGroups: (limit: number) => entries.slice(0, limit)
     })
-    try { run() } finally { forgetPostLookupForTest(); forgetPostTicketsForTest() }
+    try { run() } finally { forgetPostLookupForTest() }
   }
 
   it('① 清空票据（模拟重启）→ 不传参数也能找到最近一单', () => {

@@ -8,7 +8,7 @@
  * 没上报时业务还有「稿齐自动收口」兜底（来源记 auto）。
  */
 import type { McpServerTool } from '../../../../mcp/server'
-import { postWorkKeyOfTicket } from './generatePostTool'
+import { lookupPostWorkKey } from './generatePostTool'
 import { fallbackFinishOf, finishStateOf, reportGroupTaskFinished, type FallbackFinishResult, type ReportedFinishStatus } from '@platform/ai/agent/capabilities/postGeneration'
 import { ordersOfRoom, runningGroupTaskOrders } from '@platform/ai/agent/capabilities/groupTask'
 import { groupTaskRooms } from '@platform/ai/agent/capabilities/groupTask'
@@ -153,7 +153,7 @@ async function roomMessagesInGroup(roomName: string): Promise<readonly string[] 
 
 export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): McpServerTool {
   const log = deps.log
-  const ticketOf = deps.ticketOf ?? ((ticket: string) => postWorkKeyOfTicket(ticket))
+  const ticketOf = deps.ticketOf ?? ((ticket: string) => lookupPostWorkKey(ticket).workKey)
   const ordersOf = deps.orders ?? runningGroupTaskOrders
   const now = deps.now ?? (() => Date.now())
   const fallback = deps.fallback ?? fallbackFinishOf

@@ -15,40 +15,29 @@ import { channelOrderViaPorts } from './postCandidateTools'
 
 type LogFn = (event: string, fields?: Record<string, unknown>) => void
 
+/** PRD v35 §2.12.3：祖师爷给读者的 9 条回执（中英逐字定稿；固定码只给工具/排查）。 */
+export const GENERATE_POST_READER_TEXT = Object.freeze({
+  started: { zh: '已开始生成。', en: 'Generation started.' },
+  'needs-material': {
+    zh: '这条素材还缺正文或链接：请把标题和正文（或链接）发给我，我再开始生成。',
+    en: "This material needs a body or a link. Send me the title and body (or a link), and I'll start."
+  },
+  scoring: { zh: '候选还在评分，稍后再试。', en: 'Candidates are still being scored · try again later.' },
+  empty: { zh: '现在没有可选的素材。', en: 'No candidate is selectable right now.' },
+  unreadable: { zh: '读不到候选池，稍后再试。', en: "Couldn't read the candidate pools · try again later." },
+  refused: { zh: '这条素材已经过了时效，不能拿来生成帖子。', en: "This material is past its usable window, so I can't write a post from it." },
+  busy: { zh: '现在正忙，稍后再试。', en: 'Still busy · try again later.' },
+  failed: { zh: '没开始生成，稍后再试。', en: "Couldn't start generation · try again later." },
+  'not-wired': { zh: '生成功能还没接上，暂时不能开始生成。', en: "Generation isn't connected yet, so I can't start right now." }
+} as const)
+
 /** 缺素材（给了字段但既无正文也无链接）时的固定回执。 */
-export const GENERATE_POST_NEEDS_MATERIAL = '需要你确认：请把素材或观点的标题和正文（或链接）原样发我；缺材料我不自己挑。'
+export const GENERATE_POST_NEEDS_MATERIAL = GENERATE_POST_READER_TEXT['needs-material'].zh
 /** 频道起单端口未接线时的固定话（模型照此如实说，不编）。 */
-export const GENERATE_POST_NOT_WIRED = '生成帖子未接线（频道起单端口还没接上），现在不能开始；请如实说未接线，不要编。'
+export const GENERATE_POST_NOT_WIRED = GENERATE_POST_READER_TEXT['not-wired'].zh
 
-const CODE_TEXT: Readonly<Record<string, string>> = Object.freeze({
-  started: '已开始生成。',
-  scoring: '候选还在评分，稍后再试。',
-  empty: '现在没有可选的素材。',
-  unreadable: '读不到候选池，稍后再试。',
-  refused: '这条素材已过时效，不能写。',
-  busy: '上一单还在处理，稍后再试。',
-  failed: '没开始生成，稍后再试。'
-})
-
-/**
- * 票据 → 单号（2026-12-13 用户：祖师爷要能查「这单怎么样了」）。
- * **票据只是快路径**（进程内，重启即失）；没命中时回落持久记录。
- */
-const tickets = new Map<string, string>()
-
-export function rememberPostTicket(ticket: string, workKey: string): void {
-  tickets.set(ticket.trim(), workKey)
-}
-
-export function postWorkKeyOfTicket(ticket: string): string | undefined {
-  const key = ticket.trim()
-  return key === '' ? undefined : tickets.get(key)
-}
-
-/** 没给票据时查最近一单：先看内存票据，**查不到就落到持久记录**（重启后照样能查）。 */
+/** 没给单号时查最近一单（查不到就落到持久记录；generate_post 已不再发候选 id/票据）。 */
 export function latestPostWorkKey(): string | undefined {
-  const last = [...tickets.values()].at(-1)
-  if (last !== undefined) return last
   return getPostLookup()?.latest()
 }
 
@@ -59,8 +48,6 @@ export function lookupPostWorkKey(query: string): Readonly<{ workKey?: string; c
     const latest = latestPostWorkKey()
     return latest === undefined ? {} : { workKey: latest }
   }
-  const byTicket = postWorkKeyOfTicket(text)
-  if (byTicket !== undefined) return { workKey: byTicket }
   if (text.startsWith('postgen:')) return { workKey: text }
   const lookup = getPostLookup()
   if (lookup === undefined) return {}
@@ -68,11 +55,6 @@ export function lookupPostWorkKey(query: string): Readonly<{ workKey?: string; c
   if (hits.length === 1 && hits[0] !== undefined) return { workKey: hits[0].workKey }
   if (hits.length > 1) return { candidates: hits.map((hit) => ({ workKey: hit.workKey, groupName: hit.groupName })) }
   return {}
-}
-
-/** 用例用：清空。 */
-export function forgetPostTicketsForTest(): void {
-  tickets.clear()
 }
 
 export type GeneratePostToolDeps = Readonly<{
@@ -227,11 +209,7 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
       const known = rawCode === 'started' || rawCode === 'scoring' || rawCode === 'empty'
         || rawCode === 'unreadable' || rawCode === 'refused' || rawCode === 'busy' || rawCode === 'failed'
       const code = known ? rawCode : 'failed'
-      const text = code === 'refused' && detail !== ''
-        ? detail
-        : code === 'failed' && detail !== ''
-          ? `${CODE_TEXT.failed}（${detail}）`
-          : CODE_TEXT[code] ?? CODE_TEXT.failed
+      const text = GENERATE_POST_READER_TEXT[code as keyof typeof GENERATE_POST_READER_TEXT].zh
       if (code === 'failed') log?.('generate-post-tool-failed', { detail })
       return {
         content: [{ type: 'text' as const, text }],

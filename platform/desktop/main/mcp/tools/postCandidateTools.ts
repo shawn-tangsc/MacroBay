@@ -76,7 +76,7 @@ export function setPostCandidateToolPorts(next: PostCandidateToolPorts | null): 
 }
 
 /**
- * 平台内其它工具（`generate_post` 改投候选）复用同一份候选入池 handler：
+ * 平台内其它工具复用同一份候选入池 handler：
  * 不另开注册口、不直接读库；未接线如实回 not-wired。
  */
 export async function submitCandidateViaPorts(input: unknown, context: CandidateToolContext = {}): Promise<unknown> {

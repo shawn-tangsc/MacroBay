@@ -260,7 +260,7 @@ describe('派活判据：按意图分三类（2026-12-12 用户：同一件事�
     expect(instructions).not.toContain('`mcp__macrobay__ask_bot` + workflow `post`')
     // 引用优先 + 缺就先问（用户 2026-12-13）。
     expect(instructions).toContain('读者引用的那条')
-    expect(instructions).toContain('需要你确认')
+    expect(instructions).toContain('这条素材还缺正文或链接：请把标题和正文（或链接）发给我，我再开始生成。')
     expect(instructions).toContain('不许默认')
     expect(instructions).not.toContain('**默认走 `post`**')
     expect(instructions).toContain('**只是问一句、拿个答案**')
@@ -273,4 +273,3 @@ describe('派活判据：按意图分三类（2026-12-12 用户：同一件事�
     expect(instructions).toContain('不许自己编「找不到对话」「这条线整个不通」这类理由')
   })
 })
-

@@ -121,7 +121,8 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
     expect(instructions).toContain('读者引用的那条')
     expect(instructions).toContain('不许换成新闻库最新那条')
     // 模棱两可先问：不猜、不默认（用户 2026-12-13 要求）。
-    expect(instructions).toContain('需要你确认')
+    expect(instructions).toContain('这条素材还缺正文或链接：请把标题和正文（或链接）发给我，我再开始生成。')
+    expect(instructions).toContain("This material needs a body or a link. Send me the title and body (or a link), and I'll start.")
     expect(instructions).toContain('不许默认')
     expect(instructions).not.toContain('**默认走 `post`**')
     // 2026-12-25 §9.14：generate_post 两模式（有素材/观点 A 直起单；只要帖子 B 按分选材），不投候选。
@@ -163,6 +164,25 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
     // 祖师爷那边要帖子走 generate_post（2026-12-13 用户拍板：标准流程只有这一条）。
     const channel = buildChannelBotInstructions({ sharedWriting: '共用写法段落' })
     expect(channel).toContain('`mcp__macrobay__generate_post`')
+  })
+
+  it('§9.14 回执文案：祖师爷提示词列 9 条中英定稿逐字，不再让祖师爷转述 detail', () => {
+    const channel = buildChannelBotInstructions({ sharedWriting: '共用写法段落' })
+    for (const copy of [
+      '已开始生成。', 'Generation started.',
+      '这条素材还缺正文或链接：请把标题和正文（或链接）发给我，我再开始生成。',
+      "This material needs a body or a link. Send me the title and body (or a link), and I'll start.",
+      '候选还在评分，稍后再试。', 'Candidates are still being scored · try again later.',
+      '现在没有可选的素材。', 'No candidate is selectable right now.',
+      '读不到候选池，稍后再试。', "Couldn't read the candidate pools · try again later.",
+      '这条素材已经过了时效，不能拿来生成帖子。', "This material is past its usable window, so I can't write a post from it.",
+      '现在正忙，稍后再试。', 'Still busy · try again later.',
+      '没开始生成，稍后再试。', "Couldn't start generation · try again later.",
+      '生成功能还没接上，暂时不能开始生成。', "Generation isn't connected yet, so I can't start right now."
+    ]) {
+      expect(channel).toContain(copy)
+    }
+    expect(channel).not.toContain('把工具 detail 里的时效原因照实转述')
   })
 
   it('人设文本 = 护栏 + 角色 instructions + 共用写法（三段都来自已有来源）', () => {

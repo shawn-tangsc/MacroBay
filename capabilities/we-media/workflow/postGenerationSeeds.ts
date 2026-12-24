@@ -13,10 +13,13 @@ export function seedCandidatesBlockOf(
   seeds: readonly PostGenerationSeedCandidate[] | undefined
 ): readonly string[] {
   if (seeds === undefined || seeds.length === 0) return []
-  const hasChannel = seeds.some((seed) => seed.origin === 'channel')
-  const lines = [hasChannel
+  const allChannel = seeds.every((seed) => seed.origin === 'channel')
+  const anyChannel = seeds.some((seed) => seed.origin === 'channel')
+  const lines = [allChannel
     ? '本单素材（频道读者提供，原样照用）：'
-    : '本单从候选池挑出（候选原文与用户口头要求都逐字照用，不改写、不忽略）：']
+    : anyChannel
+      ? '本单素材（候选池候选 + 频道读者提供）：'
+      : '本单从候选池挑出（候选原文与用户口头要求都逐字照用，不改写、不忽略）：']
   for (const seed of seeds) {
     const titleBit = seed.title === undefined || seed.title.trim() === '' ? '' : `｜标题：${seed.title}`
     lines.push(seed.origin === 'channel'
