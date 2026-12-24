@@ -13,6 +13,7 @@ import {
 import { bazaarLatestPatrolEntry, type BazaarLiveDetail, type BazaarLivePatrol } from './bazaarLiveData'
 import { BazaarErrorState, BazaarLoading } from './BazaarStatus'
 import { NewsDetail } from './NewsDetail'
+import { stripHotInterpretationIdentityLine } from './hotInterpretationText'
 import type { BazaarTime } from './bazaarTime'
 
 export type DetailPanelProps = Readonly<{
@@ -45,7 +46,8 @@ export function DetailPanel(props: DetailPanelProps): ReactElement {
     }
     const kind = bazaarHotKindText(hot.eventKind, t)
     const patrolLatest = bazaarLatestPatrolEntry(patrol.rounds)
-    const interpretation = hot.interpretation || patrolLatest?.interpretation || ''
+    // 解读首行的「话题 · 原帖 URL」身份行只在库里，详情只显示三段正文（下面「来源」已有可点话题页）。
+    const interpretation = stripHotInterpretationIdentityLine(hot.interpretation || patrolLatest?.interpretation || '')
     const dash = t(bazaarKey('common.dash'))
     const reason = patrolFailureReason ?? resolveStateViewText(time.language, 'ui.state.error.reason.unreadable')
     return (

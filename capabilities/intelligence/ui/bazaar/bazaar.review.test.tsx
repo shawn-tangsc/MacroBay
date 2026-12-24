@@ -263,6 +263,42 @@ describe('申猴 · 情报黑市复核修改', () => {
     expect(el.textContent).toContain('（本条暂无解读）')
   })
 
+  it('热点详情的解读不显示首行「话题 · URL」身份行；只有身份行时显示暂无解读', async () => {
+    const identity = '#美国401(k)新规出炉，加密投资基金能否受益？ · https://www.binance.com/zh-CN/square/hashtag/abc'
+    const body = '争的是“……”。\n它排第 5、讨论 580。\n\n讨论数掉到 440 以下就凉了。'
+    const base = {
+      selection: { kind: 'hot' as const, rank: 1 },
+      hotCapturedAt: null,
+      newsDetail: { state: 'idle' as const, item: undefined, message: null },
+      hasSelectable: true,
+      listsLoading: false,
+      nothingReadable: false,
+      onRetryPatrol: () => undefined,
+      onRetryNewsDetail: () => undefined,
+      patrolFailureReason: null,
+      detailFailureReason: null,
+      resolveText: resolveZh,
+      time: timeUtc,
+      patrol: { state: 'available' as const, rounds: [], message: null }
+    }
+    const hotOf = (interpretation: string | null) => [
+      { ...bazaarFixtureSnapshot.hotTopics[0]!, interpretation }
+    ]
+
+    const el = await renderElement(createElement(DetailPanel, { ...base, hotTopics: hotOf(`${identity}\n\n${body}`) }))
+    expect(el.querySelector('.detail-body pre')?.textContent).toBe(body)
+    expect(el.querySelector('.detail-body pre')?.textContent).not.toContain('https://www.binance.com')
+    expect(el.querySelector('.detail-body')?.textContent).toContain('打开话题页')
+
+    act(() => { root?.render(createElement(DetailPanel, { ...base, hotTopics: hotOf(body) })) })
+    await flush()
+    expect(el.querySelector('.detail-body pre')?.textContent).toBe(body)
+
+    act(() => { root?.render(createElement(DetailPanel, { ...base, hotTopics: hotOf(identity) })) })
+    await flush()
+    expect(el.querySelector('.detail-body pre')?.textContent).toBe('（本条暂无解读）')
+  })
+
   it('BazaarPageEntry 零 prop 走同一 BazaarScreen（页面形态）；TopBar 支持 as="div" 避免嵌套 header', async () => {
     const fixture = createBazaarFixtureClients()
     const el = await renderElement(createElement(BazaarPageEntry, {
