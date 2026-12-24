@@ -1,7 +1,29 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { InvocationOutcome } from '@platform/ai/agent/capabilities/invocation'
-import { briefingFreshPartEnabled, createDailyBriefProviderRunner, FRESH_PART_BRIEFING_ENV } from '@capabilities/briefing'
+import { resetNewsRunContextForTest } from '@platform/ai/agent/capabilities/runtime'
+import { createDailyBriefProviderRunner } from '@capabilities/briefing'
+
+const freshPartEnvKeys = ['MACROBAY_FRESH_PART_BEFORE_TASK', 'MACROBAY_FRESH_PART_AFTER_NEWS'] as const
+const savedEnv: Record<string, string | undefined> = {}
+
+beforeEach(() => {
+  // 平台换段按 (runId, botId) 记账；用例之间必须清空，否则同一个日期会被当成「已换过」。
+  resetNewsRunContextForTest()
+  for (const key of freshPartEnvKeys) {
+    savedEnv[key] = process.env[key]
+    delete process.env[key]
+  }
+})
+
+afterEach(() => {
+  resetNewsRunContextForTest()
+  for (const key of freshPartEnvKeys) {
+    const previous = savedEnv[key]
+    if (previous === undefined) delete process.env[key]
+    else process.env[key] = previous
+  }
+})
 
 /**
  * 日报生成走 DSH 卯兔（runner 层换实现，下游六块校验/存库/推送一行不改）。
@@ -248,15 +270,74 @@ describe('日报 runner 换 part（每次任务开始前开一段干净上下文
     })
   })
 
-  it('回滚开关：未设默认开，显式关闭值才关', () => {
-    expect(briefingFreshPartEnabled({})).toBe(true)
-    for (const value of ['0', 'false', 'FALSE', 'no', 'off', ' off ']) {
-      expect(briefingFreshPartEnabled({ [FRESH_PART_BRIEFING_ENV]: value })).toBe(false)
-    }
-    for (const value of ['1', 'true', 'yes', 'on']) {
-      expect(briefingFreshPartEnabled({ [FRESH_PART_BRIEFING_ENV]: value })).toBe(true)
-    }
-    // 全入口回滚：MACROBAY_FRESH_PART_BEFORE_TASK=0 同样关掉日报线换段（用户 2026-12-24/25）。
-    expect(briefingFreshPartEnabled({ MACROBAY_FRESH_PART_BEFORE_TASK: '0' })).toBe(false)
+  it('换段请求不加本地 2 秒超时；调用方 signal 原样透传（忙时由端口排队）', async () => {
+    const startFreshPart = vi.fn(async (_input: Readonly<{ botId: string; signal?: AbortSignal }>) => started('part-1'))
+    const runner = createDailyBriefProviderRunner({
+      port: { invoke: invokeWith({ state: 'completed', runId: 'r', text: 'ok' }), startFreshPart },
+      botId: 'bot-rabbit', timeoutMs: 1_000, log: () => undefined
+    })
+    await runner.start({ date: '2026-12-24', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
+    // 旧的日报自有实现会塞一个 AbortSignal.timeout(2000)：端口忙时 2 秒就退回旧 part。
+    expect(startFreshPart.mock.calls[0]?.[0]).toEqual({ botId: 'bot-rabbit' })
+
+    const controller = new AbortController()
+    const startFreshPart2 = vi.fn(async (_input: Readonly<{ botId: string; signal?: AbortSignal }>) => started('part-2'))
+    const runner2 = createDailyBriefProviderRunner({
+      port: { invoke: invokeWith({ state: 'completed', runId: 'r', text: 'ok' }), startFreshPart: startFreshPart2 },
+      botId: 'bot-rabbit', timeoutMs: 1_000, log: () => undefined
+    })
+    await runner2.start({ date: '2026-12-25', periodId: 'default', locale: 'zh-CN', prompt: 'p', signal: controller.signal })
+    const request = startFreshPart2.mock.calls[0]?.[0] as Readonly<{ botId: string; signal?: AbortSignal }>
+    expect(request.botId).toBe('bot-rabbit')
+    expect(request.signal).toBe(controller.signal)
+  })
+
+  it('回滚开关 MACROBAY_FRESH_PART_BEFORE_TASK=0：不换段、invoke 不带 sessionId，任务照常完成', async () => {
+    process.env.MACROBAY_FRESH_PART_BEFORE_TASK = '0'
+    const startFreshPart = vi.fn(async () => started('part-1'))
+    const invoke = invokeWith({ state: 'completed', runId: 'r', text: 'ok' })
+    const runner = createDailyBriefProviderRunner({
+      port: { invoke, startFreshPart },
+      botId: 'bot-rabbit', timeoutMs: 1_000, log: () => undefined
+    })
+    const result = await runner.start({ date: '2026-12-24', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
+
+    expect(result).toMatchObject({ assistantText: 'ok', sessionId: 'bot-rabbit' })
+    expect(startFreshPart).not.toHaveBeenCalled()
+    expect(invoke.mock.calls[0]?.[0]).not.toHaveProperty('sessionId')
+  })
+
+  it('同一期重试：finish 后再 start 仍换新段，invoke 与 trace 指向新段', async () => {
+    let n = 0
+    const startFreshPart = vi.fn(async () => started(`part-${String(++n)}`))
+    const invoke = invokeWith({ state: 'completed', runId: 'r', text: 'ok' })
+    const runner = createDailyBriefProviderRunner({
+      port: { invoke, startFreshPart },
+      botId: 'bot-rabbit', timeoutMs: 1_000, log: () => undefined
+    })
+
+    const first = await runner.start({ date: '2026-12-24', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
+    await runner.finish(first.sessionId, 'failed')
+    const second = await runner.start({ date: '2026-12-24', periodId: 'default', locale: 'zh-CN', prompt: 'p2' })
+
+    expect(startFreshPart).toHaveBeenCalledTimes(2)
+    expect([first.sessionId, second.sessionId]).toEqual(['part-1', 'part-2'])
+    expect(second.dshTrace).toMatchObject({ sessionId: 'part-2', turn: 1 })
+    expect(invoke.mock.calls[1]?.[0]).toMatchObject({ sessionId: 'part-2' })
+  })
+
+  it('上一次尝试没走 finish，同一期再 start 也换新段（不沿用旧 claim）', async () => {
+    let n = 0
+    const startFreshPart = vi.fn(async () => started(`part-${String(++n)}`))
+    const runner = createDailyBriefProviderRunner({
+      port: { invoke: invokeWith({ state: 'completed', runId: 'r', text: 'ok' }), startFreshPart },
+      botId: 'bot-rabbit', timeoutMs: 1_000, log: () => undefined
+    })
+
+    const first = await runner.start({ date: '2026-12-24', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
+    const second = await runner.start({ date: '2026-12-24', periodId: 'default', locale: 'zh-CN', prompt: 'p2' })
+
+    expect(startFreshPart).toHaveBeenCalledTimes(2)
+    expect([first.sessionId, second.sessionId]).toEqual(['part-1', 'part-2'])
   })
 })

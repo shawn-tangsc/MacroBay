@@ -1,6 +1,7 @@
 import type { AgentRuntimeToolInvocation } from '@platform/ai/agent/contracts/toolInvocation'
 import type { InvocationOutcome } from '@platform/ai/agent/capabilities/invocation'
 import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
+import { endFreshPartRun, startFreshPartBeforeTask } from '@platform/ai/agent/capabilities/runtime'
 
 import type { DailyBriefAgentRunner } from './dailyBriefAgentRunner'
 
@@ -52,11 +53,6 @@ export type DailyBriefProviderRunnerDeps = Readonly<{
    * 缺省写 stdout；装配时接平台的落盘日志。
    */
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly<Record<string, unknown>>) => void
-  /**
-   * 任务开始前换干净 part：**默认开**（用户 2026-12-24：每次任务开始前先开一段干净 part，无特例）。
-   * 装配按环境变量 `MACROBAY_FRESH_PART_AFTER_BRIEFING` 作为回滚开关传入；显式 0/false/no/off 才关。
-   */
-  freshPartBeforeTask?: boolean
 }>
 
 /** 端口四态 → runner 的三态（失败原因一律具名，不吞）。 */
@@ -74,22 +70,6 @@ function stoppedOf(outcome: InvocationOutcome): Readonly<{ stopped?: true; stopp
 const toolInvocationsOf = (calls: readonly Readonly<{ name: string; callId: string | null }>[]): readonly AgentRuntimeToolInvocation[] =>
   calls.map((call) => ({ toolCallId: call.callId ?? call.name, toolName: call.name }))
 
-/** 换段是这一单开始前的附加动作：2 秒上界，绝不让第一问替它等（与平台分析侧同口径）。 */
-const FRESH_PART_TIMEOUT_MS = 2_000
-
-/**
- * 日报线的换段回滚开关：未设置＝开；显式 0/false/no/off 才关。
- * 平台全入口回滚开关 `MACROBAY_FRESH_PART_BEFORE_TASK` 同样生效（用户 2026-12-24/25）。
- */
-export const FRESH_PART_BRIEFING_ENV = 'MACROBAY_FRESH_PART_AFTER_BRIEFING'
-export function briefingFreshPartEnabled(env: Readonly<Record<string, string | undefined>>): boolean {
-  for (const key of [FRESH_PART_BRIEFING_ENV, 'MACROBAY_FRESH_PART_BEFORE_TASK']) {
-    const raw = env[key]
-    if (raw !== undefined && ['0', 'false', 'no', 'off'].includes(raw.trim().toLowerCase())) return false
-  }
-  return true
-}
-
 export function createDailyBriefProviderRunner(deps: DailyBriefProviderRunnerDeps): DailyBriefAgentRunner {
   /**
    * 每个任务自己的一份状态（2026-12-24 并发修正）：按 start 返回的 sessionId（拿到新段时就是新段 id，
@@ -97,6 +77,8 @@ export function createDailyBriefProviderRunner(deps: DailyBriefProviderRunnerDep
    */
   type BriefTask = {
     readonly edition: Readonly<{ editionDate: string; periodId: string; locale: 'zh-CN' | 'en-US' }>
+    /** 这一次任务的平台换段任务键（`briefing:<date>:<periodId>:<locale>`）；finish 时按它撤记账。 */
+    readonly runId: string
     /** 这一次任务的新 part sessionId；换段拿不到时不设，invoke 不传 sessionId（按旧 part 继续）。 */
     readonly freshSessionId?: string
     turn: number
@@ -113,43 +95,10 @@ export function createDailyBriefProviderRunner(deps: DailyBriefProviderRunnerDep
     return deps.port !== undefined && deps.botId !== undefined ? { port: deps.port, botId: deps.botId } : undefined
   }
 
-  const emitFreshPart = (level: 'info' | 'warn', fields: Readonly<Record<string, unknown>>): void => {
-    if (deps.log !== undefined) deps.log(level, 'MI_DSH_FRESH_PART', fields)
-    else console.log(JSON.stringify({ marker: 'MI_DSH_FRESH_PART', ...fields }))
-  }
-
-  /**
-   * 任务开始前先开一段干净 part（用户 2026-12-24：每次任务开始前先清上下文，无特例）。
-   * 只在 start（一期 × 语言的一次生成）调用；同一任务里的选材纠正、写作、修补续问共用这一段。
-   * 忙/不支持/失败/抛错都只记一行，按旧 part 继续，不重试、不阻塞这一单。
-   */
-  const openFreshPart = async (
-    runtime: Readonly<{ port: InvocationPort; botId: string }>,
-    runId: string
-  ): Promise<string | undefined> => {
-    const start = runtime.port.startFreshPart
-    if (typeof start !== 'function') return undefined
-    try {
-      const outcome = await start.call(runtime.port, {
-        botId: runtime.botId,
-        signal: AbortSignal.timeout(FRESH_PART_TIMEOUT_MS)
-      })
-      if (outcome.state === 'started') {
-        emitFreshPart('info', { runId, botId: runtime.botId, state: 'started', sessionId: outcome.sessionId })
-        return outcome.sessionId
-      }
-      emitFreshPart('info', {
-        runId, botId: runtime.botId, state: 'not-started', code: outcome.code,
-        ...(outcome.detail === undefined ? {} : { detail: outcome.detail })
-      })
-      return undefined
-    } catch (error) {
-      emitFreshPart('warn', {
-        runId, botId: runtime.botId, state: 'not-started', code: 'fresh-part-threw',
-        detail: error instanceof Error ? error.message : String(error)
-      })
-      return undefined
-    }
+  /** 换段日志出口：平台 helper 发 `MI_DSH_FRESH_PART`；成功/忙/失败/抛错各一行，不静默。 */
+  const logFreshPart = (level: 'info' | 'warn', event: string, fields: Readonly<Record<string, unknown>>): void => {
+    if (deps.log !== undefined) deps.log(level, event, fields)
+    else console.log(JSON.stringify({ marker: event, ...fields }))
   }
 
   const runOnce = async (
@@ -198,13 +147,25 @@ export function createDailyBriefProviderRunner(deps: DailyBriefProviderRunnerDep
         return { created: false, sessionId: 'dsh-unavailable', ...unavailable }
       }
       const edition = { editionDate: input.date, periodId: input.periodId, locale: input.locale } as const
-      const freshSessionId = deps.freshPartBeforeTask === false
-        ? undefined
-        : await openFreshPart(runtime, runIdFor(edition))
+      const runId = runIdFor(edition)
+      // 任务开始前换一段干净 part 统一走平台的 `startFreshPartBeforeTask`（用户 2026-12-24/25：
+      // 默认开、按 runId 只换一次、同 bot 排队、环境变量 MACROBAY_FRESH_PART_BEFORE_TASK 全入口回滚、
+      // 失败只记 `MI_DSH_FRESH_PART` 不阻塞）。同一 (date, periodId, locale) 的生成在服务层已合并，
+      // 清掉上一趟可能遗留的记账（异常没走 finish 时）保证每一次 start 都真的开新段。
+      endFreshPartRun(runId)
+      const fresh = await startFreshPartBeforeTask({
+        port: runtime.port,
+        botId: runtime.botId,
+        runId,
+        log: logFreshPart,
+        ...(input.signal === undefined ? {} : { signal: input.signal })
+      })
+      const freshSessionId = fresh.sessionId
       // 新段拿到时 key 就是新段 id（attempts/provenance 与 dshTrace 都指得到它）；拿不到时保持原行为用 botId。
       const key = freshSessionId ?? runtime.botId
       const task: BriefTask = {
         edition,
+        runId,
         ...(freshSessionId === undefined ? {} : { freshSessionId }),
         turn: 0,
         botId: runtime.botId
@@ -221,6 +182,7 @@ export function createDailyBriefProviderRunner(deps: DailyBriefProviderRunnerDep
       if (task === undefined) {
         task = {
           edition: { editionDate: 'unknown', periodId: 'unknown', locale: 'zh-CN' },
+          runId: sessionId,
           turn: 0,
           botId: runtime?.botId ?? sessionId
         }
@@ -231,6 +193,8 @@ export function createDailyBriefProviderRunner(deps: DailyBriefProviderRunnerDep
     },
     async finish(sessionId) {
       // 生成结束后写 trace 由调用方做（它才有 attempts 库）；这里只释放这个任务的会话状态。
+      const task = tasks.get(sessionId)
+      if (task !== undefined) endFreshPartRun(task.runId)
       tasks.delete(sessionId)
     }
   })
