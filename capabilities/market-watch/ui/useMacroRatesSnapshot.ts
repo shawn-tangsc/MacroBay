@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { usePageActive } from '@platform/ui/shell/PageActivationContext'
 import { QueryDeadlineError, queryReadDeadlineMs, withQueryDeadline } from '@platform/ui/async/queryDeadline'
 import { logDashboardReadTrace } from './dashboardReadTrace'
 
@@ -52,7 +53,15 @@ export function useMacroRatesSnapshot({ client, disabled = false, refreshToken =
   const snapshotRef = useRef<MacroRatesSnapshotView>(undefined)
   const [state, setState] = useState<MacroRatesViewState>('loading')
   const lastRefreshToken = useRef(refreshToken)
+  // 页签被切走时停读（2026-12-25 主进程事件循环排查）：隐藏页签里这一读没人看，还要排主进程的队。
+  // 停的是「读」，不是「显示」——旧行留在 state 里，切回来 effect 重跑立刻补一次。
+  const pageActive = usePageActive()
   useEffect(() => {
+    if (!pageActive) {
+      // 等待墙钟从切回来那一刻重新计：被藏起来的时间不算「读者在等」。
+      pendingSince = undefined
+      return
+    }
     if (disabled) {
       // 第三次清除：格被关掉，这一读点不再等。
       pendingSince = undefined
@@ -179,6 +188,6 @@ export function useMacroRatesSnapshot({ client, disabled = false, refreshToken =
       clearTimeout(timer)
       clearTimeout(capTimer)
     }
-  }, [client, disabled, refreshToken])
+  }, [client, disabled, refreshToken, pageActive])
   return { snapshot, state }
 }

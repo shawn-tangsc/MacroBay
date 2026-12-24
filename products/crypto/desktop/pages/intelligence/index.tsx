@@ -16,6 +16,7 @@ import { DailyBriefingPage } from '@capabilities/briefing/ui'
 import { settingsHubEntryFromShellNavigation, type SettingsHubPageRequest } from './settingsHubEntry'
 import { openSettingsHub as openSettingsHubRequest, type SettingsHubEntryId } from '@capabilities/settings-hub/ui'
 import { SettingsHubHost } from '../../shared/settings/SettingsHubMount'
+import { useActivatedOnce } from './useActivatedOnce'
 import { DailyBriefingGeneratedBanner } from '@capabilities/briefing/ui'
 import { openWebSearchSettings } from '../../shared/navigation/productShellNavigation'
 import { MarketAnalysisDashboardLayout } from './MarketAnalysisDashboardLayout'
@@ -61,6 +62,15 @@ const leadReadingsClient = intelligenceMacroSeriesReadingsClient
 const dashboardFeedStatusClient = createDashboardFeedStatusClient()
 
 export default function IntelligencePage(): React.ReactElement {
+  /**
+   * 从没被读者看到过的页签不挂载（2026-12-25 主进程事件循环排查）：工作区把打开过的页签全部常驻挂载，
+   * 整页重新加载时**每张隐藏页签都重新挂载并各发一轮首轮读**，主进程 12–18 秒被这些读挤满
+   * （`main.event-loop-lag` 最大的几条都在一屏 `first-frame` 之后，实测 12 秒里主进程只来得及回
+   * 4 组 ust-rates 读）。这里只在**第一次激活后**才挂 Body：读者没看过的页签零读、零 IPC；
+   * 激活过后切走仍保持挂载（草稿不丢，和原来一致）。
+   */
+  const activated = useActivatedOnce()
+  if (!activated) return <div className="mi-intelligence-surface" aria-hidden="true" />
   return (
     /*
       * 一个 hook 抛错不许把整页变白（2026-12-04 真机：`view.groups is not iterable` 让整棵 Body 卸载，
