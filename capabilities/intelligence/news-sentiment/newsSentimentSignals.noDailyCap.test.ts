@@ -69,14 +69,16 @@ describe('新闻线不设每日次数上限（观察期拦量不拦判据）', (
     expect(signals[0]!.signal.dedupeKey).toBe('item:item-1')
   })
 
-  it('still applies the 3-hour freshness window', async () => {
+  it('emits the signal for stale records so the module gate writes a skipped ledger row (explicit, not silent)', async () => {
     const stale = record(1, { publishedAt: '2026-12-09T06:00:00.000Z' })
-    expect(await queryWith([stale]).query({ asOf: at })).toHaveLength(0)
+    const signals = await queryWith([stale]).query({ asOf: at })
+    expect(signals).toHaveLength(1)
+    expect(signals[0]!.signal.dedupeKey).toBe('story:2026-12-09:item-1')
   })
 
-  it('still refuses everything published before automatic analysis was enabled', async () => {
+  it('emits the signal for records published before auto-analysis was enabled; the gate refuses it with a reason', async () => {
     const signals = await queryWith([record(1)], '2026-12-10T00:00:00.000Z').query({ asOf: at })
-    expect(signals).toHaveLength(0)
+    expect(signals).toHaveLength(1)
   })
 })
 
