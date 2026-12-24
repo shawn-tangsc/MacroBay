@@ -77,7 +77,11 @@ describe('启动链：syncOfficialStandardRowsAtStartup', () => {
     })
     // 主进程的 stdout 不写进 app.log：没有这个口子，「没日志」会被读成「没执行」。
     expect(events.length).toBeGreaterThan(0)
-    expect(events.every((item) => item.event === 'macro-calendar.startup-migration')).toBe(true)
+    // 2026-12-25 起每一步还多一行耗时（`macro-calendar.startup-step`，>=100ms 另有 `startup-step-slow`）；
+    // 这条仍钉的是：迁移正文全部经 `log` 口落库，不止 `console.warn`。
+    const stepEvents = new Set(['macro-calendar.startup-step', 'macro-calendar.startup-step-slow'])
+    expect(events.every((item) => item.event === 'macro-calendar.startup-migration' || stepEvents.has(item.event))).toBe(true)
+    expect(events.some((item) => item.event === 'macro-calendar.startup-step')).toBe(true)
     expect(events.some((item) => String(item.fields?.message ?? '').includes('源内身份转正'))).toBe(true)
   })
 

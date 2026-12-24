@@ -13,6 +13,7 @@ import { recomputeUnmappedReasons } from './marketCalendarUnmappedReasonBackfill
 import type { JobRuntime } from '@platform/jobs'
 import { deferUntilAfterFirstFrame, startupDeferralPolicy } from '@platform/desktop/window/startupDeferral'
 import { waitForRendererFirstFrame } from '@platform/desktop/window/rendererFirstFrame'
+import { waitForRendererFirstRead } from '@platform/desktop/window/rendererFirstRead'
 
 import type { MacroCalendarProviderProfileStore } from './macroCalendarProviderProfileStore'
 import { scheduleLandedReleaseAlignment, syncOfficialStandardRowsAtStartup } from './calendarStartupMigration'
@@ -124,6 +125,12 @@ export function createNarwhalStandardRowsWriter(
  */
 export const calendarStartupFirstFrameTimeoutMs = 30_000
 
+/**
+ * 等看板首轮读落定的上界（2026-12-25）：首帧之后看板挂载在实测 ~2.1s，首读落定紧跟其后；
+ * 10 秒既覆盖慢机器，也不把迁移无限挂着——看板没开（打点不来）时到点照跑。
+ */
+export const calendarStartupFirstReadTimeoutMs = 10_000
+
 export function startCalendarStandardRows(input: Readonly<{
   database: DatabaseSync
   /** 分析库连接：发布分析的待跑表住那里，写入口只接收注入（见 `landedReleaseSyncJob`）。 */
@@ -147,7 +154,27 @@ export function startCalendarStandardRows(input: Readonly<{
   reportStartupInventory?: () => void
   /** 用例注入假首帧；生产默认等真实首帧（**30 秒**上界，见 `calendarStartupFirstFrameTimeoutMs`）。 */
   waitForFirstFrame?: () => Promise<'reached' | 'timeout'>
+  /** 用例注入首屏读信号；生产默认等渲染层第一张卡的首轮读落定（上界 `calendarStartupFirstReadTimeoutMs`）。 */
+  waitForFirstRead?: () => Promise<'reached' | 'timeout'>
 }>): () => Promise<void> {
+  /**
+   * **首帧 → 首屏读落定 → 再等延迟**（2026-12-25）。
+   *
+   * 首帧只说明界面画出来了：2026-12-24 21:05 实测首帧 34.601、看板挂载 36.722，而「首帧 + 2 秒」
+   * 的迁移在 37.773 起跑、同步 1037ms，主进程侧首个 ust-rates 读直到 44.762 才进来。首读落定
+   * （`read-settle`）才是「读者等着的那一读已经有人应答」；等到它之后仍保留原 2 秒延迟给其余
+   * 卡片首读收尾。读信号超时只记一行、照常放行：看板没开时不许把迁移永远挂着。
+   */
+  const waitForFirstScreenRead = async (): Promise<'reached' | 'timeout'> => {
+    const frame = await (input.waitForFirstFrame
+      ?? (() => waitForRendererFirstFrame({ timeoutMs: calendarStartupFirstFrameTimeoutMs })))()
+    if (frame !== 'reached') return frame
+    const startedAt = Date.now()
+    const read = await (input.waitForFirstRead
+      ?? (() => waitForRendererFirstRead({ timeoutMs: calendarStartupFirstReadTimeoutMs })))()
+    input.log?.('info', 'macro-calendar.startup-first-read', { outcome: read, waitedMs: Date.now() - startedAt })
+    return 'reached'
+  }
   /**
    * 启动迁移（写标准行 + 对账 + 回放 + 规范化 + 盘点 + 历史补值调度）。
    *
@@ -190,8 +217,7 @@ export function startCalendarStandardRows(input: Readonly<{
     })
   }
   deferUntilAfterFirstFrame({
-    waitForFirstFrame: input.waitForFirstFrame
-      ?? (() => waitForRendererFirstFrame({ timeoutMs: calendarStartupFirstFrameTimeoutMs })),
+    waitForFirstFrame: waitForFirstScreenRead,
     task: runStartupMigrations,
     onOutcome: (outcome, waitedMs) => {
       input.log?.('info', 'macro-calendar.startup-migrations-deferred', {
@@ -210,8 +236,7 @@ export function startCalendarStandardRows(input: Readonly<{
    * 「迁移那一段」的停顿，两段各自有 `durationMs`（盘点那一行由后端自己记）。
    */
   deferUntilAfterFirstFrame({
-    waitForFirstFrame: input.waitForFirstFrame
-      ?? (() => waitForRendererFirstFrame({ timeoutMs: calendarStartupFirstFrameTimeoutMs })),
+    waitForFirstFrame: waitForFirstScreenRead,
     task: () => { input.reportStartupInventory?.() },
     onOutcome: (outcome, waitedMs) => {
       input.log?.('info', 'macro-calendar.startup-inventory-deferred', {

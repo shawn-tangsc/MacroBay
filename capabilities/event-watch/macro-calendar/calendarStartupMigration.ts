@@ -147,24 +147,29 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
    * 报一行带步骤名的话，后面的照跑。原来它们全包在一条 try 里，第一步撞主键就带停七步，
    * 而日志只有一句「官方历史回放失败」——既说不清哪一步，也看不出后面没跑。
    */
+  const logStepDuration = (label: string, durationMs: number): void => {
+    input.log?.('info', 'macro-calendar.startup-step', { label, durationMs })
+    if (durationMs >= 100) input.log?.('info', 'macro-calendar.startup-step-slow', { label, durationMs })
+  }
   const step = <T,>(label: string, run: () => T): T | undefined =>
-    runCalendarStartupStep(label, run, report, (durationMs) => {
-      // 超过 100ms 的步才落一行：正常步都在几毫秒，逐条记会把日志淹掉。
-      if (durationMs >= 100) input.log?.('info', 'macro-calendar.startup-step-slow', { label, durationMs })
-    })
+    runCalendarStartupStep(label, run, report, (durationMs) => { logStepDuration(label, durationMs) })
+  const timed = <T,>(label: string, run: () => T): T => {
+    const startedAt = Date.now()
+    try { return run() } finally { logStepDuration(label, Date.now() - startedAt) }
+  }
   try {
     const database = input.database
     ensureCalendarStandardTables(database)
     const now = (input.now ?? (() => new Date()))()
     const months = [now.toISOString().slice(0, 7),
       new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString().slice(0, 7)]
-    const synced = syncOfficialStandardRows(database, {
+    const synced = timed('官方发布入标准表', () => syncOfficialStandardRows(database, {
       listEffectiveMonthAsOf: input.listEffectiveMonthAsOf,
       months, asOf: now.toISOString(), parserVersion: 'official-standard-rows-v1',
       onError: (message: string) => report(`[macro-calendar] 官方标准行写入失败：${message}`),
       ...(input.writeLayer === undefined ? {} : { writeLayer: input.writeLayer }),
       log: (level, event, fields) => { input.log?.(level, event, fields) }
-    })
+    }))
     // **空写要单独报一个数**（2026-12-14）：内容没变就整行不写，所以「写入 0 条」是正常的收敛态，
     // 不是没干活——两件事必须在一行里分开说，否则下一个人会把它读成写库失败。
     report(`[macro-calendar] 官方发布入标准表：${months.join('/')} 读到 ${synced.revisions} 条、写入 ${synced.written} 条、内容未变跳过 ${synced.skippedUnchanged} 条、失败 ${synced.failed} 条、数值解析不出 ${synced.numericUnparsed} 条`)
@@ -314,7 +319,7 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
        * 判据是缺口（还有数组身份行没有 series_id 才跑），失败只记一行、不阻断启动。
        */
       try {
-        const seriesIds = fillStandardSeriesIds(database)
+        const seriesIds = timed('源内身份稳定 id', () => fillStandardSeriesIds(database))
         if (seriesIds.filled > 0) {
           report(`[macro-calendar] 源内身份稳定 id：待补 ${seriesIds.pending} 行、补上 ${seriesIds.filled} 行`)
         }
@@ -329,12 +334,12 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
         report(`[macro-calendar] PCE 旧码并回规范码：扫描 ${pceMerged.scanned} 行、并值 ${pceMerged.merged} 行`
           + `、改名 ${pceMerged.renamed} 行、删旧码行 ${pceMerged.removedRows} 行`)
       }
-      const promotion = promoteSourceIdentities(database)
+      const promotion = timed('源内身份转正', () => promoteSourceIdentities(database))
       if (promotion.scanned > 0) {
         report(`[macro-calendar] 源内身份转正：扫描 ${promotion.scanned} / 转正 ${promotion.promoted}`
           + ` / 仍无身份 ${promotion.stillSource}`)
       }
-      const reasons = recomputeUnmappedReasons(database)
+      const reasons = timed('未映射原因重算', () => recomputeUnmappedReasons(database))
       if (reasons.scanned > 0) {
         report(`[macro-calendar] 未映射原因重算：扫描 ${reasons.scanned} 条、改写 ${reasons.updated} 条、`
           + `删除 ${reasons.deleted} 条、现状 ${JSON.stringify(reasons.counts)}`)
@@ -355,7 +360,7 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
    */
   try {
     const startedAt = Date.now()
-    const normalized = normalizeCalendarStandardRows(input.database, { nowIso: new Date().toISOString() })
+    const normalized = timed('启动规范化', () => normalizeCalendarStandardRows(input.database, { nowIso: new Date().toISOString() }))
     const elapsedMs = Date.now() - startedAt
     // **每次都打印**（用户 2026-11-19）：没有变更也要留一行，否则「没跑」和「跑了但没事可做」
     // 在 app.log 里长得一模一样。
@@ -402,10 +407,10 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
       sourceBasis = 'rule'
       report(`[macro-calendar] 期权到期日程：源日程读不出来，本月全部按规则生成（${(error as Error)?.message ?? 'unknown'}）`)
     }
-    const schedule = writeOptionsExpirySchedule(input.database, {
+    const schedule = timed('期权到期日程', () => writeOptionsExpirySchedule(input.database, {
       now: (input.now ?? (() => new Date()))().toISOString(),
       source: sourceMonths
-    })
+    }))
     report(`[macro-calendar] 期权到期日程：写 ${schedule.written} 条`
       + (sourceMonths.length === 0 ? '（源没有月度日程，按规则兜底）' : `（源给 ${sourceMonths.length} 个月，basis=${sourceBasis}）`)
       + (schedule.dates.length === 0 ? '' : `（${schedule.dates[0]!.day} → ${schedule.dates[schedule.dates.length - 1]!.day}）`))
@@ -425,7 +430,7 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
    * 失败只记一行、下次启动重试：这条缺了不会让整页空，但会让读者把结构日当成普通交易日。
    */
   try {
-    const structure = writeMarketStructureSchedule(input.database, { now: (input.now ?? (() => new Date()))().toISOString(), lookbackDays: 60 })
+    const structure = timed('规则日程', () => writeMarketStructureSchedule(input.database, { now: (input.now ?? (() => new Date()))().toISOString(), lookbackDays: 60 }))
     report(`[macro-calendar] 规则日程：写 ${structure.written} 条（覆盖 ${structure.ranges.length} 个区间、`
       + `${structure.overridden.length} 条来自覆盖行）`
       + (structure.skippedBySourceMarker.length === 0
@@ -435,7 +440,7 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
     report(`[macro-calendar] 规则日程写入失败（已忽略，下次启动重试）：${(error as Error)?.message ?? 'unknown'}`)
   }
   try {
-    const grades = backfillCalendarImportanceGrades(input.database)
+    const grades = timed('重要性档回填', () => backfillCalendarImportanceGrades(input.database))
     report(`[macro-calendar] 重要性档回填：扫 ${grades.scanned} 行、补上 ${grades.filled} 行、`
       + `仍无族 ${grades.stillUngraded} 行（未分级）`)
   } catch (error) {
@@ -447,7 +452,7 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
    * 扫描只读标准表、幂等，同一份数据重扫记 0 条。
    */
   try {
-    const conflicts = markCrossSourceConflicts(input.database)
+    const conflicts = timed('跨源数值冲突', () => markCrossSourceConflicts(input.database))
     if (conflicts.recorded > 0 || conflicts.incomparable > 0 || conflicts.sameValueDifferentText > 0
       || conflicts.periodIncomparable > 0) {
       // **「冲突 0 条」必须能被区分**：按展示串判的、同值不同写法的、某家这一格没给的，各自计数，
@@ -472,9 +477,9 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
    * 巡检走 `@platform/jobs` 每天一次。
    */
   try {
-    const counts = auditCalendarIntegrity(input.database, {
+    const counts = timed('数据一致性盘点', () => auditCalendarIntegrity(input.database, {
       today: (input.now ?? (() => new Date()))().toISOString().slice(0, 10)
-    })
+    }))
     const gaps = calendarIntegrityGaps(counts)
     report(`[macro-calendar] 数据一致性盘点：present无值 ${counts.presentWithoutActual}、`
       + `missing有值 ${counts.missingWithActual}、同期重复 ${counts.duplicateGroups}组/${counts.duplicateRows}行、`

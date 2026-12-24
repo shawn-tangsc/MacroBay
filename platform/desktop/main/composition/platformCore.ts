@@ -99,6 +99,7 @@ export function displayIdForBounds(bounds: AgentWindowBounds): number | undefine
 }
 import { registerBootMarkSink } from '../../window/bootMarks'
 import { markRendererFirstFrame, isRendererFirstFrameMessage } from '../../window/rendererFirstFrame'
+import { markRendererFirstReadSettled, isRendererDashboardReadSettledMessage } from '../../window/rendererFirstRead'
 import { registerRendererProcessDiagnosticListener } from '../../window/rendererProcessDiagnostics'
 import { createSettingsStore } from '../../../settings/store/settingsStore'
 import { createJsonFileStorage } from '../../../storage/jsonFileStorage'
@@ -180,9 +181,13 @@ const startupQuietWindow = createStartupQuietWindow({
 // 启动早期的长任务（源采集等）挂在它后面，别和首帧抢主线程。判据只看结构化字段。
 registerRendererProcessDiagnosticListener((event) => {
   if (event.event !== 'console-message') return
-  if (!isRendererFirstFrameMessage(event.message)) return
-  markRendererFirstFrame()
-  startupQuietWindow.arm()
+  if (isRendererFirstFrameMessage(event.message)) {
+    markRendererFirstFrame()
+    startupQuietWindow.arm()
+    return
+  }
+  // 看板第一张卡的首轮读落定（2026-12-25）：启动迁移等它之后再跑，别挡在首读前面。
+  if (isRendererDashboardReadSettledMessage(event.message)) markRendererFirstReadSettled()
 })
 const settingsStore = createSettingsStore(
   createJsonFileStorage(join(userDataPath, 'platform', 'settings.json'), createDefaultAppSettings()),

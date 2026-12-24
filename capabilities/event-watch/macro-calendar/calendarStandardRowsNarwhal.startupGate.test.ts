@@ -18,7 +18,7 @@ describe('startCalendarStandardRows: 首帧门', () => {
     const scheduled: Array<{ delayMs: number; run: () => void }> = []
     const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
     const database = new DatabaseSync(':memory:')
-    const start = (options: { waitForFirstFrame?: () => Promise<'reached' | 'timeout'> } = {}) =>
+    const start = (options: { waitForFirstFrame?: () => Promise<'reached' | 'timeout'>; waitForFirstRead?: () => Promise<'reached' | 'timeout'> } = {}) =>
       startCalendarStandardRows({
         database,
         analysisDatabase: new DatabaseSync(':memory:'),
@@ -29,6 +29,7 @@ describe('startCalendarStandardRows: 首帧门', () => {
         log: (level, event, fields) => { logs.push({ event, ...(fields === undefined ? {} : { fields }) }) },
         jobRuntime: { registerHandler: vi.fn(), enqueueDefinition: vi.fn(async () => undefined) } as never,
         profiles: { list: async () => [] },
+        waitForFirstRead: async () => 'reached',
         ...options
       })
     return { database, logs, start, scheduled }
@@ -59,6 +60,34 @@ describe('startCalendarStandardRows: 首帧门', () => {
 
     expect(migrationEvents().length).toBeGreaterThan(0)
     expect(h.logs.some((entry) => entry.event === 'macro-calendar.startup-migrations-ran')).toBe(true)
+    h.database.close()
+  })
+
+  /**
+   * **首帧之后还要等看板首轮读落定**（2026-12-25）：首帧只说明界面画出来了；2026-12-24 21:05 实测
+   * 首帧 34.601 → 看板挂载 36.722，而「首帧 + 2 秒」的迁移 37.773 起跑 1037ms，首读被挡到 44.762。
+   * 这条钉行为：首帧到了、首读信号没来，迁移一条日志都不许出现；首读落定 + 延迟之后才照跑。
+   * 红证：把 `waitForFirstScreenRead` 换回只等首帧 → 推进 2 秒就出现迁移日志，本用例红。
+   */
+  it('首帧到了但看板首轮读没落定：迁移不跑；落定后延迟到点才跑', async () => {
+    vi.useFakeTimers()
+    const h = harness()
+    let releaseRead!: (value: 'reached') => void
+    const readGate = new Promise<'reached'>((resolve) => { releaseRead = resolve })
+    h.start({ waitForFirstFrame: async () => 'reached', waitForFirstRead: () => readGate })
+    for (let i = 0; i < 5; i += 1) await Promise.resolve()
+    vi.advanceTimersByTime(10_000)
+    for (let i = 0; i < 5; i += 1) await Promise.resolve()
+    const migrationEvents = () => h.logs.filter((entry) => entry.event === 'macro-calendar.startup-migration')
+    expect(migrationEvents()).toHaveLength(0)
+
+    releaseRead('reached')
+    for (let i = 0; i < 5; i += 1) await Promise.resolve()
+    expect(migrationEvents()).toHaveLength(0)
+    vi.advanceTimersByTime(2_000)
+    for (let i = 0; i < 5; i += 1) await Promise.resolve()
+    expect(migrationEvents().length).toBeGreaterThan(0)
+    expect(h.logs.some((entry) => entry.event === 'macro-calendar.startup-first-read')).toBe(true)
     h.database.close()
   })
 
