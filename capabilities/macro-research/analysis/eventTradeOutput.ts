@@ -209,7 +209,7 @@ export function eventTradeCallDefect(value: unknown, ctx: EventTradeShapeContext
   if (!isStringList(value.evidenceRefIds) || value.evidenceRefIds.length === 0) return 'shape:event-trade.call-evidence-refs'
   if (value.whatWouldChangeIt !== undefined && !isText(value.whatWouldChangeIt)) return 'shape:event-trade.call-what-would-change-it'
   if (value.verdict === 'pass') {
-    if (value.calls !== undefined && (!Array.isArray(value.calls) || value.calls.length > 0)) return 'shape:event-trade.call-pass-calls'
+    if (value.calls !== undefined) return 'shape:event-trade.call-pass-calls'
     if (value.waitFor !== undefined) return 'shape:event-trade.call-pass-wait-for'
     return undefined
   }
@@ -283,6 +283,7 @@ export function eventTradeSystemRules(profile: EventTradeProfile): readonly stri
   if (profile.kind === 'plan') {
     return [
       ...common,
+      '本档只用于日程发布前 6 小时内的预案；突发高影响事件没有预案、不走本档（突发确认即结论）。',
       '`eventTradePlan` 形状：{"schemaVersion":1,"kind":"plan","branches":[{"id":"分支模板键","match":"分支模板键","label":"分支名","condition":"条件人话","tone":"high|mid|low","primary":true|false,"base":true|false,"probability":0-100整数,"calls":[]}]}。branches 2–4 条、逐一覆盖输入给出的分支模板（match 集合一一对应，不增不减不重复；id 与 match 相同），tone 照抄模板。label 写这张分支的人话名（如「高于预期」「加息 25bp」），condition 写条件（如「≥ +0.2pp」）。probability 是模型情景概率，0–100 整数、各支合计 100（误差 ±2）。恰有一条分支的 primary 或 base 为 true（高亮基准支，模型自标，不能两条都高亮）。',
       '每支的 calls 写这一支下每只受影响标的的动作：只写输入「本次可交易标的」里的标的，每只至多一条；action 只取 buy / sell / no-op；no-op 时 allocation 与 horizon 写 null、stop 写 []；非 no-op 时 allocation 取 less / normal / more、horizon 写 "60m"、stop 写 1–3 条 TradeCondition。不操作 / 等定价的分支把 calls 写成 []。',
       '预案不是预测：不猜公布值、不提前指向某一方向；分支互斥且覆盖全部结果由你的 label / condition 写清（代码不读句子，只按模板与形状校验）。只给有依据的标的写动作，没依据的标的不写（那只标的不判断）。'
@@ -291,6 +292,13 @@ export function eventTradeSystemRules(profile: EventTradeProfile): readonly stri
   if (profile.kind === 'conclusion') {
     return [
       ...common,
+      '结论档必须一次答清下面五问，逐问落到对应字段，不能省略、不能只给方向不写依据：',
+      '① 新信息是什么：这次事件 / 数据相对共识或市场定价，意外在哪里？引本次快照的哪几条依据 → 写进 `why`，并在事件级 `evidenceRefIds` 与 `why` 引用的依据里给出本次快照证据。没有可比共识或市场定价就写明缺这一项，不硬编。',
+      '② 传导到谁：哪些池内标的受到实质影响、方向是什么、凭什么是传导？每只有依据的标的单独判断 → 每只进一条 call，`basis` 写清传导与方向；没依据的标的不要硬写，`pass` 时在 `why` 写明。',
+      '③ 市场已经定价了多少：盘口概率 / 市场隐含、事件前价格与波动、已经走了多少、还剩多少空间 → 在 `why` 或每条 call 的 `basis` 里引用本次快照的读数；快照没有的读数写缺口，不许自己造数。`marketImplied` 由代码从快照冻结，你不写。',
+      '④ 去还是留：整体 `verdict` 只取 `act`（做）/ `wait`（等确认）/ `pass`（不做）三选一，必须作答、不许回避。`act` / `wait` 时每条 call 必须写齐 `instrument`（只有输入「本次可交易标的」内的标的才可写，每只至多一条）、`action`（buy / sell）、`allocation`（less / normal / more）、`horizon`（"60m"）、`stop`（1–3 条可计算 TradeCondition）、`directionProbability`（0–100 的方向概率）、`directionProbabilityBasis`、`confidence`（high / medium / low）、`confidenceBasis`、`basis`、`evidenceRefIds`（至少一条本次快照证据）；`wait` 还必须写 1–3 条可计算 `waitFor` 与预写 `calls`；`pass` 不写 `calls`、也不写 `waitFor`，在 `why` 写清为什么不做、缺什么。',
+      '⑤ 什么情况下判断会被推翻：具体读数 / 条件写进 `whatWouldChangeIt`（不写「注意风险」这类空话）；若输入给出了现有未过期建议，说明结论与它是否冲突；输入没有给就写「没有可比现有建议」，不许编。',
+      '去留只按事件与证据判断：执行条件（同源价缺、美股休市 / 时段未知 / 窗口跨休市、池外标的等）由代码另行判定并记「判断要做、执行不了」+ 原因，不要因为这些条件把 `act` 改写成 `pass`；同样，产品范围内的事件都要求你作答，信息不足也写 `pass` 并在 `why` 说明缺什么，不能不出结论。',
       '`eventTradeCall` 形状：{"schemaVersion":1,"kind":"conclusion","verdict":"act|pass|wait","waitFor":[],"calls":[],"why":"人话依据","evidenceRefIds":["e1"],"whatWouldChangeIt":"可选"}。verdict 只取 act / pass / wait：pass（不做）时不写 calls、不写 waitFor；act / wait 时 calls 至少一条，只写输入「本次可交易标的」内的标的、每只至多一条，action 只取 buy / sell、allocation 取 less / normal / more、horizon 写 "60m"、stop 写 1–3 条 TradeCondition；wait 还必须写 1–3 条 waitFor。',
       '每条 call 必须写：directionProbability（0–100 的有限数，该标的窗口内方向对的概率）、directionProbabilityBasis（非空，挂 evidence 引用）、confidence（high / medium / low）、confidenceBasis（非空）、basis（人话依据）、evidenceRefIds（至少一条本次快照句柄）。概率与置信度是两件事，各自写依据。',
       '日程事件有发布前预案时，act 的动作 / 投入 / 窗口 / 止损以输入给出的「命中分支预案」为准（止损必须来自预案）；突发或没有预案时按输入事实写。没有可交易标的就不要 act。',

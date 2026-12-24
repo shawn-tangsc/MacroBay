@@ -24,13 +24,13 @@ export const eventTradeProfiles: readonly EventTradeProfile[] = Object.freeze([
     id: 'event-trade-plan',
     kind: 'plan',
     triggerKey: EVENT_TRADE_TRIGGER_KEYS.plan,
-    promptVersion: 'event-trade-plan@1'
+    promptVersion: 'event-trade-plan@2'
   }),
   Object.freeze({
     id: 'event-trade-call',
     kind: 'conclusion',
     triggerKey: EVENT_TRADE_TRIGGER_KEYS.conclusion,
-    promptVersion: 'event-trade-call@1'
+    promptVersion: 'event-trade-call@2'
   }),
   Object.freeze({
     id: 'event-trade-review',

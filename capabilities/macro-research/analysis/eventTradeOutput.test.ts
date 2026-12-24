@@ -240,9 +240,21 @@ describe('event-trade call shape', () => {
     const wait = validCall()
     wait.verdict = 'wait'
     expect(eventTradeCallDefect(wait, ctx)).toBe('shape:event-trade.call-wait-for')
+    const waitEmpty = validCall()
+    waitEmpty.verdict = 'wait'
+    waitEmpty.waitFor = []
+    expect(eventTradeCallDefect(waitEmpty, ctx)).toBe('shape:event-trade.call-wait-for')
     const pass = validCall()
     pass.verdict = 'pass'
     expect(eventTradeCallDefect(pass, ctx)).toBe('shape:event-trade.call-pass-calls')
+    const passEmptyCalls = { ...validCall(), verdict: 'pass', calls: [] }
+    expect(eventTradeCallDefect(passEmptyCalls, ctx)).toBe('shape:event-trade.call-pass-calls')
+    const passWaitFor: Record<string, unknown> = { ...validCall(), verdict: 'pass' }
+    delete passWaitFor.calls
+    passWaitFor.waitFor = []
+    expect(eventTradeCallDefect(passWaitFor, ctx)).toBe('shape:event-trade.call-pass-wait-for')
+    const actWithWaitFor = { ...validCall(), waitFor: [{ kind: 'reading-level', reading: 'macro-research:us-2y-yield:BTC', comparator: 'below', level: 4.2 }] }
+    expect(eventTradeCallDefect(actWithWaitFor, ctx)).toBe('shape:event-trade.call-wait-for-unexpected')
     const outside = validCall()
     ;((outside.calls as Record<string, unknown>[])[0]!).instrument = 'eth'
     expect(eventTradeCallDefect(outside, ctx)).toBe('shape:event-trade.call-instrument')
@@ -269,22 +281,32 @@ describe('event-trade prompts and trigger routing', () => {
   it('builds a prompt with the extension key and per-profile rules', async () => {
     const plan = await buildMacroResearchPrompt(runContext('event-trade.plan'))
     expect(plan.profileId).toBe('event-trade-plan')
-    expect(plan.promptVersion).toBe('event-trade-plan@1')
+    expect(plan.promptVersion).toBe('event-trade-plan@2')
     expect(plan.outputSchemaVersion).toBe(3)
     const planRules = (plan.systemRules ?? []).join('\n')
     expect(planRules).toContain(EVENT_TRADE_EXTENSION_KEYS.plan)
     expect(planRules).toContain('probability')
     expect(planRules).toContain('primary')
     expect(planRules).toContain('不猜公布值')
+    expect(planRules).toContain('突发高影响事件没有预案')
     const call = await buildMacroResearchPrompt(runContext('event-trade.conclusion'))
     expect(call.profileId).toBe('event-trade-call')
+    expect(call.promptVersion).toBe('event-trade-call@2')
     const callRules = (call.systemRules ?? []).join('\n')
     expect(callRules).toContain(EVENT_TRADE_EXTENSION_KEYS.conclusion)
     expect(callRules).toContain('directionProbability')
     expect(callRules).toContain('marketImplied')
+    for (const question of ['新信息是什么', '传导到谁', '市场已经定价了多少', '去还是留', '什么情况下判断会被推翻']) {
+      expect(callRules, `结论档 prompt 缺五问之一：${question}`).toContain(question)
+    }
+    expect(callRules).toContain('whatWouldChangeIt')
+    expect(callRules).toContain('判断要做、执行不了')
+    expect(callRules).toContain('pass` 不写 `calls')
     const review = await buildMacroResearchPrompt(runContext('event-trade.expiry-review'))
     expect(review.profileId).toBe('event-trade-review')
-    expect((review.systemRules ?? []).join('\n')).toContain('correctness')
+    const reviewRules = (review.systemRules ?? []).join('\n')
+    expect(reviewRules).toContain('correctness')
+    expect(reviewRules).toContain('lesson')
     expect(eventTradeProfiles.map(profile => profile.id)).toEqual(['event-trade-plan', 'event-trade-call', 'event-trade-review'])
   })
 
