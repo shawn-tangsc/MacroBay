@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 import { createAnalysisInvocation } from '@platform/ai/analysis-run/run/invocation'
 import { resolveAnalysisAuthorRuntime } from '@platform/ai/agent/capabilities/runtime'
+import { runAgentTaskInBotLane } from './hotTopicsBotLane'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import type { SourceProfileStore } from '@capabilities/data-sources'
@@ -207,13 +208,25 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
     timeoutMs: 90_000,
     buildTaskMessages: buildAnalysisTaskMessages
   })
+  const laneLog = (event: string, fields: Readonly<Record<string, unknown>>) => {
+    input.log?.('warn', event, fields)
+  }
   const askAgent: SquareHotTopicsAskPort = async (messages) => {
-    const result = await hotTopicsInvocation.invokeText({
-      taskId: `square-hot-topics:${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
-      messages: messages.map((message) => ({ role: message.role, content: message.content })),
-      timeoutMs: 90_000
+    const taskId = `square-hot-topics:${Date.now()}-${Math.floor(Math.random() * 1e6)}`
+    // 整段调用包进按青尾 botId 的进程级车道（2026-12-25）：与 ask_bot / 频道应答共用同一把锁，
+    // 同 bot 并发时排队等上一单整段结束，不在中途把会话切走（不退回旧 part）。
+    return runAgentTaskInBotLane({
+      agentId: INTELLIGENCE_MONKEY_FETCH_AGENT_ID,
+      workKey: taskId,
+      log: laneLog
+    }, async () => {
+      const result = await hotTopicsInvocation.invokeText({
+        taskId,
+        messages: messages.map((message) => ({ role: message.role, content: message.content })),
+        timeoutMs: 90_000
+      })
+      return result.ok ? { ok: true, text: result.text } : { ok: false, code: result.errorCode }
     })
-    return result.ok ? { ok: true, text: result.text } : { ok: false, code: result.errorCode }
   }
   // 博主帖 lead 判定归墨尾（2026-12-24 用户定）：与热点/新闻分开的调用身份。
   const bloggerLeadInvocation = createAnalysisInvocation({
@@ -222,12 +235,20 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
     buildTaskMessages: buildAnalysisTaskMessages
   })
   const askDigest: SquareHotTopicsAskPort = async (messages) => {
-    const result = await bloggerLeadInvocation.invokeText({
-      taskId: `monkey-blogger-lead:${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
-      messages: messages.map((message) => ({ role: message.role, content: message.content })),
-      timeoutMs: 90_000
+    const taskId = `monkey-blogger-lead:${Date.now()}-${Math.floor(Math.random() * 1e6)}`
+    // 整段调用包进按墨尾 botId 的进程级车道（2026-12-25）。
+    return runAgentTaskInBotLane({
+      agentId: INTELLIGENCE_MONKEY_DIGEST_AGENT_ID,
+      workKey: taskId,
+      log: laneLog
+    }, async () => {
+      const result = await bloggerLeadInvocation.invokeText({
+        taskId,
+        messages: messages.map((message) => ({ role: message.role, content: message.content })),
+        timeoutMs: 90_000
+      })
+      return result.ok ? { ok: true, text: result.text } : { ok: false, code: result.errorCode }
     })
-    return result.ok ? { ok: true, text: result.text } : { ok: false, code: result.errorCode }
   }
   // lead 判定的「判过即留痕」库（含否），避免同一话题/帖子每轮重复问模型。
   const leadJudgmentStore = (() => {
