@@ -20,18 +20,12 @@ function seeded() {
   const enqueued = { gate: 0, pick: 0 }
   const jobPort: CandidateJobPort = {
     enqueueGate: async () => { enqueued.gate += 1 },
-    enqueuePick: async () => { enqueued.pick += 1 },
     hasInFlightGate: () => false,
     hasPendingGate: () => false,
     claimNextGate: () => null,
     failGate: () => false,
     sweepGateTimeouts: () => 0,
     expireCandidates: () => 0,
-    issuePickPass: (trigger) => store.issuePickPass(trigger),
-    pickableCounts: () => store.pickableCounts(),
-    pickableMainCounts: () => store.pickableMainCounts(),
-    activePickPass: () => store.activePickPass(),
-    invalidatePickPass: (pass) => store.invalidatePickPass(pass)
   }
   setCandidateToolPort(createCandidateToolPort(store))
   setCandidateJobPort(jobPort)
@@ -173,23 +167,6 @@ describe('§9.12 候选卡右键用户点名直起单', () => {
     const empty = pooled(database, store, state, 'direct-empty')
     database.prepare("update we_media_candidate set text = '', url = null where id = ?").run(empty)
     expect(await missing(empty)).toEqual({ ok: false, code: 'unusable' })
-  })
-
-  it('按钮在途 pass 不被直起单读取/消耗；直起单抢先后按钮 pick 失败且 pass 不被消耗', async () => {
-    const { database, store, state } = seeded()
-    const directId = pooled(database, store, state, 'direct-vs-pass')
-    const buttonId = pooled(database, store, state, 'button-other')
-    const pass = store.issuePickPass('user-button')
-    setPostGenerationRunner((request) => {
-      request?.onStart?.(WORK_KEY)
-      return new Promise(() => {})
-    })
-    expect(await createCandidateDirectStart()(directId)).toEqual({ ok: true, code: 'started' })
-    expect(store.activePickPass()).toMatchObject({ pass: pass.pass, trigger: 'user-button' })
-    expect(store.pickCandidates({ pickPass: pass.pass, primaryMaterialId: directId }))
-      .toMatchObject({ ok: false, reason: 'candidate-not-eligible' })
-    expect(store.activePickPass()).toMatchObject({ pass: pass.pass })
-    expect(store.pickCandidates({ pickPass: pass.pass, primaryMaterialId: buttonId })).toMatchObject({ ok: true })
   })
 
   it('runner 未接线→not-wired 不动候选；抛错/未 onStart→failed 回 pooled+unassign 无在编单', async () => {

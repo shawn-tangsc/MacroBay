@@ -43,7 +43,7 @@ function numberOrUndefined(value: number | null | undefined): number | undefined
  */
 export function pickCandidateDirect(
   database: DatabaseSync,
-  input: Readonly<{ candidateId: string }>,
+  input: Readonly<{ candidateId: string; reason?: string }>,
   nowMs: number
 ): CandidateDirectPickResult {
   const candidateId = typeof input.candidateId === 'string' ? input.candidateId.trim() : ''
@@ -89,8 +89,8 @@ export function pickCandidateDirect(
     database.prepare(
       `insert into we_media_candidate_decision (
         candidate_id, kind, from_status, to_status, outcome, reason, decided_by_kind, decided_by, decided_at
-      ) values (?, 'pick', 'pooled', 'picked', 'picked', 'context-menu', 'user', 'user', ?)`
-    ).run(candidateId, nowMs)
+      ) values (?, 'pick', 'pooled', 'picked', 'picked', ?, 'user', 'user', ?)`
+    ).run(candidateId, input.reason ?? 'context-menu', nowMs)
     database.exec('commit')
     return Object.freeze({
       ok: true,

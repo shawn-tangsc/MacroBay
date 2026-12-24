@@ -34,18 +34,12 @@ function mediaPort(): CandidateMediaPort {
 function jobPortOf(store: ReturnType<typeof createPublishBoardStore>, enqueued: { count: number }): CandidateJobPort {
   return {
     enqueueGate: async () => { enqueued.count += 1 },
-    enqueuePick: async () => undefined,
     hasInFlightGate: () => store.inFlightGateId() !== undefined,
     hasPendingGate: () => store.hasPendingGate(),
     claimNextGate: (sessionId) => store.claimNextPendingGate(sessionId),
     failGate: (failure) => store.failGateCandidate(failure),
     sweepGateTimeouts: (timeoutMs) => store.sweepTimedOutGates(timeoutMs),
     expireCandidates: () => store.expireCandidates().expired,
-    issuePickPass: (trigger) => store.issuePickPass(trigger),
-    pickableCounts: () => store.pickableCounts(),
-    pickableMainCounts: () => store.pickableMainCounts(),
-    activePickPass: () => store.activePickPass(),
-    invalidatePickPass: (pass) => store.invalidatePickPass(pass)
   }
 }
 

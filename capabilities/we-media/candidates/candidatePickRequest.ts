@@ -1,58 +1,108 @@
+import { postGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
 import type { PostCandidatePickResult } from '@platform/ai/agent/frameworks/dsh/registerDshIpc'
 
-import { currentCandidateJobPort, type CandidateJobPort } from './candidateJobPorts'
+import {
+  currentPostCandidateSourceReadPort,
+  type PostCandidateSourceReadPort
+} from '../contracts/candidateSourcePort'
+import { startCandidateOrder } from './candidateOrderStart'
+import { currentCandidateToolPort, type CandidateToolPort } from './candidateToolPorts'
+import type { AutoPickCandidate } from '../store/candidateAutoPick'
 
 /**
- * 「生成帖子」按钮的候选挑选请求（2026-12-24 §9.8 / §9.9 方案②；用户手动触发生成）。
- *
- * 判定顺序：端口未接 → not-wired；读两池可作主内容的可挑数（抛错 → unreadable）；两池合计 0 → empty
- * （不签 pass、不入队、不叫醒）；已有上一次用户点击的未用未过期 pass（trigger=user-button）→ busy；
- * 否则入队 `{trigger:'user-button'}` → handed，抛错 → failed。请求本身不签发 pass、不调 wake。
+ * 「生成帖子」按钮（§9.13.3）：按已存 fresh 分数确定性选第一条可用候选并起单。
+ * 不再入队 pick job、不签/不查 pickPass、不 wake AI；同进程单飞锁防连点并发。
+ * 码集 handed（已按评分选定并起单）/busy/empty/unreadable/failed/not-wired。
  */
 export type CandidatePickRequestDeps = Readonly<{
-  port?: CandidateJobPort
+  port?: () => CandidateToolPort | undefined
+  runner?: () => ReturnType<typeof postGenerationRunner>
+  sourcePort?: () => PostCandidateSourceReadPort | undefined
 }>
+
+let inFlight = false
+
+function hotSlugOf(candidate: AutoPickCandidate): string | undefined {
+  if (candidate.sourceRef === undefined || !candidate.sourceRef.startsWith('square-hot-topic:')) return undefined
+  return candidate.sourceRef.slice('square-hot-topic:'.length)
+}
 
 export function createCandidatePickRequest(
   deps: CandidatePickRequestDeps = {}
 ): () => Promise<PostCandidatePickResult> {
   return async () => {
-    const port = deps.port ?? currentCandidateJobPort()
+    if (inFlight) return Object.freeze({ ok: false, code: 'busy' })
+    const port = deps.port?.() ?? currentCandidateToolPort()
     if (port === undefined) {
-      return Object.freeze({ ok: false, code: 'not-wired', detail: 'candidate job port not wired' })
+      return Object.freeze({ ok: false, code: 'not-wired', detail: 'candidates-not-wired' })
     }
-    let mainCounts: Readonly<{ material: number; view: number }>
+    const runner = deps.runner?.() ?? postGenerationRunner()
+    if (runner === undefined) {
+      return Object.freeze({ ok: false, code: 'not-wired', detail: 'runner-not-wired' })
+    }
+    inFlight = true
     try {
-      mainCounts = port.pickableMainCounts()
-    } catch (error) {
-      return Object.freeze({
-        ok: false, code: 'unreadable',
-        detail: error instanceof Error ? error.message : String(error)
-      })
-    }
-    if (mainCounts.material + mainCounts.view === 0) {
+      let candidates: readonly AutoPickCandidate[]
+      try {
+        candidates = port.selectAutoPickCandidates()
+      } catch (error) {
+        return Object.freeze({
+          ok: false, code: 'unreadable',
+          detail: error instanceof Error ? error.message : String(error)
+        })
+      }
+      if (candidates.length === 0) return Object.freeze({ ok: false, code: 'empty' })
+
+      let eligible = candidates
+      let hotUnreadable = false
+      if (candidates.some((candidate) => hotSlugOf(candidate) !== undefined)) {
+        const sourcePort = deps.sourcePort?.() ?? currentPostCandidateSourceReadPort()
+        let board: Awaited<ReturnType<NonNullable<PostCandidateSourceReadPort['readHotTopicBoard']>>> | undefined
+        try {
+          if (sourcePort !== undefined && typeof sourcePort.readHotTopicBoard === 'function') {
+            board = await sourcePort.readHotTopicBoard()
+          }
+        } catch {
+          board = undefined
+        }
+        if (board === undefined || board.state !== 'available' || board.stale === true) {
+          hotUnreadable = true
+          eligible = candidates.filter((candidate) => hotSlugOf(candidate) === undefined)
+        } else {
+          const onBoard = new Set(board.items.map((item) => item.slug))
+          eligible = candidates.filter((candidate) => {
+            const slug = hotSlugOf(candidate)
+            return slug === undefined || onBoard.has(slug)
+          })
+        }
+      }
+      if (eligible.length === 0) {
+        return Object.freeze({ ok: false, code: hotUnreadable ? 'unreadable' : 'empty' })
+      }
+
+      for (const candidate of eligible) {
+        let picked: ReturnType<CandidateToolPort['pickCandidateDirect']>
+        try {
+          picked = port.pickCandidateDirect({ candidateId: candidate.id, reason: 'user-button-score' })
+        } catch (error) {
+          return Object.freeze({
+            ok: false, code: 'failed',
+            detail: error instanceof Error ? error.message : String(error)
+          })
+        }
+        if (!picked.ok) continue
+        const started = await startCandidateOrder({
+          port,
+          candidates: [picked.candidate],
+          rollback: () => { port.rollbackPick({ candidateIds: [picked.candidate.id] }) },
+          runner
+        })
+        if (!started.ok) return Object.freeze({ ok: false, code: 'failed', detail: started.detail })
+        return Object.freeze({ ok: true, code: 'handed' })
+      }
       return Object.freeze({ ok: false, code: 'empty' })
+    } finally {
+      inFlight = false
     }
-    let active: Readonly<{ trigger: string }> | undefined
-    try {
-      active = port.activePickPass()
-    } catch (error) {
-      return Object.freeze({
-        ok: false, code: 'failed',
-        detail: error instanceof Error ? error.message : String(error)
-      })
-    }
-    if (active !== undefined && active.trigger === 'user-button') {
-      return Object.freeze({ ok: false, code: 'busy' })
-    }
-    try {
-      await port.enqueuePick({ trigger: 'user-button' })
-    } catch (error) {
-      return Object.freeze({
-        ok: false, code: 'failed',
-        detail: error instanceof Error ? error.message : String(error)
-      })
-    }
-    return Object.freeze({ ok: true, code: 'handed' })
   }
 }

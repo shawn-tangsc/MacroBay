@@ -8,7 +8,6 @@ import {
   handleSubmitPostCandidate,
   handleListPostCandidateContext
 } from './toolHandlers'
-import { handleListPostCandidates, handlePickPostCandidates } from './pickHandlers'
 
 /**
  * 平台候选工具外壳（`postCandidateTools.ts`）与 we-media handler 的唯一接线点。
@@ -21,8 +20,6 @@ export function wireCandidateToolPorts(): void {
     read: handleReadPostCandidate,
     decide: handleDecidePostCandidate,
     retry: handleRetryPostCandidate,
-    list: handleListPostCandidates,
-    pick: handlePickPostCandidates,
     context: handleListPostCandidateContext
   })
 }

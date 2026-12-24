@@ -106,12 +106,8 @@ describe('启动对账：空壳在编稿', () => {
       if (!decision.ok) throw new Error(decision.reason)
       return id
     })()
-    const pass = store.issuePickPass('gate-accept')
-    const moved = store.pickCandidates({ pickPass: pass.pass, primaryMaterialId: back })
-    expect(moved.ok).toBe(true)
-    const pass2 = store.issuePickPass('gate-accept')
-    const moved2 = store.pickCandidates({ pickPass: pass2.pass, primaryMaterialId: expiring })
-    expect(moved2.ok).toBe(true)
+    expect(store.pickCandidateDirect({ candidateId: back }).ok).toBe(true)
+    expect(store.pickCandidateDirect({ candidateId: expiring }).ok).toBe(true)
     store.openPostForCandidate({ id: 'postgen:shell', originRef: back })
     expect(store.attachPickedPost({ postId: 'postgen:shell', candidateIds: [back, expiring] })).toBe(2)
     state.now = NOW + 3 * HOUR

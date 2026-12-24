@@ -8,7 +8,6 @@ export type CandidateContextSection = (typeof CANDIDATE_CONTEXT_SECTIONS)[number
 export type CandidateContextInput = Readonly<{
   gateSessionId?: string
   candidateId?: string
-  pickPass?: string
   section?: CandidateContextSection
   cursor?: string
   limit?: number
@@ -76,7 +75,7 @@ export type CandidateContextSections = Readonly<{
 export type CandidateContextResult =
   | Readonly<{
       ok: true
-      mode: 'gate' | 'pick'
+      mode: 'gate'
       self?: CandidateContextSelf
       sections: CandidateContextSections
       /** §9.11 当前热点榜（handler 顶层附加；不放进分页 sections、不经候选池过滤）。 */
@@ -84,7 +83,7 @@ export type CandidateContextResult =
     }>
   | Readonly<{
       ok: false
-      reason: 'invalid-shape' | 'not-found' | 'conflict' | 'session-mismatch' | 'pass-missing' | 'pass-used' | 'pass-expired'
+      reason: 'invalid-shape' | 'not-found' | 'conflict' | 'session-mismatch'
       currentStatus?: CandidateStatus
       detail?: string
     }>

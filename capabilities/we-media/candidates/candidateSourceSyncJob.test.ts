@@ -34,18 +34,12 @@ function seeded() {
   const enqueued = { gate: 0 }
   const jobPort: CandidateJobPort = {
     enqueueGate: async () => { enqueued.gate += 1 },
-    enqueuePick: async () => undefined,
     hasInFlightGate: () => store.inFlightGateId() !== undefined,
     hasPendingGate: () => store.hasPendingGate(),
     claimNextGate: (sessionId) => store.claimNextPendingGate(sessionId),
     failGate: (failure) => store.failGateCandidate(failure),
     sweepGateTimeouts: (timeoutMs) => store.sweepTimedOutGates(timeoutMs),
     expireCandidates: () => store.expireCandidates().expired,
-    issuePickPass: (trigger) => store.issuePickPass(trigger),
-    pickableCounts: () => store.pickableCounts(),
-    pickableMainCounts: () => store.pickableMainCounts(),
-    activePickPass: () => store.activePickPass(),
-    invalidatePickPass: (pass) => store.invalidatePickPass(pass)
   }
   setCandidateToolPort(createCandidateToolPort(store))
   setCandidateJobPort(jobPort)

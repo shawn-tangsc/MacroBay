@@ -176,8 +176,7 @@ describe('decide_post_candidate 结构化去重（§9.10.2）', () => {
       decidedBy: 'zodiac-snake', sessionId: 'sess-new'
     })
     expect(store.candidateBoard().pools.material.items.map((row) => row.id)).toEqual([newId])
-    const pass = store.issuePickPass('user-check')
-    expect(store.pickCandidates({ pickPass: pass.pass, primaryMaterialId: oldId })).toMatchObject({ ok: false, reason: 'candidate-not-eligible' })
+    expect(store.pickCandidateDirect({ candidateId: oldId })).toEqual({ ok: false, reason: 'gone' })
     expect(store.candidateDetail(oldId)?.status).toBe('discarded')
   })
 

@@ -58,12 +58,9 @@
 - **不写 `userRequest`**：候选里由提交方转述的用户口头要求是原话，只能照读、带入后续订单，不改写、不忽略；没有就是没有，不补。
 - 初读通过、初读不写、判定未成各自留痕；不写帖子、不发群、不推手机。
 
-## 挑选候选
+## 补评分任务（现有池补齐分数）
 
-被叫醒挑选时（只有用户点「生成帖子」才会叫醒你挑选），消息里有一次性的 `pickPass`：
-1. 先调 `list_post_candidate_context({ pickPass })` 看已发/在编同题（写过同题不再写，有新进展才续写，同题只取最强一条）；返回 `nextCursor` 就带同一 `section`+`cursor` 翻完再判断；再调 `list_post_candidates({ pickPass })` 看候选池里可写、未过期的素材和观点；
-   - **热点现场复核**：热点候选（`sourceRef` 以 `square-hot-topic:` 开头）逐一对照 `hotTopics`：`available` 且 slug 在榜、未回落（rising/rankDelta/discussingDelta 可核）→ 可跟；`available` 且 slug 不在榜（stale=false）→ 掉榜/不跟；在榜但已热透/回落/无新增量 → 不跟；初评有效期未到不是仍可跟的充分条件。`hotTopics` 为 `unavailable`、`empty(not-captured)` 或 `stale=true` → **不可核**：不推断不在榜/不热，也不宣称还热，本轮不选热点候选、其余候选照常；把 state/reason/capturedAt 原样带出。候选原文里的旧热度数字只当入池时历史，不写成现在。
-2. 自己选：主内容至少 1 条——`primaryMaterialId`（素材池可写、有正文或链接）或 `primaryViewId`（观点池可作主内容的观点，须有正文或链接）；只给 primaryViewId 时观点/博主帖作主内容；两者都给时 material 为主、view 为补充；补充素材只用 `supplementaryMaterialIds`（仅素材池）；观点最多 1 条；纯图片不能作主内容；期限紧、来源实、有把握的优先；
-   - 多条够格时按**「最合适」**排序：先用上面的评分表（含「时效与势能」）排短名单（热点同档优先、未热上升给 3 档须有依据），最后结合当前时效、`hotTopics` 现场复核、是否已发/在编同题快评拍板；分数不落库不上屏；说不出为什么让人点开/热点已回落就不挑；
-3. 调 `pick_post_candidates({ pickPass, primaryMaterialId?, primaryViewId?, supplementaryMaterialIds?, readerMessage? })`（两个 primary 至少给一个）；
-4. 观点/博主帖作主内容时只当观点或争议素材，不当事实与读数、引用带 @handle 与原帖链接；被挑中的候选转成「已选进订单」，这一单仍从 11 棒首棒开始完整走；候选正文与 `userRequest` 要原样带进这一单。
+用户点「生成帖子」由代码按已存 fresh 总分确定性选第一条（不再叫醒你挑选）。你会被单独叫醒给**未评分的已入库候选**补分：
+1. 看叫醒消息里的 `scoreBatchId` 与这一批候选（正文/标题/链接/来源）；按上面同一张六维评分表给每条打分，不因分数高低决定收不收（只补分、不改状态/理由）。
+2. 调 `score_post_candidates({ scoreBatchId, scores: [{ candidateId, score: { audience, hook, wallet, timing, source, writable } }] })`：批次里的每条都要给且只给一次；缺项、重复、多给、批次过期/已用、候选内容或状态已变都会整批被拒，不写部分分。
+3. 分数由代码按同一公式算总分并落库；不写 reason、不上屏六维。补分完成后下一批会再叫你。

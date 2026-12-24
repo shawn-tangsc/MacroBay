@@ -348,12 +348,11 @@ export async function handleRetryPostCandidate(
   return result
 }
 
-/** `list_post_candidate_context`（§9.10.1）：初评（gateSessionId+candidateId）或挑选（pickPass）只读同题上下文。 */
+/** `list_post_candidate_context`（§9.10.1）：初评（gateSessionId+candidateId）只读同题上下文。 */
 export async function handleListPostCandidateContext(raw: unknown): Promise<unknown> {
   const input = recordOf(raw)
   const gateSessionId = textOf(input.gateSessionId) ?? textOf(input.sessionId)
   const candidateId = textOf(input.candidateId)
-  const pickPass = textOf(input.pickPass)
   let section: CandidateContextSection | undefined
   if (input.section !== undefined) {
     if (typeof input.section !== 'string' || !(CANDIDATE_CONTEXT_SECTIONS as readonly string[]).includes(input.section)) {
@@ -376,7 +375,6 @@ export async function handleListPostCandidateContext(raw: unknown): Promise<unkn
   const contextInput: CandidateContextInput = Object.freeze({
     ...(gateSessionId === undefined ? {} : { gateSessionId }),
     ...(candidateId === undefined ? {} : { candidateId }),
-    ...(pickPass === undefined ? {} : { pickPass }),
     ...(section === undefined ? {} : { section }),
     ...(cursor === undefined ? {} : { cursor }),
     ...(limit === undefined ? {} : { limit })

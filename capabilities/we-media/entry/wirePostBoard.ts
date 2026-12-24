@@ -11,8 +11,7 @@ import { createCandidateReader, setCandidateReader } from '../contracts/candidat
 import { createCandidateToolPort, setCandidateToolPort } from '../candidates/candidateToolPorts'
 import { setCandidateJobPort } from '../candidates/candidateJobPorts'
 import { createCandidateMediaPort, setCandidateMediaPort } from '../candidates/candidateMedia'
-import { WE_MEDIA_CANDIDATE_GATE_JOB, WE_MEDIA_CANDIDATE_PICK_JOB } from '../contracts/candidateJobIds'
-import { candidatePickJobDefinition } from '../candidates/candidateJobSchedule'
+import { WE_MEDIA_CANDIDATE_GATE_JOB } from '../contracts/candidateJobIds'
 import { setPublishChannelPostRecordHook } from '@platform/desktop/main/mcp/tools/publishChannelPostTool'
 import { setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
 import { postGenerationSenderHeadOf } from '../workflow/postGenerationNotifier'
@@ -150,26 +149,12 @@ export function wirePostBoard(input: Readonly<{
     ? undefined
     : {
         enqueueGate: async () => { await input.jobRuntime!.enqueueManual(WE_MEDIA_CANDIDATE_GATE_JOB) },
-        enqueuePick: async (payload) => {
-          // 平台 enqueueManual 不收 payload；用户点击这条走 enqueueDefinition（带 payload、用户动作不静默）。
-          const definition = candidatePickJobDefinition()
-          const jobDefinition = { ...definition, payload: { ...definition.payload, ...(payload ?? {}) } }
-          await input.jobRuntime!.enqueueDefinition(
-            jobDefinition,
-            { bypassStartupQuiet: true }
-          )
-        },
         hasInFlightGate: () => board.inFlightGateId() !== undefined,
         hasPendingGate: () => board.hasPendingGate(),
         claimNextGate: (sessionId) => board.claimNextPendingGate(sessionId),
         failGate: (failure) => board.failGateCandidate(failure),
         sweepGateTimeouts: (timeoutMs) => board.sweepTimedOutGates(timeoutMs),
         expireCandidates: () => board.expireCandidates().expired,
-        issuePickPass: (trigger) => board.issuePickPass(trigger),
-        pickableCounts: () => board.pickableCounts(),
-        pickableMainCounts: () => board.pickableMainCounts(),
-        activePickPass: () => board.activePickPass(),
-        invalidatePickPass: (pass) => board.invalidatePickPass(pass),
         ...(input.log === undefined ? {} : { log: input.log })
       })
   // 候选图片/链接读取端口：图片落 we-media 专属的 contentAddressedBlobs 目录；链接走平台 publicPageReader。

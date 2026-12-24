@@ -16,7 +16,6 @@ import {
   type CandidateContextSelf
 } from '../contracts/candidateContext'
 import { readCandidateBoard, readCandidateDetail } from './candidateRead'
-import { checkPickPass } from './candidatePick'
 import { gateStateOf } from './candidateGate'
 
 type AnyCursor =
@@ -73,16 +72,8 @@ export function readCandidateContext(
 ): CandidateContextResult {
   const gateSessionId = input.gateSessionId
   const candidateId = input.candidateId
-  const pickPass = input.pickPass
-  const hasGate = gateSessionId !== undefined || candidateId !== undefined
-  if (hasGate && pickPass !== undefined) {
-    return Object.freeze({ ok: false, reason: 'invalid-shape', detail: 'auth' })
-  }
-  if (hasGate && (gateSessionId === undefined || candidateId === undefined)) {
+  if (gateSessionId === undefined || candidateId === undefined) {
     return Object.freeze({ ok: false, reason: 'invalid-shape', detail: 'gate-auth-required' })
-  }
-  if (!hasGate && pickPass === undefined) {
-    return Object.freeze({ ok: false, reason: 'invalid-shape', detail: 'auth-required' })
   }
   if (input.section !== undefined && !CANDIDATE_CONTEXT_SECTIONS.includes(input.section)) {
     return Object.freeze({ ok: false, reason: 'invalid-shape', detail: 'section' })
@@ -98,10 +89,9 @@ export function readCandidateContext(
     limit = Math.min(input.limit, CANDIDATE_CONTEXT_MAX_LIMIT)
   }
 
-  let mode: 'gate' | 'pick'
+  const mode: 'gate' = 'gate'
   let self: CandidateContextSelf | undefined
-  if (hasGate) {
-    mode = 'gate'
+  {
     const detail = readCandidateDetail(database, candidateId!, nowMs)
     if (detail === null) return Object.freeze({ ok: false, reason: 'not-found' })
     const gate = gateStateOf(database, candidateId!)
@@ -121,18 +111,11 @@ export function readCandidateContext(
       providerLabel: detail.providerLabel,
       enteredAt: detail.enteredAt
     })
-  } else {
-    mode = 'pick'
-    const pass = pickPass ?? ''
-    const failure = checkPickPass(database, pass, nowMs)
-    if (failure !== undefined) return Object.freeze({ ok: false, reason: failure })
   }
 
   const requested: CandidateContextSection[] = input.section !== undefined
     ? [input.section]
-    : mode === 'gate'
-      ? ['pool', 'active', 'published']
-      : ['active', 'published']
+    : ['pool', 'active', 'published']
 
   const sections: Record<string, CandidateContextPage<unknown>> = {}
 

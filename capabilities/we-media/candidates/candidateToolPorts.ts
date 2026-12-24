@@ -10,12 +10,8 @@ import type {
   CandidateSubmitResult
 } from '../contracts/candidateWrite'
 import { requestCandidateGate } from './candidateJobPorts'
-import type {
-  CandidatePickMoveInput,
-  CandidatePickMoveResult,
-  CandidatePickableResult
-} from '../store/candidatePick'
 import type { CandidateDirectPickResult } from '../store/candidateDirectPick'
+import type { AutoPickCandidate } from '../store/candidateAutoPick'
 
 /** 候选工具（S3）用到的唯一写口/读口；由 `wirePostBoard` 在打开帖子库后接线。 */
 export type CandidateToolPort = Readonly<{
@@ -27,16 +23,14 @@ export type CandidateToolPort = Readonly<{
   candidateContext: (input: CandidateContextInput) => CandidateContextResult
   /** 候选当前状态与初读会话（read/decide 只认本次会话的待初读候选）。 */
   gateStateOf: (candidateId: string) => Readonly<{ status: CandidateStatus; gateSessionId?: string }> | undefined
-  /** S4：凭 pass 列出两池可挑候选。 */
-  pickableCandidates: (pickPass: string) => CandidatePickableResult
-  /** S4：校验 + 消耗 pass + 逐条 CAS pooled→picked。 */
-  pickCandidates: (input: CandidatePickMoveInput) => CandidatePickMoveResult
   /** §9.12：候选卡右键用户点名直起单（不读不写 pickPass）。 */
-  pickCandidateDirect: (input: Readonly<{ candidateId: string }>) => CandidateDirectPickResult
+  pickCandidateDirect: (input: Readonly<{ candidateId: string; reason?: string }>) => CandidateDirectPickResult
+  /** §9.13.3：按钮按分自动挑选的唯一排序读口。 */
+  selectAutoPickCandidates: () => readonly AutoPickCandidate[]
   attachPickedPost: (input: Readonly<{ postId: string; candidateIds: readonly string[] }>) => number
   openPostForCandidate: (input: Readonly<{ id: string; originRef: string }>) => 'opened' | 'existing'
   releasePickedCandidatesByPost: (postId: string) => number
-  rollbackPick: (input: Readonly<{ pass?: string; candidateIds: readonly string[] }>) => number
+  rollbackPick: (input: Readonly<{ candidateIds: readonly string[] }>) => number
   closePostWithoutPublish: (input: Readonly<{ postId: string; state: 'discarded' }>) => 'updated' | 'absent'
 }>
 
@@ -66,7 +60,7 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
     },
     decideCandidate: (input) => {
       const result = port.decideCandidate(input)
-      // 入池只进池：绝不自动入队挑选、不签 pass、不叫醒、不生成（用户 12-24：生成必须手动触发）。
+      // 入池只进池：不自动挑选/叫醒/生成（生成必须用户手动触发）。
       if (result.ok) requestCandidateGate()
       return result
     },
@@ -78,9 +72,8 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
     candidateDetail: (id) => port.candidateDetail(id),
     candidateContext: (input) => port.candidateContext(input),
     gateStateOf: (candidateId) => port.gateStateOf(candidateId),
-    pickableCandidates: (pickPass) => port.pickableCandidates(pickPass),
-    pickCandidates: (input) => port.pickCandidates(input),
     pickCandidateDirect: (input) => port.pickCandidateDirect(input),
+    selectAutoPickCandidates: () => port.selectAutoPickCandidates(),
     attachPickedPost: (input) => port.attachPickedPost(input),
     openPostForCandidate: (input) => port.openPostForCandidate(input),
     releasePickedCandidatesByPost: (postId) => port.releasePickedCandidatesByPost(postId),

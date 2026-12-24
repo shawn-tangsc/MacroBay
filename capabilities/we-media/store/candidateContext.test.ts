@@ -118,9 +118,7 @@ describe('初评/挑选同题上下文 readCandidateContext（§9.10.1）', () =
       .toMatchObject({ ok: false, reason: 'not-found' })
     expect(store.candidateContext({ gateSessionId: 'sess-gate', candidateId: longMaterial }))
       .toMatchObject({ ok: false, reason: 'conflict', currentStatus: 'pooled' })
-    expect(store.candidateContext({ gateSessionId: 'sess-gate', candidateId: self, pickPass: 'both' }))
-      .toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'auth' })
-    expect(store.candidateContext({})).toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'auth-required' })
+    expect(store.candidateContext({})).toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'gate-auth-required' })
     expect(store.candidateContext({ gateSessionId: 'sess-gate' })).toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'gate-auth-required' })
   })
 
@@ -189,31 +187,7 @@ describe('初评/挑选同题上下文 readCandidateContext（§9.10.1）', () =
       .toMatchObject({ ok: true, sections: { pool: { total: 3 } } })
   })
 
-  it('pick 模式：pass 校验（缺/已用/过期）；默认只回 active+published，显式 section=pool 可取紧凑池；不返回凭据', () => {
-    const { store, state } = seeded()
-    accept(store, state, 'pick-pool', { text: '可用于挑选' })
-    post(store, state, 'pick-pub', 'published', '已发', '已发正文')
-    const pass = store.issuePickPass('user-button')
-    const out = store.candidateContext({ pickPass: pass.pass })
-    expect(out.ok).toBe(true)
-    if (!out.ok) return
-    expect(out.mode).toBe('pick')
-    expect(out.self).toBeUndefined()
-    expect(out.sections.pool).toBeUndefined()
-    expect(out.sections.active?.total).toBe(0)
-    expect(out.sections.published?.total).toBe(1)
-    expect(JSON.stringify(out)).not.toContain(pass.pass)
-    const explicit = store.candidateContext({ pickPass: pass.pass, section: 'pool' })
-    expect(explicit).toMatchObject({ ok: true, mode: 'pick', sections: { pool: { total: 1 } } })
-    expect(store.candidateContext({ pickPass: 'missing' })).toMatchObject({ ok: false, reason: 'pass-missing' })
-    store.invalidatePickPass(pass.pass)
-    expect(store.candidateContext({ pickPass: pass.pass })).toMatchObject({ ok: false, reason: 'pass-used' })
-    const pass2 = store.issuePickPass('user-button')
-    state.now += 31 * 60_000
-    expect(store.candidateContext({ pickPass: pass2.pass })).toMatchObject({ ok: false, reason: 'pass-expired' })
-  })
-
-  it('handler 形状校验与鉴权走同一端口：section/limit 非法、无鉴权、pickPass 透传', async () => {
+  it('handler 形状校验与鉴权走同一端口：section/limit 非法、无鉴权', async () => {
     const { store, state } = seeded()
     accept(store, state, 'h-pool', { text: '素材' })
     const self = submit(store, state, 'h-self', { text: '待读' })
@@ -222,10 +196,7 @@ describe('初评/挑选同题上下文 readCandidateContext（§9.10.1）', () =
     await expect(handleListPostCandidateContext({
       gateSessionId: 'sess-h', candidateId: self, section: 'pool', limit: 1
     })).resolves.toMatchObject({ ok: true, mode: 'gate', sections: { pool: { total: 1 } } })
-    await expect(handleListPostCandidateContext({})).resolves.toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'auth-required' })
-    await expect(handleListPostCandidateContext({
-      gateSessionId: 'sess-h', candidateId: self, pickPass: 'x'
-    })).resolves.toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'auth' })
+    await expect(handleListPostCandidateContext({})).resolves.toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'gate-auth-required' })
     await expect(handleListPostCandidateContext({ gateSessionId: 'sess-h', candidateId: self, section: 'nope' }))
       .resolves.toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'section' })
     await expect(handleListPostCandidateContext({ gateSessionId: 'sess-h', candidateId: self, limit: '5' }))
@@ -258,22 +229,20 @@ describe('初评/挑选同题上下文 readCandidateContext（§9.10.1）', () =
     expect(JSON.stringify(available)).not.toContain('sess-hot')
 
     registerPostCandidateSourceReadPort(portOf(async () => ({ state: 'empty', cause: 'not-captured' })))
-    await expect(handleListPostCandidateContext({ pickPass: 'p' })).resolves.toMatchObject({ ok: false, reason: 'pass-missing' })
-    // pick 模式注册一个可用 pass，确认 empty 原样返回不转空。
-    const pass = store.issuePickPass('user-button')
-    await expect(handleListPostCandidateContext({ pickPass: pass.pass }))
-      .resolves.toMatchObject({ ok: true, mode: 'pick', hotTopics: { state: 'empty', cause: 'not-captured' } })
+    // empty 原样返回不转空。
+    await expect(handleListPostCandidateContext({ gateSessionId: 'sess-hot', candidateId: self, section: 'pool' }))
+      .resolves.toMatchObject({ ok: true, mode: 'gate', hotTopics: { state: 'empty', cause: 'not-captured' } })
     registerPostCandidateSourceReadPort(portOf(async () => ({ state: 'available', capturedAt: '2026-12-24T10:00:00.000Z', stale: true, items: [] })))
-    await expect(handleListPostCandidateContext({ pickPass: pass.pass }))
+    await expect(handleListPostCandidateContext({ gateSessionId: 'sess-hot', candidateId: self, section: 'pool' }))
       .resolves.toMatchObject({ ok: true, hotTopics: { state: 'available', stale: true } })
     registerPostCandidateSourceReadPort(portOf(async () => { throw new Error('hot-db-down') }))
-    await expect(handleListPostCandidateContext({ pickPass: pass.pass }))
+    await expect(handleListPostCandidateContext({ gateSessionId: 'sess-hot', candidateId: self, section: 'pool' }))
       .resolves.toMatchObject({ ok: true, hotTopics: { state: 'unavailable', reason: 'hot-db-down' } })
     registerPostCandidateSourceReadPort(portOf(undefined))
-    await expect(handleListPostCandidateContext({ pickPass: pass.pass }))
+    await expect(handleListPostCandidateContext({ gateSessionId: 'sess-hot', candidateId: self, section: 'pool' }))
       .resolves.toMatchObject({ ok: true, hotTopics: { state: 'unavailable', reason: 'hot-topic-reader-unwired' } })
     registerPostCandidateSourceReadPort(undefined)
-    await expect(handleListPostCandidateContext({ pickPass: pass.pass }))
+    await expect(handleListPostCandidateContext({ gateSessionId: 'sess-hot', candidateId: self, section: 'pool' }))
       .resolves.toMatchObject({ ok: true, hotTopics: { state: 'unavailable', reason: 'hot-topic-reader-unwired' } })
   })
 })

@@ -21,7 +21,6 @@ import {
   CANDIDATE_SOURCE_SYNC_INTERVAL_MS,
   WE_MEDIA_CANDIDATE_EXPIRY_JOB,
   WE_MEDIA_CANDIDATE_GATE_JOB,
-  WE_MEDIA_CANDIDATE_PICK_JOB,
   WE_MEDIA_CANDIDATE_SOURCE_SYNC_JOB
 } from './contracts/candidateJobIds'
 export { weMediaNotificationEvents } from './notifications/events'
@@ -91,14 +90,6 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
       timeoutMs: 60_000
     }),
     Object.freeze({
-      id: WE_MEDIA_CANDIDATE_PICK_JOB,
-      title: Object.freeze({ 'zh-CN': '候选挑选', 'en-US': 'Candidate pick' }),
-      audience: 'internal' as const,
-      trigger: Object.freeze({ kind: 'manual' as const }),
-      handler: Object.freeze({ module: './candidates/candidatePickJob.ts', export: 'handleCandidatePickJob' }),
-      timeoutMs: 60_000
-    }),
-    Object.freeze({
       id: WE_MEDIA_CANDIDATE_SOURCE_SYNC_JOB,
       title: Object.freeze({ 'zh-CN': '候选来源同步', 'en-US': 'Candidate source sync' }),
       audience: 'internal' as const,
@@ -122,10 +113,7 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
     Object.freeze({ id: 'get_post_candidate', access: 'public' as const }),
     Object.freeze({ id: 'read_post_candidate', access: 'public' as const }),
     Object.freeze({ id: 'list_post_candidate_context', access: 'public' as const }),
-    Object.freeze({ id: 'decide_post_candidate', access: 'public' as const }),
-    /** S4 挑选工具名（平台 `postCandidateTools.ts` 持有 schema；仅用于角色 tools 解析）。 */
-    Object.freeze({ id: 'list_post_candidates', access: 'public' as const }),
-    Object.freeze({ id: 'pick_post_candidates', access: 'public' as const })
+    Object.freeze({ id: 'decide_post_candidate', access: 'public' as const })
   ]),
   /**
    * 殿里点巳蛇头像打开「巳蛇 · 新闻编辑部」（2026-12-22 23:02 用户改入口：不走左侧主菜单）。

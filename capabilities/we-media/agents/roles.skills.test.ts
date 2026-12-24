@@ -25,13 +25,14 @@ describe('巳蛇候选初读技能与工具提示', () => {
     expect(weMediaLeadRole.skillIds).toContain('publish-candidate-gate-skill-v1')
     expect(weMediaLeadRole.tools).toEqual(expect.arrayContaining([
       'read_post_candidate', 'decide_post_candidate', 'get_post_candidate',
-      'list_post_candidate_context', 'list_post_candidates', 'pick_post_candidates'
+      'list_post_candidate_context'
     ]))
+    expect(weMediaLeadRole.tools).not.toContain('list_post_candidates')
+    expect(weMediaLeadRole.tools).not.toContain('pick_post_candidates')
     for (const deputy of weMediaDeputyRoles) {
       expect(deputy.skillIds).not.toContain('publish-candidate-gate-skill-v1')
       expect(deputy.tools).not.toContain('read_post_candidate')
-      expect(deputy.tools).not.toContain('list_post_candidates')
-      expect(deputy.tools).not.toContain('pick_post_candidates')
+      expect(deputy.tools).not.toContain('list_post_candidate_context')
     }
   })
 
@@ -128,14 +129,12 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     expect(review).toContain('不得以「无申猴判读」判不过')
   })
 
-  it('publish-candidate-gate 抽调说明按方案②：primaryMaterialId?/primaryViewId? 至少一个，观点可作主内容', () => {
+  it('AI 挑选路径已退休：技能不再要求 pick_post_candidates / list_post_candidates，补评分任务在技能内', () => {
     const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
-    expect(gate).toContain('pick_post_candidates({ pickPass, primaryMaterialId?, primaryViewId?, supplementaryMaterialIds?, readerMessage? })')
-    expect(gate).toContain('两个 primary 至少给一个')
-    expect(gate).toContain('只给 primaryViewId')
-    expect(gate).toContain('只当观点或争议素材')
-    expect(gate).toContain('@handle')
-    expect(gate).not.toContain('至少 1 条主素材')
+    expect(gate).not.toContain('pick_post_candidates')
+    expect(gate).not.toContain('list_post_candidates')
+    expect(gate).not.toContain('pickPass')
+    expect(gate).toContain('score_post_candidates')
   })
 
   it('§9.10 提示词：评分表/最合适/同题三层与 context 提示在技能/唤醒里，代码不做分数或语义去重', () => {
@@ -143,7 +142,7 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     for (const phrase of [
       '评分表', '受众面 25', '爆点强度 25', '钱包相关 20', '时效与势能 15', '来源硬度 10', '可写度 5',
       '≥85 首选', '70–84 能写', '55–69 备选', '<55 不建议', '最合适', 'list_post_candidate_context',
-      'duplicateOf', 'supersedesId', '已发或在编同题不再写', 'hotTopics', '现场复核', '不可核',
+      'duplicateOf', 'supersedesId', '已发或在编同题不再写', 'hotTopics',
       '结构化指针只能同池', 'nextCursor', '翻页', '浏览量跃升'
     ]) expect(gate).toContain(phrase)
     expect(gate).not.toContain('讨论量')
@@ -151,10 +150,6 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     const gateWake = readFileSync(resolve(here, '../candidates/candidateGateJob.ts'), 'utf8')
     expect(gateWake).toContain('list_post_candidate_context({ gateSessionId, candidateId })')
     expect(gateWake).toContain('hotTopics')
-    const pickWake = readFileSync(resolve(here, '../candidates/candidatePickJob.ts'), 'utf8')
-    expect(pickWake).toContain('list_post_candidate_context({ pickPass })')
-    expect(pickWake).toContain('最合适')
-    expect(pickWake).toContain('hotTopics')
     const write = readFileSync(resolve(here, '../store/candidateWrite.ts'), 'utf8')
     expect(write).toContain('normalizeCandidateUrl')
     expect(write).toContain('normalizeCandidateTitle')
@@ -164,7 +159,6 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
   it('三个单人 wake 入口只经平台 wakeDshBotByName，不自己造 send/new-part（fresh-part 收口归平台）', () => {
     for (const path of [
       '../candidates/candidateGateJob.ts',
-      '../candidates/candidatePickJob.ts',
       '../workflow/postGenerationRevisionWake.ts'
     ]) {
       const source = readFileSync(resolve(here, path), 'utf8')

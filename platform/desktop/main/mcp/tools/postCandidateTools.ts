@@ -44,12 +44,6 @@ export const CANDIDATE_TOOL_NAMES = Object.freeze([
   'retry_post_candidate'
 ] as const)
 
-/** S4 挑选两把（只有拿到唤醒消息里 pickPass 的巳蛇能用；pickPass 一次性、TTL 由 we-media 校验）。 */
-export const CANDIDATE_PICK_TOOL_NAMES = Object.freeze([
-  'list_post_candidates',
-  'pick_post_candidates'
-] as const)
-
 /** 候选工具未接线（能力没启动 / 帖子库没打开）时的固定话，模型照此如实说，不编。 */
 export const CANDIDATE_TOOLS_NOT_WIRED = '候选工具未接线（候选能力没启动或帖子库没打开），现在不能提交或查询；请如实说未接线，不要编结果。'
 
@@ -67,9 +61,6 @@ export type PostCandidateToolPorts = Readonly<{
   context?: (input: unknown) => Promise<unknown> | unknown
   decide: (input: unknown, context: CandidateToolContext) => Promise<unknown> | unknown
   retry: (input: unknown) => Promise<unknown> | unknown
-  /** S4：`list_post_candidates` / `pick_post_candidates` 的业务 handler；未注册时工具如实回未接线。 */
-  list?: (input: unknown) => Promise<unknown> | unknown
-  pick?: (input: unknown) => Promise<unknown> | unknown
 }>
 
 let ports: PostCandidateToolPorts | null = null
@@ -261,10 +252,10 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
     {
       name: 'list_post_candidate_context',
       description:
-        '初评/挑选看同题线索（只读）：gate 模式带 gateSessionId+candidateId（本次待初读候选），'
-        + '挑选模式带 pickPass。返回当前池（已入库可写未过期）、在编/审中、已发单的紧凑条目'
+        '初评看同题线索（只读）：带 gateSessionId+candidateId（本次待初读候选）。'
+        + '返回当前池（已入库可写未过期）、在编/审中、已发单的紧凑条目'
         + '（标题、来源、链接、id、状态、正文前 160 字）；不返回全文、图片/链接正文或凭据。'
-        + '省略 section 时 gate 回池+在编+已发、pick 回在编+已发；默认一页 50、上限 100；返回 nextCursor 时带同一 section+cursor 继续翻页直到没有（至少把可能同题的池内候选翻完），不能只看第一页。'
+        + '省略 section 时回池+在编+已发；默认一页 50、上限 100；返回 nextCursor 时带同一 section+cursor 继续翻页直到没有（至少把可能同题的池内候选翻完），不能只看第一页。'
         + '同不同题由你判断，代码不按关键词/相似度筛选。',
       inputSchema: {
         type: 'object',
@@ -272,7 +263,6 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
           gateSessionId: { type: 'string', description: '初读会话 id（gate 模式必带，与 candidateId 配对）' },
           sessionId: { type: 'string', description: '旧参数名（兼容期保留，等同 gateSessionId）' },
           candidateId: { type: 'string', description: '当前待初读候选 id（gate 模式必带）' },
-          pickPass: { type: 'string', description: '挑选凭据（pick 模式必带；与 gateSessionId/candidateId 二选一）' },
           section: { type: 'string', enum: ['pool', 'active', 'published'], description: '要翻页的区；省略时按模式返回默认区第一页' },
           cursor: { type: 'string', description: '上一页 nextCursor（须同时给 section）' },
           limit: { type: 'number', description: '每页条数，默认 50、上限 100' }
@@ -339,56 +329,6 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
         required: ['candidateId']
       },
       call: async (raw: unknown) => await call('retry_post_candidate', ports?.retry, raw)
-    },
-    {
-      name: 'list_post_candidates',
-      description:
-        '挑选用（需要 pickPass）：列出两池里当前可挑的候选（已入池、可写、未过期），含编号/池/标题/正文/提供方/有效期状态/入池时刻与计数。'
-        + 'pickPass 用唤醒消息里给的那一个（一次性、有有效期）；只读，不含图片字节、链接正文与初读理由。',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          pickPass: { type: 'string', description: '挑选凭据（唤醒消息里给的 pickPass）' }
-        },
-        required: ['pickPass']
-      },
-      call: async (raw: unknown) => {
-        const handler = ports?.list
-        deps.log?.('candidate-tool-called', { name: 'list_post_candidates', wired: handler !== undefined })
-        return handler === undefined
-          ? notWired()
-          : await callPort(handler, raw, {})
-      }
-    },
-    {
-      name: 'pick_post_candidates',
-      description:
-        '挑选并起单（需要 pickPass）：主内容由 primaryMaterialId 或 primaryViewId 至少给一个；两者都给时 material 主、view 补充；只给 primaryViewId 时观点作主内容（只当观点、不当事实与读数，引用须带 @handle 与原帖链接）。'
-        + '补充素材只用 supplementaryMaterialIds（仅素材池，去重、不含主）；观点最多 1 条。'
-        + '候选必须已入池、可写、未过期；缺凭据/已用过/已过期/候选不可挑会被具名拒绝，不跳过。'
-        + '成功表示巳蛇挑选起单并跑完整 11 棒（不是直接成帖）；同一 pass 只能成一次。',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          pickPass: { type: 'string', description: '挑选凭据（唤醒消息里给的 pickPass）' },
-          primaryMaterialId: { type: 'string', description: '主素材候选 id（素材池且可挑；可空；与 primaryViewId 至少给一个；两者都给时 material 主）' },
-          supplementaryMaterialIds: {
-            type: 'array',
-            items: { type: 'string' },
-            description: '补充素材候选 id（仅素材池；可空、去重、不含 primaryMaterialId / primaryViewId）'
-          },
-          primaryViewId: { type: 'string', description: '观点候选 id（可空，最多 1 条；只给它时作主内容；与 primaryMaterialId 都给时作补充观点）' },
-          readerMessage: { type: 'string', description: '读者原话/附加要求（原样，不摘要不改写）；没有不传' }
-        },
-        required: ['pickPass']
-      },
-      call: async (raw: unknown) => {
-        const handler = ports?.pick
-        deps.log?.('candidate-tool-called', { name: 'pick_post_candidates', wired: handler !== undefined })
-        return handler === undefined
-          ? notWired()
-          : await callPort(handler, raw, {})
-      }
     }
   ]
 }

@@ -227,7 +227,8 @@ describe('generate_post：改成投候选素材（S4）', () => {
     const names = (listed?.() ?? []).map((entry) => entry.name)
     expect(names).toContain('generate_post')
     expect(names).toContain('submit_post_candidate')
-    expect(names).toContain('pick_post_candidates')
+    expect(names).not.toContain('pick_post_candidates')
+    expect(names).toContain('list_post_candidate_context')
   })
 })
 
