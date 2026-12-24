@@ -52,7 +52,6 @@ export function NewsroomBody(props: NewsroomBodyProps): ReactElement {
             onSelectReal={reads.onSelectRealCandidate}
             onRetry={reads.retryCandidatePool}
             resolveText={resolveText}
-            time={time}
           />
           <WritingPanel
             state={reads.writing}

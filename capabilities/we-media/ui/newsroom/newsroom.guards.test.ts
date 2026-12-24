@@ -252,7 +252,7 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(time).toContain('timeOfDay:')
   })
 
-  it('来源状态 sourceState 只推导一处，卡面/详情共用 sourceTextOf，不再只看 sourceLabel', () => {
+  it('来源状态 sourceState 只推导一处，详情用 sourceTextOf，不再只看 sourceLabel', () => {
     const contract = readFileSync(join(REPO_ROOT, 'capabilities/we-media/contracts/candidate.ts'), 'utf8')
     expect(contract).toContain("sourceState: 'ok' | 'absent' | 'unavailable'")
     const read = readFileSync(join(REPO_ROOT, 'capabilities/we-media/store/candidateRead.ts'), 'utf8')
@@ -260,12 +260,41 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(read).toContain('boardRowOf(raw, nowMs, source.sourceState)')
     const model = readFileSync(join(NEWSROOM_DIR, 'newsroomCandidateModel.ts'), 'utf8')
     expect(model).toContain('export function sourceTextOf(')
-    for (const file of ['CandidatePools.tsx', 'CandidateDetailRealBody.tsx']) {
+    for (const file of ['CandidateDetailRealBody.tsx']) {
       const source = readFileSync(join(NEWSROOM_DIR, file), 'utf8')
       expect(source).toContain('sourceTextOf(')
       expect(source).not.toContain("row.sourceLabel ??")
       expect(source).not.toContain("candidate.sourceLabel ??")
     }
+  })
+
+  it('候选池列表卡精简（ee8d996）：只留编号/申猴渠道标签/状态词/正文/userRequest，旧块旧键清零', () => {
+    const pools = readFileSync(join(NEWSROOM_DIR, 'CandidatePools.tsx'), 'utf8')
+    for (const gone of [
+      'cand-by', 'kind-tag', 'cand-intake', 'cand-src', 'cand-meta', 'pool.provider.label',
+      'pool.content.', 'pool.sourceLabel', 'pool.enteredAt', 'pool.sourceTime',
+      'pool.intake.label', 'pool.intake.validityValue', 'canWriteText', 'sourceTextOf',
+      'realValidityText', 'isoOf'
+    ]) expect(pools).not.toContain(gone)
+    expect(pools).toContain('candidateChannelOf(')
+    expect(pools).toContain('cand-channel')
+    expect(pools).toContain("lifeText('soon', t)")
+    const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
+    for (const selector of ['.cand-by', '.kind-tag', '.cand-intake', '.cand-src', '.cand-meta']) {
+      expect(css).not.toContain(selector)
+    }
+    expect(css).toContain('.we-newsroom .cand-channel{')
+    expect(newsroomText['zh-CN'].pool.channel).toEqual({ hot: '热点', x: 'X', news: '舆情' })
+    expect(newsroomText['en-US'].pool.channel).toEqual({ hot: 'Hot topic', x: 'X', news: 'Sentiment' })
+    for (const locale of ['zh-CN', 'en-US'] as const) {
+      expect('enteredAt' in newsroomText[locale].pool).toBe(false)
+      expect('sourceTime' in newsroomText[locale].pool).toBe(false)
+      expect('label' in newsroomText[locale].pool.intake).toBe(false)
+      expect('validityValue' in newsroomText[locale].pool.intake).toBe(false)
+    }
+    const model = readFileSync(join(NEWSROOM_DIR, 'newsroomCandidateModel.ts'), 'utf8')
+    expect(model).toContain('export function candidateChannelOf(')
+    expect(model).not.toContain('canWriteText')
   })
 
   it('班组工位收紧（用户 04:54）：只留 ws-top 头部，无 ws-lines/meter/固定行高/crew.labels', () => {

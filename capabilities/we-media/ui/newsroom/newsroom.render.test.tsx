@@ -1080,13 +1080,14 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
   it('S2 真实候选优先：池头真实入库数、无演示标注；点真实卡进底部真实详情', async () => {
     const realRow: CandidateBoardRow = {
       id: 'cand-real-1', pool: 'material', contentKind: 'text', text: '真实素材正文',
-      sourceKind: 'external', sourceLabel: 'Binance', sourceState: 'ok', providerKind: 'module', providerId: 'module:news',
+      sourceKind: 'news', sourceRef: 'news-1', sourceLabel: 'Binance', sourceState: 'ok', providerKind: 'agent', providerId: 'zodiac-monkey',
       providerLabel: '新闻模块', enteredAt: 1_767_000_000_000, status: 'pooled', canWrite: 'writable',
       validityKind: 'duration', validityHours: 24, validUntil: 1_767_300_000_000, judgedAt: 1_767_000_000_000,
       imageState: 'none', writable: true, validityState: 'ok', createdAt: 1_767_000_000_000, updatedAt: 1_767_000_000_000
     }
     const viewRow: CandidateBoardRow = {
-      ...realRow, id: 'cand-real-v', pool: 'view', text: '真实观点正文', providerKind: 'agent', userRequest: '别写太猛',
+      ...realRow, id: 'cand-real-v', pool: 'view', text: '真实观点正文', sourceKind: 'external', sourceRef: 'x-post:p1',
+      userRequest: '别写太猛',
       status: 'pooled', canWrite: 'writable', validityKind: 'none', validUntil: undefined, writable: true, validityState: 'ok'
     }
     const boardFor = (pool?: string) => ({
@@ -1121,13 +1122,21 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelectorAll('.cand-note')).toHaveLength(0)
     expect(el.querySelectorAll('#matPool .cand')).toHaveLength(1)
     expect(el.querySelector('#matPool .cand .cand-text')?.textContent).toBe('真实素材正文')
-    expect(el.querySelector('#matPool .cand .cand-by .who')?.textContent).toBe('新闻模块')
-    expect(el.querySelector('#matPool .cand .kind-tag')?.textContent).toBe('文字')
-    expect(el.querySelector('#matPool .cand .cand-intake')?.textContent ?? '').toContain('可写')
-    expect(el.querySelector('#matPool .cand .cand-intake')?.textContent ?? '').toContain('24 小时')
-    expect(el.querySelector('#matPool .cand .cand-meta')?.textContent ?? '').toContain('入池')
+    // 精简卡：只留编号、申猴渠道标签、状态词、正文、有则 userRequest；旧字段全不上卡。
+    expect(el.querySelector('#matPool .cand .cand-channel')?.textContent).toBe('舆情')
+    expect(el.querySelector('#matPool .cand .cand-st')?.textContent).toBe('待选用')
+    expect(el.querySelector('#matPool .cand')) .not.toBeNull()
+    expect(el.querySelector('#matPool .cand .cand-by')).toBeNull()
+    expect(el.querySelector('#matPool .cand .kind-tag')).toBeNull()
+    expect(el.querySelector('#matPool .cand .cand-intake')).toBeNull()
+    expect(el.querySelector('#matPool .cand .cand-src')).toBeNull()
+    expect(el.querySelector('#matPool .cand .cand-meta')).toBeNull()
+    expect(el.querySelector('#matPool .cand')?.textContent ?? '').not.toContain('新闻模块')
+    expect(el.querySelector('#matPool .cand')?.textContent ?? '').not.toContain('Binance')
     expect(el.querySelector('#viewPool .cand.rejected')).toBeNull()
     expect(el.querySelector('#viewPool .cand .cand-text')?.textContent).toBe('真实观点正文')
+    expect(el.querySelector('#viewPool .cand .cand-channel')?.textContent).toBe('X')
+    expect(el.querySelector('#viewPool .cand .cand-st')?.textContent).toBe('待巳蛇选')
     expect(el.querySelector('#viewPool .cand-ureq .v')?.textContent).toBe('别写太猛')
     expect(el.querySelector('#matPool .cand-ureq')).toBeNull()
     const card = el.querySelector('#matPool .cand') as HTMLButtonElement
@@ -1174,9 +1183,9 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
       candidateDetail: async (id) => ({ state: 'available', candidate: details.get(id) ?? null })
     }))
     await settle()
-    expect(el.querySelector('#matPool .cand[data-i="0"] .cand-src .v')?.textContent).toBe('来源读不到')
-    expect(el.querySelector('#matPool .cand[data-i="1"] .cand-src .v')?.textContent).toBe('Binance')
-    expect(el.querySelector('#viewPool .cand .cand-src .v')?.textContent).toBe('来源未记录')
+    expect(el.querySelector('#matPool .cand .cand-src')).toBeNull()
+    expect(el.querySelector('#matPool .cand .cand-channel')).toBeNull()
+    expect(el.querySelector('#viewPool .cand .cand-channel')).toBeNull()
     act(() => { (el.querySelector('#matPool .cand[data-i="0"]') as HTMLButtonElement).click() })
     await settle()
     expect(el.querySelector('#detail .cd-side .cd-kv:nth-child(3) .v')?.textContent).toBe('来源读不到')

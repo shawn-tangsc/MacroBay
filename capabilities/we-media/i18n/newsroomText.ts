@@ -109,8 +109,6 @@ export const newsroomText = {
       sourceUnavailable: '来源读不到',
       validityHours: '{n} 小时',
       validityUntil: '{time} 到期',
-      enteredAt: '入池 {time}',
-      sourceTime: '来源 {time}',
       unrecordedReason: '未记录理由',
       imageUnavailable: '图片这次没读到',
       linkMissing: '未记录原始链接',
@@ -130,10 +128,9 @@ export const newsroomText = {
         link: { who: '用户', kind: '用户在网上看到的博客链接' },
         user: { who: '用户', kind: '用户提供' }
       },
+      channel: { hot: '热点', x: 'X', news: '舆情' },
       intake: {
-        label: '巳蛇初读',
         canWrite: '能不能写',
-        validityValue: '有效期 {ttl}',
         validityLabel: '有效期',
         lifeLabel: '当前有效状态',
         firstReaderLabel: '初读者',
@@ -341,8 +338,6 @@ export const newsroomText = {
       sourceUnavailable: 'Source unavailable',
       validityHours: '{n} hours',
       validityUntil: 'Expires {time}',
-      enteredAt: 'Entered {time}',
-      sourceTime: 'Source {time}',
       unrecordedReason: 'No reason recorded',
       imageUnavailable: 'Image unavailable this time',
       linkMissing: 'No source link recorded',
@@ -362,10 +357,9 @@ export const newsroomText = {
         link: { who: 'User', kind: 'Blog link the user found online' },
         user: { who: 'User', kind: 'Provided by the user' }
       },
+      channel: { hot: 'Hot topic', x: 'X', news: 'Sentiment' },
       intake: {
-        label: 'Snake first read',
         canWrite: 'Can write?',
-        validityValue: 'Valid for {ttl}',
         validityLabel: 'Valid for',
         lifeLabel: 'Current validity',
         firstReaderLabel: 'First reader',
