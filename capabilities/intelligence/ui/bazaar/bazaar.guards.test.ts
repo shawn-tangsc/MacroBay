@@ -236,7 +236,7 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     }
   })
 
-  it('断点：≤1240 两列 380px + 舞台 height:auto + 详情落底 620px；641–1240 宽且 ≤1560 高短宿主顶行随舞台、中列占满底边；>1240 三栏 420px 不动', () => {
+  it('断点：≤1240 两列 380px + 舞台 height:auto + 详情落底 620px；641–1240 任意高度中列与舞台同行同高（1080×1920 也命中）；>1240 三栏 420px 不动', () => {
     const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
     // 1440/1280 三栏（>1240）保持原列宽 420px，不受两列档改动影响。
     expect(css).toContain('.mi-bazaar .main{display:grid;grid-template-columns:420px minmax(0,1.2fr) minmax(300px,.85fr);')
@@ -247,10 +247,13 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(twoCol).toContain('grid-template-rows:minmax(0,1fr) 620px')
     expect(twoCol).toContain('.mi-bazaar .detail{grid-column:1 / -1;max-height:none;min-height:0;height:auto}')
     expect(css).not.toContain('@container (max-width:1240px) and (max-height:1560px)')
-    const short = cssBlock(css, '@container (min-width:641px) and (max-width:1240px) and (max-height:1560px)')
+    expect(css).not.toContain('@container (min-width:641px) and (max-width:1240px) and (max-height:1560px)')
+    // 舞台与中列同行同高对 641–1240 的所有高度生效（不再带 max-height 限制；1080×1920 也命中）。
+    const short = cssBlock(css, '@container (min-width:641px) and (max-width:1240px)')
     expect(short).toContain('.mi-bazaar .app{height:auto;min-height:100cqh;grid-template-rows:56px auto}')
     expect(short).toContain('.mi-bazaar .main{height:auto;min-height:0;grid-template-rows:auto 620px}')
     expect(short).toContain('.mi-bazaar .mid{height:0;min-height:100%}')
+    expect(short).not.toContain('max-height')
     expect(short).not.toContain('840px')
     expect(short).not.toContain('.mi-bazaar .stage-panel{height:840px}')
     expect(short).not.toContain('.mi-bazaar .hot-panel')
@@ -258,9 +261,8 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(css).not.toContain('grid-template-rows:840px 620px')
     expect(css).not.toContain('grid-template-rows:560px 620px')
     expect(css).not.toContain('.mi-bazaar .stage-panel{height:560px}')
-    // 1080×1920 高 1920 > 1560，不命中短宿主规则；≤640 单列也不命中（规则带 min-width:641px）。
+    // ≤640 单列不命中同行同高规则（规则带 min-width:641px）；>1240 三栏也不命中。
     expect(css).not.toContain('and (max-height:1900px)')
-    expect(1920).toBeGreaterThan(1560)
     // 更窄单列兜底（≤640）不得命中 1080 窗口内容区（约 1036）。
     const narrowHeader = '@container (max-width:640px)'
     expect(cssBlock(css, narrowHeader)).toContain('grid-template-columns:minmax(0,1fr)')
@@ -275,18 +277,24 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(1036).toBeLessThanOrEqual(1240)
   })
 
-  it('§2.18 641–1240 两列：场景 1:1、立绘上移 50% 13.7%、全息盘 top 40.1%；>1240 与 ≤640 仍 3:4 原值', () => {
+  it('641–1240 两列恢复 3:4 场景（378×504）与全息盘原位置（撤回 §2.18 的 1:1 三行）；>1240 与 ≤640 不变', () => {
     const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
     expect(css).toContain('.mi-bazaar .scene{position:relative;z-index:2;width:100%;aspect-ratio:540/720;')
     expect(css).toContain('.mi-bazaar .scene .hero{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0%;')
     expect(css).toContain('.mi-bazaar .holo{position:absolute;left:5.5%;top:33.5%;')
+    // 上一轮 §2.18 把左舞台再缩一档的三行必须撤回。
+    expect(css).not.toContain('.mi-bazaar .scene{aspect-ratio:1/1}')
+    expect(css).not.toContain('.mi-bazaar .scene .hero{object-position:50% 13.7%}')
+    expect(css).not.toContain('.mi-bazaar .holo{top:40.1%}')
     const narrow = cssBlock(css, '@container (max-width:640px)')
     expect(narrow).not.toContain('aspect-ratio:1/1')
     expect(narrow).not.toContain('object-position:50% 13.7%')
-    const compact = cssBlock(css, '@container (min-width:641px) and (max-width:1240px)')
-    expect(compact).toContain('.mi-bazaar .scene{aspect-ratio:1/1}')
-    expect(compact).toContain('.mi-bazaar .scene .hero{object-position:50% 13.7%}')
-    expect(compact).toContain('.mi-bazaar .holo{top:40.1%}')
+    // 641–1240 同行同高块（任意高度）：中列收矮到舞台同高，不再把左舞台缩高。
+    const aligned = cssBlock(css, '@container (min-width:641px) and (max-width:1240px)')
+    expect(aligned).toContain('.mi-bazaar .mid{height:0;min-height:100%}')
+    expect(aligned).toContain('.mi-bazaar .main{height:auto;min-height:0;grid-template-rows:auto 620px}')
+    expect(aligned).not.toContain('aspect-ratio')
+    expect(aligned).not.toContain('object-position')
   })
 
   it('§2.19 舞台真实状态：只有 running 脉冲、副手 idle 无脉冲/填充、假 busy 药丸键删除、几何稳定', () => {
