@@ -33,11 +33,11 @@ afterEach(() => {
   mocks.read.mockReset()
 })
 
-function mount(): HTMLDivElement {
+function mount(metaHost?: HTMLElement): HTMLDivElement {
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  act(() => { root?.render(createElement(DragonWorkbenchMacroReadLive)) })
+  act(() => { root?.render(createElement(DragonWorkbenchMacroReadLive, { ...(metaHost === undefined ? {} : { metaHost }) })) })
   return container
 }
 
@@ -71,5 +71,38 @@ describe('辰龙工作台最新宏观解读卡片', () => {
     await flush()
     expect(unavailable.textContent).toContain('现在拿不到宏观解读')
     expect(unavailable.querySelector('button.go')?.textContent).toBe('再试一次')
+  })
+
+  it('标题右边显示解读日期；超过 24 小时加「过期」标记', async () => {
+    const fresh = new Date(Date.now() - 2 * 60 * 60 * 1_000).toISOString()
+    mocks.read.mockResolvedValueOnce({
+      busy: false,
+      pushableRunId: null,
+      latest: { runId: 'mi-ar-fresh', paragraphs: ['结论'], generatedAt: fresh }
+    })
+    const meta = document.createElement('span')
+    document.body.append(meta)
+    mount(meta)
+    await flush()
+    expect(meta.querySelector('.macro-read-date')?.textContent).toBeTruthy()
+    expect(meta.textContent).not.toContain('过期')
+    meta.remove()
+
+    act(() => { root?.unmount() })
+    root = undefined
+    container?.remove()
+    const stale = new Date(Date.now() - 25 * 60 * 60 * 1_000).toISOString()
+    mocks.read.mockResolvedValueOnce({
+      busy: false,
+      pushableRunId: null,
+      latest: { runId: 'mi-ar-stale', paragraphs: ['结论'], generatedAt: stale }
+    })
+    const metaStale = document.createElement('span')
+    document.body.append(metaStale)
+    mount(metaStale)
+    await flush()
+    expect(metaStale.querySelector('.macro-read-date')?.textContent).toBeTruthy()
+    expect(metaStale.textContent).toContain('过期')
+    metaStale.remove()
   })
 })

@@ -2,14 +2,22 @@
    宽屏与方屏占纸面卡片同宽的那两列；窄屏时独占一行，避免把正文压成一列窄字。 */
 .dragon-wb #macroRead{grid-area:macroRead;min-width:0;align-self:start;}
 .dragon-wb #macroRead .macro-read-body{display:flex;flex-direction:column;gap:6px;padding:10px 14px 12px;min-width:0;}
+.dragon-wb #macroRead .macro-read-date{font-variant-numeric:tabular-nums;white-space:nowrap;}
 .dragon-wb #macroRead .macro-read-paragraphs{display:flex;flex-direction:column;gap:6px;min-width:0;}
 .dragon-wb #macroRead .macro-read-paragraphs p{margin:0;white-space:pre-wrap;font-size:var(--dw-fs6);line-height:1.6;color:var(--dw-c16);}
 .dragon-wb #macroRead .macro-read-paragraphs p:first-child{font-size:var(--dw-fs8);font-weight:var(--dw-fw1);line-height:1.5;color:var(--text);}
 .dragon-wb #macroRead .macro-read-empty{margin:0;display:flex;align-items:center;gap:8px;font-size:var(--dw-fs6);line-height:1.5;color:var(--muted);}
 .dragon-wb #macroRead .macro-read-empty .go{font-size:var(--dw-fs2);color:var(--cyan);padding:2px 0;}
 
+/* 辰龙照片回到加「最新宏观解读」之前的高度（用户 2026-12-25）：不再跟着右侧两张卡片一起长高。 */
+.dragon-wb.is-land .left-col{align-self:start;}
+.dragon-wb.is-land #stage{height:558px;}
+.dragon-wb.is-sq #stage{height:492px;align-self:start;}
+.dragon-wb.is-port #stage{height:560px;align-self:start;}
+
+/* 纸面建议高度减半（用户 2026-12-25）：下面各档的 now 行高都取原来的一半。 */
 .dragon-wb.is-land #viewOverview{
-  grid-template-rows:max-content max-content 328px 460px max-content !important;
+  grid-template-rows:max-content max-content 164px 460px max-content !important;
   grid-template-areas:
     "pricing pricing pricing"
     "stage macroRead macroRead"
@@ -18,7 +26,7 @@
     "macro macro macro" !important;
 }
 .dragon-wb.is-land.is-no-scen #viewOverview{
-  grid-template-rows:max-content max-content 328px 460px max-content !important;
+  grid-template-rows:max-content max-content 164px 460px max-content !important;
   grid-template-areas:
     "pricing pricing pricing"
     "stage macroRead macroRead"
@@ -27,7 +35,7 @@
     "macro macro macro" !important;
 }
 .dragon-wb.is-sq #viewOverview{
-  grid-template-rows:max-content max-content 276px 206px max-content 230px max-content !important;
+  grid-template-rows:max-content max-content 138px 103px max-content 230px max-content !important;
   grid-template-areas:
     "pricing pricing pricing"
     "stage macroRead macroRead"
@@ -38,7 +46,7 @@
     "macro macro macro" !important;
 }
 .dragon-wb.is-sq.is-no-scen #viewOverview{
-  grid-template-rows:max-content max-content 276px 206px 232px max-content !important;
+  grid-template-rows:max-content max-content 138px 103px 232px max-content !important;
   grid-template-areas:
     "pricing pricing pricing"
     "stage macroRead macroRead"
@@ -48,7 +56,7 @@
     "macro macro macro" !important;
 }
 .dragon-wb.is-port #viewOverview{
-  grid-template-rows:max-content max-content 350px 200px max-content max-content max-content !important;
+  grid-template-rows:max-content max-content 175px 100px max-content max-content max-content !important;
   grid-template-areas:
     "pricing pricing"
     "stage macroRead"
@@ -59,7 +67,7 @@
     "macro macro" !important;
 }
 .dragon-wb.is-port.is-no-scen #viewOverview{
-  grid-template-rows:max-content max-content 350px 200px 240px max-content !important;
+  grid-template-rows:max-content max-content 175px 100px 240px max-content !important;
   grid-template-areas:
     "pricing pricing"
     "stage macroRead"

@@ -12,7 +12,7 @@ import { MANUAL_MACRO_IPC_METHODS } from '../../contracts/manualMacroIpc'
  *
  * 形状不认就按失败处理，不当成功——服务端改了契约必须红在界面上，而不是点了没反应。
  */
-export type ManualMacroConclusion = Readonly<{ runId: string; paragraphs: readonly string[] }>
+export type ManualMacroConclusion = Readonly<{ runId: string; paragraphs: readonly string[]; generatedAt?: string }>
 
 export type ManualMacroState = Readonly<{
   busy: boolean
@@ -65,7 +65,12 @@ function conclusionOf(value: unknown): ManualMacroConclusion | null | undefined 
   if (isRecord(value) && typeof value.runId === 'string'
     && Array.isArray(value.paragraphs)
     && value.paragraphs.every(paragraph => typeof paragraph === 'string')) {
-    return { runId: value.runId, paragraphs: value.paragraphs as string[] }
+    if (value.generatedAt !== undefined && typeof value.generatedAt !== 'string') return undefined
+    return {
+      runId: value.runId,
+      paragraphs: value.paragraphs as string[],
+      ...(typeof value.generatedAt === 'string' ? { generatedAt: value.generatedAt } : {})
+    }
   }
   return undefined
 }

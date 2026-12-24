@@ -379,6 +379,18 @@ describe('辰龙工作台静态页', () => {
     expect(dom2.querySelector('#now .now-empty')?.textContent).toContain('现在拿不到交易建议（not-wired）')
   })
 
+  it('纸面建议预览开关打开且真实为空时，显示带「演示」标记的演示卡', async () => {
+    const dom = remount(() => createElement(DragonWorkbenchPageEntry, { paperSuggestionDemo: true }))
+    await flush()
+    const cards = dom.querySelectorAll<HTMLElement>('#now article.rec')
+    expect(cards.length).toBe(2)
+    expect(cards[0]?.textContent).toContain('演示')
+    expect(cards[0]?.textContent).toContain('美国 · 11 月核心 PCE 年率')
+    expect(cards[0]?.getAttribute('tabindex')).toBeNull()
+    expect(dom.querySelector('#now .now-empty')).toBeNull()
+    expect(dom.querySelector('#nowCount')?.textContent).toBe('演示 2 条')
+  })
+
   it('现在 · 纸面建议有数据时按读口渲染卡片，点开是平台 SideDrawer 判断详情', async () => {
     vi.spyOn(eventTradeClient, 'queryCurrentTrades').mockResolvedValue({ state: 'available', asOf, items: [item('zodiac-dragon:e1:btc')] })
     vi.spyOn(eventTradeClient, 'queryDetail').mockResolvedValue({ state: 'available', phase: 'open', revision: revision('zodiac-dragon:e1:btc') })

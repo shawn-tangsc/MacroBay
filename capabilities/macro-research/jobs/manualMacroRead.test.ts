@@ -128,7 +128,11 @@ describe('最新宏观解读（工作台卡片）', () => {
       ],
       getSummaryForRun: (runId) => runId === 'mi-ar-new' || runId === 'mi-ar-old' ? narrative : undefined
     })
-    expect(latest).toEqual({ runId: 'mi-ar-new', paragraphs: ['结论', '为什么', '定价与推翻', '接下来'] })
+    expect(latest).toEqual({
+      runId: 'mi-ar-new',
+      paragraphs: ['结论', '为什么', '定价与推翻', '接下来'],
+      generatedAt: '2026-12-24T19:18:53.306Z'
+    })
   })
 
   it('最新一条读不到正文时回到更早一条；都读不到返回 null', () => {
@@ -138,7 +142,11 @@ describe('最新宏观解读（工作台卡片）', () => {
         run({ id: 'mi-ar-old', moduleId: 'ust-rates', completedAt: '2026-12-24T06:15:00.000Z' })
       ],
       getSummaryForRun: (runId) => runId === 'mi-ar-old' ? narrative : undefined
-    })).toEqual({ runId: 'mi-ar-old', paragraphs: ['结论', '为什么', '定价与推翻', '接下来'] })
+    })).toEqual({
+      runId: 'mi-ar-old',
+      paragraphs: ['结论', '为什么', '定价与推翻', '接下来'],
+      generatedAt: '2026-12-24T06:15:00.000Z'
+    })
     expect(latestMacroConclusionOf({
       listRuns: () => [run({ id: 'mi-ar-1', moduleId: 'ust-rates' })],
       getSummaryForRun: () => undefined

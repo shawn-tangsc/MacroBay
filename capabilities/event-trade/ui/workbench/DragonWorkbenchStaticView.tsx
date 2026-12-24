@@ -49,9 +49,11 @@ export type DragonWorkbenchStaticViewProps = Readonly<{
   resolveText?: (key: string) => string
   /** 产品页挂了设置中心宿主后传入：页头右上角的设置齿轮打开辰龙模块设置。 */
   onOpenSettings?: () => void
+  /** 预览用：纸面建议为空时展示演示数据（用户 2026-12-25 看半高卡片效果）。 */
+  paperSuggestionDemo?: boolean
 }>
 
-export function DragonWorkbenchStaticView({ resolveText, onOpenSettings }: DragonWorkbenchStaticViewProps): ReactElement {
+export function DragonWorkbenchStaticView({ resolveText, onOpenSettings, paperSuggestionDemo }: DragonWorkbenchStaticViewProps): ReactElement {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const controllerRef = useRef<DragonWorkbenchStaticHandle | null>(null)
   const [macroHost, setMacroHost] = useState<HTMLElement | null>(null)
@@ -67,6 +69,7 @@ export function DragonWorkbenchStaticView({ resolveText, onOpenSettings }: Drago
   const [recordsTabsHost, setRecordsTabsHost] = useState<HTMLElement | null>(null)
   const [topActionsHost, setTopActionsHost] = useState<HTMLElement | null>(null)
   const [macroReadHost, setMacroReadHost] = useState<HTMLElement | null>(null)
+  const [macroReadMetaHost, setMacroReadMetaHost] = useState<HTMLElement | null>(null)
   const [macroReadToken, setMacroReadToken] = useState(0)
   const [tab, setTab] = useState<DragonWorkbenchTab>('now')
   const active = usePageActive()
@@ -110,6 +113,7 @@ export function DragonWorkbenchStaticView({ resolveText, onOpenSettings }: Drago
     setRecordsTabsHost(node.querySelector<HTMLElement>('#recordsTabs'))
     setTopActionsHost(node.querySelector<HTMLElement>('#topActions'))
     setMacroReadHost(node.querySelector<HTMLElement>('#macroReadLive'))
+    setMacroReadMetaHost(node.querySelector<HTMLElement>('#macroReadMeta'))
     // 清掉旧版无事件隐藏留下的 hidden / is-no-scen，卡片不再空占网格行。
     const scenSection = node.querySelector<HTMLElement>('#scen')
     if (scenSection !== null) scenSection.hidden = false
@@ -144,7 +148,11 @@ export function DragonWorkbenchStaticView({ resolveText, onOpenSettings }: Drago
       {macroHost === null ? null : createPortal(
         <DragonWorkbenchMacroLive {...(resolveText === undefined ? {} : { resolveText })} />, macroHost)}
       {nowHost === null ? null : createPortal(
-        <DragonWorkbenchNowLive openDetail={setDetail} countHost={nowCountHost} />, nowHost)}
+        <DragonWorkbenchNowLive
+          openDetail={setDetail}
+          countHost={nowCountHost}
+          demoWhenEmpty={paperSuggestionDemo === true}
+        />, nowHost)}
       {recordsHost === null ? null : createPortal(
         <DragonWorkbenchRecordsLive openDetail={setDetail} countHost={recordsCountHost} />, recordsHost)}
       {stageHost === null ? null : createPortal(<DragonWorkbenchStageLive />, stageHost)}
@@ -159,7 +167,10 @@ export function DragonWorkbenchStaticView({ resolveText, onOpenSettings }: Drago
           onMacroReadUpdated={() => { setMacroReadToken((value) => value + 1) }}
         />, topActionsHost)}
       {macroReadHost === null ? null : createPortal(
-        <DragonWorkbenchMacroReadLive refreshToken={macroReadToken} />, macroReadHost)}
+        <DragonWorkbenchMacroReadLive
+          refreshToken={macroReadToken}
+          metaHost={macroReadMetaHost}
+        />, macroReadHost)}
       {detail === null ? null : (
         <SideDrawer
           title={detail.title}

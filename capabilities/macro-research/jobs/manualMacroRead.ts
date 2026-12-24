@@ -29,6 +29,8 @@ export const manualMacroReadPolicy = Object.freeze({
 export type ManualMacroConclusion = Readonly<{
   runId: string
   paragraphs: readonly string[]
+  /** 这份解读生成完成的时刻（UTC 瞬时）；旧数据可能没有。 */
+  generatedAt?: string
 }>
 
 export type ManualMacroReadState = Readonly<{
@@ -114,7 +116,10 @@ export function latestMacroConclusionOf(repository: Readonly<{
         ? repository.getSummaryForRun(run.id)
         : undefined
       const paragraphs = paragraphsOfNarrative(summary?.sessionNarrative)
-      if (paragraphs.length > 0) return { runId: run.id, paragraphs }
+      if (paragraphs.length > 0) {
+        const generatedAt = run.completedAt ?? run.queuedAt
+        return { runId: run.id, paragraphs, ...(typeof generatedAt === 'string' && generatedAt !== '' ? { generatedAt } : {}) }
+      }
     }
   } catch {
     return null
@@ -227,9 +232,11 @@ export function createManualMacroReadsFor(input: Readonly<{
       const summary = repository.getSummary(entry.summaryRef)
       const paragraphs = paragraphsOfNarrative(summary?.sessionNarrative)
       if (paragraphs.length === 0) return null
+      const generatedAt = entry.occurredAt
       return {
         runId: entry.analysisRunId ?? '',
-        paragraphs
+        paragraphs,
+        ...(typeof generatedAt === 'string' && generatedAt !== '' ? { generatedAt } : {})
       }
     } catch {
       return null
