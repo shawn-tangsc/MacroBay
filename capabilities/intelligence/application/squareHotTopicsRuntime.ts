@@ -7,9 +7,8 @@ import { resolveAnalysisAuthorRuntime } from '@platform/ai/agent/capabilities/ru
 import type { SourceProfileStore } from '@capabilities/data-sources'
 
 import { buildAnalysisTaskMessages } from '../analysis/analysisTaskMessage'
-import { INTELLIGENCE_MONKEY_AGENT_ID } from '../agents/roles'
+import { INTELLIGENCE_MONKEY_FETCH_AGENT_ID } from '../agents/roles'
 import type { SquareHotTopicsBoardView } from '../contracts/squareHotTopicsBoard'
-import { createNewsSentimentLocalAsk } from '../news-sentiment/newsSentimentLocalAsk'
 import type { NewsSentimentSettings } from '../schema/newsSentiment'
 import { createSquareHotTopicsCollector, type PlatformPageRead } from '../square-hot-topics/squareHotTopicsCollector'
 import { createSquareHotTopicsJob, SQUARE_HOT_TOPICS_SOURCE_ID } from '../square-hot-topics/squareHotTopicsJob'
@@ -90,19 +89,10 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
     publish: (capture) => squareHotTopicsStore.replaceCapture(capture)
   })
   const hotTopicsInvocation = createAnalysisInvocation({
-    resolveRuntime: async () => resolveAnalysisAuthorRuntime(INTELLIGENCE_MONKEY_AGENT_ID),
+    // 2026-12-24 用户定：热点（盯榜、分类、解读）归青尾执行，不再走申猴会话。
+    resolveRuntime: async () => resolveAnalysisAuthorRuntime(INTELLIGENCE_MONKEY_FETCH_AGENT_ID),
     timeoutMs: 90_000,
     buildTaskMessages: buildAnalysisTaskMessages
-  })
-  const askLocal = createNewsSentimentLocalAsk({
-    getSettings: input.getNewsSentimentSettings,
-    ...(input.structuredModelInvocation.invokeText === undefined ? {} : {
-      invokeText: async (request) => {
-        const result = await input.structuredModelInvocation.invokeText!(request)
-        if (!result.ok) return { ok: false as const, errorCode: result.errorCode }
-        return 'text' in result ? { ok: true as const, text: result.text } : { ok: false as const, errorCode: 'model-unavailable' }
-      }
-    })
   })
   const askAgent: SquareHotTopicsAskPort = async (messages) => {
     const result = await hotTopicsInvocation.invokeText({
@@ -118,11 +108,9 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
     process: async () => {
       const log = (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) =>
         input.log?.(level, message, fields)
-      const notRequested: SquareHotTopicsAskPort = async () => ({ ok: false, code: 'not-requested' })
       const processed = await processSquareHotTopicsBatch({
         store: squareHotTopicsStore,
-        askLocal,
-        askAgent: notRequested,
+        askAgent,
         now: () => new Date().toISOString(),
         log
       })

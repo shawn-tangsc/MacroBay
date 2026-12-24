@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import type { SquareHotTopicsCapture } from '../contracts/squareHotTopics'
@@ -91,5 +94,26 @@ describe('squareHotTopicsRuntime readBoard（热点当前榜只读）', () => {
       listTopicStates: () => []
     }
     expect(() => buildSquareHotTopicsBoard(failing, '2026-12-23T01:10:00.000Z')).toThrow('sqlite-read-failed')
+  })
+})
+
+describe('热点分析执行者（用户 2026-12-24：热点归青尾，不用都是申猴）', () => {
+  const runtimeSource = readFileSync(
+    join(process.cwd(), 'capabilities/intelligence/application/squareHotTopicsRuntime.ts'),
+    'utf8'
+  )
+  const processingSource = readFileSync(
+    join(process.cwd(), 'capabilities/intelligence/square-hot-topics/squareHotTopicsProcessing.ts'),
+    'utf8'
+  )
+
+  it('resolves the hotspot author runtime to 青尾（zodiac-monkey-fetch），不是申猴', () => {
+    expect(runtimeSource).toContain('resolveAnalysisAuthorRuntime(INTELLIGENCE_MONKEY_FETCH_AGENT_ID)')
+    expect(runtimeSource).not.toContain('resolveAnalysisAuthorRuntime(INTELLIGENCE_MONKEY_AGENT_ID)')
+  })
+
+  it('classification no longer asks the local model; every question goes to the agent port', () => {
+    expect(processingSource).not.toContain('questionModel')
+    expect(processingSource).not.toContain('input.askLocal')
   })
 })

@@ -48,33 +48,24 @@ export type SquareHotTopicsProcessingSummary = Readonly<{
   partial: number
   interpreted: number
   /**
-   * 这一轮本地分类模型的状态：只要有一问因 `model-off` / `model-unavailable` 失败就带上它。
-   * 巡榜靠它把「没判出来」和「榜单没变化」分开——本地模型挂了，重要性全缺席，
-   * 看起来就是「没有值得深读的话题」，那正是昨晚静默 9 小时的样子。
+   * 保留字段（旧调用方兼容）：2026-12-24 起封闭字段分类也由青尾（DSH）回答，本地模型只做标题翻译，
+   * 热点处理不再观察本地模型状态；青尾失败会在逐问结果里以 `ok:false` 出现（字段缺席，不整批失败）。
    */
   localFailure?: 'model-off' | 'model-unavailable'
 }>
 
-type SquareHotTopicsQuestionModel = 'local' | 'agent'
-
-/** 封闭字段打分走本地；「为什么值得看」是判断，留申猴。 */
-function questionModel(question: HotTopicClassifyQuestion): SquareHotTopicsQuestionModel {
-  return question === 'why' ? 'agent' : 'local'
-}
-
 async function classifyTopic(input: {
   topic: SquareHotTopicTopicState
-  askLocal: SquareHotTopicsAskPort
   askAgent: SquareHotTopicsAskPort
   log?: (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) => void
 }): Promise<Readonly<{ fields: SquareHotTopicsClassifyItem; reasonCode?: string }> | undefined> {
   const answers = new Map<HotTopicClassifyQuestion, string>()
   const missing: HotTopicClassifyQuestion[] = []
   for (const question of HOT_TOPIC_CLASSIFY_QUESTIONS) {
-    const model = questionModel(question)
-    const result = await (model === 'agent' ? input.askAgent : input.askLocal)(buildClassifyQuestionMessages(question, input.topic))
+    // 2026-12-24：热点封闭字段分类全部由青尾（DSH）回答，本地模型只做标题翻译。
+    const result = await input.askAgent(buildClassifyQuestionMessages(question, input.topic))
     input.log?.('info', 'Square hot topic question', {
-      marker: 'mi.square-hot-topics.question', question, model, ok: result.ok,
+      marker: 'mi.square-hot-topics.question', question, model: 'agent', ok: result.ok,
       ...(result.ok ? {} : { code: result.code })
     })
     if (!result.ok) { missing.push(question); continue }
@@ -141,7 +132,8 @@ async function interpretTopic(input: {
 
 export async function processSquareHotTopicsBatch(input: {
   store: SquareHotTopicsProcessingStore
-  askLocal: SquareHotTopicsAskPort
+  /** 旧参数（保留以兼容调用方）：分类已不再走本地模型。 */
+  askLocal?: SquareHotTopicsAskPort
   askAgent: SquareHotTopicsAskPort
   now: () => string
   threshold?: number
@@ -156,22 +148,13 @@ export async function processSquareHotTopicsBatch(input: {
   }
 
   const threshold = input.threshold ?? SQUARE_HOT_TOPICS_IMPORTANCE_THRESHOLD
-  // 本地模型的失败码只在处理层看得到（逐问结果），所以在这里收一次给巡榜用；成功不覆盖已记录的失败。
-  let localFailure: 'model-off' | 'model-unavailable' | undefined
-  const askLocalTracked: SquareHotTopicsAskPort = async (messages) => {
-    const result = await input.askLocal(messages)
-    if (!result.ok && localFailure === undefined && (result.code === 'model-off' || result.code === 'model-unavailable')) {
-      localFailure = result.code
-    }
-    return result
-  }
   let classified = 0
   let failed = 0
   let partial = 0
   let interpreted = 0
 
   for (const topic of pending) {
-    const outcome = await classifyTopic({ topic, askLocal: askLocalTracked, askAgent: input.askAgent, ...(input.log === undefined ? {} : { log: input.log }) })
+    const outcome = await classifyTopic({ topic, askAgent: input.askAgent, ...(input.log === undefined ? {} : { log: input.log }) })
     if (outcome === undefined) {
       input.store.markTopicClassifyFailed([topic.slug], 'classify-failed:no-output')
       failed += 1
@@ -222,5 +205,5 @@ export async function processSquareHotTopicsBatch(input: {
   input.log?.('info', 'Square hot topics classify', {
     marker: 'mi.square-hot-topics.classify', pending: pending.length, classified, failed, partial, interpreted
   })
-  return { pending: pending.length, classified, failed, partial, interpreted, ...(localFailure === undefined ? {} : { localFailure }) }
+  return { pending: pending.length, classified, failed, partial, interpreted }
 }

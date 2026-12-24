@@ -187,17 +187,17 @@ describe('热点线：纯文本多问、代码拼装', () => {
     expect(JSON.parse(a.classificationJson ?? '{}').marketImpact).toBe(true)
   })
 
-  it('重要性 <3 不调申猴解读；≥3 才调（阈值 3）', async () => {
+  it('重要性 <3 不调三段解读；≥3 才调（阈值 3）', async () => {
     const store = storeWithCapture()
     const { ask } = makeAsk({ importanceByTag: { '#话题一': '2', '#话题二': '2', '#话题三': '2' } })
     const agent = vi.fn(ask)
     const summary = await processSquareHotTopicsBatch({ store, askLocal: ask, askAgent: agent, now: NOW })
     expect(summary.interpreted).toBe(0)
-    // 只问了 3 次「为什么值得看」，没有三段解读。
-    expect(agent).toHaveBeenCalledTimes(3)
+    // 3 条 × 6 问分类（封闭字段也走青尾），没有三段解读。
+    expect(agent).toHaveBeenCalledTimes(18)
   })
 
-  it('封闭字段走本地：事件类/重要性/受众/币种；为什么值得看与三段解读走申猴', async () => {
+  it('封闭字段也走青尾：币种/事件类/重要性/受众/为什么值得看/市场影响全部由青尾回答', async () => {
     const store = storeWithCapture()
     const { ask } = makeAsk({ importanceByTag: { '#话题二': '4' } })
     const local = vi.fn(ask)
@@ -205,38 +205,36 @@ describe('热点线：纯文本多问、代码拼装', () => {
     const log = vi.fn()
     await processSquareHotTopicsBatch({ store, askLocal: local, askAgent: agent, now: NOW, log })
 
-    // 每条分类 4 问走本地（币种/事件类/重要性/受众），3 条 = 12；
-    // 「为什么值得看」3 条 + 重要性 ≥4 的 #话题二 三段解读 = 6 走申猴。
-    expect(local).toHaveBeenCalledTimes(15)
-    expect(agent).toHaveBeenCalledTimes(12)
+    // 3 条 × 6 问分类 = 18（全部走青尾）；3 条重要性都 ≥3，各再问 3 段解读 → 共 27。
+    // 本地模型只做标题翻译，分类不再调它。
+    expect(local).not.toHaveBeenCalled()
+    expect(agent).toHaveBeenCalledTimes(27)
     const questionLogs = log.mock.calls
       .filter((call) => (call[2] as { marker?: string }).marker === 'mi.square-hot-topics.question')
       .map((call) => call[2] as { question: string; model: string })
-    expect(questionLogs.find((entry) => entry.question === 'event-kind')?.model).toBe('local')
-    expect(questionLogs.find((entry) => entry.question === 'importance')?.model).toBe('local')
-    expect(questionLogs.find((entry) => entry.question === 'audience')?.model).toBe('local')
+    expect(questionLogs.find((entry) => entry.question === 'event-kind')?.model).toBe('agent')
+    expect(questionLogs.find((entry) => entry.question === 'importance')?.model).toBe('agent')
+    expect(questionLogs.find((entry) => entry.question === 'audience')?.model).toBe('agent')
     expect(questionLogs.find((entry) => entry.question === 'why')?.model).toBe('agent')
     expect(questionLogs.find((entry) => entry.question === 'what')?.model).toBe('agent')
   })
 
-  it('本地模型不可用：三个字段缺席、不整批失败；申猴该问的照常问', async () => {
+  it('青尾有一问失败：那个字段缺席、不整批失败，其它问照常问', async () => {
     const store = storeWithCapture()
-    const { ask } = makeAsk()
-    const local = vi.fn(async () => ({ ok: false as const, code: 'model-unavailable' }))
+    const { ask } = makeAsk({ failFor: (system) => system.includes('重要性 1–5') })
+    const local = vi.fn(ask)
     const agent = vi.fn(ask)
     const summary = await processSquareHotTopicsBatch({ store, askLocal: local, askAgent: agent, now: NOW })
 
     expect(summary).toMatchObject({ pending: 3, classified: 3, failed: 0 })
-    // 巡榜要靠这个信号把「没判」和「没变化」分开，所以它必须从这一层带出去。
-    expect(summary.localFailure).toBe('model-unavailable')
     expect(summary.partial).toBe(3)
     const a = store.listTopicStates().find((state) => state.slug === 'a')!
-    expect(a.eventKind).toBeUndefined()
+    expect(a.eventKind).toBe('policy')
     expect(a.importance).toBeUndefined()
-    expect(a.reasonCode).toBe('classify-missing:coin,event-kind,importance,audience,market-impact')
-    // 重要度假席 → 按既有闸不进入三段解读；申猴的「为什么值得看」照常问。
+    expect(a.reasonCode).toBe('classify-missing:importance')
+    // 重要性缺席 → 按既有闸不进入三段解读；其它五问照常问完。
     expect(a.interpretedState).toBe('none')
-    expect(agent).toHaveBeenCalledTimes(3)
+    expect(agent).toHaveBeenCalledTimes(18)
   })
 
   it('零待判也打一行分类日志；正常轮次打 pending/classified/failed/partial/interpreted', async () => {

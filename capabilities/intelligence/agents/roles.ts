@@ -11,6 +11,9 @@ import { agentDeclarationFromRole, type CapabilityAgentRoleRow } from '@capabili
 export type IntelligenceAgentDeclaration = CapabilityAgentDeclaration
 
 export const INTELLIGENCE_MONKEY_AGENT_ID = 'zodiac-monkey'
+/** 两个小弟的 agent id：热点（盯榜、分类、三段解读、每日综述）归青尾；博主帖 lead 判定归墨尾（用户 2026-12-24）。 */
+export const INTELLIGENCE_MONKEY_FETCH_AGENT_ID = 'zodiac-monkey-fetch'
+export const INTELLIGENCE_MONKEY_DIGEST_AGENT_ID = 'zodiac-monkey-digest'
 
 export const intelligenceAgentRoles: readonly CapabilityAgentRoleRow[] = Object.freeze([
   Object.freeze({
@@ -36,7 +39,7 @@ export const intelligenceAgentRoles: readonly CapabilityAgentRoleRow[] = Object.
     emoji: "🔎",
     zh: "青尾",
     en: "Qingwei",
-    agentId: "zodiac-monkey-fetch",
+    agentId: INTELLIGENCE_MONKEY_FETCH_AGENT_ID,
     color: "violet",
     title: "青尾 · 取数",
     description: "取数：读库正文、抓原链接、按标题检索一次；交原文包（摘录 + 逐字引句 + 可用读数 + 拿不到的具名码），不写库。",
@@ -56,7 +59,7 @@ export const intelligenceAgentRoles: readonly CapabilityAgentRoleRow[] = Object.
     emoji: "🧪",
     zh: "墨尾",
     en: "Mowei",
-    agentId: "zodiac-monkey-digest",
+    agentId: INTELLIGENCE_MONKEY_DIGEST_AGENT_ID,
     color: "violet",
     title: "墨尾 · 提炼",
     description: "提炼：读原文包出草稿（事实 ≤120 字 + 引句、重要性/市场影响/受众、一句结论、值不值得深读），不给外网、不写库。",
