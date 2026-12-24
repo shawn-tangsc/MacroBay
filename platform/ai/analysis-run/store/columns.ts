@@ -14,6 +14,9 @@ export function ensureRunColumns(database: DatabaseSync): void {
   // 这一次是谁写的：DSH 生肖 bot 的**真实 bot id**（`session-…`），产品侧作者留空。
   // 可空、不回填：旧行确实不知道是谁写的，回填一个默认 bot 就是把「不知道」写成「确认是它」。
   if (!columns.includes('author_bot_id')) database.exec('alter table mi_analysis_runs add column author_bot_id text')
+  // 换段后的新 part sessionId（用户 2026-12-25：按 run 能查到实际写的那一段）。
+  // 可空、不回填：旧行确实不知道；null＝新行没有换段/换段失败。
+  if (!columns.includes('author_session_id')) database.exec('alter table mi_analysis_runs add column author_session_id text')
   // The run that opened the current failure episode, so a restart can still name it.
   if (!columns.includes('notification_episode_run_id')) database.exec('alter table mi_analysis_runs add column notification_episode_run_id text')
   // The one transport retry a run may take: when it was claimed, and how it ended. Two columns rather

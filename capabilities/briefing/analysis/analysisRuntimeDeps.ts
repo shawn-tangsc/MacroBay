@@ -187,7 +187,7 @@ export type AnalysisRuntimeDeps = Readonly<{
    */
   recordRunModel?: (id: string, model: Readonly<{ providerId: string; modelId: string }>) => boolean
   /** 记下这次是谁写的（DSH 生肖 bot 的真实 bot id）。产品侧作者不写，留空。 */
-  recordRunAuthor?: (runId: string, botId: string) => boolean
+  recordRunAuthor?: (runId: string, botId: string, sessionId?: string) => boolean
   /**
    * 资金面工作记录（用户 2026-12-09 批的设计）：只记「这次工作做了什么」。
    *

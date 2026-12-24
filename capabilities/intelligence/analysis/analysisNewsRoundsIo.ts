@@ -33,6 +33,7 @@ export type NewsRoundIoRecorder = Readonly<{
     outputStatus: 'answered' | 'transport-error'
     output?: string
     failureDetailCode?: string
+    sessionId?: string
   }>) => void
 }>
 
@@ -42,7 +43,7 @@ type RoundInvokeText = (request: Readonly<{
   timeoutMs?: number
   abortSignal?: AbortSignal
 }>) => Promise<
-  | Readonly<{ ok: true; text: string; modelId?: string }>
+  | Readonly<{ ok: true; text: string; modelId?: string; trace?: { sessionId?: string } }>
   | Readonly<{ ok: false; errorCode: string; detailCode?: string }>
 >
 
@@ -57,6 +58,8 @@ export function newsRoundsInvocationWithIo(
     io?: NewsRoundIoRecorder
     model?: Readonly<{ providerId?: string | null; modelId?: string | null }>
     timeoutMs: number
+    /** 第一问回来时把实际会话（sessionId）与模型身份交给调用方，供运行行落 `author_session_id`。 */
+    onSession?: (info: Readonly<{ sessionId?: string; modelId?: string }>) => void
   }>
 ): unknown {
   const source = invocation as { invokeText?: RoundInvokeText } | undefined
@@ -79,10 +82,17 @@ export function newsRoundsInvocationWithIo(
         timeoutMs: request.timeoutMs ?? input.timeoutMs
       })
       const answer = await invokeText(request)
+      if (answer.ok) {
+        input.onSession?.({
+          ...(typeof answer.trace?.sessionId === 'string' && answer.trace.sessionId !== '' ? { sessionId: answer.trace.sessionId } : {}),
+          ...(typeof answer.modelId === 'string' && answer.modelId !== '' ? { modelId: answer.modelId } : {})
+        })
+      }
       if (recorder !== undefined) {
         input.io?.complete({
           id: recorder.id,
           outputStatus: answer.ok ? 'answered' : 'transport-error',
+          ...(answer.ok && answer.trace?.sessionId !== undefined ? { sessionId: answer.trace.sessionId } : {}),
           // 失败要留**具名原因**：`news-round:dsh-send-timeout` 能回答「没发出去还是没人答」。
           ...(answer.ok ? { output: answer.text } : { failureDetailCode: `news-round:${answer.detailCode ?? answer.errorCode}` })
         })

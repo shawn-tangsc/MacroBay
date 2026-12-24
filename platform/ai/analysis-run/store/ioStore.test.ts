@@ -248,3 +248,39 @@ describe('运行行已经被别的保留期删掉时（认不出归属）', () =
     database.close()
   })
 })
+
+describe('调用行记下换段后的新 part sessionId', () => {
+  it('完成时回填 sessionId，读回带出；未传时保持 null', () => {
+    const { io } = store()
+    const first = io.begin({ analysisRunId: 'mi-ar-session', callIndex: 1, callKind: 'initial', prompt: 'p', atMs: now })
+    const second = io.begin({ analysisRunId: 'mi-ar-session', callIndex: 2, callKind: 'repair', prompt: 'p2', atMs: now })
+    io.complete({ id: first.id, outputStatus: 'answered', output: 'ok', sessionId: 'session-fresh', atMs: now + 1 })
+    io.complete({ id: second.id, outputStatus: 'answered', output: 'ok', atMs: now + 2 })
+
+    const rows = io.readByRunId('mi-ar-session')
+    expect(rows.map((row) => row.sessionId)).toEqual(['session-fresh', null])
+  })
+
+  it('旧库没有 session_id 列：迁移补列，旧行读回 null（不编造）', () => {
+    const database = new DatabaseSync(':memory:')
+    database.exec(`create table mi_analysis_io (
+      id text primary key, schema_version integer not null, analysis_run_id text not null, call_index integer not null,
+      call_kind text not null, model_provider_id text, model_id text, prompt_version text, timeout_ms integer,
+      prompt_gzip blob, prompt_bytes integer, prompt_sha256 text, output_gzip blob, output_bytes integer,
+      output_sha256 text, output_status text not null, failure_detail_code text, withheld_reason text,
+      created_at text not null, updated_at text not null, unique(analysis_run_id, call_index)
+    )`)
+    database.prepare(`insert into mi_analysis_io
+      (id,schema_version,analysis_run_id,call_index,call_kind,output_status,created_at,updated_at)
+      values (?,?,?,?,?,?,?,?)`).run('old-row', 1, 'mi-ar-old', 1, 'initial', 'answered', new Date(now).toISOString(), new Date(now).toISOString())
+    migrateAnalysisIo(database)
+    const io = createAnalysisIoStore(database)
+    const [old] = io.readByRunId('mi-ar-old')
+    expect(old?.sessionId).toBeNull()
+
+    const fresh = io.begin({ analysisRunId: 'mi-ar-old', callIndex: 2, callKind: 'repair', prompt: 'p', atMs: now })
+    io.complete({ id: fresh.id, outputStatus: 'answered', output: 'ok', sessionId: 'session-new', atMs: now + 1 })
+    expect(io.readByRunId('mi-ar-old').map((row) => row.sessionId)).toEqual([null, 'session-new'])
+    database.close()
+  })
+})

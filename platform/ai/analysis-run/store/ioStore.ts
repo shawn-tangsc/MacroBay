@@ -46,6 +46,8 @@ export type AnalysisIoRow = Readonly<{
   callKind: AnalysisIoCallKind
   modelProviderId: string | null
   modelId: string | null
+  /** 换段后实际发往的新 part sessionId；旧记录/未换段为 null。 */
+  sessionId: string | null
   promptVersion: string | null
   timeoutMs: number | null
   prompt: AnalysisIoStoredValue
@@ -87,6 +89,8 @@ export type AnalysisIoCompletionInput = Readonly<{
   /** The model's answer. Absent when the call never returned (timeout, transport error, cancel). */
   output?: unknown
   failureDetailCode?: string | null
+  /** 换段后实际发往的新 part sessionId（调用完成后由 trace 回填）。 */
+  sessionId?: string | null
   /**
    * 成功时是否保留题面与答复的正文（默认保留）。
    *
@@ -143,6 +147,7 @@ export function migrateAnalysisIo(database: DatabaseSync): void {
       call_kind text not null,
       model_provider_id text,
       model_id text,
+      session_id text,
       prompt_version text,
       timeout_ms integer,
       prompt_gzip blob,
@@ -160,6 +165,8 @@ export function migrateAnalysisIo(database: DatabaseSync): void {
     );
     create index if not exists idx_mi_analysis_io_created on mi_analysis_io(created_at)
   `)
+  const columns = (database.prepare('pragma table_info(mi_analysis_io)').all() as Array<{ name: unknown }>).map(row => String(row.name))
+  if (!columns.includes('session_id')) database.exec('alter table mi_analysis_io add column session_id text')
 }
 
 export function createAnalysisIoStore(database: DatabaseSync): AnalysisIoStore {
@@ -179,10 +186,10 @@ export function createAnalysisIoStore(database: DatabaseSync): AnalysisIoStore {
       const gzip = withheldReason ? null : encoded.gzip
       const sha256 = encoded.sha256
       database.prepare(`insert into mi_analysis_io
-        (id,schema_version,analysis_run_id,call_index,call_kind,model_provider_id,model_id,prompt_version,timeout_ms,prompt_gzip,prompt_bytes,prompt_sha256,output_gzip,output_bytes,output_sha256,output_status,failure_detail_code,withheld_reason,created_at,updated_at)
-        values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+        (id,schema_version,analysis_run_id,call_index,call_kind,model_provider_id,model_id,session_id,prompt_version,timeout_ms,prompt_gzip,prompt_bytes,prompt_sha256,output_gzip,output_bytes,output_sha256,output_status,failure_detail_code,withheld_reason,created_at,updated_at)
+        values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
         id, 1, input.analysisRunId, input.callIndex, input.callKind,
-        input.modelProviderId ?? null, input.modelId ?? null, input.promptVersion ?? null, input.timeoutMs ?? null,
+        input.modelProviderId ?? null, input.modelId ?? null, null, input.promptVersion ?? null, input.timeoutMs ?? null,
         gzip, encoded.bytes, sha256,
         null, null, null, 'inflight', null, withheldReason, createdAt, createdAt)
       return Object.freeze({ id, createdAt })
@@ -196,23 +203,23 @@ export function createAnalysisIoStore(database: DatabaseSync): AnalysisIoStore {
       const atMs = input.atMs ?? Date.now()
       const updatedAt = new Date(atMs).toISOString()
       if (input.output === undefined) {
-        database.prepare('update mi_analysis_io set output_status=?, failure_detail_code=?, updated_at=? where id=?')
-          .run(input.outputStatus, input.failureDetailCode ?? null, updatedAt, input.id)
+        database.prepare('update mi_analysis_io set output_status=?, failure_detail_code=?, session_id=coalesce(session_id,?), updated_at=? where id=?')
+          .run(input.outputStatus, input.failureDetailCode ?? null, input.sessionId ?? null, updatedAt, input.id)
         return true
       }
       // 成功且调用方明说「这次正文不值得留」（用户 2026-12-13）：两段正文一起抹掉，行留着。
       // 题面与答复都抹——只抹一半的行，事后看是个「留了题面却没有答复」的谜。
       // 摘要哈希留着：它证明这一行曾经有过一段题面，而正文本身按口径不进库。
       if (input.outputStatus === 'answered' && input.retainBodies === false) {
-        database.prepare('update mi_analysis_io set prompt_gzip=null, prompt_bytes=0, output_gzip=null, output_bytes=0, output_status=?, failure_detail_code=?, withheld_reason=?, updated_at=? where id=?')
-          .run(input.outputStatus, input.failureDetailCode ?? null, answeredBodyDroppedReason, updatedAt, input.id)
+        database.prepare('update mi_analysis_io set prompt_gzip=null, prompt_bytes=0, output_gzip=null, output_bytes=0, output_status=?, failure_detail_code=?, withheld_reason=?, session_id=coalesce(session_id,?), updated_at=? where id=?')
+          .run(input.outputStatus, input.failureDetailCode ?? null, answeredBodyDroppedReason, input.sessionId ?? null, updatedAt, input.id)
         return true
       }
       const encoded = encodeAnalysisIoValue(input.output)
       // The answer is never withheld by the prompt's marker: the marker describes the prompt, and the
       // model answered regardless. The answer has its own storage path in the output column.
-      database.prepare('update mi_analysis_io set output_gzip=?, output_bytes=?, output_sha256=?, output_status=?, failure_detail_code=?, updated_at=? where id=?')
-        .run(encoded.gzip, encoded.bytes, encoded.sha256, input.outputStatus, input.failureDetailCode ?? null, updatedAt, input.id)
+      database.prepare('update mi_analysis_io set output_gzip=?, output_bytes=?, output_sha256=?, output_status=?, failure_detail_code=?, session_id=coalesce(session_id,?), updated_at=? where id=?')
+        .run(encoded.gzip, encoded.bytes, encoded.sha256, input.outputStatus, input.failureDetailCode ?? null, input.sessionId ?? null, updatedAt, input.id)
       return true
     },
     readByRunId(analysisRunId) {
@@ -313,6 +320,7 @@ type StoredIoRow = Readonly<{
   call_kind: string
   model_provider_id: string | null
   model_id: string | null
+  session_id?: string | null
   prompt_version: string | null
   timeout_ms: number | null
   prompt_gzip: Uint8Array | null
@@ -338,6 +346,7 @@ function fromStoredRow(row: StoredIoRow): AnalysisIoRow {
     callKind: String(row.call_kind) as AnalysisIoCallKind,
     modelProviderId: row.model_provider_id ?? null,
     modelId: row.model_id ?? null,
+    sessionId: row.session_id ?? null,
     promptVersion: row.prompt_version ?? null,
     timeoutMs: row.timeout_ms == null ? null : Number(row.timeout_ms),
     prompt: decodeAnalysisIoValue(row.prompt_gzip, withheldReason ? 'withheld' : 'absent'),

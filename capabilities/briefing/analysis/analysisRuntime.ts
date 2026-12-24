@@ -40,7 +40,8 @@ import { analysisAuthorFor } from '@platform/ai/analysis-run/run/authors'
 import { analysisRoleForTrigger } from './analysisRoleBindings'
 import { runSessionPlanRound, sessionPlanGap } from '@capabilities/market-open'
 import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
-import { completeAnalysisCall, completeSessionPlanCall } from '@platform/ai/analysis-run/run/callCompletion'
+import { completeSessionPlanCall } from '@platform/ai/analysis-run/run/callCompletion'
+import { createAnalysisRuntimeIo } from './analysisRuntimeIo'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
 import { newsRoundsWiringOf } from '@capabilities/intelligence'
 import { newsRoundsFailureCodeOf, newsRoundsInvocationWithIo } from '@capabilities/intelligence'
@@ -91,6 +92,7 @@ export function createAnalysisRuntime(
   options: Readonly<{ hookRegistry?: AnalysisHookRegistry }> = {}
 ): Readonly<{ run: (input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }) => Promise<AnalysisRuntimeResult> }> {
   const runActivity = createRunActivity(workLogActorForTrigger)
+  const runtimeIo = createAnalysisRuntimeIo(deps.repository.analysisIo)
   const ports: AnalysisRunEnginePorts = {
     repository: deps.repository,
     authorFor: (run) => deps.authorInvocationFor?.(run) ?? analysisAuthorFor(run),
@@ -132,39 +134,7 @@ export function createAnalysisRuntime(
       ruleNotApplicable: 'MI_ANALYSIS_RULE_NOT_APPLICABLE',
       storageFailed: 'MI_ANALYSIS_STORAGE_FAILED'
     },
-    ...(deps.repository.analysisIo === undefined
-      ? {}
-      : {
-        io: {
-          begin: (input) => {
-            const record = deps.repository.analysisIo?.begin({
-              analysisRunId: input.runId,
-              callIndex: input.callIndex,
-              callKind: input.callKind as never,
-              prompt: [...input.prompt],
-              modelProviderId: input.modelProviderId,
-              modelId: input.modelId,
-              timeoutMs: input.timeoutMs
-            })
-            return record === undefined ? undefined : { id: record.id }
-          },
-          complete: (input) => {
-            completeAnalysisCall(deps.repository.analysisIo?.complete, {
-              id: input.id,
-              ok: input.ok,
-              callKind: input.callKind as never,
-              ...(input.ok ? { output: input.output } : { errorCode: input.errorCode })
-            })
-          },
-          completeTransportError: (input) => {
-            deps.repository.analysisIo?.complete({
-              id: input.id,
-              outputStatus: 'transport-error',
-              failureDetailCode: input.failureDetailCode
-            })
-          }
-        }
-      })
+    ...(runtimeIo === undefined ? {} : { io: runtimeIo })
   }
 
   const productDriver: ProductRuntimeDriver = {
@@ -246,6 +216,8 @@ export function createAnalysisRuntime(
       const model = input.model ? { providerId: input.model.providerId, modelId: input.model.modelId } : {}
       const newsTriggerItemId = (withChange as { trigger?: { itemId?: string } }).trigger?.itemId
       const newsEventKind = newsTriggerItemId === undefined ? undefined : deps.newsEventKindOf?.(newsTriggerItemId)
+      let newsSessionId: string | undefined
+      let newsModelId: string | undefined
       const newsRounds = await newsRoundsWiringOf({
         run: runRecord,
         catalog: productSourceCatalogReader,
@@ -255,7 +227,11 @@ export function createAnalysisRuntime(
           runId: runRecord.id,
           ...(deps.repository.analysisIo === undefined ? {} : { io: deps.repository.analysisIo }),
           model,
-          timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs
+          timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs,
+          onSession: (info) => {
+            if (newsSessionId === undefined && info.sessionId !== undefined) newsSessionId = info.sessionId
+            if (newsModelId === undefined && info.modelId !== undefined) newsModelId = info.modelId
+          }
         }),
         snapshot: withChange as never,
         ...(proseLanguage === undefined ? {} : { proseLanguage }),
@@ -272,10 +248,14 @@ export function createAnalysisRuntime(
         if (!newsRounds.ok) {
           return { state: 'failed', errorCode: newsRoundsFailureCodeOf(newsRounds.errorCode), detail: newsRounds.detailCode ?? newsRounds.errorCode }
         }
+        if (newsModelId !== undefined) deps.recordRunAuthor?.(runRecord.id, newsModelId, newsSessionId)
         return {
           state: 'ok',
           validated: { ok: true, value: newsRounds.body as never, paragraphs: newsRounds.paragraphs, redactions: [], notApplicable: [], ...(newsRounds.audienceText === undefined ? {} : { audienceText: newsRounds.audienceText }) },
-          invocation: { ok: true, output: newsRounds.body as never, providerId: 'dsh', modelId: 'news-rounds', trace: { taskId: runRecord.id, durationMs: 0 } }
+          invocation: {
+            ok: true, output: newsRounds.body as never, providerId: 'dsh', modelId: newsModelId ?? 'news-rounds',
+            trace: { taskId: runRecord.id, durationMs: 0, ...(newsSessionId === undefined ? {} : { sessionId: newsSessionId }) }
+          }
         }
       }
       if (!(deps.sessionDialogue === true && context.isDialogueRun)) return undefined
@@ -298,7 +278,7 @@ export function createAnalysisRuntime(
         signal,
         now: deps.now
       })
-      if (dialogue.authorBotId !== undefined) deps.recordRunAuthor?.(runRecord.id, dialogue.authorBotId)
+      if (dialogue.authorBotId !== undefined) deps.recordRunAuthor?.(runRecord.id, dialogue.authorBotId, dialogue.authorSessionId)
       if (dialogue.kind !== 'ok') {
         return { state: 'failed', errorCode: dialogueFailureCodeOf(dialogue.reason), detail: dialogueFailureDetailCodeOf(dialogue) }
       }

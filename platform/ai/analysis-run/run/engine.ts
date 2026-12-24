@@ -37,6 +37,8 @@ export type AnalysisRunEngineIo = Readonly<{
     callKind: string
     output?: unknown
     errorCode?: string
+    /** 换段后实际发往的新 part sessionId（`SafeModelInvocationTrace.sessionId`）。 */
+    sessionId?: string
   }>): void
   completeTransportError(input: Readonly<{ id: string; failureDetailCode: string }>): void
 }>
@@ -68,7 +70,7 @@ export type AnalysisRunEnginePorts = Readonly<{
   getLanguage?: () => Promise<AnalysisProseLanguage>
   networkReadiness?: Readonly<{ wait: () => Promise<'ready' | 'not-ready'> }>
   recordRunModel?: (runId: string, model: Readonly<{ providerId: string; modelId: string }>) => void
-  recordRunAuthor?: (runId: string, botId: string) => void
+  recordRunAuthor?: (runId: string, botId: string, sessionId?: string) => void
   activity: Readonly<{
     begin: (run: AnalysisRun) => void
     beat: (runId: string, step: string) => void
@@ -292,13 +294,14 @@ export function createAnalysisRunEngine<
           return fail(runRecord.id, 'failed', ANALYSIS_ERROR_CODES.providerError, 'provider-other')
         }
         if (invocation.trace.providerId === 'dsh' && typeof invocation.trace.modelId === 'string') {
-          ports.recordRunAuthor?.(runRecord.id, invocation.trace.modelId)
+          ports.recordRunAuthor?.(runRecord.id, invocation.trace.modelId, invocation.trace.sessionId)
         }
         if (ioRecord) {
           ports.io?.complete({
             id: ioRecord.id,
             ok: invocation.ok,
             callKind,
+            ...(invocation.trace.sessionId === undefined ? {} : { sessionId: invocation.trace.sessionId }),
             ...(invocation.ok ? { output: invocation.output } : { errorCode: invocation.errorCode })
           })
         }

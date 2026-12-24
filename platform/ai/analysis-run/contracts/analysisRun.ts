@@ -53,6 +53,12 @@ export type AnalysisRun<
    * `null`＝产品侧作者；有值＝那只 bot。
    */
   authorBotId?: string | null
+  /**
+   * 这次任务换段后实际发往的新 part sessionId（`SafeModelInvocationTrace.sessionId`）。
+   * 三态同上：缺席＝旧行不知道；`null`＝新行没有记录到换段（未换段/换段失败/非 DSH）；
+   * 有值＝实际使用的会话段。
+   */
+  authorSessionId?: string | null
   /** 这次运行分析的那一场发布（`eventKey`）。三态同上。 */
   triggerEventKey?: string | null
   eventGroupId: string

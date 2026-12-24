@@ -8,6 +8,8 @@ import type { DatabaseSync } from 'node:sqlite'
  *
  * 单独成文件只是体积原因（仓储文件已到 500 行硬线），行为与仓储里其他写入器一致。
  */
-export function recordRunAuthor(database: DatabaseSync, runId: string, botId: string): boolean {
-  return Number(database.prepare('update mi_analysis_runs set author_bot_id=coalesce(author_bot_id,?) where id=?').run(botId, runId).changes) === 1
+export function recordRunAuthor(database: DatabaseSync, runId: string, botId: string, sessionId?: string): boolean {
+  return Number(database.prepare(
+    'update mi_analysis_runs set author_bot_id=coalesce(author_bot_id,?), author_session_id=coalesce(author_session_id,?) where id=?'
+  ).run(botId, sessionId ?? null, runId).changes) === 1
 }

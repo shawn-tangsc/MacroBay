@@ -235,7 +235,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     sessionDialogue: true,
     ...(repository.recordRunAuthor === undefined
       ? {}
-      : { recordRunAuthor: (runId: string, botId: string) => repository.recordRunAuthor!(runId, botId) }),
+      : { recordRunAuthor: (runId: string, botId: string, sessionId?: string) => repository.recordRunAuthor!(runId, botId, sessionId) }),
     onCapitalWorkCompleted: writeCapitalWorkRecord,
     now,
     idFactory: () => randomUUID(),

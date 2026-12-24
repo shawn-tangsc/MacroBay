@@ -13,6 +13,7 @@ type CompletionPort = (input: Readonly<{
   output?: unknown
   failureDetailCode?: string
   retainBodies?: boolean
+  sessionId?: string
 }>) => void
 
 /** 一次结构化调用的结果，够判定「留不留正文」的那几项。 */
@@ -24,6 +25,8 @@ export type AnalysisCallCompletion = Readonly<{
   callKind: 'initial' | 'repair' | 'transport-retry'
   /** 成功时的模型输出；失败时没有。 */
   output?: unknown
+  /** 换段后实际发往的新 part sessionId（trace 透出）。 */
+  sessionId?: string
 }>
 
 /**
@@ -42,6 +45,7 @@ export function completeAnalysisCall(complete: CompletionPort | undefined, call:
         : call.errorCode === 'invalid-json' ? 'invalid-json'
           : 'transport-error',
     ...(call.ok ? { output: call.output } : { failureDetailCode: call.errorCode }),
+    ...(call.sessionId === undefined ? {} : { sessionId: call.sessionId }),
     ...(call.ok && call.callKind === 'initial' ? { retainBodies: false } : {})
   })
 }

@@ -245,7 +245,7 @@ function createRepository<T extends AnalysisStoreTypes>(
         values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(value.id, value.schemaVersion, value.analysisKind, value.moduleId ?? null, value.triggerEventKey ?? null, value.eventGroupId, value.snapshotId, value.snapshotHash, value.analysisPhase, value.triggerKey, value.idempotencyKey, value.status, value.attempt, value.retryOfRunId, value.modelProviderId, value.modelId, value.policyVersion, value.promptVersion, value.skillVersion, value.outputSchemaVersion, value.jobRunId, value.traceId, value.failureCode, value.failureDetailCode, value.validationMode ?? null, value.queuedAt, value.startedAt, value.completedAt)
       // 返回的就是落库的那一行：写侧把缺席归一成 null，回给调用方的对象不能还是缺席——
       // 否则同一个入队方第一次拿到缺席、重复入队拿到 null，两种「没有模块」在下游成了两个东西。
-      return { created: true, run: { ...value, moduleId: value.moduleId ?? null, authorBotId: value.authorBotId ?? null, triggerEventKey: value.triggerEventKey ?? null } }
+      return { created: true, run: { ...value, moduleId: value.moduleId ?? null, authorBotId: value.authorBotId ?? null, authorSessionId: value.authorSessionId ?? null, triggerEventKey: value.triggerEventKey ?? null } }
     },
     getRun(id: string) { const row = sqlite.database.prepare('select * from mi_analysis_runs where id = ?').get(id) as Row | undefined; return row ? fromRun<T['run']['analysisKind'], Exclude<T['run']['moduleId'], null | undefined>>(row) as T['run'] : undefined },
     listRuns() { return (sqlite.database.prepare('select * from mi_analysis_runs order by queued_at desc, id desc').all() as Row[]).map((row) => fromRun<T['run']['analysisKind'], Exclude<T['run']['moduleId'], null | undefined>>(row) as T['run']) },
@@ -294,7 +294,7 @@ function createRepository<T extends AnalysisStoreTypes>(
     recordRunModel(id: string, model: Readonly<{ providerId: string; modelId: string }>) {
       return Number(sqlite.database.prepare('update mi_analysis_runs set model_provider_id=coalesce(model_provider_id,?), model_id=coalesce(model_id,?) where id=?').run(model.providerId, model.modelId, id).changes) === 1
     },
-    recordRunAuthor: (id: string, botId: string) => recordRunAuthorIn(sqlite.database, id, botId), // 谁写的（实现见 platform/ai/analysis-run/store/runAuthor）
+    recordRunAuthor: (id: string, botId: string, sessionId?: string) => recordRunAuthorIn(sqlite.database, id, botId, sessionId), // 谁写的 + 换段后实际会话（实现见 platform/ai/analysis-run/store/runAuthor）
     /**
      * 写入一条成功记录。
      *

@@ -59,7 +59,7 @@ export type SessionDialogueInvokeText = (
     abortSignal?: AbortSignal
   }>
 ) => Promise<
-  | Readonly<{ ok: true; text: string; modelId?: string }>
+  | Readonly<{ ok: true; text: string; modelId?: string; trace?: { sessionId?: string } }>
   | Readonly<{ ok: false; errorCode: string; detailCode?: string }>
 >
 
@@ -84,7 +84,7 @@ export type SessionDialogueEngineInput = Readonly<{
   invokeText?: SessionDialogueInvokeText
   io?: Readonly<{
     begin: (input: Readonly<{ analysisRunId: string; callIndex: number; callKind: 'dialogue'; prompt: readonly StructuredModelMessage[]; modelProviderId: string | null; modelId: string | null; timeoutMs: number }>) => { id: string }
-    complete: (input: Readonly<{ id: string; outputStatus: 'answered' | 'transport-error'; output?: string; failureDetailCode?: string; retainBodies?: boolean }>) => void
+    complete: (input: Readonly<{ id: string; outputStatus: 'answered' | 'transport-error'; output?: string; failureDetailCode?: string; retainBodies?: boolean; sessionId?: string }>) => void
   }>
   model?: Readonly<{ providerId: string | null; modelId: string | null }> | undefined
   signal: AbortSignal | undefined
@@ -121,6 +121,8 @@ export type SessionDialogueEngineOutcome =
     profileId: string
     selfReview?: SessionDialogueSelfReviewRecord
     authorBotId?: string
+    /** 换段后实际发往的新 part sessionId（trace 透出；没换段/失败时缺席）。 */
+    authorSessionId?: string
   }>
   | Readonly<{
     kind: 'failed'
@@ -128,6 +130,7 @@ export type SessionDialogueEngineOutcome =
     reason: string
     detailValue?: string
     authorBotId?: string
+    authorSessionId?: string
   }>
 
 type NarrativeShape = Readonly<{ previous: string; judgement: string; expectation: string; plan: string; direction?: string; confidence?: '高' | '中' | '低' }>
@@ -252,6 +255,7 @@ export async function runSessionDialogueForProfile(input: SessionDialogueEngineI
     }
   })
   let authorBotId: string | undefined
+  let authorSessionId: string | undefined
   const dialogue = await runSessionDialogue({
     questions: { id: profile.id, questions: profile.questions },
     fatalIds: profile.questions.filter(question => question.fatal === true).map(question => question.id),
@@ -273,10 +277,14 @@ export async function runSessionDialogueForProfile(input: SessionDialogueEngineI
         : await input.invokeText({ taskId: input.runId, messages: [...asked], timeoutMs: input.timeoutMs, abortSignal: input.signal })
       if (io) input.io?.complete({
         id: io.id, outputStatus: answer.ok ? 'answered' : 'transport-error',
+        ...(answer.ok && answer.trace?.sessionId !== undefined ? { sessionId: answer.trace.sessionId } : {}),
         ...(answer.ok ? { output: answer.text } : { failureDetailCode: `dialogue:${answer.detailCode ?? answer.errorCode}` }),
         ...(answer.ok ? { retainBodies: false } : {})
       })
       if (answer.ok && authorBotId === undefined && typeof answer.modelId === 'string' && answer.modelId !== '') authorBotId = answer.modelId
+      if (answer.ok && authorSessionId === undefined && typeof answer.trace?.sessionId === 'string' && answer.trace.sessionId !== '') {
+        authorSessionId = answer.trace.sessionId
+      }
       return answer
     },
     slices,
@@ -292,7 +300,8 @@ export async function runSessionDialogueForProfile(input: SessionDialogueEngineI
     return {
       kind: 'failed', questionId: dialogue.questionId, reason: dialogue.reason,
       ...(dialogue.detailValue === undefined ? {} : { detailValue: dialogue.detailValue }),
-      ...(authorBotId === undefined ? {} : { authorBotId })
+      ...(authorBotId === undefined ? {} : { authorBotId }),
+      ...(authorSessionId === undefined ? {} : { authorSessionId })
     }
   }
   const review = await selfReviewOf(input, dialogue)
@@ -309,7 +318,8 @@ export async function runSessionDialogueForProfile(input: SessionDialogueEngineI
     ])),
     profileId: profile.id,
     ...(review === undefined ? {} : { selfReview: review.record }),
-    ...(authorBotId === undefined ? {} : { authorBotId })
+    ...(authorBotId === undefined ? {} : { authorBotId }),
+    ...(authorSessionId === undefined ? {} : { authorSessionId })
   }
 }
 

@@ -44,6 +44,8 @@ export type SessionDialogueOutcome =
     missingReadings?: readonly string[]
     /** 写这一跑的是哪只 bot：运行行据此署名。 */
     authorBotId?: string
+    /** 换段后实际发往的新 part sessionId：运行行/io 据此记下实际写的那一段。 */
+    authorSessionId?: string
     /** 这一跑实际用了哪一档（执行层会按平静判据换档）。 */
     profileId: SessionProfileId
     /** 每一问引用到的切片证据。 */
@@ -57,6 +59,7 @@ export type SessionDialogueOutcome =
     reason: string
     detailValue?: string
     authorBotId?: string
+    authorSessionId?: string
   }>
 
 export type SessionDialogueExecutionInput = Readonly<{
@@ -201,7 +204,8 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     return {
       kind: 'failed', questionId: outcome.questionId, reason: outcome.reason,
       ...(outcome.detailValue === undefined ? {} : { detailValue: outcome.detailValue }),
-      ...(outcome.authorBotId === undefined ? {} : { authorBotId: outcome.authorBotId })
+      ...(outcome.authorBotId === undefined ? {} : { authorBotId: outcome.authorBotId }),
+      ...(outcome.authorSessionId === undefined ? {} : { authorSessionId: outcome.authorSessionId })
     }
   }
   return {
@@ -221,6 +225,7 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     sectionEvidence: outcome.sectionEvidence,
     profileId: outcome.profileId as SessionProfileId,
     ...(outcome.selfReview === undefined ? {} : { selfReview: outcome.selfReview }),
-    ...(outcome.authorBotId === undefined ? {} : { authorBotId: outcome.authorBotId })
+    ...(outcome.authorBotId === undefined ? {} : { authorBotId: outcome.authorBotId }),
+    ...(outcome.authorSessionId === undefined ? {} : { authorSessionId: outcome.authorSessionId })
   }
 }

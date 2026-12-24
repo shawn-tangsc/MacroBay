@@ -169,4 +169,48 @@ describe('analysis engine author registration gate', () => {
     expect(source).not.toContain('authorInvocation ??')
     expect(source).not.toMatch(/authorInvocation\s*===\s*undefined\s*\?\s*await\s+driver\.resolveModelGate/u)
   })
+
+  it('records the fresh-part sessionId on the run author and the io call', async () => {
+    const record = run('run-with-session')
+    const authorInvoke = vi.fn(async () => ({
+      ok: true as const,
+      output: { conclusion: { summary: 'ok' } },
+      providerId: 'dsh',
+      modelId: 'zodiac-rat',
+      trace: {
+        taskId: record.id, providerId: 'dsh', modelId: 'zodiac-rat',
+        sessionId: 'session-fresh', durationMs: 1
+      }
+    }))
+    const driver = driverOf()
+    const { ports } = portsOf({
+      record,
+      authorFor: () => ({ invoke: authorInvoke as never })
+    })
+    const recordRunAuthor = vi.fn()
+    const complete = vi.fn()
+    const mutable = ports as unknown as {
+      recordRunAuthor: typeof recordRunAuthor
+      io: {
+        begin: () => { id: string }
+        complete: typeof complete
+        completeTransportError: () => void
+      }
+    }
+    mutable.recordRunAuthor = recordRunAuthor
+    mutable.io = {
+      begin: () => ({ id: 'io-1' }),
+      complete,
+      completeTransportError: vi.fn()
+    }
+    const engine = createAnalysisRunEngine(ports, driver)
+
+    const result = await engine.run({ analysisRunId: record.id })
+
+    expect(result).toEqual({ status: 'succeeded' })
+    expect(recordRunAuthor).toHaveBeenCalledWith(record.id, 'zodiac-rat', 'session-fresh')
+    expect(complete).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'io-1', ok: true, sessionId: 'session-fresh'
+    }))
+  })
 })
