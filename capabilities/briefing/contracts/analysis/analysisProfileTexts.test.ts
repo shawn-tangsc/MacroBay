@@ -42,13 +42,17 @@ describe('generated analysis profile texts', () => {
    */
   it('tells every profile to keep the first sentence short, and its own example obeys', () => {
     for (const [file, text] of Object.entries(analysisProfileTexts)) {
-      expect(text, `${file} 缺「第一句要短」这条约束`).toContain('第一句要短')
+      // 02（辰龙短判断）自己的首句上限是 50 字，其余档沿用「第一句要短」/≤60 字。
+      const shortRule = file === '02-ust-rates-policy-path.md'
+        ? { instruction: '不超过 50 字', max: 50 }
+        : { instruction: '第一句要短', max: 60 }
+      expect(text, `${file} 缺首句长度约束（${shortRule.instruction}）`).toContain(shortRule.instruction)
       const example = text.split('## 正例')[1]
       expect(example, `${file} 没有正例`).toBeTypeOf('string')
       const firstLine = example!.split('\n').find(line => line.startsWith('>')) ?? ''
       // 正例的第一**句**（到第一个句号为止）：模型照着正例学，正例首句长它就会写长。
       const firstSentence = firstLine.replace(/^>\s*/u, '').split('。')[0] + '。'
-      expect(firstSentence.length, `${file} 的正例首句 ${firstSentence.length} 字，超过 60`).toBeLessThanOrEqual(60)
+      expect(firstSentence.length, `${file} 的正例首句 ${firstSentence.length} 字，超过 ${shortRule.max}`).toBeLessThanOrEqual(shortRule.max)
     }
   })
 

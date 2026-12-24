@@ -136,22 +136,29 @@ describe('resolve the profile for one run', () => {
 })
 
 /**
- * 十份导读的开场必须是「我发现」的口气（用户 2026-11-30 真机：正文还是读数开头）。
- *
- * 根因在按来源的那十份导读本身——它们写着「先说读数、再说结论」，比通用规则更具体、更靠近任务，
- * 模型照它写。所以这里断的是**每份都换了**，不是只改一份。
+ * 十份导读各有自己的开场口径：旧三层开场（01/03/04/05/08/09/10）保留「我刚发现了什么」那套；
+ * 02 是辰龙短判断五问、06 是戌狗三问单段——两档按新口径各自断言稳定句，不再要求旧三层口号。
  */
-describe('every profile opens with what was just found', () => {
-  const profileTexts = Object.values(analysisProfileTexts) as readonly string[]
+describe('every profile keeps its own opening contract', () => {
+  const profileEntries = Object.entries(analysisProfileTexts) as readonly (readonly [string, string])[]
+  const profileTexts = profileEntries.map(([, text]) => text)
+  const oldOpeningFiles = new Set([
+    '01-market-state.md', '03-fear-greed.md', '04-capital.md', '05-etf-flows.md',
+    '08-macro-calendar.md', '09-session-open.md', '10-manual-rerun.md'
+  ])
+  const textOf = (file: string): string => {
+    const entry = profileEntries.find(([name]) => name === file)
+    expect(entry, `missing profile: ${file}`).toBeDefined()
+    return entry![1]
+  }
 
   it('has one entry per profile file', () => {
     expect(profileTexts.length).toBe(10)
   })
 
-  it('states the three-layer opening in every profile except the news one, and keeps the data-source line', () => {
-    // 舆情档（07）**不在这组判据里**：它走五段写法（身份行由代码前置），起笔不是「我刚发现了什么」。
-    // 那一档的结构判据在 `analysisNewsIdentityRule.test.ts`，两处各管自己那条线。
-    for (const text of profileTexts.filter(candidate => !candidate.startsWith('# 重点舆情'))) {
+  it('keeps the three-layer opening for the profiles that still use it', () => {
+    for (const file of oldOpeningFiles) {
+      const text = textOf(file)
       expect(text).toContain('第一句说我刚发现了什么')
       expect(text).toContain('这对读者意味着什么')
       expect(text).toContain('说到交易上')
@@ -160,6 +167,34 @@ describe('every profile opens with what was just found', () => {
       // 数据来源那段必须留下（源名仍由代码给）
       expect(text).toContain('数据来源怎么念')
     }
+  })
+
+  it('checks the macro short-judgment profile (02) against its own five-question opening', () => {
+    const text = textOf('02-ust-rates-policy-path.md')
+    expect(text).toContain('你给读者看的是一份**短判断**，不是研报')
+    expect(text).toContain('## 读者能看到的结构')
+    expect(text).toContain('**一句结论**')
+    expect(text).toContain('先说宏观状态')
+    expect(text).toContain('总长 200–300 字')
+    expect(text).not.toContain('第一句说我刚发现了什么')
+    expect(text).not.toContain('按发现的顺序说')
+  })
+
+  it('checks the positioning three-question single-paragraph profile (06) against its new opening', () => {
+    const text = textOf('06-positioning.md')
+    expect(text).toContain('先想清楚三问，只交一段')
+    expect(text).toContain('第一句给判断和该做什么')
+    expect(text).toContain('只引 2–3 个真正支撑结论的读数')
+    expect(text).toContain('不套小标题')
+    expect(text).toContain('数据来源怎么念')
+    expect(text).not.toContain('第一句说我刚发现了什么')
+    expect(text).not.toContain('这对读者意味着什么')
+    expect(text).not.toContain('按发现的顺序说')
+  })
+
+  it('keeps the news profile own five-paragraph structure', () => {
+    // 舆情档（07）：走五段写法（身份行由代码前置），不在这组旧三层/新短判断判据里。
+    // 那一档的详细结构判据在 `analysisNewsIdentityRule.test.ts`，两处各管自己那条线。
     // 舆情档单独一条：五段顺序 + 身份行由代码给。
     const news = profileTexts.find(candidate => candidate.startsWith('# 重点舆情'))!
     expect(news).toContain('五段')
