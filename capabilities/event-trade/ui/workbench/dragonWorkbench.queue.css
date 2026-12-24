@@ -1,71 +1,34 @@
-/* 事件队列行还原设计稿（用户 2026-12-25）：时间一列、标题 + 小标签一列、状态右侧纯文字，
-   附加信息（量级/受影响/原因）收成标题下一行小字；保留 12-24 定的单列合并列表与「未来 7 天」页头。 */
+/* 事件队列 · 两栏设计稿（用户 2026-12-25 截图）：日程事件 / 突发各一栏，带头像栏头、
+   每栏先 3 条 + 展开全部、突发行类型标签 + 量级 + 状态胶囊 + 标题下一行确认/受影响。 */
+
+.dragon-wb #viewOverview #queue .q-body{
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;
+  grid-template-rows:auto !important;
+  gap:10px !important;
+  align-content:start !important;
+  height:auto !important;
+  padding:8px 12px 10px;}
+
+/* 宽屏档事件队列只占右侧一列，放不下两栏；竖着排两段（设计稿窄版就是两段）。 */
+.dragon-wb.is-land #viewOverview #queue .q-body{
+  grid-template-columns:minmax(0,1fr) !important;
+  grid-template-rows:auto auto !important;
+  gap:8px !important;}
 
 .dragon-wb #viewOverview #queue .q-row{
-  display:flex !important;
+  align-items:center !important;
   flex-wrap:nowrap !important;
-  align-items:baseline !important;
-  gap:8px !important;
-  padding:6px 0 !important;
-  border-top:1px solid var(--dw-c64);
-  font-size:var(--dw-fs10);
-  min-height:0;
-  flex:0 0 auto;}
+  gap:8px !important;}
 
-.dragon-wb #viewOverview #queue .q-row:first-child{border-top:0;}
-
-.dragon-wb #viewOverview #queue .q-row time{
-  flex:0 0 82px !important;
-  font-family:var(--mono);
-  font-size:var(--dw-fs5);
-  line-height:1.35;
-  color:var(--muted);
-  white-space:nowrap;}
-
-.dragon-wb #viewOverview #queue .q-row .q-main{
-  flex:1 1 auto;
+/* 两栏都窄，标题单行省略不折行（折行会把状态胶囊顶到下一行）。 */
+.dragon-wb #viewOverview #queue .q-row b{
+  flex:1 1 auto !important;
   min-width:0;
-  display:flex;
-  flex-direction:column;
-  gap:2px;}
+  white-space:nowrap !important;
+  overflow:hidden !important;
+  text-overflow:ellipsis !important;}
 
-.dragon-wb #viewOverview #queue .q-row .q-title{
-  display:block;
-  min-width:0;
-  line-height:1.4;}
-
-.dragon-wb #viewOverview #queue .q-row .q-title b{
-  min-width:0;
-  font-size:var(--dw-fs10);
-  font-weight:var(--dw-fw6);
-  line-height:1.4;
-  color:var(--text);
-  white-space:normal !important;
-  overflow:visible !important;
-  text-overflow:unset !important;}
-
-.dragon-wb #viewOverview #queue .q-row .q-title .tag{
-  margin-left:4px;
-  vertical-align:middle;}
-
-.dragon-wb #viewOverview #queue .q-row .q-subline{
-  display:block;
-  min-width:0;
-  font-size:var(--dw-fs5);
-  line-height:1.4;
-  color:var(--muted);
-  white-space:normal;
-  overflow-wrap:anywhere;}
-
-.dragon-wb #viewOverview #queue .q-row .q-status{
-  flex:0 0 auto;
-  align-self:baseline;
-  max-width:38%;
-  text-align:right;
-  font-size:var(--dw-fs5);
-  line-height:1.4;
-  color:var(--muted);
-  white-space:normal;
-  overflow-wrap:anywhere;}
-
-.dragon-wb #viewOverview #queue .q-row .q-status.warn{color:var(--gold);}
+.dragon-wb #viewOverview #queue .q-row .tag,
+.dragon-wb #viewOverview #queue .q-row .chip,
+.dragon-wb #viewOverview #queue .q-row em{flex:0 0 auto;}

@@ -200,8 +200,8 @@ describe('辰龙工作台静态页', () => {
     expect(dom.querySelector('#evid')).toBeNull()
     expect(dom.querySelector('[data-dragon-workbench="static"]')).not.toBeNull()
     expect(dom.querySelectorAll('#stageKpis .kpi')).toHaveLength(3)
-    expect(dom.querySelectorAll('#queueLive .q-col-h')).toHaveLength(0)
-    expect(dom.querySelectorAll('#queueLive .q-list')).toHaveLength(1)
+    expect(dom.querySelectorAll('#queueLive .q-col-h')).toHaveLength(2)
+    expect(dom.querySelectorAll('#queueLive .q-list')).toHaveLength(2)
     expect(dom.querySelector('#nowTabs .segmented')).not.toBeNull()
   })
 
@@ -270,18 +270,54 @@ describe('辰龙工作台静态页', () => {
     const dom = remount(() => createElement(DragonWorkbenchPageEntry))
     await flush()
     const queue = dom.querySelector('#queue')
-    expect(queue?.textContent).not.toContain('日程事件')
-    expect(queue?.textContent).not.toContain('确认突发')
+    const columns = [...(queue?.querySelectorAll('.q-col') ?? [])]
+    expect(columns).toHaveLength(2)
+    expect(columns[0]?.querySelector('.q-col-h')?.textContent).toContain('日程事件')
+    expect(columns[0]?.textContent).toContain('丑牛 · 美国一级')
+    expect(columns[1]?.querySelector('.q-col-h')?.textContent).toContain('突发')
+    expect(columns[1]?.textContent).toContain('申猴确认后手递')
+    expect(queue?.querySelector('.panel-h .h-right')?.textContent).toBe('未来 7 天 · 最近 24 小时')
     expect(queue?.textContent).toContain('币安监控标签公告')
     expect(queue?.textContent).toContain('背景事件 · 池内无受影响标的')
     expect(queue?.textContent).toContain('线索 · 观察中')
     expect(queue?.textContent).toContain('博主帖')
     expect(queue?.textContent).toContain('某科技公司高管变动传闻')
-    // 设计稿行型：状态是右侧纯文字，量级/受影响标的是标题下的小字，不再是并排芯片。
+    // 设计稿行型：类型标签 + 量级 + 状态胶囊；确认时刻与受影响标的收在标题下一行。
     const backgroundRow = [...(queue?.querySelectorAll('.q-row') ?? [])].find((row) => row.textContent?.includes('币安监控标签公告'))
-    expect(backgroundRow?.querySelector('.q-status')?.textContent).toBe('背景事件 · 池内无受影响标的')
-    expect(backgroundRow?.querySelector('.q-subline')?.textContent).toBe('量级 中 · 池外：BNB')
-    expect(backgroundRow?.querySelector('.chip')).toBeNull()
+    expect(backgroundRow?.querySelector('.tag')?.textContent).toBe('公司动作')
+    expect(backgroundRow?.querySelector('em')?.textContent).toBe('量级 中')
+    expect(backgroundRow?.querySelector('.chip')?.textContent).toBe('背景事件 · 池内无受影响标的')
+    expect(backgroundRow?.nextElementSibling?.classList.contains('q-sub')).toBe(true)
+    expect(backgroundRow?.nextElementSibling?.textContent).toContain('确认 ')
+    expect(backgroundRow?.nextElementSibling?.textContent).toContain('池外：BNB')
+    const leadRow = [...(queue?.querySelectorAll('.q-row') ?? [])].find((row) => row.textContent?.includes('某科技公司高管变动传闻'))
+    expect(leadRow?.querySelector('.tag')?.textContent).toBe('博主帖')
+    expect(leadRow?.querySelector('.chip')?.textContent).toBe('线索 · 观察中')
+    expect(leadRow?.nextElementSibling?.textContent).toContain('可能影响价格交易')
+    expect(leadRow?.nextElementSibling?.textContent).toContain('NVDA')
+  })
+
+  it('事件队列每栏先显示 3 条，超过时出现「展开…全部 N 条」并可收起', async () => {
+    const event = (index: number) => ({
+      eventKey: `monkey:many-${index}`, handoffId: `many-${index}`, kind: 'event' as const, status: 'triggered' as const,
+      title: `突发事件 ${index}`, type: 'policy' as const, confirmation: 'official' as const,
+      confirmedAt: `2026-12-24T0${9 - index}:00:00.000Z`, magnitude: 'high' as const, sensitivity: 'high' as const,
+      firstSeenAt: `2026-12-24T0${9 - index}:00:00.000Z`, dataCutoff: `2026-12-24T0${9 - index}:00:00.000Z`,
+      updatedAt: `2026-12-24T0${9 - index}:00:00.000Z`, affectedSymbols: ['BTC'], eligibleInstruments: ['BTC'], outOfPool: []
+    })
+    vi.spyOn(eventTradeClient, 'queryEventTradeQueues').mockResolvedValue({
+      state: 'available', asOf: new Date().toISOString(), triggerRequests: [],
+      eventQueue: [event(1), event(2), event(3), event(4)], leadQueue: []
+    } as never)
+    const dom = remount(() => createElement(DragonWorkbenchPageEntry))
+    await flush()
+    const column = dom.querySelectorAll('#queue .q-col')[1]
+    expect(column?.querySelectorAll('.q-item')).toHaveLength(3)
+    const more = column?.querySelector<HTMLButtonElement>('.q-more-btn')
+    expect(more?.textContent).toBe('展开最近 24 小时全部 4 条')
+    await act(async () => { more?.click() })
+    expect(column?.querySelectorAll('.q-item')).toHaveLength(4)
+    expect(more?.textContent).toBe('收起')
   })
 
   it('小弟区用页签切换「小弟 / 工作」，工作页读 agentHall', async () => {
