@@ -56,24 +56,29 @@ export type SquareHotTopicsProcessingSummary = Readonly<{
   localFailure?: 'model-off' | 'model-unavailable'
 }>
 
-async function classifyTopic(input: {
+export type SquareHotTopicsMarketInfoDecision = Readonly<{ slug: string; marketInfo: boolean | undefined }>
+
+/** 只问第一问「有没有市场信息」；失败/解析不出 → undefined（未判，不猜）。 */
+async function askMarketInfo(input: {
+  topic: SquareHotTopicTopicState
+  askAgent: SquareHotTopicsAskPort
+  log?: (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) => void
+}): Promise<boolean | undefined> {
+  const result = await input.askAgent(buildClassifyQuestionMessages('market-info', input.topic))
+  input.log?.('info', 'Square hot topic question', {
+    marker: 'mi.square-hot-topics.question', question: 'market-info', model: 'agent', ok: result.ok,
+    ...(result.ok ? {} : { code: result.code })
+  })
+  if (!result.ok) return undefined
+  return parseMarketInfoAnswer(result.text)
+}
+
+/** 已知 market-info=true：问其余 6 个分类问（青尾回答），代码拼字段。 */
+async function classifyRemaining(input: {
   topic: SquareHotTopicTopicState
   askAgent: SquareHotTopicsAskPort
   log?: (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) => void
 }): Promise<Readonly<{ fields: SquareHotTopicsClassifyItem; reasonCode?: string }> | undefined> {
-  // 第一问：有没有市场信息（产品 2026-12-24 定稿）。
-  // 无 → 立即停止（不再问其余分类问）；未判（失败/解析不出）→ undefined，留 pending 下轮只补问这一问。
-  const infoResult = await input.askAgent(buildClassifyQuestionMessages('market-info', input.topic))
-  input.log?.('info', 'Square hot topic question', {
-    marker: 'mi.square-hot-topics.question', question: 'market-info', model: 'agent', ok: infoResult.ok,
-    ...(infoResult.ok ? {} : { code: infoResult.code })
-  })
-  if (!infoResult.ok) return undefined
-  const marketInfo = parseMarketInfoAnswer(infoResult.text)
-  if (marketInfo === undefined) return undefined
-  if (marketInfo === false) {
-    return { fields: { slug: input.topic.slug, marketInfo: false, missing: [] } }
-  }
   const answers = new Map<HotTopicClassifyQuestion, string>()
   const missing: HotTopicClassifyQuestion[] = []
   for (const question of HOT_TOPIC_CLASSIFY_QUESTIONS) {
@@ -93,9 +98,9 @@ async function classifyTopic(input: {
           ? parseImportanceAnswer(result.text)
           : question === 'why'
             ? parseOneLine(result.text, 40)
-          : question === 'audience'
-            ? parseOneLine(result.text, 12)
-            : parseMarketImpactAnswer(result.text)
+            : question === 'audience'
+              ? parseOneLine(result.text, 12)
+              : parseMarketImpactAnswer(result.text)
     if (parsed === undefined) {
       // 币种问回「无」是合法的「没有」；其余问解析不出才算缺。
       if (!(question === 'coin' && /^(无|none|null|n\/a)$/i.test(result.text.trim()))) missing.push(question)
@@ -148,6 +153,15 @@ async function interpretTopic(input: {
   return paragraphs
 }
 
+/**
+ * 一批热点话题的分类 + 解读（两阶段，产品 §十九 2026-12-24）：
+ * - 阶段一：对本批所有待判话题（pending + 历史补问）**先只问 market-info**，把
+ *   `{ slug, marketInfo: true|false|undefined }` 一次性交给可选回调 `onMarketInfoDecided`
+ *   （清理线在这里写账本并推手机；不传回调时行为与两阶段前一致，仍先问 market-info 再问其余）；
+ *   回调抛错只 log、不拖垮分类。
+ * - 阶段二：pending 按结论继续——false 即止（不再问其余分类问、不解读）、未判留 pending 下轮补问、
+ *   true 才问其余 6 问并在重要性 ≥ 阈值时问三段解读；历史已分类缺 marketInfo 的只补问 market-info 这一问。
+ */
 export async function processSquareHotTopicsBatch(input: {
   store: SquareHotTopicsProcessingStore
   /** 旧参数（保留以兼容调用方）：分类已不再走本地模型。 */
@@ -156,6 +170,12 @@ export async function processSquareHotTopicsBatch(input: {
   now: () => string
   threshold?: number
   log?: (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) => void
+  /**
+   * 阶段一回调（产品 §十九，2026-12-24）：本批所有待判话题的 market-info 都问完后、问其余分类问/解读之前
+   * 调用一次，传 `{ slug, marketInfo: true | false | undefined }`（undefined = 未判/失败，不猜）。
+   * 清理线在回调里写账本并推手机；回调抛错只 log、不拦后续；不传回调 = 行为与两阶段前一致。
+   */
+  onMarketInfoDecided?: (entries: readonly SquareHotTopicsMarketInfoDecision[]) => void | Promise<void>
 }): Promise<SquareHotTopicsProcessingSummary> {
   const states = input.store.listTopicStates()
   const pending = states.filter((topic) => topic.classifyState === 'pending')
@@ -175,9 +195,45 @@ export async function processSquareHotTopicsBatch(input: {
   let failed = 0
   let partial = 0
   let interpreted = 0
+  const log = input.log
 
+  // 阶段一：先对本批所有待判话题问完 market-info，一次性交回调（写账本/推手机不等其余分类问与解读）。
+  const marketInfoBySlug = new Map<string, boolean | undefined>()
+  const decisions: SquareHotTopicsMarketInfoDecision[] = []
+  for (const topic of [...pending, ...backfill]) {
+    const marketInfo = await askMarketInfo({ topic, askAgent: input.askAgent, ...(log === undefined ? {} : { log }) })
+    marketInfoBySlug.set(topic.slug, marketInfo)
+    decisions.push({ slug: topic.slug, marketInfo })
+  }
+  if (input.onMarketInfoDecided !== undefined) {
+    try {
+      await input.onMarketInfoDecided(decisions)
+    } catch (error) {
+      log?.('warn', 'Square hot topics market-info callback failed', {
+        marker: 'mi.square-hot-topics.market-info',
+        reason: error instanceof Error ? error.message.slice(0, 160) : 'Error'
+      })
+    }
+  }
+
+  // 阶段二：pending 话题按 market-info 结论继续。
   for (const topic of pending) {
-    const outcome = await classifyTopic({ topic, askAgent: input.askAgent, ...(input.log === undefined ? {} : { log: input.log }) })
+    const marketInfo = marketInfoBySlug.get(topic.slug)
+    if (marketInfo === undefined) {
+      input.store.markTopicClassifyFailed([topic.slug], 'classify-missing:market-info')
+      failed += 1
+      continue
+    }
+    if (marketInfo === false) {
+      input.store.applyTopicClassification({
+        slug: topic.slug,
+        classification: { marketInfo: false },
+        interpretedState: 'none'
+      })
+      classified += 1
+      continue
+    }
+    const outcome = await classifyRemaining({ topic, askAgent: input.askAgent, ...(log === undefined ? {} : { log }) })
     if (outcome === undefined) {
       input.store.markTopicClassifyFailed([topic.slug], 'classify-failed:no-output')
       failed += 1
@@ -212,7 +268,7 @@ export async function processSquareHotTopicsBatch(input: {
       classification: fields,
       peers: pending.filter((peer) => peer.slug !== topic.slug),
       askAgent: input.askAgent,
-      ...(input.log === undefined ? {} : { log: input.log })
+      ...(log === undefined ? {} : { log })
     })
     if (paragraphs.length === 0) {
       input.store.markTopicInterpretationFailed(topic.slug, 'hot-topic-no-output')
@@ -228,15 +284,9 @@ export async function processSquareHotTopicsBatch(input: {
     interpreted += 1
   }
 
-  // 历史补问：只问 market-info；有 → 恢复解读（需要时）；无 → 标记 false、不解读；未判 → 下一轮再补。
+  // 历史补问（阶段二）：用阶段一的 market-info 结论落库；有 → 恢复解读（需要时）；无 → 标记 false、不解读；未判 → 下一轮再补。
   for (const topic of backfill) {
-    const infoResult = await input.askAgent(buildClassifyQuestionMessages('market-info', topic))
-    input.log?.('info', 'Square hot topic question', {
-      marker: 'mi.square-hot-topics.question', question: 'market-info', model: 'agent', ok: infoResult.ok,
-      ...(infoResult.ok ? {} : { code: infoResult.code })
-    })
-    if (!infoResult.ok) continue
-    const marketInfo = parseMarketInfoAnswer(infoResult.text)
+    const marketInfo = marketInfoBySlug.get(topic.slug)
     if (marketInfo === undefined) continue
     let existing: Record<string, unknown> = {}
     try {
@@ -283,7 +333,7 @@ export async function processSquareHotTopicsBatch(input: {
       classification: fields,
       peers: states.filter((peer) => peer.slug !== topic.slug),
       askAgent: input.askAgent,
-      ...(input.log === undefined ? {} : { log: input.log })
+      ...(log === undefined ? {} : { log })
     })
     if (paragraphs.length === 0) {
       input.store.markTopicInterpretationFailed(topic.slug, 'hot-topic-no-output')

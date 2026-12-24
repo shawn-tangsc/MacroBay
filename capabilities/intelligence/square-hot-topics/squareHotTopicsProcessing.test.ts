@@ -110,7 +110,7 @@ describe('热点线：纯文本多问、代码拼装', () => {
     expect(b.classificationJson ?? '').not.toContain('why')
   })
 
-  it('全 7 问都没拿到 → 该条 classify-failed:no-output，其它条照常', async () => {
+  it('market-info 失败 → 该条留 pending 记 classify-missing:market-info，其它条照常', async () => {
     const store = storeWithCapture()
     const { ask } = makeAsk({
       importanceByTag: { '#话题三': '5' },
@@ -119,7 +119,7 @@ describe('热点线：纯文本多问、代码拼装', () => {
     const summary = await processSquareHotTopicsBatch({ store, askLocal: ask, askAgent: ask, now: NOW })
     expect(summary).toMatchObject({ pending: 3, classified: 2, failed: 1 })
     const states = new Map(store.listTopicStates().map((state) => [state.slug, state]))
-    expect(states.get('c')).toMatchObject({ classifyState: 'pending', reasonCode: 'classify-failed:no-output' })
+    expect(states.get('c')).toMatchObject({ classifyState: 'pending', reasonCode: 'classify-missing:market-info' })
     expect(states.get('a')?.classifyState).toBe('classified')
   })
 
@@ -340,6 +340,76 @@ describe('热点线：纯文本多问、代码拼装', () => {
     await processSquareHotTopicsBatch({ store, askLocal: ask, askAgent: ask, now: NOW, log })
     expect(log).toHaveBeenCalledWith('info', expect.any(String), expect.objectContaining({
       marker: 'mi.square-hot-topics.classify', pending: 3, classified: 3, failed: 0, partial: 0, interpreted: 3
+    }))
+  })
+
+  it('两阶段：先把本批所有话题的 market-info 问完并回调，再问其余分类问与解读；false 不继续', async () => {
+    const store = storeWithCapture()
+    const events: string[] = []
+    const { ask } = makeAsk({ marketInfoByTag: { '#话题二': '无' } })
+    const wrapped: SquareHotTopicsAskPort = async (messages) => {
+      const system = messages.find((message) => message.role === 'system')!.content
+      const user = messages.find((message) => message.role === 'user')!.content
+      if (system.includes('有没有市场信息')) events.push(`info:${topicOf(user)}`)
+      else if (system.includes('在争什么') || system.includes('凭什么这么热') || system.includes('什么情况它就凉了')) {
+        events.push(`interpret:${topicOf(user)}`)
+      } else events.push(`classify:${topicOf(user)}`)
+      return ask(messages)
+    }
+    const onMarketInfoDecided = vi.fn(async (entries: readonly { slug: string; marketInfo: boolean | undefined }[]) => {
+      events.push(`callback:${entries.map((entry) => `${entry.slug}=${String(entry.marketInfo)}`).join(',')}`)
+    })
+    await processSquareHotTopicsBatch({
+      store, askLocal: wrapped, askAgent: wrapped, now: NOW, onMarketInfoDecided
+    })
+    expect(onMarketInfoDecided).toHaveBeenCalledTimes(1)
+    expect(onMarketInfoDecided.mock.calls[0]![0]).toEqual([
+      { slug: 'a', marketInfo: true },
+      { slug: 'b', marketInfo: false },
+      { slug: 'c', marketInfo: true }
+    ])
+    const callbackIndex = events.findIndex((event) => event.startsWith('callback:'))
+    expect(callbackIndex).toBeGreaterThan(0)
+    expect(events.filter((event) => event.startsWith('info:'))).toHaveLength(3)
+    expect(events.slice(0, callbackIndex).every((event) => event.startsWith('info:'))).toBe(true)
+    expect(events.slice(callbackIndex + 1).every((event) => event.startsWith('classify:') || event.startsWith('interpret:'))).toBe(true)
+    // 判 false 的 #话题二 不再问其余 6 问、不解读。
+    expect(events.some((event) => event === 'classify:#话题二')).toBe(false)
+    expect(events.some((event) => event === 'interpret:#话题二')).toBe(false)
+  })
+
+  it('market-info 未判/失败：回调收到 undefined，不继续问其余问题、不解读、留 pending', async () => {
+    const store = storeWithCapture()
+    const { ask } = makeAsk({
+      failFor: (system, tag) => tag === '#话题一' && system.includes('有没有市场信息')
+    })
+    const onMarketInfoDecided = vi.fn()
+    const summary = await processSquareHotTopicsBatch({
+      store, askLocal: ask, askAgent: ask, now: NOW, onMarketInfoDecided
+    })
+    expect(onMarketInfoDecided.mock.calls[0]![0]).toEqual([
+      { slug: 'a', marketInfo: undefined },
+      { slug: 'b', marketInfo: true },
+      { slug: 'c', marketInfo: true }
+    ])
+    expect(summary).toMatchObject({ pending: 3, classified: 2, failed: 1 })
+    const a = store.listTopicStates().find((state) => state.slug === 'a')!
+    expect(a.classifyState).toBe('pending')
+    expect(a.interpretedState).toBe('none')
+    expect(a.classificationJson).toBeUndefined()
+  })
+
+  it('回调抛错只 log，不拦后续分类与解读', async () => {
+    const store = storeWithCapture()
+    const { ask } = makeAsk({ importanceByTag: { '#话题二': '4' } })
+    const log = vi.fn()
+    const summary = await processSquareHotTopicsBatch({
+      store, askLocal: ask, askAgent: ask, now: NOW, log,
+      onMarketInfoDecided: async () => { throw new Error('ledger-down') }
+    })
+    expect(summary).toMatchObject({ classified: 3, interpreted: 3, failed: 0 })
+    expect(log).toHaveBeenCalledWith('warn', expect.any(String), expect.objectContaining({
+      marker: 'mi.square-hot-topics.market-info'
     }))
   })
 })

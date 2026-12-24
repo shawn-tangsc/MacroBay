@@ -156,7 +156,7 @@ describe('突发交接接线（A6–A9，2026-12-24）', () => {
       seen.push(request.messages.at(-1)!.content)
       return base(request)
     })
-    const queryMacroReleases = vi.fn(async () => ({
+    const queryMacroReleases = vi.fn(async (_input: { from: string; to: string; asOf: string; locale?: 'zh' | 'en' }) => ({
       state: 'available' as const,
       asOf: '2026-12-09T02:00:00.000Z',
       from: '2026-12-08T01:40:00.000Z',
