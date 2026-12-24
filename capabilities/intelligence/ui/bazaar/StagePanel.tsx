@@ -45,6 +45,10 @@ type StageState = Readonly<{
  * 当前条目在舞台上的归属与真实状态：
  * 舆情看 autoAnalysis（无值/未知 → 状态未知，不推断）；热点/博主帖暂无真实任务读口 → 状态未知（不编造活动）。
  */
+function bloggerHandleOf(handle: string): string {
+  return handle.startsWith('@') ? handle : `@${handle}`
+}
+
 function stageStateOf(item: BazaarDeckItem, t: BazaarResolveText): StageState {
   if (item.kind === 'hot') {
     return {
@@ -53,6 +57,15 @@ function stageStateOf(item: BazaarDeckItem, t: BazaarResolveText): StageState {
       tone: 'unknown',
       state: t(bazaarKey('stage.stateUnknown')),
       subject: item.item.tag
+    }
+  }
+  if (item.kind === 'blogger') {
+    return {
+      owner: 'mo',
+      ownerName: t(bazaarKey('stage.deputyMo')),
+      tone: 'unknown',
+      state: t(bazaarKey('stage.stateUnknown')),
+      subject: bloggerHandleOf(item.item.handle)
     }
   }
   const tag = bazaarAnalysisTag(item.item.autoAnalysis, t)
@@ -107,6 +120,20 @@ function SlipContent(props: Readonly<{
       </>
     )
   }
+  if (item.kind === 'blogger') {
+    const post = item.item
+    return (
+      <>
+        <div className="sh">
+          <span className="k">{t(bazaarKey('slip.blogger'))}</span>
+          <span>{bloggerHandleOf(post.handle)} · {time.dateTime(post.postedAt)}</span>
+          <span className={`scan tone-${state.tone}`}>{scanTextOf(state, t)}</span>
+        </div>
+        <div className="st">{post.text}</div>
+        <div className="prog"><i /></div>
+      </>
+    )
+  }
   const news = item.item
   const kind = bazaarNewsKindText(news.eventKind, t)
   const source = bazaarSourceText(news.source, t)
@@ -141,7 +168,9 @@ function Deck(props: Readonly<{
   const back1 = deckItems[(deckIndex + 1) % length]
   const back2 = deckItems[(deckIndex + 2) % length]
   const classes = (item: BazaarDeckItem, suffix: string): string =>
-    item.kind === 'hot' ? `slip ${suffix} hot` : `slip ${suffix}`
+    item.kind === 'hot'
+      ? `slip ${suffix} hot`
+      : item.kind === 'blogger' ? `slip ${suffix} blogger` : `slip ${suffix}`
   return (
     <div className="deck" aria-live="off">
       {back2 === undefined ? null : (
@@ -169,7 +198,11 @@ export function StagePanel(props: StagePanelProps): ReactElement {
   const { reducedMotion, active, deckItems, deckIndex, leaving, transition, hotCapturedAt, resolveText: t, time } = props
   const length = deckItems.length
   const current = length === 0 ? undefined : deckItems[deckIndex % length]
-  const title = current === undefined ? '' : current.kind === 'hot' ? current.item.tag : current.item.title
+  const title = current === undefined
+    ? ''
+    : current.kind === 'hot'
+      ? current.item.tag
+      : current.kind === 'blogger' ? bloggerHandleOf(current.item.handle) : current.item.title
   const animating = !reducedMotion && active
   const state = current === undefined ? undefined : stageStateOf(current, t)
   const status = state === undefined ? '' : t(bazaarKey('stage.statusPattern'), { state: state.state, subject: state.subject })
@@ -177,15 +210,17 @@ export function StagePanel(props: StagePanelProps): ReactElement {
   const unknownState = t(bazaarKey('stage.stateUnknown'))
   const flow = current?.kind === 'hot'
     ? <span>{t(bazaarKey('stage.flowQingWatch'))}</span>
-    : (
-      <>
-        <span>{t(bazaarKey('stage.flowQing'))}</span>
-        <i>{t(bazaarKey('stage.arrow'))}</i>
-        <span>{t(bazaarKey('stage.flowMo'))}</span>
-        <i>{t(bazaarKey('stage.arrow'))}</i>
-        <span>{t(bazaarKey('stage.flowMonkey'))}</span>
-      </>
-    )
+    : current?.kind === 'blogger'
+      ? <span>{t(bazaarKey('stage.flowMo'))}</span>
+      : (
+        <>
+          <span>{t(bazaarKey('stage.flowQing'))}</span>
+          <i>{t(bazaarKey('stage.arrow'))}</i>
+          <span>{t(bazaarKey('stage.flowMo'))}</span>
+          <i>{t(bazaarKey('stage.arrow'))}</i>
+          <span>{t(bazaarKey('stage.flowMonkey'))}</span>
+        </>
+      )
   return (
     <aside className="stage-panel">
       <StageCanvas animate={animating} reducedMotion={reducedMotion} />

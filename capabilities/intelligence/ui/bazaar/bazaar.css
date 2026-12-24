@@ -207,6 +207,7 @@
 .mi-bazaar .slip .prog{position:absolute;left:10px;right:10px;bottom:4px;height:2px;background:var(--bz-c48);border-radius:2px;overflow:hidden}
 .mi-bazaar .slip .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--bz-cyan),var(--bz-vio));animation:bz-prog 3.2s linear forwards}
 .mi-bazaar .slip.hot .prog i{background:linear-gradient(90deg,var(--bz-gold),var(--bz-mag))}
+.mi-bazaar .slip.blogger{border-color:var(--bz-c28)}
 @keyframes bz-prog{to{width:100%}}
 .mi-bazaar .slip.front{transform:translateY(0) scale(1);opacity:1;z-index:5}
 .mi-bazaar .slip.front.enter{animation:bz-slipIn .5s cubic-bezier(.2,.8,.2,1) both}

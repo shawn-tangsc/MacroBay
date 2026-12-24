@@ -199,7 +199,12 @@ describe('申猴 · 情报黑市复核修改', () => {
       hotTopics: [],
       news: [bazaarFixtureSnapshot.news[0]!]
     }
-    const fixture = createBazaarFixtureClients({ snapshot: single })
+    const at = '2026-12-22T14:30:16.000Z'
+    const fixture = createBazaarFixtureClients({
+      snapshot: single,
+      // 只要一条舆情 + 无热点即可得到 deckItems.length===1；博主帖空态不进 deck。
+      bloggerFeed: { state: 'empty', asOf: at, generatedAt: at, cause: 'no-posts' }
+    })
     const el = await renderElement(createElement(BazaarPage, {
       client: fixture.client, boardClient: fixture.boardClient, bloggerClient: fixture.bloggerClient,
       resolveText: resolveZh, time: timeUtc, topBarAs: 'div'

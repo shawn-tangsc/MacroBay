@@ -441,6 +441,30 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelector('.news-list .blogger-card')).toBeNull()
   })
 
+  it('博主帖进轮播：归属墨尾、状态未知、角标博主帖、流转线「墨尾 提炼」', async () => {
+    const el = await renderPage()
+    // 顺序 news0 → hot0 → blogger0：两次 3.4s 推进后 front 是第一条博主帖。
+    act(() => { vi.advanceTimersByTime(6800) })
+    const front = el.querySelector('.slip.front')
+    expect(front?.classList.contains('blogger')).toBe(true)
+    expect(front?.querySelector('.sh .k')?.textContent).toBe('博主帖')
+    expect(front?.querySelector('.sh .scan')?.textContent).toBe('墨尾 · 状态未知')
+    expect(front?.querySelector('.sh .scan')?.className).toContain('tone-unknown')
+    expect(front?.querySelector('.st')?.textContent).toBe('短期波动不改中期结构，链上筹码仍在累积。')
+    const status = el.querySelector('.monkey-status')
+    expect(status?.getAttribute('data-owner')).toBe('mo')
+    expect(status?.getAttribute('data-state')).toBe('unknown')
+    expect(status?.querySelector('.who-mini')?.textContent).toBe('墨尾')
+    expect(status?.querySelector('span:last-child')?.textContent).toBe('状态未知：@market_analyst')
+    expect(el.querySelector('.flow-label')?.textContent).toBe('墨尾 提炼')
+    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['状态未知', '状态未知'])
+    expect(el.querySelectorAll('.top .pill')).toHaveLength(0)
+    // 再推一格回到第二条舆情：归属回到申猴。
+    act(() => { vi.advanceTimersByTime(3400) })
+    expect(el.querySelector('.slip.front')?.classList.contains('blogger')).toBe(false)
+    expect(el.querySelector('.monkey-status')?.getAttribute('data-owner')).toBe('monkey')
+  })
+
   it('点博主帖卡选中：详情显示全文、@handle、时间、原帖链接，无新闻字段；与新闻/热点互斥', async () => {
     const longText = '美联储 401(k) 新规的完整观点帖正文，第一段讲争议，第二段讲依据，第三段讲失效条件。'.repeat(12)
     const el = await renderPage({

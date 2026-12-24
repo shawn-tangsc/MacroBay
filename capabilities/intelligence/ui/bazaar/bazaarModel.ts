@@ -5,6 +5,7 @@
  * 所有可见文字都经 `resolveText(bazaarKey(...))`，不在这里写句子字面量。
  */
 import type { NewsSentimentAutoAnalysisView } from '../../news-sentiment/newsSentimentAutoAnalysis'
+import type { BloggerPostView } from '../../contracts/bloggerPosts'
 import { NEWS_SENTIMENT_SOURCE_IDS } from '../../schema/newsSentiment'
 
 export const BAZAAR_KEY_BASE = 'pages.intelligence.bazaar'
@@ -192,6 +193,7 @@ export type BazaarStaticSnapshot = Readonly<{
 export type BazaarDeckItem =
   | Readonly<{ kind: 'news'; item: BazaarNewsItem }>
   | Readonly<{ kind: 'hot'; item: BazaarHotTopic }>
+  | Readonly<{ kind: 'blogger'; item: BloggerPostView }>
 
 export type BazaarSelection =
   | Readonly<{ kind: 'none' }>
@@ -327,18 +329,21 @@ export function bazaarAnalysisTag(
   }
 }
 
-/** 情报条顺序：按发布时间降序的舆情与按 rank 升序的热点交替（news0, hot0, news1, hot1, ...）。 */
+/** 情报条顺序：按发布时间降序的舆情、按 rank 升序的热点、已加载的博主帖交替（news0, hot0, blogger0, news1, ...）。 */
 export function buildBazaarDeckItems(
   newsSorted: readonly BazaarNewsItem[],
-  hotSorted: readonly BazaarHotTopic[]
+  hotSorted: readonly BazaarHotTopic[],
+  bloggers: readonly BloggerPostView[] = []
 ): readonly BazaarDeckItem[] {
   const items: BazaarDeckItem[] = []
-  const total = Math.max(newsSorted.length, hotSorted.length)
+  const total = Math.max(newsSorted.length, hotSorted.length, bloggers.length)
   for (let index = 0; index < total; index += 1) {
     const news = newsSorted[index]
     if (news !== undefined) items.push(Object.freeze({ kind: 'news' as const, item: news }))
     const hot = hotSorted[index]
     if (hot !== undefined) items.push(Object.freeze({ kind: 'hot' as const, item: hot }))
+    const blogger = bloggers[index]
+    if (blogger !== undefined) items.push(Object.freeze({ kind: 'blogger' as const, item: blogger }))
   }
   return Object.freeze(items)
 }

@@ -98,9 +98,10 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
 
   const newsSorted = live.news.items
   const hotSorted = useMemo(() => bazaarTopHotTopics(live.hot.items), [live.hot.items])
+  const bloggersAvailable = live.bloggers.state === 'available'
   const deckItems = useMemo(
-    () => buildBazaarDeckItems(newsSorted, hotSorted),
-    [newsSorted, hotSorted]
+    () => buildBazaarDeckItems(newsSorted, hotSorted, bloggersAvailable ? live.bloggers.items : []),
+    [newsSorted, hotSorted, bloggersAvailable, live.bloggers.items]
   )
 
   useEffect(() => {
