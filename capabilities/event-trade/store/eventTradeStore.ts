@@ -18,13 +18,15 @@ import { EXECUTION_BLOCK_REASONS } from '../contracts/eventTradeRecords'
 import type { EventTradeEventKeyAlias, EventWorkRecord, EventWorkStatus } from '../contracts/monkeyHandoff'
 import type { EventTradePhase, EventTradePhaseRun } from '../contracts/eventTradePhases'
 import { PRICE_FAILURE_REASONS } from '@capabilities/shared-contracts'
+import { createEventTradePlanStore } from './eventTradePlanStore'
 
 export const eventTradeStorePolicy = Object.freeze({
   fileName: 'event-trade.sqlite',
   /** v2：新增 `event_trade_event_works`（申猴交接接收后的事件工作状态，按 eventKey 幂等）。 */
   /** v3：新增 `event_trade_phase_runs`（plan / conclusion / expiry-review 相位请求幂等记录）。 */
   /** v4：新增 `event_trade_event_key_aliases`（跨源同题别名）与 `event_trade_execution_blocks`（判断要做执行不了）。 */
-  schemaVersion: 4
+  /** v5：新增 `event_trade_plans`（预案最新版，按 eventKey 覆盖；同一事件可持续刷新）。 */
+  schemaVersion: 5
 })
 
 export type EventTradeWriteOutcome = 'inserted' | 'existing' | 'unavailable'
@@ -207,6 +209,16 @@ function migrate(database: ReturnType<typeof openSqliteDatabase>): void {
         );
       `)
     }
+    if (current < 5) {
+      database.exec(`
+        create table if not exists event_trade_plans (
+          event_key text not null primary key,
+          version integer not null,
+          generated_at text not null,
+          payload_json text not null
+        );
+      `)
+    }
     database.exec(`pragma user_version = ${eventTradeStorePolicy.schemaVersion};`)
     database.exec('commit')
   } catch (error) {
@@ -222,6 +234,7 @@ export function createEventTradeSqliteStore(filePath: string) {
   migrate(database)
 
   return {
+    ...createEventTradePlanStore(database),
     appendRevision(revision: EventTradeRevision): EventTradeWriteOutcome {
       if (revisionProblem(revision) !== undefined) return 'unavailable'
       try {
@@ -338,6 +351,24 @@ export function createEventTradeSqliteStore(filePath: string) {
         ).run(run.eventKey, run.phase, run.requestedAt, run.status, run.eventName, run.detail ?? null)
         if (Number(result.changes) > 0) return 'inserted'
         return 'existing'
+      } catch {
+        return 'unavailable'
+      }
+    },
+    /** 预案请求：同一 eventKey 的 plan 相位可反复请求，记录最近一次请求时刻（按 eventKey 覆盖）。 */
+    upsertPhaseRun(run: EventTradePhaseRun): EventTradeWriteOutcome {
+      if (phaseRunProblem(run) !== undefined) return 'unavailable'
+      try {
+        database.prepare(
+          `insert into event_trade_phase_runs (event_key, phase, requested_at, status, event_name, detail)
+           values (?, ?, ?, ?, ?, ?)
+           on conflict(event_key, phase) do update set
+             requested_at = excluded.requested_at,
+             status = excluded.status,
+             event_name = excluded.event_name,
+             detail = excluded.detail`
+        ).run(run.eventKey, run.phase, run.requestedAt, run.status, run.eventName, run.detail ?? null)
+        return 'inserted'
       } catch {
         return 'unavailable'
       }

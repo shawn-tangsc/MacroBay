@@ -17,6 +17,11 @@ export const capabilityAnalysisRoleProjection = [
           "prefix": "signal.funding-rate.",
           "category": "perpetualPosition",
           "moduleId": "funding-rate"
+        },
+        {
+          "prefix": "schedule.positioning.settlement",
+          "category": "positioningSettlement",
+          "moduleId": "funding-rate"
         }
       ]
     },
@@ -32,6 +37,11 @@ export const capabilityAnalysisRoleProjection = [
         {
           "prefix": "signal.open-interest.",
           "category": "perpetualPosition",
+          "moduleId": "open-interest"
+        },
+        {
+          "prefix": "schedule.positioning.settlement",
+          "category": "positioningSettlement",
           "moduleId": "open-interest"
         }
       ]

@@ -258,5 +258,22 @@ export const capabilityJobs = [
     "capabilityId": "we-media"
 ,
     loadHandler: () => import("@capabilities/we-media/candidates/candidateScoreJob").then((module) => module.handleCandidateScoreJob)
+  },
+  {
+    "id": "we-media.candidate-timeliness-review",
+    "title": {
+      "zh-CN": "候选时效复评",
+      "en-US": "Candidate timeliness review"
+    },
+    "audience": "internal",
+    "trigger": {
+      "kind": "interval",
+      "intervalMs": 30000,
+      "anchor": "lastComplete"
+    },
+    "timeoutMs": 60000,
+    "capabilityId": "we-media"
+,
+    loadHandler: () => import("@capabilities/we-media/candidates/candidateTimelinessJob").then((module) => module.handleCandidateTimelinessJob)
   }
 ] as const satisfies readonly CapabilityJobRegistryEntry[]

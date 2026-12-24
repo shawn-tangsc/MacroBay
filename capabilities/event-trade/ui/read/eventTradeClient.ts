@@ -12,6 +12,7 @@ import type {
   EventTradeRecordsView,
   HomeEventTradeConclusionCard
 } from '../../contracts/eventTradeRecords'
+import type { EventTradePlanView } from '../../contracts/eventTradePlan'
 import type { DxyHistoryView } from '../../contracts/dxyHistory'
 import type { MonkeyHandoffQueuesView } from '../../contracts/monkeyHandoff'
 import type { MacroReleaseQuery, MacroReleaseReadResult } from '@capabilities/event-watch/browser'
@@ -90,6 +91,15 @@ export function createEventTradeClient(invoke: Invoke = invokeRegisteredMethod) 
         input,
         ['available', 'empty', 'unavailable'],
         unavailable as MonkeyHandoffQueuesView
+      )
+    },
+    /** 按 eventKey 读最新预案（empty=确实没有，unavailable=读不到）。 */
+    queryPlan(input: Readonly<{ eventKey: string; asOf?: string }>): Promise<EventTradePlanView> {
+      return call(
+        EVENT_TRADE_PUBLIC_QUERY_METHODS.queryEventTradePlan,
+        input,
+        ['available', 'empty', 'unavailable'],
+        unavailable as EventTradePlanView
       )
     },
     /** 「判断要做、执行不了」记录（不是建议；读不到是 unavailable，不是空态）。 */

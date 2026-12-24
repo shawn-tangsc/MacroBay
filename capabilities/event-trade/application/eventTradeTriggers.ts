@@ -4,13 +4,16 @@
  * 每拍（`event-trade.workSweep` 作业，60s）：
  * 1. 找到点相位并幂等入队分析运行（`requestGroupCorrection` + 触发键 `event-trade.plan` /
  *    `.conclusion` / `.expiry-review`）：
- *    - 日程宏观（只吃丑牛 `eligibility.eligible = true`）：T−6h 预案（仅 scheduledAt 有值）、
- *      发布后 +15m 结论（publishedAt 有值）、结论 +60m 到期复盘；
- *    - 申猴确认事件（store `status = triggered`）：触发即结论、结论 +60m 到期复盘。
- * 2. 扫已发布结论（`eventTradeCall` 顶层扩展键）：`verdict = 'act'` 时调用
- *    `publishEventTradeRevisions` 冻结成不可变判断记录（初始幂等）。
+ *    - 日程宏观（只吃丑牛 `eligibility.eligible = true`）：
+ *      · **预案持续刷新**（用户 2026-12-25）：同一事件可多次出预案，每次新结果覆盖最新版；
+ *        精确时刻（scheduledAt）从发布前 14 天开始，按剩余时间分档 6h→1h→15m 刷新；
+ *        只有日期（scheduledDate，待排时刻）从 60 天内开始每 24 小时刷新；发布后不再出预案；
+ *      · 发布后 +15m 结论、结论 +60m 到期复盘（各一次，不变）；
+ *    - 申猴确认事件（store `status = triggered`）：触发即结论、结论 +60m 到期复盘（不变）。
+ * 2. 扫已发布结论（`eventTradeCall`）与预案（`eventTradePlan`），分别冻结 revision / 覆盖最新预案。
  * 入队走平台分析运行时（`currentPlatformAnalysisRuntime`，平台装配在能力 configure 之后登记）；
- * 未装配 / 读口不可用 → `unavailable`，下一拍重试，不造数据。
+ * 同一事件组已有在跑分析时当拍跳过（不把单飞的空排队记成已请求）；未装配 / 读口不可用 →
+ * `unavailable`，下一拍重试，不造数据。
  */
 import { currentPlatformAnalysisRuntime } from '@platform/desktop/main/analysisRuntimeAssembly'
 
@@ -37,6 +40,7 @@ export type EventTradeWorkRequest = Readonly<{
 export type EventTradeTriggerRuntime = Readonly<{
   requestAnalysis: (input: Readonly<{ eventKey: string; eventName: string; phase: EventTradePhase; triggerKey: string; now: string }>) => Promise<'queued' | 'unavailable'>
   listConclusions?: () => readonly Readonly<{ analysisRunId: string; summaryRef: string | null }>[]
+  listRuns?: () => readonly Readonly<{ id?: string; eventGroupId?: string; status?: string; triggerKey?: string }>[]
   getSummary?: (id: string) => unknown
   getRun?: (id: string) => unknown
   getEventGroup?: (id: string) => unknown
@@ -44,16 +48,31 @@ export type EventTradeTriggerRuntime = Readonly<{
 
 const HOUR = 60 * 60_000
 const MINUTE = 60_000
-const PLAN_LEAD_MS = 6 * HOUR
 const CONCLUSION_OFFSET_MS = 15 * MINUTE
 const WINDOW_MS = 60 * MINUTE
 
+/** 辰龙分析档在角色投影里的模块键；event-trade 触发也交给同一个宏观作者。 */
+const EVENT_TRADE_ANALYSIS_MODULE_ID = 'ust-rates'
+/** 精确时刻事件：预案从发布前 14 天开始，按剩余时间分档刷新。 */
+const PLAN_EXACT_LOOKAHEAD_MS = 14 * 24 * HOUR
+/** 只有日期、待排时刻的事件：从 60 天内开始按天刷新。 */
+const PLAN_DATE_ONLY_LOOKAHEAD_DAYS = 60
+const PLAN_DAY_MS = 24 * HOUR
+/** 同一事件两次预案请求的最小间隔：越临近发布越密（不是每拍都跑）。 */
+const PLAN_REFRESH_TIERS: readonly Readonly<{ maxMsAhead: number; everyMs: number }>[] = Object.freeze([
+  Object.freeze({ maxMsAhead: 2 * HOUR, everyMs: 15 * MINUTE }),
+  Object.freeze({ maxMsAhead: 24 * HOUR, everyMs: 60 * MINUTE }),
+  Object.freeze({ maxMsAhead: 14 * 24 * HOUR, everyMs: 6 * HOUR })
+])
+const PLAN_DATE_ONLY_REFRESH_MS = 24 * HOUR
+
 type PlatformRuntimeLike = Readonly<{
-  requestGroupCorrection?: (eventGroupId: string, triggerKey?: string) => Promise<{ eventGroupId: string; queued: true }>
+  requestGroupCorrection?: (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }>
   repository?: Readonly<{
     getEventGroup?: (id: string) => unknown
     appendEventGroup?: (group: unknown) => void
     listConclusions?: (input?: Readonly<{ limit?: number }>) => readonly Readonly<{ analysisRunId: string; summaryRef: string | null }>[]
+    listRuns?: () => readonly Readonly<{ id?: string; eventGroupId?: string; status?: string; triggerKey?: string }>[]
     getSummary?: (id: string) => unknown
     getRun?: (id: string) => unknown
   }>
@@ -95,13 +114,14 @@ export function platformTriggerRuntime(): EventTradeTriggerRuntime | undefined {
         if (repository.getEventGroup!(groupId) === undefined) {
           repository.appendEventGroup!(eventGroupOf(eventKey, now))
         }
-        await runtime.requestGroupCorrection!(groupId, triggerKey)
+        await runtime.requestGroupCorrection!(groupId, triggerKey, EVENT_TRADE_ANALYSIS_MODULE_ID)
         return 'queued'
       } catch {
         return 'unavailable'
       }
     },
     listConclusions: () => repository.listConclusions?.({ limit: 50 }) ?? [],
+    ...(repository.listRuns === undefined ? {} : { listRuns: () => repository.listRuns!() }),
     ...(repository.getSummary === undefined ? {} : { getSummary: repository.getSummary }),
     ...(repository.getRun === undefined ? {} : { getRun: repository.getRun }),
     ...(repository.getEventGroup === undefined ? {} : { getEventGroup: repository.getEventGroup })
@@ -129,16 +149,18 @@ function aliasedEventAlreadyConcluded(
     || revisions.some((revision) => revision.recordId.startsWith(`zodiac-dragon:${alias.aliasKey}:`)))
 }
 
-/** 找当前到点且尚未请求过的相位（不写库，只读）。 */
+/** 找当前到点的相位（不写库，只读）；plan 可重复且按刷新节奏，conclusion / expiry-review 仍只一次。 */
 export async function listDueEventTradeWork(now: string): Promise<readonly EventTradeWorkRequest[]> {
   const store = configuredEventTradeStore()
   const nowMs = Date.parse(now)
   if (store === undefined || !Number.isFinite(nowMs)) return []
   const requests: EventTradeWorkRequest[] = []
   const seen = new Set<string>()
-  const push = (request: EventTradeWorkRequest): void => {
+  const push = (request: EventTradeWorkRequest, options?: Readonly<{ repeatable?: boolean }>): void => {
     const key = `${request.eventKey}:${request.phase}`
-    if (seen.has(key) || store.getPhaseRun(request.eventKey, request.phase) !== undefined) return
+    if (seen.has(key)) return
+    // plan 是可反复刷新的最新稿；conclusion / expiry-review 仍按 (eventKey, phase) 只入队一次。
+    if (options?.repeatable !== true && store.getPhaseRun(request.eventKey, request.phase) !== undefined) return
     seen.add(key)
     requests.push(request)
   }
@@ -165,7 +187,8 @@ export async function listDueEventTradeWork(now: string): Promise<readonly Event
 
   // 日程宏观：只吃丑牛 eligible = true；T−6h 预案、发布 +15m 结论、结论 +60m 到期复盘。
   const from = new Date(nowMs - 24 * HOUR).toISOString()
-  const to = new Date(nowMs + 7 * 24 * HOUR).toISOString()
+  // 日期型事件（只有 scheduledDate、待排时刻）要能提前出预案：查询窗放到 60 天。
+  const to = new Date(nowMs + Math.max(PLAN_DATE_ONLY_LOOKAHEAD_DAYS * 24 * HOUR, 7 * 24 * HOUR)).toISOString()
   const releases = await queryMacroReleases({ from, to, asOf: now })
   if (releases.state === 'available') {
     for (const row of releases.releases) {
@@ -175,10 +198,33 @@ export async function listDueEventTradeWork(now: string): Promise<readonly Event
       if (aliasedEventAlreadyConcluded(store, aliases, eventKey)) continue
       const eventName = row.title
       const instruments: readonly EventTradeInstrument[] = ['btc', 'eth', 'QQQ', 'SPY']
-      if (row.scheduledAt !== undefined) {
-        const scheduledMs = Date.parse(row.scheduledAt)
-        if (Number.isFinite(scheduledMs) && nowMs < scheduledMs && nowMs >= scheduledMs - PLAN_LEAD_MS) {
-          push({ eventKey, eventName, phase: 'plan', triggerKey: EVENT_TRADE_TRIGGER_KEY_BY_PHASE.plan, eventSourceType: 'scheduled', dueAt: new Date(scheduledMs - PLAN_LEAD_MS).toISOString(), instruments })
+      // 预案持续刷新：同一事件可多次出预案；只有发布前才刷新，发布后由 conclusion / expiry-review 接管。
+      if (row.publishedAt.state !== 'present') {
+        const planNow = (): void => {
+          push({
+            eventKey, eventName, phase: 'plan', triggerKey: EVENT_TRADE_TRIGGER_KEY_BY_PHASE.plan,
+            eventSourceType: 'scheduled', dueAt: now, instruments
+          }, { repeatable: true })
+        }
+        const lastRequestedMs = (() => {
+          const value = store.getPhaseRun(eventKey, 'plan')?.requestedAt
+          return value === undefined ? undefined : Date.parse(value)
+        })()
+        const scheduledMs = row.scheduledAt === undefined ? undefined : Date.parse(row.scheduledAt)
+        if (scheduledMs !== undefined && Number.isFinite(scheduledMs)) {
+          const remainingMs = scheduledMs - nowMs
+          if (remainingMs > 0 && remainingMs <= PLAN_EXACT_LOOKAHEAD_MS) {
+            const tier = PLAN_REFRESH_TIERS.find((candidate) => remainingMs <= candidate.maxMsAhead)
+            const everyMs = tier?.everyMs ?? PLAN_REFRESH_TIERS[PLAN_REFRESH_TIERS.length - 1]!.everyMs
+            if (lastRequestedMs === undefined || !Number.isFinite(lastRequestedMs) || nowMs - lastRequestedMs >= everyMs) planNow()
+          }
+        } else if (row.scheduledDate !== undefined && /^\d{4}-\d{2}-\d{2}$/u.test(row.scheduledDate)) {
+          const nowDate = new Date(nowMs).toISOString().slice(0, 10)
+          const daysAhead = Math.round((Date.parse(`${row.scheduledDate}T00:00:00.000Z`) - Date.parse(`${nowDate}T00:00:00.000Z`)) / PLAN_DAY_MS)
+          if (daysAhead >= 0 && daysAhead <= PLAN_DATE_ONLY_LOOKAHEAD_DAYS
+            && (lastRequestedMs === undefined || !Number.isFinite(lastRequestedMs) || nowMs - lastRequestedMs >= PLAN_DATE_ONLY_REFRESH_MS)) {
+            planNow()
+          }
         }
       }
       if (row.publishedAt.state === 'present') {
@@ -215,12 +261,20 @@ export async function runEventTradeWorkSweep(input: Readonly<{ now: string; runt
   if (runtime === undefined) return { state: 'unavailable', requests, queued: 0, reason: 'analysis-runtime-unavailable' }
   let queued = 0
   for (const request of requests) {
+    // 同一组已有在跑的分析：先不挤入队，下一拍再看（单飞由平台保证，这里避免把一次空排队当成已请求）。
+    if (runtime.listRuns !== undefined) {
+      const groupId = `event-trade:${request.eventKey}`
+      const active = runtime.listRuns().some((run) => run.eventGroupId === groupId && (run.status === 'queued' || run.status === 'running'))
+      if (active) continue
+    }
     const outcome = await runtime.requestAnalysis({ eventKey: request.eventKey, eventName: request.eventName, phase: request.phase, triggerKey: request.triggerKey, now: input.now })
     if (outcome === 'queued') {
       const run: EventTradePhaseRun = Object.freeze({
         eventKey: request.eventKey, phase: request.phase, requestedAt: input.now, status: 'requested', eventName: request.eventName
       })
-      store.recordPhaseRun(run)
+      // plan 记录最近一次请求时刻（覆盖），conclusion / expiry-review 仍保持一次请求幂等。
+      if (request.phase === 'plan') store.upsertPhaseRun(run)
+      else store.recordPhaseRun(run)
       queued += 1
     }
   }

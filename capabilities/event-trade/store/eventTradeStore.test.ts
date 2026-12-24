@@ -214,3 +214,88 @@ describe('event-trade SQLite store', () => {
     expect(migrated.appendExecutionBlock({ ...block, attemptKey: 'run-2', reasons: ['whatever' as never] })).toBe('unavailable')
   })
 })
+
+describe('event-trade 预案（最新版覆盖）', () => {
+  const plan = (label: string) => ({
+    schemaVersion: 1 as const,
+    kind: 'plan' as const,
+    branches: [
+      { id: 'hike-25', match: 'hike-25', label, condition: '≥25bp', tone: 'high' as const, primary: true, base: false, probability: 70, calls: [] },
+      { id: 'hold', match: 'hold', label: '维持', condition: '不变', tone: 'mid' as const, primary: false, base: false, probability: 30, calls: [] }
+    ]
+  })
+  const draft = (overrides: Record<string, unknown> = {}) => ({
+    eventKey: 'bull:us-fomc-decision|2027-01-27',
+    eventName: '美联储议息会议',
+    plan: plan('加息 25bp'),
+    generatedAt: '2026-12-25T07:00:00.000Z',
+    runId: 'run-1',
+    snapshot: { id: 'snap-1', sha256: 'a'.repeat(64) },
+    ...overrides
+  }) as never
+  it('保存预案：同一 eventKey 覆盖为最新版、version 递增；形状不合不入库；读取区分没有/拿不到', () => {
+    const store = open()
+    expect(store.readEventTradePlans()).toEqual([])
+    expect(store.getEventTradePlan('bull:us-fomc-decision|2027-01-27')).toBeUndefined()
+    const first = store.saveEventTradePlan(draft())
+    expect(first).toMatchObject({ version: 1, eventName: '美联储议息会议', runId: 'run-1' })
+    const invalid = store.saveEventTradePlan(draft({ plan: { schemaVersion: 1, kind: 'plan', branches: [{ id: 'x', match: 'x' }] } }))
+    expect(invalid).toBeUndefined()
+    expect(store.getEventTradePlan('bull:us-fomc-decision|2027-01-27')?.version).toBe(1)
+    const second = store.saveEventTradePlan(draft({
+      plan: plan('加息 50bp'), generatedAt: '2026-12-25T08:00:00.000Z', runId: 'run-2'
+    }))
+    expect(second).toMatchObject({ version: 2, runId: 'run-2' })
+    expect(store.readEventTradePlans()).toHaveLength(1)
+    expect(store.getEventTradePlan('bull:us-fomc-decision|2027-01-27')?.plan.branches[0]?.label).toBe('加息 50bp')
+    store.close()
+    expect(store.readEventTradePlans()).toBeUndefined()
+  })
+
+  it('v4 旧库原地迁移到 v5：旧数据保留，新增预案表', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mi-event-trade-'))
+    dirs.push(dir)
+    const file = join(dir, eventTradeStorePolicy.fileName)
+    const legacy = openSqliteDatabase(file)
+    legacy.exec(`
+      create table event_trade_revisions (
+        record_id text not null, version integer not null, published_at text not null,
+        expiry_due_at text not null, payload_json text not null, primary key (record_id, version)
+      );
+      create table event_trade_reviews (
+        record_id text not null, version integer not null, attempt integer not null,
+        outcome text not null, computed_at text not null, payload_json text not null,
+        primary key (record_id, version, attempt)
+      );
+      create table event_trade_event_works (
+        event_key text not null primary key, handoff_id text not null, kind text not null,
+        status text not null, updated_at text not null, payload_json text not null
+      );
+      create table event_trade_phase_runs (
+        event_key text not null, phase text not null, requested_at text not null,
+        status text not null, event_name text not null, detail text, primary key (event_key, phase)
+      );
+    `)
+    legacy.prepare('insert into event_trade_revisions (record_id, version, published_at, expiry_due_at, payload_json) values (?, ?, ?, ?, ?)')
+      .run('zodiac-dragon:e1:btc', 1, '2026-12-24T01:00:00.000Z', '2026-12-24T03:00:00.000Z', JSON.stringify(revision('zodiac-dragon:e1:btc', 1)))
+    legacy.prepare('insert into event_trade_phase_runs (event_key, phase, requested_at, status, event_name, detail) values (?, ?, ?, ?, ?, ?)')
+      .run('bull:us-fomc-decision|2027-01-27', 'plan', '2026-12-24T01:00:00.000Z', 'requested', '美联储议息会议', null)
+    legacy.exec(`create table event_trade_event_key_aliases (
+      alias_key text not null primary key, canonical_event_key text not null, handoff_id text not null,
+      release_key text not null, created_at text not null, source text not null
+    );`)
+    legacy.exec(`create table event_trade_execution_blocks (
+      record_id text not null, phase text not null, attempt_key text not null, block_id text not null,
+      created_at text not null, payload_json text not null, primary key (record_id, phase, attempt_key)
+    );`)
+    legacy.exec('pragma user_version = 4;')
+    legacy.close()
+
+    const migrated = createEventTradeSqliteStore(file)
+    opened.push(migrated)
+    expect(migrated.readRevisions()).toHaveLength(1)
+    expect(migrated.getPhaseRun('bull:us-fomc-decision|2027-01-27', 'plan')?.eventName).toBe('美联储议息会议')
+    expect(migrated.readEventTradePlans()).toEqual([])
+    expect(migrated.saveEventTradePlan(draft())).toMatchObject({ version: 1 })
+  })
+})

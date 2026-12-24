@@ -3,7 +3,9 @@
  *
  * 一次事件三个相位：发布前预案（plan）/ 发布后结论（conclusion）/ 到期复盘（expiry-review）。
  * 触发键由 macro-research 三个分析档认领（`eventTradeProfileDeclarations`）。
- * 相位请求按 `(eventKey, phase)` 幂等：同一事件同一相位至多请求一次（失败由运行侧重试，不再重复入队）。
+ * `conclusion` / `expiry-review` 按 `(eventKey, phase)` 幂等：同一事件同一相位至多请求一次；
+ * `plan` 按用户 2026-12-25 口径持续刷新：同一事件可多次出预案，每次新结果覆盖为最新版，
+ * `phase_runs` 的 plan 行只记最近一次请求时刻（供刷新节奏判断）。
  */
 export type EventTradePhase = 'plan' | 'conclusion' | 'expiry-review'
 

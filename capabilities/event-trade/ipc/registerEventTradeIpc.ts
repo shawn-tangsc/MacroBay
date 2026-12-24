@@ -14,6 +14,7 @@ import { queryDxyHistory } from '../application/dxyHistory'
 import { queryMacroReleases } from '../application/macroReleases'
 import { queryMonkeyHandoffQueues } from '../application/monkeyHandoffReceiver'
 import { queryEventTradeExecutionBlocks } from '../application/executionBlocks'
+import { queryEventTradePlan } from '../application/eventTradePlans'
 import { isMacroReleaseQuery } from '@capabilities/event-watch/browser'
 import { EVENT_TRADE_PUBLIC_QUERY_METHODS } from '../contracts/publicQueryMethods'
 
@@ -86,6 +87,18 @@ export function registerEventTradeIpc(productId: string, register: ProductIpcReg
       ...(input.recordId === undefined ? {} : { recordId: input.recordId }),
       ...(input.since === undefined ? {} : { since: input.since }),
       ...(input.limit === undefined ? {} : { limit: input.limit }),
+      ...(input.asOf === undefined ? {} : { asOf: input.asOf })
+    })
+  })
+
+  register(productId, EVENT_TRADE_PUBLIC_QUERY_METHODS.queryEventTradePlan, payload => {
+    const input = payloadOf(payload)
+    if (input === undefined || typeof input.eventKey !== 'string' || input.eventKey.length === 0) {
+      return { state: 'unavailable', reason: 'invalid-request' }
+    }
+    if (input.asOf !== undefined && typeof input.asOf !== 'string') return { state: 'unavailable', reason: 'invalid-request' }
+    return queryEventTradePlan({
+      eventKey: input.eventKey,
       ...(input.asOf === undefined ? {} : { asOf: input.asOf })
     })
   })

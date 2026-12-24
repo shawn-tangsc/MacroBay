@@ -23,9 +23,11 @@ import { MONKEY_HANDOFF_EVENT_TOPIC, type MonkeyHandoffReadPort } from '../contr
 import { receiveMonkeyHandoffs } from '../application/monkeyHandoffReceiver'
 import { EVENT_TRADE_WORK_SWEEP_JOB_ID } from '../contracts/eventTradePhases'
 import {
+  platformTriggerRuntime,
   publishCompletedEventTradeConclusions,
   runEventTradeWorkSweep
 } from '../application/eventTradeTriggers'
+import { publishCompletedEventTradePlans } from '../application/eventTradePlans'
 import { configureEventTradeStore } from '../application/readModels'
 import { configureEventTradeNotifications } from '../notifications/eventTradeNotifier'
 import { registerEventTradeIpc } from '../ipc/registerEventTradeIpc'
@@ -89,6 +91,13 @@ export function configureEventTradeRuntime(ports: EventTradePlatformRuntimePorts
       const published = await publishCompletedEventTradeConclusions({ now })
       if (published.state === 'completed' && published.published > 0) {
         ports.log?.('info', 'EVENT_TRADE_CONCLUSIONS_PUBLISHED', { published: published.published, skipped: published.skipped })
+      }
+      const runtime = platformTriggerRuntime()
+      if (runtime !== undefined) {
+        const plans = await publishCompletedEventTradePlans({ now, runtime })
+        if (plans.state === 'completed' && plans.published > 0) {
+          ports.log?.('info', 'EVENT_TRADE_PLANS_PUBLISHED', { published: plans.published, skipped: plans.skipped })
+        }
       }
     })
   }

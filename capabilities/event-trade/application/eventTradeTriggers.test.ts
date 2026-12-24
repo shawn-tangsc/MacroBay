@@ -71,6 +71,7 @@ function fakeRuntime(input: {
   conclusions?: readonly { analysisRunId: string; summaryRef: string | null }[]
   run?: unknown
   summary?: unknown
+  listRuns?: () => readonly Readonly<{ id?: string; eventGroupId?: string; status?: string; triggerKey?: string }>[]
 } = {}): { runtime: EventTradeTriggerRuntime; requested: string[] } {
   const requested: string[] = []
   return {
@@ -83,7 +84,8 @@ function fakeRuntime(input: {
       listConclusions: () => input.conclusions ?? [],
       getRun: () => input.run,
       getSummary: () => input.summary,
-      getEventGroup: () => ({ eventRefs: ['bull:US.CORE_PCE.2026-11'] })
+      getEventGroup: () => ({ eventRefs: ['bull:US.CORE_PCE.2026-11'] }),
+      ...(input.listRuns === undefined ? {} : { listRuns: input.listRuns })
     }
   }
 }
@@ -210,5 +212,74 @@ describe('事件交易相位触发与结论发布', () => {
       eventKey: 'monkey:h-1', phase: 'conclusion', requestedAt: '2026-12-24T11:45:05.000Z', status: 'requested', eventName: '申猴同题结论'
     })
     expect(await listDueEventTradeWork(NOW)).toEqual([])
+  })
+})
+
+
+describe('预案持续刷新与日期型事件', () => {
+  const DAY = 24 * 60 * 60 * 1000
+  const FOMC_KEY = 'us-fomc-decision|2027-01-27'
+
+  it('只有 scheduledDate、待排时刻的事件也能出预案：首次立即入队，之后每 24 小时刷新一次（不每拍狂跑）', async () => {
+    const store = setup([release({
+      releaseKey: FOMC_KEY, title: '美联储议息会议', isFomc: true,
+      scheduledAt: undefined, scheduledDate: '2027-01-27', publishedAt: { state: 'missing' }
+    })])
+    const at = '2026-12-25T07:00:00.000Z'
+    const due = await listDueEventTradeWork(at)
+    expect(due.map((request) => `${request.eventKey}:${request.phase}`)).toEqual([`bull:${FOMC_KEY}:plan`])
+    const { runtime, requested } = fakeRuntime()
+    expect(await runEventTradeWorkSweep({ now: at, runtime })).toMatchObject({ queued: 1 })
+    expect(requested).toEqual([`bull:${FOMC_KEY}:plan:event-trade.plan`])
+    expect(store.getPhaseRun(`bull:${FOMC_KEY}`, 'plan')?.requestedAt).toBe(at)
+    // 同一拍 / 24 小时内不重复入队
+    expect(await runEventTradeWorkSweep({ now: at, runtime })).toMatchObject({ queued: 0 })
+    expect(await listDueEventTradeWork(new Date(Date.parse(at) + DAY - 60_000).toISOString())).toEqual([])
+    // 24 小时后刷新出最新预案
+    const tomorrow = new Date(Date.parse(at) + DAY + 60_000).toISOString()
+    expect((await listDueEventTradeWork(tomorrow)).map((request) => request.phase)).toEqual(['plan'])
+    expect(await runEventTradeWorkSweep({ now: tomorrow, runtime })).toMatchObject({ queued: 1 })
+    expect(store.getPhaseRun(`bull:${FOMC_KEY}`, 'plan')?.requestedAt).toBe(tomorrow)
+    // 日期已过不再刷新
+    expect(await listDueEventTradeWork('2027-01-28T00:00:00.000Z')).toEqual([])
+  })
+
+  it('精确时刻事件：14 天窗口内首次出预案；临近发布按 15 分钟档刷新，发布后不再出预案', async () => {
+    const at = '2026-12-24T12:00:00.000Z'
+    const scheduledAt = '2026-12-24T13:00:00.000Z' // 约 1 小时后，≤2 小时档（15 分钟）
+    const store = setup([release({ releaseKey: 'US.CORE_PCE.2026-11', scheduledAt })])
+    expect((await listDueEventTradeWork(at)).map((request) => request.phase)).toEqual(['plan'])
+    const { runtime } = fakeRuntime()
+    expect(await runEventTradeWorkSweep({ now: at, runtime })).toMatchObject({ queued: 1 })
+    // 15 分钟内不重复
+    expect(await listDueEventTradeWork('2026-12-24T12:05:00.000Z')).toEqual([])
+    // 过 16 分钟再刷新
+    expect((await listDueEventTradeWork('2026-12-24T12:16:00.000Z')).map((request) => request.phase)).toEqual(['plan'])
+    // 发布后（publishedAt present）不再出 plan，只走 conclusion/expiry
+    store.upsertPhaseRun({ eventKey: 'bull:US.CORE_PCE.2026-11', phase: 'plan', requestedAt: '2026-12-24T12:16:00.000Z', status: 'requested', eventName: '美国 · 11 月核心 PCE 年率' })
+    const published = setup([release({
+      releaseKey: 'US.CORE_PCE.2026-11', scheduledAt,
+      publishedAt: { state: 'present', value: '2026-12-24T13:00:00.000Z', origin: 'source' }
+    })])
+    void published
+    expect((await listDueEventTradeWork('2026-12-24T13:20:00.000Z')).map((request) => request.phase)).toEqual(['conclusion'])
+  })
+
+  it('同组已有在跑分析：当拍跳过不写请求记录；运行结束后下一拍才入队', async () => {
+    const store = setup([release({
+      releaseKey: FOMC_KEY, title: '美联储议息会议', isFomc: true,
+      scheduledAt: undefined, scheduledDate: '2027-01-27', publishedAt: { state: 'missing' }
+    })])
+    const at = '2026-12-25T07:00:00.000Z'
+    let running = true
+    const { runtime, requested } = fakeRuntime({
+      listRuns: () => running ? [{ eventGroupId: `event-trade:bull:${FOMC_KEY}`, status: 'running' }] : []
+    })
+    expect(await runEventTradeWorkSweep({ now: at, runtime })).toMatchObject({ queued: 0 })
+    expect(requested).toEqual([])
+    expect(store.getPhaseRun(`bull:${FOMC_KEY}`, 'plan')).toBeUndefined()
+    running = false
+    expect(await runEventTradeWorkSweep({ now: at, runtime })).toMatchObject({ queued: 1 })
+    expect(requested).toHaveLength(1)
   })
 })
