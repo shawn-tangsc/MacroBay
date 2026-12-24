@@ -53,25 +53,44 @@ export function createCandidatePickRequest(
       }
       if (selection.baseCount === 0) return Object.freeze({ ok: false, code: 'empty' })
       if (selection.candidates.length === 0) return Object.freeze({ ok: false, code: 'scoring' })
-      const candidates: readonly AutoPickCandidate[] = selection.candidates
+      let candidates: readonly AutoPickCandidate[] = selection.candidates
+      // §9.16 当前分：有热点候选才读一次榜（empty/scoring 先于热点读取，既有语义不变）；
+      // 同一份榜喂给按分排序与热点资格过滤，不各读一套。
+      let hotBoard: Awaited<ReturnType<NonNullable<PostCandidateSourceReadPort['readHotTopicBoard']>>> | undefined
+      if (candidates.some((candidate) => hotSlugOf(candidate) !== undefined)) {
+        const sourcePort = deps.sourcePort?.() ?? currentPostCandidateSourceReadPort()
+        if (sourcePort !== undefined && typeof sourcePort.readHotTopicBoard === 'function') {
+          try {
+            const board = await sourcePort.readHotTopicBoard()
+            if (
+              board !== null && typeof board === 'object'
+              && (board.state === 'available' || board.state === 'empty' || board.state === 'unavailable')
+            ) hotBoard = board
+          } catch {
+            hotBoard = undefined
+          }
+        }
+        if (hotBoard !== undefined) {
+          try {
+            selection = port.autoPickSelection({ hotBoard })
+            candidates = selection.candidates
+          } catch (error) {
+            return Object.freeze({
+              ok: false, code: 'unreadable',
+              detail: error instanceof Error ? error.message : String(error)
+            })
+          }
+        }
+      }
 
       let eligible = candidates
       let hotUnreadable = false
       if (candidates.some((candidate) => hotSlugOf(candidate) !== undefined)) {
-        const sourcePort = deps.sourcePort?.() ?? currentPostCandidateSourceReadPort()
-        let board: Awaited<ReturnType<NonNullable<PostCandidateSourceReadPort['readHotTopicBoard']>>> | undefined
-        try {
-          if (sourcePort !== undefined && typeof sourcePort.readHotTopicBoard === 'function') {
-            board = await sourcePort.readHotTopicBoard()
-          }
-        } catch {
-          board = undefined
-        }
-        if (board === undefined || board.state !== 'available' || board.stale === true) {
+        if (hotBoard === undefined || hotBoard.state !== 'available' || hotBoard.stale === true) {
           hotUnreadable = true
           eligible = candidates.filter((candidate) => hotSlugOf(candidate) === undefined)
         } else {
-          const onBoard = new Set(board.items.map((item) => item.slug))
+          const onBoard = new Set(hotBoard.items.map((item) => item.slug))
           eligible = candidates.filter((candidate) => {
             const slug = hotSlugOf(candidate)
             return slug === undefined || onBoard.has(slug)

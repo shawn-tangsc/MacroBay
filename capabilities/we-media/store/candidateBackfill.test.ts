@@ -168,3 +168,32 @@ describe('§9.13.5 现有池补评分（批次/交分）', () => {
     expect(store.activeScoreBatch()).toBeUndefined()
   })
 })
+
+describe('§9.16 补评可选 timingUntil', () => {
+  it('可带 timingUntil 写入；形状错整批拒；缺省 null（走 valid_until 兜底）', () => {
+    const { database, store, state } = seeded()
+    const a = pooledUnscored(database, store, state, 'a')
+    const b = pooledUnscored(database, store, state, 'b')
+    batchOf(database, store, [a, b], state.now)
+    const timingUntil = state.now + 3_600_000
+    expect(store.scoreCandidatesByBatch({
+      batchId: 'batch-1',
+      scores: [
+        { candidateId: a, score: SCORE, timingUntil },
+        { candidateId: b, score: SCORE, timingUntil: 'bad' }
+      ]
+    })).toMatchObject({ ok: false, reason: 'invalid-shape', detail: `${b}:timingUntil` })
+    expect(store.hasUnscoredCandidates()).toBe(true)
+    expect(store.scoreCandidatesByBatch({
+      batchId: 'batch-1',
+      scores: [
+        { candidateId: a, score: SCORE, timingUntil },
+        { candidateId: b, score: SCORE }
+      ]
+    })).toEqual({ ok: true, batchId: 'batch-1', scored: 2 })
+    expect((database.prepare('select score_timing_until from we_media_candidate where id = ?').get(a) as { score_timing_until: number }).score_timing_until)
+      .toBe(timingUntil)
+    expect((database.prepare('select score_timing_until from we_media_candidate where id = ?').get(b) as { score_timing_until: number | null }).score_timing_until)
+      .toBeNull()
+  })
+})

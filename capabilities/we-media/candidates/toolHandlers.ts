@@ -1,4 +1,5 @@
 import type { CandidateContentKind, CandidatePool, CandidateProviderKind, CandidateSourceKind } from '../contracts/candidate'
+import type { CandidateReadContext } from '../contracts/candidate'
 import {
   CANDIDATE_CONTEXT_SECTIONS,
   type CandidateContextInput,
@@ -44,6 +45,31 @@ function timeValue(value: unknown): number | undefined {
 const CONTENT_KINDS = new Set<CandidateContentKind>(['text', 'image', 'link'])
 const POOLS = new Set<CandidatePool>(['material', 'view'])
 const SOURCE_KINDS = new Set<CandidateSourceKind>(['news', 'analysis', 'published', 'external', 'user', 'unknown'])
+
+/** §9.16 读口前取一次当时热点榜（只复用既有 readHotTopicBoard；读不到 → unavailable＝unchecked）。 */
+async function readHotBoardForTools(): Promise<PostCandidateSourceHotTopicBoard> {
+  const sourcePort = currentPostCandidateSourceReadPort()
+  if (sourcePort === undefined || typeof sourcePort.readHotTopicBoard !== 'function') {
+    return Object.freeze({ state: 'unavailable' as const, reason: 'hot-topic-reader-unwired' })
+  }
+  try {
+    const board = await sourcePort.readHotTopicBoard()
+    if (
+      board !== null && typeof board === 'object'
+      && (board.state === 'available' || board.state === 'empty' || board.state === 'unavailable')
+    ) return board
+    return Object.freeze({ state: 'unavailable' as const, reason: 'hot-topic-read-failed' })
+  } catch (error) {
+    return Object.freeze({
+      state: 'unavailable' as const,
+      reason: error instanceof Error ? error.message : String(error)
+    })
+  }
+}
+
+function readContextOf(hotBoard: PostCandidateSourceHotTopicBoard): CandidateReadContext {
+  return { hotBoard }
+}
 
 /** MCP/工具形状错误统一返回不落库，不猜字段。 */
 export function toolShapeError(detail: string): Readonly<{ ok: false; reason: 'invalid-shape'; detail: string }> {
@@ -155,7 +181,7 @@ export async function handleGetPostCandidate(raw: unknown): Promise<unknown> {
   if (candidateId === undefined) return toolShapeError('candidateId')
   const port = currentCandidateToolPort()
   if (port === undefined) return Object.freeze({ ok: false, reason: 'candidates-not-wired' })
-  const candidate = port.candidateDetail(candidateId)
+  const candidate = port.candidateDetail(candidateId, readContextOf(await readHotBoardForTools()))
   return candidate === null
     ? Object.freeze({ ok: false, reason: 'not-found' })
     : Object.freeze({ ok: true, candidate })
@@ -169,7 +195,7 @@ export async function handleReadPostCandidate(raw: unknown): Promise<unknown> {
   if (sessionId === undefined) return toolShapeError('gateSessionId')
   const port = currentCandidateToolPort()
   if (port === undefined) return Object.freeze({ ok: false, reason: 'candidates-not-wired' })
-  const candidate = port.candidateDetail(candidateId)
+  const candidate = port.candidateDetail(candidateId, readContextOf(await readHotBoardForTools()))
   if (candidate === null) return Object.freeze({ ok: false, reason: 'not-found' })
   const gate = port.gateStateOf(candidateId)
   if (gate === undefined) return Object.freeze({ ok: false, reason: 'not-found' })
@@ -285,6 +311,8 @@ export async function handleDecidePostCandidate(
     : undefined
   const validityHours = finiteNumber(input.validityHours)
   const validUntil = timeValue(input.validUntil)
+  const timingUntil = input.timingUntil === undefined ? undefined : timeValue(input.timingUntil)
+  if (input.timingUntil !== undefined && timingUntil === undefined) return toolShapeError('timingUntil')
   const reason = optionalString(input.reason)
   const duplicateOf = textOf(input.duplicateOf)
   const supersedesId = textOf(input.supersedesId)
@@ -303,6 +331,7 @@ export async function handleDecidePostCandidate(
     ...(validityKind === undefined ? {} : { validityKind }),
     ...(validityHours === undefined ? {} : { validityHours }),
     ...(validUntil === undefined ? {} : { validUntil }),
+    ...(timingUntil === undefined ? {} : { timingUntil }),
     ...(reason === undefined ? {} : { reason }),
     ...(duplicateOf === undefined ? {} : { duplicateOf }),
     ...(supersedesId === undefined ? {} : { supersedesId }),
@@ -389,29 +418,8 @@ export async function handleListPostCandidateContext(raw: unknown): Promise<unkn
     ...(cursor === undefined ? {} : { cursor }),
     ...(limit === undefined ? {} : { limit })
   })
-  const result = port.candidateContext(contextInput)
+  const hotBoard = await readHotBoardForTools()
+  const result = port.candidateContext(contextInput, readContextOf(hotBoard))
   if (!result.ok) return result
-  const sourcePort = currentPostCandidateSourceReadPort()
-  let hotTopics: PostCandidateSourceHotTopicBoard
-  if (sourcePort === undefined || typeof sourcePort.readHotTopicBoard !== 'function') {
-    hotTopics = Object.freeze({ state: 'unavailable' as const, reason: 'hot-topic-reader-unwired' })
-  } else {
-    try {
-      const board = await sourcePort.readHotTopicBoard()
-      if (
-        board !== null && typeof board === 'object'
-        && (board.state === 'available' || board.state === 'empty' || board.state === 'unavailable')
-      ) {
-        hotTopics = board
-      } else {
-        hotTopics = Object.freeze({ state: 'unavailable' as const, reason: 'hot-topic-read-failed' })
-      }
-    } catch (error) {
-      hotTopics = Object.freeze({
-        state: 'unavailable' as const,
-        reason: error instanceof Error ? error.message : String(error)
-      })
-    }
-  }
-  return Object.freeze({ ...result, hotTopics })
+  return Object.freeze({ ...result, hotTopics: hotBoard })
 }

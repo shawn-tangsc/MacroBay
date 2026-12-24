@@ -96,6 +96,21 @@ describe('§9.13.3 按钮按分确定性自动挑选', () => {
     expect(await createCandidatePickRequest()()).toEqual({ ok: false, code: 'scoring' })
   })
 
+  it('§9.16 empty/scoring 先于热点读取：没有 fresh 分时不读热点榜', async () => {
+    const { database, store, state } = seeded()
+    pooled(database, store, state, 'unscored-hot', { score: null, sourceRef: 'square-hot-topic:slug-x' })
+    let reads = 0
+    registerPostCandidateSourceReadPort({
+      readWorthyTopics: async () => ({ state: 'empty', cause: 'no-worthy' }),
+      readBloggerPosts: async () => ({ state: 'empty', cause: 'no-posts' }),
+      readNewsMaterials: async () => ({ state: 'empty', cause: 'no-judged' }),
+      readHotTopicBoard: async () => { reads += 1; return { state: 'empty', cause: 'not-captured' } }
+    } as PostCandidateSourceReadPort)
+    setPostGenerationRunner(runnerCapturing([]))
+    expect(await createCandidatePickRequest()()).toEqual({ ok: false, code: 'scoring' })
+    expect(reads).toBe(0)
+  })
+
   it('两池合并按总分→hook→audience→timing→source→wallet→writable→enteredAt 取第一条；未评分不参与', async () => {
     const { database, store, state } = seeded()
     const unrated = pooled(database, store, state, 'unrated', { score: null })
@@ -123,6 +138,35 @@ describe('§9.13.3 按钮按分确定性自动挑选', () => {
     expect(await createCandidatePickRequest()()).toEqual({ ok: true, code: 'handed' })
     expect(requests[0]).toMatchObject({ body: '候选 better-hook' })
     expect(older).toBeDefined(); expect(first).toBeDefined()
+  })
+
+  it('§9.16 按钮按当前分选材：热点掉榜后当前时效归 0，不再压过在榜/非热点', async () => {
+    const { database, store, state } = seeded()
+    const hotOff = pooled(database, store, state, 'hot-off', {
+      sourceRef: 'square-hot-topic:slug-off',
+      score: { audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 }
+    })
+    const normal = pooled(database, store, state, 'normal', {
+      sourceRef: 'topic:normal',
+      score: { audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 }
+    })
+    registerPostCandidateSourceReadPort({
+      readWorthyTopics: async () => ({ state: 'empty', cause: 'no-worthy' }),
+      readBloggerPosts: async () => ({ state: 'empty', cause: 'no-posts' }),
+      readNewsMaterials: async () => ({ state: 'empty', cause: 'no-judged' }),
+      readHotTopicBoard: async () => ({
+        state: 'available', capturedAt: '2026-12-25T00:00:00.000Z', stale: false,
+        items: [{ slug: 'slug-on', topicTag: '#on', topicUrl: 'https://x/on', rank: 1 }]
+      })
+    } as PostCandidateSourceReadPort)
+    const requests: PostGenerationRequest[] = []
+    setPostGenerationRunner(runnerCapturing(requests))
+    expect(await createCandidatePickRequest()()).toEqual({ ok: true, code: 'handed' })
+    expect(requests[0]).toMatchObject({ body: '候选 normal' })
+    // 热点掉榜当前时效 0：85 分（不再按初评 100 分）；非热点保持 100 分。
+    expect(store.candidateDetail(hotOff, { hotBoard: { state: 'available', capturedAt: 'x', stale: false, items: [{ slug: 'slug-on', topicTag: '#on', topicUrl: 'https://x/on', rank: 1 }] } })?.score)
+      .toMatchObject({ total: 85, timing: 0, timingState: 'off-board' })
+    expect(store.candidateDetail(normal)?.score).toMatchObject({ total: 100, timing: 3, timingState: 'static' })
   })
 
   it('过期/不可用/被抢的跳过下一条；耗尽 empty；起单失败回滚当前候选返 failed 不换下一条', async () => {

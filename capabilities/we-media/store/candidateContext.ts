@@ -15,6 +15,7 @@ import {
   type CandidateContextSections,
   type CandidateContextSelf
 } from '../contracts/candidateContext'
+import type { CandidateReadContext } from '../contracts/candidate'
 import { readCandidateBoard, readCandidateDetail } from './candidateRead'
 import { gateStateOf } from './candidateGate'
 
@@ -68,7 +69,8 @@ function pageOf<T, Item>(
 export function readCandidateContext(
   database: DatabaseSync,
   input: CandidateContextInput,
-  nowMs: number
+  nowMs: number,
+  context?: CandidateReadContext
 ): CandidateContextResult {
   const gateSessionId = input.gateSessionId
   const candidateId = input.candidateId
@@ -125,7 +127,7 @@ export function readCandidateContext(
       return Object.freeze({ ok: false, reason: 'invalid-shape', detail: 'cursor' })
     }
     if (section === 'pool') {
-      const board = readCandidateBoard(database, {}, nowMs)
+      const board = readCandidateBoard(database, {}, nowMs, context)
       const allRows = [...board.pools.material.items, ...board.pools.view.items]
         .filter((row) => row.status === 'pooled' && row.writable && row.id !== candidateId)
         .sort((a, b) => b.enteredAt - a.enteredAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))

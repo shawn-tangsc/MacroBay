@@ -38,7 +38,8 @@ export function candidateGateWakeTextOf(candidate: CandidateDetail, sessionId: s
     `- 本次初读会话 gateSessionId：${sessionId}`,
     '',
     '请只处理这一条：先调 `read_post_candidate({ gateSessionId, candidateId })` 看全文、来源、图片与链接正文，'
-      + '再调 `decide_post_candidate({ gateSessionId, candidateId, outcome, canWrite, validityKind, validityHours?, validUntil?, reason, score:{audience,hook,wallet,timing,source,writable} })` 给出结论、有效期、理由与六维评分；accept 与 reject 都必须给整数六维 score（audience 0-5，其余 0-3），failed 不评分。',
+      + '再调 `decide_post_candidate({ gateSessionId, candidateId, outcome, canWrite, validityKind, validityHours?, validUntil?, reason, score:{audience,hook,wallet,timing,source,writable}, timingUntil? })` 给出结论、有效期、理由与六维评分；accept 与 reject 都必须给整数六维 score（audience 0-5，其余 0-3），failed 不评分。'
+      + '「时效与势能」这一维若有时效窗口（正在热/本周见分晓/硬期限/热点势能），同时给可选 timingUntil（这个档位到什么时候为止还成立，ISO 或毫秒，通常不晚于 validUntil）；慢变量/无期限可省略（缺省用有效期终点兜底）。',
     '判前调 `list_post_candidate_context({ gateSessionId, candidateId })` 看池/在编/已发的同题线索（标题/来源/链接/id/状态）与顶层 `hotTopics` 当前热点榜/势能；同题与热点判断规则见技能。',
     '读不到/看不了图就用 outcome `failed` 如实记，不猜；不传或传错 gateSessionId 会被拒；已判的不要重复判。'
   ]

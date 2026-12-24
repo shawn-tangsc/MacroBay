@@ -5,6 +5,7 @@ import type {
   CandidateBoardInput,
   CandidateDetail,
   CandidateGateConclusion,
+  CandidateReadContext,
   CandidateStatus
 } from '../contracts/candidate'
 import type {
@@ -68,11 +69,11 @@ import { openPostRow, setPostStateRow } from './publishBoardOpenedPost'
 /** 候选两池/详情/写口/初读作业共用的帖子库端口（与发帖三表同一连接、同一服务时钟）。 */
 export type CandidateStorePort = Readonly<{
   /** 候选两池只读（S2，服务时钟派生 validityState；读口不含已过期）。 */
-  candidateBoard: (input?: CandidateBoardInput) => CandidateBoardData
+  candidateBoard: (input?: CandidateBoardInput, context?: CandidateReadContext) => CandidateBoardData
   /** 候选详情只读（任意状态；不存在 = null）。 */
-  candidateDetail: (id: string) => CandidateDetail | null
+  candidateDetail: (id: string, context?: CandidateReadContext) => CandidateDetail | null
   /** 初评/挑选只读同题上下文（池/在编/已发分页，§9.10.1）。 */
-  candidateContext: (input: CandidateContextInput) => CandidateContextResult
+  candidateContext: (input: CandidateContextInput, context?: CandidateReadContext) => CandidateContextResult
   /** S3 入池唯一写口（pending_gate + submit 留痕；幂等）。 */
   submitCandidate: (input: CandidateSubmitInput) => CandidateSubmitResult
   /** §13 来源同步窄写口：仅 pending_gate/pooled 补写展示字段；不改状态/decision/占用。 */
@@ -100,9 +101,9 @@ export type CandidateStorePort = Readonly<{
   /** §9.12 候选卡右键用户点名直起单：不读不写 pickPass，CAS pooled+writable+未过期→picked。 */
   pickCandidateDirect: (input: Readonly<{ candidateId: string; reason?: string }>) => CandidateDirectPickResult
   /** §9.13.3 按钮按分自动挑选的唯一排序读口（只出 fresh 分、两池合并、未评不参与）。 */
-  selectAutoPickCandidates: () => readonly AutoPickCandidate[]
+  selectAutoPickCandidates: (context?: CandidateReadContext) => readonly AutoPickCandidate[]
   /** §9.13.3 按钮一次取数（baseCount + fresh 排序列）。 */
-  autoPickSelection: () => AutoPickSelection
+  autoPickSelection: (context?: CandidateReadContext) => AutoPickSelection
   /** §9.13.5 补评：交分（一次性批次；全量通过才写分）。 */
   scoreCandidatesByBatch: (input: Readonly<{ batchId?: unknown; scores?: unknown }>) => ScoreBatchResult
   /** §9.14 频道 A：素材按 itemId/规范化 URL 查当前素材池可写未过期候选。 */
@@ -135,9 +136,9 @@ export type CandidateStorePort = Readonly<{
 
 export function createCandidateStorePort(database: DatabaseSync, now: () => number): CandidateStorePort {
   return {
-    candidateBoard: (input = {}) => readCandidateBoard(database, input, now()),
-    candidateDetail: (id) => readCandidateDetail(database, id, now()),
-    candidateContext: (input) => readCandidateContext(database, input, now()),
+    candidateBoard: (input = {}, context) => readCandidateBoard(database, input, now(), context),
+    candidateDetail: (id, context) => readCandidateDetail(database, id, now(), context),
+    candidateContext: (input, context) => readCandidateContext(database, input, now(), context),
     submitCandidate: (input) => submitCandidate(database, input, now()),
     enrichCandidate: (input) => enrichCandidate(database, input, now()),
     decideCandidate: (input) => decideCandidate(database, input, now()),
@@ -156,8 +157,8 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
     gateStateOf: (candidateId) => gateStateOf(database, candidateId),
     hasPendingGate: () => hasPendingGate(database),
     pickCandidateDirect: (input) => pickCandidateDirect(database, input, now()),
-    selectAutoPickCandidates: () => selectAutoPickCandidates(database, now()),
-    autoPickSelection: () => autoPickSelection(database, now()),
+    selectAutoPickCandidates: (context) => selectAutoPickCandidates(database, now(), context),
+    autoPickSelection: (context) => autoPickSelection(database, now(), context),
     scoreCandidatesByBatch: (input) => scoreCandidatesByBatch(database, input, now()),
     findChannelPoolCandidate: (input) => findChannelPoolCandidate(database, input, now()),
     candidateGateConclusion: (candidateId) => candidateGateConclusion(database, candidateId),

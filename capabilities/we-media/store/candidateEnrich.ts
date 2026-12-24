@@ -133,7 +133,7 @@ export function enrichCandidate(
         `update we_media_candidate
             set text = ?, title = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?,
                 score_total = null, score_audience = null, score_hook = null, score_wallet = null,
-                score_timing = null, score_source = null, score_writable = null, scored_at = null,
+                score_timing = null, score_timing_until = null, score_source = null, score_writable = null, scored_at = null,
                 score_content_hash = null, score_version = null, score_origin = null,
                 status = 'pending_gate', status_reason = null, status_by = null, status_at = null,
                 can_write = 'writable', validity_kind = 'none', validity_hours = null, valid_until = null,
@@ -159,7 +159,7 @@ export function enrichCandidate(
         `update we_media_candidate
             set text = ?, title = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?,
                 score_total = null, score_audience = null, score_hook = null, score_wallet = null,
-                score_timing = null, score_source = null, score_writable = null, scored_at = null,
+                score_timing = null, score_timing_until = null, score_source = null, score_writable = null, scored_at = null,
                 score_content_hash = null, score_version = null, score_origin = null,
                 status = 'pending_gate', status_reason = null, status_by = null, status_at = null,
                 can_write = 'writable', validity_kind = 'none', validity_hours = null, valid_until = null,
@@ -185,7 +185,7 @@ export function enrichCandidate(
         `update we_media_candidate
             set text = ?, title = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?,
                 score_total = null, score_audience = null, score_hook = null, score_wallet = null,
-                score_timing = null, score_source = null, score_writable = null, scored_at = null,
+                score_timing = null, score_timing_until = null, score_source = null, score_writable = null, scored_at = null,
                 score_content_hash = null, score_version = null, score_origin = null
           where id = ? and status in ('pending_gate','gate_failed') and picked_post_id is null`
       ).run(nextText, nextTitle, nextSourceLabel, nextEventAt, nextHash, nowMs, row.id)

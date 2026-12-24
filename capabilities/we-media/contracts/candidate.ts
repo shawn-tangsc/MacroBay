@@ -46,6 +46,10 @@ export type CandidateScoreDims = Readonly<{
 
 export type CandidateScoreOrigin = 'gate' | 'backfill'
 
+/** §9.16 当前时效档状态（读时折算；供详情/排查/测试，不要求上屏）。 */
+export const CANDIDATE_TIMING_STATES = ['held', 'window-expired', 'off-board', 'unchecked', 'static'] as const
+export type CandidateTimingState = (typeof CANDIDATE_TIMING_STATES)[number]
+
 /** 读口实际给出的 fresh 总分与六维（score 只在 score_content_hash===content_hash 时出现）。 */
 export type CandidateScore = Readonly<{
   total: number
@@ -57,6 +61,10 @@ export type CandidateScore = Readonly<{
   writable: number
   scoredAt: number
   origin: CandidateScoreOrigin
+  /** §9.16 当前分的时效依据：初评时效档、生效时效窗口终点、当前时效状态。 */
+  timingBase?: number
+  timingUntil?: number | null
+  timingState?: CandidateTimingState
 }>
 
 export type CandidateBoardRow = Readonly<{
@@ -147,6 +155,8 @@ export type CandidateDecision = Readonly<{
   relation?: 'duplicate-of' | 'supersedes' | 'superseded-by'
   scoreTotal?: number
   scoreDims?: CandidateScoreDims
+  /** §9.16 初评/补评给的时效窗口终点（毫秒）；未给为 undefined。 */
+  scoreTimingUntil?: number
   decidedAt: number
 }>
 
@@ -161,6 +171,11 @@ export type CandidateBoardData = Readonly<{
 }>
 
 export type CandidateBoardInput = Readonly<{ pool?: CandidatePool }>
+
+/** §9.16 读口上下文：同一份当时热点榜喂给当前分折算（列表/详情/按钮/上下文共用）。 */
+export type CandidateReadContext = Readonly<{
+  hotBoard?: import('./candidateSourcePort').PostCandidateSourceHotTopicBoard
+}>
 
 export type CandidateBoardResult =
   | Readonly<{ state: 'available'; board: CandidateBoardData }>

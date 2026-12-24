@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { CandidatePool, CandidateScoreDims } from '../contracts/candidate'
-import { CANDIDATE_SCORE_VERSION, isScoreFresh, scoreTotalOf, validateScoreDims } from './candidateScore'
+import { CANDIDATE_SCORE_VERSION, isScoreFresh, parseTimingUntil, scoreTotalOf, validateScoreDims } from './candidateScore'
 
 export const CANDIDATE_SCORE_BATCH_TTL_MS = 30 * 60_000
 export const CANDIDATE_SCORE_BATCH_MAX_ITEMS = 5
@@ -21,6 +21,7 @@ export type PendingScoreCandidate = Readonly<{
   sourceLabel?: string
   contentHash: string
   enteredAt: number
+  validUntil?: number
 }>
 
 export type ActiveScoreBatch = Readonly<{
@@ -60,7 +61,7 @@ export function pendingScoreCandidates(
   maxChars = CANDIDATE_SCORE_BATCH_MAX_CHARS
 ): readonly PendingScoreCandidate[] {
   const rows = database.prepare(
-    `select id, pool, text, title, url, source_label, content_hash, entered_at
+    `select id, pool, text, title, url, source_label, content_hash, entered_at, valid_until
        from we_media_candidate
       where ${UNSCORED_WHERE}
       order by entered_at asc, id asc`
@@ -79,7 +80,8 @@ export function pendingScoreCandidates(
       ...(typeof raw.url === 'string' && raw.url !== '' ? { url: raw.url } : {}),
       ...(typeof raw.source_label === 'string' && raw.source_label !== '' ? { sourceLabel: raw.source_label } : {}),
       contentHash: String(raw.content_hash),
-      enteredAt: Number(raw.entered_at)
+      enteredAt: Number(raw.entered_at),
+      ...(raw.valid_until === null || raw.valid_until === undefined ? {} : { validUntil: Number(raw.valid_until) })
     }))
     chars += text.length
   }
@@ -157,7 +159,7 @@ export function scoreCandidatesByBatch(
   const batchId = typeof input.batchId === 'string' && input.batchId.trim() !== '' ? input.batchId.trim() : undefined
   if (batchId === undefined) return invalid('invalid-shape', 'scoreBatchId')
   if (!Array.isArray(input.scores)) return invalid('invalid-shape', 'scores')
-  const scores = new Map<string, ReturnType<typeof validateScoreDims>>()
+  const scores = new Map<string, Readonly<{ dims: CandidateScoreDims; timingUntil?: number }>>()
   for (const entry of input.scores) {
     if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return invalid('invalid-shape', 'scores')
     const record = entry as Record<string, unknown>
@@ -168,7 +170,15 @@ export function scoreCandidatesByBatch(
     if (scores.has(candidateId)) return invalid('invalid-shape', `duplicate:${candidateId}`)
     const validated = validateScoreDims(record.score)
     if (!validated.ok) return invalid('invalid-shape', `${candidateId}:${validated.detail}`)
-    scores.set(candidateId, validated)
+    let timingUntil: number | undefined
+    if (record.timingUntil !== undefined && record.timingUntil !== null) {
+      timingUntil = parseTimingUntil(record.timingUntil)
+      if (timingUntil === undefined) return invalid('invalid-shape', `${candidateId}:timingUntil`)
+    }
+    scores.set(candidateId, {
+      dims: validated.dims,
+      ...(timingUntil === undefined ? {} : { timingUntil })
+    })
   }
   database.exec('begin immediate')
   try {
@@ -186,7 +196,7 @@ export function scoreCandidatesByBatch(
       database.exec('rollback')
       return invalid('scores-mismatch', undefined, batchId)
     }
-    const rows: Array<Readonly<{ item: ScoreBatchCandidate; dims: CandidateScoreDims }>> = []
+    const rows: Array<Readonly<{ item: ScoreBatchCandidate; dims: CandidateScoreDims; timingUntil?: number }>> = []
     for (const item of items) {
       const row = database.prepare(
         `select id, status, can_write, valid_until, content_hash, score_total, score_content_hash
@@ -209,20 +219,20 @@ export function scoreCandidatesByBatch(
         return invalid('score-already-fresh', item.candidateId, batchId)
       }
       const validated = scores.get(item.candidateId)!
-      if (!validated.ok) { database.exec('rollback'); return invalid('invalid-shape', validated.detail, batchId) }
-      rows.push({ item, dims: validated.dims })
+      rows.push({ item, dims: validated.dims, ...(validated.timingUntil === undefined ? {} : { timingUntil: validated.timingUntil }) })
     }
     const update = database.prepare(
       `update we_media_candidate
           set score_total = ?, score_audience = ?, score_hook = ?, score_wallet = ?, score_timing = ?,
-              score_source = ?, score_writable = ?, scored_at = ?, score_content_hash = ?,
+              score_timing_until = ?, score_source = ?, score_writable = ?, scored_at = ?, score_content_hash = ?,
               score_version = ?, score_origin = 'backfill'
         where id = ? and status = 'pooled' and can_write = 'writable' and content_hash = ?`
     )
     for (const entry of rows) {
       const dims = entry.dims
       const changed = update.run(
-        scoreTotalOf(dims), dims.audience, dims.hook, dims.wallet, dims.timing, dims.source, dims.writable,
+        scoreTotalOf(dims), dims.audience, dims.hook, dims.wallet, dims.timing, entry.timingUntil ?? null,
+        dims.source, dims.writable,
         nowMs, entry.item.contentHash, CANDIDATE_SCORE_VERSION, entry.item.candidateId, entry.item.contentHash
       )
       if (Number(changed.changes) !== 1) {

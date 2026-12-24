@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { scoreTotalOf, validateScoreDims } from './candidateScore'
+import { currentScoreOf, isScoreFresh, scoreTotalOf, validateScoreDims } from './candidateScore'
 import { createPublishBoardStore } from './publishBoardStore'
 
 const NOW = 20_000_000_000
@@ -183,5 +183,99 @@ describe('§9.13 候选评分：公式/校验/初评落库/fresh/enrich 清分�
     expect(store.candidateDetail('old-1')).toMatchObject({ status: 'pooled', scoreFresh: false })
     expect(store.candidateDetail('old-1')?.score).toBeUndefined()
     expect(store.candidateBoard().pools.material.items.find((row) => row.id === 'old-1')?.score).toBeUndefined()
+  })
+})
+
+
+describe('§9.16 当前分：五维静态 + 时效与势能按当时事实折算', () => {
+  const baseRow = (overrides: Readonly<Record<string, unknown>> = {}): Record<string, unknown> => ({
+    content_hash: 'h1', score_content_hash: 'h1', score_total: 70,
+    score_audience: 4, score_hook: 2, score_wallet: 2, score_timing: 2, score_source: 2, score_writable: 2,
+    score_timing_until: null, valid_until: null, source_ref: 'topic:x',
+    ...overrides
+  })
+  const board = (overrides: Readonly<Record<string, unknown>> = {}) => ({
+    state: 'available' as const, capturedAt: '2026-12-25T00:00:00.000Z', stale: false,
+    items: [{ slug: 'slug-a', topicTag: '#a', topicUrl: 'https://x/a', rank: 1 }],
+    ...overrides
+  })
+
+  it('窗口未到/无窗口：保持初评档，当前总分等于静态分；0 分有效', () => {
+    expect(currentScoreOf(baseRow(), NOW)).toMatchObject({
+      total: 70, timingBase: 2, timingUntil: null, timingState: 'static', dims: { timing: 2 }
+    })
+    expect(currentScoreOf(baseRow({ score_timing_until: NOW + 1 }), NOW)).toMatchObject({ total: 70, timingState: 'static' })
+    const zero = currentScoreOf(baseRow({
+      score_total: 0, score_audience: 0, score_hook: 0, score_wallet: 0, score_timing: 0, score_source: 0, score_writable: 0
+    }), NOW)
+    expect(zero).toMatchObject({ total: 0, timingState: 'static' })
+    expect(zero).toBeDefined()
+  })
+
+  it('时效窗口到期 → 当前时效 0、总分按同一公式下降；仍算 fresh（不是未评分）', () => {
+    const row = baseRow({ score_timing_until: NOW - 1 })
+    expect(isScoreFresh(row)).toBe(true)
+    expect(currentScoreOf(row, NOW)).toMatchObject({
+      total: 60, timingBase: 2, timingUntil: NOW - 1, timingState: 'window-expired', dims: { timing: 0 }
+    })
+  })
+
+  it('旧行无 score_timing_until → 用 valid_until 兜底；两者都空不折算', () => {
+    expect(currentScoreOf(baseRow({ valid_until: NOW - 1 }), NOW)).toMatchObject({
+      total: 60, timingUntil: NOW - 1, timingState: 'window-expired'
+    })
+    expect(currentScoreOf(baseRow({ valid_until: NOW + 1 }), NOW)).toMatchObject({ total: 70, timingState: 'static' })
+    expect(currentScoreOf(baseRow(), NOW)).toMatchObject({ timingUntil: null, total: 70 })
+  })
+
+  it('热点候选：榜可核且在榜保持初评档（不加分）；掉榜归 0；榜不可核/空/stale/未提供保持初评档', () => {
+    const hot = baseRow({ source_ref: 'square-hot-topic:slug-a' })
+    expect(currentScoreOf(hot, NOW, board())).toMatchObject({ total: 70, timingState: 'held' })
+    expect(currentScoreOf(hot, NOW, board({ items: [{ slug: 'slug-b', topicTag: '#b', topicUrl: 'https://x/b', rank: 1 }] })))
+      .toMatchObject({ total: 60, timingState: 'off-board', dims: { timing: 0 } })
+    expect(currentScoreOf(hot, NOW, board({ stale: true }))).toMatchObject({ total: 70, timingState: 'unchecked' })
+    expect(currentScoreOf(hot, NOW, { state: 'empty', cause: 'not-captured' })).toMatchObject({ total: 70, timingState: 'unchecked' })
+    expect(currentScoreOf(hot, NOW, { state: 'unavailable', reason: 'db' })).toMatchObject({ total: 70, timingState: 'unchecked' })
+    expect(currentScoreOf(hot, NOW)).toMatchObject({ total: 70, timingState: 'unchecked' })
+    // 窗口到期优先于榜状态。
+    expect(currentScoreOf(baseRow({ source_ref: 'square-hot-topic:slug-a', score_timing_until: NOW - 1 }), NOW, board()))
+      .toMatchObject({ total: 60, timingState: 'window-expired' })
+  })
+
+  it('不 fresh（内容 hash 变/无分）→ undefined（未评分，不编 0）', () => {
+    expect(currentScoreOf(baseRow({ content_hash: 'changed' }), NOW)).toBeUndefined()
+    expect(currentScoreOf(baseRow({ score_total: null }), NOW)).toBeUndefined()
+  })
+})
+
+describe('§9.16 timingUntil 可选写入与 decision 快照', () => {
+  it('accept 带 timingUntil → 写 score_timing_until 与 decision 快照；形状错拒绝；failed 忽略', () => {
+    const { database, store } = seeded()
+    const { id, session } = claimed(store, 'tu1')
+    const timingUntil = NOW + 3_600_000
+    expect(store.decideCandidate({
+      candidateId: id, sessionId: session, outcome: 'accept', canWrite: 'writable', validityKind: 'none',
+      score: SCORE, timingUntil: 'bad' as never
+    })).toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'timingUntil' })
+    expect(rowOf(database, id).score_total).toBeNull()
+    expect(store.decideCandidate({
+      candidateId: id, sessionId: session, outcome: 'accept', canWrite: 'writable', validityKind: 'none',
+      score: SCORE, timingUntil
+    })).toEqual({ ok: true, status: 'pooled' })
+    expect(rowOf(database, id)).toMatchObject({ score_timing_until: timingUntil })
+    const decision = database.prepare(
+      'select score_timing_until, score_dims_json from we_media_candidate_decision where candidate_id = ? order by id desc limit 1'
+    ).get(id) as { score_timing_until: number; score_dims_json: string }
+    expect(decision.score_timing_until).toBe(timingUntil)
+    expect(JSON.parse(decision.score_dims_json)).toEqual(SCORE)
+    expect(store.candidateDetail(id)?.score).toMatchObject({
+      timingBase: 2, timingUntil, timingState: 'unchecked'
+    })
+
+    const failed = claimed(store, 'tu2')
+    expect(store.decideCandidate({
+      candidateId: failed.id, sessionId: failed.session, outcome: 'failed', reason: '读不到', timingUntil: 'bad' as never
+    })).toEqual({ ok: true, status: 'gate_failed' })
+    expect(rowOf(database, failed.id).score_timing_until).toBeNull()
   })
 })

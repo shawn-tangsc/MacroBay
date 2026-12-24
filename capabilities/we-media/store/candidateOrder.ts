@@ -69,11 +69,3 @@ export function compareBoardCandidates(a: CandidateOrderRow, b: CandidateOrderRo
   if (entered !== 0) return entered
   return textAscOf(a.id, b.id)
 }
-
-export function sortScoredCandidates<T extends CandidateOrderRow>(rows: readonly T[]): readonly T[] {
-  return Object.freeze([...rows].sort(compareScoredCandidates))
-}
-
-export function sortBoardCandidates<T extends CandidateOrderRow>(rows: readonly T[]): readonly T[] {
-  return Object.freeze([...rows].sort(compareBoardCandidates))
-}

@@ -14,6 +14,7 @@ import type {
   CandidateGateStripItem,
   CandidatePool,
   CandidateProviderKind,
+  CandidateReadContext,
   CandidateScore,
   CandidateScoreOrigin,
   CandidateSourceKind,
@@ -21,8 +22,8 @@ import type {
   CandidateValidityKind,
   CandidateValidityState
 } from '../contracts/candidate'
-import { isScoreFresh, parseStoredScoreDims } from './candidateScore'
-import { sortBoardCandidates } from './candidateOrder'
+import { currentScoreOf, isScoreFresh, parseStoredScoreDims, type CurrentScore } from './candidateScore'
+import { compareBoardCandidates } from './candidateOrder'
 
 const DEFAULT_POOL: CandidatePool = 'material'
 
@@ -143,7 +144,12 @@ export function validityStateOf(
   return 'ok'
 }
 
-function boardRowOf(raw: Record<string, unknown>, nowMs: number, sourceState: CandidateBoardRow['sourceState']): CandidateBoardRow {
+function boardRowOf(
+  raw: Record<string, unknown>,
+  nowMs: number,
+  sourceState: CandidateBoardRow['sourceState'],
+  current: CurrentScore | undefined
+): CandidateBoardRow {
   const row = rowOf(raw)
   const validityState = row.status === 'expired' ? 'gone' : validityStateOf(row, nowMs)
   return Object.freeze({
@@ -183,7 +189,7 @@ function boardRowOf(raw: Record<string, unknown>, nowMs: number, sourceState: Ca
     ...(row.supersedesCandidateId === undefined ? {} : { supersedesCandidateId: row.supersedesCandidateId }),
     ...(row.supersededByCandidateId === undefined ? {} : { supersededByCandidateId: row.supersededByCandidateId }),
     ...(row.eventKey === undefined ? {} : { eventKey: row.eventKey }),
-    ...(isScoreFresh(raw) ? { score: Number(raw.score_total) } : {}),
+    ...(current === undefined ? {} : { score: current.total }),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt
   })
@@ -214,6 +220,7 @@ function decisionOf(raw: Record<string, unknown>): CandidateDecision {
       const dims = parseStoredScoreDims(raw.score_dims_json)
       return dims === undefined ? {} : { scoreDims: dims }
     })()),
+    ...(numberOf(raw.score_timing_until) === undefined ? {} : { scoreTimingUntil: numberOf(raw.score_timing_until)! }),
     decidedAt: Number(raw.decided_at)
   })
 }
@@ -262,7 +269,12 @@ function poolOf(rows: readonly CandidateBoardRow[], pool: CandidatePool): Candid
  *   `candidateOrder.ts`；counts.writable / total 只算池内可见项。
  * 服务时钟由调用方传入（store.now）。
  */
-export function readCandidateBoard(database: DatabaseSync, input: CandidateBoardInput, nowMs: number): CandidateBoardData {
+export function readCandidateBoard(
+  database: DatabaseSync,
+  input: CandidateBoardInput,
+  nowMs: number,
+  context?: CandidateReadContext
+): CandidateBoardData {
   const pool = input.pool
   const rows = (pool === undefined
     ? database.prepare(
@@ -273,11 +285,22 @@ export function readCandidateBoard(database: DatabaseSync, input: CandidateBoard
       `select * from we_media_candidate
         where pool = ? and status = 'pooled' and can_write = 'writable' and (valid_until is null or valid_until > ?)`
     ).all(pool, nowMs)) as ReadonlyArray<Record<string, unknown>>
-  // 两池各自按新鲜总分倒序（未评分在有分之后、组内新→旧）；先全局排序再按池过滤，池内相对顺序不变。
-  const mapped = sortBoardCandidates(rows).map((raw) => {
+  // 两池各自按当前总分倒序（§9.16：先按当时热点榜折算当前时效档，再喂同一比较器）；
+  // 未评分在有分之后、组内新→旧；先全局排序再按池过滤，池内相对顺序不变。
+  const prepared = rows.map((raw) => {
+    const current = currentScoreOf(raw, nowMs, context?.hotBoard)
+    return {
+      raw,
+      current,
+      order: current === undefined
+        ? { ...raw, score_total: null }
+        : { ...raw, score_total: current.total, score_timing: current.dims.timing }
+    }
+  })
+  const mapped = [...prepared].sort((a, b) => compareBoardCandidates(a.order, b.order)).map(({ raw, current }) => {
     const row = rowOf(raw)
     const source = sourceOf(database, row)
-    return boardRowOf(raw, nowMs, source.sourceState)
+    return boardRowOf(raw, nowMs, source.sourceState, current)
   })
   return Object.freeze({
     pools: Object.freeze({ material: poolOf(mapped, DEFAULT_POOL), view: poolOf(mapped, 'view') }),
@@ -317,27 +340,36 @@ function sourceOf(
 }
 
 /** 候选详情读：任意状态可查；不存在返回 null（读失败由 IPC 层变成 unavailable）。 */
-export function readCandidateDetail(database: DatabaseSync, id: string, nowMs: number): CandidateDetail | null {
+export function readCandidateDetail(
+  database: DatabaseSync,
+  id: string,
+  nowMs: number,
+  context?: CandidateReadContext
+): CandidateDetail | null {
   const raw = database.prepare('select * from we_media_candidate where id = ?').get(id) as Record<string, unknown> | undefined
   if (raw === undefined) return null
   const row = rowOf(raw)
   const rule = sourceOf(database, row)
-  const { score: _boardScore, ...base } = boardRowOf(raw, nowMs, rule.sourceState)
+  const current = currentScoreOf(raw, nowMs, context?.hotBoard)
+  const { score: _boardScore, ...base } = boardRowOf(raw, nowMs, rule.sourceState, current)
   const decisions = (database.prepare(
     'select * from we_media_candidate_decision where candidate_id = ? order by decided_at asc, id asc'
   ).all(id) as ReadonlyArray<Record<string, unknown>>).map(decisionOf)
   const scoreFresh = isScoreFresh(raw)
-  const score: CandidateScore | undefined = scoreFresh
+  const score: CandidateScore | undefined = scoreFresh && current !== undefined
     ? Object.freeze({
-        total: Number(raw.score_total),
-        audience: Number(raw.score_audience ?? 0),
-        hook: Number(raw.score_hook ?? 0),
-        wallet: Number(raw.score_wallet ?? 0),
-        timing: Number(raw.score_timing ?? 0),
-        source: Number(raw.score_source ?? 0),
-        writable: Number(raw.score_writable ?? 0),
+        total: current.total,
+        audience: current.dims.audience,
+        hook: current.dims.hook,
+        wallet: current.dims.wallet,
+        timing: current.dims.timing,
+        source: current.dims.source,
+        writable: current.dims.writable,
         scoredAt: Number(raw.scored_at ?? 0),
-        origin: (raw.score_origin === 'backfill' ? 'backfill' : 'gate') as CandidateScoreOrigin
+        origin: (raw.score_origin === 'backfill' ? 'backfill' : 'gate') as CandidateScoreOrigin,
+        timingBase: current.timingBase,
+        timingUntil: current.timingUntil,
+        timingState: current.timingState
       })
     : undefined
   return Object.freeze({

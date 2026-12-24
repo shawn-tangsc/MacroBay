@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { CANDIDATE_IPC_METHODS } from '@capabilities/we-media'
 import { setCandidateReader } from '../contracts/candidateReader'
+import { registerPostCandidateSourceReadPort } from '../contracts/candidateSourcePort'
 import { registerCandidateIpc } from './candidateIpc'
 
 function registrar() {
@@ -13,7 +14,7 @@ function registrar() {
   return { handlers, register }
 }
 
-afterEach(() => { setCandidateReader(undefined) })
+afterEach(() => { setCandidateReader(undefined); registerPostCandidateSourceReadPort(undefined) })
 
 describe('候选池只读 IPC', () => {
   it('方法名常量唯一', () => {
@@ -54,5 +55,29 @@ describe('候选池只读 IPC', () => {
     await expect(handlers.get('weMedia.candidateBoard')!({ pool: 'other' })).resolves.toEqual({ state: 'rejected', reasonCode: 'request-invalid' })
     await expect(handlers.get('weMedia.candidateDetail')!({})).resolves.toEqual({ state: 'rejected', reasonCode: 'request-invalid' })
     await expect(handlers.get('weMedia.candidateDetail')!({ id: '   ' })).resolves.toEqual({ state: 'rejected', reasonCode: 'request-invalid' })
+  })
+})
+
+
+describe('§9.16 候选读口接当前热点榜', () => {
+  it('board/detail handler 先读一次当时热点榜，并把同一份 hotBoard 传进 reader context', async () => {
+    const { handlers, register } = registrar()
+    const board = { state: 'available' as const, capturedAt: '2026-12-25T00:00:00.000Z', stale: false, items: [{ slug: 'slug-a', topicTag: '#a', topicUrl: 'https://x/a', rank: 1 }] }
+    let reads = 0
+    registerPostCandidateSourceReadPort({
+      readWorthyTopics: async () => ({ state: 'empty', cause: 'no-worthy' }),
+      readBloggerPosts: async () => ({ state: 'empty', cause: 'no-posts' }),
+      readNewsMaterials: async () => ({ state: 'empty', cause: 'no-judged' }),
+      readHotTopicBoard: async () => { reads += 1; return board }
+    } as never)
+    const seen: unknown[] = []
+    registerCandidateIpc('product-id', register as never, {
+      board: (_input, context) => { seen.push(context); return { pools: { material: { items: [], counts: { writable: 0, total: 0 } }, view: { items: [], counts: { writable: 0, total: 0 } } }, gateStrip: [], recentDecision: null } as never },
+      detail: (_id, context) => { seen.push(context); return null }
+    })
+    await expect(handlers.get('weMedia.candidateBoard')!()).resolves.toMatchObject({ state: 'available' })
+    await expect(handlers.get('weMedia.candidateDetail')!({ id: 'c1' })).resolves.toMatchObject({ state: 'available' })
+    expect(reads).toBe(2)
+    expect(seen).toEqual([{ hotBoard: board }, { hotBoard: board }])
   })
 })

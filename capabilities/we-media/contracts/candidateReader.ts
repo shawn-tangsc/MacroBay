@@ -1,7 +1,8 @@
 import type {
   CandidateBoardData,
   CandidateBoardInput,
-  CandidateDetail
+  CandidateDetail,
+  CandidateReadContext
 } from './candidate'
 
 /**
@@ -9,8 +10,8 @@ import type {
  * IPC 层拿不到读口 = unavailable（读不到），不画成空池。
  */
 export type CandidateReader = Readonly<{
-  board: (input?: CandidateBoardInput) => CandidateBoardData
-  detail: (id: string) => CandidateDetail | null
+  board: (input?: CandidateBoardInput, context?: CandidateReadContext) => CandidateBoardData
+  detail: (id: string, context?: CandidateReadContext) => CandidateDetail | null
 }>
 
 let currentReader: CandidateReader | undefined
@@ -24,11 +25,11 @@ export function currentCandidateReader(): CandidateReader | undefined {
 }
 
 export function createCandidateReader(port: Readonly<{
-  candidateBoard: (input?: CandidateBoardInput) => CandidateBoardData
-  candidateDetail: (id: string) => CandidateDetail | null
+  candidateBoard: (input?: CandidateBoardInput, context?: CandidateReadContext) => CandidateBoardData
+  candidateDetail: (id: string, context?: CandidateReadContext) => CandidateDetail | null
 }>): CandidateReader {
   return Object.freeze({
-    board: (input) => port.candidateBoard(input),
-    detail: (id) => port.candidateDetail(id)
+    board: (input, context) => port.candidateBoard(input, context),
+    detail: (id, context) => port.candidateDetail(id, context)
   })
 }

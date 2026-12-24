@@ -1,4 +1,4 @@
-import type { CandidateDetail, CandidateGateConclusion, CandidateStatus } from '../contracts/candidate'
+import type { CandidateDetail, CandidateGateConclusion, CandidateReadContext, CandidateStatus } from '../contracts/candidate'
 import type { CandidateContextInput, CandidateContextResult } from '../contracts/candidateContext'
 import type {
   CandidateDecideInput,
@@ -21,15 +21,15 @@ export type CandidateToolPort = Readonly<{
   enrichCandidate: (input: CandidateEnrichInput) => CandidateEnrichResult
   decideCandidate: (input: CandidateDecideInput) => CandidateDecideResult
   retryCandidate: (input: Readonly<{ candidateId: string; reason?: string; decidedBy?: string; decidedByKind?: 'agent' | 'module' | 'user' | 'system' }>) => CandidateRetryResult
-  candidateDetail: (id: string) => CandidateDetail | null
-  candidateContext: (input: CandidateContextInput) => CandidateContextResult
+  candidateDetail: (id: string, context?: CandidateReadContext) => CandidateDetail | null
+  candidateContext: (input: CandidateContextInput, context?: CandidateReadContext) => CandidateContextResult
   /** 候选当前状态与初读会话（read/decide 只认本次会话的待初读候选）。 */
   gateStateOf: (candidateId: string) => Readonly<{ status: CandidateStatus; gateSessionId?: string }> | undefined
   /** §9.12：候选卡右键用户点名直起单（不读不写 pickPass）。 */
   pickCandidateDirect: (input: Readonly<{ candidateId: string; reason?: string }>) => CandidateDirectPickResult
   /** §9.13.3：按钮按分自动挑选的唯一排序读口。 */
-  selectAutoPickCandidates: () => readonly AutoPickCandidate[]
-  autoPickSelection: () => AutoPickSelection
+  selectAutoPickCandidates: (context?: CandidateReadContext) => readonly AutoPickCandidate[]
+  autoPickSelection: (context?: CandidateReadContext) => AutoPickSelection
   /** §9.13.5 补评工具 score_post_candidates 的写口。 */
   scoreCandidatesByBatch: (input: Readonly<{ batchId?: unknown; scores?: unknown }>) => ScoreBatchResult
   /** §9.14 频道 A：素材按 itemId/规范化 URL 查当前素材池可写未过期候选。 */
@@ -80,12 +80,12 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
       if (result.ok) requestCandidateGate()
       return result
     },
-    candidateDetail: (id) => port.candidateDetail(id),
-    candidateContext: (input) => port.candidateContext(input),
+    candidateDetail: (id, context) => port.candidateDetail(id, context),
+    candidateContext: (input, context) => port.candidateContext(input, context),
     gateStateOf: (candidateId) => port.gateStateOf(candidateId),
     pickCandidateDirect: (input) => port.pickCandidateDirect(input),
-    selectAutoPickCandidates: () => port.selectAutoPickCandidates(),
-    autoPickSelection: () => port.autoPickSelection(),
+    selectAutoPickCandidates: (context) => port.selectAutoPickCandidates(context),
+    autoPickSelection: (context) => port.autoPickSelection(context),
     scoreCandidatesByBatch: (input) => port.scoreCandidatesByBatch(input),
     findChannelPoolCandidate: (input) => port.findChannelPoolCandidate(input),
     candidateGateConclusion: (candidateId) => port.candidateGateConclusion(candidateId),

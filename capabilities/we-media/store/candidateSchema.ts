@@ -66,6 +66,7 @@ function candidateTableSql(tableName: string): string {
     score_hook            integer,
     score_wallet          integer,
     score_timing          integer,
+    score_timing_until    integer,
     score_source          integer,
     score_writable        integer,
     scored_at             integer,
@@ -148,6 +149,7 @@ export function createCandidateSchema(database: DatabaseSync): void {
         relation          text check (relation in ('duplicate-of','supersedes','superseded-by')),
         score_total       integer,
         score_dims_json   text,
+        score_timing_until integer,
         decided_at        integer not null
       );
       create index if not exists we_media_candidate_decision_candidate
@@ -223,6 +225,7 @@ export function migrateCandidateScoreColumns(database: DatabaseSync): void {
     ['score_hook', 'integer'],
     ['score_wallet', 'integer'],
     ['score_timing', 'integer'],
+    ['score_timing_until', 'integer'],
     ['score_source', 'integer'],
     ['score_writable', 'integer'],
     ['scored_at', 'integer'],
@@ -232,7 +235,8 @@ export function migrateCandidateScoreColumns(database: DatabaseSync): void {
   ])
   addMissing('we_media_candidate_decision', [
     ['score_total', 'integer'],
-    ['score_dims_json', 'text']
+    ['score_dims_json', 'text'],
+    ['score_timing_until', 'integer']
   ])
   database.exec(`
     create table if not exists we_media_candidate_score_batch (

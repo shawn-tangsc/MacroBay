@@ -293,6 +293,7 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
         + 'reject 必须 canWrite=unwritable、validityKind=none 并写理由；failed 必须写理由。形状不合会被拒绝，不要猜默认值。'
         + 'accept 与 reject 都必须给六维 score（audience 0-5、hook/wallet/timing/source/writable 各 0-3，整数）；'
         + '代码按公式算总分并落库（只算术与范围校验，不设及格线/不当 accept/reject 门槛）；failed 不打分。'
+        + '可选 timingUntil（ISO 或毫秒）：时效与势能这一档到什么时候为止还成立（通常不晚于 validUntil）；缺省用有效期终点兜底；不是 accept/reject 必填或判据。'
         + 'duplicateOf 只许 reject：同一事实重复，填原候选 id；supersedesId 只许 accept：同事件新进展，填被替换的旧 pooled 候选 id；'
         + '结构化指针只能指向与当前候选同一池的候选（素材对素材、观点对观点）；异池同题只能写进 reason，不能作指针/替换；'
         + '两者不得同给或自指，与 outcome 不配会被拒。'
@@ -308,6 +309,7 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
           validityKind: { type: 'string', enum: ['duration', 'until_next_release', 'none'], description: '有效期类型' },
           validityHours: { type: 'number', description: 'validityKind=duration 时的有效小时数（>0）' },
           validUntil: { ...timeField, description: 'validityKind=until_next_release 时的到期时刻（ISO 或毫秒，必须晚于现在）' },
+          timingUntil: { ...timeField, description: '可选：时效与势能档位到什么时候为止还成立（ISO 或毫秒，通常不晚于 validUntil）；缺省用有效期终点兜底' },
           reason: { type: 'string', description: '初读结论的理由（原样展示给用户）' },
           score: {
             type: 'object',
@@ -350,7 +352,8 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
       description:
         '给现有池补评分（一次性批次）：用唤醒消息里的 scoreBatchId 与候选列表，按同一张六维评分表给每条打分后交分。'
         + 'scores 必须正好覆盖该批次每条候选（无缺/无重/无外）；缺项、非整数、越界、批次过期/已用、候选内容或状态已变都会整批被拒，不写部分分。'
-        + '只写分数（score_origin=backfill），不改候选状态/decision/初读占用。',
+        + '只写分数（score_origin=backfill），不改候选状态/decision/初读占用。'
+        + '每条可带可选 timingUntil（ISO 或毫秒，时效与势能档位到什么时候为止还成立；缺省用有效期终点兜底）。',
       inputSchema: {
         type: 'object',
         properties: {
@@ -361,6 +364,7 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
               type: 'object',
               properties: {
                 candidateId: { type: 'string' },
+                timingUntil: { ...timeField, description: '可选：时效与势能档位到什么时候为止还成立（ISO 或毫秒）；缺省用有效期终点兜底' },
                 score: {
                   type: 'object',
                   properties: {

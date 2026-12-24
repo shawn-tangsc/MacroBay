@@ -62,6 +62,8 @@ export type CandidateDecideInput = Readonly<{
   supersedesId?: string
   /** 初评六维评分（accept/reject 必填；failed 不评忽略）。 */
   score?: unknown
+  /** §9.16 可选：时效与势能档位到什么时候为止还成立（毫秒）；缺省用 valid_until 兜底。 */
+  timingUntil?: number
 }>
 
 export type CandidateDecideResult =

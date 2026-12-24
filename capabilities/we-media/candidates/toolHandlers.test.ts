@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createPublishBoardStore } from '../store/publishBoardStore'
 import { setCandidateMediaPort } from './candidateMedia'
+import { registerPostCandidateSourceReadPort } from '../contracts/candidateSourcePort'
 import { createCandidateToolPort, setCandidateToolPort } from './candidateToolPorts'
 import {
   handleDecidePostCandidate,
@@ -30,6 +31,7 @@ function claim(database: DatabaseSync, id: string, sessionId: string): void {
 afterEach(() => {
   setCandidateToolPort(undefined)
   setCandidateMediaPort(undefined)
+  registerPostCandidateSourceReadPort(undefined)
 })
 
 describe('S3 agent 工具 handler（submit/get/read/decide/retry）', () => {
@@ -182,5 +184,57 @@ describe('S3 agent 工具 handler（submit/get/read/decide/retry）', () => {
     } finally {
       warn.mockRestore()
     }
+  })
+})
+
+describe('§9.16 decide 的可选 timingUntil 入参', () => {
+  it('ISO 时刻解析落库并进 decision 快照；形状错拒绝且不改状态', async () => {
+    const { database, store } = seeded()
+    const submit = await handleSubmitPostCandidate({ pool: 'material', contentKind: 'text', text: '时效窗口素材' }) as { candidateId: string }
+    claim(database, submit.candidateId, 'sess-tu')
+    const iso = new Date(NOW + 3_600_000).toISOString()
+    await expect(handleDecidePostCandidate({
+      candidateId: submit.candidateId, gateSessionId: 'sess-tu', outcome: 'accept', canWrite: 'writable', validityKind: 'none',
+      score: { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, timingUntil: iso
+    })).resolves.toEqual({ ok: true, status: 'pooled' })
+    expect(store.candidateDetail(submit.candidateId)?.score).toMatchObject({
+      timingBase: 2, timingUntil: Date.parse(iso), timingState: 'static'
+    })
+
+    const bad = await handleSubmitPostCandidate({ pool: 'material', contentKind: 'text', text: '坏窗口素材' }) as { candidateId: string }
+    claim(database, bad.candidateId, 'sess-tu-bad')
+    await expect(handleDecidePostCandidate({
+      candidateId: bad.candidateId, gateSessionId: 'sess-tu-bad', outcome: 'accept', canWrite: 'writable', validityKind: 'none',
+      score: { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, timingUntil: 'not-a-time'
+    })).resolves.toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'timingUntil' })
+    expect(store.candidateDetail(bad.candidateId)?.status).toBe('pending_gate')
+  })
+})
+
+
+describe('§9.16 get_post_candidate 读口当前分', () => {
+  it('详情 score 用当前分（同一当时热点榜）：热点掉榜当前时效归 0', async () => {
+    const { database, store } = seeded()
+    const submit = await handleSubmitPostCandidate({
+      pool: 'material', contentKind: 'text', text: '热点掉榜素材', sourceKind: 'analysis', sourceRef: 'square-hot-topic:slug-off'
+    }) as { candidateId: string }
+    claim(database, submit.candidateId, 'sess-hot')
+    await expect(handleDecidePostCandidate({
+      candidateId: submit.candidateId, gateSessionId: 'sess-hot', outcome: 'accept', canWrite: 'writable', validityKind: 'none',
+      score: { audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 }
+    })).resolves.toEqual({ ok: true, status: 'pooled' })
+    registerPostCandidateSourceReadPort({
+      readWorthyTopics: async () => ({ state: 'empty', cause: 'no-worthy' }),
+      readBloggerPosts: async () => ({ state: 'empty', cause: 'no-posts' }),
+      readNewsMaterials: async () => ({ state: 'empty', cause: 'no-judged' }),
+      readHotTopicBoard: async () => ({
+        state: 'available', capturedAt: '2026-12-25T00:00:00.000Z', stale: false,
+        items: [{ slug: 'slug-on', topicTag: '#on', topicUrl: 'https://x/on', rank: 1 }]
+      })
+    } as never)
+    const detail = await handleGetPostCandidate({ candidateId: submit.candidateId }) as { ok: true; candidate: { score?: Record<string, unknown> } }
+    expect(detail.ok).toBe(true)
+    expect(detail.candidate.score).toMatchObject({ total: 85, timing: 0, timingBase: 3, timingState: 'off-board' })
+    expect(store.candidateDetail(submit.candidateId)?.scoreFresh).toBe(true)
   })
 })

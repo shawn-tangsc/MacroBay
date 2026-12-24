@@ -1,7 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { CandidatePool } from '../contracts/candidate'
-import { sortScoredCandidates } from './candidateOrder'
+import type { CandidatePool, CandidateReadContext } from '../contracts/candidate'
+import { compareScoredCandidates } from './candidateOrder'
+import { currentScoreOf } from './candidateScore'
 
 export type AutoPickCandidate = Readonly<{
   id: string
@@ -20,12 +21,18 @@ export type AutoPickSelection = Readonly<{
 /**
  * 按钮按分自动挑选的唯一排序读口（§9.13.3）：
  * 只取 pooled+writable+未过期+有正文/链接+fresh 分；两池合并按
- * 总分→hook→audience→timing→source→wallet→writable→入池时间→id 排序；未评/过期分不参与。
+ * **当前总分**→hook→audience→**当前时效**→source→wallet→writable→入池时间→id 排序；未评/过期分不参与。
  * 排序比较器与候选池列表共用 `candidateOrder.ts`（§A82），两处不会漂。
  */
-export function selectAutoPickCandidates(database: DatabaseSync, nowMs: number): readonly AutoPickCandidate[] {
+export function selectAutoPickCandidates(
+  database: DatabaseSync,
+  nowMs: number,
+  context?: CandidateReadContext
+): readonly AutoPickCandidate[] {
   const rows = database.prepare(
-    `select id, pool, source_ref, score_total
+    `select id, pool, source_ref, entered_at, content_hash, score_content_hash,
+            score_total, score_audience, score_hook, score_wallet, score_timing,
+            score_timing_until, score_source, score_writable, valid_until
        from we_media_candidate
       where status = 'pooled' and can_write = 'writable'
         and (valid_until is null or valid_until > ?)
@@ -34,16 +41,28 @@ export function selectAutoPickCandidates(database: DatabaseSync, nowMs: number):
         and score_content_hash = content_hash
       `
   ).all(nowMs) as ReadonlyArray<Record<string, unknown>>
-  return Object.freeze(sortScoredCandidates(rows).map((raw) => Object.freeze({
+  const prepared = rows.flatMap((raw) => {
+    const current = currentScoreOf(raw, nowMs, context?.hotBoard)
+    return current === undefined ? [] : [{
+      raw,
+      current,
+      order: { ...raw, score_total: current.total, score_timing: current.dims.timing }
+    }]
+  })
+  return Object.freeze([...prepared].sort((a, b) => compareScoredCandidates(a.order, b.order)).map(({ raw, current }) => Object.freeze({
     id: String(raw.id),
     pool: String(raw.pool) as CandidatePool,
     ...(typeof raw.source_ref === 'string' && raw.source_ref !== '' ? { sourceRef: raw.source_ref } : {}),
-    scoreTotal: Number(raw.score_total)
+    scoreTotal: current.total
   })))
 }
 
 /** 按钮一次取数：baseCount 判定 empty/scoring，candidates 用于后续热点过滤与 CAS。 */
-export function autoPickSelection(database: DatabaseSync, nowMs: number): AutoPickSelection {
+export function autoPickSelection(
+  database: DatabaseSync,
+  nowMs: number,
+  context?: CandidateReadContext
+): AutoPickSelection {
   const base = database.prepare(
     `select count(*) as n from we_media_candidate
       where status = 'pooled' and can_write = 'writable'
@@ -52,6 +71,6 @@ export function autoPickSelection(database: DatabaseSync, nowMs: number): AutoPi
   ).get(nowMs) as { n: number }
   return Object.freeze({
     baseCount: Number(base.n),
-    candidates: selectAutoPickCandidates(database, nowMs)
+    candidates: selectAutoPickCandidates(database, nowMs, context)
   })
 }

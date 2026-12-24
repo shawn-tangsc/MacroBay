@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest'
 
 import { createCandidateSchema } from './candidateSchema'
 import { validityStateOf } from './candidateRead'
+import { compareScoredCandidates } from './candidateOrder'
+import { selectAutoPickCandidates } from './candidateAutoPick'
 import { createPublishBoardStore } from './publishBoardStore'
 
 const NOW = 10_000_000_000
@@ -186,67 +188,144 @@ describe('候选池表与只读读口（S2）', () => {
 })
 
 describe('§A82 候选池两池按新鲜总分倒序（PRD v38）', () => {
-  const scored = (id: string, total: number, enteredAt: number, extra: Readonly<Record<string, unknown>> = {}): Record<string, unknown> => ({
+  const MAX = { audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 } as const
+  const MID = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
+  const ZERO = { audience: 0, hook: 0, wallet: 0, timing: 0, source: 0, writable: 0 } as const
+  const scored = (id: string, dims: Readonly<Record<string, number>>, enteredAt: number, extra: Readonly<Record<string, unknown>> = {}): Record<string, unknown> => ({
     id, entered_at: enteredAt,
-    score_total: total, score_audience: 2, score_hook: 2, score_wallet: 2,
-    score_timing: 2, score_source: 2, score_writable: 2,
+    score_total: Math.round(
+      25 * dims.audience! / 5 + 25 * dims.hook! / 3 + 20 * dims.wallet! / 3
+      + 15 * dims.timing! / 3 + 10 * dims.source! / 3 + 5 * dims.writable! / 3
+    ),
+    score_audience: dims.audience, score_hook: dims.hook, score_wallet: dims.wallet,
+    score_timing: dims.timing, score_source: dims.source, score_writable: dims.writable,
     score_content_hash: 'hash-1',
     ...extra
   })
 
   it('两池各自总分倒序；0 分有效在有分组；未评分/过期分排最后（新→旧→id）', () => {
     const { database, store } = seeded()
-    insertCandidate(database, scored('m-90', 90, NOW - 5 * HOUR))
-    insertCandidate(database, scored('m-40', 40, NOW - 4 * HOUR))
-    insertCandidate(database, scored('m-0', 0, NOW - 3 * HOUR))
+    insertCandidate(database, scored('m-100', MAX, NOW - 5 * HOUR))
+    insertCandidate(database, scored('m-70', MID, NOW - 4 * HOUR))
+    insertCandidate(database, scored('m-0', ZERO, NOW - 3 * HOUR))
     insertCandidate(database, { id: 'm-un-new', entered_at: NOW - HOUR })
     insertCandidate(database, { id: 'm-un-old', entered_at: NOW - 6 * HOUR })
     // 内容变了：旧分不新鲜 → 读口不返回分，落入未分组（按入池时间新→旧）。
-    insertCandidate(database, scored('m-stale', 100, NOW - 2 * HOUR, { score_content_hash: 'old-hash' }))
+    insertCandidate(database, scored('m-stale', MAX, NOW - 2 * HOUR, { score_content_hash: 'old-hash' }))
     // 过期候选不进池，不参与排序。
-    insertCandidate(database, { ...scored('m-expired', 100, NOW - 30 * 60_000), status: 'expired' })
-    insertCandidate(database, { ...scored('v-80', 80, NOW - 5 * HOUR), pool: 'view' })
+    insertCandidate(database, { ...scored('m-expired', MAX, NOW - 30 * 60_000), status: 'expired' })
+    insertCandidate(database, { ...scored('v-100', MAX, NOW - 5 * HOUR), pool: 'view' })
     insertCandidate(database, { id: 'v-un', pool: 'view', entered_at: NOW - HOUR })
 
     const board = store.candidateBoard()
     expect(board.pools.material.items.map((row) => row.id)).toEqual([
-      'm-90', 'm-40', 'm-0', 'm-un-new', 'm-stale', 'm-un-old'
+      'm-100', 'm-70', 'm-0', 'm-un-new', 'm-stale', 'm-un-old'
     ])
-    expect(board.pools.material.items.map((row) => row.score)).toEqual([90, 40, 0, undefined, undefined, undefined])
+    expect(board.pools.material.items.map((row) => row.score)).toEqual([100, 70, 0, undefined, undefined, undefined])
     expect(board.pools.material.counts).toEqual({ writable: 6, total: 6 })
-    expect(board.pools.view.items.map((row) => row.id)).toEqual(['v-80', 'v-un'])
+    expect(board.pools.view.items.map((row) => row.id)).toEqual(['v-100', 'v-un'])
     expect(board.pools.view.counts).toEqual({ writable: 2, total: 2 })
     // 只读一池时顺序不变。
-    expect(store.candidateBoard({ pool: 'view' }).pools.view.items.map((row) => row.id)).toEqual(['v-80', 'v-un'])
+    expect(store.candidateBoard({ pool: 'view' }).pools.view.items.map((row) => row.id)).toEqual(['v-100', 'v-un'])
   })
 
-  it('有分同分沿用按钮次序：爆点→受众→时效→来源→钱包→可写→入池旧→新→id', () => {
+  it('有分同分：读口按入池旧→新→id；比较器六维次序与按钮共用', () => {
     const { database, store } = seeded()
-    insertCandidate(database, scored('t-hook', 70, NOW - 10 * HOUR, {
-      score_hook: 3, score_audience: 1, score_timing: 1, score_source: 1, score_wallet: 1, score_writable: 1
-    }))
-    insertCandidate(database, scored('t-aud', 70, NOW - 10 * HOUR, {
-      score_hook: 2, score_audience: 5, score_timing: 1, score_source: 1, score_wallet: 1, score_writable: 1
-    }))
-    insertCandidate(database, scored('t-timing', 70, NOW - 10 * HOUR, {
-      score_hook: 2, score_audience: 4, score_timing: 3, score_source: 1, score_wallet: 1, score_writable: 1
-    }))
-    insertCandidate(database, scored('t-source', 70, NOW - 10 * HOUR, {
-      score_hook: 2, score_audience: 4, score_timing: 2, score_source: 3, score_wallet: 1, score_writable: 1
-    }))
-    insertCandidate(database, scored('t-wallet', 70, NOW - 10 * HOUR, {
-      score_hook: 2, score_audience: 4, score_timing: 2, score_source: 2, score_wallet: 3, score_writable: 1
-    }))
-    insertCandidate(database, scored('t-writable', 70, NOW - 10 * HOUR, {
-      score_hook: 2, score_audience: 4, score_timing: 2, score_source: 2, score_wallet: 2, score_writable: 3
-    }))
-    insertCandidate(database, scored('t-older', 70, NOW - 8 * HOUR))
-    insertCandidate(database, scored('t-newer', 70, NOW - 2 * HOUR))
-    insertCandidate(database, scored('t-id-b', 70, NOW - HOUR))
-    insertCandidate(database, scored('t-id-a', 70, NOW - HOUR))
-
+    insertCandidate(database, scored('t-older', MID, NOW - 8 * HOUR))
+    insertCandidate(database, scored('t-newer', MID, NOW - 2 * HOUR))
+    insertCandidate(database, scored('t-id-b', MID, NOW - HOUR))
+    insertCandidate(database, scored('t-id-a', MID, NOW - HOUR))
     expect(store.candidateBoard().pools.material.items.map((row) => row.id)).toEqual([
-      't-hook', 't-aud', 't-timing', 't-source', 't-wallet', 't-writable', 't-older', 't-newer', 't-id-a', 't-id-b'
+      't-older', 't-newer', 't-id-a', 't-id-b'
     ])
+
+    const row = (overrides: Readonly<Record<string, unknown>>): Record<string, unknown> => ({
+      score_total: 70, entered_at: NOW, id: 'x', ...overrides
+    })
+    const rows = [
+      row({ id: 'hook', score_hook: 3, score_audience: 1 }),
+      row({ id: 'aud', score_hook: 2, score_audience: 5 }),
+      row({ id: 'timing', score_hook: 2, score_audience: 4, score_timing: 3 }),
+      row({ id: 'source', score_hook: 2, score_audience: 4, score_timing: 2, score_source: 3 }),
+      row({ id: 'wallet', score_hook: 2, score_audience: 4, score_timing: 2, score_source: 2, score_wallet: 3 }),
+      row({ id: 'writable', score_hook: 2, score_audience: 4, score_timing: 2, score_source: 2, score_wallet: 2, score_writable: 3 }),
+      row({ id: 'older', score_hook: 2, score_audience: 4, score_timing: 2, score_source: 2, score_wallet: 2, score_writable: 2, entered_at: NOW - 2 * HOUR }),
+      row({ id: 'newer', score_hook: 2, score_audience: 4, score_timing: 2, score_source: 2, score_wallet: 2, score_writable: 2, entered_at: NOW - HOUR }),
+      row({ id: 'id-b', score_hook: 2, score_audience: 4, score_timing: 2, score_source: 2, score_wallet: 2, score_writable: 2, entered_at: NOW }),
+      row({ id: 'id-a', score_hook: 2, score_audience: 4, score_timing: 2, score_source: 2, score_wallet: 2, score_writable: 2, entered_at: NOW })
+    ]
+    expect([...rows].sort(compareScoredCandidates).map((entry) => entry.id)).toEqual([
+      'hook', 'aud', 'timing', 'source', 'wallet', 'writable', 'older', 'newer', 'id-a', 'id-b'
+    ])
+  })
+})
+
+
+describe('§9.16 读口当前分：列表/详情/按钮同一来源', () => {
+  const MAX = { audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 } as const
+  const MID = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
+  const scored = (id: string, dims: Readonly<Record<string, number>>, extra: Readonly<Record<string, unknown>> = {}): Record<string, unknown> => ({
+    id, entered_at: NOW - 5 * HOUR,
+    score_total: Math.round(
+      25 * dims.audience! / 5 + 25 * dims.hook! / 3 + 20 * dims.wallet! / 3
+      + 15 * dims.timing! / 3 + 10 * dims.source! / 3 + 5 * dims.writable! / 3
+    ),
+    score_audience: dims.audience, score_hook: dims.hook, score_wallet: dims.wallet,
+    score_timing: dims.timing, score_source: dims.source, score_writable: dims.writable,
+    score_content_hash: 'hash-1', ...extra
+  })
+  const hotBoard = (items: readonly string[]) => ({
+    state: 'available' as const, capturedAt: '2026-12-25T00:00:00.000Z', stale: false,
+    items: items.map((slug, index) => ({ slug, topicTag: `#${slug}`, topicUrl: `https://x/${slug}`, rank: index + 1 }))
+  })
+
+  it('列表行 score=当前总分并按当前分排序；详情给当前分与时效依据；存储静态分不改写', () => {
+    const { database, store } = seeded()
+    insertCandidate(database, scored('c-normal', MAX, { entered_at: NOW - 5 * HOUR }))
+    insertCandidate(database, scored('c-window', MAX, { entered_at: NOW - 4 * HOUR, score_timing_until: NOW - 1 }))
+    insertCandidate(database, scored('c-hot', MAX, { entered_at: NOW - 3 * HOUR, source_ref: 'square-hot-topic:slug-off' }))
+    const board = store.candidateBoard(undefined, { hotBoard: hotBoard(['slug-on']) })
+    expect(board.pools.material.items.map((row) => row.id)).toEqual(['c-normal', 'c-window', 'c-hot'])
+    expect(board.pools.material.items.map((row) => row.score)).toEqual([100, 85, 85])
+    // 存储静态分与 decision 快照不被读口改写。
+    expect((database.prepare('select score_total, score_timing from we_media_candidate where id = ?').get('c-window') as Record<string, unknown>))
+      .toMatchObject({ score_total: 100, score_timing: 3 })
+    const detail = store.candidateDetail('c-window', { hotBoard: hotBoard(['slug-on']) })
+    expect(detail).toMatchObject({
+      scoreFresh: true,
+      score: { total: 85, timing: 0, timingBase: 3, timingUntil: NOW - 1, timingState: 'window-expired' }
+    })
+    const hotDetail = store.candidateDetail('c-hot', { hotBoard: hotBoard(['slug-on']) })
+    expect(hotDetail).toMatchObject({
+      scoreFresh: true,
+      score: { total: 85, timing: 0, timingBase: 3, timingState: 'off-board' }
+    })
+    // 榜不可核：热点保持初评档（不编 0、不假涨）。
+    const unchecked = store.candidateBoard(undefined, {})
+    expect(unchecked.pools.material.items.map((row) => row.id)).toEqual(['c-normal', 'c-hot', 'c-window'])
+    expect(unchecked.pools.material.items.map((row) => row.score)).toEqual([100, 100, 85])
+    expect(store.candidateDetail('c-hot', {})?.score).toMatchObject({ total: 100, timing: 3, timingState: 'unchecked' })
+  })
+
+  it('按钮按分选材用同一当前分与同一份榜：第一名＝两池列表第一张有分卡', () => {
+    const { database, store } = seeded()
+    insertCandidate(database, scored('m-normal', MAX, { entered_at: NOW - 5 * HOUR }))
+    insertCandidate(database, scored('m-hot-off', MAX, { entered_at: NOW - 4 * HOUR, source_ref: 'square-hot-topic:slug-off' }))
+    insertCandidate(database, { ...scored('v-mid', MID, { entered_at: NOW - 3 * HOUR }), pool: 'view' })
+    const context = { hotBoard: hotBoard(['slug-on']) }
+    const board = store.candidateBoard(undefined, context)
+    const auto = selectAutoPickCandidates(database, NOW, context)
+    expect(board.pools.material.items.map((row) => row.id)).toEqual(['m-normal', 'm-hot-off'])
+    expect(board.pools.material.items[0]?.score).toBe(100)
+    expect(board.pools.view.items[0]?.score).toBe(70)
+    expect(auto.map((candidate) => candidate.id)).toEqual(['m-normal', 'm-hot-off', 'v-mid'])
+    expect(auto[0]!.scoreTotal).toBe(100)
+    // 当前分下按钮第一名与列表（两池各自第一张有分卡里当前分更高的那张）一致。
+    const firstScored = [
+      board.pools.material.items.find((row) => row.score !== undefined),
+      board.pools.view.items.find((row) => row.score !== undefined)
+    ].filter((row): row is NonNullable<typeof row> => row !== undefined)
+    const best = [...firstScored].sort((a, b) => (b.score ?? -1) - (a.score ?? -1))[0]
+    expect(auto[0]!.id).toBe(best?.id)
   })
 })

@@ -138,10 +138,15 @@ export function decideCandidate(
   if (duplicateOf !== undefined && input.outcome !== 'reject') return invalidDecision('duplicateOf-outcome')
   if (supersedesId !== undefined && input.outcome !== 'accept') return invalidDecision('supersedesId-outcome')
   let scoreDims: CandidateScoreDims | undefined
+  let timingUntil: number | undefined
   if (input.outcome === 'accept' || input.outcome === 'reject') {
     const validated = validateScoreDims(input.score)
     if (!validated.ok) return invalidDecision(validated.detail)
     scoreDims = validated.dims
+    if (input.timingUntil !== undefined && input.timingUntil !== null) {
+      if (typeof input.timingUntil !== 'number' || !Number.isFinite(input.timingUntil)) return invalidDecision('timingUntil')
+      timingUntil = input.timingUntil
+    }
   }
   const relation: 'duplicate-of' | 'supersedes' | null =
     duplicateOf !== undefined ? 'duplicate-of' : supersedesId !== undefined ? 'supersedes' : null
@@ -252,7 +257,7 @@ export function decideCandidate(
     const scoreSet = scoreDims === undefined
       ? ''
       : `, score_total = ?, score_audience = ?, score_hook = ?, score_wallet = ?, score_timing = ?,
-         score_source = ?, score_writable = ?, scored_at = ?, score_content_hash = ?,
+         score_timing_until = ?, score_source = ?, score_writable = ?, scored_at = ?, score_content_hash = ?,
          score_version = ?, score_origin = 'gate'`
     const changed = database.prepare(
       `update we_media_candidate
@@ -270,7 +275,7 @@ export function decideCandidate(
         : [
             scoreTotalOf(scoreDims),
             scoreDims.audience, scoreDims.hook, scoreDims.wallet, scoreDims.timing,
-            scoreDims.source, scoreDims.writable, nowMs, row.content_hash, CANDIDATE_SCORE_VERSION
+            timingUntil ?? null, scoreDims.source, scoreDims.writable, nowMs, row.content_hash, CANDIDATE_SCORE_VERSION
           ]),
       input.candidateId, sessionId
     )
@@ -294,13 +299,14 @@ export function decideCandidate(
       `insert into we_media_candidate_decision (
         candidate_id, kind, from_status, to_status, outcome, can_write, validity_kind, validity_hours, valid_until,
         reason, decided_by_kind, decided_by, session_id, decided_at, related_candidate_id, relation,
-        score_total, score_dims_json
-      ) values (?, 'gate', 'pending_gate', ?, ?, ?, ?, ?, ?, ?, 'agent', ?, ?, ?, ?, ?, ?, ?)`
+        score_total, score_dims_json, score_timing_until
+      ) values (?, 'gate', 'pending_gate', ?, ?, ?, ?, ?, ?, ?, 'agent', ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       input.candidateId, target, input.outcome, canWrite, validityKind, validityHours ?? null, validUntil ?? null,
       reason ?? null, input.decidedBy ?? 'zodiac-snake', sessionId, nowMs, relatedId, relation,
       scoreDims === undefined ? null : scoreTotalOf(scoreDims),
-      scoreDims === undefined ? null : JSON.stringify(scoreDims)
+      scoreDims === undefined ? null : JSON.stringify(scoreDims),
+      scoreDims === undefined ? null : timingUntil ?? null
     )
     database.exec('commit')
     return Object.freeze({ ok: true, status: target })
