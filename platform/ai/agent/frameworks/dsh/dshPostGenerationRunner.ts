@@ -25,6 +25,28 @@ export type PostGenerationSeedCandidate = Readonly<{
   userRequest?: string
   /** §9.11 起单时该热点候选的当前榜快照（只读补充；不可核时不出现）。 */
   hotTopicSnapshot?: PostGenerationHotTopicSnapshot
+  /** §9.14 频道 A 原始素材：合成 id（channel:<uuid>），不是候选行。 */
+  origin?: 'channel'
+  /** §9.14 已过 gate 的候选：当前 gate accept 结论（起单时由 store 原样读出，不重算）。 */
+  gateConclusion?: PostGenerationGateConclusion
+}>
+
+export type PostGenerationGateConclusion = Readonly<{
+  canWrite: 'writable'
+  validityKind: 'duration' | 'until_next_release' | 'none'
+  validityHours?: number
+  validUntil?: number
+  reason?: string
+  scoreTotal?: number
+  scoreDims?: Readonly<{
+    audience: number
+    hook: number
+    wallet: number
+    timing: number
+    source: number
+    writable: number
+  }>
+  decidedAt?: number
 }>
 
 export type PostGenerationHotTopicSnapshot = Readonly<{

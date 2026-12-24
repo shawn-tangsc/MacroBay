@@ -15,14 +15,6 @@ import { setPostCandidateToolPorts } from './postCandidateTools'
 import { createDshMcpToolsProvider } from '../../composition/dshMcpToolsProvider'
 import type { McpServerTool } from '../../../../mcp/server'
 
-/**
- * `generate_post`（2026-12-23 用户：来源大概率是 agent 用工具投递）：
- * ① 只把素材投成候选（pool=material，pending_gate），不再调 runner、不再建单/跑 11 棒/写殿记录/推送；
- * ② 回执只说「已提交，待巳蛇初读」+ 候选 id，不返回 workKey/票据、不写已入池；
- * ③ 本轮被引用的那条最高优先级；缺材料仍回「需要你确认」，不猜；
- * ④ 不去重：同一素材再调一次就是再投一条候选。
- */
-
 const QUOTED: ChannelTurnMaterial = Object.freeze({
   text: '刚刚收到消息：被引用那条的标题\n\n被引用那条的正文原文，很长。\n素材 id：item-binance-square-news:398483682207362',
   title: '被引用那条的标题',
@@ -35,111 +27,108 @@ const QUOTED: ChannelTurnMaterial = Object.freeze({
 type ToolResult = Readonly<{ content: ReadonlyArray<{ type: 'text'; text: string }>; structuredContent?: Record<string, unknown>; isError?: boolean }>
 const textOf = (result: unknown): string => (result as ToolResult).content[0]!.text
 
-const okSubmit = async () => ({ ok: true, candidateId: 'cand-1', status: 'pending_gate', idempotent: false })
-
 function harness(overrides: Readonly<{
   material?: ChannelTurnMaterial | null
-  submit?: (input: Readonly<Record<string, unknown>>) => Promise<unknown> | unknown
+  order?: (input: Readonly<Record<string, unknown>>) => Promise<unknown> | unknown
 }> = {}) {
   const calls: Array<Record<string, unknown>> = []
   const raw = createGeneratePostTool({
-    submitCandidate: (input) => {
+    channelOrder: (input) => {
       calls.push({ ...input })
-      return (overrides.submit ?? okSubmit)(input)
+      return (overrides.order ?? (async () => ({ ok: true, code: 'started' })))(input)
     },
     readMaterial: () => (overrides.material === undefined ? null : overrides.material)
   })
-  // 大多数用例只关心素材映射：默认带一个声明提交方；专门测缺 submittedBy 的用例用 raw 工具。
   const tool: McpServerTool = { ...raw, call: (input) => raw.call!({ submittedBy: 'test-bot', ...(input as Record<string, unknown>) }) }
   return { tool, calls }
 }
 
 afterEach(() => { setPostCandidateToolPorts(null) })
 
-describe('generate_post：改成投候选素材（S4）', () => {
-  it('① 正常素材：投成 material/text 候选，回执只说已提交待巳蛇初读 + 候选 id，不返 workKey/票据', async () => {
+describe('generate_post：§9.14 频道两类入口（不再投候选）', () => {
+  it('① A 带素材：传 material 字段，回执只给 started/固定文案；不返回 candidateId/workKey/票据', async () => {
     const { tool, calls } = harness()
     const result = (await tool.call!({ materialTitle: '标题', materialBody: '正文原文' })) as ToolResult
-    expect(textOf(result)).toBe('已提交，待巳蛇初读。候选 id：cand-1')
+    expect(textOf(result)).toBe('已开始生成。')
     expect(result.isError).toBeUndefined()
-    expect(result.structuredContent).toMatchObject({ ok: true, candidateId: 'cand-1', status: 'pending_gate' })
+    expect(result.structuredContent).toEqual({ ok: true, code: 'started' })
+    expect(result.structuredContent?.candidateId).toBeUndefined()
     expect(result.structuredContent?.workKey).toBeUndefined()
-    expect(result.structuredContent?.ticket).toBeUndefined()
     expect(calls).toHaveLength(1)
     expect(calls[0]).toMatchObject({
-      pool: 'material',
-      contentKind: 'text',
-      text: '正文原文',
-      title: '标题',
-      submittedBy: 'test-bot',
-      sourceLabel: '标题'
+      submittedBy: 'test-bot', materialTitle: '标题', materialBody: '正文原文',
+      materialSourceKind: 'quoted'
     })
-    expect(calls[0]?.url).toBeUndefined()
-    expect(calls[0]?.idempotencyKey).toBeUndefined()
+    expect(calls[0]).not.toHaveProperty('viewpointTitle')
   })
 
-  it('② 本轮引用了哪条就用哪条：模型传了别的也以引用为准，并带 itemId/来源时间', async () => {
+  it('② 本轮引用了哪条就用哪条：模型传了别的也以引用为准，并带 itemId/来源/发布时间', async () => {
     const { tool, calls } = harness({ material: QUOTED })
     await tool.call!({ materialTitle: '模型自己挑的最新一条', materialBody: '最新一条的正文' })
     expect(calls).toMatchObject([{
-      pool: 'material',
-      contentKind: 'text',
-      title: QUOTED.title,
-      sourceRef: 'item-binance-square-news:398483682207362',
-      sourceKind: 'news',
-      sourcePublishedAt: '2026-12-14T05:00:00.000Z',
-      sourceLabel: '申猴 · 重点舆情'
+      materialTitle: QUOTED.title,
+      materialItemId: 'item-binance-square-news:398483682207362',
+      materialSourceKind: 'news',
+      materialSourceLabel: '申猴 · 重点舆情',
+      materialPublishedAt: Date.parse('2026-12-14T05:00:00.000Z')
     }])
-    expect(String(calls[0]?.text)).toContain('被引用那条的正文原文')
+    expect(String(calls[0]?.materialBody)).toContain('被引用那条的正文原文')
   })
 
-  it('③ 没有引用、也没带原文 → 回「需要你确认」，不提交候选', async () => {
+  it('③ A 只有观点：传 viewpoint 字段、不传 material 字段', async () => {
     const { tool, calls } = harness()
-    const result = (await tool.call!({ materialTitle: '', materialBody: '' })) as ToolResult
+    await tool.call!({ viewpointTitle: '读者观点', viewpointBody: '观点正文', viewpointUrl: 'https://x.com/a/status/1' })
+    expect(calls[0]).toMatchObject({
+      viewpointTitle: '读者观点', viewpointBody: '观点正文', viewpointUrl: 'https://x.com/a/status/1'
+    })
+    expect('materialTitle' in (calls[0] ?? {})).toBe(false)
+  })
+
+  it('④ B 无素材无观点：仍调同一端口、不带任何素材/观点字段，readerMessage 原样', async () => {
+    const { tool, calls } = harness()
+    const result = (await tool.call!({ readerMessage: '随便来一篇' })) as ToolResult
+    expect(result.structuredContent).toEqual({ ok: true, code: 'started' })
+    expect(calls[0]).toMatchObject({ submittedBy: 'test-bot', readerMessage: '随便来一篇' })
+    expect('materialTitle' in (calls[0] ?? {})).toBe(false)
+    expect('viewpointTitle' in (calls[0] ?? {})).toBe(false)
+  })
+
+  it('⑤ needs-material：缺正文与链接时只回固定问句，不回退 B', async () => {
+    const { tool, calls } = harness({ order: async () => ({ ok: false, code: 'needs-material' }) })
+    const result = (await tool.call!({ materialTitle: '只有标题' })) as ToolResult
     expect(textOf(result)).toBe(GENERATE_POST_NEEDS_MATERIAL)
-    expect(result.structuredContent).toMatchObject({ needsMaterial: true })
-    expect(calls).toHaveLength(0)
+    expect(result.structuredContent).toEqual({ ok: false, code: 'needs-material' })
+    expect(result.isError).toBeUndefined()
+    expect(calls).toHaveLength(1)
   })
 
-  it('③b 只给链接（正文为空、materialUrl 有值）→ contentKind=link、text=标题、sourceKind=external', async () => {
-    const { tool, calls } = harness()
-    await tool.call!({ materialTitle: 'X 上的一条帖子', materialBody: '', materialUrl: 'https://x.com/a/status/1' })
-    expect(calls).toMatchObject([{
-      pool: 'material',
-      contentKind: 'link',
-      text: 'X 上的一条帖子',
-      url: 'https://x.com/a/status/1',
-      sourceKind: 'external'
-    }])
+  it('⑥ 只给链接 / 正文本身是链接：materialBody 空、materialUrl 有值、sourceKind=external', async () => {
+    const a = harness()
+    await a.tool.call!({ materialTitle: 'X 上的一条帖子', materialBody: '', materialUrl: 'https://x.com/a/status/1' })
+    expect(a.calls[0]).toMatchObject({
+      materialTitle: 'X 上的一条帖子', materialBody: '', materialUrl: 'https://x.com/a/status/1', materialSourceKind: 'external'
+    })
+    const b = harness()
+    await b.tool.call!({ materialTitle: '标题', materialBody: 'https://x.com/a/status/2' })
+    expect(b.calls[0]).toMatchObject({ materialBody: '', materialUrl: 'https://x.com/a/status/2', materialSourceKind: 'external' })
   })
 
-  it('③c 贴的正文本身就是一个链接 → 也当外链素材（link），不把 URL 当正文', async () => {
-    const { tool, calls } = harness()
-    await tool.call!({ materialTitle: '标题', materialBody: 'https://x.com/a/status/2' })
-    expect(calls[0]).toMatchObject({ contentKind: 'link', url: 'https://x.com/a/status/2', sourceKind: 'external' })
-  })
-
-  it('④ 读者原话原样进 userRequest（不 trim、不摘要、不截断）；没带就不传这个字段', async () => {
+  it('⑦ 读者原话原样传（不 trim/不摘要）；没带就不传', async () => {
     const raw = '  请写得短一点\n\n别用 emoji  😀  \n第三行  '
     const first = harness()
     await first.tool.call!({ materialTitle: '标题', materialBody: '正文', readerMessage: raw })
-    expect(first.calls[0]?.userRequest).toBe(raw)
-
+    expect(first.calls[0]?.readerMessage).toBe(raw)
     const second = harness()
     await second.tool.call!({ materialTitle: '标题', materialBody: '正文' })
-    expect('userRequest' in (second.calls[0] ?? {})).toBe(false)
+    expect('readerMessage' in (second.calls[0] ?? {})).toBe(false)
   })
 
-  it('⑤ 提交方：如实转交调用方声明的 submittedBy/submittedByLabel；不传就明确报错，不把内部工具名当提交方', async () => {
+  it('⑧ 提交方：如实转交 submittedBy/submittedByLabel；不传明确报错且不调端口', async () => {
     const b = harness()
     await b.tool.call!({ materialTitle: '标题', materialBody: '正文', submittedBy: 'zodiac-monkey', submittedByLabel: '申猴 · 新闻' })
     expect(b.calls[0]).toMatchObject({ submittedBy: 'zodiac-monkey', submittedByLabel: '申猴 · 新闻' })
-
     const calls: unknown[] = []
-    const raw = createGeneratePostTool({
-      submitCandidate: (input) => { calls.push(input); return okSubmit() },
-      readMaterial: () => null
-    })
+    const raw = createGeneratePostTool({ channelOrder: (input) => { calls.push(input); return { ok: true, code: 'started' } }, readMaterial: () => null })
     const missing = (await raw.call!({ materialTitle: '标题', materialBody: '正文' })) as ToolResult
     expect(missing.isError).toBe(true)
     expect(textOf(missing)).toContain('submittedBy')
@@ -147,95 +136,85 @@ describe('generate_post：改成投候选素材（S4）', () => {
     expect(calls).toHaveLength(0)
   })
 
-  it('⑤b sourceLabel：显式传入优先 → 推送来源角色名 → 新闻标题；有 label 就不会被读口判成「来源读不到」', async () => {
+  it('⑨ sourceLabel 优先级：显式 > 推送来源名 > 标题；取不到不传 label', async () => {
     const a = harness()
     await a.tool.call!({ materialTitle: '标题', materialBody: '正文', sourceLabel: '币安广场' })
-    expect(a.calls[0]?.sourceLabel).toBe('币安广场')
-
+    expect(a.calls[0]?.materialSourceLabel).toBe('币安广场')
     const b = harness({ material: QUOTED })
     await b.tool.call!({ materialTitle: '', materialBody: '' })
-    expect(b.calls[0]?.sourceLabel).toBe('申猴 · 重点舆情')
-
+    expect(b.calls[0]?.materialSourceLabel).toBe('申猴 · 重点舆情')
     const c = harness()
     await c.tool.call!({ materialTitle: '某条新闻标题', materialBody: '正文' })
-    expect(c.calls[0]?.sourceLabel).toBe('某条新闻标题')
+    expect(c.calls[0]?.materialSourceLabel).toBe('某条新闻标题')
+    const d = harness()
+    await d.tool.call!({ materialTitle: '', materialBody: '一段没有标题的正文\n素材 id：item-binance-square-news:777' })
+    expect('materialSourceLabel' in (d.calls[0] ?? {})).toBe(false)
   })
 
-  it('⑤c PRD v16：来源名取不到时（无标题/无来源角色）不写 sourceRef/sourceKind，按来源未记录而非读不到', async () => {
-    const { tool, calls } = harness()
-    await tool.call!({ materialTitle: '', materialBody: '一段没有标题的正文\n素材 id：item-binance-square-news:777' })
-    expect(calls).toHaveLength(1)
-    expect('sourceLabel' in (calls[0] ?? {})).toBe(false)
-    expect('sourceRef' in (calls[0] ?? {})).toBe(false)
-    expect('sourceKind' in (calls[0] ?? {})).toBe(false)
-  })
-
-  it('⑥ 不去重：同一素材再调一次就是再投一条候选（两次都提交）', async () => {
-    const { tool, calls } = harness()
-    const first = (await tool.call!({ materialTitle: '标题', materialBody: '正文' })) as ToolResult
-    const second = (await tool.call!({ materialTitle: '标题', materialBody: '正文' })) as ToolResult
-    expect(calls).toHaveLength(2)
-    expect(first.isError).toBeUndefined()
-    expect(second.isError).toBeUndefined()
-  })
-
-  it('⑦ 候选入池端口未接线 → 如实回未接线（isError），不假装已提交', async () => {
-    const { tool } = harness({ submit: () => ({ ok: false, reason: 'not-wired' }) })
-    const result = (await tool.call!({ materialTitle: '标题', materialBody: '正文' })) as ToolResult
+  it('⑩ 固定回执码映射：空/评分/读不到/忙/拒时效/失败/未接线；不读 detail 泄露候选 id', async () => {
+    const cases: Array<[string, string, string]> = [
+      ['scoring', '候选还在评分，稍后再试。', ''],
+      ['empty', '现在没有可选的素材。', ''],
+      ['unreadable', '读不到候选池，稍后再试。', ''],
+      ['busy', '上一单还在处理，稍后再试。', ''],
+      ['refused', '事件已过时效', '事件已过时效'],
+      ['failed', '没开始生成，稍后再试。', 'detail']
+    ]
+    for (const [code, text, detail] of cases) {
+      const { tool } = harness({ order: async () => ({ ok: false, code, ...(detail === '' ? {} : { detail }) }) })
+      const result = (await tool.call!({ materialTitle: '标题', materialBody: '正文' })) as ToolResult
+      expect(result.structuredContent).toMatchObject({ ok: false, code })
+      if (code === 'refused') expect(textOf(result)).toBe('事件已过时效')
+      else if (code === 'failed') expect(textOf(result)).toContain('没开始生成，稍后再试。')
+      else expect(textOf(result)).toBe(text)
+      expect(JSON.stringify(result)).not.toContain('candidateId')
+    }
+    const notWired = harness({ order: async () => ({ ok: false, code: 'not-wired' }) })
+    const result = (await notWired.tool.call!({ materialTitle: '标题', materialBody: '正文' })) as ToolResult
     expect(result.isError).toBe(true)
     expect(textOf(result)).toBe(GENERATE_POST_NOT_WIRED)
-    expect(result.structuredContent).toMatchObject({ ok: false, reason: 'not-wired' })
-    expect(result.structuredContent?.candidateId).toBeUndefined()
+    expect(result.structuredContent).toEqual({ ok: false, code: 'not-wired' })
   })
 
-  it('⑧ 提交被形状拒绝（如 URL 非 http）→ 按 we-media 的 detail 回 isError，不把它说成已提交', async () => {
-    const { tool } = harness({ submit: () => ({ ok: false, reason: 'invalid-shape', detail: 'url 必须是 http(s)' }) })
-    const result = (await tool.call!({ materialTitle: '标题', materialBody: '正文' })) as ToolResult
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toBe('url 必须是 http(s)')
-    expect(result.structuredContent).toMatchObject({ ok: false, reason: 'invalid-shape' })
-  })
-
-  it('⑨ 默认走平台候选工具端口：we-media 注册的 submit handler 被调用（generate_post 不再有 runner 依赖）', async () => {
+  it('⑪ 默认走平台候选工具端口 channelOrder；端口未接线回 not-wired；不再调 submit', async () => {
     const seen: unknown[] = []
+    const submit = { called: 0 }
     setPostCandidateToolPorts({
-      submit: (input) => { seen.push(input); return { ok: true, candidateId: 'cand-9', status: 'pending_gate' } },
-      get: () => ({ ok: true }),
-      read: () => ({ ok: true }),
-      decide: () => ({ ok: true }),
-      retry: () => ({ ok: true })
+      submit: () => { submit.called += 1; return { ok: true } },
+      get: () => ({ ok: true }), read: () => ({ ok: true }), decide: () => ({ ok: true }),
+      retry: () => ({ ok: true }), score: () => ({ ok: true }),
+      channelOrder: (input) => { seen.push(input); return { ok: true, code: 'started' } }
     })
     const tool = createGeneratePostTool({ readMaterial: () => null })
     const result = (await tool.call!({ materialTitle: '标题', materialBody: '正文', submittedBy: 'test-bot' })) as ToolResult
-    expect(textOf(result)).toContain('cand-9')
+    expect(result.structuredContent).toEqual({ ok: true, code: 'started' })
     expect(seen).toHaveLength(1)
-    expect(seen[0]).toMatchObject({ pool: 'material', submittedBy: 'test-bot' })
+    expect(seen[0]).toMatchObject({ materialTitle: '标题', materialBody: '正文', submittedBy: 'test-bot' })
+    expect(submit.called).toBe(0)
+
+    setPostCandidateToolPorts(null)
+    const unwired = (await tool.call!({ submittedBy: 'test-bot' })) as ToolResult
+    expect(unwired.isError).toBe(true)
+    expect(unwired.structuredContent).toEqual({ ok: false, code: 'not-wired' })
   })
 
-  it('⑩ 注册点：同一台 MCP 服务的工具清单里有 generate_post 与候选工具', async () => {
+  it('⑫ 注册点：工具清单里有 generate_post 与候选工具，旧 pick 工具不在', async () => {
     let listed: (() => readonly McpServerTool[]) | undefined
     const provider = createDshMcpToolsProvider({
-      log: () => undefined,
-      line: () => undefined,
-      startServer: async (server) => {
-        listed = server.tools
-        return { url: 'http://127.0.0.1:1', token: 't', port: 1 }
-      },
+      log: () => undefined, line: () => undefined,
+      startServer: async (server) => { listed = server.tools; return { url: 'http://127.0.0.1:1', token: 't', port: 1 } },
       stopServer: async () => undefined
     })
     await provider.start()
     const names = (listed?.() ?? []).map((entry) => entry.name)
     expect(names).toContain('generate_post')
     expect(names).toContain('submit_post_candidate')
-    expect(names).not.toContain('pick_post_candidates')
     expect(names).toContain('list_post_candidate_context')
+    expect(names).toContain('score_post_candidates')
+    expect(names).not.toContain('pick_post_candidates')
   })
 })
 
-/**
- * 重启后还能找到那一单（2026-12-15 真机：「我这头能看到的群聊是空的」「查不到这一单」）。
- * 票据只在内存 → 重启即失；这里清空票据，断言仍能从持久记录找到。
- */
 describe('重启后按记录找单（lookupPostWorkKey）', () => {
   const entry = (workKey: string, groupName: string, at: string) => ({ workKey, groupName, at })
 

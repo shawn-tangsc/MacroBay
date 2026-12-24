@@ -9,6 +9,7 @@ export type {
   PostGenerationRequest,
   PostGenerationRunner,
   PostGenerationSeedCandidate,
+  PostGenerationGateConclusion,
   PostGenerationHotTopicSnapshot,
   PostLookup,
   PostLookupEntry,

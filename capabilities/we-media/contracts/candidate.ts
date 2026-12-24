@@ -173,6 +173,18 @@ export type CandidateSourcePost = Readonly<{
   groupName?: string
 }>
 
+/** §9.14 起单时原样读出的当前 gate accept 结论（不重算、不推断；无则返回 undefined）。 */
+export type CandidateGateConclusion = Readonly<{
+  canWrite: 'writable'
+  validityKind: CandidateValidityKind
+  validityHours?: number
+  validUntil?: number
+  reason?: string
+  scoreTotal?: number
+  scoreDims?: CandidateScoreDims
+  decidedAt?: number
+}>
+
 export type CandidateDetail = Omit<CandidateBoardRow, 'score'> & Readonly<{
   sourcePost?: CandidateSourcePost
   decisions: readonly CandidateDecision[]

@@ -6,6 +6,9 @@ import type { PostGenerationMaterial } from './postGenerationMaterial'
 /** 物料主路径逐字原文（2026-12-24 抽出以守住 workflow 500 行门禁）。 */
 export const INITIAL_DELIVERABLE_TEXT =
   '初判：先算事件时间距今多久（> 72 小时直接回「不能：事件已过时效（<事件日期> 距今 <N> 天）」；政策／财报类放宽到 7 天；算不出就写「算不出时效」并照常判）；再判能不能出帖——能 / 不能 + 一句为什么（依据申猴判读，不自己猜）；能就写清这篇要让读者带走什么：判断是什么、落到读者要不要动钱（要不要加／减／等、动哪一头），不能就写「不写：<原因>」'
+/** §9.14 gatedOrigin 第 0 棒：接初判（不重判能不能写/时效/评分，只定角度）。 */
+export const HANDOVER_INITIAL_DELIVERABLE_TEXT =
+  '接初判：本单主素材已通过巳蛇初读（见开场「巳蛇初读结论」），不再重判能不能写、时效与评分；只写这一篇要让读者带走什么：判断是什么、落到读者要不要动钱（要不要加／减／等、动哪一头）；依据申猴判读与读者要求，不自己猜。'
 export const TOPIC_DELIVERABLE_TEXT =
   '三候选：**动笔前先读 `plain-speech`（说人话）**；基于申猴判读出 3 个观点，每条写「观点一句 + 为什么成立」'
 export const PREP_DELIVERABLE_TEXT =
@@ -14,6 +17,8 @@ export const PREP_DELIVERABLE_TEXT =
 export type PostGenerationOriginSetup = Readonly<{
   originPool: 'material' | 'view'
   isViewOrigin: boolean
+  /** §9.14 primary seed 带 gateConclusion → 第 0 棒接初判（不因首棒再判不写收口）。 */
+  gatedOrigin: boolean
   judgement: PostGenerationJudgement
   initialDeliverable: string
   topicDeliverable: string
@@ -32,9 +37,15 @@ export function originSetupOf(
   const originPool: 'material' | 'view' = request?.originPool === 'view' ? 'view' : 'material'
   const isViewOrigin = originPool === 'view'
   const judgement = isViewOrigin ? viewOriginJudgementOf() : readJudgementOf(dataDir, material)
-  const initialDeliverable = isViewOrigin
-    ? INITIAL_DELIVERABLE_TEXT.replace('依据申猴判读，不自己猜', '依据本单观点/争议素材与读者要求，不自己猜')
-    : INITIAL_DELIVERABLE_TEXT
+  const primarySeed = request?.seedCandidates?.find((seed) => seed.role === 'primary')
+  const gatedOrigin = primarySeed?.gateConclusion !== undefined
+  const initialDeliverable = gatedOrigin
+    ? (isViewOrigin
+        ? HANDOVER_INITIAL_DELIVERABLE_TEXT.replace('依据申猴判读与读者要求', '依据本单观点/争议素材与读者要求')
+        : HANDOVER_INITIAL_DELIVERABLE_TEXT)
+    : (isViewOrigin
+        ? INITIAL_DELIVERABLE_TEXT.replace('依据申猴判读，不自己猜', '依据本单观点/争议素材与读者要求，不自己猜')
+        : INITIAL_DELIVERABLE_TEXT)
   const topicDeliverable = isViewOrigin
     ? TOPIC_DELIVERABLE_TEXT.replace('基于申猴判读出 3 个观点', '基于本单观点/争议素材出 3 个观点')
     : TOPIC_DELIVERABLE_TEXT
@@ -44,5 +55,5 @@ export function originSetupOf(
       '（传导 / 关键读数 / 什么情况下会变：关键读数/事实依据须能指回原帖或外部来源，观点不能当读数）'
     )
     : PREP_DELIVERABLE_TEXT
-  return { originPool, isViewOrigin, judgement, initialDeliverable, topicDeliverable, prepDeliverable }
+  return { originPool, isViewOrigin, gatedOrigin, judgement, initialDeliverable, topicDeliverable, prepDeliverable }
 }

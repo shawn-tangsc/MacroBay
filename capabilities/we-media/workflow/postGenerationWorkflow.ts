@@ -133,7 +133,7 @@ export function createPostGenerationRunner(input: Readonly<{
     const [canglin, molin, snake] = names as [string, string, string]
     /** 第 ⓪ 步：取申猴已落库的判读；观点主内容走固定来源说明，不调 readJudgementOf。 */
     const origin = originSetupOf(request, input.dataDir, material)
-    const { originPool, judgement, initialDeliverable, topicDeliverable, prepDeliverable } = origin
+    const { originPool, gatedOrigin, judgement, initialDeliverable, topicDeliverable, prepDeliverable } = origin
     if (!origin.isViewOrigin && judgement.state !== 'available') input.log?.('warn', 'post-generation-judgement-missing', { itemId: judgement.itemId, message: judgement.message })
     const nowDate = input.now ?? (() => new Date())
     const hardLimitSeconds = input.hardLimitSeconds ?? POSTGEN_HARD_LIMIT_SECONDS
@@ -214,7 +214,7 @@ export function createPostGenerationRunner(input: Readonly<{
     const ledger: GroupTaskLedger = {
       actorKeyOf: () => SNAKE_ACTOR_KEY,
       /** 第 ① 步判「不能出」＝驳回：立刻收口，不走第 ② 步（用户 2026-12-13）。 */
-      settledEarly: (run) => initialVerdictOf(textAt(run, 0)) === 'refused',
+      settledEarly: (run) => !gatedOrigin && initialVerdictOf(textAt(run, 0)) === 'refused',
       objectOf: () => objectOfMaterial(material),
       stepsOf: (run) => run.steps,
       /** 终态判据归业务：开工卡齐、大纲审过、正文审过、标题审过，缺一件都不算成；按步骤序号算。 */
@@ -232,7 +232,7 @@ export function createPostGenerationRunner(input: Readonly<{
         }
         // ① 判「不能出」是合法结论：不写、不推稿，记录照实写原因（不算失败）。
         const initial = textAt(run, 0)
-        if (initialVerdictOf(initial) === 'refused') {
+        if (!gatedOrigin && initialVerdictOf(initial) === 'refused') {
           // ① 判「不能出」＝驳回（refused）：合格的「不写」决定，不是失败。
           return { status: 'refused' as const, summary: `第 ① 步驳回：不写（${refusalReasonOf(initial)}）` }
         }
@@ -289,10 +289,9 @@ export function createPostGenerationRunner(input: Readonly<{
         }
         const writer = writerOf(run)
         const initial = textAt(run, 0)
-        if (initial.length === 0) return { settled: false, reason: `${snake} 还没判能不能出帖` }
-        const initialVerdict = initialVerdictOf(initial)
-        if (initialVerdict === 'unknown') return { settled: false, reason: `${snake} 还没写清「能 / 不能」` }
-        if (initialVerdict === 'refused') return { settled: true }
+        if (initial.length === 0) return { settled: false, reason: gatedOrigin ? `${snake} 还没交接初判` : `${snake} 还没判能不能出帖` }
+        if (!gatedOrigin && initialVerdictOf(initial) === 'unknown') return { settled: false, reason: `${snake} 还没写清「能 / 不能」` }
+        if (!gatedOrigin && initialVerdictOf(initial) === 'refused') return { settled: true }
         if (textAt(run, 2).length < MIN_TOPIC_CHARS) return { settled: false, reason: `${writer} 还没交三个候选` }
         if (textAt(run, 3).length < 4) return { settled: false, reason: `${snake} 还没选观点` }
         if (textAt(run, 4).length < MIN_TOPIC_CHARS) return { settled: false, reason: `${writer} 还没交开工卡` }

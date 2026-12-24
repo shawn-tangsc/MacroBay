@@ -2,6 +2,7 @@ import {
   postGenerationRunner,
   type PostGenerationRequest,
   type PostGenerationRunner,
+  type PostGenerationGateConclusion,
   type PostGenerationSeedCandidate
 } from '@platform/ai/agent/capabilities/postGeneration'
 
@@ -16,11 +17,15 @@ export type CandidateOrderStartInput = Readonly<{
   rollback: () => void
   readerMessage?: string
   runner?: PostGenerationRunner
+  /** §9.14 频道 A 原始素材：originKind='reader'、不调候选簿记、seed 标 origin:'channel'。 */
+  origin?: 'candidate' | 'channel'
+  /** 频道 A 在编行 originRef（素材 itemId 优先、URL 其次；缺省用单号）。 */
+  originRef?: string
 }>
 
 export type CandidateOrderStartResult =
   | Readonly<{ ok: true; workKey: string; pickedCandidateIds: readonly string[] }>
-  | Readonly<{ ok: false; reason: 'start-failed'; detail: string }>
+  | Readonly<{ ok: false; reason: 'start-failed' | 'refused'; detail: string }>
 
 function hotTopicSnapshotOf(
   slug: string,
@@ -77,13 +82,20 @@ function failure(detail: string): CandidateOrderStartResult {
   return Object.freeze({ ok: false, reason: 'start-failed', detail })
 }
 
+class OrderRefusedError extends Error {
+  readonly detail: string
+  constructor(detail: string) {
+    super(detail)
+    this.detail = detail
+  }
+}
+
 /**
  * 两条起单入口共用（§9.9/§9.11/§9.12）：按钮挑选（带 pass）与候选卡右键直起单（无 pass）。
  * 只负责从已 picked 的候选到 runner 起单、onStart 开在编行/关联、失败回滚与结束收口。
  */
 export async function startCandidateOrder(input: CandidateOrderStartInput): Promise<CandidateOrderStartResult> {
   const { port, candidates, rollback } = input
-  const candidateIds = candidates.map((candidate) => candidate.id)
   const primary = candidates.find((candidate) => candidate.role === 'primary')
   if (primary === undefined) {
     rollback()
@@ -94,22 +106,35 @@ export async function startCandidateOrder(input: CandidateOrderStartInput): Prom
     rollback()
     return failure('runner-not-wired')
   }
+  const realCandidates = candidates.filter((candidate) => !candidate.id.startsWith('channel:'))
+  const candidateIds = realCandidates.map((candidate) => candidate.id)
+  const channelPrimary = input.origin === 'channel' || primary.id.startsWith('channel:')
   const hotSnapshots = await hotTopicSnapshotsOf(candidates)
-  const seedCandidates: readonly PostGenerationSeedCandidate[] = candidates.map((candidate) => Object.freeze({
-    candidateId: candidate.id,
-    pool: candidate.pool,
-    role: candidate.role,
-    text: candidate.text,
-    ...(candidate.title === undefined ? {} : { title: candidate.title }),
-    ...(candidate.url === undefined ? {} : { url: candidate.url }),
-    ...(candidate.userRequest === undefined ? {} : { userRequest: candidate.userRequest }),
-    ...(candidate.sourceRef !== undefined && candidate.sourceRef.startsWith('square-hot-topic:')
-      ? (() => {
-          const snapshot = hotSnapshots.get(candidate.sourceRef!.slice('square-hot-topic:'.length))
-          return snapshot === undefined ? {} : { hotTopicSnapshot: snapshot }
-        })()
-      : {})
-  }))
+  const gateOf = (candidateId: string): PostGenerationGateConclusion | undefined => {
+    if (channelPrimary || candidateId.startsWith('channel:')) return undefined
+    return port.candidateGateConclusion(candidateId) as PostGenerationGateConclusion | undefined
+  }
+  const seedCandidates: readonly PostGenerationSeedCandidate[] = candidates.map((candidate) => {
+    const gate = gateOf(candidate.id)
+    const isChannelSeed = input.origin === 'channel' || candidate.id.startsWith('channel:')
+    return Object.freeze({
+      candidateId: candidate.id,
+      pool: candidate.pool,
+      role: candidate.role,
+      text: candidate.text,
+      ...(candidate.title === undefined ? {} : { title: candidate.title }),
+      ...(candidate.url === undefined ? {} : { url: candidate.url }),
+      ...(candidate.userRequest === undefined ? {} : { userRequest: candidate.userRequest }),
+      ...(isChannelSeed ? { origin: 'channel' as const } : {}),
+      ...(gate === undefined ? {} : { gateConclusion: gate }),
+      ...(candidate.sourceRef !== undefined && candidate.sourceRef.startsWith('square-hot-topic:')
+        ? (() => {
+            const snapshot = hotSnapshots.get(candidate.sourceRef!.slice('square-hot-topic:'.length))
+            return snapshot === undefined ? {} : { hotTopicSnapshot: snapshot }
+          })()
+        : {})
+    })
+  })
   const body = primary.text
   const textEmpty = body.trim() === ''
   const source: NonNullable<PostGenerationRequest['source']> =
@@ -137,8 +162,12 @@ export async function startCandidateOrder(input: CandidateOrderStartInput): Prom
   let workKey: string | undefined
   const onStart = (key: string): void => {
     try {
-      port.openPostForCandidate({ id: key, originRef: primary.id })
-      port.attachPickedPost({ postId: key, candidateIds })
+      if (channelPrimary) {
+        port.openPostForCandidate({ id: key, originRef: input.originRef ?? key, originKind: 'reader' })
+      } else {
+        port.openPostForCandidate({ id: key, originRef: primary.id })
+        port.attachPickedPost({ postId: key, candidateIds })
+      }
       workKey = key
       resolveStart?.(key)
     } catch (error) {
@@ -154,25 +183,32 @@ export async function startCandidateOrder(input: CandidateOrderStartInput): Prom
   }
   running.then((result) => {
     if (workKey === undefined) {
-      rejectStart?.(new Error(result.detail.trim() !== '' ? result.detail : 'runner-finished-before-start'))
+      if (result.ok && result.seconds === 0 && result.detail.trim() !== '') {
+        rejectStart?.(new OrderRefusedError(result.detail))
+      } else {
+        rejectStart?.(new Error(result.detail.trim() !== '' ? result.detail : 'runner-finished-before-start'))
+      }
       return
     }
     // 无成帖结束：在编订单行移出 drafting 落 discarded → not-published，候选按当前有效期回池。
     port.closePostWithoutPublish({ postId: workKey, state: 'discarded' })
-    port.releasePickedCandidatesByPost(workKey)
+    if (!channelPrimary) port.releasePickedCandidatesByPost(workKey)
   }, (error: unknown) => {
     if (workKey === undefined) {
       rejectStart?.(error)
       return
     }
     port.closePostWithoutPublish({ postId: workKey, state: 'discarded' })
-    port.releasePickedCandidatesByPost(workKey)
+    if (!channelPrimary) port.releasePickedCandidatesByPost(workKey)
   })
   try {
     const startedKey = await startSignal
     return Object.freeze({ ok: true, workKey: startedKey, pickedCandidateIds: candidateIds })
   } catch (error) {
     rollback()
+    if (error instanceof OrderRefusedError) {
+      return Object.freeze({ ok: false, reason: 'refused' as const, detail: error.detail })
+    }
     return failure(error instanceof Error ? error.message : String(error))
   }
 }

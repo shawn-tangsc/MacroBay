@@ -124,10 +124,14 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
     expect(instructions).toContain('需要你确认')
     expect(instructions).toContain('不许默认')
     expect(instructions).not.toContain('**默认走 `post`**')
-    // 2026-12-23 用户「来源大概率通过 agent 投递」：generate_post 只投候选，回执只说已提交待巳蛇初读，不承诺出稿。
-    expect(instructions).toContain('只把素材**投成候选素材**给巳蛇')
-    expect(instructions).toContain('只有巳蛇初读可写并被挑中后，才会按标准流程生成并推送')
-    expect(instructions).toContain('照实只回读者这一句')
+    // 2026-12-25 §9.14：generate_post 两模式（有素材/观点 A 直起单；只要帖子 B 按分选材），不投候选。
+    expect(instructions).toContain('不再把素材投成候选')
+    expect(instructions).toContain('viewpointTitle')
+    expect(instructions).toContain('只要一篇帖子')
+    expect(instructions).toContain('started=已开始生成')
+    expect(instructions).not.toContain('只把素材**投成候选素材**给巳蛇')
+    expect(instructions).not.toContain('只有巳蛇初读可写并被挑中后')
+    expect(instructions).not.toContain('照实只回读者这一句')
     expect(instructions).not.toContain('立刻只回读者一句「已经安排」')
     // 读者问「好了吗」→ 查只读进度口再答；还在跑不给结论，查不到就说查不到。
     expect(instructions).toContain('mcp__macrobay__post_generation_progress')

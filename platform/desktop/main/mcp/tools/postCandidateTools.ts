@@ -64,6 +64,8 @@ export type PostCandidateToolPorts = Readonly<{
   retry: (input: unknown) => Promise<unknown> | unknown
   /** §9.13.5 补评：一次性批次交六维分。 */
   score?: (input: unknown) => Promise<unknown> | unknown
+  /** §9.14 频道入口 A/B（generate_post）：A 直起单 / B 复用按钮 pick 请求。 */
+  channelOrder?: (input: unknown) => Promise<unknown> | unknown
 }>
 
 let ports: PostCandidateToolPorts | null = null
@@ -84,6 +86,16 @@ export async function submitCandidateViaPorts(input: unknown, context: Candidate
     return await handler(input, context)
   } catch (error) {
     return { ok: false, reason: 'tool-error', detail: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+export async function channelOrderViaPorts(input: unknown): Promise<unknown> {
+  const handler = ports?.channelOrder
+  if (handler === undefined) return { ok: false, code: 'not-wired', detail: 'channel-order-not-wired' }
+  try {
+    return await handler(input)
+  } catch (error) {
+    return { ok: false, code: 'failed', detail: error instanceof Error ? error.message : String(error) }
   }
 }
 

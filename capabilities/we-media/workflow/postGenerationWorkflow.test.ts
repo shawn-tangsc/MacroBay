@@ -369,6 +369,58 @@ describe('生成帖子：新线走群任务运行时', () => {
     })
   })
 
+  it('§9.14 gatedOrigin：已过 gate 候选第 0 棒只接初判（无「能/不能」也继续、不 refused），开场带初读结论块', async () => {
+    const { db, store } = seededStore()
+    const texts: string[] = [...DEFAULT_STEP_TEXTS]
+    texts[0] = '接初判：要让读者带走的是成本抬升压价，钱上先别加仓；判断是成本抬升。'
+    const rooms = fakeRooms(1, texts)
+    setGroupTaskRooms(rooms.client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read' })
+    const gateConclusion = {
+      canWrite: 'writable' as const, validityKind: 'duration' as const, validityHours: 24,
+      reason: '可写：成本线有数', scoreTotal: 70,
+      scoreDims: { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 },
+      decidedAt: 1_767_000_000_000
+    }
+    const seedCandidates = [{
+      candidateId: 'cand-primary', pool: 'material' as const, role: 'primary' as const,
+      title: material.title, text: material.body, gateConclusion
+    }]
+    const result = await runner({ title: material.title, body: material.body, source: 'quoted', seedCandidates })
+    expect(result.ok, result.detail).toBe(true)
+    const opening = rooms.posts[0]!
+    expect(opening).toContain('巳蛇初读结论（已落库，原样，不再重判）')
+    expect(opening).toContain('- 能不能写：可写')
+    expect(opening).toContain('- 有效期：24 小时')
+    expect(opening).toContain('- 评分：总分 70')
+    expect(opening).toContain('- 理由：可写：成本线有数')
+    expect(rooms.notices[0]).toContain('接初判：本单主素材已通过巳蛇初读')
+    expect(rooms.posts.some((text) => text.startsWith('不写：'))).toBe(false)
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    expect(payload.seedCandidates).toEqual(seedCandidates)
+    expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+  })
+
+  it('§9.14 频道 A 原始 seed：开场说「本单素材（频道读者提供，原样照用）」并省候选 id 行；无 gate 结论', async () => {
+    const { store } = seededStore()
+    const rooms = fakeRooms(1)
+    setGroupTaskRooms(rooms.client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read' })
+    const seedCandidates = [{
+      candidateId: 'channel:test-uuid', pool: 'material' as const, role: 'primary' as const,
+      title: '频道素材标题', text: '频道素材正文', origin: 'channel' as const
+    }]
+    const result = await runner({ title: '频道素材标题', body: '频道素材正文', source: 'quoted', seedCandidates })
+    expect(result.ok, result.detail).toBe(true)
+    const opening = rooms.posts[0]!
+    expect(opening).toContain('本单素材（频道读者提供，原样照用）：')
+    expect(opening).toContain('【主素材】标题：频道素材标题')
+    expect(opening).not.toContain('候选 id：channel:')
+    expect(opening).not.toContain('巳蛇初读结论')
+    expect(rooms.notices[0]).toContain('初判：先算事件时间距今多久')
+  })
+
   it('只给一个链接 → 照样建群跑，记录写 source: external，开场带「素材链接」让苍鳞去抓', async () => {
     const { db, store } = seededStore()
     const rooms = fakeRooms(1)

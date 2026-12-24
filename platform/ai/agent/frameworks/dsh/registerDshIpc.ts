@@ -1,6 +1,21 @@
 import type { BrowserWindow, IpcMain } from 'electron'
 
 import { IpcChannels } from '@platform/desktop/ipc/channels.ts'
+import {
+  POST_CANDIDATE_PICK_CODES,
+  currentPostCandidatePickRequest
+} from './postCandidatePickPort'
+
+export {
+  POST_CANDIDATE_PICK_CODES,
+  setPostCandidatePickRequest
+} from './postCandidatePickPort'
+export type {
+  PostCandidatePickCode,
+  PostCandidatePickInput,
+  PostCandidatePickRequest,
+  PostCandidatePickResult
+} from './postCandidatePickPort'
 
 /**
  * Owner: platform/ai/agent/frameworks/dsh。
@@ -8,25 +23,6 @@ import { IpcChannels } from '@platform/desktop/ipc/channels.ts'
  * 这里只剩「生成帖子」一条 IPC：调用方是产品页面，与窗口宿主无关，独立窗口批保留。
  * 受保护接缝提醒：`channels.ts` / `preload/index.ts` / `app.ts` 的改动必须在提交说明里给前后 IPC 面对照。
  */
-
-/**
- * 殿/首页「生成帖子」按钮的候选挑选请求端口（2026-12-24 用户：生成必须手动触发）。
- *
- * 按钮不直接建单：主进程调 we-media 注册的端口，由它检查两池可挑主内容、在途请求并按需入队挑选；
- * 返回固定语义码给界面映射文案（组件不得读 detail 猜状态）。detail 只作排查，不上屏。
- */
-export const POST_CANDIDATE_PICK_CODES = Object.freeze([
-  'handed', 'busy', 'empty', 'scoring', 'unreadable', 'failed', 'not-wired'
-] as const)
-export type PostCandidatePickCode = typeof POST_CANDIDATE_PICK_CODES[number]
-export type PostCandidatePickResult = Readonly<{ ok: boolean; code: PostCandidatePickCode; detail?: string }>
-export type PostCandidatePickRequest = () => Promise<PostCandidatePickResult>
-
-let pickRequest: PostCandidatePickRequest | undefined
-
-export function setPostCandidatePickRequest(next: PostCandidatePickRequest | undefined): void {
-  pickRequest = next
-}
 
 /**
  * 候选卡右键「生成帖子」的用户点名直起单端口（§9.12；与按钮五语义分开，不复用 pickRequest）。
@@ -63,7 +59,7 @@ export function registerDshIpc(
   // 生成帖子（手动触发挑选）：we-media 注册了端口就转发固定语义码；没注册如实回 not-wired。
   ipcMain.handle(IpcChannels.agentPostGeneration, async (event) => {
     assertMainWindow(event)
-    const request = pickRequest
+    const request = currentPostCandidatePickRequest()
     if (request === undefined) return { ok: false, code: 'not-wired', detail: '生成帖子未接线' }
     try {
       const result = await request()

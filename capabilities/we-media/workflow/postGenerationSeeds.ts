@@ -13,9 +13,15 @@ export function seedCandidatesBlockOf(
   seeds: readonly PostGenerationSeedCandidate[] | undefined
 ): readonly string[] {
   if (seeds === undefined || seeds.length === 0) return []
-  const lines = ['本单从候选池挑出（候选原文与用户口头要求都逐字照用，不改写、不忽略）：']
+  const hasChannel = seeds.some((seed) => seed.origin === 'channel')
+  const lines = [hasChannel
+    ? '本单素材（频道读者提供，原样照用）：'
+    : '本单从候选池挑出（候选原文与用户口头要求都逐字照用，不改写、不忽略）：']
   for (const seed of seeds) {
-    lines.push(`【${roleLabelOf(seed)}】候选 id：${seed.candidateId}${seed.title === undefined || seed.title.trim() === '' ? '' : `｜标题：${seed.title}`}`)
+    const titleBit = seed.title === undefined || seed.title.trim() === '' ? '' : `｜标题：${seed.title}`
+    lines.push(seed.origin === 'channel'
+      ? `【${roleLabelOf(seed)}】${titleBit === '' ? '' : titleBit.replace(/^｜/u, '')}`
+      : `【${roleLabelOf(seed)}】候选 id：${seed.candidateId}${titleBit}`)
     if (seed.text.trim() !== '') lines.push(`原文：\n${seed.text}`)
     if (seed.url !== undefined && seed.url.trim() !== '') lines.push(`链接：${seed.url}`)
     if (seed.hotTopicSnapshot !== undefined) {
@@ -36,6 +42,31 @@ export function seedCandidatesBlockOf(
     }
   }
   return [lines.join('\n')]
+}
+
+/** §9.14 初读结论块：只在 primary seed 带 gateConclusion 时出现（原样、不再重判）。 */
+export function gateConclusionBlockOf(
+  seeds: readonly PostGenerationSeedCandidate[] | undefined
+): readonly string[] {
+  const primary = seeds?.find((seed) => seed.role === 'primary')
+  const gate = primary?.gateConclusion
+  if (gate === undefined) return []
+  const validity = gate.validityKind === 'duration'
+    ? `${gate.validityHours ?? '未记录'} 小时`
+    : gate.validityKind === 'until_next_release'
+      ? `至 ${gate.validUntil === undefined ? '未记录' : new Date(gate.validUntil).toISOString()}`
+      : '不设'
+  const dims = gate.scoreDims
+  const score = gate.scoreTotal === undefined
+    ? undefined
+    : `总分 ${gate.scoreTotal}${dims === undefined ? '' : `（受众 ${dims.audience}/5 · 爆点 ${dims.hook}/3 · 钱包 ${dims.wallet}/3 · 时效与势能 ${dims.timing}/3 · 来源 ${dims.source}/3 · 可写 ${dims.writable}/3）`}`
+  return [([
+    '巳蛇初读结论（已落库，原样，不再重判）：',
+    `- 能不能写：可写`,
+    `- 有效期：${validity}`,
+    ...(score === undefined ? [] : [`- 评分：${score}`]),
+    ...(gate.reason === undefined || gate.reason.trim() === '' ? [] : [`- 理由：${gate.reason}`])
+  ]).join('\n')]
 }
 
 /** 记录 payload 里的候选来源键：没有就不出现（旧记录形状不变）。 */

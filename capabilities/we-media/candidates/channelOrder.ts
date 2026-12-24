@@ -1,0 +1,180 @@
+import { randomUUID } from 'node:crypto'
+
+import { postGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
+import { currentPostCandidatePickRequest } from '@platform/ai/agent/frameworks/dsh/postCandidatePickPort'
+
+import { startCandidateOrder } from './candidateOrderStart'
+import { currentCandidateToolPort } from './candidateToolPorts'
+import { releaseOrderStartLock, tryAcquireOrderStartLock } from './orderStartLock'
+import type { PickedCandidateSource } from '../store/candidatePick'
+
+export type ChannelOrderInput = Readonly<{
+  materialTitle?: unknown
+  materialBody?: unknown
+  materialUrl?: unknown
+  materialItemId?: unknown
+  materialSourceLabel?: unknown
+  materialSourceKind?: unknown
+  /** 推送引用素材的发布时间（毫秒）。 */
+  materialPublishedAt?: unknown
+  viewpointTitle?: unknown
+  viewpointBody?: unknown
+  viewpointUrl?: unknown
+  readerMessage?: unknown
+  submittedBy?: unknown
+  submittedByLabel?: unknown
+}>
+
+export type ChannelOrderCode =
+  | 'started'
+  | 'needs-material'
+  | 'refused'
+  | 'scoring'
+  | 'empty'
+  | 'unreadable'
+  | 'busy'
+  | 'failed'
+  | 'not-wired'
+
+export type ChannelOrderResult = Readonly<{
+  ok: boolean
+  code: ChannelOrderCode
+  detail?: string
+}>
+
+function trimText(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+function rawText(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
+function result(code: ChannelOrderCode, detail?: string): ChannelOrderResult {
+  return Object.freeze({ ok: code === 'started', code, ...(detail === undefined ? {} : { detail }) })
+}
+
+/**
+ * §9.14 频道（祖师爷）两类入口：
+ * A 带素材/观点（或引用素材）→ 池命中走候选 CAS + 共享起单；未命中原始素材直起单（不建候选/不入池/不过 gate）；
+ * B 无任何素材/观点 → 调按钮同一个 pick 请求函数（共享单飞锁/按分选材）。
+ */
+export async function runChannelOrder(raw: ChannelOrderInput = {}): Promise<ChannelOrderResult> {
+  const materialTitle = trimText(raw.materialTitle)
+  const materialBody = rawText(raw.materialBody)
+  const materialUrl = trimText(raw.materialUrl)
+  const itemId = trimText(raw.materialItemId)
+  const sourceLabel = trimText(raw.materialSourceLabel)
+  const sourceKindRaw = trimText(raw.materialSourceKind)
+  const publishedAt = typeof raw.materialPublishedAt === 'number' && Number.isFinite(raw.materialPublishedAt)
+    ? raw.materialPublishedAt
+    : undefined
+  const viewpointTitle = trimText(raw.viewpointTitle)
+  const viewpointBody = rawText(raw.viewpointBody)
+  const viewpointUrl = trimText(raw.viewpointUrl)
+  const readerMessage = rawText(raw.readerMessage)
+  const hasMaterialFields = materialTitle !== '' || materialBody.trim() !== '' || materialUrl !== ''
+  const hasViewpointFields = viewpointTitle !== '' || viewpointBody.trim() !== '' || viewpointUrl !== ''
+  const materialHasContent = materialBody.trim() !== '' || materialUrl !== ''
+  const viewpointHasContent = viewpointBody.trim() !== '' || viewpointUrl !== ''
+
+  if (!hasMaterialFields && !hasViewpointFields) {
+    const pick = currentPostCandidatePickRequest()
+    if (pick === undefined) return result('not-wired', 'pick-request-not-wired')
+    let picked: Awaited<ReturnType<typeof pick>>
+    try {
+      picked = await pick(readerMessage === '' ? undefined : { readerMessage })
+    } catch (error) {
+      return result('failed', error instanceof Error ? error.message : String(error))
+    }
+    if (picked.code === 'handed') return result('started')
+    if (picked.code === 'scoring' || picked.code === 'empty' || picked.code === 'unreadable'
+      || picked.code === 'busy' || picked.code === 'failed' || picked.code === 'not-wired') {
+      return result(picked.code, picked.detail)
+    }
+    return result('failed', picked.detail)
+  }
+  if (!materialHasContent && !viewpointHasContent) return result('needs-material')
+
+  const port = currentCandidateToolPort()
+  if (port === undefined) return result('not-wired', 'candidates-not-wired')
+  const runner = postGenerationRunner()
+  if (runner === undefined) return result('not-wired', 'runner-not-wired')
+  if (!tryAcquireOrderStartLock()) return result('busy')
+  try {
+    const candidates: PickedCandidateSource[] = []
+    let rollback: () => void = () => undefined
+    let originRef: string | undefined
+    let matchedId: string | undefined
+
+    if (materialHasContent) {
+      const matched = port.findChannelPoolCandidate({
+        ...(itemId === '' ? {} : { itemId }),
+        ...(materialUrl === '' ? {} : { url: materialUrl })
+      })
+      if (matched !== undefined) {
+        const picked = port.pickCandidateDirect({ candidateId: matched, reason: 'channel-direct' })
+        if (!picked.ok) return result('busy')
+        candidates.push(picked.candidate)
+        matchedId = matched
+      } else {
+        const kind: NonNullable<PickedCandidateSource['sourceKind']> =
+          itemId !== '' || sourceKindRaw === 'news'
+            ? 'news'
+            : materialBody.trim() === '' && materialUrl !== '' ? 'external' : 'unknown'
+        candidates.push(Object.freeze({
+          id: `channel:${randomUUID()}`,
+          role: 'primary',
+          pool: 'material',
+          ...(materialTitle === '' ? {} : { title: materialTitle }),
+          text: materialBody,
+          ...(materialUrl === '' ? {} : { url: materialUrl }),
+          sourceKind: kind,
+          ...(itemId === '' ? {} : { sourceRef: itemId }),
+          ...(publishedAt === undefined ? {} : { sourcePublishedAt: publishedAt })
+        }))
+        originRef = itemId !== '' ? itemId : materialUrl !== '' ? materialUrl : undefined
+      }
+    }
+
+    if (viewpointHasContent) {
+      const hasPrimary = candidates.some((candidate) => candidate.role === 'primary')
+      candidates.push(Object.freeze({
+        id: `channel:${randomUUID()}`,
+        role: hasPrimary ? 'view' : 'primary',
+        pool: 'view',
+        ...(viewpointTitle === '' ? {} : { title: viewpointTitle }),
+        text: viewpointBody,
+        ...(viewpointUrl === '' ? {} : { url: viewpointUrl }),
+        sourceKind: 'external'
+      }))
+      if (!hasPrimary && viewpointUrl !== '') originRef = viewpointUrl
+    }
+    const primary = candidates.find((candidate) => candidate.role === 'primary')
+    if (primary === undefined) return result('needs-material')
+    if (matchedId !== undefined) {
+      const rollbackId = matchedId
+      rollback = () => { port.rollbackPick({ candidateIds: [rollbackId] }) }
+    }
+    const started = await startCandidateOrder({
+      port,
+      candidates,
+      rollback,
+      runner,
+      ...(readerMessage === '' ? {} : { readerMessage }),
+      ...(originRef === undefined ? {} : { originRef }),
+      ...(primary.id.startsWith('channel:') ? { origin: 'channel' as const } : {})
+    })
+    if (started.ok) return result('started')
+    if (started.reason === 'refused') return result('refused', started.detail)
+    if (started.detail === 'runner-not-wired') return result('not-wired', started.detail)
+    return result('failed', started.detail)
+  } finally {
+    releaseOrderStartLock()
+  }
+}
+
+export async function handleChannelOrder(raw: unknown): Promise<unknown> {
+  const input = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw as ChannelOrderInput : {}
+  return runChannelOrder(input)
+}

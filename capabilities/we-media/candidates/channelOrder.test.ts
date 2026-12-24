@@ -1,0 +1,244 @@
+import { DatabaseSync } from 'node:sqlite'
+
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import type { PostGenerationRequest, PostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
+import { setPostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
+import { setPostCandidatePickRequest } from '@platform/ai/agent/frameworks/dsh/postCandidatePickPort'
+import { createPublishBoardStore } from '../store/publishBoardStore'
+import { createCandidatePickRequest } from './candidatePickRequest'
+import { runChannelOrder } from './channelOrder'
+import { forgetOrderStartLockForTest } from './orderStartLock'
+import { createCandidateToolPort, setCandidateToolPort } from './candidateToolPorts'
+
+const NOW = 100_000_000_000
+const SCORE = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
+
+function seeded() {
+  const database = new DatabaseSync(':memory:')
+  const state = { now: NOW }
+  const store = createPublishBoardStore(database, () => state.now)
+  setCandidateToolPort(createCandidateToolPort(store))
+  return { database, store, state }
+}
+
+function pooledCandidate(
+  database: DatabaseSync,
+  store: ReturnType<typeof createPublishBoardStore>,
+  state: { now: number },
+  key: string,
+  extra: Record<string, unknown> = {}
+): string {
+  state.now += 1_000
+  const submitted = store.submitCandidate({
+    pool: 'material', contentKind: 'text', text: `候选 ${key}`,
+    providerKind: 'agent', providerId: 'zodiac-monkey', providerLabel: '申猴',
+    sourceKind: 'news', sourceRef: `item-${key}`, sourceLabel: key, idempotencyKey: `key-${key}`,
+    ...extra
+  })
+  if (!submitted.ok) throw new Error(submitted.detail)
+  const id = submitted.candidate.id
+  store.claimNextPendingGate(`sess-${key}`)
+  expect(store.decideCandidate({
+    candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', canWrite: 'writable', validityKind: 'none',
+    reason: '可写', score: SCORE
+  })).toEqual({ ok: true, status: 'pooled' })
+  return id
+}
+
+function runnerCapturing(requests: PostGenerationRequest[], workKey = 'postgen:channel@2026-12-25T00:00:00.000Z'): PostGenerationRunner {
+  return (request) => {
+    requests.push(request!)
+    request?.onStart?.(workKey)
+    return new Promise(() => {})
+  }
+}
+
+function countOf(database: DatabaseSync, table: string): number {
+  return Number((database.prepare(`select count(*) as n from ${table}`).get() as { n: number }).n)
+}
+
+afterEach(() => {
+  setCandidateToolPort(undefined)
+  setPostGenerationRunner(undefined)
+  setPostCandidatePickRequest(undefined)
+  forgetOrderStartLockForTest()
+})
+
+describe('§9.14 频道 A：带素材/观点直起单', () => {
+  it('未命中池的原始素材：直起单 originKind=reader、不建候选/不写候选池/不过 gate；seed 合成 channel id + origin channel，无 gate 结论', async () => {
+    const { database } = seeded()
+    const requests: PostGenerationRequest[] = []
+    setPostGenerationRunner(runnerCapturing(requests))
+    const result = await runChannelOrder({
+      submittedBy: 'test-bot',
+      materialTitle: '一条原始素材',
+      materialBody: '原始正文原文',
+      materialItemId: 'item-raw-1',
+      materialSourceLabel: '来源',
+      materialSourceKind: 'news',
+      readerMessage: '读者原话：写短点'
+    })
+    expect(result).toEqual({ ok: true, code: 'started' })
+    expect(countOf(database, 'we_media_candidate')).toBe(0)
+    expect(countOf(database, 'we_media_candidate_decision')).toBe(0)
+    const post = database.prepare('select origin_kind, origin_ref, state from publish_post where id = ?').get('postgen:channel@2026-12-25T00:00:00.000Z') as Record<string, unknown>
+    expect(post).toMatchObject({ origin_kind: 'reader', origin_ref: 'item-raw-1', state: 'writing' })
+    expect(requests).toHaveLength(1)
+    expect(requests[0]).toMatchObject({
+      originPool: 'material', title: '一条原始素材', body: '原始正文原文', itemId: 'item-raw-1',
+      source: 'news', readerMessage: '读者原话：写短点'
+    })
+    expect(requests[0]!.seedCandidates).toHaveLength(1)
+    expect(requests[0]!.seedCandidates![0]).toMatchObject({
+      pool: 'material', role: 'primary', origin: 'channel', title: '一条原始素材', text: '原始正文原文', candidateId: expect.stringMatching(/^channel:/u)
+    })
+    expect(requests[0]!.seedCandidates![0]!.gateConclusion).toBeUndefined()
+  })
+
+  it('只有观点：view 主内容 originPool=view、source=external、无 itemId；观点合成 seed origin channel', async () => {
+    const { database } = seeded()
+    const requests: PostGenerationRequest[] = []
+    setPostGenerationRunner(runnerCapturing(requests))
+    const result = await runChannelOrder({
+      submittedBy: 'test-bot',
+      viewpointTitle: '读者观点',
+      viewpointBody: '观点正文',
+      viewpointUrl: 'https://x.com/a/status/9'
+    })
+    expect(result).toEqual({ ok: true, code: 'started' })
+    expect(countOf(database, 'we_media_candidate')).toBe(0)
+    expect(requests[0]).toMatchObject({
+      originPool: 'view', title: '读者观点', body: '观点正文', url: 'https://x.com/a/status/9', source: 'external'
+    })
+    expect(requests[0]!.itemId).toBeUndefined()
+    expect(requests[0]!.seedCandidates).toMatchObject([{
+      role: 'primary', pool: 'view', origin: 'channel', text: '观点正文'
+    }])
+  })
+
+  it('素材+观点：素材主 + 观点作补充 role=view；两者都进 seed', async () => {
+    const { database } = seeded()
+    const requests: PostGenerationRequest[] = []
+    setPostGenerationRunner(runnerCapturing(requests))
+    await runChannelOrder({
+      submittedBy: 'test-bot',
+      materialTitle: '素材标题', materialBody: '素材正文',
+      viewpointTitle: '观点标题', viewpointBody: '观点正文'
+    })
+    expect(countOf(database, 'we_media_candidate')).toBe(0)
+    expect(requests[0]!.originPool).toBe('material')
+    expect(requests[0]!.seedCandidates!.map((seed) => ({ role: seed.role, pool: seed.pool, origin: seed.origin }))).toEqual([
+      { role: 'primary', pool: 'material', origin: 'channel' },
+      { role: 'view', pool: 'view', origin: 'channel' }
+    ])
+  })
+
+  it('命中池候选：pickCandidateDirect(reason=channel-direct) + 真候选 id + gate 结论挂 seed；在编行 originKind=candidate', async () => {
+    const { database, store, state } = seeded()
+    const id = pooledCandidate(database, store, state, 'hit')
+    const requests: PostGenerationRequest[] = []
+    setPostGenerationRunner(runnerCapturing(requests))
+    const result = await runChannelOrder({
+      submittedBy: 'test-bot',
+      materialTitle: '候选 hit', materialBody: '候选 hit',
+      materialItemId: 'item-hit'
+    })
+    expect(result).toEqual({ ok: true, code: 'started' })
+    expect(countOf(database, 'we_media_candidate')).toBe(1)
+    expect(store.candidateDetail(id)).toMatchObject({
+      status: 'picked', recentDecision: { kind: 'pick', reason: 'channel-direct', decidedBy: 'user' }
+    })
+    expect(requests[0]!.seedCandidates).toMatchObject([{
+      candidateId: id, role: 'primary', pool: 'material', gateConclusion: {
+        canWrite: 'writable', validityKind: 'none', reason: '可写', scoreTotal: 70, decidedAt: NOW + 1_000
+      }
+    }])
+    expect(requests[0]!.seedCandidates![0]!.origin).toBeUndefined()
+    const post = database.prepare('select origin_kind, origin_ref from publish_post where id = ?').get('postgen:channel@2026-12-25T00:00:00.000Z') as Record<string, unknown>
+    expect(post).toMatchObject({ origin_kind: 'candidate', origin_ref: id })
+  })
+
+  it('命中池候选但 CAS 失败 → busy，不退回原始素材另起一单', async () => {
+    const { database, store, state } = seeded()
+    pooledCandidate(database, store, state, 'lost')
+    const base = createCandidateToolPort(store)
+    setCandidateToolPort({ ...base, pickCandidateDirect: () => ({ ok: false, reason: 'gone' }) })
+    const requests: PostGenerationRequest[] = []
+    setPostGenerationRunner(runnerCapturing(requests))
+    expect(await runChannelOrder({ submittedBy: 'test-bot', materialTitle: '素材', materialBody: '素材正文', materialItemId: 'item-lost' }))
+      .toEqual({ ok: false, code: 'busy' })
+    expect(requests).toHaveLength(0)
+    expect(countOf(database, 'publish_post')).toBe(0)
+  })
+
+  it('给了字段但无正文无链接 → needs-material；不回退 B、不建单', async () => {
+    const { database } = seeded()
+    const requests: PostGenerationRequest[] = []
+    setPostGenerationRunner(runnerCapturing(requests))
+    expect(await runChannelOrder({ submittedBy: 'test-bot', materialTitle: '只有标题', viewpointTitle: '也只有标题' }))
+      .toEqual({ ok: false, code: 'needs-material' })
+    expect(requests).toHaveLength(0)
+    expect(countOf(database, 'publish_post')).toBe(0)
+  })
+
+  it('时效硬闸 refused：runner 未 onStart 返回 ok+0s → refused + detail，不建群/无在编单/命中候选回滚 pooled', async () => {
+    const { database, store, state } = seeded()
+    const id = pooledCandidate(database, store, state, 'stale')
+    setPostGenerationRunner(async () => ({ ok: true, detail: '不能：事件已过时效（01-10 距今 338 天）', seconds: 0 }))
+    const result = await runChannelOrder({ submittedBy: 'test-bot', materialTitle: '素材', materialBody: '素材正文', materialItemId: 'item-stale' })
+    expect(result).toEqual({ ok: false, code: 'refused', detail: '不能：事件已过时效（01-10 距今 338 天）' })
+    expect(countOf(database, 'publish_post')).toBe(0)
+    expect(store.candidateDetail(id)?.status).toBe('pooled')
+  })
+
+  it('runner 未接线 → not-wired；不建候选/不建单', async () => {
+    const { database } = seeded()
+    setPostGenerationRunner(undefined)
+    expect(await runChannelOrder({ submittedBy: 'test-bot', materialTitle: '素材', materialBody: '素材正文' }))
+      .toMatchObject({ ok: false, code: 'not-wired' })
+    expect(countOf(database, 'publish_post')).toBe(0)
+  })
+})
+
+describe('§9.14 频道 B：无素材/观点 → 同一 pick 请求', () => {
+  it('无任何素材/观点字段 → 调共享 pick 请求（带 readerMessage），handed→started；不写候选池', async () => {
+    const { database } = seeded()
+    const calls: Array<Readonly<{ readerMessage?: string }> | undefined> = []
+    setPostCandidatePickRequest(async (input) => {
+      calls.push(input)
+      return { ok: true, code: 'handed' }
+    })
+    const result = await runChannelOrder({ submittedBy: 'test-bot', readerMessage: '随便来一篇' })
+    expect(result).toEqual({ ok: true, code: 'started' })
+    expect(calls).toEqual([{ readerMessage: '随便来一篇' }])
+    expect(countOf(database, 'we_media_candidate')).toBe(0)
+  })
+
+  it('B 透传 scoring/empty/unreadable/busy/failed/not-wired；pick 端口未接→not-wired', async () => {
+    seeded()
+    for (const code of ['scoring', 'empty', 'unreadable', 'busy', 'failed', 'not-wired'] as const) {
+      setPostCandidatePickRequest(async () => ({ ok: false, code }))
+      expect(await runChannelOrder({ submittedBy: 'test-bot' })).toMatchObject({ ok: false, code })
+    }
+    setPostCandidatePickRequest(undefined)
+    expect(await runChannelOrder({ submittedBy: 'test-bot' })).toMatchObject({ ok: false, code: 'not-wired' })
+  })
+
+  it('单飞锁：A 在途时另一个 A 与按钮 pick 请求都 busy；A 返回后恢复', async () => {
+    const { database, store, state } = seeded()
+    pooledCandidate(database, store, state, 'lock-cand')
+    let releaseA: ((key: string) => void) | undefined
+    setPostGenerationRunner((request) => {
+      releaseA = (key) => { request?.onStart?.(key) }
+      return new Promise(() => {})
+    })
+    const first = runChannelOrder({ submittedBy: 'test-bot', materialTitle: 'A', materialBody: 'A 正文' })
+    setPostCandidatePickRequest(createCandidatePickRequest())
+    expect(await runChannelOrder({ submittedBy: 'test-bot', materialTitle: 'A2', materialBody: 'A2 正文' }))
+      .toEqual({ ok: false, code: 'busy' })
+    expect(await createCandidatePickRequest()()).toEqual({ ok: false, code: 'busy' })
+    releaseA?.('postgen:lock@2026-12-25T00:00:00.000Z')
+    expect(await first).toEqual({ ok: true, code: 'started' })
+  })
+})

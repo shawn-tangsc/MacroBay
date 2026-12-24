@@ -109,9 +109,10 @@ describe('§9.12 候选卡右键用户点名直起单', () => {
       url: 'https://example.com/a', source: 'news', itemId: 'news-direct-material'
     })
     expect(requests[0]!.readerMessage).toBeUndefined()
-    expect(requests[0]!.seedCandidates).toEqual([{
+    expect(requests[0]!.seedCandidates).toMatchObject([{
       candidateId: id, pool: 'material', role: 'primary', title: '主素材标题',
-      text: '候选 direct-material', url: 'https://example.com/a', userRequest: '用户原话：写短一点'
+      text: '候选 direct-material', url: 'https://example.com/a', userRequest: '用户原话：写短一点',
+      gateConclusion: { canWrite: 'writable', validityKind: 'none', reason: '可写' }
     }])
   })
 
@@ -134,8 +135,9 @@ describe('§9.12 候选卡右键用户点名直起单', () => {
       source: 'external', publishedAt: '2026-12-24T01:00:00.000Z'
     })
     expect(requests[0]!.itemId).toBeUndefined()
-    expect(requests[0]!.seedCandidates).toEqual([{
-      candidateId: id, pool: 'view', role: 'primary', text: '博主观点正文', url: 'https://x.com/a/status/1'
+    expect(requests[0]!.seedCandidates).toMatchObject([{
+      candidateId: id, pool: 'view', role: 'primary', text: '博主观点正文', url: 'https://x.com/a/status/1',
+      gateConclusion: { canWrite: 'writable', validityKind: 'none', reason: '可写' }
     }])
   })
 

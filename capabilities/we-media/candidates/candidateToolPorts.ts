@@ -1,4 +1,4 @@
-import type { CandidateDetail, CandidateStatus } from '../contracts/candidate'
+import type { CandidateDetail, CandidateGateConclusion, CandidateStatus } from '../contracts/candidate'
 import type { CandidateContextInput, CandidateContextResult } from '../contracts/candidateContext'
 import type {
   CandidateDecideInput,
@@ -31,8 +31,12 @@ export type CandidateToolPort = Readonly<{
   autoPickSelection: () => AutoPickSelection
   /** §9.13.5 补评工具 score_post_candidates 的写口。 */
   scoreCandidatesByBatch: (input: Readonly<{ batchId?: unknown; scores?: unknown }>) => ScoreBatchResult
+  /** §9.14 频道 A：素材按 itemId/规范化 URL 查当前素材池可写未过期候选。 */
+  findChannelPoolCandidate: (input: Readonly<{ itemId?: string; url?: string }>) => string | undefined
+  /** §9.14 当前 gate accept 结论。 */
+  candidateGateConclusion: (candidateId: string) => CandidateGateConclusion | undefined
   attachPickedPost: (input: Readonly<{ postId: string; candidateIds: readonly string[] }>) => number
-  openPostForCandidate: (input: Readonly<{ id: string; originRef: string }>) => 'opened' | 'existing'
+  openPostForCandidate: (input: Readonly<{ id: string; originRef: string; originKind?: 'candidate' | 'reader' }>) => 'opened' | 'existing'
   releasePickedCandidatesByPost: (postId: string) => number
   rollbackPick: (input: Readonly<{ candidateIds: readonly string[] }>) => number
   closePostWithoutPublish: (input: Readonly<{ postId: string; state: 'discarded' }>) => 'updated' | 'absent'
@@ -80,6 +84,8 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
     selectAutoPickCandidates: () => port.selectAutoPickCandidates(),
     autoPickSelection: () => port.autoPickSelection(),
     scoreCandidatesByBatch: (input) => port.scoreCandidatesByBatch(input),
+    findChannelPoolCandidate: (input) => port.findChannelPoolCandidate(input),
+    candidateGateConclusion: (candidateId) => port.candidateGateConclusion(candidateId),
     attachPickedPost: (input) => port.attachPickedPost(input),
     openPostForCandidate: (input) => port.openPostForCandidate(input),
     releasePickedCandidatesByPost: (postId) => port.releasePickedCandidatesByPost(postId),

@@ -4,6 +4,7 @@ import type {
   CandidateBoardData,
   CandidateBoardInput,
   CandidateDetail,
+  CandidateGateConclusion,
   CandidateStatus
 } from '../contracts/candidate'
 import type {
@@ -44,6 +45,7 @@ import {
 } from './candidatePick'
 import { pickCandidateDirect, type CandidateDirectPickResult } from './candidateDirectPick'
 import { autoPickSelection, selectAutoPickCandidates, type AutoPickCandidate, type AutoPickSelection } from './candidateAutoPick'
+import { candidateGateConclusion, findChannelPoolCandidate } from './candidateChannel'
 import {
   activeScoreBatch,
   createScoreBatch,
@@ -98,6 +100,10 @@ export type CandidateStorePort = Readonly<{
   autoPickSelection: () => AutoPickSelection
   /** §9.13.5 补评：交分（一次性批次；全量通过才写分）。 */
   scoreCandidatesByBatch: (input: Readonly<{ batchId?: unknown; scores?: unknown }>) => ScoreBatchResult
+  /** §9.14 频道 A：素材按 itemId/规范化 URL 查当前素材池可写未过期候选。 */
+  findChannelPoolCandidate: (input: Readonly<{ itemId?: string; url?: string }>) => string | undefined
+  /** §9.14 当前 gate accept 结论（起单时原样读出，不重算）。 */
+  candidateGateConclusion: (candidateId: string) => CandidateGateConclusion | undefined
   /** §9.13.5 补评 job：待补评候选（pooled+writable+未过期+有正文/链接+缺分/过期分）。 */
   pendingScoreCandidates: (limit?: number, maxChars?: number) => readonly PendingScoreCandidate[]
   hasUnscoredCandidates: () => boolean
@@ -107,7 +113,7 @@ export type CandidateStorePort = Readonly<{
   /** 起单成功后关联候选到 picked_post_id（开单行由调用方另开）。 */
   attachPickedPost: (input: Readonly<{ postId: string; candidateIds: readonly string[] }>) => number
   /** 候选来源订单开单行：originKind='candidate'、originRef=主素材候选 id。 */
-  openPostForCandidate: (input: Readonly<{ id: string; originRef: string }>) => 'opened' | 'existing'
+  openPostForCandidate: (input: Readonly<{ id: string; originRef: string; originKind?: 'candidate' | 'reader' }>) => 'opened' | 'existing'
   /** 成帖：picked_post_id 指向这一单的候选 → used + decision used。 */
   markCandidatesUsedByPost: (postId: string) => number
   /** 成帖前结束：未过期回 pooled、已过期 expired；used/非 picked 不动。 */
@@ -144,13 +150,17 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
     selectAutoPickCandidates: () => selectAutoPickCandidates(database, now()),
     autoPickSelection: () => autoPickSelection(database, now()),
     scoreCandidatesByBatch: (input) => scoreCandidatesByBatch(database, input, now()),
+    findChannelPoolCandidate: (input) => findChannelPoolCandidate(database, input, now()),
+    candidateGateConclusion: (candidateId) => candidateGateConclusion(database, candidateId),
     pendingScoreCandidates: (limit, maxChars) => pendingScoreCandidates(database, now(), limit, maxChars),
     hasUnscoredCandidates: () => hasUnscoredCandidates(database, now()),
     activeScoreBatch: () => activeScoreBatch(database, now()),
     createScoreBatch: (input) => createScoreBatch(database, input),
     discardScoreBatch: (batchId) => discardScoreBatch(database, batchId, now()),
     attachPickedPost: (input) => attachPickedPost(database, input.postId, input.candidateIds, now()),
-    openPostForCandidate: (input) => openPostRow(database, { id: input.id, at: now(), originRef: input.originRef, originKind: 'candidate' }),
+    openPostForCandidate: (input) => openPostRow(database, {
+      id: input.id, at: now(), originRef: input.originRef, originKind: input.originKind ?? 'candidate'
+    }),
     markCandidatesUsedByPost: (postId) => markCandidatesUsedByPost(database, postId, now()),
     releasePickedCandidatesByPost: (postId) => releasePickedCandidatesByPost(database, postId, now()),
     rollbackPick: (input) => rollbackPick(database, input, now()),

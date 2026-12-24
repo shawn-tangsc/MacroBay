@@ -9,7 +9,7 @@ import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 import { eventTimeOf, type PostGenerationSeedCandidate } from '@platform/ai/agent/capabilities/postGeneration'
 import type { PostGenerationJudgement } from '@capabilities/we-media'
 import type { PostGenerationMaterial } from '@capabilities/we-media'
-import { seedCandidatesBlockOf } from './postGenerationSeeds'
+import { gateConclusionBlockOf, seedCandidatesBlockOf } from './postGenerationSeeds'
 
 /** 没 id 时必须带引用正文：上限 600 字，截断打标记（不许和「原文本来就没有」混成一件事）。 */
 
@@ -65,6 +65,7 @@ export function goalOf(
       : [`素材链接：${material.url}\n按这个链接抓原文（带抓取时刻）；抓不到就如实写「读不到原文：<原因>」，不编。`]),
     ...(readerMessage === undefined || readerMessage === '' ? [] : [`读者自己说的话（逐字，必须遵守，可覆盖默认规矩）：\n${readerMessage}`]),
     ...seedCandidatesBlockOf(seedCandidates),
+    ...gateConclusionBlockOf(seedCandidates),
     judgementBlock,
     // 建群只拉两只（用户 2026-12-14）：写手与苍鳞由此刻的巳蛇通知小道童一卦加进来，运行时不自作主张。
     `初判交上去之后，${snake} 用 delegate_work 通知 ${CHIEF_NAME}：把 ${canglin} 与 ${writerName} 拉进本群（它调 add_group_members，按完整显示名）。`,

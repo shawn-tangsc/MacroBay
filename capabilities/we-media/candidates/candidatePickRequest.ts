@@ -8,6 +8,7 @@ import {
 import { startCandidateOrder } from './candidateOrderStart'
 import { currentCandidateToolPort, type CandidateToolPort } from './candidateToolPorts'
 import type { AutoPickCandidate } from '../store/candidateAutoPick'
+import { releaseOrderStartLock, tryAcquireOrderStartLock } from './orderStartLock'
 
 /**
  * 「生成帖子」按钮（§9.13.3）：按已存 fresh 分数确定性选第一条可用候选并起单。
@@ -20,7 +21,7 @@ export type CandidatePickRequestDeps = Readonly<{
   sourcePort?: () => PostCandidateSourceReadPort | undefined
 }>
 
-let inFlight = false
+export type CandidatePickInput = Readonly<{ readerMessage?: string }>
 
 function hotSlugOf(candidate: AutoPickCandidate): string | undefined {
   if (candidate.sourceRef === undefined || !candidate.sourceRef.startsWith('square-hot-topic:')) return undefined
@@ -29,9 +30,10 @@ function hotSlugOf(candidate: AutoPickCandidate): string | undefined {
 
 export function createCandidatePickRequest(
   deps: CandidatePickRequestDeps = {}
-): () => Promise<PostCandidatePickResult> {
-  return async () => {
-    if (inFlight) return Object.freeze({ ok: false, code: 'busy' })
+): (input?: CandidatePickInput) => Promise<PostCandidatePickResult> {
+  return async (input?: CandidatePickInput) => {
+    if (!tryAcquireOrderStartLock()) return Object.freeze({ ok: false, code: 'busy' })
+    try {
     const port = deps.port?.() ?? currentCandidateToolPort()
     if (port === undefined) {
       return Object.freeze({ ok: false, code: 'not-wired', detail: 'candidates-not-wired' })
@@ -40,8 +42,6 @@ export function createCandidatePickRequest(
     if (runner === undefined) {
       return Object.freeze({ ok: false, code: 'not-wired', detail: 'runner-not-wired' })
     }
-    inFlight = true
-    try {
       let selection
       try {
         selection = port.autoPickSelection()
@@ -97,14 +97,15 @@ export function createCandidatePickRequest(
           port,
           candidates: [picked.candidate],
           rollback: () => { port.rollbackPick({ candidateIds: [picked.candidate.id] }) },
-          runner
+          runner,
+          ...(input?.readerMessage === undefined ? {} : { readerMessage: input.readerMessage })
         })
         if (!started.ok) return Object.freeze({ ok: false, code: 'failed', detail: started.detail })
         return Object.freeze({ ok: true, code: 'handed' })
       }
       return Object.freeze({ ok: false, code: 'empty' })
     } finally {
-      inFlight = false
+      releaseOrderStartLock()
     }
   }
 }

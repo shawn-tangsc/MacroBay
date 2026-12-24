@@ -9,6 +9,7 @@ import {
   handleSubmitPostCandidate,
   handleListPostCandidateContext
 } from './toolHandlers'
+import { handleChannelOrder } from './channelOrder'
 
 /**
  * 平台候选工具外壳（`postCandidateTools.ts`）与 we-media handler 的唯一接线点。
@@ -22,6 +23,7 @@ export function wireCandidateToolPorts(): void {
     decide: handleDecidePostCandidate,
     retry: handleRetryPostCandidate,
     score: handleScorePostCandidates,
+    channelOrder: handleChannelOrder,
     context: handleListPostCandidateContext
   })
 }
