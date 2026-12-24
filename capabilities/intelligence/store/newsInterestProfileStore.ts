@@ -10,60 +10,23 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-export const newsInterestProfilePolicy = Object.freeze({
-  fileName: 'intelligence-interest-profile.json',
-  schemaVersion: 1,
-  maxTopics: 20,
-  maxChars: 500,
-  minThreshold: 1,
-  maxThreshold: 10,
-  defaultThreshold: 5
-})
+import {
+  EMPTY_NEWS_INTEREST_PROFILE,
+  isNewsInterestProfileActive,
+  newsInterestProfilePolicy,
+  normalizeInterestThreshold,
+  normalizeInterestTopics,
+  type NewsInterestProfile
+} from '../contracts/newsInterestProfile'
 
-export type NewsInterestProfile = Readonly<{
-  topics: readonly string[]
-  threshold: number
-  enabled: boolean
-  updatedAt: string
-}>
-
-export const EMPTY_NEWS_INTEREST_PROFILE: NewsInterestProfile = Object.freeze({
-  topics: Object.freeze([]),
-  threshold: newsInterestProfilePolicy.defaultThreshold,
-  enabled: false,
-  updatedAt: ''
-})
-
-/** 一行一个方向：按行拆、trim、去空、去重（保序），最多 20 条、合计最多 500 字符。 */
-export function normalizeInterestTopics(input: string | readonly string[]): readonly string[] {
-  const raw = typeof input === 'string' ? input.split(/\r?\n/u) : [...input]
-  const topics: string[] = []
-  let totalChars = 0
-  for (const line of raw) {
-    const topic = line.trim().replace(/\s+/gu, ' ')
-    if (topic.length === 0) continue
-    if (topics.includes(topic)) continue
-    if (topics.length >= newsInterestProfilePolicy.maxTopics) break
-    if (totalChars + topic.length > newsInterestProfilePolicy.maxChars) break
-    topics.push(topic)
-    totalChars += topic.length
-  }
-  return Object.freeze(topics)
+export {
+  EMPTY_NEWS_INTEREST_PROFILE,
+  isNewsInterestProfileActive,
+  newsInterestProfilePolicy,
+  normalizeInterestThreshold,
+  normalizeInterestTopics
 }
-
-/** 关注门槛：只认 1–10 整数；不在范围/非整数按默认 5（产品默认），不写越界值。 */
-export function normalizeInterestThreshold(value: unknown): number {
-  if (typeof value === 'number' && Number.isInteger(value)
-    && value >= newsInterestProfilePolicy.minThreshold && value <= newsInterestProfilePolicy.maxThreshold) {
-    return value
-  }
-  return newsInterestProfilePolicy.defaultThreshold
-}
-
-/** 功能是否启用：只有 `enabled` 且 topics 非空才算（清空即关闭）。 */
-export function isNewsInterestProfileActive(profile: NewsInterestProfile | undefined): profile is NewsInterestProfile {
-  return profile !== undefined && profile.enabled === true && profile.topics.length > 0
-}
+export type { NewsInterestProfile }
 
 function parseStored(raw: unknown): NewsInterestProfile {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return EMPTY_NEWS_INTEREST_PROFILE

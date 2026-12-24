@@ -35,5 +35,6 @@
   "capabilities/data-sources/ui/sync-run-section.css :: .mi-sync-run__grid--aggregate span[data-has-failures='true']": 1,
   "capabilities/sentiment/ui/market-sentiment/zodiacDetail/fearGreedDetail.css :: .fear-greed-detail__band": 1,
   "capabilities/event-watch/ui/economic-calendar/economicCalendar.css :: .mi-economic-calendar__values [data-market-value='surprise'][data-surprise='miss'] strong": 1,
-  "capabilities/event-watch/ui/economic-calendar/economicCalendar.css :: .mi-economic-calendar__values .mi-calendar-value__error": 1
+  "capabilities/event-watch/ui/economic-calendar/economicCalendar.css :: .mi-economic-calendar__values .mi-calendar-value__error": 1,
+  "capabilities/intelligence/settings/interestProfileSettings.css :: .intelligence-interest-settings .interest-field-error": 1
 }

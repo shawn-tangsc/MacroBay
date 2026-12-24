@@ -123,6 +123,11 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
       id: 'content-processing',
       title: Object.freeze({ 'zh-CN': '内容处理', 'en-US': 'Content processing' }),
       component: './settings/ProcessingSettingsPanel'
+    }),
+    Object.freeze({
+      id: 'interest-profile',
+      title: Object.freeze({ 'zh-CN': '关注方向', 'en-US': 'Topics you follow' }),
+      component: './settings/InterestProfileSettings'
     })
   ]),
   agents: intelligenceAgentDeclarations,

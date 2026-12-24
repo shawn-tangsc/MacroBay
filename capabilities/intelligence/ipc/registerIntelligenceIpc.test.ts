@@ -135,6 +135,72 @@ describe('intelligence capability IPC registration', () => {
       .resolves.toEqual(board)
   })
 
+  it('serves and validates the news interest profile through the injected port', async () => {
+    const { handlers, register } = collector()
+    type Profile = { topics: string[]; threshold: number; enabled: boolean; updatedAt: string }
+    let stored: Profile = { topics: [], threshold: 5, enabled: false, updatedAt: '' }
+    let stamp = 0
+    registerIntelligenceIpc(register as never, 'test-product', servicePorts({
+      newsInterestProfile: {
+        read: () => stored,
+        save: (input) => {
+          const topics = [...new Set(input.topics.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean))]
+          stored = {
+            topics,
+            threshold: input.threshold ?? stored.threshold,
+            enabled: topics.length > 0,
+            updatedAt: `t${++stamp}`
+          }
+          return stored
+        }
+      }
+    }))
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.getNewsInterestProfile)!())
+      .resolves.toEqual({ topics: [], threshold: 5, enabled: false, updatedAt: '' })
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.saveNewsInterestProfile)!({ topics: 'BTC\nETF', threshold: 7 }))
+      .resolves.toMatchObject({ topics: ['BTC', 'ETF'], threshold: 7, enabled: true })
+    // 清空方向只关闭、不重置已存门槛（threshold 缺省沿用当前值）。
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.saveNewsInterestProfile)!({ topics: '' }))
+      .resolves.toMatchObject({ topics: [], threshold: 7, enabled: false })
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.saveNewsInterestProfile)!({ topics: 'BTC', threshold: 0 }))
+      .rejects.toThrow('threshold must be an integer from 1 to 10.')
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.saveNewsInterestProfile)!({ topics: 'BTC', threshold: 11 }))
+      .rejects.toThrow('threshold must be an integer from 1 to 10.')
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.saveNewsInterestProfile)!({
+      topics: Array.from({ length: 21 }, (_, index) => `方向${index}`).join('\n'),
+      threshold: 5
+    })).rejects.toThrow('At most 20 topics are allowed.')
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.saveNewsInterestProfile)!({ topics: 123 }))
+      .rejects.toThrow('topics must be one topic per line.')
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.saveNewsInterestProfile)!(null))
+      .rejects.toThrow('A profile patch is required.')
+  })
+
+  it('fails closed when the news interest profile port is missing or the write does not read back', async () => {
+    const { handlers, register } = collector()
+    registerIntelligenceIpc(register as never, 'test-product', servicePorts())
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.getNewsInterestProfile)!())
+      .rejects.toThrow('News interest profile is unavailable.')
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.saveNewsInterestProfile)!({ topics: 'BTC', threshold: 5 }))
+      .rejects.toThrow('News interest profile is unavailable.')
+
+    const { handlers: nonPersistent, register: registerNonPersistent } = collector()
+    let saved: { topics: string[]; threshold: number; enabled: boolean; updatedAt: string } = {
+      topics: [], threshold: 5, enabled: false, updatedAt: ''
+    }
+    registerIntelligenceIpc(registerNonPersistent as never, 'test-product', servicePorts({
+      newsInterestProfile: {
+        read: () => ({ topics: [], threshold: 5, enabled: false, updatedAt: '' }),
+        save: () => {
+          saved = { topics: ['BTC'], threshold: 5, enabled: true, updatedAt: 't1' }
+          return saved
+        }
+      }
+    }))
+    await expect(nonPersistent.get(INTELLIGENCE_IPC_CHANNELS.saveNewsInterestProfile)!({ topics: 'BTC', threshold: 5 }))
+      .rejects.toThrow('News interest profile could not be saved.')
+  })
+
   it('forwards the six read queries after payload validation', async () => {
     const { handlers, register } = collector()
     const called: string[] = []

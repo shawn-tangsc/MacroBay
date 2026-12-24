@@ -6,6 +6,12 @@ import type { createIntelligenceService } from '../application/intelligenceServi
 import type { IntelligenceReadPort } from '../public-query/intelligenceReadPort'
 import { INTELLIGENCE_IPC_CHANNELS } from '../contracts/intelligenceIpcMethods'
 import type { SquareHotTopicsBoardView } from '../contracts/squareHotTopicsBoard'
+import {
+  interestTopicLinesOf,
+  newsInterestProfilePolicy,
+  type NewsInterestProfile,
+  type NewsInterestProfileSaveInput
+} from '../contracts/newsInterestProfile'
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '../jobs/jobIds'
 import { newsSentimentTriggerPolicy } from '../news-sentiment/newsSentimentTriggerPolicy'
 
@@ -43,6 +49,11 @@ export type IntelligenceIpcServicePorts = Readonly<{
   queries?: IntelligenceReadPort
   /** 博主帖只读读口（申猴·情报黑市页面）：与巳蛇 get_blogger_posts 共用同一读函数。 */
   bloggerFeed?: (query?: BloggerFeedQuery) => Promise<BloggerFeedView>
+  /** 关注方向（r57 P1-3）：设置面只读/写画像文件，不触发推送/列表/判读行为。 */
+  newsInterestProfile?: Readonly<{
+    read: () => NewsInterestProfile
+    save: (input: NewsInterestProfileSaveInput) => NewsInterestProfile
+  }>
   /** 流水线重建/重判作业入队（作业身份与文案由装配方持有）。 */
   enqueuePipelineJobs?: (
     jobIds: readonly string[],
@@ -214,6 +225,55 @@ export function registerIntelligenceIpc(
     const result = await settings.save(patch)
     await enqueue([INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB], {}).catch(() => undefined)
     return result
+  })
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.getNewsInterestProfile, async () => {
+    const profile = ports.newsInterestProfile
+    if (profile === undefined) throw new Error('News interest profile is unavailable.')
+    return profile.read()
+  })
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.saveNewsInterestProfile, async (payload) => {
+    const profile = ports.newsInterestProfile
+    if (profile === undefined) throw new Error('News interest profile is unavailable.')
+    if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+      throw new Error('A profile patch is required.')
+    }
+    const patch = payload as Record<string, unknown>
+    if (typeof patch.topics !== 'string') throw new Error('topics must be one topic per line.')
+    const topics = interestTopicLinesOf(patch.topics)
+    if (topics.length > newsInterestProfilePolicy.maxTopics) {
+      throw new Error('At most 20 topics are allowed.')
+    }
+    if (topics.reduce((total, topic) => total + topic.length, 0) > newsInterestProfilePolicy.maxChars) {
+      throw new Error('At most 500 characters are allowed.')
+    }
+    let threshold: number
+    if (patch.threshold === undefined) {
+      threshold = profile.read().threshold
+    } else if (
+      typeof patch.threshold === 'number'
+      && Number.isInteger(patch.threshold)
+      && patch.threshold >= newsInterestProfilePolicy.minThreshold
+      && patch.threshold <= newsInterestProfilePolicy.maxThreshold
+    ) {
+      threshold = patch.threshold
+    } else {
+      throw new Error('threshold must be an integer from 1 to 10.')
+    }
+    const saved = profile.save({ topics: patch.topics, threshold })
+    // 存储的写失败按「返回新值」处理（不抛进判读链）；设置面要的是真实落盘，
+    // 所以这里读回复核一次，没写进去就按失败报给界面。
+    const readback = profile.read()
+    if (
+      readback.updatedAt !== saved.updatedAt
+      || readback.threshold !== saved.threshold
+      || readback.topics.length !== saved.topics.length
+      || readback.topics.some((topic, index) => topic !== saved.topics[index])
+    ) {
+      throw new Error('News interest profile could not be saved.')
+    }
+    return saved
   })
 
   register(productId, INTELLIGENCE_IPC_CHANNELS.querySentimentSnapshot, async (payload) =>

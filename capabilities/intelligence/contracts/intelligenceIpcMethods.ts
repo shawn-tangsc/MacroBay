@@ -19,6 +19,8 @@ export const INTELLIGENCE_IPC_CHANNELS = Object.freeze({
   rebuildNewsSentiment: 'intelligence.rebuildNewsSentiment',
   rescoreNewsSentiment: 'intelligence.rescoreNewsSentiment',
   saveNewsSentimentSettings: 'intelligence.saveNewsSentimentSettings',
+  getNewsInterestProfile: 'intelligence.getNewsInterestProfile',
+  saveNewsInterestProfile: 'intelligence.saveNewsInterestProfile',
   getDetail: 'intelligence.getDetail',
   getOperationsHealth: 'intelligence.getOperationsHealth',
   retryItemAssessment: 'intelligence.retryItemAssessment',

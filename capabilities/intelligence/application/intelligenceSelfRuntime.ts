@@ -50,6 +50,7 @@ import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
 import { createIntelligenceEventPublisher } from './intelligenceEventPublisher'
 import { createMonkeyHandoffStore, monkeyHandoffStorePolicy, type MonkeyHandoffStore } from '../store/monkeyHandoffStore'
 import type { MonkeyHandoffRecord, MonkeyHandoffWriteRecord } from '../contracts/monkeyHandoff'
+import { createNewsInterestProfileStore, newsInterestProfilePolicy } from '../store/newsInterestProfileStore'
 import { intelligenceNewItemQueuedJobIds } from './newItemQueuedJobs'
 import { createIntelligenceSquareHotTopicsRuntime } from './squareHotTopicsRuntime'
 import { createBloggerFeedReader } from '../x-bloggers/bloggerFeedRead'
@@ -250,6 +251,8 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
   const newsSentimentSettingsStore = createNewsSentimentSettingsStore(
     createNewsSentimentSettingsJsonStorage(join(dataDir, 'intelligence-news-sentiment-settings.json'))
   )
+  // 关注方向设置（r57 P1-3）：与判读侧 `readInterestProfile` 读同一份 JSON（两边都每次现读盘，无缓存）。
+  const newsInterestProfileStore = createNewsInterestProfileStore(join(dataDir, newsInterestProfilePolicy.fileName))
   const newsSentimentFilePath = join(dataDir, newsSentimentStoragePolicy.fileName)
   let storageReason: NewsSentimentStorageReason | undefined
   let newsSentimentStore: NewsSentimentStore | undefined
@@ -442,6 +445,10 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     },
     queries: readPort,
     bloggerFeed: readBloggerFeed,
+    newsInterestProfile: {
+      read: () => newsInterestProfileStore.read(),
+      save: (input) => newsInterestProfileStore.save(input)
+    },
     enqueuePipelineJobs: async (jobIds, payload) => {
       await enqueueIntelligencePipelineJobs(ports.jobRuntime, jobIds, payload === undefined ? {} : { ...payload }, {
         titleOf: (handlerId) => `Intelligence ${handlerId.split('.').pop() ?? handlerId}`

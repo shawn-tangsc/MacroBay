@@ -562,6 +562,14 @@ export const capabilityRegistry = [
             "en-US": "Content processing"
           },
           "component": "./settings/ProcessingSettingsPanel"
+        },
+        {
+          "id": "interest-profile",
+          "title": {
+            "zh-CN": "关注方向",
+            "en-US": "Topics you follow"
+          },
+          "component": "./settings/InterestProfileSettings"
         }
       ],
       "agents": [
