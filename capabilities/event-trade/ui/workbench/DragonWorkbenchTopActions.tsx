@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { Button } from 'antd'
 import { Settings } from 'lucide-react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
-import { SideDrawer } from '@platform/ui/components/side-drawer'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import {
   macroDrawerActionsText,
+  pushManualMacroConclusion,
   readManualMacroState,
   startManualMacroRead,
   type ManualMacroConclusion
@@ -15,51 +15,58 @@ import {
 
 /**
  * 辰龙工作台页头右上角的两个动作：
- * - 「宏观解读」：与宏观抽屉的「叫辰龙解读」同一条手动解读链路；生成完成后在本页抽屉里展示最新四段正文；
+ * - 「宏观解读」：与宏观抽屉的「叫辰龙解读」同一条手动解读链路；生成完成后自动推到已启用通道，
+ *   正文由页内「最新宏观解读」卡片展示；
  * - 设置齿轮：打开辰龙模块设置（由产品页宿主的设置中心接手）。
- * 样式与位置参照巳蛇页头的「生成帖子」按钮；反馈只改按钮文字 + 屏读 role=status。
+ * 样式与位置参照巳蛇页头的「生成帖子」按钮；反馈改按钮文字 + 屏读 role=status。
  */
 export type DragonWorkbenchTopActionsProps = Readonly<{
   /** 产品页设置了设置中心宿主时传入；不传则不出齿轮（与情报黑市页同一口径）。 */
   onOpenSettings?: () => void
+  /** 一次新的宏观解读生成后通知工作台刷新「最新宏观解读」卡片。 */
+  onMacroReadUpdated?: () => void
 }>
 
-type Phase = 'idle' | 'running' | 'done' | 'failed'
+type Phase = 'idle' | 'running' | 'done' | 'pushed' | 'pushFailed' | 'failed'
 
 const TEXT = Object.freeze({
   'zh-CN': Object.freeze({
     read: '宏观解读',
     running: '解读中…',
     done: '已生成',
+    pushed: '已推送',
+    pushFailed: '没推出去',
     failed: '没解读成',
-    drawerTitle: '宏观解读',
     settings: '设置'
   }),
   'en-US': Object.freeze({
     read: 'Macro read',
     running: 'Reading…',
     done: 'Generated',
+    pushed: 'Pushed',
+    pushFailed: 'Not pushed',
     failed: 'Not generated',
-    drawerTitle: 'Macro read',
     settings: 'Settings'
   })
 })
 
 const SETTINGS_KEY = 'dragonWorkbench.settings'
 
-export function DragonWorkbenchTopActions({ onOpenSettings }: DragonWorkbenchTopActionsProps): ReactElement {
+export function DragonWorkbenchTopActions({ onOpenSettings, onMacroReadUpdated }: DragonWorkbenchTopActionsProps): ReactElement {
   const language = useShellLanguage()
   const copy = TEXT[language === 'en-US' ? 'en-US' : 'zh-CN']
-  const actionsText = macroDrawerActionsText(language === 'en-US' ? 'en-US' : 'zh-CN')
+  const actionsText = useMemo(
+    () => macroDrawerActionsText(language === 'en-US' ? 'en-US' : 'zh-CN'),
+    [language]
+  )
   const [phase, setPhase] = useState<Phase>('idle')
   const [busy, setBusy] = useState(false)
   const [failureText, setFailureText] = useState<string | undefined>(undefined)
-  const [drawer, setDrawer] = useState<ManualMacroConclusion | null>(null)
   const startedPushableRef = useRef<string | null | undefined>(undefined)
+  const pushedRunRef = useRef<string | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
   const flashRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const mountedRef = useRef(true)
-  const buttonRef = useRef<HTMLButtonElement | null>(null)
 
   const clearPoll = useCallback((): void => {
     if (pollRef.current !== undefined) {
@@ -93,13 +100,22 @@ export function DragonWorkbenchTopActions({ onOpenSettings }: DragonWorkbenchTop
     if (!mountedRef.current) return
     setBusy(false)
     const changed = statePushable !== startedPushableRef.current
-    if (changed && conclusion !== null && conclusion !== undefined) {
-      setDrawer(conclusion)
-      flash('done')
-    } else {
+    if (!(changed && conclusion !== null && conclusion !== undefined)) {
       flash('failed')
+      return
     }
-  }, [clearPoll, flash])
+    // 同一条运行只推一次：轮询的最后一个在途请求可能再次回到这里。
+    if (statePushable !== null && pushedRunRef.current === statePushable) return
+    pushedRunRef.current = statePushable
+    flash('done')
+    onMacroReadUpdated?.()
+    void (async (): Promise<void> => {
+      const result = await pushManualMacroConclusion()
+      if (!mountedRef.current) return
+      if (result.state === 'accepted') flash('pushed')
+      else flash('pushFailed', actionsText.failures[result.reason] ?? actionsText.failureFallback)
+    })()
+  }, [actionsText, clearPoll, flash, onMacroReadUpdated])
 
   const beginPoll = useCallback((): void => {
     clearPoll()
@@ -145,6 +161,7 @@ export function DragonWorkbenchTopActions({ onOpenSettings }: DragonWorkbenchTop
       flash('failed')
       return
     }
+    pushedRunRef.current = null
     beginPoll()
   }, [actionsText, beginPoll, busy, clearFlash, flash])
 
@@ -154,7 +171,11 @@ export function DragonWorkbenchTopActions({ onOpenSettings }: DragonWorkbenchTop
       ? copy.running
       : phase === 'done'
         ? copy.done
-        : copy.failed
+        : phase === 'pushed'
+          ? copy.pushed
+          : phase === 'pushFailed'
+            ? copy.pushFailed
+            : copy.failed
 
   const resolveSettingsText = (key: string): string => (key === SETTINGS_KEY ? copy.settings : key)
 
@@ -173,7 +194,6 @@ export function DragonWorkbenchTopActions({ onOpenSettings }: DragonWorkbenchTop
           />
         )}
         <Button
-          ref={buttonRef}
           className="dw-top-read"
           type="text"
           size="small"
@@ -184,19 +204,6 @@ export function DragonWorkbenchTopActions({ onOpenSettings }: DragonWorkbenchTop
         >{shown}</Button>
         <span aria-live="polite" role="status" className="dw-sr-only">{failureText ?? (phase === 'idle' ? '' : shown)}</span>
       </div>
-      {drawer === null ? null : (
-        <SideDrawer
-          title={copy.drawerTitle}
-          placement="right"
-          widthPx={520}
-          onClose={() => { setDrawer(null) }}
-          returnFocusTo={buttonRef.current}
-        >
-          <div className="dw-top-read-drawer">
-            {drawer.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
-          </div>
-        </SideDrawer>
-      )}
     </>
   )
 }

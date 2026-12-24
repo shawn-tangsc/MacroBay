@@ -20,5 +20,3 @@
 .dragon-wb .top-actions .dw-top-read.ant-btn:disabled{border-color:var(--dw-c21);background:var(--dw-c32);color:var(--dw-c16);opacity:1;cursor:not-allowed;}
 .dragon-wb .top-actions .dw-top-read.ant-btn:focus-visible{outline:2px solid var(--dw-c7);outline-offset:2px;}
 .dragon-wb .dw-sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;}
-.dragon-wb .dw-top-read-drawer{display:flex;flex-direction:column;gap:12px;}
-.dragon-wb .dw-top-read-drawer p{margin:0;white-space:pre-wrap;line-height:1.65;}

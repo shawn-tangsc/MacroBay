@@ -13,6 +13,7 @@ import oxHeadUrl from './assets/ox-head.png'
 import ratHeadUrl from './assets/rat-head.png'
 import tigerHeadUrl from './assets/tiger-head.png'
 import { DragonWorkbenchCrew } from './DragonWorkbenchCrew'
+import { DragonWorkbenchMacroReadLive } from './DragonWorkbenchMacroReadLive'
 import { DragonWorkbenchMacroLive } from './DragonWorkbenchMacroLive'
 import { DragonWorkbenchNowLive } from './DragonWorkbenchNowLive'
 import { DragonWorkbenchRecordsLive } from './DragonWorkbenchRecordsLive'
@@ -36,6 +37,7 @@ import './dragonWorkbench.part5.css'
 import './dragonWorkbench.part6.css'
 import './dragonWorkbench.part7.css'
 import './dragonWorkbench.topActions.css'
+import './dragonWorkbench.macroRead.css'
 
 /**
  * 辰龙工作台 · 第一阶段静态版（按 12-24 桌面设计稿 1:1）。
@@ -64,6 +66,8 @@ export function DragonWorkbenchStaticView({ resolveText, onOpenSettings }: Drago
   const [nowTabsHost, setNowTabsHost] = useState<HTMLElement | null>(null)
   const [recordsTabsHost, setRecordsTabsHost] = useState<HTMLElement | null>(null)
   const [topActionsHost, setTopActionsHost] = useState<HTMLElement | null>(null)
+  const [macroReadHost, setMacroReadHost] = useState<HTMLElement | null>(null)
+  const [macroReadToken, setMacroReadToken] = useState(0)
   const [tab, setTab] = useState<DragonWorkbenchTab>('now')
   const active = usePageActive()
   const [detail, setDetail] = useState<DragonWorkbenchDetail | null>(null)
@@ -105,6 +109,7 @@ export function DragonWorkbenchStaticView({ resolveText, onOpenSettings }: Drago
     setNowTabsHost(node.querySelector<HTMLElement>('#nowTabs'))
     setRecordsTabsHost(node.querySelector<HTMLElement>('#recordsTabs'))
     setTopActionsHost(node.querySelector<HTMLElement>('#topActions'))
+    setMacroReadHost(node.querySelector<HTMLElement>('#macroReadLive'))
     // 清掉旧版无事件隐藏留下的 hidden / is-no-scen，卡片不再空占网格行。
     const scenSection = node.querySelector<HTMLElement>('#scen')
     if (scenSection !== null) scenSection.hidden = false
@@ -149,7 +154,12 @@ export function DragonWorkbenchStaticView({ resolveText, onOpenSettings }: Drago
       {nowTabsHost === null ? null : createPortal(<DragonWorkbenchTabsSwitch value={tab} onChange={setTab} />, nowTabsHost)}
       {recordsTabsHost === null ? null : createPortal(<DragonWorkbenchTabsSwitch value={tab} onChange={setTab} />, recordsTabsHost)}
       {topActionsHost === null ? null : createPortal(
-        <DragonWorkbenchTopActions {...(onOpenSettings === undefined ? {} : { onOpenSettings })} />, topActionsHost)}
+        <DragonWorkbenchTopActions
+          {...(onOpenSettings === undefined ? {} : { onOpenSettings })}
+          onMacroReadUpdated={() => { setMacroReadToken((value) => value + 1) }}
+        />, topActionsHost)}
+      {macroReadHost === null ? null : createPortal(
+        <DragonWorkbenchMacroReadLive refreshToken={macroReadToken} />, macroReadHost)}
       {detail === null ? null : (
         <SideDrawer
           title={detail.title}

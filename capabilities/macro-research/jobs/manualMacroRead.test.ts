@@ -4,6 +4,7 @@ import type { AnalysisRun, EventGroup } from '@capabilities/briefing/browser'
 import {
   createManualMacroGroupEnsurer,
   createManualMacroReads,
+  latestMacroConclusionOf,
   manualMacroGroupIdOf,
   manualMacroReadPolicy
 } from '@capabilities/macro-research'
@@ -24,6 +25,7 @@ function setup(overrides: Readonly<{
   path?: boolean
   runs?: readonly AnalysisRun[]
   latestConclusion?: () => Readonly<{ runId: string; paragraphs: readonly string[] }> | null
+  latestMacroRead?: () => Readonly<{ runId: string; paragraphs: readonly string[] }> | null
 }> = {}) {
   const groups: EventGroup[] = []
   const repository = {
@@ -40,7 +42,8 @@ function setup(overrides: Readonly<{
     policyPathAvailable: async () => overrides.path ?? true,
     requestGroupCorrection,
     sendConclusion,
-    ...(overrides.latestConclusion === undefined ? {} : { latestConclusion: overrides.latestConclusion })
+    ...(overrides.latestConclusion === undefined ? {} : { latestConclusion: overrides.latestConclusion }),
+    ...(overrides.latestMacroRead === undefined ? {} : { latestMacroRead: overrides.latestMacroRead })
   })
   return { groups, reads, requestGroupCorrection, sendConclusion }
 }
@@ -97,6 +100,49 @@ describe('手动宏观解读的常驻组与前置', () => {
       pushableRunId: 'mi-ar-1',
       conclusion: { runId: 'mi-ar-1', paragraphs: ['结论一句', '为什么', '已定价与推翻', '接下来怎么做'] }
     })
+  })
+
+  it('状态带上最新一份已发布的宏观解读（不限来源）', async () => {
+    const fixture = setup({
+      runs: [run({ id: 'mi-ar-daily', moduleId: 'ust-rates' })],
+      latestMacroRead: () => ({ runId: 'mi-ar-daily', paragraphs: ['结论', '为什么', '定价与推翻', '接下来'] })
+    })
+    await expect(fixture.reads.state()).resolves.toEqual({
+      busy: false,
+      pushableRunId: 'mi-ar-daily',
+      latest: { runId: 'mi-ar-daily', paragraphs: ['结论', '为什么', '定价与推翻', '接下来'] }
+    })
+  })
+})
+
+describe('最新宏观解读（工作台卡片）', () => {
+  const narrative = { sessionNarrative: { previous: '结论', judgement: '为什么', expectation: '定价与推翻', plan: '接下来' } }
+
+  it('只取 ust-rates 档已完成的运行里最新一条，跳过失败与其他模块', () => {
+    const latest = latestMacroConclusionOf({
+      listRuns: () => [
+        run({ id: 'mi-ar-old', moduleId: 'ust-rates', completedAt: '2026-12-24T06:15:00.000Z' }),
+        run({ id: 'mi-ar-failed', moduleId: 'ust-rates', status: 'failed', completedAt: '2026-12-24T18:00:00.000Z' }),
+        run({ id: 'mi-ar-news', moduleId: 'news-sentiment', completedAt: '2026-12-24T19:00:00.000Z' }),
+        run({ id: 'mi-ar-new', moduleId: 'ust-rates', completedAt: '2026-12-24T19:18:53.306Z' })
+      ],
+      getSummaryForRun: (runId) => runId === 'mi-ar-new' || runId === 'mi-ar-old' ? narrative : undefined
+    })
+    expect(latest).toEqual({ runId: 'mi-ar-new', paragraphs: ['结论', '为什么', '定价与推翻', '接下来'] })
+  })
+
+  it('最新一条读不到正文时回到更早一条；都读不到返回 null', () => {
+    expect(latestMacroConclusionOf({
+      listRuns: () => [
+        run({ id: 'mi-ar-new', moduleId: 'ust-rates', completedAt: '2026-12-24T19:18:53.306Z' }),
+        run({ id: 'mi-ar-old', moduleId: 'ust-rates', completedAt: '2026-12-24T06:15:00.000Z' })
+      ],
+      getSummaryForRun: (runId) => runId === 'mi-ar-old' ? narrative : undefined
+    })).toEqual({ runId: 'mi-ar-old', paragraphs: ['结论', '为什么', '定价与推翻', '接下来'] })
+    expect(latestMacroConclusionOf({
+      listRuns: () => [run({ id: 'mi-ar-1', moduleId: 'ust-rates' })],
+      getSummaryForRun: () => undefined
+    })).toBeNull()
   })
 })
 

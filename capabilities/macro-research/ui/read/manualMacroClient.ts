@@ -18,6 +18,8 @@ export type ManualMacroState = Readonly<{
   busy: boolean
   pushableRunId: string | null
   conclusion?: ManualMacroConclusion | null
+  /** 最新一份已发布的宏观解读（不限来源）；服务端没给这个字段时不带。 */
+  latest?: ManualMacroConclusion | null
 }>
 
 export type ManualMacroStartResult =
@@ -58,6 +60,16 @@ function refusalCodeOf(error: unknown): string {
   return 'analysis-request-failed'
 }
 
+function conclusionOf(value: unknown): ManualMacroConclusion | null | undefined {
+  if (value === null) return null
+  if (isRecord(value) && typeof value.runId === 'string'
+    && Array.isArray(value.paragraphs)
+    && value.paragraphs.every(paragraph => typeof paragraph === 'string')) {
+    return { runId: value.runId, paragraphs: value.paragraphs as string[] }
+  }
+  return undefined
+}
+
 export async function readManualMacroState(): Promise<ManualMacroState | undefined> {
   try {
     const value = await invokeRegisteredMethod(MANUAL_MACRO_IPC_METHODS.getManualMacroState, {})
@@ -65,20 +77,19 @@ export async function readManualMacroState(): Promise<ManualMacroState | undefin
       !(value.pushableRunId === null || typeof value.pushableRunId === 'string')) return undefined
     let conclusion: ManualMacroConclusion | null | undefined
     if (Object.hasOwn(value, 'conclusion')) {
-      if (value.conclusion === null) conclusion = null
-      else if (isRecord(value.conclusion) && typeof value.conclusion.runId === 'string'
-        && Array.isArray(value.conclusion.paragraphs)
-        && value.conclusion.paragraphs.every(paragraph => typeof paragraph === 'string')) {
-        conclusion = {
-          runId: value.conclusion.runId,
-          paragraphs: value.conclusion.paragraphs as string[]
-        }
-      } else return undefined
+      conclusion = conclusionOf(value.conclusion)
+      if (conclusion === undefined) return undefined
+    }
+    let latest: ManualMacroConclusion | null | undefined
+    if (Object.hasOwn(value, 'latest')) {
+      latest = conclusionOf(value.latest)
+      if (latest === undefined) return undefined
     }
     return {
       busy: value.busy,
       pushableRunId: value.pushableRunId as string | null,
-      ...(conclusion === undefined ? {} : { conclusion })
+      ...(conclusion === undefined ? {} : { conclusion }),
+      ...(latest === undefined ? {} : { latest })
     }
   } catch {
     return undefined
