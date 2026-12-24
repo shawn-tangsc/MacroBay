@@ -9,6 +9,7 @@ import { createCapabilityReadPortLookup } from '@platform/capability-registry/ru
 
 import { configureDerivativesRuntime } from '../entry/configureDerivativesRuntime'
 import { FUTURES_CROWDING_CADENCE_MS } from '../contracts/futuresCrowdingReadPath'
+import { POSITIONING_SIGNAL_JOB_ID } from '../contracts/derivativesIdentity'
 import { futuresCrowdingCollectionPolicy } from '../futures-crowding/futuresCrowdingCollector'
 import {
   configureDerivativesReadPorts,
@@ -180,6 +181,9 @@ describe('createDerivativesOwnedReadPorts：能力自建合约拥挤度与驾驶
  */
 describe('合约拥挤度采集调度接线：统一端口装配', () => {
   const jobs = futuresCrowdingCollectionPolicy.jobs
+  const crowdingJobIds = new Set<string>(Object.values(jobs))
+  const crowdSchedulesOf = <T extends Readonly<{ id: string }>>(entries: readonly T[]): readonly T[] =>
+    entries.filter((entry) => crowdingJobIds.has(entry.id))
 
   const profileDataSources = (enabled: (sourceId: string) => boolean | 'throw') => ({
     crossAssetProfiles: {
@@ -207,11 +211,13 @@ describe('合约拥挤度采集调度接线：统一端口装配', () => {
         jobRuntime: runtime
       })
       await vi.waitFor(() => {
-        expect(runtime.listSchedules().map((entry) => entry.id).sort()).toEqual(
+        expect(crowdSchedulesOf(runtime.listSchedules()).map((entry) => entry.id).sort()).toEqual(
           [jobs.ratio, jobs.footprint, jobs.liquidation].sort()
         )
+        expect(runtime.listSchedules().some((entry) => entry.id === POSITIONING_SIGNAL_JOB_ID)).toBe(true)
       })
-      const byId = new Map(runtime.listSchedules().map((entry) => [entry.id, entry]))
+      const crowdSchedules = crowdSchedulesOf(runtime.listSchedules())
+      const byId = new Map(crowdSchedules.map((entry) => [entry.id, entry]))
       expect(byId.get(jobs.ratio)?.trigger).toEqual({
         kind: 'interval', intervalMs: FUTURES_CROWDING_CADENCE_MS.ratio, anchor: 'lastComplete'
       })
@@ -221,7 +227,14 @@ describe('合约拥挤度采集调度接线：统一端口装配', () => {
       expect(byId.get(jobs.liquidation)?.trigger).toEqual({
         kind: 'interval', intervalMs: FUTURES_CROWDING_CADENCE_MS.liquidation, anchor: 'lastComplete'
       })
-      expect(runtime.listSchedules().map((entry) => entry.audience)).toEqual(['user', 'user', 'user'])
+      expect(crowdSchedules.map((entry) => entry.audience)).toEqual(['user', 'user', 'user'])
+      // X5/X6 之后同一装配还挂一条 15 分钟的戌狗信号作业（internal，不进读者定时任务表）；它不属于 crowding 三条，单独断言存在。
+      const signalJob = runtime.listSchedules().find((entry) => entry.id === POSITIONING_SIGNAL_JOB_ID)
+      expect(signalJob).toMatchObject({
+        id: POSITIONING_SIGNAL_JOB_ID,
+        audience: 'internal',
+        trigger: { kind: 'interval', intervalMs: 15 * 60_000, anchor: 'lastComplete' }
+      })
     } finally {
       runtime.stopAll()
     }
@@ -252,7 +265,8 @@ describe('合约拥挤度采集调度接线：统一端口装配', () => {
       expect(schedules.has(jobs.ratio)).toBe(true)
       expect(schedules.has(jobs.footprint)).toBe(true)
     })
-    expect([...schedules].sort()).toEqual([jobs.ratio, jobs.footprint].sort())
+    expect([...schedules].filter((id) => crowdingJobIds.has(id)).sort()).toEqual([jobs.ratio, jobs.footprint].sort())
+    expect(schedules.has(POSITIONING_SIGNAL_JOB_ID)).toBe(true)
   })
 
   it('源档案读不到时按关闭处理：一条定义都不挂（fail-closed，不花额度）', async () => {
@@ -273,7 +287,8 @@ describe('合约拥挤度采集调度接线：统一端口装配', () => {
       jobRuntime
     })
     await vi.waitFor(() => {
-      expect(removed.sort()).toEqual([jobs.ratio, jobs.footprint, jobs.liquidation].sort())
+      expect(removed.filter((id) => crowdingJobIds.has(id)).sort()).toEqual([jobs.ratio, jobs.footprint, jobs.liquidation].sort())
+      expect(removed).toContain(POSITIONING_SIGNAL_JOB_ID)
     })
     expect(schedules.size).toBe(0)
   })
