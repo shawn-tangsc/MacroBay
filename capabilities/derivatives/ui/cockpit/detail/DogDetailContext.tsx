@@ -73,10 +73,12 @@ export type DogDetailReadings = Readonly<{
 const DogDetailContext = createContext<DogDetailReadings | undefined>(undefined)
 
 const systemNow = (): Date => new Date()
-const crossAssetClient = createCrossAssetObservationClient()
 
 export function DogDetailProvider(props: Readonly<{ host: DogDetailHostProps; children: ReactNode }>): React.JSX.Element {
   const host = props.host
+  // 跨资产客户端在渲染时再建：模块加载期不调用（`@capabilities/market-watch/ui` 与本包 UI 入口互相转出，
+  // 顶层调用会在环里拿到尚未初始化的导出）。
+  const crossAssetClient = useMemo(() => createCrossAssetObservationClient(), [])
   const [ownAsset, setOwnAsset] = useState<DogDetailAsset>('btc')
   const [ownWindow, setOwnWindow] = useState<DogDetailWindow>('24h')
   // 2026-12-22 用户：清算层按以前的实现，默认打开；开关仍可切。

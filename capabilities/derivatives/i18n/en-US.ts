@@ -427,6 +427,15 @@ export const derivativesTextEn = {
       errorBody: 'Try again'
     }
   },
+  doghall: {
+    triggerLine: 'Trigger: {reason}',
+    running: 'Analysis in progress…',
+    expiredTitle: 'Text past retention',
+    expiredReason: 'This analysis text is past its {days}-day retention and has been cleared; it cannot be read.',
+    expiredReasonNoDays: 'This analysis text is past its retention and has been cleared; it cannot be read.',
+    unknownTitle: 'Text is in another store',
+    unknownReason: 'This analysis text is stored in another database and cannot be read here.'
+  },
   signalStream: {
     dailyReading: '{asset} perpetual · Daily reading',
     dailyReadingSettlement: '{asset} perpetual · Daily reading (settlement full version)',

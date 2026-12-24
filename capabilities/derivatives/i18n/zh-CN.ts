@@ -450,6 +450,15 @@ export const derivativesTextZh = {
       errorBody: '可以再试一次'
     }
   },
+  doghall: {
+    triggerLine: '触发来源：{reason}',
+    running: '分析进行中…',
+    expiredTitle: '正文已过保留期',
+    expiredReason: '这条分析的正文已超过保留期（{days} 天）并被清理，读不到了。',
+    expiredReasonNoDays: '这条分析的正文已超过保留期并被清理，读不到了。',
+    unknownTitle: '正文不在这里',
+    unknownReason: '这条分析的正文存在另一份库里，这里读不到。'
+  },
   signalStream: {
     dailyReading: '{asset} 永续 · 日常读数',
     dailyReadingSettlement: '{asset} 永续 · 日常读数（结算点完整版）',

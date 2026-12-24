@@ -1,0 +1,30 @@
+/* 戌狗分析记录殿详情（2026-12-25 规格 v1）：只排正文与触发来源，沿用殿详情既有字阶与 token。 */
+.dog-hall-detail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dog-hall-detail__paragraph {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--font-body);
+  font-weight: 400;
+  line-height: var(--line-body);
+  color: var(--text);
+}
+
+.dog-hall-detail__paragraph + .dog-hall-detail__paragraph {
+  margin-top: 8px;
+}
+
+.dog-hall-detail__trigger {
+  margin: 12px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--font-meta);
+  font-weight: 400;
+  line-height: var(--line-meta);
+  color: var(--text-secondary);
+}

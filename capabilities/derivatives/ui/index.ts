@@ -93,5 +93,7 @@ export * from './cockpit/detail/DogDetailMain'
 export * from './cockpit/CockpitSurface'
 export * from './cockpit/CockpitDrawerSections'
 export * from './agentAvatar'
+/* 戌狗分析记录的殿详情内容页（2026-12-25）。 */
+export * from './hall/dogHallDetail'
 /* 设置面（S4）：源项配置组件由这里转出（settings/ 不新增第三个入口；生成装载表按文件名取导出）。 */
 export { DerivativesSourcesSettings, type DerivativesSourcesSettingsProps } from '../settings/DerivativesSourcesSettings'
