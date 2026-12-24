@@ -12,7 +12,8 @@ import { newsSentimentEventTriggers } from './newsSentimentEventTriggers'
 import { newsSentimentSignalReaders } from './newsSentimentSignalReaders'
 import { createNewsSentimentSignalQuery } from './newsSentimentSignals'
 import { createNewsSentimentAnalysisPorts } from './newsSentimentPortAdapters'
-import { applyTriggerOutcomeToDispatch, sweepNewsAnalysisDispatches } from './newsSentimentDispatch'
+import { applyTriggerOutcomeToDispatch, succeededItemIdsOfRuns, sweepNewsAnalysisDispatches } from './newsSentimentDispatch'
+import { LEGACY_DISPATCH_MIGRATION_ID } from './newsAnalysisDispatchStore'
 
 /**
  * 新闻线的四处晚绑定（2026-12-22 线上故障恢复）：
@@ -27,8 +28,11 @@ import { applyTriggerOutcomeToDispatch, sweepNewsAnalysisDispatches } from './ne
  * 3. `registerCapabilityQuerySignalProducer('intelligence', createNewsSentimentSignalQuery(...))`。
  */
 export type NewsSentimentAnalysisBindingInput = Readonly<{
-  /** AR 运行仓储：账本与运行状态读口（卡片自动分析读「哪一步了」）。 */
-  repository: Parameters<typeof createNewsSentimentAnalysisPorts>[0]
+  /** AR 运行仓储：账本与运行状态读口（卡片自动分析读「哪一步了」）；可选运行列表/触发行用于旧行迁移对账。 */
+  repository: Parameters<typeof createNewsSentimentAnalysisPorts>[0] & Readonly<{
+    listRuns?: () => readonly Readonly<{ id: string; status: string }>[]
+    triggerOf?: (runId: string) => Readonly<{ changeHash: string }> | undefined
+  }>
   /** AR 信号分析入口：判定落库/升级行写下后立刻排一次分析。 */
   requestAnalysis: SignalRequestPort<'news-sentiment'>['request']
   /** 自动分析冷启动基线；缺省时新闻闸把每条判「还没启用」并各记一行，可见可查。 */
@@ -44,6 +48,24 @@ export function bindNewsSentimentAnalysisRuntime(input: NewsSentimentAnalysisBin
 
   // 新闻库在 configure 期由自建运行时持有；每次现取，库重建后仍指向新 store。
   const storeOf = () => configuredIntelligenceSelfRuntime()?.newsStore()
+  // 旧 admission 行一次性迁移：已成功运行（item:<itemId> 账本）写 succeeded，其余写 terminal。
+  const initialStore = storeOf()
+  if (initialStore !== undefined) {
+    const runs = input.repository.listRuns?.() ?? []
+    const succeeded = succeededItemIdsOfRuns({
+      runs,
+      ...(input.repository.triggerOf === undefined ? {} : { triggerOf: input.repository.triggerOf })
+    })
+    const audit = initialStore.migrateLegacyAdmissionDispatches({
+      migrationId: LEGACY_DISPATCH_MIGRATION_ID,
+      now: new Date().toISOString(),
+      succeededItemIds: succeeded
+    })
+    input.log?.('info', 'MI_NEWS_DISPATCH_LEGACY_MIGRATION', {
+      migrationId: LEGACY_DISPATCH_MIGRATION_ID,
+      ...audit
+    })
+  }
 
   const newsEventTriggers = newsSentimentEventTriggers({
     requestAnalysis: input.requestAnalysis,

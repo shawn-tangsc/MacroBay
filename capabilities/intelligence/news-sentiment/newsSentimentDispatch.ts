@@ -1,6 +1,6 @@
 import type { AnalysisRunPort, SignalLedgerPort, SignalRequestPort } from '../contracts/newsSentimentPorts'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
-import { signalLedgerKeyVariants } from '@platform/ai/analysis-run/run/signalLedgerKeys'
+import { signalLedgerBaseKey, signalLedgerKeyVariants } from '@platform/ai/analysis-run/run/signalLedgerKeys'
 import type { NewsAnalysisDispatchRow } from './newsAnalysisDispatchStore'
 import { newsSentimentSignalOf, newsSentimentSignalWindow } from './newsSentimentSignals'
 import { newsSentimentTriggerPolicy } from './newsSentimentTriggerPolicy'
@@ -53,6 +53,29 @@ export function applyTriggerOutcomeToDispatch(input: Readonly<{
     const nextRetryAt = new Date(Date.parse(input.now) + NEWS_DISPATCH_RETRY_DELAY_MS).toISOString()
     input.store.markDispatchRetryWait({ itemId: input.itemId, attempts, nextRetryAt, updatedAt: input.now })
   }
+}
+
+
+/**
+ * 从已成功运行反解 `item:<itemId>` 旧 admission 条目（r57 P0 迁移修正）：
+ * 只认 `status==='succeeded'` 且触发账本 `changeHash` 剥后缀后以 `item:` 开头的运行；
+ * story 键的旧行不在这里（迁移只按 item 匹配 admission 行）。
+ */
+export function succeededItemIdsOfRuns(input: Readonly<{
+  runs: readonly Readonly<{ id: string; status: string }>[]
+  triggerOf?: (runId: string) => Readonly<{ changeHash: string }> | undefined
+}>): readonly string[] {
+  const ids = new Set<string>()
+  for (const run of input.runs) {
+    if (run.status !== 'succeeded') continue
+    const changeHash = input.triggerOf?.(run.id)?.changeHash
+    if (changeHash === undefined) continue
+    const base = signalLedgerBaseKey(changeHash)
+    if (!base.startsWith('item:')) continue
+    const itemId = base.slice('item:'.length)
+    if (itemId.length > 0) ids.add(itemId)
+  }
+  return [...ids]
 }
 
 export type NewsDispatchSweepResult = Readonly<{

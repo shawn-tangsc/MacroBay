@@ -6,6 +6,7 @@ import {
   applyTriggerOutcomeToDispatch,
   NEWS_DISPATCH_MAX_ATTEMPTS,
   NEWS_DISPATCH_RETRY_DELAY_MS,
+  succeededItemIdsOfRuns,
   sweepNewsAnalysisDispatches
 } from './newsSentimentDispatch'
 
@@ -70,6 +71,28 @@ describe('applyTriggerOutcomeToDispatch', () => {
     expect(h.store.getDispatch('item-a')?.state).toBe('queued')
     applyTriggerOutcomeToDispatch({ store: h.store, itemId: 'item-b', outcome: { state: 'disabled' }, now: NOW })
     expect(h.store.getDispatch('item-b')).toMatchObject({ state: 'retry-wait', attempts: 1, nextRetryAt: new Date(Date.parse(NOW) + NEWS_DISPATCH_RETRY_DELAY_MS).toISOString() })
+  })
+})
+
+describe('succeededItemIdsOfRuns（旧 admission 行迁移的成功集合）', () => {
+  it('collects item: ids from succeeded runs only, stripping retry suffixes and ignoring story keys/failed runs', () => {
+    const ids = succeededItemIdsOfRuns({
+      runs: [
+        { id: 'run-1', status: 'succeeded' },
+        { id: 'run-2', status: 'succeeded' },
+        { id: 'run-3', status: 'succeeded' },
+        { id: 'run-4', status: 'failed' },
+        { id: 'run-5', status: 'running' }
+      ],
+      triggerOf: (id) => ({
+        'run-1': { changeHash: 'item:item-succeeded:retry1' },
+        'run-2': { changeHash: 'story:2026-12-20:item-story' },
+        'run-3': { changeHash: 'item:item-succeeded-2#backoff' },
+        'run-4': { changeHash: 'item:item-failed' },
+        'run-5': { changeHash: 'item:item-running' }
+      } as Record<string, { changeHash: string }>)[id]
+    })
+    expect(ids).toEqual(['item-succeeded', 'item-succeeded-2'])
   })
 })
 

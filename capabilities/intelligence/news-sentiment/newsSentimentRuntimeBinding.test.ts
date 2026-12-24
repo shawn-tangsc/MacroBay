@@ -9,7 +9,8 @@ import {
   resetCapabilityQuerySignalProducersForTests
 } from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
 
-import { configureIntelligenceRuntime } from '../analysis/intelligenceRuntime'
+import { configuredIntelligenceSelfRuntime, configureIntelligenceRuntime } from '../analysis/intelligenceRuntime'
+import { buildNewsSentimentRecord } from './newsSentimentRecordBuilder'
 import {
   readNewsSentimentAutoAnalysis,
   resetNewsSentimentAnalysisTrigger,
@@ -114,6 +115,35 @@ describe('news sentiment late bindings (production outage 2026-12-22)', () => {
         signal: expect.objectContaining({ ruleId: 'body-missing', dedupeKey: 'item:item-2' })
       })]
     })
+  })
+
+  it('旧 admission 迁移按成功运行集合注入：已成功的写 succeeded、未分析的写 terminal', () => {
+    configureRuntime()
+    const store = configuredIntelligenceSelfRuntime()!.newsStore()!
+    const admission = (itemId: string) => buildNewsSentimentRecord({
+      item: { itemId, sourceId: 'binance-square-news', publishedAt: '2026-12-20T01:00:00.000Z', title: itemId },
+      judgment: { polarity: 'neutral', symbols: [], reasonCode: 'other', entities: [], eventKind: 'other', caveats: [] },
+      scoredLanguage: 'zh-CN', entities: [], eventKind: 'other', promptVersion: 'news-admission-v1', bodyCaveats: [], caveats: [],
+      now: '2026-12-20T01:01:00.000Z'
+    })
+    store.upsertSentiment(admission('legacy-succeeded'))
+    store.upsertSentiment(admission('legacy-unanalysed'))
+    bindNewsSentimentAnalysisRuntime({
+      repository: {
+        ...repository(),
+        listRuns: () => [
+          { id: 'run-succeeded', status: 'succeeded' },
+          { id: 'run-failed', status: 'failed' }
+        ],
+        triggerOf: (runId) => runId === 'run-succeeded'
+          ? { changeHash: 'item:legacy-succeeded:retry1' }
+          : { changeHash: 'item:legacy-unanalysed' }
+      },
+      requestAnalysis: vi.fn(async () => ({ state: 'queued' })) as never
+    })
+    expect(store.getDispatch('legacy-succeeded')).toMatchObject({ state: 'succeeded' })
+    expect(store.getDispatch('legacy-succeeded')?.reasonCode).toBeUndefined()
+    expect(store.getDispatch('legacy-unanalysed')).toMatchObject({ state: 'terminal', reasonCode: 'sentiment-stale' })
   })
 
   it('卡片自动分析读口在挂上后走账本仓储', async () => {

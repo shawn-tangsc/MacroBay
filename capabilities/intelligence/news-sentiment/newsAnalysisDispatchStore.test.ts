@@ -50,35 +50,80 @@ describe('news_analysis_dispatch 账本（schema 18）', () => {
     expect(store.listOpenDispatches().map((row) => row.itemId)).toEqual(['item-b'])
   })
 
-  it('migrates legacy admission-only rows to terminal/sentiment-stale idempotently and rolls back by migration id only', () => {
+  it('migrates legacy admission rows: succeeded runs become succeeded, truly unanalysed rows terminal/sentiment-stale; idempotent and rollback by migration id', () => {
     const store = createNewsSentimentSqliteStore(':memory:')
-    store.upsertSentiment(admissionRecord('legacy-1', '2026-12-20T01:00:00.000Z', '2026-12-24T01:00:00.000Z'))
-    store.upsertSentiment(admissionRecord('legacy-2', '2026-12-20T02:00:00.000Z', '2026-12-24T02:00:00.000Z'))
-    const first = store.migrateLegacyAdmissionDispatches({ migrationId: LEGACY_DISPATCH_MIGRATION_ID, now: '2026-12-25T02:00:00.000Z' })
-    expect(first).toEqual({ scanned: 2, inserted: 2 })
-    expect(store.listDispatches().map((row) => row.state)).toEqual(['terminal', 'terminal'])
-    expect(store.getDispatch('legacy-1')).toMatchObject({ reasonCode: 'sentiment-stale', migrationId: LEGACY_DISPATCH_MIGRATION_ID })
-    const second = store.migrateLegacyAdmissionDispatches({ migrationId: LEGACY_DISPATCH_MIGRATION_ID, now: '2026-12-25T02:10:00.000Z' })
-    expect(second).toEqual({ scanned: 2, inserted: 0 })
+    store.upsertSentiment(admissionRecord('legacy-succeeded', '2026-12-20T01:00:00.000Z', '2026-12-24T01:00:00.000Z'))
+    store.upsertSentiment(admissionRecord('legacy-unanalysed', '2026-12-20T02:00:00.000Z', '2026-12-24T02:00:00.000Z'))
+    const first = store.migrateLegacyAdmissionDispatches({
+      migrationId: LEGACY_DISPATCH_MIGRATION_ID,
+      now: '2026-12-25T02:00:00.000Z',
+      succeededItemIds: ['item:legacy-succeeded:retry1']
+    })
+    expect(first).toEqual({ scanned: 2, inserted: 2, succeeded: 1, terminal: 1, repaired: 0 })
+    expect(store.getDispatch('legacy-succeeded')).toMatchObject({
+      state: 'succeeded', migrationId: LEGACY_DISPATCH_MIGRATION_ID
+    })
+    expect(store.getDispatch('legacy-succeeded')?.reasonCode).toBeUndefined()
+    expect(store.getDispatch('legacy-succeeded')?.terminalAt).toBeUndefined()
+    expect(store.getDispatch('legacy-unanalysed')).toMatchObject({
+      state: 'terminal', reasonCode: 'sentiment-stale', migrationId: LEGACY_DISPATCH_MIGRATION_ID
+    })
+    const second = store.migrateLegacyAdmissionDispatches({
+      migrationId: LEGACY_DISPATCH_MIGRATION_ID,
+      now: '2026-12-25T02:10:00.000Z',
+      succeededItemIds: ['item:legacy-succeeded']
+    })
+    expect(second).toEqual({ scanned: 2, inserted: 0, succeeded: 0, terminal: 0, repaired: 0 })
     // 回滚只删迁移行；news_sentiment 原行仍在。
     expect(store.rollbackLegacyAdmissionDispatches(LEGACY_DISPATCH_MIGRATION_ID)).toBe(2)
     expect(store.listDispatches()).toHaveLength(0)
-    expect(store.getLatestSentiment('legacy-1', '2026-12-25T02:10:00.000Z')).toMatchObject({ promptVersion: 'news-admission-v1' })
+    expect(store.getLatestSentiment('legacy-succeeded', '2026-12-25T02:10:00.000Z')).toMatchObject({ promptVersion: 'news-admission-v1' })
   })
 
-  it('runs the legacy migration on store open (a file reopened with old admission rows gets terminal dispatch)', () => {
+  it('store open does not auto-migrate without the runtime succeeded set; explicit migration on the reopened file persists', () => {
     const dir = mkdtempSync(join(tmpdir(), 'news-dispatch-'))
     const file = join(dir, 'news.sqlite')
     try {
       const first = createNewsSentimentSqliteStore(file)
       first.upsertSentiment(admissionRecord('legacy-open', '2026-12-20T01:00:00.000Z', '2026-12-24T01:00:00.000Z'))
       const reopened = createNewsSentimentSqliteStore(file)
+      // 自动迁移会把已成功的旧行错标 terminal；迁移归 runtime（能拿到成功 run 集合）来做。
+      expect(reopened.getDispatch('legacy-open')).toBeUndefined()
+      const audit = reopened.migrateLegacyAdmissionDispatches({
+        migrationId: LEGACY_DISPATCH_MIGRATION_ID,
+        now: '2026-12-25T02:00:00.000Z',
+        succeededItemIds: []
+      })
+      expect(audit).toEqual({ scanned: 1, inserted: 1, succeeded: 0, terminal: 1, repaired: 0 })
       expect(reopened.getDispatch('legacy-open')).toMatchObject({
         state: 'terminal', reasonCode: 'sentiment-stale', migrationId: LEGACY_DISPATCH_MIGRATION_ID
       })
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+
+  it('repairs rows already mislabelled terminal by the old migration when a succeeded run is injected', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertSentiment(admissionRecord('already-terminal', '2026-12-20T01:00:00.000Z', '2026-12-24T01:00:00.000Z'))
+    const oldRun = store.migrateLegacyAdmissionDispatches({
+      migrationId: LEGACY_DISPATCH_MIGRATION_ID, now: '2026-12-25T03:10:00.000Z'
+    })
+    expect(oldRun).toEqual({ scanned: 1, inserted: 1, succeeded: 0, terminal: 1, repaired: 0 })
+    expect(store.getDispatch('already-terminal')).toMatchObject({ state: 'terminal', reasonCode: 'sentiment-stale' })
+    const fixed = store.migrateLegacyAdmissionDispatches({
+      migrationId: LEGACY_DISPATCH_MIGRATION_ID, now: '2026-12-25T03:30:00.000Z',
+      succeededItemIds: ['item:already-terminal']
+    })
+    expect(fixed).toEqual({ scanned: 1, inserted: 0, succeeded: 0, terminal: 0, repaired: 1 })
+    expect(store.getDispatch('already-terminal')).toMatchObject({ state: 'succeeded' })
+    expect(store.getDispatch('already-terminal')?.reasonCode).toBeUndefined()
+    expect(store.getDispatch('already-terminal')?.terminalAt).toBeUndefined()
+    // 幂等：再跑一次不再改。
+    expect(store.migrateLegacyAdmissionDispatches({
+      migrationId: LEGACY_DISPATCH_MIGRATION_ID, now: '2026-12-25T03:40:00.000Z',
+      succeededItemIds: ['item:already-terminal']
+    })).toEqual({ scanned: 1, inserted: 0, succeeded: 0, terminal: 0, repaired: 0 })
   })
 
   it('lists admission item ids only inside the published window', () => {

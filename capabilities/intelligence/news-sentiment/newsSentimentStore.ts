@@ -23,11 +23,7 @@ import { scoringJsonOf, toDocument, toSentiment } from './newsSentimentRowMappin
 import { dropStrengthNotNull } from './newsSentimentV17Migration'
 import { assertDocument, assertIso, assertSentiment } from './newsSentimentRecordValidation'
 import { CREATE_INDEXES_SQL, CREATE_TABLES_SQL } from './newsSentimentSchemaSql'
-import {
-  createNewsAnalysisDispatchStore,
-  LEGACY_DISPATCH_MIGRATION_ID,
-  NEWS_ANALYSIS_DISPATCH_TABLE_SQL
-} from './newsAnalysisDispatchStore'
+import { createNewsAnalysisDispatchStore, NEWS_ANALYSIS_DISPATCH_TABLE_SQL } from './newsAnalysisDispatchStore'
 
 export const newsSentimentStoragePolicy = Object.freeze({
   fileName: 'intelligence-news-sentiment.sqlite',
@@ -104,18 +100,6 @@ export function createNewsSentimentSqliteStore(filePath: string) {
   }
   db.exec(CREATE_INDEXES_SQL)
   const dispatch = createNewsAnalysisDispatchStore(db)
-  const legacyMigration = dispatch.migrateLegacyAdmissionDispatches({
-    migrationId: LEGACY_DISPATCH_MIGRATION_ID,
-    now: new Date().toISOString()
-  })
-  if (legacyMigration.scanned > 0) {
-    console.info(JSON.stringify({
-      marker: 'MI_NEWS_DISPATCH_LEGACY_MIGRATION',
-      migrationId: LEGACY_DISPATCH_MIGRATION_ID,
-      scanned: legacyMigration.scanned,
-      inserted: legacyMigration.inserted
-    }))
-  }
 
   return {
     /** 待升级表（正文缺失 → 升级给申猴）：独立表、独立读写口，见 `newsSentimentEscalationStore`。 */
