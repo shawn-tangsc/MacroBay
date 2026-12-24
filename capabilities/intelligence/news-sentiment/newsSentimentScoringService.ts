@@ -23,6 +23,7 @@ import {
 } from './newsSentimentItemJudge'
 import { logNewsSentimentScoring, logNewsSentimentScoringRound } from './newsSentimentScoringLog'
 import { isAdmittedNewsItem } from './newsSentimentAdmission'
+import { newsSentimentAdmissionGate } from './newsSentimentAdmissionGate'
 import { storyKeyOf } from './newsSentimentStoryKey'
 import { createNewsStoryPeerReader } from './newsStoryPeerReader'
 
@@ -78,7 +79,7 @@ const CONSECUTIVE_FAILURES_BEFORE_FALLBACK = 3
  */
 export function createNewsSentimentScoringService(deps: {
   pipeline: Readonly<{ listItems(): readonly IntelligenceItem[] }>
-  store: Pick<NewsSentimentStore, 'getLatestSentiment' | 'getDocument' | 'upsertSentiment' | 'listLatestSentiment' | 'escalations' | 'modelHealth'>
+  store: Pick<NewsSentimentStore, 'getLatestSentiment' | 'getDocument' | 'upsertSentiment' | 'listLatestSentiment' | 'escalations' | 'modelHealth' | 'getDispatch' | 'recordAdmissionDispatch'>
   settingsStore: Pick<NewsSentimentSettingsStore, 'getSettings'>
   getProviderState?: () => Promise<ProviderState>
   invoke: NewsSentimentInvoke
@@ -226,6 +227,24 @@ export function createNewsSentimentScoringService(deps: {
           continue
         }
 
+        // 准入闸（r57 P0，2026-12-25）：翻译准入只收发布 3 小时窗内、非 terminal/succeeded 的新条目。
+        // 不满足不写占位行、不触发、不写 dispatch，只记具名日志（旧积压由 dispatch 迁移过滤）。
+        if (deps.translationOnly === true) {
+          const admission = newsSentimentAdmissionGate({
+            item: { itemId: item.itemId, ...(item.publishedAt === undefined ? {} : { publishedAt: item.publishedAt }) },
+            now: deps.now(),
+            dispatchOf: (itemId) => deps.store.getDispatch(itemId)
+          })
+          if (!admission.admitted) {
+            logNewsSentimentScoring({
+              marker: 'mi.news.admission-skipped',
+              itemId: item.itemId,
+              reason: admission.reason
+            })
+            skipped += 1
+            continue
+          }
+        }
         // 正文闸：可用直接用；不可用就升级给申猴（写一行待升级记录，见 bodyGate 模块）。
         const gate = bodyGateFor(deps.store, item, deps.store.getDocument(item.itemId), deps.now())
         if (gate.kind === 'escalate') {
@@ -413,7 +432,7 @@ export function createNewsSentimentScoringService(deps: {
       }
 
       const requestedCount = requestedIds ? requestedIds.size : admitted.length
-      skipped = Math.max(0, requestedCount - candidates.length)
+      skipped = Math.max(0, requestedCount - candidates.length) + skipped
       // R39：新闻解读只有读者手动触发。评分这一步不再产出分析触发的候选。
       // 到达提醒不在这里（见上方「已移出评分」那段）。
       // `rules` 只为旧调用方保留，恒 0（规则引擎已退役）；未评分原因在 `unscored` 里。

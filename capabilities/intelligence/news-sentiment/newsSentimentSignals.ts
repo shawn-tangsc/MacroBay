@@ -2,7 +2,7 @@ import { moduleSignalContract, signalTriggerKey, type ModuleSignal } from '@capa
 import { deservesPush } from './newsSentimentMagnitude'
 import type { SignalWithWindow } from '@capabilities/shared-contracts'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
-import { decideNewsSentimentTrigger, newsSentimentDedupeKey, newsSentimentEscalationDedupeKey, newsSentimentTriggerPolicy, type NewsSentimentEscalationRow } from './newsSentimentTriggerPolicy'
+import { newsSentimentDedupeKey, newsSentimentEscalationDedupeKey, newsSentimentTriggerPolicy, type NewsSentimentEscalationRow } from './newsSentimentTriggerPolicy'
 import { withRuleWindow, type ModuleSignalQuery } from '@capabilities/shared-contracts'
 
 /**
@@ -119,8 +119,10 @@ export function newsSentimentSignalOf(
   record: NewsSentimentRecord,
   input: Readonly<{ asOf: string; enabledAt: string | undefined }>
 ): ModuleSignal<'news-sentiment'> | undefined {
-  // 判据只走策略那一份：这里若自己比 strength，就是第二份边界。
-  if (decideNewsSentimentTrigger({ record, asOf: input.asOf, enabledAt: input.enabledAt }).decision !== 'queued') return undefined
+  // 静默转显式（r57 P0，2026-12-25）：时新/冷启动/规则闸由模块闸 `decideNewsSentimentRun` 判，
+  // 拒绝也落一行 skipped 账本（不再在这里提前返回 undefined 让 stale 新闻无账本无终态）。
+  // 这里只保留「谁判的」与「能不能算出 dedupeKey」两条形状判据。
+  if (record.engine !== 'model') return undefined
   const dedupeKey = newsSentimentDedupeKey(record)
   if (dedupeKey === undefined) return undefined
   const values: Record<string, number> = {

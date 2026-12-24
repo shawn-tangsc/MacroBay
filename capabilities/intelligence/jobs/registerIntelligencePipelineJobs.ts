@@ -8,9 +8,10 @@ import {
   INTELLIGENCE_REEVALUATE_CLUSTERS_JOB,
   INTELLIGENCE_REEVALUATE_SENTIMENT_SCOPES_JOB,
   INTELLIGENCE_REFRESH_SENTIMENT_AGGREGATES_JOB,
-  INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB
+  INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB,
+  INTELLIGENCE_SWEEP_NEWS_DISPATCH_JOB
 } from './jobIds'
-import type { IntelligenceNewsSentimentJobDeps, IntelligencePipelineJobTitleOf } from '@capabilities/data-sources'
+import type { IntelligencePipelineJobTitleOf } from '@capabilities/data-sources'
 
 /**
  * intelligence 的 6 个判读作业 handler（§4.1.19；从 data-sources `registerIntelligenceJobs` 拆出）：
@@ -20,9 +21,20 @@ import type { IntelligenceNewsSentimentJobDeps, IntelligencePipelineJobTitleOf }
  * 数据源/采集侧的 9 个 handler（采集、归一化、原始记录回捞、翻译、归档、回放、重建索引、
  * parquet、purge）仍归 data-sources，由那条线迁进 data-sources configure。
  */
+/** 新闻线作业依赖（在 data-sources 的公共形状上多出 sweeper 与 freshOnly 过滤）。 */
+export type IntelligenceNewsSentimentJobs = Readonly<{
+  enrichItems: (input: { itemIds?: string[]; limit?: number; freshOnly?: boolean }) => Promise<Readonly<{
+    processed: number; available: number; tooShort: number; failed: number; skipped: number
+  }>>
+  scoreItems: (input: { itemIds?: string[]; limit?: number; rebuild?: boolean; suppressArrivalNotices?: boolean }) => Promise<Readonly<{
+    processed: number; model: number; rules: number; skipped: number; unjudged: number
+  }>>
+  sweepDispatches?: () => Promise<unknown>
+}>
+
 export type IntelligencePipelineJobsDeps = Readonly<{
   pipeline: Pick<IntelligencePipeline, 'assessChangedItems' | 'refreshSentimentAggregates'>
-  getNewsSentiment: () => IntelligenceNewsSentimentJobDeps | undefined
+  getNewsSentiment: () => IntelligenceNewsSentimentJobs | undefined
   jobTitleOf?: IntelligencePipelineJobTitleOf
 }>
 
@@ -68,7 +80,10 @@ export function registerIntelligencePipelineJobs(jobRuntime: JobRuntime, deps: I
       return
     }
     if (!input.rebuild) {
-      const enriched = await newsSentiment.enrichItems({ ...(input.itemIds === undefined ? {} : { itemIds: input.itemIds }) })
+      const enriched = await newsSentiment.enrichItems({
+        ...(input.itemIds === undefined ? {} : { itemIds: input.itemIds }),
+        freshOnly: true
+      })
       if (enriched.processed > 0) {
         await context.log({ level: 'info', message: `Pre-score body top-up: ${enriched.available} available, ${enriched.tooShort} short, ${enriched.failed} failed.` })
       }
@@ -83,6 +98,16 @@ export function registerIntelligencePipelineJobs(jobRuntime: JobRuntime, deps: I
       message: `Scored ${result.processed} news item(s); model ${result.model}, rules ${result.rules}, `
         + `unjudged ${result.unjudged}, skipped ${result.skipped}.`
     })
+  })
+
+  jobRuntime.registerHandler(INTELLIGENCE_SWEEP_NEWS_DISPATCH_JOB, async (_payload, context) => {
+    const newsSentiment = deps.getNewsSentiment()
+    if (newsSentiment?.sweepDispatches === undefined) {
+      await context.log({ level: 'warn', message: 'News dispatch sweeper unavailable.' })
+      return
+    }
+    const result = await newsSentiment.sweepDispatches()
+    await context.log({ level: 'info', message: `News dispatch sweep: ${JSON.stringify(result ?? {})}` })
   })
 
   jobRuntime.registerHandler(INTELLIGENCE_ASSESS_CHANGED_ITEMS_JOB, async (payload, context) => {

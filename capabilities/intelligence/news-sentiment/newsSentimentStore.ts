@@ -23,6 +23,11 @@ import { scoringJsonOf, toDocument, toSentiment } from './newsSentimentRowMappin
 import { dropStrengthNotNull } from './newsSentimentV17Migration'
 import { assertDocument, assertIso, assertSentiment } from './newsSentimentRecordValidation'
 import { CREATE_INDEXES_SQL, CREATE_TABLES_SQL } from './newsSentimentSchemaSql'
+import {
+  createNewsAnalysisDispatchStore,
+  LEGACY_DISPATCH_MIGRATION_ID,
+  NEWS_ANALYSIS_DISPATCH_TABLE_SQL
+} from './newsAnalysisDispatchStore'
 
 export const newsSentimentStoragePolicy = Object.freeze({
   fileName: 'intelligence-news-sentiment.sqlite',
@@ -54,7 +59,7 @@ export const newsSentimentStoragePolicy = Object.freeze({
    * - **两种情况都不删一行**。推送账本仍独立存放（`intelligence-news-push-ledger.sqlite`），
    *   不随这里的版本走。
    */
-  schemaVersion: 17
+  schemaVersion: 18
 })
 
 export type NewsSentimentStore = ReturnType<typeof createNewsSentimentSqliteStore>
@@ -83,6 +88,7 @@ export function createNewsSentimentSqliteStore(filePath: string) {
     db.exec('begin immediate')
     try {
       db.exec(CREATE_TABLES_SQL)
+      db.exec(NEWS_ANALYSIS_DISPATCH_TABLE_SQL)
       upgradeLegacyShape(db)
       db.exec(`pragma user_version = ${newsSentimentStoragePolicy.schemaVersion}`)
       db.exec('commit')
@@ -94,12 +100,27 @@ export function createNewsSentimentSqliteStore(filePath: string) {
     // Already current: creating if absent is the only thing left to do (a `:memory:` store and a
     // file touched by an earlier run both take this path).
     db.exec(CREATE_TABLES_SQL)
+    db.exec(NEWS_ANALYSIS_DISPATCH_TABLE_SQL)
   }
   db.exec(CREATE_INDEXES_SQL)
+  const dispatch = createNewsAnalysisDispatchStore(db)
+  const legacyMigration = dispatch.migrateLegacyAdmissionDispatches({
+    migrationId: LEGACY_DISPATCH_MIGRATION_ID,
+    now: new Date().toISOString()
+  })
+  if (legacyMigration.scanned > 0) {
+    console.info(JSON.stringify({
+      marker: 'MI_NEWS_DISPATCH_LEGACY_MIGRATION',
+      migrationId: LEGACY_DISPATCH_MIGRATION_ID,
+      scanned: legacyMigration.scanned,
+      inserted: legacyMigration.inserted
+    }))
+  }
 
   return {
     /** 待升级表（正文缺失 → 升级给申猴）：独立表、独立读写口，见 `newsSentimentEscalationStore`。 */
     ...aux,
+    ...dispatch,
 
     clearAll(): void {
       // `news_body_translation` 2026-12-06 退役：只停读写，重建也不清它的旧数据。

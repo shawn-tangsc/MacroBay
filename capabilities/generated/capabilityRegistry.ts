@@ -873,6 +873,9 @@ export const capabilityRegistry = [
           "id": "market-intelligence.scoreNewsSentiment"
         },
         {
+          "id": "market-intelligence.sweepNewsAnalysisDispatch"
+        },
+        {
           "id": "market-intelligence.assessChangedItems"
         },
         {

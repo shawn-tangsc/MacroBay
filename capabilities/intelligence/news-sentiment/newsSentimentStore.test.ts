@@ -798,7 +798,7 @@ describe('newsSentimentStore v9：受众标签（开放文本）', () => {
 describe('v16/v17 · scoring_json 与 strength 可空（迁移跑过线上库后代码必须跟上）', () => {
   it('库版本与代码一致，且 scoring_json 列存在（否则整块存储 fail-closed）', () => {
     const store = createNewsSentimentSqliteStore(':memory:')
-    expect(newsSentimentStoragePolicy.schemaVersion).toBe(17)
+    expect(newsSentimentStoragePolicy.schemaVersion).toBe(18)
     store.upsertSentiment(sentiment({}))
     // 旧行（没写 scoring_json）读得出来，字段缺席＝没记录，不编。
     const row = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
@@ -823,7 +823,7 @@ describe('v16/v17 · scoring_json 与 strength 可空（迁移跑过线上库后
     const migrated = createNewsSentimentSqliteStore(file)
     expect(migrated.getLatestSentiment('old-row', '2026-10-24T13:00:00.000Z')).toMatchObject({ polarity: 'bearish', strength: 4 })
     const check = new DatabaseSync(file)
-    expect(Number((check.prepare('pragma user_version').get() as { user_version: number }).user_version)).toBe(17)
+    expect(Number((check.prepare('pragma user_version').get() as { user_version: number }).user_version)).toBe(18)
     check.close()
     rmSync(dir, { recursive: true, force: true })
   })

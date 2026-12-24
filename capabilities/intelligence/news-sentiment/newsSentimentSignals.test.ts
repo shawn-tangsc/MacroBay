@@ -71,7 +71,7 @@ describe('createNewsSentimentSignalQuery', () => {
       .toMatchObject({ magnitude: 7 })
   })
 
-  it('不再用量级/归并键筛内容，只保留规则兜底与冷启动两道拒绝', async () => {
+  it('不再用量级/归并键筛内容；冷启动与时新由模块闸判并落 skipped 账本（静默转显式）', async () => {
     // 量级低也照样出信号（严重度 medium）。
     const low = await query([record({ impactGrade: { score: 2, magnitude: 2 } })]).query({ asOf })
     expect(low).toHaveLength(1)
@@ -82,9 +82,14 @@ describe('createNewsSentimentSignalQuery', () => {
     const noStoryKey = await query([record({ storyKey: undefined })]).query({ asOf })
     expect(noStoryKey).toHaveLength(1)
     expect(noStoryKey[0]!.signal.dedupeKey).toBe('item:item-rss:guid:614afcd7')
-    // 冷启动：没有基线就一条都不跑（`undefined` 必须是一次真的「没有值」，不是走默认参数）。
+    // 静默转显式（r57 P0）：没有基线/超窗也照样出信号，交给模块闸拒绝并写 skipped 账本行，
+    // 不再在生产者里提前丢掉（否则有准入行、无账本、无终态）。
     const noBaseline = createNewsSentimentSignalQuery({ readRecent: () => [record()] as never, readBaseline: () => undefined })
-    expect(await noBaseline.query({ asOf })).toHaveLength(0)
+    const cold = await noBaseline.query({ asOf })
+    expect(cold).toHaveLength(1)
+    expect(cold[0]!.signal.dedupeKey).toBe('story:2026-11-27:item-rss:guid:614afcd7')
+    const stale = await query([record({ publishedAt: '2026-11-25T07:30:00.000Z' })]).query({ asOf })
+    expect(stale).toHaveLength(1)
   })
 
   it('reports a capped read instead of pretending it read everything', async () => {

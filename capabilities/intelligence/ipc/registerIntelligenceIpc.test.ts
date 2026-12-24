@@ -79,7 +79,7 @@ describe('intelligence capability IPC registration', () => {
       .rejects.toThrow('intelligence-ipc-queries-unavailable')
   })
 
-  it('enqueues the enrich job on rebuild and the score job on rescore/save', async () => {
+  it('enqueues the enrich job on rebuild and the score job on save; rescore calls requeueUnjudgedNews instead of enqueuing score', async () => {
     const { handlers, register } = collector()
     const enqueued: Array<{ jobIds: readonly string[]; payload: unknown }> = []
     const saved: unknown[] = []
@@ -98,6 +98,7 @@ describe('intelligence capability IPC registration', () => {
         },
         rebuildStorage: () => ({ quarantinedCopy: 'copy-1' }),
         scoring: {},
+        requeueUnjudgedNews: async (input) => ({ queued: true, considered: 0, queuedCount: 0, skipped: 0, windowMs: input.windowMs }),
         readPatrol: () => ({ rounds: [] })
       },
       enqueuePipelineJobs: async (jobIds, payload) => {
@@ -107,12 +108,11 @@ describe('intelligence capability IPC registration', () => {
     await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.rebuildNewsSentiment)!({}))
       .resolves.toEqual({ queued: true, quarantinedCopy: 'copy-1' })
     await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.rescoreNewsSentiment)!({}))
-      .resolves.toEqual({ queued: true })
+      .resolves.toMatchObject({ queued: true, considered: 0, queuedCount: 0, skipped: 0, windowMs: 3 * 60 * 60 * 1000 })
     await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.saveNewsSentimentSettings)!({ enabled: false }))
       .resolves.toEqual({ saved: { enabled: false } })
     expect(enqueued).toEqual([
       { jobIds: ['market-intelligence.enrichNewsDocuments'], payload: { rebuild: true } },
-      { jobIds: ['market-intelligence.scoreNewsSentiment'], payload: {} },
       { jobIds: ['market-intelligence.scoreNewsSentiment'], payload: {} }
     ])
     expect(saved).toEqual([{ enabled: false }])

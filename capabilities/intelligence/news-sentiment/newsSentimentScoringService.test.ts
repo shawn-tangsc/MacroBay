@@ -819,7 +819,7 @@ describe('event-driven analysis trigger (2026-12-02)', () => {
     const { service } = await harness({ withModel: true, items: [item({ itemId: 'item-a' })] })
     // 模块级队列在用例之间是共享的：先清干净，否则上一条用例攒下的待冲条目会在挂上时一起冲出来。
     resetNewsSentimentAnalysisTrigger()
-    const trigger = vi.fn(async () => {})
+    const trigger = vi.fn(async () => ({ state: 'queued' }))
     await setNewsSentimentAnalysisTrigger(trigger)
     try {
       await service.scoreItems({})
@@ -834,7 +834,7 @@ describe('event-driven analysis trigger (2026-12-02)', () => {
     // 重新打分不是新事件：同一条新闻不该被再排一次（去重之外的第二道）。
     const { service } = await harness({ withModel: true, items: [item({ itemId: 'item-a' })] })
     resetNewsSentimentAnalysisTrigger()
-    const trigger = vi.fn(async () => {})
+    const trigger = vi.fn(async () => ({ state: 'queued' }))
     await setNewsSentimentAnalysisTrigger(trigger)
     try {
       await service.scoreItems({})
@@ -1011,6 +1011,34 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     expect(record?.impactGrade).toBeUndefined()
     expect(record?.factState).toBeUndefined()
     expect(record?.audienceTag).toBeUndefined()
+    // 准入写占位行后立即落 dispatch pending（r57 P0）。
+    expect(store.getDispatch('item-a')).toMatchObject({ state: 'pending' })
+  })
+
+  it('translationOnly 准入闸：发布超过 3 小时的旧文不写占位行、不触发、不写 dispatch', async () => {
+    const { store, service, invokeText } = await fieldHarness({
+      language: 'zh-CN',
+      translationOnly: true,
+      items: [item({ itemId: 'item-old', publishedAt: '2026-10-21T12:00:00.000Z' })]
+    })
+    const result = await service.scoreItems({})
+    expect(result).toMatchObject({ processed: 0, skipped: 1 })
+    expect(invokeText).not.toHaveBeenCalled()
+    expect(store.getLatestSentiment('item-old', '2026-10-24T13:00:00.000Z')).toBeUndefined()
+    expect(store.getDispatch('item-old')).toBeUndefined()
+  })
+
+  it('translationOnly 准入闸：已 terminal 的旧条目不再准入（重复/旧积压永不重入）', async () => {
+    const { store, service, invokeText } = await fieldHarness({ language: 'zh-CN', translationOnly: true })
+    store.recordAdmissionDispatch({
+      itemId: 'item-a', dedupeKey: 'item:item-a',
+      publishedAt: '2026-10-24T12:00:00.000Z', admittedAt: '2026-10-24T12:01:00.000Z'
+    })
+    store.markDispatchTerminal({ itemId: 'item-a', reasonCode: 'sentiment-stale', terminalAt: '2026-10-24T12:30:00.000Z' })
+    const result = await service.scoreItems({})
+    expect(result).toMatchObject({ processed: 0, skipped: 1 })
+    expect(invokeText).not.toHaveBeenCalled()
+    expect(store.getDispatch('item-a')?.state).toBe('terminal')
   })
 
   it('事实句里出现正文没有的名字：名单落库、句子照写；受众原话也留一份', async () => {

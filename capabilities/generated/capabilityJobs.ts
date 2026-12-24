@@ -125,6 +125,10 @@ export const capabilityJobs = [
     "capabilityId": "intelligence"
   },
   {
+    "id": "market-intelligence.sweepNewsAnalysisDispatch",
+    "capabilityId": "intelligence"
+  },
+  {
     "id": "market-intelligence.assessChangedItems",
     "capabilityId": "intelligence"
   },

@@ -5,12 +5,14 @@ import type { SignalRequestPort } from '../contracts/newsSentimentPorts'
 import {
   setNewsSentimentAnalysisPorts,
   setNewsSentimentAnalysisTrigger,
+  setNewsSentimentDispatchSweeper,
   setNewsSentimentEscalationTrigger
 } from './newsSentimentAutoAnalysisReader'
 import { newsSentimentEventTriggers } from './newsSentimentEventTriggers'
 import { newsSentimentSignalReaders } from './newsSentimentSignalReaders'
 import { createNewsSentimentSignalQuery } from './newsSentimentSignals'
 import { createNewsSentimentAnalysisPorts } from './newsSentimentPortAdapters'
+import { applyTriggerOutcomeToDispatch, sweepNewsAnalysisDispatches } from './newsSentimentDispatch'
 
 /**
  * 新闻线的四处晚绑定（2026-12-22 线上故障恢复）：
@@ -37,7 +39,8 @@ export type NewsSentimentAnalysisBindingInput = Readonly<{
 
 /** 由产品 AR 运行时装配在 `registerMarketAnalysisRuntime` 之后调用一次。 */
 export function bindNewsSentimentAnalysisRuntime(input: NewsSentimentAnalysisBindingInput): void {
-  setNewsSentimentAnalysisPorts(createNewsSentimentAnalysisPorts(input.repository))
+  const ports = createNewsSentimentAnalysisPorts(input.repository)
+  setNewsSentimentAnalysisPorts(ports)
 
   // 新闻库在 configure 期由自建运行时持有；每次现取，库重建后仍指向新 store。
   const storeOf = () => configuredIntelligenceSelfRuntime()?.newsStore()
@@ -46,12 +49,34 @@ export function bindNewsSentimentAnalysisRuntime(input: NewsSentimentAnalysisBin
     requestAnalysis: input.requestAnalysis,
     enabledAt: () => input.baseline?.read(),
     markEscalationHandled: (itemId, at) => storeOf()?.escalations?.markHandled(itemId, at),
+    onOutcome: (record, outcome) => {
+      const store = storeOf()
+      if (store === undefined) return
+      applyTriggerOutcomeToDispatch({
+        store,
+        itemId: record.itemId,
+        outcome,
+        now: new Date().toISOString()
+      })
+    },
     ...(input.log === undefined ? {} : {
       log: (line) => input.log?.('info', String(line.marker), line)
     })
   })
   void setNewsSentimentAnalysisTrigger(newsEventTriggers.analysis)
   setNewsSentimentEscalationTrigger(newsEventTriggers.escalation)
+  setNewsSentimentDispatchSweeper(async () => {
+    const store = storeOf()
+    if (store === undefined) return undefined
+    return sweepNewsAnalysisDispatches({
+      store,
+      ledger: ports.ledger,
+      runs: ports.runs,
+      requestAnalysis: input.requestAnalysis,
+      now: () => new Date().toISOString(),
+      ...(input.log === undefined ? {} : { log: input.log })
+    })
+  })
 
   /* 舆情这条腿：把「强到值得分析」的新闻喂进信号列表；闸不在这里，判据仍只有策略那一份。 */
   registerCapabilityQuerySignalProducer('intelligence', createNewsSentimentSignalQuery({

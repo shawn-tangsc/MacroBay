@@ -34,6 +34,8 @@ export type NewsSentimentEnrichmentResult = Readonly<{
  * 抓正文并落 `news_document`。Binance 公告页有 WAF，改走公开的 CMS detail API。
  * 单次运行有界，失败只写状态，不抛出整批。
  */
+import { isWithinAdmissionWindow } from './newsSentimentAdmissionGate'
+
 export function createNewsSentimentEnrichmentService(deps: {
   pipeline: Pick<PipelineReadPort, 'listItems'>
   store: Pick<NewsSentimentStore, 'getDocument' | 'upsertDocument'>
@@ -65,7 +67,7 @@ export function createNewsSentimentEnrichmentService(deps: {
   let reportedForDay: string | undefined
 
   return {
-    async enrichItems(input: { itemIds?: string[]; limit?: number }): Promise<NewsSentimentEnrichmentResult> {
+    async enrichItems(input: { itemIds?: string[]; limit?: number; freshOnly?: boolean }): Promise<NewsSentimentEnrichmentResult> {
       const items = deps.pipeline.listItems()
       /**
        * 用户 2026-12-13：按轮次挡的额度退役。**只有调用方显式点名条数才截**（那是动作，不是配额）；
@@ -76,6 +78,8 @@ export function createNewsSentimentEnrichmentService(deps: {
         ? input.itemIds
         : items
             .filter((item) => bodySources.has(item.sourceId) && needsDocument(deps.store, item.itemId))
+            // 准入路径只补 3h 内的新条目正文，避免为旧闻白抓；rebuild/手动重抓不传 freshOnly，照旧全量。
+            .filter((item) => input.freshOnly !== true || isWithinAdmissionWindow({ publishedAt: item.publishedAt, now: deps.now() }))
             // 最新优先：有界时先让可见窗口拿到正文；无界时顺序只影响先抓谁。
             .sort((left, right) => (right.publishedAt ?? '').localeCompare(left.publishedAt ?? ''))
             .map((item) => item.itemId)

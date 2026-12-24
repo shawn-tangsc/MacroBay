@@ -30,6 +30,7 @@ import {
   handleGetLatestConclusionWithDeps
 } from '../tools/intelligenceReadHandlers'
 import { registerIntelligencePipelineJobs } from '../jobs/registerIntelligencePipelineJobs'
+import { INTELLIGENCE_SWEEP_NEWS_DISPATCH_JOB } from '../jobs/jobIds'
 import {
   buildPlatformCapabilityCatalog,
   CAPABILITY_DISCOVERY_DOMAIN_ORDER
@@ -208,6 +209,17 @@ export function configureIntelligenceRuntime(
     registerIntelligencePipelineJobs(ports.jobRuntime, {
       pipeline: configuredSelf.pipeline,
       getNewsSentiment: () => configuredSelf?.newsSentimentJobs()
+    })
+    // r57 P0：10 分钟一轮的 dispatch sweeper（内部维护作业；注册后一直排期）。
+    ports.jobRuntime.setSchedule({
+      id: INTELLIGENCE_SWEEP_NEWS_DISPATCH_JOB,
+      owner: 'capability',
+      capabilityId: 'intelligence',
+      handlerId: INTELLIGENCE_SWEEP_NEWS_DISPATCH_JOB,
+      title: 'Sweep news analysis dispatches',
+      audience: 'internal',
+      trigger: { kind: 'interval', intervalMs: 10 * 60 * 1000, anchor: 'lastComplete' },
+      payload: {}
     })
   }
   if (ports.log !== undefined) setNewsSentimentLogSink((level, marker, fields) => ports.log?.(level, marker, fields))

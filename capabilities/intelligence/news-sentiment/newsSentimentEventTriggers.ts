@@ -20,8 +20,10 @@ export function newsSentimentEventTriggers(input: Readonly<{
   now?: () => string
   /** 结构化日志口（平台日志口）：三步埋点都从这里出去，不许裸 console。 */
   log?: (line: Readonly<Record<string, unknown>>) => void
+  /** 触发请求返回后回写 dispatch（queued/duplicate/in-flight → queued；disabled → retry-wait）。 */
+  onOutcome?: (record: NewsSentimentRecord, outcome: Readonly<{ state: string }> | undefined) => void
 }>): Readonly<{
-  analysis: (record: NewsSentimentRecord) => Promise<void>
+  analysis: (record: NewsSentimentRecord) => Promise<Readonly<{ state: string }> | undefined>
   escalation: (row: NewsSentimentEscalationRow) => Promise<void>
 }> {
   const now = input.now ?? (() => new Date().toISOString())
@@ -34,8 +36,10 @@ export function newsSentimentEventTriggers(input: Readonly<{
   return {
     analysis: async (record) => {
       const signal = newsSentimentSignalOf(record, { asOf: record.scoredAt, enabledAt: input.enabledAt() })
-      if (signal === undefined) return
-      await send(signal)
+      if (signal === undefined) return undefined
+      const outcome = await send(signal)
+      input.onOutcome?.(record, outcome)
+      return outcome
     },
     escalation: async (row) => {
       emit({ marker: 'MI_NEWS_ESCALATION_TRIGGERED', itemId: row.itemId, publishedAt: row.publishedAt ?? null, createdAt: row.createdAt })

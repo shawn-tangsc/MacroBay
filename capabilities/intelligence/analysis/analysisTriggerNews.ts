@@ -1,4 +1,5 @@
 import { itemIdOfStoryKey } from '../news-sentiment/newsSentimentStoryKey'
+import { signalLedgerBaseKey } from '@platform/ai/analysis-run/run/signalLedgerKeys'
 
 /**
  * 舆情解读「对应哪条新闻」——**身份早就在库里，只是没投影到界面**（用户 2026-12-02 第三次发火）。
@@ -48,7 +49,7 @@ export function resolveAnalysisTriggerNews(
   if (run.moduleId !== 'news-sentiment') return { state: 'absent' }
   let itemId: string | undefined
   try {
-    itemId = itemIdOfStoryKey(deps.triggerOf?.(run.id)?.changeHash ?? '')
+    itemId = itemIdOfStoryKey(signalLedgerBaseKey(deps.triggerOf?.(run.id)?.changeHash ?? ''))
   } catch {
     return { state: 'unreadable' }
   }

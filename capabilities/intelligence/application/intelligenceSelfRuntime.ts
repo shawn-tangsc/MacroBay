@@ -57,7 +57,8 @@ import type { BloggerFeedQuery, BloggerFeedView } from '../contracts/bloggerPost
 import { createIntelligenceReadPort, type IntelligenceReadPort } from '../public-query/intelligenceReadPort'
 import { createIntelligenceService } from './intelligenceService'
 import { createWorkLogNewsJudgement } from '../news-sentiment/workLogNewsJudgementInjection'
-import { readNewsSentimentAutoAnalysis } from '../news-sentiment/newsSentimentAutoAnalysisReader'
+import { readNewsSentimentAutoAnalysis, sweepNewsSentimentDispatches, triggerNewsSentimentAnalysis } from '../news-sentiment/newsSentimentAutoAnalysisReader'
+import { requeueUnjudgedNews } from '../news-sentiment/newsSentimentRequeue'
 import { createNewsSentimentServices } from '../news-sentiment/newsSentimentServices'
 import { readNewsAnalysisForItem } from '../analysis/newsAnalysisDetailRead'
 import { createMaterialFirstMagnitudeOf, createNewsDetailMagnitudeOf } from '../analysis/analysisNewsPushMagnitudeWiring'
@@ -426,6 +427,16 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
       },
       rebuildStorage,
       get scoring() { return currentScoring },
+      requeueUnjudgedNews: async (input: Readonly<{ windowMs: number }>) => {
+        const store = newsSentimentStore
+        if (store === undefined) throw new Error('News sentiment is unavailable.')
+        return requeueUnjudgedNews({
+          store,
+          now: ports.now ?? (() => new Date().toISOString()),
+          windowMs: input.windowMs,
+          trigger: triggerNewsSentimentAnalysis
+        })
+      },
       readPatrol,
       readBoard
     },
@@ -439,7 +450,8 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
   }
   const newsSentimentJobs = () => pieces === undefined ? undefined : {
     enrichItems: pieces.enrichment.enrichItems,
-    scoreItems: pieces.scoring.scoreItems
+    scoreItems: pieces.scoring.scoreItems,
+    sweepDispatches: sweepNewsSentimentDispatches
   }
   return {
     pipeline,

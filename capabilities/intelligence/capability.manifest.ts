@@ -43,6 +43,7 @@ import {
   INTELLIGENCE_REEVALUATE_SENTIMENT_SCOPES_JOB,
   INTELLIGENCE_REFRESH_SENTIMENT_AGGREGATES_JOB,
   INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB,
+  INTELLIGENCE_SWEEP_NEWS_DISPATCH_JOB,
   SQUARE_HOT_TOPICS_JOB_ID
 } from './jobs/jobIds'
 import { INTELLIGENCE_IPC_CHANNELS } from './contracts/intelligenceIpcMethods'
@@ -256,6 +257,7 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
     Object.freeze({ id: SQUARE_HOT_TOPICS_JOB_ID }),
     Object.freeze({ id: INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB }),
     Object.freeze({ id: INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB }),
+    Object.freeze({ id: INTELLIGENCE_SWEEP_NEWS_DISPATCH_JOB }),
     Object.freeze({ id: INTELLIGENCE_ASSESS_CHANGED_ITEMS_JOB }),
     Object.freeze({ id: INTELLIGENCE_REFRESH_SENTIMENT_AGGREGATES_JOB }),
     Object.freeze({ id: INTELLIGENCE_REEVALUATE_CLUSTERS_JOB }),

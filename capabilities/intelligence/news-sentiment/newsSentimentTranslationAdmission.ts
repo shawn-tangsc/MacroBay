@@ -7,6 +7,7 @@ import { newsScoringMaterialRowsOf } from './newsSentimentMaterialRows'
 import { fieldFailureCode, fitMessages, parseTitleAnswer } from './newsSentimentFieldScoring'
 import { isUsableChineseTitle } from './newsTitleLanguage'
 import { triggerNewsSentimentAnalysis } from './newsSentimentAutoAnalysisReader'
+import { newsSentimentDedupeKey } from './newsSentimentTriggerPolicy'
 import type { NewsSentimentInvokeText } from './newsSentimentItemJudge'
 import type { NewsSentimentStore } from './newsSentimentStore'
 
@@ -26,7 +27,7 @@ export async function admitNewsItemByTranslation(input: Readonly<{
   providerState: ProviderState | undefined
   invokeText: NewsSentimentInvokeText | undefined
   takeCall: () => boolean
-  store: Pick<NewsSentimentStore, 'upsertSentiment'>
+  store: Pick<NewsSentimentStore, 'upsertSentiment' | 'recordAdmissionDispatch'>
   recordNewsMaterials?: (rows: readonly import('../schema/newsSentiment').NewsMaterialRow[]) => void
   shouldTrigger: boolean
   now: () => string
@@ -99,6 +100,13 @@ export async function admitNewsItemByTranslation(input: Readonly<{
     now
   })
   input.store.upsertSentiment(record)
+  // 准入→分析的内部 dispatch 账本：写占位行后立即落 pending（succeeded/terminal 不改回 pending）。
+  input.store.recordAdmissionDispatch({
+    itemId: record.itemId,
+    dedupeKey: newsSentimentDedupeKey(record) ?? `item:${record.itemId}`,
+    publishedAt: record.publishedAt,
+    admittedAt: now
+  })
   if (input.recordNewsMaterials !== undefined) {
     try {
       input.recordNewsMaterials(newsScoringMaterialRowsOf(record, now))

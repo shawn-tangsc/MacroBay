@@ -7,6 +7,7 @@ import type { IntelligenceReadPort } from '../public-query/intelligenceReadPort'
 import { INTELLIGENCE_IPC_CHANNELS } from '../contracts/intelligenceIpcMethods'
 import type { SquareHotTopicsBoardView } from '../contracts/squareHotTopicsBoard'
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '../jobs/jobIds'
+import { newsSentimentTriggerPolicy } from '../news-sentiment/newsSentimentTriggerPolicy'
 
 /**
  * intelligence 服务 IPC 的过渡服务端口（§4.1.20.6 ① / §4.1.19）：平台统一端口只提供
@@ -28,6 +29,12 @@ export type IntelligenceIpcServicePorts = Readonly<{
     }>
     rebuildStorage?: () => Readonly<{ quarantinedCopy?: string }>
     scoring?: unknown
+    requeueUnjudgedNews?: (input: Readonly<{ windowMs: number }>) => Promise<Readonly<{
+      queued: boolean
+      considered: number
+      queuedCount: number
+      skipped: number
+    }>>
     readPatrol?: () => unknown
     /** 当前榜只读（申猴·情报黑市）：过期仍带 rows，从没抓到过返回 not-captured。 */
     readBoard?: () => SquareHotTopicsBoardView
@@ -194,9 +201,9 @@ export function registerIntelligenceIpc(
   })
 
   register(productId, INTELLIGENCE_IPC_CHANNELS.rescoreNewsSentiment, async () => {
-    if (newsSentiment()?.scoring === undefined) throw new Error('News sentiment is unavailable.')
-    await enqueue([INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB], {})
-    return { queued: true }
+    const requeue = newsSentiment()?.requeueUnjudgedNews
+    if (requeue === undefined) throw new Error('News sentiment is unavailable.')
+    return requeue({ windowMs: newsSentimentTriggerPolicy.freshnessWindowMs })
   })
 
   register(productId, INTELLIGENCE_IPC_CHANNELS.saveNewsSentimentSettings, async (payload) => {

@@ -75,7 +75,7 @@ describe('the news card auto-analysis read', () => {
     const states = await reader({ storyKeys: ['story:a'], asOf: '2026-12-08T10:00:00.000Z' })
     // 返回顺序是 created_at 倒序：第一条命中的就是最新的那条（这里是退避行）。
     expect(states.get('story:a')).toEqual({ state: 'not-triggered', reasonCode: 'signal-repeated-failure-backoff' })
-    expect(listLatestSignalLedgerStates.mock.calls[0]![0]).toEqual(['story:a', 'story:a#backoff', 'story:a#cooldown'])
+    expect(listLatestSignalLedgerStates.mock.calls[0]![0]).toEqual(['story:a', 'story:a#backoff', 'story:a#cooldown', 'story:a#batch-refused', 'story:a:retry1'])
   })
 
   it('reads the item:<itemId> fallback key and passes an unlisted skip reason through without renaming it', async () => {
@@ -85,7 +85,7 @@ describe('the news card auto-analysis read', () => {
     )
     const states = await reader({ storyKeys: ['item:item-a'], asOf: '2026-12-24T10:00:00.000Z' })
     expect(states.get('item:item-a')).toEqual({ state: 'not-triggered', reasonCode: 'market-state-cooldown' })
-    expect(listLatestSignalLedgerStates.mock.calls[0]![0]).toEqual(['item:item-a', 'item:item-a#backoff', 'item:item-a#cooldown'])
+    expect(listLatestSignalLedgerStates.mock.calls[0]![0]).toEqual(['item:item-a', 'item:item-a#backoff', 'item:item-a#cooldown', 'item:item-a#batch-refused', 'item:item-a:retry1'])
   })
 
   it('finds a cooldown row keyed with the #cooldown suffix and keeps the market-state-cooldown reason', async () => {
@@ -96,8 +96,18 @@ describe('the news card auto-analysis read', () => {
     const states = await reader({ storyKeys: ['item:item-a'], asOf: '2026-12-24T10:00:00.000Z' })
     expect(states.get('item:item-a')).toEqual({ state: 'not-triggered', reasonCode: 'market-state-cooldown' })
     expect(listLatestSignalLedgerStates.mock.calls[0]![0]).toEqual([
-      'item:item-a', 'item:item-a#backoff', 'item:item-a#cooldown'
+      'item:item-a', 'item:item-a#backoff', 'item:item-a#cooldown', 'item:item-a#batch-refused', 'item:item-a:retry1'
     ])
+  })
+
+  it('finds a :retry1 row and shows its real gate reason instead of losing the ledger row', async () => {
+    const { reader, listLatestSignalLedgerStates } = readerFor(
+      [{ changeHash: 'item:item-r:retry1', decision: 'skipped', reasonCode: 'sentiment-stale', analysisRunId: null }],
+      {}
+    )
+    const states = await reader({ storyKeys: ['item:item-r'], asOf: '2026-12-25T10:00:00.000Z' })
+    expect(states.get('item:item-r')).toEqual({ state: 'not-triggered', reasonCode: 'sentiment-stale' })
+    expect(listLatestSignalLedgerStates.mock.calls[0]![0]).toContain('item:item-r:retry1')
   })
 
   it('carries the run status for a story that is already queued', async () => {
@@ -122,7 +132,9 @@ describe('the news card auto-analysis read', () => {
     expect(listLatestSignalLedgerStates).toHaveBeenCalledTimes(1)
     // 一次查询带上「故事键 + 退避/冷却后缀」三种写法，不是按条循环查。
     expect(listLatestSignalLedgerStates).toHaveBeenCalledWith([
-      'story:a', 'story:a#backoff', 'story:a#cooldown', 'story:b', 'story:b#backoff', 'story:b#cooldown', 'story:c', 'story:c#backoff', 'story:c#cooldown'
+      'story:a', 'story:a#backoff', 'story:a#cooldown', 'story:a#batch-refused', 'story:a:retry1',
+      'story:b', 'story:b#backoff', 'story:b#cooldown', 'story:b#batch-refused', 'story:b:retry1',
+      'story:c', 'story:c#backoff', 'story:c#cooldown', 'story:c#batch-refused', 'story:c:retry1'
     ])
     expect(states.get('story:a')).toEqual({ state: 'not-triggered', reasonCode: 'sentiment-stale' })
     expect(states.get('story:c')).toEqual({ state: 'pending', runStatus: 'running' })
@@ -142,7 +154,7 @@ describe('event trigger: queue first, flush when wired (2026-12-02 修法)', () 
     resetNewsSentimentAnalysisTrigger()
     await triggerNewsSentimentAnalysis(scored('item-a'))
     expect(pendingNewsAnalysisCount()).toBe(1)
-    const trigger = vi.fn(async () => {})
+    const trigger = vi.fn(async () => ({ state: 'queued' }))
     await setNewsSentimentAnalysisTrigger(trigger)
     expect(trigger).toHaveBeenCalledTimes(1)
     expect(pendingNewsAnalysisCount()).toBe(0)
@@ -151,7 +163,7 @@ describe('event trigger: queue first, flush when wired (2026-12-02 修法)', () 
 
   it('calls straight through once wired, without queueing', async () => {
     resetNewsSentimentAnalysisTrigger()
-    const trigger = vi.fn(async () => {})
+    const trigger = vi.fn(async () => ({ state: 'queued' }))
     await setNewsSentimentAnalysisTrigger(trigger)
     await triggerNewsSentimentAnalysis(scored('item-b'))
     expect(trigger).toHaveBeenCalledTimes(1)
@@ -164,7 +176,7 @@ describe('event trigger: queue first, flush when wired (2026-12-02 修法)', () 
     await triggerNewsSentimentAnalysis(scored('item-c'))
     await triggerNewsSentimentAnalysis(scored('item-c'))
     expect(pendingNewsAnalysisCount()).toBe(1)
-    const trigger = vi.fn(async () => {})
+    const trigger = vi.fn(async () => ({ state: 'queued' }))
     await setNewsSentimentAnalysisTrigger(trigger)
     expect(trigger).toHaveBeenCalledTimes(1)
     resetNewsSentimentAnalysisTrigger()

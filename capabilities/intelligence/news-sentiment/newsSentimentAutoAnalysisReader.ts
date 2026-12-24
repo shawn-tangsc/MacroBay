@@ -2,7 +2,7 @@ import type { AnalysisRunPort, SignalLedgerPort } from '../contracts/newsSentime
 import { resolveNewsSentimentAutoAnalysis, type NewsSentimentAutoAnalysisView } from './newsSentimentAutoAnalysis'
 import { newsSentimentTriggerKey, type NewsSentimentEscalationRow } from './newsSentimentTriggerPolicy'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
-import { signalLedgerKeyVariants } from '@platform/ai/analysis-run/run/signalLedgerKeys'
+import { signalLedgerBaseKey, signalLedgerKeyVariants } from '@platform/ai/analysis-run/run/signalLedgerKeys'
 
 /**
  * 卡片读口：按归并键批量取「这件事的自动分析到哪一步」（用户 2026-11-27 定）。
@@ -20,12 +20,12 @@ export function createNewsSentimentAutoAnalysisReader(
     // 账本行的 `change_hash` 可能是原键、`#backoff`（失败退避）或 `#cooldown`（唤起冷却），
     // 与写入侧共用同一份后缀表；只按原键查会查不到，界面就会在一行**有具名原因**的记录上写
     // 「原因没记录」（用户 2026-12-08 截图；2026-12-24 的 market-state-cooldown 同类）。
-    const queryKeys = [...new Set(input.storyKeys.flatMap((key) => signalLedgerKeyVariants(key)))]
+    const queryKeys = [...new Set(input.storyKeys.flatMap((key) => signalLedgerKeyVariants(signalLedgerBaseKey(key))))]
     const rows = ports.ledger.listLatestSignalLedgerStates(queryKeys)
     const states = new Map<string, NewsSentimentAutoAnalysisView>()
     for (const storyKey of input.storyKeys) {
       // 查询结果按 `created_at` 倒序：第一个命中的就是这条故事最近的一行（普通行与退避行一起比）。
-      const variants = signalLedgerKeyVariants(storyKey)
+      const variants = signalLedgerKeyVariants(signalLedgerBaseKey(storyKey))
       const row = rows.find((entry) => variants.includes(entry.changeHash))
       if (row === undefined) {
         // 查通了、确实没有这一行：说「没有触发记录」。读不到是另一回事——读失败会抛到这里，
@@ -75,7 +75,7 @@ export async function readNewsSentimentAutoAnalysis(
  * 与上面那个读口同一个理由：评分服务在分析运行时之前就构造好了，装配完再把实现填进来。
  * 没填上时**什么都不做**（扫描仍是兜底），不假装已排上。
  */
-let wiredTrigger: ((record: NewsSentimentRecord) => Promise<void>) | undefined
+let wiredTrigger: ((record: NewsSentimentRecord) => Promise<Readonly<{ state: string }> | undefined>) | undefined
 let wiredEscalationTrigger: ((row: NewsSentimentEscalationRow) => Promise<void>) | undefined
 
 /**
@@ -102,7 +102,7 @@ function enqueuePending(record: NewsSentimentRecord): void {
   }))
 }
 
-export function setNewsSentimentAnalysisTrigger(trigger: (record: NewsSentimentRecord) => Promise<void>): Promise<void> {
+export function setNewsSentimentAnalysisTrigger(trigger: (record: NewsSentimentRecord) => Promise<Readonly<{ state: string }> | undefined>): Promise<void> {
   wiredTrigger = trigger
   // 挂上即冲：空窗期攒下的那几条在这里补上。冲不掉的记一条，不吞。
   return flushPendingNewsAnalysis()
@@ -144,6 +144,7 @@ export function setNewsSentimentEscalationTrigger(
 export function resetNewsSentimentAnalysisTrigger(): void {
   wiredTrigger = undefined
   wiredEscalationTrigger = undefined
+  wiredSweeper = undefined
   pending.splice(0, pending.length)
 }
 
@@ -175,14 +176,25 @@ export async function triggerNewsSentimentEscalation(row: NewsSentimentEscalatio
  * 挂上了就直接排（并 await，让排不上的原因当场暴露）；没挂上就入队等着——
  * **入队这一步必须留一条 NOT_WIRED**，否则「空窗兜住了」和「根本没跑」在日志里没有区别。
  */
-export async function triggerNewsSentimentAnalysis(record: NewsSentimentRecord): Promise<void> {
+export async function triggerNewsSentimentAnalysis(record: NewsSentimentRecord): Promise<Readonly<{ state: string }> | undefined> {
   if (wiredTrigger === undefined) {
     enqueuePending(record)
     console.warn(JSON.stringify({
       marker: 'MI_ANALYSIS_NEWS_EVENT_NOT_WIRED', itemId: record.itemId, scoredAt: record.scoredAt,
       queued: pending.length
     }))
-    return
+    return undefined
   }
-  await wiredTrigger(record)
+  return wiredTrigger(record)
+}
+
+/** dispatch sweeper 的晚绑定口子（r57 P0）：绑定后由 10 分钟 job 调用。 */
+let wiredSweeper: (() => Promise<unknown>) | undefined
+
+export function setNewsSentimentDispatchSweeper(sweeper: (() => Promise<unknown>) | undefined): void {
+  wiredSweeper = sweeper
+}
+
+export async function sweepNewsSentimentDispatches(): Promise<unknown> {
+  return wiredSweeper === undefined ? undefined : wiredSweeper()
 }

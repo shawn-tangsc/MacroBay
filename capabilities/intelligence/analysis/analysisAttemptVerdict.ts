@@ -1,4 +1,5 @@
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
+import { signalLedgerBaseKey } from '@platform/ai/analysis-run/run/signalLedgerKeys'
 import { itemIdOfStoryKey } from '../news-sentiment/newsSentimentStoryKey'
 import type { NewsSentimentTriggerInput } from '../news-sentiment/newsSentimentTriggerPolicy'
 
@@ -37,11 +38,12 @@ export function latestNewsSentimentForFreeze(deps: Readonly<{
       if (row === undefined) return undefined
       // 没有归并键的新闻用条目级去重键（`item:<itemId>`）：读判定也得走条目级读口，
       // 按 story_key 查必然落空（2026-12-16）。
-      if (row.changeHash.startsWith('item:')) {
-        const itemId = itemIdOfStoryKey(row.changeHash)
+      const baseKey = signalLedgerBaseKey(row.changeHash)
+      if (baseKey.startsWith('item:')) {
+        const itemId = itemIdOfStoryKey(baseKey)
         return itemId === undefined ? undefined : deps.fallback?.(itemId, deps.now())
       }
-      return byStoryKey(row.changeHash, deps.now())
+      return byStoryKey(baseKey, deps.now())
     }
   }
 }
@@ -66,13 +68,16 @@ export function newsSentimentForAttempt(deps: Readonly<{
   const row = deps.getRow(deps.attemptLedgerId)
   if (row === undefined) return undefined
   let record: NewsSentimentRecord | undefined
-  if (row.changeHash.startsWith('item:')) {
+  // 账本行的 change_hash 可能带 `#backoff`/`#cooldown`/`#batch-refused`/`:retry1` 后缀：
+  // 先剥回基底键再判 item:/取 storyKey，否则会查不到判定（sentiment-no-judgment）。
+  const baseKey = signalLedgerBaseKey(row.changeHash)
+  if (baseKey.startsWith('item:')) {
     if (deps.byItemId === undefined) return undefined
-    const itemId = itemIdOfStoryKey(row.changeHash)
+    const itemId = itemIdOfStoryKey(baseKey)
     record = itemId === undefined ? undefined : deps.byItemId(itemId, deps.at)
   } else {
     if (deps.byStoryKey === undefined) return undefined
-    record = deps.byStoryKey(row.changeHash, deps.at)
+    record = deps.byStoryKey(baseKey, deps.at)
   }
   if (record === undefined) return 'missing'
   return {

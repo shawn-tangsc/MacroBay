@@ -1,5 +1,6 @@
 import type { AnalysisNewsAnchor } from '@platform/ai/analysis-run'
 import { itemIdOfStoryKey } from '../news-sentiment/newsSentimentStoryKey'
+import { signalLedgerBaseKey } from '@platform/ai/analysis-run/run/signalLedgerKeys'
 
 /**
  * 舆情档的触发锚点：从**这一次运行自己的**账本行取（R44）。
@@ -33,8 +34,10 @@ export function resolveAnalysisNewsAnchor(
     if (entry === undefined) return { state: 'resolved', anchor: { state: 'absent', reasonCode: 'trigger-ledger-entry-absent' } }
     // 先按 story 键取最新判定（与闸门同一读法）；取不到才退回从故事键反解——
     // 那是**退路**，不是正常路径，写在这里是为了让「读不到判定」不至于连身份都没有。
-    const latest = repository.latestNewsSentimentByStoryKey?.(entry.changeHash, run.asOf ?? '')
-    const anchoredItem = latest?.itemId ?? itemIdOfStoryKey(entry.changeHash)
+    // 账本行的 change_hash 可能带 `#backoff`/`#cooldown`/`:retry1` 等后缀：先剥回基底键再取判定/反解。
+    const baseKey = signalLedgerBaseKey(entry.changeHash)
+    const latest = repository.latestNewsSentimentByStoryKey?.(baseKey, run.asOf ?? '')
+    const anchoredItem = latest?.itemId ?? itemIdOfStoryKey(baseKey)
     return {
       state: 'resolved',
       anchor: anchoredItem === undefined
