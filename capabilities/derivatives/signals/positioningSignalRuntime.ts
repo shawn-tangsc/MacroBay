@@ -16,7 +16,9 @@ import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@plat
 import {
   buildSignalDedupeKey,
   moduleSignalContract,
-  type ModuleSignal
+  withRuleWindow,
+  type ModuleSignal,
+  type SignalWithWindow
 } from '@capabilities/shared-contracts'
 
 import { DERIVATIVES_NOTIFICATION_EVENT_IDS, POSITIONING_SIGNAL_JOB_ID, derivativesJobId } from '../contracts/derivativesIdentity'
@@ -219,12 +221,22 @@ function crossSignalOf(
 /**
  * 注册给平台查询分发的信号 producer：扫到的先行触发与跨档日常读数。
  * 不写记录、不发通知（那是 runner 的事）；只返回信号。
+ *
+ * 平台信号扫描与 `queryModuleSignals` 期望每条是 `SignalWithWindow = { signal, window }`
+ * （2026-12-25 修复）：新 producer 曾直接返回裸 `ModuleSignal[]`，导致 `planSignalScan`
+ * 读 `entry.signal.moduleId` 抛错、session-slots 作业每 15 分钟失败一次、所有模块信号进不了 AI 分析。
  */
+export function positioningSignalRuleWindowBuckets(ruleId: string): number {
+  // 规则实际读的窗口（按信号自己的 cadence 计桶）：结算前预估比较本次预估与上次结算 → 2 个结算点；
+  // 其余触发都是各自桶宽里的单桶读数（4h / 15m / 8h / 1h）。
+  return ruleId === 'funding-pre-settlement' ? 2 : 1
+}
+
 export function createPositioningSignalProducer(deps: Readonly<{
   reads: PositioningSignalReads
   now: () => string
   readPreviousTiers: () => Promise<PositioningTierSnapshot | undefined>
-}>): Readonly<{ query: (input: Readonly<{ asOf: string }>) => Promise<readonly ModuleSignal[]> }> {
+}>): Readonly<{ query: (input: Readonly<{ asOf: string }>) => Promise<readonly SignalWithWindow[]> }> {
   return Object.freeze({
     async query(input) {
       const asOf = input.asOf
@@ -251,7 +263,9 @@ export function createPositioningSignalProducer(deps: Readonly<{
         const signal = crossSignalOf(asset, count, asOf)
         if (signal !== undefined) signals.push(signal)
       }
-      return Object.freeze(signals)
+      // 每条信号都按自己的 cadence/规则窗口包成 `{ signal, window }`（与旧两条 producer 同形）。
+      return Object.freeze(signals.flatMap((signal) =>
+        withRuleWindow([signal], positioningSignalRuleWindowBuckets(signal.ruleId))))
     }
   })
 }

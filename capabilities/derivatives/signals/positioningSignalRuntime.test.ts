@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readHallLines, resetHallStreamLanguageForTests, setHallStreamLanguage } from '@platform/agent-hall'
 import { workLogText } from '@platform/i18n/workLogText'
 import type { JobRuntime } from '@platform/jobs'
+import { createCapabilityQueryDispatch, registerCapabilityQuerySignalProducer, resetCapabilityQuerySignalProducersForTests } from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
+import { planSignalScan } from '@platform/ai/analysis-run/run/signalScan'
+import { createCapabilityReadPortLookup } from '@platform/capability-registry/runtimePorts'
 
 import {
   buildPositioningTriggerNotification,
@@ -10,6 +13,7 @@ import {
   createPositioningSignalSchedule,
   createPositioningTriggerRunner,
   moduleSignalOf,
+  positioningSignalRuleWindowBuckets,
   renderPositioningTrigger,
   type PositioningWorkRecord
 } from './positioningSignalRuntime'
@@ -86,14 +90,25 @@ describe('positioning trigger state and signals', () => {
     expect(request.rendered?.['en-US']?.body).not.toMatch(/[\u4e00-\u9fff]/u)
   })
 
-  it('producer returns leading signals and a cross-tier signal only when tiers crossed', async () => {
+  it('producer returns leading signals and a cross-tier signal only when tiers crossed, each wrapped with its rule window', async () => {
     const producer = createPositioningSignalProducer({
       reads: readsOf(), now: () => asOf, readPreviousTiers: async () => undefined
     })
     const first = await producer.query({ asOf })
-    expect(first.some(signal => signal.ruleId === 'crowd-buildup')).toBe(true)
-    expect(first.some(signal => signal.ruleId === 'new-long')).toBe(true)
-    expect(first.some(signal => signal.ruleId === 'positioning-reading-cross')).toBe(false)
+    expect(first.length).toBeGreaterThan(0)
+    for (const entry of first) {
+      expect(entry.signal.moduleId).toBeTruthy()
+      expect(entry.window).toBeDefined()
+      expect(entry.window.unit).toBe('buckets')
+      expect(entry.window.amount).toBe(positioningSignalRuleWindowBuckets(entry.signal.ruleId))
+    }
+    const crowd = first.find(entry => entry.signal.ruleId === 'crowd-buildup')!
+    expect(crowd.window).toMatchObject({ unit: 'buckets', amount: 1, bucketMs: 4 * 60 * 60_000 })
+    expect(first.some(entry => entry.signal.ruleId === 'new-long')).toBe(true)
+    expect(first.some(entry => entry.signal.ruleId === 'positioning-reading-cross')).toBe(false)
+    // 结算前预估比较本次预估与上次结算：窗口 2 个结算点（8h × 2）。
+    expect(positioningSignalRuleWindowBuckets('funding-pre-settlement')).toBe(2)
+    expect(positioningSignalRuleWindowBuckets('crowd-buildup')).toBe(1)
 
     const { state } = await readPositioningGateState(readsOf(), asOf)
     const current = evaluateDailyTiers(state)
@@ -105,7 +120,40 @@ describe('positioning trigger state and signals', () => {
       reads: readsOf(), now: () => asOf, readPreviousTiers: async () => previous
     })
     const second = await crossed.query({ asOf })
-    expect(second.filter(signal => signal.ruleId === 'positioning-reading-cross').map(signal => signal.asset)).toEqual(['btc'])
+    const crossEntries = second.filter(entry => entry.signal.ruleId === 'positioning-reading-cross')
+    expect(crossEntries.map(entry => entry.signal.asset)).toEqual(['btc'])
+    expect(crossEntries[0]!.window).toMatchObject({ unit: 'buckets', amount: 1, bucketMs: 15 * 60_000 })
+  })
+
+  it('producer 输出经 queryModuleSignals 聚合后与 planSignalScan 兼容：每条有 signal.moduleId，不抛错、能分批', async () => {
+    const producer = createPositioningSignalProducer({
+      reads: readsOf(), now: () => asOf, readPreviousTiers: async () => undefined
+    })
+    registerCapabilityQuerySignalProducer('derivatives', producer)
+    try {
+      const dispatch = createCapabilityQueryDispatch(createCapabilityReadPortLookup([]))
+      const entries = await dispatch.queryModuleSignals({ asOf }) as readonly Readonly<{
+        signal: Readonly<{ moduleId: 'open-interest' | 'funding-rate'; ruleId: string; readiness: string; severity: string; triggerOwner: string }>
+        window: unknown
+      }>[]
+      expect(entries.length).toBeGreaterThan(0)
+      for (const entry of entries) {
+        expect(entry.signal.moduleId).toBeTruthy()
+        expect(['open-interest', 'funding-rate']).toContain(entry.signal.moduleId)
+        expect(entry.window).toBeDefined()
+      }
+      const plan = planSignalScan(entries, {
+        moduleBoards: { 'open-interest': 'perpetualPosition', 'funding-rate': 'perpetualPosition' },
+        maxMembers: 8
+      })
+      expect(plan.scanned).toBe(entries.length)
+      expect(plan.eligible).toBe(entries.length)
+      expect(plan.batches.length).toBeGreaterThan(0)
+      expect(plan.batches.map(batch => batch.moduleId).sort()).toEqual(['funding-rate', 'open-interest'].filter(moduleId =>
+        entries.some(entry => entry.signal.moduleId === moduleId)))
+    } finally {
+      resetCapabilityQuerySignalProducersForTests()
+    }
   })
 })
 

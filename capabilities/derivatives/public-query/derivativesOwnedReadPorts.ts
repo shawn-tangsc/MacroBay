@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 
 import type { DataSourcesReadPorts } from '@capabilities/data-sources'
 import { zeroXRouterSourcePolicy } from '@capabilities/data-sources/browser'
+import type { SignalWithWindow } from '@capabilities/shared-contracts'
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 
 import { createCockpitExtrasQuery } from '../cockpit/cockpitExtrasRuntime'
@@ -67,7 +68,7 @@ export type DerivativesOwnedReadPortsResult = DerivativesReadPortInput & Readonl
   /** 启动时按源开关挂/摘三条合约拥挤度采集作业；生产入口 `configureDerivativesRuntime` 调用。 */
   syncFuturesCrowdingSchedules?: () => Promise<void>
   /** 戌狗先行触发的查询 producer（注册给平台查询分发，走既有信号扫描）。 */
-  positioningSignals?: Readonly<{ query: (input: Readonly<{ asOf: string }>) => Promise<readonly unknown[]> }>
+  positioningSignals?: Readonly<{ query: (input: Readonly<{ asOf: string }>) => Promise<readonly SignalWithWindow[]> }>
   /** 启动时按源开关挂/摘 15 分钟触发与日常读数作业。 */
   syncPositioningSignalSchedules?: () => Promise<void>
 }>
