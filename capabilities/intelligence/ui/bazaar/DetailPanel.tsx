@@ -61,9 +61,11 @@ export function DetailPanel(props: DetailPanelProps): ReactElement {
           <h3>{hot.tag}</h3>
           <div className="detail-chips">
             <span className="chip">{t(bazaarKey('hot.importance'), { n: hot.importance ?? dash })}</span>
-            <span className="chip">
-              {t(bazaarKey('hot.discussing'), { n: formatBazaarNumber(hot.discussing, time.locale) })}
-            </span>
+            {hot.discussing === null ? null : (
+              <span className="chip">
+                {t(bazaarKey('hot.discussing'), { n: formatBazaarNumber(hot.discussing, time.locale) })}
+              </span>
+            )}
             {kind === '' ? null : <span className="chip">{kind}</span>}
             {hotCapturedAt === null ? null : (
               <span className="chip">{t(bazaarKey('slip.captured'), { time: time.fullMinute(hotCapturedAt) })}</span>

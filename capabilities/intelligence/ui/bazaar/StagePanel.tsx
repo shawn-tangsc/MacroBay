@@ -114,7 +114,9 @@ function SlipContent(props: Readonly<{
         <div className="st">{hot.tag}</div>
         <div className="sf">
           <span className="chip">{t(bazaarKey('slip.importance'), { n: hot.importance ?? dash })}</span>
-          <span className="chip">{t(bazaarKey('slip.discussing'), { n: formatBazaarNumber(hot.discussing, time.locale) })}</span>
+          {hot.discussing === null ? null : (
+            <span className="chip">{t(bazaarKey('slip.discussing'), { n: formatBazaarNumber(hot.discussing, time.locale) })}</span>
+          )}
         </div>
         <div className="prog"><i /></div>
       </>

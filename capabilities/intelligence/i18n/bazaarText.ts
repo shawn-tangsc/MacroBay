@@ -62,7 +62,7 @@ export const bazaarText = {
       blogger: '博主帖',
       news: '舆情',
       importance: '重要性 {n}',
-      discussing: '讨论 {n}'
+      discussing: '浏览 {n}'
     },
     hot: {
       title: '热点追踪',
@@ -70,7 +70,7 @@ export const bazaarText = {
       meta: '抓取 {time} · {count} 条',
       expired: ' · 榜单已过期',
       importance: '重要性 {n}',
-      discussing: '讨论 {n}',
+      discussing: '浏览 {n}',
       kicker: '热点追踪 · 币安广场热榜 #{rank}',
       interpretation: '解读',
       link: '来源',
@@ -91,7 +91,6 @@ export const bazaarText = {
       meta: '{count} 条 · 最新 {time}',
       emptyFiltered: '当前筛选下没有条目',
       kicker: '舆情流水 · 新闻条目',
-      discussing: '讨论 {n}',
       published: '发布 {time}',
       deepRead: '深读 {value}',
       deepReadYes: '是',
@@ -268,7 +267,7 @@ export const bazaarText = {
       blogger: 'Blogger post',
       news: 'Sentiment',
       importance: 'Importance {n}',
-      discussing: 'Discussions {n}'
+      discussing: '{n} views'
     },
     hot: {
       title: 'Hot topics',
@@ -276,7 +275,7 @@ export const bazaarText = {
       meta: 'Captured {time} · {count} items',
       expired: ' · board expired',
       importance: 'Importance {n}',
-      discussing: 'Discussions {n}',
+      discussing: '{n} views',
       kicker: 'Hot topics · Binance Square hot board #{rank}',
       interpretation: 'Interpretation',
       link: 'Source',
@@ -297,7 +296,6 @@ export const bazaarText = {
       meta: '{count} items · latest {time}',
       emptyFiltered: 'No items under this filter',
       kicker: 'Sentiment stream · news item',
-      discussing: 'Discussions {n}',
       published: 'Published {time}',
       deepRead: 'Deep read {value}',
       deepReadYes: 'Yes',

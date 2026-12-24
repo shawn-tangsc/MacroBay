@@ -327,6 +327,34 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(barHost.querySelector('button.icon-button')?.getAttribute('aria-label')).toBe('Intelligence settings')
   })
 
+  it('热点读数三处都显示「浏览」：热点卡、详情 chip、舞台 slip 同文案；缺值不显示该 chip；不出现「讨论」', async () => {
+    const el = await renderPage()
+    expect(el.querySelector('.hot-card .toprow .disc')?.textContent).toBe('浏览 417')
+    await click(el.querySelector('.hot-card'))
+    const chips = [...el.querySelectorAll('.detail-chips .chip')].map((node) => node.textContent)
+    expect(chips).toContain('浏览 417')
+    expect(el.querySelector('.detail-chips')?.textContent).not.toContain('讨论')
+    act(() => { vi.advanceTimersByTime(3400) })
+    expect(el.querySelector('.slip.front')?.classList.contains('hot')).toBe(true)
+    expect(el.querySelector('.slip.front .sf')?.textContent).toContain('浏览 417')
+    expect(el.querySelector('.slip.front .sf')?.textContent).not.toContain('讨论')
+  })
+
+  it('热点缺浏览数时不显示浏览 chip（三处都不留 — 占位）', async () => {
+    const snapshot = {
+      ...bazaarFixtureSnapshot,
+      hotTopics: bazaarFixtureSnapshot.hotTopics.map((hot, index) => index === 0 ? { ...hot, discussing: null } : hot)
+    }
+    const el = await renderPage({ snapshot })
+    const firstCard = el.querySelector('.hot-card')!
+    expect(firstCard.querySelector('.toprow .disc')).toBeNull()
+    expect(firstCard.querySelector('.toprow')?.textContent).not.toContain('浏览')
+    await click(el.querySelector('.hot-card'))
+    expect(el.querySelector('.detail-chips')?.textContent).not.toContain('浏览')
+    act(() => { vi.advanceTimersByTime(3400) })
+    expect(el.querySelector('.slip.front .sf')?.textContent).not.toContain('浏览')
+  })
+
   it('点热点卡/舆情行换详情；窗口五档只筛列表、右栏保持原选', async () => {
     const el = await renderPage()
     const firstHot = el.querySelector('.hot-card')
@@ -357,14 +385,14 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelectorAll('.news-item')).toHaveLength(60)
   })
 
-  it('v3 紧凑版：热点只画 rank 1–5，卡面只留排名/讨论/重要性/标题，事件类与币种涨跌不上卡', async () => {
+  it('v3 紧凑版：热点只画 rank 1–5，卡面只留排名/浏览/重要性/标题，事件类与币种涨跌不上卡', async () => {
     const el = await renderPage()
     const cards = [...el.querySelectorAll<HTMLButtonElement>('.hot-card')]
     expect(cards.map((card) => card.dataset.rank)).toEqual(['1', '2', '3', '4', '5'])
     const first = cards[0]!
     expect(first.getAttribute('title')).toBe(bazaarFixtureSnapshot.hotTopics[0]!.tag)
     expect(first.querySelector('.toprow .rank')?.textContent).toBe('#1')
-    expect(first.querySelector('.toprow .disc')?.textContent).toBe('讨论 417')
+    expect(first.querySelector('.toprow .disc')?.textContent).toBe('浏览 417')
     expect(first.querySelector('.toprow .imp')?.textContent).toBe('重要性 4')
     expect(first.querySelector('.title')?.textContent).toBe(bazaarFixtureSnapshot.hotTopics[0]!.tag)
     expect(first.querySelector('.kind')).toBeNull()

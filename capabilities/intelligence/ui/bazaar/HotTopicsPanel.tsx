@@ -77,7 +77,9 @@ export function HotTopicsPanel(props: HotTopicsPanelProps): ReactElement {
             >
               <div className="toprow">
                 <span className="rank">#{hot.rank}</span>
-                <span className="disc">{t(bazaarKey('hot.discussing'), { n: formatBazaarNumber(hot.discussing, time.locale) })}</span>
+                {hot.discussing === null ? null : (
+                  <span className="disc">{t(bazaarKey('hot.discussing'), { n: formatBazaarNumber(hot.discussing, time.locale) })}</span>
+                )}
                 <span className="imp">{t(bazaarKey('hot.importance'), { n: hot.importance ?? dash })}</span>
               </div>
               <div className="title">{hot.tag}</div>
