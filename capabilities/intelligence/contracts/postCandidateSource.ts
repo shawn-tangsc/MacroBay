@@ -76,8 +76,36 @@ export type NewsMaterialsFeed =
   | Readonly<{ state: 'empty'; cause: 'no-judged' }>
   | Readonly<{ state: 'unavailable'; reason: string }>
 
+/**
+ * 新上榜热点（§13）：首次抓到即在账本里，不要求 worthy/解读/分类完成。
+ * 给巳蛇用于「新热点全量先入池」，不看 notified_at（手机推送失败不饿死巳蛇）。
+ */
+export type PostCandidateSourceNewHotTopicItem = Readonly<{
+  slug: string
+  topicTag: string
+  topicUrl: string
+  rank: number
+  discussingCount?: number
+  /** 首次抓到的时刻（UTC ISO）。 */
+  firstCapturedAt: string
+}>
+
+export type NewHotTopicsQuery = Readonly<{
+  /** 首次抓到时刻的下界（ISO）；缺省近 24 小时。 */
+  since?: string
+  /** 默认与上限都是 50。 */
+  limit?: number
+}>
+
+export type NewHotTopicsFeed =
+  | Readonly<{ state: 'available'; items: readonly PostCandidateSourceNewHotTopicItem[] }>
+  | Readonly<{ state: 'empty'; cause: 'no-new-topics' }>
+  | Readonly<{ state: 'unavailable'; reason: string }>
+
 export type PostCandidateSourceReadPort = Readonly<{
   readWorthyTopics: () => Promise<WorthyTopicsResult>
+  /** 新上榜热点全量（默认近 24h、上限 50、firstCapturedAt 新→旧）；不读 notified_at。 */
+  readNewHotTopics: (input?: NewHotTopicsQuery) => Promise<NewHotTopicsFeed>
   readBloggerPosts: (query?: BloggerFeedQuery) => Promise<BloggerFeedView>
   readNewsMaterials: (input?: NewsMaterialsQuery) => Promise<NewsMaterialsFeed>
 }>

@@ -3,7 +3,14 @@ import type { MetricIntelligenceEvent } from '../schema/intelligenceMetricEvent'
 import type { NewsSentimentQuery, NewsSentimentRecord } from '../schema/newsSentiment'
 import type { NewsSentimentView } from '../contracts/newsSentimentUiContracts'
 import { BLOGGER_FEED_MATERIAL_MAX_LIMIT, type BloggerFeedQuery, type BloggerFeedView } from '../contracts/bloggerPosts'
-import type { NewsMaterialsFeed, NewsMaterialsQuery, PostCandidateSourceReadPort, WorthyTopicsResult } from '../contracts/postCandidateSource'
+import type {
+  NewHotTopicsFeed,
+  NewHotTopicsQuery,
+  NewsMaterialsFeed,
+  NewsMaterialsQuery,
+  PostCandidateSourceReadPort,
+  WorthyTopicsResult
+} from '../contracts/postCandidateSource'
 import type {
   MonkeyHandoffReadInput,
   MonkeyHandoffReadPage,
@@ -28,6 +35,7 @@ import {
 import { SQUARE_HOT_TOPICS_SOURCE_ID } from '../square-hot-topics/squareHotTopicsJob'
 import { postNewsReadPort, type NewsPostReadPort } from '../news-sentiment/postNewsReadPort'
 import { readNewsMaterialsBound } from '../news-sentiment/newsMaterialsFeedRead'
+import { readNewHotTopicsAt } from '../square-hot-topics/newHotTopicsRead'
 import { readWorthyTopicsAt } from '../square-hot-topics/squareHotTopicsWorthy'
 import { createNewsSentimentRetentionTarget } from '../news-sentiment/newsSentimentRetention'
 import { createMonkeyHandoffRetentionTarget } from '../store/monkeyHandoffStore'
@@ -39,9 +47,12 @@ import {
 } from './intelligenceReadPort'
 
 export type {
+  NewHotTopicsFeed,
+  NewHotTopicsQuery,
   NewsCandidateMaterial,
   NewsMaterialsFeed,
   NewsMaterialsQuery,
+  PostCandidateSourceNewHotTopicItem,
   PostCandidateSourceReadPort,
   WorthyTopicItem,
   WorthyTopicsResult
@@ -168,6 +179,7 @@ export const newsJudgementOf: IntelligenceReadPorts['newsJudgementOf'] = (itemId
 
 export type PostCandidateSourceReadPortDeps = Readonly<{
   readWorthyTopics: () => WorthyTopicsResult | Promise<WorthyTopicsResult>
+  readNewHotTopics?: (input?: NewHotTopicsQuery) => NewHotTopicsFeed | Promise<NewHotTopicsFeed>
   readBloggerPosts?: (query?: BloggerFeedQuery) => Promise<BloggerFeedView>
   readNewsMaterials?: (input?: NewsMaterialsQuery) => NewsMaterialsFeed | Promise<NewsMaterialsFeed>
 }>
@@ -185,6 +197,11 @@ function bloggerFeedQueryForAll(query: BloggerFeedQuery | undefined): BloggerFee
 export function createPostCandidateSourceReadPort(deps: PostCandidateSourceReadPortDeps): PostCandidateSourceReadPort {
   return Object.freeze({
     readWorthyTopics: async () => deps.readWorthyTopics(),
+    readNewHotTopics: async (input) => {
+      const reader = deps.readNewHotTopics
+      if (reader === undefined) return { state: 'unavailable', reason: 'new-hot-topics-reader-unwired' }
+      return reader(input)
+    },
     readBloggerPosts: async (query) => {
       const reader = deps.readBloggerPosts
       if (reader === undefined) {
@@ -203,6 +220,7 @@ export function createPostCandidateSourceReadPort(deps: PostCandidateSourceReadP
 
 export const postCandidateSourceReadPort: PostCandidateSourceReadPort = Object.freeze({
   readWorthyTopics: async () => readWorthyTopicsAt(new Date().toISOString()),
+  readNewHotTopics: async (input) => readNewHotTopicsAt(input),
   readBloggerPosts: async (query) => {
     const reader = configuredIntelligenceSelfRuntime()?.reads.readBloggerFeed
     if (reader === undefined) {
