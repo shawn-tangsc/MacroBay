@@ -179,7 +179,8 @@ async function syncWorthy(
       sourceRef: `square-hot-topic:${slug}`,
       ...(enrichedText === undefined ? {} : { text: enrichedText }),
       title: item.topicTag.trim(),
-      sourceLabel: item.topicTag.trim()
+      sourceLabel: item.topicTag.trim(),
+      requeueRejected: true
     }
     let result: CandidateEnrichResult | undefined
     try {

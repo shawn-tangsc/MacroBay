@@ -143,8 +143,10 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     for (const phrase of [
       '评分表', '受众面 25', '爆点强度 25', '钱包相关 20', '时效与势能 15', '来源硬度 10', '可写度 5',
       '≥85 首选', '70–84 能写', '55–69 备选', '<55 不建议', '最合适', 'list_post_candidate_context',
-      'duplicateOf', 'supersedesId', '已发或在编同题不再写', 'hotTopics', '现场复核', '不可核'
+      'duplicateOf', 'supersedesId', '已发或在编同题不再写', 'hotTopics', '现场复核', '不可核',
+      '结构化指针只能同池', 'nextCursor', '翻页', '浏览量跃升'
     ]) expect(gate).toContain(phrase)
+    expect(gate).not.toContain('讨论量')
     expect(gate).not.toContain('虚线卡留在池里')
     const gateWake = readFileSync(resolve(here, '../candidates/candidateGateJob.ts'), 'utf8')
     expect(gateWake).toContain('list_post_candidate_context({ gateSessionId, candidateId })')
@@ -157,5 +159,19 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     expect(write).toContain('normalizeCandidateUrl')
     expect(write).toContain('normalizeCandidateTitle')
     expect(write).not.toMatch(/levenshtein|similarity|cosine|embedding/u)
+  })
+
+  it('三个单人 wake 入口只经平台 wakeDshBotByName，不自己造 send/new-part（fresh-part 收口归平台）', () => {
+    for (const path of [
+      '../candidates/candidateGateJob.ts',
+      '../candidates/candidatePickJob.ts',
+      '../workflow/postGenerationRevisionWake.ts'
+    ]) {
+      const source = readFileSync(resolve(here, path), 'utf8')
+      expect(source).toContain("from '@platform/ai/agent/capabilities/askBot'")
+      expect(source).toContain('wakeDshBotByName')
+      expect(source).not.toContain('startFreshPart')
+      expect(source).not.toContain('new-part')
+    }
   })
 })

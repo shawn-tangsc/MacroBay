@@ -69,7 +69,7 @@ describe('S4 候选来源进开场词与记录', () => {
     ]
     const plainBefore = seedCandidatesBlockOf(seeds).join('\n')
     const block = seedCandidatesBlockOf(withSnapshot).join('\n')
-    expect(block).toContain('起单时热点快照（slug：slug-a；抓取时刻：2026-12-24T10:00:00.000Z；排名 2；讨论 120；排名变化 +3；讨论变化 +40；上升中：是）')
+    expect(block).toContain('起单时热点快照（slug：slug-a；抓取时刻：2026-12-24T10:00:00.000Z；排名 2；浏览 120；排名变化 +3；浏览变化 +40；上升中：是）')
     expect(block).toContain('候选原文里的旧热度数字只当入池时历史，不写成现在')
     expect(block).toContain('主素材原文')
     // 无快照的 seed 块保持逐字一致（去掉新增快照行与前面相同的 seed 文本）。

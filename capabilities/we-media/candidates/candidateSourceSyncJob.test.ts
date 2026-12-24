@@ -478,8 +478,85 @@ describe('§13 新热点候选入池与后到解读补写', () => {
     expect(enqueued.gate).toBe(1)
   })
 
-  it('picked/used/discarded/expired/gate_failed/rejected 一律不补写、不新建', async () => {
-    const terminalStates = ['picked', 'used', 'discarded', 'expired', 'gate_failed', 'rejected'] as const
+  it('gate_failed（判定未成）候选 worthy 到达时同条补写，不改状态/decision/不重复入队', async () => {
+    const { database, store, enqueued } = seeded()
+    const { log } = fakeLog()
+    await runCandidateSourceSyncJob({ log }, {
+      port: portOf({ state: 'empty', cause: 'no-worthy' }, { state: 'empty', cause: 'no-posts' }, newsEmpty(), newHotAvailable()),
+      now: () => NOW
+    })
+    const id = candidateIds(database, 'material')[0]!
+    const claimed = store.claimNextPendingGate('sess-gf')
+    expect(claimed?.candidate.id).toBe(id)
+    expect(store.decideCandidate({
+      candidateId: id, sessionId: 'sess-gf', outcome: 'failed', canWrite: 'writable', validityKind: 'none', reason: '图片读不到'
+    })).toEqual({ ok: true, status: 'gate_failed' })
+    const decisions = decisionCountOf(database, id)
+    expect(enqueued.gate).toBe(1)
+    await runCandidateSourceSyncJob({ log }, {
+      port: portOf(
+        worthyAvailable([{ ...worthyItem, slug: 'new-topic', topicTag: '#新话题', topicUrl: newHotItem.topicUrl, rank: 2, discussingCount: 1234567 }]),
+        { state: 'empty', cause: 'no-posts' }, newsEmpty(), newHotEmpty()
+      ),
+      now: () => NOW + 60_000
+    })
+    expect(candidateIds(database, 'material')).toEqual([id])
+    expect(store.candidateDetail(id)).toMatchObject({
+      status: 'gate_failed',
+      text: '#新话题（币安广场热榜第 2 名 · 浏览 1,234,567）\n\n热点解读正文\n\n值得发帖：影响价格交易'
+    })
+    expect(decisionCountOf(database, id)).toBe(decisions)
+    expect(enqueued.gate).toBe(1)
+  })
+
+  it('rejected 热点在 worthy+解读到达时同一条再初读一次；再次判不写后终止，不重复入队', async () => {
+    const { database, store, enqueued } = seeded()
+    const { log } = fakeLog()
+    await runCandidateSourceSyncJob({ log }, {
+      port: portOf({ state: 'empty', cause: 'no-worthy' }, { state: 'empty', cause: 'no-posts' }, newsEmpty(), newHotAvailable()),
+      now: () => NOW
+    })
+    const id = candidateIds(database, 'material')[0]!
+    const claimed = store.claimNextPendingGate('sess-r1')
+    expect(claimed?.candidate.id).toBe(id)
+    expect(store.decideCandidate({
+      candidateId: id, sessionId: 'sess-r1', outcome: 'reject', canWrite: 'unwritable', validityKind: 'none', reason: '先不写'
+    })).toEqual({ ok: true, status: 'rejected' })
+    expect(enqueued.gate).toBe(1)
+    const worthy = worthyAvailable([{
+      ...worthyItem, slug: 'new-topic', topicTag: '#新话题', topicUrl: newHotItem.topicUrl,
+      rank: 2, discussingCount: 1234567
+    }])
+    await runCandidateSourceSyncJob({ log }, {
+      port: portOf(worthy, { state: 'empty', cause: 'no-posts' }, newsEmpty(), newHotEmpty()),
+      now: () => NOW + 60_000
+    })
+    expect(candidateIds(database, 'material')).toEqual([id])
+    expect(store.candidateDetail(id)).toMatchObject({
+      status: 'pending_gate',
+      text: '#新话题（币安广场热榜第 2 名 · 浏览 1,234,567）\n\n热点解读正文\n\n值得发帖：影响价格交易'
+    })
+    expect(store.candidateDetail(id)?.recentDecision).toMatchObject({
+      kind: 'recheck', fromStatus: 'rejected', toStatus: 'pending_gate', outcome: 'requeued'
+    })
+    expect(enqueued.gate).toBe(2)
+    const decisions = decisionCountOf(database, id)
+    const claimedAgain = store.claimNextPendingGate('sess-r2')
+    expect(claimedAgain?.candidate.id).toBe(id)
+    expect(store.decideCandidate({
+      candidateId: id, sessionId: 'sess-r2', outcome: 'reject', canWrite: 'unwritable', validityKind: 'none', reason: '还是不写'
+    })).toEqual({ ok: true, status: 'rejected' })
+    await runCandidateSourceSyncJob({ log }, {
+      port: portOf(worthy, { state: 'empty', cause: 'no-posts' }, newsEmpty(), newHotEmpty()),
+      now: () => NOW + 120_000
+    })
+    expect(store.candidateDetail(id)?.status).toBe('rejected')
+    expect(decisionCountOf(database, id)).toBe(decisions + 1)
+    expect(enqueued.gate).toBe(2)
+  })
+
+  it('picked/used/discarded/expired 一律不补写、不新建', async () => {
+    const terminalStates = ['picked', 'used', 'discarded', 'expired'] as const
     const { database, enqueued } = seeded()
     const { log } = fakeLog()
     const items = terminalStates.map((state, index): PostCandidateSourceNewHotTopicItem => ({

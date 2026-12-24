@@ -118,6 +118,39 @@ describe('候选池 MCP 工具外壳（S3）', () => {
     expect(result.structuredContent).toMatchObject({ ok: false, reason: 'invalid-shape' })
   })
 
+  it('幂等/去重命中按原候选实际状态回执，不把非待初读说成待初读', async () => {
+    const labels: ReadonlyArray<readonly [string, string]> = [
+      ['pending_gate', '待巳蛇初读'],
+      ['pooled', '已入池'],
+      ['picked', '已选进订单'],
+      ['used', '已用'],
+      ['rejected', '初读不写'],
+      ['expired', '已过期'],
+      ['discarded', '已作废'],
+      ['gate_failed', '判定未成']
+    ]
+    for (const [status, label] of labels) {
+      setPostCandidateToolPorts(okPorts({
+        submit: () => ({ ok: true, candidateId: 'cand-1', status, idempotent: true })
+      }))
+      const result = (await toolOf('submit_post_candidate').call({
+        pool: 'material', contentKind: 'text', text: '一条素材', submittedBy: '申猴', idempotencyKey: 'k-1'
+      })) as McpToolCallResult
+      const text = result.content.map((part) => (part.type === 'text' ? part.text : '')).join('')
+      expect(text).toContain('重复提交，返回同一候选')
+      expect(text).toContain(`当前状态：${label}`)
+      expect(text).toContain('cand-1')
+      if (status !== 'pending_gate') expect(text).not.toContain('待巳蛇初读')
+    }
+    setPostCandidateToolPorts(okPorts({
+      submit: () => ({ ok: true, candidateId: 'cand-1', status: 'pending_gate', idempotent: true, dedupeKind: 'url' })
+    }))
+    const dedupe = (await toolOf('submit_post_candidate').call({
+      pool: 'material', contentKind: 'text', text: '一条素材', submittedBy: '申猴'
+    })) as McpToolCallResult
+    expect(dedupe.content[0]).toMatchObject({ type: 'text', text: '重复提交，返回同一候选（当前状态：待巳蛇初读）。候选 id：cand-1' })
+  })
+
   it('get/read/decide/retry 把入参原样转给 we-media handler', async () => {
     const seen: Array<{ tool: string; input: unknown }> = []
     const record = (tool: string) => (input: unknown) => { seen.push({ tool, input }); return { ok: true } }
@@ -203,6 +236,10 @@ describe('候选池 MCP 工具外壳（S3）', () => {
     expect(contextSchema.properties).toHaveProperty('section')
     expect(contextSchema.properties).toHaveProperty('cursor')
     expect(contextSchema.properties).toHaveProperty('limit')
+    expect(String(toolOf('list_post_candidate_context').description)).toContain('nextCursor')
+    expect(String(toolOf('list_post_candidate_context').description)).toContain('翻页')
+    expect(String(toolOf('decide_post_candidate').description)).toContain('同一池')
+    expect(String(toolOf('decide_post_candidate').description)).toContain('不能作指针')
   })
 
   it('gateSessionId 为主；旧名 sessionId 在兼容期补成 gateSessionId 再转交', async () => {

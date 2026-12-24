@@ -114,9 +114,60 @@ describe('候选窄写口 enrichCandidate（§13 后到解读补写）', () => {
       .toEqual({ ok: false, reason: 'not-found' })
   })
 
-  it('picked/used/discarded/expired/gate_failed/rejected 不补写、不新建', () => {
+  it('gate_failed（判定未成）可补写展示字段，仍不改状态/decision/占用', () => {
     const { database, store } = seeded()
-    const statuses = ['picked', 'used', 'discarded', 'expired', 'gate_failed', 'rejected'] as const
+    const id = submitted(store, { idempotencyKey: 'hot-topic:gate-failed', sourceRef: 'square-hot-topic:gate-failed', url: 'https://www.binance.com/square/topic/gate-failed' })
+    database.prepare("update we_media_candidate set status = 'gate_failed', gate_session_id = 'sess-gf', gate_attempts = 2 where id = ?").run(id)
+    const decisions = decisionCountOf(database, id)
+    expect(store.enrichCandidate({ idempotencyKey: 'hot-topic:gate-failed', text: '补写后的解读' }))
+      .toEqual({ ok: true, id, updated: true })
+    const row = rowOf(database, id)
+    expect(row).toMatchObject({ status: 'gate_failed', gate_session_id: 'sess-gf', gate_attempts: 2, text: '补写后的解读' })
+    expect(decisionCountOf(database, id)).toBe(decisions)
+  })
+
+  it('rejected 热点只在 worthy+解读到达时同一条再初读一次：补写+rejected→pending_gate+recheck 留痕；再判不写即终止', () => {
+    const { database, store } = seeded()
+    const id = submitted(store, {
+      idempotencyKey: 'hot-topic:rejected', sourceRef: 'square-hot-topic:rejected',
+      title: '#被拒', url: 'https://www.binance.com/square/topic/rejected'
+    })
+    claim(database, id, 'sess-r1')
+    expect(store.decideCandidate({
+      candidateId: id, sessionId: 'sess-r1', outcome: 'reject', canWrite: 'unwritable', validityKind: 'none', reason: '当时不写'
+    })).toEqual({ ok: true, status: 'rejected' })
+    const before = rowOf(database, id)
+    expect(store.enrichCandidate({
+      idempotencyKey: 'hot-topic:rejected', sourceRef: 'square-hot-topic:rejected',
+      text: '事实行\n\nworthy 解读\n\n发帖理由', title: '#被拒（更新）', requeueRejected: true
+    })).toEqual({ ok: true, id, updated: true, requeued: true })
+    const after = rowOf(database, id)
+    expect(after).toMatchObject({
+      status: 'pending_gate', can_write: 'writable', validity_kind: 'none', text: '事实行\n\nworthy 解读\n\n发帖理由',
+      title: '#被拒（更新）', status_reason: null, gate_session_id: null, gate_attempts: 0
+    })
+    expect(after.content_hash).not.toBe(before.content_hash)
+    expect(decisionCountOf(database, id)).toBe(3)
+    expect(store.candidateDetail(id)?.recentDecision).toMatchObject({
+      kind: 'recheck', fromStatus: 'rejected', toStatus: 'pending_gate', outcome: 'requeued', decidedByKind: 'system'
+    })
+    expect(Number((database.prepare('select count(*) as n from we_media_candidate').get() as { n: number }).n)).toBe(1)
+
+    // 再判不写：已用过这一次例外，不再重排队。
+    claim(database, id, 'sess-r2')
+    expect(store.decideCandidate({
+      candidateId: id, sessionId: 'sess-r2', outcome: 'reject', canWrite: 'unwritable', validityKind: 'none', reason: '还是不看'
+    })).toEqual({ ok: true, status: 'rejected' })
+    expect(store.enrichCandidate({
+      idempotencyKey: 'hot-topic:rejected', sourceRef: 'square-hot-topic:rejected', text: '又一轮解读', requeueRejected: true
+    })).toEqual({ ok: false, reason: 'not-enrichable', currentStatus: 'rejected' })
+    expect(rowOf(database, id)).toMatchObject({ status: 'rejected', text: '事实行\n\nworthy 解读\n\n发帖理由' })
+    expect(decisionCountOf(database, id)).toBe(4)
+  })
+
+  it('picked/used/discarded/expired/rejected 不补写、不新建', () => {
+    const { database, store } = seeded()
+    const statuses = ['picked', 'used', 'discarded', 'expired', 'rejected'] as const
     for (const status of statuses) {
       const key = `hot-topic:${status}`
       const id = submitted(store, {

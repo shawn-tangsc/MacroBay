@@ -85,7 +85,7 @@ export type CandidateRetryResult =
 
 export type CandidateExpireResult = Readonly<{ expired: number }>
 
-/** 候选来源同步的窄写口（§13）：只补写未采用、未终态候选的展示字段。 */
+/** 候选来源同步的窄写口（§13）：只补写未采用、未终态候选的展示字段；gate_failed 可补；rejected 仅 worthy 一次性再初读。 */
 export type CandidateEnrichInput = Readonly<{
   /** 按候选幂等键与/或来源引用定位（至少给一个）。 */
   idempotencyKey?: string
@@ -94,10 +94,12 @@ export type CandidateEnrichInput = Readonly<{
   text?: string
   sourceLabel?: string
   eventAt?: number
+  /** §18.2 一次性例外：rejected 热点在 worthy+解读到达时同一条再初读一次（已用过则拒绝）。 */
+  requeueRejected?: boolean
 }>
 
 export type CandidateEnrichResult =
-  | Readonly<{ ok: true; id: string; updated: boolean }>
+  | Readonly<{ ok: true; id: string; updated: boolean; requeued?: boolean }>
   | Readonly<{
       ok: false
       reason: 'not-found' | 'not-enrichable' | 'invalid-shape'

@@ -31,11 +31,11 @@ import {
 import {
   decideCandidate,
   discardCandidate,
-  enrichCandidate,
   expireCandidates,
   retryCandidate,
   submitCandidate
 } from './candidateWrite'
+import { enrichCandidate } from './candidateEnrich'
 import {
   activePickPass,
   attachPickedPost,

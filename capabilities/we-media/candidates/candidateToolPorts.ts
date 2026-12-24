@@ -58,8 +58,12 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
       if (result.ok && !result.idempotent) requestCandidateGate()
       return result
     },
-    // 补写不触达状态机，不写 decision、不入队初读。
-    enrichCandidate: (input) => port.enrichCandidate(input),
+    // 补写不触达状态机；仅 rejected 热点的 worthy 一次性再初读会在成功时入队初读一次。
+    enrichCandidate: (input) => {
+      const result = port.enrichCandidate(input)
+      if (result.ok && result.requeued === true) requestCandidateGate()
+      return result
+    },
     decideCandidate: (input) => {
       const result = port.decideCandidate(input)
       // 入池只进池：绝不自动入队挑选、不签 pass、不叫醒、不生成（用户 12-24：生成必须手动触发）。

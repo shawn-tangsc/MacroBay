@@ -19,9 +19,21 @@
  *   这是真正的门；`get` 只读元数据。
  *
  * ## 回执口径
- * `submit_post_candidate` 成功只说「已提交，待巳蛇初读」+ 候选 id，**不说已入池/已入库**。
+ * 新建成功只说「已提交，待巳蛇初读」+ 候选 id，**不说已入池/已入库**；幂等/去重命中返回原候选时
+ * 按其实际状态如实回执（可能是已入池/已用/初读不写等），不把非待初读说成待初读。
  */
 import type { McpServerTool, McpToolCallResult } from '../../../../mcp/server'
+
+const CANDIDATE_STATUS_LABELS: Readonly<Record<string, string>> = Object.freeze({
+  pending_gate: '待巳蛇初读',
+  gate_failed: '判定未成',
+  pooled: '已入池',
+  picked: '已选进订单',
+  used: '已用',
+  expired: '已过期',
+  rejected: '初读不写',
+  discarded: '已作废'
+})
 
 export const CANDIDATE_TOOL_NAMES = Object.freeze([
   'submit_post_candidate',
@@ -117,9 +129,17 @@ function toMcpResult(value: unknown, options: Readonly<{ submit?: boolean }> = {
       : undefined
     const candidateId = textOf(structured.candidateId) ?? textOf(candidate?.id)
     const duplicate = structured.duplicate === true || structured.idempotent === true
-    const receipt = candidateId === undefined
-      ? '已提交，待巳蛇初读。'
-      : `已提交，待巳蛇初读。候选 id：${candidateId}${duplicate ? '（重复提交，返回同一候选，未重复入池）' : ''}`
+    const statusCode = textOf(structured.status) ?? textOf(candidate?.status)
+    const statusLabel = statusCode === undefined ? undefined : (CANDIDATE_STATUS_LABELS[statusCode] ?? statusCode)
+    const idSuffix = candidateId === undefined ? '' : `候选 id：${candidateId}`
+    let receipt: string
+    if (duplicate) {
+      receipt = `重复提交，返回同一候选（当前状态：${statusLabel ?? '未记录'}）。${idSuffix}`
+    } else if (statusCode === undefined || statusCode === 'pending_gate') {
+      receipt = `已提交，待巳蛇初读。${idSuffix}`
+    } else {
+      receipt = `已受理，当前状态：${statusLabel ?? statusCode}。${idSuffix}`
+    }
     return { content: [{ type: 'text', text: receipt }], ...base }
   }
 
@@ -183,7 +203,7 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
         + '素材池 pool=material、观点池 pool=view；contentKind 是 text/image/link。'
         + '正文 text 必传；链接给 url，图片给 imageUrl（图片由主进程下载，失败不影响候选落库）。'
         + 'submittedBy 填你自己的角色名或 agentId（当前 MCP 拿不到调用者身份，这里如实记录声明值，不猜）。'
-        + '成功只表示「已提交，待巳蛇初读」并返回候选 id，不等于已入池；同一个 idempotencyKey 重放返回同一候选。'
+        + '新建成功只表示「已提交，待巳蛇初读」并返回候选 id，不等于已入池；同一个 idempotencyKey 或同条去重命中返回原候选，并按原候选实际状态如实回执。'
         + '用户口头要求放 userRequest（只限转达真实用户原话，不得自造）。',
       inputSchema: {
         type: 'object',
@@ -244,7 +264,7 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
         '初评/挑选看同题线索（只读）：gate 模式带 gateSessionId+candidateId（本次待初读候选），'
         + '挑选模式带 pickPass。返回当前池（已入库可写未过期）、在编/审中、已发单的紧凑条目'
         + '（标题、来源、链接、id、状态、正文前 160 字）；不返回全文、图片/链接正文或凭据。'
-        + '省略 section 时 gate 回池+在编+已发、pick 回在编+已发；翻页带 section+cursor；limit 默认 50、上限 100。'
+        + '省略 section 时 gate 回池+在编+已发、pick 回在编+已发；默认一页 50、上限 100；返回 nextCursor 时带同一 section+cursor 继续翻页直到没有（至少把可能同题的池内候选翻完），不能只看第一页。'
         + '同不同题由你判断，代码不按关键词/相似度筛选。',
       inputSchema: {
         type: 'object',
@@ -267,6 +287,7 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
         + 'accept 必须 canWrite=writable 并给有效期 validityKind（duration 带 validityHours>0，或 until_next_release 带具体 validUntil 时刻，或 none）；'
         + 'reject 必须 canWrite=unwritable、validityKind=none 并写理由；failed 必须写理由。形状不合会被拒绝，不要猜默认值。'
         + 'duplicateOf 只许 reject：同一事实重复，填原候选 id；supersedesId 只许 accept：同事件新进展，填被替换的旧 pooled 候选 id；'
+        + '结构化指针只能指向与当前候选同一池的候选（素材对素材、观点对观点）；异池同题只能写进 reason，不能作指针/替换；'
         + '两者不得同给或自指，与 outcome 不配会被拒。'
         + '理由 reason 会原样展示给用户。',
       inputSchema: {

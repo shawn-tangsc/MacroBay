@@ -22,9 +22,9 @@ export function seedCandidatesBlockOf(
       const snap = seed.hotTopicSnapshot
       const bits: string[] = []
       if (snap.rank !== undefined) bits.push(`排名 ${snap.rank}`)
-      if (snap.discussingCount !== undefined) bits.push(`讨论 ${snap.discussingCount}`)
+      if (snap.discussingCount !== undefined) bits.push(`浏览 ${snap.discussingCount}`)
       if (snap.rankDelta !== undefined) bits.push(`排名变化 ${snap.rankDelta > 0 ? '+' : ''}${snap.rankDelta}`)
-      if (snap.discussingDelta !== undefined) bits.push(`讨论变化 ${snap.discussingDelta > 0 ? '+' : ''}${snap.discussingDelta}`)
+      if (snap.discussingDelta !== undefined) bits.push(`浏览变化 ${snap.discussingDelta > 0 ? '+' : ''}${snap.discussingDelta}`)
       if (snap.rising !== undefined) bits.push(`上升中：${snap.rising ? '是' : '否'}`)
       lines.push(
         `起单时热点快照（slug：${snap.slug}；抓取时刻：${snap.capturedAt ?? '未记录'}；${bits.join('；')}）`
