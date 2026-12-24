@@ -84,7 +84,8 @@ describe('辰龙工作台利率路径卡（设计稿）', () => {
     expect(dom.querySelector('.pc-big')?.textContent).toBe('84.0%')
     expect(dom.querySelector('.pc-v')?.textContent).toBe('加息 25bp')
     expect(dom.querySelector('.pc-chg')?.textContent).toBe('-0.4pp')
-    expect(dom.querySelector('.pc-chg')?.className).toContain('down')
+    // 负数（加息概率下行）在设计稿里是绿色（类名 up，与总览卡同一语义：上行偏鹰红、下行偏鸽绿）。
+    expect(dom.querySelector('.pc-chg')?.className).toContain('up')
     expect(dom.querySelector('.pc-muted')?.textContent).toBe('较上一日')
   })
 

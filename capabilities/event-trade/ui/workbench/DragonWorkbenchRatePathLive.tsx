@@ -110,7 +110,8 @@ export function DragonWorkbenchRatePathLive({ reading, readAt, locale }: Readonl
     : text.deskMeta.replace('{asOf}', readAtText).replace('{sample}', sampleText)
   const percent = probability === undefined ? undefined : percentOf(probability.value)
   const percentNumber = percent !== undefined && percent.endsWith('%') ? percent.slice(0, -1) : percent
-  const changeClass = change === undefined || change === 0 ? '' : change > 0 ? ' up' : ' down'
+  // 与总览卡同一语义：加息概率上行偏鹰（红），下行偏鸽（绿）；工作台设计稿里 .up 是绿、.down 是红。
+  const changeClass = change === undefined || change === 0 ? '' : change > 0 ? ' down' : ' up'
 
   return (
     <section className="pc-card" aria-label={text.title}>
