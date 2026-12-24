@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest'
 
 import {
   INTELLIGENCE_ASSESS_CHANGED_ITEMS_JOB,
+  INTELLIGENCE_DAILY_DIGEST_JOB,
   INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB,
   INTELLIGENCE_REEVALUATE_CLUSTERS_JOB,
   INTELLIGENCE_REEVALUATE_SENTIMENT_SCOPES_JOB,
   INTELLIGENCE_REFRESH_SENTIMENT_AGGREGATES_JOB,
-  INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB
+  INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB,
+  INTELLIGENCE_SWEEP_NEWS_DISPATCH_JOB,
+  SQUARE_HOT_TOPICS_JOB_ID
 } from './jobIds'
+import { intelligenceCapabilityManifest } from '../capability.manifest'
 import { registerIntelligencePipelineJobs } from './registerIntelligencePipelineJobs'
 
 type Handler = (payload: unknown, context: Readonly<{
@@ -29,20 +33,35 @@ function fakeJobRuntime() {
 }
 
 describe('intelligence pipeline job handlers', () => {
-  it('registers exactly the six intelligence-owned jobs', () => {
+  it('registers every intelligence manifest job owned by this pipeline module (excluding Square hot topics and daily digest)', () => {
     const { handlers, jobRuntime } = fakeJobRuntime()
     registerIntelligencePipelineJobs(jobRuntime as never, {
       pipeline: { assessChangedItems: async () => ({ assessmentCount: 0, failedCount: 0 }), refreshSentimentAggregates: async () => ({ aggregateCount: 0 }) },
       getNewsSentiment: () => undefined
     })
-    expect([...handlers.keys()].sort()).toEqual([
-      INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB,
-      INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB,
-      INTELLIGENCE_ASSESS_CHANGED_ITEMS_JOB,
-      INTELLIGENCE_REFRESH_SENTIMENT_AGGREGATES_JOB,
-      INTELLIGENCE_REEVALUATE_CLUSTERS_JOB,
-      INTELLIGENCE_REEVALUATE_SENTIMENT_SCOPES_JOB
-    ].sort())
+    // 从能力 manifest 的 jobs 声明推导，而不是写死条数：新 job 进 manifest 后，若未注册到这里就会红；
+    // 归其它装配点注册的两条（Square 热点榜 / 申猴每日摘要）排除在外。
+    const expected = (intelligenceCapabilityManifest.jobs ?? [])
+      .map((job) => job.id)
+      .filter((id) => id !== SQUARE_HOT_TOPICS_JOB_ID && id !== INTELLIGENCE_DAILY_DIGEST_JOB)
+      .sort()
+    expect([...handlers.keys()].sort()).toEqual(expected)
+    expect(handlers.has(INTELLIGENCE_SWEEP_NEWS_DISPATCH_JOB)).toBe(true)
+  })
+
+  it('the sweeper handler calls the late-bound sweepDispatches once and logs its result', async () => {
+    const { handlers, jobRuntime, context } = fakeJobRuntime()
+    const calls: unknown[] = []
+    registerIntelligencePipelineJobs(jobRuntime as never, {
+      pipeline: { assessChangedItems: async () => ({ assessmentCount: 0, failedCount: 0 }), refreshSentimentAggregates: async () => ({ aggregateCount: 0 }) },
+      getNewsSentiment: () => ({
+        enrichItems: async () => ({ processed: 0, available: 0, tooShort: 0, failed: 0, skipped: 0 }),
+        scoreItems: async () => ({ processed: 0, model: 0, rules: 0, skipped: 0, unjudged: 0 }),
+        sweepDispatches: async () => { calls.push('swept'); return { considered: 1, succeeded: 1, retried: 0, terminal: 0, waiting: 0 } }
+      })
+    })
+    await handlers.get(INTELLIGENCE_SWEEP_NEWS_DISPATCH_JOB)!({}, context)
+    expect(calls).toEqual(['swept'])
   })
 
   it('enrich chains into the score job and score runs enrich then score', async () => {
