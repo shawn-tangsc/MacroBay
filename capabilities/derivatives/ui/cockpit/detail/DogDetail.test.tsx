@@ -958,7 +958,7 @@ describe('右侧驾驶舱面板顺序（2026-12-25 v2）', () => {
       const order = [...host.querySelectorAll('#cockpit > .panel')].map((node) => node.id)
       expect(order).toEqual(['m-latest', 'm-oi', 'm-hist', 'm-lsr', 'm-liqmap', 'm-heat'])
       const css = readFileSync(join(import.meta.dirname, 'dogDetailExtra.css'), 'utf8')
-      // 竖版：结论卡 201.56px、hist/lsr 各 186.56px（各降 15），持仓 auto，下面两图吃剩余空间（按 1.15:1 分得省出的 30）
+      // 竖版：结论卡 201.56px、hist/lsr 各 186.56px（各降 15），持仓 auto，下面两图吃剩余空间（两卡并排同高，竖向只腾出 15，按 1.15:1 分）
       expect(css).toMatch(/\.zd-root:not\(\.zd-land\) \.cockpit\s*\{[^}]*grid-template-rows:\s*201\.56px auto 186\.56px minmax\(0, 1\.15fr\) minmax\(0, 1fr\)/u)
       expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-latest\s*\{[^}]*grid-column:\s*1 \/ -1;[^}]*grid-row:\s*1/u)
       expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-oi\s*\{[^}]*grid-row:\s*2/u)
