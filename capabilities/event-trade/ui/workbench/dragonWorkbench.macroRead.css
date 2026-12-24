@@ -31,8 +31,9 @@
 .dragon-wb.is-sq .left-col > #crew,
 .dragon-wb.is-port .left-col > #crew{align-self:stretch !important;}
 
-/* 纸面建议卡指标标签：信息按钮缩到与标签同一行，标签不折行（用户 2026-12-25）。 */
-.dragon-wb #now .rec-metrics > div > span{display:inline-flex;align-items:center;gap:3px;min-width:0;}
+/* 纸面建议卡指标标签：信息按钮缩到与标签同一行，标签不折行（用户 2026-12-25）。
+   标签行是块级 flex，后面的数值仍在下一行。 */
+.dragon-wb #now .rec-metrics > div > span{display:flex;align-items:center;gap:3px;min-width:0;}
 .dragon-wb.is-land #now .rec-metrics > div > span,
 .dragon-wb.is-sq #now .rec-metrics > div > span,
 .dragon-wb.is-port #now .rec-metrics > div > span{white-space:nowrap;}
