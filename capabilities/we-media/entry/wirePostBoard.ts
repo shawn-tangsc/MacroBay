@@ -17,7 +17,7 @@ import {
 import { candidateScoreJobDefinition } from '../candidates/candidateJobSchedule'
 import { createCandidateMediaPort, setCandidateMediaPort } from '../candidates/candidateMedia'
 import { WE_MEDIA_CANDIDATE_GATE_JOB, WE_MEDIA_CANDIDATE_SCORE_JOB } from '../contracts/candidateJobIds'
-import { setPublishChannelPostRecordHook } from '@platform/desktop/main/mcp/tools/publishChannelPostTool'
+import { setPublishChannelPostRecordHook } from '@platform/channels/publishChannelPostCore'
 import { setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
 import { postGenerationSenderHeadOf } from '../workflow/postGenerationNotifier'
 import { setUpdateWorkStatusPort } from '@platform/desktop/main/mcp/tools/updateWorkStatusTool'
@@ -93,6 +93,9 @@ export function wirePostBoard(input: Readonly<{
     if (board === undefined) return
     // 标题与正文分列存（2026-12-12 真机：标题在投递时丢了，记录里也要能分开查）。
     const title = record.title
+    // §9.15：sent/unconfirmed＝已发；failed/no-channel＝不标已发（discarded，两列不显示），但稿与失败尝试都留。
+    const published = record.status === 'sent' || record.status === 'unconfirmed'
+    const boardState = published ? 'published' : 'discarded'
     // origin_ref 也写完整单号：抽屉/殿按完整号查，缺了它两处永远对不上（2026-12-12 真机 id 存成短号）。
     const filled = board.fillOpenedVersion({
       postId: record.requestKey, version: 1, title,
@@ -102,9 +105,9 @@ export function wirePostBoard(input: Readonly<{
     })
     if (filled === 'filled') {
       // 候选挑选起单时已在 onStart 开了在编行（originKind=candidate）；成帖只补版本并推进到 published。
-      board.setPostState(record.requestKey, 'published', record.at)
+      board.setPostState(record.requestKey, boardState, record.at)
     } else {
-      board.createPost({ id: record.requestKey, originRef: record.requestKey, state: 'published', originKind: 'reader', now: record.at })
+      board.createPost({ id: record.requestKey, originRef: record.requestKey, state: boardState, originKind: 'reader', now: record.at })
       board.appendVersion({
         postId: record.requestKey, version: 1, title,
         bodyJson: JSON.stringify({ paragraphs: record.body.split(/\n{2,}/u) }),
@@ -114,10 +117,13 @@ export function wirePostBoard(input: Readonly<{
     }
     board.appendAttempt({
       postId: record.requestKey, version: 1, attemptedAt: record.at,
-      channelId: 'channel:enabled-targets', result: record.status === 'sent' ? 'sent' : 'unconfirmed', attemptNo: 1
+      channelId: 'channel:enabled-targets',
+      result: published ? (record.status === 'sent' ? 'sent' : 'unconfirmed') : 'failed',
+      ...(published ? {} : { failureCode: record.status }),
+      attemptNo: 1
     })
-    // 成帖：这一单挑中的候选 → used（已选进订单的候选不因到期改状态）。
-    board.markCandidatesUsedByPost(record.requestKey)
+    // 成帖：这一单挑中的候选 → used（已选进订单的候选不因到期改状态）；没发出去不标已用。
+    if (published) board.markCandidatesUsedByPost(record.requestKey)
   })
   // 死账触发点的只读那一半（产品读账；没有死账就返回 count 0，调用方不会叫模型）。
   setStaleWorkReader(() => {

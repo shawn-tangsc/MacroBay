@@ -55,7 +55,6 @@ export async function pushFinishOnce(input: Readonly<{
     return { state: 'sent', reason: 'already-published', at: new Date().toISOString() }
   }
   try {
-    markPostNotified(input.run.workKey)
     await input.push(postGenerationNotificationOf({
       run: input.run,
       material: input.material,
@@ -63,6 +62,8 @@ export async function pushFinishOnce(input: Readonly<{
       delivered: input.finish.status === 'succeeded',
       failureDetail: input.finish.detail
     }))
+    // 投出去之后才记「通知已推过」：投递前就置位，会让之后补调 publish_channel_post 被跳过且不记账（§9.15）。
+    markPostNotified(input.run.workKey)
     return { state: 'sent', at: new Date().toISOString() }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)

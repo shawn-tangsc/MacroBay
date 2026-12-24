@@ -6,7 +6,10 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import { forgetPostDeliveryOnceForTest } from '@platform/channels/channelPostDeliveryOnce'
+import { setPublishChannelPostPorts } from '@platform/channels/publishChannelPostCore'
 
 import { forgetGroupTaskRoomsForTest, setGroupTaskRooms } from '@platform/ai/agent/capabilities/groupTask'
 import type { HostRoomClient } from '@platform/ai/agent/capabilities/rooms'
@@ -142,7 +145,18 @@ const fakeRooms = (
   return { client, posts, created, createdMembers, notices }
 }
 
-afterEach(() => { forgetGroupTaskRoomsForTest() })
+/** 收口兜底发布（§9.15）：默认发到假通道并记下发出的整篇；需要别的结局的用例自己覆盖端口。 */
+let publishDeliveries: string[] = []
+beforeEach(() => {
+  publishDeliveries = []
+  setPublishChannelPostPorts({ deliver: async ({ text }) => { publishDeliveries.push(text); return { status: 'sent' as const, at: 1_000 } } })
+})
+afterEach(() => {
+  forgetGroupTaskRoomsForTest()
+  forgetPostDeliveryOnceForTest()
+  setPublishChannelPostPorts(null as never)
+  publishDeliveries = []
+})
 
 /**
  * 失败 detail 的硬口径（用户 2026-12-14 真机：「卡在 巳蛇 · 新闻编辑部…」不是原因）：
@@ -285,10 +299,13 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(String(parsed.handover)).toContain('→')
     // 标题由写手在正文那一步单独给：独立字段，不从正文第一行切。
     expect((parsed.post as Record<string, string>).title).toBe('算力新高不是利好，是成本线在抬')
-    // 推送成功（用例没注入 submitNotification → no-channel）：送达状态必须有值，不许空。
+    // 收口兜底发布成功（§9.15）：送达状态必须有值，不许空；整篇按标题＋正文发出，发送者头由角色表补。
+    expect(publishDeliveries).toHaveLength(1)
+    expect(publishDeliveries[0]).toContain('算力新高不是利好，是成本线在抬')
+    expect(publishDeliveries[0]).toContain('稿'.repeat(10))
     // 投递留痕形状固定：{state, channel, at}；渠道用稳定 key，不写「手机已送达」这类句子。
     expect((JSON.parse(String(final.payload_json)) as Record<string, unknown>).delivery)
-      .toMatchObject({ state: 'none', channel: 'phone', at: null, reason: 'no-channel' })
+      .toMatchObject({ state: 'sent', reason: 'already-published' })
   })
 
   it('候选池来源：seedCandidates 与 userRequest 原话进开场词与记录 payload，11 棒顺序不变', async () => {
@@ -459,7 +476,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(payload.news).toMatchObject({ source: 'external', url: 'https://x.com/someone/status/42' })
   })
 
-  it('稿齐就是成品：正文过审＋标题已交、审标题没回 → 成功收口并推稿（不再等到超时判失败）', async () => {
+  it('稿齐就是成品：正文过审＋标题已交、审标题没回 → 成功收口并由兜底发布整篇（不再等到超时判失败）', async () => {
     const { db, store } = seededStore()
     const rooms = fakeRooms(1, DEFAULT_STEP_TEXTS.slice(0, 10))
     setGroupTaskRooms(rooms.client)
@@ -472,8 +489,10 @@ describe('生成帖子：新线走群任务运行时', () => {
     const result = await runner()
     expect(result.ok, result.detail).toBe(true)
     expect(result.detail).toContain('审标题没等到')
-    expect(sent).toHaveLength(1)
-    expect(String(((sent[0]!.rendered as Record<string, Record<string, unknown>>)['zh-CN']).body)).toContain('稿')
+    // 已发布成功 → 结束通知跳过（不重复发）；读者收到的是兜底发布那篇整稿。
+    expect(sent).toHaveLength(0)
+    expect(publishDeliveries).toHaveLength(1)
+    expect(publishDeliveries[0]).toContain('稿')
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     expect(rows.at(-1)!.status).toBe('succeeded')
   })
@@ -679,7 +698,7 @@ describe('每棒必读「说人话」（2026-12-15 用户：这个 skill 几个 
 })
 
 describe('生成帖子：推手机', () => {
-  it('跑完推一条（测试命名空间）；任务结果不受推送影响', async () => {
+  it('跑完由发布口发一条（标题＋正文）；已发布后结束通知不再重复推', async () => {
     const { store } = seededStore()
     setGroupTaskRooms(fakeRooms(1).client)
     const sent: Array<Record<string, unknown>> = []
@@ -691,16 +710,16 @@ describe('生成帖子：推手机', () => {
     })
     const result = await runner()
     expect(result.ok).toBe(true)
-    expect(sent).toHaveLength(1)
-    // 2026-12-13 用户「还【测试】这个是标准流程了」：不再是测试链路，不再用 test 命名空间。
-    expect(sent[0]!.namespace).toBeUndefined()
-    // 事件 id 与生产者 id 由产品提交口补；runner 交出去的是内容（draft），不带产品 id。
-    expect('eventTypeId' in sent[0]!).toBe(false)
+    // 收口兜底发布成功：整篇（标题＋正文）走发布口发一次；结束通知见已发布跳过，不重复推。
+    expect(publishDeliveries).toHaveLength(1)
+    expect(publishDeliveries[0]).toContain('算力新高不是利好，是成本线在抬')
+    expect(sent).toHaveLength(0)
   })
 
-  it('推送失败只记日志 + 记录写「未送达」，不算任务失败', async () => {
+  it('发布失败 → 终态 failed、detail「没发出去：…」；结束通知失败只记日志、不改写结论', async () => {
     const { db, store } = seededStore()
     setGroupTaskRooms(fakeRooms(1).client)
+    setPublishChannelPostPorts({ deliver: async () => ({ status: 'failed' as const, at: 1_000 }) })
     const logs: Array<{ event: string }> = []
     const runner = createPostGenerationRunner({
       workLog: store,
@@ -710,10 +729,14 @@ describe('生成帖子：推手机', () => {
       submitNotification: async () => { throw new Error('channel-down') }
     })
     const result = await runner()
-    expect(result.ok).toBe(true)
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain('没发出去：')
+    expect(logs.map((entry) => entry.event)).toContain('post-generation-auto-publish')
     expect(logs.map((entry) => entry.event)).toContain('post-generation-push-failed')
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    expect(rows.at(-1)!.status).toBe('failed')
     const last = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    expect(String(last.detail)).toContain('没发出去：')
     // 渠道是稳定 key（phone），「未送达」是状态不是渠道：状态在 delivery.state 里。
     expect(last.channel).toBeUndefined()
     expect(last.delivery).toMatchObject({ state: 'failed', channel: 'phone', reason: 'channel-down' })

@@ -50,7 +50,7 @@ import type { createPlatformCore } from './platformCore'
 import type { createRepositories } from './repositories'
 import { createChannelAnswerSourceForChannels } from '@platform/ai/agent/capabilities/answerSource'
 import { wireChannelLateReplies } from './channelLateReplyWiring'
-import { createPublishChannelPorts, setPublishChannelPostPorts } from '../mcp/tools/publishChannelPostTool'
+import { createPublishChannelPorts, setPublishChannelPostPorts } from '@platform/channels/publishChannelPostCore'
 import { replyLinkLogFields } from './channelInboundLog'
 import { CHANNEL_BOT_NAME } from '@platform/ai/agent/capabilities/roster'
 
@@ -171,7 +171,7 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
   // 运行审计的批量裁剪（0.4.3 B3）：库句柄在这里，保留期任务在别处注册——经槽传过去，
   // 不让 `app.ts` 为它多两行（受保护接缝只能变小）。
   setChannelRuntimeAuditPrune(() => pruneChannelRuntimeAudits(agentDatabase))
-  // 巳蛇自己发帖：投到所有已启用通道（实现在 publishChannelPostTool）。
+  // 巳蛇自己发帖：投到所有已启用通道（核心在 publishChannelPostCore，工具与收口兜底共用）。
   setPublishChannelPostPorts(createPublishChannelPorts({ channels: channelManagementService, delivery: channelDeliveryService, log: (event, fields) => log('info', event, fields) }))
 
   // 迟到回复：构造投递 + 把 sink 交给旁路的 feed 事件源（细节见 channelLateReplyWiring）。

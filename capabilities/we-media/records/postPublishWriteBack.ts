@@ -1,6 +1,7 @@
 /**
- * 发布成功 → 把成品写回**这一单的记录**（用户 2026-12-14 真机：稿发出去了，记录里 `payload.post` 仍是空的，
- * 结论就写成「成稿未成」）。
+ * 发布（sent/unconfirmed/failed/no-channel）→ 把成品与投递状态写回**这一单的记录**
+ * （用户 2026-12-14 真机：稿发出去了，记录里 `payload.post` 仍是空的，结论就写成「成稿未成」；
+ * §9.15：失败/无通道也要写回，记录不再留空壳）。
  *
  * 为什么在这一处：`publish_channel_post` 是巳蛇自己调的发布口，它成功那一刻才是「成品定下来」的时刻；
  * 平台侧只留一个 recordHook 端口（`setPublishChannelPostRecordHook`），写记录归产品。
@@ -9,7 +10,7 @@
  * ```
  * ① 只在 postgen 链上写：requestKey 是这一单的 workKey；不是 postgen 或库里没有这条链就不碰。
  * ② 以最新一版 payload 为底合并：schema／steps／plan／素材／大纲／审稿全部继承，只补 post 与 delivery。
- * ③ 幂等：最新一版已经有同样的 post 正文且 delivery 同态就不再写一版。
+ * ③ 幂等：最新一版已经有同样的 post 正文且 delivery 同态就不再写一版（失败重试不重复插）。
  * ```
  */
 import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, type WorkLogAiActionStatus } from '@platform/agent-hall/contracts/workLog'

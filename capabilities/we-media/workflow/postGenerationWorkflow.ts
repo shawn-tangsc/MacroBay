@@ -37,7 +37,8 @@ import { postWorkLogActorOf } from '../contracts/actorDeclaration'
 import type { PostWorkLogAppendPort, PostWorkLogStorePort } from '../contracts/workLogPort'
 import { goalOf } from './postGenerationGoal'
 import { seedCandidatesPayloadOf } from './postGenerationSeeds'
-import { originSetupOf } from './postGenerationOriginSteps'
+import { TITLE_REVIEW_DELIVERABLE_TEXT, originSetupOf } from './postGenerationOriginSteps'
+import { settleFinishPushOf } from './postGenerationPublishAtFinish'
 import { PUBLISH_VERDICT_PATTERN, draftReadyOf, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
 import { channelMaterialOf, materialSourceOf, materialUsableOf, type PostGenerationMaterial } from './postGenerationMaterial'
 import { refuseStaleOf } from './postGenerationStaleGate'
@@ -67,7 +68,6 @@ import { clockLabelOf, memberNameOf, objectOfMaterial, readableFailureOf, saniti
 import { appendRunVersion } from './postGenerationRecordWrite'
 import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
 import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
-import { pushFinishOnce } from './postGenerationDelivery'
 import { finalAfterRunOf, finishOf } from './postGenerationFinish'
 import { recordAfterRunOf } from './postGenerationAfterRun'
 import { currentStepPayloadOf } from './postGenerationCurrentStep'
@@ -173,7 +173,7 @@ export function createPostGenerationRunner(input: Readonly<{
         // 标题单独一步、看着已通过的正文起（用户 2026-12-13 定稿：正文与标题分两次审）。
         // 标题归写手、巳蛇只审（用户 2026-12-14 反转 12-13 的「编辑起标题」）；文案由产品经理定（f072b8a30）。
         { actor: writerSlot, deliverable: '标题：**动笔前先读 `plain-speech`（说人话）**；先交 3 个候选（每个单独一行，标「候选1／候选2／候选3」，每条 ≤20 字、含事件＋情绪、给方向不把结论说死、不许问句口号）；每条必须各带一个情绪词或语气词（7 类：痛／惊／怒／急／无奈／兴奋／悟，或语气词口袋常用栏），并逐条标「情绪：<类>｜词：<词>」，三条不许一个写法换词；再自选最狠的一条当本次标题，写清选了哪条、为什么；最后**另起一行写 `【标题】<最终那句>`**——这一行就是本次标题的唯一来源（候选是给人挑的，标题要一个成品值）', minChars: 30 },
-        { actor: stepActor(snake), deliverable: '审标题：**审前先读 `plain-speech`（说人话），照方法论 5.6 审**；过 / 不过：改标题（只退标题，最多一轮）', minChars: 4 }
+        { actor: stepActor(snake), deliverable: TITLE_REVIEW_DELIVERABLE_TEXT, minChars: 4 }
       ],
       // 卡名当标题时开场词先说一句（不改写标题）；没有说明就只给开场词。
       goal: [materialNote === '' ? '' : `素材说明：${materialNote}`, goalOf(material, { canglin, snake, writer: molin }, judgement, request?.readerMessage, nowDate().toISOString(), request?.seedCandidates, originPool)].filter((line) => line !== '').join('\n'),
@@ -430,7 +430,7 @@ export function createPostGenerationRunner(input: Readonly<{
      * 逐版落记录。**写这一刻**读库里最新一版为底合并（不是内存 run 快照重拼）：
      * 同一份 work_key 还有改版／监看／投递几个写者，冲掉别人的键会让改版发不回频道（2026-12-15 真机）。
      */
-    const append = (current: GroupTaskRun, revision: number, status: 'running' | 'succeeded' | 'failed' | 'refused', object: string, extra: Readonly<Record<string, unknown>> = {}): void => {
+    const append = (current: GroupTaskRun, revision: number, status: 'running' | 'succeeded' | 'failed' | 'refused', object: string, extra: Readonly<Record<string, unknown>> = {}, summary?: string): void => {
       const written = appendRunVersion({
         workLog: input.workLog,
         run: current,
@@ -440,7 +440,8 @@ export function createPostGenerationRunner(input: Readonly<{
         newsItemId: material.itemId,
         actorKey: SNAKE_ACTOR_KEY,
         titleKey,
-        payload: payloadOf(current, extra, status),
+        // 收口时被发布兜底改判 failed：payload 的 ok/detail 也跟着改判，不留下 succeeded 的旧结论。
+        payload: payloadOf(current, status === 'failed' && current.ok && summary !== undefined ? { ...extra, ok: false, detail: summary } : extra, status),
         ...(input.log === undefined ? {} : { log: input.log })
       })
       lastRevision = written ?? revision
@@ -457,17 +458,15 @@ export function createPostGenerationRunner(input: Readonly<{
         ...(request?.onStart === undefined ? {} : { onWorkKey: request.onStart }),
         record: (current, revision) => {
           // 兜底监看状态（用户 2026-12-14）：三态 + 理由 + 最后进展 + 升级次数，与业务字段并列不混用。
-          append(current, revision.revision, revision.status, revision.object, revision.monitor === undefined ? {} : { monitor: revision.monitor })
+          append(current, revision.revision, revision.status, revision.object, revision.monitor === undefined ? {} : { monitor: revision.monitor }, revision.summary)
         },
         // 逐行落日志：查「三只为什么都只说一句」只认这些行。
         log: (event, fields) => input.log?.('info', event, fields),
         // 唯一推送出口：finish 时按业务给的标题/正文推一次；失败只留痕，不改写业务结论。
         push: async ({ finish, run: finished }) => {
-          pushState = await pushFinishOnce({
-            finish, run: finished, material,
-            ...(input.submitNotification === undefined ? {} : { push: input.submitNotification }),
-            log: (message) => input.log?.('warn', 'post-generation-push-failed', { message })
-          })
+          const settled = await settleFinishPushOf({ finish, run: finished, material, ...(input.submitNotification === undefined ? {} : { push: input.submitNotification }), ...(input.log === undefined ? {} : { log: input.log }) })
+          if (settled.finish !== finish) settledFinish = settled.finish
+          pushState = settled.pushState
         },
         ...(input.pollMs === undefined ? {} : { pollMs: input.pollMs })
       }
@@ -475,7 +474,7 @@ export function createPostGenerationRunner(input: Readonly<{
     // 终态以收口那一刻的结论为准（early-exit 才回落自动判据），理由见 postGenerationFinish。
     const final = finalAfterRunOf({ settled: settledFinish, auto: ledger.finalOf(run) })
     // 驳回那句 + 送达状态那一版（推送已在收口时发过，这里只记账）；细节见 postGenerationAfterRun。
-    await recordAfterRunOf({
+    const recordedFinal = await recordAfterRunOf({
       run,
       final,
       pushState,
@@ -489,10 +488,10 @@ export function createPostGenerationRunner(input: Readonly<{
       ...(input.log === undefined ? {} : { log: input.log })
     })
     // 驳回也是合格决定：不算失败（ok=true），detail 给业务那句；真失败才 ok=false。
-    input.log?.('info', 'post-generation-finished', { ok: final.status !== 'failed', status: final.status, roomName: run.roomName, seconds: run.seconds })
+    input.log?.('info', 'post-generation-finished', { ok: recordedFinal.status !== 'failed', status: recordedFinal.status, roomName: run.roomName, seconds: run.seconds })
     return {
-      ok: final.status !== 'failed',
-      detail: final.status === 'succeeded' ? run.detail : final.summary,
+      ok: recordedFinal.status !== 'failed',
+      detail: recordedFinal.status === 'succeeded' ? run.detail : recordedFinal.summary,
       seconds: run.seconds
     }
   }

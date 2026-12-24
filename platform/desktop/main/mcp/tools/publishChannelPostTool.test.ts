@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { forgetPostDeliveryOnceForTest, markPostNotified, setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
+import { forgetPostDeliveryOnceForTest, markPostPublished, setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
+import {
+  createPublishChannelPorts, setPublishChannelPostPorts, setPublishChannelPostRecordHook
+} from '@platform/channels/publishChannelPostCore'
 
 import {
-  createPublishChannelPorts, createPublishChannelPostTool, registerShortOrderAlias,
-  setPublishChannelPostPorts, setPublishChannelPostRecordHook
+  createPublishChannelPostTool, registerShortOrderAlias
 } from './publishChannelPostTool'
 
 /** 真投递口（文本在 ports 里拼）：用它才能断言「手机收到的第一行是不是标题」。 */
@@ -36,14 +38,14 @@ describe('publish_channel_post：缺单号与无凭据', () => {
     expect(JSON.parse(text)).toMatchObject({ ok: true, status: 'sent' })
   })
 
-  it('A（2026-12-12／2026-12-14）：不带凭据也能发；同一单号再调一次**照样发**（重复推送就重复推送）', async () => {
+  it('A（2026-12-12／2026-12-14）：不带凭据也能发；同一单号已发布后再调 → skipped，不重复推送（§9.15）', async () => {
     let delivered = 0
     setPublishChannelPostPorts({ deliver: async () => { delivered += 1; return { status: 'sent' as const, at: 1 } } } as never)
     const first = await callTool({ requestKey: 'post-a-20261212', text: '标题\n\n正文' })
     expect(JSON.parse(first)).toMatchObject({ ok: true, status: 'sent' })
     const again = await callTool({ requestKey: 'post-a-20261212', text: '标题\n\n正文' })
-    expect(JSON.parse(again)).toMatchObject({ ok: true, status: 'sent' })
-    expect(delivered).toBe(2)
+    expect(JSON.parse(again)).toMatchObject({ ok: true, status: 'sent', skipped: 'already-published' })
+    expect(delivered).toBe(1)
   })
 })
 
@@ -81,12 +83,12 @@ describe('频道那条也要发送者头（2026-12-14 用户「这个推送的�
     expect(texts[0]!.match(/巳蛇 · 新闻编辑部/gu)).toHaveLength(1)
   })
 
-  it('结束通知已经推过这一单 → 发布不再发第二条（同一单只投一次）', async () => {
+  it('这一单已经发布过 → 发布不再发第二条（同一单只成功投一次）', async () => {
     let delivered = 0
     setPublishChannelPostPorts({ deliver: async () => { delivered += 1; return { status: 'sent' as const, at: 1 } } } as never)
-    markPostNotified('postgen:群甲@t')
+    markPostPublished('postgen:群甲@t')
     const result = await callTool({ requestKey: 'postgen:群甲@t', text: '标题\n\n正文' })
-    expect(JSON.parse(result)).toMatchObject({ ok: true, status: 'sent', skipped: 'already-notified' })
+    expect(JSON.parse(result)).toMatchObject({ ok: true, status: 'sent', skipped: 'already-published' })
     expect(delivered).toBe(0)
   })
 })

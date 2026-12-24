@@ -169,7 +169,8 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
     description:
       '由群里判结束的人（巳蛇）调用：告诉平台「本单结束了」。status 传 succeeded／failed／refused，'
       + 'detail 写一句人话结论（驳回／失败时这句就是推给读者的正文）。**不要重贴正文**：成稿早在记录里，推送由平台取 payload.post。'
-      + '调了它，运行时立刻停轮询、写终态、推一条——不要再等发布回执。order 可不传（当前在跑的那一单）。'
+      + '**succeeded 前先调 `publish_channel_post` 拿到 sent/unconfirmed**：稿发出去了才报成功；平台收口时会兜底发布（同一记账口），'
+      + '发布失败/无通道会改判失败并写「没发出去：<原因>」。调了它，运行时立刻停轮询、写终态、推一条。order 可不传（当前在跑的那一单）。'
       + '**业务侧没上报、这一单在平台查不到时**：带 room 调它＝兜底收口——按群里最后一版稿子补一条记录并收口'
       + '（标「小道童兜底补记（业务侧未上报）」，署名仍是业务线），同一群只补一次。',
     inputSchema: {
