@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import { CockpitDrawerSections, CockpitLiquidationMap, derivativesText } from '@capabilities/derivatives/ui'
+import { CockpitDrawerSections, CockpitLiquidationBars, CockpitLiquidationMap, derivativesText } from '@capabilities/derivatives/ui'
 import type { CockpitExtraProps } from '@capabilities/derivatives/ui'
 
 /**
@@ -110,17 +110,17 @@ describe('抽屉第 ⑥–⑧ 段', () => {
   })
 
   /**
-   * 2026-12-09 用户真机：柱图**两个轴都没有**（纵轴无金额、横轴无时刻），鼠标移上去也没有读数。
-   * 判据：纵轴刻度 ≥4 个带美元单位、零线居中且上下对称；横轴 ≥2 个 `MM-DD HH:mm` 时刻、
-   * 相邻不重叠；两轴文字都在 viewBox 内（不被裁）。
+   * 2026-12-25 用户：纵轴不要固定 ±$100M，最高最低用实际数据的最大最小值。
+   * 夹具：向上（空单）最大 25.5M、向下（多单）最大 36M → 顶 $25.5M、底 −$36.0M、0 按 25.5:36 落位。
+   * 横轴 ≥2 个 `MM-DD HH:mm` 时刻、相邻不重叠；两轴文字都在 viewBox 内（不被裁）。
    */
-  it('纵轴有金额刻度、零线居中、上下对称，且都在绘图区内', async () => {
+  it('纵轴用实际数据的最大最小值定界，零线按两侧实际比例落位', async () => {
     const host = await mount({ extras })
     const bars = host.querySelector('[data-cockpit-extras="liquidation-bars"]')!
     const [viewWidth, viewHeight] = (bars.getAttribute('viewBox') ?? '').split(' ').slice(2).map(Number)
     expect(viewWidth, 'viewBox 读不出来').toBeGreaterThan(0)
     const ticks = [...bars.querySelectorAll('[data-y-tick]')]
-    expect(ticks.length, '纵轴刻度不到 4 个').toBeGreaterThanOrEqual(4)
+    expect(ticks).toHaveLength(3)
     for (const tick of ticks) {
       expect(tick.textContent ?? '').toMatch(/^(−)?\$\d/)
       // 图区域内：往左不出界、上下不被裁。
@@ -128,13 +128,77 @@ describe('抽屉第 ⑥–⑧ 段', () => {
       expect(Number(tick.getAttribute('y'))).toBeGreaterThanOrEqual(0)
       expect(Number(tick.getAttribute('y'))).toBeLessThanOrEqual(viewHeight!)
     }
-    // 夹具峰值 36M → 步长 20M、轴顶 40M。
     const labels = ticks.map((tick) => tick.textContent ?? '')
-    for (const expected of ['$0', '$20.0M', '$40.0M', '−$20.0M', '−$40.0M']) expect(labels).toContain(expected)
-    // 零线正好落在正负同档之间。
+    expect(labels).toEqual(['$25.5M', '$0', '−$36.0M'])
+    expect(labels.join(' ')).not.toContain('100')
+    // 0 线落在 8 + 25.5/61.5 × (height−22−8) 处（上 8、下 22 内距）；刻度文字基线再 +4。
     const yOf = (value: number): number => Number(bars.querySelector(`[data-y-tick="${value}"]`)?.getAttribute('y'))
-    expect(yOf(0)).toBeCloseTo((yOf(20_000_000) + yOf(-20_000_000)) / 2, 3)
-    expect(yOf(0)).toBeCloseTo((yOf(40_000_000) + yOf(-40_000_000)) / 2, 3)
+    expect(yOf(0)).toBeCloseTo(8 + (25.5 / 61.5) * (viewHeight! - 30) + 4, 2)
+  })
+
+  it('峰值 $44.2M 的示例：顶/底就是实际最大值，不再放大成 ±$100M', async () => {
+    const custom: CockpitExtraProps = {
+      ...extras,
+      liquidationBars: {
+        state: 'available', asOf: AS_OF, stale: false,
+        value: [
+          { bucketAt: bucketAt(2), longUsd: 44_200_000, shortUsd: 18_000_000 },
+          { bucketAt: bucketAt(1), longUsd: 20_000_000, shortUsd: 10_000_000 }
+        ]
+      }
+    }
+    const host = await mount({ extras: custom })
+    const bars = host.querySelector('[data-cockpit-extras="liquidation-bars"]')!
+    const labels = [...bars.querySelectorAll('[data-y-tick]')].map((tick) => tick.textContent ?? '')
+    expect(labels).toEqual(['$18.0M', '$0', '−$44.2M'])
+  })
+
+  it('数据全 0：保留最小可视范围，不除零、不出 NaN，只标 $0', async () => {
+    const custom: CockpitExtraProps = {
+      ...extras,
+      liquidationBars: {
+        state: 'available', asOf: AS_OF, stale: false,
+        value: [{ bucketAt: bucketAt(1), longUsd: 0, shortUsd: 0 }]
+      }
+    }
+    const host = await mount({ extras: custom })
+    const bars = host.querySelector('[data-cockpit-extras="liquidation-bars"]')!
+    const labels = [...bars.querySelectorAll('[data-y-tick]')].map((tick) => tick.textContent ?? '')
+    expect(labels).toEqual(['$0'])
+    for (const node of bars.querySelectorAll('rect, line, text')) {
+      for (const attr of ['x', 'y', 'width', 'height', 'x1', 'x2', 'y1', 'y2']) {
+        const value = node.getAttribute(attr)
+        if (value !== null) expect(Number.isFinite(Number(value)), `${node.tagName} ${attr}=${value}`).toBe(true)
+      }
+    }
+  })
+
+  it('半高面板图盒低于 90px 时纵轴仍保留顶/0/底三档（实际值），横轴时刻仍在', async () => {
+    const proto = HTMLElement.prototype
+    const wd = Object.getOwnPropertyDescriptor(proto, 'clientWidth')
+    const hd = Object.getOwnPropertyDescriptor(proto, 'clientHeight')
+    Object.defineProperty(proto, 'clientWidth', { configurable: true, get: () => 300 })
+    Object.defineProperty(proto, 'clientHeight', { configurable: true, get: () => 80 })
+    try {
+      const host = document.createElement('div')
+      document.body.append(host)
+      const root = createRoot(host)
+      roots.push(root)
+      await act(async () => {
+        root.render(createElement(CockpitLiquidationBars, {
+          extras, text: DRAWER, formatTime: (iso: string) => iso, caption: false, fillHeight: true
+        }))
+      })
+      const bars = host.querySelector('[data-cockpit-extras="liquidation-bars"]')!
+      const labels = [...bars.querySelectorAll('[data-y-tick]')].map((tick) => tick.textContent ?? '')
+      expect(labels).toEqual(['$25.5M', '$0', '−$36.0M'])
+      expect(bars.querySelectorAll('[data-x-tick]').length).toBeGreaterThanOrEqual(2)
+    } finally {
+      if (wd === undefined) delete (proto as { clientWidth?: unknown }).clientWidth
+      else Object.defineProperty(proto, 'clientWidth', wd)
+      if (hd === undefined) delete (proto as { clientHeight?: unknown }).clientHeight
+      else Object.defineProperty(proto, 'clientHeight', hd)
+    }
   })
 
   it('横轴有 3 个时刻（MM-DD HH:mm），相邻不重叠，且都在绘图区内', async () => {

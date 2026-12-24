@@ -81,18 +81,22 @@ function LiquidationBarsChart({ rows, text, formatTime, caption, fillHeight }: R
   const width = measured.width > 0 ? measured.width : FALLBACK_WIDTH
   const height = fillHeight && measured.height > 0 ? measured.height : FALLBACK_HEIGHT
   const peak = Math.max(...rows.map((row) => Math.max(row.longUsd, row.shortUsd)), 1)
-  // 刻度按峰值取整：上下各两档 → 步长 = niceCeil(peak/2)，轴顶 = 2 步 ≥ 峰值。
-  const step = niceCeil(peak / 2)
-  const axisMax = step * 2
+  // 纵轴按本次数据的实际最值定界（用户 2026-12-25：不要固定 ±$100M）：向上（空单）取实际最大、
+  // 向下（多单）取实际最大，零线按两侧实际比例落位；不再取整放大。全 0 时保留最小可视范围。
+  const maxUp = Math.max(...rows.map((row) => row.shortUsd), 0)
+  const maxDown = Math.max(...rows.map((row) => row.longUsd), 0)
+  const total = maxUp + maxDown
+  const range = total > 0 ? total : 1
   const plotBottom = height - PAD_BOTTOM
-  const mid = (PAD_TOP + plotBottom) / 2
-  const half = (plotBottom - PAD_TOP) / 2 - 4
+  const plotH = plotBottom - PAD_TOP
+  const zeroY = PAD_TOP + (total > 0 ? maxUp / range : 0.5) * plotH
   const slot = (width - PAD_LEFT) / rows.length
   const barWidth = Math.max(1.5, slot - 2)
-  const scale = (value: number): number => (value / axisMax) * half
-  // 半高面板（详情右栏）图盒可能低于 90px：纵轴从 5 档自适应为 3 档（+max / 0 / −max），
-  // 不裁刻度文字、不动横轴时刻与注释；≥90px 时保持原 5 档。
-  const ticks = height < 90 ? [axisMax, 0, -axisMax] : [-2, -1, 0, 1, 2].map((factor) => factor * step)
+  const scale = (value: number): number => (value / range) * plotH
+  // 顶/底/零三档（顶底就是实际值；只有一侧有值时该侧与 0 两档；全 0 只标 $0）。
+  const ticks = total > 0
+    ? [...(maxUp > 0 ? [maxUp] : []), 0, ...(maxDown > 0 ? [-maxDown] : [])]
+    : [0]
   const label = (instant: string): string => shortClock(formatTime(instant, 'minute'))
 
   const row = selected === undefined ? undefined : rows[selected]
@@ -152,13 +156,13 @@ function LiquidationBarsChart({ rows, text, formatTime, caption, fillHeight }: R
           data-cockpit-extras="liquidation-bars" data-bars={rows.length} data-chart-width={width}>
           {/* 纵轴：零线画重一档；刻度数字 12px、次要色（对比度 ≥4.5:1）。 */}
           {ticks.map((value) => {
-            const y = mid - scale(value)
+            const y = zeroY - scale(value)
             return <text key={`tick-${value}`} className="mi-cockpit-drawer__chart-tick" data-y-tick={value}
               x={PAD_LEFT - 8} y={y + 4} textAnchor="end">
               {value === 0 ? usd(0) : value < 0 ? `−${usd(value)}` : usd(value)}
             </text>
           })}
-          <line x1={PAD_LEFT} x2={width} y1={mid} y2={mid} className="mi-cockpit-drawer__zero" strokeWidth="1.4" />
+          <line x1={PAD_LEFT} x2={width} y1={zeroY} y2={zeroY} className="mi-cockpit-drawer__zero" strokeWidth="1.4" />
           {rows.map((entry, index) => {
             const left = x(index)
             const longH = scale(entry.longUsd)
@@ -166,8 +170,8 @@ function LiquidationBarsChart({ rows, text, formatTime, caption, fillHeight }: R
             return (
               <g key={entry.bucketAt} data-bar={entry.bucketAt}
                 data-selected={index === selected ? 'true' : undefined}>
-                <rect x={left} y={mid} width={barWidth} height={longH} className="mi-cockpit-drawer__bar-long" />
-                <rect x={left} y={mid - shortH} width={barWidth} height={shortH} className="mi-cockpit-drawer__bar-short" />
+                <rect x={left} y={zeroY} width={barWidth} height={longH} className="mi-cockpit-drawer__bar-long" />
+                <rect x={left} y={zeroY - shortH} width={barWidth} height={shortH} className="mi-cockpit-drawer__bar-short" />
               </g>
             )
           })}
@@ -235,14 +239,4 @@ function clockTicks(
 /** 悬停浮层里的时刻：`MM-DD HH:mm`（时区跟读者；年份与时区在段头写一次就够）。 */
 function formatBucketText(instant: string, formatTime: (value: string, precision?: 'minute' | 'second') => string): string {
   return formatTime(instant, 'minute')
-}
-
-/** 轴上「好看」的值：1 / 2 / 5 × 10^k 里第一个不小于给定值的。 */
-function niceCeil(value: number): number {
-  if (!Number.isFinite(value) || !(value > 0)) return 1
-  const magnitude = 10 ** Math.floor(Math.log10(value))
-  for (const factor of [1, 2, 5, 10] as const) {
-    if (value <= factor * magnitude) return factor * magnitude
-  }
-  return 10 * magnitude
 }
