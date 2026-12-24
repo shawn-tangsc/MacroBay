@@ -22,6 +22,7 @@ import {
   type SquareHotTopicsRunResult
 } from '../square-hot-topics/squareHotTopicsCollector'
 import {
+  createMarketInfoDecisionNotifier,
   notifyDecidedNewTopicsAfterMarketInfo,
   recordNewTopicsOnCapture
 } from '../square-hot-topics/hotTopicsNewArrivalNotice'
@@ -245,12 +246,19 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
     process: async () => {
       const log = (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) =>
         input.log?.(level, message, fields)
+      // 两阶段分类：market-info 一问判完立即写账本并推手机，不等其余分类问/解读/ worthy/lead。
+      const marketInfoNotifier = createMarketInfoDecisionNotifier({
+        store: squareHotTopicsStore,
+        ...(input.submitNotification === undefined ? {} : { submit: input.submitNotification }),
+        log
+      })
       const processed = await runSquareHotTopicsClassificationWithNotice(
         () => processSquareHotTopicsBatch({
           store: squareHotTopicsStore,
           askAgent,
           now: () => new Date().toISOString(),
-          log
+          log,
+          onMarketInfoDecided: marketInfoNotifier
         }),
         notifyNewTopicsAfterMarketInfo
       )
