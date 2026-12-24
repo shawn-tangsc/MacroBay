@@ -458,7 +458,7 @@
    flex 分摊给舆情流水与博主帖（内部滚动），热点 auto 不动，详情仍 620px。1080/1036×1920 也命中；
    1440/1280 三栏与 ≤640 单列不命中。 */
 @container (min-width:641px) and (max-width:1240px){
-  .mi-bazaar .app{height:auto;min-height:100cqh;grid-template-rows:56px auto}
+  .mi-bazaar .app{height:auto;min-height:100cqh;grid-template-rows:56px auto;align-content:start}
   .mi-bazaar .main{height:auto;min-height:0;grid-template-rows:auto 620px}
   .mi-bazaar .mid{height:0;min-height:100%}
 }

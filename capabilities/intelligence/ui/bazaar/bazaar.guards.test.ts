@@ -250,7 +250,8 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(css).not.toContain('@container (min-width:641px) and (max-width:1240px) and (max-height:1560px)')
     // 舞台与中列同行同高对 641–1240 的所有高度生效（不再带 max-height 限制；1080×1920 也命中）。
     const short = cssBlock(css, '@container (min-width:641px) and (max-width:1240px)')
-    expect(short).toContain('.mi-bazaar .app{height:auto;min-height:100cqh;grid-template-rows:56px auto}')
+    expect(short).toContain('.mi-bazaar .app{height:auto;min-height:100cqh;grid-template-rows:56px auto;align-content:start}')
+    expect(short).toContain('align-content:start')
     expect(short).toContain('.mi-bazaar .main{height:auto;min-height:0;grid-template-rows:auto 620px}')
     expect(short).toContain('.mi-bazaar .mid{height:0;min-height:100%}')
     expect(short).not.toContain('max-height')
