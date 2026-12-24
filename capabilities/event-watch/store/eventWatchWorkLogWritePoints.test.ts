@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { configureWorkRecordRuntime } from '@platform/agent-hall'
+import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
+import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 import { resetWorkRecordRuntimeForTests } from '@platform/agent-hall/runtime/records'
 import type { WorkRecordStorePort } from '@platform/agent-hall'
 
@@ -21,6 +23,14 @@ type StoredRow = Readonly<Record<string, unknown>> & Readonly<{
 
 let rows: StoredRow[] = []
 let appended: StoredRow[] = []
+
+configureHallStreamTextResolvers({
+  productOrSentiment: (_language, key, params) =>
+    key.endsWith('.calendarBroadcast') ? `日历播报 · ${String(params?.object ?? '')}` : key,
+  product: (_language, key, params) =>
+    key.endsWith('.hall.stream.line') ? `${String(params?.title ?? '')} · ${String(params?.result ?? '')}`
+      : key.endsWith('.status.succeeded') ? '已完成' : key.endsWith('.status.failed') ? '失败' : key
+})
 
 /** 平台 `WorkRecordStorePort` 的内存替身：版本由底层 append 落，幂等按 (workKey, occurredAt)。 */
 function installStore(): void {
@@ -45,6 +55,7 @@ function installStore(): void {
 beforeEach(() => {
   rows = []
   appended = []
+  resetHallStreamForTests()
   installStore()
 })
 
@@ -75,49 +86,33 @@ describe('W5 播报 / 条目补记', () => {
     })
   })
 
-  it('播报实时写一次；同链已有行即跳过；失败行状态随事件落库', () => {
+  it('播报只写 ZSH 流水：不进工作记录/任务列表，失败词单独标红', () => {
     expect(eventWatchWorkLogWritePoints.broadcastSaved({
       batchId: 'batch-1', occurredAt: '2026-12-20T12:00:00.000Z', titleParams: { object: 'CPI' }
     })).toBe(true)
-    expect(eventWatchWorkLogWritePoints.broadcastSaved({
-      batchId: 'batch-1', occurredAt: '2026-12-20T12:00:00.000Z'
-    })).toBe(false)
     expect(eventWatchWorkLogWritePoints.broadcastSaved({
       batchId: 'batch-2', occurredAt: '2026-12-20T12:05:00.000Z', failureCode: 'channel-unreachable'
     })).toBe(true)
-    expect(appended).toHaveLength(2)
-    expect(appended[0]).toMatchObject({
-      workKey: 'broadcast:batch-1', actorKey: 'zodiac-ox', event: 'finish',
-      titleKey: eventWatchActorDeclaration.titleKeys.find(key => key.endsWith('.calendarBroadcast')),
-      moduleId: CALENDAR_PRODUCT_ID, revision: 1
-    })
-    expect(appended[1]).toMatchObject({
-      workKey: 'broadcast:batch-2', event: 'fail',
-      detailRef: { broadcast: 'batch-2', failureCode: 'channel-unreachable' }, revision: 1
-    })
+    expect(appended, '播报不进殿里的任务列表').toHaveLength(0)
+    const lines = readHallLines()
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toMatchObject({ actorKey: 'zodiac-ox' })
+    expect(lines[0]!.text).toContain('日历播报 · CPI')
+    expect(lines[0]!.text).toContain('已完成')
+    expect(lines[1]!.text).toContain('失败')
   })
 
-  it('启动对账补记条目：已有行不补、缺的补并返回补了几条', () => {
+  it('启动对账不再把历史播报补进工作记录或 ZSH 流水', () => {
     expect(eventWatchWorkLogWritePoints.broadcastSaved({
       batchId: 'batch-1', occurredAt: '2026-12-20T12:00:00.000Z', titleParams: { object: 'CPI' }
     })).toBe(true)
+    expect(readHallLines()).toHaveLength(1)
     const written = eventWatchWorkLogWritePoints.backfillBusinessRows('broadcast', [
-      { key: 'batch-1', occurredAt: '2026-12-20T12:00:00.000Z' },
-      {
-        key: 'batch-2', occurredAt: '2026-12-20T12:05:00.000Z', failureCode: 'channel-unreachable',
-        content: { titleParams: { object: '非农' }, payload: { summary: '预期 18 万 · 待公布' } }
-      }
+      { key: 'batch-2', occurredAt: '2026-12-20T12:05:00.000Z', content: { titleParams: { object: '非农' } } }
     ])
-    expect(written).toBe(1)
-    expect(appended).toHaveLength(2)
-    expect(appended[1]).toMatchObject({
-      workKey: 'broadcast:batch-2', event: 'fail', titleParams: { object: '非农' },
-      payload: { summary: '预期 18 万 · 待公布' }, revision: 1
-    })
-    // 再跑一次对账不再追加。
-    expect(eventWatchWorkLogWritePoints.backfillBusinessRows('broadcast', [
-      { key: 'batch-2', occurredAt: '2026-12-20T12:05:00.000Z' }
-    ])).toBe(0)
+    expect(written).toBe(0)
+    expect(appended).toHaveLength(0)
+    expect(readHallLines()).toHaveLength(1)
   })
 })
 

@@ -1,5 +1,5 @@
 import type { WorkRecordInput } from '@platform/agent-hall'
-import { hasWorkRecord, recordLateWork, withWorkLogActivity } from '@platform/agent-hall'
+import { appendWorkLogStreamLine, recordLateWork } from '@platform/agent-hall'
 
 import { CALENDAR_PRODUCT_ID } from '../application/eventWatchIdentity'
 import { eventWatchActorDeclaration } from '../contracts/workLogActorDeclaration'
@@ -9,8 +9,8 @@ import { webBackfillObjectOf, webBackfillSummaryOf, type InterpretationInput, ty
  * W5 / W7 / W8 能力侧写点端口（§9.6 / §4.1.15）：内容与 actor `zodiac-ox` 归 event-watch，
  * 版本、幂等、冲突重试、跨库事后补由平台 `@platform/agent-hall` 公共 API 负责。
  *
- * - `eventWatchWorkLogWritePoints.broadcastSaved` / `backfillBusinessRows('broadcast', …)`：W5 播报 +
- *   启动对账补记「条目」；
+ * - `eventWatchWorkLogWritePoints.broadcastSaved`：W5 播报只写 ZSH 流水，不进工作记录/任务列表（用户
+ *   2026-12-25：播报不经过 AI）；`backfillBusinessRows('broadcast', …)` 不再补记（ZSH 流水是进程内存）；
  * - `webBackfillRecorded`：W7 上网取证；
  * - `interpretationRecorded`：W8 发布解读出稿。
  *
@@ -148,46 +148,28 @@ export type EventWatchWorkLogWritePoints = Readonly<{
 }>
 
 export const eventWatchWorkLogWritePoints: EventWatchWorkLogWritePoints = Object.freeze({
+  /**
+   * 日历播报不经过 AI：**只写 ZSH 流水一行，不写殿的工作记录/任务列表**（用户 2026-12-25）。
+   * 播报本身照旧先落 `mi_calendar_broadcast_log`；这里只把给人看的那一行送进 zsh 流水。
+   */
   broadcastSaved: (entry) => {
     const input = buildEventWatchBroadcastWorkRecord(entry)
     if (input === undefined) return false
-    return withWorkLogActivity({ actorKey: 'zodiac-ox', workKey: input.workKey, step: 'notifying' }, () => {
-      try {
-        // 旧写点口径：这条播报链已有任何一行就跳过（补记与实时同 key），不只按同一时刻判重。
-        if (hasWorkRecord(input.workKey)) return false
-        return recordLateWork(input).state === 'written'
-      } catch (error) {
-        console.warn('MI_WORK_LOG_APPEND_FAILED', { workKey: input.workKey, message: failureMessageOf(error) })
-        return false
-      }
-    })
-  },
-  backfillBusinessRows: (kind, entries, window) => {
-    void kind
-    let written = 0
-    for (const entry of entries) {
-      const input = buildEventWatchBroadcastWorkRecord({
-        batchId: entry.key,
-        occurredAt: entry.occurredAt,
-        ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }),
-        ...(entry.content?.titleParams === undefined ? {} : { titleParams: entry.content.titleParams }),
-        ...(entry.content?.payload === undefined ? {} : { payload: entry.content.payload })
+    try {
+      appendWorkLogStreamLine({
+        actorKey: input.actorId,
+        titleKey: input.titleKey,
+        ...(input.titleParams === undefined ? {} : { titleParams: input.titleParams }),
+        status: entry.failureCode === undefined ? 'succeeded' : 'failed'
       })
-      if (input === undefined) continue
-      try {
-        if (hasWorkRecord(input.workKey)) continue
-        if (recordLateWork(input).state === 'written') written += 1
-      } catch (error) {
-        console.warn('MI_WORK_LOG_APPEND_FAILED', { workKey: input.workKey, message: failureMessageOf(error) })
-      }
+      return true
+    } catch (error) {
+      console.warn('MI_WORK_LOG_APPEND_FAILED', { workKey: input.workKey, message: failureMessageOf(error) })
+      return false
     }
-    if (window !== undefined && window.scanned >= window.limit) {
-      console.warn('MI_WORK_LOG_BACKFILL_WINDOW_REACHED', {
-        kind: 'broadcast', scanned: window.scanned, limit: window.limit, oldestAt: window.oldestAt ?? null
-      })
-    }
-    return written
   },
+  /** ZSH 流水只在进程内保存，启动不需要也不该把历史播报重新灌进流水（会重复刷屏）。 */
+  backfillBusinessRows: () => 0,
   webBackfillRecorded: (input) => writeLateRecord(buildEventWatchWebBackfillWorkRecord(input)),
   interpretationRecorded: (input) => writeLateRecord(buildEventWatchInterpretationWorkRecord(input))
 })

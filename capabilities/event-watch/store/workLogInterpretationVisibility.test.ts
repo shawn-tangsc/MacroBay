@@ -90,14 +90,14 @@ describe('W8 解读行：可汇报过滤下仍看得见', () => {
     h.database.close()
   })
 
-  it('三条不许串：播报仍是 calendarBroadcast、取证仍是 webBackfill', () => {
+  it('播报不进任务列表；取证与解读仍各用各的标题键', () => {
     const h = harness()
     h.points.broadcastSaved({ batchId: 'b-1', occurredAt: T0, titleParams: { object: 'CPI 年率' } })
     h.points.webBackfillRecorded({ action: 'consensus', objectKey: 'US|US.CPI.NSA.YOY|2026-11',
       occurredAt: T0, state: 'done', domain: 'bea.gov' })
     h.points.interpretationRecorded({ eventKey: 'uuid-1', dataKey: 'k', occurredAt: T0, object: 'CPI 年率 · 2026-11 期' })
     const byKind = new Map(h.workLog.list({ limit: 10 }).items.map((item) => [item.workKey.split(':')[0]!, item.titleKey]))
-    expect(byKind.get('broadcast')).toContain('calendarBroadcast')
+    expect(byKind.get('broadcast'), '播报不经过 AI，只进 ZSH 流水').toBeUndefined()
     expect(byKind.get('web-backfill')).toContain('webBackfill')
     expect(byKind.get('interpretation')).toContain('interpretation')
     h.database.close()
