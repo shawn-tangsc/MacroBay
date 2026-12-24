@@ -14,7 +14,7 @@ import type {
   WorkLogListQueryInput,
   WorkLogPage
 } from '@platform/agent-hall/read/workLogShapes'
-import type { HallLine } from '@platform/agent-hall/runtime/hallStreamLog'
+import type { HallLine, HallStreamPage, HallStreamQuery } from '@platform/agent-hall/runtime/hallStreamLog'
 
 export type AgentHallIpcHost = Readonly<{
   list: (input?: unknown) => Promise<unknown>
@@ -23,7 +23,7 @@ export type AgentHallIpcHost = Readonly<{
   statusSummary: () => Promise<unknown>
   completeness: (input?: unknown) => Promise<unknown>
   projection: () => Promise<unknown>
-  stream: () => Promise<unknown>
+  stream: (input?: unknown) => Promise<unknown>
   copy: (input?: unknown) => Promise<unknown>
   onAppended: (handler: (payload: unknown) => void) => () => void
   onActivity: (handler: (payload: unknown) => void) => () => void
@@ -67,11 +67,27 @@ export type AgentHallClient = Readonly<{
   projection: () => Promise<AgentHallProjection>
   /** zsh 内存流水（§9.5）：最近最多 100 条。 */
   stream: () => Promise<readonly HallLine[]>
+  /** zsh 落盘日志分页读口：初始最近 100 条，beforeSeq 向前翻、afterSeq 取增量。 */
+  streamPage?: (input?: HallStreamQuery) => Promise<HallStreamPage>
   /** 产品文案批量解析（§11.1.2 ⑦）；端口未注册/读不到回全 null，**不印键名**。 */
   copy: (input: Readonly<{ language: 'zh-CN' | 'en-US'; requests: readonly AgentHallCopyRequest[] }>) => Promise<readonly (string | null)[]>
 }>
 
 export function createAgentHallClient(host: AgentHallIpcHost = defaultHost()): AgentHallClient {
+  const streamPage = async (input?: HallStreamQuery): Promise<HallStreamPage> => {
+    const raw = await host.stream(input)
+    const envelope = raw as Record<string, unknown> | null
+    if (envelope === null || typeof envelope !== 'object' || envelope.state !== 'available') {
+      throw new Error(`agent-hall-unavailable:${String((envelope as Record<string, unknown> | null)?.reasonCode ?? 'unknown')}`)
+    }
+    return {
+      lines: envelope.lines as readonly HallLine[],
+      nextBeforeSeq: typeof envelope.nextBeforeSeq === 'number' ? envelope.nextBeforeSeq : null,
+      nextAfterSeq: typeof envelope.nextAfterSeq === 'number' ? envelope.nextAfterSeq : null,
+      hasMoreBefore: envelope.hasMoreBefore === true,
+      hasMoreAfter: envelope.hasMoreAfter === true
+    }
+  }
   return Object.freeze({
     list: async (input) => unwrap<WorkLogPage>(await host.list(input), 'page'),
     detail: async (workKey) => unwrap<WorkLogDetail>(await host.detail(workKey), 'detail'),
@@ -79,7 +95,8 @@ export function createAgentHallClient(host: AgentHallIpcHost = defaultHost()): A
     statusSummary: async () => unwrap<readonly WorkLogActorStatus[]>(await host.statusSummary(), 'actors'),
     completeness: async (input) => unwrap<WorkLogCompletenessReport>(await host.completeness(input), 'report'),
     projection: async () => unwrap<AgentHallProjection>(await host.projection(), 'projection'),
-    stream: async () => unwrap<readonly HallLine[]>(await host.stream(), 'lines'),
+    stream: async () => (await streamPage()).lines,
+    streamPage,
     copy: async (input) => {
       if (input.requests.length === 0) return []
       try {
@@ -102,6 +119,8 @@ export type AgentHallLivePorts = Readonly<{
   list: AgentHallClient['list']
   detail: AgentHallClient['detail']
   stream: AgentHallClient['stream']
+  /** 分页读口；缺省（旧假端口）时首页只显示 `stream()` 的最近 100 条。 */
+  streamPage?: AgentHallClient['streamPage']
   copy: AgentHallClient['copy']
   projection: AgentHallClient['projection']
   statusSummary: AgentHallClient['statusSummary']
@@ -120,6 +139,7 @@ export function createAgentHallLivePorts(
     list: client.list,
     detail: client.detail,
     stream: client.stream,
+    streamPage: client.streamPage,
     copy: client.copy,
     projection: client.projection,
     statusSummary: client.statusSummary,

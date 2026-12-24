@@ -10,7 +10,7 @@ import { currentAgentHallReadPorts } from '../../../agent-hall/contracts/readPor
 import { currentHallRecordVerdictPort } from '../../../agent-hall/contracts/verdict'
 import { parseAgentHallListInput } from '../../../agent-hall/read/workLogListRequest'
 import { applyHallVerdictsOnDetail, applyHallVerdictsOnPage } from '../../../agent-hall/read/workLogVerdict'
-import { readHallLines } from '../../../agent-hall/runtime/hallStreamLog'
+import { parseHallStreamQuery, readHallStreamPage } from '../../../agent-hall/runtime/hallStreamLog'
 import {
   currentAgentHallCopyPort,
   parseAgentHallCopyInput,
@@ -86,8 +86,17 @@ export function registerAgentHallIpc(ipc: IpcMain): void {
     }
   })
 
-  // zsh 监听帧（§9.5）：纯内存流水，只读最近最多 100 条；不落库、不猜库。
-  ipc.handle(IpcChannels.agentHallStream, () => ({ state: 'available', lines: readHallLines() }))
+  // zsh 流水：24h 落盘日志分页读口（初始最近 100 条，beforeSeq 向前翻、afterSeq 取增量）。
+  // 读失败返回 unavailable（与「确实为空」分开），不猜库。
+  ipc.handle(IpcChannels.agentHallStream, (_event: IpcMainInvokeEvent, payload: unknown) => {
+    const query = parseHallStreamQuery(payload)
+    if (query === null) return { state: 'rejected', reasonCode: 'request-invalid' }
+    try {
+      return { state: 'available', ...readHallStreamPage(query) }
+    } catch {
+      return { state: 'unavailable', reasonCode: 'agent-hall-stream-unreadable' }
+    }
+  })
 
   // 产品文案批量解析（§11.1.2 ⑦）：端口由产品装配期注册；解不出回 null，不印键名。
   ipc.handle(IpcChannels.agentHallCopy, (_event: IpcMainInvokeEvent, payload: unknown) => {

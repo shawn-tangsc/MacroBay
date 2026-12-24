@@ -192,14 +192,23 @@ export {
   HALL_LINE_PART_KINDS,
   HALL_STREAM_COALESCE_MS,
   HALL_STREAM_LIMIT,
+  HALL_STREAM_LOG_FILE_NAME,
+  HALL_STREAM_PAGE_SIZE,
+  HALL_STREAM_RETENTION_MS,
   HALL_STREAM_TEXT_LIMIT,
   appendHallLine,
+  configureHallStreamLog,
   hallLinePartsWithFailure,
+  parseHallStreamQuery,
   readHallLines,
+  readHallStreamPage,
   sanitizeHallLineText,
   type HallLine,
   type HallLinePart,
-  type HallLinePartKind
+  type HallLinePartKind,
+  type HallStreamLog,
+  type HallStreamPage,
+  type HallStreamQuery
 } from './runtime/hallStreamLog'
 export { applyHallVerdictsOnDetail, applyHallVerdictsOnPage } from './read/workLogVerdict'
 export { parseAgentHallListInput } from './read/workLogListRequest'

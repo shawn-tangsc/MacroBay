@@ -3,6 +3,9 @@
  * list/detail 带出产品账给的通用 `statusChip` / `statusConflict`；投影走名册/声明/duty。
  */
 import type { IpcMain } from 'electron'
+import { mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { beforeEach, describe, expect, it } from 'vitest'
 
@@ -23,7 +26,7 @@ import {
   resetHallRecordVerdictPortForTests
 } from '../../../agent-hall/contracts/verdict'
 import type { WorkLogDetail, WorkLogPage } from '../../../agent-hall/read/workLogShapes'
-import { appendHallLine, resetHallStreamForTests } from '../../../agent-hall/runtime/hallStreamLog'
+import { appendHallLine, configureHallStreamLog, resetHallStreamForTests } from '../../../agent-hall/runtime/hallStreamLog'
 import { IpcChannels } from '../../ipc/channels'
 import { registerAgentHallIpc } from './agentHallIpc'
 
@@ -76,15 +79,44 @@ describe('agentHall.* 平台通道', () => {
     expect(handlers.get(IpcChannels.agentHallCompleteness)!({}, undefined)).toEqual({ state: 'unavailable', reasonCode: 'agent-hall-read-unconfigured' })
   })
 
-  it('stream：只读内存流水（最近最多 100 条），空缓冲也是 available + 空数组', () => {
+  it('stream：初始最近 100 条并带分页游标；空缓冲也是 available + 空数组', () => {
     const handlers = installIpc()
     const stream = handlers.get(IpcChannels.agentHallStream)!
-    expect(stream({})).toEqual({ state: 'available', lines: [] })
+    expect(stream({})).toEqual({
+      state: 'available', lines: [], nextBeforeSeq: null, nextAfterSeq: null,
+      hasMoreBefore: false, hasMoreAfter: false
+    })
     appendHallLine({ text: 'line-1' })
     expect(stream({})).toEqual({
       state: 'available',
-      lines: [expect.objectContaining({ seq: 1, text: 'line-1' })]
+      lines: [expect.objectContaining({ seq: 1, text: 'line-1' })],
+      nextBeforeSeq: null, nextAfterSeq: null, hasMoreBefore: false, hasMoreAfter: false
     })
+  })
+
+  it('stream：beforeSeq 向前翻页；非法请求 rejected；读失败 unavailable（与空分开）', () => {
+    const handlers = installIpc()
+    const stream = handlers.get(IpcChannels.agentHallStream)!
+    for (let index = 1; index <= 150; index += 1) appendHallLine({ text: `line-${index}` })
+    const first = stream({}) as { lines: Array<{ seq: number }>; nextBeforeSeq: number | null; hasMoreBefore: boolean }
+    expect(first.lines).toHaveLength(100)
+    expect(first.lines[0]!.seq).toBe(51)
+    expect(first.nextBeforeSeq).toBe(51)
+    expect(first.hasMoreBefore).toBe(true)
+    const older = stream({}, { beforeSeq: 51 }) as { lines: Array<{ seq: number }>; hasMoreBefore: boolean }
+    expect(older.lines[0]!.seq).toBe(1)
+    expect(older.lines).toHaveLength(50)
+    expect(older.hasMoreBefore).toBe(false)
+    expect(stream({}, { beforeSeq: 'bad' })).toEqual({ state: 'rejected', reasonCode: 'request-invalid' })
+    expect(stream({}, { beforeSeq: 1, afterSeq: 1 })).toEqual({ state: 'rejected', reasonCode: 'request-invalid' })
+
+    resetHallStreamForTests()
+    const dir = join(tmpdir(), `hall-stream-ipc-${Date.now()}`)
+    mkdirSync(dir, { recursive: true })
+    configureHallStreamLog({ filePath: dir, log: () => undefined })
+    // 目录路径不可读：read 抛错 → IPC 返回 unavailable，不伪装成空数组。
+    const unreadable = stream({})
+    expect(unreadable).toMatchObject({ state: 'unavailable', reasonCode: 'agent-hall-stream-unreadable' })
   })
 
   it('copy：端口未注册 unavailable（首页据此不印键名）；注册后批量解析、解不出 null；坏请求 rejected', () => {

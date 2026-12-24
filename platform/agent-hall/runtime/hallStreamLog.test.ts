@@ -1,27 +1,31 @@
-/**
- * zsh 监听帧（§9.5）：纯内存环形缓冲、上限 100 丢最旧、进程内 seq 从 1、退出即空；
- * 写入口只在 appendHallLine 里做一次脱敏与截断；推送合并节流；不落库不建表不迁移；
- * 常量与 workLogPolicy 互不引用。
- */
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { registerAgentHallEventSender, type AgentHallStreamPayload } from './events'
 import {
   HALL_STREAM_COALESCE_MS,
   HALL_STREAM_LIMIT,
+  HALL_STREAM_RETENTION_MS,
   HALL_STREAM_TEXT_LIMIT,
   appendHallLine,
+  configureHallStreamLog,
   readHallLines,
+  readHallStreamPage,
   resetHallStreamForTests,
   sanitizeHallLineText
 } from './hallStreamLog'
 
-const REPO_ROOT = join(import.meta.dirname, '../../..')
-
 const events: Array<{ event: string; payload: unknown }> = []
+const temps: string[] = []
+
+function tempLogPath(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'hall-stream-'))
+  temps.push(dir)
+  return join(dir, 'logs', 'zodiac-bus.log')
+}
 
 beforeEach(() => {
   resetHallStreamForTests()
@@ -32,34 +36,187 @@ beforeEach(() => {
 afterEach(() => {
   registerAgentHallEventSender(undefined)
   resetHallStreamForTests()
+  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-describe('zsh 内存流水（§9.5）', () => {
-  it('连写 101 条只留最近 100 条：最旧不在、seq 进程内从 1 自增', () => {
-    expect(HALL_STREAM_LIMIT).toBe(100)
-    for (let index = 1; index <= 101; index += 1) {
-      const line = appendHallLine({ text: `line-${index}` })
-      expect(line.seq).toBe(index)
-      expect(Number.isFinite(Date.parse(line.at))).toBe(true)
-    }
-    const lines = readHallLines()
-    expect(lines).toHaveLength(100)
-    expect(lines[0]!.seq).toBe(2)
-    expect(lines[0]!.text).toBe('line-2')
-    expect(lines.at(-1)!.seq).toBe(101)
-    expect(lines.some((line) => line.seq === 1)).toBe(false)
-    expect(lines.map((line) => line.seq)).toEqual(Array.from({ length: 100 }, (_, i) => i + 2))
+describe('zsh 流水（落盘 + 24h 保留）', () => {
+  it('写入即落盘：脱敏/截断后的整行（含 parts/roleColor/actorKey/routine/at）可还原', () => {
+    const path = tempLogPath()
+    configureHallStreamLog({ filePath: path })
+    const line = appendHallLine({
+      text: '子鼠 · 行情观察 · 失败',
+      parts: [{ kind: 'title', text: '子鼠 · 行情观察 · ' }, { kind: 'failure', text: '失败' }],
+      roleColor: 'sky',
+      actorKey: 'zodiac-rat'
+    })
+    appendHallLine({ text: '申猴 · 定时采集 · 完成', routine: true })
+    const fileLines = readFileSync(path, 'utf8').trim().split('\n').map((row) => JSON.parse(row) as Record<string, unknown>)
+    expect(fileLines).toHaveLength(2)
+    expect(fileLines[0]).toMatchObject({
+      seq: line.seq, text: line.text, roleColor: 'sky', actorKey: 'zodiac-rat',
+      parts: [{ kind: 'title', text: '子鼠 · 行情观察 · ' }, { kind: 'failure', text: '失败' }]
+    })
+    expect(Number.isFinite(Date.parse(String(fileLines[0]!.at)))).toBe(true)
+    expect(fileLines[1]!.routine).toBe(true)
   })
 
-  it('重启（新模块实例）缓冲为空、seq 从 1 重来', async () => {
+  it('凭据/正文不进文件：落盘的是脱敏且截断后的文本', () => {
+    const path = tempLogPath()
+    configureHallStreamLog({ filePath: path })
+    appendHallLine({ text: 'Authorization: Bearer abc.def token=super-secret sk-live12345678 ' + '正文'.repeat(150) })
+    const raw = readFileSync(path, 'utf8')
+    expect(raw).not.toContain('abc.def')
+    expect(raw).not.toContain('super-secret')
+    expect(raw).not.toContain('sk-live12345678')
+    const stored = JSON.parse(raw.trim()) as { text: string }
+    expect(stored.text.length).toBeLessThanOrEqual(HALL_STREAM_TEXT_LIMIT)
+    expect(stored.text.endsWith('…')).toBe(true)
+    expect(raw).toContain('[redacted]')
+    expect(raw.length).toBeLessThan(HALL_STREAM_TEXT_LIMIT * 4)
+  })
+
+  it('连写 101 条：读口按页只给最近 100 条，seq 从 1 自增', () => {
+    configureHallStreamLog({ filePath: tempLogPath() })
+    for (let index = 1; index <= 101; index += 1) {
+      expect(appendHallLine({ text: `line-${index}` }).seq).toBe(index)
+    }
+    const lines = readHallLines()
+    expect(lines).toHaveLength(HALL_STREAM_LIMIT)
+    expect(lines[0]!.seq).toBe(2)
+    expect(lines.at(-1)!.seq).toBe(101)
+  })
+
+  it('重启后读回最近 24h 已落盘行，seq 接着旧最大号继续（不撞号）', () => {
+    const path = tempLogPath()
+    configureHallStreamLog({ filePath: path })
     appendHallLine({ text: 'before restart' })
-    expect(readHallLines()).toHaveLength(1)
-    vi.resetModules()
-    const fresh = await import('./hallStreamLog')
-    expect(fresh.readHallLines()).toEqual([])
-    expect(fresh.appendHallLine({ text: 'after restart' }).seq).toBe(1)
-    expect(fresh.readHallLines()).toHaveLength(1)
-    fresh.resetHallStreamForTests()
+    resetHallStreamForTests()
+    configureHallStreamLog({ filePath: path })
+    const lines = readHallLines()
+    expect(lines).toHaveLength(1)
+    expect(lines[0]!.text).toBe('before restart')
+    expect(appendHallLine({ text: 'after restart' }).seq).toBe(2)
+  })
+
+  it('24h 截止清理：启动/读取时清掉伪造旧行并重写文件', () => {
+    const path = tempLogPath()
+    mkdirSync(join(path, '..'), { recursive: true })
+    const now = Date.parse('2026-12-25T12:00:00.000Z')
+    const old = { seq: 1, at: new Date(now - HALL_STREAM_RETENTION_MS - 1000).toISOString(), text: 'old' }
+    const fresh = { seq: 2, at: new Date(now - 60_000).toISOString(), text: 'fresh' }
+    writeFileSync(path, `${JSON.stringify(old)}\n${JSON.stringify(fresh)}\n`, 'utf8')
+    configureHallStreamLog({ filePath: path, now: () => now })
+    expect(readHallLines().map((line) => line.text)).toEqual(['fresh'])
+    const after = readFileSync(path, 'utf8')
+    expect(after).not.toContain('"old"')
+    expect(after).toContain('"fresh"')
+  })
+
+  it('写入时也清掉超过 24h 的旧行：文件不无限增长', () => {
+    const path = tempLogPath()
+    mkdirSync(join(path, '..'), { recursive: true })
+    let now = Date.parse('2026-12-25T12:00:00.000Z')
+    const old = { seq: 1, at: new Date(now - HALL_STREAM_RETENTION_MS - 1000).toISOString(), text: 'old' }
+    writeFileSync(path, `${JSON.stringify(old)}\n`, 'utf8')
+    configureHallStreamLog({ filePath: path, now: () => now })
+    now += 1000
+    appendHallLine({ text: 'new' })
+    const after = readFileSync(path, 'utf8')
+    expect(after).not.toContain('"old"')
+    expect(after).toContain('"new"')
+    expect(readHallLines().map((line) => line.text)).toEqual(['new'])
+  })
+
+  it('读失败与空分开：路径不可读时抛错（不伪装成空）', () => {
+    const path = tempLogPath()
+    mkdirSync(path, { recursive: true })
+    configureHallStreamLog({ filePath: path, log: () => undefined })
+    expect(() => readHallStreamPage()).toThrow()
+    expect(() => readHallLines()).toThrow()
+  })
+
+  it('写失败不阻塞主流程：只记具名日志，内存行仍返回', () => {
+    const logs: Array<{ level: string; event: string; fields: Record<string, unknown> }> = []
+    const dir = mkdtempSync(join(tmpdir(), 'hall-stream-ro-'))
+    temps.push(dir)
+    chmodSync(dir, 0o555)
+    configureHallStreamLog({
+      filePath: join(dir, 'zodiac-bus.log'),
+      log: (level, event, fields) => logs.push({ level, event, fields })
+    })
+    const line = appendHallLine({ text: 'still works' })
+    expect(line.text).toBe('still works')
+    expect(logs.some((entry) => entry.event === 'hall-stream-write-failed')).toBe(true)
+    expect(readHallLines().map((entry) => entry.text)).toEqual(['still works'])
+  })
+
+  it('分页：初始最近 100 条，beforeSeq 每次向前 100 条，到最早边界停', () => {
+    const now = Date.parse('2026-12-25T12:00:00.000Z')
+    configureHallStreamLog({ filePath: tempLogPath(), now: () => now })
+    for (let index = 1; index <= 250; index += 1) appendHallLine({ text: `line-${index}` })
+
+    const first = readHallStreamPage()
+    expect(first.lines).toHaveLength(100)
+    expect(first.lines[0]!.seq).toBe(151)
+    expect(first.lines.at(-1)!.seq).toBe(250)
+    expect(first.hasMoreBefore).toBe(true)
+    expect(first.nextBeforeSeq).toBe(151)
+
+    const second = readHallStreamPage({ beforeSeq: first.nextBeforeSeq! })
+    expect(second.lines[0]!.seq).toBe(51)
+    expect(second.lines.at(-1)!.seq).toBe(150)
+    expect(second.nextBeforeSeq).toBe(51)
+
+    const third = readHallStreamPage({ beforeSeq: second.nextBeforeSeq! })
+    expect(third.lines[0]!.seq).toBe(1)
+    expect(third.lines.at(-1)!.seq).toBe(50)
+    expect(third.hasMoreBefore).toBe(false)
+    expect(third.nextBeforeSeq).toBeNull()
+  })
+
+  it('实时增量：afterSeq 只取更新行，超过 100 条给 nextAfterSeq 继续取，不重不漏', () => {
+    configureHallStreamLog({ filePath: tempLogPath() })
+    for (let index = 1; index <= 5; index += 1) appendHallLine({ text: `line-${index}` })
+    for (let index = 6; index <= 110; index += 1) appendHallLine({ text: `line-${index}` })
+    const page1 = readHallStreamPage({ afterSeq: 5 })
+    expect(page1.lines[0]!.seq).toBe(6)
+    expect(page1.lines).toHaveLength(100)
+    expect(page1.hasMoreAfter).toBe(true)
+    expect(page1.nextAfterSeq).toBe(105)
+    const page2 = readHallStreamPage({ afterSeq: page1.nextAfterSeq! })
+    expect(page2.lines.map((line) => line.seq)).toEqual([106, 107, 108, 109, 110])
+    expect(page2.hasMoreAfter).toBe(false)
+    expect(page2.nextAfterSeq).toBeNull()
+  })
+
+  it('重启后仍可分页读回，且 24h 外旧行在重启加载时被裁掉', () => {
+    const path = tempLogPath()
+    const now = Date.parse('2026-12-25T12:00:00.000Z')
+    configureHallStreamLog({ filePath: path, now: () => now })
+    for (let index = 1; index <= 150; index += 1) appendHallLine({ text: `line-${index}` })
+    resetHallStreamForTests()
+    configureHallStreamLog({ filePath: path, now: () => now })
+    const first = readHallStreamPage()
+    expect(first.lines[0]!.seq).toBe(51)
+    expect(first.nextBeforeSeq).toBe(51)
+    const older = readHallStreamPage({ beforeSeq: first.nextBeforeSeq! })
+    expect(older.lines[0]!.seq).toBe(1)
+    expect(older.hasMoreBefore).toBe(false)
+  })
+
+  it('推送合并节流：同一批次多条只发一次 `{ maxSeq }`（最新 seq）', async () => {
+    expect(HALL_STREAM_COALESCE_MS).toBeGreaterThan(0)
+    configureHallStreamLog({ filePath: tempLogPath() })
+    appendHallLine({ text: 'a' })
+    appendHallLine({ text: 'b' })
+    appendHallLine({ text: 'c' })
+    expect(events).toEqual([])
+    await new Promise((resolve) => setTimeout(resolve, HALL_STREAM_COALESCE_MS + 20))
+    expect(events).toEqual([{ event: 'stream', payload: { maxSeq: 3 } satisfies AgentHallStreamPayload }])
+    appendHallLine({ text: 'd' })
+    await new Promise((resolve) => setTimeout(resolve, HALL_STREAM_COALESCE_MS + 20))
+    expect(events).toHaveLength(2)
+    expect(events[1]).toEqual({ event: 'stream', payload: { maxSeq: 4 } })
   })
 
   it('写的一刻脱敏：token / 凭据、本机绝对路径、正文换行与超长都洗掉', () => {
@@ -78,77 +235,13 @@ describe('zsh 内存流水（§9.5）', () => {
     expect(line.text.length).toBeLessThanOrEqual(HALL_STREAM_TEXT_LIMIT)
     expect(line.text).toContain('[redacted]')
     expect(line.text).toContain('[path]')
-    // URL 里的 `//` 不是本机路径：不误伤。
     expect(sanitizeHallLineText('GET https://example.com/a/b ok')).toBe('GET https://example.com/a/b ok')
-  })
-
-  it('推送合并节流：同一批次多条只发一次 `{ maxSeq }`（最新 seq）', async () => {
-    expect(HALL_STREAM_COALESCE_MS).toBeGreaterThan(0)
-    appendHallLine({ text: 'a' })
-    appendHallLine({ text: 'b' })
-    appendHallLine({ text: 'c' })
-    expect(events).toEqual([])
-    await new Promise((resolve) => setTimeout(resolve, HALL_STREAM_COALESCE_MS + 20))
-    expect(events).toEqual([{ event: 'stream', payload: { maxSeq: 3 } satisfies AgentHallStreamPayload }])
-    appendHallLine({ text: 'd' })
-    await new Promise((resolve) => setTimeout(resolve, HALL_STREAM_COALESCE_MS + 20))
-    expect(events).toHaveLength(2)
-    expect(events[1]).toEqual({ event: 'stream', payload: { maxSeq: 4 } })
-  })
-
-  it('不落库、不建表、不迁移：实现源码没有文件/SQLite 访问，全仓搜不到 hall_stream 表或流水文件', () => {
-    const source = readFileSync(join(import.meta.dirname, 'hallStreamLog.ts'), 'utf8')
-    for (const forbidden of ['node:fs', 'node:sqlite', 'writeFile', 'readFile', 'DatabaseSync', 'localStorage', 'CREATE TABLE']) {
-      expect(source, `流水实现不许出现 ${forbidden}`).not.toContain(forbidden)
-    }
-
-    const offenders: string[] = []
-    const walk = (dir: string): void => {
-      for (const entry of readdirSync(dir)) {
-        if (entry === 'node_modules' || entry.startsWith('.')) continue
-        const full = join(dir, entry)
-        if (statSync(full).isDirectory()) walk(full)
-        else if (/\.(ts|tsx|mts|cts|json)$/u.test(entry)) {
-          const rel = relative(REPO_ROOT, full)
-          if (rel.endsWith('runtime/hallStreamLog.test.ts')) continue
-          const text = readFileSync(full, 'utf8')
-          if (/hall_stream|[Cc]reateTable.*hall|hall.*[Cc]reateTable/u.test(text)) offenders.push(rel)
-        }
-      }
-    }
-    for (const dir of ['platform', 'apps', 'products']) walk(join(REPO_ROOT, dir))
-    expect(offenders).toEqual([])
-
-    const streamFiles: string[] = []
-    const findFiles = (dir: string): void => {
-      for (const entry of readdirSync(dir)) {
-        if (entry === 'node_modules' || entry.startsWith('.')) continue
-        const full = join(dir, entry)
-        if (statSync(full).isDirectory()) findFiles(full)
-        else if (/hallStream[^/]*\.(ts|tsx)$/u.test(entry)) streamFiles.push(relative(REPO_ROOT, full))
-      }
-    }
-    for (const dir of ['platform', 'apps', 'products']) findFiles(join(REPO_ROOT, dir))
-    expect(streamFiles.sort()).toEqual([
-      'platform/agent-hall/runtime/hallStreamLanguage.ts',
-      'platform/agent-hall/runtime/hallStreamLog.test.ts',
-      'platform/agent-hall/runtime/hallStreamLog.ts'
-    ])
-  })
-
-  it('与 workLogPolicy 互不引用：两边源码互不出现对方常量/模块', () => {
-    const stripComments = (source: string): string =>
-      source.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\/\/.*$/gmu, '')
-    const streamSource = stripComments(readFileSync(join(import.meta.dirname, 'hallStreamLog.ts'), 'utf8'))
-    expect(streamSource).not.toContain('workLogPolicy')
-    expect(streamSource).not.toContain("contracts/workLog")
-    const policySource = stripComments(readFileSync(join(import.meta.dirname, '../contracts/workLog.ts'), 'utf8'))
-    expect(policySource).not.toContain('hallStream')
-    expect(policySource).not.toContain('HALL_STREAM')
   })
 })
 
 describe('zsh 流水分段/角色色/采集标记（2026-12-18 最终版）', () => {
+  beforeEach(() => configureHallStreamLog({ filePath: tempLogPath() }))
+
   it('parts / roleColor / routine 原样存；分段拼回原文', () => {
     const line = appendHallLine({
       text: '子鼠 · 行情观察 · 失败',

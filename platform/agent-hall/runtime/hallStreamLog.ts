@@ -1,13 +1,16 @@
 /**
- * 殿的 zsh 监听帧：**主进程纯内存环形缓冲，不是记录**（设计 §9.5）。
+ * 殿的 zsh 监听帧：**主进程内存缓冲 + 本地 log 落盘（24 小时保留）**。
  *
- * - 上限 `HALL_STREAM_LIMIT = 100`：满了丢最旧；`seq` 进程内从 1 自增，退出应用即空；
- * - 结构只有 `{ seq, at, text, parts?, roleColor?, actorKey?, routine? }`；写入只走 `appendHallLine`；
- * - **写的一刻脱敏一次**：不带 token/凭据、不带本机绝对路径、不带正文（换行抹平 + 截断上限），
- *   读口与推送都读同一份干净内容；
- * - 不落库、不建表、不迁移、不做清理；与 `workLogPolicy` 的保留参数互不引用；
- * - 推送只发 `{ maxSeq }`，按 `HALL_STREAM_COALESCE_MS` 合并节流：同一批多条只发一次。
+ * - 每条在 `appendHallLine` 里脱敏 + 截断一次，然后追加到 `logs/zodiac-bus.log`（JSON Lines）；
+ * - 只保留最近 `HALL_STREAM_RETENTION_MS`（24 小时）：启动加载、读取、写入时都清掉过期行并重写文件；
+ * - `seq` 跨重启单调：加载时取已有最大 seq + 1，新行不会与旧行撞号；
+ * - 读口分页：初始只给最近 100 条（`HALL_STREAM_LIMIT`），`beforeSeq` 向前翻更早、`afterSeq` 取增量；
+ * - 落盘失败只记日志、不阻塞主流程；读失败抛错，由 IPC 转成 unavailable（与「确实为空」分开）；
+ * - 推送只发 `{ maxSeq }`，按 `HALL_STREAM_COALESCE_MS` 合并节流。
  */
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
+
 import { emitAgentHallStream } from './events'
 import {
   HALL_LINE_PART_KINDS,
@@ -19,11 +22,17 @@ import {
 export { HALL_LINE_PART_KINDS, hallLinePartsWithFailure }
 export type { HallLinePart, HallLinePartKind }
 
+/** 一次读口返回的最大行数（分页大小）。 */
 export const HALL_STREAM_LIMIT = 100
+export const HALL_STREAM_PAGE_SIZE = HALL_STREAM_LIMIT
 /** 行文本上限（截断后的长度，含省略号）：正文/长输出不许整段挤进流水。 */
 export const HALL_STREAM_TEXT_LIMIT = 200
 /** 推送合并窗口（约一帧）：同一窗口内多条 append 只发一次 `{ maxSeq }`。 */
 export const HALL_STREAM_COALESCE_MS = 16
+/** 本地 zsh 日志保留期：最多 24 小时，超过删除。 */
+export const HALL_STREAM_RETENTION_MS = 24 * 60 * 60 * 1000
+/** 应用日志目录下的文件名。 */
+export const HALL_STREAM_LOG_FILE_NAME = 'zodiac-bus.log'
 
 export type HallLine = Readonly<{
   seq: number
@@ -39,10 +48,31 @@ export type HallLine = Readonly<{
   routine?: true
 }>
 
+export type HallStreamQuery = Readonly<{
+  /** 向前翻页：取 seq < beforeSeq 的更早一页（最多 limit 条）。 */
+  beforeSeq?: number
+  /** 实时增量：取 seq > afterSeq 的更新行（最多 limit 条）。 */
+  afterSeq?: number
+  /** 页大小，默认/最大 100。 */
+  limit?: number
+}>
+
+export type HallStreamPage = Readonly<{
+  lines: readonly HallLine[]
+  /** 还有更早的行时：把这页最旧 seq 作为 beforeSeq 再取；null＝已到 24h 最早边界。 */
+  nextBeforeSeq: number | null
+  /** 还有更新的行时：把这页最新 seq 作为 afterSeq 再取；null＝没有更多更新行。 */
+  nextAfterSeq: number | null
+  hasMoreBefore: boolean
+  hasMoreAfter: boolean
+}>
+
+export type HallStreamLog = (level: 'info' | 'warn', event: string, fields: Record<string, unknown>) => void
+
 const REDACTED = '[redacted]'
 const PATH_REDACTED = '[path]'
 
-/** 写的一刻脱敏：凭据/token、本机绝对路径、换行与超长正文都不进缓冲。 */
+/** 写的一刻脱敏：凭据/token、本机绝对路径、换行与超长正文都不进缓冲/文件。 */
 export function sanitizeHallLineText(raw: string): string {
   let text = raw.replace(/\r?\n+/gu, ' ').replace(/\s+/gu, ' ').trim()
   // 凭据：Bearer/Basic、key=value、常见 token 前缀与 JWT。
@@ -68,6 +98,15 @@ let lines: HallLine[] = []
 let nextSeq = 1
 let pendingMaxSeq = 0
 let flushTimer: ReturnType<typeof setTimeout> | undefined
+let filePath: string | undefined
+let log: HallStreamLog | undefined
+let nowFn: () => number = () => Date.now()
+let loadError: Error | undefined
+
+function warn(event: string, fields: Record<string, unknown>): void {
+  if (log !== undefined) log('warn', event, fields)
+  else console.warn(JSON.stringify({ marker: event, ...fields }))
+}
 
 function scheduleStreamEvent(seq: number): void {
   pendingMaxSeq = Math.max(pendingMaxSeq, seq)
@@ -100,7 +139,124 @@ function normalizedParts(
   return joined === sanitizedText ? Object.freeze(normalized) : undefined
 }
 
-/** 写入口：唯一；只截断与脱敏，不校验业务、不落库。 */
+function ensureDirectory(): void {
+  if (filePath === undefined) return
+  mkdirSync(dirname(filePath), { recursive: true })
+}
+
+function rewriteFile(): void {
+  if (filePath === undefined) return
+  try {
+    ensureDirectory()
+    const content = lines.map((line) => `${JSON.stringify(line)}\n`).join('')
+    writeFileSync(filePath, content, 'utf8')
+  } catch (error) {
+    warn('hall-stream-write-failed', {
+      stage: 'rewrite',
+      reason: error instanceof Error ? error.message : String(error)
+    })
+  }
+}
+
+function appendFile(line: HallLine): void {
+  if (filePath === undefined) return
+  try {
+    ensureDirectory()
+    appendFileSync(filePath, `${JSON.stringify(line)}\n`, 'utf8')
+  } catch (error) {
+    warn('hall-stream-write-failed', {
+      stage: 'append',
+      reason: error instanceof Error ? error.message : String(error)
+    })
+  }
+}
+
+function lineOf(raw: unknown): HallLine | undefined {
+  if (raw === null || typeof raw !== 'object') return undefined
+  const record = raw as Record<string, unknown>
+  const seq = record.seq
+  const at = record.at
+  const text = record.text
+  if (typeof seq !== 'number' || !Number.isInteger(seq) || seq < 1) return undefined
+  if (typeof at !== 'string' || !Number.isFinite(Date.parse(at))) return undefined
+  if (typeof text !== 'string') return undefined
+  const parts = Array.isArray(record.parts)
+    ? record.parts
+      .filter((part): part is HallLinePart => part !== null && typeof part === 'object'
+        && typeof (part as HallLinePart).kind === 'string'
+        && typeof (part as HallLinePart).text === 'string')
+      .map((part) => Object.freeze({ kind: part.kind, text: part.text }))
+    : undefined
+  return Object.freeze({
+    seq,
+    at,
+    text,
+    ...(parts === undefined || parts.length === 0 ? {} : { parts: Object.freeze(parts) }),
+    ...(typeof record.roleColor === 'string' && record.roleColor !== '' ? { roleColor: record.roleColor } : {}),
+    ...(typeof record.actorKey === 'string' && record.actorKey !== '' ? { actorKey: record.actorKey } : {}),
+    ...(record.routine === true ? { routine: true as const } : {})
+  })
+}
+
+function loadFromDisk(): void {
+  lines = []
+  nextSeq = 1
+  loadError = undefined
+  if (filePath === undefined) return
+  let raw: string
+  try {
+    raw = readFileSync(filePath, 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
+    loadError = error instanceof Error ? error : new Error(String(error))
+    warn('hall-stream-read-failed', { reason: loadError.message })
+    return
+  }
+  let maxSeq = 0
+  for (const rawLine of raw.split('\n')) {
+    if (rawLine.trim() === '') continue
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(rawLine)
+    } catch {
+      loadError = new Error('hall-stream-line-invalid')
+      warn('hall-stream-read-failed', { reason: loadError.message })
+      return
+    }
+    const line = lineOf(parsed)
+    if (line === undefined) {
+      loadError = new Error('hall-stream-line-invalid')
+      warn('hall-stream-read-failed', { reason: loadError.message })
+      return
+    }
+    maxSeq = Math.max(maxSeq, line.seq)
+    lines.push(line)
+  }
+  nextSeq = maxSeq + 1
+  pruneExpired(nowFn())
+}
+
+function pruneExpired(atMs: number): void {
+  const cutoff = atMs - HALL_STREAM_RETENTION_MS
+  const kept = lines.filter((line) => Date.parse(line.at) >= cutoff)
+  if (kept.length === lines.length) return
+  lines = kept
+  rewriteFile()
+}
+
+/** 配置落盘位置（平台装配在启动早期调用一次）；同时加载并裁剪 24h 内已有行。 */
+export function configureHallStreamLog(input: Readonly<{
+  filePath: string
+  log?: HallStreamLog
+  now?: () => number
+}>): void {
+  filePath = input.filePath
+  log = input.log
+  nowFn = input.now ?? (() => Date.now())
+  loadFromDisk()
+}
+
+/** 写入口：唯一；脱敏/截断后追加落盘。落盘失败只记日志，不抛。 */
 export function appendHallLine(input: Readonly<{
   text: string
   parts?: readonly HallLinePart[]
@@ -116,9 +272,11 @@ export function appendHallLine(input: Readonly<{
   const actorKey = typeof input.actorKey === 'string' && input.actorKey.trim() !== ''
     ? input.actorKey.trim()
     : undefined
+  const atMs = nowFn()
+  pruneExpired(atMs)
   const line: HallLine = Object.freeze({
     seq: nextSeq++,
-    at: new Date().toISOString(),
+    at: new Date(atMs).toISOString(),
     text,
     ...(parts === undefined ? {} : { parts }),
     ...(roleColor === undefined ? {} : { roleColor }),
@@ -126,21 +284,79 @@ export function appendHallLine(input: Readonly<{
     ...(input.routine === true ? { routine: true as const } : {})
   })
   lines.push(line)
-  if (lines.length > HALL_STREAM_LIMIT) lines.splice(0, lines.length - HALL_STREAM_LIMIT)
+  appendFile(line)
   scheduleStreamEvent(line.seq)
   return line
 }
 
-/** 读口：最近最多 100 条，按 `seq` 升序（最旧在前）。 */
-export function readHallLines(): readonly HallLine[] {
-  return Object.freeze(lines.slice())
+/** 解析读口查询：返回 null＝请求非法（IPC 转 rejected）。 */
+export function parseHallStreamQuery(payload: unknown): HallStreamQuery | null {
+  if (payload === undefined || payload === null) return {}
+  if (typeof payload !== 'object' || Array.isArray(payload)) return null
+  const record = payload as Record<string, unknown>
+  const before = record.beforeSeq
+  const after = record.afterSeq
+  const limit = record.limit
+  if (before !== undefined && after !== undefined) return null
+  if (before !== undefined && (typeof before !== 'number' || !Number.isInteger(before) || before < 1)) return null
+  if (after !== undefined && (typeof after !== 'number' || !Number.isInteger(after) || after < 0)) return null
+  if (limit !== undefined && (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > HALL_STREAM_PAGE_SIZE)) return null
+  return {
+    ...(before === undefined ? {} : { beforeSeq: before }),
+    ...(after === undefined ? {} : { afterSeq: after }),
+    ...(limit === undefined ? {} : { limit })
+  }
 }
 
-/** 仅供用例：模拟进程重启（缓冲清空、seq 回到 1）并清掉待发的合并推送。 */
+/**
+ * 分页读口（24h 内）：
+ * - 无游标：最近 `limit` 条；`nextBeforeSeq` 非空表示还能向前翻；
+ * - `beforeSeq`：取更早一页（最多 limit 条）；
+ * - `afterSeq`：取更新一页（最多 limit 条），用于实时增量不重不漏。
+ * 读失败抛错；确实为空返回 `lines: []`。
+ */
+export function readHallStreamPage(query: HallStreamQuery = {}): HallStreamPage {
+  if (loadError !== undefined) throw loadError
+  pruneExpired(nowFn())
+  const limit = query.limit ?? HALL_STREAM_PAGE_SIZE
+  if (query.afterSeq !== undefined) {
+    const newer = lines.filter((line) => line.seq > query.afterSeq!)
+    const page = newer.slice(0, limit)
+    const hasMoreAfter = newer.length > limit
+    return Object.freeze({
+      lines: Object.freeze(page),
+      nextBeforeSeq: null,
+      nextAfterSeq: hasMoreAfter ? page.at(-1)?.seq ?? null : null,
+      hasMoreBefore: false,
+      hasMoreAfter
+    })
+  }
+  const candidates = query.beforeSeq === undefined ? lines : lines.filter((line) => line.seq < query.beforeSeq!)
+  const page = candidates.slice(-limit)
+  const hasMoreBefore = candidates.length > limit
+  return Object.freeze({
+    lines: Object.freeze(page),
+    nextBeforeSeq: hasMoreBefore ? page[0]?.seq ?? null : null,
+    nextAfterSeq: null,
+    hasMoreBefore,
+    hasMoreAfter: false
+  })
+}
+
+/** 兼容旧读口：返回最近最多 100 条（24h 内），按 seq 升序。 */
+export function readHallLines(): readonly HallLine[] {
+  return readHallStreamPage({ limit: HALL_STREAM_PAGE_SIZE }).lines
+}
+
+/** 仅供用例：清空内存、seq 与待发推送（不删已落盘文件；重新 configure 可模拟重启读回）。 */
 export function resetHallStreamForTests(): void {
   lines = []
   nextSeq = 1
   pendingMaxSeq = 0
+  filePath = undefined
+  log = undefined
+  nowFn = () => Date.now()
+  loadError = undefined
   if (flushTimer !== undefined) clearTimeout(flushTimer)
   flushTimer = undefined
 }

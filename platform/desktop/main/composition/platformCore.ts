@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { createElectronSecretVault } from '../../../secrets'
 import { redactText } from '../../../secrets/redaction/redactText'
 import { createAppLog, type AppLog } from '../../../observability/logging/appLog'
+import { configureHallStreamLog, HALL_STREAM_LOG_FILE_NAME } from '../../../agent-hall/runtime/hallStreamLog'
 import { createGuardedOpenExternal } from '../openExternalGuard'
 import { createStartupQuietWindow } from '../../../jobs/runtime/startupQuietWindow'
 import { startWorkResultFallback } from './dshWorkFallback'
@@ -145,6 +146,11 @@ const appLog = createAppLog({
   redact: (text) => redactText(text).text
 })
 platformLogRef = appLog
+// zsh 流水落盘：应用日志目录下 24h 滚动文件；落盘/读取失败只记 app.log，不阻塞主流程。
+configureHallStreamLog({
+  filePath: join(userDataPath, 'logs', HALL_STREAM_LOG_FILE_NAME),
+  log: (level, event, fields) => appLog.log(level, event, fields)
+})
 // N2：DSH 用户数据目录迁移必须早于任何读取 DSH 根的装配（下面 startWorkResultFallback 默认开启）。
 // 失败只记具名错误、不抛：旧目录原样保留，回退版本即可继续用；新目录不会被半截数据占住。
 const dshUserDataMigration = migrateLegacyDshUserData({ userDataPath })
