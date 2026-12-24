@@ -1,7 +1,7 @@
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
-import { newsFreshPartEnabled } from '@platform/ai/agent/capabilities/runtime'
+import { freshPartBeforeRunEnabled } from '@platform/ai/agent/capabilities/runtime'
 import type { AnalysisInvocationRuntime, AnalysisInvocationTaskMessageInput } from './invocation'
 import { createAnalysisInvocation } from './invocation'
 
@@ -69,9 +69,8 @@ export function registerAnalysisAuthorForRole(input: Readonly<{
       timeoutMs: input.timeoutMs,
       buildTaskMessages: active.buildTaskMessages,
       ...(allowedTools === undefined ? {} : { allowedTools }),
-      ...(role.zodiacKey === 'news-sentiment' && newsFreshPartEnabled(globalThis.process.env)
-        ? { freshPartBeforeRun: true }
-        : {})
+      // 用户 2026-12-24：所有智能体任务每次任务开始前都换干净 part，没有特例；环境变量只作整体回滚。
+      ...(freshPartBeforeRunEnabled(globalThis.process.env) ? { freshPartBeforeRun: true } : {})
     })
   })
 }

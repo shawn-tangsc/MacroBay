@@ -256,14 +256,14 @@ export function createDshInvocationPort(deps: Readonly<{
 
   return Object.freeze({
     startFreshPart: (input) => {
-      // 同一 bot 已有调用在跑：**不排队**。排队等它跑完再换 part，等于把「这次分析」拖到它之后，
-      // 和分析本身要的「立刻开一段干净的」相反；调用方拿 busy 继续用旧 part。
-      if (queues.has(input.botId)) {
-        return Promise.resolve(finishFreshPart(input.botId, {
-          state: 'not-started', code: 'dsh-part-busy', detail: 'another run is active for this bot'
-        }))
-      }
+      const signalAborted = (): boolean => input.signal?.aborted === true
+      // 用户 2026-12-24 定：任务开始前换干净 part 没有特例。同一 bot 已有调用在跑时，
+      // **排在它后面等当前轮结束再换段**（不再立刻回 dsh-part-busy 让新任务落旧 part）。
+      // 排队只在同一 bot 的调用队列里串行；不同 bot 互不影响。
       return runExclusive(input.botId, async () => {
+        if (signalAborted()) {
+          return finishFreshPart(input.botId, { state: 'not-started', code: 'dsh-new-part-aborted' })
+        }
         const start = deps.transport.startFreshPart
         if (start === undefined) {
           return finishFreshPart(input.botId, { state: 'not-started', code: 'dsh-new-part-unsupported' })
@@ -278,7 +278,7 @@ export function createDshInvocationPort(deps: Readonly<{
           const detail = error instanceof Error ? error.message : String(error)
           const aborted = error instanceof Error && error.name === 'AbortError'
           const code: DshFreshPartCode = aborted
-            ? (input.signal?.aborted === true ? 'dsh-new-part-aborted' : 'dsh-new-part-timeout')
+            ? (signalAborted() ? 'dsh-new-part-aborted' : 'dsh-new-part-timeout')
             : 'dsh-new-part-failed'
           return finishFreshPart(input.botId, { state: 'not-started', code, detail })
         }

@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { ensureSelfCheckBot, findBotIdByName, hideSelfCheckBot, shouldRunSelfCheckToday, SELF_CHECK_BOT_NAME } from './dshSelfCheckBot'
+import { ensureSelfCheckBot, findBotIdByName, hideSelfCheckBot, runDailySelfCheck, shouldRunSelfCheckToday, SELF_CHECK_BOT_NAME } from './dshSelfCheckBot'
 
 /**
  * 自检探针「发到哪、多久一次」（用户 2026-12-07）：
@@ -74,6 +74,30 @@ describe('每天最多一次', () => {
     expect(shouldRunSelfCheckToday({ root, now: () => day1 + 3_600_000 })).toBe(false)
     const day2 = Date.parse('2026-12-08T00:30:00Z')
     expect(shouldRunSelfCheckToday({ root, now: () => day2 })).toBe(true)
+  })
+
+  it('自检探针也是智能体任务：invoke 前先换一段干净 part（同一只自检 bot）', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'mb-selfcheck-root-'))
+    const dshHome = dshHomeWith([{ id: 'session-selfcheck', name: SELF_CHECK_BOT_NAME }])
+    const events: string[] = []
+    const fresh = vi.fn(async (input: { botId: string }) => {
+      events.push(`fresh:${input.botId}`)
+      return { state: 'started' as const, sessionId: 'session-fresh' }
+    })
+    const invoke = vi.fn(async (payload: { botId: string }) => {
+      events.push(`invoke:${payload.botId}`)
+      return { outcome: { state: 'completed', text: '在' }, mode: 'terminal' as const, fieldNames: [], runId: payload.botId }
+    })
+    await runDailySelfCheck({
+      root,
+      dshHome,
+      startProcess: async () => ({ status: 'ready', url: 'http://127.0.0.1:1/?token=x' }),
+      fetchImpl: vi.fn(async () => new Response('ok', { status: 200 })) as unknown as typeof fetch,
+      createPort: () => ({ startFreshPart: fresh, invoke }),
+      log: () => undefined
+    })
+    expect(fresh).toHaveBeenCalledTimes(1)
+    expect(events).toEqual(['fresh:session-selfcheck', 'invoke:session-selfcheck'])
   })
 })
 

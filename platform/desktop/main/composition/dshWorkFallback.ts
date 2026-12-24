@@ -7,10 +7,12 @@ import { readGeneratedDshRoles } from '@platform/ai/agent/frameworks/dsh/dshGene
 import { CHIEF_NAME } from '@platform/ai/agent/frameworks/dsh/dshDsBotRoster'
 import {
   createWorkResultFallback,
+  fallbackIdempotencyKey,
   isWorkResultFallbackEnabled,
   WORK_RESULT_FALLBACK_SCAN_MS,
   type WorkFallbackCandidate
 } from '@platform/ai/agent/frameworks/dsh/dshWorkResultFallback'
+import { startFreshPartViaPoster } from '@platform/ai/agent/frameworks/dsh/dshFreshPartBeforeTask'
 import { dshProcessAccess, ensureDshReady } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
 import { getPlatformFetch } from '../../../network/platformFetch'
 import { openSqliteDatabase } from '../../../storage/sqlite/openSqliteDatabase'
@@ -72,7 +74,7 @@ export function startWorkResultFallback(input: {
         && candidate.calleeBotId === currentDog
         && candidate.callerBotId === currentChannelBot
     },
-    resolveInjection: (candidate) => resolveInjection(candidate),
+    resolveInjection: (candidate) => resolveWorkFallbackInjection(candidate, input.log),
     ledger: {
       has: (key) => ledger.keys.has(key),
       add: (key) => {
@@ -100,8 +102,16 @@ export function startWorkResultFallback(input: {
   }
 }
 
-/** 交办人（祖师爷）当前的 bot id + 一条发给它的 `/api/bot send`。 */
-async function resolveInjection(candidate: WorkFallbackCandidate): Promise<{
+/**
+ * 交办人（祖师爷）当前的 bot id + 一条发给它的 `/api/bot send`。
+ *
+ * 交办人是小道童（chief，用户 2026-12-25：固定角色服务用户、保留连续上下文，不换段）；
+ * 仍走统一入口 `startFreshPartViaPoster`，由它按角色身份跳过换段并留日志。
+ */
+export async function resolveWorkFallbackInjection(
+  candidate: WorkFallbackCandidate,
+  log?: (event: string, fields: Record<string, unknown>) => void
+): Promise<{
   toBotId: string
   sessionId: string
   send: (text: string, requestId: string) => Promise<{ ok: true } | { ok: false; code: string }>
@@ -114,13 +124,22 @@ async function resolveInjection(candidate: WorkFallbackCandidate): Promise<{
   if (url === undefined) return null
   const poster = await createDshBotPost({ url, fetchImpl: getPlatformFetch() })
   if (!poster.ok) return null
+  const freshSessionId = await startFreshPartViaPoster({
+    post: poster.post,
+    botId: caller,
+    runId: fallbackIdempotencyKey(candidate),
+    // 交办人是小道童（chief）：服务用户、需要连续上下文，按固定角色排除换段。
+    botName: CHIEF_NAME,
+    ...(log === undefined ? {} : { log: (_level, event, fields) => log(event, fields) })
+  })
+  const sessionId = freshSessionId ?? caller
   return {
     toBotId: caller,
-    sessionId: caller,
+    sessionId,
     send: async (text, requestId) => {
       // 走旁路既有的唯一写入口（握手 + POST /api/bot），不另造通道。
       const response = await poster.post('send', {
-        sessionId: caller,
+        sessionId,
         text: `【系统补投】${candidateLabel(candidate)}\n${text}`,
         requestId
       })

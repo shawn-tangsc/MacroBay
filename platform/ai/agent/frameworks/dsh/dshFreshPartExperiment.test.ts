@@ -3,10 +3,10 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   FRESH_PART_DELAY_MS,
   FRESH_PART_EXPERIMENT_ENV,
-  FRESH_PART_NEWS_EXPERIMENT_ENV,
+  FRESH_PART_BEFORE_TASK_ENV,
   createFreshPartExperiment,
   isFreshPartExperimentEnabled,
-  newsFreshPartEnabled
+  freshPartBeforeRunEnabled
 } from './dshFreshPartExperiment.ts'
 
 type Timer = { run: () => Promise<void> | void; delayMs: number }
@@ -128,18 +128,18 @@ describe('换 part 实验（默认关）', () => {
   })
 
   it('d 新闻线开关默认开；显式关闭值才关（链中途不换仍由新闻轮次边界守卫）', () => {
-    expect(newsFreshPartEnabled({})).toBe(true)
+    expect(freshPartBeforeRunEnabled({})).toBe(true)
     for (const value of ['0', 'false', 'FALSE', 'no', 'off', ' off ']) {
-      expect(newsFreshPartEnabled({ [FRESH_PART_NEWS_EXPERIMENT_ENV]: value })).toBe(false)
+      expect(freshPartBeforeRunEnabled({ [FRESH_PART_BEFORE_TASK_ENV]: value })).toBe(false)
     }
     for (const value of ['1', 'true', 'yes', 'on']) {
-      expect(newsFreshPartEnabled({ [FRESH_PART_NEWS_EXPERIMENT_ENV]: value })).toBe(true)
+      expect(freshPartBeforeRunEnabled({ [FRESH_PART_BEFORE_TASK_ENV]: value })).toBe(true)
     }
   })
 
   it('e 两条实验的开关互不影响：巳蛇那条打开不会改变新闻线开关', () => {
-    expect(newsFreshPartEnabled({ [FRESH_PART_EXPERIMENT_ENV]: '1' })).toBe(true)
-    expect(newsFreshPartEnabled({ [FRESH_PART_EXPERIMENT_ENV]: '1', [FRESH_PART_NEWS_EXPERIMENT_ENV]: '0' })).toBe(false)
-    expect(newsFreshPartEnabled({ [FRESH_PART_NEWS_EXPERIMENT_ENV]: '1' })).toBe(true)
+    expect(freshPartBeforeRunEnabled({ [FRESH_PART_EXPERIMENT_ENV]: '1' })).toBe(true)
+    expect(freshPartBeforeRunEnabled({ [FRESH_PART_EXPERIMENT_ENV]: '1', [FRESH_PART_BEFORE_TASK_ENV]: '0' })).toBe(false)
+    expect(freshPartBeforeRunEnabled({ [FRESH_PART_BEFORE_TASK_ENV]: '1' })).toBe(true)
   })
 })

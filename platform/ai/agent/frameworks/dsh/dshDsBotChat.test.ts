@@ -207,6 +207,7 @@ describe('自动拉起与两段超时（架构师 ④）', () => {
         if ((init?.method ?? 'GET') === 'GET') return handshake()
         const body = JSON.parse(String(init?.body)) as { endpoint: string }
         if (body.endpoint === 'send') return json({ ok: true })
+        if (body.endpoint === 'new-part') return json({ ok: true, value: { sessionId: 'session-fresh' } })
         polls += 1
         // 第 1 次（基线）空；之后先出现一条 user（=首响已到），第 3 次才出现助手文本
         if (polls <= 1) return json({ items: [] })
@@ -483,5 +484,55 @@ describe('late reply feed logging is actually wired to the decision', () => {
     const source = readFileSync(join(__dirname, 'dshDsBotChat.ts'), 'utf8')
     expect(source).toContain('shouldLogFeedFrame(lastLoggedFrameCount, parsed.events.length)')
     expect(source).not.toContain('if (parsed.events.length > 0) {')
+  })
+})
+
+describe('任务前换段：固定角色保留上下文，生肖角色默认换段', () => {
+  const runWith = async (input: { bots: Array<{ id: string; name: string }>; botId?: string }) => {
+    const endpoints: string[] = []
+    const sends: Array<Record<string, unknown>> = []
+    let sent = false
+    const chat = make({
+      readBots: async () => input.bots,
+      now: () => 0,
+      sleep: async () => {},
+      fetchImpl: async (_url, init) => {
+        if ((init?.method ?? 'GET') === 'GET') return handshake()
+        const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> }
+        endpoints.push(body.endpoint)
+        if (body.endpoint === 'new-part') return json({ ok: true, value: { sessionId: 'session-fresh' } })
+        if (body.endpoint === 'send') { sends.push(body.payload); sent = true; return json({ ok: true }) }
+        return json({ items: sent ? [{ kind: 'bot', text: '在。' }] : [] })
+      }
+    })
+    const result = await chat.sendToDsBot({
+      conversationKey: 'tg:1', text: 'hi', ...(input.botId === undefined ? {} : { botId: input.botId })
+    })
+    return { endpoints, sends, result }
+  }
+
+  it('祖师爷（channel-bot）不换段：不发 new-part，send 留在原会话', async () => {
+    const { endpoints, sends, result } = await runWith({
+      bots: [{ id: 'session-founder', name: '祖师爷' }]
+    })
+    expect(result).toEqual({ ok: true, text: '在。' })
+    expect(endpoints).not.toContain('new-part')
+    expect(sends[0]?.sessionId).toBe('session-founder')
+  })
+
+  it('小道童（chief）不换段：不发 new-part，保留原上下文', async () => {
+    const { endpoints, sends } = await runWith({
+      bots: [{ id: 'session-chief', name: '小道童一卦' }], botId: 'session-chief'
+    })
+    expect(endpoints).not.toContain('new-part')
+    expect(sends[0]?.sessionId).toBe('session-chief')
+  })
+
+  it('生肖角色默认换段：先 new-part，再把第一问发到新 sessionId', async () => {
+    const { endpoints, sends } = await runWith({
+      bots: [{ id: 'session-rat', name: '子鼠 · 行情观察台' }], botId: 'session-rat'
+    })
+    expect(endpoints[0]).toBe('new-part')
+    expect(sends[0]?.sessionId).toBe('session-fresh')
   })
 })

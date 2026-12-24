@@ -20,6 +20,9 @@ const depsOf = (responses: readonly (Response | null)[], sent: Array<Record<stri
     posterOf: async () => ({
       ok: true,
       post: async (_endpoint: string, payload: Record<string, unknown>) => {
+        if (_endpoint === 'new-part') {
+          return new Response(JSON.stringify({ ok: true, value: { sessionId: 'session-fresh' } }), { status: 200 })
+        }
         sent.push(payload)
         const next = responses[index] ?? responses[responses.length - 1] ?? null
         index += 1
@@ -62,5 +65,84 @@ describe('叫醒某只 bot：暂时性失败按同一个 requestId 重试', () =
     )
     expect(outcome).toMatchObject({ ok: false, code: 'bot-not-found', attempts: 1 })
     expect(sent).toHaveLength(0)
+  })
+
+  it('叫醒前先换一段干净 part，并把新 sessionId 带进 send；重试沿用同一段', async () => {
+    const calls: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
+    const outcome = await wakeDshBotByName(
+      { botName: '辰龙 · 宏观发布', text: '改版已过审', idempotencyKey: 'revision-wake:x:v1' },
+      {
+        findBotId: () => 'bot-1',
+        readyUrl: async () => 'http://127.0.0.1:0/x',
+        posterOf: async () => ({
+          ok: true,
+          post: async (endpoint: string, payload: Record<string, unknown>) => {
+            calls.push({ endpoint, payload })
+            if (endpoint === 'new-part') {
+              return new Response(JSON.stringify({ ok: true, value: { sessionId: 'session-fresh' } }), { status: 200 })
+            }
+            return calls.filter((call) => call.endpoint === 'send').length === 1
+              ? unavailableResponse()
+              : okResponse()
+          }
+        }) as never,
+        retryDelaysMs: [0],
+        sleep: async () => { await Promise.resolve() }
+      }
+    )
+    expect(outcome).toMatchObject({ ok: true, attempts: 2 })
+    expect(calls.filter((call) => call.endpoint === 'new-part')).toHaveLength(1)
+    expect(calls.map((call) => call.endpoint)).toEqual(['new-part', 'send', 'send'])
+    expect(calls.filter((call) => call.endpoint === 'send').every((call) => call.payload.sessionId === 'session-fresh')).toBe(true)
+  })
+
+  it('换段失败不阻塞叫醒：只记具名日志，仍按旧 part 发出', async () => {
+    const logs: Array<{ event: string; fields: Record<string, unknown> }> = []
+    const sent: Array<Record<string, unknown>> = []
+    const outcome = await wakeDshBotByName(
+      { botName: '辰龙 · 宏观发布', text: 't', idempotencyKey: 'k' },
+      {
+        ...depsOf([okResponse()], sent),
+        log: (event, fields) => logs.push({ event, fields }),
+        posterOf: async () => ({
+          ok: true,
+          post: async (endpoint: string, payload: Record<string, unknown>) => {
+            if (endpoint === 'new-part') return new Response('bad', { status: 500 })
+            sent.push(payload)
+            return okResponse()
+          }
+        }) as never
+      }
+    )
+    expect(outcome).toMatchObject({ ok: true, attempts: 1 })
+    expect(sent[0]?.sessionId).toBe('bot-1')
+    expect(logs[0]).toMatchObject({
+      event: 'MI_DSH_FRESH_PART',
+      fields: { runId: 'k', botId: 'bot-1', state: 'not-started', code: 'new-part-http-500' }
+    })
+  })
+
+  it('固定角色不换段：叫醒祖师爷（channel-bot）只发 send，不发 new-part，保留原 sessionId', async () => {
+    const endpoints: string[] = []
+    const sent: Array<Record<string, unknown>> = []
+    const outcome = await wakeDshBotByName(
+      { botName: '祖师爷', text: '改版已过审', idempotencyKey: 'revision-wake:channel:v1' },
+      {
+        findBotId: () => 'session-founder',
+        readyUrl: async () => 'http://127.0.0.1:0/x',
+        posterOf: async () => ({
+          ok: true,
+          post: async (endpoint: string, payload: Record<string, unknown>) => {
+            endpoints.push(endpoint)
+            if (endpoint === 'send') sent.push(payload)
+            return new Response('{}', { status: 200 })
+          }
+        }) as never,
+        retryDelaysMs: []
+      }
+    )
+    expect(outcome).toMatchObject({ ok: true, botId: 'session-founder' })
+    expect(endpoints).toEqual(['send'])
+    expect(sent[0]?.sessionId).toBe('session-founder')
   })
 })

@@ -11,6 +11,7 @@
 import { getPlatformFetch } from '@platform/network/platformFetch.ts'
 import { dshProcessAccess, ensureDshReady } from './dshProcessAccess.ts'
 import { createDshBotPost } from './dshDsBotPost.ts'
+import { startFreshPartViaPoster } from './dshFreshPartBeforeTask.ts'
 import { findDshBotIdByName } from './dshFreshPartStart.ts'
 import { readBotsForRoster } from './dshDsBotRosterInputs.ts'
 
@@ -40,6 +41,8 @@ export type WakeBotDeps = Readonly<{
   sleep?: (ms: number) => Promise<void>
   /** 重试间隔（用例传空数组＝不睡）。 */
   retryDelaysMs?: readonly number[]
+  /** 换段结果的具名日志出口（不传就不记，行为照旧）。 */
+  log?: (event: string, fields: Record<string, unknown>) => void
 }>
 
 export async function wakeDshBotByName(
@@ -60,6 +63,9 @@ export async function wakeDshBotByName(
   })
   const readyUrl = deps.readyUrl ?? ensureDshReady
   const posterOf = deps.posterOf ?? ((url: string) => createDshBotPost({ url, fetchImpl: getPlatformFetch() }))
+  // 每次叫醒（= 一次任务）开始前只换一次干净 part；重试沿用同一段，不重复切。
+  let freshAttempted = false
+  let freshSessionId: string | undefined
   const attemptOnce = async (): Promise<WakeBotOutcome> => {
     const botId = findBotId(input.botName)
     if (botId === undefined) return { ok: false, code: 'bot-not-found', attempts: 0 }
@@ -67,7 +73,14 @@ export async function wakeDshBotByName(
     if (url === undefined) return { ok: false, code: 'dsh-unavailable', attempts: 0 }
     const poster = await posterOf(url)
     if (!poster.ok) return { ok: false, code: poster.kind, detail: poster.detail, attempts: 0 }
-    const response = await poster.post('send', { sessionId: botId, text: input.text, requestId: input.idempotencyKey })
+    if (!freshAttempted) {
+      freshAttempted = true
+      freshSessionId = await startFreshPartViaPoster({
+        post: poster.post, botId, runId: input.idempotencyKey, botName: input.botName,
+        ...(deps.log === undefined ? {} : { log: (_level, event, fields) => deps.log?.(event, fields) })
+      })
+    }
+    const response = await poster.post('send', { sessionId: freshSessionId ?? botId, text: input.text, requestId: input.idempotencyKey })
     if (response === null) return { ok: false, code: 'send-unreachable', attempts: 0 }
     if (!response.ok) return { ok: false, code: `send-http-${String(response.status)}`, attempts: 0 }
     return { ok: true, botId, attempts: 0 }

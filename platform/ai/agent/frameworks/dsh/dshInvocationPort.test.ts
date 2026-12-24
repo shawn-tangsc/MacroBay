@@ -210,7 +210,7 @@ describe('DSH 调用端口', () => {
     expect(events).toEqual([{ botId: 'session-monkey', state: 'started', sessionId: 'session-fresh' }])
   })
 
-  it('returns dsh-part-busy without waiting while a run is active, and the old part stays usable', async () => {
+  it('queues behind the active run and opens the fresh part after it finishes（不再忙即退回旧 part）', async () => {
     let release: (() => void) | undefined
     let markStarted: (() => void) | undefined
     const started = new Promise<void>((resolve) => { markStarted = resolve })
@@ -229,14 +229,14 @@ describe('DSH 调用端口', () => {
 
     const running = port.invoke({ botId: 'session-monkey', idempotencyKey: 'k1', text: '第一条', timeoutMs: 5_000 })
     await started
-    const busy = await port.startFreshPart({ botId: 'session-monkey' })
-
-    expect(busy).toEqual({ state: 'not-started', code: 'dsh-part-busy', detail: 'another run is active for this bot' })
-    // 不许排队抢：服务端一次都没有被请求换 part。
+    const pending = port.startFreshPart({ botId: 'session-monkey' })
+    // 当前轮还没结束：换段请求排队等待，不抢跑、不立刻判忙。
     expect(startFreshPart).not.toHaveBeenCalled()
     release?.()
     expect((await running).outcome).toMatchObject({ state: 'completed', text: '旧 part 的答案' })
-    expect(events).toEqual([{ botId: 'session-monkey', state: 'not-started', code: 'dsh-part-busy', detail: 'another run is active for this bot' }])
+    await expect(pending).resolves.toEqual({ state: 'started', sessionId: 'session-fresh' })
+    expect(startFreshPart).toHaveBeenCalledTimes(1)
+    expect(events).toEqual([{ botId: 'session-monkey', state: 'started', sessionId: 'session-fresh' }])
   })
 
   it('maps the bridge busy refusal to dsh-part-busy and keeps the old part', async () => {

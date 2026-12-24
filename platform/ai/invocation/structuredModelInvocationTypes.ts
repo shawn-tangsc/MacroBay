@@ -45,6 +45,8 @@ export type SafeModelInvocationTrace = {
   taskId: string
   providerId?: string
   modelId?: string
+  /** 这次任务换段后实际发往的新 part sessionId（换段失败/不需要换段时缺席）。 */
+  sessionId?: string
   durationMs: number
   errorCode?: StructuredModelInvocationErrorCode
 }

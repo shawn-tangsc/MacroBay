@@ -2,7 +2,7 @@ import type { AnalysisRun } from '@capabilities/briefing/browser'
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import type { MarketAnalysisReadableNames } from '@capabilities/shared-contracts'
 import { beginAnalysisToolLedger, endAnalysisToolLedger } from '@platform/ai/agent/capabilities/runtime'
-import { beginNewsAnalysisRun, endNewsAnalysisRun } from '@platform/ai/agent/capabilities/runtime'
+import { beginAnalysisRun, endAnalysisRun } from '@platform/ai/agent/capabilities/runtime'
 import { newsSourceLabelOf } from './analysisNewsIdentityLine'
 import {
   runNewsInterpretationRounds,
@@ -10,7 +10,7 @@ import {
   type NewsRoundInvokeText
 } from './newsInterpretationRoundsRun'
 import type { NewsReadingHistoryLookup } from './newsReadingBaseline'
-import { analysisDiagnosticLog, analysisToolBudgetPolicy } from '@platform/ai/analysis-run'
+import { analysisToolBudgetPolicy } from '@platform/ai/analysis-run'
 import type { SourceCatalogReader } from '@capabilities/data-sources'
 
 /**
@@ -87,10 +87,8 @@ export async function newsRoundsWiringOf(input: Readonly<{
      */
     beginAnalysisToolLedger({ runId: input.run.id, budget: analysisToolBudgetPolicy })
     // 整条多问链的边界：换 part 只允许在本链开始后、第一问前发生一次，链中途不换。
-    // 车道上不会与另一条新闻链并存；返回值仍检查并留痕，不再静默忽略。
-    if (!beginNewsAnalysisRun(input.run.id)) {
-      analysisDiagnosticLog()?.('warn', 'news-analysis-run-overlap', { runId: input.run.id })
-    }
+    // 平台的车道包装也会登记同一 runId（幂等）；这里保留给直接调用 rounds 的路径。
+    beginAnalysisRun(input.run.id)
     try {
       return await runNewsInterpretationRounds({
         runId: input.run.id,
@@ -111,7 +109,7 @@ export async function newsRoundsWiringOf(input: Readonly<{
         ...(input.vocabulary === undefined ? {} : { vocabulary: input.vocabulary })
       })
     } finally {
-      endNewsAnalysisRun(input.run.id)
+      endAnalysisRun(input.run.id)
       endAnalysisToolLedger()
     }
   }

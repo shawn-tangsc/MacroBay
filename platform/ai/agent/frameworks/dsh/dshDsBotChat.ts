@@ -34,6 +34,7 @@
 import { shouldLogFeedFrame } from './dshFeedLogging.ts'
 import { CHANNEL_BOT_NAME, CHIEF_NAME } from './dshDsBotRoster.ts'
 import { botTurnRunning, joinTurnBotTexts } from './dshDsBotTurn.ts'
+import { startFreshPartViaHttp } from './dshFreshPartBeforeTask.ts'
 import {
   createLateReplyWatcher,
   feedReconnectDelayMs,
@@ -301,6 +302,16 @@ export function createDsBotChat(deps: DsBotChatDeps): {
         }
       }
 
+      /**
+       * 每次频道任务（一问一答）开始前换一段干净 part（用户 2026-12-24：所有智能体任务，
+       * 没有特例）。忙/不支持/失败/抛错只记日志，按旧 part 继续；2 秒上界不拖住回复。
+       * 回滚开关与其它入口共用 `MACROBAY_FRESH_PART_BEFORE_TASK`。
+       */
+      const freshSessionId = await startFreshPartViaHttp({
+        base, cookie: headers ?? null, botId: bot.id, botName: bot.name, fetchImpl: deps.fetchImpl,
+        ...(deps.log === undefined ? {} : { log: (event, fields) => deps.log?.(event, fields) })
+      })
+
       // 3) 记下发送前的消息条数作为基线，然后发
       // **基线按身份，不按条数**：ds-bot 的 chat 是分页的（一页条数有上限），
       // 会话变长后新回复进来会把最老的挤出，页内条数不变 ⇒ 按条数判会永远等不到（真机 300s 超时）。
@@ -323,7 +334,7 @@ export function createDsBotChat(deps: DsBotChatDeps): {
       const requestId = givenRequestId ?? newRequestId()
       const effectiveTimeout = givenTimeoutMs ?? totalMs
       try {
-        const response = await send('send', { sessionId: bot.id, text, requestId })
+        const response = await send('send', { sessionId: freshSessionId ?? bot.id, text, requestId })
         if (response.status === 401 || response.status === 403) {
           return { ok: false, kind: 'auth-rejected', detail: `send ${response.status}` }
         }

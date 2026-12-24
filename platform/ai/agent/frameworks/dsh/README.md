@@ -12,3 +12,36 @@ DSH（含其多 agent 团队形态）这一套框架的**适配层**。代码已
 
 搬入时同笔要做：两侧 import、`scripts/release/dsh-packaging.test.mjs` 的 import、
 `scripts/file-size-baseline.json` 里跟着路径走的条目。
+
+## 任务前换段（用户 2026-12-24/25 定）
+
+口径：**所有「call 单个智能体、且复用该智能体长期会话」的任务，在第一问前默认换一段干净 part**
+（旧 part 留档不删）。同一任务链（`${runId}:q1…`、自审、修复轮、重试）只换一次；任务之间不共享；
+换段按 bot 隔离，同一 bot 的调用排队等当前轮结束再换；失败只记具名 `MI_DSH_FRESH_PART` 日志、
+不阻塞这一单；环境变量 `MACROBAY_FRESH_PART_BEFORE_TASK=0`（兼容旧 `MACROBAY_FRESH_PART_AFTER_NEWS`）
+只作全入口回滚。
+
+**复用长期会话 → 需要换段（默认开）**
+
+| 入口 | 任务边界 | 换段位置 |
+| --- | --- | --- |
+| 分析作者 `createAnalysisInvocation`（全部生肖/分析档） | 一次 analysis run（`authorLane.ts` 登记 begin/end，`runKeyOf` 归并多问链） | `invocation.ts` 第一问前，经 `startFreshPartBeforeTask` |
+| `ask_bot` / `askOther`（跨 bot 点名、工作流追问） | 一个 `requestKey`（主问题与 `:ask` 追问同键） | `askBotPlatformTool.ts` 调 `port.invoke` 前 |
+| 频道一问一答（`dshDsBotChat.sendToDsBot`） | 一条频道任务 | `dshDsBotChat.ts` 发送前 |
+| `wakeDshBotByName`（叫醒某只 bot 续单/改版） | 一次叫醒（重试沿用同一段） | `dshWakeBot.ts` 首次 `send` 前 |
+| 日报生成（`dailyBriefProviderRunner`） | 一期 × 语言的一次生成 | 该 runner 的 `start` 前（自己实现，同一口径） |
+| 日历解读（`calendarInterpretationInvoke`） | 一次解读 | 该 invoke 前（自己实现，同一口径） |
+| 每日自检探针（`runDailySelfCheck`） | 一次探针（每天最多一次） | 自检 bot 的 `invoke` 前，经 `startFreshPartBeforeTask` |
+| 派活结果兜底补投（`dshWorkFallback` 的 `resolveWorkFallbackInjection`） | 一次补投（一个 `workId:callId`） | 补投 `send` 前，经 `startFreshPartViaPoster`（new-part 失败仍发进当前会话） |
+| 殿 AI 轮次端口（`platform/agent-hall/ai/turnPort`，`runAgentTask`） | 一个 `workKey`（同一任务多轮共用） | 每轮 `invoke` 前，经 `startFreshPartBeforeTask`（按 `workKey` 只换一次） |
+
+**每次新群 / 新会话 → 不换段（不要发 `new-part`）**
+
+| 入口 | 为什么不换 |
+| --- | --- |
+| 群任务 `runGroupTask` / `dshHostRooms`（`create-room` + 向新群 `send`） | 每次任务都开一个新群，房间本身就是全新会话，没有旧上下文可清 |
+| 应用启动换段 `dshDsBotNewPart` | 那是启动时统一开新段，不是任务边界 |
+
+巳蛇的群任务走 `runGroupTask` → `dshHostRooms`，不经过 `authorLane`/`lifecycle`，也不调用
+`startFreshPartBeforeTask`；守卫用例 `dshHostRooms.test.ts` 固定「建群 + 向新群发消息只打
+`create-room` / `send`，绝不发 `new-part`」。

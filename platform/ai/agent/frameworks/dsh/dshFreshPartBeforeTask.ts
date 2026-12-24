@@ -1,0 +1,223 @@
+import type { DshFreshPartOutcome } from './dshInvocationPort'
+import { freshPartBeforeRunEnabled } from './dshFreshPartExperiment'
+import {
+  claimFreshPartForRun,
+  freshPartSessionOf,
+  rememberFreshPartSession,
+  type FreshPartClaim
+} from './dshNewsRunContext'
+import { isContextPreservingIdentity } from '@platform/ai/agent/roles/contextRoles'
+
+/**
+ * 任务开始前换一段干净 part 的唯一平台实现（用户 2026-12-24 定：所有智能体任务都这样，没有特例；
+ * 2026-12-25 明确：**只有「call 单个智能体、复用长期会话」的入口**走这里；每次新群/新会话的任务
+ * 自带宽新会话，不调用这里、不发 `new-part`）。
+ *
+ * 三条口径：
+ * - 同一个 runId 只换一次：多问链的 q1…qN、自审、修复轮共用这一段；
+ * - 失败不阻塞：忙/不支持/抛错都只记一行 `MI_DSH_FRESH_PART`，照常跑这一单，不重试；
+ * - 排队等当前轮结束：端口按同一 bot 串行，当前轮跑完才换段，不拿旧 part 糊弄新任务。
+ */
+export type FreshPartTaskLog = (level: 'info' | 'warn', event: string, fields: Record<string, unknown>) => void
+
+export type FreshPartPort = Readonly<{
+  startFreshPart?: (input: Readonly<{ botId: string; signal?: AbortSignal }>) => Promise<DshFreshPartOutcome>
+}>
+
+export type FreshPartTaskResult = Readonly<{
+  claim: FreshPartClaim | 'skip-role'
+  /** 换段成功时的新 sessionId（后续第一问要显式发到它）；失败/跳过时缺席。 */
+  sessionId?: string
+}>
+
+export async function startFreshPartBeforeTask(input: Readonly<{
+  port: FreshPartPort | undefined
+  botId: string
+  runId: string
+  /** 固定角色身份（chief / channel-bot 不换段）；拿不到 roleId 时由入口传 botName。 */
+  roleId?: string
+  botName?: string
+  log?: FreshPartTaskLog
+  signal?: AbortSignal
+}>): Promise<FreshPartTaskResult> {
+  if (isContextPreservingIdentity({
+    ...(input.roleId === undefined ? {} : { roleId: input.roleId }),
+    ...(input.botName === undefined ? {} : { botName: input.botName })
+  })) {
+    input.log?.('info', 'MI_DSH_FRESH_PART', {
+      runId: input.runId,
+      botId: input.botId,
+      state: 'skipped',
+      code: 'context-preserving-role'
+    })
+    return { claim: 'skip-role' }
+  }
+  // 回滚开关对所有入口一视同仁（用户 2026-12-24/25：环境变量只作整体回滚）。
+  if (!freshPartBeforeRunEnabled(globalThis.process.env)) return { claim: 'skip-disabled' }
+  const claim = claimFreshPartForRun(input.runId, input.botId)
+  if (claim === 'skip-active') {
+    input.log?.('info', 'MI_DSH_FRESH_PART', {
+      runId: input.runId,
+      botId: input.botId,
+      state: 'not-started',
+      code: 'another-analysis-active'
+    })
+    return { claim }
+  }
+  if (claim === 'skip-claimed') {
+    const sessionId = freshPartSessionOf(input.runId, input.botId)
+    return sessionId === undefined ? { claim } : { claim, sessionId }
+  }
+  const start = input.port?.startFreshPart
+  if (typeof start !== 'function') return { claim }
+  try {
+    const outcome = await start.call(input.port, {
+      botId: input.botId,
+      ...(input.signal === undefined ? {} : { signal: input.signal })
+    })
+    input.log?.('info', 'MI_DSH_FRESH_PART', {
+      runId: input.runId,
+      botId: input.botId,
+      state: outcome.state,
+      ...(outcome.state === 'started'
+        ? { sessionId: outcome.sessionId }
+        : { code: outcome.code, ...(outcome.detail === undefined ? {} : { detail: outcome.detail }) })
+    })
+    if (outcome.state !== 'started') return { claim }
+    rememberFreshPartSession(input.runId, input.botId, outcome.sessionId)
+    return { claim, sessionId: outcome.sessionId }
+  } catch (error) {
+    input.log?.('warn', 'MI_DSH_FRESH_PART', {
+      runId: input.runId,
+      botId: input.botId,
+      state: 'not-started',
+      code: 'fresh-part-threw',
+      detail: error instanceof Error ? error.message : String(error)
+    })
+    return { claim }
+  }
+}
+
+/** `new-part` 的原始响应：只有 `post(endpoint, payload)` 的入口（兜底补投）用它，同一口径。 */
+export type FreshPartPost = (endpoint: string, payload: Record<string, unknown>) => Promise<Response | null>
+
+/**
+ * 只有 poster 没有 port 的入口（派活结果兜底补投）走这里：与 `startFreshPartBeforeTask` 同一份
+ * 口径（默认换段、回滚开关、失败只记具名日志不阻塞），成功返回新段 sessionId，失败返回 undefined。
+ * 不做 runId claim：调用方每次都换一次（每次补投是一次独立任务）。
+ */
+export async function startFreshPartViaPoster(input: Readonly<{
+  post: FreshPartPost
+  botId: string
+  runId: string
+  roleId?: string
+  botName?: string
+  log?: FreshPartTaskLog
+}>): Promise<string | undefined> {
+  if (isContextPreservingIdentity({
+    ...(input.roleId === undefined ? {} : { roleId: input.roleId }),
+    ...(input.botName === undefined ? {} : { botName: input.botName })
+  })) {
+    input.log?.('info', 'MI_DSH_FRESH_PART', {
+      runId: input.runId, botId: input.botId, state: 'skipped', code: 'context-preserving-role'
+    })
+    return undefined
+  }
+  if (!freshPartBeforeRunEnabled(globalThis.process.env)) return undefined
+  try {
+    const response = await input.post('new-part', { botId: input.botId, manual: true, clean: true })
+    if (response === null) {
+      input.log?.('info', 'MI_DSH_FRESH_PART', {
+        runId: input.runId, botId: input.botId, state: 'not-started', code: 'new-part-unreachable'
+      })
+      return undefined
+    }
+    if (!response.ok) {
+      input.log?.('info', 'MI_DSH_FRESH_PART', {
+        runId: input.runId, botId: input.botId, state: 'not-started', code: `new-part-http-${response.status}`
+      })
+      return undefined
+    }
+    const body = await response.json().catch(() => null) as
+      { sessionId?: unknown; value?: { sessionId?: unknown } } | null
+    const sessionId = typeof body?.sessionId === 'string' && body.sessionId !== ''
+      ? body.sessionId
+      : typeof body?.value?.sessionId === 'string' && body.value.sessionId !== ''
+        ? body.value.sessionId
+        : undefined
+    if (sessionId === undefined) {
+      input.log?.('info', 'MI_DSH_FRESH_PART', {
+        runId: input.runId, botId: input.botId, state: 'not-started', code: 'new-part-invalid'
+      })
+      return undefined
+    }
+    input.log?.('info', 'MI_DSH_FRESH_PART', {
+      runId: input.runId, botId: input.botId, state: 'started', sessionId
+    })
+    return sessionId
+  } catch (error) {
+    input.log?.('warn', 'MI_DSH_FRESH_PART', {
+      runId: input.runId, botId: input.botId, state: 'not-started', code: 'fresh-part-threw',
+      detail: error instanceof Error ? error.message : String(error)
+    })
+    return undefined
+  }
+}
+
+/**
+ * 频道应答入口（只有 fetch + base/cookie，没有 port）走这里：与 `startFreshPartBeforeTask`
+ * 同一口径（默认换段、回滚开关、失败只记具名日志不阻塞）；2 秒上界不拖住回复。
+ */
+export async function startFreshPartViaHttp(input: Readonly<{
+  base: string
+  cookie: string | null
+  botId: string
+  botName?: string
+  fetchImpl: typeof fetch
+  log?: (event: string, fields: Record<string, unknown>) => void
+}>): Promise<string | undefined> {
+  if (isContextPreservingIdentity({
+    ...(input.botName === undefined ? {} : { botName: input.botName })
+  })) {
+    input.log?.('dsh.channel-bridge.fresh-part', {
+      botId: input.botId, state: 'skipped', code: 'context-preserving-role'
+    })
+    return undefined
+  }
+  if (!freshPartBeforeRunEnabled(globalThis.process.env)) return undefined
+  try {
+    const response = await input.fetchImpl(`${input.base}/api/bot`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(input.cookie === null ? {} : { cookie: input.cookie }) },
+      body: JSON.stringify({ endpoint: 'new-part', payload: { botId: input.botId, manual: true, clean: true } }),
+      signal: AbortSignal.timeout(2_000)
+    })
+    if (!response.ok) {
+      input.log?.('dsh.channel-bridge.fresh-part', {
+        botId: input.botId, state: 'not-started', code: `new-part-http-${response.status}`
+      })
+      return undefined
+    }
+    const body = await response.json().catch(() => null) as
+      { sessionId?: unknown; value?: { sessionId?: unknown } } | null
+    const sessionId = typeof body?.sessionId === 'string' && body.sessionId !== ''
+      ? body.sessionId
+      : typeof body?.value?.sessionId === 'string' && body.value.sessionId !== ''
+        ? body.value.sessionId
+        : undefined
+    if (sessionId === undefined) {
+      input.log?.('dsh.channel-bridge.fresh-part', {
+        botId: input.botId, state: 'not-started', code: 'new-part-invalid'
+      })
+      return undefined
+    }
+    input.log?.('dsh.channel-bridge.fresh-part', { botId: input.botId, state: 'started', sessionId })
+    return sessionId
+  } catch (error) {
+    input.log?.('dsh.channel-bridge.fresh-part', {
+      botId: input.botId, state: 'not-started', code: 'fresh-part-threw',
+      detail: error instanceof Error ? error.message : String(error)
+    })
+    return undefined
+  }
+}

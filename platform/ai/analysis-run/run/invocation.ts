@@ -4,7 +4,7 @@ import type { StructuredModelTaskRequest, StructuredModelTaskResult, SafeModelIn
 import { conversationLane } from '@platform/ai/conversation-lane/conversationLane'
 
 import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
-import { claimFreshPartForNewsRun } from '@platform/ai/agent/capabilities/runtime'
+import { freshPartBeforeRunEnabled, startFreshPartBeforeTask } from '@platform/ai/agent/capabilities/runtime'
 import { analysisRunStallPolicy } from '@platform/ai/analysis-run/run/staleness'
 
 /**
@@ -75,8 +75,9 @@ export function createAnalysisInvocation(deps: Readonly<{
    */
   allowedTools?: readonly string[]
   /**
-   * 每个新任务开始前先换一段干净 part（用户 2026-12-12）。只在该 taskId 的**第一次调用前**做一次；
-   * 2 秒上界，忙/失败只记日志、继续跑，不重试、不阻塞这一单；四问中途不换。
+   * 每个新任务开始前先换一段干净 part（用户 2026-12-12 起，2026-12-24 扩到全部作者）。
+   * 只在该 run 的**第一次调用前**做一次；2 秒上界，忙/失败只记日志、继续跑，不重试、不阻塞这一单；
+   * 四问中途不换。默认开，环境变量只作全角色回滚开关；显式 false 也可关。
    */
   freshPartBeforeRun?: boolean
   now?: () => number
@@ -85,12 +86,19 @@ export function createAnalysisInvocation(deps: Readonly<{
   // 同一次运行会有首轮、修复轮：幂等键带上轮次，重试同一轮才命中同一个 key。
   const turns = new Map<string, number>()
   // `modelId` 就是这次写它的那只 bot 的 session id：运行行据此记下「谁写的」。
-  const traceOf = (taskId: string, startedAt: number, botId: string | undefined, errorCode?: SafeModelInvocationTrace['errorCode']): SafeModelInvocationTrace => ({
-    taskId, providerId: PROVIDER_ID, ...(botId === undefined ? {} : { modelId: botId }), durationMs: now() - startedAt,
+  const traceOf = (
+    taskId: string, startedAt: number, botId: string | undefined,
+    errorCode?: SafeModelInvocationTrace['errorCode'], sessionId?: string
+  ): SafeModelInvocationTrace => ({
+    taskId, providerId: PROVIDER_ID, ...(botId === undefined ? {} : { modelId: botId }),
+    ...(sessionId === undefined ? {} : { sessionId }), durationMs: now() - startedAt,
     ...(errorCode === undefined ? {} : { errorCode })
   })
-  const failure = <TOutput>(taskId: string, startedAt: number, errorCode: NonNullable<SafeModelInvocationTrace['errorCode']>, botId?: string): StructuredModelTaskResult<TOutput> =>
-    ({ ok: false, errorCode, trace: traceOf(taskId, startedAt, botId, errorCode) })
+  const failure = <TOutput>(
+    taskId: string, startedAt: number, errorCode: NonNullable<SafeModelInvocationTrace['errorCode']>,
+    botId?: string, sessionId?: string
+  ): StructuredModelTaskResult<TOutput> =>
+    ({ ok: false, errorCode, trace: traceOf(taskId, startedAt, botId, errorCode, sessionId) })
 
   /**
    * 工具预算的对账（用户 2026-12-12）：DSH 的 agent 回路不归我们，硬挡在 MCP 工具处理器，
@@ -147,40 +155,17 @@ export function createAnalysisInvocation(deps: Readonly<{
    * 成功/忙/失败/被别的链占着都只记一行 `MI_DSH_FRESH_PART`，然后照常跑这一单。
    * 2 秒上界：换段是附加动作，绝不能让第一问替它等（2026-12-07 那次白等超时的教训）。
    */
-  const ensureFreshPartBeforeRun = async (taskId: string, runtime: AnalysisInvocationRuntime): Promise<void> => {
-    if (deps.freshPartBeforeRun !== true) return
+  const ensureFreshPartBeforeRun = async (taskId: string, runtime: AnalysisInvocationRuntime): Promise<string | undefined> => {
+    if (deps.freshPartBeforeRun === false) return undefined
+    if (deps.freshPartBeforeRun === undefined && !freshPartBeforeRunEnabled(globalThis.process.env)) return undefined
     const runKey = runKeyOf(taskId)
-    const claim = claimFreshPartForNewsRun(runKey)
-    if (claim !== 'claim') {
-      if (claim === 'skip-active') {
-        logFreshPart({ runId: runKey, botId: runtime.botId, state: 'not-started', code: 'another-analysis-active' })
-      }
-      return
-    }
-    const start = runtime.port.startFreshPart
-    if (typeof start !== 'function') return
-    try {
-      const outcome = await start.call(runtime.port, {
-        botId: runtime.botId,
-        signal: AbortSignal.timeout(2_000)
-      })
-      logFreshPart({
-        runId: runKey,
-        botId: runtime.botId,
-        state: outcome.state,
-        ...(outcome.state === 'started'
-          ? { sessionId: outcome.sessionId }
-          : { code: outcome.code, ...(outcome.detail === undefined ? {} : { detail: outcome.detail }) })
-      })
-    } catch (error) {
-      logFreshPart({
-        runId: runKey,
-        botId: runtime.botId,
-        state: 'not-started',
-        code: 'fresh-part-threw',
-        detail: error instanceof Error ? error.message : String(error)
-      }, 'warn')
-    }
+    const fresh = await startFreshPartBeforeTask({
+      port: runtime.port,
+      botId: runtime.botId,
+      runId: runKey,
+      log: (level, _event, fields) => logFreshPart(fields, level)
+    })
+    return fresh.sessionId
   }
 
   /**
@@ -205,11 +190,12 @@ export function createAnalysisInvocation(deps: Readonly<{
     const startedAt = now()
     const runtime = await deps.resolveRuntime().catch(() => undefined)
     if (runtime === undefined) return { ok: false, errorCode: 'model-not-ready', trace: traceOf(request.taskId, startedAt, undefined) }
-    await ensureFreshPartBeforeRun(request.taskId, runtime)
+    const freshSessionId = await ensureFreshPartBeforeRun(request.taskId, runtime)
     let result
     try {
       result = await runtime.port.invoke({
         botId: runtime.botId,
+        ...(freshSessionId === undefined ? {} : { sessionId: freshSessionId }),
         // 换段已在本次 task 的第一次调用前做过；这里只发消息，四问中途不再换。
         idempotencyKey: `text:${request.taskId}:${request.messages.length}:${startedAt}`,
         text: analysisPromptOf(request.messages as StructuredModelMessage[]),
@@ -218,7 +204,7 @@ export function createAnalysisInvocation(deps: Readonly<{
         ...(request.abortSignal === undefined ? {} : { signal: request.abortSignal })
       })
     } catch {
-      return { ok: false, errorCode: 'model-not-ready', trace: traceOf(request.taskId, startedAt, undefined) }
+      return { ok: false, errorCode: 'model-not-ready', trace: traceOf(request.taskId, startedAt, undefined, undefined, freshSessionId) }
     }
     if (result.outcome.state !== 'completed') {
       // 「还没起好」不是模型写错：读者要做的是稍后重试（`model-not-ready`），
@@ -232,7 +218,7 @@ export function createAnalysisInvocation(deps: Readonly<{
         : result.outcome.code
       return {
         ok: false, errorCode: code, ...(detailCode === undefined ? {} : { detailCode }),
-        trace: traceOf(request.taskId, startedAt, runtime.botId, code)
+        trace: traceOf(request.taskId, startedAt, runtime.botId, code, freshSessionId)
       }
     }
     // 用量埋点（用户 2026-12-10）：快照里能拿到什么就记什么；拿不到写 absent，不编 0。
@@ -256,7 +242,10 @@ export function createAnalysisInvocation(deps: Readonly<{
       else sink('info', 'MI_DSH_RUN_USAGE', fields)
     }
     logToolCalls(request.taskId, result.runId, result.toolCalls ?? [])
-    return { ok: true, text: result.outcome.text, providerId: PROVIDER_ID, modelId: runtime.botId, trace: traceOf(request.taskId, startedAt, runtime.botId) }
+    return {
+      ok: true, text: result.outcome.text, providerId: PROVIDER_ID, modelId: runtime.botId,
+      trace: traceOf(request.taskId, startedAt, runtime.botId, undefined, freshSessionId)
+    }
   }
 
   return Object.freeze({
@@ -267,13 +256,14 @@ export function createAnalysisInvocation(deps: Readonly<{
       const startedAt = now()
       const runtime = await deps.resolveRuntime().catch(() => undefined)
       if (runtime === undefined) return failure<TOutput>(request.taskId, startedAt, 'model-not-ready')
-      await ensureFreshPartBeforeRun(request.taskId, runtime)
+      const freshSessionId = await ensureFreshPartBeforeRun(request.taskId, runtime)
       const turn = (turns.get(request.taskId) ?? 0) + 1
       turns.set(request.taskId, turn)
       let result
       try {
         result = await runtime.port.invoke({
           botId: runtime.botId,
+          ...(freshSessionId === undefined ? {} : { sessionId: freshSessionId }),
           // 换段已在本次 task 的第一次调用前做过；这里只发消息，四轮中途不再换。
           idempotencyKey: `analysis:${request.taskId}:${turn}`,
           text: analysisPromptOf(request.messages),
@@ -283,28 +273,31 @@ export function createAnalysisInvocation(deps: Readonly<{
         })
       } catch {
         // 端口只抛「连调用都没发出去」这一类：按未就绪处理，别伪装成模型写错。
-        return failure<TOutput>(request.taskId, startedAt, 'model-not-ready')
+        return failure<TOutput>(request.taskId, startedAt, 'model-not-ready', runtime.botId, freshSessionId)
       }
       if (result.outcome.state !== 'completed') {
         const code = result.outcome.state === 'timeout' ? 'timeout'
           : result.outcome.state === 'unavailable' ? 'model-not-ready'
             : 'provider-error'
-        return failure<TOutput>(request.taskId, startedAt, code, runtime.botId)
+        return failure<TOutput>(request.taskId, startedAt, code, runtime.botId, freshSessionId)
       }
       let parsed: unknown
       try {
         parsed = JSON.parse(result.outcome.text)
       } catch {
-        return failure<TOutput>(request.taskId, startedAt, 'invalid-json', runtime.botId)
+        return failure<TOutput>(request.taskId, startedAt, 'invalid-json', runtime.botId, freshSessionId)
       }
       let output: TOutput
       try {
         output = request.parse(parsed)
       } catch {
-        return failure<TOutput>(request.taskId, startedAt, 'schema-validation-failed', runtime.botId)
+        return failure<TOutput>(request.taskId, startedAt, 'schema-validation-failed', runtime.botId, freshSessionId)
       }
       logToolCalls(request.taskId, result.runId, result.toolCalls ?? [])
-      return { ok: true, output, providerId: PROVIDER_ID, modelId: runtime.botId, trace: traceOf(request.taskId, startedAt, runtime.botId) }
+      return {
+        ok: true, output, providerId: PROVIDER_ID, modelId: runtime.botId,
+        trace: traceOf(request.taskId, startedAt, runtime.botId, undefined, freshSessionId)
+      }
     }
   })
 }

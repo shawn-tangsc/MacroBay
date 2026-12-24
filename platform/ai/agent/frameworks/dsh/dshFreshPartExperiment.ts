@@ -23,24 +23,32 @@ export const FRESH_PART_EXPERIMENT_ENV = 'MACROBAY_FRESH_PART_AFTER_WRITE'
 export const FRESH_PART_EXPERIMENT_ROLE_KEY = 'zodiac-snake'
 
 /**
- * 第二个实验对象：申猴（新闻分析）。**独立开关，默认关**（2026-12-13 Chief 定）：
- * 只有显式 `=1/true/yes/on` 才开；与巳蛇那条实验互不影响。
- *
- * 默认关的原因：多问链的后续问题只发问题本身、靠同一条会话承接前文的规则与读数；
- * 链中途换 part 会把后几问送进没有前文的新会话，模型只能寒暄（2026-12-13 真库三条坏行）。
- * 换段只能在「上一单整条链结束之后、下一单第一问之前」由 `dshNewsRunContext` 放行。
+ * 旧新闻线换段开关（2026-12-13 加的）：现在只作兼容别名，见 `FRESH_PART_BEFORE_TASK_ENV`。
+ * 旧部署若还设着 `MACROBAY_FRESH_PART_AFTER_NEWS=0`，仍能整体回滚。
  */
 export const FRESH_PART_NEWS_EXPERIMENT_ENV = 'MACROBAY_FRESH_PART_AFTER_NEWS'
 
+/** 所有分析/DSH 作者的换段回滚开关（用户 2026-12-24 定：默认开，环境变量只作回滚）。 */
+export const FRESH_PART_BEFORE_TASK_ENV = 'MACROBAY_FRESH_PART_BEFORE_TASK'
+
+const FRESH_PART_OFF_VALUES = new Set(['0', 'false', 'no', 'off'])
+
 /**
- * 新闻线换段开关：**默认开**（用户 2026-12-24：每次分析前先开一段干净 part）。
+ * 分析任务换段开关：**所有智能体任务默认开**（用户 2026-12-24：每次任务开始前先开一段干净 part，没有特例）。
  * 环境变量只作回滚开关：显式 `0/false/no/off` 才关闭；未设置时照常换段。
- * 换段时机仍由 `dshNewsRunContext` 守住：只在上一单整条链结束、下一单第一问前换一次，链中途不换。
+ * 换段时机仍由 `dshNewsRunContext` 守住：只在上一单整条任务链结束、下一单第一问前换一次，链中途不换。
  */
+export function freshPartBeforeRunEnabled(env: Readonly<Record<string, string | undefined>>): boolean {
+  for (const key of [FRESH_PART_BEFORE_TASK_ENV, FRESH_PART_NEWS_EXPERIMENT_ENV]) {
+    const raw = env[key]
+    if (raw !== undefined && FRESH_PART_OFF_VALUES.has(raw.trim().toLowerCase())) return false
+  }
+  return true
+}
+
+/** 旧名兼容（新闻线）：现在等价于全作者默认开。 */
 export function newsFreshPartEnabled(env: Readonly<Record<string, string | undefined>>): boolean {
-  const raw = env[FRESH_PART_NEWS_EXPERIMENT_ENV]
-  if (raw === undefined) return true
-  return !['0', 'false', 'no', 'off'].includes(raw.trim().toLowerCase())
+  return freshPartBeforeRunEnabled(env)
 }
 
 /** 投递成功之后等多久再换 part：给 bot 侧留收尾的时间。 */

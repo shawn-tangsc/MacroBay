@@ -21,6 +21,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { startFreshPartBeforeTask, type FreshPartPort } from './dshFreshPartBeforeTask'
+
 export const SELF_CHECK_BOT_NAME = '自检·系统'
 
 type BotRow = { id?: unknown; name?: unknown; hidden?: unknown }
@@ -146,7 +148,9 @@ export async function runDailySelfCheck(input: {
     text: string
     timeoutMs: number
     waitSeconds: number
-  }) => Promise<{ outcome: { state: string; text?: string; code?: string }; mode?: 'terminal' | 'queued'; fieldNames?: readonly string[]; runId?: string }> }
+  }) => Promise<{ outcome: { state: string; text?: string; code?: string }; mode?: 'terminal' | 'queued'; fieldNames?: readonly string[]; runId?: string }>;
+    /** 自检也是智能体任务：第一问前换干净 part（用户 2026-12-24）。不传＝按旧 part 探。 */
+    startFreshPart?: FreshPartPort['startFreshPart'] }
   log: (level: 'info' | 'warn', event: string, fields?: Record<string, unknown>) => void
   now?: () => number
 }): Promise<void> {
@@ -175,7 +179,14 @@ export async function runDailySelfCheck(input: {
   }
   if (ensured.created) input.log('info', 'dsh.selfcheck-bot-created', { botId: ensured.botId })
   const startedAt = input.now?.() ?? Date.now()
-  const invoked = await input.createPort().invoke({
+  const port = input.createPort()
+  await startFreshPartBeforeTask({
+    port,
+    botId: ensured.botId,
+    runId: `dsh-port-selfcheck:${Math.floor(startedAt / 86_400_000)}`,
+    log: (level, event, fields) => input.log(level, event, fields)
+  })
+  const invoked = await port.invoke({
     botId: ensured.botId,
     idempotencyKey: `dsh-port-selfcheck:${Math.floor(startedAt / 60_000)}`,
     text: '在吗？收到回一句「在」。',

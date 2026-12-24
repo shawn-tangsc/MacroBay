@@ -1,6 +1,33 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { startWorkResultFallback, WORK_RESULT_FALLBACK_ENV } from './dshWorkFallback'
+const fallbackMocks = vi.hoisted(() => ({
+  posts: [] as Array<{ endpoint: string; payload: Record<string, unknown> }>,
+  failFresh: false
+}))
+
+vi.mock('@platform/ai/agent/frameworks/dsh/dshDsBotPost', () => ({
+  createDshBotPost: async () => ({
+    ok: true as const,
+    post: async (endpoint: string, payload: Record<string, unknown>) => {
+      fallbackMocks.posts.push({ endpoint, payload })
+      if (endpoint === 'new-part') {
+        if (fallbackMocks.failFresh) return null
+        return new Response(JSON.stringify({ ok: true, value: { sessionId: 'session-chief-new' } }), { status: 200 })
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 })
+    }
+  })
+}))
+vi.mock('@platform/ai/agent/frameworks/dsh/dshProcessAccess', () => ({
+  dshProcessAccess: () => ({ dshHome: '/tmp/fake-dsh-home' }),
+  ensureDshReady: async () => 'http://127.0.0.1:1/?token=x'
+}))
+vi.mock('@platform/ai/agent/frameworks/dsh/dshDsBotRosterInputs', () => ({
+  readBotsForRoster: () => [{ id: 'session-chief', name: '小道童一卦' }]
+}))
+vi.mock('../../../network/platformFetch', () => ({ getPlatformFetch: () => fetch }))
+
+import { resolveWorkFallbackInjection, startWorkResultFallback, WORK_RESULT_FALLBACK_ENV } from './dshWorkFallback'
 
 /**
  * 判据（2026-12-10 真机）：兜底默认打开；关着的时候**也要留一行**。
@@ -46,5 +73,33 @@ describe('派活结果兜底：默认打开', () => {
       expect(log).not.toHaveBeenCalledWith('host-fallback-disabled', expect.anything())
       stop()
     }
+  })
+})
+
+describe('兜底补投：交办人小道童（chief）按固定角色不换段（用户 2026-12-25）', () => {
+  const candidate = {
+    workId: 'W1',
+    callId: 'c1',
+    callerBotId: 'session-chief',
+    calleeBotId: 'session-dog',
+    parentSessionId: null,
+    text: '结果正文',
+    reason: 'archived-live-parent' as const
+  }
+
+  it('不发 new-part，补投直接发进交办人原会话（保留连续上下文）', async () => {
+    fallbackMocks.posts.length = 0
+    fallbackMocks.failFresh = false
+    const log = vi.fn()
+    const injection = await resolveWorkFallbackInjection(candidate, log)
+    expect(injection?.sessionId).toBe('session-chief')
+    expect(fallbackMocks.posts).toEqual([])
+    expect(log).toHaveBeenCalledWith('MI_DSH_FRESH_PART', expect.objectContaining({
+      state: 'skipped', code: 'context-preserving-role'
+    }))
+
+    await expect(injection!.send('结果正文', 'key-1')).resolves.toEqual({ ok: true })
+    expect(fallbackMocks.posts.map((call) => call.endpoint)).toEqual(['send'])
+    expect(fallbackMocks.posts[0]?.payload).toMatchObject({ sessionId: 'session-chief' })
   })
 })

@@ -29,6 +29,19 @@ const makeDeps = (routes: readonly { endpoint: string; response: () => Response 
 }
 
 describe('宿主房间客户端', () => {
+  it('新群/新会话不换段：建群与向新群发消息只打 create-room / send，绝不发 new-part', async () => {
+    const { calls, fetchImpl } = makeDeps([
+      { endpoint: 'create-room', response: () => okJson({ id: 'room-1', name: '新群' }) },
+      { endpoint: 'send', response: () => okJson(null) }
+    ])
+    const client = createHostRoomClient({ ensureChild: async () => ({ ok: true, url: 'http://127.0.0.1:9000/' }), fetchImpl })
+    await client.createRoom({ name: '新群', members: ['bot-a'] })
+    await client.postMessage({ sessionId: 'room-1', text: '@bot-a 开工' })
+
+    expect(calls.map((call) => call.endpoint)).toEqual(['create-room', 'send'])
+    expect(calls.some((call) => call.endpoint === 'new-part')).toBe(false)
+  })
+
   it('建群：create-room + { name, members }，回 room.id', async () => {
     const { calls, fetchImpl } = makeDeps([{ endpoint: 'create-room', response: () => okJson({ id: 'room-1', name: '测试 · 二人接龙 · 10:00' }) }])
     const client = createHostRoomClient({ ensureChild: async () => ({ ok: true, url: 'http://127.0.0.1:9000/' }), fetchImpl })

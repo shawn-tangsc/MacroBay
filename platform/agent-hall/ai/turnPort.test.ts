@@ -24,7 +24,11 @@ function fakeRuntime(overrides: Record<string, unknown> = {}) {
   }))
   const runtime = {
     botId: 'zodiac-rat-bot',
-    port: { invoke, startFreshPart: vi.fn(), ...overrides } as unknown as InvocationPort
+    port: {
+      invoke,
+      startFreshPart: vi.fn(async () => ({ state: 'started' as const, sessionId: 'session-fresh' })),
+      ...overrides
+    } as unknown as InvocationPort
   }
   return { runtime, invoke }
 }
@@ -63,6 +67,28 @@ describe('analysisAgentTurnPort', () => {
       'agent-turn:run:42:1',
       'agent-turn:run:42:2'
     ])
+  })
+
+  it('每次任务开始前换干净 part：同一 workKey 多轮共用一段，下一单再换', async () => {
+    const fresh = vi.fn(async () => ({ state: 'started' as const, sessionId: 'session-fresh' }))
+    const invoke = vi.fn(async (_input: Readonly<{ sessionId?: string }>) => ({
+      runId: 'r',
+      mode: 'terminal' as const,
+      fieldNames: [] as readonly string[],
+      replayed: false,
+      outcome: { state: 'completed' as const, runId: 'r', text: '答复' }
+    }))
+    const runtime = {
+      botId: 'zodiac-rat-bot',
+      port: { invoke, startFreshPart: fresh } as unknown as InvocationPort
+    }
+    const port = createAgentTurnPort({ resolveRuntime: async () => runtime })
+    await port.run({ actorId: 'zodiac-rat', workKey: 'run:100', goal: 'q1' })
+    await port.run({ actorId: 'zodiac-rat', workKey: 'run:100', goal: 'q2' })
+    expect(fresh).toHaveBeenCalledTimes(1)
+    expect(invoke.mock.calls.every((call) => call[0]?.sessionId === 'session-fresh')).toBe(true)
+    await port.run({ actorId: 'zodiac-rat', workKey: 'run:101', goal: 'q3' })
+    expect(fresh).toHaveBeenCalledTimes(2)
   })
 
   it('运行时取不到 → 抛 model-not-ready，由转发层映射成 fail', async () => {

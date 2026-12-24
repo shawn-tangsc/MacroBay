@@ -77,12 +77,17 @@ const toolInvocationsOf = (calls: readonly Readonly<{ name: string; callId: stri
 /** 换段是这一单开始前的附加动作：2 秒上界，绝不让第一问替它等（与平台分析侧同口径）。 */
 const FRESH_PART_TIMEOUT_MS = 2_000
 
-/** 日报线的换段回滚开关：未设置＝开；显式 0/false/no/off 才关。 */
+/**
+ * 日报线的换段回滚开关：未设置＝开；显式 0/false/no/off 才关。
+ * 平台全入口回滚开关 `MACROBAY_FRESH_PART_BEFORE_TASK` 同样生效（用户 2026-12-24/25）。
+ */
 export const FRESH_PART_BRIEFING_ENV = 'MACROBAY_FRESH_PART_AFTER_BRIEFING'
 export function briefingFreshPartEnabled(env: Readonly<Record<string, string | undefined>>): boolean {
-  const raw = env[FRESH_PART_BRIEFING_ENV]
-  if (raw === undefined) return true
-  return !['0', 'false', 'no', 'off'].includes(raw.trim().toLowerCase())
+  for (const key of [FRESH_PART_BRIEFING_ENV, 'MACROBAY_FRESH_PART_BEFORE_TASK']) {
+    const raw = env[key]
+    if (raw !== undefined && ['0', 'false', 'no', 'off'].includes(raw.trim().toLowerCase())) return false
+  }
+  return true
 }
 
 export function createDailyBriefProviderRunner(deps: DailyBriefProviderRunnerDeps): DailyBriefAgentRunner {

@@ -28,8 +28,8 @@ import { limitMessageText } from '../../composition/messageLimit'
 import { readBotsForRoster } from '@platform/ai/agent/capabilities/roster'
 import { readRosterMap } from '@platform/ai/agent/capabilities/roster'
 import { readGeneratedDshRoles } from '@platform/ai/agent/capabilities/roster'
-import { CHIEF_NAME } from '@platform/ai/agent/capabilities/roster'
-import { ensureDshReady, dshProcessAccess } from '@platform/ai/agent/capabilities/runtime'
+import { CHANNEL_BOT_NAME, CHIEF_NAME } from '@platform/ai/agent/capabilities/roster'
+import { ensureDshReady, dshProcessAccess, startFreshPartBeforeTask } from '@platform/ai/agent/capabilities/runtime'
 import { inFlightChannelTurnCount } from '../../../../channels/currentChannelTurn'
 import { createDshHttpTransport } from '@platform/ai/agent/capabilities/invocation'
 import { createDshInvocationPort } from '@platform/ai/agent/capabilities/invocation'
@@ -74,6 +74,14 @@ export type PlatformAskBot = Pick<ReturnType<typeof createAskBot>, 'ask'>
  * 建群那一步的单问闸本身是 90 秒（`groupCreate.ts`），这里必须比它长，让调用方自己的 deadline 先到先算。
  */
 export const PRODUCT_ASK_SYNC_WINDOW_MS = 120_000
+
+/**
+ * ask_bot 的任务边界键：同一单的主问题（`<requestKey>`）与工作流里的追问（`<requestKey>:ask`）
+ * 共用一次换段；下一单（不同 requestKey）换新段。换段由 `startFreshPartBeforeTask` 按 runId 记账。
+ */
+export function askBotTaskKeyOf(requestKey: string): string {
+  return requestKey.replace(/:ask$/u, '')
+}
 
 /**
  * 把实例包成产品入口。**只多做两件事**：把这次调用标成根（`root: true`）——产品进程没有频道回合，
@@ -153,7 +161,12 @@ export function createAskBotPlatformTool(input: {
     roles: () => {
       const generated = readGeneratedDshRoles().map((role) => ({ roleId: role.id, name: role.name }))
       const chief = bots().find((bot) => bot.name === CHIEF_NAME)
-      return chief === undefined ? generated : [...generated, { roleId: chief.id, name: chief.name }]
+      const channel = bots().find((bot) => bot.name === CHANNEL_BOT_NAME)
+      return [
+        ...generated,
+        ...(chief === undefined ? [] : [{ roleId: 'chief', name: chief.name }]),
+        ...(channel === undefined ? [] : [{ roleId: 'channel-bot', name: channel.name }])
+      ]
     },
     rosterMap: () => {
       const base = root()
@@ -186,8 +199,18 @@ export function createAskBotPlatformTool(input: {
           fetchImpl: getPlatformFetch()
         })
       })
+      // 每次任务开始前先换一段干净 part（用户 2026-12-24：所有智能体任务，没有特例）。
+      // 失败/忙只记日志、照常发这一单，不阻塞；同一 requestKey 的追问共用这一段。
+      const fresh = await startFreshPartBeforeTask({
+        port,
+        botId: invocation.botId,
+        runId: askBotTaskKeyOf(invocation.requestKey),
+        ...(invocation.roleId === undefined ? {} : { roleId: invocation.roleId }),
+        log: (_level, event, fields) => input.log(event, fields)
+      })
       const result = await port.invoke({
         botId: invocation.botId,
+        ...(fresh.sessionId === undefined ? {} : { sessionId: fresh.sessionId }),
         idempotencyKey: invocation.requestKey,
         text: limitMessageText(invocation.goal, input.log),
         timeoutMs: invocation.timeoutMs,

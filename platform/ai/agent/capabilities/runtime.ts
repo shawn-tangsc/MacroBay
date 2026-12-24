@@ -11,7 +11,7 @@ export {
   setDshProcessAccess
 } from '../frameworks/dsh/dshProcessAccess'
 export { readDshRunUsages } from '../frameworks/dsh/dshRunUsage'
-export { newsFreshPartEnabled } from '../frameworks/dsh/dshFreshPartExperiment'
+export { freshPartBeforeRunEnabled, newsFreshPartEnabled } from '../frameworks/dsh/dshFreshPartExperiment'
 export {
   FRESH_PART_EXPERIMENT_ROLE_KEY,
   createFreshPartExperiment,
@@ -19,8 +19,16 @@ export {
 } from '../frameworks/dsh/dshFreshPartExperiment'
 export { findDshBotIdByName, startFreshPartViaDsh } from '../frameworks/dsh/dshFreshPartStart'
 export {
+  startFreshPartBeforeTask
+} from '../frameworks/dsh/dshFreshPartBeforeTask'
+export {
+  beginAnalysisRun,
+  beginFreshPartRun,
   beginNewsAnalysisRun,
   claimFreshPartForNewsRun,
+  claimFreshPartForRun,
+  endAnalysisRun,
+  endFreshPartRun,
   endNewsAnalysisRun,
   resetNewsRunContextForTest
 } from '../frameworks/dsh/dshNewsRunContext'
