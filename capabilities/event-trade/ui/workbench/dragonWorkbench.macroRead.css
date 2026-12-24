@@ -25,11 +25,11 @@
 .dragon-wb.is-land .left-col{align-self:start;}
 .dragon-wb.is-land #stage{height:558px;}
 .dragon-wb.is-sq .left-col,
-.dragon-wb.is-port .left-col{display:flex;flex-direction:column;gap:10px;align-self:start;min-width:0;min-height:0;}
+.dragon-wb.is-port .left-col{display:flex;flex-direction:column;gap:10px;align-self:stretch;min-width:0;min-height:0;}
 .dragon-wb.is-sq .left-col > #stage{flex:0 0 492px;height:492px;align-self:stretch;}
 .dragon-wb.is-port .left-col > #stage{flex:0 0 560px;height:560px;align-self:stretch;}
 .dragon-wb.is-sq .left-col > #crew,
-.dragon-wb.is-port .left-col > #crew{align-self:stretch !important;}
+.dragon-wb.is-port .left-col > #crew{flex:1 1 auto;min-height:0;align-self:stretch !important;}
 
 /* 纸面建议卡指标标签：信息按钮缩到与标签同一行，标签不折行（用户 2026-12-25）。
    标签行是块级 flex，后面的数值仍在下一行。 */
