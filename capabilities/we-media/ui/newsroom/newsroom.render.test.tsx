@@ -48,6 +48,17 @@ function renderElement(element: ReturnType<typeof createElement>): HTMLDivElemen
   return host
 }
 
+function resetRendered(): void {
+  if (root !== null) {
+    act(() => { root?.unmount() })
+    root = null
+  }
+  if (host !== null) {
+    host.remove()
+    host = null
+  }
+}
+
 async function settle(): Promise<void> {
   await act(async () => {
     for (let index = 0; index < 10; index += 1) await Promise.resolve()
@@ -391,10 +402,7 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
     expect(el.querySelector('#detail .kicker')?.textContent).toBe('已发成帖 · published')
 
     // 无已发：清选中后落回空态，不停留在旧候选。
-    act(() => { root?.unmount() })
-    root = null
-    host?.remove()
-    host = null
+    resetRendered()
     material = [cand('cand-c')]
     const none = candidateClient({ rows: [], board: async () => boardOf(material) })
     const el2 = renderPage(none.client)
@@ -734,10 +742,7 @@ describe('帖子详情右上角「细节」→ 完整生成详情抽屉', () => 
     await settle()
     expect(oldEl.querySelector('#detail .detail-head .detail-details')).toBeNull()
     expect(oldReads).toBe(0)
-    act(() => { root?.unmount() })
-    root = null
-    host?.remove()
-    host = null
+    resetRendered()
 
     const missingRow = row({ postId: 'postgen:missing-1', boardState: 'published', title: '无记录', bodyChars: 2 })
     const el = renderPage(clientOf({
@@ -832,6 +837,7 @@ afterEach(() => {
   vi.useRealTimers()
   window.matchMedia = originalMatchMedia
   HTMLCanvasElement.prototype.getContext = originalGetContext
+  Reflect.deleteProperty(window as unknown as Record<string, unknown>, 'platform')
 })
 
 describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
@@ -1306,5 +1312,66 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     root = null
     expect(vi.getTimerCount()).toBe(0)
     target.remove()
+  })
+
+  it('顶栏右上角生成帖子按钮（97597db）：两宿主都有、8 键文案、各 code 出状态，不替换两药丸', async () => {
+    const dsh = { postGeneration: vi.fn(async () => ({ ok: true, code: 'handed' })) }
+    ;(window as unknown as { platform?: unknown }).platform = { dsh }
+    const el = renderPage(clientOf({ rows: [] }))
+    await settle()
+    const pills = el.querySelector('.top .pills')!
+    expect(pills.querySelectorAll('.pill')).toHaveLength(2)
+    const btn = (): HTMLButtonElement => el.querySelector('.top .pills .ant-btn') as HTMLButtonElement
+    expect(btn()).not.toBeNull()
+    expect(btn().textContent).toContain('生成帖子')
+    expect(btn().disabled).toBe(false)
+
+    let resolve!: (value: { ok: boolean; code: string }) => void
+    dsh.postGeneration.mockImplementationOnce(() => new Promise((done) => { resolve = done }))
+    await act(async () => { btn().click() })
+    expect(btn().textContent).toContain('正在交给巳蛇')
+    expect(btn().classList.contains('ant-btn-loading')).toBe(true)
+    await act(async () => { resolve({ ok: true, code: 'handed' }) })
+    await settle()
+    expect(btn().textContent).toContain('已交给巳蛇挑选')
+    expect(pills.querySelector('[role="status"]')?.textContent).toBe('已交给巳蛇挑选')
+    await act(async () => { vi.advanceTimersByTime(4_000) })
+    await settle()
+
+    const cases: Array<[string, string, number]> = [
+      ['empty', '候选池里没有可写的素材', 4_000],
+      ['unreadable', '读不到候选池，稍后再试', 3_000],
+      ['busy', '巳蛇正在挑选上一单', 4_000],
+      ['failed', '没交给巳蛇，稍后再试', 3_000]
+    ]
+    for (const [code, expected, ms] of cases) {
+      dsh.postGeneration.mockResolvedValueOnce({ ok: false, code })
+      await act(async () => { btn().click() })
+      await settle()
+      expect(btn().textContent).toContain(expected)
+      expect(pills.querySelector('[role="status"]')?.textContent).toBe(expected)
+      await act(async () => { vi.advanceTimersByTime(ms) })
+    }
+    dsh.postGeneration.mockResolvedValueOnce({ ok: false, code: 'not-wired' })
+    await act(async () => { btn().click() })
+    await settle()
+    expect(btn().disabled).toBe(true)
+    expect(btn().getAttribute('aria-label')).toBe('生成帖子（未接线：主进程桥没连上）')
+    resetRendered()
+
+    const surface = renderElement(createElement(NewsroomSurface, { onClose: vi.fn(), client: clientOf({ rows: [] }) }))
+    await settle()
+    expect(surface.querySelector('.we-nr-top .top .pills .ant-btn')?.textContent).toContain('生成帖子')
+    expect(surface.querySelectorAll('.we-nr-top .top .pills .pill')).toHaveLength(2)
+    resetRendered()
+
+    const en = renderElement(createElement(NewsroomScreen, {
+      resolveText: (key, params) => resolveNewsroomKeyText('en-US', key, params),
+      client: clientOf({ rows: [] }),
+      formatTime: (iso: string) => `FMT(${iso})`
+    }))
+    await settle()
+    expect(en.querySelector('.top .pills .ant-btn')?.textContent).toContain('Generate post')
+    expect(en.querySelectorAll('.top .pills .pill')).toHaveLength(2)
   })
 })

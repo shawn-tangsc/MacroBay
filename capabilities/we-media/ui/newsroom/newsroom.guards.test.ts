@@ -367,4 +367,39 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(pools).not.toContain('stored: state.counts')
     expect(pools).not.toContain('total: state.counts')
   })
+
+  it('顶栏生成帖子按钮（97597db）：复用平台组件与同一端口，8 键文案逐字对齐，不动两药丸/不新增 IPC/job', () => {
+    const topbar = readFileSync(join(NEWSROOM_DIR, 'NewsroomTopBar.tsx'), 'utf8')
+    expect(topbar).toContain("import { HallPostGenerationButton } from '@platform/agent-hall/desktop/HallPostGenerationButton'")
+    expect(topbar.indexOf('{runtimePill}')).toBeLessThan(topbar.indexOf('{sourcePill}'))
+    expect(topbar.indexOf('{sourcePill}')).toBeLessThan(topbar.indexOf('<HallPostGenerationButton'))
+    expect(topbar).toContain("newsroomKey('postGeneration.label')")
+    expect(topbar).toContain("newsroomKey('postGeneration.notWired')")
+    expect(topbar).not.toContain('ipcRenderer')
+    expect(topbar).not.toContain('enqueueManual')
+    expect(newsroomText['zh-CN'].postGeneration).toEqual({
+      label: '生成帖子', running: '正在交给巳蛇', handed: '已交给巳蛇挑选',
+      poolEmpty: '候选池里没有可写的素材', unreadable: '读不到候选池，稍后再试',
+      busy: '巳蛇正在挑选上一单', failed: '没交给巳蛇，稍后再试',
+      notWired: '生成帖子（未接线：主进程桥没连上）'
+    })
+    expect(newsroomText['en-US'].postGeneration).toEqual({
+      label: 'Generate post', running: 'Handing it to the editor', handed: 'Handed to the editor to pick',
+      poolEmpty: 'No writable material in either pool',
+      unreadable: "Couldn't read the candidate pools · try again later",
+      busy: 'The editor is still picking the last one',
+      failed: "Couldn't hand it to the editor · try again later",
+      notWired: 'Generate post (not wired: the main-process bridge is not connected)'
+    })
+    const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
+    expect(css).toContain('.we-newsroom .app{display:grid;grid-template-rows:minmax(56px,auto) 1fr;')
+    expect(css).toContain('.we-newsroom .top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;row-gap:6px;min-height:56px;')
+    expect(css).toContain('.we-newsroom .pills{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin-left:auto}')
+    expect(css).toContain('.we-newsroom .we-nr-top .top{height:auto;min-height:56px;padding-right:48px}')
+    expect(css).not.toContain('.we-newsroom .we-nr-top .top{height:56px')
+    expect(css).toContain('.we-newsroom .pills .ant-btn{')
+    expect(css).toContain('font-size:var(--nr-fs-11);font-weight:650;padding:6px 11px;border-radius:9px;border:1px solid var(--nr-c4)')
+    expect(css).toContain('background:linear-gradient(180deg,var(--nr-c26),var(--nr-c54))')
+    expect(css).toContain('.we-newsroom .pills .ant-btn:focus-visible{outline:2px solid var(--nr-cyan);outline-offset:2px}')
+  })
 })

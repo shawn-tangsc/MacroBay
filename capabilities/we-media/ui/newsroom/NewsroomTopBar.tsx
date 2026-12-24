@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 
+import { HallPostGenerationButton } from '@platform/agent-hall/desktop/HallPostGenerationButton'
 import { LoadingSpinner } from '@platform/ui/components/loading'
 
 import snakeOrb from './assets/snake-orb.png'
@@ -49,6 +50,16 @@ export function NewsroomTopBar(props: NewsroomTopBarProps): ReactElement {
       <div className="pills">
         {runtimePill}
         {sourcePill}
+        <HallPostGenerationButton
+          busyText={t(newsroomKey('postGeneration.busy'))}
+          failedText={t(newsroomKey('postGeneration.failed'))}
+          handedText={t(newsroomKey('postGeneration.handed'))}
+          label={t(newsroomKey('postGeneration.label'))}
+          notWiredText={t(newsroomKey('postGeneration.notWired'))}
+          poolEmptyText={t(newsroomKey('postGeneration.poolEmpty'))}
+          runningText={t(newsroomKey('postGeneration.running'))}
+          unreadableText={t(newsroomKey('postGeneration.unreadable'))}
+        />
       </div>
     </Tag>
   )

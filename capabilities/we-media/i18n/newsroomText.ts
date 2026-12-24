@@ -24,6 +24,12 @@ export const newsroomText = {
       source: '发帖库 · {published} 已发 / {drafting} 在编',
       sourceUnavailable: '发帖库 · 读不到'
     },
+    postGeneration: {
+      label: '生成帖子', running: '正在交给巳蛇', handed: '已交给巳蛇挑选',
+      poolEmpty: '候选池里没有可写的素材', unreadable: '读不到候选池，稍后再试',
+      busy: '巳蛇正在挑选上一单', failed: '没交给巳蛇，稍后再试',
+      notWired: '生成帖子（未接线：主进程桥没连上）'
+    },
     stepNo: '{n}/{total}',
     role: {
       snake: '巳蛇', cang: '苍鳞', mo: '墨鳞',
@@ -252,6 +258,14 @@ export const newsroomText = {
       runUnavailable: 'Run status unavailable',
       source: 'Post library · {published} published / {drafting} drafting',
       sourceUnavailable: 'Post library · unavailable'
+    },
+    postGeneration: {
+      label: 'Generate post', running: 'Handing it to the editor', handed: 'Handed to the editor to pick',
+      poolEmpty: 'No writable material in either pool',
+      unreadable: "Couldn't read the candidate pools · try again later",
+      busy: 'The editor is still picking the last one',
+      failed: "Couldn't hand it to the editor · try again later",
+      notWired: 'Generate post (not wired: the main-process bridge is not connected)'
     },
     stepNo: '{n}/{total}',
     role: {

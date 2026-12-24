@@ -195,4 +195,37 @@ describe('S4 候选挑选作业（we-media.candidate-pick）', () => {
     expect(calls).toHaveLength(0)
     expect(log.entries.some((entry) => entry.message.includes('ignored'))).toBe(true)
   })
+
+  it('双入口并发同点：两请求各自 handed 入队，两个 user-button job 复用同一 pass/同一 user:<createdAt> 幂等键，宿主去重只叫醒一次', async () => {
+    const { database, store, state } = seeded()
+    pooled(store, state, 'm')
+    const port = jobPortOf(store)
+    let enqueued = 0
+    const requestPort = { ...port, enqueuePick: async (payload?: unknown) => { enqueued += 1; expect(payload).toEqual({ trigger: 'user-button' }) } }
+    const request = createCandidatePickRequest({ port: requestPort })
+    await expect(request()).resolves.toEqual({ ok: true, code: 'handed' })
+    await expect(request()).resolves.toEqual({ ok: true, code: 'handed' })
+    expect(enqueued).toBe(2)
+    const delivered: Array<{ idempotencyKey: string; text: string }> = []
+    const seen = new Set<string>()
+    const wake = async (input: { idempotencyKey: string; text: string }) => {
+      if (!seen.has(input.idempotencyKey)) {
+        seen.add(input.idempotencyKey)
+        delivered.push({ idempotencyKey: input.idempotencyKey, text: input.text })
+      }
+      return { ok: true as const, botId: 'snake-bot', attempts: 1 }
+    }
+    const log = fakeLog()
+    await runCandidatePickJob({ log: log.log, jobRunId: 'dual-1' }, { port, wake: wake as never }, { trigger: 'user-button' })
+    await runCandidatePickJob({ log: log.log, jobRunId: 'dual-2' }, { port, wake: wake as never }, { trigger: 'user-button' })
+    expect(delivered).toHaveLength(1)
+    const row = database.prepare('select pass, created_at, "trigger" as trigger from we_media_candidate_pick_pass').get() as { pass: string; created_at: number; trigger: string }
+    expect(row.trigger).toBe('user-button')
+    expect(delivered[0]!.idempotencyKey).toBe(`we-media.candidate-pick:user:${String(row.created_at)}`)
+    expect(delivered[0]!.text).toContain(`pickPass：${row.pass}`)
+    expect(Number((database.prepare('select count(*) as n from we_media_candidate_pick_pass').get() as { n: number }).n)).toBe(1)
+    // 已有 user-button 未用 pass：任一入口再点都是 busy，不再入队。
+    await expect(request()).resolves.toEqual({ ok: false, code: 'busy' })
+    expect(enqueued).toBe(2)
+  })
 })
