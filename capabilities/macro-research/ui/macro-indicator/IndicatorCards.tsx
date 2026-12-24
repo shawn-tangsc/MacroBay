@@ -144,13 +144,14 @@ function Carousel(input: CardInput): React.ReactElement {
     daysSinceLatest >= 0 && daysSinceLatest < clockCardGeometry.pastHoldDays
   const pastHasData = pastHasDataIn(input)
   /**
-   * 未来态有「排期 / 预期 / 前值（最新一期实际值）」任一项就正常展示；
-   * 全都拿不到时（用户 2026-12-25）才退回离现在最近的过去态。
+   * 未来态有没有「未来信息」：下一期排期、下一期预期或预期读失败。
+   * 前值（最新一期实际值）是过去的数据，不算未来态有内容——未来态只有前值、没有排期和预期时，
+   * 仍按用户 2026-12-25 的口径退回离现在最近的过去态，不摆「暂无排期」的空页。
    */
   const nextHasSchedule = group.rows.some((row) => input.byKey.get(row.metricKey)?.next !== undefined)
   const futureHasContent = nextHasSchedule || group.rows.some((row) => {
-    const fact = input.byKey.get(row.metricKey)
-    return fact?.value !== undefined || fact?.next?.expected !== undefined || fact?.next?.expectedState === 'unreadable'
+    const next = input.byKey.get(row.metricKey)?.next
+    return next?.expected !== undefined || next?.expectedState === 'unreadable'
   })
   const onlyPast = loaded && !futureHasContent && pastHasData
   const pastIsTheDefault = loaded && (onlyPast || (noMarketExpectations(input) && pastHasData && recentlyReleased))
