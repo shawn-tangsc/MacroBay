@@ -17,9 +17,15 @@ DSH（含其多 agent 团队形态）这一套框架的**适配层**。代码已
 
 口径：**所有「call 单个智能体、且复用该智能体长期会话」的任务，在第一问前默认换一段干净 part**
 （旧 part 留档不删）。同一任务链（`${runId}:q1…`、自审、修复轮、重试）只换一次；任务之间不共享；
-换段按 bot 隔离，同一 bot 的调用排队等当前轮结束再换；失败只记具名 `MI_DSH_FRESH_PART` 日志、
-不阻塞这一单；环境变量 `MACROBAY_FRESH_PART_BEFORE_TASK=0`（兼容旧 `MACROBAY_FRESH_PART_AFTER_NEWS`）
-只作全入口回滚。
+换段按 bot 隔离。**同一 bot 的任务在进程级 `conversationLane`（`dshBotLane.ts`）里整段串行**
+（分析作者、`ask_bot`、频道应答、`wakeBot` 共用同一把按 botId 的锁）：后一单排队等前一单结束，
+再换段并发出第一问，不落旧 part；`dshInvocationPort` 自己的队列只兜底同一端口实例内并发。
+换段本身失败/不支持/抛错只记具名 `MI_DSH_FRESH_PART` 日志、不阻塞这一单；环境变量
+`MACROBAY_FRESH_PART_BEFORE_TASK=0`（兼容旧 `MACROBAY_FRESH_PART_AFTER_NEWS`）只作全入口回滚。
+
+**固定角色例外**：`chief`（小道童一卦）与 `channel-bot`（祖师爷）服务用户、需要连续上下文，
+按角色身份（`platform/ai/agent/roles/contextRoles.ts`）排除强制换段：不替它们调 `new-part`。
+它们交给 DSH 自带的阈值换段自然处理，`dshDsBot.ts` 的 `checkRatio: 0.5` 保持原样、不因本机制改动。
 
 **复用长期会话 → 需要换段（默认开）**
 
@@ -34,6 +40,9 @@ DSH（含其多 agent 团队形态）这一套框架的**适配层**。代码已
 | 每日自检探针（`runDailySelfCheck`） | 一次探针（每天最多一次） | 自检 bot 的 `invoke` 前，经 `startFreshPartBeforeTask` |
 | 派活结果兜底补投（`dshWorkFallback` 的 `resolveWorkFallbackInjection`） | 一次补投（一个 `workId:callId`） | 补投 `send` 前，经 `startFreshPartViaPoster`（new-part 失败仍发进当前会话） |
 | 殿 AI 轮次端口（`platform/agent-hall/ai/turnPort`，`runAgentTask`） | 一个 `workKey`（同一任务多轮共用） | 每轮 `invoke` 前，经 `startFreshPartBeforeTask`（按 `workKey` 只换一次） |
+
+以上入口里，`chief` / `channel-bot` 目标按固定角色身份跳过换段（`ask_bot` 透传 `roleId`；
+频道应答、叫醒、兜底补投按固定显示名识别）。
 
 **每次新群 / 新会话 → 不换段（不要发 `new-part`）**
 

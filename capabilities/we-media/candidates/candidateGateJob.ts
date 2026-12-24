@@ -78,6 +78,14 @@ export async function runCandidateGateJob(context: JobLog, deps: CandidateGateJo
         botName: weMediaLeadRole.title,
         text: candidateGateWakeTextOf(candidate, sessionId),
         idempotencyKey: candidateGateWakeKeyOf(candidate.id, attempts)
+      }, {
+        log: (event, fields) => {
+          void context.log({
+            level: fields.state === 'not-started' ? 'warn' : 'info',
+            message: event,
+            metadata: fields
+          })
+        }
       })
     } catch (error) {
       outcome = { ok: false, code: `wake-threw:${error instanceof Error ? error.message : String(error)}`, attempts: 0 }

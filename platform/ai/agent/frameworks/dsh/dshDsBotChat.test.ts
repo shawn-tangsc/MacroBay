@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createDsBotChat, extractNewReply } from './dshDsBotChat.ts'
 import { shouldLogFeedFrame } from './dshFeedLogging.ts'
+import { runInBotLane } from './dshBotLane.ts'
 
 /** 频道用的「一句话进去、一句话出来」端口：五类失败分开、回复靠轮询、超时不靠 sleep 计时。 */
 
@@ -534,5 +535,35 @@ describe('任务前换段：固定角色保留上下文，生肖角色默认换�
     })
     expect(endpoints[0]).toBe('new-part')
     expect(sends[0]?.sessionId).toBe('session-fresh')
+  })
+
+  it('跨入口排队：同一 bot 的分析任务在跑时，频道应答等它结束再换段', async () => {
+    const endpoints: string[] = []
+    let sent = false
+    let release!: () => void
+    const held = new Promise<void>((resolve) => { release = resolve })
+    const analysis = runInBotLane({ botId: 'session-rat', workKey: 'analysis-run' }, async () => {
+      await held
+    })
+    const chat = make({
+      readBots: async () => [{ id: 'session-rat', name: '子鼠 · 行情观察台' }],
+      now: () => 0,
+      sleep: async () => {},
+      fetchImpl: async (_url, init) => {
+        if ((init?.method ?? 'GET') === 'GET') return handshake()
+        const body = JSON.parse(String(init?.body)) as { endpoint: string }
+        endpoints.push(body.endpoint)
+        if (body.endpoint === 'new-part') return json({ ok: true, value: { sessionId: 'session-fresh' } })
+        if (body.endpoint === 'send') { sent = true; return json({ ok: true }) }
+        return json({ items: sent ? [{ kind: 'bot', text: '在。' }] : [] })
+      }
+    })
+    const pending = chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi', botId: 'session-rat' })
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(endpoints).toEqual([])
+    release()
+    await analysis
+    await expect(pending).resolves.toEqual({ ok: true, text: '在。' })
+    expect(endpoints[0]).toBe('new-part')
   })
 })

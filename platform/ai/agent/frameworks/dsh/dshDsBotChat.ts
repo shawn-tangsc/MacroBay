@@ -35,6 +35,7 @@ import { shouldLogFeedFrame } from './dshFeedLogging.ts'
 import { CHANNEL_BOT_NAME, CHIEF_NAME } from './dshDsBotRoster.ts'
 import { botTurnRunning, joinTurnBotTexts } from './dshDsBotTurn.ts'
 import { startFreshPartViaHttp } from './dshFreshPartBeforeTask.ts'
+import { runInBotLane } from './dshBotLane.ts'
 import {
   createLateReplyWatcher,
   feedReconnectDelayMs,
@@ -275,7 +276,8 @@ export function createDsBotChat(deps: DsBotChatDeps): {
       if (!restrictedOk) {
         return { ok: false, kind: 'tools-unrestricted', detail: `preset ${(bot as { agentPreset?: string }).agentPreset ?? '(none)'}` }
       }
-
+      const requestId = givenRequestId ?? newRequestId()
+      return runInBotLane({ botId: bot.id, workKey: requestId, ...(deps.log === undefined ? {} : { log: (event, fields) => deps.log?.(event, fields) }) }, async () => {
       const headers = cookie === null ? undefined : cookie
       const send = async (endpoint: string, payload: unknown): Promise<Response> => {
         if (headers === undefined) {
@@ -331,7 +333,6 @@ export function createDsBotChat(deps: DsBotChatDeps): {
         // 基线读不到就当空：后面按「出现试图侧消息」判断，仍能工作
       }
 
-      const requestId = givenRequestId ?? newRequestId()
       const effectiveTimeout = givenTimeoutMs ?? totalMs
       try {
         const response = await send('send', { sessionId: freshSessionId ?? bot.id, text, requestId })
@@ -433,6 +434,7 @@ export function createDsBotChat(deps: DsBotChatDeps): {
         }
         await sleep(pollMs)
       }
+      })
     }
   }
 }

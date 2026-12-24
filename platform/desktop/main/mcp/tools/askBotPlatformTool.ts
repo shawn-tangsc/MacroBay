@@ -33,6 +33,7 @@ import { ensureDshReady, dshProcessAccess, startFreshPartBeforeTask } from '@pla
 import { inFlightChannelTurnCount } from '../../../../channels/currentChannelTurn'
 import { createDshHttpTransport } from '@platform/ai/agent/capabilities/invocation'
 import { createDshInvocationPort } from '@platform/ai/agent/capabilities/invocation'
+import { runInBotLane } from '@platform/ai/agent/frameworks/dsh/dshBotLane'
 import { getPlatformFetch } from '../../../../network/platformFetch'
 import { createGroupReader, type GroupReader } from '@platform/ai/agent/capabilities/groupTask'
 import { asAskBotDeliveryPart, askBotOriginFor, deliverAskBotResult, withAskOrigin } from '../../composition/askBotAsyncDelivery'
@@ -183,7 +184,11 @@ export function createAskBotPlatformTool(input: {
      * `child-not-running`——那是「我们没读到」，不是「群里没人说话」。
      */
     readGroupTail: groupTailReader,
-    invoke: async (invocation) => {
+    invoke: async (invocation) => runInBotLane({
+      botId: invocation.botId,
+      workKey: askBotTaskKeyOf(invocation.requestKey),
+      log: (event, fields) => input.log(event, fields)
+    }, async () => {
       // **端点调用当刻取**：合并之后 ask_bot 与产品工具同一台服务，它在子进程起来前就已经在，
       // 那时还没有 url；等到真的有人调这把工具，DSH 一定已经 ready。
       const port = createDshInvocationPort({
@@ -217,7 +222,7 @@ export function createAskBotPlatformTool(input: {
         ...(invocation.signal === undefined ? {} : { signal: invocation.signal })
       })
       return mapDshInvocationToAskBot(result)
-    },
+    }),
     // 2026-12-10 真机：`ask-bot-tool-enter` 进来了、参数也对，但立刻回 caller-context-missing——
     // 工作流这条路需要「这次调用来自哪个会话」，而合并时这条线没接上，`caller` 永远是 null。
     // 现在按 requestKey 现取：origin 在 ask 被调用那一刻已经记下（withAskOrigin），

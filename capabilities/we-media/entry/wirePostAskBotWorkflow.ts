@@ -115,7 +115,11 @@ export function wirePostAskBotWorkflow(input: Readonly<{
       const wakeInput = { workKey, version, title, body }
       let outcome: Readonly<{ ok: true }> | Readonly<{ ok: false; code: string }>
       try {
-        outcome = await wakeRevisionOf(wakeInput)
+        outcome = await wakeRevisionOf(wakeInput, {
+          ...(input.log === undefined ? {} : {
+            log: (event, fields) => input.log?.(fields.state === 'not-started' ? 'warn' : 'info', event, fields)
+          })
+        })
       } catch (error) {
         outcome = { ok: false, code: error instanceof Error ? error.message : String(error) }
       }

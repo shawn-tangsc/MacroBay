@@ -45,14 +45,14 @@ export function revisionWakeKeyOf(input: Readonly<{ workKey: string; version: nu
 /** 叫醒一次（退避重试在 `wakeBypassBotByName` 里，同一个 requestId）。 */
 export async function wakeRevisionOf(
   input: RevisionWakeInput,
-  deps: Readonly<{ wake?: typeof wakeDshBotByName }> = {}
+  deps: Readonly<{ wake?: typeof wakeDshBotByName; log?: (event: string, fields: Record<string, unknown>) => void }> = {}
 ): Promise<Readonly<{ ok: true }> | Readonly<{ ok: false; code: string }>> {
   const wake = deps.wake ?? wakeDshBotByName
   const outcome = await wake({
     botName: CHANNEL_BOT_NAME,
     text: revisionWakeTextOf(input),
     idempotencyKey: revisionWakeKeyOf(input)
-  })
+  }, deps.log === undefined ? {} : { log: deps.log })
   return outcome.ok ? { ok: true } : { ok: false, code: outcome.code }
 }
 
@@ -140,7 +140,12 @@ export async function resumePendingRevisionWakes(input: Readonly<{
   for (const item of items) {
     const wakeInput = pendingOf(item)
     if (wakeInput === undefined) continue
-    const outcome = await wakeRevisionOf(wakeInput, input.wake === undefined ? {} : { wake: input.wake })
+    const outcome = await wakeRevisionOf(wakeInput, {
+      ...(input.wake === undefined ? {} : { wake: input.wake }),
+      ...(input.log === undefined ? {} : {
+        log: (event, fields) => input.log?.(fields.state === 'not-started' ? 'warn' : 'info', event, fields)
+      })
+    })
     if (!outcome.ok) {
       input.log?.('warn', 'post-revise-wake-resume-failed', { workKey: item.workKey, version: wakeInput.version, reason: outcome.code })
       continue

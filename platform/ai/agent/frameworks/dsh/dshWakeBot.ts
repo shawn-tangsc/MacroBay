@@ -14,6 +14,7 @@ import { createDshBotPost } from './dshDsBotPost.ts'
 import { startFreshPartViaPoster } from './dshFreshPartBeforeTask.ts'
 import { findDshBotIdByName } from './dshFreshPartStart.ts'
 import { readBotsForRoster } from './dshDsBotRosterInputs.ts'
+import { runInBotLane } from './dshBotLane.ts'
 
 export type WakeBotOutcome =
   | Readonly<{ ok: true; botId: string; attempts: number }>
@@ -63,12 +64,16 @@ export async function wakeDshBotByName(
   })
   const readyUrl = deps.readyUrl ?? ensureDshReady
   const posterOf = deps.posterOf ?? ((url: string) => createDshBotPost({ url, fetchImpl: getPlatformFetch() }))
+  // 生产调用方可能只传一个参数（不传 log）：默认落到 stdout 的具名行，至少不会静默。
+  const log = deps.log ?? ((event: string, fields: Record<string, unknown>) => {
+    console.log(JSON.stringify({ marker: event, ...fields }))
+  })
+  const botId = findBotId(input.botName)
+  if (botId === undefined) return { ok: false, code: 'bot-not-found', attempts: 1 }
   // 每次叫醒（= 一次任务）开始前只换一次干净 part；重试沿用同一段，不重复切。
   let freshAttempted = false
   let freshSessionId: string | undefined
   const attemptOnce = async (): Promise<WakeBotOutcome> => {
-    const botId = findBotId(input.botName)
-    if (botId === undefined) return { ok: false, code: 'bot-not-found', attempts: 0 }
     const url = await readyUrl()
     if (url === undefined) return { ok: false, code: 'dsh-unavailable', attempts: 0 }
     const poster = await posterOf(url)
@@ -77,7 +82,7 @@ export async function wakeDshBotByName(
       freshAttempted = true
       freshSessionId = await startFreshPartViaPoster({
         post: poster.post, botId, runId: input.idempotencyKey, botName: input.botName,
-        ...(deps.log === undefined ? {} : { log: (_level, event, fields) => deps.log?.(event, fields) })
+        log: (_level, event, fields) => log(event, fields)
       })
     }
     const response = await poster.post('send', { sessionId: freshSessionId ?? botId, text: input.text, requestId: input.idempotencyKey })
@@ -85,11 +90,17 @@ export async function wakeDshBotByName(
     if (!response.ok) return { ok: false, code: `send-http-${String(response.status)}`, attempts: 0 }
     return { ok: true, botId, attempts: 0 }
   }
-  for (let attempt = 0; ; attempt += 1) {
-    const outcome = await attemptOnce()
-    const attempts = attempt + 1
-    if (outcome.ok) return { ...outcome, attempts }
-    if (!transientWakeCode(outcome.code) || attempt >= delays.length) return { ...outcome, attempts }
-    await sleep(delays[attempt] ?? 0)
-  }
+  return runInBotLane({
+    botId,
+    workKey: input.idempotencyKey,
+    log
+  }, async () => {
+    for (let attempt = 0; ; attempt += 1) {
+      const outcome = await attemptOnce()
+      const attempts = attempt + 1
+      if (outcome.ok) return { ...outcome, attempts }
+      if (!transientWakeCode(outcome.code) || attempt >= delays.length) return { ...outcome, attempts }
+      await sleep(delays[attempt] ?? 0)
+    }
+  })
 }

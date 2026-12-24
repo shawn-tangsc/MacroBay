@@ -102,6 +102,14 @@ export async function runCandidatePickJob(
       botName: weMediaLeadRole.title,
       text: candidatePickWakeTextOf({ pass: issued.pass, counts }),
       idempotencyKey: candidatePickUserWakeKeyOf(issued.wakeId)
+    }, {
+      log: (event, fields) => {
+        void context.log({
+          level: fields.state === 'not-started' ? 'warn' : 'info',
+          message: event,
+          metadata: fields
+        })
+      }
     })
   } catch (error) {
     outcome = { ok: false, code: `wake-threw:${error instanceof Error ? error.message : String(error)}`, attempts: 0 }

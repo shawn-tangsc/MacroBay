@@ -86,6 +86,24 @@ describe('叫醒祖师爷', () => {
     expect(revise.wake).toBe(REVISION_WAKE_SENT)
   })
 
+  it('叫醒把日志口传下去：生产调用方不另传 log，换段失败仍进工作流日志', async () => {
+    const store = storeOf([rowOf(REVISION_WAKE_PENDING)])
+    const logs: Array<{ level: string; event: string; fields: Record<string, unknown> }> = []
+    await resumePendingRevisionWakes({
+      store,
+      log: (level, event, fields) => logs.push({ level, event, fields: fields ?? {} }),
+      wake: async (_input, deps) => {
+        deps?.log?.('MI_DSH_FRESH_PART', { state: 'not-started', code: 'dsh-part-busy' })
+        return { ok: true, botId: 'b', attempts: 1 }
+      }
+    })
+    expect(logs).toContainEqual({
+      level: 'warn',
+      event: 'MI_DSH_FRESH_PART',
+      fields: { state: 'not-started', code: 'dsh-part-busy' }
+    })
+  })
+
   it('原帖投递是 sent 也不拦补叫醒（改版投递是另一条轴）', async () => {
     const rows: Row[] = [{
       workKey: 'postgen:某群@t',

@@ -56,6 +56,7 @@ vi.mock('@platform/ai/agent/capabilities/invocation', async (importOriginal) => 
 
 import { askBotTaskKeyOf, createAskBotPlatformTool } from './askBotPlatformTool'
 import { registerAskBotWorkflow, resetAskBotWorkflowsForTest } from '@platform/ai/agent/capabilities/askBot'
+import { runInBotLane } from '@platform/ai/agent/frameworks/dsh/dshBotLane'
 import { beginChannelTurn, forgetInFlightChannelTurns } from '../../../../channels/currentChannelTurn'
 
 afterEach(() => {
@@ -116,5 +117,31 @@ describe('ask_bot 换段任务边界', () => {
       { botId: 'session-chief', runId: 'role-chief', roleId: 'chief' },
       { botId: 'session-founder', runId: 'role-channel-bot', roleId: 'channel-bot' }
     ])
+  })
+
+  it('跨入口排队：同一 bot 的分析任务在跑时，ask_bot 等它结束再换段', async () => {
+    calls.fresh.length = 0
+    calls.invoked.length = 0
+    registerAskBotWorkflow('queue-workflow', async (context) => {
+      await context.ask('在吗')
+      return '完成'
+    })
+    beginChannelTurn({ dispatchId: 'd-queue', conversationKey: 'tg:1', sessionId: 's1' })
+    let release!: () => void
+    const held = new Promise<void>((resolve) => { release = resolve })
+    const analysis = runInBotLane({ botId: 'session-dragon', workKey: 'analysis-run' }, async () => {
+      await held
+    })
+    const tool = createAskBotPlatformTool({ log: () => undefined })
+    const result = await tool.call({
+      botName: '辰龙 · 宏观发布', goal: '排队', workflow: 'queue-workflow', requestKey: 'ask-queued'
+    })
+    expect(result.isError).not.toBe(true)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(calls.fresh).toEqual([])
+    release()
+    await analysis
+    await vi.waitFor(() => expect(calls.fresh.length).toBeGreaterThanOrEqual(1))
+    expect(calls.fresh[0]).toMatchObject({ botId: 'session-dragon', runId: 'ask-queued' })
   })
 })
