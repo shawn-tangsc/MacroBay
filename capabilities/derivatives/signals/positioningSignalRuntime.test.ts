@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { readHallLines, resetHallStreamLanguageForTests, setHallStreamLanguage } from '@platform/agent-hall'
+import { workLogText } from '@platform/i18n/workLogText'
 import type { JobRuntime } from '@platform/jobs'
 
 import {
@@ -153,8 +155,16 @@ describe('notification copy is language-complete', () => {
   })
 })
 
+beforeEach(() => {
+  setHallStreamLanguage('zh-CN')
+})
+
+afterEach(() => {
+  resetHallStreamLanguageForTests()
+})
+
 describe('positioning trigger runner', () => {
-  it('writes work records for hits + daily reading, notifies hits only', async () => {
+  it('触发命中与日常读数都不写工作记录、只进 zsh 流水（routine、actorKey、对象含触发名）', async () => {
     const records: PositioningWorkRecord[] = []
     const submit = vi.fn(async () => ({ state: 'accepted' } as never))
     const writePreviousTiers = vi.fn(async () => undefined)
@@ -164,36 +174,78 @@ describe('positioning trigger runner', () => {
       readPreviousTiers: async () => undefined,
       writePreviousTiers
     })
+    const before = readHallLines().length
     const result = await runner.run()
     expect(result.hits).toBe(2)
+    expect(result.records).toBe(0)
     expect(submit).toHaveBeenCalledTimes(2)
-    expect(records.filter(record => record.event === 'finish')).toHaveLength(4)
-    const hitRecord = records.find(record => record.workKey.startsWith('positioning:crowd-buildup:'))!
-    expect(hitRecord.titleParams).toEqual({ object: 'BTC 永续 · 多头拥挤' })
-    expect(hitRecord.payload?.gate).toMatchObject({ triggerType: 'crowd-buildup', strength: 'high', moduleId: 'open-interest' })
-    expect(hitRecord.payload?.judgement).toMatchObject({ schemaVersion: 1, triggerType: 'crowd-buildup', triggerStrength: 'high' })
-    const daily = records.filter(record => record.workKey.startsWith('positioning:daily:'))
-    expect(daily).toHaveLength(2)
-    expect(daily[0]!.payload?.daily).toMatchObject({ asset: 'BTC', full: false, positionState: 'new-long' })
+    // 规则触发与日常读数都不是工作记录/任务卡。
+    expect(records).toHaveLength(0)
+    // 都进 zsh 例行流水：两次命中 + 两个资产日常读数各一行，routine 灰、actorKey 对。
+    const lines = readHallLines().slice(before)
+    expect(lines).toHaveLength(4)
+    expect(lines.every(line => line.routine === true)).toBe(true)
+    expect(lines.every(line => line.actorKey === 'zodiac-dog')).toBe(true)
+    const dailyLines = lines.filter(line => line.text.includes('日常读数'))
+    const triggerLines = lines.filter(line => !line.text.includes('日常读数'))
+    expect(dailyLines).toHaveLength(2)
+    expect(dailyLines.map(line => line.text)).toEqual(expect.arrayContaining([
+      expect.stringContaining('BTC 永续 · 日常读数'),
+      expect.stringContaining('ETH 永续 · 日常读数')
+    ]))
+    expect(triggerLines).toHaveLength(2)
+    expect(triggerLines.every(line => line.text.includes('BTC 永续 · '))).toBe(true)
+    expect(triggerLines.some(line => line.text.includes('多头拥挤'))).toBe(true)
+    expect(lines.every(line => line.text.includes(workLogText['zh-CN'].status.succeeded))).toBe(true)
     expect(writePreviousTiers).toHaveBeenCalledTimes(1)
   })
 
-  it('writes failed + reason and sends nothing when the read fails', async () => {
+  it('结算点完整版：日常读数流水写「结算点完整版」对象（中英都按语言取）', async () => {
+    const settlementAsOf = '2026-12-24T08:05:00.000Z'
+    const settlementFacts = [...facts, fact('funding-next-settlement-at', 'BTC', '2026-12-24T16:00:00.000Z', 'UTC')]
+    const runner = createPositioningTriggerRunner({
+      reads: readsOf({ buildFacts: async () => settlementFacts }),
+      now: () => settlementAsOf,
+      writeRecord: () => undefined,
+      readPreviousTiers: async () => undefined,
+      writePreviousTiers: async () => undefined
+    })
+    const beforeZh = readHallLines().length
+    await runner.run()
+    const chinese = readHallLines().slice(beforeZh)
+    expect(chinese.some(line => line.text.includes('BTC 永续 · 日常读数（结算点完整版）'))).toBe(true)
+
+    const beforeEn = readHallLines().length
+    setHallStreamLanguage('en-US')
+    await runner.run()
+    const english = readHallLines().slice(beforeEn)
+    expect(english.some(line => line.text.includes('BTC perpetual · Daily reading (settlement full version)'))).toBe(true)
+    expect(english.every(line => !/[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/u.test(line.text))).toBe(true)
+    expect(english.every(line => line.text.includes(workLogText['en-US'].status.succeeded))).toBe(true)
+  })
+
+  it('读取失败只进 zsh 流水（带失败原因），不写工作记录、不发通知', async () => {
     const records: PositioningWorkRecord[] = []
     const submit = vi.fn(async () => ({ state: 'accepted' } as never))
     const runner = createPositioningTriggerRunner({
-      reads: null as never,
+      reads: { get buildFacts(): never { throw new Error('read-boom') } } as never,
       now: () => asOf, submit,
       writeRecord: record => { records.push(record) },
       readPreviousTiers: async () => undefined,
       writePreviousTiers: async () => undefined
     })
+    const before = readHallLines().length
     const result = await runner.run()
     expect(result.hits).toBe(0)
+    expect(result.records).toBe(0)
     expect(submit).not.toHaveBeenCalled()
-    expect(records).toHaveLength(1)
-    expect(records[0]).toMatchObject({ event: 'fail', idempotencyKey: `positioning:run:${asOf}` })
-    expect(records[0]!.payload).toMatchObject({ failed: true })
+    expect(records).toHaveLength(0)
+    const lines = readHallLines().slice(before)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatchObject({ routine: true, actorKey: 'zodiac-dog' })
+    expect(lines[0]!.text).toContain('日常读数 · 读取失败')
+    expect(lines[0]!.text).toContain(workLogText['zh-CN'].status.failed)
+    expect(lines[0]!.text).toContain('read-boom')
   })
 
   it('a rejected notification does not break the records or the run', async () => {
@@ -205,10 +257,12 @@ describe('positioning trigger runner', () => {
       readPreviousTiers: async () => undefined,
       writePreviousTiers: async () => undefined
     })
+    const before = readHallLines().length
     const result = await runner.run()
-    expect(result.records).toBe(4)
+    expect(result.records).toBe(0)
     expect(result.notified).toBe(0)
-    expect(records.every(record => record.event === 'finish')).toBe(true)
+    expect(records).toHaveLength(0)
+    expect(readHallLines().slice(before)).toHaveLength(4)
   })
 })
 

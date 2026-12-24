@@ -449,5 +449,13 @@ export const derivativesTextZh = {
       errorTitle: '工作记录没读到',
       errorBody: '可以再试一次'
     }
+  },
+  signalStream: {
+    dailyReading: '{asset} 永续 · 日常读数',
+    dailyReadingSettlement: '{asset} 永续 · 日常读数（结算点完整版）',
+    dailyReadFailed: '日常读数 · 读取失败',
+    triggerObject: '{asset} 永续 · {trigger}',
+    lineWithReason: '{title} · {result} · {reason}',
+    unknownReason: '原因未知'
   }
 }

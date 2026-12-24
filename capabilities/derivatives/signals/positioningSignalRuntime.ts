@@ -4,16 +4,15 @@
  * - 先行触发：从这一次的冻结快照事实求值（`positioningTriggerEvaluation`），命中后写一条工作记录
  *   （`positionsWork.payload.judgement` 与闸门结论同源）并发一条 `signal.triggered` 通知；
  *   ModuleSignal 走既有信号扫描（同一个 producer 注册口），不新开事件 id、不加独立开关；
- * - 日常读数：每 15 分钟一行；落在结算点后 15 分钟内的是完整版；**不调模型、不推手机**；
- *   只有跨档（`crossedTiers`）才在信号侧产一条 `positioning-reading-cross`，由扫描调一次模型；
- * - 失败：写 failed + 原因码，不推；超过新鲜期的信号不推（`freshnessMs`）。
+ * - 日常读数：每 15 分钟一行；落在结算点后 15 分钟内的是完整版；**不调模型、不推手机、不写工作记录**
+ *   （只进 zsh 例行流水）；只有跨档（`crossedTiers`）才在信号侧产一条 `positioning-reading-cross`，由扫描调一次模型；
+ * - 失败：只进 zsh 例行流水（带失败原因），不写工作记录、不推；超过新鲜期的信号不推（`freshnessMs`）。
  *
  * 本文件不自己读外网：所有读数由 `PositioningSignalReads` 注入；调度只经 `platform/jobs`。
  */
 import type { JobRuntime } from '@platform/jobs'
 import type { NotificationContentByLanguage } from '@platform/notifications/contracts/notificationContracts'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
-import { recordWork } from '@platform/agent-hall'
 import {
   buildSignalDedupeKey,
   moduleSignalContract,
@@ -31,9 +30,13 @@ import {
   type PositioningTriggerGap,
   type PositioningTriggerHit
 } from '../analysis/positioningTriggerEvaluation'
-import { positioningJudgementFromFacts } from '../analysis/positioningJudgement'
 import { withDogSignalBadge } from '../i18n/dogSignalTitle'
 import { readPositioningGateState, type PositioningSignalReads } from './positioningGateState'
+import {
+  appendPositioningDailyStreamLine,
+  appendPositioningReadFailedStreamLine,
+  appendPositioningTriggerStreamLine
+} from './positioningSignalStreamLine'
 
 export type { PositioningSignalReads }
 
@@ -47,8 +50,6 @@ export const positioningSignalPolicy = Object.freeze({
   eventId: DERIVATIVES_NOTIFICATION_EVENT_IDS.signalTriggered,
   producerId: derivativesJobId('collectSource')
 })
-
-const WORK_LOG_TITLE_KEY = 'pages.intelligence.portal.dashboard.workLog.title.dog.ruleTrigger'
 
 type Rendered = NotificationContentByLanguage
 
@@ -269,13 +270,9 @@ export type PositioningWorkRecord = Readonly<{
   idempotencyKey?: string
 }>
 
-function defaultWorkRecordWriter(record: PositioningWorkRecord): unknown {
-  return recordWork(record)
-}
-
 /**
- * 15 分钟一轮：求值 → 写工作记录（命中 + 日常读数）→ 命中的推通知 → 记下这一轮档位（供跨档比较）。
- * 读失败 / 写失败都按一次运行记 failed + 原因码，不推；一条失败不拖垮其它命中。
+ * 15 分钟一轮：求值 → 命中与日常读数都只进 zsh 例行流水（不经过 AI，不进任务列表）→ 命中的推通知 → 记下这一轮档位（供跨档比较）。
+ * 读失败只进 zsh 流水（带原因），不写工作记录、不推；一条失败不拖垮其它命中。
  */
 export function createPositioningTriggerRunner(deps: Readonly<{
   reads: PositioningSignalReads
@@ -291,68 +288,30 @@ export function createPositioningTriggerRunner(deps: Readonly<{
   records: number
   notified: number
 }>> }> {
-  const writeRecord = deps.writeRecord ?? defaultWorkRecordWriter
   return Object.freeze({
     async run() {
       const asOf = deps.now()
       let state: PositioningGateState
-      let facts: readonly unknown[]
       try {
         const read = await readPositioningGateState(deps.reads, asOf)
         state = read.state
-        facts = read.facts
       } catch (error) {
         const reason = error instanceof Error ? error.message.slice(0, 80) : 'read-failed'
-        safeWrite(writeRecord, {
-          workKey: `positioning:run:${asOf}`,
-          actorId: 'zodiac-dog',
-          event: 'fail',
-          occurredAt: asOf,
-          titleKey: WORK_LOG_TITLE_KEY,
-          titleParams: { object: '日常读数 · 读取失败' },
-          payload: { failed: true, reasonCode: reason },
-          moduleId: 'open-interest',
-          reasonKey: reason,
-          idempotencyKey: `positioning:run:${asOf}`
-        }, deps.log)
+        appendPositioningReadFailedStreamLine({ reason })
         deps.log?.('warn', 'MI_POSITIONING_SIGNAL_READ_FAILED', { reason })
         return Object.freeze({ hits: 0, gaps: 0, records: 0, notified: 0 })
       }
 
       const { hits, gaps } = evaluateLeadingTriggers(state)
       const tiers = evaluateDailyTiers(state)
-      let records = 0
       let notified = 0
 
       for (const hit of hits) {
-        const triggerKey = `signal.${hit.moduleId}.${hit.triggerType}`
-        const baseJudgement = positioningJudgementFromFacts({ facts, triggerKey, asOf })
-        // 信号强度由闸门给定（medium / high），判断底稿的 triggerStrength 跟它同源，不再恒 null。
-        const judgement = baseJudgement === undefined
-          ? undefined
-          : { ...baseJudgement, triggerStrength: hit.strength }
-        const record: PositioningWorkRecord = {
-          workKey: `positioning:${hit.triggerType}:${hit.asset}:${hit.observedAt}`,
-          actorId: 'zodiac-dog',
-          event: 'finish',
-          occurredAt: hit.observedAt,
-          titleKey: WORK_LOG_TITLE_KEY,
-          titleParams: { object: `${hit.asset} 永续 · ${triggerTitleOf(hit)}` },
-          payload: {
-            ...(judgement === undefined ? {} : { judgement }),
-            gate: {
-              triggerType: hit.triggerType,
-              strength: hit.strength,
-              bucketMs: hit.bucketMs,
-              moduleId: hit.moduleId,
-              values: hit.values
-            }
-          },
-          moduleId: hit.moduleId,
-          triggerRuleId: `${hit.moduleId}:${hit.triggerType}`,
-          idempotencyKey: `positioning:${hit.triggerType}:${hit.asset}:${hit.observedAt}`
-        }
-        if (safeWrite(writeRecord, record, deps.log)) records += 1
+        // 规则触发不经过 AI：只进 zsh 例行流水，不写工作记录、不产生任务卡。
+        appendPositioningTriggerStreamLine({
+          asset: hit.asset,
+          triggerLabel: (language) => triggerTitleOf(hit, language)
+        })
         const nowMs = Date.parse(asOf)
         const observedMs = Date.parse(hit.observedAt)
         const maxAgeMs = Math.max(positioningSignalPolicy.freshnessMs, hit.bucketMs + positioningSignalPolicy.intervalMs)
@@ -367,36 +326,11 @@ export function createPositioningTriggerRunner(deps: Readonly<{
         }
       }
 
-      // 日常读数：每资产一行；不调模型、不推手机。跨档由信号 producer 交给扫描。
+      // 日常读数：每资产一行；不调模型、不推手机、不写工作记录/任务列表，只进 zsh 例行流水。
+      // 跨档比较的上一轮档位由 writePreviousTiers 落 positioning-reading-tiers.json，不依赖工作记录。
       const settlement = isSettlementReading(state)
       for (const asset of ['BTC', 'ETH'] as const) {
-        const tier = tiers[asset]
-        const judgement = positioningJudgementFromFacts({ facts, triggerKey: 'daily', asOf })
-        const record: PositioningWorkRecord = {
-          workKey: `positioning:daily:${asset}:${tier.positionState.state}:${asOf.slice(0, 16)}`,
-          actorId: 'zodiac-dog',
-          event: 'finish',
-          occurredAt: asOf,
-          titleKey: WORK_LOG_TITLE_KEY,
-          titleParams: { object: `${asset} 永续 · 日常读数${settlement ? '（结算点完整版）' : ''}` },
-          payload: {
-            ...(judgement === undefined ? {} : { judgement }),
-            daily: {
-              asset,
-              full: settlement,
-              positionState: tier.positionState.state,
-              missing: tier.positionState.missing,
-              fundingTier: tier.fundingTier,
-              distanceTier: tier.distanceTier,
-              openInterestPercentileTier: tier.openInterestPercentileTier,
-              ratioPercentileTier: tier.ratioPercentileTier
-            },
-            gaps: gaps.map(gap => ({ ...gap }))
-          },
-          moduleId: 'open-interest',
-          idempotencyKey: `positioning:daily:${asset}:${asOf.slice(0, 16)}`
-        }
-        if (safeWrite(writeRecord, record, deps.log)) records += 1
+        appendPositioningDailyStreamLine({ asset, settlement })
       }
 
       try {
@@ -404,24 +338,10 @@ export function createPositioningTriggerRunner(deps: Readonly<{
       } catch {
         deps.log?.('warn', 'MI_POSITIONING_TIER_STATE_FAILED', {})
       }
-      deps.log?.('info', 'MI_POSITIONING_SIGNALS_RUN', { hits: hits.length, gaps: gaps.length, records, notified })
-      return Object.freeze({ hits: hits.length, gaps: gaps.length, records, notified })
+      deps.log?.('info', 'MI_POSITIONING_SIGNALS_RUN', { hits: hits.length, gaps: gaps.length, records: 0, notified })
+      return Object.freeze({ hits: hits.length, gaps: gaps.length, records: 0, notified })
     }
   })
-}
-
-function safeWrite(
-  writeRecord: (record: PositioningWorkRecord) => unknown,
-  record: PositioningWorkRecord,
-  log?: (level: 'info' | 'warn', event: string, fields?: Readonly<Record<string, unknown>>) => void
-): boolean {
-  try {
-    writeRecord(record)
-    return true
-  } catch {
-    log?.('warn', 'MI_POSITIONING_WORKLOG_FAILED', { workKey: record.workKey })
-    return false
-  }
 }
 
 /** 作业调度：15 分钟一轮；按源开关挂 / 摘（不新造定时器）。 */

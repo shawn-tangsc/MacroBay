@@ -426,5 +426,13 @@ export const derivativesTextEn = {
       errorTitle: 'Work log could not be read',
       errorBody: 'Try again'
     }
+  },
+  signalStream: {
+    dailyReading: '{asset} perpetual · Daily reading',
+    dailyReadingSettlement: '{asset} perpetual · Daily reading (settlement full version)',
+    dailyReadFailed: 'Daily reading · read failed',
+    triggerObject: '{asset} perpetual · {trigger}',
+    lineWithReason: '{title} · {result} · {reason}',
+    unknownReason: 'Unknown reason'
   }
 }
