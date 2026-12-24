@@ -30,7 +30,7 @@ const bloggerPostsOutputSchema = {
 export const bloggerPostsTool: CapabilityToolDeclaration = Object.freeze({
   description:
     '读取白名单博主在 X 上的观点/争议帖子（观点素材，非事实读数；引用时必须署名 @handle 并附原帖链接）。'
-    + '只读，不评分、不判读、不触发分析、不推送、不进日报/热点/新闻素材；返回字段 id/handle/displayName?/postedAt/url/text/textState/truncated?。'
+    + '只读，不评分、不判读、不触发分析、不推送、不进日报/热点/新闻素材；返回字段 id/handle/displayName?/postedAt/url/text/textState/truncated?/media?（media 每项 kind photo|video|gif、previewUrl、width?、height?、altText?；video/gif 仅封面，不内嵌播放）。'
     + '可按 window（24h|7d，默认 7d）、limit（不传时返回 7 天窗内全量，最多 200 条；页面仍只展示 30 条）、handle、itemId 过滤；textState=unreadable 表示原帖文本读不到，不是没有文字。'
     + 'empty 的 cause 分 no-posts / no-whitelist / source-disabled；unavailable 是读失败。',
   title: { 'zh-CN': '博主帖观点素材', 'en-US': 'Blogger post commentary' },

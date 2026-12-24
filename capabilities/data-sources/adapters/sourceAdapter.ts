@@ -65,6 +65,16 @@ export type IntelligenceSourceCollectInput = {
    * 才去取详情」的源用；没注入时按「都未见」处理，写库那一步仍会按去重键挡掉重复。
    */
   isKnownDuplicate?: (sourceDedupeKey: string) => boolean
+  /**
+   * 已落库记录的去重键 → parserVersion（可选读口）。给需要在 parserVersion 升级后原地刷新旧 payload 的源用：
+   * 未注入时沿用 `isKnownDuplicate` 的布尔语义（已存在即跳过）；注入后由适配器决定是否带 `refreshExisting` 重发。
+   */
+  existingRecordParserVersion?: (sourceDedupeKey: string) => string | undefined
+  /**
+   * 本来源已落库记录的最小引用（去重键 + parserVersion，可选读口）。给需要回填旧 parserVersion
+   * payload 的源用：适配器可据此找出本轮主查询没覆盖到的旧记录（如分页窗口外的帖子）。
+   */
+  existingRecords?: () => readonly Readonly<{ sourceDedupeKey: string; parserVersion?: string }>[]
 }
 
 /** 适配器在一轮里部分失败（有产出、也有失败单元）时交回采集执行器的失败摘要。 */

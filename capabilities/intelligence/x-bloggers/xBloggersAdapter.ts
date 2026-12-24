@@ -8,8 +8,10 @@ import type {
 } from '@capabilities/data-sources'
 
 import {
+  buildXBloggerStatusUrl,
   buildXBloggersMediaUrl,
   parseXBloggerRawPayload,
+  parseXBloggerSingleStatusResponse,
   parseXBloggersMediaResponse,
   normalizeXBloggerItem,
   xBloggerDedupeKey,
@@ -61,7 +63,7 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
   const log = deps.log ?? ((line: string) => console.log(line))
 
   async function collectOutcome(input: IntelligenceSourceCollectInput): Promise<IntelligenceSourceCollectOutcome> {
-    const { config, runId, fetchText, isKnownDuplicate } = input
+    const { config, runId, fetchText, isKnownDuplicate, existingRecordParserVersion, existingRecords } = input
     if (!fetchText) return { records: [] }
     const accounts = xArticlesAccountsOf(config.adapterConfig).slice(0, X_BLOGGERS_MAX_ACCOUNTS_PER_POLL)
     if (accounts.length === 0) {
@@ -77,6 +79,10 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
     const collectedAt = now()
     const failureMessages: string[] = []
     const candidates = new Map<string, XBloggerPost>()
+    /** 本轮 `/media` 已见过的 status id（含已是最新 parserVersion 的），避免兜底重复请求单帖。 */
+    const seenIds = new Set<string>()
+    /** parserVersion 升级后需要原地刷新 payload 的已有帖子 id（同 x:post:<id> 去重键）。 */
+    const staleIds = new Set<string>()
     let succeededAccounts = 0
     let requests = 0
     let abortReason: string | undefined
@@ -94,7 +100,15 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
         const posts = parseXBloggersMediaResponse(body, collectedAt, maxAgeDays)
         succeededAccounts += 1
         for (const post of posts) {
-          if (isKnownDuplicate?.(xBloggerDedupeKey(post.id)) === true) continue
+          seenIds.add(post.id)
+          const key = xBloggerDedupeKey(post.id)
+          const existingVersion = existingRecordParserVersion?.(key)
+          if (existingVersion !== undefined) {
+            if (existingVersion === X_BLOGGERS_PARSER_VERSION) continue
+            staleIds.add(post.id)
+          } else if (isKnownDuplicate?.(key) === true) {
+            continue
+          }
           if (!candidates.has(post.id)) candidates.set(post.id, post)
         }
       } catch (error) {
@@ -114,12 +128,54 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
       if (failureMessages.length > 0) throw new Error(`X blogger media failed for every account: ${failureMessages.join('; ')}`)
     }
 
+    /**
+     * 旧 parserVersion payload 回填兜底：`/media` 只返回最近 15–20 条，窗口内更早的旧记录拿不到媒体；
+     * 对没被 `/media` 覆盖到的旧记录逐条取 `/2/status/<id>` 单帖，仍走同一套过滤口径。
+     * 单帖回填失败只留日志、不把整轮记成部分失败；旧记录原样保留，下一轮可重试。
+     */
+    if (abortReason === undefined && existingRecords !== undefined) {
+      const queuedStale = new Set<string>()
+      const staleRecords = existingRecords().filter((record) => {
+        if (!record.sourceDedupeKey.startsWith('x:post:')
+          || record.parserVersion === undefined
+          || record.parserVersion === X_BLOGGERS_PARSER_VERSION
+          || queuedStale.has(record.sourceDedupeKey)) return false
+        queuedStale.add(record.sourceDedupeKey)
+        return true
+      })
+      for (const record of staleRecords) {
+        const statusId = record.sourceDedupeKey.slice('x:post:'.length)
+        if (seenIds.has(statusId)) continue
+        if (requests >= maxRequests) { budgetExhausted = true; break }
+        const url = buildXBloggerStatusUrl(statusId, apiBaseUrl)
+        if (url === undefined) continue
+        try {
+          requests += 1
+          const body = await fetchText(url)
+          const post = parseXBloggerSingleStatusResponse(body, collectedAt, maxAgeDays)
+          if (post === undefined || post.id !== statusId) continue
+          candidates.set(post.id, post)
+          staleIds.add(post.id)
+        } catch (error) {
+          const message = errorMessage(error) || 'X blogger status refresh failed.'
+          if (isRoundAbortError(message)) {
+            abortReason = message
+            logLine('mi.x-bloggers.round-aborted', { phase: 'refresh', statusId, reason: message })
+            break
+          }
+          logLine('mi.x-bloggers.refresh-failed', { statusId, reason: message })
+        }
+      }
+    }
+
     const picked = [...candidates.values()]
-      .filter((post) => isKnownDuplicate?.(xBloggerDedupeKey(post.id)) !== true)
       .sort((left, right) => Date.parse(right.postedAt) - Date.parse(left.postedAt) || right.id.localeCompare(left.id))
       .slice(0, maxPosts)
 
-    const records: AppendRawRecordInput[] = picked.map((post) => xBloggerRawRecordOf({ config, runId, post }))
+    const records: AppendRawRecordInput[] = picked.map((post) => {
+      const record = xBloggerRawRecordOf({ config, runId, post })
+      return staleIds.has(post.id) ? { ...record, refreshExisting: true } : record
+    })
     if (records.length === 0) {
       if (abortReason !== undefined) throw new Error(`X blogger collection aborted: ${abortReason}`)
       if (budgetExhausted) throw new Error('X blogger request budget was exhausted before any post was fetched.')

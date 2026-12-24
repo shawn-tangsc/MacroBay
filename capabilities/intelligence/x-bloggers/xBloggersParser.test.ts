@@ -4,10 +4,12 @@ import { isAdmittedNewsItem } from '../news-sentiment/newsSentimentAdmission'
 import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
 import { classifyParsedIntelligence } from '../judgement/sourceClassifiers/classifyParsedIntelligence'
 import {
+  buildXBloggerStatusUrl,
   buildXBloggersMediaUrl,
   isXBloggerRawPayload,
   normalizeXBloggerItem,
   parseXBloggerRawPayload,
+  parseXBloggerSingleStatusResponse,
   parseXBloggersMediaResponse,
   xBloggerDedupeKey,
   xBloggerRawPayloadOf,
@@ -58,7 +60,8 @@ describe('xBloggersParser · /media 列表', () => {
       url: 'https://x.com/binance/status/2135842887430758596',
       text: 'A real opinion post with a chart',
       lang: 'en',
-      mediaCount: 1
+      mediaCount: 1,
+      media: [{ kind: 'photo', previewUrl: 'https://pbs.twimg.com/media/a.jpg', width: 1200, height: 800 }]
     }])
   })
 
@@ -95,6 +98,84 @@ describe('xBloggersParser · /media 列表', () => {
     expect(parseXBloggersMediaResponse(mediaBody([mediaRow({ id: '1', repostedBy: { screen_name: 'x' } })]), NOW, 7)).toEqual([])
   })
 
+  it('normalizes photo/gif/video media, accepts only whitelisted https preview hosts, and never stores mp4 URLs', () => {
+    const row = mediaRow({
+      id: '101',
+      media: {
+        all: [
+          { type: 'photo', url: 'https://pbs.twimg.com/media/a.jpg?name=orig', width: 1000, height: 600, altText: 'a chart' },
+          { type: 'gif', url: 'https://video.twimg.com/tweet_video/g.mp4', thumbnail_url: 'https://pbs.twimg.com/tweet_video_thumb/g.jpg', width: 320, height: 240, duration: 0, format: 'video/mp4' },
+          { type: 'video', url: 'https://video.twimg.com/amplify_video/v.mp4?tag=29', thumbnail_url: 'https://pbs.twimg.com/amplify_video_thumb/v.jpg', width: 1080, height: 1920, duration: 18.5, format: 'video/mp4' },
+          { type: 'photo', url: 'https://evil.example.com/x.jpg' },
+          { type: 'photo', url: 'http://pbs.twimg.com/media/insecure.jpg' },
+          { type: 'photo', url: 'https://pbs.twimg.com:8443/media/port.jpg' }
+        ]
+      }
+    })
+    const post = parseXBloggersMediaResponse(mediaBody([row]), NOW, 7)[0]!
+    expect(post.mediaCount).toBe(6)
+    expect(post.media).toEqual([
+      { kind: 'photo', previewUrl: 'https://pbs.twimg.com/media/a.jpg?name=orig', width: 1000, height: 600, altText: 'a chart' },
+      { kind: 'gif', previewUrl: 'https://pbs.twimg.com/tweet_video_thumb/g.jpg', width: 320, height: 240 },
+      { kind: 'video', previewUrl: 'https://pbs.twimg.com/amplify_video_thumb/v.jpg', width: 1080, height: 1920 }
+    ])
+    const payload = xBloggerRawPayloadOf(post)
+    expect(payload.media).toEqual(post.media)
+    const body = JSON.stringify(payload)
+    expect(body).not.toContain('video.twimg.com')
+    expect(body).not.toContain('evil.example.com')
+    expect(body).not.toContain(':8443')
+  })
+
+  it('omits media when every URL/shape is unusable, keeping the text post; caps media at 4', () => {
+    const bad = parseXBloggersMediaResponse(mediaBody([mediaRow({
+      id: '102',
+      media: {
+        all: [
+          { type: 'photo', url: 'javascript:alert(1)' },
+          { type: 'video', thumbnail_url: 'https://video.twimg.com/tweet_video/thumb.jpg', width: 1, height: 1 },
+          { type: 'photo', url: 'https://pbs.twimg.com/' },
+          { type: 'unknown', url: 'https://pbs.twimg.com/media/u.jpg' }
+        ]
+      }
+    })]), NOW, 7)[0]!
+    expect(bad.media).toBeUndefined()
+    expect(bad.mediaCount).toBe(4)
+    expect(xBloggerRawPayloadOf(bad).media).toBeUndefined()
+
+    const many = parseXBloggersMediaResponse(mediaBody([mediaRow({
+      id: '103',
+      media: {
+        all: Array.from({ length: 6 }, (_, index) => ({
+          type: 'photo',
+          url: `https://pbs.twimg.com/media/p${index}.jpg`,
+          width: 100,
+          height: 100
+        }))
+      }
+    })]), NOW, 7)[0]!
+    expect(many.media).toHaveLength(4)
+    expect(many.media?.map((item) => item.previewUrl)).toEqual([
+      'https://pbs.twimg.com/media/p0.jpg',
+      'https://pbs.twimg.com/media/p1.jpg',
+      'https://pbs.twimg.com/media/p2.jpg',
+      'https://pbs.twimg.com/media/p3.jpg'
+    ])
+  })
+
+  it('parses a single /2/status response for old-record media backfill and rejects out-of-window rows', () => {
+    const body = JSON.stringify({ code: 200, status: mediaRow({ id: '2134085059326120168', createdAt: 'Sat Dec 19 00:35:02 +0000 2026' }) })
+    const post = parseXBloggerSingleStatusResponse(body, NOW, 7)
+    expect(post?.id).toBe('2134085059326120168')
+    expect(post?.media).toEqual([{ kind: 'photo', previewUrl: 'https://pbs.twimg.com/media/a.jpg', width: 1200, height: 800 }])
+    expect(parseXBloggerSingleStatusResponse(JSON.stringify({ code: 404, message: 'not found' }), NOW, 7)).toBeUndefined()
+    expect(parseXBloggerSingleStatusResponse(JSON.stringify({ code: 200, status: mediaRow({ id: '2', createdAt: 'Mon Dec 01 00:00:00 +0000 2026' }) }), NOW, 7)).toBeUndefined()
+    expect(parseXBloggerSingleStatusResponse(JSON.stringify({ code: 200, status: mediaRow({ id: '3', replyingTo: { screen_name: 'x' } }) }), NOW, 7)).toBeUndefined()
+    expect(parseXBloggerSingleStatusResponse(JSON.stringify({ code: 200 }), NOW, 7)).toBeUndefined()
+    expect(buildXBloggerStatusUrl('2134085059326120168', 'https://api.fxtwitter.com/2/')).toBe('https://api.fxtwitter.com/2/status/2134085059326120168')
+    expect(buildXBloggerStatusUrl('../evil', 'https://api.fxtwitter.com/2')).toBeUndefined()
+  })
+
   it('builds media URLs from adapterConfig base without lang', () => {
     expect(buildXBloggersMediaUrl({ restId: '123' }, 'https://reader.example.test/x-api/2/'))
       .toBe('https://reader.example.test/x-api/2/profile/id:123/media')
@@ -116,7 +197,7 @@ describe('xBloggersParser · raw payload 与排除链', () => {
     expect(parsed.publishedAt).toBe('2026-12-23T21:00:01.000Z')
     const record = xBloggerRawRecordOf({ config: { sourceId: 'x-bloggers' } as never, runId: 'run-1', post })
     expect(record.sourceDedupeKey).toBe('x:post:99')
-    expect(record.parserVersion).toBe('x-bloggers-v1')
+    expect(record.parserVersion).toBe('x-bloggers-v2')
     expect(record.payloadMetaJson).toContain('"handle":"Cobie"')
     const normalized = normalizeXBloggerItem({
       config: { sourceId: 'x-bloggers' } as never,

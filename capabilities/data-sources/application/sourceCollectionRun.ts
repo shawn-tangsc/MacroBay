@@ -83,6 +83,12 @@ export type SourceCollectionDeps = Readonly<{
   hasRawRecord?: (sourceId: string, sourceDedupeKey: string) => boolean
   /** 写一条原始记录；返回 false 表示被去重键挡住。 */
   appendRawRecord: (input: AppendRawRecordInput) => unknown
+  /** 同去重键的原地刷新写（仅当适配器返回的记录带 `refreshExisting` 时使用）。 */
+  replaceRawRecord?: (input: AppendRawRecordInput) => unknown
+  /** 已落库记录的去重键 → parserVersion，供适配器判断旧 payload 是否需要刷新。 */
+  existingRawRecordParserVersion?: (sourceId: string, sourceDedupeKey: string) => string | undefined
+  /** 本来源已落库记录的最小引用（去重键 + parserVersion），供旧 payload 回填兜底。 */
+  listExistingRawRecords?: (sourceId: string) => readonly Readonly<{ sourceDedupeKey: string; parserVersion?: string }>[]
   recordSuccess: (sourceId: string, checkpoint: Record<string, unknown> | undefined, summary: string) => Promise<void>
   recordFailure: (sourceId: string, reason: string) => Promise<void>
   /** 部分失败：保留本轮成功写入的检查点，但把源标记为失败并记录失败单元。 */
@@ -152,7 +158,16 @@ export async function collectSourceOnce(
       fetchMetricTarget: deps.fetchMetricTarget
         ? async (target, sid) => deps.fetchMetricTarget!(target, sid ?? sourceId)
         : undefined,
-      isKnownDuplicate: (sourceDedupeKey) => deps.hasRawRecord?.(sourceId, sourceDedupeKey) === true
+      isKnownDuplicate: (sourceDedupeKey) => deps.hasRawRecord?.(sourceId, sourceDedupeKey) === true,
+      ...(deps.existingRawRecordParserVersion === undefined
+        ? {}
+        : {
+            existingRecordParserVersion: (sourceDedupeKey: string) =>
+              deps.existingRawRecordParserVersion?.(sourceId, sourceDedupeKey)
+          }),
+      ...(deps.listExistingRawRecords === undefined
+        ? {}
+        : { existingRecords: () => deps.listExistingRawRecords?.(sourceId) ?? [] })
     }
     let rawInputs: AppendRawRecordInput[]
     let partialFailure: IntelligenceSourcePartialFailure | undefined
@@ -172,7 +187,10 @@ export async function collectSourceOnce(
     /** 真的写进库的那几条：`lastPublishedAt` 只从它们算（去重挡掉的旧条目不算「新条目」）。 */
     const newInputs: typeof rawInputs = []
     for (const rawInput of rawInputs) {
-      if (deps.appendRawRecord(rawInput)) {
+      const written = rawInput.refreshExisting === true && deps.replaceRawRecord !== undefined
+        ? deps.replaceRawRecord(rawInput)
+        : deps.appendRawRecord(rawInput)
+      if (written) {
         appended += 1
         newInputs.push(rawInput)
       }

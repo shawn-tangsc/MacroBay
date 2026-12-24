@@ -29,6 +29,7 @@ import type { IntelligenceSourceDefinition } from '../schema/intelligenceSource'
 import type { IntelligenceRuntimeStateHistoryStorage } from '../store/intelligenceRuntimeStateHistoryStorage'
 import type { IntelligenceRuntimeStateStorage } from '../store/intelligenceRuntimeStateStorage'
 import { buildFixtureRawRecords } from './intelligencePipelineFixtureRecords'
+import { rawRecordCollectionCallbacks } from './rawRecordCollectionCallbacks'
 import {
   splitRetiredPipelineOutput,
   type IntelligencePipelineState
@@ -393,9 +394,7 @@ export function createIntelligencePipeline(deps: IntelligencePipelineDeps): Inte
           sourceItems: bindings.sourceItems,
           queuedJobsForNewItems: bindings.queuedJobsForNewItems,
           resolveProfile: (id) => profileStore.resolveProfile(id),
-          hasRawRecord: (sourceId, sourceDedupeKey) =>
-            rawRecordStore.findBySourceDedupeKey(sourceId, sourceDedupeKey) !== undefined,
-          appendRawRecord: (rawInput) => rawRecordStore.appendRawRecord(rawInput),
+          ...rawRecordCollectionCallbacks(rawRecordStore),
           recordSuccess: recordCollectionSuccess,
           recordFailure: recordCollectionFailure,
           recordPartialFailure: recordCollectionPartialFailure,

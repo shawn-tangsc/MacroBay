@@ -70,6 +70,11 @@ export type AppendRawRecordInput = Omit<
   processingState?: RawProcessingState
   storageTier?: RawStorageTier
   archiveStatus?: RawArchiveStatus
+  /**
+   * 采集器声明：若同 `(sourceId, sourceDedupeKey)` 已有旧 parserVersion 的记录，用本次内容原地刷新该条
+   * （不新增条目、去重键不变、状态回到 received）。只有采集写路径消费；store 的普通 append 忽略。
+   */
+  refreshExisting?: boolean
 }
 
 /**

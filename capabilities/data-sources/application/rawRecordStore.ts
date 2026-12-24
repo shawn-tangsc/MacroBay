@@ -9,6 +9,7 @@ import type {
 import type { RawRecordSnapshot, RawRecordStorage } from '../store/rawRecordStorage'
 import { assertRawRecordSnapshotDoesNotShrink, createEmptyRawRecordSnapshot, type RawRecordWriteOptions } from '../store/rawRecordStorage'
 import { externalizeInlinePayloads } from './rawRecordPayloadExternalization'
+import { appendPayloadContext, replacedRawRecordFor, type ReplaceRawPayloadInput } from './rawRecordPayloadRefresh'
 
 /** 存量原文外置的一次盘点：三格分开报，`remainingInline` 是「还剩多少条还是内联」。 */
 export type RawRecordPayloadMigration =
@@ -48,6 +49,8 @@ export type RawRecordPayloadRead =
 
 export type RawRecordStore = {
   appendRawRecord: (input: AppendRawRecordInput) => RawIntelligenceRecord | undefined
+  /** 原地刷新 payload：校验旧 hash、保留 id/detectedAt/去重键，状态回到 received。 */
+  replaceRawRecordPayload: (input: ReplaceRawPayloadInput) => RawIntelligenceRecord | undefined
   /**
    * 保留期：删掉「通用」记录里超过 `retentionDays` 的那些，并回收不再被引用的原文文件。
    *
@@ -161,6 +164,14 @@ export function createRawRecordStore(deps?: {
     loadedRecordCount = next.records.length
   }
 
+  function payloadContext() {
+    return {
+      ...(deps?.payloadDirectory === undefined ? {} : { payloadDirectory: deps.payloadDirectory }),
+      ...(deps?.writeVerifiedPayload === undefined ? {} : { writeVerifiedPayload: deps.writeVerifiedPayload }),
+      temporarySequence: sequence + 1
+    }
+  }
+
   function updateArchiveRefs(updates: readonly Readonly<{
     rawRecordId: string
     patch: RawRecordArchiveRefPatch
@@ -177,6 +188,49 @@ export function createRawRecordStore(deps?: {
       updates.forEach((update, index) => records.set(update.rawRecordId, previous[index]!))
       throw error
     }
+  }
+
+  function appendRecord(input: AppendRawRecordInput): RawIntelligenceRecord | undefined {
+    const dedupeKey = `${input.sourceId}:${input.sourceDedupeKey}`
+    if (dedupeIndex.has(dedupeKey)) {
+      return undefined
+    }
+
+    const payload = appendPayloadContext(input, payloadContext())
+    if (!payload.ok) return undefined
+    const payloadRefType = payload.payloadRefType
+    const payloadBody = payload.payloadBody
+    const payloadFileRef = payload.payloadFileRef
+    const record: RawIntelligenceRecord = {
+      rawRecordId: `raw-${++sequence}`,
+      sourceId: input.sourceId,
+      runId: input.runId,
+      externalId: input.externalId,
+      sourceUrl: input.sourceUrl,
+      publishedAtRaw: input.publishedAtRaw,
+      publishedAt: input.publishedAt,
+      detectedAt: input.detectedAt ?? deps?.now?.() ?? new Date().toISOString(),
+      payloadFormat: input.payloadFormat,
+      payloadRefType,
+      ...(payloadBody === undefined ? {} : { payloadBody }),
+      ...(payloadFileRef === undefined ? {} : { payloadFileRef }),
+      payloadCodec: input.payloadCodec,
+      payloadSizeBytes: input.payloadSizeBytes,
+      payloadHash: input.payloadHash,
+      payloadMetaJson: input.payloadMetaJson,
+      sourceDedupeKey: input.sourceDedupeKey,
+      processingOwner: input.processingOwner ?? 'generic-intelligence',
+      processingState: input.processingState ?? 'received',
+      parserVersion: input.parserVersion,
+      errorMessage: input.errorMessage,
+      storageTier: input.storageTier ?? 'hot',
+      archiveStatus: input.archiveStatus ?? 'none'
+    }
+
+    records.set(record.rawRecordId, record)
+    dedupeIndex.set(dedupeKey, record.rawRecordId)
+    persist()
+    return record
   }
 
   return {
@@ -301,63 +355,17 @@ export function createRawRecordStore(deps?: {
         remainingInline: [...records.values()].filter((record) => record.payloadRefType === 'inline').length
       } as const
     },
-    appendRawRecord(input) {
-      const dedupeKey = `${input.sourceId}:${input.sourceDedupeKey}`
-      if (dedupeIndex.has(dedupeKey)) {
-        return undefined
-      }
-
-      /* 原文外置：inline body 一律落文件（不设阈值）。失败则整条不落库——不留「有记录、原文读不到」的行。 */
-      let payloadRefType = input.payloadRefType
-      let payloadBody = input.payloadBody
-      let payloadFileRef = input.payloadFileRef
-      if (payloadRefType === 'inline' && payloadBody !== undefined
-        && deps?.payloadDirectory !== undefined && deps.writeVerifiedPayload !== undefined) {
-        const written = deps.writeVerifiedPayload({
-          directory: deps.payloadDirectory,
-          body: payloadBody,
-          expectedHash: input.payloadHash,
-          temporarySequence: sequence + 1
-        })
-        if (written.state === 'failed') {
-          console.warn(JSON.stringify({
-            marker: 'RAW_RECORD_PAYLOAD_WRITE_FAILED', sourceId: input.sourceId,
-            reason: written.reason, payloadHash: input.payloadHash.slice(0, 8)
-          }))
-          return undefined
-        }
-        payloadRefType = 'file'
-        payloadFileRef = written.fileRef
-        payloadBody = undefined
-      }
-      const record: RawIntelligenceRecord = {
-        rawRecordId: `raw-${++sequence}`,
-        sourceId: input.sourceId,
-        runId: input.runId,
-        externalId: input.externalId,
-        sourceUrl: input.sourceUrl,
-        publishedAtRaw: input.publishedAtRaw,
-        publishedAt: input.publishedAt,
-        detectedAt: input.detectedAt ?? deps?.now?.() ?? new Date().toISOString(),
-        payloadFormat: input.payloadFormat,
-        payloadRefType,
-        ...(payloadBody === undefined ? {} : { payloadBody }),
-        ...(payloadFileRef === undefined ? {} : { payloadFileRef }),
-        payloadCodec: input.payloadCodec,
-        payloadSizeBytes: input.payloadSizeBytes,
-        payloadHash: input.payloadHash,
-        payloadMetaJson: input.payloadMetaJson,
-        sourceDedupeKey: input.sourceDedupeKey,
-        processingOwner: input.processingOwner ?? 'generic-intelligence',
-        processingState: input.processingState ?? 'received',
-        parserVersion: input.parserVersion,
-        errorMessage: input.errorMessage,
-        storageTier: input.storageTier ?? 'hot',
-        archiveStatus: input.archiveStatus ?? 'none'
-      }
-
+    appendRawRecord: appendRecord,
+    replaceRawRecordPayload(input) {
+      const existing = records.get(input.rawRecordId)
+      const replaced = replacedRawRecordFor(existing, input, payloadContext())
+      if (replaced === undefined) return undefined
+      const { record, previousFileRef } = replaced
       records.set(record.rawRecordId, record)
-      dedupeIndex.set(dedupeKey, record.rawRecordId)
+      if (previousFileRef !== undefined && previousFileRef !== record.payloadFileRef) {
+        const stillReferenced = [...records.values()].some((entry) => entry.payloadFileRef === previousFileRef)
+        if (!stillReferenced) deps?.deletePayload?.(previousFileRef)
+      }
       persist()
       return record
     },

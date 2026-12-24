@@ -214,6 +214,105 @@ describe('rawRecordStore payload read-back after externalization', () => {
     expect(readPayload).toHaveBeenCalledWith({ fileRef: 'f1.bin', expectedHash: 'h2' })
   })
 
+  it('replaces a payload in place by rawRecordId after checking the old hash: keeps id/dedupe key/detectedAt, resets to received', () => {
+    const store = createRawRecordStore({ now: () => '2026-12-24T00:00:00.000Z' })
+    const first = store.appendRawRecord({
+      ...baseInput(),
+      payloadBody: '{"v":1}',
+      payloadHash: 'h1',
+      payloadMetaJson: '{"old":true}'
+    })!
+    store.markParsed(first.rawRecordId)
+    store.markIgnored(first.rawRecordId, {
+      ignoredReasonCode: 'opinion-material-only',
+      classifierVersion: 'v1',
+      classifierNotes: 'x'
+    })
+    const replaced = store.replaceRawRecordPayload({
+      rawRecordId: first.rawRecordId,
+      expectedPayloadHash: 'h1',
+      payloadBody: '{"v":2,"media":[]}',
+      payloadHash: 'h2',
+      parserVersion: 'rss-v2',
+      payloadMetaJson: '{"new":true}'
+    })!
+    expect(replaced.rawRecordId).toBe(first.rawRecordId)
+    expect(replaced.sourceDedupeKey).toBe(first.sourceDedupeKey)
+    expect(replaced.detectedAt).toBe(first.detectedAt)
+    expect(replaced.parserVersion).toBe('rss-v2')
+    expect(replaced.payloadMetaJson).toBe('{"new":true}')
+    expect(replaced.processingState).toBe('received')
+    expect(replaced.errorMessage).toBeUndefined()
+    expect(store.listBySourceId('coindesk-rss')).toHaveLength(1)
+    expect(store.findBySourceDedupeKey('coindesk-rss', 'guid-1')?.rawRecordId).toBe(first.rawRecordId)
+    expect(store.readPayloadBody(replaced)).toEqual({ state: 'inline', body: '{"v":2,"media":[]}' })
+    expect(store.replaceRawRecordPayload({
+      rawRecordId: first.rawRecordId,
+      expectedPayloadHash: 'h1',
+      payloadBody: '{"v":3}',
+      payloadHash: 'h3',
+      parserVersion: 'rss-v3'
+    })).toBeUndefined()
+    expect(store.readPayloadBody(store.findBySourceDedupeKey('coindesk-rss', 'guid-1')!)).toEqual({ state: 'inline', body: '{"v":2,"media":[]}' })
+    expect(store.replaceRawRecordPayload({
+      rawRecordId: 'raw-missing',
+      expectedPayloadHash: 'h2',
+      payloadBody: '{"v":3}',
+      payloadHash: 'h3',
+      parserVersion: 'rss-v3'
+    })).toBeUndefined()
+  })
+
+  it('rewrites an externalized payload file, keeps the old record when the new write fails, and frees the old file on success', () => {
+    const written: string[] = []
+    const bodies = new Map<string, string>()
+    const deleted: string[] = []
+    let failNext = false
+    const store = createRawRecordStore({
+      payloadDirectory: '/payloads',
+      writeVerifiedPayload: ({ body }) => {
+        if (failNext) return { state: 'failed', reason: 'disk-full' }
+        const fileRef = `payload-${written.length + 1}.bin`
+        written.push(`${fileRef}:${body}`)
+        bodies.set(fileRef, body)
+        return { state: 'written', fileRef }
+      },
+      readPayload: ({ fileRef }) => {
+        const body = bodies.get(fileRef)
+        return body === undefined ? { state: 'missing' as const } : { state: 'found' as const, body }
+      },
+      deletePayload: (fileRef) => { deleted.push(fileRef); return 1 }
+    })
+    const first = store.appendRawRecord({ ...baseInput(), payloadBody: '{"fresh":1}', payloadHash: 'h0' })!
+    expect(first.payloadRefType).toBe('file')
+    expect(first.payloadFileRef).toBe('payload-1.bin')
+    expect(store.readPayloadBody(first)).toEqual({ state: 'file', body: '{"fresh":1}' })
+
+    failNext = true
+    expect(store.replaceRawRecordPayload({
+      rawRecordId: first.rawRecordId,
+      expectedPayloadHash: 'h0',
+      payloadBody: '{"broken":1}',
+      payloadHash: 'h3',
+      parserVersion: 'rss-v2'
+    })).toBeUndefined()
+    expect(store.readPayloadBody(store.findBySourceDedupeKey('coindesk-rss', 'guid-1')!)).toEqual({ state: 'file', body: '{"fresh":1}' })
+    failNext = false
+
+    const replaced = store.replaceRawRecordPayload({
+      rawRecordId: first.rawRecordId,
+      expectedPayloadHash: 'h0',
+      payloadBody: '{"v":2}',
+      payloadHash: 'h2',
+      parserVersion: 'rss-v2'
+    })!
+    expect(replaced.rawRecordId).toBe(first.rawRecordId)
+    expect(replaced.payloadFileRef).toBe('payload-2.bin')
+    expect(deleted).toEqual(['payload-1.bin'])
+    expect(store.readPayloadBody(replaced)).toEqual({ state: 'file', body: '{"v":2}' })
+    expect(store.listBySourceId('coindesk-rss')).toHaveLength(1)
+  })
+
   it('keeps missing and hash-mismatch apart, and never guesses when there is no reader', () => {
     const readPayload = vi.fn(({ fileRef }: { fileRef: string }) => fileRef === 'gone.bin'
       ? { state: 'missing' as const }
