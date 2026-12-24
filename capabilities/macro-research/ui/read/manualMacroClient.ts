@@ -12,7 +12,13 @@ import { MANUAL_MACRO_IPC_METHODS } from '../../contracts/manualMacroIpc'
  *
  * 形状不认就按失败处理，不当成功——服务端改了契约必须红在界面上，而不是点了没反应。
  */
-export type ManualMacroState = Readonly<{ busy: boolean; pushableRunId: string | null }>
+export type ManualMacroConclusion = Readonly<{ runId: string; paragraphs: readonly string[] }>
+
+export type ManualMacroState = Readonly<{
+  busy: boolean
+  pushableRunId: string | null
+  conclusion?: ManualMacroConclusion | null
+}>
 
 export type ManualMacroStartResult =
   | Readonly<{ state: 'queued'; eventGroupId: string }>
@@ -57,7 +63,23 @@ export async function readManualMacroState(): Promise<ManualMacroState | undefin
     const value = await invokeRegisteredMethod(MANUAL_MACRO_IPC_METHODS.getManualMacroState, {})
     if (!isRecord(value) || typeof value.busy !== 'boolean' ||
       !(value.pushableRunId === null || typeof value.pushableRunId === 'string')) return undefined
-    return { busy: value.busy, pushableRunId: value.pushableRunId as string | null }
+    let conclusion: ManualMacroConclusion | null | undefined
+    if (Object.hasOwn(value, 'conclusion')) {
+      if (value.conclusion === null) conclusion = null
+      else if (isRecord(value.conclusion) && typeof value.conclusion.runId === 'string'
+        && Array.isArray(value.conclusion.paragraphs)
+        && value.conclusion.paragraphs.every(paragraph => typeof paragraph === 'string')) {
+        conclusion = {
+          runId: value.conclusion.runId,
+          paragraphs: value.conclusion.paragraphs as string[]
+        }
+      } else return undefined
+    }
+    return {
+      busy: value.busy,
+      pushableRunId: value.pushableRunId as string | null,
+      ...(conclusion === undefined ? {} : { conclusion })
+    }
   } catch {
     return undefined
   }

@@ -20,6 +20,7 @@ import { DragonWorkbenchQueueLive } from './DragonWorkbenchQueueLive'
 import { DragonWorkbenchScenariosLive } from './DragonWorkbenchScenariosLive'
 import { DragonWorkbenchStageLive } from './DragonWorkbenchStageLive'
 import { DragonWorkbenchTabsSwitch, type DragonWorkbenchTab } from './DragonWorkbenchTabsSwitch'
+import { DragonWorkbenchTopActions } from './DragonWorkbenchTopActions'
 import { startDragonWorkbenchLiveData } from './dragonWorkbenchLiveData'
 import { DRAGON_WORKBENCH_STATIC_HTML } from './dragonWorkbenchStaticHtml'
 import {
@@ -34,6 +35,7 @@ import './dragonWorkbench.details.css'
 import './dragonWorkbench.part5.css'
 import './dragonWorkbench.part6.css'
 import './dragonWorkbench.part7.css'
+import './dragonWorkbench.topActions.css'
 
 /**
  * 辰龙工作台 · 第一阶段静态版（按 12-24 桌面设计稿 1:1）。
@@ -43,9 +45,11 @@ import './dragonWorkbench.part7.css'
 export type DragonWorkbenchStaticViewProps = Readonly<{
   /** 产品文案解析器：复用来的宏观卡（国债收益率卡等）按它取现成的产品文案。 */
   resolveText?: (key: string) => string
+  /** 产品页挂了设置中心宿主后传入：页头右上角的设置齿轮打开辰龙模块设置。 */
+  onOpenSettings?: () => void
 }>
 
-export function DragonWorkbenchStaticView({ resolveText }: DragonWorkbenchStaticViewProps): ReactElement {
+export function DragonWorkbenchStaticView({ resolveText, onOpenSettings }: DragonWorkbenchStaticViewProps): ReactElement {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const controllerRef = useRef<DragonWorkbenchStaticHandle | null>(null)
   const [macroHost, setMacroHost] = useState<HTMLElement | null>(null)
@@ -59,6 +63,7 @@ export function DragonWorkbenchStaticView({ resolveText }: DragonWorkbenchStatic
   const [queueHost, setQueueHost] = useState<HTMLElement | null>(null)
   const [nowTabsHost, setNowTabsHost] = useState<HTMLElement | null>(null)
   const [recordsTabsHost, setRecordsTabsHost] = useState<HTMLElement | null>(null)
+  const [topActionsHost, setTopActionsHost] = useState<HTMLElement | null>(null)
   const [tab, setTab] = useState<DragonWorkbenchTab>('now')
   const active = usePageActive()
   const [detail, setDetail] = useState<DragonWorkbenchDetail | null>(null)
@@ -99,6 +104,7 @@ export function DragonWorkbenchStaticView({ resolveText }: DragonWorkbenchStatic
     setQueueHost(node.querySelector<HTMLElement>('#queueLive'))
     setNowTabsHost(node.querySelector<HTMLElement>('#nowTabs'))
     setRecordsTabsHost(node.querySelector<HTMLElement>('#recordsTabs'))
+    setTopActionsHost(node.querySelector<HTMLElement>('#topActions'))
     // 清掉旧版无事件隐藏留下的 hidden / is-no-scen，卡片不再空占网格行。
     const scenSection = node.querySelector<HTMLElement>('#scen')
     if (scenSection !== null) scenSection.hidden = false
@@ -142,6 +148,8 @@ export function DragonWorkbenchStaticView({ resolveText }: DragonWorkbenchStatic
       {queueHost === null ? null : createPortal(<DragonWorkbenchQueueLive />, queueHost)}
       {nowTabsHost === null ? null : createPortal(<DragonWorkbenchTabsSwitch value={tab} onChange={setTab} />, nowTabsHost)}
       {recordsTabsHost === null ? null : createPortal(<DragonWorkbenchTabsSwitch value={tab} onChange={setTab} />, recordsTabsHost)}
+      {topActionsHost === null ? null : createPortal(
+        <DragonWorkbenchTopActions {...(onOpenSettings === undefined ? {} : { onOpenSettings })} />, topActionsHost)}
       {detail === null ? null : (
         <SideDrawer
           title={detail.title}

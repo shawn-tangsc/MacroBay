@@ -25,11 +25,19 @@ export const manualMacroReadPolicy = Object.freeze({
   notAvailableCode: 'analysis-not-available'
 })
 
+/** 最新一份已发布的手动宏观解读：读者能在界面上直接读到的四段正文。 */
+export type ManualMacroConclusion = Readonly<{
+  runId: string
+  paragraphs: readonly string[]
+}>
+
 export type ManualMacroReadState = Readonly<{
   /** 该组有排队/运行中的一次解读：按钮进行中、推送暂时不可用。 */
   busy: boolean
   /** 页面上可推送的那一条（刚生成的那条或该组最近一条已完成）。 */
   pushableRunId: string | null
+  /** 最新一份已发布的解读正文（读不到该字段时由调用方按不可用处理）。 */
+  conclusion?: ManualMacroConclusion | null
 }>
 
 type GroupRepository = Readonly<{
@@ -87,6 +95,8 @@ export function createManualMacroReads(deps: Readonly<{
   sendConclusion: ManualMacroConclusionSend
   /** 页面刚点出来、还没来得及完成的那一条：推送优先发它。 */
   lastStartedRunId?: () => string | undefined
+  /** 最新一份已发布解读的四段正文；读不到/没有时返回 null。 */
+  latestConclusion?: () => ManualMacroConclusion | null
 }>): ManualMacroReads {
   const groupOf = (): EventGroup => deps.ensureGroup()
 
@@ -110,7 +120,12 @@ export function createManualMacroReads(deps: Readonly<{
       const started = deps.lastStartedRunId?.()
       const pushable = (started === undefined ? undefined : runs.find(run => run.id === started && run.status === 'succeeded'))
         ?? latestCompletedRunOf(runs, group.id)
-      return { busy, pushableRunId: pushable?.id ?? null }
+      const conclusion = deps.latestConclusion === undefined ? undefined : (deps.latestConclusion() ?? null)
+      return {
+        busy,
+        pushableRunId: pushable?.id ?? null,
+        ...(conclusion === undefined ? {} : { conclusion })
+      }
     },
     async push() {
       const group = groupOf()
@@ -136,7 +151,16 @@ export function manualMacroGroupIdOf(id: string): string {
 /** 装配期用的一层薄皮：把运行时的三个出口与两个读数口凑成同一份 `ManualMacroReads`。 */
 export function createManualMacroReadsFor(input: Readonly<{
   runtime: Readonly<{
-    repository: GroupRepository & Readonly<{ listRuns: () => readonly AnalysisRun[] }>
+    repository: GroupRepository & Readonly<{ listRuns: () => readonly AnalysisRun[] }> & Readonly<{
+      listConclusions?: (input?: Readonly<{ limit?: number }>) => readonly Readonly<{
+        eventGroupId: string
+        status: string
+        summaryRef?: string | null
+        analysisRunId?: string | null
+        occurredAt?: string
+      }>[]
+      getSummary?: (id: string) => Readonly<{ sessionNarrative?: Readonly<Record<string, unknown>> }> | undefined
+    }>
     requestGroupCorrection: (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }>
     sendConclusion: ManualMacroConclusionSend
   }>
@@ -146,13 +170,44 @@ export function createManualMacroReadsFor(input: Readonly<{
   idFactory: () => string
 }>): ManualMacroReads {
   const ensureGroup = createManualMacroGroupEnsurer({ repository: input.runtime.repository, now: input.now, idFactory: () => manualMacroGroupIdOf(input.idFactory()) })
+  const latestConclusion = (): ManualMacroConclusion | null => {
+    const repository = input.runtime.repository
+    if (repository.listConclusions === undefined || repository.getSummary === undefined) return null
+    try {
+      const group = ensureGroup()
+      const entries = repository.listConclusions({ limit: 50 })
+        .filter(entry => entry.eventGroupId === group.id && entry.status === 'published'
+          && typeof entry.summaryRef === 'string' && entry.summaryRef !== '')
+        .slice()
+        .sort((left, right) => (right.occurredAt ?? '').localeCompare(left.occurredAt ?? ''))
+      const entry = entries[0]
+      if (entry === undefined || entry.summaryRef === null || entry.summaryRef === undefined) return null
+      const summary = repository.getSummary(entry.summaryRef)
+      const narrative = summary?.sessionNarrative
+      if (narrative === undefined) return null
+      const paragraphs = (['previous', 'judgement', 'expectation', 'plan'] as const)
+        .map(key => {
+          const value = narrative[key]
+          return typeof value === 'string' ? value.trim() : ''
+        })
+        .filter(paragraph => paragraph !== '')
+      if (paragraphs.length === 0) return null
+      return {
+        runId: entry.analysisRunId ?? '',
+        paragraphs
+      }
+    } catch {
+      return null
+    }
+  }
   const reads = createManualMacroReads({
     repository: input.runtime.repository,
     ensureGroup,
     macroRatesAvailable: () => input.queryMacroRatesSnapshot() !== undefined,
     policyPathAvailable: async () => (await input.queryPolicyPath(input.now())).state !== 'unavailable',
     requestGroupCorrection: input.runtime.requestGroupCorrection,
-    sendConclusion: input.runtime.sendConclusion
+    sendConclusion: input.runtime.sendConclusion,
+    latestConclusion
   })
   // 统一 IPC 自注册：能力 configure 记下 ports.ipc.register 后，这份读口一装配好就接上。
   setMacroResearchManualMacroReads(reads)

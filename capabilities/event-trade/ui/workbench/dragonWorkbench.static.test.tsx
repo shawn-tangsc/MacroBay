@@ -203,6 +203,13 @@ describe('辰龙工作台静态页', () => {
     expect(dom.querySelector('#nowTabs .segmented')).not.toBeNull()
   })
 
+  it('页头右上角有宏观解读按钮；页面宿主传了设置回调时同时出设置齿轮', async () => {
+    const dom = remount(() => createElement(DragonWorkbenchPageEntry, { onOpenSettings: () => undefined }))
+    await flush()
+    expect(dom.querySelector('#topActions .dw-top-read')?.textContent).toContain('宏观解读')
+    expect(dom.querySelector('#topActions button[aria-label="设置"]')).not.toBeNull()
+  })
+
   it('Tab 切换与轮播手动切换保持在本区块内', async () => {
     const dom = mount()
     await flush()

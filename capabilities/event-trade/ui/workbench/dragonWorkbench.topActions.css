@@ -1,0 +1,24 @@
+/* 辰龙工作台页头右上角：宏观解读按钮（参照巳蛇「生成帖子」的样式）与设置齿轮。 */
+.dragon-wb .top-actions{display:flex;align-items:center;justify-content:flex-end;margin-left:auto;flex:0 0 auto;}
+.dragon-wb .dw-top-actions__row{display:flex;align-items:center;justify-content:flex-end;gap:8px;}
+.dragon-wb .top-actions .dw-top-read.ant-btn{
+  font-family:inherit;
+  font-size:var(--dw-fs5);
+  font-weight:650;
+  padding:6px 11px;
+  border-radius:9px;
+  border:1px solid var(--dw-c40);
+  background:linear-gradient(180deg,var(--dw-c30),var(--dw-c52));
+  color:var(--dw-c45);
+  height:auto;
+  line-height:1.2;
+  box-shadow:none;
+  white-space:nowrap;
+  cursor:pointer;
+}
+.dragon-wb .top-actions .dw-top-read.ant-btn:hover:not(:disabled){border-color:var(--dw-c7);color:var(--dw-c45);background:linear-gradient(180deg,var(--dw-c30),var(--dw-c52));}
+.dragon-wb .top-actions .dw-top-read.ant-btn:disabled{border-color:var(--dw-c21);background:var(--dw-c32);color:var(--dw-c16);opacity:1;cursor:not-allowed;}
+.dragon-wb .top-actions .dw-top-read.ant-btn:focus-visible{outline:2px solid var(--dw-c7);outline-offset:2px;}
+.dragon-wb .dw-sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;}
+.dragon-wb .dw-top-read-drawer{display:flex;flex-direction:column;gap:12px;}
+.dragon-wb .dw-top-read-drawer p{margin:0;white-space:pre-wrap;line-height:1.65;}

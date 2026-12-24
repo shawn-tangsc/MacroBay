@@ -23,6 +23,7 @@ function setup(overrides: Readonly<{
   rates?: boolean
   path?: boolean
   runs?: readonly AnalysisRun[]
+  latestConclusion?: () => Readonly<{ runId: string; paragraphs: readonly string[] }> | null
 }> = {}) {
   const groups: EventGroup[] = []
   const repository = {
@@ -38,7 +39,8 @@ function setup(overrides: Readonly<{
     macroRatesAvailable: () => overrides.rates ?? true,
     policyPathAvailable: async () => overrides.path ?? true,
     requestGroupCorrection,
-    sendConclusion
+    sendConclusion,
+    ...(overrides.latestConclusion === undefined ? {} : { latestConclusion: overrides.latestConclusion })
   })
   return { groups, reads, requestGroupCorrection, sendConclusion }
 }
@@ -83,6 +85,18 @@ describe('手动宏观解读的常驻组与前置', () => {
     await expect(busy.reads.state()).resolves.toEqual({ busy: true, pushableRunId: null })
     const done = setup({ runs: [run({ id: 'mi-ar-1' })] })
     await expect(done.reads.state()).resolves.toEqual({ busy: false, pushableRunId: 'mi-ar-1' })
+  })
+
+  it('状态带上最新一份已发布解读的四段正文（页面右上角按钮用）', async () => {
+    const fixture = setup({
+      runs: [run({ id: 'mi-ar-1' })],
+      latestConclusion: () => ({ runId: 'mi-ar-1', paragraphs: ['结论一句', '为什么', '已定价与推翻', '接下来怎么做'] })
+    })
+    await expect(fixture.reads.state()).resolves.toEqual({
+      busy: false,
+      pushableRunId: 'mi-ar-1',
+      conclusion: { runId: 'mi-ar-1', paragraphs: ['结论一句', '为什么', '已定价与推翻', '接下来怎么做'] }
+    })
   })
 })
 
