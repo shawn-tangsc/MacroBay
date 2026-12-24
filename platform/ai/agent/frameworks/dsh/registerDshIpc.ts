@@ -10,18 +10,22 @@ import { IpcChannels } from '@platform/desktop/ipc/channels.ts'
  */
 
 /**
- * 殿/首页「生成帖子」按钮的自动投料端口（2026-12-23 用户：来源大概率经 agent 工具投递；按钮改投候选）。
+ * 殿/首页「生成帖子」按钮的候选挑选请求端口（2026-12-24 用户：生成必须手动触发）。
  *
- * 按钮**不再直接建单/跑 11 棒**：主进程调这个由 we-media 注册的端口，由它按旧按钮同样的取数逻辑
- * 构造一条候选素材（写 `pending_gate`），等巳蛇初读与挑选。没有注册就如实回「未接线」，不假装跑过。
+ * 按钮不直接建单：主进程调 we-media 注册的端口，由它检查两池可挑主内容、在途请求并按需入队挑选；
+ * 返回固定语义码给界面映射文案（组件不得读 detail 猜状态）。detail 只作排查，不上屏。
  */
-export type PostCandidateAutoIntakeResult = Readonly<{ ok: boolean; detail: string; seconds?: number; candidateId?: string }>
-export type PostCandidateAutoIntake = () => Promise<PostCandidateAutoIntakeResult>
+export const POST_CANDIDATE_PICK_CODES = Object.freeze([
+  'handed', 'busy', 'empty', 'unreadable', 'failed', 'not-wired'
+] as const)
+export type PostCandidatePickCode = typeof POST_CANDIDATE_PICK_CODES[number]
+export type PostCandidatePickResult = Readonly<{ ok: boolean; code: PostCandidatePickCode; detail?: string }>
+export type PostCandidatePickRequest = () => Promise<PostCandidatePickResult>
 
-let autoIntake: PostCandidateAutoIntake | undefined
+let pickRequest: PostCandidatePickRequest | undefined
 
-export function setPostCandidateAutoIntake(next: PostCandidateAutoIntake | undefined): void {
-  autoIntake = next
+export function setPostCandidatePickRequest(next: PostCandidatePickRequest | undefined): void {
+  pickRequest = next
 }
 
 export function registerDshIpc(
@@ -35,25 +39,23 @@ export function registerDshIpc(
     if (window === null || event.sender !== window.webContents) throw new Error('dsh-main-window-only')
   }
 
-  // 生成帖子（改投候选）：产品侧注册了自动投料端口就转发；没注册如实回「未接线」，不假装跑过。
+  // 生成帖子（手动触发挑选）：we-media 注册了端口就转发固定语义码；没注册如实回 not-wired。
   ipcMain.handle(IpcChannels.agentPostGeneration, async (event) => {
     assertMainWindow(event)
-    const intake = autoIntake
-    if (intake === undefined) return { ok: false, step: 'unavailable', detail: '生成帖子未接线', seconds: 0 }
+    const request = pickRequest
+    if (request === undefined) return { ok: false, code: 'not-wired', detail: '生成帖子未接线' }
     try {
-      const result = await intake()
+      const result = await request()
       return {
-        ok: result.ok,
-        detail: result.detail,
-        seconds: result.seconds ?? 0,
-        ...(result.candidateId === undefined ? {} : { candidateId: result.candidateId })
+        ok: result.ok === true && result.code === 'handed',
+        code: POST_CANDIDATE_PICK_CODES.includes(result.code) ? result.code : 'failed',
+        ...(result.detail === undefined ? {} : { detail: result.detail })
       }
     } catch (error) {
       return {
         ok: false,
-        step: 'failed',
+        code: 'failed',
         detail: error instanceof Error ? error.message : String(error),
-        seconds: 0
       }
     }
   })

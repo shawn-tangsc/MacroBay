@@ -222,4 +222,25 @@ describe('S4 候选挑选：pickPass 与 pooled→picked', () => {
     expect(store.candidateDetail(viewImage)).toMatchObject({ status: 'pooled' })
     expect(store.pickableCandidates(pass.pass)).toMatchObject({ ok: true, counts: { material: 1, view: 1 } })
   })
+
+  it('activePickPass / trigger 升级 / pickableMainCounts（§9.8–9.9）', () => {
+    const { database, store, state } = seeded()
+    const view = pooled(database, store, state, 'v-main', { pool: 'view', text: '观点正文' })
+    const image = pooled(database, store, state, 'm-image', { contentKind: 'image', text: '', imageRef: `${'b'.repeat(64)}.png`, imageState: 'stored' })
+    expect(store.pickableMainCounts()).toEqual({ material: 0, view: 1 })
+    expect(store.activePickPass()).toBeUndefined()
+    const gatePass = store.issuePickPass('gate-accept')
+    expect(store.activePickPass()).toMatchObject({ pass: gatePass.pass, trigger: 'gate-accept', createdAt: state.now })
+    const userPass = store.issuePickPass('user-button')
+    expect(userPass).toMatchObject({ pass: gatePass.pass, reused: true })
+    expect(store.activePickPass()).toMatchObject({ pass: gatePass.pass, trigger: 'user-button' })
+    // gate-accept 复用不降级。
+    expect(store.issuePickPass('gate-accept').pass).toBe(gatePass.pass)
+    expect(store.activePickPass()?.trigger).toBe('user-button')
+    // 用掉后没有活跃 pass。
+    expect(store.pickCandidates({ pickPass: gatePass.pass, primaryViewId: view }).ok).toBe(true)
+    expect(store.activePickPass()).toBeUndefined()
+    expect(store.pickableMainCounts()).toEqual({ material: 0, view: 0 })
+    expect(store.candidateDetail(image)?.status).toBe('pooled')
+  })
 })

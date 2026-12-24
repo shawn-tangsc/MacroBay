@@ -4,7 +4,7 @@ import type { JobRuntime } from '@platform/jobs'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 import { setPostCandidateToolPorts } from '@platform/desktop/main/mcp/tools/postCandidateTools'
-import { setPostCandidateAutoIntake } from '@platform/ai/agent/frameworks/dsh/registerDshIpc'
+import { setPostCandidatePickRequest } from '@platform/ai/agent/frameworks/dsh/registerDshIpc'
 
 import type { PostNewsReadPort } from '../contracts/newsPort'
 import {
@@ -16,7 +16,7 @@ import { registerPostBoardListIpc } from '../ipc/postBoardIpc'
 import { registerPostRunSourceIpc } from '../ipc/postRunSourceIpc'
 import { applyCandidateJobSchedules } from '../candidates/candidateJobSchedule'
 import { wireCandidateToolPorts } from '../candidates/wireCandidateTools'
-import { createCandidateAutoIntake } from '../candidates/candidateAutoIntake'
+import { createCandidatePickRequest } from '../candidates/candidatePickRequest'
 import { wirePostGenerationStack } from './wirePostGenerationStack'
 import { wirePostAskBotWorkflow } from './wirePostAskBotWorkflow'
 
@@ -33,7 +33,6 @@ type ConfiguredWeMediaRuntime = Readonly<{
   log?: LogFn
   submitNotification?: (request: NotificationSubmitRequest) => Promise<unknown>
   registerIpc?: ProductIpcRegistrar
-  getAppLanguage?: () => Promise<'zh-CN' | 'en-US'>
   /** 新闻读口：统一端口经 `ports.readPorts.get('intelligence')?.postNewsReadPort` 取。 */
   newsReadPort?: PostNewsReadPort
   /** 候选来源读口：热点 worthy / 博主帖（intelligence 的 `postCandidateSourceReadPort`）。 */
@@ -47,7 +46,7 @@ function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
   registerPostCandidateSourceReadPort(ports?.candidateSourceReadPort)
   if (ports === undefined) {
     setPostCandidateToolPorts(null)
-    setPostCandidateAutoIntake(undefined)
+    setPostCandidatePickRequest(undefined)
     return
   }
   const withLog = ports.log === undefined ? {} : { log: ports.log }
@@ -68,10 +67,7 @@ function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
   applyCandidateJobSchedules(ports.jobRuntime)
   // 平台候选工具外壳（postCandidateTools）只做 schema/转发；handler 在这里接上，否则一直回「未接线」。
   wireCandidateToolPorts()
-  setPostCandidateAutoIntake(createCandidateAutoIntake({
-    dataDir: ports.dataDir,
-    ...(ports.getAppLanguage === undefined ? {} : { language: ports.getAppLanguage })
-  }))
+  setPostCandidatePickRequest(createCandidatePickRequest())
 }
 
 /**
@@ -99,7 +95,6 @@ export function configureWeMediaRuntime(ports: CapabilityRuntimePorts | undefine
     ...(ports.log === undefined ? {} : { log: ports.log }),
     submitNotification: (request) => ports.notifications.submit(request),
     registerIpc: ports.ipc.register,
-    getAppLanguage: ports.getAppLanguage,
     ...(intelligence?.postNewsReadPort === undefined ? {} : { newsReadPort: intelligence.postNewsReadPort }),
     ...(intelligence?.postCandidateSourceReadPort === undefined
       ? {}
