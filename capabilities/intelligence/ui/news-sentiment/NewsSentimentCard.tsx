@@ -8,7 +8,7 @@ import { useStateViewText } from '@platform/ui/components/state/stateViewText'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
-import type { NewsSentimentItemView, NewsSentimentView } from '../../contracts/newsSentimentUiContracts'
+import type { NewsSentimentView } from '../../contracts/newsSentimentUiContracts'
 import { NEWS_SENTIMENT_WINDOW_MS } from '../../schema/newsSentiment'
 import { usableTranslatedTitle } from '../../news-sentiment/newsTitleLanguage'
 import { compareSentimentDrivers } from './newsSentimentDriverOrder'

@@ -1,10 +1,3 @@
-import { createElement } from 'react'
-
-import {
-  AiInterpretationSection as PlatformAiInterpretationSection,
-  type AiInterpretationSectionViewProps
-} from '@platform/ui/components/ai-interpretation'
-import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import rawFixture from './__fixtures__/productCopyFixture.json'
 
 type CopyLanguage = 'zh-CN' | 'en-US'
@@ -51,13 +44,4 @@ export function resolveProductTextKey(
     value = (value as Record<string, unknown>)[part]
   }
   return typeof value === 'string' ? formatProductText(value, params) : ''
-}
-
-/** 平台 AI 解读小节 + 夹具文案的本地适配（测试用）。 */
-export function AiInterpretationSection(props: AiInterpretationSectionViewProps) {
-  const language = useShellLanguage()
-  return createElement(PlatformAiInterpretationSection, {
-    ...props,
-    copy: productText[language].mi.aiInterpretation
-  })
 }

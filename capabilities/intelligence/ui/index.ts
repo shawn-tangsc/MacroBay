@@ -31,16 +31,9 @@ export {
 } from './news-sentiment'
 export type { NewsSentimentTextResolver, NewsSentimentUiRuntime } from './news-sentiment'
 export type {
-  NewsInterpretationCopy,
-  NewsInterpretationCopyEntry,
-  NewsInterpretationCopyInput,
   NewsInterpretationEvidenceScope,
   NewsInterpretationLastRun,
-  NewsInterpretationPort,
   NewsInterpretationReadResult,
-  NewsInterpretationReadView,
-  NewsInterpretationRequestView,
-  NewsInterpretationSectionProps,
   NewsSentimentClientPort,
   NewsSentimentItemDetail,
   NewsSentimentItemView,

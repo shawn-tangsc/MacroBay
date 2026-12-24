@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { productText } from './newsSentimentCopyFixture'
 
 const BASE = join(process.cwd(), 'capabilities/intelligence/ui/news-sentiment')
+const ROOT = process.cwd()
 const DELETED_FILES = [
   'NewsSentimentDrawer.tsx',
   'NewsSentimentDrawerFilters.tsx',
@@ -96,6 +97,71 @@ describe('旧舆情抽屉整块下线（2026-12-25）', () => {
       expect(ns.refresh).toBeTruthy()
       expect(ns.availability).toBeTruthy()
       expect(ns.autoAnalysis).toBeTruthy()
+    }
+  })
+})
+
+describe('旧抽屉删除后的死代码清理（2026-12-25）', () => {
+  it('旧 AI 解读结果文案映射与零消费者类型已删除，后端读口形状保留', () => {
+    expect(existsSync(join(ROOT, 'capabilities/intelligence/i18n/newsInterpretationResultCopy.ts'))).toBe(false)
+    const i18nIndex = readFileSync(join(ROOT, 'capabilities/intelligence/i18n/index.ts'), 'utf8')
+    expect(i18nIndex).not.toContain('newsInterpretationResultCopy')
+    for (const file of [
+      'capabilities/intelligence/contracts/newsSentimentUiContracts.ts',
+      'capabilities/intelligence/index.ts',
+      'capabilities/intelligence/ui/index.ts'
+    ]) {
+      const source = readFileSync(join(ROOT, file), 'utf8')
+      for (const gone of [
+        'NewsInterpretationCopy',
+        'NewsInterpretationPort',
+        'NewsInterpretationRequestView',
+        'NewsInterpretationSectionProps',
+        'NewsInterpretationReadView'
+      ]) {
+        expect(source, `${file}:${gone}`).not.toContain(gone)
+      }
+    }
+    const contracts = readFileSync(join(ROOT, 'capabilities/intelligence/contracts/newsSentimentUiContracts.ts'), 'utf8')
+    for (const kept of ['NewsInterpretationReadResult', 'NewsInterpretationLastRun', 'NewsInterpretationEvidenceScope']) {
+      expect(contracts, kept).toContain(kept)
+    }
+  })
+
+  it('夹具不再保留 AI 解读小节适配器', () => {
+    const fixture = readFileSync(join(BASE, 'newsSentimentCopyFixture.ts'), 'utf8')
+    expect(fixture).not.toContain('AiInterpretationSection')
+    expect(fixture).not.toContain('aiInterpretation')
+  })
+
+  it('卡片/工作台/测试无未使用残留', () => {
+    const card = readFileSync(join(BASE, 'NewsSentimentCard.tsx'), 'utf8')
+    expect(card).not.toContain('NewsSentimentItemView')
+    const test = readFileSync(join(BASE, 'newsSentiment.test.tsx'), 'utf8')
+    expect(test).not.toContain('NewsSentimentSettingsView')
+    expect(test).not.toContain('text.settings')
+    expect(test).not.toContain('SETTINGS')
+  })
+
+  it('卡片 CSS 只保留仍在渲染的类，死类已删除', () => {
+    const css = readFileSync(join(BASE, 'newsSentiment.css'), 'utf8')
+    for (const gone of [
+      'mi-news-sentiment__window',
+      'mi-news-sentiment__summary',
+      'mi-news-sentiment__breakdown',
+      'mi-news-sentiment__rules-chip'
+    ]) {
+      expect(css, gone).not.toContain(gone)
+    }
+    for (const kept of [
+      'mi-news-sentiment__header',
+      'mi-news-sentiment__drivers',
+      'mi-news-sentiment__row',
+      'mi-news-sentiment__title',
+      'mi-news-sentiment__updated',
+      'mi-news-sentiment__state'
+    ]) {
+      expect(css, kept).toContain(kept)
     }
   })
 })

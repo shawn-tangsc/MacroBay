@@ -285,13 +285,7 @@ export * from './analysis'
 export { intelligenceAnalysisHookContributions } from './analysis/hooks'
 
 /* ── 新闻情绪 UI 契约（视图形状与客户端端口） ────────────── */
-export type {
-  NewsInterpretationEvidenceScope,
-  NewsInterpretationLastRun,
-  NewsInterpretationPort, NewsInterpretationReadResult, NewsInterpretationReadView,
-  NewsSentimentClientPort, NewsSentimentItemDetail, NewsSentimentItemView,
-  NewsSentimentUnavailableView, NewsSentimentView
-} from './contracts/newsSentimentUiContracts'
+export type { NewsInterpretationEvidenceScope, NewsInterpretationLastRun, NewsInterpretationReadResult, NewsSentimentClientPort, NewsSentimentItemDetail, NewsSentimentItemView, NewsSentimentUnavailableView, NewsSentimentView } from './contracts/newsSentimentUiContracts'
 
 /* ── 端口类型（产品适配器实现时跨根引用；只导出真有消费者的） ── */
 export type {

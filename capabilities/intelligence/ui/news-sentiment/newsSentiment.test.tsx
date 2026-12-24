@@ -7,7 +7,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { NewsSentimentView } from '@capabilities/intelligence'
-import type { NewsSentimentSettingsView } from '@capabilities/intelligence'
 import {
   NewsSentimentCard,
   NewsSentimentFeature,
@@ -51,11 +50,6 @@ const VIEW: NewsSentimentView = {
     }
   ],
   caveats: []
-}
-
-const SETTINGS: NewsSentimentSettingsView = {
-  settings: { modelScoringEnabled: true, providerId: '', modelId: '', updatedAt: '2026-10-24T13:00:00.000Z' },
-  resolution: { source: 'unavailable' }
 }
 
 function client(overrides: Partial<NewsSentimentClient> = {}): NewsSentimentClient {
@@ -145,8 +139,9 @@ describe('icon triggers', () => {
   // tells a screen reader what the control is, but a sighted keyboard user still sees only a glyph.
   it('gives the refresh trigger a name and a hint, and keeps no settings entry on the card', async () => {
     const container = await mountCard(VIEW)
-    // 设置入口已按用户口径从卡片删掉：卡片上连这颗按钮都不该有（不是隐藏）。
-    expect(container.querySelector(`button[aria-label="${text.settings}"]`)).toBeNull()
+    // 设置入口已按用户口径从卡片删掉：卡片上带读屏名的按钮只剩刷新这一颗（不是隐藏）。
+    const labelledButtons = [...container.querySelectorAll<HTMLButtonElement>('button[aria-label]')]
+    expect(labelledButtons.map((button) => button.getAttribute('aria-label'))).toEqual([text.refresh])
     const refresh = container.querySelector<HTMLButtonElement>(`button[aria-label="${text.refresh}"]`)
     expect(refresh).not.toBeNull()
 
@@ -174,24 +169,6 @@ describe('icon label keys', () => {
     const container = await mountCard(VIEW)
     const labels = [...container.querySelectorAll('[aria-label]')].map((node) => node.getAttribute('aria-label') ?? '')
     expect(labels.some((label) => label.startsWith('news.sentiment.'))).toBe(false)
-  })
-})
-
-describe('the settings entry lives in the drawer only', () => {
-  it('draws no settings entry on the card at all, even when the host callback is given', async () => {
-    const onOpenSettings = vi.fn()
-    const container = await mount(
-      <NewsSentimentFeature
-        client={client({ query: async () => VIEW })}
-        now={() => new Date('2026-10-24T13:00:00.000Z')}
-        onOpenSettings={onOpenSettings}
-        />
-    )
-    // 用户 2026-11-11 点名删掉卡片上那颗：只剩抽屉一处，不许留第二颗。
-    const entry = [...container.querySelectorAll<HTMLElement>('button[aria-label]')]
-      .find((button) => (button.getAttribute('aria-label') ?? '').includes(text.settings))
-    expect(entry).toBeUndefined()
-    expect(onOpenSettings).not.toHaveBeenCalled()
   })
 })
 
@@ -671,23 +648,6 @@ describe('NewsSentimentFeature', () => {
     expect(container.textContent).not.toContain(productText['zh-CN'].mi.newsSentiment.quiet)
     expect(container.querySelector('[data-news-sentiment-state="unavailable"] [data-reason-source]')?.getAttribute('data-reason-source')).toBe('product')
   })
-})
-
-describe('settings entry', () => {
-  // 这一版之后这条线**没有本地设置面**：入口只把读者送到宿主的配置抽屉（内容处理屏）。
-  // 所以两条判据是「没去处就不画入口」与「有去处就调它一次」——不是「弹不弹本地框」。
-  const settingsTrigger = (container: HTMLElement): HTMLButtonElement | null =>
-    container.querySelector<HTMLButtonElement>(`button[aria-label="${text.settings}"]`)
-
-  it('draws no settings entry when the host gives it nowhere to go (no local surface, no dead button)', async () => {
-    const container = await mount(
-      <NewsSentimentFeature client={client({ query: vi.fn(async () => VIEW) })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
-    )
-
-    expect(settingsTrigger(container)).toBeNull()
-  })
-
-
 })
 
 /**

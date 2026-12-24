@@ -16,7 +16,6 @@ import { formatCalendarEventFactContext } from '@capabilities/event-watch/ui'
 
 type Props = {
   text: typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']
-  language?: 'zh-CN' | 'en-US'
   /** The calendar card that takes the conversation's place in the column. */
   card?: ReactNode
   /** Rendered above the card: the dashboard's policy reading, portalled in by the page. */
@@ -67,9 +66,9 @@ const CLOSE_AGENT_KEY = 'pages.intelligence.portal.calendarCard.closeAgent'
 
 /**
  * Agent column: policy header, zodiac hall, calendar card and news sentiment.
- * The calendar event / news selection feeds the agent conversation context.
+ * The calendar event feeds the agent conversation context.
  */
-export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenSettings, card, railHeader, hall, floatingText, compact = false, suppressed = false, onSheetOpenChange, newsHost, sheetOpen, selectedContextLabel, selectedEventKey, selectedEventMonth }: Props): React.ReactElement {
+export function MarketAnalysisAgentWorkspace({ text, onOpenSettings, card, railHeader, hall, floatingText, compact = false, suppressed = false, onSheetOpenChange, newsHost, sheetOpen, selectedContextLabel, selectedEventKey, selectedEventMonth }: Props): React.ReactElement {
   const t = text.analysisWorkspace
   const resolveProductText = useProductTextKey()
   const container = useRef<HTMLElement>(null)
