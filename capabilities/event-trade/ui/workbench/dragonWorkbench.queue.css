@@ -30,14 +30,11 @@
   gap:2px;}
 
 .dragon-wb #viewOverview #queue .q-row .q-title{
-  display:flex;
-  align-items:baseline;
-  flex-wrap:wrap;
-  gap:3px 6px;
-  min-width:0;}
+  display:block;
+  min-width:0;
+  line-height:1.4;}
 
 .dragon-wb #viewOverview #queue .q-row .q-title b{
-  flex:0 1 auto !important;
   min-width:0;
   font-size:var(--dw-fs10);
   font-weight:var(--dw-fw6);
@@ -47,7 +44,9 @@
   overflow:visible !important;
   text-overflow:unset !important;}
 
-.dragon-wb #viewOverview #queue .q-row .q-title .tag{flex:0 0 auto;}
+.dragon-wb #viewOverview #queue .q-row .q-title .tag{
+  margin-left:4px;
+  vertical-align:middle;}
 
 .dragon-wb #viewOverview #queue .q-row .q-subline{
   display:block;
