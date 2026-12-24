@@ -327,4 +327,13 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
     expect(css).toContain('.we-newsroom .hot-grid > .state-view, .we-newsroom .hot-grid > .loading-state{grid-column:1/-1}')
   })
+
+  it('候选池池头按 PRD v24 只显示 入库 {N} / In library {N}（无分母，只用 N）', () => {
+    expect(newsroomText['zh-CN'].pool.meta).toBe('入库 {N}')
+    expect(newsroomText['en-US'].pool.meta).toBe('In library {N}')
+    const pools = readFileSync(join(NEWSROOM_DIR, 'CandidatePools.tsx'), 'utf8')
+    expect(pools).toContain("newsroomKey('pool.meta'), { N: state.items.length }")
+    expect(pools).not.toContain('stored: state.counts')
+    expect(pools).not.toContain('total: state.counts')
+  })
 })

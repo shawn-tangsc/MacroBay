@@ -135,7 +135,7 @@ function Panel(props: Readonly<{
   const title = t(newsroomKey(isMaterial ? 'pool.materialTitle' : 'pool.viewTitle'))
   const sub = t(newsroomKey(isMaterial ? 'pool.materialSub' : 'pool.viewSub'))
   const meta = state.state === 'real' && state.items.length > 0
-    ? t(newsroomKey('pool.meta'), { stored: state.counts.writable, total: state.counts.total })
+    ? t(newsroomKey('pool.meta'), { N: state.items.length })
     : ''
   return (
     <div className={`panel cand-panel${isMaterial ? ' mat-panel' : ' view-panel'}`}>
