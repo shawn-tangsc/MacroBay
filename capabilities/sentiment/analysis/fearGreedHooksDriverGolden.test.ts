@@ -220,11 +220,18 @@ function recordsFromHooks(validatedOutput: unknown): Readonly<Record<string, unk
   const committed = { runId: run.id, summary, predictions, timeline }
 
   const database = new DatabaseSync(':memory:')
-  database.exec('create table mi_analysis_runs (id text, module_id text)')
-  database.prepare('insert into mi_analysis_runs (id, module_id) values (?, ?)').run(String(run.id), 'fear-greed')
+  database.exec('create table mi_analysis_runs (id text, module_id text, snapshot_id text)')
+  database.exec('create table mi_analysis_snapshots (id text, facts_json text)')
+  database.prepare('insert into mi_analysis_runs (id, module_id, snapshot_id) values (?, ?, ?)').run(
+    String(run.id), 'fear-greed', String(run.snapshotId)
+  )
+  // 读数只在本次运行快照里（真库形状）；摘要里没有 facts。
+  database.prepare('insert into mi_analysis_snapshots (id, facts_json) values (?, ?)').run(
+    String(run.snapshotId), JSON.stringify(snapshot.facts)
+  )
   seedConclusionWorkLogRow(database, {
     runId: String(run.id),
-    summary: { ...(summary as Record<string, unknown>), facts: snapshot.facts }
+    summary: summary as Record<string, unknown>
   })
   const workLogContent = fearGreedWorkLogRunContentProvider({
     database,

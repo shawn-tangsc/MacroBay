@@ -11,7 +11,11 @@ import { fearGreedWorkLogContent, type FearGreedWorkLogFact } from './fearGreedW
  * 本线不在别人的记录上编内容。
  *
  * 只有**本跑已经落了摘要**才返回内容：成功那一行与摘要在同一个事务里写，这时读到的正是刚落的
- * `facts`；`running` 那一行还没有摘要，返回 `undefined` 是诚实的——那时连读数都还没冻。
+ * 结论；`running` 那一行还没有摘要，返回 `undefined` 是诚实的——那时连读数都还没冻。
+ *
+ * **读数从本次运行的快照（`mi_analysis_snapshots.facts_json`）取，不从摘要 payload 取**
+ * （2026-12-25）：摘要里本来就没有 `facts`（只有结论与 `sessionNarrative`），旧实现从摘要里读
+ * 永远读不到，成功行全写成 `completeness = no-reading`，被任务列表判据滤掉。
  * 读库失败同样返回 `undefined`，绝不把写日志变成分析的前置（记录是事后事实）。
  */
 export type FearGreedRunWorkLogContent = Readonly<{
@@ -20,7 +24,6 @@ export type FearGreedRunWorkLogContent = Readonly<{
 }>
 
 type WorkLogSummaryPayload = Readonly<{
-  facts?: unknown
   sessionNarrative?: unknown
 }>
 
@@ -35,7 +38,7 @@ function firstSentence(text: string): string | undefined {
   return sentence.length > 120 ? `${sentence.slice(0, 120)}…` : sentence
 }
 
-/** 快照事实 / 摘要载荷里的 facts → 内容函数要的两格（不造数，只过手 metric/value）。 */
+/** 快照事实 → 内容函数要的两格（不造数，只过手 metric/value）。 */
 export function fearGreedWorkLogFactsOf(entries: unknown): readonly FearGreedWorkLogFact[] {
   return (Array.isArray(entries) ? entries : []).flatMap((entry) => {
     if (entry === null || typeof entry !== 'object') return []
@@ -46,17 +49,33 @@ export function fearGreedWorkLogFactsOf(entries: unknown): readonly FearGreedWor
 }
 
 /**
- * 摘要/输出载荷 → 殿上对象与摘要的纯投影（运行级读口与 `base.buildWorkRecord` 共用这一份）。
+ * 本次快照读数与结论 → 殿上对象与摘要的纯投影（运行级读口与 `base.buildWorkRecord` 共用这一份）。
  *
  * 「一句判断」只从本次结论里原样取首句（产品与架构师 2026-12-11 定）：取不到就不写，不拿规则拼。
  */
-export function fearGreedWorkLogContentOfSummary(summary: WorkLogSummaryPayload): FearGreedRunWorkLogContent {
-  const facts = fearGreedWorkLogFactsOf(summary.facts)
-  const expectation = summary.sessionNarrative !== null && typeof summary.sessionNarrative === 'object'
-    ? (summary.sessionNarrative as Readonly<{ expectation?: unknown }>).expectation
+export function fearGreedWorkLogContentOfReadings(
+  input: Readonly<{ facts: unknown; sessionNarrative: unknown }>
+): FearGreedRunWorkLogContent {
+  const facts = fearGreedWorkLogFactsOf(input.facts)
+  const expectation = input.sessionNarrative !== null && typeof input.sessionNarrative === 'object'
+    ? (input.sessionNarrative as Readonly<{ expectation?: unknown }>).expectation
     : undefined
   const judgement = typeof expectation === 'string' ? firstSentence(expectation) : undefined
   return fearGreedWorkLogContent(facts, judgement)
+}
+
+/** 本次运行自己快照里的读数；读不到就当成空数组（内容函数据此写 `completeness`，不造数）。 */
+function snapshotFactsOf(database: DatabaseSync, snapshotId: unknown): unknown {
+  if (typeof snapshotId !== 'string' || snapshotId === '') return []
+  const row = database
+    .prepare('select facts_json from mi_analysis_snapshots where id = ? limit 1')
+    .get(snapshotId) as { facts_json?: unknown } | undefined
+  if (typeof row?.facts_json !== 'string') return []
+  try {
+    return JSON.parse(row.facts_json)
+  } catch {
+    return []
+  }
 }
 
 export function fearGreedWorkLogContentOfRun(
@@ -65,11 +84,16 @@ export function fearGreedWorkLogContentOfRun(
   summary?: Readonly<Record<string, unknown>>
 ): FearGreedRunWorkLogContent | undefined {
   try {
-    const run = database.prepare('select module_id from mi_analysis_runs where id = ?').get(runId) as { module_id?: string | null } | undefined
+    const run = database
+      .prepare('select module_id, snapshot_id from mi_analysis_runs where id = ?')
+      .get(runId) as { module_id?: string | null; snapshot_id?: unknown } | undefined
     if (run?.module_id !== 'fear-greed') return undefined
     const payload = readAnalysisSummaryByRun(database, runId, summary)
     if (payload === undefined) return undefined
-    return fearGreedWorkLogContentOfSummary(payload as WorkLogSummaryPayload)
+    return fearGreedWorkLogContentOfReadings({
+      facts: snapshotFactsOf(database, run.snapshot_id),
+      sessionNarrative: (payload as WorkLogSummaryPayload).sessionNarrative
+    })
   } catch {
     return undefined
   }

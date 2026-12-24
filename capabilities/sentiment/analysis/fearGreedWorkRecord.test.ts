@@ -13,7 +13,7 @@ import { sentimentAnalysisHookContributions } from './hooks'
 /**
  * W2（§4.1.15）sentiment `buildWorkRecord` / 运行内容 provider 规范入参。
  *
- * 期望值取自切前实跑 golden：provider 与钩子同走 `fearGreedWorkLogContentOfSummary` 一份投影，
+ * 期望值取自切前实跑 golden：provider 与钩子同走 `fearGreedWorkLogContentOfReadings` 一份投影，
  * 都只产内容、不写库，也不替别的模块编内容。
  */
 const GOLDEN = new URL('./__fixtures__/golden/', import.meta.url)
@@ -42,17 +42,22 @@ function contextOf(overrides: Readonly<Record<string, unknown>> = {}, output: un
 
 function databaseOf(moduleId: string | null, summary: Readonly<Record<string, unknown>> | undefined): DatabaseSync {
   const database = new DatabaseSync(':memory:')
-  database.exec('create table mi_analysis_runs (id text, module_id text)')
-  database.prepare('insert into mi_analysis_runs (id, module_id) values (?, ?)').run(String(input.run.id), moduleId)
+  database.exec('create table mi_analysis_runs (id text, module_id text, snapshot_id text)')
+  database.exec('create table mi_analysis_snapshots (id text, facts_json text)')
+  database.prepare('insert into mi_analysis_runs (id, module_id, snapshot_id) values (?, ?, ?)').run(
+    String(input.run.id), moduleId, String(input.run.snapshotId)
+  )
+  // 读数只在本次运行快照里（真库形状）；摘要里没有 facts。
+  database.prepare('insert into mi_analysis_snapshots (id, facts_json) values (?, ?)').run(
+    String(input.run.snapshotId), JSON.stringify(snapshot.facts)
+  )
   if (summary !== undefined) seedConclusionWorkLogRow(database, { runId: String(input.run.id), summary })
   return database
 }
 
-const summaryWithFacts = { ...records.committed.summary, facts: snapshot.facts }
-
 describe('W2 sentiment buildWorkRecord / 内容 provider', () => {
   it('provider 走平台标准入参，内容与切前 workRecord 基线一致', () => {
-    const database = databaseOf('fear-greed', summaryWithFacts)
+    const database = databaseOf('fear-greed', records.committed.summary)
     const content = fearGreedWorkLogRunContentProvider({
       database,
       runId: String(input.run.id),
@@ -96,7 +101,7 @@ describe('W2 sentiment buildWorkRecord / 内容 provider', () => {
   it('别人的模块/运行返回 undefined：不替别的记录编内容', () => {
     expect(buildFearGreedWorkRecord(contextOf({ moduleId: 'market-state' }))).toBeUndefined()
     expect(buildFearGreedWorkRecord(contextOf({ moduleId: null }))).toBeUndefined()
-    const otherDatabase = databaseOf('market-state', summaryWithFacts)
+    const otherDatabase = databaseOf('market-state', records.committed.summary)
     expect(fearGreedWorkLogRunContentProvider({
       database: otherDatabase,
       runId: String(input.run.id),

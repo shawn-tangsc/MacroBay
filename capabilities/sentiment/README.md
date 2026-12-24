@@ -158,10 +158,11 @@
   `withFearGreedWork`）；只读本次运行的冻结事实，不重算、不卡输出；记录形状取本包
   `contracts/fearGreedWorkRecord.ts`，caveat 码取 `@capabilities/briefing/browser`；同目录 `fearGreedWork.test.ts`。
 - `fearGreedWorkLogContent.ts`：工作记录里寅虎那一行的标题/摘要/字段内容（一条记录一个读数，五档词来自包内）。
-- `fearGreedWorkLogContentOfRun.ts`：运行级入口（从 `mi_analysis_runs`/摘要读本跑内容；只认
-  `module_id = 'fear-greed'`，其它模块返回 `undefined`；依赖 `node:sqlite` 的只读连接）；
+- `fearGreedWorkLogContentOfRun.ts`：运行级入口（从 `mi_analysis_runs` 找本次快照，
+  读数读 `mi_analysis_snapshots.facts_json`，结论读本跑摘要的 `sessionNarrative`；
+  只认 `module_id = 'fear-greed'`，其它模块返回 `undefined`；依赖 `node:sqlite` 的只读连接）；
   同文件转出平台 `WorkLogRunContentProvider` 规范入参的 `fearGreedWorkLogRunContentProvider`
-  与纯投影 `fearGreedWorkLogContentOfSummary`（`base.buildWorkRecord` 共用这一份）。
+  与纯投影 `fearGreedWorkLogContentOfReadings`（`base.buildWorkRecord` 共用这一份）。
 - `fearGreedWorkRecord.ts` + `fearGreedWorkRecord.test.ts`：W2 的 `base.buildWorkRecord`
   （`buildFearGreedWorkRecord`）：只产 `actorKey`/`workKey`/`titleKey`/`titleParams`/`moduleId`/
   `detailRef`/`payload`，不写库；只认 `moduleId = 'fear-greed'`，与运行级内容读口同源。

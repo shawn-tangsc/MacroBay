@@ -337,11 +337,18 @@ describe('S2 切前 golden 夹具（§4.1.15）', () => {
 
     // 能力侧运行级工作记录：按同一跑已落摘要重算，与实跑夹具相等。
     const database = new DatabaseSync(':memory:')
-    database.exec('create table mi_analysis_runs (id text, module_id text)')
-    database.prepare('insert into mi_analysis_runs (id, module_id) values (?, ?)').run('mi-ar-golden-fear-greed-1', 'fear-greed')
+    database.exec('create table mi_analysis_runs (id text, module_id text, snapshot_id text)')
+    database.exec('create table mi_analysis_snapshots (id text, facts_json text)')
+    database.prepare('insert into mi_analysis_runs (id, module_id, snapshot_id) values (?, ?, ?)').run(
+      'mi-ar-golden-fear-greed-1', 'fear-greed', String(snapshot.id)
+    )
+    // 读数只在本次运行快照里（真库形状）；摘要里没有 facts。
+    database.prepare('insert into mi_analysis_snapshots (id, facts_json) values (?, ?)').run(
+      String(snapshot.id), JSON.stringify(snapshot.facts)
+    )
     seedConclusionWorkLogRow(database, {
       runId: 'mi-ar-golden-fear-greed-1',
-      summary: { ...(records.committed.summary as Record<string, unknown>), facts: snapshot.facts }
+      summary: records.committed.summary as Record<string, unknown>
     })
     expect(fearGreedWorkLogContentOfRun(database, 'mi-ar-golden-fear-greed-1')).toEqual(records.workRecord.workLogContent)
     database.close()
