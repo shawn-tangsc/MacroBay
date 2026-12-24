@@ -39,6 +39,10 @@ import {
   appendPositioningReadFailedStreamLine,
   appendPositioningTriggerStreamLine
 } from './positioningSignalStreamLine'
+import {
+  positioningSettlementPointsOf,
+  type PositioningSettlementEnqueueOutcome
+} from './positioningSettlementTrigger'
 
 export type { PositioningSignalReads }
 
@@ -295,6 +299,8 @@ export function createPositioningTriggerRunner(deps: Readonly<{
   writeRecord?: (record: PositioningWorkRecord) => unknown
   readPreviousTiers: () => Promise<PositioningTierSnapshot | undefined>
   writePreviousTiers: (tiers: PositioningTierSnapshot, asOf: string) => Promise<void>
+  /** 结算点定期快评：窗口内调一次平台信号分析入口（每结算点一份，由信号账本去重）。 */
+  requestSettlementAnalysis?: (settlementAt: string) => Promise<PositioningSettlementEnqueueOutcome>
   log?: (level: 'info' | 'warn', event: string, fields?: Readonly<Record<string, unknown>>) => void
 }>): Readonly<{ run: () => Promise<Readonly<{
   hits: number
@@ -351,6 +357,18 @@ export function createPositioningTriggerRunner(deps: Readonly<{
         await deps.writePreviousTiers(tiers, asOf)
       } catch {
         deps.log?.('warn', 'MI_POSITIONING_TIER_STATE_FAILED', {})
+      }
+      // 结算点定期快评（用户 2026-12-25）：即使没有事件命中也出一份；同结算点由信号账本去重。
+      for (const settlementAt of positioningSettlementPointsOf(state)) {
+        if (deps.requestSettlementAnalysis === undefined) break
+        try {
+          const outcome = await deps.requestSettlementAnalysis(settlementAt)
+          deps.log?.('info', 'MI_POSITIONING_SETTLEMENT_REQUESTED', { settlementAt, outcome })
+        } catch (error) {
+          deps.log?.('warn', 'MI_POSITIONING_SETTLEMENT_FAILED', {
+            settlementAt, reason: String(error).slice(0, 200)
+          })
+        }
       }
       deps.log?.('info', 'MI_POSITIONING_SIGNALS_RUN', { hits: hits.length, gaps: gaps.length, records: 0, notified })
       return Object.freeze({ hits: hits.length, gaps: gaps.length, records: 0, notified })

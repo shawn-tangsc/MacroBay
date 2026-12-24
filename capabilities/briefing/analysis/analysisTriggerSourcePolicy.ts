@@ -2,6 +2,7 @@ import { analysisTriggerSourcePolicy as sharedAnalysisTriggerSourcePolicy } from
 import { isScheduledSlotTriggerKey } from '@capabilities/shared-contracts'
 import { moduleSignalPolicy } from '@capabilities/briefing/browser'
 import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
+import { capabilityAnalysisHookContributions } from '@capabilities/generated/capabilityAnalysisHooks'
 import { marketWatchAnalysisHookContributions } from '@capabilities/market-watch'
 import { macroResearchAnalysisHookContributions } from '@capabilities/macro-research'
 import { eventWatchAnalysisHookContributions } from '@capabilities/event-watch'
@@ -34,6 +35,11 @@ const calendarLineModuleId = eventWatchAnalysisHookContributions
   .flatMap(contribution => contribution.slots.triggerKeys ?? [])
   .find(declaration => declaration.category === 'macroRelease')?.moduleId ?? 'macro-calendar'
 
+const positioningSettlementTriggerKey = capabilityAnalysisHookContributions
+  .flatMap(contribution => contribution.slots.triggerKeys ?? [])
+  .find(declaration => declaration.category === 'positioningSettlement')?.prefix
+if (positioningSettlementTriggerKey === undefined) throw new Error('derivatives-positioning-settlement-trigger-key-missing')
+
 const signalRulePhases = Object.freeze({
   'release-initial': 'initial' as const,
   'release-review': 'review' as const
@@ -46,7 +52,9 @@ configureAnalysisTriggerSourcePolicy({
   signalModuleIds: moduleSignalPolicy.modules,
   signalRulePhases,
   calendarLineModuleId,
-  isScheduledSlotTriggerKey
+  // 结算点定期快评是定时档：登记进 scheduled 线，但不进显著性闸（category 精确键，闸门对非合格键直接放行）。
+  isScheduledSlotTriggerKey: (triggerKey: string) =>
+    isScheduledSlotTriggerKey(triggerKey) || triggerKey === positioningSettlementTriggerKey
 })
 const bound = configuredAnalysisTriggerSourcePolicy()
 

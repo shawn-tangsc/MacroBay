@@ -312,6 +312,66 @@ describe('positioning trigger runner', () => {
     expect(records).toHaveLength(0)
     expect(readHallLines().slice(before)).toHaveLength(4)
   })
+
+  it('结算点窗口内请求一份定期快评（一结算点一次）；窗口外或无 nextFundingTime 不请求', async () => {
+    const settlementAsOf = '2026-12-24T00:10:00.000Z'
+    const settlementFacts = [
+      ...facts,
+      fact('funding-next-settlement-at', 'BTC', '2026-12-24T08:00:00.000Z', 'UTC'),
+      fact('funding-next-settlement-at', 'ETH', '2026-12-24T08:00:00.000Z', 'UTC')
+    ]
+    const requestSettlementAnalysis = vi.fn(async () => 'queued' as const)
+    const runner = createPositioningTriggerRunner({
+      reads: readsOf({ buildFacts: async () => settlementFacts }),
+      now: () => settlementAsOf,
+      writeRecord: () => undefined,
+      readPreviousTiers: async () => undefined,
+      writePreviousTiers: async () => undefined,
+      requestSettlementAnalysis
+    })
+    await runner.run()
+    expect(requestSettlementAnalysis).toHaveBeenCalledTimes(1)
+    expect(requestSettlementAnalysis).toHaveBeenCalledWith('2026-12-24T00:00:00.000Z')
+
+    // 同一份读数在 01:15（结算后 75 分钟）不再触发：错过不补跑旧结算点。
+    const late = vi.fn(async () => 'queued' as const)
+    const lateRunner = createPositioningTriggerRunner({
+      reads: readsOf({ buildFacts: async () => settlementFacts }),
+      now: () => asOf,
+      writeRecord: () => undefined,
+      readPreviousTiers: async () => undefined,
+      writePreviousTiers: async () => undefined,
+      requestSettlementAnalysis: late
+    })
+    await lateRunner.run()
+    expect(late).not.toHaveBeenCalled()
+  })
+
+  it('结算点这一轮没有任何事件命中，也请求一份定期快评（不是沉默）', async () => {
+    const settlementAsOf = '2026-12-24T00:10:00.000Z'
+    const quietFacts = [
+      fact('funding-next-settlement-at', 'BTC', '2026-12-24T08:00:00.000Z', 'UTC'),
+      fact('funding-next-settlement-at', 'ETH', '2026-12-24T08:00:00.000Z', 'UTC')
+    ]
+    const requestSettlementAnalysis = vi.fn(async () => 'queued' as const)
+    const runner = createPositioningTriggerRunner({
+      reads: readsOf({
+        buildFacts: async () => quietFacts,
+        readPrice4hPct: async () => ({}),
+        readOpenInterestChange15mPct: async () => ({}),
+        readRatios: async () => ({})
+      }),
+      now: () => settlementAsOf,
+      writeRecord: () => undefined,
+      readPreviousTiers: async () => undefined,
+      writePreviousTiers: async () => undefined,
+      requestSettlementAnalysis
+    })
+    const result = await runner.run()
+    expect(result.hits).toBe(0)
+    expect(requestSettlementAnalysis).toHaveBeenCalledTimes(1)
+    expect(requestSettlementAnalysis).toHaveBeenCalledWith('2026-12-24T00:00:00.000Z')
+  })
 })
 
 describe('positioning signal schedule', () => {

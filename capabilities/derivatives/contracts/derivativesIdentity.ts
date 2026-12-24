@@ -35,3 +35,6 @@ export const DERIVATIVES_NOTIFICATION_EVENT_IDS = Object.freeze({
 
 /** 戌狗先行触发与日常读数的 15 分钟作业（2026-12-24 X5/X6）。 */
 export const POSITIONING_SIGNAL_JOB_ID = derivativesJobId('positioning-signals')
+
+/** 戌狗结算点定期快评的定时触发键（不是信号键：不走事件闸门/冷却，按结算点独立入队）。 */
+export const POSITIONING_SETTLEMENT_TRIGGER_KEY = 'schedule.positioning.settlement'

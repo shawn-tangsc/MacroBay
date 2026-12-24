@@ -172,6 +172,8 @@ export function triggerOriginOf(input: Readonly<{
   if (triggerKey === 'news.manual') return { kind: 'manual', category: 'readerRerun', detail: 'manual-news' }
   // 每日兜底：精确键，一个读者能懂的分类（不是「来源未知」）。
   if (triggerKey === 'schedule.macro.daily') return { kind: 'schedule', category: 'macroDaily' }
+  // 戌狗结算点定期快评：精确键，定时档但归永续持仓一条线。
+  if (triggerKey === 'schedule.positioning.settlement') return { kind: 'schedule', category: 'perpetualPosition' }
   // 日历刷新不是「读者重跑」：它由数据落地引起，读者没点任何东西。
   if (triggerKey === 'calendar.refresh') return { kind: 'calendar', category: 'macroRelease' }
   // 日报那一行：**精确键**（不是前缀），它不是分析运行，单独一档。

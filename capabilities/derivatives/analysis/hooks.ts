@@ -6,6 +6,7 @@ import type {
 } from '@platform/ai/analysis-run/contracts/hooks'
 
 import { DERIVATIVES_DOG_AGENT_ID } from '../agents/roles'
+import { POSITIONING_SETTLEMENT_TRIGGER_KEY } from '../contracts/derivativesIdentity'
 import { FUTURES_CROWDING_FACT_METRIC_LIST } from '../contracts/futuresCrowdingFacts'
 import { DERIVATIVES_ANALYSIS_FACT_METRIC_LIST } from '../contracts/derivativesAnalysisExtras'
 import {
@@ -78,6 +79,12 @@ function slotsFor(triggerPrefix: string, moduleId: 'open-interest' | 'funding-ra
         prefix: triggerPrefix,
         // 与产品 analysisTriggerOrigin 的「永续持仓」一档同字：持仓与费率两个模块共这一档。
         category: 'perpetualPosition',
+        moduleId
+      }),
+      Object.freeze({
+        prefix: POSITIONING_SETTLEMENT_TRIGGER_KEY,
+        // 结算点定期快评：精确键，由 briefing 的触发来源策略按 scheduled 认领。
+        category: 'positioningSettlement',
         moduleId
       })
     ]),

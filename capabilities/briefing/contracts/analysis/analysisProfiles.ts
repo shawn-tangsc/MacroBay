@@ -85,7 +85,9 @@ export const analysisProfilesByModuleId = Object.freeze({
 /** 非模块触发（定时盘口、读者重跑）按分类档取导读；它们没有模块 id。 */
 export const analysisProfilesByNonModuleCategory = Object.freeze({
   scheduledOpen: analysisProfilesByCategory.scheduledOpen,
-  readerRerun: analysisProfilesByCategory.readerRerun
+  readerRerun: analysisProfilesByCategory.readerRerun,
+  // 结算点定期快评是定时档但不是盘口场次：按同一档分类取 06-positioning 导读。
+  perpetualPosition: analysisProfilesByCategory.perpetualPosition
 })
 
 /**

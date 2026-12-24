@@ -34,6 +34,7 @@ import {
   createPositioningSignalSchedule,
   createPositioningTriggerRunner
 } from '../signals/positioningSignalRuntime'
+import { enqueuePositioningSettlementAnalysis } from '../signals/positioningSettlementTrigger'
 import type { PositioningSignalReads } from '../signals/positioningGateState'
 import type { PositioningTierSnapshot } from '../analysis/positioningTriggerEvaluation'
 import { createFundingRateHistorySqliteStore, fundingRateHistoryStoragePolicy } from '../store/fundingRateHistoryStore'
@@ -437,6 +438,7 @@ export function createDerivativesOwnedReadPorts(ports: DerivativesOwnedReadPortP
     ...(ports.notifications === undefined ? {} : { submit: ports.notifications.submit }),
     readPreviousTiers,
     writePreviousTiers,
+    requestSettlementAnalysis: (settlementAt) => enqueuePositioningSettlementAnalysis({ settlementAt }),
     ...(log === undefined ? {} : { log })
   })
   const positioningSignalProducer = createPositioningSignalProducer({
