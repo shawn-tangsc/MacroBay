@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { resetNewsSentimentAnalysisTrigger, setNewsSentimentAnalysisTrigger } from '@capabilities/intelligence'
+import { resetNewsSentimentAnalysisTrigger, setNewsSentimentAnalysisTrigger, setNewsSentimentLogSink } from '@capabilities/intelligence'
 
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 import type {
@@ -887,6 +887,8 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     /** 正文不可用（下载失败）：验「直接升级给申猴」那条路。 */
     bodyMissing?: boolean
     translationOnly?: boolean
+    /** 内容处理里配置的判定模型；缺省沿用 readyProviders 的默认供应商/模型，空串表示未配置。 */
+    settingsModel?: Readonly<{ providerId: string; modelId: string }>
   }) {
     const store = createNewsSentimentSqliteStore(':memory:')
     store.upsertDocument(options.bodyMissing === true
@@ -909,9 +911,10 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
           state: 'available' as const
         })
     const { state, providerId, modelId } = readyProviders()
+    const configuredModel = options.settingsModel ?? { providerId, modelId }
     const answers = options.answers ?? {}
     const asked: string[] = []
-    const invokeText = vi.fn(async (request: { taskId: string; messages: readonly { content: string }[] }) => {
+    const invokeText = vi.fn(async (request: { taskId: string; messages: readonly { content: string }[]; providerId?: string; modelId?: string }) => {
       const text = request.messages.map((message) => message.content).join('\n')
       // 受众问的题面（2026-12-09 改成「这群人叫什么」）：按题面里那句独有的话认，不用旧措辞。
       const field = text.includes('这群人叫什么')
@@ -943,8 +946,8 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
       return {
         ok: true as const,
         text: answer[Math.min(index, answer.length - 1)] ?? '',
-        providerId,
-        modelId,
+        providerId: request.providerId ?? providerId,
+        modelId: request.modelId ?? modelId,
         trace: { taskId: 't', durationMs: 1 }
       }
     })
@@ -952,7 +955,7 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     const service = createNewsSentimentScoringService({
       pipeline: { listItems: () => (options.items ?? [item()]) as never[] },
       store,
-      settingsStore: boundSettingsStore(providerId, modelId),
+      settingsStore: boundSettingsStore(configuredModel.providerId, configuredModel.modelId),
       getProviderState: async () => state,
       ...(options.translationOnly === true ? { translationOnly: true } : {}),
       invoke: vi.fn() as unknown as NewsSentimentInvoke,
@@ -1013,6 +1016,71 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     expect(record?.audienceTag).toBeUndefined()
     // 准入写占位行后立即落 dispatch pending（r57 P0）。
     expect(store.getDispatch('item-a')).toMatchObject({ state: 'pending' })
+  })
+
+  it('本地只做翻译：标题翻译显式使用内容处理配置的模型（不是平台 fallback 的默认供应商）', async () => {
+    const configured = { providerId: 'ollama', modelId: 'default_model' }
+    const logs: string[] = []
+    setNewsSentimentLogSink((_level, marker, fields) => { logs.push(`${marker} ${JSON.stringify(fields)}`) })
+    try {
+      const { store, service, invokeText } = await fieldHarness({
+        language: 'zh-CN',
+        translationOnly: true,
+        settingsModel: configured
+      })
+      await service.scoreItems({})
+      expect(invokeText).toHaveBeenCalledTimes(1)
+      const request = invokeText.mock.calls[0]?.[0] as { providerId?: string; modelId?: string }
+      expect(request.providerId).toBe('ollama')
+      expect(request.modelId).toBe('default_model')
+      const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
+      expect(record?.titleZh).toBe('交易所被盗')
+      expect(record?.titleTranslationState).toBe('done')
+      const done = logs.find((line) => line.startsWith('mi.news-sentiment.title-translation.done'))
+      expect(done).toContain('"providerId":"ollama"')
+      expect(done).toContain('"modelId":"default_model"')
+    } finally {
+      setNewsSentimentLogSink(undefined)
+    }
+  })
+
+  it('本地只做翻译：未配置判定模型时行为不变（请求不带 provider/model，走平台 fallback）', async () => {
+    const { store, service, invokeText } = await fieldHarness({
+      language: 'zh-CN',
+      translationOnly: true,
+      settingsModel: { providerId: '', modelId: '' }
+    })
+    await service.scoreItems({})
+    expect(invokeText).toHaveBeenCalledTimes(1)
+    const request = invokeText.mock.calls[0]?.[0] as { providerId?: string; modelId?: string }
+    expect(request.providerId).toBeUndefined()
+    expect(request.modelId).toBeUndefined()
+    const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
+    expect(record?.titleZh).toBe('交易所被盗')
+    expect(record?.titleTranslationState).toBe('done')
+  })
+
+  it('本地只做翻译：provider 异常仍落 failed:model-unavailable，内部日志带实际 provider/model 与失败码', async () => {
+    const logs: string[] = []
+    setNewsSentimentLogSink((_level, marker, fields) => { logs.push(`${marker} ${JSON.stringify(fields)}`) })
+    try {
+      const { store, service } = await fieldHarness({
+        language: 'zh-CN',
+        translationOnly: true,
+        settingsModel: { providerId: 'ollama', modelId: 'default_model' },
+        failCalls: true
+      })
+      await service.scoreItems({})
+      const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
+      expect(record?.titleZh).toBeUndefined()
+      expect(record?.titleTranslationState).toBe('failed:model-unavailable')
+      const failed = logs.find((line) => line.startsWith('mi.news-sentiment.title-translation.failed'))
+      expect(failed).toContain('"providerId":"ollama"')
+      expect(failed).toContain('"modelId":"default_model"')
+      expect(failed).toContain('"fieldFailureCode":"model-unavailable"')
+    } finally {
+      setNewsSentimentLogSink(undefined)
+    }
   })
 
   it('translationOnly 准入闸：发布超过 3 小时的旧文不写占位行、不触发、不写 dispatch', async () => {

@@ -262,6 +262,9 @@ export function createNewsSentimentScoringService(deps: {
               ...(item.sourceTrust === undefined ? {} : { sourceTrust: item.sourceTrust }) },
             body,
             language,
+            ...(model.providerId !== undefined && model.modelId !== undefined
+              ? { translationModel: { providerId: model.providerId, modelId: model.modelId } }
+              : {}),
             providerState,
             invokeText: deps.invokeText,
             takeCall: () => {

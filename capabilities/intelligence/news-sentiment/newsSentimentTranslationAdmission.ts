@@ -5,6 +5,7 @@ import { resolveTranslationModel } from '@capabilities/data-sources'
 import { buildNewsSentimentRecord } from './newsSentimentRecordBuilder'
 import { newsScoringMaterialRowsOf } from './newsSentimentMaterialRows'
 import { fieldFailureCode, fitMessages, parseTitleAnswer } from './newsSentimentFieldScoring'
+import { logNewsSentimentScoring } from './newsSentimentScoringLog'
 import { isUsableChineseTitle } from './newsTitleLanguage'
 import { triggerNewsSentimentAnalysis } from './newsSentimentAutoAnalysisReader'
 import { newsSentimentDedupeKey } from './newsSentimentTriggerPolicy'
@@ -24,6 +25,12 @@ export async function admitNewsItemByTranslation(input: Readonly<{
   /** 任务 id 前缀（`${前缀}:${itemId}:title`），能力包不持产品 id，由注册方拼好传入。 */
   taskIdPrefix: string
   language: 'zh-CN' | 'en-US'
+  /**
+   * 读者在内容处理里配置的判定模型：标题翻译显式沿用同一 provider/model；
+   * 未配置时不传，保持平台既有 fallback（2026-12-25：空 settings 回退会把翻译
+   * 交给第一个就绪供应商，标题因此从 12-17 起全部没翻译）。
+   */
+  translationModel?: Readonly<{ providerId: string; modelId: string }>
   providerState: ProviderState | undefined
   invokeText: NewsSentimentInvokeText | undefined
   takeCall: () => boolean
@@ -32,9 +39,9 @@ export async function admitNewsItemByTranslation(input: Readonly<{
   shouldTrigger: boolean
   now: () => string
 }>): Promise<NewsSentimentRecord> {
-  const translation = resolveTranslationModel({ settings: {} })
-  const translationProvider = translation.providerId
-  const translationModelId = translation.modelId
+  const fallbackTranslation = resolveTranslationModel({ settings: {} })
+  const translationProvider = input.translationModel?.providerId ?? fallbackTranslation.providerId
+  const translationModelId = input.translationModel?.modelId ?? fallbackTranslation.modelId
   let titleZh: string | undefined
   let titleTranslationState: NewsSentimentJudgment['titleTranslationState']
   if (input.language === 'en-US') {
@@ -42,6 +49,13 @@ export async function admitNewsItemByTranslation(input: Readonly<{
   } else if (input.invokeText !== undefined) {
     if (!input.takeCall()) {
       titleTranslationState = 'failed:model-budget-exhausted'
+      logNewsSentimentScoring({
+        marker: 'mi.news-sentiment.title-translation.failed',
+        itemId: input.item.itemId,
+        providerId: translationProvider,
+        modelId: translationModelId,
+        fieldFailureCode: 'model-budget-exhausted'
+      })
     } else {
       const built = fitMessages('title', { title: input.item.title, body: input.body, sourceName: input.item.sourceId, language: input.language }, 0)
       const result = await input.invokeText({
@@ -52,21 +66,58 @@ export async function admitNewsItemByTranslation(input: Readonly<{
         timeoutMs: 30_000
       })
       if (!result.ok) {
-        titleTranslationState = `failed:${fieldFailureCode(result.errorCode)}`
+        const failureCode = fieldFailureCode(result.errorCode)
+        titleTranslationState = `failed:${failureCode}`
+        logNewsSentimentScoring({
+          marker: 'mi.news-sentiment.title-translation.failed',
+          itemId: input.item.itemId,
+          providerId: result.trace.providerId ?? translationProvider,
+          modelId: result.trace.modelId ?? translationModelId,
+          fieldFailureCode: failureCode,
+          errorCode: result.errorCode,
+          ...(result.httpStatus === undefined ? {} : { httpStatus: result.httpStatus })
+        })
       } else if (!('text' in result)) {
         titleTranslationState = 'failed:model-invalid-output'
+        logNewsSentimentScoring({
+          marker: 'mi.news-sentiment.title-translation.failed',
+          itemId: input.item.itemId,
+          providerId: result.trace.providerId ?? translationProvider,
+          modelId: result.trace.modelId ?? translationModelId,
+          fieldFailureCode: 'model-invalid-output'
+        })
       } else {
         const parsed = parseTitleAnswer(result.text)
         if (parsed !== undefined && isUsableChineseTitle(input.item.title, parsed)) {
           titleZh = parsed
           titleTranslationState = 'done'
+          logNewsSentimentScoring({
+            marker: 'mi.news-sentiment.title-translation.done',
+            itemId: input.item.itemId,
+            providerId: result.providerId,
+            modelId: result.modelId
+          })
         } else {
           titleTranslationState = 'failed:model-invalid-output'
+          logNewsSentimentScoring({
+            marker: 'mi.news-sentiment.title-translation.failed',
+            itemId: input.item.itemId,
+            providerId: result.providerId,
+            modelId: result.modelId,
+            fieldFailureCode: 'model-invalid-output'
+          })
         }
       }
     }
   } else {
     titleTranslationState = 'failed:model-unavailable'
+    logNewsSentimentScoring({
+      marker: 'mi.news-sentiment.title-translation.failed',
+      itemId: input.item.itemId,
+      providerId: translationProvider,
+      modelId: translationModelId,
+      fieldFailureCode: 'model-unavailable'
+    })
   }
   const judgment: NewsSentimentJudgment = {
     polarity: 'neutral',
