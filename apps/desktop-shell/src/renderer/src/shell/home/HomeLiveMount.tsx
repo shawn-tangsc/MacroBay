@@ -11,7 +11,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import type { AgentHallProjection } from '@platform/agent-hall/contracts/projection'
 import type { WorkLogActorStatus } from '@platform/agent-hall/contracts/workLog'
 import type { WorkLogDetail, WorkLogListItem } from '@platform/agent-hall/read/workLogShapes'
-import type { HallLine } from '@platform/agent-hall/runtime/hallStreamLog'
 import { parseAgentHallAppended } from '@platform/agent-hall/runtime/events'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
@@ -31,6 +30,7 @@ import { useHomeCopyResolver } from './homeCopyResolver'
 import { buildHomeLiveScreen, homeCopyRequestsOf } from './homeLiveScreen'
 import type { HomeReturnFocusRequest } from './useHomeReturnFocus'
 import { useHomeRoleFilter } from './useHomeRoleFilter'
+import { useHomeStreamLog } from './useHomeStreamLog'
 
 export const HOME_LIVE_PAGE_LIMIT = 20
 
@@ -40,7 +40,6 @@ type LiveReadyState = Readonly<{
   statuses: readonly WorkLogActorStatus[]
   items: readonly WorkLogListItem[]
   hiddenFixedRoleItems: readonly WorkLogListItem[]
-  lines: readonly HallLine[]
   hiddenFixedRoleCount: number
   copyTexts: readonly (string | null)[]
   hasMore: boolean
@@ -64,6 +63,7 @@ export function HomeLiveMount(props: Readonly<{
   const { language, timeZone, canOpenCapability, onOpenCapability, returnFocus, onReturnFocusHandled } = props
   const ports = useMemo(() => props.ports ?? createAgentHallLivePorts(), [props.ports])
   const active = usePageActive()
+  const streamLog = useHomeStreamLog({ ports, active })
   const [state, setState] = useState<LiveState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [loadingOlder, setLoadingOlder] = useState(false)
@@ -73,7 +73,6 @@ export function HomeLiveMount(props: Readonly<{
   const [detail, setDetail] = useState<WorkLogDetail | null>(null)
   const [openKey, setOpenKey] = useState<string | null>(null)
   const detailRequestRef = useRef(0)
-  const activeRef = useRef(active)
   const itemsRef = useRef<readonly WorkLogListItem[]>([])
   const hiddenItemsRef = useRef<readonly WorkLogListItem[]>([])
   const cursorRef = useRef<number | null>(null)
@@ -127,26 +126,6 @@ export function HomeLiveMount(props: Readonly<{
     setDetail(null)
   }, [])
 
-  /**
-   * 页签隐藏期间可能漏掉 `onStream`（或首载时事件先到、状态还是 loading）：
-   * 切回活动页签时重读一次内存流水，当前 screen 会把新行补进终端。
-   */
-  useEffect(() => {
-    const wasActive = activeRef.current
-    activeRef.current = active
-    if (!active || wasActive) return undefined
-    let cancelled = false
-    void ports
-      .stream()
-      .then((lines) => {
-        if (!cancelled) setState((previous) => (previous.status === 'ready' ? { ...previous, lines } : previous))
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [active, ports])
-
   useEffect(() => {
     let cancelled = false
     itemsRef.current = []
@@ -162,11 +141,11 @@ export function HomeLiveMount(props: Readonly<{
       try {
         // 产品渲染层启动模块（头像 URL 等）先求值完，首页加载态等它完成再出正文。
         await loadRendererBootModules()
-        const [projection, statuses, page, lines] = await Promise.all([
+        const [projection, statuses, page] = await Promise.all([
           ports.projection(),
           ports.statusSummary(),
           ports.list({ limit: HOME_LIVE_PAGE_LIMIT, reportableOnly: true, homeSentinels: true }),
-          ports.stream()
+          streamLog.loadInitial()
         ])
         if (cancelled) return
         const hiddenFixedRoleItems = page.hiddenFixedRoleItems ?? []
@@ -184,7 +163,6 @@ export function HomeLiveMount(props: Readonly<{
           statuses,
           items: page.items,
           hiddenFixedRoleItems,
-          lines,
           hiddenFixedRoleCount: page.hiddenFixedRoleCount ?? 0,
           copyTexts,
           hasMore: page.hasMore
@@ -247,14 +225,6 @@ export function HomeLiveMount(props: Readonly<{
       }
       void pullIncremental()
     })
-    const unsubscribeStream = ports.subscribeStream(() => {
-      void ports
-        .stream()
-        .then((lines) => {
-          if (!cancelled) setState((previous) => (previous.status === 'ready' ? { ...previous, lines } : previous))
-        })
-        .catch(() => undefined)
-    })
     const refreshProjection = async (): Promise<void> => {
       const [nextProjection, nextStatuses] = await Promise.all([
         ports.projection().catch(() => undefined),
@@ -278,10 +248,9 @@ export function HomeLiveMount(props: Readonly<{
     return () => {
       cancelled = true
       unsubscribeAppended()
-      unsubscribeStream()
       unsubscribeActivity()
     }
-  }, [ports, language, attempt])
+  }, [ports, language, attempt, streamLog.loadInitial])
 
   const loadOlder = useCallback((): void => {
     if (loadOlderRole()) return
@@ -328,7 +297,7 @@ export function HomeLiveMount(props: Readonly<{
       statuses: state.statuses,
       items: state.items,
       hiddenFixedRoleItems: state.hiddenFixedRoleItems,
-      lines: state.lines,
+      lines: streamLog.state.lines,
       hiddenFixedRoleCount: state.hiddenFixedRoleCount,
       copyTexts: state.copyTexts
     })
@@ -336,7 +305,7 @@ export function HomeLiveMount(props: Readonly<{
     const currentRole = roleView
     const activeItems = currentRole.status === 'ready' ? currentRole.items : []
     const activeCopyTexts = currentRole.status === 'ready' ? currentRole.copyTexts : []
-    const activeLines = state.lines.filter((line) => line.actorKey === currentRole.actorId)
+    const activeLines = streamLog.state.lines.filter((line) => line.actorKey === currentRole.actorId)
     const activeScreen = buildHomeLiveScreen({
       language,
       ...(timeZone === undefined ? {} : { timeZone }),
@@ -355,7 +324,7 @@ export function HomeLiveMount(props: Readonly<{
       terminalIntro: activeScreen.terminalIntro,
       ...(activeScreen.tasksHiddenFixedRoles === true ? { tasksHiddenFixedRoles: true as const } : {})
     }
-  }, [roleView, state, language, timeZone])
+  }, [roleView, state, language, timeZone, streamLog.state.lines])
 
   if (state.status === 'loading') return <StateView state="loading" size="lg" />
   if (state.status === 'error') {
@@ -395,6 +364,14 @@ export function HomeLiveMount(props: Readonly<{
         {...(onOpenCapability === undefined ? {} : { onOpenCapability })}
         {...(returnFocus === undefined ? {} : { returnFocus })}
         {...(onReturnFocusHandled === undefined ? {} : { onReturnFocusHandled })}
+        hasMoreLogs={streamLog.state.hasMoreBefore}
+        loadingEarlierLogs={streamLog.state.loadingOlder}
+        onLoadEarlierLogs={streamLog.loadOlder}
+        onRetryTerminal={streamLog.retry}
+        {...(streamLog.state.status === 'loading' ? { terminalLoading: true } : {})}
+        {...(streamLog.state.status === 'error'
+          ? { terminalError: streamLog.state.reason ?? 'load failed' }
+          : {})}
       />
       <ShellLanguageProvider language={language}>
         <TaskDetailDrawer

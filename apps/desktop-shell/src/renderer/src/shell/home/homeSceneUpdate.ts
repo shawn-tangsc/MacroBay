@@ -8,6 +8,7 @@ import type { SceneTerminalLine } from './homeSceneTerminal'
 export type TerminalPatch =
   | Readonly<{ kind: 'same' }>
   | Readonly<{ kind: 'append'; lines: readonly SceneTerminalLine[] }>
+  | Readonly<{ kind: 'prepend'; lines: readonly SceneTerminalLine[] }>
   | Readonly<{ kind: 'reset' }>
 
 function sameTerminalLine(left: SceneTerminalLine, right: SceneTerminalLine | undefined): boolean {
@@ -31,6 +32,10 @@ export function terminalPatchOf(
   }
   if (next.length >= previous.length && previous.every((line, index) => sameTerminalLine(line, next[index]))) {
     return { kind: 'append', lines: next.slice(previous.length) }
+  }
+  if (next.length > previous.length && previous.length > 0
+    && previous.every((line, index) => sameTerminalLine(line, next[index + next.length - previous.length]))) {
+    return { kind: 'prepend', lines: next.slice(0, next.length - previous.length) }
   }
   return { kind: 'reset' }
 }

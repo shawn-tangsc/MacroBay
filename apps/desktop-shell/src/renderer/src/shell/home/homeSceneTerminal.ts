@@ -1,16 +1,14 @@
 /**
- * 首页终端的写入器：一行一条、新行插最前（最新在上）。
+ * 首页终端的写入器：一行一条，**旧行在上、新行追加在底部**。
  *
- * 展示真实流水（主进程环形缓冲上限 100 条）的**全部行**，不按可视高度裁剪、不循环重复填充整屏——
- * 超过可视高度时靠 `.mbh-term` 的 `overflow: auto` 在终端内部滚动（2026-12-18 用户反馈「zsh 列表
- * 不能滚动」）。终端 DOM 只按 `SCENE_TERMINAL_LINE_LIMIT` 丢最旧行，避免无限增长。
+ * - 初始/重铺：按传入顺序（旧→新）铺满并滚到底部（最新一行）；
+ * - 实时新行：追加在底部；读者本来在底部就跟随到底，滚上去看旧行时保持当前视口不跳；
+ * - 向上翻页：更早的行 prepend 到顶部，并把 scrollTop 加上新增高度，保持读者正在看的行不动；
+ * - 行数由上层分页控制（最近 100 + 每次更早 100，到 24h 边界停），这里不再丢弃行。
  */
 import type { HomeTerminalPartKind } from '@platform/home/contracts'
 
 import { actorIdentityColorOf } from '../agent-hall/actorColors'
-
-/** 终端 DOM 行数上限（与主进程页大小同档）；不 import 主进程模块，渲染层闭包不碰 node。 */
-const SCENE_TERMINAL_LINE_LIMIT = 100
 
 export type SceneTerminalPart = Readonly<{ kind: HomeTerminalPartKind; text: string }>
 
@@ -24,18 +22,15 @@ export type SceneTerminalLine = Readonly<{
 export type SceneTerminalWriter = Readonly<{
   logLine: (line: SceneTerminalLine) => void
   seed: (lines: readonly SceneTerminalLine[]) => void
+  prepend: (lines: readonly SceneTerminalLine[]) => void
   clear: () => void
 }>
 
 export function createSceneTerminal(terminal: HTMLElement, now: () => string): SceneTerminalWriter {
-  const trimToLimit = (): void => {
-    while (terminal.children.length > SCENE_TERMINAL_LINE_LIMIT) {
-      const last = terminal.lastElementChild
-      if (last === null) break
-      terminal.removeChild(last)
-    }
-  }
-  const logLine = (line: SceneTerminalLine): void => {
+  const isAtBottom = (): boolean =>
+    terminal.scrollHeight - terminal.clientHeight - terminal.scrollTop <= 1
+
+  const createRow = (line: SceneTerminalLine): HTMLElement => {
     const row = document.createElement('div')
     row.className = 'mbh-row'
     if (line.routine === true) row.classList.add('is-routine')
@@ -73,25 +68,37 @@ export function createSceneTerminal(terminal: HTMLElement, now: () => string): S
     } else {
       row.appendChild(document.createTextNode(line.text))
     }
-    // 读者滚在中间时来新行：不让正在看的行跳位（新行 prepend 在顶部，往下补回一行高度）。
-    const scrolled = terminal.scrollTop > 0
-    const beforeTop = terminal.scrollTop
-    const beforeHeight = terminal.scrollHeight
-    terminal.prepend(row)
-    if (scrolled) {
-      const addedHeight = terminal.scrollHeight - beforeHeight
-      if (addedHeight > 0) terminal.scrollTop = beforeTop + addedHeight
-    }
-    trimToLimit()
+    return row
   }
+
+  const logLine = (line: SceneTerminalLine): void => {
+    const stick = isAtBottom()
+    terminal.appendChild(createRow(line))
+    // 读者正在底部才跟随新行；滚上去看旧行时保持视口不跳。
+    if (stick) terminal.scrollTop = terminal.scrollHeight
+  }
+
   const seed = (lines: readonly SceneTerminalLine[]): void => {
-    if (lines.length === 0) return
-    // 传入顺序是旧→新；逐条 prepend 后 DOM 里最新行在最上面，只画这些行，绝不重复。
-    for (const line of lines) logLine(line)
+    for (const line of lines) terminal.appendChild(createRow(line))
+    terminal.scrollTop = terminal.scrollHeight
   }
+
+  const prepend = (lines: readonly SceneTerminalLine[]): void => {
+    if (lines.length === 0) return
+    const beforeHeight = terminal.scrollHeight
+    const beforeTop = terminal.scrollTop
+    const fragment = document.createDocumentFragment()
+    for (const line of lines) fragment.appendChild(createRow(line))
+    terminal.insertBefore(fragment, terminal.firstChild)
+    const added = terminal.scrollHeight - beforeHeight
+    // 更早的行插在顶部：把视口补回新增高度，读者正看的那一行保持不动。
+    terminal.scrollTop = beforeTop + (added > 0 ? added : 0)
+  }
+
   return Object.freeze({
     logLine,
     seed,
+    prepend,
     clear: () => terminal.replaceChildren()
   })
 }

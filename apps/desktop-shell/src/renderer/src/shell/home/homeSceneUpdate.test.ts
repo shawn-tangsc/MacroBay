@@ -12,6 +12,10 @@ describe('终端增量判据', () => {
       lines: [line('b')]
     })
     expect(terminalPatchOf([line('a'), line('b')], [line('b'), line('c')])).toEqual({ kind: 'reset' })
+    expect(terminalPatchOf([line('b'), line('c')], [line('a'), line('b'), line('c')])).toEqual({
+      kind: 'prepend',
+      lines: [line('a')]
+    })
     expect(terminalPatchOf([], [line('a')])).toEqual({ kind: 'append', lines: [line('a')] })
   })
 })

@@ -45,6 +45,14 @@ export type HomePageProps = Readonly<{
   tasksLoading?: boolean
   tasksError?: string
   onRetryTasks?: () => void
+  /** zsh 落盘日志：是否还有更早一页、是否正在取更早、取更早、重试读口。 */
+  hasMoreLogs?: boolean
+  loadingEarlierLogs?: boolean
+  onLoadEarlierLogs?: () => void
+  onRetryTerminal?: () => void
+  /** zsh 读口状态：加载中 / 读失败（与确实为空分开）。 */
+  terminalLoading?: boolean
+  terminalError?: string
   /** 该能力是否有可打开的落点（隐藏页或 surface 抽屉；由壳按生成注册表给出；无落点返回 false）。 */
   canOpenCapability?: (capabilityId: string) => boolean
   /** 打开该能力的落点（隐藏页或 surface 抽屉）；trigger 为被点击的节点，供抽屉关闭后回焦。 */
@@ -157,6 +165,12 @@ export function HomePage({
   tasksLoading,
   tasksError,
   onRetryTasks,
+  hasMoreLogs,
+  loadingEarlierLogs,
+  onLoadEarlierLogs,
+  onRetryTerminal,
+  terminalLoading,
+  terminalError,
   canOpenCapability,
   onOpenCapability,
   returnFocus,
@@ -318,6 +332,19 @@ export function HomePage({
     onReturnFocusHandled?.()
   }, [active, returnFocus, screen.roles, onReturnFocusHandled])
 
+  /** zsh 滚到顶（最早边界）自动取更早一页；加载中/已到最早不重复触发。 */
+  useEffect(() => {
+    const terminal = terminalRef.current
+    if (terminal === null) return undefined
+    const onScroll = (): void => {
+      if (terminal.scrollTop > 8) return
+      if (hasMoreLogs !== true || loadingEarlierLogs === true || onLoadEarlierLogs === undefined) return
+      onLoadEarlierLogs()
+    }
+    terminal.addEventListener('scroll', onScroll)
+    return () => terminal.removeEventListener('scroll', onScroll)
+  }, [hasMoreLogs, loadingEarlierLogs, onLoadEarlierLogs])
+
   return (
     <div className="mbh-root" ref={rootRef}>
       <HomeHeaderStatusProvider target={statusSlot}>
@@ -434,7 +461,18 @@ export function HomePage({
           </div>
           <div className="mbh-panel mbh-panel-right">
             <h3>{screen.terminalTitle}</h3>
-            {screen.terminalIntro.length === 0 ? <p className="mbh-term-empty">{copy.terminal.empty}</p> : null}
+            {terminalError !== undefined ? (
+              <StateView
+                state="error"
+                reasonCode="operation-failed"
+                details={{ bodyText: terminalError }}
+                action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: onRetryTerminal ?? (() => undefined) }}
+              />
+            ) : terminalLoading === true ? (
+              <StateView state="loading" />
+            ) : screen.terminalIntro.length === 0 ? (
+              <p className="mbh-term-empty">{copy.terminal.empty}</p>
+            ) : null}
             <div
               className="mbh-term"
               ref={terminalRef}

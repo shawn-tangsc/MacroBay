@@ -4,7 +4,6 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { HALL_STREAM_LIMIT } from '@platform/agent-hall/runtime/hallStreamLog'
 import { createSceneTerminal } from './homeSceneTerminal'
 
 function terminalWithGeometry(clientHeight = 40, rowHeight = 20): HTMLDivElement {
@@ -22,15 +21,15 @@ function lines(count: number) {
 }
 
 describe('首页 zsh 终端：展示真实流水，不按可视高度裁剪', () => {
-  it('超出可视高度仍保留全部行：容器可溢出滚动，最新行在最上面', () => {
+  it('超出可视高度仍保留全部行：容器可溢出滚动，旧行在上、最新行在底部', () => {
     const terminal = terminalWithGeometry(40)
     const writer = createSceneTerminal(terminal, () => '09:00')
     writer.seed(lines(30))
 
     expect(terminal.children).toHaveLength(30)
     expect(terminal.scrollHeight).toBeGreaterThan(terminal.clientHeight)
-    expect(terminal.firstElementChild?.textContent).toContain('line-29')
-    expect(terminal.lastElementChild?.textContent).toContain('line-0')
+    expect(terminal.firstElementChild?.textContent).toContain('line-0')
+    expect(terminal.lastElementChild?.textContent).toContain('line-29')
   })
 
   it('seed 不再循环重复填充整屏：给 3 条就画 3 条', () => {
@@ -40,20 +39,19 @@ describe('首页 zsh 终端：展示真实流水，不按可视高度裁剪', ()
     expect(terminal.children).toHaveLength(3)
   })
 
-  it('只按 100 条上限丢最旧行：新行 prepend 在最前，DOM 不无限增长', () => {
+  it('行数由上层分页控制：传入多少行就铺多少行，新行追加在底部', () => {
     const terminal = terminalWithGeometry(40)
     const writer = createSceneTerminal(terminal, () => '09:00')
-    writer.seed(lines(HALL_STREAM_LIMIT + 20))
+    writer.seed(lines(120))
 
-    expect(HALL_STREAM_LIMIT).toBe(100)
-    expect(terminal.children).toHaveLength(100)
-    expect(terminal.firstElementChild?.textContent).toContain(`line-${HALL_STREAM_LIMIT + 19}`)
-    expect(terminal.lastElementChild?.textContent).toContain('line-20')
+    expect(terminal.children).toHaveLength(120)
+    expect(terminal.firstElementChild?.textContent).toContain('line-0')
+    expect(terminal.lastElementChild?.textContent).toContain('line-119')
 
     writer.logLine({ text: 'new-line' })
-    expect(terminal.children).toHaveLength(100)
-    expect(terminal.firstElementChild?.textContent).toContain('new-line')
-    expect(terminal.lastElementChild?.textContent).toContain('line-21')
+    expect(terminal.children).toHaveLength(121)
+    expect(terminal.firstElementChild?.textContent).toContain('line-0')
+    expect(terminal.lastElementChild?.textContent).toContain('new-line')
   })
 
   it('容器仍是 overflow:auto（滚动发生在终端内部，面板高度约束不动）', () => {
@@ -63,9 +61,9 @@ describe('首页 zsh 终端：展示真实流水，不按可视高度裁剪', ()
     expect(rule?.[1]).toContain('overflow: auto')
   })
 
-  it('滚在中间时来新行不跳位：scrollTop 补上一行高度；滚在顶部保持 0', () => {
+  it('实时新行追加在底部：在底部时跟随到底，滚上去看旧行时保持视口', () => {
     const terminal = terminalWithGeometry(40)
-    let scrollTop = 80
+    let scrollTop = 0
     Object.defineProperty(terminal, 'scrollTop', {
       get: () => scrollTop,
       set: (value: number) => { scrollTop = value },
@@ -73,16 +71,35 @@ describe('首页 zsh 终端：展示真实流水，不按可视高度裁剪', ()
     })
     const writer = createSceneTerminal(terminal, () => '09:00')
     writer.seed(lines(5))
-    // seed 时在顶部，滚到中间。
-    scrollTop = 80
-    const before = terminal.children.length
-    writer.logLine({ text: 'incoming' })
-    expect(terminal.children.length).toBe(before + 1)
     expect(scrollTop).toBe(100)
-    // 读者回到顶部：新行插在最前，保持顶部跟随最新。
-    scrollTop = 0
+    writer.logLine({ text: 'incoming' })
+    expect(terminal.children.length).toBe(6)
+    expect(terminal.lastElementChild?.textContent).toContain('incoming')
+    expect(scrollTop).toBe(120)
+    // 滚上去看旧行：新行追加在底部，不把视口拉回底部。
+    scrollTop = 40
     writer.logLine({ text: 'incoming-2' })
-    expect(scrollTop).toBe(0)
+    expect(terminal.children.length).toBe(7)
+    expect(scrollTop).toBe(40)
+  })
+
+  it('向上翻页：更早的行 prepend 在顶部，并把 scrollTop 加上新增高度保持当前行', () => {
+    const terminal = terminalWithGeometry(40)
+    let scrollTop = 40
+    Object.defineProperty(terminal, 'scrollTop', {
+      get: () => scrollTop,
+      set: (value: number) => { scrollTop = value },
+      configurable: true
+    })
+    const writer = createSceneTerminal(terminal, () => '09:00')
+    writer.seed(lines(6))
+    scrollTop = 40
+    writer.prepend([{ text: 'older-0' }, { text: 'older-1' }])
+    expect(terminal.children).toHaveLength(8)
+    expect(terminal.firstElementChild?.textContent).toContain('older-0')
+    expect(terminal.children[1]?.textContent).toContain('older-1')
+    expect(terminal.children[2]?.textContent).toContain('line-0')
+    expect(scrollTop).toBe(80)
   })
 
   it('只画传入的行，绝不重复填充', () => {

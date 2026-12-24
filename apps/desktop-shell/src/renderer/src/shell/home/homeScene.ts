@@ -453,6 +453,7 @@ export function mountHomeScene(
     terminalLines = nextLines
     if (patch.kind === 'append') {
       for (const line of patch.lines) logLine(line)
+    } else if (patch.kind === 'prepend') { terminalWriter.prepend(patch.lines)
     } else if (patch.kind === 'reset') {
       terminalWriter.clear()
       seedTerminal()
