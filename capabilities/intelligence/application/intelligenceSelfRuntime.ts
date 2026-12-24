@@ -446,7 +446,7 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     queries: readPort,
     bloggerFeed: readBloggerFeed,
     newsInterestProfile: {
-      read: () => newsInterestProfileStore.read(),
+      readResult: () => newsInterestProfileStore.readResult(),
       save: (input) => newsInterestProfileStore.save(input)
     },
     enqueuePipelineJobs: async (jobIds, payload) => {

@@ -29,6 +29,22 @@ export type NewsInterestProfileSaveInput = Readonly<{
   threshold?: number
 }>
 
+/** 读取失败的闭集原因（文件不存在 = missing，不算失败）。 */
+export type NewsInterestProfileReadFailureReason =
+  | 'unreadable'
+  | 'invalid-json'
+  | 'invalid-shape'
+  | 'unsupported-schema'
+
+/**
+ * 关注画像读取三态：ok / missing（文件不存在 = 空画像、功能关）/ error（存在但读/解析/校验失败）。
+ * **「确实没有」与「读不到」严格分开**：error 不得静默降级成空画像。
+ */
+export type NewsInterestProfileReadResult =
+  | Readonly<{ state: 'ok'; profile: NewsInterestProfile }>
+  | Readonly<{ state: 'missing' }>
+  | Readonly<{ state: 'error'; reason: NewsInterestProfileReadFailureReason; detail?: string }>
+
 export const EMPTY_NEWS_INTEREST_PROFILE: NewsInterestProfile = Object.freeze({
   topics: Object.freeze([]),
   threshold: newsInterestProfilePolicy.defaultThreshold,

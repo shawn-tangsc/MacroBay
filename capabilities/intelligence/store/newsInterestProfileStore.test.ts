@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import {
   EMPTY_NEWS_INTEREST_PROFILE,
+  NewsInterestProfileReadError,
   createNewsInterestProfileStore,
   isNewsInterestProfileActive,
   newsInterestProfilePolicy,
@@ -62,5 +63,54 @@ describe('newsInterestProfileStore：默认空 = 功能关；清空即关闭', (
     const cleared = store.save({ topics: '', threshold: 7 })
     expect(cleared.enabled).toBe(false)
     expect(isNewsInterestProfileActive(cleared)).toBe(false)
+  })
+
+  it('文件不存在 = missing（空画像，可新建）；不是读取失败', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'mi-interest-'))
+    folders.push(folder)
+    const file = join(folder, 'profile.json')
+    const store = createNewsInterestProfileStore(file)
+    expect(store.readResult()).toEqual({ state: 'missing' })
+    expect(store.read()).toEqual(EMPTY_NEWS_INTEREST_PROFILE)
+    expect(store.save({ topics: 'BTC', threshold: 5 })).toMatchObject({ topics: ['BTC'], threshold: 5, enabled: true })
+    expect(store.readResult()).toMatchObject({ state: 'ok' })
+  })
+
+  it('坏 JSON：readResult=error、read() 抛错不吞；save() 拒绝覆盖原文件', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'mi-interest-'))
+    folders.push(folder)
+    const file = join(folder, 'profile.json')
+    const corrupted = '{"schemaVersion":1,'
+    writeFileSync(file, corrupted, 'utf8')
+    const store = createNewsInterestProfileStore(file, { now: () => '2026-12-25T03:00:00.000Z' })
+    expect(store.readResult()).toMatchObject({ state: 'error', reason: 'invalid-json' })
+    expect(() => store.read()).toThrow(NewsInterestProfileReadError)
+    expect(() => store.read()).toThrow(/invalid-json/u)
+    expect(() => store.save({ topics: 'BTC', threshold: 5 })).toThrow(NewsInterestProfileReadError)
+    expect(readFileSync(file, 'utf8')).toBe(corrupted)
+  })
+
+  it('存在但不可读（路径被目录占用）：readResult=error:unreadable；save() 也先报错', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'mi-interest-'))
+    folders.push(folder)
+    const file = join(folder, 'profile.json')
+    mkdirSync(file)
+    const store = createNewsInterestProfileStore(file)
+    expect(store.readResult()).toMatchObject({ state: 'error', reason: 'unreadable' })
+    expect(() => store.read()).toThrow(NewsInterestProfileReadError)
+    expect(() => store.save({ topics: 'BTC', threshold: 5 })).toThrow(/unreadable/u)
+  })
+
+  it('形状不符 / 版本不支持：都是 error，不是空画像', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'mi-interest-'))
+    folders.push(folder)
+    const file = join(folder, 'profile.json')
+    const store = createNewsInterestProfileStore(file)
+    writeFileSync(file, JSON.stringify({ schemaVersion: 1, topics: 'BTC', threshold: 5, updatedAt: 'x' }), 'utf8')
+    expect(store.readResult()).toMatchObject({ state: 'error', reason: 'invalid-shape' })
+    writeFileSync(file, JSON.stringify({ schemaVersion: 2, topics: ['BTC'], threshold: 5, updatedAt: 'x' }), 'utf8')
+    expect(store.readResult()).toMatchObject({ state: 'error', reason: 'unsupported-schema' })
+    writeFileSync(file, JSON.stringify({ topics: ['BTC'], threshold: 5, updatedAt: 'x' }), 'utf8')
+    expect(store.readResult()).toMatchObject({ state: 'error', reason: 'invalid-shape' })
   })
 })

@@ -21,7 +21,7 @@ import {
 } from './newsHandoffQuestion'
 import type { NewsHandoffWriteInput } from './monkeyHandoffWrite'
 import { MONKEY_HANDOFF_INSTRUMENT_POOL } from '../contracts/monkeyHandoff'
-import { isNewsInterestProfileActive, type NewsInterestProfile } from '../store/newsInterestProfileStore'
+import { isNewsInterestProfileActive, readInterestProfileForPipeline, type NewsInterestProfile } from '../store/newsInterestProfileStore'
 import { newsHistoryBackgroundBlock, type NewsHistoryLookup } from './newsHistoryBm25'
 import { anchorsOf, noteDetachedAnswer } from './newsRoundDetachedNote'
 import {
@@ -284,8 +284,8 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       ...(input.newsUrl === undefined ? {} : { url: input.newsUrl })
     }))
   }
-  // 关注画像（r57 P1-3）：只在启用且 topics 非空时生效；关闭/空列表时题面与解析字节一致。
-  const interestProfile = input.readInterestProfile?.()
+  // 关注画像（r57 P1-3）：只在启用且 topics 非空时生效；读取失败记内部日志、按「未启用」不挡判读。
+  const interestProfile = readInterestProfileForPipeline(input.readInterestProfile, 'interpretation-rounds')
   const interestTopics = isNewsInterestProfileActive(interestProfile) ? interestProfile.topics : []
   // 历史背景（r57 P1-2）：只用更早且保留期内的历史；无命中/读不到不注背景，不挡判读。
   let historyHits: ReturnType<NonNullable<NewsHistoryLookup>> = []

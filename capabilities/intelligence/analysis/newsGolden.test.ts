@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createSourceCatalog, currentSourceRegistry, configureSourceRegistry } from '@capabilities/data-sources/browser'
 import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
@@ -162,5 +162,48 @@ describe('intelligence S2 golden（切前实跑落盘）', () => {
     })
     const row = newsWorkLogContentOfRun(db, input.run.id, () => input.judgement as never)
     expect(row).toEqual(workRecordGolden.row)
+  })
+
+  it('关注画像读取失败：推送/落库照常（不筛不丢）并记内部日志', async () => {
+    const catalog = createSourceCatalog(currentSourceRegistry().sourceCatalogEntries)
+    const line = createNewsAnalysisLine({
+      catalog: catalog as never,
+      vocabulary: input.vocabulary,
+      sourceAgentIdOfRun: () => input.sourceAgentId
+    })
+    const committed: unknown[] = []
+    const notices: unknown[] = []
+    const pushOutcomes: unknown[] = []
+    const valid = validateGolden.find(entry => entry.name === 'valid')!
+    const logs: string[] = []
+    const spy = vi.spyOn(console, 'log').mockImplementation((entry?: unknown) => { logs.push(String(entry)) })
+    try {
+      await line.persist(input.run, valid.verdict.value, {
+        repository: {
+          commitSuccessfulAnalysis: (payload: unknown) => { committed.push(payload) },
+          latestSummaryVersion: () => 0,
+          recordPushOutcome: (payload: unknown) => { pushOutcomes.push(payload) }
+        },
+        snapshot: input.snapshot,
+        now: input.snapshot.asOf,
+        timeZone: input.timeZone,
+        idFactory: () => 'golden-id',
+        proseLanguage: input.proseLanguage,
+        ...(typeof input.identityLine === 'string' ? { identityLine: input.identityLine } : {}),
+        recordNewsMaterials: () => true,
+        notifyNewsArrivalFromMaterials: async () => undefined,
+        recordNewsDeepReview: () => undefined,
+        notifyAnalysisConclusion: async (notice: unknown) => { notices.push(notice); return { state: 'pushed' as const } },
+        logPushDiagnostic: () => undefined,
+        newsPushMagnitudeOf: () => undefined,
+        readInterestProfile: () => { throw new Error('news-interest-profile-read-failed:invalid-json') }
+      } as never)
+      expect(committed).toHaveLength(1)
+      expect(notices[0]).toEqual(noticesGolden.push)
+      expect(pushOutcomes).toEqual(noticesGolden.pushOutcomes)
+      expect(logs.some((entry) => entry.includes('MI_NEWS_INTEREST_PROFILE_READ_FAILED'))).toBe(true)
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

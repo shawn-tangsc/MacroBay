@@ -7,9 +7,11 @@ import type { IntelligenceReadPort } from '../public-query/intelligenceReadPort'
 import { INTELLIGENCE_IPC_CHANNELS } from '../contracts/intelligenceIpcMethods'
 import type { SquareHotTopicsBoardView } from '../contracts/squareHotTopicsBoard'
 import {
+  EMPTY_NEWS_INTEREST_PROFILE,
   interestTopicLinesOf,
   newsInterestProfilePolicy,
   type NewsInterestProfile,
+  type NewsInterestProfileReadResult,
   type NewsInterestProfileSaveInput
 } from '../contracts/newsInterestProfile'
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '../jobs/jobIds'
@@ -51,7 +53,8 @@ export type IntelligenceIpcServicePorts = Readonly<{
   bloggerFeed?: (query?: BloggerFeedQuery) => Promise<BloggerFeedView>
   /** 关注方向（r57 P1-3）：设置面只读/写画像文件，不触发推送/列表/判读行为。 */
   newsInterestProfile?: Readonly<{
-    read: () => NewsInterestProfile
+    /** 三态读取：ok / missing（空画像）/ error（存在但读/解析/权限失败）。 */
+    readResult: () => NewsInterestProfileReadResult
     save: (input: NewsInterestProfileSaveInput) => NewsInterestProfile
   }>
   /** 流水线重建/重判作业入队（作业身份与文案由装配方持有）。 */
@@ -230,7 +233,10 @@ export function registerIntelligenceIpc(
   register(productId, INTELLIGENCE_IPC_CHANNELS.getNewsInterestProfile, async () => {
     const profile = ports.newsInterestProfile
     if (profile === undefined) throw new Error('News interest profile is unavailable.')
-    return profile.read()
+    const result = profile.readResult()
+    if (result.state === 'ok') return result.profile
+    if (result.state === 'missing') return EMPTY_NEWS_INTEREST_PROFILE
+    throw new Error(`News interest profile could not be read (${result.reason}).`)
   })
 
   register(productId, INTELLIGENCE_IPC_CHANNELS.saveNewsInterestProfile, async (payload) => {
@@ -248,9 +254,14 @@ export function registerIntelligenceIpc(
     if (topics.reduce((total, topic) => total + topic.length, 0) > newsInterestProfilePolicy.maxChars) {
       throw new Error('At most 500 characters are allowed.')
     }
+    const current = profile.readResult()
+    if (current.state === 'error') {
+      // 坏文件先报错，不把「读不到」当空画像覆盖掉。
+      throw new Error(`News interest profile could not be read (${current.reason}).`)
+    }
     let threshold: number
     if (patch.threshold === undefined) {
-      threshold = profile.read().threshold
+      threshold = current.state === 'ok' ? current.profile.threshold : newsInterestProfilePolicy.defaultThreshold
     } else if (
       typeof patch.threshold === 'number'
       && Number.isInteger(patch.threshold)
@@ -264,12 +275,13 @@ export function registerIntelligenceIpc(
     const saved = profile.save({ topics: patch.topics, threshold })
     // 存储的写失败按「返回新值」处理（不抛进判读链）；设置面要的是真实落盘，
     // 所以这里读回复核一次，没写进去就按失败报给界面。
-    const readback = profile.read()
+    const readback = profile.readResult()
     if (
-      readback.updatedAt !== saved.updatedAt
-      || readback.threshold !== saved.threshold
-      || readback.topics.length !== saved.topics.length
-      || readback.topics.some((topic, index) => topic !== saved.topics[index])
+      readback.state !== 'ok'
+      || readback.profile.updatedAt !== saved.updatedAt
+      || readback.profile.threshold !== saved.threshold
+      || readback.profile.topics.length !== saved.topics.length
+      || readback.profile.topics.some((topic, index) => topic !== saved.topics[index])
     ) {
       throw new Error('News interest profile could not be saved.')
     }

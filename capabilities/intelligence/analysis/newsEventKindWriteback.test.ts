@@ -237,6 +237,29 @@ describe('关注画像与历史背景注入（r57 P1-2 / P1-3）', () => {
     expect(outcome.body.magnitude?.interestRelevance).toBeUndefined()
   })
 
+  it('关注画像读取失败：不丢判读、不应用相关度问题，并记内部日志（不当空画像静默吞掉）', async () => {
+    const seen: string[] = []
+    const base = fullPassInvoke('eventKind=policy | 监管政策变化')
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      seen.push(request.messages.at(-1)!.content)
+      return base(request)
+    })
+    const logs: string[] = []
+    const spy = vi.spyOn(console, 'log').mockImplementation((line?: unknown) => { logs.push(String(line)) })
+    try {
+      const outcome = await runNewsInterpretationRounds({
+        runId: 'mi-ar-interest-fail', snapshot, language: 'zh-CN', invokeText,
+        readInterestProfile: () => { throw new Error('news-interest-profile-read-failed:invalid-json') }
+      })
+      expect(outcome.ok).toBe(true)
+      const scoringQuestion = seen.find((text) => text.includes('权重评分'))!
+      expect(scoringQuestion).not.toContain('关注相关度')
+      expect(logs.some((line) => line.includes('MI_NEWS_INTEREST_PROFILE_READ_FAILED'))).toBe(true)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it('历史背景：有命中时判读合并题面带「历史背景（只作背景）」，无命中不注；不进读数证据', async () => {
     const seen: string[] = []
     const base = fullPassInvoke('eventKind=policy | 监管政策变化')

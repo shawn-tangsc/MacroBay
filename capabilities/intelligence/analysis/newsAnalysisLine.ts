@@ -10,6 +10,7 @@ import type { StructuredModelMessage } from '@platform/ai/invocation/structuredM
 import type { NewsLanguage } from '../contracts/newsLanguage'
 import type { NewsMaterialRow } from '../contracts/newsMaterialFields'
 import type { NewsMagnitude } from '../news-sentiment/newsSentimentMagnitude'
+import { readInterestProfileForPipeline } from '../store/newsInterestProfileStore'
 import { newsPushGateOf } from './analysisNewsPushGate'
 import { newsInterpretationMaterialRowsOf } from './newsInterpretationMaterialRows'
 import { newsPushBodyOf, newsTitleOf } from './newsConclusionCopy'
@@ -314,7 +315,8 @@ export function createNewsAnalysisLine(options: NewsAnalysisLineOptions): NewsAn
      * 读者自己点名要这一条，量级不够不该把结果吞掉。notifier 自己的去重/日上限/免打扰照旧。
      */
     // 权重评分（2026-12-16）：新判读用申猴第一问自己打出的量级；旧路径/缺省才回落评分库读口。
-    const interestProfile = deps.readInterestProfile?.()
+    // 关注画像读失败不得静默当空画像：Helper 记内部日志，本次按「未启用」处理（不应用相关度门槛）。
+    const interestProfile = readInterestProfileForPipeline(deps.readInterestProfile, 'analysis-line')
     const interestGate = interestProfile !== undefined && interestProfile.enabled === true && interestProfile.topics.length > 0
       ? { relevance: body.magnitude?.interestRelevance, threshold: interestProfile.threshold }
       : undefined

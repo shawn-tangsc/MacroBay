@@ -226,6 +226,8 @@ describe('情报黑市设置 · 关注方向', () => {
     })
     await flush()
     expect(host.querySelector('[data-state]')?.getAttribute('data-state')).toBe('error')
+    // 读失败不画成空表单：没有文本框、没有默认关闭的错觉。
+    expect(host.querySelector(TOPICS)).toBeNull()
     fail = false
     await act(async () => {
       const retry = [...host.querySelectorAll('button')].find((button) => button.textContent?.includes('重试'))

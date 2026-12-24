@@ -142,7 +142,7 @@ describe('intelligence capability IPC registration', () => {
     let stamp = 0
     registerIntelligenceIpc(register as never, 'test-product', servicePorts({
       newsInterestProfile: {
-        read: () => stored,
+        readResult: () => ({ state: 'ok', profile: stored }),
         save: (input) => {
           const topics = [...new Set(input.topics.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean))]
           stored = {
@@ -190,7 +190,7 @@ describe('intelligence capability IPC registration', () => {
     }
     registerIntelligenceIpc(registerNonPersistent as never, 'test-product', servicePorts({
       newsInterestProfile: {
-        read: () => ({ topics: [], threshold: 5, enabled: false, updatedAt: '' }),
+        readResult: () => ({ state: 'ok', profile: { topics: [], threshold: 5, enabled: false, updatedAt: '' } }),
         save: () => {
           saved = { topics: ['BTC'], threshold: 5, enabled: true, updatedAt: 't1' }
           return saved
@@ -199,6 +199,30 @@ describe('intelligence capability IPC registration', () => {
     }))
     await expect(nonPersistent.get(INTELLIGENCE_IPC_CHANNELS.saveNewsInterestProfile)!({ topics: 'BTC', threshold: 5 }))
       .rejects.toThrow('News interest profile could not be saved.')
+  })
+
+  it('keeps profile missing and read-failure separate: missing reads as empty, error rejects and refuses to save', async () => {
+    const { handlers, register } = collector()
+    let savedCalls = 0
+    let current: { state: 'missing' } | { state: 'error'; reason: 'invalid-json' } = { state: 'missing' }
+    registerIntelligenceIpc(register as never, 'test-product', servicePorts({
+      newsInterestProfile: {
+        readResult: () => current,
+        save: () => {
+          savedCalls += 1
+          return { topics: ['BTC'], threshold: 5, enabled: true, updatedAt: 't1' }
+        }
+      }
+    }))
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.getNewsInterestProfile)!())
+      .resolves.toEqual({ topics: [], threshold: 5, enabled: false, updatedAt: '' })
+
+    current = { state: 'error', reason: 'invalid-json' }
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.getNewsInterestProfile)!())
+      .rejects.toThrow('News interest profile could not be read (invalid-json).')
+    await expect(handlers.get(INTELLIGENCE_IPC_CHANNELS.saveNewsInterestProfile)!({ topics: 'BTC', threshold: 5 }))
+      .rejects.toThrow('News interest profile could not be read (invalid-json).')
+    expect(savedCalls).toBe(0)
   })
 
   it('forwards the six read queries after payload validation', async () => {
