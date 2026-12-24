@@ -18,6 +18,7 @@ import { resolveDeliveryTarget } from '../../channels/channelDeliveryTargetResol
 import type { ChannelDeliveryRequest, ChannelDeliveryResult } from '../../channels/ChannelDeliveryContracts'
 import type { NotificationAction, NotificationRecord } from '../contracts/notificationContracts'
 import type { NotificationDeliveryContent } from '../runtime/notificationRouting'
+import { toPlainChannelText } from './pushTextPlain'
 
 /**
  * 契约 §8 的六个推送原因码，封闭集：端口不许发明第七个（通道方案 §4 映射表）。
@@ -107,7 +108,8 @@ export function formatPushText(content: NotificationDeliveryContent, externalUrl
     ? [content.title, content.body]
     : [content.title, content.body, content.reason]
   for (const line of parts) {
-    const trimmed = line.trim()
+    // 手机通道按纯文本显示；模型正文里的 Markdown 标记在这里转成纯文本（只改版式，不改内容）。
+    const trimmed = toPlainChannelText(line).trim()
     if (trimmed.length > 0 && !lines.includes(trimmed)) lines.push(trimmed)
   }
   const url = externalUrl?.trim()
