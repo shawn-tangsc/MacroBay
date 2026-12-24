@@ -142,8 +142,17 @@ export async function runNewsDailyDigest(
     let interestProfile: NewsInterestProfile = EMPTY_NEWS_INTEREST_PROFILE
     try {
       interestProfile = sources.readInterestProfile()
-    } catch {
+    } catch (error) {
+      // 读取失败 ≠ 空画像：记内部日志（带具体失败原因），本次按「未启用相关度过滤」照常出摘要
+      // （不丢新闻、不筛）；不得静默降级成「空画像 = 关闭」。
       interestProfile = EMPTY_NEWS_INTEREST_PROFILE
+      emitLog(sources, 'warn', 'Monkey daily digest interest profile read failed', {
+        trigger,
+        localDate,
+        timeZone,
+        state: 'degraded',
+        reason: error instanceof Error ? error.message.slice(0, 160) : 'Error'
+      })
     }
     const newsSelection = selectDailyDigestNews({
       candidates,

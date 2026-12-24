@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
+import { formatPushText } from '@platform/notifications/delivery/channelPushPort'
 
 import type { NewsMaterialRow } from '../contracts/newsMaterialFields'
 import { EMPTY_NEWS_INTEREST_PROFILE } from '../contracts/newsInterestProfile'
@@ -146,6 +147,53 @@ describe('每日申猴情报摘要运行器', () => {
     expect(digestStore.get(LOCAL_DATE, 'Asia/Shanghai')).toMatchObject({
       state: 'sent', notificationRecordId: 'rec-1', counts: { news: 1, hotTopics: 1, bloggerViews: 1 }
     })
+  })
+
+  it('reason 标 internal：手机实发只含 title+空行+body、不印理由句；中心/留档仍有 reason', async () => {
+    const { materialStore, sentiments, submit, sources } = setup()
+    addJudgedNews(materialStore, { itemId: 'n1', title: 'Fed hikes', magnitude: 'high' })
+    sentiments.set('n1', { title: 'Fed hikes', sourceId: 'fed-rss', publishedAt: '2026-12-25T09:00:00.000Z' })
+    const result = await runNewsDailyDigest(sources)
+    expect(result.state).toBe('sent')
+    const request = submit.mock.calls[0]![0]
+    for (const locale of ['zh-CN', 'en-US'] as const) {
+      const content = request.rendered?.[locale]
+      expect(content?.reasonKind).toBe('internal')
+      expect(content?.reason.trim().length).toBeGreaterThan(0)
+      // 平台按声明把 reasonInternal 置真；手机实发 = title + 空行 + body，不含理由句。
+      const phone = formatPushText({
+        title: content!.title,
+        body: content!.body,
+        reason: content!.reason,
+        reasonInternal: content!.reasonKind === 'internal',
+        actionLabels: {}
+      })
+      expect(phone).toBe(`${content!.title}\n\n${content!.body}`)
+      expect(phone).not.toContain(content!.reason)
+    }
+    // 中心/留档：rendered 里 reason 句原样还在（记录面要能解释「为什么推了」）。
+    expect(request.rendered?.['zh-CN']?.reason).toBe('这是今天申猴情报的小结。')
+    expect(request.rendered?.['en-US']?.reason).toBe("A short roundup of today's intelligence from Monkey.")
+  })
+
+  it('关注画像读取失败：记内部 warn 日志、按未启用继续出摘要（不静默当空画像）', async () => {
+    const { materialStore, sentiments, submit, log, sources } = setup({
+      readInterestProfile: () => { throw new Error('news-interest-profile-read-failed:invalid-json') }
+    })
+    addJudgedNews(materialStore, { itemId: 'n1', title: 'Fed hikes', magnitude: 'high', interestRelevance: 1 })
+    sentiments.set('n1', {
+      title: 'Fed hikes', sourceId: 'fed-rss', publishedAt: '2026-12-25T09:00:00.000Z', storyKey: 'story-1'
+    })
+    const result = await runNewsDailyDigest(sources)
+    expect(result).toMatchObject({ state: 'sent', localDate: LOCAL_DATE, timeZone: 'Asia/Shanghai' })
+    expect(submit).toHaveBeenCalledTimes(1)
+    expect(log).toHaveBeenCalledWith('warn', 'Monkey daily digest interest profile read failed', expect.objectContaining({
+      marker: 'mi.monkey-daily-digest',
+      localDate: LOCAL_DATE,
+      timeZone: 'Asia/Shanghai',
+      state: 'degraded',
+      reason: expect.stringContaining('invalid-json')
+    }))
   })
 
   it('无内容不发：不提交、记 skipped/no-content', async () => {

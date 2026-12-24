@@ -27,6 +27,7 @@ describe('每日申猴情报摘要成品句', () => {
     expect(renderNewsDailyDigest(content, 'zh-CN')).toEqual({
       title: '🐵 申猴 · 今日情报摘要',
       reason: '这是今天申猴情报的小结。',
+      reasonKind: 'internal',
       body: [
         '今日要闻',
         '1. 美联储全票加息 25 基点，明年或再加息两次 · 美联储新闻稿',
@@ -47,6 +48,7 @@ describe('每日申猴情报摘要成品句', () => {
     expect(renderNewsDailyDigest(content, 'en-US')).toEqual({
       title: "🐵 Monkey · Today's intelligence digest",
       reason: "A short roundup of today's intelligence from Monkey.",
+      reasonKind: 'internal',
       body: [
         "Today's key news",
         '1. 美联储全票加息 25 基点，明年或再加息两次 · 美联储新闻稿',
@@ -67,6 +69,7 @@ describe('每日申猴情报摘要成品句', () => {
     expect(renderNewsDailyDigest({ news: [], hotTopics: [content.hotTopics[1]!], bloggerViews: [] }, 'zh-CN')).toEqual({
       title: '🐵 申猴 · 今日情报摘要',
       reason: '这是今天申猴情报的小结。',
+      reasonKind: 'internal',
       body: '今日热点\n1. #BTCETF流入（第3）'
     })
     expect(renderNewsDailyDigest({ news: [], hotTopics: [], bloggerViews: [] }, 'zh-CN')).toBeUndefined()

@@ -13,8 +13,16 @@ import {
  * 文案终审（产品 PRD §3.6）：标题/理由/组标题/行模板只写这一份，通知文案表里的模板与提交请求里的
  * 成品从同一份定义对齐，不出现「表里一套、请求里一套」。成品句由能力包按 `rendered` 提交，
  * 平台不再碰文案表。
+ *
+ * `reasonKind: 'internal'`：理由句照交、照留档、中心里可见（记录面要能解释「为什么推了」），
+ * 但**不上手机**（PRD §3.6：reason internal，手机不印）。平台按这个声明跳过它，不读句子内容猜。
  */
-export type NewsDailyDigestSentences = Readonly<{ title: string; body: string; reason: string }>
+export type NewsDailyDigestSentences = Readonly<{
+  title: string
+  body: string
+  reason: string
+  reasonKind: 'internal'
+}>
 
 export type NewsDailyDigestTemplate = Readonly<{
   title: string
@@ -127,5 +135,5 @@ export function renderNewsDailyDigest(
   const bloggerViews = bloggerLines(content.bloggerViews, template)
   if (bloggerViews.length > 0) sections.push([template.sections.bloggerViews, ...bloggerViews].join('\n'))
   if (sections.length === 0) return undefined
-  return { title: template.title, body: sections.join('\n\n'), reason: template.reason }
+  return { title: template.title, body: sections.join('\n\n'), reason: template.reason, reasonKind: 'internal' }
 }
