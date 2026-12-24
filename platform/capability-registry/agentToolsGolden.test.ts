@@ -29,7 +29,7 @@ const EXPECTED_TOOLS: Readonly<Record<string, readonly string[]>> = Object.freez
   'publish-writer-molin': ['get_latest_conclusion', 'get_evidence_excerpt', 'get_market_analysis_context', 'query_macro_calendar', 'query_impact_timeline', 'get_source_health'],
   'publish-writer-jinlin': ['get_latest_conclusion', 'get_evidence_excerpt', 'get_cross_asset_snapshot', 'get_open_interest_history', 'get_funding_rate_history', 'get_daily_pulse', 'get_source_health'],
   'publish-writer-yinlin': ['get_latest_conclusion', 'get_evidence_excerpt', 'get_market_analysis_context', 'get_cross_asset_snapshot', 'get_funding_rate_history', 'get_open_interest_history', 'query_macro_calendar', 'query_impact_timeline', 'get_source_health'],
-  'publish-material-canglin': ['get_news_material', 'get_news_sentiment_item', 'get_latest_conclusion', 'get_cross_asset_snapshot', 'get_macro_market_snapshot', 'get_daily_pulse', 'get_evidence_excerpt', 'query_macro_calendar', 'get_policy_path', 'get_source_health'],
+  'publish-material-canglin': ['get_news_material', 'get_news_sentiment_item', 'get_latest_conclusion', 'get_cross_asset_snapshot', 'get_macro_market_snapshot', 'get_daily_pulse', 'get_evidence_excerpt', 'query_macro_calendar', 'get_policy_path', 'get_source_health', 'get_blogger_posts'],
   'ox-division-fetcher': ['get_source_health', 'query_macro_calendar', 'get_evidence_excerpt', 'query_impact_timeline'],
   'ox-division-checker': ['get_evidence_excerpt', 'get_macro_market_snapshot', 'get_source_health'],
   'zodiac-monkey-fetch': ['get_evidence_excerpt', 'query_news_sentiment', 'get_news_sentiment_item', 'get_source_health'],
