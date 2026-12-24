@@ -32,11 +32,15 @@ export const FRESH_PART_EXPERIMENT_ROLE_KEY = 'zodiac-snake'
  */
 export const FRESH_PART_NEWS_EXPERIMENT_ENV = 'MACROBAY_FRESH_PART_AFTER_NEWS'
 
-/** 新闻线换段开关：默认关，只有显式真值才开。 */
+/**
+ * 新闻线换段开关：**默认开**（用户 2026-12-24：每次分析前先开一段干净 part）。
+ * 环境变量只作回滚开关：显式 `0/false/no/off` 才关闭；未设置时照常换段。
+ * 换段时机仍由 `dshNewsRunContext` 守住：只在上一单整条链结束、下一单第一问前换一次，链中途不换。
+ */
 export function newsFreshPartEnabled(env: Readonly<Record<string, string | undefined>>): boolean {
   const raw = env[FRESH_PART_NEWS_EXPERIMENT_ENV]
-  if (raw === undefined) return false
-  return ['1', 'true', 'yes', 'on'].includes(raw.trim().toLowerCase())
+  if (raw === undefined) return true
+  return !['0', 'false', 'no', 'off'].includes(raw.trim().toLowerCase())
 }
 
 /** 投递成功之后等多久再换 part：给 bot 侧留收尾的时间。 */
