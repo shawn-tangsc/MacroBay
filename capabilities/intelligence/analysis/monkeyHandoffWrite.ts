@@ -62,6 +62,8 @@ export type NewsHandoffWriteInput = Readonly<{
   sourceUrl?: string
   /** 判读时已知的归并键；缺省由写者从评分库补（仍缺则 `item:<itemId>`）。 */
   storyKey?: string
+  /** 经候选校验的丑牛 releaseKey（跨源同题，2026-12-24 晚定）；非法/空 → 留空不写。 */
+  relatedReleaseKey?: string
 }>
 
 export type NewsHandoffBuildInput = NewsHandoffWriteInput & Readonly<{
@@ -138,6 +140,12 @@ export function buildNewsHandoffWrite(input: NewsHandoffBuildInput): EventHandof
     ...(isoOrUndefined(input.publishedAt) === undefined ? {} : { publishedAt: isoOrUndefined(input.publishedAt)! })
   }]
   const interpretationSummary = summaryOf(input.interpretationSummary)
+  const relatedReleaseKey = (() => {
+    const raw = typeof input.relatedReleaseKey === 'string' ? input.relatedReleaseKey : answer?.relatedReleaseKey
+    if (typeof raw !== 'string') return undefined
+    const trimmed = raw.trim()
+    return trimmed.length > 0 ? trimmed : undefined
+  })()
 
   return Object.freeze({
     handoffId,
@@ -157,6 +165,7 @@ export function buildNewsHandoffWrite(input: NewsHandoffBuildInput): EventHandof
     sources: source,
     gaps: answer?.gaps ?? [],
     ...(interpretationSummary === undefined ? {} : { interpretationSummary }),
+    ...(relatedReleaseKey === undefined ? {} : { relatedReleaseKey }),
     handoffDecision: outcome.decision,
     ...(outcome.reasonCode === undefined ? {} : { reasonCode: outcome.reasonCode })
   })

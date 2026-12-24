@@ -4,7 +4,11 @@ import type { MarketAnalysisReadableNames } from '@capabilities/shared-contracts
 import { beginAnalysisToolLedger, endAnalysisToolLedger } from '@platform/ai/agent/capabilities/runtime'
 import { beginNewsAnalysisRun, endNewsAnalysisRun } from '@platform/ai/agent/capabilities/runtime'
 import { newsSourceLabelOf } from './analysisNewsIdentityLine'
-import { runNewsInterpretationRounds, type NewsRoundInvokeText } from './newsInterpretationRoundsRun'
+import {
+  runNewsInterpretationRounds,
+  type NewsMacroReleaseLookup,
+  type NewsRoundInvokeText
+} from './newsInterpretationRoundsRun'
 import type { NewsReadingHistoryLookup } from './newsReadingBaseline'
 import { analysisDiagnosticLog, analysisToolBudgetPolicy } from '@platform/ai/analysis-run'
 import type { SourceCatalogReader } from '@capabilities/data-sources'
@@ -49,6 +53,8 @@ export async function newsRoundsWiringOf(input: Readonly<{
   recordNewsEventKind?: (itemId: string, eventKind: import('../schema/newsSentiment').NewsSentimentEventKind | undefined) => void
   /** 候选新闻的突发交接写侧（A6–A9）：模型只回字段，代码按门槛写 event 记录与三态。 */
   recordNewsHandoff?: (input: import('./monkeyHandoffWrite').NewsHandoffWriteInput) => Promise<void> | void
+  /** 丑牛 event-watch 公开读口 `queryMacroReleases`（跨源同题候选）：缺省＝没有候选，题面要求留空。 */
+  queryMacroReleases?: NewsMacroReleaseLookup
   /** 本地只做翻译后，申猴要读原文做第一问评分与事实摘取：按 itemId 取正文文本。 */
   readArticleText?: (itemId: string) => string | undefined
   /** 装配注入的合并词表（读数题面用）；缺省只按裸标识符显示。 */
@@ -98,6 +104,7 @@ export async function newsRoundsWiringOf(input: Readonly<{
         ...(input.eventKind === undefined ? {} : { eventKind: input.eventKind }),
         ...(input.recordNewsEventKind === undefined ? {} : { recordNewsEventKind: input.recordNewsEventKind }),
         ...(input.recordNewsHandoff === undefined ? {} : { recordNewsHandoff: input.recordNewsHandoff }),
+        ...(input.queryMacroReleases === undefined ? {} : { queryMacroReleases: input.queryMacroReleases }),
         ...(publishedAt === undefined ? {} : { publishedAt }),
         ...(articleText === undefined ? {} : { articleText }),
         ...(input.signal === undefined ? {} : { signal: input.signal }),

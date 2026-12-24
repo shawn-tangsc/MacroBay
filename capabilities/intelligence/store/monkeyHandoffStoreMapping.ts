@@ -98,12 +98,16 @@ export function validateWrite(record: MonkeyHandoffWriteRecord): void {
       throw new Error('monkey-handoff-invalid-reasonCode')
     }
     if (record.confirmedAt !== null && record.confirmedAt !== undefined) isoOrThrow(record.confirmedAt, 'confirmedAt')
+    if (record.relatedReleaseKey !== undefined
+      && (typeof record.relatedReleaseKey !== 'string' || record.relatedReleaseKey.trim().length === 0)) {
+      throw new Error('monkey-handoff-invalid-relatedReleaseKey')
+    }
     sourcesOf(record.sources)
     stringsOf(record.gaps, 'gaps')
     return
   }
   // lead 不带 event 字段（判别联合的类型约束另加运行时守卫，防止 JS/强转写入假值）。
-  for (const forbidden of ['confirmation', 'handoffDecision', 'type', 'magnitude', 'sensitivity']) {
+  for (const forbidden of ['confirmation', 'handoffDecision', 'type', 'magnitude', 'sensitivity', 'relatedReleaseKey']) {
     if (value[forbidden] !== undefined) throw new Error(`monkey-handoff-lead-has-event-field:${forbidden}`)
   }
   if (!MONKEY_HANDOFF_SOURCE_KINDS.includes(record.sourceKind)) throw new Error('monkey-handoff-invalid-sourceKind')
@@ -203,6 +207,7 @@ export function toRecord(row: Row): MonkeyHandoffRecord | undefined {
     sensitivity: row.sensitivity === 'high' || row.sensitivity === 'medium' || row.sensitivity === 'low' ? row.sensitivity : 'low',
     sources: sourcesOfLenient(row.sources_json),
     gaps: Array.isArray(parseJson(row.gaps_json, [])) ? stringsOf(parseJson(row.gaps_json, []), 'gaps') : [],
+    ...(textOrUndefined(row.related_release_key) === undefined ? {} : { relatedReleaseKey: textOrUndefined(row.related_release_key)! }),
     ...(textOrUndefined(row.fact) === undefined ? {} : { fact: textOrUndefined(row.fact)! }),
     ...(textOrUndefined(row.interpretation_summary) === undefined ? {} : { interpretationSummary: textOrUndefined(row.interpretation_summary)! }),
     handoffDecision: decision as EventHandoffRecord['handoffDecision'],
@@ -265,4 +270,3 @@ export function clampLimit(value: unknown): number {
   const numeric = typeof value === 'number' && Number.isFinite(value) ? Math.floor(value) : 50
   return Math.max(1, Math.min(200, numeric))
 }
-

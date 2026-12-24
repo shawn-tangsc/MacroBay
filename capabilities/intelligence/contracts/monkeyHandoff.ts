@@ -85,6 +85,8 @@ export type EventHandoffRecord = Readonly<HandoffBase & {
   interpretationSummary?: string
   handoffDecision: MonkeyHandoffDecision
   reasonCode?: MonkeyHandoffReasonCode
+  /** 跨源同题（2026-12-24 晚定）：只允许引用丑牛 event-watch 的 releaseKey（经候选校验）；lead 不带。 */
+  relatedReleaseKey?: string
 }>
 
 export type LeadHandoffRecord = Readonly<HandoffBase & {

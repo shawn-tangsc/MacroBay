@@ -263,6 +263,7 @@ export function createAnalysisRuntime(
         ...(newsEventKind === undefined ? {} : { eventKind: newsEventKind }),
         ...(deps.recordNewsEventKind === undefined ? {} : { recordNewsEventKind: deps.recordNewsEventKind }),
         ...(deps.recordNewsHandoff === undefined ? {} : { recordNewsHandoff: deps.recordNewsHandoff }),
+        ...(deps.queryMacroReleases === undefined ? {} : { queryMacroReleases: deps.queryMacroReleases }),
         ...(deps.newsBodyOf === undefined ? {} : { readArticleText: deps.newsBodyOf }),
         timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs,
         signal

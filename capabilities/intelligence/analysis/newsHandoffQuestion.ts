@@ -54,6 +54,15 @@ export type NewsHandoffPeerSource = Readonly<{
   url?: string
 }>
 
+/** 丑牛 event-watch 的宏观发布候选（跨源同题，2026-12-24 晚定）：只含 eligible 场次，优先有精确时刻的。 */
+export type NewsHandoffReleaseCandidate = Readonly<{
+  releaseKey: string
+  title: string
+  scheduledAt?: string
+  scheduledDate?: string
+  isFomc?: boolean
+}>
+
 /** 题面：纯文本、按行给键，不要 JSON；模型不写时刻、不写 `eventKey`、不写交易结论。 */
 export function newsHandoffQuestion(input: Readonly<{
   title: string
@@ -65,16 +74,20 @@ export function newsHandoffQuestion(input: Readonly<{
   peerSources?: readonly NewsHandoffPeerSource[]
   /** 池内标的闭集（唯一来源由调用方从契约常量传入；这里不另存一份）。 */
   pool: readonly string[]
+  /** 丑牛宏观发布候选（新闻时刻附近的 eligible 场次）；没有或拿不到就传空数组，题面要求留空。 */
+  releaseCandidates?: readonly NewsHandoffReleaseCandidate[]
 }>): string {
   const peers = input.peerSources ?? []
+  const releaseCandidates = input.releaseCandidates ?? []
   return [
-    '只判这一条新闻的「突发交接」信息。按下面 6 行回答，每行一个键；不要 JSON、不要标题、不要解释段落。',
+    '只判这一条新闻的「突发交接」信息。按下面 7 行回答，每行一个键；不要 JSON、不要标题、不要解释段落。',
     'type=personnel|corporate-action|policy|geopolitical|other | 一句依据（只能选一个）',
     'subject=事件主体（公司 / 人物 / 机构）',
     'fact=一句话事实：谁、做了什么、金额、时间；数字要能在原文找到，原文没有的数字不要写',
     'confirmation=official|multi-source|rumor | 依据（哪条来源；或为什么这些来源互相独立）',
     `instruments=池内标的代码，逗号分隔，只能从这个闭集里选：${input.pool.join(', ')}；没有就留空`,
     'gaps=缺什么（原文拿不到、单一来源、池外标的…）；没有就写「无」',
+    'relatedReleaseKey=相关宏观发布（只能从下面的候选里选一个 releaseKey；没有合适的或不确定就留空，不要自造键）',
     '',
     '【type 的五个值】personnel＝CEO/高管离任、复职、任命；corporate-action＝公司融资/并购/裁员/财报等其余公司动作；policy＝政策表态/立法/监管规则；geopolitical＝地缘/选举/制裁/灾害；other＝以上都不是。',
     '【confirmation 的三个值】official＝官方原文或官方账号发布（公司公告、监管发布、交易所公告、政府网站、官方 X 账号）；multi-source＝两个及以上互相独立的来源各自报道同一事实（转载同一篇不算）；rumor＝单一来源、匿名信源、爆料、转述未证实。',
@@ -95,6 +108,15 @@ export function newsHandoffQuestion(input: Readonly<{
       : [
           '同一事件的其他来源（只用来判 confirmation 是否 multi-source；只有一条或全是转载同一篇时只能算 rumor）：',
           ...peers.map(peer => `- ${peer.sourceId}：${peer.title}${peer.publishedAt === undefined ? '' : `（${peer.publishedAt}）`}${peer.url === undefined ? '' : ` ${peer.url}`}`)
+        ]),
+    ...(releaseCandidates.length === 0
+      ? ['可关联的宏观发布：无（relatedReleaseKey 必须留空）']
+      : [
+          '可关联的宏观发布（只能从下列 releaseKey 里选一个；没有合适的就留空，不要自造键；只按时间附近性选，不按标题猜）：',
+          ...releaseCandidates.map(candidate =>
+            `- ${candidate.releaseKey}：${candidate.title}${candidate.scheduledAt === undefined
+              ? (candidate.scheduledDate === undefined ? '' : `（${candidate.scheduledDate}，仅日期）`)
+              : `（${candidate.scheduledAt} UTC）`}${candidate.isFomc === true ? '（FOMC）' : ''}`)
         ])
   ].join('\n')
 }
@@ -110,6 +132,8 @@ export type NewsHandoffAnswer = Readonly<{
   /** 模型写了但不在池内的代码——由代码剔出来（不进 `affectedSymbols`，写进 `gaps`）。 */
   outOfPoolSymbols: readonly string[]
   gaps: readonly string[]
+  /** 经候选集合校验的丑牛 releaseKey；不在候选集合/没答/答非候选 → 缺席。 */
+  relatedReleaseKey?: string
 }>
 
 function textOfLines(text: string): Map<string, string> {
@@ -174,7 +198,11 @@ function splitGaps(value: string): readonly string[] {
  * 或一行键都没解析出来）——那是「这次没拿到交接判定」，调用方不写 `not-handoff`、不替它猜。
  * 其它字段缺项只缺那项，不判整条失败。
  */
-export function parseNewsHandoffAnswer(text: string, pool: readonly string[]): NewsHandoffAnswer | undefined {
+export function parseNewsHandoffAnswer(
+  text: string,
+  pool: readonly string[],
+  allowedReleaseKeys?: readonly string[]
+): NewsHandoffAnswer | undefined {
   const lines = textOfLines(text)
   const typeRaw = headOf(lines.get('type') ?? '').toLowerCase()
   const confirmationRaw = headOf(lines.get('confirmation') ?? '').toLowerCase()
@@ -188,6 +216,15 @@ export function parseNewsHandoffAnswer(text: string, pool: readonly string[]): N
   const rawInstruments = lines.get('instruments') ?? lines.get('symbols') ?? lines.get('affectedinstruments') ?? lines.get('affected') ?? ''
   const { inPool, outOfPool } = splitSymbols(rawInstruments, pool)
   const rawGaps = lines.get('gaps') ?? ''
+  const rawRelated = lines.get('relatedreleasekey')
+  // releaseKey 形如 `us-cpi|2026-12`，里面本身带 `|`：整行取，不能按 `|` 切（那是给「依据」用的）。
+  const relatedHead = rawRelated === undefined ? undefined : stripQuotes(rawRelated.trim())
+  const relatedReleaseKey = relatedHead !== undefined
+    && relatedHead.length > 0
+    && !/^(无|none|null|n\/a|留空)$/i.test(relatedHead)
+    && (allowedReleaseKeys ?? []).includes(relatedHead)
+    ? relatedHead
+    : undefined
   const gaps = [
     ...splitGaps(rawGaps),
     ...outOfPool.map(symbol => `池外标的：${symbol}`)
@@ -200,6 +237,7 @@ export function parseNewsHandoffAnswer(text: string, pool: readonly string[]): N
     ...(confirmationBasis === undefined ? {} : { confirmationBasis }),
     affectedSymbols: inPool,
     outOfPoolSymbols: outOfPool,
-    gaps
+    gaps,
+    ...(relatedReleaseKey === undefined ? {} : { relatedReleaseKey })
   }
 }

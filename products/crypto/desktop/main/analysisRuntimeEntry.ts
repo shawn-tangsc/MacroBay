@@ -72,6 +72,7 @@ registerPlatformAnalysisRuntimeFactory((ports) => {
     newsBodyOf: news.newsBodyOf,
     recordNewsEventKind: news.recordNewsEventKind,
     recordNewsHandoff: news.recordNewsHandoff,
+    ...(resolved.reads.queryMacroReleases === undefined ? {} : { queryMacroReleases: resolved.reads.queryMacroReleases }),
     ...(baseline === undefined ? {} : { newsAnalysisBaseline: baseline }),
     onSignalsQueued: news.onSignalsQueued as never,
     ...(resolved.reads.readItem === undefined ? {} : { readItem: resolved.reads.readItem }),

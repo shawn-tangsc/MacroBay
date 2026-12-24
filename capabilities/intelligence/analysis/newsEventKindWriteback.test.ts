@@ -23,7 +23,7 @@ const SCORE = (eventKindLine: string | undefined, s1 = '2') => [
   'systemic=否', 'sensitivity=中', ...(eventKindLine === undefined ? [] : [eventKindLine])
 ].join('\n')
 
-const fullPassInvoke = (eventKindLine: string | undefined) => vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+const fullPassInvoke = (eventKindLine: string | undefined, relatedReleaseKey?: string) => vi.fn(async (request: { messages: readonly { content: string }[] }) => {
   const question = request.messages.at(-1)!.content
   if (question.includes('权重评分')) return { ok: true as const, text: SCORE(eventKindLine) }
   if (question.includes('突发交接')) return {
@@ -34,7 +34,8 @@ const fullPassInvoke = (eventKindLine: string | undefined) => vi.fn(async (reque
       'fact=英伟达宣布 CEO 变更。',
       'confirmation=official | 公司官网公告',
       'instruments=NVDA',
-      'gaps=无'
+      'gaps=无',
+      ...(relatedReleaseKey === undefined ? [] : [`relatedReleaseKey=${relatedReleaseKey}`])
     ].join('\n')
   }
   const text = question.includes('发生了什么') ? '英伟达宣布 CEO 变更。'
@@ -145,5 +146,52 @@ describe('突发交接接线（A6–A9，2026-12-24）', () => {
     })
     expect(outcome.ok).toBe(true)
     expect(recordNewsHandoff).not.toHaveBeenCalled()
+  })
+
+  it('候选查询注入：题面带上丑牛候选，模型选中的 relatedReleaseKey 随 answer 交给写侧', async () => {
+    const recordNewsHandoff = vi.fn()
+    const seen: string[] = []
+    const base = fullPassInvoke('eventKind=corporate | 公司动作', 'us-cpi|2026-12')
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      seen.push(request.messages.at(-1)!.content)
+      return base(request)
+    })
+    const queryMacroReleases = vi.fn(async () => ({
+      state: 'available' as const,
+      asOf: '2026-12-09T02:00:00.000Z',
+      from: '2026-12-08T01:40:00.000Z',
+      to: '2026-12-10T01:40:00.000Z',
+      releases: [
+        { releaseKey: 'us-cpi|2026-12', title: 'CPI', scheduledAt: '2026-12-09T01:30:00.000Z', eligibility: { eligible: true, rule: 'r' } },
+        { releaseKey: 'us-ppi|2026-12', title: 'PPI', scheduledAt: '2026-12-09T01:35:00.000Z', eligibility: { eligible: false, rule: 'r' } }
+      ]
+    }))
+    const outcome = await runNewsInterpretationRounds({
+      runId: 'mi-ar-related', snapshot, language: 'zh-CN',
+      publishedAt: '2026-12-09T01:40:00.000Z',
+      invokeText, recordNewsHandoff, queryMacroReleases: queryMacroReleases as never
+    })
+    expect(outcome.ok).toBe(true)
+    expect(queryMacroReleases).toHaveBeenCalledTimes(1)
+    expect(queryMacroReleases.mock.calls[0]![0]).toMatchObject({ locale: 'zh' })
+    const handoffQuestion = seen.find((text) => text.includes('突发交接'))!
+    expect(handoffQuestion).toContain('us-cpi|2026-12')
+    expect(handoffQuestion).not.toContain('us-ppi|2026-12')
+    const handoffInput = recordNewsHandoff.mock.calls[0]![0] as Record<string, unknown>
+    expect((handoffInput.answer as Record<string, unknown>).relatedReleaseKey).toBe('us-cpi|2026-12')
+  })
+
+  it('候选外/拿不到候选不挡判读：查询抛错时照常完成，relatedReleaseKey 留空', async () => {
+    const recordNewsHandoff = vi.fn()
+    const outcome = await runNewsInterpretationRounds({
+      runId: 'mi-ar-related-fail', snapshot, language: 'zh-CN',
+      publishedAt: '2026-12-09T01:40:00.000Z',
+      invokeText: fullPassInvoke('eventKind=corporate | 公司动作', 'made-up|key'),
+      recordNewsHandoff,
+      queryMacroReleases: vi.fn(async () => { throw new Error('event-watch-down') }) as never
+    })
+    expect(outcome.ok).toBe(true)
+    const handoffInput = recordNewsHandoff.mock.calls[0]![0] as Record<string, unknown>
+    expect((handoffInput.answer as Record<string, unknown>).relatedReleaseKey).toBeUndefined()
   })
 })

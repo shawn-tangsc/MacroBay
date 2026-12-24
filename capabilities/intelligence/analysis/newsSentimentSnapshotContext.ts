@@ -21,6 +21,7 @@ import {
   readAnalysisCalendarMonth,
   type MarketCalendarPage
 } from '@capabilities/event-watch'
+import type { MacroReleaseQuery, MacroReleaseReadResult } from '@capabilities/event-watch/browser'
 import type { MarketIntelligenceQueryResult, SourceHealthData } from '../browser'
 import type { AgentSafeEvidenceRef } from '../browser'
 import type { IntelligenceItem } from '../schema/intelligenceItem'
@@ -88,6 +89,8 @@ export type IntelligenceNewsReadPorts = Readonly<{
   queryMarketDivergence?: (input: Readonly<{ asOf: string }>) => Promise<MarketDivergenceResult>
   sentiment: SentimentLegService
   queryMarketCalendarMonth?: (input: unknown) => MarketCalendarPage
+  /** 丑牛发布级读口 `queryMacroReleases`（跨源同题候选，2026-12-24 晚定）：只走公开读口，不读内部表。 */
+  queryMacroReleases?: (input: MacroReleaseQuery) => Promise<MacroReleaseReadResult>
   getSourceHealth?: (
     input: Readonly<{ asOf: string }>
   ) => Promise<MarketIntelligenceQueryResult<SourceHealthData>>

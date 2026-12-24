@@ -58,6 +58,38 @@ describe('monkeyHandoffMagnitudeTier（产品口径 high=score≥24 / medium 8�
   })
 })
 
+describe('relatedReleaseKey（跨源同题，2026-12-24 晚定）', () => {
+  it('写入 event：带则写、不带/空留空；answer 里带的也写入', () => {
+    expect(buildNewsHandoffWrite(input({ relatedReleaseKey: 'us-cpi|2026-12' }))?.relatedReleaseKey)
+      .toBe('us-cpi|2026-12')
+    expect(buildNewsHandoffWrite(input())?.relatedReleaseKey).toBeUndefined()
+    expect(buildNewsHandoffWrite(input({ relatedReleaseKey: '   ' }))?.relatedReleaseKey).toBeUndefined()
+    expect(buildNewsHandoffWrite(input({ answer: answer({ relatedReleaseKey: 'us-cpi|2026-12' }) }))?.relatedReleaseKey)
+      .toBe('us-cpi|2026-12')
+  })
+
+  it('落库 round-trip：store 读回 relatedReleaseKey；lead 带它会被拒绝', () => {
+    const store = createMonkeyHandoffStore(':memory:', { now: () => NOW })
+    const write = buildNewsHandoffWrite(input({ relatedReleaseKey: 'us-cpi|2026-12' }))!
+    store.upsert(write)
+    const stored = store.getByEventKey(`monkey:${write.handoffId}`)
+    expect(stored?.handoffKind).toBe('event')
+    if (stored?.handoffKind === 'event') expect(stored.relatedReleaseKey).toBe('us-cpi|2026-12')
+    expect(() => store.upsert({
+      handoffId: 'hot:x',
+      handoffKind: 'lead',
+      title: 't',
+      sourceKind: 'hot-topic',
+      sourceRef: {},
+      reason: 'r',
+      firstSeenAt: NOW,
+      dataCutoff: NOW,
+      affectedInstruments: [],
+      relatedReleaseKey: 'us-cpi|2026-12'
+    } as never)).toThrow(/lead-has-event-field:relatedReleaseKey/)
+  })
+})
+
 describe('buildNewsHandoffWrite：门槛三态与理由码（A8/A9，2026-12-24）', () => {
   it('没有 event_kind 不进候选、也不写记录（不拿 other 猜）', () => {
     expect(buildNewsHandoffWrite(input({ eventKind: undefined }))).toBeUndefined()

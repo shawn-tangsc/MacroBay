@@ -68,6 +68,11 @@ export function createMonkeyHandoffStore(
     throw new Error('monkey-handoff-store-schema-newer-than-supported')
   }
   db.exec(MONKEY_HANDOFF_CREATE_SQL)
+  // 旧库补列（2026-12-24 晚：跨源同题 relatedReleaseKey）：幂等 add column，不改 schema 版本。
+  const handoffColumns = db.prepare('pragma table_info(monkey_handoff)').all() as Array<{ name?: unknown }>
+  if (!handoffColumns.some((column) => column.name === 'related_release_key')) {
+    db.exec('alter table monkey_handoff add column related_release_key text')
+  }
   if (currentVersion < monkeyHandoffStorePolicy.schemaVersion) db.exec(`pragma user_version = ${monkeyHandoffStorePolicy.schemaVersion}`)
   const now: Clock = options.now ?? (() => new Date().toISOString())
 
@@ -132,6 +137,7 @@ export function createMonkeyHandoffStore(
         ...(input.interpretationSummary === undefined ? {} : { interpretationSummary: input.interpretationSummary }),
         handoffDecision: input.handoffDecision,
         ...(input.reasonCode === undefined ? {} : { reasonCode: input.reasonCode }),
+        ...(input.relatedReleaseKey === undefined ? {} : { relatedReleaseKey: input.relatedReleaseKey }),
         revision,
         createdAt,
         updatedAt,
@@ -162,8 +168,8 @@ export function createMonkeyHandoffStore(
         event_key, handoff_id, handoff_kind, source_kind, source_ref_json, message_id, title, subject, fact, type,
         confirmation, confirmed_at, first_seen_at, data_cutoff, magnitude_tier, sensitivity,
         affected_instruments_json, sources_json, gaps_json, reason, reason_code, handoff_decision,
-        interpretation_summary, deliveries_json, revision, created_at, updated_at
-      ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        interpretation_summary, related_release_key, deliveries_json, revision, created_at, updated_at
+      ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       on conflict(event_key) do update set
         handoff_id=excluded.handoff_id,
         handoff_kind=excluded.handoff_kind,
@@ -187,6 +193,7 @@ export function createMonkeyHandoffStore(
         reason_code=excluded.reason_code,
         handoff_decision=excluded.handoff_decision,
         interpretation_summary=excluded.interpretation_summary,
+        related_release_key=excluded.related_release_key,
         deliveries_json=excluded.deliveries_json,
         revision=excluded.revision,
         created_at=excluded.created_at,
@@ -215,6 +222,7 @@ export function createMonkeyHandoffStore(
       record.handoffKind === 'event' ? record.reasonCode ?? null : null,
       record.handoffKind === 'event' ? record.handoffDecision : null,
       record.handoffKind === 'event' ? record.interpretationSummary ?? null : null,
+      record.handoffKind === 'event' ? record.relatedReleaseKey ?? null : null,
       JSON.stringify(record.deliveries),
       record.revision,
       record.createdAt,

@@ -13,7 +13,12 @@ import {
 } from './newsWeightedScore'
 import { newsTitleOf } from './newsConclusionCopy'
 import { selectNewsPromptFacts, selectNewsRelevantReadings } from './newsPromptSlice'
-import { isNewsHandoffCandidate, newsHandoffQuestion, parseNewsHandoffAnswer } from './newsHandoffQuestion'
+import {
+  isNewsHandoffCandidate,
+  newsHandoffQuestion,
+  parseNewsHandoffAnswer,
+  type NewsHandoffReleaseCandidate
+} from './newsHandoffQuestion'
 import type { NewsHandoffWriteInput } from './monkeyHandoffWrite'
 import { MONKEY_HANDOFF_INSTRUMENT_POOL } from '../contracts/monkeyHandoff'
 import { anchorsOf, noteDetachedAnswer } from './newsRoundDetachedNote'
@@ -93,6 +98,76 @@ function userMessage(question: string): StructuredModelMessage {
  * 名字走 `newsReadingLabelOf`（与读数核对算子同一份）：题面给的英文指标 id 会让模型在正文里
  * 自行翻译成中文，核对时两边名字对不上（2026-12-12：12 个数 11 个 unparsed）。
  */
+/** 丑牛公开读口的结构形状（intelligence 不 import event-watch 内部类型）。 */
+export type NewsMacroReleaseLookup = (input: Readonly<{
+  from: string
+  to: string
+  asOf: string
+  locale?: 'zh' | 'en'
+}>) => Promise<unknown>
+
+/** 跨源同题候选窗口：新闻发布时刻前后各 24 小时（时间只用来圈候选，不按标题/关键词猜同题）。 */
+const RELATED_RELEASE_WINDOW_MS = 24 * 60 * 60 * 1000
+const RELATED_RELEASE_MAX_CANDIDATES = 12
+
+/**
+ * 取新闻时刻附近的丑牛宏观发布候选（2026-12-24 晚定）：只留 `eligibility.eligible === true` 的场次，
+ * 优先有精确 `scheduledAt` 的（再按与新闻时刻的距离），最多 12 条；拿不到/空/抛错 → []（不挡判读）。
+ */
+async function relatedReleaseCandidatesOf(input: Readonly<{
+  lookup?: NewsMacroReleaseLookup
+  publishedAt?: string
+  asOf: string
+  locale: 'zh' | 'en'
+}>): Promise<readonly NewsHandoffReleaseCandidate[]> {
+  const lookup = input.lookup
+  const publishedMs = input.publishedAt === undefined ? Number.NaN : Date.parse(input.publishedAt)
+  if (lookup === undefined || !Number.isFinite(publishedMs)) return []
+  const from = new Date(publishedMs - RELATED_RELEASE_WINDOW_MS).toISOString()
+  const to = new Date(publishedMs + RELATED_RELEASE_WINDOW_MS).toISOString()
+  const asOfMs = Date.parse(input.asOf)
+  const asOf = Number.isFinite(asOfMs) ? new Date(asOfMs).toISOString() : new Date().toISOString()
+  try {
+    const result = await lookup({ from, to, asOf, locale: input.locale })
+    if (result === null || typeof result !== 'object') return []
+    const record = result as { state?: unknown; releases?: unknown }
+    if (record.state !== 'available' || !Array.isArray(record.releases)) return []
+    const ranked: Array<{ candidate: NewsHandoffReleaseCandidate; exact: boolean; distance: number }> = []
+    for (const raw of record.releases) {
+      if (raw === null || typeof raw !== 'object') continue
+      const row = raw as Record<string, unknown>
+      const eligibility = row.eligibility as { eligible?: unknown } | undefined
+      if (eligibility?.eligible !== true) continue
+      if (typeof row.releaseKey !== 'string' || row.releaseKey.trim().length === 0) continue
+      if (typeof row.title !== 'string') continue
+      const scheduledAt = typeof row.scheduledAt === 'string' && Number.isFinite(Date.parse(row.scheduledAt))
+        ? row.scheduledAt
+        : undefined
+      const scheduledDate = typeof row.scheduledDate === 'string' ? row.scheduledDate : undefined
+      const anchorMs = scheduledAt !== undefined
+        ? Date.parse(scheduledAt)
+        : (scheduledDate === undefined ? Number.NaN : Date.parse(scheduledDate))
+      ranked.push({
+        candidate: {
+          releaseKey: row.releaseKey.trim(),
+          title: row.title,
+          ...(scheduledAt === undefined ? {} : { scheduledAt }),
+          ...(scheduledDate === undefined ? {} : { scheduledDate }),
+          ...(row.isFomc === true ? { isFomc: true } : {})
+        },
+        exact: scheduledAt !== undefined,
+        distance: Number.isFinite(anchorMs) ? Math.abs(anchorMs - publishedMs) : Number.MAX_SAFE_INTEGER
+      })
+    }
+    return ranked
+      .sort((left, right) => (left.exact === right.exact ? left.distance - right.distance : (left.exact ? -1 : 1)))
+      .slice(0, RELATED_RELEASE_MAX_CANDIDATES)
+      .map((entry) => entry.candidate)
+  } catch {
+    return []
+  }
+}
+
 export async function runNewsInterpretationRounds(input: Readonly<{
   runId: string
   snapshot: EvidenceSnapshot
@@ -131,6 +206,12 @@ export async function runNewsInterpretationRounds(input: Readonly<{
   recordNewsHandoff?: (input: NewsHandoffWriteInput) => Promise<void> | void
   /** 这条新闻的发布时刻（ISO）：事件时间取不到时拿它当上限。 */
   publishedAt?: string
+  /**
+   * 丑牛 event-watch 公开读口 `queryMacroReleases`（跨源同题，2026-12-24 晚定）：
+   * 按新闻 publishedAt 附近时间窗取 eligible 候选，供交接题面选一个 relatedReleaseKey 或留空。
+   * 拿不到/空/抛错 → 候选为空，不挡判读。
+   */
+  queryMacroReleases?: NewsMacroReleaseLookup
   /** 新闻正文（本地只做翻译后，申猴第一问评分与事实摘取要自己读原文）。 */
   articleText?: string
   timeoutMs?: number
@@ -469,15 +550,27 @@ export async function runNewsInterpretationRounds(input: Readonly<{
         }
         if (isNewsHandoffCandidate(scoredEventKind)) {
           const pool = MONKEY_HANDOFF_INSTRUMENT_POOL.map(entry => entry.symbol)
+          // 跨源同题（2026-12-24 晚定）：按新闻时刻附近取丑牛 eligible 候选；拿不到/空 → 空候选，不挡判读。
+          const releaseCandidates = await relatedReleaseCandidatesOf({
+            ...(input.queryMacroReleases === undefined ? {} : { lookup: input.queryMacroReleases }),
+            ...(input.publishedAt === undefined ? {} : { publishedAt: input.publishedAt }),
+            asOf: input.snapshot.asOf,
+            locale: input.language === 'zh-CN' ? 'zh' : 'en'
+          })
           const handoffAnswerText = await ask(newsHandoffQuestion({
             title,
             itemId,
             ...(input.publishedAt === undefined ? {} : { publishedAt: input.publishedAt }),
             ...(input.articleText === undefined ? {} : { articleText: input.articleText }),
             ...(input.factSummary === undefined ? {} : { factSummary: input.factSummary }),
-            pool
+            pool,
+            releaseCandidates
           }), calls); calls += 1
-          const handoffAnswer = parseNewsHandoffAnswer(handoffAnswerText, pool)
+          const handoffAnswer = parseNewsHandoffAnswer(
+            handoffAnswerText,
+            pool,
+            releaseCandidates.map(candidate => candidate.releaseKey)
+          )
           if (handoffAnswer !== undefined) {
             handoffConfirmation = handoffAnswer.confirmation
             await input.recordNewsHandoff({ ...handoffBase, answer: handoffAnswer })

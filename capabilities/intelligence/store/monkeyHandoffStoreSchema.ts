@@ -26,6 +26,7 @@ export const MONKEY_HANDOFF_CREATE_SQL = `
     reason_code text,
     handoff_decision text,
     interpretation_summary text,
+    related_release_key text,
     deliveries_json text not null default '{}',
     revision integer not null default 1,
     created_at text not null,
@@ -33,4 +34,3 @@ export const MONKEY_HANDOFF_CREATE_SQL = `
   );
   create index if not exists idx_monkey_handoff_kind_updated on monkey_handoff(handoff_kind, updated_at);
 `
-

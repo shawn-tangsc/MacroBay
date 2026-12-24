@@ -152,6 +152,8 @@ export type AnalysisRuntimeDeps = Readonly<{
    * 代码按门槛写 event 交接记录与三态，模型只回字段。缺省不跑、不写。
    */
   recordNewsHandoff?: (input: import('@capabilities/intelligence').NewsHandoffWriteInput) => Promise<void> | void
+  /** 丑牛 event-watch 公开读口 `queryMacroReleases`（跨源同题候选）：缺省＝没有候选，题面要求留空。 */
+  queryMacroReleases?: (input: Readonly<{ from: string; to: string; asOf: string; locale?: 'zh' | 'en' }>) => Promise<unknown>
   /** 本地只做翻译后，申猴第一问评分/第 2 问事实要读回正文：按 itemId 取新闻正文文本；缺席则只给标题与摘录。 */
   newsBodyOf?: (itemId: string) => string | undefined
   /** 结论推送的留痕出口；缺省写 `MI_ANALYSIS_CONCLUSION_PUSH_*` marker（见 `defaultPushDiagnostic`）。 */

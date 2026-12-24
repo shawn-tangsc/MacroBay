@@ -90,7 +90,11 @@ type MarketWatchReadPort = Readonly<{
 }>
 type DerivativesReadPort = Readonly<{ funding?: FundingDomainQueryService }> & Partial<FundingDomainQueryService>
 type FundsLedgerReadPort = Readonly<{ queryCapitalConditionsSnapshot?: (input: Readonly<{ asOf: string }>) => Promise<CapitalConditionsSnapshotResult> }>
-type EventWatchReadPort = Readonly<{ queryMarketCalendarMonth?: IntelligenceNewsReadPorts['queryMarketCalendarMonth'] }>
+type EventWatchReadPort = Readonly<{
+  queryMarketCalendarMonth?: IntelligenceNewsReadPorts['queryMarketCalendarMonth']
+  /** 丑牛发布级读口（跨源同题候选）：走 event-watch 公开读口透传，不读内部表、不反向依赖。 */
+  queryMacroReleases?: IntelligenceNewsReadPorts['queryMacroReleases']
+}>
 type MacroResearchReadPort = Readonly<{ projectMacroDomain?: IntelligenceNewsReadPorts['macroDomain'] }>
 
 const UNAVAILABLE_FUNDING: FundingDomainQueryService = Object.freeze({
@@ -418,6 +422,7 @@ export function configuredIntelligenceRuntime(): IntelligenceResolvedRuntime | u
     queryCapitalConditionsSnapshot: fundsLedger?.queryCapitalConditionsSnapshot ?? (async () => UNAVAILABLE_CAPITAL),
     sentiment: sentimentOf(sentimentPort),
     ...(eventWatch?.queryMarketCalendarMonth === undefined ? {} : { queryMarketCalendarMonth: eventWatch.queryMarketCalendarMonth }),
+    ...(eventWatch?.queryMacroReleases === undefined ? {} : { queryMacroReleases: eventWatch.queryMacroReleases }),
     ...(macroDomain === undefined ? {} : { macroDomain }),
     ...(ports?.log === undefined ? {} : { logDiagnostic: (line: string) => ports.log?.('info', 'intelligence-analysis-diagnostic', { line }) }),
     ...(ports?.webEvidence === undefined ? {} : { webEvidence: ports.webEvidence })

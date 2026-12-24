@@ -103,4 +103,40 @@ describe('突发交接判定题面与解析（A7 / S2）', () => {
       gaps: []
     })
   })
+
+  it('relatedReleaseKey：题面给候选 releaseKey 并要求只能从中选或留空；没有候选时要求留空', () => {
+    const withCandidates = newsHandoffQuestion({
+      title: '美国 CPI 高于预期',
+      pool: POOL,
+      releaseCandidates: [
+        { releaseKey: 'us-cpi|2026-12', title: 'CPI', scheduledAt: '2026-12-23T21:30:00.000Z' },
+        { releaseKey: 'us-fomc-decision|2026-12-17', title: 'FOMC', scheduledDate: '2026-12-17', isFomc: true }
+      ]
+    })
+    expect(withCandidates).toContain('relatedReleaseKey=')
+    expect(withCandidates).toContain('不要自造键')
+    expect(withCandidates).toContain('- us-cpi|2026-12：CPI')
+    expect(withCandidates).toContain('us-fomc-decision|2026-12-17：FOMC（2026-12-17，仅日期）（FOMC）')
+    const without = newsHandoffQuestion({ title: 'x', pool: POOL })
+    expect(without).toContain('relatedReleaseKey=')
+    expect(without).toContain('可关联的宏观发布：无（relatedReleaseKey 必须留空）')
+  })
+
+  it('relatedReleaseKey 解析：候选集合内保留；候选外/留空/无 → 丢弃留空', () => {
+    const base = [
+      'type=corporate-action | 公司动作',
+      'confirmation=official | 公司公告',
+      'instruments=NVDA'
+    ].join('\n')
+    const allowed = ['us-cpi|2026-12', 'us-fomc-decision|2026-12-17']
+    expect(parseNewsHandoffAnswer(`${base}\nrelatedReleaseKey=us-cpi|2026-12`, POOL, allowed)?.relatedReleaseKey)
+      .toBe('us-cpi|2026-12')
+    expect(parseNewsHandoffAnswer(`${base}\nrelatedReleaseKey=made-up|2026-12`, POOL, allowed)?.relatedReleaseKey)
+      .toBeUndefined()
+    expect(parseNewsHandoffAnswer(`${base}\nrelatedReleaseKey=us-cpi|2026-12`, POOL, [])?.relatedReleaseKey)
+      .toBeUndefined()
+    expect(parseNewsHandoffAnswer(`${base}\nrelatedReleaseKey=`, POOL, allowed)?.relatedReleaseKey).toBeUndefined()
+    expect(parseNewsHandoffAnswer(`${base}\nrelatedReleaseKey=无`, POOL, allowed)?.relatedReleaseKey).toBeUndefined()
+    expect(parseNewsHandoffAnswer(base, POOL, allowed)?.relatedReleaseKey).toBeUndefined()
+  })
 })
