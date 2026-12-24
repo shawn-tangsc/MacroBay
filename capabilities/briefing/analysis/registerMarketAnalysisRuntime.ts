@@ -385,7 +385,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       // 恢复补排的运行也要带着读者选的模型入队（冷启动竞态的根因就在这里）。
     })
   }, { productId: input.identity.productId, definitionIdPrefix: 'market-analysis:', sessionSlotsDefinition: marketOpenSessionSlotsJobDefinition(), dailyMacroJobId: DAILY_MACRO_ANALYSIS_JOB, dailyMacroCapabilityId: 'macro-research', calendarReleaseAnalysisDefinition: calendarReleaseAnalysisScanDefinition(),
-    isRegisteredTriggerKey, ownsAttemptRow: isSignalTriggerKey }, { startRecovery: false })
+    isRegisteredTriggerKey, ownsAttemptRow: isSignalTriggerKey })
 
   /**
    * The capability is armed from the stored switch, and only from it.
@@ -406,11 +406,9 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   void syncAnalysisSchedules().catch(() => undefined)
 
   const startRecovery = async (): Promise<void> => {
-    await input.jobRuntime.enqueueStartup(analysisRunJobIds(input.identity.productId).recoverRuns).then(() => undefined).catch(() => undefined)
-    // The staleness floor's 6-hour startup catch-up used to live here. The session slot tick owns
-    // that job now: it runs on its own startup instance, and it decides what is owed from the opens
-    // rather than from "the newest conclusion is old", which is what makes it able to catch up a
-    // specific missed open instead of producing an unattributed refresh.
+    // Recovery enqueueing is owned by `applySchedules(true)` (armed/idempotent: recover + first
+    // sweep). Calling this just re-syncs the schedule switch, so it never enqueues twice.
+    await syncAnalysisSchedules().catch(() => undefined)
   }
 
   // 只读判读与写端点共用一套预计算与一份单飞账本（R37 §9），遗留手动刷新也读它：一条新闻只允许一份解读。
@@ -493,14 +491,12 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     }),
     getSettings: settingsService.getSettings,
     updateSettings: async (patch) => {
-      const before = await settingsService.getSettings()
       const saved = await settingsService.updateSettings(patch)
       // Arming and storage stay one step: a stored "off" that left a schedule running would be a
       // lie the reader cannot see until the next automatic run.
       await syncAnalysisSchedules()
-      // Turning it on also picks up whatever the previous session left queued, which is the one
-      // moment that work exists and no schedule has run yet.
-      if (!isMarketAnalysisEnabled(before) && isMarketAnalysisEnabled(saved)) await startRecovery()
+      // Turning it on arm-schedules here and, through the same `applySchedules(true)` path,
+      // enqueues startup recovery and the first stalled sweep exactly once (idempotent `armed`).
       return saved
     },
     readNewsInterpretation: newsInterpretation.readNewsInterpretation,
