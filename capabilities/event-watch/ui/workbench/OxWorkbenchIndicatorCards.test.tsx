@@ -40,6 +40,10 @@ describe('丑牛工作台 · 核心指标轮播卡', () => {
     await act(async () => { nextButton().click() })
     expect(host.querySelector('.mk-card')?.getAttribute('data-card')).toBe('upcoming')
     expect(host.textContent).toContain('暂无排期')
+    // 未来态没有预期也要有「前值」，不再是一张空页。
+    expect(host.textContent).toContain('前值')
+    expect(host.textContent).toContain('暂无预期')
+    expect(host.textContent).toContain('3.8%')
     const prevButton = (): HTMLButtonElement => [...host.querySelectorAll('.mk-nav button')][0] as HTMLButtonElement
     await act(async () => { prevButton().click() })
     expect(host.querySelector('.mk-card')?.getAttribute('data-card')).toBe('released')
@@ -59,7 +63,22 @@ describe('丑牛工作台 · 核心指标轮播卡', () => {
     }))
     const host = await mount(facts)
     expect(host.querySelector('.mk-card')?.getAttribute('data-card')).toBe('upcoming')
-    expect(host.textContent).toContain('共识 3.2%')
+    expect(host.textContent).toContain('预期')
+    expect(host.textContent).toContain('3.2%')
+    expect(host.textContent).toContain('盘口')
+    expect(host.textContent).toContain('约 3.1%')
+    expect(host.textContent).toContain('前值')
     expect(host.textContent).toContain('有盘 · 有预期')
+  })
+
+  it('未来态没有任何可看内容时退回最近的过去态，不摆空翻页', async () => {
+    const host = await mount(baseFacts.map((fact) => ({
+      ...fact,
+      state: 'missing-current' as const,
+      value: undefined,
+      gap: { missing: { reason: 'source-no-value' as const } }
+    })))
+    expect(host.querySelector('.mk-nav')).toBeNull()
+    expect(host.querySelector('.mk-card')?.getAttribute('data-card')).toBe('released')
   })
 })

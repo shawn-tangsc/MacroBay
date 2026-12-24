@@ -142,7 +142,18 @@ function Carousel(input: CardInput): React.ReactElement {
   const daysSinceLatest = daysSinceLatestRelease(input)
   const recentlyReleased = daysSinceLatest !== undefined &&
     daysSinceLatest >= 0 && daysSinceLatest < clockCardGeometry.pastHoldDays
-  const pastIsTheDefault = loaded && noMarketExpectations(input) && pastHasDataIn(input) && recentlyReleased
+  const pastHasData = pastHasDataIn(input)
+  /**
+   * 未来态有「排期 / 预期 / 前值（最新一期实际值）」任一项就正常展示；
+   * 全都拿不到时（用户 2026-12-25）才退回离现在最近的过去态。
+   */
+  const nextHasSchedule = group.rows.some((row) => input.byKey.get(row.metricKey)?.next !== undefined)
+  const futureHasContent = nextHasSchedule || group.rows.some((row) => {
+    const fact = input.byKey.get(row.metricKey)
+    return fact?.value !== undefined || fact?.next?.expected !== undefined || fact?.next?.expectedState === 'unreadable'
+  })
+  const onlyPast = loaded && !futureHasContent && pastHasData
+  const pastIsTheDefault = loaded && (onlyPast || (noMarketExpectations(input) && pastHasData && recentlyReleased))
   /**
    * **只定一次**（用户 2026-11-26）：数据到了才定，定了就不再自动改——
    * 读者自己翻过去之后，数据刷新也不许把他翻的那页抢回来。
@@ -152,7 +163,7 @@ function Carousel(input: CardInput): React.ReactElement {
     setPage(pastIsTheDefault ? 'past' : 'next')
   }, [page, loaded, pastIsTheDefault])
   // 定下来之前先按判据画同一页：数据到位那一帧不会先闪一下另一页。
-  const shownPage = page ?? (pastIsTheDefault ? 'past' : 'next')
+  const shownPage = onlyPast ? 'past' : (page ?? (pastIsTheDefault ? 'past' : 'next'))
   const move = (next: 'past' | 'next'): void => setPage(next)
   /**
    * **上一期那张卡有没有数据**决定能不能翻过去（用户 2026-11-19）：
@@ -160,12 +171,11 @@ function Carousel(input: CardInput): React.ReactElement {
    *
    * 不按「整体有没有可翻的期次」判：那是另一件事，而且会多出「箭头不渲染」这第三种形态。
    */
-  const pastHasData = pastHasDataIn(input)
   /**
-   * 下一期那页即使没有排期也有内容（「下次发布 · 暂无排期」与「本期暂无预期」），
-   * 所以右箭头**始终可点**——否则没有未来排期时会被卡在已发布页翻不回来（用户 2026-12-25）。
+   * 只有一页（没有未来排期）时不摆翻页入口；有排期时右箭头**始终可点**——
+   * 未来页即便没有预期也还有「下次发布 period · date」，不能因为缺预期就翻不过去。
    */
-  const nav = (
+  const nav = onlyPast ? undefined : (
     <span className="mk-nav">
       <IconButton ariaLabelKey="mk.carousel.prev" icon={ChevronLeft} size="sm" variant="plain"
         resolveText={input.resolveKey} disabled={!pastHasData} onSelect={() => move('past')} />
@@ -178,8 +188,8 @@ function Carousel(input: CardInput): React.ReactElement {
       aria-label={group.title}
       onKeyDown={(event) => {
         // 只处理左右键；不拦其它键，输入框里的左右键仍归输入框。
-        if (event.key === 'ArrowLeft') { event.preventDefault(); if (pastHasData) move('past') }
-        if (event.key === 'ArrowRight') { event.preventDefault(); move('next') }
+        if (event.key === 'ArrowLeft') { event.preventDefault(); if (!onlyPast && pastHasData) move('past') }
+        if (event.key === 'ArrowRight') { event.preventDefault(); if (!onlyPast) move('next') }
       }}>
       {/* 一刻只挂一页：屏幕阅读器不该把看不见的那页也读一遍。 */}
       {shownPage === 'past'
@@ -286,15 +296,8 @@ function NextCard(input: CardInput): React.ReactElement {
   // 三种「这一格没有数」**不许互相冒充**：
   // - 还没读完（`facts` 缺席）→ 什么都不写；
   // - 整次读取失败 → 「暂时读不到」；
-  // - 读到了、这一期确实没盘 → 「本期暂无预期（盘未开）」。
-  // 之前四行全缺一律写成最后那句，于是读失败也显示「盘未开」——市场开着，卡说没开。
+  // - 读到了、这一期确实没预期 → 逐行写「暂无预期」，同时**仍显示前值**，不再把整页折成一句空话。
   const unreadable = input.unreadable === true
-  // 四行全都没有预期：只剩一句「本期暂无预期（盘未开）」——写「另 4 项」会暗示还有别的内容。
-  // 一到三行缺：逐行写「暂无预期」，不折叠（折叠会把「少数有值」也一起藏掉）。
-  // 但只要有哪一格的**原因是读不到**，就逐行画：那一格要写「暂时读不到」，不能被一句「盘未开」盖住。
-  // 判据与「默认开哪一页」共用 `noMarketExpectations`，两处不各写一份。
-  const collapse = noMarketExpectations(input)
-  const shown = collapse ? [] : rows
   const market = rows.some((entry) => entry.fact?.next?.expected?.provenance === 'market-implied')
   const survey = rows.some((entry) => entry.fact?.next?.surveyExpected !== undefined)
   const volume = rows.map((entry) => entry.fact?.next?.expected?.marketVolume).find((entry) => entry !== undefined)
@@ -320,31 +323,58 @@ function NextCard(input: CardInput): React.ReactElement {
         ? <div className="mk-card__empty">{text.cardStates.readFailed}</div>
         : !loaded
           ? <div className="mk-card__empty"><LoadingState label={text.cardFace.loading} minHeight={0} /></div>
-          : collapse
-            // 整页只剩一句话：它在卡片里水平+垂直居中，否则贴着左上角，看着像没加载完。
-            ? <div className="mk-card__empty">{text.cardFace.expectedAllMissing}</div>
-            : <div className="mk-rows">
-              {shown.map((entry) => (
-                <div className="mk-vrow" key={entry.row.metricKey}>
+          : <div className="mk-rows">
+            {rows.map((entry) => {
+              const surveyExpected = entry.fact?.next?.surveyExpected
+              const marketExpected = entry.fact?.next?.expected?.provenance === 'market-implied'
+                ? entry.fact.next.expected : undefined
+              const noExpected = surveyExpected === undefined && entry.fact?.next?.expected === undefined
+              return (
+                <div className="mk-vrow mk-vrow--next" key={entry.row.metricKey}>
                   <dt>{entry.row.label}</dt>
-                  <dd {...(entry.fact?.next?.expected === undefined ? { 'data-na': 'true' } : {})}>
-                    {expectedValueCell(entry.fact, entry.row, text)}
-                  </dd>
-                  <span className="mk-chipwrap">
-                    {entry.fact?.next?.expected?.provenance === 'market-implied' && entry.fact.next.surveyExpected !== undefined
-                      ? <span className="mk-vrow__alt">{text.cardFace.surveyConsensus.replace('{value}', formatValue(entry.fact.next.surveyExpected.value, entry.row.kind))}</span>
+                  <dd className="mk-vrow__expect" {...(noExpected ? { 'data-na': 'true' } : {})}>
+                    {surveyExpected === undefined
+                      ? (
+                        <span className="mk-vrow__line">
+                          {entry.fact?.next?.expected === undefined
+                            ? expectedValueCell(entry.fact, entry.row, text)
+                            : <><span className="mk-vrow__lbl">{text.cardFace.expectedLabel}</span>{expectedValueCell(entry.fact, entry.row, text)}</>}
+                        </span>
+                      )
+                      : (
+                        <span className="mk-vrow__line">
+                          <span className="mk-vrow__lbl">{text.cardFace.expectedLabel}</span>
+                          <span className="mk-vrow__main">{formatValue(surveyExpected.value, entry.row.kind)}</span>
+                        </span>
+                      )}
+                    {surveyExpected !== undefined && marketExpected !== undefined
+                      ? <span className="mk-vrow__line mk-vrow__line--sub">
+                        <span className="mk-vrow__lbl">{text.cardFace.marketLabel}</span>{expectedValueCell(entry.fact, entry.row, text)}
+                      </span>
                       : null}
+                  </dd>
+                  <span className="mk-chipwrap mk-chipwrap--prev">
+                    <span className="mk-vrow__lbl">{text.cardFace.previousLabel}</span>
+                    <span className="mk-vrow__prev">{previousValueText(entry.fact, entry.row, text)}</span>
                   </span>
                 </div>
-              ))}
-            </div>}
+              )
+            })}
+          </div>}
       <div className="mk-card__foot">
-        {collapse || unreadable || !loaded
+        {unreadable || !loaded
           ? null
           : <span>{stateLine({ rows, text, timeZone, market, survey, volume, observedAt })}</span>}
       </div>
     </article>
   )
+}
+
+/** 未来态的「前值」：最新一期已发布的实际值；没有就写未提供（不拿上一期或预期顶）。 */
+function previousValueText(fact: MacroIndicatorCardFact | undefined, row: IndicatorRow,
+  text: MacroIndicatorCardsText): string {
+  return fact?.state === 'provided' && fact.value !== undefined
+    ? formatValue(fact.value, row.kind) : text.cardStates.notAvailable
 }
 
 /**

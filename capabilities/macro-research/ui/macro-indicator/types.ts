@@ -21,7 +21,7 @@ export type MacroIndicatorCardsText = Readonly<{
     | 'whenPublished' | 'whenNext' | 'noSchedule' | 'sourceLine'
     | 'chipUp' | 'chipDown' | 'chipFlat'
     | 'expectedMissing' | 'expectedState' | 'stateMarket' | 'stateProvider' | 'stateBoth' | 'stateNoSchedule'
-    | 'surveyConsensus'
+    | 'expectedLabel' | 'previousLabel' | 'marketLabel'
     | 'approx' | 'volume' | 'observed' | 'updatedAt' | 'beforeRelease'
     | 'expectedAllMissing' | 'loading' | 'marketLinkAria',
     string

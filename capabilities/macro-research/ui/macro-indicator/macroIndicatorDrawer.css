@@ -473,7 +473,14 @@ button.mk-minical__day:focus-visible { outline: 2px solid var(--accent); outline
 .mk-vrow__link:hover { color: var(--text-strong); }
 .mk-vrow__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 .mk-chipwrap { justify-self: end; }
-.mk-vrow__alt { font-size: var(--font-meta); font-weight: 400; color: var(--muted); white-space: nowrap; }
+.mk-vrow--next { align-items: center; }
+.mk-vrow__expect { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+.mk-vrow__line { display: flex; align-items: baseline; justify-content: flex-end; gap: 5px; white-space: nowrap; }
+.mk-vrow__line--sub { font-size: var(--font-meta); font-weight: 400; color: var(--muted); }
+.mk-vrow__lbl { font-size: var(--font-meta); font-weight: 400; color: var(--muted); flex: none; }
+.mk-vrow__main { font-weight: 600; font-variant-numeric: tabular-nums; }
+.mk-vrow__prev { font-size: var(--font-meta); font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mk-chipwrap--prev { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
 .mk-chip { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 999px; font-size: var(--font-meta); font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; }
 .mk-chip--up { background: var(--caution); border: 1px solid var(--caution); color: var(--bg); font-weight: 600; }
 .mk-chip--down { background: var(--info); border: 1px solid var(--info); color: var(--bg); font-weight: 600; }
