@@ -10,6 +10,8 @@ import {
   type NewsRoundInvokeText
 } from './newsInterpretationRoundsRun'
 import type { NewsReadingHistoryLookup } from './newsReadingBaseline'
+import type { NewsHistoryLookup } from './newsHistoryBm25'
+import type { NewsInterestProfile } from '../store/newsInterestProfileStore'
 import { analysisToolBudgetPolicy } from '@platform/ai/analysis-run'
 import type { SourceCatalogReader } from '@capabilities/data-sources'
 
@@ -55,6 +57,10 @@ export async function newsRoundsWiringOf(input: Readonly<{
   recordNewsHandoff?: (input: import('./monkeyHandoffWrite').NewsHandoffWriteInput) => Promise<void> | void
   /** 丑牛 event-watch 公开读口 `queryMacroReleases`（跨源同题候选）：缺省＝没有候选，题面要求留空。 */
   queryMacroReleases?: NewsMacroReleaseLookup
+  /** 关注画像读口（r57 P1-3）：启用且 topics 非空时第一问多问一行；缺省/空 = 与现状字节一致。 */
+  readInterestProfile?: () => NewsInterestProfile
+  /** BM25 历史背景检索（r57 P1-2）：只注入判读题面背景区块。 */
+  newsHistoryLookup?: NewsHistoryLookup
   /** 本地只做翻译后，申猴要读原文做第一问评分与事实摘取：按 itemId 取正文文本。 */
   readArticleText?: (itemId: string) => string | undefined
   /** 装配注入的合并词表（读数题面用）；缺省只按裸标识符显示。 */
@@ -103,6 +109,8 @@ export async function newsRoundsWiringOf(input: Readonly<{
         ...(input.recordNewsEventKind === undefined ? {} : { recordNewsEventKind: input.recordNewsEventKind }),
         ...(input.recordNewsHandoff === undefined ? {} : { recordNewsHandoff: input.recordNewsHandoff }),
         ...(input.queryMacroReleases === undefined ? {} : { queryMacroReleases: input.queryMacroReleases }),
+        ...(input.readInterestProfile === undefined ? {} : { readInterestProfile: input.readInterestProfile }),
+        ...(input.newsHistoryLookup === undefined ? {} : { newsHistoryLookup: input.newsHistoryLookup }),
         ...(publishedAt === undefined ? {} : { publishedAt }),
         ...(articleText === undefined ? {} : { articleText }),
         ...(input.signal === undefined ? {} : { signal: input.signal }),

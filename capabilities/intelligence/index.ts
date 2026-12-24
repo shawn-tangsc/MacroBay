@@ -187,7 +187,12 @@ export * from './contracts/newsDeepReviewPackage'
 export * from './contracts/newsEventKindLabels'
 export * from './contracts/intelligenceEvents'
 export * from './contracts/monkeyHandoff'
+export * from './contracts/intelligenceProfiles'
 export * from './contracts/intelligenceQueryContracts'
+export {
+  createNewsInterestProfileStore, newsInterestProfilePolicy, normalizeInterestTopics, normalizeInterestThreshold,
+  isNewsInterestProfileActive, EMPTY_NEWS_INTEREST_PROFILE, type NewsInterestProfile, type NewsInterestProfileStore
+} from './store/newsInterestProfileStore'
 export { newsQualityCriteria } from './contracts/newsQualityCriteria'
 export { newsBudgetLimits } from './contracts/newsBudgetLimits'
 export type { NewsQualityLanguage } from './contracts/newsQualityCriteria'

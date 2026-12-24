@@ -17,10 +17,27 @@ import { deservesPush, type NewsMagnitude } from '../news-sentiment/newsSentimen
 
 export type NewsPushGateDecision =
   | Readonly<{ push: true }>
-  | Readonly<{ push: false; reason: 'magnitude-absent' | 'gate-not-met' }>
+  | Readonly<{ push: false; reason: 'magnitude-absent' | 'gate-not-met' | 'interest-below-threshold' }>
 
-export function newsPushGateOf(parts: NewsMagnitude | undefined): NewsPushGateDecision {
-  if (deservesPush(parts)) return { push: true }
+/**
+ * 关注相关度过滤（r57 P1-3，2026-12-25）：只在关注画像启用且本条第 0–10 相关度已判出、
+ * 且小于关注门槛时不推（`interest-below-threshold`）；相关度未判（缺席）按现有门槛照常推。
+ * **与量级/敏感度正交**：不改分数、不改量级、不改 event/lead 门槛；
+ * 手动按条解读（`news.manual`）不走这里的量级闸、也不走关注门槛。
+ */
+export function newsPushGateOf(
+  parts: NewsMagnitude | undefined,
+  interest?: Readonly<{ relevance?: number; threshold?: number }>
+): NewsPushGateDecision {
+  if (deservesPush(parts)) {
+    if (interest !== undefined
+      && typeof interest.relevance === 'number' && Number.isFinite(interest.relevance)
+      && typeof interest.threshold === 'number' && Number.isFinite(interest.threshold)
+      && interest.relevance < interest.threshold) {
+      return { push: false, reason: 'interest-below-threshold' }
+    }
+    return { push: true }
+  }
   // 量级是 1–10 的整数（字段契约，不是阈值）：越界/非整数＝不知道，不是「不够格」。
   const value = parts?.magnitude
   const known = typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 10

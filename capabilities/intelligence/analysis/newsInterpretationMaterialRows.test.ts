@@ -141,4 +141,20 @@ describe('confirmation 确认状态落判读素材（E1，2026-12-24）', () => 
     const rows = newsInterpretationMaterialRowsOf(record as never, at)
     expect(rows.some(row => row.field === 'confirmation')).toBe(false)
   })
+
+describe('关注相关度字段 interest_relevance（r57 P1-3）', () => {
+  it('闭集里有 interest_relevance（number）；magnitude 带 interestRelevance 才写行，缺席不写（不补 0）', () => {
+    expect(newsMaterialFieldOf('interest_relevance')).toMatchObject({ kind: 'number' })
+    const withInterest = newsInterpretationMaterialRowsOf(
+      { ...record, magnitude: { interestRelevance: 7 } } as never, at
+    )
+    const row = withInterest.find((entry) => entry.field === 'interest_relevance')
+    expect(row).toMatchObject({ field: 'interest_relevance', source: 'interpretation', numValue: 7 })
+    const without = newsInterpretationMaterialRowsOf(
+      { ...record, magnitude: { interestRelevance: undefined } } as never, at
+    )
+    expect(without.some((entry) => entry.field === 'interest_relevance')).toBe(false)
+  })
+})
+
 })

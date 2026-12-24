@@ -156,6 +156,10 @@ export type AnalysisRuntimeDeps = Readonly<{
   queryMacroReleases?: (input: Readonly<{ from: string; to: string; asOf: string; locale?: 'zh' | 'en' }>) => Promise<unknown>
   /** 本地只做翻译后，申猴第一问评分/第 2 问事实要读回正文：按 itemId 取新闻正文文本；缺席则只给标题与摘录。 */
   newsBodyOf?: (itemId: string) => string | undefined
+  /** 关注画像读口（r57 P1-3）：第一问/推送共用；缺省或 topics 空 = 与现状字节一致。 */
+  readInterestProfile?: () => import('@capabilities/intelligence').NewsInterestProfile
+  /** BM25 历史背景检索（r57 P1-2）：只注入判读题面背景区块；缺省/无命中不注。 */
+  newsHistoryLookup?: import('@capabilities/intelligence').NewsHistoryLookup
   /** 结论推送的留痕出口；缺省写 `MI_ANALYSIS_CONCLUSION_PUSH_*` marker（见 `defaultPushDiagnostic`）。 */
   logPushDiagnostic?: (entry: Readonly<{ marker: string; runId: string; stage: string; reason?: string; error?: string }>) => void
   /**

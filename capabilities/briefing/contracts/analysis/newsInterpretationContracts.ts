@@ -79,6 +79,8 @@ export type NewsInterpretationMagnitude = Readonly<{
   s5Reason?: string
   /** 第一问顺手判出的 13 类事件类（S4，2026-12-24）：只作分类与交接候选输入，不进分数。 */
   eventKind?: string
+  /** 关注相关度 0–10（r57 P1-3，2026-12-25）：仅关注画像启用时第一问给出；缺席 = 未判/未启用，不补 0。 */
+  interestRelevance?: number
 }>
 
 /** 申猴对这条新闻的确认状态（E1，2026-12-24）：原值三态，缺席 = 未判。 */

@@ -168,7 +168,11 @@ export function createAnalysisRuntime(
       const dshRole = analysisRoleForTrigger(runRecord.triggerKey, runRecord.moduleId ?? null)
       const isSessionOpenRun = dshRole?.zodiacKey === 'scheduledOpen'
       const isCalendarEventRun = dshRole?.zodiacKey === 'macro-calendar' || dshRole?.zodiacKey === 'calendarBroadcast'
-      const sessionProfileId = sessionProfileIdForRun({ triggerKey: runRecord.triggerKey, zodiacKey: dshRole?.zodiacKey })
+      const sessionProfileId = sessionProfileIdForRun({
+        triggerKey: runRecord.triggerKey,
+        zodiacKey: dshRole?.zodiacKey,
+        moduleId: runRecord.moduleId ?? null
+      })
       const isDialogueRun = sessionProfileId !== undefined
       const lineContext: AnalysisLineContext = {
         timeZone: deps.timeZone(),
@@ -240,6 +244,8 @@ export function createAnalysisRuntime(
         ...(deps.recordNewsEventKind === undefined ? {} : { recordNewsEventKind: deps.recordNewsEventKind }),
         ...(deps.recordNewsHandoff === undefined ? {} : { recordNewsHandoff: deps.recordNewsHandoff }),
         ...(deps.queryMacroReleases === undefined ? {} : { queryMacroReleases: deps.queryMacroReleases }),
+        ...(deps.readInterestProfile === undefined ? {} : { readInterestProfile: deps.readInterestProfile }),
+        ...(deps.newsHistoryLookup === undefined ? {} : { newsHistoryLookup: deps.newsHistoryLookup }),
         ...(deps.newsBodyOf === undefined ? {} : { readArticleText: deps.newsBodyOf }),
         timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs,
         signal
@@ -453,6 +459,7 @@ export function createAnalysisRuntime(
         ...(deps.notifyNewsArrivalFromMaterials === undefined ? {} : { notifyNewsArrivalFromMaterials: deps.notifyNewsArrivalFromMaterials }),
         ...(deps.notifyAnalysisConclusion === undefined ? {} : { notifyAnalysisConclusion: deps.notifyAnalysisConclusion }),
         ...(deps.newsPushMagnitudeOf === undefined ? {} : { newsPushMagnitudeOf: deps.newsPushMagnitudeOf }),
+        ...(deps.readInterestProfile === undefined ? {} : { readInterestProfile: deps.readInterestProfile }),
         logPushDiagnostic: deps.logPushDiagnostic ?? defaultPushDiagnostic
       })
     }

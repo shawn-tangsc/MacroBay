@@ -49,6 +49,8 @@ export function newsInterpretationMaterialRowsOf(
     // （读口按写入时刻先后合并，后写的 interpretation 行生效）。
     pushText('event_kind', magnitude.eventKind)
     pushNum('magnitude', magnitude.magnitude)
+    // 关注相关度（r57 P1-3）：仅画像启用时第一问给出；缺席不写行（不补 0）。
+    pushNum('interest_relevance', magnitude.interestRelevance)
     pushNum('magnitude_score', magnitude.score)
     pushNum('magnitude_s1', magnitude.s1)
     pushNum('magnitude_s2', magnitude.s2)

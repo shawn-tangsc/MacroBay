@@ -115,6 +115,13 @@ export {
   type ReadingCheckFact
 } from './newsReadingCheck'
 export { createNewsReadingHistoryLookup } from './newsReadingHistoryStore'
+export { NEWS_ANALYSIS_BODY_BUDGET, NEWS_ENRICH_BODY_BUDGET, NEWS_BODY_SAMPLE_HEAD_RATIO, NEWS_BODY_SAMPLE_MIDDLE_RATIO, sampleNewsBody, sliceNewsBodyHead } from './newsBodySampling'
+export {
+  NEWS_HISTORY_TOP_K, NEWS_HISTORY_RETENTION_MS, NEWS_HISTORY_BACKGROUND_HEADING,
+  tokenizeNewsText, buildNewsHistoryIndex, searchNewsHistory, newsHistoryBackgroundBlock,
+  normalizeNewsHistoryUrl, createNewsHistoryBm25Lookup,
+  type NewsHistoryDoc, type NewsHistoryHit, type NewsHistoryQuery, type NewsHistoryLookup, type NewsHistoryIndex
+} from './newsHistoryBm25'
 export { readingValueText } from './newsReadingValueText'
 export { intelligenceAnalysisVocabulary } from './analysisVocabulary'
 export {

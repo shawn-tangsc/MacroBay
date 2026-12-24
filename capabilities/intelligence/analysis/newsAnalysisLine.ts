@@ -93,6 +93,8 @@ export type NewsAnalysisPersistDeps = Readonly<{
     bodyByLanguage?: Readonly<Record<'zh-CN' | 'en-US', string>>
   }>) => Promise<Readonly<{ state: 'pushed' } | { state: 'skipped'; reason: string } | { state: 'failed'; reason: string }> | void>
   newsPushMagnitudeOf?: (input: Readonly<{ eventGroupId: string; itemId?: string }>) => NewsMagnitude | undefined
+  /** 关注画像读口（r57 P1-3）：只用于新闻推送的关注门槛；缺省/关闭/空 = 与现状一致。 */
+  readInterestProfile?: () => import('../store/newsInterestProfileStore').NewsInterestProfile
   logPushDiagnostic?: (entry: Readonly<{ marker: string; runId: string; stage: string; reason?: string; error?: string }>) => void
 }>
 
@@ -312,9 +314,16 @@ export function createNewsAnalysisLine(options: NewsAnalysisLineOptions): NewsAn
      * 读者自己点名要这一条，量级不够不该把结果吞掉。notifier 自己的去重/日上限/免打扰照旧。
      */
     // 权重评分（2026-12-16）：新判读用申猴第一问自己打出的量级；旧路径/缺省才回落评分库读口。
+    const interestProfile = deps.readInterestProfile?.()
+    const interestGate = interestProfile !== undefined && interestProfile.enabled === true && interestProfile.topics.length > 0
+      ? { relevance: body.magnitude?.interestRelevance, threshold: interestProfile.threshold }
+      : undefined
     const pushGate = run.triggerKey === 'news.manual'
       ? { push: true as const }
-      : newsPushGateOf(body.magnitude ?? deps.newsPushMagnitudeOf?.({ eventGroupId: run.eventGroupId, itemId }))
+      : newsPushGateOf(
+          body.magnitude ?? deps.newsPushMagnitudeOf?.({ eventGroupId: run.eventGroupId, itemId }),
+          interestGate
+        )
     if (!pushGate.push) {
       deps.logPushDiagnostic?.({
         marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED',

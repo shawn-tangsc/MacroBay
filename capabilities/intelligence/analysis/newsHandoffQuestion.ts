@@ -1,4 +1,5 @@
 import { NEWS_SENTIMENT_EVENT_KINDS, type NewsSentimentEventKind } from '../schema/newsSentiment'
+import { NEWS_ANALYSIS_BODY_BUDGET, sampleNewsBody } from './newsBodySampling'
 
 /**
  * 突发交接判定题面（A7 / S2，2026-12-24）：只对候选新闻跑，一条最多 +1 次调用。
@@ -102,7 +103,7 @@ export function newsHandoffQuestion(input: Readonly<{
     ]),
     ...(input.articleText === undefined || input.articleText.trim().length === 0
       ? []
-      : [`新闻正文：\n${input.articleText.slice(0, 4000)}`]),
+      : [`新闻正文：\n${sampleNewsBody(input.articleText, NEWS_ANALYSIS_BODY_BUDGET)}`]),
     ...(peers.length === 0
       ? []
       : [

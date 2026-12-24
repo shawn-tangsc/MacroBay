@@ -1,4 +1,5 @@
 import { newsAudienceTextOf } from '@capabilities/briefing/browser'
+import { NEWS_ANALYSIS_BODY_BUDGET, sampleNewsBody } from './newsBodySampling'
 import { newsInterpretationSectionTitles, renderNewsInterpretationText } from './newsInterpretationTemplate'
 
 /**
@@ -34,6 +35,8 @@ export type NewsRoundQuestions = Readonly<{
   deepReview: string
   /** 第 7 问：经济影响（用户 2026-12-13）——涉及多少钱、影响谁的账本、持续多久。 */
   economicImpact: string
+  /** BM25 历史背景区块（r57 P1-2）：只作背景、不是本次证据；无结果不传。 */
+  historyBackground?: string
 }>
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
@@ -67,11 +70,13 @@ export function newsRoundQuestions(input: Readonly<{
   newsUrl?: string
   /** 新闻正文：本地只做翻译后，申猴自己读原文写事实；缺省时退回标题与摘要。 */
   articleText?: string
+  /** 历史背景区块（r57 P1-2）：「只作背景，不是本次证据」，无命中不传。 */
+  historyBackground?: string
 }>): NewsRoundQuestions {
   const factsContext = input.factSummary === undefined
     ? (input.articleText === undefined || input.articleText.trim().length === 0
         ? `这条新闻的标题是：${input.title}`
-        : `这条新闻的标题是：${input.title}\n正文：\n${input.articleText.slice(0, 4000)}`)
+        : `这条新闻的标题是：${input.title}\n正文：\n${sampleNewsBody(input.articleText, NEWS_ANALYSIS_BODY_BUDGET)}`)
     : [
         `已知关于这条新闻的事实：${input.factSummary.facts}`,
         ...(input.factSummary.quotes.length === 0 ? [] : [`原文引句：${input.factSummary.quotes.join(' / ')}`])
@@ -84,6 +89,9 @@ export function newsRoundQuestions(input: Readonly<{
       '用一句话说清发生了什么：谁、做了什么、哪家说的。120 字以内，只陈述事实，不评价、不预测。',
       `标题是「${input.title}」——标题已经说过的内容不要复述，只补它没说的信息；正文里没有新信息就只回「没有补充」。`,
       // 只有标题时：先去读原文，读不到才只依据标题，并说清这一点——不许拿标题硬编。
+      ...(input.historyBackground === undefined || input.historyBackground.trim().length === 0
+        ? []
+        : ['', input.historyBackground]),
       ...(input.bodyMissing === true
         ? [
             `**这次只有标题、没有正文**（itemId：${input.itemId ?? '未知'}）。按三级兜底办，不许拿标题硬编：`,
@@ -141,7 +149,10 @@ export function newsRoundQuestions(input: Readonly<{
       '③ 谁受益：**点名那群人**，再用一句话说清受益在哪；同一群人既损又受益就两边都写，并说清哪一头更大。',
       '某一项真的没有就说「无」，**不许编一群人凑数**；不许写「投资者」「市场」这种泛指，不许写方向（偏多/偏空/中性）。',
       '格式示例：ETH 合约短线客 | ETH 永续多头，资金费率转负后账面承压 | 做市商，价差扩大，接货成本更低'
-    ].join('\n')
+    ].join('\n'),
+    ...(input.historyBackground === undefined || input.historyBackground.trim().length === 0
+      ? {}
+      : { historyBackground: input.historyBackground })
   }
 }
 
@@ -345,7 +356,10 @@ export function newsCombinedQuestion(questions: NewsRoundQuestions): string {
     `2) ${questions.market}`,
     `3) ${questions.readings}`,
     `4) ${questions.invalidation}`,
-    `5) ${questions.audience}`
+    `5) ${questions.audience}`,
+    ...(questions.historyBackground === undefined || questions.historyBackground.trim().length === 0
+      ? []
+      : ['', questions.historyBackground])
   ].join('\n\n')
 }
 

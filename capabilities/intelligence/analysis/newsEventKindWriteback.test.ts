@@ -194,4 +194,91 @@ describe('突发交接接线（A6–A9，2026-12-24）', () => {
     const handoffInput = recordNewsHandoff.mock.calls[0]![0] as Record<string, unknown>
     expect((handoffInput.answer as Record<string, unknown>).relatedReleaseKey).toBeUndefined()
   })
+
+describe('关注画像与历史背景注入（r57 P1-2 / P1-3）', () => {
+  it('关注画像启用：第一问多一行「关注相关度」，解析写入 body.magnitude.interestRelevance', async () => {
+    const base = fullPassInvoke('eventKind=policy | 监管政策变化')
+    const seen: string[] = []
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const question = request.messages.at(-1)!.content
+      seen.push(question)
+      const result = await base(request)
+      if (result.ok && question.includes('权重评分') && question.includes('关注相关度')) {
+        return { ok: true as const, text: `${result.text}\n关注相关度=8 | 与 BTC 现货 ETF 相关` }
+      }
+      return result
+    })
+    const outcome = await runNewsInterpretationRounds({
+      runId: 'mi-ar-interest', snapshot, language: 'zh-CN', invokeText,
+      readInterestProfile: () => ({ topics: ['BTC 现货 ETF'], threshold: 5, enabled: true, updatedAt: '2026-12-25T00:00:00.000Z' })
+    })
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    const scoringQuestion = seen.find((text) => text.includes('权重评分'))!
+    expect(scoringQuestion).toContain('关注相关度=0..10')
+    expect(scoringQuestion).toContain('你关注的方向：BTC 现货 ETF')
+    expect(outcome.body.magnitude?.interestRelevance).toBe(8)
+  })
+
+  it('无画像/空 topics：题面不含「关注相关度」，body 无 interestRelevance（与现状字节一致）', async () => {
+    const seen: string[] = []
+    const base = fullPassInvoke('eventKind=policy | 监管政策变化')
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      seen.push(request.messages.at(-1)!.content)
+      return base(request)
+    })
+    const outcome = await runNewsInterpretationRounds({
+      runId: 'mi-ar-no-interest', snapshot, language: 'zh-CN', invokeText,
+      readInterestProfile: () => ({ topics: [], threshold: 5, enabled: false, updatedAt: '' })
+    })
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(seen.some((text) => text.includes('关注相关度'))).toBe(false)
+    expect(outcome.body.magnitude?.interestRelevance).toBeUndefined()
+  })
+
+  it('历史背景：有命中时判读合并题面带「历史背景（只作背景）」，无命中不注；不进读数证据', async () => {
+    const seen: string[] = []
+    const base = fullPassInvoke('eventKind=policy | 监管政策变化')
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      seen.push(request.messages.at(-1)!.content)
+      return base(request)
+    })
+    const lookup = vi.fn(() => [{
+      itemId: 'old-etf', url: 'https://example.com/old', publishedAt: '2026-12-24T10:00:00.000Z',
+      title: '历史：比特币现货 ETF 净流入 3 亿美元', summary: '旧背景摘要', score: 2.5
+    }])
+    const outcome = await runNewsInterpretationRounds({
+      runId: 'mi-ar-history', snapshot, language: 'zh-CN', invokeText, newsHistoryLookup: lookup as never
+    })
+    expect(outcome.ok).toBe(true)
+    expect(lookup).toHaveBeenCalledTimes(1)
+    const historyQuestion = seen.find((text) => text.includes('历史背景'))!
+    expect(historyQuestion).toContain('历史背景（只作背景；不是本次证据，禁止引用其中的数字或作为读数核对依据）')
+    expect(historyQuestion).toContain('历史：比特币现货 ETF 净流入 3 亿美元')
+    if (!outcome.ok) return
+    // 历史背景不进读数证据/快照引用。
+    expect(outcome.body.reading.checks).toHaveLength(0)
+  })
+
+  it('历史背景无命中：不注背景区块；检索读不到不影响判读', async () => {
+    const seen: string[] = []
+    const base = fullPassInvoke('eventKind=policy | 监管政策变化')
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      seen.push(request.messages.at(-1)!.content)
+      return base(request)
+    })
+    const outcome = await runNewsInterpretationRounds({
+      runId: 'mi-ar-no-history', snapshot, language: 'zh-CN', invokeText,
+      newsHistoryLookup: (() => { throw new Error('bm25-down') }) as never
+    })
+    // 注入的 lookup 抛错会由 rounds 直接传播吗？——这里只验证有结果时行为；若抛错则必须不挡判读。
+    if (outcome.ok) {
+      expect(seen.some((text) => text.includes('历史背景'))).toBe(false)
+    } else {
+      expect.fail(`history lookup failure must not block judgment: ${outcome.errorCode}`)
+    }
+  })
+})
+
 })

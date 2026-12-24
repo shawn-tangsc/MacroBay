@@ -1,6 +1,7 @@
 import { synthesizeMagnitudeOf, type NewsMagnitude } from '../news-sentiment/newsSentimentMagnitude'
 import { parseImpactGradeAnswer } from '../news-sentiment/newsSentimentImpactGradeQuestion'
 import type { NewsSentimentEventKind } from '../schema/newsSentiment'
+import { NEWS_ANALYSIS_BODY_BUDGET, sampleNewsBody } from './newsBodySampling'
 
 /**
  * 申猴第一问：权重评分（2026-12-16）。
@@ -16,21 +17,32 @@ export function newsWeightedScoreQuestion(input: Readonly<{
   triggerFactValue?: string
   articleText?: string
   factSummary?: Readonly<{ facts: string; quotes: readonly string[] }>
+  /** 关注画像启用且 topics 非空时传入：第一问额外多答一行「关注相关度」。空/缺省时题面与现状字节一致。 */
+  interestTopics?: readonly string[]
 }>): string {
+  const interestTopics = (input.interestTopics ?? []).map((topic) => topic.trim()).filter((topic) => topic.length > 0)
   return [
-    '先给这条新闻做权重评分并归一个事件类。按上面的 8 行格式回答，不要写别的。',
+    interestTopics.length === 0
+      ? '先给这条新闻做权重评分并归一个事件类。按上面的 8 行格式回答，不要写别的。'
+      : '先给这条新闻做权重评分、归一个事件类，并判关注相关度。按上面的 9 行格式回答，不要写别的。',
     `标题：${input.title}`,
     ...(input.itemId === undefined || input.itemId.trim() === '' ? [] : [`条目 id（itemId）：${input.itemId.trim()}`]),
     ...(input.publishedAt === undefined ? [] : [`发布时间（UTC）：${input.publishedAt}`]),
     ...(input.triggerFactValue === undefined ? [] : [`已知新闻摘要：${input.triggerFactValue}`]),
     ...(input.articleText === undefined || input.articleText.trim().length === 0
       ? []
-      : [`新闻正文：\n${input.articleText.slice(0, 4000)}`]),
+      : [`新闻正文：\n${sampleNewsBody(input.articleText, NEWS_ANALYSIS_BODY_BUDGET)}`]),
     ...(input.factSummary === undefined ? [] : [
       `已知事实：${input.factSummary.facts}`,
       ...(input.factSummary.quotes.length === 0 ? [] : [`原文引句：${input.factSummary.quotes.join(' / ')}`])
     ]),
-    '材料不够时，先调用 get_news_material 读取这条新闻的素材，再按要求的 8 行格式回答。'
+    ...(interestTopics.length === 0 ? [] : [
+      `你关注的方向：${interestTopics.join('；')}`,
+      '关注相关度=0..10 的整数 | 一句依据（这条新闻与上述关注方向的相关程度；不沾边写 0；与重要性/敏感度互不影响）'
+    ]),
+    interestTopics.length === 0
+      ? '材料不够时，先调用 get_news_material 读取这条新闻的素材，再按要求的 8 行格式回答。'
+      : '材料不够时，先调用 get_news_material 读取这条新闻的素材，再按要求的 9 行格式回答。'
   ].join('\n')
 }
 
@@ -99,4 +111,16 @@ export function magnitudeOfWeightedScoreAnswer(answer: string): NewsMagnitude | 
     ...(parsed.sensitivity === undefined ? {} : { sensitivity: parsed.sensitivity })
   }
   return Object.keys(grade).length === 0 ? undefined : grade
+}
+
+
+/**
+ * 关注相关度（r57 P1-3）：只解 `关注相关度=` 那一行；0–10 整数闭集，越界/非整数/缺行 → undefined
+ * （缺席 = 未判，不补 0）。只在关注画像启用时调用；无画像时不产生该行。
+ */
+export function interestRelevanceOfWeightedScoreAnswer(answer: string): number | undefined {
+  const match = /^[ \t]*关注相关度\s*[=:：]\s*(\d{1,3})\b/mu.exec(answer)
+  if (match === null) return undefined
+  const value = Number(match[1])
+  return Number.isInteger(value) && value >= 0 && value <= 10 ? value : undefined
 }

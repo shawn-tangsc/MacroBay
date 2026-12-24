@@ -30,6 +30,8 @@ const scoringFields = [
   { field: 'fact_text', kind: 'text', label: '事实句' },
   { field: 'fact_quote', kind: 'text', label: '原文引句', multiple: true },
   { field: 'event_kind', kind: 'text', label: '事件类' },
+  // 关注相关度（r57 P1-3）：0–10 整数，仅关注画像启用时第一问给出；缺席 = 未判/未启用，不补 0。
+  { field: 'interest_relevance', kind: 'number', label: '关注相关度' },
   { field: 'entity', kind: 'text', label: '涉及的实体', multiple: true },
   { field: 'magnitude', kind: 'number', label: '量级' },
   // 量级清单四项 + 总分（2026-12-15）：深评与详情页要能逐项看到「这个分怎么算出来的」。

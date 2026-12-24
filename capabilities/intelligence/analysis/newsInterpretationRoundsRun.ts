@@ -8,7 +8,7 @@ import { isMarketReading } from './analysisNewsReadingPredicate'
 import { meetsDeepReviewScore, meetsEnterListScore } from '../news-sentiment/newsSentimentMagnitude'
 import { magnitudeSystemFor } from '../news-sentiment/newsSentimentMagnitudePrompt'
 import {
-  eventKindOfWeightedScoreAnswer, magnitudeOfWeightedScoreAnswer, missingWeightedScoreItems,
+  eventKindOfWeightedScoreAnswer, interestRelevanceOfWeightedScoreAnswer, magnitudeOfWeightedScoreAnswer, missingWeightedScoreItems,
   newsWeightedScoreQuestion, weightedScoreRetryQuestion
 } from './newsWeightedScore'
 import { newsTitleOf } from './newsConclusionCopy'
@@ -21,6 +21,8 @@ import {
 } from './newsHandoffQuestion'
 import type { NewsHandoffWriteInput } from './monkeyHandoffWrite'
 import { MONKEY_HANDOFF_INSTRUMENT_POOL } from '../contracts/monkeyHandoff'
+import { isNewsInterestProfileActive, type NewsInterestProfile } from '../store/newsInterestProfileStore'
+import { newsHistoryBackgroundBlock, type NewsHistoryLookup } from './newsHistoryBm25'
 import { anchorsOf, noteDetachedAnswer } from './newsRoundDetachedNote'
 import {
   newsNoBaselineNoticeOf, newsReadingBaselineLineOf, newsReadingBaselinesHaveComparison, newsReadingBaselinesOf,
@@ -218,6 +220,10 @@ export async function runNewsInterpretationRounds(input: Readonly<{
   signal?: AbortSignal
   /** 装配注入的合并词表；缺省只按裸标识符显示，生产由产品装配注入。 */
   vocabulary?: MarketAnalysisReadableNames
+  /** 关注画像读口（r57 P1-3）：启用且 topics 非空时第一问多问一行「关注相关度」；缺省/空 = 与现状字节一致。 */
+  readInterestProfile?: () => NewsInterestProfile
+  /** BM25 历史背景检索（r57 P1-2）：只进判读题面的背景区块；缺省/无命中不注。 */
+  newsHistoryLookup?: NewsHistoryLookup
 }>): Promise<NewsRoundOutcome> {
   const vocabulary = input.vocabulary ?? emptyAnalysisModelVocabulary
   const facts = (input.snapshot.facts ?? []).filter(fact => fact.evidenceRefId)
@@ -278,7 +284,27 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       ...(input.newsUrl === undefined ? {} : { url: input.newsUrl })
     }))
   }
+  // 关注画像（r57 P1-3）：只在启用且 topics 非空时生效；关闭/空列表时题面与解析字节一致。
+  const interestProfile = input.readInterestProfile?.()
+  const interestTopics = isNewsInterestProfileActive(interestProfile) ? interestProfile.topics : []
+  // 历史背景（r57 P1-2）：只用更早且保留期内的历史；无命中/读不到不注背景，不挡判读。
+  let historyHits: ReturnType<NonNullable<NewsHistoryLookup>> = []
+  if (input.newsHistoryLookup !== undefined) {
+    try {
+      historyHits = input.newsHistoryLookup({
+        text: [title, input.factSummary?.facts ?? '', triggerFact?.subjectLabel ?? ''].join(' '),
+        beforeIso: input.publishedAt ?? input.snapshot.asOf,
+        ...(itemId === undefined ? {} : { excludeItemId: itemId }),
+        ...(input.newsUrl === undefined ? {} : { excludeUrl: input.newsUrl })
+      })
+    } catch {
+      // BM25 历史背景只作背景读物：读不到/抛错 → 空背景，不挡判读（r57 P1-2）。
+      historyHits = []
+    }
+  }
+  const historyBackground = newsHistoryBackgroundBlock(historyHits)
   const questions = newsRoundQuestions({
+    ...(historyBackground === undefined ? {} : { historyBackground }),
     ...(input.factSummary === undefined ? {} : { factSummary: input.factSummary }),
     options,
     title,
@@ -364,7 +390,8 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       ...(input.publishedAt === undefined ? {} : { publishedAt: input.publishedAt }),
       ...(triggerFact?.value === undefined ? {} : { triggerFactValue: String(triggerFact.value) }),
       ...(input.articleText === undefined ? {} : { articleText: input.articleText }),
-      ...(input.factSummary === undefined ? {} : { factSummary: input.factSummary })
+      ...(input.factSummary === undefined ? {} : { factSummary: input.factSummary }),
+      ...(interestTopics.length === 0 ? {} : { interestTopics })
     })
     let scoringAnswer = await ask(scoringContext, calls, undefined,
       magnitudeSystemFor(input.eventKind === undefined ? undefined : eventKindOf(input.eventKind))); calls += 1
@@ -391,6 +418,10 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     }
     const missingAfter = missingWeightedScoreItems(scoringAnswer)
     const magnitude = magnitudeOfWeightedScoreAnswer(scoringAnswer)
+    // 关注相关度（r57 P1-3）：只在画像启用时解析；0–10 整数闭集，缺/越界 = 未判（不补 0）。
+    const interestRelevance = interestTopics.length === 0
+      ? undefined
+      : interestRelevanceOfWeightedScoreAnswer(scoringAnswer)
     const score = magnitude?.score
     if (missingAfter.length > 0) {
       return {
@@ -639,9 +670,13 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       ...(deepReview === undefined ? {} : { deepReview }),
       ...(newsAudienceGroupsEmpty(audienceGroups) ? {} : { audience: audienceGroups }),
       ...(handoffConfirmation === undefined ? {} : { confirmation: handoffConfirmation }),
-      magnitude: scoredEventKind === undefined || magnitude === undefined
+      magnitude: magnitude === undefined
         ? magnitude
-        : { ...magnitude, eventKind: scoredEventKind }
+        : {
+            ...magnitude,
+            ...(scoredEventKind === undefined ? {} : { eventKind: scoredEventKind }),
+            ...(interestRelevance === undefined ? {} : { interestRelevance })
+          }
     }
     return {
       ok: true, paragraphs, body, calls,

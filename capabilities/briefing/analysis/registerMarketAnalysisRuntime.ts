@@ -52,7 +52,7 @@ import { acceptsNewsTriggerPointer, itemIdOfStoryKey, queuedSignalEvidence, type
 import { analysisLedgerRowForRun } from '@platform/ai/analysis-run/run/analysisLedgerLink'
 import { createAnalysisRunHousekeeping, initialMarketAnalysisRequestPolicy } from '@platform/ai/analysis-run'
 import { join } from 'node:path'
-import { createNewsDeepReviewRecorder, createNewsDeepReviewStoreOrUndefined, createNewsReadingHistoryLookup, createNewsMaterialStoreOrUndefined, readNewsMaterialsOf, createMaterialFirstMagnitudeOf, createNewsArrivalNotifier, createNewsMaterialWriter } from '@capabilities/intelligence'
+import { createNewsDeepReviewRecorder, createNewsDeepReviewStoreOrUndefined, createNewsReadingHistoryLookup, createNewsHistoryBm25Lookup, createNewsInterestProfileStore, newsInterestProfilePolicy, createNewsMaterialStoreOrUndefined, readNewsMaterialsOf, createMaterialFirstMagnitudeOf, createNewsArrivalNotifier, createNewsMaterialWriter } from '@capabilities/intelligence'
 import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
 import { MARKET_OPEN_SESSION_SLOTS_JOB } from '@capabilities/market-open'
 const ANALYSIS_SESSION_SLOTS_JOB = MARKET_OPEN_SESSION_SLOTS_JOB
@@ -201,6 +201,9 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     timeZone: timeZone(),
     ...(newsMaterials === undefined ? {} : { materialsOf: (itemId: string) => readNewsMaterialsOf(newsMaterials, itemId) })
   })
+  // 关注画像（r57 P1-3）与 BM25 历史背景（r57 P1-2）：数据目录下的独立存储/只读投影，默认空 = 与现状一致。
+  const newsInterestProfileStore = createNewsInterestProfileStore(join(input.dataDir, newsInterestProfilePolicy.fileName))
+  const newsHistoryLookup = createNewsHistoryBm25Lookup({ dataDir: input.dataDir })
   const analysisRuntime = createAnalysisRuntime({
     vocabulary: input.vocabulary,
     // 殿写点的 writer 已由 macro-research configure 安装；不再需要产品 bootstrap 注入钩子。
@@ -229,6 +232,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     ...(input.recordNewsEventKind === undefined ? {} : { recordNewsEventKind: input.recordNewsEventKind }),
     ...(input.recordNewsHandoff === undefined ? {} : { recordNewsHandoff: input.recordNewsHandoff }),
     ...(input.queryMacroReleases === undefined ? {} : { queryMacroReleases: input.queryMacroReleases }),
+    readInterestProfile: () => newsInterestProfileStore.read(),
+    newsHistoryLookup,
     timeZone,
     readingHistory: createNewsReadingHistoryLookup({ dataDir: input.dataDir }), ...(input.latestNewsSentiment === undefined ? {} : { newsEventKindOf: (itemId: string) => { try { return input.latestNewsSentiment!(itemId, now())?.eventKind } catch { return undefined } } }), // 上一期读口（运行时建一次、只读懒打开）与时效线要的事件类
     // 盘口档走五问（用户 17:3x）；其它档不受影响。
