@@ -13,16 +13,24 @@ import { intelligenceAgentRoles } from './roles'
  *
  * 两条职责与一条边界，角色描述与技能文档必须同时写着；删掉任何一条就红。
  */
-const ROLE_DUTIES = ['重点舆情解读', '定时巡热点'] as const
 const SKILL_PATH = join(process.cwd(), 'capabilities/intelligence/skills/news-sentiment-analysis/SKILL.md')
 
 describe('申猴的职责（角色 + 技能文档）', () => {
   const role = intelligenceAgentRoles.find(candidate => candidate.zodiacKey === 'news-sentiment')
+  const fetchRole = intelligenceAgentRoles.find(candidate => candidate.zodiacKey === 'deputy-monkey-fetch')
+  const digestRole = intelligenceAgentRoles.find(candidate => candidate.zodiacKey === 'deputy-monkey-digest')
   const skill = readFileSync(SKILL_PATH, 'utf8')
 
-  it('declares both duties in the role description', () => {
+  it('gives the hotspot duty to 青尾 and keeps news interpretation with 申猴 (2026-12-24: 热点给小弟)', () => {
     expect(role).toBeDefined()
-    for (const duty of ROLE_DUTIES) expect(role!.description, duty).toContain(duty)
+    expect(fetchRole).toBeDefined()
+    expect(digestRole).toBeDefined()
+    expect(role!.description).toContain('重点舆情解读')
+    expect(role!.description).not.toContain('定时巡热点')
+    expect(fetchRole!.description).toContain('定时巡热点')
+    expect(fetchRole!.description).toContain('会不会影响价格交易')
+    expect(digestRole!.description).toContain('博主帖')
+    expect(digestRole!.description).toContain('会不会影响价格交易')
     // 抓取不归它：这是边界，不是措辞——写反了会让人把采集也塞给它。
     expect(role!.description).toContain('抓取不归它')
   })
