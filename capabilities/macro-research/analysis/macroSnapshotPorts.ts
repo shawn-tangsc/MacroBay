@@ -8,6 +8,9 @@ import type { FundingDomainQueryService } from '@capabilities/derivatives'
 import type { CapitalConditionsSnapshotResult } from '@capabilities/funds-ledger'
 import type { SentimentLegService } from '@capabilities/sentiment'
 import type { MarketCalendarPage } from '@capabilities/event-watch/browser'
+import type { MacroReleaseQuery, MacroReleaseReadResult } from '@capabilities/event-watch/browser'
+import type { MonkeyHandoffReadPage } from '@capabilities/intelligence/browser'
+import type { EquityQuoteResult } from '@capabilities/market-watch'
 import type {
   AnalysisNewsSentimentQuery,
   EvidenceExcerptQuery,
@@ -34,6 +37,11 @@ export type MacroResearchReadPorts = Readonly<{
   queryMacroMarketSnapshot?: () => MacroMarketSnapshot | undefined
   queryMacroRatesSnapshot?: () => MacroRatesSnapshot | undefined
   queryPolicyPath?: (input: Readonly<{ asOf: string }>) => Promise<PolicyPathContextRead>
+  /** 事件交易三档：丑牛发布级读口（分支模板 / 发布事实）与申猴交接读口（突发事件）。 */
+  queryMacroReleases?: (input: MacroReleaseQuery) => Promise<MacroReleaseReadResult>
+  queryMonkeyHandoffEvents?: (input?: Readonly<{ limit?: number; asOf?: string }>) => Promise<MonkeyHandoffReadPage>
+  /** 事件交易价位档位：美股报价现值（start-price）。 */
+  queryUsEquityQuote?: (symbol: string) => Promise<EquityQuoteResult | undefined>
   /** dependsOn 能力读口：market-watch / derivatives / funds-ledger / sentiment / event-watch。 */
   queryCrossAssetSnapshot: (
     input: Readonly<{ range: CrossAssetRange; asOf: string; knowledgeAt: string }>

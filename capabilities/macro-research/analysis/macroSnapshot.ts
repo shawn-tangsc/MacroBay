@@ -18,6 +18,8 @@ import { configureMacroResearchIpc } from '../ipc/configureMacroResearchIpc'
 import type { ManualMacroReads } from '../jobs/manualMacroRead'
 import type { MacroResearchReadPorts, MacroResearchRuntimePorts } from './macroSnapshotPorts'
 import { installMacroResearchRuntime, type MacroResearchRuntimeLifecycle } from './macroResearchRuntime'
+import { buildEventTradeSnapshotAddition } from './eventTradeSnapshot'
+import { eventTradeProfileOfTriggerKey } from './eventTradeProfiles'
 
 export type { MacroResearchReadPorts, MacroResearchRuntimePorts } from './macroSnapshotPorts'
 
@@ -98,12 +100,14 @@ type MacroResearchIntelligenceReads = Readonly<{
     ReturnType<NonNullable<MacroResearchReadPorts['queryNewsSentiment']>['query']>
   listLatestNewsSentiment?: NonNullable<MacroResearchReadPorts['latestNewsSentiment']>
   getSourceHealth?: NonNullable<MacroResearchReadPorts['getSourceHealth']>
+  queryMonkeyHandoffEvents?: NonNullable<MacroResearchReadPorts['queryMonkeyHandoffEvents']>
 }>
 
 function macroResearchRuntimeFromPlatformPorts(ports: MacroResearchPlatformPorts): MacroResearchRuntimePorts {
   const readPorts = ports.readPorts
   const eventWatch = readPorts?.get<Readonly<{
     queryMarketCalendarMonth?: NonNullable<MacroResearchReadPorts['queryMarketCalendarMonth']>
+    queryMacroReleases?: NonNullable<MacroResearchReadPorts['queryMacroReleases']>
   }>>('event-watch')
   const macroOwn = readPorts?.get<Readonly<{
     queryMacroMarketSnapshot?: NonNullable<MacroResearchReadPorts['queryMacroMarketSnapshot']>
@@ -115,6 +119,7 @@ function macroResearchRuntimeFromPlatformPorts(ports: MacroResearchPlatformPorts
     getCrossAssetQueryFailure?: NonNullable<MacroResearchReadPorts['getCrossAssetQueryFailure']>
     queryMarketDivergence?: NonNullable<MacroResearchReadPorts['queryMarketDivergence']>
     queryMacroMarketSnapshot?: NonNullable<MacroResearchReadPorts['queryMacroMarketSnapshot']>
+    queryUsEquityQuote?: NonNullable<MacroResearchReadPorts['queryUsEquityQuote']>
   }>>('market-watch')
   const fundsLedger = readPorts?.get<Readonly<{
     queryCapitalConditionsSnapshot?: MacroResearchReadPorts['queryCapitalConditionsSnapshot']
@@ -136,6 +141,9 @@ function macroResearchRuntimeFromPlatformPorts(ports: MacroResearchPlatformPorts
       : { queryMacroMarketSnapshot: macroOwn?.queryMacroMarketSnapshot ?? marketWatch!.queryMacroMarketSnapshot! }),
     ...(macroOwn?.queryMacroRatesSnapshot === undefined ? {} : { queryMacroRatesSnapshot: macroOwn.queryMacroRatesSnapshot }),
     ...(macroOwn?.queryPolicyPath === undefined ? {} : { queryPolicyPath: macroOwn.queryPolicyPath }),
+    ...(eventWatch?.queryMacroReleases === undefined ? {} : { queryMacroReleases: eventWatch.queryMacroReleases }),
+    ...(intelligence?.queryMonkeyHandoffEvents === undefined ? {} : { queryMonkeyHandoffEvents: intelligence.queryMonkeyHandoffEvents }),
+    ...(marketWatch?.queryUsEquityQuote === undefined ? {} : { queryUsEquityQuote: marketWatch.queryUsEquityQuote }),
     queryCrossAssetSnapshot: marketWatch?.queryCrossAssetSnapshot ?? (async () => undefined),
     ...(marketWatch?.getCrossAssetQueryFailure === undefined ? {} : { getCrossAssetQueryFailure: marketWatch.getCrossAssetQueryFailure }),
     ...(marketWatch?.queryMarketDivergence === undefined ? {} : { queryMarketDivergence: marketWatch.queryMarketDivergence }),
@@ -242,11 +250,30 @@ export async function buildMacroResearchSnapshot(input: AnalysisRunContext): Pro
   if ('state' in prepared) throw new Error(prepared.errorCode)
 
   const context = prepared.context
-  const facts = [...context.facts].sort((left, right) =>
+  const profile = eventTradeProfileOfTriggerKey(input.run.triggerKey)
+  const eventTrade = profile === undefined
+    ? undefined
+    : await buildEventTradeSnapshotAddition({
+      profile,
+      triggerEventKey: input.run.triggerEventKey ?? null,
+      asOf: context.asOf,
+      sources: {
+        ...(reads.queryMonkeyHandoffEvents === undefined ? {} : { queryMonkeyHandoffEvents: reads.queryMonkeyHandoffEvents }),
+        ...(reads.queryMacroReleases === undefined ? {} : { queryMacroReleases: reads.queryMacroReleases }),
+        queryCrossAssetSnapshot: reads.queryCrossAssetSnapshot,
+        ...(reads.queryUsEquityQuote === undefined ? {} : { queryUsEquityQuote: reads.queryUsEquityQuote })
+      }
+    })
+  const evidenceRefById = new Map(context.evidenceRefs.map(ref => [ref.evidenceRefId, ref]))
+  for (const ref of eventTrade?.evidenceRefs ?? []) {
+    if (!evidenceRefById.has(ref.evidenceRefId)) evidenceRefById.set(ref.evidenceRefId, ref)
+  }
+  const mergedEvidenceRefs = [...evidenceRefById.values()]
+  const facts = [...context.facts, ...(eventTrade?.facts ?? [])].sort((left, right) =>
     left.domain.localeCompare(right.domain) || left.factId.localeCompare(right.factId))
   const missingDomains = [...context.missingDomains].sort()
-  const caveats = [...context.caveats].sort()
-  const evidenceRefs = [...context.evidenceRefs].sort((left, right) =>
+  const caveats = [...new Set([...context.caveats, ...(eventTrade?.caveats ?? [])])].sort()
+  const evidenceRefs = mergedEvidenceRefs.sort((left, right) =>
     left.evidenceRefId.localeCompare(right.evidenceRefId))
   const snapshotHash = buildAnalysisSnapshotHash({
     profileId: context.profileId,
