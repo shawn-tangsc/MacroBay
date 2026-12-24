@@ -41,6 +41,7 @@ import './dragonWorkbench.part6.css'
 import './dragonWorkbench.part7.css'
 import './dragonWorkbench.topActions.css'
 import './dragonWorkbench.macroRead.css'
+import './dragonWorkbench.queue.css'
 
 /**
  * 辰龙工作台 · 第一阶段静态版（按 12-24 桌面设计稿 1:1）。

@@ -70,6 +70,15 @@ function affectedText(work: EventWorkRecord): string | undefined {
   return undefined
 }
 
+/** 设计稿里突发行的第二行：量级 + 受影响标的（池外时写池外）。 */
+function eventSubline(work: EventWorkRecord): string | undefined {
+  const parts: string[] = []
+  if (work.magnitude !== undefined) parts.push(`量级 ${MAGNITUDE_LABEL[work.magnitude] ?? work.magnitude}`)
+  if (work.eligibleInstruments.length > 0) parts.push(`受影响：${work.eligibleInstruments.join(' / ')}`)
+  else if (work.outOfPool.length > 0) parts.push(`池外：${work.outOfPool.join(' / ')}`)
+  return parts.length === 0 ? undefined : parts.join(' · ')
+}
+
 /** 申猴交接两类队列：每 60 秒经 IPC 读已落库事件工作（读不到是错误态，不是空态）。 */
 function useMonkeyQueues(): Readonly<{ view: MonkeyHandoffQueuesView | undefined; reload: () => void }> {
   const [view, setView] = useState<MonkeyHandoffQueuesView | undefined>(undefined)
@@ -127,31 +136,44 @@ export function DragonWorkbenchQueueLive(): ReactElement {
           {rows.map((row) => (
             <div className="q-row" key={row.releaseKey}>
               <time>{whenText(row, queueTime)}</time>
-              <b>{row.title}</b>
-              <span className="tag gold">一级</span>
-              <span className="chip">{stateLabel(row, nowMs)}</span>
+              <span className="q-main">
+                <span className="q-title"><b>{row.title}</b><span className="tag gold">一级</span></span>
+              </span>
+              <span className={`q-status${stateLabel(row, nowMs) === '预案未写' ? ' warn' : ''}`}>{stateLabel(row, nowMs)}</span>
             </div>
           ))}
-          {monkeyEvents.map((work) => (
-            <div className="q-row" key={work.eventKey}>
-              <time>{queueTime(work.confirmedAt ?? work.firstSeenAt)}</time>
-              <b>{work.title}</b>
-              {work.type === undefined ? null : <span className="tag">{TYPE_LABEL[work.type] ?? work.type}</span>}
-              {work.magnitude === undefined ? null : <span className="q-sub-inline">量级 {MAGNITUDE_LABEL[work.magnitude] ?? work.magnitude}</span>}
-              {affectedText(work) === undefined ? null : <span className="q-sub-inline">{affectedText(work)}</span>}
-              <span className="chip">{eventStatusLabel(work)}</span>
-            </div>
-          ))}
-          {monkeyLeads.map((work) => (
-            <div className="q-row" key={work.eventKey}>
-              <time>{queueTime(work.firstSeenAt)}</time>
-              <b>{work.title}</b>
-              <span className="tag">{SOURCE_LABEL[work.sourceKind ?? ''] ?? '线索'}</span>
-              {work.reason === undefined ? null : <span className="q-sub-inline">{work.reason}</span>}
-              {affectedText(work) === undefined ? null : <span className="q-sub-inline">{affectedText(work)}</span>}
-              <span className="chip">线索 · 观察中</span>
-            </div>
-          ))}
+          {monkeyEvents.map((work) => {
+            const subline = eventSubline(work)
+            return (
+              <div className="q-row" key={work.eventKey}>
+                <time>{queueTime(work.confirmedAt ?? work.firstSeenAt)}</time>
+                <span className="q-main">
+                  <span className="q-title">
+                    <b>{work.title}</b>
+                    {work.type === undefined ? null : <span className="tag">{TYPE_LABEL[work.type] ?? work.type}</span>}
+                  </span>
+                  {subline === undefined ? null : <span className="q-subline">{subline}</span>}
+                </span>
+                <span className="q-status">{eventStatusLabel(work)}</span>
+              </div>
+            )
+          })}
+          {monkeyLeads.map((work) => {
+            const subline = [work.reason, affectedText(work)].filter((part): part is string => part !== undefined && part !== '').join(' · ')
+            return (
+              <div className="q-row" key={work.eventKey}>
+                <time>{queueTime(work.firstSeenAt)}</time>
+                <span className="q-main">
+                  <span className="q-title">
+                    <b>{work.title}</b>
+                    <span className="tag">{SOURCE_LABEL[work.sourceKind ?? ''] ?? '线索'}</span>
+                  </span>
+                  {subline === '' ? null : <span className="q-subline">{subline}</span>}
+                </span>
+                <span className="q-status">线索 · 观察中</span>
+              </div>
+            )
+          })}
         </div>
       </div>
     </>

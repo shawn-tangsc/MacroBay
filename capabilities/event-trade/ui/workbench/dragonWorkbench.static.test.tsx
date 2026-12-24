@@ -277,6 +277,11 @@ describe('辰龙工作台静态页', () => {
     expect(queue?.textContent).toContain('线索 · 观察中')
     expect(queue?.textContent).toContain('博主帖')
     expect(queue?.textContent).toContain('某科技公司高管变动传闻')
+    // 设计稿行型：状态是右侧纯文字，量级/受影响标的是标题下的小字，不再是并排芯片。
+    const backgroundRow = [...(queue?.querySelectorAll('.q-row') ?? [])].find((row) => row.textContent?.includes('币安监控标签公告'))
+    expect(backgroundRow?.querySelector('.q-status')?.textContent).toBe('背景事件 · 池内无受影响标的')
+    expect(backgroundRow?.querySelector('.q-subline')?.textContent).toBe('量级 中 · 池外：BNB')
+    expect(backgroundRow?.querySelector('.chip')).toBeNull()
   })
 
   it('小弟区用页签切换「小弟 / 工作」，工作页读 agentHall', async () => {

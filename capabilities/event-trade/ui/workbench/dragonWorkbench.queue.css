@@ -1,0 +1,72 @@
+/* 事件队列行还原设计稿（用户 2026-12-25）：时间一列、标题 + 小标签一列、状态右侧纯文字，
+   附加信息（量级/受影响/原因）收成标题下一行小字；保留 12-24 定的单列合并列表与「未来 7 天」页头。 */
+
+.dragon-wb #viewOverview #queue .q-row{
+  display:flex !important;
+  flex-wrap:nowrap !important;
+  align-items:baseline !important;
+  gap:8px !important;
+  padding:6px 0 !important;
+  border-top:1px solid var(--dw-c64);
+  font-size:var(--dw-fs10);
+  min-height:0;
+  flex:0 0 auto;}
+
+.dragon-wb #viewOverview #queue .q-row:first-child{border-top:0;}
+
+.dragon-wb #viewOverview #queue .q-row time{
+  flex:0 0 82px !important;
+  font-family:var(--mono);
+  font-size:var(--dw-fs5);
+  line-height:1.35;
+  color:var(--muted);
+  white-space:nowrap;}
+
+.dragon-wb #viewOverview #queue .q-row .q-main{
+  flex:1 1 auto;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  gap:2px;}
+
+.dragon-wb #viewOverview #queue .q-row .q-title{
+  display:flex;
+  align-items:baseline;
+  flex-wrap:wrap;
+  gap:3px 6px;
+  min-width:0;}
+
+.dragon-wb #viewOverview #queue .q-row .q-title b{
+  flex:0 1 auto !important;
+  min-width:0;
+  font-size:var(--dw-fs10);
+  font-weight:var(--dw-fw6);
+  line-height:1.4;
+  color:var(--text);
+  white-space:normal !important;
+  overflow:visible !important;
+  text-overflow:unset !important;}
+
+.dragon-wb #viewOverview #queue .q-row .q-title .tag{flex:0 0 auto;}
+
+.dragon-wb #viewOverview #queue .q-row .q-subline{
+  display:block;
+  min-width:0;
+  font-size:var(--dw-fs5);
+  line-height:1.4;
+  color:var(--muted);
+  white-space:normal;
+  overflow-wrap:anywhere;}
+
+.dragon-wb #viewOverview #queue .q-row .q-status{
+  flex:0 0 auto;
+  align-self:baseline;
+  max-width:38%;
+  text-align:right;
+  font-size:var(--dw-fs5);
+  line-height:1.4;
+  color:var(--muted);
+  white-space:normal;
+  overflow-wrap:anywhere;}
+
+.dragon-wb #viewOverview #queue .q-row .q-status.warn{color:var(--gold);}
