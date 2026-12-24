@@ -136,6 +136,114 @@ describe('newsSentimentQuery', () => {
   })
 })
 
+describe('auto analysis state lookup for story-key-less admission rows', () => {
+  it('falls back to item:<itemId> for rows without a storyKey and shows queued/running/skipped tags', async () => {
+    const readAutoAnalysis = vi.fn(async () => new Map<string, unknown>([
+      ['item:item-a', { state: 'pending', runStatus: 'running' }],
+      ['item:item-b', { state: 'not-triggered', reasonCode: 'market-state-cooldown' }]
+    ])) as never
+    const view = await createNewsSentimentQuery({
+      store: seed(),
+      pipeline: { listItems: () => ITEMS },
+      readAutoAnalysis,
+      now: () => '2026-10-24T13:00:00.000Z'
+    }).query({ asOf: '2026-10-24T13:00:00.000Z', window: '24h' })
+    expect(view.state).toBe('available')
+    expect(readAutoAnalysis).toHaveBeenCalledTimes(1)
+    expect((readAutoAnalysis as unknown as { mock: { calls: Array<[{ storyKeys: string[] }]> } }).mock.calls[0]![0].storyKeys)
+      .toEqual(['item:item-a', 'item:item-b'])
+    expect(view.items.find((item) => item.itemId === 'item-a')?.autoAnalysis)
+      .toEqual({ state: 'pending', runStatus: 'running' })
+    expect(view.items.find((item) => item.itemId === 'item-b')?.autoAnalysis)
+      .toEqual({ state: 'not-triggered', reasonCode: 'market-state-cooldown' })
+  })
+
+  it('keeps the storyKey lookup when a storyKey exists and never falls back to item:<itemId> for it', async () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertSentiment({
+      itemId: 'item-a',
+      sourceId: 'coindesk-rss',
+      publishedAt: '2026-10-24T12:00:00.000Z',
+      scoredAt: '2026-10-24T12:05:00.000Z',
+      polarity: 'bullish',
+      strength: 4,
+      confidence: 78,
+      symbols: ['ETH'],
+      reasonCode: 'etf-approval',
+      evidenceQuote: 'approved options on spot Ether ETFs',
+      engine: 'model',
+      modelRef: 'p:m',
+      promptVersion: 'news-polarity-v1',
+      storyKey: 'story:2026-10-24:eth-etf',
+      caveats: []
+    })
+    store.upsertSentiment({
+      itemId: 'item-b',
+      sourceId: 'binance-announcements',
+      publishedAt: '2026-10-24T11:00:00.000Z',
+      scoredAt: '2026-10-24T11:05:00.000Z',
+      polarity: 'bearish',
+      strength: 4,
+      confidence: 75,
+      symbols: [],
+      reasonCode: 'news.delisting.v1',
+      evidenceQuote: 'Binance Will Delist XYZ Perpetual',
+      engine: 'model',
+      modelRef: 'p:m',
+      ruleId: 'news.delisting.v1',
+      caveats: []
+    })
+    const readAutoAnalysis = vi.fn(async () => new Map<string, unknown>([
+      ['story:2026-10-24:eth-etf', { state: 'published' }],
+      ['item:item-a', { state: 'not-triggered', reasonCode: 'sentiment-stale' }],
+      ['item:item-b', { state: 'no-record' }]
+    ])) as never
+    const view = await createNewsSentimentQuery({
+      store,
+      pipeline: { listItems: () => ITEMS },
+      readAutoAnalysis,
+      now: () => '2026-10-24T13:00:00.000Z'
+    }).query({ asOf: '2026-10-24T13:00:00.000Z', window: '24h' })
+    expect((readAutoAnalysis as unknown as { mock: { calls: Array<[{ storyKeys: string[] }]> } }).mock.calls[0]![0].storyKeys)
+      .toEqual(['story:2026-10-24:eth-etf', 'item:item-b'])
+    expect(view.items.find((item) => item.itemId === 'item-a')?.autoAnalysis).toEqual({ state: 'published' })
+    expect(view.items.find((item) => item.itemId === 'item-b')?.autoAnalysis).toEqual({ state: 'no-record' })
+  })
+
+  it('leaves a storyKey row without its own record empty instead of borrowing item:<itemId>', async () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertSentiment({
+      itemId: 'item-a',
+      sourceId: 'coindesk-rss',
+      publishedAt: '2026-10-24T12:00:00.000Z',
+      scoredAt: '2026-10-24T12:05:00.000Z',
+      polarity: 'bullish',
+      strength: 4,
+      confidence: 78,
+      symbols: ['ETH'],
+      reasonCode: 'etf-approval',
+      evidenceQuote: 'approved options on spot Ether ETFs',
+      engine: 'model',
+      modelRef: 'p:m',
+      promptVersion: 'news-polarity-v1',
+      storyKey: 'story:2026-10-24:eth-etf',
+      caveats: []
+    })
+    const readAutoAnalysis = vi.fn(async () => new Map<string, unknown>([
+      ['item:item-a', { state: 'published' }]
+    ])) as never
+    const view = await createNewsSentimentQuery({
+      store,
+      pipeline: { listItems: () => ITEMS },
+      readAutoAnalysis,
+      now: () => '2026-10-24T13:00:00.000Z'
+    }).query({ asOf: '2026-10-24T13:00:00.000Z', window: '24h' })
+    expect((readAutoAnalysis as unknown as { mock: { calls: Array<[{ storyKeys: string[] }]> } }).mock.calls[0]![0].storyKeys)
+      .toEqual(['story:2026-10-24:eth-etf'])
+    expect(view.items[0]?.autoAnalysis).toBeUndefined()
+  })
+})
+
 describe('the widest window is capped at 100 rows', () => {
   // The UI no longer calls this window "all": it returns at most 100 rows, and the label says so.
   // This is the other half of that promise — 120 stored judgments really do come back as 100.

@@ -62,10 +62,10 @@ export type PipelineReadPort = Readonly<{
 /**
  * 信号账本读口。
  *
- * `changeHashes` 这个名字来自分析侧；这里实际收到的是**故事键**与 **`storyKey + '#backoff'`**
- * （`newsSentimentAutoAnalysisReader.ts:22-26` 两两拼出来的）。**不许「规范化」成纯 hash**：
- * 退避行只按键+后缀能查到，规范化之后那类行就查不到，界面会在一条有具名原因的记录上
- * 写「原因没记录」——那是 2026-12-08 的老缺陷。
+ * `changeHashes` 这个名字来自分析侧；这里实际收到的是**归并键/条目键**与它的
+ * `#backoff`（失败退避）/`#cooldown`（唤起冷却）变体（由平台 `signalLedgerKeyVariants` 生成）。
+ * **不许「规范化」成纯 hash**：带后缀的账本行只按键+后缀能查到，规范化之后那类行就查不到，
+ * 界面会在一条有具名原因的记录上写「原因没记录」——那是 2026-12-08 的老缺陷。
  */
 export type SignalLedgerPort = Readonly<{
   listLatestSignalLedgerStates(changeHashes: readonly string[]): readonly Readonly<{

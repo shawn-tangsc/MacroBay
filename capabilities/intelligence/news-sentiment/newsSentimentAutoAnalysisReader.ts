@@ -2,9 +2,7 @@ import type { AnalysisRunPort, SignalLedgerPort } from '../contracts/newsSentime
 import { resolveNewsSentimentAutoAnalysis, type NewsSentimentAutoAnalysisView } from './newsSentimentAutoAnalysis'
 import { newsSentimentTriggerKey, type NewsSentimentEscalationRow } from './newsSentimentTriggerPolicy'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
-
-/** 退避行的账本键后缀（与 `requestSignalAnalysis` 写入时一致）。 */
-const BACKOFF_HASH_SUFFIX = '#backoff'
+import { signalLedgerKeyVariants } from '@platform/ai/analysis-run/run/signalLedgerKeys'
 
 /**
  * 卡片读口：按归并键批量取「这件事的自动分析到哪一步」（用户 2026-11-27 定）。
@@ -19,17 +17,16 @@ export function createNewsSentimentAutoAnalysisReader(
   ports: Readonly<{ ledger: SignalLedgerPort; runs: AnalysisRunPort }>
 ): (input: Readonly<{ storyKeys: readonly string[]; asOf: string }>) => Promise<ReadonlyMap<string, NewsSentimentAutoAnalysisView>> {
   return async (input) => {
-    // 退避行的 `change_hash` 是「故事键 + #backoff」（`requestSignalAnalysis` 里拼的）。
-    // 只按故事键查会查不到，界面就会在一行**有具名原因**的记录上写「原因没记录」
-    // （用户 2026-12-08 截图：signal-freeze-job-failed-permanent 被印成这样）。
-    const queryKeys = [...new Set(input.storyKeys.flatMap((key) => [key, `${key}${BACKOFF_HASH_SUFFIX}`]))]
+    // 账本行的 `change_hash` 可能是原键、`#backoff`（失败退避）或 `#cooldown`（唤起冷却），
+    // 与写入侧共用同一份后缀表；只按原键查会查不到，界面就会在一行**有具名原因**的记录上写
+    // 「原因没记录」（用户 2026-12-08 截图；2026-12-24 的 market-state-cooldown 同类）。
+    const queryKeys = [...new Set(input.storyKeys.flatMap((key) => signalLedgerKeyVariants(key)))]
     const rows = ports.ledger.listLatestSignalLedgerStates(queryKeys)
     const states = new Map<string, NewsSentimentAutoAnalysisView>()
     for (const storyKey of input.storyKeys) {
       // 查询结果按 `created_at` 倒序：第一个命中的就是这条故事最近的一行（普通行与退避行一起比）。
-      const row = rows.find(
-        (entry) => entry.changeHash === storyKey || entry.changeHash === `${storyKey}${BACKOFF_HASH_SUFFIX}`
-      )
+      const variants = signalLedgerKeyVariants(storyKey)
+      const row = rows.find((entry) => variants.includes(entry.changeHash))
       if (row === undefined) {
         // 查通了、确实没有这一行：说「没有触发记录」。读不到是另一回事——读失败会抛到这里，
         // 由查询层吞成空表，卡片一个字都不说（不把读不到写成事实）。

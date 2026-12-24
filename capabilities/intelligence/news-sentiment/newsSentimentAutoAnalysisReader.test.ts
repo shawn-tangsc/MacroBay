@@ -75,7 +75,29 @@ describe('the news card auto-analysis read', () => {
     const states = await reader({ storyKeys: ['story:a'], asOf: '2026-12-08T10:00:00.000Z' })
     // 返回顺序是 created_at 倒序：第一条命中的就是最新的那条（这里是退避行）。
     expect(states.get('story:a')).toEqual({ state: 'not-triggered', reasonCode: 'signal-repeated-failure-backoff' })
-    expect(listLatestSignalLedgerStates.mock.calls[0]![0]).toEqual(['story:a', 'story:a#backoff'])
+    expect(listLatestSignalLedgerStates.mock.calls[0]![0]).toEqual(['story:a', 'story:a#backoff', 'story:a#cooldown'])
+  })
+
+  it('reads the item:<itemId> fallback key and passes an unlisted skip reason through without renaming it', async () => {
+    const { reader, listLatestSignalLedgerStates } = readerFor(
+      [{ changeHash: 'item:item-a', decision: 'skipped', reasonCode: 'market-state-cooldown', analysisRunId: null }],
+      {}
+    )
+    const states = await reader({ storyKeys: ['item:item-a'], asOf: '2026-12-24T10:00:00.000Z' })
+    expect(states.get('item:item-a')).toEqual({ state: 'not-triggered', reasonCode: 'market-state-cooldown' })
+    expect(listLatestSignalLedgerStates.mock.calls[0]![0]).toEqual(['item:item-a', 'item:item-a#backoff', 'item:item-a#cooldown'])
+  })
+
+  it('finds a cooldown row keyed with the #cooldown suffix and keeps the market-state-cooldown reason', async () => {
+    const { reader, listLatestSignalLedgerStates } = readerFor(
+      [{ changeHash: 'item:item-a#cooldown', decision: 'skipped', reasonCode: 'market-state-cooldown', analysisRunId: null }],
+      {}
+    )
+    const states = await reader({ storyKeys: ['item:item-a'], asOf: '2026-12-24T10:00:00.000Z' })
+    expect(states.get('item:item-a')).toEqual({ state: 'not-triggered', reasonCode: 'market-state-cooldown' })
+    expect(listLatestSignalLedgerStates.mock.calls[0]![0]).toEqual([
+      'item:item-a', 'item:item-a#backoff', 'item:item-a#cooldown'
+    ])
   })
 
   it('carries the run status for a story that is already queued', async () => {
@@ -98,9 +120,9 @@ describe('the news card auto-analysis read', () => {
     )
     const states = await reader({ storyKeys: keys, asOf: '2026-11-27T10:00:00.000Z' })
     expect(listLatestSignalLedgerStates).toHaveBeenCalledTimes(1)
-    // 一次查询带上「故事键 + 退避键」两种写法，不是按条循环查。
+    // 一次查询带上「故事键 + 退避/冷却后缀」三种写法，不是按条循环查。
     expect(listLatestSignalLedgerStates).toHaveBeenCalledWith([
-      'story:a', 'story:a#backoff', 'story:b', 'story:b#backoff', 'story:c', 'story:c#backoff'
+      'story:a', 'story:a#backoff', 'story:a#cooldown', 'story:b', 'story:b#backoff', 'story:b#cooldown', 'story:c', 'story:c#backoff', 'story:c#cooldown'
     ])
     expect(states.get('story:a')).toEqual({ state: 'not-triggered', reasonCode: 'sentiment-stale' })
     expect(states.get('story:c')).toEqual({ state: 'pending', runStatus: 'running' })

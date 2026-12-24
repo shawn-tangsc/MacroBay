@@ -84,8 +84,9 @@ export function createNewsSentimentSourcePorts(
 /**
  * P2 账本/运行读口：只做形状收窄，不引入产品类型。
  *
- * `listLatestSignalLedgerStates` 的参数实际是故事键与 `storyKey + '#backoff'`——**不许规范化**成纯 hash，
- * 退避行只按键 + 后缀能查到（2026-12-08 老缺陷）。
+ * `listLatestSignalLedgerStates` 的参数实际是归并键/条目键与 `#backoff`/`#cooldown` 后缀变体
+ * （平台 `signalLedgerKeyVariants` 生成）——**不许规范化**成纯 hash，带后缀的账本行只按键 + 后缀能查到
+ * （2026-12-08 老缺陷）。
  * `getRun` 只放行 `status`，不把整条运行记录递给能力包。
  */
 export function createNewsSentimentAnalysisPorts(repository: Readonly<{

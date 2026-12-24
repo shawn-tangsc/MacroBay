@@ -8,6 +8,7 @@ import { decideSignalRevision, type SignalRevisionPolicy } from './signalRevisio
 import { isRetryableRun, type SignalRunRetryPolicy } from './signalRunRetry'
 import { decideSignalWake, type SignalWakeCooldownPolicy } from './signalWakeCooldown'
 import { signalTriggerRetryPolicy } from '../freeze/reasonCodes'
+import { signalLedgerBackoffSuffix, signalLedgerCooldownSuffix } from './signalLedgerKeys'
 
 /** 平台识别一条模块信号所需的最小结构；领域模块类型由调用方扩展。 */
 export type SignalAnalysisSignal = Readonly<{
@@ -207,7 +208,7 @@ export function createSignalAnalysisRequest<
       }))
       deps.repository.appendTriggerLedger({
         id: backoffId, eventGroupId: group.id, triggerKey,
-        changeHash: `${primary.signal.dedupeKey}#backoff`, decision: 'skipped',
+        changeHash: `${primary.signal.dedupeKey}${signalLedgerBackoffSuffix}`, decision: 'skipped',
         reasonCode: REPEATED_FAILURE_BACKOFF_REASON, snapshotHash: null, analysisRunId: null, createdAt: deps.now()
       })
       return { state: 'duplicate', groupId: group.id, attemptLedgerId: backoffId }
@@ -225,7 +226,7 @@ export function createSignalAnalysisRequest<
         const cooledId = `mi-ledger-${deps.idFactory()}`
         deps.repository.appendTriggerLedger({
           id: cooledId, eventGroupId: group.id, triggerKey,
-          changeHash: `${primary.signal.dedupeKey}#cooldown`, decision: 'skipped',
+          changeHash: `${primary.signal.dedupeKey}${signalLedgerCooldownSuffix}`, decision: 'skipped',
           reasonCode: decided.reasonCode, snapshotHash: null, analysisRunId: null, createdAt: deps.now()
         })
         return { state: 'duplicate', groupId: group.id, attemptLedgerId: cooledId }

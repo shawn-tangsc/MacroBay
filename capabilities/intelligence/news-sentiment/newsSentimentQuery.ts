@@ -18,6 +18,7 @@ import {
   type NewsSentimentWindow
 } from '../schema/newsSentiment'
 import type { NewsSentimentStore } from './newsSentimentStore'
+import { newsSentimentDedupeKey } from './newsSentimentTriggerPolicy'
 import type { NewsInterpretationMaterial } from './newsInterpretationMaterialRead'
 import { isRoutineNewsNotice } from './newsSentimentRules'
 import { isAdmittedNewsItem } from './newsSentimentAdmission'
@@ -160,7 +161,8 @@ export function createNewsSentimentQuery(deps: {
         }
         const autoAnalysis = await readAutoAnalysisStates(deps.readAutoAnalysis, visible, asOf)
         const items = visible.map((row) => {
-          const auto = row.storyKey === undefined ? undefined : autoAnalysis.get(row.storyKey)
+          const autoKey = autoAnalysisKeyOf(row)
+          const auto = autoKey === undefined ? undefined : autoAnalysis.get(autoKey)
           return {
             ...toItemView(row, itemsById.get(row.itemId)),
             ...(auto === undefined ? {} : { autoAnalysis: auto })
@@ -447,9 +449,18 @@ async function readJudgingState(
 }
 
 /**
- * 一次读回返回行里出现过的那些归并键的自动分析状态。
+ * 列表行的自动分析账本键：有 storyKey 用归并键；没有 storyKey 的准入占位行（news-admission-v1）
+ * 回退到触发时写账本用的 `item:<itemId>`。只影响读哪一行账本，不改变评分/准入语义。
+ */
+function autoAnalysisKeyOf(row: NewsSentimentRecord): string | undefined {
+  return newsSentimentDedupeKey(row)
+}
+
+/**
+ * 一次读回返回行里出现过的那些账本键的自动分析状态。
  *
- * 按**归并键**去重再读：同一件事的多条报道共用一个键，逐条读会把同一份账本查五六次。
+ * 按**归并键**（无 storyKey 时 `item:<itemId>`）去重再读：同一件事的多条报道共用一个键，
+ * 逐条读会把同一份账本查五六次。
  * 读口缺省、没有键、读失败，三种都返回空表——卡片少一行解释，不让整次读取倒在这里。
  */
 async function readAutoAnalysisStates(
@@ -460,7 +471,7 @@ async function readAutoAnalysisStates(
   if (read === undefined) return new Map()
   const storyKeys = [...new Set(
     rows
-      .map((row) => row.storyKey)
+      .map((row) => autoAnalysisKeyOf(row))
       .filter((key): key is string => key !== undefined && key.trim().length > 0)
   )]
   if (storyKeys.length === 0) return new Map()
