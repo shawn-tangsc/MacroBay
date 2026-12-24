@@ -3,6 +3,8 @@ import type { CandidateContextInput, CandidateContextResult } from '../contracts
 import type {
   CandidateDecideInput,
   CandidateDecideResult,
+  CandidateEnrichInput,
+  CandidateEnrichResult,
   CandidateRetryResult,
   CandidateSubmitInput,
   CandidateSubmitResult
@@ -17,6 +19,7 @@ import type {
 /** 候选工具（S3）用到的唯一写口/读口；由 `wirePostBoard` 在打开帖子库后接线。 */
 export type CandidateToolPort = Readonly<{
   submitCandidate: (input: CandidateSubmitInput) => CandidateSubmitResult
+  enrichCandidate: (input: CandidateEnrichInput) => CandidateEnrichResult
   decideCandidate: (input: CandidateDecideInput) => CandidateDecideResult
   retryCandidate: (input: Readonly<{ candidateId: string; reason?: string; decidedBy?: string; decidedByKind?: 'agent' | 'module' | 'user' | 'system' }>) => CandidateRetryResult
   candidateDetail: (id: string) => CandidateDetail | null
@@ -52,6 +55,8 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
       if (result.ok && !result.idempotent) requestCandidateGate()
       return result
     },
+    // 补写不触达状态机，不写 decision、不入队初读。
+    enrichCandidate: (input) => port.enrichCandidate(input),
     decideCandidate: (input) => {
       const result = port.decideCandidate(input)
       // 入池只进池：绝不自动入队挑选、不签 pass、不叫醒、不生成（用户 12-24：生成必须手动触发）。

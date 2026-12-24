@@ -84,3 +84,23 @@ export type CandidateRetryResult =
   | Readonly<{ ok: false; reason: 'not-found' | 'conflict'; currentStatus?: CandidateStatus }>
 
 export type CandidateExpireResult = Readonly<{ expired: number }>
+
+/** 候选来源同步的窄写口（§13）：只补写未采用、未终态候选的展示字段。 */
+export type CandidateEnrichInput = Readonly<{
+  /** 按候选幂等键与/或来源引用定位（至少给一个）。 */
+  idempotencyKey?: string
+  sourceRef?: string
+  title?: string
+  text?: string
+  sourceLabel?: string
+  eventAt?: number
+}>
+
+export type CandidateEnrichResult =
+  | Readonly<{ ok: true; id: string; updated: boolean }>
+  | Readonly<{
+      ok: false
+      reason: 'not-found' | 'not-enrichable' | 'invalid-shape'
+      currentStatus?: CandidateStatus
+      detail?: string
+    }>

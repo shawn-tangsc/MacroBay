@@ -15,6 +15,8 @@ import type {
   CandidateDecideInput,
   CandidateDecideResult,
   CandidateDiscardResult,
+  CandidateEnrichInput,
+  CandidateEnrichResult,
   CandidateExpireResult,
   CandidateRetryResult,
   CandidateSubmitInput,
@@ -90,8 +92,41 @@ function optionalText(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined
 }
 
-function contentHashOf(input: CandidateSubmitInput): string {
+type ContentHashFields = Readonly<{
+  pool: string
+  contentKind: string
+  text: string
+  title: string | null
+  url: string | null
+  imageRef: string | null
+  sourceKind: string
+  sourceRef: string | null
+  sourceLabel: string | null
+  userRequest: string | null
+  providerKind: string
+  providerId: string
+}>
+
+function contentHashFrom(fields: ContentHashFields): string {
   const stable = {
+    pool: fields.pool,
+    contentKind: fields.contentKind,
+    text: fields.text,
+    title: fields.title,
+    url: fields.url,
+    imageRef: fields.imageRef,
+    sourceKind: fields.sourceKind,
+    sourceRef: fields.sourceRef,
+    sourceLabel: fields.sourceLabel,
+    userRequest: fields.userRequest,
+    providerKind: fields.providerKind,
+    providerId: fields.providerId
+  }
+  return createHash('sha256').update(JSON.stringify(stable)).digest('hex')
+}
+
+function contentHashOf(input: CandidateSubmitInput): string {
+  return contentHashFrom({
     pool: input.pool,
     contentKind: input.contentKind,
     text: input.text,
@@ -104,8 +139,7 @@ function contentHashOf(input: CandidateSubmitInput): string {
     userRequest: input.userRequest ?? null,
     providerKind: input.providerKind,
     providerId: input.providerId
-  }
-  return createHash('sha256').update(JSON.stringify(stable)).digest('hex')
+  })
 }
 
 function failure(detail: string): CandidateSubmitResult {
@@ -343,6 +377,121 @@ export function expireCandidates(database: DatabaseSync, nowMs: number): Candida
     }
     database.exec('commit')
     return Object.freeze({ expired })
+  } catch (error) {
+    database.exec('rollback')
+    throw error
+  }
+}
+
+type EnrichRow = Readonly<{
+  id: string
+  pool: string
+  content_kind: string
+  text: string
+  title: string | null
+  url: string | null
+  image_ref: string | null
+  source_kind: string
+  source_ref: string | null
+  source_label: string | null
+  user_request: string | null
+  provider_kind: string
+  provider_id: string
+  event_at: number | null
+  status: CandidateStatus
+  picked_post_id: string | null
+  content_hash: string
+}>
+
+function enrichInvalid(detail: string): CandidateEnrichResult {
+  return Object.freeze({ ok: false, reason: 'invalid-shape', detail })
+}
+
+/**
+ * 候选来源同步的窄写口（§13）：按 idempotencyKey/sourceRef 定位，仅 pending_gate/pooled 且未 picked 时
+ * 补写 title/text/sourceLabel/eventAt/contentHash；不改 id/状态/decision/初读占用；无变化不写。
+ */
+export function enrichCandidate(
+  database: DatabaseSync,
+  input: CandidateEnrichInput,
+  nowMs: number
+): CandidateEnrichResult {
+  const idempotencyKey = optionalText(input.idempotencyKey)
+  const sourceRef = optionalText(input.sourceRef)
+  if (idempotencyKey === undefined && sourceRef === undefined) return enrichInvalid('locator')
+  if (input.text !== undefined) {
+    if (typeof input.text !== 'string') return enrichInvalid('text')
+    if ([...input.text].length > CANDIDATE_TEXT_MAX_CHARS) return enrichInvalid('text-too-long')
+  }
+  if (input.title !== undefined && (typeof input.title !== 'string' || input.title.trim() === '')) return enrichInvalid('title')
+  if (input.sourceLabel !== undefined && (typeof input.sourceLabel !== 'string' || input.sourceLabel.trim() === '')) {
+    return enrichInvalid('sourceLabel')
+  }
+  if (input.eventAt !== undefined && (typeof input.eventAt !== 'number' || !Number.isFinite(input.eventAt))) {
+    return enrichInvalid('eventAt')
+  }
+  if (input.text === undefined && input.title === undefined && input.sourceLabel === undefined && input.eventAt === undefined) {
+    return enrichInvalid('no-changes')
+  }
+  const clauses: string[] = []
+  const values: Array<string> = []
+  if (idempotencyKey !== undefined) {
+    clauses.push('idempotency_key = ?')
+    values.push(idempotencyKey)
+  }
+  if (sourceRef !== undefined) {
+    clauses.push('source_ref = ?')
+    values.push(sourceRef)
+  }
+  database.exec('begin immediate')
+  try {
+    const row = database.prepare(
+      `select id, pool, content_kind, text, title, url, image_ref, source_kind, source_ref,
+              source_label, user_request, provider_kind, provider_id, event_at, status,
+              picked_post_id, content_hash
+         from we_media_candidate
+        where ${clauses.join(' and ')}
+        order by created_at asc, id asc limit 1`
+    ).get(...values) as EnrichRow | undefined
+    if (row === undefined) {
+      database.exec('commit')
+      return Object.freeze({ ok: false, reason: 'not-found' })
+    }
+    if ((row.status !== 'pending_gate' && row.status !== 'pooled') || row.picked_post_id !== null) {
+      database.exec('commit')
+      return Object.freeze({ ok: false, reason: 'not-enrichable', currentStatus: row.status })
+    }
+    const nextText = input.text ?? row.text
+    const nextTitle = input.title !== undefined ? input.title.trim() : row.title
+    const nextSourceLabel = input.sourceLabel !== undefined ? input.sourceLabel.trim() : row.source_label
+    const nextEventAt = input.eventAt !== undefined ? input.eventAt : row.event_at
+    const nextHash = contentHashFrom({
+      pool: row.pool,
+      contentKind: row.content_kind,
+      text: nextText,
+      title: nextTitle,
+      url: row.url,
+      imageRef: row.image_ref,
+      sourceKind: row.source_kind,
+      sourceRef: row.source_ref,
+      sourceLabel: nextSourceLabel,
+      userRequest: row.user_request,
+      providerKind: row.provider_kind,
+      providerId: row.provider_id
+    })
+    const unchanged = nextText === row.text && nextTitle === row.title
+      && nextSourceLabel === row.source_label && nextEventAt === row.event_at && nextHash === row.content_hash
+    if (unchanged) {
+      database.exec('commit')
+      return Object.freeze({ ok: true, id: row.id, updated: false })
+    }
+    database.prepare(
+      `update we_media_candidate
+          set text = ?, title = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?
+        where id = ? and status in ('pending_gate','pooled') and picked_post_id is null`
+    ).run(nextText, nextTitle, nextSourceLabel, nextEventAt, nextHash, nowMs, row.id)
+    database.exec('commit')
+    return Object.freeze({ ok: true, id: row.id, updated: true })
   } catch (error) {
     database.exec('rollback')
     throw error

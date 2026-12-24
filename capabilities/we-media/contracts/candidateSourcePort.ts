@@ -145,12 +145,37 @@ export type PostCandidateSourceNewsMaterialsView =
   | Readonly<{ state: 'empty'; cause: 'no-judged' | string }>
   | Readonly<{ state: 'unavailable'; reason?: string }>
 
+/** 新上榜热点（§13）：申猴账本内的全部新话题，不要求 worthy/解读/分类；只返回 marketInfo===true。 */
+export type PostCandidateSourceNewHotTopicItem = Readonly<{
+  slug: string
+  topicTag: string
+  topicUrl: string
+  rank: number
+  discussingCount?: number
+  /** 首次抓到的时刻（UTC ISO）。 */
+  firstCapturedAt: string
+}>
+
+export type PostCandidateSourceNewHotTopicsQuery = Readonly<{
+  /** 首次抓到时刻的下界（ISO）；缺省近 24 小时。 */
+  since?: string
+  /** 默认与上限都是 50。 */
+  limit?: number
+}>
+
+export type PostCandidateSourceNewHotTopicsFeed =
+  | Readonly<{ state: 'available'; items: readonly PostCandidateSourceNewHotTopicItem[] }>
+  | Readonly<{ state: 'empty'; cause: 'no-new-topics' | string }>
+  | Readonly<{ state: 'unavailable'; reason?: string }>
+
 export type PostCandidateSourceReadPort = Readonly<{
   readWorthyTopics: () => Promise<PostCandidateSourceWorthyView>
   readBloggerPosts: (query?: PostCandidateSourceBloggerQuery) => Promise<PostCandidateSourceBloggerFeed>
   readNewsMaterials: (input?: PostCandidateSourceNewsMaterialsQuery) => Promise<PostCandidateSourceNewsMaterialsView>
   /** §9.11 当前热点榜（全部话题+势能信号；只读，不碰交接/lead/推送）。 */
   readHotTopicBoard?: () => Promise<PostCandidateSourceHotTopicBoard>
+  /** §13 新上榜热点账本（全部新话题；默认近 24h、上限 50；只返回 marketInfo===true）。 */
+  readNewHotTopics?: (input?: PostCandidateSourceNewHotTopicsQuery) => Promise<PostCandidateSourceNewHotTopicsFeed>
 }>
 
 let currentSourcePort: PostCandidateSourceReadPort | undefined

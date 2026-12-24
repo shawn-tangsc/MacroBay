@@ -10,6 +10,8 @@ import type {
   CandidateDecideInput,
   CandidateDecideResult,
   CandidateDiscardResult,
+  CandidateEnrichInput,
+  CandidateEnrichResult,
   CandidateExpireResult,
   CandidateRetryResult,
   CandidateSubmitInput,
@@ -29,6 +31,7 @@ import {
 import {
   decideCandidate,
   discardCandidate,
+  enrichCandidate,
   expireCandidates,
   retryCandidate,
   submitCandidate
@@ -62,6 +65,8 @@ export type CandidateStorePort = Readonly<{
   candidateContext: (input: CandidateContextInput) => CandidateContextResult
   /** S3 入池唯一写口（pending_gate + submit 留痕；幂等）。 */
   submitCandidate: (input: CandidateSubmitInput) => CandidateSubmitResult
+  /** §13 来源同步窄写口：仅 pending_gate/pooled 补写展示字段；不改状态/decision/占用。 */
+  enrichCandidate: (input: CandidateEnrichInput) => CandidateEnrichResult
   /** S3 初判决定（CAS pending_gate；shape 校验）。 */
   decideCandidate: (input: CandidateDecideInput) => CandidateDecideResult
   /** S3 丢弃/作废（只允许未成单候选）。 */
@@ -116,6 +121,7 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
     candidateDetail: (id) => readCandidateDetail(database, id, now()),
     candidateContext: (input) => readCandidateContext(database, input, now()),
     submitCandidate: (input) => submitCandidate(database, input, now()),
+    enrichCandidate: (input) => enrichCandidate(database, input, now()),
     decideCandidate: (input) => decideCandidate(database, input, now()),
     discardCandidate: (input) => discardCandidate(database, input, now()),
     retryCandidate: (input) => retryCandidate(database, input, now()),

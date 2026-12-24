@@ -8,6 +8,9 @@ import {
   registerPostCandidateSourceReadPort,
   type PostCandidateSourceBloggerFeed,
   type PostCandidateSourceBloggerPost,
+  type PostCandidateSourceNewHotTopicItem,
+  type PostCandidateSourceNewHotTopicsFeed,
+  type PostCandidateSourceNewHotTopicsQuery,
   type PostCandidateSourceNewsMaterial,
   type PostCandidateSourceNewsMaterialsQuery,
   type PostCandidateSourceNewsMaterialsView,
@@ -90,6 +93,16 @@ const newsNoUrl: PostCandidateSourceNewsMaterial = {
   sourceId: 'src-2', judgedAt: '2026-12-24T02:20:00.000Z'
 }
 const newsEmpty = (): PostCandidateSourceNewsMaterialsView => ({ state: 'empty', cause: 'no-judged' })
+const newHotEmpty = (): PostCandidateSourceNewHotTopicsFeed => ({ state: 'empty', cause: 'no-new-topics' })
+
+const newHotItem: PostCandidateSourceNewHotTopicItem = {
+  slug: 'new-topic', topicTag: '#新话题', topicUrl: 'https://www.binance.com/square/topic/new-topic',
+  rank: 2, discussingCount: 1234567, firstCapturedAt: '2026-12-24T02:30:00.000Z'
+}
+
+const newHotAvailable = (
+  items: readonly PostCandidateSourceNewHotTopicItem[] = [newHotItem]
+): PostCandidateSourceNewHotTopicsFeed => ({ state: 'available', items })
 
 const worthyAvailable = (items: readonly PostCandidateSourceWorthyItem[] = [worthyItem], stale = false): PostCandidateSourceWorthyView => ({
   state: 'available', capturedAt: '2026-12-24T02:00:00.000Z', stale, items
@@ -104,7 +117,8 @@ type Asyncish<T> = T | (() => Promise<T>)
 function portOf(
   worthy: Asyncish<PostCandidateSourceWorthyView>,
   blogger: Asyncish<PostCandidateSourceBloggerFeed>,
-  news: Asyncish<PostCandidateSourceNewsMaterialsView> | null = newsEmpty()
+  news: Asyncish<PostCandidateSourceNewsMaterialsView> | null = newsEmpty(),
+  newHot: Asyncish<PostCandidateSourceNewHotTopicsFeed> | null = newHotEmpty()
 ): PostCandidateSourceReadPort {
   const base = {
     readWorthyTopics: async () => (typeof worthy === 'function' ? worthy() : worthy),
@@ -113,8 +127,17 @@ function portOf(
   if (news === null) return base as unknown as PostCandidateSourceReadPort
   return {
     ...base,
-    readNewsMaterials: async () => (typeof news === 'function' ? news() : news)
+    readNewsMaterials: async () => (typeof news === 'function' ? news() : news),
+    ...(newHot === null ? {} : { readNewHotTopics: async () => (typeof newHot === 'function' ? newHot() : newHot) })
   }
+}
+
+function rowOf(database: DatabaseSync, id: string): Record<string, unknown> {
+  return database.prepare('select * from we_media_candidate where id = ?').get(id) as Record<string, unknown>
+}
+
+function decisionCountOf(database: DatabaseSync, candidateId: string): number {
+  return Number((database.prepare('select count(*) as n from we_media_candidate_decision where candidate_id = ?').get(candidateId) as { n: number }).n)
 }
 
 afterEach(() => {
@@ -189,8 +212,9 @@ describe('申猴候选来源同步（we-media.candidate-source-sync，PRD v22）
     expect(countOf(database, 'we_media_candidate_decision')).toBe(decisions)
     expect(enqueued.gate).toBe(3)
     const worthy = candidateIds(database, 'material').find((id) => idempotencyKeyOf(database, id) === 'hot-topic:topic-a')!
-    expect((database.prepare('select text from we_media_candidate where id = ?').get(worthy) as { text: string }).text)
-      .toContain('热点解读正文')
+    const rejudgedText = (database.prepare('select text from we_media_candidate where id = ?').get(worthy) as { text: string }).text
+    expect(rejudgedText).toContain('重判后的解读')
+    expect(rejudgedText).toContain('热点 A（币安广场热榜第 1 名 · 浏览 100）')
   })
 
   it('worthy stale 跳过、empty 无动作；博主帖 empty 无动作；新闻 empty 无动作', async () => {
@@ -369,5 +393,176 @@ describe('申猴候选来源同步（we-media.candidate-source-sync，PRD v22）
     applyCandidateJobSchedules({ setSchedule: (definition: unknown) => { scheduled.push(definition as never) } } as never)
     const sync = scheduled.find((entry) => entry.id === WE_MEDIA_CANDIDATE_SOURCE_SYNC_JOB)
     expect(sync?.trigger).toEqual({ kind: 'interval', intervalMs: CANDIDATE_SOURCE_SYNC_INTERVAL_MS, anchor: 'lastComplete' })
+  })
+})
+
+describe('§13 新热点候选入池与后到解读补写', () => {
+  it('新话题无 worthy/无解读即入池：事实行正文、排名/浏览真实读数、eventAt=首次抓到、同一幂等键', async () => {
+    const { database, store, enqueued } = seeded()
+    const { log } = fakeLog()
+    await runCandidateSourceSyncJob({ log }, {
+      port: portOf({ state: 'empty', cause: 'no-worthy' }, { state: 'empty', cause: 'no-posts' }, newsEmpty(), newHotAvailable([
+        newHotItem,
+        { ...newHotItem, slug: 'new-topic-no-views', topicTag: '#无读数', rank: 9, discussingCount: undefined, topicUrl: 'https://www.binance.com/square/topic/no-views' }
+      ])),
+      now: () => NOW
+    })
+    const ids = candidateIds(database, 'material')
+    expect(ids).toHaveLength(2)
+    expect(enqueued.gate).toBe(2)
+    const first = store.candidateDetail(ids.find((id) => idempotencyKeyOf(database, id) === 'hot-topic:new-topic')!)!
+    expect(first).toMatchObject({
+      status: 'pending_gate', pool: 'material', contentKind: 'link',
+      title: '#新话题', text: '#新话题（币安广场热榜第 2 名 · 浏览 1,234,567）',
+      url: 'https://www.binance.com/square/topic/new-topic',
+      sourceKind: 'analysis', sourceRef: 'square-hot-topic:new-topic', sourceLabel: '#新话题',
+      eventAt: Date.parse('2026-12-24T02:30:00.000Z'),
+      providerKind: 'agent', providerId: 'zodiac-monkey'
+    })
+    expect(first.decisions.map((entry) => entry.kind)).toEqual(['submit'])
+    const second = store.candidateDetail(ids.find((id) => idempotencyKeyOf(database, id) === 'hot-topic:new-topic-no-views')!)!
+    expect(second.text).toBe('#无读数（币安广场热榜第 9 名）')
+    expect(second.text).not.toContain('· 浏览')
+  })
+
+  it('同 slug 二轮/断档后回榜不重复入池、不重写 decision、不重复入队', async () => {
+    const { database, enqueued } = seeded()
+    const { log } = fakeLog()
+    const port = portOf({ state: 'empty', cause: 'no-worthy' }, { state: 'empty', cause: 'no-posts' }, newsEmpty(), newHotAvailable())
+    await runCandidateSourceSyncJob({ log }, { port, now: () => NOW })
+    const candidates = countOf(database, 'we_media_candidate')
+    const decisions = countOf(database, 'we_media_candidate_decision')
+    expect(candidates).toBe(1)
+    expect(enqueued.gate).toBe(1)
+    await runCandidateSourceSyncJob({ log }, { port, now: () => NOW + 1_000 })
+    await runCandidateSourceSyncJob({ log }, {
+      port: portOf({ state: 'empty', cause: 'no-worthy' }, { state: 'empty', cause: 'no-posts' }, newsEmpty(), newHotEmpty()),
+      now: () => NOW + 2_000
+    })
+    await runCandidateSourceSyncJob({ log }, { port, now: () => NOW + 3_000 })
+    expect(countOf(database, 'we_media_candidate')).toBe(candidates)
+    expect(countOf(database, 'we_media_candidate_decision')).toBe(decisions)
+    expect(enqueued.gate).toBe(1)
+  })
+
+  it('worthy 解读后到：同一条候选补写事实行+解读+发帖理由，不新增、不写 decision、不重复入队', async () => {
+    const { database, store, enqueued } = seeded()
+    const { log } = fakeLog()
+    await runCandidateSourceSyncJob({ log }, {
+      port: portOf({ state: 'empty', cause: 'no-worthy' }, { state: 'empty', cause: 'no-posts' }, newsEmpty(), newHotAvailable()),
+      now: () => NOW
+    })
+    const id = candidateIds(database, 'material')[0]!
+    const before = rowOf(database, id)
+    const decisions = decisionCountOf(database, id)
+    expect(enqueued.gate).toBe(1)
+    await runCandidateSourceSyncJob({ log }, {
+      port: portOf(
+        worthyAvailable([{ ...worthyItem, slug: 'new-topic', topicTag: '#新话题', topicUrl: newHotItem.topicUrl, rank: 2, discussingCount: 1234567 }]),
+        { state: 'empty', cause: 'no-posts' },
+        newsEmpty(),
+        newHotEmpty()
+      ),
+      now: () => NOW + 60_000
+    })
+    expect(candidateIds(database, 'material')).toEqual([id])
+    const after = store.candidateDetail(id)!
+    expect(after).toMatchObject({
+      status: 'pending_gate', title: '#新话题', url: newHotItem.topicUrl,
+      text: '#新话题（币安广场热榜第 2 名 · 浏览 1,234,567）\n\n热点解读正文\n\n值得发帖：影响价格交易',
+      eventAt: Date.parse(newHotItem.firstCapturedAt)
+    })
+    expect(rowOf(database, id).idempotency_key).toBe('hot-topic:new-topic')
+    expect(rowOf(database, id).content_hash).not.toBe(before.content_hash)
+    expect(decisionCountOf(database, id)).toBe(decisions)
+    expect(enqueued.gate).toBe(1)
+  })
+
+  it('picked/used/discarded/expired/gate_failed/rejected 一律不补写、不新建', async () => {
+    const terminalStates = ['picked', 'used', 'discarded', 'expired', 'gate_failed', 'rejected'] as const
+    const { database, enqueued } = seeded()
+    const { log } = fakeLog()
+    const items = terminalStates.map((state, index): PostCandidateSourceNewHotTopicItem => ({
+      slug: `terminal-${state}`, topicTag: `#终态-${state}`, topicUrl: `https://www.binance.com/square/topic/terminal-${state}`,
+      rank: index + 1, discussingCount: 100 + index, firstCapturedAt: '2026-12-24T02:30:00.000Z'
+    }))
+    await runCandidateSourceSyncJob({ log }, {
+      port: portOf({ state: 'empty', cause: 'no-worthy' }, { state: 'empty', cause: 'no-posts' }, newsEmpty(), newHotAvailable(items)),
+      now: () => NOW
+    })
+    const ids = new Map<string, string>()
+    for (const state of terminalStates) {
+      const id = candidateIds(database, 'material').find((candidateId) => idempotencyKeyOf(database, candidateId) === `hot-topic:terminal-${state}`)!
+      ids.set(state, id)
+      database.prepare('update we_media_candidate set status = ?, picked_post_id = ? where id = ?')
+        .run(state, state === 'picked' ? 'post-1' : null, id)
+    }
+    const before = new Map([...ids.entries()].map(([state, id]) => [state, { text: rowOf(database, id).text, updatedAt: rowOf(database, id).updated_at, decisions: decisionCountOf(database, id) }]))
+    const worthyItems = terminalStates.map((state, index): PostCandidateSourceWorthyItem => ({
+      ...worthyItem, slug: `terminal-${state}`, topicTag: `#终态-${state}`, topicUrl: `https://www.binance.com/square/topic/terminal-${state}`, rank: index + 1,
+      interpretation: '迟到的解读', postReason: '迟到的发帖理由', interpretedAt: '2026-12-24T03:00:00.000Z'
+    }))
+    await runCandidateSourceSyncJob({ log }, {
+      port: portOf(worthyAvailable(worthyItems), { state: 'empty', cause: 'no-posts' }, newsEmpty(), newHotEmpty()),
+      now: () => NOW + 60_000
+    })
+    expect(countOf(database, 'we_media_candidate')).toBe(terminalStates.length)
+    expect(enqueued.gate).toBe(terminalStates.length)
+    for (const state of terminalStates) {
+      const id = ids.get(state)!
+      const row = rowOf(database, id)
+      expect(row.status).toBe(state)
+      expect(row.text).toBe(before.get(state)!.text)
+      expect(row.updated_at).toBe(before.get(state)!.updatedAt)
+      expect(decisionCountOf(database, id)).toBe(before.get(state)!.decisions)
+    }
+  })
+
+  it('老 worthy 无账本行仍走原 submitCandidate 入池', async () => {
+    const { database, store, enqueued } = seeded()
+    const { log } = fakeLog()
+    await runCandidateSourceSyncJob({ log }, {
+      port: portOf(worthyAvailable(), { state: 'empty', cause: 'no-posts' }, newsEmpty(), newHotEmpty()),
+      now: () => NOW
+    })
+    const ids = candidateIds(database, 'material')
+    expect(ids).toHaveLength(1)
+    expect(store.candidateDetail(ids[0]!)).toMatchObject({
+      status: 'pending_gate', text: '热点解读正文\n\n值得发帖：影响价格交易',
+      sourceRef: 'square-hot-topic:topic-a'
+    })
+    expect(enqueued.gate).toBe(1)
+  })
+
+  it('新热点读口 unavailable/抛错/未接线：记 warn 不写候选（读不到不当空）', async () => {
+    const { database } = seeded()
+    const { log, entries } = fakeLog()
+    await runCandidateSourceSyncJob({ log }, {
+      port: portOf({ state: 'empty', cause: 'no-worthy' }, { state: 'empty', cause: 'no-posts' }, newsEmpty(), { state: 'unavailable', reason: 'ledger-offline' }),
+      now: () => NOW
+    })
+    expect(countOf(database, 'we_media_candidate')).toBe(0)
+    expect(entries.some((entry) => entry.level === 'warn' && entry.message.includes('new hot topics unavailable'))).toBe(true)
+
+    const queries: Array<PostCandidateSourceNewHotTopicsQuery | undefined> = []
+    const throwingPort: PostCandidateSourceReadPort = {
+      readWorthyTopics: async () => ({ state: 'empty', cause: 'no-worthy' }),
+      readBloggerPosts: async () => ({ state: 'empty', cause: 'no-posts' }),
+      readNewsMaterials: async () => newsEmpty(),
+      readNewHotTopics: async (input) => { queries.push(input); throw new Error('ledger-down') }
+    }
+    await runCandidateSourceSyncJob({ log }, { port: throwingPort, now: () => NOW })
+    expect(queries).toEqual([{ since: new Date(NOW - CANDIDATE_NEWS_WINDOW_MS).toISOString(), limit: 50 }])
+    expect(countOf(database, 'we_media_candidate')).toBe(0)
+    expect(entries.some((entry) => entry.level === 'warn' && entry.message.includes('new hot topics read failed'))).toBe(true)
+
+    const unwiredPort = {
+      readWorthyTopics: async () => ({ state: 'empty', cause: 'no-worthy' }),
+      readBloggerPosts: async () => ({ state: 'empty', cause: 'no-posts' }),
+      readNewsMaterials: async () => newsEmpty()
+    } as unknown as PostCandidateSourceReadPort
+    await runCandidateSourceSyncJob({ log }, { port: unwiredPort, now: () => NOW })
+    expect(countOf(database, 'we_media_candidate')).toBe(0)
+    expect(entries.some((entry) => entry.level === 'warn' && entry.message.includes('new hot topics unavailable'))).toBe(true)
   })
 })

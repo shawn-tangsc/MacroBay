@@ -4,20 +4,34 @@ import {
   currentPostCandidateSourceReadPort,
   type PostCandidateSourceReadPort
 } from '../contracts/candidateSourcePort'
-import { bloggerCandidateOf, newsCandidateOf, worthyCandidateOf } from './candidateSourceMapping'
+import type { CandidateEnrichInput, CandidateEnrichResult } from '../contracts/candidateWrite'
+import {
+  bloggerCandidateOf,
+  newHotTopicCandidateOf,
+  newsCandidateOf,
+  worthyCandidateOf,
+  worthyEnrichedTextOf
+} from './candidateSourceMapping'
+import { currentCandidateToolPort } from './candidateToolPorts'
 import { handleSubmitPostCandidate } from './toolHandlers'
 
 type JobLog = Pick<JobContext, 'log'>
 type SubmitFn = (candidate: Record<string, unknown>) => Promise<unknown> | unknown
-type SubmitOutcome = 'added' | 'duplicate' | 'failed'
+type EnrichFn = (input: CandidateEnrichInput) => CandidateEnrichResult | undefined
+type SubmitOutcome = 'added' | 'duplicate' | 'enriched' | 'skipped' | 'failed'
 type Counts = Record<SubmitOutcome, number>
 
 /** 新闻素材只取最近 24 小时内发布且已判读落库的（产品定稿 §2.10.3；可调）。 */
 export const CANDIDATE_NEWS_WINDOW_MS = 24 * 60 * 60 * 1_000
+/** 新上榜热点默认窗口：近 24 小时；单轮上限 50（申猴读口默认与上限同值）。 */
+export const CANDIDATE_NEW_HOT_TOPIC_WINDOW_MS = 24 * 60 * 60 * 1_000
+export const CANDIDATE_NEW_HOT_TOPIC_LIMIT = 50
 
 export type CandidateSourceSyncDeps = Readonly<{
   port?: PostCandidateSourceReadPort
   submit?: SubmitFn
+  /** 用例注入：候选窄写口（默认经当前候选工具端口）。 */
+  enrich?: EnrichFn
   /** 用例注入：计算新闻 24h 窗口起点（默认 Date.now）。 */
   now?: () => number
 }>
@@ -74,9 +88,53 @@ async function runItems<T>(
   }
 }
 
+async function syncNewHotTopics(
+  port: PostCandidateSourceReadPort,
+  submit: SubmitFn,
+  log: JobLog['log'],
+  counts: Counts,
+  nowMs: number
+): Promise<void> {
+  const reader = port.readNewHotTopics
+  if (typeof reader !== 'function') {
+    await log({
+      level: 'warn',
+      message: 'candidate source: new hot topics unavailable',
+      metadata: { reason: 'not-wired' }
+    })
+    return
+  }
+  const since = new Date(nowMs - CANDIDATE_NEW_HOT_TOPIC_WINDOW_MS).toISOString()
+  let feed: Awaited<ReturnType<NonNullable<PostCandidateSourceReadPort['readNewHotTopics']>>>
+  try {
+    feed = await reader({ since, limit: CANDIDATE_NEW_HOT_TOPIC_LIMIT })
+  } catch (error) {
+    await log({
+      level: 'warn',
+      message: 'candidate source: new hot topics read failed',
+      metadata: { message: error instanceof Error ? error.message : String(error) }
+    })
+    return
+  }
+  if (feed.state === 'unavailable') {
+    await log({
+      level: 'warn',
+      message: 'candidate source: new hot topics unavailable',
+      metadata: { reason: feed.reason ?? 'unknown' }
+    })
+    return
+  }
+  if (feed.state === 'empty') return
+  await runItems(
+    feed.items, newHotTopicCandidateOf, (item) => ({ slug: item.slug }),
+    'candidate source: new hot topic incomplete, skipped', submit, log, counts
+  )
+}
+
 async function syncWorthy(
   port: PostCandidateSourceReadPort,
   submit: SubmitFn,
+  enrich: EnrichFn,
   log: JobLog['log'],
   counts: Counts
 ): Promise<void> {
@@ -108,10 +166,61 @@ async function syncWorthy(
     })
     return
   }
-  await runItems(
-    view.items, worthyCandidateOf, (item) => ({ slug: item.slug }),
-    'candidate source: worthy item incomplete, skipped', submit, log, counts
-  )
+  for (const item of view.items) {
+    const candidate = worthyCandidateOf(item)
+    if (candidate === undefined) {
+      await log({ level: 'info', message: 'candidate source: worthy item incomplete, skipped', metadata: { slug: item.slug } })
+      continue
+    }
+    const slug = item.slug.trim()
+    const enrichedText = worthyEnrichedTextOf(item)
+    const patch: CandidateEnrichInput = {
+      idempotencyKey: `hot-topic:${slug}`,
+      sourceRef: `square-hot-topic:${slug}`,
+      ...(enrichedText === undefined ? {} : { text: enrichedText }),
+      title: item.topicTag.trim(),
+      sourceLabel: item.topicTag.trim()
+    }
+    let result: CandidateEnrichResult | undefined
+    try {
+      result = await enrich(patch)
+    } catch (error) {
+      await log({
+        level: 'warn',
+        message: 'candidate source: candidate enrich failed',
+        metadata: { slug, message: error instanceof Error ? error.message : String(error) }
+      })
+      counts.failed += 1
+      continue
+    }
+    if (result === undefined) {
+      counts[await submitOne(candidate, candidate.sourceRef as string, submit, log)] += 1
+      continue
+    }
+    if (result.ok) {
+      counts[result.updated ? 'enriched' : 'duplicate'] += 1
+      continue
+    }
+    if (result.reason === 'not-found') {
+      counts[await submitOne(candidate, candidate.sourceRef as string, submit, log)] += 1
+      continue
+    }
+    if (result.reason === 'not-enrichable') {
+      await log({
+        level: 'info',
+        message: 'candidate source: candidate terminal, skipped',
+        metadata: { slug, ...(result.currentStatus === undefined ? {} : { status: result.currentStatus }) }
+      })
+      counts.skipped += 1
+      continue
+    }
+    await log({
+      level: 'warn',
+      message: 'candidate source: candidate enrich rejected',
+      metadata: { slug, reason: result.reason, ...(result.detail === undefined ? {} : { detail: result.detail }) }
+    })
+    counts.failed += 1
+  }
 }
 
 async function syncBlogger(
@@ -207,9 +316,11 @@ async function syncNews(
 
 /**
  * `we-media.candidate-source-sync`（interval 5 分钟）：
- * 读申猴热点 worthy、白名单博主帖（游标翻完）、24h 已判读新闻素材（游标翻完），
+ * 读申猴新上榜热点、热点 worthy、白名单博主帖（游标翻完）、24h 已判读新闻素材（游标翻完），
  * 逐条走现有 `submitCandidate` 唯一写口（经工具 handler）。
+ * - 新上榜热点：readNewHotTopics 默认近 24h、上限 50；抓取即入池（不等 worthy/解读），text 为事实行；
  * - 热点 worthy：available 非 stale，pool=material、contentKind=link；幂等 hot-topic:<slug>（终身一次）；
+ *   已有候选按窄写口补写解读/发帖理由，无账本行仍按原 submit 入池；
  * - 博主帖：available 全量（不筛价格影响/lead），pool 暂保持 view；游标翻页取全；
  * - 新闻素材：readNewsMaterials 未落地/unavailable 记 warn 不写；since=now-24h，游标翻页取全；
  * - 单条失败只记日志不阻断；入池由现有 gate 请求路径入队初读（新入池才入队，重复不重复入队）。
@@ -221,12 +332,14 @@ export async function runCandidateSourceSyncJob(context: JobLog, deps: Candidate
     return
   }
   const submit: SubmitFn = deps.submit ?? ((candidate) => handleSubmitPostCandidate(candidate))
-  const counts: Counts = { added: 0, duplicate: 0, failed: 0 }
+  const enrich: EnrichFn = deps.enrich ?? ((input) => currentCandidateToolPort()?.enrichCandidate(input))
+  const counts: Counts = { added: 0, duplicate: 0, enriched: 0, skipped: 0, failed: 0 }
   const nowMs = (deps.now ?? Date.now)()
-  await syncWorthy(port, submit, context.log, counts)
+  await syncNewHotTopics(port, submit, context.log, counts, nowMs)
+  await syncWorthy(port, submit, enrich, context.log, counts)
   await syncBlogger(port, submit, context.log, counts)
   await syncNews(port, submit, context.log, counts, nowMs)
-  if (counts.added + counts.duplicate + counts.failed > 0) {
+  if (counts.added + counts.duplicate + counts.enriched + counts.skipped + counts.failed > 0) {
     await context.log({
       level: 'info',
       message: 'candidate source: sync run finished',

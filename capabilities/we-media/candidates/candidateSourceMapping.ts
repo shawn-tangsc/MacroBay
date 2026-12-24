@@ -1,8 +1,56 @@
 import type {
   PostCandidateSourceBloggerPost,
+  PostCandidateSourceNewHotTopicItem,
   PostCandidateSourceNewsMaterial,
   PostCandidateSourceWorthyItem
 } from '../contracts/candidateSourcePort'
+
+/** 事实行（产品定稿 §18.2）：话题名 + 真实排名/浏览数；缺浏览数整段省略，不写解读/进度。 */
+export function hotTopicFactLineOf(topicTag: string, rank: number, discussingCount?: number): string {
+  const tag = topicTag.trim()
+  const rankText = String(Math.trunc(rank))
+  if (typeof discussingCount !== 'number' || !Number.isFinite(discussingCount)) {
+    return `${tag}（币安广场热榜第 ${rankText} 名）`
+  }
+  const views = String(Math.trunc(discussingCount)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return `${tag}（币安广场热榜第 ${rankText} 名 · 浏览 ${views}）`
+}
+
+/** 新上榜热点单条映射（§13）：不等 worthy/解读，抓取即入池；text 只放事实行。 */
+export function newHotTopicCandidateOf(item: PostCandidateSourceNewHotTopicItem): Record<string, unknown> | undefined {
+  const slug = item.slug.trim()
+  const tag = item.topicTag.trim()
+  const url = item.topicUrl.trim()
+  if (slug === '' || tag === '' || url === '' || !Number.isFinite(item.rank)) return undefined
+  const eventAt = Date.parse(item.firstCapturedAt)
+  if (!Number.isFinite(eventAt)) return undefined
+  return {
+    pool: 'material',
+    contentKind: 'link',
+    text: hotTopicFactLineOf(tag, item.rank, item.discussingCount),
+    title: tag,
+    url,
+    sourceKind: 'analysis',
+    sourceRef: `square-hot-topic:${slug}`,
+    sourceLabel: tag,
+    eventAt,
+    submittedBy: 'zodiac-monkey',
+    providerKind: 'agent',
+    // 与 worthy 同一把：同一话题终身只有一条候选。
+    idempotencyKey: `hot-topic:${slug}`
+  }
+}
+
+/** 后到 worthy 解读的补写正文（§18.2）：事实行 + 解读原话 +（有）发帖理由。 */
+export function worthyEnrichedTextOf(item: PostCandidateSourceWorthyItem): string | undefined {
+  if (worthyCandidateOf(item) === undefined) return undefined
+  const interpretation = item.interpretation ?? ''
+  const postReason = item.postReason?.trim() ?? ''
+  const factLine = hotTopicFactLineOf(item.topicTag.trim(), item.rank, item.discussingCount)
+  return postReason === ''
+    ? `${factLine}\n\n${interpretation}`
+    : `${factLine}\n\n${interpretation}\n\n${postReason}`
+}
 
 /** 热点 worthy 单条映射（PRD v22 §2.10 / §9.6）：缺 interpretedAt/interpretation 或身份字段的条跳过。 */
 export function worthyCandidateOf(item: PostCandidateSourceWorthyItem): Record<string, unknown> | undefined {
