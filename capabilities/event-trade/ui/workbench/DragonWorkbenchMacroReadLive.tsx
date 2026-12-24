@@ -1,10 +1,16 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import {
+  useEffect,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type ReactElement
+} from 'react'
 import { createPortal } from 'react-dom'
 
 import { LoadingState } from '@platform/ui/components/loading'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 
-import { readManualMacroState } from '@capabilities/macro-research/ui'
+import { macroReadSectionsOf, readManualMacroState } from '@capabilities/macro-research/ui'
 
 /**
  * 辰龙工作台「最新宏观解读」卡片（用户 2026-12-25）：
@@ -20,37 +26,12 @@ type View =
 const REFRESH_INTERVAL_MS = 60_000
 const STALE_AFTER_MS = 24 * 60 * 60 * 1_000
 
-type MacroSection = Readonly<{ label: string; paragraphs: readonly string[]; lead?: boolean }>
-
-/** 四段正文按读者顺序拆成带标签的区块；定价段里的空行把「已定价」与「推翻条件」分开。 */
-function macroSectionsOf(paragraphs: readonly string[]): readonly MacroSection[] | undefined {
-  if (paragraphs.length !== 4) return undefined
-  const [conclusion, why, expectation, plan] = paragraphs
-  if (conclusion === undefined || why === undefined || expectation === undefined || plan === undefined) return undefined
-  const expectationParts = expectation.split(/\n\s*\n/u).map(part => part.trim()).filter(part => part.length > 0)
-  const head: MacroSection[] = [
-    { label: '结论', paragraphs: [conclusion], lead: true },
-    { label: '为什么', paragraphs: [why] }
-  ]
-  if (expectationParts.length >= 2) {
-    return [
-      ...head,
-      { label: '已定价多少', paragraphs: [expectationParts[0]!] },
-      { label: '什么情况推翻', paragraphs: expectationParts.slice(1) },
-      { label: '接下来怎么做', paragraphs: [plan] }
-    ]
-  }
-  return [
-    ...head,
-    { label: '已定价多少与什么情况推翻', paragraphs: [expectation] },
-    { label: '接下来怎么做', paragraphs: [plan] }
-  ]
-}
-
-export function DragonWorkbenchMacroReadLive({ refreshToken, metaHost }: Readonly<{
+export function DragonWorkbenchMacroReadLive({ refreshToken, metaHost, onOpenDetail }: Readonly<{
   refreshToken?: number
   /** 卡片标题右边的日期与过期标记挂载点。 */
   metaHost?: HTMLElement | null
+  /** 点解读正文时打开对应的宏观解读详情抽屉。 */
+  onOpenDetail?: (detail: Readonly<{ paragraphs: readonly string[]; generatedAt?: string }>, trigger: HTMLElement | null) => void
 }>): ReactElement {
   const formatTime = useShellTimeFormat()
   const [view, setView] = useState<View>({ state: 'loading' })
@@ -106,31 +87,58 @@ export function DragonWorkbenchMacroReadLive({ refreshToken, metaHost }: Readonl
   }
   if (view.state === 'empty') return <p className="macro-read-empty">还没有宏观解读</p>
 
-  const sections = macroSectionsOf(view.paragraphs)
+  const allSections = macroReadSectionsOf(view.paragraphs)
+  const sections = allSections === undefined
+    ? undefined
+    : allSections.filter(section => section.key === 'conclusion' || section.key === 'why' || section.key === 'pricing')
+  const canOpen = onOpenDetail !== undefined
+  const open = (trigger: HTMLElement): void => {
+    if (onOpenDetail === undefined) return
+    onOpenDetail({
+      paragraphs: view.paragraphs,
+      ...(view.generatedAt === undefined ? {} : { generatedAt: view.generatedAt })
+    }, trigger)
+  }
   return (
     <>
       {meta}
-      {sections === undefined ? (
-        <div className="macro-read-paragraphs">
-          {view.paragraphs.map((paragraph, index) => (
-            <p key={index}>{paragraph}</p>
-          ))}
-        </div>
-      ) : (
-        <div className="macro-read-sections">
-          {sections.map((section) => (
-            <div
-              key={section.label}
-              className={`macro-read-section${section.lead === true ? ' macro-read-section--lead' : ''}`}
-            >
-              <span className="macro-read-label">{section.label}</span>
-              <div className="macro-read-section__body">
-                {section.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+      <div
+        className={`macro-read-click${canOpen ? '' : ' macro-read-click--static'}`}
+        {...(canOpen ? {
+          role: 'button',
+          tabIndex: 0,
+          'aria-label': '查看宏观解读详情',
+          onClick: (event: ReactMouseEvent<HTMLDivElement>) => { open(event.currentTarget) },
+          onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              open(event.currentTarget)
+            }
+          }
+        } : {})}
+      >
+        {sections === undefined ? (
+          <div className="macro-read-paragraphs">
+            {view.paragraphs.map((paragraph, index) => (
+              <p key={index}>{paragraph}</p>
+            ))}
+          </div>
+        ) : (
+          <div className="macro-read-sections">
+            {sections.map((section) => (
+              <div
+                key={section.key}
+                className={`macro-read-section${section.lead === true ? ' macro-read-section--lead' : ''}`}
+              >
+                <span className="macro-read-label">{section.label}</span>
+                <div className="macro-read-section__body">
+                  {section.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </div>
     </>
   )
 }

@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom'
 
 import { SideDrawer } from '@platform/ui/components/side-drawer'
 import { usePageActive } from '@platform/ui/shell/PageActivationContext'
+import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
+
+import { MacroReadDetailContent } from '@capabilities/macro-research/ui'
 
 import dogHeadUrl from './assets/dog-head.png'
 import dragonHeroUrl from './assets/dragon-hero.webp'
@@ -54,6 +57,7 @@ export type DragonWorkbenchStaticViewProps = Readonly<{
 }>
 
 export function DragonWorkbenchStaticView({ resolveText, onOpenSettings, paperSuggestionDemo }: DragonWorkbenchStaticViewProps): ReactElement {
+  const formatTime = useShellTimeFormat()
   const rootRef = useRef<HTMLDivElement | null>(null)
   const controllerRef = useRef<DragonWorkbenchStaticHandle | null>(null)
   const [macroHost, setMacroHost] = useState<HTMLElement | null>(null)
@@ -71,6 +75,11 @@ export function DragonWorkbenchStaticView({ resolveText, onOpenSettings, paperSu
   const [macroReadHost, setMacroReadHost] = useState<HTMLElement | null>(null)
   const [macroReadMetaHost, setMacroReadMetaHost] = useState<HTMLElement | null>(null)
   const [macroReadToken, setMacroReadToken] = useState(0)
+  const [macroDetail, setMacroDetail] = useState<Readonly<{
+    paragraphs: readonly string[]
+    generatedAt?: string
+    trigger: HTMLElement | null
+  }> | null>(null)
   const [tab, setTab] = useState<DragonWorkbenchTab>('now')
   const active = usePageActive()
   const [detail, setDetail] = useState<DragonWorkbenchDetail | null>(null)
@@ -170,6 +179,13 @@ export function DragonWorkbenchStaticView({ resolveText, onOpenSettings, paperSu
         <DragonWorkbenchMacroReadLive
           refreshToken={macroReadToken}
           metaHost={macroReadMetaHost}
+          onOpenDetail={(detail, trigger) => {
+            setMacroDetail({
+              paragraphs: detail.paragraphs,
+              ...(detail.generatedAt === undefined ? {} : { generatedAt: detail.generatedAt }),
+              trigger
+            })
+          }}
         />, macroReadHost)}
       {detail === null ? null : (
         <SideDrawer
@@ -181,6 +197,20 @@ export function DragonWorkbenchStaticView({ resolveText, onOpenSettings, paperSu
           actions={<span className="tag gold">辰龙 · 事件驱动策略师</span>}
         >
           <div className="drawer-body" dangerouslySetInnerHTML={{ __html: detail.bodyHtml }} />
+        </SideDrawer>
+      )}
+      {macroDetail === null ? null : (
+        <SideDrawer
+          title="宏观解读"
+          placement="left"
+          widthPx={560}
+          onClose={() => { setMacroDetail(null) }}
+          returnFocusTo={macroDetail.trigger}
+          {...(macroDetail.generatedAt === undefined
+            ? {}
+            : { meta: <span>{formatTime(macroDetail.generatedAt)}</span> })}
+        >
+          <MacroReadDetailContent paragraphs={macroDetail.paragraphs} />
         </SideDrawer>
       )}
     </div>

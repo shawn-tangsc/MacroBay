@@ -1,0 +1,24 @@
+/* 宏观解读详情：工作台抽屉与十二生肖殿任务详情共用（两类容器的底色、字号 token 都不同，取 fallback）。 */
+.macro-read-detail.macro-read-detail{display:flex;flex-direction:column;min-width:0;}
+.macro-read-detail.macro-read-detail .macro-read-detail__section{
+  display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:start;min-width:0;
+  padding:10px 0;border-top:1px solid var(--dw-c14, var(--border-subtle, rgba(255,255,255,.08)));
+}
+.macro-read-detail.macro-read-detail .macro-read-detail__section:first-child{border-top:0;padding-top:0;}
+.macro-read-detail.macro-read-detail .macro-read-detail__section:last-child{padding-bottom:0;}
+.macro-read-detail.macro-read-detail .macro-read-detail__label{
+  font-size:var(--dw-fs7, var(--font-meta, 11px));line-height:1.7;color:var(--muted, #9aa3c7);
+}
+.macro-read-detail.macro-read-detail .macro-read-detail__section--lead .macro-read-detail__label{
+  color:var(--cyan, var(--accent, #3dfff0));
+}
+.macro-read-detail.macro-read-detail .macro-read-detail__body{display:flex;flex-direction:column;gap:6px;min-width:0;}
+.macro-read-detail.macro-read-detail .macro-read-detail__body p,
+.macro-read-detail.macro-read-detail > p{
+  margin:0;white-space:pre-wrap;font-size:var(--dw-fs2, var(--font-body, 12px));line-height:1.65;
+  color:var(--dw-c16, var(--text-secondary, #b8c0cc));
+}
+.macro-read-detail.macro-read-detail .macro-read-detail__section--lead .macro-read-detail__body p{
+  font-size:var(--dw-fs22, 13.5px);font-weight:var(--dw-fw1, 650);line-height:1.5;
+  color:var(--text, var(--text-strong, #eef2ff));
+}

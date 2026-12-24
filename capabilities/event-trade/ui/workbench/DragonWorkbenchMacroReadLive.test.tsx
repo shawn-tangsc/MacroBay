@@ -7,9 +7,10 @@ import { DragonWorkbenchMacroReadLive } from './DragonWorkbenchMacroReadLive'
 
 const mocks = vi.hoisted(() => ({ read: vi.fn() }))
 
-vi.mock('@capabilities/macro-research/ui', () => ({
-  readManualMacroState: mocks.read
-}))
+vi.mock('@capabilities/macro-research/ui', async () => {
+  const actual = await vi.importActual<Record<string, unknown>>('@capabilities/macro-research/ui')
+  return { ...actual, readManualMacroState: mocks.read }
+})
 
 let container: HTMLDivElement | undefined
 let root: Root | undefined
@@ -33,34 +34,51 @@ afterEach(() => {
   mocks.read.mockReset()
 })
 
-function mount(metaHost?: HTMLElement): HTMLDivElement {
+function mount(
+  metaHost?: HTMLElement,
+  onOpenDetail?: (detail: Readonly<{ paragraphs: readonly string[]; generatedAt?: string }>, trigger: HTMLElement | null) => void
+): HTMLDivElement {
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  act(() => { root?.render(createElement(DragonWorkbenchMacroReadLive, { ...(metaHost === undefined ? {} : { metaHost }) })) })
+  act(() => {
+    root?.render(createElement(DragonWorkbenchMacroReadLive, {
+      ...(metaHost === undefined ? {} : { metaHost }),
+      ...(onOpenDetail === undefined ? {} : { onOpenDetail })
+    }))
+  })
   return container
 }
 
 describe('辰龙工作台最新宏观解读卡片', () => {
-  it('最新一份宏观解读按结论/为什么/定价/推翻/接下来分块展示', async () => {
+  it('卡片只展示结论、为什么、已定价多少三块；点正文把完整正文交给详情抽屉', async () => {
+    const paragraphs = ['结论一句', '为什么', '已定价 87%\n\n若实际利率跌回 2.75% 以下则改', '接下来怎么做']
+    const generatedAt = '2026-12-25T03:18:00.000Z'
     mocks.read.mockResolvedValue({
       busy: false,
       pushableRunId: 'mi-ar-manual',
       conclusion: { runId: 'mi-ar-manual', paragraphs: ['手动旧结论'] },
-      latest: {
-        runId: 'mi-ar-daily',
-        paragraphs: ['结论一句', '为什么', '已定价 87%\n\n若实际利率跌回 2.75% 以下则改', '接下来怎么做']
-      }
+      latest: { runId: 'mi-ar-daily', paragraphs, generatedAt }
     })
-    const dom = mount()
+    const onOpenDetail = vi.fn()
+    const dom = mount(undefined, onOpenDetail)
     await flush()
     const labels = [...dom.querySelectorAll('.macro-read-label')].map((node) => node.textContent)
-    expect(labels).toEqual(['结论', '为什么', '已定价多少', '什么情况推翻', '接下来怎么做'])
-    const paragraphs = [...dom.querySelectorAll('.macro-read-section__body p')].map((node) => node.textContent)
-    expect(paragraphs).toEqual(['结论一句', '为什么', '已定价 87%', '若实际利率跌回 2.75% 以下则改', '接下来怎么做'])
+    expect(labels).toEqual(['结论', '为什么', '已定价多少'])
+    const shownParagraphs = [...dom.querySelectorAll('.macro-read-section__body p')].map((node) => node.textContent)
+    expect(shownParagraphs).toEqual(['结论一句', '为什么', '已定价 87%'])
+    expect(dom.textContent).not.toContain('若实际利率跌回')
+    expect(dom.textContent).not.toContain('接下来怎么做')
     expect(dom.querySelector('.macro-read-section--lead .macro-read-label')?.textContent).toBe('结论')
     expect(dom.querySelector('.macro-read-section--lead .macro-read-section__body p')?.textContent).toBe('结论一句')
     expect(dom.textContent).not.toContain('手动旧结论')
+
+    const open = dom.querySelector<HTMLElement>('.macro-read-click')
+    expect(open?.getAttribute('role')).toBe('button')
+    await act(async () => { open!.click() })
+    expect(onOpenDetail).toHaveBeenCalledTimes(1)
+    expect(onOpenDetail.mock.calls[0]?.[0]).toEqual({ paragraphs, generatedAt })
+    expect(onOpenDetail.mock.calls[0]?.[1]).toBe(open)
   })
 
   it('没有解读时是空态，读不到时是可重试的读取失败，不混为一句', async () => {
