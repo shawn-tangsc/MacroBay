@@ -232,15 +232,19 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     }
   })
 
-  it('断点：≤1240 两列 470px + 详情落底 620px；≤1240 且 ≤1560 高 840/620 短宿主；1080 内容区约 1036 仍两列', () => {
+  it('断点：≤1240 两列 380px + 舞台 height:auto + 详情落底 620px；≤1240 且 ≤1560 高 840/620 短宿主不再拉满舞台；>1240 三栏 420px 不动', () => {
     const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
+    // 1440/1280 三栏（>1240）保持原列宽 420px，不受两列档改动影响。
+    expect(css).toContain('.mi-bazaar .main{display:grid;grid-template-columns:420px minmax(0,1.2fr) minmax(300px,.85fr);')
     const twoCol = cssBlock(css, '@container (max-width:1240px)')
-    expect(twoCol).toContain('grid-template-columns:470px minmax(0,1fr)')
+    expect(twoCol).toContain('grid-template-columns:380px minmax(0,1fr)')
+    expect(twoCol).not.toContain('470px')
+    expect(twoCol).toContain('.mi-bazaar .stage-panel{height:auto;align-self:start}')
     expect(twoCol).toContain('grid-template-rows:minmax(0,1fr) 620px')
     expect(twoCol).toContain('.mi-bazaar .detail{grid-column:1 / -1;max-height:none;min-height:0;height:auto}')
     const short = cssBlock(css, '@container (max-width:1240px) and (max-height:1560px)')
     expect(short).toContain('.mi-bazaar .main{height:auto;min-height:0;grid-template-rows:840px 620px}')
-    expect(short).toContain('.mi-bazaar .stage-panel{height:840px}')
+    expect(short).not.toContain('.mi-bazaar .stage-panel{height:840px}')
     expect(css).not.toContain('grid-template-rows:560px 620px')
     expect(css).not.toContain('.mi-bazaar .stage-panel{height:560px}')
     // 1080×1920 高 1920 > 1560，不命中短宿主 840 规则。
