@@ -22,6 +22,9 @@ function capture(at: string, items: Array<{ rank: number; tag: string; discussin
 
 const NOW = '2026-12-10T02:00:00.000Z'
 
+/** 2026-12-24：worthy/值得发帖只认 marketInfo === true（有市场信息）。 */
+const withMarketInfo = (input: { importance: number; marketImpact: boolean }) => ({ ...input, marketInfo: true })
+
 function answerWith(text: string): { ask: SquareHotTopicsAskPort; calls: ReturnType<typeof vi.fn> } {
   const calls = vi.fn(async () => ({ ok: true as const, text }))
   return { ask: calls as unknown as SquareHotTopicsAskPort, calls }
@@ -50,7 +53,7 @@ describe('巡榜：无变化不叫申猴，有变化一轮只叫一次', () => {
     const store = createSquareHotTopicsStore(':memory:')
     store.replaceCapture(capture('2026-12-10T01:30:00.000Z', [{ rank: 3, tag: '#A', discussing: 100 }, { rank: 2, tag: '#B', discussing: 50 }]))
     store.replaceCapture(capture('2026-12-10T02:00:00.000Z', [{ rank: 1, tag: '#A', discussing: 220 }, { rank: 2, tag: '#B', discussing: 50 }]))
-    store.applyTopicClassification({ slug: 'A', classification: { importance: 4, marketImpact: true }, interpretedState: 'none' })
+    store.applyTopicClassification({ slug: 'A', classification: withMarketInfo({ importance: 4, marketImpact: true }), interpretedState: 'none' })
     store.applyTopicClassification({ slug: 'B', classification: { importance: 2, marketImpact: false }, interpretedState: 'none' })
     const { ask, calls } = answerWith([
       '## #A',
@@ -108,7 +111,7 @@ describe('巡榜：无变化不叫申猴，有变化一轮只叫一次', () => {
     const store = createSquareHotTopicsStore(':memory:')
     store.replaceCapture(capture('2026-12-10T01:30:00.000Z', [{ rank: 3, tag: '#A', discussing: 100 }]))
     store.replaceCapture(capture('2026-12-10T02:00:00.000Z', [{ rank: 1, tag: '#A', discussing: 220 }]))
-    store.applyTopicClassification({ slug: 'A', classification: { importance: 4, marketImpact: true }, interpretedState: 'none' })
+    store.applyTopicClassification({ slug: 'A', classification: withMarketInfo({ importance: 4, marketImpact: true }), interpretedState: 'none' })
     const { ask } = failWith('model-timeout')
     const result = await runSquareHotTopicsPatrol({ store, askAgent: ask, now: () => NOW })
     expect(result.called).toBe(true)

@@ -42,7 +42,7 @@ export const intelligenceAgentRoles: readonly CapabilityAgentRoleRow[] = Object.
     agentId: INTELLIGENCE_MONKEY_FETCH_AGENT_ID,
     color: "violet",
     title: "青尾 · 取数",
-    description: "取数：读库正文、抓原链接、按标题检索一次；交原文包（摘录 + 逐字引句 + 可用读数 + 拿不到的具名码），不写库。另负责热点：定时巡热点（每 30 分钟一轮，盯币安广场榜单的新进榜 / 掉榜 / 讨论数跃升），自己判封闭字段分类（币种或板块 / 事件类 / 重要性 / 市场影响 / 受众 / 为什么值得看）、三段解读与每日综述，并判每个在榜或变化的话题「会不会影响价格交易」，可能影响写 lead 线索给辰龙。抓取不归它。",
+    description: "取数：读库正文、抓原链接、按标题检索一次；交原文包（摘录 + 逐字引句 + 可用读数 + 拿不到的具名码），不写库。另负责热点：定时巡热点（每 30 分钟一轮，盯币安广场榜单的新进榜 / 掉榜 / 浏览数跃升），自己判封闭字段分类（币种或板块 / 事件类 / 重要性 / 市场影响 / 受众 / 为什么值得看 / 有没有市场信息）、三段解读与每日综述，并判每个在榜或变化的话题「会不会影响价格交易」，可能影响写 lead 线索给辰龙。无市场信息的教程 / 活动 / 新手科普判「无」，不算 worthy、不解读、不判 lead。抓取不归它。",
     skillIds: ["news-sentiment-analysis-skill-v1", "plain-speech-skill-v1"],
     tools: ["get_evidence_excerpt", "query_news_sentiment", "get_news_sentiment_item", "get_source_health"],
     order: "0901",

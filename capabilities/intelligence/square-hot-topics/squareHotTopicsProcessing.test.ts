@@ -34,6 +34,7 @@ function topicOf(user: string): string {
 function makeAsk(overrides?: {
   importanceByTag?: Record<string, string>
   marketImpactByTag?: Record<string, string>
+  marketInfoByTag?: Record<string, string>
   eventKindByTag?: Record<string, string>
   failFor?: (system: string, tag: string) => boolean
   emptyFor?: (system: string, tag: string) => boolean
@@ -52,6 +53,7 @@ function makeAsk(overrides?: {
     if (system.includes('为什么值得看')) return { ok: true, text: '这条值得看' }
     if (system.includes('谁会最关心')) return { ok: true, text: '交易员' }
     if (system.includes('是否直接影响')) return { ok: true, text: overrides?.marketImpactByTag?.[tag] ?? '是' }
+    if (system.includes('有没有市场信息')) return { ok: true, text: overrides?.marketInfoByTag?.[tag] ?? '有' }
     if (system.includes('在争什么')) return { ok: true, text: '大家在争这件事' }
     if (system.includes('凭什么这么热')) return { ok: true, text: '排名靠前、讨论数多' }
     if (system.includes('什么情况它就凉了')) return { ok: true, text: '讨论数跌破一半' }
@@ -63,16 +65,16 @@ function makeAsk(overrides?: {
 const NOW = () => '2026-12-09T02:01:00.000Z'
 
 describe('热点线：纯文本多问、代码拼装', () => {
-  it('分类 6 问/条；重要性 ≥3 的再问 3 段；没有 JSON', async () => {
+  it('分类 7 问/条；重要性 ≥3 的再问 3 段；没有 JSON', async () => {
     const store = storeWithCapture()
     const { ask, calls } = makeAsk({ importanceByTag: { '#话题一': '3', '#话题二': '4', '#话题三': '5' } })
     const summary = await processSquareHotTopicsBatch({ store, askLocal: ask, askAgent: ask, now: NOW })
 
     expect(summary).toMatchObject({ pending: 3, classified: 3, failed: 0, partial: 0, interpreted: 3 })
-    // 3 条 × 5 问分类 + 2 条 × 3 问解读 = 21 次；每条分类正好 5 次。
-    expect(calls).toHaveLength(27)
+    // 3 条 × 7 问分类 + 3 条 × 3 问解读 = 30 次；每条分类正好 7 次、解读 3 次。
+    expect(calls).toHaveLength(30)
     for (const tag of ['#话题一', '#话题二', '#话题三']) {
-      expect(calls.filter((call) => call.startsWith(`${tag}:`)).length).toBe(9)
+      expect(calls.filter((call) => call.startsWith(`${tag}:`)).length).toBe(10)
     }
     const states = new Map(store.listTopicStates().map((state) => [state.slug, state]))
     expect(states.get('a')).toMatchObject({ classifyState: 'classified', importance: 3, interpretedState: 'done' })
@@ -108,7 +110,7 @@ describe('热点线：纯文本多问、代码拼装', () => {
     expect(b.classificationJson ?? '').not.toContain('why')
   })
 
-  it('全 5 问都没拿到 → 该条 classify-failed:no-output，其它条照常', async () => {
+  it('全 7 问都没拿到 → 该条 classify-failed:no-output，其它条照常', async () => {
     const store = storeWithCapture()
     const { ask } = makeAsk({
       importanceByTag: { '#话题三': '5' },
@@ -193,8 +195,8 @@ describe('热点线：纯文本多问、代码拼装', () => {
     const agent = vi.fn(ask)
     const summary = await processSquareHotTopicsBatch({ store, askLocal: ask, askAgent: agent, now: NOW })
     expect(summary.interpreted).toBe(0)
-    // 3 条 × 6 问分类（封闭字段也走青尾），没有三段解读。
-    expect(agent).toHaveBeenCalledTimes(18)
+    // 3 条 × 7 问分类（封闭字段也走青尾），没有三段解读。
+    expect(agent).toHaveBeenCalledTimes(21)
   })
 
   it('封闭字段也走青尾：币种/事件类/重要性/受众/为什么值得看/市场影响全部由青尾回答', async () => {
@@ -205,10 +207,10 @@ describe('热点线：纯文本多问、代码拼装', () => {
     const log = vi.fn()
     await processSquareHotTopicsBatch({ store, askLocal: local, askAgent: agent, now: NOW, log })
 
-    // 3 条 × 6 问分类 = 18（全部走青尾）；3 条重要性都 ≥3，各再问 3 段解读 → 共 27。
+    // 3 条 × 7 问分类 = 21（全部走青尾）；3 条重要性都 ≥3，各再问 3 段解读 → 共 30。
     // 本地模型只做标题翻译，分类不再调它。
     expect(local).not.toHaveBeenCalled()
-    expect(agent).toHaveBeenCalledTimes(27)
+    expect(agent).toHaveBeenCalledTimes(30)
     const questionLogs = log.mock.calls
       .filter((call) => (call[2] as { marker?: string }).marker === 'mi.square-hot-topics.question')
       .map((call) => call[2] as { question: string; model: string })
@@ -234,7 +236,95 @@ describe('热点线：纯文本多问、代码拼装', () => {
     expect(a.reasonCode).toBe('classify-missing:importance')
     // 重要性缺席 → 按既有闸不进入三段解读；其它五问照常问完。
     expect(a.interpretedState).toBe('none')
-    expect(agent).toHaveBeenCalledTimes(18)
+    expect(agent).toHaveBeenCalledTimes(21)
+  })
+
+  it('无市场信息（新人宝典式教程）→ marketInfo=false 写进分类，不解读（即使重要性 4）', async () => {
+    const store = storeWithCapture()
+    const { ask } = makeAsk({
+      importanceByTag: { '#话题一': '4' },
+      marketInfoByTag: { '#话题一': '无' }
+    })
+    await processSquareHotTopicsBatch({ store, askLocal: ask, askAgent: ask, now: NOW })
+    const a = store.listTopicStates().find((state) => state.slug === 'a')!
+    // 判「无」即止：其余分类问（含重要性）不再问，字段缺席。
+    expect(a.importance).toBeUndefined()
+    expect(a.interpretedState).toBe('none')
+    expect(a.interpretation).toBeUndefined()
+    expect(JSON.parse(a.classificationJson ?? '{}').marketInfo).toBe(false)
+    // 其它两条有市场信息，照常解读。
+    expect(store.listTopicStates().filter((state) => state.interpretedState === 'done')).toHaveLength(2)
+  })
+
+  it('真实市场事件（401k / 英伟达 / 量子攻击 / 美联储）答「有」→ marketInfo=true，照常解读', async () => {
+    const store = storeWithCapture()
+    const { ask } = makeAsk({
+      importanceByTag: { '#话题一': '4', '#话题二': '4', '#话题三': '4' },
+      marketInfoByTag: { '#话题一': '有', '#话题二': '有', '#话题三': '有' }
+    })
+    await processSquareHotTopicsBatch({ store, askLocal: ask, askAgent: ask, now: NOW })
+    for (const state of store.listTopicStates()) {
+      expect(JSON.parse(state.classificationJson ?? '{}').marketInfo).toBe(true)
+      expect(state.interpretedState).toBe('done')
+    }
+  })
+
+  it('market-info 未判 → 留 pending，下一轮只补问这一问后再定', async () => {
+    const store = storeWithCapture()
+    const { ask } = makeAsk()
+    let infoCalls = 0
+    const wrapped: SquareHotTopicsAskPort = async (messages) => {
+      const system = messages.find((message) => message.role === 'system')!.content
+      const user = messages.find((message) => message.role === 'user')!.content
+      if (system.includes('有没有市场信息') && user.includes('#话题一')) {
+        infoCalls += 1
+        if (infoCalls === 1) return { ok: false, code: 'model-unavailable' }
+        return { ok: true, text: '有' }
+      }
+      return ask(messages)
+    }
+    const first = await processSquareHotTopicsBatch({ store, askLocal: wrapped, askAgent: wrapped, now: NOW })
+    expect(first).toMatchObject({ pending: 3, classified: 2, failed: 1 })
+    const a1 = store.listTopicStates().find((state) => state.slug === 'a')!
+    expect(a1.classifyState).toBe('pending')
+    expect(a1.classificationJson).toBeUndefined()
+
+    const second = await processSquareHotTopicsBatch({ store, askLocal: wrapped, askAgent: wrapped, now: NOW })
+    expect(second).toMatchObject({ pending: 1, classified: 1, failed: 0 })
+    const a2 = store.listTopicStates().find((state) => state.slug === 'a')!
+    expect(a2.classifyState).toBe('classified')
+    expect(JSON.parse(a2.classificationJson ?? '{}').marketInfo).toBe(true)
+  })
+
+  it('历史已分类但缺 marketInfo → 只补问 market-info：无 → false 不解读；有 → 恢复解读', async () => {
+    const legacy = {
+      importance: 4,
+      eventKind: 'policy',
+      why: '旧分类',
+      marketImpact: true
+    } as const
+
+    const storeNone = storeWithCapture()
+    storeNone.applyTopicClassification({ slug: 'a', classification: legacy, interpretedState: 'none' })
+    const noneAsk = makeAsk({ marketInfoByTag: { '#话题一': '无' } })
+    await processSquareHotTopicsBatch({ store: storeNone, askLocal: noneAsk.ask, askAgent: noneAsk.ask, now: NOW })
+    const a = storeNone.listTopicStates().find((state) => state.slug === 'a')!
+    expect(JSON.parse(a.classificationJson ?? '{}').marketInfo).toBe(false)
+    expect(a.interpretedState).toBe('none')
+    expect(a.interpretation).toBeUndefined()
+    // 补问只问了 a 的 market-info 一次；b/c 是 pending 走完整分类。
+    expect(noneAsk.calls.filter((call) => call.startsWith('#话题一:'))).toHaveLength(1)
+
+    const storeYes = storeWithCapture()
+    storeYes.applyTopicClassification({ slug: 'a', classification: legacy, interpretedState: 'none' })
+    const yesAsk = makeAsk()
+    await processSquareHotTopicsBatch({ store: storeYes, askLocal: yesAsk.ask, askAgent: yesAsk.ask, now: NOW })
+    const aYes = storeYes.listTopicStates().find((state) => state.slug === 'a')!
+    expect(JSON.parse(aYes.classificationJson ?? '{}').marketInfo).toBe(true)
+    expect(aYes.interpretedState).toBe('done')
+    expect(aYes.interpretation).toContain('大家在争这件事')
+    // 只问了 a 的 market-info + 三段解读（4 次），没有重问其余 6 个分类问。
+    expect(yesAsk.calls.filter((call) => call.startsWith('#话题一:'))).toHaveLength(4)
   })
 
   it('零待判也打一行分类日志；正常轮次打 pending/classified/failed/partial/interpreted', async () => {

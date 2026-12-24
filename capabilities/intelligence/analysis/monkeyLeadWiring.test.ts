@@ -24,6 +24,7 @@ function topic(overrides: Partial<SquareHotTopicTopicState> = {}): SquareHotTopi
     seenCount: 3,
     classifyState: 'classified',
     interpretedState: 'done',
+    classificationJson: JSON.stringify({ marketInfo: true }),
     ...overrides
   }
 }
@@ -162,6 +163,38 @@ describe('monkeyLeadWiring: 热点 lead 判定', () => {
       now: NOW
     })
     expect(ask).toHaveBeenCalledTimes(2)
+  })
+
+  it('无市场信息的热点（marketInfo=false）不判 lead、不交辰龙', async () => {
+    const { handoffStore, judgmentStore, upsertHandoff } = setup()
+    const ask = vi.fn<MonkeyLeadAskPort>(async () => ({ ok: true, text: 'affects=是 | 不该问\ninstruments=BTC' }))
+    const summary = await judgeHotTopicLeads({
+      topics: [topic({ classificationJson: JSON.stringify({ marketInfo: false }) })],
+      capturedAt: '2026-12-24T12:30:00.000Z',
+      ask,
+      store: judgmentStore,
+      upsertHandoff,
+      now: NOW
+    })
+    expect(summary).toEqual({ judged: 0, leads: 0, skipped: 1 })
+    expect(ask).not.toHaveBeenCalled()
+    expect(upsertHandoff).not.toHaveBeenCalled()
+    expect(handoffStore.queryLeads().items).toHaveLength(0)
+  })
+
+  it('未判 marketInfo 的热点也暂不判 lead（等补判后再定）', async () => {
+    const { judgmentStore, upsertHandoff } = setup()
+    const ask = vi.fn<MonkeyLeadAskPort>(async () => ({ ok: true, text: 'affects=是 | 不该问\ninstruments=BTC' }))
+    const summary = await judgeHotTopicLeads({
+      topics: [topic({ classificationJson: undefined })],
+      capturedAt: '2026-12-24T12:30:00.000Z',
+      ask,
+      store: judgmentStore,
+      upsertHandoff,
+      now: NOW
+    })
+    expect(summary).toEqual({ judged: 0, leads: 0, skipped: 1 })
+    expect(ask).not.toHaveBeenCalled()
   })
 })
 

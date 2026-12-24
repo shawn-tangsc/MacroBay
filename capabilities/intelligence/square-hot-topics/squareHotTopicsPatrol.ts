@@ -1,4 +1,5 @@
 import { deservesPosting } from '../contracts/squareHotTopicsPatrol'
+import { marketInfoOfClassification } from '../contracts/squareHotTopics'
 import type { SquareHotTopicTopicState } from './squareHotTopicsStore'
 
 /**
@@ -53,7 +54,17 @@ export function summarizeBoardChange(
 
 /** 值得深读：本地判读重要性 ≥3（与「重要性和市场影响都过线」同一刻度）。 */
 export function worthyTopics(current: readonly SquareHotTopicTopicState[]): readonly SquareHotTopicTopicState[] {
-  return current.filter((state) => (state.importance ?? 0) >= 3)
+  return current.filter((state) =>
+    (state.importance ?? 0) >= 3 && marketInfoOfClassification(state.classificationJson) === true
+  )
+}
+
+/**
+ * 无用热点（2026-12-24 用户报「新人宝典」）：青尾分类判 `marketInfo === false` 的话题——
+ * 教程 / 活动 / 推广 / 新手科普等没有市场信息。只认明确 false；字段缺席（未判）不筛，不猜。
+ */
+export function isUselessHotTopic(state: SquareHotTopicTopicState): boolean {
+  return marketInfoOfClassification(state.classificationJson) === false
 }
 
 /** 没有变化、也没有值得深读的话题 → 这一轮不叫申猴。 */
@@ -66,6 +77,8 @@ export function patrolNeeded(
 
 /** 「值得发帖」的单一判据：读契约里的 deservesPosting，这里只负责从话题状态取四个输入。 */
 export function deservesPostingOf(state: SquareHotTopicTopicState): boolean {
+  // 只有 marketInfo === true 才算；false（教程/活动/新手科普）与未判都不算 worthy/值得发帖（产品 2026-12-24）。
+  if (marketInfoOfClassification(state.classificationJson) !== true) return false
   let marketImpact = false
   let deepRead = false
   try {

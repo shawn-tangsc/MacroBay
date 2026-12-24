@@ -79,3 +79,20 @@ export const squareHotTopicsPolicy = Object.freeze({
   /** 等榜单渲染的上限：25 秒（Chief 2026-12-06 给的口径）。 */
   renderTimeoutMs: 25_000
 })
+
+/**
+ * 热点分类的「有没有市场信息」（产品 2026-12-24 定稿）：`true` 有、`false` 无（知识科普、新手指南、
+ * 使用教程、活动、抽奖、推广、平台栏目或运营专题）、`undefined` 未判（缺席或分类 JSON 坏了）。
+ * 下游只认这个闭集字段：false 过滤；未判暂缓（不推/不入候选/不解读/不算 worthy/不判 lead）。
+ */
+export function marketInfoOfClassification(classificationJson: string | undefined): boolean | undefined {
+  if (typeof classificationJson !== 'string' || classificationJson.length === 0) return undefined
+  try {
+    const parsed = JSON.parse(classificationJson) as { marketInfo?: unknown }
+    if (parsed.marketInfo === true) return true
+    if (parsed.marketInfo === false) return false
+    return undefined
+  } catch {
+    return undefined
+  }
+}

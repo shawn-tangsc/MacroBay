@@ -4,6 +4,7 @@ import { deservesPosting } from '../contracts/squareHotTopicsPatrol'
 import {
   dailySummarySlotOf,
   deservesPostingOf,
+  isUselessHotTopic,
   isRisingTopic,
   patrolNeeded,
   summarizeBoardChange,
@@ -42,12 +43,12 @@ describe('值得发帖：一处判据（契约）', () => {
   it('从话题状态取四输入：靠 classification JSON 的市场影响与自身涨势', () => {
     const hot = state({
       importance: 4,
-      classificationJson: JSON.stringify({ marketImpact: true, deepRead: true }),
+      classificationJson: JSON.stringify({ marketImpact: true, deepRead: true, marketInfo: true }),
       discussingPrev: 100,
       discussingCount: 220
     })
     expect(deservesPostingOf(hot)).toBe(true)
-    expect(deservesPostingOf({ ...hot, classificationJson: JSON.stringify({ marketImpact: false }) })).toBe(false)
+    expect(deservesPostingOf({ ...hot, classificationJson: JSON.stringify({ marketImpact: false, marketInfo: true }) })).toBe(false)
     expect(deservesPostingOf({ ...hot, importance: 2 })).toBe(false)
     // 老话题（seenCount>1）且浏览数只涨 10%：不是上升期。
     expect(deservesPostingOf({ ...hot, seenCount: 2, discussingPrev: 100, discussingCount: 110 })).toBe(false)
@@ -76,7 +77,7 @@ describe('榜单变化摘要与巡榜闸', () => {
   it('无变化且无值得深读 → 不叫申猴；有变化或有值得深读 → 叫', () => {
     const flat = summarizeBoardChange([state({ seenCount: 2 })], [state({}).topicUrl])
     expect(patrolNeeded(flat, worthyTopics([state({ importance: 2 })]))).toBe(false)
-    expect(patrolNeeded(flat, worthyTopics([state({ importance: 3 })]))).toBe(true)
+    expect(patrolNeeded(flat, worthyTopics([state({ importance: 3, classificationJson: JSON.stringify({ marketInfo: true }) })]))).toBe(true)
     const changed = summarizeBoardChange([state({ seenCount: 1 })], [])
     expect(patrolNeeded(changed, [])).toBe(true)
   })
@@ -85,7 +86,7 @@ describe('榜单变化摘要与巡榜闸', () => {
 describe('上升期判据（2026-12-24：新上榜 / 首次抓到算上升）', () => {
   const worthyBase = {
     importance: 4,
-    classificationJson: JSON.stringify({ marketImpact: true, deepRead: true })
+    classificationJson: JSON.stringify({ marketImpact: true, deepRead: true, marketInfo: true })
   } as const
 
   it('新上榜（seenCount<=1）或无上轮可比 → rising true，首轮 worthy 可成立', () => {
@@ -124,6 +125,28 @@ describe('上升期判据（2026-12-24：新上榜 / 首次抓到算上升）', 
       state({ slug: `t${index}`, seenCount: 1, ...worthyBase })
     )
     expect(states.every((entry) => deservesPostingOf(entry))).toBe(true)
+  })
+
+  it('无市场信息的热点（教程/活动/新手科普）不算 worthy、不值得发帖', () => {
+    const useless = state({
+      importance: 4,
+      seenCount: 1,
+      classificationJson: JSON.stringify({ marketImpact: true, marketInfo: false })
+    })
+    expect(isUselessHotTopic(useless)).toBe(true)
+    expect(worthyTopics([useless])).toHaveLength(0)
+    expect(deservesPostingOf(useless)).toBe(false)
+  })
+
+  it('marketInfo 缺席（未判）暂不算 worthy，但不等于 false（补判后有 → 恢复）', () => {
+    const unknown = state({
+      importance: 4,
+      seenCount: 1,
+      classificationJson: JSON.stringify({ marketImpact: true })
+    })
+    expect(isUselessHotTopic(unknown)).toBe(false)
+    expect(worthyTopics([unknown])).toHaveLength(0)
+    expect(deservesPostingOf(unknown)).toBe(false)
   })
 })
 

@@ -16,7 +16,7 @@ export const SQUARE_HOT_TOPICS_CLASSIFY_PROMPT_VERSION = 'square-hot-topics-clas
 export const SQUARE_HOT_TOPICS_INTERPRET_PROMPT_VERSION = 'square-hot-topics-interpret-v2'
 export const SQUARE_HOT_TOPICS_IMPORTANCE_THRESHOLD = 3
 
-export type HotTopicClassifyQuestion = 'coin' | 'event-kind' | 'importance' | 'why' | 'audience' | 'market-impact'
+export type HotTopicClassifyQuestion = 'coin' | 'event-kind' | 'importance' | 'why' | 'audience' | 'market-impact' | 'market-info'
 export type HotTopicInterpretQuestion = 'what' | 'why-hot' | 'when-cold'
 export type HotTopicQuestion = HotTopicClassifyQuestion | HotTopicInterpretQuestion
 
@@ -32,11 +32,16 @@ export type SquareHotTopicsClassifyItem = Readonly<{
   audience?: string
   /** 独立的市场影响（是/否）：只用于对外（发帖/推送），不参与重要性。 */
   marketImpact?: boolean
+  /**
+   * 这个热点有没有市场信息（有/无，2026-12-24）：教程、活动、推广、新手科普等没有市场信息 → false。
+   * 只用于过滤「无用热点」（不推手机、不入巳蛇候选、不算 worthy、不解读、不 lead）；缺席 = 未判，不筛。
+   */
+  marketInfo?: boolean
   /** 哪几问没拿到（`classify-missing:<逗号列表>` 的由来）。 */
   missing: readonly HotTopicClassifyQuestion[]
 }>
 
-export const HOT_TOPIC_CLASSIFY_QUESTIONS: readonly HotTopicClassifyQuestion[] = ['coin', 'event-kind', 'importance', 'why', 'audience', 'market-impact']
+export const HOT_TOPIC_CLASSIFY_QUESTIONS: readonly HotTopicClassifyQuestion[] = ['market-info', 'coin', 'event-kind', 'importance', 'why', 'audience', 'market-impact']
 export const HOT_TOPIC_INTERPRET_QUESTIONS: readonly HotTopicInterpretQuestion[] = ['what', 'why-hot', 'when-cold']
 
 const EVENT_KIND_HELP = NEWS_SENTIMENT_EVENT_KINDS.map((kind) => `${kind}（${NEWS_SENTIMENT_EVENT_KIND_DEFINITIONS[kind]}）`).join(' / ')
@@ -53,7 +58,9 @@ function topicContext(topic: SquareHotTopicTopicState): string {
 
 /** 分类 5 问：每问一个 system（只问这一件事）+ 同一段话题上下文。 */
 export function buildClassifyQuestionMessages(question: HotTopicClassifyQuestion, topic: SquareHotTopicTopicState): HotTopicMessage[] {
-  const system = question === 'coin'
+  const system = question === 'market-info'
+    ? '这个话题有没有市场信息？有 = 在讲一件与市场相关的真实事实、事件、动态、数字或观点——公司/行业新闻、监管与政策、宏观数据、资金与行情、安全事件、产品与业务变化、市场争议等，不论影响大小、不论是否已经影响价格；无 = 只是知识科普、新手指南、使用教程、活动、抽奖、推广、平台栏目或运营专题（例如「新人宝典」「从零了解 TradFi」）。只回「有」或「无」，不要解释。'
+    : question === 'coin'
     ? '这个热点主要涉及哪个币种或板块？只回一个名称；没有就回「无」。不要解释。'
     : question === 'event-kind'
       ? `它属于哪一类事件？只回一个词，从这几个里选：${EVENT_KIND_HELP}。示例不是穷举，按定义选：ETF 净流入/流出选 etf-flow；稳定币与交易所资金流选 capital-flow；价格涨跌本身才是 market-move。不要解释。`
@@ -130,6 +137,14 @@ export function parseMarketImpactAnswer(text: string): boolean | undefined {
   const clean = stripNoise(text)
   if (/(^|\s)(是|yes|true)(\s|$)/i.test(clean) || clean === '是') return true
   if (/(^|\s)(否|no|false)(\s|$)/i.test(clean) || clean === '否') return false
+  return undefined
+}
+
+/** 市场信息：只认有/无（或 是/否、yes/no）；其它算缺席（不猜，不筛）。 */
+export function parseMarketInfoAnswer(text: string): boolean | undefined {
+  const clean = stripNoise(text)
+  if (/(^|\s)(有|是|yes|true)(\s|$)/i.test(clean) || clean === '有') return true
+  if (/(^|\s)(无|否|没有|no|false)(\s|$)/i.test(clean) || clean === '无') return false
   return undefined
 }
 

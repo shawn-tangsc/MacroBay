@@ -19,6 +19,7 @@ import {
   type MonkeyHandoffRecord,
   type MonkeyHandoffWriteRecord
 } from '../contracts/monkeyHandoff'
+import { marketInfoOfClassification } from '../contracts/squareHotTopics'
 import type { BloggerFeedView, BloggerPostView } from '../contracts/bloggerPosts'
 import type { SquareHotTopicTopicState } from '../square-hot-topics/squareHotTopicsStore'
 import type { MonkeyLeadJudgmentStore } from '../store/monkeyLeadJudgmentStore'
@@ -140,6 +141,11 @@ export async function judgeHotTopicLeads(input: Readonly<{
   let leads = 0
   let skipped = 0
   for (const topic of input.topics) {
+    // 只有 marketInfo === true 才判 lead：false（教程/活动/新手科普）与未判都不判、不交辰龙（产品 2026-12-24）。
+    if (marketInfoOfClassification(topic.classificationJson) !== true) {
+      skipped += 1
+      continue
+    }
     const key = `hot:${topic.slug}`
     const sig = `discussing=${topic.discussingCount ?? ''}`
     const existing = input.store.get(key)
