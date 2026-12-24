@@ -9,24 +9,25 @@ import { useNewsSentimentUi } from './runtime'
 const BASE = 'pages.intelligence.portal.newsSentiment'
 
 /**
- * 抽屉动作条：时间窗、刷新、设置、重评、重建。
+ * 抽屉动作条：时间窗、刷新、设置、重建。
  *
- * 它留在三视图切换之外：这些动作对整个抽屉成立（重评/重建重算判定，刷新重读），界面设计
+ * 它留在三视图切换之外：这些动作对整个抽屉成立（重建重算判定，刷新重读），界面设计
  * 2026-12-10 的原型定的是「切视图只换内容区，刷新/设置不动」。真正只对「舆情」视图生效的是
  * 正文里那排四维筛选——切走时整行不渲染，不归这条工具栏管。
  *
- * 重评/重建的忙碌态与结果句归工具栏自己：正文不需要知道按钮按到哪一步，也不需要把两个状态
- * 往下传。按钮在忙碌时同批禁用，避免重评没回来又按重建。
+ * 重建的忙碌态与结果句归工具栏自己：正文不需要知道按钮按到哪一步，也不需要把状态往下传。
+ * 忙碌时禁用重建，避免重复提交。
+ * 「重新评分已有条目」按钮已按 r57 产品口径移除（补判能力留自动/运维，不再作为读者动作）。
  */
 export function NewsSentimentDrawerToolbar(props: {
   window: NewsSentimentWindow
   onWindowChange: (window: NewsSentimentWindow) => void
   onRefresh: () => void
   onOpenSettings?: () => void
-  client: Pick<NewsSentimentClientPort, 'rescore' | 'rebuild'>
+  client: Pick<NewsSentimentClientPort, 'rebuild'>
 }): React.ReactElement {
   const { text } = useNewsSentimentUi()
-  const [actionBusy, setActionBusy] = useState<'rescore' | 'rebuild'>()
+  const [rebuildBusy, setRebuildBusy] = useState(false)
   const [actionNotice, setActionNotice] = useState<string>()
   return (
     <>
@@ -51,27 +52,12 @@ export function NewsSentimentDrawerToolbar(props: {
         )}
         <Button
           className="mi-news-drawer__action"
-          disabled={Boolean(actionBusy)}
+          disabled={rebuildBusy}
           onClick={() => {
-            setActionBusy('rescore')
-            setActionNotice(undefined)
-            void withTimeout(props.client.rescore())
-              .then(() => setActionNotice(text(`${BASE}.settingsModal.rescored`)))
-              .catch(() => setActionNotice(text(`${BASE}.settingsModal.rescoreFailed`)))
-              .finally(() => setActionBusy(undefined))
-          }}
-          size="small"
-        >
-          {actionBusy === 'rescore' ? text(`${BASE}.settingsModal.rescoring`) : text(`${BASE}.settingsModal.rescore`)}
-        </Button>
-        <Button
-          className="mi-news-drawer__action"
-          disabled={Boolean(actionBusy)}
-          onClick={() => {
-            setActionBusy('rebuild')
+            setRebuildBusy(true)
             setActionNotice(undefined)
             if (typeof props.client.rebuild !== 'function') {
-              setActionBusy(undefined)
+              setRebuildBusy(false)
               setActionNotice(text(`${BASE}.settingsModal.rebuildFailed`))
               return
             }
@@ -80,11 +66,11 @@ export function NewsSentimentDrawerToolbar(props: {
                 result.quarantinedCopy ? text(`${BASE}.settingsModal.rebuiltWithCopy`) : text(`${BASE}.settingsModal.rebuilt`)
               ))
               .catch(() => setActionNotice(text(`${BASE}.settingsModal.rebuildFailed`)))
-              .finally(() => setActionBusy(undefined))
+              .finally(() => setRebuildBusy(false))
           }}
           size="small"
         >
-          {actionBusy === 'rebuild' ? text(`${BASE}.settingsModal.rebuilding`) : text(`${BASE}.settingsModal.rebuild`)}
+          {rebuildBusy ? text(`${BASE}.settingsModal.rebuilding`) : text(`${BASE}.settingsModal.rebuild`)}
         </Button>
       </header>
       {actionNotice ? <p className="mi-news-drawer__notice" role="status">{actionNotice}</p> : null}

@@ -1,7 +1,7 @@
 /**
  * Waits for a client call, but stops waiting after `ms`.
  *
- * The drawer's rescore / rebuild buttons stay busy until their call settles; without a deadline a
+ * The drawer's rebuild button stays busy until its call settles; without a deadline a
  * bridge that never answers leaves the button disabled forever. The timer is cleared when the call
  * settles, so a slow-but-successful call cannot fire a rejection after the fact.
  */

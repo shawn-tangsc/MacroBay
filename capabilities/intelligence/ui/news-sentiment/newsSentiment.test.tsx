@@ -1,4 +1,7 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -606,6 +609,31 @@ describe('NewsSentimentFeature', () => {
     await openList(container)
     expect(document.body.textContent).toContain('Binance Will Delist XYZ Perpetual')
     expect(document.body.querySelectorAll('.mi-news-drawer__row-open')).toHaveLength(2)
+  })
+
+  it('drawer toolbar removed the rescore button (r57): only rebuild remains, no rescore call, no rescore copy', async () => {
+    const rescore = vi.fn(async () => ({ queued: true }))
+    const rebuild = vi.fn(async () => ({ queued: true }))
+    const container = await mount(
+      <NewsSentimentFeature client={client({ rescore, rebuild })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
+    )
+    await openList(container)
+    const actions = [...document.body.querySelectorAll<HTMLButtonElement>('.mi-news-drawer__action')]
+      .map((button) => (button.textContent ?? '').replace(/\s/g, ''))
+    const rebuildLabel = text.settingsModal.rebuild.replace(/\s/g, '')
+    expect(actions).toContain(rebuildLabel)
+    expect(actions.some((label) => label.includes('重新评分'))).toBe(false)
+    expect(rescore).not.toHaveBeenCalled()
+    for (const locale of ['zh-CN', 'en-US'] as const) {
+      const modal = productText[locale].pages.intelligence.portal.newsSentiment.settingsModal
+      for (const removed of ['rescore', 'rescoring', 'rescored', 'rescoreFailed']) {
+        expect(Object.keys(modal), `${locale}:${removed}`).not.toContain(removed)
+      }
+    }
+    const toolbarSource = readFileSync(join(process.cwd(), 'capabilities/intelligence/ui/news-sentiment/NewsSentimentDrawerToolbar.tsx'), 'utf8')
+    for (const removed of ['rescore', 'rescoring', 'rescored', 'rescoreFailed']) {
+      expect(toolbarSource, removed).not.toContain(removed)
+    }
   })
 
   // 重建把坏库换掉之后，读者要知道「旧的没丢、新的能用」。存储页现在列不出 `.corrupt-*`
