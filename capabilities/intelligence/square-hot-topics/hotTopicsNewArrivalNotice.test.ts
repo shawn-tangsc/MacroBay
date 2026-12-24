@@ -11,6 +11,7 @@ import {
 import { INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../contracts/intelligenceIdentity'
 import {
   applyMarketInfoDecisionsAndNotify,
+  createMarketInfoDecisionNotifier,
   notifyDecidedNewTopicsAfterMarketInfo,
   planSquareHotTopicsNewArrival,
   recordNewTopicsOnCapture
@@ -245,6 +246,42 @@ describe('market-info 结论回调：先落账本再推，false/未判不推、�
     expect(fallback).toMatchObject({ state: 'skipped', reason: 'no-new-topics' })
     expect(submit).not.toHaveBeenCalled()
     expect(rejectedSubmit).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('createMarketInfoDecisionNotifier（接 onMarketInfoDecided 回调）', () => {
+  it('uses the latest capture time as occurredAt and pushes decided true topics', async () => {
+    const { store } = setup(['Alpha', 'Beta'])
+    const submit = vi.fn(async (_request: NotificationSubmitRequest): Promise<NotificationSubmitOutcome> => accepted())
+    const notify = createMarketInfoDecisionNotifier({
+      store,
+      submit,
+      now: () => '2026-12-24T15:05:00.000Z'
+    })
+    await notify([{ slug: 'Alpha', marketInfo: true }, { slug: 'Beta', marketInfo: false }])
+    expect(submit).toHaveBeenCalledTimes(1)
+    expect(submit.mock.calls[0]![0].occurredAt).toBe(CAPTURED_AT)
+    expect(store.listNewTopics().find((row) => row.slug === 'Alpha')?.notifiedAt).toBe('2026-12-24T15:05:00.000Z')
+    expect(store.listNewTopics().find((row) => row.slug === 'Beta')).toMatchObject({ marketInfo: false })
+    expect(store.listNewTopics().find((row) => row.slug === 'Beta')?.notifiedAt).toBeUndefined()
+  })
+
+  it('swallows ledger/store errors with a warn log so the classification batch keeps going', async () => {
+    const { store } = setup(['Alpha'])
+    const logs: unknown[][] = []
+    const notify = createMarketInfoDecisionNotifier({
+      store: {
+        ...store,
+        applyNewTopicsMarketInfo: () => { throw new Error('ledger-write-failed') }
+      },
+      now: () => '2026-12-24T15:05:00.000Z',
+      log: (level, message, fields) => logs.push([level, message, fields])
+    })
+    await expect(notify([{ slug: 'Alpha', marketInfo: true }])).resolves.toBeUndefined()
+    expect(logs[0]?.[0]).toBe('warn')
+    expect(logs[0]?.[1]).toBe('Square hot topics market-info decision handling failed')
+    // 账本写入失败时没有推送（账本无 true 结论）。
+    expect(store.listNewTopics()[0]?.marketInfo).toBeUndefined()
   })
 })
 

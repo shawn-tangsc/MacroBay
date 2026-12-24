@@ -213,6 +213,38 @@ export type SquareHotTopicsMarketInfoLedgerStore = SquareHotTopicsNewArrivalLedg
  * 按 rank 升序发一批手机通知。true/false 写入是首次写（`market_info is null`），
  * 重复回调/后续兜底 notify 由 `push_attempted_at` 挡住，不会重推。
  */
+/**
+ * 给 `processSquareHotTopicsBatch` 的 `onMarketInfoDecided` 回调用的现成处理器：
+ * 取当前最新抓取时刻作为 occurredAt，调用 `applyMarketInfoDecisionsAndNotify`。
+ * 自身吞掉全部异常只记日志——回调抛错不能拖垮分类（申猴的两阶段也在调回调处兜了 log）。
+ */
+export function createMarketInfoDecisionNotifier(input: Readonly<{
+  store: SquareHotTopicsMarketInfoLedgerStore & Readonly<{ readLatest: (now: string) => Readonly<{ capture: Readonly<{ capturedAt: string }> }> | undefined }>
+  submit?: SquareHotTopicsNewArrivalSubmit
+  now?: () => string
+  log?: (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) => void
+}>): (decisions: readonly SquareHotTopicsMarketInfoDecision[]) => Promise<void> {
+  return async (decisions) => {
+    try {
+      const now = input.now ?? (() => new Date().toISOString())
+      const latest = input.store.readLatest(now())
+      await applyMarketInfoDecisionsAndNotify({
+        store: input.store,
+        decisions,
+        capturedAt: latest?.capture.capturedAt ?? now(),
+        ...(input.submit === undefined ? {} : { submit: input.submit }),
+        now,
+        ...(input.log === undefined ? {} : { log: input.log })
+      })
+    } catch (error) {
+      input.log?.('warn', 'Square hot topics market-info decision handling failed', {
+        marker: 'mi.square-hot-topics.new-arrival', state: 'failed',
+        reason: error instanceof Error ? error.message.slice(0, 160) : 'Error'
+      })
+    }
+  }
+}
+
 export async function applyMarketInfoDecisionsAndNotify(input: Readonly<{
   store: SquareHotTopicsMarketInfoLedgerStore
   decisions: readonly SquareHotTopicsMarketInfoDecision[]
