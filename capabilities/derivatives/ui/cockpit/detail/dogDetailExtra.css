@@ -396,21 +396,27 @@
   color: var(--zd-muted);
 }
 
-/* 右侧驾驶舱顺序（2026-12-24 用户）：爆仓历史柱 + 多空比移到清算地图/热力图之前；
-   行高模板同步换位，面板自身高度不变（hist/lsr 保留原 .9fr 竖版 / 1.25fr 横屏）。 */
+/* 右侧驾驶舱顺序（2026-12-25 规格 v2）：最近分析结论 → 持仓名义额与资金费率 →
+   爆仓历史柱 | 多空比（各降一半）→ 清算地图 → 清算热力图。
+   结论卡与 hist/lsr 同高；持仓行保持原高，下面两图仍用 fr 吃剩余空间，位置与高度不变。 */
 .zd-root:not(.zd-land) .cockpit {
-  grid-template-rows: auto minmax(0, .9fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-rows: 201.56px auto 201.56px minmax(0, 1.15fr) minmax(0, 1fr);
 }
-.zd-root:not(.zd-land) #m-oi { grid-row: 1; }
-.zd-root:not(.zd-land) #m-hist { grid-row: 2; }
-.zd-root:not(.zd-land) #m-lsr { grid-row: 2; }
-.zd-root:not(.zd-land) #m-liqmap { grid-row: 3; }
-.zd-root:not(.zd-land) #m-heat { grid-row: 4; }
+.zd-root:not(.zd-land) #m-latest { grid-column: 1 / -1; grid-row: 1; }
+.zd-root:not(.zd-land) #m-oi { grid-row: 2; }
+.zd-root:not(.zd-land) #m-hist { grid-row: 3; }
+.zd-root:not(.zd-land) #m-lsr { grid-row: 3; }
+.zd-root:not(.zd-land) #m-liqmap { grid-row: 4; }
+.zd-root:not(.zd-land) #m-heat { grid-row: 5; }
+.zd-root:not(.zd-land) #m-latest,
+.zd-root:not(.zd-land) #m-hist,
+.zd-root:not(.zd-land) #m-lsr { min-height: 0; }
 .zd-root.zd-land .cockpit {
-  grid-template-rows: 300px minmax(0, 1.25fr) minmax(0, 1.15fr);
+  grid-template-rows: 172.04px 300px 172.04px minmax(0, 1.15fr);
 }
-.zd-root.zd-land #m-oi { grid-row: 1; }
-.zd-root.zd-land #m-hist { grid-column: 1; grid-row: 2; }
-.zd-root.zd-land #m-lsr { grid-column: 2; grid-row: 2; }
-.zd-root.zd-land #m-liqmap { grid-column: 1; grid-row: 3; }
-.zd-root.zd-land #m-heat { grid-column: 2; grid-row: 3; }
+.zd-root.zd-land #m-latest { grid-column: 1 / -1; grid-row: 1; }
+.zd-root.zd-land #m-oi { grid-row: 2; }
+.zd-root.zd-land #m-hist { grid-column: 1; grid-row: 3; }
+.zd-root.zd-land #m-lsr { grid-column: 2; grid-row: 3; }
+.zd-root.zd-land #m-liqmap { grid-column: 1; grid-row: 4; }
+.zd-root.zd-land #m-heat { grid-column: 2; grid-row: 4; }

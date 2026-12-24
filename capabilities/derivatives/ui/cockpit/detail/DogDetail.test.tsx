@@ -398,13 +398,13 @@ describe('界面设计复签项 D1–D8', () => {
     const original = globals.platform
     globals.platform = {
       products: { invoke: () => new Promise(() => undefined) },
-      agentHall: { list: () => new Promise(() => undefined) }
+      agentHall: { list: () => new Promise(() => undefined), detail: () => new Promise(() => undefined) }
     }
     try {
       const host = await mount({})
       expect(host.querySelectorAll('.state-view--error')).toHaveLength(0)
       expect(host.querySelectorAll('.loading-state').length).toBeGreaterThan(0)
-      for (const id of ['#m-live', '#m-whale', '#m-hist', '#m-heat', '#m-oi', '#m-liqmap', '#m-lsr', '#m-vp']) {
+      for (const id of ['#m-live', '#m-whale', '#m-hist', '#m-heat', '#m-oi', '#m-liqmap', '#m-lsr', '#m-vp', '#m-latest']) {
         expect(host.querySelector(`${id} .loading-state`), `${id} 首帧应为加载`).not.toBeNull()
       }
     } finally {
@@ -948,28 +948,32 @@ describe('工作记录块落位与左栏滚动（2026-12-24）', () => {
   })
 })
 
-describe('右侧驾驶舱面板顺序（2026-12-24）', () => {
-  it('持仓/费率 → 爆仓历史柱 + 多空比 → 清算地图 → 清算热力图；两档网格行同步换位且面板高度模板不变', async () => {
+describe('右侧驾驶舱面板顺序（2026-12-25 v2）', () => {
+  it('最近分析结论 → 持仓/费率 → 爆仓历史柱 + 多空比 → 清算地图 → 清算热力图；两档行模板按规格', async () => {
     const globals = window as unknown as { platform?: unknown }
     const original = globals.platform
-    globals.platform = { agentHall: { list: () => new Promise(() => undefined) } }
+    globals.platform = { agentHall: { list: () => new Promise(() => undefined), detail: () => new Promise(() => undefined) } }
     try {
       const host = await mount()
       const order = [...host.querySelectorAll('#cockpit > .panel')].map((node) => node.id)
-      expect(order).toEqual(['m-oi', 'm-hist', 'm-lsr', 'm-liqmap', 'm-heat'])
+      expect(order).toEqual(['m-latest', 'm-oi', 'm-hist', 'm-lsr', 'm-liqmap', 'm-heat'])
       const css = readFileSync(join(import.meta.dirname, 'dogDetailExtra.css'), 'utf8')
-      // 竖版：行高从 [auto,1.15,1,0.9] 换位成 [auto,0.9,1.15,1]，hist/lsr 保留 .9fr
-      expect(css).toMatch(/\.zd-root:not\(\.zd-land\) \.cockpit\s*\{[^}]*grid-template-rows:\s*auto minmax\(0, \.9fr\) minmax\(0, 1\.15fr\) minmax\(0, 1fr\)/u)
-      expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-hist\s*\{[^}]*grid-row:\s*2/u)
-      expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-lsr\s*\{[^}]*grid-row:\s*2/u)
-      expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-liqmap\s*\{[^}]*grid-row:\s*3/u)
-      expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-heat\s*\{[^}]*grid-row:\s*4/u)
-      // 横屏：hist/lsr 占 row2（保留原 1.25fr），liqmap/heat 占 row3（保留原 1.15fr）
-      expect(css).toMatch(/\.zd-root\.zd-land \.cockpit\s*\{[^}]*grid-template-rows:\s*300px minmax\(0, 1\.25fr\) minmax\(0, 1\.15fr\)/u)
-      expect(css).toMatch(/\.zd-root\.zd-land #m-hist\s*\{[^}]*grid-column:\s*1;[^}]*grid-row:\s*2/u)
-      expect(css).toMatch(/\.zd-root\.zd-land #m-lsr\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*2/u)
-      expect(css).toMatch(/\.zd-root\.zd-land #m-liqmap\s*\{[^}]*grid-column:\s*1;[^}]*grid-row:\s*3/u)
-      expect(css).toMatch(/\.zd-root\.zd-land #m-heat\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*3/u)
+      // 竖版：结论卡与 hist/lsr 各 201.56px，持仓 auto，下面两图仍吃剩余空间
+      expect(css).toMatch(/\.zd-root:not\(\.zd-land\) \.cockpit\s*\{[^}]*grid-template-rows:\s*201\.56px auto 201\.56px minmax\(0, 1\.15fr\) minmax\(0, 1fr\)/u)
+      expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-latest\s*\{[^}]*grid-column:\s*1 \/ -1;[^}]*grid-row:\s*1/u)
+      expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-oi\s*\{[^}]*grid-row:\s*2/u)
+      expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-hist\s*\{[^}]*grid-row:\s*3/u)
+      expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-lsr\s*\{[^}]*grid-row:\s*3/u)
+      expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-liqmap\s*\{[^}]*grid-row:\s*4/u)
+      expect(css).toMatch(/\.zd-root:not\(\.zd-land\) #m-heat\s*\{[^}]*grid-row:\s*5/u)
+      // 横屏：结论卡 172.04 → 持仓 300 → hist/lsr 各 172.04 → liqmap/heat 各 1.15fr
+      expect(css).toMatch(/\.zd-root\.zd-land \.cockpit\s*\{[^}]*grid-template-rows:\s*172\.04px 300px 172\.04px minmax\(0, 1\.15fr\)/u)
+      expect(css).toMatch(/\.zd-root\.zd-land #m-latest\s*\{[^}]*grid-column:\s*1 \/ -1;[^}]*grid-row:\s*1/u)
+      expect(css).toMatch(/\.zd-root\.zd-land #m-oi\s*\{[^}]*grid-row:\s*2/u)
+      expect(css).toMatch(/\.zd-root\.zd-land #m-hist\s*\{[^}]*grid-column:\s*1;[^}]*grid-row:\s*3/u)
+      expect(css).toMatch(/\.zd-root\.zd-land #m-lsr\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*3/u)
+      expect(css).toMatch(/\.zd-root\.zd-land #m-liqmap\s*\{[^}]*grid-column:\s*1;[^}]*grid-row:\s*4/u)
+      expect(css).toMatch(/\.zd-root\.zd-land #m-heat\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*4/u)
     } finally {
       globals.platform = original
     }

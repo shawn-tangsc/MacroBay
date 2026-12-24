@@ -424,6 +424,10 @@ export const derivativesTextZh = {
     chartBarsAria: '爆仓历史柱：每小时的多单与空单爆仓金额',
     liquidationLayerUnavailable: '清算参考层未配置或读不到',
     loading: '正在读取…',
+    latestAnalysis: {
+      title: '最近分析结论',
+      latestFailed: '最近一次运行失败'
+    },
     worklog: {
       title: '工作记录',
       loading: '正在读取工作记录…',
@@ -443,6 +447,19 @@ export const derivativesTextZh = {
     }
   },
   derivatives: {
+    latestAnalysis: {
+      emptyTitle: '还没有分析结论',
+      emptyReason: '戌狗还没跑过一次分析；下一次触发或资金费率结算点后会出结论。',
+      failedTitle: '最近一次分析失败',
+      failedReason: '最近一次分析没有产出结论；下一次触发后会再试。',
+      unreadableTitle: '分析结论读不到了',
+      unreadableExpiredReason: '最近一次结论的正文已超过保留期并被清理，读不到了。',
+      unreadableUnknownReason: '最近一次结论的正文存在另一份库里，这里读不到。',
+      readErrorTitle: '分析结论没读到',
+      readErrorReason: '这次没读到最近的分析结论，可以再试一次。',
+      noConclusionTitle: '最近一次分析没有留下结论',
+      noConclusionReason: '这次分析跑完了，但没有可读的结论；下一次触发后会再试。'
+    },
     worklog: {
       emptyTitle: '这段时间没有工作记录',
       emptyBody: '戌狗跑过的工作会出现在这里',

@@ -14,6 +14,7 @@ import { CockpitLiquidationHeatmapView } from '../CockpitLiquidationHeatmap'
 import { usd } from '../cockpitExtrasFormat'
 import { useDogDetail } from './DogDetailContext'
 import { DogDetailDuty } from './DogDetailDuty'
+import { DogDetailLatestAnalysis } from './DogDetailLatestAnalysis'
 import { DogDetailLiveList, DogDetailWhaleList } from './DogDetailLists'
 import { DogDetailOiPanel } from './DogDetailOiPanel'
 import { DogDetailPanelHead } from './DogDetailPanelHead'
@@ -125,6 +126,7 @@ export function DogDetailMain(): React.JSX.Element {
         </div>
       </aside>
       <section className="cockpit" id="cockpit">
+        <DogDetailLatestAnalysis />
         <DogDetailOiPanel />
         <div className="panel" id="m-hist">
           <DogDetailPanelHead title={resolve('cockpitDrawer.anchorLiquidationBars')} tone={tones.liquidations} />

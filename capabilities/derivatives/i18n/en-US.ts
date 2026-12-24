@@ -401,6 +401,10 @@ export const derivativesTextEn = {
     chartBarsAria: 'Liquidation history bars: long and short liquidations by hour',
     liquidationLayerUnavailable: 'Liquidation reference layer is not configured or unreadable',
     loading: 'Loading…',
+    latestAnalysis: {
+      title: 'Latest analysis conclusion',
+      latestFailed: 'Latest run failed'
+    },
     worklog: {
       title: 'Work log',
       loading: 'Loading work log…',
@@ -420,6 +424,19 @@ export const derivativesTextEn = {
     }
   },
   derivatives: {
+    latestAnalysis: {
+      emptyTitle: 'No analysis conclusion yet',
+      emptyReason: 'No analysis has run yet; a conclusion will appear at the next trigger or funding settlement.',
+      failedTitle: 'Latest analysis failed',
+      failedReason: 'The latest analysis produced no conclusion; the next trigger will try again.',
+      unreadableTitle: 'Analysis conclusion cannot be read',
+      unreadableExpiredReason: 'The latest conclusion text is past retention and has been cleared; it cannot be read.',
+      unreadableUnknownReason: 'The latest conclusion text is in another database and cannot be read here.',
+      readErrorTitle: 'Could not read the analysis conclusion',
+      readErrorReason: 'The latest conclusion could not be read this time. Try again.',
+      noConclusionTitle: 'The latest analysis left no conclusion',
+      noConclusionReason: 'The analysis finished but produced no readable conclusion; the next trigger will try again.'
+    },
     worklog: {
       emptyTitle: 'No work log in this window',
       emptyBody: 'Work Dog has run will appear here',

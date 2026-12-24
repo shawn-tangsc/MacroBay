@@ -90,7 +90,9 @@ function LiquidationBarsChart({ rows, text, formatTime, caption, fillHeight }: R
   const slot = (width - PAD_LEFT) / rows.length
   const barWidth = Math.max(1.5, slot - 2)
   const scale = (value: number): number => (value / axisMax) * half
-  const ticks = [-2, -1, 0, 1, 2].map((factor) => factor * step)
+  // 半高面板（详情右栏）图盒可能低于 90px：纵轴从 5 档自适应为 3 档（+max / 0 / −max），
+  // 不裁刻度文字、不动横轴时刻与注释；≥90px 时保持原 5 档。
+  const ticks = height < 90 ? [axisMax, 0, -axisMax] : [-2, -1, 0, 1, 2].map((factor) => factor * step)
   const label = (instant: string): string => shortClock(formatTime(instant, 'minute'))
 
   const row = selected === undefined ? undefined : rows[selected]
