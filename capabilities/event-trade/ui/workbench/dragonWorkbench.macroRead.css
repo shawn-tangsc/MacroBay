@@ -51,7 +51,7 @@
   grid-template-rows:max-content max-content 350px 200px max-content max-content max-content !important;
   grid-template-areas:
     "pricing pricing"
-    "macroRead macroRead"
+    "stage macroRead"
     "stage now"
     "stage now"
     "crew scen"
@@ -62,7 +62,7 @@
   grid-template-rows:max-content max-content 350px 200px 240px max-content !important;
   grid-template-areas:
     "pricing pricing"
-    "macroRead macroRead"
+    "stage macroRead"
     "stage now"
     "stage now"
     "queue queue"
