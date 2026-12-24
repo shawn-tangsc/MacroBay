@@ -171,14 +171,14 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(detail).not.toContain('极性')
     expect(detail).not.toContain('强度')
 
-    // 没有真实 autoAnalysis：状态未知、不假判读；副手待命；情报条仍 3.4s 轮播。
+    // 没有真实 autoAnalysis：状态未知、不假判读；副手状态未知；情报条仍 3.4s 轮播。
     const status = el.querySelector('.monkey-status')
     expect(status?.getAttribute('data-state')).toBe('unknown')
     expect(status?.getAttribute('data-owner')).toBe('monkey')
     expect(status?.querySelector('.who-mini')?.textContent).toBe('申猴')
     expect(status?.querySelector('span:last-child')?.textContent).toBe(`状态未知：${bazaarFixtureSnapshot.news[0]!.title}`)
     expect(el.querySelector('.slip.front .scan')?.textContent).toBe('申猴 · 状态未知')
-    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['待命', '待命'])
+    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['状态未知', '状态未知'])
     expect(el.querySelectorAll('.dep.is-idle')).toHaveLength(2)
     expect(el.querySelectorAll('.dep .st i')).toHaveLength(0)
     expect(el.querySelector('.mi-bazaar')?.getAttribute('data-task')).toBeNull()
@@ -186,26 +186,26 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(frontNews).toBe(bazaarFixtureSnapshot.news[0]!.title)
     act(() => { vi.advanceTimersByTime(3400) })
     expect(el.querySelector('.slip.front .st')?.textContent).toBe(bazaarFixtureSnapshot.hotTopics[0]!.tag)
-    // 热点归青尾、无真实任务状态读口 → 待命；流转线只显示「青尾 盯榜」。
+    // 热点归青尾、无真实任务状态读口 → 状态未知；流转线只显示「青尾 盯榜」。
     const hotTag = bazaarFixtureSnapshot.hotTopics[0]!.tag
-    expect(el.querySelector('.slip.front .scan')?.textContent).toBe('青尾 · 待命')
+    expect(el.querySelector('.slip.front .scan')?.textContent).toBe('青尾 · 状态未知')
     const hotStatus = el.querySelector('.monkey-status')
-    expect(hotStatus?.getAttribute('data-state')).toBe('idle')
+    expect(hotStatus?.getAttribute('data-state')).toBe('unknown')
     expect(hotStatus?.getAttribute('data-owner')).toBe('qing')
     expect(hotStatus?.querySelector('.who-mini')?.textContent).toBe('青尾')
-    expect(hotStatus?.querySelector('span:last-child')?.textContent).toBe(`待命：${hotTag}`)
+    expect(hotStatus?.querySelector('span:last-child')?.textContent).toBe(`状态未知：${hotTag}`)
     expect(el.querySelector('.flow-label')?.textContent).toBe('青尾 盯榜')
-    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['待命', '待命'])
+    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['状态未知', '状态未知'])
     // 副手卡不再有终端文字区，也没有打字机定时器。
     expect(el.querySelectorAll('.dep .term')).toHaveLength(0)
   })
 
-  it('副手无真实任务时 idle 待命：没有「正在取数/正在提炼」、无脉冲点、无进度填充', async () => {
+  it('副手无真实任务时 idle 状态未知：没有「正在取数/正在提炼」、无脉冲点、无进度填充', async () => {
     const el = await renderPage()
     expect(el.textContent).not.toContain('正在取数')
     expect(el.textContent).not.toContain('正在提炼')
     expect(el.textContent).not.toContain('暂无进行中的任务')
-    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['待命', '待命'])
+    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['状态未知', '状态未知'])
     expect(el.querySelectorAll('.dep.is-idle')).toHaveLength(2)
     expect(el.querySelectorAll('.dep.is-idle .st i')).toHaveLength(0)
     expect(el.querySelectorAll('.slip .prog').length).toBeGreaterThan(0)
@@ -230,7 +230,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelector('.top .pill')?.textContent).toBe('申猴 · 正在分析')
     expect(el.querySelector('.top .pill')?.className).toContain('live')
     // 副手卡不跟着变「正在」；舆情流转线仍三步静态。
-    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['待命', '待命'])
+    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['状态未知', '状态未知'])
     expect(el.querySelector('.flow-label')?.textContent).toBe('青尾 取数→墨尾 提炼→申猴 终审')
   })
 
@@ -823,7 +823,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     const el = await renderPage()
     expect(el.querySelectorAll('.top .pill')).toHaveLength(0)
     expect(el.querySelector('.monkey-status')?.getAttribute('data-state')).toBe('unknown')
-    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['待命', '待命'])
+    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['状态未知', '状态未知'])
     expect(el.querySelector('.mi-bazaar')?.getAttribute('data-task')).toBeNull()
     expect(raf).not.toHaveBeenCalled()
     const frontTitle = el.querySelector('.slip.front .st')?.textContent

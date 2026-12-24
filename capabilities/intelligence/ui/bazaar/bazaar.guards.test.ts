@@ -143,7 +143,7 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect('source' in en.pill).toBe(false)
     expect('rule' in en.pill).toBe(false)
     expect('statusIdle' in en.stage).toBe(false)
-    expect(en.stage.idle).toBe('Idle')
+    expect('idle' in en.stage).toBe(false)
     expect(en.stage.stateUnknown).toBe('Status unknown')
     expect(en.stage.statusPattern).toBe('{state}: {subject}')
     expect(en.stage.flowQingWatch).toBe('Qingwei · Watching the board')
@@ -300,7 +300,8 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(css).toContain('@container (min-width:1241px){\n  .mi-bazaar .monkey-status{min-height:60.6px}\n}')
     expect(css).toContain('  .mi-bazaar .monkey-status{min-height:48.7px}')
     const zh = bazaarText['zh-CN']
-    expect(zh.stage.idle).toBe('待命')
+    expect('idle' in zh.stage).toBe(false)
+    expect(zh.stage.stateUnknown).toBe('状态未知')
     expect(zh.stage.stateUnknown).toBe('状态未知')
     expect(zh.stage.statusPattern).toBe('{state}：{subject}')
     expect(zh.stage.flowQingWatch).toBe('青尾 盯榜')

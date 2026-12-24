@@ -146,17 +146,17 @@ describe('申猴 · 情报黑市复核修改', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('热点状态语按归属青尾 + 待命（无真实任务状态不写正在盯榜），流转线只留青尾 盯榜', async () => {
+  it('热点状态语按归属青尾 + 状态未知（无真实任务状态不写正在盯榜），流转线只留青尾 盯榜', async () => {
     const el = await renderElement(pageElement())
     act(() => { vi.advanceTimersByTime(3400) })
     expect(el.querySelector('.slip.front')?.classList.contains('hot')).toBe(true)
     const status = el.querySelector('.monkey-status span:last-child')?.textContent ?? ''
     const tag = bazaarFixtureSnapshot.hotTopics[0]!.tag
-    expect(status).toBe(`待命：${tag}`)
+    expect(status).toBe(`状态未知：${tag}`)
     expect(status).not.toContain('正在')
     expect(status).not.toContain('申猴盯热点')
     expect(el.querySelector('.monkey-status .who-mini')?.textContent).toBe('青尾')
-    expect(el.querySelector('.slip.front .scan')?.textContent).toBe('青尾 · 待命')
+    expect(el.querySelector('.slip.front .scan')?.textContent).toBe('青尾 · 状态未知')
     expect(el.querySelector('.flow-label')?.textContent).toBe('青尾 盯榜')
   })
 

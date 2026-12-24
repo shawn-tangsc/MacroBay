@@ -11,11 +11,11 @@ export type DeputyTerminalProps = Readonly<{
   animate: boolean
   reducedMotion: boolean
   slot: number
-  /** 没有真实任务时待命：状态无脉冲、头像不动、扫描条只留静态轨道。 */
+  /** 没有真实任务状态读口时（inactive）：状态无脉冲、头像不动、扫描条只留静态轨道。 */
   idle?: boolean
 }>
 
-/** 青尾 / 墨尾一张卡：头像、名字、岗位码、状态、当前标题与底部静态轨道（无终端文字区；无真实任务时待命）。 */
+/** 青尾 / 墨尾一张卡：头像、名字、岗位码、状态、当前标题与底部静态轨道（无终端文字区；无真实任务状态读口时静默）。 */
 export function DeputyTerminal(props: DeputyTerminalProps): ReactElement {
   const { who, name, role, status, title, animate, reducedMotion, slot, idle = false } = props
   return (

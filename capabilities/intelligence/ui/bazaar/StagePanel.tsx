@@ -27,7 +27,7 @@ export type StagePanelProps = Readonly<{
   time: BazaarTime
 }>
 
-type StageTone = BazaarAnalysisTagTone | 'idle' | 'unknown'
+type StageTone = BazaarAnalysisTagTone | 'unknown'
 type StageOwner = 'monkey' | 'qing' | 'mo'
 
 type StageState = Readonly<{
@@ -43,15 +43,15 @@ type StageState = Readonly<{
 
 /**
  * 当前条目在舞台上的归属与真实状态：
- * 舆情看 autoAnalysis（无值/未知 → 状态未知，不推断）；热点/博主帖暂无真实任务读口 → 待命。
+ * 舆情看 autoAnalysis（无值/未知 → 状态未知，不推断）；热点/博主帖暂无真实任务读口 → 状态未知（不编造活动）。
  */
 function stageStateOf(item: BazaarDeckItem, t: BazaarResolveText): StageState {
   if (item.kind === 'hot') {
     return {
       owner: 'qing',
       ownerName: t(bazaarKey('stage.deputyQing')),
-      tone: 'idle',
-      state: t(bazaarKey('stage.idle')),
+      tone: 'unknown',
+      state: t(bazaarKey('stage.stateUnknown')),
       subject: item.item.tag
     }
   }
@@ -174,7 +174,7 @@ export function StagePanel(props: StagePanelProps): ReactElement {
   const state = current === undefined ? undefined : stageStateOf(current, t)
   const status = state === undefined ? '' : t(bazaarKey('stage.statusPattern'), { state: state.state, subject: state.subject })
   const ownerName = state?.ownerName ?? t(bazaarKey('stage.monkey'))
-  const idle = t(bazaarKey('stage.idle'))
+  const unknownState = t(bazaarKey('stage.stateUnknown'))
   const flow = current?.kind === 'hot'
     ? <span>{t(bazaarKey('stage.flowQingWatch'))}</span>
     : (
@@ -222,7 +222,7 @@ export function StagePanel(props: StagePanelProps): ReactElement {
           who="qing"
           name={t(bazaarKey('stage.deputyQing'))}
           role={t(bazaarKey('stage.roleQing'))}
-          status={idle}
+          status={unknownState}
           title={title}
           animate={animating}
           reducedMotion={reducedMotion}
@@ -233,7 +233,7 @@ export function StagePanel(props: StagePanelProps): ReactElement {
           who="mo"
           name={t(bazaarKey('stage.deputyMo'))}
           role={t(bazaarKey('stage.roleMo'))}
-          status={idle}
+          status={unknownState}
           title={title}
           animate={animating}
           reducedMotion={reducedMotion}

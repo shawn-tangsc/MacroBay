@@ -43,7 +43,6 @@ export const bazaarText = {
     },
     stage: {
       monkey: '申猴',
-      idle: '待命',
       stateUnknown: '状态未知',
       statusPattern: '{state}：{subject}',
       flowQing: '青尾 取数',
@@ -247,7 +246,6 @@ export const bazaarText = {
     },
     stage: {
       monkey: 'Monkey',
-      idle: 'Idle',
       stateUnknown: 'Status unknown',
       statusPattern: '{state}: {subject}',
       flowQing: 'Qingwei · Fetch',
