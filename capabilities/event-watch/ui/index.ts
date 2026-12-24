@@ -133,3 +133,6 @@ export { EVENT_WATCH_AGENT_AVATAR_URL, eventWatchAgentAvatarUrls } from './agent
 export { OxWorkbenchPageEntry } from './workbench/OxWorkbenchPageEntry'
 export { OxWorkbenchScreen } from './workbench/OxWorkbenchScreen'
 export { OxWorkbenchSurface, type OxWorkbenchSurfaceProps } from './workbench/OxWorkbenchSurface'
+
+export { OxHallDetailContent } from './zodiacHall/OxHallDetailContent'
+export { registerOxHallDetail } from './zodiacHall/registerOxHallDetail'

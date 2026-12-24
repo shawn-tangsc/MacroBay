@@ -1,0 +1,29 @@
+/* 丑牛任务详情（播报 / 网上取证 / 发布解读）：内容区只看排布，颜色一律走平台 token。 */
+.ox-hall-detail { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ox-hall-detail__conclusion {
+  margin: 0;
+  font-size: var(--font-body);
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+.ox-hall-detail__note {
+  margin: 0;
+  font-size: var(--font-meta);
+  line-height: 1.6;
+  color: var(--muted-strong);
+  white-space: pre-wrap;
+}
+.ox-hall-detail__fields { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.ox-hall-detail__fields > div { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.ox-hall-detail__fields dt { font-size: var(--font-meta); color: var(--text-secondary); }
+.ox-hall-detail__fields dd { margin: 0; font-size: var(--font-body); color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+.ox-hall-detail__paragraphs { display: flex; flex-direction: column; gap: 10px; }
+.ox-hall-detail__paragraphs p {
+  margin: 0;
+  font-size: var(--font-body);
+  line-height: 1.75;
+  color: var(--text);
+  white-space: pre-wrap;
+}
