@@ -51,6 +51,7 @@ import { createIntelligenceEventPublisher } from './intelligenceEventPublisher'
 import { createMonkeyHandoffStore, monkeyHandoffStorePolicy, type MonkeyHandoffStore } from '../store/monkeyHandoffStore'
 import type { MonkeyHandoffRecord, MonkeyHandoffWriteRecord } from '../contracts/monkeyHandoff'
 import { createNewsInterestProfileStore, newsInterestProfilePolicy } from '../store/newsInterestProfileStore'
+import { createTranslationFallbackModelReader } from './translationFallbackModel'
 import { intelligenceNewItemQueuedJobIds } from './newItemQueuedJobs'
 import { createIntelligenceSquareHotTopicsRuntime } from './squareHotTopicsRuntime'
 import { createBloggerFeedReader } from '../x-bloggers/bloggerFeedRead'
@@ -232,6 +233,9 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     })
   })
 
+  const newsSentimentSettingsStore = createNewsSentimentSettingsStore(
+    createNewsSentimentSettingsJsonStorage(join(dataDir, 'intelligence-news-sentiment-settings.json'))
+  )
   const translationStorage = createIntelligenceTranslationJsonStorage({
     settingsPath: join(dataDir, 'intelligence-translation-settings.json'),
     recordsPath: join(dataDir, 'intelligence-translation-records.json'),
@@ -245,12 +249,11 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     getAppLanguage,
     productId: ports.productId,
     getSourceDefinition: getIntelligenceSourceDefinition,
-    sanitizeText: sanitizeIntelligenceText
+    sanitizeText: sanitizeIntelligenceText,
+    // 未显式绑定翻译模型时用读者在内容处理里配置的判定模型（显式翻译绑定仍优先）。
+    getFallbackTranslationModel: createTranslationFallbackModelReader(newsSentimentSettingsStore)
   })
 
-  const newsSentimentSettingsStore = createNewsSentimentSettingsStore(
-    createNewsSentimentSettingsJsonStorage(join(dataDir, 'intelligence-news-sentiment-settings.json'))
-  )
   // 关注方向设置（r57 P1-3）：与判读侧 `readInterestProfile` 读同一份 JSON（两边都每次现读盘，无缓存）。
   const newsInterestProfileStore = createNewsInterestProfileStore(join(dataDir, newsInterestProfilePolicy.fileName))
   const newsSentimentFilePath = join(dataDir, newsSentimentStoragePolicy.fileName)

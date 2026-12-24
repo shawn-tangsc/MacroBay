@@ -30,7 +30,7 @@ import {
   resolveTargetLocale,
   shouldTranslateForReason
 } from './intelligenceTranslationHelpers'
-import { resolveTranslationModel } from './intelligenceTranslationModel'
+import { resolveTranslationModelForRun, translationFailedRecord } from './intelligenceTranslationModelRouting'
 import { createTranslationBatchTally, translationAutoOffConclusion } from './intelligenceTranslationOutcome'
 import { buildTranslationSystemPrompt, buildTranslationUserPrompt, parseTranslationModelOutput } from './intelligenceTranslationPrompt'
 import { enqueueTranslationBatches } from './intelligenceTranslationQueue'
@@ -70,6 +70,8 @@ export type IntelligenceTranslationServiceDeps = {
   getAppLanguage: () => Promise<'zh-CN' | 'en-US'>
   getSourceDefinition: (sourceId: string) => IntelligenceTranslationSourceDefinition | undefined
   sanitizeText: (value?: string) => string
+  /** 未显式绑定翻译模型时的可用 fallback（内容处理里配置的判定模型）；显式绑定永远优先。 */
+  getFallbackTranslationModel?: () => Promise<Readonly<{ providerId?: string; modelId?: string }> | undefined>
 }
 
 export type IntelligenceTranslationService = ReturnType<typeof createIntelligenceTranslationService>
@@ -326,8 +328,8 @@ export function createIntelligenceTranslationService(deps: IntelligenceTranslati
         const conclusion = translationAutoOffConclusion(input.itemIds?.length ?? 0)
         return { processed: 0, failed: 0, ...(conclusion ?? {}) }
       }
-      // 只认显式绑定；未绑定沿用供应商默认聊天模型（平台不再有默认翻译模型）。
-      const model = resolveTranslationModel({ settings })
+      // 解析顺序：翻译设置显式绑定 → 内容处理已配置模型 → 平台既有供应商 fallback。
+      const model = await resolveTranslationModelForRun(settings, deps.getFallbackTranslationModel)
       const targetLocale = input.targetLocale ?? resolveTargetLocale(settings, appLanguage)
       let records = await readRecords()
       const candidates = selectTranslationCandidates(deps.pipeline, input, settings, targetLocale, records, deps.getSourceDefinition, deps.sanitizeText)
@@ -400,11 +402,7 @@ export function createIntelligenceTranslationService(deps: IntelligenceTranslati
         if (!modelResult.ok) {
           failed += 1
           tally.recordFailure(modelResult.errorCode)
-          records = upsertRecord(records, {
-            ...pendingRecord,
-            status: 'failed',
-            errorCode: modelResult.errorCode
-          })
+          records = upsertRecord(records, translationFailedRecord(pendingRecord, modelResult, model, candidate.itemId))
           await writeRecords(records)
           continue
         }
