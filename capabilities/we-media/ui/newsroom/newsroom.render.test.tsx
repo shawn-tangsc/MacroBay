@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PostBoardListResult, PostBoardListRow } from '../../contracts/postBoardList'
 import type { PostRunSource } from '../../contracts/postRunSource'
 import type { CandidateBoardData, CandidateBoardRow, CandidateDetail } from '../../contracts/candidate'
-import type { NewsroomReadClient } from '../read/newsroomReadClient'
+import type { CandidateDirectStartResult, NewsroomReadClient } from '../read/newsroomReadClient'
 import type { PostGenDetailClient } from '../read/postGenDetailClient'
 import { NewsroomScreen } from './NewsroomScreen'
 import { NewsroomSurface } from './NewsroomSurface'
@@ -365,6 +365,7 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
     rows?: readonly PostBoardListRow[]
     board: () => Promise<ReturnType<typeof boardOf> | { state: 'unavailable'; reasonCode: string }>
     detail?: (id: string) => Promise<{ state: 'available'; candidate: CandidateDetail | null }>
+    start?: (id: string) => Promise<CandidateDirectStartResult>
   }): { client: NewsroomReadClient; emit: () => void } {
     let emit: (() => void) | undefined
     const rows = input.rows ?? []
@@ -380,6 +381,7 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
       listRuntime: async () => ({ state: 'available', orders: [] }),
       candidateBoard: async () => await input.board() as never,
       candidateDetail: input.detail ?? (async (id) => ({ state: 'available' as const, candidate: detailOf(cand(id)) })),
+      ...(input.start === undefined ? {} : { postGenerationCandidate: input.start }),
       subscribeEvents: (handler) => { emit = handler; return () => { emit = undefined } }
     }
     return { client, emit: () => { emit?.() } }
@@ -515,6 +517,63 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
     expect(el.querySelector('#detail .cd-pos')?.textContent).toContain('2 / 2')
     expect(el.querySelector('#detail .cand-detail .cand-no')?.textContent)
       .toBe(el.querySelector('#matPool .cand[data-i="1"] .cand-no')?.textContent)
+  })
+
+  it('§A82 按分重排：渲染顺序＝读口 items 顺序、卡号按新下标重排、选中与右键仍是同一候选、两宿主一致', async () => {
+    const started: string[] = []
+    let material: CandidateBoardRow[] = [cand('cand-high'), cand('cand-low'), cand('cand-unrated')]
+    let view: CandidateBoardRow[] = [cand('view-high', 'view'), cand('view-low', 'view')]
+    const { client, emit } = candidateClient({
+      rows: [],
+      board: async () => boardOf(material, view),
+      start: async (id) => { started.push(id); return { ok: true, code: 'started' } }
+    })
+    const el = renderPage(client)
+    await settle()
+    const textsOf = (root: HTMLElement, pool: 'matPool' | 'viewPool'): string[] =>
+      [...root.querySelectorAll(`#${pool} .cand .cand-text`)].map((node) => node.textContent ?? '')
+    const numbersOf = (root: HTMLElement, pool: 'matPool' | 'viewPool'): string[] =>
+      [...root.querySelectorAll(`#${pool} .cand .cand-no`)].map((node) => node.textContent ?? '')
+    // 渲染顺序严格等于读口 items 顺序；卡号按当前下标从 01 重排。
+    expect(textsOf(el, 'matPool')).toEqual(['候选 cand-high', '候选 cand-low', '候选 cand-unrated'])
+    expect(numbersOf(el, 'matPool')).toEqual(['素 01', '素 02', '素 03'])
+    expect(textsOf(el, 'viewPool')).toEqual(['候选 view-high', '候选 view-low'])
+    expect(numbersOf(el, 'viewPool')).toEqual(['观 01', '观 02'])
+
+    // 选中有分之外的第二张（cand-low），详情显示池内第 2 / 3 条。
+    act(() => { (el.querySelector('#matPool .cand[data-i="1"]') as HTMLButtonElement).click() })
+    await settle()
+    expect(el.querySelector('#detail .cd-pos')?.textContent).toContain('2 / 3')
+
+    // 补评分后读口按新顺序返回（cand-low 升到第一）：选中仍是同一候选，卡号与详情编号同步。
+    material = [cand('cand-low'), cand('cand-high'), cand('cand-unrated')]
+    act(() => { emit() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(textsOf(el, 'matPool')).toEqual(['候选 cand-low', '候选 cand-high', '候选 cand-unrated'])
+    expect(numbersOf(el, 'matPool')).toEqual(['素 01', '素 02', '素 03'])
+    const selectedCard = el.querySelector('#matPool .cand[data-i="0"]') as HTMLButtonElement
+    expect(selectedCard.querySelector('.cand-text')?.textContent).toBe('候选 cand-low')
+    expect(selectedCard.getAttribute('aria-pressed')).toBe('true')
+    expect(el.querySelector('#detail .cd-pos')?.textContent).toContain('1 / 3')
+    expect(el.querySelector('#detail .cand-detail .cand-no')?.textContent)
+      .toBe(selectedCard.querySelector('.cand-no')?.textContent)
+
+    // 右键仍针对同一候选 id（cand-low），不是按位置取第一张。
+    act(() => { selectedCard.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 60 })) })
+    const menuItem = document.querySelector<HTMLElement>('[data-context-menu] [role="menuitem"]')
+    expect(menuItem?.textContent).toBe('生成帖子')
+    act(() => { menuItem?.click() })
+    await settle()
+    expect(started).toEqual(['cand-low'])
+
+    // 殿 surface 共用同一份 CandidatePools：同一读口顺序。
+    resetRendered()
+    const surfaceClient = candidateClient({ rows: [], board: async () => boardOf([cand('cand-low'), cand('cand-high')]) }).client
+    const surface = renderElement(createElement(NewsroomSurface, { onClose: vi.fn(), client: surfaceClient }))
+    await settle()
+    expect(textsOf(surface, 'matPool')).toEqual(['候选 cand-low', '候选 cand-high'])
+    expect(numbersOf(surface, 'matPool')).toEqual(['素 01', '素 02'])
   })
 })
 

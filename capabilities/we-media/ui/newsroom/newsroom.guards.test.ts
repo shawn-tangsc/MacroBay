@@ -223,6 +223,22 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(css).not.toContain('.we-newsroom .pill.state::before')
   })
 
+  it('§A82 候选池顺序只由读口决定：界面不写第二套比较器/不排序；读口与按钮共用一份比较器', () => {
+    const pools = readFileSync(join(NEWSROOM_DIR, 'CandidatePools.tsx'), 'utf8')
+    expect(pools).not.toContain('.sort(')
+    expect(pools).not.toContain('localeCompare')
+    const read = readFileSync(join(REPO_ROOT, 'capabilities/we-media/store/candidateRead.ts'), 'utf8')
+    expect(read).toContain('sortBoardCandidates(')
+    expect(read).not.toContain('order by entered_at desc')
+    const auto = readFileSync(join(REPO_ROOT, 'capabilities/we-media/store/candidateAutoPick.ts'), 'utf8')
+    expect(auto).toContain('sortScoredCandidates(')
+    expect(auto).not.toContain('order by score_total desc')
+    const order = readFileSync(join(REPO_ROOT, 'capabilities/we-media/store/candidateOrder.ts'), 'utf8')
+    expect(order).toContain('export function compareScoredCandidates(')
+    expect(order).toContain('export function compareBoardCandidates(')
+    expect(order).toContain('isScoreFresh(')
+  })
+
   it('新建的可见文案键都在本屏命名空间下（不写产品之外的零散文案）', () => {
     expect(newsroomKey('brand.title')).toBe('pages.weMedia.newsroom.brand.title')
   })

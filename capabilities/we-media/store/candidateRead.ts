@@ -22,6 +22,7 @@ import type {
   CandidateValidityState
 } from '../contracts/candidate'
 import { isScoreFresh, parseStoredScoreDims } from './candidateScore'
+import { sortBoardCandidates } from './candidateOrder'
 
 const DEFAULT_POOL: CandidatePool = 'material'
 
@@ -257,7 +258,8 @@ function poolOf(rows: readonly CandidateBoardRow[], pool: CandidatePool): Candid
  * - 只返回已入库可写未过期（status='pooled'、can_write='writable'、未过期）；入池＝入库；
  * - 初读不写（rejected/unwritable）与其它不入库状态不进候选池列表（记录/判定仍可按 id 查详情）；
  * - 已过期（valid_until <= now）不进池；其它状态不进池；
- * - 新→旧按 entered_at；counts.writable / total 只算池内可见项。
+ * - §A82：两池各自按新鲜总分倒序（未评分排有分之后、组内入池时间新→旧）；排序比较器与按钮共用
+ *   `candidateOrder.ts`；counts.writable / total 只算池内可见项。
  * 服务时钟由调用方传入（store.now）。
  */
 export function readCandidateBoard(database: DatabaseSync, input: CandidateBoardInput, nowMs: number): CandidateBoardData {
@@ -265,15 +267,14 @@ export function readCandidateBoard(database: DatabaseSync, input: CandidateBoard
   const rows = (pool === undefined
     ? database.prepare(
       `select * from we_media_candidate
-        where (status = 'pooled' and can_write = 'writable' and (valid_until is null or valid_until > ?))
-        order by entered_at desc, id asc`
+        where (status = 'pooled' and can_write = 'writable' and (valid_until is null or valid_until > ?))`
     ).all(nowMs)
     : database.prepare(
       `select * from we_media_candidate
-        where pool = ? and status = 'pooled' and can_write = 'writable' and (valid_until is null or valid_until > ?)
-        order by entered_at desc, id asc`
+        where pool = ? and status = 'pooled' and can_write = 'writable' and (valid_until is null or valid_until > ?)`
     ).all(pool, nowMs)) as ReadonlyArray<Record<string, unknown>>
-  const mapped = rows.map((raw) => {
+  // 两池各自按新鲜总分倒序（未评分在有分之后、组内新→旧）；先全局排序再按池过滤，池内相对顺序不变。
+  const mapped = sortBoardCandidates(rows).map((raw) => {
     const row = rowOf(raw)
     const source = sourceOf(database, row)
     return boardRowOf(raw, nowMs, source.sourceState)

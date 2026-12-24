@@ -184,3 +184,69 @@ describe('候选池表与只读读口（S2）', () => {
     expect(store.candidateDetail('c-pub-missing')?.sourcePost).toBeUndefined()
   })
 })
+
+describe('§A82 候选池两池按新鲜总分倒序（PRD v38）', () => {
+  const scored = (id: string, total: number, enteredAt: number, extra: Readonly<Record<string, unknown>> = {}): Record<string, unknown> => ({
+    id, entered_at: enteredAt,
+    score_total: total, score_audience: 2, score_hook: 2, score_wallet: 2,
+    score_timing: 2, score_source: 2, score_writable: 2,
+    score_content_hash: 'hash-1',
+    ...extra
+  })
+
+  it('两池各自总分倒序；0 分有效在有分组；未评分/过期分排最后（新→旧→id）', () => {
+    const { database, store } = seeded()
+    insertCandidate(database, scored('m-90', 90, NOW - 5 * HOUR))
+    insertCandidate(database, scored('m-40', 40, NOW - 4 * HOUR))
+    insertCandidate(database, scored('m-0', 0, NOW - 3 * HOUR))
+    insertCandidate(database, { id: 'm-un-new', entered_at: NOW - HOUR })
+    insertCandidate(database, { id: 'm-un-old', entered_at: NOW - 6 * HOUR })
+    // 内容变了：旧分不新鲜 → 读口不返回分，落入未分组（按入池时间新→旧）。
+    insertCandidate(database, scored('m-stale', 100, NOW - 2 * HOUR, { score_content_hash: 'old-hash' }))
+    // 过期候选不进池，不参与排序。
+    insertCandidate(database, { ...scored('m-expired', 100, NOW - 30 * 60_000), status: 'expired' })
+    insertCandidate(database, { ...scored('v-80', 80, NOW - 5 * HOUR), pool: 'view' })
+    insertCandidate(database, { id: 'v-un', pool: 'view', entered_at: NOW - HOUR })
+
+    const board = store.candidateBoard()
+    expect(board.pools.material.items.map((row) => row.id)).toEqual([
+      'm-90', 'm-40', 'm-0', 'm-un-new', 'm-stale', 'm-un-old'
+    ])
+    expect(board.pools.material.items.map((row) => row.score)).toEqual([90, 40, 0, undefined, undefined, undefined])
+    expect(board.pools.material.counts).toEqual({ writable: 6, total: 6 })
+    expect(board.pools.view.items.map((row) => row.id)).toEqual(['v-80', 'v-un'])
+    expect(board.pools.view.counts).toEqual({ writable: 2, total: 2 })
+    // 只读一池时顺序不变。
+    expect(store.candidateBoard({ pool: 'view' }).pools.view.items.map((row) => row.id)).toEqual(['v-80', 'v-un'])
+  })
+
+  it('有分同分沿用按钮次序：爆点→受众→时效→来源→钱包→可写→入池旧→新→id', () => {
+    const { database, store } = seeded()
+    insertCandidate(database, scored('t-hook', 70, NOW - 10 * HOUR, {
+      score_hook: 3, score_audience: 1, score_timing: 1, score_source: 1, score_wallet: 1, score_writable: 1
+    }))
+    insertCandidate(database, scored('t-aud', 70, NOW - 10 * HOUR, {
+      score_hook: 2, score_audience: 5, score_timing: 1, score_source: 1, score_wallet: 1, score_writable: 1
+    }))
+    insertCandidate(database, scored('t-timing', 70, NOW - 10 * HOUR, {
+      score_hook: 2, score_audience: 4, score_timing: 3, score_source: 1, score_wallet: 1, score_writable: 1
+    }))
+    insertCandidate(database, scored('t-source', 70, NOW - 10 * HOUR, {
+      score_hook: 2, score_audience: 4, score_timing: 2, score_source: 3, score_wallet: 1, score_writable: 1
+    }))
+    insertCandidate(database, scored('t-wallet', 70, NOW - 10 * HOUR, {
+      score_hook: 2, score_audience: 4, score_timing: 2, score_source: 2, score_wallet: 3, score_writable: 1
+    }))
+    insertCandidate(database, scored('t-writable', 70, NOW - 10 * HOUR, {
+      score_hook: 2, score_audience: 4, score_timing: 2, score_source: 2, score_wallet: 2, score_writable: 3
+    }))
+    insertCandidate(database, scored('t-older', 70, NOW - 8 * HOUR))
+    insertCandidate(database, scored('t-newer', 70, NOW - 2 * HOUR))
+    insertCandidate(database, scored('t-id-b', 70, NOW - HOUR))
+    insertCandidate(database, scored('t-id-a', 70, NOW - HOUR))
+
+    expect(store.candidateBoard().pools.material.items.map((row) => row.id)).toEqual([
+      't-hook', 't-aud', 't-timing', 't-source', 't-wallet', 't-writable', 't-older', 't-newer', 't-id-a', 't-id-b'
+    ])
+  })
+})

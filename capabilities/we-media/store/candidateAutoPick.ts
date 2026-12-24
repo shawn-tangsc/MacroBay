@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { CandidatePool } from '../contracts/candidate'
+import { sortScoredCandidates } from './candidateOrder'
 
 export type AutoPickCandidate = Readonly<{
   id: string
@@ -20,6 +21,7 @@ export type AutoPickSelection = Readonly<{
  * 按钮按分自动挑选的唯一排序读口（§9.13.3）：
  * 只取 pooled+writable+未过期+有正文/链接+fresh 分；两池合并按
  * 总分→hook→audience→timing→source→wallet→writable→入池时间→id 排序；未评/过期分不参与。
+ * 排序比较器与候选池列表共用 `candidateOrder.ts`（§A82），两处不会漂。
  */
 export function selectAutoPickCandidates(database: DatabaseSync, nowMs: number): readonly AutoPickCandidate[] {
   const rows = database.prepare(
@@ -30,10 +32,9 @@ export function selectAutoPickCandidates(database: DatabaseSync, nowMs: number):
         and (length(trim(text)) > 0 or (url is not null and trim(url) <> ''))
         and score_total is not null and score_content_hash is not null
         and score_content_hash = content_hash
-      order by score_total desc, score_hook desc, score_audience desc, score_timing desc,
-               score_source desc, score_wallet desc, score_writable desc, entered_at asc, id asc`
+      `
   ).all(nowMs) as ReadonlyArray<Record<string, unknown>>
-  return Object.freeze(rows.map((raw) => Object.freeze({
+  return Object.freeze(sortScoredCandidates(rows).map((raw) => Object.freeze({
     id: String(raw.id),
     pool: String(raw.pool) as CandidatePool,
     ...(typeof raw.source_ref === 'string' && raw.source_ref !== '' ? { sourceRef: raw.source_ref } : {}),
