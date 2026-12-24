@@ -29,7 +29,7 @@ export function PortfolioDrawer(props: PortfolioDrawerProps): ReactElement {
     footer={<PortfolioFooter />}
     headerSlot={<PortfolioIdentity meta={meta} titleAs="h2" />}
     onClose={props.onClose}
-    placement="left"
+    placement="right"
     title={t('retrospect.portfolio.title')}
     {...(props.returnFocusTo === undefined ? {} : { returnFocusTo: props.returnFocusTo })}>
     <PortfolioContent onRetry={reload} phase={phase} snapshot={snapshot} state={state} />

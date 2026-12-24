@@ -204,6 +204,10 @@ describe('午马驾驶舱抽屉（首页节点 / 殿里 / 顶部按钮同一只�
     expect(host.querySelector('h2')?.textContent).toBe('午马 · 持仓复盘')
     expect(host.querySelector('h1')).toBeNull()
     expect(host.querySelector('[data-side-drawer]')).not.toBeNull()
+    // B2-20：驾驶舱抽屉在内容区内从右向左滑入；宽度不传 widthPx，由平台默认 520 与 100% clamp 决定。
+    const drawer = host.querySelector<HTMLElement>('[data-side-drawer]')!
+    expect(drawer.getAttribute('data-placement')).toBe('right')
+    expect(drawer.style.getPropertyValue('--side-drawer-width')).toBe('')
     expect(host.querySelector('[aria-label="关闭抽屉"]')).not.toBeNull()
     expect(host.textContent).toContain('只读账户 · 未连接')
     expect(host.textContent).toContain('连接后，这里会显示你的持仓、交易和复盘。')
