@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 import { createAnalysisInvocation } from '@platform/ai/analysis-run/run/invocation'
 import { resolveAnalysisAuthorRuntime } from '@platform/ai/agent/capabilities/runtime'
+import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import type { SourceProfileStore } from '@capabilities/data-sources'
 
@@ -15,8 +16,18 @@ import { judgeBloggerPostLeads, judgeHotTopicLeads } from '../analysis/monkeyLea
 import type { NewsSentimentSettings } from '../schema/newsSentiment'
 import { createMonkeyLeadJudgmentStore, monkeyLeadJudgmentStorePolicy } from '../store/monkeyLeadJudgmentStore'
 import { squareHotTopicSlug } from '../square-hot-topics/squareHotTopicsLifecycle'
-import { createSquareHotTopicsCollector, type PlatformPageRead } from '../square-hot-topics/squareHotTopicsCollector'
+import {
+  createSquareHotTopicsCollector,
+  type PlatformPageRead,
+  type SquareHotTopicsRunResult
+} from '../square-hot-topics/squareHotTopicsCollector'
+import {
+  notifyDecidedNewTopicsAfterMarketInfo,
+  recordNewTopicsOnCapture
+} from '../square-hot-topics/hotTopicsNewArrivalNotice'
 import { createSquareHotTopicsJob, SQUARE_HOT_TOPICS_SOURCE_ID } from '../square-hot-topics/squareHotTopicsJob'
+import { bindNewHotTopicsReader } from '../square-hot-topics/newHotTopicsRead'
+import { marketInfoOfState } from '../square-hot-topics/hotTopicMarketInfo'
 import {
   processSquareHotTopicsBatch,
   type SquareHotTopicsAskPort
@@ -49,7 +60,11 @@ export function buildSquareHotTopicsBoard(source: SquareHotTopicsBoardSource, no
   const latest = source.readLatest(now)
   if (latest === undefined) return { state: 'not-captured' }
   const quotes = new Map(latest.capture.items.map(item => [`${item.rank}|${item.topicUrl}`, item]))
-  const rows = source.listTopicStates().map((state) => {
+  // 页面/舞台用的可用热点全集：只含 marketInfo===true 的话题（未判与 false 都不返回），
+  // 保留原榜 rank；全被过滤时仍是 ok/expired + 空 rows（不退成 not-captured）。
+  const rows = source.listTopicStates()
+    .filter((state) => marketInfoOfState(state) === true)
+    .map((state) => {
     const quote = quotes.get(`${state.rank}|${state.topicUrl}`)
     return {
       rank: state.rank,
@@ -73,6 +88,48 @@ export function buildSquareHotTopicsBoard(source: SquareHotTopicsBoardSource, no
 }
 
 /**
+ * 采集成功 → 新话题账本/手机推送（独立 try/catch，先于分类/解读/巡榜）。
+ * 采集失败/空榜/0 条不调用 onCaptured；通知/账本异常只留日志，不影响采集结果与后续处理。
+ */
+export async function collectSquareHotTopicsAndNotify(
+  collect: () => Promise<SquareHotTopicsRunResult>,
+  onCaptured: (capturedAt: string) => Promise<unknown>,
+  log?: (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) => void
+): Promise<SquareHotTopicsRunResult> {
+  const result = await collect()
+  if (result.state === 'captured') {
+    try {
+      await onCaptured(result.capturedAt)
+    } catch (error) {
+      log?.('warn', 'Square hot topics new-arrival failed', {
+        marker: 'mi.square-hot-topics.new-arrival', state: 'failed',
+        reason: error instanceof Error ? error.message : String(error)
+      })
+    }
+  }
+  return result
+}
+
+/**
+ * 分类步骤 + 新话题推送：分类成功或抛错都先跑一次「market-info 结论后的推送」，
+ * 保证解读/ worthy 失败不会吞掉已判出有市场信息的新话题推送。
+ */
+export async function runSquareHotTopicsClassificationWithNotice<T>(
+  classify: () => Promise<T>,
+  notifyNewTopics: () => Promise<void>
+): Promise<T> {
+  let result: T
+  try {
+    result = await classify()
+  } catch (error) {
+    await notifyNewTopics()
+    throw error
+  }
+  await notifyNewTopics()
+  return result
+}
+
+/**
  * 广场热点采集/判读的运行时块（从 intelligenceSelfRuntime 抽出，保持职责聚焦与文件体积）。
  * 行为与原内联实现一致：启动采集 job、读最新热点并暴露巡查投影。
  */
@@ -89,6 +146,8 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
   upsertMonkeyHandoff?: (input: MonkeyHandoffWriteRecord) => Promise<MonkeyHandoffRecord>
   /** 博主帖全量只读口（7 天窗）；lead 判定只读它，不改变它对巳蛇的全量语义。 */
   readBloggerFeed?: (query?: BloggerFeedQuery) => Promise<BloggerFeedView>
+  /** 平台通知提交口（与 newsArrival 同一注入路径）；未接时新话题只在账本里、不推手机。 */
+  submitNotification?: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
 }>) {
   const { dataDir, profileStore } = input
   const squareHotTopicsStore = createSquareHotTopicsStore(join(dataDir, squareHotTopicsStoragePolicy.fileName))
@@ -97,6 +156,45 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
     now: () => new Date().toISOString(),
     publish: (capture) => squareHotTopicsStore.replaceCapture(capture)
   })
+  const logLine = (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>): void => {
+    input.log?.(level, message, fields)
+  }
+  /**
+   * 采集成功之后先写新话题账本（只记账、不推手机；§十九 要等 market-info 判出有市场信息）。
+   * 独立 try/catch：账本失败不拖垮采集；手机推送在分类出 market-info 结论后触发。
+   */
+  const collectWithNewArrivalNotice = (): Promise<SquareHotTopicsRunResult> =>
+    collectSquareHotTopicsAndNotify(
+      () => squareHotTopicsCollector.collect(),
+      async (capturedAt) => {
+        recordNewTopicsOnCapture({ store: squareHotTopicsStore, capturedAt })
+      },
+      logLine
+    )
+  /** 分类写出 market-info 结论后：同步进账本，再只把 true 且未试过的新话题发一批。 */
+  const notifyNewTopicsAfterMarketInfo = async (): Promise<void> => {
+    try {
+      squareHotTopicsStore.applyNewTopicsMarketInfo(
+        squareHotTopicsStore.listTopicStates().map((state) => ({
+          slug: state.slug,
+          marketInfo: marketInfoOfState(state)
+        }))
+      )
+      const nowIso = new Date().toISOString()
+      const latest = squareHotTopicsStore.readLatest(nowIso)
+      await notifyDecidedNewTopicsAfterMarketInfo({
+        store: squareHotTopicsStore,
+        capturedAt: latest?.capture.capturedAt ?? nowIso,
+        ...(input.submitNotification === undefined ? {} : { submit: input.submitNotification }),
+        log: logLine
+      })
+    } catch (error) {
+      logLine('warn', 'Square hot topics new-arrival notice failed', {
+        marker: 'mi.square-hot-topics.new-arrival', state: 'failed',
+        reason: error instanceof Error ? error.message : String(error)
+      })
+    }
+  }
   const hotTopicsInvocation = createAnalysisInvocation({
     // 2026-12-24 用户定：热点（盯榜、分类、解读）归青尾执行，不再走申猴会话。
     resolveRuntime: async () => resolveAnalysisAuthorRuntime(INTELLIGENCE_MONKEY_FETCH_AGENT_ID),
@@ -138,16 +236,19 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
   })()
   const squareHotTopicsJob = createSquareHotTopicsJob({
     jobRuntime: input.jobRuntime,
-    collect: () => squareHotTopicsCollector.collect(),
+    collect: collectWithNewArrivalNotice,
     process: async () => {
       const log = (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) =>
         input.log?.(level, message, fields)
-      const processed = await processSquareHotTopicsBatch({
-        store: squareHotTopicsStore,
-        askAgent,
-        now: () => new Date().toISOString(),
-        log
-      })
+      const processed = await runSquareHotTopicsClassificationWithNotice(
+        () => processSquareHotTopicsBatch({
+          store: squareHotTopicsStore,
+          askAgent,
+          now: () => new Date().toISOString(),
+          log
+        }),
+        notifyNewTopicsAfterMarketInfo
+      )
       await runSquareHotTopicsPatrol({
         store: squareHotTopicsStore,
         askAgent,
@@ -222,6 +323,7 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
   })()
   setSquareHotTopicsReader((now) => squareHotTopicsStore.readLatest(now))
   setWorthyTopicsReader((now) => buildWorthyTopicsResult(squareHotTopicsStore, now))
+  bindNewHotTopicsReader(squareHotTopicsStore, () => new Date().toISOString())
   const readPatrol = () => ({
     rounds: squareHotTopicsStore.listPatrolRounds().map((round) => {
       let change: { newTopics: string[]; dropped: string[]; surges: string[] } = { newTopics: [], dropped: [], surges: [] }

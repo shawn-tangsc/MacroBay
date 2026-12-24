@@ -8,5 +8,7 @@ export type IntelligenceProductId = `${typeof INTELLIGENCE_PRODUCT_ID_PARTS[0]}-
 export const INTELLIGENCE_PRODUCT_ID = INTELLIGENCE_PRODUCT_ID_PARTS.join('-') as IntelligenceProductId
 
 export const INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
-  newsItemArrived: `${INTELLIGENCE_PRODUCT_ID}.news.item-arrived`
+  newsItemArrived: `${INTELLIGENCE_PRODUCT_ID}.news.item-arrived`,
+  /** 本轮热点榜新上榜话题整批推手机（架构 §12，2026-12-24）。 */
+  squareHotTopicsNewTopics: `${INTELLIGENCE_PRODUCT_ID}.square-hot-topics.new-topics`
 } as const)

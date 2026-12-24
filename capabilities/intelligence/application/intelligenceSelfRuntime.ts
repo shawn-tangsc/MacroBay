@@ -75,6 +75,8 @@ import { createIntelligencePipelineJsonStorage, readIntelligencePipelineSnapshot
 import { createRuntimeNewsItemReader } from '../store/pipelineSnapshotNewsItemReader'
 import type { NewsSentimentStore } from '../news-sentiment/newsSentimentStore'
 import { buildAssessmentFromImpacts, buildNeutralAssessment } from '../judgement/buildAssessmentFromImpacts'
+import type { IntelligenceSelfRuntime } from './intelligenceSelfRuntimeTypes'
+export type { IntelligenceSelfRuntime } from './intelligenceSelfRuntimeTypes'
 import {
   DEFAULT_AGGREGATE_SCOPES,
   buildSentimentSignalFromAssessment,
@@ -105,46 +107,7 @@ export type IntelligenceSelfPorts = Pick<
   | 'readPorts' | 'webSearch' | 'webEvidence' | 'readPlatformPage' | 'getAppLanguage' | 'getTimeZone' | 'getProviderState'
 >
 
-export type IntelligenceSelfRuntime = Readonly<{
-  pipeline: ReturnType<typeof createIntelligencePipeline>
-  /** 舆情正文补全与评分作业的依赖（每次现取，库重建后仍指向新服务）。 */
-  newsSentimentJobs: () => Readonly<{
-    enrichItems: (input: { itemIds?: string[]; limit?: number }) => Promise<Readonly<{
-      processed: number; available: number; tooShort: number; failed: number; skipped: number
-    }>>
-    scoreItems: (input: { itemIds?: string[]; limit?: number; rebuild?: boolean; suppressArrivalNotices?: boolean }) => Promise<Readonly<{
-      processed: number; model: number; rules: number; skipped: number; unjudged: number
-    }>>
-  }> | undefined
-  service: ReturnType<typeof createIntelligenceService>
-  sourcesService: IntelligenceSourcesService
-  profileStore: SourceProfileStore
-  newsStore: () => NewsSentimentStore | undefined
-  /** 申猴 → 辰龙 交接记录库（独立 SQLite；打不开时 undefined，读写显式失败）。 */
-  monkeyHandoffStore: MonkeyHandoffStore | undefined
-  /** 唯一写入出口：确定性 upsert（同 eventKey 幂等升级）→ 发布最小指针事件。 */
-  upsertMonkeyHandoff: (input: MonkeyHandoffWriteRecord) => Promise<MonkeyHandoffRecord>
-  storageReason: () => NewsSentimentStorageReason | undefined
-  readPort: IntelligenceReadPort
-  reads: {
-    listItems: () => ReturnType<ReturnType<typeof createIntelligencePipeline>['listItems']>
-    readItem: ReturnType<typeof createRuntimeNewsItemReader>
-    listRevisions: () => ReturnType<ReturnType<typeof createIntelligencePipeline>['listRevisions']>
-    latestNewsSentiment: (itemId: string, asOf: string) => ReturnType<NewsSentimentStore['getLatestSentiment']>
-    queryNewsSentiment?: { query: (input: NewsSentimentQuery) => Promise<unknown> }
-    readBloggerFeed: (query?: BloggerFeedQuery) => Promise<BloggerFeedView>
-    newsJudgementOf: (itemId: string) => ReturnType<ReturnType<typeof createWorkLogNewsJudgement>>
-    evidence: IntelligenceReadPort
-    getSourceHealth: IntelligenceReadPort['getSourceHealth']
-  }
-  ipc: IntelligenceIpcServicePorts
-  squareHotTopicsJob?: ReturnType<typeof createSquareHotTopicsJob>
-  /** 供装配层注册缓存/保留期时复用的同一份实例（不新建第二份）。 */
-  translationService: ReturnType<typeof createIntelligenceTranslationService>
-  rawRecordStore: ReturnType<typeof createRawRecordStore>
-  /** 带凭据的取文出口：日历/宏观能力经读口复用同一份 profile/credential 存储，不另建一套。 */
-  fetchText: (url: string, sourceId: string) => Promise<string>
-}>
+
 
 function newsSentimentReasonOf(error: unknown): NewsSentimentStorageReason {
   return newsSentimentStorageReasonOfMessage(error instanceof Error ? error.message : String(error))
@@ -385,7 +348,8 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     getNewsSentimentSettings: () => newsSentimentSettingsStore.getSettings(),
     getTimeZone,
     upsertMonkeyHandoff,
-    readBloggerFeed
+    readBloggerFeed,
+    ...(ports.notifications === undefined ? {} : { submitNotification: ports.notifications.submit })
   })
 
   const readPort = createIntelligenceReadPort({

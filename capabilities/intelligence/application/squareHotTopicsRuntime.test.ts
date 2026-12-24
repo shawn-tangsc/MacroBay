@@ -1,12 +1,16 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { SquareHotTopicsCapture } from '../contracts/squareHotTopics'
 import { squareHotTopicSlug } from '../square-hot-topics/squareHotTopicsLifecycle'
 import { createSquareHotTopicsStore, type SquareHotTopicsLatest } from '../square-hot-topics/squareHotTopicsStore'
-import { buildSquareHotTopicsBoard } from './squareHotTopicsRuntime'
+import {
+  buildSquareHotTopicsBoard,
+  collectSquareHotTopicsAndNotify,
+  runSquareHotTopicsClassificationWithNotice
+} from './squareHotTopicsRuntime'
 
 const CAPTURED_AT = '2026-12-23T01:00:00.000Z'
 const SOURCE_PAGE = 'https://www.binance.com/en/square/trends'
@@ -26,8 +30,13 @@ function populatedStore() {
   const btcSlug = squareHotTopicSlug(CAPTURE.items[0]!.topicUrl)!
   store.applyTopicClassification({
     slug: btcSlug,
-    classification: { coin: 'BTC', eventKind: '市场结构', importance: 4, why: '理由' },
+    classification: { coin: 'BTC', eventKind: '市场结构', importance: 4, why: '理由', marketInfo: true },
     interpretedState: 'pending'
+  })
+  store.applyTopicClassification({
+    slug: squareHotTopicSlug(CAPTURE.items[1]!.topicUrl)!,
+    classification: { marketInfo: true },
+    interpretedState: 'none'
   })
   store.applyPatrolResult({
     slug: btcSlug,
@@ -94,6 +103,67 @@ describe('squareHotTopicsRuntime readBoard（热点当前榜只读）', () => {
       listTopicStates: () => []
     }
     expect(() => buildSquareHotTopicsBoard(failing, '2026-12-23T01:10:00.000Z')).toThrow('sqlite-read-failed')
+  })
+
+  it('returns only marketInfo===true rows for the page/stage (preserving original ranks, unknown/false omitted)', () => {
+    const store = createSquareHotTopicsStore(':memory:')
+    store.replaceCapture({
+      capturedAt: CAPTURED_AT,
+      sourcePage: SOURCE_PAGE,
+      items: ['#A', '#B', '#C', '#D'].map((topicTag, index) => ({
+        rank: index + 1,
+        topicTag,
+        topicUrl: `https://www.binance.com/zh-CN/square/hashtag/${topicTag.slice(1)}`,
+        discussingCount: 100 + index
+      }))
+    })
+    store.applyTopicClassification({ slug: 'A', classification: { marketInfo: true, importance: 4 }, interpretedState: 'none' })
+    store.applyTopicClassification({ slug: 'B', classification: { marketInfo: false }, interpretedState: 'none' })
+    // C 未判（没有 classificationJson）
+    store.applyTopicClassification({ slug: 'D', classification: { marketInfo: true, importance: 3 }, interpretedState: 'none' })
+    const board = buildSquareHotTopicsBoard(store, '2026-12-23T01:10:00.000Z')
+    if (board.state === 'not-captured') throw new Error('expected board')
+    expect(board.state).toBe('ok')
+    expect(board.rows.map((row) => row.rank)).toEqual([1, 4])
+    expect(board.rows.map((row) => row.topicTag)).toEqual(['#A', '#D'])
+  })
+
+  it('keeps state ok/expired and capturedAt even when every topic is filtered out', () => {
+    const store = createSquareHotTopicsStore(':memory:')
+    store.replaceCapture(CAPTURE)
+    store.applyTopicClassification({ slug: squareHotTopicSlug(CAPTURE.items[0]!.topicUrl)!, classification: { marketInfo: false }, interpretedState: 'none' })
+    const board = buildSquareHotTopicsBoard(store, '2026-12-23T01:10:00.000Z')
+    expect(board).toMatchObject({ state: 'ok', capturedAt: CAPTURED_AT, rows: [] })
+    expect(buildSquareHotTopicsBoard(store, '2026-12-23T05:10:00.000Z')).toMatchObject({ state: 'expired', capturedAt: CAPTURED_AT, rows: [] })
+  })
+})
+
+describe('新话题采集成功/分类抛错时的通知路径', () => {
+  it('calls the capture hook only on captured; hook errors never change the capture result', async () => {
+    const captured = { state: 'captured' as const, itemCount: 2, capturedAt: CAPTURED_AT }
+    const failed = { state: 'failed' as const, reason: 'render-timeout' as const, detail: 'wait-timeout' }
+    const onCaptured = vi.fn(async () => {})
+    await expect(collectSquareHotTopicsAndNotify(async () => captured, onCaptured)).resolves.toEqual(captured)
+    expect(onCaptured).toHaveBeenCalledWith(CAPTURED_AT)
+    const failedHook = vi.fn(async () => {})
+    await expect(collectSquareHotTopicsAndNotify(async () => failed, failedHook)).resolves.toEqual(failed)
+    expect(failedHook).not.toHaveBeenCalled()
+    const logs: unknown[] = []
+    const throwingHook = vi.fn(async () => { throw new Error('ledger-down') })
+    await expect(collectSquareHotTopicsAndNotify(async () => captured, throwingHook, (level, message, fields) => logs.push([level, message, fields])))
+      .resolves.toEqual(captured)
+    expect((logs[0] as unknown[])[0]).toBe('warn')
+    expect((logs[0] as unknown[])[1]).toBe('Square hot topics new-arrival failed')
+  })
+
+  it('runs the new-topic notification even when classification/interpretation throws', async () => {
+    const notify = vi.fn(async () => {})
+    await expect(runSquareHotTopicsClassificationWithNotice(async () => { throw new Error('classify-failed') }, notify))
+      .rejects.toThrow('classify-failed')
+    expect(notify).toHaveBeenCalledTimes(1)
+    const ok = vi.fn(async () => 'processed')
+    await expect(runSquareHotTopicsClassificationWithNotice(ok, notify)).resolves.toBe('processed')
+    expect(notify).toHaveBeenCalledTimes(2)
   })
 })
 

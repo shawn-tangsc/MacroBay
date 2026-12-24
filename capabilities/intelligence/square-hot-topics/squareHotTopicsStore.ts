@@ -14,6 +14,11 @@ import {
   type SquareHotTopicInterpretedState
 } from './squareHotTopicsLifecycle'
 import { createSquareHotTopicsPatrolStore } from './squareHotTopicsPatrolStore'
+import {
+  CREATE_NEW_LEDGER_TABLE_SQL,
+  applyNewTopicMarketInfoToLedger,
+  createSquareHotTopicsNewLedger
+} from './squareHotTopicsNewLedger'
 
 /**
  * 热门话题的落库（用户 2026-12-06 定，30 分钟一次；2026-12-07 加热点线状态机）。
@@ -52,6 +57,8 @@ export type SquareHotTopicClassification = Readonly<{
   audience?: string
   /** 独立的市场影响（是/否）；只用于对外（发帖/推送），不参与重要性。 */
   marketImpact?: boolean
+  /** 是否含市场信息（2026-12-24 §十九）：false=教程/活动/推广等，不推不解读不算 worthy；缺席=未判。 */
+  marketInfo?: boolean
 }>
 
 /** 当前一份榜单里每个话题的状态（`listTopicStates` 的返回；下一段批量分类也读它）。 */
@@ -149,6 +156,7 @@ export function createSquareHotTopicsStore(filePath: string) {
   if (filePath !== ':memory:') mkdirSync(dirname(filePath), { recursive: true })
   const db: DatabaseSync = openSqliteDatabase(filePath)
   db.exec(CREATE_TABLE_SQL)
+  db.exec(CREATE_NEW_LEDGER_TABLE_SQL)
   ensureLifecycleColumns(db)
 
   /** 当前这份榜单的逐话题状态；旧行（新列为 NULL）按「见过的第一版」归一。 */
@@ -200,6 +208,7 @@ export function createSquareHotTopicsStore(filePath: string) {
   }
 
   const patrolStore = createSquareHotTopicsPatrolStore(db, () => previousTopicUrls)
+  const newLedgerStore = createSquareHotTopicsNewLedger(db)
 
   return {
     /**
@@ -226,6 +235,9 @@ export function createSquareHotTopicsStore(filePath: string) {
         input.interpretedState,
         input.slug
       )
+      if (input.classification.marketInfo === true || input.classification.marketInfo === false) {
+        applyNewTopicMarketInfoToLedger(db, input.slug, input.classification.marketInfo)
+      }
     },
 
     /** 某条分类输出坏了：只把这一条留回 pending，记具名码，下轮重试。 */
@@ -337,6 +349,7 @@ export function createSquareHotTopicsStore(filePath: string) {
       }
     },
 
+    ...newLedgerStore,
     ...patrolStore
   }
 }

@@ -13,5 +13,14 @@ export const intelligenceNotificationEvents: readonly NotificationEventDeclarati
     dedupeKeyTemplate: 'news-arrival:{itemId}',
     dedupeUnit: 'occurrence',
     requestedBypassQuietHours: false
+  }),
+  notificationEvent(IDS.squareHotTopicsNewTopics, {
+    category: 'reminder',
+    body: true,
+    requiresUserAction: false,
+    requestedDisruptionLevels: ['channel'],
+    dedupeKeyTemplate: 'square-hot-topics:new:{batchKey}',
+    dedupeUnit: 'occurrence',
+    requestedBypassQuietHours: false
   })
 ])
