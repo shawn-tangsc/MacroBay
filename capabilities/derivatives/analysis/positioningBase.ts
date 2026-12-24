@@ -33,7 +33,7 @@ import { isAnalysisDivergenceBlock, isMarketReactionFact } from '@capabilities/m
 
 import { DERIVATIVES_DOG_AGENT_ID } from '../agents/roles'
 import { derivativesAnalysisVocabulary } from './analysisVocabulary'
-import { positioningProfile } from './positioningProfile'
+import { positioningNarrativeSectionLabels, positioningProfile } from './positioningProfile'
 
 /**
  * derivatives 第 3 批 base 钩子的已实现部分（matchTrigger / buildPrompt）。
@@ -146,13 +146,16 @@ function slicesSection(): string {
 
 function profileSection(): string {
   const labels = positioningProfile.narrative.labels
-  const sectionText = positioningProfile.narrative.sections
-    .map(section => section.key)
-    .join(' → ')
+  const sections = positioningProfile.narrative.sections
+  const sectionText = sections.map(section => section.key).join(' → ')
+  const labelText = sections
+    .map(section => positioningNarrativeSectionLabels['zh-CN'][section.key as keyof typeof positioningNarrativeSectionLabels['zh-CN']] ?? section.key)
+    .join(' / ')
   return [
     `档位：${positioningProfile.id}`,
-    `四段顺序：${sectionText}`,
-    `四段标题（zh-CN）：建议 / 依据 / 要盯的三件事 / 什么情况下改口（labels=${labels}）`,
+    `展示段：${sectionText}`,
+    `展示段标题（zh-CN）：${labelText}（labels=${labels}）`,
+    '三问：reasoning（仓位在说什么，内部）→ invalidation（最近的风险在哪，内部）→ report（写给客户的一段话，唯一展示）；前两问不进出口。',
     '没有方向问、没有「建议 / 避免」两行动作问：仓位状态由代码按持仓 24 小时变化 × 价格 24 小时收益算。',
     `技能：${POSITIONING_SKILL_VERSION}（戌狗：${DERIVATIVES_DOG_AGENT_ID}）`
   ].join('\n')
@@ -169,7 +172,7 @@ function guideSection(): string {
  * 持仓与费率的领域规则（§4.1.15：带领域词的规则退回能力 systemRules，平台只留共享骨架/规则）。
  * 2026-12-24 新输出口径：建议优先、只用动作句；仓位状态五档闭集由代码算；不判资金面 / 宏观 / 情绪。
  */
-export const POSITIONING_PROMPT_RULES = '这是一个持仓与费率（杠杆面）的判断，不是行情方向判断：第一句给对交易有用的建议，只用动作句（别追多 / 别追空 / 降杠杆 / 收紧止损 / 别接飞刀 / 等 OI 转减 / 等被清完），不写行情方向词（看多 / 看空 / 震荡 / 偏多 / 偏空），不写目标价、点位预测、收益或胜率承诺；有单 / 空仓分开给，BTC、ETH 不在同一象限就分开给，不许取平均。仓位状态只取五档闭集：new-long 新多 / short-covering 空头回补 / new-short 新空 / long-flushed 多头被清 / unclear 判不出（缺哪条腿就写哪条）；它是代码按持仓 24 小时变化乘以价格 24 小时收益算出的，不要自行编造。引用强平带时只能写「估算 · 非交易所强平数据」，不得写成已发生的交易所强平；范围只写币安 USDT-M 永续（单所）、BTC/ETH，不写「全网」「全市场」。'
+export const POSITIONING_PROMPT_RULES = '这是一个持仓与费率（杠杆面）的判断，不是行情方向判断：先在后台想清楚三问——reasoning（仓位在说什么：BTC/ETH 各在哪一档、这次快照里真正有信息量的是哪条事实，其余读数只当背景）、invalidation（最近的风险在哪：先出事的位置/时点/距离，什么情况说明判断错了）、report（写给客户的一段话，唯一展示）。只把 report 写成一段连续的话：第一句给判断和该做什么，只用风险管理动作句（别追多 / 别追空 / 降杠杆 / 收紧止损 / 别接飞刀 / 等 OI 转减 / 等被清完），不写行情方向词（看多 / 看空 / 震荡 / 偏多 / 偏空），不写目标价、点位预测、收益或胜率承诺；只引 2–3 个真正支撑结论的读数，风平浪静时一句话就够，不套小标题、不规定条数、不每个资产凑三条。仓位状态只取五档闭集：new-long 新多 / short-covering 空头回补 / new-short 新空 / long-flushed 多头被清 / unclear 判不出（缺哪条腿就写哪条）；它是代码按持仓 24 小时变化乘以价格 24 小时收益算出的，不要自行编造。引用强平带时只能写「估算 · 非交易所强平数据」，不得写成已发生的交易所强平；范围只写币安 USDT-M 永续（单所）、BTC/ETH，不写「全网」「全市场」。'
 
 /**
  * 本档的完整 systemRules（§4.1.15 ①：带领域词的规则退回能力 `systemRules`）。
@@ -182,12 +185,12 @@ export const POSITIONING_PROMPT_SYSTEM_RULES: readonly string[] = Object.freeze(
   '**marketReaction 只写「价格怎么反应」**：每条事实自带 `marketReactionEligible` 标记，只有标为 `true` 的事实能进这一块；标为 `false` 的一律不能进——哪怕它看起来就是最像行情的那条价格读数。标记已经按校验器同一条判据逐条算好，不要自己按 metric 或「它像不像价格」重新判。资金费率、持仓名义额与持仓变化、恐惧贪婪、ETF 净流、稳定币、日历发布——这些都不是行情反应，一律写进 knownFacts 或 supportingEvidence，写进 marketReaction 会被整份拒绝（2026-11-30 两次运行就是这么被拒的：把费率/持仓/情绪当成了行情）。',
   'nextCatalysts 每条若指向日历上某一场事件，必须写 calendarEventKey，且逐字照抄输入 facts 里那条日历事实的 calendarEventKey（形如 US.CPI.RELEASE.2026-M08）；对不上会被整份拒绝。不指向具体某一场的催化剂不要写这个键——空着是允许的，编一个不是。',
   POSITIONING_PROMPT_RULES,
-  '**第一块是建议**：previous 这一问的第一句必须是动作句（读者现在该怎么做），不是仓位描述；先给建议，再给依据、要盯的三件事和什么情况下改口。不写「建议：…」「避免：…」两行模板。',
-  '**依据是仓位状态 + 数**：先说五档状态之一，再说支撑它的数；四象限读法是价涨且持仓增＝新多、价涨且持仓减＝空头回补、价跌且持仓增＝新空、价跌且持仓减＝多头被清。两个资产不在同一象限就分两段，不许取平均；缺一条腿就写缺哪条，不落「未定」、不拿另一条腿顶。',
+  '**三问先想清楚，只交一段**：reasoning（仓位在说什么，内部）与 invalidation（最近的风险在哪，内部）只作判断、不进出口；report 是写给客户的一段话，也是页面与推送唯一展示的正文。前两问照实写清（供复盘），但不要把小标题、条数、资产各三条的格式带进 report。',
+  '**report 的写法**：第一句给判断和该做什么（哪边拥挤、风险在哪边、有单怎么做、空仓等什么）；只引 2–3 个真正支撑结论的读数并带解读（例：「24h 持仓 +4% 而价格只涨 0.5%——是杠杆在推，不是现货」）；风平浪静时一句话就够，不凑段、不凑条；口径与免责不进出口，提到强平带时标一次「估算 · 非交易所强平数据」；缺数据只在影响判断时一句带过。',
+  '**依据是仓位状态 + 数**：先说五档状态之一，再说支撑它的数；四象限读法是价涨且持仓增＝新多、价涨且持仓减＝空头回补、价跌且持仓增＝新空、价跌且持仓减＝多头被清。两个资产不在同一象限就分写，不许取平均；缺一条腿就写缺哪条，不落「未定」、不拿另一条腿顶。',
   '**费率看符号与松紧**：正费率＝多头付钱给空头，负费率＝空头付钱给多头；费率值必须带符号、按给到的原样精度写（0.000178% 不许写成 0% 或 0.00%）。松紧只说定性的「偏紧 / 偏松 / 接近拥挤」，相对它自己最近的几个结算点，不写外部常见水平。',
   '**精度与谁在加**：每个数按给到的原样精度写——持仓名义额、24 小时变化、24 小时价格收益、三条多空比都照抄给到的位数，不凑整、不补 0、不把三条平均成一个数。说「谁在加」时只许用大户持仓比（topPositions），大户账户比与全市场账户比只在方向与大户持仓比相反时并列，否则不提。',
-  '**要盯的三件事必须带数、距离、时间**：每一条都写出读数 / 数值、距现价多少、什么时候作数（下一次结算几点 UTC、哪个桶收盘）；不写「下一拍看什么」这类没有数的空话，不写具体时刻时只引用这次给到的时刻。这次没给到的读数（如强平带距离、结算前预估、分位）写具名缺口，不编数字与时刻。',
-  '**什么情况下改口要可核对**：每条写清哪个读数、越过哪条阈值 / 线、往哪边；条件里的读数键与阈值方向必须与前面引用的一致。点位预测、收益承诺一律不写。',
+  '**改口条件可核对**：必要时在 report 里带一条可核对的条件——哪个读数、越过哪条阈值 / 线、往哪边、什么时候作数；条件里的读数键与阈值方向必须与前面引用的一致。不写「建议：…」「避免：…」两行模板，不写点位预测、收益承诺。',
   '**强平带是估算**：只能写「估算 · 非交易所强平数据」；不得把估算写成「已发生强平 X 亿」。不读读者账户、不算「你自己的强平价」；不判资金面（未羊）、宏观（丑牛）、情绪（寅虎）。',
   '输入里 metric 以「背离」开头的事实，是两条腿方向相反的**组合判断**，不是预测：引用它必须同时给出参与比较的两个读数与各自时刻，并写清哪一侧在向反方向走；不得只写「出现背离」，也不得在没有这类事实时自行推断背离。背离的阈值是固定常量，不得改写或推测其它阈值。',
   '顶层 `divergences` 是**可选**块：只有当你对某一对的判断与卡片不同、要明确表态时才写，每项 `{pairId, stance}`，`pairId` 只能是输入里 `divergence-<pairId>` 事实的 pairId 原文，`stance` 只能是 diverging 或 not-diverging。与输入事实相反会被整份拒绝（重写一次仍如此则本次分析失败）；**不写不算相反**，不要为了凑字段给没意见的对表态，也不要写输入里不存在的 pairId。'
@@ -198,11 +201,11 @@ export const POSITIONING_PROMPT_SYSTEM_RULES: readonly string[] = Object.freeze(
  */
 export const POSITIONING_OUTPUT_CONTRACT = [
   '领域扩展（持仓与费率）：',
-  '- 建议优先：previous 这一问的第一句是动作句（别追多 / 别追空 / 降杠杆 / 收紧止损 / 别接飞刀 / 等 OI 转减），不写行情方向词（看多 / 看空 / 震荡 / 偏多 / 偏空），不写目标价、点位预测、收益或胜率承诺；有单 / 空仓分开给，BTC、ETH 不在同一象限就分开给、不取平均。',
+  '- 三问单段：reasoning（仓位在说什么，内部）与 invalidation（最近的风险在哪，内部）只作判断；report 是唯一展示的一段连续的话。不套四段小标题、不规定条数、不每个资产凑三条；第一句给判断和该做什么，只用风险管理动作句（别追多 / 别追空 / 降杠杆 / 收紧止损 / 别接飞刀 / 等 OI 转减），不写行情方向词（看多 / 看空 / 震荡 / 偏多 / 偏空），不写目标价、点位预测、收益或胜率承诺。',
   '- 仓位状态用五档闭集：new-long 新多 / short-covering 空头回补 / new-short 新空 / long-flushed 多头被清 / unclear 判不出（缺哪条腿写哪条）；由代码按 open-interest-change-24h-pct × price-return-24h 算，不要自行编造，也不落 undecided。',
-  '- 读数按给到的原样精度写；费率必须带符号与量级（0.000178% 不许写成 0%）；三条多空比各写各的、不平均，说「谁在加」只用大户持仓比。',
-  '- 强平带是估算：必须写「估算 · 非交易所强平数据」，不得写成已发生的交易所强平。范围只写币安 USDT-M 永续（单所）、BTC/ETH，不写「全网」「全市场」。',
-  '- 要盯的三件事每条带数、距离、时间；这次没给到的读数写具名缺口，不编数字与时刻。什么情况下改口写可核对条件（读数键 + 阈值 + 方向），不写「建议：…」「避免：…」两行模板。',
+  '- 读数按给到的原样精度写；费率必须带符号与量级（0.000178% 不许写成 0%）；三条多空比各写各的、不平均，说「谁在加」只用大户持仓比。只引 2–3 个真正支撑结论的读数并带解读。',
+  '- 强平带是估算：正文提到时写一次「估算 · 非交易所强平数据」，不得写成已发生的交易所强平。范围只写币安 USDT-M 永续（单所）、BTC/ETH，不写「全网」「全市场」。',
+  '- 风平浪静时一句话就够；缺数据只在影响判断时一句带过；改口条件可核对（读数键 + 阈值 + 方向），不写「建议：…」「避免：…」两行模板。',
   '- 不判资金面 / 宏观 / 情绪；不读账户、不算个人强平价。',
   '- 可选 divergences：仅当你对某对背离的判断与卡片不同时写，每项 { pairId, stance }；pairId 只能是输入 divergence-<pairId> 事实的 pairId 原文，stance 只能是 diverging 或 not-diverging；不写不算相反。'
 ].join('\n')

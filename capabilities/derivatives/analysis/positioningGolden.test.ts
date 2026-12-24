@@ -85,7 +85,7 @@ describe('S2 切前 golden 夹具（§4.1.15）', () => {
     expect(messagesFixture[0]?.role).toBe('system')
     expect(messagesFixture[1]?.role).toBe('user')
     expect(messagesFixture[0]?.content).toContain('本次导读（06-positioning@2）')
-    expect(messagesFixture[0]?.content).toContain('动作句')
+    expect(messagesFixture[0]?.content).toContain('先想清楚三问')
     expect(messagesFixture[0]?.content).toContain('字段结构如下')
   })
 
