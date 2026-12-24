@@ -15,7 +15,16 @@ export type CandidatePickMoveFailure =
   | 'material-unusable'
   | 'view-unusable'
 
-export type CandidatePickIssue = Readonly<{ pass: string; createdAt: number; expiresAt: number; reused: boolean }>
+export type CandidatePickIssue = Readonly<{
+  pass: string
+  createdAt: number
+  expiresAt: number
+  reused: boolean
+  /** 本次 claim 是否唯一叫醒者：已有 user-button 在途 pass 复用为 false（job 必须 no-op）。 */
+  wakeOwner: boolean
+  /** pass 行的非秘密单调标识（SQLite rowid），用于唤醒幂等键；不含凭据本体。 */
+  wakeId: number
+}>
 
 export type CandidatePickableItem = Readonly<{
   id: string
@@ -120,26 +129,33 @@ export function issueOrReusePickPass(
   database.exec('begin immediate')
   try {
     const existing = database.prepare(
-      `select pass, created_at, expires_at from we_media_candidate_pick_pass
+      `select rowid as rowid, pass, "trigger" as trigger, created_at, expires_at from we_media_candidate_pick_pass
         where used_at is null and expires_at > ?
         order by created_at asc, pass asc limit 1`
-    ).get(nowMs) as Readonly<{ pass: string; created_at: number; expires_at: number }> | undefined
+    ).get(nowMs) as Readonly<{ rowid: number; pass: string; trigger: string; created_at: number; expires_at: number }> | undefined
     if (existing !== undefined) {
       // 复用 gate-accept 的旧 pass 被用户点击采用时，trigger 升为 user-button（不降级）。
       if (input.trigger === 'user-button') {
         database.prepare(`update we_media_candidate_pick_pass set "trigger" = 'user-button' where pass = ?`).run(existing.pass)
       }
+      // 事务内 claim：已有 user-button 在途 pass 时，只有原 wake 发起者能叫醒/失败清理；其余 job no-op。
+      const wakeOwner = !(input.trigger === 'user-button' && existing.trigger === 'user-button')
       database.exec('commit')
-      return Object.freeze({ pass: existing.pass, createdAt: existing.created_at, expiresAt: existing.expires_at, reused: true })
+      return Object.freeze({
+        pass: existing.pass, createdAt: existing.created_at, expiresAt: existing.expires_at,
+        reused: true, wakeOwner, wakeId: Number(existing.rowid)
+      })
     }
     const pass = `pick-${randomUUID()}`
     const expiresAt = nowMs + ttlMs
-    database.prepare(
+    const inserted = database.prepare(
       `insert into we_media_candidate_pick_pass (pass, created_at, expires_at, used_at, "trigger")
        values (?, ?, ?, null, ?)`
     ).run(pass, nowMs, expiresAt, input.trigger)
     database.exec('commit')
-    return Object.freeze({ pass, createdAt: nowMs, expiresAt, reused: false })
+    return Object.freeze({
+      pass, createdAt: nowMs, expiresAt, reused: false, wakeOwner: true, wakeId: Number(inserted.lastInsertRowid)
+    })
   } catch (error) {
     rollback(database)
     throw error

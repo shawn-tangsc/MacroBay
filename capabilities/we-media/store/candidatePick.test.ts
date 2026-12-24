@@ -243,4 +243,26 @@ describe('S4 候选挑选：pickPass 与 pooled→picked', () => {
     expect(store.pickableMainCounts()).toEqual({ material: 0, view: 0 })
     expect(store.candidateDetail(image)?.status).toBe('pooled')
   })
+
+  it('claim（§9.8 并发）：user-button 重复 claim wakeOwner=false；旧 gate-accept 升 user-button wakeOwner=true；同 now 重签新 rowid/wakeId', () => {
+    const { store } = seeded()
+    const first = store.issuePickPass('user-button')
+    expect(first).toMatchObject({ reused: false, wakeOwner: true })
+    expect(typeof first.wakeId).toBe('number')
+    expect(store.issuePickPass('user-button')).toMatchObject({
+      pass: first.pass, reused: true, wakeOwner: false, wakeId: first.wakeId
+    })
+    const { store: gateStore } = seeded()
+    const gate = gateStore.issuePickPass('gate-accept')
+    expect(gate).toMatchObject({ reused: false, wakeOwner: true })
+    expect(gateStore.issuePickPass('user-button')).toMatchObject({
+      pass: gate.pass, reused: true, wakeOwner: true, wakeId: gate.wakeId
+    })
+    expect(gateStore.issuePickPass('user-button').wakeOwner).toBe(false)
+    expect(store.invalidatePickPass(first.pass)).toBe(true)
+    const reissued = store.issuePickPass('user-button')
+    expect(reissued).toMatchObject({ reused: false, wakeOwner: true })
+    expect(reissued.pass).not.toBe(first.pass)
+    expect(reissued.wakeId).not.toBe(first.wakeId)
+  })
 })

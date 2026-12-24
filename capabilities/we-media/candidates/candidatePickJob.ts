@@ -11,12 +11,13 @@ type JobLog = Pick<JobContext, 'log' | 'jobRunId'>
  * 用户 12-24 定：初读 accept 入池只进池，不自动入队挑选、不签 pass、不叫醒、不生成；
  * 无 payload / gate-accept / 旧队列残留任务一律 no-op（只记日志，不签/复用 pass、不叫醒）。
  *
- * user-button：先重读可作主内容数（抛错/为 0 不签 pass 不叫醒）→ 复用/签发 30 分钟 pickPass
- * （复用 gate-accept 旧 pass 时 trigger 升 user-button）→ 叫醒巳蛇；幂等键
- * `we-media.candidate-pick:user:<createdAt>`（不含 pass、不含凭据），pass 只进唤醒正文。
+ * user-button：先重读可作主内容数（抛错/为 0 不签 pass 不叫醒）→ 事务内 claim 30 分钟 pickPass
+ * （复用 gate-accept 旧 pass 时 trigger 升 user-button；已有 user-button 在途 pass 时 wakeOwner=false，
+ * 本 job 只记日志 no-op，不 wake、不 invalidate）→ 只有 wakeOwner=true 才叫醒巳蛇；幂等键
+ * `we-media.candidate-pick:user:<pass 行 rowid>`（不含 pass、不含凭据），pass 只进唤醒正文。
  */
-export function candidatePickUserWakeKeyOf(createdAt: number): string {
-  return `we-media.candidate-pick:user:${String(createdAt)}`
+export function candidatePickUserWakeKeyOf(pickPassRowId: number): string {
+  return `we-media.candidate-pick:user:${String(pickPassRowId)}`
 }
 
 export function candidatePickWakeTextOf(input: Readonly<{
@@ -81,6 +82,14 @@ export async function runCandidatePickJob(
     return
   }
   const issued = port.issuePickPass('user-button')
+  if (!issued.wakeOwner) {
+    await context.log({
+      level: 'info',
+      message: 'candidate pick: pass already claimed by another wake owner, no-op',
+      metadata: { reused: issued.reused }
+    })
+    return
+  }
   const counts = port.pickableCounts()
   const wake = deps.wake ?? wakeDshBotByName
   let outcome: Awaited<ReturnType<typeof wakeDshBotByName>>
@@ -88,7 +97,7 @@ export async function runCandidatePickJob(
     outcome = await wake({
       botName: weMediaLeadRole.title,
       text: candidatePickWakeTextOf({ pass: issued.pass, counts }),
-      idempotencyKey: candidatePickUserWakeKeyOf(issued.createdAt)
+      idempotencyKey: candidatePickUserWakeKeyOf(issued.wakeId)
     })
   } catch (error) {
     outcome = { ok: false, code: `wake-threw:${error instanceof Error ? error.message : String(error)}`, attempts: 0 }

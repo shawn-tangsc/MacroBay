@@ -32,7 +32,8 @@ describe('S4 候选作业调度：manual 定义必须 setSchedule 才能 enqueue
       capabilityId: 'we-media',
       handlerId: WE_MEDIA_CANDIDATE_PICK_JOB,
       audience: 'internal',
-      trigger: { kind: 'manual' }
+      trigger: { kind: 'manual' },
+      concurrencyKey: WE_MEDIA_CANDIDATE_PICK_JOB
     })
   })
 

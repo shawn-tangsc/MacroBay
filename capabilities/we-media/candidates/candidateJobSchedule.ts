@@ -58,6 +58,7 @@ export function candidatePickJobDefinition(): ScheduledJobDefinition<CandidatePi
     audience: 'internal',
     trigger: { kind: 'manual' },
     payload: {} as CandidatePickJobPayload,
+    concurrencyKey: WE_MEDIA_CANDIDATE_PICK_JOB,
     timeoutMs: 60_000
   }
 }
