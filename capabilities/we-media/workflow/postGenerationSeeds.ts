@@ -1,7 +1,8 @@
 import type { PostGenerationSeedCandidate } from '@platform/ai/agent/capabilities/postGeneration'
 
-function roleLabelOf(role: PostGenerationSeedCandidate['role']): string {
-  return role === 'primary' ? '主素材' : role === 'supplementary' ? '补充素材' : '观点'
+function roleLabelOf(seed: PostGenerationSeedCandidate): string {
+  if (seed.role === 'primary') return seed.pool === 'view' ? '主素材（观点）' : '主素材'
+  return seed.role === 'supplementary' ? '补充素材' : '观点'
 }
 
 /**
@@ -14,7 +15,7 @@ export function seedCandidatesBlockOf(
   if (seeds === undefined || seeds.length === 0) return []
   const lines = ['本单从候选池挑出（候选原文与用户口头要求都逐字照用，不改写、不忽略）：']
   for (const seed of seeds) {
-    lines.push(`【${roleLabelOf(seed.role)}】候选 id：${seed.candidateId}${seed.title === undefined || seed.title.trim() === '' ? '' : `｜标题：${seed.title}`}`)
+    lines.push(`【${roleLabelOf(seed)}】候选 id：${seed.candidateId}${seed.title === undefined || seed.title.trim() === '' ? '' : `｜标题：${seed.title}`}`)
     if (seed.text.trim() !== '') lines.push(`原文：\n${seed.text}`)
     if (seed.url !== undefined && seed.url.trim() !== '') lines.push(`链接：${seed.url}`)
     if (seed.userRequest !== undefined && seed.userRequest.trim() !== '') {

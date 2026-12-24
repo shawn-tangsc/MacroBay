@@ -82,6 +82,9 @@ describe('S4 候选挑选作业（we-media.candidate-pick）', () => {
     expect(calls[0]!.idempotencyKey).not.toContain(pass)
     expect(calls[0]!.text).toContain(`pickPass：${pass}`)
     expect(calls[0]!.text).toContain('素材 1 条、观点 1 条')
+    expect(calls[0]!.text).toContain('primaryMaterialId 或 primaryViewId')
+    expect(calls[0]!.text).toContain('只给 primaryViewId 时观点作主内容')
+    expect(calls[0]!.text).toContain('只当观点、不当事实与读数')
     const row = database.prepare('select * from we_media_candidate_pick_pass where pass = ?').get(pass) as Record<string, unknown>
     expect(row).toMatchObject({ used_at: null, trigger: 'gate-accept' })
     expect(Number(row.expires_at)).toBe(Number(row.created_at) + 30 * 60_000)

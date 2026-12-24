@@ -29,7 +29,9 @@ export async function handleListPostCandidates(raw: unknown): Promise<unknown> {
 }
 
 /**
- * `pick_post_candidates({ pickPass, primaryMaterialId, supplementaryMaterialIds?, primaryViewId?, readerMessage? })`：
+ * `pick_post_candidates({ pickPass, primaryMaterialId?, primaryViewId?, supplementaryMaterialIds?, readerMessage? })`：
+ * 两个 primary 至少给一个（都缺 invalid-shape/primary-required）；两者都给＝material 主、view 补充；
+ * 只给 primaryViewId＝观点作主内容（pool=view、role=primary），可带素材池补充。
  * 形状 → 校验 + 消耗 pass + pooled→picked（同一事务）→ 调现有 runner 走全 11 棒（不 await 整轮）；
  * onStart 拿到单号后开 candidate 来源在编行并关联 picked_post_id；
  * runner 未接线/同步抛错/未触发 onStart → 补偿回 pooled 且 pass 复位，返回 start-failed。
@@ -39,33 +41,35 @@ export async function handlePickPostCandidates(raw: unknown): Promise<unknown> {
   const input = recordOf(raw)
   const pickPass = textOf(input.pickPass)
   const primaryMaterialId = textOf(input.primaryMaterialId)
+  const primaryViewId = textOf(input.primaryViewId)
   if (pickPass === undefined) return failure('invalid-shape', 'pickPass')
-  if (primaryMaterialId === undefined) return failure('invalid-shape', 'primaryMaterialId')
+  if (primaryMaterialId === undefined && primaryViewId === undefined) return failure('invalid-shape', 'primary-required')
   let supplementaryMaterialIds: string[] = []
   if (input.supplementaryMaterialIds !== undefined) {
     if (!Array.isArray(input.supplementaryMaterialIds)) return failure('invalid-shape', 'supplementaryMaterialIds')
     const seen = new Set<string>()
     for (const entry of input.supplementaryMaterialIds) {
       const id = textOf(entry)
-      if (id === undefined || seen.has(id) || id === primaryMaterialId) return failure('invalid-shape', 'supplementaryMaterialIds')
+      if (
+        id === undefined || seen.has(id) || id === primaryMaterialId || id === primaryViewId
+      ) return failure('invalid-shape', 'supplementaryMaterialIds')
       seen.add(id)
       supplementaryMaterialIds.push(id)
     }
   }
-  const primaryViewId = textOf(input.primaryViewId)
   const readerMessage = typeof input.readerMessage === 'string' && input.readerMessage !== '' ? input.readerMessage : undefined
   const port = currentCandidateToolPort()
   if (port === undefined) return Object.freeze({ ok: false, reason: 'candidates-not-wired' })
 
   const moved = port.pickCandidates({
     pickPass,
-    primaryMaterialId,
+    ...(primaryMaterialId === undefined ? {} : { primaryMaterialId }),
     ...(supplementaryMaterialIds.length === 0 ? {} : { supplementaryMaterialIds }),
     ...(primaryViewId === undefined ? {} : { primaryViewId })
   })
   if (!moved.ok) return moved
   const candidateIds = moved.candidates.map((candidate) => candidate.id)
-  const primary = moved.candidates[0]
+  const primary = moved.candidates.find((candidate) => candidate.role === 'primary')
   if (primary === undefined) {
     port.rollbackPick({ pass: pickPass, candidateIds })
     return failure('start-failed', 'primary-missing')
@@ -91,6 +95,7 @@ export async function handlePickPostCandidates(raw: unknown): Promise<unknown> {
   const itemId = primary.sourceKind === 'news' ? primary.sourceRef : undefined
   const publishedAt = primary.sourcePublishedAt === undefined ? undefined : new Date(primary.sourcePublishedAt).toISOString()
   const request: PostGenerationRequest = {
+    originPool: primary.pool,
     title: primary.title ?? '',
     body: textEmpty ? '' : body,
     ...(primary.url === undefined ? {} : { url: primary.url }),
@@ -110,7 +115,7 @@ export async function handlePickPostCandidates(raw: unknown): Promise<unknown> {
   let workKey: string | undefined
   const onStart = (key: string): void => {
     try {
-      port.openPostForCandidate({ id: key, originRef: primaryMaterialId })
+      port.openPostForCandidate({ id: key, originRef: primary.id })
       port.attachPickedPost({ postId: key, candidateIds })
       workKey = key
       resolveStart?.(key)

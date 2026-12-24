@@ -206,6 +206,10 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(rooms.notices[0]).toContain('素材发布时间')
     expect(rooms.notices[0]).toContain('事件发生时间')
     expect(rooms.posts[0]).toContain('素材发布时间：2026-12-13T01:00:00.000Z')
+    expect(rooms.posts[0]).toContain('把这条新闻写成一帖。')
+    expect(rooms.posts[0]).toContain('素材（来自新闻库）：【BTC 算力创新高】')
+    expect(rooms.posts[0]).toContain('事件发生时间')
+    expect(rooms.posts[0]).toContain('素材 id：news-1')
     expect(rooms.posts[0]).toContain('现在：')
     // 初判那一棒的交付要求里写了时效线。
     expect(rooms.notices[0]).toContain('72 小时')
@@ -313,6 +317,56 @@ describe('生成帖子：新线走群任务运行时', () => {
     const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
     expect(payload.seedCandidates).toEqual(seedCandidates)
     expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+  })
+
+  it('观点主内容起单（§9.9）：originPool=view 不读申猴判读，开场词与三处步骤换观点话术，11 棒顺序不变', async () => {
+    const { db, store } = seededStore()
+    const rooms = fakeRooms(1)
+    setGroupTaskRooms(rooms.client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read' })
+    const seedCandidates = [{
+      candidateId: 'view-cand', pool: 'view' as const, role: 'primary' as const,
+      title: '@Cobie 的博主帖（观点）', text: '博主观点正文', url: 'https://x.com/Cobie/status/p1'
+    }]
+    const result = await runner({
+      originPool: 'view', title: '@Cobie 的博主帖（观点）', body: '博主观点正文',
+      url: 'https://x.com/Cobie/status/p1', source: 'external',
+      publishedAt: '2026-12-24T01:00:00.000Z', seedCandidates
+    })
+    expect(result.ok, result.detail).toBe(true)
+    const opening = rooms.posts[0]!
+    expect(opening).toContain('把这条观点/争议素材写成一篇帖子（流量稿）。')
+    expect(opening).toContain('素材（来自候选观点池，观点/争议素材；只当观点、不当事实与读数）：【@Cobie 的博主帖（观点）】')
+    expect(opening).toContain('原帖发布时间：2026-12-24T01:00:00.000Z（原样）')
+    expect(opening).toContain('主素材（观点）')
+    expect(opening).toContain('本条主内容是观点/争议素材（非新闻），没有申猴新闻判读；观点只当观点、不当事实与读数；引用须带 @handle 与原帖链接')
+    expect(opening).toContain('https://x.com/Cobie/status/p1')
+    expect(opening).not.toContain('读不到申猴判读')
+    expect(opening).not.toContain('事件发生时间')
+    expect(opening).not.toContain('素材 id')
+    expect(opening).not.toContain('来自新闻库')
+    expect(opening).not.toContain('申猴判读（已落库')
+    const notice = rooms.notices[0]!
+    expect(notice).toContain('依据本单观点/争议素材与读者要求')
+    expect(notice).not.toContain('依据申猴判读')
+    expect(notice).toContain('基于本单观点/争议素材出 3 个观点')
+    expect(notice).not.toContain('基于申猴判读')
+    expect(notice).toContain('关键读数/事实依据须能指回原帖或外部来源，观点不能当读数')
+    expect(notice).not.toContain('优先取申猴判读')
+
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    expect(payload.seedCandidates).toEqual(seedCandidates)
+    expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    expect(payload.news).toMatchObject({
+      itemId: '', title: '@Cobie 的博主帖（观点）', body: '博主观点正文',
+      publishedAt: '2026-12-24T01:00:00.000Z', url: 'https://x.com/Cobie/status/p1', source: 'external'
+    })
+    expect(payload.judgement).toMatchObject({
+      state: 'unavailable', source: 'get_news_material', itemId: '', reason: null,
+      message: '本条主内容是观点/争议素材（非新闻），没有申猴新闻判读；观点只当观点、不当事实与读数；引用须带 @handle 与原帖链接',
+      text: ''
+    })
   })
 
   it('只给一个链接 → 照样建群跑，记录写 source: external，开场带「素材链接」让苍鳞去抓', async () => {

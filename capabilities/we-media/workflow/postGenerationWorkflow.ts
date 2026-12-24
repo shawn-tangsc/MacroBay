@@ -37,7 +37,7 @@ import { postWorkLogActorOf } from '../contracts/actorDeclaration'
 import type { PostWorkLogAppendPort, PostWorkLogStorePort } from '../contracts/workLogPort'
 import { goalOf } from './postGenerationGoal'
 import { seedCandidatesPayloadOf } from './postGenerationSeeds'
-import { readJudgementOf } from './postGenerationJudgement'
+import { originSetupOf } from './postGenerationOriginSteps'
 import { PUBLISH_VERDICT_PATTERN, draftReadyOf, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
 import { channelMaterialOf, materialSourceOf, materialUsableOf, type PostGenerationMaterial } from './postGenerationMaterial'
 import { refuseStaleOf } from './postGenerationStaleGate'
@@ -131,9 +131,10 @@ export function createPostGenerationRunner(input: Readonly<{
       return { ok: false, detail: '发帖成员有角色不在名册里，未建群', seconds: Math.round((Date.now() - started) / 1000) }
     }
     const [canglin, molin, snake] = names as [string, string, string]
-    /** 第 ⓪ 步：取申猴已落库的判读（带 id 按 id；没 id 写清没查到）。拿不到不编、不阻塞。 */
-    const judgement = readJudgementOf(input.dataDir, material)
-    if (judgement.state !== 'available') input.log?.('warn', 'post-generation-judgement-missing', { itemId: judgement.itemId, message: judgement.message })
+    /** 第 ⓪ 步：取申猴已落库的判读；观点主内容走固定来源说明，不调 readJudgementOf。 */
+    const origin = originSetupOf(request, input.dataDir, material)
+    const { originPool, judgement, initialDeliverable, topicDeliverable, prepDeliverable } = origin
+    if (!origin.isViewOrigin && judgement.state !== 'available') input.log?.('warn', 'post-generation-judgement-missing', { itemId: judgement.itemId, message: judgement.message })
     const nowDate = input.now ?? (() => new Date())
     const hardLimitSeconds = input.hardLimitSeconds ?? POSTGEN_HARD_LIMIT_SECONDS
     const readyGrace = input.readyGraceSeconds ?? 180 // 稿齐后再等审标题这么久，没回就按成品收口
@@ -154,15 +155,15 @@ export function createPostGenerationRunner(input: Readonly<{
       markerStepOf,
       steps: [
         // 第 ⓪ 步（2026-12-13 用户纠正：先初判，再收集素材——否则苍鳞不知道该取什么）。
-        { actor: stepActor(snake), deliverable: '初判：先算事件时间距今多久（> 72 小时直接回「不能：事件已过时效（<事件日期> 距今 <N> 天）」；政策／财报类放宽到 7 天；算不出就写「算不出时效」并照常判）；再判能不能出帖——能 / 不能 + 一句为什么（依据申猴判读，不自己猜）；能就写清这篇要让读者带走什么：判断是什么、落到读者要不要动钱（要不要加／减／等、动哪一头），不能就写「不写：<原因>」', minChars: 6 },
+        { actor: stepActor(snake), deliverable: initialDeliverable, minChars: 6 },
         // 第 ① 步：照初判的指向取素材，下游都从它取。
         { actor: stepActor(canglin), deliverable: '素材单：照初判点的那几方面按《梳理素材》取数——事实句／原文引句／读数明细／来源与链接／发布时间／传导／失效条件；缺的写「缺：哪项＋为什么」，上网找的带链接与抓取时刻', minChars: 40 },
-        { actor: writerSlot, deliverable: '三候选：**动笔前先读 `plain-speech`（说人话）**；基于申猴判读出 3 个观点，每条写「观点一句 + 为什么成立」', minChars: 30 },
+        { actor: writerSlot, deliverable: topicDeliverable, minChars: 30 },
         { actor: stepActor(snake), deliverable: '选观点：选第 N 条 + 一句为什么（只选，不写开工卡）', minChars: 4 },
         // 开工卡卡面 14 项由本单写手写（逻辑大纲单独一棒交，巳蛇只审、不代笔）；项名与详情那 15 行逐字一致。
         {
           actor: writerSlot,
-          deliverable: '开工卡：**动笔前先读 `plain-speech`（说人话）**；卡面 14 项（传导 / 关键读数 / 什么情况下会变 优先取申猴判读）：素材 / 问题 / 受众与标的 / 传导 / 关键读数 / 论证 / 简报 / 钱怎么办 / 身份 / 心情 / 体裁 / 痛点 / 痒点 / 爽点；每项一句结论，拿不到写「读不到：<原因>」，不许写待定；**痛点、痒点、爽点各一句**：读者此刻在痛／怕的那一下、一勾就动的那一下、想替他顺出的那口气——至少击穿一个，落在可核的量或时点；**三项都要写成读者听得懂的一句人话**——痛点写他此刻真在怕的那一下，不是复述条款，不许写成机制句',
+          deliverable: prepDeliverable,
           minChars: 60
         },
         { actor: writerSlot, deliverable: '逻辑大纲：**动笔前先读 `plain-speech`（说人话）**；六段各一句（① 判断 ② 数据 ③ 换算 ④ 行动 ⑤ 成本与门槛 ⑥ 情绪落点）；**第 ⑥ 段写清「站在谁的位置说＋第一句」**——来不及了型＝第一句是死线或动作，看穿了型＝第一句是反差或事实', minChars: 30 },
@@ -175,7 +176,7 @@ export function createPostGenerationRunner(input: Readonly<{
         { actor: stepActor(snake), deliverable: '审标题：**审前先读 `plain-speech`（说人话），照方法论 5.6 审**；过 / 不过：改标题（只退标题，最多一轮）', minChars: 4 }
       ],
       // 卡名当标题时开场词先说一句（不改写标题）；没有说明就只给开场词。
-      goal: [materialNote === '' ? '' : `素材说明：${materialNote}`, goalOf(material, { canglin, snake, writer: molin }, judgement, request?.readerMessage, nowDate().toISOString(), request?.seedCandidates)].filter((line) => line !== '').join('\n'),
+      goal: [materialNote === '' ? '' : `素材说明：${materialNote}`, goalOf(material, { canglin, snake, writer: molin }, judgement, request?.readerMessage, nowDate().toISOString(), request?.seedCandidates, originPool)].filter((line) => line !== '').join('\n'),
       // 一步 3 分钟；推送由本文件跑完后自己发（运行时不再认识推送）。
       deadlineMs: input.deadlineMs ?? 180_000,
       stallMs: input.stallMs ?? 25 * 60_000, // 静默上限（2026-12-14 真机：稿写完了却被 10 分钟判超时）,

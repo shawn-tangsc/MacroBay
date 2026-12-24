@@ -29,6 +29,21 @@ import { newsDatabasePathOf, type PostGenerationMaterial } from '@capabilities/w
 export const JUDGEMENT_REASONS = Object.freeze(['no-item-id', 'no-row', 'no-fields', 'read-failed'] as const)
 export type JudgementReason = typeof JUDGEMENT_REASONS[number]
 
+/** 观点主内容（非新闻）的固定来源说明（§9.9.2）：不编判读、不写成读失败。 */
+export const VIEW_ORIGIN_JUDGEMENT_MESSAGE =
+  '本条主内容是观点/争议素材（非新闻），没有申猴新闻判读；观点只当观点、不当事实与读数；引用须带 @handle 与原帖链接'
+
+/** 观点主内容起单：不调 `readJudgementOf`（没有 news itemId），用这条固定说明。 */
+export function viewOriginJudgementOf(): PostGenerationJudgement {
+  return Object.freeze({
+    state: 'unavailable' as const,
+    source: 'get_news_material' as const,
+    itemId: '',
+    message: VIEW_ORIGIN_JUDGEMENT_MESSAGE,
+    text: ''
+  })
+}
+
 export type PostGenerationJudgement = Readonly<{
   state: 'available' | 'unavailable'
   /** 取不到的原因码（available 时没有这个键）；四值，别写整句。 */

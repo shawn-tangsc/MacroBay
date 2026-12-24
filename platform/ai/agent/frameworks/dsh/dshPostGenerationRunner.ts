@@ -56,6 +56,11 @@ export type PostGenerationRequest = Readonly<{
    */
   seedCandidates?: readonly PostGenerationSeedCandidate[]
   /**
+   * 主内容来自哪个候选池（2026-12-24 §9.9 方案②）：缺省按 material；
+   * view 表示主内容是观点/争议素材（非新闻），开场词与判读分支走观点路径。
+   */
+  originPool?: 'material' | 'view'
+  /**
    * 单号出口（2026-12-13 用户：要能查「这单怎么样了」）：在**写第一条记录之前**回调，
    * 调用方拿它建「票据 → workKey」映射；不参与任何判定。
    */

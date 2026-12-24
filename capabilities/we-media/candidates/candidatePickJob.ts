@@ -25,8 +25,9 @@ export function candidatePickWakeTextOf(input: Readonly<{
     `候选池里有可挑候选：素材 ${String(input.counts.material)} 条、观点 ${String(input.counts.view)} 条。`,
     `本次挑选凭据 pickPass：${input.pass}`,
     '先调 `list_post_candidates({ pickPass })` 看两池可挑候选（编号、池、标题/正文、提供方、有效期状态）；',
-    '愿挑就调 `pick_post_candidates({ pickPass, primaryMaterialId, supplementaryMaterialIds?, primaryViewId?, readerMessage? })`：'
-      + '至少 1 条主素材（只能用有正文或链接的素材，纯图片不作素材）、补充素材可带若干、观点最多 1 条；',
+    '愿挑就调 `pick_post_candidates({ pickPass, primaryMaterialId?, primaryViewId?, supplementaryMaterialIds?, readerMessage? })`：'
+      + '主内容可用 primaryMaterialId 或 primaryViewId，至少给一个；两者都给时 material 主、view 补充；只给 primaryViewId 时观点作主内容（只当观点、不当事实与读数，引用须带 @handle 与原帖链接）；'
+      + '补充素材只用 supplementaryMaterialIds（仅素材池、有正文或链接，纯图片不作素材）；观点最多 1 条；',
     '选中后这一单按标准流程走完整 11 棒；不挑可以忽略，凭据 30 分钟后自动失效，不必勉强挑。'
   ].join('\n')
 }

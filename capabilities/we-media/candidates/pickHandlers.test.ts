@@ -87,6 +87,7 @@ describe('S4 挑选 handler：list / pick → 起单全链路', () => {
     expect(requests).toHaveLength(1)
     const request = requests[0]!
     expect(request).toMatchObject({
+      originPool: 'material',
       title: '主素材标题', body: '候选 primary', url: 'https://example.com/a',
       source: 'news', itemId: 'news-primary', readerMessage: '读者原话：写短一点'
     })
@@ -199,16 +200,89 @@ describe('S4 挑选 handler：list / pick → 起单全链路', () => {
     const view = pooled(database, store, state, 'view', { pool: 'view' })
     const pass = store.issuePickPass('gate-accept')
     await expect(handleListPostCandidates({})).resolves.toMatchObject({ ok: false, reason: 'invalid-shape' })
-    await expect(handlePickPostCandidates({ pickPass: pass.pass })).resolves.toMatchObject({ ok: false, reason: 'invalid-shape' })
+    await expect(handlePickPostCandidates({ pickPass: pass.pass })).resolves.toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'primary-required' })
     await expect(handlePickPostCandidates({
       pickPass: pass.pass, primaryMaterialId: primary, supplementaryMaterialIds: [primary]
     })).resolves.toMatchObject({ ok: false, reason: 'invalid-shape' })
     await expect(handlePickPostCandidates({
       pickPass: pass.pass, primaryMaterialId: primary, supplementaryMaterialIds: ['a', 'a']
     })).resolves.toMatchObject({ ok: false, reason: 'invalid-shape' })
+    await expect(handlePickPostCandidates({
+      pickPass: pass.pass, primaryMaterialId: primary, primaryViewId: view, supplementaryMaterialIds: [view]
+    })).resolves.toMatchObject({ ok: false, reason: 'invalid-shape' })
     await expect(handlePickPostCandidates({ pickPass: pass.pass, primaryMaterialId: view })).resolves.toMatchObject({ ok: false, reason: 'candidate-not-eligible' })
     expect(store.candidateDetail(primary)?.status).toBe('pooled')
     expect(store.pickableCandidates(pass.pass)).toMatchObject({ ok: true })
+  })
+
+  it('观点单独作主内容起单（§9.9）：originPool=view、source=external、无 itemId、publishedAt=原帖时刻、originRef=观点候选 id', async () => {
+    const { database, store, state } = seeded()
+    const view = pooled(database, store, state, 'view-main', {
+      pool: 'view', title: '@Cobie 的博主帖（观点）', text: '博主观点正文',
+      url: 'https://x.com/Cobie/status/p1', sourceKind: 'external', sourceRef: 'x-post:p1',
+      sourcePublishedAt: NOW - 1_000
+    })
+    const pass = store.issuePickPass('gate-accept')
+    const requests: PostGenerationRequest[] = []
+    let finish: ((value: Readonly<{ ok: boolean; detail: string; seconds: number }>) => void) | undefined
+    setPostGenerationRunner((request) => {
+      requests.push(request!)
+      request?.onStart?.(WORK_KEY)
+      return new Promise((resolve) => { finish = resolve })
+    })
+    const picked = await handlePickPostCandidates({ pickPass: pass.pass, primaryViewId: view })
+    expect(picked).toEqual({ ok: true, workKey: WORK_KEY, pickedCandidateIds: [view] })
+    const request = requests[0]!
+    expect(request).toMatchObject({
+      originPool: 'view', title: '@Cobie 的博主帖（观点）', body: '博主观点正文',
+      url: 'https://x.com/Cobie/status/p1', source: 'external',
+      publishedAt: new Date(NOW - 1_000).toISOString()
+    })
+    expect(request.itemId).toBeUndefined()
+    expect(request.seedCandidates).toEqual([{
+      candidateId: view, pool: 'view', role: 'primary', title: '@Cobie 的博主帖（观点）',
+      text: '博主观点正文', url: 'https://x.com/Cobie/status/p1'
+    }])
+    expect(store.candidateDetail(view)).toMatchObject({ status: 'picked', pickedPostId: WORK_KEY })
+    const post = database.prepare('select origin_kind, origin_ref, state from publish_post where id = ?').get(WORK_KEY) as Record<string, unknown>
+    expect(post).toMatchObject({ origin_kind: 'candidate', origin_ref: view, state: 'writing' })
+
+    finish?.({ ok: true, detail: 'succeeded', seconds: 1 })
+    await flush()
+    expect(store.candidateDetail(view)).toMatchObject({ status: 'pooled' })
+    expect(store.candidateDetail(view)?.pickedPostId).toBeUndefined()
+    expect((database.prepare('select state from publish_post where id = ?').get(WORK_KEY) as { state: string }).state).toBe('discarded')
+
+    // 成帖 → view 候选也标 used。
+    const usedView = pooled(database, store, state, 'view-used', {
+      pool: 'view', title: '@Cobie 的博主帖（观点）', text: '观点正文 2',
+      url: 'https://x.com/Cobie/status/p2', sourceKind: 'external', sourceRef: 'x-post:p2'
+    })
+    const pass2 = store.issuePickPass('gate-accept')
+    const usedKey = 'postgen:view-used@2026-12-23T00:00:00.000Z'
+    setPostGenerationRunner((req) => {
+      req?.onStart?.(usedKey)
+      store.setPostState(usedKey, 'published', state.now)
+      store.markCandidatesUsedByPost(usedKey)
+      return Promise.resolve({ ok: true, detail: 'succeeded', seconds: 1 })
+    })
+    await handlePickPostCandidates({ pickPass: pass2.pass, primaryViewId: usedView })
+    await flush()
+    expect(store.candidateDetail(usedView)).toMatchObject({ status: 'used', pickedPostId: usedKey })
+
+    // 起单失败（runner 未接线）→ view 回 pooled、pass 复位。
+    const failedView = pooled(database, store, state, 'view-fail', {
+      pool: 'view', title: '@Cobie 的博主帖（观点）', text: '观点正文 3',
+      url: 'https://x.com/Cobie/status/p3', sourceKind: 'external', sourceRef: 'x-post:p3'
+    })
+    const pass3 = store.issuePickPass('gate-accept')
+    setPostGenerationRunner(undefined)
+    const failed = await handlePickPostCandidates({ pickPass: pass3.pass, primaryViewId: failedView })
+    expect(failed).toMatchObject({ ok: false, reason: 'start-failed' })
+    await flush()
+    expect(store.candidateDetail(failedView)).toMatchObject({ status: 'pooled' })
+    expect(store.candidateDetail(failedView)?.recentDecision).toMatchObject({ kind: 'unassign', decidedBy: 'start-failed' })
+    expect(store.pickableCandidates(pass3.pass)).toMatchObject({ ok: true })
   })
 
   it('平台工具外壳已接线：list_post_candidates / pick_post_candidates 经端口真实可调（非未接线）', async () => {

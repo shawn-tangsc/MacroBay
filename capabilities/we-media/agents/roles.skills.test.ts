@@ -113,3 +113,18 @@ describe('E5 不混入边界（2026-12-24）', () => {
     expect(contract).not.toMatch(/@capabilities\/intelligence|@capabilities\/event-trade|node:sqlite/u)
   })
 })
+
+describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
+  it('素材／写稿／审稿三本都写明观点主内容只当观点不当事实读数', () => {
+    const material = readFileSync(resolve(here, '../skills/publish-material/SKILL.md'), 'utf8')
+    expect(material).toContain('主内容是观点／争议素材')
+    expect(material).toContain('不把 `get_news_material` 当本单新闻判读')
+    expect(material).toContain('`confirmation` 不适用于观点素材')
+    const write = readFileSync(resolve(here, '../skills/publish-write/SKILL.md'), 'utf8')
+    expect(write).toContain('观点主内容按观点／争议流量稿写')
+    expect(write).toContain('不编申猴判读／读数')
+    const review = readFileSync(resolve(here, '../skills/publish-review/SKILL.md'), 'utf8')
+    expect(review).toContain('观点主内容核对')
+    expect(review).toContain('不得以「无申猴判读」判不过')
+  })
+})

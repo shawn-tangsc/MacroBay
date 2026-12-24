@@ -298,23 +298,24 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
     {
       name: 'pick_post_candidates',
       description:
-        '挑选并起单（需要 pickPass）：从两池可挑候选里至少选 1 条主素材（primaryMaterialId），可带补充素材（supplementaryMaterialIds）与至多 1 条主观点（primaryViewId）。'
+        '挑选并起单（需要 pickPass）：主内容由 primaryMaterialId 或 primaryViewId 至少给一个；两者都给时 material 主、view 补充；只给 primaryViewId 时观点作主内容（只当观点、不当事实与读数，引用须带 @handle 与原帖链接）。'
+        + '补充素材只用 supplementaryMaterialIds（仅素材池，去重、不含主）；观点最多 1 条。'
         + '候选必须已入池、可写、未过期；缺凭据/已用过/已过期/候选不可挑会被具名拒绝，不跳过。'
         + '成功表示巳蛇挑选起单并跑完整 11 棒（不是直接成帖）；同一 pass 只能成一次。',
       inputSchema: {
         type: 'object',
         properties: {
           pickPass: { type: 'string', description: '挑选凭据（唤醒消息里给的 pickPass）' },
-          primaryMaterialId: { type: 'string', description: '主素材候选 id（必须在素材池且可挑）' },
+          primaryMaterialId: { type: 'string', description: '主素材候选 id（素材池且可挑；可空；与 primaryViewId 至少给一个；两者都给时 material 主）' },
           supplementaryMaterialIds: {
             type: 'array',
             items: { type: 'string' },
-            description: '补充素材候选 id（可空、去重、不含主素材）'
+            description: '补充素材候选 id（仅素材池；可空、去重、不含 primaryMaterialId / primaryViewId）'
           },
-          primaryViewId: { type: 'string', description: '主观点候选 id（可空，最多 1 条）' },
+          primaryViewId: { type: 'string', description: '观点候选 id（可空，最多 1 条；只给它时作主内容；与 primaryMaterialId 都给时作补充观点）' },
           readerMessage: { type: 'string', description: '读者原话/附加要求（原样，不摘要不改写）；没有不传' }
         },
-        required: ['pickPass', 'primaryMaterialId']
+        required: ['pickPass']
       },
       call: async (raw: unknown) => {
         const handler = ports?.pick

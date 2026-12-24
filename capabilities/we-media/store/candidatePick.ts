@@ -8,7 +8,12 @@ import { readCandidateBoard } from './candidateRead'
 export const CANDIDATE_PICK_PASS_TTL_MS = 30 * 60_000
 
 export type CandidatePickPassReason = 'pass-missing' | 'pass-used' | 'pass-expired'
-export type CandidatePickMoveFailure = CandidatePickPassReason | 'candidate-not-eligible' | 'candidate-conflict' | 'material-unusable'
+export type CandidatePickMoveFailure =
+  | CandidatePickPassReason
+  | 'candidate-not-eligible'
+  | 'candidate-conflict'
+  | 'material-unusable'
+  | 'view-unusable'
 
 export type CandidatePickIssue = Readonly<{ pass: string; createdAt: number; expiresAt: number; reused: boolean }>
 
@@ -48,7 +53,7 @@ export type PickedCandidateSource = Readonly<{
 
 export type CandidatePickMoveInput = Readonly<{
   pickPass: string
-  primaryMaterialId: string
+  primaryMaterialId?: string
   supplementaryMaterialIds?: readonly string[]
   primaryViewId?: string
 }>
@@ -197,11 +202,28 @@ export function pickCandidates(
   input: CandidatePickMoveInput,
   nowMs: number
 ): CandidatePickMoveResult {
-  const selections: Array<Readonly<{ id: string; role: CandidatePickRole; pool: CandidatePool }>> = [
-    { id: input.primaryMaterialId, role: 'primary', pool: 'material' },
-    ...(input.supplementaryMaterialIds ?? []).map((id) => ({ id, role: 'supplementary' as const, pool: 'material' as const })),
-    ...(input.primaryViewId === undefined ? [] : [{ id: input.primaryViewId, role: 'view' as const, pool: 'view' as const }])
-  ]
+  const supplements = (input.supplementaryMaterialIds ?? []).map((id) => (
+    { id, role: 'supplementary' as const, pool: 'material' as const }
+  ))
+  const view = input.primaryViewId === undefined
+    ? []
+    : [{ id: input.primaryViewId, role: 'view' as const, pool: 'view' as const }]
+  const selections: Array<Readonly<{ id: string; role: CandidatePickRole; pool: CandidatePool }>> =
+    input.primaryMaterialId !== undefined
+      ? [
+          { id: input.primaryMaterialId, role: 'primary' as const, pool: 'material' as const },
+          ...supplements,
+          ...view
+        ]
+      : input.primaryViewId !== undefined
+        ? [
+            { id: input.primaryViewId, role: 'primary' as const, pool: 'view' as const },
+            ...supplements
+          ]
+        : []
+  if (selections.length === 0) {
+    return Object.freeze({ ok: false, reason: 'candidate-not-eligible', detail: 'primary-required' })
+  }
   database.exec('begin immediate')
   try {
     const checked = passFailureOf(database, input.pickPass, nowMs)
@@ -223,6 +245,10 @@ export function pickCandidates(
       if (selection.pool === 'material' && row.text.trim() === '' && textOf(row.url) === undefined) {
         rollback(database)
         return Object.freeze({ ok: false, reason: 'material-unusable', detail: selection.id })
+      }
+      if (selection.pool === 'view' && row.text.trim() === '' && textOf(row.url) === undefined) {
+        rollback(database)
+        return Object.freeze({ ok: false, reason: 'view-unusable', detail: selection.id })
       }
       rows.push({ selection, row })
     }

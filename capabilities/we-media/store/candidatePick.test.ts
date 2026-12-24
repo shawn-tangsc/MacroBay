@@ -183,4 +183,43 @@ describe('S4 候选挑选：pickPass 与 pooled→picked', () => {
     expect(store.candidateDetail(expiring)).toMatchObject({ status: 'expired' })
     expect(store.candidateDetail(expiring)?.recentDecision).toMatchObject({ kind: 'expire', decidedBy: 'run-ended-expired' })
   })
+
+  it('观点单独作主内容（§9.9）：primaryViewId 单独给 → role primary/pool view 排第一，pass 用掉，候选 picked', () => {
+    const { database, store, state } = seeded()
+    const view = pooled(database, store, state, 'view-only', {
+      pool: 'view', title: '@Cobie 的博主帖（观点）', url: 'https://x.com/Cobie/status/1',
+      sourceKind: 'external', sourceRef: 'x-post:p1', sourcePublishedAt: NOW
+    })
+    const pass = store.issuePickPass('gate-accept')
+    const moved = store.pickCandidates({ pickPass: pass.pass, primaryViewId: view })
+    expect(moved).toMatchObject({
+      ok: true,
+      candidates: [{
+        id: view, role: 'primary', pool: 'view', title: '@Cobie 的博主帖（观点）',
+        text: '候选 view-only', url: 'https://x.com/Cobie/status/1',
+        sourceKind: 'external', sourceRef: 'x-post:p1', sourcePublishedAt: NOW
+      }]
+    })
+    expect(store.candidateDetail(view)).toMatchObject({ status: 'picked' })
+    expect(store.pickableCandidates(pass.pass)).toEqual({ ok: false, reason: 'pass-used' })
+  })
+
+  it('观点不可用（空文本且无链接）→ view-unusable，pass 不消耗、全部候选不变（主或补充都适用）', () => {
+    const { database, store, state } = seeded()
+    const material = pooled(database, store, state, 'mat-main')
+    const viewImage = pooled(database, store, state, 'view-image', {
+      pool: 'view', contentKind: 'image', text: '', imageRef: `${'a'.repeat(64)}.png`, imageState: 'stored'
+    })
+    const pass = store.issuePickPass('gate-accept')
+    expect(store.pickCandidates({ pickPass: pass.pass, primaryViewId: viewImage }))
+      .toMatchObject({ ok: false, reason: 'view-unusable' })
+    expect(store.candidateDetail(viewImage)).toMatchObject({ status: 'pooled' })
+    expect(store.pickableCandidates(pass.pass)).toMatchObject({ ok: true })
+    // 作补充观点同样拒，主素材也不能被消耗。
+    expect(store.pickCandidates({ pickPass: pass.pass, primaryMaterialId: material, primaryViewId: viewImage }))
+      .toMatchObject({ ok: false, reason: 'view-unusable' })
+    expect(store.candidateDetail(material)).toMatchObject({ status: 'pooled' })
+    expect(store.candidateDetail(viewImage)).toMatchObject({ status: 'pooled' })
+    expect(store.pickableCandidates(pass.pass)).toMatchObject({ ok: true, counts: { material: 1, view: 1 } })
+  })
 })

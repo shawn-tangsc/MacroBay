@@ -46,7 +46,7 @@ describe('候选池 MCP 工具外壳（S3）', () => {
     expect(requiredOf('decide_post_candidate')).toEqual(['gateSessionId', 'candidateId', 'outcome'])
     expect(requiredOf('retry_post_candidate')).toEqual(['candidateId'])
     expect(requiredOf('list_post_candidates')).toEqual(['pickPass'])
-    expect(requiredOf('pick_post_candidates')).toEqual(['pickPass', 'primaryMaterialId'])
+    expect(requiredOf('pick_post_candidates')).toEqual(['pickPass'])
   })
 
   it('retry schema 接受可选的 submittedBy/submittedByLabel（不传仍按 system 记）', () => {
