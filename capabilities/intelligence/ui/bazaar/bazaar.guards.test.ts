@@ -271,6 +271,20 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(1036).toBeLessThanOrEqual(1240)
   })
 
+  it('§2.18 641–1240 两列：场景 1:1、立绘上移 50% 13.7%、全息盘 top 40.1%；>1240 与 ≤640 仍 3:4 原值', () => {
+    const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
+    expect(css).toContain('.mi-bazaar .scene{position:relative;z-index:2;width:100%;aspect-ratio:540/720;')
+    expect(css).toContain('.mi-bazaar .scene .hero{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0%;')
+    expect(css).toContain('.mi-bazaar .holo{position:absolute;left:5.5%;top:33.5%;')
+    const narrow = cssBlock(css, '@container (max-width:640px)')
+    expect(narrow).not.toContain('aspect-ratio:1/1')
+    expect(narrow).not.toContain('object-position:50% 13.7%')
+    const compact = cssBlock(css, '@container (min-width:641px) and (max-width:1240px)')
+    expect(compact).toContain('.mi-bazaar .scene{aspect-ratio:1/1}')
+    expect(compact).toContain('.mi-bazaar .scene .hero{object-position:50% 13.7%}')
+    expect(compact).toContain('.mi-bazaar .holo{top:40.1%}')
+  })
+
   it('分析结论两张卡：证据卡 / 判断卡分组与 ≥560 容器并排', () => {
     const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
     expect(css).toContain('.mi-bazaar .analysis-cards{container-type:inline-size;margin-top:13px}')

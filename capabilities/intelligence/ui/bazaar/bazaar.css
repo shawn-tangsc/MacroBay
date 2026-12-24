@@ -452,6 +452,11 @@
   .mi-bazaar .stage-panel{height:auto;align-self:start}
   .mi-bazaar .detail{grid-column:1 / -1;max-height:none;min-height:0;height:auto}
 }
+@container (min-width:641px) and (max-width:1240px){
+  .mi-bazaar .scene{aspect-ratio:1/1}
+  .mi-bazaar .scene .hero{object-position:50% 13.7%}
+  .mi-bazaar .holo{top:40.1%}
+}
 /* 两列 + 短宿主（641–1240 宽且 ≤1560 高）：顶行高度改由左舞台实际内容高度决定，中列靠
    height:0 + min-height:100% 精确占满同一行、底边与左舞台齐平；中列剩余高度由原 flex 分摊给
    舆情流水与博主帖（内部滚动），热点 auto 不动，详情仍 620px。1440/1280 三栏、1080/1036×1920
