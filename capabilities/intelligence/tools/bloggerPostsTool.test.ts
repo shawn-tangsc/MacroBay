@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createRawRecordStore } from '@capabilities/data-sources'
@@ -21,9 +23,11 @@ describe('get_blogger_posts tool', () => {
     expect(bloggerPostsTool.description).toContain('非事实读数')
     expect(bloggerPostsTool.description).toContain('不评分')
     expect(Object.keys(bloggerPostsTool.inputSchema.properties ?? {})).toEqual(
-      expect.arrayContaining(['window', 'limit', 'handle', 'itemId'])
+      expect.arrayContaining(['window', 'limit', 'handle', 'itemId', 'cursor'])
     )
     expect((bloggerPostsTool.outputSchema as { properties?: Record<string, unknown> }).properties?.items).toBeDefined()
+    expect((bloggerPostsTool.outputSchema as { properties?: Record<string, unknown> }).properties?.nextCursor).toBeDefined()
+    expect(bloggerPostsTool.description).toContain('nextCursor')
     expect((bloggerPostsTool.inputSchema.properties as { limit?: { maximum?: number } }).limit?.maximum)
       .toBe(BLOGGER_FEED_MATERIAL_MAX_LIMIT)
   })
@@ -44,9 +48,9 @@ describe('get_blogger_posts tool', () => {
     }
     const reader = vi.fn(async () => view)
     setBloggerPostsToolReader(reader)
-    await expect(handleGetBloggerPosts({ window: '24h', limit: 5, handle: '@Cobie', itemId: '99' }))
+    await expect(handleGetBloggerPosts({ window: '24h', limit: 5, handle: '@Cobie', itemId: '99', cursor: 'c-1' }))
       .resolves.toEqual(view)
-    expect(reader).toHaveBeenCalledWith({ window: '24h', limit: 5, handle: '@Cobie', itemId: '99' })
+    expect(reader).toHaveBeenCalledWith({ window: '24h', limit: 5, handle: '@Cobie', itemId: '99', cursor: 'c-1' })
   })
 
   it('fails closed with unavailable when the read function is not wired', async () => {
@@ -146,5 +150,19 @@ describe('get_blogger_posts tool', () => {
       handlers.set(method, handler)
     }) as never, 'test-product', { service: () => ({}) as never })
     await expect(Promise.resolve(handlers.get(INTELLIGENCE_IPC_CHANNELS.getBloggerFeed)!({}))).rejects.toThrow('Blogger feed is unavailable.')
+  })
+
+  it('供料读口与 lead verdict/交接库解耦：判否/未判/判不出都不筛 feed（静态反向守卫）', () => {
+    const read = readFileSync(new URL('../x-bloggers/bloggerFeedRead.ts', import.meta.url), 'utf8')
+    const tool = readFileSync(new URL('./bloggerPostsTool.ts', import.meta.url), 'utf8')
+    for (const forbidden of ['monkey_lead_verdict', 'monkeyHandoff', 'monkey_handoff', 'leadVerdict', 'verdict', 'queryMonkeyHandoffLeads']) {
+      expect(read, forbidden).not.toContain(forbidden)
+      expect(tool, forbidden).not.toContain(forbidden)
+    }
+    // 读函数依赖只有 raw record / 定义 / profile / now：没有任何 lead 判定或交接读口。
+    expect(read).toContain("rawRecordStore: Pick<RawRecordStore, 'listBySourceId' | 'readPayloadBody'>")
+    expect(read).toContain('resolveDefinition')
+    expect(read).toContain('resolveProfile')
+    expect(read).not.toContain('readPorts')
   })
 })
