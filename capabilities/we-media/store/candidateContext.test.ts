@@ -246,3 +246,22 @@ describe('初评/挑选同题上下文 readCandidateContext（§9.10.1）', () =
       .resolves.toMatchObject({ ok: true, hotTopics: { state: 'unavailable', reason: 'hot-topic-reader-unwired' } })
   })
 })
+
+describe('§9.16 上下文池项用当前分', () => {
+  it('pool 项 score 是折算后的当前总分（同一 hotBoard 传入）', () => {
+    const { database, store, state } = seeded()
+    const pooled = accept(store, state, 'pooled-cur', { sourceRef: 'square-hot-topic:slug-off', sourceKind: 'analysis' })
+    // 当前时效窗口已到期 → 当前时效 0（初评 2 档 65 分 → 55 分）；仍 fresh。
+    database.prepare('update we_media_candidate set score_timing_until = ? where id = ?').run(NOW - 1, pooled)
+    const self = submit(store, state, 'self-cur', { text: '待初读' })
+    expect(store.claimNextPendingGate('sess-self-cur')?.candidate.id).toBe(self)
+    const board = {
+      state: 'available' as const, capturedAt: '2026-12-25T00:00:00.000Z', stale: false,
+      items: [{ slug: 'slug-on', topicTag: '#on', topicUrl: 'https://x/on', rank: 1 }]
+    }
+    const out = store.candidateContext({ gateSessionId: 'sess-self-cur', candidateId: self, section: 'pool' }, { hotBoard: board })
+    expect(out.ok).toBe(true)
+    if (!out.ok) return
+    expect(out.sections.pool?.items.find((item) => item.id === pooled)?.score).toBe(55)
+  })
+})
