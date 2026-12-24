@@ -17,6 +17,16 @@ export const newsroomText = {
       retry: '重试',
       retryRun: '重试读取运行状态'
     },
+    candMenu: {
+      aria: '候选操作',
+      generate: '生成帖子',
+      started: '已用这条候选起单',
+      picked: '这条候选已经被挑走了',
+      expired: '这条候选刚刚过期了',
+      unusable: '这条候选不能作主内容起单',
+      failed: '没起来这一单',
+      notWired: '生成帖子未接线'
+    },
     pill: {
       busy: 'BUSY · {n} 单在跑',
       idle: 'IDLE · 班组待命',
@@ -251,6 +261,16 @@ export const newsroomText = {
     action: {
       retry: 'Retry',
       retryRun: 'Retry reading run status'
+    },
+    candMenu: {
+      aria: 'Candidate actions',
+      generate: 'Generate post',
+      started: 'Post started from this candidate',
+      picked: 'This candidate has already been picked',
+      expired: 'This candidate has just expired',
+      unusable: "This candidate can't be used as the main content",
+      failed: "Couldn't start the post",
+      notWired: 'Generate post is not wired'
     },
     pill: {
       busy: 'BUSY · {n} running',

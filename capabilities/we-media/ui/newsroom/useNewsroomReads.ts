@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
-import type { NewsroomReadClient } from '../read/newsroomReadClient'
+import type { CandidateDirectStartResult, NewsroomReadClient } from '../read/newsroomReadClient'
 import {
   defaultSelectionOf,
   postDetailFromSource,
@@ -41,6 +41,10 @@ export type NewsroomReads = Readonly<{
   retryDetail: () => void
   retryRuntime: () => void
   retryWorkLogs: () => void
+  /** §9.12 候选卡右键点名直起单（只调 preload 新方法）。 */
+  startCandidateDirect: (candidateId: string) => Promise<CandidateDirectStartResult>
+  refreshCandidatePools: () => void
+  refreshNewsroomAfterStart: () => void
 }>
 
 function boardErrorOf(): NewsroomBoardState { return { state: 'error' } }
@@ -343,6 +347,19 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     setCandidateReload((value) => ({ ...value, [pool]: value[pool] + 1 }))
   }, [])
   const retryCandidateDetail = useCallback((): void => { setCandidateDetailReload((value) => value + 1) }, [])
+  const refreshCandidatePools = useCallback((): void => {
+    setCandidateReload((value) => ({ material: value.material + 1, view: value.view + 1 }))
+  }, [])
+  const refreshNewsroomAfterStart = useCallback((): void => { reloadAll() }, [reloadAll])
+  const startCandidateDirect = useCallback(async (candidateId: string): Promise<CandidateDirectStartResult> => {
+    const send = client.postGenerationCandidate
+    if (send === undefined) return Object.freeze({ ok: false, code: 'not-wired', detail: 'bridge-missing' })
+    try {
+      return await send(candidateId)
+    } catch {
+      return Object.freeze({ ok: false, code: 'failed' })
+    }
+  }, [client])
 
   const writing: NewsroomListState = useMemo(() => {
     if (board.state === 'loading') return { state: 'loading' }
@@ -376,6 +393,9 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     retryBoard,
     retryDetail,
     retryRuntime,
-    retryWorkLogs
+    retryWorkLogs,
+    startCandidateDirect,
+    refreshCandidatePools,
+    refreshNewsroomAfterStart
   })
 }

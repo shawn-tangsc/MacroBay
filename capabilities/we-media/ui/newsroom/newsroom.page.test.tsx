@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext'
+import { ToastHost } from '@platform/ui/components/toast'
 import type { NewsroomReadClient } from '../read/newsroomReadClient'
 import { NewsroomPageEntry } from './NewsroomPageEntry'
 
@@ -33,7 +34,7 @@ async function mount(): Promise<HTMLDivElement> {
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
-  act(() => { root?.render(createElement(NewsroomPageEntry, { client: clientOf() })) })
+  act(() => { root?.render(createElement(ToastHost, null, createElement(NewsroomPageEntry, { client: clientOf() }))) })
   await act(async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve() })
   return host
 }
@@ -67,10 +68,10 @@ describe('巳蛇 · 新闻编辑部隐藏页入口', () => {
     document.body.appendChild(host)
     root = createRoot(host)
     act(() => {
-      root?.render(createElement(PageActivationProvider, {
+      root?.render(createElement(ToastHost, null, createElement(PageActivationProvider, {
         active: false,
         children: createElement(NewsroomPageEntry, { client: clientOf() })
-      }))
+      })))
     })
     await act(async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve() })
     expect(host.querySelector('.we-newsroom')?.getAttribute('data-paused')).toBe('true')

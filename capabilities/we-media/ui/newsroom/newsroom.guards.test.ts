@@ -403,4 +403,37 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(css).toContain('.we-newsroom .pills .ant-btn:disabled{border-color:var(--nr-c26);background:var(--nr-c54);color:var(--nr-muted);cursor:not-allowed}')
     expect(css).toContain('.we-newsroom .pills .ant-btn:focus-visible{outline:2px solid var(--nr-cyan);outline-offset:2px}')
   })
+
+  it('候选卡右键「生成帖子」（§9.12）：平台 ContextMenu 唯一项、键盘可达、不手写菜单、8 键中英逐字', () => {
+    const pools = readFileSync(join(NEWSROOM_DIR, 'CandidatePools.tsx'), 'utf8')
+    expect(pools).toContain("import { ContextMenu, type MenuAnchor } from '@platform/ui/components/menu'")
+    expect(pools).toContain('onContextMenu')
+    expect(pools).toContain("event.key !== 'ContextMenu'")
+    expect(pools).toContain("event.shiftKey && event.key === 'F10'")
+    expect(pools).not.toContain('role="menu"')
+    expect(pools).not.toContain('role="menuitem"')
+    expect(pools).not.toContain('ipcRenderer')
+    expect(pools).toContain("newsroomKey('candMenu.generate')")
+    expect(pools).toContain("newsroomKey('candMenu.aria')")
+    expect(newsroomText['zh-CN'].candMenu).toEqual({
+      aria: '候选操作',
+      generate: '生成帖子',
+      started: '已用这条候选起单',
+      picked: '这条候选已经被挑走了',
+      expired: '这条候选刚刚过期了',
+      unusable: '这条候选不能作主内容起单',
+      failed: '没起来这一单',
+      notWired: '生成帖子未接线'
+    })
+    expect(newsroomText['en-US'].candMenu).toEqual({
+      aria: 'Candidate actions',
+      generate: 'Generate post',
+      started: 'Post started from this candidate',
+      picked: 'This candidate has already been picked',
+      expired: 'This candidate has just expired',
+      unusable: "This candidate can't be used as the main content",
+      failed: "Couldn't start the post",
+      notWired: 'Generate post is not wired'
+    })
+  })
 })

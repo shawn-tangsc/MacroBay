@@ -1,0 +1,275 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { ToastHost } from '@platform/ui/components/toast'
+
+import type { CandidateBoardData } from '../../contracts/candidate'
+import type { CandidateDirectStartResult, NewsroomReadClient } from '../read/newsroomReadClient'
+import { NewsroomScreen } from './NewsroomScreen'
+import { NewsroomSurface } from './NewsroomSurface'
+import { resolveNewsroomKeyText } from './newsroomTextRuntime'
+
+const resolveZh = (key: string, params?: Readonly<Record<string, string | number>>): string =>
+  resolveNewsroomKeyText('zh-CN', key, params)
+
+let host: HTMLDivElement | null = null
+let root: Root | null = null
+
+function row(id: string, text: string, pool: 'material' | 'view' = 'material'): CandidateBoardData['pools']['material']['items'][number] {
+  return {
+    id, pool, contentKind: 'text', text, title: text,
+    imageState: 'none', sourceKind: 'news', sourceState: 'ok',
+    providerKind: 'agent', providerId: 'zodiac-monkey', providerLabel: '申猴',
+    enteredAt: 1_000, status: 'pooled', canWrite: 'writable', validityKind: 'none',
+    writable: true, validityState: 'ok', createdAt: 1_000, updatedAt: 1_000
+  }
+}
+
+function boardOf(
+  materialItems: readonly CandidateBoardData['pools']['material']['items'][number][],
+  viewItems: readonly CandidateBoardData['pools']['view']['items'][number][] = []
+): CandidateBoardData {
+  return {
+    pools: {
+      material: { items: [...materialItems], counts: { writable: materialItems.length, total: materialItems.length } },
+      view: { items: [...viewItems], counts: { writable: viewItems.length, total: viewItems.length } }
+    },
+    gateStrip: [],
+    recentDecision: null
+  }
+}
+
+function clientOf(input: Readonly<{
+  board: () => CandidateBoardData
+  start?: (candidateId: string) => Promise<CandidateDirectStartResult>
+  candidateBoardCalls?: { count: number }
+  boardCalls?: { count: number }
+}>): NewsroomReadClient {
+  const calls = input.candidateBoardCalls ?? { count: 0 }
+  const boardCalls = input.boardCalls ?? { count: 0 }
+  return {
+    listBoard: async () => { boardCalls.count += 1; return { state: 'available' as const, rows: [], counts: { drafting: 0, published: 0 } } },
+    postDetail: async () => null,
+    listRuntime: async () => ({ state: 'available' as const, orders: [] }),
+    candidateBoard: async () => {
+      calls.count += 1
+      return { state: 'available' as const, board: input.board() }
+    },
+    ...(input.start === undefined ? {} : { postGenerationCandidate: input.start })
+  }
+}
+
+function render(client: NewsroomReadClient): HTMLDivElement {
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+  act(() => {
+    root?.render(createElement(ToastHost, null, createElement(NewsroomScreen, {
+      resolveText: resolveZh,
+      client,
+      formatTime: (iso: string) => `FMT(${iso})`
+    })))
+  })
+  return host
+}
+
+async function settle(): Promise<void> {
+  await act(async () => {
+    for (let index = 0; index < 12; index += 1) await Promise.resolve()
+  })
+}
+
+function rightClick(el: HTMLElement): void {
+  act(() => { el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 60 })) })
+}
+
+function menuItems(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>('[data-context-menu] [role="menuitem"]')]
+}
+
+function toastTitles(): string[] {
+  return [...document.querySelectorAll('.toast__title')].map((node) => node.textContent ?? '')
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  window.matchMedia = ((query: string) => ({
+    matches: false, media: query, onchange: null,
+    addEventListener: () => undefined, removeEventListener: () => undefined,
+    addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false
+  })) as unknown as typeof window.matchMedia
+  ;(window as unknown as { platform?: { dsh?: unknown } }).platform = {
+    dsh: {
+      postGeneration: async () => ({ ok: false, code: 'not-wired' }),
+      postGenerationCandidate: async () => ({ ok: false, code: 'not-wired' })
+    }
+  }
+})
+
+afterEach(() => {
+  if (root !== null) act(() => { root?.unmount() })
+  root = null
+  host?.remove()
+  host = null
+  document.body.replaceChildren()
+  delete (window as unknown as { platform?: unknown }).platform
+  vi.useRealTimers()
+})
+
+describe('候选卡右键「生成帖子」（§9.12）', () => {
+  it('每张可见卡右键只弹平台 ContextMenu 唯一项「生成帖子」，不改选中；左键仍选中', async () => {
+    const el = render(clientOf({ board: () => boardOf([row('cand-1', '一条候选素材')]) }))
+    await settle()
+    const card = el.querySelector<HTMLButtonElement>('button.cand')!
+    expect(card).not.toBeNull()
+    rightClick(card)
+    expect(menuItems().map((item) => item.textContent)).toEqual(['生成帖子'])
+    expect(document.querySelector('[data-context-menu] [role="menu"]')?.getAttribute('aria-label') ?? '').toBe('候选操作')
+    expect(card.getAttribute('aria-pressed')).toBe('false')
+    expect(el.querySelector('.cand.active')).toBeNull()
+    act(() => { card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    // 左键仍走选中：右键没有替换/清除选中逻辑。
+    act(() => { card.click() })
+    await settle()
+    expect(card.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('Shift+F10 打开菜单，Esc 关闭焦点回卡；滚动关闭；菜单项在途 disabled 且卡 aria-busy', async () => {
+    let resolveStart: ((value: CandidateDirectStartResult) => void) | undefined
+    const start = vi.fn(() => new Promise<CandidateDirectStartResult>((resolve) => { resolveStart = resolve }))
+    const el = render(clientOf({ board: () => boardOf([row('cand-1', '一条候选素材')]), start }))
+    await settle()
+    const card = el.querySelector<HTMLButtonElement>('button.cand')!
+    card.focus()
+    act(() => {
+      card.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }))
+    })
+    expect(menuItems()).toHaveLength(1)
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    await settle()
+    expect(menuItems()).toHaveLength(0)
+    expect(document.activeElement).toBe(card)
+
+    rightClick(card)
+    const item = menuItems()[0]!
+    act(() => { item.click() })
+    await settle()
+    expect(start).toHaveBeenCalledWith('cand-1')
+    expect(card.getAttribute('aria-busy')).toBe('true')
+    rightClick(card)
+    expect(menuItems()[0]?.getAttribute('aria-disabled')).toBe('true')
+    act(() => { window.dispatchEvent(new Event('scroll')) })
+    await settle()
+    expect(menuItems()).toHaveLength(0)
+    resolveStart?.({ ok: true, code: 'unusable' })
+    await settle()
+    expect(card.getAttribute('aria-busy')).toBeNull()
+    expect(toastTitles()).toContain('这条候选不能作主内容起单')
+  })
+
+  it('六种回执映射固定文案：started/gone/expired/unusable/failed/not-wired；失败类带重试', async () => {
+    const cases: Array<{ code: CandidateDirectStartResult['code']; text: string; retry: boolean }> = [
+      { code: 'started', text: '已用这条候选起单', retry: false },
+      { code: 'gone', text: '这条候选已经被挑走了', retry: false },
+      { code: 'expired', text: '这条候选刚刚过期了', retry: false },
+      { code: 'unusable', text: '这条候选不能作主内容起单', retry: false },
+      { code: 'failed', text: '没起来这一单', retry: true },
+      { code: 'not-wired', text: '生成帖子未接线', retry: true }
+    ]
+    for (const entry of cases) {
+      if (root !== null) act(() => { root?.unmount() })
+      root = null
+      host?.remove()
+      document.body.replaceChildren()
+      const start = vi.fn(async () => ({ ok: entry.code === 'started', code: entry.code }))
+      const el = render(clientOf({ board: () => boardOf([row('cand-1', '一条候选素材')]), start }))
+      await settle()
+      const card = el.querySelector<HTMLButtonElement>('button.cand')!
+      rightClick(card)
+      act(() => { menuItems()[0]!.click() })
+      await settle()
+      expect(toastTitles()).toContain(entry.text)
+      const action = document.querySelector('.toast__action')
+      if (entry.retry) {
+        expect(action?.textContent).toBe('重试')
+        act(() => { (action as HTMLButtonElement).click() })
+        await settle()
+        expect(start).toHaveBeenCalledTimes(2)
+        expect(start).toHaveBeenLastCalledWith('cand-1')
+      } else {
+        expect(action).toBeNull()
+      }
+      expect(document.body.textContent ?? '').not.toContain('cand-1')
+    }
+  })
+
+  it('started 后刷新两池+在编；卡离池焦点移下一页/顶栏；gone/expired 刷新两池', async () => {
+    const candidateBoardCalls = { count: 0 }
+    const boardCalls = { count: 0 }
+    let items = [row('cand-1', '第一条素材'), row('cand-2', '第二条素材')]
+    const start = vi.fn(async () => ({ ok: true, code: 'started' as const }))
+    const el = render(clientOf({
+      board: () => boardOf(items), start, candidateBoardCalls, boardCalls
+    }))
+    await settle()
+    expect(candidateBoardCalls.count).toBe(2)
+    expect(boardCalls.count).toBe(1)
+    const card = el.querySelector<HTMLButtonElement>('button.cand[data-i="0"]')!
+    items = [row('cand-2', '第二条素材')]
+    rightClick(card)
+    act(() => { menuItems()[0]!.click() })
+    await settle()
+    expect(start).toHaveBeenCalledWith('cand-1')
+    expect(toastTitles()).toContain('已用这条候选起单')
+    expect(candidateBoardCalls.count).toBe(4)
+    expect(boardCalls.count).toBe(2)
+    expect(el.querySelectorAll('button.cand')).toHaveLength(1)
+    const nextCard = el.querySelector<HTMLButtonElement>('button.cand[data-i="0"]')
+    expect(document.activeElement).toBe(nextCard)
+  })
+
+  it('刷新后目标消失（gone/expired）时菜单/列表与 toast 正确；页面刷新后菜单残留不出现', async () => {
+    let items = [row('cand-1', '一条候选观点', 'view')]
+    let emit: (() => void) | undefined
+    const candidateBoardCalls = { count: 0 }
+    const client = clientOf({
+      board: () => boardOf([], items as never),
+      start: async () => ({ ok: false, code: 'gone' }),
+      candidateBoardCalls
+    })
+    const withEvents: NewsroomReadClient = { ...client, subscribeEvents: (handler) => { emit = handler; return () => undefined } }
+    const el = render(withEvents)
+    await settle()
+    const card = el.querySelector<HTMLButtonElement>('button.cand')!
+    rightClick(card)
+    expect(menuItems()).toHaveLength(1)
+    // 刷新（外部事件）后目标不在池：菜单自动关闭。
+    items = []
+    act(() => { emit?.() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(menuItems()).toHaveLength(0)
+    expect(el.querySelectorAll('button.cand')).toHaveLength(0)
+  })
+
+  it('殿 surface 宿主共用同一候选池：右键同样弹唯一项，菜单不被抽屉裁切', async () => {
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    root = createRoot(host)
+    act(() => {
+      root?.render(createElement(ToastHost, null, createElement(NewsroomSurface, {
+        onClose: () => undefined,
+        client: clientOf({ board: () => boardOf([row('cand-surface', '抽屉里的候选')]) })
+      })))
+    })
+    await settle()
+    const card = document.querySelector<HTMLButtonElement>('button.cand')!
+    expect(card).not.toBeNull()
+    rightClick(card)
+    expect(menuItems().map((item) => item.textContent)).toEqual(['生成帖子'])
+    expect(document.querySelector('[data-context-menu]')).not.toBeNull()
+  })
+})

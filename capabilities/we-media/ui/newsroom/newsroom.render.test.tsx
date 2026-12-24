@@ -18,6 +18,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import type { WorkLogDetail } from '@platform/agent-hall'
 import { POST_RUN_TEXT } from '../postRunDetail/postRunDetailText'
 import { POST_GEN_DETAIL_COPY_KEYS } from '../postGenerationDetail/postGenerationDetailCopyKeys'
+import { ToastHost } from '@platform/ui/components/toast'
 
 const originalMatchMedia = window.matchMedia
 const originalGetContext = HTMLCanvasElement.prototype.getContext
@@ -44,7 +45,7 @@ function renderElement(element: ReturnType<typeof createElement>): HTMLDivElemen
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
-  act(() => { root?.render(element) })
+  act(() => { root?.render(createElement(ToastHost, null, element)) })
   return host
 }
 
@@ -285,7 +286,7 @@ describe('巳蛇 · 新闻编辑部实时刷新（殿事件 + 焦点/可见性�
     host = document.createElement('div')
     document.body.appendChild(host)
     root = createRoot(host)
-    act(() => { root?.render(screen(false)) })
+    act(() => { root?.render(createElement(ToastHost, null, screen(false))) })
     await settle()
     expect(runtimeCalls).toBe(1)
     expect(boardCalls).toBe(1)
@@ -297,7 +298,7 @@ describe('巳蛇 · 新闻编辑部实时刷新（殿事件 + 焦点/可见性�
     expect(boardCalls).toBe(1)
 
     // 切回活动：补读一次。
-    act(() => { root?.render(screen(true)) })
+    act(() => { root?.render(createElement(ToastHost, null, screen(true))) })
     await settle()
     expect(runtimeCalls).toBe(2)
     expect(boardCalls).toBe(2)

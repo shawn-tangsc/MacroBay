@@ -468,7 +468,7 @@ export function releasePickedCandidatesByPost(database: DatabaseSync, postId: st
 }
 
 /** 起单失败补偿：本次挑中的候选回 pooled（清 picked_post_id/decision unassign），凭据恢复未用。 */
-export function rollbackPick(database: DatabaseSync, input: Readonly<{ pass: string; candidateIds: readonly string[] }>, nowMs: number): number {
+export function rollbackPick(database: DatabaseSync, input: Readonly<{ pass?: string; candidateIds: readonly string[] }>, nowMs: number): number {
   database.exec('begin immediate')
   try {
     const update = database.prepare(
@@ -488,7 +488,7 @@ export function rollbackPick(database: DatabaseSync, input: Readonly<{ pass: str
       decision.run(id, nowMs)
       changed += 1
     }
-    database.prepare(
+    if (input.pass !== undefined) database.prepare(
       `update we_media_candidate_pick_pass set used_at = null where pass = ?`
     ).run(input.pass)
     database.exec('commit')

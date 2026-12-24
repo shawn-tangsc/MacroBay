@@ -13,6 +13,13 @@ export function createDshNamespace(ipcRenderer: IpcRenderer) {
         ok: boolean
         code: 'handed' | 'busy' | 'empty' | 'unreadable' | 'failed' | 'not-wired'
         detail?: string
+      }>,
+    /** 候选卡右键「生成帖子」：只传候选 id，返回固定语义码（§9.12）。 */
+    postGenerationCandidate: (candidateId: string) =>
+      ipcRenderer.invoke(IpcChannels.agentPostGenerationCandidate, { candidateId }) as Promise<{
+        ok: boolean
+        code: 'started' | 'gone' | 'expired' | 'unusable' | 'failed' | 'not-wired'
+        detail?: string
       }>
   }
 }

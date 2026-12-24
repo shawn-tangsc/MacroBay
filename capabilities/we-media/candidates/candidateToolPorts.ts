@@ -15,6 +15,7 @@ import type {
   CandidatePickMoveResult,
   CandidatePickableResult
 } from '../store/candidatePick'
+import type { CandidateDirectPickResult } from '../store/candidateDirectPick'
 
 /** 候选工具（S3）用到的唯一写口/读口；由 `wirePostBoard` 在打开帖子库后接线。 */
 export type CandidateToolPort = Readonly<{
@@ -30,10 +31,12 @@ export type CandidateToolPort = Readonly<{
   pickableCandidates: (pickPass: string) => CandidatePickableResult
   /** S4：校验 + 消耗 pass + 逐条 CAS pooled→picked。 */
   pickCandidates: (input: CandidatePickMoveInput) => CandidatePickMoveResult
+  /** §9.12：候选卡右键用户点名直起单（不读不写 pickPass）。 */
+  pickCandidateDirect: (input: Readonly<{ candidateId: string }>) => CandidateDirectPickResult
   attachPickedPost: (input: Readonly<{ postId: string; candidateIds: readonly string[] }>) => number
   openPostForCandidate: (input: Readonly<{ id: string; originRef: string }>) => 'opened' | 'existing'
   releasePickedCandidatesByPost: (postId: string) => number
-  rollbackPick: (input: Readonly<{ pass: string; candidateIds: readonly string[] }>) => number
+  rollbackPick: (input: Readonly<{ pass?: string; candidateIds: readonly string[] }>) => number
   closePostWithoutPublish: (input: Readonly<{ postId: string; state: 'discarded' }>) => 'updated' | 'absent'
 }>
 
@@ -73,6 +76,7 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
     gateStateOf: (candidateId) => port.gateStateOf(candidateId),
     pickableCandidates: (pickPass) => port.pickableCandidates(pickPass),
     pickCandidates: (input) => port.pickCandidates(input),
+    pickCandidateDirect: (input) => port.pickCandidateDirect(input),
     attachPickedPost: (input) => port.attachPickedPost(input),
     openPostForCandidate: (input) => port.openPostForCandidate(input),
     releasePickedCandidatesByPost: (postId) => port.releasePickedCandidatesByPost(postId),

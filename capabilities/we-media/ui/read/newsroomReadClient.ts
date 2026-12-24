@@ -26,6 +26,14 @@ export const NEWSROOM_ACTOR_KEYS = Object.freeze([
 
 export const NEWSROOM_WORKLOG_LIMIT = 20
 
+export type CandidateDirectStartCode = 'started' | 'gone' | 'expired' | 'unusable' | 'failed' | 'not-wired'
+
+export type CandidateDirectStartResult = Readonly<{
+  ok: boolean
+  code: CandidateDirectStartCode
+  detail?: string
+}>
+
 export type NewsroomReadClient = Readonly<{
   listBoard: () => Promise<PostBoardListResult>
   postDetail: (postId: string) => Promise<PostRunSource | null>
@@ -36,6 +44,8 @@ export type NewsroomReadClient = Readonly<{
   listWorkLogs?: (language: 'zh-CN' | 'en-US') => Promise<NewsroomWorkLogRead>
   /** 帖子详情抽屉：取某单完整生成记录并按界面语言批量解析产品文案。 */
   postGenDetail?: PostGenDetailClient
+  /** 候选卡右键「生成帖子」：只调用 preload 的 postGenerationCandidate(candidateId)。 */
+  postGenerationCandidate?: (candidateId: string) => Promise<CandidateDirectStartResult>
   /**
    * 订阅殿的新增/活动事件（真实事件源是 `window.platform.agentHall.onAppended/onActivity`）；
    * 只当「可能有变化」的信号，载荷不解析；防抖与重读由调用方（useNewsroomReads）做。
@@ -266,7 +276,37 @@ export type NewsroomReadDeps = Readonly<{
   events?: (handler: () => void) => () => void
   /** 用例注入：帖子详情抽屉读口；不传走 window.platform.agentHall.detail/copy。 */
   postGenDetail?: PostGenDetailClient
+  /** 用例注入：候选卡右键直起单入口；不传走 window.platform.dsh.postGenerationCandidate。 */
+  postGenerationCandidate?: (candidateId: string) => Promise<CandidateDirectStartResult>
 }>
+
+const DIRECT_CODES: readonly CandidateDirectStartCode[] = ['started', 'gone', 'expired', 'unusable', 'failed', 'not-wired']
+
+function defaultPostGenerationCandidate(candidateId: string): Promise<CandidateDirectStartResult> {
+  const scope = globalThis as {
+    window?: { platform?: { dsh?: { postGenerationCandidate?: (id: string) => Promise<unknown> } } }
+  }
+  const bridge = scope.window?.platform?.dsh?.postGenerationCandidate
+  if (typeof bridge !== 'function') {
+    return Promise.resolve({ ok: false, code: 'not-wired', detail: 'bridge-missing' })
+  }
+  try {
+    return Promise.resolve(bridge(candidateId)).then((raw) => {
+      const record = raw !== null && typeof raw === 'object' ? raw as Record<string, unknown> : {}
+      const rawCode = typeof record.code === 'string' ? record.code : ''
+      const code = DIRECT_CODES.includes(rawCode as CandidateDirectStartCode)
+        ? rawCode as CandidateDirectStartCode
+        : 'failed'
+      return {
+        ok: code === 'started',
+        code,
+        ...(typeof record.detail === 'string' ? { detail: record.detail } : {})
+      }
+    })
+  } catch {
+    return Promise.resolve({ ok: false, code: 'failed' })
+  }
+}
 
 function subscribeHallEvents(handler: () => void): () => void {
   const scope = globalThis as { window?: { platform?: { agentHall?: unknown } } }
@@ -306,6 +346,7 @@ export function createNewsroomReadClient(deps: NewsroomReadDeps = {}): NewsroomR
       return readWorkLog(host, language)
     },
     subscribeEvents: deps.events ?? subscribeHallEvents,
-    postGenDetail: deps.postGenDetail ?? createPostGenDetailClient()
+    postGenDetail: deps.postGenDetail ?? createPostGenDetailClient(),
+    postGenerationCandidate: deps.postGenerationCandidate ?? defaultPostGenerationCandidate
   })
 }

@@ -53,6 +53,7 @@ import {
   type CandidatePickMoveResult,
   type CandidatePickableResult
 } from './candidatePick'
+import { pickCandidateDirect, type CandidateDirectPickResult } from './candidateDirectPick'
 import { openPostRow, setPostStateRow } from './publishBoardOpenedPost'
 
 /** 候选两池/详情/写口/初读作业共用的帖子库端口（与发帖三表同一连接、同一服务时钟）。 */
@@ -101,6 +102,8 @@ export type CandidateStorePort = Readonly<{
   pickableCandidates: (pickPass: string) => CandidatePickableResult
   /** S4 挑选：校验 + 消耗 pass + 逐条 CAS pooled→picked（同一事务）。 */
   pickCandidates: (input: CandidatePickMoveInput) => CandidatePickMoveResult
+  /** §9.12 候选卡右键用户点名直起单：不读不写 pickPass，CAS pooled+writable+未过期→picked。 */
+  pickCandidateDirect: (input: Readonly<{ candidateId: string }>) => CandidateDirectPickResult
   /** 起单成功后关联候选到 picked_post_id（开单行由调用方另开）。 */
   attachPickedPost: (input: Readonly<{ postId: string; candidateIds: readonly string[] }>) => number
   /** 候选来源订单开单行：originKind='candidate'、originRef=主素材候选 id。 */
@@ -110,7 +113,7 @@ export type CandidateStorePort = Readonly<{
   /** 成帖前结束：未过期回 pooled、已过期 expired；used/非 picked 不动。 */
   releasePickedCandidatesByPost: (postId: string) => number
   /** 起单失败补偿：候选回 pooled、pass 恢复未用。 */
-  rollbackPick: (input: Readonly<{ pass: string; candidateIds: readonly string[] }>) => number
+  rollbackPick: (input: Readonly<{ pass?: string; candidateIds: readonly string[] }>) => number
   /** 成帖前结束/重启孤儿：把在编订单行移出 drafting（published 行不会被倒退）。 */
   closePostWithoutPublish: (input: Readonly<{ postId: string; state: 'discarded' }>) => 'updated' | 'absent'
 }>
@@ -144,6 +147,7 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
     invalidatePickPass: (pass) => invalidatePickPass(database, pass, now()),
     pickableCandidates: (pickPass) => listPickableCandidates(database, pickPass, now()),
     pickCandidates: (input) => pickCandidates(database, input, now()),
+    pickCandidateDirect: (input) => pickCandidateDirect(database, input, now()),
     attachPickedPost: (input) => attachPickedPost(database, input.postId, input.candidateIds, now()),
     openPostForCandidate: (input) => openPostRow(database, { id: input.id, at: now(), originRef: input.originRef, originKind: 'candidate' }),
     markCandidatesUsedByPost: (postId) => markCandidatesUsedByPost(database, postId, now()),

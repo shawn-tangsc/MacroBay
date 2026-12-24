@@ -4,7 +4,10 @@ import type { JobRuntime } from '@platform/jobs'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 import { setPostCandidateToolPorts } from '@platform/desktop/main/mcp/tools/postCandidateTools'
-import { setPostCandidatePickRequest } from '@platform/ai/agent/frameworks/dsh/registerDshIpc'
+import {
+  setPostCandidateDirectStart,
+  setPostCandidatePickRequest
+} from '@platform/ai/agent/frameworks/dsh/registerDshIpc'
 
 import type { PostNewsReadPort } from '../contracts/newsPort'
 import {
@@ -17,6 +20,7 @@ import { registerPostRunSourceIpc } from '../ipc/postRunSourceIpc'
 import { applyCandidateJobSchedules } from '../candidates/candidateJobSchedule'
 import { wireCandidateToolPorts } from '../candidates/wireCandidateTools'
 import { createCandidatePickRequest } from '../candidates/candidatePickRequest'
+import { createCandidateDirectStart } from '../candidates/candidateDirectStart'
 import { wirePostGenerationStack } from './wirePostGenerationStack'
 import { wirePostAskBotWorkflow } from './wirePostAskBotWorkflow'
 
@@ -47,6 +51,7 @@ function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
   if (ports === undefined) {
     setPostCandidateToolPorts(null)
     setPostCandidatePickRequest(undefined)
+    setPostCandidateDirectStart(undefined)
     return
   }
   const withLog = ports.log === undefined ? {} : { log: ports.log }
@@ -68,6 +73,7 @@ function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
   // 平台候选工具外壳（postCandidateTools）只做 schema/转发；handler 在这里接上，否则一直回「未接线」。
   wireCandidateToolPorts()
   setPostCandidatePickRequest(createCandidatePickRequest())
+  setPostCandidateDirectStart(createCandidateDirectStart())
 }
 
 /**

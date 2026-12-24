@@ -28,6 +28,27 @@ export function setPostCandidatePickRequest(next: PostCandidatePickRequest | und
   pickRequest = next
 }
 
+/**
+ * 候选卡右键「生成帖子」的用户点名直起单端口（§9.12；与按钮五语义分开，不复用 pickRequest）。
+ * 固定码：started / gone / expired / unusable / failed / not-wired；ok 仅 started 为 true。
+ */
+export const POST_CANDIDATE_DIRECT_CODES = Object.freeze([
+  'started', 'gone', 'expired', 'unusable', 'failed', 'not-wired'
+] as const)
+export type PostCandidateDirectCode = typeof POST_CANDIDATE_DIRECT_CODES[number]
+export type PostCandidateDirectStartResult = Readonly<{
+  ok: boolean
+  code: PostCandidateDirectCode
+  detail?: string
+}>
+export type PostCandidateDirectStart = (candidateId: string) => Promise<PostCandidateDirectStartResult>
+
+let directStart: PostCandidateDirectStart | undefined
+
+export function setPostCandidateDirectStart(next: PostCandidateDirectStart | undefined): void {
+  directStart = next
+}
+
 export function registerDshIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
   input: {
@@ -56,6 +77,33 @@ export function registerDshIpc(
         ok: false,
         code: 'failed',
         detail: error instanceof Error ? error.message : String(error),
+      }
+    }
+  })
+
+  // 候选卡右键「生成帖子」：用户点名该候选直接起单；固定语义码，不混按钮五语义。
+  ipcMain.handle(IpcChannels.agentPostGenerationCandidate, async (event, raw) => {
+    assertMainWindow(event)
+    const record = raw !== null && typeof raw === 'object' && !Array.isArray(raw)
+      ? raw as Record<string, unknown>
+      : undefined
+    const candidateId = typeof record?.candidateId === 'string' ? record.candidateId.trim() : ''
+    if (candidateId === '') return { ok: false, code: 'failed', detail: 'candidateId' }
+    const start = directStart
+    if (start === undefined) return { ok: false, code: 'not-wired', detail: '生成帖子未接线' }
+    try {
+      const result = await start(candidateId)
+      const code = POST_CANDIDATE_DIRECT_CODES.includes(result.code) ? result.code : 'failed'
+      return {
+        ok: code === 'started',
+        code,
+        ...(result.detail === undefined ? {} : { detail: result.detail })
+      }
+    } catch (error) {
+      return {
+        ok: false,
+        code: 'failed',
+        detail: error instanceof Error ? error.message : String(error)
       }
     }
   })

@@ -319,6 +319,8 @@ export const IpcChannels = {
   agentWindowRetry: 'platform:agent-window-retry',
   /** 殿里「生成帖子」按钮：从新闻库捞一条素材，走群任务运行时让巳蛇那条线出一帖（2026-12-13）。 */
   agentPostGeneration: 'platform:agent-post-generation',
+  /** 候选卡右键「生成帖子」：用户点名一条候选直接起单（§9.12；与按钮通道分开）。 */
+  agentPostGenerationCandidate: 'platform:agent-post-generation-candidate',
   /** 花名册（智能体角色）：列出现状 / 预览重置代价 / 重置单只 / 应用清单差异。 */
   agentRolesList: 'platform:agent-roles-list',
   agentRolesApply: 'platform:agent-roles-apply',

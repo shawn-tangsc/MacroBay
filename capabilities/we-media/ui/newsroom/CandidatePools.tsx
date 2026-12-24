@@ -1,9 +1,12 @@
-import type { ReactElement } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactElement } from 'react'
 
+import { ContextMenu, type MenuAnchor } from '@platform/ui/components/menu'
 import { LoadingState } from '@platform/ui/components/loading'
 import { StateView } from '@platform/ui/components/state'
+import { useToast } from '@platform/ui/components/toast'
 
 import type { CandidateBoardRow } from '../../contracts/candidate'
+import type { CandidateDirectStartResult } from '../read/newsroomReadClient'
 import {
   candidateChannelOf,
   lifeText,
@@ -25,16 +28,52 @@ export type CandidatePoolsProps = Readonly<{
   onSelectReal: (pool: NewsroomPoolKind, index: number, id: string) => void
   onRetry: (pool: NewsroomPoolKind) => void
   resolveText: NewsroomResolveText
+  /** §9.12 候选卡右键「生成帖子」直起单。 */
+  onStartCandidate: (candidateId: string) => Promise<CandidateDirectStartResult>
+  onRefreshCandidatePools: () => void
+  onRefreshNewsroomAfterStart: () => void
 }>
+
+type MenuTarget = Readonly<{
+  pool: NewsroomPoolKind
+  candidateId: string
+  index: number
+  anchor: MenuAnchor
+  triggerEl: HTMLElement
+}>
+
+type PendingFocus = Readonly<{ pool: NewsroomPoolKind; candidateId: string; index: number }>
+
+function topBarGenerationButtonOf(): HTMLElement | null {
+  if (typeof document === 'undefined') return null
+  return document.querySelector<HTMLElement>('.we-newsroom .pills .ant-btn, .we-nr-top .pills .ant-btn')
+}
+
+function cardButtonOf(pool: NewsroomPoolKind, index: number): HTMLElement | null {
+  if (typeof document === 'undefined') return null
+  return document.querySelector<HTMLElement>(`button.cand[data-pool="${pool}"][data-i="${index}"]`)
+}
 
 function RealCards(props: Readonly<{
   pool: NewsroomPoolKind
   items: readonly CandidateBoardRow[]
   selection: NewsroomSelection
+  pendingId: string | null
   onSelectReal: (pool: NewsroomPoolKind, index: number, id: string) => void
+  onOpenMenu: (pool: NewsroomPoolKind, candidateId: string, index: number, anchor: MenuAnchor, triggerEl: HTMLElement) => void
   resolveText: NewsroomResolveText
 }>): ReactElement {
-  const { pool, items, selection, onSelectReal, resolveText: t } = props
+  const { pool, items, selection, pendingId, onSelectReal, onOpenMenu, resolveText: t } = props
+  const openFromPoint = (event: MouseEvent<HTMLButtonElement>, candidateId: string, index: number): void => {
+    event.preventDefault()
+    onOpenMenu(pool, candidateId, index, { x: event.clientX, y: event.clientY }, event.currentTarget)
+  }
+  const openFromKeyboard = (event: KeyboardEvent<HTMLButtonElement>, candidateId: string, index: number): void => {
+    if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
+    event.preventDefault()
+    const rect = event.currentTarget.getBoundingClientRect()
+    onOpenMenu(pool, candidateId, index, { x: rect.left, y: rect.bottom + 4 }, event.currentTarget)
+  }
   return (
     <>
       {items.map((row, index) => {
@@ -49,9 +88,12 @@ function RealCards(props: Readonly<{
             type="button"
             className={`cand${active ? ' active' : ''}`}
             aria-pressed={active}
+            aria-busy={pendingId === row.id ? true : undefined}
             data-pool={pool}
             data-i={index}
             onClick={() => { onSelectReal(pool, index, row.id) }}
+            onContextMenu={(event) => { openFromPoint(event, row.id, index) }}
+            onKeyDown={(event) => { openFromKeyboard(event, row.id, index) }}
           >
             <div className="cand-top">
               <span className="cand-no">{poolNumberText(pool, index, t)}</span>
@@ -81,11 +123,13 @@ function Panel(props: Readonly<{
   pool: NewsroomPoolKind
   state: CandidatePoolState
   selection: NewsroomSelection
+  pendingId: string | null
   onSelectReal: (pool: NewsroomPoolKind, index: number, id: string) => void
+  onOpenMenu: (pool: NewsroomPoolKind, candidateId: string, index: number, anchor: MenuAnchor, triggerEl: HTMLElement) => void
   onRetry: (pool: NewsroomPoolKind) => void
   resolveText: NewsroomResolveText
 }>): ReactElement {
-  const { pool, state, selection, onSelectReal, onRetry, resolveText: t } = props
+  const { pool, state, selection, pendingId, onSelectReal, onOpenMenu, onRetry, resolveText: t } = props
   const isMaterial = pool === 'material'
   const title = t(newsroomKey(isMaterial ? 'pool.materialTitle' : 'pool.viewTitle'))
   const sub = t(newsroomKey(isMaterial ? 'pool.materialSub' : 'pool.viewSub'))
@@ -136,20 +180,196 @@ function Panel(props: Readonly<{
             />
           )
         ) : (
-          <RealCards pool={pool} items={state.items} selection={selection} onSelectReal={onSelectReal} resolveText={t} />
+          <RealCards
+            pool={pool}
+            items={state.items}
+            selection={selection}
+            pendingId={pendingId}
+            onSelectReal={onSelectReal}
+            onOpenMenu={onOpenMenu}
+            resolveText={t}
+          />
         )}
       </div>
     </div>
   )
 }
 
-/** 候选两池（S2 起只读真实数据；加载/空/读不到三态，空态用平台 StateView empty）。 */
+/** 候选两池（真实数据只读 + 候选卡右键「生成帖子」§9.12）。 */
 export function CandidatePools(props: CandidatePoolsProps): ReactElement {
-  const { material, view, selection, onSelectReal, onRetry, resolveText } = props
+  const {
+    material, view, selection, onSelectReal, onRetry, resolveText: t,
+    onStartCandidate, onRefreshCandidatePools, onRefreshNewsroomAfterStart
+  } = props
+  const toast = useToast()
+  const [menu, setMenu] = useState<MenuTarget | null>(null)
+  const [pendingId, setPendingId] = useState<string | null>(null)
+  const pendingRef = useRef<string | null>(null)
+  const pendingFocusRef = useRef<PendingFocus | null>(null)
+
+  const closeMenu = useCallback((): void => {
+    const target = menu
+    if (target === null) return
+    setMenu(null)
+    const active = document.activeElement
+    const menuEl = document.querySelector('[data-context-menu]')
+    const focusInMenu = active instanceof HTMLElement && menuEl !== null && menuEl.contains(active)
+    if (focusInMenu || active === null || active === document.body) {
+      if (target.triggerEl.isConnected) target.triggerEl.focus({ preventScroll: true })
+      else topBarGenerationButtonOf()?.focus({ preventScroll: true })
+    }
+  }, [menu])
+
+  const runDirect = useCallback(async (
+    candidateId: string,
+    pool: NewsroomPoolKind,
+    index: number
+  ): Promise<void> => {
+    if (pendingRef.current !== null) return
+    pendingRef.current = candidateId
+    setPendingId(candidateId)
+    let result: CandidateDirectStartResult
+    try {
+      result = await onStartCandidate(candidateId)
+    } catch {
+      result = { ok: false, code: 'failed' }
+    }
+    if (pendingRef.current === candidateId) {
+      pendingRef.current = null
+      setPendingId(null)
+    }
+    const code = result.code
+    const retry = {
+      labelKey: newsroomKey('action.retry'),
+      onSelect: () => { void runDirect(candidateId, pool, index) }
+    }
+    if (code === 'started') {
+      toast.success({ titleKey: newsroomKey('candMenu.started'), resolveText: t })
+      pendingFocusRef.current = { pool, candidateId, index }
+      onRefreshNewsroomAfterStart()
+      return
+    }
+    if (code === 'gone') {
+      toast.info({ titleKey: newsroomKey('candMenu.picked'), resolveText: t })
+      pendingFocusRef.current = { pool, candidateId, index }
+      onRefreshCandidatePools()
+      return
+    }
+    if (code === 'expired') {
+      toast.info({ titleKey: newsroomKey('candMenu.expired'), resolveText: t })
+      pendingFocusRef.current = { pool, candidateId, index }
+      onRefreshCandidatePools()
+      return
+    }
+    if (code === 'unusable') {
+      toast.info({ titleKey: newsroomKey('candMenu.unusable'), resolveText: t })
+      return
+    }
+    if (code === 'not-wired') {
+      toast.danger({ titleKey: newsroomKey('candMenu.notWired'), resolveText: t, action: retry })
+      return
+    }
+    toast.danger({ titleKey: newsroomKey('candMenu.failed'), resolveText: t, action: retry })
+  }, [onRefreshCandidatePools, onRefreshNewsroomAfterStart, onStartCandidate, t, toast])
+
+  // 刷新后目标离池：把焦点移到同池同位置下一张 → 上一张 → 另一池首张 → 顶栏生成帖子按钮。
+  useEffect(() => {
+    const pending = pendingFocusRef.current
+    if (pending === null) return
+    const poolState = pending.pool === 'material' ? material : view
+    if (poolState.state === 'loading') return
+    if (poolState.state === 'error') {
+      pendingFocusRef.current = null
+      topBarGenerationButtonOf()?.focus({ preventScroll: true })
+      return
+    }
+    if (poolState.items.some((item) => item.id === pending.candidateId)) return
+    pendingFocusRef.current = null
+    const nextIndex = poolState.items[pending.index] !== undefined
+      ? pending.index
+      : (pending.index - 1 >= 0 && poolState.items[pending.index - 1] !== undefined ? pending.index - 1 : undefined)
+    if (nextIndex !== undefined) {
+      cardButtonOf(pending.pool, nextIndex)?.focus({ preventScroll: true })
+      return
+    }
+    const otherPool: NewsroomPoolKind = pending.pool === 'material' ? 'view' : 'material'
+    const otherState = otherPool === 'material' ? material : view
+    if (otherState.state === 'real' && otherState.items.length > 0) {
+      cardButtonOf(otherPool, 0)?.focus({ preventScroll: true })
+      return
+    }
+    topBarGenerationButtonOf()?.focus({ preventScroll: true })
+  }, [material, view])
+
+  // 打开期间滚动即关，不留在旧坐标。
+  useEffect(() => {
+    if (menu === null) return undefined
+    const onScroll = (): void => { closeMenu() }
+    window.addEventListener('scroll', onScroll, true)
+    document.addEventListener('scroll', onScroll, true)
+    return () => {
+      window.removeEventListener('scroll', onScroll, true)
+      document.removeEventListener('scroll', onScroll, true)
+    }
+  }, [menu, closeMenu])
+
+  // 刷新后目标不在同池（或读不到）即关，不悬空指着已消失的卡。
+  useEffect(() => {
+    if (menu === null) return
+    const state = menu.pool === 'material' ? material : view
+    if (state.state === 'loading') return
+    if (state.state === 'error' || !state.items.some((item) => item.id === menu.candidateId)) closeMenu()
+  }, [material, view, menu, closeMenu])
+
+  const openMenu = useCallback((
+    pool: NewsroomPoolKind,
+    candidateId: string,
+    index: number,
+    anchor: MenuAnchor,
+    triggerEl: HTMLElement
+  ): void => {
+    setMenu({ pool, candidateId, index, anchor, triggerEl })
+  }, [])
+
+  const menuPending = menu !== null && pendingId === menu.candidateId
   return (
     <div className="cand-row">
-      <Panel pool="material" state={material} selection={selection} onSelectReal={onSelectReal} onRetry={onRetry} resolveText={resolveText} />
-      <Panel pool="view" state={view} selection={selection} onSelectReal={onSelectReal} onRetry={onRetry} resolveText={resolveText} />
+      <Panel
+        pool="material"
+        state={material}
+        selection={selection}
+        pendingId={pendingId}
+        onSelectReal={onSelectReal}
+        onOpenMenu={openMenu}
+        onRetry={onRetry}
+        resolveText={t}
+      />
+      <Panel
+        pool="view"
+        state={view}
+        selection={selection}
+        pendingId={pendingId}
+        onSelectReal={onSelectReal}
+        onOpenMenu={openMenu}
+        onRetry={onRetry}
+        resolveText={t}
+      />
+      <ContextMenu
+        open={menu !== null}
+        anchor={menu?.anchor ?? null}
+        items={[{
+          key: 'generate',
+          labelKey: newsroomKey('candMenu.generate'),
+          ...(menuPending ? { disabled: true } : {})
+        }]}
+        ariaLabelKey={newsroomKey('candMenu.aria')}
+        onSelect={(key) => {
+          if (key !== 'generate' || menu === null || menuPending) return
+          void runDirect(menu.candidateId, menu.pool, menu.index)
+        }}
+        onClose={closeMenu}
+        resolveText={(key) => t(key)}
+      />
     </div>
   )
 }
