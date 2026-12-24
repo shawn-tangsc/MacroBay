@@ -70,6 +70,7 @@ describe('戌狗最近分析结论读口', () => {
     expect(await readDogDetailLatestAnalysis({ host })).toEqual({
       state: 'ready',
       conclusion: {
+        workKey: 'run:new',
         paragraphs: ['新行结论。'],
         triggerReason: '资金费率结算点快评',
         occurredAt: '2026-12-25T05:30:00.000Z',
@@ -81,7 +82,7 @@ describe('戌狗最近分析结论读口', () => {
     const legacy = hostOf([rows[2]!], { 'run:old': detail(['旧行结论。']) })
     expect(await readDogDetailLatestAnalysis({ host: legacy.host })).toMatchObject({
       state: 'ready',
-      conclusion: { paragraphs: ['旧行结论。'] }
+      conclusion: { workKey: 'run:old', paragraphs: ['旧行结论。'] }
     })
     // 只有 detailRef.runId、workKey 不以 run: 开头的行也认（按规格 OR 条件）。
     const byRef = hostOf(
@@ -90,7 +91,7 @@ describe('戌狗最近分析结论读口', () => {
     )
     expect(await readDogDetailLatestAnalysis({ host: byRef.host })).toMatchObject({
       state: 'ready',
-      conclusion: { paragraphs: ['按 runId 认出来的结论。'] }
+      conclusion: { workKey: 'analysis:other', paragraphs: ['按 runId 认出来的结论。'] }
     })
   })
 
@@ -106,6 +107,7 @@ describe('戌狗最近分析结论读口', () => {
     expect(await readDogDetailLatestAnalysis({ host })).toEqual({
       state: 'ready',
       conclusion: {
+        workKey: 'run:new',
         paragraphs: ['第一段', '第二段', '第三段', '第四段'],
         triggerReason: '资金费率结算点快评',
         occurredAt: '2026-12-25T05:30:00.000Z',
@@ -129,6 +131,7 @@ describe('戌狗最近分析结论读口', () => {
     expect(await readDogDetailLatestAnalysis({ host: withPrevious.host })).toEqual({
       state: 'ready',
       conclusion: {
+        workKey: 'run:prev',
         paragraphs: ['上一条结论'],
         triggerReason: '资金费率结算点快评',
         occurredAt: '2026-12-25T05:30:00.000Z',
@@ -152,6 +155,7 @@ describe('戌狗最近分析结论读口', () => {
     expect(await readDogDetailLatestAnalysis({ host: withPrevious.host })).toEqual({
       state: 'ready',
       conclusion: {
+        workKey: 'run:prev',
         paragraphs: ['上一条结论'],
         triggerReason: '资金费率结算点快评',
         occurredAt: '2026-12-25T05:30:00.000Z',

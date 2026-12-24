@@ -416,7 +416,6 @@ export const derivativesTextZh = {
     heatBandLow: '≤{value}',
     heatBandMid: '{low}–{high}',
     heatBandHigh: '≥{value}',
-    barsCaption: '最高 {value} / 桶 · 共 {count} 桶 · {from} → {to}',
     chartOiAria: '持仓名义额：所选窗口内的 BTC 与 ETH 两条曲线',
     chartFundingAria: '资金费率 · 8h：所选窗口内的 BTC 与 ETH 结算点柱',
     chartMapAria: '清算地图：按价位分布的估算清算金额、多空累计线与现价',
@@ -426,7 +425,8 @@ export const derivativesTextZh = {
     loading: '正在读取…',
     latestAnalysis: {
       title: '最近分析结论',
-      latestFailed: '最近一次运行失败'
+      latestFailed: '最近一次运行失败',
+      openDetail: '打开这条分析记录的详情'
     },
     worklog: {
       title: '工作记录',

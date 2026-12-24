@@ -393,7 +393,6 @@ export const derivativesTextEn = {
     heatBandLow: '≤{value}',
     heatBandMid: '{low}–{high}',
     heatBandHigh: '≥{value}',
-    barsCaption: 'Peak {value} / bucket · {count} buckets · {from} → {to}',
     chartOiAria: 'Open interest: BTC and ETH notional curves over the selected window',
     chartFundingAria: 'Funding rate 8h: BTC and ETH settlement bars over the selected window',
     chartMapAria: 'Liquidation map: estimated liquidation notional by price level with cumulative long and short curves and the current price',
@@ -403,7 +402,8 @@ export const derivativesTextEn = {
     loading: 'Loading…',
     latestAnalysis: {
       title: 'Latest analysis conclusion',
-      latestFailed: 'Latest run failed'
+      latestFailed: 'Latest run failed',
+      openDetail: "Open this analysis record's details"
     },
     worklog: {
       title: 'Work log',

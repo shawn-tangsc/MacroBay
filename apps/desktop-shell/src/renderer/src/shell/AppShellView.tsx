@@ -13,6 +13,7 @@ import type { PlatformText } from '../i18n/platformText'
 import type { BuiltInPageMounts, createBuiltInPageAdapters } from './workspace/builtInPageAdapters'
 import { HomeLiveMount } from './home/HomeLiveMount'
 import { CapabilitySurfaceHost } from './agent-hall/CapabilitySurfaceHost'
+import { HallTaskDetailHost } from './agent-hall/HallTaskDetailHost'
 import { useCapabilitySurfaceHost } from './agent-hall/useCapabilitySurfaceHost'
 import { hiddenCapabilityRoutesOf, homeCapabilityEntryOf } from './home/homeCapabilityEntry'
 import { useHomeReturnFocus } from './home/useHomeReturnFocus'
@@ -476,6 +477,8 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
         language={settings.language}
         onClose={closeCapabilitySurface}
       />
+      {/* 殿详情抽屉的常驻宿主：能力包/产品页经 openHallTaskDetail 打开既有 TaskDetailDrawer。 */}
+      <HallTaskDetailHost language={settings.language} />
       </div>
       </ShellLanguageProvider>
       </ShellTimeZoneProvider>

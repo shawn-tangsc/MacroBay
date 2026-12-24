@@ -15,6 +15,8 @@ export type DogDetailLatestAnalysisStatus =
   | 'queued' | 'running' | 'succeeded' | 'failed' | 'stopped' | 'skipped' | 'refused' | 'unknown'
 
 export type DogDetailLatestAnalysisConclusion = Readonly<{
+  /** 当前展示的这条分析记录（打开殿详情抽屉用）；保留上一条时是上一条的 workKey。 */
+  workKey: string
   paragraphs: readonly string[]
   triggerReason?: string
   occurredAt: string
@@ -122,6 +124,7 @@ async function previousReadable(
     if (paragraphs.length === 0) continue
     const triggerReason = triggerReasonOf(detail)
     return Object.freeze({
+      workKey: row.workKey,
       paragraphs: Object.freeze(paragraphs),
       ...(triggerReason === undefined ? {} : { triggerReason }),
       occurredAt: row.occurredAt,
@@ -189,6 +192,7 @@ export async function readDogDetailLatestAnalysis(input: Readonly<{
       return Object.freeze({
         state: 'ready' as const,
         conclusion: Object.freeze({
+          workKey: latest.workKey,
           paragraphs: Object.freeze(paragraphs),
           ...(triggerReason === undefined ? {} : { triggerReason }),
           occurredAt: latest.occurredAt,

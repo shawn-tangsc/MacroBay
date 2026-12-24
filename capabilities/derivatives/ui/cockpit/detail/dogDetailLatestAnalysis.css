@@ -13,17 +13,41 @@
   padding: 8px 14px 10px;
 }
 
+/* 正文区（含底部来源/状态行）是唯一可交互入口：原生按钮，不新增图标/文字。 */
 .zd-root #m-latest .la-body {
   flex: 1 1 auto;
   min-height: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: block;
   overflow-y: auto;
-  padding: 8px 14px 0;
   scrollbar-width: thin;
   scrollbar-color: var(--zd-c48) transparent;
 }
 
-.zd-root #m-latest .la-body p {
-  margin: 0;
+.zd-root #m-latest .la-body:hover {
+  background: var(--zd-c9);
+}
+
+.zd-root #m-latest .la-body:focus-visible {
+  outline: 2px solid var(--zd-focus);
+  outline-offset: -2px;
+}
+
+.zd-root #m-latest .la-paragraphs {
+  display: block;
+  padding: 8px 14px 0;
+}
+
+.zd-root #m-latest .la-paragraph {
+  display: block;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: var(--zd-fs-12);
@@ -32,13 +56,12 @@
   color: var(--zd-text);
 }
 
-.zd-root #m-latest .la-body p + p {
+.zd-root #m-latest .la-paragraph + .la-paragraph {
   margin-top: 6px;
 }
 
 .zd-root #m-latest .la-footer {
-  flex: none;
-  margin: 0;
+  display: block;
   padding: 6px 14px 10px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

@@ -4,6 +4,7 @@ import type { CardStatusLightTone } from '@platform/ui/components/card-status-li
 import { LoadingState } from '@platform/ui/components/loading'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
+import { openHallTaskDetail } from '@platform/agent-hall/desktop/taskDetailOpener'
 
 import { useDerivativesText } from '../../../i18n'
 import { useDogDetailLatestAnalysis } from '../../read/useDogDetailLatestAnalysis'
@@ -128,16 +129,28 @@ export function DogDetailLatestAnalysis(): React.JSX.Element {
       const stale = conclusion.running || conclusion.latestFailed
       tone = stale ? 'warn' : 'ok'
       meta = formatTime(conclusion.occurredAt, 'minute')
-      body = (
-        <div className="la-body">
-          {conclusion.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
-        </div>
-      )
       const parts = [
         conclusion.triggerReason === undefined ? '' : resolve('doghall.triggerLine', { reason: conclusion.triggerReason }),
         conclusion.running ? resolve('doghall.running') : conclusion.latestFailed ? resolve('dogDetail.latestAnalysis.latestFailed') : ''
       ].filter((part) => part !== '')
-      footer = parts.length === 0 ? undefined : parts.join(' · ')
+      const footerLine = parts.length === 0 ? undefined : parts.join(' · ')
+      // 正文区（含底部来源/状态行）是唯一可交互入口：原生按钮自带 Enter/Space；
+      // 标题区（状态灯 + h2 + 时刻）保持静态，不是按钮。
+      body = (
+        <button
+          type="button"
+          className="la-body"
+          aria-label={resolve('dogDetail.latestAnalysis.openDetail')}
+          aria-haspopup="dialog"
+          onClick={(event) => { openHallTaskDetail(conclusion.workKey, { returnFocusTo: event.currentTarget }) }}
+        >
+          <span className="la-paragraphs">
+            {conclusion.paragraphs.map((paragraph, index) => <span key={index} className="la-paragraph">{paragraph}</span>)}
+          </span>
+          {footerLine === undefined ? null : <span className="la-footer">{footerLine}</span>}
+        </button>
+      )
+      footer = undefined
       break
     }
   }

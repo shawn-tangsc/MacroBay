@@ -7,6 +7,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { subscribeHallTaskDetail } from '@platform/agent-hall/desktop/taskDetailOpener'
 import { DogDetailLatestAnalysis } from './DogDetailLatestAnalysis'
 
 /**
@@ -72,11 +73,35 @@ describe('戌狗详情「最近分析结论」卡', () => {
     expect(heads).toHaveLength(1)
     expect(heads[0]!.textContent).toContain('最近分析结论')
     expect(panel.querySelector('.panel-h .meta')?.textContent).toContain('2026-12-25 05:30')
-    expect([...panel.querySelectorAll('.la-body p')].map((p) => p.textContent)).toEqual(['第一段结论。', '第二段结论。'])
+    expect([...panel.querySelectorAll('.la-body .la-paragraph')].map((p) => p.textContent)).toEqual(['第一段结论。', '第二段结论。'])
     expect(panel.querySelector('.la-footer')?.textContent).toBe('触发来源：资金费率结算点快评')
     expect(panel.querySelector('[data-card-status-light]')?.getAttribute('data-card-status-light')).toBe('ok')
-    // 卡内只有正文与底部一行，没有按钮/图标/说明句。
-    expect(panel.querySelectorAll('button')).toHaveLength(0)
+    // 正文区是唯一可交互入口：原生 button，带可访问名与 aria-haspopup；标题区不是按钮。
+    const buttons = panel.querySelectorAll('button')
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0]!.className).toContain('la-body')
+    expect(buttons[0]!.getAttribute('type')).toBe('button')
+    expect(buttons[0]!.getAttribute('aria-label')).toBe('打开这条分析记录的详情')
+    expect(buttons[0]!.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(buttons[0]!.contains(heads[0]!)).toBe(false)
+    expect(panel.querySelector('.la-footer')?.closest('button')).toBe(buttons[0])
+  })
+
+  it('点击正文区打开当前展示记录的殿详情（workKey + 触发点）', async () => {
+    const node = await mount([row('run:new', 'succeeded', '2026-12-25T05:30:00.000Z', 10)], {
+      'run:new': detail(['一段结论。'])
+    })
+    const button = node.querySelector<HTMLButtonElement>('#m-latest .la-body')!
+    const opened: Array<{ workKey: string; returnFocusTo?: HTMLElement | null }> = []
+    const off = subscribeHallTaskDetail((request) => { opened.push(request) })
+    try {
+      await act(async () => { button.click() })
+      expect(opened).toHaveLength(1)
+      expect(opened[0]!.workKey).toBe('run:new')
+      expect(opened[0]!.returnFocusTo).toBe(button)
+    } finally {
+      off()
+    }
   })
 
   it('没有 triggerReason：整行不画，不印空标签', async () => {
@@ -99,6 +124,15 @@ describe('戌狗详情「最近分析结论」卡', () => {
     expect(panel.querySelector('.la-body')?.textContent).toContain('上一条结论。')
     expect(panel.querySelector('.la-footer')?.textContent).toBe('触发来源：资金费率结算点快评 · 分析进行中…')
     expect(panel.querySelector('[data-card-status-light]')?.getAttribute('data-card-status-light')).toBe('warn')
+    // 打开的是当前展示的上一条记录，不是最新那次运行中的。
+    const opened: string[] = []
+    const off = subscribeHallTaskDetail((request) => { opened.push(request.workKey) })
+    try {
+      await act(async () => { panel.querySelector<HTMLButtonElement>('.la-body')!.click() })
+      expect(opened).toEqual(['run:prev'])
+    } finally {
+      off()
+    }
   })
 
   it('最新一次失败且有上一条：保留上一条 + 状态词「最近一次运行失败」', async () => {
@@ -111,12 +145,21 @@ describe('戌狗详情「最近分析结论」卡', () => {
     )
     expect(node.querySelector('#m-latest .la-footer')?.textContent).toBe('触发来源：资金费率结算点快评 · 最近一次运行失败')
     expect(node.querySelector('#m-latest [data-card-status-light]')?.getAttribute('data-card-status-light')).toBe('warn')
+    const opened: string[] = []
+    const off = subscribeHallTaskDetail((request) => { opened.push(request.workKey) })
+    try {
+      await act(async () => { node.querySelector<HTMLButtonElement>('#m-latest .la-body')!.click() })
+      expect(opened).toEqual(['run:prev'])
+    } finally {
+      off()
+    }
   })
 
   it('运行中且没有上一条：平台 LoadingState（分析进行中…），不显示时刻/底部行', async () => {
     const node = await mount([row('run:run', 'running', '2026-12-25T06:00:00.000Z', 20)], {})
     const panel = node.querySelector('#m-latest')!
     expect(panel.querySelector('.loading-state')?.textContent).toContain('分析进行中…')
+    expect(panel.querySelector('.la-body')).toBeNull()
     expect(panel.querySelector('.panel-h .meta')).toBeNull()
     expect(panel.querySelector('.la-footer')).toBeNull()
     expect(panel.querySelector('[data-card-status-light]')?.getAttribute('data-card-status-light')).toBe('muted')
@@ -128,6 +171,7 @@ describe('戌狗详情「最近分析结论」卡', () => {
     expect(panel.querySelector('.state-view--empty')?.textContent).toContain('还没有分析结论')
     expect(panel.querySelector('.state-view--empty')?.textContent).toContain('下一次触发或资金费率结算点后会出结论')
     expect(panel.querySelector('button')).toBeNull()
+    expect(panel.querySelector('.la-body')).toBeNull()
     expect(panel.querySelector('[data-card-status-light]')?.getAttribute('data-card-status-light')).toBe('muted')
   })
 
