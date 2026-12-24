@@ -20,9 +20,11 @@ import {
   CANDIDATE_EXPIRY_INTERVAL_MS,
   CANDIDATE_SCORE_INTERVAL_MS,
   CANDIDATE_SOURCE_SYNC_INTERVAL_MS,
+  CANDIDATE_TIMELINESS_INTERVAL_MS,
   WE_MEDIA_CANDIDATE_EXPIRY_JOB,
   WE_MEDIA_CANDIDATE_GATE_JOB,
   WE_MEDIA_CANDIDATE_SCORE_JOB,
+  WE_MEDIA_CANDIDATE_TIMELINESS_JOB,
   WE_MEDIA_CANDIDATE_SOURCE_SYNC_JOB
 } from './contracts/candidateJobIds'
 export { weMediaNotificationEvents } from './notifications/events'
@@ -106,6 +108,14 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
       trigger: Object.freeze({ kind: 'interval' as const, intervalMs: CANDIDATE_SCORE_INTERVAL_MS, anchor: 'lastComplete' as const }),
       handler: Object.freeze({ module: './candidates/candidateScoreJob.ts', export: 'handleCandidateScoreJob' }),
       timeoutMs: 60_000
+    }),
+    Object.freeze({
+      id: WE_MEDIA_CANDIDATE_TIMELINESS_JOB,
+      title: Object.freeze({ 'zh-CN': '候选时效复评', 'en-US': 'Candidate timeliness review' }),
+      audience: 'internal' as const,
+      trigger: Object.freeze({ kind: 'interval' as const, intervalMs: CANDIDATE_TIMELINESS_INTERVAL_MS, anchor: 'lastComplete' as const }),
+      handler: Object.freeze({ module: './candidates/candidateTimelinessJob.ts', export: 'handleCandidateTimelinessJob' }),
+      timeoutMs: 60_000
     })
   ]),
   /** 七条身份行与产品角色表同源：`capability.manifest.ts` 是数据入口，产品从这里取。 */
@@ -124,7 +134,8 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
     Object.freeze({ id: 'read_post_candidate', access: 'public' as const }),
     Object.freeze({ id: 'list_post_candidate_context', access: 'public' as const }),
     Object.freeze({ id: 'decide_post_candidate', access: 'public' as const }),
-    Object.freeze({ id: 'score_post_candidates', access: 'public' as const })
+    Object.freeze({ id: 'score_post_candidates', access: 'public' as const }),
+    Object.freeze({ id: 'review_post_candidate_timeliness', access: 'public' as const })
   ]),
   /**
    * 殿里点巳蛇头像打开「巳蛇 · 新闻编辑部」（2026-12-22 23:02 用户改入口：不走左侧主菜单）。

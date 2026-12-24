@@ -73,6 +73,9 @@ function candidateTableSql(tableName: string): string {
     score_content_hash    text,
     score_version         integer,
     score_origin          text,
+    timeliness_kind       text,
+    timeliness_anchor_at  integer,
+    timeliness_reviewed_at integer,
     duplicate_of_candidate_id      text,
     supersedes_candidate_id        text,
     superseded_by_candidate_id     text,
@@ -150,6 +153,8 @@ export function createCandidateSchema(database: DatabaseSync): void {
         score_total       integer,
         score_dims_json   text,
         score_timing_until integer,
+        timeliness_kind   text,
+        timeliness_anchor_at integer,
         decided_at        integer not null
       );
       create index if not exists we_media_candidate_decision_candidate
@@ -177,6 +182,7 @@ export function createCandidateSchema(database: DatabaseSync): void {
     `)
     migrateCandidateDedupeColumns(database)
     migrateCandidateScoreColumns(database)
+    migrateCandidateTimelinessColumns(database)
     database.exec('commit')
   } catch (error) {
     database.exec('rollback')
@@ -240,6 +246,36 @@ export function migrateCandidateScoreColumns(database: DatabaseSync): void {
   ])
   database.exec(`
     create table if not exists we_media_candidate_score_batch (
+      batch_id    text primary key,
+      items_json  text not null,
+      created_at  integer not null,
+      expires_at  integer not null,
+      used_at     integer
+    );
+  `)
+}
+
+/** §9.17 旧库原地补时效声明/复评列与一次性复评批次表（只加列/加表，不回填；旧行 null=standard/未复评）。 */
+export function migrateCandidateTimelinessColumns(database: DatabaseSync): void {
+  const addMissing = (table: string, columns: readonly (readonly [string, string])[]): void => {
+    const names = new Set((database.prepare(`pragma table_info(${table})`).all() as ReadonlyArray<Record<string, unknown>>)
+      .map((column) => String(column.name)))
+    if (names.size === 0) return
+    for (const [name, type] of columns) {
+      if (!names.has(name)) database.exec(`alter table ${table} add column ${name} ${type}`)
+    }
+  }
+  addMissing('we_media_candidate', [
+    ['timeliness_kind', 'text'],
+    ['timeliness_anchor_at', 'integer'],
+    ['timeliness_reviewed_at', 'integer']
+  ])
+  addMissing('we_media_candidate_decision', [
+    ['timeliness_kind', 'text'],
+    ['timeliness_anchor_at', 'integer']
+  ])
+  database.exec(`
+    create table if not exists we_media_candidate_timeliness_batch (
       batch_id    text primary key,
       items_json  text not null,
       created_at  integer not null,

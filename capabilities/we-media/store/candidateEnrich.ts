@@ -135,6 +135,7 @@ export function enrichCandidate(
                 score_total = null, score_audience = null, score_hook = null, score_wallet = null,
                 score_timing = null, score_timing_until = null, score_source = null, score_writable = null, scored_at = null,
                 score_content_hash = null, score_version = null, score_origin = null,
+                timeliness_kind = null, timeliness_anchor_at = null, timeliness_reviewed_at = null,
                 status = 'pending_gate', status_reason = null, status_by = null, status_at = null,
                 can_write = 'writable', validity_kind = 'none', validity_hours = null, valid_until = null,
                 validity_reason = null, judged_at = null, expired_at = null,
@@ -161,6 +162,7 @@ export function enrichCandidate(
                 score_total = null, score_audience = null, score_hook = null, score_wallet = null,
                 score_timing = null, score_timing_until = null, score_source = null, score_writable = null, scored_at = null,
                 score_content_hash = null, score_version = null, score_origin = null,
+                timeliness_kind = null, timeliness_anchor_at = null, timeliness_reviewed_at = null,
                 status = 'pending_gate', status_reason = null, status_by = null, status_at = null,
                 can_write = 'writable', validity_kind = 'none', validity_hours = null, valid_until = null,
                 validity_reason = null, judged_at = null, expired_at = null,
@@ -186,7 +188,8 @@ export function enrichCandidate(
             set text = ?, title = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?,
                 score_total = null, score_audience = null, score_hook = null, score_wallet = null,
                 score_timing = null, score_timing_until = null, score_source = null, score_writable = null, scored_at = null,
-                score_content_hash = null, score_version = null, score_origin = null
+                score_content_hash = null, score_version = null, score_origin = null,
+                timeliness_kind = null, timeliness_anchor_at = null, timeliness_reviewed_at = null
           where id = ? and status in ('pending_gate','gate_failed') and picked_post_id is null`
       ).run(nextText, nextTitle, nextSourceLabel, nextEventAt, nextHash, nowMs, row.id)
     } else {

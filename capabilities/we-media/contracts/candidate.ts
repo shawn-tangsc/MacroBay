@@ -46,6 +46,10 @@ export type CandidateScoreDims = Readonly<{
 
 export type CandidateScoreOrigin = 'gate' | 'backfill'
 
+/** §9.17 时效声明：released-actual＝已公布数据实际值（公布时刻起 3 小时硬上限）；standard＝其它。 */
+export const CANDIDATE_TIMELINESS_KINDS = ['released-actual', 'standard'] as const
+export type CandidateTimelinessKind = (typeof CANDIDATE_TIMELINESS_KINDS)[number]
+
 /** §9.16 当前时效档状态（读时折算；供详情/排查/测试，不要求上屏）。 */
 export const CANDIDATE_TIMING_STATES = ['held', 'window-expired', 'off-board', 'unchecked', 'static'] as const
 export type CandidateTimingState = (typeof CANDIDATE_TIMING_STATES)[number]
@@ -157,6 +161,9 @@ export type CandidateDecision = Readonly<{
   scoreDims?: CandidateScoreDims
   /** §9.16 初评/补评给的时效窗口终点（毫秒）；未给为 undefined。 */
   scoreTimingUntil?: number
+  /** §9.17 时效声明快照。 */
+  timelinessKind?: CandidateTimelinessKind
+  timelinessAnchorAt?: number
   decidedAt: number
 }>
 
@@ -207,6 +214,10 @@ export type CandidateDetail = Omit<CandidateBoardRow, 'score'> & Readonly<{
   /** 六维 + 总分（只认 fresh；未评/分数过期时不出现）。 */
   score?: CandidateScore
   scoreFresh: boolean
+  /** §9.17 已声明时效类型、公布/事件时刻、一次性复评时刻（旧行无=standard/未复评）。 */
+  timelinessKind?: CandidateTimelinessKind
+  timelinessAnchorAt?: number
+  timelinessReviewedAt?: number
 }>
 
 export type CandidateDetailResult =

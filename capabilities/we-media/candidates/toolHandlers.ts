@@ -336,6 +336,8 @@ export async function handleDecidePostCandidate(
     ...(duplicateOf === undefined ? {} : { duplicateOf }),
     ...(supersedesId === undefined ? {} : { supersedesId }),
     ...(input.score === undefined ? {} : { score: input.score }),
+    ...(input.timelinessKind === undefined ? {} : { timelinessKind: input.timelinessKind }),
+    ...(input.timelinessAnchorAt === undefined ? {} : { timelinessAnchorAt: input.timelinessAnchorAt }),
     // 工具只放进巳蛇白名单；记录署名固定 zodiac-snake，不由工具入参改。
     decidedBy: 'zodiac-snake'
   })
@@ -385,6 +387,16 @@ export async function handleScorePostCandidates(raw: unknown): Promise<unknown> 
   const port = currentCandidateToolPort()
   if (port === undefined) return Object.freeze({ ok: false, reason: 'candidates-not-wired' })
   return port.scoreCandidatesByBatch({ batchId: scoreBatchId, scores: input.scores })
+}
+
+/** `review_post_candidate_timeliness({ scoreBatchId, verdicts })`（§9.17.5）：一次性时效复评写回。 */
+export async function handleReviewPostCandidateTimeliness(raw: unknown): Promise<unknown> {
+  const input = recordOf(raw)
+  const scoreBatchId = textOf(input.scoreBatchId)
+  if (scoreBatchId === undefined) return toolShapeError('scoreBatchId')
+  const port = currentCandidateToolPort()
+  if (port === undefined) return Object.freeze({ ok: false, reason: 'candidates-not-wired' })
+  return port.reviewCandidatesByBatch({ batchId: scoreBatchId, verdicts: input.verdicts })
 }
 
 /** `list_post_candidate_context`（§9.10.1）：初评（gateSessionId+candidateId）只读同题上下文。 */

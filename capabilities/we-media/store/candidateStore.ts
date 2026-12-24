@@ -66,6 +66,18 @@ import {
   type ScoreBatchCandidate,
   type ScoreBatchResult
 } from './candidateBackfill'
+import {
+  activeTimelinessBatch,
+  createTimelinessBatch,
+  discardTimelinessBatch,
+  hasPendingTimelinessCandidates,
+  pendingTimelinessCandidates,
+  reviewCandidatesByBatch,
+  type ActiveTimelinessBatch,
+  type PendingTimelinessCandidate,
+  type TimelinessBatchCandidate,
+  type TimelinessBatchResult
+} from './candidateTimeliness'
 import { openPostRow, setPostStateRow } from './publishBoardOpenedPost'
 
 /** 候选两池/详情/写口/初读作业共用的帖子库端口（与发帖三表同一连接、同一服务时钟）。 */
@@ -108,6 +120,13 @@ export type CandidateStorePort = Readonly<{
   autoPickSelection: (context?: CandidateReadContext) => AutoPickSelection
   /** §9.13.5 补评：交分（一次性批次；全量通过才写分）。 */
   scoreCandidatesByBatch: (input: Readonly<{ batchId?: unknown; scores?: unknown }>) => ScoreBatchResult
+  /** §9.17 现有池一次性时效复评：待复评候选（最老事件/来源/入池优先）。 */
+  pendingTimelinessCandidates: (limit?: number, maxChars?: number) => readonly PendingTimelinessCandidate[]
+  hasPendingTimelinessCandidates: () => boolean
+  activeTimelinessBatch: () => ActiveTimelinessBatch | undefined
+  createTimelinessBatch: (input: Readonly<{ batchId: string; items: readonly TimelinessBatchCandidate[]; createdAt: number; expiresAt: number }>) => void
+  discardTimelinessBatch: (batchId: string) => void
+  reviewCandidatesByBatch: (input: Readonly<{ batchId?: unknown; verdicts?: unknown }>) => TimelinessBatchResult
   /** §9.14 频道 A：素材按 itemId/规范化 URL 查当前素材池可写未过期候选。 */
   findChannelPoolCandidate: (input: Readonly<{ itemId?: string; url?: string }>) => string | undefined
   /** §9.14 当前 gate accept 结论（起单时原样读出，不重算）。 */
@@ -166,6 +185,12 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
     selectAutoPickCandidates: (context) => selectAutoPickCandidates(database, now(), context),
     autoPickSelection: (context) => autoPickSelection(database, now(), context),
     scoreCandidatesByBatch: (input) => scoreCandidatesByBatch(database, input, now()),
+    pendingTimelinessCandidates: (limit, maxChars) => pendingTimelinessCandidates(database, now(), limit, maxChars),
+    hasPendingTimelinessCandidates: () => hasPendingTimelinessCandidates(database, now()),
+    activeTimelinessBatch: () => activeTimelinessBatch(database, now()),
+    createTimelinessBatch: (input) => createTimelinessBatch(database, input),
+    discardTimelinessBatch: (batchId) => discardTimelinessBatch(database, batchId, now()),
+    reviewCandidatesByBatch: (input) => reviewCandidatesByBatch(database, input, now()),
     findChannelPoolCandidate: (input) => findChannelPoolCandidate(database, input, now()),
     candidateGateConclusion: (candidateId) => candidateGateConclusion(database, candidateId),
     pendingScoreCandidates: (limit, maxChars) => pendingScoreCandidates(database, now(), limit, maxChars),

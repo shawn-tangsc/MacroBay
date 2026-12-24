@@ -4,6 +4,11 @@ import type {
   PendingScoreCandidate,
   ScoreBatchCandidate
 } from '../store/candidateBackfill'
+import type {
+  ActiveTimelinessBatch,
+  PendingTimelinessCandidate,
+  TimelinessBatchCandidate
+} from '../store/candidateTimeliness'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly<Record<string, unknown>>) => void
 
@@ -27,6 +32,12 @@ export type CandidateJobPort = Readonly<{
   activeScoreBatch: () => ActiveScoreBatch | undefined
   createScoreBatch: (input: Readonly<{ batchId: string; items: readonly ScoreBatchCandidate[]; createdAt: number; expiresAt: number }>) => void
   discardScoreBatch: (batchId: string) => void
+  /** §9.17 一次性时效复评：待复评候选（最老事件/来源/入池优先）。 */
+  pendingTimelinessCandidates: (limit?: number, maxChars?: number) => readonly PendingTimelinessCandidate[]
+  hasPendingTimelinessCandidates: () => boolean
+  activeTimelinessBatch: () => ActiveTimelinessBatch | undefined
+  createTimelinessBatch: (input: Readonly<{ batchId: string; items: readonly TimelinessBatchCandidate[]; createdAt: number; expiresAt: number }>) => void
+  discardTimelinessBatch: (batchId: string) => void
   log?: LogFn
 }>
 
@@ -49,6 +60,17 @@ export function setCandidateScoreScheduleSync(next: ((hasPending: boolean) => vo
 /** 有未评分才 setSchedule / 清零 removeSchedule（临时自收口作业）。 */
 export function syncCandidateScoreSchedule(hasPending: boolean): void {
   scoreScheduleSync?.(hasPending)
+}
+
+let timelinessScheduleSync: ((hasPending: boolean) => void) | undefined
+
+export function setCandidateTimelinessScheduleSync(next: ((hasPending: boolean) => void) | undefined): void {
+  timelinessScheduleSync = next
+}
+
+/** §9.17 一次性时效复评：有未复评才 setSchedule / 清零 removeSchedule（不常驻）。 */
+export function syncCandidateTimelinessSchedule(hasPending: boolean): void {
+  timelinessScheduleSync?.(hasPending)
 }
 
 /** 入队初读作业；没接线/入队失败如实记日志，不阻断已经提交/判定的这次写入。 */

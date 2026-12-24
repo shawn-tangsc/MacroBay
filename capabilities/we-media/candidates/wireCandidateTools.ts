@@ -6,6 +6,7 @@ import {
   handleReadPostCandidate,
   handleRetryPostCandidate,
   handleScorePostCandidates,
+  handleReviewPostCandidateTimeliness,
   handleSubmitPostCandidate,
   handleListPostCandidateContext
 } from './toolHandlers'
@@ -23,6 +24,7 @@ export function wireCandidateToolPorts(): void {
     decide: handleDecidePostCandidate,
     retry: handleRetryPostCandidate,
     score: handleScorePostCandidates,
+    review: handleReviewPostCandidateTimeliness,
     channelOrder: handleChannelOrder,
     context: handleListPostCandidateContext
   })

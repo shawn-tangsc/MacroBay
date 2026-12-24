@@ -46,6 +46,11 @@ function jobPortOf(store: ReturnType<typeof createPublishBoardStore>, enqueued: 
     activeScoreBatch: () => undefined,
     createScoreBatch: () => undefined,
     discardScoreBatch: () => undefined,
+    pendingTimelinessCandidates: () => [],
+    hasPendingTimelinessCandidates: () => false,
+    activeTimelinessBatch: () => undefined,
+    createTimelinessBatch: () => undefined,
+    discardTimelinessBatch: () => undefined
   }
 }
 

@@ -26,7 +26,12 @@ function seeded() {
     hasUnscoredCandidates: () => store.hasUnscoredCandidates(),
     activeScoreBatch: () => store.activeScoreBatch(),
     createScoreBatch: (value) => store.createScoreBatch(value),
-    discardScoreBatch: (batchId) => store.discardScoreBatch(batchId)
+    discardScoreBatch: (batchId) => store.discardScoreBatch(batchId),
+    pendingTimelinessCandidates: (limit, maxChars) => store.pendingTimelinessCandidates(limit, maxChars),
+    hasPendingTimelinessCandidates: () => store.hasPendingTimelinessCandidates(),
+    activeTimelinessBatch: () => store.activeTimelinessBatch(),
+    createTimelinessBatch: (value) => store.createTimelinessBatch(value),
+    discardTimelinessBatch: (batchId) => store.discardTimelinessBatch(batchId)
   }
   setCandidateJobPort(port)
   return { database, store, state, port }

@@ -4,6 +4,7 @@ import type {
   CandidateCanWrite,
   CandidateDecidedByKind,
   CandidateScoreDims,
+  CandidateTimelinessKind,
   CandidateStatus,
   CandidateValidityKind
 } from '../contracts/candidate'
@@ -12,7 +13,8 @@ import type {
   CandidateDecideResult,
   CandidateSupersedeResult
 } from '../contracts/candidateWrite'
-import { CANDIDATE_SCORE_VERSION, scoreTotalOf, validateScoreDims } from './candidateScore'
+import { CANDIDATE_SCORE_VERSION, parseTimingUntil, scoreTotalOf, validateScoreDims } from './candidateScore'
+import { RELEASED_ACTUAL_WINDOW_MS } from './candidateTimeliness'
 
 const VALIDITY_KINDS = new Set<CandidateValidityKind>(['duration', 'until_next_release', 'none'])
 
@@ -148,6 +150,26 @@ export function decideCandidate(
       timingUntil = input.timingUntil
     }
   }
+  let timelinessKind: CandidateTimelinessKind = 'standard'
+  let timelinessAnchorAt: number | undefined
+  let timelinessDeadline: number | undefined
+  if (input.outcome === 'accept' || input.outcome === 'reject') {
+    if (input.timelinessKind !== undefined) {
+      if (input.timelinessKind !== 'released-actual' && input.timelinessKind !== 'standard') {
+        return invalidDecision('timelinessKind')
+      }
+      timelinessKind = input.timelinessKind
+    }
+    if (timelinessKind === 'released-actual') {
+      const anchor = parseTimingUntil(input.timelinessAnchorAt)
+      if (anchor === undefined) return invalidDecision('timelinessAnchorAt')
+      timelinessAnchorAt = anchor
+      timelinessDeadline = anchor + RELEASED_ACTUAL_WINDOW_MS
+    }
+    if (input.outcome === 'accept' && timelinessKind === 'released-actual' && timelinessDeadline !== undefined) {
+      timingUntil = Math.min(timingUntil ?? timelinessDeadline, timelinessDeadline)
+    }
+  }
   const relation: 'duplicate-of' | 'supersedes' | null =
     duplicateOf !== undefined ? 'duplicate-of' : supersedesId !== undefined ? 'supersedes' : null
   const relatedId = duplicateOf ?? supersedesId ?? null
@@ -184,6 +206,12 @@ export function decideCandidate(
       database.exec('commit')
       return Object.freeze({ ok: false, reason: 'session-mismatch', currentStatus: row.status })
     }
+    // §9.17 已公布数据实际值 3 小时硬上限：超窗口的 accept 不改状态、不耗会话（仍 pending_gate）。
+    if (input.outcome === 'accept' && timelinessKind === 'released-actual'
+      && timelinessDeadline !== undefined && nowMs >= timelinessDeadline) {
+      database.exec('commit')
+      return Object.freeze({ ok: false, reason: 'timeliness-expired', detail: 'released-actual-window-passed' })
+    }
 
     let target: 'pooled' | 'rejected' | 'gate_failed'
     let canWrite: CandidateCanWrite
@@ -196,25 +224,31 @@ export function decideCandidate(
 
     if (input.outcome === 'accept') {
       if (input.canWrite !== 'writable') return rollbackInvalid(database, 'canWrite')
-      const kind = input.validityKind
-      if (kind === undefined || !VALIDITY_KINDS.has(kind)) return rollbackInvalid(database, 'validityKind')
-      if (kind === 'duration') {
-        if (typeof input.validityHours !== 'number' || !Number.isInteger(input.validityHours) || input.validityHours <= 0) {
-          return rollbackInvalid(database, 'validityHours')
+      if (timelinessKind === 'released-actual' && timelinessDeadline !== undefined) {
+        // §9.17：实际值类 accept 归一为「公布+3h 到期」，AI 给的更晚窗口一律压到 deadline。
+        validityKind = 'until_next_release'
+        validUntil = timelinessDeadline
+      } else {
+        const kind = input.validityKind
+        if (kind === undefined || !VALIDITY_KINDS.has(kind)) return rollbackInvalid(database, 'validityKind')
+        if (kind === 'duration') {
+          if (typeof input.validityHours !== 'number' || !Number.isInteger(input.validityHours) || input.validityHours <= 0) {
+            return rollbackInvalid(database, 'validityHours')
+          }
+          validityHours = input.validityHours
+          validUntil = nowMs + validityHours * 3_600_000
+        } else if (kind === 'until_next_release') {
+          if (typeof input.validUntil !== 'number' || !Number.isFinite(input.validUntil) || input.validUntil <= 0) {
+            return rollbackInvalid(database, 'validUntil')
+          }
+          validUntil = input.validUntil
+        } else if (input.validUntil !== undefined && input.validUntil !== null) {
+          return rollbackInvalid(database, 'validUntil-none')
         }
-        validityHours = input.validityHours
-        validUntil = nowMs + validityHours * 3_600_000
-      } else if (kind === 'until_next_release') {
-        if (typeof input.validUntil !== 'number' || !Number.isFinite(input.validUntil) || input.validUntil <= 0) {
-          return rollbackInvalid(database, 'validUntil')
-        }
-        validUntil = input.validUntil
-      } else if (input.validUntil !== undefined && input.validUntil !== null) {
-        return rollbackInvalid(database, 'validUntil-none')
+        validityKind = kind
       }
       target = 'pooled'
       canWrite = 'writable'
-      validityKind = kind
     } else if (input.outcome === 'reject') {
       if (input.canWrite !== 'unwritable') return rollbackInvalid(database, 'canWrite')
       if (input.validityKind !== 'none') return rollbackInvalid(database, 'validityKind')
@@ -258,7 +292,7 @@ export function decideCandidate(
       ? ''
       : `, score_total = ?, score_audience = ?, score_hook = ?, score_wallet = ?, score_timing = ?,
          score_timing_until = ?, score_source = ?, score_writable = ?, scored_at = ?, score_content_hash = ?,
-         score_version = ?, score_origin = 'gate'`
+         score_version = ?, score_origin = 'gate', timeliness_kind = ?, timeliness_anchor_at = ?`
     const changed = database.prepare(
       `update we_media_candidate
           set status = ?, can_write = ?, validity_kind = ?, validity_hours = ?, valid_until = ?,
@@ -276,6 +310,7 @@ export function decideCandidate(
             scoreTotalOf(scoreDims),
             scoreDims.audience, scoreDims.hook, scoreDims.wallet, scoreDims.timing,
             timingUntil ?? null, scoreDims.source, scoreDims.writable, nowMs, row.content_hash, CANDIDATE_SCORE_VERSION
+            , timelinessKind, timelinessAnchorAt ?? null
           ]),
       input.candidateId, sessionId
     )
@@ -299,14 +334,16 @@ export function decideCandidate(
       `insert into we_media_candidate_decision (
         candidate_id, kind, from_status, to_status, outcome, can_write, validity_kind, validity_hours, valid_until,
         reason, decided_by_kind, decided_by, session_id, decided_at, related_candidate_id, relation,
-        score_total, score_dims_json, score_timing_until
-      ) values (?, 'gate', 'pending_gate', ?, ?, ?, ?, ?, ?, ?, 'agent', ?, ?, ?, ?, ?, ?, ?, ?)`
+        score_total, score_dims_json, score_timing_until, timeliness_kind, timeliness_anchor_at
+      ) values (?, 'gate', 'pending_gate', ?, ?, ?, ?, ?, ?, ?, 'agent', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       input.candidateId, target, input.outcome, canWrite, validityKind, validityHours ?? null, validUntil ?? null,
       reason ?? null, input.decidedBy ?? 'zodiac-snake', sessionId, nowMs, relatedId, relation,
       scoreDims === undefined ? null : scoreTotalOf(scoreDims),
       scoreDims === undefined ? null : JSON.stringify(scoreDims),
-      scoreDims === undefined ? null : timingUntil ?? null
+      scoreDims === undefined ? null : timingUntil ?? null,
+      scoreDims === undefined ? null : timelinessKind,
+      scoreDims === undefined ? null : timelinessAnchorAt ?? null
     )
     database.exec('commit')
     return Object.freeze({ ok: true, status: target })

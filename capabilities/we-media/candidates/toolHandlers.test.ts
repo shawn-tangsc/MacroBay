@@ -11,7 +11,8 @@ import {
   handleGetPostCandidate,
   handleReadPostCandidate,
   handleRetryPostCandidate,
-  handleSubmitPostCandidate
+  handleSubmitPostCandidate,
+  handleReviewPostCandidateTimeliness
 } from './toolHandlers'
 
 const NOW = 30_000_000_000
@@ -236,5 +237,32 @@ describe('§9.16 get_post_candidate 读口当前分', () => {
     expect(detail.ok).toBe(true)
     expect(detail.candidate.score).toMatchObject({ total: 85, timing: 0, timingBase: 3, timingState: 'off-board' })
     expect(store.candidateDetail(submit.candidateId)?.scoreFresh).toBe(true)
+  })
+})
+
+
+describe('§9.17 review_post_candidate_timeliness 工具 handler', () => {
+  it('转发 scoreBatchId 与 verdicts 到复评写口；缺 scoreBatchId 报形状错', async () => {
+    const { database, store } = seeded()
+    const submit = await handleSubmitPostCandidate({ pool: 'material', contentKind: 'text', text: '待复评素材' }) as { candidateId: string }
+    claim(database, submit.candidateId, 'sess-timeliness')
+    await handleDecidePostCandidate({
+      candidateId: submit.candidateId, gateSessionId: 'sess-timeliness', outcome: 'accept', canWrite: 'writable', validityKind: 'none',
+      score: { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }
+    })
+    const contentHash = String((database.prepare('select content_hash from we_media_candidate where id = ?').get(submit.candidateId) as { content_hash: string }).content_hash)
+    store.createTimelinessBatch({
+      batchId: 'timeliness-tool-1', items: [{ candidateId: submit.candidateId, contentHash }],
+      createdAt: NOW, expiresAt: NOW + 30 * 60_000
+    })
+    await expect(handleReviewPostCandidateTimeliness({ scoreBatchId: 'timeliness-tool-1', verdicts: [] }))
+      .resolves.toMatchObject({ ok: false, reason: 'verdicts-mismatch' })
+    await expect(handleReviewPostCandidateTimeliness({
+      scoreBatchId: 'timeliness-tool-1',
+      verdicts: [{ candidateId: submit.candidateId, action: 'expire', reason: '已公布实际值超过 3 小时' }]
+    })).resolves.toEqual({ ok: true, batchId: 'timeliness-tool-1', expired: 1, kept: 0 })
+    expect(store.candidateDetail(submit.candidateId)?.status).toBe('expired')
+    await expect(handleReviewPostCandidateTimeliness({ verdicts: [] }))
+      .resolves.toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'scoreBatchId' })
   })
 })

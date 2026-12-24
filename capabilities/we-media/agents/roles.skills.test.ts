@@ -157,6 +157,26 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     expect(write).not.toMatch(/levenshtein|similarity|cosine|embedding/u)
   })
 
+
+  it('§9.17 已公布实际值 3h + 未来预期 + 不炒冷饭：技能/第 0 棒/代码常量与无关键词判类型守卫', () => {
+    const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
+    for (const phrase of ['3 小时', '3h', '未来预期', '炒冷饭', 'timelinessKind', 'timelinessAnchorAt', 'released-actual']) {
+      expect(gate).toContain(phrase)
+    }
+    const review = readFileSync(resolve(here, '../skills/publish-review/SKILL.md'), 'utf8')
+    for (const phrase of ['3 小时', '未来预期', '炒冷饭', '旧闻重发', '已热透', '财报预告']) expect(review).toContain(phrase)
+    const angle = readFileSync(resolve(here, '../skills/publish-angle/SKILL.md'), 'utf8')
+    for (const phrase of ['3 小时', '未来预期', '炒冷饭']) expect(angle).toContain(phrase)
+    const origin = readFileSync(resolve(here, '../workflow/postGenerationOriginSteps.ts'), 'utf8')
+    for (const phrase of ['3 小时', '未来预期', '炒冷饭', '旧闻重发', '已热透']) expect(origin).toContain(phrase)
+    const timeliness = readFileSync(resolve(here, '../store/candidateTimeliness.ts'), 'utf8')
+    expect(timeliness).toContain('RELEASED_ACTUAL_WINDOW_MS = 3 * 60 * 60 * 1000')
+    const decide = readFileSync(resolve(here, '../store/candidateDecide.ts'), 'utf8')
+    expect(decide).toContain('RELEASED_ACTUAL_WINDOW_MS')
+    expect(decide).not.toMatch(/CPI|PCE|非农|失业率|核心\s*PCE/u)
+    expect(timeliness).not.toMatch(/CPI|PCE|非农|失业率|核心\s*PCE/u)
+  })
+
   it('三个单人 wake 入口只经平台 wakeDshBotByName，不自己造 send/new-part（fresh-part 收口归平台）', () => {
     for (const path of [
       '../candidates/candidateGateJob.ts',

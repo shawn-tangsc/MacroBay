@@ -45,6 +45,11 @@ function seeded() {
     activeScoreBatch: () => undefined,
     createScoreBatch: () => undefined,
     discardScoreBatch: () => undefined,
+    pendingTimelinessCandidates: () => [],
+    hasPendingTimelinessCandidates: () => false,
+    activeTimelinessBatch: () => undefined,
+    createTimelinessBatch: () => undefined,
+    discardTimelinessBatch: () => undefined
   }
   setCandidateToolPort(createCandidateToolPort(store))
   setCandidateJobPort(jobPort)

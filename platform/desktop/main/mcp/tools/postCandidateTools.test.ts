@@ -30,7 +30,7 @@ const okPorts = (overrides: Partial<PostCandidateToolPorts> = {}): PostCandidate
 afterEach(() => { setPostCandidateToolPorts(null) })
 
 describe('候选池 MCP 工具外壳（S3）', () => {
-  it('七把工具（S3 五把 + 同题上下文 + 补评分）都在同一份清单里；旧 list/pick 已退休', () => {
+  it('八把工具（S3 五把 + 同题上下文 + 补评分 + 时效复评）都在同一份清单里；旧 list/pick 已退休', () => {
     const names = toolsOf().map((entry) => entry.name).sort()
     expect(names).toEqual([
       'decide_post_candidate',
@@ -38,6 +38,7 @@ describe('候选池 MCP 工具外壳（S3）', () => {
       'list_post_candidate_context',
       'read_post_candidate',
       'retry_post_candidate',
+      'review_post_candidate_timeliness',
       'score_post_candidates',
       'submit_post_candidate'
     ])
@@ -48,6 +49,7 @@ describe('候选池 MCP 工具外壳（S3）', () => {
     expect(requiredOf('decide_post_candidate')).toEqual(['gateSessionId', 'candidateId', 'outcome'])
     expect(requiredOf('retry_post_candidate')).toEqual(['candidateId'])
     expect(requiredOf('score_post_candidates')).toEqual(['scoreBatchId', 'scores'])
+    expect(requiredOf('review_post_candidate_timeliness')).toEqual(['scoreBatchId', 'verdicts'])
   })
 
   it('retry schema 接受可选的 submittedBy/submittedByLabel（不传仍按 system 记）', () => {

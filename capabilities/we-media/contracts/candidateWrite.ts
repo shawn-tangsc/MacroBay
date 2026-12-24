@@ -64,13 +64,17 @@ export type CandidateDecideInput = Readonly<{
   score?: unknown
   /** §9.16 可选：时效与势能档位到什么时候为止还成立（毫秒）；缺省用 valid_until 兜底。 */
   timingUntil?: number
+  /** §9.17 可选时效声明（accept/reject 有效；failed 忽略）：released-actual|standard，默认 standard。 */
+  timelinessKind?: unknown
+  /** §9.17 released-actual 时必填：公布/事件时刻（ISO 或毫秒）。 */
+  timelinessAnchorAt?: unknown
 }>
 
 export type CandidateDecideResult =
   | Readonly<{ ok: true; status: 'pooled' | 'rejected' | 'gate_failed'; idempotent?: boolean }>
   | Readonly<{
       ok: false
-      reason: 'not-found' | 'conflict' | 'session-mismatch' | 'invalid-shape' | 'dedupe-target-invalid'
+      reason: 'not-found' | 'conflict' | 'session-mismatch' | 'invalid-shape' | 'dedupe-target-invalid' | 'timeliness-expired'
       currentStatus?: CandidateStatus
       detail?: string
     }>

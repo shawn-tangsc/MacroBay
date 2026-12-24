@@ -50,7 +50,7 @@ export const weMediaLeadRole: WeMediaRoleRow = Object.freeze(
       'get_blogger_posts',
       // S3 候选初读工具（平台 MCP 工具名；仅提示，不是权限）。
       'read_post_candidate', 'decide_post_candidate', 'get_post_candidate', 'list_post_candidate_context',
-      'score_post_candidates'
+      'score_post_candidates', 'review_post_candidate_timeliness'
     ],
     order: '0600',
     // 用户 2026-12-11：巳蛇是编辑部主任，不是写手——它一拍板、写手落笔，代笔等于越位。

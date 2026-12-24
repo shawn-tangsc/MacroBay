@@ -9,10 +9,11 @@ import type {
   CandidateSubmitInput,
   CandidateSubmitResult
 } from '../contracts/candidateWrite'
-import { requestCandidateGate } from './candidateJobPorts'
+import { currentCandidateJobPort, requestCandidateGate, syncCandidateTimelinessSchedule } from './candidateJobPorts'
 import type { CandidateDirectPickResult } from '../store/candidateDirectPick'
 import type { AutoPickCandidate, AutoPickSelection } from '../store/candidateAutoPick'
 import type { ScoreBatchResult } from '../store/candidateBackfill'
+import type { TimelinessBatchResult } from '../store/candidateTimeliness'
 import type { ActiveBloggerCandidateRef } from '../store/candidateWithdraw'
 
 /** 候选工具（S3）用到的唯一写口/读口；由 `wirePostBoard` 在打开帖子库后接线。 */
@@ -32,6 +33,8 @@ export type CandidateToolPort = Readonly<{
   autoPickSelection: (context?: CandidateReadContext) => AutoPickSelection
   /** §9.13.5 补评工具 score_post_candidates 的写口。 */
   scoreCandidatesByBatch: (input: Readonly<{ batchId?: unknown; scores?: unknown }>) => ScoreBatchResult
+  /** §9.17 现有池一次性时效复评（expire/keep）。 */
+  reviewCandidatesByBatch: (input: Readonly<{ batchId?: unknown; verdicts?: unknown }>) => TimelinessBatchResult
   /** §9.14 频道 A：素材按 itemId/规范化 URL 查当前素材池可写未过期候选。 */
   findChannelPoolCandidate: (input: Readonly<{ itemId?: string; url?: string }>) => string | undefined
   /** §9.14 当前 gate accept 结论。 */
@@ -89,6 +92,14 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
     selectAutoPickCandidates: (context) => port.selectAutoPickCandidates(context),
     autoPickSelection: (context) => port.autoPickSelection(context),
     scoreCandidatesByBatch: (input) => port.scoreCandidatesByBatch(input),
+    reviewCandidatesByBatch: (input) => {
+      const result = port.reviewCandidatesByBatch(input)
+      if (result.ok) {
+        const jobPort = currentCandidateJobPort()
+        if (jobPort !== undefined) syncCandidateTimelinessSchedule(jobPort.hasPendingTimelinessCandidates())
+      }
+      return result
+    },
     findChannelPoolCandidate: (input) => port.findChannelPoolCandidate(input),
     candidateGateConclusion: (candidateId) => port.candidateGateConclusion(candidateId),
     attachPickedPost: (input) => port.attachPickedPost(input),

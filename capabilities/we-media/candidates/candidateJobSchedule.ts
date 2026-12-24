@@ -3,10 +3,12 @@ import type { JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
 import {
   CANDIDATE_EXPIRY_INTERVAL_MS,
   CANDIDATE_SCORE_INTERVAL_MS,
+  CANDIDATE_TIMELINESS_INTERVAL_MS,
   CANDIDATE_SOURCE_SYNC_INTERVAL_MS,
   WE_MEDIA_CANDIDATE_EXPIRY_JOB,
   WE_MEDIA_CANDIDATE_GATE_JOB,
   WE_MEDIA_CANDIDATE_SCORE_JOB,
+  WE_MEDIA_CANDIDATE_TIMELINESS_JOB,
   WE_MEDIA_CANDIDATE_SOURCE_SYNC_JOB
 } from '../contracts/candidateJobIds'
 
@@ -70,6 +72,21 @@ export function candidateScoreJobDefinition(): ScheduledJobDefinition<Record<str
     title: { 'zh-CN': '候选补评分', 'en-US': 'Candidate backfill score' },
     audience: 'internal',
     trigger: { kind: 'interval', intervalMs: CANDIDATE_SCORE_INTERVAL_MS, anchor: 'lastComplete' },
+    payload: {},
+    timeoutMs: 60_000
+  }
+}
+
+/** §9.17 现有池一次性时效复评（临时自收口）：有未复评才 setSchedule，清零 removeSchedule；不周期复评。 */
+export function candidateTimelinessJobDefinition(): ScheduledJobDefinition<Record<string, never>> {
+  return {
+    id: WE_MEDIA_CANDIDATE_TIMELINESS_JOB,
+    owner: 'capability',
+    capabilityId: 'we-media',
+    handlerId: WE_MEDIA_CANDIDATE_TIMELINESS_JOB,
+    title: { 'zh-CN': '候选时效复评', 'en-US': 'Candidate timeliness review' },
+    audience: 'internal',
+    trigger: { kind: 'interval', intervalMs: CANDIDATE_TIMELINESS_INTERVAL_MS, anchor: 'lastComplete' },
     payload: {},
     timeoutMs: 60_000
   }

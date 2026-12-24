@@ -42,7 +42,8 @@ export const CANDIDATE_TOOL_NAMES = Object.freeze([
   'list_post_candidate_context',
   'decide_post_candidate',
   'retry_post_candidate',
-  'score_post_candidates'
+  'score_post_candidates',
+  'review_post_candidate_timeliness'
 ] as const)
 
 /** 候选工具未接线（能力没启动 / 帖子库没打开）时的固定话，模型照此如实说，不编。 */
@@ -64,6 +65,8 @@ export type PostCandidateToolPorts = Readonly<{
   retry: (input: unknown) => Promise<unknown> | unknown
   /** §9.13.5 补评：一次性批次交六维分。 */
   score?: (input: unknown) => Promise<unknown> | unknown
+  /** §9.17 现有池一次性时效复评：expire/keep 写回。 */
+  review?: (input: unknown) => Promise<unknown> | unknown
   /** §9.14 频道入口 A/B（generate_post）：A 直起单 / B 复用按钮 pick 请求。 */
   channelOrder?: (input: unknown) => Promise<unknown> | unknown
 }>
@@ -294,6 +297,7 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
         + 'accept 与 reject 都必须给六维 score（audience 0-5、hook/wallet/timing/source/writable 各 0-3，整数）；'
         + '代码按公式算总分并落库（只算术与范围校验，不设及格线/不当 accept/reject 门槛）；failed 不打分。'
         + '可选 timingUntil（ISO 或毫秒）：时效与势能这一档到什么时候为止还成立（通常不晚于 validUntil）；缺省用有效期终点兜底；不是 accept/reject 必填或判据。'
+        + '可选 timelinessKind（released-actual|standard，默认 standard）与 timelinessAnchorAt（公布/事件时刻，ISO 或毫秒；released-actual 时必填）：声明已公布数据实际值类；accept 时超公布+3h 返回 timeliness-expired（不改状态不耗会话），未超窗归一为公布+3h 到期。'
         + 'duplicateOf 只许 reject：同一事实重复，填原候选 id；supersedesId 只许 accept：同事件新进展，填被替换的旧 pooled 候选 id；'
         + '结构化指针只能指向与当前候选同一池的候选（素材对素材、观点对观点）；异池同题只能写进 reason，不能作指针/替换；'
         + '两者不得同给或自指，与 outcome 不配会被拒。'
@@ -310,6 +314,8 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
           validityHours: { type: 'number', description: 'validityKind=duration 时的有效小时数（>0）' },
           validUntil: { ...timeField, description: 'validityKind=until_next_release 时的到期时刻（ISO 或毫秒，必须晚于现在）' },
           timingUntil: { ...timeField, description: '可选：时效与势能档位到什么时候为止还成立（ISO 或毫秒，通常不晚于 validUntil）；缺省用有效期终点兜底' },
+          timelinessKind: { type: 'string', enum: ['released-actual', 'standard'], description: '可选：时效声明；已公布数据实际值填 released-actual，其它/缺省 standard' },
+          timelinessAnchorAt: { ...timeField, description: 'timelinessKind=released-actual 时必填：公布/事件时刻（ISO 或毫秒）；读不到就不标实际值类、不猜' },
           reason: { type: 'string', description: '初读结论的理由（原样展示给用户）' },
           score: {
             type: 'object',
@@ -385,6 +391,35 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
         required: ['scoreBatchId', 'scores']
       },
       call: async (raw: unknown) => await call('score_post_candidates', ports?.score, raw)
+    },
+    {
+      name: 'review_post_candidate_timeliness',
+      description:
+        '现有池一次性时效复评（§9.17）：按唤醒消息里的 scoreBatchId 与候选列表，逐条判 expire/keep 后一次交齐。'
+        + 'verdicts 必须正好覆盖该批次每条候选（无缺/无重/无外）；缺项、重复、非法 action、缺理由、批次过期/已用、候选内容或状态已变、已复评都会整批被拒，不写部分结论。'
+        + 'expire：候选立即离池（已过期）并留痕；keep：可选收紧 validUntil/timingUntil（只许比当前更早，不许延后），分数不改；非实际值类 keep 不动。',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          scoreBatchId: { type: 'string', description: '复评批次 id（唤醒消息里给的 scoreBatchId）' },
+          verdicts: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                candidateId: { type: 'string' },
+                action: { type: 'string', enum: ['expire', 'keep'] },
+                validUntil: { ...timeField, description: 'keep 时可选：收紧后的有效期终点（只许比当前更早）' },
+                timingUntil: { ...timeField, description: 'keep 时可选：收紧后的时效窗口终点（只许比当前更早）' },
+                reason: { type: 'string', description: '理由（原样留痕）' }
+              },
+              required: ['candidateId', 'action', 'reason']
+            }
+          }
+        },
+        required: ['scoreBatchId', 'verdicts']
+      },
+      call: async (raw: unknown) => await call('review_post_candidate_timeliness', ports?.review, raw)
     }
   ]
 }

@@ -12,11 +12,15 @@ import { createCandidateToolPort, setCandidateToolPort } from '../candidates/can
 import {
   setCandidateJobPort,
   setCandidateScoreScheduleSync,
-  syncCandidateScoreSchedule
+  setCandidateTimelinessScheduleSync,
+  syncCandidateScoreSchedule,
+  syncCandidateTimelinessSchedule
 } from '../candidates/candidateJobPorts'
-import { candidateScoreJobDefinition } from '../candidates/candidateJobSchedule'
+import { candidateScoreJobDefinition, candidateTimelinessJobDefinition } from '../candidates/candidateJobSchedule'
 import { createCandidateMediaPort, setCandidateMediaPort } from '../candidates/candidateMedia'
-import { WE_MEDIA_CANDIDATE_GATE_JOB, WE_MEDIA_CANDIDATE_SCORE_JOB } from '../contracts/candidateJobIds'
+import {
+  WE_MEDIA_CANDIDATE_GATE_JOB, WE_MEDIA_CANDIDATE_SCORE_JOB, WE_MEDIA_CANDIDATE_TIMELINESS_JOB
+} from '../contracts/candidateJobIds'
 import { setPublishChannelPostRecordHook } from '@platform/channels/publishChannelPostCore'
 import { setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
 import { postGenerationSenderHeadOf } from '../workflow/postGenerationNotifier'
@@ -163,6 +167,13 @@ export function wirePostBoard(input: Readonly<{
         else input.jobRuntime!.removeSchedule(WE_MEDIA_CANDIDATE_SCORE_JOB)
       }
   setCandidateScoreScheduleSync(scoreScheduleSync)
+  const timelinessScheduleSync = board === undefined || input.jobRuntime === undefined
+    ? undefined
+    : (hasPending: boolean): void => {
+        if (hasPending) input.jobRuntime!.setSchedule(candidateTimelinessJobDefinition())
+        else input.jobRuntime!.removeSchedule(WE_MEDIA_CANDIDATE_TIMELINESS_JOB)
+      }
+  setCandidateTimelinessScheduleSync(timelinessScheduleSync)
   setCandidateJobPort(board === undefined || input.jobRuntime === undefined
     ? undefined
     : {
@@ -178,10 +189,16 @@ export function wirePostBoard(input: Readonly<{
         activeScoreBatch: () => board.activeScoreBatch(),
         createScoreBatch: (value) => board.createScoreBatch(value),
         discardScoreBatch: (batchId) => board.discardScoreBatch(batchId),
+        pendingTimelinessCandidates: (limit, maxChars) => board.pendingTimelinessCandidates(limit, maxChars),
+        hasPendingTimelinessCandidates: () => board.hasPendingTimelinessCandidates(),
+        activeTimelinessBatch: () => board.activeTimelinessBatch(),
+        createTimelinessBatch: (value) => board.createTimelinessBatch(value),
+        discardTimelinessBatch: (batchId) => board.discardTimelinessBatch(batchId),
         ...(input.log === undefined ? {} : { log: input.log })
       })
   if (board !== undefined && input.jobRuntime !== undefined) {
     syncCandidateScoreSchedule(board.hasUnscoredCandidates())
+    syncCandidateTimelinessSchedule(board.hasPendingTimelinessCandidates())
   }
   // 候选图片/链接读取端口：图片落 we-media 专属的 contentAddressedBlobs 目录；链接走平台 publicPageReader。
   setCandidateMediaPort(board === undefined
