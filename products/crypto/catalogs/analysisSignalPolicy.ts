@@ -35,7 +35,10 @@ export const marketAnalysisSignalWiring = Object.freeze({
   policy: marketAnalysisSignalPolicy,
   mergeKeyRules: Object.freeze({
     mergeKeyPrefix: 'signal',
-    storyAnchor: Object.freeze({ moduleId: 'news-sentiment', prefix: 'story:' }),
+    storyAnchor: Object.freeze({
+      moduleId: 'news-sentiment',
+      prefixes: Object.freeze(['story:', 'item:'])
+    }),
     releaseAnchorModuleId: 'macro-calendar'
   }),
   stateMachineWakeTriggerKeyPrefix: 'signal.market-state.range-break-',

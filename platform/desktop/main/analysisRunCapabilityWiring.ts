@@ -217,8 +217,8 @@ export function createGroupCorrectionRequestForProduct<TGroupType extends string
 
 export type SignalAnalysisMergeKeyRules = Readonly<{
   mergeKeyPrefix: string
-  /** 新闻按哪一条：`story:` 前缀的 dedupeKey 直接当锚。 */
-  storyAnchor: Readonly<{ moduleId: string; prefix: string }>
+  /** 新闻按哪一条：`story:` / `item:` 前缀的 dedupeKey 直接当锚（无 storyKey 的新闻用 item:<itemId>）。 */
+  storyAnchor: Readonly<{ moduleId: string; prefixes: readonly string[] }>
   /** 日历按哪场发布：releaseKey 非空时当锚。 */
   releaseAnchorModuleId: string
 }>
@@ -245,7 +245,10 @@ function mergeKeyRulesOf(rules: SignalAnalysisMergeKeyRules): SignalGroupMergeKe
   return {
     mergeKeyPrefix: rules.mergeKeyPrefix,
     anchorOf: (moduleId, { storyKey, releaseKey }) => {
-      const story = typeof storyKey === 'string' && storyKey.startsWith(rules.storyAnchor.prefix) ? storyKey : undefined
+      const story = typeof storyKey === 'string'
+        && rules.storyAnchor.prefixes.some((prefix) => storyKey.startsWith(prefix))
+        ? storyKey
+        : undefined
       if (moduleId === rules.storyAnchor.moduleId && story !== undefined) return story
       const release = typeof releaseKey === 'string' && releaseKey.trim().length > 0 ? releaseKey.trim() : undefined
       if (moduleId === rules.releaseAnchorModuleId && release !== undefined) return release
