@@ -134,7 +134,11 @@ export const macroResearchAnalysisHookContributions = Object.freeze([
         ...eventTradeProfileDeclarations
       ]),
       dialogue: Object.freeze({
-        profiles: Object.freeze([ustRatesProfile])
+        profiles: Object.freeze([ustRatesProfile]),
+        // 每日宏观兜底也走辰龙自己的宏观解读六问（信号档已由 signal.ust-rates. 前缀映射）。
+        triggerKeyProfilePrefixes: Object.freeze([
+          Object.freeze({ prefix: MACRO_RESEARCH_TRIGGER_KEYS.dailyMacro, profileId: ustRatesProfile.id })
+        ])
       }),
       agentRole: () => Object.freeze({
         agentId: MACRO_RESEARCH_DRAGON_AGENT_ID,

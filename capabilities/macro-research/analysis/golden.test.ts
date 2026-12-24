@@ -104,7 +104,7 @@ describe('S2 切前 golden 夹具（§4.1.15）', () => {
     expect(spec.readableNames?.metric?.['us-10y-yield']?.['zh-CN']).toBe('美债 10 年期收益率')
     const sections = Object.fromEntries((spec.sections ?? []).map(section => [section.id, section.text]))
     expect(Object.keys(sections).sort()).toEqual(['guide', 'profile', 'questions', 'slices'])
-    expect(sections.guide).toContain('国债与利率路径')
+    expect(sections.guide).toContain('辰龙 · 宏观解读')
     expect(spec.outputContract).toBe(MACRO_RESEARCH_OUTPUT_CONTRACT)
     expect(spec.outputContract).toContain('领域扩展')
     expect(spec.outputContract).not.toContain('"knownFacts"')

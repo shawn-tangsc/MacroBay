@@ -1,65 +1,72 @@
 /**
- * 曲线/利率路径触发（`signal.ust-rates.*`）一档（2026-12-10 真机）：
- * 这类运行**没有「这场发布」**，第一段问的是「这次变动」——否则模型只能拿一堆日历行凑一场发布。
+ * 辰龙「宏观解读」（`ust-rates` 档）自己的五问。
  *
- * 别的问法与发布解读共用（关键变量/传导/定价/情景/动作）；四段标题除第一段外也相同。
+ * 用户 2026-12-25 定：辰龙的宏观解读单独成档，不再套用丑牛发布解读（`calendarEventQuestions`）
+ * 的题与外壳；宏观本身没有多空方向，偏多/偏空只是对某类资产（BTC/ETH/美股）的判断，且可
+ * 「暂不判断 / 信号冲突」，所以不设单独的「方向芯片」问（`chipQuestionId` 不设，不生成 direction）。
+ * 给读者看的是一份 200–300 字的短判断（结论 / 为什么 / 已定价多少 / 什么情况推翻 /
+ * 接下来看什么怎么做），五个问题正是这份短判断的骨架。内部七问只当检查表，不上屏。
+ *
+ * 数据来源：五个问题的 `metrics` 全部为空、不带 `family`、`recentEvents` 关 —— 不再切冻结切片；
+ * 读数按 `macro-event-analysis` skill 按需调六个只读工具现取（切片为空不会被判成缺口）。
  */
-import { calendarEventQuestions, CALENDAR_QUESTION_FAMILIES } from '@capabilities/event-watch/browser'
 import { specsOf } from '@capabilities/shared-contracts'
 import type { SessionOpenQuestion, SessionProfile } from '@capabilities/shared-contracts'
 
-const CALENDAR_EVENT_METRICS: Readonly<Record<string, readonly string[]>> = Object.freeze({
-  event: ['us-10y-yield', 'us-10y-yield-change-1d', 'us-2y-yield', 'us-2y-yield-change-1d', 'us-10y-real-yield', 'us-10y-real-yield-change-1d', 'us-10y-2y-term-spread'],
-  variables: [
-    'us-10y-yield', 'us-10y-yield-change-1d', 'us-10y-real-yield', 'us-10y-real-yield-change-1d',
-    'us-2y-yield', 'us-2y-yield-change-1d', 'us-10y-breakeven-inflation', 'us-10y-2y-term-spread'
-  ],
-  transmission: ['price-return-15m', 'price-return-2h', 'price-return-8h', 'price-return-24h', 'price-return-3d', 'relative-return-2h', 'funding-rate-percent', 'dollar-index-level', 'dollar-index-return-15m', 'dollar-index-return-1h', 'dollar-index-return-24h', 'gold-price-usd-oz'],
-  pricing: ['policy-next-meeting-date', 'policy-implied-probability', 'policy-implied-probability-change-24h', 'policy-target-range', 'price-return-15m'],
-  scenarios: [],
-  plan: [],
-  chip: []
-})
-
-/** 第一问换成「这次变动」：哪条曲线、多少 bp、对照哪条阈值。 */
-const curveShiftQuestion: SessionOpenQuestion = {
-  id: 'event',
-  zh: '这次是什么变动？点名是哪条曲线（10 年期 / 2 年期 / 实际利率 / 期限利差）、变了多少 bp、对照的是哪条阈值、过没过线。这次没有发布，按曲线变动来写。',
-  en: 'What moved? Name the curve leg (10-year, 2-year, real, or the spread), how many bp, which threshold it is compared with, and whether it crossed. There is no release in this run.'
-}
+const macroReadQuestions: readonly SessionOpenQuestion[] = Object.freeze([
+  Object.freeze({
+    id: 'conclusion',
+    zh: '用一句话给判断：先说宏观状态（利率/政策/通胀怎么变），再说这对 BTC/ETH/美股等风险资产偏多、偏空、震荡还是暂不判断，置信度高/中/低，管到什么时候（如未来几天/到下次 FOMC）；没把握就写暂不判断，不硬给方向。不超过 50 字。',
+    en: 'Give the call in one sentence: first state the macro picture (how rates / policy / inflation are moving), then whether that is bullish, bearish, range-bound, or undecided for risk assets such as BTC/ETH/US equities, with high/medium/low confidence and how long it holds (e.g. the next few days / until the next FOMC). Write "undecided" without forcing a direction when unsure. No more than 50 Chinese characters (about 30 English words).'
+  }),
+  Object.freeze({
+    id: 'why',
+    zh: '一到两句说明为什么：驱动是数据意外（实际 vs 预期/前值）还是政策重定价；只写 2–3 个关键数字。不要背景铺陈。',
+    en: 'In one or two sentences explain why: is the driver a data surprise (actual vs consensus/previous) or policy repricing? Use only 2–3 key numbers. No background narration.'
+  }),
+  Object.freeze({
+    id: 'pricing',
+    zh: '一到两句说市场已经定价了多少：政策概率 / 期望水平 / SEP，或利率的一年位置（分位），加最关键的一个 24 小时变化；不要罗列全部分布。',
+    en: 'In one or two sentences say how much the market has priced: policy probability / expected level / SEP, or where rates sit in their one-year range (percentile), plus the single most important 24-hour change. Do not list the whole distribution.'
+  }),
+  Object.freeze({
+    id: 'invalidation',
+    zh: '一到两句：什么读数或事件会推翻这个判断（具体数据名、读数或阈值）；不写空话。',
+    en: 'In one or two sentences: what reading or event would invalidate this call (a specific data release, reading, or threshold)? No vague statements.'
+  }),
+  Object.freeze({
+    id: 'plan',
+    zh: '接下来看什么、怎么做：先用一句说下一个要看的发布 / 会议 / 读数；另起两行『建议：…』『避免：…』（只写动作、不写数字或价位）；如有数据缺口，最后加一句『缺口：…』；最后一行写『数据截至：…』；不要写别的。',
+    outputContract: '',
+    en: 'What to watch next and what to do: first one sentence naming the next release / meeting / reading; then two separate lines "Suggested: ..." and "Avoid: ..." (actions only, no numbers or price levels); if there is a data gap, add one final sentence "Gap: ..."; end with one line "Data as of: ..."; nothing else.'
+  })
+])
 
 export const ustRatesProfile: SessionProfile = Object.freeze({
   dragonSectionOrder: ['surprise', 'structure', 'marginal', 'pricing', 'transmission', 'invalidation'] as const,
   id: 'ust-rates',
-  questions: specsOf(
-    [curveShiftQuestion, ...calendarEventQuestions.filter(question => question.id !== 'event')],
-    CALENDAR_EVENT_METRICS, ['event', 'variables'], [], CALENDAR_QUESTION_FAMILIES
-  ),
+  /** 不切冻结切片：metrics 全空、无 family、recentEvents 关；读数由 skill 调只读工具现取。 */
+  questions: specsOf(macroReadQuestions, {}, ['conclusion'], [], {}),
   narrative: {
     labels: 'ust-rates' as const,
     sections: [
-      { key: 'previous' as const, from: ['event'] as const },
-      { key: 'judgement' as const, from: ['variables'] as const },
-      { key: 'expectation' as const, from: ['transmission', 'pricing'] as const },
-      { key: 'plan' as const, from: ['scenarios'] as const }
+      { key: 'previous' as const, from: ['conclusion'] as const },
+      { key: 'judgement' as const, from: ['why'] as const },
+      { key: 'expectation' as const, from: ['pricing', 'invalidation'] as const },
+      { key: 'plan' as const, from: ['plan'] as const }
     ] as const
   },
   planQuestionId: 'plan',
-  chipQuestionId: 'chip',
-  /**
-   * 账本触发证据要进**问阈值的那一问**（本档就是第一问 `event`：「变了多少 bp、对照的是哪条阈值」）。
-   *
-   * 不配它的话 `asksThreshold` 落到默认的 `variables` / `pricing`——那两个 id 在美债与日历发布档里
-   * 根本不存在，证据注入进来却进不了任何题面（2026-12-15 实测：`triggerBrief` 有值、prompt 里搜不到）。
-   */
+  summaryFrom: 'conclusion',
+  /** 六段记录按本档取：意外←why、定价←pricing、失效←invalidation（旧发布解读沿用全局映射）。 */
+  dragonSectionSources: Object.freeze({ surprise: 'why', pricing: 'pricing', invalidation: 'invalidation' }),
+  /** 宏观本身没有多空方向：不设独立方向问，不生成 direction / judged 字段。 */
   triggerBrief: true,
-  triggerBriefQuestionIds: ['event'] as const
+  triggerBriefQuestionIds: ['conclusion', 'why'] as const
 })
 
-/**
- * 曲线/利率路径触发那档的四个段标题（这次没有「发布」，第一段标题是「这次变动」）。
- */
+/** 本档记录四段的显示名（读者短判断的顺序：结论 / 为什么 / 已定价与推翻 / 接下来怎么做）。 */
 export const ustRatesNarrativeSectionLabels = Object.freeze({
-  'zh-CN': Object.freeze({ previous: '这次变动', judgement: '关键变量', expectation: '传导与定价', plan: '情景与动作' }),
-  'en-US': Object.freeze({ previous: 'This move', judgement: 'Key variables', expectation: 'Transmission and pricing', plan: 'Scenarios and what to do' })
+  'zh-CN': Object.freeze({ previous: '结论', judgement: '为什么', expectation: '已定价多少与什么情况推翻', plan: '接下来看什么、怎么做' }),
+  'en-US': Object.freeze({ previous: 'Conclusion', judgement: 'Why', expectation: 'Pricing and what would invalidate it', plan: 'What to watch and what to do' })
 })

@@ -29,11 +29,35 @@ export const dragonSectionSources: Readonly<Partial<Record<DragonSectionKey, str
 })
 
 /**
+ * 辰龙「宏观解读」新六问（2026-12-25）对旧六段记录的问 id 对齐：
+ * 意外 ← conclusion、定价 ← pricing、传导 ← why、失效 ← invalidation。
+ * 旧发布解读（event/variables/transmission/pricing/scenarios）仍按 `dragonSectionSources` 原样取，
+ * 两套问 id 由同一段键按候选顺序解析，互不影响。
+ */
+const questionCandidatesBySection: Readonly<Partial<Record<DragonSectionKey, readonly string[]>>> = Object.freeze({
+  surprise: ['event', 'why', 'conclusion'],
+  pricing: ['pricing'],
+  transmission: ['transmission', 'why'],
+  invalidation: ['scenarios', 'invalidation']
+})
+
+type DragonSectionSourceMap = Readonly<Partial<Record<DragonSectionKey, string>>>
+
+function sectionQuestionCandidates(key: DragonSectionKey, sources: DragonSectionSourceMap = dragonSectionSources): readonly string[] {
+  const primary = sources[key]
+  if (primary === undefined) return []
+  const extra = questionCandidatesBySection[key] ?? []
+  return [primary, ...extra.filter(question => question !== primary)]
+}
+
+/**
  * 从各问的答案拼出六段记录。**只取有答案的段**：缺的段不写（不是失败、不是缺口句），
  * 顺序按 `order` 过滤——这样「缺一段不影响落库」是结构上的事实，不靠兜底。
  */
 export function dragonWorkOf(input: Readonly<{
   order: readonly DragonSectionKey[]
+  /** 按档位的六段来源；缺席沿用全局 `dragonSectionSources`（旧发布解读）。 */
+  sources?: DragonSectionSourceMap
   answers: Readonly<Partial<Record<string, string>>>
   evidenceRefsByQuestion?: Readonly<Partial<Record<string, readonly string[]>>>
   gaps?: Readonly<Partial<Record<DragonSectionKey, DragonGap>>>
@@ -42,7 +66,8 @@ export function dragonWorkOf(input: Readonly<{
 }>): DragonWork {
   const sections: DragonSection[] = []
   for (const key of input.order) {
-    const question = dragonSectionSources[key]
+    const candidates = sectionQuestionCandidates(key, input.sources)
+    const question = candidates.find(candidate => (input.answers[candidate]?.trim() ?? '') !== '')
     const text = question === undefined ? undefined : input.answers[question]?.trim()
     const gap = input.gaps?.[key]
     if (text === undefined || text === '') {
@@ -119,6 +144,7 @@ export function dragonPricingOf(facts: readonly Readonly<{ metric: string; value
 export function dragonGapsOf(input: Readonly<{
   gaps: readonly Readonly<{ questionId: string; reason: string }>[]
   observedAt: string
+  sources?: DragonSectionSourceMap
 }>): Readonly<Partial<Record<DragonSectionKey, DragonGap>>> {
   const codeOf = (reason: string): DragonGapCode | undefined => {
     if (reason === 'slice-empty') return 'no-new-reading'
@@ -127,7 +153,10 @@ export function dragonGapsOf(input: Readonly<{
   }
   const byQuestion = new Map(input.gaps.map(gap => [gap.questionId, gap.reason]))
   const result: Partial<Record<DragonSectionKey, DragonGap>> = {}
-  for (const [key, question] of Object.entries(dragonSectionSources) as [DragonSectionKey, string][]) {
+  const sources = input.sources ?? dragonSectionSources
+  for (const key of Object.keys(sources) as DragonSectionKey[]) {
+    const question = sectionQuestionCandidates(key, sources).find(candidate => byQuestion.has(candidate))
+    if (question === undefined) continue
     const reason = byQuestion.get(question)
     if (reason === undefined) continue
     const code = codeOf(reason)

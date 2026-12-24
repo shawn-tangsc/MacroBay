@@ -23,6 +23,23 @@ describe('辰龙六段记录', () => {
     expect(work.sections[0]!.text).toBe(answers.event)
   })
 
+  it('辰龙宏观解读新六问：四个旧段键按新问 id 取（conclusion / pricing / why / invalidation）', () => {
+    const work = dragonWorkOf({
+      order: ['surprise', 'structure', 'marginal', 'pricing', 'transmission', 'invalidation'],
+      answers: {
+        conclusion: '对风险资产偏空，置信度中，管到下次 FOMC 前。',
+        why: '实际利率仍在高位，下次会议加息定价升到八成。',
+        pricing: '政策定价已走到八成，利率仍在一年高位。',
+        invalidation: '若 10 年期收益率再上一个台阶则推翻。',
+        plan: '先看下一个 CPI。'
+      }
+    })
+    expect(work.sections.map(section => section.key)).toEqual(['surprise', 'pricing', 'transmission', 'invalidation'])
+    expect(work.sections.find(section => section.key === 'surprise')!.text).toContain('实际利率')
+    expect(work.sections.find(section => section.key === 'transmission')!.text).toContain('实际利率')
+    expect(work.sections.find(section => section.key === 'invalidation')!.text).toContain('10 年期')
+  })
+
   it('带具名缺口的段才写一段空正文；缺口码必须在闭集里', () => {
     const work = dragonWorkOf({
       order: ['surprise', 'pricing'],

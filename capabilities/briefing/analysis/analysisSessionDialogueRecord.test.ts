@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { SessionProfile } from '@capabilities/shared-contracts'
+import { ustRatesProfile } from '@capabilities/macro-research'
 
 import type { SessionDialogueOutcome } from './analysisSessionDialogueExecution'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
@@ -85,5 +86,42 @@ describe('dialogueRecordOf 对无 chip/plan 档的处理', () => {
     const traceIds = (record.value.sessionTrace ?? []).map(entry => entry.questionId)
     expect(traceIds).toContain('plan')
     expect(traceIds).not.toContain('action')
+  })
+})
+
+describe('辰龙宏观解读五问的记录映射（2026-12-25，无 chip/direction）', () => {
+  it('previous←conclusion、judgement←why、expectation←pricing+invalidation、plan←plan；summaryFrom=conclusion', () => {
+    const answers = {
+      conclusion: '对风险资产偏空，置信度中，管到下次 FOMC 前。后面的解释不上屏。',
+      why: '实际利率仍在高位，下次会议加息定价升到八成。',
+      pricing: '政策定价已走到八成，利率仍在一年高位。',
+      invalidation: '若 10 年期收益率再上一个台阶则推翻。',
+      plan: '先看下一个 CPI。\n建议：控制久期风险资产敞口。\n避免：追高长久期资产。\n数据截至：2026-12-24 16:37 UTC',
+    }
+    const record = dialogueRecordOf({
+      dialogue: {
+        kind: 'ok',
+        narrative: {
+          previous: '这次没拿到。', judgement: '这次没拿到。', expectation: '这次没拿到。', plan: '这次没拿到。'
+        },
+        answers,
+        gaps: [],
+        missingReadings: [],
+        profileId: 'ust-rates'
+      } as never,
+      profile: ustRatesProfile,
+      observedAt: '2026-12-24T16:37:00.000Z'
+    })
+    expect(record.value.sessionNarrative.previous).toBe(answers.conclusion)
+    expect(record.value.sessionNarrative.judgement).toBe(answers.why)
+    expect(record.value.sessionNarrative.expectation).toBe(`${answers.pricing}\n\n${answers.invalidation}`)
+    expect(record.value.sessionNarrative.plan).toContain('先看下一个 CPI')
+    expect(record.value.conclusion.summary).toBe('对风险资产偏空，置信度中，管到下次 FOMC 前。')
+    expect('direction' in record).toBe(false)
+    expect('direction' in record.value.conclusion).toBe(false)
+    expect('judged' in record.value).toBe(false)
+    expect(record.value.sessionTrace?.map(entry => entry.questionId)).toEqual([
+      'conclusion', 'why', 'pricing', 'invalidation', 'action'
+    ])
   })
 })
