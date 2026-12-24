@@ -199,6 +199,39 @@ export function recordNewTopicsOnCapture(input: Readonly<{
   return input.store.insertNewTopics({ capturedAt: input.capturedAt, items })
 }
 
+/** 本批一次 market-info 结论（回调/补问交出）；未判（undefined）不落账本、不推。 */
+export type SquareHotTopicsMarketInfoDecision = Readonly<{ slug: string; marketInfo?: boolean }>
+
+/** 回调消费端口：写结论 + 读账本 + 记尝试/已推。 */
+export type SquareHotTopicsMarketInfoLedgerStore = SquareHotTopicsNewArrivalLedgerStore & Readonly<{
+  applyNewTopicsMarketInfo: (entries: readonly SquareHotTopicsMarketInfoDecision[]) => number
+}>
+
+/**
+ * 青尾 `market-info` 这一问得出本批结论后的消费口：先把 true/false 结论写进账本
+ * （未判跳过、等下一轮补判），再只把账本里 `marketInfo===true` 且从未尝试推送的新话题
+ * 按 rank 升序发一批手机通知。true/false 写入是首次写（`market_info is null`），
+ * 重复回调/后续兜底 notify 由 `push_attempted_at` 挡住，不会重推。
+ */
+export async function applyMarketInfoDecisionsAndNotify(input: Readonly<{
+  store: SquareHotTopicsMarketInfoLedgerStore
+  decisions: readonly SquareHotTopicsMarketInfoDecision[]
+  capturedAt: string
+  submit?: SquareHotTopicsNewArrivalSubmit
+  now?: () => string
+  log?: (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) => void
+}>): Promise<SquareHotTopicsNewArrivalNoticeResult> {
+  const decided = input.decisions.filter((entry) => entry.marketInfo === true || entry.marketInfo === false)
+  if (decided.length > 0) input.store.applyNewTopicsMarketInfo(decided)
+  return notifyDecidedNewTopicsAfterMarketInfo({
+    store: input.store,
+    capturedAt: input.capturedAt,
+    ...(input.submit === undefined ? {} : { submit: input.submit }),
+    ...(input.now === undefined ? {} : { now: input.now }),
+    ...(input.log === undefined ? {} : { log: input.log })
+  })
+}
+
 /**
  * 青尾 market-info 判出之后：只取账本里 `marketInfo===true` 且尚未推过的行，发一批手机通知；
  * 提交被接受才补 notified_at/record id。false 留在账本当已过滤记录、不占已推；

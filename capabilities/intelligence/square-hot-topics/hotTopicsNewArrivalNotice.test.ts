@@ -10,6 +10,7 @@ import {
 } from '../contracts/hotTopicsNewArrivalSentences'
 import { INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../contracts/intelligenceIdentity'
 import {
+  applyMarketInfoDecisionsAndNotify,
   notifyDecidedNewTopicsAfterMarketInfo,
   planSquareHotTopicsNewArrival,
   recordNewTopicsOnCapture
@@ -150,6 +151,100 @@ describe('market-info 判出后整批推送', () => {
     expect(result).toMatchObject({ state: 'skipped', reason: 'no-new-topics' })
     expect(submit).not.toHaveBeenCalled()
     expect(store.listNewTopics().find((row) => row.slug === 'Tutorial')).toMatchObject({ marketInfo: false })
+  })
+})
+
+describe('market-info 结论回调：先落账本再推，false/未判不推、不重推', () => {
+  function ledgerStore(store: ReturnType<typeof createSquareHotTopicsStore>) {
+    return {
+      listNewTopics: () => store.listNewTopics(),
+      markNewTopicsPushAttempted: (i: { slugs: readonly string[]; attemptedAt: string }) => store.markNewTopicsPushAttempted(i),
+      markNewTopicsNotified: (i: { slugs: readonly string[]; notifiedAt: string; notificationRecordId?: string }) => store.markNewTopicsNotified(i),
+      applyNewTopicsMarketInfo: (entries: readonly Readonly<{ slug: string; marketInfo?: boolean }>[]) => store.applyNewTopicsMarketInfo(entries)
+    }
+  }
+
+  it('writes true/false decisions into the ledger, skips undecided, and pushes only true topics in rank order', async () => {
+    const { store } = setup(['Alpha', 'Beta', 'Gamma'])
+    const submit = vi.fn(async (_request: NotificationSubmitRequest): Promise<NotificationSubmitOutcome> => accepted())
+    const result = await applyMarketInfoDecisionsAndNotify({
+      store: ledgerStore(store),
+      decisions: [
+        { slug: 'Gamma', marketInfo: true },
+        { slug: 'Alpha', marketInfo: true },
+        { slug: 'Beta', marketInfo: false },
+        { slug: 'Unknown', marketInfo: undefined }
+      ],
+      capturedAt: CAPTURED_AT,
+      submit,
+      now: () => '2026-12-24T15:05:00.000Z'
+    })
+    expect(result.state).toBe('submitted')
+    expect(submit).toHaveBeenCalledTimes(1)
+    const ledger = store.listNewTopics()
+    expect(ledger.find((row) => row.slug === 'Alpha')).toMatchObject({ marketInfo: true })
+    expect(ledger.find((row) => row.slug === 'Gamma')).toMatchObject({ marketInfo: true })
+    expect(ledger.find((row) => row.slug === 'Beta')).toMatchObject({ marketInfo: false })
+    expect(ledger.find((row) => row.slug === 'Beta')?.notifiedAt).toBeUndefined()
+    expect(ledger.find((row) => row.slug === 'Beta')?.pushAttemptedAt).toBeUndefined()
+    // 未判不改账本（market_info 仍为空），也不推。
+    expect(ledger.find((row) => row.slug === 'Unknown')).toBeUndefined()
+    // 本批 true 两个按 rank 升序（Alpha rank1、Gamma rank3），整批一条通知。
+    const request = submit.mock.calls[0]![0]
+    expect(request.rendered?.['zh-CN']?.title).toBe('🐵 申猴 · 新上榜热点 2 条')
+    expect(request.rendered?.['zh-CN']?.body).toBe('1. #Alpha（第1 · 浏览 1,000）\n2. #Gamma（第3 · 浏览 1,002）')
+    expect(request.dedupeVars).toEqual({ builder: 'template', vars: { batchKey: squareHotTopicsNewBatchKey(['Alpha', 'Gamma']) } })
+  })
+
+  it('does not push when the callback reports only false or undecided decisions, but records false in the ledger', async () => {
+    const { store } = setup(['Tutorial', 'Unknown'])
+    const submit = vi.fn(async (): Promise<NotificationSubmitOutcome> => accepted())
+    const result = await applyMarketInfoDecisionsAndNotify({
+      store: ledgerStore(store),
+      decisions: [{ slug: 'Tutorial', marketInfo: false }, { slug: 'Unknown', marketInfo: undefined }],
+      capturedAt: CAPTURED_AT,
+      submit
+    })
+    expect(result).toMatchObject({ state: 'skipped', reason: 'no-new-topics' })
+    expect(submit).not.toHaveBeenCalled()
+    const ledger = store.listNewTopics()
+    expect(ledger.find((row) => row.slug === 'Tutorial')).toMatchObject({ marketInfo: false })
+    expect(ledger.find((row) => row.slug === 'Tutorial')?.notifiedAt).toBeUndefined()
+    expect(ledger.find((row) => row.slug === 'Unknown')?.marketInfo).toBeUndefined()
+  })
+
+  it('a repeated callback (or fallback notify afterwards) does not push the same topics twice; a failed submit is not retried', async () => {
+    const { store } = setup(['Alpha'])
+    const storePort = ledgerStore(store)
+    const rejectedSubmit = vi.fn(async (): Promise<NotificationSubmitOutcome> => ({ kind: 'rejected', reason: 'copy-missing', message: 'missing' }))
+    const first = await applyMarketInfoDecisionsAndNotify({
+      store: storePort,
+      decisions: [{ slug: 'Alpha', marketInfo: true }],
+      capturedAt: CAPTURED_AT,
+      submit: rejectedSubmit,
+      now: () => '2026-12-24T15:05:00.000Z'
+    })
+    expect(first.state).toBe('not-accepted')
+    expect(store.listNewTopics()[0]).toMatchObject({ marketInfo: true, pushAttemptedAt: '2026-12-24T15:05:00.000Z' })
+    expect(store.listNewTopics()[0]?.notifiedAt).toBeUndefined()
+    const submit = vi.fn(async (): Promise<NotificationSubmitOutcome> => accepted())
+    const again = await applyMarketInfoDecisionsAndNotify({
+      store: storePort,
+      decisions: [{ slug: 'Alpha', marketInfo: true }],
+      capturedAt: CAPTURED_AT,
+      submit,
+      now: () => '2026-12-24T15:35:00.000Z'
+    })
+    expect(again).toMatchObject({ state: 'skipped', reason: 'no-new-topics' })
+    // 兜底 notify 也不重推同一条（push_attempted_at 过滤）。
+    const fallback = await notifyDecidedNewTopicsAfterMarketInfo({
+      store: storePort,
+      capturedAt: CAPTURED_AT,
+      submit
+    })
+    expect(fallback).toMatchObject({ state: 'skipped', reason: 'no-new-topics' })
+    expect(submit).not.toHaveBeenCalled()
+    expect(rejectedSubmit).toHaveBeenCalledTimes(1)
   })
 })
 
