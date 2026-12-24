@@ -9,10 +9,8 @@ import { createPortal } from 'react-dom'
 import type { MarketAnalysisReadableLocale } from '@capabilities/briefing/browser'
 import type { productText } from '../../shared/i18n/productText'
 import { MarketAnalysisAgentWorkspace } from './MarketAnalysisAgentWorkspace'
-import type { CalendarCardReactionReader } from '@capabilities/event-watch/ui'
 import { useProductOrSentimentTextKey } from '../../shared/i18n/useProductOrSentimentTextKey'
 import { AnalysisHallNode } from './AnalysisHallNode'
-import { AnalysisDashboardCalendarCard } from './AnalysisDashboardCalendarCard'
 import { ANALYSIS_DRAWER_DRAG, drawerWidthFor } from '@capabilities/briefing/ui'
 import {
   AnalysisDrawerSurface,
@@ -83,7 +81,7 @@ export type MarketAnalysisDashboardInjection = Readonly<{
  * define keys such as `empty`, `loading` and `title`, and merging them would let
  * one surface silently display the other surface's text.
  */
-export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSettings, onOpenDailyBriefing, onOpenCalendar = () => undefined, calendarEventTitles, readCalendarMonth, renderEventDetailDrawer, readCalendarReaction }: { children: ReactNode; text: typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']; locale?: MarketAnalysisReadableLocale; onOpenCalendar?: (month: string, eventKey?: string) => void
+export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSettings, onOpenDailyBriefing, calendarEventTitles, readCalendarMonth, renderEventDetailDrawer }: { children: ReactNode; text: typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']; locale?: MarketAnalysisReadableLocale
   /** 舆情那颗设置入口：打开配置抽屉、落在「采集与数据」的**舆情组**（未传时舆情仍用本地弹框）。 */
   onOpenSettings?: (focus: Readonly<{ business: 'sentiment' }>) => void
   onOpenDailyBriefing?: (edition: Readonly<{ editionDate: string; periodId: string }>) => void  /**
@@ -109,10 +107,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
    * never learn the calendar's text contract, and the page is the one layer that may know both.
    */
   renderEventDetailDrawer?: (selection: SelectedCalendarEvent, onClose: () => void) => ReactNode
-  /**
-   * 「±30 分」反应的读取器，由页面注入（它才拥有跨资产那条查询与它的客户端）。不注入就没有那一行。
-   */
-  readCalendarReaction?: CalendarCardReactionReader }): React.ReactElement {
+  }): React.ReactElement {
   // 会话入口（圆钮）挂在**布局根**上，不进 agent 栏：窄档那一栏是隐藏的，挂在里面等于没有入口
   // （用户 2026-11-24 的「看板里看不见那颗钮」就是这个）。agent 栏把面板 portal 到这里。
   // 窄档判定跟 CSS 容器查询同一把尺子：布局根就是这个容器，量它自己的 inline-size。
@@ -258,21 +253,6 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
     }))
   }
 
-  const calendarCardNode = <AnalysisDashboardCalendarCard
-    asOf={cardAsOf}
-    locale={locale === 'en-US' ? 'en' : 'zh'}
-    {...(readCalendarReaction ? { readReaction: readCalendarReaction } : {})}
-    onOpenCalendar={onOpenCalendar}
-    onSelectEvent={(eventKey, label, month) => {
-      // Last selection wins：日历行打开左侧无遮罩抽屉去记上下文。
-      openEventDetailThenRecord({ eventKey, label, month }, setEventDetail, recorded => setSelectedContext({
-        key: `calendar-event:${recorded.eventKey}`, label: recorded.label, eventKey: recorded.eventKey, month: recorded.month
-      }))
-    }}
-    selectedEventKey={selectedContext?.key.startsWith('calendar-event:') ? selectedContext.key.slice('calendar-event:'.length) : undefined}
-    text={text}
-  />
-
   /** 殿（块在 `AnalysisHallNode`）：窄档进左抽屉、宽档进右栏，`data-agent-hall` 只在殿节点身上。
    * 宽档把动作画在块自己头上；窄档的在抽屉标题行里。 */
   // 殿：抽屉与右栏共用同一份节点（见 AnalysisHallNode）。
@@ -306,7 +286,6 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
             event-title vocabulary and the chart's click travel the same way: the page reads the
             list once, the panel renders it and hands the picked line back up. */}
         {cloneElement(children as React.ReactElement<MarketAnalysisDashboardInjection>, {
-          calendarBlock: calendarCardNode,
           conclusionSlot,
           policySlot: policyHost,
           onSelectChartEvent: selectChartEvent,
@@ -337,10 +316,6 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
         selectedContextLabel={selectedContext?.label}
         selectedEventKey={selectedContext?.eventKey}
         selectedEventMonth={selectedContext?.month}
-        onClearSelectedContext={() => {
-          setSelectedContext(undefined)
-          setEventDetail(undefined)
-        }}
       />
     </div>
     {/* 窄档的两个面（用户 2026-11-24 拍板 v3）：右抽屉＝最新 AI 结论 + 重点舆情；底部聊天框（在

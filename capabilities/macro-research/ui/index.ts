@@ -34,7 +34,6 @@ export * from './dashboard/DashboardMacroRow'
 export { useDrawerPlotMeasure } from './macro-indicator/useDrawerPlotMeasure'
 
 export * from './macro-indicator/macroIndicatorDrawerText'
-export * from './macro-indicator/macroIndicatorDrawerModel'
 export * from './macro-indicator/MacroIndicatorDrawer'
 
 export * from './macro-indicator/MacroIndicatorDrawerSlots'

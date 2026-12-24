@@ -26,15 +26,3 @@ export type CryptoDashboardText = {
   cellState: typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']['dashboard']['cellState']
   dailyBriefing: typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']['dashboard']['dailyBriefing']
 }
-
-/**
- * 日历休市标记的两句产品文案选择器（原本在 `macroIndicatorDrawerText.ts`）：
- * 句子仍在产品文案表，这里只映射键名，供宏观指标抽屉的 slots 注入。
- */
-export function holidayMarkersCopy(locale: 'zh-CN' | 'en-US'): Readonly<{
-  off: string; help: string; unreadable: string; unreadableHelp: string
-}> {
-  const { markersOff, markersOffNote, unreadable, note } =
-    productText[locale].pages.intelligence.portal.calendar.holiday
-  return { off: markersOff, help: markersOffNote, unreadable, unreadableHelp: note.unreadable }
-}

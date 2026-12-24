@@ -23,10 +23,9 @@ import { SelectedCalendarEventDrawer } from '@capabilities/event-watch/ui'
 import { readMonthOnce } from '@capabilities/event-watch/ui'
 import {
   createMacroRatesSnapshotClient,
-  intelligenceMacroSeriesReadingsClient,
-  type CalendarDrawerRequest
+  intelligenceMacroSeriesReadingsClient
 } from '@capabilities/macro-research/ui'
-import { CalendarClientsProvider, CalendarTextProvider, createCalendarCardReactionReader, macroEconomicCalendarClient, marketCalendarClient, renderSelectedCalendarEventBody as renderCapabilitySelectedCalendarEventBody } from '@capabilities/event-watch/ui'
+import { CalendarClientsProvider, CalendarTextProvider, macroEconomicCalendarClient, marketCalendarClient, renderSelectedCalendarEventBody as renderCapabilitySelectedCalendarEventBody } from '@capabilities/event-watch/ui'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 
 import './intelligence.css'
@@ -55,7 +54,6 @@ const crossAssetClient = createCrossAssetObservationClient()
  * 日历卡片那一行「±30 分」反应：跨资产那条已有查询（24h、5 分钟档），以事件 +30 分钟为终点读一次。
  * 组合在这里，因为只有页面同时拥有这两个客户端。
  */
-const readCalendarCardReaction = createCalendarCardReactionReader(crossAssetClient.query)
 const macroMarketClient = createMacroMarketSnapshotClient()
 const macroRatesClient = createMacroRatesSnapshotClient()
 // 卡底「外部资金条件」的四条日频序列（用户 2026-12-13 方案 C）。
@@ -131,22 +129,6 @@ function IntelligencePageBody(): React.ReactElement {
   /** 时间轴那一行点进来时要打开的那一期（不指定＝今天那一期）。 */
   const [briefingInitialEdition, setBriefingInitialEdition] = useState<Readonly<{ editionDate: string; periodId: string }> | undefined>(undefined)
   /**
-   * 打开日历抽屉的**唯一入口**（旧日历页已删，日历只剩这一扇抽屉）。
-   *
-   * 三个入口都走这里：看板那张日历卡的图标（它指着自己正在看的那个月）、行上的「在日历中打开」
-   * （再加一条 `eventKey`）、右栏发布日历的图标。抽屉挂在 `CryptoIntelligenceDashboard` 里，
-   * 页面层只递一个请求——序号加一 = 请它打开，`month` / `eventKey` 是这一次要落到的位置，
-   * 不再只是「打开一下」：读者点了 3 月那张卡却看到 11 月，就是这个参数被丢掉造成的。
-   */
-  const [calendarDrawerRequest, setCalendarDrawerRequest] = useState<CalendarDrawerRequest>({ seq: 0 })
-  const openCalendar = (month?: string, eventKey?: string): void => {
-    setCalendarDrawerRequest((previous) => ({
-      seq: previous.seq + 1,
-      ...(month === undefined ? {} : { month }),
-      ...(eventKey === undefined ? {} : { eventKey })
-    }))
-  }
-  /**
    * The 0xRouter month, paged, in the reader's language.
    *
    * Built here because the page owns both the locale and the client, and injected into the surfaces
@@ -187,7 +169,6 @@ function IntelligencePageBody(): React.ReactElement {
         <MarketAnalysisDashboardLayout
           onOpenDailyBriefing={edition => { setBriefingInitialEdition(edition); setActiveView('briefing') }}
           onOpenSettings={() => openSettingsHub('module:intelligence')}
-          onOpenCalendar={openCalendar}
           text={text}
           locale={language}
           // The one event-title list the product keeps, read here because the page entry owns the
@@ -195,8 +176,6 @@ function IntelligencePageBody(): React.ReactElement {
           calendarEventTitles={text.analysisWorkspace.readableNames.eventName}
           // The chart's event lines read both calendar routes; the provider's is injected here.
           readCalendarMonth={readMarketMonth}
-          // 卡片上一行「±30 分」反应（原型 ④）：读法在 `calendarCardReaction.ts` 里，页面只给客户端。
-          readCalendarReaction={readCalendarCardReaction}
           // The calendar's own detail surface, injected: the cross-asset feature never learns the
           // calendar's text contract, and clicking a line here opens exactly what the calendar opens.
           renderEventDetailDrawer={(selection, onClose) => <SelectedCalendarEventDrawer
@@ -235,7 +214,6 @@ function IntelligencePageBody(): React.ReactElement {
           onSettingsHubClose={closeSettingsHub}
           settingsHubOpen={settingsHubOpen}
           settingsHubRequest={settingsHubRequest}
-          openIndicatorDrawerRequest={calendarDrawerRequest}
           /* 时钟卡上面的「近 30 天仓位变化期」走这一份月读：**必须在这里交给它**，
              少这一行，卡里那条读口就是 undefined，环上的小方点与 ⓘ 清单永远为空
              （2026-11-30 真机就是这样：库里有 12-18 的结构日，环上一个点都没有）。 */

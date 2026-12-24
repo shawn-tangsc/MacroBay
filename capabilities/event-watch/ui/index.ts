@@ -63,7 +63,6 @@ export { OptionsExpiryTierDetail } from './options-expiry/OptionsExpiryTierDetai
 export { calendarCardReactionReaderPolicy, createCalendarCardReactionReader, reactionReturns, type CalendarCardReactionQuery } from './calendar-page/calendarCardReaction'
 export { dashboardEconomicCalendarPolicy, dashboardEconomicCalendarSourcePolicy, selectDashboardEconomicCalendarMonth, type DashboardEconomicCalendarMonthState, type DashboardEconomicCalendarState } from './calendar-page/dashboardEconomicCalendarModel'
 export { chartEventSelection, chartEventSelectionPolicy, openEventDetailThenRecord, type SelectedCalendarEvent } from './calendar-page/selectedCalendarEvent'
-export { marketEventOf, useCalendarMonthReleases, type CalendarMonthReleases } from './calendar-page/useCalendarMonthReleases'
 export { useCurveReleaseEvents, type CurveReleaseEvent } from './calendar-page/useCurveReleaseEvents'
 export type { EconomicCalendarText } from './economic-calendar/economicCalendarText'
 export { CalendarBackfillAllAction } from './economic-calendar/CalendarBackfillAllAction'
@@ -96,15 +95,12 @@ export { marketCalendarReadPolicy, useMarketCalendar } from './economic-calendar
 export type {
   CalendarPushReadiness, CalendarSourcesPanelView
 } from './economic-calendar/calendarClientPorts'
-export { AnalysisDashboardCalendarCard, type AnalysisDashboardCalendarCardText } from './calendar-page/AnalysisDashboardCalendarCard'
 export { CalendarDayDetailLayers } from './calendar-page/CalendarDayDetailLayers'
-export { createCalendarCardDataRuntime } from './calendar-page/calendarCardDataRuntime'
 export {
   formatCalendarEventFactContext, type CalendarEventFactContextResult, type CalendarEventFactContextText
 } from './calendar-page/calendarEventFactContext'
 export { MiniReleaseCalendarWithPush } from './calendar-page/calendarMinicalWithPush'
 export { renderSelectedCalendarEventBody } from './calendar-page/selectedCalendarEventBody'
-export { useCalendarDrawerPosition, type CalendarDrawerPosition } from './calendar-page/useCalendarDrawerPosition'
 export { useCalendarPushUpcoming, type CalendarPushUpcomingState } from './calendar-page/useCalendarPushUpcoming'
 export { useDashboardEconomicCalendar } from './calendar-page/useDashboardEconomicCalendar'
 export { useUnmappedMonthObservations, type UnmappedMonth } from './calendar-page/useUnmappedMonthObservations'

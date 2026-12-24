@@ -72,7 +72,7 @@ import {
 import { usePolicyDrawerOverlay } from './usePolicyDrawerOverlay'
 import { createPortal } from 'react-dom'
 
-import { MacroIndicatorDrawer, type CalendarDrawerRequest } from '@capabilities/macro-research/ui'
+import { MacroIndicatorDrawer } from '@capabilities/macro-research/ui'
 import { macroIndicatorDrawerSlots } from './macroIndicatorDrawerSlots'
 import { useCurveReleaseEvents, useDashboardEconomicCalendar } from '@capabilities/event-watch/ui'
 import { DashboardMacroRow, useMacroIndicatorFacts } from '@capabilities/macro-research/ui'
@@ -93,16 +93,9 @@ type Props = { text: CryptoDashboardText; locale?: 'zh-CN' | 'en-US'; briefingEn
    * 不带就跟以前一样落在采集与数据的第一屏。
    */
   onManageSource: (focus?: BusinessFocus) => void
-  /**
-   * 看板里「打开日历」的入口（右栏那张发布日历的图标、日历卡的图标、「在日历中打开」）：
-   * 旧日历页已删，现在打开的是日历抽屉。抽屉状态在本组件里，所以页面层只递一个**请求**——
-   * 序号加一 = 请打开，`month`/`eventKey` 是这一次要落到的位置；不去共享内部开关。
-   */
-  openIndicatorDrawerRequest?: CalendarDrawerRequest
-  /** 「接下来要看的」那块（layout 用同一次 cardData 构造后注入），透传给抽屉。 */
-  calendarBlock?: React.ReactNode }
+}
 
-export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEnabled = true, onOpenBriefing, client, fundingRateClient, openInterestClient, divergenceClient, capitalConditionsClient, leadReadingsClient, sentimentOptionsClient, now, onConfigureSources, onManageSource, openIndicatorDrawerRequest, calendarBlock, collectCapitalConditionsSources, crossAssetClient, macroMarketClient, macroRatesClient, dashboardFeedStatusClient, conclusionSlot, policySlot, calendarEventTitles, readCalendarMonth, onSelectChartEvent, settingsHubRequest, settingsHubOpen, onSettingsHubClose, cellEnabledIo, onModalLayerChange }: Props & CalendarDashboardInjectedProps): React.ReactElement {
+export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEnabled = true, onOpenBriefing, client, fundingRateClient, openInterestClient, divergenceClient, capitalConditionsClient, leadReadingsClient, sentimentOptionsClient, now, onConfigureSources, onManageSource, collectCapitalConditionsSources, crossAssetClient, macroMarketClient, macroRatesClient, dashboardFeedStatusClient, conclusionSlot, policySlot, calendarEventTitles, readCalendarMonth, onSelectChartEvent, settingsHubRequest, settingsHubOpen, onSettingsHubClose, cellEnabledIo, onModalLayerChange }: Props & CalendarDashboardInjectedProps): React.ReactElement {
   const resolveProductKey = useProductTextKey()
   const formatTime = useShellTimeFormat()
   // 格级启用：先算出「哪些格读、哪些格不读」，再决定要不要调各 client（关掉的格一次请求都不发）。
@@ -285,10 +278,6 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
   const policyDrawer = usePolicyDrawerOverlay()
   // 关键指标 · 预期变化：曲线、政策卡与三张简化卡都读真数据。
   const [indicatorDrawerOpen, setIndicatorDrawerOpen] = useState(false)
-  // 页面层请求打开日历抽屉：请求序号一变就开，不去共享内部开关。定位由抽屉按序号自己落一次。
-  useEffect(() => {
-    if ((openIndicatorDrawerRequest?.seq ?? 0) > 0) setIndicatorDrawerOpen(true)
-  }, [openIndicatorDrawerRequest])
   // 这三层是本层开的：任一开着就报给布局（圆钮压在上面就是第二层入口）。
   const dashboardModalOpen = settingsHubOpen === true || indicatorDrawerOpen || policyDrawer.open || portfolioDrawerOpen
   useEffect(() => { onModalLayerChange?.(dashboardModalOpen) }, [dashboardModalOpen, onModalLayerChange])
@@ -440,15 +429,13 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
       {policyDrawer.open && policyPath?.state === 'available' ? <PolicyPathTextProvider resolveText={resolveProductKey}><PolicyPathDrawer reading={policyPath.reading} text={text.policyPath} onClose={policyDrawer.close} returnFocusTo={policyDrawer.trigger} /></PolicyPathTextProvider> : null}
       {/* 关键指标抽屉：曲线与政策卡读同一份真实读数；三张简化卡读装配层的事实。右侧滑出，与左侧分析详情不是同一层。 */}
       {<MacroIndicatorDrawer open={indicatorDrawerOpen} locale={locale} policyText={text.policyPath} slots={macroIndicatorDrawerSlots}
-        {...(calendarBlock === undefined ? {} : { calendarBlock })}
         {...(policyPath?.state === 'available' ? { policyReading: policyPath.reading } : {})}
         onRetryPolicy={policyPathRead.reload}
         releaseEvents={curveReleaseEvents}
         {...(cardFactsView?.state === 'available' ? { cardFacts: cardFactsView.facts } : {})}
         {...(cardFactsView?.state === 'unavailable' ? { cardFactsUnreadable: true } : {})}
-        now={drawerNow} openTarget={openIndicatorDrawerRequest}
-        {...(readCalendarMonth ? { readCalendarMonth } : {})}
-        onOpenPolicyDetail={policyDrawer.openFrom} onConfigure={onConfigureSources}
+        now={drawerNow}
+        onOpenPolicyDetail={policyDrawer.openFrom}
         onClose={() => setIndicatorDrawerOpen(false)} />}
       {/* 恐惧与防跌溢价：整行一条带，落在「同一起点收益率」之后、资金面之前（界面定稿落法 A）。
           卡里左半就是原来资金面带里那副仪表：读口、组件、锚点都只此一份。 */}
