@@ -8,7 +8,7 @@
   --dw:1440px; --dh:1420px; --s:1; --net-line-rgb:120,140,255; --net-cyan-rgb:61,255,240; --net-vio-rgb:180,140,255;
   --net-line-rgb:120,140,255; --net-cyan-rgb:61,255,240; --net-vio-rgb:180,140,255;
 }
-.ox-workbench, .ox-workbench :where(:not(.ox-clock-card):not(.ox-clock-card *)){box-sizing:border-box;margin:0;padding:0}
+.ox-workbench, .ox-workbench :where(:not(.ox-clock-card):not(.ox-clock-card *):not(.ox-ind-card):not(.ox-ind-card *)){box-sizing:border-box;margin:0;padding:0}
 .ox-workbench{
   background:
     radial-gradient(1100px 700px at 16% 18%,rgba(120,50,255,.18),transparent 55%),
@@ -17,7 +17,7 @@
     #06040f;
   overflow:hidden;
 }
-.ox-workbench button:where(:not(.ox-clock-card *)){font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+.ox-workbench button:where(:not(.ox-clock-card *):not(.ox-ind-card *)){font:inherit;color:inherit;background:none;border:none;cursor:pointer}
 .ox-workbench a{color:inherit;text-decoration:none}
 .ox-workbench .app{
   position:absolute; left:0; top:0;
@@ -601,3 +601,31 @@
 /* 标准表 / 未入标准表：放进事件面板头右上角，用启用/停用同款分段样式 */
 .ox-workbench .ev-panel .panel-h .ox-wb-seg{margin-left:auto;padding:2px}
 .ox-workbench .ox-wb-seg-tabs button{font-family:var(--font);font-size:11.5px;padding:3px 10px}
+
+/* 关键指标卡（三卡合并轮播）固定在未来 24 小时发布队列左边，与队列并排；三种版式一致。 */
+.ox-wb-land .main{
+  grid-template-columns:420px 292px 320px minmax(0,1fr);
+  grid-template-areas:
+    "stage clock ind   queue"
+    "stage cal   cal   ev"
+    "crew  cal   cal   ev";
+}
+.ox-wb-sq .main{
+  grid-template-columns:420px 292px 280px minmax(0,1fr);
+  grid-template-areas:
+    "stage clock ind   queue"
+    "stage cal   cal   cal"
+    "crew  cal   cal   cal"
+    "crew  ev    ev    ev";
+}
+.ox-wb-port .main{
+  grid-template-columns:420px 280px minmax(0,1fr);
+  grid-template-areas:
+    "stage crew  clock"
+    "ind   queue queue"
+    "cal   cal   cal"
+    "ev    ev    ev";
+}
+.ox-wb-land #indPanel{grid-area:ind}
+.ox-wb-sq #indPanel{grid-area:ind}
+.ox-wb-port #indPanel{grid-area:ind}

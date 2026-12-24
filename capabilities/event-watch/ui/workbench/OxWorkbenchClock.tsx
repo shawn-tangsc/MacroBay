@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
+import { useCallback, useLayoutEffect, useRef, type ReactElement } from 'react'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { intelligenceSourcesText } from '@capabilities/data-sources/browser'
@@ -13,9 +13,9 @@ import {
 import { policyPathText } from '@capabilities/macro-research/browser'
 import {
   policyPathReadingClient,
-  useMacroIndicatorFacts,
   usePolicyPathReading
 } from '@capabilities/macro-research/ui'
+import type { MacroIndicatorCardFact } from '@capabilities/event-watch/browser'
 
 import { ClockCardSlot } from '../clock/ClockCardSlot'
 import { calendarDisplayDate } from '../calendar/economicCalendarDayModel'
@@ -25,6 +25,8 @@ import { marketCalendarClient } from '../read/marketCalendarClient'
 import { useOxWorkbenchActive } from './oxWorkbenchMotion'
 
 import type { OxWorkbenchText } from '../../i18n/oxWorkbenchText'
+
+const EMPTY_FACTS: readonly MacroIndicatorCardFact[] = []
 
 const cellEnabledIo = {
   read: () => cellEnabledClient.read(),
@@ -38,39 +40,38 @@ const cellEnabledIo = {
  * 工作台里的钟表只做展示：卡自带的日历入口也不渲染（用户 2026-12-23 确认不要），
  * 不接任何抽屉；工作台只负责外框标题与按容器等比缩放，卡本身一个像素都不重画。
  */
-export function OxWorkbenchClock(props: Readonly<{ text: OxWorkbenchText['clock'] }>): ReactElement {
-  const { text } = props
+export function OxWorkbenchClock(props: Readonly<{ text: OxWorkbenchText['clock']; nowIso: string; facts?: readonly MacroIndicatorCardFact[] }>): ReactElement {
+  const { text, nowIso } = props
   const language = useShellLanguage()
   const locale = language === 'en-US' ? 'en-US' : 'zh-CN'
   const timeZone = useShellTimeZone()
   const active = useOxWorkbenchActive()
-  const [nowIso, setNowIso] = useState(() => new Date().toISOString())
-  useEffect(() => {
-    if (!active) return undefined
-    setNowIso(new Date().toISOString())
-    const timer = setInterval(() => { setNowIso(new Date().toISOString()) }, 60_000)
-    return () => { clearInterval(timer) }
-  }, [active])
   const today = calendarDisplayDate(nowIso, timeZone)
   const readCalendarMonth = useCallback((month: string, asOf: string) =>
     readMonthOnce(marketCalendarClient, { month, locale: language === 'en-US' ? 'en' : 'zh', asOf }), [language])
 
   // 格级启停与看板同一份存储：读者在看板关掉的格，工作台也不读；源级状态由读数本身承担。
   const cellState = useDashboardCellEnabled({ io: cellEnabledIo })
+  /**
+   * 格级启停还没读回来时不挡读数：默认按启用读（与看板「读失败＝沿用上一次、首次即全启用」同一方向）。
+   * 读回来后若读者关了这一格，下一次渲染改成 not-enabled。主进程忙时这一步可能等 7 秒超时，
+   * 之前把 policy/facts 全挂在它后面，钟表会一直停在「读取中」。
+   */
   const policyDecision = (cellKey: 'probability' | 'fed'): CellReadDecision => {
     const cellId = dashboardCellId('policy-path', cellKey)
-    if (!cellState.ready || !isCellEnabled(cellState.cells, cellId)) return { kind: 'not-enabled' }
     const sourceId = cellState.selections[cellId] ?? cellSourceChoices('policy-path', cellKey)[0]
+    if (cellState.ready && !isCellEnabled(cellState.cells, cellId)) return { kind: 'not-enabled' }
     return sourceId === undefined ? { kind: 'not-enabled' } : { kind: 'read', sourceId, explicit: false }
   }
   const probability = policyDecision('probability')
   const fed = policyDecision('fed')
-  const readsReady = active && cellState.ready
+  const readsReady = active
   const policyCellsRead = probability.kind === 'read' && fed.kind === 'read'
-  const policyPathRead = usePolicyPathReading(policyPathReadingClient, readsReady && policyCellsRead)
-  const cardFactsRead = useMacroIndicatorFacts(readsReady)
+  // 跨分钟换一次 revision：读失败不是等 10 分钟，下一分钟随快照一起重试；政策/事实也跟当天回填同步。
+  const minuteRevision = Number.isFinite(Date.parse(nowIso)) ? Math.floor(Date.parse(nowIso) / 60_000) : 0
+  const policyPathRead = usePolicyPathReading(policyPathReadingClient, readsReady && policyCellsRead, minuteRevision)
   const policyPath = policyPathRead.result
-  const clockFacts = cardFactsRead.result?.state === 'available' ? cardFactsRead.result.facts : []
+  const clockFacts = props.facts ?? EMPTY_FACTS
   const releaseEvents = useCurveReleaseEvents({
     enabled: active,
     readCalendarMonth,

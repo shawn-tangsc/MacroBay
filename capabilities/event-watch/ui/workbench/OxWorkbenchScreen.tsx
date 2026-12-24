@@ -11,10 +11,15 @@ import { useOxWorkbenchActive, useOxWorkbenchReducedMotion } from './oxWorkbench
 import { queueRowsOf } from './oxWorkbenchModel'
 import { useOxWorkbenchLive } from './useOxWorkbenchLive'
 import { useOxWorkbenchText } from './oxWorkbenchTextRuntime'
+import { useMacroIndicatorFacts } from '@capabilities/macro-research/ui'
+import type { MacroIndicatorCardFact } from '@capabilities/event-watch/browser'
+import { OxWorkbenchIndicatorCards } from './OxWorkbenchIndicatorCards'
 
 import './oxWorkbench.css'
 import './oxWorkbenchClock.css'
 import '../economic-calendar/economicCalendar.css'
+
+const EMPTY_CARD_FACTS: readonly MacroIndicatorCardFact[] = []
 
 type Mode = 'land' | 'sq' | 'port'
 type Fit = Readonly<{ mode: Mode; dw: number; dh: number; s: number; w: number; h: number }>
@@ -40,6 +45,10 @@ export function OxWorkbenchScreen(): ReactElement {
   const active = useOxWorkbenchActive()
   const reducedMotion = useOxWorkbenchReducedMotion()
   const animate = active && !reducedMotion
+  const minuteRevision = Number.isFinite(Date.parse(live.asOf)) ? Math.floor(Date.parse(live.asOf) / 60_000) : 0
+  const cardFactsRead = useMacroIndicatorFacts(active, minuteRevision)
+  const cardFacts = cardFactsRead.result?.state === 'available' ? cardFactsRead.result.facts : undefined
+  const cardFactsUnreadable = cardFactsRead.result?.state === 'unavailable'
   const hostRef = useRef<HTMLDivElement | null>(null)
   const [fit, setFit] = useState<Fit | undefined>(undefined)
   const [statusIndex, setStatusIndex] = useState(0)
@@ -123,7 +132,8 @@ export function OxWorkbenchScreen(): ReactElement {
             <div className="ox-status"><span className="dot" /><span className="who-mini">{t.clock.name}</span><span id="oxStatus">{t.stage.status[statusIndex]}</span></div>
           </aside>
           <OxWorkbenchCrew animate={animate} reducedMotion={reducedMotion} />
-          <OxWorkbenchClock text={t.clock} />
+          <OxWorkbenchClock text={t.clock} nowIso={live.asOf} facts={cardFacts ?? EMPTY_CARD_FACTS} />
+          <OxWorkbenchIndicatorCards facts={cardFacts ?? EMPTY_CARD_FACTS} unreadable={cardFactsUnreadable} nowIso={live.asOf} />
           <OxWorkbenchQueuePanel rows={queueRows} state={live.state} onOpen={() => openEvent()} />
           <OxWorkbenchCalendarPanel
             month={live.month}

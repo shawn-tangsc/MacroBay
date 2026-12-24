@@ -281,8 +281,6 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
   // 这三层是本层开的：任一开着就报给布局（圆钮压在上面就是第二层入口）。
   const dashboardModalOpen = settingsHubOpen === true || indicatorDrawerOpen || policyDrawer.open || portfolioDrawerOpen
   useEffect(() => { onModalLayerChange?.(dashboardModalOpen) }, [dashboardModalOpen, onModalLayerChange])
-  // 抽屉的「现在」在**每次打开时**取一次：每渲染都取会让按月的读跟着重读同一份快照。
-  const drawerNow = useMemo(() => now().toISOString(), [now, indicatorDrawerOpen])
   // 曲线事件标注的输入：只用页面原有的那个日历读（按月、按 asOf），不新开取数通道。
   const curveReleaseEvents = useCurveReleaseEvents({
     // 时钟卡要看日程（上一期/下一期/周期 P），这份按月读不再只服务抽屉。
@@ -427,14 +425,11 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
         return policySlot ? createPortal(conclusionMount, policySlot) : conclusionMount
       })() : null}
       {policyDrawer.open && policyPath?.state === 'available' ? <PolicyPathTextProvider resolveText={resolveProductKey}><PolicyPathDrawer reading={policyPath.reading} text={text.policyPath} onClose={policyDrawer.close} returnFocusTo={policyDrawer.trigger} /></PolicyPathTextProvider> : null}
-      {/* 关键指标抽屉：曲线与政策卡读同一份真实读数；三张简化卡读装配层的事实。右侧滑出，与左侧分析详情不是同一层。 */}
+      {/* 关键指标抽屉：只剩曲线与政策卡。三张核心指标卡已随丑牛工作台迁出。 */}
       {<MacroIndicatorDrawer open={indicatorDrawerOpen} locale={locale} policyText={text.policyPath} slots={macroIndicatorDrawerSlots}
         {...(policyPath?.state === 'available' ? { policyReading: policyPath.reading } : {})}
         onRetryPolicy={policyPathRead.reload}
         releaseEvents={curveReleaseEvents}
-        {...(cardFactsView?.state === 'available' ? { cardFacts: cardFactsView.facts } : {})}
-        {...(cardFactsView?.state === 'unavailable' ? { cardFactsUnreadable: true } : {})}
-        now={drawerNow}
         onOpenPolicyDetail={policyDrawer.openFrom}
         onClose={() => setIndicatorDrawerOpen(false)} />}
       {/* 恐惧与防跌溢价：整行一条带，落在「同一起点收益率」之后、资金面之前（界面定稿落法 A）。

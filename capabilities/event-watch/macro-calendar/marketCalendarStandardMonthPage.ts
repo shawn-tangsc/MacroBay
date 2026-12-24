@@ -94,7 +94,11 @@ export function createStandardMonthPageReader(deps: Readonly<{
   /** 官网页的运行时补录（码表待核时才轮到它）。 */
   readOfficialSourceOverride?: StandardEventContext['readOfficialSourceOverride']
 }>): StandardMonthPageReader {
-  const contexts = new Map<string, { month: string; locale: 'zh' | 'en'; asOf: string; offset: number }>()
+  const contexts = new Map<string, {
+    month: string; locale: 'zh' | 'en'; asOf: string; offset: number
+    /** 同一串分页共用这一次整月读的结果；每页不再重算整个月。 */
+    events: readonly MarketCalendarEvent[]
+  }>()
   const limit = deps.limit ?? marketCalendarPublicPolicy.maximumEvents
   /**
    * **整月事件，不分页**：一次标准表读 + 一次适配。月页与「到期那一族」共用这一份，
@@ -125,7 +129,12 @@ export function createStandardMonthPageReader(deps: Readonly<{
     queryMonth(input) {
       if (!isQuery(input)) return { state: 'unavailable', failureCode: 'input-invalid' }
       try {
-        const inMonth = monthEvents(input)
+        const cursorContext = input.cursor === undefined ? undefined : contexts.get(input.cursor)
+        if (input.cursor !== undefined && (cursorContext === undefined
+          || cursorContext.month !== input.month || cursorContext.locale !== input.locale || cursorContext.asOf !== input.asOf)) {
+          return { state: 'unavailable', failureCode: 'input-invalid' }
+        }
+        const inMonth = cursorContext?.events ?? monthEvents(input)
         // **可选字段要能量出来**：`sourceFeedId` 缺了不等于「没有来源」，而是「这条写入路径没带上」。
         // 长期不为 0 就说明有路径漏了；不为 0 也不改行为（页面照出），只报数。
         const missingFeedId = inMonth.filter((event) => event.sourceFeedId === undefined).length
@@ -135,13 +144,19 @@ export function createStandardMonthPageReader(deps: Readonly<{
           if (deps.onMissingSourceFeedId !== undefined) deps.onMissingSourceFeedId(missingFeedId, input.month)
           else console.warn(`[macro-calendar] ${input.month} 有 ${missingFeedId} 行没有来源 feed id（写入路径未带上真值）`)
         }
-        const offset = input.cursor === undefined ? 0 : (contexts.get(input.cursor)?.offset ?? -1)
+        const offset = cursorContext?.offset ?? 0
         if (offset < 0) return { state: 'unavailable', failureCode: 'input-invalid' }
         const page = inMonth.slice(offset, offset + limit)
         const nextOffset = offset + page.length
         const nextCursor = nextOffset < inMonth.length ? randomUUID() : undefined
         if (nextCursor !== undefined) {
-          contexts.set(nextCursor, { month: input.month, locale: input.locale, asOf: input.asOf, offset: nextOffset })
+          contexts.set(nextCursor, { month: input.month, locale: input.locale, asOf: input.asOf, offset: nextOffset, events: inMonth })
+          // 分页游标本就只给这一次读取用：留最近 64 个，旧游标与其整月数组一起放掉，防止常驻内存。
+          while (contexts.size > 64) {
+            const oldest = contexts.keys().next().value
+            if (oldest === undefined) break
+            contexts.delete(oldest)
+          }
         }
         const dayNotes = deps.dayNotes?.(input.month)
         // 「哪些天有到期」的判据只有一处（`optionsExpiryDaysForMonth`）：事件行 ∪ 到期表里这个月有行的天。

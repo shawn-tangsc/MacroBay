@@ -16,13 +16,6 @@ import type { MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 
 export type MacroIndicatorDrawerLocale = 'zh-CN' | 'en-US'
 
-/** 产品文案表里抽屉本体读到的那一支（三张指标卡只用到日历源的显示名）。 */
-export type MacroIndicatorDrawerProductText = Readonly<Record<MacroIndicatorDrawerLocale, Readonly<{
-  pages: Readonly<{ intelligence: Readonly<{ portal: Readonly<{
-    calendar: Readonly<{ market: Readonly<{ source: string }> }>
-  }> }> }>
-}>>>
-
 export type ProductTextKeyResolver = (key: string, params?: Readonly<Record<string, string | number>>) => string
 
 export type DrawerPlotMeasure = Readonly<{
@@ -66,8 +59,7 @@ export const MACRO_INDICATOR_DRAWER_SLOT_HOOKS = Object.freeze([
 
 export const MACRO_INDICATOR_DRAWER_SLOT_SERVICES = Object.freeze([
   'comparisonTextOf',
-  'expectationChartText',
-  'productText'
+  'expectationChartText'
 ] as const)
 
 export type MacroIndicatorDrawerComponentName = (typeof MACRO_INDICATOR_DRAWER_SLOT_COMPONENTS)[number]
@@ -99,6 +91,5 @@ export type MacroIndicatorDrawerSlots = Readonly<{
       shortOutcomes: Readonly<Record<PolicyPathOutcome, string>>,
       locale: MacroIndicatorDrawerLocale
     ) => ExpectationChartText
-    productText: MacroIndicatorDrawerProductText
   }>
 }>

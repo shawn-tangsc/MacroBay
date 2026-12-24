@@ -8,7 +8,6 @@ import {
   type MacroIndicatorDrawerSlots
 } from '@capabilities/macro-research/ui'
 
-import { productText } from '../../shared/i18n/productText'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { MacroDrawerActions } from './MacroDrawerActions'
 
@@ -24,6 +23,6 @@ export const macroIndicatorDrawerSlots: MacroIndicatorDrawerSlots = Object.freez
     useDrawerPlotMeasure, useExpectationSeries, useProductTextKey
   }),
   services: Object.freeze({
-    comparisonTextOf, expectationChartText, productText
+    comparisonTextOf, expectationChartText
   })
 })

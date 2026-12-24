@@ -1,17 +1,11 @@
-import { useMemo } from 'react'
-
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 import { helpTrigger } from '@platform/ui/components/popover'
 import { Drawer } from '@platform/ui/components/drawer'
-import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
-
-import { MACRO_INDICATOR_GROUPS, type MacroIndicatorCardFact } from '@capabilities/event-watch/browser'
 
 import type { PolicyPathReading } from '../../policy-path/policyPathQueryService'
 import { PolicyPathCard, PolicyPathUnavailable, type PolicyPathCardText } from '../policy-path/PolicyPathCard'
 import { PolicyPathTextProvider } from '../policy-path/PolicyPathTextContext'
 import { policyPathMonth } from '../policy-path/policyPathMonth'
-import { IndicatorCards, type IndicatorCardGroup } from './IndicatorCards'
 import { macroIndicatorDrawerText, type MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import type { MacroIndicatorDrawerSlots } from './MacroIndicatorDrawerSlots'
 
@@ -27,7 +21,7 @@ import './macroIndicatorDrawer.css'
  *
  * 产品侧组件与文案、读口全部经 `slots` 注入（能力包不 import 产品）：产品挂载位传适配对象。
  */
-export function MacroIndicatorDrawer({ locale, open = true, onClose, onRetryPolicy, policyReading, policyText, onOpenPolicyDetail, releaseEvents, cardFacts, cardFactsUnreadable, now, slots }: Readonly<{
+export function MacroIndicatorDrawer({ locale, open = true, onClose, onRetryPolicy, policyReading, policyText, onOpenPolicyDetail, releaseEvents, slots }: Readonly<{
   locale: 'zh-CN' | 'en-US'
   /**
    * 受控开关。宿主**常挂**这个组件、只翻 `open`，关闭动画与「焦点回原位」才跑得完；
@@ -50,21 +44,6 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, onRetryPoli
    */
   releaseEvents?: readonly Readonly<{ at: string; label: string; eventNameKey?: string; measureKeys?: readonly string[]; seriesId?: string }>[]
   /**
-   * 三张简化卡的取值事实（按 `metric_key` 取，新源优先、缺则旧源）。
-   *
-   * 缺席且 `cardFactsUnreadable` 为假 = 这一路还没读完：卡上什么都不写，
-   * 也不写「未提供」——那是「来源没给」，不是「还没读到」。
-   */
-  cardFacts?: readonly MacroIndicatorCardFact[]
-  /** 读数**没读出来**（IPC 失败/端口没通）：卡写「暂时读不到」，与三态里的「未提供」分开。 */
-  cardFactsUnreadable?: boolean
-  /**
-   * 抽屉的「现在」（规范 UTC 毫秒）。
-   *
-   * 缺席才退回 `new Date()`：单挂组件（用例、别的落点）没有宿主时钟。
-   */
-  now?: string
-  /**
    * 读数没读出来时的唯一动作：重读一次，不跳转。
    *
    * **必填**：错误态不带动作出不去（StateView 的 `error.unreadable` 规定要有），而一个点了没反应的
@@ -81,34 +60,12 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, onRetryPoli
     useDrawerPlotMeasure, useExpectationSeries, useProductTextKey
   } = slots.hooks
   const {
-    comparisonTextOf, expectationChartText, productText
+    comparisonTextOf, expectationChartText
   } = slots.services
 
   const text: MacroIndicatorDrawerText = macroIndicatorDrawerText[locale]
   // 平台 Drawer 与 Popover 都只收键；这张表把本抽屉的键映到产品自己的文案表（查表，不是 key→句子的分支）。
-  const drawerKeys: Readonly<Record<string, string>> = {
-    'mk.title': text.title,
-    'mk.cardWhy': text.missingCurrentWhy,
-    'mk.cardWhyAria': text.missingCurrentWhyAria,
-    'mk.carousel.prev': text.carousel.prev,
-    'mk.carousel.next': text.carousel.next
-  }
-  const resolveDrawerKey = (key: string): string => drawerKeys[key] ?? ''
-  const calendarText = productText[locale].pages.intelligence.portal.calendar
-  const timeZone = useShellTimeZone()
-  const fallbackNow = useMemo(() => new Date().toISOString(), [])
-  const nowInstant = now ?? fallbackNow
   const resolveTextByKey = useProductTextKey()
-
-  const cardGroups = useMemo<readonly IndicatorCardGroup[]>(() => MACRO_INDICATOR_GROUPS.map((group) => ({
-    id: group.id,
-    title: text.cards[group.titleKey].title,
-    rows: group.rows.map((row) => ({
-      metricKey: row.metricKey,
-      label: text.cardRows[row.labelKey],
-      kind: row.kind
-    }))
-  })), [text])
 
   const { plotWidth, plotHeight, attachPlot, attachHero } = useDrawerPlotMeasure()
   const series = useExpectationSeries(policyReading, releaseEvents, text)
@@ -131,7 +88,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, onRetryPoli
        推开距离，设成 0 它才不会往左挪——加在详情上是没用的（那只控制详情的子抽屉）。 */
     push={false}
     titleKey="mk.title" actions={<MacroDrawerActions locale={locale} />}
-    resolveText={(key: string) => drawerKeys[key] ?? ''}
+    resolveText={(key: string) => key === 'mk.title' ? text.title : ''}
     footer={<><span>{text.dataBy}</span> <a className="mk-foot-a" href="https://narwhalapi.com" target="_blank" rel="noreferrer">Narwhal API</a></>}
     onClose={onClose}
   >
@@ -181,10 +138,6 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, onRetryPoli
           </div>
         </div>
 
-        <IndicatorCards groups={cardGroups} {...(cardFacts === undefined ? {} : { facts: cardFacts })}
-          {...(cardFactsUnreadable === true ? { unreadable: true } : {})}
-          text={text} calendarText={calendarText} timeZone={timeZone} now={nowInstant}
-          resolveKey={resolveDrawerKey} />
       </div>
     </section>
   </Drawer>

@@ -170,7 +170,6 @@ function IntelligencePageBody(): React.ReactElement {
           onOpenDailyBriefing={edition => { setBriefingInitialEdition(edition); setActiveView('briefing') }}
           onOpenSettings={() => openSettingsHub('module:intelligence')}
           text={text}
-          locale={language}
           // The one event-title list the product keeps, read here because the page entry owns the
           // locale: the cross-asset panel names its lines with it instead of growing a second copy.
           calendarEventTitles={text.analysisWorkspace.readableNames.eventName}

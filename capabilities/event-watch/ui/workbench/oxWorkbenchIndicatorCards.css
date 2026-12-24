@@ -1,0 +1,7 @@
+/* 丑牛工作台：三张核心指标卡合并成的轮播卡（卡片本体样式来自 macroIndicatorDrawer.css）。 */
+.ox-workbench .ind-panel .ox-ind-nav{display:flex;align-items:center;gap:2px;flex:none}
+.ox-workbench .ind-panel .ind-body{display:flex;flex:1 1 auto;min-height:0;padding:10px 12px 12px;overflow:hidden}
+.ox-workbench .ind-panel .ox-ind-card{display:flex;flex:1 1 auto;min-width:0;min-height:0;overflow:hidden}
+.ox-workbench .ind-panel .mk-strip{grid-template-columns:minmax(0,1fr);margin-top:0;gap:0;flex:1 1 auto;min-height:0}
+.ox-workbench .ind-panel .mk-carousel{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;width:100%}
+.ox-workbench .ind-panel .mk-card{flex:1 1 auto;min-height:0;overflow:hidden;background:rgba(12,10,26,.55)}

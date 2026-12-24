@@ -23,6 +23,7 @@ export const oxWorkbenchText = {
       memberStates: ['补共识中', '待命'],
       memberLast: ['美国 · 核心 PCE（11月）· 下次 01:30', '校验取证结论，只判 pass / reject / insufficient']
     },
+    cards: { title: '关键指标', prev: '上一张指标卡', next: '下一张指标卡', source: 'Narwhal' },
     log: { title: '最近工作记录' },
     clock: {
       title: '核心指标', name: '核心 PCE', openCalendar: '打开经济日历',
@@ -97,6 +98,7 @@ export const oxWorkbenchText = {
       memberStates: ['Backfilling consensus', 'Standing by'],
       memberLast: ['US · Core PCE (Nov) · next 01:30', 'Verify evidence: pass / reject / insufficient only']
     },
+    cards: { title: 'Key indicators', prev: 'Previous indicator card', next: 'Next indicator card', source: 'Narwhal' },
     log: { title: 'Recent work' },
     clock: {
       title: 'Key indicator', name: 'Core PCE', openCalendar: 'Open the economic calendar',

@@ -69,6 +69,23 @@ describe('月查询接标准表：四件契约', () => {
     expect(first.events.length + second.events.length).toBe(150)
   })
 
+  it('同一串分页共用第一次的整月快照：翻页途中插行不让后一页多出内容', () => {
+    const database = seeded(150)
+    const query = reader(database)
+    const first = query.queryMonth({ month: '2026-11', locale: 'zh', asOf: '2026-11-14T00:00:00.000Z' })
+    if (first.state !== 'available') throw new Error('unavailable')
+    // 翻页途中写入一条同样满足 asOf 的新行：若后一页重读整月，条数会变成 151。
+    upsertCalendarStandardRow(database, { ...base, metricKey: 'US.LATE_INSERT.SA.MOM', periodKey: '2026-10',
+      scheduledDate: '2026-11-28', scheduledAt: '2026-11-28T13:30:00.000Z',
+      sourceEventId: 'r-late', observedAt: '2026-11-10T13:31:00.000Z' })
+    const second = query.queryMonth({ month: '2026-11', locale: 'zh', asOf: '2026-11-14T00:00:00.000Z',
+      cursor: first.nextCursor! })
+    if (second.state !== 'available') throw new Error('second page unavailable')
+    expect(second.events).toHaveLength(50)
+    expect(first.events.length + second.events.length).toBe(150)
+    expect([...first.events, ...second.events].some((event) => event.title.includes('LATE_INSERT'))).toBe(false)
+  })
+
   it('sources 恰好三条、顺序对齐 kinds；某一类没有行是 success-empty，不是 success', () => {
     const database = new DatabaseSync(':memory:')
     ensureCalendarStandardTables(database)

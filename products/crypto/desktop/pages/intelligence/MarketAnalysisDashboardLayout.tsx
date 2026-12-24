@@ -6,7 +6,6 @@ import {
 } from './marketAnalysisLayoutContract'
 import { cloneElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import type { MarketAnalysisReadableLocale } from '@capabilities/briefing/browser'
 import type { productText } from '../../shared/i18n/productText'
 import { MarketAnalysisAgentWorkspace } from './MarketAnalysisAgentWorkspace'
 import { useProductOrSentimentTextKey } from '../../shared/i18n/useProductOrSentimentTextKey'
@@ -81,7 +80,7 @@ export type MarketAnalysisDashboardInjection = Readonly<{
  * define keys such as `empty`, `loading` and `title`, and merging them would let
  * one surface silently display the other surface's text.
  */
-export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSettings, onOpenDailyBriefing, calendarEventTitles, readCalendarMonth, renderEventDetailDrawer }: { children: ReactNode; text: typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']; locale?: MarketAnalysisReadableLocale
+export function MarketAnalysisDashboardLayout({ children, text, onOpenSettings, onOpenDailyBriefing, calendarEventTitles, readCalendarMonth, renderEventDetailDrawer }: { children: ReactNode; text: typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']
   /** 舆情那颗设置入口：打开配置抽屉、落在「采集与数据」的**舆情组**（未传时舆情仍用本地弹框）。 */
   onOpenSettings?: (focus: Readonly<{ business: 'sentiment' }>) => void
   onOpenDailyBriefing?: (edition: Readonly<{ editionDate: string; periodId: string }>) => void  /**
@@ -299,7 +298,6 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
       </div>
 <MarketAnalysisAgentWorkspace
         {...(onOpenSettings === undefined ? {} : { onOpenSettings })}
-        language={locale ?? 'zh-CN'}
         floatingText={{ open: text.calendarCard.expandAgent, close: text.calendarCard.closeAgent, title: text.calendarCard.agentTitle, clear: text.calendarCard.clearConversation }}
         compact={compact}
         suppressed={agentSuppressed}
