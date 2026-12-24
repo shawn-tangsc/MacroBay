@@ -21,13 +21,6 @@ import { setPostRevisionChannelSender } from '@platform/ai/agent/capabilities/po
 import { askBotSinkFromDelivery, setAskBotAsyncDeliverySink } from './askBotAsyncDelivery'
 import { findChannelDeliveryRecords } from '../../../channels/channelDeliveryRecordLookup'
 import { setChannelDeliveryRecordQuery } from '../mcp/channelDeliveryRecordTools'
-import { readGeneratedDshRoles } from '@platform/ai/agent/capabilities/roster'
-import {
-  createFreshPartExperiment,
-  isFreshPartExperimentEnabled,
-  FRESH_PART_EXPERIMENT_ROLE_KEY
-} from '@platform/ai/agent/capabilities/runtime'
-import { findDshBotIdByName, startFreshPartViaDsh } from '@platform/ai/agent/capabilities/runtime'
 
 type LateReplyDatabase = Parameters<typeof findChannelConversationByKeyHash>[0]
 
@@ -43,15 +36,6 @@ export function wireChannelLateReplies(input: {
   }) => Promise<ChannelDeliveryResult>
   log?: (event: string, fields?: Record<string, unknown>) => void
 }): ChannelLateReplyDelivery {
-  // 一次性实验（默认关）：写完一单、迟到回复真的投到手机之后，给巳蛇开一段干净会话。
-  // 只记日志、延时执行、失败不影响投递（细节见 dshFreshPartExperiment 头注）。
-  const experiment = createFreshPartExperiment({
-    enabled: isFreshPartExperimentEnabled(globalThis.process.env),
-    botName: readGeneratedDshRoles().find((role) => role.id === FRESH_PART_EXPERIMENT_ROLE_KEY)?.name,
-    findBotId: findDshBotIdByName,
-    startFreshPart: startFreshPartViaDsh,
-    log: (event, fields) => input.log?.(event, fields)
-  })
   // 投递记录的只读反查（祖师爷在手机上被问「发出去没有」时唯一能回答的来源）：
   // 同一个库、只读查询、不返回正文；读不到与没有是两种结论，交给工具那一层分开说。
   // 两处的 `PreparedDatabase` 是同一份库的形状（这里只用到 `prepare().all()`），类型各写一份是历史原因。
@@ -61,7 +45,6 @@ export function wireChannelLateReplies(input: {
     findConversation: (conversationHash: string) => findChannelConversationByKeyHash(input.database, conversationHash),
     hasActiveDispatch: (conversationId: string) => hasActiveDispatchForConversation(input.database, conversationId),
     deliver: (request) => input.deliver(request),
-    onDelivered: (outcome) => experiment.noteDelivered(outcome),
     ...(input.log === undefined ? {} : { log: input.log })
   })
   // 旁路那边拿到这个 sink 后，feed 上「同一个频道会话又产出一轮 bot 文本」就能交到这里。
@@ -87,4 +70,3 @@ export function wireChannelLateReplies(input: {
   setAskBotAsyncDeliverySink(askBotSinkFromDelivery(delivery))
   return delivery
 }
-

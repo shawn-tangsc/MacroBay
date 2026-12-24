@@ -397,7 +397,7 @@ export function createDsBotChat(deps: DsBotChatDeps): {
                 const running = await readTurnRunning()
                 if (running !== true) {
                   // 跑完了（false），或这一版宿主不报运行状态（null，退回旧行为）：交这一轮的全部文本。
-                  noteChannelConversation({ sessionId: bot.id, conversationKey })
+                  noteChannelConversation({ sessionId: freshSessionId ?? bot.id, conversationKey })
                   ensureFeedStarted(deps)
                   return { ok: true, text: turnText }
                 }
@@ -422,7 +422,7 @@ export function createDsBotChat(deps: DsBotChatDeps): {
             deps.log?.('dsh.channel-bridge.chat-deadline-unsettled', {
               polls, baselineSeq, lastSeq, ms: now() - startAt, chars: pendingText.length
             })
-            noteChannelConversation({ sessionId: bot.id, conversationKey })
+            noteChannelConversation({ sessionId: freshSessionId ?? bot.id, conversationKey })
             ensureFeedStarted(deps)
             return { ok: true, text: pendingText }
           }

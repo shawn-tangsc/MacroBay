@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { createDsBotChat, extractNewReply } from './dshDsBotChat.ts'
 import { shouldLogFeedFrame } from './dshFeedLogging.ts'
 import { runInBotLane } from './dshBotLane.ts'
+import { conversationsForSession, forgetAllChannelConversations } from '@platform/channels/channelLateReplySource'
 
 /** 频道用的「一句话进去、一句话出来」端口：五类失败分开、回复靠轮询、超时不靠 sleep 计时。 */
 
@@ -565,5 +566,15 @@ describe('任务前换段：固定角色保留上下文，生肖角色默认换�
     await analysis
     await expect(pending).resolves.toEqual({ ok: true, text: '在。' })
     expect(endpoints[0]).toBe('new-part')
+  })
+
+  it('换段后迟到回复登记的是新 sessionId，不是 bot.id', async () => {
+    forgetAllChannelConversations()
+    const { result } = await runWith({
+      bots: [{ id: 'session-rat', name: '子鼠 · 行情观察台' }], botId: 'session-rat'
+    })
+    expect(result).toEqual({ ok: true, text: '在。' })
+    expect(conversationsForSession('session-fresh')).toEqual(['tg:1'])
+    expect(conversationsForSession('session-rat')).toEqual([])
   })
 })

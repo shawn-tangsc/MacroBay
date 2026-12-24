@@ -1,5 +1,5 @@
 /**
- * 框架无关能力门面：运行态（进程访问、用量、运行上下文、工具账本、新段实验）入口。
+ * 框架无关能力门面：运行态（进程访问、用量、运行上下文、工具账本、任务前换段）入口。
  *
  * 今天委托当前提供方（`frameworks/dsh`）；只做转发，不新增能力。
  */
@@ -12,12 +12,6 @@ export {
 } from '../frameworks/dsh/dshProcessAccess'
 export { readDshRunUsages } from '../frameworks/dsh/dshRunUsage'
 export { freshPartBeforeRunEnabled, newsFreshPartEnabled } from '../frameworks/dsh/dshFreshPartExperiment'
-export {
-  FRESH_PART_EXPERIMENT_ROLE_KEY,
-  createFreshPartExperiment,
-  isFreshPartExperimentEnabled
-} from '../frameworks/dsh/dshFreshPartExperiment'
-export { findDshBotIdByName, startFreshPartViaDsh } from '../frameworks/dsh/dshFreshPartStart'
 export {
   startFreshPartBeforeTask
 } from '../frameworks/dsh/dshFreshPartBeforeTask'
