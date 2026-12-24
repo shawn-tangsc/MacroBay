@@ -404,7 +404,7 @@ export function configureBriefingRuntime(ports: CapabilityRuntimePorts | undefin
     }, () => dailyBriefingAiSettings.getView())
   })
 
-  const dailyBriefAgentRunner = createDailyBriefRunnerForRuntime()
+  const dailyBriefAgentRunner = createDailyBriefRunnerForRuntime(ports.log)
   const dailyBriefingService = createDailyBriefingService({
     source,
     store: dailyBriefingStore,

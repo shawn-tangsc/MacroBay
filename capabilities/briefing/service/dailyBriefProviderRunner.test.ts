@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { InvocationOutcome } from '@platform/ai/agent/capabilities/invocation'
-import { createDailyBriefProviderRunner } from '@capabilities/briefing'
+import { briefingFreshPartEnabled, createDailyBriefProviderRunner, FRESH_PART_BRIEFING_ENV } from '@capabilities/briefing'
 
 /**
  * 日报生成走 DSH 卯兔（runner 层换实现，下游六块校验/存库/推送一行不改）。
  * 事实包整段作为首条消息发出；失败具名；trace 交回去写 attempts。
  */
 const invokeWith = (outcome: InvocationOutcome, toolCalls: readonly Readonly<{ name: string; callId: string | null }>[] = []) =>
-  vi.fn(async () => ({ outcome, runId: 'session-1046036e', replayed: false, mode: 'queued' as const, fieldNames: ['output', 'runId', 'status'], toolCalls }))
+  vi.fn(async (_request: { sessionId?: string; idempotencyKey?: string }) => ({ outcome, runId: 'session-1046036e', replayed: false, mode: 'queued' as const, fieldNames: ['output', 'runId', 'status'], toolCalls }))
 
 describe('DSH 日报 runner', () => {
   it('sends the fact packet as the first message under a fixed idempotency key', async () => {
@@ -16,7 +16,7 @@ describe('DSH 日报 runner', () => {
     const runner = createDailyBriefProviderRunner({
       port: {
         invoke,
-        // 随带平台的端口改动（`b5bb5d137` 把 `startFreshPart` 变必填）：日报不复用会话，按旧能力给 not-started。
+        // 端口没这能力时回 not-started：任务照旧跑，只是继续用旧 part。
         startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const })
       },
       botId: 'session-1046036e', timeoutMs: 300_000
@@ -79,5 +79,109 @@ describe('DSH 日报 runner', () => {
     expect(invoke).toHaveBeenLastCalledWith(expect.objectContaining({
       idempotencyKey: 'briefing:2026-12-05:default:en-US:2'
     }))
+  })
+})
+
+describe('日报 runner 换 part（每次任务开始前开一段干净上下文，任务之间不共享）', () => {
+  const started = (sessionId: string) => ({ state: 'started' as const, sessionId })
+
+  it('start 先开新段再发第一问，同一任务的续问共用这一段、不重复换', async () => {
+    const order: string[] = []
+    const startFreshPart = vi.fn(async ({ botId }: { botId: string }) => {
+      order.push(`fresh:${botId}`)
+      return started('part-1')
+    })
+    const invoke = vi.fn(async (request: { sessionId?: string; idempotencyKey: string }) => {
+      order.push(`invoke:${request.sessionId ?? 'old-part'}`)
+      return {
+        outcome: { state: 'completed' as const, runId: 'r', text: 'x' },
+        runId: 'r', replayed: false, mode: 'queued' as const, fieldNames: []
+      }
+    })
+    const runner = createDailyBriefProviderRunner({
+      port: { invoke, startFreshPart },
+      botId: 'bot-rabbit', timeoutMs: 1_000, log: () => undefined
+    })
+
+    await runner.start({ date: '2026-12-24', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
+    await runner.continue('bot-rabbit', 'writing')
+    await runner.continue('bot-rabbit', 'repair-1')
+
+    expect(order).toEqual(['fresh:bot-rabbit', 'invoke:part-1', 'invoke:part-1', 'invoke:part-1'])
+    expect(startFreshPart).toHaveBeenCalledTimes(1)
+    expect(invoke).toHaveBeenNthCalledWith(1, expect.objectContaining({ sessionId: 'part-1' }))
+  })
+
+  it('下一任务（下一次 start）再开新段，不复用上一任务的 part', async () => {
+    let n = 0
+    const startFreshPart = vi.fn(async () => started(`part-${String(++n)}`))
+    const invoke = invokeWith({ state: 'completed', runId: 'r', text: 'x' })
+    const runner = createDailyBriefProviderRunner({
+      port: { invoke, startFreshPart },
+      botId: 'bot-rabbit', timeoutMs: 1_000, log: () => undefined
+    })
+
+    await runner.start({ date: '2026-12-24', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
+    await runner.continue('bot-rabbit', 'writing')
+    await runner.start({ date: '2026-12-25', periodId: 'default', locale: 'zh-CN', prompt: 'p2' })
+
+    expect(startFreshPart).toHaveBeenCalledTimes(2)
+    expect(invoke.mock.calls[0]?.[0]).toMatchObject({ sessionId: 'part-1' })
+    expect(invoke.mock.calls[1]?.[0]).toMatchObject({ sessionId: 'part-1' })
+    expect(invoke.mock.calls[2]?.[0]).toMatchObject({ sessionId: 'part-2' })
+  })
+
+  it('换段忙/不支持：记一行 MI_DSH_FRESH_PART，按旧 part 继续，不失败不重试', async () => {
+    const logs: Array<{ level: string; event: string; fields: Readonly<Record<string, unknown>> }> = []
+    const startFreshPart = vi.fn(async () => ({ state: 'not-started' as const, code: 'dsh-part-busy' as const, detail: 'busy' }))
+    const invoke = invokeWith({ state: 'completed', runId: 'r', text: 'ok' })
+    const runner = createDailyBriefProviderRunner({
+      port: { invoke, startFreshPart },
+      botId: 'bot-rabbit', timeoutMs: 1_000,
+      log: (level, event, fields) => { logs.push({ level, event, fields: fields ?? {} }) }
+    })
+
+    const result = await runner.start({ date: '2026-12-24', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
+
+    expect(result).toMatchObject({ assistantText: 'ok' })
+    expect(startFreshPart).toHaveBeenCalledTimes(1)
+    expect(invoke.mock.calls[0]?.[0]).not.toHaveProperty('sessionId')
+    expect(logs).toEqual([{
+      level: 'info',
+      event: 'MI_DSH_FRESH_PART',
+      fields: {
+        runId: 'briefing:2026-12-24:default:zh-CN', botId: 'bot-rabbit',
+        state: 'not-started', code: 'dsh-part-busy', detail: 'busy'
+      }
+    }])
+  })
+
+  it('换段抛错：只记 fresh-part-threw，任务照常跑完', async () => {
+    const logs: Array<{ level: string; event: string; fields: Readonly<Record<string, unknown>> }> = []
+    const startFreshPart = vi.fn(async () => { throw new Error('socket hang up') })
+    const invoke = invokeWith({ state: 'completed', runId: 'r', text: 'ok' })
+    const runner = createDailyBriefProviderRunner({
+      port: { invoke, startFreshPart },
+      botId: 'bot-rabbit', timeoutMs: 1_000,
+      log: (level, event, fields) => { logs.push({ level, event, fields: fields ?? {} }) }
+    })
+
+    const result = await runner.start({ date: '2026-12-24', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
+
+    expect(result).toMatchObject({ assistantText: 'ok' })
+    expect(logs[0]).toMatchObject({
+      level: 'warn', event: 'MI_DSH_FRESH_PART',
+      fields: { botId: 'bot-rabbit', state: 'not-started', code: 'fresh-part-threw', detail: 'socket hang up' }
+    })
+  })
+
+  it('回滚开关：未设默认开，显式关闭值才关', () => {
+    expect(briefingFreshPartEnabled({})).toBe(true)
+    for (const value of ['0', 'false', 'FALSE', 'no', 'off', ' off ']) {
+      expect(briefingFreshPartEnabled({ [FRESH_PART_BRIEFING_ENV]: value })).toBe(false)
+    }
+    for (const value of ['1', 'true', 'yes', 'on']) {
+      expect(briefingFreshPartEnabled({ [FRESH_PART_BRIEFING_ENV]: value })).toBe(true)
+    }
   })
 })

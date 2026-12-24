@@ -45,6 +45,16 @@ export type DailyBriefProviderRunnerDeps = Readonly<{
   timeoutMs: number
   /** 落 trace：`daily_briefing_attempts.trace_json` 由调用方写（这里只交数据）。 */
   onTrace?: (trace: DailyBriefProviderTrace) => void
+  /**
+   * 换段日志出口（`MI_DSH_FRESH_PART`）：成功、忙、失败各一行，不静默。
+   * 缺省写 stdout；装配时接平台的落盘日志。
+   */
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly<Record<string, unknown>>) => void
+  /**
+   * 任务开始前换干净 part：**默认开**（用户 2026-12-24：每次任务开始前先开一段干净 part，无特例）。
+   * 装配按环境变量 `MACROBAY_FRESH_PART_AFTER_BRIEFING` 作为回滚开关传入；显式 0/false/no/off 才关。
+   */
+  freshPartBeforeTask?: boolean
 }>
 
 /** 端口四态 → runner 的三态（失败原因一律具名，不吞）。 */
@@ -62,16 +72,70 @@ function stoppedOf(outcome: InvocationOutcome): Readonly<{ stopped?: true; stopp
 const toolInvocationsOf = (calls: readonly Readonly<{ name: string; callId: string | null }>[]): readonly AgentRuntimeToolInvocation[] =>
   calls.map((call) => ({ toolCallId: call.callId ?? call.name, toolName: call.name }))
 
+/** 换段是这一单开始前的附加动作：2 秒上界，绝不让第一问替它等（与平台分析侧同口径）。 */
+const FRESH_PART_TIMEOUT_MS = 2_000
+
+/** 日报线的换段回滚开关：未设置＝开；显式 0/false/no/off 才关。 */
+export const FRESH_PART_BRIEFING_ENV = 'MACROBAY_FRESH_PART_AFTER_BRIEFING'
+export function briefingFreshPartEnabled(env: Readonly<Record<string, string | undefined>>): boolean {
+  const raw = env[FRESH_PART_BRIEFING_ENV]
+  if (raw === undefined) return true
+  return !['0', 'false', 'no', 'off'].includes(raw.trim().toLowerCase())
+}
+
 export function createDailyBriefProviderRunner(deps: DailyBriefProviderRunnerDeps): DailyBriefAgentRunner {
   let turn = 0
+  /** 这一次任务的新 part sessionId（start 时开、continue 沿用；吃不到就留空，按旧 part 继续）。 */
+  let freshSessionId: string | undefined
   /** 这一期的身份（start 定、continue 沿用）：key 与 trace 都要它，continue 的入参里没有。 */
   let edition: Readonly<{ editionDate: string; periodId: string; locale: 'zh-CN' | 'en-US' }> | undefined
   const keyFor = (input: Readonly<{ editionDate: string; periodId: string; locale: string }>, index: number): string =>
     `briefing:${input.editionDate}:${input.periodId}:${input.locale}:${index}`
+  const runIdFor = (input: Readonly<{ editionDate: string; periodId: string; locale: string }>): string =>
+    `briefing:${input.editionDate}:${input.periodId}:${input.locale}`
 
   const runtimeOf = async (): Promise<Readonly<{ port: InvocationPort; botId: string }> | undefined> => {
     if (deps.resolveRuntime !== undefined) return Promise.resolve(deps.resolveRuntime()).catch(() => undefined)
     return deps.port !== undefined && deps.botId !== undefined ? { port: deps.port, botId: deps.botId } : undefined
+  }
+
+  const emitFreshPart = (level: 'info' | 'warn', fields: Readonly<Record<string, unknown>>): void => {
+    if (deps.log !== undefined) deps.log(level, 'MI_DSH_FRESH_PART', fields)
+    else console.log(JSON.stringify({ marker: 'MI_DSH_FRESH_PART', ...fields }))
+  }
+
+  /**
+   * 任务开始前先开一段干净 part（用户 2026-12-24：每次任务开始前先清上下文，无特例）。
+   * 只在 start（一期 × 语言的一次生成）调用；同一任务里的选材纠正、写作、修补续问共用这一段。
+   * 忙/不支持/失败/抛错都只记一行，按旧 part 继续，不重试、不阻塞这一单。
+   */
+  const openFreshPart = async (
+    runtime: Readonly<{ port: InvocationPort; botId: string }>,
+    runId: string
+  ): Promise<string | undefined> => {
+    const start = runtime.port.startFreshPart
+    if (typeof start !== 'function') return undefined
+    try {
+      const outcome = await start.call(runtime.port, {
+        botId: runtime.botId,
+        signal: AbortSignal.timeout(FRESH_PART_TIMEOUT_MS)
+      })
+      if (outcome.state === 'started') {
+        emitFreshPart('info', { runId, botId: runtime.botId, state: 'started', sessionId: outcome.sessionId })
+        return outcome.sessionId
+      }
+      emitFreshPart('info', {
+        runId, botId: runtime.botId, state: 'not-started', code: outcome.code,
+        ...(outcome.detail === undefined ? {} : { detail: outcome.detail })
+      })
+      return undefined
+    } catch (error) {
+      emitFreshPart('warn', {
+        runId, botId: runtime.botId, state: 'not-started', code: 'fresh-part-threw',
+        detail: error instanceof Error ? error.message : String(error)
+      })
+      return undefined
+    }
   }
 
   const runOnce = async (input: Readonly<{
@@ -79,7 +143,7 @@ export function createDailyBriefProviderRunner(deps: DailyBriefProviderRunnerDep
     periodId: string
     locale: 'zh-CN' | 'en-US'
     text: string
-  }>): Promise<Readonly<{
+  }>, options: Readonly<{ freshPart: boolean }>): Promise<Readonly<{
     sessionId: string
     assistantText: string
     toolInvocations: readonly AgentRuntimeToolInvocation[]
@@ -90,9 +154,14 @@ export function createDailyBriefProviderRunner(deps: DailyBriefProviderRunnerDep
       // DSH 起不来/端口没接：具名失败，绝不悄悄走旧链路。
       return { sessionId: 'dsh-unavailable', assistantText: '', toolInvocations: [], stopped: true as const, stoppedReason: 'failed' as const, failureCode: 'dsh-unavailable' }
     }
+    if (options.freshPart) {
+      freshSessionId = undefined
+      if (deps.freshPartBeforeTask !== false) freshSessionId = await openFreshPart(runtime, runIdFor(input))
+    }
     turn += 1
     const result = await runtime.port.invoke({
       botId: runtime.botId,
+      ...(freshSessionId === undefined ? {} : { sessionId: freshSessionId }),
       idempotencyKey: keyFor(input, turn),
       text: input.text,
       timeoutMs: deps.timeoutMs
@@ -114,15 +183,20 @@ export function createDailyBriefProviderRunner(deps: DailyBriefProviderRunnerDep
   return Object.freeze({
     async start(input) {
       edition = { editionDate: input.date, periodId: input.periodId, locale: input.locale }
-      const outcome = await runOnce({
-        editionDate: input.date, periodId: input.periodId, locale: input.locale, text: input.prompt
-      })
+      const outcome = await runOnce(
+        { editionDate: input.date, periodId: input.periodId, locale: input.locale, text: input.prompt },
+        { freshPart: true }
+      )
       return { created: false, ...outcome }
     },
     async continue(_sessionId, text) {
       // 续问还是同一个 bot/session；期号与语言沿用 start 记下的这一期（不能用 sessionId 顶）。
+      // 同一任务的多问链共用 start 时开的那一段，中途不换。
       const current = edition ?? { editionDate: 'unknown', periodId: 'unknown', locale: 'zh-CN' as const }
-      return runOnce({ editionDate: current.editionDate, periodId: current.periodId, locale: current.locale, text })
+      return runOnce(
+        { editionDate: current.editionDate, periodId: current.periodId, locale: current.locale, text },
+        { freshPart: false }
+      )
     },
     async finish() {
       // 生成结束后写 trace 由调用方做（它才有 attempts 库）；这里没有额外的收尾动作。
