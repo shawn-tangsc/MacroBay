@@ -452,11 +452,14 @@
   .mi-bazaar .stage-panel{height:auto;align-self:start}
   .mi-bazaar .detail{grid-column:1 / -1;max-height:none;min-height:0;height:auto}
 }
-/* 两列 + 短宿主：中列热点前 5 + 舆情流水两块都要留空间，顶行改 840px + 页面纵向滚动，
-   详情仍 620px。1440/1080×1920 不受影响（1080×1920 高 1920 > 1560）。 */
-@container (max-width:1240px) and (max-height:1560px){
+/* 两列 + 短宿主（641–1240 宽且 ≤1560 高）：顶行高度改由左舞台实际内容高度决定，中列靠
+   height:0 + min-height:100% 精确占满同一行、底边与左舞台齐平；中列剩余高度由原 flex 分摊给
+   舆情流水与博主帖（内部滚动），热点 auto 不动，详情仍 620px。1440/1280 三栏、1080/1036×1920
+   （高 > 1560）、≤640 单列都不命中。 */
+@container (min-width:641px) and (max-width:1240px) and (max-height:1560px){
   .mi-bazaar .app{height:auto;min-height:100cqh;grid-template-rows:56px auto}
-  .mi-bazaar .main{height:auto;min-height:0;grid-template-rows:840px 620px}
+  .mi-bazaar .main{height:auto;min-height:0;grid-template-rows:auto 620px}
+  .mi-bazaar .mid{height:0;min-height:100%}
 }
 @container (max-height:940px){
   .mi-bazaar .dep{padding:7px 8px 8px}
