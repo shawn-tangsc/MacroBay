@@ -7,7 +7,7 @@
  * 运行时不做任何业务判断，也不拼任何文案。
  */
 import type { GroupTaskFinish, GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
-import { markPostNotified, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
+import { wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
 import type { PostNotificationDraft } from '@capabilities/we-media'
 
 import type { PostGenerationMaterial } from '@capabilities/we-media'
@@ -62,8 +62,6 @@ export async function pushFinishOnce(input: Readonly<{
       delivered: input.finish.status === 'succeeded',
       failureDetail: input.finish.detail
     }))
-    // 投出去之后才记「通知已推过」：投递前就置位，会让之后补调 publish_channel_post 被跳过且不记账（§9.15）。
-    markPostNotified(input.run.workKey)
     return { state: 'sent', at: new Date().toISOString() }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)

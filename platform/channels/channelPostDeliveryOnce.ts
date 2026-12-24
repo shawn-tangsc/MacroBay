@@ -7,13 +7,20 @@
  * ② 巳蛇自己调 publish_channel_post（正文干净，以前没有发送者头）。
  * ```
  * 两条各发一次，读者就在频道里看见两条。这里只记**平台内**的两件事：这一单的帖子是否已经发出去、
- * 结束通知是否已经推过。两条路共用这一份登记，先到的那条投递，后到的不再投。
+ * 最近一次发布（四值）的结局是什么。2026-12-25 §9.15：结束通知是否推过不再作为发布判据
+ * （通知 ≠ 发布）；同单只投一次只认 `published`，失败/无通道不登记、可重试。
  *
  * 只在内存：进程重启就没了——重启丢单由启动清扫与兜底收口处理（那两条本来就不会重复投）。
  * 判据只按**单号**，不看正文内容；宁可少投一次也不拿内容猜。
  */
 const published = new Set<string>()
-const notified = new Set<string>()
+
+/** 最近一次发布结局（四值）：记录里的 delivery 以它为准，不被通知投递结果覆盖（§9.15）。 */
+export type PostPublishOutcome = Readonly<{
+  status: 'sent' | 'failed' | 'no-channel' | 'unconfirmed'
+  at: number
+}>
+const publishOutcomes = new Map<string, PostPublishOutcome>()
 
 /** publish_channel_post 已经把这一单发到频道了。 */
 export function wasPostPublishedOf(workKey: string): boolean {
@@ -25,20 +32,19 @@ export function markPostPublished(workKey: string): void {
   if (key !== '') published.add(key)
 }
 
-/** 结束通知（post-generation.result）已经推过这一单。 */
-export function wasPostNotifiedOf(workKey: string): boolean {
-  return notified.has(workKey.trim())
+export function markPostPublishOutcome(workKey: string, outcome: PostPublishOutcome): void {
+  const key = workKey.trim()
+  if (key !== '') publishOutcomes.set(key, outcome)
 }
 
-export function markPostNotified(workKey: string): void {
-  const key = workKey.trim()
-  if (key !== '') notified.add(key)
+export function lastPostPublishOutcomeOf(workKey: string): PostPublishOutcome | undefined {
+  return publishOutcomes.get(workKey.trim())
 }
 
 /** 用例用：清空。 */
 export function forgetPostDeliveryOnceForTest(): void {
   published.clear()
-  notified.clear()
+  publishOutcomes.clear()
 }
 
 /**

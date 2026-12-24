@@ -234,12 +234,12 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(rooms.posts[0]).toContain('@巳蛇 · 新闻编辑部')
 
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
-    // 一条主记录逐版演进：进行中 → 群已建好已点名 → 终态 → 送达状态（成功也要写）。
-    expect(rows).toHaveLength(4)
+    // 一条主记录逐版演进：进行中 → 群已建好已点名 → 终态（complete 的终态版在发布兜底后写唯一一版，含送达状态）。
+    expect(rows).toHaveLength(3)
     expect(rows.every((row) => row.actor_key === 'zodiac-snake')).toBe(true)
-    expect(rows.map((row) => row.status)).toEqual(['running', 'running', 'succeeded', 'succeeded'])
+    expect(rows.map((row) => row.status)).toEqual(['running', 'running', 'succeeded'])
 
-    const final = rows[3]!
+    const final = rows[2]!
     const payload = JSON.parse(String(final.payload_json)) as Record<string, unknown>
     expect(payload.kind).toBe('post-generation')
     expect((payload.news as Record<string, unknown>).itemId).toBe('news-1')
@@ -277,7 +277,7 @@ describe('生成帖子：新线走群任务运行时', () => {
       title: { verdict: '发' }
     })
     // 留痕（用户 2026-12-14）：单级键 + 每棒原文与结构化字段 + 这一棒交过几次（回落也算一条）。
-    expect(parsed.requestKey).toBe(String(rows[3]!.work_key))
+    expect(parsed.requestKey).toBe(String(rows[2]!.work_key))
     expect(parsed.roomId).toBe('room-1')
     expect(typeof parsed.seconds).toBe('number')
     const steps = parsed.steps as Array<Record<string, unknown>>
@@ -303,9 +303,9 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(publishDeliveries).toHaveLength(1)
     expect(publishDeliveries[0]).toContain('算力新高不是利好，是成本线在抬')
     expect(publishDeliveries[0]).toContain('稿'.repeat(10))
-    // 投递留痕形状固定：{state, channel, at}；渠道用稳定 key，不写「手机已送达」这类句子。
+    // 投递留痕形状固定：{state, channel, at}；送达状态以发布结局为准（§9.15），通知结果不覆盖。
     expect((JSON.parse(String(final.payload_json)) as Record<string, unknown>).delivery)
-      .toMatchObject({ state: 'sent', reason: 'already-published' })
+      .toMatchObject({ state: 'sent', channel: 'phone' })
   })
 
   it('候选池来源：seedCandidates 与 userRequest 原话进开场词与记录 payload，11 棒顺序不变', async () => {
@@ -735,11 +735,50 @@ describe('生成帖子：推手机', () => {
     expect(logs.map((entry) => entry.event)).toContain('post-generation-push-failed')
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     expect(rows.at(-1)!.status).toBe('failed')
+    // §9.15 复核必改 1：complete 路径的终态版不在发布兜底前落盘——终态版只有一条且为 failed。
+    expect(rows.filter((row) => row.status !== 'running')).toHaveLength(1)
     const last = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
     expect(String(last.detail)).toContain('没发出去：')
-    // 渠道是稳定 key（phone），「未送达」是状态不是渠道：状态在 delivery.state 里。
+    // 渠道是稳定 key（phone）；送达状态以发布结局为准（failed），不被通知失败原因覆盖。
     expect(last.channel).toBeUndefined()
-    expect(last.delivery).toMatchObject({ state: 'failed', channel: 'phone', reason: 'channel-down' })
+    expect(last.delivery).toMatchObject({ state: 'failed', channel: 'phone' })
+    expect((last.delivery as Record<string, unknown>).reason).toBeUndefined()
+  })
+
+  it('发布失败 + 失败通知送达 → 最终 delivery 仍是 failed（不被通知结果覆盖）', async () => {
+    const { db, store } = seededStore()
+    setGroupTaskRooms(fakeRooms(1).client)
+    setPublishChannelPostPorts({ deliver: async () => ({ status: 'failed' as const, at: 1_000 }) })
+    const sent: Array<Record<string, unknown>> = []
+    const runner = createPostGenerationRunner({
+      workLog: store, dataDir: '/tmp/never-read', material,
+      submitNotification: async (request) => { sent.push(request as unknown as Record<string, unknown>) }
+    })
+    const result = await runner()
+    expect(result.ok).toBe(false)
+    expect(sent).toHaveLength(1)
+    expect(String(((sent[0]!.rendered as Record<string, Record<string, unknown>>)['zh-CN']).body)).toContain('没发出去：')
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    expect(rows.at(-1)!.status).toBe('failed')
+    const last = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    expect(String(last.detail)).toContain('没发出去：')
+    expect(last.delivery).toMatchObject({ state: 'failed', channel: 'phone' })
+  })
+
+  it('审稿判不发仍按成功收口 → 改判 failed（没有可发布的成稿），不发布、不标已发', async () => {
+    const { db, store } = seededStore()
+    const texts: string[] = [...DEFAULT_STEP_TEXTS]
+    texts[8] = '结论：不发\n理由：不可发'
+    setGroupTaskRooms(fakeRooms(1, texts).client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })
+    const result = await runner()
+    expect(result.ok).toBe(false)
+    expect(result.detail).toBe('没发出去：没有可发布的成稿')
+    expect(publishDeliveries).toHaveLength(0)
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    expect(rows.at(-1)!.status).toBe('failed')
+    const last = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    expect(String(last.detail)).toBe('没发出去：没有可发布的成稿')
   })
 })
 

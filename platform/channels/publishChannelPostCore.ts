@@ -14,7 +14,9 @@
  * ④ 发送者头只从角色表取；记录里仍只切第一行标题、其余正文（头不进 payload.post）。
  * ```
  */
-import { markPostPublished, postSenderHeadOf, wasPostPublishedOf } from './channelPostDeliveryOnce'
+import {
+  lastPostPublishOutcomeOf, markPostPublishOutcome, markPostPublished, postSenderHeadOf, wasPostPublishedOf
+} from './channelPostDeliveryOnce'
 
 export type PublishDeliveryState = 'sent' | 'failed' | 'no-channel' | 'unconfirmed'
 
@@ -86,13 +88,26 @@ export async function publishChannelPostCore(input: Readonly<{ requestKey: strin
   const text = input.text.trim()
   // 唯一判据：整篇（第一行标题＋空行＋正文）不能空、不能只有一行标题没有正文。
   const [firstLine = '', ...restLines] = text.split('\n')
-  if (text === '' || restLines.join('\n').trim() === '') return { ok: false, code: 'empty-post' }
+  if (text === '' || restLines.join('\n').trim() === '') {
+    markPostPublishOutcome(requestKey, { status: 'failed', at: Date.now() })
+    return { ok: false, code: 'empty-post' }
+  }
   const title = firstLine.trim()
   const body = restLines.join('\n').trim()
   const current = ports
-  if (current === null) return { ok: false, code: 'not-configured' }
+  if (current === null) {
+    markPostPublishOutcome(requestKey, { status: 'failed', at: Date.now() })
+    return { ok: false, code: 'not-configured' }
+  }
   // 同一单只成功投一次：巳蛇显式发布与收口兜底谁先到谁发，后到的见已发布直接跳过（不重发、不重记）。
-  if (wasPostPublishedOf(requestKey)) return { ok: true, status: 'sent', skipped: 'already-published' }
+  if (wasPostPublishedOf(requestKey)) {
+    const previous = lastPostPublishOutcomeOf(requestKey)
+    return {
+      ok: true, status: previous?.status ?? 'sent',
+      ...(previous === undefined ? {} : { at: previous.at }),
+      skipped: 'already-published'
+    }
+  }
   /**
    * 发送者头（2026-12-14 用户「这个推送的巳蛇的头呢」）：频道里那条也要 `🐍 巳蛇 · 新闻编辑部`。
    * 头从角色表取（产品启动时注册的 provider），平台不手写；text 已自带同一行头时不叠第二行；
@@ -106,6 +121,8 @@ export async function publishChannelPostCore(input: Readonly<{ requestKey: strin
     const outcome = await current.deliver({ requestKey, text: outgoing })
     const ok = outcome.status === 'sent' || outcome.status === 'unconfirmed'
     if (ok) markPostPublished(requestKey)
+    // 最近一次四值结局：记录里的 delivery 以它为准（§9.15），通知结果不覆盖。
+    markPostPublishOutcome(requestKey, { status: outcome.status, at: outcome.at })
     // 四值都记账：成功写 published；失败/无通道也写稿与失败尝试（不标已发，不假成功）。
     const record: PublishOrderRecord = Object.freeze({ requestKey, title, body, status: outcome.status, at: outcome.at })
     let recordFailed: string | undefined
@@ -121,6 +138,7 @@ export async function publishChannelPostCore(input: Readonly<{ requestKey: strin
     }
   } catch (error) {
     current.log?.('publish-channel-post-failed', { requestKey, message: error instanceof Error ? error.message : String(error) })
+    markPostPublishOutcome(requestKey, { status: 'failed', at: Date.now() })
     return { ok: false, code: 'handler-error' }
   }
 }

@@ -122,10 +122,26 @@ describe('收口兜底发布（publishAtFinishOf）', () => {
     expect(result).toMatchObject({ status: 'failed', detail: '没发出去：没有启用的通道' })
   })
 
-  it('审稿判不发 / 驳回 / 失败 → 不发布', async () => {
+  it('审稿判不发 → 不发布，且 succeeded 改判 failed（没有可发布的成稿）', async () => {
     const deliveries: string[] = []
     setPublishChannelPostPorts(portsReturning('sent', deliveries))
-    await publishAtFinishOf({ finish: finishOfSucceeded(), run: runOf('postgen:reject@t', stepsOf({ draftReview: '结论：不发' })) })
+    const result = await publishAtFinishOf({ finish: finishOfSucceeded(), run: runOf('postgen:reject@t', stepsOf({ draftReview: '结论：不发' })) })
+    expect(result).toMatchObject({ status: 'failed', detail: '没发出去：没有可发布的成稿' })
+    expect(deliveries).toHaveLength(0)
+  })
+
+  it('稿未齐仍报 succeeded → 改判 failed，不发布、不标已发', async () => {
+    const deliveries: string[] = []
+    setPublishChannelPostPorts(portsReturning('sent', deliveries))
+    const steps = stepsOf().filter((step) => step.index !== 7) as GroupTaskRun['steps']
+    const result = await publishAtFinishOf({ finish: finishOfSucceeded(), run: runOf('postgen:incomplete@t', steps) })
+    expect(result).toMatchObject({ status: 'failed', detail: '没发出去：没有可发布的成稿' })
+    expect(deliveries).toHaveLength(0)
+  })
+
+  it('驳回 / 失败 → 不发布且保持原结论', async () => {
+    const deliveries: string[] = []
+    setPublishChannelPostPorts(portsReturning('sent', deliveries))
     await publishAtFinishOf({ finish: { ...finishOfSucceeded(), status: 'failed' }, run: runOf('postgen:fail@t') })
     await publishAtFinishOf({ finish: { ...finishOfSucceeded(), status: 'refused' }, run: runOf('postgen:refused@t') })
     expect(deliveries).toHaveLength(0)
@@ -146,6 +162,17 @@ describe('收口兜底发布（publishAtFinishOf）', () => {
     setPublishChannelPostPorts(portsReturning('failed', deliveries))
     const final = await publishFinalAtRunEndOf({ final: { status: 'succeeded', summary: '通过' }, run: runOf('postgen:end@t') })
     expect(final).toEqual({ status: 'failed', summary: '没发出去：通道没发出去' })
+  })
+
+  it('publishFinalAtRunEndOf：succeeded 但未定稿 → failed（没有可发布的成稿），不发布', async () => {
+    const deliveries: string[] = []
+    setPublishChannelPostPorts(portsReturning('sent', deliveries))
+    const final = await publishFinalAtRunEndOf({
+      final: { status: 'succeeded', summary: '审稿判不发，没有推稿' },
+      run: runOf('postgen:notready@t', stepsOf({ draftReview: '结论：不发' }))
+    })
+    expect(final).toEqual({ status: 'failed', summary: '没发出去：没有可发布的成稿' })
+    expect(deliveries).toHaveLength(0)
   })
 })
 

@@ -9,7 +9,7 @@
  *
  * 判据只用现有流程状态与形状（不读内容、不加词表/阈值）：审稿判不发/驳回/未成稿不发布。
  */
-import type { GroupTaskFinish, GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
+import type { GroupTaskFinish, GroupTaskMonitor, GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 import { publishChannelPostCore, type PublishChannelPostResult } from '@platform/channels/publishChannelPostCore'
 
 import type { PostGenerationMaterial } from './postGenerationMaterial'
@@ -39,10 +39,49 @@ type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<s
 
 type PublishOutcome = Readonly<{ ok: true }> | Readonly<{ ok: false; detail: string }>
 
-/** 稿齐才发布：用最终快照的标题/正文调同一发布核心；未成稿/驳回/审稿判不发不发布。 */
+export type DeferredTerminal = Readonly<{ revision: number; object: string; summary: string; monitor?: GroupTaskMonitor }>
+export type TerminalDeferState = { pushCalled: boolean; deferredTerminal?: DeferredTerminal }
+export type RunRevisionLike = Readonly<{
+  revision: number
+  status: 'running' | 'succeeded' | 'failed' | 'refused'
+  object: string
+  summary: string
+  monitor?: GroupTaskMonitor
+}>
+
+/**
+ * 运行时 `complete` 收口会先写一版终态记录；它不经过 push 回调，所以终态版不能在发布兜底之前落盘。
+ * 这里把那条终态版暂存（monitor/extra 一起），由 `recordAfterRunOf` 在发布结果确定后写**唯一**终态版
+ * （revision 与运行时终态版对齐）。finishWithOf 路径的 push 回调先跑过，终态版照旧当场写。
+ */
+export function appendRunRevisionOf(input: Readonly<{
+  state: TerminalDeferState
+  current: GroupTaskRun
+  revision: RunRevisionLike
+  append: (current: GroupTaskRun, revision: number, status: RunRevisionLike['status'], object: string, extra?: Readonly<Record<string, unknown>>, summary?: string) => void
+}>): void {
+  const { state, revision } = input
+  if (!state.pushCalled && revision.status !== 'running') {
+    state.deferredTerminal = {
+      revision: revision.revision, object: revision.object, summary: revision.summary,
+      ...(revision.monitor === undefined ? {} : { monitor: revision.monitor })
+    }
+    return
+  }
+  input.append(input.current, revision.revision, revision.status, revision.object, revision.monitor === undefined ? {} : { monitor: revision.monitor }, revision.summary)
+}
+
+/**
+ * 稿齐才发布：用最终快照的标题/正文调同一发布核心。
+ * §9.15 复核必改：收口结论是 succeeded 但 `draftReadyOf` 为假（审稿判不发/稿未齐等）→ 不能记成功，
+ * 改判 failed（「没发出去：没有可发布的成稿」）；不发布、不标已发。
+ */
 async function publishIfReadyOf(run: GroupTaskRun, log?: LogFn): Promise<PublishOutcome> {
   const ready = draftReadyOf({ draft: textAtOf(run, 7), draftReview: textAtOf(run, 8), title: textAtOf(run, 9) })
-  if (!ready) return { ok: true }
+  if (!ready) {
+    log?.('warn', 'post-generation-auto-publish', { order: run.workKey, ok: false, code: 'not-ready' })
+    return { ok: false, detail: publishFailureDetailOf('没有可发布的成稿') }
+  }
   const snapshot = postSnapshotOfRunStepsOf(run.steps)
   const text = `${snapshot.title.trim()}\n\n${snapshot.body.trim()}`
   let outcome: PublishChannelPostResult

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { forgetPostDeliveryOnceForTest, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
+import { forgetPostDeliveryOnceForTest, lastPostPublishOutcomeOf, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
 import {
   publishChannelPostCore, setPublishChannelPostPorts, setPublishChannelPostRecordHook,
   type PublishDeliveryState
@@ -73,5 +73,16 @@ describe('发布核心：同一单只成功投一次', () => {
     expect(await publishChannelPostCore({ requestKey: 'postgen:empty@t', text: '只有标题' })).toEqual({ ok: false, code: 'empty-post' })
     expect(delivered).toBe(0)
     expect(records).toHaveLength(0)
+  })
+})
+
+describe('发布核心：保存最近一次四值结局（§9.15 delivery 以它为准）', () => {
+  it('失败/无通道也记结局；之后成功会更新为 sent', async () => {
+    setPublishChannelPostPorts(portsWith('no-channel'))
+    await publishChannelPostCore({ requestKey: 'postgen:outcome@t', text: '标题一句\n\n正文一整篇' })
+    expect(lastPostPublishOutcomeOf('postgen:outcome@t')).toMatchObject({ status: 'no-channel' })
+    setPublishChannelPostPorts(portsWith('sent'))
+    await publishChannelPostCore({ requestKey: 'postgen:outcome@t', text: '标题一句\n\n正文一整篇' })
+    expect(lastPostPublishOutcomeOf('postgen:outcome@t')).toMatchObject({ status: 'sent' })
   })
 })

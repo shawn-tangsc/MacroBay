@@ -38,7 +38,7 @@ import type { PostWorkLogAppendPort, PostWorkLogStorePort } from '../contracts/w
 import { goalOf } from './postGenerationGoal'
 import { seedCandidatesPayloadOf } from './postGenerationSeeds'
 import { TITLE_REVIEW_DELIVERABLE_TEXT, originSetupOf } from './postGenerationOriginSteps'
-import { settleFinishPushOf } from './postGenerationPublishAtFinish'
+import { appendRunRevisionOf, settleFinishPushOf, type TerminalDeferState } from './postGenerationPublishAtFinish'
 import { PUBLISH_VERDICT_PATTERN, draftReadyOf, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
 import { channelMaterialOf, materialSourceOf, materialUsableOf, type PostGenerationMaterial } from './postGenerationMaterial'
 import { refuseStaleOf } from './postGenerationStaleGate'
@@ -449,6 +449,7 @@ export function createPostGenerationRunner(input: Readonly<{
 
     let pushState: Readonly<Record<string, unknown>> | undefined // 收口那次推送的结果；早退时 undefined
     let settledFinish: GroupTaskFinish | undefined // 收口那一刻的结论（事后自动判据不许覆盖它）
+    const terminalState: TerminalDeferState = { pushCalled: false }
     const run: GroupTaskRun = await runGroupTask({
       workflow,
       ledger,
@@ -456,14 +457,13 @@ export function createPostGenerationRunner(input: Readonly<{
         rooms,
         // 单号在写第一条记录之前交给调用方（频道那条路拿它建票据 → 进度可查）。
         ...(request?.onStart === undefined ? {} : { onWorkKey: request.onStart }),
-        record: (current, revision) => {
-          // 兜底监看状态（用户 2026-12-14）：三态 + 理由 + 最后进展 + 升级次数，与业务字段并列不混用。
-          append(current, revision.revision, revision.status, revision.object, revision.monitor === undefined ? {} : { monitor: revision.monitor }, revision.summary)
-        },
+        // 兜底监看状态与终态版：complete 的终态版先暂存，由 recordAfterRunOf 在发布兜底后写唯一终态版。
+        record: (current, revision) => { appendRunRevisionOf({ state: terminalState, current, revision, append }) },
         // 逐行落日志：查「三只为什么都只说一句」只认这些行。
         log: (event, fields) => input.log?.('info', event, fields),
         // 唯一推送出口：finish 时按业务给的标题/正文推一次；失败只留痕，不改写业务结论。
         push: async ({ finish, run: finished }) => {
+          terminalState.pushCalled = true
           const settled = await settleFinishPushOf({ finish, run: finished, material, ...(input.submitNotification === undefined ? {} : { push: input.submitNotification }), ...(input.log === undefined ? {} : { log: input.log }) })
           if (settled.finish !== finish) settledFinish = settled.finish
           pushState = settled.pushState
@@ -478,6 +478,7 @@ export function createPostGenerationRunner(input: Readonly<{
       run,
       final,
       pushState,
+      ...(terminalState.deferredTerminal === undefined ? {} : { terminal: terminalState.deferredTerminal }),
       material,
       refusalText: `不写：${refusalReasonOf(textAt(run, 0))}`,
       append,

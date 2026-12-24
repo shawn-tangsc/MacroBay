@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { GroupTaskFinish, GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
-import { forgetPostDeliveryOnceForTest, markPostNotified, markPostPublished, wasPostNotifiedOf } from '@platform/channels/channelPostDeliveryOnce'
+import { forgetPostDeliveryOnceForTest, markPostPublished, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
 
 import { pushFinishOnce } from '@capabilities/we-media'
 
@@ -30,13 +30,12 @@ describe('生成帖子推手机：同一单只投一次', () => {
     expect(state).toMatchObject({ state: 'sent', reason: 'already-published' })
   })
 
-  it('没发过 → 照常推一条，并记下「这一单的通知已经推过」（再过 publish 那条就不再发）', async () => {
+  it('没发过 → 照常推一条；通知推送不登记为已发布（发布判据只认 published）', async () => {
     const sent: unknown[] = []
     const state = await pushFinishOnce({ finish, run, material, push: async (request) => { sent.push(request) } })
     expect(sent).toHaveLength(1)
     expect(state).toMatchObject({ state: 'sent' })
-    expect(wasPostNotifiedOf(run.workKey)).toBe(true)
-    expect(markPostNotified).toBeTypeOf('function')
+    expect(wasPostPublishedOf(run.workKey)).toBe(false)
   })
 
   it('失败/驳回的不受这条影响：卡点照推（那不是同一篇稿子）', async () => {
