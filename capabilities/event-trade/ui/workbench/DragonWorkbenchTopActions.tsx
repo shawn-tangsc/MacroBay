@@ -64,9 +64,14 @@ export function DragonWorkbenchTopActions({ onOpenSettings, onMacroReadUpdated }
   const [failureText, setFailureText] = useState<string | undefined>(undefined)
   const startedPushableRef = useRef<string | null | undefined>(undefined)
   const pushedRunRef = useRef<string | null>(null)
+  const onMacroReadUpdatedRef = useRef(onMacroReadUpdated)
   const pollRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
   const flashRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const mountedRef = useRef(true)
+
+  useEffect(() => {
+    onMacroReadUpdatedRef.current = onMacroReadUpdated
+  }, [onMacroReadUpdated])
 
   const clearPoll = useCallback((): void => {
     if (pollRef.current !== undefined) {
@@ -108,14 +113,14 @@ export function DragonWorkbenchTopActions({ onOpenSettings, onMacroReadUpdated }
     if (statePushable !== null && pushedRunRef.current === statePushable) return
     pushedRunRef.current = statePushable
     flash('done')
-    onMacroReadUpdated?.()
+    onMacroReadUpdatedRef.current?.()
     void (async (): Promise<void> => {
       const result = await pushManualMacroConclusion()
       if (!mountedRef.current) return
       if (result.state === 'accepted') flash('pushed')
       else flash('pushFailed', actionsText.failures[result.reason] ?? actionsText.failureFallback)
     })()
-  }, [actionsText, clearPoll, flash, onMacroReadUpdated])
+  }, [actionsText, clearPoll, flash])
 
   const beginPoll = useCallback((): void => {
     clearPoll()
