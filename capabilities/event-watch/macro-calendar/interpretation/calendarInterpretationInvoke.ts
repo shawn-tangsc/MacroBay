@@ -82,6 +82,34 @@ export function createCalendarInterpretationInvoke(deps: Readonly<{
       return failure('model-not-ready', calendarInterpretationFailureCodes.runtimeUnavailable)
     }
 
+    /**
+     * 每个解读任务开始前先开一段干净 part（用户 2026-12-24 定：所有智能体任务都这样，没有特例）。
+     * 一次解读就是一个任务，没有多问链；换段失败/忙只记日志、照常发（不阻塞读者这条解读）。
+     * 成功时把新 sessionId 带进这次 invoke，明确落在新 part 上，不靠服务端猜。
+     */
+    let freshSessionId: string | undefined
+    const freshLog = (fields: Record<string, unknown>, level: 'info' | 'warn' = 'info'): void => {
+      emit(level, 'MI_DSH_FRESH_PART', {
+        surface: 'calendar-interpretation', runId: request.taskId, botId: runtime.botId, ...fields
+      })
+    }
+    const startFreshPart = runtime.port.startFreshPart
+    if (typeof startFreshPart === 'function') {
+      try {
+        const outcome = await startFreshPart.call(runtime.port, {
+          botId: runtime.botId, signal: AbortSignal.timeout(2_000)
+        })
+        if (outcome.state === 'started') {
+          freshSessionId = outcome.sessionId
+          freshLog({ state: 'started', sessionId: outcome.sessionId })
+        } else {
+          freshLog({ state: 'not-started', code: outcome.code, ...(outcome.detail === undefined ? {} : { detail: outcome.detail }) })
+        }
+      } catch (error) {
+        freshLog({ state: 'not-started', code: 'fresh-part-threw', detail: error instanceof Error ? error.message : String(error) }, 'warn')
+      }
+    }
+
     const text = request.messages.map((message) => message.content).join('\n\n')
     // 先落题面：这一行证明「发出去过」，不是事后按结果补写的。
     const row = deps.io?.begin({
@@ -95,6 +123,7 @@ export function createCalendarInterpretationInvoke(deps: Readonly<{
     try {
       result = await runtime.port.invoke({
         botId: runtime.botId,
+        ...(freshSessionId === undefined ? {} : { sessionId: freshSessionId }),
         idempotencyKey: idempotencyKeyOf(identity),
         text,
         timeoutMs: deps.timeoutMs

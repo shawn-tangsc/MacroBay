@@ -67,6 +67,31 @@ describe('解读调用点：DSH 丑牛', () => {
     expect(String(calls[0]!.text)).toContain('{"values":{"actual":"3.2%"}}')
   })
 
+  it('每个解读任务开始前先开干净 part，并把新 sessionId 带进这次调用', async () => {
+    const events: string[] = []
+    const calls: Array<Record<string, unknown>> = []
+    const port: InvocationPort = {
+      startFreshPart: async (input) => { events.push('fresh'); expect(input.botId).toBe('session-ox'); return { state: 'started', sessionId: 'fresh-part-1' } },
+      invoke: async (input) => { events.push('invoke'); calls.push(input as unknown as Record<string, unknown>); return completed('正文一段') }
+    }
+    const invoke = createCalendarInterpretationInvoke({ resolveRuntime: async () => ({ port, botId: 'session-ox' }), timeoutMs: 1_000 })
+    await expect(invoke(request)).resolves.toMatchObject({ ok: true })
+    expect(events).toEqual(['fresh', 'invoke'])
+    expect(calls[0]).toMatchObject({ botId: 'session-ox', sessionId: 'fresh-part-1' })
+  })
+
+  it('换段没开成（忙/不支持）只记日志、照常发，且不把旧段猜成新段', async () => {
+    const calls: Array<Record<string, unknown>> = []
+    const port: InvocationPort = {
+      startFreshPart: async () => ({ state: 'not-started', code: 'dsh-part-busy' }),
+      invoke: async (input) => { calls.push(input as unknown as Record<string, unknown>); return completed('正文一段') }
+    }
+    const invoke = createCalendarInterpretationInvoke({ resolveRuntime: async () => ({ port, botId: 'session-ox' }), timeoutMs: 1_000 })
+    await expect(invoke(request)).resolves.toMatchObject({ ok: true })
+    expect(calls).toHaveLength(1)
+    expect(calls[0]).not.toHaveProperty('sessionId')
+  })
+
   it('成功：回执行先有题面（inflight）再回填 answered，按口径不留原文', async () => {
     const io = ioStore()
     const port: InvocationPort = {
