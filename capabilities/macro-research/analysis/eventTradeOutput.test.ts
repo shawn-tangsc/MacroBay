@@ -281,7 +281,7 @@ describe('event-trade prompts and trigger routing', () => {
   it('builds a prompt with the extension key and per-profile rules', async () => {
     const plan = await buildMacroResearchPrompt(runContext('event-trade.plan'))
     expect(plan.profileId).toBe('event-trade-plan')
-    expect(plan.promptVersion).toBe('event-trade-plan@2')
+    expect(plan.promptVersion).toBe('event-trade-plan@3')
     expect(plan.outputSchemaVersion).toBe(3)
     const planRules = (plan.systemRules ?? []).join('\n')
     expect(planRules).toContain(EVENT_TRADE_EXTENSION_KEYS.plan)
