@@ -62,7 +62,7 @@ const ANSWERS: Readonly<Record<string, string>> = {
 
 /** 只取「这一问可用的读数」那一段：前面几问的答案会带着别的读数，不能拿来判切片。 */
 function readingsOf(content: string): string {
-  const marker = '## 这次可用的读数（只用这些）'
+  const marker = '## 这次可用的读数（冻结切片，可直接引用）'
   const at = content.indexOf(marker)
   return at === -1 ? '' : content.slice(at)
 }

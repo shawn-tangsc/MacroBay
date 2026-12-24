@@ -200,7 +200,12 @@ export async function runSessionDialogue(deps: SessionDialogueDeps): Promise<Ses
         : answers.length === 0
           ? `\n\n## 这次**没给到**的读数（它们没读到，不是「市场没有」）\n${missingNames.join('、')}\n\n正文**开头就把它一次说完**：先点名缺的是哪几条读数；结论由最后那一问给，组装时排到最前；后面各段不要再提这串缺口。`
           : `\n\n## 这次**没给到**的读数（只作你的判断依据，不要在正文里复述）\n${missingNames.join('、')}\n\n正文里**不要复述**这串缺口——它已经在开头说过一次了。`
-      return `${text}\n\n## 这次可用的读数（只用这些）\n${slice.lines.join('\n')}${gapLine}`
+      /**
+       * 2026-12-25（用户定 · 辰龙宏观解读按需取数）：冻结切片是可直接引用的依据，但不再是唯一来源——
+       * 本次会话若挂了只读工具，读数不够时可按 skill 调用现取，正文写明来源与读数截至时刻，不编数。
+       * 不再声明「只许用给定读数」：那会按住工具调用；没挂工具的角色读到后半句会自然退回冻结切片。
+       */
+      return `${text}\n\n## 这次可用的读数（冻结切片，可直接引用）\n${slice.lines.join('\n')}${gapLine}\n\n如果这次会话为你挂载了只读工具，上面这些读数不够时，可以按 skill 调用自己的只读工具现取；正文里要写清来源与读数截至时刻，取不到就写缺口，不许编数。没有挂载工具就只用上面的冻结读数。`
     }
     const askedMessages = buildSessionQuestionMessage({
       question: { ...question, zh: withReadings(question.zh), en: withReadings(question.en) },

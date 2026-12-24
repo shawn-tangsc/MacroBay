@@ -73,3 +73,34 @@ describe('runSessionDialogue 的 chip/plan 题 id', () => {
     expect(onUnchecked).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'direction-chip' }))
   })
 })
+
+describe('runSessionDialogue 的读数字段：冻结切片 + 按需只读工具', () => {
+  it('标明冻结切片可直接引用，可按 skill 调只读工具现取并写来源与截至时刻，不再写「只用这些」', async () => {
+    let asked: readonly { role: string; content: string }[] = []
+    const result = await runSessionDialogue(depsBase({
+      questions: {
+        id: 'demo',
+        questions: [{ id: 'previous', zh: '这次是什么变动？', en: 'What moved?' }]
+      },
+      slices: [{
+        id: 'previous',
+        facts: [{ metric: 'us-10y-yield' }],
+        lines: ['美债 10 年期收益率 4.20%（16:00）']
+      }],
+      invoke: async ({ messages }) => {
+        asked = messages
+        return { ok: true, text: '这次变动是 10 年期收益率上行。' }
+      }
+    }))
+    expect(result.kind).toBe('ok')
+    const content = asked.map(message => message.content).join('\n')
+    expect(content).toContain('## 这次可用的读数（冻结切片，可直接引用）')
+    expect(content).toContain('美债 10 年期收益率 4.20%（16:00）')
+    expect(content).toContain('只读工具')
+    expect(content).toContain('来源与读数截至时刻')
+    expect(content).toContain('不许编数')
+    expect(content).not.toContain('只用这些')
+    // 没挂工具的角色仍明确退回冻结切片，不会被「按 skill 取数」误导。
+    expect(content).toContain('没有挂载工具就只用上面的冻结读数')
+  })
+})
