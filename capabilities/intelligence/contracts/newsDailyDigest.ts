@@ -7,6 +7,12 @@
  * 这里只放形状与阈值（一处定义），不读盘、不发通知；选择/渲染/存储/job 各自引用它。
  */
 
+import type {
+  BriefingListedNewsReadInput,
+  BriefingListedNewsReadPort,
+  BriefingListedNewsResult
+} from '@capabilities/briefing/browser'
+
 export type NewsDailyDigestLocale = 'zh-CN' | 'en-US'
 
 export const newsDailyDigestPolicy = Object.freeze({
@@ -27,28 +33,16 @@ export const newsDailyDigestPolicy = Object.freeze({
   judgedScanMaxItems: 2_000
 })
 
-export type DailyDigestBriefingReadInput = Readonly<{
-  /** 读者本地日（YYYY-MM-DD）；卯兔按 `edition_date` 精确匹配，不做时区再换算。 */
-  date: string
-  locale?: NewsDailyDigestLocale
-}>
-
 /**
- * 当日卯兔简报已列新闻 id 的只读结果（三态严格分开）：
+ * 当日卯兔简报已列新闻 id 的只读契约由每日简报线提供（`capabilities/briefing/contracts/dailyBriefingListedNews.ts`，
+ * 经 `@capabilities/briefing/browser` 导出）；申猴侧只用类型、只读，不改卯兔选条。三态：
  * - `available`：读通且当日有至少一期简报；`itemIds` 可为空（无该栏/无已列新闻），按确实没有处理；
  * - `none`：读通且确认当日无任何简报，不去重；
  * - `unavailable`：读口未接/抛错/超时/形状不符——**不得当成 none**，该期不启用「今日要闻」组。
  */
-export type DailyDigestBriefingReadResult = Readonly<
-  | { state: 'available'; date: string; editionCount: number; itemIds: readonly string[]; readAt: string }
-  | { state: 'none'; date: string; readAt: string }
-  | { state: 'unavailable'; date: string; reason?: string; readAt: string }
->
-
-/** 每日简报线经 `ports.readPorts.get('briefing')` 暴露的只读形状（申猴只用类型，不改卯兔选条）。 */
-export type DailyDigestBriefingReadPort = Readonly<{
-  queryDailyBriefingListedNewsIds: (input: DailyDigestBriefingReadInput) => Promise<DailyDigestBriefingReadResult>
-}>
+export type DailyDigestBriefingReadInput = BriefingListedNewsReadInput
+export type DailyDigestBriefingReadResult = BriefingListedNewsResult
+export type DailyDigestBriefingReadPort = BriefingListedNewsReadPort
 
 export type DailyDigestNewsItem = Readonly<{
   itemId: string
