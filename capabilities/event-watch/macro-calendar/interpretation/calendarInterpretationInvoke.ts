@@ -1,7 +1,9 @@
 import type { InvocationOutcome } from '@platform/ai/agent/capabilities/invocation'
 import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
+import { startFreshPartBeforeTask } from '@platform/ai/agent/frameworks/dsh/dshFreshPartBeforeTask'
 import type { StructuredModelInvocationErrorCode } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
+import { eventWatchActorDeclaration } from '../../contracts/workLogActorDeclaration'
 import type {
   CalendarInterpretationCallIdentity, CalendarInterpretationInvoke, CalendarInterpretationInvokeResult
 } from './calendarEventInterpretationGenerator'
@@ -21,8 +23,14 @@ import type { CalendarInterpretationIoStore } from './calendarInterpretationIoSt
  *    DSH 的原码进 `failureDetailCode`——给排查，不直接印给读者；
  * 4. 每次真调用先落一行回执（`mi_calendar_interpretation_io`）：成功只留状态与耗时，
  *    失败留题面原文与具名码。
+ * 5. 每次解读任务开始前先换一段干净 part（用户 2026-12-24 定，没有特例）：走平台统一
+ *    `startFreshPartBeforeTask`（默认开、环境变量整体回滚、忙时由端口排队、每任务只换一次、
+ *    换段失败只记 `MI_DSH_FRESH_PART` 不阻塞），成功后把新 sessionId 带进这次调用与 trace。
  */
 export const calendarInterpretationProviderId = 'dsh'
+
+/** 每个解读任务一个独立 runId：前一单换出的 part 绝不复用到下一单。 */
+let interpretationTaskSequence = 0
 
 /**
  * 解读一次调用的总超时（业务给，端口不设默认）：一段两三句的正文，不是长篇日报。
@@ -62,15 +70,20 @@ export function createCalendarInterpretationInvoke(deps: Readonly<{
   return async (request) => {
     const startedAt = now()
     const identity = request.identity
-    const trace = (botId: string | undefined, errorCode?: StructuredModelInvocationErrorCode) => ({
+    const trace = (
+      botId: string | undefined, errorCode?: StructuredModelInvocationErrorCode, sessionId?: string
+    ) => ({
       taskId: request.taskId,
       providerId: calendarInterpretationProviderId,
       ...(botId === undefined ? {} : { modelId: botId }),
+      ...(sessionId === undefined ? {} : { sessionId }),
       durationMs: now() - startedAt,
       ...(errorCode === undefined ? {} : { errorCode })
     })
-    const failure = (errorCode: StructuredModelInvocationErrorCode, detailCode: string, botId?: string): CalendarInterpretationInvokeResult => ({
-      ok: false, errorCode, failureDetailCode: detailCode, trace: trace(botId, errorCode)
+    const failure = (
+      errorCode: StructuredModelInvocationErrorCode, detailCode: string, botId?: string, sessionId?: string
+    ): CalendarInterpretationInvokeResult => ({
+      ok: false, errorCode, failureDetailCode: detailCode, trace: trace(botId, errorCode, sessionId)
     })
 
     const runtime = await deps.resolveRuntime().catch(() => undefined)
@@ -83,32 +96,22 @@ export function createCalendarInterpretationInvoke(deps: Readonly<{
     }
 
     /**
-     * 每个解读任务开始前先开一段干净 part（用户 2026-12-24 定：所有智能体任务都这样，没有特例）。
-     * 一次解读就是一个任务，没有多问链；换段失败/忙只记日志、照常发（不阻塞读者这条解读）。
+     * 每个解读任务开始前先开一段干净 part（走平台统一实现）：一次解读就是一个任务，没有多问链；
+     * 忙时由端口排队等当前轮结束，换段失败/不支持只记 `MI_DSH_FRESH_PART`、照常发（不阻塞读者这条解读）；
+     * 环境变量 `MACROBAY_FRESH_PART_BEFORE_TASK` / 旧新闻开关显式关闭时整体回滚，不换段。
      * 成功时把新 sessionId 带进这次 invoke，明确落在新 part 上，不靠服务端猜。
      */
-    let freshSessionId: string | undefined
-    const freshLog = (fields: Record<string, unknown>, level: 'info' | 'warn' = 'info'): void => {
-      emit(level, 'MI_DSH_FRESH_PART', {
-        surface: 'calendar-interpretation', runId: request.taskId, botId: runtime.botId, ...fields
+    const taskRunId = `calendar-interpretation:${identity.eventKey}:${identity.dataKey}:${identity.locale}:${identity.generation}:${startedAt}:${++interpretationTaskSequence}`
+    const fresh = await startFreshPartBeforeTask({
+      port: runtime.port,
+      botId: runtime.botId,
+      runId: taskRunId,
+      roleId: eventWatchActorDeclaration.actorKey,
+      log: (level, _event, fields) => emit(level, 'MI_DSH_FRESH_PART', {
+        surface: 'calendar-interpretation', taskId: request.taskId, ...fields
       })
-    }
-    const startFreshPart = runtime.port.startFreshPart
-    if (typeof startFreshPart === 'function') {
-      try {
-        const outcome = await startFreshPart.call(runtime.port, {
-          botId: runtime.botId, signal: AbortSignal.timeout(2_000)
-        })
-        if (outcome.state === 'started') {
-          freshSessionId = outcome.sessionId
-          freshLog({ state: 'started', sessionId: outcome.sessionId })
-        } else {
-          freshLog({ state: 'not-started', code: outcome.code, ...(outcome.detail === undefined ? {} : { detail: outcome.detail }) })
-        }
-      } catch (error) {
-        freshLog({ state: 'not-started', code: 'fresh-part-threw', detail: error instanceof Error ? error.message : String(error) }, 'warn')
-      }
-    }
+    })
+    const freshSessionId = fresh.sessionId
 
     const text = request.messages.map((message) => message.content).join('\n\n')
     // 先落题面：这一行证明「发出去过」，不是事后按结果补写的。
@@ -137,7 +140,7 @@ export function createCalendarInterpretationInvoke(deps: Readonly<{
         detailCode: calendarInterpretationFailureCodes.invokeFailed,
         reason: error instanceof Error ? error.message : 'threw'
       })
-      return failure('provider-error', calendarInterpretationFailureCodes.invokeFailed, runtime.botId)
+      return failure('provider-error', calendarInterpretationFailureCodes.invokeFailed, runtime.botId, freshSessionId)
     }
 
     if (result.outcome.state !== 'completed') {
@@ -151,7 +154,7 @@ export function createCalendarInterpretationInvoke(deps: Readonly<{
         ...(result.outcome.state === 'failed' && result.outcome.detail !== undefined
           ? { detail: result.outcome.detail } : {})
       })
-      return failure(mapped.errorCode, mapped.detailCode, runtime.botId)
+      return failure(mapped.errorCode, mapped.detailCode, runtime.botId, freshSessionId)
     }
 
     let output: Readonly<{ text: string }>
@@ -161,7 +164,7 @@ export function createCalendarInterpretationInvoke(deps: Readonly<{
       if (row !== undefined) {
         deps.io?.complete({ id: row.id, status: 'failed', failureDetailCode: calendarInterpretationFailureCodes.outputUnparsable })
       }
-      return failure('invalid-json', calendarInterpretationFailureCodes.outputUnparsable, runtime.botId)
+      return failure('invalid-json', calendarInterpretationFailureCodes.outputUnparsable, runtime.botId, freshSessionId)
     }
     if (row !== undefined) {
       // 成功不留原文：正文已经在解读表里，这里只回答「谁在哪一刻调了几次」。
@@ -172,7 +175,7 @@ export function createCalendarInterpretationInvoke(deps: Readonly<{
     }
     return {
       ok: true, output, providerId: calendarInterpretationProviderId, modelId: runtime.botId,
-      trace: trace(runtime.botId)
+      trace: trace(runtime.botId, undefined, freshSessionId)
     }
   }
 }

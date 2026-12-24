@@ -1,13 +1,20 @@
 import { DatabaseSync } from 'node:sqlite'
 
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import type { InvocationPort, InvocationResult } from '@platform/ai/agent/capabilities/invocation'
+import {
+  beginAnalysisRun, claimFreshPartForRun, resetNewsRunContextForTest
+} from '@platform/ai/agent/capabilities/runtime'
 
 import {
   calendarInterpretationFailureCodes, createCalendarInterpretationInvoke, idempotencyKeyOf
 } from './calendarInterpretationInvoke'
 import { createCalendarInterpretationIoStore } from './calendarInterpretationIoStore'
+
+afterEach(() => {
+  resetNewsRunContextForTest()
+})
 
 /**
  * 解读改走 DSH 丑牛（用户 2026-12-15）：换的是调用点，不是契约。
@@ -69,15 +76,112 @@ describe('解读调用点：DSH 丑牛', () => {
 
   it('每个解读任务开始前先开干净 part，并把新 sessionId 带进这次调用', async () => {
     const events: string[] = []
+    const freshCalls: Array<Record<string, unknown>> = []
     const calls: Array<Record<string, unknown>> = []
     const port: InvocationPort = {
-      startFreshPart: async (input) => { events.push('fresh'); expect(input.botId).toBe('session-ox'); return { state: 'started', sessionId: 'fresh-part-1' } },
+      startFreshPart: async (input) => {
+        events.push('fresh')
+        freshCalls.push(input as unknown as Record<string, unknown>)
+        expect(input.botId).toBe('session-ox')
+        return { state: 'started', sessionId: 'fresh-part-1' }
+      },
       invoke: async (input) => { events.push('invoke'); calls.push(input as unknown as Record<string, unknown>); return completed('正文一段') }
     }
     const invoke = createCalendarInterpretationInvoke({ resolveRuntime: async () => ({ port, botId: 'session-ox' }), timeoutMs: 1_000 })
-    await expect(invoke(request)).resolves.toMatchObject({ ok: true })
+    const result = await invoke(request)
+    expect(result).toMatchObject({ ok: true })
     expect(events).toEqual(['fresh', 'invoke'])
     expect(calls[0]).toMatchObject({ botId: 'session-ox', sessionId: 'fresh-part-1' })
+    // 忙时由端口排队等当前轮结束（平台统一口径），这里不传 2 秒超时信号把排队截断。
+    expect(freshCalls).toEqual([{ botId: 'session-ox' }])
+    // 换段结果随 trace 落账：运行行据此能说出「这次发到了哪个新段」。
+    expect(result.trace).toMatchObject({ sessionId: 'fresh-part-1' })
+  })
+
+  it('两个解读任务各换各的 part：后一单不复用前一单换出来的新段', async () => {
+    let freshCount = 0
+    const freshCalls: Array<Record<string, unknown>> = []
+    const calls: Array<Record<string, unknown>> = []
+    const port: InvocationPort = {
+      startFreshPart: async (input) => {
+        freshCalls.push(input as unknown as Record<string, unknown>)
+        freshCount += 1
+        return { state: 'started', sessionId: `fresh-${freshCount}` }
+      },
+      invoke: async (input) => { calls.push(input as unknown as Record<string, unknown>); return completed('正文一段') }
+    }
+    const invoke = createCalendarInterpretationInvoke({ resolveRuntime: async () => ({ port, botId: 'session-ox' }), timeoutMs: 1_000 })
+    await invoke(request)
+    await invoke(request)
+    expect(freshCalls).toHaveLength(2)
+    expect(calls.map((call) => call.sessionId)).toEqual(['fresh-1', 'fresh-2'])
+  })
+
+  it('换段没开成只记 MI_DSH_FRESH_PART，每次任务各记各的 runId', async () => {
+    const logs: Array<{ level: string; event: string; fields: Record<string, unknown> }> = []
+    const calls: Array<Record<string, unknown>> = []
+    const port: InvocationPort = {
+      startFreshPart: async () => ({ state: 'not-started', code: 'dsh-part-busy' }),
+      invoke: async (input) => { calls.push(input as unknown as Record<string, unknown>); return completed('正文一段') }
+    }
+    const invoke = createCalendarInterpretationInvoke({
+      resolveRuntime: async () => ({ port, botId: 'session-ox' }), timeoutMs: 1_000,
+      log: (level, event, fields) => logs.push({ level, event, fields: fields ?? {} })
+    })
+    await invoke(request)
+    await invoke(request)
+    const freshLogs = logs.filter((line) => line.event === 'MI_DSH_FRESH_PART')
+    expect(freshLogs).toHaveLength(2)
+    expect(freshLogs.every((line) => line.fields.surface === 'calendar-interpretation'
+      && line.fields.botId === 'session-ox'
+      && line.fields.state === 'not-started'
+      && line.fields.code === 'dsh-part-busy')).toBe(true)
+    expect(new Set(freshLogs.map((line) => line.fields.runId)).size).toBe(2)
+    expect(calls.every((call) => !('sessionId' in call))).toBe(true)
+  })
+
+  it('同一 bot 上另一条 run 正占着会话时不切它的 part：记 another-analysis-active，照常发', async () => {
+    const logs: Array<{ level: string; event: string; fields: Record<string, unknown> }> = []
+    const freshCalls: Array<Record<string, unknown>> = []
+    const calls: Array<Record<string, unknown>> = []
+    const port: InvocationPort = {
+      startFreshPart: async (input) => { freshCalls.push(input as unknown as Record<string, unknown>); return { state: 'started', sessionId: 'fresh-cut' } },
+      invoke: async (input) => { calls.push(input as unknown as Record<string, unknown>); return completed('正文一段') }
+    }
+    beginAnalysisRun('other-run')
+    expect(claimFreshPartForRun('other-run', 'session-ox')).toBe('claim')
+    const invoke = createCalendarInterpretationInvoke({
+      resolveRuntime: async () => ({ port, botId: 'session-ox' }), timeoutMs: 1_000,
+      log: (level, event, fields) => logs.push({ level, event, fields: fields ?? {} })
+    })
+    await expect(invoke(request)).resolves.toMatchObject({ ok: true })
+    expect(freshCalls).toHaveLength(0)
+    expect(calls).toHaveLength(1)
+    expect(calls[0]).not.toHaveProperty('sessionId')
+    expect(logs.some((line) => line.event === 'MI_DSH_FRESH_PART'
+      && line.fields.surface === 'calendar-interpretation'
+      && line.fields.code === 'another-analysis-active')).toBe(true)
+  })
+
+  it('MACROBAY_FRESH_PART_BEFORE_TASK=0 整体回滚：不换段、照常发', async () => {
+    const previous = process.env.MACROBAY_FRESH_PART_BEFORE_TASK
+    process.env.MACROBAY_FRESH_PART_BEFORE_TASK = '0'
+    try {
+      const freshCalls: Array<Record<string, unknown>> = []
+      const calls: Array<Record<string, unknown>> = []
+      const port: InvocationPort = {
+        startFreshPart: async (input) => { freshCalls.push(input as unknown as Record<string, unknown>); return { state: 'started', sessionId: 'fresh-1' } },
+        invoke: async (input) => { calls.push(input as unknown as Record<string, unknown>); return completed('正文一段') }
+      }
+      const invoke = createCalendarInterpretationInvoke({ resolveRuntime: async () => ({ port, botId: 'session-ox' }), timeoutMs: 1_000 })
+      await expect(invoke(request)).resolves.toMatchObject({ ok: true })
+      expect(freshCalls).toHaveLength(0)
+      expect(calls).toHaveLength(1)
+      expect(calls[0]).not.toHaveProperty('sessionId')
+    } finally {
+      if (previous === undefined) delete process.env.MACROBAY_FRESH_PART_BEFORE_TASK
+      else process.env.MACROBAY_FRESH_PART_BEFORE_TASK = previous
+    }
   })
 
   it('换段没开成（忙/不支持）只记日志、照常发，且不把旧段猜成新段', async () => {
