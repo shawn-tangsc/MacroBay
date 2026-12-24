@@ -361,7 +361,7 @@
 .we-newsroom .cand{flex:none;text-align:left;width:100%;border-radius:10px;padding:6px 8px 6px;cursor:pointer;
   background:var(--nr-c68);border:1px solid rgba(var(--c),.18);transition:border-color .15s,box-shadow .15s}
 .we-newsroom .cand:hover, .we-newsroom .cand.active{border-color:rgba(var(--c),.6);box-shadow:0 0 0 1px rgba(var(--c),.12)}
-.we-newsroom .cand-top{display:flex;align-items:center;gap:6px;font-family:var(--nr-mono);font-size:var(--nr-fs-9-5);color:var(--nr-muted);margin-bottom:3px}
+.we-newsroom .cand-top{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-family:var(--nr-mono);font-size:var(--nr-fs-9-5);color:var(--nr-muted);margin-bottom:3px}
 .we-newsroom .cand-no{font-weight:var(--nr-fw-700);color:rgb(var(--c));padding:0 5px;border-radius:5px;background:rgba(var(--c),.10);border:1px solid rgba(var(--c),.3)}
 .we-newsroom .cand-channel{font-family:var(--nr-mono);font-size:var(--nr-fs-9-5);padding:0 6px;border-radius:999px;border:1px solid var(--nr-c5);background:var(--nr-c38);color:var(--nr-muted);white-space:nowrap}
 .we-newsroom .cand-st{margin-left:auto;padding:0 6px;border-radius:999px;border:1px solid var(--nr-c69);color:var(--nr-gold);white-space:nowrap}

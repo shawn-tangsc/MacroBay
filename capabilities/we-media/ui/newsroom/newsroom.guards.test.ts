@@ -284,6 +284,8 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
       expect(css).not.toContain(selector)
     }
     expect(css).toContain('.we-newsroom .cand-channel{')
+    // 英文壳 280px 池宽（卡内容 248）：渠道标签+长状态+将过期时顶行折第二行，不被 overflow-x 裁切。
+    expect(css).toContain('.we-newsroom .cand-top{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;')
     expect(newsroomText['zh-CN'].pool.channel).toEqual({ hot: '热点', x: 'X', news: '舆情' })
     expect(newsroomText['en-US'].pool.channel).toEqual({ hot: 'Hot topic', x: 'X', news: 'Sentiment' })
     for (const locale of ['zh-CN', 'en-US'] as const) {
