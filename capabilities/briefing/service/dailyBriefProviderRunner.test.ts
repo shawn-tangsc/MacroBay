@@ -340,4 +340,56 @@ describe('日报 runner 换 part（每次任务开始前开一段干净上下文
     expect(startFreshPart).toHaveBeenCalledTimes(2)
     expect([first.sessionId, second.sessionId]).toEqual(['part-1', 'part-2'])
   })
+
+  it('runInTaskLane 按卯兔 botId 把换段+多问链整段串行，后一单等前一单结束再换段', async () => {
+    const order: string[] = []
+    let part = 0
+    let releaseFirst!: () => void
+    const firstGate = new Promise<void>((resolve) => { releaseFirst = resolve })
+    let firstInvoke = true
+    const startFreshPart = vi.fn(async (_input: Readonly<{ botId: string; signal?: AbortSignal }>) => {
+      part += 1
+      order.push('fresh:bot-rabbit-lane')
+      return started(`part-${String(part)}`)
+    })
+    const invoke = vi.fn(async (request: { sessionId?: string }) => {
+      order.push(`invoke:${request.sessionId ?? 'old'}`)
+      if (firstInvoke) {
+        firstInvoke = false
+        await firstGate
+      }
+      return {
+        outcome: { state: 'completed' as const, runId: 'r', text: 'ok' },
+        runId: 'r', replayed: false, mode: 'queued' as const, fieldNames: []
+      }
+    })
+    const runner = createDailyBriefProviderRunner({
+      port: { invoke, startFreshPart },
+      botId: 'bot-rabbit-lane', timeoutMs: 1_000, log: () => undefined
+    })
+    const runInTaskLane = runner.runInTaskLane
+    if (runInTaskLane === undefined) throw new Error('runner.runInTaskLane is missing')
+    const runTask = (label: string, date: string) => runInTaskLane(`briefing:${date}:default:zh-CN`, async () => {
+      order.push(`${label}:begin`)
+      const first = await runner.start({ date, periodId: 'default', locale: 'zh-CN', prompt: 'p' })
+      await runner.continue(first.sessionId, 'writing')
+      await runner.finish(first.sessionId, 'accepted')
+      order.push(`${label}:end`)
+    })
+
+    const a = runTask('A', '2026-12-24')
+    await Promise.resolve()
+    const b = runTask('B', '2026-12-25')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(order).not.toContain('B:begin')
+    expect(order.filter((step) => step === 'fresh:bot-rabbit-lane')).toHaveLength(1)
+
+    releaseFirst()
+    await Promise.all([a, b])
+
+    expect(order).toEqual([
+      'A:begin', 'fresh:bot-rabbit-lane', 'invoke:part-1', 'invoke:part-1', 'A:end',
+      'B:begin', 'fresh:bot-rabbit-lane', 'invoke:part-2', 'invoke:part-2', 'B:end'
+    ])
+  })
 })

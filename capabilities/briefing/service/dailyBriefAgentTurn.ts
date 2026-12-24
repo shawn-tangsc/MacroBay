@@ -108,7 +108,7 @@ function throwIfAborted(signal: AbortSignal | undefined): void {
   if (signal?.aborted) throw new DailyBriefTurnAbortedError()
 }
 
-export async function runDailyBriefAgentTurn(input: DailyBriefAgentTurnInput): Promise<DailyBriefAgentTurnResult> {
+export async function runDailyBriefAgentTurnBody(input: DailyBriefAgentTurnInput): Promise<DailyBriefAgentTurnResult> {
   let document = input.document
   const priorConclusions = input.priorConclusions ?? []
   const copy = dailyBriefSessionCopy(input.locale)

@@ -2,6 +2,7 @@ import type { AgentRuntimeToolInvocation } from '@platform/ai/agent/contracts/to
 import type { InvocationOutcome } from '@platform/ai/agent/capabilities/invocation'
 import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
 import { endFreshPartRun, startFreshPartBeforeTask } from '@platform/ai/agent/capabilities/runtime'
+import { runInBotLane } from '@platform/ai/agent/frameworks/dsh/dshBotLane'
 
 import type { DailyBriefAgentRunner } from './dailyBriefAgentRunner'
 
@@ -196,6 +197,19 @@ export function createDailyBriefProviderRunner(deps: DailyBriefProviderRunnerDep
       const task = tasks.get(sessionId)
       if (task !== undefined) endFreshPartRun(task.runId)
       tasks.delete(sessionId)
+    },
+    async runInTaskLane<T>(workKey: string, task: () => Promise<T>): Promise<T> {
+      const runtime = await runtimeOf()
+      // 取不到运行时就不占车道：start 会以 dsh-unavailable 具名失败，不阻塞别的入口。
+      if (runtime === undefined) return task()
+      return runInBotLane({
+        botId: runtime.botId,
+        workKey,
+        log: (event, fields) => {
+          if (deps.log !== undefined) deps.log('warn', event, fields)
+          else console.log(JSON.stringify({ marker: event, ...fields }))
+        }
+      }, task)
     }
   })
 }

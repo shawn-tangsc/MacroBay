@@ -216,6 +216,50 @@ describe('daily brief agent turn copy', () => {
     expect(started.map((input) => input.periodId)).toEqual(['period_a', 'period_b'])
   })
 
+  it('hands the whole turn (fresh part + every continuation) to the runner\'s per-bot task lane', async () => {
+    const order: string[] = []
+    const { runner } = fakeRunner()
+    const runInTaskLane = vi.fn(async (workKey: string, task: () => Promise<unknown>) => {
+      order.push(`lane-enter:${workKey}`)
+      try {
+        return await task()
+      } finally {
+        order.push('lane-exit')
+      }
+    })
+    const start = runner.start
+    const continueTurn = runner.continue
+    const finish = runner.finish
+    const wrapped = {
+      ...runner,
+      start: vi.fn(async (input: Parameters<typeof start>[0]) => {
+        order.push('start')
+        return start(input)
+      }),
+      continue: vi.fn(async (...args: Parameters<typeof continueTurn>) => {
+        order.push('continue')
+        return continueTurn(...args)
+      }),
+      finish: vi.fn(async (...args: Parameters<typeof finish>) => {
+        order.push('finish')
+        return finish(...args)
+      }),
+      runInTaskLane
+    }
+
+    const runnerForTurn = wrapped as unknown as Parameters<typeof runDailyBriefAgentTurn>[0]['runner']
+    await runDailyBriefAgentTurn({ runner: runnerForTurn, document: document('en-US'), locale: 'en-US' })
+
+    expect(runInTaskLane).toHaveBeenCalledTimes(1)
+    expect(runInTaskLane.mock.calls[0]?.[0]).toBe('briefing:2026-10-30:default:en-US')
+    expect(order[0]).toBe('lane-enter:briefing:2026-10-30:default:en-US')
+    expect(order.at(-1)).toBe('lane-exit')
+    expect(order).toContain('start')
+    expect(order).toContain('continue')
+    expect(order).toContain('finish')
+    expect(order.indexOf('finish')).toBeLessThan(order.length - 1)
+  })
+
   it('writes the first task, the fact card and the field answers in English for en-US', async () => {
     const { starts, continues, runner } = fakeRunner()
     await runDailyBriefAgentTurn({ runner, document: document('en-US'), locale: 'en-US' })

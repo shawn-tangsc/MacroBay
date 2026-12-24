@@ -52,6 +52,11 @@ export type DailyBriefAgentRunner = Readonly<{
   start: (input: Readonly<{ date: string; periodId: string; locale: 'zh-CN' | 'en-US'; prompt: string; topic?: string; context?: AgentChatContextReference; displayText?: string; allowedTools?: readonly string[]; signal?: AbortSignal; onSession?: (sessionId: string) => void }>) => Promise<{ sessionId: string; created: boolean; assistantText: string; toolInvocations: readonly AgentRuntimeToolInvocation[]; dshTrace?: DailyBriefDshTrace } & DailyBriefTurnStopped>
   continue: (sessionId: string, text: string, displayText?: string, signal?: AbortSignal) => Promise<{ assistantText: string; toolInvocations: readonly AgentRuntimeToolInvocation[]; dshTrace?: DailyBriefDshTrace } & DailyBriefTurnStopped>
   finish: (sessionId: string, state: DailyBriefSessionState) => Promise<void>
+  /**
+   * 整段任务的车道（可选）：按目标 bot 的进程级串行锁，把「换段 + start + 各续问 + finish」
+   * 整段包住；同 bot 的 ask_bot / 频道应答 / 叫醒也共用这把锁。缺席时调用方直接跑。
+   */
+  runInTaskLane?: <T>(workKey: string, task: () => Promise<T>) => Promise<T>
 }>
 
 
