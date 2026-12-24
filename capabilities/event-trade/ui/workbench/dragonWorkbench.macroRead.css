@@ -45,6 +45,8 @@
 /* 纸面建议高度减半（用户 2026-12-25）；窄屏可滚动时一次完整显示一张（scroll-snap）。 */
 .dragon-wb.is-port #now .now-body{display:flex;flex-direction:column;gap:8px;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;}
 .dragon-wb.is-port #now .now-body > .rec{flex:0 0 auto;width:100%;scroll-snap-align:start;scroll-snap-stop:always;}
+/* 接下来事件与情景预案放高一些（用户 2026-12-25）：窄屏档固定到 300，内容多时面板内滚动。 */
+.dragon-wb.is-port #scen{height:300px !important;min-height:300px !important;}
 
 .dragon-wb.is-land #viewOverview{
   grid-template-rows:max-content max-content 164px 460px max-content !important;
@@ -86,7 +88,7 @@
     "macro macro macro" !important;
 }
 .dragon-wb.is-port #viewOverview{
-  grid-template-rows:max-content max-content 175px 100px max-content max-content max-content !important;
+  grid-template-rows:max-content max-content 140px 95px 300px max-content max-content !important;
   grid-template-areas:
     "pricing pricing"
     "stage macroRead"
@@ -97,7 +99,7 @@
     "macro macro" !important;
 }
 .dragon-wb.is-port.is-no-scen #viewOverview{
-  grid-template-rows:max-content max-content 175px 100px 240px max-content !important;
+  grid-template-rows:max-content max-content 140px 95px 240px max-content !important;
   grid-template-areas:
     "pricing pricing"
     "stage macroRead"
