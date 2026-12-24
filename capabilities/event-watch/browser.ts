@@ -95,8 +95,6 @@ export { coreIndicatorOfficialLegExceptions, gateSourceIdByProviderId, valueSour
 export type { FredObservationsFetcher, FredYoYReading } from './macro-calendar/fredIndicatorYoY'
 export { applyOfficialYoY, createFredObservationsFetcher, fredSeriesFor, readFredIndicatorYoY, readFredObservationForPeriod, readFredSeriesByPeriod } from './macro-calendar/fredIndicatorYoY'
 export { readCalendarInterpretation, readReadyInterpretationText, recordCalendarInterpretationDelivered } from './macro-calendar/interpretation/calendarEventInterpretationStore'
-export type { CalendarInterpretationRuntime } from './macro-calendar/interpretation/calendarInterpretationInvoke'
-export { calendarInterpretationTimeoutMs, createCalendarInterpretationInvoke } from './macro-calendar/interpretation/calendarInterpretationInvoke'
 export { interpretationFactsOfEvent } from './macro-calendar/interpretation/calendarInterpretationFacts'
 export { backfillInterpretationHallRows } from './macro-calendar/interpretation/calendarInterpretationHallBackfill'
 export { runCalendarInterpretationRelease, runCalendarInterpretationReleaseNow, setCalendarInterpretationReleaseRunner } from './macro-calendar/interpretation/calendarInterpretationReleaseBridge'

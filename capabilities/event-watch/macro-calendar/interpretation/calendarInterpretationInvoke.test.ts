@@ -1,8 +1,9 @@
 import { DatabaseSync } from 'node:sqlite'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { InvocationPort, InvocationResult } from '@platform/ai/agent/capabilities/invocation'
+import { runInBotLane } from '@platform/ai/agent/frameworks/dsh/dshBotLane'
 import {
   beginAnalysisRun, claimFreshPartForRun, resetNewsRunContextForTest
 } from '@platform/ai/agent/capabilities/runtime'
@@ -182,6 +183,70 @@ describe('解读调用点：DSH 丑牛', () => {
       if (previous === undefined) delete process.env.MACROBAY_FRESH_PART_BEFORE_TASK
       else process.env.MACROBAY_FRESH_PART_BEFORE_TASK = previous
     }
+  })
+
+  it('同一 bot 两个解读任务并发：整段走 bot lane 串行，后一单等前一单结束再换段', async () => {
+    const events: string[] = []
+    let releaseFirst!: () => void
+    const firstHeld = new Promise<void>((resolve) => { releaseFirst = resolve })
+    let freshCount = 0
+    let invokeCount = 0
+    const port: InvocationPort = {
+      startFreshPart: async () => {
+        freshCount += 1
+        const sessionId = `fresh-${freshCount}`
+        events.push(`fresh:${sessionId}`)
+        return { state: 'started', sessionId }
+      },
+      invoke: async () => {
+        invokeCount += 1
+        const index = invokeCount
+        events.push(`invoke-start:${index}`)
+        if (index === 1) await firstHeld
+        events.push(`invoke-end:${index}`)
+        return completed('正文一段')
+      }
+    }
+    const invoke = createCalendarInterpretationInvoke({
+      resolveRuntime: async () => ({ port, botId: 'session-ox-lane-serial' }), timeoutMs: 1_000
+    })
+    const first = invoke(request)
+    await vi.waitFor(() => expect(events).toEqual(['fresh:fresh-1', 'invoke-start:1']))
+    const second = invoke(request)
+    // 第二单已发出但还在排队：第一单结束前既不能换段，也不能发请求。
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(events).toEqual(['fresh:fresh-1', 'invoke-start:1'])
+    releaseFirst()
+    await Promise.all([first, second])
+    expect(events).toEqual([
+      'fresh:fresh-1', 'invoke-start:1', 'invoke-end:1',
+      'fresh:fresh-2', 'invoke-start:2', 'invoke-end:2'
+    ])
+  })
+
+  it('同 bot 被 ask_bot 等别的入口占着时排队等它结束再换段，不落旧 part', async () => {
+    const freshCalls: string[] = []
+    const calls: Array<Record<string, unknown>> = []
+    const port: InvocationPort = {
+      startFreshPart: async (input) => { freshCalls.push(input.botId); return { state: 'started', sessionId: 'fresh-lane' } },
+      invoke: async (input) => { calls.push(input as unknown as Record<string, unknown>); return completed('正文一段') }
+    }
+    let release!: () => void
+    const held = new Promise<void>((resolve) => { release = resolve })
+    const otherEntry = runInBotLane({ botId: 'session-ox-lane-ask', workKey: 'ask-bot-1' }, async () => { await held })
+    const invoke = createCalendarInterpretationInvoke({
+      resolveRuntime: async () => ({ port, botId: 'session-ox-lane-ask' }), timeoutMs: 1_000
+    })
+    const pending = invoke(request)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(freshCalls).toEqual([])
+    expect(calls).toEqual([])
+    release()
+    await otherEntry
+    await expect(pending).resolves.toMatchObject({ ok: true })
+    expect(freshCalls).toEqual(['session-ox-lane-ask'])
+    expect(calls).toHaveLength(1)
+    expect(calls[0]).toMatchObject({ sessionId: 'fresh-lane' })
   })
 
   it('换段没开成（忙/不支持）只记日志、照常发，且不把旧段猜成新段', async () => {

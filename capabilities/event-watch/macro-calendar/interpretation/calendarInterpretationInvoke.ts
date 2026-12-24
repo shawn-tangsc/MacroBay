@@ -1,5 +1,6 @@
 import type { InvocationOutcome } from '@platform/ai/agent/capabilities/invocation'
 import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
+import { runInBotLane } from '@platform/ai/agent/frameworks/dsh/dshBotLane'
 import { startFreshPartBeforeTask } from '@platform/ai/agent/frameworks/dsh/dshFreshPartBeforeTask'
 import type { StructuredModelInvocationErrorCode } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
@@ -26,6 +27,8 @@ import type { CalendarInterpretationIoStore } from './calendarInterpretationIoSt
  * 5. 每次解读任务开始前先换一段干净 part（用户 2026-12-24 定，没有特例）：走平台统一
  *    `startFreshPartBeforeTask`（默认开、环境变量整体回滚、忙时由端口排队、每任务只换一次、
  *    换段失败只记 `MI_DSH_FRESH_PART` 不阻塞），成功后把新 sessionId 带进这次调用与 trace。
+ * 6. 整段任务（换段 + 回执 + 调用）包进平台 `runInBotLane`（按丑牛 botId）：与 ask_bot / 频道应答
+ *    / wakeBot / 分析作者共用进程级同一把锁，同 bot 忙时后一单等前一单结束再换段，不落旧 part。
  */
 export const calendarInterpretationProviderId = 'dsh'
 
@@ -95,87 +98,109 @@ export function createCalendarInterpretationInvoke(deps: Readonly<{
       return failure('model-not-ready', calendarInterpretationFailureCodes.runtimeUnavailable)
     }
 
-    /**
-     * 每个解读任务开始前先开一段干净 part（走平台统一实现）：一次解读就是一个任务，没有多问链；
-     * 忙时由端口排队等当前轮结束，换段失败/不支持只记 `MI_DSH_FRESH_PART`、照常发（不阻塞读者这条解读）；
-     * 环境变量 `MACROBAY_FRESH_PART_BEFORE_TASK` / 旧新闻开关显式关闭时整体回滚，不换段。
-     * 成功时把新 sessionId 带进这次 invoke，明确落在新 part 上，不靠服务端猜。
-     */
     const taskRunId = `calendar-interpretation:${identity.eventKey}:${identity.dataKey}:${identity.locale}:${identity.generation}:${startedAt}:${++interpretationTaskSequence}`
-    const fresh = await startFreshPartBeforeTask({
-      port: runtime.port,
-      botId: runtime.botId,
-      runId: taskRunId,
-      roleId: eventWatchActorDeclaration.actorKey,
-      log: (level, _event, fields) => emit(level, 'MI_DSH_FRESH_PART', {
-        surface: 'calendar-interpretation', taskId: request.taskId, ...fields
-      })
-    })
-    const freshSessionId = fresh.sessionId
-
-    const text = request.messages.map((message) => message.content).join('\n\n')
-    // 先落题面：这一行证明「发出去过」，不是事后按结果补写的。
-    const row = deps.io?.begin({
-      eventKey: identity.eventKey, dataKey: identity.dataKey, locale: identity.locale,
-      generation: identity.generation, botId: runtime.botId, providerId: calendarInterpretationProviderId,
-      timeoutMs: deps.timeoutMs, prompt: { taskId: request.taskId, idempotencyKey: idempotencyKeyOf(identity), text },
-      atMs: startedAt
-    })
-
-    let result
     try {
-      result = await runtime.port.invoke({
+      /**
+       * 整段解读任务按 bot 进进程级车道（用户 2026-12-25）：换段、回执与模型调用都在锁内，
+       * 与 ask_bot / 频道应答 / wakeBot / 分析作者共用同一把锁；同一 bot 正在被别的入口叫起时，
+       * 这一单等它整段结束再换段，不落旧 part、不撞 busy 降级。
+       */
+      return await runInBotLane({
         botId: runtime.botId,
-        ...(freshSessionId === undefined ? {} : { sessionId: freshSessionId }),
-        idempotencyKey: idempotencyKeyOf(identity),
-        text,
-        timeoutMs: deps.timeoutMs
+        workKey: taskRunId,
+        log: (event, fields) => emit('info', event, {
+          surface: 'calendar-interpretation', taskId: request.taskId, ...fields
+        })
+      }, async () => {
+        /**
+         * 每个解读任务开始前先开一段干净 part（走平台统一实现）：一次解读就是一个任务，没有多问链；
+         * 换段失败/不支持只记 `MI_DSH_FRESH_PART`、照常发（不阻塞读者这条解读）；
+         * 环境变量 `MACROBAY_FRESH_PART_BEFORE_TASK` / 旧新闻开关显式关闭时整体回滚，不换段。
+         * 成功时把新 sessionId 带进这次 invoke，明确落在新 part 上，不靠服务端猜。
+         */
+        const fresh = await startFreshPartBeforeTask({
+          port: runtime.port,
+          botId: runtime.botId,
+          runId: taskRunId,
+          roleId: eventWatchActorDeclaration.actorKey,
+          log: (level, _event, fields) => emit(level, 'MI_DSH_FRESH_PART', {
+            surface: 'calendar-interpretation', taskId: request.taskId, ...fields
+          })
+        })
+        const freshSessionId = fresh.sessionId
+
+        const text = request.messages.map((message) => message.content).join('\n\n')
+        // 先落题面：这一行证明「发出去过」，不是事后按结果补写的。
+        const row = deps.io?.begin({
+          eventKey: identity.eventKey, dataKey: identity.dataKey, locale: identity.locale,
+          generation: identity.generation, botId: runtime.botId, providerId: calendarInterpretationProviderId,
+          timeoutMs: deps.timeoutMs, prompt: { taskId: request.taskId, idempotencyKey: idempotencyKeyOf(identity), text },
+          atMs: startedAt
+        })
+
+        let result
+        try {
+          result = await runtime.port.invoke({
+            botId: runtime.botId,
+            ...(freshSessionId === undefined ? {} : { sessionId: freshSessionId }),
+            idempotencyKey: idempotencyKeyOf(identity),
+            text,
+            timeoutMs: deps.timeoutMs
+          })
+        } catch (error) {
+          if (row !== undefined) {
+            deps.io?.complete({ id: row.id, status: 'failed', failureDetailCode: calendarInterpretationFailureCodes.invokeFailed })
+          }
+          emit('warn', 'MI_CALENDAR_INTERPRETATION_DSH_FAILED', {
+            eventKey: identity.eventKey, botId: runtime.botId,
+            detailCode: calendarInterpretationFailureCodes.invokeFailed,
+            reason: error instanceof Error ? error.message : 'threw'
+          })
+          return failure('provider-error', calendarInterpretationFailureCodes.invokeFailed, runtime.botId, freshSessionId)
+        }
+
+        if (result.outcome.state !== 'completed') {
+          const mapped = failureOf(result.outcome)
+          if (row !== undefined) {
+            deps.io?.complete({ id: row.id, status: 'failed', failureDetailCode: mapped.detailCode })
+          }
+          emit('warn', 'MI_CALENDAR_INTERPRETATION_DSH_FAILED', {
+            eventKey: identity.eventKey, botId: runtime.botId, runId: result.runId,
+            state: result.outcome.state, detailCode: mapped.detailCode,
+            ...(result.outcome.state === 'failed' && result.outcome.detail !== undefined
+              ? { detail: result.outcome.detail } : {})
+          })
+          return failure(mapped.errorCode, mapped.detailCode, runtime.botId, freshSessionId)
+        }
+
+        let output: Readonly<{ text: string }>
+        try {
+          output = request.parse(result.outcome.text)
+        } catch {
+          if (row !== undefined) {
+            deps.io?.complete({ id: row.id, status: 'failed', failureDetailCode: calendarInterpretationFailureCodes.outputUnparsable })
+          }
+          return failure('invalid-json', calendarInterpretationFailureCodes.outputUnparsable, runtime.botId, freshSessionId)
+        }
+        if (row !== undefined) {
+          // 成功不留原文：正文已经在解读表里，这里只回答「谁在哪一刻调了几次」。
+          deps.io?.complete({
+            id: row.id, status: 'answered',
+            output: { text: output.text.slice(0, 2_000) }, retainBodies: false
+          })
+        }
+        return {
+          ok: true, output, providerId: calendarInterpretationProviderId, modelId: runtime.botId,
+          trace: trace(runtime.botId, undefined, freshSessionId)
+        }
       })
     } catch (error) {
-      if (row !== undefined) {
-        deps.io?.complete({ id: row.id, status: 'failed', failureDetailCode: calendarInterpretationFailureCodes.invokeFailed })
-      }
       emit('warn', 'MI_CALENDAR_INTERPRETATION_DSH_FAILED', {
         eventKey: identity.eventKey, botId: runtime.botId,
         detailCode: calendarInterpretationFailureCodes.invokeFailed,
         reason: error instanceof Error ? error.message : 'threw'
       })
-      return failure('provider-error', calendarInterpretationFailureCodes.invokeFailed, runtime.botId, freshSessionId)
-    }
-
-    if (result.outcome.state !== 'completed') {
-      const mapped = failureOf(result.outcome)
-      if (row !== undefined) {
-        deps.io?.complete({ id: row.id, status: 'failed', failureDetailCode: mapped.detailCode })
-      }
-      emit('warn', 'MI_CALENDAR_INTERPRETATION_DSH_FAILED', {
-        eventKey: identity.eventKey, botId: runtime.botId, runId: result.runId,
-        state: result.outcome.state, detailCode: mapped.detailCode,
-        ...(result.outcome.state === 'failed' && result.outcome.detail !== undefined
-          ? { detail: result.outcome.detail } : {})
-      })
-      return failure(mapped.errorCode, mapped.detailCode, runtime.botId, freshSessionId)
-    }
-
-    let output: Readonly<{ text: string }>
-    try {
-      output = request.parse(result.outcome.text)
-    } catch {
-      if (row !== undefined) {
-        deps.io?.complete({ id: row.id, status: 'failed', failureDetailCode: calendarInterpretationFailureCodes.outputUnparsable })
-      }
-      return failure('invalid-json', calendarInterpretationFailureCodes.outputUnparsable, runtime.botId, freshSessionId)
-    }
-    if (row !== undefined) {
-      // 成功不留原文：正文已经在解读表里，这里只回答「谁在哪一刻调了几次」。
-      deps.io?.complete({
-        id: row.id, status: 'answered',
-        output: { text: output.text.slice(0, 2_000) }, retainBodies: false
-      })
-    }
-    return {
-      ok: true, output, providerId: calendarInterpretationProviderId, modelId: runtime.botId,
-      trace: trace(runtime.botId, undefined, freshSessionId)
+      return failure('provider-error', calendarInterpretationFailureCodes.invokeFailed, runtime.botId)
     }
   }
 }
