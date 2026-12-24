@@ -62,6 +62,32 @@ describe('registerMacroIndicatorIpc', () => {
     })
   })
 
+  it('sends the survey consensus beside the market expectation and keeps the venue link', async () => {
+    const register = registrar()
+    registerMacroIndicatorIpc(register.register, {
+      read: async () => [
+        {
+          ...facts[0]!,
+          next: {
+            period: '2026-11', releaseAt: '2026-12-04T13:30:00.000Z', timePrecision: 'minute',
+            expected: { value: 112.5, provenance: 'market-implied', asOf: '2026-11-13T20:40:00.000Z',
+              marketVolume: 5285, marketUrl: 'https://polymarket.com/event/how-many-jobs-added-in-november-2026' },
+            surveyExpected: { value: 115, asOf: '2026-11-13T09:00:00.000Z' }
+          }
+        } as MacroIndicatorCardFact,
+        facts[1]!
+      ]
+    }, () => '2026-11-13T10:00:00.000Z')
+    const answer = await register.handlers.get(MACRO_INDICATOR_IPC_METHODS.read)?.({}) as { facts: readonly Record<string, unknown>[] }
+    expect(answer.facts[0]!.next).toMatchObject({
+      expected: {
+        value: 112.5, provenance: 'market-implied', asOf: '2026-11-13T20:40:00.000Z', marketVolume: 5285,
+        marketUrl: 'https://polymarket.com/event/how-many-jobs-added-in-november-2026'
+      },
+      surveyExpected: { value: 115, asOf: '2026-11-13T09:00:00.000Z' }
+    })
+  })
+
   /**
    * 渲染层拿不到原始行：这条断的是「payload 里只有那几个可见字段」。
    *

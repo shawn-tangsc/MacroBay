@@ -125,12 +125,14 @@ function readNext(value: unknown): MacroIndicatorCardFact['next'] | undefined {
   if (!Number.isFinite(Date.parse(value.releaseAt))) return undefined
   const timePrecision = value.timePrecision === 'minute' || value.timePrecision === 'date' ? value.timePrecision : undefined
   const expected = readExpected(value.expected)
+  const surveyExpected = readSurveyExpected(value.surveyExpected)
   const expectedState = value.expectedState === 'no-market' || value.expectedState === 'unreadable' ? value.expectedState : undefined
   return {
     period: value.period,
     releaseAt: value.releaseAt,
     ...(timePrecision === undefined ? {} : { timePrecision }),
     ...(expected === undefined ? {} : { expected }),
+    ...(surveyExpected === undefined ? {} : { surveyExpected }),
     // 有值就不再说「没有值」，两者互斥：同一格既写「暂无」又写数字，是这张卡最糟的样子。
     ...(expected !== undefined || expectedState === undefined ? {} : { expectedState })
   }
@@ -159,6 +161,13 @@ function readExpected(value: unknown): NonNullable<MacroIndicatorCardFact['next'
  * 共识：**五元组**（值 + 期次 + `asOf` + 出处 + 盘口才要的成交量）。缺任何一样就当没有——
  * 半个共识比没有更像答案。今天只有 `source-survey` 一档。
  */
+/** 日历源/回补共识：值 + 观测时刻，两样齐全才认（与主共识同一条纪律）。 */
+function readSurveyExpected(value: unknown): NonNullable<MacroIndicatorCardFact['next']>['surveyExpected'] {
+  if (!isObject(value) || !isFiniteNumber(value.value) || typeof value.asOf !== 'string') return undefined
+  if (!Number.isFinite(Date.parse(value.asOf))) return undefined
+  return { value: value.value, asOf: value.asOf }
+}
+
 function readConsensus(value: unknown): MacroIndicatorCardFact['consensus'] | undefined {
   if (!isObject(value) || value.provenance !== 'source-survey') return undefined
   if (!isFiniteNumber(value.value) || typeof value.asOf !== 'string') return undefined

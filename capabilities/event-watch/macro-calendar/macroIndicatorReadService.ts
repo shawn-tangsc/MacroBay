@@ -15,6 +15,7 @@ import { zeroXRouterCanonicalIdentity } from '@capabilities/event-watch/browser'
 import { parseSourceNumber } from './macroIndicatorSourceNumber'
 import { narwhalMeasureMetricKeys } from '@capabilities/event-watch/browser'
 import type { NarwhalReleaseRow, NarwhalReleaseValue } from '@capabilities/event-watch/browser'
+import type { MacroIndicatorSurveyConsensus } from './macroIndicatorStandardConsensus'
 
 /**
  * 三张关键指标卡的读数：**按身份取「最新一次已发布」**。
@@ -87,6 +88,16 @@ export type MacroIndicatorReadDependencies = Readonly<{
     releaseAt: string
     asOf: string
   }>) => Promise<MacroMarketConsensusReading>
+  /**
+   * 日历标准行上的预期（数据商问卷，或小弟网上回补的共识）。
+   * 下一期传 `releaseAt` 定位那一场；本期不传 `releaseAt`，按最新一行取。
+   */
+  readSurveyConsensus?: (input: Readonly<{
+    metricKey: string
+    period: string
+    asOf: string
+    releaseAt?: string
+  }>) => MacroIndicatorSurveyConsensus | undefined
   /**
    * 这一格**为什么没有数**（期次层）：还没到（待发布）/ 到了但没有值以及原因（无此数据、未提供）。
    * 只从标准表取；不注入就没有这一档，卡上按原来的「未提供」走，不猜。
@@ -176,9 +187,27 @@ export function createMacroIndicatorReadService(
         ...(dependencies.logBackupExpectationRejection === undefined
           ? {} : { log: dependencies.logBackupExpectationRejection })
       }))
-      return dependencies.nextReleaseFor === undefined
+      /**
+       * 本期预期补位：主源/备源都没有时，用标准行上的共识（数据商问卷或小弟回补的那份）。
+       * 这一格与主源同属 「已发布」那一期，不会把下一期的预期混进本期。
+       */
+      const withStandardConsensus = dependencies.readSurveyConsensus === undefined
         ? withBackupExpectation
-        : await Promise.all(withBackupExpectation.map((fact) => withNextRelease(fact, dependencies, asOf)))
+        : withBackupExpectation.map((fact) => {
+          if (fact.consensus !== undefined || fact.period === undefined) return fact
+          let survey: MacroIndicatorSurveyConsensus | undefined
+          try {
+            survey = dependencies.readSurveyConsensus!({ metricKey: fact.metricKey, period: fact.period, asOf })
+          } catch { return fact }
+          if (survey === undefined) return fact
+          return Object.freeze({
+            ...fact,
+            consensus: Object.freeze({ value: survey.value, provenance: 'source-survey' as const, asOf: survey.asOf })
+          })
+        })
+      return dependencies.nextReleaseFor === undefined
+        ? withStandardConsensus
+        : await Promise.all(withStandardConsensus.map((fact) => withNextRelease(fact, dependencies, asOf)))
     }
   }
 }
@@ -208,14 +237,29 @@ async function withNextRelease(
     return fact
   }
   if (next === undefined) return fact
-  const schedule = {
-    next: {
-      period: next.period,
-      releaseAt: next.releaseAt,
-      ...(next.timePrecision === undefined ? {} : { timePrecision: next.timePrecision })
-    }
+  const scheduleNext = {
+    period: next.period,
+    releaseAt: next.releaseAt,
+    ...(next.timePrecision === undefined ? {} : { timePrecision: next.timePrecision })
   }
-  if (dependencies.readMarketConsensus === undefined) return { ...fact, ...schedule }
+  /**
+   * 日历源/小弟回补的共识：与盘口并列（用户 2026-12-25）。盘口在时它是第二个来源；
+   * 盘口不在时它直接当主预期——不再出现「有共识却写盘未开」。
+   */
+  let survey: MacroIndicatorSurveyConsensus | undefined
+  try {
+    survey = dependencies.readSurveyConsensus?.({ metricKey: fact.metricKey, period: next.period, releaseAt: next.releaseAt, asOf })
+  } catch { survey = undefined }
+  const surveyExpected = survey === undefined
+    ? {} : { surveyExpected: Object.freeze({ value: survey.value, asOf: survey.asOf }) }
+  const surveyPrimary = survey === undefined ? undefined : Object.freeze({
+    value: survey.value, provenance: 'source-survey' as const, asOf: survey.asOf
+  })
+  if (dependencies.readMarketConsensus === undefined) {
+    return surveyPrimary === undefined
+      ? { ...fact, next: scheduleNext }
+      : { ...fact, next: { ...scheduleNext, ...surveyExpected, expected: surveyPrimary } }
+  }
   let reading: MacroMarketConsensusReading
   try {
     reading = await dependencies.readMarketConsensus({ metricKey: fact.metricKey, ...next, asOf })
@@ -226,7 +270,8 @@ async function withNextRelease(
     return {
       ...fact,
       next: {
-        ...schedule.next,
+        ...scheduleNext,
+        ...surveyExpected,
         expected: Object.freeze({
           value: reading.value, provenance: 'market-implied' as const,
           asOf: reading.asOf, marketVolume: reading.marketVolume,
@@ -236,11 +281,14 @@ async function withNextRelease(
       }
     }
   }
+  if (surveyPrimary !== undefined) {
+    return { ...fact, next: { ...scheduleNext, ...surveyExpected, expected: surveyPrimary } }
+  }
   // 读失败与「没有盘」不能混：前者读者该知道是暂时读不到，后者是这个指标确实没有盘。
   // 「读不到」（请求失败、盘找到了但成交量读不出）与「确实没有盘」必须分开：
   // 前者说「暂时读不到」，后者才是「暂无预期 / 盘未开」。
   const unreadable = reading.reason === 'read-failed' || reading.reason === 'no-volume'
-  return { ...fact, next: { ...schedule.next, expectedState: unreadable ? 'unreadable' : 'no-market' } }
+  return { ...fact, next: { ...scheduleNext, expectedState: unreadable ? 'unreadable' : 'no-market' } }
 }
 
 /**

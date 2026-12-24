@@ -28,6 +28,7 @@ export function stateLine(input: Readonly<{
   text: MacroIndicatorCardsText
   timeZone: string
   market: boolean
+  survey?: boolean
   volume: number | undefined
   observedAt: string | undefined
 }>): string {
@@ -36,7 +37,9 @@ export function stateLine(input: Readonly<{
     return `${text.cardFace.volume.replace('{value}', `$${Math.round(volume).toLocaleString('en-US')}`)} · ${text.cardFace.observed.replace('{time}', `${calendarDisplayTime(observedAt ?? '', timeZone)} ${text.cardFace.beforeRelease}`)}`
   }
   if (observedAt !== undefined) {
-    return `${text.cardFace.expectedState.replace('{state}', market ? text.cardFace.stateMarket : text.cardFace.stateProvider)} · ${text.cardFace.observed.replace('{time}', calendarDisplayTime(observedAt, timeZone))}`
+    const state = market && input.survey === true ? text.cardFace.stateBoth
+      : market ? text.cardFace.stateMarket : text.cardFace.stateProvider
+    return `${text.cardFace.expectedState.replace('{state}', state)} · ${text.cardFace.observed.replace('{time}', calendarDisplayTime(observedAt, timeZone))}`
   }
   const noSchedule = rows.every((entry) => entry.fact?.next === undefined)
   return text.cardFace.expectedState.replace('{state}', noSchedule ? text.cardFace.stateNoSchedule : text.cardFace.expectedMissing)

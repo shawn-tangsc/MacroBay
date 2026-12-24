@@ -120,7 +120,9 @@ export const macroIndicatorDrawerText = {
       loading: '预期读取中',
       stateMarket: '有盘',
       stateProvider: '有预期',
-      stateNoSchedule: '暂无排期'
+      stateBoth: '有盘 · 有预期',
+      stateNoSchedule: '暂无排期',
+      surveyConsensus: '共识 {value}'
     },
     /** 卡面骨架：期次与时刻、来源行、口径、预期差三态、折叠那句。 */
     /** 轮播的四个入口都要可访问名：两个箭头、两个圆点，另加一句组名。 */
@@ -354,7 +356,9 @@ export const macroIndicatorDrawerText = {
       loading: 'Reading expectations',
       stateMarket: 'Market open',
       stateProvider: 'Data provider',
-      stateNoSchedule: 'No schedule'
+      stateBoth: 'Market open · consensus',
+      stateNoSchedule: 'No schedule',
+      surveyConsensus: 'Consensus {value}'
     },
     carousel: {
       prev: 'View released',

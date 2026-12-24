@@ -242,6 +242,53 @@ describe('macroIndicatorReadService', () => {
     })
   })
 
+  /**
+   * 日历源/回补共识与盘口并列（用户 2026-12-25）：盘口在时它作第二来源；盘口不在时它就是主预期。
+   */
+  it('keeps the calendar consensus beside the market expectation and uses it when the market has none', async () => {
+    await withRepository(async ({ repository }) => {
+      repository.upsertReleaseRow(payrollRelease)
+      const withMarket = createMacroIndicatorReadService(repository, {
+        nextReleaseFor: () => ({ period: '2026-11', releaseAt: '2026-12-04T13:30:00.000Z' }),
+        readMarketConsensus: async () => ({
+          state: 'ok', value: 112.5, marketVolume: 5285, asOf: '2026-11-13T20:40:00.000Z',
+          marketUrl: 'https://polymarket.com/event/how-many-jobs-added-in-november-2026'
+        }),
+        readSurveyConsensus: () => ({ value: 115, asOf: '2026-11-13T09:00:00.000Z' })
+      }).read({ asOf })
+      const both = (await factsOf(withMarket))['US.NONFARM.SA.CHANGE']!.next!
+      expect(both.expected).toMatchObject({ value: 112.5, provenance: 'market-implied' })
+      expect(both.surveyExpected).toEqual({ value: 115, asOf: '2026-11-13T09:00:00.000Z' })
+
+      const surveyOnly = createMacroIndicatorReadService(repository, {
+        nextReleaseFor: () => ({ period: '2026-11', releaseAt: '2026-12-04T13:30:00.000Z' }),
+        readMarketConsensus: async () => ({ state: 'unavailable', reason: 'no-market' }),
+        readSurveyConsensus: () => ({ value: 115, asOf: '2026-11-13T09:00:00.000Z' })
+      }).read({ asOf })
+      expect((await factsOf(surveyOnly))['US.NONFARM.SA.CHANGE']!.next).toMatchObject({
+        expected: { value: 115, provenance: 'source-survey', asOf: '2026-11-13T09:00:00.000Z' }
+      })
+      expect((await factsOf(surveyOnly))['US.NONFARM.SA.CHANGE']!.next!.expectedState).toBeUndefined()
+    })
+  })
+
+  it('fills the published period consensus from the calendar row when the source lacks one', async () => {
+    await withRepository(async ({ repository, seedLegacy }) => {
+      repository.upsertReleaseRow({
+        ...payrollRelease,
+        releaseId: 'payrolls-2026-11-06-no-consensus',
+        values: payrollRelease.values.map(({ consensus: _consensus, ...value }) => value)
+      })
+      seedLegacy({ indicatorId: '8656', scheduledDate: '2026-11-06', scheduledAt: '2026-11-06T13:30:00.000Z', actual: '165', previous: '29' })
+      const read = createMacroIndicatorReadService(repository, {
+        readSurveyConsensus: () => ({ value: 65, asOf: '2026-11-05T10:00:00.000Z' })
+      }).read({ asOf })
+      // 非农这一期新源与旧源都没有 consensus，标准表那一行补出的共识应挂到本期已发布那一格。
+      expect((await factsOf(read))['US.NONFARM.SA.CHANGE']!.consensus)
+        .toEqual({ value: 65, provenance: 'source-survey', asOf: '2026-11-05T10:00:00.000Z' })
+    })
+  })
+
   it('tells a missing market apart from a failed read', async () => {
     await withRepository(async ({ repository }) => {
       repository.upsertReleaseRow(payrollRelease)

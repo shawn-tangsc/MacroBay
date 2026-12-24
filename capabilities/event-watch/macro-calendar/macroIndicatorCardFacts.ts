@@ -136,6 +136,11 @@ export type MacroIndicatorCardFact = Readonly<{
        */
       marketUrl?: string
     }>
+    /**
+     * 日历源/小弟回补的共识（与盘口**并列**，用户 2026-12-25）：盘口在时它作第二来源显示，
+     * 盘口不在时它就是主预期。没有共识就不带这个字段。
+     */
+    surveyExpected?: Readonly<{ value: number; asOf: string }>
     /** 完全没值时的原因：`no-market` 是确实没盘也没数据商值；`unreadable` 是读失败。 */
     expectedState?: 'no-market' | 'unreadable'
   }>

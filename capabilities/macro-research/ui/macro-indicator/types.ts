@@ -20,7 +20,8 @@ export type MacroIndicatorCardsText = Readonly<{
   cardFace: Readonly<Record<
     | 'whenPublished' | 'whenNext' | 'noSchedule' | 'sourceLine'
     | 'chipUp' | 'chipDown' | 'chipFlat'
-    | 'expectedMissing' | 'expectedState' | 'stateMarket' | 'stateProvider' | 'stateNoSchedule'
+    | 'expectedMissing' | 'expectedState' | 'stateMarket' | 'stateProvider' | 'stateBoth' | 'stateNoSchedule'
+    | 'surveyConsensus'
     | 'approx' | 'volume' | 'observed' | 'updatedAt' | 'beforeRelease'
     | 'expectedAllMissing' | 'loading' | 'marketLinkAria',
     string

@@ -161,13 +161,16 @@ function Carousel(input: CardInput): React.ReactElement {
    * 不按「整体有没有可翻的期次」判：那是另一件事，而且会多出「箭头不渲染」这第三种形态。
    */
   const pastHasData = pastHasDataIn(input)
-  const nextHasContent = group.rows.some((row) => input.byKey.get(row.metricKey)?.next !== undefined)
+  /**
+   * 下一期那页即使没有排期也有内容（「下次发布 · 暂无排期」与「本期暂无预期」），
+   * 所以右箭头**始终可点**——否则没有未来排期时会被卡在已发布页翻不回来（用户 2026-12-25）。
+   */
   const nav = (
     <span className="mk-nav">
       <IconButton ariaLabelKey="mk.carousel.prev" icon={ChevronLeft} size="sm" variant="plain"
         resolveText={input.resolveKey} disabled={!pastHasData} onSelect={() => move('past')} />
       <IconButton ariaLabelKey="mk.carousel.next" icon={ChevronRight} size="sm" variant="plain"
-        resolveText={input.resolveKey} disabled={!nextHasContent} onSelect={() => move('next')} />
+        resolveText={input.resolveKey} onSelect={() => move('next')} />
     </span>
   )
   return (
@@ -176,7 +179,7 @@ function Carousel(input: CardInput): React.ReactElement {
       onKeyDown={(event) => {
         // 只处理左右键；不拦其它键，输入框里的左右键仍归输入框。
         if (event.key === 'ArrowLeft') { event.preventDefault(); if (pastHasData) move('past') }
-        if (event.key === 'ArrowRight') { event.preventDefault(); if (nextHasContent) move('next') }
+        if (event.key === 'ArrowRight') { event.preventDefault(); move('next') }
       }}>
       {/* 一刻只挂一页：屏幕阅读器不该把看不见的那页也读一遍。 */}
       {shownPage === 'past'
@@ -293,6 +296,7 @@ function NextCard(input: CardInput): React.ReactElement {
   const collapse = noMarketExpectations(input)
   const shown = collapse ? [] : rows
   const market = rows.some((entry) => entry.fact?.next?.expected?.provenance === 'market-implied')
+  const survey = rows.some((entry) => entry.fact?.next?.surveyExpected !== undefined)
   const volume = rows.map((entry) => entry.fact?.next?.expected?.marketVolume).find((entry) => entry !== undefined)
   const observedAt = rows.map((entry) => entry.fact?.next?.expected?.asOf)
     .filter((entry): entry is string => entry !== undefined).sort().pop()
@@ -326,14 +330,18 @@ function NextCard(input: CardInput): React.ReactElement {
                   <dd {...(entry.fact?.next?.expected === undefined ? { 'data-na': 'true' } : {})}>
                     {expectedValueCell(entry.fact, entry.row, text)}
                   </dd>
-                  <span className="mk-chipwrap" />
+                  <span className="mk-chipwrap">
+                    {entry.fact?.next?.expected?.provenance === 'market-implied' && entry.fact.next.surveyExpected !== undefined
+                      ? <span className="mk-vrow__alt">{text.cardFace.surveyConsensus.replace('{value}', formatValue(entry.fact.next.surveyExpected.value, entry.row.kind))}</span>
+                      : null}
+                  </span>
                 </div>
               ))}
             </div>}
       <div className="mk-card__foot">
         {collapse || unreadable || !loaded
           ? null
-          : <span>{stateLine({ rows, text, timeZone, market, volume, observedAt })}</span>}
+          : <span>{stateLine({ rows, text, timeZone, market, survey, volume, observedAt })}</span>}
       </div>
     </article>
   )

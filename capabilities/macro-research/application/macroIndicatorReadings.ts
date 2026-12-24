@@ -9,6 +9,7 @@ import {
   readNextReleaseForMetric,
   readStandardActuals,
   readPolymarketConsensus,
+  readSurveyConsensusForRelease,
   type MacroCalendarRepository
 } from '@capabilities/event-watch'
 import {
@@ -37,6 +38,7 @@ export function wireMacroIndicatorReadings(input: Readonly<{
   registerMacroIndicatorIpc(input.register, createMacroIndicatorReadService(input.repository, {
     readOfficialYoY: (metricKey) => readFredIndicatorYoY(metricKey, fredObservations),
     nextReleaseFor: (metricKey, asOf) => readNextReleaseForMetric(input.database, { metricKey, asOf }),
+    readSurveyConsensus: (survey) => readSurveyConsensusForRelease(input.database, survey),
     readStandardActual: (metricKey, asOf) => readStandardActuals(input.database, { metricKey, asOf }),
     readMarketConsensus: (consensus) => readPolymarketConsensus({
       ...consensus, fetchText: (url) => input.fetchText(url, 'policy-path-market')

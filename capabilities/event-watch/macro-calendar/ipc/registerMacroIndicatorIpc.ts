@@ -66,8 +66,12 @@ function nextReleasePayload(next: NonNullable<MacroIndicatorCardFact['next']>): 
         value: next.expected.value,
         provenance: next.expected.provenance,
         asOf: next.expected.asOf,
-        ...(next.expected.marketVolume === undefined ? {} : { marketVolume: next.expected.marketVolume })
+        ...(next.expected.marketVolume === undefined ? {} : { marketVolume: next.expected.marketVolume }),
+        ...(next.expected.marketUrl === undefined ? {} : { marketUrl: next.expected.marketUrl })
       }
+    }),
+    ...(next.surveyExpected === undefined ? {} : {
+      surveyExpected: { value: next.surveyExpected.value, asOf: next.surveyExpected.asOf }
     }),
     ...(next.expectedState === undefined ? {} : { expectedState: next.expectedState })
   }
