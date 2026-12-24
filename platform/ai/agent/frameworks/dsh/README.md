@@ -18,8 +18,10 @@ DSH（含其多 agent 团队形态）这一套框架的**适配层**。代码已
 口径：**所有「call 单个智能体、且复用该智能体长期会话」的任务，在第一问前默认换一段干净 part**
 （旧 part 留档不删）。同一任务链（`${runId}:q1…`、自审、修复轮、重试）只换一次；任务之间不共享；
 换段按 bot 隔离。**同一 bot 的任务在进程级 `conversationLane`（`dshBotLane.ts`）里整段串行**
-（分析作者、`ask_bot`、频道应答、`wakeBot` 共用同一把按 botId 的锁）：后一单排队等前一单结束，
-再换段并发出第一问，不落旧 part；`dshInvocationPort` 自己的队列只兜底同一端口实例内并发。
+（分析作者、`ask_bot`、频道应答、`wakeBot`、日报生成、日历解读、热点/博主帖共用同一把按
+botId 的锁）：后一单排队等前一单结束，再换段并发出第一问，不落旧 part；
+`dshInvocationPort` 自己的队列只兜底同一端口实例内并发。自检 bot 是专用 bot、兜底补投目标
+`chief` 已排除强制换段，不占这把锁；`turnPort` 暂无生产调用方。
 换段本身失败/不支持/抛错只记具名 `MI_DSH_FRESH_PART` 日志、不阻塞这一单；环境变量
 `MACROBAY_FRESH_PART_BEFORE_TASK=0`（兼容旧 `MACROBAY_FRESH_PART_AFTER_NEWS`）只作全入口回滚。
 
@@ -35,8 +37,9 @@ DSH（含其多 agent 团队形态）这一套框架的**适配层**。代码已
 | `ask_bot` / `askOther`（跨 bot 点名、工作流追问） | 一个 `requestKey`（主问题与 `:ask` 追问同键） | `askBotPlatformTool.ts` 调 `port.invoke` 前 |
 | 频道一问一答（`dshDsBotChat.sendToDsBot`） | 一条频道任务 | `dshDsBotChat.ts` 发送前 |
 | `wakeDshBotByName`（叫醒某只 bot 续单/改版） | 一次叫醒（重试沿用同一段） | `dshWakeBot.ts` 首次 `send` 前 |
-| 日报生成（`dailyBriefProviderRunner`） | 一期 × 语言的一次生成 | 该 runner 的 `start` 前（自己实现，同一口径） |
-| 日历解读（`calendarInterpretationInvoke`） | 一次解读 | 该 invoke 前（自己实现，同一口径） |
+| 日报生成（`dailyBriefProviderRunner`） | 一期 × 语言的一次生成 | 整段经 `runInBotLane`（按卯兔 botId），`start` 前换段 |
+| 日历解读（`calendarInterpretationInvoke`） | 一次解读 | 整段经 `runInBotLane`（按丑牛 botId），`invoke` 前换段 |
+| 热点/博主帖（`squareHotTopicsRuntime`，青尾/墨尾） | 一次分类/判定/解读任务 | 整段经 `runAgentTaskInBotLane`（按对应 botId），第一问前换段 |
 | 每日自检探针（`runDailySelfCheck`） | 一次探针（每天最多一次） | 自检 bot 的 `invoke` 前，经 `startFreshPartBeforeTask` |
 | 派活结果兜底补投（`dshWorkFallback` 的 `resolveWorkFallbackInjection`） | 一次补投（一个 `workId:callId`） | 补投 `send` 前，经 `startFreshPartViaPoster`（new-part 失败仍发进当前会话） |
 | 殿 AI 轮次端口（`platform/agent-hall/ai/turnPort`，`runAgentTask`） | 一个 `workKey`（同一任务多轮共用） | 每轮 `invoke` 前，经 `startFreshPartBeforeTask`（按 `workKey` 只换一次） |
