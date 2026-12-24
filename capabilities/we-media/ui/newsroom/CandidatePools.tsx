@@ -44,6 +44,10 @@ type MenuTarget = Readonly<{
 
 type PendingFocus = Readonly<{ pool: NewsroomPoolKind; candidateId: string; index: number }>
 
+function validScore(score: unknown): score is number {
+  return typeof score === 'number' && Number.isInteger(score) && score >= 0 && score <= 100
+}
+
 function topBarGenerationButtonOf(): HTMLElement | null {
   if (typeof document === 'undefined') return null
   return document.querySelector<HTMLElement>('.we-newsroom .pills .ant-btn, .we-nr-top .pills .ant-btn')
@@ -97,6 +101,9 @@ function RealCards(props: Readonly<{
           >
             <div className="cand-top">
               <span className="cand-no">{poolNumberText(pool, index, t)}</span>
+              {validScore(row.score)
+                ? <span className="cand-score">{t(newsroomKey('pool.score.tag'), { n: row.score })}</span>
+                : <span className="cand-score is-unrated">{t(newsroomKey('pool.score.unrated'))}</span>}
               {channel === undefined ? null : (
                 <span className="cand-channel">{t(newsroomKey(`pool.channel.${channel}`))}</span>
               )}

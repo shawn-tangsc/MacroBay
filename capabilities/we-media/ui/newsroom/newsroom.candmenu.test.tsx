@@ -305,4 +305,28 @@ describe('候选卡右键「生成帖子」（§9.12）', () => {
     await settle()
     expect(cardB.getAttribute('aria-busy')).toBeNull()
   })
+
+  it('候选卡第一行分数 tag：编号→分数→渠道→状态；87 分/0 分/未评分/非法值不编 0；两池一致', async () => {
+    const el = render(clientOf({
+      board: () => boardOf([
+        { ...row('c87', '八十七分'), score: 87 },
+        { ...row('c0', '零分'), score: 0 },
+        row('cnone', '没分'),
+        { ...row('cbad', '非法值'), score: 101 }
+      ], [
+        { ...row('v1', '观点有分', 'view'), score: 66 }
+      ])
+    }))
+    await settle()
+    const cards = [...el.querySelectorAll<HTMLButtonElement>('button.cand[data-pool="material"]')]
+    expect(cards.map((card) => card.querySelector('.cand-top')?.children[0]?.className)).toEqual(['cand-no', 'cand-no', 'cand-no', 'cand-no'])
+    expect(cards.map((card) => card.querySelector('.cand-top')?.children[1]?.className.split(' ')[0]))
+      .toEqual(['cand-score', 'cand-score', 'cand-score', 'cand-score'])
+    expect(cards.map((card) => card.querySelector('.cand-score')?.textContent))
+      .toEqual(['87 分', '0 分', '未评分', '未评分'])
+    const viewCard = el.querySelector<HTMLButtonElement>('button.cand[data-pool="view"]')!
+    expect(viewCard.querySelector('.cand-score')?.textContent).toBe('66 分')
+    expect(viewCard.querySelectorAll('.cand-top > *')[0]?.className).toBe('cand-no')
+    expect(viewCard.querySelectorAll('.cand-top > *')[1]?.className).toBe('cand-score')
+  })
 })

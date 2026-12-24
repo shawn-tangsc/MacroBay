@@ -436,4 +436,21 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
       notWired: 'Generate post is not wired'
     })
   })
+
+  it('候选卡评分 tag（§9.13 / 39f6443）：两键中英、编号→分数→渠道→状态、样式只用现有 token、不编 0', () => {
+    expect(newsroomText['zh-CN'].pool.score).toEqual({ tag: '{n} 分', unrated: '未评分' })
+    expect(newsroomText['en-US'].pool.score).toEqual({ tag: '{n} pts', unrated: 'Not scored' })
+    const pools = readFileSync(join(NEWSROOM_DIR, 'CandidatePools.tsx'), 'utf8')
+    const top = pools.slice(pools.indexOf('<div className="cand-top">'))
+    expect(top.indexOf('cand-no')).toBeGreaterThan(-1)
+    expect(top.indexOf('cand-no')).toBeLessThan(top.indexOf('cand-score'))
+    expect(top.indexOf('cand-score')).toBeLessThan(top.indexOf('cand-channel'))
+    expect(pools).toContain("newsroomKey('pool.score.tag'), { n: row.score }")
+    expect(pools).toContain("newsroomKey('pool.score.unrated')")
+    expect(pools).not.toContain('score ?? 0')
+    expect(pools).toContain('Number.isInteger(score)')
+    const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
+    expect(css).toContain('.we-newsroom .cand-score{font-family:var(--nr-mono);font-size:var(--nr-fs-9-5);line-height:1.5;padding:0 6px;border-radius:999px;white-space:nowrap;color:var(--nr-c58);border:1px solid var(--nr-c5);background:var(--nr-c38);font-weight:var(--nr-fw-700)}')
+    expect(css).toContain('.we-newsroom .cand-score.is-unrated{color:var(--nr-muted);border-style:dashed;background:none;font-weight:500}')
+  })
 })
