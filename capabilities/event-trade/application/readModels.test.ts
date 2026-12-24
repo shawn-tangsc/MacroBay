@@ -3,9 +3,11 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { EventTradeRevision, EventTradeReviewRecord } from '../contracts/eventTradeRecords'
 import { createEventTradeSqliteStore } from '../store/eventTradeStore'
 import { priceBasisFor } from './assetConfig'
+import { configureInstrumentPriceReads } from './instrumentPriceReader'
 import {
   configureEventTradeStore,
   queryCurrentEventTrades,
+  queryCurrentEventTradesWithQuotes,
   queryEventTradeDetail,
   queryEventTradeRecords,
   queryHomeEventTradeConclusionCard
@@ -29,7 +31,10 @@ function storeWith(revisions: readonly EventTradeRevision[], reviews: readonly E
   return store
 }
 
-afterEach(() => { configureEventTradeStore(undefined) })
+afterEach(() => {
+  configureEventTradeStore(undefined)
+  configureInstrumentPriceReads(undefined)
+})
 
 describe('event-trade 读模型', () => {
   it('现在建议：按到期近→开仓晚→标的固定顺序；过期与已核对的不进；空态与读不到分开', () => {
@@ -67,6 +72,46 @@ describe('event-trade 读模型', () => {
     expect(queryHomeEventTradeConclusionCard({ asOf: '2026-12-24T02:00:00.000Z' })).toEqual({ state: 'empty' })
     configureEventTradeStore(undefined)
     expect(queryHomeEventTradeConclusionCard({ asOf: '2026-12-24T02:00:00.000Z' })).toEqual({ state: 'unavailable', reason: 'not-wired' })
+  })
+
+  it('当前建议带同源现价与纸面浮动盈亏；现价拿不到不给盈亏，不拿开仓价顶', async () => {
+    configureEventTradeStore(storeWith([
+      revision('r-btc', 'btc', '2026-12-24T03:00:00.000Z', '2026-12-24T01:00:00.000Z')
+    ]))
+    configureInstrumentPriceReads({
+      marketWatch: {
+        readCryptoSpotLivePrice: async (input) => ({
+          ok: true,
+          price: 110,
+          observedAt: '2026-12-24T01:59:00.000Z',
+          resolution: 'last',
+          dataState: 'live',
+          session: 'continuous',
+          sourceId: input.priceBasis.sourceId,
+          symbol: input.priceBasis.symbol,
+          priceBasis: input.priceBasis
+        })
+      }
+    })
+    const withQuote = await queryCurrentEventTradesWithQuotes({ asOf: '2026-12-24T02:00:00.000Z' })
+    expect(withQuote.state).toBe('available')
+    if (withQuote.state === 'available') {
+      expect(withQuote.items[0]?.quote).toEqual({
+        state: 'available',
+        price: 110,
+        observedAt: '2026-12-24T01:59:00.000Z',
+        dataState: 'live'
+      })
+      expect(withQuote.items[0]?.pnlPercent).toBe(10)
+    }
+    configureInstrumentPriceReads(undefined)
+    const noQuote = await queryCurrentEventTradesWithQuotes({ asOf: '2026-12-24T02:00:00.000Z' })
+    if (noQuote.state === 'available') {
+      expect(noQuote.items[0]?.quote).toEqual({ state: 'unavailable', reason: 'not-wired' })
+      expect(noQuote.items[0]?.pnlPercent).toBeUndefined()
+    } else {
+      throw new Error('expected available')
+    }
   })
 
   it('记录与详情：已核对才进记录；Brier / outcome / 未核对成不进 Brier；详情两态', () => {

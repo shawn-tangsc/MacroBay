@@ -48,10 +48,11 @@ const LEVEL_REF_LABEL: Readonly<Record<string, string>> = {
   '7d-low': '7 日低点'
 }
 
-export function stopConditionLine(condition: TradeCondition): string {
+export function stopConditionLine(condition: TradeCondition, kind?: EventTradeInstrumentKind): string {
   if (condition.kind === 'price') {
     const side = condition.comparator === 'above' ? '高于' : '低于'
-    return `${instrumentLabel(condition.instrument, condition.instrument === 'btc' || condition.instrument === 'eth' ? 'crypto-spot' : 'us-equity')} 价格${side}${LEVEL_REF_LABEL[condition.levelRef] ?? condition.levelRef}（60 分钟窗口）`
+    const fallbackKind: EventTradeInstrumentKind = condition.instrument === 'btc' || condition.instrument === 'eth' ? 'crypto-spot' : 'us-equity'
+    return `${instrumentLabel(condition.instrument, kind ?? fallbackKind)} 价格${side}${LEVEL_REF_LABEL[condition.levelRef] ?? condition.levelRef}（60 分钟窗口）`
   }
   if (condition.kind === 'reading-level') {
     return `${condition.reading} ${condition.comparator === 'above' ? '高于' : '低于'} ${condition.level}（60 分钟窗口）`
@@ -59,8 +60,8 @@ export function stopConditionLine(condition: TradeCondition): string {
   return `${condition.reading} 变化${condition.comparator === 'above' ? '高于' : '低于'} ${condition.delta}（60 分钟窗口）`
 }
 
-export function stopSummary(stops: readonly TradeCondition[], max = 1): readonly string[] {
-  const shown = stops.slice(0, max).map(stopConditionLine)
+export function stopSummary(stops: readonly TradeCondition[], max = 1, kind?: EventTradeInstrumentKind): readonly string[] {
+  const shown = stops.slice(0, max).map((condition) => stopConditionLine(condition, kind))
   if (stops.length > max) shown.push(`还有 ${stops.length - max} 条`)
   return shown
 }

@@ -9,6 +9,7 @@ import type {
   CurrentEventTradeItem,
   CurrentEventTradesView,
   EventTradeDetailView,
+  EventTradeQuote,
   EventTradeRecordRow,
   EventTradeRecordsView,
   EventTradeReviewRecord,
@@ -18,6 +19,7 @@ import type {
 import type { EventTradeInstrument } from '../contracts/assetConfig'
 import type { EventTradeStore } from '../store/eventTradeStore'
 import { brierScore, summarizeOutcomes } from './scoring'
+import { readLiveInstrumentPrice } from './instrumentPriceReader'
 
 let configuredStore: EventTradeStore | undefined
 
@@ -83,7 +85,9 @@ function currentItems(asOf: string, revisions: readonly EventTradeRevision[], re
       instrument: revision.instrument,
       instrumentKind: revision.instrumentKind,
       directionProbability: revision.directionProbability,
+      directionProbabilityBasis: revision.directionProbabilityBasis,
       confidence: revision.confidence,
+      confidenceBasis: revision.confidenceBasis,
       allocation: revision.allocation,
       stop: revision.stop,
       priceBasis: revision.priceBasis,
@@ -107,6 +111,41 @@ export function queryCurrentEventTrades(input: Readonly<{ asOf: string }>): Curr
   if (data === undefined) return { state: 'unavailable', reason: configuredStore === undefined ? 'not-wired' : 'store-unreadable' }
   const items = currentItems(input.asOf, data.revisions, data.reviews)
   return items.length === 0 ? { state: 'empty', asOf: input.asOf } : { state: 'available', asOf: input.asOf, items }
+}
+
+async function withLiveQuote(item: CurrentEventTradeItem): Promise<CurrentEventTradeItem> {
+  let quote: EventTradeQuote
+  try {
+    const reading = await readLiveInstrumentPrice({ priceBasis: item.priceBasis })
+    quote = reading.ok
+      ? {
+          state: 'available',
+          price: reading.price,
+          observedAt: reading.observedAt,
+          dataState: reading.dataState
+        }
+      : { state: 'unavailable', reason: reading.reason }
+  } catch {
+    quote = { state: 'unavailable', reason: 'provider-unavailable' }
+  }
+  const direction = item.action === 'buy' ? 1 : -1
+  const raw = quote.state === 'available' && item.entry.price > 0
+    ? direction * (quote.price - item.entry.price) / item.entry.price * 100
+    : Number.NaN
+  const pnlPercent = Number.isFinite(raw) ? Math.round(raw * 100) / 100 : undefined
+  return Object.freeze({
+    ...item,
+    quote,
+    ...(pnlPercent === undefined ? {} : { pnlPercent })
+  })
+}
+
+/** 当前建议 + 同源现价 / 纸面浮动盈亏（页面卡片用；读不到现价只影响那两格）。 */
+export async function queryCurrentEventTradesWithQuotes(input: Readonly<{ asOf: string }>): Promise<CurrentEventTradesView> {
+  const base = queryCurrentEventTrades(input)
+  if (base.state !== 'available') return base
+  const items = await Promise.all(base.items.map(withLiveQuote))
+  return { state: 'available', asOf: base.asOf, items }
 }
 
 export function queryHomeEventTradeConclusionCard(input: Readonly<{ asOf: string }>): HomeEventTradeConclusionCard {

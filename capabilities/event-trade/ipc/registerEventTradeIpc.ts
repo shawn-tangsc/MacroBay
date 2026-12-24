@@ -5,7 +5,7 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import {
-  queryCurrentEventTrades,
+  queryCurrentEventTradesWithQuotes,
   queryEventTradeDetail,
   queryEventTradeRecords,
   queryHomeEventTradeConclusionCard
@@ -24,10 +24,10 @@ function payloadOf(raw: unknown): Payload | undefined {
 }
 
 export function registerEventTradeIpc(productId: string, register: ProductIpcRegistrar): void {
-  register(productId, EVENT_TRADE_PUBLIC_QUERY_METHODS.queryCurrentEventTrades, payload => {
+  register(productId, EVENT_TRADE_PUBLIC_QUERY_METHODS.queryCurrentEventTrades, async payload => {
     const input = payloadOf(payload)
     if (input === undefined || typeof input.asOf !== 'string') return { state: 'unavailable', reason: 'invalid-request' }
-    return queryCurrentEventTrades({ asOf: input.asOf })
+    return queryCurrentEventTradesWithQuotes({ asOf: input.asOf })
   })
   register(productId, EVENT_TRADE_PUBLIC_QUERY_METHODS.queryEventTradeRecords, () => queryEventTradeRecords())
   register(productId, EVENT_TRADE_PUBLIC_QUERY_METHODS.queryEventTradeDetail, payload => {

@@ -1,5 +1,5 @@
 /* 最新宏观解读：放在「现在·纸面建议」正上方同一列（用户 2026-12-25）。 */
-.dragon-wb #macroRead{grid-area:macroRead;min-width:0;align-self:start;}
+.dragon-wb #macroRead{grid-area:macroRead;min-width:0;align-self:stretch;}
 .dragon-wb #macroRead .macro-read-body{display:flex;flex-direction:column;min-width:0;padding:12px 16px 14px;}
 .dragon-wb #macroRead .macro-read-date{font-variant-numeric:tabular-nums;white-space:nowrap;}
 .dragon-wb #macroRead .macro-read-click{cursor:pointer;border-radius:10px;outline:none;}
@@ -30,6 +30,16 @@
 .dragon-wb.is-port .left-col > #stage{flex:0 0 560px;height:560px;align-self:stretch;}
 .dragon-wb.is-sq .left-col > #crew,
 .dragon-wb.is-port .left-col > #crew{align-self:stretch !important;}
+
+/* 纸面建议卡指标标签：信息按钮缩到与标签同一行，标签不折行（用户 2026-12-25）。 */
+.dragon-wb #now .rec-metrics > div > span{display:inline-flex;align-items:center;gap:3px;min-width:0;}
+.dragon-wb.is-land #now .rec-metrics > div > span,
+.dragon-wb.is-sq #now .rec-metrics > div > span,
+.dragon-wb.is-port #now .rec-metrics > div > span{white-space:nowrap;}
+.dragon-wb #now .rec-metrics .icon-button.ant-btn{
+  width:13px !important;height:13px !important;min-width:13px !important;flex:0 0 13px;vertical-align:middle;
+}
+.dragon-wb #now .rec-metrics .icon-button.ant-btn .icon-button__glyph{width:11px !important;height:11px !important;}
 
 /* 纸面建议高度减半（用户 2026-12-25）；窄屏可滚动时一次完整显示一张（scroll-snap）。 */
 .dragon-wb.is-port #now .now-body{display:flex;flex-direction:column;gap:8px;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;}

@@ -54,7 +54,7 @@ export function eventTradeDetailBody(view: EventTradeDetailView): string {
     `${kv('开仓观测', `${revision.entry.observedAt} · ${revision.entry.resolution}`)}</section>`
   )
   parts.push(
-    `<section class="d-sec"><h3>止损</h3>${revision.stop.map((condition) => `<div class="d-li"><i></i>${escapeHtml(stopConditionLine(condition))}</div>`).join('')}</section>`
+    `<section class="d-sec"><h3>止损</h3>${revision.stop.map((condition) => `<div class="d-li"><i></i>${escapeHtml(stopConditionLine(condition, revision.instrumentKind))}</div>`).join('')}</section>`
   )
   parts.push(
     `<section class="d-sec"><h3>依据</h3><p class="d-basis">${escapeHtml(revision.basis)}</p><p class="d-basis">${escapeHtml(revision.why)}</p></section>`

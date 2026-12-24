@@ -15,6 +15,11 @@ export type EventTradeConfidence = 'high' | 'medium' | 'low'
 export type EventTradeInstrumentKind = 'crypto-spot' | 'crypto-perp' | 'us-equity'
 export type ReviewOutcome = 'hit' | 'miss' | 'stopped' | 'unreviewed'
 
+/** 当前同源价（开仓、现价、止损、到期核对共用同一个 priceBasis）。读不到就具名 unavailable。 */
+export type EventTradeQuote =
+  | Readonly<{ state: 'available'; price: number; observedAt: string; dataState: 'live' | 'delayed' }>
+  | Readonly<{ state: 'unavailable'; reason: string }>
+
 export type MarketImplied =
   | Readonly<{ state: 'available'; kind: 'outcome-probability'; source: 'polymarket'; market: string; outcome: string; probability?: number; sampledAt: string; url?: string }>
   | Readonly<{ state: 'available'; kind: 'consensus-value'; source: 'polymarket'; market: string; consensusValue?: number; unit?: string; buckets?: readonly Readonly<{ label: string; probability?: number }>[]; sampledAt: string; url?: string }>
@@ -73,13 +78,21 @@ export type CurrentEventTradeItem = Readonly<{
   instrument: EventTradeInstrument
   instrumentKind: EventTradeInstrumentKind
   directionProbability: number
+  /** 方向概率的依据（卡面 ⓘ 悬停用）。 */
+  directionProbabilityBasis?: string
   confidence: EventTradeConfidence
+  /** 置信度的依据（卡面 ⓘ 悬停用）。 */
+  confidenceBasis?: string
   allocation: EventTradeAllocation
   stop: readonly TradeCondition[]
   priceBasis: PriceBasis
   entry: EventTradeRevision['entry']
   publishedAt: string
   expiresAt: string
+  /** 现价：读到了才有价格；读不到写 unavailable + 原因，不拿开仓价顶。 */
+  quote?: EventTradeQuote
+  /** 纸面浮动盈亏（百分比，方向按 action 算）；没有现价就没有它。 */
+  pnlPercent?: number
 }>
 
 export type CurrentEventTradesView =
