@@ -27,6 +27,8 @@ export type DailyBriefTurnStop = 'cancelled' | 'run-interrupted' | 'failed'
  */
 export type DailyBriefDshTrace = Readonly<{
   botId: string
+  /** 这一轮实际写入的 DSH 段：换段成功时是新段 id，拿不到时是 botId（旧 part，原行为）。 */
+  sessionId: string
   runId: string
   turn: number
   mode: 'terminal' | 'queued'

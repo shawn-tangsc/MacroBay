@@ -245,7 +245,7 @@ export function createDailyBriefingService(deps: Readonly<{
     let activeStage: BriefingGenerationStageId | undefined
     let failedStage: BriefingGenerationStageId | undefined
     /** DSH 这一轮的身份：拿到就并进 attempt 的 trace（`dsh` 键，旧记录没有它照样可读）。 */
-    let dshTrace: Readonly<{ botId: string; runId: string; turn: number; mode: 'terminal' | 'queued'; replayed: boolean }> | undefined
+    let dshTrace: Readonly<{ botId: string; sessionId?: string; runId: string; turn: number; mode: 'terminal' | 'queued'; replayed: boolean }> | undefined
     const fail = async (failureCode: DailyBriefingTodayFailureCode): Promise<DailyBriefingTodayResult> => {
       const generationTrace = recorder.complete('failed')
       await attempts.settle('failed', generationTrace.finishedAt, {

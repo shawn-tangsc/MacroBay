@@ -21,6 +21,8 @@ import type { DailyBriefAgentRunner } from './dailyBriefAgentRunner'
  */
 export type DailyBriefProviderTrace = Readonly<{
   botId: string
+  /** 这一轮实际写入的 DSH 段：换段成功时是新段 id，拿不到时是 botId（旧 part，原行为）。 */
+  sessionId: string
   runId: string
   mode: 'terminal' | 'queued'
   replayed: boolean
@@ -84,11 +86,18 @@ export function briefingFreshPartEnabled(env: Readonly<Record<string, string | u
 }
 
 export function createDailyBriefProviderRunner(deps: DailyBriefProviderRunnerDeps): DailyBriefAgentRunner {
-  let turn = 0
-  /** 这一次任务的新 part sessionId（start 时开、continue 沿用；吃不到就留空，按旧 part 继续）。 */
-  let freshSessionId: string | undefined
-  /** 这一期的身份（start 定、continue 沿用）：key 与 trace 都要它，continue 的入参里没有。 */
-  let edition: Readonly<{ editionDate: string; periodId: string; locale: 'zh-CN' | 'en-US' }> | undefined
+  /**
+   * 每个任务自己的一份状态（2026-12-24 并发修正）：按 start 返回的 sessionId（拿到新段时就是新段 id，
+   * 拿不到时是 botId）为键；两期/两语言/手动＋定时并发生成时互不覆盖。
+   */
+  type BriefTask = {
+    readonly edition: Readonly<{ editionDate: string; periodId: string; locale: 'zh-CN' | 'en-US' }>
+    /** 这一次任务的新 part sessionId；换段拿不到时不设，invoke 不传 sessionId（按旧 part 继续）。 */
+    readonly freshSessionId?: string
+    turn: number
+    readonly botId: string
+  }
+  const tasks = new Map<string, BriefTask>()
   const keyFor = (input: Readonly<{ editionDate: string; periodId: string; locale: string }>, index: number): string =>
     `briefing:${input.editionDate}:${input.periodId}:${input.locale}:${index}`
   const runIdFor = (input: Readonly<{ editionDate: string; periodId: string; locale: string }>): string =>
@@ -138,41 +147,35 @@ export function createDailyBriefProviderRunner(deps: DailyBriefProviderRunnerDep
     }
   }
 
-  const runOnce = async (input: Readonly<{
-    editionDate: string
-    periodId: string
-    locale: 'zh-CN' | 'en-US'
-    text: string
-  }>, options: Readonly<{ freshPart: boolean }>): Promise<Readonly<{
+  const runOnce = async (
+    runtime: Readonly<{ port: InvocationPort; botId: string }>,
+    task: BriefTask,
+    input: Readonly<{ text: string }>,
+    key: string
+  ): Promise<Readonly<{
     sessionId: string
     assistantText: string
     toolInvocations: readonly AgentRuntimeToolInvocation[]
-    dshTrace?: Readonly<{ botId: string; runId: string; turn: number; mode: 'terminal' | 'queued'; replayed: boolean }>
+    dshTrace?: Readonly<{ botId: string; sessionId: string; runId: string; turn: number; mode: 'terminal' | 'queued'; replayed: boolean }>
   } & ReturnType<typeof stoppedOf>>> => {
-    const runtime = await runtimeOf()
-    if (runtime === undefined) {
-      // DSH 起不来/端口没接：具名失败，绝不悄悄走旧链路。
-      return { sessionId: 'dsh-unavailable', assistantText: '', toolInvocations: [], stopped: true as const, stoppedReason: 'failed' as const, failureCode: 'dsh-unavailable' }
-    }
-    if (options.freshPart) {
-      freshSessionId = undefined
-      if (deps.freshPartBeforeTask !== false) freshSessionId = await openFreshPart(runtime, runIdFor(input))
-    }
-    turn += 1
+    task.turn += 1
     const result = await runtime.port.invoke({
       botId: runtime.botId,
-      ...(freshSessionId === undefined ? {} : { sessionId: freshSessionId }),
-      idempotencyKey: keyFor(input, turn),
+      ...(task.freshSessionId === undefined ? {} : { sessionId: task.freshSessionId }),
+      idempotencyKey: keyFor(task.edition, task.turn),
       text: input.text,
       timeoutMs: deps.timeoutMs
     })
     const dshTrace = {
-      botId: runtime.botId, runId: result.runId, turn, mode: result.mode, replayed: result.replayed
+      botId: runtime.botId, sessionId: key, runId: result.runId, turn: task.turn, mode: result.mode, replayed: result.replayed
     } as const
-    deps.onTrace?.({ ...dshTrace, editionDate: input.editionDate, periodId: input.periodId, locale: input.locale })
+    deps.onTrace?.({
+      ...dshTrace,
+      editionDate: task.edition.editionDate, periodId: task.edition.periodId, locale: task.edition.locale
+    })
     const outcome = result.outcome
     return {
-      sessionId: runtime.botId,
+      sessionId: key,
       assistantText: outcome.state === 'completed' ? outcome.text : '',
       toolInvocations: toolInvocationsOf(result.toolCalls ?? []),
       dshTrace,
@@ -180,26 +183,50 @@ export function createDailyBriefProviderRunner(deps: DailyBriefProviderRunnerDep
     }
   }
 
+  const unavailable = { assistantText: '', toolInvocations: [], stopped: true as const, stoppedReason: 'failed' as const, failureCode: 'dsh-unavailable' }
+
   return Object.freeze({
     async start(input) {
-      edition = { editionDate: input.date, periodId: input.periodId, locale: input.locale }
-      const outcome = await runOnce(
-        { editionDate: input.date, periodId: input.periodId, locale: input.locale, text: input.prompt },
-        { freshPart: true }
-      )
+      const runtime = await runtimeOf()
+      if (runtime === undefined) {
+        // DSH 起不来/端口没接：具名失败，绝不悄悄走旧链路。
+        return { created: false, sessionId: 'dsh-unavailable', ...unavailable }
+      }
+      const edition = { editionDate: input.date, periodId: input.periodId, locale: input.locale } as const
+      const freshSessionId = deps.freshPartBeforeTask === false
+        ? undefined
+        : await openFreshPart(runtime, runIdFor(edition))
+      // 新段拿到时 key 就是新段 id（attempts/provenance 与 dshTrace 都指得到它）；拿不到时保持原行为用 botId。
+      const key = freshSessionId ?? runtime.botId
+      const task: BriefTask = {
+        edition,
+        ...(freshSessionId === undefined ? {} : { freshSessionId }),
+        turn: 0,
+        botId: runtime.botId
+      }
+      tasks.set(key, task)
+      input.onSession?.(key)
+      const outcome = await runOnce(runtime, task, { text: input.prompt }, key)
       return { created: false, ...outcome }
     },
-    async continue(_sessionId, text) {
-      // 续问还是同一个 bot/session；期号与语言沿用 start 记下的这一期（不能用 sessionId 顶）。
-      // 同一任务的多问链共用 start 时开的那一段，中途不换。
-      const current = edition ?? { editionDate: 'unknown', periodId: 'unknown', locale: 'zh-CN' as const }
-      return runOnce(
-        { editionDate: current.editionDate, periodId: current.periodId, locale: current.locale, text },
-        { freshPart: false }
-      )
+    async continue(sessionId, text) {
+      // 用 start 返回的 key 取回本任务的身份与该段 id：并发交错时各落各的段，中途不换段。
+      const runtime = await runtimeOf()
+      let task = tasks.get(sessionId)
+      if (task === undefined) {
+        task = {
+          edition: { editionDate: 'unknown', periodId: 'unknown', locale: 'zh-CN' },
+          turn: 0,
+          botId: runtime?.botId ?? sessionId
+        }
+        tasks.set(sessionId, task)
+      }
+      if (runtime === undefined) return unavailable
+      return runOnce(runtime, task, { text }, sessionId)
     },
-    async finish() {
-      // 生成结束后写 trace 由调用方做（它才有 attempts 库）；这里没有额外的收尾动作。
+    async finish(sessionId) {
+      // 生成结束后写 trace 由调用方做（它才有 attempts 库）；这里只释放这个任务的会话状态。
+      tasks.delete(sessionId)
     }
   })
 }

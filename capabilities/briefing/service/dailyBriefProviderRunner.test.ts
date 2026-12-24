@@ -103,9 +103,10 @@ describe('日报 runner 换 part（每次任务开始前开一段干净上下文
       botId: 'bot-rabbit', timeoutMs: 1_000, log: () => undefined
     })
 
-    await runner.start({ date: '2026-12-24', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
-    await runner.continue('bot-rabbit', 'writing')
-    await runner.continue('bot-rabbit', 'repair-1')
+    const a = await runner.start({ date: '2026-12-24', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
+    expect(a.sessionId).toBe('part-1')
+    await runner.continue(a.sessionId, 'writing')
+    await runner.continue(a.sessionId, 'repair-1')
 
     expect(order).toEqual(['fresh:bot-rabbit', 'invoke:part-1', 'invoke:part-1', 'invoke:part-1'])
     expect(startFreshPart).toHaveBeenCalledTimes(1)
@@ -121,14 +122,86 @@ describe('日报 runner 换 part（每次任务开始前开一段干净上下文
       botId: 'bot-rabbit', timeoutMs: 1_000, log: () => undefined
     })
 
-    await runner.start({ date: '2026-12-24', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
-    await runner.continue('bot-rabbit', 'writing')
+    const a = await runner.start({ date: '2026-12-24', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
+    await runner.continue(a.sessionId, 'writing')
     await runner.start({ date: '2026-12-25', periodId: 'default', locale: 'zh-CN', prompt: 'p2' })
 
     expect(startFreshPart).toHaveBeenCalledTimes(2)
     expect(invoke.mock.calls[0]?.[0]).toMatchObject({ sessionId: 'part-1' })
     expect(invoke.mock.calls[1]?.[0]).toMatchObject({ sessionId: 'part-1' })
     expect(invoke.mock.calls[2]?.[0]).toMatchObject({ sessionId: 'part-2' })
+  })
+
+  it('两单并发交错：各按自己的 start 返回的 sessionId 取回各自段与身份，互不覆盖', async () => {
+    let n = 0
+    const startFreshPart = vi.fn(async () => started(`part-${String(++n)}`))
+    const invoke = vi.fn(async (_request: { sessionId?: string; idempotencyKey?: string }) => ({
+      outcome: { state: 'completed' as const, runId: 'r', text: 'x' },
+      runId: 'r', replayed: false, mode: 'queued' as const, fieldNames: []
+    }))
+    const runner = createDailyBriefProviderRunner({
+      port: { invoke, startFreshPart },
+      botId: 'bot-rabbit', timeoutMs: 1_000, log: () => undefined
+    })
+    const input = (date: string) => ({ date, periodId: 'default', locale: 'zh-CN' as const, prompt: `p-${date}` })
+
+    const a = await runner.start(input('2026-12-24'))
+    const b = await runner.start(input('2026-12-25'))
+    expect([a.sessionId, b.sessionId]).toEqual(['part-1', 'part-2'])
+    await runner.continue(a.sessionId, 'a-writing')
+    await runner.continue(b.sessionId, 'b-writing')
+
+    expect(invoke.mock.calls[0]?.[0]).toMatchObject({
+      sessionId: 'part-1', idempotencyKey: 'briefing:2026-12-24:default:zh-CN:1'
+    })
+    expect(invoke.mock.calls[1]?.[0]).toMatchObject({
+      sessionId: 'part-2', idempotencyKey: 'briefing:2026-12-25:default:zh-CN:1'
+    })
+    expect(invoke.mock.calls[2]?.[0]).toMatchObject({
+      sessionId: 'part-1', idempotencyKey: 'briefing:2026-12-24:default:zh-CN:2'
+    })
+    expect(invoke.mock.calls[3]?.[0]).toMatchObject({
+      sessionId: 'part-2', idempotencyKey: 'briefing:2026-12-25:default:zh-CN:2'
+    })
+  })
+
+  it('换段后 trace 与返回的 sessionId 都指向实际写入的新段，botId 仍保留', async () => {
+    const onTrace = vi.fn()
+    const startFreshPart = vi.fn(async () => started('part-new'))
+    const invoke = invokeWith({ state: 'completed', runId: 'r', text: 'ok' })
+    const runner = createDailyBriefProviderRunner({
+      port: { invoke, startFreshPart },
+      botId: 'bot-rabbit', timeoutMs: 1_000, onTrace, log: () => undefined
+    })
+
+    const startedRun = await runner.start({ date: '2026-12-24', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
+    await runner.continue(startedRun.sessionId, 'writing')
+
+    expect(startedRun.sessionId).toBe('part-new')
+    expect(startedRun.dshTrace).toMatchObject({ botId: 'bot-rabbit', sessionId: 'part-new', turn: 1 })
+    expect(onTrace).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      botId: 'bot-rabbit', sessionId: 'part-new', turn: 1
+    }))
+    expect(onTrace).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      botId: 'bot-rabbit', sessionId: 'part-new', turn: 2
+    }))
+  })
+
+  it('换段拿不到时保持原行为：start 返回 botId，trace 的 sessionId 也是 botId', async () => {
+    const onTrace = vi.fn()
+    const startFreshPart = vi.fn(async () => ({ state: 'not-started' as const, code: 'dsh-part-busy' as const }))
+    const runner = createDailyBriefProviderRunner({
+      port: { invoke: invokeWith({ state: 'completed', runId: 'r', text: 'ok' }), startFreshPart },
+      botId: 'bot-rabbit', timeoutMs: 1_000, onTrace, log: () => undefined
+    })
+
+    const startedRun = await runner.start({ date: '2026-12-24', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
+
+    expect(startedRun.sessionId).toBe('bot-rabbit')
+    expect(startedRun.dshTrace).toMatchObject({ botId: 'bot-rabbit', sessionId: 'bot-rabbit' })
+    expect(onTrace).toHaveBeenCalledWith(expect.objectContaining({
+      botId: 'bot-rabbit', sessionId: 'bot-rabbit'
+    }))
   })
 
   it('换段忙/不支持：记一行 MI_DSH_FRESH_PART，按旧 part 继续，不失败不重试', async () => {
@@ -183,5 +256,7 @@ describe('日报 runner 换 part（每次任务开始前开一段干净上下文
     for (const value of ['1', 'true', 'yes', 'on']) {
       expect(briefingFreshPartEnabled({ [FRESH_PART_BRIEFING_ENV]: value })).toBe(true)
     }
+    // 全入口回滚：MACROBAY_FRESH_PART_BEFORE_TASK=0 同样关掉日报线换段（用户 2026-12-24/25）。
+    expect(briefingFreshPartEnabled({ MACROBAY_FRESH_PART_BEFORE_TASK: '0' })).toBe(false)
   })
 })
