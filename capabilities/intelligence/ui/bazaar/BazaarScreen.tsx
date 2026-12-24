@@ -12,6 +12,7 @@ import {
   type BazaarWindowId
 } from './bazaarModel'
 import { useDocumentVisible, usePrefersReducedMotion } from './bazaarMotion'
+import type { BazaarBloggerPost } from './bloggersModel'
 import { useBazaarLiveData, type BazaarBloggerClient, type BazaarLiveBoardClient, type BazaarLiveClient } from './useBazaarLiveData'
 import { bazaarFailureReason } from './bazaarLiveData'
 import { newsSentimentClient } from '../read/newsSentimentClient'
@@ -68,6 +69,8 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
   const visible = useDocumentVisible()
   const active = pageActive && visible
   const [selection, setSelection] = useState<BazaarSelection>({ kind: 'none' })
+  /** 博主帖选中快照：feed 刷新丢了该 id 时详情仍用点击时那条，不清空。 */
+  const [bloggerSnapshot, setBloggerSnapshot] = useState<BazaarBloggerPost | undefined>(undefined)
   const [windowId, setWindowId] = useState<BazaarWindowId>('all')
   const [deck, setDeck] = useState<DeckState>({ index: 0, leaving: undefined, transition: 0 })
 
@@ -81,6 +84,17 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
     active,
     time
   })
+
+  const selectedBloggerId = selection.kind === 'blogger' ? selection.id : null
+  const selectedBlogger = selectedBloggerId === null
+    ? undefined
+    : live.bloggers.items.find((post) => post.id === selectedBloggerId)
+      ?? (bloggerSnapshot?.id === selectedBloggerId ? bloggerSnapshot : undefined)
+  const selectBlogger = (id: string): void => {
+    const post = live.bloggers.items.find((item) => item.id === id)
+    setSelection({ kind: 'blogger', id })
+    if (post !== undefined) setBloggerSnapshot(post)
+  }
 
   const newsSorted = live.news.items
   const hotSorted = useMemo(() => bazaarTopHotTopics(live.hot.items), [live.hot.items])
@@ -129,6 +143,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
 
   const hasSelectable = (live.news.state === 'available' && live.news.items.length > 0)
     || (live.hot.state === 'available' && hotSorted.length > 0)
+    || (live.bloggers.state === 'available' && live.bloggers.items.length > 0)
   const nothingReadable = live.news.state === 'unavailable' || live.hot.state === 'unavailable'
   const failureTexts = {
     unreadable: resolveStateViewText(time.language, 'ui.state.error.reason.unreadable'),
@@ -188,6 +203,8 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
             onRetry={live.retryBloggers}
             resolveText={resolveText}
             time={time}
+            selectedId={selectedBloggerId}
+            onSelect={selectBlogger}
           />
         )}
       </section>
@@ -204,6 +221,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
         onRetryNewsDetail={live.retryDetail}
         patrolFailureReason={patrolFailure.reason}
         detailFailureReason={detailFailure.reason}
+        bloggerPost={selectedBlogger}
         resolveText={resolveText}
         time={time}
       />

@@ -13,6 +13,8 @@ import {
 import { bazaarLatestPatrolEntry, type BazaarLiveDetail, type BazaarLivePatrol } from './bazaarLiveData'
 import { BazaarErrorState, BazaarLoading } from './BazaarStatus'
 import { NewsDetail } from './NewsDetail'
+import { BloggerDetail } from './BloggerDetail'
+import type { BazaarBloggerPost } from './bloggersModel'
 import { stripHotInterpretationIdentityLine } from './hotInterpretationText'
 import type { BazaarTime } from './bazaarTime'
 
@@ -29,6 +31,8 @@ export type DetailPanelProps = Readonly<{
   onRetryNewsDetail: () => void
   patrolFailureReason: string | null
   detailFailureReason: string | null
+  /** 选中的博主帖（已在列表中加载的那条；选中快照由外层保留）。 */
+  bloggerPost?: BazaarBloggerPost
   resolveText: BazaarResolveText
   time: BazaarTime
 }>
@@ -37,7 +41,7 @@ export type DetailPanelProps = Readonly<{
 export function DetailPanel(props: DetailPanelProps): ReactElement {
   const {
     selection, hotTopics, hotCapturedAt, patrol, newsDetail, hasSelectable, listsLoading, nothingReadable,
-    onRetryPatrol, onRetryNewsDetail, patrolFailureReason, detailFailureReason, resolveText: t, time
+    onRetryPatrol, onRetryNewsDetail, patrolFailureReason, detailFailureReason, bloggerPost, resolveText: t, time
   } = props
   if (selection.kind === 'hot') {
     const hot = hotTopics.find((item) => item.rank === selection.rank)
@@ -120,6 +124,18 @@ export function DetailPanel(props: DetailPanelProps): ReactElement {
       <section className="panel detail">
         <div className="detail-body">
           <NewsDetail item={newsDetail.item} resolveText={t} time={time} onRetryAnalysis={onRetryNewsDetail} />
+        </div>
+      </section>
+    )
+  }
+  if (selection.kind === 'blogger') {
+    if (bloggerPost === undefined) {
+      return <section className="panel detail"><div className="detail-empty">{t(bazaarKey('detail.empty'))}</div></section>
+    }
+    return (
+      <section className="panel detail">
+        <div className="detail-body">
+          <BloggerDetail post={bloggerPost} resolveText={t} time={time} />
         </div>
       </section>
     )

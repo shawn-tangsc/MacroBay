@@ -39,7 +39,7 @@ export const bazaarText = {
       dash: '—'
     },
     detail: {
-      empty: '点选热点或舆情，查看详情'
+      empty: '点选热点、舆情或博主帖，查看详情'
     },
     stage: {
       monkey: '申猴',
@@ -144,7 +144,18 @@ export const bazaarText = {
       subtitle: '博主的观点与解读',
       emptyNoPosts: '最近 7 天没有带图或视频的博主帖',
       unavailable: '博主帖没有读出来：{reason}',
-      original: '原帖'
+      original: '原帖',
+      truncated: '只显示前 {n} 字',
+      detailKicker: '博主帖 · 观点',
+      detailTextUnavailable: '这条帖子的正文没有读出来',
+      openItem: '查看这条博主帖：@{handle}',
+      mediaAltPhoto: '博主帖配图',
+      mediaAltVideo: '博主帖视频封面',
+      mediaAltGif: '博主帖动图封面',
+      mediaOpen: '打开原帖',
+      mediaGifBadge: '动图',
+      mediaImageUnavailable: '图片没有读出来',
+      mediaCoverUnavailable: '封面没有读出来'
     },
     time: {
       daySep: '{month} 月 {day} 日'
@@ -235,7 +246,7 @@ export const bazaarText = {
       dash: '—'
     },
     detail: {
-      empty: 'Select a hot topic or news item to view details'
+      empty: 'Select a hot topic, news item, or blogger post to view details'
     },
     stage: {
       monkey: 'Monkey',
@@ -340,7 +351,18 @@ export const bazaarText = {
       subtitle: 'Opinion and commentary from bloggers',
       emptyNoPosts: 'No blogger posts with images or video in the last 7 days.',
       unavailable: 'Blogger posts could not be read: {reason}',
-      original: 'Original post'
+      original: 'Original post',
+      truncated: 'Showing the first {n} characters.',
+      detailKicker: 'Blogger post · Opinion',
+      detailTextUnavailable: 'This post\'s text could not be read',
+      openItem: 'View this blogger post: @{handle}',
+      mediaAltPhoto: 'Photo in the blogger post',
+      mediaAltVideo: 'Video cover in the blogger post',
+      mediaAltGif: 'GIF cover in the blogger post',
+      mediaOpen: 'Open original post',
+      mediaGifBadge: 'GIF',
+      mediaImageUnavailable: 'Image could not be read',
+      mediaCoverUnavailable: 'Cover could not be read'
     },
     time: {
       daySep: '{month}/{day}'

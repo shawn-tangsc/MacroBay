@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bazaarFixtureSnapshot } from './bazaarFixtureData'
 import { createBazaarFixtureClients } from './bazaar.fixtures'
 import type { NewsSentimentAutoAnalysisView } from '../../news-sentiment/newsSentimentAutoAnalysis'
-import type { BloggerFeedView } from '../../contracts/bloggerPosts'
+import type { BloggerFeedView, BloggerPostView } from '../../contracts/bloggerPosts'
 import { resolveStateViewText } from '@platform/ui/components/state'
 import { BazaarPage, BazaarScreen } from './BazaarScreen'
 import { BazaarSurface } from './BazaarSurface'
@@ -74,6 +74,21 @@ async function click(el: Element | null | undefined): Promise<void> {
   expect(el ?? null).not.toBeNull()
   act(() => { (el as HTMLElement).click() })
   await flush()
+}
+
+const BLOGGER_AT = '2026-12-22T14:30:16.000Z'
+function bloggerFeedView(items: readonly BloggerPostView[]): BloggerFeedView {
+  return { state: 'available', asOf: BLOGGER_AT, generatedAt: BLOGGER_AT, items }
+}
+function bloggerPost(overrides: Partial<BloggerPostView> & Pick<BloggerPostView, 'id'>): BloggerPostView {
+  return {
+    handle: 'market_analyst',
+    postedAt: '2026-12-22T12:00:00.000Z',
+    url: `https://x.com/market_analyst/status/${overrides.id}`,
+    text: '一条短帖。',
+    textState: 'available',
+    ...overrides
+  }
 }
 
 beforeEach(() => {
@@ -306,7 +321,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(mid.children[2]?.className).toContain('blogger-panel')
   })
 
-  it('博主帖块：卡片只有 @handle/时间/3 行截断正文/原帖，无展开按钮、无评分或分析字段', async () => {
+  it('博主帖块：卡片只有 @handle/时间/3 行截断正文/原帖与整卡覆盖按钮，无展开/媒体/评分或分析字段', async () => {
     const el = await renderPage()
     const panel = el.querySelector('.blogger-panel')!
     expect(panel.querySelector('.panel-h h2')?.textContent).toContain('博主帖')
@@ -323,20 +338,166 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(link?.getAttribute('target')).toBe('_blank')
     expect(link?.getAttribute('rel')).toBe('noreferrer')
 
-    // 列表里不存在展开/收起：两张卡都没有按钮、没有展开态或截断提示。
+    // 列表里不存在展开/收起：没有展开态/截断提示/媒体；整卡只有覆盖按钮和独立「原帖」链接。
     const second = cards[1]!
     expect(second.querySelector('.blogger-text')?.textContent).toContain('这是一条用于测试展开式的较长观点帖')
     for (const card of cards) {
       expect(card.querySelector('.blogger-toggle')).toBeNull()
       expect(card.querySelector('.blogger-truncated')).toBeNull()
       expect(card.classList.contains('expanded')).toBe(false)
-      expect(card.querySelector('button')).toBeNull()
+      expect(card.querySelector('.blogger-media')).toBeNull()
+      expect(card.getAttribute('role')).toBeNull()
+      const open = card.querySelector<HTMLButtonElement>('button.blogger-open')
+      expect(open).not.toBeNull()
+      expect(open?.getAttribute('aria-pressed')).toBe('false')
+      expect(open?.getAttribute('data-select')).toBe(card.dataset.bloggerId)
+      expect(card.querySelectorAll('button')).toHaveLength(1)
     }
+    expect(first.querySelector('.blogger-open')?.getAttribute('aria-label')).toBe('查看这条博主帖：@market_analyst')
+    // 原帖链接是独立交互（不在覆盖按钮里）
+    expect(link?.closest('button')).toBeNull()
 
     for (const forbidden of ['.badge-kind', '.analysis-tag', '.mag-stat', '.chip', '.analysis-card']) {
       expect(panel.querySelector(forbidden), forbidden).toBeNull()
     }
     expect(el.querySelector('.news-list .blogger-card')).toBeNull()
+  })
+
+  it('点博主帖卡选中：详情显示全文、@handle、时间、原帖链接，无新闻字段；与新闻/热点互斥', async () => {
+    const longText = '美联储 401(k) 新规的完整观点帖正文，第一段讲争议，第二段讲依据，第三段讲失效条件。'.repeat(12)
+    const el = await renderPage({
+      bloggerFeed: bloggerFeedView([bloggerPost({
+        id: 'x-post-long', handle: 'EmberCN', postedAt: '2026-12-23T12:13:00.000Z',
+        url: 'https://x.com/EmberCN/status/9', text: longText
+      })])
+    })
+    // 默认仍是新闻详情，不自动选博主帖
+    expect(el.querySelector('.news-item.active')).not.toBeNull()
+    expect(el.querySelector('.blogger-card.active')).toBeNull()
+
+    const card = el.querySelector<HTMLElement>('.blogger-card')!
+    const open = card.querySelector<HTMLButtonElement>('.blogger-open')!
+    expect(open.getAttribute('aria-pressed')).toBe('false')
+    expect(open.getAttribute('aria-label')).toBe('查看这条博主帖：@EmberCN')
+    await click(open)
+
+    expect(card.classList.contains('active')).toBe(true)
+    expect(open.getAttribute('aria-pressed')).toBe('true')
+    expect(el.querySelectorAll('.blogger-card.active')).toHaveLength(1)
+    expect(el.querySelector('.news-item.active')).toBeNull()
+    expect(el.querySelector('.hot-card.active')).toBeNull()
+    const body = el.querySelector('.detail-body')!
+    expect(body.querySelector('.blogger-detail')).not.toBeNull()
+    expect(body.textContent).toContain('博主帖 · 观点')
+    expect(body.querySelector('.blogger-detail-head h3')?.textContent).toBe('@EmberCN')
+    expect(body.querySelector('.blogger-detail-time')?.textContent).toBe('12-23 12:13')
+    expect(body.querySelector('.blogger-detail-text')?.textContent).toBe(longText)
+    expect(body.querySelector('.blogger-detail-foot a.blogger-link')?.getAttribute('href')).toBe('https://x.com/EmberCN/status/9')
+    for (const forbidden of ['.detail-chips', '.analysis-card', '.read-copy', '.badge-kind', '.chip']) {
+      expect(body.querySelector(forbidden), forbidden).toBeNull()
+    }
+    expect(body.textContent).not.toContain('解读 · 事实')
+
+    // 点新闻互斥切回
+    await click(el.querySelector('.news-item'))
+    expect(el.querySelector('.blogger-card.active')).toBeNull()
+    expect(el.querySelector('.blogger-open')?.getAttribute('aria-pressed')).toBe('false')
+    expect(el.querySelector('.detail-body')?.querySelector('.blogger-detail')).toBeNull()
+
+    // 再点博主帖，再点热点
+    await click(el.querySelector('.blogger-card .blogger-open'))
+    await click(el.querySelector('.hot-card'))
+    expect(el.querySelector('.blogger-card.active')).toBeNull()
+    expect(el.querySelector('.hot-card.active')).not.toBeNull()
+    expect(el.querySelector('.detail-body')?.querySelector('.blogger-detail')).toBeNull()
+  })
+
+  it('点博主帖「原帖」外链不改选中、不切详情', async () => {
+    const el = await renderPage({
+      bloggerFeed: bloggerFeedView([bloggerPost({
+        id: 'x-post-link', handle: 'EmberCN', url: 'https://x.com/EmberCN/status/2'
+      })])
+    })
+    const newsTitle = el.querySelector('.detail-body h3')?.textContent
+    expect(newsTitle).toBeTruthy()
+    const link = el.querySelector<HTMLAnchorElement>('.blogger-card a.blogger-link')!
+    link.addEventListener('click', (event) => { event.preventDefault() })
+    act(() => { link.click() })
+    await flush()
+    expect(el.querySelector('.blogger-card.active')).toBeNull()
+    expect(el.querySelector('.blogger-open')?.getAttribute('aria-pressed')).toBe('false')
+    expect(el.querySelector('.detail-body h3')?.textContent).toBe(newsTitle)
+    expect(el.querySelector('.detail-body')?.querySelector('.blogger-detail')).toBeNull()
+  })
+
+  it('博主帖详情媒体：最多 4 张、视频播放标与动图角标、alt 兜底、失败占位与整块原帖链接', async () => {
+    const media = [
+      { kind: 'photo' as const, previewUrl: 'https://pbs.twimg.com/media/p1.jpg', altText: '图表一' },
+      { kind: 'photo' as const, previewUrl: 'https://pbs.twimg.com/media/p2.jpg' },
+      { kind: 'video' as const, previewUrl: 'https://pbs.twimg.com/media/v1.jpg' },
+      { kind: 'gif' as const, previewUrl: 'https://pbs.twimg.com/media/g1.jpg' },
+      { kind: 'photo' as const, previewUrl: 'https://pbs.twimg.com/media/p5.jpg' }
+    ]
+    const el = await renderPage({
+      bloggerFeed: bloggerFeedView([bloggerPost({
+        id: 'x-post-media', handle: 'hasufl', url: 'https://x.com/hasufl/status/5',
+        text: '带媒体的帖子', media
+      })])
+    })
+    await click(el.querySelector('.blogger-card .blogger-open'))
+    const mediaBlock = el.querySelector<HTMLAnchorElement>('.blogger-detail a.blogger-media')!
+    expect(mediaBlock).not.toBeNull()
+    expect(mediaBlock.getAttribute('href')).toBe('https://x.com/hasufl/status/5')
+    expect(mediaBlock.getAttribute('target')).toBe('_blank')
+    expect(mediaBlock.getAttribute('rel')).toBe('noreferrer')
+    expect(mediaBlock.getAttribute('aria-label')).toBeNull()
+    const grid = mediaBlock.querySelector('.blogger-media-grid')
+    expect(grid?.getAttribute('data-count')).toBe('4')
+    const tiles = [...mediaBlock.querySelectorAll('.blogger-media-tile')]
+    expect(tiles).toHaveLength(4)
+    const srcs = [...mediaBlock.querySelectorAll('img')].map((img) => img.getAttribute('src') ?? '')
+    expect(srcs).toHaveLength(4)
+    expect(srcs.every((src) => src.startsWith('app-image://remote-media/'))).toBe(true)
+    expect(tiles[0]?.querySelector('img')?.getAttribute('alt')).toBe('图表一')
+    expect(tiles[1]?.querySelector('img')?.getAttribute('alt')).toBe('博主帖配图')
+    expect(tiles[2]?.querySelector('img')?.getAttribute('alt')).toBe('博主帖视频封面')
+    expect(tiles[2]?.querySelector('.blogger-media-play')).not.toBeNull()
+    expect(tiles[2]?.querySelector('.blogger-media-badge')).toBeNull()
+    expect(tiles[3]?.querySelector('img')?.getAttribute('alt')).toBe('博主帖动图封面')
+    expect(tiles[3]?.querySelector('.blogger-media-badge')?.textContent).toBe('动图')
+    expect(mediaBlock.querySelector('.blogger-sr')?.textContent).toBe('打开原帖')
+
+    // 图片失败：保留同尺寸格子 + 原地占位句，链接仍可点
+    const videoImg = tiles[2]!.querySelector('img')!
+    act(() => { videoImg.dispatchEvent(new Event('error')) })
+    await flush()
+    const failedTile = el.querySelectorAll('.blogger-media-tile')[2]!
+    expect(failedTile.classList.contains('is-failed')).toBe(true)
+    expect(failedTile.textContent).toBe('封面没有读出来')
+    expect(el.querySelector('a.blogger-media')?.getAttribute('href')).toBe('https://x.com/hasufl/status/5')
+  })
+
+  it('博主帖详情：正文读不到用详情句；超长标截断提示；媒体无效不渲染媒体块', async () => {
+    const el = await renderPage({
+      bloggerFeed: bloggerFeedView([
+        bloggerPost({ id: 'u1', handle: 'a', url: 'https://x.com/a/status/1', text: '', textState: 'unreadable' }),
+        bloggerPost({
+          id: 't1', handle: 'b', url: 'https://x.com/b/status/2', text: '被截断的长文', truncated: true,
+          media: [{ kind: 'photo', previewUrl: 'javascript:alert(1)' }]
+        })
+      ])
+    })
+    const openButtons = [...el.querySelectorAll<HTMLButtonElement>('.blogger-card .blogger-open')]
+    await click(openButtons[0])
+    expect(el.querySelector('.blogger-detail-text')?.textContent).toBe('这条帖子的正文没有读出来')
+    expect(el.querySelector('.blogger-media')).toBeNull()
+    expect(el.querySelector('.blogger-detail-truncated')).toBeNull()
+
+    await click(openButtons[1])
+    expect(el.querySelector('.blogger-detail-text')?.textContent).toBe('被截断的长文')
+    expect(el.querySelector('.blogger-detail-truncated')?.textContent).toBe('只显示前 8000 字')
+    expect(el.querySelector('.blogger-media')).toBeNull()
+    expect(el.querySelector('.blogger-detail-foot a.blogger-link')?.getAttribute('href')).toBe('https://x.com/b/status/2')
   })
 
   it('博主帖原帖链接只认 http(s)：javascript: 与相对路径不渲染链接', async () => {
@@ -908,16 +1069,23 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
     expect(patrolFailed.querySelector('.detail-body')?.textContent).toContain('patrol read failed')
   })
 
-  it('两列都无可选项：读失败用 nothingReadable，读成功确实为空才用 noSelectable', async () => {
-    const unreadable = await renderPage({ listState: 'unavailable', hotState: 'unavailable' })
+  it('两列都无可选项：读失败用 nothingReadable，读成功确实为空才用 noSelectable；只剩博主帖时用 detail.empty', async () => {
+    const noBloggers: BloggerFeedView = { state: 'empty', asOf: BLOGGER_AT, generatedAt: BLOGGER_AT, cause: 'no-posts' }
+    const unreadable = await renderPage({ listState: 'unavailable', hotState: 'unavailable', bloggerFeed: noBloggers })
     expect(unreadable.querySelector('.detail-empty')?.textContent).toBe('热点或舆情没有读出来，暂时没有可看的条目')
     expect(unreadable.querySelector('.detail-empty')?.textContent).not.toContain('暂无可查看')
     act(() => { root?.unmount() })
     root = null
 
     const emptySnapshot = { ...bazaarFixtureSnapshot, news: [], hotTopics: [] }
-    const empty = await renderPage({ snapshot: emptySnapshot })
+    const empty = await renderPage({ snapshot: emptySnapshot, bloggerFeed: noBloggers })
     expect(empty.querySelector('.detail-empty')?.textContent).toBe('暂无可查看的热点或舆情')
+    act(() => { root?.unmount() })
+    root = null
+
+    // 只剩博主帖（默认不自动选博主帖）：空态用改值后的 detail.empty
+    const bloggersOnly = await renderPage({ snapshot: emptySnapshot })
+    expect(bloggersOnly.querySelector('.detail-empty')?.textContent).toBe('点选热点、舆情或博主帖，查看详情')
   })
 
   it('分析结论读失败落在两卡位置；投影缺用玻璃卡纯文字；正文缺两句替代空正文', async () => {

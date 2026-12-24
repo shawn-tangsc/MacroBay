@@ -18,21 +18,34 @@ export type BloggersPanelProps = Readonly<{
   onRetry: () => void
   resolveText: BazaarResolveText
   time: BazaarTime
+  /** 当前选中的博主帖 id；与热点/新闻共用一个 selection，互斥。 */
+  selectedId: string | null
+  onSelect: (id: string) => void
 }>
 
 type BloggerCardProps = Readonly<{
   post: BazaarBloggerPost
+  selected: boolean
+  onSelect: (id: string) => void
   resolveText: BazaarResolveText
   time: BazaarTime
   unreadableText: string
 }>
 
 function BloggerCard(props: BloggerCardProps): ReactElement {
-  const { post, resolveText: t, time, unreadableText } = props
+  const { post, selected, onSelect, resolveText: t, time, unreadableText } = props
   const textAvailable = post.textState === 'available'
   const handle = post.handle.startsWith('@') ? post.handle : `@${post.handle}`
   return (
-    <article className="blogger-card" data-blogger-id={post.id}>
+    <article className={selected ? 'blogger-card active' : 'blogger-card'} data-blogger-id={post.id}>
+      <button
+        type="button"
+        className="blogger-open"
+        data-select={post.id}
+        aria-pressed={selected}
+        aria-label={t(bazaarKey('bloggers.openItem'), { handle: post.handle })}
+        onClick={() => onSelect(post.id)}
+      />
       <div className="blogger-head">
         <span className="blogger-handle">{handle}</span>
         <span className="blogger-time">{time.dateTime(post.postedAt)}</span>
@@ -54,9 +67,10 @@ function BloggerCard(props: BloggerCardProps): ReactElement {
 /**
  * 中列第三块：博主帖（白名单博主观点帖，独立滚动；不评分/不判读/不触发/不推送）。
  * 每张卡只有 @handle、时间、正文（固定 3 行截断，列表里没有展开/收起）、原帖外链；无头像/互动数/分析字段。
+ * 除「原帖」外链外，整卡由覆盖按钮选中，详情区看全文（与热点/新闻互斥）。
  */
 export function BloggersPanel(props: BloggersPanelProps): ReactElement {
-  const { feed, failureReason, failureNeedsRestart, onRetry, resolveText: t, time } = props
+  const { feed, failureReason, failureNeedsRestart, onRetry, resolveText: t, time, selectedId, onSelect } = props
   const reason = failureReason ?? resolveStateViewText(time.language, 'ui.state.error.reason.unreadable')
   const unreadableText = resolveStateViewText(time.language, 'ui.state.error')
   return (
@@ -92,6 +106,8 @@ export function BloggersPanel(props: BloggersPanelProps): ReactElement {
           <BloggerCard
             key={post.id}
             post={post}
+            selected={selectedId === post.id}
+            onSelect={onSelect}
             resolveText={t}
             time={time}
             unreadableText={unreadableText}

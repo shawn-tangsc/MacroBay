@@ -307,22 +307,41 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(css).toContain('.mi-bazaar .mid.mid--no-bloggers{grid-template-rows:auto minmax(0,1fr)}')
     expect(css).toContain('.mi-bazaar .blogger-panel .panel-h{padding:10px 12px 8px}')
     expect(css).toContain('.mi-bazaar .blogger-list{overflow:auto;padding:4px 6px 8px;min-height:0;flex:1}')
-    expect(css).toContain('.mi-bazaar .blogger-card{padding:7px 9px 8px;border-radius:10px;border:1px solid var(--bz-c89);background:var(--bz-c90);margin-bottom:6px}')
+    expect(css).toContain('.mi-bazaar .blogger-card{position:relative;padding:7px 9px 8px;border-radius:10px;border:1px solid var(--bz-c89);background:var(--bz-c90);margin-bottom:6px}')
+    expect(css).toContain('.mi-bazaar .blogger-open{position:absolute;inset:0;z-index:1;')
+    expect(css).toContain('.mi-bazaar .blogger-card:hover,.mi-bazaar .blogger-card.active{border-color:var(--bz-c60);background:var(--bz-c39)}')
+    expect(css).toContain('.mi-bazaar .blogger-detail{width:100%;max-width:720px;text-align:left}')
+    expect(css).toContain('.mi-bazaar .blogger-media-grid[data-count="1"]{grid-template-columns:minmax(0,1fr)}')
     expect(css).toContain('.mi-bazaar .blogger-text{font-size:var(--bz-fs-12);line-height:1.55;color:var(--bz-c38);display:-webkit-box;-webkit-line-clamp:3;')
     // 列表里不存在展开/收起：没有 expanded 覆盖、没有 toggle 按钮样式。
     expect(css).not.toContain('.blogger-card.expanded')
     expect(css).not.toContain('.blogger-toggle')
     expect(css).toContain('.mi-bazaar .blogger-link{')
+    expect(css).toContain('.mi-bazaar .blogger-link{position:relative;z-index:2;')
     expect(cssBlock(css, '@container (max-width:640px)')).toContain('.mi-bazaar .blogger-panel{flex:none;height:clamp(260px,36cqh,340px)}')
     expect(bazaarText['zh-CN'].bloggers).toEqual({
       title: '博主帖', subtitle: '博主的观点与解读', emptyNoPosts: '最近 7 天没有带图或视频的博主帖',
-      unavailable: '博主帖没有读出来：{reason}', original: '原帖'
+      unavailable: '博主帖没有读出来：{reason}', original: '原帖', truncated: '只显示前 {n} 字',
+      detailKicker: '博主帖 · 观点', detailTextUnavailable: '这条帖子的正文没有读出来',
+      openItem: '查看这条博主帖：@{handle}',
+      mediaAltPhoto: '博主帖配图', mediaAltVideo: '博主帖视频封面', mediaAltGif: '博主帖动图封面',
+      mediaOpen: '打开原帖', mediaGifBadge: '动图',
+      mediaImageUnavailable: '图片没有读出来', mediaCoverUnavailable: '封面没有读出来'
     })
     expect(bazaarText['en-US'].bloggers).toEqual({
       title: 'Blogger posts', subtitle: 'Opinion and commentary from bloggers',
       emptyNoPosts: 'No blogger posts with images or video in the last 7 days.', unavailable: 'Blogger posts could not be read: {reason}',
-      original: 'Original post'
+      original: 'Original post', truncated: 'Showing the first {n} characters.',
+      detailKicker: 'Blogger post · Opinion', detailTextUnavailable: "This post's text could not be read",
+      openItem: 'View this blogger post: @{handle}',
+      mediaAltPhoto: 'Photo in the blogger post', mediaAltVideo: 'Video cover in the blogger post', mediaAltGif: 'GIF cover in the blogger post',
+      mediaOpen: 'Open original post', mediaGifBadge: 'GIF',
+      mediaImageUnavailable: 'Image could not be read', mediaCoverUnavailable: 'Cover could not be read'
     })
+    expect(bazaarText['zh-CN'].detail.empty).toBe('点选热点、舆情或博主帖，查看详情')
+    expect(bazaarText['en-US'].detail.empty).toBe('Select a hot topic, news item, or blogger post to view details')
+    expect(Object.keys(bazaarText['zh-CN'].bloggers)).not.toContain('expand')
+    expect(Object.keys(bazaarText['zh-CN'].bloggers)).not.toContain('collapse')
     // 不落「无白名单 / 接口未恢复 / 提示句」键。
     const allKeys = [...bazaarTextKeys('zh-CN')]
     expect(allKeys.some((key) => key.includes('emptyNoWhitelist') || key.includes('emptyNotReady') || key.includes('Hint'))).toBe(false)

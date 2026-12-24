@@ -197,6 +197,7 @@ export type BazaarSelection =
   | Readonly<{ kind: 'none' }>
   | Readonly<{ kind: 'hot'; rank: number }>
   | Readonly<{ kind: 'news'; id: string }>
+  | Readonly<{ kind: 'blogger'; id: string }>
 
 const EVENT_KIND_KEYS: Readonly<Record<string, string>> = Object.freeze({
   exploit: 'exploit',
