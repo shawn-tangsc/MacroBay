@@ -96,11 +96,24 @@ describe('丑牛 · 事件工作台：形状与口径', () => {
     expect(source).toContain('nearestCardOf')
     expect(source).toContain('groups={[activeGroup]}')
     const css = readFileSync(join(DIR, 'oxWorkbench.css'), 'utf8')
-    expect(css).toContain('"stage clock ind   queue"')
+    expect(css).toContain('"stage clock ind   queue ev"')
     expect(css).toContain('"ind   queue queue"')
     expect(css).toContain('.ox-wb-land #indPanel{grid-area:ind}')
     expect(css).toContain('.ox-wb-sq #indPanel{grid-area:ind}')
     expect(css).toContain('.ox-wb-port #indPanel{grid-area:ind}')
+    // 关键指标与未来 24 小时队列同排：行高从 344/371 降到 292，不再把两个面板撑出大片空白。
+    expect(css).toContain('.ox-wb-land .main{grid-template-rows:292px minmax(0,1fr) 268px}')
+    expect(css).toContain('.ox-wb-sq .main{grid-template-rows:292px 334px minmax(0,1fr) 420px}')
+    expect(css).toContain('.ox-wb-port .main{grid-template-rows:333px 292px minmax(0,1fr) 412px}')
+    // 横屏：队列收窄、事件清单整高单列、日历吃下队列列下方的宽度。
+    expect(css).toContain('420px 292px 320px minmax(300px,340px) minmax(0,1fr)')
+    expect(css).toContain('"stage cal   cal   cal   ev"')
+    expect(css).toContain('.ox-wb-land .ev-detail{\n  grid-template-columns:minmax(0,1fr);')
+    expect(css).toContain('"t   reg  nm   pri"')
+    expect(css).toContain('"st  note note link"')
+    // 未来页永远可翻：没有排期时右箭头不许被禁用（否则永远卡在已发布页）。
+    const cardsSource = readFileSync(join(process.cwd(), 'capabilities/macro-research/ui/macro-indicator/IndicatorCards.tsx'), 'utf8')
+    expect(cardsSource).not.toContain('disabled={!nextHasContent}')
   })
 
   it('页签页与 full 抽屉共用内容，事件详情复用产品 CalendarInspector', () => {

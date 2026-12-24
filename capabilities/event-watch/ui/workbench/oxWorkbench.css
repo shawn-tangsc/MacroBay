@@ -455,7 +455,7 @@
 .ox-wb-sq .evd-group,.ox-wb-port .evd-group{gap:3px}
 .ox-wb-sq .evd-more,.ox-wb-port .evd-more{padding-top:6px;padding-bottom:6px}
 .ox-wb-sq .evd-h,.ox-wb-port .evd-h{padding-top:2px}
-.ox-wb-sq .main{grid-template-rows:344px 334px minmax(0,1fr) 420px}
+.ox-wb-sq .main{grid-template-rows:292px 334px minmax(0,1fr) 420px}
 .ox-wb-land .evd-row{padding-top:3px;padding-bottom:3px}
 .ox-wb-land .evd-col{gap:4px}
 .ox-wb-land .evd-group{gap:3px}
@@ -533,8 +533,8 @@
 .ox-workbench .brand .sub,.ox-workbench .crew-note,.ox-workbench .hint-meta,.ox-workbench .q-tip{display:none !important}
 .ox-workbench .top{align-items:center}
 .ox-workbench .brand{align-items:center}
-.ox-wb-port .main{grid-template-rows:333px 371px minmax(0,1fr) 412px}
-.ox-wb-land .main{grid-template-rows:344px minmax(0,1fr) 268px}
+.ox-wb-port .main{grid-template-rows:333px 292px minmax(0,1fr) 412px}
+.ox-wb-land .main{grid-template-rows:292px minmax(0,1fr) 268px}
 .ox-wb-port #crew.show-log > .log-panel,.ox-wb-land #crew.show-log > .log-panel{flex:0 0 auto}
 .ox-wb-land .main:has(#crew.show-log){grid-template-rows:344px minmax(0,1fr) 197px}
 .ox-wb-port .main:has(#crew.show-log){grid-template-rows:284px 420px minmax(0,1fr) 412px}
@@ -604,11 +604,12 @@
 
 /* 关键指标卡（三卡合并轮播）固定在未来 24 小时发布队列左边，与队列并排；三种版式一致。 */
 .ox-wb-land .main{
-  grid-template-columns:420px 292px 320px minmax(0,1fr);
+  /* 横屏：队列收窄到原来一半左右，事件清单独占最右一条整高单列，日历补上队列这一列的宽度。 */
+  grid-template-columns:420px 292px 320px minmax(300px,340px) minmax(0,1fr);
   grid-template-areas:
-    "stage clock ind   queue"
-    "stage cal   cal   ev"
-    "crew  cal   cal   ev";
+    "stage clock ind   queue ev"
+    "stage cal   cal   cal   ev"
+    "crew  cal   cal   cal   ev";
 }
 .ox-wb-sq .main{
   grid-template-columns:420px 292px 280px minmax(0,1fr);
@@ -629,3 +630,34 @@
 .ox-wb-land #indPanel{grid-area:ind}
 .ox-wb-sq #indPanel{grid-area:ind}
 .ox-wb-port #indPanel{grid-area:ind}
+
+/* 横屏事件清单：最右整高一列、内容单列纵向排，不再分左右两栏。 */
+.ox-wb-land .ev-detail{
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:none;
+  grid-auto-rows:max-content;
+  align-content:start;
+  row-gap:6px;
+  overflow-y:auto;
+  overflow-x:hidden;
+}
+.ox-wb-land .ev-detail > .evd-col{overflow-y:visible;min-height:0}
+/* 横屏队列收窄一半后改用两行：上行时间/地区/名称/档位，下行状态/说明/入口。 */
+.ox-wb-land .q-row{
+  grid-template-columns:48px 34px minmax(0,1fr) 40px;
+  grid-template-rows:auto auto;
+  grid-template-areas:
+    "t   reg  nm   pri"
+    "st  note note link";
+  column-gap:6px;
+  row-gap:1px;
+  min-height:44px;
+  padding:4px 8px;
+}
+/* 横屏事件清单收窄为单列后，行内五列按窄列收紧。 */
+.ox-wb-land .evd-row{
+  grid-template-columns:38px 36px minmax(0,1fr) 54px 58px;
+  gap:6px;
+  padding:4px 8px;
+  font-size:12px;
+}
