@@ -38,6 +38,11 @@ import {
 } from './candidateWrite'
 import { enrichCandidate } from './candidateEnrich'
 import {
+  listActiveBloggerCandidateRefs,
+  withdrawBloggerCandidates,
+  type ActiveBloggerCandidateRef
+} from './candidateWithdraw'
+import {
   attachPickedPost,
   markCandidatesUsedByPost,
   releasePickedCandidatesByPost,
@@ -122,6 +127,10 @@ export type CandidateStorePort = Readonly<{
   rollbackPick: (input: Readonly<{ candidateIds: readonly string[] }>) => number
   /** 成帖前结束/重启孤儿：把在编订单行移出 drafting（published 行不会被倒退）。 */
   closePostWithoutPublish: (input: Readonly<{ postId: string; state: 'discarded' }>) => 'updated' | 'absent'
+  /** §4.5 博主帖价值门槛：候选表里 active 且 sourceRef=x-post:* 的候选。 */
+  listActiveBloggerCandidateRefs: () => readonly ActiveBloggerCandidateRef[]
+  /** §4.5 按 sourceRef 撤下 active x-post 候选（system 决策留痕，reason 闭集）；返回撤下的候选 id。 */
+  withdrawBloggerCandidates: (input: Readonly<{ sourceRefs: readonly string[]; reason: string }>) => readonly string[]
 }>
 
 export function createCandidateStorePort(database: DatabaseSync, now: () => number): CandidateStorePort {
@@ -164,6 +173,8 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
     markCandidatesUsedByPost: (postId) => markCandidatesUsedByPost(database, postId, now()),
     releasePickedCandidatesByPost: (postId) => releasePickedCandidatesByPost(database, postId, now()),
     rollbackPick: (input) => rollbackPick(database, input, now()),
-    closePostWithoutPublish: (input) => setPostStateRow(database, input.postId, input.state, now())
+    closePostWithoutPublish: (input) => setPostStateRow(database, input.postId, input.state, now()),
+    listActiveBloggerCandidateRefs: () => listActiveBloggerCandidateRefs(database),
+    withdrawBloggerCandidates: (input) => withdrawBloggerCandidates(database, input, now())
   }
 }

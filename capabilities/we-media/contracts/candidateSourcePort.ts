@@ -114,6 +114,17 @@ export type PostCandidateSourceBloggerFeed =
     reason?: string
   }>
 
+/** §4.5 博主帖信息价值状态（申猴价值库读口给 we-media 的只读投影）。 */
+export type PostCandidateSourceBloggerValueState = 'keep' | 'drop' | 'unjudged'
+
+export type PostCandidateSourceBloggerValueStates =
+  | Readonly<{
+    state: 'available'
+    values: Readonly<Record<string, PostCandidateSourceBloggerValueState>>
+    asOf: string
+  }>
+  | Readonly<{ state: 'unavailable'; reason: string }>
+
 /** 申猴已判读并落 news_material 的新闻素材（§9.7）；confirmation 为原值（缺行不出现）。 */
 export type PostCandidateSourceNewsMaterial = Readonly<{
   itemId: string
@@ -176,6 +187,8 @@ export type PostCandidateSourceReadPort = Readonly<{
   readHotTopicBoard?: () => Promise<PostCandidateSourceHotTopicBoard>
   /** §13 新上榜热点账本（全部新话题；默认近 24h、上限 50；只返回 marketInfo===true）。 */
   readNewHotTopics?: (input?: PostCandidateSourceNewHotTopicsQuery) => Promise<PostCandidateSourceNewHotTopicsFeed>
+  /** §4.5 博主帖价值状态（x-post:<id> → keep/drop/unjudged）；读不到返回 unavailable，不当成都没有。 */
+  readBloggerPostValueStates?: (refs: readonly string[]) => Promise<PostCandidateSourceBloggerValueStates>
 }>
 
 let currentSourcePort: PostCandidateSourceReadPort | undefined

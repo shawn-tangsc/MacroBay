@@ -13,6 +13,7 @@ import { requestCandidateGate } from './candidateJobPorts'
 import type { CandidateDirectPickResult } from '../store/candidateDirectPick'
 import type { AutoPickCandidate, AutoPickSelection } from '../store/candidateAutoPick'
 import type { ScoreBatchResult } from '../store/candidateBackfill'
+import type { ActiveBloggerCandidateRef } from '../store/candidateWithdraw'
 
 /** 候选工具（S3）用到的唯一写口/读口；由 `wirePostBoard` 在打开帖子库后接线。 */
 export type CandidateToolPort = Readonly<{
@@ -40,6 +41,8 @@ export type CandidateToolPort = Readonly<{
   releasePickedCandidatesByPost: (postId: string) => number
   rollbackPick: (input: Readonly<{ candidateIds: readonly string[] }>) => number
   closePostWithoutPublish: (input: Readonly<{ postId: string; state: 'discarded' }>) => 'updated' | 'absent'
+  listActiveBloggerCandidateRefs: () => readonly ActiveBloggerCandidateRef[]
+  withdrawBloggerCandidates: (input: Readonly<{ sourceRefs: readonly string[]; reason: string }>) => readonly string[]
 }>
 
 let currentPort: CandidateToolPort | undefined
@@ -90,7 +93,9 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
     openPostForCandidate: (input) => port.openPostForCandidate(input),
     releasePickedCandidatesByPost: (postId) => port.releasePickedCandidatesByPost(postId),
     rollbackPick: (input) => port.rollbackPick(input),
-    closePostWithoutPublish: (input) => port.closePostWithoutPublish(input)
+    closePostWithoutPublish: (input) => port.closePostWithoutPublish(input),
+    listActiveBloggerCandidateRefs: () => port.listActiveBloggerCandidateRefs(),
+    withdrawBloggerCandidates: (input) => port.withdrawBloggerCandidates(input)
   })
 }
 
