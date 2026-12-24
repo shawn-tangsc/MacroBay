@@ -11,11 +11,9 @@ import { triggerRuleNames, triggerSentenceCopy } from '@capabilities/market-watc
  * 只有 9 个已注册指标在这里；provider 的长尾事件不起中文名，用它自己的 `displayName`。
  * 改动这里之前先想清楚：模型侧词表与服务侧 `analysisModelVocabulary` 必须同时改，否则红了是对的。
  */
-import { aiInterpretationCopy } from '@capabilities/intelligence/browser'
 import { registeredEventNames } from '@capabilities/event-watch/browser'
 import { dailyBriefingText } from '@capabilities/briefing/browser'
 import { newsInterpretationTemplateText } from '@capabilities/intelligence/browser'
-import { analysisNewsInterpretationResultText } from '@capabilities/intelligence/browser'
 import { releaseTimeWords } from '@capabilities/briefing/browser'
 import { macroCalendarText } from '@capabilities/event-watch/browser'
 import { intelligenceSourcesText } from '@capabilities/data-sources/browser'
@@ -51,7 +49,6 @@ export const productText = {
     // 卡片空态的产品句（唯一出处）：键名与平台 `ui.state.*` 同形，由 `StateView` 的产品句入口按
     // 调用方给的键解析；`{time}` 由调用方用平台时间格式化器算好后作为参数传入。旧的
     // `newsSentiment.emptyStates` 已在迁移时删除，同一句话不再有两个出处。
-mi: { aiInterpretation: aiInterpretationCopy['zh-CN'] },
     pages: {
       intelligence: {
         title: '情报',
@@ -726,7 +723,6 @@ mi: { aiInterpretation: aiInterpretationCopy['zh-CN'] },
               sourceStale: '来源状态：上一次成功的读数 · {time}'
             },
             dailyBriefing: dailyBriefingText['zh-CN'],
-            newsInterpretationResult: analysisNewsInterpretationResultText['zh-CN'],
             // 舆情解读最终文案里读者看得见的那几句：**唯一定义在 contracts**，这里只引用同一个值。
             newsInterpretationTemplate: {
               receivedLine: newsInterpretationTemplateText.receivedLine['zh-CN'],
@@ -1704,7 +1700,6 @@ intelligenceSources: intelligenceSourcesText['zh-CN']
     }
   },
   'en-US': {
-mi: { aiInterpretation: aiInterpretationCopy['en-US'] },
     pages: {
       intelligence: {
         title: 'Intelligence',
@@ -2319,7 +2314,6 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             },
             // One row per feed in Source status. `{tag}` is the panel's own synthetic/proxy label.
             dailyBriefing: dailyBriefingText['en-US'],
-            newsInterpretationResult: analysisNewsInterpretationResultText['en-US'],
             newsInterpretationTemplate: {
               receivedLine: newsInterpretationTemplateText.receivedLine['en-US'],
               sectionTitles: newsInterpretationTemplateText.sectionTitles['en-US']

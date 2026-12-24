@@ -21,3 +21,20 @@ describe('旧抽屉删除后工作台无未用参数与过时注释（2026-12-25
     expect(page).not.toContain('text={text}\n          locale={language}')
   })
 })
+
+describe('旧 AI 解读文案已从产品文案表清理（2026-12-25）', () => {
+  it('productText.ts 不再引入/保留 mi.aiInterpretation 与 dashboard.newsInterpretationResult', () => {
+    const source = readFileSync(join(process.cwd(), 'products/crypto/desktop/shared/i18n/productText.ts'), 'utf8')
+    expect(source).not.toContain('aiInterpretationCopy')
+    expect(source).not.toContain('analysisNewsInterpretationResultText')
+    expect(source).not.toContain('mi: { aiInterpretation')
+    expect(source).not.toContain('newsInterpretationResult:')
+    expect(source).toContain('newsInterpretationTemplate')
+    expect(source).toContain('newsSentiment')
+  })
+
+  it('工作台 newsHost 注释不再描述已删的选中舆情形状态', () => {
+    const workspace = readFileSync(join(BASE, 'MarketAnalysisAgentWorkspace.tsx'), 'utf8')
+    expect(workspace).not.toContain('选中舆情')
+  })
+})

@@ -165,3 +165,30 @@ describe('旧抽屉删除后的死代码清理（2026-12-25）', () => {
     }
   })
 })
+
+describe('旧 AI 解读文案清理（2026-12-25）', () => {
+  it('旧 AI 解读文案模块、结果文案模块与对应测试已删除', () => {
+    for (const file of [
+      'capabilities/intelligence/i18n/aiInterpretationCopy.ts',
+      'capabilities/intelligence/i18n/analysisNewsInterpretationResult.ts',
+      'capabilities/intelligence/i18n/analysisNewsInterpretationResult.copy.test.ts'
+    ]) {
+      expect(existsSync(join(ROOT, file)), file).toBe(false)
+    }
+    const i18nIndex = readFileSync(join(ROOT, 'capabilities/intelligence/i18n/index.ts'), 'utf8')
+    expect(i18nIndex).not.toContain('aiInterpretationCopy')
+    expect(i18nIndex).not.toContain('analysisNewsInterpretationResult')
+    expect(i18nIndex).toContain('newsSentimentCopy')
+  })
+
+  it('夹具中英已删 mi.aiInterpretation 与 dashboard.newsInterpretationResult，邻键保留', () => {
+    for (const locale of ['zh-CN', 'en-US'] as const) {
+      const mi = productText[locale].mi as unknown as Record<string, unknown>
+      expect(Object.keys(mi), locale).not.toContain('aiInterpretation')
+      expect(mi.newsSentiment, locale).toBeTruthy()
+      const dashboard = productText[locale].pages.intelligence.portal.dashboard as unknown as Record<string, unknown>
+      expect(Object.keys(dashboard), locale).not.toContain('newsInterpretationResult')
+      expect(dashboard.workLog, locale).toBeTruthy()
+    }
+  })
+})

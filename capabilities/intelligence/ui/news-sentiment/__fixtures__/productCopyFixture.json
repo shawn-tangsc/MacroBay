@@ -84,75 +84,6 @@
               }
             },
             "dashboard": {
-              "newsInterpretationResult": {
-                "status": {
-                  "skipped": "已跳过",
-                  "stale": "事件已过时效",
-                  "expired": "已过期"
-                },
-                "states": {
-                  "analysis-not-enabled": {
-                    "sentence": "还没开启 AI 分析",
-                    "action": "打开 AI 分析"
-                  },
-                  "analysis-provider-not-ready": {
-                    "sentence": "模型还没配置好，解读跑不了",
-                    "action": "去配置模型"
-                  },
-                  "analysis-initial-request-unavailable": {
-                    "sentence": "分析服务正在启动，稍后再试",
-                    "action": "稍后再试"
-                  },
-                  "analysis-initial-request-failed": {
-                    "sentence": "这次没能排上分析",
-                    "action": "再试一次"
-                  },
-                  "analysis-event-group-not-found": {
-                    "sentence": "这条的内部状态对不上，刷新后再试",
-                    "action": "刷新"
-                  },
-                  "insufficient-facts:trigger-evidence-missing": {
-                    "sentence": "这条新闻的原文没取到，暂时没法解读它",
-                    "action": "查看原因"
-                  },
-                  "insufficient-facts:market-facts-below-minimum": {
-                    "sentence": "当前可用的市场读数不足两条，解读只能编，先不跑",
-                    "action": "查看原因"
-                  },
-                  "no-judgment": {
-                    "sentence": "这条还没有情绪判定，等判定写下来才能解读",
-                    "action": null
-                  },
-                  "analysis-run-interrupted": {
-                    "sentence": "这次解读没跑完（应用关了或运行时中断），可再试一次",
-                    "action": "再试一次"
-                  },
-                  "analysis-news-score-below-threshold": {
-                    "sentence": "申猴给这条新闻的权重评分不够，后面没有继续解读，也没有推送。",
-                    "action": null
-                  },
-                  "analysis-event-stale": {
-                    "sentence": "这条新闻讲的事已经过去很久（超过时效），没有解读、也没有推送。",
-                    "action": null
-                  },
-                  "not-eligible": {
-                    "sentence": "这条不在可单独解读的范围内",
-                    "action": null
-                  },
-                  "news-title-not-recorded": {
-                    "sentence": "这条新闻的标题没有留在库里（旧数据），没法点名解读它",
-                    "action": null
-                  },
-                  "item-not-found": {
-                    "sentence": "这条新闻已经不在库里了（可能已被清理），没法解读",
-                    "action": "刷新"
-                  }
-                },
-                "fallback": {
-                  "sentence": "这次没能开始解读",
-                  "action": null
-                }
-              },
               "workLog": {
                 "hall": {
                   "naTransmission": "传导机制"
@@ -180,29 +111,6 @@
           "never-ran": "还没跑过",
           "stale": "数据已过期 · 最后更新 {time}",
           "quiet": "这段时间没有相关消息"
-        },
-        "aiInterpretation": {
-          "title": "这条新闻对市场的影响",
-          "info": "这条新闻影响哪些资产、影响是什么；没有影响时也会直说。",
-          "readFailed": "暂时读不到这条解读，可再试一次",
-          "generating": "正在生成",
-          "readResult": "读取结果",
-          "menuUnreadable": "暂时读不到这条解读",
-          "unreachable": "没送到分析服务，可再试一次",
-          "runFailed": "这次解读跑完了但没生成出结果，可再试一次",
-          "waitExceeded": "这次没跑完，可再试一次",
-          "retry": "再试一次",
-          "meta": "生成于 {time} · 依据：该条新闻 + 解读时的数据（{count} 条证据）",
-          "audit": {
-            "summary": "审计信息",
-            "asOf": "分析时点",
-            "dataCutoff": "数据截止",
-            "factCount": "事实条数",
-            "evidenceRefCount": "证据引用",
-            "domains": "覆盖域",
-            "runId": "分析运行",
-            "snapshotHash": "数据版本"
-          }
         }
       }
     },
@@ -290,75 +198,6 @@
               }
             },
             "dashboard": {
-              "newsInterpretationResult": {
-                "status": {
-                  "skipped": "Skipped",
-                  "stale": "Past its time window",
-                  "expired": "Expired"
-                },
-                "states": {
-                  "analysis-not-enabled": {
-                    "sentence": "AI analysis is off",
-                    "action": "Turn on AI analysis"
-                  },
-                  "analysis-provider-not-ready": {
-                    "sentence": "No model is configured, so the reading cannot run",
-                    "action": "Configure a model"
-                  },
-                  "analysis-initial-request-unavailable": {
-                    "sentence": "The analysis service is still starting; try again shortly",
-                    "action": "Try again shortly"
-                  },
-                  "analysis-initial-request-failed": {
-                    "sentence": "The analysis could not be queued this time",
-                    "action": "Try again"
-                  },
-                  "analysis-event-group-not-found": {
-                    "sentence": "This item is out of step internally; refresh and try again",
-                    "action": "Refresh"
-                  },
-                  "insufficient-facts:trigger-evidence-missing": {
-                    "sentence": "The original article for this news could not be fetched, so it cannot be read yet",
-                    "action": "See why"
-                  },
-                  "insufficient-facts:market-facts-below-minimum": {
-                    "sentence": "Fewer than two market readings are available, so a reading would have to invent them; not running it",
-                    "action": "See why"
-                  },
-                  "no-judgment": {
-                    "sentence": "This item has no sentiment judgment yet; it can be read once one is written",
-                    "action": null
-                  },
-                  "analysis-run-interrupted": {
-                    "sentence": "The interpretation was interrupted (the app closed or the runtime stopped); try again",
-                    "action": "Try again"
-                  },
-                  "analysis-news-score-below-threshold": {
-                    "sentence": "The analyst scored this story too low to continue, so it was not published or pushed.",
-                    "action": null
-                  },
-                  "analysis-event-stale": {
-                    "sentence": "The event this story reports happened too long ago to interpret, so it was not published or pushed.",
-                    "action": null
-                  },
-                  "not-eligible": {
-                    "sentence": "This item is not something that can be read on its own",
-                    "action": null
-                  },
-                  "news-title-not-recorded": {
-                    "sentence": "This news item has no stored headline (older data), so it cannot be read by name",
-                    "action": null
-                  },
-                  "item-not-found": {
-                    "sentence": "This news item is no longer in the store (it may have been cleaned up), so it cannot be read",
-                    "action": "Refresh"
-                  }
-                },
-                "fallback": {
-                  "sentence": "The reading could not start this time",
-                  "action": null
-                }
-              },
               "workLog": {
                 "hall": {
                   "naTransmission": "Transmission mechanism"
@@ -386,29 +225,6 @@
           "never-ran": "Hasn't run yet",
           "stale": "Data is out of date · last updated {time}",
           "quiet": "No related news in this period"
-        },
-        "aiInterpretation": {
-          "title": "How this story affects the market",
-          "info": "Which assets this story affects and how; when it affects nothing, it says so too.",
-          "readFailed": "This interpretation could not be read; try again",
-          "generating": "Generating",
-          "readResult": "Read result",
-          "menuUnreadable": "This interpretation cannot be read right now",
-          "unreachable": "The request did not reach the analysis service; try again",
-          "runFailed": "The interpretation ran but produced no result; try again",
-          "waitExceeded": "The run did not finish in time; try again",
-          "retry": "Try again",
-          "meta": "Generated {time} · Based on: this story + the data available when it was generated ({count} pieces of evidence)",
-          "audit": {
-            "summary": "Audit details",
-            "asOf": "Analyzed at",
-            "dataCutoff": "Data cutoff",
-            "factCount": "Facts",
-            "evidenceRefCount": "Evidence refs",
-            "domains": "Domains",
-            "runId": "Analysis run",
-            "snapshotHash": "Data version"
-          }
         }
       }
     }
