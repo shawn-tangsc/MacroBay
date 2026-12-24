@@ -20,7 +20,7 @@ export type NewsroomTopBarProps = Readonly<{
   as?: 'header' | 'div'
 }>
 
-/** 顶栏：品牌 + 两枚药丸（运行态 / 发帖库计数）。加载与读不到时不写 0；时钟已按用户 04:14 去掉。 */
+/** 顶栏：品牌 + 两枚药丸（运行态 / 发帖库计数）+ 生成帖子按钮（复用平台组件）。加载与读不到时不写 0；时钟已按用户 04:14 去掉。 */
 export function NewsroomTopBar(props: NewsroomTopBarProps): ReactElement {
   const { board, runtime, resolveText: t, paused = false, as: Tag = 'header' } = props
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from 'antd'
 
 /**
- * 殿/首页头部的「生成帖子」按钮（2026-12-24 手动触发挑选；界面设计 4fc4a28 定稿）。
+ * 殿/首页/新闻编辑部顶栏的「生成帖子」按钮（2026-12-24 手动触发挑选；界面设计 4fc4a28 定稿）。
  *
  * 按钮只负责这一次点击的同步回执：主进程按固定 code 返回
  * handed / busy / empty / unreadable / failed / not-wired；组件按 code 映射原位态，**绝不读 detail 猜**。

@@ -149,7 +149,7 @@
 .we-newsroom .pills{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin-left:auto}
 .we-newsroom .pills .ant-btn{font-family:var(--nr-font);font-size:var(--nr-fs-11);font-weight:650;padding:6px 11px;border-radius:9px;border:1px solid var(--nr-c4);background:linear-gradient(180deg,var(--nr-c26),var(--nr-c54));color:var(--nr-text);height:auto;line-height:1.2;box-shadow:none;text-decoration:none;white-space:nowrap;cursor:pointer}
 .we-newsroom .pills .ant-btn:hover:not(:disabled){border-color:var(--nr-cyan);color:var(--nr-text)}
-.we-newsroom .pills .ant-btn:disabled{color:var(--nr-muted);cursor:not-allowed}
+.we-newsroom .pills .ant-btn:disabled{border-color:var(--nr-c26);background:var(--nr-c54);color:var(--nr-muted);cursor:not-allowed}
 .we-newsroom .pills .ant-btn:focus-visible{outline:2px solid var(--nr-cyan);outline-offset:2px}
 .we-newsroom .pill{font-family:var(--nr-mono);font-size:var(--nr-fs-10);padding:5px 10px;border-radius:999px;border:1px solid var(--nr-c5);color:var(--nr-muted);background:var(--nr-c6)}
 .we-newsroom .pill.live{color:var(--nr-lime);border-color:var(--nr-c7)}

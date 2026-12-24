@@ -400,6 +400,7 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(css).toContain('.we-newsroom .pills .ant-btn{')
     expect(css).toContain('font-size:var(--nr-fs-11);font-weight:650;padding:6px 11px;border-radius:9px;border:1px solid var(--nr-c4)')
     expect(css).toContain('background:linear-gradient(180deg,var(--nr-c26),var(--nr-c54))')
+    expect(css).toContain('.we-newsroom .pills .ant-btn:disabled{border-color:var(--nr-c26);background:var(--nr-c54);color:var(--nr-muted);cursor:not-allowed}')
     expect(css).toContain('.we-newsroom .pills .ant-btn:focus-visible{outline:2px solid var(--nr-cyan);outline-offset:2px}')
   })
 })
