@@ -436,6 +436,19 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(readFileSync(join(BAZAAR_DIR, 'BazaarSurface.tsx'), 'utf8')).toContain('bloggerFeedClient')
   })
 
+  it('博主帖详情媒体：单图按原比例完整显示，2–4 张网格不拉伸/不裁切', () => {
+    const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
+    expect(css).toContain('.mi-bazaar .blogger-media-grid{display:grid;gap:6px;align-items:start}')
+    expect(css).toContain('.mi-bazaar .blogger-media-tile{position:relative;display:block;min-width:0;border-radius:8px;')
+    expect(css).toContain('.mi-bazaar .blogger-media-tile img{display:block;width:100%;height:auto}')
+    expect(css).toContain('.mi-bazaar .blogger-media-tile.is-failed{display:flex;align-items:center;justify-content:center;min-height:120px}')
+    // 单图/网格都不再套固定 16:9 与 max-height，也不再用 cover 裁切（只查博主媒体规则，不误伤品牌图/舞台图）。
+    const mediaRules = css.split('\n').filter((line) => line.includes('blogger-media')).join('\n')
+    expect(mediaRules).not.toContain('aspect-ratio:16/9')
+    expect(mediaRules).not.toContain('object-fit:cover')
+    expect(mediaRules).not.toContain('max-height:200px')
+  })
+
   it('热点状态槽按 v3 第 5 张同宽后 5 条紧凑卡常态高度保高（182/239/182/215/166/239/166/239；状态态 meta 隐藏、头行 39）', () => {
     const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
     expect(css).toContain('.mi-bazaar .hot-state{grid-column:1/-1;min-height:182px;')

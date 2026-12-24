@@ -675,6 +675,41 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(bTile.textContent).not.toContain('图片没有读出来')
   })
 
+  it('博主帖详情媒体：单图竖图与 2–4 张都完整出图，单图占整列、多图仍两列且无固定裁切内联样式', async () => {
+    const el = await renderPage({
+      bloggerFeed: bloggerFeedView([
+        bloggerPost({
+          id: 'x-portrait', handle: 'portrait', url: 'https://x.com/portrait/status/1', text: '竖图帖',
+          media: [{ kind: 'photo', previewUrl: 'https://pbs.twimg.com/media/portrait-tall.jpg' }]
+        }),
+        bloggerPost({
+          id: 'x-grid', handle: 'grid', url: 'https://x.com/grid/status/2', text: '多图帖',
+          media: [
+            { kind: 'photo', previewUrl: 'https://pbs.twimg.com/media/g1.jpg' },
+            { kind: 'photo', previewUrl: 'https://pbs.twimg.com/media/g2-tall.jpg' },
+            { kind: 'photo', previewUrl: 'https://pbs.twimg.com/media/g3.jpg' }
+          ]
+        })
+      ])
+    })
+    const openButtons = [...el.querySelectorAll<HTMLButtonElement>('.blogger-card .blogger-open')]
+
+    await click(openButtons[0])
+    const singleGrid = el.querySelector('.blogger-detail .blogger-media-grid')!
+    expect(singleGrid.getAttribute('data-count')).toBe('1')
+    const singleTile = singleGrid.querySelector('.blogger-media-tile')!
+    expect(singleTile.getAttribute('style')).toBeNull()
+    expect(singleTile.querySelector('img')?.getAttribute('src')).toMatch(/^app-image:\/\/remote-media\//)
+
+    await click(openButtons[1])
+    const grid = el.querySelector('.blogger-detail .blogger-media-grid')!
+    expect(grid.getAttribute('data-count')).toBe('3')
+    const tiles = [...grid.querySelectorAll('.blogger-media-tile')]
+    expect(tiles).toHaveLength(3)
+    expect(tiles.every((tile) => tile.querySelector('img') !== null)).toBe(true)
+    expect(tiles.every((tile) => tile.getAttribute('style') === null)).toBe(true)
+  })
+
   it('博主帖详情：正文读不到用详情句；超长标截断提示；媒体无效不渲染媒体块', async () => {
     const el = await renderPage({
       bloggerFeed: bloggerFeedView([

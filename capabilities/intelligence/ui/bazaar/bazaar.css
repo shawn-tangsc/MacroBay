@@ -323,15 +323,15 @@
 .mi-bazaar .blogger-media{display:block;margin-top:6px;text-decoration:none;color:inherit;border-radius:8px}
 .mi-bazaar .blogger-media:hover .blogger-media-tile{border-color:var(--bz-c62)}
 .mi-bazaar .blogger-media:focus-visible{outline:2px solid var(--bz-cyan);outline-offset:2px;border-radius:8px}
-.mi-bazaar .blogger-media-grid{display:grid;gap:6px}
+.mi-bazaar .blogger-media-grid{display:grid;gap:6px;align-items:start}
 .mi-bazaar .blogger-media-grid[data-count="1"]{grid-template-columns:minmax(0,1fr)}
 .mi-bazaar .blogger-media-grid[data-count="2"],
 .mi-bazaar .blogger-media-grid[data-count="3"],
 .mi-bazaar .blogger-media-grid[data-count="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}
-.mi-bazaar .blogger-media-tile{position:relative;display:block;min-width:0;aspect-ratio:16/9;border-radius:8px;border:1px solid var(--bz-c89);background:var(--bz-c90);overflow:hidden}
-.mi-bazaar .blogger-media-grid[data-count="1"] .blogger-media-tile{width:100%;max-height:200px}
-.mi-bazaar .blogger-media-tile img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 50%}
-.mi-bazaar .blogger-media-tile.is-failed{display:flex;align-items:center;justify-content:center}
+.mi-bazaar .blogger-media-tile{position:relative;display:block;min-width:0;border-radius:8px;border:1px solid var(--bz-c89);background:var(--bz-c90);overflow:hidden}
+.mi-bazaar .blogger-media-tile img{display:block;width:100%;height:auto}
+/* 失败占位没有图可按比例定高：给一个稳定的最小高度，文字仍居中；已加载的图片不套固定高度。 */
+.mi-bazaar .blogger-media-tile.is-failed{display:flex;align-items:center;justify-content:center;min-height:120px}
 .mi-bazaar .blogger-media-fallback{padding:6px 8px;font-family:var(--bz-mono);font-size:var(--bz-fs-9-5);line-height:1.4;color:var(--bz-muted);text-align:center}
 .mi-bazaar .blogger-media-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1px solid var(--bz-c20);background:var(--bz-c6);color:var(--bz-text)}
 .mi-bazaar .blogger-media-badge{position:absolute;left:6px;bottom:6px;display:inline-flex;padding:1px 5px;border-radius:4px;border:1px solid var(--bz-c20);background:var(--bz-c6);color:var(--bz-text);font-family:var(--bz-mono);font-size:var(--bz-fs-9-5);font-weight:var(--bz-fw-600);line-height:1.4;pointer-events:none}
