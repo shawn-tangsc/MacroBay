@@ -11,12 +11,12 @@ import { HomeHeaderStatusProvider } from '@platform/home/headerStatusSlot'
 import { agentAvatarUrlOf } from '@platform/agent-hall/desktop/avatarUrls'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 import { usePageActive } from '@platform/ui/shell/PageActivationContext'
-import { Button } from 'antd'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { platformText } from '../../i18n/platformText'
 import type { ResolvedHomeRole, ResolvedHomeScreen, ResolvedHomeTask } from './homeScreenText'
 import { mountHomeScene, type HomeSceneHandle } from './homeScene'
+import { useElementInViewport } from '../agent-hall/useElementInViewport'
 import { createHomeSceneText, fillTemplate } from './homeText'
 import type { HomeReturnFocusRequest } from './useHomeReturnFocus'
 import './home.css'
@@ -175,6 +175,9 @@ export function HomePage({
   const terminalRef = useRef<HTMLDivElement | null>(null)
   const sceneRef = useRef<HomeSceneHandle | null>(null)
   const [statusSlot, setStatusSlot] = useState<HTMLDivElement | null>(null)
+  /** 任务列表底部的零高度哨兵：滚进视口就取更早一页（与殿容器同一套 useElementInViewport）。 */
+  const tasksSentinelRef = useRef<HTMLDivElement | null>(null)
+  const tasksSentinelInView = useElementInViewport(tasksSentinelRef, '200px', 250, false)
   const screenRef = useRef(screen)
   screenRef.current = screen
   // 场景是命令式 DOM：节点回调读 ref，避免重渲染后旧闭包；可点性变化进 sceneStructure 触发重建。
@@ -276,6 +279,16 @@ export function HomePage({
   useEffect(() => {
     sceneRef.current?.update(screen)
   }, [screen])
+
+  /**
+   * 滚到底自动加载更早记录：哨兵进视口触发一次；加载中、已到底、首屏加载/错误态都不触发，
+   * 错误态只由 StateView 的重试按钮显式重试（不自动重试）。
+   */
+  useEffect(() => {
+    if (!tasksSentinelInView) return
+    if (hasMoreTasks !== true || loadingEarlier === true || tasksError !== undefined || tasksLoading === true) return
+    onLoadEarlier?.()
+  }, [tasksSentinelInView, hasMoreTasks, loadingEarlier, tasksError, tasksLoading, onLoadEarlier])
 
   useEffect(() => {
     if (!active) return
@@ -416,11 +429,7 @@ export function HomePage({
                   </div>
                 </section>
               ))}
-              {hasMoreTasks === true && tasksError === undefined && tasksLoading !== true && onLoadEarlier !== undefined ? (
-                <Button size="small" className="ant-secondary-button mbh-earlier" disabled={loadingEarlier === true} onClick={onLoadEarlier}>
-                  {copy.panels.loadEarlier}
-                </Button>
-              ) : null}
+              <div ref={tasksSentinelRef} className="mbh-tasks__sentinel" aria-hidden="true" />
             </div>
           </div>
           <div className="mbh-panel mbh-panel-right">

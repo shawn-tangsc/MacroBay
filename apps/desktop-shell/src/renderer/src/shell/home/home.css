@@ -149,8 +149,8 @@
   font-size: var(--mbh-fs-10);
   color: var(--muted);
 }
-.mbh-earlier {
-  margin-top: 8px;
+.mbh-tasks__sentinel {
+  height: 0;
 }
 /* 几何对所有状态生效：启用/禁用切换不换内边距、不丢圆角。 */
 .mbh-root .mbh-actions .ant-btn {

@@ -131,6 +131,30 @@ let root: Root | undefined
 const rectOf = (width: number, height: number): DOMRect =>
   ({ x: 0, y: 0, top: 0, left: 0, width, height, right: width, bottom: height, toJSON: () => ({}) }) as DOMRect
 
+/** 可手动驱动的 IntersectionObserver：首页哨兵何时进视口由用例决定。 */
+function stubViewportObserver(): { emit: (isIntersecting: boolean) => void } {
+  const callbacks: Array<(entries: IntersectionObserverEntry[]) => void> = []
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(callback: (entries: IntersectionObserverEntry[]) => void) {
+      callbacks.push((entries) => callback(entries))
+    }
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  })
+  return {
+    emit: (isIntersecting: boolean) => {
+      for (const callback of [...callbacks]) callback([{ isIntersecting } as IntersectionObserverEntry])
+    }
+  }
+}
+
+async function settleHome(ms = 300): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  })
+}
+
 beforeEach(() => {
   container = document.createElement('div')
   document.body.append(container)
@@ -336,15 +360,14 @@ describe('首页真实模式：三态与数据', () => {
         return [{ seq: 1, at: T, text: 'line-new' }]
       }
     })
+    const observer = stubViewportObserver()
     const dom = await render(fake.ports)
-    // 首页 hasMore=true → 画「加载更早」按钮（真实模式翻更早）。
-    const earlier = [...dom.querySelectorAll('button')].find((button) => button.textContent?.includes(platformText['zh-CN'].home.panels.loadEarlier))
-    expect(earlier).toBeDefined()
-    // 平台 Button（antd 小号次按钮），不再手写 <button>。
-    expect(earlier!.classList.contains('ant-btn')).toBe(true)
-    expect(earlier!.classList.contains('ant-btn-sm')).toBe(true)
-    expect(earlier!.classList.contains('ant-secondary-button')).toBe(true)
-    await act(async () => earlier!.click())
+    // 底部不再有手动「加载更早」按钮；哨兵进视口才自动取更早一页。
+    expect([...dom.querySelectorAll('button')].some((button) => button.textContent?.includes(platformText['zh-CN'].home.panels.loadEarlier))).toBe(false)
+    expect(listCalls).not.toContainEqual({ beforeSeq: 1, limit: 20, reportableOnly: true })
+    observer.emit(true)
+    await settleHome()
+    await settleHome(0)
     expect(listCalls).toContainEqual({ beforeSeq: 1, limit: 20, reportableOnly: true })
 
     await act(async () => fake.emitAppended({ maxSeq: 2 }))
@@ -382,16 +405,15 @@ describe('首页真实模式：三态与数据', () => {
         ], { hasMore: true, nextBeforeSeq: 19 })
       }
     })
+    const observer = stubViewportObserver()
     const dom = await render(fake.ports)
     // 首屏三项都在（含比常规页更旧的哨兵 w:5）。
     expect(dom.querySelectorAll('.mbh-task')).toHaveLength(3)
-    const earlier = [...dom.querySelectorAll('button')].find((button) => button.textContent?.includes(platformText['zh-CN'].home.panels.loadEarlier))
-    expect(earlier).toBeDefined()
-    await act(async () => earlier!.click())
+    expect([...dom.querySelectorAll('button')].some((button) => button.textContent?.includes(platformText['zh-CN'].home.panels.loadEarlier))).toBe(false)
+    observer.emit(true)
+    await settleHome()
+    await settleHome(0)
     expect(listCalls).toContainEqual({ beforeSeq: 19, limit: 20, reportableOnly: true })
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
     // 接上被跳过的那段（18、17），哨兵 w:5 不重复出现。
     expect(dom.querySelectorAll('.mbh-task')).toHaveLength(5)
   })
@@ -632,6 +654,7 @@ describe('首页真实模式：三态与数据', () => {
         return pageOf([itemOf(10, { actorKey: 'lead-a' }), itemOf(9, { actorKey: 'lead-b' })], { hasMore: false })
       }
     })
+    const observer = stubViewportObserver()
     const dom = await render(fake.ports)
     expect(dom.querySelectorAll('.mbh-task')).toHaveLength(2)
     const roleCard = (name: string): HTMLButtonElement => {
@@ -650,11 +673,11 @@ describe('首页真实模式：三态与数据', () => {
     expect(roleCard('甲').getAttribute('aria-pressed')).toBe('true')
     expect([...dom.querySelectorAll('.mbh-whoname')].every((node) => (node.textContent ?? '').includes('甲'))).toBe(true)
 
-    const earlier = [...dom.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.includes(platformText['zh-CN'].home.panels.loadEarlier))
-    expect(earlier).toBeDefined()
-    await act(async () => { earlier!.click() })
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect([...dom.querySelectorAll('button')].some((button) => button.textContent?.includes(platformText['zh-CN'].home.panels.loadEarlier))).toBe(false)
+    expect(listCalls.some((call) => call?.beforeSeq === 9 && (call?.actorKeys as string[] | undefined)?.[0] === 'lead-a')).toBe(false)
+    observer.emit(true)
+    await settleHome()
+    await settleHome(0)
     expect(listCalls.some((call) => call?.beforeSeq === 9 && (call?.actorKeys as string[] | undefined)?.[0] === 'lead-a')).toBe(true)
     expect(dom.querySelectorAll('.mbh-task')).toHaveLength(3)
 
@@ -709,23 +732,25 @@ describe('首页真实模式：三态与数据', () => {
     expect(dom.querySelector('.mbh-term')?.textContent).toContain('line-b')
   })
 
-  it('筛选视图里加载更早失败：不渲染点了无反应的「加载更早」；重试重拉该角色第一页并恢复', async () => {
+  it('筛选视图里加载更早失败：错误态不自动重试、无手动按钮；重试重拉该角色第一页并恢复', async () => {
     const listCalls: Array<Record<string, unknown> | undefined> = []
-    let roleOlderFailed = false
+    let olderAttempts = 0
     const fake = fakeLive({
       list: async (input) => {
         listCalls.push(input as Record<string, unknown> | undefined)
         const actorKeys = (input as { actorKeys?: readonly string[] } | undefined)?.actorKeys
         if (actorKeys?.includes('lead-a')) {
           if (typeof (input as { beforeSeq?: number } | undefined)?.beforeSeq === 'number') {
-            roleOlderFailed = true
-            throw new Error('older failed')
+            olderAttempts += 1
+            if (olderAttempts === 1) throw new Error('older failed')
+            return pageOf([itemOf(3, { actorKey: 'lead-a' })], { hasMore: false })
           }
           return pageOf([itemOf(10, { actorKey: 'lead-a' })], { hasMore: true, nextBeforeSeq: 10 })
         }
         return pageOf([itemOf(10, { actorKey: 'lead-a' })])
       }
     })
+    const observer = stubViewportObserver()
     const dom = await render(fake.ports)
     const roleCard = (): HTMLButtonElement =>
       [...dom.querySelectorAll<HTMLButtonElement>('.mbh-card')]
@@ -734,22 +759,31 @@ describe('首页真实模式：三态与数据', () => {
       [...dom.querySelectorAll<HTMLButtonElement>('button')]
         .find((button) => button.textContent?.includes(platformText['zh-CN'].home.panels.loadEarlier))
     await act(async () => { roleCard().click() })
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
-    expect(earlierButton()).toBeDefined()
-    await act(async () => { earlierButton()!.click() })
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
-    expect(roleOlderFailed).toBe(true)
+    await settleHome(0)
+    expect(earlierButton()).toBeUndefined()
+    observer.emit(true)
+    await settleHome()
+    await settleHome(0)
+    expect(olderAttempts).toBe(1)
     expect(dom.querySelector('.mbh-tasks [data-state="error"]')).not.toBeNull()
     expect(earlierButton()).toBeUndefined()
+    // 错误态里哨兵离开再进入视口，也不自动重试。
+    observer.emit(false)
+    await settleHome()
+    observer.emit(true)
+    await settleHome()
+    await settleHome(0)
+    expect(olderAttempts).toBe(1)
     await act(async () => {
       const retry = [...dom.querySelectorAll<HTMLButtonElement>('.mbh-tasks button')]
         .find((button) => button.textContent?.includes('重试'))
       expect(retry).toBeDefined()
       retry!.click()
     })
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    await settleHome(0)
+    await settleHome(0)
     expect(dom.querySelector('.mbh-tasks [data-state="error"]')).toBeNull()
-    expect(dom.querySelectorAll('.mbh-task')).toHaveLength(1)
+    expect(dom.querySelectorAll('.mbh-task')).toHaveLength(2)
     expect(listCalls.filter((call) => (call?.actorKeys as string[] | undefined)?.[0] === 'lead-a'
       && (call as { beforeSeq?: number } | undefined)?.beforeSeq === undefined).length).toBeGreaterThanOrEqual(2)
   })

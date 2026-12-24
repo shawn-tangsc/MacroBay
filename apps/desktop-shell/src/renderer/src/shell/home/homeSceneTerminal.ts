@@ -5,10 +5,12 @@
  * 超过可视高度时靠 `.mbh-term` 的 `overflow: auto` 在终端内部滚动（2026-12-18 用户反馈「zsh 列表
  * 不能滚动」）。终端 DOM 只按 `SCENE_TERMINAL_LINE_LIMIT` 丢最旧行，避免无限增长。
  */
-import { HALL_STREAM_LIMIT } from '@platform/agent-hall/runtime/hallStreamLog'
 import type { HomeTerminalPartKind } from '@platform/home/contracts'
 
 import { actorIdentityColorOf } from '../agent-hall/actorColors'
+
+/** 终端 DOM 行数上限（与主进程页大小同档）；不 import 主进程模块，渲染层闭包不碰 node。 */
+const SCENE_TERMINAL_LINE_LIMIT = 100
 
 export type SceneTerminalPart = Readonly<{ kind: HomeTerminalPartKind; text: string }>
 
@@ -27,7 +29,7 @@ export type SceneTerminalWriter = Readonly<{
 
 export function createSceneTerminal(terminal: HTMLElement, now: () => string): SceneTerminalWriter {
   const trimToLimit = (): void => {
-    while (terminal.children.length > HALL_STREAM_LIMIT) {
+    while (terminal.children.length > SCENE_TERMINAL_LINE_LIMIT) {
       const last = terminal.lastElementChild
       if (last === null) break
       terminal.removeChild(last)

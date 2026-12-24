@@ -14,9 +14,11 @@ export function useElementInViewport(
   ref: RefObject<Element | null>,
   rootMargin = '200px',
   /** 跳变去抖：在边界附近来回滚 10px 不该引发一次 stop + 一次 start。 */
-  settleMs = 250
+  settleMs = 250,
+  /** 初始是否视为可见。旧调用方沿用 true；需要等观察器真正报告才触发的调用方传 false。 */
+  initialInView = true
 ): boolean {
-  const [inView, setInView] = useState(true)
+  const [inView, setInView] = useState(initialInView)
 
   useEffect(() => {
     const element = ref.current
