@@ -115,6 +115,7 @@ export type IntelligencePipeline = {
   listImpacts: () => IntelligenceImpact[]
   listRevisions: () => ReturnType<CapabilityIntelligencePipeline['listRevisions']>
   listRawRecordSummaries: () => ReturnType<CapabilityIntelligencePipeline['listRawRecordSummaries']>
+  purgeDerivedForRawRecords: CapabilityIntelligencePipeline['purgeDerivedForRawRecords']
   listRuntimeStates: () => RuntimeStateRecord[]
   listRuntimeStatesAsOf: (asOf: string) => RuntimeStateRecord[]
   reportConnectivityProbe: (sourceId: string, input: { ok: boolean; message: string }) => void

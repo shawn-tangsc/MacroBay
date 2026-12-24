@@ -31,7 +31,7 @@ import type { IntelligenceRuntimeStateStorage } from '../store/intelligenceRunti
 import { buildFixtureRawRecords } from './intelligencePipelineFixtureRecords'
 import { rawRecordCollectionCallbacks } from './rawRecordCollectionCallbacks'
 import {
-  splitRetiredPipelineOutput,
+  splitRetiredPipelineOutput, purgeDerivedForRawRecordsState,
   type IntelligencePipelineState
 } from './intelligencePipelineWrite'
 import {
@@ -92,6 +92,7 @@ export type IntelligencePipeline = {
   listImpacts: () => PipelineImpact[]
   listRevisions: () => IntelligenceItemRevision[]
   listRawRecordSummaries: () => SafeRawRecordSummary[]
+  purgeDerivedForRawRecords: (rawRecordIds: readonly string[]) => Promise<{ removedItemIds: readonly string[]; removedRevisions: number; removedAssessments: number; removedImpacts: number; removedSignals: number }>
   listRuntimeStates: () => RuntimeStateRecord[]
   listRuntimeStatesAsOf: (asOf: string) => RuntimeStateRecord[]
   reportConnectivityProbe: (sourceId: string, input: { ok: boolean; message: string }) => void
@@ -477,6 +478,7 @@ export function createIntelligencePipeline(deps: IntelligencePipelineDeps): Inte
     listImpacts: () => [...impacts],
     listRevisions: () => [...revisions],
     listRawRecordSummaries: () => rawRecordStore.listSafeSummaries(),
+    purgeDerivedForRawRecords: (rawRecordIds) => purgeDerivedForRawRecordsState(state, rawRecordIds, persistState),
     listRuntimeStates: () =>
       runtimeStateStore
         .list()

@@ -10,6 +10,7 @@ import type { RawRecordSnapshot, RawRecordStorage } from '../store/rawRecordStor
 import { assertRawRecordSnapshotDoesNotShrink, createEmptyRawRecordSnapshot, type RawRecordWriteOptions } from '../store/rawRecordStorage'
 import { externalizeInlinePayloads } from './rawRecordPayloadExternalization'
 import { appendPayloadContext, replacedRawRecordFor, type ReplaceRawPayloadInput } from './rawRecordPayloadRefresh'
+import { deleteRawRecordsByIdsFromState, listRawRecordsForRemoval, type RawRecordDeleteResult } from './rawRecordDeletion'
 
 /** 存量原文外置的一次盘点：三格分开报，`remainingInline` 是「还剩多少条还是内联」。 */
 export type RawRecordPayloadMigration =
@@ -81,6 +82,10 @@ export type RawRecordStore = {
   listByProcessingOwner: (owner: RawProcessingOwner, limit?: number) => RawIntelligenceRecord[]
   /** 按 sourceId 取原始记录（只读；博主帖读口等按源读取用，不改变 retention/状态）。 */
   listBySourceId: (sourceId: string) => RawIntelligenceRecord[]
+  /** 按 rawRecordId 取删除前要备份的行（只返回存在的）。 */
+  listForRemoval: (ids: readonly string[]) => RawIntelligenceRecord[]
+  /** 按 rawRecordId 精确删除（显式 allowRecordDecrease）；移出去重索引、回收无引用 payload 文件、幂等。 */
+  deleteRawRecordsByIds: (ids: readonly string[], options: Readonly<{ allowRecordDecrease: 'explicit-delete' }>) => RawRecordDeleteResult
   listSafeSummaries: (limit?: number) => SafeRawRecordSummary[]
   inspectSnapshot: () => { recordCount: number; serializedBytes: number; macroCalendarInlineBodyBytes: number }
   updateArchiveRef: (
@@ -441,6 +446,8 @@ export function createRawRecordStore(deps?: {
     listBySourceId(sourceId) {
       return [...records.values()].filter((record) => record.sourceId === sourceId)
     },
+    listForRemoval: (ids) => listRawRecordsForRemoval(records, ids),
+    deleteRawRecordsByIds: (ids, options) => deleteRawRecordsByIdsFromState({ records, dedupeIndex, persist, deletePayload: deps?.deletePayload }, ids, options),
     listSafeSummaries(limit = 100) {
       return [...records.values()]
         .filter((record) => record.processingOwner === 'generic-intelligence')

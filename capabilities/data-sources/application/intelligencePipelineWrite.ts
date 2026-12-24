@@ -327,3 +327,65 @@ function hasRetiredSupport(value: string | undefined, retiredIds: ReadonlySet<st
     return false
   }
 }
+
+export type PipelineRawRecordPurgeResult = Readonly<{
+  removedItemIds: readonly string[]
+  removedRevisions: number
+  removedAssessments: number
+  removedImpacts: number
+  removedSignals: number
+}>
+
+/**
+ * 按 primaryRawRecordId 精确清派生（r55 博主帖价值门槛 drop 清理，2026-12-25）：
+ * 只删命中 raw 产生的 items 及其 revisions/assessments/impacts/sentimentSignals；
+ * 其它来源与未命中项不动。数组原地修改（pipeline 持有同一份数组引用），持久化失败回滚内存；幂等。
+ */
+export async function purgeDerivedForRawRecordsState(
+  state: Pick<IntelligencePipelineState, 'items' | 'revisions' | 'assessments' | 'impacts' | 'sentimentSignals'>,
+  rawRecordIds: readonly string[],
+  persist?: () => Promise<void>
+): Promise<PipelineRawRecordPurgeResult> {
+  const rawIds = new Set(rawRecordIds)
+  const previousItems = [...state.items.values()]
+  const removedItems = [...state.items.values()].filter((item) => rawIds.has(item.primaryRawRecordId))
+  const removedItemIds = removedItems.map((item) => item.itemId)
+  const itemIds = new Set(removedItemIds)
+  const previousRevisions = [...state.revisions]
+  const previousAssessments = [...state.assessments]
+  const previousImpacts = [...state.impacts]
+  const previousSignals = [...state.sentimentSignals]
+  for (const item of removedItems) state.items.delete(item.itemId)
+  const keep = <T extends { itemId: string }>(rows: readonly T[]): T[] => rows.filter((row) => !itemIds.has(row.itemId))
+  const nextRevisions = keep(state.revisions)
+  const nextAssessments = keep(state.assessments)
+  const nextImpacts = keep(state.impacts)
+  const nextSignals = keep(state.sentimentSignals)
+  state.revisions.splice(0, state.revisions.length, ...nextRevisions)
+  state.assessments.splice(0, state.assessments.length, ...nextAssessments)
+  state.impacts.splice(0, state.impacts.length, ...nextImpacts)
+  state.sentimentSignals.splice(0, state.sentimentSignals.length, ...nextSignals)
+  const result: PipelineRawRecordPurgeResult = {
+    removedItemIds: Object.freeze(removedItemIds),
+    removedRevisions: previousRevisions.length - nextRevisions.length,
+    removedAssessments: previousAssessments.length - nextAssessments.length,
+    removedImpacts: previousImpacts.length - nextImpacts.length,
+    removedSignals: previousSignals.length - nextSignals.length
+  }
+  const changed = result.removedItemIds.length > 0 || result.removedRevisions > 0
+    || result.removedAssessments > 0 || result.removedImpacts > 0 || result.removedSignals > 0
+  if (changed && persist !== undefined) {
+    try {
+      await persist()
+    } catch (error) {
+      state.items.clear()
+      for (const item of previousItems) state.items.set(item.itemId, item)
+      state.revisions.splice(0, state.revisions.length, ...previousRevisions)
+      state.assessments.splice(0, state.assessments.length, ...previousAssessments)
+      state.impacts.splice(0, state.impacts.length, ...previousImpacts)
+      state.sentimentSignals.splice(0, state.sentimentSignals.length, ...previousSignals)
+      throw error
+    }
+  }
+  return result
+}

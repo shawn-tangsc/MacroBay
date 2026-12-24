@@ -457,6 +457,9 @@ function createPipelineStub(): IntelligencePipeline {
     listSentimentAggregates: vi.fn(() => []),
     listRevisions: vi.fn(() => []),
     listRawRecordSummaries: vi.fn(() => []),
+    purgeDerivedForRawRecords: vi.fn(async () => ({
+      removedItemIds: [], removedRevisions: 0, removedAssessments: 0, removedImpacts: 0, removedSignals: 0
+    })),
     listMetricEvents: vi.fn(() => []),
     listImpacts: vi.fn(() => []),
     listRuntimeStates: vi.fn(() => []),
