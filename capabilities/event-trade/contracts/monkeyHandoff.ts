@@ -44,6 +44,24 @@ export type EventWorkBlockedReason =
   | 'invalid-type'
   | 'no-eligible-instrument'
 
+/** `relatedReleaseKey` 校验不过的具名原因（§10.1）：回退 `monkey:<handoffId>` 走突发。 */
+export type EventWorkRelatedReleaseRejected =
+  | 'release-key-invalid'
+  | 'release-read-unavailable'
+  | 'release-not-found'
+  | 'release-not-eligible'
+
+/** 申猴事实并入规范事件工作时的引用（§10.1）。 */
+export type EventWorkMonkeyHandoffRef = Readonly<{
+  handoffId: string
+  eventKey: string
+  title: string
+  confirmation: 'official' | 'multi-source' | 'rumor'
+  confirmedAt: string | null
+  interpretationSummary?: string
+  sources?: readonly Readonly<{ name: string; url?: string; sourceId?: string; publishedAt?: string }>[]
+}>
+
 export type EventWorkRecord = Readonly<{
   eventKey: string
   handoffId: string
@@ -70,6 +88,26 @@ export type EventWorkRecord = Readonly<{
   reason?: string
   fact?: string
   gaps?: readonly string[]
+  /** 申猴交接带的丑牛 releaseKey（校验通过才有值）。 */
+  relatedReleaseKey?: string
+  /** 归并到本事件工作的申猴别名键（`monkey:<handoffId>`）。 */
+  aliasKeys?: readonly string[]
+  /** `relatedReleaseKey` 有值但校验不过时的具名原因。 */
+  relatedReleaseRejected?: EventWorkRelatedReleaseRejected
+  /** 申猴事实引用：并入规范 `bull:` 事件工作后仍能读出原始交接。 */
+  monkeyHandoff?: EventWorkMonkeyHandoffRef
+  /** 已归并到另一条规范事件工作（不再活动，队列 / 相位扫描不读）。 */
+  mergedInto?: string
+}>
+
+/** 跨源同题别名（§10.1）：`monkey:<handoffId>` → `bull:<releaseKey>`，永久保留。 */
+export type EventTradeEventKeyAlias = Readonly<{
+  aliasKey: string
+  canonicalEventKey: string
+  handoffId: string
+  releaseKey: string
+  createdAt: string
+  source: 'intelligence-handoff'
 }>
 
 export type EventTradeQueueItem = EventWorkRecord

@@ -138,4 +138,79 @@ describe('event-trade SQLite store', () => {
     expect(migrated.listEventWorks()).toHaveLength(1)
     expect(migrated.getEventWork('monkey:story:nvda-ceo')?.updatedAt).toBe('2026-12-24T01:05:00.000Z')
   })
+
+  it('v3 旧库原地迁移到 v4：旧事件工作 / 相位记录 / 判断保留；新别名表与执行不了表可用且幂等', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mi-event-trade-'))
+    dirs.push(dir)
+    const file = join(dir, eventTradeStorePolicy.fileName)
+    const legacy = openSqliteDatabase(file)
+    legacy.exec(`
+      create table event_trade_revisions (
+        record_id text not null, version integer not null, published_at text not null,
+        expiry_due_at text not null, payload_json text not null, primary key (record_id, version)
+      );
+      create table event_trade_reviews (
+        record_id text not null, version integer not null, attempt integer not null,
+        outcome text not null, computed_at text not null, payload_json text not null,
+        primary key (record_id, version, attempt)
+      );
+      create table event_trade_event_works (
+        event_key text not null primary key, handoff_id text not null, kind text not null,
+        status text not null, updated_at text not null, payload_json text not null
+      );
+      create table event_trade_phase_runs (
+        event_key text not null, phase text not null, requested_at text not null,
+        status text not null, event_name text not null, detail text, primary key (event_key, phase)
+      );
+    `)
+    legacy.prepare('insert into event_trade_revisions (record_id, version, published_at, expiry_due_at, payload_json) values (?, ?, ?, ?, ?)')
+      .run('zodiac-dragon:e1:btc', 1, '2026-12-24T01:00:00.000Z', '2026-12-24T03:00:00.000Z', JSON.stringify(revision('zodiac-dragon:e1:btc', 1)))
+    legacy.prepare('insert into event_trade_event_works (event_key, handoff_id, kind, status, updated_at, payload_json) values (?, ?, ?, ?, ?, ?)')
+      .run('monkey:h-1', 'h-1', 'event', 'triggered', '2026-12-24T01:00:00.000Z', JSON.stringify({
+        eventKey: 'monkey:h-1', handoffId: 'h-1', kind: 'event', status: 'triggered', title: '旧事件',
+        confirmation: 'official', confirmedAt: '2026-12-24T00:58:00.000Z', firstSeenAt: '2026-12-24T00:50:00.000Z',
+        dataCutoff: '2026-12-24T00:57:00.000Z', updatedAt: '2026-12-24T01:00:00.000Z',
+        affectedSymbols: ['NVDA'], eligibleInstruments: ['NVDA'], outOfPool: [], triggeredAt: '2026-12-24T01:00:00.000Z'
+      }))
+    legacy.prepare('insert into event_trade_phase_runs (event_key, phase, requested_at, status, event_name, detail) values (?, ?, ?, ?, ?, ?)')
+      .run('monkey:h-1', 'conclusion', '2026-12-24T01:00:01.000Z', 'requested', '旧事件', null)
+    legacy.exec('pragma user_version = 3;')
+    legacy.close()
+
+    const migrated = createEventTradeSqliteStore(file)
+    opened.push(migrated)
+    expect(migrated.readRevisions()).toHaveLength(1)
+    expect(migrated.listEventWorks()).toHaveLength(1)
+    expect(migrated.listPhaseRuns()).toHaveLength(1)
+
+    const alias = {
+      aliasKey: 'monkey:h-1', canonicalEventKey: 'bull:US.CORE_PCE.2026-11', handoffId: 'h-1',
+      releaseKey: 'US.CORE_PCE.2026-11', createdAt: '2026-12-24T01:00:00.000Z', source: 'intelligence-handoff' as const
+    }
+    expect(migrated.upsertEventKeyAlias(alias)).toBe('inserted')
+    expect(migrated.upsertEventKeyAlias({ ...alias, canonicalEventKey: 'bull:US.CPI.2026-11' })).toBe('existing')
+    expect(migrated.getEventKeyAlias('monkey:h-1')?.canonicalEventKey).toBe('bull:US.CORE_PCE.2026-11')
+    expect(migrated.listEventKeyAliases()).toHaveLength(1)
+
+    const block = {
+      blockId: 'event-trade-block:zodiac-dragon:bull:US.CORE_PCE.2026-11:btc:conclusion:run-1',
+      eventKey: 'bull:US.CORE_PCE.2026-11', recordId: 'zodiac-dragon:bull:US.CORE_PCE.2026-11:btc',
+      instrument: 'btc' as const, phase: 'conclusion' as const, attemptKey: 'run-1', plannedVersion: 1,
+      verdict: 'act' as const, judgedAt: '2026-12-24T01:00:00.000Z', publishedAt: '2026-12-24T01:00:00.000Z',
+      dataCutoff: '2026-12-24T00:59:00.000Z', runId: 'run-1', snapshot: { id: 'snap-1', sha256: 'a'.repeat(64) },
+      plannedCall: {
+        action: 'buy' as const, allocation: 'less' as const, horizon: '60m' as const,
+        stop: [{ kind: 'price' as const, instrument: 'btc' as const, comparator: 'below' as const, levelRef: '24h-low' as const }],
+        directionProbability: 61, directionProbabilityBasis: '依据', confidence: 'medium' as const,
+        confidenceBasis: '依据', basis: '依据', evidenceRefIds: ['ev-1']
+      },
+      reasons: ['price-missing' as const], priceReason: 'no-bar-at-or-before' as const,
+      createdAt: '2026-12-24T01:00:00.000Z'
+    }
+    expect(migrated.appendExecutionBlock(block)).toBe('inserted')
+    expect(migrated.appendExecutionBlock(block)).toBe('existing')
+    expect(migrated.readExecutionBlocks()).toHaveLength(1)
+    // 原因必须来自闭集
+    expect(migrated.appendExecutionBlock({ ...block, attemptKey: 'run-2', reasons: ['whatever' as never] })).toBe('unavailable')
+  })
 })

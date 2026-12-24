@@ -4,6 +4,7 @@ import type { EventHandoffRecord, LeadHandoffRecord } from '../contracts/monkeyH
 
 import { createEventTradeSqliteStore } from '../store/eventTradeStore'
 import { configureEventTradeStore } from './readModels'
+import { configureEventWatchReleaseRead } from './macroReleases'
 import {
   configureMonkeyHandoffReadPort,
   configureMonkeyHandoffStore,
@@ -60,7 +61,11 @@ function lead(overrides: Partial<LeadHandoffRecord> = {}): LeadHandoffRecord {
   }
 }
 
-function setup(pages: { events: () => EventHandoffRecord[]; leads: () => LeadHandoffRecord[] }) {
+function setup(pages: {
+  events: () => EventHandoffRecord[]
+  leads: () => LeadHandoffRecord[]
+  releases?: () => unknown[] | 'unavailable'
+}) {
   const store = createEventTradeSqliteStore(':memory:')
   configureEventTradeStore(store)
   configureMonkeyHandoffStore(store)
@@ -68,13 +73,49 @@ function setup(pages: { events: () => EventHandoffRecord[]; leads: () => LeadHan
     queryMonkeyHandoffEvents: async () => ({ items: pages.events() }),
     queryMonkeyHandoffLeads: async () => ({ items: pages.leads() })
   })
+  configureEventWatchReleaseRead({
+    queryMacroReleases: async (input) => {
+      const releases = pages.releases?.() ?? []
+      if (releases === 'unavailable') {
+        return { state: 'unavailable', failureCode: 'query-unavailable' }
+      }
+      const query = input as { from: string; to: string; asOf: string }
+      return { state: 'available', asOf: query.asOf, from: query.from, to: query.to, releases: releases as never }
+    }
+  })
   return store
+}
+
+function release(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    releaseKey: 'US.CORE_PCE.2026-11',
+    title: '美国 · 11 月核心 PCE 年率',
+    countryCode: 'US',
+    isFomc: false,
+    scheduledAt: '2026-12-24T15:30:00.000Z',
+    publishedAt: { state: 'missing' },
+    eligibility: { eligible: true, rule: 'event-watch:us-tier1-12-codes-or-fomc' },
+    primaryMeasure: { title: '核心 PCE 年率', unit: '%' },
+    measures: [],
+    branchTemplate: [],
+    threshold: null,
+    polymarketConsensus: { state: 'not-applicable' },
+    coverage: 'available',
+    sourceObservedAt: NOW,
+    asOf: NOW,
+    ...overrides
+  }
+}
+
+function withRelated(record: EventHandoffRecord, relatedReleaseKey: unknown): EventHandoffRecord {
+  return { ...record, ...(relatedReleaseKey === undefined ? {} : { relatedReleaseKey }) } as EventHandoffRecord
 }
 
 afterEach(() => {
   configureMonkeyHandoffReadPort(undefined)
   configureMonkeyHandoffStore(undefined)
   configureEventTradeStore(undefined)
+  configureEventWatchReleaseRead(undefined)
 })
 
 describe('申猴交接接收端（event / lead 分流与触发）', () => {
@@ -187,5 +228,101 @@ describe('申猴交接接收端（event / lead 分流与触发）', () => {
     const queues = queryMonkeyHandoffQueues({ asOf: NOW })
     expect(queues.state).toBe('available')
     if (queues.state === 'available') expect(queues.eventQueue).toHaveLength(1)
+  })
+
+  it('relatedReleaseKey 校验通过 → 规范键 bull:<releaseKey>、别名落库、申猴事实并入、不再出突发触发请求', async () => {
+    const store = setup({
+      events: () => [withRelated(event({ confirmedAt: '2026-12-24T15:35:00.000Z' }), 'US.CORE_PCE.2026-11')],
+      leads: () => [],
+      releases: () => [release()]
+    })
+    const view = await receiveMonkeyHandoffs({ now: NOW })
+    expect(view.state).toBe('available')
+    if (view.state !== 'available') return
+    expect(view.triggerRequests).toEqual([])
+    expect(view.eventQueue).toHaveLength(1)
+    const work = view.eventQueue[0]!
+    expect(work.eventKey).toBe('bull:US.CORE_PCE.2026-11')
+    expect(work.status).toBe('event-received')
+    expect(work.relatedReleaseKey).toBe('US.CORE_PCE.2026-11')
+    expect(work.aliasKeys).toEqual(['monkey:h-nvda'])
+    expect(work.monkeyHandoff?.handoffId).toBe('h-nvda')
+    expect(store.getEventKeyAlias('monkey:h-nvda')).toMatchObject({
+      canonicalEventKey: 'bull:US.CORE_PCE.2026-11',
+      releaseKey: 'US.CORE_PCE.2026-11',
+      source: 'intelligence-handoff'
+    })
+    expect(store.listEventWorks()?.filter((item) => item.mergedInto === undefined)).toHaveLength(1)
+    // 再读一次：别名命中，不重复写别名、不重复出工作、不触发
+    const again = await receiveMonkeyHandoffs({ now: '2026-12-24T15:40:00.000Z' })
+    expect(again.state === 'available' && again.triggerRequests).toEqual([])
+    expect(store.listEventKeyAliases()).toHaveLength(1)
+    expect(store.listEventWorks()?.filter((item) => item.mergedInto === undefined)).toHaveLength(1)
+  })
+
+  it('relatedReleaseKey 校验不过（不存在 / 非 eligible / 读口不可用 / 非法值）→ 回退 monkey: 键并记具名原因', async () => {
+    const cases: readonly Readonly<{ key: unknown; releases: unknown[] | 'unavailable'; reason: string }>[] = [
+      { key: 'US.CPI.NOPE', releases: [release()], reason: 'release-not-found' },
+      { key: 'US.RETAIL.2026-11', releases: [release({ releaseKey: 'US.RETAIL.2026-11', eligibility: { eligible: false } })], reason: 'release-not-eligible' },
+      { key: 'US.CORE_PCE.2026-11', releases: 'unavailable', reason: 'release-read-unavailable' },
+      { key: '', releases: [release()], reason: 'release-key-invalid' },
+      { key: 123, releases: [release()], reason: 'release-key-invalid' }
+    ]
+    for (const testCase of cases) {
+      const store = setup({
+        events: () => [withRelated(event({ confirmedAt: '2026-12-24T15:35:00.000Z' }), testCase.key)],
+        leads: () => [],
+        releases: () => testCase.releases
+      })
+      const view = await receiveMonkeyHandoffs({ now: NOW })
+      expect(view.state).toBe('available')
+      if (view.state !== 'available') return
+      expect(view.triggerRequests.map((request) => request.eventKey)).toEqual(['monkey:h-nvda'])
+      expect(view.eventQueue[0]!.eventKey).toBe('monkey:h-nvda')
+      expect(view.eventQueue[0]!.relatedReleaseRejected).toBe(testCase.reason)
+      expect(store.getEventKeyAlias('monkey:h-nvda')).toBeUndefined()
+    }
+  })
+
+  it('已落库的猴子事件工作收到关联键后幂等归并到 bull:（不保留两条活动工作、同一事件只一条）', async () => {
+    let current = [event({ confirmedAt: '2026-12-24T15:35:00.000Z' })]
+    const store = setup({
+      events: () => current,
+      leads: () => [],
+      releases: () => [release()]
+    })
+    const first = await receiveMonkeyHandoffs({ now: NOW })
+    expect(first.state === 'available' && first.eventQueue[0]!.eventKey).toBe('monkey:h-nvda')
+    // 后一次交接带了校验通过的关联键 → 归并到 bull:
+    current = [withRelated(event({ confirmedAt: '2026-12-24T15:35:00.000Z', revision: 2 }), 'US.CORE_PCE.2026-11')]
+    const second = await receiveMonkeyHandoffs({ now: '2026-12-24T15:50:00.000Z' })
+    expect(second.state).toBe('available')
+    if (second.state !== 'available') return
+    expect(second.triggerRequests).toEqual([])
+    expect(second.eventQueue).toHaveLength(1)
+    expect(second.eventQueue[0]!.eventKey).toBe('bull:US.CORE_PCE.2026-11')
+    expect(second.eventQueue[0]!.status).toBe('triggered')
+    expect(second.eventQueue[0]!.triggeredAt).toBe(NOW)
+    const all = store.listEventWorks() ?? []
+    expect(all.filter((item) => item.mergedInto === undefined)).toHaveLength(1)
+    expect(all.find((item) => item.eventKey === 'monkey:h-nvda')?.mergedInto).toBe('bull:US.CORE_PCE.2026-11')
+    // 再读同样数据：仍只有一条活动工作
+    const third = await receiveMonkeyHandoffs({ now: '2026-12-24T16:00:00.000Z' })
+    expect(third.state === 'available' && third.eventQueue).toHaveLength(1)
+    expect(store.listEventWorks()?.filter((item) => item.mergedInto === undefined)).toHaveLength(1)
+  })
+
+  it('lead 带 relatedReleaseKey 不采用（不带别名、不归到 bull:）', async () => {
+    const store = setup({
+      events: () => [],
+      leads: () => [withRelated(lead() as unknown as EventHandoffRecord, 'US.CORE_PCE.2026-11') as unknown as LeadHandoffRecord],
+      releases: () => [release()]
+    })
+    const view = await receiveMonkeyHandoffs({ now: NOW })
+    expect(view.state).toBe('available')
+    if (view.state !== 'available') return
+    expect(view.leadQueue).toHaveLength(1)
+    expect(view.leadQueue[0]!.eventKey).toBe('monkey:lead-news')
+    expect(store.getEventKeyAlias('monkey:lead-news')).toBeUndefined()
   })
 })

@@ -6,6 +6,7 @@ import { configureInstrumentPriceReads } from './instrumentPriceReader'
 import { configureEventTradeStore } from './readModels'
 import { createEventTradeSqliteStore } from '../store/eventTradeStore'
 import { publishEventTradeRevisions, type PublishEventTradeInput } from './publishEventTrade'
+import { queryEventTradeExecutionBlocks } from './executionBlocks'
 
 const PUBLISHED_AT = '2026-12-24T15:15:00.000Z'
 const call = {
@@ -135,5 +136,55 @@ describe('事件交易发布路径（冻结 revision）', () => {
     })
     const notWired = await publishEventTradeRevisions(input({ calls: [{ ...call, instrument: 'btc' }] }))
     expect(notWired.state === 'completed' && notWired.outcomes[0]).toEqual({ instrument: 'btc', state: 'not-judged', reason: 'not-wired' })
+  })
+
+  it('判断要做、执行不了：客观失败（休市 / 同源价缺 / 形状不合 / 池外）留可读记录，不改写 verdict、不落纸面', async () => {
+    const store = setup(async (at) => ({
+      ok: false,
+      reason: at.priceBasis.symbol === 'NVDA' ? 'session-closed' : 'bar-too-old'
+    }))
+    const result = await publishEventTradeRevisions(input({
+      calls: [
+        call,
+        { ...call, instrument: 'btc', directionProbability: 55 },
+        { ...call, instrument: 'AAPL', directionProbability: 120 },
+        { ...call, instrument: 'DOGE' as unknown as typeof call.instrument }
+      ]
+    }))
+    expect(result.state).toBe('completed')
+    expect(store.readRevisions()).toEqual([])
+    expect(store.readExecutionBlocks()).toHaveLength(4)
+    const blocks = store.readExecutionBlocks()!
+    expect(blocks.find((block) => block.instrument === 'NVDA')).toMatchObject({
+      eventKey: 'monkey:story:nvda-ceo',
+      recordId: 'zodiac-dragon:monkey:story:nvda-ceo:NVDA',
+      phase: 'conclusion',
+      attemptKey: 'run-1',
+      plannedVersion: 1,
+      verdict: 'act',
+      reasons: ['session-closed']
+    })
+    expect(blocks.find((block) => block.instrument === 'btc')).toMatchObject({
+      reasons: ['price-missing'], priceReason: 'bar-too-old'
+    })
+    expect(blocks.find((block) => block.instrument === 'NVDA')!.plannedCall).toMatchObject({
+      action: 'buy', allocation: 'less', directionProbability: 61, basis: '依据', evidenceRefIds: ['e1']
+    })
+    expect(blocks.find((block) => block.instrument === 'AAPL')).toMatchObject({ reasons: ['invalid-call-shape'], plannedVersion: 1 })
+    expect(blocks.find((block) => (block.instrument as string) === 'DOGE')).toMatchObject({ reasons: ['instrument-out-of-pool'] })
+    // 读口：按 eventKey / recordId / since 过滤；读不到（未接线 / 未传）是 unavailable 不是空态
+    const view = queryEventTradeExecutionBlocks({ eventKey: 'monkey:story:nvda-ceo', asOf: PUBLISHED_AT })
+    expect(view.state).toBe('available')
+    if (view.state === 'available') expect(view.blocks).toHaveLength(4)
+    expect(queryEventTradeExecutionBlocks({ recordId: 'zodiac-dragon:monkey:story:nvda-ceo:btc', asOf: PUBLISHED_AT }))
+      .toMatchObject({ state: 'available', blocks: [{ reasons: ['price-missing'], priceReason: 'bar-too-old' }] })
+    expect(queryEventTradeExecutionBlocks({ since: '2026-12-25T00:00:00.000Z', asOf: PUBLISHED_AT })).toMatchObject({ state: 'empty' })
+    // 同一 attemptKey 重跑：幂等不新增
+    await publishEventTradeRevisions(input({
+      calls: [call]
+    }))
+    expect(store.readExecutionBlocks()).toHaveLength(4)
+    configureEventTradeStore(undefined)
+    expect(queryEventTradeExecutionBlocks({})).toEqual({ state: 'unavailable', reason: 'not-wired' })
   })
 })

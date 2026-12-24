@@ -10,16 +10,21 @@ import type {
   EventTradeAction,
   EventTradeAllocation,
   EventTradeConfidence,
+  EventTradeExecutionBlock,
+  EventTradeExecutionBlockPlannedCall,
   EventTradeInstrumentKind,
   EventTradeRevision,
+  ExecutionBlockReason,
   MarketImplied
 } from '../contracts/eventTradeRecords'
 import type { EventTradeAssetConfig, EventTradeInstrument } from '../contracts/assetConfig'
 import { normalizeEventTradeAssetConfig } from '../contracts/assetConfig'
 import type { TradeCondition } from '../contracts/tradeCondition'
+import type { PriceFailureReason } from '@capabilities/shared-contracts'
 import { priceBasisFor } from './assetConfig'
 import { readInstrumentPriceAt } from './instrumentPriceReader'
 import { configuredEventTradeStore } from './readModels'
+import { notifyEventTradeConclusionPublished } from '../notifications/eventTradeNotifier'
 
 const TOLERANCE_MS = 5 * 60_000
 const WINDOW_MS = 60 * 60_000
@@ -54,6 +59,10 @@ export type PublishEventTradeInput = Readonly<{
   assetConfig?: EventTradeAssetConfig | unknown
   /** 'initial'（默认，幂等：已有判断不再落）/ 'manual'（窗口内手动重跑另起 version）。 */
   mode?: 'initial' | 'manual'
+  /** 判断阶段：结论（默认）/ 等确认触发后的执行（同一发布路径，block 相位不同）。 */
+  phase?: 'conclusion' | 'wait-trigger'
+  /** 本次尝试的幂等键（缺省 runId）：执行不了记录按 (recordId, phase, attemptKey) 幂等。 */
+  attemptKey?: string
 }>
 
 export type PublishInstrumentOutcome =
@@ -86,6 +95,63 @@ function validCall(call: EventTradeCallDraftItem): string | undefined {
   return undefined
 }
 
+/** 价格失败码 → 执行不了原因（多因闭集，§10.2）：休市 / 时段未知 / 跨休市 / 池外 / 同源价缺。 */
+function blockReasonOfPriceFailure(reason: PriceFailureReason): Readonly<{ reasons: readonly ExecutionBlockReason[]; priceReason?: PriceFailureReason }> {
+  if (reason === 'session-closed' || reason === 'quote-closed' || reason === 'quote-pre-session') {
+    return { reasons: ['session-closed'] }
+  }
+  if (reason === 'session-unknown') return { reasons: ['session-unknown'] }
+  if (reason === 'window-crosses-close') return { reasons: ['window-crosses-close'] }
+  if (reason === 'symbol-not-in-pool' || reason === 'instrument-unsupported') return { reasons: ['instrument-out-of-pool'] }
+  return { reasons: ['price-missing'], priceReason: reason }
+}
+
+function plannedCallOf(call: EventTradeCallDraftItem): EventTradeExecutionBlockPlannedCall {
+  // 保留模型原样交的 act call（坏字段也保留，不改写成 pass）。
+  return Object.freeze({
+    action: call.action,
+    allocation: call.allocation,
+    horizon: call.horizon,
+    stop: Array.isArray(call.stop) ? call.stop : [],
+    directionProbability: call.directionProbability,
+    directionProbabilityBasis: call.directionProbabilityBasis,
+    confidence: call.confidence,
+    confidenceBasis: call.confidenceBasis,
+    basis: call.basis,
+    evidenceRefIds: Array.isArray(call.evidenceRefIds) ? call.evidenceRefIds : []
+  })
+}
+
+function executionBlockOf(
+  input: PublishEventTradeInput,
+  call: EventTradeCallDraftItem,
+  plannedVersion: number,
+  details: Readonly<{ reasons: readonly ExecutionBlockReason[]; priceReason?: PriceFailureReason }>
+): EventTradeExecutionBlock {
+  const phase = input.phase ?? 'conclusion'
+  const attemptKey = input.attemptKey ?? input.runId
+  const recordId = `zodiac-dragon:${input.eventKey}:${call.instrument}`
+  return Object.freeze({
+    blockId: `event-trade-block:${recordId}:${phase}:${attemptKey}`,
+    eventKey: input.eventKey,
+    recordId,
+    instrument: call.instrument,
+    phase,
+    attemptKey,
+    plannedVersion,
+    verdict: 'act',
+    judgedAt: input.publishedAt,
+    publishedAt: input.publishedAt,
+    dataCutoff: input.dataCutoff,
+    runId: input.runId,
+    snapshot: input.snapshot,
+    plannedCall: plannedCallOf(call),
+    reasons: Object.freeze([...details.reasons]),
+    ...(details.priceReason === undefined ? {} : { priceReason: details.priceReason }),
+    createdAt: input.publishedAt
+  })
+}
+
 export async function publishEventTradeRevisions(input: PublishEventTradeInput): Promise<PublishEventTradeResult> {
   if (!Number.isFinite(Date.parse(input.publishedAt)) || !Number.isFinite(Date.parse(input.dataCutoff))) {
     return { state: 'unavailable', reason: 'invalid-timestamp' }
@@ -105,22 +171,29 @@ export async function publishEventTradeRevisions(input: PublishEventTradeInput):
       continue
     }
     seen.add(call.instrument)
+    const recordId = `zodiac-dragon:${input.eventKey}:${call.instrument}`
+    const versions = existingRevisions
+      .filter((revision) => revision.recordId === recordId)
+      .map((revision) => revision.version)
+    const latestVersion = versions.length === 0 ? 0 : Math.max(...versions)
+    const plannedVersion = latestVersion + 1
+    // 客观执行不了：留一条「判断要做、执行不了」记录（不改写模型结论、不落纸面 / 命中率 / 不推送）。
+    const recordBlock = (details: Readonly<{ reasons: readonly ExecutionBlockReason[]; priceReason?: PriceFailureReason }>): void => {
+      store.appendExecutionBlock(executionBlockOf(input, call, plannedVersion, details))
+    }
     const rejection = validCall(call)
     if (rejection !== undefined) {
+      recordBlock({ reasons: ['invalid-call-shape'] })
       outcomes.push(Object.freeze({ instrument: call.instrument, state: 'rejected', reason: rejection }))
       continue
     }
     const priceBasis = priceBasisFor(call.instrument, config)
     const instrumentKind = instrumentKindOf(priceBasis)
     if (priceBasis === undefined || instrumentKind === undefined) {
+      recordBlock({ reasons: ['instrument-out-of-pool'] })
       outcomes.push(Object.freeze({ instrument: call.instrument, state: 'rejected', reason: 'symbol-not-in-pool' }))
       continue
     }
-    const recordId = `zodiac-dragon:${input.eventKey}:${call.instrument}`
-    const versions = existingRevisions
-      .filter((revision) => revision.recordId === recordId)
-      .map((revision) => revision.version)
-    const latestVersion = versions.length === 0 ? 0 : Math.max(...versions)
     if (latestVersion > 0 && (input.mode ?? 'initial') === 'initial') {
       outcomes.push(Object.freeze({ instrument: call.instrument, state: 'existing', recordId, version: latestVersion }))
       continue
@@ -133,10 +206,12 @@ export async function publishEventTradeRevisions(input: PublishEventTradeInput):
       windowMs: WINDOW_MS
     })
     if (!reading.ok) {
+      recordBlock(blockReasonOfPriceFailure(reading.reason))
       outcomes.push(Object.freeze({ instrument: call.instrument, state: 'not-judged', reason: reading.reason }))
       continue
     }
     if (priceBasis.market === 'us-equity' && reading.session === 'continuous') {
+      recordBlock({ reasons: ['session-unknown'] })
       outcomes.push(Object.freeze({ instrument: call.instrument, state: 'not-judged', reason: 'session-unknown' }))
       continue
     }
@@ -174,9 +249,14 @@ export async function publishEventTradeRevisions(input: PublishEventTradeInput):
       marketImplied
     })
     const written = store.appendRevision(revision)
-    outcomes.push(written === 'unavailable'
-      ? Object.freeze({ instrument: call.instrument, state: 'rejected', reason: 'store-write-failed' })
-      : Object.freeze({ instrument: call.instrument, state: 'published', recordId, version }))
+    if (written === 'unavailable') {
+      recordBlock({ reasons: ['store-write-failed'] })
+      outcomes.push(Object.freeze({ instrument: call.instrument, state: 'rejected', reason: 'store-write-failed' }))
+      continue
+    }
+    // 新 revision 落成即发通知（仅 act / wait 触发后的判断走到这里；pass / 失败 / 执行不了不推）。
+    if (written === 'inserted') await notifyEventTradeConclusionPublished({ revision })
+    outcomes.push(Object.freeze({ instrument: call.instrument, state: 'published', recordId, version }))
   }
 
   return { state: 'completed', outcomes: Object.freeze(outcomes) }

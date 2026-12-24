@@ -13,7 +13,6 @@
  * 未装配 / 读口不可用 → `unavailable`，下一拍重试，不造数据。
  */
 import { currentPlatformAnalysisRuntime } from '@platform/desktop/main/analysisRuntimeAssembly'
-import { usEquitySymbols } from '@capabilities/market-watch'
 
 import type { EventTradeInstrument } from '../contracts/assetConfig'
 import {
@@ -117,6 +116,19 @@ function inWindow(nowMs: number, dueMs: number, endMs: number): boolean {
   return nowMs >= dueMs && nowMs < endMs
 }
 
+/** 别名事件（monkey:）是否已出过结论（相位请求或已发布 revision）：是则日程不再重复出结论。 */
+function aliasedEventAlreadyConcluded(
+  store: NonNullable<ReturnType<typeof configuredEventTradeStore>>,
+  aliases: readonly Readonly<{ aliasKey: string; canonicalEventKey: string }>[],
+  canonicalEventKey: string
+): boolean {
+  const relevant = aliases.filter((alias) => alias.canonicalEventKey === canonicalEventKey)
+  if (relevant.length === 0) return false
+  const revisions = store.readRevisions() ?? []
+  return relevant.some((alias) => store.getPhaseRun(alias.aliasKey, 'conclusion') !== undefined
+    || revisions.some((revision) => revision.recordId.startsWith(`zodiac-dragon:${alias.aliasKey}:`)))
+}
+
 /** 找当前到点且尚未请求过的相位（不写库，只读）。 */
 export async function listDueEventTradeWork(now: string): Promise<readonly EventTradeWorkRequest[]> {
   const store = configuredEventTradeStore()
@@ -132,9 +144,14 @@ export async function listDueEventTradeWork(now: string): Promise<readonly Event
   }
 
   // 申猴确认事件：触发即结论，结论 +60m 到期复盘。
+  // 已归并到丑牛日程（别名映射到 bull: 或有 mergedInto）的不走突发相位，由日程相位只跑一次。
+  const aliases = store.listEventKeyAliases() ?? []
   const works = store.listEventWorks() ?? []
   for (const work of works) {
     if (work.kind !== 'event' || work.status !== 'triggered' || work.triggeredAt === undefined) continue
+    if (work.mergedInto !== undefined || !work.eventKey.startsWith('monkey:')) continue
+    if (aliases.some((alias) => alias.aliasKey === work.eventKey)) continue
+    if (store.getEventKeyAlias(work.eventKey) !== undefined) continue
     const triggerMs = Date.parse(work.triggeredAt)
     if (!Number.isFinite(triggerMs)) continue
     const eventSourceType = 'sudden' as const
@@ -154,6 +171,8 @@ export async function listDueEventTradeWork(now: string): Promise<readonly Event
     for (const row of releases.releases) {
       if (!row.eligibility.eligible) continue
       const eventKey = `bull:${row.releaseKey}`
+      // 同一事件已由申猴别名跑出过结论（历史突发结论）：日程相位不再重复出新结论。
+      if (aliasedEventAlreadyConcluded(store, aliases, eventKey)) continue
       const eventName = row.title
       const instruments: readonly EventTradeInstrument[] = ['btc', 'eth', 'QQQ', 'SPY']
       if (row.scheduledAt !== undefined) {
@@ -208,12 +227,6 @@ export async function runEventTradeWorkSweep(input: Readonly<{ now: string; runt
   return { state: 'completed', requests, queued }
 }
 
-const POOL: readonly string[] = ['btc', 'eth', ...usEquitySymbols]
-
-function isPoolInstrument(value: unknown): value is EventTradeInstrument {
-  return typeof value === 'string' && POOL.includes(value)
-}
-
 type CallLike = Readonly<{
   instrument?: unknown
   action?: unknown
@@ -228,30 +241,28 @@ type CallLike = Readonly<{
   evidenceRefIds?: unknown
 }>
 
+/**
+ * 结论摘要里的 call 原样送进发布路径（不改写 / 不提前丢弃）：形状不合或标的池外的 call 由发布路径
+ * 写一条「判断要做、执行不了」留痕（§10.2），不得在这里静默消失。
+ */
 function asPublishCall(value: unknown): EventTradeCallDraftItem | undefined {
   if (value === null || typeof value !== 'object') return undefined
   const call = value as CallLike
-  if (!isPoolInstrument(call.instrument)) return undefined
-  if (call.action !== 'buy' && call.action !== 'sell') return undefined
-  if (call.allocation !== 'less' && call.allocation !== 'normal' && call.allocation !== 'more') return undefined
-  if (call.horizon !== '60m') return undefined
-  if (!Array.isArray(call.stop) || call.stop.length < 1 || call.stop.length > 3) return undefined
-  if (typeof call.directionProbability !== 'number' || typeof call.directionProbabilityBasis !== 'string') return undefined
-  if (call.confidence !== 'high' && call.confidence !== 'medium' && call.confidence !== 'low') return undefined
-  if (typeof call.confidenceBasis !== 'string' || typeof call.basis !== 'string') return undefined
-  if (!Array.isArray(call.evidenceRefIds) || !call.evidenceRefIds.every((id) => typeof id === 'string')) return undefined
+  if (typeof call.instrument !== 'string' || call.instrument.length === 0) return undefined
+  const stop = Array.isArray(call.stop) ? call.stop : []
+  const evidenceRefIds = Array.isArray(call.evidenceRefIds) ? call.evidenceRefIds.filter((id): id is string => typeof id === 'string') : []
   return Object.freeze({
-    instrument: call.instrument,
-    action: call.action,
-    allocation: call.allocation,
+    instrument: call.instrument as EventTradeInstrument,
+    action: call.action as EventTradeCallDraftItem['action'],
+    allocation: call.allocation as EventTradeCallDraftItem['allocation'],
     horizon: '60m',
-    stop: call.stop as EventTradeCallDraftItem['stop'],
-    directionProbability: call.directionProbability,
-    directionProbabilityBasis: call.directionProbabilityBasis,
-    confidence: call.confidence,
-    confidenceBasis: call.confidenceBasis,
-    basis: call.basis,
-    evidenceRefIds: call.evidenceRefIds as readonly string[]
+    stop: stop as EventTradeCallDraftItem['stop'],
+    directionProbability: typeof call.directionProbability === 'number' ? call.directionProbability : Number.NaN,
+    directionProbabilityBasis: typeof call.directionProbabilityBasis === 'string' ? call.directionProbabilityBasis : '',
+    confidence: call.confidence as EventTradeCallDraftItem['confidence'],
+    confidenceBasis: typeof call.confidenceBasis === 'string' ? call.confidenceBasis : '',
+    basis: typeof call.basis === 'string' ? call.basis : '',
+    evidenceRefIds
   })
 }
 
@@ -300,7 +311,8 @@ export async function publishCompletedEventTradeConclusions(input: Readonly<{ no
       runId: run.id ?? entry.analysisRunId,
       snapshot: { id: run.snapshotId, sha256: run.snapshotHash },
       why: typeof call.why === 'string' ? call.why : '',
-      calls
+      calls,
+      attemptKey: run.id ?? entry.analysisRunId
     })
     if (result.state === 'completed') {
       published += result.outcomes.filter((outcome) => outcome.state === 'published').length

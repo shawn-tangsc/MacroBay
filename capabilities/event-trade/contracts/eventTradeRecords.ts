@@ -4,7 +4,7 @@
  * 已发布的 revision 只冻结发布时事实；止损触发、到期价、核对结果各自 append-only，
  * 状态 / outcome / Brier 由读侧一处派生。
  */
-import type { PriceBasis } from '@capabilities/shared-contracts'
+import type { PriceBasis, PriceFailureReason } from '@capabilities/shared-contracts'
 import type { EventTradeInstrument } from './assetConfig'
 import type { TradeCondition } from './tradeCondition'
 
@@ -113,4 +113,58 @@ export type EventTradeRecordsView =
 
 export type EventTradeDetailView =
   | Readonly<{ state: 'available'; phase: 'open' | 'closed'; revision: EventTradeRevision; review?: EventTradeReviewRecord; brier?: number }>
+  | Readonly<{ state: 'unavailable'; reason: string }>
+
+/** 「判断要做、执行不了」原因闭集（技术契约 §10.2）。 */
+export const EXECUTION_BLOCK_REASONS = Object.freeze([
+  'price-missing',
+  'session-closed',
+  'session-unknown',
+  'window-crosses-close',
+  'instrument-out-of-pool',
+  'invalid-call-shape',
+  'store-write-failed'
+] as const)
+export type ExecutionBlockReason = (typeof EXECUTION_BLOCK_REASONS)[number]
+
+export type EventTradeExecutionBlockPlannedCall = Readonly<{
+  action: EventTradeAction
+  allocation: EventTradeAllocation
+  horizon: '60m'
+  stop: readonly TradeCondition[]
+  directionProbability: number
+  directionProbabilityBasis: string
+  confidence: EventTradeConfidence
+  confidenceBasis: string
+  basis: string
+  evidenceRefIds: readonly string[]
+}>
+
+/**
+ * 一行 = 一条「判断要做、执行不了」的标的级记录（append-only，永久保留）。
+ * 不写 event_trade_revisions / event_trade_reviews：不记纸面、不进命中率、不推送。
+ */
+export type EventTradeExecutionBlock = Readonly<{
+  blockId: string
+  eventKey: string
+  recordId: string
+  instrument: EventTradeInstrument
+  phase: 'conclusion' | 'wait-trigger'
+  attemptKey: string
+  plannedVersion: number
+  verdict: 'act'
+  judgedAt: string
+  publishedAt: string
+  dataCutoff: string
+  runId: string
+  snapshot: Readonly<{ id: string; sha256: string }>
+  plannedCall: EventTradeExecutionBlockPlannedCall
+  reasons: readonly ExecutionBlockReason[]
+  priceReason?: PriceFailureReason
+  createdAt: string
+}>
+
+export type EventTradeExecutionBlocksView =
+  | Readonly<{ state: 'available'; asOf: string; blocks: readonly EventTradeExecutionBlock[] }>
+  | Readonly<{ state: 'empty'; asOf: string }>
   | Readonly<{ state: 'unavailable'; reason: string }>

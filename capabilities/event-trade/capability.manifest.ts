@@ -7,6 +7,9 @@
  */
 import { EVENT_TRADE_PUBLIC_QUERY_METHODS } from './contracts/publicQueryMethods'
 import { EVENT_TRADE_WORK_SWEEP_JOB_ID } from './contracts/eventTradePhases'
+import { eventTradeNotificationEvents } from './notifications/events'
+
+export { eventTradeNotificationEvents } from './notifications/events'
 
 export const eventTradeCapabilityManifest = Object.freeze({
   id: 'event-trade',
@@ -28,6 +31,8 @@ export const eventTradeCapabilityManifest = Object.freeze({
   }),
   /** 60s 触发相位扫描（T−6h / +15m / +75m）与结论发布；不调模型（分析运行由平台 analysis-run 负责）。 */
   jobs: Object.freeze([Object.freeze({ id: EVENT_TRADE_WORK_SWEEP_JOB_ID })]),
+  /** 五类通知（§5 / §10.3）：各开关独立、默认开；实际投递按平台批准表与读者开关。 */
+  notifications: Object.freeze({ events: eventTradeNotificationEvents }),
   ipc: Object.freeze([
     Object.freeze({
       module: './ipc/registerEventTradeIpc.ts',

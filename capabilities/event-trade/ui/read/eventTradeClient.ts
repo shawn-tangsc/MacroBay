@@ -8,6 +8,7 @@ import { EVENT_TRADE_PUBLIC_QUERY_METHODS } from '../../contracts/publicQueryMet
 import type {
   CurrentEventTradesView,
   EventTradeDetailView,
+  EventTradeExecutionBlocksView,
   EventTradeRecordsView,
   HomeEventTradeConclusionCard
 } from '../../contracts/eventTradeRecords'
@@ -89,6 +90,15 @@ export function createEventTradeClient(invoke: Invoke = invokeRegisteredMethod) 
         input,
         ['available', 'empty', 'unavailable'],
         unavailable as MonkeyHandoffQueuesView
+      )
+    },
+    /** 「判断要做、执行不了」记录（不是建议；读不到是 unavailable，不是空态）。 */
+    queryExecutionBlocks(input: Readonly<{ eventKey?: string; recordId?: string; since?: string; limit?: number; asOf?: string }> = {}): Promise<EventTradeExecutionBlocksView> {
+      return call(
+        EVENT_TRADE_PUBLIC_QUERY_METHODS.queryEventTradeExecutionBlocks,
+        input,
+        ['available', 'empty', 'unavailable'],
+        unavailable as EventTradeExecutionBlocksView
       )
     }
   }

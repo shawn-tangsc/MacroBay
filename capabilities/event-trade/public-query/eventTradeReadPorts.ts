@@ -9,6 +9,7 @@ import { queryDxyHistory } from '../application/dxyHistory'
 import { queryMacroReleases } from '../application/macroReleases'
 import { queryMonkeyHandoffQueues, receiveMonkeyHandoffs } from '../application/monkeyHandoffReceiver'
 import { publishEventTradeRevisions } from '../application/publishEventTrade'
+import { queryEventTradeExecutionBlocks } from '../application/executionBlocks'
 import { readInstrumentPriceAt, readLiveInstrumentPrice } from '../application/instrumentPriceReader'
 import {
   queryCurrentEventTrades,
@@ -32,5 +33,6 @@ export const eventTradeReadPorts = Object.freeze({
   queryMacroReleases,
   queryMonkeyHandoffQueues,
   receiveMonkeyHandoffs,
-  publishEventTradeRevisions
+  publishEventTradeRevisions,
+  queryEventTradeExecutionBlocks
 })

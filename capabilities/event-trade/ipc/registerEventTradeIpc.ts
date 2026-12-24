@@ -13,6 +13,7 @@ import {
 import { queryDxyHistory } from '../application/dxyHistory'
 import { queryMacroReleases } from '../application/macroReleases'
 import { queryMonkeyHandoffQueues } from '../application/monkeyHandoffReceiver'
+import { queryEventTradeExecutionBlocks } from '../application/executionBlocks'
 import { isMacroReleaseQuery } from '@capabilities/event-watch/browser'
 import { EVENT_TRADE_PUBLIC_QUERY_METHODS } from '../contracts/publicQueryMethods'
 
@@ -70,6 +71,23 @@ export function registerEventTradeIpc(productId: string, register: ProductIpcReg
     if (input === undefined) return queryMonkeyHandoffQueues()
     if (input.asOf !== undefined && typeof input.asOf !== 'string') return { state: 'unavailable', reason: 'invalid-request' }
     return queryMonkeyHandoffQueues(input.asOf === undefined ? {} : { asOf: input.asOf })
+  })
+  register(productId, EVENT_TRADE_PUBLIC_QUERY_METHODS.queryEventTradeExecutionBlocks, payload => {
+    const input = payloadOf(payload) ?? {}
+    if (input.eventKey !== undefined && typeof input.eventKey !== 'string') return { state: 'unavailable', reason: 'invalid-request' }
+    if (input.recordId !== undefined && typeof input.recordId !== 'string') return { state: 'unavailable', reason: 'invalid-request' }
+    if (input.since !== undefined && typeof input.since !== 'string') return { state: 'unavailable', reason: 'invalid-request' }
+    if (input.limit !== undefined && (typeof input.limit !== 'number' || !Number.isInteger(input.limit))) {
+      return { state: 'unavailable', reason: 'invalid-request' }
+    }
+    if (input.asOf !== undefined && typeof input.asOf !== 'string') return { state: 'unavailable', reason: 'invalid-request' }
+    return queryEventTradeExecutionBlocks({
+      ...(input.eventKey === undefined ? {} : { eventKey: input.eventKey }),
+      ...(input.recordId === undefined ? {} : { recordId: input.recordId }),
+      ...(input.since === undefined ? {} : { since: input.since }),
+      ...(input.limit === undefined ? {} : { limit: input.limit }),
+      ...(input.asOf === undefined ? {} : { asOf: input.asOf })
+    })
   })
 
 }

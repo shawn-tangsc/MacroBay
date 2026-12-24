@@ -186,4 +186,29 @@ describe('事件交易相位触发与结论发布', () => {
     expect(again.published).toBe(0)
     expect(store.readRevisions()).toHaveLength(1)
   })
+
+  it('跨源同题归并后：bull: 事件工作不走突发相位；别名事件已出过结论时日程不再重复出结论', async () => {
+    const store = setup([release({
+      releaseKey: 'US.CORE_PCE.2026-11',
+      scheduledAt: '2026-12-24T11:30:00.000Z',
+      publishedAt: { state: 'present', value: '2026-12-24T11:40:00.000Z', origin: 'source' }
+    })], [
+      work({
+        eventKey: 'bull:US.CORE_PCE.2026-11', status: 'triggered', triggeredAt: '2026-12-24T11:45:00.000Z',
+        eligibleInstruments: ['NVDA'], relatedReleaseKey: 'US.CORE_PCE.2026-11', aliasKeys: ['monkey:h-1']
+      })
+    ])
+    store.upsertEventKeyAlias({
+      aliasKey: 'monkey:h-1', canonicalEventKey: 'bull:US.CORE_PCE.2026-11', handoffId: 'h-1',
+      releaseKey: 'US.CORE_PCE.2026-11', createdAt: '2026-12-24T11:45:00.000Z', source: 'intelligence-handoff'
+    })
+    // 未跑过结论：日程照常入队一次，bull: 工作不会被当突发再触发一次
+    const first = await listDueEventTradeWork(NOW)
+    expect(first.map((request) => `${request.eventKey}:${request.phase}`)).toEqual(['bull:US.CORE_PCE.2026-11:conclusion'])
+    // 别名 monkey: 已请求过 conclusion → 日程不再重复出新结论
+    store.recordPhaseRun({
+      eventKey: 'monkey:h-1', phase: 'conclusion', requestedAt: '2026-12-24T11:45:05.000Z', status: 'requested', eventName: '申猴同题结论'
+    })
+    expect(await listDueEventTradeWork(NOW)).toEqual([])
+  })
 })

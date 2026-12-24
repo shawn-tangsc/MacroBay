@@ -27,11 +27,12 @@ import {
   runEventTradeWorkSweep
 } from '../application/eventTradeTriggers'
 import { configureEventTradeStore } from '../application/readModels'
+import { configureEventTradeNotifications } from '../notifications/eventTradeNotifier'
 import { registerEventTradeIpc } from '../ipc/registerEventTradeIpc'
 import { createEventTradeSqliteStore, eventTradeStorePolicy, type EventTradeStore } from '../store/eventTradeStore'
 
 export type EventTradePlatformRuntimePorts = Pick<CapabilityRuntimePorts, 'readPorts' | 'dataDir' | 'eventBusRuntime' | 'jobRuntime'>
-  & Partial<Pick<CapabilityRuntimePorts, 'ipc' | 'productId' | 'now' | 'log'>>
+  & Partial<Pick<CapabilityRuntimePorts, 'ipc' | 'productId' | 'now' | 'log' | 'notifications'>>
 
 let store: EventTradeStore | undefined
 const HANDOFF_CONSUMER_ID = 'event-trade.monkey-handoff'
@@ -44,10 +45,15 @@ export function configureEventTradeRuntime(ports: EventTradePlatformRuntimePorts
     configureMonkeyHandoffReadPort(undefined)
     configureMonkeyHandoffStore(undefined)
     configureEventTradeStore(undefined)
+    configureEventTradeNotifications(undefined)
     store?.close()
     store = undefined
     return
   }
+  configureEventTradeNotifications({
+    ...(typeof ports.notifications?.submit === 'function' ? { submit: ports.notifications.submit } : {}),
+    ...(ports.log === undefined ? {} : { log: ports.log })
+  })
   const marketWatch = ports.readPorts.get<MarketWatchPriceReadPort>('market-watch')
   const derivatives = ports.readPorts.get<DerivativesMarkPriceReadPort>('derivatives')
   configureEventWatchReleaseRead(ports.readPorts.get<EventWatchReleaseReadPort>('event-watch'))

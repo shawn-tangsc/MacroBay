@@ -9,15 +9,22 @@ import { dirname } from 'node:path'
 
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
-import type { EventTradeRevision, EventTradeReviewRecord } from '../contracts/eventTradeRecords'
-import type { EventWorkRecord, EventWorkStatus } from '../contracts/monkeyHandoff'
+import type {
+  EventTradeExecutionBlock,
+  EventTradeRevision,
+  EventTradeReviewRecord
+} from '../contracts/eventTradeRecords'
+import { EXECUTION_BLOCK_REASONS } from '../contracts/eventTradeRecords'
+import type { EventTradeEventKeyAlias, EventWorkRecord, EventWorkStatus } from '../contracts/monkeyHandoff'
 import type { EventTradePhase, EventTradePhaseRun } from '../contracts/eventTradePhases'
+import { PRICE_FAILURE_REASONS } from '@capabilities/shared-contracts'
 
 export const eventTradeStorePolicy = Object.freeze({
   fileName: 'event-trade.sqlite',
   /** v2：新增 `event_trade_event_works`（申猴交接接收后的事件工作状态，按 eventKey 幂等）。 */
   /** v3：新增 `event_trade_phase_runs`（plan / conclusion / expiry-review 相位请求幂等记录）。 */
-  schemaVersion: 3
+  /** v4：新增 `event_trade_event_key_aliases`（跨源同题别名）与 `event_trade_execution_blocks`（判断要做执行不了）。 */
+  schemaVersion: 4
 })
 
 export type EventTradeWriteOutcome = 'inserted' | 'existing' | 'unavailable'
@@ -56,10 +63,14 @@ function reviewProblem(value: unknown): string | undefined {
 
 const EVENT_WORK_STATUSES: readonly EventWorkStatus[] = ['lead-observed', 'event-received', 'triggered', 'background']
 
+const EVENT_WORK_RELATED_REJECTIONS = [
+  'release-key-invalid', 'release-read-unavailable', 'release-not-found', 'release-not-eligible'
+] as const
+
 function eventWorkProblem(value: unknown): string | undefined {
   if (value === null || typeof value !== 'object') return 'not-object'
   const w = value as Partial<EventWorkRecord>
-  if (typeof w.eventKey !== 'string' || !w.eventKey.startsWith('monkey:')) return 'eventKey'
+  if (typeof w.eventKey !== 'string' || !(w.eventKey.startsWith('monkey:') || w.eventKey.startsWith('bull:'))) return 'eventKey'
   if (typeof w.handoffId !== 'string' || w.handoffId.length === 0) return 'handoffId'
   if (w.kind !== 'event' && w.kind !== 'lead') return 'kind'
   if (w.status === undefined || !EVENT_WORK_STATUSES.includes(w.status)) return 'status'
@@ -70,6 +81,42 @@ function eventWorkProblem(value: unknown): string | undefined {
   if (!isCanonicalUtc(w.firstSeenAt) || !isCanonicalUtc(w.dataCutoff) || !isCanonicalUtc(w.updatedAt)) return 'timestamps'
   if (!Array.isArray(w.affectedSymbols) || !w.affectedSymbols.every((symbol) => typeof symbol === 'string')) return 'affectedSymbols'
   if (!Array.isArray(w.eligibleInstruments) || !Array.isArray(w.outOfPool)) return 'instruments'
+  if (w.mergedInto !== undefined && (typeof w.mergedInto !== 'string' || w.mergedInto.length === 0)) return 'mergedInto'
+  if (w.relatedReleaseRejected !== undefined && !(EVENT_WORK_RELATED_REJECTIONS as readonly string[]).includes(w.relatedReleaseRejected)) return 'relatedReleaseRejected'
+  if (w.aliasKeys !== undefined && (!Array.isArray(w.aliasKeys) || !w.aliasKeys.every((key) => typeof key === 'string'))) return 'aliasKeys'
+  return undefined
+}
+
+function aliasProblem(value: unknown): string | undefined {
+  if (value === null || typeof value !== 'object') return 'not-object'
+  const a = value as Partial<EventTradeEventKeyAlias>
+  if (typeof a.aliasKey !== 'string' || !a.aliasKey.startsWith('monkey:')) return 'aliasKey'
+  if (typeof a.canonicalEventKey !== 'string' || !a.canonicalEventKey.startsWith('bull:')) return 'canonicalEventKey'
+  if (typeof a.handoffId !== 'string' || a.handoffId.length === 0) return 'handoffId'
+  if (typeof a.releaseKey !== 'string' || a.releaseKey.length === 0) return 'releaseKey'
+  if (!isCanonicalUtc(a.createdAt)) return 'createdAt'
+  if (a.source !== 'intelligence-handoff') return 'source'
+  return undefined
+}
+
+function executionBlockProblem(value: unknown): string | undefined {
+  if (value === null || typeof value !== 'object') return 'not-object'
+  const b = value as Partial<EventTradeExecutionBlock>
+  if (typeof b.blockId !== 'string' || b.blockId.length === 0) return 'blockId'
+  if (typeof b.eventKey !== 'string' || b.eventKey.length === 0) return 'eventKey'
+  if (typeof b.recordId !== 'string' || b.recordId.length === 0) return 'recordId'
+  if (typeof b.instrument !== 'string' || b.instrument.length === 0) return 'instrument'
+  if (b.phase !== 'conclusion' && b.phase !== 'wait-trigger') return 'phase'
+  if (typeof b.attemptKey !== 'string' || b.attemptKey.length === 0) return 'attemptKey'
+  if (typeof b.plannedVersion !== 'number' || !Number.isInteger(b.plannedVersion) || b.plannedVersion < 1) return 'plannedVersion'
+  if (b.verdict !== 'act') return 'verdict'
+  if (!isCanonicalUtc(b.judgedAt) || !isCanonicalUtc(b.publishedAt) || !isCanonicalUtc(b.dataCutoff) || !isCanonicalUtc(b.createdAt)) return 'timestamps'
+  if (typeof b.runId !== 'string' || b.runId.length === 0) return 'runId'
+  if (b.snapshot === undefined || typeof b.snapshot !== 'object') return 'snapshot'
+  if (b.plannedCall === undefined || b.plannedCall === null || typeof b.plannedCall !== 'object') return 'plannedCall'
+  if (!Array.isArray(b.reasons) || b.reasons.length === 0) return 'reasons'
+  if (!b.reasons.every((reason) => (EXECUTION_BLOCK_REASONS as readonly string[]).includes(reason))) return 'reasons'
+  if (b.priceReason !== undefined && !(PRICE_FAILURE_REASONS as readonly string[]).includes(b.priceReason)) return 'priceReason'
   return undefined
 }
 
@@ -136,6 +183,27 @@ function migrate(database: ReturnType<typeof openSqliteDatabase>): void {
           event_name text not null,
           detail text,
           primary key (event_key, phase)
+        );
+      `)
+    }
+    if (current < 4) {
+      database.exec(`
+        create table if not exists event_trade_event_key_aliases (
+          alias_key text not null primary key,
+          canonical_event_key text not null,
+          handoff_id text not null,
+          release_key text not null,
+          created_at text not null,
+          source text not null
+        );
+        create table if not exists event_trade_execution_blocks (
+          record_id text not null,
+          phase text not null,
+          attempt_key text not null,
+          block_id text not null,
+          created_at text not null,
+          payload_json text not null,
+          primary key (record_id, phase, attempt_key)
         );
       `)
     }
@@ -290,6 +358,91 @@ export function createEventTradeSqliteStore(filePath: string) {
           runs.push(run)
         }
         return runs
+      } catch {
+        return undefined
+      }
+    },
+    /** 跨源同题别名：`monkey:<handoffId>` → `bull:<releaseKey>`。 */
+    getEventKeyAlias(aliasKey: string): EventTradeEventKeyAlias | undefined {
+      try {
+        const row = database.prepare(
+          'select alias_key, canonical_event_key, handoff_id, release_key, created_at, source from event_trade_event_key_aliases where alias_key = ?'
+        ).get(aliasKey) as { alias_key?: string; canonical_event_key?: string; handoff_id?: string; release_key?: string; created_at?: string; source?: string } | undefined
+        if (row?.alias_key === undefined || row.canonical_event_key === undefined || row.handoff_id === undefined
+          || row.release_key === undefined || row.created_at === undefined || row.source === undefined) return undefined
+        const alias = Object.freeze({
+          aliasKey: row.alias_key,
+          canonicalEventKey: row.canonical_event_key,
+          handoffId: row.handoff_id,
+          releaseKey: row.release_key,
+          createdAt: row.created_at,
+          source: row.source as EventTradeEventKeyAlias['source']
+        })
+        return aliasProblem(alias) === undefined ? alias : undefined
+      } catch {
+        return undefined
+      }
+    },
+    /** 别名永久、首写生效：同一 aliasKey 重复写返回 existing（不改指向）。 */
+    upsertEventKeyAlias(alias: EventTradeEventKeyAlias): EventTradeWriteOutcome {
+      if (aliasProblem(alias) !== undefined) return 'unavailable'
+      try {
+        const result = database.prepare(
+          'insert or ignore into event_trade_event_key_aliases (alias_key, canonical_event_key, handoff_id, release_key, created_at, source) values (?, ?, ?, ?, ?, ?)'
+        ).run(alias.aliasKey, alias.canonicalEventKey, alias.handoffId, alias.releaseKey, alias.createdAt, alias.source)
+        return Number(result.changes) > 0 ? 'inserted' : 'existing'
+      } catch {
+        return 'unavailable'
+      }
+    },
+    listEventKeyAliases(): readonly EventTradeEventKeyAlias[] | undefined {
+      try {
+        const rows = database.prepare(
+          'select alias_key, canonical_event_key, handoff_id, release_key, created_at, source from event_trade_event_key_aliases order by alias_key asc'
+        ).all() as Array<{ alias_key: string; canonical_event_key: string; handoff_id: string; release_key: string; created_at: string; source: string }>
+        const aliases: EventTradeEventKeyAlias[] = []
+        for (const row of rows) {
+          const alias: EventTradeEventKeyAlias = Object.freeze({
+            aliasKey: row.alias_key,
+            canonicalEventKey: row.canonical_event_key,
+            handoffId: row.handoff_id,
+            releaseKey: row.release_key,
+            createdAt: row.created_at,
+            source: row.source as EventTradeEventKeyAlias['source']
+          })
+          if (aliasProblem(alias) !== undefined) return undefined
+          aliases.push(alias)
+        }
+        return aliases
+      } catch {
+        return undefined
+      }
+    },
+    /** 「判断要做、执行不了」append-only：唯一键 `(recordId, phase, attemptKey)`，重复写幂等。 */
+    appendExecutionBlock(block: EventTradeExecutionBlock): EventTradeWriteOutcome {
+      if (executionBlockProblem(block) !== undefined) return 'unavailable'
+      try {
+        const result = database.prepare(
+          `insert or ignore into event_trade_execution_blocks (record_id, phase, attempt_key, block_id, created_at, payload_json)
+           values (?, ?, ?, ?, ?, ?)`
+        ).run(block.recordId, block.phase, block.attemptKey, block.blockId, block.createdAt, JSON.stringify(block))
+        return Number(result.changes) > 0 ? 'inserted' : 'existing'
+      } catch {
+        return 'unavailable'
+      }
+    },
+    readExecutionBlocks(): readonly EventTradeExecutionBlock[] | undefined {
+      try {
+        const rows = database.prepare(
+          'select payload_json from event_trade_execution_blocks order by created_at asc, record_id asc'
+        ).all() as Array<{ payload_json: string }>
+        const blocks: EventTradeExecutionBlock[] = []
+        for (const row of rows) {
+          const parsed: unknown = JSON.parse(row.payload_json)
+          if (executionBlockProblem(parsed) !== undefined) return undefined
+          blocks.push(parsed as EventTradeExecutionBlock)
+        }
+        return blocks
       } catch {
         return undefined
       }

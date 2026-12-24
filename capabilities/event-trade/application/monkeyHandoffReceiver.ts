@@ -14,16 +14,19 @@ import { usEquitySymbols } from '@capabilities/market-watch'
 import type { EventTradeInstrument } from '../contracts/assetConfig'
 import type {
   EventHandoffRecord,
+  EventTradeEventKeyAlias,
   EventTradeQueueItem,
   EventTradeTriggerRequest,
   EventWorkBlockedReason,
   EventWorkRecord,
+  EventWorkRelatedReleaseRejected,
   LeadHandoffRecord,
   MonkeyHandoffQueuesView,
   MonkeyHandoffReadPort,
   MonkeyHandoffRecord
 } from '../contracts/monkeyHandoff'
 import type { EventTradeStore } from '../store/eventTradeStore'
+import { queryMacroReleases } from './macroReleases'
 
 let configuredPort: MonkeyHandoffReadPort | undefined
 let configuredStore: EventTradeStore | undefined
@@ -155,6 +158,107 @@ function blockedReasonOf(record: EventHandoffRecord, eligible: readonly EventTra
   return undefined
 }
 
+/** 关联键校验查询窗口：以确认时刻（无则 dataCutoff）为锚点前后各 4 天，时间只用于圈候选。 */
+const RELEASE_LOOKAROUND_MS = 4 * 24 * 60 * 60_000
+
+type RelatedResolution = Readonly<{
+  canonicalKey: string
+  linked: boolean
+  relatedReleaseKey?: string
+  rejected?: EventWorkRelatedReleaseRejected
+  aliasKeys: readonly string[]
+}>
+
+type RelatedKeyReading =
+  | Readonly<{ present: false }>
+  | Readonly<{ present: true; key?: string; invalid: true }>
+  | Readonly<{ present: true; key: string; invalid?: false }>
+
+/** 申猴交接的可选 `relatedReleaseKey`（intelligence 在途字段；按运行时形状读，缺失即没带）。 */
+function readRelatedReleaseKey(record: EventHandoffRecord): RelatedKeyReading {
+  const raw = (record as EventHandoffRecord & { relatedReleaseKey?: unknown }).relatedReleaseKey
+  if (raw === undefined || raw === null) return { present: false }
+  if (typeof raw !== 'string') return { present: true, invalid: true }
+  const key = raw.trim()
+  if (key.length === 0) return { present: true, invalid: true }
+  return { present: true, key }
+}
+
+/** 只经丑牛公开读口校验：该 releaseKey 行存在且 `eligibility.eligible === true`。 */
+async function validateRelatedReleaseKey(
+  releaseKey: string,
+  anchor: string,
+  now: string
+): Promise<Readonly<{ ok: true }> | Readonly<{ ok: false; reason: EventWorkRelatedReleaseRejected }>> {
+  const anchorMs = Date.parse(anchor)
+  if (!Number.isFinite(anchorMs)) return { ok: false, reason: 'release-read-unavailable' }
+  const releases = await queryMacroReleases({
+    from: new Date(anchorMs - RELEASE_LOOKAROUND_MS).toISOString(),
+    to: new Date(anchorMs + RELEASE_LOOKAROUND_MS).toISOString(),
+    asOf: now
+  })
+  if (releases.state !== 'available') return { ok: false, reason: 'release-read-unavailable' }
+  const row = releases.releases.find((item) => item.releaseKey === releaseKey)
+  if (row === undefined) return { ok: false, reason: 'release-not-found' }
+  if (!row.eligibility.eligible) return { ok: false, reason: 'release-not-eligible' }
+  return { ok: true }
+}
+
+/**
+ * 解析申猴事件工作的规范事件键（§10.1）：已有别名直接用；没有则校验 `relatedReleaseKey`。
+ * 校验通过 → `bull:<releaseKey>` 并写别名；没带 / 校验不过 → `monkey:<handoffId>`（记具名原因）。
+ */
+async function resolveRelatedRelease(args: Readonly<{
+  store: EventTradeStore
+  record: EventHandoffRecord
+  aliasKey: string
+  now: string
+}>): Promise<RelatedResolution> {
+  const { store, record, aliasKey, now } = args
+  const alias = store.getEventKeyAlias(aliasKey)
+  if (alias !== undefined) {
+    return {
+      canonicalKey: alias.canonicalEventKey,
+      linked: true,
+      relatedReleaseKey: alias.releaseKey,
+      aliasKeys: [aliasKey]
+    }
+  }
+  const reading = readRelatedReleaseKey(record)
+  if (!reading.present) return { canonicalKey: record.eventKey, linked: false, aliasKeys: [] }
+  if (reading.invalid === true || reading.key === undefined) {
+    return { canonicalKey: record.eventKey, linked: false, rejected: 'release-key-invalid', aliasKeys: [] }
+  }
+  const anchor = record.confirmedAt ?? record.updatedAt ?? record.dataCutoff
+  const validation = await validateRelatedReleaseKey(reading.key, anchor, now)
+  if (!validation.ok) {
+    return { canonicalKey: record.eventKey, linked: false, relatedReleaseKey: reading.key, rejected: validation.reason, aliasKeys: [] }
+  }
+  const canonicalKey = `bull:${reading.key}`
+  const aliasRecord: EventTradeEventKeyAlias = Object.freeze({
+    aliasKey,
+    canonicalEventKey: canonicalKey,
+    handoffId: record.handoffId,
+    releaseKey: reading.key,
+    createdAt: now,
+    source: 'intelligence-handoff'
+  })
+  store.upsertEventKeyAlias(aliasRecord)
+  return { canonicalKey, linked: true, relatedReleaseKey: reading.key, aliasKeys: [aliasKey] }
+}
+
+function monkeyHandoffRefOf(record: EventHandoffRecord): NonNullable<EventWorkRecord['monkeyHandoff']> {
+  return Object.freeze({
+    handoffId: record.handoffId,
+    eventKey: record.eventKey,
+    title: record.title,
+    confirmation: record.confirmation,
+    confirmedAt: record.confirmedAt,
+    ...(record.interpretationSummary === undefined ? {} : { interpretationSummary: record.interpretationSummary }),
+    sources: record.sources
+  })
+}
+
 /**
  * 每跳读一次申猴交接读口（两个方法分开读）→ 更新事件工作状态 → 返回两类队列与触发请求。
  * 同一 `eventKey` 幂等：已 triggered 的事件后续更新只更新快照字段、不再触发；lead 升 event 只触发一次。
@@ -179,11 +283,13 @@ export async function receiveMonkeyHandoffs(input: Readonly<{ now?: string; asOf
   const triggerRequests: EventTradeTriggerRequest[] = []
   const store = configuredStore
 
-  // 线索：只观察；已有事件工作（含已触发）不降级、不覆盖。
+  // 线索：只观察；已有事件工作（含已触发）不降级、不覆盖；升级为 event 后按 event 规则走。
+  // lead 不带 relatedReleaseKey：交接类型上即使出现也不采用（按事件升级时才处理）。
   for (const record of leads.items.filter((item): item is LeadHandoffRecord => item.handoffKind === 'lead')) {
     const pool = poolInstrumentsOf(record)
     const existing = store.getEventWork(record.eventKey)
-    if (existing !== undefined && (existing.kind === 'event' || existing.status === 'triggered')) continue
+    if (existing !== undefined && (existing.kind === 'event' || existing.status === 'triggered' || existing.mergedInto !== undefined)) continue
+    if (store.getEventKeyAlias(record.eventKey) !== undefined) continue
     store.upsertEventWork(baseLeadWork(record, now, pool))
   }
 
@@ -191,28 +297,46 @@ export async function receiveMonkeyHandoffs(input: Readonly<{ now?: string; asOf
   for (const record of events.items.filter((item): item is EventHandoffRecord => item.handoffKind === 'event')) {
     if (record.handoffDecision !== 'handoff') continue
     const pool = poolInstrumentsOf(record)
-    const existing = store.getEventWork(record.eventKey)
-
-    if (existing !== undefined && existing.status === 'triggered') {
-      const updated = Object.freeze({
-        ...baseEventWork(record, now, 'triggered', pool),
-        triggeredAt: existing.triggeredAt,
-        eligibleInstruments: existing.eligibleInstruments
-      })
-      store.upsertEventWork(updated)
-      continue
-    }
-
+    const aliasKey = `monkey:${record.handoffId}`
+    const resolution = await resolveRelatedRelease({ store, record, aliasKey, now })
+    const canonicalKey = resolution.canonicalKey
+    const existingCanonical = store.getEventWork(canonicalKey)
+    const existingAliasRow = canonicalKey === aliasKey ? undefined : store.getEventWork(aliasKey)
+    const wasTriggered = existingCanonical?.status === 'triggered' || existingAliasRow?.status === 'triggered'
+    const priorTriggeredAt = existingCanonical?.triggeredAt ?? existingAliasRow?.triggeredAt
+    const priorInstruments = existingCanonical?.eligibleInstruments ?? existingAliasRow?.eligibleInstruments
     const blocked = blockedReasonOf(record, pool.eligible)
-    if (blocked !== undefined) {
-      store.upsertEventWork(Object.freeze({ ...baseEventWork(record, now, 'background', pool), blockedReason: blocked }))
-      continue
-    }
 
-    const work = Object.freeze({ ...baseEventWork(record, now, 'triggered', pool), triggeredAt: now })
+    // 关联到丑牛日程（bull:）后由日程相位驱动（T−6h / +15m / +75m），不在这里走突发结论。
+    const status: EventWorkRecord['status'] = resolution.linked
+      ? (wasTriggered ? 'triggered' : blocked !== undefined ? 'background' : 'event-received')
+      : (wasTriggered ? 'triggered' : blocked !== undefined ? 'background' : 'triggered')
+    const aliasKeys = [...new Set([
+      ...(existingCanonical?.aliasKeys ?? []),
+      ...(existingAliasRow?.aliasKeys ?? []),
+      ...resolution.aliasKeys
+    ])]
+    const work: EventWorkRecord = Object.freeze({
+      ...baseEventWork(record, now, status, pool),
+      eventKey: canonicalKey,
+      ...(wasTriggered && priorTriggeredAt !== undefined
+        ? { triggeredAt: priorTriggeredAt }
+        : status === 'triggered' ? { triggeredAt: now } : {}),
+      ...(wasTriggered && priorInstruments !== undefined ? { eligibleInstruments: priorInstruments } : {}),
+      ...(wasTriggered ? {} : blocked === undefined ? {} : { blockedReason: blocked }),
+      ...(resolution.relatedReleaseKey === undefined ? {} : { relatedReleaseKey: resolution.relatedReleaseKey }),
+      ...(resolution.rejected === undefined ? {} : { relatedReleaseRejected: resolution.rejected }),
+      ...(resolution.linked ? { monkeyHandoff: monkeyHandoffRefOf(record) } : {}),
+      ...(aliasKeys.length === 0 ? {} : { aliasKeys })
+    })
     store.upsertEventWork(work)
+    // 旧的 monkey: 行不再活动：记 mergedInto（保留原事实，队列 / 相位扫描过滤掉），同一事件只留规范一行。
+    if (canonicalKey !== aliasKey && existingAliasRow !== undefined && existingAliasRow.mergedInto === undefined) {
+      store.upsertEventWork(Object.freeze({ ...existingAliasRow, mergedInto: canonicalKey, updatedAt: now }))
+    }
+    if (resolution.linked || blocked !== undefined || wasTriggered) continue
     triggerRequests.push(Object.freeze({
-      eventKey: record.eventKey,
+      eventKey: canonicalKey,
       handoffId: record.handoffId,
       title: record.title,
       eventType: record.type,
@@ -237,8 +361,8 @@ function sortQueue(items: EventTradeQueueItem[], key: (item: EventTradeQueueItem
 function queuesFromStore(store: EventTradeStore, asOf: string, triggerRequests: readonly EventTradeTriggerRequest[]): MonkeyHandoffQueuesView {
   const works = store.listEventWorks()
   if (works === undefined) return { state: 'unavailable', reason: 'store-unreadable' }
-  const eventQueue = sortQueue(works.filter((work) => work.kind === 'event'), (item) => item.confirmedAt ?? item.updatedAt)
-  const leadQueue = sortQueue(works.filter((work) => work.kind === 'lead'), (item) => item.updatedAt)
+  const eventQueue = sortQueue(works.filter((work) => work.kind === 'event' && work.mergedInto === undefined), (item) => item.confirmedAt ?? item.updatedAt)
+  const leadQueue = sortQueue(works.filter((work) => work.kind === 'lead' && work.mergedInto === undefined), (item) => item.updatedAt)
   if (eventQueue.length === 0 && leadQueue.length === 0) {
     return triggerRequests.length === 0
       ? { state: 'empty', asOf }

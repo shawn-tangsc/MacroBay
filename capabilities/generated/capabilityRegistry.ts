@@ -227,7 +227,12 @@ export const capabilityRegistry = [
         "en-US": "Paper judgments around event windows: event work and trade records, stop and wait-for monitoring, expiry checks and reviews, scoring; places no orders and reads no accounts."
       },
       "dependsOn": ["market-watch", "derivatives", "event-watch", "intelligence"],
-      "agents": []
+      "agents": [],
+      "jobs": [
+        {
+          "id": "event-trade.workSweep"
+        }
+      ]
     }
   },
   {
@@ -577,7 +582,7 @@ export const capabilityRegistry = [
           "persona": "./agents/persona.ts",
           "skills": ["news-sentiment-analysis", "plain-speech"],
           "tools": ["get_market_analysis_context", "query_news_sentiment", "get_news_sentiment_item", "get_news_material", "get_intelligence_timeline", "get_evidence_excerpt", "explain_figure"],
-          "description": "看六源新闻的极性与强度，并负责两件工作：①重点舆情解读（触发式——本地模型判「值得深读」才接，出影响哪个市场、哪些读数印证、什么情况失效）；②定时巡热点（每 30 分钟一轮——看币安广场榜单的新进榜、掉榜、讨论数跃升，对本地模型判「值得深读」的话题出三段解读，把「值得发帖」的标出来供发帖线取用）。抓取不归它：抓取是脚本的活，它只做判读。"
+          "description": "金融快讯编辑（兼值班编辑：核实 + 分派）：看八个新闻源（含 X 长文）的新闻，负责重点舆情解读与给辰龙 / 巳蛇的交接汇总；热点盯榜由青尾做、博主帖观点分析由墨尾做。①每条新新闻交申猴先做五段量级评分（S1–S5 + 市场敏感度），够门槛才做重点舆情解读（事实 / 读数 / 影响 / 失效 / 受众 / 经济影响 / 转深评），是第一问与交接的终审；②给辰龙交接：确认后的高影响突发走确认事件（event）；热点 / 博主帖 / 未确认新闻里可能影响价格交易的走线索（lead，由青尾、墨尾判定后汇总，只作线索、不当事实）；③给巳蛇三类素材与选题线索。本地模型只做中文标题翻译；抓取不归它。不判多空、不给点位与交易结论，方向不外显。"
         },
         {
           "id": "zodiac-monkey-fetch",
@@ -592,8 +597,8 @@ export const capabilityRegistry = [
           "order": 901,
           "skills": ["news-sentiment-analysis", "plain-speech"],
           "tools": ["get_evidence_excerpt", "query_news_sentiment", "get_news_sentiment_item", "get_source_health"],
-          "description": "取数：读库正文、抓原链接、按标题检索一次；交原文包（摘录 + 逐字引句 + 可用读数 + 拿不到的具名码），不写库。",
-          "personaLine": "你只做取数：读库正文、抓原链接、按标题检索一次；交原文包（摘录 + 逐字引句 + 可用读数 + 拿不到的具名码），不写库、不猜。",
+          "description": "取数：读库正文、抓原链接、按标题检索一次；交原文包（摘录 + 逐字引句 + 可用读数 + 拿不到的具名码），不写库。另负责热点：定时巡热点（每 30 分钟一轮，盯币安广场榜单的新进榜 / 掉榜 / 浏览数跃升），自己判封闭字段分类（币种或板块 / 事件类 / 重要性 / 市场影响 / 受众 / 为什么值得看 / 有没有市场信息）、三段解读与每日综述，并判每个在榜或变化的话题「会不会影响价格交易」，可能影响写 lead 线索给辰龙。无市场信息的教程 / 活动 / 新手科普判「无」，不算 worthy、不解读、不判 lead。抓取不归它。",
+          "personaLine": "你负责取数，也负责热点：读库正文、抓原链接、按标题检索一次；每 30 分钟盯币安广场榜单，判热点封闭字段分类、三段解读、每日综述与「会不会影响价格交易」，可能影响写 lead 线索给辰龙。不写库、不猜。",
           "category": "fetch",
           "builtinTools": ["web_fetch", "web_search"],
           "previousNames": ["尾青", "取尾"],
@@ -613,8 +618,8 @@ export const capabilityRegistry = [
           "order": 902,
           "skills": ["news-sentiment-analysis", "plain-speech"],
           "tools": ["get_evidence_excerpt", "query_news_sentiment", "get_source_health"],
-          "description": "提炼：读原文包出草稿（事实 ≤120 字 + 引句、方向/强度/重要性/市场影响/受众、一句结论、值不值得深读），不给外网、不写库。",
-          "personaLine": "你只做提炼：读原文包出草稿（事实 ≤120 字 + 引句、方向/强度/重要性/市场影响/受众、一句结论、值不值得深读），不写库。",
+          "description": "提炼：读原文包出草稿（事实 ≤120 字 + 引句、重要性/市场影响/受众、一句结论、值不值得深读），不给外网、不写库。另负责博主帖：对白名单博主的每条观点帖判「会不会影响价格交易」，可能影响写 lead 线索给辰龙；博主帖不评新闻分、不叫新闻，仍全量给巳蛇当观点素材。",
+          "personaLine": "你负责提炼，也负责博主帖：读原文包出草稿；对每条白名单博主帖判「会不会影响价格交易」，可能影响写 lead 线索给辰龙。不评新闻分、不写库、不猜。",
           "category": "digest",
           "previousNames": ["尾墨", "炼尾"],
           "seedOnStartup": true,
