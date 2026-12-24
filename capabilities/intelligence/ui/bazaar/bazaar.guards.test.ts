@@ -681,4 +681,13 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(hallSurfaceEntryOf('intelligence')).toMatchObject({ state: 'open' })
     expect(bazaarKey('brand.title')).toBe('pages.intelligence.bazaar.brand.title')
   })
+  it('热点 0 条空态键：state.hotNoneMarket 中英逐字，旧键 hotNoneUseful 不再存在', () => {
+    expect(bazaarText['zh-CN'].state.hotNoneMarket).toBe('这一轮没有市场热点')
+    expect(bazaarText['en-US'].state.hotNoneMarket).toBe('No market hot topics this round.')
+    expect(Object.keys(bazaarText['zh-CN'].state)).not.toContain('hotNoneUseful')
+    expect(Object.keys(bazaarText['en-US'].state)).not.toContain('hotNoneUseful')
+    // 与「尚未抓取」成对，保语义不被混用。
+    expect(bazaarText['zh-CN'].state.hotNotCaptured).toBe('尚未抓取热点榜')
+    expect(bazaarText['en-US'].state.hotNotCaptured).toBe('No hot board has been captured yet.')
+  })
 })

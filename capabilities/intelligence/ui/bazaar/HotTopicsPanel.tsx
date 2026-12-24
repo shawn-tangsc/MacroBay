@@ -66,7 +66,7 @@ export function HotTopicsPanel(props: HotTopicsPanelProps): ReactElement {
         {state === 'available' && items.length === 0 ? (
           <div className="hot-state">
             <BazaarEmptyState
-              reasonKey={bazaarKey('state.hotNoneUseful')}
+              reasonKey={bazaarKey('state.hotNoneMarket')}
               resolveText={t}
               code="nothing-in-window"
             />
