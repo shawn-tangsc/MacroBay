@@ -58,12 +58,12 @@ function RealCards(props: Readonly<{
   pool: NewsroomPoolKind
   items: readonly CandidateBoardRow[]
   selection: NewsroomSelection
-  pendingId: string | null
+  pendingIds: ReadonlySet<string>
   onSelectReal: (pool: NewsroomPoolKind, index: number, id: string) => void
   onOpenMenu: (pool: NewsroomPoolKind, candidateId: string, index: number, anchor: MenuAnchor, triggerEl: HTMLElement) => void
   resolveText: NewsroomResolveText
 }>): ReactElement {
-  const { pool, items, selection, pendingId, onSelectReal, onOpenMenu, resolveText: t } = props
+  const { pool, items, selection, pendingIds, onSelectReal, onOpenMenu, resolveText: t } = props
   const openFromPoint = (event: MouseEvent<HTMLButtonElement>, candidateId: string, index: number): void => {
     event.preventDefault()
     onOpenMenu(pool, candidateId, index, { x: event.clientX, y: event.clientY }, event.currentTarget)
@@ -88,7 +88,7 @@ function RealCards(props: Readonly<{
             type="button"
             className={`cand${active ? ' active' : ''}`}
             aria-pressed={active}
-            aria-busy={pendingId === row.id ? true : undefined}
+            aria-busy={pendingIds.has(row.id) ? true : undefined}
             data-pool={pool}
             data-i={index}
             onClick={() => { onSelectReal(pool, index, row.id) }}
@@ -123,13 +123,13 @@ function Panel(props: Readonly<{
   pool: NewsroomPoolKind
   state: CandidatePoolState
   selection: NewsroomSelection
-  pendingId: string | null
+  pendingIds: ReadonlySet<string>
   onSelectReal: (pool: NewsroomPoolKind, index: number, id: string) => void
   onOpenMenu: (pool: NewsroomPoolKind, candidateId: string, index: number, anchor: MenuAnchor, triggerEl: HTMLElement) => void
   onRetry: (pool: NewsroomPoolKind) => void
   resolveText: NewsroomResolveText
 }>): ReactElement {
-  const { pool, state, selection, pendingId, onSelectReal, onOpenMenu, onRetry, resolveText: t } = props
+  const { pool, state, selection, pendingIds, onSelectReal, onOpenMenu, onRetry, resolveText: t } = props
   const isMaterial = pool === 'material'
   const title = t(newsroomKey(isMaterial ? 'pool.materialTitle' : 'pool.viewTitle'))
   const sub = t(newsroomKey(isMaterial ? 'pool.materialSub' : 'pool.viewSub'))
@@ -184,7 +184,7 @@ function Panel(props: Readonly<{
             pool={pool}
             items={state.items}
             selection={selection}
-            pendingId={pendingId}
+            pendingIds={pendingIds}
             onSelectReal={onSelectReal}
             onOpenMenu={onOpenMenu}
             resolveText={t}
@@ -203,8 +203,8 @@ export function CandidatePools(props: CandidatePoolsProps): ReactElement {
   } = props
   const toast = useToast()
   const [menu, setMenu] = useState<MenuTarget | null>(null)
-  const [pendingId, setPendingId] = useState<string | null>(null)
-  const pendingRef = useRef<string | null>(null)
+  const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set())
+  const pendingRef = useRef<Set<string>>(new Set())
   const pendingFocusRef = useRef<PendingFocus | null>(null)
 
   const closeMenu = useCallback((): void => {
@@ -225,19 +225,17 @@ export function CandidatePools(props: CandidatePoolsProps): ReactElement {
     pool: NewsroomPoolKind,
     index: number
   ): Promise<void> => {
-    if (pendingRef.current !== null) return
-    pendingRef.current = candidateId
-    setPendingId(candidateId)
+    if (pendingRef.current.has(candidateId)) return
+    pendingRef.current.add(candidateId)
+    setPendingIds(new Set(pendingRef.current))
     let result: CandidateDirectStartResult
     try {
       result = await onStartCandidate(candidateId)
     } catch {
       result = { ok: false, code: 'failed' }
     }
-    if (pendingRef.current === candidateId) {
-      pendingRef.current = null
-      setPendingId(null)
-    }
+    pendingRef.current.delete(candidateId)
+    setPendingIds(new Set(pendingRef.current))
     const code = result.code
     const retry = {
       labelKey: newsroomKey('action.retry'),
@@ -331,14 +329,14 @@ export function CandidatePools(props: CandidatePoolsProps): ReactElement {
     setMenu({ pool, candidateId, index, anchor, triggerEl })
   }, [])
 
-  const menuPending = menu !== null && pendingId === menu.candidateId
+  const menuPending = menu !== null && pendingIds.has(menu.candidateId)
   return (
     <div className="cand-row">
       <Panel
         pool="material"
         state={material}
         selection={selection}
-        pendingId={pendingId}
+        pendingIds={pendingIds}
         onSelectReal={onSelectReal}
         onOpenMenu={openMenu}
         onRetry={onRetry}
@@ -348,7 +346,7 @@ export function CandidatePools(props: CandidatePoolsProps): ReactElement {
         pool="view"
         state={view}
         selection={selection}
-        pendingId={pendingId}
+        pendingIds={pendingIds}
         onSelectReal={onSelectReal}
         onOpenMenu={openMenu}
         onRetry={onRetry}

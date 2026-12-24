@@ -272,4 +272,37 @@ describe('候选卡右键「生成帖子」（§9.12）', () => {
     expect(menuItems().map((item) => item.textContent)).toEqual(['生成帖子'])
     expect(document.querySelector('[data-context-menu]')).not.toBeNull()
   })
+
+  it('按候选分别记录在途：A 卡在途时右键 B 卡点生成照常发起，不静默；A 恢复不影响 B', async () => {
+    const resolvers = new Map<string, (value: CandidateDirectStartResult) => void>()
+    const start = vi.fn((candidateId: string) => new Promise<CandidateDirectStartResult>((resolve) => {
+      resolvers.set(candidateId, resolve)
+    }))
+    const el = render(clientOf({
+      board: () => boardOf([row('cand-a', '第一条素材'), row('cand-b', '第二条素材')]),
+      start
+    }))
+    await settle()
+    const cardA = el.querySelector<HTMLButtonElement>('button.cand[data-i="0"]')!
+    const cardB = el.querySelector<HTMLButtonElement>('button.cand[data-i="1"]')!
+    rightClick(cardA)
+    act(() => { menuItems()[0]!.click() })
+    await settle()
+    expect(cardA.getAttribute('aria-busy')).toBe('true')
+    expect(start).toHaveBeenCalledTimes(1)
+    rightClick(cardB)
+    expect(menuItems()[0]?.getAttribute('aria-disabled')).not.toBe('true')
+    act(() => { menuItems()[0]!.click() })
+    await settle()
+    expect(start).toHaveBeenCalledTimes(2)
+    expect(start).toHaveBeenLastCalledWith('cand-b')
+    expect(cardB.getAttribute('aria-busy')).toBe('true')
+    resolvers.get('cand-a')?.({ ok: true, code: 'unusable' })
+    await settle()
+    expect(cardA.getAttribute('aria-busy')).toBeNull()
+    expect(cardB.getAttribute('aria-busy')).toBe('true')
+    resolvers.get('cand-b')?.({ ok: false, code: 'expired' })
+    await settle()
+    expect(cardB.getAttribute('aria-busy')).toBeNull()
+  })
 })
