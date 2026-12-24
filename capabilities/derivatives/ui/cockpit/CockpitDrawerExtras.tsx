@@ -244,11 +244,24 @@ export function CockpitLiquidationMap({ levels, lastPrice, text, chrome = true, 
           if (!(rect.width > 0) || !(rect.height > 0)) return
           const localX = event.clientX - rect.left
           const localY = event.clientY - rect.top
-          const priceAt = pad.left + localX * (width / rect.width)
-          const ratio = Math.min(1, Math.max(0, (priceAt - pad.left) / plotW))
-          const index = Math.round(ratio * (cropped.length - 1))
-          const level = cropped[index]
-          if (level === undefined) return
+          // viewBox 与元素盒按等比缩放居中（preserveAspectRatio 默认 xMidYMid meet）：
+          // 先扣掉可能存在的横向留白，再换回 viewBox 坐标，不能把元素像素直接当画布坐标。
+          const scale = Math.min(rect.width / width, rect.height / height)
+          if (!(scale > 0)) return
+          const offsetX = (rect.width - width * scale) / 2
+          const viewX = (localX - offsetX) / scale
+          // 档位是源里的真实价位键、间距不等距：按柱子实际 x 位置找最近的一档，
+          // 不能按「比例 × (档数−1)」等分（等分会把光标吸到别的档）。
+          let level = cropped[0]!
+          let nearest = Math.abs(x(level.price) - viewX)
+          for (let index = 1; index < cropped.length; index += 1) {
+            const candidate = cropped[index]!
+            const distance = Math.abs(x(candidate.price) - viewX)
+            if (distance < nearest) {
+              level = candidate
+              nearest = distance
+            }
+          }
           setHover({
             price: level.price, notionalUsd: level.notionalUsd,
             leftPct: (localX / rect.width) * 100, topPct: (localY / rect.height) * 100

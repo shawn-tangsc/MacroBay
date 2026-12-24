@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import { CockpitDrawerSections, derivativesText } from '@capabilities/derivatives/ui'
+import { CockpitDrawerSections, CockpitLiquidationMap, derivativesText } from '@capabilities/derivatives/ui'
 import type { CockpitExtraProps } from '@capabilities/derivatives/ui'
 
 /**
@@ -345,6 +345,58 @@ describe('第 ② 段 · 清算地图（按故事线排在三只表之后）', (
     const host = await mount({ extras })
     expect(host.querySelector('[data-cockpit-gap="liquidation-map"]')).not.toBeNull()
     expect(host.querySelector('[data-cockpit-extras="liquidation-map"]')).toBeNull()
+  })
+
+  it('悬停按真实柱位命中：光标落在某档柱上，浮牌与十字线就是该档（档距不等距也不许错位）', async () => {
+    // 源里的价位是真实键、档距不等距（低位密、高位疏）。按「比例 × (档数−1)」等分会吸到别的档，
+    // 漏扣左轴留白 pad.left 也会整体右移；两种错都表现为鼠标在一档、浮牌/十字线在另一档。
+    const irregular = [
+      { price: 42_000, notionalUsd: 1e8 },
+      { price: 42_500, notionalUsd: 2e8 },
+      { price: 43_000, notionalUsd: 3e8 },
+      { price: 43_500, notionalUsd: 4e8 },
+      { price: 44_000, notionalUsd: 5e8 },
+      { price: 45_000, notionalUsd: 6e8 },
+      { price: 47_000, notionalUsd: 7e8 },
+      { price: 50_000, notionalUsd: 8e8 },
+      { price: 55_000, notionalUsd: 9e8 }
+    ]
+    const proto = HTMLElement.prototype
+    const wd = Object.getOwnPropertyDescriptor(proto, 'clientWidth')
+    const hd = Object.getOwnPropertyDescriptor(proto, 'clientHeight')
+    Object.defineProperty(proto, 'clientWidth', { configurable: true, get: () => 600 })
+    Object.defineProperty(proto, 'clientHeight', { configurable: true, get: () => 300 })
+    try {
+      const host = document.createElement('div')
+      document.body.append(host)
+      const root = createRoot(host)
+      roots.push(root)
+      await act(async () => {
+        root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitLiquidationMap, {
+          levels: irregular, lastPrice: 45_000, text: DRAWER, chrome: false, fillHeight: true
+        }) }))
+      })
+      const svg = host.querySelector<SVGElement>('.mi-cockpit-drawer__map')!
+      Object.defineProperty(svg, 'getBoundingClientRect', {
+        configurable: true,
+        value: () => ({ left: 0, top: 0, right: 600, bottom: 300, width: 600, height: 300, x: 0, y: 0, toJSON: () => ({}) })
+      })
+      for (const price of [50_000, 42_500, 55_000]) {
+        const bar = host.querySelector(`[data-level-price="${price}"]`)!
+        const center = Number(bar.getAttribute('x')) + Number(bar.getAttribute('width')) / 2
+        await act(async () => {
+          svg.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: center, clientY: 150 }))
+        })
+        expect(host.querySelector('[data-map-tooltip]')?.getAttribute('data-map-tooltip'), `鼠标在 ${price} 档`).toBe(String(price))
+        const crosshair = host.querySelector('.mi-cockpit-drawer__map-crosshair')!
+        expect(Number(crosshair.getAttribute('x1')), `十字线落在 ${price} 档的柱位`).toBeCloseTo(center, 1)
+      }
+    } finally {
+      if (wd === undefined) delete (proto as { clientWidth?: unknown }).clientWidth
+      else Object.defineProperty(proto, 'clientWidth', wd)
+      if (hd === undefined) delete (proto as { clientHeight?: unknown }).clientHeight
+      else Object.defineProperty(proto, 'clientHeight', hd)
+    }
   })
 })
 
