@@ -136,6 +136,12 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
    * 只推手机与中心留痕，不穿免打扰。
    */
   squareHotTopicsNewTopics: 'market-intelligence.square-hot-topics.new-topics',
+  /**
+   * 每日「申猴情报摘要」（r57 P1，2026-12-25；用户已批准 r57 可见改动）：
+   * 每天 20:00（读者设置时区）把过去 24 小时的要闻/热点/博主观点收口成一条通知
+   * （中心 + 手机；无动作、无链接；不穿免打扰；按读者时区日期幂等）。无内容不发。
+   */
+  monkeyDailyDigest: 'market-intelligence.monkey.daily-digest',
   /** 「测试群能力」跑完一句话（用户 2026-12-13）：自测结果推手机。 */
   /**
    * 「生成帖子」这条新线的结果（用户 2026-12-13：推送这条要标成测试）。

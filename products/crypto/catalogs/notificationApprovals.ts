@@ -3,9 +3,9 @@ import type { NotificationEventPolicyEntry } from '@platform/notifications/contr
 /** 签署人（情报模块产品经理）。改档位只能由签署人改，签名哈希守卫会拦。 */
 export const SIGNED_BY = '情报模块产品经理' as const
 /** 签署日期。 */
-export const SIGNED_AT = '2026-12-24' as const
+export const SIGNED_AT = '2026-12-25' as const
 /** 对 `canonicalApprovalText({ formatVersion: 1, signedBy: SIGNED_BY, signedAt: SIGNED_AT, events })` 的 sha256（UTF-8 字节）。 */
-export const SIGNATURE = 'sha256:9f607e918244ac66d0947c6e7b29e799db736f8ff2a5b30378c99024f7035b43' as const
+export const SIGNATURE = 'sha256:a0eaf0e3eff300d85651b630cb9bf37b01975ff9d994a185f54e9b3004cb69dd' as const
 
 /**
  * **签署记录（2026-12-13，补签）**：上一份签名停在 2026-12-02（`da35aa88a` 舆情撤强度分档那次），
@@ -224,6 +224,19 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
   },
   'market-intelligence.event-trade.expiry-review': {
     approvedDisruptionLevels: ['center', 'toast', 'channel'],
+    approvedBypassQuietHours: false
+  },
+  /**
+   * 每日「申猴情报摘要」（r57 P1；用户 2026-12-25 已批准 r57 可见改动）。
+   *
+   * 每天 20:00 读者设置时区把过去 24 小时收口成一条通知：**通知中心 + 手机**（桌面/toast 不批）。
+   * 不穿免打扰（`approvedBypassQuietHours: false`）；无动作、无链接；按读者时区日期幂等
+   * （`monkey-daily-digest:{localDate}`）。声明侧：`category: 'reminder'`、`body: true`、
+   * `requiresUserAction: false`、`dedupeUnit: 'occurrence'`、`requestedDisruptionLevels: ['center','channel']`。
+   * 依据：r57 PRD §3.4/§3.6；Chief 2026-12-25 派平台设置线落表。
+   */
+  'market-intelligence.monkey.daily-digest': {
+    approvedDisruptionLevels: ['center', 'channel'],
     approvedBypassQuietHours: false
   }
 })

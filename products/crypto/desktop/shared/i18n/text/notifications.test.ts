@@ -79,6 +79,20 @@ describe('market intelligence notification copy', () => {
     expect(lookup('en-US', reason)).toBe('New topics appeared on the hot board this round, so here they are.')
   })
 
+  it('registers the daily Monkey digest copy in both languages (r57 P1, user 2026-12-25)', () => {
+    // 每日「申猴情报摘要」：事件 id 由架构定，三格（标题/正文/理由）中英都要在；
+    // 成品句由能力侧 rendered 覆盖（{sections} 由各组拼成），这张表是模板/回退。
+    const title = notificationEventTitleKey(IDS.monkeyDailyDigest)
+    const body = notificationEventBodyKey(IDS.monkeyDailyDigest)
+    const reason = notificationEventReasonKey(IDS.monkeyDailyDigest)
+    expect(lookup('zh-CN', title)).toBe('🐵 申猴 · 今日情报摘要')
+    expect(lookup('en-US', title)).toBe("🐵 Monkey · Today's intelligence digest")
+    expect(lookup('zh-CN', body)).toBe('{sections}')
+    expect(lookup('en-US', body)).toBe('{sections}')
+    expect(lookup('zh-CN', reason)).toBe('这是今天申猴情报的小结。')
+    expect(lookup('en-US', reason)).toBe("A short roundup of today's intelligence from Monkey.")
+  })
+
   it('still names the missing sentences when a declaration has no copy', () => {
     // 反向用例（Chief 的验收标准：把它改坏，用例必须红）。用一个**没有文案**的声明喂进去，
     // 门禁必须点名它——否则「加一条事件」是静默的，第二天界面上就会出现一行键名。

@@ -185,6 +185,11 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.squareHotTopicsNewTopics)]: '🐵 申猴 · 新上榜热点 {count} 条',
     [BODY(IDS.squareHotTopicsNewTopics)]: '{items}',
     [REASON(IDS.squareHotTopicsNewTopics)]: '这一轮热点榜有新上榜的话题，推给你看看。',
+    // 每日「申猴情报摘要」（r57 P1，用户 2026-12-25 批准 r57 可见改动）：
+    // 成品句由能力侧拼好经 `rendered` 覆盖，这一格是模板/回退。
+    [TITLE(IDS.monkeyDailyDigest)]: '🐵 申猴 · 今日情报摘要',
+    [BODY(IDS.monkeyDailyDigest)]: '{sections}',
+    [REASON(IDS.monkeyDailyDigest)]: '这是今天申猴情报的小结。',
     // 事件交易（辰龙）五类通知（技术契约 §5 / §10.3，2026-12-24 晚定）。
     // 只用已本地化的参数（eventName / instrument / directionProbability / conditionIndex），
     // 不把 action / confidence / outcome 这类原始枚举直接印给读者。
@@ -290,6 +295,10 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.squareHotTopicsNewTopics)]: '🐵 Monkey · {count} new hot topics',
     [BODY(IDS.squareHotTopicsNewTopics)]: '{items}',
     [REASON(IDS.squareHotTopicsNewTopics)]: 'New topics appeared on the hot board this round, so here they are.',
+    // Daily Monkey intelligence digest (r57 P1; user approved r57 visible changes 2026-12-25).
+    [TITLE(IDS.monkeyDailyDigest)]: "🐵 Monkey · Today's intelligence digest",
+    [BODY(IDS.monkeyDailyDigest)]: '{sections}',
+    [REASON(IDS.monkeyDailyDigest)]: "A short roundup of today's intelligence from Monkey.",
     // Event-trade notifications for Dragon (contract §5 / §10.3, decided 2026-12-24 evening).
     // Only localized params are used; raw enum codes (action / confidence / outcome) are never printed.
     [TITLE(IDS.eventTradeScheduledConclusion)]: '🐉 Dragon · Trade call · {eventName}',
