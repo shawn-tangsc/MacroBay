@@ -11,7 +11,7 @@ import { hallSurfaceEntryOf, resetHallSurfacesPortForTests } from '@platform/age
 
 import { intelligenceCapabilityManifest } from '../../capability.manifest'
 import { bazaarText, bazaarTextKeys, fillBazaarTemplate, resolveBazaarText } from '../../i18n/bazaarText'
-import { BAZAAR_NEWS_SOURCE_COUNT, bazaarKey, bazaarSourceText } from './bazaarModel'
+import { BAZAAR_NEWS_SOURCE_COUNT, bazaarAnalysisTag, bazaarKey, bazaarSourceText } from './bazaarModel'
 import { NEWS_SENTIMENT_SOURCE_IDS } from '../../schema/newsSentiment'
 import { resolveBazaarKeyText } from './bazaarTextRuntime'
 import { bazaarFixtureSnapshot } from './bazaarFixtureData'
@@ -489,11 +489,17 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(zh.ariaWithReason).toBe('分析状态：{state}，{reason}')
     expect(en.ariaWithReason).toBe('Analysis status: {state}, {reason}')
     expect(Object.keys(zh.reasons).sort()).toEqual([
-      'deep-read-declined', 'sentiment-before-enabled', 'sentiment-below-magnitude', 'sentiment-invalid-time',
-      'sentiment-magnitude-absent', 'sentiment-no-judgment', 'sentiment-no-story-key', 'sentiment-rules-engine',
-      'sentiment-stale'
+      'deep-read-declined', 'market-state-cooldown', 'sentiment-before-enabled', 'sentiment-below-magnitude',
+      'sentiment-invalid-time', 'sentiment-magnitude-absent', 'sentiment-no-judgment', 'sentiment-no-story-key',
+      'sentiment-rules-engine', 'sentiment-stale', 'signal-batch-oversized', 'signal-repeated-failure-backoff'
     ])
     expect(Object.keys(en.reasons).sort()).toEqual(Object.keys(zh.reasons).sort())
+    expect(zh.reasons['market-state-cooldown']).toBe('离上一条新闻排上队不到一小时，这条这次没排上')
+    expect(en.reasons['market-state-cooldown']).toBe('Less than an hour after the previous news item was queued, so this one was not queued this time')
+    expect(zh.reasons['signal-repeated-failure-backoff']).toBe('这条规则连续几次都没跑成，先停下等人工处理；手动跑一次成功即可恢复自动分析')
+    expect(en.reasons['signal-repeated-failure-backoff']).toBe('This rule failed several times in a row, so it is paused; one successful manual run restores automatic analysis')
+    expect(zh.reasons['signal-batch-oversized']).toBe('这次要分析的新闻太多，挤在了一批里没能提交，下一轮会重新分批')
+    expect(en.reasons['signal-batch-oversized']).toBe('Too many stories landed in one batch for the submission to carry; they are split again next round')
     expect(zh.reasons['sentiment-rules-engine']).toBe('规则判断，不触发自动分析')
     expect(zh.reasons['sentiment-stale']).toBe('发布已超过 3 小时')
     expect(zh.reasons['deep-read-declined']).toBe('不值得深读')
@@ -510,6 +516,23 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(portalCopy).toContain("const BASE = 'pages.intelligence.portal.newsSentiment.autoAnalysis'")
     expect(portalCopy).toContain('text(`${BASE}.noRecord`)')
     expect([...bazaarTextKeys('zh-CN')].some((key) => key.includes('portal'))).toBe(false)
+  })
+
+  it('未触发原因码映射：market-state-cooldown 等三条出产品终审句，未知码仍兜底「原因没记录」', () => {
+    const t = (key: string, params?: Readonly<Record<string, string | number>>): string =>
+      resolveBazaarKeyText('zh-CN', key, params)
+    const cases: readonly [string, string][] = [
+      ['market-state-cooldown', '离上一条新闻排上队不到一小时，这条这次没排上'],
+      ['signal-repeated-failure-backoff', '这条规则连续几次都没跑成，先停下等人工处理；手动跑一次成功即可恢复自动分析'],
+      ['signal-batch-oversized', '这次要分析的新闻太多，挤在了一批里没能提交，下一轮会重新分批'],
+      ['something-unknown', '原因没记录']
+    ]
+    for (const [reasonCode, reason] of cases) {
+      const tag = bazaarAnalysisTag({ state: 'not-triggered', reasonCode }, t)
+      expect(tag?.label).toBe('未触发')
+      expect(tag?.title, reasonCode).toBe(`未触发：${reason}`)
+      expect(tag?.aria, reasonCode).toBe(`分析状态：未触发，${reason}`)
+    }
   })
 
   it('设置入口与副标题计数：平台 IconButton 同键同文、count 取 schema 单一真源、≤520 .pills 贴右', () => {

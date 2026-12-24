@@ -202,7 +202,10 @@ export const bazaarText = {
         'sentiment-stale': '发布已超过 3 小时',
         'sentiment-before-enabled': '早于自动分析启用的时刻',
         'sentiment-invalid-time': '时间读不出来，不判断',
-        'sentiment-no-judgment': '这条新闻的判定暂时读不到'
+        'sentiment-no-judgment': '这条新闻的判定暂时读不到',
+        'market-state-cooldown': '离上一条新闻排上队不到一小时，这条这次没排上',
+        'signal-repeated-failure-backoff': '这条规则连续几次都没跑成，先停下等人工处理；手动跑一次成功即可恢复自动分析',
+        'signal-batch-oversized': '这次要分析的新闻太多，挤在了一批里没能提交，下一轮会重新分批'
       }
     },
     sensitivity: {
@@ -405,7 +408,10 @@ export const bazaarText = {
         'sentiment-stale': 'published more than 3 hours ago',
         'sentiment-before-enabled': 'published before auto analysis was enabled',
         'sentiment-invalid-time': 'time could not be read, so it is not judged',
-        'sentiment-no-judgment': 'the judgment for this story could not be read'
+        'sentiment-no-judgment': 'the judgment for this story could not be read',
+        'market-state-cooldown': 'Less than an hour after the previous news item was queued, so this one was not queued this time',
+        'signal-repeated-failure-backoff': 'This rule failed several times in a row, so it is paused; one successful manual run restores automatic analysis',
+        'signal-batch-oversized': 'Too many stories landed in one batch for the submission to carry; they are split again next round'
       }
     },
     sensitivity: {
