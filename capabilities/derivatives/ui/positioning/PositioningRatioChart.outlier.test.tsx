@@ -70,6 +70,14 @@ async function render(result: typeof spiked, copy: typeof text | typeof textEn =
   return container
 }
 
+describe('窗口说明只在非紧凑形态出现（用户 2026-12-25）', () => {
+  it('非 compact（看板/旧抽屉）仍显示「近 7 天 · 1 小时一点」', async () => {
+    const container = await render(spiked, textEn)
+    const windowLine = container.querySelector('.mi-positioning-ratio__window')
+    expect(windowLine?.textContent).toBe(textEn.ratioWindow)
+  })
+})
+
 describe('越界尖点的贴边标记', () => {
   it('6.69 的女巫点出现一个贴边标记，带 title 说明超出显示范围', async () => {
     const container = await render(spiked, textEn)

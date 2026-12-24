@@ -32,7 +32,8 @@ export function PositioningRatioChart({ result, text, asset, onAssetChange, comp
   onAssetChange: (asset: 'btc' | 'eth') => void
   /**
    * 抽屉里那版（2026-12-09）：段头已经有标题与「怎么看」，组件自己那套标题/说明/资产切换
-   * 再画一遍就是串行重复。`compact` 只留窗口说明与图例，图本身与页面那版完全一样。
+   * 再画一遍就是串行重复。`compact` 只留图例（用户 2026-12-25：窗口说明「近 7 天 · 1 小时一点」
+   * 在戌狗详情半高卡里是废话，紧凑形态不画；看板/旧抽屉仍保留），图本身与页面那版完全一样。
    */
   compact?: boolean
 }>): React.ReactElement {
@@ -132,7 +133,7 @@ export function PositioningRatioChart({ result, text, asset, onAssetChange, comp
         onChange={(value) => onAssetChange(value === 'eth' ? 'eth' : 'btc')}
         ariaLabelKey="positioning.ratioAssetGroup"
         resolveText={resolveText} />}
-      <span className="mi-positioning-ratio__window">{text.ratioWindow}</span>
+      {compact ? null : <span className="mi-positioning-ratio__window">{text.ratioWindow}</span>}
       {/* 「怎么看」与足迹图同一套规格：文案与样式早就有，缺的是这一行渲染
           （界面设计 2026-12-07：死键 + 死 CSS）。 */}
       {compact ? null : <span className="mi-positioning-ratio__howto" data-ratio-howto="">{text.ratioHowTo}</span>}

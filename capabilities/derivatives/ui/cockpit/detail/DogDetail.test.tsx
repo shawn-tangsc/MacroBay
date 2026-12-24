@@ -642,9 +642,9 @@ describe('界面设计复核：图例唯一、十字光标、地图浮牌定位'
     expect(panel.querySelectorAll('.mi-positioning-ratio__legend li')).toHaveLength(3)
     expect(panel.querySelector('.lsr-legend')).toBeNull()
     expect(panel.querySelectorAll('.legend')).toHaveLength(0)
-    const windowText = panel.querySelector('.mi-positioning-ratio__window')?.textContent ?? ''
-    expect(windowText.length).toBeGreaterThan(0)
-    expect((panel.textContent ?? '').split(windowText)).toHaveLength(2)
+    // 用户 2026-12-25：详情页紧凑形态不显示「近 7 天 · 1 小时一点」这行废话（非 compact 仍保留）。
+    expect(panel.querySelector('.mi-positioning-ratio__window')).toBeNull()
+    expect(panel.textContent ?? '').not.toContain('近 7 天 · 1 小时一点')
     for (const series of ['大户持仓比', '大户账户比', '全市场账户比']) {
       expect((panel.textContent ?? '').split(series), series).toHaveLength(2)
     }
