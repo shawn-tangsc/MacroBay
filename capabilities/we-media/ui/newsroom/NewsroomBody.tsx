@@ -45,6 +45,14 @@ export function NewsroomBody(props: NewsroomBodyProps): ReactElement {
           time={time}
         />
         <section className="mid">
+          <WritingPanel
+            state={reads.writing}
+            {...(reads.selectedId === undefined ? {} : { selectedId: reads.selectedId })}
+            onSelect={reads.onSelectWriting}
+            onRetry={reads.retryBoard}
+            resolveText={resolveText}
+            time={time}
+          />
           <CandidatePools
             material={reads.candidatePools.material}
             view={reads.candidatePools.view}
@@ -55,14 +63,6 @@ export function NewsroomBody(props: NewsroomBodyProps): ReactElement {
             onStartCandidate={reads.startCandidateDirect}
             onRefreshCandidatePools={reads.refreshCandidatePools}
             onRefreshNewsroomAfterStart={reads.refreshNewsroomAfterStart}
-          />
-          <WritingPanel
-            state={reads.writing}
-            {...(reads.selectedId === undefined ? {} : { selectedId: reads.selectedId })}
-            onSelect={reads.onSelectWriting}
-            onRetry={reads.retryBoard}
-            resolveText={resolveText}
-            time={time}
           />
           <PublishedPanel
             state={reads.published}
