@@ -103,6 +103,12 @@ export type CalendarBroadcastEvent = Readonly<{
    * 不会替读者编一个「值已到」。
    */
   actualLanded?: boolean
+  /**
+   * 标准事件的稳定 UUID（`MarketCalendarEvent.eventKey`）：只给「发布到点 → 自动解读」用，
+   * 让解读直接按这一场取事实，不再二次按整月候选扫描（PCE 13:43 候选 0 的根因路径）。
+   * 不参与播报正文、不落播报记录、不上屏。
+   */
+  interpretationEventKey?: string
 }>
 
 export type CalendarBroadcastItem = Readonly<{

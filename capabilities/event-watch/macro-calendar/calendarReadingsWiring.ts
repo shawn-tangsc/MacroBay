@@ -378,7 +378,7 @@ export function wireCalendarReadings(input: Readonly<{
      * 只在这一拍确实有刚到的发布时被调用（判据在作业里），解读侧再按 45 分钟窗与主指标折叠出稿。
      * 走晚期绑定：解读服务在这之后才装配好，没挂就等于没有这条链。
      */
-    onReleaseLanded: () => runCalendarInterpretationRelease() })
+    onReleaseLanded: (eventKeys) => runCalendarInterpretationRelease(eventKeys) })
   /**
    * 手动触发丑牛播报（用户 2026-12-04）：与自动播报**同一份 readEvents**，所以「同一场发布」
    * 两边看到的是同一行、同一份措辞；手动那条只送手机、不占自动播报的键。

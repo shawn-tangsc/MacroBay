@@ -12,7 +12,7 @@ import {
 } from './calendarReleaseBroadcast'
 import type { CalendarReminderEventRead } from './registerCalendarEventReminder'
 import { buildCalendarDayTypeBroadcast, type CalendarDayTypeSources } from './calendarDayTypeBroadcast'
-import { releaseInterpretationDue } from './calendarInterpretationReleaseDue'
+import { dueInterpretationEventKeys } from './calendarInterpretationReleaseDue'
 import type {
   CalendarBroadcastCandidate as CalendarReminderCandidate,
   CalendarBroadcastEvent as CalendarReminderEvent,
@@ -96,7 +96,7 @@ export type CalendarEventReminderDeps = Readonly<{
    * 判据在 `releaseInterpretationDue`：值已落库 + 发布后 45 分钟窗内，不扫历史、不放宽窗。
    * 不接＝没有这条链（测试与演示装配），**不影响播报**。
    */
-  onReleaseLanded?: () => void
+  onReleaseLanded?: (eventKeys: readonly string[]) => void
 }>
 
 export type CalendarEventReminderRunResult = Readonly<{
@@ -219,8 +219,10 @@ export function registerCalendarEventReminderJob(
      * **发布到点 / 值晚到 → 解读**：判据抽在 `releaseInterpretationDue`（值已落库 + 45 分钟窗）。
      * 今天是值 30 分钟后才落库，旧判据「最近 5 分钟内到点」喊完就再没人看，四个 high 全漏。
      */
-    if (eventsRead.state === 'available' && deps.onReleaseLanded !== undefined
-      && releaseInterpretationDue(eventsRead.events, deps.now())) deps.onReleaseLanded()
+    if (eventsRead.state === 'available' && deps.onReleaseLanded !== undefined) {
+      const dueKeys = dueInterpretationEventKeys(eventsRead.events, deps.now())
+      if (dueKeys.length > 0) deps.onReleaseLanded(dueKeys)
+    }
     if (eventsRead.state === 'unavailable') {
       deps.log?.({ kind: 'skipped', reason: 'calendar-unreadable', count: 1 })
       return { submitted: [], skipped: { 'calendar-unreadable': 1 } }

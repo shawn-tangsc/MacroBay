@@ -49,6 +49,8 @@ describe('① 发布到点：同一拍里就把这一下交给解读', () => {
     const onReleaseLanded = vi.fn()
     await reminderJob([releasedEvent(2)], onReleaseLanded).runOnce()
     expect(onReleaseLanded, '发布到点没喊解读').toHaveBeenCalledTimes(1)
+    // 把这一场的稳定事件键一起交出去：解读直接按它取事实，不再二次按月扫候选。
+    expect(onReleaseLanded).toHaveBeenCalledWith(['observation-2'])
   })
 
   it('值晚到：发布 30 分钟、45 分钟窗内才落库 → 这一拍再喊一次（今天 PPI 的处境）', async () => {

@@ -263,10 +263,15 @@ export function wireMacroCalendarEventInterpretation(deps: CalendarInterpretatio
   if (deps.readLocale !== undefined && deps.queryMonth !== undefined) {
     const onRelease = createCalendarInterpretationOnRelease({
       readEffectiveMonth: effectiveMonthReaderOf(deps.queryMonth),
+      ...(deps.queryEventByKey === undefined ? {} : {
+        readEventByKey: (input) => deps.queryEventByKey!({
+          eventKey: input.eventKey, locale: input.locale === 'zh-CN' ? 'zh' : 'en', asOf: now()
+        })
+      }),
       interpretation, now, readLocale: deps.readLocale,
       ...(deps.log === undefined ? {} : { log: (line) => deps.log!('info', line.marker, calendarBackfillLogFields(line)) })
     })
-    setCalendarInterpretationReleaseRunner(() => onRelease.runOnce(),
+    setCalendarInterpretationReleaseRunner((eventKeys) => onRelease.runOnce(eventKeys),
       (event, fields) => deps.log?.('warn', event, fields))
   }
   return interpretation

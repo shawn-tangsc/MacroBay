@@ -41,6 +41,7 @@ function event(over: Partial<MarketCalendarEvent> & Pick<MarketCalendarEvent, 'e
 }
 
 function harness(rows: readonly MarketCalendarEvent[], overrides: Readonly<{
+  byKey?: (eventKey: string) => MarketCalendarEvent | undefined
   read?: (input: { eventKey: string }) => { state: string }
   blockedToday?: (input: { eventKey: string }) => { blocked: boolean; latestGeneratedAt?: string }
   backfill?: (input: { eventKey: string }, facts?: unknown) => Promise<{ state: string }>
@@ -53,6 +54,7 @@ function harness(rows: readonly MarketCalendarEvent[], overrides: Readonly<{
   const job = createCalendarInterpretationOnRelease(
     {
       readEffectiveMonth: (input) => { monthsRead.push(input.month); return [...rows] },
+      ...(overrides.byKey === undefined ? {} : { readEventByKey: (input) => overrides.byKey!(input.eventKey) }),
       now: () => now, readLocale: async () => 'zh-CN',
       ...(overrides.batchSize === undefined ? {} : { batchSize: overrides.batchSize }),
       log: (line) => { logs.push(line) },
@@ -116,6 +118,17 @@ describe('calendarEventInterpretationBackfill: 只补有效事件里已发布、
     ])
     // 事实照样从有效事件取（PPI 那条要带自己的码与值）。
     expect(h.backfilled.at(-1)!.facts).toMatchObject({ metricKey: 'US.PPI.NSA.YOY', actual: '3.7%' })
+  })
+
+  it('触发点名的事件直接按 UUID 取事实出稿，不再扫整月候选', async () => {
+    const target = event({ eventNameKey: 'US.PCE.SA.YOY', periodKey: '2026-11' })
+    const h = harness([], {
+      byKey: (eventKey) => eventKey === target.eventKey ? target : undefined
+    })
+    const report = await h.runOnce([target.eventKey])
+    expect(h.monthsRead).toEqual([])
+    expect(h.backfilled.map((entry) => entry.eventKey)).toEqual([target.eventKey])
+    expect(report).toMatchObject({ candidates: 1, generated: 1, skipped: 0 })
   })
 
   it('已经有解读的不再花调用（先过滤再截断：前三条 ready，第四条仍会被生成）', async () => {

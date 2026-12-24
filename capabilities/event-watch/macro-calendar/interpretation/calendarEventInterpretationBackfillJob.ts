@@ -39,6 +39,12 @@ export type CalendarInterpretationBackfillDeps = Readonly<{
    * 只有 9 行 released，今天发布的 CPI 在那一张表里是 scheduled——于是永远进不了候选。
    */
   readEffectiveMonth: (input: Readonly<{ month: string; asOf: string; locale: 'zh-CN' | 'en-US' }>) => readonly MarketCalendarEvent[]
+  /**
+   * **按标准事件 UUID 直接取这一场**：触发那一刻播报链已经看见「实际值已落库、且在发布后
+   * 45 分钟窗内」的事件，直接把它的 UUID 交给解读，不再按整月候选二次扫描
+   * （2026-12-23 PCE 实测：触发窗内候选择 0，而事件值与状态都在库）。
+   */
+  readEventByKey?: (input: Readonly<{ eventKey: string; locale: 'zh-CN' | 'en-US' }>) => MarketCalendarEvent | undefined
   interpretation: Pick<MacroCalendarInterpretationService, 'read' | 'backfill' | 'autoRetryBlock'>
   now?: () => string
   readLocale: () => Promise<'zh-CN' | 'en-US'>
@@ -111,11 +117,13 @@ export const calendarInterpretationReleaseWindowMs = 45 * 60_000
  */
 export function createCalendarInterpretationOnRelease(
   deps: CalendarInterpretationBackfillDeps
-): Readonly<{ runOnce: () => Promise<CalendarInterpretationBackfillReport> }> {
-  const runOnce = async (): Promise<CalendarInterpretationBackfillReport> => {
+): Readonly<{ runOnce: (eventKeys?: readonly string[]) => Promise<CalendarInterpretationBackfillReport> }> {
+  const runOnce = async (eventKeys?: readonly string[]): Promise<CalendarInterpretationBackfillReport> => {
     const now = deps.now?.() ?? new Date().toISOString()
     const locale = await deps.readLocale()
-    const { candidates } = highTierCandidates(deps, now, locale)
+    const { candidates } = eventKeys !== undefined && eventKeys.length > 0 && deps.readEventByKey !== undefined
+      ? candidatesFromKeys(deps, eventKeys, now, locale)
+      : highTierCandidates(deps, now, locale)
     let generated = 0
     let skipped = 0
     /**
@@ -229,40 +237,72 @@ function highTierCandidates(
   const byKey = new Map<string, CalendarInterpretationCandidate>()
   for (const month of months) {
     for (const event of deps.readEffectiveMonth({ month, asOf: now, locale })) {
-      if (event.releaseStatus !== 'published') continue
-      /**
-       * **判据只在一处**（用户 2026-12-14）：high 或一级/二级 → auto。这里不写第二份条件，
-       * 否则服务侧门控与候选过滤迟早一个改、一个没改（PPI 年率就是这样只进了半条路）。
-       */
-      if (calendarInterpretationTier({
-        importance: event.importance,
-        ...(event.eventNameKey === undefined ? {} : { metricKey: event.eventNameKey })
-      }) !== 'auto') continue
-
-      const actual = event.providerActual?.displayValue
-      if (actual === undefined || actual.trim() === '') continue
-      /**
-       * **只认刚发布的那一场**：发布时刻距这次触发不超过短窗。窗外的一律不进——
-       * 老场次不补、不推（用户 2026-12-15：「已经过了就过了」）。
-       */
-      if (!withinReleaseWindow(event.scheduledAt, now, deps.releaseWindowMs ?? calendarInterpretationReleaseWindowMs)) continue
-      /**
-       * **事实只有一处拼法**（2026-12-13）：与读者点按钮后按 UUID 反查那一路共用
-       * `interpretationFactsOfEvent`。存储身份仍是标准事件的 UUID（`calendarEventKeyOfIdentity`），
-       * `revisions` 那侧的期次在 facts 里换形状，两套键各管一件事。
-       */
-      const facts = interpretationFactsOfEvent(event)
-      if (facts === undefined) continue
-      byKey.set(event.eventKey, Object.freeze({
-        eventKey: event.eventKey,
-        scheduledDate: event.scheduledAt.slice(0, 10),
-        facts
-      }))
+      const candidate = candidateOfEvent(event, deps, now)
+      if (candidate !== undefined) byKey.set(candidate.eventKey, candidate)
     }
   }
+  return Object.freeze({ candidates: orderedCandidatesOf(byKey) })
+}
+
+/** 触发那一刻直接点名的事件：按 UUID 取这一场，仍过同一套档位/实际值/窗过滤。 */
+function candidatesFromKeys(
+  deps: CalendarInterpretationBackfillDeps,
+  eventKeys: readonly string[],
+  now: string,
+  locale: 'zh-CN' | 'en-US'
+): Readonly<{ candidates: readonly CalendarInterpretationCandidate[] }> {
+  const byKey = new Map<string, CalendarInterpretationCandidate>()
+  for (const eventKey of eventKeys) {
+    let event: MarketCalendarEvent | undefined
+    try { event = deps.readEventByKey!({ eventKey, locale }) } catch { event = undefined }
+    if (event === undefined) continue
+    const candidate = candidateOfEvent(event, deps, now)
+    if (candidate !== undefined) byKey.set(candidate.eventKey, candidate)
+  }
+  return Object.freeze({ candidates: orderedCandidatesOf(byKey) })
+}
+
+function candidateOfEvent(
+  event: MarketCalendarEvent,
+  deps: CalendarInterpretationBackfillDeps,
+  now: string
+): CalendarInterpretationCandidate | undefined {
+  if (event.releaseStatus !== 'published') return undefined
+  /**
+   * **判据只在一处**（用户 2026-12-14）：high 或一级/二级 → auto。这里不写第二份条件，
+   * 否则服务侧门控与候选过滤迟早一个改、一个没改（PPI 年率就是这样只进了半条路）。
+   */
+  if (calendarInterpretationTier({
+    importance: event.importance,
+    ...(event.eventNameKey === undefined ? {} : { metricKey: event.eventNameKey })
+  }) !== 'auto') return undefined
+  const actual = event.providerActual?.displayValue
+  if (actual === undefined || actual.trim() === '') return undefined
+  /**
+   * **只认刚发布的那一场**：发布时刻距这次触发不超过短窗。窗外的一律不进——
+   * 老场次不补、不推（用户 2026-12-15：「已经过了就过了」）。
+   */
+  if (!withinReleaseWindow(event.scheduledAt, now, deps.releaseWindowMs ?? calendarInterpretationReleaseWindowMs)) return undefined
+  /**
+   * **事实只有一处拼法**（2026-12-13）：与读者点按钮后按 UUID 反查那一路共用
+   * `interpretationFactsOfEvent`。存储身份仍是标准事件的 UUID（`calendarEventKeyOfIdentity`），
+   * `revisions` 那侧的期次在 facts 里换形状，两套键各管一件事。
+   */
+  const facts = interpretationFactsOfEvent(event)
+  if (facts === undefined) return undefined
+  return Object.freeze({
+    eventKey: event.eventKey,
+    scheduledDate: event.scheduledAt.slice(0, 10),
+    facts
+  })
+}
+
+function orderedCandidatesOf(
+  byKey: ReadonlyMap<string, CalendarInterpretationCandidate>
+): readonly CalendarInterpretationCandidate[] {
   const ordered = [...byKey.values()].sort((left, right) =>
     right.scheduledDate.localeCompare(left.scheduledDate) || left.eventKey.localeCompare(right.eventKey))
-  return Object.freeze({ candidates: collapseToOnePerRelease(ordered) })
+  return collapseToOnePerRelease(ordered)
 }
 
 /**

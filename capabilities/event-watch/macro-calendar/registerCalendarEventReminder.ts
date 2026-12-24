@@ -122,7 +122,7 @@ export function registerCalendarEventReminder(input: Readonly<{
    * **发布到点那一刻的一次回调**（用户 2026-12-15）：解读的自动触发挂在这条链上，不挂通用值写入口。
    * 只在「这一拍确实有刚到的发布」时被调用；不传＝没有这条链，播报照跑。
    */
-  onReleaseLanded?: () => void
+  onReleaseLanded?: (eventKeys: readonly string[]) => void
 }>): CalendarEventReminderWiring {
   const now = input.now ?? (() => new Date().toISOString())
   const settings = input.settings
@@ -183,6 +183,7 @@ export function registerCalendarEventReminder(input: Readonly<{
       const official = officialSourceStateFor(metricKey)
       broadcastEvents.push({
         eventKey: identity,
+        ...(typeof event.eventKey === 'string' && event.eventKey !== '' ? { interpretationEventKey: event.eventKey } : {}),
         title: event.title,
         ...(event.countryName === undefined ? {} : { countryName: event.countryName }),
         scheduledAt: event.scheduledAt,

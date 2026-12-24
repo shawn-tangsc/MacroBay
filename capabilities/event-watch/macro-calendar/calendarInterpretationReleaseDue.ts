@@ -13,17 +13,31 @@ import { calendarInterpretationReleaseWindowMs } from './interpretation/calendar
  * 它不是定时扫描：调用点是播报那一拍（日历链），不挂通用值写入口；窗内重复调也是安全的——
  * 已经出稿的只计数、不再花调用，当天失败过的自动路径不再试（判据在解读侧）。
  */
+export function dueInterpretationEventKeys(
+  events: readonly CalendarBroadcastEvent[],
+  nowIso: string
+): readonly string[] {
+  const nowMs = Date.parse(nowIso)
+  if (!Number.isFinite(nowMs)) return []
+  const keys: string[] = []
+  const seen = new Set<string>()
+  for (const event of events) {
+    if (event.actualLanded !== true) continue
+    const at = event.scheduledAt === undefined ? Number.NaN : Date.parse(event.scheduledAt)
+    if (!Number.isFinite(at)) continue
+    const age = nowMs - at
+    if (age < 0 || age > calendarInterpretationReleaseWindowMs) continue
+    const key = event.interpretationEventKey ?? event.eventKey
+    if (key === '' || seen.has(key)) continue
+    seen.add(key)
+    keys.push(key)
+  }
+  return keys
+}
+
 export function releaseInterpretationDue(
   events: readonly CalendarBroadcastEvent[],
   nowIso: string
 ): boolean {
-  const nowMs = Date.parse(nowIso)
-  if (!Number.isFinite(nowMs)) return false
-  return events.some((event) => {
-    if (event.actualLanded !== true) return false
-    const at = event.scheduledAt === undefined ? Number.NaN : Date.parse(event.scheduledAt)
-    if (!Number.isFinite(at)) return false
-    const age = nowMs - at
-    return age >= 0 && age <= calendarInterpretationReleaseWindowMs
-  })
+  return dueInterpretationEventKeys(events, nowIso).length > 0
 }

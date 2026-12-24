@@ -11,7 +11,7 @@
  * 2. **跑挂了不影响播报**：异常只记一行具名日志，不向上抛（播报是读者的提醒，不能被解读拖死）；
  * 3. **不做任何节流/去重**：这里只「喊一声」，窗口与去重都在解读侧（45 分钟窗、单飞、同天最多一次）。
  */
-type CalendarInterpretationReleaseRunner = () => Promise<unknown> | unknown
+type CalendarInterpretationReleaseRunner = (eventKeys?: readonly string[]) => Promise<unknown> | unknown
 
 let runner: CalendarInterpretationReleaseRunner | undefined
 let log: ((event: string, fields: Record<string, unknown>) => void) | undefined
@@ -37,11 +37,11 @@ export async function runCalendarInterpretationReleaseNow(): Promise<unknown> {
 }
 
 /** 播报那一拍「有刚到的发布」时喊一声。没挂就什么也不做。 */
-export function runCalendarInterpretationRelease(): void {
+export function runCalendarInterpretationRelease(eventKeys?: readonly string[]): void {
   const current = runner
   if (current === undefined) return
   void Promise.resolve()
-    .then(() => current())
+    .then(() => current(eventKeys))
     .catch((error: unknown) => {
       log?.('MI_CALENDAR_INTERPRETATION_RELEASE_TRIGGER_FAILED', {
         message: error instanceof Error ? error.message : String(error)
