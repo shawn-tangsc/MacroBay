@@ -383,7 +383,9 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     structuredModelInvocation: ports.structuredModelInvocation,
     profileStore,
     getNewsSentimentSettings: () => newsSentimentSettingsStore.getSettings(),
-    getTimeZone
+    getTimeZone,
+    upsertMonkeyHandoff,
+    readBloggerFeed
   })
 
   const readPort = createIntelligenceReadPort({
