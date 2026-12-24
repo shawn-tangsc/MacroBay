@@ -8,6 +8,7 @@ import {
   NEWS_SENTIMENT_CAVEATS,
   NEWS_SENTIMENT_ADMISSION_PROMPT_VERSION,
   NEWS_SENTIMENT_WINDOW_MS,
+  NEWS_SENTIMENT_LIMITS,
   isNewsSentimentAggregateWindow,
   type NewsPolarity,
   type NewsSentimentAggregateWindow,
@@ -229,7 +230,7 @@ export function createNewsSentimentQuery(deps: {
       return {
         ...toItemView(row, item),
         ...(isNewsBodyUsable(document) && document?.bodyText
-          ? { bodyExcerpt: document.bodyText.slice(0, 8_000) }
+          ? { bodyExcerpt: document.bodyText.slice(0, NEWS_SENTIMENT_LIMITS.detailBodyChars) }
           : {}),
         ...(row.factText ? { factText: row.factText } : {}),
         ...(document ? { bodyChars: document.bodyChars, bodyState: document.state } : {}),

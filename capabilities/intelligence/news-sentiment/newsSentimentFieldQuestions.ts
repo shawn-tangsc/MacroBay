@@ -22,13 +22,16 @@ export type FieldQuestionMessage = Readonly<{ role: 'system' | 'user'; content: 
 /** 理由最长字数：模型偶尔会写一段，超过就截断（不因此判无效）。 */
 export const FIELD_REASON_MAX_CHARS = 120
 
-/** 单次/单条预算（token 估算，字符数 /2）。 */
+/**
+ * 单次/单条 token 预算（估算：字符数 /2）。注意 `perCall: 8000` 是 token 预算，
+ * 与正文抽取/落库上限 `NEWS_ENRICH_BODY_BUDGET`（8000 字符，schema/newsBodyBudget）不是同一量纲，故不共用常量。
+ */
 export const FIELD_TOKEN_BUDGET = Object.freeze({
   perCall: 8000,
   perItem: 30000,
   /**
    * 正文按问截断：事实问 4000 字（摘要不需要全文尾部），方向 6000 字，强度/理由只看开头，
-   * 标题不带正文。
+   * 标题不带正文。这是这一套旧字段题的逐问截断，不与分析采样预算（NEWS_ANALYSIS_BODY_BUDGET）混用。
    */
   factsBodyChars: 4000,
   /** 受众问只看标题与开头几句。 */

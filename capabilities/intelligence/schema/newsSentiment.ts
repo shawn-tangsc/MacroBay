@@ -1,4 +1,5 @@
 import type { NewsMagnitude } from '../news-sentiment/newsSentimentMagnitude'
+import { NEWS_ENRICH_BODY_BUDGET } from './newsBodyBudget'
 /**
  * 舆情的稳定契约：一条新闻的方向判断、它的引擎版本、以及可复核的证据。
  *
@@ -193,16 +194,16 @@ export const NEWS_SENTIMENT_ADMISSION_PROMPT_VERSION = 'news-admission-v1'
 /** 正文抽取器版本：选择器变更时递增，旧正文不会被当成新格式复用。 */
 
 export const NEWS_SENTIMENT_LIMITS = Object.freeze({
-  /** 正文落库上限。 */
-  bodyChars: 8_000,
+  /** 正文落库上限（与正文抽取/富化预算同源：NEWS_ENRICH_BODY_BUDGET，唯一出处 schema/newsBodyBudget）。 */
+  bodyChars: NEWS_ENRICH_BODY_BUDGET,
   /** 送模型的正文上限（比落库更短，控制成本）。 */
   promptBodyChars: 6_000,
   /** 证据引文上限。 */
   evidenceQuoteChars: 200,
   /** 单次查询返回上限。 */
   queryItems: 100,
-  /** 详情正文回显上限。 */
-  detailBodyChars: 8_000,
+  /** 详情正文回显上限（与正文落库上限同源：NEWS_ENRICH_BODY_BUDGET）。 */
+  detailBodyChars: NEWS_ENRICH_BODY_BUDGET,
   /** 一条新闻最多带多少个实体：归并键只需要少数几个能区分事件的名字。 */
   entitiesPerItem: 12,
   /** `why` 上限（字符）。它本版不进推送，只入库供读者评估质量。 */

@@ -144,7 +144,7 @@ export function isWithinMaxAge(publishedAt: string, now: Date, maxAgeDays: numbe
 
 /**
  * 解析 `/2/status/<id>` 的 X Article 详情：`article.content.blocks` 转纯文本，
- * 媒体链接只进 `mediaLinks`，不写正文；超长截到新闻正文上限（8000）。
+ * 媒体链接只进 `mediaLinks`，不写正文；超长截到新闻正文落库上限（`NEWS_SENTIMENT_LIMITS.bodyChars` = `NEWS_ENRICH_BODY_BUDGET`，8000）。
  */
 export function parseXArticleStatusResponse(bodyText: string): XArticleDetail {
   const payload = readApiPayload(bodyText, 'X Article detail')

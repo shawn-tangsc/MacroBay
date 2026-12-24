@@ -6,10 +6,11 @@
  * 只用于 prompt 构造层，**不改 `news_document.bodyText` 原件、不改存储**。
  */
 
-/** 进模型题面的分析预算（第一问 / 判读 / 交接题面共用；与旧 `slice(0, 4000)` 同值，首期先不改数值）。 */
-export const NEWS_ANALYSIS_BODY_BUDGET = 4000
-/** 正文抽取入 `news_document` 的上限（保持现状 8000；采样不作用于存储原文）。 */
-export const NEWS_ENRICH_BODY_BUDGET = 8000
+// 两档预算常量收敛到 schema/newsBodyBudget（唯一出处）；这里再导出，保持既有导入路径不变。
+// - NEWS_ANALYSIS_BODY_BUDGET：进模型题面的分析预算（第一问 / 判读 / 交接题面共用；首期沿用 4000）。
+// - NEWS_ENRICH_BODY_BUDGET：正文抽取入 `news_document` / 详情回显的上限（保持现状 8000；采样不作用于存储原文）。
+import { NEWS_ANALYSIS_BODY_BUDGET } from '../schema/newsBodyBudget'
+export { NEWS_ANALYSIS_BODY_BUDGET, NEWS_ENRICH_BODY_BUDGET } from '../schema/newsBodyBudget'
 
 export const NEWS_BODY_SAMPLE_HEAD_RATIO = 0.4
 export const NEWS_BODY_SAMPLE_MIDDLE_RATIO = 0.3

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import {
   NEWS_ANALYSIS_BODY_BUDGET,
@@ -7,6 +9,8 @@ import {
   sliceNewsBodyHead
 } from './newsBodySampling'
 import { newsWeightedScoreQuestion, interestRelevanceOfWeightedScoreAnswer } from './newsWeightedScore'
+import { NEWS_SENTIMENT_LIMITS } from '../schema/newsSentiment'
+import { extractNewsBody } from '../news-sentiment/newsDocumentExtractor'
 
 const paragraph = (index: number) => `第 ${index} 段：这是一段长度中等的市场报道正文，用来把文本撑到超过预算上限。`
 
@@ -42,6 +46,29 @@ describe('newsBodySampling：长文头中尾采样（r57 P1-1）', () => {
   it('两档预算常量：题面 4000（沿用现状）、enrich 8000', () => {
     expect(NEWS_ANALYSIS_BODY_BUDGET).toBe(4000)
     expect(NEWS_ENRICH_BODY_BUDGET).toBe(8000)
+  })
+})
+
+describe('正文写入/截断上限取自同一常量（r57 P1-1 收尾）', () => {
+  it('NEWS_SENTIMENT_LIMITS.bodyChars / detailBodyChars 等于 NEWS_ENRICH_BODY_BUDGET，正文抽取默认按它截断', () => {
+    expect(NEWS_SENTIMENT_LIMITS.bodyChars).toBe(NEWS_ENRICH_BODY_BUDGET)
+    expect(NEWS_SENTIMENT_LIMITS.detailBodyChars).toBe(NEWS_ENRICH_BODY_BUDGET)
+    const html = `<article>${Array.from({ length: 60 }, (_, index) => `<p>段落${index}：${'长'.repeat(200)}</p>`).join('')}</article>`
+    const extracted = extractNewsBody({ sourceId: 'okx-latest-announcements', html })
+    // 12000 字输入按默认上限截断 → 恰好等于 NEWS_ENRICH_BODY_BUDGET（不是第二份字面量）。
+    expect(extracted.text.length).toBe(NEWS_ENRICH_BODY_BUDGET)
+    expect(extracted.text.length).toBe(NEWS_SENTIMENT_LIMITS.bodyChars)
+  })
+
+  it('schema 的落库/详情上限直接引用 NEWS_ENRICH_BODY_BUDGET；query 的 bodyExcerpt 用 detailBodyChars', () => {
+    const schema = readFileSync(join(process.cwd(), 'capabilities/intelligence/schema/newsSentiment.ts'), 'utf8')
+    expect(schema).toContain('bodyChars: NEWS_ENRICH_BODY_BUDGET')
+    expect(schema).toContain('detailBodyChars: NEWS_ENRICH_BODY_BUDGET')
+    expect(schema).not.toMatch(/bodyChars:\s*8_000/)
+    expect(schema).not.toMatch(/detailBodyChars:\s*8_000/)
+    const query = readFileSync(join(process.cwd(), 'capabilities/intelligence/news-sentiment/newsSentimentQuery.ts'), 'utf8')
+    expect(query).toContain('NEWS_SENTIMENT_LIMITS.detailBodyChars')
+    expect(query).not.toMatch(/slice\(0,\s*8_000\)/u)
   })
 })
 
