@@ -340,6 +340,44 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelector('.slip.front .sf')?.textContent).not.toContain('讨论')
   })
 
+  it('上游过滤后的热点全集取前 5：保留原榜 rank、不重编号，被过滤项不进详情与舞台', async () => {
+    const filtered = bazaarFixtureSnapshot.hotTopics.filter((hot) => hot.rank !== 4)
+    const el = await renderPage({ snapshot: { ...bazaarFixtureSnapshot, hotTopics: filtered } })
+    const cards = [...el.querySelectorAll<HTMLButtonElement>('.hot-card')]
+    expect(cards.map((card) => card.dataset.rank)).toEqual(['1', '2', '3', '5', '6'])
+    expect(el.querySelector('.hot-panel .meta')?.textContent).toBe('抓取 2026-12-10 14:13 · 5 条 · 榜单已过期')
+    expect(el.querySelector('.hot-card[data-rank="4"]')).toBeNull()
+    expect(el.querySelector('.hot-panel')?.textContent).not.toContain('已过滤')
+    expect(el.querySelector('.hot-panel')?.textContent).not.toContain('无用')
+    await click(cards[3])
+    expect(el.querySelector('.detail-body .kicker')?.textContent).toBe('热点追踪 · 币安广场热榜 #5')
+    act(() => { vi.advanceTimersByTime(3400) })
+    expect(el.querySelector('.slip.front')?.classList.contains('hot')).toBe(true)
+    expect(el.querySelector('.slip.front .sh .k')?.textContent).toBe('热点 #1')
+  })
+
+  it('过滤后不足 5 条按实有条数显示、不补占位', async () => {
+    const snapshot = {
+      ...bazaarFixtureSnapshot,
+      hotTopics: bazaarFixtureSnapshot.hotTopics.filter((hot) => hot.rank === 1 || hot.rank === 3 || hot.rank === 10)
+    }
+    const el = await renderPage({ snapshot })
+    const cards = [...el.querySelectorAll<HTMLButtonElement>('.hot-card')]
+    expect(cards.map((card) => card.dataset.rank)).toEqual(['1', '3', '10'])
+    expect(el.querySelector('.hot-panel .meta')?.textContent).toBe('抓取 2026-12-10 14:13 · 3 条 · 榜单已过期')
+    expect(el.querySelector('.hot-grid')?.children).toHaveLength(3)
+  })
+
+  it('有榜但全被过滤：显示「这一轮没有市场热点」，不误用「尚未抓取热点榜」，保留 0 条 meta 与 capturedAt', async () => {
+    const el = await renderPage({ snapshot: { ...bazaarFixtureSnapshot, hotTopics: [] } })
+    const panel = el.querySelector('.hot-panel')!
+    expect(panel.querySelector('.meta')?.textContent).toBe('抓取 2026-12-10 14:13 · 0 条 · 榜单已过期')
+    expect(panel.querySelector('.hot-grid')?.textContent).toContain('这一轮没有市场热点')
+    expect(panel.textContent).not.toContain('尚未抓取热点榜')
+    expect(panel.textContent).not.toContain('已过滤')
+    expect(panel.querySelectorAll('.hot-card')).toHaveLength(0)
+  })
+
   it('热点缺浏览数时不显示浏览 chip（三处都不留 — 占位）', async () => {
     const snapshot = {
       ...bazaarFixtureSnapshot,

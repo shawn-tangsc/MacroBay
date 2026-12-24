@@ -63,6 +63,15 @@ export function HotTopicsPanel(props: HotTopicsPanelProps): ReactElement {
             />
           </div>
         ) : null}
+        {state === 'available' && items.length === 0 ? (
+          <div className="hot-state">
+            <BazaarEmptyState
+              reasonKey={bazaarKey('state.hotNoneUseful')}
+              resolveText={t}
+              code="nothing-in-window"
+            />
+          </div>
+        ) : null}
         {state === 'available' ? items.map((hot) => {
           const active = selectedRank === hot.rank
           return (

@@ -308,6 +308,26 @@ describe('申猴 · 情报黑市复核修改', () => {
     expect(el.querySelector('.detail-body pre')?.textContent).toBe('（本条暂无解读）')
   })
 
+  it('选中的热点被上游过滤后：详情沿用 detail.empty，不新增状态、不自动改选', async () => {
+    const el = await renderElement(createElement(DetailPanel, {
+      selection: { kind: 'hot', rank: 1 },
+      hotTopics: [],
+      hotCapturedAt: null,
+      patrol: { state: 'available' as const, rounds: [], message: null },
+      newsDetail: { state: 'idle' as const, item: undefined, message: null },
+      hasSelectable: true,
+      listsLoading: false,
+      nothingReadable: false,
+      onRetryPatrol: () => undefined,
+      onRetryNewsDetail: () => undefined,
+      patrolFailureReason: null,
+      detailFailureReason: null,
+      resolveText: resolveZh,
+      time: timeUtc
+    }))
+    expect(el.querySelector('.detail-empty')?.textContent).toBe('点选热点、舆情或博主帖，查看详情')
+  })
+
   it('BazaarPageEntry 零 prop 走同一 BazaarScreen（页面形态）；TopBar 支持 as="div" 避免嵌套 header', async () => {
     const fixture = createBazaarFixtureClients()
     const el = await renderElement(createElement(BazaarPageEntry, {

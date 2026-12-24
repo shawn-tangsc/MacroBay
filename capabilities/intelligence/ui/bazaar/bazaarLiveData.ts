@@ -234,7 +234,9 @@ export function mapBazaarHotBoard(view: SquareHotTopicsBoardView): BazaarLiveHot
     postWorthy: row.postWorthy ?? null
   }))
   return {
-    state: items.length === 0 ? 'empty' : 'available',
+    // 有榜但上游过滤后 0 条仍是 available（保留 capturedAt），由 HotTopicsPanel 显示「这一轮没有市场热点」；
+    // 只有从未抓到过（not-captured）才是 empty（尚未抓取热点榜）。
+    state: 'available',
     items,
     capturedAt: view.capturedAt,
     expired: view.state === 'expired',
