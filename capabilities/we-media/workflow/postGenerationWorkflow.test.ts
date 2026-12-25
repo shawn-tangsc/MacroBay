@@ -8,8 +8,8 @@ import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { forgetPostDeliveryOnceForTest } from '@platform/channels/channelPostDeliveryOnce'
-import { setPublishChannelPostPorts } from '@platform/channels/publishChannelPostCore'
+import { forgetPostDeliveryOnceForTest, setPersistedPostPublishedLookup } from '@platform/channels/channelPostDeliveryOnce'
+import { setPublishChannelPostPorts, setPublishChannelPostRecordHook } from '@platform/channels/publishChannelPostCore'
 
 import { forgetGroupTaskRoomsForTest, setGroupTaskRooms } from '@platform/ai/agent/capabilities/groupTask'
 import { setDshProcessAccess } from '@platform/ai/agent/capabilities/runtime'
@@ -145,14 +145,28 @@ const fakeRooms = (
 
 /** 收口兜底发布（§9.15）：默认发到假通道并记下发出的整篇；需要别的结局的用例自己覆盖端口。 */
 let publishDeliveries: string[] = []
+/** 模拟生产 wirePostBoard 的发布写回：发布成功时持久已发布成品（测试不额外写工作记录行，保持版数断言）。 */
+const publishedPostByKey = new Map<string, { title: string; body: string }>()
 beforeEach(() => {
   publishDeliveries = []
+  publishedPostByKey.clear()
   setPublishChannelPostPorts({ deliver: async ({ text }) => { publishDeliveries.push(text); return { status: 'sent' as const, at: 1_000 } } })
+  setPublishChannelPostRecordHook((record) => {
+    if (record.status === 'sent' || record.status === 'unconfirmed') {
+      publishedPostByKey.set(record.requestKey, { title: record.title, body: record.body })
+    }
+  })
+  setPersistedPostPublishedLookup((workKey) => {
+    const post = publishedPostByKey.get(workKey)
+    return post === undefined ? undefined : { status: 'sent' as const, post }
+  })
 })
 afterEach(() => {
   forgetGroupTaskRoomsForTest()
   forgetPostDeliveryOnceForTest()
   setPublishChannelPostPorts(null as never)
+  setPublishChannelPostRecordHook(null)
+  publishedPostByKey.clear()
   publishDeliveries = []
 })
 

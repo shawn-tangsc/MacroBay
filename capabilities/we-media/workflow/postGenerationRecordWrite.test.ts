@@ -108,6 +108,20 @@ describe('§9.35 有效成品保护与显式 postAuthority', () => {
     expect(latestPayload(store, workKey).post).toMatchObject({ title: validPost.title, body: validPost.body })
   })
 
+  it('已发布但旧 post 不达 200 字时，无权限普通写者带有效 incoming 仍保留旧 post', () => {
+    const db = new DatabaseSync(':memory:')
+    const store = createWorkLogStoreCore(db)
+    const workKey = 'postgen:§9.35.5保留项@2026-12-26T00:00:00.000Z'
+    const run = runOf(workKey)
+    const oldPost = { title: '旧已发标题', body: '旧正文不足两百字', source: 'legacy' }
+    const validIncoming = { title: '新的有效标题', body: '新'.repeat(220), source: 'structured' }
+    append(store, run, 1, { steps: [], post: oldPost, delivery: { state: 'sent', channel: 'phone', at: '2026-12-25T15:00:00.000Z' } })
+    markPostPublished(workKey)
+    setPersistedPostPublishedLookup(() => ({ status: 'sent', at: 1_700_000_000_000, post: { title: oldPost.title, body: oldPost.body } }))
+    append(store, run, 2, { steps: [], post: validIncoming, delivery: { state: 'sent', channel: 'phone', at: '2026-12-25T15:01:00.000Z' } })
+    expect(latestPayload(store, workKey).post).toMatchObject({ title: oldPost.title, body: oldPost.body })
+  })
+
   it('未发布已有有效成品：普通写者不能覆盖；带 postAuthority publish/ready 的有效成品才可写，无效成品带权限也不写', () => {
     const db = new DatabaseSync(':memory:')
     const store = createWorkLogStoreCore(db)

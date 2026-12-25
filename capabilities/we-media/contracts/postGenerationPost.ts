@@ -306,7 +306,7 @@ export function effectivePostForRecordWriteOf(input: Readonly<{
     return title !== undefined && body !== ''
   }
   const latestDraft = draftOf(input.latestPost)
-  if (incomingValid && (authorized || (!latestValid && !publishedValid))) return input.incomingPost
+  if (incomingValid && (authorized || (!input.published && !latestValid && !publishedValid))) return input.incomingPost
   if (authorized) {
     if (input.published) {
       if (publishedValid) return input.publishedPost
