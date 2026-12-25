@@ -4,6 +4,7 @@ import type { MarketAnalysisReadableNames } from '@capabilities/shared-contracts
 import { beginAnalysisToolLedger, endAnalysisToolLedger } from '@platform/ai/agent/capabilities/runtime'
 import { beginAnalysisRun, endAnalysisRun } from '@platform/ai/agent/capabilities/runtime'
 import { newsSourceLabelOf } from './analysisNewsIdentityLine'
+import { newsSentimentAllowedToolsOfRole } from './analysisAllowedTools'
 import {
   runNewsInterpretationRounds,
   type NewsMacroReleaseLookup,
@@ -91,7 +92,16 @@ export async function newsRoundsWiringOf(input: Readonly<{
      * 账本只覆盖「这一跑」——`finally` 一定撤，失败/超时也不留一本脏账给下一单。
      * 预算数字仍只在 `analysisToolBudgetPolicy` 一处，平台侧只收参数、不复制 3/2/1。
      */
-    beginAnalysisToolLedger({ runId: input.run.id, budget: analysisToolBudgetPolicy })
+    /**
+     * 2026-12-25 用户：预算账不能是全局闸——MCP 共享连接拿不到调用者身份，
+     * 所以按本次分析的工具范围开账：只对申猴分析档允许的工具（+ ask_bot/联网）计数与拒绝，
+     * 其它 bot 调用的写工具/候选工具一律透传（事后已由 incident 证实会误伤候选重评）。
+     */
+    beginAnalysisToolLedger({
+      runId: input.run.id,
+      budget: analysisToolBudgetPolicy,
+      allowedTools: newsSentimentAllowedToolsOfRole()
+    })
     // 整条多问链的边界：换 part 只允许在本链开始后、第一问前发生一次，链中途不换。
     // 平台的车道包装也会登记同一 runId（幂等）；这里保留给直接调用 rounds 的路径。
     beginAnalysisRun(input.run.id)
@@ -118,7 +128,7 @@ export async function newsRoundsWiringOf(input: Readonly<{
       })
     } finally {
       endAnalysisRun(input.run.id)
-      endAnalysisToolLedger()
+      endAnalysisToolLedger(input.run.id)
     }
   }
   const rounds = runInLane === undefined

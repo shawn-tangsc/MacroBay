@@ -41,7 +41,11 @@ describe('新闻解读的工具预算账', () => {
     const outcome = await newsRoundsWiringOf({ run: newsRun, catalog: catalog, authorInvocation, snapshot, timeoutMs: 1_000 })
 
     expect(outcome).toMatchObject({ ok: true, calls: 3 })
-    expect(begin).toHaveBeenCalledWith({ runId: 'mi-ar-1', budget: analysisToolBudgetPolicy })
+    expect(begin).toHaveBeenCalledWith({
+      runId: 'mi-ar-1',
+      budget: analysisToolBudgetPolicy,
+      allowedTools: expect.any(Array)
+    })
     expect(order).toEqual(['begin', 'run', 'end'])
   })
 
