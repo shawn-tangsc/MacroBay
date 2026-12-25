@@ -458,8 +458,27 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
   })
 
   it('候选卡评分 tag（§9.13 / 39f6443）：两键中英、编号→分数→渠道→状态、样式只用现有 token、不编 0', () => {
-    expect(newsroomText['zh-CN'].pool.score).toEqual({ tag: '{n} 分', unrated: '未评分' })
-    expect(newsroomText['en-US'].pool.score).toEqual({ tag: '{n} pts', unrated: 'Not scored' })
+    expect(newsroomText['zh-CN'].pool.score).toMatchObject({ tag: '{n} 分', unrated: '未评分' })
+    expect(newsroomText['en-US'].pool.score).toMatchObject({ tag: '{n} pts', unrated: 'Not scored' })
+    // §9.19.3 评分依据键中英齐（候选详情与帖子详情共用同一块）。
+    for (const key of [
+      'basisTitle', 'totalLabel', 'originLabel', 'scoredAtLabel', 'timingFolded', 'reasonLabel'
+    ] as const) {
+      expect(newsroomText['zh-CN'].pool.score[key]).toEqual(expect.any(String))
+      expect(newsroomText['en-US'].pool.score[key]).toEqual(expect.any(String))
+    }
+    for (const key of ['audience', 'hook', 'wallet', 'timing', 'source', 'writable'] as const) {
+      expect(newsroomText['zh-CN'].pool.score.dim[key]).toEqual(expect.any(String))
+      expect(newsroomText['en-US'].pool.score.dim[key]).toEqual(expect.any(String))
+    }
+    for (const key of ['gate', 'backfill', 'recheck'] as const) {
+      expect(newsroomText['zh-CN'].pool.score.origin[key]).toEqual(expect.any(String))
+      expect(newsroomText['en-US'].pool.score.origin[key]).toEqual(expect.any(String))
+    }
+    for (const key of ['windowExpired', 'offBoard'] as const) {
+      expect(newsroomText['zh-CN'].pool.score.timingReason[key]).toEqual(expect.any(String))
+      expect(newsroomText['en-US'].pool.score.timingReason[key]).toEqual(expect.any(String))
+    }
     const pools = readFileSync(join(NEWSROOM_DIR, 'CandidatePools.tsx'), 'utf8')
     const top = pools.slice(pools.indexOf('<div className="cand-top">'))
     expect(top.indexOf('cand-no')).toBeGreaterThan(-1)
