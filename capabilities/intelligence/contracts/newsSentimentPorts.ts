@@ -77,9 +77,13 @@ export type SignalLedgerPort = Readonly<{
   }>[]
 }>
 
-/** 分析运行读口（属分析 repository，不属账本）。只读 `status`。 */
+/** 分析运行读口（属分析 repository，不属账本）。只读状态与作者绑定字段（不泄漏整条运行记录）。 */
 export type AnalysisRunPort = Readonly<{
-  getRun(runId: string): Readonly<{ status: string }> | undefined
+  getRun(runId: string): Readonly<{
+    status: string
+    assignedAuthorAgentId?: string | null
+    authorBotId?: string | null
+  }> | undefined
 }>
 
 /**

@@ -91,7 +91,11 @@ export function createNewsSentimentSourcePorts(
  */
 export function createNewsSentimentAnalysisPorts(repository: Readonly<{
   listLatestSignalLedgerStates: SignalLedgerPort['listLatestSignalLedgerStates']
-  getRun: (runId: string) => Readonly<{ status: string }> | undefined
+  getRun: (runId: string) => Readonly<{
+    status: string
+    assignedAuthorAgentId?: string | null
+    authorBotId?: string | null
+  }> | undefined
 }>): Readonly<{ ledger: SignalLedgerPort; runs: AnalysisRunPort }> {
   return {
     ledger: {
@@ -100,7 +104,12 @@ export function createNewsSentimentAnalysisPorts(repository: Readonly<{
     runs: {
       getRun: (runId) => {
         const run = repository.getRun(runId)
-        return run === undefined ? undefined : { status: run.status }
+        if (run === undefined) return undefined
+        return {
+          status: run.status,
+          ...(run.assignedAuthorAgentId === undefined ? {} : { assignedAuthorAgentId: run.assignedAuthorAgentId }),
+          ...(run.authorBotId === undefined ? {} : { authorBotId: run.authorBotId })
+        }
       }
     }
   }

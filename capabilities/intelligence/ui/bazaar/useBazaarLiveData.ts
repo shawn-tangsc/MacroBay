@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import type { NewsSentimentClient } from '../read/newsSentimentClient'
 import type { SquareHotTopicsBoardClient } from '../read/squareHotTopicsBoardClient'
+import type { MonkeySquadStatusClient } from '../read/monkeySquadStatusClient'
 import type { BloggerFeedClient } from '../read/bloggerFeedClient'
 import {
   BLOGGER_FEED_DEFAULT_LIMIT,
@@ -30,10 +31,19 @@ import {
   type BazaarBloggerCollectionRead,
   type BazaarSourceHealthClient
 } from './bazaarSourceHealth'
+import type { MonkeySquadMember } from '../../contracts/monkeySquadStatus'
 
 export type BazaarLiveClient = Pick<NewsSentimentClient, 'query' | 'getItem' | 'getPatrol'>
 export type BazaarLiveBoardClient = Pick<SquareHotTopicsBoardClient, 'getBoard'>
 export type BazaarBloggerClient = Pick<BloggerFeedClient, 'getFeed'>
+export type BazaarSquadClient = Pick<MonkeySquadStatusClient, 'getStatus'>
+
+export type BazaarLiveSquad = Readonly<{
+  state: 'loading' | 'available' | 'unavailable'
+  members: readonly MonkeySquadMember[]
+  asOf: string | null
+  reason: string | null
+}>
 
 const INITIAL_NEWS: BazaarLiveNews = { state: 'loading', items: [], newestAt: null, reason: null, message: null }
 const INITIAL_HOT: BazaarLiveHot = { state: 'loading', items: [], capturedAt: null, expired: false, message: null }
@@ -41,7 +51,10 @@ const INITIAL_PATROL: BazaarLivePatrol = { state: 'loading', rounds: [], message
 const INITIAL_DETAIL: BazaarLiveDetail = { state: 'idle', item: undefined, message: null }
 const INITIAL_BLOGGERS: BazaarBloggerFeed = { state: 'loading', items: [], reason: null }
 const HIDDEN_BLOGGERS: BazaarBloggerFeed = { state: 'hidden', items: [], reason: null }
+const INITIAL_SQUAD: BazaarLiveSquad = { state: 'loading', members: [], asOf: null, reason: null }
 const SOURCE_HEALTH_TIMEOUT_MS = 3000
+/** 共享班组状态轮询间隔：只在 bazaar 可见且 active 时运行，一次取全部小弟，失活即停（架构 §4.3）。 */
+export const BAZAAR_SQUAD_POLL_MS = 15_000
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -51,6 +64,7 @@ export function useBazaarLiveData(input: Readonly<{
   client: BazaarLiveClient
   boardClient: BazaarLiveBoardClient
   bloggerClient?: BazaarBloggerClient
+  squadClient?: BazaarSquadClient
   sourceHealthClient?: BazaarSourceHealthClient
   windowId: BazaarWindowId
   selectedNewsId: string | null
@@ -62,19 +76,22 @@ export function useBazaarLiveData(input: Readonly<{
   patrol: BazaarLivePatrol
   detail: BazaarLiveDetail
   bloggers: BazaarBloggerFeed
+  squad: BazaarLiveSquad
   collectionHealth: BazaarBloggerCollectionRead
   retryNews: () => void
   retryHot: () => void
   retryPatrol: () => void
   retryDetail: () => void
   retryBloggers: () => void
+  retrySquad: () => void
 }> {
-  const { client, boardClient, bloggerClient, sourceHealthClient, windowId, selectedNewsId, active, time } = input
+  const { client, boardClient, bloggerClient, squadClient, sourceHealthClient, windowId, selectedNewsId, active, time } = input
   const [news, setNews] = useState<BazaarLiveNews>(INITIAL_NEWS)
   const [hot, setHot] = useState<BazaarLiveHot>(INITIAL_HOT)
   const [patrol, setPatrol] = useState<BazaarLivePatrol>(INITIAL_PATROL)
   const [detail, setDetail] = useState<BazaarLiveDetail>(INITIAL_DETAIL)
   const [bloggers, setBloggers] = useState<BazaarBloggerFeed>(bloggerClient === undefined ? HIDDEN_BLOGGERS : INITIAL_BLOGGERS)
+  const [squad, setSquad] = useState<BazaarLiveSquad>(squadClient === undefined ? { state: 'unavailable', members: [], asOf: null, reason: 'squad-status-client-missing' } : INITIAL_SQUAD)
   const [collectionHealth, setCollectionHealth] = useState<BazaarBloggerCollectionRead>(
     sourceHealthClient === undefined ? { state: 'unavailable' } : { state: 'loading' }
   )
@@ -83,6 +100,7 @@ export function useBazaarLiveData(input: Readonly<{
   const [patrolNonce, setPatrolNonce] = useState(0)
   const [detailNonce, setDetailNonce] = useState(0)
   const [bloggerNonce, setBloggerNonce] = useState(0)
+  const [squadNonce, setSquadNonce] = useState(0)
 
   useEffect(() => {
     if (!active) return undefined
@@ -241,11 +259,47 @@ export function useBazaarLiveData(input: Readonly<{
     return () => { cancelled = true }
   }, [bloggerClient, active, bloggerNonce])
 
+  // 班组状态：共享 15s 轮询（不是每卡 timer），仅 active（页面激活且窗口可见）时；一次取全部成员。
+  // 失活即停并清掉上次结果；读失败落 unavailable，不把旧 running/任务名当当前。
+  useEffect(() => {
+    if (squadClient === undefined) {
+      setSquad({ state: 'unavailable', members: [], asOf: null, reason: 'squad-status-client-missing' })
+      return undefined
+    }
+    if (!active) {
+      setSquad(INITIAL_SQUAD)
+      return undefined
+    }
+    let cancelled = false
+    setSquad(INITIAL_SQUAD)
+    const load = async (): Promise<void> => {
+      try {
+        const result = await squadClient.getStatus()
+        if (cancelled) return
+        if (result.state === 'unavailable') {
+          setSquad({ state: 'unavailable', members: [], asOf: null, reason: result.reason })
+          return
+        }
+        setSquad({ state: 'available', members: result.members, asOf: result.asOf, reason: null })
+      } catch (error: unknown) {
+        if (cancelled) return
+        setSquad({ state: 'unavailable', members: [], asOf: null, reason: messageOf(error) })
+      }
+    }
+    void load()
+    const interval = setInterval(() => { void load() }, BAZAAR_SQUAD_POLL_MS)
+    return () => {
+      cancelled = true
+      clearInterval(interval)
+    }
+  }, [squadClient, active, squadNonce])
+
   const retryNews = useCallback(() => { setNewsNonce((value) => value + 1) }, [])
   const retryHot = useCallback(() => { setHotNonce((value) => value + 1) }, [])
   const retryPatrol = useCallback(() => { setPatrolNonce((value) => value + 1) }, [])
   const retryDetail = useCallback(() => { setDetailNonce((value) => value + 1) }, [])
   const retryBloggers = useCallback(() => { setBloggerNonce((value) => value + 1) }, [])
+  const retrySquad = useCallback(() => { setSquadNonce((value) => value + 1) }, [])
 
-  return { news, hot, patrol, detail, bloggers, collectionHealth, retryNews, retryHot, retryPatrol, retryDetail, retryBloggers }
+  return { news, hot, patrol, detail, bloggers, squad, collectionHealth, retryNews, retryHot, retryPatrol, retryDetail, retryBloggers, retrySquad }
 }

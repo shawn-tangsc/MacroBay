@@ -11,8 +11,11 @@ import {
   type BazaarResolveText
 } from './bazaarModel'
 import { DeputyTerminal } from './DeputyTerminal'
+import { BazaarErrorState, BazaarLoading } from './BazaarStatus'
 import { StageCanvas } from './StageCanvas'
 import type { BazaarTime } from './bazaarTime'
+import type { BazaarLiveSquad } from './useBazaarLiveData'
+import type { MonkeySquadMember } from '../../contracts/monkeySquadStatus'
 import monkeyStage from './assets/monkey-stage.png'
 
 export type StagePanelProps = Readonly<{
@@ -23,16 +26,21 @@ export type StagePanelProps = Readonly<{
   leaving: BazaarDeckItem | undefined
   transition: number
   hotCapturedAt: string
+  squad: BazaarLiveSquad
+  squadFailureReason: string
+  onRetrySquad: () => void
   resolveText: BazaarResolveText
   time: BazaarTime
 }>
 
 type StageTone = BazaarAnalysisTagTone | 'unknown'
-type StageOwner = 'monkey' | 'qing' | 'mo'
+type StageOwner = 'qing' | 'mo'
 
 type StageState = Readonly<{
-  owner: StageOwner
-  ownerName: string
+  /** 热点/博主帖的旧归属或新闻实际作者的角色色；作者未知时省略（不挂申猴）。 */
+  owner?: StageOwner
+  /** 作者未知时不画 who-mini、不写申猴。 */
+  ownerName?: string
   tone: StageTone
   state: string
   subject: string
@@ -49,7 +57,24 @@ function bloggerHandleOf(handle: string): string {
   return handle.startsWith('@') ? handle : `@${handle}`
 }
 
-function stageStateOf(item: BazaarDeckItem, t: BazaarResolveText): StageState {
+type NewsAuthor = Readonly<{ agentId: string; name: string; owner: StageOwner }>
+
+/** 当前新闻条目的实际执行作者（autoAnalysis 的 run 绑定；旧行/未知省略，不回落申猴）。 */
+function newsAuthorOf(item: BazaarDeckItem, time: BazaarTime): NewsAuthor | undefined {
+  if (item.kind !== 'news') return undefined
+  const auto = item.item.autoAnalysis
+  if (auto === undefined || auto.authorAgentId === undefined || auto.authorName === undefined) return undefined
+  const localized = auto.authorName[time.language]
+  const name = (localized ?? auto.authorName['zh-CN'] ?? auto.authorName['en-US'] ?? '').trim()
+  if (name === '') return undefined
+  return {
+    agentId: auto.authorAgentId,
+    name,
+    owner: auto.authorAgentId === 'zodiac-monkey-fetch' ? 'qing' : 'mo'
+  }
+}
+
+function stageStateOf(item: BazaarDeckItem, t: BazaarResolveText, time: BazaarTime): StageState {
   if (item.kind === 'hot') {
     return {
       owner: 'qing',
@@ -69,18 +94,17 @@ function stageStateOf(item: BazaarDeckItem, t: BazaarResolveText): StageState {
     }
   }
   const tag = bazaarAnalysisTag(item.item.autoAnalysis, t)
+  const author = newsAuthorOf(item, time)
   if (tag === null) {
     return {
-      owner: 'monkey',
-      ownerName: t(bazaarKey('stage.monkey')),
       tone: 'unknown',
       state: t(bazaarKey('stage.stateUnknown')),
-      subject: item.item.title
+      subject: item.item.title,
+      ...(author === undefined ? {} : { owner: author.owner, ownerName: author.name })
     }
   }
   return {
-    owner: 'monkey',
-    ownerName: t(bazaarKey('stage.monkey')),
+    ...(author === undefined ? {} : { owner: author.owner, ownerName: author.name }),
     tone: tag.tone,
     state: tag.label,
     subject: item.item.title,
@@ -90,6 +114,7 @@ function stageStateOf(item: BazaarDeckItem, t: BazaarResolveText): StageState {
 }
 
 function scanTextOf(state: StageState, t: BazaarResolveText): string {
+  if (state.ownerName === undefined) return state.state
   return t(bazaarKey('slip.scanPattern'), { who: state.ownerName, state: state.state })
 }
 
@@ -100,7 +125,7 @@ function SlipContent(props: Readonly<{
   time: BazaarTime
 }>): ReactElement {
   const { item, hotCapturedAt, resolveText: t, time } = props
-  const state = stageStateOf(item, t)
+  const state = stageStateOf(item, t, time)
   if (item.kind === 'hot') {
     const hot = item.item
     const dash = t(bazaarKey('common.dash'))
@@ -195,21 +220,77 @@ function Deck(props: Readonly<{
   )
 }
 
-/** 左班组舞台：立绘 + 全息盘 + 情报条卡堆 + 当前条目归属/真实状态 + 职责图例 + 青尾/墨尾终端。 */
+function crewTaskTitleOf(member: MonkeySquadMember): string {
+  if (member.status !== 'running' && member.status !== 'queued') return ''
+  return member.task?.title ?? ''
+}
+
+function crewStatusKeyOf(status: MonkeySquadMember['status']): string {
+  return status === 'unknown' ? 'stage.stateUnknown' : `stage.crew.${status}`
+}
+
+function CrewArea(props: Readonly<{
+  squad: BazaarLiveSquad
+  failureReason: string
+  onRetry: () => void
+  animating: boolean
+  reducedMotion: boolean
+  resolveText: BazaarResolveText
+  time: BazaarTime
+}>): ReactElement | null {
+  const { squad, failureReason, onRetry, animating, reducedMotion, resolveText: t, time } = props
+  if (squad.state === 'loading') {
+    return (
+      <div className="deputies">
+        <BazaarLoading className="crew-loading" fill />
+      </div>
+    )
+  }
+  if (squad.state === 'unavailable') {
+    return (
+      <div className="deputies">
+        <BazaarErrorState
+          reasonKey={bazaarKey('state.squadUnavailable')}
+          reasonParams={{ reason: failureReason }}
+          resolveText={t}
+          onRetry={onRetry}
+          reasonCode="unreadable"
+        />
+      </div>
+    )
+  }
+  if (squad.members.length === 0) return null
+  return (
+    <div className="deputies">
+      {squad.members.map((member, index) => (
+        <DeputyTerminal
+          key={member.agentId}
+          tone={member.tone}
+          name={member.name[time.language]}
+          role={member.roleTitle[time.language]}
+          status={member.status}
+          statusText={t(bazaarKey(crewStatusKeyOf(member.status)))}
+          taskTitle={crewTaskTitleOf(member)}
+          animate={animating && member.status === 'running'}
+          reducedMotion={reducedMotion}
+          slot={index}
+        />
+      ))}
+    </div>
+  )
+}
+
+/** 左班组舞台：立绘 + 全息盘 + 情报条卡堆 + 当前条目归属/真实状态 + 职责图例 + 动态班组卡。 */
 export function StagePanel(props: StagePanelProps): ReactElement {
-  const { reducedMotion, active, deckItems, deckIndex, leaving, transition, hotCapturedAt, resolveText: t, time } = props
+  const {
+    reducedMotion, active, deckItems, deckIndex, leaving, transition, hotCapturedAt,
+    squad, squadFailureReason, onRetrySquad, resolveText: t, time
+  } = props
   const length = deckItems.length
   const current = length === 0 ? undefined : deckItems[deckIndex % length]
-  const title = current === undefined
-    ? ''
-    : current.kind === 'hot'
-      ? current.item.tag
-      : current.kind === 'blogger' ? bloggerHandleOf(current.item.handle) : current.item.title
   const animating = !reducedMotion && active
-  const state = current === undefined ? undefined : stageStateOf(current, t)
+  const state = current === undefined ? undefined : stageStateOf(current, t, time)
   const status = state === undefined ? '' : t(bazaarKey('stage.statusPattern'), { state: state.state, subject: state.subject })
-  const ownerName = state?.ownerName ?? t(bazaarKey('stage.monkey'))
-  const unknownState = t(bazaarKey('stage.stateUnknown'))
   const flow = current?.kind === 'hot'
     ? <span>{t(bazaarKey('stage.flowQingWatch'))}</span>
     : current?.kind === 'blogger'
@@ -241,11 +322,11 @@ export function StagePanel(props: StagePanelProps): ReactElement {
       <div
         className="monkey-status"
         data-state={state?.tone ?? 'unknown'}
-        data-owner={state?.owner ?? 'monkey'}
+        {...(state?.owner === undefined ? {} : { 'data-owner': state.owner })}
         {...(state?.title === undefined ? {} : { title: state.title })}
       >
         <span className="dot" />
-        <span className="who-mini">{ownerName}</span>
+        {state?.ownerName === undefined ? null : <span className="who-mini">{state.ownerName}</span>}
         <span
           {...(state?.title === undefined ? {} : { title: state.title })}
           {...(state?.aria === undefined ? {} : { 'aria-label': state.aria })}
@@ -254,30 +335,15 @@ export function StagePanel(props: StagePanelProps): ReactElement {
         </span>
       </div>
       <div className="flow-label">{flow}</div>
-      <div className="deputies">
-        <DeputyTerminal
-          who="qing"
-          name={t(bazaarKey('stage.deputyQing'))}
-          role={t(bazaarKey('stage.roleQing'))}
-          status={unknownState}
-          title={title}
-          animate={animating}
-          reducedMotion={reducedMotion}
-          slot={0}
-          idle
-        />
-        <DeputyTerminal
-          who="mo"
-          name={t(bazaarKey('stage.deputyMo'))}
-          role={t(bazaarKey('stage.roleMo'))}
-          status={unknownState}
-          title={title}
-          animate={animating}
-          reducedMotion={reducedMotion}
-          slot={1}
-          idle
-        />
-      </div>
+      <CrewArea
+        squad={squad}
+        failureReason={squadFailureReason}
+        onRetry={onRetrySquad}
+        animating={animating}
+        reducedMotion={reducedMotion}
+        resolveText={t}
+        time={time}
+      />
     </aside>
   )
 }

@@ -119,6 +119,51 @@ describe('the news card auto-analysis read', () => {
     expect(states.get('story:q')).toEqual({ state: 'pending', runStatus: 'running' })
   })
 
+  it('carries the actual author from the run binding; reader-facing never falls back to 申猴', async () => {
+    const rows: readonly LedgerRow[] = [
+      { changeHash: 'story:white', decision: 'queued', reasonCode: null, analysisRunId: 'run-white' },
+      { changeHash: 'story:zhu', decision: 'queued', reasonCode: null, analysisRunId: 'run-zhu' },
+      { changeHash: 'story:legacy-deputy', decision: 'queued', reasonCode: null, analysisRunId: 'run-legacy-deputy' },
+      { changeHash: 'story:legacy-monkey', decision: 'queued', reasonCode: null, analysisRunId: 'run-monkey' },
+      { changeHash: 'story:unbound', decision: 'queued', reasonCode: null, analysisRunId: 'run-null' },
+      { changeHash: 'story:unknown', decision: 'queued', reasonCode: null, analysisRunId: 'run-unknown' }
+    ]
+    const runs: Record<string, Readonly<{ status: string; assignedAuthorAgentId?: string | null; authorBotId?: string | null }>> = {
+      'run-white': { status: 'running', assignedAuthorAgentId: 'zodiac-monkey-news-a' },
+      'run-zhu': { status: 'succeeded', assignedAuthorAgentId: 'zodiac-monkey-news-b' },
+      'run-legacy-deputy': { status: 'running', authorBotId: 'zodiac-monkey-fetch' },
+      'run-monkey': { status: 'running', assignedAuthorAgentId: 'zodiac-monkey' },
+      'run-null': { status: 'queued', assignedAuthorAgentId: null },
+      'run-unknown': { status: 'queued', assignedAuthorAgentId: 'zodiac-monkey-news-z' }
+    }
+    const reader = createNewsSentimentAutoAnalysisReader({
+      ledger: { listLatestSignalLedgerStates: () => rows },
+      runs: { getRun: (id) => runs[id] }
+    })
+    const states = await reader({
+      storyKeys: ['story:white', 'story:zhu', 'story:legacy-deputy', 'story:legacy-monkey', 'story:unbound', 'story:unknown'],
+      asOf: '2026-12-25T12:00:00.000Z'
+    })
+    expect(states.get('story:white')).toEqual({
+      state: 'pending', runStatus: 'running',
+      authorAgentId: 'zodiac-monkey-news-a',
+      authorName: { 'zh-CN': '白尾', 'en-US': 'Baiwei' }
+    })
+    expect(states.get('story:zhu')).toEqual({
+      state: 'published',
+      authorAgentId: 'zodiac-monkey-news-b',
+      authorName: { 'zh-CN': '朱尾', 'en-US': 'Zhuwei' }
+    })
+    expect(states.get('story:legacy-deputy')).toMatchObject({
+      state: 'pending', authorAgentId: 'zodiac-monkey-fetch',
+      authorName: { 'zh-CN': '青尾', 'en-US': 'Qingwei' }
+    })
+    // 旧回填申猴、未绑定 null、未知作者：读者面省略作者，不写申猴
+    expect(states.get('story:legacy-monkey')).toEqual({ state: 'pending', runStatus: 'running' })
+    expect(states.get('story:unbound')).toEqual({ state: 'pending', runStatus: 'queued' })
+    expect(states.get('story:unknown')).toEqual({ state: 'pending', runStatus: 'queued' })
+  })
+
   it('asks the store once for all story keys, not once per story', async () => {
     const keys = ['story:a', 'story:b', 'story:c']
     const { reader, listLatestSignalLedgerStates } = readerFor(

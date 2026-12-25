@@ -282,6 +282,19 @@ export type { NewsSentimentEscalationRow, NewsSentimentSkipReason, NewsSentiment
 
 /* ── 新闻分析（analysis/，A8） ───────────────────────────── */
 export * from './analysis'
+export * from './contracts/monkeySquadStatus'
+export {
+  createMonkeySquadStatusReader,
+  newsAnalysisMainDutyIdle,
+  setNewsAnalysisMainDutyBusyProbe,
+  type MonkeySquadStatusReaderInput,
+  type MonkeySquadStatusRepository
+} from './application/monkeySquadStatus'
+export {
+  monkeyJuniorTaskOf,
+  registerMonkeyJuniorTask,
+  resetMonkeyJuniorTasksForTests
+} from './application/monkeyJuniorTaskRegistry'
 export { intelligenceAnalysisHookContributions } from './analysis/hooks'
 export {
   assignNewsAnalysisAuthor,

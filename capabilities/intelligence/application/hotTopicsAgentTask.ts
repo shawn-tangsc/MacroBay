@@ -1,7 +1,9 @@
 import type { AnalysisInvocation } from '@platform/ai/analysis-run/run/invocation'
 
+import type { MonkeyMainDutyTaskKind } from '../contracts/monkeySquadStatus'
 import type { SquareHotTopicsAskPort } from '../square-hot-topics/squareHotTopicsProcessing'
 import { runAgentTaskInBotLane } from './hotTopicsBotLane'
+import { registerMonkeyJuniorTask } from './monkeyJuniorTaskRegistry'
 
 /**
  * 热点（青尾）/ 博主帖（墨尾）的「一任务一段」边界（2026-12-25 收口）。
@@ -26,6 +28,8 @@ export function createHotTopicsAgentTaskRunner(input: Readonly<{
   invocation: Pick<AnalysisInvocation, 'invokeText'>
   timeoutMs?: number
   laneLog?: (event: string, fields: Readonly<Record<string, unknown>>) => void
+  /** 主职责任务登记（青尾/墨尾班组真实状态与 mainDutyIdle 用）；缺省不登记（用例/非主职责）。 */
+  squadTaskKind?: MonkeyMainDutyTaskKind
 }>): HotTopicsAgentTaskRunner {
   let active: ActiveScope | undefined
   const timeoutMs = input.timeoutMs ?? 90_000
@@ -39,9 +43,13 @@ export function createHotTopicsAgentTaskRunner(input: Readonly<{
       const previous = active
       const scope: ActiveScope = { runId, calls: 0 }
       active = scope
+      const releaseSquadTask = input.squadTaskKind === undefined
+        ? undefined
+        : registerMonkeyJuniorTask({ agentId: input.agentId, kind: input.squadTaskKind, label })
       try {
         return await work()
       } finally {
+        releaseSquadTask?.()
         active = previous
       }
     })

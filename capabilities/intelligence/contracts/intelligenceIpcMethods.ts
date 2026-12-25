@@ -31,7 +31,8 @@ export const INTELLIGENCE_IPC_CHANNELS = Object.freeze({
   getSourceHealth: 'intelligence.getSourceHealth',
   getEvidenceExcerpt: 'intelligence.getEvidenceExcerpt',
   getSquareHotTopicsBoard: 'intelligence.getSquareHotTopicsBoard',
-  getBloggerFeed: 'intelligence.getBloggerFeed'
+  getBloggerFeed: 'intelligence.getBloggerFeed',
+  getMonkeySquadStatus: 'intelligence.getMonkeySquadStatus'
 } as const)
 
 export type IntelligenceIpcChannel = (typeof INTELLIGENCE_IPC_CHANNELS)[keyof typeof INTELLIGENCE_IPC_CHANNELS]

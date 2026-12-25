@@ -6,6 +6,7 @@ import type { createIntelligenceService } from '../application/intelligenceServi
 import type { IntelligenceReadPort } from '../public-query/intelligenceReadPort'
 import { INTELLIGENCE_IPC_CHANNELS } from '../contracts/intelligenceIpcMethods'
 import type { SquareHotTopicsBoardView } from '../contracts/squareHotTopicsBoard'
+import type { MonkeySquadStatusResult } from '../contracts/monkeySquadStatus'
 import {
   EMPTY_NEWS_INTEREST_PROFILE,
   interestTopicLinesOf,
@@ -51,6 +52,8 @@ export type IntelligenceIpcServicePorts = Readonly<{
   queries?: IntelligenceReadPort
   /** 博主帖只读读口（申猴·情报黑市页面）：与巳蛇 get_blogger_posts 共用同一读函数。 */
   bloggerFeed?: (query?: BloggerFeedQuery) => Promise<BloggerFeedView>
+  /** 申猴班组真实状态只读口（申猴小弟全量，不含申猴本人）。 */
+  monkeySquadStatus?: () => MonkeySquadStatusResult | Promise<MonkeySquadStatusResult>
   /** 关注方向（r57 P1-3）：设置面只读/写画像文件，不触发推送/列表/判读行为。 */
   newsInterestProfile?: Readonly<{
     /** 三态读取：ok / missing（空画像）/ error（存在但读/解析/权限失败）。 */
@@ -188,6 +191,12 @@ export function registerIntelligenceIpc(
     return read(input.limit === undefined || input.limit <= BLOGGER_FEED_MAX_LIMIT
       ? input
       : { ...input, limit: BLOGGER_FEED_MAX_LIMIT })
+  })
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.getMonkeySquadStatus, async () => {
+    const read = ports.monkeySquadStatus
+    if (read === undefined) throw new Error('Monkey squad status is unavailable.')
+    return read()
   })
 
   register(productId, INTELLIGENCE_IPC_CHANNELS.getNewsSentimentItem, async (payload) => {

@@ -1,8 +1,28 @@
 import type { AnalysisRunPort, SignalLedgerPort } from '../contracts/newsSentimentPorts'
+import { intelligenceAgentRoles } from '../agents/roles'
 import { resolveNewsSentimentAutoAnalysis, type NewsSentimentAutoAnalysisView } from './newsSentimentAutoAnalysis'
 import { newsSentimentTriggerKey, type NewsSentimentEscalationRow } from './newsSentimentTriggerPolicy'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
 import { signalLedgerBaseKey, signalLedgerKeyVariants } from '@platform/ai/analysis-run/run/signalLedgerKeys'
+
+const MONKEY_AGENT_ID = 'zodiac-monkey'
+
+/** 读者面作者：按 run 的绑定（旧行无绑定回退 authorBotId 若在角色表命中），不回落申猴、不猜。 */
+function readerAuthorOf(run: Readonly<{ assignedAuthorAgentId?: string | null; authorBotId?: string | null }> | undefined):
+  Readonly<{ authorAgentId: string; authorName: Readonly<{ 'zh-CN': string; 'en-US': string }> }> | undefined {
+  if (run === undefined) return undefined
+  const assigned = typeof run.assignedAuthorAgentId === 'string' && run.assignedAuthorAgentId.trim() !== ''
+    ? run.assignedAuthorAgentId.trim()
+    : undefined
+  const candidate = assigned ?? (typeof run.authorBotId === 'string' && run.authorBotId.trim() !== '' ? run.authorBotId.trim() : undefined)
+  if (candidate === undefined || candidate === MONKEY_AGENT_ID) return undefined
+  const role = intelligenceAgentRoles.find((entry) => entry.agentId === candidate)
+  if (role === undefined) return undefined
+  return {
+    authorAgentId: candidate,
+    authorName: { 'zh-CN': role.zh, 'en-US': role.en }
+  }
+}
 
 /**
  * 卡片读口：按归并键批量取「这件事的自动分析到哪一步」（用户 2026-11-27 定）。
@@ -41,10 +61,13 @@ export function createNewsSentimentAutoAnalysisReader(
         runs: run === undefined ? [] : [{ status: run.status }]
       })
       if (view === undefined) continue
+      const author = readerAuthorOf(run)
       // 排上队时把运行此刻的状态带出去：卡片才能分开「已排上队」与「正在分析」。
-      states.set(storyKey, view.state === 'pending' && run !== undefined
-        ? { ...view, runStatus: run.status }
-        : view)
+      states.set(storyKey, {
+        ...view,
+        ...(view.state === 'pending' && run !== undefined ? { runStatus: run.status } : {}),
+        ...(author === undefined ? {} : author)
+      })
     }
     return states
   }

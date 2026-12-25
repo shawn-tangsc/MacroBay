@@ -216,6 +216,7 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
     agentId: INTELLIGENCE_MONKEY_FETCH_AGENT_ID,
     runPrefix: 'square-hot-topics',
     invocation: hotTopicsInvocation,
+    squadTaskKind: 'hot-topics',
     laneLog
   })
   const askAgent: SquareHotTopicsAskPort = hotAgentTasks.ask
@@ -224,6 +225,7 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
   // 墨尾的 invocation + 任务边界与信息价值闸门共用同一份构造（r55 §十二）。
   const digestAgentTasks = createMonkeyDigestAgentTaskRunner({
     runPrefix: 'monkey-blogger-lead',
+    squadTaskKind: 'blogger-lead',
     laneLog
   })
   const askDigest: SquareHotTopicsAskPort = digestAgentTasks.ask

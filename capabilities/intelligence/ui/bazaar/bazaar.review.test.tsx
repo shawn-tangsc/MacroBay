@@ -64,9 +64,9 @@ async function renderElement(element: ReturnType<typeof createElement>): Promise
 }
 
 function pageElement(options: Parameters<typeof createBazaarFixtureClients>[0] = {}): ReturnType<typeof createElement> {
-  const { client, boardClient } = createBazaarFixtureClients(options)
+  const { client, boardClient, squadClient } = createBazaarFixtureClients(options)
   return createElement(BazaarPage, {
-    client, boardClient, resolveText: resolveZh, time: timeUtc
+    client, boardClient, squadClient, resolveText: resolveZh, time: timeUtc
   })
 }
 
@@ -119,6 +119,7 @@ describe('申猴 · 情报黑市复核修改', () => {
         client: fixture.client,
         boardClient: fixture.boardClient,
         bloggerClient: fixture.bloggerClient,
+        squadClient: fixture.squadClient,
         resolveText: resolveZh, time: timeUtc, includeTopBar: true
       })
     })
@@ -208,6 +209,7 @@ describe('申猴 · 情报黑市复核修改', () => {
     })
     const el = await renderElement(createElement(BazaarPage, {
       client: fixture.client, boardClient: fixture.boardClient, bloggerClient: fixture.bloggerClient,
+      squadClient: fixture.squadClient,
       resolveText: resolveZh, time: timeUtc, topBarAs: 'div'
     }))
     const oldFront = el.querySelector('.slip.front')
@@ -221,19 +223,24 @@ describe('申猴 · 情报黑市复核修改', () => {
     expect(newFront?.textContent).toContain(single.news[0]!.title)
   })
 
-  it('副手卡上下叠放：无终端节点、无打字机定时器，保留头像/名字/岗位码/标题/扫描条', async () => {
+  it('班组卡：无终端节点/假进度条/定时器，显示自己的名字、岗位、状态、任务名与头像', async () => {
     const el = await renderElement(createElement(DeputyTerminal, {
-      who: 'mo', name: '墨尾', role: '提炼 · zodiac-monkey-digest', status: '正在提炼', title: '当前标题',
+      tone: 'mo', name: '墨尾', role: '提炼', status: 'running', statusText: '运行中', taskTitle: '当前标题',
       animate: false, reducedMotion: true, slot: 1
     }))
     expect(el.querySelectorAll('.dep')).toHaveLength(1)
+    expect(el.querySelector('.dep')?.className).toContain('tone-mo')
+    expect(el.querySelector('.dep')?.className).toContain('is-running')
     expect(el.querySelector('.term')).toBeNull()
     expect(el.querySelector('.caret')).toBeNull()
     expect(el.querySelector('.badge')).not.toBeNull()
     expect(el.querySelector('.who .n')?.textContent).toContain('墨尾')
-    expect(el.querySelector('.who .r')?.textContent).toBe('提炼 · zodiac-monkey-digest')
+    expect(el.querySelector('.who .r')?.textContent).toBe('提炼')
+    expect(el.querySelector('.st')?.textContent).toBe('运行中')
+    expect(el.querySelector('.st .dot')).not.toBeNull()
     expect(el.querySelector('.dep-title')?.textContent).toBe('当前标题')
-    expect(el.querySelector('.meter > i')).not.toBeNull()
+    expect(el.querySelector('.meter')).toBeNull()
+    expect(el.querySelectorAll('button, [tabindex], [aria-live]')).toHaveLength(0)
     expect(vi.getTimerCount()).toBe(0)
   })
 
@@ -332,7 +339,8 @@ describe('申猴 · 情报黑市复核修改', () => {
   it('BazaarPageEntry 零 prop 走同一 BazaarScreen（页面形态）；TopBar 支持 as="div" 避免嵌套 header', async () => {
     const fixture = createBazaarFixtureClients()
     const el = await renderElement(createElement(BazaarPageEntry, {
-      client: fixture.client, boardClient: fixture.boardClient, bloggerClient: fixture.bloggerClient
+      client: fixture.client, boardClient: fixture.boardClient, bloggerClient: fixture.bloggerClient,
+      squadClient: fixture.squadClient
     }))
     expect(el.querySelector('.mi-bazaar.mi-bazaar-page')).not.toBeNull()
     expect(el.querySelector('.top')?.textContent ?? '').toContain('申猴 · 情报黑市')
@@ -356,7 +364,7 @@ describe('申猴 · 情报黑市复核修改', () => {
     const fixture = createBazaarFixtureClients()
     const surface = await renderElement(createElement(BazaarSurface, {
       onClose: () => undefined, client: fixture.client, boardClient: fixture.boardClient,
-      bloggerClient: fixture.bloggerClient
+      bloggerClient: fixture.bloggerClient, squadClient: fixture.squadClient
     }))
     expect(surface.querySelector('.mi-bazaar--surface')?.getAttribute('data-task')).toBeNull()
     expect(surface.querySelector('.side-drawer__body .top .pill')).toBeNull()

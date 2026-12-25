@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest'
 
 import { analysisAuthorFor } from '@platform/ai/analysis-run/run/authors'
 import { assignNewsAnalysisAuthorForRun } from './analysisRoleBindings'
+import {
+  registerMonkeyJuniorTask,
+  resetMonkeyJuniorTasksForTests,
+  setNewsAnalysisMainDutyBusyProbe
+} from '@capabilities/intelligence'
 
 const newsRun = {
   analysisKind: 'news',
@@ -24,6 +29,30 @@ describe('新闻分析作者池 → 平台绑定钩子（briefing 装配）', ()
     expect(assignNewsAnalysisAuthorForRun({
       analysisKind: 'market', moduleId: null, triggerKey: 'schedule.asia.open', runs: []
     })).toBeUndefined()
+  })
+
+  it('青尾/墨尾仅主职责空闲时参与：主职责 job 忙或探针未接只派专职；active 任务占用时不派', () => {
+    const dedicatedBothBusy: readonly Run[] = [
+      { assignedAuthorAgentId: 'zodiac-monkey-news-a', status: 'running' },
+      { assignedAuthorAgentId: 'zodiac-monkey-news-b', status: 'running' }
+    ]
+    try {
+      // 探针未接（fail-closed）：兼职不参与 → 白尾/朱尾同为 1 条时按固定顺序白尾
+      expect(assignNewsAnalysisAuthorForRun({ ...newsRun, runs: dedicatedBothBusy })).toBe('zodiac-monkey-news-a')
+      // 青尾主职责空闲 → load 0 优先青尾
+      setNewsAnalysisMainDutyBusyProbe(() => false)
+      expect(assignNewsAnalysisAuthorForRun({ ...newsRun, runs: dedicatedBothBusy })).toBe('zodiac-monkey-fetch')
+      // 青尾主职责有 active 任务 → 不选青尾；墨尾空闲 → 墨尾
+      const release = registerMonkeyJuniorTask({ agentId: 'zodiac-monkey-fetch', kind: 'hot-topics', label: 'classify' })
+      expect(assignNewsAnalysisAuthorForRun({ ...newsRun, runs: dedicatedBothBusy })).toBe('zodiac-monkey-digest')
+      release()
+      // 主职责 job 在跑（探针说忙）：只派专职
+      setNewsAnalysisMainDutyBusyProbe(() => true)
+      expect(assignNewsAnalysisAuthorForRun({ ...newsRun, runs: dedicatedBothBusy })).toBe('zodiac-monkey-news-a')
+    } finally {
+      resetMonkeyJuniorTasksForTests()
+      setNewsAnalysisMainDutyBusyProbe(undefined)
+    }
   })
 
   it('解析：绑定到作者池成员 → 返回该作者；绑定 null → fail-closed；旧行缺席 → 仍走旧映射（申猴）', () => {

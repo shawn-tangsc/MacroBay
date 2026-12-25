@@ -37,6 +37,9 @@ export type NewsSentimentAutoAnalysisView = Readonly<{
   reasonCode?: string
   /** 只有 `pending` 带它：那条运行此刻的状态（`queued` / `running`），用来把「排上」与「在跑」分开。 */
   runStatus?: string
+  /** 实际执行作者（按 run 绑定/审计的真实作者；读者面不回落申猴，旧行/未知省略）。 */
+  authorAgentId?: string
+  authorName?: Readonly<{ 'zh-CN': string; 'en-US': string }>
 }>
 
 /** 账本行里这条链路只读这四个字段；多要一个字段，调用方就得多查一次库。 */

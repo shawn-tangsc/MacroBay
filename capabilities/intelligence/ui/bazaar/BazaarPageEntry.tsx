@@ -5,7 +5,7 @@ import { useBazaarTime } from './bazaarTime'
 import { BazaarPage } from './BazaarScreen'
 import { bloggerFeedClient } from '../read/bloggerFeedClient'
 import { sourceHealthClient as defaultSourceHealthClient } from '../read/sourceHealthClient'
-import type { BazaarBloggerClient, BazaarLiveBoardClient, BazaarLiveClient } from './useBazaarLiveData'
+import type { BazaarBloggerClient, BazaarLiveBoardClient, BazaarLiveClient, BazaarSquadClient } from './useBazaarLiveData'
 import type { BazaarSourceHealthClient } from './bazaarSourceHealth'
 
 /**
@@ -16,6 +16,7 @@ export function BazaarPageEntry(props: Readonly<{
   client?: BazaarLiveClient
   boardClient?: BazaarLiveBoardClient
   bloggerClient?: BazaarBloggerClient
+  squadClient?: BazaarSquadClient
   sourceHealthClient?: BazaarSourceHealthClient
   /** 页面形态的设置入口回调：由产品页传入并挂设置中心宿主；不传则顶栏没有齿轮。 */
   onOpenSettings?: () => void
@@ -28,6 +29,7 @@ export function BazaarPageEntry(props: Readonly<{
       time={time}
       {...(props.client === undefined ? {} : { client: props.client })}
       {...(props.boardClient === undefined ? {} : { boardClient: props.boardClient })}
+      {...(props.squadClient === undefined ? {} : { squadClient: props.squadClient })}
       bloggerClient={props.bloggerClient ?? bloggerFeedClient}
       sourceHealthClient={props.sourceHealthClient ?? defaultSourceHealthClient}
       {...(props.onOpenSettings === undefined ? {} : { onOpenSettings: props.onOpenSettings })}

@@ -4,10 +4,11 @@ import { createAnalysisInvocation } from '@platform/ai/analysis-run/run/invocati
 import { resetNewsRunContextForTest } from '@platform/ai/agent/capabilities/runtime'
 
 import { createHotTopicsAgentTaskRunner } from './hotTopicsAgentTask'
+import { monkeyJuniorTaskOf, resetMonkeyJuniorTasksForTests } from './monkeyJuniorTaskRegistry'
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
-function harness(agentId: string) {
+function harness(agentId: string, squadTaskKind?: 'hot-topics' | 'blogger-lead' | 'blogger-value') {
   let fresh = 0
   const events: string[] = []
   const sessions: string[] = []
@@ -34,14 +35,18 @@ function harness(agentId: string) {
   const runner = createHotTopicsAgentTaskRunner({
     agentId,
     runPrefix: 'square-hot-topics',
-    invocation
+    invocation,
+    ...(squadTaskKind === undefined ? {} : { squadTaskKind })
   })
   return { runner, events, sessions, startFreshPart, invoke }
 }
 
 const askText = (text: string) => [{ role: 'user' as const, content: text }]
 
-afterEach(() => resetNewsRunContextForTest())
+afterEach(() => {
+  resetNewsRunContextForTest()
+  resetMonkeyJuniorTasksForTests()
+})
 
 describe('createHotTopicsAgentTaskRunner：一任务一段、各问共用', () => {
   it('starts one fresh part before the first question and sends every question of the task to that same session', async () => {
@@ -134,5 +139,23 @@ describe('createHotTopicsAgentTaskRunner：一任务一段、各问共用', () =
     await Promise.all([hotTask, digestTask])
     expect(hot.invoke).toHaveBeenCalledTimes(1)
     expect(digest.invoke).toHaveBeenCalledTimes(1)
+  })
+
+  it('squadTaskKind registers the main-duty task after entering the lane and clears it on finish/throw', async () => {
+    const h = harness('zodiac-monkey-fetch', 'hot-topics')
+    await h.runner.run('classify', async () => {
+      expect(monkeyJuniorTaskOf('zodiac-monkey-fetch')).toMatchObject({ kind: 'hot-topics', label: 'classify' })
+    })
+    expect(monkeyJuniorTaskOf('zodiac-monkey-fetch')).toBeUndefined()
+    await expect(h.runner.run('patrol', async () => {
+      expect(monkeyJuniorTaskOf('zodiac-monkey-fetch')).toMatchObject({ kind: 'hot-topics', label: 'patrol' })
+      throw new Error('model down')
+    })).rejects.toThrow('model down')
+    expect(monkeyJuniorTaskOf('zodiac-monkey-fetch')).toBeUndefined()
+    // 不入登记时（未传 squadTaskKind）不写任务登记
+    const plain = harness('zodiac-monkey-digest')
+    await plain.runner.run('value', async () => {
+      expect(monkeyJuniorTaskOf('zodiac-monkey-digest')).toBeUndefined()
+    })
   })
 })

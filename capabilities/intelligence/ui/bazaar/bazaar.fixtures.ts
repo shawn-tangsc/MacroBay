@@ -6,6 +6,7 @@ import type { NewsSentimentItemDetail, NewsSentimentItemView } from '../../contr
 import type { NewsAnalysisDetailView } from '../../contracts/newsAnalysisRead'
 import type { BloggerFeedView } from '../../contracts/bloggerPosts'
 import type { SquareHotTopicsBoardView } from '../../contracts/squareHotTopicsBoard'
+import type { MonkeySquadMember, MonkeySquadStatusResult } from '../../contracts/monkeySquadStatus'
 import type { BazaarSourceHealthClient, BazaarSourceHealthEntry } from './bazaarSourceHealth'
 import type { BazaarHotTopic, BazaarNewsItem, BazaarPatrolEntry, BazaarStaticSnapshot, BazaarWindowId } from './bazaarModel'
 import { BAZAAR_WINDOW_MS } from './bazaarModel'
@@ -129,6 +130,10 @@ export type BazaarFixtureOptions = Readonly<{
   bloggerFeed?: BloggerFeedView
   /** 来源健康读口：'ok' 正常返回 sources；'unavailable' 抛错；'pending' 永不返回（加载中）。 */
   sourceHealth?: 'ok' | 'unavailable' | 'pending'
+  /** 班组状态读口：'ok' 正常返回成员；'unavailable' 返回 unavailable；'loading' 永不返回；或直接给完整结果。 */
+  squad?: 'ok' | 'unavailable' | 'loading'
+  squadStatus?: MonkeySquadStatusResult
+  squadMembers?: readonly MonkeySquadMember[]
   /** 覆盖 x-bloggers 及同批来源的最近成功/失败时刻；缺省给一条成功记录。 */
   sourceHealthSources?: readonly BazaarSourceHealthEntry[]
   calls?: { query: QueryInput[] }
@@ -158,6 +163,29 @@ const defaultBloggerFeed: BloggerFeedView = {
     }
   ]
 }
+
+export const defaultSquadMembers: readonly MonkeySquadMember[] = [
+  {
+    agentId: 'zodiac-monkey-fetch', zodiacKey: 'deputy-monkey-fetch', role: 'deputy', ownerAgentId: 'zodiac-monkey',
+    name: { 'zh-CN': '青尾', 'en-US': 'Qingwei' }, roleTitle: { 'zh-CN': '取数', 'en-US': 'Fetch' },
+    order: '0901', tone: 'qing', status: 'idle', queuedCount: 0
+  },
+  {
+    agentId: 'zodiac-monkey-digest', zodiacKey: 'deputy-monkey-digest', role: 'deputy', ownerAgentId: 'zodiac-monkey',
+    name: { 'zh-CN': '墨尾', 'en-US': 'Mowei' }, roleTitle: { 'zh-CN': '提炼', 'en-US': 'Distill' },
+    order: '0902', tone: 'mo', status: 'idle', queuedCount: 0
+  },
+  {
+    agentId: 'zodiac-monkey-news-a', zodiacKey: 'deputy-monkey-news-a', role: 'deputy', ownerAgentId: 'zodiac-monkey',
+    name: { 'zh-CN': '白尾', 'en-US': 'Baiwei' }, roleTitle: { 'zh-CN': '新闻分析', 'en-US': 'News analysis' },
+    order: '0903', tone: 'mo', status: 'idle', queuedCount: 0
+  },
+  {
+    agentId: 'zodiac-monkey-news-b', zodiacKey: 'deputy-monkey-news-b', role: 'deputy', ownerAgentId: 'zodiac-monkey',
+    name: { 'zh-CN': '朱尾', 'en-US': 'Zhuwei' }, roleTitle: { 'zh-CN': '新闻分析', 'en-US': 'News analysis' },
+    order: '0904', tone: 'mo', status: 'idle', queuedCount: 0
+  }
+]
 
 export function createBazaarFixtureClients(options: BazaarFixtureOptions = {}) {
   const snapshot = options.snapshot ?? bazaarFixtureSnapshot
@@ -243,5 +271,18 @@ export function createBazaarFixtureClients(options: BazaarFixtureOptions = {}) {
       return { data: { sources: options.sourceHealthSources ?? defaultSourceHealthSources } }
     }
   }
-  return { client, boardClient, bloggerClient, sourceHealthClient, calls }
+  const squadClient = {
+    getStatus: async (): Promise<MonkeySquadStatusResult> => {
+      if (options.squadStatus !== undefined) return options.squadStatus
+      if (options.squad === 'loading') return await new Promise<never>(() => undefined)
+      if (options.squad === 'unavailable') return { state: 'unavailable', reason: 'squad-status-runtime-unavailable' }
+      return {
+        state: 'available',
+        asOf: '2026-12-25T04:00:00.000Z',
+        members: options.squadMembers ?? defaultSquadMembers,
+        sources: { analysisRuns: 'available', taskRegistry: 'available' }
+      }
+    }
+  }
+  return { client, boardClient, bloggerClient, squadClient, sourceHealthClient, calls }
 }

@@ -15,7 +15,7 @@ export const bazaarText = {
       sub: '观潮 / MacroBay · {count} 个新闻源 · 热点另榜'
     },
     pill: {
-      running: '申猴 · 正在分析'
+      running: '{who} · 正在分析'
     },
     settings: {
       open: '情报黑市设置'
@@ -32,6 +32,7 @@ export const bazaarText = {
       detailMissing: '这条新闻已经不在了',
       noSelectable: '暂无可查看的热点或舆情',
       nothingReadable: '热点或舆情没有读出来，暂时没有可看的条目',
+      squadUnavailable: '班组状态没有读出来：{reason}',
       bodyFailed: '正文没抓到，判断依据只有标题与摘要。',
       bodyShort: '正文太短，判断依据只有标题与摘要。',
       analysisMissing: '这条新闻的分析结论读不到'
@@ -45,6 +46,11 @@ export const bazaarText = {
     stage: {
       monkey: '申猴',
       stateUnknown: '状态未知',
+      crew: {
+        running: '运行中',
+        queued: '排队中',
+        idle: '空闲'
+      },
       statusPattern: '{state}：{subject}',
       flowQing: '青尾 取数',
       flowMo: '墨尾 提炼',
@@ -52,9 +58,7 @@ export const bazaarText = {
       flowQingWatch: '青尾 盯榜',
       arrow: '→',
       deputyQing: '青尾',
-      deputyMo: '墨尾',
-      roleQing: '取数 · zodiac-monkey-fetch',
-      roleMo: '提炼 · zodiac-monkey-digest'
+      deputyMo: '墨尾'
     },
     slip: {
       hot: '热点 #{rank}',
@@ -234,7 +238,7 @@ export const bazaarText = {
       sub: 'MacroBay · {count} news sources · hot topics on a separate board'
     },
     pill: {
-      running: 'Monkey · Analysing'
+      running: '{who} · Analysing'
     },
     settings: {
       open: 'Intelligence settings'
@@ -251,6 +255,7 @@ export const bazaarText = {
       detailMissing: 'This news item is no longer available.',
       noSelectable: 'No hot topics or sentiment items to view yet.',
       nothingReadable: 'The hot topics or the sentiment stream could not be read, so there is nothing to view yet.',
+      squadUnavailable: 'The crew status could not be read: {reason}',
       bodyFailed: 'The body could not be fetched; it was judged from the headline and summary only.',
       bodyShort: 'The body is too short; it was judged from the headline and summary only.',
       analysisMissing: 'The analysis conclusion for this news item could not be read.'
@@ -264,6 +269,11 @@ export const bazaarText = {
     stage: {
       monkey: 'Monkey',
       stateUnknown: 'Status unknown',
+      crew: {
+        running: 'Running',
+        queued: 'Queued',
+        idle: 'Idle'
+      },
       statusPattern: '{state}: {subject}',
       flowQing: 'Qingwei · Fetch',
       flowMo: 'Mowei · Distill',
@@ -271,9 +281,7 @@ export const bazaarText = {
       flowQingWatch: 'Qingwei · Watching the board',
       arrow: '→',
       deputyQing: 'Qingwei',
-      deputyMo: 'Mowei',
-      roleQing: 'Fetch · zodiac-monkey-fetch',
-      roleMo: 'Distill · zodiac-monkey-digest'
+      deputyMo: 'Mowei'
     },
     slip: {
       hot: 'Hot topic #{rank}',

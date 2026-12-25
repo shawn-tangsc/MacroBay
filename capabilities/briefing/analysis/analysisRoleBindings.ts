@@ -21,6 +21,7 @@ import {
   assignNewsAnalysisAuthor,
   buildAnalysisTaskMessages,
   isNewsAnalysisRun,
+  newsAnalysisMainDutyIdle,
   newsAnalysisAuthors,
   type NewsAnalysisAuthorRow
 } from '@capabilities/intelligence'
@@ -111,7 +112,8 @@ configureAuthorRegistrations()
 /**
  * 平台 `AnalysisRunService` enqueue 临界区的作者池选择钩子（`analysisLines` 注入）：
  * 只归新闻池的 run 由这里选；其它模块返回 `undefined` 走旧映射。
- * 青尾/墨尾主职责空闲判定未接时按 fail-closed 只派白尾/朱尾（`mainDutyIdle` 不传）。
+ * 青尾/墨尾仅主职责空闲（无 active 任务、主职责 job 无 queued/running）时可派；探针未接/读失败
+ * 由 `newsAnalysisMainDutyIdle` 按 fail-closed 只派白尾/朱尾。
  */
 export function assignNewsAnalysisAuthorForRun(input: Readonly<{
   analysisKind: string
@@ -125,7 +127,7 @@ export function assignNewsAnalysisAuthorForRun(input: Readonly<{
     triggerKey: input.triggerKey
   })) return undefined
   // 作者池里没有任何可派作者（正常不会发生：专职恒在池里）→ null（fail-closed，不回落申猴）。
-  const assignment = assignNewsAnalysisAuthor({ runs: input.runs })
+  const assignment = assignNewsAnalysisAuthor({ runs: input.runs, mainDutyIdle: newsAnalysisMainDutyIdle })
   return assignment === undefined ? null : assignment.author.agentId
 }
 

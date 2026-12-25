@@ -34,6 +34,7 @@ export function registerBloggerValueRuntime(input: Readonly<{
   const tasks = createMonkeyDigestAgentTaskRunner({
     runPrefix: 'monkey-blogger-value',
     timeoutMs: bloggerValueGatePolicy.modelTimeoutMs,
+    squadTaskKind: 'blogger-value',
     laneLog
   })
   const log = (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>): void => {

@@ -64,6 +64,7 @@ import { createWorkLogNewsJudgement } from '../news-sentiment/workLogNewsJudgeme
 import { readNewsSentimentAutoAnalysis, sweepNewsSentimentDispatches, triggerNewsSentimentAnalysis } from '../news-sentiment/newsSentimentAutoAnalysisReader'
 import { requeueUnjudgedNews } from '../news-sentiment/newsSentimentRequeue'
 import { createNewsSentimentServices } from '../news-sentiment/newsSentimentServices'
+import { createMonkeySquadStatusReader, type MonkeySquadStatusRepository } from './monkeySquadStatus'
 import { readNewsAnalysisForItem } from '../analysis/newsAnalysisDetailRead'
 import { createMaterialFirstMagnitudeOf, createNewsDetailMagnitudeOf } from '../analysis/analysisNewsPushMagnitudeWiring'
 import { readNewsMaterialsOf } from '../store/newsMaterialStore'
@@ -429,6 +430,10 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
   }
   const ipc: IntelligenceIpcServicePorts = {
     service: () => service,
+    monkeySquadStatus: () => createMonkeySquadStatusReader({
+      repository: ports.analysisRepository as unknown as MonkeySquadStatusRepository,
+      now: clock
+    })(),
     newsSentiment: {
       get query() {
         return currentQuery === undefined ? undefined : {

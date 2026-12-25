@@ -31,7 +31,13 @@ import {
   handleGetLatestConclusionWithDeps
 } from '../tools/intelligenceReadHandlers'
 import { registerIntelligencePipelineJobs } from '../jobs/registerIntelligencePipelineJobs'
-import { INTELLIGENCE_SWEEP_NEWS_DISPATCH_JOB } from '../jobs/jobIds'
+import {
+  INTELLIGENCE_BLOGGER_VALUE_JOB,
+  INTELLIGENCE_SWEEP_NEWS_DISPATCH_JOB,
+  SQUARE_HOT_TOPICS_JOB_ID
+} from '../jobs/jobIds'
+import { newsAnalysisAuthorOfAgentId } from './newsAnalysisAuthors'
+import { setNewsAnalysisMainDutyBusyProbe } from '../application/monkeySquadStatus'
 import { registerNewsDailyDigestRuntime } from '../daily-digest/newsDailyDigestWiring'
 import { registerBloggerValueRuntime } from '../blogger-value/bloggerValueWiring'
 import { registerBloggerHighGrowthRuntime } from '../blogger-growth/bloggerHighGrowthWiring'
@@ -132,6 +138,28 @@ function syncIpc(): void {
   registerIntelligenceIpc(ports.ipc.register, ports.productId, configuredSelf.ipc)
 }
 
+/**
+ * 主职责忙探针（mainDutyIdle，架构 §3.2）：青尾/墨尾主职责 job 有 queued/running 即忙。
+ * 探针缺失/读失败按忙处理（fail-closed），不让兼职在热点/博主帖在跑时被拉去跑新闻分析。
+ */
+function createMainDutyBusyProbe(jobRuntime: IntelligenceRuntimePorts['jobRuntime']): (agentId: string) => boolean {
+  return (agentId: string) => {
+    const mainDuty = newsAnalysisAuthorOfAgentId(agentId)?.mainDuty
+    if (mainDuty === undefined) return true
+    if (mainDuty === 'none') return false
+    const jobIds = mainDuty === 'hot-topics'
+      ? [SQUARE_HOT_TOPICS_JOB_ID]
+      : [SQUARE_HOT_TOPICS_JOB_ID, INTELLIGENCE_BLOGGER_VALUE_JOB]
+    try {
+      if (typeof jobRuntime.listRuns !== 'function') return true
+      return jobIds.some((definitionId) =>
+        jobRuntime.listRuns({ definitionId, statuses: ['queued', 'running'], limit: 1 }).length > 0)
+    } catch {
+      return true
+    }
+  }
+}
+
 /** 3 条读工具 + 4 条源运维/翻译状态工具的服务端口：直接接自建运行时与跨能力读口。 */
 function bindIntelligenceToolPorts(ports: IntelligenceRuntimePorts, self: IntelligenceSelfRuntime): void {
   const service = self.service
@@ -210,10 +238,12 @@ export function configureIntelligenceRuntime(
     setHotTopicBoardReader(undefined)
     setNewsMaterialsFeedReader(undefined)
     setXBloggersMetricsPort(undefined)
+    setNewsAnalysisMainDutyBusyProbe(undefined)
     return
   }
   configuredPorts = ports
   configuredSelf = createIntelligenceSelfRuntime(ports)
+  setNewsAnalysisMainDutyBusyProbe(createMainDutyBusyProbe(ports.jobRuntime))
   setNewsMaterialsFeedReader(createNewsMaterialsFeedReader({
     dataDir: () => ports.dataDir,
     newsStore: () => configuredSelf?.newsStore()

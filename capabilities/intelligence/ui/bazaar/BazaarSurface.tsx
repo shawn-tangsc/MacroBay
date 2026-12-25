@@ -8,7 +8,7 @@ import { useBazaarTime } from './bazaarTime'
 import { BazaarScreen } from './BazaarScreen'
 import { bloggerFeedClient } from '../read/bloggerFeedClient'
 import { sourceHealthClient as defaultSourceHealthClient } from '../read/sourceHealthClient'
-import type { BazaarBloggerClient, BazaarLiveBoardClient, BazaarLiveClient } from './useBazaarLiveData'
+import type { BazaarBloggerClient, BazaarLiveBoardClient, BazaarLiveClient, BazaarSquadClient } from './useBazaarLiveData'
 import type { BazaarSourceHealthClient } from './bazaarSourceHealth'
 
 export type BazaarSurfaceProps = Readonly<{
@@ -17,6 +17,7 @@ export type BazaarSurfaceProps = Readonly<{
   client?: BazaarLiveClient
   boardClient?: BazaarLiveBoardClient
   bloggerClient?: BazaarBloggerClient
+  squadClient?: BazaarSquadClient
   sourceHealthClient?: BazaarSourceHealthClient
 }>
 
@@ -26,7 +27,7 @@ export type BazaarSurfaceProps = Readonly<{
  * （同一份 `BazaarScreen`）；宽度取所在容器可用宽度，不写死 1440/1280。
  */
 export function BazaarSurface(props: BazaarSurfaceProps): ReactElement {
-  const { onClose, returnFocusTo, client, boardClient, bloggerClient, sourceHealthClient } = props
+  const { onClose, returnFocusTo, client, boardClient, bloggerClient, squadClient, sourceHealthClient } = props
   const resolveText = useBazaarTextResolver()
   const time = useBazaarTime()
   const measureRef = useRef<HTMLDivElement | null>(null)
@@ -59,6 +60,7 @@ export function BazaarSurface(props: BazaarSurfaceProps): ReactElement {
           time={time}
           {...(client === undefined ? {} : { client })}
           {...(boardClient === undefined ? {} : { boardClient })}
+          {...(squadClient === undefined ? {} : { squadClient })}
           bloggerClient={bloggerClient ?? bloggerFeedClient}
           sourceHealthClient={sourceHealthClient ?? defaultSourceHealthClient}
           includeTopBar

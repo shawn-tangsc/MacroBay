@@ -16,10 +16,13 @@ import {
 import { useDocumentVisible, usePrefersReducedMotion } from './bazaarMotion'
 import type { BazaarBloggerPost } from './bloggersModel'
 import { useBazaarLiveData, type BazaarBloggerClient, type BazaarLiveBoardClient, type BazaarLiveClient } from './useBazaarLiveData'
+import type { BazaarSquadClient } from './useBazaarLiveData'
 import { bazaarBloggerCollectionMeta, type BazaarSourceHealthClient } from './bazaarSourceHealth'
 import { bazaarFailureReason } from './bazaarLiveData'
 import { newsSentimentClient } from '../read/newsSentimentClient'
 import { squareHotTopicsBoardClient } from '../read/squareHotTopicsBoardClient'
+import { monkeySquadStatusClient } from '../read/monkeySquadStatusClient'
+import { intelligenceAgentRoles } from '../../agents/roles'
 import type { BazaarTime } from './bazaarTime'
 import { BazaarTopBar } from './BazaarTopBar'
 import { BloggersPanel } from './BloggersPanel'
@@ -37,6 +40,7 @@ export type BazaarScreenProps = Readonly<{
   client?: BazaarLiveClient
   boardClient?: BazaarLiveBoardClient
   bloggerClient?: BazaarBloggerClient
+  squadClient?: BazaarSquadClient
   sourceHealthClient?: BazaarSourceHealthClient
   /** 把设计 `.top` 与正文一起渲染进 `.app`（页面与抽屉正文都用它；`SideDrawer` 只出平台标题行）。 */
   includeTopBar?: boolean
@@ -66,7 +70,8 @@ const DECK_INTERVAL_MS = 3400
 export function BazaarScreen(props: BazaarScreenProps): ReactElement {
   const {
     resolveText, time, includeTopBar = false, topBarAs = 'header', brandHeading = 'h1',
-    client = newsSentimentClient, boardClient = squareHotTopicsBoardClient, bloggerClient, sourceHealthClient, onOpenSettings
+    client = newsSentimentClient, boardClient = squareHotTopicsBoardClient, bloggerClient, squadClient = monkeySquadStatusClient,
+    sourceHealthClient, onOpenSettings
   } = props
   const pageActive = usePageActive()
   const reducedMotion = usePrefersReducedMotion()
@@ -83,6 +88,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
     client,
     boardClient,
     ...(bloggerClient === undefined ? {} : { bloggerClient }),
+    squadClient,
     ...(sourceHealthClient === undefined ? {} : { sourceHealthClient }),
     windowId,
     selectedNewsId,
@@ -161,7 +167,34 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
     return () => { clearTimeout(timer) }
   }, [deck.leaving])
 
-  const newsRunning = live.news.items.some((item) => item.autoAnalysis?.state === 'pending' && item.autoAnalysis.runStatus === 'running')
+  const runningItems = live.news.items.filter((item) => item.autoAnalysis?.state === 'pending' && item.autoAnalysis.runStatus === 'running')
+  const newsRunning = runningItems.length > 0
+  const runningAuthorIds = [...new Set(runningItems.flatMap((item) => {
+    const authorId = item.autoAnalysis?.authorAgentId
+    const name = item.autoAnalysis?.authorName
+    return authorId === undefined || name === undefined ? [] : [authorId]
+  }))].sort((left, right) => {
+    const orderOf = (agentId: string): number => {
+      const role = intelligenceAgentRoles.find((candidate) => candidate.agentId === agentId)
+      return role === undefined ? Number.MAX_SAFE_INTEGER : Number(role.order)
+    }
+    return orderOf(left) - orderOf(right) || left.localeCompare(right)
+  })
+  const runningAuthorNames = runningAuthorIds.flatMap((agentId) => {
+    const item = runningItems.find((candidate) => candidate.autoAnalysis?.authorAgentId === agentId)
+    const name = item?.autoAnalysis?.authorName?.[time.language] ?? item?.autoAnalysis?.authorName?.['zh-CN']
+    return name === undefined || name.trim() === '' ? [] : [name]
+  })
+  const runningWho = runningAuthorNames.length === 0
+    ? ''
+    : (() => {
+      try {
+        // zh-CN narrow conjunction = 「白尾、朱尾」；en-US = 「Baiwei, Zhuwei」（语义分隔由语言环境决定）
+        return new Intl.ListFormat(time.locale, { style: 'narrow', type: 'conjunction' }).format(runningAuthorNames)
+      } catch {
+        return runningAuthorNames.join(' / ')
+      }
+    })()
   const hasSelectable = (live.news.state === 'available' && live.news.items.length > 0)
     || (live.hot.state === 'available' && hotSorted.length > 0)
     || (live.bloggers.state === 'available' && live.bloggers.items.length > 0)
@@ -175,6 +208,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
   const patrolFailure = bazaarFailureReason({ message: live.patrol.message }, failureTexts)
   const detailFailure = bazaarFailureReason({ message: live.detail.message }, failureTexts)
   const bloggersFailure = bazaarFailureReason({ reason: live.bloggers.reason, message: live.bloggers.reason }, failureTexts)
+  const squadFailureReason = failureTexts.unreadable
 
   const main = (
     <div className="main">
@@ -186,6 +220,9 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
         transition={deck.transition}
         active={active}
         hotCapturedAt={live.hot.capturedAt ?? ''}
+        squad={live.squad}
+        squadFailureReason={squadFailureReason}
+        onRetrySquad={live.retrySquad}
         resolveText={resolveText}
         time={time}
       />
@@ -259,6 +296,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
             as={topBarAs}
             brandHeading={brandHeading}
             running={newsRunning}
+            runningWho={runningWho}
             {...(onOpenSettings === undefined ? {} : { onOpenSettings })}
           />
           {main}
@@ -275,6 +313,7 @@ export type BazaarPageProps = Readonly<{
   client?: BazaarLiveClient
   boardClient?: BazaarLiveBoardClient
   bloggerClient?: BazaarBloggerClient
+  squadClient?: BazaarSquadClient
   sourceHealthClient?: BazaarSourceHealthClient
   topBarAs?: 'header' | 'div'
   onOpenSettings?: () => void
@@ -282,7 +321,7 @@ export type BazaarPageProps = Readonly<{
 
 /** 整页宿主形态（页面宿主将来可用）：同一份 BazaarScreen + 自有容器与顶栏。 */
 export function BazaarPage(props: BazaarPageProps): ReactElement {
-  const { resolveText, time, topBarAs = 'header', client, boardClient, bloggerClient, sourceHealthClient, onOpenSettings } = props
+  const { resolveText, time, topBarAs = 'header', client, boardClient, bloggerClient, squadClient, sourceHealthClient, onOpenSettings } = props
   return (
     <div className="mi-bazaar mi-bazaar-page">
       <BazaarScreen
@@ -291,6 +330,7 @@ export function BazaarPage(props: BazaarPageProps): ReactElement {
         {...(client === undefined ? {} : { client })}
         {...(boardClient === undefined ? {} : { boardClient })}
         {...(bloggerClient === undefined ? {} : { bloggerClient })}
+        {...(squadClient === undefined ? {} : { squadClient })}
         {...(sourceHealthClient === undefined ? {} : { sourceHealthClient })}
         includeTopBar
         topBarAs={topBarAs}

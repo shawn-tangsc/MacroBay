@@ -14,13 +14,15 @@ export type BazaarTopBarProps = Readonly<{
   brandHeading?: 'h1' | 'div'
   /** 仅页面形态传：在状态药丸右侧渲染平台设置齿轮；殿里抽屉不传、不渲染。 */
   onOpenSettings?: () => void
-  /** 真实存在 pending+running 的舆情分析时才显示「申猴 · 正在分析」药丸；否则不渲染。 */
+  /** 真实存在 pending+running 的舆情分析时才显示「{who} · 正在分析」药丸；否则不渲染。 */
   running?: boolean
+  /** 当前 running 新闻的实际作者（按角色表顺序去重、读者语言分隔）；作者未知传空串，只显示通用状态词。 */
+  runningWho?: string
 }>
 
-/** 顶栏（设计 `.top`）：品牌 + 真实 running 药丸（无 running 不渲染）；页面形态可选设置齿轮。 */
+/** 顶栏（设计 `.top`）：品牌 + 真实 running 药丸（实际作者；无 running 不渲染）；页面形态可选设置齿轮。 */
 export function BazaarTopBar(props: BazaarTopBarProps): ReactElement {
-  const { resolveText: t, as = 'header', brandHeading = 'h1', onOpenSettings, running = false } = props
+  const { resolveText: t, as = 'header', brandHeading = 'h1', onOpenSettings, running = false, runningWho = '' } = props
   const Tag = as
   const BrandTitle = brandHeading
   return (
@@ -33,7 +35,13 @@ export function BazaarTopBar(props: BazaarTopBarProps): ReactElement {
         </div>
       </div>
       <div className="pills">
-        {running ? <div className="pill live">{t(bazaarKey('pill.running'))}</div> : null}
+        {running ? (
+          <div className="pill live">
+            {runningWho.trim() === ''
+              ? t(bazaarKey('analysisState.label.running'))
+              : t(bazaarKey('pill.running'), { who: runningWho })}
+          </div>
+        ) : null}
         {onOpenSettings === undefined ? null : (
           <IconButton
             ariaLabelKey={bazaarKey('settings.open')}

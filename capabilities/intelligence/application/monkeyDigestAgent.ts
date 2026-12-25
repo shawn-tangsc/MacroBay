@@ -3,6 +3,7 @@ import { resolveAnalysisAuthorRuntime } from '@platform/ai/agent/capabilities/ru
 
 import { buildAnalysisTaskMessages } from '../analysis/analysisTaskMessage'
 import { INTELLIGENCE_MONKEY_DIGEST_AGENT_ID } from '../agents/roles'
+import type { MonkeyMainDutyTaskKind } from '../contracts/monkeySquadStatus'
 import { createHotTopicsAgentTaskRunner, type HotTopicsAgentTaskRunner } from './hotTopicsAgentTask'
 
 /**
@@ -14,6 +15,7 @@ export function createMonkeyDigestAgentTaskRunner(input: Readonly<{
   runPrefix: string
   timeoutMs?: number
   laneLog?: (event: string, fields: Readonly<Record<string, unknown>>) => void
+  squadTaskKind?: MonkeyMainDutyTaskKind
 }>): HotTopicsAgentTaskRunner {
   const invocation = createAnalysisInvocation({
     resolveRuntime: async () => resolveAnalysisAuthorRuntime(INTELLIGENCE_MONKEY_DIGEST_AGENT_ID),
@@ -24,6 +26,7 @@ export function createMonkeyDigestAgentTaskRunner(input: Readonly<{
     agentId: INTELLIGENCE_MONKEY_DIGEST_AGENT_ID,
     runPrefix: input.runPrefix,
     invocation,
+    ...(input.squadTaskKind === undefined ? {} : { squadTaskKind: input.squadTaskKind }),
     ...(input.laneLog === undefined ? {} : { laneLog: input.laneLog })
   })
 }

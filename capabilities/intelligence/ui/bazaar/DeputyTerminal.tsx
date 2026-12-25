@@ -1,36 +1,41 @@
 import type { ReactElement } from 'react'
 
 import { DeputyBadge } from './DeputyBadge'
+import type { MonkeySquadMemberTone, MonkeySquadStatus } from '../../contracts/monkeySquadStatus'
 
 export type DeputyTerminalProps = Readonly<{
-  who: 'qing' | 'mo'
+  tone: MonkeySquadMemberTone
   name: string
   role: string
-  status: string
-  title: string
+  status: MonkeySquadStatus
+  statusText: string
+  /** 该成员自己的真实任务标题；无真实标题传空串（留空，不编）。 */
+  taskTitle: string
   animate: boolean
   reducedMotion: boolean
   slot: number
-  /** 没有真实任务状态读口时（inactive）：状态无脉冲、头像不动、扫描条只留静态轨道。 */
-  idle?: boolean
 }>
 
-/** 青尾 / 墨尾一张卡：头像、名字、岗位码、状态、当前标题与底部静态轨道（无终端文字区；无真实任务状态读口时静默）。 */
+/**
+ * 班组一张小弟卡（申猴·情报黑市左舞台）：头像、名字、状态药丸、岗位、自己的任务名槽。
+ * 只读、不可点；只有真实 running 显示头像/状态点动画；无假进度条（`.meter` 已删除）。
+ */
 export function DeputyTerminal(props: DeputyTerminalProps): ReactElement {
-  const { who, name, role, status, title, animate, reducedMotion, slot, idle = false } = props
+  const { tone, name, role, status, statusText, taskTitle, animate, reducedMotion, slot } = props
+  const running = status === 'running'
   return (
-    <div className={(who === 'qing' ? 'dep qing' : 'dep mo') + (idle ? ' is-idle' : '')}>
+    <div className={`dep tone-${tone} is-${status}`}>
       <div className="row">
-        <DeputyBadge tone={who} animate={animate && !idle} reducedMotion={reducedMotion} slot={slot} />
+        <DeputyBadge tone={tone} animate={animate && running} reducedMotion={reducedMotion} slot={slot} />
         <div className="who">
           <div className="n">
-            {name} <span className="st">{idle ? null : <i />}{status}</span>
+            <span className="name" title={name}>{name}</span>
+            <span className="st">{running ? <i className="dot" /> : null}{statusText}</span>
           </div>
-          <div className="r">{role}</div>
+          <div className="r" title={role}>{role}</div>
         </div>
       </div>
-      <div className="dep-title">{title}</div>
-      <div className="meter"><i /></div>
+      <div className="dep-title" {...(taskTitle === '' ? {} : { title: taskTitle })}>{taskTitle}</div>
     </div>
   )
 }

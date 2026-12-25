@@ -63,9 +63,9 @@ async function renderElement(element: ReturnType<typeof createElement>): Promise
 }
 
 async function renderPage(options: Parameters<typeof createBazaarFixtureClients>[0] = {}): Promise<HTMLDivElement> {
-  const { client, boardClient, bloggerClient, sourceHealthClient } = createBazaarFixtureClients(options)
+  const { client, boardClient, bloggerClient, squadClient, sourceHealthClient } = createBazaarFixtureClients(options)
   return renderElement(createElement(BazaarPage, {
-    client, boardClient, bloggerClient, sourceHealthClient,
+    client, boardClient, bloggerClient, squadClient, sourceHealthClient,
     resolveText: resolveZh,
     time: timeUtc
   }))
@@ -172,15 +172,15 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(detail).not.toContain('极性')
     expect(detail).not.toContain('强度')
 
-    // 没有真实 autoAnalysis：状态未知、不假判读；副手状态未知；情报条仍 3.4s 轮播。
+    // 没有真实 autoAnalysis：状态未知、不假判读；作者未知不画 who-mini、不挂申猴；班组 4 卡空闲；情报条仍 3.4s 轮播。
     const status = el.querySelector('.monkey-status')
     expect(status?.getAttribute('data-state')).toBe('unknown')
-    expect(status?.getAttribute('data-owner')).toBe('monkey')
-    expect(status?.querySelector('.who-mini')?.textContent).toBe('申猴')
+    expect(status?.getAttribute('data-owner')).toBeNull()
+    expect(status?.querySelector('.who-mini')).toBeNull()
     expect(status?.querySelector('span:last-child')?.textContent).toBe(`状态未知：${bazaarFixtureSnapshot.news[0]!.title}`)
-    expect(el.querySelector('.slip.front .scan')?.textContent).toBe('申猴 · 状态未知')
-    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['状态未知', '状态未知'])
-    expect(el.querySelectorAll('.dep.is-idle')).toHaveLength(2)
+    expect(el.querySelector('.slip.front .scan')?.textContent).toBe('状态未知')
+    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['空闲', '空闲', '空闲', '空闲'])
+    expect(el.querySelectorAll('.dep.is-idle')).toHaveLength(4)
     expect(el.querySelectorAll('.dep .st i')).toHaveLength(0)
     expect(el.querySelector('.mi-bazaar')?.getAttribute('data-task')).toBeNull()
     const frontNews = el.querySelector('.slip.front .st')?.textContent
@@ -196,25 +196,30 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(hotStatus?.querySelector('.who-mini')?.textContent).toBe('青尾')
     expect(hotStatus?.querySelector('span:last-child')?.textContent).toBe(`状态未知：${hotTag}`)
     expect(el.querySelector('.flow-label')?.textContent).toBe('青尾 盯榜')
-    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['状态未知', '状态未知'])
+    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['空闲', '空闲', '空闲', '空闲'])
     // 副手卡不再有终端文字区，也没有打字机定时器。
     expect(el.querySelectorAll('.dep .term')).toHaveLength(0)
   })
 
-  it('副手无真实任务时 idle 状态未知：没有「正在取数/正在提炼」、无脉冲点、无进度填充', async () => {
+  it('副手无真实任务时按读口空闲：没有「正在取数/正在提炼」、无脉冲点、无进度填充', async () => {
     const el = await renderPage()
     expect(el.textContent).not.toContain('正在取数')
     expect(el.textContent).not.toContain('正在提炼')
     expect(el.textContent).not.toContain('暂无进行中的任务')
-    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['状态未知', '状态未知'])
-    expect(el.querySelectorAll('.dep.is-idle')).toHaveLength(2)
+    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['空闲', '空闲', '空闲', '空闲'])
+    expect(el.querySelectorAll('.dep.is-idle')).toHaveLength(4)
     expect(el.querySelectorAll('.dep.is-idle .st i')).toHaveLength(0)
+    expect(el.querySelectorAll('.dep .meter')).toHaveLength(0)
     expect(el.querySelectorAll('.slip .prog').length).toBeGreaterThan(0)
     expect(el.querySelector('.mi-bazaar')?.getAttribute('data-task')).toBeNull()
   })
 
   it('新闻舞台状态按真实 autoAnalysis：只有 pending+running 显示正在分析，顶栏药丸同步亮', async () => {
-    const running: NewsSentimentAutoAnalysisView = { state: 'pending', runStatus: 'running' }
+    const running: NewsSentimentAutoAnalysisView = {
+      state: 'pending', runStatus: 'running',
+      authorAgentId: 'zodiac-monkey-news-a',
+      authorName: { 'zh-CN': '白尾', 'en-US': 'Baiwei' }
+    }
     const el = await renderPage({
       snapshot: {
         ...bazaarFixtureSnapshot,
@@ -223,15 +228,15 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     })
     const status = el.querySelector('.monkey-status')
     expect(status?.getAttribute('data-state')).toBe('running')
-    expect(status?.getAttribute('data-owner')).toBe('monkey')
-    expect(status?.querySelector('.who-mini')?.textContent).toBe('申猴')
+    expect(status?.getAttribute('data-owner')).toBe('mo')
+    expect(status?.querySelector('.who-mini')?.textContent).toBe('白尾')
     expect(status?.querySelector('span:last-child')?.textContent).toBe(`正在分析：${bazaarFixtureSnapshot.news[0]!.title}`)
-    expect(el.querySelector('.slip.front .scan')?.textContent).toBe('申猴 · 正在分析')
+    expect(el.querySelector('.slip.front .scan')?.textContent).toBe('白尾 · 正在分析')
     expect(el.querySelector('.slip.front .scan')?.className).toContain('tone-running')
-    expect(el.querySelector('.top .pill')?.textContent).toBe('申猴 · 正在分析')
+    expect(el.querySelector('.top .pill')?.textContent).toBe('白尾 · 正在分析')
     expect(el.querySelector('.top .pill')?.className).toContain('live')
-    // 副手卡不跟着变「正在」；舆情流转线仍三步静态。
-    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['状态未知', '状态未知'])
+    // 班组卡不跟着轮播变「正在」；舆情流转线仍三步静态。
+    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['空闲', '空闲', '空闲', '空闲'])
     expect(el.querySelector('.flow-label')?.textContent).toBe('青尾 取数→墨尾 提炼→申猴 终审')
   })
 
@@ -257,7 +262,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
       const statusText = status?.querySelector('span:last-child')
       expect(statusText?.textContent, label).toBe(`${label}：${bazaarFixtureSnapshot.news[0]!.title}`)
       expect(statusText?.textContent).not.toContain('正在')
-      expect(el.querySelector('.slip.front .scan')?.textContent).toBe(`申猴 · ${label}`)
+      expect(el.querySelector('.slip.front .scan')?.textContent).toBe(label)
       expect(el.querySelectorAll('.top .pill')).toHaveLength(0)
       if (tone === 'not-triggered') {
         expect(statusText?.getAttribute('title')).toBe('未触发：发布已超过 3 小时')
@@ -279,10 +284,13 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(vi.getTimerCount()).toBe(0)
     act(() => { root?.render(createElement(BazaarTopBar, { resolveText: resolveZh, as: 'div', running: true })) })
     expect(barHost.querySelectorAll('.pill')).toHaveLength(1)
-    expect(barHost.querySelector('.pill')?.textContent).toBe('申猴 · 正在分析')
+    // 作者未知：只显示通用状态词，不挂申猴
+    expect(barHost.querySelector('.pill')?.textContent).toBe('正在分析')
     expect(barHost.querySelector('.pill')?.className).toContain('live')
     act(() => { vi.advanceTimersByTime(5000) })
-    expect(barHost.querySelector('.pill')?.textContent).toBe('申猴 · 正在分析')
+    expect(barHost.querySelector('.pill')?.textContent).toBe('正在分析')
+    act(() => { root?.render(createElement(BazaarTopBar, { resolveText: resolveZh, as: 'div', running: true, runningWho: '白尾' })) })
+    expect(barHost.querySelector('.pill')?.textContent).toBe('白尾 · 正在分析')
   })
 
   it('页面形态右上角设置入口：一枚平台 IconButton（22×22/字形 14），点击调回调一次；抽屉没有齿轮', async () => {
@@ -310,7 +318,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     const fixture = createBazaarFixtureClients()
     const surface = await renderElement(createElement(BazaarSurface, {
       onClose: () => undefined, client: fixture.client, boardClient: fixture.boardClient,
-      bloggerClient: fixture.bloggerClient
+      bloggerClient: fixture.bloggerClient, squadClient: fixture.squadClient
     }))
     expect(surface.querySelector('.side-drawer__body .top .pills')).not.toBeNull()
     expect(surface.querySelector('.side-drawer__body .top .pills')?.children).toHaveLength(0)
@@ -525,12 +533,13 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(status?.querySelector('.who-mini')?.textContent).toBe('墨尾')
     expect(status?.querySelector('span:last-child')?.textContent).toBe('状态未知：@market_analyst')
     expect(el.querySelector('.flow-label')?.textContent).toBe('墨尾 提炼')
-    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['状态未知', '状态未知'])
+    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['空闲', '空闲', '空闲', '空闲'])
     expect(el.querySelectorAll('.top .pill')).toHaveLength(0)
-    // 再推一格回到第二条舆情：归属回到申猴。
+    // 再推一格回到第二条舆情：作者未知不挂申猴。
     act(() => { vi.advanceTimersByTime(3400) })
     expect(el.querySelector('.slip.front')?.classList.contains('blogger')).toBe(false)
-    expect(el.querySelector('.monkey-status')?.getAttribute('data-owner')).toBe('monkey')
+    expect(el.querySelector('.monkey-status')?.getAttribute('data-owner')).toBeNull()
+    expect(el.querySelector('.monkey-status .who-mini')).toBeNull()
   })
 
   it('点博主帖卡选中：详情显示全文、@handle、时间、原帖链接，无新闻字段；与新闻/热点互斥', async () => {
@@ -766,6 +775,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
       client: fixture.client,
       boardClient: fixture.boardClient,
       bloggerClient: { getFeed: () => new Promise<BloggerFeedView>(() => undefined) },
+      squadClient: fixture.squadClient,
       resolveText: resolveZh,
       time: timeUtc
     }))
@@ -780,6 +790,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
       client: fixture.client,
       boardClient: fixture.boardClient,
       bloggerClient: { getFeed },
+      squadClient: fixture.squadClient,
       resolveText: resolveZh,
       time: timeUtc
     }))
@@ -949,7 +960,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     const el = await renderPage()
     expect(el.querySelectorAll('.top .pill')).toHaveLength(0)
     expect(el.querySelector('.monkey-status')?.getAttribute('data-state')).toBe('unknown')
-    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['状态未知', '状态未知'])
+    expect([...el.querySelectorAll('.dep .st')].map((node) => node.textContent)).toEqual(['空闲', '空闲', '空闲', '空闲'])
     expect(el.querySelector('.mi-bazaar')?.getAttribute('data-task')).toBeNull()
     expect(raf).not.toHaveBeenCalled()
     const frontTitle = el.querySelector('.slip.front .st')?.textContent
@@ -969,7 +980,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     const fixture = createBazaarFixtureClients()
     const el = await renderElement(createElement(BazaarSurface, {
       onClose, returnFocusTo: target, client: fixture.client, boardClient: fixture.boardClient,
-      bloggerClient: fixture.bloggerClient
+      bloggerClient: fixture.bloggerClient, squadClient: fixture.squadClient
     }))
     expect(el.querySelector('.mi-bazaar--surface .side-drawer')).not.toBeNull()
     expect(el.querySelector('.side-drawer__header .top')).toBeNull()
@@ -998,24 +1009,25 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
         client: fixture.client,
         boardClient: fixture.boardClient,
         bloggerClient: fixture.bloggerClient,
+        squadClient: fixture.squadClient,
         resolveText: resolveZh, time: timeUtc
       }),
       createElement(BazaarSurface, {
         onClose: () => undefined, client: fixture.client, boardClient: fixture.boardClient,
-        bloggerClient: fixture.bloggerClient
+        bloggerClient: fixture.bloggerClient, squadClient: fixture.squadClient
       })
     ))
     expect(el.querySelectorAll('img.badge')).toHaveLength(0)
     const badges = [...el.querySelectorAll<SVGSVGElement>('svg.badge')]
-    expect(badges).toHaveLength(4)
+    expect(badges).toHaveLength(8)
     for (const badge of badges) {
       expect(badge.getAttribute('viewBox')).toBe('0 0 100 100')
       expect(badge.getAttribute('fill')).toBe('currentColor')
       expect(badge.getAttribute('aria-hidden')).toBe('true')
     }
     const maskIds = [...el.querySelectorAll('svg.badge mask')].map((mask) => mask.getAttribute('id'))
-    expect(maskIds).toHaveLength(4)
-    expect(new Set(maskIds).size).toBe(4)
+    expect(maskIds).toHaveLength(8)
+    expect(new Set(maskIds).size).toBe(8)
     for (const mask of el.querySelectorAll('svg.badge mask')) {
       const group = mask.closest('svg')?.querySelector('g')
       expect(group?.getAttribute('mask')).toBe(`url(#${mask.getAttribute('id')})`)
@@ -1031,26 +1043,21 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     const badges = [...el.querySelectorAll('svg.badge')]
     const deps = [...el.querySelectorAll('.dep')]
     const statusDots = [...el.querySelectorAll('.dep .st i')]
-    const meters = [...el.querySelectorAll('.dep .meter > i')]
-    expect(badges).toHaveLength(2)
+    expect(badges).toHaveLength(4)
+    expect(statusDots).toHaveLength(0)
     const rafCallsBefore = raf.mock.calls.length
     const cafCallsBefore = caf.mock.calls.length
 
     act(() => { vi.advanceTimersByTime(3400) })
 
     const badgesAfter = [...el.querySelectorAll('svg.badge')]
-    expect(badgesAfter).toHaveLength(2)
-    expect(badgesAfter[0]).toBe(badges[0])
-    expect(badgesAfter[1]).toBe(badges[1])
+    expect(badgesAfter).toHaveLength(4)
+    for (let index = 0; index < 4; index += 1) expect(badgesAfter[index]).toBe(badges[index])
     const depsAfter = [...el.querySelectorAll('.dep')]
-    expect(depsAfter[0]).toBe(deps[0])
-    expect(depsAfter[1]).toBe(deps[1])
+    for (let index = 0; index < 4; index += 1) expect(depsAfter[index]).toBe(deps[index])
     const dotsAfter = [...el.querySelectorAll('.dep .st i')]
-    expect(dotsAfter[0]).toBe(statusDots[0])
-    expect(dotsAfter[1]).toBe(statusDots[1])
-    const metersAfter = [...el.querySelectorAll('.dep .meter > i')]
-    expect(metersAfter[0]).toBe(meters[0])
-    expect(metersAfter[1]).toBe(meters[1])
+    expect(dotsAfter).toHaveLength(0)
+    expect(el.querySelectorAll('.dep .meter')).toHaveLength(0)
     // trait 动画的 rAF 循环没有被取消或重新启动。
     expect(raf.mock.calls.length).toBe(rafCallsBefore)
     expect(caf.mock.calls.length).toBe(cafCallsBefore)
@@ -1154,11 +1161,12 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
     }
     const boardClient = { getBoard: () => never }
     const el = await renderElement(createElement(BazaarPage, {
-      client, boardClient, resolveText: resolveZh, time: timeUtc
+      client, boardClient, squadClient: { getStatus: () => never }, resolveText: resolveZh, time: timeUtc
     }))
     expect(el.querySelector('.news-list .loading-state')).not.toBeNull()
     expect(el.querySelector('.hot-grid .loading-state')).not.toBeNull()
     expect(el.querySelector('.detail .loading-state')).not.toBeNull()
+    expect(el.querySelector('.deputies .loading-state')).not.toBeNull()
     expect(el.querySelector('.hot-panel .meta')).toBeNull()
     expect(el.querySelector('.news-panel .meta')).toBeNull()
   })
@@ -1238,6 +1246,7 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
       const el = await renderElement(createElement(BazaarPage, {
         client: { ...fixture.client, query: async () => { throw new Error(message) } },
         boardClient: fixture.boardClient,
+        squadClient: fixture.squadClient,
         resolveText: resolveZh, time: timeUtc
       }))
       const text = el.querySelector('.news-list')?.textContent ?? ''
@@ -1250,6 +1259,7 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
     const hot = await renderElement(createElement(BazaarPage, {
       client: fixtureHot.client,
       boardClient: { getBoard: async () => { throw new Error('Square hot topics board response is malformed.') } },
+      squadClient: fixtureHot.squadClient,
       resolveText: resolveZh, time: timeUtc
     }))
     expect(hot.querySelector('.hot-grid')?.textContent).not.toContain('Square hot topics board response is malformed.')
@@ -1261,6 +1271,7 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
     const listFailed = await renderElement(createElement(BazaarPage, {
       client: { ...fixture.client, query: async () => { throw new Error('news database locked') } },
       boardClient: fixture.boardClient,
+      squadClient: fixture.squadClient,
       resolveText: resolveZh, time: timeUtc
     }))
     expect(listFailed.querySelector('.news-list')?.textContent).toContain('news database locked')
@@ -1275,6 +1286,7 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
     const detailFailed = await renderElement(createElement(BazaarPage, {
       client: { ...fixture.client, getItem: async () => { throw new Error('detail read failed') } },
       boardClient: fixture.boardClient,
+      squadClient: fixture.squadClient,
       resolveText: resolveZh, time: timeUtc
     }))
     expect(detailFailed.querySelector('.detail-state')?.textContent).toContain('detail read failed')
@@ -1297,6 +1309,7 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
     const patrolFailed = await renderElement(createElement(BazaarPage, {
       client: { ...patrolFixture.client, getPatrol: async () => { throw new Error('patrol read failed') } },
       boardClient: patrolFixture.boardClient,
+      squadClient: patrolFixture.squadClient,
       resolveText: resolveZh, time: timeUtc
     }))
     await click(patrolFailed.querySelector('.hot-card'))
@@ -1454,7 +1467,7 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
       }
     }
     const el = await renderElement(createElement(BazaarPage, {
-      client, boardClient: fixture.boardClient, resolveText: resolveZh, time: timeUtc
+      client, boardClient: fixture.boardClient, squadClient: fixture.squadClient, resolveText: resolveZh, time: timeUtc
     }))
     expect(el.querySelector('.news-list [data-state="error"]')).toBeNull()
     expect(el.querySelectorAll('.news-item')).toHaveLength(60)
@@ -1604,6 +1617,7 @@ describe('热点追踪当前榜淘汰与选中退出（2026-12-25）', () => {
       active,
       children: createElement(BazaarScreen, {
         client: fixture.client, boardClient: fixture.boardClient,
+        squadClient: fixture.squadClient,
         resolveText: resolveZh, time: timeUtc
       })
     })

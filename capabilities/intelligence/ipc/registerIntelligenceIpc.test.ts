@@ -135,6 +135,22 @@ describe('intelligence capability IPC registration', () => {
       .resolves.toEqual(board)
   })
 
+  it('serves the monkey squad status through the injected readonly port; fails closed when unwired', async () => {
+    const { handlers, register } = collector()
+    registerIntelligenceIpc(register as never, 'test-product', servicePorts())
+    await expect(Promise.resolve(handlers.get(INTELLIGENCE_IPC_CHANNELS.getMonkeySquadStatus)!({})))
+      .rejects.toThrow('Monkey squad status is unavailable.')
+    const { handlers: wired, register: registerWired } = collector()
+    const status = {
+      state: 'available' as const,
+      asOf: '2026-12-25T12:00:00.000Z',
+      members: [],
+      sources: { analysisRuns: 'available' as const, taskRegistry: 'available' as const }
+    }
+    registerIntelligenceIpc(registerWired as never, 'test-product', servicePorts({ monkeySquadStatus: () => status }))
+    await expect(wired.get(INTELLIGENCE_IPC_CHANNELS.getMonkeySquadStatus)!({})).resolves.toEqual(status)
+  })
+
   it('serves and validates the news interest profile through the injected port', async () => {
     const { handlers, register } = collector()
     type Profile = { topics: string[]; threshold: number; enabled: boolean; updatedAt: string }
