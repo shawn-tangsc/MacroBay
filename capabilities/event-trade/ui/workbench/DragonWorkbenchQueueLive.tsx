@@ -11,6 +11,7 @@ import type { EventTradeExpiryItem } from '../../contracts/eventTradeExpiries'
 import { eventTradeClient } from '../read/eventTradeClient'
 import { useMacroReleaseWindow } from './useMacroReleaseWindow'
 import { useEventTradeExpiriesWindow } from './useEventTradeExpiries'
+import { activeStructureWindowReminders, type StructureWindowReminder } from './structureWindowReminders'
 import { DragonWorkbenchEmpty } from './DragonWorkbenchEmpty'
 import monkeyHeadUrl from './assets/monkey-head.png'
 import oxHeadUrl from './assets/ox-head.png'
@@ -126,6 +127,7 @@ export function DragonWorkbenchQueueLive(): ReactElement {
   const expiries = useEventTradeExpiriesWindow(7)
   const monkey = useMonkeyQueues()
   const nowMs = Date.now()
+  const structureReminders = activeStructureWindowReminders(nowMs)
   const withinWindow = view.state === 'available'
     ? view.releases
       .filter((row) => row.eligibility.eligible)
@@ -151,9 +153,11 @@ export function DragonWorkbenchQueueLive(): ReactElement {
     : []
   type ScheduledItem = Readonly<{ kind: 'release'; row: MacroReleaseRow; at: number }>
     | Readonly<{ kind: 'expiry'; item: EventTradeExpiryItem; at: number }>
+    | Readonly<{ kind: 'structure'; item: StructureWindowReminder; at: number }>
   const scheduledItems: readonly ScheduledItem[] = [
     ...rows.map((row): ScheduledItem => ({ kind: 'release', row, at: eventTimeMs(row) })),
-    ...expiryItems.map((item): ScheduledItem => ({ kind: 'expiry', item, at: Date.parse(item.at) }))
+    ...expiryItems.map((item): ScheduledItem => ({ kind: 'expiry', item, at: Date.parse(item.at) })),
+    ...structureReminders.map((item): ScheduledItem => ({ kind: 'structure', item, at: Date.parse(item.windowStart) }))
   ].sort((left, right) => left.at - right.at)
   const monkeyEvents = monkey.view?.state === 'available' ? monkey.view.eventQueue : []
   const monkeyLeads = monkey.view?.state === 'available' ? monkey.view.leadQueue : []
@@ -204,6 +208,17 @@ export function DragonWorkbenchQueueLive(): ReactElement {
               ? <p className="q-sub">到期日程拿不到（{expiries.view.reason}）<button className="go" type="button" onClick={expiries.reload}>再试一次</button></p>
               : null}
             {shownScheduled.map((row) => {
+              if (row.kind === 'structure') {
+                const item = row.item
+                return (
+                  <div className="q-row" key={`structure:${item.key}`}>
+                    <time>{queueTime(item.windowStart)}</time>
+                    <b>{item.title}</b>
+                    <span className="tag gold">结构</span>
+                    <span className="chip wait">{item.phaseLabel}</span>
+                  </div>
+                )
+              }
               if (row.kind === 'expiry') {
                 const item = row.item
                 return (
