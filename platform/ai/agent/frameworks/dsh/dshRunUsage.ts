@@ -115,17 +115,33 @@ export function readDshSessionUsage(
   sessionId: string,
   options: DshRunUsageOptions = {}
 ): DshSessionUsage | undefined {
+  const outcome = readDshSessionUsageOutcome(sessionId, options)
+  return outcome.state === 'readable' ? outcome.usage : undefined
+}
+
+/**
+ * 读一个会话的用量并区分「读到了但没有 usage」与「文件缺失/坏帧读不到」。
+ * 房间汇总靠这个把「部分会话读不到」判成 unavailable，不拿部分和冒充整单。
+ */
+type SessionUsageOutcome =
+  | Readonly<{ state: 'readable'; usage: DshSessionUsage | undefined }>
+  | Readonly<{ state: 'unreadable' }>
+
+function readDshSessionUsageOutcome(
+  sessionId: string,
+  options: DshRunUsageOptions
+): SessionUsageOutcome {
   const id = sessionId.trim()
-  if (id === '') return undefined
+  if (id === '') return { state: 'unreadable' }
   const home = options.dshHome ?? dshProcessAccess()?.dshHome
-  if (home === undefined || home === '') return undefined
+  if (home === undefined || home === '') return { state: 'unreadable' }
   const now = options.now ?? Date.now()
   const since = now - (options.maxAgeMs ?? DEFAULT_SESSION_MAX_AGE_MS)
   const file = sessionFileOf(home, id, since)
-  if (file === undefined) return undefined
+  if (file === undefined) return { state: 'unreadable' }
   const text = decodeSessionLog(file)
-  if (text === undefined) return undefined
-  return parseSessionUsage(text)
+  if (text === undefined) return { state: 'unreadable' }
+  return { state: 'readable', usage: parseSessionUsage(text) }
 }
 
 /**
@@ -136,7 +152,8 @@ export function readDshSessionUsage(
  * `room.sessions[botId]`，换过段的旧段在 `room.segments[botId]`；房间自己的会话/旧段在
  * `room.sessionId` / `room.parts`）。这些映射只认该 roomId 的房间记录，不按时间窗扫全部会话。
  *
- * 读不到房间记录/没有任何带 usage 的 bot 会话 → `undefined`（不补 0）。
+ * 读不到房间记录、**任一参与 bot 群会话文件读不到**（会静默少算，不能拿部分和冒充整单）、
+ * 或没有任何带 usage 的 bot 会话 → `undefined`（不补 0）。
  */
 export function readDshRoomUsage(
   roomId: string,
@@ -149,15 +166,24 @@ export function readDshRoomUsage(
   const room = roomOfState(home, id)
   if (room === undefined) return undefined
   const sessionIds = new Set<string>()
+  /** 参与 bot 的群会话：这些文件读不到＝这一单少了某只 bot 的用量，不能拿部分和冒充整单。 */
+  const requiredSessionIds = new Set<string>()
   const add = (value: unknown): void => {
     if (typeof value === 'string' && value.trim() !== '') sessionIds.add(value.trim())
+  }
+  const addRequired = (value: unknown): void => {
+    if (typeof value === 'string' && value.trim() !== '') {
+      const trimmed = value.trim()
+      sessionIds.add(trimmed)
+      requiredSessionIds.add(trimmed)
+    }
   }
   add(room.sessionId)
   add(room.id)
   for (const part of arrayOf(room.parts)) add(recordOf(part)?.sessionId)
-  for (const sessionId of Object.values(recordOf(room.sessions) ?? {})) add(sessionId)
+  for (const sessionId of Object.values(recordOf(room.sessions) ?? {})) addRequired(sessionId)
   for (const segments of Object.values(recordOf(room.segments) ?? {})) {
-    for (const segment of arrayOf(segments)) add(recordOf(segment)?.sessionId)
+    for (const segment of arrayOf(segments)) addRequired(recordOf(segment)?.sessionId)
   }
   if (sessionIds.size === 0) return undefined
   let calls = 0
@@ -167,8 +193,16 @@ export function readDshRoomUsage(
   let seenInput = false
   let seenOutput = false
   let seenCached = false
+  let unreadable = false
   for (const sessionId of sessionIds) {
-    const usage = readDshSessionUsage(sessionId, options)
+    const outcome = readDshSessionUsageOutcome(sessionId, options)
+    if (outcome.state === 'unreadable') {
+      // 房间自己的会话/旧段（room.sessionId / room.id / room.parts）只是顺带看有没有 usage；
+      // 真正必须拿到的是参与 bot 的群会话。
+      if (requiredSessionIds.has(sessionId)) unreadable = true
+      continue
+    }
+    const usage = outcome.usage
     if (usage === undefined) continue
     calls += usage.calls
     if (usage.input !== undefined) {
@@ -184,7 +218,7 @@ export function readDshRoomUsage(
       cached += usage.cached
     }
   }
-  if (calls === 0) return undefined
+  if (unreadable || calls === 0) return undefined
   return Object.freeze({
     ...(seenInput ? { input } : {}),
     ...(seenOutput ? { output } : {}),

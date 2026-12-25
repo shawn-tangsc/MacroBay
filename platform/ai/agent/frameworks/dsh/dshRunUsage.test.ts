@@ -254,4 +254,21 @@ describe('按房间汇总整单用量（2026-12-25：房间日志没有 usage，
     expect(readDshRoomUsage('session-room-missing', { dshHome: home, now: Date.now() })).toBeUndefined()
     expect(readDshRoomUsage('session-room-2', { dshHome: homeOf(), now: Date.now() })).toBeUndefined()
   })
+
+  it('映射里的某个会话文件读不到 → 不拿部分和冒充整单，返回 undefined', () => {
+    const home = homeOf()
+    const roomId = 'session-room-partial'
+    writeState(home, {
+      id: roomId,
+      members: ['bot-a', 'bot-b'],
+      sessions: { 'bot-a': 'session-a', 'bot-b': 'session-missing' },
+      sessionId: roomId
+    })
+    writeSession(home, roomId, [turn(1), bareAnswer(1)])
+    writeSession(home, 'session-a', [
+      turn(1), answer(1, 1, { inputTokens: 10, outputTokens: 1, cacheReadTokens: 5, cacheWriteTokens: 0 })
+    ])
+    // bot-b 的群会话文件缺失（拿不到，不是「没有用量」）。
+    expect(readDshRoomUsage(roomId, { dshHome: home, now: Date.now() })).toBeUndefined()
+  })
 })

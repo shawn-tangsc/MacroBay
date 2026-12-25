@@ -22,6 +22,7 @@ import {
 import { postNewsReadPort } from '@capabilities/intelligence'
 import { newsInterpretationTemplateText } from '@capabilities/intelligence/browser'
 import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
+import { appendRunVersion } from './postGenerationRecordWrite'
 
 configureHallStreamTextResolvers({
   productOrSentiment: (_language, key) => key,
@@ -283,5 +284,40 @@ describe('兜底收口也写 token（成功行不能两个字段都不写）', (
     const payload2 = JSON.parse(String(rows2.at(-1)!.payload_json)) as Record<string, unknown>
     expect(payload2.tokens).toBeUndefined()
     expect(payload2.tokensUnavailable).toBe(true)
+  })
+
+  it('已有 running 记录的 detailRef.roomId（独立列）→ 兜底请求不带 roomId 仍汇总真实 tokens，并保留 roomId', () => {
+    const home = mkdtempSync(join(tmpdir(), 'dsh-home-'))
+    const dir = join(home, 'sessions', 'ws', 'session-a')
+    mkdirSync(dir, { recursive: true })
+    const frames = [
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'assistant/message', data: { turn: 1, step: 1, usage: { inputTokens: 10, outputTokens: 2, cacheReadTokens: 3, cacheWriteTokens: 0 } } }
+    ].map((event) => zstdCompressSync(Buffer.from(`${JSON.stringify(event)}\n`)))
+    writeFileSync(join(dir, 'session.v4.jsonl.zstd'), Buffer.concat(frames))
+    mkdirSync(join(home, 'bot'), { recursive: true })
+    writeFileSync(join(home, 'bot', 'state.json'), JSON.stringify({
+      rooms: { 'room-1': { id: 'room-1', members: ['bot-a'], sessions: { 'bot-a': 'session-a' } } }
+    }))
+    setDshProcessAccess({ start: async () => ({ state: 'ready', url: 'http://127.0.0.1:1/?token=x' }) as never, dshHome: home, fetchImpl: fetch })
+
+    const { db, store } = storeOf()
+    const workKey = `postgen:${room}@2026-12-25T02:00:00.000Z`
+    appendRunVersion({
+      workLog: store,
+      run: { workKey, roomId: 'room-1', roomName: room, steps: [], ok: true, detail: '', seconds: 1, nudges: 0, redos: 0, stuckAt: null } as never,
+      revision: 1, status: 'running', object: '对象', newsItemId: '', actorKey: 'zodiac-snake',
+      titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction', payload: { schema: 2, steps: [{ name: '初判' }] }
+    })
+    const port = postGenerationFallbackFinishPortOf(store)
+    // 真实兜底调用只带群名，不带 roomId。
+    const result = port({ roomName: room, status: 'succeeded', detail: '稿已定稿', body, at: Date.parse('2026-12-25T02:32:02.000Z') })
+    expect(result.ok).toBe(true)
+    const rows = db.prepare(`select payload_json, detail_ref_json from ${workLogPolicy.table} order by seq`).all() as Array<{ payload_json: string; detail_ref_json: string }>
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    expect(payload.tokens).toEqual({ input: 13, output: 2, cached: 3, calls: 1 })
+    expect(payload.tokensUnavailable).toBeUndefined()
+    const detailRef = JSON.parse(String(rows.at(-1)!.detail_ref_json)) as Record<string, unknown>
+    expect(detailRef.roomId).toBe('room-1')
   })
 })

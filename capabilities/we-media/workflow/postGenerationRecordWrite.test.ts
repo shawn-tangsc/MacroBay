@@ -154,4 +154,32 @@ describe('终态写 payload.tokens（成功/失败两态都写；房间日志无
     expect(payload.tokens).toBeUndefined()
     expect(payload.tokensUnavailable).toBe(true)
   })
+
+  it('并发写者刚写入真 tokens → 版本冲突重试合并时保留，不被旧的 unavailable 盖掉', () => {
+    setDshProcessAccess({ start: async () => ({ state: 'ready', url: 'http://127.0.0.1:1/?token=x' }) as never, dshHome: mkdtempSync(join(tmpdir(), 'dsh-home-empty-')), fetchImpl: fetch })
+    const concurrentTokens = { input: 99, output: 9, cached: 3, calls: 2 }
+    const rows: Array<{ revision: number; payload?: Record<string, unknown> }> = [{ revision: 1, payload: { schema: 2 } }]
+    let attempts = 0
+    const store = {
+      detail: () => ({ items: rows.map((row) => ({ ...row })) }),
+      appendWorkLog: (entry: { revision: number; payload?: Record<string, unknown> }) => {
+        attempts += 1
+        if (attempts === 1) {
+          // 写前读到的还是旧版；另一个写者在这期间写入带真 tokens 的新版。
+          rows.push({ revision: 2, payload: { schema: 2, tokens: concurrentTokens } })
+          throw new Error('UNIQUE constraint failed: agent_hall_work_log.work_key, agent_hall_work_log.revision')
+        }
+        rows.push({ revision: entry.revision, ...(entry.payload === undefined ? {} : { payload: entry.payload }) })
+        return entry
+      }
+    }
+    appendRunVersion({
+      workLog: store as never, run: runOf('postgen:并发@2026-12-25T00:00:00.000Z') as never,
+      revision: 2, status: 'succeeded', object: '对象', newsItemId: '', actorKey: 'zodiac-snake',
+      titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction', payload: { schema: 2, ok: true }
+    })
+    const latest = rows.at(-1)!.payload as Record<string, unknown>
+    expect(latest.tokens).toEqual(concurrentTokens)
+    expect(latest.tokensUnavailable).toBeUndefined()
+  })
 })

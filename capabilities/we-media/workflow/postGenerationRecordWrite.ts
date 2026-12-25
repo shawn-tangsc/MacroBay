@@ -46,17 +46,6 @@ export function appendRunVersion(input: Readonly<{
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }>): number | undefined {
   const at = new Date().toISOString()
-  const tokenFields: Readonly<Record<string, unknown>> = input.status === 'running' || input.run.roomId === ''
-    ? {}
-    : (() => {
-      let latest: Readonly<Record<string, unknown>> | undefined
-      try {
-        latest = input.workLog.detail?.(input.run.workKey).items.at(-1)?.payload
-      } catch {
-        latest = undefined
-      }
-      return tokenPatchOf(latest, input.run.roomId)
-    })()
   try {
     return appendMergedVersion(input.workLog, {
       workKey: input.run.workKey,
@@ -76,6 +65,11 @@ export function appendRunVersion(input: Readonly<{
       }
     } as never, (latest) => {
       const latestPayload = (latest ?? {}) as Record<string, unknown>
+      // token 字段在**写这一刻**的 merge 回调里算：回调拿到的 latest 才是最新一版，
+      // 不会用写前旧快照把并发写者刚写入的真实 tokens 盖成 unavailable。
+      const tokenFields: Readonly<Record<string, unknown>> = input.status === 'running' || input.run.roomId === ''
+        ? {}
+        : tokenPatchOf(latestPayload, input.run.roomId)
       // 别人写的键先摆着，本流程自己的字段盖自己的那部分。
       const merged: Record<string, unknown> = {
         ...latestPayload,

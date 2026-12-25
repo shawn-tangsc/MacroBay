@@ -28,7 +28,7 @@ import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 import { postFromGroupMessagesOf } from '@capabilities/we-media'
 import { postGenerationNotificationOfPost, type PostNotificationDraft } from './postGenerationNotifier'
 import { appendMergedVersion } from '../contracts/versionedAppend'
-import { tokenPatchOf } from '../contracts/postTokenFields'
+import { roomIdOfRecord, tokenPatchOf } from '../contracts/postTokenFields'
 
 /** 兜底要读已有记录（list/detail）：写新版本必须以这一单最新一版的 payload 为底合并。 */
 type FallbackWorkLog = Pick<PostWorkLogStorePort, 'appendWorkLog'> & Partial<Pick<PostWorkLogStorePort, 'list' | 'detail'>>
@@ -56,12 +56,12 @@ function existingChainOf(workLog: FallbackWorkLog, roomName: string): string | u
   }
 }
 
-/** 这一单最新一版的 payload（读不到返回 undefined；调用方按空对象处理）。 */
-function latestPayloadOf(workLog: FallbackWorkLog, workKey: string): Readonly<Record<string, unknown>> | undefined {
+/** 这一单最新一版（payload 与独立的 detailRef 列都要；读不到返回 undefined）。 */
+function latestItemOf(workLog: FallbackWorkLog, workKey: string): Readonly<{ payload?: Readonly<Record<string, unknown>>; detailRef?: Readonly<Record<string, unknown>> }> | undefined {
   const detail = workLog.detail
   if (detail === undefined) return undefined
   try {
-    return detail(workKey).items.at(-1)?.payload
+    return detail(workKey).items.at(-1) as never
   } catch {
     return undefined
   }
@@ -140,7 +140,8 @@ export function postGenerationFallbackFinishPortOf(
      */
     const existingKey = existingChainOf(workLog, request.roomName)
     const workKey = `postgen:${request.roomName}@${at}`
-    const basePayload = existingKey === undefined ? {} : (latestPayloadOf(workLog, existingKey) ?? {})
+    const latestItem = existingKey === undefined ? undefined : latestItemOf(workLog, existingKey)
+    const basePayload = (latestItem?.payload ?? {}) as Record<string, unknown>
     /**
      * 正文（2026-12-14 真机）：显式给的优先；没给就**按交付标记从群消息里取【正文】那一棒**，
      * 不许拿群里最后一条消息（那可能是【标题】那一棒的候选列表）。
@@ -177,14 +178,11 @@ export function postGenerationFallbackFinishPortOf(
     const titleKey = postWorkLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction'))
       ?? postWorkLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
     try {
+      // 真实记录里 detailRef 是独立列，不在 payload 里（架构 2026-12-25 阻断）：
+      // 从 `workLog.detail(existingKey)` 最新一版的 detailRef 取 roomId，不能用 basePayload.detailRef。
       const roomId = typeof request.roomId === 'string' && request.roomId.trim() !== ''
         ? request.roomId
-        : (() => {
-            const detailRef = (basePayload as { detailRef?: unknown }).detailRef
-            return detailRef !== null && typeof detailRef === 'object'
-              ? (detailRef as { roomId?: unknown }).roomId
-              : undefined
-          })()
+        : roomIdOfRecord(latestItem?.detailRef)
       const written = appendMergedVersion(workLog, {
         workKey,
         revision: 1,
@@ -197,7 +195,13 @@ export function postGenerationFallbackFinishPortOf(
         titleKey,
         titleParams: { object },
         // 证据：哪条群、谁代报的（属主仍是巳蛇，这里只记「谁代报」）。
-        detailRef: { groupName: request.roomName, fallback: true, reportedBy: 'chief' }
+        detailRef: {
+          groupName: request.roomName,
+          fallback: true,
+          reportedBy: 'chief',
+          // 把 roomId 继续留在 detailRef 里：后续发布写回/再补记还要靠它取房间用量。
+          ...(roomId === undefined ? {} : { roomId })
+        }
       } as never, (latest: Readonly<Record<string, unknown>> | undefined) => {
         const tokenPatch = tokenPatchOf(latest, typeof roomId === 'string' ? roomId : undefined)
         return {
