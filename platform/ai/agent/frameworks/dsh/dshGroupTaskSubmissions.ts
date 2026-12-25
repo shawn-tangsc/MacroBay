@@ -225,6 +225,7 @@ export function applyGroupTaskDeliveries(input: Readonly<{
   slots: (GroupTaskStep | undefined)[]
   cursor: number
   lastSeenAt: number
+  canReplaceStepOf?: (input: Readonly<{ spec: GroupTaskStepSpec; previous: GroupTaskStep; next: GroupTaskStep }>) => boolean
   log?: LogFn | undefined
 }>): Readonly<{ cursor: number; applied: number }> {
   let applied = 0
@@ -235,7 +236,7 @@ export function applyGroupTaskDeliveries(input: Readonly<{
     if (index < 0) continue
     const existed = input.slots[index]
     if (existed !== undefined && existed.data === latest.content && existed.at === latest.at) continue
-    input.slots[index] = Object.freeze({
+    const nextStep = Object.freeze({
       at: latest.at,
       actor: input.specs[index]!.actor.name,
       name: delivery.step,
@@ -245,6 +246,15 @@ export function applyGroupTaskDeliveries(input: Readonly<{
       ...(delivery.fields === undefined ? {} : { fields: delivery.fields }),
       submissions: Object.freeze([...delivery.history])
     })
+    if (existed !== undefined && existed.submissions?.some((entry) => entry.via === 'submit'
+      && entry.at === latest.at && entry.who === latest.who && entry.content === latest.content)) continue
+    if (existed !== undefined && input.canReplaceStepOf !== undefined
+      && !input.canReplaceStepOf({ spec: input.specs[index]!, previous: existed, next: nextStep })) {
+      input.slots[index] = Object.freeze({ ...existed, submissions: Object.freeze([...delivery.history]) })
+      input.log?.('group-task-delivery-overwrite-skipped', { workKey: input.workKey, step: index, name: delivery.step })
+      continue
+    }
+    input.slots[index] = nextStep
     input.log?.('group-task-delivery-submitted', { workKey: input.workKey, step: index, name: delivery.step, attempt: delivery.history.length })
     applied += 1
   }

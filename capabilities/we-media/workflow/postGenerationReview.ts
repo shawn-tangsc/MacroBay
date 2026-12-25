@@ -1,6 +1,8 @@
 import { REVIEW_REVISION_WORDS, naturalReviewVerdictOf, reviewWordOf } from '../contracts/postGenerationItems'
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
-import { deliveredTitleOf, postBodyOfStep, postTitleOf, titleOfReviewStep } from '../contracts/postGenerationPost'
+import { deliveredTitleOf, MIN_DRAFT_FOR_READY, postBodyMeetsMinOf, postBodyOfStep, postTitleOf, titleOfReviewStep, validPostProductOf } from '../contracts/postGenerationPost'
+
+export { MIN_DRAFT_FOR_READY }
 
 /**
  * 审稿结论与发布回执的判据（2026-12-13 从 `postGenerationWorkflow.ts` 抽出）。
@@ -54,13 +56,12 @@ export function publishedReceiptOf(steps: readonly Readonly<{ at: string; actor:
  * ③ 终审（step 8）存在、结论 final 且判过、时间不早于正文与标题步。
  * 缺终审/终审没写清/计划话当标题 → false（终审没等到不发布）。
  */
-export const MIN_DRAFT_FOR_READY = 200
 export function finalReadyOf(run: GroupTaskRun): boolean {
   const stepAt = (index: number) => run.steps.find((step) => step.index === index)
   const bodyStep = stepAt(6)
   const titleStep = stepAt(7)
   const finalStep = stepAt(8)
-  if ((bodyStep?.data ?? '').trim().length < MIN_DRAFT_FOR_READY) return false
+  const bodyData = bodyStep?.data ?? ''
   const reviewFieldTitle = postTitleOf(typeof finalStep?.fields?.title === 'string' ? finalStep.fields.title : undefined)
   const reviewRawTitle = finalStep === undefined ? undefined : postTitleOf(titleOfReviewStep(finalStep.data, { allowCandidateFallback: false }))
   const titleFieldTitle = postTitleOf(typeof titleStep?.fields?.title === 'string' ? titleStep.fields.title : undefined)
@@ -68,7 +69,8 @@ export function finalReadyOf(run: GroupTaskRun): boolean {
   // 与 postSnapshotOfRunStepsOf 同序：终审 fields → 终审原文 → 标题 fields → 标题原文。
   const title = reviewFieldTitle ?? reviewRawTitle ?? titleFieldTitle ?? titleRawTitle
   if (title === undefined) return false
-  const bodyFirstLine = postBodyOfStep(bodyStep?.data ?? '').split('\n').map((line) => line.trim()).find((line) => line !== '') ?? ''
+  if (!postBodyMeetsMinOf(bodyData) || !validPostProductOf({ title, body: bodyData })) return false
+  const bodyFirstLine = postBodyOfStep(bodyData).split('\n').map((line) => line.trim()).find((line) => line !== '') ?? ''
   if (title === bodyFirstLine) return false
   if (finalStep === undefined) return false
   const verdict = reviewVerdictOf(finalStep.data)

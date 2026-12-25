@@ -1517,3 +1517,75 @@ describe('群任务收口写 payload.tokens（按房间会话真实 usage）', (
     }
   })
 })
+
+
+describe('§9.35 成品步保护（主理人带标记派工话 / 同棒交接话不覆盖有效成品）', () => {
+  it('主理人带【正文】【标题】的派工话不覆盖墨鳞已交的正文与标题', async () => {
+    const { db, store } = seededStore()
+    const rooms = fakeRooms(
+      1,
+      DEFAULT_STEP_TEXTS,
+      undefined,
+      undefined,
+      STEP_SPEAKERS,
+      [
+        { at: 7, speaker: SNAKE_SPEAKER, text: '【正文】已收到。@墨鳞 · 观点评论 请接着交【标题】：交 3 个候选，自己选一条，另起一行写「【标题】<最终那句>」。' },
+        { at: 7, speaker: SNAKE_SPEAKER, text: '【标题】收到，这一棒交【标题】：我会先按正文拟出三个候选，核对每个候选的汉字数，再选出最终两条标题。' }
+      ]
+    )
+    setGroupTaskRooms(rooms.client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })
+    const result = await runner()
+    expect(result.ok, result.detail).toBe(true)
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    const steps = payload.steps as Array<Record<string, unknown>>
+    expect(steps.find((step) => step.index === 6)?.actor).toBe(MOLIN_SPEAKER.name)
+    expect(String(steps.find((step) => step.index === 6)?.data)).toContain('稿'.repeat(220))
+    expect(String(steps.find((step) => step.index === 7)?.data)).toContain('算力新高不是利好')
+    expect(payload.post).toMatchObject({ title: '算力新高不是利好，是成本线在抬' })
+    expect(String((payload.post as Record<string, unknown>).body)).toContain('稿'.repeat(220))
+  })
+
+  it('同一执行者后来的交接话不覆盖已有有效正文成品', async () => {
+    const { db, store } = seededStore()
+    const rooms = fakeRooms(
+      1,
+      DEFAULT_STEP_TEXTS,
+      undefined,
+      undefined,
+      STEP_SPEAKERS,
+      [{ at: 7, speaker: MOLIN_SPEAKER, text: '【正文】已收到。@墨鳞 · 观点评论 请接着交【标题】：交 3 个候选，自己选一条。' }]
+    )
+    setGroupTaskRooms(rooms.client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })
+    const result = await runner()
+    expect(result.ok, result.detail).toBe(true)
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    const steps = payload.steps as Array<Record<string, unknown>>
+    expect(String(steps.find((step) => step.index === 6)?.data)).toContain('稿'.repeat(220))
+    expect(String((payload.post as Record<string, unknown>).body)).toContain('稿'.repeat(220))
+  })
+
+  it('同一执行者新的有效正文成品可以覆盖旧成品', async () => {
+    const { db, store } = seededStore()
+    const rooms = fakeRooms(
+      1,
+      DEFAULT_STEP_TEXTS,
+      undefined,
+      undefined,
+      STEP_SPEAKERS,
+      [{ at: 8, speaker: MOLIN_SPEAKER, text: `【正文】\n${'新'.repeat(220)}` }]
+    )
+    setGroupTaskRooms(rooms.client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })
+    const result = await runner()
+    expect(result.ok, result.detail).toBe(true)
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    const steps = payload.steps as Array<Record<string, unknown>>
+    expect(String(steps.find((step) => step.index === 6)?.data)).toContain('新'.repeat(220))
+    expect(String((payload.post as Record<string, unknown>).body)).toContain('新'.repeat(220))
+  })
+})

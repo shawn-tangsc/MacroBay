@@ -15,15 +15,7 @@ import { appendMergedVersion } from '../contracts/versionedAppend'
 import { tokenPatchOf } from '../contracts/postTokenFields'
 import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '@platform/agent-hall'
 import { persistedPostPublishedOf, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
-import { postTitleOf } from '../contracts/postGenerationPost'
-
-function postHasDraft(value: unknown): boolean {
-  if (value === null || typeof value !== 'object') return false
-  const record = value as Record<string, unknown>
-  const title = postTitleOf(typeof record.title === 'string' ? record.title : undefined)
-  const body = typeof record.body === 'string' ? record.body.trim() : ''
-  return title !== undefined && body !== ''
-}
+import { effectivePostForRecordWriteOf } from '../contracts/postGenerationPost'
 
 function deliveryIsPublished(value: unknown): boolean {
   if (value === null || typeof value !== 'object') return false
@@ -43,6 +35,8 @@ export function appendRunVersion(input: Readonly<{
   titleKey: string
   /** 本流程这一版要写的整份 payload（`payloadOf` 的结果）。 */
   payload: Readonly<Record<string, unknown>>
+  /** §9.35 只有发布写回/成稿写口可带；终态、送达记账等普通写者不带。 */
+  postAuthority?: 'publish' | 'ready'
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }>): number | undefined {
   const at = new Date().toISOString()
@@ -76,19 +70,19 @@ export function appendRunVersion(input: Readonly<{
         ...input.payload,
         ...tokenFields
       }
-      // §9.23：已发布后已发布版本的 post 不被后续错误步骤快照覆盖（即使 steps 非空/标题是「已交（单号…）」）。
+      // §9.23/§9.35：有效成品保护——发布写回/成稿写口带 postAuthority；普通写者（含带 delivery sent 的终态记账）
+      // 不得用交接话/空值或新快照回盖已发布/已有有效成品。
       const published = persistedPostPublishedOf(input.run.workKey)
       const publishedNow = published !== undefined || wasPostPublishedOf(input.run.workKey)
-      const incomingPost = input.payload.post
-      const incomingDeliveryPublished = deliveryIsPublished(input.payload.delivery)
-      // 发布写回自身＝本次 post 是完整有效成品且 delivery 同时已发布；其余已发布后的运行快照不覆盖 post。
-      const publishWriteBack = incomingDeliveryPublished && postHasDraft(incomingPost)
-      if (publishedNow && !publishWriteBack) {
-        if (published?.post !== undefined && postHasDraft(published.post)) merged.post = published.post
-        else if (postHasDraft(latestPayload.post)) merged.post = latestPayload.post
-      } else if (!publishedNow) {
-        if (!postHasDraft(incomingPost) && postHasDraft(latestPayload.post)) merged.post = latestPayload.post
-      }
+      const effectivePost = effectivePostForRecordWriteOf({
+        latestPost: latestPayload.post,
+        incomingPost: input.payload.post,
+        publishedPost: published?.post,
+        published: publishedNow,
+        ...(input.postAuthority === undefined ? {} : { authority: input.postAuthority })
+      })
+      if (effectivePost === undefined) delete merged.post
+      else merged.post = effectivePost
       // 已发布后终态合并的 delivery 不被空值覆盖：最新版已 sent/unconfirmed 保留，否则用持久已发布。
       if (publishedNow && !deliveryIsPublished(input.payload.delivery)) {
         if (deliveryIsPublished(latestPayload.delivery)) merged.delivery = latestPayload.delivery

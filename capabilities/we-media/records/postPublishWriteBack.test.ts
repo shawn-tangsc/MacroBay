@@ -27,12 +27,13 @@ const logOf = (rows: Row[]) => {
 describe('发布成功后把成品写回这一单', () => {
   it('最新一版 post 为空、投递 sent → 补写 post 与 delivery，并继承 steps／schema', () => {
     const { log, appended } = logOf([{ revision: 7, status: 'running', payload: { schema: 2, steps: [{ name: '初判' }], plan: { form: 'opinion-comment' } } }])
+    const validBody = '正文'.repeat(110)
     const wrote = writeBackPublishedPost(log as never, {
-      requestKey: 'postgen:群@2026-12-14T08:00:00.000Z', title: '标题一句', body: '正文一整篇', status: 'sent', at: Date.parse('2026-12-14T08:10:00.000Z')
+      requestKey: 'postgen:群@2026-12-14T08:00:00.000Z', title: '标题一句', body: validBody, status: 'sent', at: Date.parse('2026-12-14T08:10:00.000Z')
     })
     expect(wrote).toBe(true)
     const payload = appended[0]!.payload as Record<string, unknown>
-    expect(payload.post).toEqual({ title: '标题一句', body: '正文一整篇' })
+    expect(payload.post).toEqual({ title: '标题一句', body: validBody })
     expect(payload.schema).toBe(2)                                 // 继承
     expect((payload.steps as unknown[]).length).toBe(1)            // 继承
     expect((payload.delivery as Record<string, unknown>).state).toBe('sent')
@@ -82,8 +83,9 @@ describe('发布写回（成功态）也写 token，不让成功行两个字段�
       revision: 7, status: 'running',
       payload: { schema: 2, steps: [{ name: '初判' }], detailRef: { groupName: '群', roomId: 'room-1' } }
     }])
+    const validBody = '正文'.repeat(110)
     const wrote = writeBackPublishedPost(log as never, {
-      requestKey: 'postgen:群@2026-12-14T08:00:00.000Z', title: '标题一句', body: '正文一整篇', status: 'sent', at: Date.parse('2026-12-14T08:10:00.000Z')
+      requestKey: 'postgen:群@2026-12-14T08:00:00.000Z', title: '标题一句', body: validBody, status: 'sent', at: Date.parse('2026-12-14T08:10:00.000Z')
     })
     expect(wrote).toBe(true)
     const payload = appended[0]!.payload as Record<string, unknown>

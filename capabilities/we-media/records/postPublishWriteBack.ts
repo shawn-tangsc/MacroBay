@@ -14,9 +14,11 @@
  * ```
  */
 import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, type WorkLogAiActionStatus } from '@platform/agent-hall/contracts/workLog'
+import { persistedPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
 import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 import { appendNextVersion } from '../contracts/versionedAppend'
 import { roomIdOfRecord, tokenPatchOf } from '../contracts/postTokenFields'
+import { effectivePostForRecordWriteOf } from '../contracts/postGenerationPost'
 
 export type PublishRecordLike = Readonly<{
   requestKey: string
@@ -57,6 +59,14 @@ export function writeBackPublishedPost(
   const previousPost = base.post as { title?: unknown; body?: unknown } | undefined
   const previousDelivery = base.delivery as { state?: unknown } | undefined
   if (previousPost?.body === post.body && previousDelivery?.state === delivery.state) return false
+  const published = persistedPostPublishedOf(workKey)
+  const effectivePost = effectivePostForRecordWriteOf({
+    latestPost: base.post,
+    incomingPost: post,
+    publishedPost: published?.post,
+    published: published !== undefined,
+    authority: 'publish'
+  })
   const at = new Date(record.at).toISOString()
   try {
     appendNextVersion(workLog, {
@@ -76,7 +86,7 @@ export function writeBackPublishedPost(
         ...base, // 继承 steps／schema／plan／materialSheet／outline／reviews／judgement
         // 成功写回也要带整单 token：base 可能还停在 running 版（那时不写 token）。
         ...tokenPatchOf(base, roomIdOfRecord({ detailRef: latest.detailRef as Record<string, unknown>, ...base })),
-        post,
+        ...(effectivePost === undefined ? {} : { post: effectivePost }),
         delivery,
         publishedAt: at
       }

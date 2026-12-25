@@ -1356,3 +1356,80 @@ describe('当前棒 cursor（2026-12-23：we-media 的 payload.currentStep 只�
     expect(terminals).toEqual([{ cursor: undefined, hasCursor: false }])
   })
 })
+
+
+describe('§9.35 步骤归属与成品步覆盖保护', () => {
+  it('主理人带【正文】/【标题】标记的派工交接话不写入/覆盖别人那一棒', async () => {
+    const markerWorkflow: GroupTaskWorkflow = {
+      ...workflow,
+      steps: [
+        { actor: lead, deliverable: '初判：能发吗', minChars: 4 },
+        { actor: second, deliverable: '正文：写正文', minChars: 4 },
+        { actor: second, deliverable: '标题：写标题', minChars: 4 }
+      ],
+      markerStepOf: (data) => data.startsWith('初判：')
+        ? '初判'
+        : data.startsWith('【正文】')
+          ? '正文'
+          : data.startsWith('【标题】')
+            ? '标题'
+            : undefined
+    }
+    const validBody = `【正文】\n${'稿'.repeat(220)}`
+    const validTitle = '【标题】算力新高不是利好，是成本线在抬'
+    const rows = () => [
+      { botId: lead.id, name: lead.name, text: '初判：能发，素材够。', time: '2026-12-25T15:00:00.000Z' },
+      { botId: second.id, name: second.name, text: validBody, time: '2026-12-25T15:01:00.000Z' },
+      { botId: lead.id, name: lead.name, text: '【正文】已收到。@酉鸡 · 开盘钟楼 请接着交【标题】：交 3 个候选，自己选一条。', time: '2026-12-25T15:02:00.000Z' },
+      { botId: second.id, name: second.name, text: validTitle, time: '2026-12-25T15:03:00.000Z' },
+      { botId: lead.id, name: lead.name, text: '【标题】收到，这一棒交【标题】：我会先按正文拟出三个候选，核对后再选。', time: '2026-12-25T15:04:00.000Z' }
+    ]
+    const { client } = makeRooms({ replies: () => 0, rows: (poll) => poll < 2 ? [] : rows() })
+    const time = clock()
+    const result = await runGroupTask({ workflow: markerWorkflow, ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    expect(result.ok).toBe(true)
+    const bodyStep = result.steps.find((step) => step.index === 1)!
+    const titleStep = result.steps.find((step) => step.index === 2)!
+    expect(bodyStep.data).toBe(validBody)
+    expect(bodyStep.actor).toBe(second.name)
+    expect(titleStep.data).toBe(validTitle)
+    expect(titleStep.actor).toBe(second.name)
+  })
+
+  const guardedBodyWorkflow = (): GroupTaskWorkflow => {
+    const bodyOf = (data: string): string => data.replace(/^【正文】\s*/u, '').trim()
+    return {
+      ...workflow,
+      steps: [{ actor: second, deliverable: '正文：写正文', minChars: 4 }],
+      markerStepOf: (data) => data.startsWith('【正文】') ? '正文' : undefined,
+      canReplaceStepOf: ({ previous, next }) => !(bodyOf(previous.data).length >= 200 && bodyOf(next.data).length < 200)
+    }
+  }
+  const valid1 = `【正文】\n${'旧'.repeat(220)}`
+  const handover = '【正文】已收到。@酉鸡 请接着交【标题】：交 3 个候选，自己选一条。'
+  const valid2 = `【正文】\n${'新'.repeat(220)}`
+
+  it('已有有效成品时同棒交接话不覆盖（业务覆盖守卫）', async () => {
+    const rows = () => [
+      { botId: second.id, name: second.name, text: valid1, time: '2026-12-25T16:00:00.000Z' },
+      { botId: second.id, name: second.name, text: handover, time: '2026-12-25T16:01:00.000Z' }
+    ]
+    const { client } = makeRooms({ replies: () => 0, rows: (poll) => poll < 2 ? [] : rows() })
+    const time = clock()
+    const result = await runGroupTask({ workflow: guardedBodyWorkflow(), ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    expect(result.ok).toBe(true)
+    expect(result.steps[0]?.data).toBe(valid1)
+  })
+
+  it('同棒新的有效成品可覆盖旧成品', async () => {
+    const rows = () => [
+      { botId: second.id, name: second.name, text: valid1, time: '2026-12-25T16:00:00.000Z' },
+      { botId: second.id, name: second.name, text: valid2, time: '2026-12-25T16:01:00.000Z' }
+    ]
+    const { client } = makeRooms({ replies: () => 0, rows: (poll) => poll < 2 ? [] : rows() })
+    const time = clock()
+    const result = await runGroupTask({ workflow: guardedBodyWorkflow(), ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    expect(result.ok).toBe(true)
+    expect(result.steps[0]?.data).toBe(valid2)
+  })
+})

@@ -258,3 +258,72 @@ export function postOf(draftText: string, reviewText: string): Readonly<{ title:
   }
   return { title, body: body.trim() }
 }
+
+/** §9.35 有效成品下限：正文 trim ≥ 200（与 §9.32 finalReadyOf 同一条）。 */
+export const MIN_DRAFT_FOR_READY = 200
+
+/** 正文是否达到有效成品下限（只判长度结构，不判内容）。 */
+export function postBodyMeetsMinOf(value: unknown): boolean {
+  const body = typeof value === 'string' ? value.trim() : ''
+  return body.length >= MIN_DRAFT_FOR_READY
+}
+
+/**
+ * §9.35 有效成品判据（单一实现）：标题过 postTitleOf（拒交接/计划/元叙述）+ 正文 trim ≥ 200。
+ * finalReadyOf 与记录写回共用；空值/交接话/不足 200 不是有效成品。
+ */
+export function validPostProductOf(value: unknown): boolean {
+  if (value === null || typeof value !== 'object') return false
+  const record = value as Record<string, unknown>
+  const title = postTitleOf(typeof record.title === 'string' ? record.title : undefined)
+  return title !== undefined && postBodyMeetsMinOf(record.body)
+}
+
+/**
+ * §9.35 记录写回保护：决定这一版实际写入的 `post`。
+ * - 只有发布写回（publish）与成稿写口（ready）带 postAuthority；带权限且有效成品可写，无效不写；
+ * - 无权限写者：未发布且库里还没有有效成品时，有效成品可写；一旦已发布或已有有效成品，一律不覆盖；
+ * - 非成品不覆盖已有有效成品。
+ */
+export function effectivePostForRecordWriteOf(input: Readonly<{
+  latestPost: unknown
+  incomingPost: unknown
+  publishedPost?: unknown
+  published: boolean
+  authority?: 'publish' | 'ready'
+}>): unknown {
+  const incomingValid = validPostProductOf(input.incomingPost)
+  const latestValid = validPostProductOf(input.latestPost)
+  const publishedValid = validPostProductOf(input.publishedPost)
+  const authorized = input.authority === 'publish' || input.authority === 'ready'
+  const draftOf = (value: unknown): boolean => {
+    if (value === null || typeof value !== 'object') return false
+    const record = value as Record<string, unknown>
+    const title = postTitleOf(typeof record.title === 'string' ? record.title : undefined)
+    const body = typeof record.body === 'string' ? record.body.trim() : ''
+    return title !== undefined && body !== ''
+  }
+  const latestDraft = draftOf(input.latestPost)
+  if (incomingValid && (authorized || (!latestValid && !publishedValid))) return input.incomingPost
+  if (authorized) {
+    if (input.published) {
+      if (publishedValid) return input.publishedPost
+      if (latestValid) return input.latestPost
+      if (input.publishedPost !== undefined) return input.publishedPost
+    }
+    if (latestValid) return input.latestPost
+    return input.latestPost
+  }
+  if (input.published) {
+    if (publishedValid) return input.publishedPost
+    if (latestValid) return input.latestPost
+    if (draftOf(input.publishedPost)) return input.publishedPost
+    if (latestDraft) return input.latestPost
+    if (input.publishedPost !== undefined) return input.publishedPost
+    return input.latestPost
+  }
+  if (latestValid) return input.latestPost
+  if (latestDraft) return input.latestPost
+  // 没有任何有效/已有成品时，普通写者仍可保留正在形成的记录快照（兼容旧记录/运行中版本）；绝不动已有有效成品。
+  return input.incomingPost
+}

@@ -92,6 +92,58 @@ describe('§9.23 终态合并保留已发布 post/delivery，不让空 steps 快
   })
 })
 
+describe('§9.35 有效成品保护与显式 postAuthority', () => {
+  const validPost = { title: 'Bitmax 涨停靠增资传闻，卖币认亏 50.3%', body: '稿'.repeat(220), source: 'structured' }
+  const handoverPost = { title: '增资传闻', body: '已收到。@墨鳞 · 观点评论 请接着交【标题】：交 3 个候选，自己选一条，另起一行写「【标题】<最终那句>」', source: 'legacy' }
+
+  it('已发布 + 普通记账写者带 delivery sent + 退化交接话 → 保留有效成品', () => {
+    const db = new DatabaseSync(':memory:')
+    const store = createWorkLogStoreCore(db)
+    const workKey = 'postgen:§9.35已发布保护@2026-12-25T00:00:00.000Z'
+    const run = runOf(workKey)
+    append(store, run, 1, { steps: [], post: validPost, delivery: { state: 'sent', channel: 'phone', at: '2026-12-25T15:49:30.000Z' } })
+    markPostPublished(workKey)
+    setPersistedPostPublishedLookup(() => ({ status: 'sent', at: 1_700_000_000_000, post: { title: validPost.title, body: validPost.body } }))
+    append(store, run, 2, { steps: [], post: handoverPost, delivery: { state: 'sent', channel: 'phone', at: '2026-12-25T15:49:31.000Z' } })
+    expect(latestPayload(store, workKey).post).toMatchObject({ title: validPost.title, body: validPost.body })
+  })
+
+  it('未发布已有有效成品：普通写者不能覆盖；带 postAuthority publish/ready 的有效成品才可写，无效成品带权限也不写', () => {
+    const db = new DatabaseSync(':memory:')
+    const store = createWorkLogStoreCore(db)
+    const workKey = 'postgen:§9.35权限@2026-12-25T00:00:00.000Z'
+    const run = runOf(workKey)
+    append(store, run, 1, { steps: [], post: validPost })
+    append(store, run, 2, { steps: [], post: handoverPost, delivery: { state: 'sent', channel: 'phone', at: '2026-12-25T15:00:00.000Z' } })
+    expect(latestPayload(store, workKey).post).toMatchObject({ title: validPost.title, body: validPost.body })
+    append(store, run, 3, { steps: [], post: handoverPost })
+    expect(latestPayload(store, workKey).post).toMatchObject({ title: validPost.title, body: validPost.body })
+
+    const newer = { title: '新成品标题', body: '新'.repeat(220), source: 'structured' }
+    appendRunVersion({
+      workLog: store, run, revision: 4, status: 'succeeded', object: '对象', newsItemId: '',
+      actorKey: 'zodiac-snake', titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction',
+      payload: { steps: [], post: newer }, postAuthority: 'ready'
+    })
+    expect(latestPayload(store, workKey).post).toMatchObject({ title: newer.title, body: newer.body })
+
+    appendRunVersion({
+      workLog: store, run, revision: 5, status: 'succeeded', object: '对象', newsItemId: '',
+      actorKey: 'zodiac-snake', titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction',
+      payload: { steps: [], post: handoverPost }, postAuthority: 'publish'
+    })
+    expect(latestPayload(store, workKey).post).toMatchObject({ title: newer.title, body: newer.body })
+
+    const fromPublish = { title: '发帖库成品标题', body: '发'.repeat(220), source: 'structured' }
+    appendRunVersion({
+      workLog: store, run, revision: 6, status: 'succeeded', object: '对象', newsItemId: '',
+      actorKey: 'zodiac-snake', titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction',
+      payload: { steps: [], post: fromPublish }, postAuthority: 'publish'
+    })
+    expect(latestPayload(store, workKey).post).toMatchObject({ title: fromPublish.title, body: fromPublish.body })
+  })
+})
+
 describe('终态写 payload.tokens（成功/失败两态都写；房间日志无 usage，取参与 bot 群会话）', () => {
   const writeSession = (home: string, sessionId: string, usages: ReadonlyArray<Record<string, unknown>>, withUsage = true): void => {
     const dir = join(home, 'sessions', 'ws', sessionId)

@@ -65,7 +65,7 @@ import {
   type PrepItemName
 } from '../contracts/postGenerationItems'
 import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
-import { deliveredTitleOf } from '../contracts/postGenerationPost'
+import { deliveredTitleOf, draftBodyOfStep, postBodyMeetsMinOf, postTitleOf } from '../contracts/postGenerationPost'
 import { clockLabelOf, memberNameOf, objectOfMaterial, readableFailureOf, sanitizeObject, stepAtOf, textAtOf, textOfNamedOf } from './postGenerationNaming'
 import { appendRunVersion } from './postGenerationRecordWrite'
 import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
@@ -133,6 +133,13 @@ export function createPostGenerationRunner(input: Readonly<{
       return { ok: false, detail: '发帖成员有角色不在名册里，未建群', seconds: Math.round((Date.now() - started) / 1000) }
     }
     const [canglin, molin, snake] = names as [string, string, string]
+    /** §9.35 成品步保护：正文/标题已有有效成品后，只接受新的有效成品覆盖（结构判据，不判内容）。 */
+    const validBodyStepOf = (step: Readonly<{ data: string; fields?: Readonly<Record<string, unknown>> }>): boolean =>
+      postBodyMeetsMinOf(draftBodyOfStep(step))
+    const validTitleStepOf = (step: Readonly<{ data: string; fields?: Readonly<Record<string, unknown>> }>): boolean => {
+      const field = typeof step.fields?.title === 'string' ? postTitleOf(step.fields.title) : undefined
+      return field !== undefined || deliveredTitleOf(step.data) !== undefined
+    }
     /** 第 ⓪ 步：取申猴已落库的判读；观点主内容走固定来源说明，不调 readJudgementOf。 */
     const origin = originSetupOf(request, input.dataDir, material)
     const { originPool, gatedOrigin, judgement, initialDeliverable, topicDeliverable, prepDeliverable } = origin
@@ -156,6 +163,12 @@ export function createPostGenerationRunner(input: Readonly<{
       lateJoiners: [canglin, molin],
       // 认步先认交付首行标记（路由，不是内容审查）；认不到回落 actor 顺序。
       markerStepOf,
+      canReplaceStepOf: ({ spec, previous, next }) => {
+        const stepName = (spec.deliverable.split('：')[0] ?? '').trim()
+        if (stepName === '正文' && validBodyStepOf(previous) && !validBodyStepOf(next)) return false
+        if (stepName === '标题' && validTitleStepOf(previous) && !validTitleStepOf(next)) return false
+        return true
+      },
       steps: [
         // 第 ⓪ 步（2026-12-13 用户纠正：先初判，再收集素材——否则苍鳞不知道该取什么）。
         { actor: stepActor(snake), deliverable: initialDeliverable, minChars: 6 },

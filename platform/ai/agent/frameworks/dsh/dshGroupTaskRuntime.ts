@@ -73,6 +73,11 @@ export type GroupTaskWorkflow = Readonly<{
   lateJoiners?: readonly string[] // 后加进群的人（建群只拉两只）：启动校验放过，收口话术写「没被拉进群」
   /** 交付首行标记 → 这一步：认到按标记落位，认不到回落 actor 顺序并记 `step-matched-by-order`。 */
   markerStepOf?: (data: string) => string | undefined
+  /**
+   * §9.35 业务可选：已有交付的这一步是否允许被新交付覆盖（例如成品步已有有效成品后，
+   * 只接受同棒执行者新的有效成品；交接话/空壳不覆盖）。返回 false＝保留旧步，只留历史。
+   */
+  canReplaceStepOf?: (input: Readonly<{ spec: GroupTaskStepSpec; previous: GroupTaskStep; next: GroupTaskStep }>) => boolean
   lead?: GroupTaskMember // @deprecated 旧式输入（没给 steps 时按成员表转成每人一步）
   deliverables?: readonly string[] // 交付要求清单（不绑人）：只写交什么、什么样算交到
   each?: Readonly<Record<string, string>> // @deprecated 旧式按人绑定；只为兼容保留，判定与催办都不用
@@ -472,7 +477,10 @@ export async function runGroupTask(input: Readonly<{
       // 占位写手：每轮先按当前进度解析一次（第 0 步交了就换真名；解析一条冻结一条，不许中途换人）。
       actors.resolve(snapshotOf('进行中'))
       // 显式提交优先：这一轮有人调了 submit_delivery，就直接落位推进，不等群里那句话。
-      const patch = applyGroupTaskDeliveries({ workKey, specs: actors.specs, slots, cursor, lastSeenAt, log: deps.log })
+      const patch = applyGroupTaskDeliveries({
+        workKey, specs: actors.specs, slots, cursor, lastSeenAt, log: deps.log,
+        ...(workflow.canReplaceStepOf === undefined ? {} : { canReplaceStepOf: workflow.canReplaceStepOf })
+      })
       cursor = patch.cursor
       const submitted = patch.applied
       speakingNow = speakingNamesOf(progress.value.flatMap((entry) => entry.speaking), memberById, order)
@@ -524,11 +532,28 @@ export async function runGroupTask(input: Readonly<{
         const byOrder = markedIndex < 0
         const target = byOrder ? stepIndexFor(actors.specs, cursor, speaker, assigned) : markedIndex
         if (target < 0) continue
+        if (!byOrder) {
+          // §9.35：带标记的消息只归该棒执行者；主理人/别棒带错标记的派工、催交、交接话不写入/覆盖这一棒。
+          const expectedActor = actors.specs[target]?.actor.name ?? ''
+          if (speaker !== expectedActor) {
+            deps.log?.('step-marked-speaker-mismatch', { workKey, step: target, actor: speaker, expected: expectedActor })
+            continue
+          }
+        }
         if (byOrder && slots[target] !== undefined) { deps.log?.('step-matched-by-order-skipped', { workKey, step: target, actor: speaker }); continue }
         if (byOrder && workflow.markerStepOf !== undefined) deps.log?.('step-matched-by-order', { workKey, step: target, actor: speaker })
+        const nextStep = stepOfRow(actors.specs, target, speaker, textOf(row), observedAt, observedAt - lastSeenAt)
+        const previous = slots[target]
+        if (previous !== undefined && workflow.canReplaceStepOf !== undefined
+          && !workflow.canReplaceStepOf({ spec: actors.specs[target]!, previous, next: nextStep })) {
+          const noted = noteGroupDelivery(workKey, { step: nextStep })
+          slots[target] = Object.freeze({ ...previous, submissions: noted.submissions })
+          deps.log?.('step-overwrite-skipped', { workKey, step: target, actor: speaker })
+          continue
+        }
         if (target === specs.length - 1 && slots[target] !== undefined) round += 1
         // 回落也记一条历史（via:'group'），与显式提交同一份，详情能看出这一棒交了几次。
-        slots[target] = noteGroupDelivery(workKey, { step: stepOfRow(actors.specs, target, speaker, textOf(row), observedAt, observedAt - lastSeenAt) })
+        slots[target] = noteGroupDelivery(workKey, { step: nextStep })
         lastSeenAt = observedAt
         cursor = advanceOf(actors.specs, cursor, slots)
         // 第 ⓪ 步一交就当场定写手（占位不匹配任何人）：同一批消息里的写手那一棒也能立刻认出来。

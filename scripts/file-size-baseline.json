@@ -7,7 +7,7 @@
   "platform/storage/platformDatabase/createPlatformDatabase.ts": 1602,
   "platform/ai/providers/providerStore.ts": 1341,
   "platform/desktop/main/app.ts": 1243,
-  "platform/ai/agent/frameworks/dsh/dshGroupTaskRuntime.ts": 653,
+  "platform/ai/agent/frameworks/dsh/dshGroupTaskRuntime.ts": 678,
   "platform/desktop/main/workspace/panelDetachedWindowHost.ts": 602,
   "platform/desktop/main/workspace/panelWorkspaceTransferOrchestrator.ts": 559,
   "platform/desktop/main/workspace/tabWorkspaceIpcHandlers.ts": 632,
