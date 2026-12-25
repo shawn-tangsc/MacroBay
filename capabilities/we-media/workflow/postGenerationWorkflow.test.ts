@@ -1094,6 +1094,43 @@ describe('开工卡关键项缺结论（2026-12-13：不许编、不许进写手
   })
 })
 
+describe('§9.23 开工卡论证多行不缩进不误判缺项 + 已发布终态成功', () => {
+  it('缺项但正文/标题已交（写作阶段已开始）→ 不再退回开工卡清空步骤，按已有成稿成功收口', async () => {
+    const { store } = seededStore()
+    const texts: string[] = [...DEFAULT_STEP_TEXTS]
+    texts[4] = texts[4]!.split('\n').filter((line) => !line.startsWith('论证：')).join('\n')
+    setGroupTaskRooms(fakeRooms(1, texts).client)
+    const logs: Array<{ event: string }> = []
+    const runner = createPostGenerationRunner({
+      workLog: store, dataDir: '/tmp/never-read', material,
+      deadlineMs: 300, pollMs: 20, stallMs: 400, hardLimitSeconds: 2,
+      log: (level, event) => { void level; logs.push({ event }) }
+    })
+    const result = await runner()
+    expect(result.ok).toBe(true)
+    expect(result.detail).not.toContain('上报成功但没有成稿')
+    expect(logs.some((entry) => entry.event === 'prep-incomplete')).toBe(true)
+    expect(logs.some((entry) => entry.event === 'post-generation-finished')).toBe(true)
+  })
+
+  it('开工卡论证换行①②③不缩进 + 走完审标题 → 成功收口，不出现 prep-incomplete / redo', async () => {
+    const { store } = seededStore()
+    const texts: string[] = [...DEFAULT_STEP_TEXTS]
+    texts[4] = texts[4]!.replace('论证：成本抬升压制抛压', '论证：\n① 成本抬升压制抛压\n② 矿工成本线抬高\n③ 价格还没反映')
+    const rooms = fakeRooms(1, texts)
+    setGroupTaskRooms(rooms.client)
+    const logs: Array<{ event: string }> = []
+    const runner = createPostGenerationRunner({
+      workLog: store, dataDir: '/tmp/never-read', material,
+      log: (level, event) => { void level; logs.push({ event }) }
+    })
+    const result = await runner()
+    expect(result.ok).toBe(true)
+    expect(logs.some((entry) => entry.event === 'prep-incomplete')).toBe(false)
+    expect(result.detail).not.toContain('上报成功但没有成稿')
+  })
+})
+
 describe('新增的动笔前三项（2026-12-15 用户「开工吧」）', () => {
   it('卡里缺「爽点」→ 缺项里点名爽点，但不因此判死', async () => {
     const { store } = seededStore()

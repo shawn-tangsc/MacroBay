@@ -42,7 +42,6 @@ import {
 } from './dshGroupTaskMonitor.ts'
 import { applyGroupTaskDeliveries, beginGroupTaskDeliveries, endGroupTaskDeliveries, forgetGroupTaskDeliveries, noteGroupDelivery, type GroupTaskStepSubmission } from './dshGroupTaskSubmissions.ts'
 
-
 /** 群名末尾的「本次时刻」（HH:MM:SS）：业务已带的，运行时不重复追加。 */
 const NAME_CLOCK_SUFFIX = /\s\d{2}:\d{2}:\d{2}$/u
 
@@ -235,6 +234,11 @@ export async function runGroupTask(input: Readonly<{
   let redos = 0
   /** 每次重来回到的步号（业务按步数「标题退了几次」这类判断要用）。 */
   const redoSteps: number[] = []
+  const applyRedoOf = (target: number, reason?: string): void => {
+    for (let index = target; index < specs.length; index += 1) slots[index] = undefined; forgetGroupTaskDeliveries(workKey, actors.specs.slice(target).map((spec) => stepNameOf(spec)))
+    cursor = target; redos += 1; redoSteps.push(target); progressAtMs = now(); lastSettleReason = ''
+    noteRunning(`回到这一步重来${reason === undefined ? '' : `：${reason}`}`)
+  }
   /**
    * 兜底监看的现场（用户 2026-12-14「综合在一起判断」）：
    * `progressAtMs` 只由**业务上报**推进（有人交付 / 显式提交 / 重来），群里刷屏不动它。
@@ -556,16 +560,7 @@ export async function runGroupTask(input: Readonly<{
       const settlement = settlementOf(ledger, snapshot)
       // 业务让「回第 N 步重来」：清空那步及之后、把光标拨回去（复核不过 / 审稿打回都走这条）。
       if (settlement.redo !== undefined && settlement.redo >= 0 && settlement.redo < specs.length) {
-        const target = settlement.redo
-        for (let index = target; index < specs.length; index += 1) slots[index] = undefined
-        // 撤掉那几步的旧提交，否则旧交付会立刻把刚清空的步填回去（重来做不成）。
-        forgetGroupTaskDeliveries(workKey, actors.specs.slice(target).map((spec) => stepNameOf(spec)))
-        cursor = target
-        redos += 1
-        redoSteps.push(target)
-        progressAtMs = now()
-        lastSettleReason = ''
-        noteRunning(`回到这一步重来${settlement.reason === undefined ? '' : `：${settlement.reason}`}`)
+        applyRedoOf(settlement.redo, settlement.reason)
         continue
       }
       /**
@@ -616,6 +611,11 @@ export async function runGroupTask(input: Readonly<{
     const quietMs = now() - lastSaidAt
     deps.log?.('group-task-waiting', { workKey, who, step: stepCn, quietMs, nudges, lastSpeaker, recent: recentSaid })
     const verdict = settlementOf(ledger, snapshotOf('进行中'))
+    // §9.23 redo 在等待轮询里就要及时生效（缺项/审卡不过不必等下一棒交稿才退回）。
+    if (verdict.redo !== undefined && verdict.redo >= 0 && verdict.redo < specs.length) {
+      applyRedoOf(verdict.redo, verdict.reason)
+      continue
+    }
     // 静默到阈值**不再在运行时收口**（用户 2026-12-14）：进 stalled → 进群唤醒主理人；只有兜底上限才判失败。
     // 这里只留业务认输（giveUp）这一个当场收口的理由，所以把静默上限传成无穷。
     const decision = waitingDecisionOf({

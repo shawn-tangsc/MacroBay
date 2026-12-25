@@ -178,3 +178,17 @@ describe('初判 / 复核 / 开工卡关键项（2026-12-13 九步流程）', ()
     expect(prepMissingOf(prep)).toContain('受众与标的')
   })
 })
+
+
+describe('开工卡多行编号续行（§9.23）', () => {
+  it('「论证：」后换行 ①②③ 不缩进也并入论证，不误判缺项；无关散句不吞', () => {
+    const card = '素材：BTC\n论证：\n① 成本抬升压制抛压\n② 抛压来自矿工成本线\n③ 价格还没反映\n简报：一页纸'
+    const prep = parsePrepOf(card)
+    expect(prep['论证']).toContain('① 成本抬升压制抛压')
+    expect(prep['论证']).toContain('② 抛压来自矿工成本线')
+    expect(prep['论证']).toContain('③ 价格还没反映')
+    expect(prepMissingOf(prep)).not.toContain('论证')
+    const stray = parsePrepOf('论证：成本抬升\n这是一句无关闲聊')
+    expect(stray['论证']).toBe('成本抬升')
+  })
+})

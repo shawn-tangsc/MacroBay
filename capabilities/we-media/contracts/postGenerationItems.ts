@@ -90,6 +90,8 @@ export function reviewWordOf(value: string): string | undefined {
 const LINE_PREFIX = /^\s*([^：:\n]{1,12})\s*[：:]\s?(.*)$/u
 
 const isIndented = (line: string): boolean => /^(\s{2,}|\t)/u.test(line)
+/** 编号/列表续行（①-⑳、1./1、/1)、-•· 等）：可并进上一项，不把无关散句吞进来。 */
+const isListContinuation = (line: string): boolean => /^\s*(?:[\u2460-\u2473]|(?:\d+[.、)）]|[（(]\d+[）)])|[-*•·]\s)/u.test(line)
 
 /** 按项收「开工前」：项名固定、顺序固定；返回命中的项（没命中的键不出现）。 */
 export function parsePrepOf(text: string): Readonly<Record<PrepItemName, string>> {
@@ -130,8 +132,8 @@ export function parsePrepOf(text: string): Readonly<Record<PrepItemName, string>
       if (item.value !== '') out[current] = item.value
       continue
     }
-    // 缩进行并入上一项（多行值不拆散）；非缩进的散句不是任何一项的内容，丢掉不猜。
-    if (current !== null && isIndented(rawLine)) {
+    // 缩进行或编号/列表续行并入上一项（如「论证：」换行后 ①②③ 不缩进）；其它非缩进散句丢掉不猜。
+    if (current !== null && (isIndented(rawLine) || isListContinuation(rawLine))) {
       const value = rawLine.trim()
       if (value !== '') out[current] = out[current] === undefined ? value : `${out[current]}\n${value}`
     }

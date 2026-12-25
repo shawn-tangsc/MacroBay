@@ -45,8 +45,18 @@ export function finishOf(input: FinishInput): GroupTaskFinish | undefined {
     const title = postGenerationTitleOf(input.run)
     const body = postGenerationBodyOf(input.run, { delivered: true, failureDetail: reported.detail })
     const hasDraft = title.trim() !== '' && body.trim() !== ''
+    // §9.23 已发布（回执/发布结局/发帖库）时终态必须是 succeeded，不因 steps 被清空/无成稿判 failed，也绝不推失败通知。
+    if (input.hasReceipt) {
+      const push = hasDraft ? { title, body } : { title: title.trim(), body: '已发布' }
+      if (reported.status !== 'succeeded') {
+        input.log?.('info', 'post-generation-reported-finished', { source: 'reported', status: 'succeeded', fromStatus: reported.status, published: true })
+        return { status: 'succeeded', detail: '已发布，按发布结果收口', push }
+      }
+      input.log?.('info', 'post-generation-reported-finished', { source: 'reported', status: 'succeeded', ...(hasDraft ? { pushSource: 'record' } : { pushSource: 'none', published: true }) })
+      return { status: 'succeeded', detail: reported.detail, push }
+    }
     if (reported.status === 'succeeded' && !hasDraft) {
-      // 上报成功却没有成稿：按失败收口，别推一条空稿。
+      // 上报成功却没有成稿（且未发布）：按失败收口，别推一条空稿。
       input.log?.('warn', 'post-generation-reported-finished', { source: 'reported', status: 'succeeded', pushSource: 'none', problem: 'no-post' })
       // 2026-12-15 口径（与 0ee0bfde8 同）：没有定稿标题就空着，不拿素材/新闻原标题当失败通知的对象。
       return { status: 'failed', detail: '上报成功但没有成稿', push: { title: title.trim(), body: '上报成功但没有成稿' } }

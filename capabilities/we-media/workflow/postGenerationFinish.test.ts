@@ -67,6 +67,22 @@ describe('收口：先认上报，再走兜底', () => {
     expect(finish?.push?.title).not.toBe(material.title)
   })
 
+  it('已发布（回执/发布结局）时上报 succeeded 但记录无成稿 → 仍按成功收口，不推失败通知', () => {
+    const logs: string[] = []
+    reportGroupTaskFinished('postgen:P1', { status: 'succeeded', detail: '稿已定稿，已发频道' })
+    const finish = finishOf({ ...input('postgen:P1', logs), hasReceipt: true })
+    expect(finish).toMatchObject({ status: 'succeeded', detail: '稿已定稿，已发频道' })
+    expect(JSON.stringify(finish)).not.toContain('上报成功但没有成稿')
+  })
+
+  it('已发布时即使上报 failed 也按成功收口（已发布单绝不判失败、不推失败通知）', () => {
+    const logs: string[] = []
+    reportGroupTaskFinished('postgen:P2', { status: 'failed', detail: '上报失败' })
+    const finish = finishOf({ ...input('postgen:P2', logs), hasReceipt: true })
+    expect(finish).toMatchObject({ status: 'succeeded' })
+    expect(JSON.stringify(finish)).not.toContain('上报成功但没有成稿')
+  })
+
   it('上报了 failed → 按失败收口，结论用上报那句（不是自动判的）', () => {
     reportGroupTaskFinished('postgen:B', { status: 'failed', detail: '发布失败：通道拒收' })
     const finish = finishOf(input('postgen:B', []))

@@ -72,6 +72,7 @@ import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 import { finalAfterRunOf, finishOf } from './postGenerationFinish'
 import { recordAfterRunOf } from './postGenerationAfterRun'
 import { currentStepPayloadOf } from './postGenerationCurrentStep'
+import { publishedConfirmedOf, publishedOutcomeOf, writingStartedOf } from './postGenerationPublished'
 
 const SNAKE_ACTOR_KEY = 'zodiac-snake'
 /** 群成员：巳蛇 + 苍鳞 + 固定写手墨鳞（2026-12-14：观点评论只由这一只写，青鳞金鳞这条流不出场）。 */
@@ -220,16 +221,17 @@ export function createPostGenerationRunner(input: Readonly<{
       stepsOf: (run) => run.steps,
       /** 终态判据归业务：开工卡齐、大纲审过、正文审过、标题审过，缺一件都不算成；按步骤序号算。 */
       finalOf: (run) => {
+        // §9.23 已发布（回执/发布结局/发帖库）直接成功，不因 steps 被清空/无成稿判 failed，也不推失败通知。
+        if (publishedOutcomeOf(run)) {
+          const receipt = publishedReceiptOf(run.steps)
+          if (receipt === undefined) return { status: 'succeeded' as const, summary: '已完成 · 已发布（按发布结果收口）' }
+          const at = new Date(receipt.at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
+          return { status: 'succeeded' as const, summary: `已完成 · ${String(run.seconds)} 秒 · 稿在 ${at} 发出（回执：${receipt.line}）` }
+        }
         // 建群/点名就没成：不许按「某步没交」判，只说真实原因（宿主原话去掉内部码）。
         if (run.steps.length === 0) {
           const reason = readableFailureOf(run.detail)
           return { status: 'failed' as const, summary: reason === '' ? '未开跑就失败（原因未记录）' : reason }
-        }
-        const receipt = publishedReceiptOf(run.steps)
-        if (receipt !== undefined) {
-          const at = new Date(receipt.at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
-          // 群里发出去了就是成：判据是回执/账，不是运行时的「步骤交齐」（2026-12-13 用户口径）。
-          return { status: 'succeeded' as const, summary: `已完成 · ${String(run.seconds)} 秒 · 稿在 ${at} 发出（回执：${receipt.line}）` }
         }
         // ① 判「不能出」是合法结论：不写、不推稿，记录照实写原因（不算失败）。
         const initial = textAt(run, 0)
@@ -277,14 +279,14 @@ export function createPostGenerationRunner(input: Readonly<{
       },
       /** 业务唯一收口出口：判据由业务给（见 postGenerationDelivery），运行时拿到就停轮询、写终态、推一次。 */
       finish: (run) => {
-        const settled = finishOf({ run, final: ledger.finalOf(run), settled: ledger.settled?.(run), hasReceipt: publishedReceiptOf(run.steps) !== undefined, material })
+        const settled = finishOf({ run, final: ledger.finalOf(run), settled: ledger.settled?.(run), hasReceipt: publishedConfirmedOf(run), material })
         // 收口那一刻的结论要留住（2026-12-14 真机：上报 succeeded 后又被重算的自动判据写成 failed）。
         if (settled !== undefined) settledFinish = settled
         return settled
       },
       /** 结算判据：正文审过才允许写标题，标题审过才收口；退回走 redo:N，最多一轮。 */
       settled: (run) => {
-        if (publishedReceiptOf(run.steps) !== undefined) return { settled: true }
+        if (publishedConfirmedOf(run)) return { settled: true }
         if (run.seconds >= hardLimitSeconds) { // 兜底上限：唯一按总时长认输的地方（不是 10 分钟判死）
           return { settled: false, giveUp: true, reason: giveUpReasonOf({ run, writer: writerOf(run), canglin, snake, limitSeconds: hardLimitSeconds }) }
         }
@@ -298,20 +300,15 @@ export function createPostGenerationRunner(input: Readonly<{
         if (textAt(run, 4).length < MIN_TOPIC_CHARS) return { settled: false, reason: `${writer} 还没交开工卡` }
         const missing = missingPrepOf(run)
         /**
-         * 缺项**不判死**（用户 2026-12-15：少项应该先催写手补齐，不该少一项就把整单判失败）。
-         * ```
-         * 一项都没解析出来 → 当「这一棒还没交卡」，继续等（看门狗会催该交的人）
-         * 缺几项          → 退回开工卡那一步补齐，最多退回一轮；之后仍缺就继续等，不认输
-         * ```
-         * 只有真交不上、或群彻底停住（无人可叫/发不出去）才失败——那归运行时与看门狗，不在这里判。
+         * 缺项不判死（用户 2026-12-15）：一项未解析＝还没交卡继续等；缺几项＝退回补一轮（仅写作前）；
+         * 真交不上或停住归运行时/看门狗；§9.23 进入写作/成稿后不再退回开工卡。
          */
         if (missing.length > 0) {
           const noCard = missing.length >= PREP_REQUIRED_NAMES.length
           input.log?.('warn', 'prep-incomplete', { missing, redos: run.redos, noCard })
           if (noCard) return { settled: false, reason: `${writer} 还没交开工卡（这一棒还没到）` }
-          return run.redos === 0
-            ? { settled: false, reason: `开工卡缺项：${missing.join('、')}`, redo: 4 }
-            : { settled: false, reason: `开工卡仍缺：${missing.join('、')}（等补齐）` }
+          // §9.23 写作/成稿/已发布后不再退回开工卡，也不卡在缺项上；未进入写作才 redo/等补齐。
+          if (!writingStartedOf(run) && !publishedConfirmedOf(run)) return run.redos === 0 ? { settled: false, reason: `开工卡缺项：${missing.join('、')}`, redo: 4 } : { settled: false, reason: `开工卡缺项：${missing.join('、')}（等补齐）` }
         }
         if (textAt(run, 5).length < MIN_TOPIC_CHARS) return { settled: false, reason: `${writer} 还没交逻辑大纲` }
         if (textAt(run, 6).length === 0) return { settled: false, reason: `${snake} 还没审开工卡与大纲` }
@@ -321,10 +318,12 @@ export function createPostGenerationRunner(input: Readonly<{
           const line = (textAt(run, 6).split('\n')[0] ?? '').trim()
           // 改「第几项」回开工卡那一步；改「第几步 / 第几段」回大纲那一步。
           const backToCard = /改第?\s*\d+\s*(?:项|格)/u.test(line)
-          return run.redos === 0
-            ? { settled: false, reason: `审卡与大纲不过：${line}`, redo: backToCard ? 4 : 5 }
-            // 改一轮仍不过＝打回轮次用尽：不再干等到点，按「审稿连续 N 轮打回」认输（2026-12-14 用户）。
-            : { settled: false, giveUp: true, reason: reviewRejectFailureOf('卡与大纲', run.redos + 1, snake) }
+          if (run.redos === 0) {
+            if (!writingStartedOf(run) && !publishedConfirmedOf(run)) return { settled: false, reason: `审卡与大纲不过：${line}`, redo: backToCard ? 4 : 5 }
+            return { settled: false, reason: `审卡与大纲不过：${line}（已有成稿/写作中，不再退回开工卡）` }
+          }
+          // 改一轮仍不过＝打回轮次用尽：不再干等到点，按「审稿连续 N 轮打回」认输（2026-12-14 用户）。
+          return { settled: false, giveUp: true, reason: reviewRejectFailureOf('卡与大纲', run.redos + 1, snake) }
         }
         if (textAt(run, 7).length < MIN_DRAFT_CHARS) return { settled: false, reason: `${writer} 还没交正文` }
         const draftReview = stepAt(run, 8)

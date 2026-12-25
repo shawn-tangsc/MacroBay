@@ -54,7 +54,9 @@ describe('publish_channel_post：缺单号与无凭据', () => {
 
   it('requestKey 不传且无在跑单 → 绑持久记录最近一单（getPostLookup().latest()），不新建单号', async () => {
     const delivered: string[] = []
-    setPublishChannelPostPorts({ deliver: async ({ requestKey }) => { delivered.push(requestKey); return { status: 'sent' as const, at: 1 } } } as never)
+    setPublishChannelPostPorts({
+      deliver: async (input: { requestKey: string }) => { delivered.push(input.requestKey); return { status: 'sent' as const, at: 1 } }
+    } as never)
     setPostLookup({ latest: () => 'postgen:最近一单@t', byGroup: () => [], recentGroups: () => [] })
     const text = await callTool({ text: '标题\n\n正文' })
     expect(JSON.parse(text)).toMatchObject({ ok: true, status: 'sent' })
