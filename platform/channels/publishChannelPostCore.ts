@@ -15,7 +15,8 @@
  * ```
  */
 import {
-  lastPostPublishOutcomeOf, markPostPublishOutcome, markPostPublished, postSenderHeadOf, wasPostPublishedOf
+  lastPostPublishOutcomeOf, markPostPublishOutcome, markPostPublished, persistedPostPublishedOf,
+  postSenderHeadOf, wasPostPublishedOf
 } from './channelPostDeliveryOnce'
 
 export type PublishDeliveryState = 'sent' | 'failed' | 'no-channel' | 'unconfirmed'
@@ -105,6 +106,16 @@ export async function publishChannelPostCore(input: Readonly<{ requestKey: strin
     return {
       ok: true, status: previous?.status ?? 'sent',
       ...(previous === undefined ? {} : { at: previous.at }),
+      skipped: 'already-published'
+    }
+  }
+  // 重启后内存登记清空：持久查询（发帖库/工作记录）命中已发布也直接跳过（§9.21）。
+  const persisted = persistedPostPublishedOf(requestKey)
+  if (persisted !== undefined) {
+    markPostPublished(requestKey)
+    return {
+      ok: true, status: persisted.status,
+      ...(persisted.at === undefined ? {} : { at: persisted.at }),
       skipped: 'already-published'
     }
   }

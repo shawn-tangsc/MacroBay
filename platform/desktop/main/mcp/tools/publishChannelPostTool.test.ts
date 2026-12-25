@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { forgetPostDeliveryOnceForTest, markPostPublished, setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
+import { forgetPostDeliveryOnceForTest, markPostPublished, setPersistedPostPublishedLookup, setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
+import { forgetPostLookupForTest, setPostLookup, setPostRecordReader, type PostRecordView } from '@platform/ai/agent/capabilities/postGeneration'
 import {
   createPublishChannelPorts, setPublishChannelPostPorts, setPublishChannelPostRecordHook
 } from '@platform/channels/publishChannelPostCore'
@@ -25,6 +26,17 @@ function captureDelivery(): { texts: string[]; ports: ReturnType<typeof createPu
  * 2026-12-12 真机：开场没把单号传进群，巳蛇拿素材时刻、派发 id 去猜，连撞三次 no-order。
  * 单号缺了要单独一个码，让人知道「缺的是号」而不是「哪里写错了」。
  */
+beforeEach(() => {
+  setPostRecordReader((workKey): PostRecordView => ({
+    latest: { revision: 1, status: 'running', object: '单', at: '2026-12-25T00:00:00.000Z' },
+    versions: 1,
+    steps: [],
+    ...(workKey === '' ? {} : {})
+  }))
+})
+
+afterEach(() => { setPostRecordReader(undefined); forgetPostLookupForTest() })
+
 describe('publish_channel_post：缺单号与无凭据', () => {
   const callTool = async (input: Record<string, unknown>): Promise<string> => {
     const tool = createPublishChannelPostTool()
@@ -32,10 +44,39 @@ describe('publish_channel_post：缺单号与无凭据', () => {
     return result.content[0]?.text ?? ''
   }
 
-  it('requestKey 不传 → 由运行时内部生成单号，照常发（用户 2026-12-14：单号不该由角色去找）', async () => {
-    setPublishChannelPostPorts({ deliver: async () => ({ status: 'sent' as const, at: 1 }) } as never)
+  it('requestKey 不传且无在跑单/最近单 → no-order，不投递、不建行（§9.21 不再自造 pub- 号）', async () => {
+    let delivered = 0
+    setPublishChannelPostPorts({ deliver: async () => { delivered += 1; return { status: 'sent' as const, at: 1 } } } as never)
+    const text = await callTool({ text: '标题\n\n正文' })
+    expect(JSON.parse(text)).toEqual({ ok: false, code: 'no-order' })
+    expect(delivered).toBe(0)
+  })
+
+  it('requestKey 不传且无在跑单 → 绑持久记录最近一单（getPostLookup().latest()），不新建单号', async () => {
+    const delivered: string[] = []
+    setPublishChannelPostPorts({ deliver: async ({ requestKey }) => { delivered.push(requestKey); return { status: 'sent' as const, at: 1 } } } as never)
+    setPostLookup({ latest: () => 'postgen:最近一单@t', byGroup: () => [], recentGroups: () => [] })
     const text = await callTool({ text: '标题\n\n正文' })
     expect(JSON.parse(text)).toMatchObject({ ok: true, status: 'sent' })
+    expect(delivered).toEqual(['postgen:最近一单@t'])
+  })
+
+  it('显式 requestKey 找不到单 → unknown-order，不投递（不再接受凭空单号）', async () => {
+    let delivered = 0
+    setPublishChannelPostPorts({ deliver: async () => { delivered += 1; return { status: 'sent' as const, at: 1 } } } as never)
+    setPostRecordReader(() => undefined)
+    const text = await callTool({ requestKey: 'postgen:不存在@t', text: '标题\n\n正文' })
+    expect(JSON.parse(text)).toEqual({ ok: false, code: 'unknown-order' })
+    expect(delivered).toBe(0)
+  })
+
+  it('重启后内存已清：持久已发布查询命中 → 回已发布，不投递、不新增 attempt/行', async () => {
+    let delivered = 0
+    setPublishChannelPostPorts({ deliver: async () => { delivered += 1; return { status: 'sent' as const, at: 1 } } } as never)
+    setPersistedPostPublishedLookup(() => ({ status: 'sent' as const }))
+    const text = await callTool({ requestKey: 'postgen:已发过@t', text: '标题\n\n正文' })
+    expect(JSON.parse(text)).toMatchObject({ ok: true, status: 'sent', skipped: 'already-published' })
+    expect(delivered).toBe(0)
   })
 
   it('A（2026-12-12／2026-12-14）：不带凭据也能发；同一单号已发布后再调 → skipped，不重复推送（§9.15）', async () => {

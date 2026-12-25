@@ -41,10 +41,33 @@ export function lastPostPublishOutcomeOf(workKey: string): PostPublishOutcome | 
   return publishOutcomes.get(workKey.trim())
 }
 
+/**
+ * 持久已发布查询（§9.21）：重启后内存集合为空，同一单再调不能重发/重记账。
+ * 由 we-media 装配注册（查发帖库 published 与工作记录 delivery sent/unconfirmed）；没注册退化为内存判据。
+ */
+let persistedPublishedLookup: ((workKey: string) => Readonly<{ status: 'sent' | 'unconfirmed'; at?: number }> | undefined) | undefined
+
+export function setPersistedPostPublishedLookup(
+  next: ((workKey: string) => Readonly<{ status: 'sent' | 'unconfirmed'; at?: number }> | undefined) | undefined
+): void {
+  persistedPublishedLookup = next
+}
+
+export function persistedPostPublishedOf(workKey: string): Readonly<{ status: 'sent' | 'unconfirmed'; at?: number }> | undefined {
+  const key = workKey.trim()
+  if (key === '') return undefined
+  try {
+    return persistedPublishedLookup?.(key)
+  } catch {
+    return undefined
+  }
+}
+
 /** 用例用：清空。 */
 export function forgetPostDeliveryOnceForTest(): void {
   published.clear()
   publishOutcomes.clear()
+  persistedPublishedLookup = undefined
 }
 
 /**

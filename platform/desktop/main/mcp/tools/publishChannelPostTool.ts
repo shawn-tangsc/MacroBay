@@ -1,6 +1,8 @@
 import type { McpServerTool } from '../../../../mcp/server'
 import { publishChannelPostCore } from '@platform/channels/publishChannelPostCore'
+import { persistedPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
 import { runningGroupTaskOrders } from '@platform/ai/agent/capabilities/groupTask'
+import { getPostLookup, postRecordOf } from '@platform/ai/agent/capabilities/postGeneration'
 
 /**
  * 巳蛇自己发帖：平台 MCP 工具 `publish_channel_post`（2026-12-12「谁写谁发、谁发谁记账」）。
@@ -61,11 +63,28 @@ export function createPublishChannelPostTool(): McpServerTool {
       const resolved = rawOrderId === '' ? undefined : resolveOrderId(rawOrderId)
       if (rawOrderId !== '' && resolved === undefined) return fail('unknown-short-id')
       /**
-       * 没给单号时先绑**当前在跑的那一单**（2026-12-14：同一单只投一次要靠单号对上，
-       * 每次生成一个 pub- 号就对不上了）。没有在跑的单才现生成一个。
+       * §9.21 一篇＝一单号：不再自造 pub- 号。
+       * 未传单号：唯一在跑单 → 绑它；无在跑单 → 绑持久记录最近一单（getPostLookup().latest()）；
+       * 多单在跑歧义 → ambiguous-order；什么都绑不到 → no-order（不投递/不建行）。
+       * 显式单号必须已存在（postRecordOf 或持久已发布）；找不到 ≡ unknown-order。
        */
-      const live = resolved === undefined ? runningGroupTaskOrders() : []
-      const requestKey = resolved ?? (live.length === 1 ? live[0]!.workKey : `pub-${String(Date.now())}-${Math.random().toString(36).slice(2, 8)}`)
+      let requestKey: string
+      if (resolved !== undefined) {
+        if (postRecordOf(resolved) === undefined && persistedPostPublishedOf(resolved) === undefined) {
+          return fail('unknown-order')
+        }
+        requestKey = resolved
+      } else {
+        const live = runningGroupTaskOrders()
+        if (live.length > 1) return fail('ambiguous-order')
+        if (live.length === 1) {
+          requestKey = live[0]!.workKey
+        } else {
+          const latest = getPostLookup()?.latest()
+          if (latest === undefined || latest.trim() === '') return fail('no-order')
+          requestKey = latest.trim()
+        }
+      }
       const outcome = await publishChannelPostCore({ requestKey, text })
       if (outcome.code !== undefined) return fail(outcome.code)
       const payload = {

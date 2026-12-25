@@ -22,6 +22,7 @@ import {
   WE_MEDIA_CANDIDATE_GATE_JOB, WE_MEDIA_CANDIDATE_SCORE_JOB, WE_MEDIA_CANDIDATE_TIMELINESS_JOB
 } from '../contracts/candidateJobIds'
 import { setPublishChannelPostRecordHook } from '@platform/channels/publishChannelPostCore'
+import { setPersistedPostPublishedLookup } from '@platform/channels/channelPostDeliveryOnce'
 import { setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
 import { postGenerationSenderHeadOf } from '../workflow/postGenerationNotifier'
 import { setUpdateWorkStatusPort } from '@platform/desktop/main/mcp/tools/updateWorkStatusTool'
@@ -99,6 +100,30 @@ export function wirePostBoard(input: Readonly<{
    * （角色表 → `🐍 巳蛇 · 新闻编辑部`），平台不手写名字，也不把这一行写进记录。
    */
   setPostSenderHeadProvider(() => postGenerationSenderHeadOf())
+  // §9.21 重启后的「已发布」持久判据：发帖库 published 或工作记录 delivery sent/unconfirmed。
+  setPersistedPostPublishedLookup((workKey) => {
+    if (board !== undefined) {
+      try {
+        const post = board.getPost(workKey)
+        if (post?.state === 'published') return { status: 'sent' as const }
+      } catch { /* 读不到时回落工作记录 */ }
+    }
+    try {
+      const latest = input.workLog.detail(workKey).items.at(-1)
+      const payload = typeof latest?.payload === 'object' && latest.payload !== null
+        ? latest.payload as Record<string, unknown>
+        : undefined
+      const delivery = payload !== undefined && typeof payload.delivery === 'object' && payload.delivery !== null
+        ? payload.delivery as Record<string, unknown>
+        : undefined
+      const state = delivery?.state
+      if (state === 'sent' || state === 'unconfirmed') {
+        const at = typeof delivery?.at === 'number' && Number.isFinite(delivery.at) ? delivery.at : undefined
+        return { status: state, ...(at === undefined ? {} : { at }) }
+      }
+    } catch { /* 读不到不阻断 */ }
+    return undefined
+  })
   // 巳蛇自己发成功后，工具调这里写三表（谁发谁记账）。
   setPublishChannelPostRecordHook((record) => {
     // 先补写记录（与 board 是否可用无关：成品的唯一凭据在这条链上）。
