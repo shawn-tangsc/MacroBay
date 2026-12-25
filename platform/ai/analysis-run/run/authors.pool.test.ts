@@ -53,7 +53,7 @@ describe('作者池：按 agentId 登记与 run 绑定解析', () => {
     })).toBe(false)
   })
 
-  it('已绑定作者：只查这一位，不回落到按 trigger 登记的旧作者（申猴）', () => {
+  it('已绑定作者：只查这一位；回填给旧新闻行的 zodiac-monkey 解析回旧角色作者，未登记 agentId 不回落', () => {
     configurePool()
     registerAnalysisAuthorForRole({ zodiacKey: 'news-sentiment', timeoutMs: 1_000, resolveRuntime })
     registerAnalysisAuthorForAgent({
@@ -64,6 +64,8 @@ describe('作者池：按 agentId 登记与 run 绑定解析', () => {
     expect(roleAuthor).toBeDefined()
     expect(assignedAuthor).toBeDefined()
     expect(assignedAuthor).not.toBe(roleAuthor)
+    // 迁移回填给旧新闻 run 的旧作者：按 agentId 解析回申猴登记的那份作者（不是 undefined）
+    expect(analysisAuthorFor(runOf({ assignedAuthorAgentId: 'zodiac-monkey' }))).toBe(roleAuthor)
   })
 
   it('绑定了未登记的作者 → undefined（引擎按作者未登记具名失败），不回退申猴', () => {

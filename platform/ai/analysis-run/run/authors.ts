@@ -64,7 +64,7 @@ export function analysisAuthorFor(run: RunLike): AnalysisAuthor | undefined {
   // `null`＝新行在作者池里没选到作者：fail-closed，不回落申猴（旧映射）。
   if (assigned === null && bindings?.pooledRun?.(run) === true) return undefined
   // 字段缺席（旧行/非新闻行）→ 沿用旧的角色映射。
-  return registrations.find((registration) => registration.agentId === undefined && registration.matches(run))?.author
+  return registrations.find((registration) => registration.matches(run))?.author
 }
 
 /** 只给用例：清空登记，避免文件之间互相影响。 */
@@ -87,6 +87,9 @@ export function registerAnalysisAuthorForRole(input: Readonly<{
   if (role === undefined) return
   const allowedTools = active.allowedToolsFor(role.zodiacKey)
   registerAnalysisAuthor({
+    // 角色作者也按 agentId 可查：迁移回填给旧新闻 run 的 `zodiac-monkey` 或后续按作者身份
+    // 绑定的其它旧角色，都能直接解析回它登记的那位作者（池外 agentId 仍查不到 → undefined）。
+    agentId: role.agentId,
     matches: (run) => active.roleForTrigger(run.triggerKey, run.moduleId)?.zodiacKey === role.zodiacKey,
     author: createAnalysisInvocation({
       resolveRuntime: async () => input.resolveRuntime(role).catch(() => undefined),

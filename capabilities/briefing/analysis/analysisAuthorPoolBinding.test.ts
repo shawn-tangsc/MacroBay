@@ -29,8 +29,10 @@ describe('新闻分析作者池 → 平台绑定钩子（briefing 装配）', ()
   it('解析：绑定到作者池成员 → 返回该作者；绑定 null → fail-closed；旧行缺席 → 仍走旧映射（申猴）', () => {
     const assigned = analysisAuthorFor({ ...newsRun, assignedAuthorAgentId: 'zodiac-monkey-news-a' })
     expect(assigned).toBeDefined()
-    // 已绑定的 run 不回落到按 trigger 登记的申猴
-    expect(analysisAuthorFor({ ...newsRun, assignedAuthorAgentId: 'zodiac-monkey' })).toBeUndefined()
+    // 升级迁移回填的旧新闻行绑定 zodiac-monkey → 解析回旧映射那份申猴作者，旧排队新闻继续跑完
+    expect(analysisAuthorFor({ ...newsRun, assignedAuthorAgentId: 'zodiac-monkey' })).toBe(analysisAuthorFor({ ...newsRun }))
+    // 绑定了未登记的 agentId → fail-closed，不回退申猴
+    expect(analysisAuthorFor({ ...newsRun, assignedAuthorAgentId: 'zodiac-monkey-news-z' })).toBeUndefined()
     // 新行未绑定（作者池没选到作者）→ fail-closed，不回落申猴
     expect(analysisAuthorFor({ ...newsRun, assignedAuthorAgentId: null })).toBeUndefined()
     // 字段缺席的旧行 → 旧映射还能解析到申猴（不破坏旧排队行的兼容）

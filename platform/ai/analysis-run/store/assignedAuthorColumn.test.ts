@@ -93,6 +93,46 @@ describe('mi_analysis_runs.assigned_author_agent_id：幂等加列 + 三态读�
     database.close()
   })
 
+  it('升级迁移：加列同笔把迁移前已存在的新闻 run 回填为旧作者 zodiac-monkey；非新闻不碰；重复迁移幂等不改新行', () => {
+    const database = new DatabaseSync(':memory:')
+    database.exec('create table mi_analysis_runs (id text primary key, analysis_kind text, status text, trigger_key text)')
+    const insert = database.prepare('insert into mi_analysis_runs (id, analysis_kind, status) values (?,?,?)')
+    insert.run('news-queued', 'news', 'queued')
+    insert.run('news-running', 'news', 'running')
+    insert.run('news-done', 'news', 'succeeded')
+    insert.run('market-queued', 'market', 'queued')
+    ensureRunColumns(database)
+    const read = (id: string): unknown => (database.prepare('select assigned_author_agent_id as v from mi_analysis_runs where id=?').get(id) as { v: unknown }).v
+    expect(read('news-queued')).toBe('zodiac-monkey')
+    expect(read('news-running')).toBe('zodiac-monkey')
+    expect(read('news-done')).toBe('zodiac-monkey')
+    expect(read('market-queued')).toBeNull()
+
+    // 迁移之后新建的无绑定新闻行：再跑一次迁移也不会被回填（列已存在即跳过）
+    insert.run('news-new-unbound', 'news', 'queued')
+    ensureRunColumns(database)
+    expect(read('news-new-unbound')).toBeNull()
+    expect(read('news-queued')).toBe('zodiac-monkey')
+    database.close()
+  })
+
+  it('列已存在（迁移已完成）：不再回填任何行，已有非空值不被覆盖', () => {
+    const database = new DatabaseSync(':memory:')
+    database.exec('create table mi_analysis_runs (id text primary key, analysis_kind text, assigned_author_agent_id text, trigger_key text)')
+    const insert = database.prepare('insert into mi_analysis_runs (id, analysis_kind, assigned_author_agent_id) values (?,?,?)')
+    insert.run('news-legacy-null', 'news', null)
+    insert.run('news-bound', 'news', 'zodiac-monkey-news-a')
+    insert.run('news-bound-other', 'news', 'zodiac-monkey-news-b')
+    insert.run('market-null', 'market', null)
+    ensureRunColumns(database)
+    const read = (id: string): unknown => (database.prepare('select assigned_author_agent_id as v from mi_analysis_runs where id=?').get(id) as { v: unknown }).v
+    expect(read('news-legacy-null')).toBeNull()
+    expect(read('news-bound')).toBe('zodiac-monkey-news-a')
+    expect(read('news-bound-other')).toBe('zodiac-monkey-news-b')
+    expect(read('market-null')).toBeNull()
+    database.close()
+  })
+
   it('enqueueRun 落库绑定并读回；未写绑定的行读回 null（新行未绑 → fail-closed 可区分）', () => {
     const repo = repository()
     repo.appendEventGroup(group())

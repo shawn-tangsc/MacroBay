@@ -18,8 +18,17 @@ export function ensureRunColumns(database: DatabaseSync): void {
   // 可空、不回填：旧行确实不知道；null＝新行没有换段/换段失败。
   if (!columns.includes('author_session_id')) database.exec('alter table mi_analysis_runs add column author_session_id text')
   // 派工绑定：run 在入队临界区一次选定作者（`agentId`），整条链/重试固定。
-  // 可空、不回填：旧行确实不知道（沿用旧的角色映射）；null＝新行没有绑定（fail-closed，不回落申猴）。
-  if (!columns.includes('assigned_author_agent_id')) database.exec('alter table mi_analysis_runs add column assigned_author_agent_id text')
+  // 升级兼容（Chief 2026-12-25）：加列这一刻把**迁移前已存在的新闻 run** 回填为旧作者
+  // `zodiac-monkey`，让升级时正在排队/运行的新闻由申猴跑完，而不是把新列读成 null 按
+  // fail-closed 全报 `analysis-author-not-registered`。判据就是「列是不是这次新加的」——
+  // 加列之后写下的新行不受影响（无绑定仍是 null → fail-closed）；列已存在时重复迁移直接
+  // 跳过、一行不改；只碰 `analysis_kind='news'` 且值为 null 的行（不覆盖非空、不碰非新闻）。
+  if (!columns.includes('assigned_author_agent_id')) {
+    database.exec('alter table mi_analysis_runs add column assigned_author_agent_id text')
+    if (columns.includes('analysis_kind')) {
+      database.exec("update mi_analysis_runs set assigned_author_agent_id='zodiac-monkey' where analysis_kind='news' and assigned_author_agent_id is null")
+    }
+  }
   // The run that opened the current failure episode, so a restart can still name it.
   if (!columns.includes('notification_episode_run_id')) database.exec('alter table mi_analysis_runs add column notification_episode_run_id text')
   // The one transport retry a run may take: when it was claimed, and how it ended. Two columns rather
