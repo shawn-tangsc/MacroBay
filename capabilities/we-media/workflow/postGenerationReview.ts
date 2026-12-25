@@ -1,4 +1,4 @@
-import { REVIEW_REVISION_WORDS, reviewWordOf } from '../contracts/postGenerationItems'
+import { REVIEW_REVISION_WORDS, naturalReviewVerdictOf, reviewWordOf } from '../contracts/postGenerationItems'
 
 /**
  * 审稿结论与发布回执的判据（2026-12-13 从 `postGenerationWorkflow.ts` 抽出）。
@@ -13,7 +13,12 @@ export const PUBLISH_VERDICT_PATTERN = /^(?:发|通过|过|可以发)$/u
 
 export function reviewVerdictOf(text: string): Readonly<{ final: boolean; reason: string }> {
   const line = text.split('\n').map((raw) => raw.trim()).find((raw) => REVIEW_VERDICT_LINE.test(raw))
-  if (line === undefined) return { final: false, reason: '审稿还没写「结论：」' }
+  if (line === undefined) {
+    const natural = naturalReviewVerdictOf(text)
+    if (natural === 'pass') return { final: true, reason: '过' }
+    if (natural === 'reject') return { final: false, reason: '审稿打回，等改稿后再审' }
+    return { final: false, reason: '审稿还没写「结论：」' }
+  }
   const value = (REVIEW_VERDICT_LINE.exec(line)?.[1] ?? '').trim()
   /**
    * 结论后面带**一个括注**也算同一个结论（2026-12-14 真机：巳蛇写「结论：过（第 2 次审）」，

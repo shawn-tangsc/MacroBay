@@ -77,6 +77,15 @@ describe('payload.post 成品快照（契约 §4.3）', () => {
     expect(post.source).toBe('legacy')
   })
 
+  it('⑥c 标题.fields.title 是「已交（单号…）」交接话、审标题原文有最终标题 → 忽略交接话，优先取审标题最终标题', () => {
+    const draftStep = step('正文', '【正文】\n正文。', { 正文: '正文。' })
+    const titleStep = step('标题', '【标题】已交（单号 postgen:巳蛇 · 生成帖子 · 🐶 戌狗 永续持仓 10:20:36@2026-12-25T02:20:36.268Z）。\n候选 1：第一条\n候选 2：完了，涨着加杠杆，强平带贴脸了 😨\n自选候选 2：「完了」把急直接喊出来', { title: '已交（单号 postgen:巳蛇 · 生成帖子 · 🐶 戌狗 永续持仓 10:20:36@2026-12-25T02:20:36.268Z）。' })
+    const reviewStep = step('审标题', '标题我审的是选定的那句「完了，涨着加杠杆，强平带贴脸了 😨」：13 个汉字，过。', { verdict: null, reason: null, round: null, title: null })
+    const post = postSnapshotOfRunStepsOf([draftStep, titleStep, reviewStep])
+    expect(post.title).toBe('完了，涨着加杠杆，强平带贴脸了 😨')
+    expect(post.body).toBe('正文。')
+  })
+
   it('⑦ 推送正文来自 post 快照（notifier 不再自己解析 steps）', async () => {
     const { postGenerationNotificationOf } = await import('@capabilities/we-media')
     const run = {

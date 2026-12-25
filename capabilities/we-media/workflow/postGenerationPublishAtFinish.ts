@@ -16,6 +16,7 @@ import type { PostGenerationMaterial } from './postGenerationMaterial'
 import { textAtOf } from './postGenerationNaming'
 import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
 import { draftReadyOf } from './postGenerationReview'
+import { publishedOutcomeOf } from './postGenerationPublished'
 import { pushFinishOnce, type DeliveryState } from './postGenerationDelivery'
 import type { PostNotificationDraft } from './postGenerationNotifier'
 
@@ -77,6 +78,11 @@ export function appendRunRevisionOf(input: Readonly<{
  * 改判 failed（「没发出去：没有可发布的成稿」）；不发布、不标已发。
  */
 async function publishIfReadyOf(run: GroupTaskRun, log?: LogFn): Promise<PublishOutcome> {
+  // §9.28 已发布最高优先：发帖库/持久/内存已有发布事实时直接跳过，不再因 draftReady 假把已发单改判 failed。
+  if (publishedOutcomeOf(run)) {
+    log?.('info', 'post-generation-auto-publish', { order: run.workKey, ok: true, status: 'sent', skipped: 'already-published' })
+    return { ok: true }
+  }
   const ready = draftReadyOf({ draft: textAtOf(run, 7), draftReview: textAtOf(run, 8), title: textAtOf(run, 9) })
   if (!ready) {
     log?.('warn', 'post-generation-auto-publish', { order: run.workKey, ok: false, code: 'not-ready' })

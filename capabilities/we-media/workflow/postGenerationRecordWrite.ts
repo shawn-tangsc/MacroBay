@@ -15,14 +15,15 @@ import { readDshSessionUsage } from '@platform/ai/agent/capabilities/runtime'
 import type { PostWorkLogAppendPort, PostWorkLogStorePort } from '../contracts/workLogPort'
 import { appendMergedVersion } from '../contracts/versionedAppend'
 import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '@platform/agent-hall'
-import { persistedPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
+import { persistedPostPublishedOf, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
+import { postTitleOf } from '../contracts/postGenerationPost'
 
 function postHasDraft(value: unknown): boolean {
   if (value === null || typeof value !== 'object') return false
   const record = value as Record<string, unknown>
-  const title = typeof record.title === 'string' ? record.title.trim() : ''
+  const title = postTitleOf(typeof record.title === 'string' ? record.title : undefined)
   const body = typeof record.body === 'string' ? record.body.trim() : ''
-  return title !== '' || body !== ''
+  return title !== undefined && body !== ''
 }
 
 function deliveryIsPublished(value: unknown): boolean {
@@ -83,17 +84,23 @@ export function appendRunVersion(input: Readonly<{
         ...input.payload,
         ...tokenFields
       }
-      // §9.23：空 steps 快照的 post 不覆盖已发布成品（最新版优先，其次发帖库持久已发布）。
-      if (!postHasDraft(input.payload.post)) {
-        const published = persistedPostPublishedOf(input.run.workKey)
-        if (postHasDraft(latestPayload.post)) merged.post = latestPayload.post
-        else if (published?.post !== undefined && postHasDraft(published.post)) merged.post = published.post
+      // §9.23：已发布后已发布版本的 post 不被后续错误步骤快照覆盖（即使 steps 非空/标题是「已交（单号…）」）。
+      const published = persistedPostPublishedOf(input.run.workKey)
+      const publishedNow = published !== undefined || wasPostPublishedOf(input.run.workKey)
+      const incomingPost = input.payload.post
+      const incomingDeliveryPublished = deliveryIsPublished(input.payload.delivery)
+      // 发布写回自身＝本次 post 是完整有效成品且 delivery 同时已发布；其余已发布后的运行快照不覆盖 post。
+      const publishWriteBack = incomingDeliveryPublished && postHasDraft(incomingPost)
+      if (publishedNow && !publishWriteBack) {
+        if (published?.post !== undefined && postHasDraft(published.post)) merged.post = published.post
+        else if (postHasDraft(latestPayload.post)) merged.post = latestPayload.post
+      } else if (!publishedNow) {
+        if (!postHasDraft(incomingPost) && postHasDraft(latestPayload.post)) merged.post = latestPayload.post
       }
       // 已发布后终态合并的 delivery 不被空值覆盖：最新版已 sent/unconfirmed 保留，否则用持久已发布。
-      const published = persistedPostPublishedOf(input.run.workKey)
-      if (published !== undefined && !deliveryIsPublished(input.payload.delivery)) {
+      if (publishedNow && !deliveryIsPublished(input.payload.delivery)) {
         if (deliveryIsPublished(latestPayload.delivery)) merged.delivery = latestPayload.delivery
-        else {
+        else if (published !== undefined) {
           merged.delivery = {
             state: published.status,
             channel: 'phone',

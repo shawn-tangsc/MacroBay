@@ -424,7 +424,15 @@ describe('收口回读重建（2026-12-13：证据在群里，别只看现场抓
 })
 
 describe('每人取最后一条真消息（2026-12-13 真机：三棒全是开场白）', () => {
-  it('开场白之后才是交付物：steps 用后一条；只有一条时照旧用它', async () => {
+  it('开场白之后才是交付物：带交付标记的后一条可覆盖；空槽按序仍收（§9.28）', async () => {
+    const markerWorkflow: GroupTaskWorkflow = {
+      ...workflow,
+      steps: [
+        { actor: lead, deliverable: '选题判断：值得写吗', minChars: 4 },
+        { actor: second, deliverable: '正文：写正文', minChars: 4 }
+      ],
+      markerStepOf: (data) => data.startsWith('选题判断') ? '选题判断' : data.startsWith('【正文】') ? '正文' : undefined
+    }
     const { client } = makeRooms({
       replies: () => 0,
       rows: () => [
@@ -434,7 +442,8 @@ describe('每人取最后一条真消息（2026-12-13 真机：三棒全是开�
         { botId: 'bot-b', name: second.name, text: '【正文】\n标题\n\n正文第一段。', time: '2026-12-13T11:29:40.000Z' }
       ]
     })
-    const { result } = await run(client)
+    const time = clock()
+    const result = await runGroupTask({ workflow: markerWorkflow, ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
     expect(result.ok).toBe(true)
     expect(result.steps.map((step) => step.data)).toEqual([
       '选题判断：值得写，依据有三条。',
@@ -564,8 +573,16 @@ describe('结算判据归业务（2026-12-13 真机：审→打回→改→再�
     const { client } = makeRooms({ replies: () => 0, rows: rowsEvolution })
     const time = clock()
     const revisions: GroupTaskRecordRevision[] = []
+    const markerWorkflow: GroupTaskWorkflow = {
+      ...workflow,
+      steps: [
+        { actor: lead, deliverable: '初判：选题判断', minChars: 4 },
+        { actor: second, deliverable: '正文：稿', minChars: 4 }
+      ],
+      markerStepOf: (data) => data.startsWith('选题判断') ? '初判' : (data.startsWith('【正文】') || data.startsWith('结论：')) ? '正文' : undefined
+    }
     const result = await runGroupTask({
-      workflow,
+      workflow: markerWorkflow,
       ledger: settlementLedger,
       deps: {
         rooms: client,
@@ -824,6 +841,33 @@ describe('按步排队（2026-12-13 用户定：同一个人可以出现多步�
     expect(result.redos).toBe(1)
     expect(result.steps.find((step) => step.index === 0)?.data).toContain('改完素材够了')
     expect(result.steps.find((step) => step.index === 2)?.data).toContain('过了')
+  })
+
+  it('§9.23 按顺序回落不覆盖已交步骤：审标题已交后同人补发聊天不改审标题内容', async () => {
+    let checks = 0
+    const guardLedger: GroupTaskLedger = {
+      ...ledger,
+      settled: (taskRun) => {
+        if (taskRun.steps.length < 3) return { settled: false, reason: '等三棒' }
+        checks += 1
+        return checks >= 2 ? { settled: true } : { settled: false, reason: '等补发' }
+      }
+    }
+    const base = [
+      rowOf('bot-a', lead.name, '初判：能发，素材够。', 1),
+      rowOf('bot-a', lead.name, '选观点：选第 2 条。', 2),
+      rowOf('bot-b', second.name, '正文：这是一篇完整的正文。', 3)
+    ]
+    const extra = rowOf('bot-a', lead.name, '现在补发：按同一单，把定稿逐字发出去。', 4)
+    const { client } = makeRooms({
+      replies: () => 0,
+      rows: (poll) => poll < 2 ? [] : poll < 3 ? base : [...base, extra]
+    })
+    const time = clock()
+    const guardedWorkflow = { ...stepWorkflow, markerStepOf: () => undefined }
+    const result = await runGroupTask({ workflow: guardedWorkflow, ledger: guardLedger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    expect(result.steps.find((step) => step.index === 1)?.data).toBe('选观点：选第 2 条。')
+    expect(result.steps.some((step) => step.data.includes('现在补发'))).toBe(false)
   })
 
   it('§9.23 等待轮询只认 redo < cursor：redo == cursor 不应用、不清步骤、redos 不增', async () => {

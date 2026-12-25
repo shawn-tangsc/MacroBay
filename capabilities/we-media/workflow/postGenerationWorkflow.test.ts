@@ -656,6 +656,9 @@ describe('结算判据：审稿结论怎么算结算（2026-12-13 真机：打�
     expect(revision.final).toBe(false)
     expect(revision.reason).toContain('打回')
     expect(reviewVerdictOf('我看还行，等稿').final).toBe(false)
+    expect(reviewVerdictOf('正文过了，已派墨鳞出标题。')).toMatchObject({ final: true })
+    expect(reviewVerdictOf('审标题：过了。')).toMatchObject({ final: true })
+    expect(reviewVerdictOf('正文还不过，改第 2 处')).toMatchObject({ final: false })
   })
 })
 
@@ -1025,7 +1028,8 @@ describe('改一轮仍打回 → 当场认输，原因写成「为什么」（�
     const first: string[] = [...DEFAULT_STEP_TEXTS]
     first[8] = '结论：不过：改第 2 处'
     const later: string[] = [...DEFAULT_STEP_TEXTS]
-    later[8] = '结论：不过：还是第 2 处'
+    later[7] = `【正文】\n${'改'.repeat(220)}`
+    later[8] = '结论：不过：打回，还是第 2 处'
     setGroupTaskRooms(fakeRooms(1, first, undefined, later).client)
     const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material, deadlineMs: 300, pollMs: 20 })
     const result = await runner()

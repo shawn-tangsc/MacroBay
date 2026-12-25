@@ -19,7 +19,7 @@ import {
   reviewRecordOf,
   type PrepItemName
 } from './postGenerationItems'
-import { postBodyOfStep, receiptOf } from './postGenerationPost'
+import { postBodyOfStep, postTitleOf, receiptOf } from './postGenerationPost'
 
 /** 嵌套字段的固定子键：同样「键全在、缺为 null」，不许只交一半。 */
 const NESTED_KEYS: Readonly<Record<string, readonly string[]>> = Object.freeze({
@@ -112,7 +112,7 @@ export function parsedDeliveryFieldsOf(step: string, data: string): Readonly<Rec
     out.回执 = receiptOf(data)
   } else if (step === '标题') {
     const first = data.split('\n').map((line) => line.trim()).find((line) => line !== '') ?? ''
-    out.title = first === '' ? null : first.replace(/^【标题】/u, '').trim()
+    out.title = postTitleOf(first) ?? null
   }
   void recheckVerdictOf
   return Object.freeze(out)

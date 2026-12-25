@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { GroupTaskFinish, GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 import { forgetReportedFinishesForTest, reportGroupTaskFinished } from '@platform/ai/agent/capabilities/postGeneration'
-import { forgetPostDeliveryOnceForTest } from '@platform/channels/channelPostDeliveryOnce'
+import { forgetPostDeliveryOnceForTest, setPersistedPostPublishedLookup } from '@platform/channels/channelPostDeliveryOnce'
 import {
   publishChannelPostCore, setPublishChannelPostPorts, setPublishChannelPostRecordHook
 } from '@platform/channels/publishChannelPostCore'
@@ -92,6 +92,17 @@ describe('收口兜底发布（publishAtFinishOf）', () => {
     expect(result.status).toBe('succeeded')
     expect(deliveries).toHaveLength(1)
     expect(deliveries[0]).toBe(`${TITLE}\n\n${'正'.repeat(220)}`)
+  })
+
+  it('§9.23 已持久发布时即使 draftReady 判假也不兜底发布、不改判 failed', async () => {
+    const deliveries: string[] = []
+    setPublishChannelPostPorts(portsReturning('sent', deliveries))
+    setPersistedPostPublishedLookup(() => ({ status: 'sent' as const }))
+    const run = runOf('postgen:published-bad@t', stepsOf({ draftReview: '还没审' }))
+    const finish = finishOfSucceeded()
+    const result = await publishAtFinishOf({ finish, run })
+    expect(result.status).toBe('succeeded')
+    expect(deliveries).toHaveLength(0)
   })
 
   it('巳蛇已经显式发布过 → 兜底跳过，不重发', async () => {

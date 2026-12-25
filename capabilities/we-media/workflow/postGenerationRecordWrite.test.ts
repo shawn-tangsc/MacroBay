@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
-import { forgetPostDeliveryOnceForTest, setPersistedPostPublishedLookup } from '@platform/channels/channelPostDeliveryOnce'
+import { forgetPostDeliveryOnceForTest, markPostPublished, setPersistedPostPublishedLookup } from '@platform/channels/channelPostDeliveryOnce'
 
 import { appendRunVersion } from './postGenerationRecordWrite'
 
@@ -40,6 +40,30 @@ describe('§9.23 终态合并保留已发布 post/delivery，不让空 steps 快
     append(store, run, 1, { steps: [], post: { title: '旧标题', body: '旧正文', source: 'structured' } })
     append(store, run, 2, { steps: [], post: { title: '', body: '', source: 'structured' } })
     expect(latestPayload(store, workKey).post).toMatchObject({ title: '旧标题', body: '旧正文' })
+  })
+
+  it('§9.23 已发布后 incoming post 即使非空（手交单号）也不覆盖已发布 post', () => {
+    const db = new DatabaseSync(':memory:')
+    const store = createWorkLogStoreCore(db)
+    const workKey = 'postgen:已发布不覆盖@2026-12-25T00:00:00.000Z'
+    const run = runOf(workKey)
+    markPostPublished(workKey)
+    setPersistedPostPublishedLookup(() => ({
+      status: 'sent' as const,
+      post: { title: '发帖库标题', body: '发帖库正文' }
+    }))
+    append(store, run, 1, {
+      steps: [], post: { title: '发帖库标题', body: '发帖库正文', source: 'structured' },
+      delivery: { state: 'sent', channel: 'phone', at: '2026-12-25T02:32:02.534Z' }
+    })
+    append(store, run, 2, {
+      steps: [],
+      post: { title: '已交（单号 postgen:已发布不覆盖@2026-12-25T00:00:00.000Z）。', body: '发帖库正文', source: 'legacy' },
+      delivery: { state: 'none', channel: 'phone', at: null }
+    })
+    const payload = latestPayload(store, workKey)
+    expect(payload.post).toMatchObject({ title: '发帖库标题', body: '发帖库正文' })
+    expect(payload.delivery).toMatchObject({ state: 'sent' })
   })
 
   it('最新版没有 post、发帖库持久已发布带 post → 补回发帖库成品；最新版已 sent 的 delivery 不被空值覆盖', () => {

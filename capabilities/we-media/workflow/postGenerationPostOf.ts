@@ -12,7 +12,7 @@
  * 不迁移；`source` 写清这一份是 structured 还是 legacy。
  */
 import { parsedDeliveryFieldsOf } from '../contracts/postGenerationDeliveryFields'
-import { postOf } from '../contracts/postGenerationPost'
+import { postOf, postTitleOf, titleOfReviewStep } from '../contracts/postGenerationPost'
 
 type StepLike = Readonly<{ name: string; data: string; fields?: Readonly<Record<string, unknown>> }>
 
@@ -37,8 +37,8 @@ const parsedFieldOf = (step: StepLike | undefined, key: string): string => {
   return typeof parsed === 'string' ? parsed.trim() : ''
 }
 
-/** 结构化标题：去掉首尾 `【标题】` 与空白（技能要求成品行带标记时也能取干净）。 */
-const titleTextOf = (value: string): string => value.replace(/^【标题】\s*/u, '').replace(/\s*【标题】$/u, '').trim()
+/** 结构化标题：去掉首尾 `【标题】`、空白与把交接话当标题的情况（技能要求成品行带标记时也能取干净）。 */
+const titleTextOf = (value: string): string => postTitleOf(value) ?? ''
 
 export function postSnapshotOfRunStepsOf(steps: readonly StepLike[]): PostSnapshot {
   const draftStep = stepNamedOf(steps, '正文')
@@ -46,11 +46,13 @@ export function postSnapshotOfRunStepsOf(steps: readonly StepLike[]): PostSnapsh
   const reviewStep = stepNamedOf(steps, '审标题')
   const structuredBody = textFieldOf(draftStep, '正文')
   const parsedBody = structuredBody === '' ? parsedFieldOf(draftStep, '正文') : ''
-  const titleFromFields = titleTextOf(textFieldOf(reviewStep, 'title')) || titleTextOf(textFieldOf(titleStep, 'title'))
-  // 字段丢了就按同一张表从原文回读（标题那一棒首行就是成品行）；仍取不到才走旧解析。
-  const structuredTitle = titleFromFields
-    || titleTextOf(parsedFieldOf(reviewStep, 'title'))
-    || titleTextOf(parsedFieldOf(titleStep, 'title'))
+  // §9.28 标题来源优先级：审标题 fields → 审标题原文最终标题 → 标题 fields → 标题原文首行/选择；全部过 postTitleOf。
+  const reviewFieldTitle = titleTextOf(textFieldOf(reviewStep, 'title'))
+  const reviewRawTitle = reviewStep === undefined ? '' : titleTextOf(titleOfReviewStep(reviewStep.data, { allowCandidateFallback: false }))
+  const titleFieldTitle = titleTextOf(textFieldOf(titleStep, 'title'))
+  const titleRawTitle = titleStep === undefined ? '' : titleTextOf(titleOfReviewStep(titleStep.data, { allowCandidateFallback: false }))
+  const titleFromFields = reviewFieldTitle || titleFieldTitle
+  const structuredTitle = reviewFieldTitle || reviewRawTitle || titleFieldTitle || titleRawTitle
   // 旧解析只作回落：没有正文步时连它也不用（不许拿标题棒原文当稿子）。
   // 旧记录里审稿那一步可能还叫「审稿」（2026-12-13 之前）：legacy 回落时一并认。
   const legacyReview = reviewStep?.data ?? stepNamedOf(steps, '审稿')?.data ?? ''
@@ -63,9 +65,10 @@ export function postSnapshotOfRunStepsOf(steps: readonly StepLike[]): PostSnapsh
   const usedLegacyBody = structuredBody === ''
   const hasTitleStep = titleStep !== undefined || reviewStep !== undefined || legacyReview !== ''
   // 正文是结构化的、标题却没有标题步可回读 → 标题给空串（不许切正文首行充当标题）。
+  const legacyTitle = titleTextOf(legacy?.title ?? '')
   const title = structuredTitle !== ''
     ? structuredTitle
-    : hasTitleStep ? (legacy?.title ?? '') : ''
+    : hasTitleStep ? legacyTitle : ''
   // 正文或标题任一来自原文回读/旧解析＝legacy；全从结构化字段来＝structured。
   const titleFromContent = title !== '' && titleFromFields === ''
   const source: PostSnapshot['source'] = usedLegacyBody || titleFromContent ? 'legacy' : 'structured'

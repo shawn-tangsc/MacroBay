@@ -114,6 +114,19 @@ export type TitleOptions = Readonly<{
 /** 一行里出现「候选N」：那是候选表／候选块，不是成品句。 */
 const LOOKS_LIKE_CANDIDATES = /候选\s*[1-9１-９一二三四五六七八九]/u
 
+/** §9.28 单项标题校验：只拒收交接话/占位格式（不判标题好坏）；有效返回标题，无效 undefined。 */
+export function postTitleOf(raw: string | null | undefined): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const cleaned = raw.replace(/^【标题】\s*/u, '').replace(/\s*【标题】$/u, '').trim()
+  if (cleaned === '') return undefined
+  if (/^(?:已交|已提交|单号)(?:$|[：:（(\s])/u.test(cleaned)) return undefined
+  if (cleaned.includes('单号 postgen:')) return undefined
+  if (/^postgen:/u.test(cleaned)) return undefined
+  if (/^[（(][^（）()]*[）)]$/u.test(cleaned)) return undefined
+  return cleaned
+}
+const cleanPostTitleOf = (value: string): string => postTitleOf(value) ?? ''
+
 export function titleOfReviewStep(text: string, options: TitleOptions = {}): string {
   const cleaned = plainPostText(text)
   const lines = cleaned.split('\n').map((line) => line.trim())
@@ -131,15 +144,26 @@ export function titleOfReviewStep(text: string, options: TitleOptions = {}): str
     const value = (matched[2] ?? '').replace(/[（(]\s*情绪\s*[：:].*?[）)]\s*$/u, '').trim()
     if (key !== '' && value !== '' && !candidates.has(key)) candidates.set(key, value)
   }
+  // 审标题原文里点名的最终标题（2026-12-25：如「标题我审的是选定的那句「…」」）；「审标题：」抬头不算。
+  for (const trimmed of lines) {
+    if (/^审标题\s*[：:]/u.test(trimmed)) continue
+    const quoted = /标题[^「\n]*「([^」\n]+)」/u.exec(trimmed)
+    if (quoted === null) continue
+    const value = cleanPostTitleOf(quoted[1] ?? '')
+    if (value !== '') return value
+  }
   // ① 首行标记式交付：`【标题】<成品那句>`；成品另起一行也认（真机两种都出现过）。
   for (const [index, trimmed] of lines.entries()) {
     if (!trimmed.startsWith('【标题】')) continue
-    const value = trimmed.slice('【标题】'.length).trim()
+    const value = cleanPostTitleOf(trimmed.slice('【标题】'.length))
     if (value !== '' && !LOOKS_LIKE_CANDIDATES.test(value)) return value
     if (value === '') {
-      // 下一行非空、且不是候选行／情绪标注 → 那就是成品句。
+      // 下一行非空、且不是候选行／情绪标注／交接话 → 那就是成品句。
       const next = lines.slice(index + 1).find((line) => line !== '')
-      if (next !== undefined && !LOOKS_LIKE_CANDIDATES.test(next) && !/^[（(]情绪/u.test(next)) return next
+      if (next !== undefined && !LOOKS_LIKE_CANDIDATES.test(next) && !/^[（(]情绪/u.test(next)) {
+        const cleanedNext = cleanPostTitleOf(next)
+        if (cleanedNext !== '') return cleanedNext
+      }
     }
   }
   // ② 「标题：」行（旧写法，行内任意位置）。**「审标题：」不算**：那是审稿那一棒的抬头，
@@ -148,7 +172,7 @@ export function titleOfReviewStep(text: string, options: TitleOptions = {}): str
   for (const trimmed of lines) {
     const matched = /(?:^|[^一-龥])标题\s*[：:]\s*(.+)$/u.exec(trimmed)
     if (matched === null) continue
-    const value = (matched[1] ?? '').trim()
+    const value = cleanPostTitleOf(matched[1] ?? '')
     if (value !== '') return value
   }
   // ③ 三候选里自选：`选定：<哪条>`；写候选号（含「我选的是**候选2**」）就取那一条的句子。

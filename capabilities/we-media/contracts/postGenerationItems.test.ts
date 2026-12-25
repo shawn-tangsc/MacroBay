@@ -157,6 +157,9 @@ describe('初判 / 复核 / 开工卡关键项（2026-12-13 九步流程）', ()
     expect(recheckVerdictOf('复核：不过：改第 4 项，读数没有参与成本')).toBe('reject')
     expect(recheckVerdictOf('复核：改第 2 段')).toBe('reject')
     expect(recheckVerdictOf('看过了')).toBe('unknown')
+    expect(recheckVerdictOf('审卡已过')).toBe('pass')
+    expect(recheckVerdictOf('审卡已过。')).toBe('pass')
+    expect(recheckVerdictOf('审卡还不过')).toBe('reject')
   })
 
   it('开工卡 12 键全在：没交的 null；关键项缺列出、心情不算缺', () => {

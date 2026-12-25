@@ -66,6 +66,25 @@ export const REVIEW_REVISION_WORDS: readonly string[] = Object.freeze(['不过',
  * 现在额外认「打头那个词」：按词表**最长匹配优先**（「不过」不能被「过」抢走），
  * 且后面必须紧跟分隔（空白／标点／括注／结尾）——「过程太长」不算「过」。
  */
+/** 自然说法的审稿结论（§9.28）：只看第一行/首句；驳回/通过都命中或都无/带假设否定疑问不猜。 */
+export function naturalReviewVerdictOf(text: string): 'pass' | 'reject' | undefined {
+  const cleaned = text.replace(/\*\*/gu, '').trim()
+  const firstLine = cleaned.split('\n').map((line) => line.trim()).find((line) => line !== '') ?? ''
+  if (firstLine === '') return undefined
+  const sentence = firstLine.split(/[。！？!?]/u)[0]?.trim() ?? firstLine
+  const subject = '(?:审卡与大纲|审卡|审正文|审标题|审稿|正文|大纲|复核|稿子|内容|标题)'
+  const reject = new RegExp(`(?:不过|不通过|没通过|未通过|退回|打回|重写|要改|改第\s*\d+\s*(?:处|项|段)?)`, 'u')
+  const pass = new RegExp(`(?:^|[，,。！!；;\s：:]|${subject})${subject}?(?:已经|已|都|也)?(?:[:：]\s*)?(?:过(?:了)?|审过|通过(?:了)?|没问题|可以发)(?=$|[，,。！!；;\s])`, 'u')
+  const uncertain = /(?:如果|要是|假设|是否|能不能|可不可以|还没|尚未|未过|未通过|但|不过|还要|还需|要改)/u
+  const r = reject.test(sentence)
+  const p = pass.test(sentence)
+  if (r && p) return undefined
+  if (r) return 'reject'
+  if (uncertain.test(sentence)) return undefined
+  if (p) return 'pass'
+  return undefined
+}
+
 export function reviewWordOf(value: string): string | undefined {
   const bare = value.replace(/\s*[（(][^（）()]*[）)]\s*$/u, '').trim()
   if ((REVIEW_VERDICTS as readonly string[]).includes(bare)) return bare
@@ -174,7 +193,7 @@ export function recheckVerdictOf(text: string): RecheckVerdict {
   if (value === '') return 'unknown'
   if (/^(不过|退回|改|重写|打回)/u.test(value)) return 'reject'
   if (/^(过|通过|可以)/u.test(value)) return 'pass'
-  return 'unknown'
+  return naturalReviewVerdictOf(text) ?? 'unknown'
 }
 
 /** 开工卡 15 项：键全在，没交的存 null（详情画「未记录」，不拿正文反推）。 */
