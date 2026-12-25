@@ -1,4 +1,5 @@
 import type {
+  NotificationAction,
   NotificationSubmitOutcome,
   NotificationSubmitRequest
 } from '@platform/notifications/contracts/notificationContracts'
@@ -15,7 +16,11 @@ import type {
   BloggerGrowthPushRow,
   BloggerMetricsStore
 } from '../store/bloggerMetricsStore'
-import { bloggerHighGrowthRendered } from './bloggerHighGrowthCopy'
+import {
+  bloggerHighGrowthActions,
+  bloggerHighGrowthRendered,
+  bloggerPostExcerptOf
+} from './bloggerHighGrowthCopy'
 
 export type BloggerHighGrowthLog = (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) => void
 
@@ -24,6 +29,8 @@ export type BloggerHighGrowthSources = Readonly<{
   metricsStore: () => BloggerMetricsStore | undefined
   visibility: () => BloggerValueVisibility
   submitNotification?: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
+  /** 当前 raw 博主帖正文/URL（摘要与看原帖动作用）；raw 不在/不可读返回 undefined。 */
+  readRawBloggerPost?: (postId: string) => Readonly<{ text: string; textState: 'available' | 'unreadable'; url: string }> | undefined
   log?: BloggerHighGrowthLog
 }>
 
@@ -63,6 +70,7 @@ async function submitPhone(
   row: BloggerGrowthPushRow,
   postId: string,
   rendered: NonNullable<NotificationSubmitRequest['rendered']>,
+  actions: readonly NotificationAction[],
   now: string
 ): Promise<SubmitOutcome> {
   const log = sources.log ?? (() => undefined)
@@ -78,7 +86,7 @@ async function submitPhone(
       eventTypeId: INTELLIGENCE_NOTIFICATION_EVENT_IDS.xBloggersHighGrowth,
       dedupeVars: { builder: 'template', vars: { postId } },
       rendered,
-      actions: [],
+      actions,
       occurredAt: now
     })
     if (outcome.kind === 'accepted' || outcome.kind === 'merged') {
@@ -105,6 +113,21 @@ async function submitPhone(
       postKey: row.postKey, channel: 'phone', attempts, terminal, reason: errorMessage(error)
     })
     return { phoneSent: 0, phonePending: terminal ? 0 : 1, phoneFailed: terminal ? 1 : 0 }
+  }
+}
+
+function parseActionsJson(raw: string | undefined, log: (message: string, fields: Readonly<Record<string, unknown>>) => void, postKey: string): readonly NotificationAction[] {
+  if (raw === undefined) return []
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (!Array.isArray(parsed)) {
+      log('Blogger high-growth actions_json malformed', { postKey, reason: 'not-array' })
+      return []
+    }
+    return parsed as NotificationAction[]
+  } catch {
+    log('Blogger high-growth actions_json malformed', { postKey, reason: 'invalid-json' })
+    return []
   }
 }
 
@@ -148,7 +171,8 @@ export async function runBloggerHighGrowth(sources: BloggerHighGrowthSources): P
       result.phoneFailed += 1
       continue
     }
-    const outcome = await submitPhone(sources, store, row, latest.postId, rendered, now)
+    const actions = parseActionsJson(row.actionsJson, (message, fields) => log('warn', message, fields), row.postKey)
+    const outcome = await submitPhone(sources, store, row, latest.postId, rendered, actions, now)
     result.phoneSent += outcome.phoneSent
     result.phonePending += outcome.phonePending
     result.phoneFailed += outcome.phoneFailed
@@ -210,17 +234,25 @@ export async function runBloggerHighGrowth(sources: BloggerHighGrowthSources): P
         }
         continue
       }
-      const rendered = bloggerHighGrowthRendered(latest.handle, speed.speedPerHour)
+      const raw = sources.readRawBloggerPost?.(latest.postId)
+      const excerpt = raw !== undefined && raw.textState === 'available' ? bloggerPostExcerptOf(raw.text) : undefined
+      if (raw !== undefined && raw.url !== latest.url) {
+        log('warn', 'Blogger high-growth raw/latest url mismatch', {
+          postKey: latest.postKey, rawUrl: raw.url, latestUrl: latest.url
+        })
+      }
+      const actions = bloggerHighGrowthActions(raw?.url ?? latest.url)
+      const rendered = bloggerHighGrowthRendered(latest.handle, speed.speedPerHour, excerpt)
       const claimed = store.claimGrowthPush({
         postKey: latest.postKey, channel, state: 'pending',
         speedPerHour: speed.speedPerHour, ageBand: band.ageBand, thresholdPerHour: band[channel],
         t0ObservedAt: speed.t0ObservedAt, t1ObservedAt: speed.t1ObservedAt,
-        renderedJson: JSON.stringify(rendered), now
+        renderedJson: JSON.stringify(rendered), actionsJson: JSON.stringify(actions), now
       })
       if (!claimed) continue
       const row = store.growthPushOf(latest.postKey, channel)
       if (row === undefined) continue
-      const outcome = await submitPhone(sources, store, row, latest.postId, rendered, now)
+      const outcome = await submitPhone(sources, store, row, latest.postId, rendered, actions, now)
       result.phoneSent += outcome.phoneSent
       result.phonePending += outcome.phonePending
       result.phoneFailed += outcome.phoneFailed

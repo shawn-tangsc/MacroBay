@@ -121,7 +121,8 @@ export const bloggerGrowthThresholds = Object.freeze({
   maxT1AgeMs: 25 * 60 * 1000,
   maxBaselineSlackMs: 10 * 60 * 1000,
   maxAttempts: 3,
-  jobIntervalMs: 5 * 60 * 1000
+  jobIntervalMs: 5 * 60 * 1000,
+  excerptMaxChars: 80
 })
 
 /** 判定时年龄 → 所属档（[0,30m)/[30m,60m)/[60m,120m)/[120m,240m)/[240m,360m]，6h 整点仍判）。 */
@@ -212,6 +213,8 @@ export type BloggerGrowthAlert = Readonly<{
   t0ObservedAt: string
   t1ObservedAt: string
   triggeredAt: string
+  /** 读口现从当前 raw 正文算的摘要；raw 不在/正文不可读/空时省略。 */
+  excerpt?: string
 }>
 
 export type BloggerGrowthAlertsQuery = Readonly<{

@@ -413,7 +413,8 @@ export {
 export { newsSentimentSignalReaders } from './news-sentiment/newsSentimentSignalReaders'
 export {
   INTELLIGENCE_NOTIFICATION_EVENT_IDS,
-  INTELLIGENCE_PRODUCT_ID
+  INTELLIGENCE_PRODUCT_ID,
+  OPEN_BLOGGER_POST_ACTION_KEY
 } from './contracts/intelligenceIdentity'
 
 /* ── 留底座的过渡转发（canonical 在 @capabilities/data-sources，G11 收口时收回） ──

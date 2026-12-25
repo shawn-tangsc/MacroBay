@@ -28,6 +28,7 @@ function sources(store: ReturnType<typeof createBloggerMetricsStore>, options: {
   now: string
   keep?: boolean
   submit?: (request: NotificationSubmitRequest) => Promise<never>
+  rawPost?: Readonly<{ text: string; textState: 'available' | 'unreadable'; url: string }>
 }) {
   const submit = vi.fn(options.submit ?? (async (request: NotificationSubmitRequest) => ({
     kind: 'accepted' as const, recordId: 'rec-1', levels: ['center', 'channel'] as const,
@@ -38,6 +39,7 @@ function sources(store: ReturnType<typeof createBloggerMetricsStore>, options: {
     metricsStore: () => store,
     visibility: () => visibility(options.keep ?? true),
     submitNotification: submit as never,
+    ...(options.rawPost === undefined ? {} : { readRawBloggerPost: () => options.rawPost }),
     log: vi.fn()
   }
   return { deps, submit }
@@ -56,9 +58,19 @@ describe('博主帖高增速提醒判定与手机通道', () => {
     expect(request).toMatchObject({
       eventTypeId: 'market-intelligence.x-bloggers.high-growth',
       dedupeVars: { builder: 'template', vars: { postId: '100' } },
-      actions: [],
+      actions: [{
+        id: 'open-blogger-post',
+        kind: 'open-external',
+        url: 'https://x.com/EmberCN/status/100',
+        labelRef: {
+          scope: 'product',
+          productId: 'market-intelligence',
+          key: 'notification.action.market-intelligence.open-blogger-post'
+        }
+      }],
       occurredAt: '2026-12-25T06:30:00.000Z'
     })
+    expect(store.growthPushOf('x-post:100', 'phone')?.actionsJson).toBe(JSON.stringify(request.actions))
     expect(request.rendered?.['zh-CN']).toEqual({
       title: '🐵 申猴 · 博主帖浏览增速提醒',
       body: '@EmberCN 的帖子浏览增速约 6,000 次/小时',
@@ -141,6 +153,43 @@ describe('博主帖高增速提醒判定与手机通道', () => {
     expect(store.growthPushOf('x-post:100', 'phone')).toMatchObject({ state: 'sent', attempts: 1, notificationRecordId: 'rec-2' })
     expect(flaky.submit).toHaveBeenCalledTimes(2)
     expect((flaky.submit.mock.calls[1]![0] as NotificationSubmitRequest).rendered?.['zh-CN']?.body).toBe(firstBody)
+    expect((flaky.submit.mock.calls[1]![0] as NotificationSubmitRequest).actions)
+      .toEqual((flaky.submit.mock.calls[0]![0] as NotificationSubmitRequest).actions)
+  })
+
+  it('手机成句含摘要与空行；重试复用同一摘要与同一动作不重算；旧 pending 无 actions_json 重试传 []', async () => {
+    const store = createBloggerMetricsStore(':memory:')
+    store.recordObservation(observation('2026-12-25T06:10:00.000Z', 0))
+    store.recordObservation(observation('2026-12-25T06:20:00.000Z', 1_000))
+    const rawText = 'EmberCN says the   new   ETF approval clears the way for options on spot ETH.'
+    const withRaw = sources(store, {
+      now: '2026-12-25T06:30:00.000Z',
+      rawPost: { text: rawText, textState: 'available', url: 'https://x.com/EmberCN/status/100' }
+    })
+    await runBloggerHighGrowth(withRaw.deps)
+    const request = withRaw.submit.mock.calls[0]![0] as NotificationSubmitRequest
+    expect(request.rendered?.['zh-CN']?.body).toBe(
+      '@EmberCN 的帖子浏览增速约 6,000 次/小时\n\nEmberCN says the new ETF approval clears the way for options on spot ETH.'
+    )
+    expect(request.rendered?.['en-US']?.body).toContain('\n\nEmberCN says the new ETF approval')
+    expect(request.rendered?.['zh-CN']?.body).not.toContain('https://x.com')
+    expect(request.actions).toHaveLength(1)
+
+    // 旧 pending 行（actions_json 缺失）：重试传 actions: []，rendered_json 原样不重算。
+    const legacy = createBloggerMetricsStore(':memory:')
+    legacy.recordObservation(observation('2026-12-24T20:10:00.000Z', 10, '2026-12-24T20:00:00.000Z'))
+    const legacyRendered = { 'zh-CN': { title: '旧标题', body: '旧句子', reason: '旧理由', reasonKind: 'internal' as const }, 'en-US': { title: 'Old', body: 'Old body', reason: 'Old reason', reasonKind: 'internal' as const } }
+    legacy.claimGrowthPush({
+      postKey: 'x-post:100', channel: 'phone', state: 'pending',
+      speedPerHour: 5_000, ageBand: '0-30m', thresholdPerHour: 1_500,
+      t0ObservedAt: '2026-12-24T20:05:00.000Z', t1ObservedAt: '2026-12-24T20:10:00.000Z',
+      renderedJson: JSON.stringify(legacyRendered), now: '2026-12-24T20:10:00.000Z'
+    })
+    const legacySources = sources(legacy, { now: '2026-12-24T20:20:00.000Z' })
+    await runBloggerHighGrowth(legacySources.deps)
+    const legacyRequest = legacySources.submit.mock.calls[0]![0] as NotificationSubmitRequest
+    expect(legacyRequest.rendered).toEqual(legacyRendered)
+    expect(legacyRequest.actions).toEqual([])
   })
 
   it('pending 手机行超过 6h 置 failed(expired-6h) 不补推', async () => {

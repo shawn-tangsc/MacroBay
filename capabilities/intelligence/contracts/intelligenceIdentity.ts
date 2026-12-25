@@ -16,3 +16,6 @@ export const INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
   /** 博主帖浏览增速高提醒（手机通道；推巳蛇是内部唤醒，不走通知事件）。 */
   xBloggersHighGrowth: `${INTELLIGENCE_PRODUCT_ID}.x-bloggers.high-growth`
 } as const)
+
+/** 手机高增速提醒的「看原帖」动作标签键（产品通知动作表登记；与产品常量逐字一致）。 */
+export const OPEN_BLOGGER_POST_ACTION_KEY = `notification.action.${INTELLIGENCE_PRODUCT_ID}.open-blogger-post`

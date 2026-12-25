@@ -7,6 +7,7 @@ import { createJobRuntime } from '@platform/jobs'
 
 import { configureIntelligenceRuntime, configuredIntelligenceSelfRuntime } from '../analysis/intelligenceRuntime'
 import { intelligenceReadPorts } from './intelligenceReadPorts'
+import { xBloggerRawRecordOf, type XBloggerPost } from '../x-bloggers/xBloggersParser'
 
 const NOW = '2026-12-25T00:00:00.000Z'
 const POSTED = '2026-12-24T21:00:00.000Z'
@@ -98,8 +99,16 @@ describe('queryBloggerPostMetrics 只读读口', () => {
 
   it('readBloggerGrowthAlerts returns triggered we-media rows with identity/trigger fields; unavailable when unwired', async () => {
     configure()
-    const store = configuredIntelligenceSelfRuntime()!.bloggerMetricsStore!
+    const self = configuredIntelligenceSelfRuntime()!
+    const store = self.bloggerMetricsStore!
     store.recordObservation(observe('2026-12-24T21:10:00.000Z', 100))
+    const rawPost: XBloggerPost = {
+      id: '100', handle: 'EmberCN', postedAt: POSTED, url: 'https://x.com/EmberCN/status/100',
+      text: 'EmberCN 的新帖正文：  这篇帖子讲了 ETF 期权获批与市场影响。', mediaCount: 1
+    }
+    self.rawRecordStore.appendRawRecord(xBloggerRawRecordOf({
+      config: { sourceId: 'x-bloggers' } as never, runId: 'run-1', post: rawPost
+    }))
     store.claimGrowthPush({
       postKey: 'x-post:100', channel: 'we-media', state: 'triggered',
       speedPerHour: 3_000, ageBand: '1-2h', thresholdPerHour: 3_000,
@@ -113,7 +122,8 @@ describe('queryBloggerPostMetrics 只读读口', () => {
         url: 'https://x.com/EmberCN/status/100', postedAt: POSTED,
         speedPerHour: 3_000, ageBand: '1-2h', thresholdPerHour: 3_000,
         t0ObservedAt: '2026-12-24T21:10:00.000Z', t1ObservedAt: '2026-12-24T21:40:00.000Z',
-        triggeredAt: NOW
+        triggeredAt: NOW,
+        excerpt: 'EmberCN 的新帖正文： 这篇帖子讲了 ETF 期权获批与市场影响。'
       }]
     })
     await expect(intelligenceReadPorts.readBloggerGrowthAlerts({ channel: 'phone' }))

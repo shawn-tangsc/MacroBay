@@ -44,6 +44,9 @@ import { readHotTopicBoardAt, readWorthyTopicsAt } from '../square-hot-topics/sq
 import { createNewsSentimentRetentionTarget } from '../news-sentiment/newsSentimentRetention'
 import { createMonkeyHandoffRetentionTarget } from '../store/monkeyHandoffStore'
 import { createBloggerMetricsRetentionTarget } from '../store/bloggerMetricsStore'
+import { bloggerPostExcerptOf } from '../blogger-growth/bloggerHighGrowthCopy'
+import { bloggerRawPostOf } from '../x-bloggers/bloggerRawPost'
+import { xBloggerDedupeKey } from '../x-bloggers/xBloggersParser'
 import {
   bloggerMetricsPolicy,
   bloggerMetricsPostKey,
@@ -262,12 +265,23 @@ async function queryBloggerPostMetricsImpl(input: BloggerPostMetricsQuery): Prom
 }
 
 async function readBloggerGrowthAlertsImpl(input: BloggerGrowthAlertsQuery): Promise<BloggerGrowthAlertsResult> {
-  const store = configuredIntelligenceSelfRuntime()?.bloggerMetricsStore
+  const self = configuredIntelligenceSelfRuntime()
+  const store = self?.bloggerMetricsStore
   if (store === undefined) return { state: 'unavailable', reason: 'blogger-metrics-store-unavailable' }
   try {
     const alerts = store.listTriggeredGrowthAlerts({
       channel: input.channel,
       ...(input.since === undefined ? {} : { since: input.since })
+    }).map((alert) => {
+      try {
+        const record = self?.rawRecordStore.findBySourceDedupeKey('x-bloggers', xBloggerDedupeKey(alert.postId))
+        if (record === undefined) return alert
+        const post = bloggerRawPostOf(record, (entry) => self!.rawRecordStore.readPayloadBody(entry))
+        const excerpt = post?.textState === 'available' ? bloggerPostExcerptOf(post.text) : undefined
+        return excerpt === undefined ? alert : { ...alert, excerpt }
+      } catch {
+        return alert
+      }
     })
     return { state: 'available', alerts, asOf: new Date().toISOString() }
   } catch (error) {

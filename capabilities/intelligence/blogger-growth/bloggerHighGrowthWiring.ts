@@ -5,6 +5,8 @@ import type { IntelligenceSelfRuntime } from '../application/intelligenceSelfRun
 import { createBloggerValueVisibility } from '../blogger-value/bloggerValueVisibility'
 import { bloggerGrowthThresholds } from '../contracts/bloggerMetrics'
 import { INTELLIGENCE_BLOGGER_GROWTH_JOB } from '../jobs/jobIds'
+import { xBloggerDedupeKey } from '../x-bloggers/xBloggersParser'
+import { bloggerRawPostOf } from '../x-bloggers/bloggerRawPost'
 import { runBloggerHighGrowth, type BloggerHighGrowthRunResult } from './bloggerHighGrowthJob'
 
 export function registerBloggerHighGrowthRuntime(input: Readonly<{
@@ -27,6 +29,18 @@ export function registerBloggerHighGrowthRuntime(input: Readonly<{
       })
     },
     ...(input.ports.notifications === undefined ? {} : { submitNotification: input.ports.notifications.submit }),
+    readRawBloggerPost: (postId) => {
+      const self = input.self()
+      if (self === undefined) return undefined
+      try {
+        const record = self.rawRecordStore.findBySourceDedupeKey('x-bloggers', xBloggerDedupeKey(postId))
+        if (record === undefined) return undefined
+        const post = bloggerRawPostOf(record, (entry) => self.rawRecordStore.readPayloadBody(entry))
+        return post === undefined ? undefined : { text: post.text, textState: post.textState, url: post.url }
+      } catch {
+        return undefined
+      }
+    },
     log
   })
 

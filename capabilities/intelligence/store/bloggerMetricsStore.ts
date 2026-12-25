@@ -16,7 +16,7 @@ import {
 } from '../contracts/bloggerMetrics'
 import type { BloggerPostMetrics } from '../contracts/bloggerPosts'
 
-export const BLOGGER_METRICS_SCHEMA_VERSION = 1
+export const BLOGGER_METRICS_SCHEMA_VERSION = 2
 export const BLOGGER_METRICS_FILE_NAME = 'intelligence-blogger-metrics.sqlite'
 
 const METRIC_KEYS = ['views', 'replies', 'reposts', 'likes', 'bookmarks', 'quotes'] as const
@@ -92,6 +92,7 @@ export type BloggerGrowthPushRow = Readonly<{
   t0ObservedAt: string
   t1ObservedAt: string
   renderedJson?: string
+  actionsJson?: string
   notificationRecordId?: string
   lastError?: string
   createdAt: string
@@ -112,6 +113,7 @@ function growthPushOfRow(row: Record<string, unknown>): BloggerGrowthPushRow {
     t0ObservedAt: String(row.t0_observed_at),
     t1ObservedAt: String(row.t1_observed_at),
     ...(stringOrUndefined(row.rendered_json) === undefined ? {} : { renderedJson: String(row.rendered_json) }),
+    ...(stringOrUndefined(row.actions_json) === undefined ? {} : { actionsJson: String(row.actions_json) }),
     ...(stringOrUndefined(row.notification_record_id) === undefined ? {} : { notificationRecordId: String(row.notification_record_id) }),
     ...(stringOrUndefined(row.last_error) === undefined ? {} : { lastError: String(row.last_error) }),
     createdAt: String(row.created_at),
@@ -136,6 +138,7 @@ export type BloggerMetricsStore = Readonly<{
     t0ObservedAt: string
     t1ObservedAt: string
     renderedJson?: string
+    actionsJson?: string
     now: string
   }>) => boolean
   updateGrowthPush: (input: Readonly<{
@@ -144,6 +147,7 @@ export type BloggerMetricsStore = Readonly<{
     state: BloggerGrowthPushState
     attempts: number
     renderedJson?: string
+    actionsJson?: string
     notificationRecordId?: string
     lastError?: string
     updatedAt: string
@@ -168,6 +172,13 @@ export function createBloggerMetricsStore(filePath: string): BloggerMetricsStore
   if (currentVersion > BLOGGER_METRICS_SCHEMA_VERSION) {
     db.close()
     throw new Error(`Blogger metrics storage version ${currentVersion} is newer than supported ${BLOGGER_METRICS_SCHEMA_VERSION}.`)
+  }
+  const preexistingGrowthPush = db.prepare("select name from sqlite_master where type = 'table' and name = 'blogger_post_growth_push'").get() as { name?: string } | undefined
+  if (preexistingGrowthPush !== undefined) {
+    const columns = db.prepare('pragma table_info(blogger_post_growth_push)').all() as Array<{ name?: string }>
+    if (!columns.some((column) => column.name === 'actions_json')) {
+      db.exec('alter table blogger_post_growth_push add column actions_json text;')
+    }
   }
   db.exec(`
     create table if not exists blogger_post_metric_sample (
@@ -216,6 +227,7 @@ export function createBloggerMetricsStore(filePath: string): BloggerMetricsStore
       t0_observed_at         text not null,
       t1_observed_at         text not null,
       rendered_json          text,
+      actions_json           text,
       notification_record_id text,
       last_error             text,
       created_at             text not null,
@@ -248,12 +260,13 @@ export function createBloggerMetricsStore(filePath: string): BloggerMetricsStore
   const insertGrowthPush = db.prepare(`
     insert or ignore into blogger_post_growth_push (
       post_key, channel, state, attempts, speed_per_hour, age_band, threshold_per_hour,
-      t0_observed_at, t1_observed_at, rendered_json, created_at, updated_at
-    ) values (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)
+      t0_observed_at, t1_observed_at, rendered_json, actions_json, created_at, updated_at
+    ) values (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
   const updateGrowthPushStmt = db.prepare(`
     update blogger_post_growth_push set
       state = ?, attempts = ?, rendered_json = coalesce(?, rendered_json),
+      actions_json = coalesce(?, actions_json),
       notification_record_id = coalesce(?, notification_record_id), last_error = ?, updated_at = ?
     where post_key = ? and channel = ?
   `)
@@ -339,13 +352,13 @@ export function createBloggerMetricsStore(filePath: string): BloggerMetricsStore
     claimGrowthPush(input) {
       const result = insertGrowthPush.run(
         input.postKey, input.channel, input.state, input.speedPerHour, input.ageBand, input.thresholdPerHour,
-        input.t0ObservedAt, input.t1ObservedAt, input.renderedJson ?? null, input.now, input.now
+        input.t0ObservedAt, input.t1ObservedAt, input.renderedJson ?? null, input.actionsJson ?? null, input.now, input.now
       )
       return Number(result.changes) > 0
     },
     updateGrowthPush(input) {
       updateGrowthPushStmt.run(
-        input.state, input.attempts, input.renderedJson ?? null, input.notificationRecordId ?? null,
+        input.state, input.attempts, input.renderedJson ?? null, input.actionsJson ?? null, input.notificationRecordId ?? null,
         input.lastError ?? null, input.updatedAt, input.postKey, input.channel
       )
     },
