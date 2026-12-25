@@ -212,3 +212,32 @@ describe('MCP 服务端：连接观察点（给旁路用具名诊断）', () => 
     expect(JSON.stringify(events)).not.toContain(token)
   })
 })
+
+describe('MCP 服务端：调用方标识请求头', () => {
+  it('x-macrobay-caller 原样交给工具上下文；没带就是 undefined', async () => {
+    const seen: Array<string | undefined> = []
+    const token = randomBytes(16).toString('hex')
+    handle = await createMcpHttpServer({
+      serverInfo: { name: 'macrobay-intelligence', version: '0.0.1' },
+      tools: [{
+        name: 'echo_caller',
+        description: 'echo',
+        inputSchema: { type: 'object', properties: {} },
+        call: async (_input, context) => {
+          seen.push(context?.caller)
+          return { content: [{ type: 'text', text: '{}' }] }
+        }
+      }],
+      token
+    })
+
+    await fetch(handle.url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, 'x-macrobay-caller': 'zodiac-monkey' },
+      body: rpcBody('tools/call', 1, { name: 'echo_caller', arguments: {} })
+    })
+    await post(token, rpcBody('tools/call', 2, { name: 'echo_caller', arguments: {} }))
+
+    expect(seen).toEqual(['zodiac-monkey', undefined])
+  })
+})

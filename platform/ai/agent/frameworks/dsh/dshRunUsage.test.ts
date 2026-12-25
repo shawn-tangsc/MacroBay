@@ -5,7 +5,7 @@ import { zstdCompressSync } from 'node:zlib'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { readDshRunUsages, readDshSessionUsage } from './dshRunUsage'
+import { readDshRunUsages, readDshSessionPendingToolCalls, readDshSessionUsage } from './dshRunUsage'
 
 /** 每一行一个 zstd 帧：DSH 的会话文件就是多帧拼接，Node 一次只解第一帧。 */
 function writeSession(home: string, sessionId: string, events: readonly unknown[]): string {
@@ -168,5 +168,33 @@ describe('按会话汇总整段任务的用量（群房间）', () => {
     const noUsage = homeOf()
     writeSession(noUsage, 'room-none', [{ type: 'assistant/message', data: { turn: 1, step: 1 } }])
     expect(readDshSessionUsage('room-none', { dshHome: noUsage, now: Date.now() })).toBeUndefined()
+  })
+})
+
+describe('按会话读「还没拿到结果的 tool/call」', () => {
+  const toolCall = (callId: string, name: string, args: string) => ({
+    type: 'tool/call', data: { turn: 1, step: 1, callId, name, arguments: args }
+  })
+  const toolResult = (callId: string) => ({
+    type: 'tool/result', data: { turn: 1, step: 1, message: { role: 'tool', toolCallId: callId, source: { kind: 'tool', callId } } }
+  })
+
+  it('只返回还没出结果的调用；同名不同参的另一次调用也分开', () => {
+    const home = homeOf()
+    writeSession(home, 'session-monkey', [
+      toolCall('c1', 'mcp__macrobay__get_news', '{"q":1}'),
+      toolCall('c2', 'mcp__macrobay__get_news', '{"q":2}'),
+      toolResult('c1'),
+      toolCall('c3', 'mcp__macrobay__generate_post', '{"submittedBy":"祖师爷"}')
+    ])
+
+    expect(readDshSessionPendingToolCalls('session-monkey', { dshHome: home, now: Date.now() })).toEqual([
+      { callId: 'c2', name: 'mcp__macrobay__get_news', arguments: '{"q":2}' },
+      { callId: 'c3', name: 'mcp__macrobay__generate_post', arguments: '{"submittedBy":"祖师爷"}' }
+    ])
+  })
+
+  it('会话读不到返回 undefined（不拿空数组冒充「没有待完成调用」）', () => {
+    expect(readDshSessionPendingToolCalls('session-missing', { dshHome: homeOf(), now: Date.now() })).toBeUndefined()
   })
 })

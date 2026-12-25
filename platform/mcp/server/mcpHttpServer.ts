@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { timingSafeEqual } from 'node:crypto'
 
-import type { McpHttpServerEvent, McpServerInfo, McpServerTool, McpToolCallResult } from './mcpServerTypes'
+import type { McpHttpServerEvent, McpServerInfo, McpServerTool, McpToolCallContext, McpToolCallResult } from './mcpServerTypes'
 
 /**
  * 最小 MCP 服务端：JSON-RPC 2.0 over 回环 HTTP（streamable HTTP 的 `application/json` 应答形态）。
@@ -178,9 +178,13 @@ export async function createMcpHttpServer(options: McpHttpServerOptions): Promis
           json(res, 200, rpcError(id, -32602, `unknown-tool: ${name}`))
           return
         }
+        // 调用方标识只从请求头读：没有就是匿名共享连接，不猜调用者。
+        const callerHeader = req.headers['x-macrobay-caller']
+        const caller = (Array.isArray(callerHeader) ? callerHeader[0] : callerHeader)?.trim()
+        const callContext: McpToolCallContext | undefined = caller === undefined || caller === '' ? undefined : { caller }
         let result: McpToolCallResult
         try {
-          result = await tool.call(params.arguments)
+          result = await tool.call(params.arguments, callContext)
         } catch (error) {
           // fail-closed：工具抛错走 isError，不是「成功但空」。读不到就带原因码。
           const code = (error as { code?: unknown } | null)?.code

@@ -28,6 +28,8 @@ export {
 } from '../frameworks/dsh/dshNewsRunContext'
 export {
   beginAnalysisToolLedger,
+  bindAnalysisToolLedgerBot,
+  bindAnalysisToolLedgerSession,
   endAnalysisToolLedger
 } from '../frameworks/dsh/dshToolLedger'
 export { wrapToolWithAnalysisBudget } from '../frameworks/dsh/dshToolLedger'

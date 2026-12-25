@@ -36,6 +36,12 @@ export type AnalysisToolLedger = Readonly<{
   runId: string
   botId?: string
   budget: AnalysisToolBudget
+  /**
+   * 这次分析档允许的工具（产品侧按角色声明给；缺省＝不按名单收窄）。
+   * 名单外的 MCP 工具一律透传、不计数不拒绝——别的 bot 的写工具/候选工具不会因为
+   * 这条 run 在跑就被记进它的账。`ask_bot` 的子预算单列，即使名单没写也照样计数。
+   */
+  allowedTools?: readonly string[]
 }>
 
 export type { DshPendingToolCall }
@@ -164,6 +170,13 @@ function sessionHasPendingCall(pending: readonly DshPendingToolCall[] | undefine
   return sameName.length === 1
 }
 
+/** 名单给了就只认名单内的工具（`ask_bot` 子预算单列，始终认）。 */
+function toolInScope(ledger: AnalysisToolLedger, toolName: string): boolean {
+  if (ledger.allowedTools === undefined) return true
+  if (ledger.allowedTools.includes(toolName)) return true
+  return toolName === ASK_BOT
+}
+
 /**
  * 找出这次 MCP 调用属于哪条 run。
  * - 有调用方标识：只认登记了它的那条 run；没登记＝不属于任何预算 run（透传）；
@@ -179,10 +192,13 @@ function ledgerForCall(
   const caller = context?.caller?.trim() ?? ''
   if (caller !== '') {
     const runId = callerToRun.get(caller)
-    return runId === undefined ? undefined : active.get(runId)
+    const state = runId === undefined ? undefined : active.get(runId)
+    if (state === undefined) return undefined
+    return toolInScope(state.ledger, toolName) ? state : undefined
   }
   const matches: LedgerState[] = []
   for (const state of active.values()) {
+    if (!toolInScope(state.ledger, toolName)) continue
     if (state.sessions.size === 0) continue
     for (const sessionId of state.sessions) {
       if (sessionHasPendingCall(pendingCallsOf(sessionId), toolName, args)) {

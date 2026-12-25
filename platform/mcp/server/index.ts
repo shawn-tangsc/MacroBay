@@ -2,6 +2,7 @@ export type {
   McpHttpServerEvent,
   McpServerInfo,
   McpServerTool,
+  McpToolCallContext,
   McpToolCallResult,
   McpToolTextContent,
   McpToolImageContent,

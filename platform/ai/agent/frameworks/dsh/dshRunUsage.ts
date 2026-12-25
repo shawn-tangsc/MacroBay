@@ -47,12 +47,29 @@ export type DshSessionUsage = Readonly<{
   calls: number
 }>
 
+/** DSH 会话日志里已经发出、还没拿到结果的工具调用（`tool/call` 已记、`tool/result` 未记）。 */
+export type DshPendingToolCall = Readonly<{
+  callId: string
+  /** DSH 的公开工具名（MCP 工具是 `mcp__<serverName>__<rawName>`）。 */
+  name: string
+  /** 模型给的原始 JSON 字符串（未解析，便于与调用参数逐字对照）。 */
+  arguments: string
+}>
+
 const ZSTD_MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd])
 const DEFAULT_MAX_AGE_MS = 60 * 60 * 1000
 const DEFAULT_MAX_FILES = 32
 /** 群任务可跑到 60 分钟，收口后再写记录：按会话精确读时给足 24 小时窗口。 */
 const DEFAULT_SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000
 const CACHE_LIMIT = 16
+
+type PendingCache = Readonly<{
+  mtimeMs: number
+  size: number
+  pending: readonly DshPendingToolCall[]
+}>
+
+const pendingCache = new Map<string, PendingCache>()
 
 type ParsedCache = Readonly<{
   mtimeMs: number
@@ -109,6 +126,81 @@ export function readDshSessionUsage(
   const text = decodeSessionLog(file)
   if (text === undefined) return undefined
   return parseSessionUsage(text)
+}
+
+/**
+ * 读一个会话里**还没拿到结果**的 `tool/call`。
+ *
+ * 用途（2026-12-25 并发串账）：MCP 请求本身不带调用方身份，但 DSH 在真正执行工具**之前**
+ * 先把 `tool/call` 写进该会话的日志（`dsh-tools/src/batch.ts` 的 start），执行完才写
+ * `tool/result`。分析 run 在发起调用时已经知道自己用的是哪条会话，MCP 这一侧按
+ * 「这条会话里有没有同名同参的待完成调用」就能把调用归到该 run，而不是猜进程全局。
+ *
+ * 读不到文件/没有该会话返回 `undefined`（不是空数组）；文件里确实没有待完成调用返回 `[]`。
+ */
+export function readDshSessionPendingToolCalls(
+  sessionId: string,
+  options: DshRunUsageOptions = {}
+): readonly DshPendingToolCall[] | undefined {
+  const id = sessionId.trim()
+  if (id === '') return undefined
+  const home = options.dshHome ?? dshProcessAccess()?.dshHome
+  if (home === undefined || home === '') return undefined
+  const now = options.now ?? Date.now()
+  const since = now - (options.maxAgeMs ?? DEFAULT_SESSION_MAX_AGE_MS)
+  const file = sessionFileOf(home, id, since)
+  if (file === undefined) return undefined
+  let stat
+  try {
+    stat = statSync(file)
+  } catch {
+    return undefined
+  }
+  const hit = pendingCache.get(file)
+  if (hit !== undefined && hit.mtimeMs === stat.mtimeMs && hit.size === stat.size) return hit.pending
+  const text = decodeSessionLog(file)
+  if (text === undefined) return undefined
+  const pending = parsePendingToolCalls(text)
+  pendingCache.set(file, { mtimeMs: stat.mtimeMs, size: stat.size, pending })
+  if (pendingCache.size > CACHE_LIMIT) {
+    const oldest = pendingCache.keys().next().value
+    if (oldest !== undefined) pendingCache.delete(oldest)
+  }
+  return pending
+}
+
+/** 纯文本解析（用例可直接喂事件行）：`tool/call` 入账，`tool/result` 按 callId 销账。 */
+export function parsePendingToolCalls(text: string): readonly DshPendingToolCall[] {
+  const pending = new Map<string, DshPendingToolCall>()
+  for (const line of text.split('\n')) {
+    if (line.trim() === '') continue
+    let event: { type?: unknown; data?: Record<string, unknown> }
+    try {
+      event = JSON.parse(line) as typeof event
+    } catch {
+      continue
+    }
+    if (event.type === 'tool/call') {
+      const callId = event.data?.callId
+      const name = event.data?.name
+      const args = event.data?.arguments
+      if (typeof callId !== 'string' || typeof name !== 'string') continue
+      pending.set(callId, {
+        callId,
+        name,
+        arguments: typeof args === 'string' ? args : ''
+      })
+      continue
+    }
+    if (event.type === 'tool/result') {
+      const message = event.data?.message as { toolCallId?: unknown; source?: { callId?: unknown } } | undefined
+      const callId = typeof message?.toolCallId === 'string'
+        ? message.toolCallId
+        : (typeof message?.source?.callId === 'string' ? message.source.callId : undefined)
+      if (callId !== undefined) pending.delete(callId)
+    }
+  }
+  return [...pending.values()]
 }
 
 function sessionFileOf(home: string, sessionId: string, since: number): string | undefined {

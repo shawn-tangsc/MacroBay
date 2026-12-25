@@ -249,4 +249,30 @@ describe('工具预算按 run / 调用方会话隔离（2026-12-25 并发串账�
     expect(news.invocations).toHaveLength(3)
     expect(news.audit).toEqual([])
   })
+
+  it('按 allowedTools 收窄：名单外的写/候选工具透传不计数；ask_bot 子预算仍计数', async () => {
+    beginAnalysisToolLedger({
+      runId: 'run-a',
+      botId: MONKEY,
+      budget: { maxCalls: 10, askBotMax: 1, webMax: 1 },
+      allowedTools: ['get_news']
+    })
+    const news = harness('get_news')
+    const score = harness('score_post_candidates')
+    const ask = harness('ask_bot')
+
+    await news.wrapped.call({ q: 1 }, CALLER)
+    const other = await score.wrapped.call({}, CALLER)
+    expect(other.isError).toBeUndefined()
+    expect(score.invocations).toHaveLength(1)
+    expect(score.audit).toEqual([])
+
+    await ask.wrapped.call({ goal: 'a' }, CALLER)
+    const refusedAsk = await ask.wrapped.call({ goal: 'b' }, CALLER)
+    expect(refusedAsk.structuredContent).toMatchObject({ failureCode: 'tool-budget-ask-bot' })
+    // 名单内的 get_news 仍正常计数放行（ask_bot 被拒的那次不算调用）。
+    const again = await news.wrapped.call({ q: 2 }, CALLER)
+    expect(again.isError).toBeUndefined()
+    expect(news.invocations).toHaveLength(2)
+  })
 })

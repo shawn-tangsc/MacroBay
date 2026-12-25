@@ -4,7 +4,13 @@ import type { StructuredModelTaskRequest, StructuredModelTaskResult, SafeModelIn
 import { conversationLane } from '@platform/ai/conversation-lane/conversationLane'
 
 import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
-import { freshPartBeforeRunEnabled, startFreshPartBeforeTask } from '@platform/ai/agent/capabilities/runtime'
+import {
+  bindAnalysisToolLedgerBot,
+  bindAnalysisToolLedgerSession,
+  freshPartBeforeRunEnabled,
+  roleKeyOfDshBotId,
+  startFreshPartBeforeTask
+} from '@platform/ai/agent/capabilities/runtime'
 import { analysisRunStallPolicy } from '@platform/ai/analysis-run/run/staleness'
 
 /**
@@ -127,6 +133,18 @@ export function createAnalysisInvocation(deps: Readonly<{
    */
   const runKeyOf = (taskId: string): string => /^(.+?):q\d+(?::r)?$/.exec(taskId)?.[1] ?? taskId
 
+  /**
+   * 把这次调用真正在用的 bot / 会话绑到分析 run 的工具预算账上（2026-12-25）。
+   * 角色键优先（`zodiac-monkey` 这类，和 DSH 预设/花名册一致）；拿不到就用 botId。
+   * 换段失败/关闭时没有新 sessionId，只绑 botId、不绑会话——预算宁可少挡一次，也不串到别人。
+   */
+  const bindToolLedgerToCall = (taskId: string, runtime: AnalysisInvocationRuntime, sessionId: string | undefined): void => {
+    const runKey = runKeyOf(taskId)
+    const caller = roleKeyOfDshBotId(runtime.botId) ?? runtime.botId
+    bindAnalysisToolLedgerBot(runKey, caller)
+    if (sessionId !== undefined) bindAnalysisToolLedgerSession(runKey, sessionId)
+  }
+
   const logFreshPart = (fields: Record<string, unknown>, level: 'info' | 'warn' = 'info'): void => {
     const sink = analysisDiagnosticLog()
     if (sink === undefined) console.log(JSON.stringify({ marker: 'MI_DSH_FRESH_PART', ...fields }))
@@ -191,6 +209,7 @@ export function createAnalysisInvocation(deps: Readonly<{
     const runtime = await deps.resolveRuntime().catch(() => undefined)
     if (runtime === undefined) return { ok: false, errorCode: 'model-not-ready', trace: traceOf(request.taskId, startedAt, undefined) }
     const freshSessionId = await ensureFreshPartBeforeRun(request.taskId, runtime)
+    bindToolLedgerToCall(request.taskId, runtime, freshSessionId)
     let result
     try {
       result = await runtime.port.invoke({
@@ -257,6 +276,7 @@ export function createAnalysisInvocation(deps: Readonly<{
       const runtime = await deps.resolveRuntime().catch(() => undefined)
       if (runtime === undefined) return failure<TOutput>(request.taskId, startedAt, 'model-not-ready')
       const freshSessionId = await ensureFreshPartBeforeRun(request.taskId, runtime)
+      bindToolLedgerToCall(request.taskId, runtime, freshSessionId)
       const turn = (turns.get(request.taskId) ?? 0) + 1
       turns.set(request.taskId, turn)
       let result

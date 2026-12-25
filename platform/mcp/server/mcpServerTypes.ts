@@ -24,13 +24,22 @@ export type McpToolCallResult = {
   isError?: boolean
 }
 
+/**
+ * 一次工具调用的请求上下文（2026-12-25）：MCP 协议本身不带调用方身份，
+ * 调用方可在 HTTP 请求头 `x-macrobay-caller` 里带一个标识（角色键 / botId）。
+ * 没带就是共享连接上的匿名调用；平台不猜。
+ */
+export type McpToolCallContext = {
+  caller?: string
+}
+
 export type McpServerTool = {
   /** 工具名：业务名，全小写加下划线，不出现内部缩写。 */
   name: string
   description: string
   /** JSON Schema；直接转给调用方，由它约束模型输入。 */
   inputSchema: Record<string, unknown>
-  call: (input: unknown) => Promise<McpToolCallResult>
+  call: (input: unknown, context?: McpToolCallContext) => Promise<McpToolCallResult>
 }
 
 export type McpServerInfo = {
