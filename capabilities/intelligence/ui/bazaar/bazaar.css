@@ -257,6 +257,7 @@
 .mi-bazaar .panel-h h2{font-size:var(--bz-fs-13);font-weight:var(--bz-fw-650);letter-spacing:.02em;white-space:nowrap}
 .mi-bazaar .panel-h h2 span{color:var(--bz-muted);font-weight:var(--bz-fw-500);font-size:var(--bz-fs-11);margin-left:8px}
 .mi-bazaar .panel-h .meta{font-family:var(--bz-mono);font-size:var(--bz-fs-10);color:var(--bz-muted)}
+.mi-bazaar .blogger-panel .panel-h .meta{flex:none;margin-left:auto;white-space:nowrap;line-height:1.35}
 .mi-bazaar .news-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 
 .mi-bazaar .hot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px 10px 9px;overflow:auto}
@@ -343,7 +344,8 @@
 
 
 .mi-bazaar .detail-empty{height:100%;display:grid;place-items:center;color:var(--bz-muted);font-size:var(--bz-fs-13);padding:24px;text-align:center}
-.mi-bazaar .detail-body{padding:16px 16px 20px;overflow:auto;height:100%}
+.mi-bazaar .detail{display:flex;flex-direction:column;min-height:0;height:100%}
+.mi-bazaar .detail-body{padding:16px 16px 20px;flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
 .mi-bazaar .detail-body .kicker{font-family:var(--bz-mono);font-size:var(--bz-fs-10);color:var(--bz-cyan);margin-bottom:8px;letter-spacing:.04em}
 .mi-bazaar .detail-body h3{font-size:var(--bz-fs-16);line-height:1.45;font-weight:var(--bz-fw-700);margin-bottom:10px}
 .mi-bazaar .detail-body h3 .title-link{color:inherit;text-decoration:none;border-bottom:1px solid transparent;transition:color .15s,border-color .15s}
@@ -448,18 +450,18 @@
 @container (max-width:1240px){
   .mi-bazaar .main{
     grid-template-columns:380px minmax(0,1fr);
-    grid-template-rows:minmax(0,1fr) 620px;
+    grid-template-rows:auto calc(100cqh - 24px);
   }
   .mi-bazaar .stage-panel{height:auto;align-self:start}
-  .mi-bazaar .detail{grid-column:1 / -1;max-height:none;min-height:0;height:auto}
+  .mi-bazaar .detail{grid-column:1 / -1;max-height:none;min-height:0;height:100%}
 }
 /* 两列（641–1240 宽，任意高度）：顶行高度改由左舞台实际内容高度决定（舞台保持 3:4 场景上一版
    高度），中列靠 height:0 + min-height:100% 精确占满同一行、底边与左舞台齐平；中列剩余高度由原
-   flex 分摊给舆情流水与博主帖（内部滚动），热点 auto 不动，详情仍 620px。1080/1036×1920 也命中；
+   flex 分摊给舆情流水与博主帖（内部滚动），热点 auto 不动，详情行撑满可视高度。1080/1036×1920 也命中；
    1440/1280 三栏与 ≤640 单列不命中。 */
 @container (min-width:641px) and (max-width:1240px){
   .mi-bazaar .app{height:auto;min-height:100cqh;grid-template-rows:56px auto;align-content:start}
-  .mi-bazaar .main{height:auto;min-height:0;grid-template-rows:auto 620px}
+  .mi-bazaar .main{height:auto;min-height:0;grid-template-rows:auto calc(100cqh - 24px)}
   .mi-bazaar .mid{height:0;min-height:100%}
 }
 @container (max-height:940px){
@@ -475,7 +477,7 @@
   .mi-bazaar .top{height:56px}
   .mi-bazaar .main{
     grid-template-columns:minmax(0,1fr);
-    grid-template-rows:auto auto auto;
+    grid-template-rows:auto auto calc(100cqh - 24px);
     height:auto;min-height:0;align-items:start;
   }
   .mi-bazaar .stage-panel, .mi-bazaar .mid, .mi-bazaar .detail{grid-column:1}
@@ -485,8 +487,7 @@
   .mi-bazaar .hot-grid{min-height:0}
   .mi-bazaar .news-panel{flex:none;height:clamp(280px,46cqh,420px)}
   .mi-bazaar .blogger-panel{flex:none;height:clamp(260px,36cqh,340px)}
-  .mi-bazaar .detail{height:auto}
-  .mi-bazaar .detail-body{height:auto;max-height:none;overflow:visible}
+  .mi-bazaar .detail{grid-column:1;height:100%}
 }
 @container (max-width:520px){
   .mi-bazaar .top{flex-wrap:wrap;height:auto;padding:10px 12px;gap:8px}

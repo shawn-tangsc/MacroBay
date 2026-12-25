@@ -151,7 +151,11 @@ export const bazaarText = {
       mediaOpen: '打开原帖',
       mediaGifBadge: '动图',
       mediaImageUnavailable: '图片没有读出来',
-      mediaCoverUnavailable: '封面没有读出来'
+      mediaCoverUnavailable: '封面没有读出来',
+      collectionSuccess: '采集成功 {time}',
+      collectionFailed: '采集失败 {time}',
+      collectionNone: '尚未采集',
+      collectionUnreadable: '采集状态没有读出来'
     },
     time: {
       daySep: '{month} 月 {day} 日'
@@ -357,7 +361,11 @@ export const bazaarText = {
       mediaOpen: 'Open original post',
       mediaGifBadge: 'GIF',
       mediaImageUnavailable: 'Image could not be read',
-      mediaCoverUnavailable: 'Cover could not be read'
+      mediaCoverUnavailable: 'Cover could not be read',
+      collectionSuccess: 'Collection succeeded {time}',
+      collectionFailed: 'Collection failed {time}',
+      collectionNone: 'Not collected yet',
+      collectionUnreadable: 'Collection status could not be read'
     },
     time: {
       daySep: '{month}/{day}'

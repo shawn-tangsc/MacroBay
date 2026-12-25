@@ -239,7 +239,7 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     }
   })
 
-  it('断点：≤1240 两列 380px + 舞台 height:auto + 详情落底 620px；641–1240 任意高度中列与舞台同行同高（1080×1920 也命中）；>1240 三栏 420px 不动', () => {
+  it('断点：≤1240 两列 380px + 舞台 height:auto + 详情落底撑满；641–1240 任意高度中列与舞台同行同高（1080×1920 也命中）；>1240 三栏 420px 不动', () => {
     const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
     // 1440/1280 三栏（>1240）保持原列宽 420px，不受两列档改动影响。
     expect(css).toContain('.mi-bazaar .main{display:grid;grid-template-columns:420px minmax(0,1.2fr) minmax(300px,.85fr);')
@@ -247,15 +247,15 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(twoCol).toContain('grid-template-columns:380px minmax(0,1fr)')
     expect(twoCol).not.toContain('470px')
     expect(twoCol).toContain('.mi-bazaar .stage-panel{height:auto;align-self:start}')
-    expect(twoCol).toContain('grid-template-rows:minmax(0,1fr) 620px')
-    expect(twoCol).toContain('.mi-bazaar .detail{grid-column:1 / -1;max-height:none;min-height:0;height:auto}')
+    expect(twoCol).toContain('grid-template-rows:auto calc(100cqh - 24px)')
+    expect(twoCol).toContain('.mi-bazaar .detail{grid-column:1 / -1;max-height:none;min-height:0;height:100%}')
     expect(css).not.toContain('@container (max-width:1240px) and (max-height:1560px)')
     expect(css).not.toContain('@container (min-width:641px) and (max-width:1240px) and (max-height:1560px)')
     // 舞台与中列同行同高对 641–1240 的所有高度生效（不再带 max-height 限制；1080×1920 也命中）。
     const short = cssBlock(css, '@container (min-width:641px) and (max-width:1240px)')
     expect(short).toContain('.mi-bazaar .app{height:auto;min-height:100cqh;grid-template-rows:56px auto;align-content:start}')
     expect(short).toContain('align-content:start')
-    expect(short).toContain('.mi-bazaar .main{height:auto;min-height:0;grid-template-rows:auto 620px}')
+    expect(short).toContain('.mi-bazaar .main{height:auto;min-height:0;grid-template-rows:auto calc(100cqh - 24px)}')
     expect(short).toContain('.mi-bazaar .mid{height:0;min-height:100%}')
     expect(short).not.toContain('max-height')
     expect(short).not.toContain('840px')
@@ -296,7 +296,7 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     // 641–1240 同行同高块（任意高度）：中列收矮到舞台同高，不再把左舞台缩高。
     const aligned = cssBlock(css, '@container (min-width:641px) and (max-width:1240px)')
     expect(aligned).toContain('.mi-bazaar .mid{height:0;min-height:100%}')
-    expect(aligned).toContain('.mi-bazaar .main{height:auto;min-height:0;grid-template-rows:auto 620px}')
+    expect(aligned).toContain('.mi-bazaar .main{height:auto;min-height:0;grid-template-rows:auto calc(100cqh - 24px)}')
     expect(aligned).not.toContain('aspect-ratio')
     expect(aligned).not.toContain('object-position')
   })
@@ -404,7 +404,9 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
       openItem: '查看这条博主帖：@{handle}',
       mediaAltPhoto: '博主帖配图', mediaAltVideo: '博主帖视频封面', mediaAltGif: '博主帖动图封面',
       mediaOpen: '打开原帖', mediaGifBadge: '动图',
-      mediaImageUnavailable: '图片没有读出来', mediaCoverUnavailable: '封面没有读出来'
+      mediaImageUnavailable: '图片没有读出来', mediaCoverUnavailable: '封面没有读出来',
+      collectionSuccess: '采集成功 {time}', collectionFailed: '采集失败 {time}',
+      collectionNone: '尚未采集', collectionUnreadable: '采集状态没有读出来'
     })
     expect(bazaarText['en-US'].bloggers).toEqual({
       title: 'Blogger posts', subtitle: 'Opinion and commentary from bloggers',
@@ -414,7 +416,9 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
       openItem: 'View this blogger post: @{handle}',
       mediaAltPhoto: 'Photo in the blogger post', mediaAltVideo: 'Video cover in the blogger post', mediaAltGif: 'GIF cover in the blogger post',
       mediaOpen: 'Open original post', mediaGifBadge: 'GIF',
-      mediaImageUnavailable: 'Image could not be read', mediaCoverUnavailable: 'Cover could not be read'
+      mediaImageUnavailable: 'Image could not be read', mediaCoverUnavailable: 'Cover could not be read',
+      collectionSuccess: 'Collection succeeded {time}', collectionFailed: 'Collection failed {time}',
+      collectionNone: 'Not collected yet', collectionUnreadable: 'Collection status could not be read'
     })
     expect(bazaarText['zh-CN'].detail.empty).toBe('点选热点、舆情或博主帖，查看详情')
     expect(bazaarText['en-US'].detail.empty).toBe('Select a hot topic, news item, or blogger post to view details')
@@ -447,6 +451,40 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(mediaRules).not.toContain('aspect-ratio:16/9')
     expect(mediaRules).not.toContain('object-fit:cover')
     expect(mediaRules).not.toContain('max-height:200px')
+  })
+
+  it('详情卡撑满可视高度：≥1241 保持三栏满高，641–1240 与 ≤640 用 calc(100cqh - 24px) 并卡内滚动', () => {
+    const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
+    expect(css).toContain('.mi-bazaar .detail{display:flex;flex-direction:column;min-height:0;height:100%}')
+    expect(css).toContain('.mi-bazaar .detail-body{padding:16px 16px 20px;flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}')
+    expect(css).not.toContain('620px')
+    const twoColumn = cssBlock(css, '@container (max-width:1240px)')
+    expect(twoColumn).toContain('grid-template-rows:auto calc(100cqh - 24px)')
+    expect(twoColumn).toContain('.mi-bazaar .detail{grid-column:1 / -1;max-height:none;min-height:0;height:100%}')
+    const midColumn = cssBlock(css, '@container (min-width:641px) and (max-width:1240px)')
+    expect(midColumn).toContain('.mi-bazaar .main{height:auto;min-height:0;grid-template-rows:auto calc(100cqh - 24px)}')
+    const singleColumn = cssBlock(css, '@container (max-width:640px)')
+    expect(singleColumn).toContain('grid-template-rows:auto auto calc(100cqh - 24px)')
+    expect(singleColumn).toContain('height:auto;min-height:0;align-items:start')
+    expect(singleColumn).toContain('.mi-bazaar .detail{grid-column:1;height:100%}')
+    expect(singleColumn).not.toContain('.mi-bazaar .detail-body{height:auto')
+  })
+
+  it('博主帖标题栏来源 meta：沿用 panel-h meta 小字、右对齐不挤标题，四态键与读口接线齐备', () => {
+    const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
+    expect(css).toContain('.mi-bazaar .panel-h .meta{font-family:var(--bz-mono);font-size:var(--bz-fs-10);color:var(--bz-muted)}')
+    expect(css).toContain('.mi-bazaar .blogger-panel .panel-h .meta{flex:none;margin-left:auto;white-space:nowrap;line-height:1.35}')
+    expect(css).toContain('.mi-bazaar .panel-h h2{font-size:var(--bz-fs-13);font-weight:var(--bz-fw-650);letter-spacing:.02em;white-space:nowrap}')
+    const panel = readFileSync(join(BAZAAR_DIR, 'BloggersPanel.tsx'), 'utf8')
+    expect(panel).toContain("bloggers.collectionSuccess")
+    expect(panel).toContain("bloggers.collectionFailed")
+    expect(panel).toContain("bloggers.collectionNone")
+    expect(panel).toContain("bloggers.collectionUnreadable")
+    expect(panel).toContain('className="meta"')
+    expect(panel).not.toContain('aria-live')
+    for (const entry of ['BazaarPageEntry.tsx', 'BazaarSurface.tsx']) {
+      expect(readFileSync(join(BAZAAR_DIR, entry), 'utf8'), entry).toContain('sourceHealthClient')
+    }
   })
 
   it('热点状态槽按 v3 第 5 张同宽后 5 条紧凑卡常态高度保高（182/239/182/215/166/239/166/239；状态态 meta 隐藏、头行 39）', () => {

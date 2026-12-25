@@ -62,9 +62,9 @@ async function renderElement(element: ReturnType<typeof createElement>): Promise
 }
 
 async function renderPage(options: Parameters<typeof createBazaarFixtureClients>[0] = {}): Promise<HTMLDivElement> {
-  const { client, boardClient, bloggerClient } = createBazaarFixtureClients(options)
+  const { client, boardClient, bloggerClient, sourceHealthClient } = createBazaarFixtureClients(options)
   return renderElement(createElement(BazaarPage, {
-    client, boardClient, bloggerClient,
+    client, boardClient, bloggerClient, sourceHealthClient,
     resolveText: resolveZh,
     time: timeUtc
   }))
@@ -1457,5 +1457,72 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
     }))
     expect(el.querySelector('.news-list [data-state="error"]')).toBeNull()
     expect(el.querySelectorAll('.news-item')).toHaveLength(60)
+  })
+})
+
+describe('博主帖标题栏来源状态 meta（x-bloggers 最近一次采集）', () => {
+  const sourceMeta = (el: HTMLElement): HTMLElement | null =>
+    el.querySelector<HTMLElement>('.blogger-panel .panel-h .meta')
+
+  it('最近一次成功：显示成功与读者时区时间，标题与 meta 同处标题栏', async () => {
+    const el = await renderPage({
+      sourceHealthSources: [{ sourceId: 'x-bloggers', latestSuccessAt: '2026-12-25T06:17:00.000Z' }]
+    })
+    expect(sourceMeta(el)?.textContent).toBe('采集成功 12-25 06:17')
+    const header = el.querySelector('.blogger-panel .panel-h')!
+    expect(header.children[0]?.tagName).toBe('H2')
+    expect(header.children[1]).toBe(sourceMeta(el))
+  })
+
+  it('最近一次失败：较晚的失败优先，不写原因、不写状态未知', async () => {
+    const el = await renderPage({
+      sourceHealthSources: [{
+        sourceId: 'x-bloggers',
+        latestSuccessAt: '2026-12-25T05:00:00.000Z',
+        latestFailureAt: '2026-12-25T07:30:00.000Z'
+      }]
+    })
+    const text = sourceMeta(el)?.textContent ?? ''
+    expect(text).toBe('采集失败 12-25 07:30')
+    expect(text).not.toContain('状态未知')
+    expect(text).not.toContain('原因')
+  })
+
+  it('同一时刻按失败（不把失败说成成功）', async () => {
+    const el = await renderPage({
+      sourceHealthSources: [{
+        sourceId: 'x-bloggers',
+        latestSuccessAt: '2026-12-25T07:00:00.000Z',
+        latestFailureAt: '2026-12-25T07:00:00.000Z'
+      }]
+    })
+    expect(sourceMeta(el)?.textContent).toBe('采集失败 12-25 07:00')
+  })
+
+  it('尚未采集：来源存在但两个时刻都没有；不写成读不到', async () => {
+    const el = await renderPage({ sourceHealthSources: [{ sourceId: 'x-bloggers' }] })
+    expect(sourceMeta(el)?.textContent).toBe('尚未采集')
+    expect(sourceMeta(el)?.textContent).not.toBe('采集状态没有读出来')
+  })
+
+  it('来源健康读不到：抛错或来源缺失都显示「采集状态没有读出来」，且不阻塞博主帖列表', async () => {
+    const failed = await renderPage({ sourceHealth: 'unavailable' })
+    expect(sourceMeta(failed)?.textContent).toBe('采集状态没有读出来')
+    expect(sourceMeta(failed)?.textContent).not.toBe('尚未采集')
+    expect(failed.querySelectorAll('.blogger-card').length).toBeGreaterThan(0)
+    act(() => { root?.unmount() })
+    root = null
+    host = null
+    const missing = await renderPage({ sourceHealthSources: [] })
+    expect(sourceMeta(missing)?.textContent).toBe('采集状态没有读出来')
+  })
+
+  it('加载中不渲染 meta、不加 spinner 或占位，标题栏只剩标题', async () => {
+    const el = await renderPage({ sourceHealth: 'pending' })
+    expect(sourceMeta(el)).toBeNull()
+    const header = el.querySelector('.blogger-panel .panel-h')!
+    expect(header.children).toHaveLength(1)
+    expect(header.children[0]?.tagName).toBe('H2')
+    expect(header.querySelector('.loading-state')).toBeNull()
   })
 })

@@ -25,6 +25,11 @@ import {
   type BazaarLivePatrol
 } from './bazaarLiveData'
 import { mapBloggerFeed, type BazaarBloggerFeed } from './bloggersModel'
+import {
+  collectionHealthOfSourceHealth,
+  type BazaarBloggerCollectionRead,
+  type BazaarSourceHealthClient
+} from './bazaarSourceHealth'
 
 export type BazaarLiveClient = Pick<NewsSentimentClient, 'query' | 'getItem' | 'getPatrol'>
 export type BazaarLiveBoardClient = Pick<SquareHotTopicsBoardClient, 'getBoard'>
@@ -36,6 +41,7 @@ const INITIAL_PATROL: BazaarLivePatrol = { state: 'loading', rounds: [], message
 const INITIAL_DETAIL: BazaarLiveDetail = { state: 'idle', item: undefined, message: null }
 const INITIAL_BLOGGERS: BazaarBloggerFeed = { state: 'loading', items: [], reason: null }
 const HIDDEN_BLOGGERS: BazaarBloggerFeed = { state: 'hidden', items: [], reason: null }
+const SOURCE_HEALTH_TIMEOUT_MS = 3000
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -45,6 +51,7 @@ export function useBazaarLiveData(input: Readonly<{
   client: BazaarLiveClient
   boardClient: BazaarLiveBoardClient
   bloggerClient?: BazaarBloggerClient
+  sourceHealthClient?: BazaarSourceHealthClient
   windowId: BazaarWindowId
   selectedNewsId: string | null
   active: boolean
@@ -55,18 +62,22 @@ export function useBazaarLiveData(input: Readonly<{
   patrol: BazaarLivePatrol
   detail: BazaarLiveDetail
   bloggers: BazaarBloggerFeed
+  collectionHealth: BazaarBloggerCollectionRead
   retryNews: () => void
   retryHot: () => void
   retryPatrol: () => void
   retryDetail: () => void
   retryBloggers: () => void
 }> {
-  const { client, boardClient, bloggerClient, windowId, selectedNewsId, active, time } = input
+  const { client, boardClient, bloggerClient, sourceHealthClient, windowId, selectedNewsId, active, time } = input
   const [news, setNews] = useState<BazaarLiveNews>(INITIAL_NEWS)
   const [hot, setHot] = useState<BazaarLiveHot>(INITIAL_HOT)
   const [patrol, setPatrol] = useState<BazaarLivePatrol>(INITIAL_PATROL)
   const [detail, setDetail] = useState<BazaarLiveDetail>(INITIAL_DETAIL)
   const [bloggers, setBloggers] = useState<BazaarBloggerFeed>(bloggerClient === undefined ? HIDDEN_BLOGGERS : INITIAL_BLOGGERS)
+  const [collectionHealth, setCollectionHealth] = useState<BazaarBloggerCollectionRead>(
+    sourceHealthClient === undefined ? { state: 'unavailable' } : { state: 'loading' }
+  )
   const [newsNonce, setNewsNonce] = useState(0)
   const [hotNonce, setHotNonce] = useState(0)
   const [patrolNonce, setPatrolNonce] = useState(0)
@@ -179,6 +190,37 @@ export function useBazaarLiveData(input: Readonly<{
   }, [client, selectedNewsId, active, detailNonce, time.language])
 
   useEffect(() => {
+    if (sourceHealthClient === undefined) {
+      setCollectionHealth({ state: 'unavailable' })
+      return undefined
+    }
+    if (!active) return undefined
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    setCollectionHealth({ state: 'loading' })
+    // 来源健康读不到/超时都是「读不到」，不能退化成「尚未采集」；超时只清计时器，不重试。
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('source health timeout')), SOURCE_HEALTH_TIMEOUT_MS)
+    })
+    void Promise.race([
+      sourceHealthClient.getSources({ asOf: new Date().toISOString() }),
+      timeout
+    ]).then((result) => {
+      if (cancelled) return
+      setCollectionHealth(collectionHealthOfSourceHealth(result))
+    }).catch(() => {
+      if (cancelled) return
+      setCollectionHealth({ state: 'unavailable' })
+    }).finally(() => {
+      if (timer !== undefined) clearTimeout(timer)
+    })
+    return () => {
+      cancelled = true
+      if (timer !== undefined) clearTimeout(timer)
+    }
+  }, [sourceHealthClient, active, bloggerNonce])
+
+  useEffect(() => {
     if (bloggerClient === undefined) {
       setBloggers(HIDDEN_BLOGGERS)
       return undefined
@@ -205,5 +247,5 @@ export function useBazaarLiveData(input: Readonly<{
   const retryDetail = useCallback(() => { setDetailNonce((value) => value + 1) }, [])
   const retryBloggers = useCallback(() => { setBloggerNonce((value) => value + 1) }, [])
 
-  return { news, hot, patrol, detail, bloggers, retryNews, retryHot, retryPatrol, retryDetail, retryBloggers }
+  return { news, hot, patrol, detail, bloggers, collectionHealth, retryNews, retryHot, retryPatrol, retryDetail, retryBloggers }
 }

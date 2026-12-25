@@ -9,10 +9,13 @@ import {
   type BazaarBloggerPost
 } from './bloggersModel'
 import { bazaarKey, type BazaarResolveText } from './bazaarModel'
+import type { BazaarBloggerCollectionMeta } from './bazaarSourceHealth'
 import type { BazaarTime } from './bazaarTime'
 
 export type BloggersPanelProps = Readonly<{
   feed: BazaarBloggerFeed
+  /** 标题栏右侧来源状态：loading 为 hidden（不渲染 meta）。 */
+  collectionMeta: BazaarBloggerCollectionMeta
   failureReason: string | null
   failureNeedsRestart: boolean
   onRetry: () => void
@@ -70,13 +73,23 @@ function BloggerCard(props: BloggerCardProps): ReactElement {
  * 除「原帖」外链外，整卡由覆盖按钮选中，详情区看全文（与热点/新闻互斥）。
  */
 export function BloggersPanel(props: BloggersPanelProps): ReactElement {
-  const { feed, failureReason, failureNeedsRestart, onRetry, resolveText: t, time, selectedId, onSelect } = props
+  const { feed, collectionMeta, failureReason, failureNeedsRestart, onRetry, resolveText: t, time, selectedId, onSelect } = props
+  const metaText = collectionMeta.state === 'hidden'
+    ? null
+    : collectionMeta.state === 'unreadable'
+      ? t(bazaarKey('bloggers.collectionUnreadable'))
+      : collectionMeta.state === 'none'
+        ? t(bazaarKey('bloggers.collectionNone'))
+        : collectionMeta.state === 'success'
+          ? t(bazaarKey('bloggers.collectionSuccess'), { time: collectionMeta.time })
+          : t(bazaarKey('bloggers.collectionFailed'), { time: collectionMeta.time })
   const reason = failureReason ?? resolveStateViewText(time.language, 'ui.state.error.reason.unreadable')
   const unreadableText = resolveStateViewText(time.language, 'ui.state.error')
   return (
     <div className="panel blogger-panel">
       <div className="panel-h">
         <h2>{t(bazaarKey('bloggers.title'))} <span>{t(bazaarKey('bloggers.subtitle'))}</span></h2>
+        {metaText === null ? null : <div className="meta">{metaText}</div>}
       </div>
       <div className="blogger-list">
         {feed.state === 'loading' ? (

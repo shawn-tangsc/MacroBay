@@ -6,6 +6,7 @@ import type { NewsSentimentItemDetail, NewsSentimentItemView } from '../../contr
 import type { NewsAnalysisDetailView } from '../../contracts/newsAnalysisRead'
 import type { BloggerFeedView } from '../../contracts/bloggerPosts'
 import type { SquareHotTopicsBoardView } from '../../contracts/squareHotTopicsBoard'
+import type { BazaarSourceHealthClient, BazaarSourceHealthEntry } from './bazaarSourceHealth'
 import type { BazaarHotTopic, BazaarNewsItem, BazaarPatrolEntry, BazaarStaticSnapshot, BazaarWindowId } from './bazaarModel'
 import { BAZAAR_WINDOW_MS } from './bazaarModel'
 import { bazaarFixtureSnapshot } from './bazaarFixtureData'
@@ -126,6 +127,10 @@ export type BazaarFixtureOptions = Readonly<{
   analysisFailed?: boolean
   analysisEmpty?: boolean
   bloggerFeed?: BloggerFeedView
+  /** 来源健康读口：'ok' 正常返回 sources；'unavailable' 抛错；'pending' 永不返回（加载中）。 */
+  sourceHealth?: 'ok' | 'unavailable' | 'pending'
+  /** 覆盖 x-bloggers 及同批来源的最近成功/失败时刻；缺省给一条成功记录。 */
+  sourceHealthSources?: readonly BazaarSourceHealthEntry[]
   calls?: { query: QueryInput[] }
 }>
 
@@ -228,5 +233,15 @@ export function createBazaarFixtureClients(options: BazaarFixtureOptions = {}) {
   const bloggerClient = {
     getFeed: async (): Promise<BloggerFeedView> => options.bloggerFeed ?? defaultBloggerFeed
   }
-  return { client, boardClient, bloggerClient, calls }
+  const defaultSourceHealthSources: readonly BazaarSourceHealthEntry[] = [
+    { sourceId: 'x-bloggers', latestSuccessAt: '2026-12-25T06:17:00.000Z' }
+  ]
+  const sourceHealthClient: BazaarSourceHealthClient = {
+    getSources: async () => {
+      if (options.sourceHealth === 'unavailable') throw new Error('source health read failed')
+      if (options.sourceHealth === 'pending') return await new Promise<never>(() => undefined)
+      return { data: { sources: options.sourceHealthSources ?? defaultSourceHealthSources } }
+    }
+  }
+  return { client, boardClient, bloggerClient, sourceHealthClient, calls }
 }

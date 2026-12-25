@@ -14,6 +14,7 @@ import {
 import { useDocumentVisible, usePrefersReducedMotion } from './bazaarMotion'
 import type { BazaarBloggerPost } from './bloggersModel'
 import { useBazaarLiveData, type BazaarBloggerClient, type BazaarLiveBoardClient, type BazaarLiveClient } from './useBazaarLiveData'
+import { bazaarBloggerCollectionMeta, type BazaarSourceHealthClient } from './bazaarSourceHealth'
 import { bazaarFailureReason } from './bazaarLiveData'
 import { newsSentimentClient } from '../read/newsSentimentClient'
 import { squareHotTopicsBoardClient } from '../read/squareHotTopicsBoardClient'
@@ -34,6 +35,7 @@ export type BazaarScreenProps = Readonly<{
   client?: BazaarLiveClient
   boardClient?: BazaarLiveBoardClient
   bloggerClient?: BazaarBloggerClient
+  sourceHealthClient?: BazaarSourceHealthClient
   /** 把设计 `.top` 与正文一起渲染进 `.app`（页面与抽屉正文都用它；`SideDrawer` 只出平台标题行）。 */
   includeTopBar?: boolean
   /** 顶栏外层标签：入口需要避免 `<header>` 语义/嵌套时传 `div`。 */
@@ -62,7 +64,7 @@ const DECK_INTERVAL_MS = 3400
 export function BazaarScreen(props: BazaarScreenProps): ReactElement {
   const {
     resolveText, time, includeTopBar = false, topBarAs = 'header', brandHeading = 'h1',
-    client = newsSentimentClient, boardClient = squareHotTopicsBoardClient, bloggerClient, onOpenSettings
+    client = newsSentimentClient, boardClient = squareHotTopicsBoardClient, bloggerClient, sourceHealthClient, onOpenSettings
   } = props
   const pageActive = usePageActive()
   const reducedMotion = usePrefersReducedMotion()
@@ -79,6 +81,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
     client,
     boardClient,
     ...(bloggerClient === undefined ? {} : { bloggerClient }),
+    ...(sourceHealthClient === undefined ? {} : { sourceHealthClient }),
     windowId,
     selectedNewsId,
     active,
@@ -97,6 +100,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
   }
 
   const newsSorted = live.news.items
+  const collectionMeta = bazaarBloggerCollectionMeta(live.collectionHealth, time)
   const hotSorted = useMemo(() => bazaarTopHotTopics(live.hot.items), [live.hot.items])
   const bloggersAvailable = live.bloggers.state === 'available'
   const deckItems = useMemo(
@@ -200,6 +204,7 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
         {live.bloggers.state === 'hidden' ? null : (
           <BloggersPanel
             feed={live.bloggers}
+            collectionMeta={collectionMeta}
             failureReason={bloggersFailure.reason}
             failureNeedsRestart={bloggersFailure.needsRestart}
             onRetry={live.retryBloggers}
@@ -255,13 +260,14 @@ export type BazaarPageProps = Readonly<{
   client?: BazaarLiveClient
   boardClient?: BazaarLiveBoardClient
   bloggerClient?: BazaarBloggerClient
+  sourceHealthClient?: BazaarSourceHealthClient
   topBarAs?: 'header' | 'div'
   onOpenSettings?: () => void
 }>
 
 /** 整页宿主形态（页面宿主将来可用）：同一份 BazaarScreen + 自有容器与顶栏。 */
 export function BazaarPage(props: BazaarPageProps): ReactElement {
-  const { resolveText, time, topBarAs = 'header', client, boardClient, bloggerClient, onOpenSettings } = props
+  const { resolveText, time, topBarAs = 'header', client, boardClient, bloggerClient, sourceHealthClient, onOpenSettings } = props
   return (
     <div className="mi-bazaar mi-bazaar-page">
       <BazaarScreen
@@ -270,6 +276,7 @@ export function BazaarPage(props: BazaarPageProps): ReactElement {
         {...(client === undefined ? {} : { client })}
         {...(boardClient === undefined ? {} : { boardClient })}
         {...(bloggerClient === undefined ? {} : { bloggerClient })}
+        {...(sourceHealthClient === undefined ? {} : { sourceHealthClient })}
         includeTopBar
         topBarAs={topBarAs}
         {...(onOpenSettings === undefined ? {} : { onOpenSettings })}
