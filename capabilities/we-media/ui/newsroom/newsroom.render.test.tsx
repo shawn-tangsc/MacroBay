@@ -1937,4 +1937,21 @@ describe('在编标题未产出时显示群名称（界面口径）', () => {
     expect(el.querySelector('#pubList .news-item .ttl')?.textContent).toBe('（无标题）')
     void cardTitleOf
   })
+
+  it('群名只隐藏申猴自己的群：巳蛇生成群话题含申猴时仍显示群名作在编标题', async () => {
+    const hotGroup = '巳蛇 · 生成帖子 · 申猴 新上榜热点 2 条 11:12:03'
+    const hotPost = row({
+      postId: `postgen:${hotGroup}@2026-12-25T03:12:03.000Z`,
+      boardState: 'drafting', title: '', groupName: hotGroup, bodyChars: 0, updatedAt: '2026-12-25T03:12:10.000Z'
+    })
+    const el = renderPage(clientOf({
+      rows: [hotPost],
+      details: new Map([[hotPost.postId, sourceOf(hotPost, { bodyText: '' })]])
+    }))
+    await settle()
+    expect(el.querySelector('#writingGrid .hot-card .title')?.textContent).toBe(hotGroup)
+    act(() => { (el.querySelector('#writingGrid .hot-card') as HTMLButtonElement).click() })
+    await settle()
+    expect(el.querySelector('#detail h3')?.textContent).toBe(hotGroup)
+  })
 })

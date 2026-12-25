@@ -185,9 +185,17 @@ export type CandidateDetailState =
   | Readonly<{ state: 'error' }>
   | Readonly<{ state: 'real'; candidate: CandidateDetail; refreshStale?: true }>
 
-/** 群名里出现「申猴」时整枚隐藏（数据保留原值）。 */
+/**
+ * 只隐藏申猴自己的群（按群名前缀：发稿·申猴重点舆情 / 写帖·申猴重点舆情），
+ * 不因话题里出现「申猴」二字隐藏巳蛇生成群（数据保留原值）。
+ */
+const HIDDEN_GROUP_NAME_PREFIXES = ['发稿·申猴重点舆情', '写帖·申猴重点舆情'] as const
+
 export function showGroupName(groupName: string | null | undefined): boolean {
-  return groupName !== null && groupName !== undefined && groupName !== '' && !groupName.includes('申猴')
+  if (groupName === null || groupName === undefined) return false
+  const name = groupName.trim()
+  if (name === '') return false
+  return !HIDDEN_GROUP_NAME_PREFIXES.some((prefix) => name.startsWith(prefix))
 }
 
 /** 短 id：超过 28 字符取前 14 + … + 后 8。 */
