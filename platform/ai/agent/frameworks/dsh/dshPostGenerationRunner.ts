@@ -154,6 +154,8 @@ export type PostRecordView = Readonly<{
   reviews?: readonly Readonly<{ kind: string; data: string }>[]
   /** 手机送达状态：业务写的那句（没有就缺席，不写「未知」）。 */
   delivery?: string
+  /** §9.36.2 原文/素材包（pack 原样；旧单没有）。 */
+  sourcePack?: Readonly<Record<string, unknown>>
 }>
 
 let recordReader: ((workKey: string) => PostRecordView | undefined) | undefined

@@ -29,6 +29,7 @@ import { createUpdateWorkStatusTool } from '../mcp/tools/updateWorkStatusTool'
 import { createReadChannelAttachmentTool } from '../mcp/tools/readChannelAttachmentTool'
 import { createPostCandidateTools } from '../mcp/tools/postCandidateTools'
 import { wrapToolWithAnalysisBudget } from '@platform/ai/agent/capabilities/runtime'
+import { wrapToolWithPostPackReadGate } from '../mcp/postPackReadGate'
 
 export function createDshMcpToolsProvider(input: {
   log: (event: string, fields?: Record<string, unknown>) => void
@@ -52,7 +53,10 @@ export function createDshMcpToolsProvider(input: {
     // `ask_bot` 就是这份清单里的一把工具：同一台服务、一次握手、一份配置。
     // 每把工具都包上分析预算账：只有 `beginAnalysisToolLedger` 期间才计数/拒绝，平时原样透传。
     resolveTools: () => resolveDshTools({}, [...candidateTools, askBotTool(), publishTool(), createUpdateWorkStatusTool({ log: input.log }), createGeneratePostTool({ log: input.log }), createPostGenerationProgressTool({ log: input.log }), createGetPostRecordTool({ log: (event, fields) => input.log(event, fields) }), createRevisePostTool({ log: (event, fields) => input.log(event, fields) }), createPublishRevisionTool({ log: (event, fields) => input.log(event, fields) }), createSubmitDeliveryTool({ log: input.log }), createAddGroupMembersTool({ log: input.log }), createReportFinishedTool({ log: input.log }), createReadChannelAttachmentTool({ log: (event, fields) => input.log(event, fields) })])
-      .map((tool) => wrapToolWithAnalysisBudget(tool, { log: (event, fields) => input.log(event, fields) })),
+      .map((tool) => wrapToolWithPostPackReadGate(
+        wrapToolWithAnalysisBudget(tool, { log: (event, fields) => input.log(event, fields) }),
+        { log: (event, fields) => input.log(event, fields) }
+      )),
     startServer: ({ tools, onEvent }) => input.startServer({ tools, onEvent }),
     stopServer: () => input.stopServer(),
     log: input.line

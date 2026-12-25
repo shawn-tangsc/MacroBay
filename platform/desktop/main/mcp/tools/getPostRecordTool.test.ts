@@ -94,6 +94,17 @@ describe('get_post_record', () => {
     expect(result.structuredContent).toMatchObject({ state: 'ambiguous' })
   })
 
+  it('§9.36.2 记录有 sourcePack 时原样带出（旧单没有这个键就不出现）', async () => {
+    const pack = { version: 1, items: [{ ref: 'news:n1', kind: 'article', status: 'ok', content: '原文全文' }] }
+    const withPack = await tool({ record: view({ sourcePack: pack }) }).call!({})
+    const text = withPack.content.map((part) => ('text' in part ? part.text : '')).join('\n')
+    expect(text).toContain('原文/素材包（sourcePack，原样）')
+    expect(text).toContain('"ref":"news:n1"')
+    expect(text).toContain('原文全文')
+    const old = await tool({ record: view() }).call!({})
+    expect(old.content.map((part) => ('text' in part ? part.text : '')).join('\n')).not.toContain('sourcePack')
+  })
+
   it('③ 只读：工具里没有任何写入口（schema 只有 ticket，且没有写函数依赖）', () => {
     const created = tool({ record: view() })
     expect(Object.keys((created.inputSchema as { properties: Record<string, unknown> }).properties)).toEqual(['ticket'])

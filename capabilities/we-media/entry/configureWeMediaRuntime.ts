@@ -27,6 +27,7 @@ import { createCandidateDirectStart } from '../candidates/candidateDirectStart'
 import { setCandidatePoolTrimScheduleSync, setCandidateScoreScheduleSync } from '../candidates/candidateJobPorts'
 import { wirePostGenerationStack } from './wirePostGenerationStack'
 import { wirePostAskBotWorkflow } from './wirePostAskBotWorkflow'
+import { wirePostSourcePackReadGate } from './postSourcePackReadGate'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly<Record<string, unknown>>) => void
 
@@ -53,6 +54,7 @@ let configuredRuntime: ConfiguredWeMediaRuntime | undefined
 function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
   configuredRuntime = ports
   registerPostCandidateSourceReadPort(ports?.candidateSourceReadPort)
+  wirePostSourcePackReadGate(ports !== undefined)
   if (ports === undefined) {
     setPostCandidateToolPorts(null)
     setPostCandidatePickRequest(undefined)

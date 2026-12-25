@@ -43,6 +43,9 @@ export function postRecordLinesOf(view: PostRecordView): string {
       for (const [name, value] of entries) out.push(`· ${name}：${value === null ? '未记录' : value}`)
     }
   }
+  if (view.sourcePack !== undefined) {
+    out.push('', '原文/素材包（sourcePack，原样）：', JSON.stringify(view.sourcePack))
+  }
   if (view.reviews !== undefined && view.reviews.length > 0) {
     out.push('', '审稿：')
     for (const review of view.reviews) out.push(`· ${review.kind}：${review.data}`)

@@ -45,6 +45,8 @@ export type SubmitDeliveryPorts = Readonly<{
   fieldsFromContent: (step: string, content: string) => Readonly<Record<string, unknown>> | undefined
   /** 4 位短号（与开场、殿里显示同一个派生）。 */
   shortOrderId: (workKey: string) => string
+  /** 可选：这一棒交完后要原样带给下一棒的交接块（如素材单的 sourcePack 原文包）。 */
+  handoffBlock?: (step: string, fields: Readonly<Record<string, unknown>> | undefined) => string | undefined
 }>
 
 let ports: SubmitDeliveryPorts | null = null
@@ -233,10 +235,12 @@ export function createSubmitDeliveryTool(deps: SubmitDeliveryToolDeps = {}): Mcp
         )
       }
       const marker = markerOfStep(semantics.markers, semantics.stepNameOfMarker, step)
+      const handoff = semantics.handoffBlock?.(step, fields) ?? ''
+      const withHandoff = (text: string): string => handoff === '' ? text : `${text}\n\n${handoff}`
       if (result.duplicate) {
         log?.('submit-delivery-duplicate', { step, attempt: result.attempt })
         return {
-          content: [{ type: 'text' as const, text: `${SUBMIT_DELIVERY_ALREADY}（${marker}）` }],
+          content: [{ type: 'text' as const, text: withHandoff(`${SUBMIT_DELIVERY_ALREADY}（${marker}）`) }],
           structuredContent: { ok: true, duplicate: true, step: marker, who: result.who, at: new Date(result.at).toISOString(), attempt: result.attempt, order: workKey }
         }
       }
@@ -244,7 +248,7 @@ export function createSubmitDeliveryTool(deps: SubmitDeliveryToolDeps = {}): Mcp
       return {
         content: [{
           type: 'text' as const,
-          text: `${SUBMIT_DELIVERY_ACCEPTED}：${marker}（第 ${String(result.attempt)} 次，谁：${result.who}），记录已更新。单号：${workKey}`
+          text: withHandoff(`${SUBMIT_DELIVERY_ACCEPTED}：${marker}（第 ${String(result.attempt)} 次，谁：${result.who}），记录已更新。单号：${workKey}`)
         }],
         structuredContent: {
           ok: true,

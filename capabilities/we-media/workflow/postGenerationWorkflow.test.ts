@@ -11,7 +11,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { forgetPostDeliveryOnceForTest, setPersistedPostPublishedLookup } from '@platform/channels/channelPostDeliveryOnce'
 import { setPublishChannelPostPorts, setPublishChannelPostRecordHook } from '@platform/channels/publishChannelPostCore'
 
-import { forgetGroupTaskRoomsForTest, setGroupTaskRooms } from '@platform/ai/agent/capabilities/groupTask'
+import {
+  forgetGroupTaskRoomsForTest,
+  runningGroupTaskOrders,
+  setGroupTaskRooms,
+  submitGroupTaskDelivery
+} from '@platform/ai/agent/capabilities/groupTask'
 import { setDshProcessAccess } from '@platform/ai/agent/capabilities/runtime'
 import type { HostRoomClient } from '@platform/ai/agent/capabilities/rooms'
 import {
@@ -1612,5 +1617,90 @@ describe('§9.34 成稿写口', () => {
     const last = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
     expect((last.post as Record<string, unknown>).title).toBe('算力新高不是利好，是成本线在抬')
     expect(String((last.post as Record<string, unknown>).body)).toContain('稿'.repeat(10))
+  })
+})
+
+describe('§9.36.2 原文/素材包写入 payload.sourcePack', () => {
+  it('素材单经 submit_delivery 交 sourcePack：记录带完整原文包；其它棒没有；旧单没有该键（回退旧路径）', async () => {
+    const { db, store } = seededStore()
+    const base = Date.parse('2026-12-13T02:00:00.000Z')
+    let polls = 0
+    let submitted = false
+    const reply = (index: number, text: string) => ({
+      ...STEP_SPEAKERS[index]!,
+      text,
+      time: new Date(base + index * 1_000).toISOString()
+    })
+    const client: HostRoomClient = {
+      createRoom: async (input) => ({ ok: true, value: { roomId: 'room-pack', name: input.name } }),
+      updateRoom: async (input) => ({ ok: true, value: { roomId: input.roomId, name: 'x', notice: input.notice ?? '' } }),
+      postMessage: async () => ({ ok: true, value: null }),
+      roomIdByName: async () => ({ ok: true, value: null }),
+      readState: async () => ({ ok: true, value: { bots: BOTS.map((bot) => ({ ...bot })) } }),
+      progress: async () => {
+        polls += 1
+        if (polls === 1) {
+          return { ok: true as const, value: [{ callId: 'c1', replies: [reply(0, DEFAULT_STEP_TEXTS[0])], speaking: [] }] }
+        }
+        if (!submitted) {
+          submitted = true
+          const order = runningGroupTaskOrders().find((entry) => entry.workKey.startsWith('postgen:'))
+          expect(order).toBeDefined()
+          const full = '原文全文'.repeat(5_000)
+          const result = submitGroupTaskDelivery({
+            workKey: order!.workKey,
+            step: '素材单',
+            content: DEFAULT_STEP_TEXTS[1],
+            at: base + 1_500,
+            fields: {
+              materialSheet: {
+                事实句: '算力创高', 原文引句: '「算力 1,050 EH/s」', 读数明细: '成本 48,000 美元',
+                来源与链接: 'https://example.com/news-1', 发布时间: '2026-12-13T01:00:00Z',
+                传导: '算力→成本→价格', 失效条件: '算力跌破 800 EH/s'
+              },
+              sourcePack: {
+                version: 1,
+                items: [
+                  { ref: 'news:news-1', kind: 'article', status: 'ok', fetchedAt: '2026-12-13T02:00:00Z', content: full },
+                  { ref: 'reading:eth-funding', kind: 'reading', status: 'failed', reason: 'timeout', fetchedAt: '2026-12-13T02:00:00Z' }
+                ]
+              }
+            }
+          })
+          expect(result.ok).toBe(true)
+          return {
+            ok: true as const,
+            value: [{ callId: 'c1', replies: [2, 3, 4, 5, 6, 7, 8].map((i) => reply(i, DEFAULT_STEP_TEXTS[i]!)), speaking: [] }]
+          }
+        }
+        return { ok: true as const, value: [] }
+      }
+    }
+    setGroupTaskRooms(client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })
+    const result = await runner()
+    expect(result.ok, result.detail).toBe(true)
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    expect(payload.sourcePack).toMatchObject({
+      version: 1,
+      items: [
+        expect.objectContaining({ ref: 'news:news-1', status: 'ok', content: '原文全文'.repeat(5_000) }),
+        expect.objectContaining({ ref: 'reading:eth-funding', status: 'failed', reason: 'timeout' })
+      ]
+    })
+    const steps = payload.steps as Array<Record<string, unknown>>
+    expect((steps[1]!.fields as Record<string, unknown>).sourcePack).toMatchObject({ version: 1 })
+    expect((steps[2]!.fields as Record<string, unknown> | undefined)?.sourcePack).toBeUndefined()
+    // 旧单（没有 sourcePack）不补键、不迁移、不报错。
+    const old = fakeRooms(1)
+    setGroupTaskRooms(old.client)
+    const oldDb = seededStore()
+    const oldRunner = createPostGenerationRunner({ workLog: oldDb.store, dataDir: '/tmp/never-read', material })
+    const oldResult = await oldRunner()
+    expect(oldResult.ok, oldResult.detail).toBe(true)
+    const oldRows = oldDb.db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const oldPayload = JSON.parse(String(oldRows.at(-1)!.payload_json)) as Record<string, unknown>
+    expect('sourcePack' in oldPayload).toBe(false)
   })
 })

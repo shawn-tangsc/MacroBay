@@ -62,3 +62,25 @@ describe('正文那一棒：交付物与交付话术分开', () => {
     expect(normalizeDeliveryFields('正文', {})).toEqual({ 正文: null, 回执: null })
   })
 })
+
+describe('§9.36.2 原文/素材包只进「素材单」一棒', () => {
+  it('素材单归一保留 materialSheet 七项与 sourcePack；其它棒的 sourcePack 被丢掉；旧原文回落 sourcePack=null', () => {
+    const pack = {
+      version: 1,
+      items: [{ ref: 'news:n1', kind: 'article', status: 'ok', content: '全文', fetchedAt: '2026-12-26T01:00:00Z' }]
+    }
+    const normalized = normalizeDeliveryFields('素材单', {
+      materialSheet: { 事实句: 'A' },
+      sourcePack: pack,
+      extra: 'drop'
+    })
+    expect(Object.keys(normalized?.materialSheet as Record<string, unknown>)).toHaveLength(7)
+    expect(normalized?.sourcePack).toMatchObject({
+      version: 1,
+      items: [expect.objectContaining({ ref: 'news:n1', status: 'ok', content: '全文' })]
+    })
+    expect(normalizeDeliveryFields('三候选', { sourcePack: pack })).toBeUndefined()
+    expect(normalizeDeliveryFields('正文', { 正文: 'x', sourcePack: pack })).toEqual({ 正文: 'x', 回执: null })
+    expect(parsedDeliveryFieldsOf('素材单', '事实句：A')).toMatchObject({ sourcePack: null })
+  })
+})

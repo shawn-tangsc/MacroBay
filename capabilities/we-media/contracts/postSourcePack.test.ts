@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  normalizeSourcePack,
+  sourcePackHandoffTextOf,
+  sourcePackOfPayload,
+  sourcePackOfSteps
+} from './postSourcePack'
+
+describe('§9.36.2 原文/素材包 sourcePack v1', () => {
+  it('结构归一：键全在、缺为 null、原文不截断、多余键丢掉；状态自由值落 failed/unknown 不冒充理由', () => {
+    const long = '原'.repeat(50_000)
+    const pack = normalizeSourcePack({
+      version: 1,
+      extra: 'drop',
+      items: [
+        {
+          ref: 'news:n1', kind: 'article', title: '标题', url: 'https://e/x', publishedAt: '2026-12-25T00:00:00Z',
+          fetchedAt: '2026-12-26T01:00:00Z', expiresAt: null, status: 'ok', reason: null, content: long,
+          data: { a: 1 }, extra: 'drop'
+        },
+        { ref: 'reading:r1', kind: 'reading', status: 'ok', fetchedAt: '2026-12-26T01:00:00Z', data: { value: 1 } },
+        { ref: 'bad-status', kind: 'link', status: 'whatever', reason: 'human words', title: null },
+        { ref: '', kind: 'link', status: 'ok' },
+        { ref: 'bad-kind', kind: 'video', status: 'ok' }
+      ]
+    })
+    expect(pack?.version).toBe(1)
+    expect(pack?.items).toHaveLength(3)
+    expect(pack?.items[0]).toEqual({
+      ref: 'news:n1', kind: 'article', title: '标题', url: 'https://e/x', publishedAt: '2026-12-25T00:00:00Z',
+      fetchedAt: '2026-12-26T01:00:00Z', expiresAt: null, status: 'ok', reason: null, content: long,
+      data: { a: 1 }
+    })
+    expect(pack?.items[0]?.content?.length).toBe(50_000)
+    expect(pack?.items[1]).toEqual({
+      ref: 'reading:r1', kind: 'reading', title: null, url: null, publishedAt: null,
+      fetchedAt: '2026-12-26T01:00:00Z', expiresAt: null, status: 'ok', reason: null, content: null,
+      data: { value: 1 }
+    })
+    expect(pack?.items[2]).toMatchObject({ status: 'failed', reason: 'unknown' })
+  })
+
+  it('不是包形状返回 null（不伪造空包）', () => {
+    expect(normalizeSourcePack(undefined)).toBeNull()
+    expect(normalizeSourcePack(null)).toBeNull()
+    expect(normalizeSourcePack('x')).toBeNull()
+    expect(normalizeSourcePack({ version: 1 })).toBeNull()
+    expect(normalizeSourcePack({ version: 1, items: [] })).toEqual({ version: 1, items: [] })
+  })
+
+  it('只从「素材单」步的 fields.sourcePack 取；旧单/其它棒没有返回 undefined', () => {
+    const pack = { version: 1, items: [{ ref: 'news:n1', kind: 'article', status: 'ok', content: '全文' }] }
+    expect(sourcePackOfSteps([
+      { name: '初判', fields: { sourcePack: pack } },
+      { name: '素材单', fields: { sourcePack: pack } },
+      { name: '三候选', fields: { sourcePack: pack } }
+    ])?.items[0]?.content).toBe('全文')
+    expect(sourcePackOfSteps([{ name: '初判', fields: { sourcePack: pack } }])).toBeUndefined()
+    expect(sourcePackOfSteps([{ name: '素材单', fields: { materialSheet: {} } }])).toBeUndefined()
+    expect(sourcePackOfPayload({ materialSheet: {} })).toBeUndefined()
+    expect(sourcePackOfPayload({ sourcePack: pack })?.items).toHaveLength(1)
+  })
+
+  it('交接块：ok 给全文/读数不截断，失败/过期只给 ref+status+reason，不给正文', () => {
+    const long = '证'.repeat(20_000)
+    const pack = normalizeSourcePack({
+      version: 1,
+      items: [
+        { ref: 'news:ok', kind: 'article', status: 'ok', content: long },
+        { ref: 'news:bad', kind: 'article', status: 'failed', reason: 'timeout', content: '不应出现', data: { secret: 1 } },
+        { ref: 'reading:r1', kind: 'reading', status: 'stale', reason: 'validity-window-passed', content: '旧读数', data: { value: 1 } }
+      ]
+    })!
+    const text = sourcePackHandoffTextOf(pack)
+    expect(text).toContain(long)
+    expect(text).toContain('ref=news:bad')
+    expect(text).toContain('status=failed')
+    expect(text).toContain('reason=timeout')
+    expect(text).not.toContain('不应出现')
+    expect(text).not.toContain('"secret"')
+    expect(text).not.toContain('旧读数')
+    expect(text).toContain('不重试')
+  })
+
+  it('抓取时未过期、handoff 读时已过 expiresAt → 交接块标 stale（validity-window-passed），不给正文', () => {
+    const pack = normalizeSourcePack({
+      version: 1,
+      items: [{ ref: 'news:old', kind: 'article', status: 'ok', expiresAt: '2026-12-26T00:00:00Z', content: '不应出现' }]
+    })!
+    const text = sourcePackHandoffTextOf(pack, { nowMs: Date.parse('2026-12-26T01:00:00Z') })
+    expect(text).toContain('status=stale')
+    expect(text).toContain('reason=validity-window-passed')
+    expect(text).not.toContain('不应出现')
+  })
+})

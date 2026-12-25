@@ -149,6 +149,55 @@ describe('submit_delivery', () => {
   })
 })
 
+describe('§9.36.2 素材单的原文包随 submit_delivery 回执带出', () => {
+  it('fields.sourcePack 归一入交付；回执带 ok 全文与失败项的 ref/status/reason，不给失败项正文', async () => {
+    const key = 'postgen:巳蛇 · 生成帖子 · 原文包用例 01:00:00@2026-12-26T01:00:00.000Z'
+    let at = 1
+    beginGroupTaskDeliveries(key, [
+      { actor: { id: 'bot-snake', name: '巳蛇 · 新闻编辑部' }, deliverable: '初判：能不能出帖', minChars: 2 },
+      { actor: { id: 'bot-canglin', name: '苍鳞 · 素材' }, deliverable: '素材单：七项', minChars: 2 },
+      { actor: { id: 'bot-molin', name: '墨鳞 · 观点评论' }, deliverable: '三候选：三条', minChars: 2 }
+    ], () => at)
+    try {
+      const tool = createSubmitDeliveryTool({ now: () => 1_700_000_000_000 })
+      const full = '原文'.repeat(10_000)
+      const result = await call(tool, {
+        order: key,
+        step: '素材单',
+        content: '事实句：A；原文引句：B',
+        fields: {
+          materialSheet: { 事实句: 'A' },
+          sourcePack: {
+            version: 1,
+            items: [
+              { ref: 'news:n1', kind: 'article', status: 'ok', fetchedAt: '2026-12-26T01:00:00Z', content: full },
+              { ref: 'news:n2', kind: 'article', status: 'failed', reason: 'timeout', fetchedAt: '2026-12-26T01:00:00Z', content: '不该出现' }
+            ]
+          }
+        }
+      })
+      expect(result.isError).toBe(false)
+      expect(result.text).toContain('已提交：素材单')
+      expect(result.text).toContain(full)
+      expect(result.text).toContain('ref=news:n2')
+      expect(result.text).toContain('status=failed')
+      expect(result.text).toContain('reason=timeout')
+      expect(result.text).not.toContain('不该出现')
+      const delivery = groupTaskDeliveriesOf(key)[0]!
+      expect(delivery.fields?.sourcePack).toMatchObject({
+        version: 1,
+        items: [
+          expect.objectContaining({ ref: 'news:n1', content: full }),
+          expect.objectContaining({ ref: 'news:n2', status: 'failed', reason: 'timeout' })
+        ]
+      })
+      expect(Object.keys(delivery.fields?.materialSheet as Record<string, unknown>)).toHaveLength(7)
+    } finally {
+      endGroupTaskDeliveries(key)
+    }
+  })
+})
+
 describe('单号可选（用户 2026-12-14：别让它去群里翻号）', () => {
   it('零单在跑 → 明确回「现在没有在跑的单」，不劝它去找号', async () => {
     const tool = createSubmitDeliveryTool({ now: () => 1_000 })

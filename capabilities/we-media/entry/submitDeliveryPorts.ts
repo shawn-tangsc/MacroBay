@@ -8,6 +8,7 @@ import { setSubmitDeliveryPorts } from '@platform/desktop/main/mcp/tools/submitD
 
 import { normalizeDeliveryFields } from '../contracts/postGenerationDeliveryFields'
 import { parsedDeliveryFieldsOf } from '../contracts/postGenerationDeliveryFields'
+import { normalizeSourcePack, sourcePackHandoffTextOf } from '../contracts/postSourcePack'
 import { shortOrderId } from '@platform/ai/agent/capabilities/group/shortOrderId'
 import { POSTGEN_STEP_MARKERS, stepNameOfMarker } from '../workflow/postGenerationStepMarkers'
 
@@ -18,6 +19,11 @@ export function wireSubmitDeliveryPorts(): void {
     stepNameOfMarker,
     normalizeFields: (step, input) => normalizeDeliveryFields(step, input),
     fieldsFromContent: (step, content) => parsedDeliveryFieldsOf(step, content),
-    shortOrderId
+    shortOrderId,
+    handoffBlock: (step, fields) => {
+      if (step !== '素材单') return undefined
+      const pack = normalizeSourcePack(fields?.sourcePack)
+      return pack === null ? undefined : sourcePackHandoffTextOf(pack, { nowMs: Date.now() })
+    }
   })
 }

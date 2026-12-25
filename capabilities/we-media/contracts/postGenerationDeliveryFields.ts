@@ -20,6 +20,7 @@ import {
   type PrepItemName
 } from './postGenerationItems'
 import { deliveredTitleOf, postBodyOfStep, postTitleOf, receiptOf } from './postGenerationPost'
+import { normalizeSourcePack } from './postSourcePack'
 
 /** 嵌套字段的固定子键：同样「键全在、缺为 null」，不许只交一半。 */
 const NESTED_KEYS: Readonly<Record<string, readonly string[]>> = Object.freeze({
@@ -30,6 +31,7 @@ const NESTED_KEYS: Readonly<Record<string, readonly string[]>> = Object.freeze({
 
 /** 把嵌套对象补成「键全在、缺为 null」；不是对象就整体 null（不猜）。 */
 function nestedOf(key: string, value: unknown): unknown {
+  if (key === 'sourcePack') return normalizeSourcePack(value)
   const keys = NESTED_KEYS[key]
   if (keys === undefined) return value ?? null
   if (typeof value !== 'object' || value === null) return value === undefined ? null : value
@@ -42,7 +44,7 @@ function nestedOf(key: string, value: unknown): unknown {
 /** 步骤名 → 该步结构化字段的键（顺序固定；不在表里的步骤不结构化了）。 */
 export const DELIVERY_FIELD_KEYS: Readonly<Record<string, readonly string[]>> = Object.freeze({
   初判: Object.freeze(['verdict', 'reason', 'aspects', 'form']),
-  素材单: Object.freeze(['materialSheet']),
+  素材单: Object.freeze(['materialSheet', 'sourcePack']),
   三候选: Object.freeze([]),
   选观点: Object.freeze(['pickedIndex', 'pickedReason']),
   开工卡: Object.freeze(['prep']),
@@ -87,6 +89,7 @@ export function parsedDeliveryFieldsOf(step: string, data: string): Readonly<Rec
     out.form = verdict === 'ok' ? 'opinion-comment' : null
   } else if (step === '素材单') {
     out.materialSheet = materialSheetOf(data)
+    out.sourcePack = null
   } else if (step === '选观点') {
     out.pickedIndex = /第\s*(\d+)\s*条/u.exec(data)?.[1] ?? null
   } else if (step === '开工卡') {

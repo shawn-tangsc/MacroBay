@@ -47,6 +47,7 @@ import { materialSheetOf, outlineOf, prepOfCardAndOutline, receiptSnapshotOfStep
 import { parsedDeliveryFieldsOf } from '../contracts/postGenerationDeliveryFields'
 import { PREP_REQUIRED_NAMES } from '../contracts/postGenerationItems'
 import { deliveryPayloadOf, judgementPayloadOf } from './postGenerationRunFields'
+import { sourcePackOfSteps } from '../contracts/postSourcePack'
 import { POSTGEN_HARD_LIMIT_SECONDS, giveUpReasonOf } from './postGenerationDeadline'
 import {
   finalNotReadyFailureOf,
@@ -174,7 +175,7 @@ export function createPostGenerationRunner(input: Readonly<{
         // 第 ⓪ 步（2026-12-13 用户纠正：先初判，再收集素材——否则苍鳞不知道该取什么）。
         { actor: stepActor(snake), deliverable: initialDeliverable, minChars: 6 },
         // 第 ① 步：照初判的指向取素材，下游都从它取。
-        { actor: stepActor(canglin), deliverable: '素材单：照初判点的那几方面按《梳理素材》取数——事实句／原文引句／读数明细／来源与链接／发布时间／传导／失效条件；缺的写「缺：哪项＋为什么」，上网找的带链接与抓取时刻', minChars: 40 },
+        { actor: stepActor(canglin), deliverable: '素材单：照初判点的那几方面按《梳理素材》取数——事实句／原文引句／读数明细／来源与链接／发布时间／传导／失效条件；缺的写「缺：哪项＋为什么」，上网找的带链接与抓取时刻；`fields` 除 materialSheet 七项外必须带 `sourcePack`（v1：items[] 每项 ref/kind/title/url/publishedAt/fetchedAt/expiresAt/status/reason/content/data；同一 ref 只取一次、不重试；ok 的 content 原文全文不截断；取不到/超时/过期写 status 与固定 reason）', minChars: 40 },
         { actor: writerSlot, deliverable: topicDeliverable + writerSelfCheck, minChars: 30 },
         { actor: stepActor(snake), deliverable: '选观点：选第 N 条 + 一句为什么（只选，不写开工卡）', minChars: 4 },
         // 开工卡卡面 14 项由本单写手写；§9.32 起开工卡/大纲不单独审，写手按生成前规则自查后交。
@@ -379,6 +380,11 @@ export function createPostGenerationRunner(input: Readonly<{
       /** 体裁与写手：稳定 key（不存中文名），旧行的「快讯／深度／盘口」由读侧映射，不改写历史。 */
       plan: textOfNamed(current, '初判') === '' ? null : { form: 'opinion-comment', writer: molin, defaulted: false },
       materialSheet: materialSheetOf(textOfNamed(current, '素材单')),
+      // §9.36.2 原文/素材包：只从「素材单」步的 fields.sourcePack 取；旧单没有这个键，回退旧路径、不回写。
+      ...(() => {
+        const sourcePack = sourcePackOfSteps(current.steps)
+        return sourcePack === undefined ? {} : { sourcePack }
+      })(),
       outline: outlineOf(textOfNamed(current, '逻辑大纲')),
       reviews: {
         // 旧 11 棒记录兼容；新 9 棒只写 final。

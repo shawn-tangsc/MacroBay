@@ -58,6 +58,14 @@
 - **方向／强度不在这里取**（2026-12-13 用户确认：申猴只做新闻判读，**不再判多空、方向、强度**）：方向是**写手在观点层自己出的判断**，这一层只交事实、出处、传导、失效条件与经济影响——**别去找「申猴判多还是判空」这种字段**。
 - **不判深评**：`worthDeepRead`／`deepReadReason`／`transferToDeepReview`／`transferReason` 这几项**不取、不用、不展示**；深评以后单独一条工作流。
 
+## 原文/素材包 sourcePack（§9.36.2，2026-12-26）：一单只取一次
+
+- 你在【素材单】一棒的 `fields.sourcePack` 里交一份原文/素材包（v1）：`{ version: 1, items: [...] }`；`materialSheet` 七项照旧，二者一起交。
+- items 每项键全在、缺的写 `null`：`ref`（稳定引用键，如 `news:<itemId>`／`link:<url>`／`reading:<name>:<asOf>`／`hot:<topicKey>`）、`kind`（`article`/`link`/`reading`/`hot-topic`/`blogger-post`）、`title`、`url`、`publishedAt`、`fetchedAt`、`expiresAt`、`status`（`ok`/`unavailable`/`stale`/`failed`/`expired`）、`reason`（固定码：`fetch-failed`/`timeout`/`blocked`/`no-original`/`not-found`/`validity-window-passed`/`invalid-shape`/`unknown`）、`content`、`data`。
+- **同一 ref 只取一次、不重试**：同一链接/条目/读数只调一次对应只读工具；失败/超时/被拦/无原文/过期就写具名 `status`+`reason`，`content` 不编、不留空冒充有；**原文全文放 `content`，不截断**；读数放 `data`（结构化）。
+- 只装本单实际用到的取数（链接正文、盘面读数、热榜快照、worthy 解读、博主原帖等），**不预取无关数据**，**不拿旧单/别的单顶**；超期素材 `expired` + `validity-window-passed`。
+- `submit_delivery` 成功回执会带回原文包交接块：把它原样带进群里交给巳蛇，下游只读这份包，不再各自取数；旧单没有 sourcePack 时才回退开场素材/素材单/申猴判读。
+
 ## 交完素材单就停：下一棒是巳蛇，不自己派写手（2026-12-14 16:03 真机）
 
 - 你这一棒的**下一棒只有一个**：**`巳蛇 · 新闻编辑部`**——把**素材单交回给它**就停；

@@ -200,6 +200,9 @@ export function registerPostRecordReader(input: Readonly<{ workLog: DetailReader
     if (latest === undefined) return undefined
     const payload = (latest.payload ?? {}) as Readonly<Record<string, unknown>>
     const historyLength = items.length
+    const sourcePack = payload.sourcePack !== null && typeof payload.sourcePack === 'object' && !Array.isArray(payload.sourcePack)
+      ? payload.sourcePack as Readonly<Record<string, unknown>>
+      : undefined
     return {
       latest: {
         revision: latest.revision,
@@ -211,7 +214,8 @@ export function registerPostRecordReader(input: Readonly<{ workLog: DetailReader
       steps: stepsOf(payload),
       ...(prepOf(payload) === undefined ? {} : { prep: prepOf(payload)! }),
       ...(reviewsOf(payload) === undefined ? {} : { reviews: reviewsOf(payload)! }),
-      ...(deliveryOf(payload) === undefined ? {} : { delivery: deliveryOf(payload)! })
+      ...(deliveryOf(payload) === undefined ? {} : { delivery: deliveryOf(payload)! }),
+      ...(sourcePack === undefined ? {} : { sourcePack })
     }
   })
   /**

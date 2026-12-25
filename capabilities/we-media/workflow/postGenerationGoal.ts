@@ -75,6 +75,7 @@ export function goalOf(
     ...gateConclusionBlockOf(seedCandidates),
     judgementBlock,
     ...recentPostsBlockOf(recentPosts),
+    `原文/读数：本单原文、引文与读数由 ${canglin} 在【素材单】一棒一次取齐，写进素材单的 sourcePack（同 ref 只取一次、不重试；取不到/超时/过期写 status 与固定 reason）；其它棒只以这份 sourcePack 为准，不再调取数工具、不重试、不另找来源；缺的照 status/reason 写缺口。旧单没有 sourcePack 时照旧用开场素材、素材单与申猴判读。`,
     // 建群只拉两只（用户 2026-12-14）：写手与苍鳞由此刻的巳蛇通知小道童一卦加进来，运行时不自作主张。
     `初判交上去之后，${snake} 用 delegate_work 通知 ${CHIEF_NAME}：把 ${canglin} 与 ${writerName} 拉进本群（它调 add_group_members，按完整显示名）。`,
     // 2026-12-15 真机：写手交完「三候选」就在群里说「做完了」，之后没有人被叫醒，链子停在那一棒。
