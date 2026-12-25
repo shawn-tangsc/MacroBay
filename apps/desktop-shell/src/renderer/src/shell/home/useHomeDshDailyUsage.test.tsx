@@ -98,17 +98,24 @@ describe('useHomeDshDailyUsage', () => {
     expect(calls[0]).toEqual({ timeZone: 'Asia/Shanghai', days: ['2026-12-26'] })
   })
 
-  it('空 days 不发请求直接 ready 空表', async () => {
+  it('空 days 不发请求且保持 loading；days 从空变非空先 loading 再 ready', async () => {
     let calls = 0
+    const gate = deferred<HomeDshDailyUsageResponse>()
     const ports: HomeDshDailyUsagePorts = {
       dshDailyUsage: async () => {
         calls += 1
-        return { state: 'available', days: [] }
+        return gate.promise
       }
     }
     const mounted = await mount(ports, { days: [] })
-    expect(mounted.read()).toEqual({ status: 'ready', byDay: {} })
+    expect(mounted.read()).toEqual({ status: 'loading' })
     expect(calls).toBe(0)
+    await mounted.rerender({ days: ['2026-12-26'] })
+    expect(mounted.read()).toEqual({ status: 'loading' })
+    expect(calls).toBe(1)
+    await act(async () => { gate.resolve({ state: 'available', days: [{ day: '2026-12-26', totalTokens: 7, calls: 1 }] }) })
+    await flush()
+    expect(mounted.read()).toEqual({ status: 'ready', byDay: { '2026-12-26': { totalTokens: 7, calls: 1 } } })
   })
 
   it('刷新期间保留旧值，失败切 unavailable；飞行中再次触发只补跑一次', async () => {
@@ -150,7 +157,8 @@ describe('useHomeDshDailyUsage', () => {
     }
     const mounted = await mount(ports, { days: ['2026-12-25'] })
     await mounted.rerender({ days: ['2026-12-26'] })
-    // 单飞：旧请求未回时先记补跑，等它结束再发起新 days 的请求。
+    // 请求键变化先切 loading（不保留旧日期值）；单飞：旧请求未回时先记补跑。
+    expect(mounted.read()).toEqual({ status: 'loading' })
     expect(calls).toBe(1)
     await act(async () => { oldGate.resolve({ state: 'available', days: [{ day: '2026-12-25', totalTokens: 999, calls: 9 }] }) })
     await flush()

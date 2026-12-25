@@ -41,6 +41,7 @@ export function useHomeDshDailyUsage(input: Readonly<{
   const latestRef = useRef({ timeZone, daysKey, ports })
   latestRef.current = { timeZone, daysKey, ports }
   const generationRef = useRef(0)
+  const lastKeyRef = useRef<string | null>(null)
   const inFlightRef = useRef(false)
   const pendingRef = useRef(false)
   const mountedRef = useRef(true)
@@ -68,7 +69,7 @@ export function useHomeDshDailyUsage(input: Readonly<{
     const { timeZone: zone, daysKey: key, ports: currentPorts } = latestRef.current
     const requestedDays = key === '' ? [] : key.split(',')
     if (requestedDays.length === 0) {
-      commit({ status: 'ready', byDay: {} })
+      // 空日期不发请求，也不落 ready {}（否则新日期出现时会先被当成缺键显示「读不到」）。
       return
     }
     const call = currentPorts.dshDailyUsage
@@ -114,8 +115,18 @@ export function useHomeDshDailyUsage(input: Readonly<{
   }, [run])
 
   useEffect(() => {
+    const key = `${timeZone}|${daysKey}`
+    if (lastKeyRef.current !== key) {
+      lastKeyRef.current = key
+      // 请求键变化（日期集合或时区）：旧日期的值不能冒充新键的结果，先回到 loading（省略 DSH 段）。
+      commit({ status: 'loading' })
+      if (daysKey === '') {
+        generationRef.current += 1
+        return
+      }
+    }
     trigger()
-  }, [trigger, daysKey, timeZone, refreshKey])
+  }, [trigger, daysKey, timeZone, refreshKey, commit])
 
   useEffect(() => {
     const wasActive = activeRef.current

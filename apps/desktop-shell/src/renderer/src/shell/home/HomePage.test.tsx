@@ -41,7 +41,6 @@ const SNAPSHOT: ResolvedHomeScreen = {
   terminalTitle: 'shell · demo',
   terminalIntro: [{ text: 'boot · demo' }],
   duty: { label: '值守 · 演示', facts: ['今日 —', '最近 —', '失败 —'] },
-  usage: { title: '用量', meta: '演示 · 今日' },
   roles: [
     { id: 'alpha', kind: 'lead', name: '甲', roleTitle: '调度', status: 'active', accent: '#3dfff0', ordinal: '01' },
     { id: 'beta', kind: 'member', name: '乙', roleTitle: '观察', status: 'offline', accent: '#8b6bff' },
@@ -187,7 +186,6 @@ describe('HomePage', () => {
   it('日期标题显示 DSH 全天总用量；加载中省略、缺键/读不到显示读不到、真零显示 0；独立用量行不再出现', async () => {
     const screen: ResolvedHomeScreen = {
       ...SNAPSHOT,
-      usage: { title: '今日用量 — 9.99M tok', meta: '现在 2 个角色在干活 · 2026-12-25' },
       tasks: [
         { ...SNAPSHOT.tasks[0]!, id: 't1', day: '2026-12-24', tokenLabel: '1.50k tok' },
         { ...SNAPSHOT.tasks[0]!, id: 't2', day: '2026-12-24', tokenLabel: '2.00k tok' },

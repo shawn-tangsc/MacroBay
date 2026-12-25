@@ -37,8 +37,6 @@ export type ResolvedHomeTask = Omit<HomeTask, 'actorName' | 'job' | 'badge' | 't
   job: string
   badge: string
   tokenLabel?: string
-  /** 当日分组 token 合计用：该任务 input+output 的原始数值（缺 input/output 时缺省）。 */
-  tokenTotal?: number
   title?: string
   note?: string
 }
@@ -65,7 +63,6 @@ export type ResolvedHomeScreen = {
   terminalTitle: string
   terminalIntro: readonly ResolvedHomeTerminalLine[]
   duty: ResolvedHomeDuty
-  usage: { title: string; meta: string }
   roles: readonly ResolvedHomeRole[]
   tasks: readonly ResolvedHomeTask[]
   /** 任务列表一条可见任务都没有、但隐藏的固定角色记录确实存在（面板级一行说明，替掉空态）。 */
@@ -140,7 +137,6 @@ export function resolveHomeScreen(screen: HomeScreenSnapshot, language: AppLangu
       facts: screen.duty.facts.map(text),
       ...(screen.duty.actorId === undefined ? {} : { actorId: screen.duty.actorId })
     },
-    usage: { title: text(screen.usage.title), meta: text(screen.usage.meta) },
     roles: Object.freeze(roles),
     tasks: Object.freeze(tasks),
     flows: Object.freeze(flows),

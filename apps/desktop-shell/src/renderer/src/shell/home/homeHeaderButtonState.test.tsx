@@ -24,7 +24,6 @@ const SNAPSHOT: ResolvedHomeScreen = {
   terminalTitle: 'shell',
   terminalIntro: [],
   duty: { label: '值守', facts: [] },
-  usage: { title: '用量', meta: '今日' },
   roles: [],
   tasks: [],
   flows: []

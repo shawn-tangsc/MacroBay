@@ -916,6 +916,10 @@ button.mbh-card {
   background: var(--mbh-panel-solid);
   flex-wrap: nowrap;
 }
+.mbh-day-title > span:first-child {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
 .mbh-day-title .mbh-day-count {
   font-size: var(--mbh-fs-10);
   font-weight: 500;

@@ -18,7 +18,6 @@ const SNAPSHOT: ResolvedHomeScreen = {
   terminalTitle: 'shell · demo',
   terminalIntro: [{ text: 'boot' }],
   duty: { actorId: 'lead', label: '值守', facts: ['今日 —'] },
-  usage: { title: '用量', meta: '演示' },
   roles: [
     { id: 'lead', kind: 'lead', name: '甲', roleTitle: '调度', status: 'active', accent: '#3dfff0' },
     { id: 'beta', kind: 'member', name: '乙', roleTitle: '观察', status: 'done', accent: '#8b6bff' }

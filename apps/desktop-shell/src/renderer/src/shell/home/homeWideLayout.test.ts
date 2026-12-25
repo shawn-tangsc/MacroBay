@@ -146,6 +146,9 @@ describe('任务日期分组标题吸顶（sticky section header）', () => {
 
   it('日期标题 DSH 段单行：标签可省略、数值永不截断、不可用值用 muted', () => {
     expect(rootDeclared('.mbh-day-title', 'flex-wrap')).toBe('nowrap')
+    // 日期本身也不许收缩换行（2026-12-26 的连字符是换行点）。
+    expect(rootDeclared('.mbh-day-title > span:first-child', 'flex')).toBe('0 0 auto')
+    expect(rootDeclared('.mbh-day-title > span:first-child', 'white-space')).toBe('nowrap')
     expect(rootDeclared('.mbh-day-title .mbh-day-dsh', 'display')).toBe('flex')
     expect(rootDeclared('.mbh-day-title .mbh-day-dsh-label', 'text-overflow')).toBe('ellipsis')
     expect(rootDeclared('.mbh-day-title .mbh-day-dsh-label', 'overflow')).toBe('hidden')

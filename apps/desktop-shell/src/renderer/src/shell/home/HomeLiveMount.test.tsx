@@ -1191,4 +1191,67 @@ describe('首页真实模式：三态与数据', () => {
     expect(rows[1]?.textContent).toContain('line-21')
   })
 
+
+  it('首载/新增日期组在 DSH 请求返回前省略整段，不显示「读不到」；返回后显示数值', async () => {
+    const yesterday = '2026-12-16T10:00:00.000Z'
+    const gates = [
+      (() => {
+        let resolve!: (value: { state: 'available'; days: Array<{ day: string; totalTokens: number; calls: number }> }) => void
+        const promise = new Promise<{ state: 'available'; days: Array<{ day: string; totalTokens: number; calls: number }> }>((res) => { resolve = res })
+        return { promise, resolve }
+      })(),
+      (() => {
+        let resolve!: (value: { state: 'available'; days: Array<{ day: string; totalTokens: number; calls: number }> }) => void
+        const promise = new Promise<{ state: 'available'; days: Array<{ day: string; totalTokens: number; calls: number }> }>((res) => { resolve = res })
+        return { promise, resolve }
+      })()
+    ]
+    let callIndex = 0
+    const fake = fakeLive({
+      list: async (input) => {
+        if (typeof (input as { beforeSeq?: number } | undefined)?.beforeSeq === 'number') {
+          return pageOf([itemOf(8, { occurredAt: yesterday })], { hasMore: false })
+        }
+        return pageOf([itemOf(10, { occurredAt: T })], { hasMore: true, nextBeforeSeq: 9 })
+      },
+      dshDailyUsage: async () => {
+        const gate = gates[Math.min(callIndex, gates.length - 1)]!
+        callIndex += 1
+        return gate.promise
+      }
+    })
+    const observer = stubViewportObserver()
+    const dom = await render(fake.ports)
+    await settleHome(0)
+    // 首载请求未回：整段 DSH 省略，不是「读不到」。
+    expect(dom.querySelector('.mbh-day-dsh')).toBeNull()
+    expect(dom.querySelector('.mbh-panel-left')?.textContent).not.toContain('读不到')
+    await act(async () => {
+      gates[0]!.resolve({ state: 'available', days: [{ day: '2026-12-17', totalTokens: 1234, calls: 2 }] })
+    })
+    await settleHome(0)
+    expect(dom.querySelector('.mbh-day-dsh')?.textContent).toContain('1.23k tok')
+
+    // 加载更早带来新日期组：新请求返回前也不能显示「读不到」。
+    observer.emit(true)
+    await settleHome()
+    await settleHome(0)
+    expect(dom.querySelectorAll('.mbh-day-title')).toHaveLength(2)
+    expect(dom.querySelector('.mbh-panel-left')?.textContent).not.toContain('读不到')
+    await act(async () => {
+      gates[1]!.resolve({
+        state: 'available',
+        days: [
+          { day: '2026-12-17', totalTokens: 1234, calls: 2 },
+          { day: '2026-12-16', totalTokens: 2000, calls: 3 }
+        ]
+      })
+    })
+    await settleHome(0)
+    const titles = [...dom.querySelectorAll('.mbh-day-title')].map((node) => node.textContent ?? '')
+    expect(titles[0]).toContain('1.23k tok')
+    expect(titles[1]).toContain('2.00k tok')
+    expect(dom.querySelector('.mbh-panel-left')?.textContent).not.toContain('读不到')
+  })
+
 })

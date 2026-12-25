@@ -17,7 +17,6 @@ const SNAPSHOT: ResolvedHomeScreen = {
   terminalTitle: 'zsh',
   terminalIntro: [{ text: 'boot line' }],
   duty: { actorId: 'alpha', label: '值守', facts: ['今日 —'] },
-  usage: { title: '用量', meta: '演示' },
   roles: [
     { id: 'alpha', kind: 'lead', name: '甲', roleTitle: '调度', status: 'active', accent: '#3dfff0' },
     { id: 'beta', kind: 'member', name: '乙', roleTitle: '观察', status: 'active', accent: '#8b6bff' },

@@ -25,7 +25,7 @@ import { agentHallText } from '../../i18n/agentHallText'
 import { platformText } from '../../i18n/platformText'
 import { compareByOccurrence } from '../agent-hall/agentHallFeed'
 import { actorColorOf } from '../agent-hall/actorColors'
-import { formatTokenCount, tokenTotal } from '../agent-hall/usage'
+import { formatTokenCount } from '../agent-hall/usage'
 import { fillTemplate } from './homeText'
 import type { ResolvedHomeFlow, ResolvedHomeRole, ResolvedHomeScreen, ResolvedHomeTask, ResolvedRoleStatus } from './homeScreenText'
 
@@ -217,7 +217,6 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
     const note = (item.summary ?? '').trim()
     const tokenInput = item.tokens?.input
     const tokenOutput = item.tokens?.output
-    const tokenTotalValue = tokenTotal(item.tokens)
     const tokenLabel =
       typeof tokenInput === 'number' && typeof tokenOutput === 'number' && Number.isFinite(tokenInput + tokenOutput)
         ? fillTemplate(hallCopy.usageTokens, { value: formatTokenCount(tokenInput + tokenOutput) })
@@ -233,7 +232,6 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
       badge,
       tone,
       ...(tokenLabel === undefined ? {} : { tokenLabel }),
-      ...(tokenTotalValue === undefined ? {} : { tokenTotal: tokenTotalValue }),
       ...(title === '' ? {} : { title }),
       ...(note === '' ? {} : { note })
     })
@@ -276,24 +274,6 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
             fillTemplate(homeCopy.duty.failed, { failed: input.projection.duty.failed })
           ])
         })
-  const day = formatShellDay(new Date().toISOString(), timeZone) ?? ''
-  const workingCount = roles.filter((role) => role.status === 'active' || role.status === 'busy').length
-  let todayTokens = 0
-  let hasTodayTokens = false
-  for (const item of dataItems) {
-    if (formatShellDay(item.occurredAt, timeZone) !== day) continue
-    const total = tokenTotal(item.tokens)
-    if (total === undefined) continue
-    todayTokens += total
-    hasTodayTokens = true
-  }
-  const usage = Object.freeze({
-    title: hasTodayTokens
-      ? `${homeCopy.usage.title} ${fillTemplate(hallCopy.usageTokens, { value: formatTokenCount(todayTokens) })}`
-      : homeCopy.usage.title,
-    meta: fillTemplate(workingCount === 0 ? homeCopy.usage.metaIdle : homeCopy.usage.metaBusy, { count: workingCount, day })
-  })
-
   return Object.freeze({
     title: platformText[language].nav.home,
     terminalTitle: homeCopy.terminal.title,
@@ -305,7 +285,6 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
       ...(line.parts === undefined ? {} : { parts: line.parts })
     }))),
     duty,
-    usage,
     roles: Object.freeze(roles),
     tasks: Object.freeze(tasks),
     ...(tasks.length === 0 && (input.hiddenFixedRoleCount ?? 0) > 0 ? { tasksHiddenFixedRoles: true as const } : {}),

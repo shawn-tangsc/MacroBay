@@ -142,7 +142,7 @@ describe('首页真实数据构建', () => {
     const visible = [
       itemOf(1, 'lead-a', { occurredAt: now, tokens: { input: 100, output: 50 }, handoffTo: 'lead-b' })
     ]
-    // 固定角色夹具故意带 token 与 handoff：隐藏前后今日用量与连线数必须不变（用例不能空转）。
+    // 固定角色夹具故意带 handoff：隐藏前后连线数必须不变（用例不能空转）。
     const fixedHidden = [
       itemOf(2, 'chief', { occurredAt: now, payload: { target: '乙' }, tokens: { input: 1200, output: 300 }, handoffTo: 'lead-b' }),
       itemOf(3, 'channel-bot', { occurredAt: now, payload: { reason: 'x' }, tokens: { input: 400, output: 100 }, acceptedFrom: 'lead-a' })
@@ -162,10 +162,8 @@ describe('首页真实数据构建', () => {
       hiddenFixedRoleCount: 2,
       copyTexts: new Array(homeCopyRequestsOf([...visible, ...fixedHidden]).length).fill(null)
     })
-    expect(afterHiding.usage).toEqual(beforeHiding.usage)
     expect(afterHiding.flows).toEqual(beforeHiding.flows)
-    // 非空转：固定角色的 token 与 handoff 确实计入用量/连线（不等于只看可见行）。
-    expect(afterHiding.usage.title).not.toBe(visibleOnly.usage.title)
+    // 非空转：固定角色的 handoff 确实计入连线（不等于只看可见行）。
     expect(afterHiding.flows).not.toEqual(visibleOnly.flows)
     expect(afterHiding.tasks.map((task) => task.id)).toEqual(visible.map((item) => item.workKey))
     // 面板里已有可见任务时不显示面板级说明。
@@ -173,7 +171,7 @@ describe('首页真实数据构建', () => {
     expect(beforeHiding.tasksHiddenFixedRoles).toBeUndefined()
   })
 
-  it('走读口③：经 list({reportableOnly:true}) 隐藏固定角色行后，今日用量与连线与隐藏前一致', () => {
+  it('走读口③：经 list({reportableOnly:true}) 隐藏固定角色行后，连线与隐藏前一致', () => {
     const db = new DatabaseSync(':memory:')
     const table = workLogPolicy.table
     db.exec(`create table ${table} (
@@ -226,9 +224,7 @@ describe('首页真实数据构建', () => {
       hiddenFixedRoleCount: 0,
       copyTexts: new Array(homeCopyRequestsOf(page.items).length).fill(null)
     })
-    expect(after.usage).toEqual(before.usage)
     expect(after.flows).toEqual(before.flows)
-    expect(after.usage.title).not.toBe(visibleOnly.usage.title)
     expect(after.flows).not.toEqual(visibleOnly.flows)
     expect(after.tasks.map((task) => task.id)).toEqual(['run:visible'])
     db.close()
@@ -294,7 +290,7 @@ describe('首页真实数据构建', () => {
     expect(byId.get('lead-b')?.status).toBe('offline')
   })
 
-  it('标题复用 nav.home；值班条有数画数、duty=null 给兜底句不编数；用量只留「今日用量 —」', () => {
+  it('标题复用 nav.home；值班条有数画数、duty=null 给兜底句不编数', () => {
     const screen = buildHomeLiveScreen({
       language: 'zh-CN',
       timeZone: 'UTC',
@@ -307,8 +303,6 @@ describe('首页真实数据构建', () => {
     expect(screen.title).toBe('生肖殿')
     expect(screen.duty.label).toBe('值班')
     expect(screen.duty.facts).toEqual(['今日 5 条', '最近 10:00', '失败 1 条'])
-    expect(screen.usage.title).toBe('今日用量 —')
-    expect(screen.usage.meta).toContain('1 个角色在干活')
     expect(screen.terminalIntro).toEqual([
       { text: 'line-1', time: '12-17 10:00', roleColor: 'sky' },
       { text: 'line-2', time: '12-17 10:00', routine: true }
@@ -324,24 +318,6 @@ describe('首页真实数据构建', () => {
     expect(noDuty.duty).toEqual({ label: '值班数据读不到', facts: [] })
   })
 
-  it('今日用量标题汇总当天所有任务的 token（缺 token 的行不补 0）', () => {
-    const now = new Date().toISOString()
-    const items = [
-      itemOf(1, 'lead-a', { occurredAt: now, tokens: { input: 600, output: 400 } }),
-      itemOf(2, 'lead-a', { occurredAt: now, tokens: { input: 1000, output: 500 } }),
-      itemOf(3, 'lead-a', { occurredAt: now })
-    ]
-    const screen = buildHomeLiveScreen({
-      language: 'zh-CN',
-      timeZone: 'UTC',
-      projection,
-      statuses: [],
-      items,
-      lines: [],
-      copyTexts: [null, null, null]
-    })
-    expect(screen.usage.title).toBe('今日用量 — 2.50k tok')
-  })
 
   it('记录：文案解不出退状态词、不印键名；真实执行者；时刻/分组按读者时区；用量/对象/摘要按数据上屏', () => {
     const items = [

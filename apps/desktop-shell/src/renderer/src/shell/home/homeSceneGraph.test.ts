@@ -6,7 +6,7 @@ import type { SceneNode } from './homeSceneNodes'
 import type { ResolvedHomeScreen } from './homeScreenText'
 
 const screen: ResolvedHomeScreen = {
-  title: 't', terminalTitle: 'zsh', terminalIntro: [], duty: { label: '', facts: [] }, usage: { title: '', meta: '' },
+  title: 't', terminalTitle: 'zsh', terminalIntro: [], duty: { label: '', facts: [] },
   roles: [], tasks: [], flows: []
 }
 
