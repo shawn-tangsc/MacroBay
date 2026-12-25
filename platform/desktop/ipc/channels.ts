@@ -326,7 +326,7 @@ export const IpcChannels = {
   agentRolesApply: 'platform:agent-roles-apply',
   /** 用代码里的清单重写角色配置文件：不删 bot、不删会话（2026-12-11 用户要求的出路）。 */
   agentRolesRebuildConfig: 'platform:agent-roles-rebuild-config',
-  /** 殿（agent-hall）的平台通道：只读七件 + 三条事件（B1，不走产品 invoke）。 */
+  /** 殿（agent-hall）的平台通道：只读八件 + 三条事件（B1，不走产品 invoke）；再加 DSH 全天用量一件。 */
   agentHallProjection: 'platform:agent-hall-projection',
   agentHallList: 'platform:agent-hall-list',
   agentHallDetail: 'platform:agent-hall-detail',
@@ -337,6 +337,8 @@ export const IpcChannels = {
   agentHallStream: 'platform:agent-hall-stream',
   /** 产品文案批量解析（§11.1.2 ⑦）：首页没有 HallOutlet 上下文时用。 */
   agentHallCopy: 'platform:agent-hall-copy',
+  /** 首页日期标题的 DSH 全天总用量（只读 usage.sqlite，按读者时区日汇总）。 */
+  agentHallDshDailyUsage: 'platform:agent-hall-dsh-daily-usage',
   /** 写者提交后只发 `{ maxSeq }`；渲染层收到自己拉增量。 */
   agentHallAppended: 'platform:agent-hall-appended',
   agentHallActivityEvent: 'platform:agent-hall-activity-event',

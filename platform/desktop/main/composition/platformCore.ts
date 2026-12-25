@@ -7,6 +7,7 @@ import { createElectronSecretVault } from '../../../secrets'
 import { redactText } from '../../../secrets/redaction/redactText'
 import { createAppLog, type AppLog } from '../../../observability/logging/appLog'
 import { configureHallStreamLog, HALL_STREAM_LOG_FILE_NAME } from '../../../agent-hall/runtime/hallStreamLog'
+import { configureDshDailyUsageLog } from '../../../ai/agent/frameworks/dsh/dshDailyUsage'
 import { createGuardedOpenExternal } from '../openExternalGuard'
 import { createStartupQuietWindow } from '../../../jobs/runtime/startupQuietWindow'
 import { startWorkResultFallback } from './dshWorkFallback'
@@ -151,6 +152,8 @@ configureHallStreamLog({
   filePath: join(userDataPath, 'logs', HALL_STREAM_LOG_FILE_NAME),
   log: (level, event, fields) => appLog.log(level, event, fields)
 })
+// 首页「DSH 全天总用量」主进程日志只记 reasonCode 与耗时（不记路径/明细/原文）。
+configureDshDailyUsageLog((level, event, fields) => appLog.log(level, event, fields))
 // N2：DSH 用户数据目录迁移必须早于任何读取 DSH 根的装配（下面 startWorkResultFallback 默认开启）。
 // 失败只记具名错误、不抛：旧目录原样保留，回退版本即可继续用；新目录不会被半截数据占住。
 const dshUserDataMigration = migrateLegacyDshUserData({ userDataPath })

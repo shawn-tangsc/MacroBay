@@ -17,6 +17,7 @@ export function createAgentHallNamespace(ipc: Pick<IpcRenderer, 'invoke' | 'on' 
     completeness: (input?: { cutoff?: string }) => ipc.invoke(IpcChannels.agentHallCompleteness, input),
     stream: (input?: unknown) => ipc.invoke(IpcChannels.agentHallStream, input),
     copy: (input?: unknown) => ipc.invoke(IpcChannels.agentHallCopy, input),
+    dshDailyUsage: (input?: unknown) => ipc.invoke(IpcChannels.agentHallDshDailyUsage, input),
     onAppended: (handler: (payload: unknown) => void): (() => void) => {
       const listener = (_event: unknown, payload: unknown): void => handler(payload)
       ipc.on(IpcChannels.agentHallAppended, listener)

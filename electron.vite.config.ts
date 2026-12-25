@@ -34,7 +34,12 @@ export default defineConfig({
     build: {
       outDir: 'out/main',
       rollupOptions: {
-        input: resolve(__dirname, 'apps/desktop-shell/src/main.ts'),
+        // 主进程 + DSH 全天用量查询 worker 两个入口：worker 由主进程按
+        // `join(__dirname, 'dshDailyUsageWorker.js')` 起（同一 out/main 目录）。
+        input: {
+          index: resolve(__dirname, 'apps/desktop-shell/src/main.ts'),
+          dshDailyUsageWorker: resolve(__dirname, 'platform/ai/agent/frameworks/dsh/dshDailyUsageWorker.ts')
+        },
         // Optional runtime deps: resolved by Node at launch, not bundled by Vite.
         external: [
           '@anthropic-ai/claude-agent-sdk',
@@ -47,7 +52,7 @@ export default defineConfig({
           '@modelcontextprotocol/sdk/client/streamableHttp'
         ],
         output: {
-          entryFileNames: 'index.js'
+          entryFileNames: '[name].js'
         }
       }
     }

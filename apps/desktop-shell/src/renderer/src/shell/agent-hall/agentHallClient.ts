@@ -6,6 +6,11 @@
  */
 import type { AgentHallProjection } from '@platform/agent-hall/contracts/projection'
 import type { AgentHallCopyRequest } from '@platform/agent-hall/contracts/copy'
+import type {
+  DshDailyUsageDay,
+  DshDailyUsageRequest,
+  DshDailyUsageUnavailableReason
+} from '@platform/ai/agent/contracts/dshDailyUsage'
 import type { WorkLogActorStatus } from '@platform/agent-hall/contracts/workLog'
 import type { WorkLogActivitySnapshot } from '@platform/agent-hall/read/workLogActivity'
 import type {
@@ -25,6 +30,8 @@ export type AgentHallIpcHost = Readonly<{
   projection: () => Promise<unknown>
   stream: (input?: unknown) => Promise<unknown>
   copy: (input?: unknown) => Promise<unknown>
+  /** 首页日期标题的 DSH 全天总用量；旧假主机没有这一格时客户端返回 unavailable（不造 0）。 */
+  dshDailyUsage?: (input?: unknown) => Promise<unknown>
   onAppended: (handler: (payload: unknown) => void) => () => void
   onActivity: (handler: (payload: unknown) => void) => () => void
   onStream: (handler: (payload: unknown) => void) => () => void
@@ -71,7 +78,21 @@ export type AgentHallClient = Readonly<{
   streamPage?: (input?: HallStreamQuery) => Promise<HallStreamPage>
   /** 产品文案批量解析（§11.1.2 ⑦）；端口未注册/读不到回全 null，**不印键名**。 */
   copy: (input: Readonly<{ language: 'zh-CN' | 'en-US'; requests: readonly AgentHallCopyRequest[] }>) => Promise<readonly (string | null)[]>
+  /**
+   * DSH 全天总用量：available 每个请求日都有（无调用为 0）；unavailable 不带数字。
+   * 旧假 client 可以没有这一格；真实 client 与 createAgentHallLivePorts 都有。
+   */
+  dshDailyUsage?: (input: DshDailyUsageRequest) => Promise<AgentHallDshDailyUsageResult>
 }>
+
+export type AgentHallDshDailyUsageUnavailableReason =
+  | DshDailyUsageUnavailableReason
+  | 'daily-usage-bridge-missing'
+  | 'daily-usage-bad-response'
+
+export type AgentHallDshDailyUsageResult =
+  | Readonly<{ state: 'available'; days: readonly DshDailyUsageDay[] }>
+  | Readonly<{ state: 'unavailable'; reasonCode: AgentHallDshDailyUsageUnavailableReason }>
 
 export function createAgentHallClient(host: AgentHallIpcHost = defaultHost()): AgentHallClient {
   const streamPage = async (input?: HallStreamQuery): Promise<HallStreamPage> => {
@@ -111,6 +132,27 @@ export function createAgentHallClient(host: AgentHallIpcHost = defaultHost()): A
       } catch {
         return input.requests.map(() => null)
       }
+    },
+    dshDailyUsage: async (input) => {
+      const invoke = host.dshDailyUsage
+      if (invoke === undefined) return { state: 'unavailable', reasonCode: 'daily-usage-bridge-missing' }
+      let raw: unknown
+      try {
+        raw = await invoke(input)
+      } catch {
+        return { state: 'unavailable', reasonCode: 'daily-usage-bad-response' }
+      }
+      const envelope = raw as { state?: unknown; days?: unknown; reasonCode?: unknown } | null
+      if (envelope === null || typeof envelope !== 'object') {
+        return { state: 'unavailable', reasonCode: 'daily-usage-bad-response' }
+      }
+      if (envelope.state === 'available' && Array.isArray(envelope.days)) {
+        return { state: 'available', days: envelope.days as readonly DshDailyUsageDay[] }
+      }
+      if (envelope.state === 'unavailable' && typeof envelope.reasonCode === 'string' && envelope.reasonCode !== '') {
+        return { state: 'unavailable', reasonCode: envelope.reasonCode as DshDailyUsageUnavailableReason }
+      }
+      return { state: 'unavailable', reasonCode: 'daily-usage-bad-response' }
     }
   })
 }
@@ -128,6 +170,8 @@ export type AgentHallLivePorts = Readonly<{
   subscribeStream: (handler: (payload: unknown) => void) => () => void
   /** 活动快照变了（`{ revision }`）；首页用它刷新投影/状态条。缺省不订。 */
   subscribeActivity?: (handler: (payload: unknown) => void) => () => void
+  /** 首页日期标题的 DSH 全天总用量；旧假端口缺省时渲染层按 unavailable 处理（不造 0）。 */
+  dshDailyUsage?: AgentHallClient['dshDailyUsage']
 }>
 
 /** 首页真实模式的一组端口（同一份 platform.agentHall.*；测试可注入假端口）。 */
@@ -145,7 +189,8 @@ export function createAgentHallLivePorts(
     statusSummary: client.statusSummary,
     subscribeAppended: (handler) => host.onAppended(handler),
     subscribeStream: (handler) => host.onStream(handler),
-    subscribeActivity: (handler) => host.onActivity(handler)
+    subscribeActivity: (handler) => host.onActivity(handler),
+    dshDailyUsage: client.dshDailyUsage
   })
 }
 

@@ -5,6 +5,8 @@
  */
 import type { IpcMain, IpcMainInvokeEvent } from 'electron'
 
+import type { DshDailyUsageResponse } from '../../../ai/agent/contracts/dshDailyUsage'
+import { readDshDailyUsage } from '../../../ai/agent/frameworks/dsh/dshDailyUsage'
 import { buildAgentHallProjection } from '../../../agent-hall/contracts/projection'
 import { currentAgentHallReadPorts } from '../../../agent-hall/contracts/readPorts'
 import { currentHallRecordVerdictPort } from '../../../agent-hall/contracts/verdict'
@@ -21,7 +23,13 @@ import { IpcChannels } from '../../ipc/channels'
 const UNCONFIGURED = Object.freeze({ state: 'unavailable' as const, reasonCode: 'agent-hall-read-unconfigured' })
 const UNREADABLE = Object.freeze({ state: 'unavailable' as const, reasonCode: 'agent-hall-unreadable' })
 
-export function registerAgentHallIpc(ipc: IpcMain): void {
+export type AgentHallIpcDeps = Readonly<{
+  /** 用例接缝：不传就走真实 DSH 全天用量读口（worker + 500ms 超时）。 */
+  dshDailyUsage?: (payload: unknown) => Promise<DshDailyUsageResponse>
+}>
+
+export function registerAgentHallIpc(ipc: IpcMain, deps: AgentHallIpcDeps = {}): void {
+  const dshDailyUsage = deps.dshDailyUsage ?? ((payload: unknown) => readDshDailyUsage(payload))
   ipc.handle(IpcChannels.agentHallProjection, () => ({ state: 'available', projection: buildAgentHallProjection() }))
 
   ipc.handle(IpcChannels.agentHallList, (_event: IpcMainInvokeEvent, payload: unknown) => {
@@ -107,6 +115,15 @@ export function registerAgentHallIpc(ipc: IpcMain): void {
       return { state: 'available', texts: resolveAgentHallCopy(parsed.language, parsed.requests) }
     } catch {
       return { state: 'unavailable', reasonCode: 'agent-hall-copy-unreadable' }
+    }
+  })
+
+  // 首页日期标题的 DSH 全天总用量：校验/读取/worker 超时都在 dshDailyUsage 里，这里只转发。
+  ipc.handle(IpcChannels.agentHallDshDailyUsage, async (_event: IpcMainInvokeEvent, payload: unknown) => {
+    try {
+      return await dshDailyUsage(payload)
+    } catch {
+      return { state: 'unavailable', reasonCode: 'usage-query-failed' }
     }
   })
 }

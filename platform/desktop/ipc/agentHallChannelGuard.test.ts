@@ -27,7 +27,7 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
 }
 
 describe('agentHall.* 平台通道', () => {
-  it('channels 有 8 个 invoke + 3 个事件；preload 暴露命名空间', () => {
+  it('channels 有 9 个 invoke + 3 个事件；preload 暴露命名空间', () => {
     const channels = IpcChannels as Record<string, string>
     for (const name of [
       'agentHallProjection',
@@ -38,6 +38,7 @@ describe('agentHall.* 平台通道', () => {
       'agentHallCompleteness',
       'agentHallStream',
       'agentHallCopy',
+      'agentHallDshDailyUsage',
       'agentHallAppended',
       'agentHallActivityEvent',
       'agentHallStreamEvent'

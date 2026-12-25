@@ -32,9 +32,12 @@ import { registerAgentHallIpc } from './agentHallIpc'
 
 type Handler = (event: unknown, payload?: unknown) => unknown
 
-function installIpc(): Map<string, Handler> {
+function installIpc(deps?: Parameters<typeof registerAgentHallIpc>[1]): Map<string, Handler> {
   const handlers = new Map<string, Handler>()
-  registerAgentHallIpc({ handle: (channel: string, handler: Handler) => { handlers.set(channel, handler) } } as unknown as IpcMain)
+  registerAgentHallIpc(
+    { handle: (channel: string, handler: Handler) => { handlers.set(channel, handler) } } as unknown as IpcMain,
+    deps
+  )
   return handlers
 }
 
@@ -209,5 +212,33 @@ describe('agentHall.* 平台通道', () => {
       .toEqual(['lead-a', 'chief', 'channel-bot'])
     expect(result.projection.fixedRoles.map((role) => [role.agentId, role.seat])).toEqual([['chief', 'coordinator'], ['channel-bot', 'external']])
     expect(result.projection.duty).toBeNull()
+  })
+})
+
+describe('agentHall.dshDailyUsage 平台通道', () => {
+  it('转发注入的读口；未注入时非法请求 rejected、空 days 直接 available（不读库）', async () => {
+    const injected = installIpc({
+      dshDailyUsage: async () => ({ state: 'available', days: [{ day: '2026-12-26', totalTokens: 123, calls: 2 }] })
+    })
+    const handler = injected.get(IpcChannels.agentHallDshDailyUsage)!
+    expect(await handler({}, { timeZone: 'UTC', days: ['2026-12-26'] })).toEqual({
+      state: 'available', days: [{ day: '2026-12-26', totalTokens: 123, calls: 2 }]
+    })
+
+    const defaults = installIpc()
+    const read = defaults.get(IpcChannels.agentHallDshDailyUsage)!
+    expect(await read({}, { timeZone: 'UTC', days: ['2026-02-30'] })).toEqual({ state: 'rejected', reasonCode: 'request-invalid' })
+    expect(await read({}, { timeZone: 'Not/AZone', days: ['2026-12-26'] })).toEqual({ state: 'rejected', reasonCode: 'request-invalid' })
+    expect(await read({}, { timeZone: 'UTC', days: [] })).toEqual({ state: 'available', days: [] })
+  })
+
+  it('读口抛错 → unavailable / usage-query-failed，不把异常原文或 0 回给渲染层', async () => {
+    const injected = installIpc({
+      dshDailyUsage: async () => { throw new Error('secret-path /Users/x/usage.sqlite') }
+    })
+    const handler = injected.get(IpcChannels.agentHallDshDailyUsage)!
+    expect(await handler({}, { timeZone: 'UTC', days: ['2026-12-26'] })).toEqual({
+      state: 'unavailable', reasonCode: 'usage-query-failed'
+    })
   })
 })
