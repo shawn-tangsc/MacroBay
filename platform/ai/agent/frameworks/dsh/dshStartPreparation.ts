@@ -2,8 +2,9 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { applyProxyEnvironment, type DshProxyDecision } from './dshProxy'
-import { ensureAgentPresets } from './dshPresets'
+import { DSH_PRESETS, ensureAgentPresets } from './dshPresets'
 import { ensureMcpClientConfig } from './dshMcp'
+import { ensureToolScopeProfile } from './dshToolScopeProfile'
 import { ensureStartupNoticeAcknowledged } from './dshStartupNotice'
 import { presentSections, readPatchText } from './dshPatchWriter'
 import { ensureWorkspaceSeed } from './dshWorkspaceSeed'
@@ -164,6 +165,30 @@ export async function prepareDshStart(input: PrepareStartInput): Promise<Prepare
     bundleRoot: input.dsBotBundleRoot,
     onFailure: input.onDsBotFailure,
     onVersion: input.onDsBotVersion
+  })
+
+  // 工具收窄（剪固定前缀第一期）：先算策略再写 policy / 插件 / scope preset 标记块。
+  // 策略是纯减项，失败只记日志、不拦截启动；env off 时撤掉自己的块（ready 后再清回 agentPreset）。
+  const toolScopeResult = ensureToolScopeProfile({
+    dshHome: join(config.root, 'dsh-home'),
+    root: config.root,
+    presets: DSH_PRESETS,
+    ...(config.appLogFile === undefined ? {} : { appLogFile: config.appLogFile }),
+    ...(input.skillsRoot === undefined ? {} : { skillsRoot: input.skillsRoot }),
+    ...(input.capabilitySkillsRoots === undefined ? {} : { capabilitySkillsRoots: input.capabilitySkillsRoots }),
+    ...(input.sharedSkillsRoot === undefined ? {} : { sharedSkillsRoot: input.sharedSkillsRoot })
+  })
+  input.onLog?.('tool-scope', {
+    status: toolScopeResult.status,
+    ...(toolScopeResult.reason === undefined ? {} : { reason: toolScopeResult.reason }),
+    ...(toolScopeResult.usageSource === undefined ? {} : { usageSource: toolScopeResult.usageSource }),
+    ...(toolScopeResult.roleCount === undefined ? {} : { roles: toolScopeResult.roleCount }),
+    ...(toolScopeResult.unknownNames === undefined || toolScopeResult.unknownNames.length === 0
+      ? {}
+      : { unknownNames: toolScopeResult.unknownNames }),
+    ...(toolScopeResult.ignoredUsageRoles === undefined || toolScopeResult.ignoredUsageRoles.length === 0
+      ? {}
+      : { ignoredUsageRoles: toolScopeResult.ignoredUsageRoles })
   })
 
   // MCP：先起服务、再把端点写进它的配置，最后才 spawn——顺序不能反，否则它读配置时端口还没定。

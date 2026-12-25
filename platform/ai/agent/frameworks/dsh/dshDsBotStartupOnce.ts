@@ -29,6 +29,7 @@ import { computeSnapshot, diffSnapshot, type RosterSnapshot, type SnapshotInput 
 import { readRosterFile, writeRosterFile } from './dshDsBotState.ts'
 import { retireRemovedRoleBots } from './dshDsBotRetiredRoles.ts'
 import { createDshBotPost } from './dshDsBotPost.ts'
+import { ensureToolScopeBotPresetsOnReady } from './dshToolScopeReady.ts'
 
 export type DsBotStartupOnceDeps = {
   url: string
@@ -104,7 +105,7 @@ export function inspectRoster(deps: DsBotStartupOnceDeps): RosterPendingItem[] {
  *
  * 一条 delete-bot 都发不出去——这条是用例盯着的（把重置改回启动路径，那条用例必须红）。
  */
-export async function runDsBotStartupOnce(deps: DsBotStartupOnceDeps): Promise<void> {
+async function runDsBotStartupOnceInner(deps: DsBotStartupOnceDeps): Promise<void> {
   if (doneThisProcess) {
     deps.log('startup-skipped', { reason: 'already-done-this-process' })
     return
@@ -183,6 +184,26 @@ export async function runDsBotStartupOnce(deps: DsBotStartupOnceDeps): Promise<v
     writeSnapshotFile(deps.root, next)
   } catch (error) {
     deps.warn('roster-threw', { message: error instanceof Error ? error.message : String(error) })
+  }
+}
+
+/**
+ * 启动维护的统一入口：先跑花名册维护，再（无论里面是否提前 return）把角色 bot 的 preset
+ * 对准已写好的 scope preset。失败只记日志，不抛给 onReady 的调用方。
+ */
+export async function runDsBotStartupOnce(deps: DsBotStartupOnceDeps): Promise<void> {
+  try {
+    await runDsBotStartupOnceInner(deps)
+    await ensureToolScopeBotPresetsOnReady({
+      url: deps.url,
+      dshHome: deps.dshHome,
+      root: deps.root,
+      fetchImpl: deps.fetchImpl,
+      env: globalThis.process.env,
+      log: (event, fields) => deps.log(event, fields)
+    })
+  } catch (error) {
+    deps.warn('tool-scope.presets-failed', { message: error instanceof Error ? error.message : String(error) })
   }
 }
 

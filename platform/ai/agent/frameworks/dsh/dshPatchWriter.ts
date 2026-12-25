@@ -18,11 +18,15 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /** 每个标记段的起止；`key` 同时用作日志里的段名。 */
+export const TOOL_SCOPE_BLOCK_BEGIN = '# ── 观潮工具收窄（scope preset + profile 插件；由观潮写入）──'
+export const TOOL_SCOPE_BLOCK_END = '# ── 观潮工具收窄结束 ──'
+
 export const PATCH_SECTIONS = {
   presets: ['# ── 观潮内置智能体（由观潮写入；改产品里的角色定义，不要手改这一段）──', '# ── 观潮内置智能体结束 ──'],
   notice: ['# ── 观潮首启说明（由观潮写入：旁路默认不显示它的产品说明）──', '# ── 观潮首启说明结束 ──'],
   dsbot: ['# ── 观潮出厂策略（ds-bot：关自升级、关遥测、关代码模式；由观潮写入）──', '# ── 观潮出厂策略结束 ──'],
-  mcp: ['# ── 观潮平台能力（MCP；由观潮写入，每次启动更新端口与令牌）──', '# ── 观潮平台能力结束 ──']
+  mcp: ['# ── 观潮平台能力（MCP；由观潮写入，每次启动更新端口与令牌）──', '# ── 观潮平台能力结束 ──'],
+  toolScope: [TOOL_SCOPE_BLOCK_BEGIN, TOOL_SCOPE_BLOCK_END]
 } as const
 
 export type PatchSectionKey = keyof typeof PATCH_SECTIONS

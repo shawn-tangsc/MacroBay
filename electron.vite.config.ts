@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react-swc'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
+import { copyFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Plugin } from 'vite'
 
@@ -19,9 +20,22 @@ function blockDataSourcesUi(): Plugin {
   }
 }
 
+/** 工具收窄插件是 DSH profile 里按原样执行的独立 ESM；主进程按 __dirname 读它，构建时复制到 out/main。 */
+function copyToolScopePlugin(): Plugin {
+  return {
+    name: 'copy-tool-scope-plugin',
+    closeBundle() {
+      copyFileSync(
+        resolve(__dirname, 'platform/ai/agent/frameworks/dsh/macrobayToolScopePlugin.mjs'),
+        resolve(__dirname, 'out/main/macrobayToolScopePlugin.mjs')
+      )
+    }
+  }
+}
+
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin(), blockDataSourcesUi()],
+    plugins: [externalizeDepsPlugin(), blockDataSourcesUi(), copyToolScopePlugin()],
     resolve: {
       alias: {
         '@platform': resolve(__dirname, 'platform'),

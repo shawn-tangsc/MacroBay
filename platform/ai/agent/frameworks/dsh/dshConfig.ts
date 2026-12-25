@@ -45,6 +45,8 @@ export type DshConfig = {
    * 我们把这一项指到旁路私有根下：**既不写用户的 Documents，也绝不可能指向用户的代码仓库**。
    */
   workspaceDirectory: string
+  /** 观潮主进程 AppLog 的活动文件（工具收窄插件把 applied/failed 一行也写到这里，便于真机核对）。 */
+  appLogFile?: string
 }
 
 const DEV_DSH_APP = '/Applications/DeepSeek Harness.app'
@@ -92,7 +94,8 @@ export function resolveDshConfig(input: {
     launch: resolveLaunch({ ...input, platform: input.platform ?? process.platform }, env),
     root,
     startTimeoutMs: 30_000,
-    workspaceDirectory: join(root, 'workspace')
+    workspaceDirectory: join(root, 'workspace'),
+    appLogFile: join(input.userDataDir, 'logs', 'app.log')
   }
 }
 
