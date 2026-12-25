@@ -31,15 +31,12 @@ export async function cleanupBloggerValueDrop(
   const leadJudgment = deps.leadJudgmentStore?.get(postKey)
   const handoff = deps.handoffStore?.getByEventKey(eventKey)
   const handoffLead = handoff?.handoffKind === 'lead' ? handoff : undefined
-  const metricsStore = deps.metricsStore
-  const latestMetrics = metricsStore === undefined
-    ? undefined
-    : metricsStore.latestByPostKeys([postKey]).get(postKey)
-  const metricSamples = metricsStore === undefined
-    ? []
-    : metricsStore.samplesForPost(postKey, { limit: 200 })
   let removed = false
   try {
+    const metricsStore = deps.metricsStore
+    if (metricsStore === undefined) return { state: 'pending', reason: 'metrics-store-unavailable' }
+    const latestMetrics = metricsStore.latestByPostKeys([postKey]).get(postKey)
+    const metricSamples = metricsStore.samplesForPost(postKey, { limit: 200 })
     if (currentRaw !== undefined && currentRaw.rawRecordId !== verdict.rawRecordId) {
       // 判定行对齐到当前 raw（重新采集后的新 id）；即使随后删除失败，下轮也按当前 id 续跑。
       deps.valueStore.setRawRecordId(postKey, currentRaw.rawRecordId, now)
@@ -174,18 +171,16 @@ export async function cleanupBloggerValueDrop(
       if (deleted !== undefined) removed = true
     }
 
-    if (metricsStore !== undefined) {
-      const deletedMetrics = metricsStore.deletePostMetrics(postKey)
-      if (!rescan || deletedMetrics.samples + deletedMetrics.latest > 0) {
-        deps.valueStore.appendAudit({
-          at: now,
-          postKey,
-          action: 'metrics-deleted',
-          detail: { samples: deletedMetrics.samples, latest: deletedMetrics.latest },
-          batchId: options.batchId
-        })
-      }
-      if (deletedMetrics.samples + deletedMetrics.latest > 0) removed = true
+    const deletedMetrics = metricsStore.deletePostMetrics(postKey)
+    if (deletedMetrics.samples + deletedMetrics.latest > 0) {
+      deps.valueStore.appendAudit({
+        at: now,
+        postKey,
+        action: 'metrics-deleted',
+        detail: { samples: deletedMetrics.samples, latest: deletedMetrics.latest },
+        batchId: options.batchId
+      })
+      removed = true
     }
 
     if (!rescan) {

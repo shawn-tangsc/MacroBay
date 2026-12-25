@@ -10,6 +10,7 @@ import type { LeadHandoffWrite } from '../contracts/monkeyHandoff'
 import { createMonkeyHandoffStore } from '../store/monkeyHandoffStore'
 import { createMonkeyLeadJudgmentStore } from '../store/monkeyLeadJudgmentStore'
 import { createMonkeyPostValueStore } from '../store/monkeyPostValueStore'
+import { createBloggerMetricsStore } from '../store/bloggerMetricsStore'
 import { xBloggerRawRecordOf, type XBloggerPost } from '../x-bloggers/xBloggersParser'
 import { runBloggerValueSweep } from './bloggerValueSweep'
 import type {
@@ -115,6 +116,7 @@ function harness(
   const rawIdByPost = new Map<string, string>()
   for (const entry of posts) rawIdByPost.set(entry.post.id, raw.append(entry.post, entry.detectedAt).rawRecordId)
   const valueStore = createMonkeyPostValueStore(':memory:')
+  const metricsStore = createBloggerMetricsStore(':memory:')
   const leadJudgmentStore = createMonkeyLeadJudgmentStore(':memory:')
   const handoffStore = createMonkeyHandoffStore(':memory:', { now: () => NOW })
   const dataDir = mkdtempSync(join(tmpdir(), 'blogger-value-sweep-'))
@@ -155,6 +157,7 @@ function harness(
     derivedPurge,
     leadJudgmentStore,
     handoffStore,
+    metricsStore,
     listRawRecords: () => raw.rawStore.listBySourceId('x-bloggers'),
     ask: ask as unknown as BloggerValueAskPort,
     runTask,

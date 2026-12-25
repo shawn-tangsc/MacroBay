@@ -93,19 +93,22 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
     let succeededAccounts = 0
     let requests = 0
     let abortReason: string | undefined
-    let budgetExhausted = false
+    let budgetReached = false
+    /** 本轮真正解析到的帖子数（含已被去重/版本跳过的）；区分「预算到顶」与「零取到」。 */
+    let fetchedPostCount = 0
     const logLine = (marker: string, fields: Record<string, unknown>): void => {
       log(JSON.stringify({ marker, sourceId: 'x-bloggers', ...fields }))
     }
 
     for (const account of accounts) {
       if (abortReason !== undefined) break
-      if (requests >= maxRequests) { budgetExhausted = true; break }
+      if (requests >= maxRequests) { budgetReached = true; break }
       try {
         requests += 1
         const body = await fetchText(buildXBloggersMediaUrl(account, apiBaseUrl))
         const posts = parseXBloggersMediaResponse(body, collectedAt, maxAgeDays)
         succeededAccounts += 1
+        fetchedPostCount += posts.length
         for (const post of posts) {
           // 每轮每帖都记一次观察：在去重/parserVersion 跳过之前（已有帖也要更新最新计数与样本）。
           recordXBloggerObservation({ post, source: 'media', observedAt: collectedAt.toISOString() })
@@ -155,7 +158,7 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
       for (const record of staleRecords) {
         const statusId = record.sourceDedupeKey.slice('x:post:'.length)
         if (seenIds.has(statusId)) continue
-        if (requests >= maxRequests) { budgetExhausted = true; break }
+        if (requests >= maxRequests) { budgetReached = true; break }
         const url = buildXBloggerStatusUrl(statusId, apiBaseUrl)
         if (url === undefined) continue
         requestedStatusIds.add(statusId)
@@ -164,6 +167,7 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
           const body = await fetchText(url)
           const post = parseXBloggerSingleStatusResponse(body, collectedAt, maxAgeDays)
           if (post === undefined || post.id !== statusId) continue
+          fetchedPostCount += 1
           recordXBloggerObservation({ post, source: 'status', observedAt: collectedAt.toISOString() })
           candidates.set(post.id, post)
           staleIds.add(post.id)
@@ -190,8 +194,8 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
         beforeObservedAt: collectedAt.toISOString()
       })
       for (const candidate of rotation) {
-        if (requests >= maxRequests) { budgetExhausted = true; break }
         if (seenIds.has(candidate.postId) || requestedStatusIds.has(candidate.postId)) continue
+        if (requests >= maxRequests) { budgetReached = true; break }
         const url = buildXBloggerStatusUrl(candidate.postId, apiBaseUrl)
         if (url === undefined) continue
         requestedStatusIds.add(candidate.postId)
@@ -200,6 +204,7 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
           const body = await fetchText(url)
           const post = parseXBloggerSingleStatusResponse(body, collectedAt, maxAgeDays)
           if (post === undefined || post.id !== candidate.postId) continue
+          fetchedPostCount += 1
           recordXBloggerObservation({ post, source: 'status', observedAt: collectedAt.toISOString() })
         } catch (error) {
           const message = errorMessage(error) || 'X blogger status probe failed.'
@@ -223,11 +228,11 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
     })
     if (records.length === 0) {
       if (abortReason !== undefined) throw new Error(`X blogger collection aborted: ${abortReason}`)
-      if (budgetExhausted) throw new Error('X blogger request budget was exhausted before any post was fetched.')
+      if (budgetReached && fetchedPostCount === 0) throw new Error('X blogger request budget was exhausted before any post was fetched.')
       if (failureMessages.length > 0) throw new Error(`X blogger collection failed: ${failureMessages.join('; ')}`)
       return { records: [], emptyIsNormal: true }
     }
-    if (budgetExhausted && requests >= maxRequests && picked.length > 0) {
+    if (budgetReached && requests >= maxRequests && picked.length > 0) {
       logLine('mi.x-bloggers.round-budget-reached', { requests, maxRequests })
     }
     const hasPartialFailure = failureMessages.length > 0 || abortReason !== undefined

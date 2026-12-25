@@ -377,4 +377,49 @@ describe('xBloggersAdapter', () => {
       setXBloggersMetricsPort(undefined)
     }
   })
+
+  it('rotation budget exhaustion after a successful media round with all posts already stored returns a normal empty round', async () => {
+    const recorded: XBloggersMetricsObservation[] = []
+    setXBloggersMetricsPort({
+      record: (observation) => { recorded.push(observation) },
+      rotationCandidates: () => [
+        { postKey: 'x-post:1003', postId: '1003' },
+        { postKey: 'x-post:1004', postId: '1004' }
+      ]
+    })
+    try {
+      const { fetchText } = fakeFetch(() => mediaBody([
+        row({ id: '1001', createdAt: 'Wed Dec 23 10:00:00 +0000 2026', metrics: { views: 10 } })
+      ]))
+      const adapter = createXBloggersAdapter({ now: () => NOW, log: () => undefined })
+      const outcome = await adapter.collectDetailed!({
+        config: configWith([{ restId: '111' }], { maxRequestsPerRound: 1 }),
+        runId: 'run-1',
+        fetchText,
+        existingRecordParserVersion: () => 'x-bloggers-v3'
+      })
+      expect(outcome).toEqual({ records: [], emptyIsNormal: true })
+      expect(recorded.map((entry) => [entry.postId, entry.source])).toEqual([['1001', 'media']])
+    } finally {
+      setXBloggersMetricsPort(undefined)
+    }
+  })
+
+  it('zero fetched posts + budget exhausted still fails the round', async () => {
+    setXBloggersMetricsPort({
+      record: () => undefined,
+      rotationCandidates: () => [{ postKey: 'x-post:1003', postId: '1003' }]
+    })
+    try {
+      const { fetchText } = fakeFetch(() => mediaBody([]))
+      const adapter = createXBloggersAdapter({ now: () => NOW, log: () => undefined })
+      await expect(adapter.collectDetailed!({
+        config: configWith([{ restId: '111' }, { restId: '222' }], { maxRequestsPerRound: 1 }),
+        runId: 'run-1',
+        fetchText
+      })).rejects.toThrow('request budget was exhausted before any post was fetched')
+    } finally {
+      setXBloggersMetricsPort(undefined)
+    }
+  })
 })
