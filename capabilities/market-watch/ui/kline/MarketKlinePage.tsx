@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Minus, MousePointer2, RefreshCw, Trash2, TrendingUp } from 'lucide-react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
@@ -19,7 +19,7 @@ import {
 } from '../../kline/klineContracts'
 import { useMarketKlineTextKey } from '../../i18n/klineText'
 import { marketKlineClient } from './klineClient'
-import { MarketKlineChart, type MarketKlineChartHandle } from './MarketKlineChart'
+import type { MarketKlineChartHandle } from './MarketKlineChart'
 import {
   diffUserDrawings,
   formatKlinePrice,
@@ -32,6 +32,9 @@ import {
   type KlineLanguage
 } from './klineModel'
 import './kline.css'
+
+/** 图库体积大且只在有图时用：页面模块不静态带它，避免拖慢壳启动。 */
+const MarketKlineChart = lazy(() => import('./MarketKlineChart').then(module => ({ default: module.MarketKlineChart })))
 
 type View =
   | Readonly<{ kind: 'loading' }>
@@ -303,19 +306,21 @@ export function MarketKlinePage(): React.ReactElement {
               </div>
             ) : null}
             <div className="mi-kline__canvas-wrap">
-              <MarketKlineChart
-                ref={chartRef}
-                bars={bars}
-                symbol={symbol}
-                interval={interval}
-                language={language}
-                timeZone={timeZone}
-                drawings={drawings}
-                tool={tool}
-                onToolChange={setTool}
-                onDrawingsChange={onDrawingsChange}
-                onSelectionChange={setSelectionCount}
-              />
+              <Suspense fallback={<LoadingState label={resolve('loading')} fill />}>
+                <MarketKlineChart
+                  ref={chartRef}
+                  bars={bars}
+                  symbol={symbol}
+                  interval={interval}
+                  language={language}
+                  timeZone={timeZone}
+                  drawings={drawings}
+                  tool={tool}
+                  onToolChange={setTool}
+                  onDrawingsChange={onDrawingsChange}
+                  onSelectionChange={setSelectionCount}
+                />
+              </Suspense>
             </div>
             <p className="mi-kline__footer">{resolve('footer')}</p>
           </div>
