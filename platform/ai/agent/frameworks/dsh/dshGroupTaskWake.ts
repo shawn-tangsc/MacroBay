@@ -2,7 +2,7 @@ import type { HostRoomClient } from './dshHostRooms.ts'
 import type { GroupTaskRun, GroupTaskStepSpec, GroupTaskWorkflow } from './dshGroupTaskRuntime.ts'
 
 /** 下一棒的 seed（文本 + 规则文件路径）；由业务 `wakeNextStep` 钩子给出。 */
-export type GroupTaskWakeSeed = Readonly<{ text: string; rulesRef?: string }>
+export type GroupTaskWakeSeed = Readonly<{ text: string }>
 
 /**
  * R2 按棒新上下文：交付被接受、cursor 推进到 `stepIndex` 后，先给下一棒执行者换干净段

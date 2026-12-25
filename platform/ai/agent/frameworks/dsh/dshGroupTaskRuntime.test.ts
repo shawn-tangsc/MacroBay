@@ -1251,6 +1251,32 @@ describe('兜底监看：进群唤醒主理人，并在记录里留三态', () =
     // 监工只是监工：不算任何一棒，收口时 steps 里没有它。
     expect(result.steps.some((step) => step.actor === CHIEF_NAME)).toBe(false)
   })
+
+  it('⑤b 与 postgen 同形（workflow.members 含主理人）：建群仍排除主理人（它不在步骤里），升级时才 addMembers', async () => {
+    const time = clock()
+    const created: string[][] = []
+    const added: string[][] = []
+    const chiefMembers: GroupTaskWorkflow = {
+      ...signalWorkflow,
+      lead: undefined,
+      members: [{ id: '', name: CHIEF_NAME }, lead],
+      each: undefined,
+      steps: [{ actor: lead, deliverable: '一个数据', minChars: 1 }]
+    }
+    const client: HostRoomClient = {
+      ...makeRooms({ replies: () => 0 }).client,
+      readState: async () => ({ ok: true, value: { bots: [{ id: 'bot-a', name: lead.name }, { id: 'bot-chief', name: CHIEF_NAME }] } }),
+      createRoom: async (input) => { created.push([...input.members]); return { ok: true, value: { roomId: 'room-1', name: input.name } } },
+      addMembers: async (input) => { added.push([...input.memberIds]); return { ok: true, value: { roomId: input.roomId, name: 'x' } } }
+    }
+    await runGroupTask({
+      workflow: chiefMembers,
+      ledger: never,
+      deps: { rooms: client, record: () => {}, now: time.now, sleep: time.sleep, pollMs: 100 }
+    })
+    expect(created[0]).not.toContain('bot-chief')
+    expect(added).toContainEqual(['bot-chief'])
+  })
 })
 
 /**
@@ -1339,7 +1365,7 @@ describe('R2 按棒新上下文（2026-12-26 §9.38.2：wakeNextStep 钩子）',
   const seed = '交接包X'
   const hooked: GroupTaskWorkflow = {
     ...workflow,
-    wakeNextStep: ({ stepIndex }) => (stepIndex === 1 ? { text: seed, rulesRef: 'rules/step1.md' } : undefined)
+    wakeNextStep: ({ stepIndex }) => (stepIndex === 1 ? { text: seed } : undefined)
   }
   const makeWrappedRooms = (mode: 'ok' | 'skipped') => {
     const base = makeRooms({
@@ -1411,6 +1437,41 @@ describe('R2 按棒新上下文（2026-12-26 §9.38.2：wakeNextStep 钩子）',
     expect(rooms.posts).toContain(`@${second.name} ${seed}`)
     expect(logs.filter((line) => line.event === 'group-new-part-fallback')).toHaveLength(1)
     expect(result.steps.map((step) => step.data)).toEqual(['第一棒交付', '第二棒交付'])
+  })
+
+  it('下一棒是 lateJoiner（苍鳞/墨鳞）也换段：groupNewPart 收到其宿主 id，不因不在 resolved.members 而跳过', async () => {
+    const lateWorkflow: GroupTaskWorkflow = {
+      ...workflow,
+      members: [lead],
+      lateJoiners: [second.name],
+      steps: [
+        { actor: lead, deliverable: '一个数据', minChars: 1 },
+        { actor: second, deliverable: '一个数据', minChars: 1 }
+      ],
+      wakeNextStep: ({ stepIndex }) => (stepIndex === 1 ? { text: '交给晚加入的下一棒' } : undefined)
+    }
+    const base = makeRooms({
+      bots: [lead, second],
+      replies: () => 0,
+      rows: (poll) => {
+        if (poll === 1) return [{ botId: lead.id, name: lead.name, text: '第一棒交付' }]
+        if (poll === 2) return [{ botId: second.id, name: second.name, text: '第二棒交付' }]
+        return []
+      }
+    })
+    const newParts: Array<readonly string[]> = []
+    const client: HostRoomClient = {
+      ...base.client,
+      groupNewPart: async (input) => {
+        newParts.push(input.botIds ?? [])
+        return { ok: true, value: { roomId: input.roomId, switched: (input.botIds ?? []).map((botId) => ({ botId, name: '' })), alreadyClean: [], skipped: [] } }
+      }
+    }
+    const time = clock()
+    const result = await runGroupTask({ workflow: lateWorkflow, ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    expect(result.ok).toBe(true)
+    expect(newParts).toEqual([[second.id]])
+    expect(base.posts).toContain(`@${second.name} 交给晚加入的下一棒`)
   })
 })
 

@@ -52,7 +52,7 @@ export type GroupTaskWorkflow = Readonly<{
   resolveActor?: (spec: GroupTaskStepSpec, run: GroupTaskRun) => GroupTaskMember | undefined
   lateJoiners?: readonly string[] // 后加进群的人（建群只拉两只）：启动校验放过，收口话术写「没被拉进群」
   /** R2：步骤交付被接受、cursor 推进到 stepIndex 后给下一棒的 seed（内容由业务定，平台只换段+发送）。 */
-  wakeNextStep?: (input: Readonly<{ stepIndex: number; run: GroupTaskRun }>) => Readonly<{ text: string; rulesRef?: string }> | undefined
+  wakeNextStep?: (input: Readonly<{ stepIndex: number; run: GroupTaskRun }>) => Readonly<{ text: string }> | undefined
   /** 交付首行标记 → 这一步：认到按标记落位，认不到回落 actor 顺序并记 `step-matched-by-order`。 */
   markerStepOf?: (data: string) => string | undefined
   /** §9.35 业务可选：已有交付是否允许被新交付覆盖；返回 false 保留旧步、只留历史。 */
@@ -202,7 +202,6 @@ export async function runGroupTask(input: Readonly<{
   const slots: (GroupTaskStep | undefined)[] = new Array<GroupTaskStep | undefined>(specs.length).fill(undefined)
   /** 当前等第几步；推进到 `specs.length` 即「步骤都交齐了」，交给业务判结算。 */
   let cursor = 0
-  /** 运行时自己发的下一棒 seed 文本：不当作任何一棒的消息/进展（R2）。 */
   const seedTexts = new Set<string>()
   let supervisorAdded = false
   /** 最近一次已经叫过的下一棒序号（普通推进只叫一次；redo 显式叫目标步）。 */
@@ -382,8 +381,12 @@ export async function runGroupTask(input: Readonly<{
   /** 监工只在升级时临时拉群（R3a：不再建群就进）；不算任何一棒。 */
   const supervisor = await resolveMemberIds(deps.rooms, [{ id: '', name: CHIEF_NAME }])
   if (!supervisor.ok) deps.log?.('group-task-supervisor-not-found', { workKey, detail: supervisor.detail })
+  const supervisorIds = new Set(supervisor.ok ? supervisor.members.map((member) => member.id) : [])
+  const stepActors = actors.specs.map((spec) => spec.actor)
+  const roomMembers = resolved.members.filter((member) => !supervisorIds.has(member.id)
+    || stepActors.some((actor) => actor.name === member.name || (actor.id !== '' && actor.id === member.id)))
   const roomMemberIds = [...new Set([
-    ...resolved.members.map((member) => member.id),
+    ...roomMembers.map((member) => member.id),
     ...late.members.map((member) => member.id),
   ])]
   const created = await deps.rooms.createRoom({ name: roomName, members: roomMemberIds })
@@ -400,17 +403,15 @@ export async function runGroupTask(input: Readonly<{
     stuckAt: null
   })
 
-  /** R2：给 `target` 这一棒换干净段并发 seed；失败只记日志，不丢步骤、不重试。 */
   const wakeAt = async (target: number): Promise<void> => {
     if (workflow.wakeNextStep === undefined || target >= actors.specs.length) return
     const next = actors.specs[target]
     if (next === undefined) return
     const actor = next.actor
-    const nextBotId = resolved.members.find((member) => (actor.id !== '' && member.id === actor.id) || member.name === actor.name)?.id ?? ''
+    const nextBotId = [...resolved.members, ...late.members].find((member) => (actor.id !== '' && member.id === actor.id) || member.name === actor.name)?.id ?? ''
     await wakeNextStepOf({ workflow, run: snapshotOf('进行中'), stepIndex: target, next, nextBotId, rooms: deps.rooms, seedTexts, ...(deps.log === undefined ? {} : { log: deps.log }) })
   }
   wakeAtRef = wakeAt
-  /** 普通推进：cursor 前进了才叫当前这一棒（第 0 棒开局不叫）。 */
   const maybeWake = async (): Promise<void> => {
     if (cursor <= wokenCursor) return
     wokenCursor = cursor
