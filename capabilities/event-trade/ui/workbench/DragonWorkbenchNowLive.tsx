@@ -12,15 +12,12 @@ import { eventTradeClient } from '../read/eventTradeClient'
 import { actionLine, allocationLabel, confidenceLabel, stopSummary } from '../format/eventTradePresentation'
 import type { DragonWorkbenchDetail } from './dragonWorkbenchStaticController'
 import { eventTradeDetailBody } from './eventTradeDetailHtml'
-import { DRAGON_WORKBENCH_DEMO_TRADES } from './dragonWorkbenchNowDemo'
 
 type View = Readonly<{ state: 'loading' }> | CurrentEventTradesView
 
 export type DragonWorkbenchNowLiveProps = Readonly<{
   openDetail: (detail: DragonWorkbenchDetail) => void
   countHost?: HTMLElement | null
-  /** 预览用：真实读口为空时展示演示数据（用户 2026-12-25 要看半高卡片效果；确认后撤掉）。 */
-  demoWhenEmpty?: boolean
 }>
 
 const INFO_TEXT = Object.freeze({
@@ -62,49 +59,12 @@ function remainingText(expiresAt: string, nowMs: number): string {
   return `还剩 ${minutes} 分 ${seconds} 秒`
 }
 
-/** 演示卡点「查看依据」时用同一份详情骨架，正文明标演示数据。 */
-function demoDetailOf(item: CurrentEventTradeItem): EventTradeDetailView {
-  return {
-    state: 'available',
-    phase: 'open',
-    revision: {
-      recordId: item.recordId,
-      version: item.version,
-      eventKey: item.recordId,
-      eventName: item.eventName,
-      eventSourceType: item.eventSourceType,
-      action: item.action,
-      instrument: item.instrument,
-      instrumentKind: item.instrumentKind,
-      allocation: item.allocation,
-      horizon: '60m',
-      stop: item.stop,
-      directionProbability: item.directionProbability,
-      directionProbabilityBasis: item.directionProbabilityBasis ?? '演示数据',
-      confidence: item.confidence,
-      confidenceBasis: item.confidenceBasis ?? '演示数据',
-      basis: '演示数据，仅看版式。',
-      evidenceRefIds: [],
-      why: '演示数据，仅看版式。',
-      priceBasis: item.priceBasis,
-      entry: item.entry,
-      expiryDueAt: item.expiresAt,
-      publishedAt: item.publishedAt,
-      dataCutoff: item.publishedAt,
-      runId: 'demo',
-      snapshot: { id: 'demo', sha256: '0'.repeat(64) },
-      marketImplied: { state: 'none' }
-    }
-  }
-}
-
 /** 现在 · 纸面建议（真实读口）：有未过期建议出卡，没有出空态，读不到单独给「再试一次」。 */
-export function DragonWorkbenchNowLive({ openDetail, countHost, demoWhenEmpty }: DragonWorkbenchNowLiveProps): ReactElement {
+export function DragonWorkbenchNowLive({ openDetail, countHost }: DragonWorkbenchNowLiveProps): ReactElement {
   const formatTime = useShellTimeFormat()
   const [view, setView] = useState<View>({ state: 'loading' })
   const [reloadTick, setReloadTick] = useState(0)
   const [nowMs, setNowMs] = useState(() => Date.now())
-  const demo = demoWhenEmpty === true
 
   useEffect(() => {
     let active = true
@@ -129,15 +89,11 @@ export function DragonWorkbenchNowLive({ openDetail, countHost, demoWhenEmpty }:
       : view.state === 'available'
         ? `${view.items.length} 条`
         : view.state === 'empty'
-          ? (demo ? `演示 ${DRAGON_WORKBENCH_DEMO_TRADES.length} 条` : '0 条')
+          ? '0 条'
           : '读不到'
-  }, [view, countHost, demo])
+  }, [view, countHost])
 
   const open = useCallback(async (item: CurrentEventTradeItem, trigger: HTMLElement | null): Promise<void> => {
-    if (item.recordId.startsWith('demo:')) {
-      openDetail({ title: '判断详情', bodyHtml: eventTradeDetailBody(demoDetailOf(item)), trigger })
-      return
-    }
     const detail = await eventTradeClient.queryDetail({
       recordId: item.recordId,
       version: item.version,
@@ -155,15 +111,14 @@ export function DragonWorkbenchNowLive({ openDetail, countHost, demoWhenEmpty }:
       </p>
     )
   }
-  if (view.state === 'empty' && !demo) return <p className="now-empty">现在没有未过期的交易建议</p>
-  const items = view.state === 'available' ? view.items : DRAGON_WORKBENCH_DEMO_TRADES
+  if (view.state === 'empty') return <p className="now-empty">现在没有未过期的交易建议</p>
+  const items = view.items
 
   return (
     <>
       {items.map((item) => {
         const stops = stopSummary(item.stop, 1, item.instrumentKind)
         const dirClass = item.action === 'buy' ? 'c-bull' : 'c-bear'
-        const isDemo = item.recordId.startsWith('demo:')
         const trigger = (): void => { void open(item, null) }
         const quote = item.quote
         const quoteAvailable = quote !== undefined && quote.state === 'available'
@@ -182,7 +137,6 @@ export function DragonWorkbenchNowLive({ openDetail, countHost, demoWhenEmpty }:
           >
             <div className="rec-top">
               <span className="rec-ev">{item.eventName}</span>
-              {isDemo ? <span className="tag gold">演示</span> : null}
               <span className="tag">{item.eventSourceType === 'scheduled' ? '日程' : '突发'}</span>
               <span className="chip ok rec-st">未过期</span>
             </div>

@@ -88,7 +88,10 @@ function branchToneClass(branch: EventTradePlanBranch): string {
   return 'br-mid mid'
 }
 
-/** 接下来事件与情景预案（B4a 真实日程）：只放丑牛一级 12 码 + FOMC；预案还没写就写「预案未写」，不造分支。 */
+/**
+ * 接下来事件与情景预案（B4a 真实日程）：只放丑牛一级 12 码 + FOMC。
+ * 预案未写的场次不展示（用户 2026-12-25：没预案就没有意义）；全部没有预案时整张卡隐藏。
+ */
 export function DragonWorkbenchScenariosLive(): ReactElement {
   const formatTime = useShellTimeFormat()
   const { view, reload } = useMacroReleaseWindow(14)
@@ -96,14 +99,6 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
   const reading = policy.result?.state === 'available' ? policy.result.reading : undefined
   const headerRef = useRef<HTMLDivElement | null>(null)
 
-  // 旧版曾在没有事件时给 #scen 加 hidden 并给根节点加 is-no-scen；热更新后这些残留会让卡片
-  // 继续被 CSS 隐藏、空出整行高度。挂载时把残留状态清掉，保证卡片始终可见。
-  useEffect(() => {
-    const section = headerRef.current?.closest<HTMLElement>('#scen')
-    if (section == null) return
-    section.removeAttribute('hidden')
-    section.closest('.dragon-wb')?.classList.remove('is-no-scen')
-  }, [])
   const [index, setIndex] = useState(0)
   const fromMs = Date.now() - 60_000
   const events = view.state === 'available'
@@ -115,8 +110,52 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
     ? wideView.releases.filter((row) => isUpcoming(row, fromMs)).sort((left, right) => eventTimeMs(left) - eventTimeMs(right)).slice(0, 1)
     : []
   const shownEvents = events.length > 0 ? events : wideEvents
-  const at = shownEvents.length === 0 ? 0 : Math.min(index, shownEvents.length - 1)
-  const current = shownEvents[at]
+  const candidateKeys = shownEvents.map(row => `bull:${row.releaseKey}`)
+  const planKeySignature = candidateKeys.join('|')
+  const [plans, setPlans] = useState<Readonly<Record<string, EventTradePlanView>> | undefined>(undefined)
+  const [planReload, setPlanReload] = useState(0)
+  useEffect(() => {
+    if (candidateKeys.length === 0) {
+      setPlans({})
+      return undefined
+    }
+    let active = true
+    setPlans(undefined)
+    const load = async (): Promise<void> => {
+      const asOf = new Date().toISOString()
+      const entries = await Promise.all(candidateKeys.map(async key => [key, await eventTradeClient.queryPlan({ eventKey: key, asOf })] as const))
+      if (active) setPlans(Object.fromEntries(entries))
+    }
+    void load()
+    const timer = setInterval(() => { void load() }, 60_000)
+    return () => {
+      active = false
+      clearInterval(timer)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planKeySignature, planReload])
+  // 读不到（unavailable）照常显示错误，不能当成「没有」藏起来；只有确认 empty 的场次才不进卡片。
+  const visibleEvents = plans === undefined
+    ? shownEvents
+    : shownEvents.filter(row => {
+        const view = plans[`bull:${row.releaseKey}`]
+        return view === undefined || view.state !== 'empty'
+      })
+  const hidden = plans !== undefined && shownEvents.length > 0 && visibleEvents.length === 0
+  useEffect(() => {
+    const section = headerRef.current?.closest<HTMLElement>('#scen')
+    if (section == null) return
+    const root = section.closest('.dragon-wb')
+    if (hidden) {
+      section.setAttribute('hidden', '')
+      root?.classList.add('is-no-scen')
+    } else {
+      section.removeAttribute('hidden')
+      root?.classList.remove('is-no-scen')
+    }
+  }, [hidden])
+  const at = visibleEvents.length === 0 ? 0 : Math.min(index, visibleEvents.length - 1)
+  const current = visibleEvents[at]
   const currentDay = current === undefined ? undefined : current.scheduledDate ?? current.scheduledAt?.slice(0, 10)
   const fomcReading = current?.isFomc === true && reading !== undefined && currentDay === reading.meetingDate ? reading : undefined
   const policyPending = policy.result === undefined
@@ -130,33 +169,14 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
     ? (policyPending ? '…' : '拿不到')
     : `${reading.sep.medianCurrentYear.toFixed(1)}%（${reading.sep.asOf.slice(5, 10)}）`
 
-  // 预案按事件读取（持续刷新：每 60s 重新读最新版），选中的是哪一场就读哪一场。
+  // 预案按事件读取（持续刷新：每 60s 重新读最新版）；选中的是哪一场就读哪一场。
   const currentEventKey = current === undefined ? undefined : `bull:${current.releaseKey}`
-  const [plan, setPlan] = useState<EventTradePlanView | undefined>(undefined)
-  const [planReload, setPlanReload] = useState(0)
-  useEffect(() => {
-    if (currentEventKey === undefined) {
-      setPlan(undefined)
-      return undefined
-    }
-    let active = true
-    setPlan(undefined)
-    const load = async (): Promise<void> => {
-      const next = await eventTradeClient.queryPlan({ eventKey: currentEventKey, asOf: new Date().toISOString() })
-      if (active) setPlan(next)
-    }
-    void load()
-    const timer = setInterval(() => { void load() }, 60_000)
-    return () => {
-      active = false
-      clearInterval(timer)
-    }
-  }, [currentEventKey, planReload])
+  const plan = currentEventKey === undefined ? undefined : plans?.[currentEventKey]
   const planStateLabel = plan === undefined
     ? '· 预案读取中'
     : plan.state === 'available'
       ? `· 预案已写 · ${plan.record.plan.branches.length} 条`
-      : plan.state === 'empty' ? '· 预案未写' : '· 预案读不到'
+      : '· 预案读不到'
   const planBranches = plan?.state === 'available' ? plan.record.plan.branches : []
 
   return (
@@ -165,8 +185,8 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
         <h2>接下来事件与情景预案 <span>按发布先后</span></h2>
         <span className="h-right scen-nav">
           <button aria-label="上一场事件" className="scen-arrow" data-scen-prev="" type="button" onClick={() => setIndex((at - 1 + shownEvents.length) % Math.max(1, shownEvents.length))}>‹</button>
-          <span className="scen-idx" id="scenIdx">{shownEvents.length === 0 ? '0 / 0' : `${at + 1} / ${shownEvents.length}`}</span>
-          <button aria-label="下一场事件" className="scen-arrow" data-scen-next="" type="button" onClick={() => setIndex((at + 1) % Math.max(1, shownEvents.length))}>›</button>
+          <span className="scen-idx" id="scenIdx">{visibleEvents.length === 0 ? '0 / 0' : `${at + 1} / ${visibleEvents.length}`}</span>
+          <button aria-label="下一场事件" className="scen-arrow" data-scen-next="" type="button" onClick={() => setIndex((at + 1) % Math.max(1, visibleEvents.length))}>›</button>
         </span>
       </div>
       {view.state === 'loading' ? <LoadingState label="读取中" minHeight={80} /> : null}
@@ -176,10 +196,10 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
           <button className="go" type="button" onClick={reload}>再试一次</button>
         </p>
       ) : null}
-      {shownEvents.length > 0 ? (
+      {visibleEvents.length > 0 ? (
         <>
           <div aria-label="接下来事件" className="scen-rail" role="tablist">
-            {shownEvents.map((row, position) => (
+            {visibleEvents.map((row, position) => (
               <button
                 key={row.releaseKey}
                 aria-selected={position === at}
@@ -224,12 +244,6 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
                     预案读不到（{plan.reason}）
                     <button className="go" type="button" onClick={() => setPlanReload((value) => value + 1)}>再试一次</button>
                   </p>
-                ) : null}
-                {plan?.state === 'empty' ? (
-                  <div className="br-wait">
-                    <b>预案未写</b>
-                    <span>{current.primaryMeasure.title}</span>
-                  </div>
                 ) : null}
                 {planBranches.length > 0 ? (
                   <div className="branches" data-count={planBranches.length}>
