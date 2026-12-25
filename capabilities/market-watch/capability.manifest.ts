@@ -15,7 +15,13 @@ import type { CapabilityAnalysisDeclaration, CapabilityEntrypointDeclaration, Ca
 import { crossAssetMethods } from '@capabilities/shared-contracts'
 import { marketWatchSourceEntries } from './sources/entries'
 import { marketWatchNotificationEvents } from './notifications/events'
-import { MARKET_CANDLES_RETENTION_JOB_ID, MARKET_STATE_WEEKLY_JOB_ID } from './contracts/jobIds'
+import {
+  MARKET_CANDLES_RETENTION_JOB_ID,
+  MARKET_KLINE_COLLECT_JOB_ID,
+  MARKET_KLINE_RETENTION_JOB_ID,
+  MARKET_STATE_WEEKLY_JOB_ID
+} from './contracts/jobIds'
+import { MARKET_KLINE_IPC_METHODS } from './kline/klineContracts'
 import { macroMarketSnapshotPublicPolicy } from './contracts/macroMarketSnapshotContracts'
 import { dashboardFeedStatusPublicPolicy } from './contracts/dashboardFeedStatusContracts'
 import { MARKET_WATCH_PUBLIC_QUERY_METHODS } from './contracts/publicQueryMethods'
@@ -71,7 +77,7 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
     export: 'marketWatchReadPorts'
   }),
   id: 'market-watch',
-  version: 10,
+  version: 11,
   name: Object.freeze({ 'zh-CN': '行情观察台', 'en-US': 'Market watch' }),
   /** `macroLegSessionCalendar` 取 `@capabilities/event-watch/browser`（同层走公开入口）。 */
   dependsOn: Object.freeze(['event-watch']),
@@ -88,7 +94,9 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
    */
   jobs: Object.freeze([
     Object.freeze({ id: MARKET_STATE_WEEKLY_JOB_ID }),
-    Object.freeze({ id: MARKET_CANDLES_RETENTION_JOB_ID })
+    Object.freeze({ id: MARKET_CANDLES_RETENTION_JOB_ID }),
+    Object.freeze({ id: MARKET_KLINE_COLLECT_JOB_ID }),
+    Object.freeze({ id: MARKET_KLINE_RETENTION_JOB_ID })
   ]),
   /**
    * 本包拥有的 11 条现网 IPC 通道（§4.1.20.3 新形 `{ id, channel }[]`）：
@@ -105,7 +113,9 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
     Object.freeze({ id: 'crossAsset.query', channel: crossAssetMethods.query }),
     Object.freeze({ id: 'macroMarketSnapshot', channel: macroMarketSnapshotPublicPolicy.method }),
     Object.freeze({ id: 'dashboardFeedStatus', channel: dashboardFeedStatusPublicPolicy.method }),
-    Object.freeze({ id: 'queryMarketDivergence', channel: MARKET_WATCH_PUBLIC_QUERY_METHODS.queryMarketDivergence })
+    Object.freeze({ id: 'queryMarketDivergence', channel: MARKET_WATCH_PUBLIC_QUERY_METHODS.queryMarketDivergence }),
+    Object.freeze({ id: 'kline.query', channel: MARKET_KLINE_IPC_METHODS.query }),
+    Object.freeze({ id: 'kline.drawings', channel: MARKET_KLINE_IPC_METHODS.drawings })
   ]),
   entrypoints: Object.freeze([
     Object.freeze({

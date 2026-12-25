@@ -13,6 +13,13 @@ import { macroMarketPolicy } from '../macro-market/macroMarketPolicy'
 import { queryMarketDivergenceFromReadPorts } from '../public-query/divergenceReadPortQuery'
 import { createDashboardFeedStatusIpcHandler, createMacroMarketSnapshotIpcHandler } from './macroMarketIpc'
 import { createCrossAssetIpcHandlers, type CrossAssetIpcDeps } from './registerCrossAssetIpc'
+import {
+  emptyDrawingsResult,
+  MARKET_KLINE_IPC_METHODS,
+  unavailableKlineResult,
+  type KlineDrawingsResult,
+  type KlineQueryResult
+} from '../kline/klineContracts'
 
 /**
  * market-watch 的 IPC 自注册（manifest `ipc` 的 11 条通道）。
@@ -52,6 +59,10 @@ export type MarketWatchIpcRegistrationInput = Readonly<{
   productId: string
   reads: () => MarketStateReadPorts | undefined
   readPorts?: CapabilityReadPortLookup
+  kline?: Readonly<{
+    query: (payload: unknown) => Promise<KlineQueryResult>
+    handleDrawings: (payload: unknown) => Promise<KlineDrawingsResult>
+  }>
 }>
 
 function recordOf(value: unknown): Readonly<Record<string, unknown>> | undefined {
@@ -155,6 +166,23 @@ export function registerMarketWatchIpcHandlers(input: MarketWatchIpcRegistration
       return isMarketDivergenceResult(value, asOf) ? value : divergenceUnavailable('bad-answer')
     } catch {
       return divergenceUnavailable('query-failed')
+    }
+  })
+
+  register(MARKET_KLINE_IPC_METHODS.query, async payload => {
+    if (input.kline === undefined) return unavailableKlineResult(payload, 'storage-unavailable', Date.now())
+    try {
+      return await input.kline.query(payload)
+    } catch {
+      return unavailableKlineResult(payload, 'storage-unavailable', Date.now())
+    }
+  })
+  register(MARKET_KLINE_IPC_METHODS.drawings, async payload => {
+    if (input.kline === undefined) return emptyDrawingsResult('storage-unavailable')
+    try {
+      return await input.kline.handleDrawings(payload)
+    } catch {
+      return emptyDrawingsResult('storage-unavailable')
     }
   })
 

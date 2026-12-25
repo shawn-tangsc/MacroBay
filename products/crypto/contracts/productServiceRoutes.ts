@@ -6,6 +6,7 @@ import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
 import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
 import { MARKET_WATCH_PUBLIC_QUERY_METHODS } from '@capabilities/market-watch/browser'
+import { MARKET_KLINE_IPC_METHODS } from '@capabilities/market-watch/browser'
 import { CORE_INDICATOR_SOURCE_PREFS_IPC_METHODS, MANUAL_MACRO_IPC_METHODS, macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import { macroSeriesReadingsPublicPolicy } from '@capabilities/macro-research/browser'
 import { DERIVATIVES_PUBLIC_QUERY_METHODS } from '@capabilities/derivatives/browser'
@@ -121,6 +122,7 @@ export const marketIntelligenceServiceRoutes: NonNullable<ProductManifest['servi
     ...Object.values(EVENT_TRADE_PUBLIC_QUERY_METHODS).map(method => ({ method })),
     ...Object.values(DERIVATIVES_PUBLIC_QUERY_METHODS).map(method => ({ method })),
     ...Object.values(MARKET_WATCH_PUBLIC_QUERY_METHODS).map(method => ({ method })),
+    ...Object.values(MARKET_KLINE_IPC_METHODS).map(method => ({ method })),
     ...Object.values(FUNDS_LEDGER_PUBLIC_QUERY_METHODS).map(method => ({ method })),
     ...Object.values(SENTIMENT_PUBLIC_QUERY_METHODS).map(method => ({ method })),
     { method: 'intelligence.dailyBriefing.getToday' },

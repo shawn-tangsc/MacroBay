@@ -1154,7 +1154,7 @@ export const capabilityRegistry = [
     id: "market-watch",
     declaration: {
       "id": "market-watch",
-      "version": 10,
+      "version": 11,
       "name": {
         "zh-CN": "行情观察台",
         "en-US": "Market watch"
@@ -1352,6 +1352,12 @@ export const capabilityRegistry = [
         },
         {
           "id": "market-intelligence.retain-market-candles"
+        },
+        {
+          "id": "market-intelligence.collect-market-kline"
+        },
+        {
+          "id": "market-intelligence.retain-market-kline-candles"
         }
       ],
       "texts": {
@@ -1867,9 +1873,7 @@ export const capabilityRegistry = [
           },
           "audience": "internal",
           "trigger": {
-            "kind": "interval",
-            "intervalMs": 30000,
-            "anchor": "lastComplete"
+            "kind": "manual"
           },
           "handler": {
             "module": "./candidates/candidateScoreJob.ts",
@@ -1885,9 +1889,7 @@ export const capabilityRegistry = [
           },
           "audience": "internal",
           "trigger": {
-            "kind": "interval",
-            "intervalMs": 30000,
-            "anchor": "lastComplete"
+            "kind": "manual"
           },
           "handler": {
             "module": "./candidates/candidateTimelinessJob.ts",

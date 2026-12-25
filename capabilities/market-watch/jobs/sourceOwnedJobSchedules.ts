@@ -15,7 +15,11 @@ import { crossAssetIndexJobDefinitions } from '../cross-asset/crossAssetIndexJob
 import { macroMarketJobDefinitions } from '../macro-market/macroMarketJob'
 import { realMarketApiDxyJobDefinitions } from '../macro-market/realMarketApiDxyJob'
 import { binanceXauJobDefinitions } from '../macro-market/binanceXauJob'
-import { marketCandlesRetentionJobDefinitions } from '../market-candles/marketCandlesRetentionJob'
+import {
+  marketCandlesRetentionJobDefinitions,
+  marketKlineRetentionJobDefinitions
+} from '../market-candles/marketCandlesRetentionJob'
+import { marketKlineJobDefinitions } from '../kline/klineJobs'
 
 export type { SourceOwnedJobDefinition }
 
@@ -36,7 +40,11 @@ export const sourceOwnedJobDefinitions = createSourceOwnedJobDefinitions({
     optional: [crossAssetIndexJobDefinitions()]
   },
   'binance-xau-futures': { interval: binanceXauJobDefinitions('futures') },
-  'binance-xau-spot': { interval: binanceXauJobDefinitions('spot') }
+  'binance-xau-spot': { interval: binanceXauJobDefinitions('spot') },
+  'binance-futures-klines': {
+    interval: marketKlineJobDefinitions(),
+    optional: [marketKlineRetentionJobDefinitions()]
+  }
 })
 
 /** 反向查：这条排期定义属于哪个源。守卫用例用它把 `listSchedules()` 翻译回源。 */

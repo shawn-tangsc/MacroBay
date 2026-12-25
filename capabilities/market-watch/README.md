@@ -142,6 +142,28 @@ crossAsset 装配的唯一公开入口是 `wireCrossAssetFromRuntimePorts`（只
   上（`readUsEquityPriceAt`、`readUsEquityLivePrice`、`readCryptoSpotPriceAt`、`readCryptoSpotLivePrice`），
   未接线回 `not-wired`，不返回 `undefined`。统一入口与分发归 `event-trade`（B1b）。
 
+### 行情 K 线模块（2026-12-26，P0 后端）
+
+- **源**：`binance-futures-klines`（market-watch 名下、`collectionOwner: product`，provider `binance`）；
+  数据行 `source_id` 用该源项。不复用 derivatives 的 `binance-futures-positioning`：那条是
+  generic adapter 采集、不会被产品自有排期开关认领；分开后也各有各的配额窗口（15m/xau 与
+  cross-asset 的 12 次/分钟不相交）。新源项未写 productText，显示名走注册表 fallback。
+- **六档**：BTCUSDT / ETHUSDT × `1m/5m/15m/1h/4h/1d`，只写已收盘 bar 到现有
+  `market-candles.sqlite` 的 `mi_candle_versions`（不重建表、不写 `mi_candle_live`）；保留期
+  1m 30d / 5m 120d / 15m 180d / 1h 2y / 4h 5y / 1d 不删。`klineCollector` 每分钟按 UTC 收盘
+  边界增量（只取该收的档），另有每轮最多一页的低优先级回补；**1m 暂用 REST 每分钟增量，
+  WS 收盘事件是下一笔缺口**。
+- **读口 IPC**：`intelligence.kline.query`（`klineContracts.ts` 的形状）返回已收盘 bars、
+  `lastClosed`、`nextCloseMs`、`coverage`、`gaps`、`retentionDays`、`asOfMs` 与同源 fapi
+  `quote`；整段早于保留期 `empty+before-retention`，部分跨保留期给可画部分 + `retention-clipped`，
+  断档只算中间缺的已收盘 bar；quote 失败只影响 quote。
+- **画线 IPC**：`intelligence.kline.drawings`（`list` / `save` / `delete`）；用户画线存独立
+  `market-chart-drawings.sqlite`（`PRAGMA user_version=1` 幂等迁移，只有 `origin='user'` 的
+  `chart_user_drawings`）；`aiLines` 恒为 `{state:'not-integrated'}`，P0 不接 `mi_trade_lines`。
+- **作业**：`collect-market-kline`（每分钟）与 `retain-market-kline-candles`（每日）挂在
+  `binance-futures-klines` 源下，源关掉 `removeSchedule`；源关时 handler 先查 profile，不外呼。
+- **边界**：不改 `get_price_candles` 的美股路径；不碰 UI 文件；AI 分析与日报仍 `exclude`。
+
 ### `macro-market/` — `macro-market` 行情半（bar 族、采集、快照、存储、拒绝、session）
 
 - `marketQuoteSeries.ts` — bar 族登记：`macroMarketBarSeries` / `macroMarketBarSeriesIds`（rates/

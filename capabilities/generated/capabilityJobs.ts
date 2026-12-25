@@ -177,6 +177,14 @@ export const capabilityJobs = [
     "capabilityId": "market-watch"
   },
   {
+    "id": "market-intelligence.collect-market-kline",
+    "capabilityId": "market-watch"
+  },
+  {
+    "id": "market-intelligence.retain-market-kline-candles",
+    "capabilityId": "market-watch"
+  },
+  {
     "id": "retrospect.snapshot-refresh",
     "capabilityId": "retrospect"
   },
@@ -254,9 +262,7 @@ export const capabilityJobs = [
     },
     "audience": "internal",
     "trigger": {
-      "kind": "interval",
-      "intervalMs": 30000,
-      "anchor": "lastComplete"
+      "kind": "manual"
     },
     "timeoutMs": 60000,
     "capabilityId": "we-media"
@@ -271,9 +277,7 @@ export const capabilityJobs = [
     },
     "audience": "internal",
     "trigger": {
-      "kind": "interval",
-      "intervalMs": 30000,
-      "anchor": "lastComplete"
+      "kind": "manual"
     },
     "timeoutMs": 60000,
     "capabilityId": "we-media"

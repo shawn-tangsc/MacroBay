@@ -86,10 +86,10 @@ afterEach(() => {
 })
 
 describe('market-watch IPC 自注册（统一 CapabilityRuntimePorts.ipc.register）', () => {
-  it('configureMarketWatchRuntime 注册 manifest 声明的全部 11 条 IPC 通道', () => {
+  it('configureMarketWatchRuntime 注册 manifest 声明的全部 13 条 IPC 通道', () => {
     const handlers = configureWithIpc()
     const declared = (marketWatchCapabilityManifest.ipc ?? []).map(entry => entry.channel).sort()
-    expect(declared).toHaveLength(11)
+    expect(declared).toHaveLength(13)
     expect([...handlers.keys()].sort()).toEqual(declared)
     expect(marketWatchRuntimeConfigured()).toBe(true)
     expect(marketWatchIpcConfiguredFor('market-intelligence')).toBe(true)
@@ -145,13 +145,13 @@ describe('market-watch IPC 自注册（统一 CapabilityRuntimePorts.ipc.registe
 
   it('cleanup 后同一产品可重新注册；不重复注册同一产品', () => {
     const first = configureWithIpc()
-    expect(first.size).toBe(11)
+    expect(first.size).toBe(13)
     // 同一产品再次 configure 不重复登记（真实注册表对重复 method 会抛错）。
     expect(() => configureWithIpc()).not.toThrow()
     configureMarketWatchRuntime(undefined)
     expect(marketWatchIpcConfiguredFor('market-intelligence')).toBe(false)
     const again = configureWithIpc()
-    expect(again.size).toBe(11)
+    expect(again.size).toBe(13)
   })
 })
 

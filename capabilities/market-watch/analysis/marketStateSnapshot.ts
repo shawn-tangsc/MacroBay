@@ -50,6 +50,7 @@ import { registerMarketCandlesRetentionJob } from '../market-candles/marketCandl
 import { createUsEquityPriceLeg } from '../market-candles/usEquityPriceReading'
 import { createCryptoSpotPriceLeg } from '../market-candles/cryptoSpotPriceReading'
 import { configureInstrumentPriceReads } from '../public-query/instrumentPriceReads'
+import { createMarketKlineRuntime, type MarketKlineRuntime } from '../kline/klineRuntime'
 import { wireCrossAssetFromRuntimePorts, type CrossAssetCapabilityPorts } from '../cross-asset/crossAssetWiring'
 import { configureMarketWatchSignalProducers } from '../signals/marketWatchSignalProducers'
 import { registerTraceabilityOwners } from './traceabilityOwners'
@@ -99,6 +100,7 @@ type MarketStateRuntime = Readonly<{
 let configuredPlatformRuntime: MarketStateRuntime | undefined
 let configuredDispose: (() => void) | undefined
 let configuredUnregisterDisposer: (() => void) | undefined
+let configuredKlineRuntime: MarketKlineRuntime | undefined
 
 function calendarReadOf(ports: MarketStatePlatformPorts): MarketStateReadPorts['queryMarketCalendarMonth'] {
   const eventWatch = ports.readPorts?.get<EventWatchCalendarReadPort>('event-watch')
@@ -120,6 +122,8 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
   configuredUnregisterDisposer?.()
   configuredUnregisterDisposer = undefined
   if (ports === undefined) {
+    configuredKlineRuntime?.dispose()
+    configuredKlineRuntime = undefined
     configuredPlatformRuntime = undefined
     configureMarketWatchReadPortLookup(undefined)
     configureMarketWatchRetentionStores(undefined)
@@ -136,6 +140,24 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
     return
   }
   const newId = ports.newId
+  const dataSources = ports.readPorts.get<Partial<DataSourcesReadPorts>>('data-sources')
+  configuredKlineRuntime?.dispose()
+  configuredKlineRuntime = createMarketKlineRuntime({
+    dataDir: () => ports.dataDir,
+    ...(dataSources?.crossAssetProfiles === undefined
+      ? {}
+      : { resolveProfile: sourceId => dataSources.crossAssetProfiles!.resolveProfile(sourceId) }),
+    fetch: ports.platformFetch,
+    ...(dataSources?.requestGovernanceQueue === undefined
+      ? {}
+      : { governanceQueue: dataSources.requestGovernanceQueue as never }),
+    now: () => {
+      const parsed = Date.parse(ports.now())
+      return Number.isFinite(parsed) ? parsed : Date.now()
+    },
+    ...(ports.log === undefined ? {} : { log: ports.log })
+  })
+  configuredKlineRuntime.registerJobs(ports.jobRuntime)
   // 口径溯源的 owner 属本能力；平台机制只拿 ref id，策略值与函数引用在装配期从这里注入。
   registerTraceabilityOwners()
   registerMarketCandlesRetentionJob(ports.jobRuntime, { dataDir: () => ports.dataDir })
@@ -144,7 +166,11 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
     register: ports.ipc.register,
     productId: ports.productId ?? MARKET_WATCH_PRODUCT_ID,
     reads: () => configuredMarketWatchReads(),
-    readPorts: ports.readPorts
+    readPorts: ports.readPorts,
+    kline: {
+      query: payload => configuredKlineRuntime!.query(payload),
+      handleDrawings: payload => configuredKlineRuntime!.handleDrawings(payload)
+    }
   })
   let wired: ReturnType<typeof wireCrossAssetFromRuntimePorts>
   try {
@@ -204,7 +230,6 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
     readLeaseState: () => marketWatchCrossAssetOps().readLeaseState(),
     readFailure: () => readCrossAssetFailure()
   })
-  const dataSources = ports.readPorts.get<Partial<DataSourcesReadPorts>>('data-sources')
   const cryptoSpotLeg = dataSources?.crossAssetProfiles === undefined
     ? undefined
     : createCryptoSpotPriceLeg({

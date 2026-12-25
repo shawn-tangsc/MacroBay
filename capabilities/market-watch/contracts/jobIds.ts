@@ -12,3 +12,5 @@ export const CROSS_ASSET_INDEX_COLLECT_JOB_ID = `${MARKET_WATCH_PRODUCT_ID}.coll
 export const BINANCE_XAU_COLLECT_JOB_ID = `${MARKET_WATCH_PRODUCT_ID}.collect-binance-xau`
 export const BINANCE_XAU_SPOT_COLLECT_JOB_ID = `${MARKET_WATCH_PRODUCT_ID}.collect-binance-xau-spot`
 export const MARKET_CANDLES_RETENTION_JOB_ID = `${MARKET_WATCH_PRODUCT_ID}.retain-market-candles`
+export const MARKET_KLINE_COLLECT_JOB_ID = `${MARKET_WATCH_PRODUCT_ID}.collect-market-kline`
+export const MARKET_KLINE_RETENTION_JOB_ID = `${MARKET_WATCH_PRODUCT_ID}.retain-market-kline-candles`

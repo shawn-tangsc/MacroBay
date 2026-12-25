@@ -16,8 +16,15 @@ export const marketCandlesStoragePolicy = Object.freeze({
   fileName: 'market-candles.sqlite',
   schemaVersion: 1,
   batchLimit: 256,
-  /** 保留期按区间分档：日线不删（一年约 365 行/品种），5m 留 120 天（与 07 §3.7 同数字）。 */
-  retentionDays: Object.freeze({ '1d': null, '5m': 120 } as const)
+  /** 保留期按区间分档（07 §3.7）：1m 30d、5m 120d、15m 180d、1h 2y、4h 5y、1d 永不删。 */
+  retentionDays: Object.freeze({
+    '1m': 30,
+    '5m': 120,
+    '15m': 180,
+    '1h': 730,
+    '4h': 1825,
+    '1d': null
+  } as const)
 } as const)
 
 export type MarketCandle = Readonly<{
@@ -132,6 +139,33 @@ export function createMarketCandlesStore(filePath: string) {
     return value === null || value === undefined ? null : Number(value)
   }
 
+  /** 某来源的最后一根已收盘 bar（全字段）；没有返回 undefined，与读失败分开。 */
+  function latestCandle(
+    symbol: string, interval: string, sourceId: string, maxOpenMs?: number
+  ): MarketCandle | undefined {
+    const statement = maxOpenMs === undefined
+      ? database.prepare(
+        `select symbol, interval, open_ms, source_id, open, high, low, close, volume, observed_at_ms
+         from mi_candle_versions where symbol = ? and interval = ? and source_id = ?
+         order by open_ms desc limit 1`)
+      : database.prepare(
+        `select symbol, interval, open_ms, source_id, open, high, low, close, volume, observed_at_ms
+         from mi_candle_versions where symbol = ? and interval = ? and source_id = ? and open_ms <= ?
+         order by open_ms desc limit 1`)
+    const row = (maxOpenMs === undefined
+      ? statement.get(symbol, interval, sourceId)
+      : statement.get(symbol, interval, sourceId, maxOpenMs)) as {
+      symbol: string; interval: string; open_ms: number; source_id: string
+      open: string; high: string; low: string; close: string; volume: string | null; observed_at_ms: number
+    } | undefined
+    if (row === undefined) return undefined
+    return {
+      symbol: row.symbol, interval: row.interval, openMs: Number(row.open_ms), sourceId: row.source_id,
+      open: Number(row.open), high: Number(row.high), low: Number(row.low), close: Number(row.close),
+      volume: row.volume === null ? undefined : Number(row.volume), observedAtMs: Number(row.observed_at_ms)
+    }
+  }
+
   function meta(key: string): string | undefined {
     const row = database.prepare('select value from market_candles_meta where key = ?').get(key) as { value: string } | undefined
     return row?.value
@@ -165,7 +199,7 @@ export function createMarketCandlesStore(filePath: string) {
 
   function close(): void { database.close() }
 
-  return { appendClosed, readRange, latestOpenMs, meta, setMeta, deleteIntervalBefore, close }
+  return { appendClosed, readRange, latestOpenMs, latestCandle, meta, setMeta, deleteIntervalBefore, close }
 }
 
 export type MarketCandlesStore = ReturnType<typeof createMarketCandlesStore>
