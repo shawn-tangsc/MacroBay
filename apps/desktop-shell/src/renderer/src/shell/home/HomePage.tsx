@@ -8,13 +8,14 @@
  */
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import { HomeHeaderStatusProvider } from '@platform/home/headerStatusSlot'
-import { agentAvatarUrlOf } from '@platform/agent-hall/desktop/avatarUrls'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
+import { LoadingState } from '@platform/ui/components/loading'
 import { usePageActive } from '@platform/ui/shell/PageActivationContext'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { platformText } from '../../i18n/platformText'
 import type { ResolvedHomeRole, ResolvedHomeScreen, ResolvedHomeTask } from './homeScreenText'
+import { HomeTaskGroups } from './HomeTaskList'
 import { mountHomeScene, type HomeSceneHandle } from './homeScene'
 import { useElementInViewport } from '../agent-hall/useElementInViewport'
 import { createHomeSceneText, fillTemplate } from './homeText'
@@ -95,55 +96,6 @@ function HomeRoleCard({ role, statusLabel, selected, onToggle, label }: Readonly
       aria-pressed={selected === true}
       aria-label={label}
       onClick={onToggle}
-    >
-      {body}
-    </button>
-  )
-}
-
-function HomeTaskItem({
-  task,
-  avatarUrl,
-  onOpen,
-  selected,
-  openLabel
-}: Readonly<{
-  task: ResolvedHomeTask
-  avatarUrl: string | undefined
-  onOpen?: () => void
-  selected?: boolean
-  openLabel?: string
-}>): React.ReactElement {
-  const failed = task.tone === 'fail'
-  const body = (
-    <>
-      {avatarUrl === undefined ? null : <img className="mbh-tav" src={avatarUrl} alt="" draggable={false} />}
-      <span className="mbh-tbody">
-        <span className="mbh-who">
-          <span className="mbh-whoname">{task.actorName}</span>
-          <span className="mbh-time">{task.time}</span>
-        </span>
-        <span className="mbh-jobrow">
-          <span className="mbh-job">{task.job}</span>
-          {task.tokenLabel === undefined ? null : <span className="mbh-tok">{task.tokenLabel}</span>}
-          <span className={failed ? 'mbh-badge is-fail' : task.tone === 'token' ? 'mbh-badge is-token' : 'mbh-badge'}>
-            {task.badge}
-          </span>
-        </span>
-        <span className="mbh-title">{task.title === undefined ? '' : `「${task.title}」`}</span>
-        <span className="mbh-note">{task.note ?? ''}</span>
-      </span>
-    </>
-  )
-  if (onOpen === undefined) return <div className="mbh-task">{body}</div>
-  return (
-    <button
-      type="button"
-      className={`mbh-task mbh-task--clickable${selected === true ? ' is-selected' : ''}`}
-      aria-label={openLabel}
-      aria-haspopup="dialog"
-      {...(selected === true ? { 'aria-current': 'true' as const } : {})}
-      onClick={onOpen}
     >
       {body}
     </button>
@@ -241,11 +193,15 @@ export function HomePage({
   }, [screen.roles])
 
   const taskGroups = useMemo(() => {
-    const groups: { day: string; items: ResolvedHomeTask[] }[] = []
+    const groups: { day: string; items: ResolvedHomeTask[]; tokenTotal: number | undefined }[] = []
     for (const task of screen.tasks) {
       const existing = groups.find((group) => group.day === task.day)
-      if (existing === undefined) groups.push({ day: task.day, items: [task] })
-      else existing.items.push(task)
+      if (existing === undefined) {
+        groups.push({ day: task.day, items: [task], tokenTotal: task.tokenTotal })
+      } else {
+        existing.items.push(task)
+        if (task.tokenTotal !== undefined) existing.tokenTotal = (existing.tokenTotal ?? 0) + task.tokenTotal
+      }
     }
     return groups
   }, [screen.tasks])
@@ -345,6 +301,19 @@ export function HomePage({
     return () => terminal.removeEventListener('scroll', onScroll)
   }, [hasMoreLogs, loadingEarlierLogs, onLoadEarlierLogs])
 
+  /**
+   * 内容不足撑出滚动条时（角色筛选后/行少/窗口高）不会产生 scroll 事件：
+   * 内容、筛选或 hasMoreBefore 变化后主动检查「已在顶部且没有溢出」，继续取更早页直到填满或到边界。
+   */
+  useEffect(() => {
+    if (terminalError !== undefined || terminalLoading === true) return
+    if (hasMoreLogs !== true || loadingEarlierLogs === true || onLoadEarlierLogs === undefined) return
+    const terminal = terminalRef.current
+    if (terminal === null) return
+    // 没有溢出时本来就处在顶部（浏览器会把 scrollTop 夹成 0）；继续取更早页直到填满或到边界。
+    if (terminal.scrollHeight <= terminal.clientHeight) onLoadEarlierLogs()
+  }, [screen.terminalIntro, hasMoreLogs, loadingEarlierLogs, onLoadEarlierLogs, terminalError, terminalLoading])
+
   return (
     <div className="mbh-root" ref={rootRef}>
       <HomeHeaderStatusProvider target={statusSlot}>
@@ -419,10 +388,6 @@ export function HomePage({
                 </span>
               ))}
             </div>
-            <div className="mbh-task-head">
-              <div className="mbh-task-title">{screen.usage.title}</div>
-              <div className="mbh-task-meta">{screen.usage.meta}</div>
-            </div>
             <div className="mbh-tasks">
               {tasksError !== undefined ? (
                 <StateView
@@ -437,25 +402,18 @@ export function HomePage({
                 screen.tasksHiddenFixedRoles === true
                   ? <p className="mbh-tasks-fixed-role-note">{copy.panels.tasksFixedRoleOnly}</p>
                   : <StateView state="empty" reasonCode="not-yet" />
-              ) : taskGroups.map((group) => (
-                <section className="mbh-day-group" key={group.day}>
-                  <div className="mbh-day-title">
-                    <span>{group.day}</span>
-                    <span className="mbh-day-count">{fillTemplate(copy.panels.taskCount, { count: group.items.length })}</span>
-                  </div>
-                  <div className="mbh-day-grid">
-                    {group.items.map((task) => (
-                      <HomeTaskItem
-                        key={task.id}
-                        task={task}
-                        avatarUrl={task.actorId === undefined ? undefined : avatarById.get(task.actorId) ?? agentAvatarUrlOf(task.actorId)}
-                        {...(onOpenTask === undefined ? {} : { onOpen: () => onOpenTask(task.id), openLabel: fillTemplate(copy.panels.openTask, { name: task.actorName, job: task.job, badge: task.badge }) })}
-                        selected={selectedTaskId === task.id}
-                      />
-                    ))}
-                  </div>
-                </section>
-              ))}
+              ) : (
+                <HomeTaskGroups
+                  language={language}
+                  groups={taskGroups}
+                  avatarById={avatarById}
+                  selectedTaskId={selectedTaskId}
+                  {...(onOpenTask === undefined ? {} : { onOpenTask })}
+                />
+              )}
+              {loadingEarlier === true ? (
+                <LoadingState layout="inline" size="sm" label={platformText[language].status.loading} />
+              ) : null}
               <div ref={tasksSentinelRef} className="mbh-tasks__sentinel" aria-hidden="true" />
             </div>
           </div>
@@ -472,6 +430,9 @@ export function HomePage({
               <StateView state="loading" />
             ) : screen.terminalIntro.length === 0 ? (
               <p className="mbh-term-empty">{copy.terminal.empty}</p>
+            ) : null}
+            {loadingEarlierLogs === true && terminalError === undefined ? (
+              <LoadingState layout="inline" size="sm" label={platformText[language].status.loading} />
             ) : null}
             <div
               className="mbh-term"

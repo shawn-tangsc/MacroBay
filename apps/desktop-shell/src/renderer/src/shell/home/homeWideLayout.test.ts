@@ -55,9 +55,9 @@ describe('宽屏两栏样式', () => {
     expect(declared('.mbh-footer', 'border-left')).toBe('1px solid rgba(140, 120, 255, 0.15)')
   })
 
-  it('左栏五行：卡片/值班/任务头/任务区，任务区 minmax(132px,1fr) 可滚', () => {
+  it('左栏四行：卡片/值班/任务区，任务区 minmax(132px,1fr) 可滚', () => {
     expect(declared('.mbh-panel-left', 'grid-template-rows')).toBe(
-      'auto minmax(0, auto) auto auto minmax(132px, 1fr)'
+      'auto minmax(0, auto) auto minmax(132px, 1fr)'
     )
     expect(declared('.mbh-panel-left > .mbh-tasks', 'min-height')).toBe('132px')
     expect(declared('.mbh-panel-left > .mbh-tasks', 'overflow')).toBe('auto')
@@ -109,5 +109,35 @@ describe('角色卡选中态样式（中性抬升，角色色只留左侧竖条�
     expect(rootDeclared('.mbh-card:before', 'background')).toBe('var(--accent, var(--vio))')
     expect(rootDeclared('.mbh-card--button:focus-visible', 'outline')).toBe('2px solid var(--accent, var(--vio))')
     expect(rootDeclared('.mbh-card--button:focus-visible', 'outline-offset')).toBe('2px')
+  })
+})
+
+describe('任务日期分组标题吸顶（sticky section header）', () => {
+  const rootRule = (selector: string): string => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+    const rule = new RegExp(`(?:^|\\n)\\s*${escaped}\\s*\\{([^}]*)\\}`, 'u').exec(CSS)
+    return rule?.[1] ?? ''
+  }
+  const rootDeclared = (selector: string, property: string): string | null => {
+    const line = new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*([^;]+)`, 'u').exec(rootRule(selector))
+    return line?.[1]?.trim() ?? null
+  }
+
+  it('日期标题在 .mbh-tasks 滚动容器内 sticky 到顶部，有不透明底色并盖过卡片', () => {
+    expect(rootDeclared('.mbh-tasks', 'overflow')).toBe('auto')
+    expect(rootDeclared('.mbh-day-title', 'position')).toBe('sticky')
+    expect(rootDeclared('.mbh-day-title', 'top')).toBe('0')
+    expect(rootDeclared('.mbh-day-title', 'z-index')).toBe('3')
+    expect(rootDeclared('.mbh-day-title', 'background')).toBe('var(--mbh-panel-solid)')
+    expect(rootDeclared('.mbh-root', '--mbh-panel-solid')).toBe('#0a0816')
+    // 标题与滚动容器之间没有 overflow:hidden 的祖先破坏 sticky。
+    expect(rootDeclared('.mbh-day-group', 'overflow')).toBeNull()
+    expect(rootDeclared('.mbh-day-title', 'overflow')).toBeNull()
+  })
+
+  it('任务区不再有独立的今日用量行；日期标题不再被旧的 task-head 行挤占', () => {
+    expect(rootRule('.mbh-task-head')).toBe('')
+    expect(rootRule('.mbh-task-title')).toBe('')
+    expect(rootRule('.mbh-task-meta')).toBe('')
   })
 })

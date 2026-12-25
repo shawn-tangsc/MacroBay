@@ -12,6 +12,7 @@
 .mbh-root {
   --bg: #06040f;
   --panel: rgba(10, 8, 22, 0.92);
+  --mbh-panel-solid: #0a0816;
   --text: #eef2ff;
   --muted: #9aa3c7;
   --cyan: #3dfff0;
@@ -645,24 +646,6 @@ button.mbh-card {
   background: linear-gradient(90deg, var(--accent, var(--vio)), var(--cyan));
 }
 
-.mbh-task-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 2px 0 6px;
-  flex: 0 0 auto;
-}
-.mbh-task-title {
-  font-size: var(--mbh-fs-12);
-  font-weight: 650;
-  color: var(--mbh-text-task-title);
-}
-.mbh-task-meta {
-  font-size: var(--mbh-fs-11);
-  color: var(--muted);
-  font-family: var(--mono);
-}
 .mbh-tasks {
   display: block;
   overflow: auto;
@@ -924,8 +907,13 @@ button.mbh-card {
   font-family: var(--mono);
   letter-spacing: 0.04em;
   border-bottom: 1px solid rgba(255, 211, 107, 0.28);
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--mbh-panel-solid);
 }
-.mbh-day-title .mbh-day-count {
+.mbh-day-title .mbh-day-count,
+.mbh-day-title .mbh-day-tokens {
   font-size: var(--mbh-fs-10);
   font-weight: 500;
   color: var(--muted);
@@ -1198,7 +1186,7 @@ button.mbh-card {
     overflow: hidden;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, auto) auto auto minmax(132px, 1fr);
+    grid-template-rows: auto minmax(0, auto) auto minmax(132px, 1fr);
     align-content: stretch;
   }
   .mbh-panel-left > h3 {
@@ -1213,11 +1201,8 @@ button.mbh-card {
   .mbh-panel-left > .mbh-duty-strip {
     grid-row: 3;
   }
-  .mbh-panel-left > .mbh-task-head {
-    grid-row: 4;
-  }
   .mbh-panel-left > .mbh-tasks {
-    grid-row: 5;
+    grid-row: 4;
     min-height: 132px;
     overflow: auto;
   }
@@ -1252,9 +1237,6 @@ button.mbh-card {
   .mbh-duty-av {
     width: 26px;
     height: 26px;
-  }
-  .mbh-task-head {
-    margin: 0 0 4px;
   }
   /* 任务卡固定 86px、两列 */
   .mbh-day-grid {

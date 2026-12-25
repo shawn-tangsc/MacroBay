@@ -183,4 +183,39 @@ describe('HomePage', () => {
     act(() => { gamma.click() })
     expect(onToggleRole).toHaveBeenCalledWith('gamma')
   })
+
+  it('日期分组标题带条数与当日 token 合计；无 token 的日子不显示 0；独立用量行不再出现', async () => {
+    const screen: ResolvedHomeScreen = {
+      ...SNAPSHOT,
+      usage: { title: '今日用量 — 9.99M tok', meta: '现在 2 个角色在干活 · 2026-12-25' },
+      tasks: [
+        { ...SNAPSHOT.tasks[0]!, id: 't1', day: '2026-12-24', tokenTotal: 1000 },
+        { ...SNAPSHOT.tasks[0]!, id: 't2', day: '2026-12-24', tokenTotal: 2500 },
+        { ...SNAPSHOT.tasks[0]!, id: 't3', day: '2026-12-25' }
+      ]
+    }
+    await act(async () => {
+      root?.render(createElement(HomePage, { language: 'zh-CN', screen }))
+    })
+    expect(container?.querySelector('.mbh-task-head')).toBeNull()
+    const titles = [...(container?.querySelectorAll('.mbh-day-title') ?? [])].map((node) => node.textContent ?? '')
+    expect(titles).toHaveLength(2)
+    expect(titles[0]).toContain('2026-12-24')
+    expect(titles[0]).toContain('2 条')
+    expect(titles[0]).toContain('· 3.50k tok')
+    expect(titles[1]).toContain('2026-12-25')
+    expect(titles[1]).toContain('1 条')
+    expect(titles[1]).not.toContain('tok')
+    expect(container?.textContent).not.toContain('今日用量 —')
+    expect(container?.textContent).not.toContain('现在 2 个角色在干活')
+  })
+
+
+  it('zsh 标题与空态文案为最近 24 小时（中英同步）', () => {
+    expect(platformText['zh-CN'].home.terminal.title).toContain('最近 24 小时')
+    expect(platformText['zh-CN'].home.terminal.empty).toContain('最近 24 小时')
+    expect(platformText['en-US'].home.terminal.title).toContain('last 24 hours')
+    expect(platformText['en-US'].home.terminal.empty).toContain('last 24 hours')
+  })
+
 })
