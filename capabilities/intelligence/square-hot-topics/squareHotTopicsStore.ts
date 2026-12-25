@@ -19,6 +19,7 @@ import {
   applyNewTopicMarketInfoToLedger,
   createSquareHotTopicsNewLedger
 } from './squareHotTopicsNewLedger'
+import { createSquareHotTopicsProofStore, ensureSquareHotTopicsProofSchema } from './squareHotTopicsProofStore'
 
 /**
  * 热门话题的落库（用户 2026-12-06 定，30 分钟一次；2026-12-07 加热点线状态机）。
@@ -157,6 +158,7 @@ export function createSquareHotTopicsStore(filePath: string) {
   const db: DatabaseSync = openSqliteDatabase(filePath)
   db.exec(CREATE_TABLE_SQL)
   db.exec(CREATE_NEW_LEDGER_TABLE_SQL)
+  ensureSquareHotTopicsProofSchema(db)
   ensureLifecycleColumns(db)
 
   /** 当前这份榜单的逐话题状态；旧行（新列为 NULL）按「见过的第一版」归一。 */
@@ -209,8 +211,14 @@ export function createSquareHotTopicsStore(filePath: string) {
 
   const patrolStore = createSquareHotTopicsPatrolStore(db, () => previousTopicUrls)
   const newLedgerStore = createSquareHotTopicsNewLedger(db)
+  const proofStore = createSquareHotTopicsProofStore(db)
 
   return {
+    /** 内部证明表（#85）：新表 CRUD/状态/退避/旧账本 seed；不直接对读者展示。 */
+    proofs: proofStore,
+    applyProofMarketInfo(entries: readonly Readonly<{ slug: string; marketInfo?: boolean }>[], updatedAt?: string): number {
+      return proofStore.applyMarketInfo(entries, updatedAt)
+    },
     /**
      * 批量分类成功后落一条：分类状态、重要性、事件类与分类原文（币种/板块/why）。
      * `interpretedState` 由调用方按阈值给：过阈值进 `pending`，否则 `none`。
@@ -237,6 +245,7 @@ export function createSquareHotTopicsStore(filePath: string) {
       )
       if (input.classification.marketInfo === true || input.classification.marketInfo === false) {
         applyNewTopicMarketInfoToLedger(db, input.slug, input.classification.marketInfo)
+        proofStore.applyMarketInfo([{ slug: input.slug, marketInfo: input.classification.marketInfo }])
       }
     },
 

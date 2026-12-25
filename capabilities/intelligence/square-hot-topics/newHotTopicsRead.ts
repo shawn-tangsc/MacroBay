@@ -37,8 +37,8 @@ export function buildNewHotTopicsFeed(input: Readonly<{
     : NEW_HOT_TOPICS_DEFAULT_LIMIT
   const limit = Math.max(1, Math.min(NEW_HOT_TOPICS_MAX_LIMIT, requested))
   const items: PostCandidateSourceNewHotTopicItem[] = input.rows
-    // 巳蛇新热点只放 marketInfo===true：false（已过滤）与缺席（未判）都不返回；不看 notified_at。
-    .filter((row) => row.marketInfo === true && (() => {
+    // 巳蛇新热点只放 marketInfo===true 且已 proven+eligible（带 proof）：false/未判/无证明都不返回；不看 notified_at。
+    .filter((row) => row.marketInfo === true && row.proof !== undefined && (() => {
       const ms = Date.parse(row.firstCapturedAt)
       return Number.isFinite(ms) && ms >= sinceMs && ms <= nowMs
     })())
@@ -51,7 +51,8 @@ export function buildNewHotTopicsFeed(input: Readonly<{
       topicUrl: row.topicUrl,
       rank: row.rank,
       ...(row.discussingCount === undefined ? {} : { discussingCount: row.discussingCount }),
-      firstCapturedAt: row.firstCapturedAt
+      firstCapturedAt: row.firstCapturedAt,
+      proof: row.proof!
     }))
   if (items.length === 0) return { state: 'empty', cause: 'no-new-topics' }
   return { state: 'available', items }

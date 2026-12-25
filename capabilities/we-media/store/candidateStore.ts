@@ -95,6 +95,12 @@ import {
   poolTrimPlan,
   type PoolTrimPlan
 } from './candidatePoolCap'
+import {
+  listHotTopicProofBackfillTargets,
+  snapshotHotTopicProofBackfill,
+  type HotTopicProofBackfillSnapshot,
+  type HotTopicProofBackfillTarget
+} from './candidateHotTopicBackfill'
 
 /** 候选两池/详情/写口/初读作业共用的帖子库端口（与发帖三表同一连接、同一服务时钟）。 */
 export type CandidateStorePort = Readonly<{
@@ -187,6 +193,10 @@ export type CandidateStorePort = Readonly<{
   poolTrimPlan: (context?: CandidateReadContext) => PoolTrimPlan
   /** §9.20 应用整理计划（仍 pooled+writable+未过期才丢弃并留痕）。 */
   applyPoolTrim: (plan: PoolTrimPlan) => number
+  /** #85 旧热点候选补证：只读 pending_gate/pooled 的 square-hot-topic:% 行。 */
+  listHotTopicProofBackfillTargets: () => readonly HotTopicProofBackfillTarget[]
+  /** #85 动前完整快照：指定候选全行 + 关联 decision 行（供 0600 备份 JSON 回滚）。 */
+  snapshotHotTopicProofBackfill: (candidateIds: readonly string[]) => HotTopicProofBackfillSnapshot
 }>
 
 export function createCandidateStorePort(database: DatabaseSync, now: () => number): CandidateStorePort {
@@ -254,6 +264,8 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
     pruneBloggerGrowthAlerts: (nowMs) => pruneBloggerGrowthAlerts(database, nowMs),
     hasPoolOverCap: () => hasPoolOverCap(database, now()),
     poolTrimPlan: (context) => poolTrimPlan(database, now(), context),
-    applyPoolTrim: (plan) => applyPoolTrim(database, plan, now())
+    applyPoolTrim: (plan) => applyPoolTrim(database, plan, now()),
+    listHotTopicProofBackfillTargets: () => listHotTopicProofBackfillTargets(database),
+    snapshotHotTopicProofBackfill: (candidateIds) => snapshotHotTopicProofBackfill(database, candidateIds)
   }
 }

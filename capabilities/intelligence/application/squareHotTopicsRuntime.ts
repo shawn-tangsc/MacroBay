@@ -24,11 +24,16 @@ import {
 } from '../square-hot-topics/squareHotTopicsCollector'
 import {
   createMarketInfoDecisionNotifier,
-  notifyDecidedNewTopicsAfterMarketInfo,
-  recordNewTopicsOnCapture
+  notifyDecidedNewTopicsAfterMarketInfo
 } from '../square-hot-topics/hotTopicsNewArrivalNotice'
 import { createSquareHotTopicsJob, SQUARE_HOT_TOPICS_SOURCE_ID } from '../square-hot-topics/squareHotTopicsJob'
 import { bindNewHotTopicsReader } from '../square-hot-topics/newHotTopicsRead'
+import {
+  ensureHotTopicProofForBackfill,
+  processPendingHotTopicProofs,
+  seedNewTopicProofsOnCapture
+} from '../square-hot-topics/squareHotTopicsProofRuntime'
+import { hotTopicProofOfRecord, type EnsureHotTopicProofInput } from '../contracts/hotTopicProof'
 import { marketInfoOfState } from '../square-hot-topics/hotTopicMarketInfo'
 import {
   processSquareHotTopicsBatch,
@@ -155,6 +160,9 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
   readBloggerFeed?: (query?: BloggerFeedQuery) => Promise<BloggerFeedView>
   /** 平台通知提交口（与 newsArrival 同一注入路径）；未接时新话题只在账本里、不推手机。 */
   submitNotification?: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
+  /** #85 证明用：平台搜索口（provider 就绪/搜索）与代理感知 fetch；缺省按未接处理。 */
+  webSearch?: CapabilityRuntimePorts['webSearch']
+  platformFetch?: CapabilityRuntimePorts['platformFetch']
 }>) {
   const { dataDir, profileStore } = input
   const squareHotTopicsStore = createSquareHotTopicsStore(join(dataDir, squareHotTopicsStoragePolicy.fileName))
@@ -166,19 +174,39 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
   const logLine = (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>): void => {
     input.log?.(level, message, fields)
   }
+  const proofFetchPage = input.platformFetch === undefined
+    ? undefined
+    : async (url: string, timeoutMs: number): Promise<Readonly<{ status: number; html: string }>> => {
+        const controller = new AbortController()
+        const timer = setTimeout(() => { controller.abort() }, timeoutMs)
+        try {
+          const response = await input.platformFetch!(url, {
+            method: 'GET',
+            redirect: 'follow',
+            signal: controller.signal
+          })
+          const html = await response.text()
+          return { status: response.status, html }
+        } catch (error) {
+          if (controller.signal.aborted) throw Object.assign(new Error('timed out'), { name: 'TimeoutError' })
+          throw error
+        } finally {
+          clearTimeout(timer)
+        }
+      }
   /**
-   * 采集成功之后先写新话题账本（只记账、不推手机；§十九 要等 market-info 判出有市场信息）。
-   * 独立 try/catch：账本失败不拖垮采集；手机推送在分类出 market-info 结论后触发。
+   * 采集成功后先 seed 内部证明 pending（不立即写新话题账本、不推手机）。
+   * 独立 try/catch：seed 失败不拖垮采集；证明/推送在分类出 market-info 结论后触发。
    */
   const collectWithNewArrivalNotice = (): Promise<SquareHotTopicsRunResult> =>
     collectSquareHotTopicsAndNotify(
       () => squareHotTopicsCollector.collect(),
       async (capturedAt) => {
-        recordNewTopicsOnCapture({ store: squareHotTopicsStore, capturedAt })
+        seedNewTopicProofsOnCapture({ store: squareHotTopicsStore, capturedAt })
       },
       logLine
     )
-  /** 分类写出 market-info 结论后：同步进账本，再只把 true 且未试过的新话题发一批。 */
+  /** 分类写出 market-info 结论后：跑证明轮，再只把 proven+eligible 且未试过的新话题发一批。 */
   const notifyNewTopicsAfterMarketInfo = async (): Promise<void> => {
     try {
       squareHotTopicsStore.applyNewTopicsMarketInfo(
@@ -187,6 +215,14 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
           marketInfo: marketInfoOfState(state)
         }))
       )
+      await processPendingHotTopicProofs({
+        store: squareHotTopicsStore,
+        now: () => new Date().toISOString(),
+        ...(input.webSearch?.searchWeb === undefined ? {} : { searchWeb: input.webSearch.searchWeb }),
+        ...(input.webSearch?.isWebSearchProviderReady === undefined ? {} : { isWebSearchProviderReady: input.webSearch.isWebSearchProviderReady }),
+        ...(proofFetchPage === undefined ? {} : { fetchPage: proofFetchPage }),
+        log: logLine
+      })
       const nowIso = new Date().toISOString()
       const latest = squareHotTopicsStore.readLatest(nowIso)
       await notifyDecidedNewTopicsAfterMarketInfo({
@@ -251,6 +287,7 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
       const marketInfoNotifier = createMarketInfoDecisionNotifier({
         store: squareHotTopicsStore,
         ...(input.submitNotification === undefined ? {} : { submit: input.submitNotification }),
+        notify: false,
         log
       })
       const processed = await runSquareHotTopicsClassificationWithNotice(
@@ -319,8 +356,14 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
       })
     }
   })()
+  const proofOf = (slug: string) => hotTopicProofOfRecord(squareHotTopicsStore.proofs.getProof(slug))
+  const worthySource = {
+    readLatest: (now: string) => squareHotTopicsStore.readLatest(now),
+    listTopicStates: () => squareHotTopicsStore.listTopicStates(),
+    proofOf
+  }
   setSquareHotTopicsReader((now) => squareHotTopicsStore.readLatest(now))
-  setWorthyTopicsReader((now) => buildWorthyTopicsResult(squareHotTopicsStore, now))
+  setWorthyTopicsReader((now) => buildWorthyTopicsResult(worthySource, now))
   setHotTopicBoardReader((now) => buildHotTopicBoardResult(squareHotTopicsStore, now))
   bindNewHotTopicsReader(squareHotTopicsStore, () => new Date().toISOString())
   const readPatrol = () => ({
@@ -351,11 +394,23 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
     leadJudgmentStore,
     readPatrol,
     /** 申猴 worthy 话题现读（给发帖线候选来源读口）：同一份 store，只出已判 worthy 且解读完成的话题。 */
-    readWorthyTopics: (now: string = new Date().toISOString()) => buildWorthyTopicsResult(squareHotTopicsStore, now),
+    readWorthyTopics: (now: string = new Date().toISOString()) => buildWorthyTopicsResult(worthySource, now),
     /** 当前榜有市场信息的话题 + 势能（marketInfo===true；false 与未判不返回；给候选上下文现场复核）：同一份 store，不带 interpretation 全文。 */
     readHotTopicBoard: (now: string = new Date().toISOString()) => buildHotTopicBoardResult(squareHotTopicsStore, now),
     /** 当前榜只读（申猴·情报黑市用）：同一份 store 现读，`now` 可注入供确定性测试。 */
     readBoard: (now: string = new Date().toISOString()): SquareHotTopicsBoardView =>
-      buildSquareHotTopicsBoard(squareHotTopicsStore, now)
+      buildSquareHotTopicsBoard(squareHotTopicsStore, now),
+    /** #85 旧候选一次性补证口：拿到/复用同一 proof；不写账本/推送/读者 UI。 */
+    ensureHotTopicProof: async (request: EnsureHotTopicProofInput) =>
+      ensureHotTopicProofForBackfill({
+        store: squareHotTopicsStore,
+        request,
+        now: () => new Date().toISOString(),
+        ...(input.webSearch?.searchWeb === undefined ? {} : { searchWeb: input.webSearch.searchWeb }),
+        ...(input.webSearch?.isWebSearchProviderReady === undefined ? {} : { isWebSearchProviderReady: input.webSearch.isWebSearchProviderReady }),
+        ...(proofFetchPage === undefined ? {} : { fetchPage: proofFetchPage }),
+        runId: 'old-candidate-backfill',
+        log: logLine
+      })
   }
 }

@@ -1,3 +1,9 @@
+import type {
+  EnsureHotTopicProofInput,
+  EnsureHotTopicProofResult,
+  HotTopicProof
+} from '@capabilities/intelligence/browser'
+
 /**
  * 申猴 → 巳蛇 候选来源读口（2026-12-24，§9.6）：热点 worthy 与白名单博主帖进候选池。
  *
@@ -26,6 +32,8 @@ export type PostCandidateSourceWorthyItem = Readonly<{
   discussingDelta?: number
   newlyListed?: boolean
   rising?: boolean
+  /** #85 已 proven 的数据证明（worthy/解读补写保留证明并保序）。 */
+  proof?: HotTopicProof
 }>
 
 export type PostCandidateSourceHotTopicItem = Readonly<{
@@ -165,6 +173,8 @@ export type PostCandidateSourceNewHotTopicItem = Readonly<{
   discussingCount?: number
   /** 首次抓到的时刻（UTC ISO）。 */
   firstCapturedAt: string
+  /** #85 已 proven 且 eligible 的数据证明。 */
+  proof?: HotTopicProof
 }>
 
 export type PostCandidateSourceNewHotTopicsQuery = Readonly<{
@@ -191,6 +201,8 @@ export type PostCandidateSourceReadPort = Readonly<{
   readBloggerPostValueStates?: (refs: readonly string[]) => Promise<PostCandidateSourceBloggerValueStates>
   /** r55 §6.3 博主帖高增速提醒（intelligence 的 triggered 账本投影；只读，不新建候选/不自动生成）。 */
   readBloggerGrowthAlerts?: (input: PostCandidateSourceBloggerGrowthAlertsQuery) => Promise<PostCandidateSourceBloggerGrowthAlertsView>
+  /** #85 旧热点候选一次性补证口（intelligence 幂等复用同一 proof）。 */
+  ensureHotTopicProof?: (input: EnsureHotTopicProofInput) => Promise<EnsureHotTopicProofResult>
 }>
 
 export type PostCandidateSourceBloggerGrowthAlert = Readonly<{

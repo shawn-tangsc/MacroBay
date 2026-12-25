@@ -6,6 +6,7 @@ import type {
 } from '../contracts/postCandidateSource'
 import { hotTopicMomentumOf } from './squareHotTopicsPatrol'
 import { marketInfoOfClassification } from '../contracts/squareHotTopics'
+import type { HotTopicProof } from '../contracts/hotTopicProof'
 import type { SquareHotTopicTopicState, SquareHotTopicsLatest } from './squareHotTopicsStore'
 
 /**
@@ -18,9 +19,14 @@ import type { SquareHotTopicTopicState, SquareHotTopicsLatest } from './squareHo
 export type WorthyTopicsSource = Readonly<{
   readLatest: (now: string) => SquareHotTopicsLatest | undefined
   listTopicStates: () => readonly SquareHotTopicTopicState[]
+  /** #85：按 slug 取已 proven 的数据证明（无证明旧的条目不造；补写时保留证明）。 */
+  proofOf?: (slug: string) => HotTopicProof | undefined
 }>
 
-export function worthyTopicItemsOf(states: readonly SquareHotTopicTopicState[]): readonly WorthyTopicItem[] {
+export function worthyTopicItemsOf(
+  states: readonly SquareHotTopicTopicState[],
+  proofOf?: (slug: string) => HotTopicProof | undefined
+): readonly WorthyTopicItem[] {
   return states.flatMap((state) => {
     // 产品 §十九（2026-12-24）：只返回有市场信息的话题；false（教程/活动/新手科普）与未判都不返回。
     if (marketInfoOfClassification(state.classificationJson) !== true) return []
@@ -28,6 +34,7 @@ export function worthyTopicItemsOf(states: readonly SquareHotTopicTopicState[]):
     if (state.interpretedState !== 'done') return []
     if (typeof state.interpretedAt !== 'string' || state.interpretedAt.trim() === '') return []
     if (typeof state.interpretation !== 'string' || state.interpretation.trim() === '') return []
+    const proof = proofOf?.(state.slug)
     return [{
       slug: state.slug,
       topicTag: state.topicTag,
@@ -39,7 +46,8 @@ export function worthyTopicItemsOf(states: readonly SquareHotTopicTopicState[]):
       ...(state.eventKind === undefined ? {} : { eventKind: state.eventKind }),
       interpretation: state.interpretation,
       ...(state.postReason === undefined ? {} : { postReason: state.postReason }),
-      interpretedAt: state.interpretedAt
+      interpretedAt: state.interpretedAt,
+      ...(proof === undefined ? {} : { proof })
     }]
   })
 }
@@ -47,7 +55,7 @@ export function worthyTopicItemsOf(states: readonly SquareHotTopicTopicState[]):
 export function buildWorthyTopicsResult(source: WorthyTopicsSource, now: string): WorthyTopicsResult {
   const latest = source.readLatest(now)
   if (latest === undefined) return { state: 'empty', cause: 'not-captured' }
-  const items = worthyTopicItemsOf(source.listTopicStates())
+  const items = worthyTopicItemsOf(source.listTopicStates(), source.proofOf)
   if (items.length === 0) return { state: 'empty', cause: 'no-worthy' }
   return { state: 'available', capturedAt: latest.capture.capturedAt, stale: latest.stale, items }
 }

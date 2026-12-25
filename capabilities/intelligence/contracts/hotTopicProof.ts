@@ -48,6 +48,21 @@ export type HotTopicProofRecord = Readonly<{
   updatedAt: string
 }>
 
+/** 旧未采用候选一次性补证口（intelligence → we-media 内部端口，不进读者 UI）。 */
+export type EnsureHotTopicProofInput = Readonly<{
+  slug: string
+  topicTag: string
+  topicUrl: string
+  rank: number
+  discussingCount?: number
+  firstSeenAt: string
+}>
+
+export type EnsureHotTopicProofResult =
+  | Readonly<{ state: 'proven'; proof: HotTopicProof }>
+  | Readonly<{ state: 'unproven' | 'exhausted' | 'filtered' }>
+  | Readonly<{ state: 'unavailable'; reason: string }>
+
 /** 证明来源 URL 的 hostname（小写、去 `www.`、不含端口/路径）；非 http(s) 返回 undefined。 */
 export function hotTopicSourceHostnameOf(url: string | undefined): string | undefined {
   if (typeof url !== 'string' || url.trim() === '') return undefined

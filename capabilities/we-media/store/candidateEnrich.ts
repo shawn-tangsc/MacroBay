@@ -8,6 +8,15 @@ function optionalText(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined
 }
 
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'http:' || url.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 type EnrichRow = Readonly<{
   id: string
   pool: string
@@ -52,13 +61,17 @@ export function enrichCandidate(
     if ([...input.text].length > CANDIDATE_TEXT_MAX_CHARS) return enrichInvalid('text-too-long')
   }
   if (input.title !== undefined && (typeof input.title !== 'string' || input.title.trim() === '')) return enrichInvalid('title')
+  if (input.url !== undefined) {
+    if (typeof input.url !== 'string' || input.url.trim() === '' || !isHttpUrl(input.url.trim())) return enrichInvalid('url')
+  }
   if (input.sourceLabel !== undefined && (typeof input.sourceLabel !== 'string' || input.sourceLabel.trim() === '')) {
     return enrichInvalid('sourceLabel')
   }
   if (input.eventAt !== undefined && (typeof input.eventAt !== 'number' || !Number.isFinite(input.eventAt))) {
     return enrichInvalid('eventAt')
   }
-  if (input.text === undefined && input.title === undefined && input.sourceLabel === undefined && input.eventAt === undefined) {
+  if (input.text === undefined && input.title === undefined && input.url === undefined
+    && input.sourceLabel === undefined && input.eventAt === undefined) {
     return enrichInvalid('no-changes')
   }
   const clauses: string[] = []
@@ -106,6 +119,7 @@ export function enrichCandidate(
     }
     const nextText = input.text ?? row.text
     const nextTitle = input.title !== undefined ? input.title.trim() : row.title
+    const nextUrl = input.url !== undefined ? input.url.trim() : row.url
     const nextSourceLabel = input.sourceLabel !== undefined ? input.sourceLabel.trim() : row.source_label
     const nextEventAt = input.eventAt !== undefined ? input.eventAt : row.event_at
     const nextHash = contentHashFrom({
@@ -113,7 +127,7 @@ export function enrichCandidate(
       contentKind: row.content_kind,
       text: nextText,
       title: nextTitle,
-      url: row.url,
+      url: nextUrl,
       imageRef: row.image_ref,
       sourceKind: row.source_kind,
       sourceRef: row.source_ref,
@@ -122,7 +136,7 @@ export function enrichCandidate(
       providerKind: row.provider_kind,
       providerId: row.provider_id
     })
-    const unchanged = nextText === row.text && nextTitle === row.title
+    const unchanged = nextText === row.text && nextTitle === row.title && nextUrl === row.url
       && nextSourceLabel === row.source_label && nextEventAt === row.event_at && nextHash === row.content_hash
     if (unchanged && !requeueRequested) {
       database.exec('commit')
@@ -131,7 +145,7 @@ export function enrichCandidate(
     if (requeueRequested) {
       const changed = database.prepare(
         `update we_media_candidate
-            set text = ?, title = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?,
+            set text = ?, title = ?, url = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?,
                 score_total = null, score_audience = null, score_hook = null, score_wallet = null,
                 score_timing = null, score_timing_until = null, score_source = null, score_writable = null, scored_at = null,
                 score_content_hash = null, score_version = null, score_origin = null,
@@ -142,7 +156,7 @@ export function enrichCandidate(
                 gate_session_id = null, gate_claimed_at = null, gate_attempts = 0,
                 gate_last_error = null, gate_last_attempt_at = null
           where id = ? and status = 'rejected'`
-      ).run(nextText, nextTitle, nextSourceLabel, nextEventAt, nextHash, nowMs, row.id)
+      ).run(nextText, nextTitle, nextUrl, nextSourceLabel, nextEventAt, nextHash, nowMs, row.id)
       if (Number(changed.changes) !== 1) {
         database.exec('rollback')
         return Object.freeze({ ok: false, reason: 'not-enrichable', currentStatus: row.status })
@@ -158,7 +172,7 @@ export function enrichCandidate(
     if (row.status === 'pooled') {
       const changed = database.prepare(
         `update we_media_candidate
-            set text = ?, title = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?,
+            set text = ?, title = ?, url = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?,
                 score_total = null, score_audience = null, score_hook = null, score_wallet = null,
                 score_timing = null, score_timing_until = null, score_source = null, score_writable = null, scored_at = null,
                 score_content_hash = null, score_version = null, score_origin = null,
@@ -169,7 +183,7 @@ export function enrichCandidate(
                 gate_session_id = null, gate_claimed_at = null, gate_attempts = 0,
                 gate_last_error = null, gate_last_attempt_at = null
           where id = ? and status = 'pooled' and picked_post_id is null`
-      ).run(nextText, nextTitle, nextSourceLabel, nextEventAt, nextHash, nowMs, row.id)
+      ).run(nextText, nextTitle, nextUrl, nextSourceLabel, nextEventAt, nextHash, nowMs, row.id)
       if (Number(changed.changes) !== 1) {
         database.exec('rollback')
         return Object.freeze({ ok: false, reason: 'not-enrichable', currentStatus: row.status })
@@ -185,19 +199,19 @@ export function enrichCandidate(
     if (row.status === 'pending_gate') {
       database.prepare(
         `update we_media_candidate
-            set text = ?, title = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?,
+            set text = ?, title = ?, url = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?,
                 score_total = null, score_audience = null, score_hook = null, score_wallet = null,
                 score_timing = null, score_timing_until = null, score_source = null, score_writable = null, scored_at = null,
                 score_content_hash = null, score_version = null, score_origin = null,
                 timeliness_kind = null, timeliness_anchor_at = null, timeliness_reviewed_at = null
           where id = ? and status in ('pending_gate','gate_failed') and picked_post_id is null`
-      ).run(nextText, nextTitle, nextSourceLabel, nextEventAt, nextHash, nowMs, row.id)
+      ).run(nextText, nextTitle, nextUrl, nextSourceLabel, nextEventAt, nextHash, nowMs, row.id)
     } else {
       database.prepare(
         `update we_media_candidate
-            set text = ?, title = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?
+            set text = ?, title = ?, url = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?
           where id = ? and status in ('pending_gate','gate_failed') and picked_post_id is null`
-      ).run(nextText, nextTitle, nextSourceLabel, nextEventAt, nextHash, nowMs, row.id)
+      ).run(nextText, nextTitle, nextUrl, nextSourceLabel, nextEventAt, nextHash, nowMs, row.id)
     }
     database.exec('commit')
     return Object.freeze({ ok: true, id: row.id, updated: true })

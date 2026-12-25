@@ -375,6 +375,15 @@ export const postCandidateSourceReadPort: PostCandidateSourceReadPort = Object.f
     } catch {
       return { state: 'unavailable', reason: 'blogger-value-store-unavailable' }
     }
+  },
+  ensureHotTopicProof: async (input) => {
+    const ensure = configuredIntelligenceSelfRuntime()?.ensureHotTopicProof
+    if (ensure === undefined) return { state: 'unavailable', reason: 'hot-topic-proof-runtime-unavailable' }
+    try {
+      return await ensure(input)
+    } catch (error) {
+      return { state: 'unavailable', reason: error instanceof Error ? error.message : String(error) }
+    }
   }
 })
 

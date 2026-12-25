@@ -108,6 +108,8 @@ export type CandidateEnrichInput = Readonly<{
   sourceRef?: string
   title?: string
   text?: string
+  /** #85 旧热点候选补证同步更新来源链接（仅 http(s)；与 text 同事务、重算 content_hash）。 */
+  url?: string
   sourceLabel?: string
   eventAt?: number
   /** §18.2 一次性例外：rejected 热点在 worthy+解读到达时同一条再初读一次（已用过则拒绝）。 */

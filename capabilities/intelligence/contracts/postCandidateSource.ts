@@ -1,5 +1,6 @@
 import type { BloggerFeedQuery, BloggerFeedView } from './bloggerPosts'
 import type { HotTopicMomentum } from './squareHotTopics'
+import type { EnsureHotTopicProofInput, EnsureHotTopicProofResult, HotTopicProof } from './hotTopicProof'
 
 /**
  * 申猴 → 巳蛇 候选来源读口（§9.6 / §9.7，2026-12-24）：热点 worthy + 白名单博主帖全量 + 已判读新闻素材。
@@ -21,6 +22,8 @@ export type WorthyTopicItem = HotTopicMomentum & Readonly<{
   interpretation?: string
   postReason?: string
   interpretedAt?: string
+  /** 已 proven 的数据证明（#85）：worthy/解读补写必须保留证明。 */
+  proof?: HotTopicProof
 }>
 
 /**
@@ -126,6 +129,8 @@ export type PostCandidateSourceNewHotTopicItem = Readonly<{
   discussingCount?: number
   /** 首次抓到的时刻（UTC ISO）。 */
   firstCapturedAt: string
+  /** 已 proven 且 eligible 的数据证明（#85）；读口只返回带 proof 的行。 */
+  proof?: HotTopicProof
 }>
 
 export type NewHotTopicsQuery = Readonly<{
@@ -162,4 +167,6 @@ export type PostCandidateSourceReadPort = Readonly<{
   readNewsMaterials: (input?: NewsMaterialsQuery) => Promise<NewsMaterialsFeed>
   /** 博主帖信息价值状态（r55）：读价值库；读失败返回 `unavailable`，不当成「都没有」。 */
   readBloggerPostValueStates: (refs: readonly string[]) => Promise<BloggerPostValueStatesResult>
+  /** 旧热点候选一次性补证口（#85，仅内部 we-media 旧候选回填；不进读者 UI）。 */
+  ensureHotTopicProof?: (input: EnsureHotTopicProofInput) => Promise<EnsureHotTopicProofResult>
 }>

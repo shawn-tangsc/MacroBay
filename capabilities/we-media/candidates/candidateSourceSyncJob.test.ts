@@ -78,10 +78,21 @@ function fakeLog() {
   }
 }
 
+const hotTopicProof = {
+  sourceName: 'CoinDesk',
+  sourceUrl: 'https://www.coindesk.com/markets/hot-topic/',
+  evidence: 'Bitcoin ETF inflows returned on Friday.',
+  evidenceKind: 'fetched-article' as const,
+  fetchedAt: '2026-12-24T02:00:00.000Z'
+}
+const worthyFactLine = '热点 A（币安广场热榜第 1 名 · 浏览 100）'
+const worthyText = `${worthyFactLine}\n\n来源：CoinDesk · Bitcoin ETF inflows returned on Friday.\n\n热点解读正文\n\n值得发帖：影响价格交易`
+
 const worthyItem: PostCandidateSourceWorthyItem = {
   slug: 'topic-a', topicTag: '热点 A', topicUrl: 'https://www.binance.com/square/topic/a', rank: 1,
   discussingCount: 100, importance: 3, eventKind: 'listing',
-  interpretation: '热点解读正文', postReason: '值得发帖：影响价格交易', interpretedAt: '2026-12-24T00:00:00.000Z'
+  interpretation: '热点解读正文', postReason: '值得发帖：影响价格交易', interpretedAt: '2026-12-24T00:00:00.000Z',
+  proof: hotTopicProof
 }
 const bloggerPost: PostCandidateSourceBloggerPost = {
   id: 'p1', handle: 'Cobie', postedAt: '2026-12-24T01:00:00.000Z',
@@ -101,7 +112,8 @@ const newHotEmpty = (): PostCandidateSourceNewHotTopicsFeed => ({ state: 'empty'
 
 const newHotItem: PostCandidateSourceNewHotTopicItem = {
   slug: 'new-topic', topicTag: '#新话题', topicUrl: 'https://www.binance.com/square/topic/new-topic',
-  rank: 2, discussingCount: 1234567, firstCapturedAt: '2026-12-24T02:30:00.000Z'
+  rank: 2, discussingCount: 1234567, firstCapturedAt: '2026-12-24T02:30:00.000Z',
+  proof: hotTopicProof
 }
 
 const newHotAvailable = (
@@ -165,8 +177,8 @@ describe('申猴候选来源同步（we-media.candidate-source-sync，PRD v22）
     const worthy = candidateIds(database, 'material').find((id) => store.candidateDetail(id)?.sourceRef === 'square-hot-topic:topic-a')!
     expect(store.candidateDetail(worthy)).toMatchObject({
       status: 'pending_gate', pool: 'material', contentKind: 'link',
-      text: '热点解读正文\n\n值得发帖：影响价格交易', title: '热点 A',
-      url: 'https://www.binance.com/square/topic/a',
+      text: worthyText, title: '热点 A',
+      url: 'https://www.coindesk.com/markets/hot-topic/',
       sourceKind: 'analysis', sourceRef: 'square-hot-topic:topic-a', sourceLabel: '热点 A',
       eventAt: Date.parse('2026-12-24T00:00:00.000Z'),
       providerKind: 'agent', providerId: 'zodiac-monkey', providerLabel: monkeyTitle
@@ -218,7 +230,8 @@ describe('申猴候选来源同步（we-media.candidate-source-sync，PRD v22）
     const worthy = candidateIds(database, 'material').find((id) => idempotencyKeyOf(database, id) === 'hot-topic:topic-a')!
     const rejudgedText = (database.prepare('select text from we_media_candidate where id = ?').get(worthy) as { text: string }).text
     expect(rejudgedText).toContain('重判后的解读')
-    expect(rejudgedText).toContain('热点 A（币安广场热榜第 1 名 · 浏览 100）')
+    expect(rejudgedText).toContain(worthyFactLine)
+    expect(rejudgedText).toContain('来源：CoinDesk · Bitcoin ETF inflows returned on Friday.')
   })
 
   it('worthy stale 跳过、empty 无动作；博主帖 empty 无动作；新闻 empty 无动作', async () => {
@@ -407,7 +420,7 @@ describe('§13 新热点候选入池与后到解读补写', () => {
     await runCandidateSourceSyncJob({ log }, {
       port: portOf({ state: 'empty', cause: 'no-worthy' }, { state: 'empty', cause: 'no-posts' }, newsEmpty(), newHotAvailable([
         newHotItem,
-        { ...newHotItem, slug: 'new-topic-no-views', topicTag: '#无读数', rank: 9, discussingCount: undefined, topicUrl: 'https://www.binance.com/square/topic/no-views' }
+        { ...newHotItem, slug: 'new-topic-no-views', topicTag: '#无读数', rank: 9, discussingCount: undefined, topicUrl: 'https://www.binance.com/square/topic/no-views', proof: { ...hotTopicProof, sourceUrl: 'https://www.coindesk.com/markets/no-views/' } }
       ])),
       now: () => NOW
     })
@@ -417,15 +430,16 @@ describe('§13 新热点候选入池与后到解读补写', () => {
     const first = store.candidateDetail(ids.find((id) => idempotencyKeyOf(database, id) === 'hot-topic:new-topic')!)!
     expect(first).toMatchObject({
       status: 'pending_gate', pool: 'material', contentKind: 'link',
-      title: '#新话题', text: '#新话题（币安广场热榜第 2 名 · 浏览 1,234,567）',
-      url: 'https://www.binance.com/square/topic/new-topic',
+      title: '#新话题',
+      text: '#新话题（币安广场热榜第 2 名 · 浏览 1,234,567）\n\n来源：CoinDesk · Bitcoin ETF inflows returned on Friday.',
+      url: 'https://www.coindesk.com/markets/hot-topic/',
       sourceKind: 'analysis', sourceRef: 'square-hot-topic:new-topic', sourceLabel: '#新话题',
       eventAt: Date.parse('2026-12-24T02:30:00.000Z'),
       providerKind: 'agent', providerId: 'zodiac-monkey'
     })
     expect(first.decisions.map((entry) => entry.kind)).toEqual(['submit'])
     const second = store.candidateDetail(ids.find((id) => idempotencyKeyOf(database, id) === 'hot-topic:new-topic-no-views')!)!
-    expect(second.text).toBe('#无读数（币安广场热榜第 9 名）')
+    expect(second.text).toBe('#无读数（币安广场热榜第 9 名）\n\n来源：CoinDesk · Bitcoin ETF inflows returned on Friday.')
     expect(second.text).not.toContain('· 浏览')
   })
 
@@ -472,8 +486,8 @@ describe('§13 新热点候选入池与后到解读补写', () => {
     expect(candidateIds(database, 'material')).toEqual([id])
     const after = store.candidateDetail(id)!
     expect(after).toMatchObject({
-      status: 'pending_gate', title: '#新话题', url: newHotItem.topicUrl,
-      text: '#新话题（币安广场热榜第 2 名 · 浏览 1,234,567）\n\n热点解读正文\n\n值得发帖：影响价格交易',
+      status: 'pending_gate', title: '#新话题', url: hotTopicProof.sourceUrl,
+      text: '#新话题（币安广场热榜第 2 名 · 浏览 1,234,567）\n\n来源：CoinDesk · Bitcoin ETF inflows returned on Friday.\n\n热点解读正文\n\n值得发帖：影响价格交易',
       eventAt: Date.parse(newHotItem.firstCapturedAt)
     })
     expect(rowOf(database, id).idempotency_key).toBe('hot-topic:new-topic')
@@ -507,7 +521,7 @@ describe('§13 新热点候选入池与后到解读补写', () => {
     expect(candidateIds(database, 'material')).toEqual([id])
     expect(store.candidateDetail(id)).toMatchObject({
       status: 'gate_failed',
-      text: '#新话题（币安广场热榜第 2 名 · 浏览 1,234,567）\n\n热点解读正文\n\n值得发帖：影响价格交易'
+      text: '#新话题（币安广场热榜第 2 名 · 浏览 1,234,567）\n\n来源：CoinDesk · Bitcoin ETF inflows returned on Friday.\n\n热点解读正文\n\n值得发帖：影响价格交易'
     })
     expect(decisionCountOf(database, id)).toBe(decisions)
     expect(enqueued.gate).toBe(1)
@@ -538,7 +552,7 @@ describe('§13 新热点候选入池与后到解读补写', () => {
     expect(candidateIds(database, 'material')).toEqual([id])
     expect(store.candidateDetail(id)).toMatchObject({
       status: 'pending_gate',
-      text: '#新话题（币安广场热榜第 2 名 · 浏览 1,234,567）\n\n热点解读正文\n\n值得发帖：影响价格交易'
+      text: '#新话题（币安广场热榜第 2 名 · 浏览 1,234,567）\n\n来源：CoinDesk · Bitcoin ETF inflows returned on Friday.\n\n热点解读正文\n\n值得发帖：影响价格交易'
     })
     expect(store.candidateDetail(id)?.recentDecision).toMatchObject({
       kind: 'recheck', fromStatus: 'rejected', toStatus: 'pending_gate', outcome: 'requeued'
@@ -565,7 +579,8 @@ describe('§13 新热点候选入池与后到解读补写', () => {
     const { log } = fakeLog()
     const items = terminalStates.map((state, index): PostCandidateSourceNewHotTopicItem => ({
       slug: `terminal-${state}`, topicTag: `#终态-${state}`, topicUrl: `https://www.binance.com/square/topic/terminal-${state}`,
-      rank: index + 1, discussingCount: 100 + index, firstCapturedAt: '2026-12-24T02:30:00.000Z'
+      rank: index + 1, discussingCount: 100 + index, firstCapturedAt: '2026-12-24T02:30:00.000Z',
+      proof: { ...hotTopicProof, sourceUrl: `https://www.coindesk.com/markets/terminal-${state}/` }
     }))
     await runCandidateSourceSyncJob({ log }, {
       port: portOf({ state: 'empty', cause: 'no-worthy' }, { state: 'empty', cause: 'no-posts' }, newsEmpty(), newHotAvailable(items)),
@@ -609,7 +624,7 @@ describe('§13 新热点候选入池与后到解读补写', () => {
     const ids = candidateIds(database, 'material')
     expect(ids).toHaveLength(1)
     expect(store.candidateDetail(ids[0]!)).toMatchObject({
-      status: 'pending_gate', text: '热点解读正文\n\n值得发帖：影响价格交易',
+      status: 'pending_gate', text: worthyText,
       sourceRef: 'square-hot-topic:topic-a'
     })
     expect(enqueued.gate).toBe(1)

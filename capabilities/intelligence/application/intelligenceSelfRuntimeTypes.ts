@@ -17,6 +17,7 @@ import type { NewsMaterialStore } from '../store/newsMaterialStore'
 import type { NewsInterestProfile } from '../contracts/newsInterestProfile'
 import type { MonkeyPostValueStore } from '../store/monkeyPostValueStore'
 import type { BloggerMetricsStore } from '../store/bloggerMetricsStore'
+import type { EnsureHotTopicProofInput, EnsureHotTopicProofResult } from '../contracts/hotTopicProof'
 
 export type IntelligenceSelfRuntime = Readonly<{
   pipeline: ReturnType<typeof createIntelligencePipeline>
@@ -52,6 +53,8 @@ export type IntelligenceSelfRuntime = Readonly<{
   }
   ipc: IntelligenceIpcServicePorts
   squareHotTopicsJob?: ReturnType<typeof createSquareHotTopicsJob>
+  /** #85 旧热点候选一次性补证口（仅内部能力端口，不进读者 UI）。 */
+  ensureHotTopicProof?: (input: EnsureHotTopicProofInput) => Promise<EnsureHotTopicProofResult>
   /** 每日摘要的只读投影：素材库（每次现取）、lead 判定库（含否）、关注画像（现读盘）。 */
   newsMaterialStore: () => NewsMaterialStore | undefined
   leadJudgmentStore: MonkeyLeadJudgmentStore | undefined

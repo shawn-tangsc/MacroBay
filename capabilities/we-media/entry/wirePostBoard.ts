@@ -20,6 +20,7 @@ import {
 } from '../candidates/candidateJobPorts'
 import { candidatePoolTrimJobDefinition, candidateScoreJobDefinition, candidateTimelinessJobDefinition } from '../candidates/candidateJobSchedule'
 import { createCandidateMediaPort, setCandidateMediaPort } from '../candidates/candidateMedia'
+import { setHotTopicProofBackfillDataDir } from '../candidates/hotTopicProofBackfill'
 import {
   WE_MEDIA_CANDIDATE_GATE_JOB, WE_MEDIA_CANDIDATE_POOL_TRIM_JOB,
   WE_MEDIA_CANDIDATE_SCORE_JOB, WE_MEDIA_CANDIDATE_TIMELINESS_JOB
@@ -272,4 +273,6 @@ export function wirePostBoard(input: Readonly<{
   setCandidateMediaPort(board === undefined
     ? undefined
     : createCandidateMediaPort({ dataDir: input.dataDir }))
+  // #85 旧热点候选补证备份目录：与发帖库同一 dataDir；库打不开时不写备份、不补证。
+  setHotTopicProofBackfillDataDir(board === undefined ? undefined : input.dataDir)
 }

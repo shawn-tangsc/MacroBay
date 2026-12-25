@@ -1,9 +1,38 @@
+import {
+  hotTopicProofLineOf,
+  isValidHotTopicProof,
+  type HotTopicProof
+} from '@capabilities/intelligence/browser'
+
 import type {
   PostCandidateSourceBloggerPost,
   PostCandidateSourceNewHotTopicItem,
   PostCandidateSourceNewsMaterial,
   PostCandidateSourceWorthyItem
 } from '../contracts/candidateSourcePort'
+
+type HotTopicProofComposition = Readonly<{
+  factLine: string
+  proof?: HotTopicProof
+  interpretation?: string
+  postReason?: string
+}>
+
+/**
+ * 热点候选统一正文格式（#85 终稿）：事实行 →（有合法 proof 时）来源/证据行 →（有）解读 →（有）发帖理由；
+ * 每段之间一个空行。证明行复用 intelligence 契约的唯一模板；不重排/改写/截断既有解读与理由。
+ */
+export function composeHotTopicCandidateText(input: HotTopicProofComposition): string {
+  const parts: string[] = [input.factLine]
+  if (input.proof !== undefined && isValidHotTopicProof(input.proof)) {
+    parts.push(hotTopicProofLineOf(input.proof))
+  }
+  const interpretation = input.interpretation ?? ''
+  if (interpretation.trim() !== '') parts.push(interpretation)
+  const postReason = input.postReason?.trim() ?? ''
+  if (postReason !== '') parts.push(postReason)
+  return parts.join('\n\n')
+}
 
 /** 事实行（产品定稿 §18.2）：话题名 + 真实排名/浏览数；缺浏览数整段省略，不写解读/进度。 */
 export function hotTopicFactLineOf(topicTag: string, rank: number, discussingCount?: number): string {
@@ -16,20 +45,22 @@ export function hotTopicFactLineOf(topicTag: string, rank: number, discussingCou
   return `${tag}（币安广场热榜第 ${rankText} 名 · 浏览 ${views}）`
 }
 
-/** 新上榜热点单条映射（§13）：不等 worthy/解读，抓取即入池；text 只放事实行。 */
+/** 新上榜热点单条映射（#85 终稿）：必须已 proven（合法 proof）；text=事实行+来源/证据行，url=proof.sourceUrl。 */
 export function newHotTopicCandidateOf(item: PostCandidateSourceNewHotTopicItem): Record<string, unknown> | undefined {
   const slug = item.slug.trim()
   const tag = item.topicTag.trim()
-  const url = item.topicUrl.trim()
-  if (slug === '' || tag === '' || url === '' || !Number.isFinite(item.rank)) return undefined
+  if (slug === '' || tag === '' || !Number.isFinite(item.rank)) return undefined
+  const proof = item.proof
+  if (!isValidHotTopicProof(proof)) return undefined
   const eventAt = Date.parse(item.firstCapturedAt)
   if (!Number.isFinite(eventAt)) return undefined
+  const factLine = hotTopicFactLineOf(tag, item.rank, item.discussingCount)
   return {
     pool: 'material',
     contentKind: 'link',
-    text: hotTopicFactLineOf(tag, item.rank, item.discussingCount),
+    text: composeHotTopicCandidateText({ factLine, proof }),
     title: tag,
-    url,
+    url: proof.sourceUrl,
     sourceKind: 'analysis',
     sourceRef: `square-hot-topic:${slug}`,
     sourceLabel: tag,
@@ -41,35 +72,36 @@ export function newHotTopicCandidateOf(item: PostCandidateSourceNewHotTopicItem)
   }
 }
 
-/** 后到 worthy 解读的补写正文（§18.2）：事实行 + 解读原话 +（有）发帖理由。 */
+/** 后到 worthy 解读的补写正文（#85）：事实行 → 来源/证据行 → 解读原话 →（有）发帖理由；无 proof 不补写。 */
 export function worthyEnrichedTextOf(item: PostCandidateSourceWorthyItem): string | undefined {
   if (worthyCandidateOf(item) === undefined) return undefined
+  const proof = item.proof
+  if (!isValidHotTopicProof(proof)) return undefined
   const interpretation = item.interpretation ?? ''
   const postReason = item.postReason?.trim() ?? ''
   const factLine = hotTopicFactLineOf(item.topicTag.trim(), item.rank, item.discussingCount)
-  return postReason === ''
-    ? `${factLine}\n\n${interpretation}`
-    : `${factLine}\n\n${interpretation}\n\n${postReason}`
+  return composeHotTopicCandidateText({ factLine, proof, interpretation, postReason })
 }
 
 /** 热点 worthy 单条映射（PRD v22 §2.10 / §9.6）：缺 interpretedAt/interpretation 或身份字段的条跳过。 */
 export function worthyCandidateOf(item: PostCandidateSourceWorthyItem): Record<string, unknown> | undefined {
   const slug = item.slug.trim()
   const tag = item.topicTag.trim()
-  const url = item.topicUrl.trim()
   const interpretation = item.interpretation ?? ''
   const interpretedAt = item.interpretedAt?.trim() ?? ''
-  if (slug === '' || tag === '' || url === '' || interpretation.trim() === '' || interpretedAt === '') return undefined
+  if (slug === '' || tag === '' || interpretation.trim() === '' || interpretedAt === '') return undefined
+  const proof = item.proof
+  if (!isValidHotTopicProof(proof)) return undefined
   const eventAt = Date.parse(interpretedAt)
   const postReason = item.postReason?.trim() ?? ''
-  // 解读原话；有 postReason 时原样附在后面（不重写、不加解释）。
-  const text = postReason === '' ? interpretation : `${interpretation}\n\n${postReason}`
+  const factLine = hotTopicFactLineOf(tag, item.rank, item.discussingCount)
+  const text = composeHotTopicCandidateText({ factLine, proof, interpretation, postReason })
   return {
     pool: 'material',
     contentKind: 'link',
     text,
     title: tag,
-    url,
+    url: proof.sourceUrl,
     sourceKind: 'analysis',
     sourceRef: `square-hot-topic:${slug}`,
     sourceLabel: tag,

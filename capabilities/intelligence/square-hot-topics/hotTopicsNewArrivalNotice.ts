@@ -2,6 +2,7 @@ import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@plat
 
 import { INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../contracts/intelligenceIdentity'
 import {
+  hotTopicProofSourceLineOf,
   renderSquareHotTopicsNewBatch,
   SQUARE_HOT_TOPICS_NEW_BATCH_MAX_ITEMS,
   squareHotTopicsNewBatchKey,
@@ -13,7 +14,8 @@ import {
 /**
  * 新上榜热点整批通知（2026-12-24 §12/§十七）。
  *
- * 一批 = 一条通知：最多 10 条话题，按 rank 升序全部列出；不筛 worthy/分类/解读。
+ * 一批 = 一条通知：最多 10 条话题，按 rank 升序列出；#85 只取已 proven+eligible（带 proof）的话题，
+ * 缺证明/证明不能渲染来源行的条目不出现、不计数；每条事实行下加来源/证据行。
  * 提交之外只有两件事：在提交**被平台接受**（accepted/merged）后把 slug 记入已推账本；
  * 提交失败/被拒/被日上限折叠一律不记，下一轮账本里这些 slug 仍是新的（可重试，不自动重推投递失败）。
  */
@@ -42,6 +44,9 @@ function orderedBatchTopics(topics: readonly SquareHotTopicsNewTopic[]): readonl
   const seen = new Set<string>()
   return [...topics]
     .filter(validTopic)
+    // #85：无证明/证明不能渲染来源行的条目不进本批、不计数（不推未证明话题）。
+    .filter((topic) => hotTopicProofSourceLineOf(topic.proof, 'zh-CN') !== undefined
+      && hotTopicProofSourceLineOf(topic.proof, 'en-US') !== undefined)
     .sort((left, right) => left.rank - right.rank || left.slug.localeCompare(right.slug))
     .filter((topic) => {
       if (seen.has(topic.slug)) return false
@@ -66,7 +71,8 @@ export function planSquareHotTopicsNewArrival(
     items: picked.map((topic) => ({
       rank: topic.rank,
       tag: topic.topicTag,
-      ...(topic.discussingCount === undefined ? {} : { discussingCount: topic.discussingCount })
+      ...(topic.discussingCount === undefined ? {} : { discussingCount: topic.discussingCount }),
+      proof: topic.proof!
     }))
   }
   const zh = renderSquareHotTopicsNewBatch(batch, 'zh-CN')
@@ -166,13 +172,6 @@ export async function notifySquareHotTopicsNewArrival(
   }
 }
 
-/** 采集时写新话题账本的最小端口（store 实现；测试可用替身）。 */
-export type SquareHotTopicsNewTopicCaptureStore = Readonly<{
-  listTopicStates: () => readonly Readonly<{ slug: string; topicTag: string; topicUrl: string; rank: number; discussingCount?: number }>[]
-  insertNewTopics: (input: { capturedAt: string; items: readonly SquareHotTopicsNewTopic[] }) =>
-    readonly SquareHotTopicsNewTopicLedgerRow[]
-}>
-
 /** 分类出 market-info 结论后推送/记账的最小端口。 */
 export type SquareHotTopicsNewArrivalLedgerStore = Readonly<{
   listNewTopics: () => readonly SquareHotTopicsNewTopicLedgerRow[]
@@ -180,31 +179,14 @@ export type SquareHotTopicsNewArrivalLedgerStore = Readonly<{
   markNewTopicsNotified: (input: { slugs: readonly string[]; notifiedAt: string; notificationRecordId?: string }) => number
 }>
 
-/**
- * 采集成功后：当前榜不在账本的 slug 写入账本（INSERT OR IGNORE），记首次读数与时刻。
- * 只是记账，不发手机通知（§十九：要等 market-info 判出「有市场信息」才推）。
- * 采集失败/空榜不调用；返回本次新插入的行（供诊断/测试）。
- */
-export function recordNewTopicsOnCapture(input: Readonly<{
-  store: SquareHotTopicsNewTopicCaptureStore
-  capturedAt: string
-}>): readonly SquareHotTopicsNewTopicLedgerRow[] {
-  const items: SquareHotTopicsNewTopic[] = input.store.listTopicStates().map((state) => ({
-    slug: state.slug,
-    topicTag: state.topicTag,
-    topicUrl: state.topicUrl,
-    rank: state.rank,
-    ...(state.discussingCount === undefined ? {} : { discussingCount: state.discussingCount })
-  }))
-  return input.store.insertNewTopics({ capturedAt: input.capturedAt, items })
-}
-
 /** 本批一次 market-info 结论（回调/补问交出）；未判（undefined）不落账本、不推。 */
 export type SquareHotTopicsMarketInfoDecision = Readonly<{ slug: string; marketInfo?: boolean }>
 
 /** 回调消费端口：写结论 + 读账本 + 记尝试/已推。 */
 export type SquareHotTopicsMarketInfoLedgerStore = SquareHotTopicsNewArrivalLedgerStore & Readonly<{
   applyNewTopicsMarketInfo: (entries: readonly SquareHotTopicsMarketInfoDecision[]) => number
+  /** #85：market-info 结论同步写内部证明表（false → filtered；true → 待证）；旧测试替身可缺。 */
+  applyProofMarketInfo?: (entries: readonly SquareHotTopicsMarketInfoDecision[], updatedAt?: string) => number
 }>
 
 /**
@@ -221,6 +203,8 @@ export type SquareHotTopicsMarketInfoLedgerStore = SquareHotTopicsNewArrivalLedg
 export function createMarketInfoDecisionNotifier(input: Readonly<{
   store: SquareHotTopicsMarketInfoLedgerStore & Readonly<{ readLatest: (now: string) => Readonly<{ capture: Readonly<{ capturedAt: string }> }> | undefined }>
   submit?: SquareHotTopicsNewArrivalSubmit
+  /** #85：传 false 时只写 market_info（证明/账本），推送留给证明轮后的 notify。 */
+  notify?: boolean
   now?: () => string
   log?: (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) => void
 }>): (decisions: readonly SquareHotTopicsMarketInfoDecision[]) => Promise<void> {
@@ -232,6 +216,7 @@ export function createMarketInfoDecisionNotifier(input: Readonly<{
         store: input.store,
         decisions,
         capturedAt: latest?.capture.capturedAt ?? now(),
+        ...(input.notify === undefined ? {} : { notify: input.notify }),
         ...(input.submit === undefined ? {} : { submit: input.submit }),
         now,
         ...(input.log === undefined ? {} : { log: input.log })
@@ -250,11 +235,18 @@ export async function applyMarketInfoDecisionsAndNotify(input: Readonly<{
   decisions: readonly SquareHotTopicsMarketInfoDecision[]
   capturedAt: string
   submit?: SquareHotTopicsNewArrivalSubmit
+  /** #85：false 时只落 market-info 结论（证明表/旧账本），不推通知（等证明轮后统一推）。 */
+  notify?: boolean
   now?: () => string
   log?: (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) => void
 }>): Promise<SquareHotTopicsNewArrivalNoticeResult> {
   const decided = input.decisions.filter((entry) => entry.marketInfo === true || entry.marketInfo === false)
-  if (decided.length > 0) input.store.applyNewTopicsMarketInfo(decided)
+  const timestamp = (input.now ?? (() => new Date().toISOString()))()
+  if (decided.length > 0) {
+    input.store.applyNewTopicsMarketInfo(decided)
+    input.store.applyProofMarketInfo?.(decided, timestamp)
+  }
+  if (input.notify === false) return { state: 'skipped', reason: 'no-new-topics' }
   return notifyDecidedNewTopicsAfterMarketInfo({
     store: input.store,
     capturedAt: input.capturedAt,
@@ -277,7 +269,8 @@ export async function notifyDecidedNewTopicsAfterMarketInfo(input: Readonly<{
   log?: (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) => void
 }>): Promise<SquareHotTopicsNewArrivalNoticeResult> {
   const decided = input.store.listNewTopics().filter((row) =>
-    row.marketInfo === true && row.notifiedAt === undefined && row.notificationRecordId === undefined
+    row.marketInfo === true && row.proof !== undefined
+    && row.notifiedAt === undefined && row.notificationRecordId === undefined
     && row.pushAttemptedAt === undefined)
   if (decided.length === 0) return { state: 'skipped', reason: 'no-new-topics' }
   return notifySquareHotTopicsNewArrival({
@@ -287,7 +280,8 @@ export async function notifyDecidedNewTopicsAfterMarketInfo(input: Readonly<{
       topicTag: row.topicTag,
       topicUrl: row.topicUrl,
       rank: row.rank,
-      ...(row.discussingCount === undefined ? {} : { discussingCount: row.discussingCount })
+      ...(row.discussingCount === undefined ? {} : { discussingCount: row.discussingCount }),
+      proof: row.proof!
     })),
     ...(input.submit === undefined ? {} : { submit: input.submit }),
     markAttempted: (topics) => {

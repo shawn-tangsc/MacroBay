@@ -9,8 +9,17 @@ import {
 } from './newHotTopicsRead'
 
 const NOW = '2026-12-24T16:00:00.000Z'
+const defaultProof = {
+  sourceName: 'CoinDesk',
+  sourceUrl: 'https://www.coindesk.com/markets/btc/',
+  evidence: 'Bitcoin ETF inflows returned.',
+  evidenceKind: 'fetched-article' as const,
+  fetchedAt: '2026-12-24T15:00:00.000Z'
+}
 
 function row(overrides: Partial<SquareHotTopicsNewTopicLedgerRow> & { slug: string }): SquareHotTopicsNewTopicLedgerRow {
+  const proofGiven = Object.prototype.hasOwnProperty.call(overrides, 'proof')
+  const proof = proofGiven ? overrides.proof : (overrides.marketInfo === true ? defaultProof : undefined)
   return {
     slug: overrides.slug,
     topicTag: overrides.topicTag ?? `#${overrides.slug}`,
@@ -21,7 +30,8 @@ function row(overrides: Partial<SquareHotTopicsNewTopicLedgerRow> & { slug: stri
     ...(overrides.marketInfo === undefined ? {} : { marketInfo: overrides.marketInfo }),
     ...(overrides.pushAttemptedAt === undefined ? {} : { pushAttemptedAt: overrides.pushAttemptedAt }),
     ...(overrides.notifiedAt === undefined ? {} : { notifiedAt: overrides.notifiedAt }),
-    ...(overrides.notificationRecordId === undefined ? {} : { notificationRecordId: overrides.notificationRecordId })
+    ...(overrides.notificationRecordId === undefined ? {} : { notificationRecordId: overrides.notificationRecordId }),
+    ...(proof === undefined ? {} : { proof })
   }
 }
 
@@ -41,7 +51,8 @@ describe('buildNewHotTopicsFeed（巳蛇新热点读口 §13/§十九）', () =>
     if (feed.state !== 'available') throw new Error('expected available')
     expect(feed.items.map((item) => item.slug)).toEqual(['D', 'E', 'A'])
     expect(feed.items[0]).toEqual({
-      slug: 'D', topicTag: '#D', topicUrl: 'https://www.binance.com/zh-CN/square/hashtag/D', rank: 4, firstCapturedAt: '2026-12-24T15:00:00.000Z'
+      slug: 'D', topicTag: '#D', topicUrl: 'https://www.binance.com/zh-CN/square/hashtag/D', rank: 4,
+      firstCapturedAt: '2026-12-24T15:00:00.000Z', proof: defaultProof
     })
     // 未判/已过滤不出现。
     expect(feed.items.some((item) => item.slug === 'B' || item.slug === 'C')).toBe(false)
@@ -72,6 +83,25 @@ describe('buildNewHotTopicsFeed（巳蛇新热点读口 §13/§十九）', () =>
   it('returns empty/no-new-topics when only filtered/undecided rows exist', () => {
     const rows = [row({ slug: 'T', marketInfo: false }), row({ slug: 'U' })]
     expect(buildNewHotTopicsFeed({ rows, now: NOW })).toEqual({ state: 'empty', cause: 'no-new-topics' })
+  })
+
+  it('returns only proven+eligible rows (proof present) and carries the proof projection', () => {
+    const proof = {
+      sourceName: 'CoinDesk',
+      sourceUrl: 'https://www.coindesk.com/markets/btc/',
+      evidence: 'Bitcoin ETF inflows returned.',
+      evidenceKind: 'fetched-article' as const,
+      fetchedAt: '2026-12-26T01:00:00.000Z'
+    }
+    const rows = [
+      row({ slug: 'Proven', rank: 1, marketInfo: true, proof }),
+      row({ slug: 'LegacyNoProof', rank: 2, marketInfo: true, proof: undefined })
+    ]
+    const feed = buildNewHotTopicsFeed({ rows, now: NOW })
+    expect(feed.state).toBe('available')
+    if (feed.state !== 'available') return
+    expect(feed.items.map(item => item.slug)).toEqual(['Proven'])
+    expect(feed.items[0]?.proof).toEqual(proof)
   })
 
   it('late-bound reader is explicit unavailable when unwired and binds the ledger source', () => {

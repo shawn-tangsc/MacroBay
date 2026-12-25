@@ -4,6 +4,7 @@ import type {
   SquareHotTopicsNewTopic,
   SquareHotTopicsNewTopicLedgerRow
 } from '../contracts/hotTopicsNewArrivalSentences'
+import { isValidHotTopicProof, type HotTopicProof } from '../contracts/hotTopicProof'
 
 /**
  * 新话题账本 `square_hot_topic_new`（§13/§十九，2026-12-24）。
@@ -46,8 +47,8 @@ export function createSquareHotTopicsNewLedger(db: DatabaseSync) {
       )
       const insert = db.prepare(`
         insert or ignore into square_hot_topic_new
-          (slug, topic_tag, topic_url, rank, discussing_count, first_captured_at)
-        values (?, ?, ?, ?, ?, ?)
+          (slug, topic_tag, topic_url, rank, discussing_count, first_captured_at, market_info)
+        values (?, ?, ?, ?, ?, ?, ?)
       `)
       const inserted: SquareHotTopicsNewTopicLedgerRow[] = []
       db.exec('begin immediate')
@@ -60,7 +61,8 @@ export function createSquareHotTopicsNewLedger(db: DatabaseSync) {
             item.topicUrl,
             item.rank,
             item.discussingCount ?? null,
-            input.capturedAt
+            input.capturedAt,
+            item.marketInfo === true ? 1 : item.marketInfo === false ? 0 : null
           )
           if (Number(result.changes) === 0) continue
           existing.add(item.slug)
@@ -145,23 +147,48 @@ export function createSquareHotTopicsNewLedger(db: DatabaseSync) {
     /** 新话题账本全量（首次见到的读数与时刻），按首次抓取新→旧；给巳蛇读口/候选同步复用。 */
     listNewTopics(): readonly SquareHotTopicsNewTopicLedgerRow[] {
       const rows = db.prepare(`
-        select slug, topic_tag, topic_url, rank, discussing_count, market_info, first_captured_at,
-               push_attempted_at, notified_at, notification_record_id
-        from square_hot_topic_new
-        order by first_captured_at desc, rank asc, slug asc
+        select l.slug, l.topic_tag, l.topic_url, l.rank, l.discussing_count, l.market_info,
+               l.first_captured_at, l.push_attempted_at, l.notified_at, l.notification_record_id,
+               p.source_name as proof_source_name, p.source_url as proof_source_url,
+               p.evidence as proof_evidence, p.evidence_kind as proof_evidence_kind,
+               p.proof_fetched_at as proof_fetched_at, p.source_published_at as proof_source_published_at
+          from square_hot_topic_new l
+          left join square_hot_topic_proof p
+            on p.slug = l.slug and p.state = 'proven' and p.eligible = 1
+         order by l.first_captured_at desc, l.rank asc, l.slug asc
       `).all() as Array<Record<string, unknown>>
-      return rows.map((row) => ({
-        slug: String(row.slug),
-        topicTag: String(row.topic_tag),
-        topicUrl: String(row.topic_url),
-        rank: Number(row.rank),
-        ...(row.discussing_count == null ? {} : { discussingCount: Number(row.discussing_count) }),
-        ...(row.market_info == null ? {} : { marketInfo: Number(row.market_info) === 1 }),
-        firstCapturedAt: String(row.first_captured_at),
-        ...(row.push_attempted_at == null ? {} : { pushAttemptedAt: String(row.push_attempted_at) }),
-        ...(row.notified_at == null ? {} : { notifiedAt: String(row.notified_at) }),
-        ...(row.notification_record_id == null ? {} : { notificationRecordId: String(row.notification_record_id) })
-      }))
+      return rows.map((row) => {
+        const proof = proofOfJoinedRow(row)
+        return {
+          slug: String(row.slug),
+          topicTag: String(row.topic_tag),
+          topicUrl: String(row.topic_url),
+          rank: Number(row.rank),
+          ...(row.discussing_count == null ? {} : { discussingCount: Number(row.discussing_count) }),
+          ...(row.market_info == null ? {} : { marketInfo: Number(row.market_info) === 1 }),
+          firstCapturedAt: String(row.first_captured_at),
+          ...(row.push_attempted_at == null ? {} : { pushAttemptedAt: String(row.push_attempted_at) }),
+          ...(row.notified_at == null ? {} : { notifiedAt: String(row.notified_at) }),
+          ...(row.notification_record_id == null ? {} : { notificationRecordId: String(row.notification_record_id) }),
+          ...(proof === undefined ? {} : { proof })
+        }
+      })
     }
   }
+}
+
+function proofOfJoinedRow(row: Record<string, unknown>): HotTopicProof | undefined {
+  const sourceName = row.proof_source_name
+  const sourceUrl = row.proof_source_url
+  const evidence = row.proof_evidence
+  const evidenceKind = row.proof_evidence_kind
+  const fetchedAt = row.proof_fetched_at
+  if (typeof sourceName !== 'string' || typeof sourceUrl !== 'string' || typeof evidence !== 'string'
+    || (evidenceKind !== 'fetched-article' && evidenceKind !== 'search-snippet')
+    || typeof fetchedAt !== 'string') return undefined
+  const proof = {
+    sourceName, sourceUrl, evidence, evidenceKind, fetchedAt,
+    ...(typeof row.proof_source_published_at === 'string' ? { publishedAt: row.proof_source_published_at } : {})
+  }
+  return isValidHotTopicProof(proof) ? Object.freeze(proof) : undefined
 }
