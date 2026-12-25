@@ -51,9 +51,11 @@ describe('新闻分析作者池（2026-12-25）', () => {
     const assigned = { assignedAuthorAgentId: 'zodiac-monkey-news-a' }
     expect(newsAnalysisAuthorOfAssignedRun(assigned)?.agentId).toBe('zodiac-monkey-news-a')
     expect(newsAnalysisAuthorOfAssignedRun({ assignedAuthorAgentId: null })).toBeUndefined()
-    expect(newsAnalysisAuthorOfAssignedRun({ assignedAuthorAgentId: 'zodiac-monkey' })).toBeUndefined()
+    expect(newsAnalysisAuthorOfAssignedRun({ assignedAuthorAgentId: 'zodiac-monkey' })?.agentId).toBe('zodiac-monkey')
     expect(newsAnalysisSigningAuthor(assigned)?.agentId).toBe('zodiac-monkey-news-a')
     expect(newsAnalysisSigningAuthor({})?.agentId).toBe('zodiac-monkey')
+    expect(newsAnalysisSigningAuthor({ assignedAuthorAgentId: 'zodiac-monkey' })?.agentId).toBe('zodiac-monkey')
+    expect(newsAnalysisSigningAuthor({ assignedAuthorAgentId: 'zodiac-monkey' })?.roleTitle['zh-CN']).toBe('申猴 · 情报黑市')
     expect(newsAnalysisSigningAuthor({ assignedAuthorAgentId: null })).toBeUndefined()
   })
 })

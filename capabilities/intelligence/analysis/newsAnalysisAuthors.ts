@@ -64,6 +64,20 @@ export function isNewsAnalysisAuthor(agentId: string | undefined): boolean {
   return newsAnalysisAuthorOfAgentId(agentId) !== undefined
 }
 
+/** 旧新闻 run 回填的申猴绑定：只用于兼容旧队列的署名/工作记录，新 run 绝不选申猴。 */
+export function legacyMonkeyNewsSigningAuthor(): NewsAnalysisAuthorDescriptor {
+  const role = intelligenceAgentRoles.find((candidate) => candidate.agentId === INTELLIGENCE_MONKEY_AGENT_ID)
+  return Object.freeze({
+    agentId: INTELLIGENCE_MONKEY_AGENT_ID,
+    zodiacKey: 'news-sentiment',
+    analysisRoleKey: 'news-sentiment',
+    kind: 'dedicated',
+    mainDuty: 'none',
+    name: Object.freeze({ 'zh-CN': role?.zh ?? '申猴', 'en-US': role?.en ?? 'Monkey' }),
+    roleTitle: Object.freeze({ 'zh-CN': role?.title ?? '申猴 · 情报黑市', 'en-US': 'Monkey · Intelligence' })
+  })
+}
+
 type RunWithAssignment = Readonly<{
   analysisKind?: string
   moduleId?: string | null
@@ -84,6 +98,7 @@ export function isNewsAnalysisRun(run: RunWithAssignment): boolean {
 export function newsAnalysisAuthorOfAssignedRun(run: RunWithAssignment): NewsAnalysisAuthorDescriptor | undefined {
   if (!Object.prototype.hasOwnProperty.call(run, 'assignedAuthorAgentId')) return undefined
   if (typeof run.assignedAuthorAgentId !== 'string') return undefined
+  if (run.assignedAuthorAgentId === INTELLIGENCE_MONKEY_AGENT_ID) return legacyMonkeyNewsSigningAuthor()
   return newsAnalysisAuthorOfAgentId(run.assignedAuthorAgentId)
 }
 
@@ -97,12 +112,7 @@ export function newsAnalysisSigningAuthor(
   const assigned = newsAnalysisAuthorOfAssignedRun(run)
   if (assigned !== undefined) return assigned
   if (!Object.prototype.hasOwnProperty.call(run, 'assignedAuthorAgentId')) {
-    const role = intelligenceAgentRoles.find((candidate) => candidate.agentId === INTELLIGENCE_MONKEY_AGENT_ID)
-    return {
-      agentId: INTELLIGENCE_MONKEY_AGENT_ID,
-      name: { 'zh-CN': role?.zh ?? '申猴', 'en-US': role?.en ?? 'Monkey' },
-      roleTitle: { 'zh-CN': role?.title ?? '申猴 · 情报黑市', 'en-US': 'Monkey · Intelligence' }
-    }
+    return legacyMonkeyNewsSigningAuthor()
   }
   return undefined
 }

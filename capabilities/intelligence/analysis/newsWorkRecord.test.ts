@@ -122,6 +122,16 @@ describe('W2 intelligence buildWorkRecord / 内容 provider', () => {
     }
   })
 
+  it('旧新闻 run 回填 assignedAuthorAgentId=zodiac-monkey 时仍按申猴写 actorKey/titleKey', () => {
+    configureJudgementLookup()
+    const record = buildNewsWorkRecord(context({
+      run: { ...(input.run as Record<string, unknown>), assignedAuthorAgentId: 'zodiac-monkey' }
+    }))!
+    expect(record.actorKey).toBe('zodiac-monkey')
+    expect(record.titleKey).toBe('pages.intelligence.portal.dashboard.workLog.title.monkey.aiAction')
+    expect(record.workKey).toBe(`run:${String(input.run.id)}`)
+  })
+
   it('能力入口导出的 provider 走平台标准入参，与 buildWorkRecord 同一份对象/摘要', () => {
     configureJudgementLookup()
     const record = buildNewsWorkRecord(context())!
