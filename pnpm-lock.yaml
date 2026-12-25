@@ -32,6 +32,12 @@ importers:
       html-to-image:
         specifier: ^1.11.13
         version: 1.11.13
+      lightweight-charts:
+        specifier: 5.4.0
+        version: 5.4.0
+      lightweight-charts-drawing:
+        specifier: 0.12.2
+        version: 0.12.2(lightweight-charts@5.4.0)
       node-ical:
         specifier: 0.27.1
         version: 0.27.1
@@ -1763,6 +1769,9 @@ packages:
   extend@3.0.2:
     resolution: {integrity: sha512-fjquC59cD7CyW6urNXK0FBufkZcoiGG80wTuPujX590cB5Ttln20E2UB4S/WARVqhXffZl2LNgS+gQdPIIim/g==}
 
+  fancy-canvas@2.1.0:
+    resolution: {integrity: sha512-nifxXJ95JNLFR2NgRV4/MxVP45G9909wJTEKz5fg/TZS20JJZA6hfgRVh/bC9bwl2zBtBNcYPjiBE4njQHVBwQ==}
+
   fast-deep-equal@3.1.3:
     resolution: {integrity: sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==}
 
@@ -2074,6 +2083,14 @@ packages:
 
   lazy-val@1.0.5:
     resolution: {integrity: sha512-0/BnGCCfyUMkBpeDgWihanIAF9JmZhHBgUhEqzvf+adhNGLoP6TaiI5oF8oyb3I45P+PcnrqihSf01M0l0G5+Q==}
+
+  lightweight-charts-drawing@0.12.2:
+    resolution: {integrity: sha512-ZmxJNRd/HTs4Y8xZHuuwuBsHYOeFGk/5Axn8kW/iq+2Ga+NDcw3gwbIDEWZfqlMn4mEUjJbcQPqiCDyOzNvUdg==}
+    peerDependencies:
+      lightweight-charts: ^5.0.0
+
+  lightweight-charts@5.4.0:
+    resolution: {integrity: sha512-DElrN5H4pUYve0///f+BlhfIZpR9jrBuFp/ti+sawcJZld/0Jy3ydlBg2iDExfYUKP7qyeAkrQtlDuhlMd8LKw==}
 
   lodash.identity@3.0.0:
     resolution: {integrity: sha512-AupTIzdLQxJS5wIYUQlgGyk2XRTfGXA+MCghDHqZk0pzUNYvd3EESS6dkChNauNYVIutcb0dfHw1ri9Q1yPV8Q==}
@@ -4999,6 +5016,8 @@ snapshots:
 
   extend@3.0.2: {}
 
+  fancy-canvas@2.1.0: {}
+
   fast-deep-equal@3.1.3: {}
 
   fast-sha256@1.3.0: {}
@@ -5349,6 +5368,14 @@ snapshots:
       json-buffer: 3.0.1
 
   lazy-val@1.0.5: {}
+
+  lightweight-charts-drawing@0.12.2(lightweight-charts@5.4.0):
+    dependencies:
+      lightweight-charts: 5.4.0
+
+  lightweight-charts@5.4.0:
+    dependencies:
+      fancy-canvas: 2.1.0
 
   lodash.identity@3.0.0: {}
 

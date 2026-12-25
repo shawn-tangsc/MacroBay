@@ -695,7 +695,8 @@ export const productText = {
                 'twelve-data-market': { name: 'Twelve Data', description: '美元（ICE 篮子合成）、离岸人民币与稳定币溢价；免费额度 8 次/分钟、800 次/天。', status: '来源设置' },
                 'realmarketapi-market': { name: 'RealMarketAPI', description: '真实 ICE 美元指数（DXY）；每 5 分钟采集一次，未配置或数据失效时回退到 ICE 篮子合成值。', status: '来源设置' },
                 'binance-xau-futures': { name: '币安 XAU 永续', description: '币安 XAUUSDT 永续合约；黄金主源，每 5 分钟采集，免凭据。', status: '来源设置' },
-                'binance-xau-spot': { name: '币安 XAU 现货', description: '币安 XAU 现货；黄金备用源，永续不可用时接手。', status: '来源设置' }
+                'binance-xau-spot': { name: '币安 XAU 现货', description: '币安 XAU 现货；黄金备用源，永续不可用时接手。', status: '来源设置' },
+                'binance-futures-klines': { name: '币安永续 K 线', description: 'BTC / ETH 永续六档（1m/5m/15m/1h/4h/1d）已收盘 K 线；本地落库，免凭据。', status: '来源设置' }
               }
             },
             macroReleaseDynamics: {
@@ -2309,7 +2310,8 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 'twelve-data-market': { name: 'Twelve Data', description: 'Synthetic dollar index (ICE basket), offshore yuan and the stablecoin peg; free tier 8 requests/minute, 800/day.', status: 'Source settings' },
                 'realmarketapi-market': { name: 'RealMarketAPI (real DXY)', description: 'The real ICE dollar index (DXY), collected every 5 minutes; falls back to the ICE-basket synthesis when unconfigured or stale.', status: 'Source settings' },
                 'binance-xau-futures': { name: 'Binance XAU perpetual', description: 'Binance XAUUSDT perpetual contract; primary gold source, five-minute bars, keyless.', status: 'Source settings' },
-                'binance-xau-spot': { name: 'Binance XAU spot', description: 'Binance XAU spot; fallback gold source when the perpetual is unavailable.', status: 'Source settings' }
+                'binance-xau-spot': { name: 'Binance XAU spot', description: 'Binance XAU spot; fallback gold source when the perpetual is unavailable.', status: 'Source settings' },
+                'binance-futures-klines': { name: 'Binance perpetual K-lines', description: 'BTC / ETH perpetual candles on six intervals (1m/5m/15m/1h/4h/1d); stored locally, keyless.', status: 'Source settings' }
               }
             },
             macroReleaseDynamics: {

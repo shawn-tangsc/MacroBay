@@ -93,6 +93,15 @@ export const cryptoProductManifest = {
         hidden: true,
         capabilityId: 'macro-research',
         module: './desktop/pages/dragon-workbench'
+      },
+      {
+        // 行情 K 线图表模块的测试菜单承载页（用户 2026-12-26 定）：先挂 test 菜单引入，
+        // 页面组件归 market-watch，产品侧只留这层薄壳；转正式入口只改这条菜单注册。
+        id: 'market-kline-test',
+        title: { 'zh-CN': '测试 · 行情 K 线', 'en-US': 'Test · Market K-line' },
+        icon: 'chart-candlestick',
+        order: 70,
+        module: './desktop/pages/market-kline-test'
       }
     ],
     /* 首页真实模式的页头动作（§9.12，用户 2026-12-18 真机）：立即分析 + 生成帖子。

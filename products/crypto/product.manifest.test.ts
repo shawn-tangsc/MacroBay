@@ -86,13 +86,21 @@ describe('market-intelligence product manifest', () => {
         hidden: true,
         capabilityId: 'macro-research',
         module: './desktop/pages/dragon-workbench'
+      },
+      {
+        // 行情 K 线图表模块的测试菜单承载页：先挂 test 菜单引入，页面组件归 market-watch。
+        id: 'market-kline-test',
+        title: { 'zh-CN': '测试 · 行情 K 线', 'en-US': 'Test · Market K-line' },
+        icon: 'chart-candlestick',
+        order: 70,
+        module: './desktop/pages/market-kline-test'
       }
     ])
 
     const pages = cryptoProductManifest.shellContributions?.menuPages ?? []
     const visible = pages.filter((page) => !('hidden' in page) || page.hidden !== true)
-    expect(visible.map((page) => page.id)).toEqual(['intelligence'])
-    expect(visible.map((page) => page.title['zh-CN'])).toEqual(['数字货币'])
+    expect(visible.map((page) => page.id)).toEqual(['intelligence', 'market-kline-test'])
+    expect(visible.map((page) => page.title['zh-CN'])).toEqual(['数字货币', '测试 · 行情 K 线'])
     // 生成注册表已带上隐藏页，侧栏按 hidden 过滤后只剩数字货币（平台侧过滤，此处锁生成物）。
     expect(productMenuEntries.find((entry) => entry.id === 'crypto.perp-cockpit')).toMatchObject({
       productId: 'crypto',
@@ -124,9 +132,13 @@ describe('market-intelligence product manifest', () => {
       capabilityId: 'macro-research',
       routePath: '/crypto/dragon-workbench'
     })
+    expect(productMenuEntries.find((entry) => entry.id === 'crypto.market-kline-test')).toMatchObject({
+      productId: 'crypto',
+      routePath: '/crypto/market-kline-test'
+    })
     expect(productMenuEntries
       .filter((entry) => entry.productId === 'crypto' && (!('hidden' in entry) || entry.hidden !== true))
-      .map((entry) => entry.title['zh-CN'])).toEqual(['数字货币'])
+      .map((entry) => entry.title['zh-CN'])).toEqual(['数字货币', '测试 · 行情 K 线'])
 
     const preservedMethods = [
       'intelligence.getDetail',

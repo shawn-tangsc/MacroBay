@@ -114,6 +114,8 @@
     "echarts": "6.1.0",
     "grammy": "^1.44.0",
     "html-to-image": "^1.11.13",
+    "lightweight-charts": "5.4.0",
+    "lightweight-charts-drawing": "0.12.2",
     "node-ical": "0.27.1",
     "proxy-agent": "^8.0.2",
     "telegram-markdown-v2": "^0.0.4",
