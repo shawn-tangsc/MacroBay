@@ -1,4 +1,4 @@
-import type { CandidateDetail } from '../contracts/candidate'
+import type { CandidateDetail, CandidateReadContext } from '../contracts/candidate'
 import type {
   ActiveScoreBatch,
   PendingScoreCandidate,
@@ -9,6 +9,7 @@ import type {
   PendingTimelinessCandidate,
   TimelinessBatchCandidate
 } from '../store/candidateTimeliness'
+import type { PoolTrimPlan } from '../store/candidatePoolCap'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly<Record<string, unknown>>) => void
 
@@ -38,6 +39,11 @@ export type CandidateJobPort = Readonly<{
   activeTimelinessBatch: () => ActiveTimelinessBatch | undefined
   createTimelinessBatch: (input: Readonly<{ batchId: string; items: readonly TimelinessBatchCandidate[]; createdAt: number; expiresAt: number }>) => void
   discardTimelinessBatch: (batchId: string) => void
+  /** §9.20 两池各 30 条：任一类池可见 >30、整理计划、应用、备份目录。 */
+  hasPoolOverCap?: () => boolean
+  poolTrimPlan?: (context?: CandidateReadContext) => PoolTrimPlan
+  applyPoolTrim?: (plan: PoolTrimPlan) => number
+  poolTrimBackupDir?: () => string
   log?: LogFn
 }>
 
@@ -71,6 +77,17 @@ export function setCandidateTimelinessScheduleSync(next: ((hasPending: boolean) 
 /** §9.17 一次性时效复评：有未复评才 setSchedule / 清零 removeSchedule（不常驻）。 */
 export function syncCandidateTimelinessSchedule(hasPending: boolean): void {
   timelinessScheduleSync?.(hasPending)
+}
+
+let poolTrimScheduleSync: ((hasPending: boolean) => void) | undefined
+
+export function setCandidatePoolTrimScheduleSync(next: ((hasPending: boolean) => void) | undefined): void {
+  poolTrimScheduleSync = next
+}
+
+/** §9.20 两池各 30 条：某池可见 >30 才 setSchedule / 收口 removeSchedule（临时自收口）。 */
+export function syncCandidatePoolTrimSchedule(hasPending: boolean): void {
+  poolTrimScheduleSync?.(hasPending)
 }
 
 /** 入队初读作业；没接线/入队失败如实记日志，不阻断已经提交/判定的这次写入。 */

@@ -66,7 +66,7 @@ function pooled(
     validityKind: validity.validUntil === undefined ? 'none' : 'until_next_release',
     ...(validity.validUntil === undefined ? {} : { validUntil: validity.validUntil }),
     reason: '可写'
-  })).toEqual({ ok: true, status: 'pooled' })
+  })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
   return id
 }
 

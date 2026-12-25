@@ -279,5 +279,22 @@ export const capabilityJobs = [
     "capabilityId": "we-media"
 ,
     loadHandler: () => import("@capabilities/we-media/candidates/candidateTimelinessJob").then((module) => module.handleCandidateTimelinessJob)
+  },
+  {
+    "id": "we-media.candidate-pool-trim",
+    "title": {
+      "zh-CN": "候选池 30 条整理",
+      "en-US": "Candidate pool trim"
+    },
+    "audience": "internal",
+    "trigger": {
+      "kind": "interval",
+      "intervalMs": 30000,
+      "anchor": "lastComplete"
+    },
+    "timeoutMs": 60000,
+    "capabilityId": "we-media"
+,
+    loadHandler: () => import("@capabilities/we-media/candidates/candidatePoolTrimJob").then((module) => module.handleCandidatePoolTrimJob)
   }
 ] as const satisfies readonly CapabilityJobRegistryEntry[]

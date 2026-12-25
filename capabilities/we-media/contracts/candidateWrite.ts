@@ -7,6 +7,7 @@ import type {
   CandidateStatus,
   CandidateValidityKind
 } from './candidate'
+import type { PostCandidateSourceHotTopicBoard } from './candidateSourcePort'
 
 /** 入池唯一写口（S3）：入池只写 pending_gate + decision(submit)，不判内容/时效。 */
 export type CandidateSubmitInput = Readonly<{
@@ -68,10 +69,17 @@ export type CandidateDecideInput = Readonly<{
   timelinessKind?: unknown
   /** §9.17 released-actual 时必填：公布/事件时刻（ISO 或毫秒）。 */
   timelinessAnchorAt?: unknown
+  /** §9.20 准入判定用的当时热点榜（工具层传；不传＝榜不可核保持初评档）。 */
+  hotBoard?: PostCandidateSourceHotTopicBoard
 }>
 
 export type CandidateDecideResult =
-  | Readonly<{ ok: true; status: 'pooled' | 'rejected' | 'gate_failed'; idempotent?: boolean }>
+  | Readonly<{
+      ok: true
+      status: 'pooled' | 'rejected' | 'gate_failed' | 'discarded'
+      idempotent?: boolean
+      poolAdmission?: 'admitted' | 'evicted' | 'dropped'
+    }>
   | Readonly<{
       ok: false
       reason: 'not-found' | 'conflict' | 'session-mismatch' | 'invalid-shape' | 'dedupe-target-invalid' | 'timeliness-expired'

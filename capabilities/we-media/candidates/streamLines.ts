@@ -38,6 +38,7 @@ export type WeMediaStreamResultKey =
   | 'gateAccept'
   | 'gateReject'
   | 'gateFailed'
+  | 'gateDropped'
   | 'scoreBatch'
   | 'recheck'
   | 'start'

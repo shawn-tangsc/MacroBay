@@ -103,7 +103,7 @@ describe('S3 agent 工具 handler（submit/get/read/decide/retry）', () => {
     claim(database, id, 'sess-1')
     await expect(handleDecidePostCandidate({
       candidateId: id, gateSessionId: 'sess-1', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'duration', validityHours: 24, reason: '可写'
-    }, { agentId: 'zodiac-snake' })).resolves.toEqual({ ok: true, status: 'pooled' })
+    }, { agentId: 'zodiac-snake' })).resolves.toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     expect(store.candidateDetail(id)).toMatchObject({ status: 'pooled', validityKind: 'duration', validityHours: 24, validityState: 'ok' })
     expect(store.candidateDetail(id)?.recentDecision).toMatchObject({ kind: 'gate', decidedBy: 'zodiac-snake', outcome: 'accept' })
     await expect(handleDecidePostCandidate({
@@ -197,7 +197,7 @@ describe('§9.16 decide 的可选 timingUntil 入参', () => {
     await expect(handleDecidePostCandidate({
       candidateId: submit.candidateId, gateSessionId: 'sess-tu', outcome: 'accept', canWrite: 'writable', validityKind: 'none',
       score: { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, timingUntil: iso
-    })).resolves.toEqual({ ok: true, status: 'pooled' })
+    })).resolves.toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     expect(store.candidateDetail(submit.candidateId)?.score).toMatchObject({
       timingBase: 2, timingUntil: Date.parse(iso), timingState: 'static'
     })
@@ -223,7 +223,7 @@ describe('§9.16 get_post_candidate 读口当前分', () => {
     await expect(handleDecidePostCandidate({
       candidateId: submit.candidateId, gateSessionId: 'sess-hot', outcome: 'accept', canWrite: 'writable', validityKind: 'none',
       score: { audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 }
-    })).resolves.toEqual({ ok: true, status: 'pooled' })
+    })).resolves.toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     registerPostCandidateSourceReadPort({
       readWorthyTopics: async () => ({ state: 'empty', cause: 'no-worthy' }),
       readBloggerPosts: async () => ({ state: 'empty', cause: 'no-posts' }),

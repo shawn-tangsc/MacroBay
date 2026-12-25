@@ -19,11 +19,13 @@ import { weMediaNotificationEvents } from './notifications/events'
 import {
   CANDIDATE_EXPIRY_INTERVAL_MS,
   CANDIDATE_SCORE_INTERVAL_MS,
+  CANDIDATE_POOL_TRIM_INTERVAL_MS,
   CANDIDATE_SOURCE_SYNC_INTERVAL_MS,
   CANDIDATE_TIMELINESS_INTERVAL_MS,
   WE_MEDIA_CANDIDATE_EXPIRY_JOB,
   WE_MEDIA_CANDIDATE_GATE_JOB,
   WE_MEDIA_CANDIDATE_SCORE_JOB,
+  WE_MEDIA_CANDIDATE_POOL_TRIM_JOB,
   WE_MEDIA_CANDIDATE_TIMELINESS_JOB,
   WE_MEDIA_CANDIDATE_SOURCE_SYNC_JOB
 } from './contracts/candidateJobIds'
@@ -115,6 +117,14 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
       audience: 'internal' as const,
       trigger: Object.freeze({ kind: 'interval' as const, intervalMs: CANDIDATE_TIMELINESS_INTERVAL_MS, anchor: 'lastComplete' as const }),
       handler: Object.freeze({ module: './candidates/candidateTimelinessJob.ts', export: 'handleCandidateTimelinessJob' }),
+      timeoutMs: 60_000
+    }),
+    Object.freeze({
+      id: WE_MEDIA_CANDIDATE_POOL_TRIM_JOB,
+      title: Object.freeze({ 'zh-CN': '候选池 30 条整理', 'en-US': 'Candidate pool trim' }),
+      audience: 'internal' as const,
+      trigger: Object.freeze({ kind: 'interval' as const, intervalMs: CANDIDATE_POOL_TRIM_INTERVAL_MS, anchor: 'lastComplete' as const }),
+      handler: Object.freeze({ module: './candidates/candidatePoolTrimJob.ts', export: 'handleCandidatePoolTrimJob' }),
       timeoutMs: 60_000
     })
   ]),

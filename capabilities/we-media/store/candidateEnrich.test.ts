@@ -96,7 +96,7 @@ describe('候选窄写口 enrichCandidate（§13 后到解读补写）', () => {
     claim(database, pooledId, 'sess-pooled')
     expect(store.decideCandidate({
       candidateId: pooledId, sessionId: 'sess-pooled', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none'
-    })).toEqual({ ok: true, status: 'pooled' })
+    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     expect(store.enrichCandidate({ sourceRef: 'square-hot-topic:pooled', text: '再次补写' }))
       .toEqual({ ok: true, id: pooledId, updated: true, requeued: true })
     expect(rowOf(database, pooledId)).toMatchObject({

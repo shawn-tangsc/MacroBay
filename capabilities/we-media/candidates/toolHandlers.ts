@@ -5,13 +5,11 @@ import {
   type CandidateContextInput,
   type CandidateContextSection
 } from '../contracts/candidateContext'
-import {
-  currentPostCandidateSourceReadPort,
-  type PostCandidateSourceHotTopicBoard
-} from '../contracts/candidateSourcePort'
+import type { PostCandidateSourceHotTopicBoard } from '../contracts/candidateSourcePort'
 import type { CandidateDecisionOutcome, CandidateSubmitResult } from '../contracts/candidateWrite'
 import { currentCandidateMediaPort } from './candidateMedia'
 import { currentCandidateToolPort } from './candidateToolPorts'
+import { readHotBoardForCandidates } from './candidateHotBoard'
 import { logUnresolvedCandidateProvider, resolveCandidateProvider } from './providerIdentity'
 
 export type CandidateToolContext = Readonly<{ agentId?: string; agentSessionId?: string }>
@@ -45,27 +43,6 @@ function timeValue(value: unknown): number | undefined {
 const CONTENT_KINDS = new Set<CandidateContentKind>(['text', 'image', 'link'])
 const POOLS = new Set<CandidatePool>(['material', 'view'])
 const SOURCE_KINDS = new Set<CandidateSourceKind>(['news', 'analysis', 'published', 'external', 'user', 'unknown'])
-
-/** §9.16 读口前取一次当时热点榜（只复用既有 readHotTopicBoard；读不到 → unavailable＝unchecked）。 */
-async function readHotBoardForTools(): Promise<PostCandidateSourceHotTopicBoard> {
-  const sourcePort = currentPostCandidateSourceReadPort()
-  if (sourcePort === undefined || typeof sourcePort.readHotTopicBoard !== 'function') {
-    return Object.freeze({ state: 'unavailable' as const, reason: 'hot-topic-reader-unwired' })
-  }
-  try {
-    const board = await sourcePort.readHotTopicBoard()
-    if (
-      board !== null && typeof board === 'object'
-      && (board.state === 'available' || board.state === 'empty' || board.state === 'unavailable')
-    ) return board
-    return Object.freeze({ state: 'unavailable' as const, reason: 'hot-topic-read-failed' })
-  } catch (error) {
-    return Object.freeze({
-      state: 'unavailable' as const,
-      reason: error instanceof Error ? error.message : String(error)
-    })
-  }
-}
 
 function readContextOf(hotBoard: PostCandidateSourceHotTopicBoard): CandidateReadContext {
   return { hotBoard }
@@ -181,7 +158,7 @@ export async function handleGetPostCandidate(raw: unknown): Promise<unknown> {
   if (candidateId === undefined) return toolShapeError('candidateId')
   const port = currentCandidateToolPort()
   if (port === undefined) return Object.freeze({ ok: false, reason: 'candidates-not-wired' })
-  const candidate = port.candidateDetail(candidateId, readContextOf(await readHotBoardForTools()))
+  const candidate = port.candidateDetail(candidateId, readContextOf(await readHotBoardForCandidates()))
   return candidate === null
     ? Object.freeze({ ok: false, reason: 'not-found' })
     : Object.freeze({ ok: true, candidate })
@@ -195,7 +172,7 @@ export async function handleReadPostCandidate(raw: unknown): Promise<unknown> {
   if (sessionId === undefined) return toolShapeError('gateSessionId')
   const port = currentCandidateToolPort()
   if (port === undefined) return Object.freeze({ ok: false, reason: 'candidates-not-wired' })
-  const candidate = port.candidateDetail(candidateId, readContextOf(await readHotBoardForTools()))
+  const candidate = port.candidateDetail(candidateId, readContextOf(await readHotBoardForCandidates()))
   if (candidate === null) return Object.freeze({ ok: false, reason: 'not-found' })
   const gate = port.gateStateOf(candidateId)
   if (gate === undefined) return Object.freeze({ ok: false, reason: 'not-found' })
@@ -323,6 +300,7 @@ export async function handleDecidePostCandidate(
   }
   const port = currentCandidateToolPort()
   if (port === undefined) return Object.freeze({ ok: false, reason: 'candidates-not-wired' })
+  const hotBoard = outcome === 'accept' ? await readHotBoardForCandidates() : undefined
   return port.decideCandidate({
     candidateId,
     sessionId,
@@ -338,6 +316,7 @@ export async function handleDecidePostCandidate(
     ...(input.score === undefined ? {} : { score: input.score }),
     ...(input.timelinessKind === undefined ? {} : { timelinessKind: input.timelinessKind }),
     ...(input.timelinessAnchorAt === undefined ? {} : { timelinessAnchorAt: input.timelinessAnchorAt }),
+    ...(hotBoard === undefined ? {} : { hotBoard }),
     // 工具只放进巳蛇白名单；记录署名固定 zodiac-snake，不由工具入参改。
     decidedBy: 'zodiac-snake'
   })
@@ -430,7 +409,7 @@ export async function handleListPostCandidateContext(raw: unknown): Promise<unkn
     ...(cursor === undefined ? {} : { cursor }),
     ...(limit === undefined ? {} : { limit })
   })
-  const hotBoard = await readHotBoardForTools()
+  const hotBoard = await readHotBoardForCandidates()
   const result = port.candidateContext(contextInput, readContextOf(hotBoard))
   if (!result.ok) return result
   return Object.freeze({ ...result, hotTopics: hotBoard })

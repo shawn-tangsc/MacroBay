@@ -3,11 +3,13 @@ import type { JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
 import {
   CANDIDATE_EXPIRY_INTERVAL_MS,
   CANDIDATE_SCORE_INTERVAL_MS,
+  CANDIDATE_POOL_TRIM_INTERVAL_MS,
   CANDIDATE_TIMELINESS_INTERVAL_MS,
   CANDIDATE_SOURCE_SYNC_INTERVAL_MS,
   WE_MEDIA_CANDIDATE_EXPIRY_JOB,
   WE_MEDIA_CANDIDATE_GATE_JOB,
   WE_MEDIA_CANDIDATE_SCORE_JOB,
+  WE_MEDIA_CANDIDATE_POOL_TRIM_JOB,
   WE_MEDIA_CANDIDATE_TIMELINESS_JOB,
   WE_MEDIA_CANDIDATE_SOURCE_SYNC_JOB
 } from '../contracts/candidateJobIds'
@@ -87,6 +89,21 @@ export function candidateTimelinessJobDefinition(): ScheduledJobDefinition<Recor
     title: { 'zh-CN': '候选时效复评', 'en-US': 'Candidate timeliness review' },
     audience: 'internal',
     trigger: { kind: 'interval', intervalMs: CANDIDATE_TIMELINESS_INTERVAL_MS, anchor: 'lastComplete' },
+    payload: {},
+    timeoutMs: 60_000
+  }
+}
+
+/** §9.20 两池各 30 条一次性整理（临时自收口）：某池可见 >30 才 setSchedule，收口 removeSchedule；不常驻。 */
+export function candidatePoolTrimJobDefinition(): ScheduledJobDefinition<Record<string, never>> {
+  return {
+    id: WE_MEDIA_CANDIDATE_POOL_TRIM_JOB,
+    owner: 'capability',
+    capabilityId: 'we-media',
+    handlerId: WE_MEDIA_CANDIDATE_POOL_TRIM_JOB,
+    title: { 'zh-CN': '候选池 30 条整理', 'en-US': 'Candidate pool trim' },
+    audience: 'internal',
+    trigger: { kind: 'interval', intervalMs: CANDIDATE_POOL_TRIM_INTERVAL_MS, anchor: 'lastComplete' },
     payload: {},
     timeoutMs: 60_000
   }

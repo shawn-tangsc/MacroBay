@@ -42,7 +42,7 @@ function pooledCandidate(
   expect(store.decideCandidate({
     candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', canWrite: 'writable', validityKind: 'none',
     reason: '可写', score: SCORE
-  })).toEqual({ ok: true, status: 'pooled' })
+  })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
   return id
 }
 

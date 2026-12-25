@@ -52,7 +52,7 @@ describe('§9.17 decide：已公布实际值 3 小时硬上限与时效声明', 
       candidateId: id, sessionId: session, outcome: 'accept', canWrite: 'writable',
       validityKind: 'duration', validityHours: 48, score: SCORE,
       timingUntil: later, timelinessKind: 'released-actual', timelinessAnchorAt: new Date(anchor).toISOString()
-    })).toEqual({ ok: true, status: 'pooled' })
+    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     expect(rowOf(database, id)).toMatchObject({
       status: 'pooled', validity_kind: 'until_next_release', validity_hours: null, valid_until: deadline,
       score_timing_until: deadline, timeliness_kind: 'released-actual', timeliness_anchor_at: anchor,
@@ -80,7 +80,7 @@ describe('§9.17 decide：已公布实际值 3 小时硬上限与时效声明', 
     expect(store.decideCandidate({
       candidateId: id, sessionId: session, outcome: 'accept', canWrite: 'writable', validityKind: 'none',
       score: SCORE, timingUntil: earlier, timelinessKind: 'released-actual', timelinessAnchorAt: anchor
-    })).toEqual({ ok: true, status: 'pooled' })
+    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     expect(rowOf(database, id)).toMatchObject({
       valid_until: deadline, score_timing_until: earlier
     })
@@ -117,7 +117,7 @@ describe('§9.17 decide：已公布实际值 3 小时硬上限与时效声明', 
     expect(store.decideCandidate({
       candidateId: standard.id, sessionId: standard.session, outcome: 'accept', canWrite: 'writable',
       validityKind: 'duration', validityHours: 24, score: SCORE, timingUntil: NOW + 2 * HOUR
-    })).toEqual({ ok: true, status: 'pooled' })
+    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     expect(rowOf(database, standard.id)).toMatchObject({
       validity_kind: 'duration', validity_hours: 24, valid_until: NOW + 24 * HOUR,
       score_timing_until: NOW + 2 * HOUR, timeliness_kind: 'standard', timeliness_anchor_at: null
@@ -160,7 +160,7 @@ function pooled(store: ReturnType<typeof createPublishBoardStore>, state: { now:
   const { id, session } = pending(store, state, key, overrides)
   expect(store.decideCandidate({
     candidateId: id, sessionId: session, outcome: 'accept', canWrite: 'writable', validityKind: 'none', score: SCORE
-  })).toEqual({ ok: true, status: 'pooled' })
+  })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
   return id
 }
 

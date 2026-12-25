@@ -106,7 +106,7 @@ describe('S3 候选初读作业（we-media.candidate-gate）', () => {
     })).toMatchObject({ ok: false, reason: 'session-mismatch' })
     expect(store.decideCandidate({
       candidateId: first, sessionId: firstSession, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none', reason: '可写'
-    })).toEqual({ ok: true, status: 'pooled' })
+    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     expect((database.prepare('select gate_session_id from we_media_candidate where id = ?').get(first) as { gate_session_id: string | null }).gate_session_id).toBeNull()
     // 重复判定 / 并发只一次成功。
     expect(store.decideCandidate({
@@ -196,7 +196,7 @@ describe('S3 候选初读作业（we-media.candidate-gate）', () => {
         validityKind: validUntil === undefined ? 'none' : 'until_next_release',
         ...(validUntil === undefined ? {} : { validUntil })
       })
-      expect(decision).toEqual({ ok: true, status: 'pooled' })
+      expect(decision).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
       return id
     }
     const due = accepted('due', NOW + HOUR)

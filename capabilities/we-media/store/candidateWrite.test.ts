@@ -83,7 +83,7 @@ describe('S3 候选唯一写口（submit/decide/discard/retry/expire）', () => 
       candidateId: id, sessionId: 'sess-1', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
       validityKind: 'duration', validityHours: 24, reason: '可以写'
     })
-    expect(decided).toEqual({ ok: true, status: 'pooled' })
+    expect(decided).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     const detail = store.candidateDetail(id)!
     expect(detail).toMatchObject({
       status: 'pooled', canWrite: 'writable', validityKind: 'duration', validityHours: 24,
@@ -112,14 +112,14 @@ describe('S3 候选唯一写口（submit/decide/discard/retry/expire）', () => 
     expect(store.decideCandidate({
       candidateId: releaseId, sessionId: 'sess-1', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
       validityKind: 'until_next_release', validUntil: until
-    })).toEqual({ ok: true, status: 'pooled' })
+    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     expect(store.candidateDetail(releaseId)?.validUntil).toBe(until)
 
     const noneId = submitted(store, { idempotencyKey: 'none' })
     claim(database, noneId)
     expect(store.decideCandidate({
       candidateId: noneId, sessionId: 'sess-1', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none'
-    })).toEqual({ ok: true, status: 'pooled' })
+    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     expect(store.candidateDetail(noneId)?.validUntil).toBeUndefined()
 
     const rejectId = submitted(store, { idempotencyKey: 'reject' })
@@ -172,7 +172,7 @@ describe('S3 候选唯一写口（submit/decide/discard/retry/expire）', () => 
       expect(store.decideCandidate({
         candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
         validityKind: 'until_next_release', validUntil
-      })).toEqual({ ok: true, status: 'pooled' })
+      })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
       return id
     }
     const dueId = make('due', NOW + HOUR)

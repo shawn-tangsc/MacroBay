@@ -13,7 +13,15 @@ import type {
   CandidateDecideResult,
   CandidateSupersedeResult
 } from '../contracts/candidateWrite'
+import type { PostCandidateSourceHotTopicBoard } from '../contracts/candidateSourcePort'
 import { CANDIDATE_SCORE_VERSION, parseTimingUntil, scoreTotalOf, validateScoreDims } from './candidateScore'
+import { currentScoreOf } from './candidateScore'
+import {
+  admitCandidateToPool,
+  POOL_CAP_DECIDED_BY,
+  POOL_CAP_DROP_REASON,
+  POOL_CAP_EVICT_REASON
+} from './candidatePoolCap'
 import { RELEASED_ACTUAL_WINDOW_MS } from './candidateTimeliness'
 
 const VALIDITY_KINDS = new Set<CandidateValidityKind>(['duration', 'until_next_release', 'none'])
@@ -39,12 +47,13 @@ export type DecisionRow = {
   image_ref: string | null
   image_state: string
   content_hash: string
+  source_ref: string | null
 }
 
 export function readDecisionRow(database: DatabaseSync, id: string): DecisionRow | undefined {
   return database.prepare(
     `select id, pool, status, gate_session_id, can_write, valid_until,
-            content_kind, text, url, image_ref, image_state, content_hash
+            content_kind, text, url, image_ref, image_state, content_hash, source_ref
        from we_media_candidate where id = ?`
   ).get(id) as DecisionRow | undefined
 }
@@ -125,7 +134,7 @@ function applySupersedeRow(
  */
 export function decideCandidate(
   database: DatabaseSync,
-  input: CandidateDecideInput,
+  input: CandidateDecideInput & Readonly<{ hotBoard?: PostCandidateSourceHotTopicBoard }>,
   nowMs: number
 ): CandidateDecideResult {
   const sessionId = nonEmpty(input.sessionId)
@@ -196,7 +205,8 @@ export function decideCandidate(
         && (gate.related_candidate_id ?? null) === relatedId
       database.exec('commit')
       if (!same) return Object.freeze({ ok: false, reason: 'conflict', currentStatus: row.status })
-      const status = gate.to_status === 'pooled' || gate.to_status === 'rejected' || gate.to_status === 'gate_failed'
+      const status = gate.to_status === 'pooled' || gate.to_status === 'rejected'
+        || gate.to_status === 'gate_failed' || gate.to_status === 'discarded'
         ? gate.to_status
         : undefined
       if (status === undefined) return Object.freeze({ ok: false, reason: 'conflict', currentStatus: row.status })
@@ -213,7 +223,7 @@ export function decideCandidate(
       return Object.freeze({ ok: false, reason: 'timeliness-expired', detail: 'released-actual-window-passed' })
     }
 
-    let target: 'pooled' | 'rejected' | 'gate_failed'
+    let target: 'pooled' | 'rejected' | 'gate_failed' | 'discarded'
     let canWrite: CandidateCanWrite
     let validityKind: CandidateValidityKind
     let validityHours: number | undefined
@@ -288,6 +298,57 @@ export function decideCandidate(
       ) return dedupeTargetInvalid(database, `supersedesId:${supersedesId}:not-pooled-writable`)
     }
 
+    // §9.20 先处理同笔 supersedes 旧条离池，再数名额；准入/挤出/丢弃都在同一事务。
+    if (input.outcome === 'accept' && supersedesId !== undefined) {
+      const replaced = applySupersedeRow(database, {
+        oldId: supersedesId,
+        canonicalId: input.candidateId,
+        reason: `被同事件新进展替换（${input.candidateId}）`,
+        decidedByKind: 'agent',
+        decidedBy: input.decidedBy ?? 'zodiac-snake',
+        sessionId,
+        nowMs
+      })
+      if (!replaced) return dedupeTargetInvalid(database, `supersedesId:${supersedesId}:not-pooled-writable`, 'pending_gate')
+    }
+
+    let poolAdmission: 'admitted' | 'evicted' | 'dropped' | undefined
+    let evictedId: string | undefined
+    if (input.outcome === 'accept' && scoreDims !== undefined) {
+      const candidateScore = scoreTotalOf(scoreDims)
+      const newScore = currentScoreOf({
+        content_hash: row.content_hash,
+        score_content_hash: row.content_hash,
+        score_version: CANDIDATE_SCORE_VERSION,
+        score_total: candidateScore,
+        score_audience: scoreDims.audience,
+        score_hook: scoreDims.hook,
+        score_wallet: scoreDims.wallet,
+        score_timing: scoreDims.timing,
+        score_source: scoreDims.source,
+        score_writable: scoreDims.writable,
+        score_timing_until: timingUntil ?? null,
+        valid_until: validUntil ?? null,
+        source_ref: row.source_ref
+      }, nowMs, input.hotBoard)
+      const admission = admitCandidateToPool(database, {
+        pool: row.pool as 'material' | 'view',
+        candidateId: input.candidateId,
+        newScore: newScore ?? {
+          total: candidateScore, dims: scoreDims, timingBase: scoreDims.timing,
+          timingUntil: timingUntil ?? validUntil ?? null, timingState: 'static'
+        },
+        nowMs,
+        ...(input.hotBoard === undefined ? {} : { context: { hotBoard: input.hotBoard } })
+      })
+      poolAdmission = admission.admission
+      evictedId = admission.evictedId
+      if (admission.admission === 'dropped') {
+        target = 'discarded'
+        statusReason = POOL_CAP_DROP_REASON
+      }
+    }
+
     const scoreSet = scoreDims === undefined
       ? ''
       : `, score_total = ?, score_audience = ?, score_hook = ?, score_wallet = ?, score_timing = ?,
@@ -318,17 +379,23 @@ export function decideCandidate(
       database.exec('rollback')
       return Object.freeze({ ok: false, reason: 'conflict' })
     }
-    if (supersedesId !== undefined) {
-      const replaced = applySupersedeRow(database, {
-        oldId: supersedesId,
-        canonicalId: input.candidateId,
-        reason: `被同事件新进展替换（${input.candidateId}）`,
-        decidedByKind: 'agent',
-        decidedBy: input.decidedBy ?? 'zodiac-snake',
-        sessionId,
-        nowMs
-      })
-      if (!replaced) return dedupeTargetInvalid(database, `supersedesId:${supersedesId}:not-pooled-writable`, 'pending_gate')
+    if (evictedId !== undefined) {
+      const evicted = database.prepare(
+        `update we_media_candidate
+            set status = 'discarded', status_reason = ?, status_by = ?, status_at = ?, updated_at = ?,
+                gate_session_id = null, gate_claimed_at = null
+          where id = ? and status = 'pooled' and can_write = 'writable'`
+      ).run(POOL_CAP_EVICT_REASON, POOL_CAP_DECIDED_BY, nowMs, nowMs, evictedId)
+      if (Number(evicted.changes) !== 1) {
+        database.exec('rollback')
+        return Object.freeze({ ok: false, reason: 'conflict' })
+      }
+      database.prepare(
+        `insert into we_media_candidate_decision (
+           candidate_id, kind, from_status, to_status, outcome, reason, decided_by_kind, decided_by,
+           decided_at, related_candidate_id
+         ) values (?, 'discard', 'pooled', 'discarded', 'pool-cap-evicted', ?, 'system', ?, ?, ?)`
+      ).run(evictedId, POOL_CAP_EVICT_REASON, POOL_CAP_DECIDED_BY, nowMs, input.candidateId)
     }
     database.prepare(
       `insert into we_media_candidate_decision (
@@ -345,8 +412,20 @@ export function decideCandidate(
       scoreDims === undefined ? null : timelinessKind,
       scoreDims === undefined ? null : timelinessAnchorAt ?? null
     )
+    if (poolAdmission === 'dropped') {
+      database.prepare(
+        `insert into we_media_candidate_decision (
+           candidate_id, kind, from_status, to_status, outcome, reason, decided_by_kind, decided_by,
+           session_id, decided_at
+         ) values (?, 'discard', 'pending_gate', 'discarded', 'pool-cap-dropped', ?, 'system', ?, ?, ?)`
+      ).run(input.candidateId, POOL_CAP_DROP_REASON, POOL_CAP_DECIDED_BY, sessionId, nowMs)
+    }
     database.exec('commit')
-    return Object.freeze({ ok: true, status: target })
+    return Object.freeze({
+      ok: true,
+      status: target,
+      ...(poolAdmission === undefined ? {} : { poolAdmission })
+    })
   } catch (error) {
     database.exec('rollback')
     throw error

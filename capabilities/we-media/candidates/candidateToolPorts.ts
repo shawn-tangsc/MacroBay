@@ -100,10 +100,17 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
         if (input.outcome === 'accept') {
           const validated = validateScoreDims(input.score)
           const score = detail?.score?.total ?? (validated.ok ? scoreTotalOf(validated.dims) : undefined)
-          appendWeMediaStreamLine({
-            actorKey: SNAKE_STREAM_ACTOR, actionKey: 'gate', resultKey: 'gateAccept',
-            resultParams: { title, score: score ?? streamDashOf() }
-          })
+          if (result.poolAdmission === 'dropped') {
+            appendWeMediaStreamLine({
+              actorKey: SNAKE_STREAM_ACTOR, actionKey: 'gate', resultKey: 'gateDropped',
+              resultParams: { title }
+            })
+          } else {
+            appendWeMediaStreamLine({
+              actorKey: SNAKE_STREAM_ACTOR, actionKey: 'gate', resultKey: 'gateAccept',
+              resultParams: { title, score: score ?? streamDashOf() }
+            })
+          }
         } else if (input.outcome === 'reject') {
           appendWeMediaStreamLine({
             actorKey: SNAKE_STREAM_ACTOR, actionKey: 'gate', resultKey: 'gateReject',

@@ -53,7 +53,7 @@ function pooled(store: ReturnType<typeof createPublishBoardStore>, state: { now:
   store.claimNextPendingGate(`sess-${key}`)
   expect(store.decideCandidate({
     candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', canWrite: 'writable', validityKind: 'none', score: SCORE
-  })).toEqual({ ok: true, status: 'pooled' })
+  })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
   return id
 }
 

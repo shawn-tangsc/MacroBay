@@ -53,7 +53,7 @@ function pooled(
   expect(store.decideCandidate({
     candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', canWrite: 'writable', validityKind: 'none',
     score: options.score ?? SCORE
-  })).toEqual({ ok: true, status: 'pooled' })
+  })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
   if (options.score === null) {
     database.prepare(
       `update we_media_candidate

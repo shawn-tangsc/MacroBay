@@ -163,7 +163,7 @@ describe('decide_post_candidate 结构化去重（§9.10.2）', () => {
     expect(store.decideCandidate({
       candidateId: newId, sessionId: 'sess-new', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
       validityKind: 'none', reason: '同事件有新进展', supersedesId: oldId
-    })).toEqual({ ok: true, status: 'pooled' })
+    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     const current = store.candidateDetail(newId)!
     expect(current).toMatchObject({ status: 'pooled', supersedesCandidateId: oldId })
     expect(current.recentDecision).toMatchObject({ outcome: 'accept', relation: 'supersedes', relatedCandidateId: oldId })
@@ -221,7 +221,7 @@ describe('decide_post_candidate 结构化去重（§9.10.2）', () => {
     const pending = submit(store, state, 'sup-cur', { title: 'SupCur' })
     claim(database, pending, 'sess-s')
     const accept = { candidateId: pending, sessionId: 'sess-s', outcome: 'accept' as const, score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable' as const, validityKind: 'none' as const, reason: '新进展', supersedesId: oldId }
-    expect(store.decideCandidate(accept)).toEqual({ ok: true, status: 'pooled' })
+    expect(store.decideCandidate(accept)).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     const oldDecisions = store.candidateDetail(oldId)?.decisions.length
     expect(store.decideCandidate(accept)).toEqual({ ok: true, status: 'pooled', idempotent: true })
     expect(store.candidateDetail(oldId)?.decisions.length).toBe(oldDecisions)

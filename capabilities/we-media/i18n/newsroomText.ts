@@ -65,6 +65,7 @@ export const newsroomText = {
       },
       result: {
         gateAccept: '{title} 可写 {score} 分', gateReject: '{title} 不写', gateFailed: '{title} 判定未成',
+        gateDropped: '{title} 池已满且分数未高于末位，未进池',
         scoreBatch: '{n} 条已交分', recheck: '{title} 内容变化，重新初评',
         startByScore: '按分', startByUser: '右键', startByChannel: '频道',
         start: '{title}（{source}）',
@@ -367,6 +368,7 @@ export const newsroomText = {
       },
       result: {
         gateAccept: '{title} writable {score} pts', gateReject: '{title} not writing', gateFailed: '{title} judgement failed',
+        gateDropped: '{title} not added: pool full and score below last',
         scoreBatch: '{n} scored', recheck: '{title} content changed, re-reviewing',
         startByScore: 'by score', startByUser: 'right-click', startByChannel: 'channel',
         start: '{title} ({source})',

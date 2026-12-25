@@ -66,7 +66,7 @@ describe('§9.13 候选评分：公式/校验/初评落库/fresh/enrich 清分�
     expect(rowOf(database, id)).toMatchObject({ gate_session_id: session, score_total: null })
     expect(store.decideCandidate({
       candidateId: id, sessionId: session, outcome: 'accept', canWrite: 'writable', validityKind: 'none', score: SCORE
-    })).toEqual({ ok: true, status: 'pooled' })
+    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     expect(rowOf(database, id)).toMatchObject({
       score_total: 70, score_audience: 4, score_hook: 2, score_wallet: 2, score_timing: 2,
       score_source: 2, score_writable: 2, score_content_hash: rowOf(database, id).content_hash,
@@ -108,7 +108,7 @@ describe('§9.13 候选评分：公式/校验/初评落库/fresh/enrich 清分�
     const { id, session } = claimed(store, 'fresh')
     expect(store.decideCandidate({
       candidateId: id, sessionId: session, outcome: 'accept', canWrite: 'writable', validityKind: 'none', score: SCORE
-    })).toEqual({ ok: true, status: 'pooled' })
+    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     database.prepare("update we_media_candidate set content_hash = 'changed-hash' where id = ?").run(id)
     expect(store.candidateDetail(id)).toMatchObject({ scoreFresh: false })
     expect(store.candidateDetail(id)?.score).toBeUndefined()
@@ -190,7 +190,7 @@ describe('§9.13 候选评分：公式/校验/初评落库/fresh/enrich 清分�
     const { id, session } = claimed(store, 'version')
     expect(store.decideCandidate({
       candidateId: id, sessionId: session, outcome: 'accept', canWrite: 'writable', validityKind: 'none', score: SCORE
-    })).toEqual({ ok: true, status: 'pooled' })
+    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     database.prepare('update we_media_candidate set score_version = 1 where id = ?').run(id)
     expect(store.candidateDetail(id)).toMatchObject({ scoreFresh: false })
     expect(store.candidateDetail(id)?.score).toBeUndefined()
@@ -278,7 +278,7 @@ describe('§9.16 timingUntil 可选写入与 decision 快照', () => {
     expect(store.decideCandidate({
       candidateId: id, sessionId: session, outcome: 'accept', canWrite: 'writable', validityKind: 'none',
       score: SCORE, timingUntil
-    })).toEqual({ ok: true, status: 'pooled' })
+    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     expect(rowOf(database, id)).toMatchObject({ score_timing_until: timingUntil })
     const decision = database.prepare(
       'select score_timing_until, score_dims_json from we_media_candidate_decision where candidate_id = ? order by id desc limit 1'

@@ -154,7 +154,7 @@ describe('S3 工具端到端：submit → 初读作业 → read → decide → �
       validityKind: 'duration', validityHours: 1, reason: '可以写'
     })
     expect(accepted.isError).not.toBe(true)
-    expect(structuredOf(accepted)).toMatchObject({ ok: true, status: 'pooled' })
+    expect(structuredOf(accepted)).toMatchObject({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     const duplicate = await decide.call({
       candidateId: textId, gateSessionId: firstSession, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none'
     })
@@ -206,7 +206,7 @@ describe('S3 工具端到端：submit → 初读作业 → read → decide → �
       candidateId: imageId, gateSessionId: retrySession, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
       validityKind: 'duration', validityHours: 1, reason: '可写'
     })
-    expect(structuredOf(imageAccepted)).toMatchObject({ ok: true, status: 'pooled' })
+    expect(structuredOf(imageAccepted)).toMatchObject({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     expect(store.candidateBoard().pools.material.items.map((row) => row.id)).toContain(imageId)
 
     // 9) 到期作业：pooled 到期 → expired，池读口消失；全程不叫醒（wake 次数不变）。

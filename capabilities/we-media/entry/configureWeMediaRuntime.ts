@@ -23,7 +23,7 @@ import { applyCandidateJobSchedules } from '../candidates/candidateJobSchedule'
 import { wireCandidateToolPorts } from '../candidates/wireCandidateTools'
 import { createCandidatePickRequest } from '../candidates/candidatePickRequest'
 import { createCandidateDirectStart } from '../candidates/candidateDirectStart'
-import { setCandidateScoreScheduleSync } from '../candidates/candidateJobPorts'
+import { setCandidatePoolTrimScheduleSync, setCandidateScoreScheduleSync } from '../candidates/candidateJobPorts'
 import { wirePostGenerationStack } from './wirePostGenerationStack'
 import { wirePostAskBotWorkflow } from './wirePostAskBotWorkflow'
 
@@ -56,6 +56,7 @@ function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
     setPostCandidatePickRequest(undefined)
     setPostCandidateDirectStart(undefined)
     setCandidateScoreScheduleSync(undefined)
+    setCandidatePoolTrimScheduleSync(undefined)
     return
   }
   const withLog = ports.log === undefined ? {} : { log: ports.log }

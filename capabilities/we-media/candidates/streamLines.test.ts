@@ -66,7 +66,7 @@ function pooled(store: ReturnType<typeof createPublishBoardStore>, key: string, 
   const { id, session } = pending(store, key, title)
   expect(store.decideCandidate({
     candidateId: id, sessionId: session, outcome: 'accept', canWrite: 'writable', validityKind: 'none', score: SCORE
-  })).toEqual({ ok: true, status: 'pooled' })
+  })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
   return id
 }
 
@@ -88,7 +88,7 @@ describe('§9.18 we-media 动作入流水', () => {
     expect(port.decideCandidate({
       candidateId: accepted.id, sessionId: accepted.session, outcome: 'accept', canWrite: 'writable',
       validityKind: 'none', score: SCORE
-    })).toEqual({ ok: true, status: 'pooled' })
+    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     const rejected = pending(store, 'g2', '不收素材')
     port.decideCandidate({
       candidateId: rejected.id, sessionId: rejected.session, outcome: 'reject', canWrite: 'unwritable',
@@ -207,7 +207,7 @@ describe('§9.18 we-media 动作入流水', () => {
       candidateId: item.id, sessionId: item.session, outcome: 'accept' as const,
       canWrite: 'writable' as const, validityKind: 'none' as const, score: SCORE
     }
-    expect(port.decideCandidate(input)).toEqual({ ok: true, status: 'pooled' })
+    expect(port.decideCandidate(input)).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     expect(port.decideCandidate(input)).toEqual({ ok: true, status: 'pooled', idempotent: true })
     expect(readHallLines().filter((line) => line.text.includes('初评'))).toHaveLength(1)
     expect(gateRequests).toBe(1)

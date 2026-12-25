@@ -87,6 +87,12 @@ import {
   type BloggerGrowthAlertCandidate,
   type BloggerGrowthAlertRecord
 } from './candidateGrowthAlert'
+import {
+  applyPoolTrim,
+  hasPoolOverCap,
+  poolTrimPlan,
+  type PoolTrimPlan
+} from './candidatePoolCap'
 
 /** 候选两池/详情/写口/初读作业共用的帖子库端口（与发帖三表同一连接、同一服务时钟）。 */
 export type CandidateStorePort = Readonly<{
@@ -170,6 +176,12 @@ export type CandidateStorePort = Readonly<{
   hasBloggerGrowthAlert: (postKey: string) => boolean
   recordBloggerGrowthAlert: (input: BloggerGrowthAlertRecord) => boolean
   pruneBloggerGrowthAlerts: (nowMs: number) => number
+  /** §9.20 两池各 30 条：任一池可见 >30。 */
+  hasPoolOverCap: () => boolean
+  /** §9.20 一次性整理只读计划（按当前分保留前 30，picked 必留）。 */
+  poolTrimPlan: (context?: CandidateReadContext) => PoolTrimPlan
+  /** §9.20 应用整理计划（仍 pooled+writable+未过期才丢弃并留痕）。 */
+  applyPoolTrim: (plan: PoolTrimPlan) => number
 }>
 
 export function createCandidateStorePort(database: DatabaseSync, now: () => number): CandidateStorePort {
@@ -226,6 +238,9 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
     findBloggerGrowthAlertCandidate: (sourceRef) => findCandidateBySourceRef(database, sourceRef),
     hasBloggerGrowthAlert: (postKey) => hasBloggerGrowthAlert(database, postKey),
     recordBloggerGrowthAlert: (input) => recordBloggerGrowthAlert(database, input),
-    pruneBloggerGrowthAlerts: (nowMs) => pruneBloggerGrowthAlerts(database, nowMs)
+    pruneBloggerGrowthAlerts: (nowMs) => pruneBloggerGrowthAlerts(database, nowMs),
+    hasPoolOverCap: () => hasPoolOverCap(database, now()),
+    poolTrimPlan: (context) => poolTrimPlan(database, now(), context),
+    applyPoolTrim: (plan) => applyPoolTrim(database, plan, now())
   }
 }
