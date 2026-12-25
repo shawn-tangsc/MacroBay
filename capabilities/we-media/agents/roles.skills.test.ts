@@ -224,13 +224,12 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     ]) expect(playbook).not.toContain(phrase)
 
     const review = readFileSync(resolve(here, '../skills/publish-review/SKILL.md'), 'utf8')
-    for (const phrase of [
-      '模板腔', '固定感叹开头', '假想读者', '数字堆成报告', '英文原句', '合约地址',
-      '最近已发', '哪一类', '原句', '改成什么', '不强制有脏字/表情/金句结尾'
-    ]) expect(review).toContain(phrase)
+    for (const phrase of ['只审对错', '不在审稿退回项里', '写手生成前', '不因风格退', '不因缺少脏字/表情/金句/情绪退回']) {
+      expect(review).toContain(phrase)
+    }
     for (const phrase of [
       '通篇一个表情都没有 → 退回', '一句真脏字都没有', '该骂的地方没骂出来',
-      '有情绪词（完了、最急的是）', '标题不能只有事件'
+      '有情绪词（完了、最急的是）', '标题不能只有事件', '模板腔 / AI 味七类检查'
     ]) expect(review).not.toContain(phrase)
 
     const plain = readFileSync(resolve(here, '../../shared-skills/plain-speech/SKILL.md'), 'utf8')
@@ -252,8 +251,6 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     expect(playbook).toContain('不许改稿腔／教训腔／假想读者式标题')
     expect(playbook).not.toContain('标题**：情绪冲击＋核心事件，两件齐（R84）')
     expect(playbook).not.toContain('含事件＋情绪')
-    const review = readFileSync(resolve(here, '../skills/publish-review/SKILL.md'), 'utf8')
-    expect(review).toContain('不许改稿腔／教训腔／假想读者式标题')
     const plain = readFileSync(resolve(here, '../../shared-skills/plain-speech/SKILL.md'), 'utf8')
     expect(plain).toContain('改稿腔/教训腔标题')
     const roles = readFileSync(resolve(here, './roles.ts'), 'utf8')
@@ -262,16 +259,18 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     expect(roles).toContain('可用可不用')
   })
 
-  it('对仗/总结帽指名反例：写稿/审稿/说人话都点名「涨得挺唬人，钱却没回来」', () => {
+  it('对仗/总结帽指名反例在写手侧（写稿/说人话），审稿只审对错不因风格退回', () => {
     const write = readFileSync(resolve(here, '../skills/publish-write/SKILL.md'), 'utf8')
     expect(write).toContain('涨得挺唬人，钱却没回来')
     expect(write).toContain('对仗/总结帽')
-    const review = readFileSync(resolve(here, '../skills/publish-review/SKILL.md'), 'utf8')
-    expect(review).toContain('涨得挺唬人，钱却没回来')
-    expect(review).toContain('对仗/总结帽')
+    expect(write).toContain('生成前先看：什么能写、什么不能写')
     const plain = readFileSync(resolve(here, '../../shared-skills/plain-speech/SKILL.md'), 'utf8')
     expect(plain).toContain('涨得挺唬人，钱却没回来')
     expect(plain).toContain('先扬后抑的对仗总结帽')
+    const review = readFileSync(resolve(here, '../skills/publish-review/SKILL.md'), 'utf8')
+    expect(review).toContain('只审对错')
+    expect(review).not.toContain('逐段扫「对仗/总结帽」')
+    expect(review).not.toContain('命中即 `wording-unsuitable` 退回')
   })
 
   it('热点初判不因只有热榜标题就拒（用户 2026-12-25 口径）', () => {
