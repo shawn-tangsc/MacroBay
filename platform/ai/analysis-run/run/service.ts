@@ -20,16 +20,34 @@ export type AnalysisRunLineVersions = Readonly<{
 export type AnalysisRunServiceConfig = Readonly<{
   policy: AnalysisRunServicePolicy
   lineFor: (analysisKind: AnalysisKind) => AnalysisRunLineVersions
+  /**
+   * 作者池分派钩子（可选，配置方注入）：在 enqueue 临界区按当前 run 负载选一位作者。
+   * 返回 `string`＝绑定这位 agentId；`null`＝这条 run 归作者池管但没有可派作者（落 null →
+   * 引擎按作者未登记具名失败，不回落旧作者）；`undefined`＝不归作者池（其它触发/模块走旧映射）。
+   * 重试不调它：直接继承 `retryOfRunId` 指向原 run 的绑定。
+   */
+  assignAuthorForRun?: (input: AnalysisAuthorAssignInput) => string | null | undefined
 }>
 
 type Repository<TRun extends AnalysisRun = AnalysisRun> = {
   enqueueRun: (run: TRun) => { created: boolean; run: TRun }
+  getRun?: (id: string) => TRun | undefined
   updateRunStatus: (input: { id: string; status: AnalysisRun['status']; completedAt?: string; failureCode?: string; failureDetailCode?: string }) => boolean
   listRuns?: () => readonly TRun[]
   listEventGroups?: () => readonly EventGroup[]
   listSnapshots?: (eventGroupId: string) => readonly EvidenceSnapshot[]
   appendTriggerLedger?: (value: { id: string; eventGroupId: string; triggerKey: string; changeHash: string; decision: string; reasonCode: string; snapshotHash: string | null; analysisRunId: string | null; createdAt: string }) => string
 }
+
+/** enqueue 时交给作者池分派钩子的输入（`runs` 是当前已知的全部 run，用于算每作者在跑/排队负载）。 */
+export type AnalysisAuthorAssignInput = Readonly<{
+  analysisKind: AnalysisKind
+  moduleId?: string | null
+  triggerKey: string
+  eventGroupId: string
+  retryOfRunId?: string | null
+  runs: readonly AnalysisRun[]
+}>
 
 export type AnalysisRunDispatch = Readonly<{ analysisRunId: string; eventGroupId: string }>
 
@@ -100,6 +118,26 @@ export function createAnalysisRunService<TRun extends AnalysisRun = AnalysisRun>
   const enqueue = (input: AnalysisRunEnqueueInput) => {
     const queuedAt = deps.now()
     const line = lineFor(input.analysisKind)
+    // 作者池分派：在入队这一步（先于写库）选定并随 run 一起落库；重试继承原 run 的绑定，
+    // 失败/超时/多问/恢复都固定同一作者。钩子没配 / 不归池 → 不写绑定（旧映射照旧）。
+    const assignedAuthorAgentId = (() => {
+      const assign = config.assignAuthorForRun
+      if (assign === undefined) return undefined
+      if (input.retryOfRunId !== undefined && input.retryOfRunId !== null) {
+        const original = deps.repository.getRun?.(input.retryOfRunId)
+          ?? (deps.repository.listRuns?.() ?? []).find((candidate) => candidate.id === input.retryOfRunId)
+        // 原 run 有绑定（含 null）就照抄；原 run 字段缺席（旧行）→ 不绑定，走旧映射。
+        return original?.assignedAuthorAgentId === undefined ? undefined : original.assignedAuthorAgentId
+      }
+      return assign({
+        analysisKind: input.analysisKind,
+        moduleId: input.moduleId ?? null,
+        triggerKey: input.triggerKey,
+        eventGroupId: input.eventGroupId,
+        retryOfRunId: input.retryOfRunId ?? null,
+        runs: deps.repository.listRuns?.() ?? []
+      })
+    })()
     const run = {
       id: deps.idFactory(), schemaVersion: 1, analysisKind: input.analysisKind,
       moduleId: input.moduleId ?? null,
@@ -110,6 +148,7 @@ export function createAnalysisRunService<TRun extends AnalysisRun = AnalysisRun>
       modelProviderId: input.model?.providerId ?? null, modelId: input.model?.modelId ?? null, policyVersion: policy.version,
       promptVersion: line.promptVersion, skillVersion: line.skillVersion, outputSchemaVersion: line.outputSchemaVersion,
       jobRunId: null, traceId: null, failureCode: null, failureDetailCode: null, validationMode: input.validationMode ?? null, queuedAt, startedAt: null, completedAt: null
+      , ...(assignedAuthorAgentId === undefined ? {} : { assignedAuthorAgentId })
     } as TRun
     return deps.repository.enqueueRun(run)
   }

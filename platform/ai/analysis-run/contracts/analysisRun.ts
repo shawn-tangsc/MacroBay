@@ -59,6 +59,14 @@ export type AnalysisRun<
    * 有值＝实际使用的会话段。
    */
   authorSessionId?: string | null
+  /**
+   * 这次运行**派给**哪位作者（`agentId`，如 `zodiac-monkey-news-a`），在入队临界区一次写入。
+   *
+   * 三态：缺席＝旧行不知道（沿用旧的角色映射）；`null`＝新行没有绑定（作者池未配置/无作者 →
+   * 引擎按作者未登记具名失败，不回落申猴）；有值＝派给这只 bot（整条链/重试固定，不换人）。
+   * 与 `authorBotId`（实际调用时记录的事后审计）并存：正常二者一致。
+   */
+  assignedAuthorAgentId?: string | null
   /** 这次运行分析的那一场发布（`eventKey`）。三态同上。 */
   triggerEventKey?: string | null
   eventGroupId: string

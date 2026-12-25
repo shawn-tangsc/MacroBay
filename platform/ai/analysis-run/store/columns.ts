@@ -17,6 +17,9 @@ export function ensureRunColumns(database: DatabaseSync): void {
   // 换段后的新 part sessionId（用户 2026-12-25：按 run 能查到实际写的那一段）。
   // 可空、不回填：旧行确实不知道；null＝新行没有换段/换段失败。
   if (!columns.includes('author_session_id')) database.exec('alter table mi_analysis_runs add column author_session_id text')
+  // 派工绑定：run 在入队临界区一次选定作者（`agentId`），整条链/重试固定。
+  // 可空、不回填：旧行确实不知道（沿用旧的角色映射）；null＝新行没有绑定（fail-closed，不回落申猴）。
+  if (!columns.includes('assigned_author_agent_id')) database.exec('alter table mi_analysis_runs add column assigned_author_agent_id text')
   // The run that opened the current failure episode, so a restart can still name it.
   if (!columns.includes('notification_episode_run_id')) database.exec('alter table mi_analysis_runs add column notification_episode_run_id text')
   // The one transport retry a run may take: when it was claimed, and how it ended. Two columns rather
