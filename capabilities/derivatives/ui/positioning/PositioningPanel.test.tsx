@@ -179,7 +179,7 @@ describe('positioning panel', () => {
     }
     const markup = render({ funding: partial })
     // The leg with values keeps its newest rate and its chart; the other says why it has none.
-    expect(markup).toContain('+0.0062%')
+    expect(markup).toContain('+0.00620%')
     expect(markup).toContain(text.fundingMissingLeg
       .replace('{asset}', text.assets.eth)
       .replace('{reason}', text.fundingMissingReasons['value-invalid']))
@@ -190,7 +190,7 @@ describe('positioning panel', () => {
   it('prints the funding rate and the notional reading side by side, one asset per row', () => {
     const markup = render()
     expect(markup).toContain(text.pairTitle)
-    expect(markup).toContain('+0.0062%')
+    expect(markup).toContain('+0.00620%')
     expect(markup).toContain(text.paymentDirections['long-pays-short'])
     expect(markup).toContain(text.notional)
     expect(markup).toMatch(/\$8\.8\dB/)
@@ -300,7 +300,7 @@ onWindowChange
     expect(markup).toContain('mi-positioning-panel__bar')
     expect(markup).toContain(text.empty)
     // 另一格（费率）照常给数：没有数据的是持仓那一半。
-    expect(markup).toContain('+0.0062%')
+    expect(markup).toContain('+0.00620%')
     expect(markup).not.toContain('class="state-view')
   })
 
@@ -589,7 +589,7 @@ onWindowChange: () => undefined
     })
     // The platform tooltip waits 0.3s before it appears, so the assertion waits with it.
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 400)) })
-    expect(document.body.textContent).toContain('+0.0121%')
+    expect(document.body.textContent).toContain('+0.01210%')
   })
 })
 

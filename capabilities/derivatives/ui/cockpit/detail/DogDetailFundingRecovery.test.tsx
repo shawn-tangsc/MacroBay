@@ -40,7 +40,7 @@ afterEach(async () => {
 })
 
 describe('戌狗详情页：资金费率读失败后自动重读恢复显示', () => {
-  it('首次读失败显示未接 → 自动重读成功 → 费率格显示 +0.01%', async () => {
+  it('首次读失败显示未接 → 自动重读成功 → 费率格显示 +0.01000%', async () => {
     vi.useFakeTimers()
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const globals = window as unknown as { platform?: unknown; ResizeObserver?: unknown }
@@ -79,7 +79,7 @@ describe('戌狗详情页：资金费率读失败后自动重读恢复显示', (
       await act(async () => { await vi.advanceTimersByTimeAsync(FUNDING_RATE_HISTORY_RETRY_DELAYS_MS[0]!) })
       expect(fundingCalls).toBe(2)
       const recovered = host.querySelector('.oi-card.btc .oi-fr b')?.textContent ?? ''
-      expect(recovered).toContain('+0.01%')
+      expect(recovered).toContain('+0.01000%')
       expect(recovered).not.toContain('未接')
     } finally {
       globals.platform = original

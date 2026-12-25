@@ -7,6 +7,7 @@ import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import type { DashboardFundingRateHistoryState } from '../../model/dashboardFundingRateHistoryModel'
 import { useDerivativesText } from '../../i18n'
+import { percentDigitsAtLeastFive } from '../shared/percentDigits'
 import { dashboardPositioningPresentationPolicy, formatDashboardChange, formatDashboardNotional, DashboardPositioningPoint, DashboardPositioningViewState } from '../../model/dashboardOpenInterestModel'
 import { axisTicks } from './positioningAxisTicks'
 import {
@@ -373,5 +374,6 @@ function linePath(points: readonly DashboardPositioningPoint[], x: (ms: number) 
 }
 
 export function formatRate(value: number): string {
-  return `${value > 0 ? '+' : ''}${value.toFixed(4)}%`
+  // 用户 2026-12-25：费率读数至少 5 位小数、源值更精细时保留（与详情页卡片同口径）。
+  return `${value > 0 ? '+' : value < 0 ? '-' : ''}${percentDigitsAtLeastFive(value)}%`
 }

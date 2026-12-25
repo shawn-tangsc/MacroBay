@@ -175,10 +175,10 @@ describe('戌狗详情页：真实数据、演示标记与几何', () => {
     expect(text).toContain('30 次')
     expect(text).toContain('$1.3M')
     // 本职四格：费率 4 位有效数字（不乘 100）、方向词、同一个 h24Pct、signal 口径
-    expect(text).toContain('+0.0011%')
+    expect(text).toContain('+0.00110%')
     expect(text).toContain('多头付费')
     expect(text).toContain('$4.98B')
-    expect(text).toContain('−0.9%')
+    expect(text).toContain('−0.90000%')
     expect(text).toContain('没有命中')
     // 榜单与图表：真实行全部渲染（不是演示 8 条），最新一行也在
     expect(host.querySelectorAll('.lr-row')).toHaveLength(30)
@@ -293,12 +293,19 @@ describe('戌狗详情页：真实数据、演示标记与几何', () => {
     expect(empty.querySelectorAll('.lr-row')).toHaveLength(0)
   })
 
-  it('数值格式：真 0 才写 0，费率按 4 位有效数字；强平判定口吻来自 signal', () => {
-    expect(formatFundingRate(0)).toBe('0%')
-    expect(formatFundingRate(0.001)).toBe('+0.001%')
-    expect(formatFundingRate(-0.0042)).toBe('−0.0042%')
-    expect(formatSignedPercent(-0.89)).toBe('−0.9%')
-    expect(formatSignedPercent(0.2)).toBe('+0.2%')
+  it('数值格式：至少 5 位小数，源值更精细时保留；真 0 写 0.00000%；强平判定口吻来自 signal', () => {
+    expect(formatFundingRate(0)).toBe('0.00000%')
+    expect(formatFundingRate(0.01)).toBe('+0.01000%')
+    expect(formatFundingRate(0.00956)).toBe('+0.00956%')
+    expect(formatFundingRate(0.000178)).toBe('+0.000178%')
+    expect(formatFundingRate(-0.000422)).toBe('−0.000422%')
+    expect(formatFundingRate(0.001)).toBe('+0.00100%')
+    expect(formatFundingRate(-0.0042)).toBe('−0.00420%')
+    expect(formatSignedPercent(1.2659)).toBe('+1.26590%')
+    expect(formatSignedPercent(0.6974)).toBe('+0.69740%')
+    expect(formatSignedPercent(0)).toBe('0.00000%')
+    expect(formatSignedPercent(-0.89)).toBe('−0.89000%')
+    expect(formatSignedPercent(0.2)).toBe('+0.20000%')
   })
 
   it('源码守卫：详情目录没有 trace 演示数组、演示文案或写死的时间/阈值', () => {
@@ -371,7 +378,7 @@ describe('界面设计复签项 D1–D8', () => {
     const cells = [...fundingFailed.querySelectorAll('.duty .dk')]
     expect(cells[0]!.textContent).toContain('未接')
     expect(cells[1]!.textContent).toContain('$4.98B')
-    expect(cells[2]!.textContent).toContain('−0.9%')
+    expect(cells[2]!.textContent).toContain('−0.90000%')
     const rateCards = fundingFailed.querySelectorAll('.oi-card .oi-fr b')
     expect(rateCards[0]!.textContent).toContain('未接')
     expect(fundingFailed.querySelector('.oi-card .oi-row b')?.textContent).toContain('$4.98B')
@@ -382,9 +389,9 @@ describe('界面设计复签项 D1–D8', () => {
       positioning: { state: 'unavailable', cause: 'query-failed', onReload: () => undefined }
     })
     const pCells = [...positioningFailed.querySelectorAll('.duty .dk')]
-    expect(pCells[0]!.textContent).toContain('+0.0011%')
+    expect(pCells[0]!.textContent).toContain('+0.00110%')
     expect(pCells[1]!.textContent).toContain('未接')
-    expect(positioningFailed.querySelector('.oi-card .oi-fr b')?.textContent).toContain('+0.0011%')
+    expect(positioningFailed.querySelector('.oi-card .oi-fr b')?.textContent).toContain('+0.00110%')
     expect(positioningFailed.querySelector('.oi-card .oi-row b')?.textContent).toContain('未接')
 
     const loading = await mount({ ...HOST, positioning: { state: 'loading' }, funding: { state: 'loading' } })

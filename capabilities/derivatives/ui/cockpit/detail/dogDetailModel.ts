@@ -2,9 +2,9 @@ import type { FootprintAsset } from '../../../contracts/footprintDensity'
 import type { OpenInterestWindow } from '../../../contracts/openInterestHistory'
 import type { DashboardFundingRateHistoryState, DashboardFundingRateHistoryPoint } from '../../../model/dashboardFundingRateHistoryModel'
 import type { DashboardPositioningPoint, DashboardPositioningViewState } from '../../../model/dashboardOpenInterestModel'
-import { formatDashboardChange, formatDashboardNotional } from '../../../model/dashboardOpenInterestModel'
-import { significantPercent } from '../cockpitCardRender'
+import { formatDashboardNotional } from '../../../model/dashboardOpenInterestModel'
 import { usd } from '../cockpitExtrasFormat'
+import { percentDigitsAtLeastFive } from '../../shared/percentDigits'
 
 /**
  * 戌狗详情页的纯模型：区块表、两档画布、数值格式化与读数投影。
@@ -62,18 +62,18 @@ export function dogDetailFit(containerWidth: number, containerHeight: number): D
   }
 }
 
-/** 带符号百分比：正数带 +、负数带 −，真 0 只写 0。 */
+/** 带符号百分比（详情页）：正数带 +、负数带 −，真 0 写 0.00000%；至少 5 位小数。 */
 export function formatSignedPercent(value: number | undefined): string {
   if (value === undefined || !Number.isFinite(value)) return ''
-  return formatDashboardChange(value).replace(/^-/u, '−')
+  if (value === 0) return '0.00000%'
+  return `${value > 0 ? '+' : '−'}${percentDigitsAtLeastFive(value)}%`
 }
 
-/** 资金费率：库里已是百分数；4 位有效数字、去尾零，真 0 才写 0（不乘 100）。 */
+/** 资金费率（详情页）：库里已是百分数；至少 5 位小数、源值更精细时保留，真 0 写 0.00000%（不乘 100）。 */
 export function formatFundingRate(value: number | undefined): string | undefined {
   if (value === undefined || !Number.isFinite(value)) return undefined
-  if (value === 0) return '0%'
-  const sign = value > 0 ? '+' : '−'
-  return `${sign}${significantPercent(Math.abs(value))}%`
+  if (value === 0) return '0.00000%'
+  return `${value > 0 ? '+' : '−'}${percentDigitsAtLeastFive(value)}%`
 }
 
 /** 价格：千分位、最多两位小数（设计稿列表里的 46,596.78 / 46,626.4）。 */
