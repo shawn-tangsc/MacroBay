@@ -189,6 +189,44 @@ describe('新闻编辑部读口', () => {
     expect(detail).not.toHaveBeenCalled()
   })
 
+  it('running postgen 记录执行者取当前棒（currentStep index 经步骤负责人）；终态取最后一棒；无 currentStep 回落最后一棒', async () => {
+    const list = vi.fn(async () => page([
+      item({
+        seq: 4, workKey: 'postgen:running-review-card', status: 'running', actorKey: 'zodiac-snake', titleKey: 'k', summary: '审卡中',
+        payload: {
+          kind: 'post-generation', currentStep: { index: 6, name: '审卡与大纲' },
+          steps: [{ index: 5, actor: '墨鳞 · 观点评论' }, { index: 6, actor: '墨鳞 · 观点评论' }]
+        }
+      }),
+      item({
+        seq: 3, workKey: 'postgen:running-body', status: 'running', actorKey: 'zodiac-snake', titleKey: 'k', summary: '写正文',
+        payload: {
+          kind: 'post-generation', currentStep: { index: 7, name: '正文' },
+          steps: [{ index: 6, actor: '巳蛇 · 新闻编辑部' }]
+        }
+      }),
+      item({
+        seq: 2, workKey: 'postgen:done', status: 'succeeded', actorKey: 'zodiac-snake', titleKey: 'k', summary: '已完成',
+        payload: {
+          kind: 'post-generation', currentStep: { index: 6, name: '审卡与大纲' },
+          steps: [{ index: 7, actor: '墨鳞 · 观点评论' }]
+        }
+      }),
+      item({
+        seq: 1, workKey: 'postgen:running-no-step', status: 'running', actorKey: 'zodiac-snake', titleKey: 'k', summary: '无当前棒',
+        payload: { kind: 'post-generation', steps: [{ index: 6, actor: '苍鳞 · 素材' }] }
+      })
+    ]))
+    const result = await createNewsroomReadClient({ hall: { list, detail: vi.fn() } }).listWorkLogs?.('zh-CN')
+    expect(result).toMatchObject({ state: 'available' })
+    if (result?.state !== 'available') return
+    const byKey = new Map(result.items.map((row) => [row.workKey, row]))
+    expect(byKey.get('postgen:running-review-card')?.executor).toBe('巳蛇 · 新闻编辑部')
+    expect(byKey.get('postgen:running-body')?.executor).toBe('墨鳞 · 观点评论')
+    expect(byKey.get('postgen:done')?.executor).toBe('墨鳞 · 观点评论')
+    expect(byKey.get('postgen:running-no-step')?.executor).toBe('苍鳞 · 素材')
+  })
+
   it('最近工作记录：postgen 记录带 payload.steps 最后一棒 actor（实际经手人）；无 steps/非 postgen 不输出 executor', async () => {
     const list = vi.fn(async () => page([
       item({

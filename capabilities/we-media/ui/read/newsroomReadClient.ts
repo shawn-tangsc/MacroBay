@@ -5,8 +5,10 @@ import { createPostBoardListClient } from './postBoardClient'
 import { createPostRunSourceClient } from './postRunSourceClient'
 import { createCandidateClient } from './candidateClient'
 import { createPostGenDetailClient, type PostGenDetailClient } from './postGenDetailClient'
+import { weMediaRoleRows } from '../../agents/roles'
 import {
   NEWSROOM_STEPS,
+  stepOf,
   type NewsroomCurrentStep,
   type NewsroomRunningOrder,
   type NewsroomRuntimeRead,
@@ -25,6 +27,13 @@ export const NEWSROOM_ACTOR_KEYS = Object.freeze([
 ] as const)
 
 export const NEWSROOM_WORKLOG_LIMIT = 20
+
+/** 当前棒负责人（步骤 who）→ 名册角色 id；显示名统一取名册，不写死文案。 */
+const STEP_ROLE_ACTOR_ID: Readonly<Record<'snake' | 'cang' | 'mo', string>> = Object.freeze({
+  snake: 'zodiac-snake',
+  cang: 'publish-material-canglin',
+  mo: 'publish-writer-molin'
+})
 
 export type CandidateDirectStartCode = 'started' | 'gone' | 'expired' | 'unusable' | 'failed' | 'not-wired'
 
@@ -242,12 +251,21 @@ async function readWorkLog(host: NewsroomHallHost, language: 'zh-CN' | 'en-US'):
     const entries: NewsroomWorkLogEntry[] = deduped.map((row, index) => {
       const copied = texts[index]
       const title = typeof copied === 'string' && copied.trim() !== '' ? copied : row.summary
-      // post-generation 记录：实际做最后一棒的人写在 payload.steps 最后一项 actor（真实显示名）。
-      const steps = row.workKey.startsWith('postgen:') && row.payload?.kind === 'post-generation'
-        ? (Array.isArray(row.payload.steps) ? row.payload.steps : [])
-        : []
+      // post-generation 记录：running 行显示当前棒负责人（currentStep index 经步骤表映射到名册显示名，
+      // 与班组忙闲同一判据）；终态/无 currentStep 回落 payload.steps 最后一棒实际经手人。
+      const isPostgen = row.workKey.startsWith('postgen:') && row.payload?.kind === 'post-generation'
+      const steps = isPostgen && Array.isArray(row.payload?.steps) ? row.payload.steps : []
+      const currentStep = isPostgen && row.status === 'running' && row.payload !== undefined
+        ? currentStepOf(row.payload)
+        : undefined
+      const currentRole = currentStep === undefined
+        ? undefined
+        : STEP_ROLE_ACTOR_ID[stepOf(currentStep.index).who]
+      const currentExecutor = currentRole === undefined
+        ? undefined
+        : weMediaRoleRows.find((role) => role.agentId === currentRole)?.title
       const lastStep = objectOf(steps.at(-1))
-      const executor = lastStep === undefined ? undefined : textOf(lastStep.actor)
+      const executor = currentExecutor ?? (lastStep === undefined ? undefined : textOf(lastStep.actor))
       return Object.freeze({
         seq: row.seq,
         workKey: row.workKey,
