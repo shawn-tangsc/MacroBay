@@ -300,6 +300,18 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     expect(gate).toContain('日线/盘中行情读数过了一天已经变的旧文')
   })
 
+  it('普通素材默认有效期 12 小时（用户 2026-12-25：超过 12 小时基本没用，特殊情况除外）', () => {
+    const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
+    expect(gate).toContain('其它默认 12 小时')
+    expect(gate).not.toContain('其它默认 72 小时')
+    const review = readFileSync(resolve(here, '../skills/publish-review/SKILL.md'), 'utf8')
+    expect(review).toContain('事件发生距今 > 12 小时 → 不写')
+    expect(review).toContain('除此之外一律 12 小时')
+    const angle = readFileSync(resolve(here, '../skills/publish-angle/SKILL.md'), 'utf8')
+    expect(angle).toContain('时效线（默认 12 小时')
+    expect(angle).not.toContain('默认 72 小时')
+  })
+
   it('时效权重 25 与未来预期硬判据（用户 2026-12-25）', () => {
     const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
     expect(gate).toContain('时效与势能 25')
