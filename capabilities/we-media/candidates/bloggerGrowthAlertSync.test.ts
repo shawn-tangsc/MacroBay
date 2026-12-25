@@ -82,9 +82,21 @@ describe('博主帖高增速提醒（巳蛇唤醒消费）', () => {
       wakes.push(input)
       return { ok: true as const, botId: 'snake-bot', attempts: 1 }
     }
-    const port = portOf(async () => ({ state: 'available' as const, alerts: [alertOf()], asOf: ISO }))
+    const readQueries: Array<{ channel: string; since?: string }> = []
+    const port = portOf(async (input) => {
+      readQueries.push(input as { channel: string; since?: string })
+      return { state: 'available' as const, alerts: [alertOf()], asOf: ISO }
+    })
     await runCandidateSourceSyncJob(fakeLog(), { port, wake: wake as never, now: () => NOW })
-    await runCandidateSourceSyncJob(fakeLog(), { port, wake: wake as never, now: () => NOW })
+    const secondLogs = fakeLog()
+    await runCandidateSourceSyncJob(secondLogs, { port, wake: wake as never, now: () => NOW })
+    expect(readQueries.length).toBe(2)
+    expect(readQueries[0]).toEqual({
+      channel: 'we-media',
+      since: new Date(NOW - 6 * 60 * 60 * 1000).toISOString()
+    })
+    // 已提醒过的旧 alert 第二轮不再产生过期/重复提醒日志。
+    expect(secondLogs.entries.some((entry) => entry.message.includes('expired'))).toBe(false)
 
     expect(wakes).toHaveLength(1)
     expect(wakes[0]!.botName).toBe('巳蛇 · 新闻编辑部')
