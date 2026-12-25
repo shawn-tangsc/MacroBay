@@ -129,7 +129,7 @@ export function DragonWorkbenchQueueLive(): ReactElement {
   const nowMs = Date.now()
   const structureReminders = activeStructureWindowReminders(nowMs)
   const structureKeys = structureReminders.map((item) => item.eventKey).join('|')
-  const [structurePlanStates, setStructurePlanStates] = useState<Readonly<Record<string, string>>>({})
+  const [structurePlanStates, setStructurePlanStates] = useState<Readonly<Record<string, Readonly<{ label: string; summary?: string }>>>>({})
   useEffect(() => {
     const eventKeys = structureKeys === '' ? [] : structureKeys.split('|')
     if (eventKeys.length === 0) {
@@ -141,7 +141,11 @@ export function DragonWorkbenchQueueLive(): ReactElement {
       const asOf = new Date().toISOString()
       const entries = await Promise.all(eventKeys.map(async (eventKey) => {
         const plan = await eventTradeClient.queryPlan({ eventKey, asOf })
-        return [eventKey, plan.state === 'available' ? '预案已写' : plan.state === 'empty' ? '预案未写' : '预案读不到'] as const
+        if (plan.state === 'available') {
+          const summary = plan.record.plan.branches.map((branch) => `${branch.label} ${branch.probability}%`).join(' / ')
+          return [eventKey, { label: '预案已写', summary }] as const
+        }
+        return [eventKey, { label: plan.state === 'empty' ? '预案未写' : '预案读不到' }] as const
       }))
       if (active) setStructurePlanStates(Object.fromEntries(entries))
     }
@@ -231,15 +235,19 @@ export function DragonWorkbenchQueueLive(): ReactElement {
             {shownScheduled.map((row) => {
               if (row.kind === 'structure') {
                 const item = row.item
+                const planState = structurePlanStates[item.eventKey]
                 return (
-                  <div className="q-row" key={`structure:${item.key}`}>
-                    <time>{queueTime(item.windowStart)}</time>
-                    <b>{item.title}</b>
-                    <span className="tag gold">结构</span>
-                    <span className="chip wait">{item.phaseLabel}</span>
-                    {structurePlanStates[item.eventKey] === undefined
-                      ? null
-                      : <span className={`chip${statusTone(structurePlanStates[item.eventKey]!)}`}>{structurePlanStates[item.eventKey]}</span>}
+                  <div className="q-item" key={`structure:${item.key}`}>
+                    <div className="q-row">
+                      <time>{queueTime(item.windowStart)}</time>
+                      <b>{item.title}</b>
+                      <span className="tag gold">结构</span>
+                      <span className="chip wait">{item.phaseLabel}</span>
+                      {planState === undefined
+                        ? null
+                        : <span className={`chip${statusTone(planState.label)}`}>{planState.label}</span>}
+                    </div>
+                    {planState?.summary === undefined ? null : <div className="q-sub">{planState.summary}</div>}
                   </div>
                 )
               }
