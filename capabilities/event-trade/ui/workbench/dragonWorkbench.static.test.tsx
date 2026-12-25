@@ -359,6 +359,36 @@ describe('辰龙工作台静态页', () => {
     expect(dom.querySelector('#queue')?.textContent).not.toContain('核心 PCE')
   })
 
+  it('利率决议排定具体时刻后进日程事件队列（不受 7 天窗口限制），待排时刻的不进', async () => {
+    const far = new Date(Date.now() + 40 * 24 * 60 * 60 * 1_000)
+    far.setUTCMinutes(0, 0, 0)
+    const farDay = far.toISOString().slice(0, 10)
+    const laterDay = new Date(Date.now() + 60 * 24 * 60 * 60 * 1_000).toISOString().slice(0, 10)
+    const fomcRow = (releaseKey: string, scheduledAt: string | undefined, scheduledDate: string) => ({
+      releaseKey, title: '美联储议息会议', countryCode: 'US', isFomc: true,
+      ...(scheduledAt === undefined ? {} : { scheduledAt }),
+      scheduledDate, timePrecision: scheduledAt === undefined ? 'date' : 'minute',
+      publishedAt: { state: 'missing' }, eligibility: { eligible: true, rule: 'event-watch:us-tier1-12-codes-or-fomc' },
+      primaryMeasure: { observationKey: releaseKey, title: '议息会议', actual: { state: 'missing' }, consensus: { state: 'missing' }, previous: { state: 'missing' }, consensusKind: 'none', surprise: null, polymarketConsensus: { state: 'not-applicable' } },
+      measures: [], branchTemplate: [], threshold: null, polymarketConsensus: { state: 'not-applicable' },
+      coverage: 'available', sourceObservedAt: scheduledAt ?? scheduledDate, asOf: scheduledAt ?? scheduledDate
+    })
+    vi.spyOn(eventTradeClient, 'queryMacroReleases').mockImplementation(async (input) => {
+      const span = Date.parse(input.to) - Date.parse(input.from)
+      const releases = span > 100 * 24 * 60 * 60 * 1_000
+        ? [fomcRow('fomc|dated', far.toISOString(), farDay), fomcRow('fomc|date-only', undefined, laterDay)]
+        : []
+      return { state: 'available', asOf: new Date().toISOString(), from: input.from, to: input.to, releases } as never
+    })
+    const dom = remount(() => createElement(DragonWorkbenchPageEntry))
+    await flush()
+    await flush()
+    const scheduledRows = [...(dom.querySelector('#queue .q-col')?.querySelectorAll('.q-row') ?? [])]
+    expect(scheduledRows).toHaveLength(1)
+    expect(scheduledRows[0]?.textContent).toContain('美联储议息会议')
+    expect(scheduledRows[0]?.querySelector('time')?.textContent).toMatch(/^\d{2}-\d{2} \d{2}:\d{2}$/u)
+  })
+
   it('FOMC 轮播卡显示市场定价 / 政策区间 / SEP，不拿数据类的市场预期与前值占位', async () => {
     const day = new Date(Date.now() + 30 * 24 * 60 * 60 * 1_000).toISOString().slice(0, 10)
     vi.spyOn(eventTradeClient, 'queryMacroReleases').mockResolvedValue({

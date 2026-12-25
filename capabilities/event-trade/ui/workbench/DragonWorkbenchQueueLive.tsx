@@ -115,16 +115,29 @@ export function DragonWorkbenchQueueLive(): ReactElement {
   const formatTime = useShellTimeFormat()
   // 队列行用紧凑时刻（同日 HH:mm、跨日 MM-DD HH:mm），与设计稿行内格式一致；详细时刻仍走统一格式化。
   const queueTime = (instant: string): string => formatShellClock(instant, { timeZone }) ?? formatTime(instant)
-  // 日程队列只看未来 7 天；过去已发布的场次不进队列（用户 2026-12-24：怎么是过去的事件？）。
+  // 日程队列：普通日程只看未来 7 天；利率决议（FOMC）只要排了具体时刻就落进队列，不受 7 天窗口限制
+  // （用户 2026-12-25：利率只要有时间了，就可以落）。只有日期、待排时刻的 FOMC 不进队列。
+  // 过去已发布的场次不进队列（用户 2026-12-24：怎么是过去的事件？）。
   const { view, reload } = useMacroReleaseWindow(7)
+  const { view: wideView } = useMacroReleaseWindow(400)
   const monkey = useMonkeyQueues()
   const nowMs = Date.now()
-  const rows = view.state === 'available'
+  const withinWindow = view.state === 'available'
     ? view.releases
       .filter((row) => row.eligibility.eligible)
       .filter((row) => eventTimeMs(row) >= nowMs - 60_000)
-      .sort((left, right) => eventTimeMs(left) - eventTimeMs(right))
     : []
+  const datedRateEvents = wideView.state === 'available'
+    ? wideView.releases
+      .filter((row) => row.isFomc && row.scheduledAt !== undefined)
+      .filter((row) => eventTimeMs(row) >= nowMs - 60_000)
+    : []
+  const rowsByKey = new Map<string, MacroReleaseRow>()
+  for (const row of [...withinWindow, ...datedRateEvents]) rowsByKey.set(row.releaseKey, row)
+  const rows = [...rowsByKey.values()]
+    // 利率决议只在有具体时刻时进日程队列；待排时刻的日期型不落。
+    .filter((row) => !row.isFomc || row.scheduledAt !== undefined)
+    .sort((left, right) => eventTimeMs(left) - eventTimeMs(right))
   const monkeyEvents = monkey.view?.state === 'available' ? monkey.view.eventQueue : []
   const monkeyLeads = monkey.view?.state === 'available' ? monkey.view.leadQueue : []
   const [scheduledShown, setScheduledShown] = useState(3)
