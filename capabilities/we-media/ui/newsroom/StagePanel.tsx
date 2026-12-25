@@ -54,6 +54,7 @@ export function StagePanel(props: StagePanelProps): ReactElement {
   const stepIndex = latest?.currentStep?.index
   const hasStep = running && stepIndex !== undefined
   const step = hasStep ? stepOf(stepIndex) : undefined
+  const snakeStep = running && step?.who === 'snake'
 
   const previousStepRef = useRef<number | undefined>(undefined)
   const [animate, setAnimate] = useState(false)
@@ -97,7 +98,7 @@ export function StagePanel(props: StagePanelProps): ReactElement {
 
   return (
     <aside className="stage-panel">
-      <StageCanvas reducedMotion={reducedMotion} paused={paused} running={running} />
+      <StageCanvas reducedMotion={reducedMotion} paused={paused} />
       <div className="scene" id="scene">
         <img className="hero" src={snakeStage} alt="" aria-hidden="true" />
         <div className="scene-fade" />
@@ -125,7 +126,7 @@ export function StagePanel(props: StagePanelProps): ReactElement {
         ) : null}
       </div>
 
-      <div className="editor-status">
+      <div className={`editor-status${snakeStep ? ' is-snake-running' : ''}`}>
         <span className="dot" />
         <span className="who-mini">{t(newsroomKey('role.snake'))}</span>
         <span id="snakeStatus">{editorStatus}</span>

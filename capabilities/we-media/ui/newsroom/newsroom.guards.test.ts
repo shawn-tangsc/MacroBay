@@ -164,22 +164,27 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(css).not.toContain('.ws .meter')
   })
 
-  it('§8ee3fcb 左舞台 ambient 动画只在真实运行单（data-run-state=running）时播放', () => {
+  it('§8ee3fcb 左舞台环境动效常驻（页面活跃/reduced-motion 门控），巳蛇棒轻呼吸只在 running+巳蛇棒', () => {
     const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
-    // 立绘/三环/扫光/光束基础规则不再无条件挂 animation，只在 running 下播放。
-    expect(css).not.toMatch(/\.we-newsroom \.scene \.hero\{[^}]*animation:/u)
-    expect(css).not.toMatch(/\.we-newsroom \.holo \.r1\{[^}]*animation:/u)
-    expect(css).not.toMatch(/\.we-newsroom \.holo \.r2\{[^}]*animation:/u)
-    expect(css).not.toMatch(/\.we-newsroom \.holo \.r3\{[^}]*animation:/u)
-    expect(css).not.toMatch(/\.we-newsroom \.holo \.sweep\{[^}]*animation:/u)
-    expect(css).not.toMatch(/\.we-newsroom \.holo \.beam\{[^}]*animation:/u)
+    // 用户 2026-12-25 10:55 最新口径：立绘/三环/扫光/光束/粒子网按设计稿常驻播放（不再要求 running）。
     for (const selector of ['.scene .hero', '.holo .r1', '.holo .r2', '.holo .r3', '.holo .sweep', '.holo .beam']) {
-      expect(css).toContain(`.we-newsroom[data-run-state='running'] ${selector}{animation:`)
+      expect(css).toMatch(new RegExp(`\\.we-newsroom ${selector.replace('.', '\\.')}\\{[^}]*animation:`, 'u'))
+      expect(css).not.toContain(`.we-newsroom[data-run-state='running'] ${selector}{animation:`)
     }
+    expect(css).toContain('@media (prefers-reduced-motion: reduce)')
+    expect(css).toContain("data-paused='true'")
+    // 巳蛇自己的棒轻呼吸：running + snake owner 时编辑状态行与交接卡 2.4s ease-in-out，不改位移。
+    expect(css).toContain(".we-newsroom-body[data-run-state='running'] .editor-status.is-snake-running")
+    expect(css).toContain("@keyframes nr-snakeBreathe")
+    expect(css).toContain(".handoff .card.who-si::after")
+    expect(css).not.toMatch(/@keyframes nr-snakeBreathe\{[^}]*translate/u)
     const stage = readFileSync(join(NEWSROOM_DIR, 'StagePanel.tsx'), 'utf8')
-    expect(stage).toContain('<StageCanvas reducedMotion={reducedMotion} paused={paused} running={running} />')
+    expect(stage).toContain('<StageCanvas reducedMotion={reducedMotion} paused={paused} />')
+    expect(stage).toContain("step?.who === 'snake'")
+    expect(stage).toContain('is-snake-running')
     const canvas = readFileSync(join(NEWSROOM_DIR, 'StageCanvas.tsx'), 'utf8')
-    expect(canvas).toContain('const still = reducedMotion || paused || !running')
+    expect(canvas).toContain('const still = reducedMotion || paused')
+    expect(canvas).not.toContain('!running')
   })
 
   it('文案表两语键集相等、无空句、英文无中文；七态标签 drafting 不再透出 writing', () => {
