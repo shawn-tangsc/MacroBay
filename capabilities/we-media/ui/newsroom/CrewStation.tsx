@@ -9,6 +9,7 @@ export type CrewStationProps = Readonly<{
   memberIndex: number
   status: string
   busy: boolean
+  onChain: boolean
   showChainSuffix: boolean
   resolveText: NewsroomResolveText
 }>
@@ -18,10 +19,10 @@ export type CrewStationProps = Readonly<{
  * 两行文字区与进度条已删；忙态只保留头像/状态点既有动效。
  */
 export function CrewStation(props: CrewStationProps): ReactElement {
-  const { member, memberIndex, status, busy, showChainSuffix, resolveText: t } = props
+  const { member, memberIndex, status, busy, onChain, showChainSuffix, resolveText: t } = props
   return (
     <div
-      className={`ws t-${member.id}${showChainSuffix ? ' on-chain' : ''}${busy ? ' is-busy' : ''}`}
+      className={`ws t-${member.id}${onChain ? ' on-chain' : ''}${busy ? ' is-busy' : ''}`}
       data-id={member.id}
       data-busy={busy ? 'true' : 'false'}
     >

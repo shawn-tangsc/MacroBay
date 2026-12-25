@@ -1330,6 +1330,22 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('.top')?.textContent ?? '').not.toContain('0 已发')
   })
 
+  it('运行状态加载中：班组头是加载中、工位不假忙', async () => {
+    const pending = new Promise<never>(() => {})
+    const el = renderElement(createElement(NewsroomScreen, {
+      resolveText: resolveZh,
+      client: {
+        listBoard: () => pending,
+        postDetail: () => pending,
+        listRuntime: () => pending
+      }
+    }))
+    await settle()
+    expect(el.querySelector('.crew-live')?.getAttribute('aria-label')).toBe('加载中…')
+    expect(el.querySelectorAll('.ws.is-busy')).toHaveLength(0)
+    expect(Array.from(el.querySelectorAll('.ws')).every((node) => (node.textContent ?? '').includes('待命'))).toBe(true)
+  })
+
   it('真实两列 + 默认选最新已发 + 详情字段 + 候选真实空态 + 6 蛇形头像', async () => {
     const { rows, details } = detailedRows()
     const client = clientOf({ rows, details })
@@ -1371,13 +1387,13 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('.cand-row')?.textContent ?? '').not.toContain('示例')
     expect(el.querySelector('.cand-row .state-view__action')).toBeNull()
 
-    // 6 工位默认全忙（用户 11:17 口径），头像为蛇形内联 SVG（currentColor、aria-hidden、mask id 唯一）。
+    // 6 工位状态真实：无单全待命；头像为蛇形内联 SVG（currentColor、aria-hidden、mask id 唯一）。
     const stations = Array.from(el.querySelectorAll('.ws'))
     expect(stations).toHaveLength(6)
-    expect(stations.every((station) => station.textContent?.includes('忙'))).toBe(true)
-    expect(el.querySelectorAll('.ws.is-busy')).toHaveLength(6)
+    expect(stations.every((station) => station.textContent?.includes('待命'))).toBe(true)
+    expect(el.querySelectorAll('.ws.is-busy')).toHaveLength(0)
     expect(el.querySelectorAll('.ws.on-chain')).toHaveLength(0)
-    expect(el.querySelector('.crew-live')?.textContent).toBe('6 个工位在忙')
+    expect(el.querySelector('.crew-live')?.textContent).toBe('待命中')
     expect(el.querySelector('.handoff')).toBeNull()
     expect(el.querySelector('.editor-status button')).toBeNull()
     const svgs = Array.from(el.querySelectorAll('.ws .glyph svg.zodiac-svg'))
@@ -1466,18 +1482,20 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('.handoff .hc-step')?.textContent).toBe('【三候选】3/11')
     expect(el.querySelector('#snakeStatus')?.textContent ?? '').toContain('盯单 墨鳞【三候选】')
     expect(el.querySelector('#dispatch')?.textContent ?? '').toContain('调度中')
-    expect(el.querySelector('.crew-live')?.textContent).toBe('6 个工位在忙')
-    expect(el.querySelectorAll('.ws.is-busy')).toHaveLength(6)
+    expect(el.querySelector('.crew-live')?.textContent).toBe('1 个工位在忙')
+    expect(el.querySelectorAll('.ws.is-busy')).toHaveLength(1)
     expect(el.querySelectorAll('.ws.on-chain')).toHaveLength(1)
     const busy = el.querySelector('.ws[data-id="mo"]')
     expect(busy?.getAttribute('data-busy')).toBe('true')
+    expect(busy?.classList.contains('on-chain')).toBe(true)
     expect(busy?.textContent ?? '').toContain('忙')
     expect(busy?.querySelector('.ws-top')).not.toBeNull()
     expect(busy?.querySelector('.ws-lines, .meter')).toBeNull()
     expect(el.querySelector('.ws[data-id="mo"]')?.textContent ?? '').toContain('本单 11 棒')
-    expect(el.querySelector('.ws[data-id="cang"]')?.getAttribute('data-busy')).toBe('true')
+    expect(el.querySelector('.ws[data-id="cang"]')?.getAttribute('data-busy')).toBe('false')
     expect(el.querySelector('.ws[data-id="cang"]')?.classList.contains('on-chain')).toBe(false)
-    expect(el.querySelector('.ws[data-id="cang"]')?.textContent ?? '').not.toContain('本单 11 棒')
+    expect(el.querySelector('.ws[data-id="cang"]')?.textContent ?? '').toContain('待命')
+    expect(el.querySelector('.ws[data-id="cang"]')?.textContent ?? '').toContain('本单 11 棒')
     expect(el.querySelector('.ws[data-id="bai"]')?.textContent ?? '').not.toContain('本单 11 棒')
     expect(el.querySelectorAll('.ws-lines, .ws .meter')).toHaveLength(0)
     for (const station of Array.from(el.querySelectorAll('.ws'))) {
@@ -1495,6 +1513,20 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('.editor-status button')).toBeNull()
   })
 
+  it('巳蛇自己的棒：6 工位全待命、0 个在忙、无 on-chain；链后缀留在苍鳞/墨鳞', async () => {
+    const order: NewsroomRunningOrder = {
+      workKey: 'postgen:run-snake', occurredAt: '2026-12-22T13:00:00.000Z', title: '运行单标题',
+      currentStep: { index: 6, name: '审卡' }
+    }
+    const el = renderPage(clientOf({ rows: [], runtime: { state: 'available', orders: [order] } }))
+    await settle()
+    expect(el.querySelector('.crew-live')?.textContent).toBe('0 个工位在忙')
+    expect(el.querySelectorAll('.ws.is-busy')).toHaveLength(0)
+    expect(el.querySelectorAll('.ws.on-chain')).toHaveLength(0)
+    expect(Array.from(el.querySelectorAll('.ws')).every((node) => (node.textContent ?? '').includes('待命'))).toBe(true)
+    expect(Array.from(el.querySelectorAll('.ws[data-id="cang"], .ws[data-id="mo"]')).every((node) => (node.textContent ?? '').includes('本单 11 棒'))).toBe(true)
+  })
+
   it('有运行单但当前棒未记录：仍 BUSY，不猜、不显示交接卡，苍墨可带链后缀', async () => {
     const order: NewsroomRunningOrder = { workKey: 'postgen:run-2', occurredAt: '2026-12-22T13:00:00.000Z', title: '运行单标题' }
     const el = renderPage(clientOf({ rows: [], runtime: { state: 'available', orders: [order] } }))
@@ -1503,10 +1535,10 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('#snakeStatus')?.textContent).toBe('有运行中的单 · 当前棒未记录')
     expect(el.querySelector('.handoff')).toBeNull()
     expect(el.querySelector('#dispatch')?.textContent ?? '').toContain('调度中 · 当前棒未记录')
-    expect(el.querySelector('.crew-live')?.textContent).toBe('6 个工位在忙')
-    expect(el.querySelectorAll('.ws.is-busy')).toHaveLength(6)
+    expect(el.querySelector('.crew-live')?.textContent).toBe('0 个工位在忙')
+    expect(el.querySelectorAll('.ws.is-busy')).toHaveLength(0)
     expect(el.querySelectorAll('.ws.on-chain')).toHaveLength(0)
-    expect(Array.from(el.querySelectorAll('.ws[data-id="cang"], .ws[data-id="mo"]')).every((node) => !(node.textContent ?? '').includes('本单 11 棒'))).toBe(true)
+    expect(Array.from(el.querySelectorAll('.ws[data-id="cang"], .ws[data-id="mo"]')).every((node) => (node.textContent ?? '').includes('本单 11 棒'))).toBe(true)
     expect(el.querySelectorAll('.ws .glyph svg.zodiac-svg')).toHaveLength(6)
   })
 
@@ -1534,9 +1566,9 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(statusText).toBe('读不到运行记录')
     expect(el.querySelector('#dispatch')?.textContent ?? '').toContain('状态读不到')
     expect(el.querySelector('#dispatch')?.textContent ?? '').toContain('读不到调度记录')
-    expect(el.querySelector('.crew-live')?.textContent).toBe('6 个工位在忙')
+    expect(el.querySelector('.crew-live')?.textContent).toBe('状态读不到')
     expect(el.querySelector('.handoff')).toBeNull()
-    expect(el.querySelectorAll('.ws.is-busy')).toHaveLength(6)
+    expect(el.querySelectorAll('.ws.is-busy')).toHaveLength(0)
     expect(el.querySelectorAll('.ws.on-chain')).toHaveLength(0)
     expect(el.querySelector('#detail .flow')).toBeNull()
     const bodyText = el.querySelector('.stage-panel')?.textContent ?? ''
@@ -1760,13 +1792,13 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('.handoff')).toBeNull()
     expect(el.querySelector('#snakeStatus')?.textContent).toBe('待命中 · 没有运行中的单')
     expect(el.querySelector('#dispatch')?.textContent ?? '').toContain('待命中 · 没有运行中的单')
-    expect(el.querySelector('.crew-live')?.textContent).toBe('6 个工位在忙')
-    expect(el.querySelectorAll('.ws.is-busy')).toHaveLength(6)
+    expect(el.querySelector('.crew-live')?.textContent).toBe('待命中')
+    expect(el.querySelectorAll('.ws.is-busy')).toHaveLength(0)
     const before = el.textContent
     act(() => { vi.advanceTimersByTime(15_000) })
     await settle()
     expect(el.querySelector('.handoff')).toBeNull()
-    expect(el.querySelector('.crew-live')?.textContent).toBe('6 个工位在忙')
+    expect(el.querySelector('.crew-live')?.textContent).toBe('待命中')
     expect(el.textContent).toBe(before)
     act(() => { root?.unmount() })
     root = null
