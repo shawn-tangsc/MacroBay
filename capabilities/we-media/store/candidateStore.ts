@@ -79,6 +79,14 @@ import {
   type TimelinessBatchResult
 } from './candidateTimeliness'
 import { openPostRow, setPostStateRow } from './publishBoardOpenedPost'
+import {
+  findCandidateBySourceRef,
+  hasBloggerGrowthAlert,
+  pruneBloggerGrowthAlerts,
+  recordBloggerGrowthAlert,
+  type BloggerGrowthAlertCandidate,
+  type BloggerGrowthAlertRecord
+} from './candidateGrowthAlert'
 
 /** 候选两池/详情/写口/初读作业共用的帖子库端口（与发帖三表同一连接、同一服务时钟）。 */
 export type CandidateStorePort = Readonly<{
@@ -157,6 +165,11 @@ export type CandidateStorePort = Readonly<{
   listValueWithdrawnBloggerCandidateRefs: () => readonly ActiveBloggerCandidateRef[]
   /** §4.5 价值判 keep 后恢复原候选（同 id，写 system recheck 决策）；返回恢复的候选 id。 */
   restoreBloggerCandidates: (input: Readonly<{ sourceRefs: readonly string[] }>) => readonly string[]
+  /** r55 §6.3: x-post:<id> 找已有候选（没有不新建）；查高增速唤醒账本 / 成功写账本 / 7 天清理。 */
+  findBloggerGrowthAlertCandidate: (sourceRef: string) => BloggerGrowthAlertCandidate | undefined
+  hasBloggerGrowthAlert: (postKey: string) => boolean
+  recordBloggerGrowthAlert: (input: BloggerGrowthAlertRecord) => boolean
+  pruneBloggerGrowthAlerts: (nowMs: number) => number
 }>
 
 export function createCandidateStorePort(database: DatabaseSync, now: () => number): CandidateStorePort {
@@ -209,6 +222,10 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
     listActiveBloggerCandidateRefs: () => listActiveBloggerCandidateRefs(database),
     withdrawBloggerCandidates: (input) => withdrawBloggerCandidates(database, input, now()),
     listValueWithdrawnBloggerCandidateRefs: () => listValueWithdrawnBloggerCandidateRefs(database),
-    restoreBloggerCandidates: (input) => restoreBloggerCandidates(database, input, now())
+    restoreBloggerCandidates: (input) => restoreBloggerCandidates(database, input, now()),
+    findBloggerGrowthAlertCandidate: (sourceRef) => findCandidateBySourceRef(database, sourceRef),
+    hasBloggerGrowthAlert: (postKey) => hasBloggerGrowthAlert(database, postKey),
+    recordBloggerGrowthAlert: (input) => recordBloggerGrowthAlert(database, input),
+    pruneBloggerGrowthAlerts: (nowMs) => pruneBloggerGrowthAlerts(database, nowMs)
   }
 }

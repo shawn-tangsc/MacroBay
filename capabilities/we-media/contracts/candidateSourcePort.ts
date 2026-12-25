@@ -189,7 +189,32 @@ export type PostCandidateSourceReadPort = Readonly<{
   readNewHotTopics?: (input?: PostCandidateSourceNewHotTopicsQuery) => Promise<PostCandidateSourceNewHotTopicsFeed>
   /** §4.5 博主帖价值状态（x-post:<id> → keep/drop/unjudged）；读不到返回 unavailable，不当成都没有。 */
   readBloggerPostValueStates?: (refs: readonly string[]) => Promise<PostCandidateSourceBloggerValueStates>
+  /** r55 §6.3 博主帖高增速提醒（intelligence 的 triggered 账本投影；只读，不新建候选/不自动生成）。 */
+  readBloggerGrowthAlerts?: (input: PostCandidateSourceBloggerGrowthAlertsQuery) => Promise<PostCandidateSourceBloggerGrowthAlertsView>
 }>
+
+export type PostCandidateSourceBloggerGrowthAlert = Readonly<{
+  postKey: string
+  postId: string
+  handle: string
+  url: string
+  postedAt: string
+  speedPerHour: number
+  ageBand: string
+  thresholdPerHour: number
+  t0ObservedAt: string
+  t1ObservedAt: string
+  triggeredAt: string
+}>
+
+export type PostCandidateSourceBloggerGrowthAlertsQuery = Readonly<{
+  channel: 'we-media'
+  since?: string
+}>
+
+export type PostCandidateSourceBloggerGrowthAlertsView =
+  | Readonly<{ state: 'available'; alerts: readonly PostCandidateSourceBloggerGrowthAlert[]; asOf: string }>
+  | Readonly<{ state: 'unavailable'; reason: string }>
 
 let currentSourcePort: PostCandidateSourceReadPort | undefined
 

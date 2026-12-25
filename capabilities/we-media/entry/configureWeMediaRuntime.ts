@@ -12,6 +12,8 @@ import {
 import type { PostNewsReadPort } from '../contracts/newsPort'
 import {
   registerPostCandidateSourceReadPort,
+  type PostCandidateSourceBloggerGrowthAlertsQuery,
+  type PostCandidateSourceBloggerGrowthAlertsView,
   type PostCandidateSourceReadPort
 } from '../contracts/candidateSourcePort'
 import { registerCandidateIpc } from '../ipc/candidateIpc'
@@ -94,7 +96,16 @@ export function configureWeMediaRuntime(ports: CapabilityRuntimePorts | undefine
   const intelligence = ports.readPorts.get<{
     postNewsReadPort?: PostNewsReadPort
     postCandidateSourceReadPort?: PostCandidateSourceReadPort
+    readBloggerGrowthAlerts?: (input: PostCandidateSourceBloggerGrowthAlertsQuery) => Promise<PostCandidateSourceBloggerGrowthAlertsView>
   }>('intelligence')
+  const candidateSourceReadPort: PostCandidateSourceReadPort | undefined = intelligence?.postCandidateSourceReadPort === undefined
+    ? undefined
+    : {
+        ...intelligence.postCandidateSourceReadPort,
+        ...(intelligence.readBloggerGrowthAlerts === undefined
+          ? {}
+          : { readBloggerGrowthAlerts: intelligence.readBloggerGrowthAlerts })
+      }
   applyRuntime({
     productId: ports.productId,
     workLog: ports.workLog,
@@ -104,9 +115,7 @@ export function configureWeMediaRuntime(ports: CapabilityRuntimePorts | undefine
     submitNotification: (request) => ports.notifications.submit(request),
     registerIpc: ports.ipc.register,
     ...(intelligence?.postNewsReadPort === undefined ? {} : { newsReadPort: intelligence.postNewsReadPort }),
-    ...(intelligence?.postCandidateSourceReadPort === undefined
-      ? {}
-      : { candidateSourceReadPort: intelligence.postCandidateSourceReadPort })
+    ...(candidateSourceReadPort === undefined ? {} : { candidateSourceReadPort })
   })
 }
 

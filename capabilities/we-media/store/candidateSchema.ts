@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { createCandidateGrowthAlertSchema } from './candidateGrowthAlert'
 
 /**
  * 候选池两表（S2/S3，技术方案 §三 3.2）：在现有 `publish-board.sqlite` 原地加表。
@@ -183,6 +184,7 @@ export function createCandidateSchema(database: DatabaseSync): void {
     migrateCandidateDedupeColumns(database)
     migrateCandidateScoreColumns(database)
     migrateCandidateTimelinessColumns(database)
+    createCandidateGrowthAlertSchema(database)
     database.exec('commit')
   } catch (error) {
     database.exec('rollback')

@@ -1,4 +1,5 @@
 import type { JobContext } from '@platform/jobs'
+import type { wakeDshBotByName } from '@platform/ai/agent/capabilities/askBot'
 
 import {
   currentPostCandidateSourceReadPort,
@@ -17,6 +18,7 @@ import {
 import { currentCandidateToolPort } from './candidateToolPorts'
 import { requestCandidateGate } from './candidateJobPorts'
 import { handleSubmitPostCandidate } from './toolHandlers'
+import { syncBloggerGrowthAlerts } from './bloggerGrowthAlertSync'
 
 type JobLog = Pick<JobContext, 'log'>
 type SubmitFn = (candidate: Record<string, unknown>) => Promise<unknown> | unknown
@@ -45,6 +47,8 @@ export type CandidateSourceSyncDeps = Readonly<{
   listValueWithdrawnBloggerCandidates?: () => readonly ActiveBloggerCandidateRef[]
   /** 用例注入：价值判 keep 后恢复原候选的唯一写口（默认经当前候选工具端口）。 */
   restoreBloggerCandidates?: (input: Readonly<{ sourceRefs: readonly string[] }>) => readonly string[]
+  /** 用例注入：高增速提醒唤醒（默认既有 wakeDshBotByName）。 */
+  wake?: typeof wakeDshBotByName
 }>
 
 function recordOf(raw: unknown): Record<string, unknown> | undefined {
@@ -477,15 +481,9 @@ export async function runCandidateSourceSyncJob(context: JobLog, deps: Candidate
   const nowMs = (deps.now ?? Date.now)()
   await syncNewHotTopics(port, submit, context.log, counts, nowMs)
   await syncWorthy(port, submit, enrich, context.log, counts)
-  await syncBloggerValueGate(
-    port,
-    listActiveBloggerCandidates,
-    listValueWithdrawnBloggerCandidates,
-    withdrawBloggerCandidates,
-    restoreBloggerCandidates,
-    context.log
-  )
+  await syncBloggerValueGate(port, listActiveBloggerCandidates, listValueWithdrawnBloggerCandidates, withdrawBloggerCandidates, restoreBloggerCandidates, context.log)
   await syncBlogger(port, submit, context.log, counts)
+  await syncBloggerGrowthAlerts(port, context.log, { nowMs, ...(deps.wake === undefined ? {} : { wake: deps.wake }) })
   await syncNews(port, submit, context.log, counts, nowMs)
   if (counts.added + counts.duplicate + counts.enriched + counts.skipped + counts.failed > 0) {
     await context.log({

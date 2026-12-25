@@ -15,6 +15,7 @@ import type { AutoPickCandidate, AutoPickSelection } from '../store/candidateAut
 import type { ScoreBatchResult } from '../store/candidateBackfill'
 import type { TimelinessBatchResult } from '../store/candidateTimeliness'
 import type { ActiveBloggerCandidateRef } from '../store/candidateWithdraw'
+import type { BloggerGrowthAlertCandidate, BloggerGrowthAlertRecord } from '../store/candidateGrowthAlert'
 import { scoreTotalOf, validateScoreDims } from '../store/candidateScore'
 import {
   SNAKE_STREAM_ACTOR, appendWeMediaStreamLine, shortTitleOf, streamDashOf
@@ -52,6 +53,10 @@ export type CandidateToolPort = Readonly<{
   withdrawBloggerCandidates: (input: Readonly<{ sourceRefs: readonly string[]; reason: string }>) => readonly string[]
   listValueWithdrawnBloggerCandidateRefs: () => readonly ActiveBloggerCandidateRef[]
   restoreBloggerCandidates: (input: Readonly<{ sourceRefs: readonly string[] }>) => readonly string[]
+  findBloggerGrowthAlertCandidate: (sourceRef: string) => BloggerGrowthAlertCandidate | undefined
+  hasBloggerGrowthAlert: (postKey: string) => boolean
+  recordBloggerGrowthAlert: (input: BloggerGrowthAlertRecord) => boolean
+  pruneBloggerGrowthAlerts: (nowMs: number) => number
 }>
 
 let currentPort: CandidateToolPort | undefined
@@ -174,7 +179,11 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
     listActiveBloggerCandidateRefs: () => port.listActiveBloggerCandidateRefs(),
     withdrawBloggerCandidates: (input) => port.withdrawBloggerCandidates(input),
     listValueWithdrawnBloggerCandidateRefs: () => port.listValueWithdrawnBloggerCandidateRefs(),
-    restoreBloggerCandidates: (input) => port.restoreBloggerCandidates(input)
+    restoreBloggerCandidates: (input) => port.restoreBloggerCandidates(input),
+    findBloggerGrowthAlertCandidate: (sourceRef) => port.findBloggerGrowthAlertCandidate(sourceRef),
+    hasBloggerGrowthAlert: (postKey) => port.hasBloggerGrowthAlert(postKey),
+    recordBloggerGrowthAlert: (input) => port.recordBloggerGrowthAlert(input),
+    pruneBloggerGrowthAlerts: (nowMs) => port.pruneBloggerGrowthAlerts(nowMs)
   })
 }
 
