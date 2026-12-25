@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import {
   INTELLIGENCE_ASSESS_CHANGED_ITEMS_JOB,
+  INTELLIGENCE_BLOGGER_GROWTH_JOB,
+  INTELLIGENCE_BLOGGER_VALUE_JOB,
   INTELLIGENCE_DAILY_DIGEST_JOB,
   INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB,
   INTELLIGENCE_REEVALUATE_CLUSTERS_JOB,
@@ -13,6 +15,14 @@ import {
 } from './jobIds'
 import { intelligenceCapabilityManifest } from '../capability.manifest'
 import { registerIntelligencePipelineJobs } from './registerIntelligencePipelineJobs'
+
+/** 由其它装配点（非本 pipeline job 注册器）注册的 intelligence job。新增这类 job 时只改这一处。 */
+const JOBS_REGISTERED_ELSEWHERE: ReadonlySet<string> = new Set([
+  SQUARE_HOT_TOPICS_JOB_ID,
+  INTELLIGENCE_DAILY_DIGEST_JOB,
+  INTELLIGENCE_BLOGGER_VALUE_JOB,
+  INTELLIGENCE_BLOGGER_GROWTH_JOB
+])
 
 type Handler = (payload: unknown, context: Readonly<{
   log: (entry: Readonly<{ level: string; message: string }>) => Promise<void>
@@ -33,17 +43,17 @@ function fakeJobRuntime() {
 }
 
 describe('intelligence pipeline job handlers', () => {
-  it('registers every intelligence manifest job owned by this pipeline module (excluding Square hot topics and daily digest)', () => {
+  it('registers every intelligence manifest job owned by this pipeline module (excluding jobs registered elsewhere)', () => {
     const { handlers, jobRuntime } = fakeJobRuntime()
     registerIntelligencePipelineJobs(jobRuntime as never, {
       pipeline: { assessChangedItems: async () => ({ assessmentCount: 0, failedCount: 0 }), refreshSentimentAggregates: async () => ({ aggregateCount: 0 }) },
       getNewsSentiment: () => undefined
     })
     // 从能力 manifest 的 jobs 声明推导，而不是写死条数：新 job 进 manifest 后，若未注册到这里就会红；
-    // 归其它装配点注册的两条（Square 热点榜 / 申猴每日摘要）排除在外。
+    // 归其它装配点注册的（Square 热点榜 / 每日摘要 / 博主帖价值 / 博主帖高增速）集中排除在外。
     const expected = (intelligenceCapabilityManifest.jobs ?? [])
       .map((job) => job.id)
-      .filter((id) => id !== SQUARE_HOT_TOPICS_JOB_ID && id !== INTELLIGENCE_DAILY_DIGEST_JOB)
+      .filter((id) => !JOBS_REGISTERED_ELSEWHERE.has(id))
       .sort()
     expect([...handlers.keys()].sort()).toEqual(expected)
     expect(handlers.has(INTELLIGENCE_SWEEP_NEWS_DISPATCH_JOB)).toBe(true)

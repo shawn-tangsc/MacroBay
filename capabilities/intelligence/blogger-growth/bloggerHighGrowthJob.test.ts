@@ -5,6 +5,8 @@ import type { NotificationSubmitRequest } from '@platform/notifications/contract
 import type { BloggerValueVisibility } from '../blogger-value/bloggerValueVisibility'
 import { createBloggerMetricsStore } from '../store/bloggerMetricsStore'
 import { runBloggerHighGrowth, type BloggerHighGrowthSources } from './bloggerHighGrowthJob'
+import { INTELLIGENCE_BLOGGER_GROWTH_JOB } from '../jobs/jobIds'
+import { registerBloggerHighGrowthRuntime } from './bloggerHighGrowthWiring'
 
 function observation(observedAt: string, views: number, postedAt = '2026-12-25T06:00:00.000Z') {
   return {
@@ -60,12 +62,14 @@ describe('博主帖高增速提醒判定与手机通道', () => {
     expect(request.rendered?.['zh-CN']).toEqual({
       title: '🐵 申猴 · 博主帖浏览增速提醒',
       body: '@EmberCN 的帖子浏览增速约 6,000 次/小时',
-      reason: '有一条博主帖的浏览增速达到了推送门槛。'
+      reason: '有一条博主帖的浏览增速达到了推送门槛。',
+      reasonKind: 'internal'
     })
     expect(request.rendered?.['en-US']).toEqual({
       title: '🐵 Monkey · Blogger post view-growth alert',
       body: "@EmberCN's post is gaining about 6,000 views per hour",
-      reason: "A blogger post's view growth reached the alert threshold."
+      reason: "A blogger post's view growth reached the alert threshold.",
+      reasonKind: 'internal'
     })
     expect(store.growthPushOf('x-post:100', 'phone')).toMatchObject({
       state: 'sent', speedPerHour: 6_000, ageBand: '30-60m', thresholdPerHour: 4_000, notificationRecordId: 'rec-1'
@@ -153,5 +157,34 @@ describe('博主帖高增速提醒判定与手机通道', () => {
     expect(await runBloggerHighGrowth(expired.deps)).toMatchObject({ phoneFailed: 1, phoneSent: 0 })
     expect(store.growthPushOf('x-post:100', 'phone')).toMatchObject({ state: 'failed', lastError: 'expired-6h' })
     expect(expired.submit).not.toHaveBeenCalled()
+  })
+})
+
+describe('registerBloggerHighGrowthRuntime 装配守卫', () => {
+  it('registers the growth handler and 5-minute interval schedule; dispose removes the schedule', () => {
+    const handlers = new Map<string, unknown>()
+    const schedules = new Map<string, unknown>()
+    const jobRuntime = {
+      registerHandler: (id: string, handler: unknown) => { handlers.set(id, handler) },
+      setSchedule: (definition: { id: string }) => { schedules.set(definition.id, definition) },
+      removeSchedule: (id: string) => { schedules.delete(id) }
+    }
+    const handle = registerBloggerHighGrowthRuntime({
+      jobRuntime: jobRuntime as never,
+      ports: { now: () => '2026-12-25T06:30:00.000Z', log: vi.fn() } as never,
+      self: () => undefined
+    })
+    expect(handlers.has(INTELLIGENCE_BLOGGER_GROWTH_JOB)).toBe(true)
+    expect(schedules.get(INTELLIGENCE_BLOGGER_GROWTH_JOB)).toMatchObject({
+      id: INTELLIGENCE_BLOGGER_GROWTH_JOB,
+      owner: 'capability',
+      capabilityId: 'intelligence',
+      handlerId: INTELLIGENCE_BLOGGER_GROWTH_JOB,
+      audience: 'internal',
+      trigger: { kind: 'interval', intervalMs: 5 * 60 * 1000, anchor: 'lastComplete' },
+      payload: {}
+    })
+    handle.dispose()
+    expect(schedules.has(INTELLIGENCE_BLOGGER_GROWTH_JOB)).toBe(false)
   })
 })
