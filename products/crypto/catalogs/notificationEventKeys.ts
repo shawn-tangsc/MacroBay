@@ -142,6 +142,11 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
    * （中心 + 手机；无动作、无链接；不穿免打扰；按读者时区日期幂等）。无内容不发。
    */
   monkeyDailyDigest: 'market-intelligence.monkey.daily-digest',
+  /**
+   * 博主帖浏览增速达门槛（r55 §8.3.4，2026-12-25 产品定稿）：
+   * 只推手机 + 中心留痕（不穿免打扰、无动作无链接、按 postId 终身一次）；阈值由情报能力按年龄分档判定。
+   */
+  xBloggersHighGrowth: 'market-intelligence.x-bloggers.high-growth',
   /** 「测试群能力」跑完一句话（用户 2026-12-13）：自测结果推手机。 */
   /**
    * 「生成帖子」这条新线的结果（用户 2026-12-13：推送这条要标成测试）。

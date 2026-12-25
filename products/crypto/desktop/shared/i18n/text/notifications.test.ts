@@ -93,6 +93,18 @@ describe('market intelligence notification copy', () => {
     expect(lookup('en-US', reason)).toBe("A short roundup of today's intelligence from Monkey.")
   })
 
+  it('registers the blogger post view-growth alert copy in both languages (r55 §8.3.4, 2026-12-25)', () => {
+    const title = notificationEventTitleKey(IDS.xBloggersHighGrowth)
+    const body = notificationEventBodyKey(IDS.xBloggersHighGrowth)
+    const reason = notificationEventReasonKey(IDS.xBloggersHighGrowth)
+    expect(lookup('zh-CN', title)).toBe('🐵 申猴 · 博主帖浏览增速提醒')
+    expect(lookup('en-US', title)).toBe('🐵 Monkey · Blogger post view-growth alert')
+    expect(lookup('zh-CN', body)).toBe('@{handle} 的帖子浏览增速约 {n} 次/小时')
+    expect(lookup('en-US', body)).toBe("@{handle}'s post is gaining about {n} views per hour")
+    expect(lookup('zh-CN', reason)).toBe('有一条博主帖的浏览增速达到了推送门槛。')
+    expect(lookup('en-US', reason)).toBe("A blogger post's view growth reached the alert threshold.")
+  })
+
   it('still names the missing sentences when a declaration has no copy', () => {
     // 反向用例（Chief 的验收标准：把它改坏，用例必须红）。用一个**没有文案**的声明喂进去，
     // 门禁必须点名它——否则「加一条事件」是静默的，第二天界面上就会出现一行键名。

@@ -5,7 +5,7 @@ export const SIGNED_BY = '情报模块产品经理' as const
 /** 签署日期。 */
 export const SIGNED_AT = '2026-12-25' as const
 /** 对 `canonicalApprovalText({ formatVersion: 1, signedBy: SIGNED_BY, signedAt: SIGNED_AT, events })` 的 sha256（UTF-8 字节）。 */
-export const SIGNATURE = 'sha256:a0eaf0e3eff300d85651b630cb9bf37b01975ff9d994a185f54e9b3004cb69dd' as const
+export const SIGNATURE = 'sha256:daa467d0039336f5bca71250f93b34548cff87b8c807566972f1857dfd16f8da' as const
 
 /**
  * **签署记录（2026-12-13，补签）**：上一份签名停在 2026-12-02（`da35aa88a` 舆情撤强度分档那次），
@@ -236,6 +236,19 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
    * 依据：r57 PRD §3.4/§3.6；Chief 2026-12-25 派平台设置线落表。
    */
   'market-intelligence.monkey.daily-digest': {
+    approvedDisruptionLevels: ['center', 'channel'],
+    approvedBypassQuietHours: false
+  },
+  /**
+   * 博主帖浏览增速达门槛（r55 §8.3.4，产品 2026-12-25 定稿）。
+   *
+   * **批 `center` + `channel`（手机）**：中心留痕 + 手机推送；不批桌面/toast、不穿免打扰。
+   * 声明侧：`category: 'reminder'`、`body: true`、`requiresUserAction: false`、
+   * `requestedDisruptionLevels: ['channel']`（中心恒在）、`dedupeKeyTemplate: 'x-bloggers:high-growth:{postId}'`、
+   * `dedupeUnit: 'occurrence'`、`requestedBypassQuietHours: false`；无动作、无链接。
+   * 阈值/窗口由情报能力按发布年龄分档判定，不进通知层；「推巳蛇」是内部唤醒，不新增通知事件。
+   */
+  'market-intelligence.x-bloggers.high-growth': {
     approvedDisruptionLevels: ['center', 'channel'],
     approvedBypassQuietHours: false
   }
