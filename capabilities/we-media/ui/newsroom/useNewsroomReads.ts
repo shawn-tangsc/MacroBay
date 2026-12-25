@@ -19,8 +19,9 @@ import {
   type PostDetailView
 } from './newsroomModel'
 import { useNewsroomActive } from './newsroomMotion'
+import { useNewsroomPostSend, type NewsroomPostSend } from './useNewsroomPostSend'
 import {
-  boardHasData, boardOnFailure, boardOnResult, candidateDetailOnFailure, candidateDetailOnResult,
+  boardHasData, boardListOf, boardOnFailure, boardOnResult, candidateDetailOnFailure, candidateDetailOnResult,
   poolHasData, poolOnFailure, poolOnResult, postDetailOnFailure, postDetailOnResult,
   runtimeOnFailure, runtimeOnResult, selectedCandidateRowKeyOf, selectedPostRowKeyOf,
   workLogsHasData, workLogsOnFailure, workLogsOnResult
@@ -51,7 +52,7 @@ export type NewsroomReads = Readonly<{
   startCandidateDirect: (candidateId: string) => Promise<CandidateDirectStartResult>
   refreshCandidatePools: () => void
   refreshNewsroomAfterStart: () => void
-}>
+}> & NewsroomPostSend
 
 function boardErrorOf(): NewsroomBoardState { return { state: 'error' } }
 function runtimeOf(orders: readonly { workKey: string; occurredAt: string; title?: string; currentStep?: { index: number; name: string }; payloadUnavailable?: true }[]): NewsroomRuntimeView {
@@ -65,13 +66,6 @@ export const NEWSROOM_REFRESH_DEBOUNCE_MS = 200
 type ReloadTick = Readonly<{ seq: number; silent: boolean; tracked: boolean; gen: number }>
 const INITIAL_RELOAD: ReloadTick = Object.freeze({ seq: 0, silent: false, tracked: false, gen: 0 })
 const tickOf = (value: ReloadTick, silent: boolean, tracked = false, gen = 0): ReloadTick => ({ seq: value.seq + 1, silent, tracked, gen })
-
-/** 发帖两列从 board 投影（带 stale 标记，静默刷新时不丢已有行）。 */
-function listOf(board: NewsroomBoardState, boardState: 'drafting' | 'published'): NewsroomListState {
-  if (board.state === 'loading') return { state: 'loading' }
-  if (board.state === 'error') return { state: 'error' }
-  return { state: 'ready', rows: board.rows.filter((row) => row.boardState === boardState), ...(board.refreshStale === true ? { refreshStale: true as const } : {}) }
-}
 
 /**
  * 新闻编辑部读口编排（一处取数，三块共用）：列表 / 详情 / 运行单各自加载、错误与重试；
@@ -153,6 +147,8 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     refreshGenRef.current += 1
     reloadAll(true, true, refreshGenRef.current)
   }, [reloadAll])
+
+  const postSend = useNewsroomPostSend(client, startSilentRefresh)
 
   /** 合并短窗口里的多次事件/焦点：只重读一次；未激活直接忽略，已有窗口被清。 */
   const scheduleRefresh = useCallback((): void => {
@@ -373,8 +369,9 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     setSelection((previous) => {
       if (previous.kind === 'candidate') return previous
       if (previous.kind !== 'none') {
-        const wanted = previous.kind === 'writing' ? 'drafting' : 'published'
-        if (board.rows.some((row) => row.postId === previous.id && row.boardState === wanted)) return previous
+        const keep = board.rows.some((row) => row.postId === previous.id
+          && (previous.kind === 'writing' ? row.boardState === 'drafting' : row.boardState === 'ready' || row.boardState === 'published'))
+        if (keep) return previous
       }
       return defaultSelectionOf(board.rows)
     })
@@ -467,8 +464,8 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     }
   }, [client])
 
-  const writing: NewsroomListState = useMemo(() => listOf(board, 'drafting'), [board])
-  const published: NewsroomListState = useMemo(() => listOf(board, 'published'), [board])
+  const writing: NewsroomListState = useMemo(() => boardListOf(board, 'writing'), [board])
+  const published: NewsroomListState = useMemo(() => boardListOf(board, 'posts'), [board])
 
   const selectedId = selection.kind === 'writing' || selection.kind === 'published' ? selection.id : undefined
   return Object.freeze({
@@ -481,6 +478,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     writing,
     published,
     ...(selectedId === undefined ? {} : { selectedId }),
+    ...postSend,
     onSelectWriting,
     onSelectPublished,
     onSelectRealCandidate,

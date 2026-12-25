@@ -35,7 +35,7 @@ export function NewsroomTopBar(props: NewsroomTopBarProps): ReactElement {
   const sourcePill = board.state === 'loading'
     ? <div className="pill" aria-label={t(newsroomKey('loading'))}><LoadingSpinner size="sm" /></div>
     : board.state === 'ready' && board.refreshStale !== true
-      ? <div className="pill">{t(newsroomKey('pill.source'), { published: board.counts.published, drafting: board.counts.drafting })}</div>
+      ? <div className="pill">{t(newsroomKey('pill.source'), { drafting: board.counts.drafting, ready: board.counts.ready, published: board.counts.published })}</div>
       : <div className="pill">{t(newsroomKey('pill.sourceUnavailable'))}</div>
 
   return (

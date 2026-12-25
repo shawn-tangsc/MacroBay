@@ -8,12 +8,23 @@ import type {
   CandidateDetailState,
   CandidatePoolState,
   NewsroomBoardState,
+  NewsroomListState,
   NewsroomPostDetail,
   NewsroomRuntimeView,
   NewsroomWorkLogState,
   PostDetailView
 } from './newsroomModel'
 import type { NewsroomWorkLogEntry } from './newsroomModel'
+
+/** 发帖两列从 board 投影（带 stale 标记，静默刷新时不丢已有行）：在编只 drafting；帖子列 ready + published 混排。 */
+export function boardListOf(board: NewsroomBoardState, mode: 'writing' | 'posts'): NewsroomListState {
+  if (board.state === 'loading') return { state: 'loading' }
+  if (board.state === 'error') return { state: 'error' }
+  const rows = mode === 'writing'
+    ? board.rows.filter((row) => row.boardState === 'drafting')
+    : board.rows.filter((row) => row.boardState === 'ready' || row.boardState === 'published')
+  return { state: 'ready', rows, ...(board.refreshStale === true ? { refreshStale: true as const } : {}) }
+}
 
 export function sameData(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right)
@@ -30,6 +41,7 @@ export function boardOnResult(
 ): Readonly<{ state: NewsroomBoardState; dataChanged: boolean }> {
   const unchanged = previous.state === 'ready'
     && previous.counts.drafting === counts.drafting
+    && previous.counts.ready === counts.ready
     && previous.counts.published === counts.published
     && sameData(previous.rows, rows)
   if (unchanged) {

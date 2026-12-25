@@ -62,7 +62,7 @@ export function stepNoText(index: number, resolveText: NewsroomResolveText): str
   return resolveText(newsroomKey('stepNo'), { n: index + 1, total: NEWSROOM_STEPS.length })
 }
 
-/** 列表行（读口形状，界面只读不改）：两列只出现 drafting / published。 */
+/** 列表行（读口形状，界面只读不改）：在编只 drafting；成稿与已发混排 ready / published。 */
 export type NewsroomBoardRow = PostBoardListRow
 
 export type NewsroomSelection =
@@ -115,7 +115,7 @@ export type NewsroomPostDetail = Readonly<{
   id: string
   /** 主内容候选 id（候选起单才有）；无关联/旧单不显示评分依据。 */
   primaryCandidateId?: string
-  boardState: 'drafting' | 'published'
+  boardState: 'drafting' | 'ready' | 'published'
   title: string
   bodyText: string
   bodyChars: number
@@ -139,7 +139,7 @@ export type PostDetailView =
 export function postDetailFromSource(source: PostRunSource, fallbackUpdatedAt = ''): NewsroomPostDetail | undefined {
   const post = source.post
   const boardState = post.boardState
-  if (boardState !== 'drafting' && boardState !== 'published') return undefined
+  if (boardState !== 'drafting' && boardState !== 'ready' && boardState !== 'published') return undefined
   const bodyText = post.version.bodyText
   const writerName = writerDisplayName(post.version.writer)
   return {
@@ -203,9 +203,9 @@ export function shortId(id: string): string {
   return `${id.slice(0, 14)}…${id.slice(-8)}`
 }
 
-/** 默认选中：最新一篇已发成帖（rows 已按更新时间倒序）；没有已发就不自动选中。 */
+/** 默认选中：成稿与已发里最新一篇（rows 已按更新时间倒序）；都没有就不自动选中。 */
 export function defaultSelectionOf(rows: readonly NewsroomBoardRow[]): NewsroomSelection {
-  const latest = rows.find((row) => row.boardState === 'published')
+  const latest = rows.find((row) => row.boardState === 'published' || row.boardState === 'ready')
   return latest === undefined ? { kind: 'none' } : { kind: 'published', id: latest.postId }
 }
 

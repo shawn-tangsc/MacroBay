@@ -10,7 +10,7 @@ vi.mock('@platform/desktop/ipc/invokeRegisteredMethod', () => ({
 import { createPostBoardListClient } from './postBoardClient'
 
 const rows = [{ postId: 'p1', boardState: 'drafting', title: '标题', bodyChars: 2, updatedAt: 'x', createdAt: 'y' }]
-const counts = { drafting: 1, published: 0 }
+const counts = { drafting: 1, ready: 2, published: 0 }
 
 beforeEach(() => { mocks.invoke.mockReset() })
 

@@ -68,8 +68,12 @@ export function NewsroomBody(props: NewsroomBodyProps): ReactElement {
           />
           <PublishedPanel
             state={reads.published}
+            counts={reads.board.state === 'ready' ? reads.board.counts : { drafting: 0, ready: 0, published: 0 }}
             {...(reads.selectedId === undefined ? {} : { selectedId: reads.selectedId })}
+            sendingIds={reads.sendingIds}
+            sendErrors={reads.sendErrors}
             onSelect={reads.onSelectPublished}
+            onSend={reads.sendPost}
             onRetry={reads.retryBoard}
             resolveText={resolveText}
             time={time}

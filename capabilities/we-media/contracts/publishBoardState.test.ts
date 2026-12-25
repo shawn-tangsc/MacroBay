@@ -24,7 +24,7 @@ describe('发帖看板状态映射', () => {
 
   it('review 与 ready 都投成同一态 reviewable，但它们是两个数据层值', () => {
     expect(toBoardState('review')).toBe('reviewable')
-    expect(toBoardState('ready')).toBe('reviewable')
+    expect(toBoardState('ready')).toBe('ready')
     expect(publishPostStates).toContain('review')
     expect(publishPostStates).toContain('ready')
   })

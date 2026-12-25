@@ -7,9 +7,10 @@ function countsOf(value: unknown): PostBoardListCounts | undefined {
   if (value === null || typeof value !== 'object') return undefined
   const record = value as Record<string, unknown>
   const drafting = record.drafting
+  const ready = record.ready
   const published = record.published
-  if (typeof drafting !== 'number' || typeof published !== 'number') return undefined
-  return { drafting, published }
+  if (typeof drafting !== 'number' || typeof ready !== 'number' || typeof published !== 'number') return undefined
+  return { drafting, ready, published }
 }
 
 /**

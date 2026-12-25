@@ -20,6 +20,7 @@ export type PostBoardListRow = Readonly<{
 
 export type PostBoardListCounts = Readonly<{
   drafting: number
+  ready: number
   published: number
 }>
 

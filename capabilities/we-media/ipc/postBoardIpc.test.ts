@@ -30,9 +30,9 @@ describe('发帖两列只读 IPC', () => {
 
   it('空列表：available + rows=[] + counts 全 0（不是 unavailable）', async () => {
     const { handlers, register } = registrar()
-    registerPostBoardListIpc('product-id', register as never, () => ({ rows: [], counts: { drafting: 0, published: 0 } }))
+    registerPostBoardListIpc('product-id', register as never, () => ({ rows: [], counts: { drafting: 0, ready: 0, published: 0 } }))
     await expect(handlers.get('weMedia.postBoardList')!({})).resolves.toEqual({
-      state: 'available', rows: [], counts: { drafting: 0, published: 0 }
+      state: 'available', rows: [], counts: { drafting: 0, ready: 0, published: 0 }
     })
   })
 

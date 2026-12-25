@@ -19,7 +19,7 @@ let root: Root | null = null
 
 function client(): NewsroomReadClient {
   return {
-    listBoard: async () => ({ state: 'available', rows: [], counts: { drafting: 0, published: 0 } }),
+    listBoard: async () => ({ state: 'available', rows: [], counts: { drafting: 0, ready: 0, published: 0 } }),
     postDetail: async () => null,
     listRuntime: async () => ({ state: 'available', orders: [] }),
     candidateBoard: async () => ({

@@ -51,10 +51,11 @@ function writerTextOf(post: NewsroomPostDetail, t: NewsroomResolveText): string 
 }
 
 function chipsOf(t: NewsroomResolveText, time: NewsroomTime, post: NewsroomPostDetail): ReactElement {
-  if (post.boardState === 'published') {
+  if (post.boardState === 'published' || post.boardState === 'ready') {
+    const ready = post.boardState === 'ready'
     return (
       <div className="detail-chips">
-        <span className="chip">{t(newsroomKey('detail.chipPublished'))}</span>
+        <span className={`chip${ready ? ' ready' : ''}`}>{t(newsroomKey(ready ? 'detail.chipReady' : 'detail.chipPublished'))}</span>
         <span className="chip">{t(newsroomKey('detail.chipUpdated'), { time: time.instant(post.updatedAt) })}</span>
         {showGroupName(post.groupName) ? <span className="chip">{post.groupName}</span> : null}
         <span className="chip">{t(newsroomKey('detail.chipWords'), { n: post.bodyChars })}</span>
@@ -201,6 +202,7 @@ export function PostDetailPanel(props: PostDetailPanelProps): ReactElement {
   }
   const postView = view.post
   const drafting = postView.boardState === 'drafting'
+  const ready = postView.boardState === 'ready'
   const titleEmpty = postView.title.trim() === ''
   const bodyEmpty = postView.bodyText.trim() === ''
   const groupName = showGroupName(postView.groupName) ? postView.groupName : undefined
@@ -215,7 +217,7 @@ export function PostDetailPanel(props: PostDetailPanelProps): ReactElement {
       <div className="detail-body">
         {view.refreshStale === true ? <RefreshStaleLine resolveText={t} onRetry={onRetry} /> : null}
         <div className="detail-head">
-          <div className="kicker">{t(newsroomKey(drafting ? 'detail.kickerWriting' : 'detail.kickerPublished'))}</div>
+          <div className="kicker">{t(newsroomKey(drafting ? 'detail.kickerWriting' : ready ? 'detail.kickerReady' : 'detail.kickerPublished'))}</div>
           {hasRecord ? (
             <Button
               ref={triggerRef}

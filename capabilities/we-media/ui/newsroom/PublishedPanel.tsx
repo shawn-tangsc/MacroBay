@@ -1,9 +1,10 @@
 import type { ReactElement } from 'react'
 
-import { LoadingState } from '@platform/ui/components/loading'
+import { LoadingSpinner, LoadingState } from '@platform/ui/components/loading'
 import { RefreshStaleLine } from './RefreshStaleLine'
 import { StateView } from '@platform/ui/components/state'
 
+import type { PostBoardListCounts } from '../../contracts/postBoardList'
 import {
   newsroomKey,
   showGroupName,
@@ -15,8 +16,12 @@ import type { NewsroomTime } from './newsroomTime'
 
 export type PublishedPanelProps = Readonly<{
   state: NewsroomListState
+  counts: PostBoardListCounts
   selectedId?: string
+  sendingIds: ReadonlySet<string>
+  sendErrors: Readonly<Record<string, 'failed' | 'no-channel'>>
   onSelect: (row: NewsroomBoardRow) => void
+  onSend: (row: NewsroomBoardRow) => void
   onRetry: () => void
   resolveText: NewsroomResolveText
   time: NewsroomTime
@@ -38,15 +43,16 @@ function groupByReaderDay(posts: readonly NewsroomBoardRow[], dayKeyOf: (iso: st
   return groups
 }
 
-/** 已发成帖：新 → 旧、按读者本地日期分组；加载/空/读不到三态放内容区；含「申猴」群名整枚隐藏。 */
+/** 成稿与已发（§9.34）：两态混排、新 → 旧、按读者本地日期分组；成稿行尾有独立「发送」按钮。 */
 export function PublishedPanel(props: PublishedPanelProps): ReactElement {
-  const { state, selectedId, onSelect, onRetry, resolveText: t, time } = props
+  const { state, counts, selectedId, sendingIds, sendErrors, onSelect, onSend, onRetry, resolveText: t, time } = props
   const list = state.state === 'ready' ? state.rows : []
   const groups = groupByReaderDay(list, time.dayKey)
   const latest = list[0]
   const meta = state.state === 'ready'
     ? t(newsroomKey('published.meta'), {
-      n: list.length,
+      ready: counts.ready,
+      published: counts.published,
       time: latest === undefined ? t(newsroomKey('dash')) : time.instant(latest.updatedAt)
     })
     : ''
@@ -89,26 +95,49 @@ export function PublishedPanel(props: PublishedPanelProps): ReactElement {
             const rows = group.posts.map((row) => {
               const active = selectedId === row.postId
               const title = row.title.trim() !== '' ? row.title : t(newsroomKey('published.untitled'))
+              const ready = row.boardState === 'ready'
+              const sending = sendingIds.has(row.postId)
+              const error = sendErrors[row.postId]
               return (
-                <button
-                  key={row.postId}
-                  type="button"
-                  className={`news-item${active ? ' active' : ''}`}
-                  aria-pressed={active}
-                  onClick={() => { onSelect(row) }}
-                >
-                  <div className="when">
-                    {time.date(row.updatedAt)}<br />{time.timeOfDay(row.updatedAt)}
-                  </div>
-                  <div>
-                    <div className="ttl">{title}</div>
-                    <div className="meta">
-                      <span className="badge-pol published">{t(newsroomKey('published.badge'))}</span>
-                      {showGroupName(row.groupName) ? <span>{row.groupName}</span> : null}
-                      <span>{t(newsroomKey('published.words'), { n: row.bodyChars })}</span>
+                <div key={row.postId} className={`news-item${active ? ' active' : ''}`} data-post-id={row.postId}>
+                  <button
+                    type="button"
+                    className="news-item-main"
+                    aria-pressed={active}
+                    onClick={() => { onSelect(row) }}
+                  >
+                    <div className="when">
+                      {time.date(row.updatedAt)}<br />{time.timeOfDay(row.updatedAt)}
                     </div>
-                  </div>
-                </button>
+                    <div>
+                      <div className="ttl">{title}</div>
+                      <div className="meta">
+                        <span className={`badge-pol ${ready ? 'ready' : 'published'}`}>
+                          {t(newsroomKey(ready ? 'published.badgeReady' : 'published.badge'))}
+                        </span>
+                        {showGroupName(row.groupName) ? <span>{row.groupName}</span> : null}
+                        <span>{t(newsroomKey('published.words'), { n: row.bodyChars })}</span>
+                      </div>
+                    </div>
+                  </button>
+                  {ready ? (
+                    <button
+                      type="button"
+                      className="news-send"
+                      disabled={sending}
+                      aria-busy={sending ? 'true' : undefined}
+                      aria-label={sending ? t(newsroomKey('loading')) : t(newsroomKey('published.send'))}
+                      onClick={() => { onSend(row) }}
+                    >
+                      {sending ? <LoadingSpinner size="sm" /> : t(newsroomKey('published.send'))}
+                    </button>
+                  ) : null}
+                  {error === undefined ? null : (
+                    <div className="news-send-error" role="status">
+                      {t(newsroomKey(error === 'no-channel' ? 'published.sendNoChannel' : 'published.sendFailed'))}
+                    </div>
+                  )}
+                </div>
               )
             })
             return [sep, ...rows]

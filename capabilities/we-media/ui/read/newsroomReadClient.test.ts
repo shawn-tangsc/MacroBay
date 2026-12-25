@@ -17,10 +17,10 @@ function item(overrides: Record<string, unknown>): Record<string, unknown> {
 
 describe('新闻编辑部读口', () => {
   it('板块列表/单帖详情直接走注入的读口', async () => {
-    const board = { list: vi.fn(async () => ({ state: 'available' as const, rows: [], counts: { drafting: 0, published: 0 } })) }
+    const board = { list: vi.fn(async () => ({ state: 'available' as const, rows: [], counts: { drafting: 0, ready: 0, published: 0 } })) }
     const postSource = { postRunSource: vi.fn(async () => null) }
     const client = createNewsroomReadClient({ board, postSource, hall: { list: vi.fn(), detail: vi.fn() } })
-    await expect(client.listBoard()).resolves.toEqual({ state: 'available', rows: [], counts: { drafting: 0, published: 0 } })
+    await expect(client.listBoard()).resolves.toEqual({ state: 'available', rows: [], counts: { drafting: 0, ready: 0, published: 0 } })
     await expect(client.postDetail('p1')).resolves.toBeNull()
     expect(postSource.postRunSource).toHaveBeenCalledWith('p1')
   })

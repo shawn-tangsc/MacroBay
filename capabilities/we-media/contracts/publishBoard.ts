@@ -15,17 +15,16 @@ export const publishPostStates = [
 ] as const
 export type PublishPostState = (typeof publishPostStates)[number]
 
-/** 界面七态闭集：六态＋「不发」。任何读口对外只许出现这七个值。 */
+/** 界面可见态闭集：在编 / 在审 / 成稿 / 已发 + 归档态。任何读口对外只许出现这些值。 */
 export const publishBoardStates = [
-  'candidate', 'selected', 'drafting', 'reviewable', 'published', 'retrospected', 'not-published'
+  'candidate', 'selected', 'drafting', 'reviewable', 'ready', 'published', 'retrospected', 'not-published'
 ] as const
 export type PublishBoardState = (typeof publishBoardStates)[number]
 
 /**
  * 唯一出口：数据层状态 → 界面七态。
  *
- * `review` 与 `ready` 都投成 `reviewable`（同一态的两段：待审／已过审待发），
- * 页面靠行里的细节区分显示位置，而不是靠多一个态。
+ * `review` 投成 `reviewable`；`ready`（终审已过、待用户点发送）单独投成 `ready`（成稿）。
  */
 export function toBoardState(state: PublishPostState): PublishBoardState {
   switch (state) {
@@ -33,7 +32,8 @@ export function toBoardState(state: PublishPostState): PublishBoardState {
     case 'selected': return 'selected'
     case 'writing': return 'drafting'
     case 'review':
-    case 'ready': return 'reviewable'
+      return 'reviewable'
+    case 'ready': return 'ready'
     case 'published': return 'published'
     case 'postmortem': return 'retrospected'
     case 'expired':

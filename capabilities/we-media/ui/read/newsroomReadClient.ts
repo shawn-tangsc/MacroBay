@@ -1,7 +1,9 @@
 import type { PostBoardListResult } from '../../contracts/postBoardList'
 import type { PostRunSource } from '../../contracts/postRunSource'
+import type { SendPostResult } from '../../contracts/postSend'
 import type { CandidateBoardInput, CandidateBoardResult, CandidateDetailResult } from '../../contracts/candidate'
 import { createPostBoardListClient } from './postBoardClient'
+import { createPostSendClient } from './postSendClient'
 import { createPostRunSourceClient } from './postRunSourceClient'
 import { createCandidateClient } from './candidateClient'
 import { createPostGenDetailClient, type PostGenDetailClient } from './postGenDetailClient'
@@ -45,6 +47,8 @@ export type CandidateDirectStartResult = Readonly<{
 
 export type NewsroomReadClient = Readonly<{
   listBoard: () => Promise<PostBoardListResult>
+  /** §9.34 发送动作：按单发送（只对成稿行调用；两宿主共用）。 */
+  sendPost?: (postId: string) => Promise<SendPostResult>
   postDetail: (postId: string) => Promise<PostRunSource | null>
   listRuntime: () => Promise<NewsroomRuntimeRead>
   candidateBoard?: (input?: CandidateBoardInput) => Promise<CandidateBoardResult>
@@ -287,6 +291,7 @@ async function readWorkLog(host: NewsroomHallHost, language: 'zh-CN' | 'en-US'):
 
 export type NewsroomReadDeps = Readonly<{
   board?: Readonly<{ list: () => Promise<PostBoardListResult> }>
+  sender?: Readonly<{ send: (postId: string) => Promise<SendPostResult> }>
   postSource?: Readonly<{ postRunSource: (requestKey: string) => Promise<PostRunSource | null> }>
   candidates?: Readonly<{
     board: (input?: CandidateBoardInput) => Promise<CandidateBoardResult>
@@ -349,10 +354,12 @@ function subscribeHallEvents(handler: () => void): () => void {
 /** 新闻编辑部读口（可注入 fake 供用例/宿主）：板块列表、单帖详情、运行中的 postgen 单。 */
 export function createNewsroomReadClient(deps: NewsroomReadDeps = {}): NewsroomReadClient {
   const board = deps.board ?? createPostBoardListClient()
+  const sender = deps.sender ?? createPostSendClient()
   const postSource = deps.postSource ?? createPostRunSourceClient()
   const candidates = deps.candidates ?? createCandidateClient()
   return Object.freeze({
     listBoard: () => board.list(),
+    sendPost: (postId) => sender.send(postId),
     postDetail: (postId) => postSource.postRunSource(postId),
     listRuntime: async () => {
       const host = deps.hall ?? hostOf()

@@ -123,7 +123,7 @@ describe('最近工作记录执行者与班组一致（running 取当前棒）',
       }
     }
     const makeClient = (runningStepIndex: number): NewsroomReadClient => createNewsroomReadClient({
-      board: { list: async () => ({ state: 'available', rows: [], counts: { drafting: 0, published: 0 } }) },
+      board: { list: async () => ({ state: 'available', rows: [], counts: { drafting: 0, ready: 0, published: 0 } }) },
       postSource: { postRunSource: async () => null },
       candidates: { board: async () => emptyCandidate, detail: async () => ({ state: 'available', candidate: null }) },
       events: () => () => undefined,

@@ -34,7 +34,7 @@ export const newsroomText = {
       busy: 'BUSY · {n} 单在跑',
       idle: 'IDLE · 班组待命',
       runUnavailable: '运行状态读不到',
-      source: '发帖库 · {published} 已发 / {drafting} 在编',
+      source: '发帖库 · {drafting} 在编 / {ready} 成稿 / {published} 已发',
       sourceUnavailable: '发帖库 · 读不到'
     },
     postGeneration: {
@@ -75,6 +75,7 @@ export const newsroomText = {
         expiry: '{n} 条', sync: '新增 {n} 条、更新 {m} 条', sweep: '清出 {n} 条',
         reviseNew: '{title} 新版已出', revisePublished: '{title} 已发出',
         reviseFailed: '{title} 没发出去：{reason}',
+        draftReady: '{title} 成稿',
         outcomeSucceeded: '{title} 成功', outcomeFailed: '{title} 失败', outcomeRefused: '{title} 驳回'
       }
     },
@@ -239,7 +240,7 @@ export const newsroomText = {
         intakeNoteView: '观点落库前由巳蛇初读一次，判断能不能写、有效期多长；判不写的不入库，到期的移出候选池，避免库里无限积累。',
         accumulationTitle: '积累说明',
         accumulationBody: '素材和观点先在候选池里积累，不来一条就写一篇；由巳蛇从池里挑进在编订单。提供方可以是其他模块、其他 agent 的分析结论、申猴抓到的新闻，或用户给的文字、网上看到的图和博客链接。',
-        accumulationBack: '点在编订单或已发成帖，这里换回帖子详情。',
+        accumulationBack: '点在编订单或成稿与已发，这里换回帖子详情。',
         mediaImageTitle: '图片预览',
         mediaImageLabel: '图片',
         mediaImageEmpty: '图片未提供',
@@ -261,23 +262,29 @@ export const newsroomText = {
       empty: '当前没有 drafting 单'
     },
     published: {
-      title: '已发成帖',
-      sub: '按更新时间 · 新 → 旧',
-      meta: '{n} 篇 · 最新 {time}',
+      title: '成稿与已发',
+      sub: '成稿待发送 → 已发 · 新 → 旧',
+      meta: '成稿 {ready} · 已发 {published} · 最新 {time}',
       badge: '已发',
+      badgeReady: '成稿',
+      send: '发送',
+      sendFailed: '没发出去：通道没发出去',
+      sendNoChannel: '没发出去：没有启用的通道',
       words: '{n} 字',
       untitled: '（无标题）',
       daysep: '{year} 年 {month} 月 {day} 日',
-      empty: '还没有已发成帖'
+      empty: '还没有成稿或已发成帖'
     },
     detail: {
-      empty: '点选候选素材、候选观点、在编订单或已发成帖，查看详情',
+      empty: '点选候选素材、候选观点、在编订单或成稿/已发帖子，查看详情',
       kickerWriting: '在编订单 · drafting',
       kickerPublished: '已发成帖 · published',
+      kickerReady: '成稿 · ready',
       titleEmpty: '标题尚未写出',
       untitled: '（无标题）',
       chipWriting: 'drafting',
-      chipPublished: 'published',
+      chipPublished: '已发',
+      chipReady: '成稿',
       chipUpdated: '更新 {time}',
       chipId: 'id {id}',
       chipWords: '{n} 字',
@@ -331,7 +338,7 @@ export const newsroomText = {
       busy: 'BUSY · {n} running',
       idle: 'IDLE · crew standing by',
       runUnavailable: 'Run status unavailable',
-      source: 'Post library · {published} published / {drafting} drafting',
+      source: 'Post library · {drafting} drafting / {ready} ready / {published} published',
       sourceUnavailable: 'Post library · unavailable'
     },
     postGeneration: {
@@ -375,6 +382,7 @@ export const newsroomText = {
         expiry: '{n}', sync: '{n} added, {m} updated', sweep: '{n} removed',
         reviseNew: '{title} new version ready', revisePublished: '{title} published',
         reviseFailed: '{title} not sent: {reason}',
+        draftReady: '{title} ready',
         outcomeSucceeded: '{title} succeeded', outcomeFailed: '{title} failed', outcomeRefused: '{title} refused'
       }
     },
@@ -539,7 +547,7 @@ export const newsroomText = {
         intakeNoteView: 'Before an angle is stored, Snake reads it once to decide whether it can be written and for how long; items judged not writable are not stored, and expired items leave the candidate pool so the library does not grow without bound.',
         accumulationTitle: 'How the pool accumulates',
         accumulationBody: 'Material and angles accumulate in the candidate pool first, instead of writing a post for every incoming item; Snake picks from the pool into a drafting order. Providers can be other modules, another agent’s analysis, news gathered by Monkey, or text, images, and blog links provided by the user.',
-        accumulationBack: 'Select a drafting or published post to switch back to its details.',
+        accumulationBack: 'Select a drafting order or a ready/published post to switch back to its details.',
         mediaImageTitle: 'Image preview',
         mediaImageLabel: 'Image',
         mediaImageEmpty: 'No image provided',
@@ -561,23 +569,29 @@ export const newsroomText = {
       empty: 'No drafting posts right now'
     },
     published: {
-      title: 'Published',
-      sub: 'By update time · newest → oldest',
-      meta: '{n} posts · latest {time}',
+      title: 'Ready & published',
+      sub: 'Ready to send → Published · new to old',
+      meta: 'Ready {ready} · Published {published} · Latest {time}',
       badge: 'Published',
+      badgeReady: 'Ready',
+      send: 'Send',
+      sendFailed: 'Not sent: channel did not send',
+      sendNoChannel: 'Not sent: no enabled channel',
       words: '{n} chars',
       untitled: '(Untitled)',
       daysep: '{month}/{day}/{year}',
-      empty: 'No published posts yet'
+      empty: 'No ready or published posts yet'
     },
     detail: {
-      empty: 'Select a candidate material item, a candidate angle, a drafting post, or a published post to see details.',
+      empty: 'Select a candidate, a drafting order, or a ready/published post to see its detail.',
       kickerWriting: 'Drafting · drafting',
       kickerPublished: 'Published · published',
+      kickerReady: 'Ready · ready',
       titleEmpty: 'Title not written yet',
       untitled: '(Untitled)',
       chipWriting: 'drafting',
-      chipPublished: 'published',
+      chipPublished: 'Published',
+      chipReady: 'Ready',
       chipUpdated: 'Updated {time}',
       chipId: 'id {id}',
       chipWords: '{n} chars',

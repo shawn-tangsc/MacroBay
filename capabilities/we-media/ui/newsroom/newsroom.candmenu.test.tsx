@@ -51,7 +51,7 @@ function clientOf(input: Readonly<{
   const calls = input.candidateBoardCalls ?? { count: 0 }
   const boardCalls = input.boardCalls ?? { count: 0 }
   return {
-    listBoard: async () => { boardCalls.count += 1; return { state: 'available' as const, rows: [], counts: { drafting: 0, published: 0 } } },
+    listBoard: async () => { boardCalls.count += 1; return { state: 'available' as const, rows: [], counts: { drafting: 0, ready: 0, published: 0 } } },
     postDetail: async () => null,
     listRuntime: async () => ({ state: 'available' as const, orders: [] }),
     candidateBoard: async () => {

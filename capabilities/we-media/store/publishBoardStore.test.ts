@@ -160,7 +160,7 @@ describe('发帖看板存储', () => {
     store.appendVersion({ postId: 'post-1', version: 1, ...draftWithNothingToItsName })
 
     const [summary] = store.listPosts()
-    expect(summary!.boardState).toBe('reviewable')
+    expect(summary!.boardState).toBe('ready')
     expect(publishBoardStates).toContain(summary!.boardState)
     // 数据层原值仍在行里（内部用），但界面读的那一格是映射后的七态。
     expect(summary!.state).toBe('ready')

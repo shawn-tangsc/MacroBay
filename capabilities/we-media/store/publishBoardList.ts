@@ -17,21 +17,23 @@ function isoOf(value: unknown): string {
 function countsOf(database: DatabaseSync): PostBoardListCounts {
   const rows = database.prepare(
     `select state, count(*) as n from publish_post
-      where state in ('writing', 'published')
+      where state in ('writing', 'ready', 'published')
       group by state`
   ).all() as ReadonlyArray<Record<string, unknown>>
   let drafting = 0
+  let ready = 0
   let published = 0
   for (const row of rows) {
     const n = Number(row.n ?? 0)
     if (row.state === 'writing') drafting = n
+    if (row.state === 'ready') ready = n
     if (row.state === 'published') published = n
   }
-  return Object.freeze({ drafting, published })
+  return Object.freeze({ drafting, ready, published })
 }
 
 /**
- * 发帖两列只读查询（技术方案 §二·五 S1.1）：只读 `writing` / `published` 两态。
+ * 发帖两列只读查询（§9.34）：只读 `writing` / `ready` / `published` 三态。
  * 行按更新时间倒序；`counts` 用 SQL 计数（不是 rows.length）；不返回正文全文。
  */
 export function listPublishBoardPosts(database: DatabaseSync): PostBoardListData {
@@ -40,7 +42,7 @@ export function listPublishBoardPosts(database: DatabaseSync): PostBoardListData
             v.title, v.body_text, v.writer
        from publish_post p
        left join publish_post_version v on v.post_id = p.id and v.version = p.current_version
-      where p.state in ('writing', 'published')
+      where p.state in ('writing', 'ready', 'published')
       order by p.updated_at desc, p.created_at desc, p.id asc`
   ).all() as ReadonlyArray<Record<string, unknown>>
   const list: PostBoardListRow[] = rows.map((row) => {
@@ -49,7 +51,7 @@ export function listPublishBoardPosts(database: DatabaseSync): PostBoardListData
     const bodyText = String(row.body_text ?? '')
     const storedGroupName = optionalString(row.group_name)
     // 旧在编行 group_name 为空：按 postId 回退解析（只服务在编标题占位；已发旧行不新增群名 chip）。
-    const groupName = storedGroupName ?? (boardState === 'drafting' ? groupNameOfPostId(String(row.id)) : undefined)
+    const groupName = storedGroupName ?? ((boardState === 'drafting' || boardState === 'ready') ? groupNameOfPostId(String(row.id)) : undefined)
     const writerName = writerDisplayName(row.writer)
     return Object.freeze({
       postId: String(row.id),

@@ -19,7 +19,7 @@ function seeded() {
 }
 
 describe('发帖两列只读列表', () => {
-  it('只返回 writing / published，按更新时间倒序，字段与状态投影正确', () => {
+  it('只返回 writing / ready / published，按更新时间倒序，字段与状态投影正确', () => {
     const { store } = seeded()
     store.createPost({ id: 'p-draft', originKind: 'reader', state: 'writing', now: 100 })
     store.createPost({ id: 'p-news', originKind: 'news', originRef: 'news-1', state: 'published', groupName: '发稿·13:44', now: 300 })
@@ -33,10 +33,11 @@ describe('发帖两列只读列表', () => {
     store.createPost({ id: 'p-rejected', originKind: 'reader', state: 'rejected', now: 600 })
 
     const data = store.listBoardPosts()
-    expect(data.rows.map((row) => row.postId)).toEqual(['p-news', 'p-draft'])
-    expect(data.counts).toEqual({ drafting: 1, published: 1 })
+    expect(data.rows.map((row) => row.postId)).toEqual(['p-ready', 'p-news', 'p-draft'])
+    expect(data.counts).toEqual({ drafting: 1, ready: 1, published: 1 })
 
-    expect(data.rows[0]).toEqual({
+    expect(data.rows[0]).toMatchObject({ postId: 'p-ready', boardState: 'ready', title: '', bodyChars: 0 })
+    expect(data.rows[1]).toEqual({
       postId: 'p-news',
       boardState: 'published',
       title: '标题一行',
@@ -46,9 +47,9 @@ describe('发帖两列只读列表', () => {
       updatedAt: new Date(400).toISOString(),
       createdAt: new Date(300).toISOString()
     })
-    expect('bodyText' in data.rows[0]!).toBe(false)
+    expect('bodyText' in data.rows[1]!).toBe(false)
 
-    expect(data.rows[1]).toEqual({
+    expect(data.rows[2]).toEqual({
       postId: 'p-draft',
       boardState: 'drafting',
       title: '',
@@ -56,8 +57,8 @@ describe('发帖两列只读列表', () => {
       updatedAt: new Date(100).toISOString(),
       createdAt: new Date(100).toISOString()
     })
-    expect('groupName' in data.rows[1]!).toBe(false)
-    expect('writerName' in data.rows[1]!).toBe(false)
+    expect('groupName' in data.rows[2]!).toBe(false)
+    expect('writerName' in data.rows[2]!).toBe(false)
   })
 
   it('旧在编行 group_name 为空时按 postId 回退解析群名；已发旧行不因回退新增群名', () => {
@@ -79,7 +80,7 @@ describe('发帖两列只读列表', () => {
     const { store } = seeded()
     store.openPost({ id: 'post-opened', at: 2_000 })
     const data = store.listBoardPosts()
-    expect(data.counts).toEqual({ drafting: 1, published: 0 })
+    expect(data.counts).toEqual({ drafting: 1, ready: 0, published: 0 })
     expect(data.rows).toHaveLength(1)
     expect(data.rows[0]).toMatchObject({
       postId: 'post-opened',

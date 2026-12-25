@@ -85,7 +85,7 @@ function sourceOf(rowValue: PostBoardListRow, options: Readonly<{
   groupName?: string
   updatedAt?: string
 }> = {}): PostRunSource {
-  const state = rowValue.boardState === 'published' ? 'published' : 'writing'
+  const state = rowValue.boardState === 'published' ? 'published' : rowValue.boardState === 'ready' ? 'ready' : 'writing'
   const bodyText = options.bodyText ?? ''
   const post = {
     postId: rowValue.postId,
@@ -111,7 +111,7 @@ function sourceOf(rowValue: PostBoardListRow, options: Readonly<{
 
 function clientOf(input: Readonly<{
   rows?: readonly PostBoardListRow[]
-  counts?: { drafting: number; published: number }
+  counts?: { drafting: number; ready: number; published: number }
   runtime?: NewsroomRuntimeRead | (() => Promise<NewsroomRuntimeRead>)
   details?: ReadonlyMap<string, PostRunSource | null | 'throw'>
   board?: () => Promise<PostBoardListResult>
@@ -120,6 +120,7 @@ function clientOf(input: Readonly<{
   subscribeEvents?: NewsroomReadClient['subscribeEvents']
   listWorkLogs?: NewsroomReadClient['listWorkLogs']
   postGenDetail?: PostGenDetailClient
+  sendPost?: NewsroomReadClient['sendPost']
 }>): NewsroomReadClient {
   const rows = input.rows ?? []
   const runtimeSource = input.runtime
@@ -129,6 +130,7 @@ function clientOf(input: Readonly<{
       ? input.board()
       : { state: 'available', rows, counts: input.counts ?? {
         drafting: rows.filter((entry) => entry.boardState === 'drafting').length,
+        ready: rows.filter((entry) => entry.boardState === 'ready').length,
         published: rows.filter((entry) => entry.boardState === 'published').length
       } },
     postDetail: async (postId) => {
@@ -153,7 +155,8 @@ function clientOf(input: Readonly<{
     ...(input.candidateDetail === undefined ? {} : { candidateDetail: input.candidateDetail }),
     ...(input.subscribeEvents === undefined ? {} : { subscribeEvents: input.subscribeEvents }),
     ...(input.listWorkLogs === undefined ? {} : { listWorkLogs: input.listWorkLogs }),
-    ...(input.postGenDetail === undefined ? {} : { postGenDetail: input.postGenDetail })
+    ...(input.postGenDetail === undefined ? {} : { postGenDetail: input.postGenDetail }),
+    ...(input.sendPost === undefined ? {} : { sendPost: input.sendPost })
   }
 }
 
@@ -228,11 +231,11 @@ describe('巳蛇 · 新闻编辑部实时刷新（殿事件 + 焦点/可见性�
       board: async () => {
         boardCalls += 1
         return boardCalls === 1
-          ? { state: 'available', rows: [], counts: { drafting: 0, published: 0 } }
+          ? { state: 'available', rows: [], counts: { drafting: 0, ready: 0, published: 0 } }
           : {
               state: 'available',
               rows: [row({ postId: 'postgen:run-live', boardState: 'drafting', title: '', bodyChars: 0 })],
-              counts: { drafting: 1, published: 0 }
+              counts: { drafting: 1, ready: 0, published: 0 }
             }
       },
       candidateBoard: async () => { candidateCalls += 1; return { state: 'available', board: emptyBoard } },
@@ -272,7 +275,7 @@ describe('巳蛇 · 新闻编辑部实时刷新（殿事件 + 焦点/可见性�
     let offCalls = 0
     const client = liveClient({
       runtime: async () => { runtimeCalls += 1; return { state: 'available', orders: [] } },
-      board: async () => { boardCalls += 1; return { state: 'available', rows: [], counts: { drafting: 0, published: 0 } } },
+      board: async () => { boardCalls += 1; return { state: 'available', rows: [], counts: { drafting: 0, ready: 0, published: 0 } } },
       subscribeEvents: (handler) => { emit = handler; return () => { offCalls += 1; emit = undefined } }
     })
     const screen = (active: boolean) => createElement(PageActivationProvider, {
@@ -372,6 +375,7 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
     const client: NewsroomReadClient = {
       listBoard: async () => ({ state: 'available', rows, counts: {
         drafting: rows.filter((entry) => entry.boardState === 'drafting').length,
+        ready: rows.filter((entry) => entry.boardState === 'ready').length,
         published: rows.filter((entry) => entry.boardState === 'published').length
       } }),
       postDetail: async (postId) => {
@@ -418,7 +422,7 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(250) })
     await settle()
     expect(el2.querySelector('#detail .cand-detail')).toBeNull()
-    expect(el2.textContent ?? '').toContain('点选候选素材、候选观点、在编订单或已发成帖，查看详情')
+    expect(el2.textContent ?? '').toContain('点选候选素材、候选观点、在编订单或成稿/已发帖子，查看详情')
   })
 
   it('真实池从空到有候选（real empty → real）→ 显示真实卡，无示例残留', async () => {
@@ -438,7 +442,7 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
     expect(el.querySelector('#matPool .cand .cand-text')?.textContent).toBe('候选 cand-real')
     expect(el.querySelector('#matPool .state-view[data-state="empty"]')).toBeNull()
     expect(el.querySelector('#detail .cand-detail')).toBeNull()
-    expect(el.textContent ?? '').toContain('点选候选素材、候选观点、在编订单或已发成帖，查看详情')
+    expect(el.textContent ?? '').toContain('点选候选素材、候选观点、在编订单或成稿/已发帖子，查看详情')
   })
 
   it('池读不到时静默保留已有列表与选中详情，不把池整块换成错误态', async () => {
@@ -501,7 +505,7 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
     act(() => { resolveDetail?.({ state: 'available', candidate: detailOf(cand('cand-slow')) }) })
     await settle()
     expect(el.querySelector('#detail .cand-detail')).toBeNull()
-    expect(el.textContent ?? '').toContain('点选候选素材、候选观点、在编订单或已发成帖，查看详情')
+    expect(el.textContent ?? '').toContain('点选候选素材、候选观点、在编订单或成稿/已发帖子，查看详情')
   })
 
   it('新候选入池排到首位后，仍在池的选中项保持且详情编号同步为卡片当前编号', async () => {
@@ -595,7 +599,7 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
     const client: NewsroomReadClient = {
       listBoard: async () => {
         if (pending) await waitGate
-        return { state: 'available', rows: [pub, draft], counts: { drafting: 1, published: 1 } }
+        return { state: 'available', rows: [pub, draft], counts: { drafting: 1, ready: 0, published: 1 } }
       },
       postDetail: async (postId) => postId === pub.postId ? sourceOf(pub, { bodyText: '已发正文' }) : postId === draft.postId ? sourceOf(draft, { bodyText: '在编正文' }) : null,
       listRuntime: async () => {
@@ -675,7 +679,7 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
       listBoard: async () => {
         calls += 1
         if (pending) await waitGate
-        return { state: 'available', rows: [publishedA], counts: { drafting: 0, published: 1 } }
+        return { state: 'available', rows: [publishedA], counts: { drafting: 0, ready: 0, published: 1 } }
       },
       listRuntime: async () => {
         if (pending) await waitGate
@@ -708,7 +712,7 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
         boardCalls += 1
         if (boardCalls === 1) return { state: 'unavailable', reasonCode: 'post-board-list-unavailable' }
         await waitGate
-        return { state: 'available', rows: [publishedA], counts: { drafting: 0, published: 1 } }
+        return { state: 'available', rows: [publishedA], counts: { drafting: 0, ready: 0, published: 1 } }
       },
       postDetail: async () => sourceOf(publishedA, { bodyText: '已发正文' }),
       listRuntime: async () => ({ state: 'available', orders: [] }),
@@ -747,7 +751,7 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
     const client: NewsroomReadClient = {
       listBoard: async () => failBoard
         ? { state: 'unavailable', reasonCode: 'post-board-list-unavailable' }
-        : { state: 'available', rows: [publishedA], counts: { drafting: 0, published: 1 } },
+        : { state: 'available', rows: [publishedA], counts: { drafting: 0, ready: 0, published: 1 } },
       postDetail: async () => sourceOf(publishedA, { bodyText: '已发正文' }),
       listRuntime: async () => ({ state: 'available', orders: [] }),
       candidateBoard: async (input) => failPool
@@ -820,7 +824,7 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
       active -= 1
     }
     const client: NewsroomReadClient = {
-      listBoard: async () => { boardCalls += 1; await enter(); return { state: 'available', rows: [publishedA], counts: { drafting: 0, published: 1 } } },
+      listBoard: async () => { boardCalls += 1; await enter(); return { state: 'available', rows: [publishedA], counts: { drafting: 0, ready: 0, published: 1 } } },
       postDetail: async () => sourceOf(publishedA, { bodyText: '已发正文' }),
       listRuntime: async () => { await enter(); return { state: 'available', orders: [] } },
       candidateBoard: async () => { await enter(); return { state: 'available', board: { pools: { material: { items: [], counts: { writable: 0, total: 0 } }, view: { items: [], counts: { writable: 0, total: 0 } } }, gateStrip: [], recentDecision: null } } },
@@ -858,7 +862,7 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
     let holdDetail = false
     const waitGate = new Promise<void>((resolve) => { gate = resolve })
     const client: NewsroomReadClient = {
-      listBoard: async () => ({ state: 'available', rows, counts: { drafting: 0, published: 1 } }),
+      listBoard: async () => ({ state: 'available', rows, counts: { drafting: 0, ready: 0, published: 1 } }),
       postDetail: async (postId) => {
         detailCalls += 1
         if (holdDetail) await waitGate
@@ -899,7 +903,7 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
     let rows: PostBoardListRow[] = [publishedA]
     let emit: (() => void) | undefined
     const client: NewsroomReadClient = {
-      listBoard: async () => ({ state: 'available', rows, counts: { drafting: 0, published: 1 } }),
+      listBoard: async () => ({ state: 'available', rows, counts: { drafting: 0, ready: 0, published: 1 } }),
       postDetail: async (postId) => {
         if (failDetail) throw new Error('detail down')
         const rowValue = rows.find((entry) => entry.postId === postId) ?? publishedA
@@ -944,7 +948,7 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
       active -= 1
     }
     const client: NewsroomReadClient = {
-      listBoard: async () => { boardCalls += 1; await enter(); return { state: 'available', rows: [publishedA], counts: { drafting: 0, published: 1 } } },
+      listBoard: async () => { boardCalls += 1; await enter(); return { state: 'available', rows: [publishedA], counts: { drafting: 0, ready: 0, published: 1 } } },
       postDetail: async () => sourceOf(publishedA, { bodyText: '已发正文' }),
       listRuntime: async () => { await enter(); return { state: 'available', orders: [] } },
       candidateBoard: async () => { candidateCalls += 1; await enter(); return boardOf([cand('cand-hold')]) },
@@ -1075,7 +1079,7 @@ describe('巳蛇 · 最近工作记录面板（真实 agentHall 数据）', () =
       rows: [],
       board: async () => {
         boardCalls += 1
-        return { state: 'available' as const, rows: [], counts: { drafting: 0, published: 0 } }
+        return { state: 'available' as const, rows: [], counts: { drafting: 0, ready: 0, published: 0 } }
       },
       runtime: async () => {
         runtimeCalls += 1
@@ -1391,7 +1395,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelectorAll('.top .pill')).toHaveLength(2)
     expect(el.querySelector('.brand h1')?.textContent).toContain('巳蛇 · 新闻编辑部')
     expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('IDLE · 班组待命')
-    expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('发帖库 · 2 已发 / 2 在编')
+    expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('发帖库 · 2 在编 / 0 成稿 / 2 已发')
     expect(el.querySelector('.top .pills')?.textContent ?? '').not.toMatch(/\d{2}:\d{2}:\d{2}/)
 
     expect(el.querySelectorAll('#writingGrid .hot-card')).toHaveLength(2)
@@ -1460,9 +1464,9 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
 
     // 没有已发：不自动选中，显示点选提示。
     expect(el.querySelector('#detail .state-view')?.getAttribute('data-state')).toBe('empty')
-    expect(el.querySelector('#detail .state-view')?.textContent ?? '').toContain('点选候选素材、候选观点、在编订单或已发成帖，查看详情')
+    expect(el.querySelector('#detail .state-view')?.textContent ?? '').toContain('点选候选素材、候选观点、在编订单或成稿/已发帖子，查看详情')
     expect(el.querySelector('#pubList .state-view')?.getAttribute('data-state')).toBe('empty')
-    expect(el.querySelector('#pubList')?.textContent ?? '').toContain('还没有已发成帖')
+    expect(el.querySelector('#pubList')?.textContent ?? '').toContain('还没有成稿或已发成帖')
 
     const cards = Array.from(el.querySelectorAll('#writingGrid .hot-card')) as HTMLButtonElement[]
     act(() => { cards[0]!.click() })
@@ -1583,7 +1587,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     let boardCalls = 0
     const board = vi.fn(async () => {
       boardCalls += 1
-      return { state: 'available' as const, rows: [publishedA], counts: { drafting: 0, published: 1 } }
+      return { state: 'available' as const, rows: [publishedA], counts: { drafting: 0, ready: 0, published: 1 } }
     })
     const runtime = vi.fn(async () => {
       runtimeCalls += 1
@@ -1790,7 +1794,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
         boardCalls += 1
         return boardCalls === 1
           ? { state: 'unavailable', reasonCode: 'post-board-list-unavailable' }
-          : { state: 'available', rows, counts: { drafting: 0, published: 1 } }
+          : { state: 'available', rows, counts: { drafting: 0, ready: 0, published: 1 } }
       },
       postDetail: async () => {
         detailCalls += 1
@@ -1821,7 +1825,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     act(() => { detailRetry.click() })
     await settle()
     expect(el.querySelector('#detail pre')?.textContent).toBe('已发正文')
-    expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('发帖库 · 1 已发 / 0 在编')
+    expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('发帖库 · 0 在编 / 0 成稿 / 1 已发')
   })
 
   it('无运行单静止：无 3.6s 步进与时钟；15 秒内无变化；卸载后无残留', async () => {
@@ -1991,5 +1995,95 @@ describe('在编标题未产出时显示群名称（界面口径）', () => {
     act(() => { (el.querySelector('#writingGrid .hot-card') as HTMLButtonElement).click() })
     await settle()
     expect(el.querySelector('#detail h3')?.textContent).toBe(hotGroup)
+  })
+})
+
+
+describe('§9.34 成稿与已发：列表/详情/发送按钮', () => {
+  it('成稿行有发送、已发行无按钮；详情成稿无发送；点发送成功变已发并重排/计数更新', async () => {
+    const readyRow = row({ postId: 'post-ready-ui', boardState: 'ready', title: '成稿标题', bodyChars: 220, updatedAt: '2026-12-22T14:00:00.000Z', createdAt: '2026-12-22T13:00:00.000Z' })
+    const pubRow = row({ postId: 'post-pub-ui', boardState: 'published', title: '已发标题', bodyChars: 100, updatedAt: '2026-12-22T12:00:00.000Z', createdAt: '2026-12-22T11:00:00.000Z' })
+    const rows: PostBoardListRow[] = [readyRow, pubRow]
+    const details = new Map<string, PostRunSource>([
+      [readyRow.postId, sourceOf(readyRow, { bodyText: '成稿正文' })],
+      [pubRow.postId, sourceOf(pubRow, { bodyText: '已发正文' })]
+    ])
+    const calls: string[] = []
+    let resolveSend!: (value: unknown) => void
+    const client = clientOf({
+      rows, details,
+      sendPost: async (postId) => { calls.push(postId); return await new Promise((resolve) => { resolveSend = resolve as never }) as never }
+    })
+    const el = renderPage(client)
+    await settle()
+    // 成稿与已发混排；默认选中最新成稿；成稿金色 chip + 发送，已发无按钮。
+    const items = [...el.querySelectorAll('#pubList .news-item')]
+    expect(items).toHaveLength(2)
+    expect(items[0]!.querySelector('.badge-pol.ready')?.textContent).toBe('成稿')
+    expect(items[0]!.querySelector('.news-send')?.textContent).toBe('发送')
+    expect(items[1]!.querySelector('.news-send')).toBeNull()
+    expect(el.querySelector('#pubList .news-item.active .ttl')?.textContent).toBe('成稿标题')
+    expect(el.querySelector('#detail .kicker')?.textContent).toBe('成稿 · ready')
+    expect(el.querySelector('#detail .detail-chips .chip.ready')?.textContent).toBe('成稿')
+    expect(el.querySelector('#detail .news-send')).toBeNull()
+    expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('发帖库 · 0 在编 / 1 成稿 / 1 已发')
+    const sendButton = items[0]!.querySelector('.news-send') as HTMLButtonElement
+    act(() => { sendButton.click() })
+    expect(calls).toEqual(['post-ready-ui'])
+    expect(sendButton.disabled).toBe(true)
+    expect(sendButton.getAttribute('aria-busy')).toBe('true')
+    expect(sendButton.querySelector('.loading-spinner, .loading-state')).not.toBeNull()
+    act(() => { sendButton.click() })
+    expect(calls).toHaveLength(1)
+
+    const updated = row({ postId: 'post-ready-ui', boardState: 'published', title: '成稿标题', bodyChars: 220, updatedAt: '2026-12-22T15:00:00.000Z', createdAt: '2026-12-22T13:00:00.000Z' })
+    rows.splice(0, rows.length, updated, pubRow)
+    details.set(readyRow.postId, sourceOf(updated, { bodyText: '成稿正文' }))
+    act(() => { resolveSend({ ok: true, state: 'published', status: 'sent' }) })
+    await settle()
+    const after = [...el.querySelectorAll('#pubList .news-item')]
+    expect(after[0]!.querySelector('.badge-pol.published')?.textContent).toBe('已发')
+    expect(after[0]!.querySelector('.news-send')).toBeNull()
+    expect(el.querySelector('#detail .kicker')?.textContent).toBe('已发成帖 · published')
+    expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('发帖库 · 0 在编 / 0 成稿 / 2 已发')
+  })
+
+  it('发送失败/无通道：保持成稿、按钮恢复、行内一行 role=status 错误，再点可重试', async () => {
+    const readyRow = row({ postId: 'post-send-fail-ui', boardState: 'ready', title: '失败重试标题', bodyChars: 220, updatedAt: '2026-12-22T14:00:00.000Z' })
+    const details = new Map<string, PostRunSource>([[readyRow.postId, sourceOf(readyRow, { bodyText: '正文' })]])
+    let fail = true
+    const calls: string[] = []
+    const client = clientOf({
+      rows: [readyRow], details,
+      sendPost: async (postId) => {
+        calls.push(postId)
+        return fail
+          ? ({ ok: false, code: 'no-channel', state: 'ready', status: 'no-channel' } as never)
+          : ({ ok: true, state: 'published', status: 'sent' } as never)
+      }
+    })
+    const el = renderPage(client)
+    await settle()
+    const button = el.querySelector('#pubList .news-send') as HTMLButtonElement
+    act(() => { button.click() })
+    await settle()
+    expect(calls).toEqual(['post-send-fail-ui'])
+    expect(el.querySelector('#pubList .badge-pol.ready')?.textContent).toBe('成稿')
+    expect(el.querySelector('#pubList .news-send-error')?.getAttribute('role')).toBe('status')
+    expect(el.querySelector('#pubList .news-send-error')?.textContent).toBe('没发出去：没有启用的通道')
+    expect((el.querySelector('#pubList .news-send') as HTMLButtonElement).disabled).toBe(false)
+    fail = false
+    act(() => { (el.querySelector('#pubList .news-send') as HTMLButtonElement).click() })
+    await settle()
+    expect(calls).toEqual(['post-send-fail-ui', 'post-send-fail-ui'])
+  })
+
+  it('详情无发送按钮（殿/整页同组件）；帖子详情已发 chip 文案为「已发」', async () => {
+    const pubRow = row({ postId: 'post-pub-only', boardState: 'published', title: '已发标题', bodyChars: 10, updatedAt: '2026-12-22T12:00:00.000Z' })
+    const details = new Map<string, PostRunSource>([[pubRow.postId, sourceOf(pubRow, { bodyText: '已发正文' })]])
+    const el = renderPage(clientOf({ rows: [pubRow], details }))
+    await settle()
+    expect(el.querySelector('#detail .detail-chips .chip')?.textContent).toBe('已发')
+    expect(el.querySelector('#detail .news-send')).toBeNull()
   })
 })
