@@ -122,7 +122,13 @@ export const bloggerGrowthThresholds = Object.freeze({
   maxBaselineSlackMs: 10 * 60 * 1000,
   maxAttempts: 3,
   jobIntervalMs: 5 * 60 * 1000,
-  excerptMaxChars: 80
+  /** 通知摘要上限：按通知语言各自计 Unicode 码点（产品 16e0bb0 终审）。 */
+  excerptMaxCharsByLanguage: Object.freeze({
+    'zh-CN': 60,
+    'en-US': 120
+  }),
+  /** we-media 读口现算的可选摘要上限（同一取法）。 */
+  weMediaExcerptMaxChars: 80
 })
 
 /** 判定时年龄 → 所属档（[0,30m)/[30m,60m)/[60m,120m)/[120m,240m)/[240m,360m]，6h 整点仍判）。 */

@@ -157,11 +157,11 @@ describe('博主帖高增速提醒判定与手机通道', () => {
       .toEqual((flaky.submit.mock.calls[0]![0] as NotificationSubmitRequest).actions)
   })
 
-  it('手机成句含摘要与空行；重试复用同一摘要与同一动作不重算；旧 pending 无 actions_json 重试传 []', async () => {
+  it('手机成句取首段摘要与空行；两语各按 60/120 截断；重试复用同一摘要与同一动作不重算；旧 pending 无 actions_json 重试传 []', async () => {
     const store = createBloggerMetricsStore(':memory:')
     store.recordObservation(observation('2026-12-25T06:10:00.000Z', 0))
     store.recordObservation(observation('2026-12-25T06:20:00.000Z', 1_000))
-    const rawText = 'EmberCN says the   new   ETF approval clears the way for options on spot ETH.'
+    const rawText = 'EmberCN says the   new   ETF approval clears the way.\n\nSecond paragraph must not appear.'
     const withRaw = sources(store, {
       now: '2026-12-25T06:30:00.000Z',
       rawPost: { text: rawText, textState: 'available', url: 'https://x.com/EmberCN/status/100' }
@@ -169,9 +169,12 @@ describe('博主帖高增速提醒判定与手机通道', () => {
     await runBloggerHighGrowth(withRaw.deps)
     const request = withRaw.submit.mock.calls[0]![0] as NotificationSubmitRequest
     expect(request.rendered?.['zh-CN']?.body).toBe(
-      '@EmberCN 的帖子浏览增速约 6,000 次/小时\n\nEmberCN says the new ETF approval clears the way for options on spot ETH.'
+      '@EmberCN 的帖子浏览增速约 6,000 次/小时\n\nEmberCN says the new ETF approval clears the way.'
     )
-    expect(request.rendered?.['en-US']?.body).toContain('\n\nEmberCN says the new ETF approval')
+    expect(request.rendered?.['en-US']?.body).toBe(
+      "@EmberCN's post is gaining about 6,000 views per hour\n\nEmberCN says the new ETF approval clears the way."
+    )
+    expect(request.rendered?.['zh-CN']?.body).not.toContain('Second paragraph')
     expect(request.rendered?.['zh-CN']?.body).not.toContain('https://x.com')
     expect(request.actions).toHaveLength(1)
 
@@ -190,6 +193,74 @@ describe('博主帖高增速提醒判定与手机通道', () => {
     const legacyRequest = legacySources.submit.mock.calls[0]![0] as NotificationSubmitRequest
     expect(legacyRequest.rendered).toEqual(legacyRendered)
     expect(legacyRequest.actions).toEqual([])
+  })
+
+  it('同一段原帖正文：zh 摘要截到 60 码点含省略号，en 保留到 120 码点', async () => {
+    const store = createBloggerMetricsStore(':memory:')
+    store.recordObservation(observation('2026-12-25T06:10:00.000Z', 0))
+    store.recordObservation(observation('2026-12-25T06:20:00.000Z', 1_000))
+    const rawText = `${'长'.repeat(70)}\n\n第二段不出现`
+    const withRaw = sources(store, {
+      now: '2026-12-25T06:30:00.000Z',
+      rawPost: { text: rawText, textState: 'available', url: 'https://x.com/EmberCN/status/100' }
+    })
+    await runBloggerHighGrowth(withRaw.deps)
+    const request = withRaw.submit.mock.calls[0]![0] as NotificationSubmitRequest
+    const zhExcerpt = request.rendered?.['zh-CN']?.body.split('\n\n')[1]
+    const enExcerpt = request.rendered?.['en-US']?.body.split('\n\n')[1]
+    expect(Array.from(zhExcerpt ?? '')).toHaveLength(60)
+    expect(zhExcerpt?.endsWith('…')).toBe(true)
+    expect(enExcerpt).toBe('长'.repeat(70))
+    expect(request.rendered?.['zh-CN']?.body).not.toContain('第二段')
+  })
+
+  it('actions_json 形状非法（单形/混合/多于一个）整体回落 [] 并 warn，通知仍按原句发出', async () => {
+    const validAction = {
+      id: 'open-blogger-post',
+      kind: 'open-external',
+      url: 'https://x.com/EmberCN/status/100',
+      labelRef: {
+        scope: 'product',
+        productId: 'market-intelligence',
+        key: 'notification.action.market-intelligence.open-blogger-post'
+      }
+    }
+    const cases: readonly unknown[] = [
+      [{ id: 'open-blogger-post', kind: 'open-external', url: 'http://x.com/a', labelRef: validAction.labelRef }],
+      [{ id: 'missing-url', kind: 'open-external', labelRef: validAction.labelRef }],
+      [{ ...validAction, labelRef: { ...validAction.labelRef, productId: 'other-product' } }],
+      [{ ...validAction, extra: true }],
+      [validAction, validAction],
+      [validAction, { id: 'other', kind: 'open' }]
+    ]
+    for (const actionsJson of cases) {
+      const store = createBloggerMetricsStore(':memory:')
+      store.recordObservation(observation('2026-12-25T06:10:00.000Z', 0))
+      store.recordObservation(observation('2026-12-25T06:20:00.000Z', 1_000))
+      const rendered = {
+        'zh-CN': { title: 'T', body: '冻结的句子', reason: '理由', reasonKind: 'internal' as const },
+        'en-US': { title: 'T', body: 'Frozen body', reason: 'Reason', reasonKind: 'internal' as const }
+      }
+      store.claimGrowthPush({
+        postKey: 'x-post:100', channel: 'phone', state: 'pending',
+        speedPerHour: 6_000, ageBand: '30-60m', thresholdPerHour: 4_000,
+        t0ObservedAt: '2026-12-25T06:10:00.000Z', t1ObservedAt: '2026-12-25T06:20:00.000Z',
+        renderedJson: JSON.stringify(rendered), actionsJson: JSON.stringify(actionsJson),
+        now: '2026-12-25T06:20:00.000Z'
+      })
+      const retry = sources(store, { now: '2026-12-25T06:30:00.000Z' })
+      const result = await runBloggerHighGrowth(retry.deps)
+      expect(result, JSON.stringify(actionsJson)).toMatchObject({ phoneSent: 1, phoneFailed: 0 })
+      const request = retry.submit.mock.calls[0]![0] as NotificationSubmitRequest
+      expect(request.actions, JSON.stringify(actionsJson)).toEqual([])
+      expect(request.rendered).toEqual(rendered)
+      expect(retry.deps.log).toHaveBeenCalledWith(
+        'warn',
+        'Blogger high-growth actions_json malformed',
+        expect.objectContaining({ postKey: 'x-post:100', reason: 'invalid-action-shape' })
+      )
+      expect(store.growthPushOf('x-post:100', 'phone')?.state).toBe('sent')
+    }
   })
 
   it('pending 手机行超过 6h 置 failed(expired-6h) 不补推', async () => {

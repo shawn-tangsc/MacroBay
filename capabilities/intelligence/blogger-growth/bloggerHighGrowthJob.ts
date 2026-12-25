@@ -11,15 +11,19 @@ import {
   bloggerMetricsPolicy,
   computeBloggerPushSpeed
 } from '../contracts/bloggerMetrics'
-import { INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../contracts/intelligenceIdentity'
+import {
+  INTELLIGENCE_NOTIFICATION_EVENT_IDS,
+  INTELLIGENCE_PRODUCT_ID,
+  OPEN_BLOGGER_POST_ACTION_KEY
+} from '../contracts/intelligenceIdentity'
 import type {
   BloggerGrowthPushRow,
   BloggerMetricsStore
 } from '../store/bloggerMetricsStore'
 import {
   bloggerHighGrowthActions,
-  bloggerHighGrowthRendered,
-  bloggerPostExcerptOf
+  bloggerHighGrowthExcerptsOf,
+  bloggerHighGrowthRendered
 } from './bloggerHighGrowthCopy'
 
 export type BloggerHighGrowthLog = (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) => void
@@ -116,12 +120,42 @@ async function submitPhone(
   }
 }
 
+function isOpenBloggerPostAction(value: unknown): value is NotificationAction {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const action = value as Record<string, unknown>
+  if (Object.keys(action).some((key) => !['id', 'kind', 'url', 'labelRef'].includes(key))) return false
+  if (action.id !== 'open-blogger-post' || action.kind !== 'open-external') return false
+  if (typeof action.url !== 'string' || action.url.trim() === '') return false
+  try {
+    const parsed = new URL(action.url)
+    if (parsed.protocol !== 'https:' || parsed.hostname === '') return false
+  } catch {
+    return false
+  }
+  const ref = action.labelRef
+  if (ref === null || typeof ref !== 'object' || Array.isArray(ref)) return false
+  const labelRef = ref as Record<string, unknown>
+  return labelRef.scope === 'product'
+    && labelRef.productId === INTELLIGENCE_PRODUCT_ID
+    && labelRef.key === OPEN_BLOGGER_POST_ACTION_KEY
+    && labelRef.params === undefined
+}
+
+/**
+ * 账本里的 `actions_json` 只由本能力写入（无动作 `[]` 或一个合法 open-external）；
+ * 非数组、条目形状不合法、多于一个动作、URL 非 https 等一律整体回落 `[]` 并 warn，
+ * 仍按原句/摘要发出，不让畸形条目导致平台拒收整条提醒。
+ */
 function parseActionsJson(raw: string | undefined, log: (message: string, fields: Readonly<Record<string, unknown>>) => void, postKey: string): readonly NotificationAction[] {
   if (raw === undefined) return []
   try {
     const parsed = JSON.parse(raw) as unknown
     if (!Array.isArray(parsed)) {
       log('Blogger high-growth actions_json malformed', { postKey, reason: 'not-array' })
+      return []
+    }
+    if (parsed.length > 1 || parsed.some((entry) => !isOpenBloggerPostAction(entry))) {
+      log('Blogger high-growth actions_json malformed', { postKey, reason: 'invalid-action-shape', count: parsed.length })
       return []
     }
     return parsed as NotificationAction[]
@@ -235,14 +269,14 @@ export async function runBloggerHighGrowth(sources: BloggerHighGrowthSources): P
         continue
       }
       const raw = sources.readRawBloggerPost?.(latest.postId)
-      const excerpt = raw !== undefined && raw.textState === 'available' ? bloggerPostExcerptOf(raw.text) : undefined
+      const excerpts = raw !== undefined && raw.textState === 'available' ? bloggerHighGrowthExcerptsOf(raw.text) : undefined
       if (raw !== undefined && raw.url !== latest.url) {
         log('warn', 'Blogger high-growth raw/latest url mismatch', {
           postKey: latest.postKey, rawUrl: raw.url, latestUrl: latest.url
         })
       }
       const actions = bloggerHighGrowthActions(raw?.url ?? latest.url)
-      const rendered = bloggerHighGrowthRendered(latest.handle, speed.speedPerHour, excerpt)
+      const rendered = bloggerHighGrowthRendered(latest.handle, speed.speedPerHour, excerpts)
       const claimed = store.claimGrowthPush({
         postKey: latest.postKey, channel, state: 'pending',
         speedPerHour: speed.speedPerHour, ageBand: band.ageBand, thresholdPerHour: band[channel],

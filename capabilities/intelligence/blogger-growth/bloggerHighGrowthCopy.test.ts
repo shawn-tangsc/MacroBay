@@ -8,7 +8,9 @@ import { createNotificationDelivery } from '@platform/notifications/runtime/noti
 
 import {
   bloggerHighGrowthActions,
+  bloggerHighGrowthExcerptsOf,
   bloggerHighGrowthRendered,
+  bloggerPostFirstParagraphOf,
   bloggerPostExcerptOf
 } from './bloggerHighGrowthCopy'
 
@@ -48,40 +50,81 @@ describe('博主帖高增速手机成句：reason 标 internal，不进手机正
     expect(pushText).not.toContain('推送门槛')
   })
 
-  it('摘要：折叠空白、按 code point 截断含省略号、空/全空白省略、不拼 URL', () => {
+  it('摘要：按空行取第一段非空文字、段内折叠空白、空/全空白省略、不拼 URL', () => {
     expect(bloggerPostExcerptOf(undefined)).toBeUndefined()
     expect(bloggerPostExcerptOf('   \n\t  ')).toBeUndefined()
-    expect(bloggerPostExcerptOf('a  b\n\nc')).toBe('a b c')
-    const exact = 'x'.repeat(80)
-    expect(Array.from(bloggerPostExcerptOf(exact)!).length).toBe(80)
-    const long = 'y'.repeat(120)
-    const cut = bloggerPostExcerptOf(long)!
-    expect(Array.from(cut).length).toBe(80)
-    expect(cut.endsWith('…')).toBe(true)
-    expect(Array.from(cut).slice(0, -1).every((char) => char === 'y')).toBe(true)
-    // emoji 按 code point 计，不拆代理对
-    const emoji = '😀'.repeat(100)
-    const cutEmoji = bloggerPostExcerptOf(emoji)!
-    expect(Array.from(cutEmoji).length).toBe(80)
-    expect(cutEmoji.endsWith('…')).toBe(true)
+    // 多段只取首段；无空行则整帖作为一段（段内单换行/连续空白折叠）
+    expect(bloggerPostFirstParagraphOf('a  b\n\nc')).toBe('a b')
+    expect(bloggerPostExcerptOf('a  b\n\nc')).toBe('a b')
+    expect(bloggerPostFirstParagraphOf('a\tb\nc\n\nd')).toBe('a b c')
+    // 首段为空/纯空白时跳到下一非空段
+    expect(bloggerPostFirstParagraphOf('  \n\n\t\n\n第一段\u3000内容\n\n第二段')).toBe('第一段 内容')
+    expect(bloggerPostExcerptOf('圣诞盲盒上线：买 $100 开盲盒，中奖率 50%，最高 80 USDC。\n\n参与方式见评论'))
+      .toBe('圣诞盲盒上线：买 $100 开盲盒，中奖率 50%，最高 80 USDC。')
     expect(bloggerPostExcerptOf('see https://x.com/a/status/1')).toBe('see https://x.com/a/status/1')
   })
 
-  it('成品句：有摘要 body=增速句+空行+摘要、无摘要只增速句；未知/空摘要不追加', () => {
-    const withExcerpt = bloggerHighGrowthRendered('EmberCN', 3_000, '交易所被盗，主流资产承压')
+  it('摘要上限按语言：zh 60 / en 120 Unicode 码点（含省略号）、emoji 不拆；we-media 默认 80', () => {
+    const exactZh = '中'.repeat(60)
+    expect(bloggerPostExcerptOf(exactZh, 60)).toBe(exactZh)
+    expect(Array.from(bloggerHighGrowthExcerptsOf(exactZh)!['zh-CN'])).toHaveLength(60)
+    expect(Array.from(bloggerHighGrowthExcerptsOf(exactZh)!['en-US'])).toHaveLength(60)
+    const longZh = '字'.repeat(70)
+    const excerpts = bloggerHighGrowthExcerptsOf(longZh)!
+    expect(Array.from(excerpts['zh-CN'])).toHaveLength(60)
+    expect(excerpts['zh-CN'].endsWith('…')).toBe(true)
+    expect(excerpts['en-US']).toBe(longZh)
+
+    const exactEn = 'x'.repeat(120)
+    expect(Array.from(bloggerHighGrowthExcerptsOf(exactEn)!['en-US'])).toHaveLength(120)
+    const longEn = 'y'.repeat(140)
+    const cutEn = bloggerHighGrowthExcerptsOf(longEn)!['en-US']
+    expect(Array.from(cutEn)).toHaveLength(120)
+    expect(cutEn.endsWith('…')).toBe(true)
+    expect(Array.from(cutEn).slice(0, -1).every((char) => char === 'y')).toBe(true)
+    expect(bloggerHighGrowthExcerptsOf(longEn)!['zh-CN']).toBe(`${'y'.repeat(59)}…`)
+
+    // emoji 按 code point 计，不拆代理对
+    const emoji = '😀'.repeat(100)
+    const cutEmojiZh = bloggerHighGrowthExcerptsOf(emoji)!['zh-CN']
+    expect(Array.from(cutEmojiZh)).toHaveLength(60)
+    expect(cutEmojiZh.endsWith('…')).toBe(true)
+    const cutEmojiEn = bloggerHighGrowthExcerptsOf(emoji)!['en-US']
+    expect(Array.from(cutEmojiEn)).toHaveLength(100)
+
+    // we-media 读口同一取法、上限 80
+    const exact80 = 'z'.repeat(80)
+    expect(Array.from(bloggerPostExcerptOf(exact80)!)).toHaveLength(80)
+    const cut80 = bloggerPostExcerptOf('w'.repeat(100))!
+    expect(Array.from(cut80)).toHaveLength(80)
+    expect(cut80.endsWith('…')).toBe(true)
+    expect(bloggerPostExcerptOf('第一段\u3000内容\n\n第二段')).toBe('第一段 内容')
+  })
+
+  it('成品句：两语各用自己的摘要（增速句+空行+摘要）；无摘要只增速句；未知/空摘要不追加', () => {
+    const withExcerpt = bloggerHighGrowthRendered('EmberCN', 3_000, {
+      'zh-CN': '交易所被盗，主流资产承压',
+      'en-US': 'Exchange hacked, major assets under pressure'
+    })
     expect(withExcerpt['zh-CN']).toMatchObject({
       body: '@EmberCN 的帖子浏览增速约 3,000 次/小时\n\n交易所被盗，主流资产承压',
       title: '🐵 申猴 · 博主帖浏览增速提醒',
       reasonKind: 'internal'
     })
     expect(withExcerpt['en-US']).toMatchObject({
-      body: "@EmberCN's post is gaining about 3,000 views per hour\n\n交易所被盗，主流资产承压",
+      body: "@EmberCN's post is gaining about 3,000 views per hour\n\nExchange hacked, major assets under pressure",
       title: '🐵 Monkey · Blogger post view-growth alert',
       reasonKind: 'internal'
     })
-    for (const excerpt of [undefined, '']) {
-      expect(bloggerHighGrowthRendered('EmberCN', 3_000, excerpt)['zh-CN']?.body).toBe('@EmberCN 的帖子浏览增速约 3,000 次/小时')
+    for (const excerpts of [undefined, {}, { 'zh-CN': '', 'en-US': '' }]) {
+      const rendered = bloggerHighGrowthRendered('EmberCN', 3_000, excerpts)
+      expect(rendered['zh-CN']?.body).toBe('@EmberCN 的帖子浏览增速约 3,000 次/小时')
+      expect(rendered['en-US']?.body).toBe("@EmberCN's post is gaining about 3,000 views per hour")
     }
+    const longText = '长'.repeat(70)
+    const split = bloggerHighGrowthRendered('EmberCN', 3_000, bloggerHighGrowthExcerptsOf(longText))
+    expect(split['zh-CN']?.body).toBe(`@EmberCN 的帖子浏览增速约 3,000 次/小时\n\n${'长'.repeat(59)}…`)
+    expect(split['en-US']?.body).toBe(`@EmberCN's post is gaining about 3,000 views per hour\n\n${longText}`)
   })
 
   it('看原帖动作：仅合法 https、带主机名；其余原样空动作；labelRef 用产品动作键', () => {
