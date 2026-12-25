@@ -255,23 +255,26 @@ async function readWorkLog(host: NewsroomHallHost, language: 'zh-CN' | 'en-US'):
       // 与班组忙闲同一判据）；终态/无 currentStep 回落 payload.steps 最后一棒实际经手人。
       const isPostgen = row.workKey.startsWith('postgen:') && row.payload?.kind === 'post-generation'
       const steps = isPostgen && Array.isArray(row.payload?.steps) ? row.payload.steps : []
-      const currentStep = isPostgen && row.status === 'running' && row.payload !== undefined
-        ? currentStepOf(row.payload)
-        : undefined
+      const runningPostgen = isPostgen && row.status === 'running'
+      const currentStep = runningPostgen && row.payload !== undefined ? currentStepOf(row.payload) : undefined
       const currentRole = currentStep === undefined
         ? undefined
         : STEP_ROLE_ACTOR_ID[stepOf(currentStep.index).who]
       const currentExecutor = currentRole === undefined
         ? undefined
         : weMediaRoleRows.find((role) => role.agentId === currentRole)?.title
+      const executorUnknown = runningPostgen && currentStep === undefined ? true : undefined
       const lastStep = objectOf(steps.at(-1))
-      const executor = currentExecutor ?? (lastStep === undefined ? undefined : textOf(lastStep.actor))
+      const executor = executorUnknown === true
+        ? undefined
+        : (currentExecutor ?? (lastStep === undefined ? undefined : textOf(lastStep.actor)))
       return Object.freeze({
         seq: row.seq,
         workKey: row.workKey,
         occurredAt: row.occurredAt,
         actorKey: row.actorKey,
         ...(executor === undefined ? {} : { executor }),
+        ...(executorUnknown === true ? { executorUnknown: true as const } : {}),
         status: row.status,
         ...(title === undefined || title.trim() === '' ? {} : { title })
       })

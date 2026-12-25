@@ -95,8 +95,10 @@ export type NewsroomWorkLogEntry = Readonly<{
   workKey: string
   occurredAt: string
   actorKey: string
-  /** post-generation 记录：payload.steps 最后一棒的 actor（真实经手人显示名）；无则回落 actorKey。 */
+  /** post-generation 记录：running 为当前棒负责人，终态为最后实际经手人（显示名）；无则回落 actorKey。 */
   executor?: string
+  /** running 但 currentStep 缺失/非法：明确标记走「未记录角色」，不回落最后一棒/actorKey。 */
+  executorUnknown?: true
   status: string
   title?: string
 }>

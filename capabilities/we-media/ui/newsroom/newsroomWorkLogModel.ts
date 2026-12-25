@@ -53,10 +53,12 @@ function roleKeyFromActorName(actor: string): string | undefined {
 }
 
 /**
- * 执行者真实显示名（本屏 role.* 文案键）：post-generation 记录优先用 payload.steps 最后一棒的 actor
- * （实际经手人）；无 steps/非 postgen 回落 actorKey 映射；不在名册用中性占位，不露内部 id。
+ * 执行者真实显示名（本屏 role.* 文案键）：post-generation 记录优先用当前棒/最后一棒的 actor
+ * （真实经手人）；running 缺当前棒由 executorUnknown 明确走未记录角色（不回落 actorKey 冒充巳蛇）；
+ * 无 steps/非 postgen 回落 actorKey 映射；不在名册用中性占位，不露内部 id。
  */
-export function workLogActorLabelKeyOf(actorKey: string, executor?: string): string {
+export function workLogActorLabelKeyOf(actorKey: string, executor?: string, executorUnknown?: boolean): string {
+  if (executorUnknown === true) return newsroomKey('worklog.actorUnknown')
   if (executor !== undefined) {
     const byExecutor = roleKeyFromActorName(executor)
     if (byExecutor !== undefined) return newsroomKey(byExecutor)

@@ -206,6 +206,20 @@ describe('新闻编辑部读口', () => {
         }
       }),
       item({
+        seq: 3, workKey: 'postgen:running-material', status: 'running', actorKey: 'zodiac-snake', titleKey: 'k', summary: '交素材单',
+        payload: {
+          kind: 'post-generation', currentStep: { index: 1, name: '素材单' },
+          steps: [{ index: 0, actor: '巳蛇 · 新闻编辑部' }]
+        }
+      }),
+      item({
+        seq: 3, workKey: 'postgen:running-invalid-step', status: 'running', actorKey: 'zodiac-snake', titleKey: 'k', summary: '非法当前棒',
+        payload: {
+          kind: 'post-generation', currentStep: { index: 99, name: '越界' },
+          steps: [{ index: 6, actor: '墨鳞 · 观点评论' }]
+        }
+      }),
+      item({
         seq: 2, workKey: 'postgen:done', status: 'succeeded', actorKey: 'zodiac-snake', titleKey: 'k', summary: '已完成',
         payload: {
           kind: 'post-generation', currentStep: { index: 6, name: '审卡与大纲' },
@@ -223,14 +237,19 @@ describe('新闻编辑部读口', () => {
     const byKey = new Map(result.items.map((row) => [row.workKey, row]))
     expect(byKey.get('postgen:running-review-card')?.executor).toBe('巳蛇 · 新闻编辑部')
     expect(byKey.get('postgen:running-body')?.executor).toBe('墨鳞 · 观点评论')
+    expect(byKey.get('postgen:running-material')?.executor).toBe('苍鳞 · 素材')
+    expect(byKey.get('postgen:running-material')?.executorUnknown).toBeUndefined()
+    expect(byKey.get('postgen:running-invalid-step')?.executor).toBeUndefined()
+    expect(byKey.get('postgen:running-invalid-step')?.executorUnknown).toBe(true)
     expect(byKey.get('postgen:done')?.executor).toBe('墨鳞 · 观点评论')
-    expect(byKey.get('postgen:running-no-step')?.executor).toBe('苍鳞 · 素材')
+    expect(byKey.get('postgen:running-no-step')?.executor).toBeUndefined()
+    expect(byKey.get('postgen:running-no-step')?.executorUnknown).toBe(true)
   })
 
   it('最近工作记录：postgen 记录带 payload.steps 最后一棒 actor（实际经手人）；无 steps/非 postgen 不输出 executor', async () => {
     const list = vi.fn(async () => page([
       item({
-        seq: 2, workKey: 'postgen:with-steps', actorKey: 'zodiac-snake', titleKey: 'k', summary: '带步骤',
+        seq: 2, workKey: 'postgen:with-steps', status: 'succeeded', actorKey: 'zodiac-snake', titleKey: 'k', summary: '带步骤',
         payload: {
           kind: 'post-generation',
           steps: [{ actor: '苍鳞 · 素材' }, { actor: '墨鳞 · 观点评论' }, { actor: '巳蛇 · 新闻编辑部' }]

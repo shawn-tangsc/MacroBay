@@ -155,7 +155,7 @@ describe('最近工作记录执行者与班组一致（running 取当前棒）',
     expect(rows[0]!.querySelector('.wr-who')?.textContent).toBe('巳蛇')
     expect(rows[1]!.querySelector('.wr-who')?.textContent).toBe('墨鳞')
     expect(rows[2]!.querySelector('.wr-who')?.textContent).toBe('墨鳞')
-    expect(rows[3]!.querySelector('.wr-who')?.textContent).toBe('苍鳞')
+    expect(rows[3]!.querySelector('.wr-who')?.textContent).toBe('未记录角色')
     expect(el.querySelector('.ws[data-id="mo"]')?.getAttribute('data-busy')).toBe('false')
     expect(el.querySelector('.ws[data-id="mo"]')?.textContent ?? '').toContain('待命')
 

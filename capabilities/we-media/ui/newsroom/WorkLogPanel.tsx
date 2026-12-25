@@ -59,7 +59,7 @@ export function WorkLogPanel(props: WorkLogPanelProps): ReactElement {
             return (
               <div className="worklog-row" key={`${row.workKey}:${String(row.seq)}`}>
                 <span className="wr-time">{timeText ?? t(newsroomKey('dash'))}</span>
-                <span className="wr-who">{t(workLogActorLabelKeyOf(row.actorKey, row.executor))}</span>
+                <span className="wr-who">{t(workLogActorLabelKeyOf(row.actorKey, row.executor, row.executorUnknown === true))}</span>
                 <span className="wr-msg" title={title}>{title}</span>
                 <span className={`worklog-st st-${status.code}`}>{t(status.labelKey)}</span>
               </div>
