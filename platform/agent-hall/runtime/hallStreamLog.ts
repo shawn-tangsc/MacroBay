@@ -2,7 +2,8 @@
  * 殿的 zsh 监听帧：**主进程内存缓冲 + 本地 log 落盘（24 小时保留）**。
  *
  * - 每条在 `appendHallLine` 里脱敏 + 截断一次，然后追加到 `logs/zodiac-bus.log`（JSON Lines）；
- * - 只保留最近 `HALL_STREAM_RETENTION_MS`（24 小时）：启动加载、读取、写入时都清掉过期行并重写文件；
+ * - 只保留最近 24 小时（业务行与例行行同一时间窗；5000/500 行上限是额外安全帽）：
+ *   启动加载、读取、写入时都清掉过期行并重写文件；
  * - `seq` 跨重启单调：加载时取已有最大 seq + 1，新行不会与旧行撞号；
  * - 读口分页：初始只给最近 100 条（`HALL_STREAM_LIMIT`），`beforeSeq` 向前翻更早、`afterSeq` 取增量；
  * - 落盘失败只记日志、不阻塞主流程；读失败抛错，由 IPC 转成 unavailable（与「确实为空」分开）；
@@ -29,12 +30,12 @@ export const HALL_STREAM_PAGE_SIZE = HALL_STREAM_LIMIT
 export const HALL_STREAM_TEXT_LIMIT = 200
 /** 推送合并窗口（约一帧）：同一窗口内多条 append 只发一次 `{ maxSeq }`。 */
 export const HALL_STREAM_COALESCE_MS = 16
-/** §9.18 两级保留：业务动作行 7 天/最多 5000 行；例行行（routine）24 小时/最多 500 行。 */
-export const HALL_STREAM_BUSINESS_RETENTION_MS = 7 * 24 * 60 * 60 * 1000
+/** §9.18 统一 24h 时间窗：业务动作行与例行行都只保留 24 小时；行数上限是额外安全帽。 */
+export const HALL_STREAM_BUSINESS_RETENTION_MS = 24 * 60 * 60 * 1000
 export const HALL_STREAM_BUSINESS_MAX_LINES = 5000
 export const HALL_STREAM_ROUTINE_RETENTION_MS = 24 * 60 * 60 * 1000
 export const HALL_STREAM_ROUTINE_MAX_LINES = 500
-/** 兼容旧名：例行行保留期（业务行动保留 7 天，见上）。 */
+/** 兼容旧名：24 小时时间窗。 */
 export const HALL_STREAM_RETENTION_MS = HALL_STREAM_ROUTINE_RETENTION_MS
 /** 应用日志目录下的文件名。 */
 export const HALL_STREAM_LOG_FILE_NAME = 'zodiac-bus.log'

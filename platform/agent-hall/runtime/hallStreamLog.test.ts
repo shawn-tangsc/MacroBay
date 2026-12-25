@@ -102,7 +102,7 @@ describe('zsh 流水（落盘 + 24h 保留）', () => {
     expect(appendHallLine({ text: 'after restart' }).seq).toBe(2)
   })
 
-  it('两级保留：例行行 24h 清掉，业务行 7 天内保留', () => {
+  it('统一 24h 时间窗：业务行与例行行超过 24h 都清掉，24h 内保留', () => {
     const path = tempLogPath()
     mkdirSync(join(path, '..'), { recursive: true })
     const now = Date.parse('2026-12-25T12:00:00.000Z')
@@ -111,14 +111,14 @@ describe('zsh 流水（落盘 + 24h 保留）', () => {
     const fresh = { seq: 3, at: new Date(now - 60_000).toISOString(), text: 'fresh' }
     writeFileSync(path, `${JSON.stringify(oldRoutine)}\n${JSON.stringify(oldBusiness)}\n${JSON.stringify(fresh)}\n`, 'utf8')
     configureHallStreamLog({ filePath: path, now: () => now })
-    expect(readHallLines().map((line) => line.text)).toEqual(['old-business', 'fresh'])
+    expect(readHallLines().map((line) => line.text)).toEqual(['fresh'])
     const after = readFileSync(path, 'utf8')
     expect(after).not.toContain('"old-routine"')
-    expect(after).toContain('"old-business"')
+    expect(after).not.toContain('"old-business"')
     expect(after).toContain('"fresh"')
   })
 
-  it('业务行超过 7 天清掉；两级上限：业务 5000 / 例行 500（最旧先删，seq 仍连续）', () => {
+  it('业务行超过 24h 清掉；两级上限：业务 5000 / 例行 500（最旧先删，seq 仍连续）', () => {
     const path = tempLogPath()
     mkdirSync(join(path, '..'), { recursive: true })
     const now = Date.parse('2026-12-25T12:00:00.000Z')
@@ -144,11 +144,11 @@ describe('zsh 流水（落盘 + 24h 保留）', () => {
     expect(keptTexts).toContain(`b-${HALL_STREAM_BUSINESS_MAX_LINES + 3}`)
   })
 
-  it('写入时也清掉超期例行行：文件不无限增长', () => {
+  it('写入时也清掉超过 24h 的业务行：文件不无限增长', () => {
     const path = tempLogPath()
     mkdirSync(join(path, '..'), { recursive: true })
     let now = Date.parse('2026-12-25T12:00:00.000Z')
-    const old = { seq: 1, at: new Date(now - HALL_STREAM_RETENTION_MS - 1000).toISOString(), text: 'old', routine: true }
+    const old = { seq: 1, at: new Date(now - HALL_STREAM_RETENTION_MS - 1000).toISOString(), text: 'old' }
     writeFileSync(path, `${JSON.stringify(old)}\n`, 'utf8')
     configureHallStreamLog({ filePath: path, now: () => now })
     now += 1000
