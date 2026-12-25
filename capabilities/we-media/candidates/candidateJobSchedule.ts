@@ -14,8 +14,9 @@ import {
 
 /**
  * 候选作业的调度定义（@platform/jobs；不另造本地定时器）。
- * - gate：manual，写入/判定/失败清扫后 enqueueManual；handler 自身串行且一次只判一条；
- * - expiry：interval 60s，同时做到期移出与初读占用超时清扫；
+ * - gate：manual，写入/判定/失败清扫后 enqueueManual；一次叫醒原子领取最多 5 条最老 pending（FIFO）一批，同一时刻只一批在飞；
+ * - score/timeliness：manual，有 pending 且无活跃批才 enqueueManual，60s expiry 尾部兜底（wake 失败/TTL 过期/重启丢失）；
+ * - expiry：interval 60s，同时做到期移出、初读占用超时清扫与 score/timeliness 积压自愈；
  * - source-sync：interval 5 分钟，拉申猴候选来源入池（不自动挑选/起单）。
  */
 export function candidateGateJobDefinition(): ScheduledJobDefinition<Record<string, never>> {

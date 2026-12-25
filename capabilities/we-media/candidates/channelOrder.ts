@@ -59,6 +59,7 @@ function result(code: ChannelOrderCode, detail?: string): ChannelOrderResult {
  * §9.14 频道（祖师爷）两类入口：
  * A 带素材/观点（或引用素材）→ 池命中走候选 CAS + 共享起单；未命中原始素材直起单（不建候选/不入池/不过 gate）；
  * B 无任何素材/观点 → 调按钮同一个 pick 请求函数（共享单飞锁/按分选材）。
+ * §2.39.2/PRD v62：off-board 只用于自动选材——B 走按钮同款（判 off-board）；A 命中池内候选按用户点名（右键同款）不判 off-board。
  */
 export async function runChannelOrder(raw: ChannelOrderInput = {}): Promise<ChannelOrderResult> {
   const materialTitle = trimText(raw.materialTitle)
@@ -80,6 +81,7 @@ export async function runChannelOrder(raw: ChannelOrderInput = {}): Promise<Chan
   const viewpointHasContent = viewpointBody.trim() !== '' || viewpointUrl !== ''
 
   if (!hasMaterialFields && !hasViewpointFields) {
+    // B 无素材无观点：与按钮共享同一 pick 请求，热点掉榜/不在榜由该请求判 off-board 跳过。
     const pick = currentPostCandidatePickRequest()
     if (pick === undefined) return result('not-wired', 'pick-request-not-wired')
     let picked: Awaited<ReturnType<typeof pick>>
@@ -122,9 +124,10 @@ export async function runChannelOrder(raw: ChannelOrderInput = {}): Promise<Chan
           return result('busy')
         }
         if (detail === null) return result('busy')
+        // §2.39.2/PRD v62：A 命中池内候选属用户点名（右键同款），不传 onBoard、不判 off-board。
         const trigger = writeTriggerOf(detail, { nowMs: Date.now() })
         if (trigger.action !== 'start') {
-          if (trigger.reason === 'expired' || trigger.reason === 'off-board') return result('refused')
+          if (trigger.reason === 'expired') return result('refused')
           if (trigger.action === 'defer') return result('failed', `write-trigger:${trigger.reason}`)
           return result('empty')
         }

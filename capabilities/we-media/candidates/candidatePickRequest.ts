@@ -116,6 +116,7 @@ export function createCandidatePickRequest(
         }
         if (detail === null) continue
         const slug = hotSlugOf(candidate)
+        // §2.39.2/PRD v62：按钮按分选材属自动选材，榜单可核时才把 onBoard 交给 writeTriggerOf 判 off-board。
         const onBoard = slug !== undefined && hotBoard !== undefined && hotBoard.state === 'available' && hotBoard.stale !== true
           ? hotBoard.items.some((item) => item.slug === slug)
           : undefined

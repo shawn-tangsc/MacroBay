@@ -70,9 +70,9 @@ export type CandidateTimelinessJobDeps = Readonly<{
 }>
 
 /**
- * `we-media.candidate-timeliness-review`（一次性自收口，§9.17.5）：
+ * `we-media.candidate-timeliness-review`（manual 事件入队，§9.37.3）：
  * 有未用未过期批次则 no-op；否则取最多 5 条/正文≤6000 字未复评候选建批并唤醒巳蛇；
- * wake 失败作废批次并保留调度；清零后 removeSchedule；不周期复评。
+ * wake 失败作废批次，由 60s expiry 作业尾部兜底重新入队；不周期复评。
  */
 export async function runCandidateTimelinessJob(context: JobLog, deps: CandidateTimelinessJobDeps = {}): Promise<void> {
   const port = deps.port ?? currentCandidateJobPort()

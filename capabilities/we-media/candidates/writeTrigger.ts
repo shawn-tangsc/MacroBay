@@ -51,7 +51,10 @@ export type WriteTriggerContext = Readonly<{
   nowMs?: number
   /** 同一候选是否已有在编/成稿/已发单（由调用方按已存字段给出）。 */
   hasOrder?: boolean
-  /** 热点是否仍在榜；`false` 才算掉榜，`undefined` 表示未核（不据此拦）。 */
+  /**
+   * 热点是否仍在榜；`false` 才算掉榜，`undefined` 表示未核（不据此拦）。
+   * §2.39.2/PRD v62：只有自动选材（按钮按分选材、频道 B）传；右键点名与频道 A 命中池内候选不传、不判 off-board。
+   */
   onBoard?: boolean
 }>
 

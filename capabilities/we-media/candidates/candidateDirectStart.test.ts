@@ -4,6 +4,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { PostGenerationRequest, PostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
 import { setPostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
+import {
+  registerPostCandidateSourceReadPort,
+  type PostCandidateSourceReadPort
+} from '../contracts/candidateSourcePort'
 import { createPublishBoardStore } from '../store/publishBoardStore'
 import { setCandidateToolPort, createCandidateToolPort } from './candidateToolPorts'
 import { setCandidateJobPort, type CandidateJobPort } from './candidateJobPorts'
@@ -82,6 +86,7 @@ afterEach(() => {
   setPostGenerationRunner(undefined)
   setCandidateToolPort(undefined)
   setCandidateJobPort(undefined)
+  registerPostCandidateSourceReadPort(undefined)
 })
 
 describe('§9.12 候选卡右键用户点名直起单', () => {
@@ -236,5 +241,32 @@ describe('§9.12 候选卡右键用户点名直起单', () => {
     expect(runs).toBe(0)
     expect(store.candidateDetail(id)?.status).toBe('pooled')
     expect(countOf(database, 'publish_post')).toBe(0)
+  })
+
+  it('§2.39.2/PRD v62 右键点名不判 off-board：掉榜热点仍在池、可写、未过期、有正文 → 仍可起', async () => {
+    const { database, store, state } = seeded()
+    const id = pooled(database, store, state, 'direct-hot-off', {
+      sourceRef: 'square-hot-topic:slug-off', sourceKind: 'analysis'
+    })
+    registerPostCandidateSourceReadPort({
+      readWorthyTopics: async () => ({ state: 'empty', cause: 'no-worthy' }),
+      readBloggerPosts: async () => ({ state: 'empty', cause: 'no-posts' }),
+      readNewsMaterials: async () => ({ state: 'empty', cause: 'no-judged' }),
+      readHotTopicBoard: async () => ({
+        state: 'available', capturedAt: '2026-12-25T00:00:00.000Z', stale: false,
+        items: [{ slug: 'slug-on', topicTag: '#on', topicUrl: 'https://x/on', rank: 1 }]
+      })
+    } as PostCandidateSourceReadPort)
+    const requests: PostGenerationRequest[] = []
+    setPostGenerationRunner((request) => {
+      requests.push(request!)
+      request?.onStart?.(WORK_KEY)
+      return new Promise(() => {})
+    })
+    expect(await createCandidateDirectStart({ now: () => state.now })(id)).toEqual({ ok: true, code: 'started' })
+    expect(requests).toHaveLength(1)
+    expect(store.candidateDetail(id)).toMatchObject({
+      status: 'picked', recentDecision: { kind: 'pick', reason: 'context-menu' }
+    })
   })
 })

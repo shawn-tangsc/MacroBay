@@ -56,8 +56,8 @@ export type CandidateScoreJobDeps = Readonly<{
 }>
 
 /**
- * `we-media.candidate-score`（临时自收口）：有未用未过期批次则 no-op；否则取最多 5 条或正文≤6000 字
- * 待补评候选建批，wake 巳蛇（fresh-part）交分；wake 失败作废批次并记 warn；清零后移除调度。
+ * `we-media.candidate-score`（manual 事件入队，§9.37.3）：有未用未过期批次则 no-op；否则取最多 5 条或正文≤6000 字
+ * 待补评候选建批，wake 巳蛇（fresh-part）交分；wake 失败作废批次并记 warn，由 60s expiry 作业尾部兜底重新入队。
  */
 export async function runCandidateScoreJob(context: JobLog, deps: CandidateScoreJobDeps = {}): Promise<void> {
   const port = deps.port ?? currentCandidateJobPort()

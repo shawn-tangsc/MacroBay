@@ -27,6 +27,7 @@ export function createCandidateDirectStart(deps: CandidateDirectStartDeps = {}):
     }
     if (detail === null) return Object.freeze({ ok: false, code: 'gone' })
     // §9.36.3：起单前求值一次；defer/skip 不碰候选状态、不建群、不建单、不调模型。
+    // §2.39.2/PRD v62：右键点名属用户显式选择，不传 onBoard、不判 off-board。
     const trigger = writeTriggerOf(detail, { nowMs: (deps.now ?? Date.now)() })
     if (trigger.action !== 'start') {
       if (trigger.reason === 'expired') return Object.freeze({ ok: false, code: 'expired' })

@@ -44,4 +44,11 @@ describe('§9.36.3 writeTriggerOf：只看已存字段，起单前求值一次',
     expect(writeTriggerOf({ ...base, text: '任何写法都不会被这里判掉', sourceRef: 'news:x' })).toEqual({ action: 'start' })
     expect(writeTriggerOf({ ...base, text: '', url: 'https://example.com/a' })).toEqual({ action: 'start' })
   })
+
+  it('§2.39.2/PRD v62 off-board 只在调用方明确给 onBoard:false 时生效；未提供（右键/频道 A 不传）不判', () => {
+    expect(writeTriggerOf({ ...base, sourceRef: 'square-hot-topic:slug-off' })).toEqual({ action: 'start' })
+    expect(writeTriggerOf({ ...base, sourceRef: 'square-hot-topic:slug-off' }, { onBoard: true })).toEqual({ action: 'start' })
+    expect(writeTriggerOf({ ...base, sourceRef: 'square-hot-topic:slug-off' }, { onBoard: false }))
+      .toEqual({ action: 'skip', reason: 'off-board' })
+  })
 })

@@ -302,4 +302,32 @@ describe('§9.36.3 按需起写手：按钮起单前 writeTriggerOf', () => {
     expect(store.candidateDetail(hot)?.status).toBe('pooled')
     expect(Number((database.prepare('select count(*) as n from publish_post').get() as { n: number }).n)).toBe(0)
   })
+
+  it('§2.39.2/PRD v62 按钮自动选材判 off-board：掉榜热点即使分更高也跳过改选下一条；只剩掉榜回 empty', async () => {
+    const { database, store, state } = seeded()
+    const hotOff = pooled(database, store, state, 'hot-off-higher', {
+      sourceRef: 'square-hot-topic:slug-off', score: high
+    })
+    const normal = pooled(database, store, state, 'normal-lower', {
+      sourceRef: 'topic:normal', score: SCORE
+    })
+    registerPostCandidateSourceReadPort(hotBoard as PostCandidateSourceReadPort)
+    const requests: PostGenerationRequest[] = []
+    setPostGenerationRunner(runnerCapturing(requests))
+    expect(await createCandidatePickRequest()()).toEqual({ ok: true, code: 'handed' })
+    expect(requests).toHaveLength(1)
+    expect(requests[0]).toMatchObject({ body: '候选 normal-lower' })
+    expect(store.candidateDetail(hotOff)?.status).toBe('pooled')
+    expect(store.candidateDetail(normal)?.status).toBe('picked')
+
+    const { database: db2, store: store2, state: state2 } = seeded()
+    const onlyOff = pooled(db2, store2, state2, 'only-hot-off', {
+      sourceRef: 'square-hot-topic:slug-off', score: high
+    })
+    const reqs2: PostGenerationRequest[] = []
+    setPostGenerationRunner(runnerCapturing(reqs2))
+    expect(await createCandidatePickRequest()()).toEqual({ ok: false, code: 'empty' })
+    expect(reqs2).toHaveLength(0)
+    expect(store2.candidateDetail(onlyOff)?.status).toBe('pooled')
+  })
 })

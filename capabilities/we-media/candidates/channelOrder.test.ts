@@ -5,6 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PostGenerationRequest, PostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
 import { setPostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
 import { setPostCandidatePickRequest } from '@platform/ai/agent/frameworks/dsh/postCandidatePickPort'
+import {
+  registerPostCandidateSourceReadPort,
+  type PostCandidateSourceReadPort
+} from '../contracts/candidateSourcePort'
 import { createPublishBoardStore } from '../store/publishBoardStore'
 import { createCandidatePickRequest } from './candidatePickRequest'
 import { runChannelOrder } from './channelOrder'
@@ -62,6 +66,7 @@ afterEach(() => {
   setCandidateToolPort(undefined)
   setPostGenerationRunner(undefined)
   setPostCandidatePickRequest(undefined)
+  registerPostCandidateSourceReadPort(undefined)
   forgetOrderStartLockForTest()
 })
 
@@ -239,6 +244,44 @@ describe('§9.14 频道 B：无素材/观点 → 同一 pick 请求', () => {
     expect(await runChannelOrder({ submittedBy: 'test-bot' })).toMatchObject({ ok: false, code: 'not-wired' })
   })
 
+  it('§2.39.2/PRD v62 频道 B 走按钮同款按分选材并判 off-board：掉榜热点跳过改选下一条；只剩掉榜回 empty', async () => {
+    const { database, store, state } = seeded()
+    const off = pooledCandidate(database, store, state, 'b-hot-off', {
+      sourceRef: 'square-hot-topic:slug-off', sourceKind: 'analysis'
+    })
+    const normal = pooledCandidate(database, store, state, 'b-normal', {
+      sourceRef: 'topic:normal', sourceKind: 'analysis'
+    })
+    registerPostCandidateSourceReadPort({
+      readWorthyTopics: async () => ({ state: 'empty', cause: 'no-worthy' }),
+      readBloggerPosts: async () => ({ state: 'empty', cause: 'no-posts' }),
+      readNewsMaterials: async () => ({ state: 'empty', cause: 'no-judged' }),
+      readHotTopicBoard: async () => ({
+        state: 'available', capturedAt: '2026-12-25T00:00:00.000Z', stale: false,
+        items: [{ slug: 'slug-on', topicTag: '#on', topicUrl: 'https://x/on', rank: 1 }]
+      })
+    } as PostCandidateSourceReadPort)
+    setPostCandidatePickRequest(createCandidatePickRequest())
+    const requests: PostGenerationRequest[] = []
+    setPostGenerationRunner(runnerCapturing(requests))
+    expect(await runChannelOrder({ submittedBy: 'test-bot' })).toEqual({ ok: true, code: 'started' })
+    expect(requests).toHaveLength(1)
+    expect(requests[0]).toMatchObject({ body: '候选 b-normal' })
+    expect(store.candidateDetail(off)?.status).toBe('pooled')
+    expect(store.candidateDetail(normal)?.status).toBe('picked')
+
+    const second = seeded()
+    const onlyOff = pooledCandidate(second.database, second.store, second.state, 'b-only-off', {
+      sourceRef: 'square-hot-topic:slug-off', sourceKind: 'analysis'
+    })
+    setPostCandidatePickRequest(createCandidatePickRequest())
+    const reqs2: PostGenerationRequest[] = []
+    setPostGenerationRunner(runnerCapturing(reqs2))
+    expect(await runChannelOrder({ submittedBy: 'test-bot' })).toEqual({ ok: false, code: 'empty' })
+    expect(reqs2).toHaveLength(0)
+    expect(second.store.candidateDetail(onlyOff)?.status).toBe('pooled')
+  })
+
   it('单飞锁：A 在途时另一个 A 与按钮 pick 请求都 busy；A 返回后恢复', async () => {
     const { database, store, state } = seeded()
     pooledCandidate(database, store, state, 'lock-cand')
@@ -278,5 +321,35 @@ describe('§9.14 频道 B：无素材/观点 → 同一 pick 请求', () => {
     expect(runs).toBe(0)
     expect(store.candidateDetail(id)?.status).toBe('pooled')
     expect(countOf(database, 'publish_post')).toBe(0)
+  })
+
+  it('§2.39.2/PRD v62 频道 A 命中池内掉榜热点候选不判 off-board：按右键同款可起', async () => {
+    const { database, store, state } = seeded()
+    const id = pooledCandidate(database, store, state, 'a-hot-off', {
+      sourceRef: 'square-hot-topic:slug-off', sourceKind: 'analysis'
+    })
+    registerPostCandidateSourceReadPort({
+      readWorthyTopics: async () => ({ state: 'empty', cause: 'no-worthy' }),
+      readBloggerPosts: async () => ({ state: 'empty', cause: 'no-posts' }),
+      readNewsMaterials: async () => ({ state: 'empty', cause: 'no-judged' }),
+      readHotTopicBoard: async () => ({
+        state: 'available', capturedAt: '2026-12-25T00:00:00.000Z', stale: false,
+        items: [{ slug: 'slug-on', topicTag: '#on', topicUrl: 'https://x/on', rank: 1 }]
+      })
+    } as PostCandidateSourceReadPort)
+    const requests: PostGenerationRequest[] = []
+    setPostGenerationRunner(runnerCapturing(requests))
+    const result = await runChannelOrder({
+      submittedBy: 'test-bot',
+      materialTitle: '候选 a-hot-off',
+      materialBody: '候选 a-hot-off',
+      materialItemId: 'square-hot-topic:slug-off'
+    })
+    expect(result).toEqual({ ok: true, code: 'started' })
+    expect(requests).toHaveLength(1)
+    expect(requests[0]!.seedCandidates).toMatchObject([{ candidateId: id, role: 'primary' }])
+    expect(store.candidateDetail(id)).toMatchObject({
+      status: 'picked', recentDecision: { kind: 'pick', reason: 'channel-direct' }
+    })
   })
 })
