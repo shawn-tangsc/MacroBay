@@ -491,4 +491,18 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(css).not.toMatch(/\.we-newsroom \.hot-panel\{[^}]*height:/u)
     expect(css).not.toMatch(/(?:^|[;{]\s*)order:/u)
   })
+
+describe('候选「正在使用」红辉守卫', () => {
+  it('内发光红辉使用现有 token、2.4s 呼吸、reduced-motion 停动画保留静态红辉', () => {
+    const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
+    expect(css).toContain('.we-newsroom .cand.is-using::after')
+    expect(css).toContain('inset 0 0 0 1px var(--nr-bear)')
+    expect(css).toContain('var(--nr-c85)')
+    expect(css).toContain('var(--nr-c82)')
+    expect(css).toContain('animation:nr-usingBreathe 2.4s ease-in-out infinite')
+    expect(css).toContain('@keyframes nr-usingBreathe{0%,100%{opacity:.55}50%{opacity:1}}')
+    expect(css).toContain('@media (prefers-reduced-motion: reduce){.we-newsroom, .we-newsroom *{animation: none !important; transition: none !important}}')
+    expect(css).toContain('.we-newsroom .cand-st.using{border-color:var(--nr-c82);color:var(--nr-bear)}')
+  })
+})
 })

@@ -83,7 +83,8 @@ function RealCards(props: Readonly<{
     <>
       {items.map((row, index) => {
         const active = selection.kind === 'candidate' && selection.pool === pool && selection.id === row.id
-        const state = poolStateText(pool, t)
+        const using = row.status === 'picked'
+        const state = using ? t(newsroomKey('pool.stateUsing')) : poolStateText(pool, t)
         const channel = candidateChannelOf(row)
         const title = row.text.trim() !== '' ? row.text : (row.title ?? row.url ?? '')
         const userRequest = row.userRequest !== undefined && row.userRequest.trim() !== '' ? row.userRequest : undefined
@@ -91,7 +92,7 @@ function RealCards(props: Readonly<{
           <button
             key={row.id}
             type="button"
-            className={`cand${active ? ' active' : ''}`}
+            className={`cand${active ? ' active' : ''}${using ? ' is-using' : ''}`}
             aria-pressed={active}
             aria-busy={pendingIds.has(row.id) ? true : undefined}
             data-pool={pool}
@@ -108,7 +109,7 @@ function RealCards(props: Readonly<{
               {channel === undefined ? null : (
                 <span className="cand-channel">{t(newsroomKey(`pool.channel.${channel}`))}</span>
               )}
-              <span className={`cand-st${pool === 'view' ? ' pick' : ''}`}>{state}</span>
+              <span className={`cand-st${using ? ' using' : pool === 'view' ? ' pick' : ''}`}>{state}</span>
               {row.validityState === 'soon' ? (
                 <span className="life l-soon">{lifeText('soon', t)}</span>
               ) : null}
@@ -341,6 +342,9 @@ export function CandidatePools(props: CandidatePoolsProps): ReactElement {
   }, [])
 
   const menuPending = menu !== null && pendingIds.has(menu.candidateId)
+  const menuState = menu === null ? undefined : (menu.pool === 'material' ? material : view)
+  const menuUsing = menuState?.state === 'real'
+    && menuState.items.some((item) => item.id === menu?.candidateId && item.status === 'picked')
   return (
     <div className="cand-row">
       <Panel
@@ -369,11 +373,11 @@ export function CandidatePools(props: CandidatePoolsProps): ReactElement {
         items={[{
           key: 'generate',
           labelKey: newsroomKey('candMenu.generate'),
-          ...(menuPending ? { disabled: true } : {})
+          ...(menuPending || menuUsing ? { disabled: true } : {})
         }]}
         ariaLabelKey={newsroomKey('candMenu.aria')}
         onSelect={(key) => {
-          if (key !== 'generate' || menu === null || menuPending) return
+          if (key !== 'generate' || menu === null || menuPending || menuUsing) return
           void runDirect(menu.candidateId, menu.pool, menu.index)
         }}
         onClose={closeMenu}

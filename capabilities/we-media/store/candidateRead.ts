@@ -24,6 +24,7 @@ import type {
 } from '../contracts/candidate'
 import { currentScoreOf, isScoreFresh, parseStoredScoreDims, type CurrentScore } from './candidateScore'
 import { compareBoardCandidates } from './candidateOrder'
+import { candidateVisibleSql } from './candidateVisible'
 
 const DEFAULT_POOL: CandidatePool = 'material'
 
@@ -260,7 +261,10 @@ function poolOf(rows: readonly CandidateBoardRow[], pool: CandidatePool): Candid
   const items = rows.filter((row) => row.pool === pool)
   return Object.freeze({
     items: Object.freeze(items),
-    counts: Object.freeze({ writable: items.filter((row) => row.writable).length, total: items.length })
+    counts: Object.freeze({
+      writable: items.filter((row) => row.writable || row.status === 'picked').length,
+      total: items.length
+    })
   })
 }
 
@@ -280,15 +284,10 @@ export function readCandidateBoard(
   context?: CandidateReadContext
 ): CandidateBoardData {
   const pool = input.pool
+  const visible = candidateVisibleSql('we_media_candidate')
   const rows = (pool === undefined
-    ? database.prepare(
-      `select * from we_media_candidate
-        where (status = 'pooled' and can_write = 'writable' and (valid_until is null or valid_until > ?))`
-    ).all(nowMs)
-    : database.prepare(
-      `select * from we_media_candidate
-        where pool = ? and status = 'pooled' and can_write = 'writable' and (valid_until is null or valid_until > ?)`
-    ).all(pool, nowMs)) as ReadonlyArray<Record<string, unknown>>
+    ? database.prepare(`select * from we_media_candidate where ${visible}`).all(nowMs)
+    : database.prepare(`select * from we_media_candidate where pool = ? and ${visible}`).all(pool, nowMs)) as ReadonlyArray<Record<string, unknown>>
   // 两池各自按当前总分倒序（§9.16：先按当时热点榜折算当前时效档，再喂同一比较器）；
   // 未评分在有分之后、组内新→旧；先全局排序再按池过滤，池内相对顺序不变。
   const prepared = rows.map((raw) => {

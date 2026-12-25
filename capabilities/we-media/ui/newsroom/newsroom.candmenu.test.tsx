@@ -58,6 +58,14 @@ function clientOf(input: Readonly<{
       calls.count += 1
       return { state: 'available' as const, board: input.board() }
     },
+    candidateDetail: async (id) => {
+      const board = input.board()
+      const found = [...board.pools.material.items, ...board.pools.view.items].find((item) => item.id === id)
+      return {
+        state: 'available' as const,
+        candidate: { ...(found ?? row(id, '候选详情')), decisions: [], recentDecision: null, scoreFresh: false } as never
+      }
+    },
     ...(input.start === undefined ? {} : { postGenerationCandidate: input.start })
   }
 }
@@ -229,6 +237,31 @@ describe('候选卡右键「生成帖子」（§9.12）', () => {
     expect(el.querySelectorAll('button.cand')).toHaveLength(1)
     const nextCard = el.querySelector<HTMLButtonElement>('button.cand[data-i="0"]')
     expect(document.activeElement).toBe(nextCard)
+  })
+
+  it('正在使用卡（picked）：is-using + 状态词“正在使用” + 红辉 class；左键看详情；右键唯一项禁用且点不动', async () => {
+    const start = vi.fn(async () => ({ ok: true as const, code: 'started' as const }))
+    const using = { ...row('cand-using', '正在使用的候选素材'), status: 'picked' as const }
+    const el = render(clientOf({ board: () => boardOf([using]), start }))
+    await settle()
+    const card = el.querySelector<HTMLButtonElement>('button.cand')!
+    expect(card.classList.contains('is-using')).toBe(true)
+    expect(card.querySelector('.cand-st.using')?.textContent).toBe('正在使用')
+    expect(card.getAttribute('aria-busy')).toBeNull()
+
+    // 左键可选中看详情，详情状态词同样显示正在使用。
+    act(() => { card.click() })
+    await settle()
+    expect(el.querySelector('#detail .cd-st.using')?.textContent).toBe('正在使用')
+
+    // 右键菜单仍打开，唯一项 disabled；点不动，不发起请求。
+    rightClick(card)
+    expect(menuItems()).toHaveLength(1)
+    expect(menuItems()[0]?.getAttribute('aria-disabled')).toBe('true')
+    act(() => { menuItems()[0]?.click() })
+    await settle()
+    expect(start).not.toHaveBeenCalled()
+    expect(el.querySelectorAll('button.cand')).toHaveLength(1)
   })
 
   it('刷新后目标消失（gone/expired）时菜单/列表与 toast 正确；页面刷新后菜单残留不出现', async () => {

@@ -104,7 +104,8 @@ export function CandidateDetailRealBody(props: CandidateDetailRealBodyProps): Re
   const candidate = state.candidate
   const isMaterial = pool === 'material'
   const rejected = candidate.status === 'rejected' || candidate.canWrite === 'unwritable'
-  const stateLabel = rejected ? poolReadNoText(t) : poolStateText(pool, t)
+  const using = candidate.status === 'picked'
+  const stateLabel = using ? t(newsroomKey('pool.stateUsing')) : rejected ? poolReadNoText(t) : poolStateText(pool, t)
   const life = lifeOf(candidate.validityState)
   const sourceValue = sourceTextOf(candidate, t)
   const reason = candidate.recentDecision?.reason ?? candidate.statusReason ?? candidate.validityReason
@@ -121,7 +122,7 @@ export function CandidateDetailRealBody(props: CandidateDetailRealBodyProps): Re
         <div className="cd-main">
           <div className="cd-top">
             <span className="cand-no">{poolNumberText(pool, index, t)}</span>
-            <span className="cd-st">{stateLabel}</span>
+            <span className={`cd-st${using ? ' using' : ''}`}>{stateLabel}</span>
             <span className="cd-pos">{t(newsroomKey('pool.detail.position'), { n: index + 1, total })}</span>
           </div>
           <div className="section">

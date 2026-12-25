@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { CandidateGateConclusion, CandidateValidityKind } from '../contracts/candidate'
 import { normalizeCandidateUrl } from './candidateWrite'
 import { parseStoredScoreDims } from './candidateScore'
+import { candidateVisibleSql } from './candidateVisible'
 
 /**
  * §9.14 频道 A：素材按 itemId（source_ref）或规范化 URL 查当前素材池可写未过期候选；
@@ -16,10 +17,9 @@ export function findChannelPoolCandidate(
   const itemId = input.itemId?.trim() ?? ''
   if (itemId !== '') {
     const hit = database.prepare(
-      `select id from we_media_candidate
-        where pool = 'material' and source_ref = ? and status = 'pooled' and can_write = 'writable'
-          and (valid_until is null or valid_until > ?)
-        order by entered_at asc, id asc limit 1`
+      `select c.id as id from we_media_candidate c
+        where c.pool = 'material' and c.source_ref = ? and ${candidateVisibleSql('c')}
+        order by c.entered_at asc, c.id asc limit 1`
     ).get(itemId, nowMs) as { id: string } | undefined
     if (hit !== undefined) return hit.id
   }
@@ -30,9 +30,7 @@ export function findChannelPoolCandidate(
       const hit = database.prepare(
         `select c.id as id from we_media_candidate_dedupe d
            join we_media_candidate c on c.id = d.candidate_id
-          where d.key = ? and d.kind = 'url' and c.pool = 'material'
-            and c.status = 'pooled' and c.can_write = 'writable'
-            and (c.valid_until is null or c.valid_until > ?)
+          where d.key = ? and d.kind = 'url' and c.pool = 'material' and ${candidateVisibleSql('c')}
           order by c.entered_at asc, c.id asc limit 1`
       ).get(`url:${normalized}`, nowMs) as { id: string } | undefined
       if (hit !== undefined) return hit.id

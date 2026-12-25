@@ -329,3 +329,43 @@ describe('§9.16 读口当前分：列表/详情/按钮同一来源', () => {
     expect(auto[0]!.id).toBe(best?.id)
   })
 })
+
+
+describe('正在使用候选留在池内（picked，PRD v42）', () => {
+  it('picked 挂未成帖在编单（或 picked_post_id 为空）进池；挂已发/已丢弃/used/expired 不进；不按 valid_until 过滤', () => {
+    const { database, store } = seeded()
+    store.openPost({ id: 'post-writing', at: NOW })
+    store.createPost({ id: 'post-pub', originKind: 'reader', state: 'published' })
+    store.createPost({ id: 'post-disc', originKind: 'reader', state: 'discarded' })
+    insertCandidate(database, {
+      id: 'c-inflight', status: 'picked', picked_post_id: null,
+      validity_kind: 'duration', validity_hours: 24, valid_until: NOW - 1
+    })
+    insertCandidate(database, {
+      id: 'c-writing', status: 'picked', picked_post_id: 'post-writing',
+      validity_kind: 'duration', validity_hours: 24, valid_until: NOW - 1
+    })
+    insertCandidate(database, { id: 'c-pub', status: 'picked', picked_post_id: 'post-pub' })
+    insertCandidate(database, { id: 'c-disc', status: 'picked', picked_post_id: 'post-disc' })
+    insertCandidate(database, { id: 'c-used', status: 'used' })
+    insertCandidate(database, { id: 'c-expired', status: 'expired' })
+    insertCandidate(database, { id: 'c-pooled' })
+
+    const board = store.candidateBoard()
+    const ids = board.pools.material.items.map((row) => row.id)
+    expect(new Set(ids)).toEqual(new Set(['c-inflight', 'c-writing', 'c-pooled']))
+    expect(board.pools.material.items.find((row) => row.id === 'c-writing')).toMatchObject({
+      status: 'picked', pickedPostId: 'post-writing'
+    })
+    expect(board.pools.material.counts).toEqual({ writable: 3, total: 3 })
+    expect(board.pools.view.items).toEqual([])
+
+    // 频道 A 同一条正在使用候选也命中 → 交给 pickCandidateDirect 后报 busy，不退回原始素材重复起单。
+    store.createPost({ id: 'post-picked-src', originKind: 'reader', state: 'writing' })
+    insertCandidate(database, {
+      id: 'c-channel-picked', pool: 'material', source_kind: 'news', source_ref: 'news-x',
+      status: 'picked', picked_post_id: 'post-picked-src'
+    })
+    expect(store.findChannelPoolCandidate({ itemId: 'news-x' })).toBe('c-channel-picked')
+  })
+})
