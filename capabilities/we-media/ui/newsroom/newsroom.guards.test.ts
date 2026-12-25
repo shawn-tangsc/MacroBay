@@ -580,3 +580,28 @@ describe('候选「正在使用」红辉守卫', () => {
   })
 })
 })
+
+
+describe('候选详情左右两栏独立滚动（2026-12-25 界面口径 f63f2b0）', () => {
+  it('固定头部、两列各自滚动、列底留白 20、沿用现有 5px 滚动条、窄档选中候选 620 同高', () => {
+    const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
+    expect(css).toContain('.we-newsroom .detail-body.cand-detail{padding:16px 16px 0;display:flex;flex-direction:column;min-height:0;overflow:hidden;height:100%}')
+    expect(css).toContain('.we-newsroom .cand-detail > .refresh-stale,.we-newsroom .cand-detail > .kicker{flex:none}')
+    expect(css).toContain('.we-newsroom .cd-cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:stretch;flex:1 1 auto;min-height:0;overflow-wrap:anywhere}')
+    expect(css).toContain('.we-newsroom .cd-main,.we-newsroom .cd-side{min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding-bottom:20px;overflow-wrap:anywhere;')
+    expect(css).toContain('scrollbar-width:thin;scrollbar-color:var(--nr-c61) transparent}')
+    expect(css).toContain('.we-newsroom .cd-main::-webkit-scrollbar,.we-newsroom .cd-side::-webkit-scrollbar{width:5px}')
+    expect(css).toContain('.we-newsroom .cd-main::-webkit-scrollbar-thumb,.we-newsroom .cd-side::-webkit-scrollbar-thumb{background:var(--nr-c61);border-radius:999px}')
+    const narrowStart = css.indexOf('@container newsroom (max-width: 1240px)')
+    expect(narrowStart).toBeGreaterThan(-1)
+    const narrow = css.slice(narrowStart, css.indexOf('\n}', narrowStart))
+    expect(narrow).toContain('.we-newsroom .detail.is-candidate{height:620px}')
+    expect(narrow).toContain('.we-newsroom .detail{grid-column:1 / -1;max-height:none;min-height:0;height:auto}')
+    // 宽度不够不堆叠：两列仍 grid 1.25fr/1fr；不新增窄档堆叠规则。
+    expect(css).not.toContain('.we-newsroom .cd-cols{display:flex')
+    expect(css).not.toContain('.cd-cols{grid-template-columns:minmax(0,1fr)}')
+    const body = readFileSync(join(NEWSROOM_DIR, 'NewsroomBody.tsx'), 'utf8')
+    expect(body).toContain("panel detail${reads.selection.kind === 'candidate' ? ' is-candidate' : ''}")
+    expect(body).toContain("reads.selection.kind === 'candidate' ?")
+  })
+})

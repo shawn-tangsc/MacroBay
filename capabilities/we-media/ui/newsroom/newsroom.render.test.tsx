@@ -982,6 +982,41 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
     expect(boardCalls).toBe(3)
     expect(el.querySelectorAll('.loading-state')).toHaveLength(0)
   })
+
+  it('候选详情两宿主：kicker 固定在两列滚动区外，左右列各自是滚动容器（2026-12-25 用户）', async () => {
+    const material = [cand('cand-scroll-a'), cand('cand-scroll-b')]
+    const assertCandidateBody = (root: HTMLElement, text: string): void => {
+      const detail = root.querySelector('#detail') as HTMLElement
+      expect(detail.classList.contains('is-candidate')).toBe(true)
+      const body = root.querySelector('#detail .cand-detail')!
+      expect(body.querySelector('.kicker')?.parentElement).toBe(body)
+      const cols = body.querySelector('.cd-cols')!
+      expect(body.querySelector('.cd-cols .kicker')).toBeNull()
+      const main = cols.querySelector('.cd-main')!
+      const side = cols.querySelector('.cd-side')!
+      expect(main.parentElement).toBe(cols)
+      expect(side.parentElement).toBe(cols)
+      expect(main.querySelector('.cd-text')?.textContent ?? '').toContain(text)
+      expect(side.querySelector('.cd-grid')).not.toBeNull()
+      expect(side.querySelector('.cd-intake')).not.toBeNull()
+    }
+
+    const page = renderPage(candidateClient({ rows: [], board: async () => boardOf(material) }).client)
+    await settle()
+    act(() => { (page.querySelector('#matPool .cand[data-i="0"]') as HTMLButtonElement).click() })
+    await settle()
+    assertCandidateBody(page, '候选 cand-scroll-a')
+
+    resetRendered()
+    const surface = renderElement(createElement(NewsroomSurface, {
+      onClose: vi.fn(),
+      client: candidateClient({ rows: [], board: async () => boardOf(material) }).client
+    }))
+    await settle()
+    act(() => { (surface.querySelector('#matPool .cand[data-i="0"]') as HTMLButtonElement).click() })
+    await settle()
+    assertCandidateBody(surface, '候选 cand-scroll-a')
+  })
 })
 
 

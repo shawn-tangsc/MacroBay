@@ -75,7 +75,7 @@ export function NewsroomBody(props: NewsroomBodyProps): ReactElement {
             time={time}
           />
         </section>
-        <section className="panel detail" id="detail">
+        <section className={`panel detail${reads.selection.kind === 'candidate' ? ' is-candidate' : ''}`} id="detail">
           {reads.selection.kind === 'candidate' ? (
             <CandidateDetailRealBody
               state={reads.candidateDetail}
