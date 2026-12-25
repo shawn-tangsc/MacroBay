@@ -1,19 +1,26 @@
 import { describe, expect, it } from 'vitest'
 
-import { eventKindOfWeightedScoreAnswer, newsWeightedScoreQuestion } from './newsWeightedScore'
+import { newsSingleShotMagnitudeGuide } from './newsSingleShotSchema'
+import { readSingleShotScore } from './newsSingleShotOutput'
 
-describe('第一问的 13 类事件类（S4 写回）', () => {
-  it('题面按 8 行格式问（多一行 eventKind）', () => {
-    expect(newsWeightedScoreQuestion({ title: '某公司 CEO 辞任' })).toContain('按上面的 8 行格式回答')
+const SCORE = { s1: 2, s2: 2, s3: 1, s4: 1, s5: 2 }
+
+describe('单次输出的 13 类事件类（S4 写回）', () => {
+  it('题面按单次 JSON 字段问（eventKind 13 类闭集，可省略）', () => {
+    const guide = newsSingleShotMagnitudeGuide(undefined)
+    expect(guide).toContain('事件类 eventKind：13 类闭集')
+    expect(guide).toContain('都套不上就省略该字段')
   })
 
-  it('eventKind 缺或不在闭集里只返回空对象：不是评分必答项，不拿 other 顶、不判整条失败', () => {
-    expect(eventKindOfWeightedScoreAnswer('S1=1 | 说明\nS2=0\nS3=0\nS4=0\nS5=3 | 3 小时前\nsystemic=否\nsensitivity=中\nS1=1'))
-      .toEqual({})
-    expect(eventKindOfWeightedScoreAnswer('eventKind=made-up | 自造')).toEqual({})
-    expect(eventKindOfWeightedScoreAnswer('eventKind=policy | 监管规则落地')).toEqual({
-      eventKind: 'policy',
-      reason: '监管规则落地'
-    })
+  it('eventKind 缺或不在闭集里 → 缺席：不是评分必答项，不拿 other 顶、不判整条失败', () => {
+    expect(readSingleShotScore({ score: SCORE })).toMatchObject({ state: 'ok' })
+    const absent = readSingleShotScore({ score: { ...SCORE, eventKind: 'made-up' } })
+    expect(absent.state).toBe('ok')
+    if (absent.state !== 'ok') return
+    expect(absent.eventKind).toBeUndefined()
+    const valid = readSingleShotScore({ score: { ...SCORE, eventKind: 'Policy' } })
+    expect(valid.state).toBe('ok')
+    if (valid.state !== 'ok') return
+    expect(valid.eventKind).toBe('policy')
   })
 })

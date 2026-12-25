@@ -2,7 +2,7 @@
  * 申猴处理档最小命名层（r57 P1-4，2026-12-25）。
  *
  * 只做四档的命名与默认指向，不引入用户配置、不新增存储、不改变任何行为：
- * - `news`：新闻第一问（newsWeightedScoreQuestion）+ 判读题（newsRoundQuestions/Combined）；
+ * - `news`：新闻单次结构化判读题（newsSingleShotSchema / newsInterpretationRounds，#84）；
  * - `hot-topic`：热点分类/解读/每日综述题（squareHotTopicsPrompts / squareHotTopicsPatrolRun）；
  * - `blogger-post`：博主帖 lead 判定题（monkeyLeadQuestion）；
  * - `daily-digest`：每日摘要题（P2-6 下一步接；当前无 builder，占位指向现有汇总格式）。

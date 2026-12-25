@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { newsRoundsInvocationWithIo } from './analysisNewsRoundsIo'
+import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
+import { newsRoundsFailureCodeOf, newsRoundsInvocationWithIo } from './analysisNewsRoundsIo'
 
 /**
  * 判读那几问是**唯一照旧存原文的一档**（用户 2026-12-13）：详情页的「原始问答」折叠读的就是它们。
@@ -47,5 +48,14 @@ describe('判读问答的留痕：成功也要存原文', () => {
       await invocation.invokeText({ taskId: 'mi-ar-news', messages: [{ role: 'user', content: `问 ${index}` }] })
     }
     expect(begun.map(entry => entry.callIndex)).toEqual([1, 2, 3, 4, 5, 6])
+  })
+
+  it('news-output-shape-invalid 对外映射为既有 emptyAnswer（模型没给出可用输出），其余映射不变', () => {
+    expect(newsRoundsFailureCodeOf('news-output-shape-invalid')).toBe(MARKET_ANALYSIS_ERROR_CODES.emptyAnswer)
+    expect(newsRoundsFailureCodeOf('news-no-output')).toBe(MARKET_ANALYSIS_ERROR_CODES.emptyAnswer)
+    expect(newsRoundsFailureCodeOf('news-score-below-threshold')).toBe(MARKET_ANALYSIS_ERROR_CODES.newsScoreBelowThreshold)
+    expect(newsRoundsFailureCodeOf('event-stale')).toBe(MARKET_ANALYSIS_ERROR_CODES.eventStale)
+    expect(newsRoundsFailureCodeOf('news-input-missing')).toBe(MARKET_ANALYSIS_ERROR_CODES.newsInputMissing)
+    expect(newsRoundsFailureCodeOf('provider-error')).toBe(MARKET_ANALYSIS_ERROR_CODES.providerError)
   })
 })

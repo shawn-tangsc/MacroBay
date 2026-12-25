@@ -18,7 +18,7 @@
     "modelProviderId": null,
     "modelId": null,
     "policyVersion": "cryptoMarketAnalysisTriggerPolicy.v1",
-    "promptVersion": "news-analysis-v5",
+    "promptVersion": "news-analysis-v6",
     "skillVersion": "news-analysis-v1",
     "outputSchemaVersion": 1,
     "jobRunId": null,

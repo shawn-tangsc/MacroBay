@@ -134,7 +134,7 @@ export type NewsAnalysisLine = Readonly<{
  * 同一个 notifier，判据、去重键、档位与市场线一致；不新造判定路径、不重算阈值。
  */
 /** 新闻线提示词与技能版本：档位声明（`analysis/hooks.ts`）与运行行写同一份。 */
-export const NEWS_ANALYSIS_PROMPT_VERSION = 'news-analysis-v5'
+export const NEWS_ANALYSIS_PROMPT_VERSION = 'news-analysis-v6'
 export const NEWS_ANALYSIS_SKILL_VERSION = 'news-analysis-v1'
 
 export function createNewsAnalysisLine(options: NewsAnalysisLineOptions): NewsAnalysisLine {

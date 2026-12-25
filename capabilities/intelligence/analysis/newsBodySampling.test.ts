@@ -8,7 +8,8 @@ import {
   sampleNewsBody,
   sliceNewsBodyHead
 } from './newsBodySampling'
-import { newsWeightedScoreQuestion, interestRelevanceOfWeightedScoreAnswer } from './newsWeightedScore'
+import { newsSingleShotUserMessage } from './newsInterpretationRounds'
+import { readSingleShotScore } from './newsSingleShotOutput'
 import { NEWS_SENTIMENT_LIMITS } from '../schema/newsSentiment'
 import { extractNewsBody } from '../news-sentiment/newsDocumentExtractor'
 
@@ -73,31 +74,38 @@ describe('正文写入/截断上限取自同一常量（r57 P1-1 收尾）', () 
 })
 
 describe('第一问题面接入采样 + 关注相关度（r57 P1-1 / P1-3）', () => {
+  const promptOf = (overrides: Readonly<Record<string, unknown>> = {}) => newsSingleShotUserMessage({
+    language: 'zh-CN', title: 'ETF 资金流', readingsBlock: '本次可用的盘面读数如下：……',
+    pool: ['BTC'], releaseCandidates: [], ...overrides
+  })
+
   it('长文结论在结尾：第一问题面采样后能看到结论', () => {
     const paragraphs = Array.from({ length: 120 }, (_, index) => paragraph(index))
     const long = `${paragraphs.join('\n\n')}\n\n【尾部数字】净流入 4.18 亿美元。`
-    const question = newsWeightedScoreQuestion({ title: 'ETF 资金流', articleText: long })
+    const question = promptOf({ articleText: long })
     expect(question).toContain('【尾部数字】')
     expect(question).toContain('此处省略若干段')
   })
 
-  it('无关注画像时题面字节一致（与空数组/缺省全等），有画像时才多一行', () => {
-    const base = newsWeightedScoreQuestion({ title: 'a', articleText: 'b' })
-    expect(newsWeightedScoreQuestion({ title: 'a', articleText: 'b', interestTopics: [] })).toBe(base)
-    expect(base).toContain('按上面的 8 行格式回答')
+  it('无关注画像时题面字节一致（与空数组/缺省全等），有画像时才多关注相关度', () => {
+    const base = promptOf({ title: 'a', articleText: 'b' })
+    expect(promptOf({ title: 'a', articleText: 'b', interestTopics: [] })).toBe(base)
     expect(base).not.toContain('关注相关度')
-    const withProfile = newsWeightedScoreQuestion({ title: 'a', articleText: 'b', interestTopics: ['BTC', 'ETF'] })
-    expect(withProfile).toContain('按上面的 9 行格式回答')
-    expect(withProfile).toContain('关注相关度=0..10 的整数')
+    const withProfile = promptOf({ title: 'a', articleText: 'b', interestTopics: ['BTC', 'ETF'] })
+    expect(withProfile).toContain('关注相关度 interestRelevance：0..10 的整数')
     expect(withProfile).toContain('你关注的方向：BTC；ETF')
   })
 
   it('关注相关度解析：0–10 整数才收；缺/越界/非整数 → undefined（不补 0）', () => {
-    expect(interestRelevanceOfWeightedScoreAnswer('S1=2 | x\n关注相关度=8 | 与 BTC 相关')).toBe(8)
-    expect(interestRelevanceOfWeightedScoreAnswer('关注相关度：0 | 不沾边')).toBe(0)
-    expect(interestRelevanceOfWeightedScoreAnswer('关注相关度=10 | 高度相关')).toBe(10)
-    expect(interestRelevanceOfWeightedScoreAnswer('关注相关度=11 | 越界')).toBeUndefined()
-    expect(interestRelevanceOfWeightedScoreAnswer('关注相关度=abc')).toBeUndefined()
-    expect(interestRelevanceOfWeightedScoreAnswer('S1=2 | 无这一行')).toBeUndefined()
+    const scoreOf = (interestRelevance: unknown) => {
+      const read = readSingleShotScore({ score: { s1: 2, s2: 2, s3: 1, s4: 1, s5: 2, interestRelevance } })
+      return read.state === 'ok' ? read.interestRelevance : 'defect'
+    }
+    expect(scoreOf(8)).toBe(8)
+    expect(scoreOf(0)).toBe(0)
+    expect(scoreOf(10)).toBe(10)
+    expect(scoreOf(11)).toBeUndefined()
+    expect(scoreOf('abc')).toBeUndefined()
+    expect(scoreOf(undefined)).toBeUndefined()
   })
 })

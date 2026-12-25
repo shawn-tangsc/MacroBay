@@ -1,195 +1,168 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  assembleNewsInterpretation, newsReadingOptions, newsRoundQuestions, parseAudienceAnswer,
-  parseInvalidationAnswer, parseReadingAnswers, stripReadingLetters
+  newsReadingOptions,
+  newsSingleShotMessages,
+  newsSingleShotSystemMessage,
+  newsSingleShotUserMessage,
+  parseSingleShotJson,
+  readSingleShotReadings,
+  readSingleShotScore,
+  singleShotAudienceOf,
+  singleShotDeepReviewOf
 } from '@capabilities/intelligence'
 import { newsAudiencePolicy, resolveNewsAudienceText } from '@capabilities/briefing/browser'
+import { newsSingleShotMagnitudeGuide } from './newsSingleShotSchema'
 
-/**
- * 申猴新闻解读改三轮问答（用户 2026-12-09）：不许再要一次性 JSON，每轮只说一件事，代码拼五段。
- *
- * 钉四件：题面里**没有 JSON 结构要求**；编号映射由代码做、对不上只丢那一条；围栏/多余话照用；
- * 拼出来的顺序是 身份行 → 发生了什么 → 读数 → 失效。
- */
 const options = newsReadingOptions([
   { evidenceRefId: 'ev-a', label: 'A 项：BTC 24 小时 -1.2%，12-09 08:00' },
   { evidenceRefId: 'ev-b', label: 'B 项：ETF 净流出 2.9 亿美元，12-08 收盘' }
 ])
+const SCORE = { s1: 2, s2: 2, s3: 1, s4: 1, s5: 2 }
 
-describe('三轮题面', () => {
-  it('asks four short questions and never asks for a JSON object', () => {
-    const questions = newsRoundQuestions({ title: '币安把 24.8 万枚比特币转入新钱包', options })
-    for (const text of [questions.facts, questions.readings, questions.invalidation, questions.audience]) expect(text.length).toBeGreaterThan(0)
-    const all = `${questions.facts}\n${questions.readings}\n${questions.invalidation}`
-    // 一次性 JSON 是这次要拆掉的东西：题面里不许再出现字段结构。
-    expect(all).not.toContain('"what"')
-    expect(all).not.toContain('JSON')
-    expect(all).not.toContain('字段结构')
-    // 读数清单不在这几段里重复（只在第一条消息出现一次）：这里不出现编号清单。
-    expect(questions.readings).toContain('上面列的读数')
-    expect(all).not.toContain('ev-a')
+const promptInput = {
+  language: 'zh-CN' as const,
+  title: '币安把 24.8 万枚比特币转入新钱包',
+  readingsBlock: '本次可用的盘面读数如下：\nA. 指标 = 值（12-09 08:00 UTC）\nB. 指标 = 值（12-08 00:00 UTC）',
+  pool: ['BTC', 'ETH', 'NVDA'],
+  releaseCandidates: []
+}
+
+describe('单次题面（#84）', () => {
+  it('system 要求一次只输出一个 JSON 对象；user 含字段结构、评分锚点/闭集与全部任务，不再要求旧 8 行文本', () => {
+    const messages = newsSingleShotMessages(promptInput)
+    expect(messages.map(message => message.role)).toEqual(['system', 'user'])
+    const system = messages[0]!.content
+    const user = messages[1]!.content
+    expect(system).toContain('只输出一个 JSON 对象')
+    expect(system).toContain('不要围栏、标题、解释或复述问题')
+    expect(system).toContain('评分锚点')
+    expect(system).toContain('不按字数、措辞、方向词或句式判失败')
+    expect(user).toContain('"score"')
+    expect(user).toContain('"readingsNote"')
+    expect(user).toContain('"handoff"')
+    // 读数清单整条只贴一次
+    expect(user.match(/本次可用的盘面读数如下/g)).toHaveLength(1)
+    expect(user).toContain('A. ')
+    // 行为约束原样收进题面
+    expect(system).toContain('每段只做一件事')
+    expect(user).toContain('120 字以内')
+    expect(user).toContain('标题已经说过的内容不要复述')
+    expect(user).toContain('没有补充')
+    expect(user).toContain('不要写方向')
+    expect(user).toContain('点名一个具体矛盾')
+    expect(user).toContain('点名这群人会怎么办')
+    expect(user).toContain('「可能影响」')
+    expect(user).toContain('ETH 合约短线客')
+    expect(user).toContain('关注')
+  })
+
+  it('正文缺失时三级兜底写进同一题面；不缺正文时用户题面不出现 web_fetch/web_search', () => {
+    const missing = newsSingleShotUserMessage({
+      ...promptInput, bodyMissing: true, itemId: 'item-1',
+      newsUrl: 'https://example.com/news/1'
+    })
+    expect(missing).toContain('这次只有标题、没有正文')
+    expect(missing).toContain('web_fetch')
+    expect(missing).toContain('web_search')
+    expect(missing).toContain('一次运行最多搜 1 次')
+    expect(missing).toContain('仅据标题')
+    const normal = newsSingleShotUserMessage(promptInput)
+    expect(normal).not.toContain('web_fetch')
+    expect(normal).not.toContain('web_search')
+  })
+
+  it('历史背景/关注方向/交接池与候选都进同一题面；没有候选时明写 relatedReleaseKey 必须留空', () => {
+    const user = newsSingleShotUserMessage({
+      ...promptInput,
+      historyBackground: '【历史背景】同一事件此前报道过 3 次',
+      interestTopics: ['BTC', 'ETF'],
+      releaseCandidates: [{ releaseKey: 'us-cpi|2026-12', title: 'CPI', scheduledAt: '2026-12-09T01:30:00.000Z' }]
+    })
+    expect(user).toContain('同一事件此前报道过 3 次')
+    expect(user).toContain('你关注的方向：BTC；ETF')
+    expect(user).toContain('关注相关度 interestRelevance：0..10 的整数')
+    expect(user).toContain('us-cpi|2026-12：CPI')
+    expect(user).toContain('NVDA')
+    const without = newsSingleShotUserMessage(promptInput)
+    expect(without).toContain('可关联的宏观发布：无（relatedReleaseKey 必须留空）')
+  })
+
+  it('评分锚点沿用同一份：13 类闭集与类锚点都在 system 里', () => {
+    const system = newsSingleShotSystemMessage({ ...promptInput, existingEventKind: 'exploit' })
+    for (const kind of ['exploit', 'policy', 'etf-flow']) expect(system).toContain(`${kind} = `)
+    expect(newsSingleShotMagnitudeGuide('exploit')).toContain('这一类的「重大」')
   })
 })
 
-describe('第 2 问的答案怎么读', () => {
-  it('maps letters back to evidence ids and keeps the reason', () => {
-    const parsed = parseReadingAnswers('A：印证，价格没跟着涨说明抛压不实\nB 否证，ETF 在净流出', options)
-    expect(parsed.judgements).toEqual([
-      { letter: 'A', evidenceRefId: 'ev-a', effect: 'supports', reason: '印证，价格没跟着涨说明抛压不实' },
-      { letter: 'B', evidenceRefId: 'ev-b', effect: 'contradicts', reason: '否证，ETF 在净流出' }
+describe('单次对象的解析与助手（只查形状）', () => {
+  it('JSON 解析：允许一层代码围栏；非 JSON/非对象返回具名原因', () => {
+    expect(parseSingleShotJson('```json\n{"a":1}\n```')).toEqual({ ok: true, value: { a: 1 } })
+    expect(parseSingleShotJson('```\n{"a":1}\n```').ok).toBe(true)
+    expect(parseSingleShotJson('not-json')).toEqual({ ok: false, reason: 'invalid-json' })
+    expect(parseSingleShotJson('[]')).toEqual({ ok: false, reason: 'not-object' })
+    expect(parseSingleShotJson('"text"')).toEqual({ ok: false, reason: 'not-object' })
+  })
+
+  it('评分对象：S1–S5 缺/越界 → 缺陷路径；合法 → synthesizeMagnitudeOf 一处算分', () => {
+    const ok = readSingleShotScore({ score: { ...SCORE, s1Reason: '金额', systemic: true, sensitivity: 'HIGH' } })
+    expect(ok).toMatchObject({
+      state: 'ok', score: 22, magnitudeValue: 6,
+      magnitude: { s1: 2, s2: 2, s3: 1, s4: 1, s5: 2, score: 22, magnitude: 6, s1Reason: '金额', systemic: true, sensitivity: 'high' }
+    })
+    expect(readSingleShotScore({ score: { s2: 2, s3: 1, s4: 1, s5: 2 } })).toMatchObject({
+      state: 'defect', container: false, missingItems: ['s1'], defects: ['score.s1']
+    })
+    expect(readSingleShotScore({ score: { ...SCORE, s1: 9 } })).toMatchObject({
+      state: 'defect', container: false, missingItems: ['s1']
+    })
+    expect(readSingleShotScore({ score: 'x' })).toMatchObject({ state: 'defect', container: true })
+  })
+
+  it('readings：letter→evidenceRefId、effect 闭集；单条坏只丢该条记 ignored；readingsNote 可兜底', () => {
+    const read = readSingleShotReadings({
+      readings: [
+        { letter: 'a', effect: 'supports', reason: '有效 A' },
+        { letter: 'B', effect: 'contradicts', reason: '有效 B' },
+        { letter: 'Z', effect: 'supports', reason: '编号不在清单' },
+        { letter: 'A', effect: 'yes', reason: 'effect 越界' }
+      ]
+    }, options)
+    expect(read.state).toBe('ok')
+    if (read.state !== 'ok') return
+    expect(read.checks).toEqual([
+      { evidenceRefId: 'ev-a', effect: 'supports', statement: '有效 A' },
+      { evidenceRefId: 'ev-b', effect: 'contradicts', statement: '有效 B' }
     ])
+    expect(read.contradiction).toBe(true)
+    expect(read.changeText).toBe('印证：有效 A；否证：有效 B')
+    expect(read.ignoredLetters).toContain('Z')
+    const note = readSingleShotReadings({ readings: [], readingsNote: '都不沾——这轮没有可对照的读数' }, options)
+    expect(note).toMatchObject({ state: 'ok', checks: [], contradiction: false, changeText: '都不沾——这轮没有可对照的读数' })
+    expect(readSingleShotReadings({ readings: [], readingsNote: '   ' }, options)).toMatchObject({ state: 'defect', container: false })
+    expect(readSingleShotReadings({ readings: 'x' }, options)).toMatchObject({ state: 'defect', container: true })
   })
 
-  it('drops an unknown letter instead of failing the whole reading', () => {
-    const parsed = parseReadingAnswers('A：印证，价格没动\nZ：这条不在清单里', options)
-    expect(parsed.judgements.map(judgement => judgement.letter)).toEqual(['A'])
-    expect(parsed.ignoredLetters).toEqual(['Z'])
-  })
-
-  it('accepts an answer wrapped in code fences — format is never a failure', () => {
-    const parsed = parseReadingAnswers('```\nA：印证，价格没动\n```', options)
-    expect(parsed.judgements).toHaveLength(1)
-  })
-})
-
-describe('拼五段', () => {
-  it('assembles 身份行 → 发生了什么 → 读数 → 失效 in order', () => {
-    const text = assembleNewsInterpretation({
-      whenText: '本周四',
-      sourceLabel: '币安广场',
-      facts: '币安因公钥已暴露，把约 24.86 万枚比特币转入新钱包。',
-      judgements: parseReadingAnswers('A：印证，价格没跟涨\nB：否证，ETF 净流出', options).judgements,
-      invalidation: '若 BTC 8 小时收益转正到 +1%，此判断不成立。',
-      language: 'zh-CN'
+  it('受众对象复用既有三小项形状处理：cared 12 字/去尾「的」，缺省或「无」记缺席', () => {
+    expect(singleShotAudienceOf({ audience: { cared: '做 ETH 合约的短线交易者', harmed: '无', benefited: '做市商，价差扩大' } })).toEqual({
+      groups: { cared: '做 ETH 合约的短线交易者', benefited: '做市商，价差扩大' },
+      audienceText: '做 ETH 合约的短线交易者'
     })
-    // 「我的判断」2026-12-13 起改叫「什么情况下这个看法会变」：申猴不判多空，
-    // 标题跟着内容走（`newsInterpretationTemplateText.sectionTitles`）。
-    const order = ['刚刚收到消息', '发生了什么', '什么情况下这个看法会变']
-    let cursor = -1
-    for (const marker of order) {
-      const index = text.indexOf(marker)
-      expect(index, marker).toBeGreaterThan(cursor)
-      cursor = index
-    }
-    expect(text).toContain('币安因公钥已暴露')
-    expect(text).toContain('若 BTC 8 小时收益转正')
-  })
-
-  it('keeps an empty invalidation out of the text instead of writing a placeholder', () => {
-    const text = assembleNewsInterpretation({
-      facts: '某公司宣布裁员。',
-      judgements: [],
-      invalidation: parseInvalidationAnswer('   '),
-      language: 'zh-CN'
-    })
-    expect(text).toContain('某公司宣布裁员')
-    expect(text).not.toContain('未提供')
-  })
-})
-
-describe('第 4 问：受众（开放回答，用户 2026-12-09 改口径）', () => {
-  it('asks an open question and prints no numbered candidate list', () => {
-    const { audience } = newsRoundQuestions({ title: '某条新闻', options })
-    // 2026-12-09 新口径：直接说「这群人叫什么」，不再是「12 字说清楚」那种软题面。
-    expect(audience).toContain('这群人叫什么')
-    expect(audience).not.toContain('用一句不超过 12 个字')
-    expect(audience).not.toContain('做 ETH 合约的短线交易者')
-    // 一旦列清单，模型就会挑，反而丢了它自己的判断。
-    expect(audience).not.toContain('1 ')
-    expect(audience).not.toContain('合约/杠杆')
-  })
-
-  it('requires two pointable sentences before a story may become a deep review', () => {
-    // 判据形同虚设过（真库 7 是 / 0 否 / 13 缺席），所以题面必须点名两件事，而不是四条软条件。
-    const { deepReview } = newsRoundQuestions({ title: 'x', options })
-    expect(deepReview).toContain('点名一个具体矛盾')
-    expect(deepReview).toContain('点名这群人会怎么办')
-    expect(deepReview).toContain('同时说得出下面两句')
-    expect(deepReview).toContain('「可能影响」')
-    expect(deepReview).toContain('回「否」')
-  })
-
-  it('asks for a group name, not a "关注……的" sentence', () => {
-    const { audience } = newsRoundQuestions({ title: 'x', options })
-    expect(audience).toContain('关注')
-    expect(audience).toContain('ETH 合约短线客')
-  })
-
-  it('keeps the answer as written and only trims the shape', () => {
-    expect(parseAudienceAnswer('做 ETH 合约的短线交易者')).toBe('做 ETH 合约的短线交易者')
-    expect(parseAudienceAnswer('「做 ETH 合约的短线交易者」')).toBe('做 ETH 合约的短线交易者')
-  })
-
-  it('truncates at the 12-character limit instead of failing', () => {
-    const long = parseAudienceAnswer('做 ETH 合约还盯着资金费率和爆仓风险的短线交易者')!
-    // 空格不计名额：中英混写时「做 ETH」中间的 2 个空格不该把字挤掉。
-    expect([...long].filter(character => character !== ' ')).toHaveLength(newsAudiencePolicy.maximumCharacters)
-  })
-
-  it('drops an empty or punctuation-only answer, and shows nothing', () => {
-    expect(parseAudienceAnswer('   ')).toBeUndefined()
-    expect(parseAudienceAnswer('。')).toBeUndefined()
+    expect(singleShotAudienceOf({ audience: '不是对象' }).groups).toEqual({})
+    const long = '做 ETH 合约还盯着资金费率和爆仓风险的短线交易者'
+    const result = singleShotAudienceOf({ audience: { cared: long } })
+    expect([...result.groups.cared!].filter(character => character !== ' ')).toHaveLength(newsAudiencePolicy.maximumCharacters)
     expect(resolveNewsAudienceText(undefined, '   ')).toBeUndefined()
   })
 
-  it('prefers the analysis answer over the scoring one, and falls back when absent', () => {
-    expect(resolveNewsAudienceText('做 ETH 合约的短线交易者', '现货持有者')).toBe('做 ETH 合约的短线交易者')
-    expect(resolveNewsAudienceText(undefined, '现货持有者')).toBe('现货持有者')
-    expect(resolveNewsAudienceText('  ', '  ')).toBeUndefined()
-  })
-})
-
-describe('只有标题时的题面（用户 2026-12-09）', () => {
-  it('tells the model to read the article by itemId, and to say so when it cannot', () => {
-    const { facts } = newsRoundQuestions({
-      title: '某条只有标题的新闻', options, itemId: 'item-1', bodyMissing: true,
-      newsUrl: 'https://example.com/a'
-    })
-    expect(facts).toContain('item-1')
-    // 三级兜底：先抓自己的链接、再按标题搜一次、都不行才仅据标题。
-    expect(facts).toContain('https://example.com/a')
-    expect(facts).toContain('web_fetch')
-    expect(facts).toContain('web_search')
-    expect(facts).toContain('最多搜 1 次')
-    expect(facts).toContain('仅据标题')
-    expect(facts).toContain('查过但没拿到')
-    // 正文在的时候不出现这套话，免得模型去抓不需要抓的东西。
-    expect(newsRoundQuestions({ title: 'x', options }).facts).not.toContain('web_fetch')
-  })
-})
-
-describe('真机那条坏推送：正文只一份、没有编号残留（2026-12-09）', () => {
-  const options2 = newsReadingOptions([{ evidenceRefId: 'ev-a', label: 'BTC 现货 ETF 5 日净流入 9,645 万美元' }])
-
-  it('prints the opening line and the link exactly once', () => {
-    const text = assembleNewsInterpretation({
-      title: '贝莱德 ETF 申报把量子计算风险列为威胁', directionText: '偏空',
-      facts: '贝莱德申报文件把量子计算风险列为威胁。', marketText: '影响 BTC 现货 ETF 的资金叙事，一天内可见。',
-      judgements: parseReadingAnswers('A：印证，ETF 净流入说明资金还在', options2).judgements,
-      invalidation: '若 ETF 5 日净流入转负，判断不成立。', sourceUrl: 'https://example.com/p', language: 'zh-CN'
-    })
-    expect(text.match(/刚刚收到消息/gu)).toHaveLength(1)
-    expect(text.match(/原文链接/gu)).toHaveLength(1)
-    expect(text).not.toMatch(/到\s*[A-L]|(?:^|\s)[A-L](?=[.、])/u)
+  it('深评：未达档忽略模型值强制 false；达档缺/坏缺席；transfer=true 保留原话不改写', () => {
+    expect(singleShotDeepReviewOf({ deepReview: { transfer: true, reason: '是' } }, 22)).toEqual({ transfer: false })
+    expect(singleShotDeepReviewOf({}, 33)).toBeUndefined()
+    expect(singleShotDeepReviewOf({ deepReview: { transfer: 'yes' } }, 33)).toBeUndefined()
+    expect(singleShotDeepReviewOf({ deepReview: { transfer: false, reason: 'ignored' } }, 33)).toEqual({ transfer: false })
+    expect(singleShotDeepReviewOf({ deepReview: { transfer: true } }, 33)).toEqual({ transfer: true })
+    expect(singleShotDeepReviewOf({ deepReview: { transfer: true, reason: '很长'.repeat(40) } }, 33))
+      .toEqual({ transfer: true, reason: '很长'.repeat(40) })
   })
 
-  it('strips the list letters the model leaked into the sentence', () => {
-    expect(stripReadingLetters('到 L 全是 BTC 和 ETF 的净流入')).toBe('全是 BTC 和 ETF 的净流入')
-    expect(stripReadingLetters('A. ETF 净流入')).toBe('ETF 净流入')
-  })
-})
-
-describe('判断段不重复方向词', () => {
-  it('does not print 偏空 twice when the invalidation starts with the same word', () => {
-    const text = assembleNewsInterpretation({
-      directionText: '偏空',
-      facts: '日银总裁称物价与 2% 目标一致。',
-      judgements: [],
-      invalidation: '偏空；如果日本央行下一次会议明确不再收紧，这个判断就不成立。',
-      language: 'zh-CN'
-    })
-    expect(text).toContain('偏空。如果日本央行')
-    expect(text).not.toContain('偏空。偏空')
-  })
 })

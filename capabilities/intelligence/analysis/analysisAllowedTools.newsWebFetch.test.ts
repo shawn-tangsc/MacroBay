@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { webSearchToolNames } from '@platform/ai/web-search/tools/webSearchToolNames'
 
-import { analysisAllowedToolsFor, newsSentimentAllowedToolsOfRole } from './analysisAllowedTools'
+import { analysisAllowedToolsFor, newsAllowedToolsOfZodiacKey, newsSentimentAllowedToolsOfRole } from './analysisAllowedTools'
 
 /**
  * 申猴这档放行**内置** `web_fetch`（用户 2026-12-09：「webfetch 这个不是基础工具吗？」）。
@@ -38,10 +38,14 @@ describe('申猴的联网许可', () => {
   })
 
   it('gives the four news-analysis authors the same read-only tool set including web_fetch/web_search', () => {
-    const expected = analysisAllowedToolsFor('news-sentiment')
     for (const zodiacKey of ['deputy-monkey-news-a', 'deputy-monkey-news-b', 'deputy-monkey-fetch', 'deputy-monkey-digest']) {
-      expect(analysisAllowedToolsFor(zodiacKey), zodiacKey).toEqual(expected)
-      expect(analysisAllowedToolsFor(zodiacKey), zodiacKey).toEqual(expect.arrayContaining(['web_fetch', 'web_search']))
+      const allowed = analysisAllowedToolsFor(zodiacKey)
+      // 每个小弟按自己角色声明的只读工具 + 内置联网两件（不拿申猴名单覆盖成同一套）
+      expect(allowed, zodiacKey).toEqual(newsAllowedToolsOfZodiacKey(zodiacKey))
+      expect(allowed, zodiacKey).toEqual(expect.arrayContaining(['web_fetch', 'web_search']))
+      for (const tool of allowed ?? []) {
+        expect(tool, zodiacKey).not.toMatch(/(?:^|_)(?:set|update|upsert|delete|remove|create|add|save|submit|approve|cancel|configure|toggle)(?:_|$)/u)
+      }
     }
   })
 })

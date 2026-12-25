@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import type { NewsInterpretationBody } from '@capabilities/briefing/browser'
 import { newsPushBodyOf, newsTitleOf } from '@capabilities/intelligence'
-import { parseDeepReviewAnswer } from '@capabilities/intelligence'
+import { singleShotDeepReviewOf } from '@capabilities/intelligence'
 import { createSourceCatalog } from '@capabilities/data-sources/browser'
 import { sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
 
@@ -120,13 +120,15 @@ describe('推送正文：第四段', () => {
 describe('推送正文：建议深评', () => {
   it('keeps the 22:35 model reason whole from parser to push body', () => {
     // 22:35 真机（mi-ar-86eeda5c）的 q7 原话：推送里只显示到「这一价」，后半句被代码切掉。
-    const parsed = parseDeepReviewAnswer('是。这组数据里，1,733 倍与 26 美元这一价位对不上，需要 OG 查充值')
-    if (parsed === undefined || parsed.transfer !== true) throw new Error('expected a 是 answer with a reason')
-    expect(parsed.reason).toBe('这组数据里，1,733倍与26美元这一价位对不上，需要OG查充值')
+    // 单次结构化输出后 reason 是 JSON 字段原话：只 trim，不按字数/空格/句号改写或截断。
+    const reason = '这组数据里，1,733 倍与 26 美元这一价位对不上，需要 OG 查充值'
+    const parsed = singleShotDeepReviewOf({ deepReview: { transfer: true, reason } }, 33)
+    if (parsed === undefined || parsed.transfer !== true) throw new Error('expected transfer:true with a reason')
+    expect(parsed.reason).toBe(reason)
 
     const text = render({ deepReview: parsed })
     const line = text.split('建议深评\n')[1]!.split('\n')[0]!
-    expect(line).toBe('这组数据里，1,733倍与26美元这一价位对不上，需要OG查充值')
+    expect(line).toBe(reason)
   })
 
   it('prints the title and the model sentence between 第四段 and 原文链接', () => {

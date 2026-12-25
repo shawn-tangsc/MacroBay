@@ -4,7 +4,8 @@ import { analysisDiagnosticLog } from '@platform/ai/analysis-run'
 import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 
 /**
- * 新闻四问的**逐问留痕**（2026-12-11，用户看十二生肖殿全是「已跳过」后派工）。
+ * 新闻判读的**逐调用留痕**（2026-12-11，用户看十二生肖殿全是「已跳过」后派工；#84 起单次输出+至多
+ * 一次形状修复仍逐调用各落一行 io/日志）。
  *
  * 当天 31 条失败运行里，`mi_analysis_io` 一行都没有——因为新闻线走的是 `invokeText`，
  * 而那条新路径**从来没写过 io**（对话档写，四问档没写）。于是「四问到底发出去没有、每问多大、
@@ -107,7 +108,7 @@ export function newsRoundsInvocationWithIo(
   }
 }
 
-/** 逐问日志：终端也打一份（headless / 定向用例），平台诊断口那份才进 `app.log`。 */
+/** 逐调用日志：终端也打一份（headless / 定向用例），平台诊断口那份才进 `app.log`。 */
 function logNewsRound(fields: Readonly<Record<string, unknown>>): void {
   const line = JSON.stringify({ marker: 'MI_NEWS_ROUND', ...fields })
   console.log(line)
@@ -126,7 +127,7 @@ export function newsRoundsFailureCodeOf(errorCode: string): string {
   if (errorCode === 'news-input-missing') return MARKET_ANALYSIS_ERROR_CODES.newsInputMissing
   // 申猴第一问评分不够：停在第一问，是一个具名的「没继续」，不是模型故障。
   if (errorCode === 'news-score-below-threshold') return MARKET_ANALYSIS_ERROR_CODES.newsScoreBelowThreshold
-  return errorCode === 'news-no-output'
+  return errorCode === 'news-no-output' || errorCode === 'news-output-shape-invalid'
     ? MARKET_ANALYSIS_ERROR_CODES.emptyAnswer
     : MARKET_ANALYSIS_ERROR_CODES.providerError
 }

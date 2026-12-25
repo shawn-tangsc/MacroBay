@@ -3,14 +3,14 @@ import { describe, expect, it } from 'vitest'
 import { NEWS_SENTIMENT_EVENT_KINDS } from '../schema/newsSentiment'
 import {
   isNewsHandoffCandidate,
-  newsHandoffQuestion,
-  parseNewsHandoffAnswer
+  parseNewsHandoffObject
 } from './newsHandoffQuestion'
+import { newsSingleShotUserMessage } from './newsInterpretationRounds'
 
 /** 测试用池内闭集（生产从契约常量传入，这里只放测试自己的副本）。 */
 const POOL = ['BTC', 'ETH', 'AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'META', 'TSLA', 'AVGO', 'QQQ', 'SPY'] as const
 
-describe('突发交接判定题面与解析（A7 / S2）', () => {
+describe('突发交接判定：对象解析与闭集/池/候选校验（#84）', () => {
   it('候选筛：只认 13 类里的 5 个候选类，缺席/不在闭集/常规新闻一律不进候选', () => {
     for (const kind of ['corporate', 'policy', 'enforcement', 'etf-approval', 'other']) {
       expect(isNewsHandoffCandidate(kind), kind).toBe(true)
@@ -24,38 +24,37 @@ describe('突发交接判定题面与解析（A7 / S2）', () => {
     expect(NEWS_SENTIMENT_EVENT_KINDS.every(kind => typeof isNewsHandoffCandidate(kind) === 'boolean')).toBe(true)
   })
 
-  it('题面：6 行键值格式、5 类 type 与 3 类 confirmation 的闭集、池内清单、保守档、不写时刻/键/方向', () => {
-    const text = newsHandoffQuestion({
+  it('题面：一次写清 5 类 type / 3 类 confirmation 闭集、池内清单、候选 releaseKey 与不写时刻/键/方向', () => {
+    const text = newsSingleShotUserMessage({
+      language: 'zh-CN',
       title: '英伟达 CEO 黄仁勋辞任',
       itemId: 'item-1',
       publishedAt: '2026-12-23T21:02:13.000Z',
-      articleText: 'Nvidia said Jensen Huang resigned as CEO.',
+      readingsBlock: '这次没有可用读数',
       pool: POOL,
-      peerSources: [
-        { sourceId: 'reuters', title: 'Nvidia CEO resigns', publishedAt: '2026-12-23T21:05:00Z', url: 'https://example.com/r' }
+      releaseCandidates: [
+        { releaseKey: 'us-cpi|2026-12', title: 'CPI', scheduledAt: '2026-12-23T21:30:00.000Z' },
+        { releaseKey: 'us-fomc-decision|2026-12-17', title: 'FOMC', scheduledDate: '2026-12-17', isFomc: true }
       ]
     })
-    expect(text).toContain('type=personnel|corporate-action|policy|geopolitical|other')
-    expect(text).toContain('confirmation=official|multi-source|rumor')
-    expect(text).toContain(`instruments=池内标的代码，逗号分隔，只能从这个闭集里选：${POOL.join(', ')}`)
-    expect(text).toContain('gaps=缺什么')
+    expect(text).toContain('type ∈ personnel|corporate-action|policy|geopolitical|other')
+    expect(text).toContain('confirmation ∈ official|multi-source|rumor')
+    expect(text).toContain(`instruments 是池内标的代码数组，只能从这个闭集里选：${POOL.join(', ')}`)
+    expect(text).toContain('gaps 写缺什么')
     expect(text).toContain('不确定时取保守档')
     expect(text).toContain('不要写方向、点位、仓位、止损或交易建议')
     expect(text).toContain('不要写确认时刻、事件键')
-    expect(text).toContain('同一事件的其他来源')
-    expect(text).toContain('- reuters：Nvidia CEO resigns')
+    expect(text).toContain('- us-cpi|2026-12：CPI')
+    expect(text).toContain('- us-fomc-decision|2026-12-17：FOMC（2026-12-17，仅日期）（FOMC）')
     expect(text).toContain('标题：英伟达 CEO 黄仁勋辞任')
   })
 
-  it('正常回答：5 项全解出、标的落池内、依据收下', () => {
-    const parsed = parseNewsHandoffAnswer([
-      'type=personnel | 英伟达公告 CEO 辞任',
-      'subject=英伟达 / 黄仁勋',
-      'fact=英伟达宣布黄仁勋辞去 CEO，即刻生效。',
-      'confirmation=official | 英伟达官网公告',
-      'instruments=NVDA, qqq',
-      'gaps=无'
-    ].join('\n'), POOL)
+  it('正常对象：五项全解出、标的落池内、依据收下', () => {
+    const parsed = parseNewsHandoffObject({
+      type: 'personnel', subject: '英伟达 / 黄仁勋', fact: '英伟达宣布黄仁勋辞去 CEO，即刻生效。',
+      confirmation: 'official', confirmationBasis: '英伟达官网公告',
+      instruments: ['NVDA', 'qqq'], gaps: ['无']
+    }, POOL)
     expect(parsed).toEqual({
       type: 'personnel',
       subject: '英伟达 / 黄仁勋',
@@ -69,74 +68,49 @@ describe('突发交接判定题面与解析（A7 / S2）', () => {
   })
 
   it('池外标的由代码剔出来、写进 gaps，不进 affectedSymbols', () => {
-    const parsed = parseNewsHandoffAnswer([
-      'type=personnel | CEO 辞任',
-      'confirmation=official | 公司公告',
-      'instruments=NVDA, AMD',
-      'gaps=原文没写生效时间；单一来源'
-    ].join('\n'), POOL)
+    const parsed = parseNewsHandoffObject({
+      type: 'personnel', confirmation: 'official',
+      instruments: ['NVDA', 'AMD'], gaps: ['原文没写生效时间', '单一来源']
+    }, POOL)
     expect(parsed!.affectedSymbols).toEqual(['NVDA'])
     expect(parsed!.outOfPoolSymbols).toEqual(['AMD'])
     expect(parsed!.gaps).toEqual(['原文没写生效时间', '单一来源', '池外标的：AMD'])
+    // 不是代码形态的词（含空格/整词）不收进池外标的
+    expect(parseNewsHandoffObject({
+      type: 'other', confirmation: 'rumor', instruments: ['NVDA', 'not a symbol']
+    }, POOL)!.outOfPoolSymbols).toEqual([])
   })
 
-  it('形状不合格（type/confirmation 缺或越界）→ undefined：不算 not-handoff、不猜', () => {
-    expect(parseNewsHandoffAnswer('subject=某公司\nconfirmation=official', POOL)).toBeUndefined()
-    expect(parseNewsHandoffAnswer('type=personnel\nfact=某件事', POOL)).toBeUndefined()
-    expect(parseNewsHandoffAnswer('type=deal | 自造类\nconfirmation=official', POOL)).toBeUndefined()
-    expect(parseNewsHandoffAnswer('type=personnel\nconfirmation=confirmed', POOL)).toBeUndefined()
-    expect(parseNewsHandoffAnswer('完全不是键值回答', POOL)).toBeUndefined()
+  it('形状不合格（type/confirmation 缺或越界、非对象、可选数组形状坏）→ undefined：不算 not-handoff、不猜', () => {
+    expect(parseNewsHandoffObject({ subject: '某公司', confirmation: 'official' }, POOL)).toBeUndefined()
+    expect(parseNewsHandoffObject({ type: 'personnel', fact: '某件事' }, POOL)).toBeUndefined()
+    expect(parseNewsHandoffObject({ type: 'deal', confirmation: 'official' }, POOL)).toBeUndefined()
+    expect(parseNewsHandoffObject({ type: 'personnel', confirmation: 'confirmed' }, POOL)).toBeUndefined()
+    expect(parseNewsHandoffObject('完全不是对象', POOL)).toBeUndefined()
+    expect(parseNewsHandoffObject({ type: 'personnel', confirmation: 'official', instruments: 'NVDA' }, POOL)).toBeUndefined()
+    expect(parseNewsHandoffObject({ type: 'personnel', confirmation: 'official', instruments: [1] }, POOL)).toBeUndefined()
+    expect(parseNewsHandoffObject({ type: 'personnel', confirmation: 'official', gaps: 'x' }, POOL)).toBeUndefined()
   })
 
   it('type/confirmation 缺依据、标的空串、gaps 写无：都只缺那项，不判整条失败', () => {
-    const parsed = parseNewsHandoffAnswer([
-      'type=other',
-      'confirmation=rumor',
-      'instruments=无',
-      'gaps=无'
-    ].join('\n'), POOL)
+    const parsed = parseNewsHandoffObject({ type: 'other', confirmation: 'rumor', instruments: [], gaps: ['无'] }, POOL)
     expect(parsed).toEqual({
-      type: 'other',
-      confirmation: 'rumor',
-      affectedSymbols: [],
-      outOfPoolSymbols: [],
-      gaps: []
+      type: 'other', confirmation: 'rumor',
+      affectedSymbols: [], outOfPoolSymbols: [], gaps: []
     })
   })
 
-  it('relatedReleaseKey：题面给候选 releaseKey 并要求只能从中选或留空；没有候选时要求留空', () => {
-    const withCandidates = newsHandoffQuestion({
-      title: '美国 CPI 高于预期',
-      pool: POOL,
-      releaseCandidates: [
-        { releaseKey: 'us-cpi|2026-12', title: 'CPI', scheduledAt: '2026-12-23T21:30:00.000Z' },
-        { releaseKey: 'us-fomc-decision|2026-12-17', title: 'FOMC', scheduledDate: '2026-12-17', isFomc: true }
-      ]
-    })
-    expect(withCandidates).toContain('relatedReleaseKey=')
-    expect(withCandidates).toContain('不要自造键')
-    expect(withCandidates).toContain('- us-cpi|2026-12：CPI')
-    expect(withCandidates).toContain('us-fomc-decision|2026-12-17：FOMC（2026-12-17，仅日期）（FOMC）')
-    const without = newsHandoffQuestion({ title: 'x', pool: POOL })
-    expect(without).toContain('relatedReleaseKey=')
-    expect(without).toContain('可关联的宏观发布：无（relatedReleaseKey 必须留空）')
-  })
-
-  it('relatedReleaseKey 解析：候选集合内保留；候选外/留空/无 → 丢弃留空', () => {
-    const base = [
-      'type=corporate-action | 公司动作',
-      'confirmation=official | 公司公告',
-      'instruments=NVDA'
-    ].join('\n')
+  it('relatedReleaseKey：只认候选集合内的 releaseKey；候选外/留空/无 → 丢弃留空', () => {
+    const base = { type: 'corporate-action', confirmation: 'official', instruments: ['NVDA'] }
     const allowed = ['us-cpi|2026-12', 'us-fomc-decision|2026-12-17']
-    expect(parseNewsHandoffAnswer(`${base}\nrelatedReleaseKey=us-cpi|2026-12`, POOL, allowed)?.relatedReleaseKey)
+    expect(parseNewsHandoffObject({ ...base, relatedReleaseKey: 'us-cpi|2026-12' }, POOL, allowed)?.relatedReleaseKey)
       .toBe('us-cpi|2026-12')
-    expect(parseNewsHandoffAnswer(`${base}\nrelatedReleaseKey=made-up|2026-12`, POOL, allowed)?.relatedReleaseKey)
+    expect(parseNewsHandoffObject({ ...base, relatedReleaseKey: 'made-up|2026-12' }, POOL, allowed)?.relatedReleaseKey)
       .toBeUndefined()
-    expect(parseNewsHandoffAnswer(`${base}\nrelatedReleaseKey=us-cpi|2026-12`, POOL, [])?.relatedReleaseKey)
+    expect(parseNewsHandoffObject({ ...base, relatedReleaseKey: 'us-cpi|2026-12' }, POOL, [])?.relatedReleaseKey)
       .toBeUndefined()
-    expect(parseNewsHandoffAnswer(`${base}\nrelatedReleaseKey=`, POOL, allowed)?.relatedReleaseKey).toBeUndefined()
-    expect(parseNewsHandoffAnswer(`${base}\nrelatedReleaseKey=无`, POOL, allowed)?.relatedReleaseKey).toBeUndefined()
-    expect(parseNewsHandoffAnswer(base, POOL, allowed)?.relatedReleaseKey).toBeUndefined()
+    expect(parseNewsHandoffObject({ ...base, relatedReleaseKey: '' }, POOL, allowed)?.relatedReleaseKey).toBeUndefined()
+    expect(parseNewsHandoffObject({ ...base, relatedReleaseKey: '无' }, POOL, allowed)?.relatedReleaseKey).toBeUndefined()
+    expect(parseNewsHandoffObject(base, POOL, allowed)?.relatedReleaseKey).toBeUndefined()
   })
 })

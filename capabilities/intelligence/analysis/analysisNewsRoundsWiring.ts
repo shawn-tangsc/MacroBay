@@ -17,8 +17,8 @@ import { analysisToolBudgetPolicy } from '@platform/ai/analysis-run'
 import type { SourceCatalogReader } from '@capabilities/data-sources'
 
 /**
- * 编排器把新闻运行接到四轮问答的那一小段（用户 2026-12-09）：抽出来只为体积，
- * 判据不在这一层——四问怎么问、怎么解析、怎么拼都在 `newsInterpretationRoundsRun`。
+ * 编排器把新闻运行接到单次结构化判读的那一小段（#84，2026-12-26）：
+ * 判据不在这一层——怎么问、怎么解析/修复/映射都在 `newsInterpretationRoundsRun`。
  *
  * 触发条件只有一条：这条运行是 `news` 线，且作者提供了纯文本调用面（`invokeText`）。
  * 没有就返回 `undefined`，编排器照旧走原来的结构化路径（历史回放、产品侧作者）。
@@ -31,7 +31,7 @@ export type NewsRoundsWiring = Readonly<{
   audienceText?: string
   /** 成品五段（代码按模板渲染好的那一份）：work 表按它落 `paragraphs_json`。 */
   renderedText: string
-  /** 这次运行实际用了几次模型调用（= 问数）。 */
+  /** 这次运行实际用了几次 `invokeText`（正常 1、一次形状修复后 2）。 */
   calls: number
 }> | Readonly<{ ok: false; errorCode: string; detailCode?: string }>
 
@@ -102,7 +102,7 @@ export async function newsRoundsWiringOf(input: Readonly<{
       budget: analysisToolBudgetPolicy,
       allowedTools: newsAuthorAllowedToolsOfRun(input.run)
     })
-    // 整条多问链的边界：换 part 只允许在本链开始后、第一问前发生一次，链中途不换。
+    // 整条判读链的边界：换 part 只允许在本链开始后、首次模型调用前发生一次，链中途不换。
     // 平台的车道包装也会登记同一 runId（幂等）；这里保留给直接调用 rounds 的路径。
     beginAnalysisRun(input.run.id)
     try {

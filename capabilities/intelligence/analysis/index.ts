@@ -90,7 +90,6 @@ export {
 export { buildNewsWorkRecord } from './newsWorkRecord'
 export * from '../public-query/intelligenceReadPort'
 export * from '../public-query/intelligenceReadPorts'
-export { anchorsOf, noteDetachedAnswer } from './newsRoundDetachedNote'
 export { newsReadingLabelOf } from './newsReadingLabel'
 export {
   NEWS_READING_BASELINE_MAX_GAP_MS,
@@ -194,41 +193,40 @@ export {
   type NewsInterpretationTextInput
 } from './newsInterpretationTemplate'
 export {
-  assembleNewsInterpretation,
-  audienceNeedsFollowUp,
-  firstSentenceOf,
-  newsAudienceFollowUpQuestion,
-  newsCombinedQuestion,
+  newsBrevityRules,
   newsReadingOptions,
-  newsReadingsProseOf,
-  newsRoundQuestions,
-  parseAudienceAnswer,
-  parseDeepReviewAnswer,
-  parseInvalidationAnswer,
-  parseReadingAnswers,
-  splitAnswerSections,
-  stripReadingLetters,
+  newsSingleShotMessages,
+  newsSingleShotSystemMessage,
+  newsSingleShotUserMessage,
   type NewsReadingJudgement,
   type NewsReadingOption,
-  type NewsReadingParseResult,
-  type NewsRoundQuestions
+  type NewsSingleShotPromptInput
 } from './newsInterpretationRounds'
 export { newsPushBodyOf, newsTitleOf } from './newsConclusionCopy'
 export {
-  magnitudeOfWeightedScoreAnswer,
-  missingWeightedScoreItems,
-  newsWeightedScoreQuestion,
-  weightedScoreRetryQuestion,
   WEIGHTED_SCORE_ITEMS,
   type WeightedScoreItem
 } from './newsWeightedScore'
 export {
-  newsAudienceForRecord,
-  newsBrevityRules,
   runNewsInterpretationRounds,
   type NewsRoundInvokeText,
   type NewsRoundOutcome
 } from './newsInterpretationRoundsRun'
+export {
+  parseSingleShotJson,
+  readSingleShotReadings,
+  readSingleShotScore,
+  singleShotAudienceOf,
+  singleShotDeepReviewOf,
+  trimmedSingleShotText
+} from './newsSingleShotOutput'
+export { mapSingleShotOutput, directionTextOf } from './newsSingleShotMap'
+export {
+  NEWS_HANDOFF_CONFIRMATIONS,
+  NEWS_HANDOFF_TYPES,
+  isNewsHandoffCandidate,
+  parseNewsHandoffObject
+} from './newsHandoffQuestion'
 export {
   failMonkeyWork,
   newsRoundsWiringOf,

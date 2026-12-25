@@ -31,7 +31,7 @@ const baseHook = (): AnalysisCapabilityHooks => ({
   analysisKind: 'news',
   analysisId: 'news-sentiment',
   matchTrigger: () => undefined,
-  buildPrompt: async () => ({ promptVersion: 'news-analysis-v5', outputSchemaVersion: 1, sections: [] }),
+  buildPrompt: async () => ({ promptVersion: 'news-analysis-v6', outputSchemaVersion: 1, sections: [] }),
   buildSnapshot: async () => ({
     id: 'snapshot-1',
     schemaVersion: 3,
@@ -142,7 +142,7 @@ describe('intelligence analysis hook contribution', () => {
         id: INTELLIGENCE_NEWS_PROFILE_ID,
         triggerKeys: [INTELLIGENCE_NEWS_SIGNAL_TRIGGER_PREFIX, INTELLIGENCE_NEWS_MANUAL_TRIGGER_KEY],
         moduleIds: ['news-sentiment'],
-        promptVersion: 'news-analysis-v5',
+        promptVersion: 'news-analysis-v6',
         skillVersion: 'news-analysis-v1'
       }
     ])
