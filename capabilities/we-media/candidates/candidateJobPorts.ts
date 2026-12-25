@@ -25,7 +25,7 @@ export type CandidateJobPort = Readonly<{
   hasPendingGate: () => boolean
   claimNextGate: (sessionId: string) => Readonly<{ candidate: CandidateDetail; attempts: number }> | null
   failGate: (input: Readonly<{ candidateId: string; reason: string; sessionId?: string }>) => boolean
-  sweepGateTimeouts: (timeoutMs: number) => number
+  sweepGateTimeouts: (timeoutMs: number) => Readonly<{ requeued: number; failed: number }>
   expireCandidates: () => number
   /** §9.13.5 补评：待补评候选（pooled+writable+未过期+缺分/过期分，按入池序）。 */
   pendingScoreCandidates: (limit?: number, maxChars?: number) => readonly PendingScoreCandidate[]

@@ -34,7 +34,7 @@ function seeded() {
     hasPendingGate: () => false,
     claimNextGate: () => null,
     failGate: () => false,
-    sweepGateTimeouts: () => 0,
+    sweepGateTimeouts: () => ({ requeued: 0, failed: 0 }),
     expireCandidates: () => 0,
     pendingScoreCandidates: () => [],
     hasUnscoredCandidates: () => false,
@@ -273,7 +273,7 @@ describe('§9.18 发布/到期 routine 流水', () => {
     await runCandidateExpiryJob(log, {
       port: {
         expireCandidates: () => 2,
-        sweepGateTimeouts: () => 0,
+        sweepGateTimeouts: () => ({ requeued: 0, failed: 0 }),
         hasPendingGate: () => false,
         hasInFlightGate: () => false,
         enqueueGate: async () => undefined
@@ -286,7 +286,7 @@ describe('§9.18 发布/到期 routine 流水', () => {
     await runCandidateExpiryJob(log, {
       port: {
         expireCandidates: () => 0,
-        sweepGateTimeouts: () => 0,
+        sweepGateTimeouts: () => ({ requeued: 0, failed: 0 }),
         hasPendingGate: () => false,
         hasInFlightGate: () => false,
         enqueueGate: async () => undefined

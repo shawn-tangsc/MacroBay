@@ -180,6 +180,9 @@ describe('S3 候选初读作业（we-media.candidate-gate）', () => {
     const gateDecisionCount = () => Number((database.prepare(
       "select count(*) as n from we_media_candidate_decision where candidate_id = ? and kind = 'gate'"
     ).get(id) as { n: number }).n)
+    const latestDecision = () => database.prepare(
+      'select kind, from_status, to_status, outcome, reason, decided_by_kind, decided_by from we_media_candidate_decision where candidate_id = ? order by id desc limit 1'
+    ).get(id) as Record<string, unknown>
 
     // 第 1 次超时：释放占用、仍为 pending_gate、重新入队，不写失败结论。
     state.now += 10 * MINUTE + 1
@@ -190,6 +193,11 @@ describe('S3 候选初读作业（we-media.candidate-gate）', () => {
     })
     expect(store.hasPendingGate()).toBe(true)
     expect(gateDecisionCount()).toBe(0)
+    expect(latestDecision()).toMatchObject({
+      kind: 'retry', from_status: 'pending_gate', to_status: 'pending_gate',
+      outcome: 'gate-timeout-requeue', reason: 'timeout',
+      decided_by_kind: 'system', decided_by: 'candidate-gate'
+    })
 
     // 第 2 次初读再占用 → 第 2 次超时释放 → 第 3 次初读再占用。
     await runCandidateGateJob({ log: fakeLog().log }, { port, wake: wake as never })
@@ -208,7 +216,8 @@ describe('S3 候选初读作业（we-media.candidate-gate）', () => {
     // 第 3 次超时：达到尝试上限 → gate_failed(timeout) + 清占用 + decision(gate, failed)。
     state.now += 10 * MINUTE + 1
     await runCandidateExpiryJob({ log: fakeLog().log }, { port })
-    expect(enqueued.count).toBe(3)
+    // 第 3 次直接 gate_failed，没有释放重排、也没有其他未占用 pending_gate → 不再入队。
+    expect(enqueued.count).toBe(2)
     const detail = store.candidateDetail(id)!
     expect(detail.status).toBe('gate_failed')
     expect(detail.statusReason).toBe('timeout')

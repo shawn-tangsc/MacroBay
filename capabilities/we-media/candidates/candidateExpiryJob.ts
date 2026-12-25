@@ -20,9 +20,10 @@ export async function runCandidateExpiryJob(context: JobLog, deps: Readonly<{ po
     return
   }
   const expired = port.expireCandidates()
-  const timedOut = port.sweepGateTimeouts(CANDIDATE_GATE_TIMEOUT_MS)
+  const swept = port.sweepGateTimeouts(CANDIDATE_GATE_TIMEOUT_MS)
+  const timedOut = swept.requeued + swept.failed
   // 积压自愈：没有在判会话且还有未占用的 pending_gate（例如重启前入队丢了）→ 再入队初读作业。
-  const shouldEnqueueGate = timedOut > 0 || (port.hasPendingGate() && !port.hasInFlightGate())
+  const shouldEnqueueGate = swept.requeued > 0 || (port.hasPendingGate() && !port.hasInFlightGate())
   if (shouldEnqueueGate) {
     try {
       await port.enqueueGate()

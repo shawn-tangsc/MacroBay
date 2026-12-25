@@ -24,7 +24,7 @@ function seeded() {
     hasPendingGate: () => false,
     claimNextGate: () => null,
     failGate: () => false,
-    sweepGateTimeouts: () => 0,
+    sweepGateTimeouts: () => ({ requeued: 0, failed: 0 }),
     expireCandidates: () => 0,
     pendingScoreCandidates: () => [],
     hasUnscoredCandidates: () => false,

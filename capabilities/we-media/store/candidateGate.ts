@@ -16,6 +16,12 @@ export type GateClaim = Readonly<{
   attempts: number
 }>
 
+/** 初读占用超时清扫结果：释放重排数 + 达到上限失败数。 */
+export type GateTimeoutSweep = Readonly<{
+  requeued: number
+  failed: number
+}>
+
 type GateCandidateRow = {
   id: string
   content_kind: string
@@ -149,11 +155,11 @@ export function failGateCandidate(
 /**
  * 扫超时占用：pending_gate 且 gate_claimed_at 超过 timeoutMs：
  *  - 未到尝试上限 → 释放占用（清 gate_session_id/gate_claimed_at，记 gate_last_error='timeout'），
- *    保持 pending_gate 等重新入队再判；
+ *    保持 pending_gate 等重新入队再判，并追加 retry/gate-timeout-requeue decision 留痕；
  *  - 达到尝试上限 → gate_failed(timeout) + 清占用 + decision(gate, failed)。
- * 返回本轮处理的行数（释放 + 失败），调用方据此重新入队初读作业。
+ * 返回 { requeued, failed }，调用方据此重新入队初读作业。
  */
-export function sweepTimedOutGates(database: DatabaseSync, timeoutMs: number, nowMs: number): number {
+export function sweepTimedOutGates(database: DatabaseSync, timeoutMs: number, nowMs: number): GateTimeoutSweep {
   database.exec('begin immediate')
   try {
     const rows = database.prepare(
@@ -161,10 +167,11 @@ export function sweepTimedOutGates(database: DatabaseSync, timeoutMs: number, no
         where status = 'pending_gate' and gate_claimed_at is not null and gate_claimed_at <= ?
         order by entered_at asc, id asc`
     ).all(nowMs - timeoutMs) as unknown as ReadonlyArray<{ id: string; gate_session_id: string | null; gate_attempts: number }>
-    let swept = 0
+    let requeued = 0
+    let failed = 0
     for (const row of rows) {
       if (Number(row.gate_attempts) >= CANDIDATE_GATE_MAX_ATTEMPTS) {
-        if (failGateRow(database, { id: row.id, sessionId: row.gate_session_id }, 'timeout', nowMs)) swept += 1
+        if (failGateRow(database, { id: row.id, sessionId: row.gate_session_id }, 'timeout', nowMs)) failed += 1
         continue
       }
       const changed = database.prepare(
@@ -173,10 +180,18 @@ export function sweepTimedOutGates(database: DatabaseSync, timeoutMs: number, no
                 gate_last_attempt_at = coalesce(gate_last_attempt_at, ?), updated_at = ?
           where id = ? and status = 'pending_gate' and gate_session_id is ? and gate_attempts = ?`
       ).run(nowMs, nowMs, row.id, row.gate_session_id, row.gate_attempts)
-      if (Number(changed.changes) === 1) swept += 1
+      if (Number(changed.changes) !== 1) continue
+      database.prepare(
+        `insert into we_media_candidate_decision (
+          candidate_id, kind, from_status, to_status, outcome, reason,
+          decided_by_kind, decided_by, decided_at
+        ) values (?, 'retry', 'pending_gate', 'pending_gate', 'gate-timeout-requeue', 'timeout',
+          'system', 'candidate-gate', ?)`
+      ).run(row.id, nowMs)
+      requeued += 1
     }
     database.exec('commit')
-    return swept
+    return Object.freeze({ requeued, failed })
   } catch (error) {
     rollback(database)
     throw error
