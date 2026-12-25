@@ -7,6 +7,7 @@ import { startCandidateOrder } from './candidateOrderStart'
 import { currentCandidateToolPort } from './candidateToolPorts'
 import { releaseOrderStartLock, tryAcquireOrderStartLock } from './orderStartLock'
 import type { PickedCandidateSource } from '../store/candidatePick'
+import { writeTriggerOf } from './writeTrigger'
 
 export type ChannelOrderInput = Readonly<{
   materialTitle?: unknown
@@ -114,6 +115,19 @@ export async function runChannelOrder(raw: ChannelOrderInput = {}): Promise<Chan
         ...(materialUrl === '' ? {} : { url: materialUrl })
       })
       if (matched !== undefined) {
+        let detail
+        try {
+          detail = port.candidateDetail(matched)
+        } catch {
+          return result('busy')
+        }
+        if (detail === null) return result('busy')
+        const trigger = writeTriggerOf(detail, { nowMs: Date.now() })
+        if (trigger.action !== 'start') {
+          if (trigger.reason === 'expired' || trigger.reason === 'off-board') return result('refused')
+          if (trigger.action === 'defer') return result('failed', `write-trigger:${trigger.reason}`)
+          return result('empty')
+        }
         const picked = port.pickCandidateDirect({ candidateId: matched, reason: 'channel-direct' })
         if (!picked.ok) return result('busy')
         candidates.push(picked.candidate)

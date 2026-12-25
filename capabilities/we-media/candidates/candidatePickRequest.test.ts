@@ -258,3 +258,48 @@ describe('§9.13.3 按钮按分确定性自动挑选', () => {
     expect(await createCandidatePickRequest()()).toMatchObject({ ok: false, code: 'not-wired' })
   })
 })
+
+describe('§9.36.3 按需起写手：按钮起单前 writeTriggerOf', () => {
+  const hotBoard = {
+    readWorthyTopics: async () => ({ state: 'empty' as const, cause: 'no-worthy' as const }),
+    readBloggerPosts: async () => ({ state: 'empty' as const, cause: 'no-posts' as const }),
+    readNewsMaterials: async () => ({ state: 'empty' as const, cause: 'no-judged' as const }),
+    readHotTopicBoard: async () => ({
+      state: 'available' as const, capturedAt: '2026-12-25T00:00:00.000Z', stale: false,
+      items: [{ slug: 'slug-on', topicTag: '#on', topicUrl: 'https://x/on', rank: 1 }]
+    })
+  }
+  const high = { audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 } as const
+
+  it('热点解读未到 defer：不建单不调模型，按钮跳到下一条可写候选', async () => {
+    const { database, store, state } = seeded()
+    const hot = pooled(database, store, state, 'hot-pending', {
+      sourceRef: 'square-hot-topic:slug-on', score: high,
+      text: '#热点（币安广场热榜第 1 名）\n\n#热点 · https://www.binance.com/zh-CN/square/hashtag/on'
+    })
+    const normal = pooled(database, store, state, 'normal-ready', { sourceRef: 'topic:normal', score: high })
+    registerPostCandidateSourceReadPort(hotBoard as PostCandidateSourceReadPort)
+    const requests: PostGenerationRequest[] = []
+    setPostGenerationRunner(runnerCapturing(requests))
+    expect(await createCandidatePickRequest()()).toEqual({ ok: true, code: 'handed' })
+    expect(requests).toHaveLength(1)
+    expect(requests[0]).toMatchObject({ body: '候选 normal-ready' })
+    expect(store.candidateDetail(hot)?.status).toBe('pooled')
+    expect(store.candidateDetail(normal)?.status).toBe('picked')
+  })
+
+  it('只有解读未到的热点候选：defer 后回既有空态，零起单零模型调用、不新建发帖行', async () => {
+    const { database, store, state } = seeded()
+    const hot = pooled(database, store, state, 'only-hot-pending', {
+      sourceRef: 'square-hot-topic:slug-on', score: high,
+      text: '#热点（币安广场热榜第 1 名）\n\n#热点 · https://www.binance.com/zh-CN/square/hashtag/on'
+    })
+    registerPostCandidateSourceReadPort(hotBoard as PostCandidateSourceReadPort)
+    const requests: PostGenerationRequest[] = []
+    setPostGenerationRunner(runnerCapturing(requests))
+    expect(await createCandidatePickRequest()()).toEqual({ ok: false, code: 'empty' })
+    expect(requests).toHaveLength(0)
+    expect(store.candidateDetail(hot)?.status).toBe('pooled')
+    expect(Number((database.prepare('select count(*) as n from publish_post').get() as { n: number }).n)).toBe(0)
+  })
+})

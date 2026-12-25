@@ -9,6 +9,7 @@ import { startCandidateOrder } from './candidateOrderStart'
 import { currentCandidateToolPort, type CandidateToolPort } from './candidateToolPorts'
 import type { AutoPickCandidate } from '../store/candidateAutoPick'
 import { releaseOrderStartLock, tryAcquireOrderStartLock } from './orderStartLock'
+import { writeTriggerOf } from './writeTrigger'
 
 /**
  * 「生成帖子」按钮（§9.13.3）：按已存 fresh 分数确定性选第一条可用候选并起单。
@@ -19,6 +20,7 @@ export type CandidatePickRequestDeps = Readonly<{
   port?: () => CandidateToolPort | undefined
   runner?: () => ReturnType<typeof postGenerationRunner>
   sourcePort?: () => PostCandidateSourceReadPort | undefined
+  now?: () => number
 }>
 
 export type CandidatePickInput = Readonly<{ readerMessage?: string }>
@@ -102,6 +104,27 @@ export function createCandidatePickRequest(
       }
 
       for (const candidate of eligible) {
+        let detail
+        try {
+          detail = port.candidateDetail(candidate.id)
+        } catch (error) {
+          return Object.freeze({
+            ok: false,
+            code: 'unreadable',
+            detail: error instanceof Error ? error.message : String(error)
+          })
+        }
+        if (detail === null) continue
+        const slug = hotSlugOf(candidate)
+        const onBoard = slug !== undefined && hotBoard !== undefined && hotBoard.state === 'available' && hotBoard.stale !== true
+          ? hotBoard.items.some((item) => item.slug === slug)
+          : undefined
+        const trigger = writeTriggerOf(detail, {
+          nowMs: (deps.now ?? Date.now)(),
+          ...(onBoard === undefined ? {} : { onBoard })
+        })
+        // §9.36.3：defer/skip 不建群、不建单、不唤醒、不调模型；继续看下一名可用候选，全不行回既有空态。
+        if (trigger.action !== 'start') continue
         let picked: ReturnType<CandidateToolPort['pickCandidateDirect']>
         try {
           picked = port.pickCandidateDirect({ candidateId: candidate.id, reason: 'user-button-score' })

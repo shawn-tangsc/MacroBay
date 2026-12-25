@@ -218,4 +218,23 @@ describe('§9.12 候选卡右键用户点名直起单', () => {
     setCandidateToolPort(undefined)
     return expect(createCandidateDirectStart()(id)).resolves.toMatchObject({ ok: false, code: 'not-wired' })
   })
+
+  it('§9.36.3 右键点名同样先求值：热点解读未到 → unusable，不碰候选、不建单、不调模型', async () => {
+    const { database, store, state } = seeded()
+    const id = pooled(database, store, state, 'direct-hot-pending', {
+      sourceRef: 'square-hot-topic:slug-pending',
+      text: '#热点（币安广场热榜第 1 名）\n\n#热点 · https://www.binance.com/zh-CN/square/hashtag/pending'
+    })
+    let runs = 0
+    setPostGenerationRunner((request) => {
+      runs += 1
+      request?.onStart?.(WORK_KEY)
+      return new Promise(() => {})
+    })
+    expect(await createCandidateDirectStart({ now: () => state.now })(id))
+      .toEqual({ ok: false, code: 'unusable' })
+    expect(runs).toBe(0)
+    expect(store.candidateDetail(id)?.status).toBe('pooled')
+    expect(countOf(database, 'publish_post')).toBe(0)
+  })
 })

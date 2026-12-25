@@ -255,4 +255,28 @@ describe('§9.14 频道 B：无素材/观点 → 同一 pick 请求', () => {
     releaseA?.('postgen:lock@2026-12-25T00:00:00.000Z')
     expect(await first).toEqual({ ok: true, code: 'started' })
   })
+
+  it('§9.36.3 频道 A 命中池内热点但解读未到：writeTriggerOf defer → failed，不建单不调模型', async () => {
+    const { database, store, state } = seeded()
+    const id = pooledCandidate(database, store, state, 'hot-pending', {
+      sourceRef: 'square-hot-topic:slug-pending', sourceKind: 'analysis',
+      text: '#热点（币安广场热榜第 1 名）\n\n#热点 · https://www.binance.com/zh-CN/square/hashtag/pending'
+    })
+    let runs = 0
+    setPostGenerationRunner((request) => {
+      runs += 1
+      request?.onStart?.('postgen:never@2026-12-25T00:00:00.000Z')
+      return new Promise(() => {})
+    })
+    const result = await runChannelOrder({
+      submittedBy: 'test-bot',
+      materialTitle: '热点素材',
+      materialBody: '热点正文',
+      materialItemId: 'square-hot-topic:slug-pending'
+    })
+    expect(result).toMatchObject({ ok: false, code: 'failed', detail: 'write-trigger:interpretation-pending' })
+    expect(runs).toBe(0)
+    expect(store.candidateDetail(id)?.status).toBe('pooled')
+    expect(countOf(database, 'publish_post')).toBe(0)
+  })
 })
