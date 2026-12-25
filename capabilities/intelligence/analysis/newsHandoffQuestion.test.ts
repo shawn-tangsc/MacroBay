@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { NEWS_SENTIMENT_EVENT_KINDS } from '../schema/newsSentiment'
 import {
+  NEWS_HANDOFF_CANDIDATE_EVENT_KINDS,
   isNewsHandoffCandidate,
   parseNewsHandoffObject
 } from './newsHandoffQuestion'
@@ -47,6 +48,18 @@ describe('突发交接判定：对象解析与闭集/池/候选校验（#84）',
     expect(text).toContain('- us-cpi|2026-12：CPI')
     expect(text).toContain('- us-fomc-decision|2026-12-17：FOMC（2026-12-17，仅日期）（FOMC）')
     expect(text).toContain('标题：英伟达 CEO 黄仁勋辞任')
+
+    // 题面按真正的 eventKind 候选集写（corporate/policy/enforcement/etf-approval/other），
+    // 不能把 handoff 的 type 五值误当 eventKind 候选集。
+    const handoffIntro = text.split('\n').find(line => line.startsWith('⑨ handoff'))!
+    expect(handoffIntro).toContain('score.eventKind 属于下面 5 类交接候选')
+    for (const kind of NEWS_HANDOFF_CANDIDATE_EVENT_KINDS) expect(handoffIntro).toContain(kind)
+    for (const typeValue of ['personnel', 'corporate-action', 'geopolitical']) {
+      expect(handoffIntro).not.toContain(typeValue)
+    }
+    expect(NEWS_HANDOFF_CANDIDATE_EVENT_KINDS).toEqual(['corporate', 'policy', 'enforcement', 'etf-approval', 'other'])
+    expect(NEWS_SENTIMENT_EVENT_KINDS.every(kind =>
+      isNewsHandoffCandidate(kind) === (NEWS_HANDOFF_CANDIDATE_EVENT_KINDS as readonly string[]).includes(kind))).toBe(true)
   })
 
   it('正常对象：五项全解出、标的落池内、依据收下', () => {

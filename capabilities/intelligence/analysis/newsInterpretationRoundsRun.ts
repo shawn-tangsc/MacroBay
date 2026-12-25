@@ -310,17 +310,24 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       }))
     }
     const factsText = rawFactsText.trim()
-    if (factsText === '') {
-      return canRepair
-        ? { kind: 'defect', defects: ['facts'] }
-        : { kind: 'fail', errorCode: 'news-no-output', detailCode: 'news-no-output:summary' }
-    }
+    const factsDefect = factsText === ''
     const readingsRead = readSingleShotReadings(value, options)
-    if (readingsRead.state === 'defect') {
-      if (canRepair) return { kind: 'defect', defects: readingsRead.defects }
-      return readingsRead.container
-        ? { kind: 'fail', errorCode: 'news-output-shape-invalid', detailCode: 'news-shape:readings-not-array' }
-        : { kind: 'fail', errorCode: 'news-no-output', detailCode: 'news-no-output:change' }
+    if (factsDefect || readingsRead.state === 'defect') {
+      if (canRepair) {
+        return {
+          kind: 'defect',
+          defects: [
+            ...(factsDefect ? ['facts'] : []),
+            ...(readingsRead.state === 'defect' ? readingsRead.defects : [])
+          ]
+        }
+      }
+      if (factsDefect) return { kind: 'fail', errorCode: 'news-no-output', detailCode: 'news-no-output:summary' }
+      if (readingsRead.state === 'defect') {
+        return readingsRead.container
+          ? { kind: 'fail', errorCode: 'news-output-shape-invalid', detailCode: 'news-shape:readings-not-array' }
+          : { kind: 'fail', errorCode: 'news-no-output', detailCode: 'news-no-output:change' }
+      }
     }
     const mapped = mapSingleShotOutput({
       value,

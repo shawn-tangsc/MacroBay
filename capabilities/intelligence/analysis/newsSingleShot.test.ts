@@ -238,6 +238,28 @@ describe('N36 一单一次调用（单次结构化输出）', () => {
     expect(outcome).toMatchObject({ ok: false, errorCode: 'event-stale', calls: 1 })
   })
 
+  it('facts 首次缺失/坏、发布时刻在窗内、修复后 facts 露出过期事件日期 → 复判 event-stale（实际 2 次调用、不写交接不发布）', async () => {
+    for (const badFacts of [undefined, 42] as const) {
+      const firstRaw = objectOf({ score: { ...PASS_SCORE, eventKind: 'exploit' } })
+      if (badFacts === undefined) delete firstRaw.facts
+      else firstRaw.facts = badFacts
+      const repaired = invoke({
+        score: { ...PASS_SCORE, eventKind: 'exploit' },
+        facts: '事件发生在 2026-12-01 00:00 UTC，资金被取走。'
+      })
+      const handoff = vi.fn(async (_input: NewsHandoffWriteInput) => undefined)
+      const h = harness([JSON.stringify(firstRaw), repaired])
+      const outcome = await runNewsInterpretationRounds({
+        runId: 'mi-ar-reeval-stale', snapshot, invokeText: h.invokeText, language: 'zh-CN',
+        publishedAt: '2026-12-09T01:40:00.000Z', eventKind: 'exploit', recordNewsHandoff: handoff
+      })
+      expect(h.invokeTextMock, String(badFacts)).toHaveBeenCalledTimes(2)
+      expect(outcome, String(badFacts)).toMatchObject({ ok: false, errorCode: 'event-stale', calls: 2 })
+      if (!outcome.ok) expect(outcome.detailCode).toContain('不能：事件已过时效')
+      expect(handoff, String(badFacts)).not.toHaveBeenCalled()
+    }
+  })
+
   it('可缺席项缺失/局部坏不修复不失败；readingsNote 可作有效说明；未知 eventKind 缺席不成功也不失败', async () => {
     const h = harness([JSON.stringify({
       score: { ...PASS_SCORE, eventKind: 'made-up', sensitivity: 'extreme', systemic: 'yes' },
@@ -333,6 +355,28 @@ describe('N37 结构校验、一次修复与失败', () => {
     const readingsFail = await runNewsInterpretationRounds({ runId: 'mi-ar-rr', snapshot, invokeText: readingsStill.invokeText, language: 'zh-CN' })
     expect(readingsStill.invokeTextMock).toHaveBeenCalledTimes(2)
     expect(readingsFail).toMatchObject({ ok: false, errorCode: 'news-no-output', detailCode: 'news-no-output:change', calls: 2 })
+  })
+
+  it('同一答复同时缺 facts 与有效 readings：唯一一次修复同时列出两处缺陷路径；修后双好 ok，仍双缺 summary，只修 facts 后 change', async () => {
+    const bothBad = invoke({ facts: '   ', readings: [], readingsNote: '' })
+    const fixOk = harness([bothBad, invoke()])
+    const ok = await runNewsInterpretationRounds({ runId: 'mi-ar-both-fix', snapshot, invokeText: fixOk.invokeText, language: 'zh-CN' })
+    expect(fixOk.invokeTextMock).toHaveBeenCalledTimes(2)
+    expect(ok.ok).toBe(true)
+    if (ok.ok) expect(ok.calls).toBe(2)
+    const repairText = fixOk.requests[1]!.messages[2]!.content
+    expect(repairText).toContain('- facts')
+    expect(repairText).toContain('- readings')
+
+    const stillBoth = harness([bothBad, bothBad])
+    const failBoth = await runNewsInterpretationRounds({ runId: 'mi-ar-both-fail', snapshot, invokeText: stillBoth.invokeText, language: 'zh-CN' })
+    expect(stillBoth.invokeTextMock).toHaveBeenCalledTimes(2)
+    expect(failBoth).toMatchObject({ ok: false, errorCode: 'news-no-output', detailCode: 'news-no-output:summary', calls: 2 })
+
+    const fixedFactsOnly = harness([bothBad, invoke({ readings: [], readingsNote: '' })])
+    const failChange = await runNewsInterpretationRounds({ runId: 'mi-ar-both-change', snapshot, invokeText: fixedFactsOnly.invokeText, language: 'zh-CN' })
+    expect(fixedFactsOnly.invokeTextMock).toHaveBeenCalledTimes(2)
+    expect(failChange).toMatchObject({ ok: false, errorCode: 'news-no-output', detailCode: 'news-no-output:change', calls: 2 })
   })
 
   it('坏 JSON/非对象/容器坏 → 修复后仍坏给 news-output-shape-invalid + news-shape:<原因>，calls=2、不回退旧链、不再第三次', async () => {

@@ -20,13 +20,16 @@ export const NEWS_HANDOFF_CONFIRMATIONS = Object.freeze(['official', 'multi-sour
 export type NewsHandoffConfirmation = (typeof NEWS_HANDOFF_CONFIRMATIONS)[number]
 
 /** 候选筛：只有这些 13 类事件可能成为给辰龙的突发交接候选；缺/不在集合 = 不进候选（不猜）。 */
-const NEWS_HANDOFF_CANDIDATE_KINDS: ReadonlySet<NewsSentimentEventKind> = new Set<NewsSentimentEventKind>([
+export const NEWS_HANDOFF_CANDIDATE_EVENT_KINDS = Object.freeze([
   'corporate',
   'policy',
   'enforcement',
   'etf-approval',
   'other'
-])
+] as const)
+const NEWS_HANDOFF_CANDIDATE_KINDS: ReadonlySet<NewsSentimentEventKind> = new Set<NewsSentimentEventKind>(
+  NEWS_HANDOFF_CANDIDATE_EVENT_KINDS
+)
 
 export function isNewsHandoffCandidate(eventKind: string | undefined): boolean {
   if (eventKind === undefined) return false

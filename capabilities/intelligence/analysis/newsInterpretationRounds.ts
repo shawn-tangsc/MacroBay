@@ -2,7 +2,7 @@ import type { StructuredModelMessage } from '@platform/ai/invocation/structuredM
 
 import type { NewsSentimentEventKind } from '../schema/newsSentiment'
 import { NEWS_ANALYSIS_BODY_BUDGET, sampleNewsBody } from './newsBodySampling'
-import type { NewsHandoffReleaseCandidate } from './newsHandoffQuestion'
+import { NEWS_HANDOFF_CANDIDATE_EVENT_KINDS, type NewsHandoffReleaseCandidate } from './newsHandoffQuestion'
 import { newsVerificationInstruction } from './newsInterpretationTools'
 import {
   NEWS_SINGLE_SHOT_FIELD_RULES,
@@ -116,7 +116,7 @@ function factsContextOf(input: NewsSingleShotPromptInput): string {
 function handoffTaskSectionOf(input: NewsSingleShotPromptInput): readonly string[] {
   const releaseCandidates = input.releaseCandidates
   return [
-    '⑨ handoff：只在 score.eventKind 属于下面 5 类交接候选（personnel、corporate-action、policy、geopolitical、other）时给对象；不是候选可省略。',
+    `⑨ handoff：只在 score.eventKind 属于下面 5 类交接候选（${NEWS_HANDOFF_CANDIDATE_EVENT_KINDS.join('、')}）时给对象；不是候选可省略。`,
     `type ∈ personnel|corporate-action|policy|geopolitical|other；confirmation ∈ official|multi-source|rumor；subject 写事件主体（公司/人物/机构）；fact 写一句话事实（谁、做了什么、金额、时间；数字要能在原文找到，原文没有的数字不要写）；confirmationBasis 写依据（哪条来源；或为什么这些来源互相独立）；instruments 是池内标的代码数组，只能从这个闭集里选：${input.pool.join(', ')}；没有就空数组或省略；gaps 写缺什么（原文拿不到、单一来源、池外标的…），没有写「无」；relatedReleaseKey 只能从下面的宏观发布候选里选一个 releaseKey，没有合适的或不确定就留空，不要自造键。`,
     '【type 的五个值】personnel＝CEO/高管离任、复职、任命；corporate-action＝公司融资/并购/裁员/财报等其余公司动作；policy＝政策表态/立法/监管规则；geopolitical＝地缘/选举/制裁/灾害；other＝以上都不是。',
     '【confirmation 的三个值】official＝官方原文或官方账号发布（公司公告、监管发布、交易所公告、政府网站、官方 X 账号）；multi-source＝两个及以上互相独立的来源各自报道同一事实（转载同一篇不算）；rumor＝单一来源、匿名信源、爆料、转述未证实。',
