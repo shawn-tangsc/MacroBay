@@ -75,7 +75,7 @@ function writerCore(src: SourceReader): string {
     '# 写手常驻核心（postgen-writer-core）',
     '',
     '你是本单写手（墨鳞 · 观点评论），只写观点评论，一轮 9 棒：初判 → 素材单 → 三候选 → 选观点 → 开工卡 → 逻辑大纲 → 正文 → 标题 → 终审。',
-    '本棒要做什么以开场词、本棒交付要求和本棒规则文件为准；本文件是整单常驻的交付与底线规则，整单只读一次。',
+    '本棒要做什么以开场词、本棒交付要求和本棒规则文件为准；本文件是本单写手常驻核心；每棒换段后先 read 本文件一次再动笔（不依赖上一棒读过的上下文）。',
     '',
     '## 本单怎么读规则与用工具',
     '- 每棒先 `read` 本棒规则文件一次再动笔；不要在本单里用 skill 读 publish-write / publish-playbook / publish-review 全文，也不重读旧整本技能；交接包/原文包/sourcePack 已给的原文、读数、上下文直接用。',
@@ -99,7 +99,7 @@ function editorCore(src: SourceReader): string {
     '# 编辑常驻核心（postgen-editor-core）',
     '',
     '你是本单编辑（巳蛇 · 新闻编辑部），本单 9 棒里你出三棒：初判（第 0 棒）、选观点（第 3 棒）、终审（第 8 棒）；其余棒交写手与苍鳞。',
-    '本棒要做什么以开场词、本棒交付要求和本棒规则文件为准；本文件是整单常驻的交付与底线规则，整单只读一次。',
+    '本棒要做什么以开场词、本棒交付要求和本棒规则文件为准；本文件是本单编辑常驻核心；每棒换段后先 read 本文件一次再动笔（不依赖上一棒读过的上下文）。',
     '',
     '## 本单怎么读规则与用工具',
     '- 每棒先 `read` 本棒规则文件一次再动笔；不要在本单里用 skill 读 publish-write / publish-playbook / publish-review 全文，也不重读旧整本技能；交接包/原文包/sourcePack 已给的原文、读数、上下文直接用。',
@@ -266,14 +266,16 @@ function stepGroups(src: SourceReader, stepIndex: number): readonly Group[] {
 function stepHeader(stepIndex: number): string {
   const rule = POSTGEN_STEP_RULES.find((entry) => entry.index === stepIndex)
   if (rule === undefined) throw new Error(`postgen step rule missing: ${String(stepIndex)}`)
-  const core = rule.coreRef === undefined ? '' : `\n常驻核心：\`${rule.coreRef}\`（整单只读一次）。`
+  const core = rule.coreRef === undefined
+    ? ''
+    : `\n常驻核心：\`${rule.coreRef}\`（本棒先 read 一次；换段后不保留上一棒读过的核心）。`
   return [
     '# 生成帖子本棒规则（' + rule.stepName + '）',
     '',
     '> 本文件由 `scripts/generate-postgen-step-rules.mts` 从既有技能唯一内容源生成；请勿手改。',
     `> 本棒规则文件：\`${rule.rulesRef}\`；先 read 一次再动笔；不要在本单里用 skill 读 publish-write / publish-playbook / publish-review 全文。${core}`,
     '',
-    '本棒只读本棒规则与常驻核心；交接包/原文包/sourcePack 已给的不再调工具重取，同轮独立只读一次并行发出，每棒只调一次 submit_delivery。',
+    `本棒只读本棒规则${rule.coreRef === undefined ? '' : '与常驻核心'}；交接包/原文包/sourcePack 已给的不再调工具重取，同轮独立只读一次并行发出，每棒只调一次 submit_delivery。`,
     '交完停，下一棒由平台叫醒；不要用 `delegate_work` 派下一棒、不要 `@` 下一位。',
     ''
   ].join('\n')

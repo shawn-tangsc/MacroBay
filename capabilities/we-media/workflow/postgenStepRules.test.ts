@@ -105,6 +105,19 @@ describe('§9.38.1 R1：按棒规则文件生成与确定性', () => {
     expect(writerCore).toContain('三条铁律')
     expect(editorCore).toContain('只审对错')
   })
+
+  it('R2 换段后每棒重读核心：规则产物与核心不写「整单只读一次」，带核心的棒写本棒先 read 一次', () => {
+    const all = Object.values(readGenerated()).join('\n')
+    for (const old of ['整单只读一次', '整单各 read 一次', '整单常驻']) {
+      expect(all, old).not.toContain(old)
+    }
+    for (const [index, rule] of POSTGEN_STEP_RULES.entries()) {
+      if (rule.coreRef !== undefined) {
+        expect(stepText(index)).toContain('本棒先 read 一次')
+      }
+    }
+    expect(stepText(1)).not.toContain('常驻核心')
+  })
 })
 
 describe('§9.38.1 R1：规则覆盖锚点与 9 棒映射', () => {

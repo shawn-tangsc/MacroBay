@@ -3,7 +3,7 @@
 > 本文件由 `scripts/generate-postgen-step-rules.mts` 从既有技能唯一内容源生成；请勿手改。
 > 本棒规则文件：`capabilities/we-media/skills/postgen/1-material/SKILL.md`；先 read 一次再动笔；不要在本单里用 skill 读 publish-write / publish-playbook / publish-review 全文。
 
-本棒只读本棒规则与常驻核心；交接包/原文包/sourcePack 已给的不再调工具重取，同轮独立只读一次并行发出，每棒只调一次 submit_delivery。
+本棒只读本棒规则；交接包/原文包/sourcePack 已给的不再调工具重取，同轮独立只读一次并行发出，每棒只调一次 submit_delivery。
 交完停，下一棒由平台叫醒；不要用 `delegate_work` 派下一棒、不要 `@` 下一位。
 
 # 梳理素材（publish-material）

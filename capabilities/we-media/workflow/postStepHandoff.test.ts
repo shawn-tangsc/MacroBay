@@ -145,6 +145,13 @@ describe('§9.38.2 R2 we-media 按棒结构化交接（9 步白名单）', () =>
       expect(handoff.explanationBytes, String(stepIndex)).toBeLessThanOrEqual(8192)
       expect(handoff.explanation, String(stepIndex)).not.toContain('素材原文完整句子')
       expect(handoff.explanation, String(stepIndex)).not.toContain('sourcePack 原文完整不截断')
+      expect(handoff.text, String(stepIndex)).not.toContain('整单只读一次')
+      expect(handoff.coreRef, String(stepIndex)).toBe(rule.coreRef)
+      if (rule.coreRef === undefined) {
+        expect(handoff.text, String(stepIndex)).not.toContain('常驻核心')
+      } else {
+        expect(handoff.text, String(stepIndex)).toContain(`常驻核心：\`${rule.coreRef}\`（本棒先 read 一次`)
+      }
     }
     expect(postStepWakeOf({ stepIndex: 9, run: runBefore(1), context: context() })).toBeUndefined()
     expect(postStepWakeOf({ stepIndex: -1, run: runBefore(1), context: context() })).toBeUndefined()
@@ -301,6 +308,10 @@ describe('§9.38.2/R3 we-media 文案：交完停、平台叫醒、删旧派活�
       const text = hint(index)
       expect(text, String(index)).toContain('交完停，下一棒由平台叫醒')
       expect(text, String(index)).toContain('本棒规则文件')
+      expect(text, String(index)).not.toContain('整单只读一次')
+      if (POSTGEN_STEP_RULES.find((entry) => entry.index === index)?.coreRef !== undefined) {
+        expect(text, String(index)).toContain('本棒先 read 一次')
+      }
     }
     // 生成的 postgen 规则不得残留旧的下一棒派活文案
     for (const rule of POSTGEN_STEP_RULES) {
@@ -311,5 +322,11 @@ describe('§9.38.2/R3 we-media 文案：交完停、平台叫醒、删旧派活�
         }
       }
     }
+  })
+
+  it('开场规则读法不再写「整单各 read 一次」，改为每棒换段后重读本角色核心', () => {
+    expect(goal).not.toContain('整单各 read 一次')
+    expect(goal).not.toContain('整单只读一次')
+    expect(goal).toContain('每棒换段后先 read 一次本角色常驻核心')
   })
 })

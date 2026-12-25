@@ -36,6 +36,7 @@ export type PostStepHandoff = Readonly<{
   stepIndex: number
   stepName: string
   rulesRef: string
+  coreRef?: string
   text: string
   explanation: string
   explanationBytes: number
@@ -159,7 +160,7 @@ function explanationFor(stepIndex: number): string {
     `# 上一棒交接：请处理第 ${String(stepIndex)} 棒（${rule.stepName}）`,
     '',
     `本棒规则文件：\`${rule.rulesRef}\`（先 read 一次再动笔；${POSTGEN_NEVER_SKILL_READ}）`,
-    ...(rule.coreRef === undefined ? [] : [`常驻核心：\`${rule.coreRef}\`（整单只读一次）。`]),
+    ...(rule.coreRef === undefined ? [] : [`常驻核心：\`${rule.coreRef}\`（本棒先 read 一次；换段后不保留上一棒读过的核心）。`]),
     '本棒只处理这一棒：交接包已给的不再调工具重取，不重放旧群消息或旧工具返回；交接包里的必留原文完整不截断，缺项如实 null 不编；交完停，下一棒由平台叫醒。'
   ]
   if (stepIndex === 6) {
@@ -240,6 +241,7 @@ export function postStepHandoffOf(input: Readonly<{
     stepIndex: input.stepIndex,
     stepName: rule.stepName,
     rulesRef: rule.rulesRef,
+    ...(rule.coreRef === undefined ? {} : { coreRef: rule.coreRef }),
     text,
     explanation,
     explanationBytes,

@@ -76,14 +76,16 @@ export function postgenStepRuleOf(index: number): PostgenStepRule | undefined {
 export function postgenRulesHintOf(stepIndex: number): string {
   const rule = postgenStepRuleOf(stepIndex)
   if (rule === undefined) throw new Error(`postgen step rule missing: ${String(stepIndex)}`)
-  const core = rule.coreRef === undefined ? '' : `；常驻核心 \`${rule.coreRef}\` 整单只读一次`
+  const core = rule.coreRef === undefined
+    ? ''
+    : `；常驻核心 \`${rule.coreRef}\`（本棒先 read 一次；换段后不保留上一棒读过的核心）`
   return `；**本棒规则文件：\`${rule.rulesRef}\`（先 read 一次再动笔${core}；${POSTGEN_NEVER_SKILL_READ}）；交完停，下一棒由平台叫醒**`
 }
 
 /** 开场词里只写一次：规则读法 + 常驻核心。 */
 export function postgenRulesReadLineOf(): string {
   return `本单规则读法：每棒交付要求里给了本棒规则文件路径，先 read 一次再动笔；${POSTGEN_NEVER_SKILL_READ}；`
-    + `常驻核心：写手 \`${POSTGEN_WRITER_CORE_REF}\`、巳蛇 \`${POSTGEN_EDITOR_CORE_REF}\`，整单各 read 一次。`
+    + `常驻核心：写手 \`${POSTGEN_WRITER_CORE_REF}\`、巳蛇 \`${POSTGEN_EDITOR_CORE_REF}\`；每棒换段后先 read 一次本角色常驻核心（不依赖上一棒读过的上下文）。`
 }
 
 /** 开场词里只写一次：并行只读、去重读、一次交付与工具轮次目标（§9.30.4，纯提示词）。 */
