@@ -35,7 +35,7 @@ import { postAgentIdByTitle, postAgentInfoOf } from '../agents/agentDirectory'
 import { POST_WRITER_ID_BY_STYLE } from '../agents/writerStyles'
 import { postWorkLogActorOf } from '../contracts/actorDeclaration'
 import type { PostWorkLogAppendPort, PostWorkLogStorePort } from '../contracts/workLogPort'
-import { goalOf } from './postGenerationGoal'
+import { goalOf, recentPublishedForPrompt, type RecentPublishedPromptPost } from './postGenerationGoal'
 import { seedCandidatesPayloadOf } from './postGenerationSeeds'
 import { TITLE_REVIEW_DELIVERABLE_TEXT, originSetupOf } from './postGenerationOriginSteps'
 import { appendRunRevisionOf, settleFinishPushOf, type TerminalDeferState } from './postGenerationPublishAtFinish'
@@ -85,9 +85,7 @@ const GOAL_MATERIAL_MAX = 600 // 开场素材摘录上限；超出标「[素材�
 /** 交稿判据：正文≥200 字、候选/开工卡≥20 字；只是「有没有东西」的下限，不是内容评判。 */
 const MIN_DRAFT_CHARS = 200
 const MIN_TOPIC_CHARS = 20
-
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
-
 export function createPostGenerationRunner(input: Readonly<{
   workLog: PostWorkLogAppendPort & Partial<Pick<PostWorkLogStorePort, 'detail'>>
   dataDir: string
@@ -105,6 +103,8 @@ export function createPostGenerationRunner(input: Readonly<{
   stallMs?: number
   pollMs?: number
   readyGraceSeconds?: number
+  /** §9.27 开单取一次最近已发实样（生产注入发帖库只读；缺省空，不阻断）。 */
+  recentPublished?: (limit: number) => readonly RecentPublishedPromptPost[]
   /** 推手机：走平台通知系统；没传就只写记录（不假装推过）。 */
   submitNotification?: (draft: import('./postGenerationNotifier').PostNotificationDraft) => Promise<unknown>
 }>): PostGenerationRunner {
@@ -178,7 +178,7 @@ export function createPostGenerationRunner(input: Readonly<{
         { actor: stepActor(snake), deliverable: TITLE_REVIEW_DELIVERABLE_TEXT, minChars: 4 }
       ],
       // 卡名当标题时开场词先说一句（不改写标题）；没有说明就只给开场词。
-      goal: [materialNote === '' ? '' : `素材说明：${materialNote}`, goalOf(material, { canglin, snake, writer: molin }, judgement, request?.readerMessage, nowDate().toISOString(), request?.seedCandidates, originPool)].filter((line) => line !== '').join('\n'),
+      goal: [materialNote === '' ? '' : `素材说明：${materialNote}`, goalOf(material, { canglin, snake, writer: molin }, judgement, request?.readerMessage, nowDate().toISOString(), request?.seedCandidates, originPool, recentPublishedForPrompt(input.recentPublished, input.log))].filter((line) => line !== '').join('\n'),
       // 一步 3 分钟；推送由本文件跑完后自己发（运行时不再认识推送）。
       deadlineMs: input.deadlineMs ?? 180_000,
       stallMs: input.stallMs ?? 25 * 60_000, // 静默上限（2026-12-14 真机：稿写完了却被 10 分钟判超时）,

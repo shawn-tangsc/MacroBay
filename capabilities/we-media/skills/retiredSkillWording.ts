@@ -142,5 +142,47 @@ export const RETIRED_SKILL_WORDING: readonly RetiredSkillWording[] = Object.free
     retiredAt: '2026-12-15',
     replacedBy: '第 2 节（一句第三人称处境或对读者说的「你」）',
     why: '与 publish-write R95 同一条硬要求，撤掉时必须两本一起撤，只改一本会留下第二个出处。'
+  },
+  {
+    file: 'publish-write',
+    oldText: 'R84 标题＝情绪冲击＋核心事件，两件齐、缺一不合格',
+    retiredAt: '2026-12-25',
+    replacedBy: 'R84（2026-12-25：谁 + 做了什么 + 代价/冲突，不靠固定感叹）',
+    why: '打卡式情绪标题逼写手每篇硬塞「卧槽/完了」开头；PRD v48 取消情绪冲击硬要求。'
+  },
+  {
+    file: 'publish-write',
+    oldText: '正文里要有真粗话／脏字',
+    retiredAt: '2026-12-25',
+    replacedBy: 'R106（2026-12-25：该骂才骂，没情绪不写不退回）',
+    why: '强制每篇有脏字会让模型每篇打卡同一句粗话，成为模板腔。'
+  },
+  {
+    file: 'publish-write',
+    oldText: '自然带出至少一处自己的口头禅',
+    retiredAt: '2026-12-25',
+    replacedBy: '写手的博主风格（2026-12-25：可用可不用、不连续复用）',
+    why: '口头禅打卡导致每篇重复同一句；新口径只保留口径样本、不强制出现。'
+  },
+  {
+    file: 'publish-review',
+    oldText: '通篇一个表情都没有 → 退回',
+    retiredAt: '2026-12-25',
+    replacedBy: 'R120（2026-12-25：有真情绪才加，没有不加不退回）',
+    why: '强制每篇有表情会逼出段尾打卡；PRD v48 取消表情硬要求。'
+  },
+  {
+    file: 'publish-review',
+    oldText: '一句真脏字都没有、该骂的地方全用软话带过',
+    retiredAt: '2026-12-25',
+    replacedBy: 'R106／复审（2026-12-25：不因缺少脏字退回）',
+    why: '该骂没骂的硬判据让审稿只看粗话打卡；新口径只保留该骂才骂、不造假情绪。'
+  },
+  {
+    file: 'publish-playbook',
+    oldText: '结尾回扣同一个痛处',
+    retiredAt: '2026-12-25',
+    replacedBy: '5.5 结尾怎么写（2026-12-25：不强制回扣开头，自然收住）',
+    why: '固定回扣开头/金句结尾是四篇同模的来源之一，PRD v48 取消强制结尾套路。'
   }
 ])

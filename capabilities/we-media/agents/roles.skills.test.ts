@@ -203,6 +203,43 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     expect(gate).not.toContain('满分 100：**受众面 25**（5 美股/全球宏观/大类资产、4 跨圈、3 币圈主流、2 单一币种/协议/板块、1 小众、0 无关）')
   })
 
+  it('§9.27 去模板腔/AI 味与跨篇不重复：技能新口径在、旧打卡硬规则消失', () => {
+    const write = readFileSync(resolve(here, '../skills/publish-write/SKILL.md'), 'utf8')
+    for (const phrase of [
+      '谁 + 做了什么 + 代价/冲突', '固定感叹', '该骂才骂', '没到那个情绪就不写', '不写不退回',
+      '有真情绪才加', '没有不加，不加不退回', '最近已发', '不连续复用',
+      '2–3 个', '没有准数', '判不了', '非交易所数据', '英文原句', '合约地址'
+    ]) expect(write).toContain(phrase)
+    for (const phrase of [
+      'R84 标题＝情绪冲击＋核心事件', '必须适当加表情', '通篇没有表情 → 退回',
+      '正文里要有真粗话／脏字', '自然带出至少一处自己的口头禅', '正文带真粗话一两处到位',
+      '结尾回扣同一个痛处'
+    ]) expect(write).not.toContain(phrase)
+
+    const playbook = readFileSync(resolve(here, '../skills/publish-playbook/SKILL.md'), 'utf8')
+    for (const phrase of ['可用素材、不是打卡项', '结尾三收法可选']) expect(playbook).toContain(phrase)
+    for (const phrase of [
+      '合格②（急）：「完了，', '合格①（惊）：「离谱，',
+      '他妈的连句准话都没有', '正文里要有真粗话／脏字'
+    ]) expect(playbook).not.toContain(phrase)
+
+    const review = readFileSync(resolve(here, '../skills/publish-review/SKILL.md'), 'utf8')
+    for (const phrase of [
+      '模板腔', '固定感叹开头', '假想读者', '数字堆成报告', '英文原句', '合约地址',
+      '最近已发', '哪一类', '原句', '改成什么', '不强制有脏字/表情/金句结尾'
+    ]) expect(review).toContain(phrase)
+    for (const phrase of [
+      '通篇一个表情都没有 → 退回', '一句真脏字都没有', '该骂的地方没骂出来',
+      '有情绪词（完了、最急的是）', '标题不能只有事件'
+    ]) expect(review).not.toContain(phrase)
+
+    const plain = readFileSync(resolve(here, '../../shared-skills/plain-speech/SKILL.md'), 'utf8')
+    for (const phrase of ['千篇一律（模板腔）', '固定感叹开头', '固定金句结尾', '假想读者', '硬塞情绪标记']) {
+      expect(plain).toContain(phrase)
+    }
+    expect(plain).toContain('不许写成正则、词表或白名单')
+  })
+
   it('三个单人 wake 入口只经平台 wakeDshBotByName，不自己造 send/new-part（fresh-part 收口归平台）', () => {
     for (const path of [
       '../candidates/candidateGateJob.ts',

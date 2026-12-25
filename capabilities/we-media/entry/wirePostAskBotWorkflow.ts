@@ -3,6 +3,7 @@ import type { JobRuntime } from '@platform/jobs'
 import { setPostGenerationProgressReader, setPostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
 
 import { registerPostCapabilityWiring } from './registerPostCapabilityWiring'
+import { recentPublishedFromDataDir } from '../store/recentPublished'
 import { settleOrphanedCandidateOrders } from '../candidates/candidateToolPorts'
 import { wirePostBoard } from './wirePostBoard'
 import { wirePostRevise } from './wirePostRevise'
@@ -100,6 +101,7 @@ export function wirePostAskBotWorkflow(input: Readonly<{
   setPostGenerationRunner(createPostGenerationRunner({
     workLog: input.workLog,
     dataDir: input.dataDir,
+    recentPublished: (limit) => recentPublishedFromDataDir(input.dataDir, limit, input.log),
     ...(input.log === undefined ? {} : { log: input.log }),
     // 推手机：同一套通知入口（namespace='test'），没传就只写记录。
     ...(submitNotification === undefined ? {} : { submitNotification })

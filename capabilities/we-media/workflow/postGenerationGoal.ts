@@ -10,6 +10,11 @@ import { eventTimeOf, type PostGenerationSeedCandidate } from '@platform/ai/agen
 import type { PostGenerationJudgement } from '@capabilities/we-media'
 import type { PostGenerationMaterial } from '@capabilities/we-media'
 import { gateConclusionBlockOf, seedCandidatesBlockOf } from './postGenerationSeeds'
+import {
+  RECENT_PUBLISHED_PROMPT_LIMIT,
+  type RecentPublishedPromptPost
+} from '../store/recentPublished'
+export type { RecentPublishedPromptPost } from '../store/recentPublished'
 
 /** 没 id 时必须带引用正文：上限 600 字，截断打标记（不许和「原文本来就没有」混成一件事）。 */
 
@@ -24,7 +29,9 @@ export function goalOf(
   /** 候选池来源（S4）：候选原文与各自 userRequest 原话；没有就不出现。 */
   seedCandidates?: readonly PostGenerationSeedCandidate[],
   /** 主内容来自哪个候选池（§9.9）：view 走观点/争议素材话术，material 原路径逐字不变。 */
-  originPool: 'material' | 'view' = 'material'
+  originPool: 'material' | 'view' = 'material',
+  /** §9.27 最近已发实样（只作别重复参考；没有就不出现整块）。 */
+  recentPosts?: readonly RecentPublishedPromptPost[]
 ): string {
   const { canglin, snake, writer: writerName } = names
   const isView = originPool === 'view'
@@ -67,6 +74,7 @@ export function goalOf(
     ...seedCandidatesBlockOf(seedCandidates),
     ...gateConclusionBlockOf(seedCandidates),
     judgementBlock,
+    ...recentPostsBlockOf(recentPosts),
     // 建群只拉两只（用户 2026-12-14）：写手与苍鳞由此刻的巳蛇通知小道童一卦加进来，运行时不自作主张。
     `初判交上去之后，${snake} 用 delegate_work 通知 ${CHIEF_NAME}：把 ${canglin} 与 ${writerName} 拉进本群（它调 add_group_members，按完整显示名）。`,
     // 2026-12-15 真机：写手交完「三候选」就在群里说「做完了」，之后没有人被叫醒，链子停在那一棒。
@@ -88,4 +96,36 @@ export function goalOf(
     `**审标题判过之后**：${snake} 把定稿整篇（第一行标题、空一行、正文，逐字）先调 publish_channel_post 发出去（不传 requestKey 自动绑定本单）；` +
       `返回 sent/unconfirmed 再调 report_finished({status:'succeeded', detail:'本单完成：<标题>'}）；返回 failed/no-channel 则调 report_finished({status:'failed', detail:'没发出去：<原因>'})。顺序不得反、不得跳。`
   ].join('\n')
+}
+
+/** §9.27 群开场「最近已发」块：只递事实实样与别重复提示；空列表返回空数组（不写占位）。 */
+export function recentPostsBlockOf(posts: readonly RecentPublishedPromptPost[] | undefined): readonly string[] {
+  if (posts === undefined || posts.length === 0) return []
+  const lines = [`【最近已发（最近 ${posts.length} 篇，只作「别重复」的参考，不是本单事实、别照抄）】`]
+  posts.forEach((post, index) => {
+    const fields: string[] = [`标题：${post.title}`]
+    if (post.firstSentence !== undefined) fields.push(`首句：${post.firstSentence}`)
+    if (post.lastSentence !== undefined) fields.push(`末句：${post.lastSentence}`)
+    fields.push(`表情：${post.emojis.length === 0 ? '无' : post.emojis.join(' ')}`)
+    if (post.excerpt !== '') fields.push(`正文摘录：${post.excerpt}`)
+    lines.push(`${index + 1}. ${fields.join(' ｜')}`)
+  })
+  lines.push('这些是已发过的开头、结尾、口头禅与表情实样：别复用同一种固定感叹开头、金句/对仗结尾、同一个口头禅、同位置每篇挂表情；这篇按真实事情写。')
+  return lines
+}
+
+/** §9.27 开单取一次：注入读取器抛错也返回空并 warn（不阻断建群写稿）。 */
+export function recentPublishedForPrompt(
+  reader: ((limit: number) => readonly RecentPublishedPromptPost[]) | undefined,
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly<Record<string, unknown>>) => void
+): readonly RecentPublishedPromptPost[] {
+  if (reader === undefined) return []
+  try {
+    return reader(RECENT_PUBLISHED_PROMPT_LIMIT) ?? []
+  } catch (error) {
+    log?.('warn', 'recent-published-read-failed', {
+      message: error instanceof Error ? error.message : String(error)
+    })
+    return []
+  }
 }

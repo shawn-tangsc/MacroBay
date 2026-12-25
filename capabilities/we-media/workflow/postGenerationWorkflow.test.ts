@@ -1148,6 +1148,50 @@ describe('§9.23 开工卡论证多行不缩进不误判缺项 + 已发布终态
   })
 })
 
+describe('§9.27 最近已发跨篇上下文注入', () => {
+  it('开单取一次 recentPublished 放进群开场（判读后、派活前）；块含实样与别重复提示', async () => {
+    const { store } = seededStore()
+    const rooms = fakeRooms(1)
+    setGroupTaskRooms(rooms.client)
+    const limits: number[] = []
+    const runner = createPostGenerationRunner({
+      workLog: store, dataDir: '/tmp/never-read', material,
+      recentPublished: (limit) => {
+        limits.push(limit)
+        return [{
+          title: '旧标题', firstSentence: '旧首句。', lastSentence: '旧末句。',
+          emojis: ['😅'], excerpt: '旧摘录'
+        }]
+      }
+    })
+    const result = await runner()
+    expect(result.ok).toBe(true)
+    expect(limits).toEqual([5])
+    expect(rooms.posts[0]).toContain('【最近已发（最近 1 篇，只作「别重复」的参考，不是本单事实、别照抄）】')
+    expect(rooms.posts[0]).toContain('1. 标题：旧标题 ｜首句：旧首句。 ｜末句：旧末句。 ｜表情：😅 ｜正文摘录：旧摘录')
+    expect(rooms.posts[0]).toContain('别复用同一种固定感叹开头、金句/对仗结尾、同一个口头禅、同位置每篇挂表情')
+    expect(rooms.posts[0].indexOf('【最近已发')).toBeGreaterThan(rooms.posts[0].indexOf('申猴判读'))
+    expect(rooms.posts[0].indexOf('【最近已发')).toBeLessThan(rooms.posts[0].indexOf('派活只由本链的发起者做'))
+  })
+
+  it('recentPublished 读取抛错 → 只 warn、整块不出现、照常建群完成', async () => {
+    const { store } = seededStore()
+    const rooms = fakeRooms(1)
+    setGroupTaskRooms(rooms.client)
+    const logs: Array<{ event: string }> = []
+    const runner = createPostGenerationRunner({
+      workLog: store, dataDir: '/tmp/never-read', material,
+      recentPublished: () => { throw new Error('db locked') },
+      log: (_level, event) => { logs.push({ event }) }
+    })
+    const result = await runner()
+    expect(result.ok).toBe(true)
+    expect(rooms.posts[0]).not.toContain('最近已发')
+    expect(rooms.posts[0]).not.toContain('最近没有帖子')
+    expect(logs.some((entry) => entry.event === 'recent-published-read-failed')).toBe(true)
+  })
+})
+
 describe('新增的动笔前三项（2026-12-15 用户「开工吧」）', () => {
   it('卡里缺「爽点」→ 缺项里点名爽点，但不因此判死', async () => {
     const { store } = seededStore()
