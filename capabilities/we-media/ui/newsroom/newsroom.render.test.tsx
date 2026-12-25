@@ -1343,7 +1343,8 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     await settle()
     expect(el.querySelector('.crew-live')?.getAttribute('aria-label')).toBe('加载中…')
     expect(el.querySelectorAll('.ws.is-busy')).toHaveLength(0)
-    expect(Array.from(el.querySelectorAll('.ws')).every((node) => (node.textContent ?? '').includes('待命'))).toBe(true)
+    expect(Array.from(el.querySelectorAll('.ws .stt')).map((node) => node.textContent)).toEqual(Array(6).fill('加载中…'))
+    expect(Array.from(el.querySelectorAll('.ws')).every((node) => !(node.textContent ?? '').includes('待命'))).toBe(true)
   })
 
   it('真实两列 + 默认选最新已发 + 详情字段 + 候选真实空态 + 6 蛇形头像', async () => {
@@ -1570,6 +1571,8 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(el.querySelector('.handoff')).toBeNull()
     expect(el.querySelectorAll('.ws.is-busy')).toHaveLength(0)
     expect(el.querySelectorAll('.ws.on-chain')).toHaveLength(0)
+    expect(Array.from(el.querySelectorAll('.ws .stt')).map((node) => node.textContent)).toEqual(Array(6).fill('状态读不到'))
+    expect(Array.from(el.querySelectorAll('.ws')).every((node) => !(node.textContent ?? '').includes('待命'))).toBe(true)
     expect(el.querySelector('#detail .flow')).toBeNull()
     const bodyText = el.querySelector('.stage-panel')?.textContent ?? ''
     expect(bodyText).not.toContain('待命中 · 没有运行中的单')

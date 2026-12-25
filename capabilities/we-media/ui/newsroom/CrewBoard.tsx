@@ -44,12 +44,19 @@ export function CrewBoard(props: CrewBoardProps): ReactElement {
       <div className="crew-grid">
         {NEWSROOM_CREW.map((member, index) => {
           const busy = chainOwner === member.id
+          const statusKey = busy
+            ? 'crew.statusBusy'
+            : runtime.state === 'loading'
+              ? 'loading'
+              : runtime.state === 'unavailable'
+                ? 'crew.liveUnavailable'
+                : 'crew.statusIdle'
           return (
             <CrewStation
               key={member.id}
               member={member}
               memberIndex={index}
-              status={t(newsroomKey(busy ? 'crew.statusBusy' : 'crew.statusIdle'))}
+              status={t(newsroomKey(statusKey))}
               busy={busy}
               onChain={running && chainOwner === member.id}
               showChainSuffix={running && member.kind === 'chain'}
