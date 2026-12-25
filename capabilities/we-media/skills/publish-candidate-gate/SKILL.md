@@ -16,7 +16,7 @@
    - 不写：`outcome:'reject'`、`canWrite:'unwritable'`、`validityKind:'none'`，理由必填（不进候选池列表、不能被挑，后台记录与理由仍可查）；
    - **必须给 `score` 六维**（`{ audience, hook, wallet, timing, source, writable }`，整数档位；accept 与 reject 都要交，总分由代码按公式算并落库；`failed` 不评分）。六维缺项/非整数/越界会被拒且不改状态、不耗会话，不要猜默认值。
    - **可选 `timingUntil`**（ISO 时刻或毫秒）：告诉代码「时效与势能这一档到什么时候为止还成立」；通常不晚于该候选的有效期终点。**不是必填、不是 accept/reject 的判据**；有时效窗口时给，慢变量/无期限可省略（缺省用有效期终点兜底）。
-   - **已公布数据实际值类**（宏观数据实际读数、财报已公布实际数字等）：**公布/事件时刻起 3 小时内才可 accept**（超过 3h 必须 reject；公布时刻读不到就不标实际值类、不猜，按普通规则判）。accept 时同时给 `timelinessKind:'released-actual'` 与 `timelinessAnchorAt`（公布/事件时刻，ISO 或毫秒），且 `validityKind`/`validUntil` 与 `timingUntil` 都不得晚于公布+3h（代码会归一为公布+3h 到期）；预期/前瞻/政策决议等不标此类（`standard` 或不传）。
+   - **已公布数据实际值类**（宏观数据实际读数、财报已公布实际数字等）：**公布/事件时刻起 3 小时内才可 accept**（超过 3h 必须 reject；**识别为已公布实际值类但读不到公布时刻 → 判「判定未成」`outcome:'failed'`、不入池，不按普通规则放行、不猜**；只有无法判断是否属于实际值类时才按普通规则判）。accept 时同时给 `timelinessKind:'released-actual'` 与 `timelinessAnchorAt`（公布/事件时刻，ISO 或毫秒），且 `validityKind`/`validUntil` 与 `timingUntil` 都不得晚于公布+3h（代码会归一为公布+3h 到期）；预期/前瞻/政策决议等不标此类（`standard` 或不传）。
    - 判定未成：`outcome:'failed'`，写清为什么读不到/判不了，**不要猜**。
    - 形状不合就按工具报的提示改正再报一次；回冲突或已有结论就停手，不重复判。
 

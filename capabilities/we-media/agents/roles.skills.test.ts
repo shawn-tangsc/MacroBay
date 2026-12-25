@@ -177,6 +177,17 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     expect(timeliness).not.toMatch(/CPI|PCE|非农|失业率|核心\s*PCE/u)
   })
 
+  it('§9.17 复核必改：实际值类读不到公布时刻判判定未成不入池，不按普通规则放行', () => {
+    const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
+    expect(gate).toContain('读不到公布时刻')
+    expect(gate).toContain('不按普通规则放行')
+    expect(gate).toContain('判定未成')
+    expect(gate).not.toContain('不标实际值类、不猜，按普通规则判')
+    const tool = readFileSync(resolve(here, '../../../platform/desktop/main/mcp/tools/postCandidateTools.ts'), 'utf8')
+    expect(tool).toContain('读不到公布时刻')
+    expect(tool).toContain('不按普通规则放行')
+  })
+
   it('三个单人 wake 入口只经平台 wakeDshBotByName，不自己造 send/new-part（fresh-part 收口归平台）', () => {
     for (const path of [
       '../candidates/candidateGateJob.ts',

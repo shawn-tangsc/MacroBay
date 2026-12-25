@@ -297,7 +297,7 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
         + 'accept 与 reject 都必须给六维 score（audience 0-5、hook/wallet/timing/source/writable 各 0-3，整数）；'
         + '代码按公式算总分并落库（只算术与范围校验，不设及格线/不当 accept/reject 门槛）；failed 不打分。'
         + '可选 timingUntil（ISO 或毫秒）：时效与势能这一档到什么时候为止还成立（通常不晚于 validUntil）；缺省用有效期终点兜底；不是 accept/reject 必填或判据。'
-        + '可选 timelinessKind（released-actual|standard，默认 standard）与 timelinessAnchorAt（公布/事件时刻，ISO 或毫秒；released-actual 时必填）：声明已公布数据实际值类；accept 时超公布+3h 返回 timeliness-expired（不改状态不耗会话），未超窗归一为公布+3h 到期。'
+        + '可选 timelinessKind（released-actual|standard，默认 standard）与 timelinessAnchorAt（公布/事件时刻，ISO 或毫秒；released-actual 时必填）：声明已公布数据实际值类；识别为已公布实际值类但读不到公布时刻→用 outcome:\'failed\' 判判定未成、不入池（不按普通规则放行、不猜）；accept 时超公布+3h 返回 timeliness-expired（不改状态不耗会话），未超窗归一为公布+3h 到期。'
         + 'duplicateOf 只许 reject：同一事实重复，填原候选 id；supersedesId 只许 accept：同事件新进展，填被替换的旧 pooled 候选 id；'
         + '结构化指针只能指向与当前候选同一池的候选（素材对素材、观点对观点）；异池同题只能写进 reason，不能作指针/替换；'
         + '两者不得同给或自指，与 outcome 不配会被拒。'
@@ -315,7 +315,7 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
           validUntil: { ...timeField, description: 'validityKind=until_next_release 时的到期时刻（ISO 或毫秒，必须晚于现在）' },
           timingUntil: { ...timeField, description: '可选：时效与势能档位到什么时候为止还成立（ISO 或毫秒，通常不晚于 validUntil）；缺省用有效期终点兜底' },
           timelinessKind: { type: 'string', enum: ['released-actual', 'standard'], description: '可选：时效声明；已公布数据实际值填 released-actual，其它/缺省 standard' },
-          timelinessAnchorAt: { ...timeField, description: 'timelinessKind=released-actual 时必填：公布/事件时刻（ISO 或毫秒）；读不到就不标实际值类、不猜' },
+          timelinessAnchorAt: { ...timeField, description: 'timelinessKind=released-actual 时必填：公布/事件时刻（ISO 或毫秒）；读不到公布时刻→判 failed/判定未成（不入池），不按普通规则放行、不猜' },
           reason: { type: 'string', description: '初读结论的理由（原样展示给用户）' },
           score: {
             type: 'object',
