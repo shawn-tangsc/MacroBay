@@ -242,6 +242,7 @@ describe('兜底不许写空壳（真机 1970：收口那版 schema/steps 全丢
       detail: () => existing as never
     } as never)
     port({ roomName: '群一', status: 'failed', detail: '兜底收口', body: '正文一整篇', at: Date.parse('2026-12-14T06:10:00.000Z') })
+    expect(rows[0]!.workKey).toBe(existing.workKey)
     const payload = rows[0]!.payload as Record<string, unknown>
     expect(payload.schema).toBe(2)                       // 字段没丢
     expect((payload.steps as unknown[]).length).toBe(2)  // 步没丢
@@ -313,11 +314,31 @@ describe('兜底收口也写 token（成功行不能两个字段都不写）', (
     // 真实兜底调用只带群名，不带 roomId。
     const result = port({ roomName: room, status: 'succeeded', detail: '稿已定稿', body, at: Date.parse('2026-12-25T02:32:02.000Z') })
     expect(result.ok).toBe(true)
-    const rows = db.prepare(`select payload_json, detail_ref_json from ${workLogPolicy.table} order by seq`).all() as Array<{ payload_json: string; detail_ref_json: string }>
+    const rows = db.prepare(`select work_key, revision, status, payload_json, detail_ref_json from ${workLogPolicy.table} order by seq`).all() as Array<{ work_key: string; revision: number; status: string; payload_json: string; detail_ref_json: string }>
+    expect(rows).toHaveLength(2)
+    // 已有 running 链沿用同一 workKey 写下一版，不另起一条、不留旧 running 单挂。
+    expect(rows[0]!.work_key).toBe(workKey)
+    expect(rows[1]!.work_key).toBe(workKey)
+    expect(rows[1]!.revision).toBe(2)
+    expect(rows[1]!.status).toBe('succeeded')
     const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
     expect(payload.tokens).toEqual({ input: 13, output: 2, cached: 3, calls: 1 })
     expect(payload.tokensUnavailable).toBeUndefined()
     const detailRef = JSON.parse(String(rows.at(-1)!.detail_ref_json)) as Record<string, unknown>
     expect(detailRef.roomId).toBe('room-1')
+    expect(postGenerationFinishStateOf(store)({ roomName: room })).toBe('fallback-done')
+  })
+
+  it('没有已有记录时新建一条 workKey（revision 1）', () => {
+    const { db, store } = storeOf()
+    const at = Date.parse('2026-12-25T02:32:02.000Z')
+    const port = postGenerationFallbackFinishPortOf(store)
+    const result = port({ roomName: room, status: 'succeeded', detail: '稿已定稿', body, at })
+    expect(result.ok).toBe(true)
+    const expectedKey = `postgen:${room}@${new Date(at).toISOString()}`
+    expect(result.ok ? result.order : '').toBe(expectedKey)
+    const rows = db.prepare(`select work_key, revision, status from ${workLogPolicy.table} order by seq`).all() as Array<{ work_key: string; revision: number; status: string }>
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toEqual({ work_key: expectedKey, revision: 1, status: 'succeeded' })
   })
 })

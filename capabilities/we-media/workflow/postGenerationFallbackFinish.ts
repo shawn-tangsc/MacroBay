@@ -139,7 +139,8 @@ export function postGenerationFallbackFinishPortOf(
      * 只有真的没有链才新建一条。
      */
     const existingKey = existingChainOf(workLog, request.roomName)
-    const workKey = `postgen:${request.roomName}@${at}`
+    // 已有记录链就沿用它写下一版；只有真的没有链才按群名 + 时刻新建一条。
+    const workKey = existingKey ?? `postgen:${request.roomName}@${at}`
     const latestItem = existingKey === undefined ? undefined : latestItemOf(workLog, existingKey)
     const basePayload = (latestItem?.payload ?? {}) as Record<string, unknown>
     /**
