@@ -7,6 +7,7 @@ import { StateView } from '@platform/ui/components/state'
 import {
   newsroomKey,
   shortId,
+  showGroupName,
   type NewsroomBoardRow,
   type NewsroomListState,
   type NewsroomResolveText
@@ -63,7 +64,8 @@ export function WritingPanel(props: WritingPanelProps): ReactElement {
         ) : (
           rows.map((row) => {
             const active = selectedId === row.postId
-            const title = row.title.trim() !== '' ? row.title : t(newsroomKey('writing.titleEmpty'))
+            const groupName = showGroupName(row.groupName) ? row.groupName : undefined
+            const title = row.title.trim() !== '' ? row.title : (groupName ?? t(newsroomKey('writing.titleEmpty')))
             return (
               <button
                 key={row.postId}

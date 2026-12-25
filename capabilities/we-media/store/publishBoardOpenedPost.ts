@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { AppendVersionInput, PublishPostState } from '../contracts/publishBoard'
+import { groupNameOfPostId } from '../contracts/postGroupName'
 
 /**
  * 「开单即落行」的三个写口（2026-12-13 用户截图：进行中的单打开是「数据未上报」）。
@@ -21,9 +22,9 @@ export function openPostRow(
   database.exec('begin immediate')
   try {
     database.prepare(
-      `insert into publish_post (id, created_at, updated_at, origin_kind, origin_ref, group_fallback, draft_source, state, current_version)
-       values (?, ?, ?, ?, ?, 0, 'board', 'writing', 1)`
-    ).run(input.id, input.at, input.at, input.originKind ?? 'reader', input.originRef ?? input.id)
+      `insert into publish_post (id, created_at, updated_at, origin_kind, origin_ref, group_name, group_fallback, draft_source, state, current_version)
+       values (?, ?, ?, ?, ?, ?, 0, 'board', 'writing', 1)`
+    ).run(input.id, input.at, input.at, input.originKind ?? 'reader', input.originRef ?? input.id, groupNameOfPostId(input.id) ?? null)
     // v1 空版本：留痕（timeline／开工卡）先往这行写，发布那一刻再补全文。
     database.prepare(
       `insert into publish_post_version (

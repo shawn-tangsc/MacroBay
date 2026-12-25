@@ -16,6 +16,7 @@ import { postWorkLogActorOf } from '../contracts/actorDeclaration'
 import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 
 import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '@platform/agent-hall'
+import { groupNameOfPostId } from '../contracts/postGroupName'
 
 /** 启动清扫写下的那句结论（读者在殿里看到的就是它）。 */
 export const RESTART_INTERRUPTED_DETAIL = '应用重启，单没走完（带群名上报可按群里已交的几棒收口）'
@@ -106,8 +107,10 @@ const roomNameOfPayload = (payload: Readonly<Record<string, unknown>>): string |
   return typeof room === 'string' && room.trim() !== '' ? room.trim() : undefined
 }
 
-/** workKey 形如 `postgen:<群名>@<ISO>`：群名就是冒号之后、@ 之前那一段。 */
+/** workKey 形如 `postgen:<群名>@<ISO>`：群名就是冒号之后、@ 之前那一段（与读口同一单点解析）。 */
 const roomNameOfWorkKey = (workKey: string): string => {
+  const parsed = groupNameOfPostId(workKey)
+  if (parsed !== undefined) return parsed
   const afterPrefix = workKey.startsWith('postgen:') ? workKey.slice('postgen:'.length) : workKey
   const at = afterPrefix.lastIndexOf('@')
   return at > 0 ? afterPrefix.slice(0, at) : afterPrefix

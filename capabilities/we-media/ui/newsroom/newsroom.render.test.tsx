@@ -1791,3 +1791,56 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     expect(en.querySelectorAll('.top .pills .pill')).toHaveLength(2)
   })
 })
+
+
+describe('在编标题未产出时显示群名称（界面口径）', () => {
+  it('在编卡片/详情标题为空时显示群名；有标题显示标题；申猴群名/非群名回落占位；已发空标题不拿群名当标题', async () => {
+    const noTitleWithGroup = row({
+      postId: 'postgen:巳蛇 · 生成帖子 · Binance 监控标签 08:39:32@2026-12-25T00:39:32.000Z',
+      boardState: 'drafting', title: '', groupName: '巳蛇 · 生成帖子 · Binance 监控标签 08:39:32', bodyChars: 0, updatedAt: '2026-12-25T00:40:00.000Z'
+    })
+    const noTitleMonkey = row({
+      postId: 'postgen:发稿·申猴重点舆情 08:39:32@2026-12-25T00:39:32.000Z',
+      boardState: 'drafting', title: '', groupName: '发稿·申猴重点舆情 08:39:32', bodyChars: 0, updatedAt: '2026-12-25T00:39:00.000Z'
+    })
+    const titledWithGroup = row({
+      postId: 'postgen:正式标题单@2026-12-25T00:30:00.000Z',
+      boardState: 'drafting', title: '正式标题已经写出来了', groupName: '巳蛇 · 生成帖子 · 正式标题单 08:30:00', bodyChars: 5, updatedAt: '2026-12-25T00:35:00.000Z'
+    })
+    const publishedUntitled = row({
+      postId: 'postgen:已发无标题单@2026-12-25T00:20:00.000Z',
+      boardState: 'published', title: '', groupName: '巳蛇 · 生成帖子 · 已发无标题单 08:20:00', bodyChars: 0, updatedAt: '2026-12-25T00:25:00.000Z'
+    })
+    const rows = [noTitleWithGroup, noTitleMonkey, titledWithGroup, publishedUntitled]
+    const details = new Map<string, PostRunSource>([
+      [noTitleWithGroup.postId, sourceOf(noTitleWithGroup, { bodyText: '' })],
+      [noTitleMonkey.postId, sourceOf(noTitleMonkey, { bodyText: '' })],
+      [titledWithGroup.postId, sourceOf(titledWithGroup, { bodyText: '正文' })],
+      [publishedUntitled.postId, sourceOf(publishedUntitled, { bodyText: '' })]
+    ])
+    const el = renderPage(clientOf({ rows, details }))
+    await settle()
+    const cards = Array.from(el.querySelectorAll('#writingGrid .hot-card'))
+    const cardTitleOf = (postId: string): string => {
+      const card = Array.from(el.querySelectorAll<HTMLButtonElement>('#writingGrid .hot-card'))
+        .find((node) => node.textContent?.includes(postId.slice(0, 18)) || node.querySelector('.title') !== null)
+      return card?.querySelector('.title')?.textContent ?? ''
+    }
+    // 顺序按 updatedAt 倒序：Bearer 群名、申猴、正式标题。
+    expect(cards[0]?.querySelector('.title')?.textContent).toBe('巳蛇 · 生成帖子 · Binance 监控标签 08:39:32')
+    expect(cards[1]?.querySelector('.title')?.textContent).toBe('（标题尚未写出）')
+    expect(cards[2]?.querySelector('.title')?.textContent).toBe('正式标题已经写出来了')
+
+    // 点无标题在编卡：详情 h3 同一群名。
+    act(() => { (cards[0] as HTMLButtonElement).click() })
+    await settle()
+    expect(el.querySelector('#detail h3')?.textContent).toBe('巳蛇 · 生成帖子 · Binance 监控标签 08:39:32')
+    // 有正式标题的卡：显示正式标题。
+    act(() => { (cards[2] as HTMLButtonElement).click() })
+    await settle()
+    expect(el.querySelector('#detail h3')?.textContent).toBe('正式标题已经写出来了')
+    // 已发空标题仍按已发占位，不拿群名。
+    expect(el.querySelector('#pubList .news-item .ttl')?.textContent).toBe('（无标题）')
+    void cardTitleOf
+  })
+})

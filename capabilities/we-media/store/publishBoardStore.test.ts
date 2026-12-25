@@ -337,3 +337,29 @@ describe('群 id 列（2026-12-13：读群原文要按 id，按名会读到同�
     expect(kept.group_room_id).toBeNull()
   })
 })
+
+
+describe('开单写入群名与旧行回退（在编标题未产出时显示群名）', () => {
+  it('postgen 开单写入解析出的 group_name；非 postgen 不写', () => {
+    const { database, store } = seeded()
+    const key = 'postgen:巳蛇 · 生成帖子 · Binance 监控标签 08:39:32@2026-12-25T00:39:32.000Z'
+    expect(store.openPost({ id: key, at: 2_000 })).toBe('opened')
+    const row = database.prepare('select group_name from publish_post where id = ?').get(key) as Record<string, unknown>
+    expect(row.group_name).toBe('巳蛇 · 生成帖子 · Binance 监控标签 08:39:32')
+    store.openPost({ id: 'post-legacy', at: 2_000 })
+    const legacy = database.prepare('select group_name from publish_post where id = ?').get('post-legacy') as Record<string, unknown>
+    expect(legacy.group_name).toBeNull()
+  })
+
+  it('旧在编行 group_name 为空时 getPost 回退解析；已发旧行不回退；解析不出不编', () => {
+    const { database, store } = seeded()
+    store.openPost({ id: 'postgen:巳蛇 · 生成帖子 · 旧单 08:39:32@2026-12-25T00:39:32.000Z', at: 2_000 })
+    store.openPost({ id: 'postgen:巳蛇 · 生成帖子 · 已发旧单 08:39:32@2026-12-25T00:39:32.000Z', at: 2_000 })
+    database.prepare("update publish_post set state = 'published' where id = 'postgen:巳蛇 · 生成帖子 · 已发旧单 08:39:32@2026-12-25T00:39:32.000Z'").run()
+    database.prepare("update publish_post set group_name = null").run()
+    expect(store.getPost('postgen:巳蛇 · 生成帖子 · 旧单 08:39:32@2026-12-25T00:39:32.000Z')?.groupName).toBe('巳蛇 · 生成帖子 · 旧单 08:39:32')
+    expect(store.getPost('postgen:巳蛇 · 生成帖子 · 已发旧单 08:39:32@2026-12-25T00:39:32.000Z')?.groupName).toBeUndefined()
+    store.openPost({ id: 'postgen:no-at', at: 2_000 })
+    expect(store.getPost('postgen:no-at')?.groupName).toBeUndefined()
+  })
+})

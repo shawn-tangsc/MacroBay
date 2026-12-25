@@ -181,8 +181,9 @@ export function PostDetailPanel(props: PostDetailPanelProps): ReactElement {
   const drafting = postView.boardState === 'drafting'
   const titleEmpty = postView.title.trim() === ''
   const bodyEmpty = postView.bodyText.trim() === ''
+  const groupName = showGroupName(postView.groupName) ? postView.groupName : undefined
   const title = titleEmpty
-    ? t(newsroomKey(drafting ? 'detail.titleEmpty' : 'detail.untitled'))
+    ? (drafting ? (groupName ?? t(newsroomKey('detail.titleEmpty'))) : t(newsroomKey('detail.untitled')))
     : postView.title
   const bodyText = bodyEmpty
     ? t(newsroomKey(drafting && titleEmpty ? 'detail.bodyEmpty' : 'detail.bodyEmptyBody'))

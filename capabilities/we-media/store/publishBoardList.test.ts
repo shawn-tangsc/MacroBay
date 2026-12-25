@@ -60,6 +60,21 @@ describe('发帖两列只读列表', () => {
     expect('writerName' in data.rows[1]!).toBe(false)
   })
 
+  it('旧在编行 group_name 为空时按 postId 回退解析群名；已发旧行不因回退新增群名', () => {
+    const { database, store } = seeded()
+    store.createPost({ id: 'postgen:巳蛇 · 生成帖子 · 旧新闻 08:39:32@2026-12-25T00:39:32.000Z', originKind: 'reader', state: 'writing', now: 100 })
+    store.createPost({ id: 'postgen:巳蛇 · 生成帖子 · 已发旧新闻 08:39:32@2026-12-25T00:39:32.000Z', originKind: 'reader', state: 'published', now: 200 })
+    store.createPost({ id: 'post-old-nonpostgen', originKind: 'reader', state: 'writing', now: 300 })
+    const rows = new Map(store.listBoardPosts().rows.map((row) => [row.postId, row]))
+    expect(rows.get('postgen:巳蛇 · 生成帖子 · 旧新闻 08:39:32@2026-12-25T00:39:32.000Z')?.groupName)
+      .toBe('巳蛇 · 生成帖子 · 旧新闻 08:39:32')
+    expect(rows.get('postgen:巳蛇 · 生成帖子 · 已发旧新闻 08:39:32@2026-12-25T00:39:32.000Z')?.groupName).toBeUndefined()
+    expect(rows.get('post-old-nonpostgen')?.groupName).toBeUndefined()
+    // 开单写入后 shared parse 存库：直接查库确认旧行仍为 null 不被读口回写。
+    const raw = database.prepare('select group_name from publish_post where id = ?').get('postgen:巳蛇 · 生成帖子 · 旧新闻 08:39:32@2026-12-25T00:39:32.000Z') as Record<string, unknown>
+    expect(raw.group_name).toBeNull()
+  })
+
   it('开单即落行（空 v1）：列表里出现 drafting 空稿，字数 0 且不编造内容', () => {
     const { store } = seeded()
     store.openPost({ id: 'post-opened', at: 2_000 })

@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { migratePostCircleColumns, migratePublishBoardColumns } from './publishBoardMigrations'
 
 import { fillOpenedVersionRow, openPostRow, setPostStateRow } from './publishBoardOpenedPost'
+import { groupNameOfPostId } from '../contracts/postGroupName'
 import { discardEmptyWritingPosts, type EmptyWritingSweepResult } from './emptyWritingSweep'
 import { listPublishBoardPosts } from './publishBoardList'
 import type { PostBoardListData } from '../contracts/postBoardList'
@@ -351,15 +352,19 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
         `select seq, kind, token_ref, ref_id, as_of, snapshot_hash, quote
            from publish_post_evidence where post_id = ? and version = ? order by seq asc`
       ).all(postId, wanted) as ReadonlyArray<Record<string, unknown>>
+      const boardState = toBoardState(post.state as PublishPostState)
+      const storedGroupName = optionalString(post.group_name)
+      // 旧在编行 group_name 为空：按 postId 回退解析；已发旧行不回退。
+      const groupName = storedGroupName ?? (boardState === 'drafting' ? groupNameOfPostId(postId) : undefined)
       return Object.freeze({
         postId,
-        groupName: optionalString(post.group_name),
+        groupName,
         groupRoomId: optionalString(post.group_room_id),
         groupFallback: Number(post.group_fallback ?? 0) === 1 ? 1 : 0,
         updatedAt: Number(post.updated_at),
         bodyChars: [...String(row.body_text)].length,
         state: post.state as PublishPostState,
-        boardState: toBoardState(post.state as PublishPostState),
+        boardState,
         currentVersion: Number(post.current_version),
         originRef: post.origin_ref === null ? undefined : String(post.origin_ref),
         audienceText: post.audience_text === null ? undefined : String(post.audience_text),
