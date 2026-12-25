@@ -24,6 +24,7 @@ import { readCandidateContext } from './candidateContext'
 import type { CandidateContextInput, CandidateContextResult } from '../contracts/candidateContext'
 import {
   claimNextPendingGate,
+  claimNextPendingGates,
   failGateCandidate,
   gateStateOf,
   hasPendingGate,
@@ -126,6 +127,8 @@ export type CandidateStorePort = Readonly<{
   inFlightGateId: () => string | undefined
   /** S3 初读 FIFO 占用最老一条待初读（CAS + gate_session_id）；没有返回 null。 */
   claimNextPendingGate: (sessionId: string) => Readonly<{ candidate: CandidateDetail; attempts: number }> | null
+  /** §9.37.2 一次原子领取最多 N 条最老待初读，每条各自 gateSessionId。 */
+  claimNextPendingGates: (sessionIds: readonly string[]) => readonly Readonly<{ sessionId: string; candidate: CandidateDetail; attempts: number }>[]
   /** S3 初读运行失败（图片读不到/叫醒失败/超时）→ gate_failed + decision(gate, failed)。 */
   failGateCandidate: (input: Readonly<{ candidateId: string; reason: string; sessionId?: string }>) => boolean
   /** S3 初读占用超时清扫（未到上限释放占用重排 pending_gate 并留 retry 痕迹；达到上限才 gate_failed(timeout)）。 */
@@ -216,6 +219,15 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
       if (claimed === null) return null
       const candidate = readCandidateDetail(database, claimed.id, now())
       return candidate === null ? null : { candidate, attempts: claimed.attempts }
+    },
+    claimNextPendingGates: (sessionIds) => {
+      const claimed = claimNextPendingGates(database, sessionIds, now())
+      const out: Array<Readonly<{ sessionId: string; candidate: CandidateDetail; attempts: number }>> = []
+      for (const entry of claimed) {
+        const candidate = readCandidateDetail(database, entry.claim.id, now())
+        if (candidate !== null) out.push(Object.freeze({ sessionId: entry.sessionId, candidate, attempts: entry.claim.attempts }))
+      }
+      return Object.freeze(out)
     },
     failGateCandidate: (input) => failGateCandidate(database, input, now()),
     sweepTimedOutGates: (timeoutMs) => sweepTimedOutGates(database, timeoutMs, now()),

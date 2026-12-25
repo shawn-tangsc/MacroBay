@@ -17,6 +17,8 @@ export const WE_MEDIA_CANDIDATE_POOL_TRIM_JOB = jobDefinitionIdOf('we-media', 'c
 export const CANDIDATE_GATE_TIMEOUT_MS = 10 * 60_000
 /** 初读超时重排的最大尝试次数：前两次释放占用重排，达到上限才 gate_failed(timeout)。 */
 export const CANDIDATE_GATE_MAX_ATTEMPTS = 3
+/** 一次初读叫醒最多领取的候选数（§9.37.2；与 score/timeliness 批上限同量级）。 */
+export const CANDIDATE_GATE_BATCH_MAX = 5
 /** 到期/超时清扫间隔。 */
 export const CANDIDATE_EXPIRY_INTERVAL_MS = 60_000
 /** 申猴候选来源同步间隔（5 分钟；@platform/jobs interval，不另造定时器）。 */

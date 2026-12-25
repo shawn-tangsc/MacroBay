@@ -121,7 +121,7 @@ describe('S3 工具端到端：submit → 初读作业 → read → decide → �
     expect(structuredOf(imageSubmit)).toMatchObject({ ok: true, imageState: 'stored', imageRef: IMAGE_REF })
     expect(store.candidateDetail(imageId)).toMatchObject({ status: 'pending_gate', imageState: 'stored', imageRef: IMAGE_REF })
 
-    // 4) 初读作业叫醒（假 wake）：FIFO 取最老一条文本；一次只判一条。
+    // 4) 初读作业叫醒（假 wake）：三条 pending 一次成批领取、一次叫醒列出整批（FIFO）。
     const wakes: Array<{ botName: string; text: string; idempotencyKey: string }> = []
     const wake = async (input: { botName: string; text: string; idempotencyKey: string }) => {
       wakes.push(input)
@@ -131,6 +131,10 @@ describe('S3 工具端到端：submit → 初读作业 → read → decide → �
     expect(wakes).toHaveLength(1)
     expect(wakes[0]!.botName).toBe('巳蛇 · 新闻编辑部')
     expect(wakes[0]!.text).toContain(`candidateId：${textId}`)
+    expect(wakes[0]!.text).toContain(`candidateId：${linkId}`)
+    expect(wakes[0]!.text).toContain(`candidateId：${imageId}`)
+    expect(wakes[0]!.text.indexOf(textId)).toBeLessThan(wakes[0]!.text.indexOf(linkId))
+    expect(wakes[0]!.text.indexOf(linkId)).toBeLessThan(wakes[0]!.text.indexOf(imageId))
     const firstSession = (database.prepare('select gate_session_id from we_media_candidate where id = ?').get(textId) as { gate_session_id: string }).gate_session_id
     expect(wakes[0]!.text).toContain(firstSession)
 
@@ -165,11 +169,9 @@ describe('S3 工具端到端：submit → 初读作业 → read → decide → �
     // S2 池读口可见（初读通过的真实候选）。
     expect(store.candidateBoard().pools.material.items.map((row) => row.id)).toContain(textId)
 
-    // 7) 链接：read 走平台 page reader 文本，reject 不入库、不进池（详情/判定留痕仍可查）。
-    await runCandidateGateJob({ log: noLog }, { port: jobPortOf(store, enqueued), wake: wake as never })
-    expect(wakes).toHaveLength(2)
-    expect(wakes[1]!.text).toContain(`candidateId：${linkId}`)
+    // 7) 链接：同一批里已占用，直接用自己的 session read → reject；无需等下一轮叫醒。
     const linkSession = (database.prepare('select gate_session_id from we_media_candidate where id = ?').get(linkId) as { gate_session_id: string }).gate_session_id
+    expect(wakes[0]!.text).toContain(linkSession)
     const linkRead = await read.call({ candidateId: linkId, gateSessionId: linkSession })
     expect(structuredOf(linkRead)).toMatchObject({
       ok: true,
@@ -184,11 +186,9 @@ describe('S3 工具端到端：submit → 初读作业 → read → decide → �
     expect(poolAfterReject.some((row) => row.id === linkId)).toBe(false)
     expect(store.candidateDetail(linkId)).toMatchObject({ status: 'rejected', statusReason: '不值' })
 
-    // 8) 图片：read 返回 MCP image 内容块；failed → 重试回 pending_gate → 再叫醒并 accept。
-    await runCandidateGateJob({ log: noLog }, { port: jobPortOf(store, enqueued), wake: wake as never })
-    expect(wakes).toHaveLength(3)
-    expect(wakes[2]!.text).toContain(`candidateId：${imageId}`)
+    // 8) 图片：同一批里已占用，read 返回 MCP image 内容块；failed → 重试回 pending_gate → 下一批再叫醒并 accept。
     const imageSession = (database.prepare('select gate_session_id from we_media_candidate where id = ?').get(imageId) as { gate_session_id: string }).gate_session_id
+    expect(wakes[0]!.text).toContain(imageSession)
     const imageRead = await read.call({ candidateId: imageId, gateSessionId: imageSession })
     expect(imageRead.isError).not.toBe(true)
     const imageBlock = imageRead.content.find((item) => item.type === 'image')
@@ -202,7 +202,8 @@ describe('S3 工具端到端：submit → 初读作业 → read → decide → �
     expect(retried.isError).not.toBe(true)
     expect(structuredOf(retried)).toMatchObject({ ok: true, status: 'pending_gate' })
     await runCandidateGateJob({ log: noLog }, { port: jobPortOf(store, enqueued), wake: wake as never })
-    expect(wakes).toHaveLength(4)
+    expect(wakes).toHaveLength(2)
+    expect(wakes[1]!.text).toContain(`candidateId：${imageId}`)
     const retrySession = (database.prepare('select gate_session_id from we_media_candidate where id = ?').get(imageId) as { gate_session_id: string }).gate_session_id
     const imageAccepted = await decide.call({
       candidateId: imageId, gateSessionId: retrySession, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
@@ -214,7 +215,7 @@ describe('S3 工具端到端：submit → 初读作业 → read → decide → �
     // 9) 到期作业：pooled 到期 → expired，池读口消失；全程不叫醒（wake 次数不变）。
     state.now += 2 * HOUR
     await runCandidateExpiryJob({ log: noLog }, { port: jobPortOf(store, enqueued) })
-    expect(wakes).toHaveLength(4)
+    expect(wakes).toHaveLength(2)
     expect(store.candidateDetail(textId)).toMatchObject({ status: 'expired' })
     expect(store.candidateDetail(imageId)).toMatchObject({ status: 'expired' })
     const poolAfterExpiry = store.candidateBoard().pools

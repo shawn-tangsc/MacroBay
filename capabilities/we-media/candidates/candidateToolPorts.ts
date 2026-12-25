@@ -102,7 +102,9 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
       // 入池只进池：不自动挑选/叫醒/生成（生成必须用户手动触发）。
       // 同会话幂等重放（idempotent:true）不再叫 gate、也不重复写初评流水。
       if (result.ok && result.idempotent !== true) {
-        requestCandidateGate()
+        const jobPort = currentCandidateJobPort()
+        // §9.37.2 有 pending 才有下一次：判完最后一条不再入队空跑。
+        if (jobPort === undefined || jobPort.hasPendingGate()) requestCandidateGate()
         const detail = port.candidateDetail(input.candidateId)
         const title = shortTitleOf(detail?.title ?? detail?.text)
         if (input.outcome === 'accept') {

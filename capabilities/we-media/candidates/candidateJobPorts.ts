@@ -24,6 +24,8 @@ export type CandidateJobPort = Readonly<{
   /** 有没有未占用的 pending_gate（无在判会话时 expiry job 入队自愈）。 */
   hasPendingGate: () => boolean
   claimNextGate: (sessionId: string) => Readonly<{ candidate: CandidateDetail; attempts: number }> | null
+  /** §9.37.2 一次原子领取最多 N 条 FIFO（可选：旧用例端口可退回逐条 claimNextGate 循环）。 */
+  claimNextGates?: (sessionIds: readonly string[]) => readonly Readonly<{ sessionId: string; candidate: CandidateDetail; attempts: number }>[]
   failGate: (input: Readonly<{ candidateId: string; reason: string; sessionId?: string }>) => boolean
   sweepGateTimeouts: (timeoutMs: number) => Readonly<{ requeued: number; failed: number }>
   expireCandidates: () => number

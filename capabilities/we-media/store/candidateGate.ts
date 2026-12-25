@@ -38,6 +38,8 @@ function rollback(database: DatabaseSync): void {
   }
 }
 
+export type GateBatchClaim = Readonly<{ sessionId: string; claim: GateClaim }>
+
 /** 当前有没有一条待初读已被占用（gate_session_id 非空）：有就返回它的 id，没有返回 undefined。 */
 export function inFlightGateId(database: DatabaseSync): string | undefined {
   const row = database.prepare(
@@ -62,36 +64,50 @@ export function claimNextPendingGate(
   sessionId: string,
   nowMs: number
 ): GateClaim | null {
+  return claimNextPendingGates(database, [sessionId], nowMs)[0]?.claim ?? null
+}
+
+/**
+ * 一次原子领取最多 `sessionIds.length` 条最老 pending_gate（§9.37.2）：
+ * 每条用各自 sessionId/CAS 占用，不建批次表、不加列；领不到更多就提前返回。
+ */
+export function claimNextPendingGates(
+  database: DatabaseSync,
+  sessionIds: readonly string[],
+  nowMs: number
+): readonly GateBatchClaim[] {
+  if (sessionIds.length === 0) return []
   database.exec('begin immediate')
   try {
-    const row = database.prepare(
-      `select id, content_kind, image_state, image_error, gate_attempts
-         from we_media_candidate
-        where status = 'pending_gate' and gate_session_id is null
-        order by entered_at asc, id asc limit 1`
-    ).get() as GateCandidateRow | undefined
-    if (row === undefined) {
-      database.exec('commit')
-      return null
-    }
-    const changed = database.prepare(
-      `update we_media_candidate
-          set gate_session_id = ?, gate_claimed_at = ?, gate_attempts = gate_attempts + 1,
-              gate_last_attempt_at = ?, updated_at = ?
-        where id = ? and status = 'pending_gate' and gate_session_id is null`
-    ).run(sessionId, nowMs, nowMs, nowMs, row.id)
-    if (Number(changed.changes) !== 1) {
-      database.exec('rollback')
-      return null
+    const out: GateBatchClaim[] = []
+    for (const sessionId of sessionIds) {
+      const row = database.prepare(
+        `select id, content_kind, image_state, image_error, gate_attempts
+           from we_media_candidate
+          where status = 'pending_gate' and gate_session_id is null
+          order by entered_at asc, id asc limit 1`
+      ).get() as GateCandidateRow | undefined
+      if (row === undefined) break
+      const changed = database.prepare(
+        `update we_media_candidate
+            set gate_session_id = ?, gate_claimed_at = ?, gate_attempts = gate_attempts + 1,
+                gate_last_attempt_at = ?, updated_at = ?
+          where id = ? and status = 'pending_gate' and gate_session_id is null`
+      ).run(sessionId, nowMs, nowMs, nowMs, row.id)
+      if (Number(changed.changes) !== 1) break
+      out.push(Object.freeze({
+        sessionId,
+        claim: Object.freeze({
+          id: row.id,
+          contentKind: row.content_kind,
+          imageState: row.image_state,
+          ...(row.image_error === null ? {} : { imageError: row.image_error }),
+          attempts: row.gate_attempts + 1
+        })
+      }))
     }
     database.exec('commit')
-    return Object.freeze({
-      id: row.id,
-      contentKind: row.content_kind,
-      imageState: row.image_state,
-      ...(row.image_error === null ? {} : { imageError: row.image_error }),
-      attempts: row.gate_attempts + 1
-    })
+    return Object.freeze(out)
   } catch (error) {
     rollback(database)
     throw error

@@ -244,6 +244,7 @@ export function wirePostBoard(input: Readonly<{
         hasInFlightGate: () => board.inFlightGateId() !== undefined,
         hasPendingGate: () => board.hasPendingGate(),
         claimNextGate: (sessionId) => board.claimNextPendingGate(sessionId),
+        claimNextGates: (sessionIds) => board.claimNextPendingGates(sessionIds),
         failGate: (failure) => board.failGateCandidate(failure),
         sweepGateTimeouts: (timeoutMs) => board.sweepTimedOutGates(timeoutMs),
         expireCandidates: () => board.expireCandidates().expired,
