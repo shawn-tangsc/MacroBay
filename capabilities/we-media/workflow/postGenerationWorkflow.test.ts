@@ -1129,6 +1129,23 @@ describe('§9.23 开工卡论证多行不缩进不误判缺项 + 已发布终态
     expect(logs.some((entry) => entry.event === 'prep-incomplete')).toBe(false)
     expect(result.detail).not.toContain('上报成功但没有成稿')
   })
+
+  it('§9.23 已进入写作阶段后审卡不过 → 立即 settled 收口 failed（等不到兜底上限、详情不说兜底）', async () => {
+    const { db, store } = seededStore()
+    const texts: string[] = [...DEFAULT_STEP_TEXTS]
+    texts[6] = '审卡与大纲：不过，改第 1 项，论证要改。'
+    setGroupTaskRooms(fakeRooms(1, texts).client)
+    const runner = createPostGenerationRunner({
+      workLog: store, dataDir: '/tmp/never-read', material,
+      deadlineMs: 300, pollMs: 20, stallMs: 400, hardLimitSeconds: 2
+    })
+    const result = await runner()
+    expect(result.ok).toBe(false)
+    expect(result.detail).not.toContain('兜底上限')
+    expect(result.detail).toContain('打回')
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    expect(rows.at(-1)!.status).toBe('failed')
+  })
 })
 
 describe('新增的动笔前三项（2026-12-15 用户「开工吧」）', () => {

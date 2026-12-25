@@ -320,7 +320,8 @@ export function createPostGenerationRunner(input: Readonly<{
           const backToCard = /改第?\s*\d+\s*(?:项|格)/u.test(line)
           if (run.redos === 0) {
             if (!writingStartedOf(run) && !publishedConfirmedOf(run)) return { settled: false, reason: `审卡与大纲不过：${line}`, redo: backToCard ? 4 : 5 }
-            return { settled: false, reason: `审卡与大纲不过：${line}（已有成稿/写作中，不再退回开工卡）` }
+            // §9.23.2 已进入写作阶段后审卡不过：不能再 redo，立即 settled 让 finalOf 判 failed（已发布先判 succeeded）。
+            return { settled: true }
           }
           // 改一轮仍不过＝打回轮次用尽：不再干等到点，按「审稿连续 N 轮打回」认输（2026-12-14 用户）。
           return { settled: false, giveUp: true, reason: reviewRejectFailureOf('卡与大纲', run.redos + 1, snake) }

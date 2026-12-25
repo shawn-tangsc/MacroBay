@@ -825,6 +825,33 @@ describe('按步排队（2026-12-13 用户定：同一个人可以出现多步�
     expect(result.steps.find((step) => step.index === 0)?.data).toContain('改完素材够了')
     expect(result.steps.find((step) => step.index === 2)?.data).toContain('过了')
   })
+
+  it('§9.23 等待轮询只认 redo < cursor：redo == cursor 不应用、不清步骤、redos 不增', async () => {
+    const cursorLedger: GroupTaskLedger = {
+      ...ledger,
+      settled: (taskRun) => {
+        const last = taskRun.steps.find((step) => step.index === 2)?.data ?? ''
+        if (last.includes('过了')) return { settled: true }
+        if (last !== '') return { settled: false, reason: '等正文' }
+        if (taskRun.steps.length < 2) return { settled: false, reason: '等前两棒' }
+        return { settled: false, reason: '要求回当前光标棒', redo: 2 }
+      }
+    }
+    const messages = [
+      rowOf('bot-a', lead.name, '初判：能发，素材够。', 1),
+      rowOf('bot-a', lead.name, '选观点：选第 2 条。', 2),
+      rowOf('bot-b', second.name, '正文：过了，这样写。', 3)
+    ]
+    const { client } = makeRooms({
+      replies: () => 0,
+      rows: (poll) => poll < 2 ? [] : poll < 7 ? messages.slice(0, 2) : messages
+    })
+    const time = clock()
+    const result = await runGroupTask({ workflow: stepWorkflow, ledger: cursorLedger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    expect(result.ok).toBe(true)
+    expect(result.redos).toBe(0)
+    expect(result.steps.find((step) => step.index === 2)?.data).toContain('过了')
+  })
 })
 
 describe('占位 actor 与 resolveActor（2026-12-13 用户 C 方案：写手按版面选，同一单全程一人）', () => {

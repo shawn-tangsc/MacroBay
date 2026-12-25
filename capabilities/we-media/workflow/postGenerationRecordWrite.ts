@@ -15,6 +15,21 @@ import { readDshSessionUsage } from '@platform/ai/agent/capabilities/runtime'
 import type { PostWorkLogAppendPort, PostWorkLogStorePort } from '../contracts/workLogPort'
 import { appendMergedVersion } from '../contracts/versionedAppend'
 import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '@platform/agent-hall'
+import { persistedPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
+
+function postHasDraft(value: unknown): boolean {
+  if (value === null || typeof value !== 'object') return false
+  const record = value as Record<string, unknown>
+  const title = typeof record.title === 'string' ? record.title.trim() : ''
+  const body = typeof record.body === 'string' ? record.body.trim() : ''
+  return title !== '' || body !== ''
+}
+
+function deliveryIsPublished(value: unknown): boolean {
+  if (value === null || typeof value !== 'object') return false
+  const state = (value as Record<string, unknown>).state
+  return state === 'sent' || state === 'unconfirmed'
+}
 
 export function appendRunVersion(input: Readonly<{
   workLog: PostWorkLogAppendPort & Partial<Pick<PostWorkLogStorePort, 'detail'>>
@@ -60,12 +75,34 @@ export function appendRunVersion(input: Readonly<{
         ...(input.run.roomId === '' ? {} : { roomId: input.run.roomId }),
         newsItemId: input.newsItemId
       }
-    } as never, (latest) => ({
+    } as never, (latest) => {
+      const latestPayload = (latest ?? {}) as Record<string, unknown>
       // 别人写的键先摆着，本流程自己的字段盖自己的那部分。
-      ...(latest ?? {}),
-      ...input.payload,
-      ...tokenFields
-    }), {
+      const merged: Record<string, unknown> = {
+        ...latestPayload,
+        ...input.payload,
+        ...tokenFields
+      }
+      // §9.23：空 steps 快照的 post 不覆盖已发布成品（最新版优先，其次发帖库持久已发布）。
+      if (!postHasDraft(input.payload.post)) {
+        const published = persistedPostPublishedOf(input.run.workKey)
+        if (postHasDraft(latestPayload.post)) merged.post = latestPayload.post
+        else if (published?.post !== undefined && postHasDraft(published.post)) merged.post = published.post
+      }
+      // 已发布后终态合并的 delivery 不被空值覆盖：最新版已 sent/unconfirmed 保留，否则用持久已发布。
+      const published = persistedPostPublishedOf(input.run.workKey)
+      if (published !== undefined && !deliveryIsPublished(input.payload.delivery)) {
+        if (deliveryIsPublished(latestPayload.delivery)) merged.delivery = latestPayload.delivery
+        else {
+          merged.delivery = {
+            state: published.status,
+            channel: 'phone',
+            ...(published.at !== undefined ? { at: new Date(published.at).toISOString() } : {})
+          }
+        }
+      }
+      return merged
+    }, {
       fallbackRevision: input.revision,
       log: (event: string, fields?: Record<string, unknown>) => input.log?.('warn', event, fields)
     })

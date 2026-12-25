@@ -7,7 +7,7 @@
  * 运行时不做任何业务判断，也不拼任何文案。
  */
 import type { GroupTaskFinish, GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
-import { wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
+import { persistedPostPublishedOf, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
 import type { PostNotificationDraft } from '@capabilities/we-media'
 
 import type { PostGenerationMaterial } from '@capabilities/we-media'
@@ -51,9 +51,11 @@ export async function pushFinishOnce(input: Readonly<{
    * 同一单只投一次（2026-12-14 真机：频道里出现两条）：巳蛇已经用 `publish_channel_post` 把这一篇
    * 发到频道了，结束通知就不再往通道推第二份（记录里照记「已发出」，因为它确实发出去了）。
    */
-  if (input.finish.status === 'succeeded' && wasPostPublishedOf(input.run.workKey)) {
+  if (input.finish.status === 'succeeded'
+    && (wasPostPublishedOf(input.run.workKey) || persistedPostPublishedOf(input.run.workKey) !== undefined)) {
     return { state: 'sent', reason: 'already-published', at: new Date().toISOString() }
   }
+  if (input.finish.push === undefined) return { state: 'none', reason: 'no-draft' }
   try {
     await input.push(postGenerationNotificationOf({
       run: input.run,

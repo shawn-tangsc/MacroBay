@@ -135,7 +135,7 @@ export type GroupTaskRun = Readonly<{
 export type GroupTaskFinish = Readonly<{
   status: 'succeeded' | 'failed' | 'refused'
   detail: string
-  push: Readonly<{ title: string; body: string }>
+  push?: Readonly<{ title: string; body: string }>
 }>
 
 /** 业务的留痕规格：运行时只调它，不认识里面的字段。 */
@@ -612,7 +612,7 @@ export async function runGroupTask(input: Readonly<{
     deps.log?.('group-task-waiting', { workKey, who, step: stepCn, quietMs, nudges, lastSpeaker, recent: recentSaid })
     const verdict = settlementOf(ledger, snapshotOf('进行中'))
     // §9.23 redo 在等待轮询里就要及时生效（缺项/审卡不过不必等下一棒交稿才退回）。
-    if (verdict.redo !== undefined && verdict.redo >= 0 && verdict.redo < specs.length) {
+    if (verdict.redo !== undefined && verdict.redo >= 0 && verdict.redo < cursor) {
       applyRedoOf(verdict.redo, verdict.reason)
       continue
     }

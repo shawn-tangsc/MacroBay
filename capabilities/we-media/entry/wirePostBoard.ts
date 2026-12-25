@@ -108,7 +108,13 @@ export function wirePostBoard(input: Readonly<{
     if (board !== undefined) {
       try {
         const post = board.getPost(workKey)
-        if (post?.state === 'published') return { status: 'sent' as const }
+        if (post?.state === 'published') {
+          return {
+            status: 'sent' as const,
+            ...(Number.isFinite(post.updatedAt) ? { at: post.updatedAt } : {}),
+            post: { title: post.version.title, body: post.version.bodyText }
+          }
+        }
       } catch { /* 读不到时回落工作记录 */ }
     }
     try {
@@ -122,7 +128,18 @@ export function wirePostBoard(input: Readonly<{
       const state = delivery?.state
       if (state === 'sent' || state === 'unconfirmed') {
         const at = typeof delivery?.at === 'number' && Number.isFinite(delivery.at) ? delivery.at : undefined
-        return { status: state, ...(at === undefined ? {} : { at }) }
+        const post = payload !== undefined && typeof payload.post === 'object' && payload.post !== null
+          ? payload.post as Record<string, unknown>
+          : undefined
+        const postTitle = typeof post?.title === 'string' ? post.title : ''
+        const postBody = typeof post?.body === 'string' ? post.body : ''
+        return {
+          status: state,
+          ...(at === undefined ? {} : { at }),
+          ...(postTitle.trim() !== '' || postBody.trim() !== ''
+            ? { post: { title: postTitle, body: postBody } }
+            : {})
+        }
       }
     } catch { /* 读不到不阻断 */ }
     return undefined

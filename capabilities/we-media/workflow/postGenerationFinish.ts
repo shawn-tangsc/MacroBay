@@ -44,16 +44,21 @@ export function finishOf(input: FinishInput): GroupTaskFinish | undefined {
     // 推送内容与「上报」合并（用户 2026-12-14）：成稿早在记录里，不要再让它重贴一遍正文。
     const title = postGenerationTitleOf(input.run)
     const body = postGenerationBodyOf(input.run, { delivered: true, failureDetail: reported.detail })
-    const hasDraft = title.trim() !== '' && body.trim() !== ''
+    const explicit = reported.post
+    const explicitBody = explicit?.body.trim() ?? ''
+    const pushTitle = explicitBody !== '' ? (explicit!.title.trim() === '' ? title : explicit!.title) : title
+    const pushBody = explicitBody !== '' ? explicit!.body : body
+    const hasDraft = explicitBody !== '' || (title.trim() !== '' && body.trim() !== '')
     // §9.23 已发布（回执/发布结局/发帖库）时终态必须是 succeeded，不因 steps 被清空/无成稿判 failed，也绝不推失败通知。
     if (input.hasReceipt) {
-      const push = hasDraft ? { title, body } : { title: title.trim(), body: '已发布' }
+      // 无稿时不带占位推送（不造「已发布」正文）；有稿才带 push 内容。
+      const push = hasDraft ? { title: pushTitle, body: pushBody } : undefined
       if (reported.status !== 'succeeded') {
         input.log?.('info', 'post-generation-reported-finished', { source: 'reported', status: 'succeeded', fromStatus: reported.status, published: true })
-        return { status: 'succeeded', detail: '已发布，按发布结果收口', push }
+        return { status: 'succeeded', detail: '已发布，按发布结果收口', ...(push === undefined ? {} : { push }) }
       }
       input.log?.('info', 'post-generation-reported-finished', { source: 'reported', status: 'succeeded', ...(hasDraft ? { pushSource: 'record' } : { pushSource: 'none', published: true }) })
-      return { status: 'succeeded', detail: reported.detail, push }
+      return { status: 'succeeded', detail: reported.detail, ...(push === undefined ? {} : { push }) }
     }
     if (reported.status === 'succeeded' && !hasDraft) {
       // 上报成功却没有成稿（且未发布）：按失败收口，别推一条空稿。
@@ -65,13 +70,12 @@ export function finishOf(input: FinishInput): GroupTaskFinish | undefined {
      * 上报方自己写好的成品优先（用户 2026-12-14）：它就是最终稿，逐字发出去，不再拿记录里的旧版。
      * 记一行日志写清「内容来源=explicit」，回查时能分清是谁定的稿。
      */
-    const explicit = reported.post
-    if (explicit !== undefined && explicit.body.trim() !== '') {
+    if (explicit !== undefined && explicitBody !== '') {
       input.log?.('info', 'post-generation-reported-finished', { source: 'reported', status: reported.status, pushSource: 'explicit' })
       return {
         status: reported.status,
         detail: reported.detail,
-        push: { title: explicit.title.trim() === '' ? title : explicit.title, body: explicit.body }
+        push: { title: pushTitle, body: pushBody }
       }
     }
     const pushSource = reported.status === 'succeeded' ? 'record' : 'detail'

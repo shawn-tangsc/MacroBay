@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { GroupTaskFinish, GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
-import { forgetPostDeliveryOnceForTest, markPostPublished, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
+import {
+  forgetPostDeliveryOnceForTest, markPostPublished, setPersistedPostPublishedLookup, wasPostPublishedOf
+} from '@platform/channels/channelPostDeliveryOnce'
 
 import { pushFinishOnce } from '@capabilities/we-media'
 
@@ -28,6 +30,25 @@ describe('生成帖子推手机：同一单只投一次', () => {
     const state = await pushFinishOnce({ finish, run, material, push: async (request) => { sent.push(request) } })
     expect(sent).toHaveLength(0)
     expect(state).toMatchObject({ state: 'sent', reason: 'already-published' })
+  })
+
+  it('§9.23 重启后内存为空、持久已发布查询命中 → 结束通知同样不推', async () => {
+    setPersistedPostPublishedLookup(() => ({ status: 'sent' as const }))
+    const sent: unknown[] = []
+    const state = await pushFinishOnce({ finish, run, material, push: async (request) => { sent.push(request) } })
+    expect(sent).toHaveLength(0)
+    expect(state).toMatchObject({ state: 'sent', reason: 'already-published' })
+    expect(wasPostPublishedOf(run.workKey)).toBe(false)
+  })
+
+  it('§9.23 收口没有稿（finish 不带 push）→ 不推占位通知', async () => {
+    const sent: unknown[] = []
+    const state = await pushFinishOnce({
+      finish: { status: 'succeeded', detail: '已发布，按发布结果收口' } as GroupTaskFinish,
+      run, material, push: async (request) => { sent.push(request) }
+    })
+    expect(sent).toHaveLength(0)
+    expect(state.state).toBe('none')
   })
 
   it('没发过 → 照常推一条；通知推送不登记为已发布（发布判据只认 published）', async () => {

@@ -16,7 +16,7 @@ import { postGenerationNotificationOf } from './postGenerationNotifier'
 import type { PostGenerationMaterial } from './postGenerationMaterial'
 import { deliveryPayloadOf, type DeliveryShape } from './postGenerationRunFields'
 import { publishFinalAtRunEndOf } from './postGenerationPublishAtFinish'
-import { lastPostPublishOutcomeOf, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
+import { lastPostPublishOutcomeOf, persistedPostPublishedOf, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
 
 type Final = Readonly<{ status: 'succeeded' | 'failed' | 'refused'; summary: string }>
 
@@ -55,9 +55,15 @@ export async function recordAfterRunOf(input: Readonly<{
   }
   // ② 送达状态：有发布结局就以发布结果为准（失败/无通道不被通知投递结果覆盖）；通知结果只进日志/兜底。
   const publishOutcome = lastPostPublishOutcomeOf(run.workKey)
-  const publishDelivery: DeliveryShape | undefined = publishOutcome === undefined
-    ? undefined
-    : { state: publishOutcome.status, at: new Date(publishOutcome.at).toISOString() }
+  const persistedPublished = persistedPostPublishedOf(run.workKey)
+  const publishDelivery: DeliveryShape | undefined = publishOutcome !== undefined
+    ? { state: publishOutcome.status, at: new Date(publishOutcome.at).toISOString() }
+    : persistedPublished === undefined
+      ? undefined
+      : {
+          state: persistedPublished.status,
+          ...(persistedPublished.at !== undefined ? { at: new Date(persistedPublished.at).toISOString() } : {})
+        }
   const recordDelivery = run.steps.length > 0
   const writeFinal = (delivery: DeliveryShape): void => {
     if (input.terminal !== undefined) {
@@ -70,7 +76,7 @@ export async function recordAfterRunOf(input: Readonly<{
     if (recordDelivery) input.append(recordedRun, input.lastRevision + 1, final.status, input.objectOf(run), { delivery: deliveryPayloadOf(delivery) }, final.summary)
   }
   // 成功且稿已经发布（主路径或收口兜底）→ 结束通知跳过（不重复发）；记录照记「已发出」。
-  if (final.status === 'succeeded' && wasPostPublishedOf(run.workKey)) {
+  if (final.status === 'succeeded' && (wasPostPublishedOf(run.workKey) || persistedPublished !== undefined)) {
     writeFinal(publishDelivery ?? { state: 'sent', reason: 'already-published', at: new Date().toISOString() })
     return final
   }

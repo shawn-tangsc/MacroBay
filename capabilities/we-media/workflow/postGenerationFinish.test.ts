@@ -72,6 +72,7 @@ describe('收口：先认上报，再走兜底', () => {
     reportGroupTaskFinished('postgen:P1', { status: 'succeeded', detail: '稿已定稿，已发频道' })
     const finish = finishOf({ ...input('postgen:P1', logs), hasReceipt: true })
     expect(finish).toMatchObject({ status: 'succeeded', detail: '稿已定稿，已发频道' })
+    expect(finish?.push).toBeUndefined()
     expect(JSON.stringify(finish)).not.toContain('上报成功但没有成稿')
   })
 
@@ -80,6 +81,7 @@ describe('收口：先认上报，再走兜底', () => {
     reportGroupTaskFinished('postgen:P2', { status: 'failed', detail: '上报失败' })
     const finish = finishOf({ ...input('postgen:P2', logs), hasReceipt: true })
     expect(finish).toMatchObject({ status: 'succeeded' })
+    expect(finish?.push).toBeUndefined()
     expect(JSON.stringify(finish)).not.toContain('上报成功但没有成稿')
   })
 
