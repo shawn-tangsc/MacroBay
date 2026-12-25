@@ -6,8 +6,9 @@
  *    `.conclusion` / `.expiry-review`）：
  *    - 日程宏观（只吃丑牛 `eligibility.eligible = true`）：
  *      · **预案持续刷新**（用户 2026-12-25）：同一事件可多次出预案，每次新结果覆盖最新版；
- *        精确时刻（scheduledAt）从发布前 14 天开始，按剩余时间分档 6h→1h→15m 刷新；
- *        只有日期（scheduledDate，待排时刻）从 60 天内开始每 24 小时刷新；发布后不再出预案；
+ *        精确时刻（scheduledAt）从发布前 14 天开始，按剩余时间分档 24h→6h→1h 刷新；
+ *        只有日期（scheduledDate，待排时刻）从 60 天内开始：7 天内每天一次、更远每周一次；
+ *        发布后不再出预案；
  *      · 发布后 +15m 结论、结论 +60m 到期复盘（各一次，不变）；
  *    - 申猴确认事件（store `status = triggered`）：触发即结论、结论 +60m 到期复盘（不变）。
  * 2. 扫已发布结论（`eventTradeCall`）与预案（`eventTradePlan`），分别冻结 revision / 覆盖最新预案。
@@ -55,16 +56,19 @@ const WINDOW_MS = 60 * MINUTE
 const EVENT_TRADE_ANALYSIS_MODULE_ID = 'ust-rates'
 /** 精确时刻事件：预案从发布前 14 天开始，按剩余时间分档刷新。 */
 const PLAN_EXACT_LOOKAHEAD_MS = 14 * 24 * HOUR
-/** 只有日期、待排时刻的事件：从 60 天内开始按天刷新。 */
+/** 只有日期、待排时刻的事件：从 60 天内开始刷新。 */
 const PLAN_DATE_ONLY_LOOKAHEAD_DAYS = 60
 const PLAN_DAY_MS = 24 * HOUR
-/** 同一事件两次预案请求的最小间隔：越临近发布越密（不是每拍都跑）。 */
+/** 同一事件两次预案请求的最小间隔：越临近发布越密（不是每拍都跑，也不高频跑）。 */
 const PLAN_REFRESH_TIERS: readonly Readonly<{ maxMsAhead: number; everyMs: number }>[] = Object.freeze([
-  Object.freeze({ maxMsAhead: 2 * HOUR, everyMs: 15 * MINUTE }),
-  Object.freeze({ maxMsAhead: 24 * HOUR, everyMs: 60 * MINUTE }),
-  Object.freeze({ maxMsAhead: 14 * 24 * HOUR, everyMs: 6 * HOUR })
+  Object.freeze({ maxMsAhead: 2 * HOUR, everyMs: 60 * MINUTE }),
+  Object.freeze({ maxMsAhead: 24 * HOUR, everyMs: 6 * HOUR }),
+  Object.freeze({ maxMsAhead: 14 * 24 * HOUR, everyMs: 24 * HOUR })
 ])
-const PLAN_DATE_ONLY_REFRESH_MS = 24 * HOUR
+/** 日期型事件：离发布 7 天内每天一次，更远时每周一次。 */
+const PLAN_DATE_ONLY_NEAR_DAYS = 7
+const PLAN_DATE_ONLY_NEAR_REFRESH_MS = 24 * HOUR
+const PLAN_DATE_ONLY_FAR_REFRESH_MS = 7 * 24 * HOUR
 
 /**
  * 平台事件组 id 必须以 `mi-eg-` 开头（`validateEventGroup`）。此前写成 `event-trade:<eventKey>`，
@@ -231,8 +235,9 @@ export async function listDueEventTradeWork(now: string): Promise<readonly Event
         } else if (row.scheduledDate !== undefined && /^\d{4}-\d{2}-\d{2}$/u.test(row.scheduledDate)) {
           const nowDate = new Date(nowMs).toISOString().slice(0, 10)
           const daysAhead = Math.round((Date.parse(`${row.scheduledDate}T00:00:00.000Z`) - Date.parse(`${nowDate}T00:00:00.000Z`)) / PLAN_DAY_MS)
+          const everyMs = daysAhead <= PLAN_DATE_ONLY_NEAR_DAYS ? PLAN_DATE_ONLY_NEAR_REFRESH_MS : PLAN_DATE_ONLY_FAR_REFRESH_MS
           if (daysAhead >= 0 && daysAhead <= PLAN_DATE_ONLY_LOOKAHEAD_DAYS
-            && (lastRequestedMs === undefined || !Number.isFinite(lastRequestedMs) || nowMs - lastRequestedMs >= PLAN_DATE_ONLY_REFRESH_MS)) {
+            && (lastRequestedMs === undefined || !Number.isFinite(lastRequestedMs) || nowMs - lastRequestedMs >= everyMs)) {
             planNow()
           }
         }

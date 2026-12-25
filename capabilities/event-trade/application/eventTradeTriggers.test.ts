@@ -225,11 +225,12 @@ describe('预案持续刷新与日期型事件', () => {
   const DAY = 24 * 60 * 60 * 1000
   const FOMC_KEY = 'us-fomc-decision|2027-01-27'
 
-  it('只有 scheduledDate、待排时刻的事件也能出预案：首次立即入队，之后每 24 小时刷新一次（不每拍狂跑）', async () => {
+  it('只有 scheduledDate、待排时刻的事件也能出预案：7 天内每天一次、更远每周一次（不每拍狂跑）', async () => {
     const store = setup([release({
       releaseKey: FOMC_KEY, title: '美联储议息会议', isFomc: true,
       scheduledAt: undefined, scheduledDate: '2027-01-27', publishedAt: { state: 'missing' }
     })])
+    // 距发布 33 天：首次立即入队，之后按周刷新。
     const at = '2026-12-25T07:00:00.000Z'
     const due = await listDueEventTradeWork(at)
     expect(due.map((request) => `${request.eventKey}:${request.phase}`)).toEqual([`bull:${FOMC_KEY}:plan`])
@@ -237,37 +238,60 @@ describe('预案持续刷新与日期型事件', () => {
     expect(await runEventTradeWorkSweep({ now: at, runtime })).toMatchObject({ queued: 1 })
     expect(requested).toEqual([`bull:${FOMC_KEY}:plan:event-trade.plan`])
     expect(store.getPhaseRun(`bull:${FOMC_KEY}`, 'plan')?.requestedAt).toBe(at)
-    // 同一拍 / 24 小时内不重复入队
+    // 同一拍不重复入队；超过 24 小时也不到刷新时点（远日期走每周档）
     expect(await runEventTradeWorkSweep({ now: at, runtime })).toMatchObject({ queued: 0 })
     expect(await listDueEventTradeWork(new Date(Date.parse(at) + DAY - 60_000).toISOString())).toEqual([])
-    // 24 小时后刷新出最新预案
-    const tomorrow = new Date(Date.parse(at) + DAY + 60_000).toISOString()
-    expect((await listDueEventTradeWork(tomorrow)).map((request) => request.phase)).toEqual(['plan'])
-    expect(await runEventTradeWorkSweep({ now: tomorrow, runtime })).toMatchObject({ queued: 1 })
-    expect(store.getPhaseRun(`bull:${FOMC_KEY}`, 'plan')?.requestedAt).toBe(tomorrow)
+    expect(await listDueEventTradeWork(new Date(Date.parse(at) + DAY + 60_000).toISOString())).toEqual([])
+    expect(await listDueEventTradeWork(new Date(Date.parse(at) + 7 * DAY - 60_000).toISOString())).toEqual([])
+    // 7 天后刷新出最新预案
+    const nextWeek = new Date(Date.parse(at) + 7 * DAY + 60_000).toISOString()
+    expect((await listDueEventTradeWork(nextWeek)).map((request) => request.phase)).toEqual(['plan'])
+    expect(await runEventTradeWorkSweep({ now: nextWeek, runtime })).toMatchObject({ queued: 1 })
+    expect(store.getPhaseRun(`bull:${FOMC_KEY}`, 'plan')?.requestedAt).toBe(nextWeek)
+    // 进入 7 天内改为每天一次
+    const sixDaysOut = '2027-01-21T07:00:00.000Z'
+    expect(await runEventTradeWorkSweep({ now: sixDaysOut, runtime })).toMatchObject({ queued: 1 })
+    const oneDayLater = new Date(Date.parse(sixDaysOut) + DAY + 60_000).toISOString()
+    expect((await listDueEventTradeWork(oneDayLater)).map((request) => request.phase)).toEqual(['plan'])
+    expect(await listDueEventTradeWork(new Date(Date.parse(sixDaysOut) + DAY - 60_000).toISOString())).toEqual([])
     // 日期已过不再刷新
     expect(await listDueEventTradeWork('2027-01-28T00:00:00.000Z')).toEqual([])
   })
 
-  it('精确时刻事件：14 天窗口内首次出预案；临近发布按 15 分钟档刷新，发布后不再出预案', async () => {
-    const at = '2026-12-24T12:00:00.000Z'
-    const scheduledAt = '2026-12-24T13:00:00.000Z' // 约 1 小时后，≤2 小时档（15 分钟）
+  it('精确时刻事件：14 天窗口内首次出预案；剩余 2 小时内按 1 小时档刷新，发布后不再出预案', async () => {
+    const at = '2026-12-24T12:30:00.000Z'
+    const scheduledAt = '2026-12-24T14:00:00.000Z' // 约 1.5 小时后，≤2 小时档（1 小时）
     const store = setup([release({ releaseKey: 'US.CORE_PCE.2026-11', scheduledAt })])
     expect((await listDueEventTradeWork(at)).map((request) => request.phase)).toEqual(['plan'])
     const { runtime } = fakeRuntime()
     expect(await runEventTradeWorkSweep({ now: at, runtime })).toMatchObject({ queued: 1 })
-    // 15 分钟内不重复
-    expect(await listDueEventTradeWork('2026-12-24T12:05:00.000Z')).toEqual([])
-    // 过 16 分钟再刷新
-    expect((await listDueEventTradeWork('2026-12-24T12:16:00.000Z')).map((request) => request.phase)).toEqual(['plan'])
+    // 1 小时内不重复
+    expect(await listDueEventTradeWork('2026-12-24T12:35:00.000Z')).toEqual([])
+    expect(await listDueEventTradeWork('2026-12-24T13:20:00.000Z')).toEqual([])
+    // 过 1 小时刷新
+    expect((await listDueEventTradeWork('2026-12-24T13:31:00.000Z')).map((request) => request.phase)).toEqual(['plan'])
+    expect(await runEventTradeWorkSweep({ now: '2026-12-24T13:31:00.000Z', runtime })).toMatchObject({ queued: 1 })
     // 发布后（publishedAt present）不再出 plan，只走 conclusion/expiry
-    store.upsertPhaseRun({ eventKey: 'bull:US.CORE_PCE.2026-11', phase: 'plan', requestedAt: '2026-12-24T12:16:00.000Z', status: 'requested', eventName: '美国 · 11 月核心 PCE 年率' })
     const published = setup([release({
       releaseKey: 'US.CORE_PCE.2026-11', scheduledAt,
       publishedAt: { state: 'present', value: '2026-12-24T13:00:00.000Z', origin: 'source' }
     })])
     void published
     expect((await listDueEventTradeWork('2026-12-24T13:20:00.000Z')).map((request) => request.phase)).toEqual(['conclusion'])
+  })
+
+  it('精确时刻事件：剩余超过 24 小时按 24 小时档刷新，不按小时重跑', async () => {
+    const at = '2026-12-22T12:00:00.000Z'
+    const scheduledAt = '2026-12-24T12:00:00.000Z' // 2 天后
+    const store = setup([release({ releaseKey: 'US.CORE_PCE.2026-11', scheduledAt })])
+    expect((await listDueEventTradeWork(at)).map((request) => request.phase)).toEqual(['plan'])
+    const { runtime } = fakeRuntime()
+    expect(await runEventTradeWorkSweep({ now: at, runtime })).toMatchObject({ queued: 1 })
+    // 6 小时后、24 小时内都不重复
+    expect(await listDueEventTradeWork('2026-12-22T18:00:00.000Z')).toEqual([])
+    expect(await listDueEventTradeWork('2026-12-23T11:30:00.000Z')).toEqual([])
+    // 过 24 小时刷新
+    expect((await listDueEventTradeWork('2026-12-23T12:01:00.000Z')).map((request) => request.phase)).toEqual(['plan'])
   })
 
   it('同组已有在跑分析：当拍跳过不写请求记录；运行结束后下一拍才入队', async () => {
