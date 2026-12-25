@@ -46,6 +46,11 @@ export const ACKNOWLEDGE_ACTION_KEY = productNotificationActionKey('market-intel
  * 定位能力还没落）。所以标签只能写「打开舆情」——写「查看这条」而点完不定位，就是撒谎。
  */
 export const OPEN_SENTIMENT_ACTION_KEY = productNotificationActionKey('market-intelligence', 'open-sentiment')
+/**
+ * 「看原帖」：博主帖高增速提醒在帖子有合法 https 原帖链接时携带的唯一外链动作（r55 §8.3.7）。
+ * 产品作用域动作键，随界面语言解析；动作与 URL 由通知提交请求携带，不在事件声明/批准档里。
+ */
+export const OPEN_BLOGGER_POST_ACTION_KEY = productNotificationActionKey('market-intelligence', 'open-blogger-post')
 
 /** 分析失败通知的动作标签（只在「分析没跑成」那条上用）。 */
 export const ANALYSIS_RETRY_ACTION_KEY = productNotificationActionKey('market-intelligence', 'retry-analysis')

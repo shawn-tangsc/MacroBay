@@ -27,6 +27,7 @@ import {
   ANALYSIS_RETRY_ACTION_KEY,
   ANALYSIS_TIMELINE_ACTION_KEY,
   MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as IDS,
+  OPEN_BLOGGER_POST_ACTION_KEY,
   OPEN_SENTIMENT_ACTION_KEY,
   notificationEventBodyKey,
   notificationEventNamedKey,
@@ -93,6 +94,8 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     // 产品动作的标签（v2.58）：与正文同一条解析链路。句子与搬家前逐字相同。
     // R40：这一版**只到舆情页、不定位到某一条**，所以只能写「打开舆情」——写「查看这条」就是撒谎。
     [OPEN_SENTIMENT_ACTION_KEY]: '打开舆情',
+    // r55 §8.3.7：博主帖高增速提醒的外链动作（帖子有合法 https 原帖链接时才由提交方携带）。
+    [OPEN_BLOGGER_POST_ACTION_KEY]: '看原帖',
     [ACKNOWLEDGE_ACTION_KEY]: '知道了',
     [ANALYSIS_RETRY_ACTION_KEY]: '重试',
     [ANALYSIS_TIMELINE_ACTION_KEY]: '查看时间轴',
@@ -223,6 +226,7 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     ...sourceNotificationCopy['en-US'],
     ...sourceSymbolRefusedNotificationCopy['en-US'],
     [OPEN_SENTIMENT_ACTION_KEY]: 'Open news',
+    [OPEN_BLOGGER_POST_ACTION_KEY]: 'View post',
     [ACKNOWLEDGE_ACTION_KEY]: 'Got it',
     [ANALYSIS_RETRY_ACTION_KEY]: 'Retry',
     [ANALYSIS_TIMELINE_ACTION_KEY]: 'View timeline',

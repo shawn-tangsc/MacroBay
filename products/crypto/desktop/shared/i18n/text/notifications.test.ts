@@ -10,6 +10,7 @@ import { OPEN_BRIEFING_ACTION_KEY } from '@products/crypto/catalogs/notification
 import { cryptoProductNotifications } from '@products/generated/productNotificationCatalogs'
 import {
   MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as IDS,
+  OPEN_BLOGGER_POST_ACTION_KEY,
   notificationEventBodyKey,
   notificationEventReasonKey,
   notificationEventTitleKey
@@ -135,6 +136,12 @@ describe('market intelligence notification copy', () => {
     expect(marketIntelligenceNotificationCopy['en-US'][OPEN_BRIEFING_ACTION_KEY]).toBe('Open briefing')
     // 「去设置」仍是平台动作，产品表不复制它。
     expect(Object.keys(marketIntelligenceNotificationCopy['zh-CN'])).not.toContain('notification.action.open-settings')
+  })
+
+  it('registers the blogger post action label under the product action key (r55 §8.3.7)', () => {
+    expect(OPEN_BLOGGER_POST_ACTION_KEY).toBe('notification.action.market-intelligence.open-blogger-post')
+    expect(lookup('zh-CN', OPEN_BLOGGER_POST_ACTION_KEY)).toBe('看原帖')
+    expect(lookup('en-US', OPEN_BLOGGER_POST_ACTION_KEY)).toBe('View post')
   })
 
   it('is carried by the generated notification catalog, so the platform resolves these keys without importing this file', () => {
