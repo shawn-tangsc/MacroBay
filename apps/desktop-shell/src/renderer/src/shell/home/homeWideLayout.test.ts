@@ -130,6 +130,9 @@ describe('任务日期分组标题吸顶（sticky section header）', () => {
     expect(rootDeclared('.mbh-day-title', 'z-index')).toBe('3')
     expect(rootDeclared('.mbh-day-title', 'background')).toBe('var(--mbh-panel-solid)')
     expect(rootDeclared('.mbh-root', '--mbh-panel-solid')).toBe('#0a0816')
+    // 任务卡留出吸顶标题高度，键盘聚焦滚入时焦点环不被标题盖住。
+    expect(rootDeclared('.mbh-task', 'scroll-margin-block-start')).toBe('var(--mbh-day-title-sticky-offset)')
+    expect(rootDeclared('.mbh-root', '--mbh-day-title-sticky-offset')).toContain('var(--mbh-fs-12)')
     // 标题与滚动容器之间没有 overflow:hidden 的祖先破坏 sticky。
     expect(rootDeclared('.mbh-day-group', 'overflow')).toBeNull()
     expect(rootDeclared('.mbh-day-title', 'overflow')).toBeNull()

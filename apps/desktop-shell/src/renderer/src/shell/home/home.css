@@ -9,10 +9,12 @@
  * 门禁按「原型优先」登记例外，见提交说明。
  */
 
+/* 吸顶日期标题高度（12px 字号 × 默认行高 1.2 + 上下内边距 4px + 底边 1px）；只给任务卡 scroll-margin 用，不改变标题布局。 */
 .mbh-root {
   --bg: #06040f;
   --panel: rgba(10, 8, 22, 0.92);
   --mbh-panel-solid: #0a0816;
+  --mbh-day-title-sticky-offset: calc(var(--mbh-fs-12) * 1.2 + 4px + 1px);
   --text: #eef2ff;
   --muted: #9aa3c7;
   --cyan: #3dfff0;
@@ -669,6 +671,7 @@ button.mbh-card {
   background: rgba(255, 255, 255, 0.035);
   border: 1px solid rgba(255, 255, 255, 0.07);
   min-height: 0;
+  scroll-margin-block-start: var(--mbh-day-title-sticky-offset);
 }
 .mbh-task--clickable {
   width: 100%;

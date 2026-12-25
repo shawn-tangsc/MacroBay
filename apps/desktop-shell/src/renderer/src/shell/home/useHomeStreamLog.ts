@@ -215,6 +215,8 @@ export function useHomeStreamLog(input: Readonly<{
           reason: undefined,
           failedPage: undefined
         })
+        // 错误态期间 pullNewer 会因 status !== 'ready' 跳过；重试成功后补拉一次新行。
+        void pullNewer()
       } catch (error) {
         if (!mountedRef.current || generation !== loadGenerationRef.current) return
         commit({
@@ -226,7 +228,7 @@ export function useHomeStreamLog(input: Readonly<{
         })
       }
     })()
-  }, [commit, ports, withActor])
+  }, [commit, ports, withActor, pullNewer])
 
   const loadOlder = useCallback((): void => {
     const current = stateRef.current

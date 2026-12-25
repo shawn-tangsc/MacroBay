@@ -219,4 +219,48 @@ describe('useHomeStreamLog 并发与失败', () => {
     await flush()
     expect(mounted.read().lines.map((entry) => entry.seq)).toEqual([31, 32])
   })
+
+  it('错误态期间到达的新行在重试成功后补拉出现', async () => {
+    const initial = Array.from({ length: 10 }, (_, index) => line(index + 11))
+    const older = Array.from({ length: 10 }, (_, index) => line(index + 1))
+    let failOlder = true
+    let newLineReady = false
+    let emit: ((payload: unknown) => void) | undefined
+    const ports = portsOf({
+      onSubscribe: (handler) => { emit = handler },
+      streamPage: async (query) => {
+        if (query?.afterSeq !== undefined) return pageOf(newLineReady ? [line(21)] : [])
+        if (query?.beforeSeq !== undefined) {
+          if (failOlder) {
+            failOlder = false
+            throw new Error('older failed')
+          }
+          return pageOf(older, { hasMoreBefore: false })
+        }
+        return pageOf(initial, { nextBeforeSeq: 11, hasMoreBefore: true })
+      }
+    })
+    const mounted = await mount(ports)
+    await act(async () => { mounted.api().loadOlder() })
+    await flush()
+    expect(mounted.read().status).toBe('error')
+
+    newLineReady = true
+    await act(async () => { emit?.({}) })
+    await flush()
+    expect(mounted.read().status).toBe('error')
+
+    await act(async () => { mounted.api().retry() })
+    await flush()
+    await flush()
+    const state = mounted.read()
+    expect(state.status).toBe('ready')
+    expect(state.lines.map((entry) => entry.seq)).toContain(21)
+    expect(state.lines.map((entry) => entry.seq)).toEqual([
+      ...older.map((entry) => entry.seq),
+      ...initial.map((entry) => entry.seq),
+      21
+    ])
+  })
+
 })
