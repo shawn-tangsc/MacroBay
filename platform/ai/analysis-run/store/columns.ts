@@ -25,8 +25,20 @@ export function ensureRunColumns(database: DatabaseSync): void {
   // 跳过、一行不改；只碰 `analysis_kind='news'` 且值为 null 的行（不覆盖非空、不碰非新闻）。
   if (!columns.includes('assigned_author_agent_id')) {
     database.exec('alter table mi_analysis_runs add column assigned_author_agent_id text')
-    if (columns.includes('analysis_kind')) {
-      database.exec("update mi_analysis_runs set assigned_author_agent_id='zodiac-monkey' where analysis_kind='news' and assigned_author_agent_id is null")
+    // 「新闻类旧行」不只 analysis_kind='news'：真库还有 5 条 analysis_kind='market' 但
+    // module_id='news-sentiment'（或新闻 trigger_key）的历史新闻行。按表里实际存在的列拼谓词：
+    // analysis_kind='news' OR module_id='news-sentiment' OR trigger_key 属新闻（news.manual /
+    // signal.news-sentiment.*）。只回填新列刚加出来、值为 null 的行；已绑/非新闻/新行不动。
+    const newsPredicates: string[] = []
+    if (columns.includes('analysis_kind')) newsPredicates.push("analysis_kind='news'")
+    if (columns.includes('module_id')) newsPredicates.push("module_id='news-sentiment'")
+    if (columns.includes('trigger_key')) {
+      newsPredicates.push("trigger_key='news.manual' or trigger_key like 'signal.news-sentiment.%'")
+    }
+    if (newsPredicates.length > 0) {
+      database.exec(
+        `update mi_analysis_runs set assigned_author_agent_id='zodiac-monkey' where assigned_author_agent_id is null and (${newsPredicates.join(' or ')})`
+      )
     }
   }
   // The run that opened the current failure episode, so a restart can still name it.

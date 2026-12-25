@@ -133,6 +133,33 @@ describe('mi_analysis_runs.assigned_author_agent_id：幂等加列 + 三态读�
     database.close()
   })
 
+  it('新闻类旧行：analysis_kind=news 或 module_id=news-sentiment 或新闻 trigger_key 都回填；普通 market 不回填', () => {
+    const database = new DatabaseSync(':memory:')
+    database.exec('create table mi_analysis_runs (id text primary key, analysis_kind text, module_id text, trigger_key text, status text)')
+    const insert = database.prepare('insert into mi_analysis_runs (id, analysis_kind, module_id, trigger_key, status) values (?,?,?,?,?)')
+    insert.run('kind-news', 'news', 'market-state', 'signal.market-state.sharp-move-btc', 'queued')
+    insert.run('module-news', 'market', 'news-sentiment', 'manual.refresh', 'running')
+    insert.run('trigger-manual-news', 'market', null, 'news.manual', 'running')
+    insert.run('trigger-signal-news', 'market', null, 'signal.news-sentiment.strong-story', 'queued')
+    insert.run('normal-market', 'market', 'market-state', 'signal.market-state.sharp-move-btc', 'queued')
+    insert.run('normal-calendar', 'market', 'macro-calendar', 'calendar.refresh', 'queued')
+    ensureRunColumns(database)
+    const read = (id: string): unknown => (database.prepare('select assigned_author_agent_id as v from mi_analysis_runs where id=?').get(id) as { v: unknown }).v
+    expect(read('kind-news')).toBe('zodiac-monkey')
+    expect(read('module-news')).toBe('zodiac-monkey')
+    expect(read('trigger-manual-news')).toBe('zodiac-monkey')
+    expect(read('trigger-signal-news')).toBe('zodiac-monkey')
+    expect(read('normal-market')).toBeNull()
+    expect(read('normal-calendar')).toBeNull()
+
+    // 迁移后新建的新闻行即使三类列都像新闻，也不再补（列已存在即跳过）
+    insert.run('news-new-after', 'news', 'news-sentiment', 'signal.news-sentiment.strong-story', 'queued')
+    ensureRunColumns(database)
+    expect(read('news-new-after')).toBeNull()
+    expect(read('kind-news')).toBe('zodiac-monkey')
+    database.close()
+  })
+
   it('enqueueRun 落库绑定并读回；未写绑定的行读回 null（新行未绑 → fail-closed 可区分）', () => {
     const repo = repository()
     repo.appendEventGroup(group())
