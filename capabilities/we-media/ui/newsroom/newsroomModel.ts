@@ -108,7 +108,7 @@ export type NewsroomWorkLogRead =
 export type NewsroomWorkLogState =
   | Readonly<{ state: 'loading' }>
   | Readonly<{ state: 'error' }>
-  | Readonly<{ state: 'ready'; rows: readonly NewsroomWorkLogEntry[] }>
+  | Readonly<{ state: 'ready'; rows: readonly NewsroomWorkLogEntry[]; refreshStale?: true }>
 
 /** 单帖详情的视图（服务侧已映射写手名/算好字数/给 ISO 时刻）。 */
 export type NewsroomPostDetail = Readonly<{
@@ -128,7 +128,7 @@ export type PostDetailView =
   | Readonly<{ state: 'loading' }>
   | Readonly<{ state: 'board-unavailable' }>
   | Readonly<{ state: 'error' }>
-  | Readonly<{ state: 'post'; post: NewsroomPostDetail }>
+  | Readonly<{ state: 'post'; post: NewsroomPostDetail; refreshStale?: true }>
 
 /**
  * 帖子读口快照 → 详情视图（页面与殿 `postgen` 宿主共用一份）：
@@ -156,12 +156,12 @@ export function postDetailFromSource(source: PostRunSource, fallbackUpdatedAt = 
 export type NewsroomListState =
   | Readonly<{ state: 'loading' }>
   | Readonly<{ state: 'error' }>
-  | Readonly<{ state: 'ready'; rows: readonly NewsroomBoardRow[] }>
+  | Readonly<{ state: 'ready'; rows: readonly NewsroomBoardRow[]; refreshStale?: true }>
 
 export type NewsroomBoardState =
   | Readonly<{ state: 'loading' }>
   | Readonly<{ state: 'error' }>
-  | Readonly<{ state: 'ready'; rows: readonly NewsroomBoardRow[]; counts: PostBoardListCounts }>
+  | Readonly<{ state: 'ready'; rows: readonly NewsroomBoardRow[]; counts: PostBoardListCounts; refreshStale?: true }>
 
 export type NewsroomRuntimeView =
   | Readonly<{ state: 'loading' }>
@@ -172,13 +172,13 @@ export type NewsroomRuntimeView =
 export type CandidatePoolState =
   | Readonly<{ state: 'loading' }>
   | Readonly<{ state: 'error' }>
-  | Readonly<{ state: 'real'; items: readonly CandidateBoardRow[]; counts: CandidateBoardCounts }>
+  | Readonly<{ state: 'real'; items: readonly CandidateBoardRow[]; counts: CandidateBoardCounts; refreshStale?: true }>
 
 export type CandidateDetailState =
   | Readonly<{ state: 'empty' }>
   | Readonly<{ state: 'loading' }>
   | Readonly<{ state: 'error' }>
-  | Readonly<{ state: 'real'; candidate: CandidateDetail }>
+  | Readonly<{ state: 'real'; candidate: CandidateDetail; refreshStale?: true }>
 
 /** 群名里出现「申猴」时整枚隐藏（数据保留原值）。 */
 export function showGroupName(groupName: string | null | undefined): boolean {

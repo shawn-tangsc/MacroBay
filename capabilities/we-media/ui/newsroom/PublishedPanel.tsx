@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 
 import { LoadingState } from '@platform/ui/components/loading'
+import { RefreshStaleLine } from './RefreshStaleLine'
 import { StateView } from '@platform/ui/components/state'
 
 import {
@@ -57,6 +58,9 @@ export function PublishedPanel(props: PublishedPanelProps): ReactElement {
           <div className="meta">{meta}</div>
         </div>
       </div>
+      {state.state === 'ready' && state.refreshStale === true
+        ? <RefreshStaleLine resolveText={t} onRetry={onRetry} />
+        : null}
       <div className="news-list" id="pubList">
         {state.state === 'loading' ? (
           <LoadingState label={t(newsroomKey('loading'))} size="sm" />

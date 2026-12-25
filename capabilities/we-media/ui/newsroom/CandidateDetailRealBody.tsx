@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 
 import { LoadingState } from '@platform/ui/components/loading'
+import { RefreshStaleLine } from './RefreshStaleLine'
 import { StateView } from '@platform/ui/components/state'
 
 import type { CandidateDetail, CandidateValidityState } from '../../contracts/candidate'
@@ -114,6 +115,7 @@ export function CandidateDetailRealBody(props: CandidateDetailRealBodyProps): Re
   const userRequest = candidate.userRequest !== undefined && candidate.userRequest.trim() !== '' ? candidate.userRequest : undefined
   return (
     <div className={`detail-body cand-detail${isMaterial ? '' : ' is-view'}`}>
+      {state.refreshStale === true ? <RefreshStaleLine resolveText={t} onRetry={onRetry} /> : null}
       <div className="kicker">{t(newsroomKey(isMaterial ? 'pool.detail.kickerMaterial' : 'pool.detail.kickerView'))}</div>
       <div className="cd-cols">
         <div className="cd-main">

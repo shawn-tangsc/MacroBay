@@ -441,7 +441,7 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
     expect(el.textContent ?? '').toContain('点选候选素材、候选观点、在编订单或已发成帖，查看详情')
   })
 
-  it('池读不到（error）不清选中：旧详情保留；刷新后仍在池则保持选中', async () => {
+  it('池读不到时静默保留已有列表与选中详情，不把池整块换成错误态', async () => {
     let fail = false
     const { client, emit } = candidateClient({
       rows: [],
@@ -461,13 +461,21 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
     await settle()
     expect(el.querySelector('#detail .cand-detail')).not.toBeNull()
 
-    // 池读不到：保留选中（读不到不等于没有）。
+    // 池读不到：保留已有列表与选中详情（读不到不等于没有），不整块清成错误态。
     fail = true
     act(() => { emit() })
     await act(async () => { await vi.advanceTimersByTimeAsync(250) })
     await settle()
     expect(el.querySelector('#detail .cand-detail')).not.toBeNull()
-    expect(el.querySelector('#matPool .state-view[data-state="error"]')).not.toBeNull()
+    expect(el.querySelectorAll('#matPool .cand')).toHaveLength(1)
+    expect(el.querySelector('#matPool .state-view[data-state="error"]')).toBeNull()
+    const stale = el.querySelector('.mat-panel .refresh-stale')
+    expect(stale?.textContent ?? '').toContain('没读到最新，显示的是上一次结果')
+    fail = false
+    act(() => { (stale?.querySelector('button') as HTMLButtonElement | null)?.click() })
+    await settle()
+    expect(el.querySelector('.mat-panel .refresh-stale')).toBeNull()
+    expect(el.querySelectorAll('#matPool .cand')).toHaveLength(1)
   })
 
   it('旧详情请求晚到不得覆盖已清状态（in-flight 竞态保护）', async () => {
@@ -575,7 +583,352 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
     expect(textsOf(surface, 'matPool')).toEqual(['候选 cand-low', '候选 cand-high'])
     expect(numbersOf(surface, 'matPool')).toEqual(['素 01', '素 02'])
   })
+  it('点击生成后静默刷新不进入 loading，已有列表/选中/详情保留，新数据到达原地更新', async () => {
+    let materialNow: CandidateBoardRow[] = [cand('cand-use'), cand('cand-other')]
+    const viewRows: CandidateBoardRow[] = [cand('view-one', 'view')]
+    const pub = row({ postId: 'post-pub-live', boardState: 'published', title: '已发标题', bodyChars: 2 })
+    const draft = row({ postId: 'post-draft-live', boardState: 'drafting', title: '在编标题', bodyChars: 2 })
+    const workItem = { seq: 2, workKey: 'postgen:work', occurredAt: '2026-12-25T08:00:00.000Z', actorKey: 'zodiac-snake', status: 'succeeded', title: '已完成一单' }
+    let gate: (() => void) | undefined
+    let pending = false
+    const waitGate = new Promise<void>((resolve) => { gate = resolve })
+    const client: NewsroomReadClient = {
+      listBoard: async () => {
+        if (pending) await waitGate
+        return { state: 'available', rows: [pub, draft], counts: { drafting: 1, published: 1 } }
+      },
+      postDetail: async (postId) => postId === pub.postId ? sourceOf(pub, { bodyText: '已发正文' }) : postId === draft.postId ? sourceOf(draft, { bodyText: '在编正文' }) : null,
+      listRuntime: async () => {
+        if (pending) await waitGate
+        return { state: 'available', orders: [] }
+      },
+      candidateBoard: async (input) => {
+        if (pending) await waitGate
+        const pool = input?.pool ?? 'material'
+        const items = pool === 'material' ? materialNow : viewRows
+        return {
+          state: 'available',
+          board: {
+            pools: {
+              material: { items: pool === 'material' ? items : [], counts: { writable: (pool === 'material' ? items : []).length, total: (pool === 'material' ? items : []).length } },
+              view: { items: pool === 'view' ? items : [], counts: { writable: (pool === 'view' ? items : []).length, total: (pool === 'view' ? items : []).length } }
+            },
+            gateStrip: [], recentDecision: null
+          }
+        }
+      },
+      candidateDetail: async (id) => ({ state: 'available', candidate: { ...(materialNow.find((row) => row.id === id) ?? cand(id)), decisions: [], recentDecision: null, scoreFresh: false, score: undefined } }),
+      postGenerationCandidate: async () => ({ ok: true, code: 'started' }),
+      listWorkLogs: async () => {
+        if (pending) await waitGate
+        return { state: 'available', items: [workItem] }
+      }
+    }
+    const el = renderPage(client)
+    await settle()
+    expect(el.querySelectorAll('#matPool .cand')).toHaveLength(2)
+    expect(el.querySelector('#workLogPanel .worklog-row')).not.toBeNull()
+    act(() => { (el.querySelector('#matPool .cand[data-i="0"]') as HTMLButtonElement).click() })
+    await settle()
+    expect(el.querySelector('#detail .cand-detail')).not.toBeNull()
+
+    pending = true
+    const card = el.querySelector<HTMLButtonElement>('#matPool .cand[data-i="0"]')!
+    act(() => { card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 60 })) })
+    const menuItem = document.querySelector<HTMLElement>('[data-context-menu] [role="menuitem"]')
+    act(() => { menuItem?.click() })
+    await act(async () => { await Promise.resolve() })
+    await settle()
+
+    // 刷新在途：所有面板保持已有内容，不出现加载态、不清空选中/详情。
+    expect(el.querySelectorAll('.loading-state')).toHaveLength(0)
+    expect(el.querySelectorAll('.top .loading-spinner')).toHaveLength(0)
+    expect(el.querySelectorAll('#matPool .cand')).toHaveLength(2)
+    expect(el.querySelector('#matPool .cand[data-i="0"]')?.getAttribute('aria-pressed')).toBe('true')
+    expect(el.querySelector('#detail .cand-detail')).not.toBeNull()
+    expect(el.querySelector('#workLogPanel .worklog-row')).not.toBeNull()
+    expect(el.querySelector('#writingGrid .hot-card')).not.toBeNull()
+    expect(el.querySelector('#pubList .news-item')).not.toBeNull()
+
+    // 新数据到达：原地更新（起单后所选候选离池，选中落回默认最新已发），全程不经过 loading。
+    materialNow = [cand('cand-other')]
+    gate?.()
+    await settle()
+    expect(el.querySelectorAll('#matPool .cand')).toHaveLength(1)
+    expect(el.querySelector('#detail .cand-detail')).toBeNull()
+    expect(el.querySelector('#detail .detail-head h3')?.textContent ?? el.querySelector('#detail h3')?.textContent ?? '').toContain('已发标题')
+    expect(el.querySelectorAll('.loading-state')).toHaveLength(0)
+  })
+
+  it('生成期间事件连续到来：200ms 合并只静默重读一次，期间不闪 loading、已有数据保留', async () => {
+    let emit: (() => void) | undefined
+    let calls = 0
+    let gate: (() => void) | undefined
+    let pending = false
+    const waitGate = new Promise<void>((resolve) => { gate = resolve })
+    const base = candidateClient({
+      rows: [publishedA],
+      board: async () => boardOf([cand('cand-live')])
+    })
+    const client: NewsroomReadClient = {
+      ...base.client,
+      listBoard: async () => {
+        calls += 1
+        if (pending) await waitGate
+        return { state: 'available', rows: [publishedA], counts: { drafting: 0, published: 1 } }
+      },
+      listRuntime: async () => {
+        if (pending) await waitGate
+        return { state: 'available', orders: [] }
+      },
+      subscribeEvents: (handler) => { emit = handler; return () => { emit = undefined } }
+    }
+    const el = renderPage(client)
+    await settle()
+    const callsBefore = calls
+    pending = true
+    act(() => { emit?.(); emit?.(); emit?.() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(calls).toBe(callsBefore + 1)
+    expect(el.querySelectorAll('.loading-state')).toHaveLength(0)
+    expect(el.querySelectorAll('.top .loading-spinner')).toHaveLength(0)
+    expect(el.querySelectorAll('#pubList .news-item')).toHaveLength(1)
+    gate?.()
+    await settle()
+    expect(el.querySelectorAll('#pubList .news-item')).toHaveLength(1)
+  })
+
+  it('错误态点重试才显示加载态，重试成功后恢复真实数据', async () => {
+    let boardCalls = 0
+    let gate: (() => void) | undefined
+    const waitGate = new Promise<void>((resolve) => { gate = resolve })
+    const client: NewsroomReadClient = {
+      listBoard: async () => {
+        boardCalls += 1
+        if (boardCalls === 1) return { state: 'unavailable', reasonCode: 'post-board-list-unavailable' }
+        await waitGate
+        return { state: 'available', rows: [publishedA], counts: { drafting: 0, published: 1 } }
+      },
+      postDetail: async () => sourceOf(publishedA, { bodyText: '已发正文' }),
+      listRuntime: async () => ({ state: 'available', orders: [] }),
+      candidateBoard: async () => ({
+        state: 'available',
+        board: {
+          pools: {
+            material: { items: [], counts: { writable: 0, total: 0 } },
+            view: { items: [], counts: { writable: 0, total: 0 } }
+          },
+          gateStrip: [], recentDecision: null
+        }
+      })
+    }
+    const el = renderPage(client)
+    await settle()
+    expect(el.querySelectorAll('#writingGrid .state-view[data-state="error"]')).toHaveLength(1)
+    const retry = el.querySelector('#writingGrid .state-view__action') as HTMLButtonElement
+    act(() => { retry.click() })
+    await settle()
+    expect(el.querySelectorAll('#writingGrid .loading-state')).toHaveLength(1)
+    expect(el.querySelectorAll('#pubList .loading-state')).toHaveLength(1)
+    expect(el.querySelectorAll('.top .loading-spinner').length).toBeGreaterThan(0)
+    gate?.()
+    await settle()
+    expect(el.querySelectorAll('#pubList .news-item')).toHaveLength(1)
+    expect(el.querySelectorAll('.loading-state')).toHaveLength(0)
+  })
+
+  it('刷新失败（已有数据）：保留在编/已发/两池/工作记录并显示 stale 行与重试，重试静默成功清提示', async () => {
+    let failBoard = false
+    let failPool = false
+    let failWork = false
+    let emit: (() => void) | undefined
+    const workItem = { seq: 1, workKey: 'postgen:w', occurredAt: '2026-12-25T08:00:00.000Z', actorKey: 'zodiac-snake', status: 'succeeded', title: '已完成一单' }
+    const client: NewsroomReadClient = {
+      listBoard: async () => failBoard
+        ? { state: 'unavailable', reasonCode: 'post-board-list-unavailable' }
+        : { state: 'available', rows: [publishedA], counts: { drafting: 0, published: 1 } },
+      postDetail: async () => sourceOf(publishedA, { bodyText: '已发正文' }),
+      listRuntime: async () => ({ state: 'available', orders: [] }),
+      candidateBoard: async (input) => failPool
+        ? { state: 'unavailable', reasonCode: 'candidate-board-unreadable' }
+        : {
+            state: 'available',
+            board: {
+              pools: {
+                material: { items: input?.pool === 'view' ? [] : [cand('cand-stale')], counts: input?.pool === 'view' ? { writable: 0, total: 0 } : { writable: 1, total: 1 } },
+                view: { items: input?.pool === 'view' ? [cand('view-stale', 'view')] : [cand('view-stale', 'view')], counts: { writable: 1, total: 1 } }
+              },
+              gateStrip: [], recentDecision: null
+            }
+          },
+      candidateDetail: async (id) => ({ state: 'available', candidate: { ...cand(id), decisions: [], recentDecision: null, scoreFresh: false, score: undefined } }),
+      listWorkLogs: async () => failWork
+        ? { state: 'unavailable', reasonCode: 'worklog-unavailable' }
+        : { state: 'available', items: [workItem] },
+      subscribeEvents: (handler) => { emit = handler; return () => { emit = undefined } }
+    }
+    const el = renderPage(client)
+    await settle()
+    expect(el.querySelector('#pubList .news-item')).not.toBeNull()
+    expect(el.querySelector('#workLogPanel .worklog-row')).not.toBeNull()
+    expect(el.querySelectorAll('#matPool .cand')).toHaveLength(1)
+    expect(el.querySelector('#detail h3')?.textContent).toBe('已发标题 A')
+
+    failBoard = true
+    failPool = true
+    failWork = true
+    act(() => { emit?.() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(el.querySelector('#pubList .news-item')).not.toBeNull()
+    expect(el.querySelector('#workLogPanel .worklog-row')).not.toBeNull()
+    expect(el.querySelectorAll('#matPool .cand')).toHaveLength(1)
+    expect(el.querySelector('#writingGrid .state-view[data-state="error"]')).toBeNull()
+    expect(el.querySelector('#pubList .state-view[data-state="error"]')).toBeNull()
+    for (const selector of ['.hot-panel .refresh-stale', '.news-panel .refresh-stale', '.mat-panel .refresh-stale', '.view-panel .refresh-stale', '.worklog .refresh-stale']) {
+      expect(el.querySelector(selector)?.textContent ?? '', selector).toContain('没读到最新，显示的是上一次结果')
+    }
+    expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('发帖库 · 读不到')
+
+    failBoard = false
+    failPool = false
+    failWork = false
+    const retryBoardBtn = el.querySelector('.hot-panel .refresh-stale button') as HTMLButtonElement
+    act(() => { retryBoardBtn.click() })
+    await settle()
+    expect(el.querySelectorAll('.hot-panel .refresh-stale')).toHaveLength(0)
+    expect(el.querySelectorAll('.news-panel .refresh-stale')).toHaveLength(0)
+    const retryWorkBtn = el.querySelector('.worklog .refresh-stale button') as HTMLButtonElement
+    act(() => { retryWorkBtn.click() })
+    await settle()
+    expect(el.querySelector('.worklog .refresh-stale')).toBeNull()
+  })
+
+  it('刷新单飞：在途时新事件只记一次尾随，不并发；回来后最多补一次', async () => {
+    let hold = false
+    let active = 0
+    let maxActive = 0
+    let boardCalls = 0
+    let release: (() => void) | undefined
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    let emit: (() => void) | undefined
+    const enter = async (): Promise<void> => {
+      active += 1
+      maxActive = Math.max(maxActive, active)
+      if (hold) await gate
+      active -= 1
+    }
+    const client: NewsroomReadClient = {
+      listBoard: async () => { boardCalls += 1; await enter(); return { state: 'available', rows: [publishedA], counts: { drafting: 0, published: 1 } } },
+      postDetail: async () => sourceOf(publishedA, { bodyText: '已发正文' }),
+      listRuntime: async () => { await enter(); return { state: 'available', orders: [] } },
+      candidateBoard: async () => { await enter(); return { state: 'available', board: { pools: { material: { items: [], counts: { writable: 0, total: 0 } }, view: { items: [], counts: { writable: 0, total: 0 } } }, gateStrip: [], recentDecision: null } } },
+      listWorkLogs: async () => { await enter(); return { state: 'available', items: [] } },
+      subscribeEvents: (handler) => { emit = handler; return () => { emit = undefined } }
+    }
+    const el = renderPage(client)
+    await settle()
+    expect(boardCalls).toBe(1)
+    maxActive = 0
+    hold = true
+    act(() => { emit?.() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(boardCalls).toBe(2)
+    expect(maxActive).toBeLessThanOrEqual(5)
+    // 在途期间再来事件：只记尾随，不启动第二次并发刷新。
+    act(() => { emit?.() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(boardCalls).toBe(2)
+    // 第一次回来 → 补一次尾随刷新，仍不并发。
+    hold = false
+    release?.()
+    await settle()
+    expect(boardCalls).toBe(3)
+    expect(el.querySelectorAll('.loading-state')).toHaveLength(0)
+  })
+
+  it('右详情只在选中变化或该行数据确实变化时重读，后台刷新不置 loading', async () => {
+    let detailCalls = 0
+    let rows: PostBoardListRow[] = [publishedA]
+    let emit: (() => void) | undefined
+    let gate: (() => void) | undefined
+    let holdDetail = false
+    const waitGate = new Promise<void>((resolve) => { gate = resolve })
+    const client: NewsroomReadClient = {
+      listBoard: async () => ({ state: 'available', rows, counts: { drafting: 0, published: 1 } }),
+      postDetail: async (postId) => {
+        detailCalls += 1
+        if (holdDetail) await waitGate
+        const rowValue = rows.find((entry) => entry.postId === postId) ?? publishedA
+        return sourceOf(rowValue, { bodyText: '已发正文' })
+      },
+      listRuntime: async () => ({ state: 'available', orders: [] }),
+      candidateBoard: async () => ({ state: 'available', board: { pools: { material: { items: [], counts: { writable: 0, total: 0 } }, view: { items: [], counts: { writable: 0, total: 0 } } }, gateStrip: [], recentDecision: null } }),
+      subscribeEvents: (handler) => { emit = handler; return () => { emit = undefined } }
+    }
+    const el = renderPage(client)
+    await settle()
+    expect(detailCalls).toBe(1)
+    // 事件刷新但 board 数据未变：不重读详情、不置 loading。
+    act(() => { emit?.() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(detailCalls).toBe(1)
+    expect(el.querySelectorAll('.loading-state')).toHaveLength(0)
+
+    // 选中行数据变化（updatedAt/title 变）：后台重读但保持旧内容不置 loading。
+    rows = [{ ...publishedA, title: '新标题', updatedAt: '2026-12-25T09:00:00.000Z' }]
+    holdDetail = true
+    act(() => { emit?.() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(detailCalls).toBe(2)
+    expect(el.querySelectorAll('.loading-state')).toHaveLength(0)
+    expect(el.querySelector('#detail h3')?.textContent).toBe('已发标题 A')
+    holdDetail = false
+    gate?.()
+    await settle()
+    expect(el.querySelector('#detail h3')?.textContent).toBe('新标题')
+  })
+
+  it('右详情后台重读失败保留旧内容并显示 stale 行，重试静默成功后清提示', async () => {
+    let failDetail = false
+    let rows: PostBoardListRow[] = [publishedA]
+    let emit: (() => void) | undefined
+    const client: NewsroomReadClient = {
+      listBoard: async () => ({ state: 'available', rows, counts: { drafting: 0, published: 1 } }),
+      postDetail: async (postId) => {
+        if (failDetail) throw new Error('detail down')
+        const rowValue = rows.find((entry) => entry.postId === postId) ?? publishedA
+        return sourceOf(rowValue, { bodyText: '已发正文' })
+      },
+      listRuntime: async () => ({ state: 'available', orders: [] }),
+      candidateBoard: async () => ({ state: 'available', board: { pools: { material: { items: [], counts: { writable: 0, total: 0 } }, view: { items: [], counts: { writable: 0, total: 0 } } }, gateStrip: [], recentDecision: null } }),
+      subscribeEvents: (handler) => { emit = handler; return () => { emit = undefined } }
+    }
+    const el = renderPage(client)
+    await settle()
+    expect(el.querySelector('#detail h3')?.textContent).toBe('已发标题 A')
+    rows = [{ ...publishedA, title: '新标题', updatedAt: '2026-12-25T09:30:00.000Z' }]
+    failDetail = true
+    act(() => { emit?.() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(el.querySelector('#detail h3')?.textContent).toBe('已发标题 A')
+    expect(el.querySelector('#detail .refresh-stale')?.textContent ?? '').toContain('没读到最新，显示的是上一次结果')
+    expect(el.querySelector('#detail .loading-state')).toBeNull()
+
+    failDetail = false
+    act(() => { (el.querySelector('#detail .refresh-stale button') as HTMLButtonElement | null)?.click() })
+    await settle()
+    expect(el.querySelector('#detail h3')?.textContent).toBe('新标题')
+    expect(el.querySelector('#detail .refresh-stale')).toBeNull()
+  })
 })
+
 
 describe('巳蛇 · 最近工作记录面板（真实 agentHall 数据）', () => {
   const screen = (client: NewsroomReadClient) => createElement(ShellTimeZoneProvider, {

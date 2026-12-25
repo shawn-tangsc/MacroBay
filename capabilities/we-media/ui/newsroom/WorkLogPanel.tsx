@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 
 import { LoadingState } from '@platform/ui/components/loading'
+import { RefreshStaleLine } from './RefreshStaleLine'
 import { StateView } from '@platform/ui/components/state'
 
 import { newsroomKey, type NewsroomResolveText, type NewsroomWorkLogState } from './newsroomModel'
@@ -29,6 +30,9 @@ export function WorkLogPanel(props: WorkLogPanelProps): ReactElement {
       <div className="worklog-h">
         <h2 className="worklog-t">{t(newsroomKey('worklog.title'))}</h2>
       </div>
+      {state.state === 'ready' && state.refreshStale === true
+        ? <RefreshStaleLine resolveText={t} onRetry={onRetry} />
+        : null}
       <div className="worklog-list" id="workLogBody">
         {state.state === 'loading' ? (
           <LoadingState label={t(newsroomKey('worklog.loading'))} size="sm" />

@@ -17,6 +17,9 @@ export const newsroomText = {
       retry: '重试',
       retryRun: '重试读取运行状态'
     },
+    refresh: {
+      stale: '没读到最新，显示的是上一次结果'
+    },
     candMenu: {
       aria: '候选操作',
       generate: '生成帖子',
@@ -292,6 +295,9 @@ export const newsroomText = {
     action: {
       retry: 'Retry',
       retryRun: 'Retry reading run status'
+    },
+    refresh: {
+      stale: "Couldn't refresh — showing the last result"
     },
     candMenu: {
       aria: 'Candidate actions',

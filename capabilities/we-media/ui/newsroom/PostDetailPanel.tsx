@@ -6,6 +6,7 @@ import { Info } from 'lucide-react'
 import type { WorkLogDetail } from '@platform/agent-hall'
 import { Drawer } from '@platform/ui/components/drawer'
 import { LoadingState } from '@platform/ui/components/loading'
+import { RefreshStaleLine } from './RefreshStaleLine'
 import { StateView } from '@platform/ui/components/state'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
@@ -189,6 +190,7 @@ export function PostDetailPanel(props: PostDetailPanelProps): ReactElement {
   return (
     <>
       <div className="detail-body">
+        {view.refreshStale === true ? <RefreshStaleLine resolveText={t} onRetry={onRetry} /> : null}
         <div className="detail-head">
           <div className="kicker">{t(newsroomKey(drafting ? 'detail.kickerWriting' : 'detail.kickerPublished'))}</div>
           {hasRecord ? (

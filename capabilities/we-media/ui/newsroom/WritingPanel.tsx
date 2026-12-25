@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 
 import { LoadingState } from '@platform/ui/components/loading'
+import { RefreshStaleLine } from './RefreshStaleLine'
 import { StateView } from '@platform/ui/components/state'
 
 import {
@@ -38,6 +39,9 @@ export function WritingPanel(props: WritingPanelProps): ReactElement {
         <h2>{t(newsroomKey('writing.title'))} <span>{t(newsroomKey('writing.sub'))}</span></h2>
         <div className="meta">{meta}</div>
       </div>
+      {state.state === 'ready' && state.refreshStale === true
+        ? <RefreshStaleLine resolveText={t} onRetry={onRetry} />
+        : null}
       <div className="hot-grid" id="writingGrid">
         {state.state === 'loading' ? (
           <LoadingState label={t(newsroomKey('loading'))} size="sm" />

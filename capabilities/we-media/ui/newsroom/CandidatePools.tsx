@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Mous
 
 import { ContextMenu, type MenuAnchor } from '@platform/ui/components/menu'
 import { LoadingState } from '@platform/ui/components/loading'
+import { RefreshStaleLine } from './RefreshStaleLine'
 import { StateView } from '@platform/ui/components/state'
 import { useToast } from '@platform/ui/components/toast'
 
@@ -149,6 +150,9 @@ function Panel(props: Readonly<{
         <h2>{title} <span>{sub}</span></h2>
         <div className="meta">{meta}</div>
       </div>
+      {state.state === 'real' && state.refreshStale === true
+        ? <RefreshStaleLine resolveText={t} onRetry={() => { onRetry(pool) }} />
+        : null}
       <div className="cand-list" id={isMaterial ? 'matPool' : 'viewPool'}>
         {state.state === 'loading' ? (
           <LoadingState label={t(newsroomKey('loading'))} size="sm" />
