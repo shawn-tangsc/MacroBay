@@ -341,7 +341,7 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
 
     getPost(postId, version) {
       const post = database.prepare(
-        'select id, state, current_version, origin_ref, audience_text, group_name, group_fallback, updated_at from publish_post where id = ?'
+        'select id, state, current_version, origin_kind, origin_ref, audience_text, group_name, group_fallback, updated_at from publish_post where id = ?'
       ).get(postId) as Record<string, unknown> | undefined
       if (post === undefined) return null
       const wanted = version ?? Number(post.current_version)
@@ -367,6 +367,9 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
         boardState,
         currentVersion: Number(post.current_version),
         originRef: post.origin_ref === null ? undefined : String(post.origin_ref),
+        ...(post.origin_kind === 'candidate' && post.origin_ref !== null && post.origin_ref !== undefined && String(post.origin_ref) !== ''
+          ? { primaryCandidateId: String(post.origin_ref) }
+          : {}),
         audienceText: post.audience_text === null ? undefined : String(post.audience_text),
         version: Object.freeze({
           version: Number(row.version),

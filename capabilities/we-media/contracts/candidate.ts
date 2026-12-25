@@ -44,7 +44,7 @@ export type CandidateScoreDims = Readonly<{
   writable: number
 }>
 
-export type CandidateScoreOrigin = 'gate' | 'backfill'
+export type CandidateScoreOrigin = 'gate' | 'backfill' | 'recheck'
 
 /** §9.17 时效声明：released-actual＝已公布数据实际值（公布时刻起 3 小时硬上限）；standard＝其它。 */
 export const CANDIDATE_TIMELINESS_KINDS = ['released-actual', 'standard'] as const

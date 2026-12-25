@@ -369,7 +369,11 @@ export function readCandidateDetail(
         source: current.dims.source,
         writable: current.dims.writable,
         scoredAt: Number(raw.scored_at ?? 0),
-        origin: (raw.score_origin === 'backfill' ? 'backfill' : 'gate') as CandidateScoreOrigin,
+        origin: (raw.score_origin === 'backfill'
+          ? 'backfill'
+          : raw.score_origin === 'recheck'
+            ? 'recheck'
+            : 'gate') as CandidateScoreOrigin,
         timingBase: current.timingBase,
         timingUntil: current.timingUntil,
         timingState: current.timingState

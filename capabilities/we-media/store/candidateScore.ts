@@ -1,7 +1,8 @@
 import type { CandidateScoreDims, CandidateTimingState } from '../contracts/candidate'
 import type { PostCandidateSourceHotTopicBoard } from '../contracts/candidateSourcePort'
 
-export const CANDIDATE_SCORE_VERSION = 1
+/** §9.19 评分口径代：口径收紧后旧版本分不算 fresh。 */
+export const CANDIDATE_SCORE_VERSION = 2
 
 const DIM_MAX: Readonly<Record<keyof CandidateScoreDims, number>> = Object.freeze({
   audience: 5,
@@ -11,6 +12,9 @@ const DIM_MAX: Readonly<Record<keyof CandidateScoreDims, number>> = Object.freez
   source: 3,
   writable: 3
 })
+
+/** 各维满档（界面「档位 / 满档」的唯一来源，不另抄）。 */
+export const CANDIDATE_SCORE_DIM_MAX = DIM_MAX
 
 export type ScoreDimsValidation =
   | Readonly<{ ok: true; dims: CandidateScoreDims }>
@@ -58,8 +62,10 @@ export function isScoreFresh(row: Readonly<{
   score_total?: unknown
   score_content_hash?: unknown
   content_hash?: unknown
+  score_version?: unknown
 }>): boolean {
   return typeof row.score_total === 'number'
+    && row.score_version === CANDIDATE_SCORE_VERSION
     && typeof row.score_content_hash === 'string'
     && row.score_content_hash !== ''
     && typeof row.content_hash === 'string'
@@ -109,6 +115,7 @@ export type CurrentScoreRow = Readonly<{
   content_hash?: unknown
   score_total?: unknown
   score_content_hash?: unknown
+  score_version?: unknown
   score_audience?: unknown
   score_hook?: unknown
   score_wallet?: unknown

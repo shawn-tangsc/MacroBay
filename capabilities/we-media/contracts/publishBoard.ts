@@ -128,6 +128,8 @@ export type PublishPostSummary = Readonly<{
 }>
 
 export type PublishPostView = PublishPostSummary & Readonly<{
+  /** 该单主内容候选 id（仅候选起单 originKind='candidate' 时给出；频道直起/旧单没有）。 */
+  primaryCandidateId?: string
   /** 最近更新时间（ms，additive，S1 详情读口用）；旧调用方可不读。 */
   updatedAt?: number
   /** 当前版本正文的 Unicode 码点字数（服务侧算一次，必带；界面不自己算）。 */

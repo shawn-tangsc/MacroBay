@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 
 import { LoadingState } from '@platform/ui/components/loading'
+import { CandidateScoreBasis, gateReasonOf } from './CandidateScoreBasis'
 import { RefreshStaleLine } from './RefreshStaleLine'
 import { StateView } from '@platform/ui/components/state'
 
@@ -108,7 +109,8 @@ export function CandidateDetailRealBody(props: CandidateDetailRealBodyProps): Re
   const stateLabel = using ? t(newsroomKey('pool.stateUsing')) : rejected ? poolReadNoText(t) : poolStateText(pool, t)
   const life = lifeOf(candidate.validityState)
   const sourceValue = sourceTextOf(candidate, t)
-  const reason = candidate.recentDecision?.reason ?? candidate.statusReason ?? candidate.validityReason
+  const reason = gateReasonOf(candidate)
+  const hasFreshScore = candidate.score !== undefined
   const judgedAt = candidate.judgedAt === undefined
     ? t(newsroomKey('dash'))
     : time.instant(isoOf(candidate.judgedAt))
@@ -189,6 +191,7 @@ export function CandidateDetailRealBody(props: CandidateDetailRealBodyProps): Re
               <span className="v">{t(newsroomKey(rejected ? 'pool.detail.statusRejected' : 'pool.detail.statusStored'))}</span>
             </div>
           </div>
+          <CandidateScoreBasis candidate={candidate} resolveText={t} time={time} showUnrated />
           <div className="cd-intake">
             <h4>{t(newsroomKey('pool.detail.intakeTitle'))}</h4>
             <Flow rejected={rejected} resolveText={t} />
@@ -215,10 +218,12 @@ export function CandidateDetailRealBody(props: CandidateDetailRealBodyProps): Re
                 <span className="k">{t(newsroomKey('pool.intake.judgedAt'))}</span>
                 <span className="v">{judgedAt}</span>
               </div>
-              <div className="cd-kv">
-                <span className="k">{t(newsroomKey('pool.intake.reason'))}</span>
-                <span className={`v${reason === undefined ? ' none' : ''}`}>{reason ?? t(newsroomKey('pool.unrecordedReason'))}</span>
-              </div>
+              {hasFreshScore ? null : (
+                <div className="cd-kv">
+                  <span className="k">{t(newsroomKey('pool.intake.reason'))}</span>
+                  <span className={`v${reason === undefined ? ' none' : ''}`}>{reason ?? t(newsroomKey('pool.unrecordedReason'))}</span>
+                </div>
+              )}
             </div>
           </div>
           <div className="section">

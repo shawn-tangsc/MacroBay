@@ -199,7 +199,7 @@ describe('§A82 候选池两池按新鲜总分倒序（PRD v38）', () => {
     ),
     score_audience: dims.audience, score_hook: dims.hook, score_wallet: dims.wallet,
     score_timing: dims.timing, score_source: dims.source, score_writable: dims.writable,
-    score_content_hash: 'hash-1',
+    score_content_hash: 'hash-1', score_version: 2,
     ...extra
   })
 
@@ -272,7 +272,7 @@ describe('§9.16 读口当前分：列表/详情/按钮同一来源', () => {
     ),
     score_audience: dims.audience, score_hook: dims.hook, score_wallet: dims.wallet,
     score_timing: dims.timing, score_source: dims.source, score_writable: dims.writable,
-    score_content_hash: 'hash-1', ...extra
+    score_content_hash: 'hash-1', score_version: 2, ...extra
   })
   const hotBoard = (items: readonly string[]) => ({
     state: 'available' as const, capturedAt: '2026-12-25T00:00:00.000Z', stale: false,
@@ -327,6 +327,17 @@ describe('§9.16 读口当前分：列表/详情/按钮同一来源', () => {
     ].filter((row): row is NonNullable<typeof row> => row !== undefined)
     const best = [...firstScored].sort((a, b) => (b.score ?? -1) - (a.score ?? -1))[0]
     expect(auto[0]!.id).toBe(best?.id)
+  })
+
+  it('§9.19 评分来源读口映射 recheck 为「重评」而不是 gate/backfill；旧版本分不给 score', () => {
+    const { database, store } = seeded()
+    insertCandidate(database, scored('c-recheck', MAX, { score_origin: 'recheck' }))
+    insertCandidate(database, scored('c-old-version', MAX, { score_version: 1 }))
+    expect(store.candidateDetail('c-recheck')).toMatchObject({
+      scoreFresh: true, score: { origin: 'recheck', total: 100 }
+    })
+    expect(store.candidateDetail('c-old-version')).toMatchObject({ scoreFresh: false })
+    expect(store.candidateDetail('c-old-version')?.score).toBeUndefined()
   })
 })
 

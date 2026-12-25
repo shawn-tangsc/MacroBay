@@ -188,6 +188,21 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     expect(tool).toContain('不按普通规则放行')
   })
 
+  it('§9.19 评分口径收紧：受众按真实读者规模、小币公告上限、爆点/钱包附加条件与横向比较', () => {
+    const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
+    for (const phrase of [
+      '按真实读者规模',
+      '交易所对少数小币的公告',
+      '受众最多 2、通常 1，不得给 4',
+      '影响面广（受众 ≥3）',
+      '有相当人群（受众 ≥3）',
+      '拉开差距与横向比较',
+      '不允许「都写 3/4」的默认高档',
+      '交易所小币公告（受众 1–2，爆点 ≤2'
+    ]) expect(gate).toContain(phrase)
+    expect(gate).not.toContain('满分 100：**受众面 25**（5 美股/全球宏观/大类资产、4 跨圈、3 币圈主流、2 单一币种/协议/板块、1 小众、0 无关）')
+  })
+
   it('三个单人 wake 入口只经平台 wakeDshBotByName，不自己造 send/new-part（fresh-part 收口归平台）', () => {
     for (const path of [
       '../candidates/candidateGateJob.ts',

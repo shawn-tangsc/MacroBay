@@ -41,7 +41,13 @@ export function NewsroomScreen(props: NewsroomScreenProps): ReactElement {
           paused={!reads.active}
           {...(topBarAs === undefined ? {} : { as: topBarAs })}
         />
-        <NewsroomBody reads={reads} resolveText={resolveText} time={time} {...(client.postGenDetail === undefined ? {} : { postGenDetail: client.postGenDetail })} />
+        <NewsroomBody
+          reads={reads}
+          resolveText={resolveText}
+          time={time}
+          {...(client.postGenDetail === undefined ? {} : { postGenDetail: client.postGenDetail })}
+          {...(client.candidateDetail === undefined ? {} : { candidateClient: { detail: client.candidateDetail } })}
+        />
       </div>
     </div>
   )

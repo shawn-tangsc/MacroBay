@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import type { CandidatePool, CandidateReadContext } from '../contracts/candidate'
 import { compareScoredCandidates } from './candidateOrder'
-import { currentScoreOf } from './candidateScore'
+import { CANDIDATE_SCORE_VERSION, currentScoreOf } from './candidateScore'
 
 export type AutoPickCandidate = Readonly<{
   id: string
@@ -30,7 +30,7 @@ export function selectAutoPickCandidates(
   context?: CandidateReadContext
 ): readonly AutoPickCandidate[] {
   const rows = database.prepare(
-    `select id, pool, source_ref, entered_at, content_hash, score_content_hash,
+    `select id, pool, source_ref, entered_at, content_hash, score_content_hash, score_version,
             score_total, score_audience, score_hook, score_wallet, score_timing,
             score_timing_until, score_source, score_writable, valid_until
        from we_media_candidate
@@ -38,7 +38,7 @@ export function selectAutoPickCandidates(
         and (valid_until is null or valid_until > ?)
         and (length(trim(text)) > 0 or (url is not null and trim(url) <> ''))
         and score_total is not null and score_content_hash is not null
-        and score_content_hash = content_hash
+        and score_content_hash = content_hash and score_version = ${CANDIDATE_SCORE_VERSION}
       `
   ).all(nowMs) as ReadonlyArray<Record<string, unknown>>
   const prepared = rows.flatMap((raw) => {

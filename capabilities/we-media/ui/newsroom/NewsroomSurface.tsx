@@ -62,7 +62,12 @@ export function NewsroomSurface(props: NewsroomSurfaceProps): ReactElement {
         onClose={onClose}
         {...(returnFocusTo === undefined ? {} : { returnFocusTo })}
       >
-        <NewsroomBody reads={reads} resolveText={resolveText} time={time} />
+        <NewsroomBody
+          reads={reads}
+          resolveText={resolveText}
+          time={time}
+          {...(client.candidateDetail === undefined ? {} : { candidateClient: { detail: client.candidateDetail } })}
+        />
       </SideDrawer>
     </div>
   )

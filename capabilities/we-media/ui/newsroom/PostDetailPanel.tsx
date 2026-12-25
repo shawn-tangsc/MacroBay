@@ -12,7 +12,10 @@ import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import { PostGenerationDetailContent } from '../postGenerationDetail/PostGenerationDetailContent'
 import { POST_GEN_DETAIL_COPY_KEYS } from '../postGenerationDetail/postGenerationDetailCopyKeys'
+import { createCandidateClient } from '../read/candidateClient'
 import { createPostGenDetailClient, type PostGenDetailClient } from '../read/postGenDetailClient'
+import type { CandidateDetail, CandidateDetailResult } from '../../contracts/candidate'
+import { CandidateScoreBasis } from './CandidateScoreBasis'
 import {
   newsroomKey,
   showGroupName,
@@ -31,6 +34,8 @@ export type PostDetailPanelProps = Readonly<{
   detailClient?: PostGenDetailClient
   /** 仅 Newsroom 页面/抽屉宿主传 true；殿 TaskDetailDrawer 内的同一组件不传（禁止抽屉叠抽屉）。 */
   detailsEntry?: boolean
+  /** 评分依据读口（按该单主内容候选 id）；用例可注入，不传走候选读口 IPC。 */
+  candidateClient?: Readonly<{ detail: (id: string) => Promise<CandidateDetailResult> }>
 }>
 
 type DrawerState =
@@ -71,14 +76,17 @@ function chipsOf(t: NewsroomResolveText, time: NewsroomTime, post: NewsroomPostD
  * 页面第三列套 `.panel.detail`；殿 `postgen` 内容槽直接复用它。
  */
 export function PostDetailPanel(props: PostDetailPanelProps): ReactElement {
-  const { view, onRetry, resolveText: t, time, detailClient: injectedClient, detailsEntry = false } = props
+  const { view, onRetry, resolveText: t, time, detailClient: injectedClient, detailsEntry = false, candidateClient: injectedCandidateClient } = props
   const detailClient = useMemo(() => injectedClient ?? createPostGenDetailClient(), [injectedClient])
+  const candidateClient = useMemo(() => injectedCandidateClient ?? createCandidateClient(), [injectedCandidateClient])
   const language = useShellLanguage()
   const post = view.state === 'post' ? view.post : undefined
   const postId = post?.id
+  const primaryCandidateId = post?.primaryCandidateId
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [drawerReload, setDrawerReload] = useState(0)
   const [drawer, setDrawer] = useState<DrawerState>({ state: 'loading' })
+  const [candidateBasis, setCandidateBasis] = useState<CandidateDetail | undefined>(undefined)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const wasOpenRef = useRef(false)
   const hasRecord = detailsEntry && postId !== undefined && postId.startsWith('postgen:')
@@ -121,6 +129,20 @@ export function PostDetailPanel(props: PostDetailPanelProps): ReactElement {
     void load().catch(() => { if (alive) setDrawer({ state: 'error' }) })
     return () => { alive = false }
   }, [drawerOpen, drawerReload, postId, language, detailClient])
+
+  useEffect(() => {
+    if (primaryCandidateId === undefined) {
+      setCandidateBasis(undefined)
+      return undefined
+    }
+    let alive = true
+    setCandidateBasis(undefined)
+    Promise.resolve().then(() => candidateClient.detail(primaryCandidateId)).then((read) => {
+      if (!alive) return
+      setCandidateBasis(read.state === 'available' && read.candidate !== null ? read.candidate : undefined)
+    }).catch(() => { if (alive) setCandidateBasis(undefined) })
+    return () => { alive = false }
+  }, [primaryCandidateId, candidateClient])
 
   const drawerResolveText = useCallback((key: string, params?: Readonly<Record<string, string | number>>): string => {
     if (drawer.state !== 'ready') return ''
@@ -217,6 +239,9 @@ export function PostDetailPanel(props: PostDetailPanelProps): ReactElement {
           <h4>{t(newsroomKey('detail.sectionWriter'))}</h4>
           <p className="muted">{writerTextOf(postView, t)}</p>
         </div>
+        {candidateBasis === undefined ? null : (
+          <CandidateScoreBasis candidate={candidateBasis} resolveText={t} time={time} />
+        )}
       </div>
       {hasRecord && postId !== undefined ? (
         <Drawer

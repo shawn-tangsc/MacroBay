@@ -165,7 +165,26 @@ export const newsroomText = {
       stateView: '待巳蛇选',
       stateUsing: '正在使用',
       stateReadNo: '初读不写',
-      score: { tag: '{n} 分', unrated: '未评分' },
+      score: {
+        tag: '{n} 分',
+        unrated: '未评分',
+        basisTitle: '评分依据',
+        totalLabel: '总分',
+        originLabel: '评分来源',
+        origin: { gate: '初评', backfill: '补评', recheck: '重评' },
+        scoredAtLabel: '评分时间',
+        dim: {
+          audience: '受众面',
+          hook: '爆点强度',
+          wallet: '钱包相关',
+          timing: '时效与势能',
+          source: '来源硬度',
+          writable: '可写度'
+        },
+        timingFolded: '时效与势能当前为 0',
+        timingReason: { windowExpired: '时效窗口已到期', offBoard: '热点已掉榜' },
+        reasonLabel: '初评理由'
+      },
       sourceLabel: '来源',
       sourceNone: '来源未记录',
       noMaterial: '素 {n}',
@@ -187,7 +206,7 @@ export const newsroomText = {
         firstReaderLabel: '初读者',
         firstReaderValue: '巳蛇 · 编辑部主任',
         judgedAt: '初读时刻',
-        reason: '理由'
+        reason: '初评理由'
       },
       write: { yes: '可写', no: '不写' },
       validity: {
@@ -448,7 +467,26 @@ export const newsroomText = {
       stateView: "Awaiting Snake's pick",
       stateUsing: 'In use',
       stateReadNo: 'Not writing',
-      score: { tag: '{n} pts', unrated: 'Not scored' },
+      score: {
+        tag: '{n} pts',
+        unrated: 'Not scored',
+        basisTitle: 'Scoring basis',
+        totalLabel: 'Total',
+        originLabel: 'Score source',
+        origin: { gate: 'Initial review', backfill: 'Backfill', recheck: 'Re-review' },
+        scoredAtLabel: 'Scored at',
+        dim: {
+          audience: 'Audience',
+          hook: 'Hook strength',
+          wallet: 'Wallet relevance',
+          timing: 'Timing & momentum',
+          source: 'Source strength',
+          writable: 'Writability'
+        },
+        timingFolded: 'Timing & momentum is currently 0',
+        timingReason: { windowExpired: 'Timing window expired', offBoard: 'No longer on the hot list' },
+        reasonLabel: 'Initial review reason'
+      },
       sourceLabel: 'Source',
       sourceNone: 'Source not recorded',
       noMaterial: 'M {n}',
@@ -470,7 +508,7 @@ export const newsroomText = {
         firstReaderLabel: 'First reader',
         firstReaderValue: 'Snake · Editor-in-Chief',
         judgedAt: 'First read at',
-        reason: 'Reason'
+        reason: 'Initial review reason'
       },
       write: { yes: 'Writable', no: 'Do not write' },
       validity: {

@@ -115,6 +115,8 @@ export type NewsroomWorkLogState =
 /** 单帖详情的视图（服务侧已映射写手名/算好字数/给 ISO 时刻）。 */
 export type NewsroomPostDetail = Readonly<{
   id: string
+  /** 主内容候选 id（候选起单才有）；无关联/旧单不显示评分依据。 */
+  primaryCandidateId?: string
   boardState: 'drafting' | 'published'
   title: string
   bodyText: string
@@ -144,6 +146,7 @@ export function postDetailFromSource(source: PostRunSource, fallbackUpdatedAt = 
   const writerName = writerDisplayName(post.version.writer)
   return {
     id: post.postId,
+    ...(post.primaryCandidateId === undefined ? {} : { primaryCandidateId: post.primaryCandidateId }),
     boardState,
     title: post.version.title,
     bodyText,

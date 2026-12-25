@@ -51,7 +51,8 @@ export type ScoreBatchResult =
 const UNSCORED_WHERE = `
   status = 'pooled' and can_write = 'writable' and (valid_until is null or valid_until > ?)
   and (length(trim(text)) > 0 or (url is not null and trim(url) <> ''))
-  and (score_total is null or score_content_hash is null or score_content_hash != content_hash)
+  and (score_total is null or score_content_hash is null or score_content_hash != content_hash
+       or score_version is null or score_version != ${CANDIDATE_SCORE_VERSION})
 `
 
 export function pendingScoreCandidates(
@@ -199,11 +200,12 @@ export function scoreCandidatesByBatch(
     const rows: Array<Readonly<{ item: ScoreBatchCandidate; dims: CandidateScoreDims; timingUntil?: number }>> = []
     for (const item of items) {
       const row = database.prepare(
-        `select id, status, can_write, valid_until, content_hash, score_total, score_content_hash
+        `select id, status, can_write, valid_until, content_hash, score_total, score_content_hash, score_version
            from we_media_candidate where id = ?`
       ).get(item.candidateId) as Readonly<{
         id: string; status: string; can_write: string; valid_until: number | null
         content_hash: string; score_total: number | null; score_content_hash: string | null
+        score_version: number | null
       }> | undefined
       if (row === undefined || row.status !== 'pooled' || row.can_write !== 'writable'
         || (row.valid_until !== null && row.valid_until <= nowMs)) {
@@ -225,15 +227,20 @@ export function scoreCandidatesByBatch(
       `update we_media_candidate
           set score_total = ?, score_audience = ?, score_hook = ?, score_wallet = ?, score_timing = ?,
               score_timing_until = ?, score_source = ?, score_writable = ?, scored_at = ?, score_content_hash = ?,
-              score_version = ?, score_origin = 'backfill'
+              score_version = ?, score_origin = ?
         where id = ? and status = 'pooled' and can_write = 'writable' and content_hash = ?`
     )
     for (const entry of rows) {
       const dims = entry.dims
+      // 有旧分（同内容、旧版本）而重打写 recheck；从没打过分仍 backfill。
+      const prior = database.prepare('select score_total from we_media_candidate where id = ?')
+        .get(entry.item.candidateId) as Readonly<{ score_total: number | null }> | undefined
+      const origin = prior?.score_total !== null && prior?.score_total !== undefined ? 'recheck' : 'backfill'
       const changed = update.run(
         scoreTotalOf(dims), dims.audience, dims.hook, dims.wallet, dims.timing, entry.timingUntil ?? null,
         dims.source, dims.writable,
-        nowMs, entry.item.contentHash, CANDIDATE_SCORE_VERSION, entry.item.candidateId, entry.item.contentHash
+        nowMs, entry.item.contentHash, CANDIDATE_SCORE_VERSION, origin,
+        entry.item.candidateId, entry.item.contentHash
       )
       if (Number(changed.changes) !== 1) {
         database.exec('rollback')

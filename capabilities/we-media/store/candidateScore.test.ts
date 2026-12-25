@@ -70,7 +70,7 @@ describe('§9.13 候选评分：公式/校验/初评落库/fresh/enrich 清分�
     expect(rowOf(database, id)).toMatchObject({
       score_total: 70, score_audience: 4, score_hook: 2, score_wallet: 2, score_timing: 2,
       score_source: 2, score_writable: 2, score_content_hash: rowOf(database, id).content_hash,
-      score_version: 1, score_origin: 'gate', scored_at: NOW
+      score_version: 2, score_origin: 'gate', scored_at: NOW
     })
     expect(store.candidateDetail(id)).toMatchObject({
       scoreFresh: true,
@@ -134,7 +134,7 @@ describe('§9.13 候选评分：公式/校验/初评落库/fresh/enrich 清分�
   it('enrich：在途 pending_gate 暂不补写（下轮再试）；无会话 pending_gate 改内容并清分，不排队不写 recheck', () => {
     const { database, store, state } = seeded()
     const inflight = claimed(store, 'inflight')
-    database.prepare("update we_media_candidate set score_total = 50, score_content_hash = content_hash where id = ?").run(inflight.id)
+    database.prepare("update we_media_candidate set score_total = 50, score_content_hash = content_hash, score_version = 2 where id = ?").run(inflight.id)
     expect(store.enrichCandidate({ idempotencyKey: 'hot-topic:inflight', text: '新内容' })).toMatchObject({
       ok: false, reason: 'not-enrichable', currentStatus: 'pending_gate', detail: 'gate-in-flight'
     })
@@ -142,7 +142,7 @@ describe('§9.13 候选评分：公式/校验/初评落库/fresh/enrich 清分�
     expect((database.prepare('select count(*) as n from we_media_candidate_decision where candidate_id = ?').get(inflight.id) as { n: number }).n).toBe(1)
 
     const idle = claimed(store, 'idle')
-    database.prepare("update we_media_candidate set gate_session_id = null, score_total = 50, score_content_hash = content_hash where id = ?").run(idle.id)
+    database.prepare("update we_media_candidate set gate_session_id = null, score_total = 50, score_content_hash = content_hash, score_version = 2 where id = ?").run(idle.id)
     state.now = NOW + 2_000
     expect(store.enrichCandidate({ idempotencyKey: 'hot-topic:idle', text: '无会话新内容' })).toEqual({
       ok: true, id: idle.id, updated: true
@@ -184,12 +184,29 @@ describe('§9.13 候选评分：公式/校验/初评落库/fresh/enrich 清分�
     expect(store.candidateDetail('old-1')?.score).toBeUndefined()
     expect(store.candidateBoard().pools.material.items.find((row) => row.id === 'old-1')?.score).toBeUndefined()
   })
+
+  it('§9.19 评分版本旧的分不算 fresh：卡面/详情/排序都不用它，原值保留；加版本后恢复', () => {
+    const { database, store } = seeded()
+    const { id, session } = claimed(store, 'version')
+    expect(store.decideCandidate({
+      candidateId: id, sessionId: session, outcome: 'accept', canWrite: 'writable', validityKind: 'none', score: SCORE
+    })).toEqual({ ok: true, status: 'pooled' })
+    database.prepare('update we_media_candidate set score_version = 1 where id = ?').run(id)
+    expect(store.candidateDetail(id)).toMatchObject({ scoreFresh: false })
+    expect(store.candidateDetail(id)?.score).toBeUndefined()
+    expect(store.candidateBoard().pools.material.items.find((row) => row.id === id)?.score).toBeUndefined()
+    expect(rowOf(database, id)).toMatchObject({ score_total: 70, score_version: 1 })
+    expect(store.pendingScoreCandidates(5, 6_000).map((item) => item.id)).toContain(id)
+    database.prepare('update we_media_candidate set score_version = 2 where id = ?').run(id)
+    expect(store.candidateDetail(id)).toMatchObject({ scoreFresh: true })
+    expect(store.candidateDetail(id)?.score).toMatchObject({ total: 70 })
+  })
 })
 
 
 describe('§9.16 当前分：五维静态 + 时效与势能按当时事实折算', () => {
   const baseRow = (overrides: Readonly<Record<string, unknown>> = {}): Record<string, unknown> => ({
-    content_hash: 'h1', score_content_hash: 'h1', score_total: 70,
+    content_hash: 'h1', score_content_hash: 'h1', score_total: 70, score_version: 2,
     score_audience: 4, score_hook: 2, score_wallet: 2, score_timing: 2, score_source: 2, score_writable: 2,
     score_timing_until: null, valid_until: null, source_ref: 'topic:x',
     ...overrides
