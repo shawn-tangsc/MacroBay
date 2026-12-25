@@ -29,8 +29,13 @@ export const HALL_STREAM_PAGE_SIZE = HALL_STREAM_LIMIT
 export const HALL_STREAM_TEXT_LIMIT = 200
 /** 推送合并窗口（约一帧）：同一窗口内多条 append 只发一次 `{ maxSeq }`。 */
 export const HALL_STREAM_COALESCE_MS = 16
-/** 本地 zsh 日志保留期：最多 24 小时，超过删除。 */
-export const HALL_STREAM_RETENTION_MS = 24 * 60 * 60 * 1000
+/** §9.18 两级保留：业务动作行 7 天/最多 5000 行；例行行（routine）24 小时/最多 500 行。 */
+export const HALL_STREAM_BUSINESS_RETENTION_MS = 7 * 24 * 60 * 60 * 1000
+export const HALL_STREAM_BUSINESS_MAX_LINES = 5000
+export const HALL_STREAM_ROUTINE_RETENTION_MS = 24 * 60 * 60 * 1000
+export const HALL_STREAM_ROUTINE_MAX_LINES = 500
+/** 兼容旧名：例行行保留期（业务行动保留 7 天，见上）。 */
+export const HALL_STREAM_RETENTION_MS = HALL_STREAM_ROUTINE_RETENTION_MS
 /** 应用日志目录下的文件名。 */
 export const HALL_STREAM_LOG_FILE_NAME = 'zodiac-bus.log'
 
@@ -55,6 +60,8 @@ export type HallStreamQuery = Readonly<{
   afterSeq?: number
   /** 页大小，默认/最大 100。 */
   limit?: number
+  /** §9.18 服务端按 actorKey 集合过滤后再分页（角色卡/lead 含小弟）；不传＝全部。 */
+  actorKeys?: readonly string[]
 }>
 
 export type HallStreamPage = Readonly<{
@@ -102,6 +109,7 @@ let filePath: string | undefined
 let log: HallStreamLog | undefined
 let nowFn: () => number = () => Date.now()
 let loadError: Error | undefined
+let writeBlockedLogged = false
 
 function warn(event: string, fields: Record<string, unknown>): void {
   if (log !== undefined) log('warn', event, fields)
@@ -146,6 +154,8 @@ function ensureDirectory(): void {
 
 function rewriteFile(): void {
   if (filePath === undefined) return
+  // 加载失败（文件损坏/不可读）时 fail-closed：不拿内存前缀覆盖原文件，留给明确修复路径。
+  if (loadError !== undefined) return
   try {
     ensureDirectory()
     const content = lines.map((line) => `${JSON.stringify(line)}\n`).join('')
@@ -160,6 +170,13 @@ function rewriteFile(): void {
 
 function appendFile(line: HallLine): void {
   if (filePath === undefined) return
+  if (loadError !== undefined) {
+    if (!writeBlockedLogged) {
+      writeBlockedLogged = true
+      warn('hall-stream-write-blocked', { reason: loadError.message })
+    }
+    return
+  }
   try {
     ensureDirectory()
     appendFileSync(filePath, `${JSON.stringify(line)}\n`, 'utf8')
@@ -202,6 +219,7 @@ function loadFromDisk(): void {
   lines = []
   nextSeq = 1
   loadError = undefined
+  writeBlockedLogged = false
   if (filePath === undefined) return
   let raw: string
   try {
@@ -213,35 +231,51 @@ function loadFromDisk(): void {
     return
   }
   let maxSeq = 0
+  let invalidLine = false
   for (const rawLine of raw.split('\n')) {
     if (rawLine.trim() === '') continue
     let parsed: unknown
     try {
       parsed = JSON.parse(rawLine)
     } catch {
-      loadError = new Error('hall-stream-line-invalid')
-      warn('hall-stream-read-failed', { reason: loadError.message })
-      return
+      invalidLine = true
+      continue
     }
     const line = lineOf(parsed)
     if (line === undefined) {
-      loadError = new Error('hall-stream-line-invalid')
-      warn('hall-stream-read-failed', { reason: loadError.message })
-      return
+      invalidLine = true
+      continue
     }
     maxSeq = Math.max(maxSeq, line.seq)
     lines.push(line)
   }
   nextSeq = maxSeq + 1
+  if (invalidLine) {
+    loadError = new Error('hall-stream-line-invalid')
+    warn('hall-stream-read-failed', { reason: loadError.message })
+    return
+  }
   pruneExpired(nowFn())
 }
 
-function pruneExpired(atMs: number): void {
-  const cutoff = atMs - HALL_STREAM_RETENTION_MS
-  const kept = lines.filter((line) => Date.parse(line.at) >= cutoff)
-  if (kept.length === lines.length) return
+function pruneExpired(atMs: number): boolean {
+  // 损坏/不可读时保持原文件原样（不裁剪、不重写）；读口会抛错，写入侧也禁止追加。
+  if (loadError !== undefined) return false
+  const businessCutoff = atMs - HALL_STREAM_BUSINESS_RETENTION_MS
+  const routineCutoff = atMs - HALL_STREAM_ROUTINE_RETENTION_MS
+  const business = lines.filter((line) => line.routine !== true && Date.parse(line.at) >= businessCutoff)
+  const routine = lines.filter((line) => line.routine === true && Date.parse(line.at) >= routineCutoff)
+  const keptBusiness = business.length > HALL_STREAM_BUSINESS_MAX_LINES
+    ? business.slice(-HALL_STREAM_BUSINESS_MAX_LINES)
+    : business
+  const keptRoutine = routine.length > HALL_STREAM_ROUTINE_MAX_LINES
+    ? routine.slice(-HALL_STREAM_ROUTINE_MAX_LINES)
+    : routine
+  const kept = [...keptBusiness, ...keptRoutine].sort((left, right) => left.seq - right.seq)
+  if (kept.length === lines.length) return false
   lines = kept
   rewriteFile()
+  return true
 }
 
 /** 配置落盘位置（平台装配在启动早期调用一次）；同时加载并裁剪 24h 内已有行。 */
@@ -284,7 +318,8 @@ export function appendHallLine(input: Readonly<{
     ...(input.routine === true ? { routine: true as const } : {})
   })
   lines.push(line)
-  appendFile(line)
+  const prunedAfter = pruneExpired(atMs)
+  if (!prunedAfter) appendFile(line)
   scheduleStreamEvent(line.seq)
   return line
 }
@@ -297,14 +332,26 @@ export function parseHallStreamQuery(payload: unknown): HallStreamQuery | null {
   const before = record.beforeSeq
   const after = record.afterSeq
   const limit = record.limit
+  const rawActorKeys = record.actorKeys
   if (before !== undefined && after !== undefined) return null
   if (before !== undefined && (typeof before !== 'number' || !Number.isInteger(before) || before < 1)) return null
   if (after !== undefined && (typeof after !== 'number' || !Number.isInteger(after) || after < 0)) return null
   if (limit !== undefined && (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > HALL_STREAM_PAGE_SIZE)) return null
+  let actorKeys: readonly string[] | undefined
+  if (rawActorKeys !== undefined) {
+    if (!Array.isArray(rawActorKeys) || rawActorKeys.length === 0) return null
+    const keys: string[] = []
+    for (const key of rawActorKeys) {
+      if (typeof key !== 'string' || key.trim() === '') return null
+      if (!keys.includes(key.trim())) keys.push(key.trim())
+    }
+    actorKeys = Object.freeze(keys)
+  }
   return {
     ...(before === undefined ? {} : { beforeSeq: before }),
     ...(after === undefined ? {} : { afterSeq: after }),
-    ...(limit === undefined ? {} : { limit })
+    ...(limit === undefined ? {} : { limit }),
+    ...(actorKeys === undefined ? {} : { actorKeys })
   }
 }
 
@@ -319,8 +366,11 @@ export function readHallStreamPage(query: HallStreamQuery = {}): HallStreamPage 
   if (loadError !== undefined) throw loadError
   pruneExpired(nowFn())
   const limit = query.limit ?? HALL_STREAM_PAGE_SIZE
+  const actorKeys = query.actorKeys
+  const filterByActor = (list: readonly HallLine[]): readonly HallLine[] =>
+    actorKeys === undefined ? list : list.filter((line) => line.actorKey !== undefined && actorKeys.includes(line.actorKey))
   if (query.afterSeq !== undefined) {
-    const newer = lines.filter((line) => line.seq > query.afterSeq!)
+    const newer = filterByActor(lines.filter((line) => line.seq > query.afterSeq!))
     const page = newer.slice(0, limit)
     const hasMoreAfter = newer.length > limit
     return Object.freeze({
@@ -331,7 +381,7 @@ export function readHallStreamPage(query: HallStreamQuery = {}): HallStreamPage 
       hasMoreAfter
     })
   }
-  const candidates = query.beforeSeq === undefined ? lines : lines.filter((line) => line.seq < query.beforeSeq!)
+  const candidates = filterByActor(query.beforeSeq === undefined ? lines : lines.filter((line) => line.seq < query.beforeSeq!))
   const page = candidates.slice(-limit)
   const hasMoreBefore = candidates.length > limit
   return Object.freeze({
@@ -357,6 +407,7 @@ export function resetHallStreamForTests(): void {
   log = undefined
   nowFn = () => Date.now()
   loadError = undefined
+  writeBlockedLogged = false
   if (flushTimer !== undefined) clearTimeout(flushTimer)
   flushTimer = undefined
 }

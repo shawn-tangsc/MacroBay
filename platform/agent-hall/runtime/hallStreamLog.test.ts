@@ -8,11 +8,15 @@ import { registerAgentHallEventSender, type AgentHallStreamPayload } from './eve
 import {
   HALL_STREAM_COALESCE_MS,
   HALL_STREAM_LIMIT,
+  HALL_STREAM_BUSINESS_MAX_LINES,
+  HALL_STREAM_BUSINESS_RETENTION_MS,
   HALL_STREAM_RETENTION_MS,
+  HALL_STREAM_ROUTINE_MAX_LINES,
   HALL_STREAM_TEXT_LIMIT,
   appendHallLine,
   configureHallStreamLog,
   readHallLines,
+  parseHallStreamQuery,
   readHallStreamPage,
   resetHallStreamForTests,
   sanitizeHallLineText
@@ -98,25 +102,53 @@ describe('zsh 流水（落盘 + 24h 保留）', () => {
     expect(appendHallLine({ text: 'after restart' }).seq).toBe(2)
   })
 
-  it('24h 截止清理：启动/读取时清掉伪造旧行并重写文件', () => {
+  it('两级保留：例行行 24h 清掉，业务行 7 天内保留', () => {
     const path = tempLogPath()
     mkdirSync(join(path, '..'), { recursive: true })
     const now = Date.parse('2026-12-25T12:00:00.000Z')
-    const old = { seq: 1, at: new Date(now - HALL_STREAM_RETENTION_MS - 1000).toISOString(), text: 'old' }
-    const fresh = { seq: 2, at: new Date(now - 60_000).toISOString(), text: 'fresh' }
-    writeFileSync(path, `${JSON.stringify(old)}\n${JSON.stringify(fresh)}\n`, 'utf8')
+    const oldRoutine = { seq: 1, at: new Date(now - HALL_STREAM_RETENTION_MS - 1000).toISOString(), text: 'old-routine', routine: true }
+    const oldBusiness = { seq: 2, at: new Date(now - HALL_STREAM_RETENTION_MS - 1000).toISOString(), text: 'old-business' }
+    const fresh = { seq: 3, at: new Date(now - 60_000).toISOString(), text: 'fresh' }
+    writeFileSync(path, `${JSON.stringify(oldRoutine)}\n${JSON.stringify(oldBusiness)}\n${JSON.stringify(fresh)}\n`, 'utf8')
     configureHallStreamLog({ filePath: path, now: () => now })
-    expect(readHallLines().map((line) => line.text)).toEqual(['fresh'])
+    expect(readHallLines().map((line) => line.text)).toEqual(['old-business', 'fresh'])
     const after = readFileSync(path, 'utf8')
-    expect(after).not.toContain('"old"')
+    expect(after).not.toContain('"old-routine"')
+    expect(after).toContain('"old-business"')
     expect(after).toContain('"fresh"')
   })
 
-  it('写入时也清掉超过 24h 的旧行：文件不无限增长', () => {
+  it('业务行超过 7 天清掉；两级上限：业务 5000 / 例行 500（最旧先删，seq 仍连续）', () => {
+    const path = tempLogPath()
+    mkdirSync(join(path, '..'), { recursive: true })
+    const now = Date.parse('2026-12-25T12:00:00.000Z')
+    const oldBusiness = { seq: 1, at: new Date(now - HALL_STREAM_BUSINESS_RETENTION_MS - 1000).toISOString(), text: 'too-old' }
+    const rows: string[] = [JSON.stringify(oldBusiness)]
+    for (let index = 1; index <= HALL_STREAM_BUSINESS_MAX_LINES + 3; index += 1) {
+      rows.push(JSON.stringify({ seq: index + 1, at: new Date(now - 60_000).toISOString(), text: `b-${index}` }))
+    }
+    for (let index = 1; index <= HALL_STREAM_ROUTINE_MAX_LINES + 3; index += 1) {
+      rows.push(JSON.stringify({ seq: HALL_STREAM_BUSINESS_MAX_LINES + 4 + index, at: new Date(now - 60_000).toISOString(), text: `r-${index}`, routine: true }))
+    }
+    writeFileSync(path, `${rows.join('\n')}\n`, 'utf8')
+    configureHallStreamLog({ filePath: path, now: () => now })
+    const all = readHallStreamPage({ limit: 100 })
+    expect(all.lines.at(-1)?.text).toBe(`r-${HALL_STREAM_ROUTINE_MAX_LINES + 3}`)
+    // 重写后的文件只保留两级上限内行。
+    const kept = readFileSync(path, 'utf8').trim().split('\n')
+    expect(kept).toHaveLength(HALL_STREAM_BUSINESS_MAX_LINES + HALL_STREAM_ROUTINE_MAX_LINES)
+    const keptTexts = kept.map((row) => String((JSON.parse(row) as { text: string }).text))
+    expect(keptTexts).not.toContain('too-old')
+    expect(keptTexts).not.toContain('b-1')
+    expect(keptTexts).not.toContain('r-1')
+    expect(keptTexts).toContain(`b-${HALL_STREAM_BUSINESS_MAX_LINES + 3}`)
+  })
+
+  it('写入时也清掉超期例行行：文件不无限增长', () => {
     const path = tempLogPath()
     mkdirSync(join(path, '..'), { recursive: true })
     let now = Date.parse('2026-12-25T12:00:00.000Z')
-    const old = { seq: 1, at: new Date(now - HALL_STREAM_RETENTION_MS - 1000).toISOString(), text: 'old' }
+    const old = { seq: 1, at: new Date(now - HALL_STREAM_RETENTION_MS - 1000).toISOString(), text: 'old', routine: true }
     writeFileSync(path, `${JSON.stringify(old)}\n`, 'utf8')
     configureHallStreamLog({ filePath: path, now: () => now })
     now += 1000
@@ -148,6 +180,31 @@ describe('zsh 流水（落盘 + 24h 保留）', () => {
     expect(line.text).toBe('still works')
     expect(logs.some((entry) => entry.event === 'hall-stream-write-failed')).toBe(true)
     expect(readHallLines().map((entry) => entry.text)).toEqual(['still works'])
+  })
+
+  it('文件中间夹坏行：读抛错；后续写入不重号、不覆盖原文件（裁剪路径也不动）', () => {
+    const path = tempLogPath()
+    mkdirSync(join(path, '..'), { recursive: true })
+    const now = Date.parse('2026-12-25T12:00:00.000Z')
+    const oldBusiness = {
+      seq: 1, at: new Date(now - HALL_STREAM_BUSINESS_RETENTION_MS - 1000).toISOString(), text: 'old'
+    }
+    const good = { seq: 3, at: new Date(now - 60_000).toISOString(), text: 'good' }
+    const raw = `${JSON.stringify(oldBusiness)}\n{broken\n${JSON.stringify(good)}\n`
+    writeFileSync(path, raw, 'utf8')
+    const logs: Array<{ event: string; fields: Record<string, unknown> }> = []
+    configureHallStreamLog({
+      filePath: path, now: () => now,
+      log: (_level, event, fields) => logs.push({ event, fields })
+    })
+    expect(() => readHallStreamPage()).toThrow()
+    const line = appendHallLine({ text: 'new' })
+    // 坏行之前的旧业务行已过期、坏行之后还有 seq=3：按所有可解析行算 max，新行不重号。
+    expect(line.seq).toBe(4)
+    // fail-closed：不裁剪、不重写、不追加，原文件原样保留。
+    expect(readFileSync(path, 'utf8')).toBe(raw)
+    expect(logs.some((entry) => entry.event === 'hall-stream-write-blocked')).toBe(true)
+    expect(() => readHallStreamPage()).toThrow()
   })
 
   it('分页：初始最近 100 条，beforeSeq 每次向前 100 条，到最早边界停', () => {
@@ -298,5 +355,36 @@ describe('zsh 流水分段/角色色/采集标记（2026-12-18 最终版）', ()
     const plain = appendHallLine({ text: '没有角色' })
     expect(plain.actorKey).toBeUndefined()
     expect(appendHallLine({ text: '空角色', actorKey: '   ' }).actorKey).toBeUndefined()
+  })
+})
+
+describe('§9.18 角色筛选：actorKeys 服务端过滤后再分页', () => {
+  it('actorKeys 只返回集合内角色；beforeSeq/afterSeq 翻页同样带过滤，不因别角色刷屏漏行', () => {
+    configureHallStreamLog({ filePath: tempLogPath() })
+    for (let index = 1; index <= 30; index += 1) {
+      appendHallLine({ text: `snake-${index}`, actorKey: 'zodiac-snake' })
+      appendHallLine({ text: `monkey-${index}`, actorKey: 'zodiac-monkey' })
+    }
+    const page = readHallStreamPage({ actorKeys: ['zodiac-snake'] })
+    expect(page.lines).toHaveLength(30)
+    expect(page.lines.every((line) => line.actorKey === 'zodiac-snake')).toBe(true)
+    const older = readHallStreamPage({ actorKeys: ['zodiac-snake'], beforeSeq: page.lines[0]!.seq })
+    expect(older.lines).toHaveLength(0)
+    const newer = readHallStreamPage({ actorKeys: ['zodiac-snake'], afterSeq: page.lines[10]!.seq })
+    expect(newer.lines.every((line) => line.actorKey === 'zodiac-snake')).toBe(true)
+    expect(newer.lines.map((line) => line.seq)).toEqual(page.lines.slice(11).map((line) => line.seq))
+    // 多角色集合（lead + 名下小弟）同样服务端过滤。
+    appendHallLine({ text: 'canglin-1', actorKey: 'publish-material-canglin' })
+    const owner = readHallStreamPage({ actorKeys: ['zodiac-snake', 'publish-material-canglin'] })
+    expect(owner.lines.some((line) => line.actorKey === 'zodiac-monkey')).toBe(false)
+    expect(owner.lines.some((line) => line.actorKey === 'publish-material-canglin')).toBe(true)
+  })
+
+  it('parseHallStreamQuery 校验 actorKeys：非数组/空数组/空串/非字符串 → null', () => {
+    expect(parseHallStreamQuery({ actorKeys: ['zodiac-snake'] })).toEqual({ actorKeys: ['zodiac-snake'] })
+    expect(parseHallStreamQuery({ actorKeys: [] })).toBeNull()
+    expect(parseHallStreamQuery({ actorKeys: 'zodiac-snake' })).toBeNull()
+    expect(parseHallStreamQuery({ actorKeys: [''] })).toBeNull()
+    expect(parseHallStreamQuery({ actorKeys: [1] })).toBeNull()
   })
 })
