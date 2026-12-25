@@ -321,6 +321,10 @@
 .mi-bazaar .blogger-detail-truncated{margin-top:8px;font-family:var(--bz-mono);font-size:var(--bz-fs-9-5);line-height:1.4;color:var(--bz-muted)}
 .mi-bazaar .blogger-detail-foot{margin-top:12px;display:flex;align-items:center}
 .mi-bazaar .blogger-detail-foot .blogger-link{margin-left:0}
+.mi-bazaar .metrics-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 10px;margin-top:6px;font-family:var(--bz-mono);font-size:var(--bz-fs-10);line-height:1.35;color:var(--bz-muted)}
+.mi-bazaar .metrics-row .metric{white-space:nowrap;font-variant-numeric:tabular-nums}
+.mi-bazaar .metrics-row .captured-at{font-size:var(--bz-fs-9-5)}
+.mi-bazaar .blogger-detail .metrics-row{margin-top:10px}
 .mi-bazaar .blogger-media{display:block;margin-top:6px;text-decoration:none;color:inherit;border-radius:8px}
 .mi-bazaar .blogger-media:hover .blogger-media-tile{border-color:var(--bz-c62)}
 .mi-bazaar .blogger-media:focus-visible{outline:2px solid var(--bz-cyan);outline-offset:2px;border-radius:8px}

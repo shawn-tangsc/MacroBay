@@ -407,7 +407,11 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
       mediaOpen: '打开原帖', mediaGifBadge: '动图',
       mediaImageUnavailable: '图片没有读出来', mediaCoverUnavailable: '封面没有读出来',
       collectionSuccess: '采集成功 {time}', collectionFailed: '采集失败 {time}',
-      collectionNone: '尚未采集', collectionUnreadable: '采集状态没有读出来'
+      collectionNone: '尚未采集', collectionUnreadable: '采集状态没有读出来',
+      metrics: {
+        views: '浏览 {n}', replies: '回复 {n}', reposts: '转发 {n}', likes: '点赞 {n}', bookmarks: '收藏 {n}',
+        capturedAt: '采集于 {time}', viewsGrowth: '浏览增速约 {n}/小时'
+      }
     })
     expect(bazaarText['en-US'].bloggers).toEqual({
       title: 'Blogger posts', subtitle: 'Opinion and commentary from bloggers',
@@ -419,7 +423,11 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
       mediaOpen: 'Open original post', mediaGifBadge: 'GIF',
       mediaImageUnavailable: 'Image could not be read', mediaCoverUnavailable: 'Cover could not be read',
       collectionSuccess: 'Collection succeeded {time}', collectionFailed: 'Collection failed {time}',
-      collectionNone: 'Not collected yet', collectionUnreadable: 'Collection status could not be read'
+      collectionNone: 'Not collected yet', collectionUnreadable: 'Collection status could not be read',
+      metrics: {
+        views: '{n} views', replies: '{n} replies', reposts: '{n} reposts', likes: '{n} likes', bookmarks: '{n} bookmarks',
+        capturedAt: 'Captured {time}', viewsGrowth: 'View growth ~{n}/hour'
+      }
     })
     expect(bazaarText['zh-CN'].detail.empty).toBe('点选热点、舆情或博主帖，查看详情')
     expect(bazaarText['en-US'].detail.empty).toBe('Select a hot topic, news item, or blogger post to view details')
@@ -490,6 +498,23 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     for (const entry of ['BazaarPageEntry.tsx', 'BazaarSurface.tsx']) {
       expect(readFileSync(join(BAZAAR_DIR, entry), 'utf8'), entry).toContain('sourceHealthClient')
     }
+  })
+
+  it('博主帖互动指标：五项只读行、整串 mono 小字、采集时刻只在详情、无 quotes 展示键', () => {
+    const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
+    expect(css).toContain('.mi-bazaar .metrics-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 10px;margin-top:6px;font-family:var(--bz-mono);font-size:var(--bz-fs-10);line-height:1.35;color:var(--bz-muted)}')
+    expect(css).toContain('.mi-bazaar .metrics-row .metric{white-space:nowrap;font-variant-numeric:tabular-nums}')
+    expect(css).toContain('.mi-bazaar .metrics-row .captured-at{font-size:var(--bz-fs-9-5)}')
+    expect(css).toContain('.mi-bazaar .blogger-detail .metrics-row{margin-top:10px}')
+    expect(css).not.toContain('.metrics-row button')
+    expect(Object.keys(bazaarText['zh-CN'].bloggers.metrics)).toEqual([
+      'views', 'replies', 'reposts', 'likes', 'bookmarks', 'capturedAt', 'viewsGrowth'
+    ])
+    expect(Object.keys(bazaarText['zh-CN'].bloggers.metrics)).not.toContain('quotes')
+    expect(readFileSync(join(BAZAAR_DIR, 'BloggersPanel.tsx'), 'utf8')).toContain('BloggerMetricsRow')
+    const detail = readFileSync(join(BAZAAR_DIR, 'BloggerDetail.tsx'), 'utf8')
+    expect(detail).toContain('BloggerMetricsRow')
+    expect(detail).toContain('showCapturedAt')
   })
 
   it('热点状态槽按 v3 第 5 张同宽后 5 条紧凑卡常态高度保高（182/239/182/215/166/239/166/239；状态态 meta 隐藏、头行 39）', () => {

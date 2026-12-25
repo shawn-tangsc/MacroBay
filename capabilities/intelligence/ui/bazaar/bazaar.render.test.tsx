@@ -1526,3 +1526,71 @@ describe('博主帖标题栏来源状态 meta（x-bloggers 最近一次采集）
     expect(header.querySelector('.loading-state')).toBeNull()
   })
 })
+
+describe('博主帖互动指标（第一阶段 5 项 + 详情采集于）', () => {
+  type MetricsCounts = Readonly<Record<string, number>>
+  function metricsOf(postId: string, counts: MetricsCounts, observedAt = '2026-12-25T06:17:00.000Z') {
+    return {
+      postKey: `x-post:${postId}`,
+      latest: { observedAt, source: 'media' as const, counts },
+      growthState: 'no-samples' as const
+    }
+  }
+
+  it('卡片：正文之后、原帖之前渲染 5 项，无引用/无采集时刻/无增速、只读纯文本', async () => {
+    const el = await renderPage({
+      bloggerFeed: bloggerFeedView([bloggerPost({
+        id: 'm1', handle: 'EmberCN', text: '带计数的帖子',
+        metrics: metricsOf('m1', { views: 19156, replies: 9, reposts: 0, likes: 10, bookmarks: 2, quotes: 7 })
+      })])
+    })
+    const row = el.querySelector<HTMLElement>('.blogger-card .metrics-row')!
+    expect(row).not.toBeNull()
+    expect([...row.querySelectorAll('.metric')].map((node) => node.textContent)).toEqual([
+      '浏览 19,156', '回复 9', '转发 0', '点赞 10', '收藏 2'
+    ])
+    expect(row.textContent).not.toContain('引用')
+    expect(row.textContent).not.toContain('采集于')
+    expect(row.textContent).not.toContain('增速')
+    expect(row.querySelector('button, a, [role], [tabindex]')).toBeNull()
+    expect(row.getAttribute('aria-live')).toBeNull()
+    expect(el.querySelector('.blogger-card .blogger-text')?.textContent).toBe('带计数的帖子')
+  })
+
+  it('详情：5 项之后追加采集于，不显示增速；缺项不占位、真实 0 显示 0', async () => {
+    const el = await renderPage({
+      bloggerFeed: bloggerFeedView([bloggerPost({
+        id: 'm2', handle: 'EmberCN', text: '只有浏览和点赞',
+        metrics: metricsOf('m2', { views: 0, likes: 0 })
+      })])
+    })
+    await click(el.querySelector('.blogger-card .blogger-open'))
+    const row = el.querySelector<HTMLElement>('.blogger-detail .metrics-row')!
+    expect([...row.querySelectorAll('.metric')].map((node) => node.textContent)).toEqual([
+      '浏览 0', '点赞 0', '采集于 12-25 06:17'
+    ])
+    expect(row.textContent).not.toContain('回复')
+    expect(row.textContent).not.toContain('增速')
+  })
+
+  it('整排无值 / 旧记录无 metrics：卡片与详情都不渲染指标行和采集时刻', async () => {
+    const el = await renderPage({
+      bloggerFeed: bloggerFeedView([bloggerPost({
+        id: 'm3', handle: 'EmberCN', text: '空计数',
+        metrics: metricsOf('m3', {})
+      })])
+    })
+    expect(el.querySelector('.blogger-card .metrics-row')).toBeNull()
+    await click(el.querySelector('.blogger-card .blogger-open'))
+    expect(el.querySelector('.blogger-detail .metrics-row')).toBeNull()
+  })
+
+  it('旧记录无 metrics 字段：保持现状，不画空行', async () => {
+    const el = await renderPage({
+      bloggerFeed: bloggerFeedView([bloggerPost({ id: 'old', handle: 'EmberCN', text: '旧帖' })])
+    })
+    expect(el.querySelector('.blogger-card .metrics-row')).toBeNull()
+    await click(el.querySelector('.blogger-card .blogger-open'))
+    expect(el.querySelector('.blogger-detail .metrics-row')).toBeNull()
+  })
+})

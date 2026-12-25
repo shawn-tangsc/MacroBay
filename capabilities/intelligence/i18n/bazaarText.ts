@@ -155,7 +155,16 @@ export const bazaarText = {
       collectionSuccess: '采集成功 {time}',
       collectionFailed: '采集失败 {time}',
       collectionNone: '尚未采集',
-      collectionUnreadable: '采集状态没有读出来'
+      collectionUnreadable: '采集状态没有读出来',
+      metrics: {
+        views: '浏览 {n}',
+        replies: '回复 {n}',
+        reposts: '转发 {n}',
+        likes: '点赞 {n}',
+        bookmarks: '收藏 {n}',
+        capturedAt: '采集于 {time}',
+        viewsGrowth: '浏览增速约 {n}/小时'
+      }
     },
     time: {
       daySep: '{month} 月 {day} 日'
@@ -365,7 +374,16 @@ export const bazaarText = {
       collectionSuccess: 'Collection succeeded {time}',
       collectionFailed: 'Collection failed {time}',
       collectionNone: 'Not collected yet',
-      collectionUnreadable: 'Collection status could not be read'
+      collectionUnreadable: 'Collection status could not be read',
+      metrics: {
+        views: '{n} views',
+        replies: '{n} replies',
+        reposts: '{n} reposts',
+        likes: '{n} likes',
+        bookmarks: '{n} bookmarks',
+        capturedAt: 'Captured {time}',
+        viewsGrowth: 'View growth ~{n}/hour'
+      }
     },
     time: {
       daySep: '{month}/{day}'

@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { resolveStateViewText } from '@platform/ui/components/state'
 
 import { BazaarEmptyState, BazaarErrorState, BazaarLoading } from './BazaarStatus'
+import { BloggerMetricsRow } from './BloggerMetricsRow'
 import {
   isHttpBloggerUrl,
   type BazaarBloggerFeed,
@@ -56,6 +57,7 @@ function BloggerCard(props: BloggerCardProps): ReactElement {
       <div className="blogger-text">
         {textAvailable ? post.text : <span className="blogger-unreadable">{unreadableText}</span>}
       </div>
+      <BloggerMetricsRow metrics={post.metrics} time={time} resolveText={t} />
       <div className="blogger-foot">
         {isHttpBloggerUrl(post.url) ? (
           <a className="blogger-link" href={post.url} target="_blank" rel="noreferrer">

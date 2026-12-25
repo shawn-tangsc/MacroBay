@@ -12,6 +12,7 @@ import {
 import type { BloggerMediaView } from '../../contracts/bloggerPosts'
 import { bazaarKey, type BazaarResolveText } from './bazaarModel'
 import type { BazaarTime } from './bazaarTime'
+import { BloggerMetricsRow } from './BloggerMetricsRow'
 
 type BloggerDetailProps = Readonly<{
   post: BazaarBloggerPost
@@ -147,6 +148,7 @@ export function BloggerDetail(props: BloggerDetailProps): ReactElement {
         </div>
       ) : null}
       {media.length > 0 ? <BloggerMedia post={post} media={media} resolveText={t} /> : null}
+      <BloggerMetricsRow metrics={post.metrics} time={time} resolveText={t} showCapturedAt />
       {isHttpBloggerUrl(post.url) ? (
         <div className="blogger-detail-foot">
           <a className="blogger-link" href={post.url} target="_blank" rel="noreferrer">
