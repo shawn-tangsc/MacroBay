@@ -927,6 +927,61 @@ describe('S4 D1：候选池刷新/切换后校验选中', () => {
     expect(el.querySelector('#detail h3')?.textContent).toBe('新标题')
     expect(el.querySelector('#detail .refresh-stale')).toBeNull()
   })
+
+  it('静默刷新在途时右键起单触发两池单独刷新，不误扣单飞计数（不并发、只补一次尾随）', async () => {
+    let hold = false
+    let active = 0
+    let maxActive = 0
+    let boardCalls = 0
+    let candidateCalls = 0
+    let emit: (() => void) | undefined
+    let release: (() => void) | undefined
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    const enter = async (): Promise<void> => {
+      active += 1
+      maxActive = Math.max(maxActive, active)
+      if (hold) await gate
+      active -= 1
+    }
+    const client: NewsroomReadClient = {
+      listBoard: async () => { boardCalls += 1; await enter(); return { state: 'available', rows: [publishedA], counts: { drafting: 0, published: 1 } } },
+      postDetail: async () => sourceOf(publishedA, { bodyText: '已发正文' }),
+      listRuntime: async () => { await enter(); return { state: 'available', orders: [] } },
+      candidateBoard: async () => { candidateCalls += 1; await enter(); return boardOf([cand('cand-hold')]) },
+      candidateDetail: async (id) => ({ state: 'available', candidate: { ...cand(id), decisions: [], recentDecision: null, scoreFresh: false, score: undefined } }),
+      listWorkLogs: async () => { await enter(); return { state: 'available', items: [] } },
+      postGenerationCandidate: async () => ({ ok: false, code: 'gone' }),
+      subscribeEvents: (handler) => { emit = handler; return () => { emit = undefined } }
+    }
+    const el = renderPage(client)
+    await settle()
+    expect(boardCalls).toBe(1)
+    maxActive = 0
+    hold = true
+    act(() => { emit?.() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(boardCalls).toBe(2)
+    const beforePoolOnly = candidateCalls
+    const card = el.querySelector('#matPool .cand') as HTMLButtonElement
+    act(() => { card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 60 })) })
+    const menuItem = document.querySelector<HTMLElement>('[data-context-menu] [role="menuitem"]')
+    act(() => { menuItem?.click() })
+    await settle()
+    expect(candidateCalls).toBeGreaterThan(beforePoolOnly)
+    expect(boardCalls).toBe(2)
+    expect(el.querySelectorAll('.loading-state')).toHaveLength(0)
+    // 在途期间再来事件：记尾随，不并发；两池单独刷新不得让单飞提前清零。
+    act(() => { emit?.() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await settle()
+    expect(boardCalls).toBe(2)
+    hold = false
+    release?.()
+    await settle()
+    expect(boardCalls).toBe(3)
+    expect(el.querySelectorAll('.loading-state')).toHaveLength(0)
+  })
 })
 
 

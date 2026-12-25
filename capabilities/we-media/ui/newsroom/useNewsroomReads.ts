@@ -62,8 +62,9 @@ function runtimeOf(orders: readonly { workKey: string; occurredAt: string; title
 /** 殿事件突发合并窗口：同一批事件只重读一次（不轮询、不加周期定时器）。 */
 export const NEWSROOM_REFRESH_DEBOUNCE_MS = 200
 
-type ReloadTick = Readonly<{ seq: number; silent: boolean }>
-const INITIAL_RELOAD: ReloadTick = Object.freeze({ seq: 0, silent: false })
+type ReloadTick = Readonly<{ seq: number; silent: boolean; tracked: boolean; gen: number }>
+const INITIAL_RELOAD: ReloadTick = Object.freeze({ seq: 0, silent: false, tracked: false, gen: 0 })
+const tickOf = (value: ReloadTick, silent: boolean, tracked = false, gen = 0): ReloadTick => ({ seq: value.seq + 1, silent, tracked, gen })
 
 /** 发帖两列从 board 投影（带 stale 标记，静默刷新时不丢已有行）。 */
 function listOf(board: NewsroomBoardState, boardState: 'drafting' | 'published'): NewsroomListState {
@@ -106,6 +107,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
   const refreshPartsRef = useRef(0)
   const refreshInFlightRef = useRef(false)
   const refreshTrailingRef = useRef(false)
+  const refreshGenRef = useRef(0)
 
   useEffect(() => { boardRef.current = board }, [board])
 
@@ -119,17 +121,17 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
 
   const REFRESH_PARTS = 5
   /** silent=true：已有数据后的后台刷新，保留当前内容/选中，不进入 loading；首次加载与错误重试用 silent=false。 */
-  const reloadAll = useCallback((silent: boolean): void => {
-    const bump = (value: ReloadTick): ReloadTick => ({ seq: value.seq + 1, silent })
+  const reloadAll = useCallback((silent: boolean, tracked = false, gen = 0): void => {
+    const bump = (value: ReloadTick): ReloadTick => tickOf(value, silent, tracked, gen)
     setBoardReload(bump)
     setRuntimeReload(bump)
     setWorkLogsReload(bump)
     setCandidateReload((value) => ({ material: bump(value.material), view: bump(value.view) }))
   }, [])
 
-  /** 一次刷新回来前不并发：新事件只记一个尾随，回来后最多补一次。 */
-  const finishRefreshPart = useCallback((): void => {
-    if (!refreshInFlightRef.current) return
+  /** 一次刷新回来前不并发：新事件只记一个尾随，回来后最多补一次；只认同轮 5 部分，跨代/单独刷池不计。 */
+  const finishRefreshPart = useCallback((gen: number): void => {
+    if (!refreshInFlightRef.current || refreshGenRef.current !== gen) return
     refreshPartsRef.current -= 1
     if (refreshPartsRef.current > 0) return
     refreshInFlightRef.current = false
@@ -137,7 +139,8 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     refreshTrailingRef.current = false
     refreshInFlightRef.current = true
     refreshPartsRef.current = 5
-    reloadAll(true)
+    refreshGenRef.current += 1
+    reloadAll(true, true, refreshGenRef.current)
   }, [reloadAll])
 
   const startSilentRefresh = useCallback((): void => {
@@ -147,7 +150,8 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     }
     refreshInFlightRef.current = true
     refreshPartsRef.current = 5
-    reloadAll(true)
+    refreshGenRef.current += 1
+    reloadAll(true, true, refreshGenRef.current)
   }, [reloadAll])
 
   /** 合并短窗口里的多次事件/焦点：只重读一次；未激活直接忽略，已有窗口被清。 */
@@ -218,7 +222,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
       const merged = boardOnResult(boardRef.current, result.rows, result.counts)
       if (merged.state !== boardRef.current) setBoard(merged.state)
       if (merged.dataChanged) setListEpoch((value) => value + 1)
-    }).catch(fail).finally(() => { if (silent) finishRefreshPart() })
+    }).catch(fail).finally(() => { if (boardReload.tracked) finishRefreshPart(boardReload.gen) })
     return () => { alive = false }
   }, [client, boardReload, finishRefreshPart])
 
@@ -238,7 +242,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
       if (!alive) return
       const next: NewsroomRuntimeView = result.state === 'unavailable' ? { state: 'unavailable' } : runtimeOf(result.orders)
       setRuntime((previous) => runtimeOnResult(previous, next))
-    }).catch(fail).finally(() => { if (silent) finishRefreshPart() })
+    }).catch(fail).finally(() => { if (runtimeReload.tracked) finishRefreshPart(runtimeReload.gen) })
     return () => { alive = false }
   }, [client, runtimeReload, finishRefreshPart])
 
@@ -247,7 +251,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     const silent = workLogsReload.silent
     if (client.listWorkLogs === undefined) {
       setWorkLogs((previous) => previous.state === 'error' ? previous : { state: 'error' })
-      if (silent) finishRefreshPart()
+      if (workLogsReload.tracked) finishRefreshPart(workLogsReload.gen)
       return undefined
     }
     setWorkLogs((previous) => silent || workLogsHasData(previous) || previous.state === 'loading'
@@ -261,18 +265,18 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
       if (!alive) return
       if (result.state === 'unavailable') { fail(); return }
       setWorkLogs((previous) => workLogsOnResult(previous, result.items))
-    }).catch(fail).finally(() => { if (silent) finishRefreshPart() })
+    }).catch(fail).finally(() => { if (workLogsReload.tracked) finishRefreshPart(workLogsReload.gen) })
     return () => { alive = false }
   }, [client, language, workLogsReload, finishRefreshPart])
 
-  const loadCandidatePool = useCallback((pool: NewsroomPoolKind, aliveRef: { alive: boolean }, silent: boolean): void => {
+  const loadCandidatePool = useCallback((pool: NewsroomPoolKind, aliveRef: { alive: boolean }, tick: ReloadTick): void => {
     const setter = pool === 'material' ? setCandidateMaterial : setCandidateView
     if (client.candidateBoard === undefined) {
       setter((previous) => previous.state === 'error' ? previous : { state: 'error' })
-      if (silent) finishRefreshPart()
+      if (tick.tracked) finishRefreshPart(tick.gen)
       return
     }
-    setter((previous) => silent || poolHasData(previous) || previous.state === 'loading'
+    setter((previous) => tick.silent || poolHasData(previous) || previous.state === 'loading'
       ? previous
       : { state: 'loading' })
     const fail = (): void => {
@@ -284,18 +288,18 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
       if (result.state === 'unavailable') { fail(); return }
       const data = result.board.pools[pool]
       setter((previous) => poolOnResult(previous, data.items, data.counts))
-    }).catch(fail).finally(() => { if (silent) finishRefreshPart() })
+    }).catch(fail).finally(() => { if (tick.tracked) finishRefreshPart(tick.gen) })
   }, [client, finishRefreshPart])
 
   useEffect(() => {
     const ref = { alive: true }
-    loadCandidatePool('material', ref, candidateReload.material.silent)
+    loadCandidatePool('material', ref, candidateReload.material)
     return () => { ref.alive = false }
   }, [loadCandidatePool, candidateReload.material])
 
   useEffect(() => {
     const ref = { alive: true }
-    loadCandidatePool('view', ref, candidateReload.view.silent)
+    loadCandidatePool('view', ref, candidateReload.view)
     return () => { ref.alive = false }
   }, [loadCandidatePool, candidateReload.view])
 
@@ -431,28 +435,25 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     setSelection({ kind: 'candidate', pool, index, id })
   }, [])
   const retryBoard = useCallback((): void => {
-    const bump = (value: ReloadTick): ReloadTick => ({ seq: value.seq + 1, silent: false })
+    const bump = (value: ReloadTick): ReloadTick => tickOf(value, false)
     setBoardReload(bump)
     setRuntimeReload(bump)
   }, [])
   const retryDetail = useCallback((): void => { setDetailReload((value) => value + 1) }, [])
   const retryRuntime = useCallback((): void => {
-    setRuntimeReload((value) => ({ seq: value.seq + 1, silent: false }))
+    setRuntimeReload((value) => tickOf(value, false))
   }, [])
   const retryWorkLogs = useCallback((): void => {
-    setWorkLogsReload((value) => ({ seq: value.seq + 1, silent: false }))
+    setWorkLogsReload((value) => tickOf(value, false))
   }, [])
   const retryCandidatePool = useCallback((pool: NewsroomPoolKind): void => {
-    setCandidateReload((value) => ({
-      ...value,
-      [pool]: { seq: value[pool].seq + 1, silent: false }
-    }))
+    setCandidateReload((value) => ({ ...value, [pool]: tickOf(value[pool], false) }))
   }, [])
   const retryCandidateDetail = useCallback((): void => { setCandidateDetailReload((value) => value + 1) }, [])
   const refreshCandidatePools = useCallback((): void => {
     setCandidateReload((value) => ({
-      material: { seq: value.material.seq + 1, silent: true },
-      view: { seq: value.view.seq + 1, silent: true }
+      material: tickOf(value.material, true),
+      view: tickOf(value.view, true)
     }))
   }, [])
   const refreshNewsroomAfterStart = useCallback((): void => { startSilentRefresh() }, [startSilentRefresh])
