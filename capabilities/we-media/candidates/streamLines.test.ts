@@ -165,7 +165,7 @@ describe('§9.18 we-media 动作入流水', () => {
     expect(readHallLines()[0]?.actorKey).toBe('zodiac-snake')
   })
 
-  it('11 棒每步按真实执行者一行、同一步不重复、redo 重交再写；终态一行', () => {
+  it('9 棒每步按真实执行者一行、同一步不重复、redo 重交再写；终态一行', () => {
     const workflow = { workKeyPrefix: 'postgen', name: 'x', members: [], goal: '' }
     const run = (at: string): GroupTaskRun => ({
       workKey: 'postgen:steps@t', workflow, roomId: 'r', roomName: 'r', ok: true, detail: '', seconds: 1,
@@ -174,8 +174,8 @@ describe('§9.18 we-media 动作入流水', () => {
         { at, actor: '巳蛇 · 新闻编辑部', name: '初判', data: '初判：能，可写', ms: 1, index: 0 },
         { at, actor: '苍鳞 · 素材', name: '素材单', data: '素材单：事实句', ms: 1, index: 1 },
         { at, actor: '墨鳞 · 观点评论', name: '三候选', data: '三候选：一', ms: 1, index: 2 },
-        { at, actor: '墨鳞 · 观点评论', name: '正文', data: '正文内容', ms: 1, index: 7 },
-        { at, actor: '巳蛇 · 新闻编辑部', name: '审标题', data: '结论：过', ms: 1, index: 10 }
+        { at, actor: '墨鳞 · 观点评论', name: '正文', data: '正文内容', ms: 1, index: 6 },
+        { at, actor: '巳蛇 · 新闻编辑部', name: '终审', data: '结论：过', ms: 1, index: 8 }
       ]
     }) as unknown as GroupTaskRun
     const first = run('2026-12-25T00:00:00.000Z')
@@ -187,7 +187,7 @@ describe('§9.18 we-media 动作入流水', () => {
       'zodiac-snake', 'publish-material-canglin', 'publish-writer-molin', 'publish-writer-molin', 'zodiac-snake'
     ])
     expect(lines[0]?.text).toContain('初判：能')
-    expect(lines[4]?.text).toContain('审标题：过')
+    expect(lines[4]?.text).toContain('终审：过')
     // redo 重交：新 at → 同一棒再写一次。
     streamNewStepsOf(run('2026-12-25T00:05:00.000Z'))
     expect(readHallLines()).toHaveLength(10)

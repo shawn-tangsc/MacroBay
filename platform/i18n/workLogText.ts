@@ -277,7 +277,7 @@ export const workLogText = {
           fact: '事实句', quotes: '原文引句', readings: '读数明细', conduction: '传导', invalidation: '失效条件'
         },
         review: {
-          stage: { card: '审卡与大纲', draft: '审正文', title: '审标题' },
+          stage: { card: '审卡与大纲', draft: '审正文', title: '审标题', final: '终审' },
           verdict: '结论', reason: '理由', rounds: '改稿轮次'
         },
         /** 过程行里同一棒改过：行首「第 N 次」。 */
@@ -581,7 +581,7 @@ export const workLogText = {
           title: 'Material title', source: 'Source and link', publishedAt: 'Published',
           fact: 'Fact sentence', quotes: 'Quotes', readings: 'Readings', conduction: 'Transmission', invalidation: 'What would change it'
         },
-        review: { stage: { card: 'Card and outline', draft: 'Draft', title: 'Title' }, verdict: 'Verdict', reason: 'Reason', rounds: 'Rounds' },
+        review: { stage: { card: 'Card and outline', draft: 'Draft', title: 'Title', final: 'Final review' }, verdict: 'Verdict', reason: 'Reason', rounds: 'Rounds' },
         outline: {
           judgment: 'Judgement', data: 'Data', conversion: 'Conversion', action: 'Action', cost: 'Cost and threshold', sentiment: 'Sentiment',
           segmentNo: 'Segment {n}',

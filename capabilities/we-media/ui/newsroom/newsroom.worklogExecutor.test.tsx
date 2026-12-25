@@ -90,21 +90,21 @@ describe('最近工作记录执行者与班组一致（running 取当前棒）',
     const reviewCard = workItem({
       seq: 4, workKey: 'postgen:review-card', summary: '审卡中',
       payload: {
-        kind: 'post-generation', currentStep: { index: 6, name: '审卡与大纲' },
+        kind: 'post-generation', currentStep: { index: 8, name: '终审' },
         steps: [{ index: 5, actor: '墨鳞 · 观点评论' }, { index: 6, actor: '墨鳞 · 观点评论' }]
       }
     })
     const runningBody = workItem({
       seq: 3, workKey: 'postgen:running-body', summary: '写正文',
       payload: {
-        kind: 'post-generation', currentStep: { index: 7, name: '正文' },
+        kind: 'post-generation', currentStep: { index: 7, name: '标题' },
         steps: [{ index: 6, actor: '巳蛇 · 新闻编辑部' }]
       }
     })
     const doneItem = workItem({
       seq: 2, workKey: 'postgen:done', status: 'succeeded', summary: '已完成',
       payload: {
-        kind: 'post-generation', currentStep: { index: 6, name: '审卡与大纲' },
+        kind: 'post-generation', currentStep: { index: 8, name: '终审' },
         steps: [{ index: 7, actor: '墨鳞 · 观点评论' }]
       }
     })
@@ -148,8 +148,8 @@ describe('最近工作记录执行者与班组一致（running 取当前棒）',
       }
     })
 
-    // 当前棒＝审卡（巳蛇）：行显示巳蛇；6 工位全待命、无写手工位 on-chain。
-    let el = renderElement(screen(makeClient(6)))
+    // 当前棒＝终审（巳蛇，新 9 棒 index 8）：行显示巳蛇；6 工位全待命、无写手工位 on-chain。
+    let el = renderElement(screen(makeClient(8)))
     await settle()
     let rows = Array.from(el.querySelectorAll('#workLogPanel .worklog-row'))
     expect(rows[0]!.querySelector('.wr-who')?.textContent).toBe('巳蛇')

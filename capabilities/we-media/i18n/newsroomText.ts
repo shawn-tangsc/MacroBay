@@ -9,7 +9,7 @@ export const newsroomText = {
     brand: {
       title: '巳蛇 · 新闻编辑部',
       badge: 'NEWSROOM',
-      sub: '观潮 / MacroBay · 一单 11 棒发帖线'
+      sub: '观潮 / MacroBay · 一单 9 棒发帖线'
     },
     loading: '加载中…',
     dash: '—',
@@ -60,8 +60,7 @@ export const newsroomText = {
       },
       step: {
         initial: '初判', material: '素材单', topic: '三候选', viewpoint: '选观点', kickoff: '开工卡',
-        outline: '逻辑大纲', reviewCard: '审卡与大纲', draft: '正文', reviewDraft: '审正文',
-        title: '标题', reviewTitle: '审标题'
+        outline: '逻辑大纲', draft: '正文', title: '标题', finalReview: '终审'
       },
       result: {
         gateAccept: '{title} 可写 {score} 分', gateReject: '{title} 不写', gateFailed: '{title} 判定未成',
@@ -115,7 +114,7 @@ export const newsroomText = {
       currentStepMissingLine: '调度中 · 当前棒未记录',
       groupOpening: '调度中 · 群已开，巳蛇【初判】中 → 初判后我加 苍鳞 + 墨鳞',
       materialRunning: '调度中 · 已加 苍鳞 + 墨鳞 · 苍鳞【素材单】进行中',
-      wrapUp: '调度中 · 巳蛇【审标题】→ 过即本单完成 · 收口推送',
+      wrapUp: '调度中 · 巳蛇【终审】→ 过即本单完成 · 收口推送',
       snakeCall: '调度中 · 巳蛇点名 → 请 {who} 上【{step}】',
       handoff: '调度中 · {who} 交【{step}】→ 等巳蛇点名【{next}】'
     },
@@ -125,7 +124,7 @@ export const newsroomText = {
       liveBusy: '{n} 个工位在忙',
       liveIdle: '待命中',
       liveUnavailable: '状态读不到',
-      chainSuffix: ' · 本单 11 棒',
+      chainSuffix: ' · 本单 9 棒',
       statusBusy: '忙',
       statusIdle: '待命',
       post: { bai: '选题', cang: '素材', qing: '快讯', mo: '观点评论', jin: '盘口', yin: '深评' }
@@ -137,11 +136,9 @@ export const newsroomText = {
       pickView: { name: '选观点', action: '拍板用哪一个观点' },
       kickoff: { name: '开工卡', action: '填开工卡 14 项' },
       outline: { name: '逻辑大纲', action: '单独交逻辑大纲' },
-      reviewCard: { name: '审卡', action: '审卡与大纲，过/不过' },
       body: { name: '正文', action: '按母本写正文' },
-      reviewBody: { name: '审正文', action: '审感情与事实，过/不过' },
       title: { name: '标题', action: '定标题' },
-      reviewTitle: { name: '审标题', action: '终审标题，过即收口' }
+      finalReview: { name: '终审', action: '审正文与标题：只审对错' }
     },
     pool: {
       materialTitle: '候选素材',
@@ -309,7 +306,7 @@ export const newsroomText = {
     brand: {
       title: 'Snake · Newsroom',
       badge: 'NEWSROOM',
-      sub: 'MacroBay · 11-step post pipeline'
+      sub: 'MacroBay · 9-step post pipeline'
     },
     loading: 'Loading…',
     dash: '—',
@@ -363,8 +360,7 @@ export const newsroomText = {
       step: {
         initial: 'Initial judgement', material: 'Material sheet', topic: 'Three candidates',
         viewpoint: 'Pick angle', kickoff: 'Kickoff card', outline: 'Outline',
-        reviewCard: 'Review card & outline', draft: 'Draft', reviewDraft: 'Review draft',
-        title: 'Title', reviewTitle: 'Review title'
+        draft: 'Draft', title: 'Title', finalReview: 'Final review'
       },
       result: {
         gateAccept: '{title} writable {score} pts', gateReject: '{title} not writing', gateFailed: '{title} judgement failed',
@@ -418,7 +414,7 @@ export const newsroomText = {
       currentStepMissingLine: 'Dispatching · current step not recorded',
       groupOpening: 'Dispatching · Group opened; Snake is on [First review] → I add Canglin + Molin after that',
       materialRunning: 'Dispatching · Canglin + Molin added · Canglin is on [Material list]',
-      wrapUp: 'Dispatching · Snake [Title review] → pass completes the post · wrap-up push',
+      wrapUp: 'Dispatching · Snake [Final review] → pass completes the post · wrap-up push',
       snakeCall: 'Dispatching · Snake calls → ask {who} to take [{step}]',
       handoff: 'Dispatching · {who} hands over [{step}] → waiting for Snake to call [{next}]'
     },
@@ -428,7 +424,7 @@ export const newsroomText = {
       liveBusy: '{n} stations active',
       liveIdle: 'Standing by',
       liveUnavailable: 'Status unavailable',
-      chainSuffix: ' · this order · 11 steps',
+      chainSuffix: ' · this order · 9 steps',
       statusBusy: 'Busy',
       statusIdle: 'Standing by',
       post: { bai: 'Topics', cang: 'Material', qing: 'Flash', mo: 'Commentary', jin: 'Order book', yin: 'Deep review' }
@@ -440,11 +436,9 @@ export const newsroomText = {
       pickView: { name: 'Pick angle', action: 'Pick the angle to use' },
       kickoff: { name: 'Kickoff card', action: 'Fill the 14 kickoff-card fields' },
       outline: { name: 'Logic outline', action: 'Hand in the logic outline separately' },
-      reviewCard: { name: 'Card review', action: 'Review card and outline; pass or fail' },
       body: { name: 'Body', action: 'Write the body from the master draft' },
-      reviewBody: { name: 'Body review', action: 'Review emotion and facts; pass or fail' },
       title: { name: 'Title', action: 'Set the title' },
-      reviewTitle: { name: 'Title review', action: 'Final title review; pass closes the order' }
+      finalReview: { name: 'Final review', action: 'Review body and title: correctness only' }
     },
     pool: {
       materialTitle: 'Candidate material',

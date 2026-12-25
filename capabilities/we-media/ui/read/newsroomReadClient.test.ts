@@ -192,16 +192,16 @@ describe('新闻编辑部读口', () => {
   it('running postgen 记录执行者取当前棒（currentStep index 经步骤负责人）；终态取最后一棒；无 currentStep 回落最后一棒', async () => {
     const list = vi.fn(async () => page([
       item({
-        seq: 4, workKey: 'postgen:running-review-card', status: 'running', actorKey: 'zodiac-snake', titleKey: 'k', summary: '审卡中',
+        seq: 4, workKey: 'postgen:running-review-card', status: 'running', actorKey: 'zodiac-snake', titleKey: 'k', summary: '终审中',
         payload: {
-          kind: 'post-generation', currentStep: { index: 6, name: '审卡与大纲' },
+          kind: 'post-generation', currentStep: { index: 8, name: '终审' },
           steps: [{ index: 5, actor: '墨鳞 · 观点评论' }, { index: 6, actor: '墨鳞 · 观点评论' }]
         }
       }),
       item({
         seq: 3, workKey: 'postgen:running-body', status: 'running', actorKey: 'zodiac-snake', titleKey: 'k', summary: '写正文',
         payload: {
-          kind: 'post-generation', currentStep: { index: 7, name: '正文' },
+          kind: 'post-generation', currentStep: { index: 7, name: '标题' },
           steps: [{ index: 6, actor: '巳蛇 · 新闻编辑部' }]
         }
       }),
@@ -222,7 +222,7 @@ describe('新闻编辑部读口', () => {
       item({
         seq: 2, workKey: 'postgen:done', status: 'succeeded', actorKey: 'zodiac-snake', titleKey: 'k', summary: '已完成',
         payload: {
-          kind: 'post-generation', currentStep: { index: 6, name: '审卡与大纲' },
+          kind: 'post-generation', currentStep: { index: 8, name: '终审' },
           steps: [{ index: 7, actor: '墨鳞 · 观点评论' }]
         }
       }),

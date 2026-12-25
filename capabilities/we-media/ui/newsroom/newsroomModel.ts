@@ -1,7 +1,7 @@
 /**
  * 巳蛇 · 新闻编辑部 — 视图模型（S1 真实数据接入）。
  *
- * 只做「一条判据只写一处」的派生：固定 11 棒、短 id、群名隐藏、运行态投影。
+ * 只做「一条判据只写一处」的派生：固定 9 棒（§9.32）、短 id、群名隐藏、运行态投影。
  * 读口与数据来源在 `ui/read/newsroomReadClient.ts`；本文件不读 IPC。
  */
 import type { PostBoardListCounts, PostBoardListRow } from '../../contracts/postBoardList'
@@ -25,11 +25,11 @@ export type NewsroomStepWho = 'snake' | 'cang' | 'mo'
 export type NewsroomStep = Readonly<{
   key: string
   who: NewsroomStepWho
-  /** 11 棒圆点/交接卡用的角色类名：si / cang / mo。 */
+  /** 9 棒圆点/交接卡用的角色类名：si / cang / mo。 */
   whoClass: 'si' | 'cang' | 'mo'
 }>
 
-/** 固定 11 棒：顺序、负责人、类名固定，步骤名与动作句走文案键。 */
+/** 固定 9 棒（§9.32）：顺序、负责人、类名固定，步骤名与动作句走文案键。 */
 export const NEWSROOM_STEPS: readonly NewsroomStep[] = Object.freeze([
   Object.freeze({ key: 'initial', who: 'snake' as const, whoClass: 'si' as const }),
   Object.freeze({ key: 'material', who: 'cang' as const, whoClass: 'cang' as const }),
@@ -37,11 +37,9 @@ export const NEWSROOM_STEPS: readonly NewsroomStep[] = Object.freeze([
   Object.freeze({ key: 'pickView', who: 'snake' as const, whoClass: 'si' as const }),
   Object.freeze({ key: 'kickoff', who: 'mo' as const, whoClass: 'mo' as const }),
   Object.freeze({ key: 'outline', who: 'mo' as const, whoClass: 'mo' as const }),
-  Object.freeze({ key: 'reviewCard', who: 'snake' as const, whoClass: 'si' as const }),
   Object.freeze({ key: 'body', who: 'mo' as const, whoClass: 'mo' as const }),
-  Object.freeze({ key: 'reviewBody', who: 'snake' as const, whoClass: 'si' as const }),
   Object.freeze({ key: 'title', who: 'mo' as const, whoClass: 'mo' as const }),
-  Object.freeze({ key: 'reviewTitle', who: 'snake' as const, whoClass: 'si' as const })
+  Object.freeze({ key: 'finalReview', who: 'snake' as const, whoClass: 'si' as const })
 ])
 
 export function stepOf(index: number): NewsroomStep {

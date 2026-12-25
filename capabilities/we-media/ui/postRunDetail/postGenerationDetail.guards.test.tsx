@@ -111,6 +111,7 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.reviewStage.card]: '审卡与大纲',
   [POST_RUN_TEXT.reviewStage.draft]: '审正文',
   [POST_RUN_TEXT.reviewStage.title]: '审标题',
+  [POST_RUN_TEXT.reviewStage.final]: '终审',
   [POST_RUN_TEXT.products.roundN]: '第 {n} 轮',
   [POST_RUN_TEXT.actorUnknown]: '未知角色',
   // 契约字段（schema: 2）的标签。
@@ -603,6 +604,21 @@ describe('十一棒定稿（2026-12-14 界面设计规格）批 1', () => {
     expect(text).toContain('发 · 三点齐')
     expect(text).toContain('过 · 标题不变')
     expect(text).toContain('第 1 轮')
+  })
+
+  it('§9.32 新 9 棒：reviews.final 只显示一行「终审」及其结论（旧三行不再出现）', () => {
+    registerSnakeHallDetailContent()
+    const text = mount(item({
+      ...full,
+      schema: 3,
+      steps: [],
+      reviews: { final: { verdict: '过', reason: '事实数字来源逻辑身份合规六段齐、标题成品', rounds: '1' } }
+    }))
+    expect(text).toContain('终审')
+    expect(text).toContain('过 · 事实数字来源逻辑身份合规六段齐、标题成品')
+    expect(text).not.toContain('审卡与大纲')
+    expect(text).not.toContain('审正文')
+    expect(text).not.toContain('审标题')
   })
 
   it('组框始终在：空单七组齐全；老行整组空画「字段未落」，新行整组空画「暂无记录」', () => {

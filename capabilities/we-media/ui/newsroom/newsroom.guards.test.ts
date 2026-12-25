@@ -131,8 +131,16 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(crewKeys).not.toContain('chain')
   })
 
-  it('派生规则：群名含申猴整枚隐藏、短 id 规则固定、11 棒固定', () => {
-    expect(NEWSROOM_STEPS).toHaveLength(11)
+  it('派生规则：群名含申猴整枚隐藏、短 id 规则固定、9 棒固定', () => {
+    expect(NEWSROOM_STEPS).toHaveLength(9)
+    expect(NEWSROOM_STEPS.map((step) => step.key)).toEqual([
+      'initial', 'material', 'candidates', 'pickView', 'kickoff', 'outline', 'body', 'title', 'finalReview'
+    ])
+    expect(NEWSROOM_STEPS.map((step) => step.key)).not.toContain('reviewCard')
+    expect(NEWSROOM_STEPS.map((step) => step.key)).not.toContain('reviewBody')
+    expect(NEWSROOM_STEPS.map((step) => step.key)).not.toContain('reviewTitle')
+    expect(JSON.stringify(newsroomText['zh-CN'])).not.toContain('11 棒')
+    expect(JSON.stringify(newsroomText['en-US'])).not.toContain('11 steps')
     expect(showGroupName('发稿·申猴重点舆情 13:57')).toBe(false)
     expect(showGroupName('发稿·13:44')).toBe(true)
     expect(showGroupName(null)).toBe(false)
@@ -290,7 +298,7 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(newsroomKey('brand.title')).toBe('pages.weMedia.newsroom.brand.title')
   })
 
-  it('帖子详情不含 11 棒流程（用户 04:13）：StepRail/流程块/flow.title 已清理，舞台 currentStep 仍保留', () => {
+  it('帖子详情不含步骤流程（用户 04:13）：StepRail/流程块/flow.title 已清理，舞台 currentStep 仍保留', () => {
     expect(existsSync(join(NEWSROOM_DIR, 'StepRail.tsx'))).toBe(false)
     const panel = readFileSync(join(NEWSROOM_DIR, 'PostDetailPanel.tsx'), 'utf8')
     expect(panel).not.toContain('StepRail')

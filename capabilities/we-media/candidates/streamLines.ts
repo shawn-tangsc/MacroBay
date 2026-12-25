@@ -15,7 +15,7 @@ import { currentHallStreamLanguage } from '@platform/agent-hall/runtime/hallStre
 import { weMediaRoleRows } from '../agents/roles'
 import { postAgentIdByTitle } from '../agents/agentDirectory'
 import { resolveNewsroomText, type NewsroomTextLanguage } from '../i18n/newsroomText'
-import { initialVerdictOf, recheckVerdictOf } from '../contracts/postGenerationItems'
+import { initialVerdictOf } from '../contracts/postGenerationItems'
 import { reviewVerdictOf } from '../workflow/postGenerationReview'
 
 export const SNAKE_STREAM_ACTOR = 'zodiac-snake'
@@ -101,11 +101,9 @@ export function stepActionKeyOf(stepName: string): WeMediaStreamActionKey | unde
     case '选观点': return 'step.viewpoint'
     case '开工卡': return 'step.kickoff'
     case '逻辑大纲': return 'step.outline'
-    case '审卡与大纲': return 'step.reviewCard'
     case '正文': return 'step.draft'
-    case '审正文': return 'step.reviewDraft'
     case '标题': return 'step.title'
-    case '审标题': return 'step.reviewTitle'
+    case '终审': return 'step.finalReview'
     default: return undefined
   }
 }
@@ -114,17 +112,13 @@ export function stepActorKeyOf(actorName: string): string | undefined {
   return postAgentIdByTitle(actorName)
 }
 
-/** 11 棒结果词：审稿/初判用现有解析器取「过/不过/能/不能」；其它步骤「已交」。 */
+/** 9 棒结果词：初判/终审用现有解析器取「过/不过/能/不能」；其它步骤「已交」。 */
 export function stepResultKeyOf(stepName: string, data: string): WeMediaStreamResultKey {
   if (stepName === '初判') {
     const verdict = initialVerdictOf(data)
     return verdict === 'ok' ? 'can' : verdict === 'refused' ? 'cannot' : 'unclear'
   }
-  if (stepName === '审卡与大纲') {
-    const verdict = recheckVerdictOf(data)
-    return verdict === 'pass' ? 'pass' : verdict === 'reject' ? 'reject' : 'unclear'
-  }
-  if (stepName === '审正文' || stepName === '审标题') {
+  if (stepName === '终审') {
     const verdict = reviewVerdictOf(data)
     if (verdict.final) return 'pass'
     return /打回/u.test(verdict.reason) ? 'reject' : 'unclear'

@@ -68,7 +68,7 @@ export type PostGenerationPayload = Readonly<{
   delivery?: Readonly<{ state?: string; channel?: string; reason?: string; at?: string | null }>
   prep?: Readonly<Record<string, string | null>> | null
   outline?: Readonly<Record<string, string | null>> | null
-  reviews?: Readonly<{ card?: PostGenerationReview; draft?: PostGenerationReview; title?: PostGenerationReview }> | null
+  reviews?: Readonly<{ card?: PostGenerationReview; draft?: PostGenerationReview; title?: PostGenerationReview; final?: PostGenerationReview }> | null
   /** 成品快照（架构师 §4.3）：`body` 只认结构化正文、`title` 审标题优先，`source` 说明来路。 */
   post?: Readonly<{ title?: string; body?: string; source?: string }> | null
   /** 回执六项（§4.2）：整块 null＝没有正文步；六键全 null＝有正文步没交回执。 */
@@ -84,8 +84,11 @@ export type PostGenerationPayload = Readonly<{
  * 这里不再自己列一遍中文项名——i18n 键名已改成 ASCII（读屏/aria 键要能用），两处各写一份就会漂。
  */
 
-/** 审稿三行：标签键 + 契约里的那把键（2026-12-14，不再读第 ⑥／⑧／⑩ 棒）。 */
-const REVIEW_ROWS = Object.freeze([
+/** 审稿行：新单 9 棒只有一行终审；旧记录保留旧三行读取兼容。 */
+const REVIEW_ROWS_FINAL = Object.freeze([
+  { key: 'final', labelKey: POST_RUN_TEXT.reviewStage.final }
+] as const)
+const REVIEW_ROWS_LEGACY = Object.freeze([
   { key: 'card', labelKey: POST_RUN_TEXT.reviewStage.card },
   { key: 'draft', labelKey: POST_RUN_TEXT.reviewStage.draft },
   { key: 'title', labelKey: POST_RUN_TEXT.reviewStage.title }
@@ -133,8 +136,8 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
   const timeOf = (iso: string): string => (iso === '' ? '' : formatShellClock(iso, { timeZone }) ?? iso)
   const msText = (ms: unknown): string => (typeof ms === 'number' && Number.isFinite(ms) ? resolveText(POST_RUN_TEXT.unit.seconds, { count: String(Math.round(ms / 100) / 10) }) : '')
   const secondsText = (seconds: unknown): string => (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? resolveText(POST_RUN_TEXT.unit.seconds, { count: String(Math.round(seconds)) }) : '')
-  /** 缺态档位：有 schema:2 就是「这单没记」，老行是「字段未落」。 */
-  const missing: MissingMode = payload.schema === 2 ? 'run' : 'field'
+  /** 缺态档位：有 schema>=2 就是「这单没记」，老行是「字段未落」。 */
+  const missing: MissingMode = payload.schema === 2 || payload.schema === 3 ? 'run' : 'field'
   const steps = payload.steps ?? []
   const news = payload.news ?? {}
   const plan = payload.plan ?? null
@@ -142,6 +145,7 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
   const prep = payload.prep ?? null
   const outline = payload.outline ?? null
   const reviews = payload.reviews ?? null
+  const reviewRows = reviews?.final !== undefined ? REVIEW_ROWS_FINAL : REVIEW_ROWS_LEGACY
   const judgement = payload.judgement
   const delivery = payload.delivery
   const failed = status === 'failed'
@@ -180,7 +184,7 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
     || textOf(sheet?.['来源与链接']) !== '' || textOf(sheet?.['发布时间']) !== ''
   const anyMaterial = materialSheetAny || textOf(news.title) !== '' || textOf(news.url) !== '' || textOf(news.publishedAt) !== ''
   const anyOutline = OUTLINE_ROWS.some((row) => textOf(outline?.[row.key]) !== '')
-  const anyReview = REVIEW_ROWS.some((row) => {
+  const anyReview = reviewRows.some((row) => {
     const entry = reviews?.[row.key]
     return textOf(entry?.verdict) !== '' || textOf(entry?.reason) !== '' || textOf(entry?.rounds) !== ''
   })
@@ -367,7 +371,7 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
       <ExpandedGroup titleKey={POST_RUN_TEXT.group.review} resolveText={resolveText}>
         {anyReview ? (
           <div className="post-run__rows">
-            {REVIEW_ROWS.map((row) => {
+            {reviewRows.map((row) => {
               const entry = reviews?.[row.key]
               const verdict = textOf(entry?.verdict)
               const reason = textOf(entry?.reason)

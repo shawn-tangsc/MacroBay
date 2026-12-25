@@ -154,7 +154,8 @@ export const POST_RUN_TEXT = Object.freeze({
   reviewStage: Object.freeze({
     card: `${BASE}.review.stage.card`,
     draft: `${BASE}.review.stage.draft`,
-    title: `${BASE}.review.stage.title`
+    title: `${BASE}.review.stage.title`,
+    final: `${BASE}.review.stage.final`
   }),
   review: Object.freeze({
     verdict: `${BASE}.review.verdict`,
