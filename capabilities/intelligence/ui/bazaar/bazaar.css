@@ -313,7 +313,7 @@
 .mi-bazaar .blogger-link:hover{border-bottom-style:solid;border-bottom-color:var(--bz-cyan)}
 .mi-bazaar .blogger-state{height:100%;min-height:140px;display:flex;align-items:center;justify-content:center;padding:8px}
 /* 博主帖详情（右栏/底栏）：kicker → @handle+时间 → 全文 → 媒体 → 原帖；不套新闻字段 */
-.mi-bazaar .blogger-detail{width:100%;max-width:720px;text-align:left}
+.mi-bazaar .blogger-detail{width:100%;text-align:left}
 .mi-bazaar .blogger-detail-head{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
 .mi-bazaar .blogger-detail-head h3{margin:0;font-size:var(--bz-fs-16);line-height:1.4;font-weight:var(--bz-fw-700);color:var(--bz-text);min-width:0;overflow-wrap:anywhere}
 .mi-bazaar .blogger-detail-time{margin-left:auto;flex:none;font-family:var(--bz-mono);font-size:var(--bz-fs-9-5);color:var(--bz-muted);white-space:nowrap}

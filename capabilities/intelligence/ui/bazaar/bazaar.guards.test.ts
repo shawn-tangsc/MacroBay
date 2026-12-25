@@ -388,7 +388,8 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(css).toContain('.mi-bazaar .blogger-card{position:relative;padding:7px 9px 8px;border-radius:10px;border:1px solid var(--bz-c89);background:var(--bz-c90);margin-bottom:6px}')
     expect(css).toContain('.mi-bazaar .blogger-open{position:absolute;inset:0;z-index:1;')
     expect(css).toContain('.mi-bazaar .blogger-card:hover,.mi-bazaar .blogger-card.active{border-color:var(--bz-c60);background:var(--bz-c39)}')
-    expect(css).toContain('.mi-bazaar .blogger-detail{width:100%;max-width:720px;text-align:left}')
+    expect(css).toContain('.mi-bazaar .blogger-detail{width:100%;text-align:left}')
+    expect(css).not.toContain('max-width:720px')
     expect(css).toContain('.mi-bazaar .blogger-media-grid[data-count="1"]{grid-template-columns:minmax(0,1fr)}')
     expect(css).toContain('.mi-bazaar .blogger-text{font-size:var(--bz-fs-12);line-height:1.55;color:var(--bz-c38);display:-webkit-box;-webkit-line-clamp:3;')
     // 列表里不存在展开/收起：没有 expanded 覆盖、没有 toggle 按钮样式。
