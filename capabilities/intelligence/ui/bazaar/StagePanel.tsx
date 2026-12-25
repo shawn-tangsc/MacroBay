@@ -220,9 +220,27 @@ function Deck(props: Readonly<{
   )
 }
 
-function crewTaskTitleOf(member: MonkeySquadMember): string {
+const CREW_TASK_LABEL_KEYS: Readonly<Record<string, string>> = Object.freeze({
+  classify: 'hotClassify',
+  patrol: 'hotPatrol',
+  summary: 'hotSummary',
+  lead: 'bloggerLead',
+  value: 'bloggerValue'
+})
+
+/**
+ * 班组任务名：真实 `task.title`（新闻 run 标题）优先；否则按真实 `label` 映射产品文案
+ * （direct/其它/无法识别 → 处理中）；标题和标签都没有 → 留空不编。只在 running/queued 显示。
+ */
+function crewTaskTitleOf(member: MonkeySquadMember, t: BazaarResolveText): string {
   if (member.status !== 'running' && member.status !== 'queued') return ''
-  return member.task?.title ?? ''
+  const task = member.task
+  if (task === undefined) return ''
+  const title = task.title?.trim()
+  if (title !== undefined && title !== '') return title
+  const label = task.label?.trim().toLowerCase()
+  if (label === undefined || label === '') return ''
+  return t(bazaarKey(`stage.crewTask.${CREW_TASK_LABEL_KEYS[label] ?? 'working'}`))
 }
 
 function crewStatusKeyOf(status: MonkeySquadMember['status']): string {
@@ -270,7 +288,7 @@ function CrewArea(props: Readonly<{
           role={member.roleTitle[time.language]}
           status={member.status}
           statusText={t(bazaarKey(crewStatusKeyOf(member.status)))}
-          taskTitle={crewTaskTitleOf(member)}
+          taskTitle={crewTaskTitleOf(member, t)}
           animate={animating && member.status === 'running'}
           reducedMotion={reducedMotion}
           slot={index}

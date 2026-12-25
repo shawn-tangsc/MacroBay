@@ -44,12 +44,19 @@ export const bazaarText = {
       empty: '点选热点、舆情或博主帖，查看详情'
     },
     stage: {
-      monkey: '申猴',
       stateUnknown: '状态未知',
       crew: {
         running: '运行中',
         queued: '排队中',
         idle: '空闲'
+      },
+      crewTask: {
+        hotClassify: '热点分类',
+        hotPatrol: '热点盯榜',
+        hotSummary: '热点综述',
+        bloggerLead: '观点研判',
+        bloggerValue: '信息价值判定',
+        working: '处理中'
       },
       statusPattern: '{state}：{subject}',
       flowQing: '青尾 取数',
@@ -267,12 +274,19 @@ export const bazaarText = {
       empty: 'Select a hot topic, news item, or blogger post to view details'
     },
     stage: {
-      monkey: 'Monkey',
       stateUnknown: 'Status unknown',
       crew: {
         running: 'Running',
         queued: 'Queued',
         idle: 'Idle'
+      },
+      crewTask: {
+        hotClassify: 'Hot topic classification',
+        hotPatrol: 'Hot topic patrol',
+        hotSummary: 'Hot topic recap',
+        bloggerLead: 'Post impact review',
+        bloggerValue: 'Information value review',
+        working: 'Working'
       },
       statusPattern: '{state}: {subject}',
       flowQing: 'Qingwei · Fetch',

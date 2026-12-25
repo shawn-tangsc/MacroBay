@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext'
-import type { MonkeySquadMember, MonkeySquadStatusResult } from '../../contracts/monkeySquadStatus'
+import type { MonkeySquadMember, MonkeySquadStatusResult, MonkeySquadTaskKind } from '../../contracts/monkeySquadStatus'
 import type { NewsSentimentAutoAnalysisView } from '../../news-sentiment/newsSentimentAutoAnalysis'
 import { bazaarFixtureSnapshot } from './bazaarFixtureData'
 import { createBazaarFixtureClients, defaultSquadMembers } from './bazaar.fixtures'
@@ -159,7 +159,7 @@ describe('申猴班组动态名单与真实状态（bazaar 班组卡）', () => 
     expect(cards.map((card) => card.classList.contains('is-running'))).toEqual([true, true, true, false, false, false])
     // 每卡只显示自己的真实任务标题；非新闻只给 label 不编标题；queued 显示；idle/unknown 留空
     expect(cards.map((card) => card.querySelector('.dep-title')?.textContent)).toEqual([
-      '', '墨尾自己的任务标题', '白尾正在分析的新闻', '朱尾排队中的新闻', '', ''
+      '热点分类', '墨尾自己的任务标题', '白尾正在分析的新闻', '朱尾排队中的新闻', '', ''
     ])
     expect(crew.querySelectorAll('.meter')).toHaveLength(0)
     expect(crew.querySelectorAll('button, [tabindex], [role="button"], [aria-live]')).toHaveLength(0)
@@ -181,6 +181,60 @@ describe('申猴班组动态名单与真实状态（bazaar 班组卡）', () => 
       before.map((card) => card.querySelector('.st')?.textContent)
     )
     expect(after[2]?.querySelector('.dep-title')?.textContent).toBe('白尾的任务')
+  })
+
+  it('青尾/墨尾主职责任务按真实 label 映射可读任务名（不印内部 token），direct/其它回落处理中；idle/unknown 留空', async () => {
+    const cases: readonly { kind: MonkeySquadTaskKind; label: string; status: 'running' | 'queued'; expected: string }[] = [
+      { kind: 'hot-topics', label: 'classify', status: 'running', expected: '热点分类' },
+      { kind: 'hot-topics', label: 'patrol', status: 'running', expected: '热点盯榜' },
+      { kind: 'hot-topics', label: 'summary', status: 'queued', expected: '热点综述' },
+      { kind: 'blogger-lead', label: 'lead', status: 'running', expected: '观点研判' },
+      { kind: 'blogger-value', label: 'value', status: 'running', expected: '信息价值判定' },
+      { kind: 'hot-topics', label: 'direct', status: 'running', expected: '处理中' },
+      { kind: 'blogger-lead', label: 'unknown-label', status: 'queued', expected: '处理中' }
+    ]
+    for (const entry of cases) {
+      const memberRow = entry.kind === 'hot-topics'
+        ? member({
+          agentId: 'zodiac-monkey-fetch', tone: 'qing', name: { 'zh-CN': '青尾', 'en-US': 'Qingwei' },
+          roleTitle: { 'zh-CN': '取数', 'en-US': 'Fetch' }, status: entry.status,
+          task: { kind: entry.kind, label: entry.label }
+        })
+        : member({
+          agentId: 'zodiac-monkey-digest', name: { 'zh-CN': '墨尾', 'en-US': 'Mowei' },
+          roleTitle: { 'zh-CN': '提炼', 'en-US': 'Distill' }, status: entry.status,
+          task: { kind: entry.kind, label: entry.label }
+        })
+      const el = await renderPage({ squadStatus: squadAvailable([memberRow]) })
+      const card = el.querySelector('.dep')!
+      expect(card.querySelector('.dep-title')?.textContent, `${entry.kind}:${entry.label}`).toBe(entry.expected)
+      expect(card.textContent).not.toContain(entry.label === 'unknown-label' ? 'unknown-label' : entry.label)
+      act(() => { root?.unmount() }); root = null; host?.remove(); host = null
+    }
+    // 新闻 run 真实标题优先于任何映射；无标题不编
+    const newsEl = await renderPage({
+      squadStatus: squadAvailable([
+        member({
+          agentId: 'zodiac-monkey-fetch', tone: 'qing', status: 'running',
+          task: { kind: 'news-analysis', title: '这条新闻的真实标题', label: 'classify' }
+        }),
+        member({
+          agentId: 'zodiac-monkey-digest', status: 'running',
+          task: { kind: 'news-analysis' }
+        }),
+        member({
+          agentId: 'zodiac-monkey-news-a', status: 'idle',
+          task: { kind: 'hot-topics', label: 'classify' }
+        }),
+        member({
+          agentId: 'zodiac-monkey-news-b', status: 'unknown',
+          task: { kind: 'blogger-value', label: 'value' }
+        })
+      ])
+    })
+    expect([...newsEl.querySelectorAll('.dep-title')].map((node) => node.textContent)).toEqual([
+      '这条新闻的真实标题', '', '', ''
+    ])
   })
 
   it('5 人以上仍全量渲染卡片（内部滚动由 CSS 承担），0 人时不渲染班组区', async () => {
@@ -358,5 +412,24 @@ describe('顶栏当前 running 新闻药丸按实际作者（角色表顺序去�
     }
     const unknownEl = await renderPage({ snapshot: unknownSnapshot })
     expect(unknownEl.querySelector('.top .pill')?.textContent).toBe('正在分析')
+    act(() => { root?.unmount() }); root = null; (host as HTMLDivElement | null)?.remove(); host = null
+
+    // 已知作者 + 未知作者混合 running：不冒充具体作者，整体用通用状态词
+    const mixedSnapshot = {
+      ...bazaarFixtureSnapshot,
+      news: bazaarFixtureSnapshot.news.map((item, index) => index === 0
+        ? {
+          ...item,
+          autoAnalysis: {
+            state: 'pending' as const, runStatus: 'running',
+            authorAgentId: 'zodiac-monkey-news-a', authorName: { 'zh-CN': '白尾', 'en-US': 'Baiwei' }
+          }
+        }
+        : index === 1
+          ? { ...item, autoAnalysis: { state: 'pending' as const, runStatus: 'running' } }
+          : item)
+    }
+    const mixedEl = await renderPage({ snapshot: mixedSnapshot })
+    expect(mixedEl.querySelector('.top .pill')?.textContent).toBe('正在分析')
   })
 })

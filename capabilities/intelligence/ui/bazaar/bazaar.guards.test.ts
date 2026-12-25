@@ -148,7 +148,15 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect('statusIdle' in en.stage).toBe(false)
     expect('idle' in en.stage).toBe(false)
     expect(en.stage.stateUnknown).toBe('Status unknown')
-    expect(en.stage.crew).toEqual({ running: 'Running', queued: 'Queued', idle: 'Idle' })
+    expect(en.stage.crew).toMatchObject({ running: 'Running', queued: 'Queued', idle: 'Idle' })
+    expect(en.stage.crewTask).toEqual({
+      hotClassify: 'Hot topic classification',
+      hotPatrol: 'Hot topic patrol',
+      hotSummary: 'Hot topic recap',
+      bloggerLead: 'Post impact review',
+      bloggerValue: 'Information value review',
+      working: 'Working'
+    })
     expect(en.stage.statusPattern).toBe('{state}: {subject}')
     expect(en.stage.flowQingWatch).toBe('Qingwei · Watching the board')
     expect(en.slip.scanPattern).toBe('{who} · {state}')
@@ -323,7 +331,17 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(zh.slip.scanPattern).toBe('{who} · {state}')
     expect(zh.slip.blogger).toBe('博主帖')
     expect(zh.pill.running).toBe('{who} · 正在分析')
-    expect(zh.stage.crew).toEqual({ running: '运行中', queued: '排队中', idle: '空闲' })
+    expect(zh.stage.crew).toMatchObject({ running: '运行中', queued: '排队中', idle: '空闲' })
+    expect(zh.stage.crewTask).toEqual({
+      hotClassify: '热点分类',
+      hotPatrol: '热点盯榜',
+      hotSummary: '热点综述',
+      bloggerLead: '观点研判',
+      bloggerValue: '信息价值判定',
+      working: '处理中'
+    })
+    expect('monkey' in zh.stage).toBe(false)
+    expect('monkey' in bazaarText['en-US'].stage).toBe(false)
     for (const key of ['statusNews', 'statusHot', 'statusHotPrefix', 'statusHotRank', 'statusHotSuffix', 'busyQing', 'busyMo']) {
       expect(Object.keys(zh.stage), key).not.toContain(key)
     }

@@ -8,6 +8,7 @@ import {
   bazaarNextSelectionAfterHotRefresh,
   bazaarTopHotTopics,
   buildBazaarDeckItems,
+  type BazaarNewsItem,
   type BazaarDeckItem,
   type BazaarResolveText,
   type BazaarSelection,
@@ -169,21 +170,25 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
 
   const runningItems = live.news.items.filter((item) => item.autoAnalysis?.state === 'pending' && item.autoAnalysis.runStatus === 'running')
   const newsRunning = runningItems.length > 0
-  const runningAuthorIds = [...new Set(runningItems.flatMap((item) => {
-    const authorId = item.autoAnalysis?.authorAgentId
-    const name = item.autoAnalysis?.authorName
-    return authorId === undefined || name === undefined ? [] : [authorId]
-  }))].sort((left, right) => {
+  const authorNameOfRunningItem = (item: BazaarNewsItem): string => {
+    const auto = item.autoAnalysis
+    if (auto?.authorAgentId === undefined || auto.authorName === undefined) return ''
+    return (auto.authorName[time.language] ?? auto.authorName['zh-CN'] ?? auto.authorName['en-US'] ?? '').trim()
+  }
+  // 全部 running 行作者都可识别才带 who；存在未知作者 running 行时用通用「正在分析」，不冒充具体作者。
+  const allRunningIdentified = runningItems.length > 0
+    && runningItems.every((item) => item.autoAnalysis?.authorAgentId !== undefined && authorNameOfRunningItem(item) !== '')
+  const runningAuthorIds = allRunningIdentified ? [...new Set(runningItems.flatMap((item) => [item.autoAnalysis!.authorAgentId!]))].sort((left, right) => {
     const orderOf = (agentId: string): number => {
       const role = intelligenceAgentRoles.find((candidate) => candidate.agentId === agentId)
       return role === undefined ? Number.MAX_SAFE_INTEGER : Number(role.order)
     }
     return orderOf(left) - orderOf(right) || left.localeCompare(right)
-  })
+  }) : []
   const runningAuthorNames = runningAuthorIds.flatMap((agentId) => {
     const item = runningItems.find((candidate) => candidate.autoAnalysis?.authorAgentId === agentId)
-    const name = item?.autoAnalysis?.authorName?.[time.language] ?? item?.autoAnalysis?.authorName?.['zh-CN']
-    return name === undefined || name.trim() === '' ? [] : [name]
+    const name = item === undefined ? '' : authorNameOfRunningItem(item)
+    return name === '' ? [] : [name]
   })
   const runningWho = runningAuthorNames.length === 0
     ? ''
