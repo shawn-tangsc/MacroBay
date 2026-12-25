@@ -50,7 +50,7 @@ function profile(): IntelligenceSourceProfile {
   }
 }
 
-function v1Record(id: string): AppendRawRecordInput {
+function v2Record(id: string): AppendRawRecordInput {
   const payloadBody = JSON.stringify({
     kind: 'x-blogger-post',
     id,
@@ -72,7 +72,7 @@ function v1Record(id: string): AppendRawRecordInput {
     payloadBody,
     payloadHash: 'old-hash-' + id,
     sourceDedupeKey: `x:post:${id}`,
-    parserVersion: 'x-bloggers-v1',
+    parserVersion: 'x-bloggers-v2',
     payloadMetaJson: JSON.stringify({ handle: 'Cobie', mediaCount: 1 })
   }
 }
@@ -92,6 +92,12 @@ function mediaBody(id: string): string {
       media: {
         all: [{ type: 'photo', url: 'https://pbs.twimg.com/media/chart.jpg?name=orig', width: 1200, height: 800 }]
       },
+      views: 19156,
+      replies: 9,
+      reposts: 0,
+      likes: 10,
+      bookmarks: 2,
+      quotes: 0,
       replying_to: null,
       reposted_by: null
     }],
@@ -100,9 +106,9 @@ function mediaBody(id: string): string {
 }
 
 describe('x-bloggers · parser upgrade refresh', () => {
-  it('refreshes a stored v1 record in place with v2 media (same dedupe key/id), then skips it as current', async () => {
+  it('refreshes a stored v2 record in place with v3 media+counts (same dedupe key/id), then skips it as current', async () => {
     const store = createRawRecordStore()
-    const seeded = store.appendRawRecord(v1Record('1001'))!
+    const seeded = store.appendRawRecord(v2Record('1001'))!
     const events: string[] = []
     const adapter = createXBloggersAdapter({ now: () => NOW, log: () => undefined })
     const run = (runId: string) => collectSourceOnce(
@@ -144,7 +150,7 @@ describe('x-bloggers · parser upgrade refresh', () => {
     const refreshed = store.findBySourceDedupeKey('x-bloggers', 'x:post:1001')!
     expect(refreshed.rawRecordId).toBe(seeded.rawRecordId)
     expect(refreshed.detectedAt).toBe(seeded.detectedAt)
-    expect(refreshed.parserVersion).toBe('x-bloggers-v2')
+    expect(refreshed.parserVersion).toBe('x-bloggers-v3')
     expect(refreshed.processingState).toBe('received')
     expect(store.listBySourceId('x-bloggers')).toHaveLength(1)
     const read = store.readPayloadBody(refreshed)
@@ -155,6 +161,9 @@ describe('x-bloggers · parser upgrade refresh', () => {
       width: 1200,
       height: 800
     }])
+    expect(JSON.parse(read.body).metrics).toEqual({
+      views: 19156, replies: 9, reposts: 0, likes: 10, bookmarks: 2, quotes: 0
+    })
 
     events.length = 0
     const second = await run('run-2')

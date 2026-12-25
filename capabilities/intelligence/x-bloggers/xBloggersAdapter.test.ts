@@ -136,11 +136,11 @@ describe('xBloggersAdapter', () => {
       runId: 'run-2',
       fetchText,
       isKnownDuplicate: () => true,
-      existingRecordParserVersion: (key) => key === 'x:post:1001' ? 'x-bloggers-v1' : 'x-bloggers-v2'
+      existingRecordParserVersion: (key) => key === 'x:post:1001' ? 'x-bloggers-v1' : 'x-bloggers-v3'
     })
     expect(outcome.records.map((record) => record.sourceDedupeKey)).toEqual(['x:post:1001'])
     expect(outcome.records[0]?.refreshExisting).toBe(true)
-    expect(outcome.records[0]?.parserVersion).toBe('x-bloggers-v2')
+    expect(outcome.records[0]?.parserVersion).toBe('x-bloggers-v3')
     expect(outcome.records[0]?.payloadBody).toContain('"media"')
     expect(outcome.emptyIsNormal).toBeUndefined()
     const allStale = await adapter.collectDetailed!({
@@ -169,10 +169,10 @@ describe('xBloggersAdapter', () => {
       config: configWith(accounts),
       runId: 'run-1',
       fetchText,
-      existingRecordParserVersion: (key) => key === 'x:post:1001' ? 'x-bloggers-v1' : 'x-bloggers-v2',
+      existingRecordParserVersion: (key) => key === 'x:post:1001' ? 'x-bloggers-v1' : 'x-bloggers-v3',
       existingRecords: () => [
         { sourceDedupeKey: 'x:post:1001', parserVersion: 'x-bloggers-v1' },
-        { sourceDedupeKey: 'x:post:1002', parserVersion: 'x-bloggers-v2' },
+        { sourceDedupeKey: 'x:post:1002', parserVersion: 'x-bloggers-v3' },
         { sourceDedupeKey: 'x:post:1001', parserVersion: 'x-bloggers-v1' }
       ]
     })
@@ -184,6 +184,34 @@ describe('xBloggersAdapter', () => {
       ['x:post:1001', true]
     ])
     expect(outcome.records[0]?.payloadBody).toContain('"media"')
+  })
+
+  it('parser-upgrade refresh failure emits no replacement, so the old raw record stays and is retried next round', async () => {
+    const accounts = [{ restId: '111' }]
+    const { calls, fetchText } = fakeFetch((url) => {
+      if (url.endsWith('/profile/id:111/media')) return mediaBody([])
+      if (url.endsWith('/status/1001')) return JSON.stringify({ code: 404, message: 'not found' })
+      throw new Error(`unexpected url: ${url}`)
+    })
+    const adapter = createXBloggersAdapter({ now: () => NOW, log: () => undefined })
+    const run = (runId: string) => adapter.collectDetailed!({
+      config: configWith(accounts),
+      runId,
+      fetchText,
+      existingRecordParserVersion: () => 'x-bloggers-v2',
+      existingRecords: () => [{ sourceDedupeKey: 'x:post:1001', parserVersion: 'x-bloggers-v2' }]
+    })
+    expect(await run('run-1')).toEqual({ records: [], emptyIsNormal: true })
+    expect(calls).toEqual([
+      'https://api.fxtwitter.com/2/profile/id:111/media',
+      'https://api.fxtwitter.com/2/status/1001'
+    ])
+    calls.length = 0
+    expect(await run('run-2')).toEqual({ records: [], emptyIsNormal: true })
+    expect(calls).toEqual([
+      'https://api.fxtwitter.com/2/profile/id:111/media',
+      'https://api.fxtwitter.com/2/status/1001'
+    ])
   })
 
   it('caps accounts at 20, posts at 30 and requests at 20', async () => {
@@ -250,7 +278,7 @@ describe('xBloggersAdapter', () => {
   it('registers x-bloggers separately from x-articles and x-accounts', () => {
     const adapter = getIntelligenceAdapter('x-bloggers')
     expect(adapter?.adapterType).toBe('rest-api-poller')
-    expect(adapter?.parserVersion).toBe('x-bloggers-v2')
+    expect(adapter?.parserVersion).toBe('x-bloggers-v3')
     expect(adapter?.supportedSourceIds).toEqual(['x-bloggers'])
     expect(getIntelligenceAdapter('x-articles')?.supportedSourceIds).toEqual(['x-articles'])
     expect(getIntelligenceAdapter('x-accounts')).toBeUndefined()

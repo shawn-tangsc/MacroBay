@@ -142,7 +142,8 @@ export function createBloggerFeedReader(deps: BloggerFeedReaderDeps): (query?: B
           text: post.text,
           textState: post.textState,
           ...(post.truncated ? { truncated: true } : {}),
-          ...(post.media === undefined ? {} : { media: post.media })
+          ...(post.media === undefined ? {} : { media: post.media }),
+          ...(post.metrics === undefined ? {} : { metrics: post.metrics })
         })
       }
       items.sort((left, right) => right.postedAt.localeCompare(left.postedAt) || right.id.localeCompare(left.id))

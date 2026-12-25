@@ -6,6 +6,20 @@
  */
 import type { BloggerMediaView } from './bloggerMediaView'
 export type { BloggerMediaView } from './bloggerMediaView'
+
+/**
+ * 博主帖互动计数（X 接口每次返回的累计值）。缺/非法字段缺席，不补 0；0 是真实 0。
+ * 只读展示/下游判断用，不参与价值门槛、lead、handoff、摘要或候选筛选。
+ */
+export type BloggerPostMetrics = Readonly<{
+  views?: number
+  replies?: number
+  reposts?: number
+  likes?: number
+  bookmarks?: number
+  quotes?: number
+}>
+
 export type BloggerPostView = Readonly<{
   id: string
   /** X screen_name（不含 @；展示时加 @）。 */
@@ -19,6 +33,8 @@ export type BloggerPostView = Readonly<{
   truncated?: boolean
   /** 规范化媒体清单（最多 4 条；缺/全坏时省略，不出现空数组）。旧 v1 payload 无此字段。 */
   media?: readonly BloggerMediaView[]
+  /** 采集时的互动计数快照；旧 payload / 字段全缺时省略。 */
+  metrics?: BloggerPostMetrics
 }>
 
 export type BloggerFeedCause = 'no-posts' | 'no-whitelist' | 'source-disabled'

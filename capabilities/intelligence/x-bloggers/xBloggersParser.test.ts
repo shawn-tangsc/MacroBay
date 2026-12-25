@@ -27,6 +27,7 @@ function mediaRow(input: {
   replyingTo?: unknown
   media?: unknown
   displayName?: string
+  metrics?: Readonly<Record<string, unknown>>
 }): Record<string, unknown> {
   return {
     type: 'status',
@@ -40,7 +41,8 @@ function mediaRow(input: {
     media: input.media ?? { all: [{ type: 'photo', url: 'https://pbs.twimg.com/media/a.jpg', width: 1200, height: 800 }], photos: [{ type: 'photo', url: 'https://pbs.twimg.com/media/a.jpg', width: 1200, height: 800 }] },
     replying_to: input.replyingTo ?? null,
     reposted_by: input.repostedBy ?? null,
-    quote: null
+    quote: null,
+    ...(input.metrics ?? {})
   }
 }
 
@@ -50,7 +52,10 @@ function mediaBody(rows: readonly unknown[]): string {
 
 describe('xBloggersParser · /media 列表', () => {
   it('reads the real media status shape and keeps media+text original posts', () => {
-    const posts = parseXBloggersMediaResponse(mediaBody([mediaRow({ id: '2135842887430758596', handle: 'binance', displayName: 'Binance' })]), NOW, 7)
+    const posts = parseXBloggersMediaResponse(mediaBody([mediaRow({
+      id: '2135842887430758596', handle: 'binance', displayName: 'Binance',
+      metrics: { views: 19156, replies: 9, reposts: 0, likes: 10, bookmarks: 2, quotes: 0 }
+    })]), NOW, 7)
     expect(posts).toEqual([{
       id: '2135842887430758596',
       handle: 'binance',
@@ -61,8 +66,23 @@ describe('xBloggersParser · /media 列表', () => {
       text: 'A real opinion post with a chart',
       lang: 'en',
       mediaCount: 1,
+      metrics: { views: 19156, replies: 9, reposts: 0, likes: 10, bookmarks: 2, quotes: 0 },
       media: [{ kind: 'photo', previewUrl: 'https://pbs.twimg.com/media/a.jpg', width: 1200, height: 800 }]
     }])
+  })
+
+  it('keeps real zero counts, drops missing/invalid counts without filling 0', () => {
+    const posts = parseXBloggersMediaResponse(mediaBody([
+      mediaRow({
+        id: '201',
+        metrics: { views: 0, likes: -1, reposts: '3', replies: 1.5, bookmarks: Number.NaN, quotes: 7 }
+      }),
+      mediaRow({ id: '202' }),
+      mediaRow({ id: '203', metrics: { views: null, likes: undefined, reposts: Infinity } })
+    ]), NOW, 7)
+    expect(posts.find((post) => post.id === '201')?.metrics).toEqual({ views: 0, quotes: 7 })
+    expect(posts.find((post) => post.id === '202')?.metrics).toBeUndefined()
+    expect(posts.find((post) => post.id === '203')?.metrics).toBeUndefined()
   })
 
   it('skips pure retweets, replies, media-less rows, pure-media rows and out-of-window rows', () => {
@@ -188,6 +208,7 @@ describe('xBloggersParser · raw payload 与排除链', () => {
     const payload = xBloggerRawPayloadOf(post)
     expect(payload.kind).toBe('x-blogger-post')
     expect(payload.mediaCount).toBe(1)
+    expect(payload).not.toHaveProperty('metrics')
     const body = JSON.stringify(payload)
     expect(isXBloggerRawPayload(body)).toBe(true)
     const parsed = parseXBloggerRawPayload(payload)
@@ -197,7 +218,7 @@ describe('xBloggersParser · raw payload 与排除链', () => {
     expect(parsed.publishedAt).toBe('2026-12-23T21:00:01.000Z')
     const record = xBloggerRawRecordOf({ config: { sourceId: 'x-bloggers' } as never, runId: 'run-1', post })
     expect(record.sourceDedupeKey).toBe('x:post:99')
-    expect(record.parserVersion).toBe('x-bloggers-v2')
+    expect(record.parserVersion).toBe('x-bloggers-v3')
     expect(record.payloadMetaJson).toContain('"handle":"Cobie"')
     const normalized = normalizeXBloggerItem({
       config: { sourceId: 'x-bloggers' } as never,
@@ -206,6 +227,15 @@ describe('xBloggersParser · raw payload 与排除链', () => {
     })
     expect(normalized.canonicalDedupeKey).toBe('x:post:99')
     expect(normalized.url).toBe(parsed.sourceUrl)
+    // 旧 payload 没有 metrics 也能解析；带 metrics 的新 payload 原样保留计数、不逼 normalize 消费。
+    const legacyPayload = { ...payload } as Record<string, unknown>
+    delete legacyPayload.metrics
+    expect(parseXBloggerRawPayload(legacyPayload).externalId).toBe('99')
+    const withMetrics = parseXBloggersMediaResponse(mediaBody([mediaRow({
+      id: '100', metrics: { views: 5, likes: 2 }
+    })]), NOW, 7)[0]!
+    expect(xBloggerRawPayloadOf(withMetrics).metrics).toEqual({ views: 5, likes: 2 })
+    expect(parseXBloggerRawPayload(xBloggerRawPayloadOf(withMetrics)).externalId).toBe('100')
   })
 
   it('keeps x-bloggers out of admission and marks its normalized drafts ignored as opinion-only material', () => {

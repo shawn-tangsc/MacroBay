@@ -8,7 +8,9 @@ import type {
 } from '@capabilities/data-sources'
 
 import type { BloggerMediaView } from '../contracts/bloggerMediaView'
+import type { BloggerPostMetrics } from '../contracts/bloggerPosts'
 import { normalizeXBloggerMediaFromApi } from './bloggerMedia'
+import { readBloggerMetrics } from './bloggerMetrics'
 
 import {
   isWithinMaxAge,
@@ -26,7 +28,7 @@ import {
  * 跳过 `reposted_by`（纯转推）与 `replying_to`（纯回复）；不递归抓引用/thread。
  * 博主帖不评分、不进 news_sentiment，只写 raw record（7 天保留）供只读读口使用。
  */
-export const X_BLOGGERS_PARSER_VERSION = 'x-bloggers-v2'
+export const X_BLOGGERS_PARSER_VERSION = 'x-bloggers-v3'
 export const X_BLOGGERS_DEFAULT_MAX_AGE_DAYS = 7
 export const X_BLOGGERS_MAX_ACCOUNTS_PER_POLL = 20
 export const X_BLOGGERS_MAX_POSTS_PER_POLL = 30
@@ -42,6 +44,8 @@ export type XBloggerPost = Readonly<{
   text: string
   lang?: string
   mediaCount: number
+  /** 采集时接口返回的 6 项累计计数；缺/非法字段缺席。 */
+  metrics?: BloggerPostMetrics
   /** 规范化后的媒体清单（photo 原图 / video·gif 封面；最多 4 条）。无可用媒体时省略。 */
   media?: readonly BloggerMediaView[]
 }>
@@ -57,6 +61,7 @@ export type XBloggerRawPayload = Readonly<{
   text: string
   lang?: string
   mediaCount: number
+  metrics?: BloggerPostMetrics
   media?: readonly BloggerMediaView[]
 }>
 
@@ -108,6 +113,7 @@ function xBloggerRowResult(record: Record<string, unknown>, now: Date, maxAgeDay
   if (!isWithinMaxAge(published.publishedAt, now, maxAgeDays)) return { kind: 'skip' }
   const displayName = trimString(author?.name)
   const lang = trimString(record.lang)
+  const metrics = readBloggerMetrics(record)
   return {
     kind: 'post',
     post: {
@@ -120,6 +126,7 @@ function xBloggerRowResult(record: Record<string, unknown>, now: Date, maxAgeDay
       text,
       ...(lang ? { lang } : {}),
       mediaCount,
+      ...(metrics === undefined ? {} : { metrics }),
       ...(media.length > 0 ? { media } : {})
     }
   }
@@ -193,6 +200,7 @@ export function xBloggerRawPayloadOf(post: XBloggerPost): XBloggerRawPayload {
     text: post.text,
     ...(post.lang ? { lang: post.lang } : {}),
     mediaCount: post.mediaCount,
+    ...(post.metrics === undefined ? {} : { metrics: post.metrics }),
     ...(post.media && post.media.length > 0 ? { media: post.media } : {})
   }
 }

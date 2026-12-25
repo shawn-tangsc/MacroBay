@@ -18,6 +18,7 @@ function post(overrides: Partial<XBloggerPost> & { id: string }): XBloggerPost {
     postedAt: overrides.postedAt ?? '2026-12-23T21:00:00.000Z',
     url: overrides.url ?? `https://x.com/${overrides.handle ?? 'Cobie'}/status/${overrides.id}`,
     text: overrides.text ?? `Opinion post ${overrides.id}`,
+    ...(overrides.metrics === undefined ? {} : { metrics: overrides.metrics }),
     mediaCount: 1
   }
 }
@@ -275,5 +276,18 @@ describe('bloggerFeedRead', () => {
   it('rejects a malformed cursor as unavailable (not empty)', async () => {
     const read = readerWith({ posts: [post({ id: '1' })] })
     await expect(read({ cursor: 'not-a-cursor' })).resolves.toMatchObject({ state: 'unavailable', reason: 'invalid-cursor' })
+  })
+
+  it('passes parsed counts through to feed items; old payloads without counts omit metrics', async () => {
+    const read = readerWith({ posts: [
+      post({ id: 'm1', metrics: { views: 19156, replies: 9, reposts: 0, likes: 10, bookmarks: 2, quotes: 0 } }),
+      post({ id: 'old' })
+    ] })
+    const view = await read({})
+    if (view.state !== 'available') throw new Error('expected available')
+    expect(view.items.find((item) => item.id === 'm1')?.metrics).toEqual({
+      views: 19156, replies: 9, reposts: 0, likes: 10, bookmarks: 2, quotes: 0
+    })
+    expect(view.items.find((item) => item.id === 'old')).not.toHaveProperty('metrics')
   })
 })

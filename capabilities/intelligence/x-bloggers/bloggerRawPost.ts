@@ -1,10 +1,12 @@
 import type { RawIntelligenceRecord, RawRecordStore } from '@capabilities/data-sources'
 
 import type { BloggerMediaView } from '../contracts/bloggerMediaView'
+import type { BloggerPostMetrics } from '../contracts/bloggerPosts'
 import { contentSigOfText } from '../contracts/bloggerValueVerdict'
 import { NEWS_SENTIMENT_LIMITS } from '../schema/newsSentiment'
 import { trimString, xStatusIdFromUrl } from '../x-articles/xArticlesText'
 import { readBloggerMediaFromPayload } from './bloggerMedia'
+import { readBloggerMetrics } from './bloggerMetrics'
 
 /**
  * x-bloggers raw record → 博主帖（页面 feed、巳蛇读口、价值闸门共用同一份解析）。
@@ -26,6 +28,7 @@ export type BloggerRawPost = Readonly<{
   contentSig: string
   truncated?: boolean
   media?: readonly BloggerMediaView[]
+  metrics?: BloggerPostMetrics
 }>
 
 type RawPayloadRead = ReturnType<RawRecordStore['readPayloadBody']>
@@ -95,6 +98,7 @@ export function bloggerRawPostOf(
   }
   const displayName = trimString(payload?.displayName) ?? meta.displayName
   const media = readBloggerMediaFromPayload(payload?.media)
+  const metrics = readBloggerMetrics(payload?.metrics)
   return {
     rawRecordId: record.rawRecordId,
     id,
@@ -106,6 +110,7 @@ export function bloggerRawPostOf(
     textState,
     contentSig,
     ...(truncated ? { truncated: true } : {}),
-    ...(media.length > 0 ? { media } : {})
+    ...(media.length > 0 ? { media } : {}),
+    ...(metrics === undefined ? {} : { metrics })
   }
 }
