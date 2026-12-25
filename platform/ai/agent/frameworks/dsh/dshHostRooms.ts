@@ -35,6 +35,14 @@ export type HostRoomProgressEntry = Readonly<{
 /** 群里的一行消息（宿主 `group-rows` 的 `rows[]`；只取我们要的三样，别的字段原样不动）。 */
 export type HostRoomRow = Readonly<{ speaker: string; text: string; at: string; kind?: string }>
 
+/** `group-new-part` 的结果：只列真正切换/本来干净/跳过（忙或失败）的成员；不猜。 */
+export type HostRoomNewPartResult = Readonly<{
+  roomId: string
+  switched: readonly Readonly<{ botId: string; name: string; previousSessionId?: string; sessionId?: string | null }>[]
+  alreadyClean: readonly Readonly<{ botId: string; name: string }>[]
+  skipped: readonly Readonly<{ botId: string; name: string; reason: string }>[]
+}>
+
 export type HostRoomClient = Readonly<{
   createRoom(input: Readonly<{ name: string; members: readonly string[] }>): Promise<HostRoomResult<Readonly<{ roomId: string; name: string }>>>
   /**
@@ -63,6 +71,12 @@ export type HostRoomClient = Readonly<{
     open: boolean
     active: boolean
   }>>>
+  /**
+   * 给群内**空闲成员**开干净段（ds-bot `group-new-part`；2026-12-25 §9.30 降本）：
+   * 只换段、保留群日志/公告/todo；新段的 `seen` 对齐到当前 room.seq（不重吞旧消息）。
+   * 忙/正在切换/失败的成员进 `skipped`，**不假装换成功**。
+   */
+  groupNewPart?(input: Readonly<{ roomId: string; botIds?: readonly string[] }>): Promise<HostRoomResult<HostRoomNewPartResult>>
   /** 读宿主 state（自测取成员、按群名解析 roomId；只读，不改任何东西）。 */
   readState(): Promise<HostRoomResult<unknown>>
 }>
@@ -202,6 +216,38 @@ export function createHostRoomClient(deps: HostRoomDeps): HostRoomClient {
           }),
           open: record.open === true,
           active: record.active === true
+        }
+      })
+    },
+    async groupNewPart(input) {
+      return post('group-new-part', {
+        roomId: input.roomId,
+        ...(input.botIds === undefined ? {} : { botIds: [...input.botIds] })
+      }, (value) => {
+        const record = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
+        const entriesOf = (raw: unknown): readonly Record<string, unknown>[] => Array.isArray(raw)
+          ? raw.map((entry) => (typeof entry === 'object' && entry !== null ? entry as Record<string, unknown> : {}))
+          : []
+        const textField = (entry: Record<string, unknown>, key: string): string | undefined =>
+          typeof entry[key] === 'string' && (entry[key] as string).trim() !== '' ? (entry[key] as string).trim() : undefined
+        return {
+          roomId: textField(record, 'roomId') ?? input.roomId,
+          switched: entriesOf(record.switched).map((entry) => ({
+            botId: textField(entry, 'botId') ?? '',
+            name: textField(entry, 'name') ?? '',
+            ...(textField(entry, 'previousSessionId') === undefined ? {} : { previousSessionId: textField(entry, 'previousSessionId')! }),
+            ...(entry.sessionId === null || textField(entry, 'sessionId') !== undefined
+              ? { sessionId: entry.sessionId === null ? null : textField(entry, 'sessionId')! }
+              : {})
+          })),
+          alreadyClean: entriesOf(record.alreadyClean).map((entry) => ({
+            botId: textField(entry, 'botId') ?? '', name: textField(entry, 'name') ?? ''
+          })),
+          skipped: entriesOf(record.skipped).map((entry) => ({
+            botId: textField(entry, 'botId') ?? '',
+            name: textField(entry, 'name') ?? '',
+            reason: textField(entry, 'reason') ?? 'unknown'
+          }))
         }
       })
     },

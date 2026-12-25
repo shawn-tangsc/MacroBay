@@ -63,7 +63,7 @@ export function appendRunVersion(input: Readonly<{
       // 不会用写前旧快照把并发写者刚写入的真实 tokens 盖成 unavailable。
       const tokenFields: Readonly<Record<string, unknown>> = input.status === 'running' || input.run.roomId === ''
         ? {}
-        : tokenPatchOf(latestPayload, input.run.roomId)
+        : tokenPatchOf(latestPayload, input.run.roomId, input.run.steps.map((step) => ({ index: step.index, actor: step.actor, at: step.at })))
       // 别人写的键先摆着，本流程自己的字段盖自己的那部分。
       const merged: Record<string, unknown> = {
         ...latestPayload,

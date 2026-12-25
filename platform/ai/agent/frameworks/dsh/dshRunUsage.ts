@@ -47,6 +47,38 @@ export type DshSessionUsage = Readonly<{
   calls: number
 }>
 
+/** 一次模型调用（会话日志里一条带 usage 的 `assistant/message`）；`at` 是事件时间（毫秒，日志没写就没有）。 */
+export type DshUsageEvent = Readonly<{
+  at?: number
+  input?: number
+  output?: number
+  cached?: number
+}>
+
+export type DshRoomUsageReasonCode =
+  | 'room-id-missing'
+  | 'dsh-home-missing'
+  | 'room-not-found'
+  | 'no-member-sessions'
+  | 'member-session-unreadable'
+  | 'no-usage'
+
+/**
+ * 一单整间房的用量明细（2026-12-26 降本基线）：
+ * - `usage`：整单合计（与旧 `readDshRoomUsage` 同口径）；
+ * - `byMember`：ds-bot `state.json` 里 `room.sessions[botId]` / `segments[botId]` 的**按角色**合计；
+ * - `events`：按事件时间列出每次模型调用，供调用方按棒时间窗切分（没有 time 的事件不进 events）；
+ * - 读不到时 `state:'unavailable'` 带固定 reasonCode，不补 0。
+ */
+export type DshRoomUsageDetail =
+  | Readonly<{
+    state: 'available'
+    usage: DshSessionUsage
+    byMember: Readonly<Record<string, DshSessionUsage>>
+    events: readonly (DshUsageEvent & Readonly<{ botId?: string }>)[]
+  }>
+  | Readonly<{ state: 'unavailable'; reasonCode: DshRoomUsageReasonCode }>
+
 /** DSH 会话日志里已经发出、还没拿到结果的工具调用（`tool/call` 已记、`tool/result` 未记）。 */
 export type DshPendingToolCall = Readonly<{
   callId: string
@@ -159,33 +191,50 @@ export function readDshRoomUsage(
   roomId: string,
   options: DshRunUsageOptions = {}
 ): DshSessionUsage | undefined {
+  const detail = readDshRoomUsageDetail(roomId, options)
+  return detail.state === 'available' ? detail.usage : undefined
+}
+
+/**
+ * 整间房用量的明细版（2026-12-26 降本基线）：整单合计 + 按角色 + 每次调用事件时间 + 不可用原因码。
+ * `readDshRoomUsage` 仍是它的合计投影，旧行为不变。
+ */
+export function readDshRoomUsageDetail(
+  roomId: string,
+  options: DshRunUsageOptions = {}
+): DshRoomUsageDetail {
+  const unavailable = (reasonCode: DshRoomUsageReasonCode): DshRoomUsageDetail => Object.freeze({ state: 'unavailable', reasonCode })
   const id = roomId.trim()
-  if (id === '') return undefined
+  if (id === '') return unavailable('room-id-missing')
   const home = options.dshHome ?? dshProcessAccess()?.dshHome
-  if (home === undefined || home === '') return undefined
+  if (home === undefined || home === '') return unavailable('dsh-home-missing')
   const room = roomOfState(home, id)
-  if (room === undefined) return undefined
+  if (room === undefined) return unavailable('room-not-found')
   const sessionIds = new Set<string>()
   /** 参与 bot 的群会话：这些文件读不到＝这一单少了某只 bot 的用量，不能拿部分和冒充整单。 */
   const requiredSessionIds = new Set<string>()
+  /** 会话 → botId（ds-bot 房间的 sessions/segments 映射，按角色归属的唯一来源）。 */
+  const sessionBot = new Map<string, string>()
   const add = (value: unknown): void => {
     if (typeof value === 'string' && value.trim() !== '') sessionIds.add(value.trim())
   }
-  const addRequired = (value: unknown): void => {
+  const addRequired = (value: unknown, botId: string): void => {
     if (typeof value === 'string' && value.trim() !== '') {
       const trimmed = value.trim()
       sessionIds.add(trimmed)
       requiredSessionIds.add(trimmed)
+      if (!sessionBot.has(trimmed)) sessionBot.set(trimmed, botId)
     }
   }
   add(room.sessionId)
   add(room.id)
   for (const part of arrayOf(room.parts)) add(recordOf(part)?.sessionId)
-  for (const sessionId of Object.values(recordOf(room.sessions) ?? {})) addRequired(sessionId)
-  for (const segments of Object.values(recordOf(room.segments) ?? {})) {
-    for (const segment of arrayOf(segments)) addRequired(recordOf(segment)?.sessionId)
+  for (const [botId, sessionId] of Object.entries(recordOf(room.sessions) ?? {})) addRequired(sessionId, botId)
+  for (const [botId, segments] of Object.entries(recordOf(room.segments) ?? {})) {
+    for (const segment of arrayOf(segments)) addRequired(recordOf(segment)?.sessionId, botId)
   }
-  if (sessionIds.size === 0) return undefined
+  if (sessionIds.size === 0) return unavailable('no-member-sessions')
+  if (requiredSessionIds.size === 0) return unavailable('no-member-sessions')
   let calls = 0
   let input = 0
   let output = 0
@@ -194,6 +243,8 @@ export function readDshRoomUsage(
   let seenOutput = false
   let seenCached = false
   let unreadable = false
+  const byMember: Record<string, DshSessionUsage> = {}
+  const events: Array<DshUsageEvent & Readonly<{ botId?: string }>> = []
   for (const sessionId of sessionIds) {
     const outcome = readDshSessionUsageOutcome(sessionId, options)
     if (outcome.state === 'unreadable') {
@@ -217,14 +268,76 @@ export function readDshRoomUsage(
       seenCached = true
       cached += usage.cached
     }
+    const botId = sessionBot.get(sessionId)
+    if (botId !== undefined) {
+      const previous = byMember[botId]
+      byMember[botId] = mergeMemberUsage(previous, usage)
+    }
+    const sessionEvents = sessionUsageEventsOf(room, sessionId, home, options)
+    if (sessionEvents !== undefined) {
+      for (const event of sessionEvents) {
+        events.push(botId === undefined ? event : { ...event, botId })
+      }
+    }
   }
-  if (unreadable || calls === 0) return undefined
+  if (unreadable) return unavailable('member-session-unreadable')
+  if (calls === 0) return unavailable('no-usage')
+  const frozenByMember: Record<string, DshSessionUsage> = {}
+  for (const [botId, member] of Object.entries(byMember)) frozenByMember[botId] = Object.freeze({ ...member })
+  events.sort((left, right) => (left.at ?? 0) - (right.at ?? 0))
   return Object.freeze({
-    ...(seenInput ? { input } : {}),
-    ...(seenOutput ? { output } : {}),
-    ...(seenCached ? { cached } : {}),
-    calls
+    state: 'available',
+    usage: Object.freeze({
+      ...(seenInput ? { input } : {}),
+      ...(seenOutput ? { output } : {}),
+      ...(seenCached ? { cached } : {}),
+      calls
+    }),
+    byMember: Object.freeze(frozenByMember),
+    events: Object.freeze(events)
   })
+}
+
+function mergeMemberUsage(previous: DshSessionUsage | undefined, next: DshSessionUsage): DshSessionUsage {
+  if (previous === undefined) return { ...next }
+  return {
+    ...(previous.input === undefined && next.input === undefined ? {} : { input: (previous.input ?? 0) + (next.input ?? 0) }),
+    ...(previous.output === undefined && next.output === undefined ? {} : { output: (previous.output ?? 0) + (next.output ?? 0) }),
+    ...(previous.cached === undefined && next.cached === undefined ? {} : { cached: (previous.cached ?? 0) + (next.cached ?? 0) }),
+    calls: previous.calls + next.calls
+  }
+}
+
+const eventCache = new Map<string, Readonly<{ mtimeMs: number; size: number; events: readonly DshUsageEvent[] }>>()
+
+/** 某会话逐条 usage 事件（带 event.time）；读不到/没时间就不给，调用方不编。 */
+function sessionUsageEventsOf(
+  _room: Record<string, unknown>,
+  sessionId: string,
+  home: string,
+  options: DshRunUsageOptions
+): readonly DshUsageEvent[] | undefined {
+  const now = options.now ?? Date.now()
+  const since = now - (options.maxAgeMs ?? DEFAULT_SESSION_MAX_AGE_MS)
+  const file = sessionFileOf(home, sessionId, since)
+  if (file === undefined) return undefined
+  let stat
+  try {
+    stat = statSync(file)
+  } catch {
+    return undefined
+  }
+  const hit = eventCache.get(file)
+  if (hit !== undefined && hit.mtimeMs === stat.mtimeMs && hit.size === stat.size) return hit.events
+  const text = decodeSessionLog(file)
+  if (text === undefined) return undefined
+  const events = parseUsageEvents(text)
+  eventCache.set(file, { mtimeMs: stat.mtimeMs, size: stat.size, events })
+  if (eventCache.size > CACHE_LIMIT) {
+    const oldest = eventCache.keys().next().value
+    if (oldest !== undefined) eventCache.delete(oldest)
+  }
+  return events
 }
 
 function roomOfState(home: string, roomId: string): Record<string, unknown> | undefined {
@@ -538,6 +651,8 @@ function parseUsage(text: string): ReadonlyMap<string, readonly DshRunCallUsage[
 
 /** 汇总整份会话日志里所有带 usage 的 `assistant/message`（一条 = 一次模型调用）。 */
 function parseSessionUsage(text: string): DshSessionUsage | undefined {
+  const events = parseUsageEvents(text)
+  if (events.length === 0) return undefined
   let calls = 0
   let input = 0
   let output = 0
@@ -545,9 +660,36 @@ function parseSessionUsage(text: string): DshSessionUsage | undefined {
   let seenInput = false
   let seenOutput = false
   let seenCached = false
+  for (const event of events) {
+    calls += 1
+    if (event.input !== undefined) {
+      seenInput = true
+      input += event.input
+    }
+    if (event.output !== undefined) {
+      seenOutput = true
+      output += event.output
+    }
+    if (event.cached !== undefined) {
+      seenCached = true
+      cached += event.cached
+    }
+  }
+  if (calls === 0) return undefined
+  return Object.freeze({
+    ...(seenInput ? { input } : {}),
+    ...(seenOutput ? { output } : {}),
+    ...(seenCached ? { cached } : {}),
+    calls
+  })
+}
+
+/** 逐条带上 `event.time`（毫秒）的 usage 事件；没有 usage 的行跳过。 */
+function parseUsageEvents(text: string): readonly DshUsageEvent[] {
+  const events: DshUsageEvent[] = []
   for (const line of text.split('\n')) {
     if (line.trim() === '') continue
-    let event: { type?: unknown; data?: Record<string, unknown> }
+    let event: { type?: unknown; data?: Record<string, unknown>; time?: unknown }
     try {
       event = JSON.parse(line) as typeof event
     } catch {
@@ -562,21 +704,15 @@ function parseSessionUsage(text: string): DshSessionUsage | undefined {
     const cacheRead = countOf(record.cacheReadTokens)
     const cacheWrite = countOf(record.cacheWriteTokens)
     if (inputTokens === undefined && outputTokens === undefined && cacheRead === undefined && cacheWrite === undefined) continue
-    calls += 1
-    if (inputTokens !== undefined || cacheRead !== undefined || cacheWrite !== undefined) seenInput = true
-    if (outputTokens !== undefined) seenOutput = true
-    if (cacheRead !== undefined) seenCached = true
-    input += (inputTokens ?? 0) + (cacheRead ?? 0) + (cacheWrite ?? 0)
-    output += outputTokens ?? 0
-    cached += cacheRead ?? 0
+    const hasInput = inputTokens !== undefined || cacheRead !== undefined || cacheWrite !== undefined
+    events.push(Object.freeze({
+      ...(typeof event.time === 'number' && Number.isFinite(event.time) ? { at: event.time } : {}),
+      ...(hasInput ? { input: (inputTokens ?? 0) + (cacheRead ?? 0) + (cacheWrite ?? 0) } : {}),
+      ...(outputTokens === undefined ? {} : { output: outputTokens }),
+      ...(cacheRead === undefined ? {} : { cached: cacheRead })
+    }))
   }
-  if (calls === 0) return undefined
-  return Object.freeze({
-    ...(seenInput ? { input } : {}),
-    ...(seenOutput ? { output } : {}),
-    ...(seenCached ? { cached } : {}),
-    calls
-  })
+  return events
 }
 
 /** `analysis:<runId>:<轮次>` / `text:<runId>:...`；runId 里没有冒号。 */

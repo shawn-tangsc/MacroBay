@@ -205,7 +205,10 @@ describe('终态写 payload.tokens（成功/失败两态都写；房间日志无
 
     for (const workKey of [successKey, failedKey]) {
       const payload = latestPayload(store, workKey)
-      expect(payload.tokens).toEqual({ input: 13, output: 2, cached: 3, calls: 1 })
+      expect(payload.tokens).toEqual({
+        input: 13, output: 2, cached: 3, calls: 1,
+        byMember: { 'bot-a': { input: 13, output: 2, cached: 3, calls: 1 } }
+      })
       expect(payload.tokensUnavailable).toBeUndefined()
     }
   })
@@ -219,6 +222,7 @@ describe('终态写 payload.tokens（成功/失败两态都写；房间日志无
     const payload = latestPayload(store, workKey)
     expect(payload.tokens).toBeUndefined()
     expect(payload.tokensUnavailable).toBe(true)
+    expect(payload.tokensReason).toBe('room-not-found')
   })
 
   it('并发写者刚写入真 tokens → 版本冲突重试合并时保留，不被旧的 unavailable 盖掉', () => {

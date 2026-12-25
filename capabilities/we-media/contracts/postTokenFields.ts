@@ -9,15 +9,82 @@
  * 所有能写出终态的写者（业务收口、发布写回、兜底补记、重启清扫）都走这里，避免某条路径只继承
  * `running` 版 payload 而把 token 两个字段都漏掉（真机 seq=17190 成功行）。
  */
-import { readDshRoomUsage } from '@platform/ai/agent/capabilities/runtime'
+import { readDshRoomUsageDetail, type DshUsageEvent } from '@platform/ai/agent/capabilities/runtime'
 
-/** 只按 roomId 读整单；缺 roomId 或读不到 → `tokensUnavailable: true`。 */
-export function terminalTokenFieldsOf(roomId: string | undefined): Readonly<Record<string, unknown>> {
-  if (roomId === undefined || roomId.trim() === '') return { tokens: undefined, tokensUnavailable: true }
-  const usage = readDshRoomUsage(roomId)
-  return usage === undefined
-    ? { tokens: undefined, tokensUnavailable: true }
-    : { tokens: usage, tokensUnavailable: undefined }
+export type PostTokenStep = Readonly<{ index: number; actor?: string; at: string }>
+
+/** 从记录 payload 的 `steps` 取切分时间点；形状不对就返回 undefined（不猜）。 */
+export function tokenStepsOf(payload: unknown): readonly PostTokenStep[] | undefined {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) return undefined
+  const raw = (payload as { steps?: unknown }).steps
+  if (!Array.isArray(raw)) return undefined
+  const out: PostTokenStep[] = []
+  for (const item of raw) {
+    if (item === null || typeof item !== 'object') continue
+    const row = item as Record<string, unknown>
+    if (typeof row.index !== 'number' || typeof row.at !== 'string') continue
+    out.push({ index: row.index, ...(typeof row.actor === 'string' ? { actor: row.actor } : {}), at: row.at })
+  }
+  return out.length === 0 ? undefined : out
+}
+
+/** 把逐次调用事件按「交付时刻」切进 9 棒：事件落在 (上一步交付, 本步交付] 就归本步。 */
+function stepUsageOf(
+  events: readonly (DshUsageEvent & Readonly<{ botId?: string }>)[],
+  steps: readonly PostTokenStep[] | undefined
+): readonly Readonly<Record<string, unknown>>[] | undefined {
+  if (steps === undefined || steps.length === 0) return undefined
+  const timed = steps
+    .map((step) => ({ step, atMs: Date.parse(step.at) }))
+    .filter((entry) => Number.isFinite(entry.atMs))
+    .sort((left, right) => left.atMs - right.atMs)
+  if (timed.length === 0) return undefined
+  const withTime = events.filter((event) => typeof event.at === 'number' && Number.isFinite(event.at))
+  if (withTime.length === 0) return undefined
+  const buckets = new Map<number, { step: PostTokenStep; calls: number; input: number; output: number; cached: number }>()
+  for (const { step } of timed) buckets.set(step.index, { step, calls: 0, input: 0, output: 0, cached: 0 })
+  for (const event of withTime) {
+    const at = event.at ?? 0
+    const holder = timed.find((entry) => at <= entry.atMs) ?? timed[timed.length - 1]!
+    const bucket = buckets.get(holder.step.index)!
+    bucket.calls += 1
+    bucket.input += event.input ?? 0
+    bucket.output += event.output ?? 0
+    bucket.cached += event.cached ?? 0
+  }
+  return [...buckets.values()].map((bucket) => Object.freeze({
+    index: bucket.step.index,
+    ...(bucket.step.actor === undefined ? {} : { actor: bucket.step.actor }),
+    calls: bucket.calls,
+    input: bucket.input,
+    output: bucket.output,
+    cached: bucket.cached
+  }))
+}
+
+/** 只按 roomId 读整单（+ 按角色、按棒）；缺 roomId 或读不到 → `tokensUnavailable: true` + 原因码。 */
+export function terminalTokenFieldsOf(
+  roomId: string | undefined,
+  steps?: readonly PostTokenStep[]
+): Readonly<Record<string, unknown>> {
+  if (roomId === undefined || roomId.trim() === '') {
+    return { tokens: undefined, tokensUnavailable: true, tokensReason: 'room-id-missing' }
+  }
+  const detail = readDshRoomUsageDetail(roomId)
+  if (detail.state === 'unavailable') {
+    return { tokens: undefined, tokensUnavailable: true, tokensReason: detail.reasonCode }
+  }
+  const byStep = stepUsageOf(detail.events, steps)
+  const byMember = Object.keys(detail.byMember).length === 0 ? undefined : detail.byMember
+  return {
+    tokens: {
+      ...detail.usage,
+      ...(byMember === undefined ? {} : { byMember }),
+      ...(byStep === undefined ? {} : { steps: byStep })
+    },
+    tokensUnavailable: undefined,
+    tokensReason: undefined
+  }
 }
 
 /**
@@ -26,11 +93,20 @@ export function terminalTokenFieldsOf(roomId: string | undefined): Readonly<Reco
  */
 export function tokenPatchOf(
   latest: Readonly<Record<string, unknown>> | undefined,
-  roomId: string | undefined
+  roomId: string | undefined,
+  steps?: readonly PostTokenStep[]
 ): Readonly<Record<string, unknown>> {
-  const fields = terminalTokenFieldsOf(roomId)
+  const fields = terminalTokenFieldsOf(roomId, steps)
+  const latestTokens = latest?.tokens !== null && typeof latest?.tokens === 'object' && !Array.isArray(latest.tokens)
+    ? latest.tokens as Record<string, unknown>
+    : undefined
+  if (fields.tokens !== undefined && latestTokens !== undefined) {
+    const current = fields.tokens as Record<string, unknown>
+    if (current.steps === undefined && latestTokens.steps !== undefined) current.steps = latestTokens.steps
+    if (current.byMember === undefined && latestTokens.byMember !== undefined) current.byMember = latestTokens.byMember
+  }
   return fields.tokens === undefined && latest?.tokens !== undefined
-    ? { tokens: latest.tokens, tokensUnavailable: undefined }
+    ? { tokens: latest.tokens, tokensUnavailable: undefined, tokensReason: undefined }
     : fields
 }
 

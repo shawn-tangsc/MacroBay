@@ -17,7 +17,7 @@ import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, type WorkLogAiAction
 import { persistedPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
 import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 import { appendNextVersion } from '../contracts/versionedAppend'
-import { roomIdOfRecord, tokenPatchOf } from '../contracts/postTokenFields'
+import { roomIdOfRecord, tokenPatchOf, tokenStepsOf } from '../contracts/postTokenFields'
 import { effectivePostForRecordWriteOf } from '../contracts/postGenerationPost'
 
 export type PublishRecordLike = Readonly<{
@@ -85,7 +85,7 @@ export function writeBackPublishedPost(
       payload: {
         ...base, // 继承 steps／schema／plan／materialSheet／outline／reviews／judgement
         // 成功写回也要带整单 token：base 可能还停在 running 版（那时不写 token）。
-        ...tokenPatchOf(base, roomIdOfRecord({ detailRef: latest.detailRef as Record<string, unknown>, ...base })),
+        ...tokenPatchOf(base, roomIdOfRecord({ detailRef: latest.detailRef as Record<string, unknown>, ...base }), tokenStepsOf(base)),
         ...(effectivePost === undefined ? {} : { post: effectivePost }),
         delivery,
         publishedAt: at

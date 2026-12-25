@@ -29,7 +29,7 @@ import { postFromGroupMessagesOf } from '@capabilities/we-media'
 import { postGenerationNotificationOfPost, type PostNotificationDraft } from './postGenerationNotifier'
 import { appendMergedVersion } from '../contracts/versionedAppend'
 import { writePostReadyOf } from './postGenerationReadyPort'
-import { roomIdOfRecord, tokenPatchOf } from '../contracts/postTokenFields'
+import { roomIdOfRecord, tokenPatchOf, tokenStepsOf } from '../contracts/postTokenFields'
 
 /** 兜底要读已有记录（list/detail）：写新版本必须以这一单最新一版的 payload 为底合并。 */
 type FallbackWorkLog = Pick<PostWorkLogStorePort, 'appendWorkLog'> & Partial<Pick<PostWorkLogStorePort, 'list' | 'detail'>>
@@ -206,7 +206,7 @@ export function postGenerationFallbackFinishPortOf(
           ...(roomId === undefined ? {} : { roomId })
         }
       } as never, (latest: Readonly<Record<string, unknown>> | undefined) => {
-        const tokenPatch = tokenPatchOf(latest, typeof roomId === 'string' ? roomId : undefined)
+        const tokenPatch = tokenPatchOf(latest, typeof roomId === 'string' ? roomId : undefined, tokenStepsOf(latest) ?? tokenStepsOf(basePayload))
         return {
           // 先继承这一单最新一版（schema／steps／plan／materialSheet／outline／reviews／judgement 全在），
           // 只覆盖终态与投递相关字段；绝不新建空壳（真机 1970 那一版就是这么丢的）。

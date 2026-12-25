@@ -102,8 +102,32 @@ describe('宿主房间客户端', () => {
     // 2026-12-14 两笔加了口子，都是「往群里加/读」，不是删：
     // `addMembers`（6bdb7fe3b：建群只拉两只，初判后由小道童把写手拉进来）、
     // `rowsSince`（98a5d7e8e：读群改走账本 group-rows）。判据仍是「没有 delete / disband」。
-    expect(Object.keys(client).sort()).toEqual(['addMembers', 'createRoom', 'postMessage', 'progress', 'readState', 'roomIdByName', 'rowsSince', 'updateRoom'])
+    expect(Object.keys(client).sort()).toEqual(['addMembers', 'createRoom', 'groupNewPart', 'postMessage', 'progress', 'readState', 'roomIdByName', 'rowsSince', 'updateRoom'])
     expect(Object.keys(client).some((name) => /delete|disband/i.test(name))).toBe(false)
+  })
+
+  it('群内换段（group-new-part）：按 roomId/botIds 调宿主，漏出 switched/alreadyClean/skipped', async () => {
+    const { calls, fetchImpl } = makeDeps([
+      { endpoint: 'group-new-part', response: () => okJson({
+        roomId: 'room-9',
+        explicit: true,
+        switched: [{ botId: 'bot-a', name: '墨鳞', previousSessionId: 's-old', sessionId: 's-new' }],
+        alreadyClean: [{ botId: 'bot-b', name: '苍鳞' }],
+        skipped: [{ botId: 'bot-c', name: '巳蛇', reason: 'busy' }]
+      }) }
+    ])
+    const client = createHostRoomClient({ ensureChild: async () => ({ ok: true, url: 'http://127.0.0.1:1/api/bot' }), fetchImpl })
+    const result = await client.groupNewPart!({ roomId: 'room-9', botIds: ['bot-a', 'bot-b', 'bot-c'] })
+    expect(calls).toEqual([{ endpoint: 'group-new-part', payload: { roomId: 'room-9', botIds: ['bot-a', 'bot-b', 'bot-c'] } }])
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        roomId: 'room-9',
+        switched: [{ botId: 'bot-a', name: '墨鳞', previousSessionId: 's-old', sessionId: 's-new' }],
+        alreadyClean: [{ botId: 'bot-b', name: '苍鳞' }],
+        skipped: [{ botId: 'bot-c', name: '巳蛇', reason: 'busy' }]
+      }
+    })
   })
 
   it('设公告：update-room + { id, notice }（channel.js:1291-1307），只改传了的字段', async () => {

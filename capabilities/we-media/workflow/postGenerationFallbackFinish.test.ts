@@ -271,7 +271,7 @@ describe('兜底收口也写 token（成功行不能两个字段都不写）', (
     expect(ok.ok).toBe(true)
     const rows = db.prepare(`select payload_json from ${workLogPolicy.table} order by seq`).all() as Array<{ payload_json: string }>
     const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
-    expect(payload.tokens).toEqual({ input: 13, output: 2, cached: 3, calls: 1 })
+    expect(payload.tokens).toMatchObject({ input: 13, output: 2, cached: 3, calls: 1 })
     expect(payload.tokensUnavailable).toBeUndefined()
 
     const missing = postGenerationFallbackFinishPortOf(store)
@@ -317,7 +317,7 @@ describe('兜底收口也写 token（成功行不能两个字段都不写）', (
     expect(rows[1]!.revision).toBe(2)
     expect(rows[1]!.status).toBe('succeeded')
     const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
-    expect(payload.tokens).toEqual({ input: 13, output: 2, cached: 3, calls: 1 })
+    expect(payload.tokens).toMatchObject({ input: 13, output: 2, cached: 3, calls: 1 })
     expect(payload.tokensUnavailable).toBeUndefined()
     const detailRef = JSON.parse(String(rows.at(-1)!.detail_ref_json)) as Record<string, unknown>
     expect(detailRef.roomId).toBe('room-1')

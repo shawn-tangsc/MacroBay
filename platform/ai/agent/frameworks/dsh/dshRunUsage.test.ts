@@ -5,7 +5,7 @@ import { zstdCompressSync } from 'node:zlib'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { readDshRoomUsage, readDshRunUsages, readDshSessionPendingToolCalls, readDshSessionUsage } from './dshRunUsage'
+import { readDshRoomUsage, readDshRoomUsageDetail, readDshRunUsages, readDshSessionPendingToolCalls, readDshSessionUsage } from './dshRunUsage'
 
 /** 每一行一个 zstd 帧：DSH 的会话文件就是多帧拼接，Node 一次只解第一帧。 */
 function writeSession(home: string, sessionId: string, events: readonly unknown[]): string {
@@ -270,5 +270,53 @@ describe('按房间汇总整单用量（2026-12-25：房间日志没有 usage，
     ])
     // bot-b 的群会话文件缺失（拿不到，不是「没有用量」）。
     expect(readDshRoomUsage(roomId, { dshHome: home, now: Date.now() })).toBeUndefined()
+  })
+
+  it('明细版：按角色（botId）分账 + 每次调用的事件时间，供按棒切分', () => {
+    const home = homeOf()
+    const roomId = 'session-room-detail'
+    writeState(home, {
+      id: roomId,
+      sessions: { 'bot-a': 'session-detail-a', 'bot-b': 'session-detail-b' },
+      sessionId: roomId
+    })
+    writeSession(home, roomId, [turn(1), bareAnswer(1)])
+    writeSession(home, 'session-detail-a', [
+      { ...turn(1), time: 1_000 },
+      { ...answer(1, 1, { inputTokens: 10, outputTokens: 1, cacheReadTokens: 5 }), time: 1_500 },
+      { ...answer(1, 2, { inputTokens: 20, outputTokens: 2 }), time: 2_500 }
+    ])
+    writeSession(home, 'session-detail-b', [
+      { ...turn(1), time: 3_000 },
+      { ...answer(1, 1, { inputTokens: 7, outputTokens: 1 }), time: 3_500 }
+    ])
+
+    const detail = readDshRoomUsageDetail(roomId, { dshHome: home, now: Date.now() })
+    expect(detail.state).toBe('available')
+    if (detail.state !== 'available') throw new Error('expected available')
+    expect(detail.usage).toEqual({ input: 42, output: 4, cached: 5, calls: 3 })
+    expect(detail.byMember).toEqual({
+      'bot-a': { input: 35, output: 3, cached: 5, calls: 2 },
+      'bot-b': { input: 7, output: 1, calls: 1 }
+    })
+    expect(detail.events).toEqual([
+      { at: 1_500, input: 15, output: 1, cached: 5, botId: 'bot-a' },
+      { at: 2_500, input: 20, output: 2, botId: 'bot-a' },
+      { at: 3_500, input: 7, output: 1, botId: 'bot-b' }
+    ])
+  })
+
+  it('明细版不可用时给固定原因码（房间不在/没有成员会话/没有 usage），不补 0', () => {
+    const home = homeOf()
+    expect(readDshRoomUsageDetail('', { dshHome: home, now: Date.now() })).toEqual({ state: 'unavailable', reasonCode: 'room-id-missing' })
+    expect(readDshRoomUsageDetail('session-missing', { dshHome: home, now: Date.now() })).toEqual({ state: 'unavailable', reasonCode: 'room-not-found' })
+    expect(readDshRoomUsageDetail('session-empty', { dshHome: homeOf(), now: Date.now() })).toEqual({ state: 'unavailable', reasonCode: 'room-not-found' })
+    writeState(home, { id: 'session-no-sessions' })
+    expect(readDshRoomUsageDetail('session-no-sessions', { dshHome: home, now: Date.now() }))
+      .toEqual({ state: 'unavailable', reasonCode: 'no-member-sessions' })
+    writeState(home, { id: 'session-no-usage', sessions: { 'bot-a': 'session-no-usage-a' } })
+    writeSession(home, 'session-no-usage-a', [turn(1), bareAnswer(1)])
+    expect(readDshRoomUsageDetail('session-no-usage', { dshHome: home, now: Date.now() }))
+      .toEqual({ state: 'unavailable', reasonCode: 'no-usage' })
   })
 })

@@ -89,7 +89,7 @@ describe('发布写回（成功态）也写 token，不让成功行两个字段�
     })
     expect(wrote).toBe(true)
     const payload = appended[0]!.payload as Record<string, unknown>
-    expect(payload.tokens).toEqual({ input: 13, output: 2, cached: 3, calls: 1 })
+    expect(payload.tokens).toMatchObject({ input: 13, output: 2, cached: 3, calls: 1 })
     expect(payload.tokensUnavailable).toBeUndefined()
   })
 })
