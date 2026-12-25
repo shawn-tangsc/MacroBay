@@ -39,7 +39,7 @@ export const marketIntelligenceServiceRoutes: NonNullable<ProductManifest['servi
     ].map(method => ({ method })),
     // 发帖记录只读一件（postRunSource，归发帖能力）：写口不进 IPC。
     ...Object.values(POST_RUN_SOURCE_IPC_METHODS).map(method => ({ method })),
-    // 发帖两列只读一件（postBoardList，归发帖能力）：写口不进 IPC。
+    // 发帖列表只读 + 用户点发送（postBoardList / sendPostToChannels，归发帖能力）：发送是用户动作，不叫醒 AI。
     ...Object.values(POST_BOARD_IPC_METHODS).map(method => ({ method })),
     // 候选池只读两件（candidateBoard / candidateDetail，归发帖能力）：写口不进 IPC。
     ...Object.values(CANDIDATE_IPC_METHODS).map(method => ({ method })),

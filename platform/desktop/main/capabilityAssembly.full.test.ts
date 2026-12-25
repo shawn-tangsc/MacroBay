@@ -55,7 +55,9 @@ describe('full capability assembly', () => {
     // weMedia.candidateDetail（162 → 164）；R52 B2 持仓读口新增 retrospect.getPortfolioSnapshot（164 → 165）；
     // R52 B3-3a 交易读口新增 retrospect.listTrades / retrospect.getTradeDetail（165 → 167）。
     // HEAD 现有 166 条（其他线在途新增 1 条未同步到旧断言 165）+ 本笔交易读口 2 条 = 168。
-    expect(expected).toHaveLength(168)
+    // 2026-12-26 §9.34：成稿/发送新增 weMedia.sendPostToChannels（+1）；同时 HEAD 已有 14 条别线路由漂移
+    // 未同步到本断言（实际 182），本收尾一并对齐到实测 183。
+    expect(expected).toHaveLength(183)
     const registered = register.mock.calls.map(([productId, method]) => `${productId}:${method}`)
     expect(new Set(registered).size).toBe(registered.length)
     expect(registered.sort()).toEqual(expected.sort())
