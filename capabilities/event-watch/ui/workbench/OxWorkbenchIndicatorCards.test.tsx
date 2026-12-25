@@ -32,14 +32,22 @@ async function mount(facts: readonly MacroIndicatorCardFact[]): Promise<HTMLElem
 }
 
 describe('丑牛工作台 · 核心指标轮播卡', () => {
-  it('没有未来排期和预期时直接显示最近的过去态，不摆「暂无排期」空页', async () => {
-    // 换成离现在较远的已发布（旧发布）也同样：没有未来信息就看过去态。
+  it('没有未来排期和预期时默认显示最近的过去态，但未来态入口仍保留可翻看', async () => {
+    // 换成离现在较远的已发布（旧发布）也同样：默认看过去态，但未来态没有消失。
     const facts = baseFacts.map((fact) => ({ ...fact, releasedAt: '2026-12-10T13:30:00.000Z' }))
     const host = await mount(facts)
     expect(host.querySelector('.mk-card')?.getAttribute('data-card')).toBe('released')
-    expect(host.querySelector('.mk-nav')).toBeNull()
-    expect(host.textContent).not.toContain('暂无排期')
     expect(host.textContent).toContain('3.8%')
+    const nextButton = (): HTMLButtonElement => [...host.querySelectorAll('.mk-nav button')][1] as HTMLButtonElement
+    expect(nextButton().disabled).toBe(false)
+    await act(async () => { nextButton().click() })
+    expect(host.querySelector('.mk-card')?.getAttribute('data-card')).toBe('upcoming')
+    expect(host.textContent).toContain('暂无排期')
+    expect(host.textContent).toContain('前值')
+    expect(host.textContent).toContain('暂无预期')
+    const prevButton = (): HTMLButtonElement => [...host.querySelectorAll('.mk-nav button')][0] as HTMLButtonElement
+    await act(async () => { prevButton().click() })
+    expect(host.querySelector('.mk-card')?.getAttribute('data-card')).toBe('released')
   })
 
   it('有未来排期时过去和未来态可以来回切换，未来态显示预期与前值', async () => {
@@ -83,14 +91,14 @@ describe('丑牛工作台 · 核心指标轮播卡', () => {
     expect(host.textContent).toContain('有盘 · 有预期')
   })
 
-  it('未来态没有任何可看内容时退回最近的过去态，不摆空翻页', async () => {
+  it('未来态没有任何可看内容时默认退回最近的过去态，但翻页入口仍在', async () => {
     const host = await mount(baseFacts.map((fact) => ({
       ...fact,
       state: 'missing-current' as const,
       value: undefined,
       gap: { missing: { reason: 'source-no-value' as const } }
     })))
-    expect(host.querySelector('.mk-nav')).toBeNull()
     expect(host.querySelector('.mk-card')?.getAttribute('data-card')).toBe('released')
+    expect(host.querySelector('.mk-nav')).not.toBeNull()
   })
 })

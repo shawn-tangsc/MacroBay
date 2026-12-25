@@ -153,8 +153,8 @@ function Carousel(input: CardInput): React.ReactElement {
     const next = input.byKey.get(row.metricKey)?.next
     return next?.expected !== undefined || next?.expectedState === 'unreadable'
   })
-  const onlyPast = loaded && !futureHasContent && pastHasData
-  const pastIsTheDefault = loaded && (onlyPast || (noMarketExpectations(input) && pastHasData && recentlyReleased))
+  const preferPast = loaded && !futureHasContent && pastHasData
+  const pastIsTheDefault = loaded && (preferPast || (noMarketExpectations(input) && pastHasData && recentlyReleased))
   /**
    * **只定一次**（用户 2026-11-26）：数据到了才定，定了就不再自动改——
    * 读者自己翻过去之后，数据刷新也不许把他翻的那页抢回来。
@@ -164,7 +164,7 @@ function Carousel(input: CardInput): React.ReactElement {
     setPage(pastIsTheDefault ? 'past' : 'next')
   }, [page, loaded, pastIsTheDefault])
   // 定下来之前先按判据画同一页：数据到位那一帧不会先闪一下另一页。
-  const shownPage = onlyPast ? 'past' : (page ?? (pastIsTheDefault ? 'past' : 'next'))
+  const shownPage = page ?? (pastIsTheDefault ? 'past' : 'next')
   const move = (next: 'past' | 'next'): void => setPage(next)
   /**
    * **上一期那张卡有没有数据**决定能不能翻过去（用户 2026-11-19）：
@@ -173,10 +173,10 @@ function Carousel(input: CardInput): React.ReactElement {
    * 不按「整体有没有可翻的期次」判：那是另一件事，而且会多出「箭头不渲染」这第三种形态。
    */
   /**
-   * 只有一页（没有未来排期）时不摆翻页入口；有排期时右箭头**始终可点**——
-   * 未来页即便没有预期也还有「下次发布 period · date」，不能因为缺预期就翻不过去。
+   * 翻页入口**始终保留**：没有未来排期时默认落过去态，但读者仍可翻到未来态看预期与前值
+   * （用户 2026-12-25 追问「未来态没有了吗」）；右箭头始终可点。
    */
-  const nav = onlyPast ? undefined : (
+  const nav = (
     <span className="mk-nav">
       <IconButton ariaLabelKey="mk.carousel.prev" icon={ChevronLeft} size="sm" variant="plain"
         resolveText={input.resolveKey} disabled={!pastHasData} onSelect={() => move('past')} />
@@ -189,8 +189,8 @@ function Carousel(input: CardInput): React.ReactElement {
       aria-label={group.title}
       onKeyDown={(event) => {
         // 只处理左右键；不拦其它键，输入框里的左右键仍归输入框。
-        if (event.key === 'ArrowLeft') { event.preventDefault(); if (!onlyPast && pastHasData) move('past') }
-        if (event.key === 'ArrowRight') { event.preventDefault(); if (!onlyPast) move('next') }
+        if (event.key === 'ArrowLeft') { event.preventDefault(); if (pastHasData) move('past') }
+        if (event.key === 'ArrowRight') { event.preventDefault(); move('next') }
       }}>
       {/* 一刻只挂一页：屏幕阅读器不该把看不见的那页也读一遍。 */}
       {shownPage === 'past'
