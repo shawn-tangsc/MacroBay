@@ -1442,27 +1442,44 @@ describe('同一份记录多写者：写这一刻以最新一版为底合并', (
 })
 
 describe('群任务收口写 payload.tokens（按房间会话真实 usage）', () => {
-  const writeRoomSession = (home: string, sessionId: string, usages: ReadonlyArray<Record<string, unknown>>): void => {
+  const writeSession = (home: string, sessionId: string, usages: ReadonlyArray<Record<string, unknown>>, withUsage = true): void => {
     const dir = join(home, 'sessions', 'ws', sessionId)
     mkdirSync(dir, { recursive: true })
     const events = usages.flatMap((usage, index) => [
       { type: 'turn/start', data: { turn: index + 1 } },
-      { type: 'assistant/message', data: { turn: index + 1, step: 1, usage } }
+      withUsage
+        ? { type: 'assistant/message', data: { turn: index + 1, step: 1, usage } }
+        : { type: 'assistant/message', data: { turn: index + 1, step: 1, message: { role: 'assistant', content: [] }, stream: 'end' } }
     ])
     const frames = events.map((event) => zstdCompressSync(Buffer.from(`${JSON.stringify(event)}\n`)))
     writeFileSync(join(dir, 'session.v4.jsonl.zstd'), Buffer.concat(frames))
+  }
+  const writeRoomState = (home: string, roomId: string, sessions: Record<string, string>): void => {
+    mkdirSync(join(home, 'bot'), { recursive: true })
+    writeFileSync(join(home, 'bot', 'state.json'), JSON.stringify({
+      rooms: { [roomId]: { id: roomId, name: '巳蛇写帖', members: Object.keys(sessions), sessions } }
+    }))
   }
   const payloadsOf = (db: DatabaseSync): Array<Record<string, unknown>> =>
     (db.prepare(`select payload_json from ${workLogPolicy.table} order by seq`).all() as Array<{ payload_json: string }>)
       .map((row) => JSON.parse(String(row.payload_json)) as Record<string, unknown>)
 
-  it('收口时按房间 session 汇总整单 token 写入 payload.tokens；多次更新不重复累加', async () => {
+  it('收口时按房间映射汇总各 bot 群会话 token 写入 payload.tokens；房间日志无 usage、多次更新不累加', async () => {
     const { db, store } = seededStore()
     setGroupTaskRooms(fakeRooms(1).client)
     const home = mkdtempSync(join(tmpdir(), 'dsh-home-'))
-    writeRoomSession(home, 'room-1', [
-      { inputTokens: 100, outputTokens: 20, cacheReadTokens: 50, cacheWriteTokens: 10 },
+    // 真实形态：房间会话（room-1）的 assistant/message 没有 usage；用量在参与 bot 的群会话里。
+    writeSession(home, 'room-1', [{}], false)
+    writeRoomState(home, 'room-1', { 'bot-a': 'session-a', 'bot-b': 'session-b' })
+    writeSession(home, 'session-a', [
+      { inputTokens: 100, outputTokens: 20, cacheReadTokens: 50, cacheWriteTokens: 10 }
+    ])
+    writeSession(home, 'session-b', [
       { inputTokens: 30, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 }
+    ])
+    // 干扰会话：不在房间映射里的 bot 会话不串进来。
+    writeSession(home, 'session-unrelated', [
+      { inputTokens: 9999, outputTokens: 999 }
     ])
     setDshProcessAccess({ start: async () => ({ state: 'ready', url: 'http://127.0.0.1:1/?token=x' }) as never, dshHome: home, fetchImpl: fetch })
     try {
@@ -1475,12 +1492,13 @@ describe('群任务收口写 payload.tokens（按房间会话真实 usage）', (
       const withTokens = payloads.filter((payload) => payload.tokens !== undefined)
       expect(withTokens.length).toBeGreaterThanOrEqual(1)
       expect(withTokens.every((payload) => (payload.tokens as { input: number }).input === 190)).toBe(true)
+      expect(finalPayload.tokensUnavailable).toBeUndefined()
     } finally {
       setDshProcessAccess(undefined)
     }
   })
 
-  it('读不到房间会话日志 → tokensUnavailable: true，不写假 0', async () => {
+  it('读不到房间映射/参与会话都没有 usage → tokensUnavailable: true，不写假 0', async () => {
     const { db, store } = seededStore()
     setGroupTaskRooms(fakeRooms(1).client)
     const home = mkdtempSync(join(tmpdir(), 'dsh-home-empty-'))

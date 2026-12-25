@@ -3,11 +3,16 @@
  *
  * 断言的是数据本身：正文与群里最后一版逐字相等（零处理）；记录挂业务线属主；payload 标清是谁代报的。
  */
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { zstdCompressSync } from 'node:zlib'
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
+import { setDshProcessAccess } from '@platform/ai/agent/capabilities/runtime'
 import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
 import {
   BODY_MISSING_NOTE, FALLBACK_RECORD_NOTE, SUMMARY_NOTE, objectOfRoomNameOf,
@@ -242,5 +247,41 @@ describe('兜底不许写空壳（真机 1970：收口那版 schema/steps 全丢
     expect(payload.plan).toMatchObject({ form: 'opinion-comment' })
     expect(payload.delivery).toBeDefined()               // 只多出投递与终态
     expect(rows[0]!.status).toBe('succeeded')            // 有稿＝成功（另一轴）
+  })
+})
+
+afterEach(() => setDshProcessAccess(undefined))
+
+describe('兜底收口也写 token（成功行不能两个字段都不写）', () => {
+  it('有 roomId 且参与 bot 群会话有 usage → 写 tokens；读不到 → tokensUnavailable: true', () => {
+    const home = mkdtempSync(join(tmpdir(), 'dsh-home-'))
+    const dir = join(home, 'sessions', 'ws', 'session-a')
+    mkdirSync(dir, { recursive: true })
+    const frames = [
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'assistant/message', data: { turn: 1, step: 1, usage: { inputTokens: 10, outputTokens: 2, cacheReadTokens: 3, cacheWriteTokens: 0 } } }
+    ].map((event) => zstdCompressSync(Buffer.from(`${JSON.stringify(event)}\n`)))
+    writeFileSync(join(dir, 'session.v4.jsonl.zstd'), Buffer.concat(frames))
+    mkdirSync(join(home, 'bot'), { recursive: true })
+    writeFileSync(join(home, 'bot', 'state.json'), JSON.stringify({
+      rooms: { 'room-1': { id: 'room-1', members: ['bot-a'], sessions: { 'bot-a': 'session-a' } } }
+    }))
+    setDshProcessAccess({ start: async () => ({ state: 'ready', url: 'http://127.0.0.1:1/?token=x' }) as never, dshHome: home, fetchImpl: fetch })
+
+    const { db, store } = storeOf()
+    const port = postGenerationFallbackFinishPortOf(store)
+    const ok = port({ roomName: room, roomId: 'room-1', status: 'succeeded', detail: '稿已定稿', body, at: Date.parse('2026-12-25T02:32:02.000Z') })
+    expect(ok.ok).toBe(true)
+    const rows = db.prepare(`select payload_json from ${workLogPolicy.table} order by seq`).all() as Array<{ payload_json: string }>
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    expect(payload.tokens).toEqual({ input: 13, output: 2, cached: 3, calls: 1 })
+    expect(payload.tokensUnavailable).toBeUndefined()
+
+    const missing = postGenerationFallbackFinishPortOf(store)
+    missing({ roomName: `${room} 2`, status: 'succeeded', detail: '稿已定稿', body, at: Date.parse('2026-12-25T02:33:02.000Z') })
+    const rows2 = db.prepare(`select payload_json from ${workLogPolicy.table} order by seq`).all() as Array<{ payload_json: string }>
+    const payload2 = JSON.parse(String(rows2.at(-1)!.payload_json)) as Record<string, unknown>
+    expect(payload2.tokens).toBeUndefined()
+    expect(payload2.tokensUnavailable).toBe(true)
   })
 })

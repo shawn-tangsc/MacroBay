@@ -16,6 +16,7 @@
 import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, type WorkLogAiActionStatus } from '@platform/agent-hall/contracts/workLog'
 import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 import { appendNextVersion } from '../contracts/versionedAppend'
+import { roomIdOfRecord, tokenPatchOf } from '../contracts/postTokenFields'
 
 export type PublishRecordLike = Readonly<{
   requestKey: string
@@ -73,6 +74,8 @@ export function writeBackPublishedPost(
       detailRef: latest.detailRef as Readonly<Record<string, unknown>>,
       payload: {
         ...base, // 继承 steps／schema／plan／materialSheet／outline／reviews／judgement
+        // 成功写回也要带整单 token：base 可能还停在 running 版（那时不写 token）。
+        ...tokenPatchOf(base, roomIdOfRecord({ detailRef: latest.detailRef as Record<string, unknown>, ...base })),
         post,
         delivery,
         publishedAt: at

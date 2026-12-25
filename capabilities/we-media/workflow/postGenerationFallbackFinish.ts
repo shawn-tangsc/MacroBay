@@ -28,6 +28,7 @@ import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 import { postFromGroupMessagesOf } from '@capabilities/we-media'
 import { postGenerationNotificationOfPost, type PostNotificationDraft } from './postGenerationNotifier'
 import { appendMergedVersion } from '../contracts/versionedAppend'
+import { tokenPatchOf } from '../contracts/postTokenFields'
 
 /** 兜底要读已有记录（list/detail）：写新版本必须以这一单最新一版的 payload 为底合并。 */
 type FallbackWorkLog = Pick<PostWorkLogStorePort, 'appendWorkLog'> & Partial<Pick<PostWorkLogStorePort, 'list' | 'detail'>>
@@ -176,6 +177,14 @@ export function postGenerationFallbackFinishPortOf(
     const titleKey = postWorkLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction'))
       ?? postWorkLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
     try {
+      const roomId = typeof request.roomId === 'string' && request.roomId.trim() !== ''
+        ? request.roomId
+        : (() => {
+            const detailRef = (basePayload as { detailRef?: unknown }).detailRef
+            return detailRef !== null && typeof detailRef === 'object'
+              ? (detailRef as { roomId?: unknown }).roomId
+              : undefined
+          })()
       const written = appendMergedVersion(workLog, {
         workKey,
         revision: 1,
@@ -189,12 +198,15 @@ export function postGenerationFallbackFinishPortOf(
         titleParams: { object },
         // 证据：哪条群、谁代报的（属主仍是巳蛇，这里只记「谁代报」）。
         detailRef: { groupName: request.roomName, fallback: true, reportedBy: 'chief' }
-      } as never, (latest: Readonly<Record<string, unknown>> | undefined) => ({
+      } as never, (latest: Readonly<Record<string, unknown>> | undefined) => {
+        const tokenPatch = tokenPatchOf(latest, typeof roomId === 'string' ? roomId : undefined)
+        return {
           // 先继承这一单最新一版（schema／steps／plan／materialSheet／outline／reviews／judgement 全在），
           // 只覆盖终态与投递相关字段；绝不新建空壳（真机 1970 那一版就是这么丢的）。
           ...basePayload,
           // 同一条记录有多个写者时，写这一刻库里那一版优先（读不到就只用 basePayload）。
           ...(latest ?? {}),
+          ...tokenPatch,
           kind: 'post-generation',
           // 谁代报的、正文从哪来（显式传入 / 产品记录 / 群消息 / 未取到）：回查只认这几项。
           fallback: { by: 'chief', reason: FALLBACK_RECORD_NOTE, bodySource, ...((request as { bodyAt?: number }).bodyAt === undefined ? {} : { bodyAt: (request as { bodyAt?: number }).bodyAt }) },
@@ -209,7 +221,8 @@ export function postGenerationFallbackFinishPortOf(
             ? { state: 'unconfirmed', channel: 'phone', at, reason: 'settled-by-fallback' }
             : { state: 'no-channel', channel: 'phone', at: null, reason: hasBody ? 'no-push-configured' : 'no-post' },
           detail: `${request.detail}｜${FALLBACK_RECORD_NOTE}${bodySource === 'explicit' ? SUMMARY_NOTE : ''}${hasBody ? '' : BODY_MISSING_NOTE}`
-      }), { fallbackRevision: 1, throwOnFailure: true })
+        }
+      }, { fallbackRevision: 1, throwOnFailure: true })
       if (written === undefined) throw new Error('work-log-append-failed')
       // 有正文才推（推送就是把成品发出去）；没有正文只收口、不假装有稿。
       if (pushConfigured) {

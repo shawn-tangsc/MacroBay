@@ -129,6 +129,105 @@ export function readDshSessionUsage(
 }
 
 /**
+ * 读一个**群房间整单**的真实用量（2026-12-25 修复：房间会话本身没有 usage）。
+ *
+ * 真机事实：群任务房间的会话日志里只有 `group_relay` 等事件，`assistant/message` 不带
+ * `usage`；真正花 token 的是各参与 bot 在群里各自的「群会话」（ds-bot 的
+ * `room.sessions[botId]`，换过段的旧段在 `room.segments[botId]`；房间自己的会话/旧段在
+ * `room.sessionId` / `room.parts`）。这些映射只认该 roomId 的房间记录，不按时间窗扫全部会话。
+ *
+ * 读不到房间记录/没有任何带 usage 的 bot 会话 → `undefined`（不补 0）。
+ */
+export function readDshRoomUsage(
+  roomId: string,
+  options: DshRunUsageOptions = {}
+): DshSessionUsage | undefined {
+  const id = roomId.trim()
+  if (id === '') return undefined
+  const home = options.dshHome ?? dshProcessAccess()?.dshHome
+  if (home === undefined || home === '') return undefined
+  const room = roomOfState(home, id)
+  if (room === undefined) return undefined
+  const sessionIds = new Set<string>()
+  const add = (value: unknown): void => {
+    if (typeof value === 'string' && value.trim() !== '') sessionIds.add(value.trim())
+  }
+  add(room.sessionId)
+  add(room.id)
+  for (const part of arrayOf(room.parts)) add(recordOf(part)?.sessionId)
+  for (const sessionId of Object.values(recordOf(room.sessions) ?? {})) add(sessionId)
+  for (const segments of Object.values(recordOf(room.segments) ?? {})) {
+    for (const segment of arrayOf(segments)) add(recordOf(segment)?.sessionId)
+  }
+  if (sessionIds.size === 0) return undefined
+  let calls = 0
+  let input = 0
+  let output = 0
+  let cached = 0
+  let seenInput = false
+  let seenOutput = false
+  let seenCached = false
+  for (const sessionId of sessionIds) {
+    const usage = readDshSessionUsage(sessionId, options)
+    if (usage === undefined) continue
+    calls += usage.calls
+    if (usage.input !== undefined) {
+      seenInput = true
+      input += usage.input
+    }
+    if (usage.output !== undefined) {
+      seenOutput = true
+      output += usage.output
+    }
+    if (usage.cached !== undefined) {
+      seenCached = true
+      cached += usage.cached
+    }
+  }
+  if (calls === 0) return undefined
+  return Object.freeze({
+    ...(seenInput ? { input } : {}),
+    ...(seenOutput ? { output } : {}),
+    ...(seenCached ? { cached } : {}),
+    calls
+  })
+}
+
+function roomOfState(home: string, roomId: string): Record<string, unknown> | undefined {
+  let raw: string
+  try {
+    raw = readFileSync(join(home, 'bot', 'state.json'), 'utf8')
+  } catch {
+    return undefined
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return undefined
+  }
+  const rooms = recordOf(recordOf(parsed)?.rooms)
+  if (rooms === undefined) return undefined
+  const direct = recordOf(rooms[roomId])
+  if (direct !== undefined) return direct
+  for (const candidate of Object.values(rooms)) {
+    const room = recordOf(candidate)
+    if (room !== undefined && room.id === roomId) return room
+  }
+  return undefined
+}
+
+function recordOf(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined
+}
+
+function arrayOf(value: unknown): readonly unknown[] {
+  return Array.isArray(value) ? value : []
+}
+
+/**
  * 读一个会话里**还没拿到结果**的 `tool/call`。
  *
  * 用途（2026-12-25 并发串账）：MCP 请求本身不带调用方身份，但 DSH 在真正执行工具**之前**

@@ -10,10 +10,9 @@
  * 业务字段怎么算仍归调用方（这里不判内容、不改原文）。
  */
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
-import { readDshSessionUsage } from '@platform/ai/agent/capabilities/runtime'
-
 import type { PostWorkLogAppendPort, PostWorkLogStorePort } from '../contracts/workLogPort'
 import { appendMergedVersion } from '../contracts/versionedAppend'
+import { tokenPatchOf } from '../contracts/postTokenFields'
 import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '@platform/agent-hall'
 import { persistedPostPublishedOf, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
 import { postTitleOf } from '../contracts/postGenerationPost'
@@ -47,17 +46,16 @@ export function appendRunVersion(input: Readonly<{
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }>): number | undefined {
   const at = new Date().toISOString()
-  /**
-   * 群任务收口时按房间会话（每次任务新建的独立 session）汇总整单真实用量：
-   * 同一条记录多次写终态也每次都读整段、不累加；读不到就写 `tokensUnavailable: true`（不补 0）。
-   */
   const tokenFields: Readonly<Record<string, unknown>> = input.status === 'running' || input.run.roomId === ''
     ? {}
     : (() => {
-      const usage = readDshSessionUsage(input.run.roomId)
-      return usage === undefined
-        ? { tokens: undefined, tokensUnavailable: true }
-        : { tokens: usage, tokensUnavailable: undefined }
+      let latest: Readonly<Record<string, unknown>> | undefined
+      try {
+        latest = input.workLog.detail?.(input.run.workKey).items.at(-1)?.payload
+      } catch {
+        latest = undefined
+      }
+      return tokenPatchOf(latest, input.run.roomId)
     })()
   try {
     return appendMergedVersion(input.workLog, {

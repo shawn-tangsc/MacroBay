@@ -10,7 +10,7 @@ export {
   roleKeyOfDshBotId,
   setDshProcessAccess
 } from '../frameworks/dsh/dshProcessAccess'
-export { readDshRunUsages, readDshSessionUsage } from '../frameworks/dsh/dshRunUsage'
+export { readDshRoomUsage, readDshRunUsages, readDshSessionUsage } from '../frameworks/dsh/dshRunUsage'
 export { freshPartBeforeRunEnabled, newsFreshPartEnabled } from '../frameworks/dsh/dshFreshPartExperiment'
 export {
   startFreshPartBeforeTask

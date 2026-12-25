@@ -17,6 +17,7 @@ import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 
 import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '@platform/agent-hall'
 import { groupNameOfPostId } from '../contracts/postGroupName'
+import { roomIdOfRecord, tokenPatchOf } from '../contracts/postTokenFields'
 
 /** 启动清扫写下的那句结论（读者在殿里看到的就是它）。 */
 export const RESTART_INTERRUPTED_DETAIL = '应用重启，单没走完（带群名上报可按群里已交的几棒收口）'
@@ -85,6 +86,10 @@ export function closeRestartOrphanedPostOrders(
         detailRef: { groupName: roomName, restartInterrupted: true },
         payload: {
           ...basePayload,
+          ...tokenPatchOf(basePayload, roomIdOfRecord({
+            detailRef: (latest as { detailRef?: Record<string, unknown> }).detailRef,
+            ...basePayload
+          })),
           restartInterrupted: { at },
           detail: RESTART_INTERRUPTED_DETAIL
         }

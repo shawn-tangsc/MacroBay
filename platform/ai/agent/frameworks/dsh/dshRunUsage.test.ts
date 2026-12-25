@@ -5,7 +5,7 @@ import { zstdCompressSync } from 'node:zlib'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { readDshRunUsages, readDshSessionPendingToolCalls, readDshSessionUsage } from './dshRunUsage'
+import { readDshRoomUsage, readDshRunUsages, readDshSessionPendingToolCalls, readDshSessionUsage } from './dshRunUsage'
 
 /** 每一行一个 zstd 帧：DSH 的会话文件就是多帧拼接，Node 一次只解第一帧。 */
 function writeSession(home: string, sessionId: string, events: readonly unknown[]): string {
@@ -196,5 +196,62 @@ describe('按会话读「还没拿到结果的 tool/call」', () => {
 
   it('会话读不到返回 undefined（不拿空数组冒充「没有待完成调用」）', () => {
     expect(readDshSessionPendingToolCalls('session-missing', { dshHome: homeOf(), now: Date.now() })).toBeUndefined()
+  })
+})
+
+describe('按房间汇总整单用量（2026-12-25：房间日志没有 usage，用量在各参与 bot 的群会话）', () => {
+  const writeState = (home: string, room: Record<string, unknown>): void => {
+    mkdirSync(join(home, 'bot'), { recursive: true })
+    writeFileSync(join(home, 'bot', 'state.json'), JSON.stringify({ rooms: { [String(room.id)]: room } }))
+  }
+  const bareAnswer = (turnNumber: number) => ({
+    type: 'assistant/message', data: { turn: turnNumber, step: 1, message: { role: 'assistant', content: [] }, stream: 'end' }
+  })
+
+  it('只按 room.sessions / segments / parts 的会话汇总；房间自身无 usage、别的房间与 bot 私聊不串进来', () => {
+    const home = homeOf()
+    const roomId = 'session-room-1'
+    writeState(home, {
+      id: roomId,
+      name: '巳蛇写帖',
+      members: ['bot-a', 'bot-b'],
+      sessions: { 'bot-a': 'session-a', 'bot-b': 'session-b' },
+      segments: { 'bot-a': [{ sessionId: 'session-a-old' }] },
+      parts: [{ sessionId: 'session-room-old' }],
+      sessionId: roomId
+    })
+    // 真实房间日志形态：assistant/message 只有 turn/step/message/stream，没有 usage。
+    writeSession(home, roomId, [turn(1), bareAnswer(1)])
+    writeSession(home, 'session-room-old', [turn(1), bareAnswer(1)])
+    writeSession(home, 'session-a', [
+      turn(1), answer(1, 1, { inputTokens: 10, outputTokens: 1, cacheReadTokens: 5, cacheWriteTokens: 0 })
+    ])
+    writeSession(home, 'session-b', [
+      turn(1), answer(1, 1, { inputTokens: 20, outputTokens: 2 })
+    ])
+    writeSession(home, 'session-a-old', [
+      turn(1), answer(1, 1, { inputTokens: 3, outputTokens: 1, cacheReadTokens: 1, cacheWriteTokens: 1 })
+    ])
+    // 干扰：别的房间的 bot 群会话、bot 自己的私聊会话——都不在这间房的映射里。
+    writeSession(home, 'session-other-room', [
+      turn(1), answer(1, 1, { inputTokens: 999, outputTokens: 99 })
+    ])
+    writeSession(home, 'session-bot-private', [
+      turn(1), answer(1, 1, { inputTokens: 888, outputTokens: 88 })
+    ])
+
+    expect(readDshRoomUsage(roomId, { dshHome: home, now: Date.now() })).toEqual({
+      input: 40, output: 4, cached: 6, calls: 3
+    })
+  })
+
+  it('房间不在 state.json / 参与会话都没有 usage → undefined（不补 0）', () => {
+    const home = homeOf()
+    writeState(home, { id: 'session-room-2', members: ['bot-a'], sessions: { 'bot-a': 'session-a' } })
+    writeSession(home, 'session-a', [turn(1), bareAnswer(1)])
+
+    expect(readDshRoomUsage('session-room-2', { dshHome: home, now: Date.now() })).toBeUndefined()
+    expect(readDshRoomUsage('session-room-missing', { dshHome: home, now: Date.now() })).toBeUndefined()
+    expect(readDshRoomUsage('session-room-2', { dshHome: homeOf(), now: Date.now() })).toBeUndefined()
   })
 })

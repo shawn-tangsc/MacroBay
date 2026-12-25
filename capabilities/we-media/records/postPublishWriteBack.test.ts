@@ -1,9 +1,15 @@
 /**
  * 发布写回的守卫（真机 1984：稿发出去了、`payload.post` 还是空的 → 结论写「成稿未成」）。
  */
-import { describe, expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { zstdCompressSync } from 'node:zlib'
+
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { deliveryStateOfPublish, writeBackPublishedPost } from '@capabilities/we-media'
+import { setDshProcessAccess } from '@platform/ai/agent/capabilities/runtime'
 
 type Row = Readonly<{ payload?: Readonly<Record<string, unknown>>; status: string; revision: number }>
 
@@ -51,5 +57,37 @@ describe('发布成功后把成品写回这一单', () => {
     expect(deliveryStateOfPublish('failed')).toBe('failed')
     expect(deliveryStateOfPublish('unconfirmed')).toBe('unconfirmed')
     expect(deliveryStateOfPublish('no-channel')).toBe('no-channel')
+  })
+})
+
+afterEach(() => setDshProcessAccess(undefined))
+
+describe('发布写回（成功态）也写 token，不让成功行两个字段都空着', () => {
+  it('base 停在 running 版没有 tokens → 写回时按 detailRef.roomId 汇总参与 bot 群会话', () => {
+    const home = mkdtempSync(join(tmpdir(), 'dsh-home-'))
+    const dir = join(home, 'sessions', 'ws', 'session-a')
+    mkdirSync(dir, { recursive: true })
+    const frames = [
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'assistant/message', data: { turn: 1, step: 1, usage: { inputTokens: 10, outputTokens: 2, cacheReadTokens: 3, cacheWriteTokens: 0 } } }
+    ].map((event) => zstdCompressSync(Buffer.from(`${JSON.stringify(event)}\n`)))
+    writeFileSync(join(dir, 'session.v4.jsonl.zstd'), Buffer.concat(frames))
+    mkdirSync(join(home, 'bot'), { recursive: true })
+    writeFileSync(join(home, 'bot', 'state.json'), JSON.stringify({
+      rooms: { 'room-1': { id: 'room-1', members: ['bot-a'], sessions: { 'bot-a': 'session-a' } } }
+    }))
+    setDshProcessAccess({ start: async () => ({ state: 'ready', url: 'http://127.0.0.1:1/?token=x' }) as never, dshHome: home, fetchImpl: fetch })
+
+    const { log, appended } = logOf([{
+      revision: 7, status: 'running',
+      payload: { schema: 2, steps: [{ name: '初判' }], detailRef: { groupName: '群', roomId: 'room-1' } }
+    }])
+    const wrote = writeBackPublishedPost(log as never, {
+      requestKey: 'postgen:群@2026-12-14T08:00:00.000Z', title: '标题一句', body: '正文一整篇', status: 'sent', at: Date.parse('2026-12-14T08:10:00.000Z')
+    })
+    expect(wrote).toBe(true)
+    const payload = appended[0]!.payload as Record<string, unknown>
+    expect(payload.tokens).toEqual({ input: 13, output: 2, cached: 3, calls: 1 })
+    expect(payload.tokensUnavailable).toBeUndefined()
   })
 })
