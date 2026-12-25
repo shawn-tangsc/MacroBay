@@ -1571,6 +1571,26 @@ describe('§9.34 成稿写口', () => {
     }
   })
 
+  it('终审「不发」：成功收口、不落成稿（写口 0 次）、不自动发布', async () => {
+    const { db, store } = seededStore()
+    const texts: string[] = [...DEFAULT_STEP_TEXTS]
+    texts[8] = '结论：不发\n理由：不可发'
+    setGroupTaskRooms(fakeRooms(1, texts).client)
+    const writes: unknown[] = []
+    setPostReadyWriter((input) => { writes.push(input); return 'ready' })
+    try {
+      const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })
+      const result = await runner()
+      expect(result.ok, result.detail).toBe(true)
+      expect(writes).toHaveLength(0)
+      expect(publishDeliveries).toHaveLength(0)
+      const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+      expect(rows.at(-1)!.status).toBe('succeeded')
+    } finally {
+      setPostReadyWriter(undefined)
+    }
+  })
+
   it('成稿终态写回带 postAuthority ready：已有旧有效成品时仍写成本单成品（§9.35 衔接）', async () => {
     const { db, store } = seededStore()
     setGroupTaskRooms(fakeRooms(1).client)

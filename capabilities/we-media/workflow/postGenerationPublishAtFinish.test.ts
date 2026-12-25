@@ -7,9 +7,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { GroupTaskFinish, GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 import { forgetReportedFinishesForTest, reportGroupTaskFinished } from '@platform/ai/agent/capabilities/postGeneration'
-import { forgetPostDeliveryOnceForTest, setPersistedPostPublishedLookup } from '@platform/channels/channelPostDeliveryOnce'
+import { forgetPostDeliveryOnceForTest } from '@platform/channels/channelPostDeliveryOnce'
 import {
-  publishChannelPostCore, setPublishChannelPostPorts, setPublishChannelPostRecordHook
+  setPublishChannelPostPorts, setPublishChannelPostRecordHook
 } from '@platform/channels/publishChannelPostCore'
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
@@ -18,8 +18,6 @@ import { createReportFinishedTool } from '@platform/desktop/main/mcp/tools/repor
 import {
   finishOf,
   goalOf,
-  publishAtFinishOf,
-  publishFinalAtRunEndOf,
   settleFinishPushOf,
   toBoardState,
   writeBackPublishedPost,
@@ -30,7 +28,7 @@ import { createPublishBoardStore } from '../store/publishBoardStore'
 import { FINAL_REVIEW_DELIVERABLE_TEXT } from './postGenerationOriginSteps'
 
 /**
- * §9.15 发布收口：主路径先发布再上报、收口兜底发布、失败也写回（不假成功）。
+ * §9.34 收口：不再自动发布（成稿等用户点发送）；这里只留存活收口件（结束通知、写回）与口径同步。
  * 判据只看流程状态与形状（finalReadyOf），不读内容。
  */
 const TITLE = '算力新高不是利好，是成本线在抬'
@@ -79,142 +77,6 @@ afterEach(() => {
 
 const portsReturning = (status: 'sent' | 'failed' | 'no-channel' | 'unconfirmed', deliveries: string[]) => ({
   deliver: async ({ text }: { text: string }) => { deliveries.push(text); return { status, at: 1_000 } }
-})
-
-describe('收口兜底发布（publishAtFinishOf）', () => {
-  it('收口结论 succeeded、稿齐、未发布 → 用最终快照的标题/正文调同一发布核心，发一次', async () => {
-    const deliveries: string[] = []
-    setPublishChannelPostPorts(portsReturning('sent', deliveries))
-    const finish = finishOfSucceeded()
-    const result = await publishAtFinishOf({ finish, run: runOf('postgen:auto@t') })
-    expect(result.status).toBe('succeeded')
-    expect(deliveries).toHaveLength(1)
-    expect(deliveries[0]).toBe(`${TITLE}\n\n${'正'.repeat(220)}`)
-  })
-
-  it('§9.23 已持久发布时即使成稿判据为假也不兜底发布、不改判 failed', async () => {
-    const deliveries: string[] = []
-    setPublishChannelPostPorts(portsReturning('sent', deliveries))
-    setPersistedPostPublishedLookup(() => ({ status: 'sent' as const }))
-    const run = runOf('postgen:published-bad@t', stepsOf({ finalReview: '还没审' }))
-    const finish = finishOfSucceeded()
-    const result = await publishAtFinishOf({ finish, run })
-    expect(result.status).toBe('succeeded')
-    expect(deliveries).toHaveLength(0)
-  })
-
-  it('巳蛇已经显式发布过 → 兜底跳过，不重发', async () => {
-    const deliveries: string[] = []
-    setPublishChannelPostPorts(portsReturning('sent', deliveries))
-    const run = runOf('postgen:explicit@t')
-    await publishChannelPostCore({ requestKey: run.workKey, text: `${TITLE}\n\n${'正'.repeat(220)}` })
-    const finish = finishOfSucceeded()
-    const result = await publishAtFinishOf({ finish, run })
-    expect(result.status).toBe('succeeded')
-    expect(deliveries).toHaveLength(1)
-  })
-
-  it('发布失败 → 同一 finish 对象改判 failed，detail 写「没发出去：<原因>」（不标已发）', async () => {
-    const deliveries: string[] = []
-    setPublishChannelPostPorts(portsReturning('failed', deliveries))
-    const finish = finishOfSucceeded()
-    const result = await publishAtFinishOf({ finish, run: runOf('postgen:failed@t') })
-    expect(result).toMatchObject({ status: 'failed', detail: '没发出去：通道没发出去' })
-    expect(finish.status).toBe('failed')
-    expect(finish.detail).toBe('没发出去：通道没发出去')
-  })
-
-  it('§9.31/§9.32 标题棒只交计划话、终审未交 → 收口不发布、改判 failed（不写「审标题没等到…发出」）', async () => {
-    const deliveries: string[] = []
-    setPublishChannelPostPorts(portsReturning('sent', deliveries))
-    const handoff = '收到，这一棒交【标题】：我会先按正文拟出三个候选，核对每个候选的汉字数，再选出最终两条标题。'
-    const steps = stepsOf().filter((step) => step.name !== '终审').map((step) => ({ ...step })) as unknown as Array<Record<string, unknown>>
-    const title = steps.find((step) => step.name === '标题')!
-    title.data = handoff
-    title.fields = { title: handoff }
-    const finish = finishOfSucceeded()
-    const result = await publishAtFinishOf({ finish, run: runOf('postgen:handoff-title@t', steps as never) })
-    expect(result.status).toBe('failed')
-    expect(result.detail).toContain('没发出去：')
-    expect(result.detail).not.toContain('审标题没等到，稿已按已通过的正文与标题发出')
-    expect(deliveries).toHaveLength(0)
-    expect(finish.status).toBe('failed')
-  })
-
-  it('§9.31/§9.32 终审未交 / 未过 → 自动收口不发布（已有有效标题也不绕过终审）', async () => {
-    const deliveries: string[] = []
-    setPublishChannelPostPorts(portsReturning('sent', deliveries))
-    const noReview = stepsOf().filter((step) => step.name !== '终审')
-    const r1 = await publishAtFinishOf({ finish: finishOfSucceeded(), run: runOf('postgen:no-title-review@t', noReview as never) })
-    expect(r1.status).toBe('failed')
-    expect(deliveries).toHaveLength(0)
-    const rejected = stepsOf({ finalReview: '结论：不过：改标题' }).map((step) => ({ ...step })) as unknown as Array<Record<string, unknown>>
-    const r2 = await publishAtFinishOf({ finish: finishOfSucceeded(), run: runOf('postgen:title-review-reject@t', rejected as never) })
-    expect(r2.status).toBe('failed')
-    expect(deliveries).toHaveLength(0)
-  })
-
-  it('无通道 → failed，detail 用读者看得懂的话（不带内部码）', async () => {
-    const deliveries: string[] = []
-    setPublishChannelPostPorts(portsReturning('no-channel', deliveries))
-    const result = await publishAtFinishOf({ finish: finishOfSucceeded(), run: runOf('postgen:nochannel@t') })
-    expect(result).toMatchObject({ status: 'failed', detail: '没发出去：没有启用的通道' })
-  })
-
-  it('终审判不发 → 成功收口不发布（不改判 failed、不标已发）', async () => {
-    const deliveries: string[] = []
-    setPublishChannelPostPorts(portsReturning('sent', deliveries))
-    const finish = finishOfSucceeded()
-    const result = await publishAtFinishOf({ finish, run: runOf('postgen:reject@t', stepsOf({ finalReview: '结论：不发' })) })
-    expect(result.status).toBe('succeeded')
-    expect(finish.status).toBe('succeeded')
-    expect(deliveries).toHaveLength(0)
-  })
-
-  it('稿未齐仍报 succeeded → 改判 failed，不发布、不标已发', async () => {
-    const deliveries: string[] = []
-    setPublishChannelPostPorts(portsReturning('sent', deliveries))
-    const steps = stepsOf().filter((step) => step.index !== 6) as GroupTaskRun['steps']
-    const result = await publishAtFinishOf({ finish: finishOfSucceeded(), run: runOf('postgen:incomplete@t', steps) })
-    expect(result).toMatchObject({ status: 'failed', detail: '没发出去：没有可发布的成稿' })
-    expect(deliveries).toHaveLength(0)
-  })
-
-  it('驳回 / 失败 → 不发布且保持原结论', async () => {
-    const deliveries: string[] = []
-    setPublishChannelPostPorts(portsReturning('sent', deliveries))
-    await publishAtFinishOf({ finish: { ...finishOfSucceeded(), status: 'failed' }, run: runOf('postgen:fail@t') })
-    await publishAtFinishOf({ finish: { ...finishOfSucceeded(), status: 'refused' }, run: runOf('postgen:refused@t') })
-    expect(deliveries).toHaveLength(0)
-  })
-
-  it('旧记录（没有结构化字段）仍从原文取标题/正文发布', async () => {
-    const deliveries: string[] = []
-    setPublishChannelPostPorts(portsReturning('sent', deliveries))
-    const result = await publishAtFinishOf({ finish: finishOfSucceeded(), run: runOf('postgen:legacy@t', stepsOf({ withFields: false })) })
-    expect(result.status).toBe('succeeded')
-    expect(deliveries).toHaveLength(1)
-    expect(deliveries[0]).toContain(TITLE)
-    expect(deliveries[0]).toContain('正'.repeat(200))
-  })
-
-  it('publishFinalAtRunEndOf：complete 路径同样改判 failed', async () => {
-    const deliveries: string[] = []
-    setPublishChannelPostPorts(portsReturning('failed', deliveries))
-    const final = await publishFinalAtRunEndOf({ final: { status: 'succeeded', summary: '通过' }, run: runOf('postgen:end@t') })
-    expect(final).toEqual({ status: 'failed', summary: '没发出去：通道没发出去' })
-  })
-
-  it('publishFinalAtRunEndOf：succeeded 但未定稿 → failed（没有可发布的成稿），不发布', async () => {
-    const deliveries: string[] = []
-    setPublishChannelPostPorts(portsReturning('sent', deliveries))
-    const final = await publishFinalAtRunEndOf({
-      final: { status: 'succeeded', summary: '审稿判不发，没有推稿' },
-      run: runOf('postgen:notready@t', stepsOf({ finalReview: '结论：' }))
-    })
-    expect(final).toEqual({ status: 'failed', summary: '没发出去：没有可发布的成稿' })
-    expect(deliveries).toHaveLength(0)
-  })
 })
 
 /** 真实发帖库 + recordHook：验证 board 版本、attempt 与两列口径。 */
@@ -284,7 +146,7 @@ describe('收口发布写回发帖库（§9.15）', () => {
 })
 
 describe('§9.15/§9.32 同步：开场词 / 终审交付要求 / 技能 / 工具描述', () => {
-  it('开场词写明终审判过后先 publish_channel_post 再 report_finished，顺序不得反跳', () => {
+  it('开场词写明终审判过后收成稿并 report_finished、不调 publish_channel_post', () => {
     const judgement = { state: 'unavailable' as const, source: 'get_news_material' as const, itemId: '', message: '无', text: '' }
     const goal = goalOf(material, { canglin: '苍鳞 · 素材', snake: '巳蛇 · 新闻编辑部', writer: '墨鳞 · 观点评论' }, judgement)
     expect(goal).toContain('report_finished')
@@ -293,7 +155,7 @@ describe('§9.15/§9.32 同步：开场词 / 终审交付要求 / 技能 / 工�
     expect(goal).not.toContain('先调 publish_channel_post')
   })
 
-  it('第 9 棒「终审」交付要求只审对错并补先发布再上报', () => {
+  it('第 9 棒「终审」交付要求只审对错并收成稿、不调 publish_channel_post', () => {
     expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('只审对错')
     expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('report_finished')
     expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('成稿')
@@ -301,7 +163,7 @@ describe('§9.15/§9.32 同步：开场词 / 终审交付要求 / 技能 / 工�
     expect(FINAL_REVIEW_DELIVERABLE_TEXT).not.toContain('sent/unconfirmed')
   })
 
-  it('publish-review 技能：稿定稿→先发布→再上报；旧「不能发帖/没有发布接口」清零', () => {
+  it('publish-review 技能：稿定稿→收成稿→上报；旧「不能发帖/没有发布接口」清零', () => {
     const skill = readFileSync(new URL('../skills/publish-review/SKILL.md', import.meta.url), 'utf8')
     expect(skill).toContain('稿定稿 → 收成稿 → 上报')
     expect(skill).toContain('report_finished')
@@ -310,7 +172,7 @@ describe('§9.15/§9.32 同步：开场词 / 终审交付要求 / 技能 / 工�
     expect(skill).not.toContain('没有发布接口')
   })
 
-  it('report_finished 描述：succeeded 前先发布；旧「不要再等发布回执」清零', () => {
+  it('report_finished 描述：succeeded 收成稿、不调 publish_channel_post；旧「不要再等发布回执」清零', () => {
     const description = createReportFinishedTool().description
     expect(description).toContain('report_finished(succeeded)')
     expect(description).toContain('不要调 publish_channel_post')
