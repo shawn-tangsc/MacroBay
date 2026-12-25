@@ -68,7 +68,7 @@ import {
 import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
 import { deliveredTitleOf, draftBodyOfStep, postBodyMeetsMinOf, postTitleOf } from '../contracts/postGenerationPost'
 import { clockLabelOf, memberNameOf, objectOfMaterial, readableFailureOf, sanitizeObject, stepAtOf, textAtOf, textOfNamedOf } from './postGenerationNaming'
-import { appendRunVersion } from './postGenerationRecordWrite'
+import { appendRunVersion, refreshTerminalTokensOf } from './postGenerationRecordWrite'
 import { readyAtFinishOf } from './postGenerationReadyAtFinish'
 import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
 import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
@@ -447,6 +447,7 @@ export function createPostGenerationRunner(input: Readonly<{
         ...(request?.onStart === undefined ? {} : { onWorkKey: request.onStart }),
         // 兜底监看状态与终态版：complete 的终态版先暂存，由 recordAfterRunOf 在发布兜底后写唯一终态版。
         record: (current, revision) => { streamNewStepsOf(current); appendRunRevisionOf({ state: terminalState, current, revision, append }) },
+        refreshTokens: (current) => { refreshTerminalTokensOf({ workLog: input.workLog, run: current, ...(input.log === undefined ? {} : { log: input.log }) }) },
         // 逐行落日志：查「三只为什么都只说一句」只认这些行。
         log: (event, fields) => input.log?.('info', event, fields),
         // 唯一推送出口：finish 时按业务给的标题/正文推一次；失败只留痕，不改写业务结论。

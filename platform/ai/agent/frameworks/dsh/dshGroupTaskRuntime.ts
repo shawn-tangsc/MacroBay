@@ -41,11 +41,10 @@ import {
   type GroupTaskMonitorMessage
 } from './dshGroupTaskMonitor.ts'
 import { applyGroupTaskDeliveries, beginGroupTaskDeliveries, endGroupTaskDeliveries, forgetGroupTaskDeliveries, noteGroupDelivery, type GroupTaskStepSubmission } from './dshGroupTaskSubmissions.ts'
+import { createRecordWithTokenRefresh } from './dshLateTokenRefresh.ts'
 /** 群名末尾的「本次时刻」（HH:MM:SS）：业务已带的，运行时不重复追加。 */
 const NAME_CLOCK_SUFFIX = /\s\d{2}:\d{2}:\d{2}$/u
-
 export type GroupTaskMember = Readonly<{ id: string; name: string }>
-
 /** 一步：谁交、交什么、算交了的字数下限（缺省 0＝说了就算交）。 */
 export type GroupTaskStepSpec = Readonly<{
   actor: GroupTaskMember
@@ -179,6 +178,7 @@ export type GroupTaskDeps = Readonly<{
   now?: () => number
   sleep?: (ms: number) => Promise<void>
   pollMs?: number
+  refreshTokens?: (run: GroupTaskRun) => void // 收口后 120s 的一次 token 补写（只改 tokens）
   /** 逐行落日志：宿主的原始行原样记下，排障只认这些行。 */
   log?: (event: string, fields?: Record<string, unknown>) => void
   /** 业务注入的一次性推送：`finish` 时运行时按业务给的内容原样发一次（不拼文案、不发第二次）。 */
@@ -315,7 +315,7 @@ export async function runGroupTask(input: Readonly<{
     recordedVersions += 1
   }
 
-  const record = (run: GroupTaskRun, revision: GroupTaskRecordRevision): void => { deps.record?.(run, revision) }
+  const record = createRecordWithTokenRefresh({ record: deps.record, refresh: deps.refreshTokens })
   /** 还没开跑就失败（成员解析不到 / 步骤表不对）：如实回一句，不建群、不留痕。 */
   const notStarted = (detail: string): GroupTaskRun => notStartedRunOf(workflow, roomName, detail)
 

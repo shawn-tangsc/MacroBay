@@ -9,7 +9,7 @@
  * 所有能写出终态的写者（业务收口、发布写回、兜底补记、重启清扫）都走这里，避免某条路径只继承
  * `running` 版 payload 而把 token 两个字段都漏掉（真机 seq=17190 成功行）。
  */
-import { readDshRoomUsageDetail, type DshUsageEvent } from '@platform/ai/agent/capabilities/runtime'
+import { readDshRoomUsageDetail, roleKeyOfDshBotId, type DshUsageEvent } from '@platform/ai/agent/capabilities/runtime'
 
 export type PostTokenStep = Readonly<{ index: number; actor?: string; at: string }>
 
@@ -32,7 +32,7 @@ export function tokenStepsOf(payload: unknown): readonly PostTokenStep[] | undef
 function stepUsageOf(
   events: readonly (DshUsageEvent & Readonly<{ botId?: string }>)[],
   steps: readonly PostTokenStep[] | undefined
-): readonly Readonly<Record<string, unknown>>[] | undefined {
+): Readonly<{ steps: readonly Readonly<Record<string, unknown>>[]; complete: boolean; reason?: string }> | undefined {
   if (steps === undefined || steps.length === 0) return undefined
   const timed = steps
     .map((step) => ({ step, atMs: Date.parse(step.at) }))
@@ -40,7 +40,8 @@ function stepUsageOf(
     .sort((left, right) => left.atMs - right.atMs)
   if (timed.length === 0) return undefined
   const withTime = events.filter((event) => typeof event.at === 'number' && Number.isFinite(event.at))
-  if (withTime.length === 0) return undefined
+  if (events.length === 0) return undefined
+  const untimed = withTime.length < events.length
   const buckets = new Map<number, { step: PostTokenStep; calls: number; input: number; output: number; cached: number }>()
   for (const { step } of timed) buckets.set(step.index, { step, calls: 0, input: 0, output: 0, cached: 0 })
   for (const event of withTime) {
@@ -52,14 +53,18 @@ function stepUsageOf(
     bucket.output += event.output ?? 0
     bucket.cached += event.cached ?? 0
   }
-  return [...buckets.values()].map((bucket) => Object.freeze({
-    index: bucket.step.index,
-    ...(bucket.step.actor === undefined ? {} : { actor: bucket.step.actor }),
-    calls: bucket.calls,
-    input: bucket.input,
-    output: bucket.output,
-    cached: bucket.cached
-  }))
+  return {
+    steps: [...buckets.values()].map((bucket) => Object.freeze({
+      index: bucket.step.index,
+      ...(bucket.step.actor === undefined ? {} : { actor: bucket.step.actor }),
+      calls: bucket.calls,
+      input: bucket.input,
+      output: bucket.output,
+      cached: bucket.cached
+    })),
+    complete: !untimed,
+    ...(untimed ? { reason: 'events-untimed' } : {})
+  }
 }
 
 /** 只按 roomId 读整单（+ 按角色、按棒）；缺 roomId 或读不到 → `tokensUnavailable: true` + 原因码。 */
@@ -75,12 +80,26 @@ export function terminalTokenFieldsOf(
     return { tokens: undefined, tokensUnavailable: true, tokensReason: detail.reasonCode }
   }
   const byStep = stepUsageOf(detail.events, steps)
-  const byMember = Object.keys(detail.byMember).length === 0 ? undefined : detail.byMember
+  const byMemberMap: Record<string, { input?: number; output?: number; cached?: number; calls: number }> = {}
+  for (const [botId, usage] of Object.entries(detail.byMember)) {
+    const key = roleKeyOfDshBotId(botId) ?? 'other'
+    const previous = byMemberMap[key]
+    if (previous === undefined) byMemberMap[key] = { ...usage }
+    else {
+      byMemberMap[key] = {
+        ...(previous.input === undefined && usage.input === undefined ? {} : { input: (previous.input ?? 0) + (usage.input ?? 0) }),
+        ...(previous.output === undefined && usage.output === undefined ? {} : { output: (previous.output ?? 0) + (usage.output ?? 0) }),
+        ...(previous.cached === undefined && usage.cached === undefined ? {} : { cached: (previous.cached ?? 0) + (usage.cached ?? 0) }),
+        calls: previous.calls + usage.calls
+      }
+    }
+  }
+  const byMember = Object.keys(byMemberMap).length === 0 ? undefined : byMemberMap
   return {
     tokens: {
       ...detail.usage,
       ...(byMember === undefined ? {} : { byMember }),
-      ...(byStep === undefined ? {} : { steps: byStep })
+      ...(byStep === undefined ? {} : { steps: byStep.steps, stepsComplete: byStep.complete, ...(byStep.reason === undefined ? {} : { stepsReason: byStep.reason }) })
     },
     tokensUnavailable: undefined,
     tokensReason: undefined

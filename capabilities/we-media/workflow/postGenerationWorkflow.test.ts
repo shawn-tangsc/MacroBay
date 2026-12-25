@@ -1449,7 +1449,7 @@ describe('群任务收口写 payload.tokens（按房间会话真实 usage）', (
       expect(result.ok, result.detail).toBe(true)
       const payloads = payloadsOf(db)
       const finalPayload = payloads.at(-1)!
-      expect(finalPayload.tokens).toEqual({ input: 190, output: 25, cached: 50, calls: 2 })
+      expect(finalPayload.tokens).toMatchObject({ input: 190, output: 25, cached: 50, calls: 2 })
       // 终态写过不止一版时每版都是整单汇总，不是逐版累加翻倍。
       const withTokens = payloads.filter((payload) => payload.tokens !== undefined)
       expect(withTokens.length).toBeGreaterThanOrEqual(1)

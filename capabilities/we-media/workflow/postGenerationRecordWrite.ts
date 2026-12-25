@@ -11,8 +11,8 @@
  */
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 import type { PostWorkLogAppendPort, PostWorkLogStorePort } from '../contracts/workLogPort'
-import { appendMergedVersion } from '../contracts/versionedAppend'
-import { tokenPatchOf } from '../contracts/postTokenFields'
+import { appendMergedVersion, appendNextVersion } from '../contracts/versionedAppend'
+import { tokenPatchOf, tokenStepsOf } from '../contracts/postTokenFields'
 import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '@platform/agent-hall'
 import { persistedPostPublishedOf, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
 import { effectivePostForRecordWriteOf } from '../contracts/postGenerationPost'
@@ -102,5 +102,50 @@ export function appendRunVersion(input: Readonly<{
   } catch (error) {
     input.log?.('warn', 'post-generation-record-failed', { message: error instanceof Error ? error.message : String(error) })
     return undefined
+  }
+}
+
+/**
+ * 收口后一次延迟 token 补写（§9.36.7，2026-12-26）：只刷新 tokens/byMember/steps/tokensReason +
+ * `tokensRefreshedAt`，其余继承最新版（status/detail/post/delivery 不动、不写 postAuthority）；无变化不写。
+ */
+export function refreshTerminalTokensOf(input: Readonly<{
+  workLog: PostWorkLogAppendPort & Partial<Pick<PostWorkLogStorePort, 'detail'>>
+  run: GroupTaskRun
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
+}>): boolean {
+  if (input.workLog.detail === undefined) return false
+  let latest: ReturnType<PostWorkLogStorePort['detail']>['items'][number] | undefined
+  try {
+    latest = input.workLog.detail(input.run.workKey).items.at(-1)
+  } catch {
+    return false
+  }
+  if (latest === undefined) return false
+  const base = (latest.payload ?? {}) as Record<string, unknown>
+  const fields = tokenPatchOf(base, input.run.roomId, tokenStepsOf(base))
+  const before = { tokens: base.tokens, tokensUnavailable: base.tokensUnavailable, tokensReason: base.tokensReason }
+  const after = { tokens: fields.tokens, tokensUnavailable: fields.tokensUnavailable, tokensReason: fields.tokensReason }
+  if (JSON.stringify(before) === JSON.stringify(after)) return false
+  const at = new Date().toISOString()
+  try {
+    appendNextVersion(input.workLog, {
+      workKey: input.run.workKey,
+      revision: latest.revision + 1,
+      actorKey: latest.actorKey,
+      eventKind: latest.eventKind,
+      streamLine: false,
+      status: latest.status,
+      occurredAt: at,
+      recordedAt: at,
+      titleKey: latest.titleKey,
+      titleParams: latest.titleParams as Readonly<Record<string, string | number | boolean | null>>,
+      detailRef: latest.detailRef as Readonly<Record<string, unknown>>,
+      payload: { ...base, ...fields, tokensRefreshedAt: at }
+    } as never, { log: (event: string, fields?: Record<string, unknown>) => input.log?.('warn', event, fields) })
+    return true
+  } catch (error) {
+    input.log?.('warn', 'post-token-refresh-failed', { message: error instanceof Error ? error.message : String(error) })
+    return false
   }
 }

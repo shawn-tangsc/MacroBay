@@ -11,7 +11,7 @@ import { setDshProcessAccess } from '@platform/ai/agent/capabilities/runtime'
 import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
 import { forgetPostDeliveryOnceForTest, markPostPublished, setPersistedPostPublishedLookup } from '@platform/channels/channelPostDeliveryOnce'
 
-import { appendRunVersion } from './postGenerationRecordWrite'
+import { appendRunVersion, refreshTerminalTokensOf } from './postGenerationRecordWrite'
 
 function runOf(workKey: string): GroupTaskRun {
   return {
@@ -207,7 +207,7 @@ describe('终态写 payload.tokens（成功/失败两态都写；房间日志无
       const payload = latestPayload(store, workKey)
       expect(payload.tokens).toEqual({
         input: 13, output: 2, cached: 3, calls: 1,
-        byMember: { 'bot-a': { input: 13, output: 2, cached: 3, calls: 1 } }
+        byMember: { other: { input: 13, output: 2, cached: 3, calls: 1 } }
       })
       expect(payload.tokensUnavailable).toBeUndefined()
     }
@@ -251,5 +251,41 @@ describe('终态写 payload.tokens（成功/失败两态都写；房间日志无
     const latest = rows.at(-1)!.payload as Record<string, unknown>
     expect(latest.tokens).toEqual(concurrentTokens)
     expect(latest.tokensUnavailable).toBeUndefined()
+  })
+
+  it('收口后晚到调用：刷新只改 tokens 并加 tokensRefreshedAt，post/delivery/状态不动；无变化不增版本', () => {
+    const home = mkdtempSync(join(tmpdir(), 'dsh-home-'))
+    writeSession(home, 'room-1', [{}], false)
+    writeState(home, 'room-1', { 'bot-a': 'session-a' })
+    writeSession(home, 'session-a', [{ inputTokens: 10, outputTokens: 2, cacheReadTokens: 3, cacheWriteTokens: 0 }])
+    setDshProcessAccess({ start: async () => ({ state: 'ready', url: 'http://127.0.0.1:1/?token=x' }) as never, dshHome: home, fetchImpl: fetch })
+    const db = new DatabaseSync(':memory:')
+    const store = createWorkLogStoreCore(db)
+    const workKey = 'postgen:晚到@2026-12-26T00:00:00.000Z'
+    const run = runOf(workKey)
+    appendRunVersion({
+      workLog: store, run, revision: 1, status: 'succeeded', object: '对象', newsItemId: '',
+      actorKey: 'zodiac-snake', titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction',
+      payload: { post: { title: '成稿标题', body: '成稿正文' }, delivery: { state: 'none' } }
+    })
+    // 晚到一次调用：房间用量从 1 次变 2 次。
+    writeSession(home, 'session-a', [
+      { inputTokens: 10, outputTokens: 2, cacheReadTokens: 3, cacheWriteTokens: 0 },
+      { inputTokens: 7, outputTokens: 1 }
+    ])
+    const before = store.detail(workKey).items.at(-1)!
+    expect(refreshTerminalTokensOf({ workLog: store as never, run })).toBe(true)
+    const after = store.detail(workKey).items.at(-1)!
+    expect(after.revision).toBe(before.revision + 1)
+    expect(after.status).toBe(before.status)
+    const payload = after.payload as Record<string, unknown>
+    expect((payload.tokens as { calls: number }).calls).toBe(2)
+    expect(payload.tokensRefreshedAt).toEqual(expect.any(String))
+    expect(payload.post).toEqual({ title: '成稿标题', body: '成稿正文' })
+    expect(payload.delivery).toEqual({ state: 'none' })
+    // 无变化不写新版本。
+    const revisionAfter = after.revision
+    expect(refreshTerminalTokensOf({ workLog: store as never, run })).toBe(false)
+    expect(store.detail(workKey).items.at(-1)!.revision).toBe(revisionAfter)
   })
 })
