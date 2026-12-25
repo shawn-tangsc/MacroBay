@@ -20,6 +20,7 @@ import type { WorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCo
 import type { WebEvidenceLookup } from '@platform/ai/analysis-run/evidence/webEvidence'
 import type { WebSearchResponse, WebSearchSearchKeywordsRequest } from '@platform/ai/web-search'
 import type { AgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
+import type { AskOtherResult } from '@platform/ai/agent/capabilities/askBot'
 
 export type CapabilityReadPortLookup = Readonly<{
   get<T = unknown>(capabilityId: string): T | undefined
@@ -29,6 +30,8 @@ export type CapabilityReadPortLookup = Readonly<{
 export type CapabilityWebSearchPort = Readonly<{
   searchWeb?: (request: WebSearchSearchKeywordsRequest) => Promise<Pick<WebSearchResponse, 'results'>>
   isWebSearchProviderReady?: () => Promise<boolean>
+  /** 平台已注入的「喊另一只角色」端口（产品 Agent 能力面）；缺省＝未接线。 */
+  askOtherBot?: (goal: { botName: string; goal: string }) => Promise<AskOtherResult>
 }>
 
 /** 冻结前联网取证口（平台按搜索口构造；不注入＝不做这一步，不假成功）。 */

@@ -18,6 +18,7 @@ import {
 } from '../contracts/candidateSourcePort'
 import { registerCandidateIpc } from '../ipc/candidateIpc'
 import { registerPostBoardListIpc } from '../ipc/postBoardIpc'
+import { registerPostSendIpc } from '../ipc/postSendIpc'
 import { registerPostRunSourceIpc } from '../ipc/postRunSourceIpc'
 import { applyCandidateJobSchedules } from '../candidates/candidateJobSchedule'
 import { wireCandidateToolPorts } from '../candidates/wireCandidateTools'
@@ -44,6 +45,7 @@ type ConfiguredWeMediaRuntime = Readonly<{
   newsReadPort?: PostNewsReadPort
   /** 候选来源读口：热点 worthy / 博主帖（intelligence 的 `postCandidateSourceReadPort`）。 */
   candidateSourceReadPort?: PostCandidateSourceReadPort
+  askOtherBot?: (goal: { botName: string; goal: string }) => Promise<import('@platform/ai/agent/capabilities/askBot').AskOtherResult>
 }>
 
 let configuredRuntime: ConfiguredWeMediaRuntime | undefined
@@ -67,11 +69,13 @@ function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
     jobRuntime: ports.jobRuntime,
     ...withLog,
     ...(ports.submitNotification === undefined ? {} : { submitNotification: ports.submitNotification }),
-    ...(ports.newsReadPort === undefined ? {} : { newsReadPort: ports.newsReadPort })
+    ...(ports.newsReadPort === undefined ? {} : { newsReadPort: ports.newsReadPort }),
+    ...(ports.askOtherBot === undefined ? {} : { askOtherBot: ports.askOtherBot })
   })
   if (ports.registerIpc !== undefined) {
     registerPostRunSourceIpc(ports.productId, ports.registerIpc)
     registerPostBoardListIpc(ports.productId, ports.registerIpc)
+    registerPostSendIpc(ports.productId, ports.registerIpc)
     registerCandidateIpc(ports.productId, ports.registerIpc)
   }
   applyCandidateJobSchedules(ports.jobRuntime)
@@ -116,7 +120,8 @@ export function configureWeMediaRuntime(ports: CapabilityRuntimePorts | undefine
     submitNotification: (request) => ports.notifications.submit(request),
     registerIpc: ports.ipc.register,
     ...(intelligence?.postNewsReadPort === undefined ? {} : { newsReadPort: intelligence.postNewsReadPort }),
-    ...(candidateSourceReadPort === undefined ? {} : { candidateSourceReadPort })
+    ...(candidateSourceReadPort === undefined ? {} : { candidateSourceReadPort }),
+    ...(ports.webSearch?.askOtherBot === undefined ? {} : { askOtherBot: ports.webSearch.askOtherBot })
   })
 }
 

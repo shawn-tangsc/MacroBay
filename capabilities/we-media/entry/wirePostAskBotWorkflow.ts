@@ -39,6 +39,7 @@ export function wirePostAskBotWorkflow(input: Readonly<{
   submitNotification?: (request: import('@platform/notifications/contracts/notificationSubmitContracts').NotificationSubmitRequest) => Promise<unknown>
   /** 新闻读口（经统一 `ports.readPorts.get('intelligence')` 取得；不传则读不到，不编素材）。 */
   newsReadPort?: PostNewsReadPort
+  askOtherBot?: (goal: { botName: string; goal: string }) => Promise<import('@platform/ai/agent/capabilities/askBot').AskOtherResult>
 }>): void {
   registerPostCapabilityWiring(input.newsReadPort)
   /** 提交口：能力包给内容，事件 id 与生产者 id 在这里补齐（与产品通知目录同值）。 */
@@ -59,7 +60,8 @@ export function wirePostAskBotWorkflow(input: Readonly<{
     workLog: input.workLog,
     dataDir: input.dataDir,
     ...(input.jobRuntime === undefined ? {} : { jobRuntime: input.jobRuntime }),
-    ...(input.log === undefined ? {} : { log: input.log })
+    ...(input.log === undefined ? {} : { log: input.log }),
+    ...(input.askOtherBot === undefined ? {} : { askOtherBot: input.askOtherBot })
   })
   /**
    * 进度口（2026-12-13 用户：祖师爷要能查「这单怎么样了」）：只读——按 workKey 取最新一版，

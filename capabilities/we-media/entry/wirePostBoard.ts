@@ -25,7 +25,7 @@ import {
   WE_MEDIA_CANDIDATE_SCORE_JOB, WE_MEDIA_CANDIDATE_TIMELINESS_JOB
 } from '../contracts/candidateJobIds'
 import { setPublishChannelPostRecordHook } from '@platform/channels/publishChannelPostCore'
-import { setPersistedPostPublishedLookup } from '@platform/channels/channelPostDeliveryOnce'
+import { setPersistedPostPublishedLookup, setPersistedPostStateLookup } from '@platform/channels/channelPostDeliveryOnce'
 import { setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
 import { postGenerationSenderHeadOf } from '../workflow/postGenerationNotifier'
 import { setUpdateWorkStatusPort } from '@platform/desktop/main/mcp/tools/updateWorkStatusTool'
@@ -33,6 +33,14 @@ import { setStaleWorkReader } from '@platform/desktop/main/composition/staleWork
 import { findStaleWorkRows, staleWorkGoalOf } from '../records/staleWorkSweep'
 import { writeAskBotWorkLog } from '../records/askBotWorkLogSink'
 import { writeBackPublishedPost } from '../records/postPublishWriteBack'
+import { setPostReadyWriter } from '../workflow/postGenerationReadyPort'
+import { setPostSendHandler } from '../contracts/postSend'
+import { createPostSendHandler } from './postSendService'
+import { createPublishChannelPostRecordHook } from './publishChannelPostRecordHook'
+import { runPostGroupDissolve } from '../groups/postGroupDissolve'
+import type { AskOtherResult } from '@platform/ai/agent/capabilities/askBot'
+import { groupTaskRooms } from '@platform/ai/agent/capabilities/groupTask'
+import { groupNameOfPostId } from '../contracts/postGroupName'
 import {
   SNAKE_STREAM_ACTOR, appendWeMediaStreamLine, shortTitleOf
 } from '../candidates/streamLines'
@@ -75,6 +83,7 @@ export function wirePostBoard(input: Readonly<{
   dataDir: string
   jobRuntime?: JobRuntime
   log?: LogFn
+  askOtherBot?: (goal: { botName: string; goal: string }) => Promise<AskOtherResult>
 }>): void {
   const board = createPublishBoardStoreIfAvailable(input.dataDir, input.log)
   // 启动对账（2026-12-24）：收口上一进程遗留的空壳在编稿；只做这一次，不加定时扫描、不叫醒任何 bot。
@@ -103,6 +112,32 @@ export function wirePostBoard(input: Readonly<{
    * （角色表 → `🐍 巳蛇 · 新闻编辑部`），平台不手写名字，也不把这一行写进记录。
    */
   setPostSenderHeadProvider(() => postGenerationSenderHeadOf())
+  // §9.34 成稿写口：生成收口成功且 finalReadyOf → ready + 候选 used（不发 attempt、不自动发布）。
+  setPostReadyWriter(board === undefined ? undefined : (input) => board.markPostReadyOf({
+    postId: input.workKey, title: input.title, body: input.body, at: input.at
+  }))
+  setPostSendHandler(board === undefined ? undefined : createPostSendHandler({
+    board,
+    onSent: ({ postId }) => {
+      const post = board.getPost(postId)
+      const groupName = post?.groupName ?? groupNameOfPostId(postId) ?? ''
+      void runPostGroupDissolve({
+        workKey: postId, groupName: groupName ?? '',
+        ...(input.askOtherBot === undefined ? {} : { askOther: input.askOtherBot }),
+        probeRoom: async (name) => {
+          const rooms = groupTaskRooms()
+          if (rooms === undefined) return undefined
+          try {
+            const result = await rooms.roomIdByName(name)
+            if (!result.ok) return undefined
+            return result.value !== null
+          } catch { return undefined }
+        },
+        ...(input.log === undefined ? {} : { log: input.log })
+      })
+    },
+    ...(input.log === undefined ? {} : { log: input.log })
+  }))
   // §9.21 重启后的「已发布」持久判据：发帖库 published 或工作记录 delivery sent/unconfirmed。
   setPersistedPostPublishedLookup((workKey) => {
     if (board !== undefined) {
@@ -144,55 +179,11 @@ export function wirePostBoard(input: Readonly<{
     } catch { /* 读不到不阻断 */ }
     return undefined
   })
-  // 巳蛇自己发成功后，工具调这里写三表（谁发谁记账）。
-  setPublishChannelPostRecordHook((record) => {
-    // 先补写记录（与 board 是否可用无关：成品的唯一凭据在这条链上）。
-    writeBackPublishedPost(input.workLog, record)
-    const publishTitle = shortTitleOf(record.title)
-    if (record.status === 'sent') {
-      appendWeMediaStreamLine({ actorKey: SNAKE_STREAM_ACTOR, actionKey: 'publish', resultKey: 'published', resultParams: { title: publishTitle } })
-    } else if (record.status === 'unconfirmed') {
-      appendWeMediaStreamLine({ actorKey: SNAKE_STREAM_ACTOR, actionKey: 'publish', resultKey: 'unconfirmed', resultParams: { title: publishTitle } })
-    } else if (record.status === 'no-channel') {
-      appendWeMediaStreamLine({ actorKey: SNAKE_STREAM_ACTOR, actionKey: 'publish', resultKey: 'publishNoChannel', resultParams: { title: publishTitle }, failure: true })
-    } else {
-      appendWeMediaStreamLine({ actorKey: SNAKE_STREAM_ACTOR, actionKey: 'publish', resultKey: 'publishFailed', resultParams: { title: publishTitle }, failure: true })
-    }
-    if (board === undefined) return
-    // 标题与正文分列存（2026-12-12 真机：标题在投递时丢了，记录里也要能分开查）。
-    const title = record.title
-    // §9.15：sent/unconfirmed＝已发；failed/no-channel＝不标已发（discarded，两列不显示），但稿与失败尝试都留。
-    const published = record.status === 'sent' || record.status === 'unconfirmed'
-    const boardState = published ? 'published' : 'discarded'
-    // origin_ref 也写完整单号：抽屉/殿按完整号查，缺了它两处永远对不上（2026-12-12 真机 id 存成短号）。
-    const filled = board.fillOpenedVersion({
-      postId: record.requestKey, version: 1, title,
-      bodyJson: JSON.stringify({ paragraphs: record.body.split(/\n{2,}/u) }),
-      bodyText: record.body, contentHash: record.requestKey + ':' + record.at,
-      origin: 'writer', editor: 'writer'
-    })
-    if (filled === 'filled') {
-      // 候选挑选起单时已在 onStart 开了在编行（originKind=candidate）；成帖只补版本并推进到 published。
-      board.setPostState(record.requestKey, boardState, record.at)
-    } else {
-      board.createPost({ id: record.requestKey, originRef: record.requestKey, state: boardState, originKind: 'reader', now: record.at })
-      board.appendVersion({
-        postId: record.requestKey, version: 1, title,
-        bodyJson: JSON.stringify({ paragraphs: record.body.split(/\n{2,}/u) }),
-        bodyText: record.body, contentHash: record.requestKey + ':' + record.at,
-        origin: 'writer', editor: 'writer'
-      })
-    }
-    board.appendAttempt({
-      postId: record.requestKey, version: 1, attemptedAt: record.at,
-      channelId: 'channel:enabled-targets',
-      result: published ? (record.status === 'sent' ? 'sent' : 'unconfirmed') : 'failed',
-      ...(published ? {} : { failureCode: record.status }),
-      attemptNo: 1
-    })
-    // 成帖：这一单挑中的候选 → used（已选进订单的候选不因到期改状态）；没发出去不标已用。
-    if (published) board.markCandidatesUsedByPost(record.requestKey)
-  })
+  setPersistedPostStateLookup(board === undefined ? undefined : (workKey) => board.getPost(workKey)?.state)
+  // 巳蛇自己发成功后，工具调这里写三表（谁发谁记账）；失败/无通道的四值与小票逻辑归 helper。
+  setPublishChannelPostRecordHook(board === undefined ? null : createPublishChannelPostRecordHook({
+    board, workLog: input.workLog, ...(input.log === undefined ? {} : { log: input.log })
+  }))
   // 死账触发点的只读那一半（产品读账；没有死账就返回 count 0，调用方不会叫模型）。
   setStaleWorkReader(() => {
     const rows = findStaleWorkRows({ workLog: input.workLog, ...(board === undefined ? {} : { board }), now: Date.now() })
