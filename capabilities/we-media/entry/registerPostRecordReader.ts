@@ -17,6 +17,7 @@ import {
   type PostRecordView
 } from '@platform/ai/agent/capabilities/postGeneration'
 import { postAgentInfoOf } from '../agents/agentDirectory'
+import { appendWeMediaReviseLine } from '../candidates/streamLines'
 import { setPostRevisionTargetReader, type PostRevisionTarget } from '@platform/ai/agent/capabilities/postGeneration'
 import { setPostLookup, type PostLookupEntry } from '@platform/ai/agent/capabilities/postGeneration'
 
@@ -168,6 +169,12 @@ export function registerPostRecordReader(input: Readonly<{ workLog: DetailReader
     }
   })
   setPostRevisionDeliveryRecorder((workKey, state, reason) => {
+    const latestBefore = input.workLog.detail(workKey).items.at(-1)
+    const payloadBefore = (latestBefore?.payload ?? {}) as Readonly<Record<string, unknown>>
+    const postBefore = typeof payloadBefore.post === 'object' && payloadBefore.post !== null
+      ? payloadBefore.post as Record<string, unknown>
+      : {}
+    const reviseTitle = textOf(postBefore.title)
     appendVersionWith(workKey, (base, latestRevision) => {
       const revise = typeof base.revise === 'object' && base.revise !== null ? base.revise as Record<string, unknown> : {}
       const version = typeof revise.version === 'number' ? revise.version : latestRevision
@@ -179,6 +186,11 @@ export function registerPostRecordReader(input: Readonly<{ workLog: DetailReader
         }
       }
     })
+    if (state === 'failed') {
+      appendWeMediaReviseLine({ title: reviseTitle, resultKey: 'reviseFailed', ...(reason === undefined ? {} : { reason }) })
+    } else if (state === 'sent' || state === 'unconfirmed') {
+      appendWeMediaReviseLine({ title: reviseTitle, resultKey: 'revisePublished' })
+    }
   })
 
   setPostRecordReader((workKey: string): PostRecordView | undefined => {

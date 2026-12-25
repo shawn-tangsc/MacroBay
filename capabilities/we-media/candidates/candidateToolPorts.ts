@@ -87,7 +87,8 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
     decideCandidate: (input) => {
       const result = port.decideCandidate(input)
       // 入池只进池：不自动挑选/叫醒/生成（生成必须用户手动触发）。
-      if (result.ok) {
+      // 同会话幂等重放（idempotent:true）不再叫 gate、也不重复写初评流水。
+      if (result.ok && result.idempotent !== true) {
         requestCandidateGate()
         const detail = port.candidateDetail(input.candidateId)
         const title = shortTitleOf(detail?.title ?? detail?.text)
@@ -106,7 +107,7 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
         } else if (input.outcome === 'failed') {
           appendWeMediaStreamLine({
             actorKey: SNAKE_STREAM_ACTOR, actionKey: 'gate', resultKey: 'gateFailed',
-            resultParams: { title }
+            resultParams: { title }, failure: true
           })
         }
       }

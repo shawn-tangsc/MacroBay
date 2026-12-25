@@ -21,6 +21,7 @@ import {
 } from '@platform/ai/agent/capabilities/postGeneration'
 
 import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
+import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
 import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
 import { createPostGenerationRunner, reviewVerdictOf } from '@capabilities/we-media'
@@ -744,6 +745,26 @@ describe('生成帖子：推手机', () => {
     expect(last.channel).toBeUndefined()
     expect(last.delivery).toMatchObject({ state: 'failed', channel: 'phone' })
     expect((last.delivery as Record<string, unknown>).reason).toBeUndefined()
+  })
+
+  it('complete 收口 + 自动发布失败 → 终态流水是失败，不出现成功', async () => {
+    resetHallStreamForTests()
+    const { store } = seededStore()
+    setGroupTaskRooms(fakeRooms(1).client)
+    setPublishChannelPostPorts({ deliver: async () => ({ status: 'failed' as const, at: 1_000 }) })
+    const runner = createPostGenerationRunner({
+      workLog: store, dataDir: '/tmp/never-read', material,
+      submitNotification: async () => undefined
+    })
+    const result = await runner()
+    expect(result.ok).toBe(false)
+    const lines = readHallLines()
+    const outcomeLines = lines.filter((line) => line.text.includes('生成结果：'))
+    expect(outcomeLines).toHaveLength(1)
+    expect(outcomeLines[0]?.text).toContain('失败')
+    expect(outcomeLines[0]?.parts?.some((part) => part.kind === 'failure')).toBe(true)
+    expect(lines.some((line) => line.text.includes('生成结果：') && line.text.includes(' 成功'))).toBe(false)
+    // 发布行单独由 publish recordHook 写（见 streamLines.test 的发布四值用例）。
   })
 
   it('发布失败 + 失败通知送达 → 最终 delivery 仍是 failed（不被通知结果覆盖）', async () => {

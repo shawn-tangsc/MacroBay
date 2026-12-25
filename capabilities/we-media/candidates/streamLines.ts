@@ -179,6 +179,24 @@ export function appendWeMediaStreamLine(input: Readonly<{
   })
 }
 
+/** 独立改稿：新版已出 / 已发出 / 没发出去（失败段标红）。actor 缺省回落巳蛇。 */
+export function appendWeMediaReviseLine(input: Readonly<{
+  actorKey?: string
+  title: string
+  resultKey: 'reviseNew' | 'revisePublished' | 'reviseFailed'
+  reason?: string
+}>): void {
+  appendWeMediaStreamLine({
+    actorKey: input.actorKey ?? SNAKE_STREAM_ACTOR,
+    actionKey: 'revise',
+    resultKey: input.resultKey,
+    resultParams: input.resultKey === 'reviseFailed'
+      ? { title: shortTitleOf(input.title), reason: shortReasonOf(input.reason) }
+      : { title: shortTitleOf(input.title) },
+    ...(input.resultKey === 'reviseFailed' ? { failure: true } : {})
+  })
+}
+
 export function appendWeMediaStepLine(input: Readonly<{
   actorName: string
   stepName: string

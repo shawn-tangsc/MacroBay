@@ -8,13 +8,13 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 import { publishChannelPostCore, setPublishChannelPostPorts, setPublishChannelPostRecordHook } from '@platform/channels/publishChannelPostCore'
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
-import type { PostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
+import { recordPostRevisionDelivery, type PostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
 
 import { createPublishBoardStore } from '../store/publishBoardStore'
 import { createCandidateToolPort, setCandidateToolPort } from './candidateToolPorts'
 import { setCandidateJobPort } from './candidateJobPorts'
 import { startCandidateOrder } from './candidateOrderStart'
-import { registerPostAgentDirectory, weMediaRoleRows } from '@capabilities/we-media'
+import { registerPostAgentDirectory, registerPostRecordReader, weMediaRoleRows } from '@capabilities/we-media'
 import { appendPostOutcomeStreamLineOf, streamNewStepsOf } from '../workflow/postGenerationStepStream'
 import { wirePostBoard } from '../entry/wirePostBoard'
 import { runCandidateExpiryJob } from './candidateExpiryJob'
@@ -135,6 +135,8 @@ describe('§9.18 we-media 动作入流水', () => {
     expect(texts).toContain('巳蛇 · 新闻编辑部 · 初评：PCE 数据 可写 70 分')
     expect(texts).toContain('巳蛇 · 新闻编辑部 · 初评：不收素材 不写')
     expect(texts).toContain('巳蛇 · 新闻编辑部 · 初评：读不到素材 判定未成')
+    expect(lines.find((line) => line.text.includes('判定未成'))?.parts?.some((part) => part.kind === 'failure')).toBe(true)
+    expect(lines.find((line) => line.text.includes('不收素材'))?.parts?.some((part) => part.kind === 'failure')).toBe(false)
     expect(texts).toContain('巳蛇 · 新闻编辑部 · 补评分：1 条已交分')
     expect(texts).toContain('巳蛇 · 新闻编辑部 · 重评：新标题 内容变化，重新初评')
     expect(texts).toContain('巳蛇 · 新闻编辑部 · 时效复评：移出 旧实际值')
@@ -190,10 +192,57 @@ describe('§9.18 we-media 动作入流水', () => {
     streamNewStepsOf(run('2026-12-25T00:05:00.000Z'))
     expect(readHallLines()).toHaveLength(10)
     appendPostOutcomeStreamLineOf({ title: '一单标题', status: 'failed' })
-    expect(readHallLines().at(-1)?.text).toBe('巳蛇 · 新闻编辑部 · 生成结果：一单标题 失败')
+    const outcomeLine = readHallLines().at(-1)
+    expect(outcomeLine?.text).toBe('巳蛇 · 新闻编辑部 · 生成结果：一单标题 失败')
+    expect(outcomeLine?.parts?.some((part) => part.kind === 'failure')).toBe(true)
+  })
+
+  it('初评幂等重放只写一行、不重复请求 gate', () => {
+    const { store } = seeded()
+    let gateRequests = 0
+    setCandidateJobPort({ enqueueGate: async () => { gateRequests += 1 } } as never)
+    const port = createCandidateToolPort(store)
+    const item = pending(store, 'idem1', '幂等候选')
+    const input = {
+      candidateId: item.id, sessionId: item.session, outcome: 'accept' as const,
+      canWrite: 'writable' as const, validityKind: 'none' as const, score: SCORE
+    }
+    expect(port.decideCandidate(input)).toEqual({ ok: true, status: 'pooled' })
+    expect(port.decideCandidate(input)).toEqual({ ok: true, status: 'pooled', idempotent: true })
+    expect(readHallLines().filter((line) => line.text.includes('初评'))).toHaveLength(1)
+    expect(gateRequests).toBe(1)
+  })
+
+  it('改稿发布/失败各写一行：已发出/没发出去带原因，失败段标红', () => {
+    const workKey = 'postgen:revise@t'
+    const rows: Array<Record<string, unknown>> = [{
+      workKey, revision: 43, actorKey: 'zodiac-snake', eventKind: 'work', status: 'succeeded',
+      occurredAt: '2026-12-25T00:00:00.000Z', recordedAt: '2026-12-25T00:00:00.000Z',
+      titleKey: 'k', titleParams: {}, detailRef: {},
+      payload: {
+        post: { title: '改稿标题', body: '改后正文' },
+        revise: { version: 43 },
+        reviseChannel: { conversationKey: 'conv-1' }
+      }
+    }]
+    const store = {
+      detail: () => ({ items: [...rows] }),
+      appendWorkLog: (entry: Record<string, unknown>) => { rows.push(entry); return entry }
+    }
+    registerPostRecordReader({ workLog: store as never })
+    recordPostRevisionDelivery(workKey, 'sent')
+    const sentLine = readHallLines().find((line) => line.text.includes('改稿：'))
+    expect(sentLine?.text).toBe('巳蛇 · 新闻编辑部 · 改稿：改稿标题 已发出')
+    expect(sentLine?.actorKey).toBe('zodiac-snake')
+    expect(sentLine?.parts?.some((part) => part.kind === 'failure')).toBe(false)
+
+    resetHallStreamForTests()
+    recordPostRevisionDelivery(workKey, 'failed', 'channel-down')
+    const failedLine = readHallLines().find((line) => line.text.includes('改稿：'))
+    expect(failedLine?.text).toBe('巳蛇 · 新闻编辑部 · 改稿：改稿标题 没发出去：channel-down')
+    expect(failedLine?.parts?.some((part) => part.kind === 'failure')).toBe(true)
   })
 })
-
 
 describe('§9.18 发布/到期 routine 流水', () => {
   it('发布 recordHook 四值都写一行（成功/失败/无通道），失败段标红', async () => {

@@ -473,7 +473,6 @@ export function createPostGenerationRunner(input: Readonly<{
     })
     // 终态以收口那一刻的结论为准（early-exit 才回落自动判据），理由见 postGenerationFinish。
     const final = finalAfterRunOf({ settled: settledFinish, auto: ledger.finalOf(run) })
-    appendPostOutcomeStreamLineOf({ title: material.title, status: final.status })
     // 驳回那句 + 送达状态那一版（推送已在收口时发过，这里只记账）；细节见 postGenerationAfterRun。
     const recordedFinal = await recordAfterRunOf({
       run,
@@ -489,6 +488,7 @@ export function createPostGenerationRunner(input: Readonly<{
       postMessage: async (message) => await rooms.postMessage(message),
       ...(input.log === undefined ? {} : { log: input.log })
     })
+    appendPostOutcomeStreamLineOf({ title: postSnapshotOfRunStepsOf(run.steps).title || material.title, status: recordedFinal.status })
     // 驳回也是合格决定：不算失败（ok=true），detail 给业务那句；真失败才 ok=false。
     input.log?.('info', 'post-generation-finished', { ok: recordedFinal.status !== 'failed', status: recordedFinal.status, roomName: run.roomName, seconds: run.seconds })
     return {

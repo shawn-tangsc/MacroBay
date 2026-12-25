@@ -17,6 +17,8 @@ import {
 } from '@platform/ai/agent/capabilities/postGeneration'
 
 import { weMediaLeadRole } from '../agents/roles'
+import { postAgentIdByTitle } from '../agents/agentDirectory'
+import { SNAKE_STREAM_ACTOR, appendWeMediaReviseLine } from '../candidates/streamLines'
 import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 import { runPostRevise } from '../workflow/postGenerationRevise'
 import { appendVersioned } from '@platform/agent-hall/runtime/versionedAppend'
@@ -161,7 +163,15 @@ export function wirePostRevise(input: Readonly<{
             fallbackRevision: version,
             ...(input.log === undefined ? {} : { log: (event: string, fields?: Record<string, unknown>) => input.log?.('warn', event, fields) })
           })
-          if (written === undefined) input.log?.('warn', 'post-revise-version-failed', { workKey, version })
+          if (written === undefined) {
+            input.log?.('warn', 'post-revise-version-failed', { workKey, version })
+          } else {
+            appendWeMediaReviseLine({
+              actorKey: postAgentIdByTitle(textOf(plan.writer)) ?? SNAKE_STREAM_ACTOR,
+              title,
+              resultKey: 'reviseNew'
+            })
+          }
         },
         ...(input.handoffRevision === undefined ? {} : {
           handoffRevision: async ({ version, title, body }) => {

@@ -70,7 +70,7 @@ export async function runCandidateGateJob(context: JobLog, deps: CandidateGateJo
       port.failGate({ candidateId: candidate.id, reason: 'image-unreadable', sessionId })
       appendWeMediaStreamLine({
         actorKey: SNAKE_STREAM_ACTOR, actionKey: 'gate', resultKey: 'gateFailed',
-        resultParams: { title: shortTitleOf(candidate.title ?? candidate.text) }
+        resultParams: { title: shortTitleOf(candidate.title ?? candidate.text) }, failure: true
       })
       await context.log({
         level: 'info',
@@ -108,7 +108,7 @@ export async function runCandidateGateJob(context: JobLog, deps: CandidateGateJo
     port.failGate({ candidateId: candidate.id, reason: 'wake-failed', sessionId })
     appendWeMediaStreamLine({
       actorKey: SNAKE_STREAM_ACTOR, actionKey: 'gate', resultKey: 'gateFailed',
-      resultParams: { title: shortTitleOf(candidate.title ?? candidate.text) }
+      resultParams: { title: shortTitleOf(candidate.title ?? candidate.text) }, failure: true
     })
     await context.log({
       level: 'warn',

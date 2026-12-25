@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 import { createPublishBoardStore } from '../store/publishBoardStore'
 import { setCandidateJobPort, type CandidateJobPort } from './candidateJobPorts'
 import { runCandidateGateJob } from './candidateGateJob'
@@ -143,9 +144,12 @@ describe('S3 候选初读作业（we-media.candidate-gate）', () => {
     const port = jobPortOf(store, enqueued)
     setCandidateJobPort(port)
     const failWake = async () => ({ ok: false as const, code: 'bot-not-found', attempts: 1 })
+    resetHallStreamForTests()
     await runCandidateGateJob({ log: fakeLog().log }, { port, wake: failWake as never })
     expect(enqueued.count).toBe(1)
     expect(store.candidateDetail(id)).toMatchObject({ status: 'gate_failed', statusReason: 'wake-failed' })
+    const failedLine = readHallLines().find((line) => line.text.includes('判定未成'))
+    expect(failedLine?.parts?.some((part) => part.kind === 'failure')).toBe(true)
     expect(store.retryCandidate({ candidateId: id, reason: '重试' })).toEqual({ ok: true, status: 'pending_gate' })
     expect(store.candidateDetail(id)?.status).toBe('pending_gate')
 

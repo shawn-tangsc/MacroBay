@@ -35,6 +35,7 @@ export function appendPostOutcomeStreamLineOf(input: Readonly<{
     actorKey: SNAKE_STREAM_ACTOR,
     actionKey: 'outcome',
     resultKey: input.status === 'succeeded' ? 'outcomeSucceeded' : input.status === 'failed' ? 'outcomeFailed' : 'outcomeRefused',
-    resultParams: { title: shortTitleOf(input.title) }
+    resultParams: { title: shortTitleOf(input.title) },
+    ...(input.status === 'failed' ? { failure: true } : {})
   })
 }

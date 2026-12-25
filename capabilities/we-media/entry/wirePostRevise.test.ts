@@ -7,7 +7,8 @@ import {
   setPostReviseRunner
 } from '@platform/ai/agent/capabilities/postGeneration'
 
-import { wirePostRevise } from '@capabilities/we-media'
+import { registerPostAgentDirectory, weMediaRoleRows, wirePostRevise } from '@capabilities/we-media'
+import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 
 /**
  * 读群这条路（2026-12-15 真机 06:01）：审稿两行已经写进群，runner 却什么都没做——
@@ -19,6 +20,10 @@ import { wirePostRevise } from '@capabilities/we-media'
  *    不能像真机那样「不报错、也不超时、什么都没发生」；
  * ③ 读账本失败要回落到 progress，并记下失败原因。
  */
+registerPostAgentDirectory(weMediaRoleRows.map((role) => ({
+  agentId: role.agentId, title: role.title, en: role.en, zh: role.zh, emoji: role.emoji
+})))
+
 const WORK_KEY = 'postgen:某群@2026-12-15T00:00:00.000Z'
 const ROOM_ID = 'room-1'
 
@@ -83,6 +88,7 @@ const clientOf = (input: Readonly<{
 afterEach(() => {
   forgetGroupTaskRoomsForTest()
   setPostReviseRunner(undefined)
+  resetHallStreamForTests()
 })
 
 describe('续单读群：账本优先，round 散了也读得到', () => {
@@ -114,6 +120,9 @@ describe('续单读群：账本优先，round 散了也读得到', () => {
     expect(handed).toEqual([{ version: 42, title: '上一版标题', body: DRAFT, workKey: WORK_KEY, roomName: '巳蛇 · 生成帖子 · 某新闻 04:47:12' }])
     // 走的是账本那条路，并且看得到读到了几行。
     expect(logs.some((entry) => entry.event === 'post-revise-read' && entry.fields?.source === 'rows')).toBe(true)
+    const reviseLine = readHallLines().find((line) => line.text.includes('改稿：'))
+    expect(reviseLine?.text).toBe('墨鳞 · 观点评论 · 改稿：上一版标题 新版已出')
+    expect(reviseLine?.actorKey).toBe('publish-writer-molin')
   })
 
   it('runner 起来之后别的写者又写了一版：落版要带上那一版，不用启动时的快照（2026-12-15 真机）', async () => {
