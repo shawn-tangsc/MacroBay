@@ -164,6 +164,24 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(css).not.toContain('.ws .meter')
   })
 
+  it('§8ee3fcb 左舞台 ambient 动画只在真实运行单（data-run-state=running）时播放', () => {
+    const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
+    // 立绘/三环/扫光/光束基础规则不再无条件挂 animation，只在 running 下播放。
+    expect(css).not.toMatch(/\.we-newsroom \.scene \.hero\{[^}]*animation:/u)
+    expect(css).not.toMatch(/\.we-newsroom \.holo \.r1\{[^}]*animation:/u)
+    expect(css).not.toMatch(/\.we-newsroom \.holo \.r2\{[^}]*animation:/u)
+    expect(css).not.toMatch(/\.we-newsroom \.holo \.r3\{[^}]*animation:/u)
+    expect(css).not.toMatch(/\.we-newsroom \.holo \.sweep\{[^}]*animation:/u)
+    expect(css).not.toMatch(/\.we-newsroom \.holo \.beam\{[^}]*animation:/u)
+    for (const selector of ['.scene .hero', '.holo .r1', '.holo .r2', '.holo .r3', '.holo .sweep', '.holo .beam']) {
+      expect(css).toContain(`.we-newsroom[data-run-state='running'] ${selector}{animation:`)
+    }
+    const stage = readFileSync(join(NEWSROOM_DIR, 'StagePanel.tsx'), 'utf8')
+    expect(stage).toContain('<StageCanvas reducedMotion={reducedMotion} paused={paused} running={running} />')
+    const canvas = readFileSync(join(NEWSROOM_DIR, 'StageCanvas.tsx'), 'utf8')
+    expect(canvas).toContain('const still = reducedMotion || paused || !running')
+  })
+
   it('文案表两语键集相等、无空句、英文无中文；七态标签 drafting 不再透出 writing', () => {
     const zhKeys = [...newsroomTextKeys('zh-CN')].sort()
     const enKeys = [...newsroomTextKeys('en-US')].sort()

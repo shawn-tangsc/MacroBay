@@ -162,18 +162,24 @@
 .we-newsroom .stage-canvas{position:absolute;inset:0;width:100%;height:100%;opacity:.5;pointer-events:none}
 .we-newsroom .scene{position:relative;z-index:2;width:100%;aspect-ratio:540/720;flex:0 1 auto;min-height:0;overflow:hidden;max-height:min(48cqh, 480px)}
 .we-newsroom .scene .hero{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 8%;
-  animation:nr-breathe 4.2s ease-in-out infinite;transform-origin:50% 80%}
+  transform-origin:50% 80%}
+.we-newsroom[data-run-state='running'] .scene .hero{animation:nr-breathe 4.2s ease-in-out infinite}
 @keyframes nr-breathe{0%,100%{transform:scale(1) translateY(0)}50%{transform:scale(1.012) translateY(-3px)}}
 .we-newsroom .scene-fade{position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(180deg,var(--nr-c12) 0,var(--nr-c13) 9%,var(--nr-c13) 58%,var(--nr-c14) 86%,var(--nr-c11) 100%),
              linear-gradient(90deg,var(--nr-c15),var(--nr-c13) 12%,var(--nr-c13) 88%,var(--nr-c15))}
 .we-newsroom .holo{position:absolute;left:58%;top:22%;width:34%;aspect-ratio:1/1;pointer-events:none;mix-blend-mode:screen}
 .we-newsroom .holo i{position:absolute;inset:0;border-radius:50%}
-.we-newsroom .holo .r1{inset:4%;border:1.5px dashed var(--nr-c16);animation:nr-spin 5s linear infinite;filter:drop-shadow(0 0 6px var(--nr-c17))}
-.we-newsroom .holo .r2{inset:14%;border:1px solid var(--nr-c18);animation:nr-spinR 7s linear infinite}
-.we-newsroom .holo .r3{inset:26%;border:1px dashed var(--nr-c19);animation:nr-spin 9s linear infinite}
-.we-newsroom .holo .sweep{inset:8%;background:conic-gradient(from 0deg,transparent 0 70%,var(--nr-c4) 78%,transparent 88%);animation:nr-spin 3.2s linear infinite;border-radius:50%}
-.we-newsroom .holo .beam{left:44%;right:44%;top:55%;bottom:-38%;border-radius:40%;background:linear-gradient(180deg,var(--nr-c20),var(--nr-c21));animation:nr-beamPulse 1.6s ease-in-out infinite}
+.we-newsroom .holo .r1{inset:4%;border:1.5px dashed var(--nr-c16);filter:drop-shadow(0 0 6px var(--nr-c17))}
+.we-newsroom .holo .r2{inset:14%;border:1px solid var(--nr-c18)}
+.we-newsroom .holo .r3{inset:26%;border:1px dashed var(--nr-c19)}
+.we-newsroom .holo .sweep{inset:8%;background:conic-gradient(from 0deg,transparent 0 70%,var(--nr-c4) 78%,transparent 88%);border-radius:50%}
+.we-newsroom .holo .beam{left:44%;right:44%;top:55%;bottom:-38%;border-radius:40%;background:linear-gradient(180deg,var(--nr-c20),var(--nr-c21))}
+.we-newsroom[data-run-state='running'] .holo .r1{animation:nr-spin 5s linear infinite}
+.we-newsroom[data-run-state='running'] .holo .r2{animation:nr-spinR 7s linear infinite}
+.we-newsroom[data-run-state='running'] .holo .r3{animation:nr-spin 9s linear infinite}
+.we-newsroom[data-run-state='running'] .holo .sweep{animation:nr-spin 3.2s linear infinite}
+.we-newsroom[data-run-state='running'] .holo .beam{animation:nr-beamPulse 1.6s ease-in-out infinite}
 @keyframes nr-spin{to{transform:rotate(360deg)}}
 @keyframes nr-spinR{to{transform:rotate(-360deg)}}
 @keyframes nr-beamPulse{0%,100%{opacity:.45}50%{opacity:1}}

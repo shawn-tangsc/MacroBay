@@ -97,7 +97,7 @@ export function StagePanel(props: StagePanelProps): ReactElement {
 
   return (
     <aside className="stage-panel">
-      <StageCanvas reducedMotion={reducedMotion} paused={paused} />
+      <StageCanvas reducedMotion={reducedMotion} paused={paused} running={running} />
       <div className="scene" id="scene">
         <img className="hero" src={snakeStage} alt="" aria-hidden="true" />
         <div className="scene-fade" />
