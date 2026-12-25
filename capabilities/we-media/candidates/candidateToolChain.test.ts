@@ -89,17 +89,19 @@ describe('S3 工具端到端：submit → 初读作业 → read → decide → �
 
     // 1) 文本：ISO 时刻入参被解析；成功回执不是「未接线」。
     state.now += 1_000
+    const textEventAt = new Date(NOW - HOUR).toISOString()
+    const textPublishedAt = new Date(NOW - 30 * 60_000).toISOString()
     const textSubmit = await submit.call({
       pool: 'material', contentKind: 'text', text: '端到端素材正文',
       submittedBy: 'intelligence', submittedByLabel: '申猴',
-      sourcePublishedAt: '2026-12-23T01:00:00Z', eventAt: '2026-12-22T10:00:00.000Z'
+      sourcePublishedAt: textPublishedAt, eventAt: textEventAt
     })
     expect(textSubmit.isError).not.toBe(true)
     const textId = String(structuredOf(textSubmit).candidateId)
     expect(structuredOf(textSubmit).status).toBe('pending_gate')
     expect(store.candidateDetail(textId)).toMatchObject({
-      providerLabel: '申猴', eventAt: Date.parse('2026-12-22T10:00:00.000Z'),
-      sourcePublishedAt: Date.parse('2026-12-23T01:00:00Z')
+      providerLabel: '申猴', eventAt: Date.parse(textEventAt),
+      sourcePublishedAt: Date.parse(textPublishedAt)
     })
 
     // 2) 链接
@@ -151,7 +153,7 @@ describe('S3 工具端到端：submit → 初读作业 → read → decide → �
     expect(structuredOf(wrong)).toMatchObject({ ok: false, reason: 'session-mismatch' })
     const accepted = await decide.call({
       candidateId: textId, gateSessionId: firstSession, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
-      validityKind: 'duration', validityHours: 1, reason: '可以写'
+      validityKind: 'duration', validityHours: 2, reason: '可以写'
     })
     expect(accepted.isError).not.toBe(true)
     expect(structuredOf(accepted)).toMatchObject({ ok: true, status: 'pooled', poolAdmission: 'admitted' })

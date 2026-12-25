@@ -151,7 +151,7 @@ describe('§9.14 频道 A：带素材/观点直起单', () => {
     })
     expect(requests[0]!.seedCandidates).toMatchObject([{
       candidateId: id, role: 'primary', pool: 'material', gateConclusion: {
-        canWrite: 'writable', validityKind: 'none', reason: '可写', scoreTotal: 70, decidedAt: NOW + 1_000
+        canWrite: 'writable', validityKind: 'none', reason: '可写', scoreTotal: 69, decidedAt: NOW + 1_000
       }
     }])
     expect(requests[0]!.seedCandidates![0]!.origin).toBeUndefined()

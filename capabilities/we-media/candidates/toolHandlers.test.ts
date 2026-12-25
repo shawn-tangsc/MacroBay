@@ -235,7 +235,7 @@ describe('§9.16 get_post_candidate 读口当前分', () => {
     } as never)
     const detail = await handleGetPostCandidate({ candidateId: submit.candidateId }) as { ok: true; candidate: { score?: Record<string, unknown> } }
     expect(detail.ok).toBe(true)
-    expect(detail.candidate.score).toMatchObject({ total: 85, timing: 0, timingBase: 3, timingState: 'off-board' })
+    expect(detail.candidate.score).toMatchObject({ total: 75, timing: 0, timingBase: 3, timingState: 'off-board' })
     expect(store.candidateDetail(submit.candidateId)?.scoreFresh).toBe(true)
   })
 })

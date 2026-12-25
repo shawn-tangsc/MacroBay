@@ -223,8 +223,8 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(rooms.posts[0]).toContain('事件发生时间')
     expect(rooms.posts[0]).toContain('素材 id：news-1')
     expect(rooms.posts[0]).toContain('现在：')
-    // 初判那一棒的交付要求里写了时效线。
-    expect(rooms.notices[0]).toContain('72 小时')
+    // 初判那一棒的交付要求里写了时效线（§9.33 普通素材默认 12 小时）。
+    expect(rooms.notices[0]).toContain('12 小时')
     expect(rooms.notices[0]).toContain('正文：')
     expect(rooms.notices[0]).toContain('先交 3 个候选')
     // 平台只发一条开场，只点第一个人（巳蛇先判能不能出）。

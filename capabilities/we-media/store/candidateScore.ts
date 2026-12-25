@@ -1,8 +1,8 @@
 import type { CandidateScoreDims, CandidateTimingState } from '../contracts/candidate'
 import type { PostCandidateSourceHotTopicBoard } from '../contracts/candidateSourcePort'
 
-/** §9.19 评分口径代：口径收紧后旧版本分不算 fresh。 */
-export const CANDIDATE_SCORE_VERSION = 2
+/** §9.33 评分口径代：时效权重再提高后旧版本分不算 fresh。 */
+export const CANDIDATE_SCORE_VERSION = 3
 
 const DIM_MAX: Readonly<Record<keyof CandidateScoreDims, number>> = Object.freeze({
   audience: 5,
@@ -45,13 +45,13 @@ export function validateScoreDims(raw: unknown): ScoreDimsValidation {
   })
 }
 
-/** 总分单点公式（§9.13；四舍五入，不设及格线/不判内容）。 */
+/** 总分单点公式（§9.13/§9.33：受众 20、爆点 20、钱包 20、时效与势能 25、来源 10、可写 5；四舍五入）。 */
 export function scoreTotalOf(dims: CandidateScoreDims): number {
   return Math.round(
-    25 * dims.audience / 5
-    + 25 * dims.hook / 3
+    20 * dims.audience / 5
+    + 20 * dims.hook / 3
     + 20 * dims.wallet / 3
-    + 15 * dims.timing / 3
+    + 25 * dims.timing / 3
     + 10 * dims.source / 3
     + 5 * dims.writable / 3
   )
@@ -124,6 +124,11 @@ export type CurrentScoreRow = Readonly<{
   score_writable?: unknown
   score_timing_until?: unknown
   valid_until?: unknown
+  validity_kind?: unknown
+  validity_hours?: unknown
+  judged_at?: unknown
+  event_at?: unknown
+  source_published_at?: unknown
   source_ref?: unknown
 }>
 
@@ -136,12 +141,13 @@ export type CurrentScore = Readonly<{
 }>
 
 /**
- * §9.16 当前分（唯一纯函数，读时算、不落库）：
+ * §9.16/§9.33 当前分（唯一纯函数，读时算、不落库）：
  * - 不 fresh（没有分或内容 hash 不匹配）→ undefined（未评分；时效窗口到期不算未评分）；
  * - 五维沿用初评；只有时效与势能折算成当前档：
  *   ① 时效窗口（timingUntil ?? valid_until）已到 → 0；
  *   ② 热点候选且当前榜可核（available 且非 stale）且 slug 不在榜 → 0；
- *   ③ 其余（在榜/榜不可核/未提供/非热点/窗口未到）→ 保持初评档（不自动加档/降档）。
+ *   ③ 其余按剩余比例降档（起算＝事件/来源发布时刻；终点＝时效终点）：
+ *      >1/2 保持、1/4–1/2 降 1 档、<1/4 归 0；无法起算则不额外衰减（不编造起算时刻）。
  * - 总分用同一个 `scoreTotalOf` 重算；0 分有效。
  */
 export function currentScoreOf(
@@ -162,6 +168,7 @@ export function currentScoreOf(
   const baseDims = validated.dims
   const baseTiming = baseDims.timing
   const timingUntil = timingUntilOf(row)
+  const validUntil = typeof row.valid_until === 'number' && Number.isFinite(row.valid_until) ? row.valid_until : null
   const slug = hotSlugOf(row.source_ref)
   let timing = baseTiming
   let timingState: CandidateTimingState = slug === undefined ? 'static' : 'held'
@@ -174,6 +181,34 @@ export function currentScoreOf(
     } else if (!hotBoard.items.some((item) => item.slug === slug)) {
       timing = 0
       timingState = 'off-board'
+    }
+  }
+  if (timingState !== 'window-expired' && timingState !== 'off-board' && timingUntil !== null) {
+    const eventAt = typeof row.event_at === 'number' && Number.isFinite(row.event_at) ? row.event_at : undefined
+    const publishedAt = typeof row.source_published_at === 'number' && Number.isFinite(row.source_published_at) ? row.source_published_at : undefined
+    let startAt = eventAt ?? publishedAt
+    if (startAt === undefined && row.validity_kind === 'duration' && typeof row.validity_hours === 'number' && row.validity_hours > 0 && validUntil !== null) {
+      startAt = validUntil - row.validity_hours * 3_600_000
+    } else if (startAt === undefined && row.validity_kind === 'until_next_release' && typeof row.judged_at === 'number' && validUntil !== null && validUntil > row.judged_at) {
+      startAt = row.judged_at
+    }
+    if (startAt !== undefined) {
+      const windowMs = timingUntil - startAt
+      if (windowMs <= 0) {
+        if (timing !== 0) {
+          timing = 0
+          timingState = 'decayed'
+        }
+      } else if (nowMs < timingUntil) {
+        const ratio = (timingUntil - nowMs) / windowMs
+        if (ratio <= 0.5) {
+          const nextTiming = ratio >= 0.25 ? Math.max(0, baseTiming - 1) : 0
+          if (nextTiming !== baseTiming) {
+            timing = nextTiming
+            timingState = 'decayed'
+          }
+        }
+      }
     }
   }
   const dims = Object.freeze({ ...baseDims, timing })

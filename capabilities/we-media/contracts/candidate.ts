@@ -51,7 +51,7 @@ export const CANDIDATE_TIMELINESS_KINDS = ['released-actual', 'standard'] as con
 export type CandidateTimelinessKind = (typeof CANDIDATE_TIMELINESS_KINDS)[number]
 
 /** §9.16 当前时效档状态（读时折算；供详情/排查/测试，不要求上屏）。 */
-export const CANDIDATE_TIMING_STATES = ['held', 'window-expired', 'off-board', 'unchecked', 'static'] as const
+export const CANDIDATE_TIMING_STATES = ['held', 'window-expired', 'off-board', 'unchecked', 'static', 'decayed'] as const
 export type CandidateTimingState = (typeof CANDIDATE_TIMING_STATES)[number]
 
 /** 读口实际给出的 fresh 总分与六维（score 只在 score_content_hash===content_hash 时出现）。 */

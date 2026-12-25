@@ -41,6 +41,34 @@ function rowOf(database: DatabaseSync, id: string): Record<string, unknown> {
   return database.prepare('select * from we_media_candidate where id = ?').get(id) as Record<string, unknown>
 }
 
+describe('§9.33 duration 有效期从事件/发布时间起算（普通默认 12h）', () => {
+  it('锚定来源发布/事件时刻，不从初评时刻重给；已过期 accept 拒绝', () => {
+    const { database, store, state } = seeded()
+    const viaPub = pending(store, state, 'dur-pub', { sourcePublishedAt: NOW - 8 * HOUR })
+    expect(store.decideCandidate({
+      candidateId: viaPub.id, sessionId: viaPub.session, outcome: 'accept', canWrite: 'writable',
+      validityKind: 'duration', validityHours: 12, score: SCORE
+    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
+    expect(rowOf(database, viaPub.id)).toMatchObject({
+      validity_kind: 'duration', validity_hours: 12, valid_until: NOW + 4 * HOUR
+    })
+
+    const viaEvent = pending(store, state, 'dur-event', { sourcePublishedAt: NOW - 2 * HOUR, eventAt: NOW - 9 * HOUR })
+    expect(store.decideCandidate({
+      candidateId: viaEvent.id, sessionId: viaEvent.session, outcome: 'accept', canWrite: 'writable',
+      validityKind: 'duration', validityHours: 12, score: SCORE
+    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
+    expect(rowOf(database, viaEvent.id)).toMatchObject({ valid_until: NOW + 3 * HOUR })
+
+    const old = pending(store, state, 'dur-old', { sourcePublishedAt: NOW - 13 * HOUR })
+    expect(store.decideCandidate({
+      candidateId: old.id, sessionId: old.session, outcome: 'accept', canWrite: 'writable',
+      validityKind: 'duration', validityHours: 12, score: SCORE
+    })).toMatchObject({ ok: false, reason: 'timeliness-expired', detail: 'validity-window-passed' })
+    expect(rowOf(database, old.id)).toMatchObject({ status: 'pending_gate' })
+  })
+})
+
 describe('§9.17 decide：已公布实际值 3 小时硬上限与时效声明', () => {
   it('released-actual accept 窗口内：归一为公布+3h 到期、timingUntil 压到 deadline、写列与 decision 快照', () => {
     const { database, store } = seeded()
@@ -56,7 +84,7 @@ describe('§9.17 decide：已公布实际值 3 小时硬上限与时效声明', 
     expect(rowOf(database, id)).toMatchObject({
       status: 'pooled', validity_kind: 'until_next_release', validity_hours: null, valid_until: deadline,
       score_timing_until: deadline, timeliness_kind: 'released-actual', timeliness_anchor_at: anchor,
-      score_total: 70, score_timing: 2
+      score_total: 69, score_timing: 2
     })
     const decision = database.prepare(
       'select * from we_media_candidate_decision where candidate_id = ? order by id desc limit 1'

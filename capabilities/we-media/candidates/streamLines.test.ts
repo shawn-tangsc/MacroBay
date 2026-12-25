@@ -132,7 +132,7 @@ describe('§9.18 we-media 动作入流水', () => {
 
     const lines = readHallLines()
     const texts = lines.map((line) => line.text)
-    expect(texts).toContain('巳蛇 · 新闻编辑部 · 初评：PCE 数据 可写 70 分')
+    expect(texts).toContain('巳蛇 · 新闻编辑部 · 初评：PCE 数据 可写 69 分')
     expect(texts).toContain('巳蛇 · 新闻编辑部 · 初评：不收素材 不写')
     expect(texts).toContain('巳蛇 · 新闻编辑部 · 初评：读不到素材 判定未成')
     expect(lines.find((line) => line.text.includes('判定未成'))?.parts?.some((part) => part.kind === 'failure')).toBe(true)

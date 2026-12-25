@@ -42,8 +42,10 @@ describe('§9.13 候选评分：公式/校验/初评落库/fresh/enrich 清分�
   it('总分公式四舍五入、0 分有效；六维形状/整数/越界具名拒绝', () => {
     expect(scoreTotalOf({ audience: 0, hook: 0, wallet: 0, timing: 0, source: 0, writable: 0 })).toBe(0)
     expect(scoreTotalOf({ audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 })).toBe(100)
-    expect(scoreTotalOf(SCORE)).toBe(70)
-    expect(scoreTotalOf({ audience: 1, hook: 1, wallet: 1, timing: 1, source: 1, writable: 1 })).toBe(30)
+    expect(scoreTotalOf(SCORE)).toBe(69)
+    expect(scoreTotalOf({ audience: 1, hook: 1, wallet: 1, timing: 1, source: 1, writable: 1 })).toBe(31)
+    // §9.33 时效权重 25：换权重后总分单点重算。
+    expect(scoreTotalOf({ audience: 4, hook: 2, wallet: 2, timing: 3, source: 2, writable: 2 })).toBe(78)
     expect(validateScoreDims(SCORE)).toEqual({ ok: true, dims: SCORE })
     expect(validateScoreDims({ ...SCORE, audience: 6 })).toEqual({ ok: false, detail: 'score.audience' })
     expect(validateScoreDims({ ...SCORE, hook: 1.5 })).toEqual({ ok: false, detail: 'score.hook' })
@@ -68,18 +70,18 @@ describe('§9.13 候选评分：公式/校验/初评落库/fresh/enrich 清分�
       candidateId: id, sessionId: session, outcome: 'accept', canWrite: 'writable', validityKind: 'none', score: SCORE
     })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
     expect(rowOf(database, id)).toMatchObject({
-      score_total: 70, score_audience: 4, score_hook: 2, score_wallet: 2, score_timing: 2,
+      score_total: 69, score_audience: 4, score_hook: 2, score_wallet: 2, score_timing: 2,
       score_source: 2, score_writable: 2, score_content_hash: rowOf(database, id).content_hash,
-      score_version: 2, score_origin: 'gate', scored_at: NOW
+      score_version: 3, score_origin: 'gate', scored_at: NOW
     })
     expect(store.candidateDetail(id)).toMatchObject({
       scoreFresh: true,
-      score: { total: 70, audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2, origin: 'gate', scoredAt: NOW }
+      score: { total: 69, audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2, origin: 'gate', scoredAt: NOW }
     })
     expect(store.candidateDetail(id)?.recentDecision).toMatchObject({
-      kind: 'gate', outcome: 'accept', scoreTotal: 70, scoreDims: SCORE
+      kind: 'gate', outcome: 'accept', scoreTotal: 69, scoreDims: SCORE
     })
-    expect(store.candidateBoard().pools.material.items.find((row) => row.id === id)?.score).toBe(70)
+    expect(store.candidateBoard().pools.material.items.find((row) => row.id === id)?.score).toBe(69)
 
     const rejected = claimed(store, 's2')
     expect(store.decideCandidate({
@@ -134,7 +136,7 @@ describe('§9.13 候选评分：公式/校验/初评落库/fresh/enrich 清分�
   it('enrich：在途 pending_gate 暂不补写（下轮再试）；无会话 pending_gate 改内容并清分，不排队不写 recheck', () => {
     const { database, store, state } = seeded()
     const inflight = claimed(store, 'inflight')
-    database.prepare("update we_media_candidate set score_total = 50, score_content_hash = content_hash, score_version = 2 where id = ?").run(inflight.id)
+    database.prepare("update we_media_candidate set score_total = 50, score_content_hash = content_hash, score_version = 3 where id = ?").run(inflight.id)
     expect(store.enrichCandidate({ idempotencyKey: 'hot-topic:inflight', text: '新内容' })).toMatchObject({
       ok: false, reason: 'not-enrichable', currentStatus: 'pending_gate', detail: 'gate-in-flight'
     })
@@ -142,7 +144,7 @@ describe('§9.13 候选评分：公式/校验/初评落库/fresh/enrich 清分�
     expect((database.prepare('select count(*) as n from we_media_candidate_decision where candidate_id = ?').get(inflight.id) as { n: number }).n).toBe(1)
 
     const idle = claimed(store, 'idle')
-    database.prepare("update we_media_candidate set gate_session_id = null, score_total = 50, score_content_hash = content_hash, score_version = 2 where id = ?").run(idle.id)
+    database.prepare("update we_media_candidate set gate_session_id = null, score_total = 50, score_content_hash = content_hash, score_version = 3 where id = ?").run(idle.id)
     state.now = NOW + 2_000
     expect(store.enrichCandidate({ idempotencyKey: 'hot-topic:idle', text: '无会话新内容' })).toEqual({
       ok: true, id: idle.id, updated: true
@@ -191,22 +193,22 @@ describe('§9.13 候选评分：公式/校验/初评落库/fresh/enrich 清分�
     expect(store.decideCandidate({
       candidateId: id, sessionId: session, outcome: 'accept', canWrite: 'writable', validityKind: 'none', score: SCORE
     })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
-    database.prepare('update we_media_candidate set score_version = 1 where id = ?').run(id)
+    database.prepare('update we_media_candidate set score_version = 2 where id = ?').run(id)
     expect(store.candidateDetail(id)).toMatchObject({ scoreFresh: false })
     expect(store.candidateDetail(id)?.score).toBeUndefined()
     expect(store.candidateBoard().pools.material.items.find((row) => row.id === id)?.score).toBeUndefined()
-    expect(rowOf(database, id)).toMatchObject({ score_total: 70, score_version: 1 })
+    expect(rowOf(database, id)).toMatchObject({ score_total: 69, score_version: 2 })
     expect(store.pendingScoreCandidates(5, 6_000).map((item) => item.id)).toContain(id)
-    database.prepare('update we_media_candidate set score_version = 2 where id = ?').run(id)
+    database.prepare('update we_media_candidate set score_version = 3 where id = ?').run(id)
     expect(store.candidateDetail(id)).toMatchObject({ scoreFresh: true })
-    expect(store.candidateDetail(id)?.score).toMatchObject({ total: 70 })
+    expect(store.candidateDetail(id)?.score).toMatchObject({ total: 69 })
   })
 })
 
 
 describe('§9.16 当前分：五维静态 + 时效与势能按当时事实折算', () => {
   const baseRow = (overrides: Readonly<Record<string, unknown>> = {}): Record<string, unknown> => ({
-    content_hash: 'h1', score_content_hash: 'h1', score_total: 70, score_version: 2,
+    content_hash: 'h1', score_content_hash: 'h1', score_total: 69, score_version: 3,
     score_audience: 4, score_hook: 2, score_wallet: 2, score_timing: 2, score_source: 2, score_writable: 2,
     score_timing_until: null, valid_until: null, source_ref: 'topic:x',
     ...overrides
@@ -219,9 +221,9 @@ describe('§9.16 当前分：五维静态 + 时效与势能按当时事实折算
 
   it('窗口未到/无窗口：保持初评档，当前总分等于静态分；0 分有效', () => {
     expect(currentScoreOf(baseRow(), NOW)).toMatchObject({
-      total: 70, timingBase: 2, timingUntil: null, timingState: 'static', dims: { timing: 2 }
+      total: 69, timingBase: 2, timingUntil: null, timingState: 'static', dims: { timing: 2 }
     })
-    expect(currentScoreOf(baseRow({ score_timing_until: NOW + 1 }), NOW)).toMatchObject({ total: 70, timingState: 'static' })
+    expect(currentScoreOf(baseRow({ score_timing_until: NOW + 1 }), NOW)).toMatchObject({ total: 69, timingState: 'static' })
     const zero = currentScoreOf(baseRow({
       score_total: 0, score_audience: 0, score_hook: 0, score_wallet: 0, score_timing: 0, score_source: 0, score_writable: 0
     }), NOW)
@@ -233,35 +235,91 @@ describe('§9.16 当前分：五维静态 + 时效与势能按当时事实折算
     const row = baseRow({ score_timing_until: NOW - 1 })
     expect(isScoreFresh(row)).toBe(true)
     expect(currentScoreOf(row, NOW)).toMatchObject({
-      total: 60, timingBase: 2, timingUntil: NOW - 1, timingState: 'window-expired', dims: { timing: 0 }
+      total: 53, timingBase: 2, timingUntil: NOW - 1, timingState: 'window-expired', dims: { timing: 0 }
     })
   })
 
   it('旧行无 score_timing_until → 用 valid_until 兜底；两者都空不折算', () => {
     expect(currentScoreOf(baseRow({ valid_until: NOW - 1 }), NOW)).toMatchObject({
-      total: 60, timingUntil: NOW - 1, timingState: 'window-expired'
+      total: 53, timingUntil: NOW - 1, timingState: 'window-expired'
     })
-    expect(currentScoreOf(baseRow({ valid_until: NOW + 1 }), NOW)).toMatchObject({ total: 70, timingState: 'static' })
-    expect(currentScoreOf(baseRow(), NOW)).toMatchObject({ timingUntil: null, total: 70 })
+    expect(currentScoreOf(baseRow({ valid_until: NOW + 1 }), NOW)).toMatchObject({ total: 69, timingState: 'static' })
+    expect(currentScoreOf(baseRow(), NOW)).toMatchObject({ timingUntil: null, total: 69 })
   })
 
   it('热点候选：榜可核且在榜保持初评档（不加分）；掉榜归 0；榜不可核/空/stale/未提供保持初评档', () => {
     const hot = baseRow({ source_ref: 'square-hot-topic:slug-a' })
-    expect(currentScoreOf(hot, NOW, board())).toMatchObject({ total: 70, timingState: 'held' })
+    expect(currentScoreOf(hot, NOW, board())).toMatchObject({ total: 69, timingState: 'held' })
     expect(currentScoreOf(hot, NOW, board({ items: [{ slug: 'slug-b', topicTag: '#b', topicUrl: 'https://x/b', rank: 1 }] })))
-      .toMatchObject({ total: 60, timingState: 'off-board', dims: { timing: 0 } })
-    expect(currentScoreOf(hot, NOW, board({ stale: true }))).toMatchObject({ total: 70, timingState: 'unchecked' })
-    expect(currentScoreOf(hot, NOW, { state: 'empty', cause: 'not-captured' })).toMatchObject({ total: 70, timingState: 'unchecked' })
-    expect(currentScoreOf(hot, NOW, { state: 'unavailable', reason: 'db' })).toMatchObject({ total: 70, timingState: 'unchecked' })
-    expect(currentScoreOf(hot, NOW)).toMatchObject({ total: 70, timingState: 'unchecked' })
+      .toMatchObject({ total: 53, timingState: 'off-board', dims: { timing: 0 } })
+    expect(currentScoreOf(hot, NOW, board({ stale: true }))).toMatchObject({ total: 69, timingState: 'unchecked' })
+    expect(currentScoreOf(hot, NOW, { state: 'empty', cause: 'not-captured' })).toMatchObject({ total: 69, timingState: 'unchecked' })
+    expect(currentScoreOf(hot, NOW, { state: 'unavailable', reason: 'db' })).toMatchObject({ total: 69, timingState: 'unchecked' })
+    expect(currentScoreOf(hot, NOW)).toMatchObject({ total: 69, timingState: 'unchecked' })
     // 窗口到期优先于榜状态。
     expect(currentScoreOf(baseRow({ source_ref: 'square-hot-topic:slug-a', score_timing_until: NOW - 1 }), NOW, board()))
-      .toMatchObject({ total: 60, timingState: 'window-expired' })
+      .toMatchObject({ total: 53, timingState: 'window-expired' })
   })
 
   it('不 fresh（内容 hash 变/无分）→ undefined（未评分，不编 0）', () => {
     expect(currentScoreOf(baseRow({ content_hash: 'changed' }), NOW)).toBeUndefined()
     expect(currentScoreOf(baseRow({ score_total: null }), NOW)).toBeUndefined()
+  })
+})
+
+describe('§9.33 当前分随时间衰减（按剩余有效期降档）', () => {
+  const HOUR = 3_600_000
+  const decayBase = (overrides: Readonly<Record<string, unknown>> = {}): Record<string, unknown> => ({
+    content_hash: 'h1', score_content_hash: 'h1', score_total: 69, score_version: 3,
+    score_audience: 4, score_hook: 2, score_wallet: 2, score_timing: 2, score_source: 2, score_writable: 2,
+    score_timing_until: null, valid_until: null, source_ref: 'topic:x',
+    ...overrides
+  })
+  const board = (overrides: Readonly<Record<string, unknown>> = {}) => ({
+    state: 'available' as const, capturedAt: '2026-12-25T00:00:00.000Z', stale: false,
+    items: [{ slug: 'slug-a', topicTag: '#a', topicUrl: 'https://x/a', rank: 1 }],
+    ...overrides
+  })
+  const decayRow = (overrides: Readonly<Record<string, unknown>> = {}): Record<string, unknown> => decayBase({
+    score_timing_until: NOW + 10 * HOUR,
+    valid_until: NOW + 10 * HOUR,
+    source_published_at: NOW - 10 * HOUR,
+    validity_kind: 'duration',
+    validity_hours: 20,
+    ...overrides
+  })
+
+  it('剩余比例 >1/2 保持；1/4–1/2 降 1 档；<1/4 归 0（按新公式重算）', () => {
+    expect(currentScoreOf(decayRow({ source_published_at: NOW - 5 * HOUR, score_timing_until: NOW + 15 * HOUR, valid_until: NOW + 15 * HOUR }), NOW))
+      .toMatchObject({ total: 69, timingBase: 2, timingState: 'static', dims: { timing: 2 } })
+    expect(currentScoreOf(decayRow({ source_published_at: NOW - 10 * HOUR }), NOW))
+      .toMatchObject({ total: 61, timingBase: 2, timingState: 'decayed', dims: { timing: 1 } })
+    expect(currentScoreOf(decayRow({ source_published_at: NOW - 15 * HOUR, score_timing_until: NOW + 5 * HOUR, valid_until: NOW + 5 * HOUR }), NOW))
+      .toMatchObject({ total: 61, timingBase: 2, timingState: 'decayed', dims: { timing: 1 } })
+    expect(currentScoreOf(decayRow({ source_published_at: NOW - 18 * HOUR, score_timing_until: NOW + 2 * HOUR, valid_until: NOW + 2 * HOUR }), NOW))
+      .toMatchObject({ total: 53, timingBase: 2, timingState: 'decayed', dims: { timing: 0 } })
+  })
+
+  it('起算时刻用事件/来源发布时刻（不是入池/初评时刻）；事件时刻优先', () => {
+    // 入池/初评看似刚发生，但来源发布已过 18h、剩余 2h/20h = 10% → 归 0。
+    expect(currentScoreOf(decayRow({ entered_at: NOW - HOUR, source_published_at: NOW - 18 * HOUR, score_timing_until: NOW + 2 * HOUR, valid_until: NOW + 2 * HOUR }), NOW))
+      .toMatchObject({ total: 53, timingState: 'decayed', dims: { timing: 0 } })
+    // event_at 优先于 source_published_at。
+    expect(currentScoreOf(decayRow({ event_at: NOW - 18 * HOUR, source_published_at: NOW - HOUR, score_timing_until: NOW + 2 * HOUR, valid_until: NOW + 2 * HOUR }), NOW))
+      .toMatchObject({ total: 53, timingState: 'decayed', dims: { timing: 0 } })
+  })
+
+  it('总窗口 ≤0 归 0；无起算时刻不编造、不额外衰减；热点掉榜仍归 0、榜不可核仍按剩余比例衰减', () => {
+    expect(currentScoreOf(decayRow({ source_published_at: NOW + 2 * HOUR, score_timing_until: NOW + HOUR, valid_until: NOW + HOUR }), NOW))
+      .toMatchObject({ total: 53, dims: { timing: 0 } })
+    // 没有事件/发布时刻也没有可推窗口：不额外衰减（保持初评档）。
+    expect(currentScoreOf(decayBase({ valid_until: NOW + 10 * HOUR, score_timing_until: NOW + 10 * HOUR }), NOW))
+      .toMatchObject({ total: 69, timingState: 'static', dims: { timing: 2 } })
+    const hot = decayRow({ source_ref: 'square-hot-topic:slug-a', source_published_at: NOW - 18 * HOUR, score_timing_until: NOW + 2 * HOUR, valid_until: NOW + 2 * HOUR })
+    expect(currentScoreOf(hot, NOW, board())).toMatchObject({ total: 53, timingState: 'decayed', dims: { timing: 0 } })
+    expect(currentScoreOf(hot, NOW, board({ items: [{ slug: 'slug-b', topicTag: '#b', topicUrl: 'https://x/b', rank: 1 }] })))
+      .toMatchObject({ total: 53, timingState: 'off-board', dims: { timing: 0 } })
+    expect(currentScoreOf(hot, NOW, board({ stale: true }))).toMatchObject({ total: 53, timingState: 'decayed', dims: { timing: 0 } })
   })
 })
 

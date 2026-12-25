@@ -165,7 +165,7 @@ describe('§9.13.3 按钮按分确定性自动挑选', () => {
     expect(requests[0]).toMatchObject({ body: '候选 normal' })
     // 热点掉榜当前时效 0：85 分（不再按初评 100 分）；非热点保持 100 分。
     expect(store.candidateDetail(hotOff, { hotBoard: { state: 'available', capturedAt: 'x', stale: false, items: [{ slug: 'slug-on', topicTag: '#on', topicUrl: 'https://x/on', rank: 1 }] } })?.score)
-      .toMatchObject({ total: 85, timing: 0, timingState: 'off-board' })
+      .toMatchObject({ total: 75, timing: 0, timingState: 'off-board' })
     expect(store.candidateDetail(normal)?.score).toMatchObject({ total: 100, timing: 3, timingState: 'static' })
   })
 

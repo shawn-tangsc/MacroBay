@@ -104,8 +104,8 @@ describe('§9.13.5 现有池补评分（批次/交分）', () => {
     for (const id of [a, b]) {
       const row = database.prepare('select * from we_media_candidate where id = ?').get(id) as Record<string, unknown>
       expect(row).toMatchObject({
-        status: 'pooled', score_total: 70, score_audience: 4, score_hook: 2, score_origin: 'backfill',
-        score_content_hash: row.content_hash, score_version: 2, scored_at: state.now
+        status: 'pooled', score_total: 69, score_audience: 4, score_hook: 2, score_origin: 'backfill',
+        score_content_hash: row.content_hash, score_version: 3, scored_at: state.now
       })
     }
     expect(Number((database.prepare('select count(*) as n from we_media_candidate_decision').get() as { n: number }).n)).toBe(decisions)
@@ -135,7 +135,7 @@ describe('§9.13.5 现有池补评分（批次/交分）', () => {
     expect(database.prepare('select status, picked_post_id, picked_by, picked_at, score_version, score_origin, score_total from we_media_candidate where id = ?').get(a))
       .toMatchObject({
         status: 'picked', picked_post_id: null, picked_by: 'user', picked_at: state.now,
-        score_version: 2, score_origin: 'recheck', score_total: 70
+        score_version: 3, score_origin: 'recheck', score_total: 69
       })
     expect(Number((database.prepare('select count(*) as n from we_media_candidate_decision').get() as { n: number }).n)).toBe(decisions)
     expect(store.hasUnscoredCandidates()).toBe(false)
@@ -177,7 +177,7 @@ describe('§9.13.5 现有池补评分（批次/交分）', () => {
     const { database: db3, store: store3, state: state3 } = seeded()
     const e = pooledUnscored(db3, store3, state3, 'e')
     batchOf(db3, store3, [e], state3.now, 'batch-3')
-    db3.prepare("update we_media_candidate set score_total = 50, score_content_hash = content_hash, score_version = 2 where id = ?").run(e)
+    db3.prepare("update we_media_candidate set score_total = 50, score_content_hash = content_hash, score_version = 3 where id = ?").run(e)
     expect(store3.scoreCandidatesByBatch({ batchId: 'batch-3', scores: scoresOf([e]) }))
       .toMatchObject({ ok: false, reason: 'score-already-fresh', detail: e })
   })
@@ -194,23 +194,23 @@ describe('§9.13.5 现有池补评分（批次/交分）', () => {
     expect(store.activeScoreBatch()).toBeUndefined()
   })
 
-  it('§9.19 旧版本分（同内容）算待重评：批次接受、写 version=2 且 origin=recheck；从没分仍 backfill', () => {
+  it('§9.19/§9.33 旧版本分（同内容）算待重评：批次接受、写 version=3 且 origin=recheck；从没分仍 backfill', () => {
     const { database, store, state } = seeded()
     const a = pooledUnscored(database, store, state, 'a')
     batchOf(database, store, [a], state.now, 'batch-v2')
     expect(store.scoreCandidatesByBatch({ batchId: 'batch-v2', scores: scoresOf([a]) }))
       .toEqual({ ok: true, batchId: 'batch-v2', scored: 1 })
     expect(database.prepare('select score_origin, score_version, score_total from we_media_candidate where id = ?').get(a))
-      .toMatchObject({ score_origin: 'backfill', score_version: 2, score_total: 70 })
+      .toMatchObject({ score_origin: 'backfill', score_version: 3, score_total: 69 })
     // 口径代切换到旧版本：原六维/总分保留，但不算 fresh、重新进补评队列。
-    database.prepare('update we_media_candidate set score_version = 1 where id = ?').run(a)
+    database.prepare('update we_media_candidate set score_version = 2 where id = ?').run(a)
     expect(store.hasUnscoredCandidates()).toBe(true)
     expect(store.pendingScoreCandidates(5, 6_000).map((item) => item.id)).toEqual([a])
     batchOf(database, store, [a], state.now, 'batch-recheck')
     expect(store.scoreCandidatesByBatch({ batchId: 'batch-recheck', scores: scoresOf([a]) }))
       .toEqual({ ok: true, batchId: 'batch-recheck', scored: 1 })
     expect(database.prepare('select score_origin, score_version, score_total, score_audience, score_hook from we_media_candidate where id = ?').get(a))
-      .toMatchObject({ score_origin: 'recheck', score_version: 2, score_total: 70, score_audience: 4, score_hook: 2 })
+      .toMatchObject({ score_origin: 'recheck', score_version: 3, score_total: 69, score_audience: 4, score_hook: 2 })
     expect(store.hasUnscoredCandidates()).toBe(false)
   })
 })

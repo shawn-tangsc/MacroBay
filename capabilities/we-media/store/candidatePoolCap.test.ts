@@ -28,8 +28,8 @@ function seeded() {
 
 function totalOf(dims: CandidateScoreDims): number {
   return Math.round(
-    25 * dims.audience / 5 + 25 * dims.hook / 3 + 20 * dims.wallet / 3
-    + 15 * dims.timing / 3 + 10 * dims.source / 3 + 5 * dims.writable / 3
+    20 * dims.audience / 5 + 20 * dims.hook / 3 + 20 * dims.wallet / 3
+    + 25 * dims.timing / 3 + 10 * dims.source / 3 + 5 * dims.writable / 3
   )
 }
 
@@ -68,7 +68,7 @@ function insertRow(
     score_writable: dims.writable,
     scored_at: NOW - 60_000,
     score_content_hash: hash,
-    score_version: 2,
+    score_version: 3,
     score_origin: 'gate',
     ...overrides
   }
@@ -194,7 +194,7 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
       ['gate', 'discarded', 'accept'],
       ['discard', 'discarded', 'pool-cap-dropped']
     ])
-    expect(decisions[0]).toMatchObject({ kind: 'gate', outcome: 'accept', score_total: 30 })
+    expect(decisions[0]).toMatchObject({ kind: 'gate', outcome: 'accept', score_total: 31 })
     expect(decisions[1]).toMatchObject({
       from_status: 'pending_gate', decided_by_kind: 'system', decided_by: 'candidate-pool-cap',
       reason: '超出每池 30 条上限，分数未高于末位候选'
@@ -411,7 +411,7 @@ describe('§9.20 一次性整理作业（we-media.candidate-pool-trim）', () =>
       expect(store.hasPoolOverCap()).toBe(true)
       expect((database.prepare("select count(*) as n from we_media_candidate where pool='material' and status='discarded'").get() as { n: number }).n).toBe(0)
       // 重评完成（全部升到 version=2）后再跑 trim，应继续收口到 30。
-      database.prepare("update we_media_candidate set score_version = 2 where pool='material'").run()
+      database.prepare("update we_media_candidate set score_version = 3 where pool='material'").run()
       const secondLog = fakeLog()
       await runCandidatePoolTrimJob({ log: secondLog.log }, { port: trimPortOf(store, dir), now: () => NOW + 1 })
       setCandidatePoolTrimScheduleSync(undefined)

@@ -262,6 +262,6 @@ describe('§9.16 上下文池项用当前分', () => {
     const out = store.candidateContext({ gateSessionId: 'sess-self-cur', candidateId: self, section: 'pool' }, { hotBoard: board })
     expect(out.ok).toBe(true)
     if (!out.ok) return
-    expect(out.sections.pool?.items.find((item) => item.id === pooled)?.score).toBe(55)
+    expect(out.sections.pool?.items.find((item) => item.id === pooled)?.score).toBe(49)
   })
 })

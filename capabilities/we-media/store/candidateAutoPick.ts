@@ -32,7 +32,8 @@ export function selectAutoPickCandidates(
   const rows = database.prepare(
     `select id, pool, source_ref, entered_at, content_hash, score_content_hash, score_version,
             score_total, score_audience, score_hook, score_wallet, score_timing,
-            score_timing_until, score_source, score_writable, valid_until
+            score_timing_until, score_source, score_writable, valid_until,
+            validity_kind, validity_hours, judged_at, event_at, source_published_at
        from we_media_candidate
       where status = 'pooled' and can_write = 'writable'
         and (valid_until is null or valid_until > ?)

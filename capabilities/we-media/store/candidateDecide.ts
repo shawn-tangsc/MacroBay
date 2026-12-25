@@ -23,6 +23,9 @@ import {
   POOL_CAP_EVICT_REASON
 } from './candidatePoolCap'
 import { RELEASED_ACTUAL_WINDOW_MS } from './candidateTimeliness'
+import { readDecisionRow, type DecisionRow } from './candidateDecisionRow'
+
+export { readDecisionRow, type DecisionRow }
 
 const VALIDITY_KINDS = new Set<CandidateValidityKind>(['duration', 'until_next_release', 'none'])
 
@@ -32,30 +35,6 @@ function nonEmpty(value: unknown): string | undefined {
 
 function optionalText(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined
-}
-
-export type DecisionRow = {
-  id: string
-  pool: string
-  status: CandidateStatus
-  gate_session_id: string | null
-  can_write: string
-  valid_until: number | null
-  content_kind: string
-  text: string
-  url: string | null
-  image_ref: string | null
-  image_state: string
-  content_hash: string
-  source_ref: string | null
-}
-
-export function readDecisionRow(database: DatabaseSync, id: string): DecisionRow | undefined {
-  return database.prepare(
-    `select id, pool, status, gate_session_id, can_write, valid_until,
-            content_kind, text, url, image_ref, image_state, content_hash, source_ref
-       from we_media_candidate where id = ?`
-  ).get(id) as DecisionRow | undefined
 }
 
 type GateDecisionRow = Readonly<{
@@ -246,7 +225,17 @@ export function decideCandidate(
             return rollbackInvalid(database, 'validityHours')
           }
           validityHours = input.validityHours
-          validUntil = nowMs + validityHours * 3_600_000
+          // §9.33 普通素材有效期从事件/来源发布时间起算；不从入池/初评时刻重新给整段。
+          const startAt = typeof row.event_at === 'number' && Number.isFinite(row.event_at)
+            ? row.event_at
+            : typeof row.source_published_at === 'number' && Number.isFinite(row.source_published_at)
+              ? row.source_published_at
+              : nowMs
+          validUntil = startAt + validityHours * 3_600_000
+          if (validUntil <= nowMs) {
+            database.exec('commit')
+            return Object.freeze({ ok: false, reason: 'timeliness-expired', detail: 'validity-window-passed' })
+          }
         } else if (kind === 'until_next_release') {
           if (typeof input.validUntil !== 'number' || !Number.isFinite(input.validUntil) || input.validUntil <= 0) {
             return rollbackInvalid(database, 'validUntil')
@@ -329,6 +318,11 @@ export function decideCandidate(
         score_writable: scoreDims.writable,
         score_timing_until: timingUntil ?? null,
         valid_until: validUntil ?? null,
+        validity_kind: validityKind,
+        validity_hours: validityHours ?? null,
+        judged_at: judgedAt ?? null,
+        event_at: row.event_at,
+        source_published_at: row.source_published_at,
         source_ref: row.source_ref
       }, nowMs, input.hotBoard)
       const admission = admitCandidateToPool(database, {
