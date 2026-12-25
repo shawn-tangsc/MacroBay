@@ -66,6 +66,16 @@ const PLAN_REFRESH_TIERS: readonly Readonly<{ maxMsAhead: number; everyMs: numbe
 ])
 const PLAN_DATE_ONLY_REFRESH_MS = 24 * HOUR
 
+/**
+ * 平台事件组 id 必须以 `mi-eg-` 开头（`validateEventGroup`）。此前写成 `event-trade:<eventKey>`，
+ * 真实 appendEventGroup 会抛 `analysis-event-group-invalid`，被 catch 成 unavailable，永远入不了队。
+ */
+const EVENT_GROUP_ID_PREFIX = 'mi-eg-event-trade:'
+
+function eventGroupIdOf(eventKey: string): string {
+  return `${EVENT_GROUP_ID_PREFIX}${eventKey}`
+}
+
 type PlatformRuntimeLike = Readonly<{
   requestGroupCorrection?: (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }>
   repository?: Readonly<{
@@ -78,10 +88,10 @@ type PlatformRuntimeLike = Readonly<{
   }>
 }>
 
-function eventGroupOf(eventKey: string, now: string): Record<string, unknown> {
+export function eventGroupOf(eventKey: string, now: string): Record<string, unknown> {
   const due = new Date(Date.parse(now) + 24 * HOUR).toISOString()
   return {
-    id: `event-trade:${eventKey}`,
+    id: eventGroupIdOf(eventKey),
     schemaVersion: 1,
     status: 'open',
     groupType: 'macro',
@@ -110,7 +120,7 @@ export function platformTriggerRuntime(): EventTradeTriggerRuntime | undefined {
   return Object.freeze({
     async requestAnalysis({ eventKey, triggerKey, now }: Readonly<{ eventKey: string; eventName: string; phase: EventTradePhase; triggerKey: string; now: string }>): Promise<'queued' | 'unavailable'> {
       try {
-        const groupId = `event-trade:${eventKey}`
+        const groupId = eventGroupIdOf(eventKey)
         if (repository.getEventGroup!(groupId) === undefined) {
           repository.appendEventGroup!(eventGroupOf(eventKey, now))
         }
@@ -263,7 +273,7 @@ export async function runEventTradeWorkSweep(input: Readonly<{ now: string; runt
   for (const request of requests) {
     // 同一组已有在跑的分析：先不挤入队，下一拍再看（单飞由平台保证，这里避免把一次空排队当成已请求）。
     if (runtime.listRuns !== undefined) {
-      const groupId = `event-trade:${request.eventKey}`
+      const groupId = eventGroupIdOf(request.eventKey)
       const active = runtime.listRuns().some((run) => run.eventGroupId === groupId && (run.status === 'queued' || run.status === 'running'))
       if (active) continue
     }

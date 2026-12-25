@@ -5,6 +5,7 @@ import { configureEventWatchReleaseRead } from './macroReleases'
 import { configureEventTradeStore } from './readModels'
 import { createEventTradeSqliteStore } from '../store/eventTradeStore'
 import {
+  eventGroupOf,
   listDueEventTradeWork,
   publishCompletedEventTradeConclusions,
   runEventTradeWorkSweep,
@@ -97,6 +98,10 @@ afterEach(() => {
 })
 
 describe('事件交易相位触发与结论发布', () => {
+  it('事件组 id 以 mi-eg- 开头（平台 appendEventGroup 要求，否则真实运行永远入不了队）', () => {
+    expect(eventGroupOf('bull:US.FOMC.2027-01-27', NOW).id).toMatch(/^mi-eg-/)
+  })
+
   it('T−6h 预案 / 发布 +15m 结论 / 结论 +60m 到期复盘按相位各入队一次；二三级（eligible=false）不进', async () => {
     const store = setup([
       release({ releaseKey: 'US.CORE_PCE.2026-11', scheduledAt: '2026-12-24T17:00:00.000Z' }), // T−5h → 预案
@@ -273,7 +278,7 @@ describe('预案持续刷新与日期型事件', () => {
     const at = '2026-12-25T07:00:00.000Z'
     let running = true
     const { runtime, requested } = fakeRuntime({
-      listRuns: () => running ? [{ eventGroupId: `event-trade:bull:${FOMC_KEY}`, status: 'running' }] : []
+      listRuns: () => running ? [{ eventGroupId: `mi-eg-event-trade:bull:${FOMC_KEY}`, status: 'running' }] : []
     })
     expect(await runEventTradeWorkSweep({ now: at, runtime })).toMatchObject({ queued: 0 })
     expect(requested).toEqual([])
