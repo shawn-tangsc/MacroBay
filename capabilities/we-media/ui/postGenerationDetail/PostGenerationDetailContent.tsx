@@ -69,7 +69,7 @@ export type PostGenerationPayload = Readonly<{
   prep?: Readonly<Record<string, string | null>> | null
   outline?: Readonly<Record<string, string | null>> | null
   reviews?: Readonly<{ card?: PostGenerationReview; draft?: PostGenerationReview; title?: PostGenerationReview; final?: PostGenerationReview }> | null
-  /** 成品快照（架构师 §4.3）：`body` 只认结构化正文、`title` 审标题优先，`source` 说明来路。 */
+  /** 成品快照（架构师 §4.3）：`body` 只认结构化正文、`title` 终审（旧审标题）优先，`source` 说明来路。 */
   post?: Readonly<{ title?: string; body?: string; source?: string }> | null
   /** 回执六项（§4.2）：整块 null＝没有正文步；六键全 null＝有正文步没交回执。 */
   receipt?: Readonly<Record<string, string | null>> | null
@@ -367,7 +367,7 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
         ) : <GroupAbsent mode={missing} resolveText={resolveText} />}
       </ExpandedGroup>
 
-      {/* ⑦ 审稿：三次审各一行，读契约 reviews.card/draft/title（结论／理由／轮次）。 */}
+      {/* ⑦ 审稿：新单一行终审（reviews.final）；旧记录兼容旧三行 card/draft/title。 */}
       <ExpandedGroup titleKey={POST_RUN_TEXT.group.review} resolveText={resolveText}>
         {anyReview ? (
           <div className="post-run__rows">

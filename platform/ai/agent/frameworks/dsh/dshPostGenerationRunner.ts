@@ -12,7 +12,7 @@
  */
 /**
  * 这一单来自候选池时，巳蛇挑中的候选原文与各自 `userRequest`（逐字，不摘要不改写）：
- * 进群开场词与记录 payload；11 棒步骤表不变。没有候选来源（旧 generate_post/按钮）不传。
+ * 进群开场词与记录 payload；9 棒步骤表不变（§9.32）。没有候选来源（旧 generate_post/按钮）不传。
  */
 export type PostGenerationSeedCandidate = Readonly<{
   candidateId: string
@@ -86,7 +86,7 @@ export type PostGenerationRequest = Readonly<{
   readerMessage?: string
   /**
    * 巳蛇从候选池挑出的素材/观点（S4）：候选 id、池、位置、原文、标题/链接与 `userRequest` 原话。
-   * 只进开场词与记录；不改变 11 棒步骤表。没有候选来源时不传。
+   * 只进开场词与记录；不改变 9 棒步骤表（§9.32）。没有候选来源时不传。
    */
   seedCandidates?: readonly PostGenerationSeedCandidate[]
   /**

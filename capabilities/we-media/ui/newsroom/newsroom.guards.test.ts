@@ -131,7 +131,7 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(crewKeys).not.toContain('chain')
   })
 
-  it('派生规则：群名含申猴整枚隐藏、短 id 规则固定、9 棒固定', () => {
+  it('派生规则：群名只隐藏申猴自己的群（按前缀）、短 id 规则固定、9 棒固定', () => {
     expect(NEWSROOM_STEPS).toHaveLength(9)
     expect(NEWSROOM_STEPS.map((step) => step.key)).toEqual([
       'initial', 'material', 'candidates', 'pickView', 'kickoff', 'outline', 'body', 'title', 'finalReview'

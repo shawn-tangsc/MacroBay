@@ -11,10 +11,11 @@
  */
 import { postBodyOfStep, postOf } from '../contracts/postGenerationPost'
 
-/** 一棒交付的首行标记（与 11 个交付标记同名，只取这三个用于拼稿）。 */
+/** 一棒交付的首行标记（与 9 棒交付标记同名，只取这三个用于拼稿）。 */
 export const DRAFT_STEP_MARKER = '【正文】'
 export const TITLE_STEP_MARKER = '【标题】'
 export const FINAL_REVIEW_MARKER = '【终审】'
+/** 旧 11 棒记录兼容：旧单审标题那一棒的标记。 */
 export const TITLE_REVIEW_MARKER = '【审标题】'
 
 export type GroupPost = Readonly<{ title: string; body: string }>

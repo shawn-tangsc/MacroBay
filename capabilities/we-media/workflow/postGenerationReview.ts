@@ -61,10 +61,12 @@ export function finalReadyOf(run: GroupTaskRun): boolean {
   const titleStep = stepAt(7)
   const finalStep = stepAt(8)
   if ((bodyStep?.data ?? '').trim().length < MIN_DRAFT_FOR_READY) return false
-  const titleFromTitleStep = deliveredTitleOf(titleStep?.data ?? '')
   const reviewFieldTitle = postTitleOf(typeof finalStep?.fields?.title === 'string' ? finalStep.fields.title : undefined)
   const reviewRawTitle = finalStep === undefined ? undefined : postTitleOf(titleOfReviewStep(finalStep.data, { allowCandidateFallback: false }))
-  const title = titleFromTitleStep ?? reviewFieldTitle ?? reviewRawTitle
+  const titleFieldTitle = postTitleOf(typeof titleStep?.fields?.title === 'string' ? titleStep.fields.title : undefined)
+  const titleRawTitle = deliveredTitleOf(titleStep?.data ?? '')
+  // 与 postSnapshotOfRunStepsOf 同序：终审 fields → 终审原文 → 标题 fields → 标题原文。
+  const title = reviewFieldTitle ?? reviewRawTitle ?? titleFieldTitle ?? titleRawTitle
   if (title === undefined) return false
   const bodyFirstLine = postBodyOfStep(bodyStep?.data ?? '').split('\n').map((line) => line.trim()).find((line) => line !== '') ?? ''
   if (title === bodyFirstLine) return false

@@ -4,7 +4,7 @@ import { usePageActive } from '@platform/ui/shell/PageActivationContext'
 
 /**
  * 读者是否开启「减少动效」。静态阶段作为可访问性必须项：
- * 开启后 JS 动画（11 棒轮播、打字、粒子 rAF、工位轮换）停止；CSS 动画/过渡由样式表同媒体查询停掉。
+ * 开启后 JS 动画（步骤轮播、打字、粒子 rAF、工位轮换）停止；CSS 动画/过渡由样式表同媒体查询停掉。
  */
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 

@@ -58,7 +58,7 @@ export type PostReviseDeps = Readonly<{
 }>
 
 /**
- * 审稿结论（2026-12-15 真机：巳蛇写「【审正文】结论：过。」旧实现只认「发」→ 判不出）。
+ * 终审结论（旧三审口径的历史原文如「【审正文】结论：过。」仍兼容）。
  * 词表只有一处：`contracts/postGenerationItems` 的 `reviewWordOf`（过／通过／发…＝pass，
  * 不过／打回／改／重写／不发／不继续／拒＝reject）；认【终审】与旧【审正文】【审标题】前缀与多行。
  */
@@ -113,7 +113,7 @@ export async function runPostRevise(input: PostReviseInput, deps: PostReviseDeps
     const ask = reviewer === '' ? '请审稿人' : `@${reviewer}`
     try {
       await deps.wakeReviewer({
-        text: `${ask} 写手已交改稿（见上一条【正文】）。请照 publish-review 审，审正文结论写「结论：过」或「结论：不过」；过了平台把第 N 版推回频道。`
+        text: `${ask} 写手已交改稿（见上一条【正文】）。请照 publish-review 终审，只审对错；结论写「结论：过」或「结论：不过」（写明改正文第 N 处或改标题）；过了平台把第 N 版推回频道。`
       })
     } catch (error) {
       deps.log?.('post-revise-wake-failed', { workKey: input.workKey, message: error instanceof Error ? error.message : String(error) })

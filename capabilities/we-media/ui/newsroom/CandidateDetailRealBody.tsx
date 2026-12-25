@@ -77,7 +77,7 @@ function Flow(props: Readonly<{ rejected: boolean; resolveText: NewsroomResolveT
 }
 
 /**
- * 真实候选详情（S2）：底部 `.cand-detail` 两列，无 11 棒；加载/读不到/真实。
+ * 真实候选详情（S2）：底部 `.cand-detail` 两列，无 9 棒流程；加载/读不到/真实。
  * 图片只用只读引用/占位，不接外网 <img>；链接只展示记录里的地址，不抓外链。
  */
 export function CandidateDetailRealBody(props: CandidateDetailRealBodyProps): ReactElement {

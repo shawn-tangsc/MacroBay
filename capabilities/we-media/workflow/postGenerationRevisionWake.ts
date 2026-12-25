@@ -1,7 +1,7 @@
 /**
  * 续单改版「叫醒祖师爷」这一棒（Chief 2026-12-15 05:16 真机后定）。
  *
- * 背景：04:47 那单审过第 40 版改稿、巳蛇写了「【审正文】 结论：过 理由：…」，但频道什么都没收到。
+ * 背景：04:47 那单审过第 40 版改稿（旧三审原文「【审正文】 结论：过 理由：…」），但频道什么都没收到。
  * 除了判决认不出，还有一条：**叫醒那一下失败过一次**（`post-revise-wake-post-failed`，
  * 宿主回 `bot/unavailable`），旧实现一次失败就哑掉——改版无声消失。
  *
@@ -30,7 +30,7 @@ export type RevisionWakeInput = Readonly<{ workKey: string; version: number; tit
 /** 唤醒祖师爷那一条消息的全文（唯一一处；祖师爷照着调 `publish_revision`）。 */
 export function revisionWakeTextOf(input: RevisionWakeInput): string {
   return [
-    `改版已过审：第 ${String(input.version)} 版（单号 ${input.workKey}）。`,
+    `改版已过终审：第 ${String(input.version)} 版（单号 ${input.workKey}）。`,
     `改后标题：${input.title}`,
     `改后正文：\n${input.body}`,
     '请调 `publish_revision({ workKey })` 发到读者频道；发完回一句「已发」即可，**不要把改后正文再贴一遍**（频道里只该有一条改版）。'

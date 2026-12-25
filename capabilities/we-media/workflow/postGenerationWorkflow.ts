@@ -1,6 +1,6 @@
 /**
  * 「生成帖子」新线（2026-12-13）：另起一条走群任务运行时，不碰旧发帖链路。
- * 11 步：初判 → 素材单 → 三候选 → 选观点 → 开工卡(14 项) → 大纲 → 审卡 → 正文 → 审正文 → 标题 → 审标题 → 收口推手机。
+ * 9 棒（§9.32）：初判 → 素材单 → 三候选 → 选观点 → 开工卡(14 项) → 大纲 → 正文 → 标题 → 终审（唯一一次审：只审对错）→ 收口推手机。
  * 写手五步固定同一只（墨鳞）；留痕挂巳蛇名下（zodiac-snake），steps 存每步原文。
  */
 export { publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
@@ -367,6 +367,7 @@ export function createPostGenerationRunner(input: Readonly<{
       materialSheet: materialSheetOf(textOfNamed(current, '素材单')),
       outline: outlineOf(textOfNamed(current, '逻辑大纲')),
       reviews: {
+        // 旧 11 棒记录兼容；新 9 棒只写 final。
         ...(textOfNamed(current, '审卡与大纲') === '' ? {} : { card: reviewRecordOf('card', textOfNamed(current, '审卡与大纲')) }),
         ...(textOfNamed(current, '审正文') === '' ? {} : { draft: reviewRecordOf('draft', textOfNamed(current, '审正文')) }),
         ...(textOfNamed(current, '审标题') === '' ? {} : { title: reviewRecordOf('title', textOfNamed(current, '审标题')) }),
