@@ -28,6 +28,7 @@ import type { TriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import type { SignificanceSignal } from '@platform/ai/analysis-run/run/significanceChangeMatcher'
 import type { AnalysisConclusionNotice, AnalysisConclusionPushOutcome } from '../notifications/analysisConclusionNotifier'
 import { marketRuntimeLine, sourceAgentIdOfRun } from './marketRuntimeLine'
+import { assignNewsAnalysisAuthorForRun } from './analysisRoleBindings'
 import { sourceCatalogReader as productSourceCatalogReader } from '@capabilities/data-sources/browser'
 
 function newsAnalysisLineOf(vocabulary: MarketAnalysisReadableNames) {
@@ -219,6 +220,13 @@ export function createAnalysisRunService(
   const newsLine = newsAnalysisLineOf(vocabulary)
   return createPlatformRunService<AnalysisRun>(deps, {
     policy: analysisRunPolicy,
-    lineFor: analysisKind => analysisKind === 'news' ? newsLine : marketRuntimeLine
+    lineFor: analysisKind => analysisKind === 'news' ? newsLine : marketRuntimeLine,
+    // 新闻分析作者池：入队临界区绑定作者（白尾/朱尾专职；青尾/墨尾主职责空闲参与；不回落申猴）。
+    assignAuthorForRun: (input) => assignNewsAnalysisAuthorForRun({
+      analysisKind: input.analysisKind,
+      moduleId: input.moduleId,
+      triggerKey: input.triggerKey,
+      runs: input.runs
+    })
   })
 }

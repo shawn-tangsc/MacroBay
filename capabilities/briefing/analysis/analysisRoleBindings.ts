@@ -12,12 +12,17 @@ import { capabilityAnalysisHookContributions } from '@capabilities/generated/cap
 import { createAnalysisRoleResolver } from '@platform/ai/analysis-run/run/role'
 import {
   configureAnalysisAuthors,
+  registerAnalysisAuthorForAgent,
   registerAnalysisAuthorForRole
 } from '@platform/ai/analysis-run/run/authors'
 import { resolveAnalysisAuthorRuntime } from '@platform/ai/agent/capabilities/runtime'
 import {
   analysisAllowedToolsFor,
-  buildAnalysisTaskMessages
+  assignNewsAnalysisAuthor,
+  buildAnalysisTaskMessages,
+  isNewsAnalysisRun,
+  newsAnalysisAuthors,
+  type NewsAnalysisAuthorRow
 } from '@capabilities/intelligence'
 import { EVENT_TRADE_TRIGGER_KEYS } from '@capabilities/macro-research'
 import {
@@ -54,6 +59,14 @@ export const analysisRoleForZodiacKey = analysisRoleResolver.roleForZodiacKey
 export const analysisRoleForTrigger = analysisRoleResolver.roleForTrigger
 
 /**
+ * 按 agentId 取角色描述（新闻分析作者池的副手不在 12 主代理人里，需从全角色表取）。
+ * 只用于作者池登记的解析与工具取舍，不参与 `analysisRoleForTrigger` 的旧映射（旧映射仍只认 12 主代理人）。
+ */
+export function analysisRoleForAgentId(agentId: string): AgentRole | undefined {
+  return capabilityAgentRoles.find((role) => role.agentId === agentId)
+}
+
+/**
  * 分析作者（DSH 生肖 bot）登记（2026-12-22 线上故障恢复）：
  * 191065d4d 删掉产品 service 层时，`intelligenceModule` 里这段 `configureAnalysisAuthors` +
  * 按角色 `registerAnalysisAuthorForRole` 一起被带走，`analysisAuthorFor` 恒为 undefined，
@@ -64,23 +77,59 @@ export const analysisRoleForTrigger = analysisRoleResolver.roleForTrigger
 function configureAuthorRegistrations(): void {
   configureAnalysisAuthors({
     roleForZodiacKey: analysisRoleForZodiacKey,
+    roleForAgentId: analysisRoleForAgentId,
     roleForTrigger: analysisRoleForTrigger,
     allowedToolsFor: analysisAllowedToolsFor,
-    buildTaskMessages: buildAnalysisTaskMessages
+    buildTaskMessages: buildAnalysisTaskMessages,
+    // 作者池分派的 run 若绑定为 null → fail-closed（不回落申猴）；其它模块不归池。
+    pooledRun: (run) => isNewsAnalysisRun(run)
   })
+  const resolveRuntime = async (role: { agentId: string }) => {
+    const runtime = await resolveAnalysisAuthorRuntime(role.agentId)
+    return runtime === undefined ? undefined : { port: runtime.port, botId: runtime.botId }
+  }
   for (const zodiacKey of analysisAuthorZodiacKeys) {
     registerAnalysisAuthorForRole({
       zodiacKey,
       timeoutMs: 600_000,
-      resolveRuntime: async (role) => {
-        const runtime = await resolveAnalysisAuthorRuntime(role.agentId)
-        return runtime === undefined ? undefined : { port: runtime.port, botId: runtime.botId }
-      }
+      resolveRuntime
+    })
+  }
+  // 新闻分析作者池（白尾/朱尾专职 + 青尾/墨尾空闲参与）：只登记显式名单里的 agentId。
+  for (const author of newsAnalysisAuthors) {
+    registerAnalysisAuthorForAgent({
+      agentId: author.agentId,
+      analysisRoleKey: author.analysisRoleKey,
+      timeoutMs: 600_000,
+      resolveRuntime
     })
   }
 }
 
 configureAuthorRegistrations()
+
+/**
+ * 平台 `AnalysisRunService` enqueue 临界区的作者池选择钩子（`analysisLines` 注入）：
+ * 只归新闻池的 run 由这里选；其它模块返回 `undefined` 走旧映射。
+ * 青尾/墨尾主职责空闲判定未接时按 fail-closed 只派白尾/朱尾（`mainDutyIdle` 不传）。
+ */
+export function assignNewsAnalysisAuthorForRun(input: Readonly<{
+  analysisKind: string
+  moduleId?: string | null
+  triggerKey: string
+  runs: readonly Readonly<{ assignedAuthorAgentId?: string | null; status: string; queuedAt?: string }>[]
+}>): string | null | undefined {
+  if (!isNewsAnalysisRun({
+    analysisKind: input.analysisKind,
+    moduleId: input.moduleId ?? null,
+    triggerKey: input.triggerKey
+  })) return undefined
+  // 作者池里没有任何可派作者（正常不会发生：专职恒在池里）→ null（fail-closed，不回落申猴）。
+  const assignment = assignNewsAnalysisAuthor({ runs: input.runs })
+  return assignment === undefined ? null : assignment.author.agentId
+}
+
+export type { NewsAnalysisAuthorRow }
 
 const sessionProfileObjects = sessionProfilesFromContributions(capabilityAnalysisHookContributions)
 const collectedDialogueMappings = sessionProfileMappingsFromContributions(capabilityAnalysisHookContributions)
