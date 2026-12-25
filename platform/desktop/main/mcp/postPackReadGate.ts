@@ -11,7 +11,12 @@ import type { McpServerTool, McpToolCallContext, McpToolCallResult } from '../..
 export type PostPackReadGateToken = Readonly<{ workKey: string; key: string; ref: string }>
 
 export type PostPackReadGateDecision =
-  | Readonly<{ action: 'allow'; token?: PostPackReadGateToken }>
+  | Readonly<{
+    action: 'allow'
+    token?: PostPackReadGateToken
+    /** 归属判不了/多单并发等透传时的观测原因；不携带调用参数/正文。 */
+    audit?: Readonly<{ reason: string; workKey?: string; orders?: readonly string[] }>
+  }>
   | Readonly<{ action: 'pack-ref'; ref: string }>
   | Readonly<{ action: 'pack-readonly' }>
 
@@ -36,6 +41,19 @@ export const POST_PACK_READONLY_TEXT =
 
 export function postPackRefTextOf(ref: string): string {
   return `pack-ref：本单已取过这条（ref=${ref}），不再重复取数；原文/读数见本单 sourcePack。`
+}
+
+export function postPackRefHintOf(ref: string): string {
+  return `sourcePackRef：${ref}（写入 sourcePack 时 ref 原样照抄这个值，取数闸按它认同一份原文/读数）`
+}
+
+/** 放行取数时把 canonical ref 随工具回执带回给苍鳞：不改原结果首块文本与结构化字段，只追加一行提示。 */
+function withCanonicalRef(result: McpToolCallResult, ref: string): McpToolCallResult {
+  return {
+    ...result,
+    content: [...result.content, { type: 'text', text: postPackRefHintOf(ref) }],
+    structuredContent: { ...(result.structuredContent ?? {}), sourcePackRef: ref }
+  }
 }
 
 function receiptOf(decision: Exclude<PostPackReadGateDecision, { action: 'allow' }>): McpToolCallResult {
@@ -78,6 +96,14 @@ export function wrapToolWithPostPackReadGate(
         return tool.call(args, context)
       }
       if (decision.action !== 'allow') return receiptOf(decision)
+      if (decision.audit !== undefined) {
+        options.log?.('post-pack-gate-passthrough', {
+          tool: tool.name,
+          reason: decision.audit.reason,
+          ...(decision.audit.workKey === undefined ? {} : { workKey: decision.audit.workKey }),
+          ...(decision.audit.orders === undefined ? {} : { orders: [...decision.audit.orders] })
+        })
+      }
       try {
         const result = await tool.call(args, context)
         if (decision.token !== undefined) {
@@ -90,7 +116,7 @@ export function wrapToolWithPostPackReadGate(
             })
           }
         }
-        return result
+        return decision.token === undefined ? result : withCanonicalRef(result, decision.token.ref)
       } catch (error) {
         if (decision.token !== undefined) {
           try {

@@ -61,7 +61,8 @@
 ## 原文/素材包 sourcePack（§9.36.2，2026-12-26）：一单只取一次
 
 - 你在【素材单】一棒的 `fields.sourcePack` 里交一份原文/素材包（v1）：`{ version: 1, items: [...] }`；`materialSheet` 七项照旧，二者一起交。
-- items 每项键全在、缺的写 `null`：`ref`（稳定引用键，如 `news:<itemId>`／`link:<url>`／`reading:<name>:<asOf>`／`hot:<topicKey>`）、`kind`（`article`/`link`/`reading`/`hot-topic`/`blogger-post`）、`title`、`url`、`publishedAt`、`fetchedAt`、`expiresAt`、`status`（`ok`/`unavailable`/`stale`/`failed`/`expired`）、`reason`（固定码：`fetch-failed`/`timeout`/`blocked`/`no-original`/`not-found`/`validity-window-passed`/`invalid-shape`/`unknown`）、`content`、`data`。
+- items 每项键全在、缺的写 `null`：`ref`（稳定引用键）、`kind`（`article`/`link`/`reading`/`hot-topic`/`blogger-post`）、`title`、`url`、`publishedAt`、`fetchedAt`、`expiresAt`、`status`（`ok`/`unavailable`/`stale`/`failed`/`expired`）、`reason`（固定码：`fetch-failed`/`timeout`/`blocked`/`no-original`/`not-found`/`validity-window-passed`/`invalid-shape`/`unknown`）、`content`、`data`。
+- **ref 必须照抄取数闸回执**：取数类 MCP 工具放行时，回执末尾会带 `sourcePackRef：<ref>`（`structuredContent.sourcePackRef` 同值，如 `news:<itemId>`／`reading:<tool>:<hash>`）；每一项的 `ref` 原样照抄这个值，**不要自己另起 `reading:<name>:<asOf>` 等另一套名字**，否则后续棒收到 `pack-ref` 时包里对不上。没有 `sourcePackRef` 的网页抓取（`web_fetch`/`web_search`）按 `link:<url>` 记，同一链接同一 ref。
 - **同一 ref 只取一次、不重试**：同一链接/条目/读数只调一次对应只读工具；失败/超时/被拦/无原文/过期就写具名 `status`+`reason`，`content` 不编、不留空冒充有；**原文全文放 `content`，不截断**；读数放 `data`（结构化）。
 - 只装本单实际用到的取数（链接正文、盘面读数、热榜快照、worthy 解读、博主原帖等），**不预取无关数据**，**不拿旧单/别的单顶**；超期素材 `expired` + `validity-window-passed`。
 - `submit_delivery` 成功回执会带回原文包交接块：把它原样带进群里交给巳蛇，下游只读这份包，不再各自取数；旧单没有 sourcePack 时才回退开场素材/素材单/申猴判读。

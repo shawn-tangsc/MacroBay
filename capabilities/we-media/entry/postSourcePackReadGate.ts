@@ -14,9 +14,14 @@ import {
   type PostPackReadGateDecision,
   type PostPackReadGatePorts
 } from '@platform/desktop/main/mcp/postPackReadGate'
-import { createHash } from 'node:crypto'
 
-import { isPostSourcePackReadTool } from '../contracts/postSourcePack'
+import {
+  canonicalSourcePackArgs,
+  isPostSourcePackReadTool,
+  postSourcePackRefOf
+} from '../contracts/postSourcePack'
+
+export { postSourcePackRefOf } from '../contracts/postSourcePack'
 
 const POSTGEN_PREFIX = 'postgen:'
 const POSTGEN_ROOM_STEP = '素材单'
@@ -30,27 +35,6 @@ export type PostSourcePackReadGateDeps = Readonly<{
   pendingOf?: (sessionId: string) => readonly PendingCall[] | undefined
   now?: () => number
 }>
-
-function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'undefined'
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
-  const record = value as Record<string, unknown>
-  return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(',')}}`
-}
-
-function digestOf(value: unknown): string {
-  return createHash('sha256').update(canonicalJson(value)).digest('hex').slice(0, 8)
-}
-
-function recordOf(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined
-}
-
-function textOf(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : ''
-}
 
 function roomNameOf(workKey: string): string {
   const body = workKey.slice(POSTGEN_PREFIX.length)
@@ -84,28 +68,22 @@ function pendingMatches(pending: readonly PendingCall[] | undefined, toolName: s
   const names = new Set([`mcp__macrobay__${toolName}`, toolName])
   const sameName = pending.filter((call) => names.has(call.name))
   if (sameName.length === 0) return false
-  const wanted = canonicalJson(args)
-  if (sameName.some((call) => canonicalJson(parseArguments(call.arguments)) === wanted)) return true
-  return sameName.length === 1
-}
-
-/** 稳定 ref：同类源给可读前缀，其余按工具+参数指纹；不联网、不回显正文。 */
-export function postSourcePackRefOf(toolName: string, args: unknown): string {
-  const record = recordOf(args)
-  const itemId = textOf(record?.itemId)
-  if (toolName === 'get_news_material') {
-    return itemId === '' ? `news:q:${digestOf(args)}` : `news:${itemId}`
-  }
-  if (toolName === 'get_news_sentiment_item') {
-    return itemId === '' ? `sentiment:q:${digestOf(args)}` : `sentiment:${itemId}`
-  }
-  if (toolName === 'get_blogger_posts') {
-    return itemId === '' ? `blogger-post:q:${digestOf(args)}` : `blogger-post:${itemId}`
-  }
-  return `reading:${toolName}:${digestOf(args)}`
+  const wanted = canonicalSourcePackArgs(args)
+  // 只认规范化参数精确一致：同名但参数不同的单个待完成调用不算命中，归不到就透传并记日志。
+  return sameName.some((call) => {
+    const parsed = parseArguments(call.arguments)
+    return parsed !== undefined && canonicalSourcePackArgs(parsed) === wanted
+  })
 }
 
 type Attribution = Readonly<{ order: ActiveOrder; member?: DshRoomMemberSession }>
+type AttributionResult =
+  | Readonly<{ ok: true; attribution: Attribution }>
+  | Readonly<{
+    ok: false
+    reason: 'caller-none' | 'attribution-none' | 'multi-order' | 'members-unreadable'
+    orders: readonly string[]
+  }>
 
 function attributeOf(input: Readonly<{
   toolName: string
@@ -114,25 +92,44 @@ function attributeOf(input: Readonly<{
   orders: readonly ActiveOrder[]
   membersOf: (roomName: string) => readonly DshRoomMemberSession[]
   pendingOf: (sessionId: string) => readonly PendingCall[] | undefined
-}>): Attribution | undefined {
+}>): AttributionResult {
   const matches: Attribution[] = []
+  let unreadableOrders = 0
   for (const order of input.orders) {
     const members = input.membersOf(order.roomName)
-    if (members.length === 0) continue
+    if (members.length === 0) {
+      unreadableOrders += 1
+      continue
+    }
     if (input.caller !== undefined && input.caller !== '') {
       const byCaller = members.find((member) => member.botId === input.caller || member.name === input.caller)
       if (byCaller !== undefined) {
         matches.push({ order, member: byCaller })
-        continue
       }
+      // 调用方标识存在时只认它；不拿别的成员的同名单个待完成调用兜底。
+      continue
     }
     const byPending = members.find((member) =>
       pendingMatches(input.pendingOf(member.sessionId), input.toolName, input.args))
     if (byPending !== undefined) matches.push({ order, member: byPending })
   }
   const uniqueOrders = new Map(matches.map((match) => [match.order.workKey, match]))
-  if (uniqueOrders.size !== 1) return undefined
-  return [...uniqueOrders.values()][0]
+  if (uniqueOrders.size === 1) {
+    return Object.freeze({ ok: true, attribution: [...uniqueOrders.values()][0]! })
+  }
+  if (uniqueOrders.size > 1) {
+    return Object.freeze({ ok: false, reason: 'multi-order', orders: Object.freeze([...uniqueOrders.keys()]) })
+  }
+  if (unreadableOrders === input.orders.length) {
+    return Object.freeze({
+      ok: false, reason: 'members-unreadable', orders: Object.freeze(input.orders.map((order) => order.workKey))
+    })
+  }
+  return Object.freeze({
+    ok: false,
+    reason: input.caller !== undefined && input.caller !== '' ? 'caller-none' : 'attribution-none',
+    orders: Object.freeze(input.orders.map((order) => order.workKey))
+  })
 }
 
 export function createPostSourcePackReadGate(deps: PostSourcePackReadGateDeps = {}): PostPackReadGatePorts {
@@ -155,7 +152,7 @@ export function createPostSourcePackReadGate(deps: PostSourcePackReadGateDeps = 
       const orders = activeOrdersOf(ordersOf)
       prune(orders)
       if (orders.length === 0) return { action: 'allow' }
-      const attribution = attributeOf({
+      const resolved = attributeOf({
         toolName: input.toolName,
         args: input.args,
         ...(input.caller === undefined ? {} : { caller: input.caller }),
@@ -163,9 +160,18 @@ export function createPostSourcePackReadGate(deps: PostSourcePackReadGateDeps = 
         membersOf,
         pendingOf
       })
-      if (attribution === undefined) return { action: 'allow' }
+      if (!resolved.ok) {
+        return {
+          action: 'allow',
+          audit: {
+            reason: resolved.reason,
+            ...(resolved.orders.length === 1 ? { workKey: resolved.orders[0]! } : { orders: resolved.orders })
+          }
+        }
+      }
+      const attribution = resolved.attribution
       const workKey = attribution.order.workKey
-      const key = `${input.toolName}\u0000${canonicalJson(input.args)}`
+      const key = `${input.toolName}\u0000${canonicalSourcePackArgs(input.args)}`
       const seen = cache.get(workKey)?.get(key)
       if (seen !== undefined) return { action: 'pack-ref', ref: seen }
       if (attribution.order.currentStep !== POSTGEN_ROOM_STEP) return { action: 'pack-readonly' }

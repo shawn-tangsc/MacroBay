@@ -8,6 +8,7 @@ import {
 import type { DshRoomMemberSession } from '@platform/ai/agent/frameworks/dsh/dshPostgenRoomMembers'
 
 import { createPostSourcePackReadGate, postSourcePackRefOf } from './postSourcePackReadGate'
+import { normalizeSourcePack } from '../contracts/postSourcePack'
 
 const WORK = 'postgen:巳蛇 · 生成帖子 · 某新闻 01:00:00@2026-12-26T01:00:00.000Z'
 const ROOM = '巳蛇 · 生成帖子 · 某新闻 01:00:00'
@@ -20,13 +21,20 @@ const members: readonly DshRoomMemberSession[] = [
 
 type Pending = { name: string; arguments: string }
 
-function setup(input: Readonly<{ step?: string; workKey?: string; pending?: Record<string, Pending[]> }> = {}) {
+function setup(input: Readonly<{
+  step?: string
+  workKey?: string
+  pending?: Record<string, Pending[]>
+  orders?: readonly Readonly<{ workKey: string; currentStep: string }>[]
+  membersOf?: (roomName: string) => readonly DshRoomMemberSession[]
+}> = {}) {
   const state = {
     step: input.step ?? '素材单',
     workKey: input.workKey ?? WORK,
     pending: input.pending ?? {} as Record<string, Pending[]>
   }
   let calls = 0
+  const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
   const tool: McpServerTool = {
     name: 'get_news_material',
     description: 'x',
@@ -34,12 +42,17 @@ function setup(input: Readonly<{ step?: string; workKey?: string; pending?: Reco
     call: async () => { calls += 1; return { content: [{ type: 'text', text: '{"state":"available"}' }] } }
   }
   const gate = createPostSourcePackReadGate({
-    orders: () => [{ workKey: state.workKey, currentStep: state.step }],
-    membersOf: (roomName) => roomName === ROOM || roomName.startsWith('巳蛇 · 生成帖子') ? members : [],
+    orders: () => input.orders ?? [{ workKey: state.workKey, currentStep: state.step }],
+    membersOf: input.membersOf ?? ((roomName) => roomName === ROOM || roomName.startsWith('巳蛇 · 生成帖子') ? members : []),
     pendingOf: (sessionId) => state.pending[sessionId]
   })
   setPostPackReadGatePorts(gate)
-  return { tool: wrapToolWithPostPackReadGate(tool), state, callsOf: () => calls }
+  return {
+    tool: wrapToolWithPostPackReadGate(tool, { log: (event, fields) => logs.push({ event, ...(fields === undefined ? {} : { fields }) }) }),
+    state,
+    callsOf: () => calls,
+    logs
+  }
 }
 
 afterEach(() => { setPostPackReadGatePorts(null) })
@@ -56,11 +69,19 @@ describe('§9.36.2 写帖群取数闸（pack-ref / pack-readonly）', () => {
     expect(first.isError).toBeUndefined()
     expect(first.content[0]).toMatchObject({ type: 'text' })
     expect((first.content[0] as { text?: string }).text).toContain('"state":"available"')
+    expect(first.structuredContent).toMatchObject({ sourcePackRef: 'news:n1' })
+    expect(first.content.some((part) => 'text' in part && part.text.includes('sourcePackRef：news:n1'))).toBe(true)
     expect(h.callsOf()).toBe(1)
 
     const second = await h.tool.call({ itemId: 'n1' })
     expect(second.isError).toBeUndefined()
     expect(second.structuredContent).toMatchObject({ ok: true, reason: 'pack-ref', ref: 'news:n1' })
+    // 放行回执带出的 canonical ref 原样写进 sourcePack 后，后续 pack-ref 的 ref 在包内命中（同一套 ref）。
+    const pack = normalizeSourcePack({
+      version: 1,
+      items: [{ ref: (first.structuredContent as { sourcePackRef?: string }).sourcePackRef, kind: 'article', status: 'ok', content: '全文' }]
+    })!
+    expect(pack.items.map((item) => item.ref)).toContain((second.structuredContent as { ref?: string }).ref)
     expect(h.callsOf()).toBe(1)
 
     // 进入三候选棒：同参命中缓存 → pack-ref；不同参 → pack-readonly。
@@ -140,5 +161,61 @@ describe('§9.36.2 写帖群取数闸（pack-ref / pack-readonly）', () => {
     expect(postSourcePackRefOf('get_news_sentiment_item', { itemId: 'n1' })).toBe('sentiment:n1')
     expect(postSourcePackRefOf('get_blogger_posts', { itemId: 'p1' })).toBe('blogger-post:p1')
     expect(postSourcePackRefOf('get_cross_asset_snapshot', { window: '24h' })).toMatch(/^reading:get_cross_asset_snapshot:[0-9a-f]{8}$/u)
+  })
+
+  it('归属收紧：同名但参数不同的单个待完成调用不再兜底命中；透传并记 attribution-none，不污染缓存', async () => {
+    const h = setup({
+      step: '三候选',
+      pending: { 'sess-molin': [{ name: 'get_news_material', arguments: '{"itemId":"other"}' }] }
+    })
+    const first = await h.tool.call({ itemId: 'n1' })
+    expect(first.isError).toBeUndefined()
+    expect(h.callsOf()).toBe(1)
+    expect(h.logs).toContainEqual({
+      event: 'post-pack-gate-passthrough',
+      fields: { tool: 'get_news_material', reason: 'attribution-none', workKey: WORK }
+    })
+    // 透传不写缓存：再次同参仍走正常取数，不是 pack-ref / pack-readonly。
+    const second = await h.tool.call({ itemId: 'n1' })
+    expect(second.isError).toBeUndefined()
+    expect(h.callsOf()).toBe(2)
+  })
+
+  it('归属判不了：多单并发/成员会话读不到/调用方不在成员里都透传并记具名日志', async () => {
+    const other = 'postgen:巳蛇 · 生成帖子 · 另一单 02:00:00@2026-12-26T02:00:00.000Z'
+    const multi = setup({
+      orders: [
+        { workKey: WORK, currentStep: '素材单' },
+        { workKey: other, currentStep: '素材单' }
+      ],
+      pending: { 'sess-canglin': [{ name: 'mcp__macrobay__get_news_material', arguments: '{"itemId":"n1"}' }] }
+    })
+    expect((await multi.tool.call({ itemId: 'n1' })).isError).toBeUndefined()
+    expect(multi.callsOf()).toBe(1)
+    expect(multi.logs).toContainEqual({
+      event: 'post-pack-gate-passthrough',
+      fields: { tool: 'get_news_material', reason: 'multi-order', orders: [WORK, other] }
+    })
+    expect((await multi.tool.call({ itemId: 'n1' })).isError).toBeUndefined()
+    expect(multi.callsOf()).toBe(2)
+
+    const noMembers = setup({ step: '素材单', membersOf: () => [] })
+    expect((await noMembers.tool.call({ itemId: 'n1' })).isError).toBeUndefined()
+    expect(noMembers.callsOf()).toBe(1)
+    expect(noMembers.logs).toContainEqual({
+      event: 'post-pack-gate-passthrough',
+      fields: { tool: 'get_news_material', reason: 'members-unreadable', workKey: WORK }
+    })
+
+    const callerNone = setup({
+      step: '素材单',
+      pending: { 'sess-canglin': [{ name: 'mcp__macrobay__get_news_material', arguments: '{"itemId":"n1"}' }] }
+    })
+    expect((await callerNone.tool.call({ itemId: 'n1' }, { caller: 'bot-stranger' })).isError).toBeUndefined()
+    expect(callerNone.callsOf()).toBe(1)
+    expect(callerNone.logs).toContainEqual({
+      event: 'post-pack-gate-passthrough',
+      fields: { tool: 'get_news_material', reason: 'caller-none', workKey: WORK }
+    })
   })
 })
