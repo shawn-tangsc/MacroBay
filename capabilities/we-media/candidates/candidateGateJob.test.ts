@@ -119,7 +119,7 @@ describe('S3 候选初读作业（we-media.candidate-gate）', () => {
     expect(calls[1]!.idempotencyKey).toBe(`we-media.candidate-gate:${second}:1`)
   })
 
-  it('P1 初读合并：唤醒只要求 read_post_candidate（自带 context/hotTopics）再 decide_post_candidate，不再要求 list_post_candidate_context', async () => {
+  it('P1 初读合并：唤醒要求 read_post_candidate（自带 context/hotTopics）再 decide_post_candidate；仅 nextCursor 时允许旧 list 翻页', async () => {
     const { store, state } = seeded()
     submit(store, state, 'p1-wake')
     const calls: string[] = []
@@ -134,7 +134,9 @@ describe('S3 候选初读作业（we-media.candidate-gate）', () => {
     expect(text).toContain('context')
     expect(text).toContain('hotTopics')
     expect(text).toContain('decide_post_candidate')
-    expect(text).not.toContain('list_post_candidate_context')
+    expect(text).toContain('nextCursor')
+    expect(text).toContain('list_post_candidate_context')
+    expect(text).toContain('没有 `nextCursor` 不要调旧工具')
     expect(text.indexOf('read_post_candidate')).toBeLessThan(text.indexOf('decide_post_candidate'))
   })
 

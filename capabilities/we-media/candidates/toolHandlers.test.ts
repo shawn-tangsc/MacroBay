@@ -142,6 +142,42 @@ describe('S3 agent 工具 handler（submit/get/read/decide/retry）', () => {
     expect(read.context).toEqual(list)
   })
 
+  it('P1 翻页保留：read 的某个 section 带 nextCursor 时，旧 list 带同一 section+cursor 才能拿到后续页', async () => {
+    const { database, store } = seeded()
+    // 已发超过一页（默认 50）：read 返回 published 第一页 + nextCursor。
+    for (let index = 0; index < 55; index += 1) {
+      const id = `post-page-${String(index)}`
+      store.createPost({ id, originKind: 'reader', state: 'published', now: NOW - 10_000 + index })
+      store.appendVersion({
+        postId: id, version: 1, title: `已发同题帖 ${String(index)}`, bodyJson: '[]', bodyText: '已发正文',
+        contentHash: `h-page-${String(index)}`, origin: 'writer', editor: 'writer', now: NOW - 10_000 + index
+      })
+    }
+    const target = await handleSubmitPostCandidate({
+      pool: 'material', contentKind: 'text', text: '翻页候选正文', submittedBy: 'intelligence'
+    }) as { candidateId: string }
+    claim(database, target.candidateId, 'sess-page')
+    const read = await handleReadPostCandidate({ candidateId: target.candidateId, gateSessionId: 'sess-page' }) as {
+      ok: true; context: { sections: { published?: { items: Array<{ postId: string }>; total: number; nextCursor?: string }; pool?: { nextCursor?: string }; active?: { nextCursor?: string } } }
+    }
+    expect(read.ok).toBe(true)
+    const first = read.context.sections.published!
+    expect(first.total).toBe(55)
+    expect(first.items).toHaveLength(50)
+    expect(first.nextCursor).toBeDefined()
+    expect(read.context.sections.pool?.nextCursor).toBeUndefined()
+    expect(read.context.sections.active?.nextCursor).toBeUndefined()
+
+    const page2 = await handleListPostCandidateContext({
+      candidateId: target.candidateId, gateSessionId: 'sess-page',
+      section: 'published', cursor: first.nextCursor
+    }) as { ok: true; sections: { published?: { items: Array<{ postId: string }>; total: number; nextCursor?: string } } }
+    expect(page2.ok).toBe(true)
+    expect(page2.sections.published?.items).toHaveLength(5)
+    expect(page2.sections.published?.total).toBe(55)
+    expect(page2.sections.published?.nextCursor).toBeUndefined()
+  })
+
   it('decide_post_candidate：会话匹配、accept/reject/failed 形状与落库；署名固定 zodiac-snake；冲突返回已有状态', async () => {
     const { database, store } = seeded()
     const submitView = await handleSubmitPostCandidate({ pool: 'view', contentKind: 'text', text: '观点', sourceKind: 'user', sourceLabel: '用户' }, { agentId: 'intelligence' }) as { candidateId: string }

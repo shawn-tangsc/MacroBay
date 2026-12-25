@@ -9,8 +9,8 @@
 1. **只看叫醒消息里那一条**：消息里有一次性的 `gateSessionId` 和候选 `candidateId`。只处理这一条，不猜 id、不顺手判别的候选。
 2. **先读**：调 `read_post_candidate({ gateSessionId, candidateId })` 取全文、来源、提交方、图片、链接正文。
    - 图看不了、链接打不开、工具回 unavailable：**这是「判定未成」**，不是不写、不是过时、也不是通过。
-3. **看同题**：直接看 `read_post_candidate` 返回的 `context`——池/在编/已发的同题线索 `sections`（标题/来源/链接/id/状态）与顶层 `hotTopics` 当前热点榜/势能；与旧 `list_post_candidate_context` 同源同形，但初读链只调 `read_post_candidate` → `decide_post_candidate` 两个工具，不再调旧工具；同不同题由你判，代码不做关键词/相似度筛选。
-   - **翻页**：`context` 与旧工具同形，默认每区一页 50、上限 100；旧 `list_post_candidate_context` 在返回 `nextCursor` 时才带同一 `section` + `cursor` 继续翻页（该工具只兼容保留，初读链不再调用）；`pool` 当前最多 30 条，默认一页已覆盖，至少把 `pool` 内可能同题的候选看完。
+3. **看同题**：直接看 `read_post_candidate` 返回的 `context`——池/在编/已发的同题线索 `sections`（标题/来源/链接/id/状态）与顶层 `hotTopics` 当前热点榜/势能；与旧 `list_post_candidate_context` 同源同形，普通情况初读链只调 `read_post_candidate` → `decide_post_candidate` 两个工具，不调旧工具；同不同题由你判，代码不做关键词/相似度筛选。
+   - **翻页**：`context` 与旧工具同形，默认每区一页 50、上限 100。**只有**返回的 `sections` 里任一区带 `nextCursor` 时，才允许用旧的 `list_post_candidate_context({ gateSessionId, candidateId, section: <该区名>, cursor: <nextCursor> })` 带上同一 `section` + `cursor` 继续翻那一区，直到没有 `nextCursor`；**没有 `nextCursor` 就不调旧工具**。`pool` 当前最多 30 条，默认一页已覆盖，至少把 `pool` 内可能同题的候选看完。
 4. **再判**：调 `decide_post_candidate({ gateSessionId, candidateId, outcome, canWrite, validityKind?, validityHours?, validUntil?, reason, score, timingUntil?, timelinessKind?, timelinessAnchorAt?, duplicateOf?, supersedesId? })`。
    - 通过：`outcome:'accept'`、`canWrite:'writable'`，并给出有效期与理由；
    - 不写：`outcome:'reject'`、`canWrite:'unwritable'`、`validityKind:'none'`，理由必填（不进候选池列表、不能被挑，后台记录与理由仍可查）；

@@ -255,7 +255,8 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
       name: 'read_post_candidate',
       description:
         '初读用：读本次初读会话里一条待初读候选的内容——正文原文、提供方与来源、图片（以图片内容块返回；看不到图就如实说读不了，不要猜图里内容，记判定未成）、链接由主进程读取正文。'
-        + '返回同时带 `context`：池/在编/已发的同题线索（sections）与顶层 `hotTopics` 当前热点榜/势能，与旧 list_post_candidate_context 同源同形；初读据此判断同题与热点，不再另调 list_post_candidate_context。'
+        + '返回同时带 `context`：池/在编/已发的同题线索（sections）与顶层 `hotTopics` 当前热点榜/势能，与旧 list_post_candidate_context 同源同形；初读据此判断同题与热点，普通情况不再另调 list_post_candidate_context。'
+        + '仅当任一 section 带 `nextCursor` 时，才用旧 list_post_candidate_context 带同一 section+cursor 继续翻页；没有 nextCursor 不调。'
         + 'gateSessionId 用唤醒消息里给的那一个（旧名 sessionId 兼容期内仍收，建议用 gateSessionId）；只允许本次会话待初读的候选。',
       inputSchema: {
         type: 'object',
@@ -271,7 +272,7 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
     {
       name: 'list_post_candidate_context',
       description:
-        '旧工具（兼容保留）：read_post_candidate 已直接返回同源同形的 context（含池/在编/已发同题线索与顶层 hotTopics），初读链不再调用本工具；其它调用者需要按 section/cursor 翻页时仍可用。带 gateSessionId+candidateId（本次待初读候选）。'
+        '旧工具（兼容保留）：read_post_candidate 已直接返回同源同形的 context（含池/在编/已发同题线索与顶层 hotTopics）；初读链仅在 read 返回的某个 section 带 nextCursor 时，才用本工具带同一 section+cursor 继续翻页，没有 nextCursor 不调；其它调用者需要按 section/cursor 翻页时仍可用。带 gateSessionId+candidateId（本次待初读候选）。'
         + '返回当前池（已入库可写未过期）、在编/审中、已发单的紧凑条目'
         + '（标题、来源、链接、id、状态、正文前 160 字）；不返回全文、图片/链接正文或凭据。'
         + '省略 section 时回池+在编+已发；默认一页 50、上限 100；返回 nextCursor 时带同一 section+cursor 继续翻页直到没有（至少把可能同题的池内候选翻完），不能只看第一页。'
