@@ -273,6 +273,23 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     expect(review).not.toContain('命中即 `wording-unsuitable` 退回')
   })
 
+  it('写稿质量专线第一轮：段尾/结尾复述、一段只说一件事与口头禅指名反例在写手侧', () => {
+    const write = readFileSync(resolve(here, '../skills/publish-write/SKILL.md'), 'utf8')
+    const plain = readFileSync(resolve(here, '../../shared-skills/plain-speech/SKILL.md'), 'utf8')
+    const playbook = readFileSync(resolve(here, '../skills/publish-playbook/SKILL.md'), 'utf8')
+    for (const [name, text] of [['publish-write', write], ['plain-speech', plain], ['publish-playbook', playbook]] as const) {
+      expect(text, name).toContain('增资和入主的消息还没落到实处，你手里的票就先别按回本算')
+      expect(text, name).toContain('一段只说一件事')
+      expect(text, name).toContain('别把刚说过的再总结一遍')
+      expect(text, name).toContain('说白了')
+      expect(text, name).toContain('23:41 Bitmax')
+    }
+    const review = readFileSync(resolve(here, '../skills/publish-review/SKILL.md'), 'utf8')
+    expect(review).toContain('只审对错')
+    expect(review).not.toContain('23:41 Bitmax')
+    expect(review).not.toContain('一段只说一件事')
+  })
+
   it('§9.32 9 棒单次终审：四本技能首行标记=9 棒、不再有三审旧标记与 11 棒', () => {
     const markers = '`【初判】【素材单】【三候选】【选观点】【开工卡】【逻辑大纲】【正文】【标题】【终审】`'
     for (const file of ['publish-review', 'publish-write', 'publish-material']) {
