@@ -55,6 +55,7 @@ import { createTranslationFallbackModelReader } from './translationFallbackModel
 import { intelligenceNewItemQueuedJobIds } from './newItemQueuedJobs'
 import { createIntelligenceSquareHotTopicsRuntime } from './squareHotTopicsRuntime'
 import { createBloggerRuntime } from './bloggerFeedRuntime'
+import { ensureIntelligenceDeputyActorDeclarations } from '../contracts/workLogActorDeclaration'
 import { setXBloggersMetricsPort } from '../x-bloggers/xBloggersMetricsSink'
 import type { BloggerFeedQuery, BloggerFeedView } from '../contracts/bloggerPosts'
 import { createIntelligenceReadPort, type IntelligenceReadPort } from '../public-query/intelligenceReadPort'
@@ -118,6 +119,7 @@ function newsSentimentReasonOf(error: unknown): NewsSentimentStorageReason {
 }
 
 export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): IntelligenceSelfRuntime {
+  ensureIntelligenceDeputyActorDeclarations()
   const dataDir = ports.dataDir
   const getTimeZone = ports.getTimeZone ?? (() => 'UTC')
   const getAppLanguage = ports.getAppLanguage ?? (async () => 'zh-CN' as const)

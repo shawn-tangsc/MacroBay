@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { AnalysisWorkRecordContext } from '@platform/ai/analysis-run/contracts/hooks'
+import { actorDeclarationOf } from '@platform/agent-hall'
 import { seedConclusionWorkLogRow } from '@platform/agent-hall/store/workLogTestSeed'
 
 import type { NewsWorkLogJudgement } from '../contracts/newsWorkLogContent'
@@ -100,6 +101,25 @@ describe('W2 intelligence buildWorkRecord / 内容 provider', () => {
     expect(record.detailRef).toEqual({ runId: input.run.id })
     expect(record.titleParams).toEqual(workRecordGolden.row.titleParams)
     expect(record.payload).toEqual(workRecordGolden.row.payload)
+  })
+
+  it('run 绑定白尾/朱尾时 actorKey 与 titleKey 用实际作者，workKey/detailRef 不变，声明可解析', () => {
+    configureJudgementLookup()
+    for (const [agentId, titleKey] of [
+      ['zodiac-monkey-news-a', 'pages.intelligence.portal.dashboard.workLog.title.monkeyNewsA.aiAction'],
+      ['zodiac-monkey-news-b', 'pages.intelligence.portal.dashboard.workLog.title.monkeyNewsB.aiAction'],
+      ['zodiac-monkey-fetch', 'pages.intelligence.portal.dashboard.workLog.title.monkeyFetch.aiAction'],
+      ['zodiac-monkey-digest', 'pages.intelligence.portal.dashboard.workLog.title.monkeyDigest.aiAction']
+    ] as const) {
+      const record = buildNewsWorkRecord(context({
+        run: { ...(input.run as Record<string, unknown>), assignedAuthorAgentId: agentId }
+      }))!
+      expect(record.actorKey).toBe(agentId)
+      expect(record.titleKey).toBe(titleKey)
+      expect(record.workKey).toBe(`run:${String(input.run.id)}`)
+      expect(record.detailRef).toEqual({ runId: input.run.id })
+      expect(actorDeclarationOf(agentId)?.titleKeys).toEqual([titleKey])
+    }
   })
 
   it('能力入口导出的 provider 走平台标准入参，与 buildWorkRecord 同一份对象/摘要', () => {

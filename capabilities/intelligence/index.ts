@@ -283,6 +283,23 @@ export type { NewsSentimentEscalationRow, NewsSentimentSkipReason, NewsSentiment
 /* ── 新闻分析（analysis/，A8） ───────────────────────────── */
 export * from './analysis'
 export { intelligenceAnalysisHookContributions } from './analysis/hooks'
+export {
+  assignNewsAnalysisAuthor,
+  isNewsAnalysisAuthor,
+  isNewsAnalysisRun,
+  newsAnalysisAuthorOfAgentId,
+  newsAnalysisAuthorOfAssignedRun,
+  newsAnalysisAuthorOfZodiacKey,
+  newsAnalysisAuthors,
+  newsAnalysisSigningAuthor
+} from './analysis/newsAnalysisAuthors'
+export type {
+  NewsAnalysisAssignment,
+  NewsAnalysisAuthorDescriptor,
+  NewsAnalysisAuthorKind,
+  NewsAnalysisAuthorRow,
+  NewsAnalysisMainDuty
+} from './analysis/newsAnalysisAuthors'
 
 /* ── 新闻情绪 UI 契约（视图形状与客户端端口） ────────────── */
 export type { NewsInterpretationEvidenceScope, NewsInterpretationLastRun, NewsInterpretationReadResult, NewsSentimentClientPort, NewsSentimentItemDetail, NewsSentimentItemView, NewsSentimentUnavailableView, NewsSentimentView } from './contracts/newsSentimentUiContracts'

@@ -36,4 +36,12 @@ describe('申猴的联网许可', () => {
     expect(analysisAllowedToolsFor('scheduledOpen')).toBeUndefined()
     expect(analysisAllowedToolsFor('open-interest')).toBeUndefined()
   })
+
+  it('gives the four news-analysis authors the same read-only tool set including web_fetch/web_search', () => {
+    const expected = analysisAllowedToolsFor('news-sentiment')
+    for (const zodiacKey of ['deputy-monkey-news-a', 'deputy-monkey-news-b', 'deputy-monkey-fetch', 'deputy-monkey-digest']) {
+      expect(analysisAllowedToolsFor(zodiacKey), zodiacKey).toEqual(expected)
+      expect(analysisAllowedToolsFor(zodiacKey), zodiacKey).toEqual(expect.arrayContaining(['web_fetch', 'web_search']))
+    }
+  })
 })

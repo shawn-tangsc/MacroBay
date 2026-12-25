@@ -3,10 +3,15 @@ import type {
   AnalysisWorkRecordHook
 } from '@platform/ai/analysis-run/contracts/hooks'
 
-import { intelligenceActorDeclaration } from '../contracts/workLogActorDeclaration'
+import {
+  ensureIntelligenceDeputyActorDeclarations,
+  intelligenceActorDeclaration,
+  intelligenceDeputyActorDeclarations
+} from '../contracts/workLogActorDeclaration'
 import type { NewsWorkLogJudgement } from '../contracts/newsWorkLogContent'
 import { newsWorkRecordFieldsOf } from '../store/workLogNewsContent'
 import { configuredIntelligenceRuntime } from './intelligenceRuntime'
+import { newsAnalysisSigningAuthor } from './newsAnalysisAuthors'
 import {
   INTELLIGENCE_NEWS_MANUAL_TRIGGER_KEY,
   INTELLIGENCE_NEWS_PROFILE_ID,
@@ -54,6 +59,9 @@ function newsJudgementOf(itemId: string): NewsWorkLogJudgement | undefined {
  */
 export function buildNewsWorkRecord(input: AnalysisWorkRecordContext): AnalysisWorkRecordHook | undefined {
   if (!isNewsRun(input.run)) return undefined
+  ensureIntelligenceDeputyActorDeclarations()
+  const author = newsAnalysisSigningAuthor(input.run)
+  if (author === undefined) return undefined
   const itemId = input.snapshot.trigger?.itemId
   if (itemId === undefined || itemId.trim() === '') return undefined
   const interpretationMarket = interpretationMarketOf(input.output)
@@ -63,10 +71,13 @@ export function buildNewsWorkRecord(input: AnalysisWorkRecordContext): AnalysisW
     judgement: newsJudgementOf(itemId)
   })
   if (fields === undefined) return undefined
-  const titleKey = intelligenceActorDeclaration.titleKeys.find(key => key.endsWith('.aiAction'))
+  const declaration = author.agentId === intelligenceActorDeclaration.actorKey
+    ? intelligenceActorDeclaration
+    : intelligenceDeputyActorDeclarations.find((candidate) => candidate.actorKey === author.agentId)
+  const titleKey = declaration?.titleKeys.find(key => key.endsWith('.aiAction'))
   if (titleKey === undefined) return undefined
   return Object.freeze({
-    actorKey: intelligenceActorDeclaration.actorKey,
+    actorKey: declaration!.actorKey,
     workKey: `run:${input.run.id}`,
     titleKey,
     titleParams: fields.titleParams,

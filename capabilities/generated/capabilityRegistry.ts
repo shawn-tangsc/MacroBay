@@ -590,7 +590,7 @@ export const capabilityRegistry = [
           "persona": "./agents/persona.ts",
           "skills": ["news-sentiment-analysis", "plain-speech"],
           "tools": ["get_market_analysis_context", "query_news_sentiment", "get_news_sentiment_item", "get_news_material", "get_intelligence_timeline", "get_evidence_excerpt", "explain_figure"],
-          "description": "金融快讯编辑（兼值班编辑：核实 + 分派）：看八个新闻源（含 X 长文）的新闻，负责重点舆情解读与给辰龙 / 巳蛇的交接汇总；热点盯榜由青尾做、博主帖观点分析由墨尾做。①每条新新闻交申猴先做五段量级评分（S1–S5 + 市场敏感度），够门槛才做重点舆情解读（事实 / 读数 / 影响 / 失效 / 受众 / 经济影响 / 转深评），是第一问与交接的终审；②给辰龙交接：确认后的高影响突发走确认事件（event）；热点 / 博主帖 / 未确认新闻里可能影响价格交易的走线索（lead，由青尾、墨尾判定后汇总，只作线索、不当事实）；③给巳蛇三类素材与选题线索。本地模型只做中文标题翻译；抓取不归它。不判多空、不给点位与交易结论，方向不外显。"
+          "description": "值班编辑（核实 + 分派 + 终审 + 交接 + 汇总）：看八个新闻源（含 X 长文）的新闻；逐条新闻分析整条链由作者池执行（白尾/朱尾专职，青尾/墨尾主责优先、仅空闲参与），申猴不在作者池、不逐条执行，只做分派、终审、交接与汇总；没有空闲作者时新闻排队等待，不回落申猴。①分派：按作者池空闲/最少在跑选择作者，同一新闻整链固定同一作者；②终审与交接：按既有口径终审，给辰龙交接只收新闻 event/lead（辰龙只收新闻 event/lead；热点不进辰龙、博主帖 lead 仅每日摘要内部）；③给巳蛇素材与选题线索。热点盯榜由青尾做、博主帖观点分析由墨尾做；本地模型只做中文标题翻译；抓取不归它。不判多空、不给点位与交易结论，方向不外显。"
         },
         {
           "id": "zodiac-monkey-fetch",
@@ -605,8 +605,8 @@ export const capabilityRegistry = [
           "order": 901,
           "skills": ["news-sentiment-analysis", "plain-speech"],
           "tools": ["get_evidence_excerpt", "query_news_sentiment", "get_news_sentiment_item", "get_source_health"],
-          "description": "取数：读库正文、抓原链接、按标题检索一次；交原文包（摘录 + 逐字引句 + 可用读数 + 拿不到的具名码），不写库。另负责热点：定时巡热点（每 30 分钟一轮，盯币安广场榜单的新进榜 / 掉榜 / 浏览数跃升），自己判封闭字段分类（币种或板块 / 事件类 / 重要性 / 市场影响 / 受众 / 为什么值得看 / 有没有市场信息）、三段解读与每日综述，并判每个在榜或变化的话题「会不会影响价格交易」，可能影响写 lead 线索给辰龙。无市场信息的教程 / 活动 / 新手科普判「无」，不算 worthy、不解读、不判 lead。抓取不归它。",
-          "personaLine": "你负责取数，也负责热点：读库正文、抓原链接、按标题检索一次；每 30 分钟盯币安广场榜单，判热点封闭字段分类、三段解读、每日综述与「会不会影响价格交易」，可能影响写 lead 线索给辰龙。不写库、不猜。",
+          "description": "取数：读库正文、抓原链接、按标题检索一次；交原文包（摘录 + 逐字引句 + 可用读数 + 拿不到的具名码），不写库。另负责热点（主责优先）：定时巡热点（每 30 分钟一轮，盯币安广场榜单的新进榜 / 掉榜 / 浏览数跃升），自己判封闭字段分类（币种或板块 / 事件类 / 重要性 / 市场影响 / 受众 / 为什么值得看 / 有没有市场信息）、三段解读与每日综述；热点不进辰龙，热点 lead 判定已停用。无市场信息的教程 / 活动 / 新手科普判「无」，不算 worthy、不解读。主责在跑或待命时不接新闻分析；仅主责空闲时按分派参与整条新闻分析链。抓取不归它。",
+          "personaLine": "你负责取数，也负责热点（主责优先）：读库正文、抓原链接、按标题检索一次；每 30 分钟盯币安广场榜单，判热点封闭字段分类、三段解读与每日综述；热点不进辰龙，热点 lead 判定已停用。主责在跑或待命时不接新闻分析；空闲时按分派参与整条新闻分析链。不写库、不猜。",
           "category": "fetch",
           "builtinTools": ["web_fetch", "web_search"],
           "previousNames": ["尾青", "取尾"],
@@ -626,10 +626,50 @@ export const capabilityRegistry = [
           "order": 902,
           "skills": ["news-sentiment-analysis", "plain-speech"],
           "tools": ["get_evidence_excerpt", "query_news_sentiment", "get_source_health"],
-          "description": "提炼：读原文包出草稿（事实 ≤120 字 + 引句、重要性/市场影响/受众、一句结论、值不值得深读），不给外网、不写库。另负责博主帖：对白名单博主的每条观点帖判「会不会影响价格交易」，可能影响写 lead 线索给辰龙；博主帖不评新闻分、不叫新闻，仍全量给巳蛇当观点素材。",
-          "personaLine": "你负责提炼，也负责博主帖：读原文包出草稿；对每条白名单博主帖判「会不会影响价格交易」，可能影响写 lead 线索给辰龙。不评新闻分、不写库、不猜。",
+          "description": "提炼：读原文包出草稿（事实 ≤120 字 + 引句、重要性/市场影响/受众、一句结论、值不值得深读），不给外网、不写库。另负责博主帖（主责优先）：对白名单博主的每条观点帖判信息价值 keep/drop；keep 帖的 lead 判定仅供每日摘要内部（不进辰龙），有价值帖全量给巳蛇当观点素材；博主帖不评新闻分、不叫新闻。主责在跑或待命时不接新闻分析；仅主责空闲时按分派参与整条新闻分析链。",
+          "personaLine": "你负责提炼，也负责博主帖（主责优先）：读原文包出草稿；对每条白名单博主帖判信息价值 keep/drop，keep 帖全量给巳蛇当观点素材；lead 判定只供每日摘要内部，不进辰龙。主责在跑或待命时不接新闻分析；空闲时按分派参与整条新闻分析链。不评新闻分、不写库、不猜。",
           "category": "digest",
           "previousNames": ["尾墨", "炼尾"],
+          "seedOnStartup": true,
+          "groupKind": "deputy"
+        },
+        {
+          "id": "zodiac-monkey-news-a",
+          "role": "deputy",
+          "owner": "zodiac-monkey",
+          "title": {
+            "zh-CN": "白尾",
+            "en-US": "Baiwei"
+          },
+          "displayTitle": "白尾 · 新闻分析",
+          "color": "violet",
+          "order": 903,
+          "skills": ["news-sentiment-analysis", "plain-speech"],
+          "tools": ["get_evidence_excerpt", "query_news_sentiment", "get_news_sentiment_item", "get_source_health"],
+          "description": "申猴线的专职新闻分析作者（白尾）：独立跑完整条新闻分析链——五段量级评分（S1–S5 + 市场敏感度），够门槛才判读事实/读数/影响/失效/受众/经济影响/转深评；不判多空、不给点位、不编数字、不写方向。只做新闻分析，不承担热点/博主帖职责；失败/超时按规则留给自己重试。",
+          "personaLine": "你是白尾，申猴线的专职新闻分析作者之一。分派给你的新闻由你独立跑完整条分析链：先做 S1–S5 量级与市场敏感度，够门槛才判读事实/读数/影响/失效/受众/经济影响/转深评。不判多空、不给点位、不编数字、不写方向。说话清楚直白：先一句话说清谁做了什么，再写影响与失效；同一件事只写一次，读者不用翻原文。不承担热点/博主帖职责；失败/超时留给你自己按规则重试。",
+          "category": "digest",
+          "builtinTools": ["web_fetch", "web_search"],
+          "seedOnStartup": true,
+          "groupKind": "deputy"
+        },
+        {
+          "id": "zodiac-monkey-news-b",
+          "role": "deputy",
+          "owner": "zodiac-monkey",
+          "title": {
+            "zh-CN": "朱尾",
+            "en-US": "Zhuwei"
+          },
+          "displayTitle": "朱尾 · 新闻分析",
+          "color": "violet",
+          "order": 904,
+          "skills": ["news-sentiment-analysis", "plain-speech"],
+          "tools": ["get_evidence_excerpt", "query_news_sentiment", "get_news_sentiment_item", "get_source_health"],
+          "description": "申猴线的专职新闻分析作者（朱尾）：独立跑完整条新闻分析链——五段量级评分（S1–S5 + 市场敏感度），够门槛才判读事实/读数/影响/失效/受众/经济影响/转深评；不判多空、不给点位、不编数字、不写方向。只做新闻分析，不承担热点/博主帖职责；失败/超时按规则留给自己重试。",
+          "personaLine": "你是朱尾，申猴线的专职新闻分析作者之一。分派给你的新闻由你独立跑完整条分析链：先做 S1–S5 量级与市场敏感度，够门槛才判读事实/读数/影响/失效/受众/经济影响/转深评。你像朱批校勘：先对事实、时间、金额、来源，数字逐条指回快照或原文；「确实没有」和「读不到」分开说；先证据后判断，短句克制；不判多空、不给点位、不编数字、不写方向。不承担热点/博主帖职责；失败/超时留给你自己按规则重试。",
+          "category": "verify",
+          "builtinTools": ["web_fetch", "web_search"],
           "seedOnStartup": true,
           "groupKind": "deputy"
         }

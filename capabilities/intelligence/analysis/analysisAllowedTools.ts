@@ -2,6 +2,7 @@ import { platformWebSearchSessionToolName } from '@platform/ai/web-search/platfo
 import { webSearchToolNames } from '@platform/ai/web-search/tools/webSearchToolNames'
 import { intelligenceAgentRoles } from '../agents/roles'
 import { newsVerificationToolNames } from './newsInterpretationTools'
+import { newsAnalysisAuthorOfZodiacKey } from './newsAnalysisAuthors'
 
 /**
  * 哪条分析档可以联网（Chief 2026-12-07 拍板：走仓内端口契约，不去配仓外 bot profile）。
@@ -40,7 +41,9 @@ export function newsSentimentAllowedToolsOfRole(): readonly string[] {
 /** 这一档该给哪些工具：只有宏观那档与舆情给联网，其余返回 undefined（＝沿用 bot 自己那套，行为不变）。 */
 export function analysisAllowedToolsFor(zodiacKey: string | undefined): readonly string[] | undefined {
   if (zodiacKey === 'macro-calendar') return MACRO_ANALYSIS_ALLOWED_TOOLS
-  // 申猴：允许它自己查（核实读数）。给的是**只读**子集，写工具一律不进。
-  if (zodiacKey === 'news-sentiment') return newsSentimentAllowedToolsOfRole()
+  // 新闻分析作者池（申猴旧档 + 白尾/朱尾/青尾/墨尾）：同一份只读工具子集 + web_fetch/web_search。
+  if (zodiacKey === 'news-sentiment' || newsAnalysisAuthorOfZodiacKey(zodiacKey) !== undefined) {
+    return newsSentimentAllowedToolsOfRole()
+  }
   return undefined
 }

@@ -12,9 +12,9 @@ import type {
   AnalysisValidationVerdict
 } from '@platform/ai/analysis-run/contracts/hooks'
 
-import { INTELLIGENCE_MONKEY_AGENT_ID } from '../agents/roles'
 import type { NewsLanguage } from '../contracts/newsLanguage'
 import { intelligenceAnalysisVocabulary } from './analysisVocabulary'
+import { newsAnalysisSigningAuthor } from './newsAnalysisAuthors'
 import { NEWS_ANALYSIS_PROMPT_VERSION, NEWS_ANALYSIS_SKILL_VERSION } from './newsAnalysisLine'
 import {
   newsOutputContractExtension,
@@ -76,11 +76,14 @@ function sliceSection(): string {
   ].join('\n')
 }
 
-function profileSection(): string {
+function profileSection(author: Readonly<{
+  agentId: string
+  roleTitle: Readonly<{ 'zh-CN': string; 'en-US': string }>
+}>): string {
   return [
     `档位：${INTELLIGENCE_NEWS_PROFILE_ID}（单条新闻解读）`,
     `提示词版本：${NEWS_ANALYSIS_PROMPT_VERSION}；技能版本：${NEWS_ANALYSIS_SKILL_VERSION}`,
-    `署名角色：${INTELLIGENCE_MONKEY_AGENT_ID}（申猴 · 情报黑市）`,
+    `署名角色：${author.agentId}（${author.roleTitle['zh-CN']}）`,
     '生产路径是逐问纯文本解读（发生了什么 / 影响哪个市场 / 哪几条读数印证或否证 / 何时失效 / 谁最关心 / 经济影响 / 是否转深评）；结构化回放走同一份输出契约。'
   ].join('\n')
 }
@@ -92,6 +95,8 @@ function profileSection(): string {
  * `outputContract`（只交新闻领域扩展；字段结构示例在 sections 的 `output` 段）。
  */
 export async function buildNewsSentimentPrompt(input: AnalysisRunContext): Promise<AnalysisPromptSpec> {
+  const author = newsAnalysisSigningAuthor(input.run)
+  if (author === undefined) throw new Error('analysis-author-not-registered')
   const language: NewsLanguage = (await input.getLanguage?.()) ?? 'zh-CN'
   const profileGuide = analysisProfileTexts['07-news-sentiment.md']
   if (profileGuide === undefined || profileGuide.trim().length === 0) {
@@ -105,7 +110,7 @@ export async function buildNewsSentimentPrompt(input: AnalysisRunContext): Promi
     systemRules: Object.freeze([...newsSentimentDomainRules(language)]),
     sections: Object.freeze([
       Object.freeze({ id: 'guide', text: profileGuide }),
-      Object.freeze({ id: 'profile', text: profileSection() }),
+      Object.freeze({ id: 'profile', text: profileSection(author) }),
       Object.freeze({ id: 'output', text: newsOutputShapeSection() }),
       Object.freeze({ id: 'slices', text: sliceSection() })
     ]),

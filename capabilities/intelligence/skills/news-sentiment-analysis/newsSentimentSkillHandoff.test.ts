@@ -15,7 +15,7 @@ const SKILL = readFileSync(
 
 describe('申猴技能文档 · 三块数据与交接', () => {
   it('covers news, hot topics and blogger posts with one trade-impact question', () => {
-    expect(SKILL).toContain('金融快讯编辑')
+    expect(SKILL).toContain('值班编辑')
     expect(SKILL).toContain('新闻（重点舆情）')
     expect(SKILL).toContain('热点追踪')
     expect(SKILL).toContain('博主帖')
