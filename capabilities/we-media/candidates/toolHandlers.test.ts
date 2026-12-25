@@ -9,6 +9,7 @@ import { createCandidateToolPort, setCandidateToolPort } from './candidateToolPo
 import {
   handleDecidePostCandidate,
   handleGetPostCandidate,
+  handleListPostCandidateContext,
   handleReadPostCandidate,
   handleRetryPostCandidate,
   handleSubmitPostCandidate,
@@ -94,6 +95,51 @@ describe('S3 agent 工具 handler（submit/get/read/decide/retry）', () => {
     expect(read).toMatchObject({ ok: true, candidate: { id: submitted.candidateId, text: '观点原句', title: '链接标题', url: 'https://example.com/post', sourceLabel: '原站点', userRequest: '用户原话' }, read: { text: 'available', link: { state: 'unavailable', reason: 'link-read-not-wired' }, image: { state: 'none' } } })
     expect(JSON.stringify(read)).not.toContain('base64')
     await expect(handleReadPostCandidate({ candidateId: 'missing', gateSessionId: 'sess-read' })).resolves.toEqual({ ok: false, reason: 'not-found' })
+  })
+
+  it('P1 初读合并：read_post_candidate 返回 context（池/在编/已发同题线索 + hotTopics），与 list_post_candidate_context 同源同形；旧 list 工具仍兼容', async () => {
+    const { database, store } = seeded()
+    const other = await handleSubmitPostCandidate({
+      pool: 'material', contentKind: 'text', text: '池内同题素材', submittedBy: 'intelligence'
+    }) as { candidateId: string }
+    claim(database, other.candidateId, 'sess-p1-other')
+    await expect(handleDecidePostCandidate({
+      candidateId: other.candidateId, gateSessionId: 'sess-p1-other', outcome: 'accept', canWrite: 'writable',
+      validityKind: 'none', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }
+    })).resolves.toMatchObject({ ok: true, status: 'pooled' })
+    store.createPost({ id: 'post-p1-published', originKind: 'reader', state: 'published', now: NOW - 1_000 })
+    store.appendVersion({
+      postId: 'post-p1-published', version: 1, title: '已发同题帖', bodyJson: '[]', bodyText: '已发正文',
+      contentHash: 'h-p1', origin: 'writer', editor: 'writer', now: NOW - 1_000
+    })
+    const target = await handleSubmitPostCandidate({
+      pool: 'material', contentKind: 'text', text: 'P1 初读候选正文', submittedBy: 'intelligence'
+    }) as { candidateId: string }
+    claim(database, target.candidateId, 'sess-p1')
+    registerPostCandidateSourceReadPort({
+      readWorthyTopics: async () => ({ state: 'empty', cause: 'no-worthy' }),
+      readBloggerPosts: async () => ({ state: 'empty', cause: 'no-posts' }),
+      readNewsMaterials: async () => ({ state: 'empty', cause: 'no-judged' }),
+      readHotTopicBoard: async () => ({
+        state: 'available', capturedAt: '2026-12-25T00:00:00.000Z', stale: false,
+        items: [{ slug: 'slug-p1', topicTag: '#p1', topicUrl: 'https://x/p1', rank: 1 }]
+      })
+    } as never)
+    const read = await handleReadPostCandidate({ candidateId: target.candidateId, gateSessionId: 'sess-p1' }) as {
+      ok: true; candidate: { id: string }; context: Record<string, unknown>
+    }
+    expect(read.ok).toBe(true)
+    expect(read.candidate.id).toBe(target.candidateId)
+    expect(read.context).toMatchObject({
+      ok: true, mode: 'gate', self: { id: target.candidateId },
+      hotTopics: { state: 'available', items: [{ slug: 'slug-p1' }] }
+    })
+    const sections = read.context.sections as { pool?: { items: Array<{ id: string }> }; published?: { items: Array<{ postId: string }> } }
+    expect(sections.pool?.items.map((item) => item.id)).toContain(other.candidateId)
+    expect(sections.published?.items.map((item) => item.postId)).toContain('post-p1-published')
+    // 旧 list 工具仍兼容，且与 read.context 同源同形
+    const list = await handleListPostCandidateContext({ candidateId: target.candidateId, gateSessionId: 'sess-p1' })
+    expect(read.context).toEqual(list)
   })
 
   it('decide_post_candidate：会话匹配、accept/reject/failed 形状与落库；署名固定 zodiac-snake；冲突返回已有状态', async () => {

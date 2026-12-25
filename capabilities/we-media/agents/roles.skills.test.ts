@@ -141,16 +141,21 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
     for (const phrase of [
       '评分表', '受众面 20', '爆点强度 20', '钱包相关 20', '时效与势能 25', '来源硬度 10', '可写度 5',
-      '≥85 首选', '70–84 能写', '55–69 备选', '<55 不建议', '最合适', 'list_post_candidate_context',
+      '≥85 首选', '70–84 能写', '55–69 备选', '<55 不建议', '最合适', 'context', 'read_post_candidate',
       'duplicateOf', 'supersedesId', '已发或在编同题不再写', 'hotTopics',
       '结构化指针只能同池', 'nextCursor', '翻页', '浏览量跃升', 'timingUntil'
     ]) expect(gate).toContain(phrase)
     expect(gate).not.toContain('讨论量')
     expect(gate).not.toContain('虚线卡留在池里')
+    expect(gate).not.toContain('list_post_candidate_context({ gateSessionId, candidateId })')
+    expect(gate).not.toContain('初评前调 `list_post_candidate_context`')
+    expect(gate).not.toContain('先调 `list_post_candidate_context')
     const gateWake = readFileSync(resolve(here, '../candidates/candidateGateJob.ts'), 'utf8')
-    expect(gateWake).toContain('list_post_candidate_context({ gateSessionId, candidateId })')
+    expect(gateWake).toContain('read_post_candidate({ gateSessionId, candidateId })')
+    expect(gateWake).toContain('context')
     expect(gateWake).toContain('hotTopics')
     expect(gateWake).toContain('timingUntil')
+    expect(gateWake).not.toContain('list_post_candidate_context')
     const write = readFileSync(resolve(here, '../store/candidateWrite.ts'), 'utf8')
     expect(write).toContain('normalizeCandidateUrl')
     expect(write).toContain('normalizeCandidateTitle')

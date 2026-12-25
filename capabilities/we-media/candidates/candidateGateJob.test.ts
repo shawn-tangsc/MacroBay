@@ -119,6 +119,25 @@ describe('S3 候选初读作业（we-media.candidate-gate）', () => {
     expect(calls[1]!.idempotencyKey).toBe(`we-media.candidate-gate:${second}:1`)
   })
 
+  it('P1 初读合并：唤醒只要求 read_post_candidate（自带 context/hotTopics）再 decide_post_candidate，不再要求 list_post_candidate_context', async () => {
+    const { store, state } = seeded()
+    submit(store, state, 'p1-wake')
+    const calls: string[] = []
+    const wake = async (input: { text: string }) => {
+      calls.push(input.text)
+      return { ok: true as const, botId: 'snake-bot', attempts: 1 }
+    }
+    await runCandidateGateJob({ log: fakeLog().log }, { port: jobPortOf(store, { count: 0 }), wake: wake as never })
+    expect(calls).toHaveLength(1)
+    const text = calls[0]!
+    expect(text).toContain('read_post_candidate({ gateSessionId, candidateId })')
+    expect(text).toContain('context')
+    expect(text).toContain('hotTopics')
+    expect(text).toContain('decide_post_candidate')
+    expect(text).not.toContain('list_post_candidate_context')
+    expect(text.indexOf('read_post_candidate')).toBeLessThan(text.indexOf('decide_post_candidate'))
+  })
+
   it('图片不可读直接 gate_failed（不叫醒），并按队列继续下一条', async () => {
     const { store, state } = seeded()
     const image = submit(store, state, 'image', {

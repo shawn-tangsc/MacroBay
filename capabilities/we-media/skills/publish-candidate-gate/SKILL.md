@@ -9,8 +9,8 @@
 1. **只看叫醒消息里那一条**：消息里有一次性的 `gateSessionId` 和候选 `candidateId`。只处理这一条，不猜 id、不顺手判别的候选。
 2. **先读**：调 `read_post_candidate({ gateSessionId, candidateId })` 取全文、来源、提交方、图片、链接正文。
    - 图看不了、链接打不开、工具回 unavailable：**这是「判定未成」**，不是不写、不是过时、也不是通过。
-3. **看同题**：判前调 `list_post_candidate_context({ gateSessionId, candidateId })` 看池/在编/已发的同题线索（标题/来源/链接/id/状态）；同不同题由你判，代码不做关键词/相似度筛选。
-   - **翻页**：默认一页 50、上限 100；返回 `nextCursor` 就带同一 `section` + `cursor` 继续翻，直到没有下一页（至少把 `pool` 内可能同题的候选翻完），不能只看第一页。
+3. **看同题**：直接看 `read_post_candidate` 返回的 `context`——池/在编/已发的同题线索 `sections`（标题/来源/链接/id/状态）与顶层 `hotTopics` 当前热点榜/势能；与旧 `list_post_candidate_context` 同源同形，但初读链只调 `read_post_candidate` → `decide_post_candidate` 两个工具，不再调旧工具；同不同题由你判，代码不做关键词/相似度筛选。
+   - **翻页**：`context` 与旧工具同形，默认每区一页 50、上限 100；旧 `list_post_candidate_context` 在返回 `nextCursor` 时才带同一 `section` + `cursor` 继续翻页（该工具只兼容保留，初读链不再调用）；`pool` 当前最多 30 条，默认一页已覆盖，至少把 `pool` 内可能同题的候选看完。
 4. **再判**：调 `decide_post_candidate({ gateSessionId, candidateId, outcome, canWrite, validityKind?, validityHours?, validUntil?, reason, score, timingUntil?, timelinessKind?, timelinessAnchorAt?, duplicateOf?, supersedesId? })`。
    - 通过：`outcome:'accept'`、`canWrite:'writable'`，并给出有效期与理由；
    - 不写：`outcome:'reject'`、`canWrite:'unwritable'`、`validityKind:'none'`，理由必填（不进候选池列表、不能被挑，后台记录与理由仍可查）；
@@ -50,12 +50,12 @@
 
 **时效与势能打分先看已过多久（2026-12-25 用户指着 21 小时前的 CoinDesk 日线稿还拿 77 分）**：打分前先看来源发布时间/事件时间距今多久、读数是否每天在动。**发布已接近或超过有效期终点、或日线/盘中行情读数过了一天已经变的旧文，时效与势能给 0 或 1，不给 2/3**；「未来几天」只给仍有明确未来时点/催化、且读数仍有效的。别只看有效期还剩多少就给 2 档。
 
-**热点与势能口径**：热点 worthy＝热度已被证明，爆点/受众档位相同时可优先，受众面可按当前 `discussingCount` 给分，但仍须说得出爆点理由；初评可给热点更短有效期；已过时/掉榜/冷却/已热透/满屏无新增量 → 不收或给低分。**热点候选须有数据证明（来源链接+原文/可核数据），证明由申猴线补证提供；无证明不入池、不生成**（2026-12-26 用户口径）。**也要预判成长快的热点**：还没热但明显上升（新进榜/浏览量跃升/排名快速上升/有临近催化）可给「时效与势能」3 档，但**须有依据**（申猴巡榜变化信号或明确日程/催化；查不到日程就如实写缺，不凭感觉编）。初评前调 `list_post_candidate_context` 看顶层 `hotTopics` 当前热度与势能信号；读不到/榜过期不推断不热、不编。
+**热点与势能口径**：热点 worthy＝热度已被证明，爆点/受众档位相同时可优先，受众面可按当前 `discussingCount` 给分，但仍须说得出爆点理由；初评可给热点更短有效期；已过时/掉榜/冷却/已热透/满屏无新增量 → 不收或给低分。**热点候选须有数据证明（来源链接+原文/可核数据），证明由申猴线补证提供；无证明不入池、不生成**（2026-12-26 用户口径）。**也要预判成长快的热点**：还没热但明显上升（新进榜/浏览量跃升/排名快速上升/有临近催化）可给「时效与势能」3 档，但**须有依据**（申猴巡榜变化信号或明确日程/催化；查不到日程就如实写缺，不凭感觉编）。初评前看 `read_post_candidate` 返回的 `context.hotTopics` 当前热度与势能信号；读不到/榜过期不推断不热、不编。
 
 ## 同题三层（初评先看同题，再决定收不收）
 
 1. **代码只挡可核对同条**：同源幂等（`news:<itemId>`、`x-post:<id>`、`hot-topic:<slug>`）与规范化 URL/标题相同的由写口直接返回原候选；同 `eventKey` 只是线索，**不作硬去重键**。
-2. **初评判断**（先调 `list_post_candidate_context({ gateSessionId, candidateId })` 看池/在编/已发 + 顶层 `hotTopics` 当前榜与势能）：
+2. **初评判断**（看 `read_post_candidate` 返回的 `context.sections` 池/在编/已发 + `context.hotTopics` 当前榜与势能）：
    - 同一事实重复（换来源、转述、信息更弱）→ `outcome:'reject'` + `duplicateOf:<原候选 id>`，理由写「同题重复于 <原候选>」；
    - 同一事件有新进展（新数字/时点/动作）→ `outcome:'accept'` + `supersedesId:<旧候选 id>`，旧候选同事务标被替换/作废、离开池（记录不删）；
    - **结构化指针只能同池**：`duplicateOf` / `supersedesId` 指向的候选必须与当前候选同一池（素材对素材、观点对观点）；另一池的同题只能写进 `reason`，不能填成指针或替换对象（会被拒）。

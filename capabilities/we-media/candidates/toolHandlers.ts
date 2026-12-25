@@ -172,7 +172,8 @@ export async function handleReadPostCandidate(raw: unknown): Promise<unknown> {
   if (sessionId === undefined) return toolShapeError('gateSessionId')
   const port = currentCandidateToolPort()
   if (port === undefined) return Object.freeze({ ok: false, reason: 'candidates-not-wired' })
-  const candidate = port.candidateDetail(candidateId, readContextOf(await readHotBoardForCandidates()))
+  const hotBoard = await readHotBoardForCandidates()
+  const candidate = port.candidateDetail(candidateId, readContextOf(hotBoard))
   if (candidate === null) return Object.freeze({ ok: false, reason: 'not-found' })
   const gate = port.gateStateOf(candidateId)
   if (gate === undefined) return Object.freeze({ ok: false, reason: 'not-found' })
@@ -182,6 +183,10 @@ export async function handleReadPostCandidate(raw: unknown): Promise<unknown> {
   if (gate.gateSessionId !== sessionId) {
     return Object.freeze({ ok: false, reason: 'session-mismatch', currentStatus: gate.status })
   }
+  // §9.36 P1 初读合并：read 直接返回同题上下文 + 当前热点榜（与 list_post_candidate_context 同源同形）。
+  const contextInput: CandidateContextInput = Object.freeze({ gateSessionId: sessionId, candidateId })
+  const contextResult = port.candidateContext(contextInput, readContextOf(hotBoard))
+  const context = contextResult.ok ? Object.freeze({ ...contextResult, hotTopics: hotBoard }) : contextResult
   const media = currentCandidateMediaPort()
   let image: Record<string, unknown>
   let imageBlock: Readonly<{ data: string; mimeType: string }> | undefined
@@ -259,7 +264,8 @@ export async function handleReadPostCandidate(raw: unknown): Promise<unknown> {
       ...(candidate.validUntil === undefined ? {} : { validUntil: candidate.validUntil }),
       ...(candidate.judgedAt === undefined ? {} : { judgedAt: candidate.judgedAt })
     },
-    read: { text: candidate.text.trim() !== '' ? 'available' : 'empty', image, link }
+    read: { text: candidate.text.trim() !== '' ? 'available' : 'empty', image, link },
+    context
   })
   if (imageBlock === undefined) return envelope
   return {
