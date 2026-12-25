@@ -5,7 +5,6 @@
  * 交接对象**不写 @**：宿主会按文本里的 @ 立即唤醒被点到的人；顺序由运行时步骤表定。
  * 写手固定一只（2026-12-14：观点评论由墨鳞写），开场里直接写它的名字。
  */
-import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 import { eventTimeOf, type PostGenerationSeedCandidate } from '@platform/ai/agent/capabilities/postGeneration'
 import type { PostGenerationJudgement } from '@capabilities/we-media'
 import type { PostGenerationMaterial } from '@capabilities/we-media'
@@ -79,20 +78,10 @@ export function goalOf(
     `原文/读数：本单原文、引文与读数由 ${canglin} 在【素材单】一棒一次取齐，写进素材单的 sourcePack（同 ref 只取一次、不重试；取不到/超时/过期写 status 与固定 reason）；其它棒只以这份 sourcePack 为准，不再调取数工具、不重试、不另找来源；缺的照 status/reason 写缺口。旧单没有 sourcePack 时照旧用开场素材、素材单与申猴判读。`,
     postgenRulesReadLineOf(),
     postgenToolUseLineOf(),
-    // 建群只拉两只（用户 2026-12-14）：写手与苍鳞由此刻的巳蛇通知小道童一卦加进来，运行时不自作主张。
-    `初判交上去之后，${snake} 用 delegate_work 通知 ${CHIEF_NAME}：把 ${canglin} 与 ${writerName} 拉进本群（它调 add_group_members，按完整显示名）。`,
-    // 2026-12-15 真机：写手交完「三候选」就在群里说「做完了」，之后没有人被叫醒，链子停在那一棒。
-    // 派活规则按 12-14 16:03 真机定（被派的人回叫上游会被工具拒「正在等你的结果」）：**只有发起者派**。
-    `**派活只由本链的发起者做，本链发起者就是 ${snake}**：` +
-      `被派来干活的人（${canglin}、${writerName}）交完自己这一棒就**停**，回执会自动回到派它的人手上；` +
-      `**不许自己往下派**（越级派会被工具拒绝，链子就断在一句「做完了」）。`,
-    `**发起者收到回执后再派下一棒**：${snake} 用 delegate_work 填下一位的完整名（只 @ 不算，@ 叫不醒人），` +
-      `并在消息里写清「已交：<交了什么>，请 <下一位完整名> <要什么>」。`,
-    `顺序（派一次、交一次，别跳）：` +
-      `${snake} 派 ${canglin} 素材单 → ${canglin} 停 → ${snake} 派 ${writerName} 三候选 → ${writerName} 停 → ` +
-      `${snake} 选观点 → ${snake} 派 ${writerName} 开工卡＋逻辑大纲 → ${writerName} 停 → ` +
-      `${snake} 派 ${writerName} 正文 → ${writerName} 停 → ${snake} 派 ${writerName} 标题 → ${writerName} 停 → ${snake} 终审 → ` +
-      `${snake} 调 report_finished 报成功（成稿，待用户点发送；不调 publish_channel_post；终审不过/失败照旧报告）。`,
+    `本单建群时 ${canglin} 与 ${writerName} 已由平台拉齐；小道童一卦不参与本单 9 棒（只在平台升级/收口时按平台路径出现），不要通知它拉人、不要找它传话。`,
+    `**9 棒全部由平台按步骤表叫醒**：每一棒用 \`submit_delivery\` 交完自己这一棒就停；不要自己 \`@\` 下一位、不要用 \`delegate_work\` 派下一棒。下一棒由平台换干净段并发送本棒交接包后叫醒（交完停，下一棒由平台叫醒）。`,
+    `平台会在下一棒叫醒消息里给本棒规则文件路径与交接包（初判结论、素材/原文包、已判步骤结果等）；只读本棒规则一次，不重读旧群消息/旧工具返回，交接包已给的不再调工具取。`,
+    `顺序（平台按步骤表叫醒，别跳）：初判 → 素材单 → 三候选 → 选观点 → 开工卡＋逻辑大纲 → 正文 → 标题 → 终审；终审由 ${snake} 调 report_finished 报成功（成稿，待用户点发送；不调 publish_channel_post；终审不过/失败照旧报告）。`,
     `按步骤来：${snake} 先判能不能出帖（能 / 不能 + 一句为什么；能就写清这篇要让读者带走什么：判断是什么、落到读者要不要动钱，不能就写「不写：<原因>」）；` +
       `能就交给 ${canglin} 照初判点的那几方面交素材单（事实句／原文引句／读数明细／来源与链接／发布时间／传导／失效条件；缺的写「缺：哪项＋为什么」，上网找的带链接与抓取时刻）；` +
       `再交给 ${writerName}（观点评论由这一只写，**同一单全程不许换人**）：出 3 个候选，${snake} 选一条；它按常驻核心的「生成前先看：什么能写、什么不能写」逐条自查后写开工卡卡面 14 项（每项一句结论，拿不到写「读不到：<原因>」；含痛点／痒点／爽点各一句）与逻辑大纲六段，再照卡与大纲写正文、正文之后交标题（成品 \`【标题】…\`）；` +

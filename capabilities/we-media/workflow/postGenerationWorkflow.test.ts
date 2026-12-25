@@ -247,8 +247,8 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(rooms.notices[0]).toContain('12 小时')
     expect(rooms.notices[0]).toContain('正文：')
     expect(rooms.notices[0]).toContain('先交 3 个候选')
-    // 平台只发一条开场，只点第一个人（巳蛇先判能不能出）。
-    expect(rooms.posts).toHaveLength(1)
+    // 开场只点第一个人（巳蛇先判能不能出）；之后 8 棒各有一条平台换段后的交接 seed。
+    expect(rooms.posts).toHaveLength(9)
     expect(rooms.posts[0]).toContain('@巳蛇 · 新闻编辑部')
 
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
@@ -310,13 +310,14 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(steps[8]!.submissions).toMatchObject([{ via: 'group' }])
     // 群里用的名字与角色表同一份（名册同步后与 agent_entities.name 一致，不许出现两套显示）。
     const roleTitles = new Set(['巳蛇 · 新闻编辑部', '苍鳞 · 素材', '墨鳞 · 观点评论'])
-    expect((parsed.members as string[]).every((name) => roleTitles.has(name) || name === '小道童一卦')).toBe(true)
-    expect(rooms.posts[0]).toContain(String((parsed.members as string[])[1]))
+    expect((parsed.members as string[]).every((name) => roleTitles.has(name))).toBe(true)
+    expect(rooms.posts[0]).toContain(String((parsed.members as string[])[0]))
     // 上送的是**宿主自己的 bot id**（2026-12-14 真机：上送产品 agentId 会被判「至少两个 Bot」）。
     // 产品 agentId 只用于匹配，用例里的宿主 id 是 bot-* 这套。
-    expect(rooms.createdMembers[0]).toEqual(expect.arrayContaining(['bot-chief', 'bot-snake']))
-    // 三只写手全在群里（C 方案），成员表是 5 个；交接写的是真名，不是占位。
-    expect(parsed.members).toHaveLength(2) // 建群只拉小道童一卦 + 巳蛇（写手由初判后加进来）
+    expect(rooms.createdMembers[0]).toEqual(expect.arrayContaining(['bot-snake']))
+    expect(rooms.createdMembers[0]).not.toContain('bot-chief')
+    // 建群时平台直接拉齐 9 棒流程成员（巳蛇 + 苍鳞 + 墨鳞）；小道童不参与 9 棒。
+    expect(parsed.members).toHaveLength(3)
     expect(String(parsed.handover)).toContain('→')
     // 标题由写手在正文那一步单独给：独立字段，不从正文第一行切。
     expect((parsed.post as Record<string, string>).title).toBe('算力新高不是利好，是成本线在抬')
@@ -343,7 +344,7 @@ describe('生成帖子：新线走群任务运行时', () => {
       title: material.title, body: material.body, source: 'quoted', seedCandidates
     })
     expect(result.ok, result.detail).toBe(true)
-    expect(rooms.posts).toHaveLength(1)
+    expect(rooms.posts).toHaveLength(9)
     expect(rooms.posts[0]).toContain('本单从候选池挑出')
     expect(rooms.posts[0]).toContain('主素材原文')
     expect(rooms.posts[0]).toContain('用户原话：别写太猛')
@@ -1138,7 +1139,7 @@ describe('§9.27 最近已发跨篇上下文注入', () => {
     expect(rooms.posts[0]).toContain('1. 标题：旧标题 ｜首句：旧首句。 ｜末句：旧末句。 ｜表情：😅 ｜正文摘录：旧摘录')
     expect(rooms.posts[0]).toContain('别复用同一种固定感叹开头、金句/对仗结尾、同一个口头禅、同位置每篇挂表情')
     expect(rooms.posts[0].indexOf('【最近已发')).toBeGreaterThan(rooms.posts[0].indexOf('申猴判读'))
-    expect(rooms.posts[0].indexOf('【最近已发')).toBeLessThan(rooms.posts[0].indexOf('派活只由本链的发起者做'))
+    expect(rooms.posts[0].indexOf('【最近已发')).toBeLessThan(rooms.posts[0].indexOf('本单规则读法'))
   })
 
   it('recentPublished 读取抛错 → 只 warn、整块不出现、照常建群完成', async () => {
@@ -1340,7 +1341,7 @@ describe('引用原文与读者原话分开传/分开存（2026-12-14 用户「�
 /**
  * 祖师爷不进生成群（用户 2026-12-15：「明明群就在边上」核出的边界）。
  *
- * 建群成员 = 业务角色 + 监工小道童一卦；祖师爷不在成员表里——它那边「群聊列表是空的」属正常。
+ * 建群成员 = 9 棒流程角色（巳蛇 + 苍鳞 + 墨鳞；不含监工小道童）；祖师爷不在成员表里——它那边「群聊列表是空的」属正常。
  * 它能认这一单的路只有票据/记录，所以「按记录找单」必须独立于「它是否在群里」。
  */
 describe('祖师爷不进生成群（查找走记录，不靠进群）', () => {

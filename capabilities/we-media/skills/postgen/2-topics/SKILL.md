@@ -5,6 +5,7 @@
 常驻核心：`capabilities/we-media/skills/postgen/postgen-writer-core.md`（整单只读一次）。
 
 本棒只读本棒规则与常驻核心；交接包/原文包/sourcePack 已给的不再调工具重取，同轮独立只读一次并行发出，每棒只调一次 submit_delivery。
+交完停，下一棒由平台叫醒；不要用 `delegate_work` 派下一棒、不要 `@` 下一位。
 
 ### 观点评论：一只写手、六段骨架（2026-12-14 用户定，取代旧的三套版面）
 

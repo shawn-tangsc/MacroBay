@@ -86,7 +86,7 @@ function writerCore(src: SourceReader): string {
     '- 每棒先调一次 `submit_delivery`：`order` 可不填（工具会回本单单号），`room` 写本群名原样，`step` 用本棒标记，`content` 只放本棒交付物（逐字、不摘要、不改写、不截断），结构化字段放 `fields`。只发一句「做完了」不算交；工具回 `ok` 才算交上；每棒只调一次 `submit_delivery`。',
     '- 交付物和交付话术分开：`content` 不夹首行标记 `【…】`、不夹「已交：…」、不夹改稿说明/小标题；群里那条带首行标记的消息另写。',
     '- 正文那一棒：`fields.正文` 放整篇干净正文（逐字），`fields.回执` 可选；回执六项（① 爆点 ② 判断 ③ 依据 ④ 反证 ⑤ 失效条件 ⑥ 身份）放 `fields.回执`，不进正文，缺任一项会被退。',
-    '- 交完自己这一棒就停；下一棒怎么叫按开场/当前流程，不自己另起结构、不改观点方向、不补判断。',
+    '- 交完停，下一棒由平台换干净段并发送本棒交接包后叫醒；不要用 delegate_work 派下一棒、不要 @ 下一位；不自己另起结构、不改观点方向、不补判断。',
     '',
     src.section(WRITE, '三条铁律（先读这段，它们管着后面所有规则）'),
     src.section(WRITE, '生成前先看：什么能写、什么不能写'),
@@ -117,7 +117,7 @@ function editorCore(src: SourceReader): string {
     '- 每棒先调一次 `submit_delivery`：`order` 可不填（工具会回本单单号），`room` 写本群名原样，`step` 用本棒标记，`content` 只放本棒交付物（逐字、不摘要、不改写、不截断），结构化字段放 `fields`。只发一句「做完了」不算交；工具回 `ok` 才算交上；每棒只调一次 `submit_delivery`。',
     '- 终审结论只有三个值：过 / 不过：改正文第 N 处 或 改标题 / 不发（成功收口不落成稿）；只审对错、不因风格/情绪/粗话/表情/口头禅退回，退回只点一处。',
     '- 终审判过：在群里说「本单完成：<标题>，已交稿」并调 `report_finished({ status:\'succeeded\', detail:\'成稿（待发送）：<标题>\' })` 收成稿；不要调 `publish_channel_post`；终审不过/失败照旧报 `failed`。',
-    '- 交完自己这一棒就停；下一棒怎么叫按开场/当前流程。',
+    '- 交完停，下一棒由平台换干净段并发送本棒交接包后叫醒；不要用 delegate_work 派下一棒、不要 @ 下一位。',
   ].join('\n')
   return ensureLimit(text, CORE_LIMIT, POSTGEN_EDITOR_CORE_REF)
 }
@@ -126,6 +126,32 @@ function ensureLimit(text: string, limit: number, label: string): string {
   const size = Buffer.byteLength(text, 'utf8')
   if (size > limit) throw new Error(`${label} exceeds ${String(limit)} bytes (got ${String(size)})`)
   return `${text.trim()}\n`
+}
+
+/** R2：启用平台按棒叫醒后，生成产物里的旧「交完自己 @ / delegate_work 派下一棒」文案统一改写。 */
+function rewritePlatformWakeWording(text: string): string {
+  let out = text
+  out = out.replace(
+    /3\. \*\*再在群里发那条带首行标记的消息\*\*：[\s\S]*?   - \*\*判据\*\*：[^\n]*(?:\n|$)/u,
+    '3. **再在群里发那条带首行标记的消息**：`【初判】…` 之一写在**第一行**，写清 `已交：<交了什么>`（给人看，也当凭据）；**不要在群里 `@` 下一棒**（下一棒由平台换干净段后叫醒）。\n'
+      + '4. **交完停，下一棒由平台叫醒**：调完 `submit_delivery` 并在群里发出带首行标记的交付消息后，本棒就停；平台按步骤表给下一棒换干净段并发送本棒交接包；不要用 `delegate_work` 派下一棒、不要自己 `@` 下一位。\n'
+  )
+  out = out.replace(
+    /- \*\*交完就交棒\*\*：[^\n]*(?:\n|$)/gu,
+    '- **交完停，下一棒由平台叫醒**：本棒交完就停；平台按步骤表给下一棒换干净段并发送本棒交接包，不要用 `delegate_work` 派下一棒、不要 `@` 下一位（避免双叫醒）。\n'
+  )
+  out = out.replace(/，请 <下一棒的完整名> <要什么>/gu, '')
+  out = out.replace(/，请 <下一棒完整名> <做什么>/gu, '')
+  out = out.replace(/，请 <写手完整名> 改第几处/gu, '')
+  out = out.replace(/、没叫下一棒/gu, '')
+  for (const forbidden of [
+    '交完就交棒', '调 `delegate_work` 填下一棒', '用 `delegate_work` 把下一棒',
+    '@同一个完整名', '请 <下一棒的完整名>'
+  ]) {
+    const at = out.indexOf(forbidden)
+    if (at >= 0) throw new Error(`legacy dispatch wording remained: ${forbidden} @ ${out.slice(Math.max(0, at - 80), at + 120)}`)
+  }
+  return out
 }
 
 function stepGroups(src: SourceReader, stepIndex: number): readonly Group[] {
@@ -248,6 +274,7 @@ function stepHeader(stepIndex: number): string {
     `> 本棒规则文件：\`${rule.rulesRef}\`；先 read 一次再动笔；不要在本单里用 skill 读 publish-write / publish-playbook / publish-review 全文。${core}`,
     '',
     '本棒只读本棒规则与常驻核心；交接包/原文包/sourcePack 已给的不再调工具重取，同轮独立只读一次并行发出，每棒只调一次 submit_delivery。',
+    '交完停，下一棒由平台叫醒；不要用 `delegate_work` 派下一棒、不要 `@` 下一位。',
     ''
   ].join('\n')
 }
@@ -261,7 +288,13 @@ function renderStep(stepIndex: number, groups: readonly Group[]): Readonly<Recor
   const limit = stepLimit(stepIndex)
   const rule = POSTGEN_STEP_RULES.find((entry) => entry.index === stepIndex)!
   const stepDir = rule.rulesRef.slice(0, rule.rulesRef.lastIndexOf('/'))
-  const body = groups.map((group) => group.text.trim()).join('\n\n')
+  const body = groups.map((group) => {
+    try {
+      return rewritePlatformWakeWording(group.text.trim())
+    } catch (error) {
+      throw new Error(`step ${String(stepIndex)} group ${group.label}: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }).join('\n\n')
   const single = `${header}\n${body}\n`
   if (Buffer.byteLength(single, 'utf8') <= limit) return { [rule.rulesRef]: single }
   const parts: Array<{ file: string; text: string }> = []
@@ -273,7 +306,7 @@ function renderStep(stepIndex: number, groups: readonly Group[]): Readonly<Recor
     const number = String(parts.length + 1).padStart(2, '0')
     parts.push({
       file: `${stepDir}/${number}-part.md`,
-      text: `${partHeader}${current.map((group) => group.text.trim()).join('\n\n')}\n`
+    text: `${partHeader}${current.map((group) => rewritePlatformWakeWording(group.text.trim())).join('\n\n')}\n`
     })
     current = []
     currentSize = Buffer.byteLength(partHeader, 'utf8')

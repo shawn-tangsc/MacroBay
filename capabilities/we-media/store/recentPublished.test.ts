@@ -131,8 +131,8 @@ describe('§9.27 开场「最近已发」块与注入', () => {
     expect(withPosts).toContain('1. 标题：旧标题 ｜首句：旧首句。 ｜末句：旧末句。 ｜表情：😅 ｜正文摘录：旧摘录')
     expect(withPosts).toContain('2. 标题：第二篇 ｜表情：无')
     expect(withPosts).toContain('别复用同一种固定感叹开头、金句/对仗结尾、同一个口头禅、同位置每篇挂表情')
-    // 在判读之后、派活说明之前。
+    // 在判读之后、平台叫醒/规则读法说明之前。
     expect(withPosts.indexOf('【最近已发')).toBeGreaterThan(withPosts.indexOf('判读'))
-    expect(withPosts.indexOf('【最近已发')).toBeLessThan(withPosts.indexOf('派活只由本链的发起者做'))
+    expect(withPosts.indexOf('【最近已发')).toBeLessThan(withPosts.indexOf('本单规则读法'))
   })
 })

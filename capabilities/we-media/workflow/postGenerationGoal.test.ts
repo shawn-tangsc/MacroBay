@@ -3,10 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { goalOf } from '@capabilities/we-media'
 
 /**
- * 群开场词里必须写清「每一棒交完自己叫下一棒」（2026-12-15 真机）。
- *
- * 病根：写手交完「三候选」就在群里说「墨鳞 · 观点评论 做完了」，后面没人被叫醒，整条链停在那一棒。
- * 运行时只认交付、不代劳叫下一棒；开场没写这一句，谁也想不到要去派。
+ * §9.38 R2/R3：开场词改为「交完停，下一棒由平台叫醒」；不再让巳蛇 delegate_work 派活/找小道童拉人。
  */
 const material = {
   itemId: 'item-binance-square-news:1',
@@ -21,26 +18,35 @@ const judgement = { state: 'unavailable' as const, source: 'get_news_material' a
 const goal = (): string => goalOf(material, { canglin: '苍鳞 · 素材', snake: '巳蛇 · 新闻编辑部', writer: '墨鳞 · 观点评论' }, judgement, undefined, '2026-12-15T00:00:00.000Z')
 
 describe('群开场词：交接必须写进任务卡', () => {
-  it('派活只由发起者做：被派的人交完就停，越级派会被拒', () => {
+  it('交完停、下一棒由平台叫醒；删掉旧 delegate_work 派下一棒与小道童拉人', () => {
     const text = goal()
-    expect(text).toContain('派活只由本链的发起者做')
-    expect(text).toContain('交完自己这一棒就**停**')
-    expect(text).toContain('不许自己往下派')
+    expect(text).toContain('9 棒全部由平台按步骤表叫醒')
+    expect(text).toContain('交完停，下一棒由平台叫醒')
+    expect(text).toContain('不要自己 `@` 下一位')
+    expect(text).toContain('不要用 `delegate_work` 派下一棒')
+    for (const old of [
+      '派活只由本链的发起者做', '发起者收到回执后再派下一棒',
+      '用 delegate_work 通知', '把 苍鳞 · 素材 与 墨鳞 · 观点评论 拉进本群'
+    ]) {
+      expect(text).not.toContain(old)
+    }
   })
 
-  it('发起者派下一棒时要说清「交给谁、要什么」，只 @ 不算', () => {
+  it('建群成员由平台拉齐；小道童不参与 9 棒，只按平台路径出现', () => {
     const text = goal()
-    expect(text).toContain('发起者收到回执后再派下一棒')
-    expect(text).toContain('delegate_work')
-    expect(text).toContain('只 @ 不算')
-    expect(text).toContain('已交：<交了什么>，请 <下一位完整名> <要什么>')
+    expect(text).toContain('已由平台拉齐')
+    expect(text).toContain('小道童一卦不参与本单 9 棒')
+    expect(text).toContain('不要通知它拉人、不要找它传话')
   })
 
-  it('顺序按「派一次、交一次」列出，关键一跳点明是巳蛇派写手', () => {
+  it('9 棒顺序仍完整列出，交接包/规则读法与并行去重口径在开场里', () => {
     const text = goal()
     for (const name of ['巳蛇 · 新闻编辑部', '苍鳞 · 素材', '墨鳞 · 观点评论']) expect(text).toContain(name)
-    // 关键一跳：三候选由巳蛇派、写手交完就停，再由巳蛇去选观点（不是写手往下派）。
-    expect(text).toContain('巳蛇 · 新闻编辑部 派 墨鳞 · 观点评论 三候选 → 墨鳞 · 观点评论 停 → 巳蛇 · 新闻编辑部 选观点')
+    expect(text).toContain('初判 → 素材单 → 三候选 → 选观点 → 开工卡＋逻辑大纲 → 正文 → 标题 → 终审')
+    expect(text).toContain('下一棒叫醒消息里给本棒规则文件路径与交接包')
+    expect(text).toContain('不要在本单里用 skill 读 publish-write / publish-playbook / publish-review 全文')
+    expect(text).toContain('同一轮把互不依赖的只读调用一次并行发出')
+    expect(text).toContain('每棒交付只调一次 submit_delivery')
   })
 
   it('时效判据要的两个时间都在（事件时间与现在）', () => {

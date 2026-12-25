@@ -71,11 +71,11 @@ import { clockLabelOf, memberNameOf, objectOfMaterial, readableFailureOf, saniti
 import { appendRunVersion, refreshTerminalTokensOf } from './postGenerationRecordWrite'
 import { readyAtFinishOf } from './postGenerationReadyAtFinish'
 import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
-import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 import { finalAfterRunOf, finishOf } from './postGenerationFinish'
 import { recordAfterRunOf } from './postGenerationAfterRun'
 import { currentStepPayloadOf } from './postGenerationCurrentStep'
 import { publishedConfirmedOf, publishedOutcomeOf, writingStartedOf } from './postGenerationPublished'
+import { postgenWakeNextStepHookOf } from './postStepHandoff'
 
 const SNAKE_ACTOR_KEY = 'zodiac-snake'
 /** 群成员：巳蛇 + 苍鳞 + 固定写手墨鳞（2026-12-14：观点评论只由这一只写，青鳞金鳞这条流不出场）。 */
@@ -156,13 +156,13 @@ export function createPostGenerationRunner(input: Readonly<{
     const writerSlot = stepActor(molin)
     /** §9.32 写手风格规则前移到生成前：每棒都提醒先看什么能写、什么不能写并自查。 */
     const writerSelfCheck = '；**按常驻核心的「生成前先看：什么能写、什么不能写」逐条自查**（风格/AI 味/模板腔/对仗/改稿腔/固定感叹/金句结尾/假想读者/粗话/表情/口头禅/情绪都在写前守；终审只审对错）'
+    const recentPosts = recentPublishedForPrompt(input.recentPublished, input.log)
     /** 任务卡本体（暂不含「交付要求」那一项，见下面 workflow 的组装）。 */
     const card: GroupTaskWorkflow = {
       workKeyPrefix: 'postgen',
         name: `巳蛇 · 生成帖子 · ${sanitizeObject(material.title)} ${clockLabelOf(nowDate())}`,
-      // 建群只拉两只（用户 2026-12-14）：小道童一卦 + 巳蛇；苍鳞与写手由巳蛇初判后通知小道童一卦加进来。
-      members: [stepActor(CHIEF_NAME), stepActor(snake)],
-      lateJoiners: [canglin, molin],
+      // R3a：建群时平台一次拉齐 9 棒流程成员；小道童不参与 9 棒，只在平台升级/收口时临时拉入。
+      members: [stepActor(snake), stepActor(canglin), stepActor(molin)],
       // 认步先认交付首行标记（路由，不是内容审查）；认不到回落 actor 顺序。
       markerStepOf,
       canReplaceStepOf: ({ spec, previous, next }) => {
@@ -174,7 +174,6 @@ export function createPostGenerationRunner(input: Readonly<{
       steps: [
         // 第 ⓪ 步（2026-12-13 用户纠正：先初判，再收集素材——否则苍鳞不知道该取什么）。
         { actor: stepActor(snake), deliverable: initialDeliverable + postgenRulesHintOf(0), minChars: 6 },
-        // 第 ① 步：照初判的指向取素材，下游都从它取。
         { actor: stepActor(canglin), deliverable: '素材单：照初判点的那几方面按《梳理素材》取数——事实句／原文引句／读数明细／来源与链接／发布时间／传导／失效条件；缺的写「缺：哪项＋为什么」，上网找的带链接与抓取时刻；`fields` 除 materialSheet 七项外必须带 `sourcePack`（v1：items[] 每项 ref/kind/title/url/publishedAt/fetchedAt/expiresAt/status/reason/content/data；同一 ref 只取一次、不重试；ok 的 content 原文全文不截断；取不到/超时/过期写 status 与固定 reason）' + postgenRulesHintOf(1), minChars: 40 },
         { actor: writerSlot, deliverable: topicDeliverable + writerSelfCheck + postgenRulesHintOf(2), minChars: 30 },
         { actor: stepActor(snake), deliverable: '选观点：选第 N 条 + 一句为什么（只选，不写开工卡）' + postgenRulesHintOf(3), minChars: 4 },
@@ -186,12 +185,12 @@ export function createPostGenerationRunner(input: Readonly<{
         },
         { actor: writerSlot, deliverable: '逻辑大纲：**先 read 本棒规则文件（含 `plain-speech` 说人话规则）**；六段各一句（① 判断 ② 数据 ③ 换算 ④ 行动 ⑤ 成本与门槛 ⑥ 情绪落点）；**第 ⑥ 段写清「站在谁的位置说＋第一句」**——来不及了型＝第一句是死线或动作，看穿了型＝第一句是反差或事实' + writerSelfCheck + postgenRulesHintOf(5), minChars: 30 },
         { actor: writerSlot, deliverable: '正文：**先 read 本棒规则文件（含 `plain-speech` 说人话规则）**；照开工卡与大纲写正文（用【正文】包住，不含标题、不留占位标题行）' + writerSelfCheck + postgenRulesHintOf(6), minChars: MIN_DRAFT_CHARS },
-        // 标题归写手；正文之后交，标题与正文一起在终审只审对错。
         { actor: writerSlot, deliverable: '标题：**先 read 本棒规则文件（含 `plain-speech` 说人话规则）**；先交 3 个候选（每个单独一行，标「候选1／候选2／候选3」，每条 ≤20 字、写清谁 + 做了什么 + 代价/冲突、给方向不把结论说死、不许问句口号；不强制情绪词/感叹）；再自选一条当本次标题，写清选了哪条、为什么；最后**另起一行写 `【标题】<最终那句>`**——这一行就是本次标题的唯一来源（必须是成品标题，不是交接/计划话、不是正文首句）' + writerSelfCheck + postgenRulesHintOf(7), minChars: 30 },
         { actor: stepActor(snake), deliverable: FINAL_REVIEW_DELIVERABLE_TEXT + postgenRulesHintOf(8), minChars: 4 }
       ],
+      wakeNextStep: postgenWakeNextStepHookOf({ material, judgement, originPool, recentPosts, now: nowDate, ...(request?.readerMessage === undefined ? {} : { readerMessage: request.readerMessage }), ...(request?.seedCandidates === undefined ? {} : { seedCandidates: request.seedCandidates }) }),
       // 卡名当标题时开场词先说一句（不改写标题）；没有说明就只给开场词。
-      goal: [materialNote === '' ? '' : `素材说明：${materialNote}`, goalOf(material, { canglin, snake, writer: molin }, judgement, request?.readerMessage, nowDate().toISOString(), request?.seedCandidates, originPool, recentPublishedForPrompt(input.recentPublished, input.log))].filter((line) => line !== '').join('\n'),
+      goal: [materialNote === '' ? '' : `素材说明：${materialNote}`, goalOf(material, { canglin, snake, writer: molin }, judgement, request?.readerMessage, nowDate().toISOString(), request?.seedCandidates, originPool, recentPosts)].filter((line) => line !== '').join('\n'),
       // 一步 3 分钟；推送由本文件跑完后自己发（运行时不再认识推送）。
       deadlineMs: input.deadlineMs ?? 180_000,
       stallMs: input.stallMs ?? 25 * 60_000, // 静默上限（2026-12-14 真机：稿写完了却被 10 分钟判超时）,

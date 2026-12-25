@@ -1,0 +1,265 @@
+/**
+ * §9.38.2 R2：按棒结构化交接包（纯函数，从本单已有结构化字段构建）。
+ *
+ * 每棒只给该棒必需字段：原文/读数完整不截断，缺项如实 null，不编；
+ * 不带整群消息数组、旧工具原始返回、非本棒原文。说明部分（不含必留原文与规则文件）≤8KB。
+ * 平台 `wakeNextStep` 只收 `{ text }`；规则路径写在 text 内，平台不解析、不另收规则字段。
+ */
+import type { GroupTaskRun, GroupTaskStep } from '@platform/ai/agent/capabilities/groupTask'
+import { eventTimeOf, type PostGenerationSeedCandidate } from '@platform/ai/agent/capabilities/postGeneration'
+
+import { sourcePackHandoffTextOf, sourcePackOfSteps } from '../contracts/postSourcePack'
+import type { PostGenerationJudgement } from './postGenerationJudgement'
+import type { PostGenerationMaterial } from './postGenerationMaterial'
+import { recentPostsBlockOf } from './postGenerationGoal'
+import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
+import { gateConclusionBlockOf, seedCandidatesBlockOf } from './postGenerationSeeds'
+import { postgenStepRuleOf, POSTGEN_NEVER_SKILL_READ } from './postgenStepRules'
+import { RECEIPT_NAMES, receiptSnapshotOfStep } from './postGenerationTraceFields'
+import type { RecentPublishedPromptPost } from '../store/recentPublished'
+
+export type PostStepHandoffContext = Readonly<{
+  material: PostGenerationMaterial
+  judgement: PostGenerationJudgement
+  originPool?: 'material' | 'view'
+  readerMessage?: string
+  seedCandidates?: readonly PostGenerationSeedCandidate[]
+  recentPosts?: readonly RecentPublishedPromptPost[]
+  nowMs?: number
+  /** 交接构建时读书：sourcePack 读取时已过 expiresAt 标 stale。 */
+  now?: () => Date
+}>
+
+export type PostStepHandoffSection = Readonly<{ key: string; text: string }>
+
+export type PostStepHandoff = Readonly<{
+  stepIndex: number
+  stepName: string
+  rulesRef: string
+  text: string
+  explanation: string
+  explanationBytes: number
+  sections: readonly PostStepHandoffSection[]
+}>
+
+const MAX_EXPLANATION_BYTES = 8192
+
+function textOrNull(value: string | undefined | null): string {
+  return value === undefined || value === null || value === '' ? 'null' : value
+}
+
+function sectionOf(key: string, title: string, body: string): PostStepHandoffSection {
+  return Object.freeze({ key, text: `【${title}】\n${body.trim() === '' ? 'null' : body}\n` })
+}
+
+function stepNamed(run: GroupTaskRun, name: string): GroupTaskStep | undefined {
+  return run.steps.find((step) => step.name === name)
+}
+
+function rawDataOf(run: GroupTaskRun, name: string): string | null {
+  const data = stepNamed(run, name)?.data
+  return typeof data === 'string' && data.trim() !== '' ? data : null
+}
+
+function materialSection(context: PostStepHandoffContext): PostStepHandoffSection {
+  const material = context.material
+  const lines = [
+    `标题：${textOrNull(material.title)}`,
+    `素材原文（逐字，必留，不截断）：\n${textOrNull(material.body)}`,
+    `链接：${textOrNull(material.url)}`,
+    `素材发布时间：${textOrNull(material.publishedAt)}`,
+    `事件发生时间：${textOrNull(eventTimeOf(material.body))}`,
+    `素材 id：${textOrNull(material.itemId)}`
+  ]
+  return sectionOf('material', '本单素材（必留原文，不截断）', lines.join('\n'))
+}
+
+function readerSection(context: PostStepHandoffContext): PostStepHandoffSection {
+  return sectionOf(
+    'reader',
+    '读者自己说的话（逐字，必留，不截断）',
+    textOrNull(context.readerMessage)
+  )
+}
+
+function seedsSection(context: PostStepHandoffContext): PostStepHandoffSection {
+  const block = seedCandidatesBlockOf(context.seedCandidates).join('\n')
+  return sectionOf('seeds', '本单候选来源与用户口头要求（原样）', block === '' ? 'null' : block)
+}
+
+function judgementSection(context: PostStepHandoffContext): PostStepHandoffSection {
+  const judgement = context.judgement
+  if (context.originPool === 'view') {
+    return sectionOf(
+      'judgement',
+      '主内容来源说明',
+      judgement.message ?? 'null'
+    )
+  }
+  if (judgement.state === 'available') {
+    return sectionOf('judgement', '申猴判读（已落库，原样，必留）', judgement.text === '' ? 'null' : judgement.text)
+  }
+  return sectionOf('judgement', '申猴判读（读不到，不许编）', judgement.message ?? 'null')
+}
+
+function gateSection(context: PostStepHandoffContext): PostStepHandoffSection {
+  const gate = gateConclusionBlockOf(context.seedCandidates).join('\n')
+  return sectionOf(
+    'gate',
+    '巳蛇初读结论（已落库，原样，不重判）',
+    gate === '' ? 'null（未走过初读 gate，本棒按规则做唯一一次完整初判）' : gate
+  )
+}
+
+function sourcePackSection(run: GroupTaskRun, context: PostStepHandoffContext): PostStepHandoffSection {
+  const pack = sourcePackOfSteps(run.steps)
+  if (pack === undefined) {
+    return sectionOf(
+      'sourcePack',
+      '本单原文/素材包（sourcePack）',
+      'null（旧单没有 sourcePack：回退开场素材、素材单与申猴判读，不重取新来源）'
+    )
+  }
+  const nowMs = context.nowMs ?? context.now?.().getTime()
+  const text = sourcePackHandoffTextOf(pack, nowMs === undefined ? {} : { nowMs })
+  return sectionOf('sourcePack', '本单原文/素材包（sourcePack，ok 原文/读数完整不截断）', text)
+}
+
+function recentSection(context: PostStepHandoffContext): PostStepHandoffSection {
+  const block = recentPostsBlockOf(context.recentPosts).join('\n')
+  return sectionOf('recent', '最近已发（只作别重复参考，必留）', block === '' ? 'null' : block)
+}
+
+function receiptSection(run: GroupTaskRun): PostStepHandoffSection {
+  const step = stepNamed(run, '正文')
+  if (step === undefined) return sectionOf('receipt', '回执六项（fields.回执）', 'null')
+  const receipt = receiptSnapshotOfStep(step)
+  if (receipt === null) return sectionOf('receipt', '回执六项（fields.回执）', 'null')
+  return sectionOf(
+    'receipt',
+    '回执六项（fields.回执，必留，不进正文）',
+    RECEIPT_NAMES.map((name) => `${name}：${receipt[name] ?? 'null'}`).join('\n')
+  )
+}
+
+function stepBodySection(run: GroupTaskRun): PostStepHandoffSection {
+  const snapshot = postSnapshotOfRunStepsOf(run.steps)
+  return sectionOf('body', '正文全文（必留，不截断）', textOrNull(snapshot.body))
+}
+
+function titleSection(run: GroupTaskRun): PostStepHandoffSection {
+  const snapshot = postSnapshotOfRunStepsOf(run.steps)
+  return sectionOf('title', '标题（成品）', textOrNull(snapshot.title))
+}
+
+function explanationFor(stepIndex: number): string {
+  const rule = postgenStepRuleOf(stepIndex)
+  if (rule === undefined) throw new Error(`postgen step rule missing: ${String(stepIndex)}`)
+  const lines = [
+    `# 上一棒交接：请处理第 ${String(stepIndex)} 棒（${rule.stepName}）`,
+    '',
+    `本棒规则文件：\`${rule.rulesRef}\`（先 read 一次再动笔；${POSTGEN_NEVER_SKILL_READ}）`,
+    ...(rule.coreRef === undefined ? [] : [`常驻核心：\`${rule.coreRef}\`（整单只读一次）。`]),
+    '本棒只处理这一棒：交接包已给的不再调工具重取，不重放旧群消息或旧工具返回；交接包里的必留原文完整不截断，缺项如实 null 不编；交完停，下一棒由平台叫醒。'
+  ]
+  if (stepIndex === 6) {
+    lines.push('回执格式：正文放 `fields.正文`（整篇干净正文，逐字）；回执六项（爆点／判断／依据／反证／失效条件／身份）放 `fields.回执`，不写进正文。')
+  }
+  if (stepIndex === 8) {
+    lines.push('本棒只审对错、不审风格/AI 味；不改稿代笔，结论只给过 / 不过 / 不发。')
+  }
+  return `${lines.join('\n')}\n`
+}
+
+function requiredSections(
+  run: GroupTaskRun,
+  context: PostStepHandoffContext,
+  stepIndex: number
+): readonly PostStepHandoffSection[] {
+  const initial = (): PostStepHandoffSection => sectionOf('initial', '初判结论（上一棒原文，必留）', rawDataOf(run, '初判') ?? 'null')
+  const materialSheet = (): PostStepHandoffSection => sectionOf('materialSheet', '素材单（上一棒原文）', rawDataOf(run, '素材单') ?? 'null')
+  const topics = (): PostStepHandoffSection => sectionOf('topics', '三候选全文（上一棒原文，必留）', rawDataOf(run, '三候选') ?? 'null')
+  const selected = (): PostStepHandoffSection => sectionOf('selected', '选观点（上一棒原文）', rawDataOf(run, '选观点') ?? 'null')
+  const prep = (): PostStepHandoffSection => sectionOf('prep', '开工卡（上一棒原文）', rawDataOf(run, '开工卡') ?? 'null')
+  const outline = (): PostStepHandoffSection => sectionOf('outline', '逻辑大纲（上一棒原文）', rawDataOf(run, '逻辑大纲') ?? 'null')
+  const body = (): PostStepHandoffSection => stepBodySection(run)
+  const title = (): PostStepHandoffSection => titleSection(run)
+  const material = (): PostStepHandoffSection => materialSection(context)
+  const reader = (): PostStepHandoffSection => readerSection(context)
+  const seeds = (): PostStepHandoffSection => seedsSection(context)
+  const judgement = (): PostStepHandoffSection => judgementSection(context)
+  const gate = (): PostStepHandoffSection => gateSection(context)
+  const sourcePack = (): PostStepHandoffSection => sourcePackSection(run, context)
+  const recent = (): PostStepHandoffSection => recentSection(context)
+  const receipt = (): PostStepHandoffSection => receiptSection(run)
+  switch (stepIndex) {
+    case 0:
+      return [material(), reader(), seeds(), judgement(), gate()]
+    case 1:
+      return [initial(), material(), reader(), seeds(), judgement(), gate()]
+    case 2:
+      return [initial(), materialSheet(), sourcePack(), material(), reader(), seeds(), judgement(), gate()]
+    case 3:
+      return [topics(), initial(), material(), reader(), seeds(), judgement(), gate(), materialSheet(), sourcePack()]
+    case 4:
+      return [selected(), materialSheet(), initial(), material(), reader(), seeds(), judgement(), gate(), sourcePack()]
+    case 5:
+      return [prep(), selected()]
+    case 6:
+      return [
+        prep(), outline(), selected(), materialSheet(), sourcePack(),
+        initial(), material(), reader(), seeds(), judgement(), gate(), recent()
+      ]
+    case 7:
+      return [body(), prep(), recent()]
+    case 8:
+      return [
+        body(), title(), materialSheet(), sourcePack(), initial(),
+        material(), reader(), seeds(), judgement(), gate(), receipt()
+      ]
+    default:
+      throw new Error(`unknown postgen step: ${String(stepIndex)}`)
+  }
+}
+
+export function postStepHandoffOf(input: Readonly<{
+  stepIndex: number
+  run: GroupTaskRun
+  context: PostStepHandoffContext
+}>): PostStepHandoff {
+  const rule = postgenStepRuleOf(input.stepIndex)
+  if (rule === undefined) throw new Error(`postgen step rule missing: ${String(input.stepIndex)}`)
+  const explanation = explanationFor(input.stepIndex)
+  const explanationBytes = Buffer.byteLength(explanation, 'utf8')
+  if (explanationBytes > MAX_EXPLANATION_BYTES) {
+    throw new Error(`post step handoff explanation exceeds 8KB: ${String(input.stepIndex)}`)
+  }
+  const sections = requiredSections(input.run, input.context, input.stepIndex)
+  const text = `${explanation}\n${sections.map((section) => section.text).join('\n')}`
+  return Object.freeze({
+    stepIndex: input.stepIndex,
+    stepName: rule.stepName,
+    rulesRef: rule.rulesRef,
+    text,
+    explanation,
+    explanationBytes,
+    sections: Object.freeze(sections)
+  })
+}
+
+/** 平台 `wakeNextStep` 只收 `{ text }`；规则路径已写在 text 内。 */
+export function postStepWakeOf(input: Readonly<{
+  stepIndex: number
+  run: GroupTaskRun
+  context: PostStepHandoffContext
+}>): Readonly<{ text: string }> | undefined {
+  if (!Number.isInteger(input.stepIndex) || input.stepIndex < 0 || input.stepIndex > 8) return undefined
+  const handoff = postStepHandoffOf(input)
+  return Object.freeze({ text: handoff.text })
+}
+
+export function postgenWakeNextStepHookOf(
+  context: PostStepHandoffContext
+): (input: Readonly<{ stepIndex: number; run: GroupTaskRun }>) => Readonly<{ text: string }> | undefined {
+  return (input) => postStepWakeOf({ stepIndex: input.stepIndex, run: input.run, context })
+}

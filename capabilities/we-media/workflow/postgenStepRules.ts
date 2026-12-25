@@ -77,7 +77,7 @@ export function postgenRulesHintOf(stepIndex: number): string {
   const rule = postgenStepRuleOf(stepIndex)
   if (rule === undefined) throw new Error(`postgen step rule missing: ${String(stepIndex)}`)
   const core = rule.coreRef === undefined ? '' : `；常驻核心 \`${rule.coreRef}\` 整单只读一次`
-  return `；**本棒规则文件：\`${rule.rulesRef}\`（先 read 一次再动笔${core}；${POSTGEN_NEVER_SKILL_READ}）**`
+  return `；**本棒规则文件：\`${rule.rulesRef}\`（先 read 一次再动笔${core}；${POSTGEN_NEVER_SKILL_READ}）；交完停，下一棒由平台叫醒**`
 }
 
 /** 开场词里只写一次：规则读法 + 常驻核心。 */
