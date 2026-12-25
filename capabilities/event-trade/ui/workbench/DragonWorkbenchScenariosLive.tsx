@@ -10,6 +10,7 @@ import type { TradeCondition } from '../../contracts/tradeCondition'
 import { actionVerb, allocationLabel, policyOutcomeLabel, stopSummary } from '../format/eventTradePresentation'
 import { eventTradeClient } from '../read/eventTradeClient'
 import { useMacroReleaseWindow, useNextKnownRelease } from './useMacroReleaseWindow'
+import { DragonWorkbenchEmpty } from './DragonWorkbenchEmpty'
 
 function eventTimeMs(row: MacroReleaseRow): number {
   if (row.scheduledAt !== undefined) {
@@ -191,6 +192,7 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
           <button className="go" type="button" onClick={reload}>再试一次</button>
         </p>
       ) : null}
+      {plans !== undefined && visibleEvents.length === 0 ? <DragonWorkbenchEmpty message="现在没有可展示的预案" /> : null}
       {visibleEvents.length > 0 ? (
         <>
           <div aria-label="接下来事件" className="scen-rail" role="tablist">

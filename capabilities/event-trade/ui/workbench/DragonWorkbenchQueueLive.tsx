@@ -9,6 +9,7 @@ import type { MacroReleaseRow } from '@capabilities/event-watch/browser'
 import type { EventWorkRecord, MonkeyHandoffQueuesView } from '../../contracts/monkeyHandoff'
 import { eventTradeClient } from '../read/eventTradeClient'
 import { useMacroReleaseWindow } from './useMacroReleaseWindow'
+import { DragonWorkbenchEmpty } from './DragonWorkbenchEmpty'
 import monkeyHeadUrl from './assets/monkey-head.png'
 import oxHeadUrl from './assets/ox-head.png'
 
@@ -180,6 +181,7 @@ export function DragonWorkbenchQueueLive(): ReactElement {
             {view.state === 'unavailable' ? (
               <p className="q-sub">日程事件拿不到（{view.failureCode}）<button className="go" type="button" onClick={reload}>再试一次</button></p>
             ) : null}
+            {view.state === 'available' && rows.length === 0 ? <DragonWorkbenchEmpty message="未来 7 天没有已录入的一级事件" /> : null}
             {shownScheduled.map((row) => {
               const label = stateLabel(row, nowMs)
               return (
@@ -203,6 +205,7 @@ export function DragonWorkbenchQueueLive(): ReactElement {
             {monkey.view?.state === 'unavailable' ? (
               <p className="q-sub">确认与线索拿不到（{monkey.view.reason}）<button className="go" type="button" onClick={monkey.reload}>再试一次</button></p>
             ) : null}
+            {monkey.view?.state === 'available' && breaking.length === 0 ? <DragonWorkbenchEmpty message="最近 24 小时没有已确认的突发或线索" /> : null}
             {shownBreaking.map((item) => {
               const work = item.work
               if (item.kind === 'lead') {

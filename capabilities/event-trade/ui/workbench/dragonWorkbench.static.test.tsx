@@ -235,7 +235,7 @@ describe('辰龙工作台静态页', () => {
     expect(controller).not.toContain('setInterval')
   })
 
-  it('接下来事件为空时卡片仍显示，但不渲染空态文字', async () => {
+  it('接下来事件为空时卡片仍显示，空态用圆环 + 居中一句话', async () => {
     vi.spyOn(eventTradeClient, 'queryMacroReleases').mockResolvedValue({
       state: 'available', asOf: new Date().toISOString(), from: new Date().toISOString(), to: new Date().toISOString(), releases: []
     } as never)
@@ -244,7 +244,8 @@ describe('辰龙工作台静态页', () => {
     const scen = dom.querySelector<HTMLElement>('#scen')
     expect(scen?.hidden).toBe(false)
     expect(scen?.textContent).toContain('接下来事件与情景预案')
-    expect(scen?.textContent).not.toContain('没有一级')
+    expect(scen?.querySelector('.dw-empty-ring')).not.toBeNull()
+    expect(scen?.querySelector('.dw-empty-msg')?.textContent).toBe('现在没有可展示的预案')
     expect(dom.querySelector('#scenIdx')?.textContent).toBe('0 / 0')
   })
 
@@ -507,31 +508,19 @@ describe('辰龙工作台静态页', () => {
     const dom = mount()
     await flush()
     expect(dom.querySelectorAll('#now article.rec')).toHaveLength(0)
-    expect(dom.querySelector('#now .now-empty')?.textContent).toBe('现在没有未过期的交易建议')
+    expect(dom.querySelector('#now .dw-empty-msg')?.textContent).toBe('现在没有未过期的交易建议')
     vi.spyOn(eventTradeClient, 'queryCurrentTrades').mockResolvedValue({ state: 'unavailable', reason: 'not-wired' })
     const dom2 = remount(() => createElement(DragonWorkbenchPageEntry))
     await flush()
     expect(dom2.querySelector('#now .now-empty')?.textContent).toContain('现在拿不到交易建议（not-wired）')
   })
 
-  it('纸面建议预览开关打开且真实为空时，显示带「演示」标记的演示卡', async () => {
-    const dom = remount(() => createElement(DragonWorkbenchPageEntry, { paperSuggestionDemo: true }))
+  it('纸面建议无演示数据：真实读口为空时计数 0 条、不渲染任何卡片', async () => {
+    const dom = mount()
     await flush()
-    const cards = dom.querySelectorAll<HTMLElement>('#now article.rec')
-    expect(cards.length).toBe(2)
-    expect(cards[0]?.textContent).toContain('演示')
-    expect(cards[0]?.textContent).toContain('某交易所 · 监管处罚')
-    expect(cards[0]?.textContent).toContain('卖出开空 · BTC 永续')
-    expect(cards[0]?.textContent).toContain('开仓同源价')
-    expect(cards[0]?.textContent).toContain('标记价')
-    expect(cards[0]?.textContent).toContain('89,640')
-    expect(cards[0]?.textContent).toContain('89,412.6')
-    expect(cards[0]?.textContent).toContain('+0.25%')
-    expect(cards[0]?.textContent).toContain('止损')
-    expect(cards[0]?.textContent).not.toContain('相对你平时仓位')
-    expect(cards[0]?.getAttribute('tabindex')).toBe('0')
-    expect(dom.querySelector('#now .now-empty')).toBeNull()
-    expect(dom.querySelector('#nowCount')?.textContent).toBe('演示 2 条')
+    expect(dom.querySelectorAll('#now article.rec')).toHaveLength(0)
+    expect(dom.querySelector('#nowCount')?.textContent).toBe('0 条')
+    expect(dom.querySelector('#now')?.textContent).not.toContain('演示')
   })
 
   it('现在 · 纸面建议有数据时按读口渲染卡片，点开是平台 SideDrawer 判断详情', async () => {

@@ -37,8 +37,7 @@ export default function DragonWorkbenchPage(): ReactElement {
   }, [])
   return (
     <ErrorBoundary scope="dragon-workbench-page">
-      {/* 预览用：纸面建议为空时展示演示卡，确认版式后撤掉这个开关（用户 2026-12-25） */}
-      <DragonWorkbenchPageEntry resolveText={resolveText} onOpenSettings={openPageSettings} paperSuggestionDemo />
+      <DragonWorkbenchPageEntry resolveText={resolveText} onOpenSettings={openPageSettings} />
       {/* 每页一个宿主，且只在本页活动时注册：切页签不卸载页面，单槽宿主不能被隐藏页占着。 */}
       <SettingsHubHost onRequest={handleSettingsHubRequest} active={pageActive} />
       <SettingsHubMount

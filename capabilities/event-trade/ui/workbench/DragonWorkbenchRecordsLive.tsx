@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactElement } from 'react'
 
 import { LoadingState } from '@platform/ui/components/loading'
+import { DragonWorkbenchEmpty } from './DragonWorkbenchEmpty'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 
 import type { EventTradeRecordRow, EventTradeRecordsView } from '../../contracts/eventTradeRecords'
@@ -71,7 +72,7 @@ export function DragonWorkbenchRecordsLive({ openDetail, countHost }: DragonWork
       </div>
       <div className="rc-scroll">
         {records.length === 0
-          ? <p className="rc-note">还没有已了结的纸面记录</p>
+          ? <DragonWorkbenchEmpty message="还没有已了结的纸面记录" />
           : (
             <table className="recs">
               <colgroup><col className="c-time" /><col className="c-ev" /><col className="c-act" /><col className="c-px" /><col className="c-pnl" /><col className="c-res" /><col className="c-go" /></colgroup>
