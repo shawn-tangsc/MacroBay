@@ -262,6 +262,13 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     expect(roles).toContain('可用可不用')
   })
 
+  it('热点初判不因只有热榜标题就拒（用户 2026-12-25 口径）', () => {
+    const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
+    for (const phrase of ['不因只有标题就拒', '经过市场检验的信号', '没有正文、没有署名来源或链接', '只有已过期/掉榜/已热透/同题重复才不收']) {
+      expect(gate).toContain(phrase)
+    }
+  })
+
   it('三个单人 wake 入口只经平台 wakeDshBotByName，不自己造 send/new-part（fresh-part 收口归平台）', () => {
     for (const path of [
       '../candidates/candidateGateJob.ts',
