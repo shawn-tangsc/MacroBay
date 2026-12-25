@@ -13,8 +13,10 @@ export const WE_MEDIA_CANDIDATE_TIMELINESS_JOB = jobDefinitionIdOf('we-media', '
 /** §9.20 两池各 30 条一次性整理（临时条件调度：某池可见 >30 才 setSchedule，收口 removeSchedule）。 */
 export const WE_MEDIA_CANDIDATE_POOL_TRIM_JOB = jobDefinitionIdOf('we-media', 'candidate-pool-trim')
 
-/** 初读占用超时：超过这个时长仍未给结论按处理失败（gate_failed，可重试），不是内容结论。 */
+/** 初读占用超时：超过这个时长仍未给结论先释放占用重排 pending_gate，达到尝试上限才 gate_failed。 */
 export const CANDIDATE_GATE_TIMEOUT_MS = 10 * 60_000
+/** 初读超时重排的最大尝试次数：前两次释放占用重排，达到上限才 gate_failed(timeout)。 */
+export const CANDIDATE_GATE_MAX_ATTEMPTS = 3
 /** 到期/超时清扫间隔。 */
 export const CANDIDATE_EXPIRY_INTERVAL_MS = 60_000
 /** 申猴候选来源同步间隔（5 分钟；@platform/jobs interval，不另造定时器）。 */

@@ -162,24 +162,59 @@ describe('S3 候选初读作业（we-media.candidate-gate）', () => {
     expect(keys).toEqual([`we-media.candidate-gate:${id}:2`])
   })
 
-  it('到期 job 清扫初读占用超时：超过 10 分钟 → gate_failed(timeout)、清占用、入队下一条、不叫醒', async () => {
+  it('到期 job 清扫初读占用超时：先释放占用并重排 pending_gate，达到 3 次尝试上限才 gate_failed(timeout)', async () => {
     const { database, store, state } = seeded()
     const id = submit(store, state, 'timeout')
-    const wakeCalls = { count: 0 }
-    const wake = async () => { wakeCalls.count += 1; return { ok: true as const, botId: 'snake-bot', attempts: 1 } }
+    const keys: string[] = []
+    const wake = async (input: { idempotencyKey: string }) => {
+      keys.push(input.idempotencyKey)
+      return { ok: true as const, botId: 'snake-bot', attempts: 1 }
+    }
     const enqueued = { count: 0 }
     const port = jobPortOf(store, enqueued)
     await runCandidateGateJob({ log: fakeLog().log }, { port, wake: wake as never })
-    expect(wakeCalls.count).toBe(1)
+    expect(keys).toEqual([`we-media.candidate-gate:${id}:1`])
+    const rowOf = () => database.prepare(
+      'select status, gate_session_id, gate_claimed_at, gate_attempts, gate_last_error from we_media_candidate where id = ?'
+    ).get(id) as Record<string, unknown>
+    const gateDecisionCount = () => Number((database.prepare(
+      "select count(*) as n from we_media_candidate_decision where candidate_id = ? and kind = 'gate'"
+    ).get(id) as { n: number }).n)
+
+    // 第 1 次超时：释放占用、仍为 pending_gate、重新入队，不写失败结论。
     state.now += 10 * MINUTE + 1
     await runCandidateExpiryJob({ log: fakeLog().log }, { port })
-    expect(wakeCalls.count).toBe(1)
     expect(enqueued.count).toBe(1)
+    expect(rowOf()).toMatchObject({
+      status: 'pending_gate', gate_session_id: null, gate_claimed_at: null, gate_attempts: 1, gate_last_error: 'timeout'
+    })
+    expect(store.hasPendingGate()).toBe(true)
+    expect(gateDecisionCount()).toBe(0)
+
+    // 第 2 次初读再占用 → 第 2 次超时释放 → 第 3 次初读再占用。
+    await runCandidateGateJob({ log: fakeLog().log }, { port, wake: wake as never })
+    expect(keys).toEqual([`we-media.candidate-gate:${id}:1`, `we-media.candidate-gate:${id}:2`])
+    state.now += 10 * MINUTE + 1
+    await runCandidateExpiryJob({ log: fakeLog().log }, { port })
+    expect(enqueued.count).toBe(2)
+    expect(rowOf()).toMatchObject({
+      status: 'pending_gate', gate_session_id: null, gate_claimed_at: null, gate_attempts: 2
+    })
+    await runCandidateGateJob({ log: fakeLog().log }, { port, wake: wake as never })
+    expect(keys).toEqual([
+      `we-media.candidate-gate:${id}:1`, `we-media.candidate-gate:${id}:2`, `we-media.candidate-gate:${id}:3`
+    ])
+
+    // 第 3 次超时：达到尝试上限 → gate_failed(timeout) + 清占用 + decision(gate, failed)。
+    state.now += 10 * MINUTE + 1
+    await runCandidateExpiryJob({ log: fakeLog().log }, { port })
+    expect(enqueued.count).toBe(3)
     const detail = store.candidateDetail(id)!
     expect(detail.status).toBe('gate_failed')
     expect(detail.statusReason).toBe('timeout')
-    expect((database.prepare('select gate_session_id, gate_claimed_at, gate_last_error from we_media_candidate where id = ?').get(id) as Record<string, unknown>))
-      .toMatchObject({ gate_session_id: null, gate_claimed_at: null, gate_last_error: 'timeout' })
+    expect(rowOf()).toMatchObject({
+      status: 'gate_failed', gate_session_id: null, gate_claimed_at: null, gate_attempts: 3, gate_last_error: 'timeout'
+    })
     expect(detail.recentDecision).toMatchObject({ kind: 'gate', outcome: 'failed', reason: 'timeout', decidedByKind: 'system' })
     expect(store.retryCandidate({ candidateId: id })).toEqual({ ok: true, status: 'pending_gate' })
   })

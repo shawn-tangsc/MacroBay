@@ -121,7 +121,7 @@ export type CandidateStorePort = Readonly<{
   claimNextPendingGate: (sessionId: string) => Readonly<{ candidate: CandidateDetail; attempts: number }> | null
   /** S3 初读运行失败（图片读不到/叫醒失败/超时）→ gate_failed + decision(gate, failed)。 */
   failGateCandidate: (input: Readonly<{ candidateId: string; reason: string; sessionId?: string }>) => boolean
-  /** S3 初读占用超时清扫（gate_claimed_at 超过 timeoutMs → gate_failed(timeout)）。 */
+  /** S3 初读占用超时清扫（未到上限释放占用重排 pending_gate；达到上限才 gate_failed(timeout)）。 */
   sweepTimedOutGates: (timeoutMs: number) => number
   /** 候选当前状态与初读会话（read/decide 校验 gateSessionId）。 */
   gateStateOf: (candidateId: string) => Readonly<{ status: CandidateStatus; gateSessionId?: string }> | undefined

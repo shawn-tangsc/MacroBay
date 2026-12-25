@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { CandidateStatus } from '../contracts/candidate'
+import { CANDIDATE_GATE_MAX_ATTEMPTS } from '../contracts/candidateJobIds'
 
 /**
  * 初读作业的存储操作（S3）：FIFO 占用、超时/失败清扫、会话查询。
@@ -145,21 +146,37 @@ export function failGateCandidate(
   }
 }
 
-/** 扫超时占用：pending_gate 且 gate_claimed_at 超过 timeoutMs → gate_failed(timeout) + 清占用。 */
+/**
+ * 扫超时占用：pending_gate 且 gate_claimed_at 超过 timeoutMs：
+ *  - 未到尝试上限 → 释放占用（清 gate_session_id/gate_claimed_at，记 gate_last_error='timeout'），
+ *    保持 pending_gate 等重新入队再判；
+ *  - 达到尝试上限 → gate_failed(timeout) + 清占用 + decision(gate, failed)。
+ * 返回本轮处理的行数（释放 + 失败），调用方据此重新入队初读作业。
+ */
 export function sweepTimedOutGates(database: DatabaseSync, timeoutMs: number, nowMs: number): number {
   database.exec('begin immediate')
   try {
     const rows = database.prepare(
-      `select id, gate_session_id from we_media_candidate
+      `select id, gate_session_id, gate_attempts from we_media_candidate
         where status = 'pending_gate' and gate_claimed_at is not null and gate_claimed_at <= ?
         order by entered_at asc, id asc`
-    ).all(nowMs - timeoutMs) as unknown as ReadonlyArray<{ id: string; gate_session_id: string | null }>
-    let failed = 0
+    ).all(nowMs - timeoutMs) as unknown as ReadonlyArray<{ id: string; gate_session_id: string | null; gate_attempts: number }>
+    let swept = 0
     for (const row of rows) {
-      if (failGateRow(database, { id: row.id, sessionId: row.gate_session_id }, 'timeout', nowMs)) failed += 1
+      if (Number(row.gate_attempts) >= CANDIDATE_GATE_MAX_ATTEMPTS) {
+        if (failGateRow(database, { id: row.id, sessionId: row.gate_session_id }, 'timeout', nowMs)) swept += 1
+        continue
+      }
+      const changed = database.prepare(
+        `update we_media_candidate
+            set gate_session_id = null, gate_claimed_at = null, gate_last_error = 'timeout',
+                gate_last_attempt_at = coalesce(gate_last_attempt_at, ?), updated_at = ?
+          where id = ? and status = 'pending_gate' and gate_session_id is ? and gate_attempts = ?`
+      ).run(nowMs, nowMs, row.id, row.gate_session_id, row.gate_attempts)
+      if (Number(changed.changes) === 1) swept += 1
     }
     database.exec('commit')
-    return failed
+    return swept
   } catch (error) {
     rollback(database)
     throw error

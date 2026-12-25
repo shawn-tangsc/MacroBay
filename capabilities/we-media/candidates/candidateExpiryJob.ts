@@ -9,8 +9,8 @@ type JobLog = Pick<JobContext, 'log'>
 /**
  * `we-media.candidate-expiry`（interval 60s）：
  * ① 到期移出：pooled 且 valid_until <= now → expired + expired_at + decision(expire, system)；
- * ② 初读占用超时清扫：pending_gate 占用超过 10 分钟 → gate_failed(timeout) + 清占用，
- *    并重新入队初读作业去判下一条（超时只是处理失败，不是不写/不收）。
+ * ② 初读占用超时清扫：pending_gate 占用超过 10 分钟 → 未到尝试上限先释放占用重排 pending_gate，
+ *    达到上限才 gate_failed(timeout)；有 pending_gate 时重新入队初读作业（超时只是处理失败，不是不写/不收）。
  * 全程不叫醒巳蛇；不碰 picked/used；不删候选与留痕。
  */
 export async function runCandidateExpiryJob(context: JobLog, deps: Readonly<{ port?: CandidateJobPort }> = {}): Promise<void> {
