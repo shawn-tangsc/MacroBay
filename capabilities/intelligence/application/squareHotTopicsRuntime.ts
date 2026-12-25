@@ -24,7 +24,8 @@ import {
 } from '../square-hot-topics/squareHotTopicsCollector'
 import {
   createMarketInfoDecisionNotifier,
-  notifyDecidedNewTopicsAfterMarketInfo
+  notifyDecidedNewTopicsAfterMarketInfo,
+  type SquareHotTopicsMarketInfoDecision
 } from '../square-hot-topics/hotTopicsNewArrivalNotice'
 import { createSquareHotTopicsJob, SQUARE_HOT_TOPICS_SOURCE_ID } from '../square-hot-topics/squareHotTopicsJob'
 import { bindNewHotTopicsReader } from '../square-hot-topics/newHotTopicsRead'
@@ -274,15 +275,28 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
         notify: false,
         log
       })
+      let proofAndPushDone = false
+      const onMarketInfoDecided = async (decisions: readonly SquareHotTopicsMarketInfoDecision[]): Promise<void> => {
+        await marketInfoNotifier(decisions)
+        // #88 顺序：market-info → 写 market_info/proof → 证明轮+推送 → 合并分类/解读；证明/推送失败不阻断阶段二。
+        await notifyNewTopicsAfterMarketInfo()
+        proofAndPushDone = true
+      }
+      const notifyAfterClassify = async (): Promise<void> => {
+        if (proofAndPushDone) return
+        await notifyNewTopicsAfterMarketInfo()
+        proofAndPushDone = true
+      }
       const processed = await runSquareHotTopicsClassificationWithNotice(
         () => runHotTask('classify', () => processSquareHotTopicsBatch({
           store: squareHotTopicsStore,
           askAgent,
           now: () => new Date().toISOString(),
           log,
-          onMarketInfoDecided: marketInfoNotifier
+          proofOf: (slug) => squareHotTopicsStore.proofs.getProof(slug),
+          onMarketInfoDecided
         })),
-        notifyNewTopicsAfterMarketInfo
+        notifyAfterClassify
       )
       await runHotTask('patrol', () => runSquareHotTopicsPatrol({
         store: squareHotTopicsStore,

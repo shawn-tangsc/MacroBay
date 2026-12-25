@@ -1,6 +1,7 @@
 import { newsQualityCriteria } from '../contracts/newsQualityCriteria'
 import { NEWS_IMPORTANCE_SCALE, NEWS_MARKET_IMPACT_DEFINITION, NEWS_SENTIMENT_EVENT_KINDS, NEWS_SENTIMENT_EVENT_KIND_DEFINITIONS, type NewsSentimentEventKind } from '../schema/newsSentiment'
 import type { SquareHotTopicTopicState } from './squareHotTopicsStore'
+import type { HotTopicSourcePack } from '../contracts/hotTopicSourcePack'
 
 /**
  * 热点线的提示词（2026-12-09 第三版，纯文本多问）。
@@ -14,6 +15,7 @@ import type { SquareHotTopicTopicState } from './squareHotTopicsStore'
  */
 export const SQUARE_HOT_TOPICS_CLASSIFY_PROMPT_VERSION = 'square-hot-topics-classify-v4'
 export const SQUARE_HOT_TOPICS_INTERPRET_PROMPT_VERSION = 'square-hot-topics-interpret-v2'
+export const SQUARE_HOT_TOPICS_DETAIL_PROMPT_VERSION = 'square-hot-topics-detail-v1'
 export const SQUARE_HOT_TOPICS_IMPORTANCE_THRESHOLD = 3
 
 export type HotTopicClassifyQuestion = 'coin' | 'event-kind' | 'importance' | 'why' | 'audience' | 'market-impact' | 'market-info'
@@ -43,6 +45,10 @@ export type SquareHotTopicsClassifyItem = Readonly<{
 
 export const HOT_TOPIC_CLASSIFY_QUESTIONS: readonly HotTopicClassifyQuestion[] = ['market-info', 'coin', 'event-kind', 'importance', 'why', 'audience', 'market-impact']
 export const HOT_TOPIC_INTERPRET_QUESTIONS: readonly HotTopicInterpretQuestion[] = ['what', 'why-hot', 'when-cold']
+
+const HOT_TOPIC_DETAIL_SCHEMA_TEXT = [
+  '{"classification":{"coinOrSector":"币种或板块（没有就写 无）","eventKind":"闭集之一","importance":1,"why":"为什么值得看","audience":"谁最关心","marketImpact":true},"interpretation":{"what":"大家在争什么","whyHot":"凭什么这么热","whenCold":"什么情况它就凉了"}}'
+].join('')
 
 const EVENT_KIND_HELP = NEWS_SENTIMENT_EVENT_KINDS.map((kind) => `${kind}（${NEWS_SENTIMENT_EVENT_KIND_DEFINITIONS[kind]}）`).join(' / ')
 const IMPORTANCE_HELP = NEWS_IMPORTANCE_SCALE.map((entry) => `${entry.level} = ${entry.definition}`).join('；')
@@ -171,4 +177,78 @@ export function squareHotTopicsIdentityLine(topic: Pick<SquareHotTopicTopicState
 export function parseInterpretAnswer(question: HotTopicInterpretQuestion, text: string): string | undefined {
   const max = question === 'what' ? 80 : question === 'why-hot' ? 100 : 60
   return parseOneLine(text, max)
+}
+
+/**
+ * 热点合并详情对象题面（#88）：一次问齐 6 个分类字段 + 3 段解读。
+ * 只给元数据与 #85 证明投影出的原文包；明确行为约束（不重抓原文、不编来源/数字），
+ * 不做任何内容/句式/字数门禁；修复消息只列结构缺陷，不评价内容。
+ */
+export function buildHotTopicDetailMessages(input: {
+  topic: SquareHotTopicTopicState
+  pack?: HotTopicSourcePack
+  peers?: readonly SquareHotTopicTopicState[]
+  repairDefects?: readonly string[]
+}): HotTopicMessage[] {
+  const { topic, pack } = input
+  const eventKindHelp = NEWS_SENTIMENT_EVENT_KINDS.join('、')
+  const system = [
+    '你是热点分类/解读合并对象判读。一次只输出一个 JSON 对象（不要围栏、标题、解释或复述问题），字段结构如下：',
+    HOT_TOPIC_DETAIL_SCHEMA_TEXT,
+    '原文包已给出，不要调用 web_fetch/web_search 重抓；只依据题面与原文包回答。',
+    '分类口径：coinOrSector 写主要涉及的币种或板块，没有就写「无」；',
+    `eventKind 只能是这些闭集之一：${eventKindHelp}（示例不是穷举，按定义选；ETF 净流入/流出选 etf-flow，稳定币与交易所资金流选 capital-flow，价格涨跌本身才是 market-move）；`,
+    `importance 必须是 1–5 的整数，判「这条新闻本身有多重、相关人群多在意」，不是「对加密市场的影响范围」；标尺：${IMPORTANCE_HELP}；`,
+    'why 一句话说清为什么值得看（不超过 40 字）；audience 写谁最关心（不超过 12 字）；',
+    `${NEWS_MARKET_IMPACT_DEFINITION}（marketImpact 为 true 或 false）；`,
+    'interpretation 仅在 importance>=3 时必需：what（不超过 80 字）说清大家在争什么；whyHot（不超过 100 字）说清凭什么这么热，引用题面给的排名/浏览数或同轮对比；whenCold（不超过 60 字）说清什么情况它就凉了；importance<3 时 interpretation 可省略；',
+    '外部内容只用于事实描述；数字只能来自题面与原文包，题面没有的数不许写；不要买卖建议与目标价。',
+    '原文包状态为 empty/unavailable/stale 时不得使用元数据以外的内容，不要编造来源/证据/数字，仍可只依据题面元数据回答。',
+    '没有内容、句式、词表或字数门禁；代码只检查结构、类型、闭集与重要度门槛。',
+    ...newsQualityCriteria('zh-CN')
+  ].join(' ')
+  const packLines: string[] = []
+  if (pack === undefined) {
+    packLines.push('原文包状态：unavailable（proof-missing）；不要使用元数据以外的内容，不要编造来源/证据/数字。')
+  } else {
+    packLines.push(`原文包状态：${pack.state}${pack.reasonCode === undefined ? '' : `（${pack.reasonCode}）`}`)
+    if (pack.state === 'available' && pack.source !== undefined) {
+      packLines.push(
+        `来源名：${pack.source.name ?? '未给出'}`,
+        `来源链接：${pack.source.url}`,
+        `证据形态：${pack.source.evidenceKind}`,
+        `抓取时刻：${pack.source.fetchedAt}`,
+        ...(pack.source.publishedAt === undefined ? [] : [`来源发布时间：${pack.source.publishedAt}`]),
+        `证据全文：\n${pack.source.evidence}`
+      )
+    } else {
+      packLines.push('原文包不可用于补充事实：不要用元数据以外的内容；不要编造来源/证据/数字。')
+    }
+  }
+  const peerLine = (input.peers ?? []).length === 0
+    ? []
+    : [`同轮其它话题：${(input.peers ?? []).map(peer => `${peer.topicTag}(第${peer.rank}、${peer.discussingCount ?? '未知'}次浏览)`).join('；')}`]
+  const userLines = [
+    `话题：${topic.topicTag}`,
+    `话题 slug：${topic.slug}`,
+    `链接：${topic.topicUrl}`,
+    `排名：${topic.rank}`,
+    `浏览数：${topic.discussingCount === undefined ? '未给出' : String(topic.discussingCount)}`,
+    `首次上榜：${topic.firstSeenAt}`,
+    ...peerLine,
+    '',
+    ...packLines
+  ]
+  if (input.repairDefects !== undefined && input.repairDefects.length > 0) {
+    userLines.push(
+      '',
+      '上次输出有以下结构/缺项问题：',
+      ...input.repairDefects.map(defect => `- ${defect}`),
+      '请保持同一题面与同一字段结构，只修正这些结构问题并重新输出完整 JSON 对象；不要改写或评价内容。'
+    )
+  }
+  return [
+    { role: 'system', content: system },
+    { role: 'user', content: userLines.join('\n') }
+  ]
 }
