@@ -1,7 +1,7 @@
 /**
- * 首页 zsh 区域的数据源：落盘日志分页读口（业务动作与例行行统一保留 24 小时，行数上限业务 5000/例行 500；最近 100 条 + 向上翻更早 100 条）与实时增量。
+ * 首页 zsh 区域的数据源：落盘日志分页读口（业务动作与例行行统一保留 24 小时，行数上限业务 5000/例行 500；最近 100 条 + 向下翻更早 100 条）与实时增量。
  *
- * 行按 seq 升序（旧→新）；实时新行追加在尾部，向上翻页只在读者滚到顶时取更早一页。
+ * 行按 seq 降序（新→旧，最新在上）；实时新行从顶部进入，滚到底时把更早一页接在下方。
  * 读失败与确实为空分开：失败保留 error 状态，空只由读口返回空数组表示。
  * 并发：所有提交都合并到最新 stateRef.current，并用加载代数丢弃过期响应；loadOlder 失败进入
  * 错误态（保留已读行）并可重试，不用旧数据覆盖 loading/error。
@@ -45,24 +45,31 @@ function mergeStreamLines(
   const bySeq = new Map<number, HallLine>()
   for (const line of left) bySeq.set(line.seq, line)
   for (const line of right) bySeq.set(line.seq, line)
-  return Object.freeze([...bySeq.values()].sort((a, b) => a.seq - b.seq))
+  return Object.freeze([...bySeq.values()].sort((a, b) => b.seq - a.seq))
+}
+
+function descendingPage(page: HallStreamPage): HallStreamPage {
+  return Object.freeze({
+    ...page,
+    lines: Object.freeze([...page.lines].sort((a, b) => b.seq - a.seq))
+  })
 }
 
 async function readStreamPage(
   ports: HomeStreamLogPorts,
   query?: HallStreamQuery
 ): Promise<HallStreamPage> {
-  if (ports.streamPage !== undefined) return ports.streamPage(query)
+  if (ports.streamPage !== undefined) return descendingPage(await ports.streamPage(query))
   // 旧假端口没有分页读口：只保留 stream() 的最近一页，不伪造更早页。
   if (query?.beforeSeq !== undefined || query?.afterSeq !== undefined) return EMPTY_PAGE
   const lines = await ports.stream()
-  return Object.freeze({
+  return descendingPage(Object.freeze({
     lines,
     nextBeforeSeq: null,
     nextAfterSeq: null,
     hasMoreBefore: false,
     hasMoreAfter: false
-  })
+  }))
 }
 
 export function useHomeStreamLog(input: Readonly<{
@@ -120,11 +127,12 @@ export function useHomeStreamLog(input: Readonly<{
         if (!mountedRef.current || generation !== loadGenerationRef.current) return
         const latest = stateRef.current
         if (latest.status !== 'ready') return
-        commit({ ...latest, status: 'ready', lines: mergeStreamLines(latest.lines, lines), reason: undefined })
+        const descending = Object.freeze([...lines].sort((a, b) => b.seq - a.seq))
+        commit({ ...latest, status: 'ready', lines: mergeStreamLines(latest.lines, descending), reason: undefined })
         return
       }
       let incoming: readonly HallLine[] = []
-      const newest = start.lines.at(-1)?.seq
+      const newest = start.lines[0]?.seq
       if (newest === undefined) {
         const page = await ports.streamPage(withActor())
         if (!mountedRef.current || generation !== loadGenerationRef.current) return

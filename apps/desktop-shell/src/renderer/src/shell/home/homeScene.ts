@@ -126,7 +126,6 @@ export function mountHomeScene(
 
   // ---- 终端 ----
   const terminalWriter = createSceneTerminal(terminal, text.now)
-  const logLine = terminalWriter.logLine
   const seedTerminal = (): void => {
     const lines: SceneTerminalLine[] = currentScreen.terminalIntro.map((line) => ({
       text: line.text,
@@ -452,7 +451,7 @@ export function mountHomeScene(
     const patch = terminalPatchOf(terminalLines, nextLines)
     terminalLines = nextLines
     if (patch.kind === 'append') {
-      for (const line of patch.lines) logLine(line)
+      terminalWriter.append(patch.lines)
     } else if (patch.kind === 'prepend') { terminalWriter.prepend(patch.lines)
     } else if (patch.kind === 'reset') {
       terminalWriter.clear()

@@ -288,12 +288,14 @@ export function HomePage({
     onReturnFocusHandled?.()
   }, [active, returnFocus, screen.roles, onReturnFocusHandled])
 
-  /** zsh 滚到顶（最早边界）自动取更早一页；加载中/已到最早不重复触发。 */
+  /** zsh 倒序列表滚到底（最早边界）自动取更早一页；加载中/已到最早不重复触发。 */
   useEffect(() => {
     const terminal = terminalRef.current
     if (terminal === null) return undefined
     const onScroll = (): void => {
-      if (terminal.scrollTop > 8) return
+      // 倒序展示：更早的行接在下方，滚到底部才取更早一页。
+      const atBottom = terminal.scrollHeight - terminal.clientHeight - terminal.scrollTop <= 8
+      if (!atBottom) return
       if (hasMoreLogs !== true || loadingEarlierLogs === true || onLoadEarlierLogs === undefined) return
       onLoadEarlierLogs()
     }
@@ -303,14 +305,14 @@ export function HomePage({
 
   /**
    * 内容不足撑出滚动条时（角色筛选后/行少/窗口高）不会产生 scroll 事件：
-   * 内容、筛选或 hasMoreBefore 变化后主动检查「已在顶部且没有溢出」，继续取更早页直到填满或到边界。
+   * 内容、筛选或 hasMoreBefore 变化后主动检查「没有溢出」，继续取更早页直到填满或到边界。
    */
   useEffect(() => {
     if (terminalError !== undefined || terminalLoading === true) return
     if (hasMoreLogs !== true || loadingEarlierLogs === true || onLoadEarlierLogs === undefined) return
     const terminal = terminalRef.current
     if (terminal === null) return
-    // 没有溢出时本来就处在顶部（浏览器会把 scrollTop 夹成 0）；继续取更早页直到填满或到边界。
+    // 倒序列表没有溢出时已同时在顶部和底部；继续把更早的行接在下方直到填满或到边界。
     if (terminal.scrollHeight <= terminal.clientHeight) onLoadEarlierLogs()
   }, [screen.terminalIntro, hasMoreLogs, loadingEarlierLogs, onLoadEarlierLogs, terminalError, terminalLoading])
 

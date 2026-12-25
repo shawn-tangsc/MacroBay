@@ -33,6 +33,10 @@ function pageOf(
   }
 }
 
+function descendingSeqs(...groups: readonly (readonly HallLine[])[]): number[] {
+  return groups.flat().map((entry) => entry.seq).sort((a, b) => b - a)
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void
   let reject!: (error: unknown) => void
@@ -121,7 +125,7 @@ describe('useHomeStreamLog 并发与失败', () => {
         }
       })
       const mounted = await mount(ports)
-      expect(mounted.read().lines.map((entry) => entry.seq)).toEqual(initial.map((entry) => entry.seq))
+      expect(mounted.read().lines.map((entry) => entry.seq)).toEqual(descendingSeqs(initial))
 
       await act(async () => { mounted.api().loadOlder() })
       newerEnabled = true
@@ -142,11 +146,7 @@ describe('useHomeStreamLog 并发与失败', () => {
 
       const state = mounted.read()
       expect(state.status).toBe('ready')
-      expect(state.lines.map((entry) => entry.seq)).toEqual([
-        ...older.map((entry) => entry.seq),
-        ...initial.map((entry) => entry.seq),
-        ...newer.map((entry) => entry.seq)
-      ])
+      expect(state.lines.map((entry) => entry.seq)).toEqual(descendingSeqs(older, initial, newer))
       expect(state.hasMoreBefore).toBe(false)
       expect(state.loadingOlder).toBe(false)
     }
@@ -174,17 +174,14 @@ describe('useHomeStreamLog 并发与失败', () => {
     expect(failed.status).toBe('error')
     expect(failed.reason).toContain('older unreadable')
     expect(failed.failedPage).toBe('older')
-    expect(failed.lines.map((entry) => entry.seq)).toEqual(initial.map((entry) => entry.seq))
+    expect(failed.lines.map((entry) => entry.seq)).toEqual(descendingSeqs(initial))
 
     await act(async () => { mounted.api().retry() })
     await flush()
     const recovered = mounted.read()
     expect(recovered.status).toBe('ready')
     expect(recovered.reason).toBeUndefined()
-    expect(recovered.lines.map((entry) => entry.seq)).toEqual([
-      ...older.map((entry) => entry.seq),
-      ...initial.map((entry) => entry.seq)
-    ])
+    expect(recovered.lines.map((entry) => entry.seq)).toEqual(descendingSeqs(older, initial))
     expect(beforeCalls).toBe(2)
   })
 
@@ -217,7 +214,7 @@ describe('useHomeStreamLog 并发与失败', () => {
     await flush()
     await act(async () => { newerGate.resolve(pageOf([line(13)])) })
     await flush()
-    expect(mounted.read().lines.map((entry) => entry.seq)).toEqual([31, 32])
+    expect(mounted.read().lines.map((entry) => entry.seq)).toEqual([32, 31])
   })
 
   it('错误态期间到达的新行在重试成功后补拉出现', async () => {
@@ -256,11 +253,7 @@ describe('useHomeStreamLog 并发与失败', () => {
     const state = mounted.read()
     expect(state.status).toBe('ready')
     expect(state.lines.map((entry) => entry.seq)).toContain(21)
-    expect(state.lines.map((entry) => entry.seq)).toEqual([
-      ...older.map((entry) => entry.seq),
-      ...initial.map((entry) => entry.seq),
-      21
-    ])
+    expect(state.lines.map((entry) => entry.seq)).toEqual(descendingSeqs(older, initial, [line(21)]))
   })
 
 })

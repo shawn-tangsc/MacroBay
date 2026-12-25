@@ -857,7 +857,7 @@ describe('首页真实模式：三态与数据', () => {
       && (call as { beforeSeq?: number } | undefined)?.beforeSeq === undefined).length).toBeGreaterThanOrEqual(2)
   })
 
-  it('zsh 启动只渲染最近 100 行，实时新行追加在底部；角色筛选仍生效、取消恢复全部', async () => {
+  it('zsh 启动只渲染最近 100 行（最新在上），实时新行从顶部进入；角色筛选仍生效、取消恢复全部', async () => {
     const initial = Array.from({ length: 100 }, (_, index) => streamLineOf(
       index + 1,
       `old-${index + 1}`,
@@ -888,15 +888,16 @@ describe('首页真实模式：三态与数据', () => {
     const dom = await render(fake.ports)
     expect(pageCalls.some((call) => call === undefined || call.beforeSeq === undefined)).toBe(true)
     expect(dom.querySelectorAll('.mbh-term .mbh-row')).toHaveLength(100)
-    expect(dom.querySelector('.mbh-term')?.firstElementChild?.textContent).toContain('old-1')
-    expect(dom.querySelector('.mbh-term')?.lastElementChild?.textContent).toContain('old-100')
+    expect(dom.querySelector('.mbh-term')?.firstElementChild?.textContent).toContain('old-100')
+    expect(dom.querySelector('.mbh-term')?.lastElementChild?.textContent).toContain('old-1')
 
     newLinesReady = true
     await act(async () => fake.emitStream({ maxSeq: 102 }))
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     expect(pageCalls.some((call) => call?.afterSeq === 100)).toBe(true)
     expect(dom.querySelectorAll('.mbh-term .mbh-row')).toHaveLength(102)
-    expect(dom.querySelector('.mbh-term')?.lastElementChild?.textContent).toContain('new-102')
+    expect(dom.querySelector('.mbh-term')?.firstElementChild?.textContent).toContain('new-102')
+    expect(dom.querySelector('.mbh-term')?.lastElementChild?.textContent).toContain('old-1')
 
     const roleCard = (name: string): HTMLButtonElement =>
       [...dom.querySelectorAll<HTMLButtonElement>('.mbh-card')]
@@ -911,7 +912,7 @@ describe('首页真实模式：三态与数据', () => {
     expect(dom.querySelectorAll('.mbh-term .mbh-row')).toHaveLength(102)
   })
 
-  it('zsh 向上滚到顶每次加载更早 100 行，到 24h 最早边界停；加载中不重入', async () => {
+  it('zsh 向下滚到底每次加载更早 100 行，到 24h 最早边界停；加载中不重入', async () => {
     const all = Array.from({ length: 250 }, (_, index) => streamLineOf(index + 1))
     const pageCalls: Array<Record<string, unknown> | undefined> = []
     let releaseSecond!: () => void
@@ -936,14 +937,18 @@ describe('首页真实模式：三态与数据', () => {
     const dom = await render(fake.ports)
     const term = dom.querySelector('.mbh-term') as HTMLDivElement
     expect(dom.querySelectorAll('.mbh-term .mbh-row')).toHaveLength(100)
-    expect(dom.querySelector('.mbh-term')?.firstElementChild?.textContent).toContain('line-151')
+    expect(dom.querySelector('.mbh-term')?.firstElementChild?.textContent).toContain('line-250')
+    expect(dom.querySelector('.mbh-term')?.lastElementChild?.textContent).toContain('line-151')
 
-    term.scrollTop = 0
+    const scrollToBottom = (): void => {
+      term.scrollTop = Math.max(0, term.scrollHeight - term.clientHeight)
+    }
+    scrollToBottom()
     await act(async () => { term.dispatchEvent(new Event('scroll')) })
     await act(async () => { await Promise.resolve() })
     expect(pageCalls.filter((call) => call?.beforeSeq === 151)).toHaveLength(1)
     expect(dom.querySelector('.mbh-panel-right [data-loading-state]')).not.toBeNull()
-    term.scrollTop = 0
+    scrollToBottom()
     await act(async () => { term.dispatchEvent(new Event('scroll')) })
     await act(async () => { await Promise.resolve() })
     expect(pageCalls.filter((call) => call?.beforeSeq === 151)).toHaveLength(1)
@@ -954,15 +959,17 @@ describe('首页真实模式：三态与数据', () => {
     })
     expect(dom.querySelectorAll('.mbh-term .mbh-row')).toHaveLength(200)
     expect(dom.querySelector('.mbh-panel-right [data-loading-state]')).toBeNull()
-    expect(dom.querySelector('.mbh-term')?.firstElementChild?.textContent).toContain('line-51')
+    expect(dom.querySelector('.mbh-term')?.firstElementChild?.textContent).toContain('line-250')
+    expect(dom.querySelector('.mbh-term')?.lastElementChild?.textContent).toContain('line-51')
 
-    term.scrollTop = 0
+    scrollToBottom()
     await act(async () => { term.dispatchEvent(new Event('scroll')) })
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     expect(dom.querySelectorAll('.mbh-term .mbh-row')).toHaveLength(250)
-    expect(dom.querySelector('.mbh-term')?.firstElementChild?.textContent).toContain('line-1')
+    expect(dom.querySelector('.mbh-term')?.firstElementChild?.textContent).toContain('line-250')
+    expect(dom.querySelector('.mbh-term')?.lastElementChild?.textContent).toContain('line-1')
     const callsAtBoundary = pageCalls.length
-    term.scrollTop = 0
+    scrollToBottom()
     await act(async () => { term.dispatchEvent(new Event('scroll')) })
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     expect(pageCalls.length).toBe(callsAtBoundary)
@@ -1117,7 +1124,7 @@ describe('首页真实模式：三态与数据', () => {
     })
     const dom = await render(fake.ports)
     const term = dom.querySelector('.mbh-term') as HTMLDivElement
-    term.scrollTop = 0
+    term.scrollTop = Math.max(0, term.scrollHeight - term.clientHeight)
     await act(async () => { term.dispatchEvent(new Event('scroll')) })
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     expect(dom.querySelector('.mbh-panel-right [data-state="error"]')).not.toBeNull()
@@ -1129,7 +1136,8 @@ describe('首页真实模式：三态与数据', () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     expect(dom.querySelector('.mbh-panel-right [data-state="error"]')).toBeNull()
     expect(dom.querySelectorAll('.mbh-term .mbh-row')).toHaveLength(11)
-    expect(dom.querySelector('.mbh-term')?.firstElementChild?.textContent).toContain('older-9')
+    expect(dom.querySelector('.mbh-term')?.firstElementChild?.textContent).toContain('line-19')
+    expect(dom.querySelector('.mbh-term')?.lastElementChild?.textContent).toContain('older-9')
   })
 
 })
