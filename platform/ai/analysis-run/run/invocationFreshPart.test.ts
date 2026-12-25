@@ -12,8 +12,11 @@ import {
 } from './authors'
 import {
   beginAnalysisRun,
+  beginAnalysisToolLedger,
+  endAnalysisToolLedger,
   endAnalysisRun,
-  resetNewsRunContextForTest
+  resetNewsRunContextForTest,
+  wrapToolWithAnalysisBudget
 } from '@platform/ai/agent/capabilities/runtime'
 
 /**
@@ -58,12 +61,50 @@ const ask = (taskId: string) => ({ taskId, messages: [], parse: (value: unknown)
 
 beforeEach(() => setAnalysisDiagnosticLog(() => undefined))
 afterEach(() => {
+  endAnalysisToolLedger()
   resetNewsRunContextForTest()
   resetAnalysisDiagnosticLog()
   resetAnalysisAuthors()
   configureAnalysisAuthors(undefined)
   delete process.env.MACROBAY_FRESH_PART_BEFORE_TASK
   delete process.env.MACROBAY_FRESH_PART_AFTER_NEWS
+})
+
+describe('工具预算在换段关闭/失败时仍生效（2026-12-25 阻断修复）', () => {
+  const pending = [{ callId: 'c1', name: 'mcp__macrobay__get_news', arguments: '{}' }]
+  const tool = {
+    name: 'get_news',
+    description: 'test',
+    inputSchema: {},
+    call: async () => ({ content: [{ type: 'text' as const, text: 'ok' }] })
+  }
+  const drive = async (h: ReturnType<typeof harness>): Promise<void> => {
+    beginAnalysisToolLedger({ runId: 'run-1', budget: { maxCalls: 3, askBotMax: 2, webMax: 1 } })
+    await h.author.invoke(ask('run-1:q1') as never)
+    const wrapped = wrapToolWithAnalysisBudget(tool, {
+      log: () => undefined,
+      pendingCallsOf: (sessionId) => (sessionId === 'session-monkey' ? pending : undefined)
+    })
+    for (let i = 0; i < 3; i += 1) {
+      expect((await wrapped.call({})).isError, `第 ${i + 1} 次应放行`).toBeUndefined()
+    }
+    const refused = await wrapped.call({})
+    expect(refused.structuredContent).toMatchObject({ failureCode: 'tool-budget-total' })
+  }
+
+  it('换段关闭（freshPartBeforeRun: false）没有新 sessionId → 绑 runtime.botId，第 4 次仍拒绝', async () => {
+    const h = harness({ enabled: false, botId: 'session-monkey' })
+    expect(h.startFreshPart).not.toHaveBeenCalled()
+    await drive(h)
+  })
+
+  it('换段失败（dsh-part-busy）没有新 sessionId → 绑 runtime.botId，第 4 次仍拒绝', async () => {
+    const h = harness({
+      botId: 'session-monkey',
+      start: async () => ({ state: 'not-started' as const, code: 'dsh-part-busy' as const })
+    })
+    await drive(h)
+  })
 })
 
 describe('新闻分析：换 part 的时机', () => {

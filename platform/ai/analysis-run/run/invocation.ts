@@ -136,13 +136,14 @@ export function createAnalysisInvocation(deps: Readonly<{
   /**
    * 把这次调用真正在用的 bot / 会话绑到分析 run 的工具预算账上（2026-12-25）。
    * 角色键优先（`zodiac-monkey` 这类，和 DSH 预设/花名册一致）；拿不到就用 botId。
-   * 换段失败/关闭时没有新 sessionId，只绑 botId、不绑会话——预算宁可少挡一次，也不串到别人。
+   * 换段失败/关闭时没有新 sessionId，按 DSH 发送口同一规则（`sessionId ?? botId`）把
+   * `runtime.botId` 绑上——否则 `sessions` 为空、MCP 又不带 caller 头，预算整段失效。
    */
   const bindToolLedgerToCall = (taskId: string, runtime: AnalysisInvocationRuntime, sessionId: string | undefined): void => {
     const runKey = runKeyOf(taskId)
     const caller = roleKeyOfDshBotId(runtime.botId) ?? runtime.botId
     bindAnalysisToolLedgerBot(runKey, caller)
-    if (sessionId !== undefined) bindAnalysisToolLedgerSession(runKey, sessionId)
+    bindAnalysisToolLedgerSession(runKey, sessionId ?? runtime.botId)
   }
 
   const logFreshPart = (fields: Record<string, unknown>, level: 'info' | 'warn' = 'info'): void => {

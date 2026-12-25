@@ -1,11 +1,22 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { analysisAllowedToolsFor, newsSentimentAllowedToolsOfRole } from '@capabilities/intelligence'
+import {
+  analysisAllowedToolsFor,
+  newsAllowedToolsOfZodiacKey,
+  newsAuthorAllowedToolsOfRun,
+  newsSentimentAllowedToolsOfRole
+} from '@capabilities/intelligence'
 import { intelligenceAgentRoles } from '../agents/roles'
+import { newsAnalysisAuthors } from './newsAnalysisAuthors'
 import {
   logNewsToolAudit, newsToolAuditOf, newsVerificationInstruction, newsVerificationToolNames,
   newsVerificationWriteToolsOf
 } from '@capabilities/intelligence'
+import {
+  beginAnalysisToolLedger,
+  endAnalysisToolLedger,
+  wrapToolWithAnalysisBudget
+} from '@platform/ai/agent/capabilities/runtime'
 
 /**
  * 申猴自己查（用户 2026-12-09）：只读工具白名单、核实指令、工具审计三件。
@@ -63,5 +74,51 @@ describe('工具审计', () => {
     log.mockRestore()
     expect(line).toContain('"total":3')
     expect(line).toContain('"failures":1')
+  })
+})
+
+describe('新闻作者池每个角色的工具都在该 run 的 allowedTools 内（2026-12-25 阻断修复）', () => {
+  it('白尾/朱尾/青尾/墨尾的 role.tools（剔除写工具）全部覆盖，含 get_source_health', () => {
+    expect(newsAnalysisAuthors).toHaveLength(4)
+    for (const author of newsAnalysisAuthors) {
+      const role = intelligenceAgentRoles.find(candidate => candidate.agentId === author.agentId)
+      expect(role, author.agentId).toBeDefined()
+      const allowed = newsAuthorAllowedToolsOfRun({ assignedAuthorAgentId: author.agentId })
+      for (const tool of newsVerificationToolNames(role!.tools)) {
+        expect(allowed, `${author.zodiacKey} 缺 ${tool}`).toContain(tool)
+      }
+      expect(allowed).toContain('get_source_health')
+      expect(analysisAllowedToolsFor(author.zodiacKey)).toEqual(newsAllowedToolsOfZodiacKey(author.zodiacKey))
+    }
+    // 旧 run 没有作者绑定 → 回落申猴名单，行为不变。
+    expect(newsAuthorAllowedToolsOfRun({})).toEqual(newsSentimentAllowedToolsOfRole())
+  })
+
+  it('每个新闻作者角色的每个工具都受 maxCalls 计数，第 4 次按 tool-budget-total 拒绝', async () => {
+    for (const author of newsAnalysisAuthors) {
+      const role = intelligenceAgentRoles.find(candidate => candidate.agentId === author.agentId)!
+      const allowed = newsAuthorAllowedToolsOfRun({ assignedAuthorAgentId: author.agentId })
+      for (const toolName of newsVerificationToolNames(role.tools)) {
+        beginAnalysisToolLedger({
+          runId: `run-${author.zodiacKey}-${toolName}`,
+          botId: author.zodiacKey,
+          budget: { maxCalls: 3, askBotMax: 2, webMax: 1 },
+          allowedTools: allowed
+        })
+        const tool = {
+          name: toolName,
+          description: 'test',
+          inputSchema: {},
+          call: async () => ({ content: [{ type: 'text' as const, text: 'ok' }] })
+        }
+        const wrapped = wrapToolWithAnalysisBudget(tool, { log: () => undefined })
+        for (let i = 0; i < 3; i += 1) {
+          expect((await wrapped.call({}, { caller: author.zodiacKey })).isError, `${author.zodiacKey} ${toolName} #${i + 1}`).toBeUndefined()
+        }
+        const refused = await wrapped.call({}, { caller: author.zodiacKey })
+        expect(refused.structuredContent, `${author.zodiacKey} ${toolName} 第 4 次`).toMatchObject({ failureCode: 'tool-budget-total' })
+        endAnalysisToolLedger(`run-${author.zodiacKey}-${toolName}`)
+      }
+    }
   })
 })

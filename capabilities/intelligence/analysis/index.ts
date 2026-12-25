@@ -283,6 +283,8 @@ export {
 export {
   MACRO_ANALYSIS_ALLOWED_TOOLS,
   analysisAllowedToolsFor,
+  newsAllowedToolsOfZodiacKey,
+  newsAuthorAllowedToolsOfRun,
   newsSentimentAllowedToolsOfRole
 } from './analysisAllowedTools'
 export {

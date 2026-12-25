@@ -4,7 +4,7 @@ import type { MarketAnalysisReadableNames } from '@capabilities/shared-contracts
 import { beginAnalysisToolLedger, endAnalysisToolLedger } from '@platform/ai/agent/capabilities/runtime'
 import { beginAnalysisRun, endAnalysisRun } from '@platform/ai/agent/capabilities/runtime'
 import { newsSourceLabelOf } from './analysisNewsIdentityLine'
-import { newsSentimentAllowedToolsOfRole } from './analysisAllowedTools'
+import { newsAuthorAllowedToolsOfRun } from './analysisAllowedTools'
 import {
   runNewsInterpretationRounds,
   type NewsMacroReleaseLookup,
@@ -39,7 +39,7 @@ export type NewsRoundsWiring = Readonly<{
 type LaneRunner = <T>(workKey: string, task: () => Promise<T>) => Promise<T>
 
 export async function newsRoundsWiringOf(input: Readonly<{
-  run: Pick<AnalysisRun, 'id' | 'analysisKind'>
+  run: Pick<AnalysisRun, 'id' | 'analysisKind'> & Readonly<{ assignedAuthorAgentId?: string | null }>
   catalog: SourceCatalogReader
   authorInvocation: unknown
   /** 编排器已经握住这条会话的车道：这里不再二次排队（同一车道重入会被拒）。 */
@@ -100,7 +100,7 @@ export async function newsRoundsWiringOf(input: Readonly<{
     beginAnalysisToolLedger({
       runId: input.run.id,
       budget: analysisToolBudgetPolicy,
-      allowedTools: newsSentimentAllowedToolsOfRole()
+      allowedTools: newsAuthorAllowedToolsOfRun(input.run)
     })
     // 整条多问链的边界：换 part 只允许在本链开始后、第一问前发生一次，链中途不换。
     // 平台的车道包装也会登记同一 runId（幂等）；这里保留给直接调用 rounds 的路径。

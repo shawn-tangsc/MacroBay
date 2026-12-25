@@ -2,7 +2,7 @@ import { platformWebSearchSessionToolName } from '@platform/ai/web-search/platfo
 import { webSearchToolNames } from '@platform/ai/web-search/tools/webSearchToolNames'
 import { intelligenceAgentRoles } from '../agents/roles'
 import { newsVerificationToolNames } from './newsInterpretationTools'
-import { newsAnalysisAuthorOfZodiacKey } from './newsAnalysisAuthors'
+import { newsAnalysisAuthorOfAssignedRun, newsAnalysisAuthorOfZodiacKey } from './newsAnalysisAuthors'
 
 /**
  * 哪条分析档可以联网（Chief 2026-12-07 拍板：走仓内端口契约，不去配仓外 bot profile）。
@@ -31,19 +31,37 @@ export const MACRO_ANALYSIS_ALLOWED_TOOLS = Object.freeze([
  * 三级兜底的最后一级——原文链接抓不到时按标题搜同一件事，一次运行最多 1 次，
  * 搜到的内容只用于「发生了什么」那一段并标明来源，不当成我们的读数。
  */
-export function newsSentimentAllowedToolsOfRole(): readonly string[] {
-  const role = intelligenceAgentRoles.find(candidate => candidate.zodiacKey === 'news-sentiment')
+export function newsAllowedToolsOfZodiacKey(zodiacKey: string): readonly string[] {
+  const role = intelligenceAgentRoles.find(candidate => candidate.zodiacKey === zodiacKey)
   // 名字取自平台那份内置工具名常量，不另写字符串（改名时编译期就断）。
   const webTools = webSearchToolNames.filter(name => name === 'web_fetch' || name === 'web_search')
   return Object.freeze([...newsVerificationToolNames(role?.tools ?? []), ...webTools])
+}
+
+/** 申猴旧档的只读工具 + 联网（兼容旧调用方；新作者按 `newsAllowedToolsOfZodiacKey` 取自己的）。 */
+export function newsSentimentAllowedToolsOfRole(): readonly string[] {
+  return newsAllowedToolsOfZodiacKey('news-sentiment')
+}
+
+/**
+ * 本次新闻 run 的**实际作者**允许的工具（2026-12-25 架构复核阻断）：
+ * 新闻作者池是白尾/朱尾/青尾/墨尾（申猴不在池里），小弟的 `role.tools` 比申猴多
+ * `get_source_health`；只拿申猴名单会把小弟的这些调用漏成不受限。
+ * 没有作者绑定的旧 run 回落申猴名单。
+ */
+export function newsAuthorAllowedToolsOfRun(
+  run: Readonly<{ assignedAuthorAgentId?: string | null }>
+): readonly string[] {
+  const author = newsAnalysisAuthorOfAssignedRun(run)
+  return newsAllowedToolsOfZodiacKey(author?.zodiacKey ?? 'news-sentiment')
 }
 
 /** 这一档该给哪些工具：只有宏观那档与舆情给联网，其余返回 undefined（＝沿用 bot 自己那套，行为不变）。 */
 export function analysisAllowedToolsFor(zodiacKey: string | undefined): readonly string[] | undefined {
   if (zodiacKey === 'macro-calendar') return MACRO_ANALYSIS_ALLOWED_TOOLS
   // 新闻分析作者池（申猴旧档 + 白尾/朱尾/青尾/墨尾）：同一份只读工具子集 + web_fetch/web_search。
-  if (zodiacKey === 'news-sentiment' || newsAnalysisAuthorOfZodiacKey(zodiacKey) !== undefined) {
-    return newsSentimentAllowedToolsOfRole()
+  if (zodiacKey !== undefined && (zodiacKey === 'news-sentiment' || newsAnalysisAuthorOfZodiacKey(zodiacKey) !== undefined)) {
+    return newsAllowedToolsOfZodiacKey(zodiacKey)
   }
   return undefined
 }
