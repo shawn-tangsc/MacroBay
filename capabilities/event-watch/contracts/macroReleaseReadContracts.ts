@@ -16,7 +16,7 @@ export type MacroReleaseFactValueState =
 
 export type MacroReleaseConsensusKind = 'vendor' | 'market' | 'none'
 
-export type MacroReleaseEligibility = Readonly<{ eligible: boolean; rule: string }>
+export type MacroReleaseEligibility = Readonly<{ eligible: boolean; rule: string; tier?: 1 | 2 }>
 
 export type MacroReleaseBranchMatchKey =
   | 'above' | 'inline' | 'below'
@@ -128,6 +128,11 @@ export type MacroReleaseQuery = Readonly<{
   to: string
   asOf: string
   locale?: 'zh' | 'en'
+  /**
+   * 限定消费方：`event-trade` 才把重点二级发布纳入合格范围（并回传 `eligibility.tier`）。
+   * 缺省 = 原来的「美国一级 12 码 + FOMC」，其它消费者不受影响。
+   */
+  scope?: 'event-trade'
 }>
 
 export type MacroReleaseReadResult =
@@ -142,6 +147,8 @@ export type MacroReleaseReadResult =
 
 /** 「一级 12 码 + FOMC」的资格规则名；资格判定只在 event-watch 这一处。 */
 export const MACRO_RELEASE_ELIGIBILITY_RULE = 'event-watch:us-tier1-12-codes-or-fomc'
+/** 辰龙事件交易范围：在一级 12 码 + FOMC 之外纳入重点二级发布。 */
+export const EVENT_TRADE_MACRO_RELEASE_ELIGIBILITY_RULE = 'event-watch:us-tier1-12-codes-or-fomc-or-event-trade-tier2'
 
 /** 数据类（有可比共识或盘口对照）的闭集分支模板。 */
 export const MACRO_RELEASE_DATA_BRANCH_TEMPLATE: readonly MacroReleaseBranchTemplateEntry[] = Object.freeze([
@@ -164,12 +171,13 @@ export function isMacroReleaseQuery(value: unknown): value is MacroReleaseQuery 
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
   const keys = Reflect.ownKeys(record)
-  if (keys.some((key) => typeof key !== 'string' || !['from', 'to', 'asOf', 'locale'].includes(key))) return false
+  if (keys.some((key) => typeof key !== 'string' || !['from', 'to', 'asOf', 'locale', 'scope'].includes(key))) return false
   if (typeof record.from !== 'string' || typeof record.to !== 'string' || typeof record.asOf !== 'string') return false
   if (!instantPattern.test(record.asOf) || !Number.isFinite(Date.parse(record.asOf))) return false
   const from = Date.parse(record.from)
   const to = Date.parse(record.to)
   if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) return false
   if (record.locale !== undefined && record.locale !== 'zh' && record.locale !== 'en') return false
+  if (record.scope !== undefined && record.scope !== 'event-trade') return false
   return true
 }

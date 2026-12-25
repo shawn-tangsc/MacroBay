@@ -13,6 +13,7 @@ import type {
   HomeEventTradeConclusionCard
 } from '../../contracts/eventTradeRecords'
 import type { EventTradePlanView } from '../../contracts/eventTradePlan'
+import type { EventTradeExpiriesView } from '../../contracts/eventTradeExpiries'
 import type { DxyHistoryView } from '../../contracts/dxyHistory'
 import type { MonkeyHandoffQueuesView } from '../../contracts/monkeyHandoff'
 import type { MacroReleaseQuery, MacroReleaseReadResult } from '@capabilities/event-watch/browser'
@@ -82,6 +83,15 @@ export function createEventTradeClient(invoke: Invoke = invokeRegisteredMethod) 
         input,
         ['available', 'unavailable'],
         { state: 'unavailable', failureCode: 'query-unavailable' } as MacroReleaseReadResult
+      )
+    },
+    /** 月度/季度期权到期日程：只读，读不到是 unavailable，不当空。 */
+    queryExpiries(input: Readonly<{ from: string; to: string; asOf: string }>): Promise<EventTradeExpiriesView> {
+      return call(
+        EVENT_TRADE_PUBLIC_QUERY_METHODS.queryEventTradeExpiries,
+        input,
+        ['available', 'unavailable'],
+        { state: 'unavailable', reason: 'query-unavailable' } as EventTradeExpiriesView
       )
     },
     /** 申猴交接接收后的两类队列（确认事件 / 线索）：只读已落库事件工作，不主动读申猴。 */

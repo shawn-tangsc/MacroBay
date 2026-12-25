@@ -99,7 +99,9 @@ export function createMacroReleaseRead(deps: MacroReleaseReadDeps):
       }
       const officialPublishedAt = officialLookupOf(deps, months, input.asOf)
       const releases = await buildMacroReleaseRows({
-        events, from: input.from, to: input.to, asOf: input.asOf, locale, officialPublishedAt,
+        events, from: input.from, to: input.to, asOf: input.asOf, locale,
+        ...(input.scope === undefined ? {} : { scope: input.scope }),
+        officialPublishedAt,
         ...(deps.readMarketConsensus === undefined ? {} : { readMarketConsensus: deps.readMarketConsensus })
       })
       return { state: 'available', asOf: input.asOf, from: input.from, to: input.to, releases }

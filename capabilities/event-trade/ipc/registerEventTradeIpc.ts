@@ -15,6 +15,7 @@ import { queryMacroReleases } from '../application/macroReleases'
 import { queryMonkeyHandoffQueues } from '../application/monkeyHandoffReceiver'
 import { queryEventTradeExecutionBlocks } from '../application/executionBlocks'
 import { queryEventTradePlan } from '../application/eventTradePlans'
+import { queryEventTradeExpiries } from '../application/eventTradeExpiries'
 import { isMacroReleaseQuery } from '@capabilities/event-watch/browser'
 import { EVENT_TRADE_PUBLIC_QUERY_METHODS } from '../contracts/publicQueryMethods'
 
@@ -67,6 +68,7 @@ export function registerEventTradeIpc(productId: string, register: ProductIpcReg
     if (!isMacroReleaseQuery(payload)) return { state: 'unavailable', failureCode: 'input-invalid' }
     return queryMacroReleases(payload)
   })
+  register(productId, EVENT_TRADE_PUBLIC_QUERY_METHODS.queryEventTradeExpiries, payload => queryEventTradeExpiries(payload))
   register(productId, EVENT_TRADE_PUBLIC_QUERY_METHODS.queryEventTradeQueues, payload => {
     const input = payloadOf(payload)
     if (input === undefined) return queryMonkeyHandoffQueues()

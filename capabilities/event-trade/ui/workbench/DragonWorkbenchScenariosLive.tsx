@@ -214,7 +214,7 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
                 <div className="scen-head">
                   <div className="scen-title">
                     <b>{current.title}</b>
-                    <span className="tag gold">一级</span>
+                    <span className="tag gold">{current.eligibility.tier === 2 ? '二级' : '一级'}</span>
                     <span className="scen-when"><em>{whenText(current, formatTime)}</em><span className="scen-state-inline">{planStateLabel}</span></span>
                   </div>
                   <div className="scen-mkt">

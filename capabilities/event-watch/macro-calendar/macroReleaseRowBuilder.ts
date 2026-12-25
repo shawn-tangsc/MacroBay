@@ -6,7 +6,8 @@ import type {
   MacroReleasePolymarketConsensusState, MacroReleasePublishedAtState, MacroReleaseRow, MacroReleaseThreshold
 } from '../contracts/macroReleaseReadContracts'
 import {
-  MACRO_RELEASE_DATA_BRANCH_TEMPLATE, MACRO_RELEASE_ELIGIBILITY_RULE, MACRO_RELEASE_FOMC_BRANCH_TEMPLATE
+  EVENT_TRADE_MACRO_RELEASE_ELIGIBILITY_RULE, MACRO_RELEASE_DATA_BRANCH_TEMPLATE,
+  MACRO_RELEASE_ELIGIBILITY_RULE, MACRO_RELEASE_FOMC_BRANCH_TEMPLATE
 } from '../contracts/macroReleaseReadContracts'
 import type { MarketCalendarEvent } from '../contracts/marketCalendarEventContracts'
 import type { MarketCalendarValue } from '../contracts/marketCalendarQueryContracts'
@@ -16,6 +17,7 @@ import { macroCalendarReleaseValueMappings } from './macroCalendarReleaseValueMa
 import { nameForMetricKey } from './marketCalendarCodeNames'
 import type { PolymarketConsensusReading } from './polymarketConsensus'
 import { fomcDecisionReleaseGroup, releaseGroupOfEvent } from './marketCalendarReleaseGroupAliases'
+import { isEventTradeExtendedReleaseMetricKey } from './eventTradeExtendedReleases'
 import {
   marketCalendarReleaseGroupByMetricKey, marketCalendarReleaseGroupPrimary, tierOfMetricKey
 } from './marketCalendarReleaseGroups'
@@ -34,6 +36,7 @@ export type MacroReleaseBuildInput = Readonly<{
   to: string
   asOf: string
   locale: 'zh' | 'en'
+  scope?: 'event-trade'
   officialPublishedAt: OfficialPublishedAtLookup
   readMarketConsensus?: MacroReleaseMarketConsensusReader
 }>
@@ -325,8 +328,12 @@ export async function buildMacroReleaseRows(input: MacroReleaseBuildInput): Prom
         ?? measures.find((measure) => measure.eventNameKey === 'evt.monetary-policy-statement') ?? measures[0]!
       : measures.find((measure) => measure.eventNameKey === marketCalendarReleaseGroupPrimary[draft.group]) ?? measures[0]!
     const countryCode = draft.isFomc ? (primaryEvent.countryCode ?? 'US') : primaryEvent.countryCode
-    const eligible = draft.isFomc || (countryCode === 'US'
+    const tierOne = draft.isFomc || (countryCode === 'US'
       && measures.some((measure) => measure.eventNameKey !== undefined && tierOfMetricKey(measure.eventNameKey) === 1))
+    const extendedTier2 = input.scope === 'event-trade' && countryCode === 'US'
+      && measures.some((measure) => measure.eventNameKey !== undefined
+        && isEventTradeExtendedReleaseMetricKey(measure.eventNameKey))
+    const eligible = tierOne || extendedTier2
     let branchTemplate: readonly MacroReleaseBranchTemplateEntry[] = []
     let threshold: MacroReleaseThreshold | null = null
     let fomcDecision: MacroReleaseFomcDecisionState | undefined
@@ -359,7 +366,11 @@ export async function buildMacroReleaseRows(input: MacroReleaseBuildInput): Prom
       ...(schedule.scheduledDate === undefined ? {} : { scheduledDate: schedule.scheduledDate }),
       ...(schedule.timePrecision === undefined ? {} : { timePrecision: schedule.timePrecision }),
       publishedAt: publishedAtOf({ lookup: input.officialPublishedAt, isFomc: draft.isFomc, periodKey: draft.periodKey, measures }),
-      eligibility: { eligible, rule: MACRO_RELEASE_ELIGIBILITY_RULE },
+      eligibility: {
+        eligible,
+        rule: tierOne ? MACRO_RELEASE_ELIGIBILITY_RULE : extendedTier2 ? EVENT_TRADE_MACRO_RELEASE_ELIGIBILITY_RULE : MACRO_RELEASE_ELIGIBILITY_RULE,
+        ...(input.scope === 'event-trade' && eligible ? { tier: tierOne ? 1 : 2 } : {})
+      },
       primaryMeasure, measures,
       branchTemplate, threshold,
       polymarketConsensus: primaryMeasure.polymarketConsensus,

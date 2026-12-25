@@ -4,7 +4,7 @@
  * 每拍（`event-trade.workSweep` 作业，60s）：
  * 1. 找到点相位并幂等入队分析运行（`requestGroupCorrection` + 触发键 `event-trade.plan` /
  *    `.conclusion` / `.expiry-review`）：
- *    - 日程宏观（只吃丑牛 `eligibility.eligible = true`）：
+ *    - 日程宏观（只吃丑牛 `eligibility.eligible = true`：一级 12 码 + FOMC，以及辰龙范围内的重点二级）：
  *      · **预案持续刷新**（用户 2026-12-25）：同一事件可多次出预案，每次新结果覆盖最新版；
  *        精确时刻（scheduledAt）从发布前 14 天开始，按剩余时间分档 24h→6h→1h 刷新；
  *        只有日期（scheduledDate，待排时刻）从 60 天内开始：7 天内每天一次、更远每周一次；
@@ -17,6 +17,7 @@
  * `unavailable`，下一拍重试，不造数据。
  */
 import { currentPlatformAnalysisRuntime } from '@platform/desktop/main/analysisRuntimeAssembly'
+import { exceedsSurpriseTrigger } from '@capabilities/event-watch/browser'
 
 import type { EventTradeInstrument } from '../contracts/assetConfig'
 import {
@@ -262,7 +263,12 @@ export async function listDueEventTradeWork(now: string): Promise<readonly Event
         const publishedMs = Date.parse(row.publishedAt.value)
         if (!Number.isFinite(publishedMs)) continue
         const conclusionMs = publishedMs + CONCLUSION_OFFSET_MS
-        if (inWindow(nowMs, conclusionMs, conclusionMs + WINDOW_MS)) {
+        // 重点二级：发布前预案照常写；发布后只有意外幅度过线（复用丑牛 trigger 口径）才出结论。
+        // 一级 / FOMC 仍按原规则在发布 +15m 出结论。
+        const isTierTwo = row.eligibility.tier === 2
+        const surpriseQualified = !isTierTwo
+          || (row.primaryMeasure.surprise !== null && exceedsSurpriseTrigger(row.primaryMeasure.surprise))
+        if (surpriseQualified && inWindow(nowMs, conclusionMs, conclusionMs + WINDOW_MS)) {
           push({ eventKey, eventName, phase: 'conclusion', triggerKey: EVENT_TRADE_TRIGGER_KEY_BY_PHASE.conclusion, eventSourceType: 'scheduled', dueAt: new Date(conclusionMs).toISOString(), instruments })
         }
         const expiryMs = conclusionMs + WINDOW_MS

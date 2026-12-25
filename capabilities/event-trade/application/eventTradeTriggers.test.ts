@@ -153,6 +153,46 @@ describe('事件交易相位触发与结论发布', () => {
     expect((await listDueEventTradeWork(NOW)).map((request) => `${request.eventKey}:${request.phase}`)).toEqual(['bull:US.NFP.2026-11:expiry-review'])
   })
 
+  it('重点二级：发布前照常写预案；发布后只有意外幅度过线才出结论，一级仍照常出结论', async () => {
+    const extended = { eligible: true, rule: 'event-watch:us-tier1-12-codes-or-fomc-or-event-trade-tier2', tier: 2 }
+    const surprise = (direction: string, difference: number, unit: 'pp' | 'relative-percent' = 'pp') => ({
+      direction, absoluteDifference: difference, relativeDifferencePercent: 5,
+      presentation: { unit, value: difference }, reason: null
+    })
+    setup([
+      release({
+        releaseKey: 'US.ISM.2026-11', scheduledAt: '2026-12-24T17:00:00.000Z', eligibility: extended,
+        primaryMeasure: { title: 'ISM 服务业 PMI', unit: 'index' }
+      }),
+      release({
+        releaseKey: 'US.RETAIL.2026-11', scheduledAt: '2026-12-24T11:30:00.000Z',
+        publishedAt: { state: 'present', value: '2026-12-24T11:40:00.000Z', origin: 'source' },
+        eligibility: extended, primaryMeasure: { title: '零售销售月率', unit: '%', surprise: surprise('inline', 0) }
+      }),
+      release({
+        releaseKey: 'US.GDP.2026-Q3', scheduledAt: '2026-12-24T11:30:00.000Z',
+        publishedAt: { state: 'present', value: '2026-12-24T11:40:00.000Z', origin: 'source' },
+        eligibility: extended, primaryMeasure: { title: 'GDP 终值', unit: '%', surprise: null }
+      }),
+      release({
+        releaseKey: 'US.JOLTS.2026-11', scheduledAt: '2026-12-24T11:30:00.000Z',
+        publishedAt: { state: 'present', value: '2026-12-24T11:40:00.000Z', origin: 'source' },
+        eligibility: extended, primaryMeasure: { title: 'JOLTS 职位空缺', unit: 'k', surprise: surprise('beat', 0.5, 'relative-percent') }
+      }),
+      release({
+        releaseKey: 'US.CPI.2026-11', scheduledAt: '2026-12-24T11:30:00.000Z',
+        publishedAt: { state: 'present', value: '2026-12-24T11:40:00.000Z', origin: 'source' },
+        primaryMeasure: { title: 'CPI 年率', unit: '%', surprise: surprise('inline', 0) }
+      })
+    ])
+    const due = (await listDueEventTradeWork(NOW)).map((request) => `${request.eventKey}:${request.phase}`).sort()
+    expect(due).toEqual([
+      'bull:US.CPI.2026-11:conclusion',
+      'bull:US.ISM.2026-11:plan',
+      'bull:US.JOLTS.2026-11:conclusion'
+    ])
+  })
+
   it('申猴确认事件（triggered）触发即结论；lead（lead-observed）零触发', async () => {
     const store = setup([], [
       work({ eventKey: 'monkey:h-1', status: 'triggered', triggeredAt: '2026-12-24T11:58:00.000Z' }),

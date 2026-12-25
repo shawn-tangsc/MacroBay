@@ -181,6 +181,51 @@ describe('丑牛发布级读口（B4a）', () => {
     expect(core.polymarketConsensus).toEqual({ state: 'unavailable', reason: 'no-market' })
   })
 
+  it('辰龙事件交易 scope：只纳入重点二级并回传 tier=2，缺省调用与其它二级保持原样', async () => {
+    const read = reader({
+      events: [
+        event({
+          eventKey: 'ek-ism-services', observationKey: 'obs-ism-services', title: 'ISM 服务业 PMI',
+          eventNameKey: 'US.ISM_SERVICES.SA.LEVEL', periodKey: '2026-11',
+          scheduledAt: '2026-12-23T15:00:00.000Z', consensus: { displayValue: '54.5' },
+          providerPrevious: { displayValue: '54.5' }, providerActual: { displayValue: '55.8' }, releaseStatus: 'published'
+        }),
+        event({
+          eventKey: 'ek-retail', observationKey: 'obs-retail', title: '零售销售月率',
+          eventNameKey: 'US.RETAIL_SALES.SA.MOM', periodKey: '2026-11',
+          scheduledAt: '2026-12-23T13:30:00.000Z', consensus: { displayValue: '0.2%' },
+          providerPrevious: { displayValue: '0.8%' }, providerActual: { displayValue: '0.2%' }, releaseStatus: 'published'
+        }),
+        event({
+          eventKey: 'ek-claims', observationKey: 'obs-claims', title: '初请失业金',
+          eventNameKey: 'US.JOBLESS_CLAIMS_INITIAL.SA.COUNT', periodKey: '2026-12-19',
+          scheduledAt: '2026-12-23T13:30:00.000Z', releaseStatus: 'scheduled'
+        })
+      ]
+    })
+    const base = await read(key)
+    if (base.state !== 'available') throw new Error('should be available')
+    expect(base.releases.every((row) => row.eligibility.eligible === false)).toBe(true)
+
+    const scoped = await read({ ...key, scope: 'event-trade' })
+    if (scoped.state !== 'available') throw new Error('should be available')
+    const ism = scoped.releases.find((row) => row.releaseKey === 'us-ism-services|2026-11')!
+    expect(ism.eligibility).toEqual({
+      eligible: true,
+      rule: 'event-watch:us-tier1-12-codes-or-fomc-or-event-trade-tier2',
+      tier: 2
+    })
+    expect(ism.branchTemplate.map((entry) => entry.match)).toEqual(['above', 'inline', 'below'])
+    expect(ism.threshold).toEqual({ kind: 'relative-percent', value: 5 })
+    const retail = scoped.releases.find((row) => row.releaseKey === 'us-retail-sales|2026-11')!
+    expect(retail.eligibility.eligible).toBe(true)
+    expect(retail.eligibility.tier).toBe(2)
+    // 初请仍是二级但不在重点表里：即使 event-trade scope 也不合格。
+    const claims = scoped.releases.find((row) => row.releaseKey === 'us-jobless-claims|2026-12-19')!
+    expect(claims.eligibility.eligible).toBe(false)
+    expect(claims.eligibility).not.toHaveProperty('tier')
+  })
+
   it('盘口替代对照：缺 vendor 共识、有四概念盘口时 consensusKind=market 且分支模板照常出', async () => {
     const read = reader({
       events: [event({ eventKey: 'ek-core-pce', observationKey: 'obs-core-pce', title: '核心 PCE 年率', eventNameKey: 'US.CORE_PCE.SA.YOY', periodKey: '2026-11' })],

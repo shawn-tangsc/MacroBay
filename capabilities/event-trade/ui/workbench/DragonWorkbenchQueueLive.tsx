@@ -7,8 +7,10 @@ import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import type { MacroReleaseRow } from '@capabilities/event-watch/browser'
 
 import type { EventWorkRecord, MonkeyHandoffQueuesView } from '../../contracts/monkeyHandoff'
+import type { EventTradeExpiryItem } from '../../contracts/eventTradeExpiries'
 import { eventTradeClient } from '../read/eventTradeClient'
 import { useMacroReleaseWindow } from './useMacroReleaseWindow'
+import { useEventTradeExpiriesWindow } from './useEventTradeExpiries'
 import { DragonWorkbenchEmpty } from './DragonWorkbenchEmpty'
 import monkeyHeadUrl from './assets/monkey-head.png'
 import oxHeadUrl from './assets/ox-head.png'
@@ -121,6 +123,7 @@ export function DragonWorkbenchQueueLive(): ReactElement {
   // 过去已发布的场次不进队列（用户 2026-12-24：怎么是过去的事件？）。
   const { view, reload } = useMacroReleaseWindow(7)
   const { view: wideView } = useMacroReleaseWindow(400)
+  const expiries = useEventTradeExpiriesWindow(7)
   const monkey = useMonkeyQueues()
   const nowMs = Date.now()
   const withinWindow = view.state === 'available'
@@ -139,6 +142,19 @@ export function DragonWorkbenchQueueLive(): ReactElement {
     // 利率决议只在有具体时刻时进日程队列；待排时刻的日期型不落。
     .filter((row) => !row.isFomc || row.scheduledAt !== undefined)
     .sort((left, right) => eventTimeMs(left) - eventTimeMs(right))
+  // 月度/季度到期只在「到期前 24 小时 ～ 到期后 4 小时」短窗里出现，不做发布分支、也不触发 AI 分析。
+  const expiryItems: readonly EventTradeExpiryItem[] = expiries.view?.state === 'available'
+    ? expiries.view.items.filter((item) => {
+      const at = Date.parse(item.at)
+      return Number.isFinite(at) && nowMs >= at - 24 * 60 * 60 * 1_000 && nowMs < at + 4 * 60 * 60 * 1_000
+    })
+    : []
+  type ScheduledItem = Readonly<{ kind: 'release'; row: MacroReleaseRow; at: number }>
+    | Readonly<{ kind: 'expiry'; item: EventTradeExpiryItem; at: number }>
+  const scheduledItems: readonly ScheduledItem[] = [
+    ...rows.map((row): ScheduledItem => ({ kind: 'release', row, at: eventTimeMs(row) })),
+    ...expiryItems.map((item): ScheduledItem => ({ kind: 'expiry', item, at: Date.parse(item.at) }))
+  ].sort((left, right) => left.at - right.at)
   const monkeyEvents = monkey.view?.state === 'available' ? monkey.view.eventQueue : []
   const monkeyLeads = monkey.view?.state === 'available' ? monkey.view.leadQueue : []
   const [scheduledShown, setScheduledShown] = useState(3)
@@ -149,7 +165,7 @@ export function DragonWorkbenchQueueLive(): ReactElement {
     ...monkeyEvents.map((work) => ({ key: `event:${work.eventKey}`, kind: 'event' as const, work, at: Date.parse(work.confirmedAt ?? work.firstSeenAt) })),
     ...monkeyLeads.map((work) => ({ key: `lead:${work.eventKey}`, kind: 'lead' as const, work, at: Date.parse(work.firstSeenAt) }))
   ].sort((left, right) => (Number.isFinite(right.at) ? right.at : 0) - (Number.isFinite(left.at) ? left.at : 0))
-  const shownScheduled = rows.slice(0, scheduledShown)
+  const shownScheduled = scheduledItems.slice(0, scheduledShown)
   const shownBreaking = breaking.slice(0, breakingShown)
   const onScrollMore = (event: UIEvent<HTMLDivElement>, total: number, setShown: (update: (value: number) => number) => void): void => {
     const list = event.currentTarget
@@ -163,9 +179,9 @@ export function DragonWorkbenchQueueLive(): ReactElement {
       if (list === null || shown >= total || list.clientHeight === 0) return
       if (list.scrollHeight <= list.clientHeight + 4) setShown((value) => Math.min(total, value + 3))
     }
-    fill(scheduledListRef.current, scheduledShown, rows.length, setScheduledShown)
+    fill(scheduledListRef.current, scheduledShown, scheduledItems.length, setScheduledShown)
     fill(breakingListRef.current, breakingShown, breaking.length, setBreakingShown)
-  }, [scheduledShown, breakingShown, rows.length, breaking.length])
+  }, [scheduledShown, breakingShown, scheduledItems.length, breaking.length])
 
   return (
     <>
@@ -176,19 +192,36 @@ export function DragonWorkbenchQueueLive(): ReactElement {
             <span className="av sm"><img data-agent-avatar="ox" src={oxHeadUrl} alt="" /></span>
             <b>日程事件</b>
           </div>
-          <div className="q-list" ref={scheduledListRef} onScroll={(event) => onScrollMore(event, rows.length, setScheduledShown)}>
+          <div className="q-list" ref={scheduledListRef} onScroll={(event) => onScrollMore(event, scheduledItems.length, setScheduledShown)}>
             {view.state === 'loading' ? <LoadingState label="读取中" minHeight={40} /> : null}
             {view.state === 'unavailable' ? (
               <p className="q-sub">日程事件拿不到（{view.failureCode}）<button className="go" type="button" onClick={reload}>再试一次</button></p>
             ) : null}
-            {view.state === 'available' && rows.length === 0 ? <DragonWorkbenchEmpty message="未来 7 天没有已录入的一级事件" /> : null}
+            {view.state === 'available' && scheduledItems.length === 0 && expiries.view?.state === 'available'
+              ? <DragonWorkbenchEmpty message="未来 7 天没有已录入的重点事件" />
+              : null}
+            {expiries.view?.state === 'unavailable'
+              ? <p className="q-sub">到期日程拿不到（{expiries.view.reason}）<button className="go" type="button" onClick={expiries.reload}>再试一次</button></p>
+              : null}
             {shownScheduled.map((row) => {
-              const label = stateLabel(row, nowMs)
+              if (row.kind === 'expiry') {
+                const item = row.item
+                return (
+                  <div className="q-row" key={`expiry:${item.day}:${item.at}`}>
+                    <time>{queueTime(item.at)}</time>
+                    <b>{item.kind === 'quarterly' ? '季度大到期' : '月度到期'}</b>
+                    <span className="tag">期权</span>
+                    <span className="chip wait">{nowMs < Date.parse(item.at) ? '到期前 24 小时' : '到期后 4 小时'}</span>
+                  </div>
+                )
+              }
+              const release = row.row
+              const label = stateLabel(release, nowMs)
               return (
-                <div className="q-row" key={row.releaseKey}>
-                  <time>{whenText(row, queueTime)}</time>
-                  <b>{row.title}</b>
-                  <span className="tag gold">一级</span>
+                <div className="q-row" key={release.releaseKey}>
+                  <time>{whenText(release, queueTime)}</time>
+                  <b>{release.title}</b>
+                  <span className="tag gold">{release.eligibility.tier === 2 ? '二级' : '一级'}</span>
                   <span className={`chip${statusTone(label)}`}>{label}</span>
                 </div>
               )

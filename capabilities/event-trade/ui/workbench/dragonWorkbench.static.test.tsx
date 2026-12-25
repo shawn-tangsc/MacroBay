@@ -109,6 +109,7 @@ beforeEach(() => {
     dispatchEvent: () => false
   })) as unknown as typeof window.matchMedia
   vi.spyOn(eventTradeClient, 'queryCurrentTrades').mockResolvedValue({ state: 'empty', asOf })
+  vi.spyOn(eventTradeClient, 'queryExpiries').mockResolvedValue({ state: 'available', asOf, items: [] })
   vi.spyOn(eventTradeClient, 'queryRecords').mockResolvedValue({
     state: 'available',
     records: [{
@@ -296,6 +297,37 @@ describe('辰龙工作台静态页', () => {
     expect(leadRow?.querySelector('.chip')?.textContent).toBe('线索 · 观察中')
     expect(leadRow?.nextElementSibling?.textContent).toContain('可能影响价格交易')
     expect(leadRow?.nextElementSibling?.textContent).toContain('NVDA')
+  })
+
+  it('重点二级标「二级」；月度/季度到期只在到期前 24 小时到后 4 小时窗口出现', async () => {
+    const now = Date.now()
+    const at = new Date(now + 2 * 60 * 60 * 1_000).toISOString()
+    vi.spyOn(eventTradeClient, 'queryMacroReleases').mockResolvedValue({
+      state: 'available', asOf: new Date(now).toISOString(), from: new Date(now).toISOString(), to: new Date(now + 7 * 86_400_000).toISOString(),
+      releases: [{
+        releaseKey: 'US.ISM.2026-11', title: 'ISM 服务业 PMI', countryCode: 'US', isFomc: false, scheduledAt: at, timePrecision: 'minute',
+        publishedAt: { state: 'missing' },
+        eligibility: { eligible: true, rule: 'event-watch:us-tier1-12-codes-or-fomc-or-event-trade-tier2', tier: 2 },
+        primaryMeasure: { observationKey: 'obs-ism', title: 'ISM 服务业 PMI', actual: { state: 'missing' }, consensus: { state: 'missing' }, previous: { state: 'missing' }, consensusKind: 'none', surprise: null, polymarketConsensus: { state: 'not-applicable' } },
+        measures: [], branchTemplate: [], threshold: null, polymarketConsensus: { state: 'not-applicable' },
+        coverage: 'available', sourceObservedAt: at, asOf: at
+      }]
+    } as never)
+    vi.spyOn(eventTradeClient, 'queryExpiries').mockResolvedValue({
+      state: 'available', asOf: new Date(now).toISOString(),
+      items: [
+        { day: '2026-12-27', at, kind: 'quarterly' },
+        { day: '2026-12-31', at: new Date(now + 5 * 86_400_000).toISOString(), kind: 'monthly' }
+      ]
+    })
+    const dom = remount(() => createElement(DragonWorkbenchPageEntry))
+    await flush()
+    const column = dom.querySelectorAll('#queue .q-col')[0]
+    expect(column?.textContent).toContain('ISM 服务业 PMI')
+    expect(column?.textContent).toContain('二级')
+    expect(column?.textContent).toContain('季度大到期')
+    expect(column?.textContent).toContain('到期前 24 小时')
+    expect(column?.textContent).not.toContain('月度到期')
   })
 
   it('事件队列每栏是内部卡片，每批 3 条，滚动到底部继续加载下一批', async () => {
