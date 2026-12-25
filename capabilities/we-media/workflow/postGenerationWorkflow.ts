@@ -37,10 +37,10 @@ import { postWorkLogActorOf } from '../contracts/actorDeclaration'
 import type { PostWorkLogAppendPort, PostWorkLogStorePort } from '../contracts/workLogPort'
 import { goalOf, recentPublishedForPrompt, type RecentPublishedPromptPost } from './postGenerationGoal'
 import { seedCandidatesPayloadOf } from './postGenerationSeeds'
-import { TITLE_REVIEW_DELIVERABLE_TEXT, originSetupOf } from './postGenerationOriginSteps'
+import { FINAL_REVIEW_DELIVERABLE_TEXT, originSetupOf } from './postGenerationOriginSteps'
 import { appendRunRevisionOf, settleFinishPushOf, type TerminalDeferState } from './postGenerationPublishAtFinish'
 import { appendPostOutcomeStreamLineOf, streamNewStepsOf } from './postGenerationStepStream'
-import { PUBLISH_VERDICT_PATTERN, draftReadyOf, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
+import { PUBLISH_VERDICT_PATTERN, finalReadyOf, finalReviewRedoTargetOf, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
 import { channelMaterialOf, materialSourceOf, materialUsableOf, type PostGenerationMaterial } from './postGenerationMaterial'
 import { refuseStaleOf } from './postGenerationStaleGate'
 import { materialSheetOf, outlineOf, prepOfCardAndOutline, receiptSnapshotOfStep, reviewRecordOf, stepNamedOf } from './postGenerationTraceFields'
@@ -49,6 +49,7 @@ import { PREP_REQUIRED_NAMES } from '../contracts/postGenerationItems'
 import { deliveryPayloadOf, judgementPayloadOf } from './postGenerationRunFields'
 import { POSTGEN_HARD_LIMIT_SECONDS, giveUpReasonOf } from './postGenerationDeadline'
 import {
+  finalNotReadyFailureOf,
   noReasonFailureOf,
   prepMissingFailureOf,
   reviewFailureOf,
@@ -60,11 +61,11 @@ import {
   initialVerdictOf,
   parseReviewOf,
   prepMissingOf,
-  recheckVerdictOf,
   refusalReasonOf,
   type PrepItemName
 } from '../contracts/postGenerationItems'
 import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
+import { deliveredTitleOf } from '../contracts/postGenerationPost'
 import { clockLabelOf, memberNameOf, objectOfMaterial, readableFailureOf, sanitizeObject, stepAtOf, textAtOf, textOfNamedOf } from './postGenerationNaming'
 import { appendRunVersion } from './postGenerationRecordWrite'
 import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
@@ -102,7 +103,6 @@ export function createPostGenerationRunner(input: Readonly<{
   /** 用例注入：静默上限（多久没有新消息才判停）；生产 25 分钟（真机一单 12–18 分钟）。 */
   stallMs?: number
   pollMs?: number
-  readyGraceSeconds?: number
   /** §9.27 开单取一次最近已发实样（生产注入发帖库只读；缺省空，不阻断）。 */
   recentPublished?: (limit: number) => readonly RecentPublishedPromptPost[]
   /** 推手机：走平台通知系统；没传就只写记录（不假装推过）。 */
@@ -139,13 +139,14 @@ export function createPostGenerationRunner(input: Readonly<{
     if (!origin.isViewOrigin && judgement.state !== 'available') input.log?.('warn', 'post-generation-judgement-missing', { itemId: judgement.itemId, message: judgement.message })
     const nowDate = input.now ?? (() => new Date())
     const hardLimitSeconds = input.hardLimitSeconds ?? POSTGEN_HARD_LIMIT_SECONDS
-    const readyGrace = input.readyGraceSeconds ?? 180 // 稿齐后再等审标题这么久，没回就按成品收口
 
     /** 步骤表（2026-12-13 用户定）：同一人可以出现多步——巳蛇在初判 / 选观点 / 审稿出现四次。 */
     // 成员带**稳定 agentId**：建群校验按 id 判，改名（墨鳞 · 深度 → 观点评论）不再判「不在宿主里」。
     const stepActor = (name: string) => ({ id: postAgentIdByTitle(name) ?? '', name })
     /** 写手五步固定同一只（用户 2026-12-14：观点评论专门给一个人写，不再按版面选人）。 */
     const writerSlot = stepActor(molin)
+    /** §9.32 写手风格规则前移到生成前：每棒都提醒先看什么能写、什么不能写并自查。 */
+    const writerSelfCheck = '；**生成前先看 `publish-write` 的「生成前先看：什么能写、什么不能写」并逐条自查**（风格/AI 味/模板腔/对仗/改稿腔/固定感叹/金句结尾/假想读者/粗话/表情/口头禅/情绪都在写前守；终审只审对错）'
     /** 任务卡本体（暂不含「交付要求」那一项，见下面 workflow 的组装）。 */
     const card: GroupTaskWorkflow = {
       workKeyPrefix: 'postgen',
@@ -160,22 +161,19 @@ export function createPostGenerationRunner(input: Readonly<{
         { actor: stepActor(snake), deliverable: initialDeliverable, minChars: 6 },
         // 第 ① 步：照初判的指向取素材，下游都从它取。
         { actor: stepActor(canglin), deliverable: '素材单：照初判点的那几方面按《梳理素材》取数——事实句／原文引句／读数明细／来源与链接／发布时间／传导／失效条件；缺的写「缺：哪项＋为什么」，上网找的带链接与抓取时刻', minChars: 40 },
-        { actor: writerSlot, deliverable: topicDeliverable, minChars: 30 },
+        { actor: writerSlot, deliverable: topicDeliverable + writerSelfCheck, minChars: 30 },
         { actor: stepActor(snake), deliverable: '选观点：选第 N 条 + 一句为什么（只选，不写开工卡）', minChars: 4 },
-        // 开工卡卡面 14 项由本单写手写（逻辑大纲单独一棒交，巳蛇只审、不代笔）；项名与详情那 15 行逐字一致。
+        // 开工卡卡面 14 项由本单写手写；§9.32 起开工卡/大纲不单独审，写手按生成前规则自查后交。
         {
           actor: writerSlot,
-          deliverable: prepDeliverable,
+          deliverable: prepDeliverable + writerSelfCheck,
           minChars: 60
         },
-        { actor: writerSlot, deliverable: '逻辑大纲：**动笔前先读 `plain-speech`（说人话）**；六段各一句（① 判断 ② 数据 ③ 换算 ④ 行动 ⑤ 成本与门槛 ⑥ 情绪落点）；**第 ⑥ 段写清「站在谁的位置说＋第一句」**——来不及了型＝第一句是死线或动作，看穿了型＝第一句是反差或事实', minChars: 30 },
-        { actor: stepActor(snake), deliverable: '审卡与大纲：逐项判有没有结论、逐段判合不合格；过 / 不过：改第几项或第几步 + 为什么（只审，不代笔）', minChars: 6 },
-        { actor: writerSlot, deliverable: '正文：**动笔前先读 `plain-speech`（说人话）**；照审过的开工卡与大纲写正文（用【正文】包住，不含标题、不留占位标题行）', minChars: MIN_DRAFT_CHARS },
-        { actor: stepActor(snake), deliverable: '审正文：**审前先读 `plain-speech`（说人话）**；发 / 不发 + 理由 + 改稿轮次；不过只点「改第几处」（只审，不代笔）', minChars: 4 },
-        // 标题单独一步、看着已通过的正文起（用户 2026-12-13 定稿：正文与标题分两次审）。
-        // 标题归写手、巳蛇只审（用户 2026-12-14 反转 12-13 的「编辑起标题」）；文案由产品经理定（f072b8a30）。
-        { actor: writerSlot, deliverable: '标题：**动笔前先读 `plain-speech`（说人话）**；先交 3 个候选（每个单独一行，标「候选1／候选2／候选3」，每条 ≤20 字、含事件＋情绪、给方向不把结论说死、不许问句口号）；每条必须各带一个情绪词或语气词（7 类：痛／惊／怒／急／无奈／兴奋／悟，或语气词口袋常用栏），并逐条标「情绪：<类>｜词：<词>」，三条不许一个写法换词；再自选最狠的一条当本次标题，写清选了哪条、为什么；最后**另起一行写 `【标题】<最终那句>`**——这一行就是本次标题的唯一来源（候选是给人挑的，标题要一个成品值）', minChars: 30 },
-        { actor: stepActor(snake), deliverable: TITLE_REVIEW_DELIVERABLE_TEXT, minChars: 4 }
+        { actor: writerSlot, deliverable: '逻辑大纲：**动笔前先读 `plain-speech`（说人话）**；六段各一句（① 判断 ② 数据 ③ 换算 ④ 行动 ⑤ 成本与门槛 ⑥ 情绪落点）；**第 ⑥ 段写清「站在谁的位置说＋第一句」**——来不及了型＝第一句是死线或动作，看穿了型＝第一句是反差或事实' + writerSelfCheck, minChars: 30 },
+        { actor: writerSlot, deliverable: '正文：**动笔前先读 `plain-speech`（说人话）**；照开工卡与大纲写正文（用【正文】包住，不含标题、不留占位标题行）' + writerSelfCheck, minChars: MIN_DRAFT_CHARS },
+        // 标题归写手；正文之后交，标题与正文一起在终审只审对错。
+        { actor: writerSlot, deliverable: '标题：**动笔前先读 `plain-speech`（说人话）**；先交 3 个候选（每个单独一行，标「候选1／候选2／候选3」，每条 ≤20 字、写清谁 + 做了什么 + 代价/冲突、给方向不把结论说死、不许问句口号；不强制情绪词/感叹）；再自选一条当本次标题，写清选了哪条、为什么；最后**另起一行写 `【标题】<最终那句>`**——这一行就是本次标题的唯一来源（必须是成品标题，不是交接/计划话、不是正文首句）' + writerSelfCheck, minChars: 30 },
+        { actor: stepActor(snake), deliverable: FINAL_REVIEW_DELIVERABLE_TEXT, minChars: 4 }
       ],
       // 卡名当标题时开场词先说一句（不改写标题）；没有说明就只给开场词。
       goal: [materialNote === '' ? '' : `素材说明：${materialNote}`, goalOf(material, { canglin, snake, writer: molin }, judgement, request?.readerMessage, nowDate().toISOString(), request?.seedCandidates, originPool, recentPublishedForPrompt(input.recentPublished, input.log))].filter((line) => line !== '').join('\n'),
@@ -251,30 +249,25 @@ export function createPostGenerationRunner(input: Readonly<{
         if (textAt(run, 5).length < MIN_TOPIC_CHARS) {
           return { status: 'failed' as const, summary: undeliveredFailureOf('逻辑大纲', writer) }
         }
-        if (recheckVerdictOf(textAt(run, 6)) === 'reject') {
-          return { status: 'failed' as const, summary: reviewRejectFailureOf('卡与大纲', run.redos + 1, snake) }
-        }
-        if (textAt(run, 7).length < MIN_DRAFT_CHARS) {
+        if (textAt(run, 6).length < MIN_DRAFT_CHARS) {
           return { status: 'failed' as const, summary: undeliveredFailureOf('正文', writer) }
         }
-        const draftVerdict = reviewVerdictOf(textAt(run, 8))
-        if (!draftVerdict.final) {
-          return { status: 'failed' as const, summary: reviewFailureOf('正文', draftVerdict.reason, run.redos + 1, snake) }
-        }
-        if (!PUBLISH_VERDICT_PATTERN.test(draftVerdict.reason)) {
-          return { status: 'succeeded' as const, summary: `审稿判不发（${draftVerdict.reason}），没有推稿` }
-        }
-        if (textAt(run, 9).length < 4) {
+        if (deliveredTitleOf(textAt(run, 7)) === undefined) {
           return { status: 'failed' as const, summary: undeliveredFailureOf('标题', writer) }
         }
-        if (draftReadyOf({ draft: textAt(run, 7), draftReview: textAt(run, 8), title: textAt(run, 9) })) return { status: 'succeeded' as const, summary: '审标题没等到，稿已按已通过的正文与标题发出' }
-        const titleVerdict = reviewVerdictOf(textAt(run, 10))
-        if (!titleVerdict.final) {
-          return { status: 'failed' as const, summary: reviewFailureOf('标题', titleVerdict.reason, run.redos + 1, snake) }
+        const finalVerdict = reviewVerdictOf(textAt(run, 8))
+        if (!finalVerdict.final) {
+          return { status: 'failed' as const, summary: reviewFailureOf('终审', finalVerdict.reason, run.redos + 1, snake) }
+        }
+        if (!PUBLISH_VERDICT_PATTERN.test(finalVerdict.reason)) {
+          return { status: 'succeeded' as const, summary: `终审判不发（${finalVerdict.reason}），没有推稿` }
+        }
+        if (!finalReadyOf(run)) {
+          return { status: 'failed' as const, summary: finalNotReadyFailureOf(snake) }
         }
         const runtimeReason = readableFailureOf(run.detail)
         return run.ok
-          ? { status: 'succeeded' as const, summary: `已完成 · ${String(run.seconds)} 秒（正文与标题都已过审）` }
+          ? { status: 'succeeded' as const, summary: `已完成 · ${String(run.seconds)} 秒（正文与标题都过了终审）` }
           : { status: 'failed' as const, summary: runtimeReason === '' ? noReasonFailureOf(writer) : runtimeReason }
       },
       /** 业务唯一收口出口：判据由业务给（见 postGenerationDelivery），运行时拿到就停轮询、写终态、推一次。 */
@@ -284,7 +277,7 @@ export function createPostGenerationRunner(input: Readonly<{
         if (settled !== undefined) settledFinish = settled
         return settled
       },
-      /** 结算判据：正文审过才允许写标题，标题审过才收口；退回走 redo:N，最多一轮。 */
+      /** 结算判据（9 棒）：正文、标题都出来后唯一一次终审；不过按问题退回 6/7，最多一轮。 */
       settled: (run) => {
         if (publishedConfirmedOf(run)) return { settled: true }
         if (run.seconds >= hardLimitSeconds) { // 兜底上限：唯一按总时长认输的地方（不是 10 分钟判死）
@@ -311,54 +304,26 @@ export function createPostGenerationRunner(input: Readonly<{
           if (!writingStartedOf(run) && !publishedConfirmedOf(run)) return run.redos === 0 ? { settled: false, reason: `开工卡缺项：${missing.join('、')}`, redo: 4 } : { settled: false, reason: `开工卡缺项：${missing.join('、')}（等补齐）` }
         }
         if (textAt(run, 5).length < MIN_TOPIC_CHARS) return { settled: false, reason: `${writer} 还没交逻辑大纲` }
-        if (textAt(run, 6).length === 0) return { settled: false, reason: `${snake} 还没审开工卡与大纲` }
-        const recheck = recheckVerdictOf(textAt(run, 6))
-        if (recheck === 'unknown') return { settled: false, reason: `${snake} 审卡结论没写清「过 / 不过」` }
-        if (recheck === 'reject') {
-          const line = (textAt(run, 6).split('\n')[0] ?? '').trim()
-          // 改「第几项」回开工卡那一步；改「第几步 / 第几段」回大纲那一步。
-          const backToCard = /改第?\s*\d+\s*(?:项|格)/u.test(line)
-          if (run.redos === 0) {
-            if (!writingStartedOf(run) && !publishedConfirmedOf(run)) return { settled: false, reason: `审卡与大纲不过：${line}`, redo: backToCard ? 4 : 5 }
-            // §9.23.2 已进入写作阶段后审卡不过：不能再 redo，立即 settled 让 finalOf 判 failed（已发布先判 succeeded）。
-            return { settled: true }
+        if (textAt(run, 6).length < MIN_DRAFT_CHARS) return { settled: false, reason: `${writer} 还没交正文` }
+        if (deliveredTitleOf(textAt(run, 7)) === undefined) return { settled: false, reason: `${writer} 还没交标题` }
+        const finalReview = stepAt(run, 8)
+        if (finalReview === undefined) return { settled: false, reason: `${snake} 还没终审` }
+        const finalVerdict = reviewVerdictOf(finalReview.data)
+        if (!finalVerdict.final) {
+          if (run.redos === 0) return { settled: false, reason: finalVerdict.reason, redo: finalReviewRedoTargetOf(finalReview.data) }
+          return /打回/u.test(finalVerdict.reason)
+            ? { settled: false, giveUp: true, reason: reviewRejectFailureOf('终审', run.redos + 1, snake) }
+            : { settled: false, reason: `终审改了一轮仍不过：${finalVerdict.reason}` }
+        }
+        if (!PUBLISH_VERDICT_PATTERN.test(finalVerdict.reason)) return { settled: true }
+        const bodyStep = stepAt(run, 6)
+        const titleStep = stepAt(run, 7)
+        for (const earlier of [bodyStep, titleStep]) {
+          if (earlier !== undefined && Date.parse(finalReview.at) < Date.parse(earlier.at)) {
+            return { settled: false, reason: `${snake} 还没终审` }
           }
-          // 改一轮仍不过＝打回轮次用尽：不再干等到点，按「审稿连续 N 轮打回」认输（2026-12-14 用户）。
-          return { settled: false, giveUp: true, reason: reviewRejectFailureOf('卡与大纲', run.redos + 1, snake) }
         }
-        if (textAt(run, 7).length < MIN_DRAFT_CHARS) return { settled: false, reason: `${writer} 还没交正文` }
-        const draftReview = stepAt(run, 8)
-        if (draftReview === undefined) return { settled: false, reason: `${snake} 还没审正文` }
-        const draftVerdict = reviewVerdictOf(draftReview.data)
-        if (!draftVerdict.final) {
-          // 正文不过：退回第 8 步（写手重交正文），最多一轮；不过就不往下走到标题。
-          if (run.redos === 0) return { settled: false, reason: draftVerdict.reason, redo: 7 }
-          return /打回/u.test(draftVerdict.reason)
-            ? { settled: false, giveUp: true, reason: reviewRejectFailureOf('正文', run.redos + 1, snake) }
-            : { settled: false, reason: `正文改了一轮仍不过：${draftVerdict.reason}` }
-        }
-        if (!PUBLISH_VERDICT_PATTERN.test(draftVerdict.reason)) return { settled: true }
-        const draft = stepAt(run, 7)
-        if (draft !== undefined && Date.parse(draftReview.at) < Date.parse(draft.at)) {
-          return { settled: false, reason: `${writer} 改完正文还没等到 ${snake} 复审` }
-        }
-        // 正文过了才轮到标题：先要标题，再审标题。
-        if (textAt(run, 9).length < 4) return { settled: false, reason: `${writer} 还没交标题` }
-        const titleReview = stepAt(run, 10)
-        if (titleReview === undefined) return run.redos === 0 && run.seconds >= readyGrace && draftReadyOf({ draft: textAt(run, 7), draftReview: textAt(run, 8), title: textAt(run, 9) })
-          ? { settled: false, giveUp: true, reason: '审标题没等到，稿已按已通过的正文与标题发出' }
-          : { settled: false, reason: `${snake} 还没审标题` }
-        const titleVerdict = reviewVerdictOf(titleReview.data)
-        if (!titleVerdict.final) {
-          if (run.redos === 0) return { settled: false, reason: titleVerdict.reason, redo: 9 }
-          return /打回/u.test(titleVerdict.reason)
-            ? { settled: false, giveUp: true, reason: reviewRejectFailureOf('标题', run.redos + 1, snake) }
-            : { settled: false, reason: `标题改了一轮仍不过：${titleVerdict.reason}` }
-        }
-        const titleStep = stepAt(run, 9)
-        if (titleStep !== undefined && Date.parse(titleReview.at) < Date.parse(titleStep.at)) {
-          return { settled: false, reason: `${writer} 改完标题还没等到 ${snake} 复审` }
-        }
+        if (!finalReadyOf(run)) return { settled: false, reason: `${writer} 还没交标题` }
         return { settled: true }
       }
     }
@@ -396,21 +361,22 @@ export function createPostGenerationRunner(input: Readonly<{
       }),
       // 开工前 15 项：键全在、没交为 null；从写手交卡那一棒按行首项名解析。
       prep: prepOf(current),
-      schema: 2, // 记录形状：老行没有这个键 → 详情画「字段未落」
+      schema: 3, // 记录形状：老行没有这个键 → 详情画「字段未落」；新单 9 棒
       /** 体裁与写手：稳定 key（不存中文名），旧行的「快讯／深度／盘口」由读侧映射，不改写历史。 */
       plan: textOfNamed(current, '初判') === '' ? null : { form: 'opinion-comment', writer: molin, defaulted: false },
       materialSheet: materialSheetOf(textOfNamed(current, '素材单')),
       outline: outlineOf(textOfNamed(current, '逻辑大纲')),
       reviews: {
-        card: reviewRecordOf('card', textOfNamed(current, '审卡与大纲')),
-        draft: reviewRecordOf('draft', textOfNamed(current, '审正文')),
-        title: reviewRecordOf('title', textOfNamed(current, '审标题'))
+        ...(textOfNamed(current, '审卡与大纲') === '' ? {} : { card: reviewRecordOf('card', textOfNamed(current, '审卡与大纲')) }),
+        ...(textOfNamed(current, '审正文') === '' ? {} : { draft: reviewRecordOf('draft', textOfNamed(current, '审正文')) }),
+        ...(textOfNamed(current, '审标题') === '' ? {} : { title: reviewRecordOf('title', textOfNamed(current, '审标题')) }),
+        ...(textOfNamed(current, '终审') === '' ? {} : { final: reviewRecordOf('final', textOfNamed(current, '终审')) })
       },
       // 回执六项快照（契约 §4.2）：按步名从「正文」棒取 fields.回执；没有正文步 null，没交六键全 null。
       receipt: receiptSnapshotOfStep(stepNamedOf(current.steps, '正文')),
       /** 第 ⓪ 步取到的申猴判读：冻进记录，下游只读（拿不到就是 unavailable + 四值原因码，不编）。 */
       judgement: judgementPayloadOf(judgement),
-      ...((parsedReview) => (Object.keys(parsedReview).length === 0 ? {} : { review: parsedReview }))(parseReviewOf(stepAt(current, 10)?.data ?? '')),
+      ...((parsedReview) => (Object.keys(parsedReview).length === 0 ? {} : { review: parsedReview }))(parseReviewOf(stepAt(current, 8)?.data ?? '')),
       members: workflow.members.map((member) => member.name),
       // 读者自己说的话：单独一个键（2026-12-14「分开存」），不并进 news。
       ...(request?.readerMessage === undefined ? {} : { reader: Object.freeze({ message: request.readerMessage }) }),

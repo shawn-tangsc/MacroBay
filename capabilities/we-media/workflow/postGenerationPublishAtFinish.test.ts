@@ -27,11 +27,11 @@ import {
   type PostGenerationMaterial
 } from '@capabilities/we-media'
 import { createPublishBoardStore } from '../store/publishBoardStore'
-import { TITLE_REVIEW_DELIVERABLE_TEXT } from './postGenerationOriginSteps'
+import { FINAL_REVIEW_DELIVERABLE_TEXT } from './postGenerationOriginSteps'
 
 /**
  * §9.15 发布收口：主路径先发布再上报、收口兜底发布、失败也写回（不假成功）。
- * 判据只看流程状态与形状（draftReadyOf），不读内容。
+ * 判据只看流程状态与形状（finalReadyOf），不读内容。
  */
 const TITLE = '算力新高不是利好，是成本线在抬'
 const BODY = `【正文】\n${'正'.repeat(220)}`
@@ -42,7 +42,7 @@ const stepOf = (index: number, name: string, data: string, fields?: Record<strin
   ...(fields === undefined ? {} : { fields })
 })
 
-const stepsOf = (input?: Readonly<{ draftReview?: string; withFields?: boolean }>): GroupTaskRun['steps'] => {
+const stepsOf = (input?: Readonly<{ finalReview?: string; withFields?: boolean }>): GroupTaskRun['steps'] => {
   const withFields = input?.withFields ?? true
   return [
     stepOf(0, '初判', '初判：能，能写'),
@@ -51,11 +51,9 @@ const stepsOf = (input?: Readonly<{ draftReview?: string; withFields?: boolean }
     stepOf(3, '选观点', '选观点：选第 1 条'),
     stepOf(4, '开工卡', '开工卡：素材'),
     stepOf(5, '逻辑大纲', '逻辑大纲：① 判断'),
-    stepOf(6, '审卡与大纲', '审卡与大纲：过'),
-    stepOf(7, '正文', BODY, withFields ? { 正文: '正'.repeat(220) } : undefined),
-    stepOf(8, '审正文', input?.draftReview ?? '结论：发\n理由：齐'),
-    stepOf(9, '标题', `【标题】${TITLE}`, withFields ? { title: TITLE } : undefined),
-    stepOf(10, '审标题', '结论：发')
+    stepOf(6, '正文', BODY, withFields ? { 正文: '正'.repeat(220) } : undefined),
+    stepOf(7, '标题', `【标题】${TITLE}`, withFields ? { title: TITLE } : undefined),
+    stepOf(8, '终审', input?.finalReview ?? '结论：过\n理由：对错齐')
   ] as unknown as GroupTaskRun['steps']
 }
 
@@ -94,11 +92,11 @@ describe('收口兜底发布（publishAtFinishOf）', () => {
     expect(deliveries[0]).toBe(`${TITLE}\n\n${'正'.repeat(220)}`)
   })
 
-  it('§9.23 已持久发布时即使 draftReady 判假也不兜底发布、不改判 failed', async () => {
+  it('§9.23 已持久发布时即使成稿判据为假也不兜底发布、不改判 failed', async () => {
     const deliveries: string[] = []
     setPublishChannelPostPorts(portsReturning('sent', deliveries))
     setPersistedPostPublishedLookup(() => ({ status: 'sent' as const }))
-    const run = runOf('postgen:published-bad@t', stepsOf({ draftReview: '还没审' }))
+    const run = runOf('postgen:published-bad@t', stepsOf({ finalReview: '还没审' }))
     const finish = finishOfSucceeded()
     const result = await publishAtFinishOf({ finish, run })
     expect(result.status).toBe('succeeded')
@@ -126,6 +124,36 @@ describe('收口兜底发布（publishAtFinishOf）', () => {
     expect(finish.detail).toBe('没发出去：通道没发出去')
   })
 
+  it('§9.31/§9.32 标题棒只交计划话、终审未交 → 收口不发布、改判 failed（不写「审标题没等到…发出」）', async () => {
+    const deliveries: string[] = []
+    setPublishChannelPostPorts(portsReturning('sent', deliveries))
+    const handoff = '收到，这一棒交【标题】：我会先按正文拟出三个候选，核对每个候选的汉字数，再选出最终两条标题。'
+    const steps = stepsOf().filter((step) => step.name !== '终审').map((step) => ({ ...step })) as unknown as Array<Record<string, unknown>>
+    const title = steps.find((step) => step.name === '标题')!
+    title.data = handoff
+    title.fields = { title: handoff }
+    const finish = finishOfSucceeded()
+    const result = await publishAtFinishOf({ finish, run: runOf('postgen:handoff-title@t', steps as never) })
+    expect(result.status).toBe('failed')
+    expect(result.detail).toContain('没发出去：')
+    expect(result.detail).not.toContain('审标题没等到，稿已按已通过的正文与标题发出')
+    expect(deliveries).toHaveLength(0)
+    expect(finish.status).toBe('failed')
+  })
+
+  it('§9.31/§9.32 终审未交 / 未过 → 自动收口不发布（已有有效标题也不绕过终审）', async () => {
+    const deliveries: string[] = []
+    setPublishChannelPostPorts(portsReturning('sent', deliveries))
+    const noReview = stepsOf().filter((step) => step.name !== '终审')
+    const r1 = await publishAtFinishOf({ finish: finishOfSucceeded(), run: runOf('postgen:no-title-review@t', noReview as never) })
+    expect(r1.status).toBe('failed')
+    expect(deliveries).toHaveLength(0)
+    const rejected = stepsOf({ finalReview: '结论：不过：改标题' }).map((step) => ({ ...step })) as unknown as Array<Record<string, unknown>>
+    const r2 = await publishAtFinishOf({ finish: finishOfSucceeded(), run: runOf('postgen:title-review-reject@t', rejected as never) })
+    expect(r2.status).toBe('failed')
+    expect(deliveries).toHaveLength(0)
+  })
+
   it('无通道 → failed，detail 用读者看得懂的话（不带内部码）', async () => {
     const deliveries: string[] = []
     setPublishChannelPostPorts(portsReturning('no-channel', deliveries))
@@ -133,18 +161,20 @@ describe('收口兜底发布（publishAtFinishOf）', () => {
     expect(result).toMatchObject({ status: 'failed', detail: '没发出去：没有启用的通道' })
   })
 
-  it('审稿判不发 → 不发布，且 succeeded 改判 failed（没有可发布的成稿）', async () => {
+  it('终审判不发 → 成功收口不发布（不改判 failed、不标已发）', async () => {
     const deliveries: string[] = []
     setPublishChannelPostPorts(portsReturning('sent', deliveries))
-    const result = await publishAtFinishOf({ finish: finishOfSucceeded(), run: runOf('postgen:reject@t', stepsOf({ draftReview: '结论：不发' })) })
-    expect(result).toMatchObject({ status: 'failed', detail: '没发出去：没有可发布的成稿' })
+    const finish = finishOfSucceeded()
+    const result = await publishAtFinishOf({ finish, run: runOf('postgen:reject@t', stepsOf({ finalReview: '结论：不发' })) })
+    expect(result.status).toBe('succeeded')
+    expect(finish.status).toBe('succeeded')
     expect(deliveries).toHaveLength(0)
   })
 
   it('稿未齐仍报 succeeded → 改判 failed，不发布、不标已发', async () => {
     const deliveries: string[] = []
     setPublishChannelPostPorts(portsReturning('sent', deliveries))
-    const steps = stepsOf().filter((step) => step.index !== 7) as GroupTaskRun['steps']
+    const steps = stepsOf().filter((step) => step.index !== 6) as GroupTaskRun['steps']
     const result = await publishAtFinishOf({ finish: finishOfSucceeded(), run: runOf('postgen:incomplete@t', steps) })
     expect(result).toMatchObject({ status: 'failed', detail: '没发出去：没有可发布的成稿' })
     expect(deliveries).toHaveLength(0)
@@ -180,7 +210,7 @@ describe('收口兜底发布（publishAtFinishOf）', () => {
     setPublishChannelPostPorts(portsReturning('sent', deliveries))
     const final = await publishFinalAtRunEndOf({
       final: { status: 'succeeded', summary: '审稿判不发，没有推稿' },
-      run: runOf('postgen:notready@t', stepsOf({ draftReview: '结论：不发' }))
+      run: runOf('postgen:notready@t', stepsOf({ finalReview: '结论：' }))
     })
     expect(final).toEqual({ status: 'failed', summary: '没发出去：没有可发布的成稿' })
     expect(deliveries).toHaveLength(0)
@@ -271,8 +301,8 @@ describe('收口发布写回发帖库（§9.15）', () => {
   })
 })
 
-describe('§9.15 同步：开场词 / 第 11 棒交付要求 / 技能 / 工具描述', () => {
-  it('开场词写明审标题判过后先 publish_channel_post 再 report_finished，顺序不得反跳', () => {
+describe('§9.15/§9.32 同步：开场词 / 终审交付要求 / 技能 / 工具描述', () => {
+  it('开场词写明终审判过后先 publish_channel_post 再 report_finished，顺序不得反跳', () => {
     const judgement = { state: 'unavailable' as const, source: 'get_news_material' as const, itemId: '', message: '无', text: '' }
     const goal = goalOf(material, { canglin: '苍鳞 · 素材', snake: '巳蛇 · 新闻编辑部', writer: '墨鳞 · 观点评论' }, judgement)
     expect(goal).toContain('publish_channel_post')
@@ -282,11 +312,12 @@ describe('§9.15 同步：开场词 / 第 11 棒交付要求 / 技能 / 工具�
     expect(goal.indexOf('publish_channel_post')).toBeLessThan(goal.lastIndexOf('report_finished'))
   })
 
-  it('第 11 棒「审标题」交付要求补先发布再上报', () => {
-    expect(TITLE_REVIEW_DELIVERABLE_TEXT).toContain('publish_channel_post')
-    expect(TITLE_REVIEW_DELIVERABLE_TEXT).toContain('sent/unconfirmed')
-    expect(TITLE_REVIEW_DELIVERABLE_TEXT).toContain('report_finished')
-    expect(TITLE_REVIEW_DELIVERABLE_TEXT).toContain('没发出去：')
+  it('第 9 棒「终审」交付要求只审对错并补先发布再上报', () => {
+    expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('只审对错')
+    expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('publish_channel_post')
+    expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('sent/unconfirmed')
+    expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('report_finished')
+    expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('没发出去：')
   })
 
   it('publish-review 技能：稿定稿→先发布→再上报；旧「不能发帖/没有发布接口」清零', () => {

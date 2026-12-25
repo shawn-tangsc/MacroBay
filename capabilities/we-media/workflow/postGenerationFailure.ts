@@ -25,7 +25,7 @@ export function prepMissingFailureOf(missing: readonly string[], who: string): s
 
 /** 「审稿连续 N 轮打回、仍未通过」：打回与轮次先说，审稿人放括号里。 */
 export function reviewRejectFailureOf(what: string, rounds: number, reviewer: string): string {
-  return `审${what}连续 ${String(Math.max(1, Math.round(rounds)))} 轮打回，仍未通过（审稿人：${reviewer}）`
+  return `${reviewLabelOf(what)}连续 ${String(Math.max(1, Math.round(rounds)))} 轮打回，仍未通过（审稿人：${reviewer}）`
 }
 
 /**
@@ -40,7 +40,17 @@ export function reviewFailureOf(what: string, verdictReason: string, rounds: num
 
 /** 「审稿结论没落定」：只写没写清，不替审稿编一个「不过」。 */
 export function reviewUndecidedFailureOf(what: string, reviewer: string): string {
-  return `审${what}没写清「发 / 不发」，流程停在这一步（审稿人：${reviewer}）`
+  return `${reviewLabelOf(what)}没写清「发 / 不发」，流程停在这一步（审稿人：${reviewer}）`
+}
+
+/** 审稿对象名：终审已经带「审」语义，不再叠成「审终审」。 */
+function reviewLabelOf(what: string): string {
+  return what === '终审' ? '终审' : `审${what}`
+}
+
+/** §9.32 终审结束但成稿门槛未过（没等到终审有效时间/没有有效成品标题）。 */
+export function finalNotReadyFailureOf(reviewer: string): string {
+  return `终审没等到可发布的成稿，稿没发出去（审稿人：${reviewer}）`
 }
 
 /**

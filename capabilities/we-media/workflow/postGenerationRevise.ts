@@ -60,11 +60,11 @@ export type PostReviseDeps = Readonly<{
 /**
  * 审稿结论（2026-12-15 真机：巳蛇写「【审正文】结论：过。」旧实现只认「发」→ 判不出）。
  * 词表只有一处：`contracts/postGenerationItems` 的 `reviewWordOf`（过／通过／发…＝pass，
- * 不过／打回／改／重写／不发／不继续／拒＝reject）；认【审正文】【审标题】前缀与多行。
+ * 不过／打回／改／重写／不发／不继续／拒＝reject）；认【终审】与旧【审正文】【审标题】前缀与多行。
  */
 export function reviseVerdictOf(text: string): 'pass' | 'reject' | 'unknown' {
   for (const raw of text.split('\n')) {
-    const line = raw.replace(/^\s*【审(?:正文|标题|稿|卡)】\s*/u, '').trim()
+    const line = raw.replace(/^\s*【(?:终审|审(?:正文|标题|稿|卡))】\s*/u, '').trim()
     const matched = /^(?:整单结论|结论)\s*[：:]\s*(.*)$/u.exec(line)
     if (matched === null) continue
     // 结论句尾的句号不是结论的一部分（「结论：过。」＝过）；词表仍只认那 14 个原词。

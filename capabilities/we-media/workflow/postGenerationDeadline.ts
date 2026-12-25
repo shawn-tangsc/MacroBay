@@ -22,11 +22,11 @@ export const POSTGEN_HARD_LIMIT_SECONDS = 3600
 /** 步骤序号 → 中文步骤名（给卡点用；不写「第 N 棒」）。 */
 const STEP_LABELS: readonly (readonly [number, string])[] = [
   [0, '初判'], [1, '素材单'], [2, '三候选'], [3, '选观点'], [4, '开工卡'],
-  [5, '逻辑大纲'], [6, '审卡与大纲'], [7, '正文'], [8, '审正文'], [9, '标题'], [10, '审标题']
+  [5, '逻辑大纲'], [6, '正文'], [7, '标题'], [8, '终审']
 ]
 
-/** 写手那五步的序号：停在这些步上时，写「等的是本单写手」。 */
-const WRITER_STEP_INDEXES: ReadonlySet<number> = new Set([2, 4, 5, 7, 9])
+/** 写手那五步的序号（9 棒）：停在这些步上时，写「等的是本单写手」。 */
+const WRITER_STEP_INDEXES: ReadonlySet<number> = new Set([2, 4, 5, 6, 7])
 
 /** 卡在哪一步：取「第一个没有原文的步」；都交了就是收尾。 */
 export function stageOf(run: GroupTaskRun): Readonly<{ index: number; label: string }> {

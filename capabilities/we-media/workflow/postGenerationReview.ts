@@ -1,4 +1,6 @@
 import { REVIEW_REVISION_WORDS, naturalReviewVerdictOf, reviewWordOf } from '../contracts/postGenerationItems'
+import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
+import { deliveredTitleOf, postBodyOfStep, postTitleOf, titleOfReviewStep } from '../contracts/postGenerationPost'
 
 /**
  * 审稿结论与发布回执的判据（2026-12-13 从 `postGenerationWorkflow.ts` 抽出）。
@@ -47,18 +49,41 @@ export function publishedReceiptOf(steps: readonly Readonly<{ at: string; actor:
 }
 
 /**
- * 「稿齐就是成品」（2026-12-14 真机：10 棒都交了，只差最后一道审标题没回，整单被判失败、稿被丢掉）。
- * 判据只有一条：**正文够长 + 审正文结论是「发」 + 标题已交**；审标题是过程，稿是产物。
- * 三条缺一条都不算（审正文判「不发」的单不许按成品发出去）。
+ * §9.32 成稿判据（9 棒，唯一放在终审通过）：① 正文（step 6）≥200；② 标题为有效成品
+ * （step 7 的成品标题或终审审定标题，过 postTitleOf，不是计划/交接话、不是正文首句）；
+ * ③ 终审（step 8）存在、结论 final 且判过、时间不早于正文与标题步。
+ * 缺终审/终审没写清/计划话当标题 → false（终审没等到不发布）。
  */
 export const MIN_DRAFT_FOR_READY = 200
-export function draftReadyOf(input: Readonly<{
-  draft: string
-  draftReview: string
-  title: string
-}>): boolean {
-  if (input.draft.trim().length < MIN_DRAFT_FOR_READY) return false
-  if (input.title.trim().length < 4) return false
-  const verdict = reviewVerdictOf(input.draftReview)
-  return verdict.final && PUBLISH_VERDICT_PATTERN.test(verdict.reason)
+export function finalReadyOf(run: GroupTaskRun): boolean {
+  const stepAt = (index: number) => run.steps.find((step) => step.index === index)
+  const bodyStep = stepAt(6)
+  const titleStep = stepAt(7)
+  const finalStep = stepAt(8)
+  if ((bodyStep?.data ?? '').trim().length < MIN_DRAFT_FOR_READY) return false
+  const titleFromTitleStep = deliveredTitleOf(titleStep?.data ?? '')
+  const reviewFieldTitle = postTitleOf(typeof finalStep?.fields?.title === 'string' ? finalStep.fields.title : undefined)
+  const reviewRawTitle = finalStep === undefined ? undefined : postTitleOf(titleOfReviewStep(finalStep.data, { allowCandidateFallback: false }))
+  const title = titleFromTitleStep ?? reviewFieldTitle ?? reviewRawTitle
+  if (title === undefined) return false
+  const bodyFirstLine = postBodyOfStep(bodyStep?.data ?? '').split('\n').map((line) => line.trim()).find((line) => line !== '') ?? ''
+  if (title === bodyFirstLine) return false
+  if (finalStep === undefined) return false
+  const verdict = reviewVerdictOf(finalStep.data)
+  if (!verdict.final || !PUBLISH_VERDICT_PATTERN.test(verdict.reason)) return false
+  for (const earlier of [bodyStep, titleStep]) {
+    if (earlier === undefined) continue
+    const earlierMs = Date.parse(earlier.at)
+    const reviewMs = Date.parse(finalStep.at)
+    if (!Number.isFinite(earlierMs) || !Number.isFinite(reviewMs) || reviewMs < earlierMs) return false
+  }
+  return true
+}
+
+/** §9.32 终审「不过」退回目标：正文问题回 6，标题问题回 7，两者都有回 6（结构路由，不判内容）。 */
+export function finalReviewRedoTargetOf(text: string): 6 | 7 {
+  const normalized = text.replace(/\*\*/gu, '')
+  const bodyHit = /(?:改|退|重写|修改)\s*正文|正文[^。\n]{0,12}(?:改|退|重写|第\s*\d+\s*处)|改第\s*\d+\s*(?:处|段|句)/u.test(normalized)
+  const titleHit = /(?:改|退|重写|修改)\s*标题|标题[^。\n]{0,12}(?:改|退|重写|不对|不行|不是成品)/u.test(normalized)
+  return bodyHit || !titleHit ? 6 : 7
 }

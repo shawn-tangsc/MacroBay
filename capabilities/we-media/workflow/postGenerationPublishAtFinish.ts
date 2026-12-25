@@ -1,8 +1,8 @@
 /**
  * 生成收口时的**发布兜底**（2026-12-25 §9.15；用户报「帖子生成了却没出现在已发」）。
  *
- * 主路径仍是巳蛇在审标题过后自己调 `publish_channel_post`；这里只兜底：收口结论是 succeeded、
- * 稿已齐（`draftReadyOf`）且这一单还没发布过 → 用最终快照的标题/正文调**同一个发布核心**
+ * 主路径仍是巳蛇在终审过后自己调 `publish_channel_post`；这里只兜底：收口结论是 succeeded、
+ * 稿已过终审（`finalReadyOf`）且这一单还没发布过 → 用最终快照的标题/正文调**同一个发布核心**
  * （`publishChannelPostCore`，同一 workKey、巳蛇署名与发送者头）。顺序必须在结束通知之前：
  * 成功 → 结束通知见 `wasPostPublishedOf` 跳过（不重复发、不重复记）；失败/无通道 → 把收口结论
  * 改判 failed（detail「没发出去：<原因>」），不标已发，走失败通知。
@@ -13,9 +13,9 @@ import type { GroupTaskFinish, GroupTaskMonitor, GroupTaskRun } from '@platform/
 import { publishChannelPostCore, type PublishChannelPostResult } from '@platform/channels/publishChannelPostCore'
 
 import type { PostGenerationMaterial } from './postGenerationMaterial'
-import { textAtOf } from './postGenerationNaming'
 import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
-import { draftReadyOf } from './postGenerationReview'
+import { PUBLISH_VERDICT_PATTERN, finalReadyOf, reviewVerdictOf } from './postGenerationReview'
+import { postTitleOf } from '../contracts/postGenerationPost'
 import { publishedOutcomeOf } from './postGenerationPublished'
 import { pushFinishOnce, type DeliveryState } from './postGenerationDelivery'
 import type { PostNotificationDraft } from './postGenerationNotifier'
@@ -74,22 +74,37 @@ export function appendRunRevisionOf(input: Readonly<{
 
 /**
  * 稿齐才发布：用最终快照的标题/正文调同一发布核心。
- * §9.15 复核必改：收口结论是 succeeded 但 `draftReadyOf` 为假（审稿判不发/稿未齐等）→ 不能记成功，
+ * §9.15/§9.32：收口结论是 succeeded 但 `finalReadyOf` 为假（终审没到/没判过/稿未齐等）→ 不能记成功，
  * 改判 failed（「没发出去：没有可发布的成稿」）；不发布、不标已发。
  */
 async function publishIfReadyOf(run: GroupTaskRun, log?: LogFn): Promise<PublishOutcome> {
-  // §9.28 已发布最高优先：发帖库/持久/内存已有发布事实时直接跳过，不再因 draftReady 假把已发单改判 failed。
+  // §9.28 已发布最高优先：发帖库/持久/内存已有发布事实时直接跳过，不再因成稿判据假把已发单改判 failed。
   if (publishedOutcomeOf(run)) {
     log?.('info', 'post-generation-auto-publish', { order: run.workKey, ok: true, status: 'sent', skipped: 'already-published' })
     return { ok: true }
   }
-  const ready = draftReadyOf({ draft: textAtOf(run, 7), draftReview: textAtOf(run, 8), title: textAtOf(run, 9) })
+  // §9.32 终审明确「不发」是合格结论：成功收口、不发布（不改判 failed）。
+  const finalReview = run.steps.find((step) => step.index === 8)
+  if (finalReview !== undefined) {
+    const finalVerdict = reviewVerdictOf(finalReview.data)
+    if (finalVerdict.final && !PUBLISH_VERDICT_PATTERN.test(finalVerdict.reason)) {
+      log?.('info', 'post-generation-auto-publish', { order: run.workKey, ok: true, skipped: 'final-review-no-publish' })
+      return { ok: true }
+    }
+  }
+  const ready = finalReadyOf(run)
   if (!ready) {
     log?.('warn', 'post-generation-auto-publish', { order: run.workKey, ok: false, code: 'not-ready' })
     return { ok: false, detail: publishFailureDetailOf('没有可发布的成稿') }
   }
   const snapshot = postSnapshotOfRunStepsOf(run.steps)
-  const text = `${snapshot.title.trim()}\n\n${snapshot.body.trim()}`
+  const finalTitle = postTitleOf(snapshot.title)
+  const firstBodyLine = snapshot.body.split('\n').map((line) => line.trim()).find((line) => line !== '') ?? ''
+  if (finalTitle === undefined || finalTitle === firstBodyLine) {
+    log?.('warn', 'post-generation-auto-publish', { order: run.workKey, ok: false, code: 'not-ready', reason: 'title-missing-or-body-first-line' })
+    return { ok: false, detail: publishFailureDetailOf('没有可发布的成稿') }
+  }
+  const text = `${finalTitle}\n\n${snapshot.body.trim()}`
   let outcome: PublishChannelPostResult
   try {
     outcome = await publishChannelPostCore({ requestKey: run.workKey, text })

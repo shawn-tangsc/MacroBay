@@ -146,7 +146,7 @@ describe('一帖一群：请求与回执', () => {
       expect(text).not.toContain('@下一位')
     }
     // 公告只留交接链本身（谁交给谁），派活工具与 @ 写法归技能/persona。
-    expect(GROUP_NOTICE).toContain('分工：白鳞出三个候选')
+    expect(GROUP_NOTICE).toContain('分工（9 棒）：巳蛇初判')
     expect(GROUP_NOTICE).toContain('干完自己那步就停')
     expect(GROUP_NOTICE).not.toContain('delegate_work')
     // 2026-12-12 真机：群里全是管理员一个人转达。现在改成本人用 post_to_group 发言。

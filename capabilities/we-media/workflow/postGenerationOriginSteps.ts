@@ -13,9 +13,9 @@ export const TOPIC_DELIVERABLE_TEXT =
   '三候选：**动笔前先读 `plain-speech`（说人话）**；基于申猴判读出 3 个观点，每条写「观点一句 + 为什么成立」'
 export const PREP_DELIVERABLE_TEXT =
   '开工卡：**动笔前先读 `plain-speech`（说人话）**；卡面 14 项（传导 / 关键读数 / 什么情况下会变 优先取申猴判读）：素材 / 问题 / 受众与标的 / 传导 / 关键读数 / 论证 / 简报 / 钱怎么办 / 身份 / 心情 / 体裁 / 痛点 / 痒点 / 爽点；每项一句结论，拿不到写「读不到：<原因>」，不许写待定；**痛点、痒点、爽点各一句**：读者此刻在痛／怕的那一下、一勾就动的那一下、想替他顺出的那口气——至少击穿一个，落在可核的量或时点；**三项都要写成读者听得懂的一句人话**——痛点写他此刻真在怕的那一下，不是复述条款，不许写成机制句'
-/** §9.15 第 11 棒「审标题」：判过之后先发布再上报（发布是收口动作，不是第 12 棒）。 */
-export const TITLE_REVIEW_DELIVERABLE_TEXT =
-  '审标题：**审前先读 `plain-speech`（说人话），照方法论 5.6 审**；过 / 不过：改标题（只退标题，最多一轮）；**过**：把定稿整篇（第一行标题、空一行、正文，逐字）先调 `publish_channel_post` 发出去（不传 requestKey 自动绑定本单）；返回 sent/unconfirmed 再调 `report_finished({status:\'succeeded\', detail:\'本单完成：<标题>\'})`；返回 failed/no-channel 则调 `report_finished({status:\'failed\', detail:\'没发出去：<原因>\'})`'
+/** §9.32 第 9 棒「终审」（唯一一次审）：只审对错；判过之后先发布再上报（发布是收口动作，不是第 10 棒）。 */
+export const FINAL_REVIEW_DELIVERABLE_TEXT =
+  '终审：**只审对错，不审风格/AI 味**；逐条查：事实、数字与单位/时点/来源、逻辑与传导、身份视角、合规、交付格式（结论行、正文六段齐、回执与正文分开、正文≥200）、标题是成品且与正文一致（非计划/交接话、非正文首句/新闻原标题/群名，`postTitleOf` 有效）；结论：过 / 不过：改正文第 N 处 或 改标题（只退一轮）/ 不发（成功收口不发布）；**过**：把定稿整篇（第一行标题、空一行、正文，逐字）先调 `publish_channel_post` 发出去（不传 requestKey 自动绑定本单）；返回 sent/unconfirmed 再调 `report_finished({status:\'succeeded\', detail:\'本单完成：<标题>\'})`；返回 failed/no-channel 则调 `report_finished({status:\'failed\', detail:\'没发出去：<原因>\'})`'
 
 export type PostGenerationOriginSetup = Readonly<{
   originPool: 'material' | 'view'

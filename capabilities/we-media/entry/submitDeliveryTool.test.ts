@@ -73,13 +73,13 @@ describe('submit_delivery', () => {
     expect((structured.orders as string[]).length).toBeGreaterThanOrEqual(2)
   })
 
-  it('写错步骤（不是 11 个标记之一）：回 step-not-expected 并列出全集', async () => {
+  it('写错步骤（不是 9 个标记之一）：回 step-not-expected 并列出全集', async () => {
     begin()
     const tool = createSubmitDeliveryTool({ now: () => 1_000 })
     const { text, structured } = await call(tool, { order: WORK_KEY, step: '快评', content: '能' })
     expect(structured.reason).toBe('step-not-expected')
     expect(text).toContain('【初判】')
-    expect(text).toContain('【审标题】')
+    expect(text).toContain('【终审】')
   })
 
   it('乱序：光标在初判时交正文 → 拒绝、不写、并告诉现在该交哪一步', async () => {

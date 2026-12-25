@@ -40,7 +40,7 @@ export const PREP_ITEM_ALIASES: Readonly<Record<string, PrepItemName>> = Object.
 
 /** 审稿结论只有三种取值（用户 2026-12-13 定）：别的写法一律当没写，不猜。 */
 /**
- * 审稿结论的**封闭词表**（唯一一处）：审卡与大纲、审正文、审标题三棒都用它认。
+ * 审稿结论的**封闭词表**（唯一一处）：新单终审（旧单审卡与大纲/审正文/审标题兼容）都用它认。
  *
  * 2026-12-14 真机：审正文/审标题两棒写的是「结论：过」「结论：过（第 2 次审）」，旧表只认
  * 发／不发／不继续，verdict 落 null → 详情画「这一单没记」；审卡那格另有一套词表，所以有值。
@@ -72,7 +72,7 @@ export function naturalReviewVerdictOf(text: string): 'pass' | 'reject' | undefi
   const firstLine = cleaned.split('\n').map((line) => line.trim()).find((line) => line !== '') ?? ''
   if (firstLine === '') return undefined
   const sentence = firstLine.split(/[。！？!?]/u)[0]?.trim() ?? firstLine
-  const subject = '(?:审卡与大纲|审卡|审正文|审标题|审稿|正文|大纲|复核|稿子|内容|标题)'
+  const subject = '(?:终审|审卡与大纲|审卡|审正文|审标题|审稿|正文|大纲|复核|稿子|内容|标题)'
   const reject = new RegExp(`(?:不过|不通过|没通过|未通过|退回|打回|重写|要改|改第\s*\d+\s*(?:处|项|段)?)`, 'u')
   const pass = new RegExp(`(?:^|[，,。！!；;\s：:]|${subject})${subject}?(?:已经|已|都|也)?(?:[:：]\s*)?(?:过(?:了)?|审过|通过(?:了)?|没问题|可以发)(?=$|[，,。！!；;\s])`, 'u')
   const uncertain = /(?:如果|要是|假设|是否|能不能|可不可以|还没|尚未|未过|未通过|但|不过|还要|还需|要改)/u
@@ -324,10 +324,10 @@ export function outlineOf(text: string): Readonly<Record<OutlineName, string | n
 export type ReviewRecord = Readonly<{ verdict: string | null; reason: string | null; rounds: number | null }>
 
 /**
- * 三次审各自的结论：卡（审卡与大纲）判 过／不过；正文与标题判 发／不发／不继续。
+ * 审稿记录的结论：新单终审（final）判 过／不过／不发；旧单卡/正文/标题按原口径兼容读取。
  * 只收枚举值，别的写法一律 null（不猜、不替它解释）。
  */
-export function reviewRecordOf(kind: 'card' | 'draft' | 'title', text: string): ReviewRecord {
+export function reviewRecordOf(kind: 'card' | 'draft' | 'title' | 'final', text: string): ReviewRecord {
   if (kind === 'card') {
     const verdict = recheckVerdictOf(text)
     const reason = /^[^\n]*?[：:]\s*(.+)$/mu.exec(text)?.[1]?.trim() ?? null

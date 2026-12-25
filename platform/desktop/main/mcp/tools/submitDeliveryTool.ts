@@ -79,7 +79,7 @@ export const SUBMIT_DELIVERY_ALREADY = '这一步同一内容已经交过了：�
 export const SUBMIT_DELIVERY_EMPTY = '交的原文是空的：把这一棒的原文逐字发来，我不替你补。'
 /** 标记不在全集里（写错标记不许静默吞掉）。 */
 export function unknownStepMessage(markers: readonly string[]): string {
-  return `这一步不认：只能交这 11 种之一——${markers.join('／')}。`
+  return `这一步不认：只能交这 ${String(markers.length)} 种之一——${markers.join('／')}。`
 }
 
 /** 步骤名 → 标记（回给模型的话用标记，不拿内部步骤名说事）。 */

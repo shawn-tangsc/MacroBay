@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { postBodyOfStep, postOf, splitPostOf, titleOfReviewStep } from './postGenerationPost'
+import { postBodyOfStep, postOf, postTitleOf, splitPostOf, titleOfReviewStep } from './postGenerationPost'
 
 /**
  * 标题流程（用户 2026-12-13 定）：正文写完，**单独**起一句标题；标题挂在审稿那一棒。
@@ -134,5 +134,21 @@ describe('标题三级回落（用户 2026-12-14：【标题】行 → 选定：
       '已交：标题（三候选＋自选1条），请 巳蛇 · 新闻编辑部 审标题。'
     ].join('\n')
     expect(postOf(step, '').title).toBe('离谱！A7 的 104 亿美元 USDT，该怕的不是币价')
+  })
+})
+
+describe('§9.31 交接/计划话不算标题交付', () => {
+  it('postTitleOf 拒收 12:08 真机计划话与常见交接/计划句式，有效成品标题照常通过', () => {
+    expect(postTitleOf('收到，这一棒交【标题】：我会先按正文拟出三个候选，核对每个候选的汉字数，再选出最终两条标题。')).toBeUndefined()
+    expect(postTitleOf('收到，这一棒交【标题】')).toBeUndefined()
+    expect(postTitleOf('我会先拟出三个候选，再选出最终标题')).toBeUndefined()
+    expect(postTitleOf('这一棒交【标题】：马上交')).toBeUndefined()
+    expect(postTitleOf('已经交进记录：三条候选都放好了')).toBeUndefined()
+    expect(postTitleOf('算力新高不是利好，是成本线在抬')).toBe('算力新高不是利好，是成本线在抬')
+  })
+
+  it('titleOfReviewStep 不把计划话当标题，有效【标题】行照常取', () => {
+    expect(titleOfReviewStep('收到，这一棒交【标题】：我会先按正文拟出三个候选，核对每个候选的汉字数，再选出最终两条标题。')).toBe('')
+    expect(titleOfReviewStep('【标题】算力新高不是利好，是成本线在抬')).toBe('算力新高不是利好，是成本线在抬')
   })
 })

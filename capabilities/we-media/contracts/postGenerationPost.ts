@@ -114,7 +114,22 @@ export type TitleOptions = Readonly<{
 /** 一行里出现「候选N」：那是候选表／候选块，不是成品句。 */
 const LOOKS_LIKE_CANDIDATES = /候选\s*[1-9１-９一二三四五六七八九]/u
 
-/** §9.28 单项标题校验：只拒收交接话/占位格式（不判标题好坏）；有效返回标题，无效 undefined。 */
+/**
+ * §9.31 交接/计划/元叙述话不是成品标题（只按结构/格式识别，不判标题内容好坏）。
+ * 12:08 真机：「收到，这一棒交【标题】：我会先按正文拟出三个候选，核对每个候选的汉字数，再选出最终两条标题。」
+ */
+const TITLE_META_OR_PLAN_PATTERNS: readonly RegExp[] = [
+  /^(?:收到|好的|好嘞|明白|OK|ok)(?:$|[\s，,。.!！:：])/u,
+  /^(?:这一棒交|这棒交|本棒交|这一轮交|本轮交|我会先|我先|接下来|现在开始|开始写|稍后|马上|下面我)/u,
+  /^(?:已经|已)\s*(?:交进|交到|提交|交|放|写进)/u,
+  /(?:这一棒|这棒|本棒|本轮|这一轮)\s*(?:交|交付)/u,
+  /我会先|我先(?:按|看|拟|列|核对|查|写|把)/u,
+  /(?:拟|列)出?\s*[两二三3]?\s*个?\s*候选/u,
+  /核对[^。\n]{0,40}(?:再|然后)[^。\n]{0,20}选/u,
+  /(?:马上|随后|稍后|下面)\s*(?:交|给|写|发)/u
+]
+
+/** §9.28/§9.31 单项标题校验：拒收交接话/计划话/占位格式（不判标题好坏）；有效返回标题，无效 undefined。 */
 export function postTitleOf(raw: string | null | undefined): string | undefined {
   if (typeof raw !== 'string') return undefined
   const cleaned = raw.replace(/^【标题】\s*/u, '').replace(/\s*【标题】$/u, '').trim()
@@ -123,9 +138,23 @@ export function postTitleOf(raw: string | null | undefined): string | undefined 
   if (cleaned.includes('单号 postgen:')) return undefined
   if (/^postgen:/u.test(cleaned)) return undefined
   if (/^[（(][^（）()]*[）)]$/u.test(cleaned)) return undefined
+  if (TITLE_META_OR_PLAN_PATTERNS.some((pattern) => pattern.test(cleaned))) return undefined
   return cleaned
 }
 const cleanPostTitleOf = (value: string): string => postTitleOf(value) ?? ''
+
+/**
+ * §9.31 单点「标题步交付」判据：从标题棒/审标题棒原文取最终标题并过 postTitleOf；
+ * 交接/计划话、没有成品标题的候选表一律 undefined（不拿正文首句顶替）。
+ */
+export function deliveredTitleOf(text: string): string | undefined {
+  const cleaned = plainPostText(text)
+  const extracted = titleOfReviewStep(cleaned, { allowCandidateFallback: false })
+  const fromExtracted = postTitleOf(extracted)
+  if (fromExtracted !== undefined) return fromExtracted
+  const lines = cleaned.split('\n').map((line) => line.trim()).filter((line) => line !== '')
+  return lines.length === 1 ? postTitleOf(lines[0]) : undefined
+}
 
 export function titleOfReviewStep(text: string, options: TitleOptions = {}): string {
   const cleaned = plainPostText(text)
@@ -142,12 +171,14 @@ export function titleOfReviewStep(text: string, options: TitleOptions = {}): str
     if (matched === null) continue
     const key = candidateNumber(matched[1] ?? '')
     const value = (matched[2] ?? '').replace(/[（(]\s*情绪\s*[：:].*?[）)]\s*$/u, '').trim()
-    if (key !== '' && value !== '' && !candidates.has(key)) candidates.set(key, value)
+    const cleanedValue = cleanPostTitleOf(value)
+    if (key !== '' && cleanedValue !== '' && !candidates.has(key)) candidates.set(key, cleanedValue)
   }
   // 审标题原文里点名的最终标题（2026-12-25：如「标题我审的是选定的那句「…」」）；「审标题：」抬头不算。
   for (const trimmed of lines) {
     if (/^审标题\s*[：:]/u.test(trimmed)) continue
-    const quoted = /标题[^「\n]*「([^」\n]+)」/u.exec(trimmed)
+    // 审稿里标题可能再带内层引号（「服了，骗子顶个「官方」就卷走…」）：贪心取到本行最后一个右引号。
+    const quoted = /标题[^「\n]*「(.+)」/u.exec(trimmed)
     if (quoted === null) continue
     const value = cleanPostTitleOf(quoted[1] ?? '')
     if (value !== '') return value
@@ -179,7 +210,8 @@ export function titleOfReviewStep(text: string, options: TitleOptions = {}): str
   const pickedNumber = /(?:选定|选)(?:的是|定|了)?\s*候选\s*([1-9１-９一二三四五六七八九])/u.exec(cleaned.replace(/\*\*/gu, ''))
   if (pickedNumber !== null) {
     const hit = candidates.get(candidateNumber(pickedNumber[1] ?? ''))
-    if (hit !== undefined) return hit
+    const cleanedHit = cleanPostTitleOf(hit ?? '')
+    if (cleanedHit !== '') return cleanedHit
   }
   const picked = /^\s*(?:选定|选)\s*[：:]\s*(.+)$/mu.exec(cleaned)
   if (picked !== null) {
@@ -187,12 +219,14 @@ export function titleOfReviewStep(text: string, options: TitleOptions = {}): str
     const byNumber = /^候选\s*([1-9１-９一二三四五六七八九])/u.exec(raw)
     if (byNumber !== null) {
       const hit = candidates.get(candidateNumber(byNumber[1] ?? ''))
-      if (hit !== undefined) return hit
+      const cleanedHit = cleanPostTitleOf(hit ?? '')
+      if (cleanedHit !== '') return cleanedHit
     }
-    if (raw !== '') return raw
+    const cleanedRaw = cleanPostTitleOf(raw)
+    if (cleanedRaw !== '') return cleanedRaw
   }
   // ④ 只剩候选：取候选 1。先认显式选择时这一级关掉。
-  return options.allowCandidateFallback === false ? '' : (candidates.get('1') ?? '')
+  return options.allowCandidateFallback === false ? '' : cleanPostTitleOf(candidates.get('1') ?? '')
 }
 
 const NUMBER_BY_DIGIT: Readonly<Record<string, string>> = { 一: '1', 二: '2', 三: '3', 四: '4', 五: '5', 六: '6', 七: '7', 八: '8', 九: '9', '１': '1', '２': '2', '３': '3', '４': '4', '５': '5', '６': '6', '７': '7', '８': '8', '９': '9' }

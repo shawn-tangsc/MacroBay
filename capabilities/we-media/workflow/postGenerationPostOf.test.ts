@@ -107,4 +107,15 @@ describe('payload.post 成品快照（契约 §4.3）', () => {
     expect(body).not.toContain('回执六项')
     expect(body).not.toContain('已交')
   })
+
+  it('⑧ 12:08 真机形状：标题棒只交计划话、审标题未交 → 快照标题空，不拿正文首句顶替', () => {
+    const bodyFirst = '今天下午4点BTC期权月度到期前，5万还没站稳，这会儿冲进去的钱很可能被到期日那一下收走。'
+    const handoff = '收到，这一棒交【标题】：我会先按正文拟出三个候选，核对每个候选的汉字数，再选出最终两条标题。'
+    const draftStep = step('正文', `${bodyFirst}\n\n收盘49,364.30美元。`, { 正文: `${bodyFirst}\n\n收盘49,364.30美元。` })
+    const titleStep = step('标题', handoff, { title: handoff })
+    const post = postSnapshotOfRunStepsOf([draftStep, titleStep] as never)
+    expect(post.title).toBe('')
+    expect(post.body).toContain('收盘49,364.30美元。')
+    expect(post.title).not.toBe(bodyFirst)
+  })
 })
