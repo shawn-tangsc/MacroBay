@@ -6,20 +6,33 @@ import { ustRatesProfile } from './ustRatesProfile'
 
 /**
  * 辰龙「宏观解读」（ust-rates 档）自己的五问（用户 2026-12-25 定）：
- * 不再复用日历发布解读的题；宏观本身没有多空方向，不设方向芯片；数据按 skill 用只读工具现取，
- * 不吃冻结切片；空切片不落 slice-empty 缺口。
+ * 不再复用日历发布解读的题；宏观本身没有多空方向，不设方向芯片；冻结快照里的美债/政策/丑牛日历事实
+ * 按问题带进切片，工具仍可按需现取；空切片不落 slice-empty 缺口。
  */
 describe('辰龙宏观解读五问（ust-rates 档）', () => {
-  it('五问是 conclusion / why / pricing / invalidation / plan，无 chip/direction，全部不切冻结切片', () => {
+  it('五问是 conclusion / why / pricing / invalidation / plan，无 chip/direction，读数含丑牛日历事实', () => {
     expect(ustRatesProfile.id).toBe('ust-rates')
     expect(ustRatesProfile.questions.map(question => question.id)).toEqual([
       'conclusion', 'why', 'pricing', 'invalidation', 'plan'
     ])
     for (const question of ustRatesProfile.questions) {
-      expect(question.metrics).toEqual([])
+      expect(question.metrics.length).toBeGreaterThan(0)
       expect(question.family).toBeUndefined()
       expect(question.recentEvents).toBeUndefined()
     }
+    const metricsOf = (id: string): readonly string[] => ustRatesProfile.questions.find(question => question.id === id)?.metrics ?? []
+    // 丑牛日历事实：为什么与接下来看什么都要拿到实际/预期/前值/发布时刻。
+    for (const id of ['why', 'plan']) {
+      for (const metric of ['event-name', 'importance', 'lifecycle-state', 'scheduled-date', 'scheduled-at', 'actual', 'consensus', 'previous']) {
+        expect(metricsOf(id)).toContain(metric)
+      }
+    }
+    // 结论与定价要拿到美债曲线与政策路径。
+    for (const id of ['conclusion', 'pricing']) {
+      expect(metricsOf(id)).toContain('us-10y-yield')
+      expect(metricsOf(id)).toContain('policy-implied-probability')
+    }
+    expect(ustRatesProfile.readerTimeCutoff).toBe(true)
     expect(ustRatesProfile.questions.filter(question => question.fatal).map(question => question.id))
       .toEqual(['conclusion'])
     expect(ustRatesProfile.planQuestionId).toBe('plan')
@@ -57,7 +70,7 @@ describe('辰龙宏观解读五问（ust-rates 档）', () => {
     }
   })
 
-  it('空切片（metrics 全空、无 family）不再产生 slice-empty 缺口，五问照常各调一次，且不产 direction', async () => {
+  it('空切片（不带 family）不产生 slice-empty 缺口，五问照常各调一次，且不产 direction', async () => {
     const calls: string[] = []
     const texts: Record<string, string> = {
       conclusion: '对风险资产偏空，置信度中，管到下次 FOMC 前。',

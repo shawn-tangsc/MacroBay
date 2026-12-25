@@ -92,6 +92,8 @@ export type SessionProfile = Readonly<{
   summaryFrom?: SessionOpenQuestionId
   /** 这一档要不要把本次运行的账本触发读数（阈值与触发值）注入问答。 */
   triggerBrief?: boolean
+  /** 这一档的 plan 问里要写「数据截至：…」时，把本次快照的截止时刻按读者时区注入那一问。 */
+  readerTimeCutoff?: boolean
   /** 账本触发读数注入哪几问（缺省＝辰龙那两问：关键变量、定价）。 */
   triggerBriefQuestionIds?: readonly SessionOpenQuestionId[]
   /** 短版档：只写「一句结论 + 一个观察点 + 芯片」。 */

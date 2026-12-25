@@ -1,6 +1,6 @@
 /* 最新宏观解读：放在「现在·纸面建议」正上方同一列（用户 2026-12-25）。 */
 .dragon-wb #macroRead{grid-area:macroRead;min-width:0;align-self:stretch;}
-.dragon-wb #macroRead .macro-read-body{display:flex;flex-direction:column;min-width:0;padding:12px 16px 14px;}
+.dragon-wb #macroRead .macro-read-body{display:flex;flex-direction:column;min-width:0;padding:12px 16px 14px;flex:1 1 auto;min-height:0;overflow-y:auto;}
 .dragon-wb #macroRead .macro-read-date{font-variant-numeric:tabular-nums;white-space:nowrap;}
 .dragon-wb #macroRead .macro-read-click{cursor:pointer;border-radius:10px;outline:none;}
 .dragon-wb #macroRead .macro-read-click--static{cursor:default;}
@@ -49,7 +49,7 @@
 .dragon-wb.is-port #scen{height:300px !important;min-height:300px !important;}
 
 .dragon-wb.is-land #viewOverview{
-  grid-template-rows:max-content max-content 164px 460px max-content !important;
+  grid-template-rows:max-content 328px 164px 460px max-content !important;
   grid-template-areas:
     "pricing pricing pricing"
     "stage macroRead macroRead"
@@ -58,7 +58,7 @@
     "macro macro macro" !important;
 }
 .dragon-wb.is-land.is-no-scen #viewOverview{
-  grid-template-rows:max-content max-content 164px 460px max-content !important;
+  grid-template-rows:max-content 328px 164px 460px max-content !important;
   grid-template-areas:
     "pricing pricing pricing"
     "stage macroRead macroRead"
@@ -67,7 +67,7 @@
     "macro macro macro" !important;
 }
 .dragon-wb.is-sq #viewOverview{
-  grid-template-rows:max-content max-content 138px 103px max-content max-content max-content !important;
+  grid-template-rows:max-content 276px 138px 103px max-content max-content max-content !important;
   grid-template-areas:
     "pricing pricing pricing"
     "stage macroRead macroRead"
@@ -78,7 +78,7 @@
     "macro macro macro" !important;
 }
 .dragon-wb.is-sq.is-no-scen #viewOverview{
-  grid-template-rows:max-content max-content 138px 103px 232px max-content !important;
+  grid-template-rows:max-content 276px 138px 103px 232px max-content !important;
   grid-template-areas:
     "pricing pricing pricing"
     "stage macroRead macroRead"
@@ -88,7 +88,7 @@
     "macro macro macro" !important;
 }
 .dragon-wb.is-port #viewOverview{
-  grid-template-rows:max-content max-content 127px 84px 300px max-content max-content !important;
+  grid-template-rows:max-content 350px 127px 84px 300px max-content max-content !important;
   grid-template-areas:
     "pricing pricing"
     "stage macroRead"
@@ -99,7 +99,7 @@
     "macro macro" !important;
 }
 .dragon-wb.is-port.is-no-scen #viewOverview{
-  grid-template-rows:max-content max-content 127px 84px 240px max-content !important;
+  grid-template-rows:max-content 350px 127px 84px 240px max-content !important;
   grid-template-areas:
     "pricing pricing"
     "stage macroRead"

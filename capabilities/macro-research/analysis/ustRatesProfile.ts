@@ -7,8 +7,8 @@
  * 给读者看的是一份 200–300 字的短判断（结论 / 为什么 / 已定价多少 / 什么情况推翻 /
  * 接下来看什么怎么做），五个问题正是这份短判断的骨架。内部七问只当检查表，不上屏。
  *
- * 数据来源：五个问题的 `metrics` 全部为空、不带 `family`、`recentEvents` 关 —— 不再切冻结切片；
- * 读数按 `macro-event-analysis` skill 按需调六个只读工具现取（切片为空不会被判成缺口）。
+ * 数据来源：冻结快照里已有的读数（美债曲线、政策路径、美元/黄金、丑牛日历事实：实际/预期/前值、
+ * 重要性、发布时刻）按问题带进切片；工具仍可按需现取。丑牛的日历事实在这里注入，模型不再空手答。
  */
 import { specsOf } from '@capabilities/shared-contracts'
 import type { SessionOpenQuestion, SessionProfile } from '@capabilities/shared-contracts'
@@ -42,11 +42,34 @@ const macroReadQuestions: readonly SessionOpenQuestion[] = Object.freeze([
   })
 ])
 
+const YIELD_METRICS = [
+  'us-10y-yield', 'us-10y-yield-change-1d', 'us-2y-yield', 'us-2y-yield-change-1d',
+  'us-10y-real-yield', 'us-10y-real-yield-change-1d',
+  'us-10y-breakeven-inflation', 'us-10y-breakeven-inflation-change-1d', 'us-10y-2y-term-spread'
+] as const
+const POLICY_METRICS = [
+  'policy-next-meeting-date', 'policy-implied-probability', 'policy-implied-probability-change-24h',
+  'policy-expectation-change-24h', 'policy-target-range', 'policy-sep-median-path',
+  'policy-sep-median-current-year', 'policy-last-decision-vote'
+] as const
+/** 丑牛日历事实（发布数据都从这里来，没有就不编）。 */
+const CALENDAR_METRICS = [
+  'event-name', 'importance', 'lifecycle-state', 'scheduled-date', 'scheduled-at',
+  'actual', 'consensus', 'previous', 'surprise'
+] as const
+const MACRO_READ_METRICS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  conclusion: Object.freeze([...YIELD_METRICS, ...POLICY_METRICS, 'dollar-index-level', 'dollar-index-return-24h', 'gold-price-usd-oz', 'gold-return-24h']),
+  why: Object.freeze([...YIELD_METRICS, ...CALENDAR_METRICS]),
+  pricing: Object.freeze([...POLICY_METRICS, ...YIELD_METRICS]),
+  invalidation: Object.freeze([...YIELD_METRICS, ...POLICY_METRICS]),
+  plan: Object.freeze([...CALENDAR_METRICS, 'policy-next-meeting-date'])
+})
+
 export const ustRatesProfile: SessionProfile = Object.freeze({
   dragonSectionOrder: ['surprise', 'structure', 'marginal', 'pricing', 'transmission', 'invalidation'] as const,
   id: 'ust-rates',
-  /** 不切冻结切片：metrics 全空、无 family、recentEvents 关；读数由 skill 调只读工具现取。 */
-  questions: specsOf(macroReadQuestions, {}, ['conclusion'], [], {}),
+  questions: specsOf(macroReadQuestions, MACRO_READ_METRICS, ['conclusion'], [], {}),
+  readerTimeCutoff: true,
   narrative: {
     labels: 'ust-rates' as const,
     sections: [

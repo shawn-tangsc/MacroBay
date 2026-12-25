@@ -107,7 +107,8 @@ export function latestMacroConclusionOf(repository: Readonly<{
 }>): ManualMacroConclusion | null {
   try {
     const runs = repository.listRuns()
-      .filter(run => run.moduleId === 'ust-rates' && run.status === 'succeeded')
+      // 事件交易三档虽然也带 moduleId 'ust-rates'（署名辰龙），但不是宏观解读，不能算作「最新一份已发布宏观解读」。
+      .filter(run => run.moduleId === 'ust-rates' && run.status === 'succeeded' && !run.triggerKey.startsWith('event-trade.'))
       .slice()
       .sort((left, right) =>
         (right.completedAt ?? right.queuedAt).localeCompare(left.completedAt ?? left.queuedAt))

@@ -119,6 +119,26 @@ function selfReviewHookOf(profileId: string): SessionDialogueSelfReviewHook | un
   return undefined
 }
 
+/**
+ * 把这次运行的截止时刻按读者时区写成 `YYYY-MM-DD HH:mm GMT+8`（用户 2026-12-25：
+ * 06:24 的分析不能把「数据截至」写成前一天 22:23 UTC）。
+ */
+function readerCutoffLabelOf(asOf: string, timeZone: string, language: 'zh-CN' | 'en-US'): string | undefined {
+  const date = new Date(asOf)
+  if (Number.isNaN(date.getTime())) return undefined
+  try {
+    const parts = new Intl.DateTimeFormat(language === 'zh-CN' ? 'zh-CN' : 'en-US', {
+      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+      hourCycle: 'h23', timeZone, timeZoneName: 'shortOffset'
+    }).formatToParts(date)
+    const part = (type: Intl.DateTimeFormatPartTypes): string => parts.find(candidate => candidate.type === type)?.value ?? ''
+    const label = `${part('year')}-${part('month')}-${part('day')} ${part('hour')}:${part('minute')} ${part('timeZoneName')}`.trim()
+    return label.length > 0 ? label : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export async function runSessionOpenDialogueForRun(input: SessionDialogueExecutionInput): Promise<SessionDialogueOutcome> {
   const { facts } = input
   const baseProfile = sessionProfileOf(input.profile?.id)
@@ -163,10 +183,25 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     ? profile.triggerBriefQuestionIds
     : calendarEvent ? ['variables', 'pricing'] as const : undefined
   const selfReview = selfReviewHookOf(profile.id)
+  const cutoffLabel = profile.readerTimeCutoff === true
+    ? readerCutoffLabelOf(input.asOf, input.timeZone?.() ?? 'UTC', input.language)
+    : undefined
+  const cutProfile: SessionProfile = cutoffLabel === undefined
+    ? profile
+    : {
+        ...profile,
+        questions: profile.questions.map(question => question.id !== (profile.planQuestionId ?? 'plan')
+          ? question
+          : {
+              ...question,
+              zh: `${question.zh}\n\n本次数据截止时刻（读者时区）：${cutoffLabel}。最后一行写「数据截至：${cutoffLabel}」，照抄这个时刻与时区，不要换算成 UTC。`,
+              en: `${question.en}\n\nThis run's data cutoff in the reader's time zone: ${cutoffLabel}. End with "Data as of: ${cutoffLabel}" verbatim; do not convert it to UTC.`
+            })
+      }
   const outcome = await runSessionDialogueForProfile({
     runId: input.runId,
     asOf: input.asOf,
-    profile,
+    profile: cutProfile,
     facts,
     evidenceRefs: input.evidenceRefs,
     language: input.language,
