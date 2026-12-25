@@ -138,6 +138,15 @@ describe('标题三级回落（用户 2026-12-14：【标题】行 → 选定：
 })
 
 describe('§9.31 交接/计划话不算标题交付', () => {
+  it('§9.35/#83 postTitleOf 拒收通用占位标签（标题候选/标题/候选），不误伤含这些字的成品标题', () => {
+    for (const placeholder of ['标题候选', '标题', '候选', '标题：', '候选：', '标题候选1', '候选 2', '标题 3']) {
+      expect(postTitleOf(placeholder), placeholder).toBeUndefined()
+    }
+    expect(postTitleOf('标题里的钱去哪了')).toBe('标题里的钱去哪了')
+    expect(postTitleOf('候选名单里没有它')).toBe('候选名单里没有它')
+    expect(postTitleOf('卧槽，BTC 堆新空、ETH 进新多，两条腿对着干')).toBe('卧槽，BTC 堆新空、ETH 进新多，两条腿对着干')
+  })
+
   it('postTitleOf 拒收 12:08 真机计划话与常见交接/计划句式，有效成品标题照常通过', () => {
     expect(postTitleOf('收到，这一棒交【标题】：我会先按正文拟出三个候选，核对每个候选的汉字数，再选出最终两条标题。')).toBeUndefined()
     expect(postTitleOf('收到，这一棒交【标题】')).toBeUndefined()

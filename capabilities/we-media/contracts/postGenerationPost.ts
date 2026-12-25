@@ -138,6 +138,8 @@ export function postTitleOf(raw: string | null | undefined): string | undefined 
   if (cleaned.includes('单号 postgen:')) return undefined
   if (/^postgen:/u.test(cleaned)) return undefined
   if (/^[（(][^（）()]*[）)]$/u.test(cleaned)) return undefined
+  // §9.35/#83 交付形状：通用标签/占位（「标题候选」「标题」「候选」及编号形式）不是成品标题；不是内容词表。
+  if (/^(?:标题(?:候选)?|候选)(?:\s*[#＃]?\s*[0-9一二三四五六七八九十]+)?\s*[：:]?$/u.test(cleaned)) return undefined
   if (TITLE_META_OR_PLAN_PATTERNS.some((pattern) => pattern.test(cleaned))) return undefined
   return cleaned
 }
