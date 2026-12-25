@@ -33,6 +33,7 @@ import {
   processPendingHotTopicProofs,
   seedNewTopicProofsOnCapture
 } from '../square-hot-topics/squareHotTopicsProofRuntime'
+import { createHotTopicProofFetchPage } from '../square-hot-topics/squareHotTopicsProof'
 import { hotTopicProofOfRecord, type EnsureHotTopicProofInput } from '../contracts/hotTopicProof'
 import { marketInfoOfState } from '../square-hot-topics/hotTopicMarketInfo'
 import {
@@ -176,24 +177,7 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
   }
   const proofFetchPage = input.platformFetch === undefined
     ? undefined
-    : async (url: string, timeoutMs: number): Promise<Readonly<{ status: number; html: string }>> => {
-        const controller = new AbortController()
-        const timer = setTimeout(() => { controller.abort() }, timeoutMs)
-        try {
-          const response = await input.platformFetch!(url, {
-            method: 'GET',
-            redirect: 'follow',
-            signal: controller.signal
-          })
-          const html = await response.text()
-          return { status: response.status, html }
-        } catch (error) {
-          if (controller.signal.aborted) throw Object.assign(new Error('timed out'), { name: 'TimeoutError' })
-          throw error
-        } finally {
-          clearTimeout(timer)
-        }
-      }
+    : createHotTopicProofFetchPage(input.platformFetch)
   /**
    * 采集成功后先 seed 内部证明 pending（不立即写新话题账本、不推手机）。
    * 独立 try/catch：seed 失败不拖垮采集；证明/推送在分类出 market-info 结论后触发。
@@ -357,10 +341,13 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
     }
   })()
   const proofOf = (slug: string) => hotTopicProofOfRecord(squareHotTopicsStore.proofs.getProof(slug))
+  const proofEligibleOf = (slug: string) =>
+    hotTopicProofOfRecord(squareHotTopicsStore.proofs.getProof(slug), { requireEligible: true }) !== undefined
   const worthySource = {
     readLatest: (now: string) => squareHotTopicsStore.readLatest(now),
     listTopicStates: () => squareHotTopicsStore.listTopicStates(),
-    proofOf
+    proofOf,
+    proofEligibleOf
   }
   setSquareHotTopicsReader((now) => squareHotTopicsStore.readLatest(now))
   setWorthyTopicsReader((now) => buildWorthyTopicsResult(worthySource, now))

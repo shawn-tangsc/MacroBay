@@ -1,3 +1,6 @@
+import { readPublicResource } from '@platform/network/publicPageReader'
+import { validateWebFetchUrl } from '@platform/ai/web-search/runtime/webSearchUrlSafety'
+
 import { extractNewsBody } from '../news-sentiment/newsDocumentExtractor'
 import {
   hotTopicSourceHostnameOf,
@@ -17,6 +20,9 @@ export const HOT_TOPIC_PROOF_MAX_PER_ROUND = 10
 export const HOT_TOPIC_PROOF_MAX_ATTEMPTS = 3
 export const HOT_TOPIC_PROOF_RETRY_DELAY_MS = 30 * 60 * 1000
 export const HOT_TOPIC_PROOF_TIMEOUT_MS = 15_000
+export const HOT_TOPIC_PROOF_CLAIM_LEASE_MS = 2 * 60 * 1000
+export const HOT_TOPIC_PROOF_MAX_RESPONSE_BYTES = 512 * 1024
+export const HOT_TOPIC_PROOF_MAX_REDIRECTS = 5
 const MAX_FETCH_CANDIDATES = 2
 
 export type HotTopicProofSearchItem = Readonly<{
@@ -26,7 +32,7 @@ export type HotTopicProofSearchItem = Readonly<{
   publishedAt?: string
 }>
 
-export type HotTopicProofSearchResponse = Readonly<{ results?: readonly unknown[] }>
+export type HotTopicProofSearchResponse = Readonly<{ results?: readonly unknown[]; providerId?: string }>
 
 export type HotTopicProofAttemptDeps = Readonly<{
   now: () => string
@@ -109,10 +115,21 @@ function fetchCandidatesOf(results: readonly unknown[], topicUrl: string): reado
 }
 
 /** 合格搜索摘要：content 非空且规范化后不完全等同 title。 */
-function snippetCandidatesOf(candidates: readonly HotTopicProofSearchItem[]): readonly HotTopicProofSearchItem[] {
+function normalizedIdentity(value: string): string {
+  return normalizeWhitespace(value).toLowerCase()
+}
+
+function snippetCandidatesOf(
+  candidates: readonly HotTopicProofSearchItem[],
+  topicTag: string
+): readonly HotTopicProofSearchItem[] {
+  const tagIdentity = normalizedIdentity(topicTag)
   return candidates.filter((candidate) => {
     if (candidate.content === '') return false
-    return normalizeWhitespace(candidate.content).toLowerCase() !== normalizeWhitespace(candidate.title).toLowerCase()
+    const contentIdentity = normalizedIdentity(candidate.content)
+    if (contentIdentity === normalizedIdentity(candidate.title)) return false
+    if (tagIdentity !== '' && contentIdentity === tagIdentity) return false
+    return true
   })
 }
 
@@ -141,9 +158,17 @@ function fetchedArticleProofOf(candidate: HotTopicProofSearchItem, html: string,
   }
 }
 
-function snippetProofOf(candidate: HotTopicProofSearchItem, fetchedAt: string): ProofPayload | undefined {
+function snippetProofOf(
+  candidate: HotTopicProofSearchItem,
+  fetchedAt: string,
+  topicTag: string
+): ProofPayload | undefined {
   const sourceName = hotTopicSourceHostnameOf(candidate.url)
   if (sourceName === undefined || candidate.content.trim() === '') return undefined
+  const contentIdentity = normalizedIdentity(candidate.content)
+  if (contentIdentity === normalizedIdentity(candidate.title)) return undefined
+  const tagIdentity = normalizedIdentity(topicTag)
+  if (tagIdentity !== '' && contentIdentity === tagIdentity) return undefined
   return {
     sourceUrl: candidate.url,
     sourceName,
@@ -163,8 +188,16 @@ function baseOfTopic(topic: HotTopicProofRecord): Readonly<Record<string, unknow
     ...(topic.discussingCount === undefined ? {} : { discussingCount: topic.discussingCount }),
     firstSeenAt: topic.firstSeenAt,
     ...(topic.marketInfo === undefined ? {} : { marketInfo: topic.marketInfo }),
-    ...(topic.backfillRunId === undefined ? {} : { backfillRunId: topic.backfillRunId })
+    ...(topic.backfillRunId === undefined ? {} : { backfillRunId: topic.backfillRunId }),
+    ...(topic.providerId === undefined ? {} : { providerId: topic.providerId })
   }
+}
+
+function isUnsafeFetchError(error: unknown): boolean {
+  if (error === null || typeof error !== 'object') return false
+  const record = error as { unsafeUrl?: unknown; code?: unknown }
+  if (record.unsafeUrl === true) return true
+  return record.code === 'blocked-address' || record.code === 'invalid-url' || record.code === 'too-many-redirects'
 }
 
 function nextUnavailable(
@@ -234,14 +267,20 @@ export async function attemptHotTopicProof(
     return nextUnavailable(topic, nowIso, attempts, code, { lastAttemptAt: nowIso, query })
   }
   const results = Array.isArray(searched?.results) ? searched.results : []
+  const providerId = typeof searched?.providerId === 'string' && searched.providerId.trim() !== ''
+    ? searched.providerId.trim()
+    : topic.providerId
+  const providerFields = providerId === undefined ? {} : { providerId }
   const candidates = fetchCandidatesOf(results, topic.topicUrl)
   if (candidates.length === 0) {
     return {
       ...baseOfTopic(topic) as HotTopicProofRecord,
+      ...providerFields,
       state: 'unproven', attempts, lastAttemptAt: nowIso, lastErrorCode: 'none', query, updatedAt: nowIso
     }
   }
-  const snapshots = snippetCandidatesOf(candidates)
+  const snapshots = snippetCandidatesOf(candidates, topic.topicTag)
+  const unsafeUrls = new Set<string>()
   let lastFetchError: HotTopicProofErrorCode | undefined
   for (const candidate of candidates) {
     if (typeof deps.fetchPage !== 'function') {
@@ -258,20 +297,24 @@ export async function attemptHotTopicProof(
       if (proof !== undefined) {
         return {
           ...baseOfTopic(topic) as HotTopicProofRecord,
+          ...providerFields,
           ...proof,
           state: 'proven', attempts, lastAttemptAt: nowIso, lastErrorCode: 'none', query,
           eligible: deps.isEligible?.(topic) === true, updatedAt: nowIso
         }
       }
     } catch (error) {
+      if (isUnsafeFetchError(error)) unsafeUrls.add(candidate.url)
       lastFetchError = isAbortOrTimeout(error) ? 'fetch-timeout' : 'fetch-error'
     }
   }
-  if (snapshots.length > 0) {
-    const proof = snippetProofOf(snapshots[0]!, nowIso)
+  const fallbackSnippet = snapshots.find(snapshot => !unsafeUrls.has(snapshot.url))
+  if (fallbackSnippet !== undefined) {
+    const proof = snippetProofOf(fallbackSnippet, nowIso, topic.topicTag)
     if (proof !== undefined) {
       return {
         ...baseOfTopic(topic) as HotTopicProofRecord,
+        ...providerFields,
         ...proof,
         state: 'proven', attempts, lastAttemptAt: nowIso, lastErrorCode: 'none', query,
         eligible: deps.isEligible?.(topic) === true, updatedAt: nowIso
@@ -279,10 +322,63 @@ export async function attemptHotTopicProof(
     }
   }
   if (lastFetchError !== undefined) {
-    return nextUnavailable(topic, nowIso, attempts, lastFetchError, { lastAttemptAt: nowIso, query })
+    return nextUnavailable(topic, nowIso, attempts, lastFetchError, { lastAttemptAt: nowIso, query, ...providerFields })
   }
   return {
     ...baseOfTopic(topic) as HotTopicProofRecord,
+    ...providerFields,
     state: 'unproven', attempts, lastAttemptAt: nowIso, lastErrorCode: 'none', query, updatedAt: nowIso
+  }
+}
+
+function isProofTextContentType(contentType: string): boolean {
+  const type = contentType.split(';')[0]?.trim().toLowerCase() ?? ''
+  return type === 'text/html' || type === 'application/xhtml+xml' || type === 'text/plain'
+}
+
+export type HotTopicProofFetchPageOptions = Readonly<{
+  maxBytes?: number
+  maxRedirects?: number
+  lookup?: (hostname: string) => Promise<readonly string[]>
+}>
+
+/**
+ * 证明抓取页适配器（#85 复核修复）：复用平台 `readPublicResource` 的公开网络守卫：
+ * 只收 http(s)、无 userinfo、DNS 解析全部公网、redirect:'manual' 逐跳校验、超时/字节/类型上限。
+ * 任何 unsafe（blocked-address/invalid-url/重定向内网等）抛带 `unsafeUrl:true` 的错误，证明引擎不得回退摘要。
+ */
+export function createHotTopicProofFetchPage(
+  fetchImpl: typeof fetch,
+  options: HotTopicProofFetchPageOptions = {}
+): (url: string, timeoutMs: number) => Promise<Readonly<{ status: number; html: string }>> {
+  return async (url, timeoutMs) => {
+    const validated = validateWebFetchUrl(url)
+    if (!validated.ok) {
+      throw Object.assign(new Error(`hot-topic-proof-fetch:${validated.code}`), {
+        name: 'HotTopicProofFetchError', code: validated.code, unsafeUrl: true
+      })
+    }
+    const resource = await readPublicResource({
+      fetch: fetchImpl,
+      url: validated.url.toString(),
+      timeoutMs,
+      maxBytes: options.maxBytes ?? HOT_TOPIC_PROOF_MAX_RESPONSE_BYTES,
+      maxRedirects: options.maxRedirects ?? HOT_TOPIC_PROOF_MAX_REDIRECTS,
+      acceptContentType: isProofTextContentType,
+      ...(options.lookup === undefined ? {} : { lookup: options.lookup })
+    })
+    if (resource.state === 'available') {
+      return { status: 200, html: new TextDecoder().decode(resource.bytes) }
+    }
+    if (resource.failureCode === 'timeout') {
+      throw Object.assign(new Error('timed out'), { name: 'TimeoutError' })
+    }
+    if (resource.failureCode === 'http-status') return { status: 502, html: '' }
+    const unsafe = resource.failureCode === 'blocked-address'
+      || resource.failureCode === 'invalid-url'
+      || resource.failureCode === 'too-many-redirects'
+    throw Object.assign(new Error(`hot-topic-proof-fetch:${resource.failureCode}`), {
+      name: 'HotTopicProofFetchError', code: resource.failureCode, ...(unsafe ? { unsafeUrl: true } : {})
+    })
   }
 }

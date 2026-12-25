@@ -92,7 +92,7 @@ const worthyItem: PostCandidateSourceWorthyItem = {
   slug: 'topic-a', topicTag: '热点 A', topicUrl: 'https://www.binance.com/square/topic/a', rank: 1,
   discussingCount: 100, importance: 3, eventKind: 'listing',
   interpretation: '热点解读正文', postReason: '值得发帖：影响价格交易', interpretedAt: '2026-12-24T00:00:00.000Z',
-  proof: hotTopicProof
+  proof: hotTopicProof, proofEligible: true
 }
 const bloggerPost: PostCandidateSourceBloggerPost = {
   id: 'p1', handle: 'Cobie', postedAt: '2026-12-24T01:00:00.000Z',
@@ -628,6 +628,49 @@ describe('§13 新热点候选入池与后到解读补写', () => {
       sourceRef: 'square-hot-topic:topic-a'
     })
     expect(enqueued.gate).toBe(1)
+  })
+
+  it('worthy proven 但 eligible=0（掉榜/超24h/旧已推）且无既有候选：不 submit 新候选；有既有旧候选仍正常补写', async () => {
+    const { database, store, enqueued } = seeded()
+    const { log, entries } = fakeLog()
+    const ineligible = { ...worthyItem, slug: 'ineligible-topic', topicTag: '#不合格热点', proofEligible: false }
+    await runCandidateSourceSyncJob({ log }, {
+      port: portOf(worthyAvailable([ineligible as PostCandidateSourceWorthyItem]), { state: 'empty', cause: 'no-posts' }, newsEmpty(), newHotEmpty()),
+      now: () => NOW
+    })
+    expect(countOf(database, 'we_media_candidate')).toBe(0)
+    expect(enqueued.gate).toBe(0)
+    expect(entries.some(entry => entry.level === 'info' && entry.message.includes('not eligible'))).toBe(true)
+
+    // 既有旧候选（pending_gate）忽略 eligible，仍补写证明+解读+理由，并更新 url。
+    const submitted = store.submitCandidate({
+      pool: 'material', contentKind: 'link',
+      text: '#不合格热点（币安广场热榜第 1 名 · 浏览 100）', title: '#不合格热点',
+      url: 'https://www.binance.com/square/topic/ineligible-topic',
+      providerKind: 'agent', providerId: 'zodiac-monkey', providerLabel: '申猴',
+      sourceKind: 'analysis', sourceRef: 'square-hot-topic:ineligible-topic',
+      sourceLabel: '#不合格热点', idempotencyKey: 'hot-topic:ineligible-topic'
+    })
+    if (!submitted.ok) throw new Error(submitted.detail)
+    const existing = submitted.candidate.id
+    const before = rowOf(database, existing)
+    await runCandidateSourceSyncJob({ log }, {
+      port: portOf(worthyAvailable([ineligible as PostCandidateSourceWorthyItem]), { state: 'empty', cause: 'no-posts' }, newsEmpty(), newHotEmpty()),
+      now: () => NOW + 1_000
+    })
+    expect(countOf(database, 'we_media_candidate')).toBe(1)
+    const after = store.candidateDetail(existing)!
+    expect(after.text).toBe([
+      '#不合格热点（币安广场热榜第 1 名 · 浏览 100）',
+      '',
+      '来源：CoinDesk · Bitcoin ETF inflows returned on Friday.',
+      '',
+      '热点解读正文',
+      '',
+      '值得发帖：影响价格交易'
+    ].join('\n'))
+    expect(after.url).toBe(hotTopicProof.sourceUrl)
+    expect(rowOf(database, existing).content_hash).not.toBe(before.content_hash)
   })
 
   it('新热点读口 unavailable/抛错/未接线：记 warn 不写候选（读不到不当空）', async () => {

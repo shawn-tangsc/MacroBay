@@ -21,11 +21,14 @@ export type WorthyTopicsSource = Readonly<{
   listTopicStates: () => readonly SquareHotTopicTopicState[]
   /** #85：按 slug 取已 proven 的数据证明（无证明旧的条目不造；补写时保留证明）。 */
   proofOf?: (slug: string) => HotTopicProof | undefined
+  /** #85：该 proof 是否 proven+eligible（仅新候选 submit 需要；既有候选补写不看）。 */
+  proofEligibleOf?: (slug: string) => boolean | undefined
 }>
 
 export function worthyTopicItemsOf(
   states: readonly SquareHotTopicTopicState[],
-  proofOf?: (slug: string) => HotTopicProof | undefined
+  proofOf?: (slug: string) => HotTopicProof | undefined,
+  proofEligibleOf?: (slug: string) => boolean | undefined
 ): readonly WorthyTopicItem[] {
   return states.flatMap((state) => {
     // 产品 §十九（2026-12-24）：只返回有市场信息的话题；false（教程/活动/新手科普）与未判都不返回。
@@ -35,6 +38,7 @@ export function worthyTopicItemsOf(
     if (typeof state.interpretedAt !== 'string' || state.interpretedAt.trim() === '') return []
     if (typeof state.interpretation !== 'string' || state.interpretation.trim() === '') return []
     const proof = proofOf?.(state.slug)
+    const proofEligible = proof === undefined ? undefined : proofEligibleOf?.(state.slug)
     return [{
       slug: state.slug,
       topicTag: state.topicTag,
@@ -47,7 +51,8 @@ export function worthyTopicItemsOf(
       interpretation: state.interpretation,
       ...(state.postReason === undefined ? {} : { postReason: state.postReason }),
       interpretedAt: state.interpretedAt,
-      ...(proof === undefined ? {} : { proof })
+      ...(proof === undefined ? {} : { proof }),
+      ...(proofEligible === undefined ? {} : { proofEligible: proofEligible === true })
     }]
   })
 }
@@ -55,7 +60,7 @@ export function worthyTopicItemsOf(
 export function buildWorthyTopicsResult(source: WorthyTopicsSource, now: string): WorthyTopicsResult {
   const latest = source.readLatest(now)
   if (latest === undefined) return { state: 'empty', cause: 'not-captured' }
-  const items = worthyTopicItemsOf(source.listTopicStates(), source.proofOf)
+  const items = worthyTopicItemsOf(source.listTopicStates(), source.proofOf, source.proofEligibleOf)
   if (items.length === 0) return { state: 'empty', cause: 'no-worthy' }
   return { state: 'available', capturedAt: latest.capture.capturedAt, stale: latest.stale, items }
 }

@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
@@ -11,6 +11,7 @@ import {
 
 import type { CandidateDiscardResult, CandidateEnrichInput, CandidateEnrichResult } from '../contracts/candidateWrite'
 import type { PostCandidateSourceReadPort } from '../contracts/candidateSourcePort'
+import { CANDIDATE_TEXT_MAX_CHARS } from '../store/candidateWrite'
 import type {
   HotTopicProofBackfillSnapshot,
   HotTopicProofBackfillTarget
@@ -131,6 +132,31 @@ function auditEntryOf(
   }
 }
 
+function reusableBackupPath(backupDir: string, snapshot: HotTopicProofBackfillSnapshot): string | undefined {
+  let names: string[]
+  try {
+    names = readdirSync(backupDir)
+  } catch {
+    return undefined
+  }
+  const targetCandidates = JSON.stringify(snapshot.candidates)
+  const targetDecisions = JSON.stringify(snapshot.decisions)
+  for (const name of names) {
+    if (!name.startsWith('we-media-hot-topic-proof-backfill-') || !name.endsWith('.json') || name.endsWith('.audit.json')) continue
+    try {
+      const parsed = JSON.parse(readFileSync(join(backupDir, name), 'utf8')) as {
+        candidates?: unknown; decisions?: unknown
+      }
+      if (JSON.stringify(parsed.candidates) === targetCandidates && JSON.stringify(parsed.decisions) === targetDecisions) {
+        return join(backupDir, name)
+      }
+    } catch {
+      // 损坏的旧备份不能当本批备份用
+    }
+  }
+  return undefined
+}
+
 export async function runHotTopicProofBackfill(input: HotTopicProofBackfillInput): Promise<HotTopicProofBackfillResult> {
   const nowMs = (input.now ?? Date.now)()
   const runId = input.runId ?? `hot-topic-proof-backfill:${new Date(nowMs).toISOString()}`
@@ -185,6 +211,14 @@ export async function runHotTopicProofBackfill(input: HotTopicProofBackfillInput
     if (result.state === 'proven' && isValidHotTopicProof(result.proof)) {
       const newText = hotTopicProofBackfilledTextOf(target.text, result.proof)
       const newUrl = result.proof.sourceUrl
+      if ([...newText].length > CANDIDATE_TEXT_MAX_CHARS) {
+        // 证据不截断、不写候选、不建备份；只记诊断，避免每 5 分钟重复备份同一批。
+        planned.push({
+          target, slug, proofState: 'proven', proof: result.proof, action: 'leave',
+          reason: 'candidate-text-too-long'
+        })
+        continue
+      }
       if (newText === target.text && newUrl === (target.url ?? '')) {
         // 已补写完成（新候选天然满足，或补证后的下一轮）：静默跳过，不每 5 分钟重复写审计/备份。
         continue
@@ -267,20 +301,26 @@ export async function runHotTopicProofBackfill(input: HotTopicProofBackfillInput
   const utcStamp = new Date(nowMs).toISOString().replace(/[:.]/gu, '-')
   let baseName = `we-media-hot-topic-proof-backfill-${utcStamp}`
   if (existsSync(join(backupDir, `${baseName}.json`))) baseName = `${baseName}-${runId.replace(/[^a-zA-Z0-9_-]/gu, '_').slice(-24)}`
-  const backupPath = join(backupDir, `${baseName}.json`)
+  let backupPath = join(backupDir, `${baseName}.json`)
   const auditPath = join(backupDir, `${baseName}.audit.json`)
   try {
     mkdirSync(backupDir, { recursive: true })
-    writeFileSync(backupPath, JSON.stringify({
-      kind: 'we-media-hot-topic-proof-backfill',
-      runId,
-      createdAt: new Date(nowMs).toISOString(),
-      backupPath,
-      candidates: snapshot.candidates,
-      decisions: snapshot.decisions,
-      rollback: 'Restore we_media_candidate columns from candidates[] and delete decisions inserted for this run (decided_by=hot-topic-proof-backfill) when rolling back manually.'
-    }, null, 2), { mode: 0o600 })
-    chmodSync(backupPath, 0o600)
+    const reusable = reusableBackupPath(backupDir, snapshot)
+    if (reusable !== undefined) {
+      // 同一批旧行已备份过（如此前 enrich 失败）：复用压好的备份，不每 5 分钟重复备份。
+      backupPath = reusable
+    } else {
+      writeFileSync(backupPath, JSON.stringify({
+        kind: 'we-media-hot-topic-proof-backfill',
+        runId,
+        createdAt: new Date(nowMs).toISOString(),
+        backupPath,
+        candidates: snapshot.candidates,
+        decisions: snapshot.decisions,
+        rollback: 'Restore we_media_candidate columns from candidates[] and delete decisions inserted for this run (decided_by=hot-topic-proof-backfill) when rolling back manually.'
+      }, null, 2), { mode: 0o600 })
+      chmodSync(backupPath, 0o600)
+    }
     writeFileSync(auditPath, JSON.stringify({
       kind: 'we-media-hot-topic-proof-backfill-audit',
       runId,

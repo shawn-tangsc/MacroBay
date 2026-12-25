@@ -135,6 +135,25 @@ describe('buildWorthyTopicsResult：申猴 worthy 话题读口（§9.6，2026-12
     if (result.state !== 'available') throw new Error('expected available')
     expect(result.items.map((item) => item.slug)).toEqual(['Alpha'])
   })
+
+  it('worthy 读口带 proof 与 proofEligible（供新候选核对 eligible=1；既有候选补写仍可用 proof）', () => {
+    const proof = {
+      sourceName: 'CoinDesk', sourceUrl: 'https://www.coindesk.com/markets/btc/',
+      evidence: 'Bitcoin ETF inflows returned.', evidenceKind: 'fetched-article' as const,
+      fetchedAt: '2026-12-24T03:40:00.000Z'
+    }
+    const base = {
+      readLatest: () => latest(),
+      listTopicStates: () => [state()],
+      proofOf: () => proof
+    }
+    const eligible = buildWorthyTopicsResult({ ...base, proofEligibleOf: () => true }, NOW)
+    if (eligible.state !== 'available') throw new Error('expected available')
+    expect(eligible.items[0]).toMatchObject({ proof, proofEligible: true })
+    const ineligible = buildWorthyTopicsResult({ ...base, proofEligibleOf: () => false }, NOW)
+    if (ineligible.state !== 'available') throw new Error('expected available')
+    expect(ineligible.items[0]).toMatchObject({ proof, proofEligible: false })
+  })
 })
 
 describe('readWorthyTopicsAt：晚绑定读口（未接上或读库失败都不画成空）', () => {

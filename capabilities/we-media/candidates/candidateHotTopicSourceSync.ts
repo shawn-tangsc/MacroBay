@@ -180,6 +180,15 @@ export async function syncWorthy(
       continue
     }
     if (result === undefined) {
+      if (item.proofEligible !== true) {
+        await log({
+          level: 'info',
+          message: 'candidate source: worthy item not eligible for new candidate, skipped',
+          metadata: { slug, proofEligible: item.proofEligible ?? false }
+        })
+        counts.skipped += 1
+        continue
+      }
       counts[await submitOne(candidate, candidate.sourceRef as string, submit, log)] += 1
       continue
     }
@@ -188,6 +197,15 @@ export async function syncWorthy(
       continue
     }
     if (result.reason === 'not-found') {
+      if (item.proofEligible !== true) {
+        await log({
+          level: 'info',
+          message: 'candidate source: worthy item not eligible for new candidate, skipped',
+          metadata: { slug, proofEligible: item.proofEligible ?? false }
+        })
+        counts.skipped += 1
+        continue
+      }
       counts[await submitOne(candidate, candidate.sourceRef as string, submit, log)] += 1
       continue
     }

@@ -312,4 +312,39 @@ describe('旧未采用热点候选一次性补证/撤下（#85 阶段三）', ()
     expect(rowOf(database, id)).toEqual(before)
     expect(decisionsOf(database, id).map(entry => entry.kind)).toEqual(['submit'])
   })
+
+  it('proven 但合成正文超 20,000 字：证据不截断、不写候选、不建/不重复建备份，记诊断', async () => {
+    const { database, store, dataDir } = seeded()
+    const id = submit(store)
+    const before = rowOf(database, id)
+    const oversized = { ...proof, evidence: 'A'.repeat(21_000) }
+    const ensure = vi.fn(async () => ({ state: 'proven' as const, proof: oversized }))
+    const { log, entries } = fakeLog()
+    await runCandidateSourceSyncJob({ log }, { port: emptyPort(ensure), now: () => NOW })
+    expect(rowOf(database, id)).toEqual(before)
+    expect(jsonFiles(dataDir)).toHaveLength(0)
+    expect(entries.some(entry => entry.metadata?.reason === 'candidate-text-too-long')).toBe(true)
+    await runCandidateSourceSyncJob({ log }, { port: emptyPort(ensure), now: () => NOW + 60_000 })
+    expect(rowOf(database, id)).toEqual(before)
+    expect(jsonFiles(dataDir)).toHaveLength(0)
+  })
+
+  it('enrich 持续失败时不每 5 分钟重复备份同一批：复用已有快照备份，候选不动', async () => {
+    const { database, store, dataDir } = seeded()
+    const id = submit(store)
+    const before = rowOf(database, id)
+    const ensure = vi.fn(async () => ({ state: 'proven' as const, proof }))
+    const { log } = fakeLog()
+    const failingEnrich = () => ({ ok: false as const, reason: 'invalid-shape' as const, detail: 'text' })
+    await runCandidateSourceSyncJob({ log }, {
+      port: emptyPort(ensure), now: () => NOW, enrich: failingEnrich
+    })
+    expect(jsonFiles(dataDir)).toHaveLength(1)
+    expect(rowOf(database, id)).toEqual(before)
+    await runCandidateSourceSyncJob({ log }, {
+      port: emptyPort(ensure), now: () => NOW + 300_000, enrich: failingEnrich
+    })
+    expect(jsonFiles(dataDir)).toHaveLength(1)
+    expect(rowOf(database, id)).toEqual(before)
+  })
 })

@@ -11,6 +11,7 @@ import { marketInfoOfState } from './hotTopicMarketInfo'
 import type { SquareHotTopicTopicState } from './squareHotTopicsStore'
 import type { createSquareHotTopicsProofStore } from './squareHotTopicsProofStore'
 import {
+  HOT_TOPIC_PROOF_CLAIM_LEASE_MS,
   HOT_TOPIC_PROOF_MAX_PER_ROUND,
   HOT_TOPIC_PROOF_MAX_ATTEMPTS,
   attemptHotTopicProof,
@@ -101,8 +102,13 @@ export async function processPendingHotTopicProofs(input: Readonly<{
   let proven = 0
   let eligible = 0
   for (const record of due) {
+    const token = randomUUID()
+    const claimed = proofStore.claimProofForAttempt(record.slug, {
+      token, now: input.now(), leaseMs: HOT_TOPIC_PROOF_CLAIM_LEASE_MS
+    })
+    if (claimed === undefined) continue
     attempted += 1
-    const next = await attemptHotTopicProof(record, {
+    const nextRaw = await attemptHotTopicProof(claimed, {
       now: input.now,
       ...(input.searchWeb === undefined ? {} : { searchWeb: input.searchWeb }),
       ...(input.isWebSearchProviderReady === undefined ? {} : { isWebSearchProviderReady: input.isWebSearchProviderReady }),
@@ -110,21 +116,20 @@ export async function processPendingHotTopicProofs(input: Readonly<{
       ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
       isEligible
     })
-    proofStore.saveProof(next)
+    const next: HotTopicProofRecord = nextRaw.state === 'proven'
+      ? { ...nextRaw, eligible: eligibilityPredicate(input.store, input.now())(nextRaw) }
+      : nextRaw
+    const saved = proofStore.saveProofIfClaimed(next, token)
+    if (!saved) {
+      input.log?.('warn', 'Square hot topics proof claim lost', {
+        marker: 'mi.square-hot-topics.proof', runId, slug: next.slug, state: next.state, reason: 'claim-lost'
+      })
+      continue
+    }
     let proof: HotTopicProof | undefined
     if (next.state === 'proven') {
       proven += 1
-      proof = next.sourceName === undefined || next.sourceUrl === undefined || next.evidence === undefined
-        || next.evidenceKind === undefined || next.proofFetchedAt === undefined
-        ? undefined
-        : {
-            sourceName: next.sourceName,
-            sourceUrl: next.sourceUrl,
-            evidence: next.evidence,
-            evidenceKind: next.evidenceKind,
-            fetchedAt: next.proofFetchedAt,
-            ...(next.sourcePublishedAt === undefined ? {} : { publishedAt: next.sourcePublishedAt })
-          }
+      proof = hotTopicProofOfRecord(next)
       if (next.eligible === true && proof !== undefined) {
         eligible += 1
         input.store.insertNewTopics({
@@ -214,6 +219,7 @@ export async function ensureHotTopicProofForBackfill(input: Readonly<{
     return { state: record.state }
   }
   if (record.marketInfo === false) return { state: 'filtered' }
+  if (record.marketInfo !== true) return { state: 'unavailable', reason: 'market-info-undecided' }
   if (record.state === 'unavailable' && record.attempts >= HOT_TOPIC_PROOF_MAX_ATTEMPTS) {
     return { state: 'exhausted' }
   }
@@ -225,7 +231,22 @@ export async function ensureHotTopicProofForBackfill(input: Readonly<{
     }
   }
   const isEligible = eligibilityPredicate(input.store, nowIso)
-  const next = await attemptHotTopicProof(record, {
+  const token = randomUUID()
+  const claimed = proofStore.claimProofForAttempt(record.slug, {
+    token, now: input.now(), leaseMs: HOT_TOPIC_PROOF_CLAIM_LEASE_MS
+  })
+  if (claimed === undefined) {
+    const latest = proofStore.getProof(record.slug)
+    if (latest?.state === 'proven') {
+      const proof = hotTopicProofOfRecord(latest)
+      return proof === undefined ? { state: 'unavailable', reason: 'proof-shape-invalid' } : { state: 'proven', proof }
+    }
+    if (latest !== undefined && (latest.state === 'unproven' || latest.state === 'exhausted' || latest.state === 'filtered')) {
+      return { state: latest.state }
+    }
+    return { state: 'unavailable', reason: 'proof-claim-busy' }
+  }
+  const nextRaw = await attemptHotTopicProof(claimed, {
     now: input.now,
     ...(input.searchWeb === undefined ? {} : { searchWeb: input.searchWeb }),
     ...(input.isWebSearchProviderReady === undefined ? {} : { isWebSearchProviderReady: input.isWebSearchProviderReady }),
@@ -233,7 +254,11 @@ export async function ensureHotTopicProofForBackfill(input: Readonly<{
     ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
     isEligible
   })
-  proofStore.saveProof(next)
+  const next: HotTopicProofRecord = nextRaw.state === 'proven'
+    ? { ...nextRaw, eligible: eligibilityPredicate(input.store, input.now())(nextRaw) }
+    : nextRaw
+  const saved = proofStore.saveProofIfClaimed(next, token)
+  if (!saved) return { state: 'unavailable', reason: 'proof-claim-lost' }
   input.log?.('info', 'Hot topic proof backfill ensure', {
     marker: 'mi.square-hot-topics.proof',
     runId: input.runId ?? `hot-topic-proof-backfill:${nowIso}`,
@@ -254,3 +279,4 @@ export async function ensureHotTopicProofForBackfill(input: Readonly<{
   }
   return { state: 'unavailable', reason: next.lastErrorCode ?? 'unavailable' }
 }
+import { randomUUID } from 'node:crypto'

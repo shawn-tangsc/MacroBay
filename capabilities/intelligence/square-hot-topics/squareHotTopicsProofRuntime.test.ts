@@ -139,4 +139,21 @@ describe('新上榜热点证明接线（#85 阶段二）', () => {
     await processPendingHotTopicProofs({ store, ...d })
     expect(d.searchWeb).toHaveBeenCalledTimes(1)
   })
+
+  it('搜索/抓取期间掉榜：最终写账本前复核 eligible，不掉榜后仍按旧快照写账本', async () => {
+    const { store } = setup(['Alpha'])
+    store.applyTopicClassification({ slug: 'Alpha', classification: { marketInfo: true }, interpretedState: 'none' })
+    const d = proofDeps()
+    const result = await processPendingHotTopicProofs({
+      store,
+      ...d,
+      fetchPage: async () => {
+        store.replaceCapture(capture(['Other'], '2026-12-26T01:35:00.000Z'))
+        return { status: 200, html: HTML }
+      }
+    })
+    expect(result).toMatchObject({ attempted: 1, proven: 1, eligible: 0 })
+    expect(store.proofs.getProof('Alpha')).toMatchObject({ state: 'proven', eligible: false })
+    expect(store.listNewTopics()).toEqual([])
+  })
 })

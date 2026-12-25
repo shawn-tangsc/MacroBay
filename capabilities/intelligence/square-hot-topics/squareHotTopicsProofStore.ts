@@ -39,12 +39,22 @@ export const CREATE_HOT_TOPIC_PROOF_TABLE_SQL = `
     query text,
     eligible integer,
     backfill_run_id text,
+    claim_token text,
+    claimed_at text,
+    claim_expires_at text,
     updated_at text not null
   );
 `
 
 export function ensureSquareHotTopicsProofSchema(db: DatabaseSync): void {
   db.exec(CREATE_HOT_TOPIC_PROOF_TABLE_SQL)
+  const columns = db.prepare('pragma table_info(square_hot_topic_proof)').all() as Array<{ name: string }>
+  const names = new Set(columns.map(column => column.name))
+  for (const [name, type] of [
+    ['claim_token', 'text'], ['claimed_at', 'text'], ['claim_expires_at', 'text']
+  ] as const) {
+    if (!names.has(name)) db.exec(`alter table square_hot_topic_proof add column ${name} ${type}`)
+  }
 }
 
 const PROOF_STATES: readonly HotTopicProofState[] = ['pending', 'filtered', 'proven', 'unproven', 'unavailable', 'exhausted']
@@ -77,6 +87,9 @@ function recordOfRow(row: Record<string, unknown>): HotTopicProofRecord {
     ...(row.query == null ? {} : { query: String(row.query) }),
     ...(row.eligible == null ? {} : { eligible: Number(row.eligible) === 1 }),
     ...(row.backfill_run_id == null ? {} : { backfillRunId: String(row.backfill_run_id) }),
+    ...(row.claim_token == null ? {} : { claimToken: String(row.claim_token) }),
+    ...(row.claimed_at == null ? {} : { claimedAt: String(row.claimed_at) }),
+    ...(row.claim_expires_at == null ? {} : { claimExpiresAt: String(row.claim_expires_at) }),
     updatedAt: String(row.updated_at)
   }
 }
@@ -92,8 +105,9 @@ export function createSquareHotTopicsProofStore(db: DatabaseSync) {
       insert or replace into square_hot_topic_proof (
         slug, topic_tag, topic_url, rank, discussing_count, first_seen_at, market_info, state, attempts,
         last_attempt_at, next_attempt_at, last_error_code, source_url, source_name, evidence, evidence_kind,
-        source_published_at, proof_fetched_at, provider_id, query, eligible, backfill_run_id, updated_at
-      ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        source_published_at, proof_fetched_at, provider_id, query, eligible, backfill_run_id,
+        claim_token, claimed_at, claim_expires_at, updated_at
+      ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       record.slug, record.topicTag, record.topicUrl, record.rank, record.discussingCount ?? null,
       record.firstSeenAt, record.marketInfo === undefined ? null : record.marketInfo ? 1 : 0,
@@ -102,12 +116,61 @@ export function createSquareHotTopicsProofStore(db: DatabaseSync) {
       record.evidence ?? null, record.evidenceKind ?? null, record.sourcePublishedAt ?? null,
       record.proofFetchedAt ?? null, record.providerId ?? null, record.query ?? null,
       record.eligible === undefined ? null : record.eligible ? 1 : 0,
-      record.backfillRunId ?? null, record.updatedAt
+      record.backfillRunId ?? null,
+      record.claimToken ?? null, record.claimedAt ?? null, record.claimExpiresAt ?? null,
+      record.updatedAt
     )
+  }
+  /** 原子租约：同一 slug 同时只有一个 runner 拿到 claim；仅 market_info=1 且到期的 pending/unavailable 可领。 */
+  const claimProofForAttempt = (
+    slug: string,
+    claim: Readonly<{ token: string; now: string; leaseMs: number }>
+  ): HotTopicProofRecord | undefined => {
+    const nowMs = Date.parse(claim.now)
+    if (!Number.isFinite(nowMs) || claim.token.trim() === '') return undefined
+    const expiresAt = new Date(nowMs + Math.max(1, claim.leaseMs)).toISOString()
+    const changed = Number(db.prepare(`
+      update square_hot_topic_proof
+         set claim_token = ?, claimed_at = ?, claim_expires_at = ?
+       where slug = ?
+         and market_info = 1
+         and (state = 'pending'
+              or (state = 'unavailable' and attempts < 3
+                  and (next_attempt_at is null or next_attempt_at <= ?)))
+         and (claim_token is null or claim_expires_at is null or claim_expires_at <= ?)
+    `).run(claim.token, claim.now, expiresAt, slug, claim.now, claim.now).changes)
+    return changed === 1 ? getProof(slug) : undefined
+  }
+  /** 仅认当前 claim token 的落库；旧 token 的迟到结果被拒，不覆盖新 claim。 */
+  const saveProofIfClaimed = (record: HotTopicProofRecord, token: string): boolean => {
+    if (token.trim() === '') return false
+    const changed = Number(db.prepare(`
+      update square_hot_topic_proof
+         set topic_tag = ?, topic_url = ?, rank = ?, discussing_count = ?, first_seen_at = ?,
+             market_info = ?, state = ?, attempts = ?, last_attempt_at = ?, next_attempt_at = ?,
+             last_error_code = ?, source_url = ?, source_name = ?, evidence = ?, evidence_kind = ?,
+             source_published_at = ?, proof_fetched_at = ?, provider_id = ?, query = ?, eligible = ?,
+             backfill_run_id = ?, claim_token = null, claimed_at = null, claim_expires_at = null,
+             updated_at = ?
+       where slug = ? and claim_token = ?
+    `).run(
+      record.topicTag, record.topicUrl, record.rank, record.discussingCount ?? null, record.firstSeenAt,
+      record.marketInfo === undefined ? null : record.marketInfo ? 1 : 0,
+      record.state, record.attempts, record.lastAttemptAt ?? null, record.nextAttemptAt ?? null,
+      record.lastErrorCode ?? null, record.sourceUrl ?? null, record.sourceName ?? null,
+      record.evidence ?? null, record.evidenceKind ?? null, record.sourcePublishedAt ?? null,
+      record.proofFetchedAt ?? null, record.providerId ?? null, record.query ?? null,
+      record.eligible === undefined ? null : record.eligible ? 1 : 0,
+      record.backfillRunId ?? null, record.updatedAt,
+      record.slug, token
+    ).changes)
+    return changed === 1
   }
   return {
     getProof,
     saveProof,
+    claimProofForAttempt,
+    saveProofIfClaimed,
 
     /** 采集成功：对当前榜不在证明表的 slug 插 pending（不覆盖任何已有证明/终态）。 */
     seedPendingOnCapture(items: readonly Readonly<{

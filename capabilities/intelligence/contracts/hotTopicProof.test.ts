@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  hotTopicProofOfRecord,
   hotTopicProofLineOf,
   hotTopicProofSourceNameOf,
   hotTopicSourceHostnameOf,
@@ -45,5 +46,29 @@ describe('热点数据证明契约（#85）', () => {
     expect(hotTopicProofSourceNameOf({ ...proof, sourceName: '  ' })).toBe('coindesk.com')
     expect(hotTopicProofSourceNameOf({ ...proof, sourceName: ' CoinDesk ' })).toBe('CoinDesk')
     expect(hotTopicProofSourceNameOf({ ...proof, sourceName: '', sourceUrl: 'not-a-url' })).toBeUndefined()
+  })
+
+  it('拒绝不安全 URL：localhost / loopback / 私网 / link-local 元数据 / userinfo / 非 http(s)', () => {
+    for (const sourceUrl of [
+      'http://localhost/a', 'http://127.0.0.1/a', 'http://10.0.0.1/a', 'http://192.168.1.2/a',
+      'http://169.254.169.254/latest/meta-data', 'http://[::1]/a', 'https://user:pass@example.com/a',
+      'ftp://example.com/a'
+    ]) {
+      expect(isValidHotTopicProof({ ...proof, sourceUrl }), sourceUrl).toBe(false)
+      expect(hotTopicSourceHostnameOf(sourceUrl), sourceUrl).toBeUndefined()
+    }
+  })
+
+  it('proof 投影可显式要求 proven+eligible=1（worthy 新候选口径）；旧候选默认不看 eligible', () => {
+    const record = {
+      slug: 'a', topicTag: '#A', topicUrl: 'https://www.binance.com/h/a', rank: 1,
+      firstSeenAt: '2026-12-26T01:00:00.000Z', marketInfo: true, state: 'proven' as const,
+      attempts: 1, lastErrorCode: 'none' as const, sourceUrl: proof.sourceUrl,
+      sourceName: proof.sourceName, evidence: proof.evidence, evidenceKind: proof.evidenceKind,
+      proofFetchedAt: proof.fetchedAt, eligible: false, updatedAt: proof.fetchedAt
+    }
+    expect(hotTopicProofOfRecord(record)?.sourceName).toBe('CoinDesk')
+    expect(hotTopicProofOfRecord(record, { requireEligible: true })).toBeUndefined()
+    expect(hotTopicProofOfRecord({ ...record, eligible: true }, { requireEligible: true })?.sourceName).toBe('CoinDesk')
   })
 })

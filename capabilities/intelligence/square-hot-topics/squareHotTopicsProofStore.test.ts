@@ -106,4 +106,43 @@ describe('square_hot_topic_proof 存储（新内部证明表）', () => {
     expect(proofStore.getProof('old-false')).toBeUndefined()
     expect(proofStore.seedLegacyLedgerProofs({ now: NOW, runId: 'legacy-run-2' })).toBe(0)
   })
+
+  it('原子 claim/lease：同一 slug 同时只有一个 runner 拿到；保存仅认自己 token，旧 token 不覆盖在飞结果', () => {
+    const { proofStore } = store()
+    proofStore.seedPendingOnCapture([{ ...topic, capturedAt: NOW }])
+    proofStore.applyMarketInfo([{ slug: 'btc-etf', marketInfo: true }], NOW)
+    const claim1 = proofStore.claimProofForAttempt('btc-etf', { token: 'token-1', now: NOW, leaseMs: 60_000 })
+    expect(claim1).toMatchObject({ slug: 'btc-etf', claimToken: 'token-1', state: 'pending' })
+    expect(proofStore.claimProofForAttempt('btc-etf', { token: 'token-2', now: NOW, leaseMs: 60_000 })).toBeUndefined()
+    const staleWrite = { ...claim1!, state: 'proven' as const, attempts: 1, updatedAt: NOW }
+    expect(proofStore.saveProofIfClaimed(staleWrite, 'token-2')).toBe(false)
+    expect(proofStore.getProof('btc-etf')).toMatchObject({ state: 'pending', claimToken: 'token-1' })
+    expect(proofStore.saveProofIfClaimed(staleWrite, 'token-1')).toBe(true)
+    expect(proofStore.getProof('btc-etf')).toMatchObject({ state: 'proven', attempts: 1 })
+    expect(proofStore.getProof('btc-etf')?.claimToken).toBeUndefined()
+  })
+
+  it('claim 到期后可被新 runner 接管；旧 runner 的迟到结果被拒绝，不覆盖新 claim', () => {
+    const { proofStore } = store()
+    proofStore.seedPendingOnCapture([{ ...topic, capturedAt: NOW }])
+    proofStore.applyMarketInfo([{ slug: 'btc-etf', marketInfo: true }], NOW)
+    const first = proofStore.claimProofForAttempt('btc-etf', { token: 'old', now: '2026-12-26T02:00:00.000Z', leaseMs: 1_000 })!
+    const second = proofStore.claimProofForAttempt('btc-etf', { token: 'new', now: '2026-12-26T02:00:02.000Z', leaseMs: 60_000 })
+    expect(second).toMatchObject({ claimToken: 'new', state: 'pending' })
+    expect(proofStore.saveProofIfClaimed({ ...first, state: 'unproven' as const, attempts: 1, updatedAt: NOW }, 'old')).toBe(false)
+    expect(proofStore.getProof('btc-etf')).toMatchObject({ state: 'pending', claimToken: 'new' })
+    expect(proofStore.saveProofIfClaimed({ ...second!, state: 'unproven' as const, attempts: 1, updatedAt: '2026-12-26T02:00:02.000Z' }, 'new')).toBe(true)
+    expect(proofStore.getProof('btc-etf')).toMatchObject({ state: 'unproven' })
+    expect(proofStore.getProof('btc-etf')?.claimToken).toBeUndefined()
+  })
+
+  it('market_info 非 1 的 pending 不被 claim；到期/未到期规则沿用', () => {
+    const { proofStore } = store()
+    proofStore.seedPendingOnCapture([{ ...topic, capturedAt: NOW }])
+    expect(proofStore.claimProofForAttempt('btc-etf', { token: 't', now: NOW, leaseMs: 1_000 })).toBeUndefined()
+    proofStore.applyMarketInfo([{ slug: 'btc-etf', marketInfo: true }], NOW)
+    proofStore.saveProof({ ...proofStore.getProof('btc-etf')!, state: 'unavailable', attempts: 1, nextAttemptAt: '2026-12-26T03:00:00.000Z', updatedAt: NOW })
+    expect(proofStore.claimProofForAttempt('btc-etf', { token: 't', now: NOW, leaseMs: 1_000 })).toBeUndefined()
+    expect(proofStore.claimProofForAttempt('btc-etf', { token: 't', now: '2026-12-26T03:00:00.000Z', leaseMs: 1_000 })).toMatchObject({ claimToken: 't' })
+  })
 })

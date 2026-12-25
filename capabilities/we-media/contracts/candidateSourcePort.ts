@@ -34,6 +34,8 @@ export type PostCandidateSourceWorthyItem = Readonly<{
   rising?: boolean
   /** #85 已 proven 的数据证明（worthy/解读补写保留证明并保序）。 */
   proof?: HotTopicProof
+  /** proof 是否 proven+eligible；无既有候选时仅 true 才允许 submit 新候选（旧候选补写忽略）。 */
+  proofEligible?: boolean
 }>
 
 export type PostCandidateSourceHotTopicItem = Readonly<{

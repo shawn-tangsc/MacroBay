@@ -24,6 +24,8 @@ export type WorthyTopicItem = HotTopicMomentum & Readonly<{
   interpretedAt?: string
   /** 已 proven 的数据证明（#85）：worthy/解读补写必须保留证明。 */
   proof?: HotTopicProof
+  /** proof 是否满足 proven+eligible（仍在榜/≤24h/非旧已推）；仅新候选 submit 需要。 */
+  proofEligible?: boolean
 }>
 
 /**

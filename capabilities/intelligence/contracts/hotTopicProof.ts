@@ -45,6 +45,10 @@ export type HotTopicProofRecord = Readonly<{
   query?: string
   eligible?: boolean
   backfillRunId?: string
+  /** 并发尝试租约（内部）：同一 slug 同时只允许一个 runner 持 claim。 */
+  claimToken?: string
+  claimedAt?: string
+  claimExpiresAt?: string
   updatedAt: string
 }>
 
@@ -66,14 +70,10 @@ export type EnsureHotTopicProofResult =
 /** 证明来源 URL 的 hostname（小写、去 `www.`、不含端口/路径）；非 http(s) 返回 undefined。 */
 export function hotTopicSourceHostnameOf(url: string | undefined): string | undefined {
   if (typeof url !== 'string' || url.trim() === '') return undefined
-  try {
-    const parsed = new URL(url.trim())
-    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.hostname === '') return undefined
-    const host = parsed.hostname.toLowerCase().replace(/^www\./u, '')
-    return host.length === 0 ? undefined : host
-  } catch {
-    return undefined
-  }
+  const validated = validateWebFetchUrl(url)
+  if (!validated.ok || validated.url.hostname === '') return undefined
+  const host = validated.url.hostname.toLowerCase().replace(/^www\./u, '')
+  return host.length === 0 ? undefined : host
 }
 
 /** 证明来源名：优先存的 sourceName，空则回退 hostname；都没有返回 undefined（不写「未知」）。 */
@@ -96,8 +96,12 @@ export function isValidHotTopicProof(value: unknown): value is HotTopicProof {
 }
 
 /** 证明记录 → 下游证明投影（只有 proven + 字段合法时给；其余状态不给）。 */
-export function hotTopicProofOfRecord(record: HotTopicProofRecord | undefined): HotTopicProof | undefined {
+export function hotTopicProofOfRecord(
+  record: HotTopicProofRecord | undefined,
+  options?: Readonly<{ requireEligible?: boolean }>
+): HotTopicProof | undefined {
   if (record === undefined || record.state !== 'proven') return undefined
+  if (options?.requireEligible === true && record.eligible !== true) return undefined
   const value = {
     sourceName: record.sourceName ?? '',
     sourceUrl: record.sourceUrl ?? '',
@@ -114,3 +118,4 @@ export function hotTopicProofLineOf(proof: Readonly<Pick<HotTopicProof, 'sourceN
   const source = hotTopicProofSourceNameOf(proof) ?? ''
   return `来源：${source} · ${proof.evidence}`
 }
+import { validateWebFetchUrl } from '@platform/ai/web-search/runtime/webSearchUrlSafety'
