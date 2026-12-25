@@ -4,7 +4,7 @@ import { INTELLIGENCE_BLOGGER_VALUE_JOB } from '../jobs/jobIds'
 import { registerBloggerValueRuntime } from './bloggerValueWiring'
 
 describe('registerBloggerValueRuntime 装配守卫', () => {
-  it('registers the value handler and 5-minute interval schedule; dispose removes the schedule', () => {
+  it('registers the value handler and 30-minute interval schedule; dispose removes the schedule', () => {
     const handlers = new Map<string, unknown>()
     const schedules = new Map<string, unknown>()
     const jobRuntime = {
@@ -26,7 +26,7 @@ describe('registerBloggerValueRuntime 装配守卫', () => {
       capabilityId: 'intelligence',
       handlerId: INTELLIGENCE_BLOGGER_VALUE_JOB,
       audience: 'internal',
-      trigger: { kind: 'interval', intervalMs: 5 * 60 * 1000, anchor: 'lastComplete' },
+      trigger: { kind: 'interval', intervalMs: 30 * 60 * 1000, anchor: 'lastComplete' },
       payload: {}
     })
     handle.dispose()

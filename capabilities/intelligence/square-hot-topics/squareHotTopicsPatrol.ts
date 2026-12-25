@@ -138,3 +138,14 @@ export function dailySummarySlotOf(now: string, timeZone: string): SquareHotTopi
     ? slot as SquareHotTopicsDailySummarySlot
     : undefined
 }
+
+export function localDateOf(now: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+    .format(new Date(now))
+}
+
+/** 每日综述的库键 `YYYY-MM-DDTslot`；非 08/12/18 时段前半小时返回 undefined。 */
+export function dailySummarySlotKeyOf(now: string, timeZone: string): string | undefined {
+  const slot = dailySummarySlotOf(now, timeZone)
+  return slot === undefined ? undefined : `${localDateOf(now, timeZone)}T${slot}`
+}

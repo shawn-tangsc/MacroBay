@@ -184,6 +184,14 @@ function storeClassificationOf(fields: SquareHotTopicsClassifyItem, marketInfo: 
   }
 }
 
+/** #4 前置判空：与下面 pending/backfill 收集口径同一份；有待分类或历史补问才需要进入 classify 任务。 */
+export function squareHotTopicsNeedsClassify(states: readonly SquareHotTopicTopicState[]): boolean {
+  return states.some((topic) =>
+    topic.classifyState === 'pending'
+    || marketInfoOfClassification(topic.classificationJson) === undefined
+  )
+}
+
 export async function processSquareHotTopicsBatch(input: {
   store: SquareHotTopicsProcessingStore
   /** 旧参数（保留以兼容调用方）：分类已不再走本地模型。 */

@@ -30,6 +30,23 @@ export type MonkeyLeadJudgeSummary = Readonly<{ judged: number; leads: number; s
 
 const LEAD_REASON_FALLBACK = '可能影响价格交易'
 
+/** #4 待判帖唯一判据：available 且非空正文、且尚未判过（含负结果）；供 judge 与前端判空共用。 */
+export function bloggerLeadPostPending(
+  post: BloggerPostView,
+  store: Pick<MonkeyLeadJudgmentStore, 'get'>
+): boolean {
+  return post.textState === 'available'
+    && post.text.trim() !== ''
+    && store.get(`x-post:${post.id}`) === undefined
+}
+
+export function hasPendingBloggerLead(
+  feed: BloggerFeedView,
+  store: Pick<MonkeyLeadJudgmentStore, 'get'>
+): boolean {
+  return feed.state === 'available' && feed.items.some((post) => bloggerLeadPostPending(post, store))
+}
+
 function poolSymbols(): readonly string[] {
   return MONKEY_HANDOFF_INSTRUMENT_POOL.map((entry) => entry.symbol)
 }
@@ -104,7 +121,7 @@ export async function judgeBloggerPostLeads(input: Readonly<{
       skipped += 1
       continue
     }
-    if (post.textState !== 'available' || post.text.trim().length === 0) continue
+    if (!bloggerLeadPostPending(post, input.store)) continue
     const nowIso = input.now()
     const context = [
       `博主：@${post.handle}`,

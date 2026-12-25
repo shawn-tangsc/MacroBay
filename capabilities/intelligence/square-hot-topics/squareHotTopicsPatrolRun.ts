@@ -1,5 +1,6 @@
 import type { SquareHotTopicTopicState } from './squareHotTopicsStore'
 import {
+  dailySummarySlotKeyOf,
   dailySummarySlotOf,
   deservesPostingOf,
   isRisingTopic,
@@ -41,11 +42,6 @@ type PatrolStore = Readonly<{
 type LogPort = (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) => void
 
 type ParsedTopic = Readonly<{ tag: string; paragraphs: string[]; reason?: string }>
-
-function localDateOf(now: string, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
-    .format(new Date(now))
-}
 
 /** 巡榜题面：一轮只问一次，给出一句话的榜单变化 + 值得深读的话题清单。 */
 export function buildPatrolMessages(
@@ -238,8 +234,8 @@ export async function runSquareHotTopicsDailySummary(input: {
 }): Promise<Readonly<{ called: boolean; slot?: string }>> {
   const at = input.now()
   const slot = dailySummarySlotOf(at, input.timeZone)
-  if (slot === undefined) return { called: false }
-  const slotKey = `${localDateOf(at, input.timeZone)}T${slot}`
+  const slotKey = dailySummarySlotKeyOf(at, input.timeZone)
+  if (slot === undefined || slotKey === undefined) return { called: false }
   if (input.store.hasDailySummary(slotKey)) return { called: false, slot }
 
   const states = input.store.listTopicStates()

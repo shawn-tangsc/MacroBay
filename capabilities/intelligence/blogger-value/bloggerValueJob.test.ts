@@ -29,7 +29,7 @@ const context = (log = vi.fn(async () => undefined)): JobContext => ({
 })
 
 describe('博主帖信息价值闸门 job', () => {
-  it('声明与调度：manifest 有本 job；5 分钟 interval、内部维护作业、lastComplete 锚点', () => {
+  it('声明与调度：manifest 有本 job；30 分钟 interval、内部维护作业、lastComplete 锚点', () => {
     expect(intelligenceCapabilityManifest.jobs?.some((job) => job.id === INTELLIGENCE_BLOGGER_VALUE_JOB)).toBe(true)
     expect(INTELLIGENCE_BLOGGER_VALUE_JOB).toBe('market-intelligence.judgeBloggerPostValue')
     expect(bloggerValueJobScheduleDefinition()).toMatchObject({
@@ -38,7 +38,7 @@ describe('博主帖信息价值闸门 job', () => {
       capabilityId: 'intelligence',
       handlerId: INTELLIGENCE_BLOGGER_VALUE_JOB,
       audience: 'internal',
-      trigger: { kind: 'interval', intervalMs: 5 * 60 * 1000, anchor: 'lastComplete' },
+      trigger: { kind: 'interval', intervalMs: 30 * 60 * 1000, anchor: 'lastComplete' },
       payload: {}
     })
   })

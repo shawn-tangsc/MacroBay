@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { BloggerFeedView } from '../contracts/bloggerPosts'
 import { createMonkeyHandoffStore } from '../store/monkeyHandoffStore'
 import { createMonkeyLeadJudgmentStore } from '../store/monkeyLeadJudgmentStore'
-import { judgeBloggerPostLeads, type MonkeyLeadAskPort } from './monkeyLeadWiring'
+import { hasPendingBloggerLead, judgeBloggerPostLeads, type MonkeyLeadAskPort } from './monkeyLeadWiring'
 
 const NOW = () => '2026-12-24T13:00:00.000Z'
 
@@ -34,6 +34,28 @@ function setup() {
 }
 
 describe('monkeyLeadWiring: 博主帖内部 lead 判定（供每日摘要，不进辰龙读口）', () => {
+  it('待判帖判据唯一：只把 available 非空正文且未判的帖子算待判（unreadable/空/已判不算）', () => {
+    const { judgmentStore } = setup()
+    const available = feed()
+    if (available.state !== 'available') throw new Error('expected available feed')
+    const item = available.items[0]!
+    expect(hasPendingBloggerLead(available, judgmentStore)).toBe(true)
+    expect(hasPendingBloggerLead(feed({
+      items: [{ ...item, text: '  ' }]
+    }), judgmentStore)).toBe(false)
+    expect(hasPendingBloggerLead(feed({
+      items: [{ ...item, textState: 'unreadable' }]
+    }), judgmentStore)).toBe(false)
+    expect(hasPendingBloggerLead({ ...feed(), state: 'empty', cause: 'no-posts' } as BloggerFeedView, judgmentStore)).toBe(false)
+    judgmentStore.record({
+      key: 'x-post:status-1', contentSig: 'status-1', affects: false, affectedSymbols: [], gaps: [], judgedAt: NOW()
+    })
+    expect(hasPendingBloggerLead(available, judgmentStore)).toBe(false)
+    expect(hasPendingBloggerLead(feed({
+      items: [item, { ...item, id: 'status-2' }]
+    }), judgmentStore)).toBe(true)
+  })
+
   it('可能影响 → 写 x-post:<id> 的 lead（@handle / 原帖链接 / 时间 / 摘要 / 理由）', async () => {
     const { handoffStore, judgmentStore, upsertHandoff } = setup()
     const ask: MonkeyLeadAskPort = async () => ({ ok: true, text: 'affects=是 | ETF 流入影响现货\ninstruments=BTC,SPY' })

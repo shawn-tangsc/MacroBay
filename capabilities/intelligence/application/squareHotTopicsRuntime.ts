@@ -41,6 +41,8 @@ import {
   processSquareHotTopicsBatch,
   type SquareHotTopicsAskPort
 } from '../square-hot-topics/squareHotTopicsProcessing'
+import { squareHotTopicsTaskPlan } from './squareHotTopicsTaskPlan'
+import { hasPendingBloggerLead } from '../analysis/monkeyLeadWiring'
 import {
   runSquareHotTopicsDailySummary,
   runSquareHotTopicsPatrol
@@ -287,31 +289,70 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
         await notifyNewTopicsAfterMarketInfo()
         proofAndPushDone = true
       }
-      const processed = await runSquareHotTopicsClassificationWithNotice(
-        () => runHotTask('classify', () => processSquareHotTopicsBatch({
-          store: squareHotTopicsStore,
-          askAgent,
-          now: () => new Date().toISOString(),
-          log,
-          proofOf: (slug) => squareHotTopicsStore.proofs.getProof(slug),
-          onMarketInfoDecided
-        })),
-        notifyAfterClassify
-      )
-      await runHotTask('patrol', () => runSquareHotTopicsPatrol({
+      const initialPlan = squareHotTopicsTaskPlan({
+        states: squareHotTopicsStore.listTopicStates(),
+        previousTopicUrls: squareHotTopicsStore.previousTopicUrls(),
+        now: new Date().toISOString(),
+        timeZone: input.getTimeZone(),
+        hasDailySummary: (slotKey) => squareHotTopicsStore.hasDailySummary(slotKey)
+      })
+      let processed: Awaited<ReturnType<typeof processSquareHotTopicsBatch>> = {
+        pending: 0, classified: 0, failed: 0, partial: 0, interpreted: 0
+      }
+      if (initialPlan.needsClassify) {
+        processed = await runSquareHotTopicsClassificationWithNotice(
+          () => runHotTask('classify', () => processSquareHotTopicsBatch({
+            store: squareHotTopicsStore,
+            askAgent,
+            now: () => new Date().toISOString(),
+            log,
+            proofOf: (slug) => squareHotTopicsStore.proofs.getProof(slug),
+            onMarketInfoDecided
+          })),
+          notifyAfterClassify
+        )
+      } else {
+        // #4：无待分类/补问不进 classify 任务；代码侧 #85 证明轮+推送（重试/补推）照常跑一次。
+        await notifyNewTopicsAfterMarketInfo()
+        proofAndPushDone = true
+      }
+      const statesAfterClassify = squareHotTopicsStore.listTopicStates()
+      const patrolPlan = squareHotTopicsTaskPlan({
+        states: statesAfterClassify,
+        previousTopicUrls: squareHotTopicsStore.previousTopicUrls(),
+        now: new Date().toISOString(),
+        timeZone: input.getTimeZone(),
+        hasDailySummary: (slotKey) => squareHotTopicsStore.hasDailySummary(slotKey)
+      })
+      const patrolInput = {
         store: squareHotTopicsStore,
         askAgent,
         now: () => new Date().toISOString(),
         log,
         ...(processed.localFailure === undefined ? {} : { localModelFailure: processed.localFailure })
-      }))
-      await runHotTask('summary', () => runSquareHotTopicsDailySummary({
-        store: squareHotTopicsStore,
-        askAgent,
-        now: () => new Date().toISOString(),
+      }
+      if (patrolPlan.needsPatrol) {
+        await runHotTask('patrol', () => runSquareHotTopicsPatrol(patrolInput))
+      } else {
+        // 无变化/无 worthy：不进 bot 任务，但保留既有 no-change 轮次记录（函数内部不调 askAgent）。
+        await runSquareHotTopicsPatrol(patrolInput)
+      }
+      const summaryPlan = squareHotTopicsTaskPlan({
+        states: squareHotTopicsStore.listTopicStates(),
+        previousTopicUrls: squareHotTopicsStore.previousTopicUrls(),
+        now: new Date().toISOString(),
         timeZone: input.getTimeZone(),
-        log
-      }))
+        hasDailySummary: (slotKey) => squareHotTopicsStore.hasDailySummary(slotKey)
+      })
+      if (summaryPlan.needsSummary) {
+        await runHotTask('summary', () => runSquareHotTopicsDailySummary({
+          store: squareHotTopicsStore,
+          askAgent,
+          now: () => new Date().toISOString(),
+          timeZone: input.getTimeZone(),
+          log
+        }))
+      }
       // 博主帖 lead 判定（2026-12-24 晚补）：不拦在采集/分类失败里，单独 try。
       // 用户 2026-12-25 纠正：辰龙只收舆情（新闻）lead；热点 lead 判定已停（没有消费者，省模型调用）。
       // x-post lead 仍写内部 handoff 供每日摘要「博主观点」，但 queryMonkeyHandoffLeads 只返回 news lead。
@@ -320,14 +361,16 @@ export function createIntelligenceSquareHotTopicsRuntime(input: Readonly<{
         try {
           if (input.readBloggerFeed !== undefined) {
             const feed = await input.readBloggerFeed({ window: '7d', limit: BLOGGER_FEED_MATERIAL_MAX_LIMIT })
-            await runDigestTask('lead', () => judgeBloggerPostLeads({
-              feed,
-              ask: askDigest,
-              store: leadJudgmentStore,
-              upsertHandoff,
-              now: () => new Date().toISOString(),
-              log
-            }))
+            if (hasPendingBloggerLead(feed, leadJudgmentStore)) {
+              await runDigestTask('lead', () => judgeBloggerPostLeads({
+                feed,
+                ask: askDigest,
+                store: leadJudgmentStore,
+                upsertHandoff,
+                now: () => new Date().toISOString(),
+                log
+              }))
+            }
           }
         } catch (error) {
           log('warn', 'Monkey lead judging failed', {
