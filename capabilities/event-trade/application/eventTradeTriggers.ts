@@ -163,6 +163,21 @@ function aliasedEventAlreadyConcluded(
     || revisions.some((revision) => revision.recordId.startsWith(`zodiac-dragon:${alias.aliasKey}:`)))
 }
 
+/**
+ * 这次事件是否真的发布过纸面判断（有可复盘的东西）。到期复盘只在有已发布判断记录时才触发：
+ * 结论失败 / pass / 没发布时没有可复盘的纸面记录，不排到期复盘（用户 2026-12-26：都没有可以复盘的东西，复盘个毛线）。
+ */
+function hasPublishedConclusion(
+  store: NonNullable<ReturnType<typeof configuredEventTradeStore>>,
+  eventKey: string,
+  aliases: readonly Readonly<{ aliasKey: string; canonicalEventKey: string }>[]
+): boolean {
+  const revisions = store.readRevisions()
+  if (revisions === undefined) return false
+  const keys = [eventKey, ...aliases.filter((alias) => alias.canonicalEventKey === eventKey).map((alias) => alias.aliasKey)]
+  return revisions.some((revision) => keys.some((key) => revision.recordId.startsWith(`zodiac-dragon:${key}:`)))
+}
+
 /** 找当前到点的相位（不写库，只读）；plan 可重复且按刷新节奏，conclusion / expiry-review 仍只一次。 */
 export async function listDueEventTradeWork(now: string): Promise<readonly EventTradeWorkRequest[]> {
   const store = configuredEventTradeStore()
@@ -194,7 +209,8 @@ export async function listDueEventTradeWork(now: string): Promise<readonly Event
     if (inWindow(nowMs, triggerMs, triggerMs + WINDOW_MS)) {
       push({ eventKey: work.eventKey, eventName: work.title, phase: 'conclusion', triggerKey: EVENT_TRADE_TRIGGER_KEY_BY_PHASE.conclusion, eventSourceType, dueAt: work.triggeredAt, instruments: work.eligibleInstruments })
     }
-    if (inWindow(nowMs, triggerMs + WINDOW_MS, triggerMs + WINDOW_MS + 24 * HOUR)) {
+    if (inWindow(nowMs, triggerMs + WINDOW_MS, triggerMs + WINDOW_MS + 24 * HOUR)
+      && hasPublishedConclusion(store, work.eventKey, aliases)) {
       push({ eventKey: work.eventKey, eventName: work.title, phase: 'expiry-review', triggerKey: EVENT_TRADE_TRIGGER_KEY_BY_PHASE['expiry-review'], eventSourceType, dueAt: new Date(triggerMs + WINDOW_MS).toISOString(), instruments: work.eligibleInstruments })
     }
   }
@@ -250,7 +266,8 @@ export async function listDueEventTradeWork(now: string): Promise<readonly Event
           push({ eventKey, eventName, phase: 'conclusion', triggerKey: EVENT_TRADE_TRIGGER_KEY_BY_PHASE.conclusion, eventSourceType: 'scheduled', dueAt: new Date(conclusionMs).toISOString(), instruments })
         }
         const expiryMs = conclusionMs + WINDOW_MS
-        if (inWindow(nowMs, expiryMs, expiryMs + 24 * HOUR)) {
+        if (inWindow(nowMs, expiryMs, expiryMs + 24 * HOUR)
+          && hasPublishedConclusion(store, eventKey, aliases)) {
           push({ eventKey, eventName, phase: 'expiry-review', triggerKey: EVENT_TRADE_TRIGGER_KEY_BY_PHASE['expiry-review'], eventSourceType: 'scheduled', dueAt: new Date(expiryMs).toISOString(), instruments })
         }
       }

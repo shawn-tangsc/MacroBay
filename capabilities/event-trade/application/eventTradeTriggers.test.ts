@@ -47,6 +47,16 @@ function work(overrides: Partial<EventWorkRecord> = {}): EventWorkRecord {
   }
 }
 
+/** 一条最小的已发布纸面判断（只有 recordId 参与到期复盘的门控）。 */
+function conclusionRevision(eventKey: string): never {
+  return {
+    recordId: `zodiac-dragon:${eventKey}:btc`, version: 1, action: 'buy', confidence: 'medium', directionProbability: 60,
+    publishedAt: '2026-12-24T10:45:00.000Z', expiryDueAt: '2026-12-24T11:30:00.000Z',
+    entry: { price: 100, at: '2026-12-24T10:45:00.000Z', observedAt: '2026-12-24T10:45:00.000Z', resolution: '5m' },
+    priceBasis: {}
+  } as never
+}
+
 function setup(releases: readonly Record<string, unknown>[], works: readonly EventWorkRecord[] = []) {
   const store = createEventTradeSqliteStore(':memory:')
   configureEventTradeStore(store)
@@ -109,6 +119,7 @@ describe('事件交易相位触发与结论发布', () => {
       release({ releaseKey: 'US.NFP.2026-11', publishedAt: { state: 'present', value: '2026-12-24T10:30:00.000Z', origin: 'source' }, scheduledAt: '2026-12-24T10:30:00.000Z' }), // +75m 已过、+90m 内 → 到期复盘
       release({ releaseKey: 'US.RETAIL.2026-11', eligibility: { eligible: false }, scheduledAt: '2026-12-24T16:00:00.000Z' })
     ])
+    store.appendRevision(conclusionRevision('bull:US.NFP.2026-11'))
     const { runtime, requested } = fakeRuntime()
     const due = await listDueEventTradeWork(NOW)
     expect(due.map((request) => `${request.eventKey}:${request.phase}`).sort()).toEqual([
@@ -130,6 +141,16 @@ describe('事件交易相位触发与结论发布', () => {
     expect(await listDueEventTradeWork(NOW)).toEqual([])
     expect(store.listPhaseRuns()).toHaveLength(3)
     expect(store.listPhaseRuns()?.find((run) => run.phase === 'plan')?.eventName).toBe('美国 · 11 月核心 PCE 年率')
+  })
+
+  it('结论失败或没有已发布纸面判断时，不触发到期复盘', async () => {
+    const store = setup([
+      release({ releaseKey: 'US.NFP.2026-11', publishedAt: { state: 'present', value: '2026-12-24T10:30:00.000Z', origin: 'source' }, scheduledAt: '2026-12-24T10:30:00.000Z' })
+    ])
+    // 10:30 发布 → 结论 10:45、到期 11:45；NOW 12:00 已过到期时刻但仍无任何已发布纸面判断。
+    expect(await listDueEventTradeWork(NOW)).toEqual([])
+    store.appendRevision(conclusionRevision('bull:US.NFP.2026-11'))
+    expect((await listDueEventTradeWork(NOW)).map((request) => `${request.eventKey}:${request.phase}`)).toEqual(['bull:US.NFP.2026-11:expiry-review'])
   })
 
   it('申猴确认事件（triggered）触发即结论；lead（lead-observed）零触发', async () => {
