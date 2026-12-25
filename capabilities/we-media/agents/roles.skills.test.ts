@@ -140,7 +140,7 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
   it('§9.10 提示词：评分表/最合适/同题三层与 context 提示在技能/唤醒里，代码不做分数或语义去重', () => {
     const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
     for (const phrase of [
-      '评分表', '受众面 25', '爆点强度 25', '钱包相关 20', '时效与势能 15', '来源硬度 10', '可写度 5',
+      '评分表', '受众面 20', '爆点强度 20', '钱包相关 20', '时效与势能 25', '来源硬度 10', '可写度 5',
       '≥85 首选', '70–84 能写', '55–69 备选', '<55 不建议', '最合适', 'list_post_candidate_context',
       'duplicateOf', 'supersedesId', '已发或在编同题不再写', 'hotTopics',
       '结构化指针只能同池', 'nextCursor', '翻页', '浏览量跃升', 'timingUntil'
@@ -291,6 +291,22 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     const playbook = readFileSync(resolve(here, '../skills/publish-playbook/SKILL.md'), 'utf8')
     expect(playbook).toContain('终审只审对错，不按本册的风格/情绪/爆点规则退回')
     expect(playbook).toContain('终审只取对错码')
+  })
+
+  it('时效与势能打分看已过多久：日线旧文不给 2/3', () => {
+    const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
+    expect(gate).toContain('时效与势能打分先看已过多久')
+    expect(gate).toContain('时效与势能给 0 或 1，不给 2/3')
+    expect(gate).toContain('日线/盘中行情读数过了一天已经变的旧文')
+  })
+
+  it('时效权重 25 与未来预期硬判据（用户 2026-12-25）', () => {
+    const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
+    expect(gate).toContain('时效与势能 25')
+    expect(gate).toContain('时效权重 15→25')
+    expect(gate).toContain('20×受众/5 + 20×爆点/3 + 20×钱包/3 + 25×时效与势能/3')
+    expect(gate).toContain('素材必须能写出对未来的预期观点')
+    expect(gate).toContain('只能复述现状/日线形态/旧读数/已发生的事实 → `reject`')
   })
 
   it('热点初判不因只有热榜标题就拒（用户 2026-12-25 口径）', () => {
