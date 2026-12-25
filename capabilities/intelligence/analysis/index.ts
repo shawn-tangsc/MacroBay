@@ -221,6 +221,7 @@ export {
   trimmedSingleShotText
 } from './newsSingleShotOutput'
 export { mapSingleShotOutput, directionTextOf } from './newsSingleShotMap'
+export * from './newsAnalysisPack'
 export {
   NEWS_HANDOFF_CONFIRMATIONS,
   NEWS_HANDOFF_TYPES,

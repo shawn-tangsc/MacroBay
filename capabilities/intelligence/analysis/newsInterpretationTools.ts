@@ -23,11 +23,15 @@ export function newsVerificationWriteToolsOf(tools: readonly string[]): readonly
   return tools.filter(toolId => WRITE_TOOL_PATTERN.test(toolId))
 }
 
-/** 给模型的一句指令：**不是我们给的数就去查**，查不到就如实说没有。 */
+/**
+ * 给模型的一句指令（#88）：题面已给的原文/事实/读数/历史/画像/交接候选就是本次数据源，
+ * 不重复调用读取工具；缺的数字如实说明，不编造。正文缺失时的 web_fetch/web_search 三级兜底
+ * 仍在用户题面单独给出（不改工具预算/审计）。
+ */
 export function newsVerificationInstruction(language: 'zh-CN' | 'en-US'): string {
   return language === 'zh-CN'
-    ? '正文里要用到的数字，如果不是我给你的那几条读数，请**自己调用工具核实**；核实不到的，如实说没有，不要编一个看起来合理的数。'
-    : 'For any number in the body that is not one of the readings I gave you, **call a tool to verify it yourself**; if you cannot verify it, say so plainly instead of inventing a plausible number.'
+    ? '原文包/题面已给出本条新闻的原文、事实、读数、历史背景、关注方向与交接候选；这些就是本次数据源，数字与出处以题面为准。不要调用 get_news_sentiment_item、query_news_sentiment、get_news_material、get_evidence_excerpt 重复读取；题面没有的数字不要编，如实说明缺。'
+    : 'The source pack / prompt already provides this news item\'s article, facts, readings, history, interests and handoff candidates; use them as this run\'s data source and take numbers and citations from the prompt; do not call get_news_sentiment_item, query_news_sentiment, get_news_material or get_evidence_excerpt to re-read them; do not invent numbers the prompt does not contain, say plainly what is missing.'
 }
 
 /**

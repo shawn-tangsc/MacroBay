@@ -24,6 +24,7 @@ import {
   newsReadingOptions, newsSingleShotMessages, type NewsReadingOption
 } from './newsInterpretationRounds'
 import { newsSingleShotRepairMessage } from './newsSingleShotSchema'
+import { newsAnalysisPackOf, newsAnalysisPackToPromptInput } from './newsAnalysisPack'
 import {
   parseSingleShotJson, readSingleShotReadings, readSingleShotScore, trimmedSingleShotText
 } from './newsSingleShotOutput'
@@ -227,7 +228,7 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     asOf: input.snapshot.asOf,
     locale: input.language === 'zh-CN' ? 'zh' : 'en'
   })
-  const baseMessages: readonly StructuredModelMessage[] = newsSingleShotMessages({
+  const promptInput = {
     language: input.language,
     title,
     ...(itemId === undefined || itemId.trim() === '' ? {} : { itemId }),
@@ -244,7 +245,14 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     ...(input.eventKind === undefined ? {} : { existingEventKind: eventKindOf(input.eventKind) }),
     pool,
     releaseCandidates
+  }
+  const analysisPack = newsAnalysisPackOf({
+    runId: input.runId,
+    ...(input.sourceUrl === undefined ? {} : { sourceUrl: input.sourceUrl }),
+    ...(input.sourceLabel === undefined ? {} : { sourceLabel: input.sourceLabel }),
+    ...promptInput
   })
+  const baseMessages: readonly StructuredModelMessage[] = newsSingleShotMessages(newsAnalysisPackToPromptInput(analysisPack))
 
   const polarity = /^(bullish|bearish|neutral|mixed)\b/u.exec(String(triggerFact?.value ?? ''))?.[1]
   const direction: AnalysisConclusionDirection = polarity === 'bullish' || polarity === 'bearish' || polarity === 'mixed'

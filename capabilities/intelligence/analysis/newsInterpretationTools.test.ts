@@ -47,15 +47,25 @@ describe('只读工具白名单', () => {
   })
 })
 
-describe('核实指令', () => {
-  it('tells the model to verify numbers it was not given, and to say so when it cannot', () => {
+describe('核实指令（#88：题面已给数据不重复读工具）', () => {
+  it('题面已给数据不重复调用读取工具；缺的数字如实说明，不编造', () => {
     for (const language of ['zh-CN', 'en-US'] as const) {
       const text = newsVerificationInstruction(language)
       expect(text.length).toBeGreaterThan(0)
     }
-    expect(newsVerificationInstruction('zh-CN')).toContain('调用工具核实')
-    expect(newsVerificationInstruction('zh-CN')).toContain('如实说没有')
-    expect(newsVerificationInstruction('en-US')).toContain('call a tool to verify')
+    const zh = newsVerificationInstruction('zh-CN')
+    expect(zh).toContain('原文包')
+    expect(zh).toContain('不要调用')
+    expect(zh).toContain('get_news_sentiment_item')
+    expect(zh).toContain('query_news_sentiment')
+    expect(zh).toContain('get_news_material')
+    expect(zh).toContain('get_evidence_excerpt')
+    expect(zh).toContain('如实')
+    expect(zh).not.toContain('调用工具核实')
+    const en = newsVerificationInstruction('en-US')
+    expect(en).toContain('do not call')
+    expect(en).toContain('get_news_sentiment_item')
+    expect(en).not.toContain('call a tool to verify')
   })
 })
 
