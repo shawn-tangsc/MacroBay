@@ -26,9 +26,6 @@ export type BazaarWindowId = 'all' | '1h' | '4h' | '24h' | '7d'
 
 export const BAZAAR_WINDOWS: readonly BazaarWindowId[] = Object.freeze(['all', '1h', '4h', '24h', '7d'])
 
-/** 情报黑市热点面板只展示热榜前 5 条（接口与采集仍给整榜）。 */
-export const BAZAAR_HOT_VISIBLE_LIMIT = 5
-
 /** 舆情流水列表最多展示 60 条；取数先拉 100 条候选池（读口上限），再在本地做来源保底。 */
 export const BAZAAR_NEWS_LIST_LIMIT = 60
 export const BAZAAR_NEWS_QUERY_LIMIT = 100
@@ -53,9 +50,17 @@ export type BazaarHotTopic = Readonly<{
   postWorthy: boolean | null
 }>
 
-/** 热点展示范围：按 rank 升序取前 5（不足 5 条按实际条数）。 */
+/** 热点展示范围：按原榜真实 rank 升序返回全部（并列按 url/tag 稳定；不设自设条数上限）。 */
 export function bazaarTopHotTopics(items: readonly BazaarHotTopic[]): readonly BazaarHotTopic[] {
-  return [...items].sort((left, right) => left.rank - right.rank).slice(0, BAZAAR_HOT_VISIBLE_LIMIT)
+  return [...items].sort((left, right) =>
+    left.rank - right.rank
+    || (left.url ?? '').localeCompare(right.url ?? '')
+    || left.tag.localeCompare(right.tag))
+}
+
+/** 热点选中的稳定话题身份（不只靠 rank：同 rank 换题不继承、同话题换 rank 跟随）。 */
+export function bazaarHotTopicKey(hot: Readonly<Pick<BazaarHotTopic, 'url' | 'tag'>>): string {
+  return `${hot.url ?? ''}\u0000${hot.tag}`
 }
 
 export type BazaarNewsCheck = Readonly<{
@@ -197,9 +202,35 @@ export type BazaarDeckItem =
 
 export type BazaarSelection =
   | Readonly<{ kind: 'none' }>
-  | Readonly<{ kind: 'hot'; rank: number }>
+  | Readonly<{ kind: 'hot'; rank: number; hotKey: string }>
   | Readonly<{ kind: 'news'; id: string }>
   | Readonly<{ kind: 'blogger'; id: string }>
+
+/**
+ * 当前榜刷新后的选中校正（只处理热点选中）：加载中/读失败不算淘汰、不清选中；
+ * 已淘汰 → 回退首条可用项；同话题换 rank 跟随；同 rank 换题因身份不同不继承。
+ */
+export function bazaarNextSelectionAfterHotRefresh(input: Readonly<{
+  selection: BazaarSelection
+  hotState: 'loading' | 'available' | 'empty' | 'unavailable'
+  hotSorted: readonly BazaarHotTopic[]
+  newsState: 'loading' | 'available' | 'empty' | 'unavailable'
+  newsSorted: readonly BazaarNewsItem[]
+}>): BazaarSelection | undefined {
+  const selection = input.selection
+  if (selection.kind !== 'hot' || input.hotState !== 'available') return undefined
+  const current = input.hotSorted.find((hot) => bazaarHotTopicKey(hot) === selection.hotKey)
+  if (current !== undefined) {
+    return current.rank === selection.rank
+      ? undefined
+      : { kind: 'hot', hotKey: selection.hotKey, rank: current.rank }
+  }
+  const firstNews = input.newsState === 'available' ? input.newsSorted[0] : undefined
+  if (firstNews !== undefined) return { kind: 'news', id: firstNews.id }
+  const firstHot = input.hotSorted[0]
+  if (firstHot !== undefined) return { kind: 'hot', hotKey: bazaarHotTopicKey(firstHot), rank: firstHot.rank }
+  return { kind: 'none' }
+}
 
 const EVENT_KIND_KEYS: Readonly<Record<string, string>> = Object.freeze({
   exploit: 'exploit',

@@ -17,6 +17,7 @@ import { NewsFlowPanel } from './NewsFlowPanel'
 import { applyBazaarTraitPose, bazaarEyePose, bazaarTraitPose } from './bazaarTraitMotion'
 import { resolveBazaarKeyText } from './bazaarTextRuntime'
 import { makeBazaarTime } from './bazaarTime'
+import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext'
 
 type TestWindow = {
   matchMedia: (query: string) => MediaQueryList
@@ -122,10 +123,10 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelector('.brand h1')?.textContent).toContain('申猴 · 情报黑市')
     expect(el.querySelector('.brand .sub')?.textContent).toBe('观潮 / MacroBay · 8 个新闻源 · 热点另榜')
 
-    expect(el.querySelectorAll('.hot-card')).toHaveLength(5)
+    expect(el.querySelectorAll('.hot-card')).toHaveLength(10)
     expect(el.querySelector('.hot-card .rank')?.textContent).toBe('#1')
     const hotMeta = el.querySelector('.hot-panel .meta')?.textContent ?? ''
-    expect(hotMeta).toBe('抓取 2026-12-10 14:13 · 5 条 · 榜单已过期')
+    expect(hotMeta).toBe('抓取 2026-12-10 14:13 · 10 条 · 榜单已过期')
     expect(el.querySelectorAll('.news-item')).toHaveLength(60)
     expect(el.querySelector('.news-panel .meta')?.textContent).toBe('60 条 · 最新 12-22 13:42')
 
@@ -340,12 +341,12 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelector('.slip.front .sf')?.textContent).not.toContain('讨论')
   })
 
-  it('上游过滤后的热点全集取前 5：保留原榜 rank、不重编号，被过滤项不进详情与舞台', async () => {
+  it('上游过滤后的热点全集全量展示：保留原榜 rank、不重编号，被过滤项不进详情与舞台', async () => {
     const filtered = bazaarFixtureSnapshot.hotTopics.filter((hot) => hot.rank !== 4)
     const el = await renderPage({ snapshot: { ...bazaarFixtureSnapshot, hotTopics: filtered } })
     const cards = [...el.querySelectorAll<HTMLButtonElement>('.hot-card')]
-    expect(cards.map((card) => card.dataset.rank)).toEqual(['1', '2', '3', '5', '6'])
-    expect(el.querySelector('.hot-panel .meta')?.textContent).toBe('抓取 2026-12-10 14:13 · 5 条 · 榜单已过期')
+    expect(cards.map((card) => card.dataset.rank)).toEqual(['1', '2', '3', '5', '6', '7', '8', '9', '10'])
+    expect(el.querySelector('.hot-panel .meta')?.textContent).toBe('抓取 2026-12-10 14:13 · 9 条 · 榜单已过期')
     expect(el.querySelector('.hot-card[data-rank="4"]')).toBeNull()
     expect(el.querySelector('.hot-panel')?.textContent).not.toContain('已过滤')
     expect(el.querySelector('.hot-panel')?.textContent).not.toContain('无用')
@@ -423,10 +424,10 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelectorAll('.news-item')).toHaveLength(60)
   })
 
-  it('v3 紧凑版：热点只画 rank 1–5，卡面只留排名/浏览/重要性/标题，事件类与币种涨跌不上卡', async () => {
+  it('v3 紧凑版：热点全量画 rank 1–10，卡面只留排名/浏览/重要性/标题，事件类与币种涨跌不上卡', async () => {
     const el = await renderPage()
     const cards = [...el.querySelectorAll<HTMLButtonElement>('.hot-card')]
-    expect(cards.map((card) => card.dataset.rank)).toEqual(['1', '2', '3', '4', '5'])
+    expect(cards.map((card) => card.dataset.rank)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'])
     const first = cards[0]!
     expect(first.getAttribute('title')).toBe(bazaarFixtureSnapshot.hotTopics[0]!.tag)
     expect(first.querySelector('.toprow .rank')?.textContent).toBe('#1')
@@ -436,10 +437,11 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(first.querySelector('.kind')).toBeNull()
     expect(first.querySelector('.foot')).toBeNull()
     expect(first.textContent).not.toContain('宏观数据发布')
-    expect(el.querySelector('.hot-panel .meta')?.textContent).toBe('抓取 2026-12-10 14:13 · 5 条 · 榜单已过期')
-    // 第 5 张与其它卡同宽、只落左格：网格里只有 5 张真卡，不补占位元素。
+    expect(el.querySelector('.hot-panel .meta')?.textContent).toBe('抓取 2026-12-10 14:13 · 10 条 · 榜单已过期')
+    // 超过 5 条：只给面板限高内部滚动；网格里是全部真卡，不补占位元素。
     const grid = el.querySelector('.hot-grid')
-    expect(grid?.children).toHaveLength(5)
+    expect(grid?.children).toHaveLength(10)
+    expect(el.querySelector('.hot-panel')?.classList.contains('hot-panel--many')).toBe(true)
     expect([...el.querySelectorAll('.hot-grid > *')].every((node) => node.classList.contains('hot-card'))).toBe(true)
 
     // 事件类仍留在热点详情（不在卡片上重复）。
@@ -914,19 +916,18 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect([...el.querySelectorAll('.analysis-tag')].every((node) => node.tagName === 'SPAN')).toBe(true)
   })
 
-  it('情报条轮播只用前 5 条热点（第 6 条起不上屏）', async () => {
+  it('情报条轮播用当前榜全部热点（第 6 条起也上屏）', async () => {
     const el = await renderPage()
     const shown = new Set<string>()
-    // 5 条热点与 60 条舆情交替：推进 12 拍会经过全部 5 条热点；若仍放入 10 条，第 11 拍就是热榜第 6 条。
-    for (let tick = 0; tick < 12; tick += 1) {
+    // 60 条舆情、10 条热点与博主帖按索引交错：推进 30 拍会经过全部 10 条热点。
+    for (let tick = 0; tick < 30; tick += 1) {
       act(() => { vi.advanceTimersByTime(3400) })
       const front = el.querySelector('.slip.front .st')?.textContent
       if (front !== undefined && front !== null) shown.add(front)
     }
-    for (const hot of bazaarFixtureSnapshot.hotTopics.slice(0, 5)) {
+    for (const hot of bazaarFixtureSnapshot.hotTopics) {
       expect(shown.has(hot.tag)).toBe(true)
     }
-    expect(shown.has(bazaarFixtureSnapshot.hotTopics[5]!.tag)).toBe(false)
   })
 
   it('减少动效时不轮播、终端整段静态输出，卸载后定时器清零', async () => {
@@ -976,7 +977,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelector('.side-drawer__header')?.textContent ?? '').toContain('申猴 · 情报黑市')
     expect(el.querySelector('.side-drawer__body .top')?.textContent ?? '').toContain('申猴 · 情报黑市')
     expect(el.querySelector('.side-drawer__body .mi-bz-screen .main')).not.toBeNull()
-    expect(el.querySelectorAll('.hot-card')).toHaveLength(5)
+    expect(el.querySelectorAll('.hot-card')).toHaveLength(10)
     expect(el.querySelector('.mi-bazaar--surface')?.getAttribute('data-task')).toBeNull()
     expect(el.querySelector('.side-drawer__body .top .pill')).toBeNull()
     expect(vi.getTimerCount()).toBeGreaterThan(0)
@@ -1592,5 +1593,38 @@ describe('博主帖互动指标（第一阶段 5 项 + 详情采集于）', () =
     expect(el.querySelector('.blogger-card .metrics-row')).toBeNull()
     await click(el.querySelector('.blogger-card .blogger-open'))
     expect(el.querySelector('.blogger-detail .metrics-row')).toBeNull()
+  })
+})
+
+describe('热点追踪当前榜淘汰与选中退出（2026-12-25）', () => {
+  it('同 rank 换成另一话题：旧选中不继承，退出并回退当前首条可用新闻', async () => {
+    const snapshot = { ...bazaarFixtureSnapshot, hotTopics: [...bazaarFixtureSnapshot.hotTopics] }
+    const fixture = createBazaarFixtureClients({ snapshot })
+    const screen = (active: boolean) => createElement(PageActivationProvider, {
+      active,
+      children: createElement(BazaarScreen, {
+        client: fixture.client, boardClient: fixture.boardClient,
+        resolveText: resolveZh, time: timeUtc
+      })
+    })
+    const el = await renderElement(screen(true))
+    const oldRank2 = snapshot.hotTopics.find((hot) => hot.rank === 2)!
+    await click(el.querySelector('.hot-card[data-rank="2"]'))
+    expect(el.querySelector('.detail-body h3')?.textContent).toBe(oldRank2.tag)
+    expect(el.querySelector('.hot-card[data-rank="2"]')?.getAttribute('aria-pressed')).toBe('true')
+
+    snapshot.hotTopics = snapshot.hotTopics.map((hot) => hot.rank === 2
+      ? { ...hot, tag: '新的同榜话题 D', url: 'https://www.binance.com/zh-CN/square/hashtag/new-d' }
+      : hot)
+    act(() => { root?.render(screen(false)) })
+    await flush()
+    act(() => { root?.render(screen(true)) })
+    await flush()
+    await flush()
+
+    expect(el.querySelector('.hot-card[data-rank="2"]')?.textContent).toContain('新的同榜话题 D')
+    expect(el.querySelector('.hot-card[data-rank="2"]')?.getAttribute('aria-pressed')).toBe('false')
+    expect(el.querySelector('.detail-body h3')?.textContent).toBe(snapshot.news[0]!.title)
+    expect(el.querySelector('.detail-body h3')?.textContent).not.toBe(oldRank2.tag)
   })
 })

@@ -4,6 +4,8 @@ import { usePageActive } from '@platform/ui/shell/PageActivationContext'
 import { resolveStateViewText } from '@platform/ui/components/state'
 
 import {
+  bazaarHotTopicKey,
+  bazaarNextSelectionAfterHotRefresh,
   bazaarTopHotTopics,
   buildBazaarDeckItems,
   type BazaarDeckItem,
@@ -117,9 +119,22 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
       return
     }
     if (live.hot.state === 'available' && hotSorted[0] !== undefined) {
-      setSelection({ kind: 'hot', rank: hotSorted[0].rank })
+      setSelection({ kind: 'hot', hotKey: bazaarHotTopicKey(hotSorted[0]), rank: hotSorted[0].rank })
     }
   }, [live.news, live.hot, hotSorted, selection.kind])
+
+  // 当前榜刷新后：选中热点按稳定身份校验；被淘汰/换题 → 退出选中并回退到首条可用项；
+  // 同话题换 rank 跟随；加载中/读失败不算淘汰、不清选中。
+  useEffect(() => {
+    const next = bazaarNextSelectionAfterHotRefresh({
+      selection,
+      hotState: live.hot.state,
+      hotSorted,
+      newsState: live.news.state,
+      newsSorted
+    })
+    if (next !== undefined) setSelection(next)
+  }, [selection, live.hot.state, hotSorted, live.news.state, newsSorted])
 
   useEffect(() => {
     setDeck({ index: 0, leaving: undefined, transition: 0 })
@@ -182,8 +197,8 @@ export function BazaarScreen(props: BazaarScreenProps): ReactElement {
           expired={live.hot.expired}
           failureReason={hotFailure.reason}
           onRetry={live.retryHot}
-          selectedRank={selection.kind === 'hot' ? selection.rank : null}
-          onSelect={(rank) => setSelection({ kind: 'hot', rank })}
+          selectedHotKey={selection.kind === 'hot' ? selection.hotKey : null}
+          onSelect={(hot) => setSelection({ kind: 'hot', hotKey: bazaarHotTopicKey(hot), rank: hot.rank })}
           resolveText={resolveText}
           time={time}
         />

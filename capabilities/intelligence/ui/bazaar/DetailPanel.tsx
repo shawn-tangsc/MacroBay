@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { resolveStateViewText } from '@platform/ui/components/state'
 
 import {
+  bazaarHotTopicKey,
   bazaarHotKindText,
   bazaarKey,
   formatBazaarNumber,
@@ -44,7 +45,7 @@ export function DetailPanel(props: DetailPanelProps): ReactElement {
     onRetryPatrol, onRetryNewsDetail, patrolFailureReason, detailFailureReason, bloggerPost, resolveText: t, time
   } = props
   if (selection.kind === 'hot') {
-    const hot = hotTopics.find((item) => item.rank === selection.rank)
+    const hot = hotTopics.find((item) => bazaarHotTopicKey(item) === selection.hotKey)
     if (hot === undefined) {
       return <section className="panel detail"><div className="detail-empty">{t(bazaarKey('detail.empty'))}</div></section>
     }

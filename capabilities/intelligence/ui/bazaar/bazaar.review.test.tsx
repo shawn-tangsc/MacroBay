@@ -19,6 +19,7 @@ import { DeputyTerminal } from './DeputyTerminal'
 import { DetailPanel } from './DetailPanel'
 import { resolveBazaarKeyText } from './bazaarTextRuntime'
 import { makeBazaarTime } from './bazaarTime'
+import { bazaarHotTopicKey } from './bazaarModel'
 
 type TestWindow = Readonly<{ matchMedia: (query: string) => MediaQueryList }>
 const testWindow = globalThis as unknown as TestWindow
@@ -243,7 +244,7 @@ describe('申猴 · 情报黑市复核修改', () => {
       patrol: [{ ...bazaarFixtureSnapshot.patrol[0]!, interpretation: '巡榜兜底解读' }]
     }
     const base = {
-      selection: { kind: 'hot' as const, rank: 1 },
+      selection: { kind: 'hot' as const, rank: 1, hotKey: bazaarHotTopicKey(snapshot.hotTopics[0]!) },
       hotTopics: snapshot.hotTopics,
       hotCapturedAt: snapshot.meta.hotCapturedAt,
       newsDetail: { state: 'idle' as const, item: undefined, message: null },
@@ -276,7 +277,7 @@ describe('申猴 · 情报黑市复核修改', () => {
     const identity = '#美国401(k)新规出炉，加密投资基金能否受益？ · https://www.binance.com/zh-CN/square/hashtag/abc'
     const body = '争的是“……”。\n它排第 5、讨论 580。\n\n讨论数掉到 440 以下就凉了。'
     const base = {
-      selection: { kind: 'hot' as const, rank: 1 },
+      selection: { kind: 'hot' as const, rank: 1, hotKey: bazaarHotTopicKey(bazaarFixtureSnapshot.hotTopics[0]!) },
       hotCapturedAt: null,
       newsDetail: { state: 'idle' as const, item: undefined, message: null },
       hasSelectable: true,
@@ -310,7 +311,7 @@ describe('申猴 · 情报黑市复核修改', () => {
 
   it('选中的热点被上游过滤后：详情沿用 detail.empty，不新增状态、不自动改选', async () => {
     const el = await renderElement(createElement(DetailPanel, {
-      selection: { kind: 'hot', rank: 1 },
+      selection: { kind: 'hot', rank: 1, hotKey: 'missing-hot-topic' },
       hotTopics: [],
       hotCapturedAt: null,
       patrol: { state: 'available' as const, rounds: [], message: null },
@@ -336,7 +337,7 @@ describe('申猴 · 情报黑市复核修改', () => {
     expect(el.querySelector('.mi-bazaar.mi-bazaar-page')).not.toBeNull()
     expect(el.querySelector('.top')?.textContent ?? '').toContain('申猴 · 情报黑市')
     expect(el.querySelector('.top .pill')).toBeNull()
-    expect(el.querySelectorAll('.hot-card')).toHaveLength(5)
+    expect(el.querySelectorAll('.hot-card')).toHaveLength(10)
     expect(el.querySelector('.mi-bazaar-page')?.getAttribute('data-task')).toBeNull()
     expect(vi.getTimerCount()).toBeGreaterThan(0)
     act(() => { vi.advanceTimersByTime(3400) })

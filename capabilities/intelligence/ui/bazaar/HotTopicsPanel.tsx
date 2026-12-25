@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { resolveStateViewText } from '@platform/ui/components/state'
 
 import {
+  bazaarHotTopicKey,
   bazaarKey,
   formatBazaarNumber,
   type BazaarHotTopic,
@@ -19,15 +20,15 @@ export type HotTopicsPanelProps = Readonly<{
   expired: boolean
   failureReason: string | null
   onRetry: () => void
-  selectedRank: number | null
-  onSelect: (rank: number) => void
+  selectedHotKey: string | null
+  onSelect: (hot: BazaarHotTopic) => void
   resolveText: BazaarResolveText
   time: BazaarTime
 }>
 
-/** 中列上半：热点追踪（前 5 张紧凑卡 + 抓取/过期头行；加载/失败/未抓取按块落位）。 */
+/** 中列上半：热点追踪（当前榜过滤后全部紧凑卡 + 抓取/过期头行；超过 5 条只限高内部滚动）。 */
 export function HotTopicsPanel(props: HotTopicsPanelProps): ReactElement {
-  const { items, state, capturedAt, expired, failureReason, onRetry, selectedRank, onSelect, resolveText: t, time } = props
+  const { items, state, capturedAt, expired, failureReason, onRetry, selectedHotKey, onSelect, resolveText: t, time } = props
   const dash = t(bazaarKey('common.dash'))
   const reason = failureReason ?? resolveStateViewText(time.language, 'ui.state.error.reason.unreadable')
   const metaText = state === 'available' && capturedAt !== null
@@ -37,7 +38,7 @@ export function HotTopicsPanel(props: HotTopicsPanelProps): ReactElement {
     }) + (expired ? t(bazaarKey('hot.expired')) : '')
     : null
   return (
-    <div className="panel hot-panel">
+    <div className={items.length > 5 ? 'panel hot-panel hot-panel--many' : 'panel hot-panel'}>
       <div className="panel-h">
         <h2>{t(bazaarKey('hot.title'))} <span>{t(bazaarKey('hot.subtitle'))}</span></h2>
         {metaText === null ? null : <div className="meta">{metaText}</div>}
@@ -73,16 +74,16 @@ export function HotTopicsPanel(props: HotTopicsPanelProps): ReactElement {
           </div>
         ) : null}
         {state === 'available' ? items.map((hot) => {
-          const active = selectedRank === hot.rank
+          const active = selectedHotKey === bazaarHotTopicKey(hot)
           return (
             <button
-              key={hot.rank}
+              key={bazaarHotTopicKey(hot)}
               type="button"
               className={active ? 'hot-card active' : 'hot-card'}
               data-rank={String(hot.rank)}
               title={hot.tag}
               aria-pressed={active}
-              onClick={() => onSelect(hot.rank)}
+              onClick={() => onSelect(hot)}
             >
               <div className="toprow">
                 <span className="rank">#{hot.rank}</span>

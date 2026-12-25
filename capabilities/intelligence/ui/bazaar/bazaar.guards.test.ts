@@ -357,9 +357,16 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     }
   })
 
-  it('v3 紧凑版：热点只画前 5 的 2 列同宽紧凑卡（第 5 张只落左格、不跨行），新闻紧凑行与面板头收紧', () => {
+  it('v3 紧凑版：热点全量 2 列同宽紧凑卡（不设前 5 上限、>5 只限高内部滚动），新闻紧凑行与面板头收紧', () => {
     const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')
     expect(css).toContain('.mi-bazaar .hot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px 10px 9px;overflow:auto}')
+    expect(css).toContain('.mi-bazaar .hot-panel--many .hot-grid{min-height:0}')
+    expect(css).toContain('@container (min-width:641px) and (max-width:949px){\n  .mi-bazaar .hot-panel--many{max-height:296px}\n}')
+    expect(css).toContain('@container (min-width:950px) and (max-width:1015px){\n  .mi-bazaar .hot-panel--many{max-height:256px}\n}')
+    expect(css).toContain('@container (min-width:1016px) and (max-width:1240px){\n  .mi-bazaar .hot-panel--many{max-height:224px}\n}')
+    expect(css).toContain('@container (min-width:1241px) and (max-width:1429px){\n  .mi-bazaar .hot-panel--many{max-height:272px}\n}')
+    expect(css).toContain('@container (min-width:1430px){\n  .mi-bazaar .hot-panel--many{max-height:240px}\n}')
+    expect(cssBlock(css, '@container (max-width:640px)')).toContain('.mi-bazaar .hot-panel{flex:none;max-height:34cqh}')
     // 第 5 张与其它卡同宽、只落左格：不再有跨行规则，也没有占位卡/新元素。
     expect(css).not.toContain('.hot-card:last-child:nth-child(odd)')
     expect(css).not.toMatch(/\.mi-bazaar \.hot-card[^{}]*\{[^}]*grid-column/u)
@@ -371,6 +378,12 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(css).toContain('grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:start}')
     expect(css).toContain('.mi-bazaar .news-item .ttl{font-size:var(--bz-fs-12-5);line-height:1.35;font-weight:var(--bz-fw-600);display:-webkit-box;-webkit-line-clamp:2;')
     const hotPanel = readFileSync(join(BAZAAR_DIR, 'HotTopicsPanel.tsx'), 'utf8')
+    expect(hotPanel).toContain('hot-panel--many')
+    expect(hotPanel).toContain('items.length > 5')
+    const model = readFileSync(join(BAZAAR_DIR, 'bazaarModel.ts'), 'utf8')
+    expect(model).not.toContain('BAZAAR_HOT_VISIBLE_LIMIT')
+    expect(model).toContain('bazaarHotTopicKey')
+    expect(model).not.toContain('.slice(0, BAZAAR_HOT_VISIBLE_LIMIT)')
     expect(hotPanel).not.toContain('bazaarHotKindText')
     expect(hotPanel).not.toContain('className="kind"')
     expect(hotPanel).not.toContain('hot.coin')
