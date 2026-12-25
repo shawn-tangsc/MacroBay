@@ -19,6 +19,7 @@ import {
   analysisAllowedToolsFor,
   buildAnalysisTaskMessages
 } from '@capabilities/intelligence'
+import { EVENT_TRADE_TRIGGER_KEYS } from '@capabilities/macro-research'
 import {
   configureSessionProfiles,
   configuredSessionProfileIdForRun,
@@ -94,6 +95,11 @@ configureSessionProfiles({
       // 不带 moduleId 的仍按 zodiacKey 走其它档（日历发布解读 calendar-event 不受影响）。
       { prefix: 'manual.refresh', moduleId: 'ust-rates', profileId: 'ust-rates' },
       { prefix: 'manual.initial', moduleId: 'ust-rates', profileId: 'ust-rates' },
+      // 辰龙事件交易三档是单轮结构化档（eventTradePlan / eventTradeCall / eventTradeReview），
+      // 不走多轮对话：否则按生肖键 macro-calendar 落到「日历发布解读」对话档，输出里没有 eventTradePlan。
+      { prefix: EVENT_TRADE_TRIGGER_KEYS.plan, profileId: null },
+      { prefix: EVENT_TRADE_TRIGGER_KEYS.conclusion, profileId: null },
+      { prefix: EVENT_TRADE_TRIGGER_KEYS.expiryReview, profileId: null },
       ...collectedDialogueMappings.triggerKeyProfilePrefixes
     ],
     zodiacProfile: [

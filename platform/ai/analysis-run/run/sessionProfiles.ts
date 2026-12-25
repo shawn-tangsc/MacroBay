@@ -24,8 +24,9 @@ export type SessionProfileMappings = Readonly<{
   /**
    * 触发键前缀 → 档位。`moduleId` 可选：给了就只对带该 `moduleId` 的运行生效
    * （如 `manual.refresh` + `moduleId:'ust-rates'` 只给宏观解读档，不影响别的模块手动重跑）。
+   * `profileId: null` 表示该触发键明确不走多轮对话（命中后不再按生肖键回落）。
    */
-  triggerKeyProfilePrefixes: readonly Readonly<{ prefix: string; moduleId?: string | null; profileId: string }>[]
+  triggerKeyProfilePrefixes: readonly Readonly<{ prefix: string; moduleId?: string | null; profileId: string | null }>[]
   zodiacProfile: readonly Readonly<{ zodiacKey: string; profileId: string }>[]
 }>
 
@@ -33,7 +34,7 @@ export type SessionProfileMappings = Readonly<{
 export function sessionProfileMappingsFromContributions(
   contributions: readonly Pick<AnalysisCapabilityHookContribution, 'slots'>[]
 ): SessionProfileMappings {
-  const triggerKeyProfilePrefixes: Array<Readonly<{ prefix: string; moduleId?: string | null; profileId: string }>> = []
+  const triggerKeyProfilePrefixes: Array<Readonly<{ prefix: string; moduleId?: string | null; profileId: string | null }>> = []
   const zodiacProfile: Array<Readonly<{ zodiacKey: string; profileId: string }>> = []
   for (const contribution of contributions) {
     const dialogue = contribution.slots.dialogue
@@ -52,7 +53,7 @@ export function sessionProfileMappingsFromContributions(
 
 export function sessionProfileIdForRun(
   mappings: Readonly<{
-    triggerKeyProfilePrefixes?: readonly Readonly<{ prefix: string; moduleId?: string | null; profileId: string }>[]
+    triggerKeyProfilePrefixes?: readonly Readonly<{ prefix: string; moduleId?: string | null; profileId: string | null }>[]
     zodiacProfile?: readonly Readonly<{ zodiacKey: string; profileId: string }>[]
   }>,
   input: Readonly<{ triggerKey?: string; zodiacKey?: string; moduleId?: string | null }>
@@ -65,7 +66,7 @@ export function sessionProfileIdForRun(
       right.prefix.length - left.prefix.length
       || (right.moduleId !== undefined ? 1 : 0) - (left.moduleId !== undefined ? 1 : 0))
     .find(() => true)
-  if (prefixMatch !== undefined) return prefixMatch.profileId
+  if (prefixMatch !== undefined) return prefixMatch.profileId ?? undefined
   if (input.zodiacKey === undefined) return undefined
   return mappings.zodiacProfile?.find(mapping => mapping.zodiacKey === input.zodiacKey)?.profileId
 }
@@ -114,5 +115,6 @@ export function configuredSessionProfileIdForRun(
   input: Readonly<{ triggerKey?: string; zodiacKey?: string; moduleId?: string | null }>
 ): string | undefined {
   if (configured === undefined) throw new Error('analysis-run: session-profiles-not-configured')
-  return sessionProfileIdForRun(configured.mappings, input) ?? configuredSessionProfileIdOf(input.zodiacKey)
+  // 显式声明 `profileId: null` 的触发键必须停在这里，不能再按生肖键回落。
+  return sessionProfileIdForRun(configured.mappings, input)
 }

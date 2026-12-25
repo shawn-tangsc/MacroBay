@@ -25,4 +25,11 @@ describe('多问档位选择：带 moduleId 的手动宏观解读落 ust-rates �
     expect(sessionProfileIdForRun({ triggerKey: 'schedule.macro.daily', zodiacKey: 'macro-calendar', moduleId: 'ust-rates' }))
       .toBe('ust-rates')
   })
+
+  it('辰龙事件交易三档不走多轮对话（否则落到日历发布解读档，输出没有 eventTradePlan）', () => {
+    for (const triggerKey of ['event-trade.plan', 'event-trade.conclusion', 'event-trade.expiry-review']) {
+      expect(sessionProfileIdForRun({ triggerKey, zodiacKey: 'macro-calendar', moduleId: 'ust-rates' })).toBeUndefined()
+      expect(sessionProfileIdForRun({ triggerKey, zodiacKey: 'ust-rates', moduleId: 'ust-rates' })).toBeUndefined()
+    }
+  })
 })
