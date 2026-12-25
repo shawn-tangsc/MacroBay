@@ -73,6 +73,10 @@ describe('热点/博主帖模型调用进平台 bot 车道（2026-12-25）', () 
       join(process.cwd(), 'capabilities/intelligence/application/monkeyDigestAgent.ts'),
       'utf8'
     )
+    const cycle = readFileSync(
+      join(process.cwd(), 'capabilities/intelligence/application/squareHotTopicsProcessCycle.ts'),
+      'utf8'
+    )
     // 青尾在 runtime 直接建 runner；墨尾抽到共用 helper（价值闸门与 lead 判定共用同一份构造）。
     expect(runtime.match(/createHotTopicsAgentTaskRunner\(\{/g) ?? []).toHaveLength(1)
     expect(runtime.match(/createMonkeyDigestAgentTaskRunner\(\{/g) ?? []).toHaveLength(1)
@@ -80,12 +84,14 @@ describe('热点/博主帖模型调用进平台 bot 车道（2026-12-25）', () 
     expect(runtime).not.toContain('agentId: INTELLIGENCE_MONKEY_DIGEST_AGENT_ID')
     expect(digestHelper).toContain('agentId: INTELLIGENCE_MONKEY_DIGEST_AGENT_ID')
     expect(digestHelper).toContain('createHotTopicsAgentTaskRunner({')
-    expect(runtime).toContain("runHotTask('classify'")
-    expect(runtime).toContain("runHotTask('patrol'")
-    expect(runtime).toContain("runHotTask('summary'")
+    expect(runtime).toContain('runSquareHotTopicsProcessCycle({')
+    expect(cycle).toContain("runHotTask('classify'")
+    expect(cycle).toContain("runHotTask('patrol'")
+    expect(cycle).toContain("runHotTask('summary'")
     // 热点 lead 判定已停（用户 2026-12-25：辰龙只收舆情新闻 lead）。
     expect(runtime).not.toContain("runHotTask('lead'")
-    expect(runtime).toContain("runDigestTask('lead'")
+    expect(cycle).not.toContain("runHotTask('lead'")
+    expect(cycle).toContain("runDigestTask('lead'")
     expect(runner).toContain('runAgentTaskInBotLane({')
     expect(runner).toContain('`${scope.runId}:q${scope.calls}`')
   })
