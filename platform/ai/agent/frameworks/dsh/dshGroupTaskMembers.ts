@@ -142,6 +142,20 @@ export const progressRowLogOf = (
 export const isLateJoiner = (workflow: Readonly<{ lateJoiners?: readonly string[] }>, name: string): boolean =>
   (workflow.lateJoiners ?? []).includes(name)
 
+/**
+ * R3a（2026-12-26）：建群时就把 `lateJoiners` 解析成宿主 id 一起拉进去，
+ * 不再先只拉两只再让蛇通知小道童加人；解析不到按既有失败路径报出，不静默缺人。
+ */
+export async function resolveLateJoinerMembers(
+  rooms: HostRoomClient,
+  workflow: Readonly<{ lateJoiners?: readonly string[] }>
+): Promise<{ ok: true; members: readonly GroupTaskMember[] } | { ok: false; detail: string }> {
+  const names = workflow.lateJoiners ?? []
+  if (names.length === 0) return { ok: true, members: [] }
+  const resolved = await resolveMemberIds(rooms, names.map((name) => ({ id: '', name })))
+  return resolved.ok ? resolved : { ok: false, detail: `后加成员解析失败：${resolved.detail}` }
+}
+
 /** 步骤里的人算不算「在成员表里」：**id 或名字命中其一即算**，后加进群的人一律放过。 */
 export const stepActorKnown = (
   workflow: Readonly<{ lateJoiners?: readonly string[] }>,

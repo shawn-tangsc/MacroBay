@@ -57,6 +57,7 @@ const makeRooms = (options: Readonly<{
   /** 宿主每次 room-progress 报的「谁正在写」（2026-12-13：这个信号以前没用上）。 */
   speaking?: (poll: number) => readonly string[]
   failCreate?: boolean
+  bots?: readonly Readonly<{ id: string; name: string }>[]
 }>) => {
   let polls = 0
   const posts: string[] = []
@@ -77,7 +78,7 @@ const makeRooms = (options: Readonly<{
     },
     postMessage: async ({ text }) => { posts.push(text); return { ok: true, value: null } },
     roomIdByName: async () => ({ ok: true, value: null }),
-    readState: async () => ({ ok: true, value: { bots: [] } }),
+    readState: async () => ({ ok: true, value: { bots: options.bots ?? [] } }),
     progress: async () => {
       polls += 1
       const count = options.replies(polls)
@@ -1027,8 +1028,8 @@ describe('成员按稳定 id 认（2026-12-14 真机：改名后仍判「成员�
   })
 })
 
-describe('后加进群的人（用户 2026-12-14：建群只拉两只，初判后由小道童一卦拉人）', () => {
-  it('写手一直没被拉进群 → 到上限收口，detail 写「<谁> 没被拉进群」，不假装在等活', async () => {
+describe('后加进群的人（2026-12-26 R3a：建群时按 members+lateJoiners 一次拉齐，不再由小道童拉人）', () => {
+  it('laterJoiner 不在宿主名册 → 建群前具名报错，不静默缺人、不留 running 记录', async () => {
     const snake = { id: 'bot-snake', name: '巳蛇 · 新闻编辑部' }
     const writer = { id: 'publish-writer-molin', name: '墨鳞 · 观点评论' }
     const lateGroup: GroupTaskWorkflow = {
@@ -1043,10 +1044,7 @@ describe('后加进群的人（用户 2026-12-14：建群只拉两只，初判�
       deadlineMs: 100,
       stallMs: 150
     }
-    const rooms = makeRooms({
-      replies: () => 0,
-      rows: (poll) => (poll === 1 ? [{ botId: 'bot-snake', name: snake.name, text: '能' }] : [])
-    })
+    const rooms = makeRooms({ replies: () => 0, rows: () => [] })
     const time = clock()
     const revisions: GroupTaskRecordRevision[] = []
     const result = await runGroupTask({
@@ -1055,8 +1053,34 @@ describe('后加进群的人（用户 2026-12-14：建群只拉两只，初判�
       deps: { rooms: rooms.client, record: (_run, revision) => { revisions.push(revision) }, now: time.now, sleep: time.sleep, pollMs: 100 }
     })
     expect(result.ok).toBe(false)
-    expect(result.detail).toContain('墨鳞 · 观点评论 没被拉进群')
-    expect(revisions.at(-1)?.status).toBe('failed')
+    expect(result.detail).toContain('后加成员解析失败：成员不在宿主里：墨鳞 · 观点评论')
+    expect(revisions).toEqual([])
+  })
+
+  it('lateJoiner 在宿主名册里 → createRoom 直接包含全部成员（蛇+墨鳞），不再后加', async () => {
+    const snakes = { id: 'bot-snake', name: '巳蛇 · 新闻编辑部' }
+    const writer = { id: 'publish-writer-molin', name: '墨鳞 · 观点评论' }
+    const lateGroup: GroupTaskWorkflow = {
+      ...workflow,
+      lead: snakes,
+      members: [snakes],
+      lateJoiners: [writer.name],
+      steps: [
+        { actor: snakes, deliverable: '初判：能不能出帖', minChars: 1 },
+        { actor: writer, deliverable: '正文：整篇', minChars: 1 }
+      ],
+      deadlineMs: 100,
+      stallMs: 150
+    }
+    const rooms = makeRooms({
+      bots: [snakes, writer],
+      replies: () => 0,
+      rows: (poll) => (poll === 1 ? [{ botId: 'bot-snake', name: snakes.name, text: '能' }] : [])
+    })
+    const time = clock()
+    await runGroupTask({ workflow: lateGroup, ledger, deps: { rooms: rooms.client, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    expect(rooms.created[0]).toContain('bot-snake')
+    expect(rooms.created[0]).toContain('publish-writer-molin')
   })
 })
 
@@ -1207,20 +1231,23 @@ describe('兜底监看：进群唤醒主理人，并在记录里留三态', () =
     expect(revisions.at(-1)?.monitor?.state).toBe('settled')
   })
 
-  it('⑤ 建群时把主理人一起拉进来（升级句是 @它，不在群里就唤不醒），但它不算任何一棒', async () => {
+  it('⑤ R3a：建群只拉成员，不拉主理人（避免步骤消息唤醒它）；升级时才临时拉进群，且不算任何一棒', async () => {
     const time = clock()
     const created: string[][] = []
+    const added: string[][] = []
     const client: HostRoomClient = {
       ...makeRooms({ replies: () => 0 }).client,
       readState: async () => ({ ok: true, value: { bots: [{ id: 'bot-a', name: lead.name }, { id: 'bot-b', name: second.name }, { id: 'bot-chief', name: CHIEF_NAME }] } }),
-      createRoom: async (input) => { created.push([...input.members]); return { ok: true, value: { roomId: 'room-1', name: input.name } } }
+      createRoom: async (input) => { created.push([...input.members]); return { ok: true, value: { roomId: 'room-1', name: input.name } } },
+      addMembers: async (input) => { added.push([...input.memberIds]); return { ok: true, value: { roomId: input.roomId, name: 'x' } } }
     }
     const result = await runGroupTask({
       workflow: signalWorkflow,
       ledger: never,
       deps: { rooms: client, record: () => {}, now: time.now, sleep: time.sleep, pollMs: 100 }
     })
-    expect(created[0]).toContain('bot-chief')
+    expect(created[0]).not.toContain('bot-chief')
+    expect(added).toContainEqual(['bot-chief'])
     // 监工只是监工：不算任何一棒，收口时 steps 里没有它。
     expect(result.steps.some((step) => step.actor === CHIEF_NAME)).toBe(false)
   })
@@ -1305,6 +1332,85 @@ describe('升级只算真发出去的（2026-12-14 真机）', () => {
     expect(escalated?.escalationCount).toBe(1)
     expect(escalated?.lastEscalatedAt).not.toBeNull()
     expect(posts.some((text) => text.includes(`@${CHIEF_NAME}`))).toBe(true)
+  })
+})
+
+describe('R2 按棒新上下文（2026-12-26 §9.38.2：wakeNextStep 钩子）', () => {
+  const seed = '交接包X'
+  const hooked: GroupTaskWorkflow = {
+    ...workflow,
+    wakeNextStep: ({ stepIndex }) => (stepIndex === 1 ? { text: seed, rulesRef: 'rules/step1.md' } : undefined)
+  }
+  const makeWrappedRooms = (mode: 'ok' | 'skipped') => {
+    const base = makeRooms({
+      replies: () => 0,
+      rows: (poll) => {
+        if (poll === 1) return [{ botId: lead.id, name: lead.name, text: '第一棒交付' }]
+        if (poll === 2) {
+          return [
+            { botId: second.id, name: second.name, text: `@${second.name} ${seed}` },
+            { botId: second.id, name: second.name, text: '第二棒交付' }
+          ]
+        }
+        return []
+      }
+    })
+    const order: string[] = []
+    const newParts: Array<readonly string[]> = []
+    const client: HostRoomClient = {
+      ...base.client,
+      postMessage: async (input) => { order.push('post'); return await base.client.postMessage(input) },
+      groupNewPart: async (input) => {
+        newParts.push(input.botIds ?? [])
+        order.push(`new-part:${(input.botIds ?? []).join(',')}`)
+        const ids = input.botIds ?? []
+        return {
+          ok: true,
+          value: {
+            roomId: input.roomId,
+            switched: mode === 'ok' ? ids.map((botId) => ({ botId, name: '' })) : [],
+            alreadyClean: [],
+            skipped: mode === 'ok' ? [] : ids.map((botId) => ({ botId, name: '', reason: 'busy' }))
+          }
+        }
+      }
+    }
+    return { client, order, newParts, posts: base.posts }
+  }
+
+  it('步骤交付推进后：先对下一棒 groupNewPart，再发一条 @下一棒 + 交接 seed；seed 不算步骤', async () => {
+    const rooms = makeWrappedRooms('ok')
+    const time = clock()
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const result = await runGroupTask({
+      workflow: hooked, ledger,
+      deps: { rooms: rooms.client, now: time.now, sleep: time.sleep, pollMs: 100, log: (event, fields) => logs.push({ event, ...(fields === undefined ? {} : { fields }) }) }
+    })
+    expect(result.ok).toBe(true)
+    expect(rooms.newParts).toEqual([[second.id]])
+    const seedIndex = rooms.order.indexOf(`new-part:${second.id}`)
+    const seedPostIndex = rooms.posts.findIndex((text) => text === `@${second.name} ${seed}`)
+    expect(seedIndex).toBeGreaterThanOrEqual(0)
+    expect(seedPostIndex).toBeGreaterThanOrEqual(0)
+    // 换段发生在发 seed 之前：最后一次 groupNewPart 出现在 seed post 之前。
+    expect(rooms.order.lastIndexOf(`new-part:${second.id}`)).toBeLessThan(rooms.order.length - 1)
+    // seed 文本进了房间，但不算任何一棒（注入的同文本行被排除）。
+    expect(result.steps.map((step) => step.data)).toEqual(['第一棒交付', '第二棒交付'])
+  })
+
+  it('groupNewPart skipped（忙）：只记 group-new-part-fallback 日志，照常发 seed，不丢步骤、不重试', async () => {
+    const rooms = makeWrappedRooms('skipped')
+    const time = clock()
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const result = await runGroupTask({
+      workflow: hooked, ledger,
+      deps: { rooms: rooms.client, now: time.now, sleep: time.sleep, pollMs: 100, log: (event, fields) => logs.push({ event, ...(fields === undefined ? {} : { fields }) }) }
+    })
+    expect(result.ok).toBe(true)
+    expect(rooms.newParts).toHaveLength(1)
+    expect(rooms.posts).toContain(`@${second.name} ${seed}`)
+    expect(logs.filter((line) => line.event === 'group-new-part-fallback')).toHaveLength(1)
+    expect(result.steps.map((step) => step.data)).toEqual(['第一棒交付', '第二棒交付'])
   })
 })
 

@@ -811,6 +811,7 @@ describe('生成帖子：终态判据归业务（2026-12-13 真机教训）', ()
       deadlineMs: 300,
       pollMs: 20,
       stallMs: 400,
+      hardLimitSeconds: 1,
       submitNotification: async (request) => { sent.push(request as unknown as Record<string, unknown>) }
     })
     const result = await runner()

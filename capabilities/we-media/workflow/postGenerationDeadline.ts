@@ -30,6 +30,13 @@ const WRITER_STEP_INDEXES: ReadonlySet<number> = new Set([2, 4, 5, 6, 7])
 
 /** 卡在哪一步：取「第一个没有原文的步」；都交了就是收尾。 */
 export function stageOf(run: GroupTaskRun): Readonly<{ index: number; label: string }> {
+  // 运行中优先认当前 cursor：短交付可能已记进 steps 但还没算交到（cursor 没前进），
+  // 用「第一个缺原文的步」会把停住的这一棒报成下一棒（R3a 后晚到超时不再走旧「没被拉进群」分支）。
+  if (typeof run.cursor === 'number' && Number.isInteger(run.cursor) && run.cursor >= 0) {
+    const label = STEP_LABELS.find(([index]) => index === run.cursor)?.[1]
+    if (label !== undefined) return { index: run.cursor, label }
+    if (run.cursor >= STEP_LABELS.length) return { index: STEP_LABELS.length, label: '收尾' }
+  }
   const missing = STEP_LABELS.find(([index]) => {
     const step = run.steps.find((entry) => entry.index === index)
     return (step?.data ?? '').trim() === ''

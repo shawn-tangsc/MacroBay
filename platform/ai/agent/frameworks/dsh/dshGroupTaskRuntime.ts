@@ -1,26 +1,12 @@
 /**
- * 「群任务运行时」（2026-12-13，用户拍板）：建群 → 设公告 → 点第一个人 → 读进度 → 看门狗 → 收口。
- *
- * 分工（§12 接口）：
- * ```
- * 业务模块  只给 workflow（谁主事、谁参与、每棒交什么、多久、推不推）与 ledger（记在谁名下、
- *           对象写什么、每步记什么、终态怎么写）——不许自己建群、催办、写第二条记录
- * 运行时    只做机制：房间怎么建、公告怎么设、谁被点、等到哪、卡了催谁、何时收口、何时推
- * ```
- *
- * 三条硬规矩：
- * 1. **一次只点一个人**：开场只 @ 主事人；后续每一棒由成员自己交接（平台不替他们排队）；
- * 2. **必收口**：等不到就按「平台再催一次 → 兜底催两轮 → 报卡在谁」收口，不许一直转；
- * 3. **一条主记录**：`workKey` 固定，`revision` 递增；**运行时不管推送**（推不推、推什么由业务在跑完后自己决定）。
- *
- * 平台不写产品记录：`record` 是业务给的写入口（产品侧写 `mi_work_log`），这里只把「这一次运行」
- * 和「这一版该写什么」交过去——运行时不知道也是不该知道表结构。
+ * 群任务运行时（2026-12-13）：建群→公告→点第一棒→读进度→看门狗→收口；业务给 workflow+ledger，运行时只做机制。
+ * R2：wakeNextStep 钩子/按棒换段；R3a：lateJoiners 建群拉齐（2026-12-26）。平台不写产品记录。
  */
 import type { HostRoomClient } from './dshHostRooms.ts'
 import {
-  isLateJoiner,
   isRealMessage,
   progressRowLogOf,
+  resolveLateJoinerMembers,
   speakerOfRow,
   stepActorKnown,
   noticeOf,
@@ -42,6 +28,7 @@ import {
 } from './dshGroupTaskMonitor.ts'
 import { applyGroupTaskDeliveries, beginGroupTaskDeliveries, endGroupTaskDeliveries, forgetGroupTaskDeliveries, noteGroupDelivery, type GroupTaskStepSubmission } from './dshGroupTaskSubmissions.ts'
 import { createRecordWithTokenRefresh } from './dshLateTokenRefresh.ts'
+import { wakeNextStepOf } from './dshGroupTaskWake.ts'
 /** 群名末尾的「本次时刻」（HH:MM:SS）：业务已带的，运行时不重复追加。 */
 const NAME_CLOCK_SUFFIX = /\s\d{2}:\d{2}:\d{2}$/u
 export type GroupTaskMember = Readonly<{ id: string; name: string }>
@@ -59,23 +46,16 @@ export type GroupTaskWorkflow = Readonly<{
   name: string
   /** 全部参与者（含步骤里出现的人）。 */
   members: readonly GroupTaskMember[]
-  /**
-   * **按步排队**（2026-12-13 用户拍板）：有序，允许同一个 actor 出现多步。
-   * 顺序由这张表决定，不由谁先说话决定；开场只点第一步的人。
-   */
+  /** 按步排队（有序，可同一 actor 多步）；开场只点第一步的人。 */
   steps?: readonly GroupTaskStepSpec[]
-  /**
-   * 步骤里的 actor 可以是**占位**（如「本单写手」）：真正谁开口才算这一棒，由业务这个钩子按进度解析。
-   * 返回 undefined＝还解析不出（保持占位，谁说话都不算这一棒）；返回 actor 即真名，**解析一次冻结**。
-   */
+  /** 占位 actor 由业务按进度解析：返回 undefined 保持占位，返回 actor 即真名（解析一次冻结）。 */
   resolveActor?: (spec: GroupTaskStepSpec, run: GroupTaskRun) => GroupTaskMember | undefined
   lateJoiners?: readonly string[] // 后加进群的人（建群只拉两只）：启动校验放过，收口话术写「没被拉进群」
+  /** R2：步骤交付被接受、cursor 推进到 stepIndex 后给下一棒的 seed（内容由业务定，平台只换段+发送）。 */
+  wakeNextStep?: (input: Readonly<{ stepIndex: number; run: GroupTaskRun }>) => Readonly<{ text: string; rulesRef?: string }> | undefined
   /** 交付首行标记 → 这一步：认到按标记落位，认不到回落 actor 顺序并记 `step-matched-by-order`。 */
   markerStepOf?: (data: string) => string | undefined
-  /**
-   * §9.35 业务可选：已有交付的这一步是否允许被新交付覆盖（例如成品步已有有效成品后，
-   * 只接受同棒执行者新的有效成品；交接话/空壳不覆盖）。返回 false＝保留旧步，只留历史。
-   */
+  /** §9.35 业务可选：已有交付是否允许被新交付覆盖；返回 false 保留旧步、只留历史。 */
   canReplaceStepOf?: (input: Readonly<{ spec: GroupTaskStepSpec; previous: GroupTaskStep; next: GroupTaskStep }>) => boolean
   lead?: GroupTaskMember // @deprecated 旧式输入（没给 steps 时按成员表转成每人一步）
   deliverables?: readonly string[] // 交付要求清单（不绑人）：只写交什么、什么样算交到
@@ -84,10 +64,7 @@ export type GroupTaskWorkflow = Readonly<{
   goal: string
   /** 每一步最多等多久（生产 60 秒；用例注入小值）。 */
   deadlineMs?: number
-  /**
-   * **通用**静默上限：这么久没有任何新发言就收口（机制，不是业务判断）。
-   * 默认 `GROUP_TASK_STALL_MS`（3 分钟）；业务自己的时限走 `settled.giveUp`，不进这里。
-   */
+  /** 通用静默上限（默认 GROUP_TASK_STALL_MS）；业务自己的时限走 `settled.giveUp`。 */
   stallMs?: number
   /**
    * 兜底上限（毫秒）：**唯一**按总时长收口的地方，默认 `GROUP_TASK_HARD_LIMIT_MS`（60 分钟）。
@@ -187,11 +164,7 @@ export type GroupTaskDeps = Readonly<{
 
 export const GROUP_TASK_DEADLINE_MS = 60_000
 const DEFAULT_POLL_MS = 1_500
-/**
- * 通用静默上限（3 分钟，用户 2026-12-14：「守护的时间是不是应该短一点？」）：
- * **没有新消息**这么久、也没人在写，才按机制收口（本层不催）。
- * 判死只看「多久没进展」，不看整单跑了多久（用户 2026-12-14：群里还在写，10 分钟到点报超时是错的）。
- */
+/** 通用静默上限 3 分钟：没有新消息、也没人在写才按机制收口；只判「多久没进展」。 */
 export const GROUP_TASK_STALL_MS = 3 * 60_000
 /** 兜底上限（60 分钟）：只有这一个用「总时长」收口，detail 必须写明是兜底上限。 */
 export const GROUP_TASK_HARD_LIMIT_MS = 60 * 60_000
@@ -229,6 +202,12 @@ export async function runGroupTask(input: Readonly<{
   const slots: (GroupTaskStep | undefined)[] = new Array<GroupTaskStep | undefined>(specs.length).fill(undefined)
   /** 当前等第几步；推进到 `specs.length` 即「步骤都交齐了」，交给业务判结算。 */
   let cursor = 0
+  /** 运行时自己发的下一棒 seed 文本：不当作任何一棒的消息/进展（R2）。 */
+  const seedTexts = new Set<string>()
+  let supervisorAdded = false
+  /** 最近一次已经叫过的下一棒序号（普通推进只叫一次；redo 显式叫目标步）。 */
+  let wokenCursor = 0
+  let wakeAtRef: ((target: number) => Promise<void>) | undefined
   // 显式提交（2026-12-14）：登记步骤表与光标只读钩子；工具据此拒乱序，运行时不维护第二份进度。
   beginGroupTaskDeliveries(workKey, specs, () => cursor)
   const compact = (): readonly GroupTaskStep[] => slots.filter((slot): slot is GroupTaskStep => slot !== undefined)
@@ -238,10 +217,12 @@ export async function runGroupTask(input: Readonly<{
   let redos = 0
   /** 每次重来回到的步号（业务按步数「标题退了几次」这类判断要用）。 */
   const redoSteps: number[] = []
-  const applyRedoOf = (target: number, reason?: string): void => {
+  const applyRedoOf = async (target: number, reason?: string): Promise<void> => {
     for (let index = target; index < specs.length; index += 1) slots[index] = undefined; forgetGroupTaskDeliveries(workKey, actors.specs.slice(target).map((spec) => stepNameOf(spec)))
     cursor = target; redos += 1; redoSteps.push(target); progressAtMs = now(); lastSettleReason = ''
     noteRunning(`回到这一步重来${reason === undefined ? '' : `：${reason}`}`)
+    wokenCursor = target
+    if (wakeAtRef !== undefined) await wakeAtRef(target)
   }
   /**
    * 兜底监看的现场（用户 2026-12-14「综合在一起判断」）：
@@ -298,6 +279,11 @@ export async function runGroupTask(input: Readonly<{
       return
     }
     const minutes = Math.max(1, Math.round((now() - progressAtMs) / 60_000))
+    if (!supervisorAdded && supervisor.ok && deps.rooms.addMembers !== undefined) {
+      supervisorAdded = true
+      const added = await deps.rooms.addMembers({ roomId, memberIds: supervisor.members.map((member) => member.id) })
+      if (!added.ok) deps.log?.('group-task-supervisor-add-failed', { workKey, reason: added.reason })
+    }
     const posted = await deps.rooms.postMessage({ sessionId: roomId, text: escalationMessageOf({ roomName, lastSpeaker, minutes }) })
     /**
      * **没发出去就不算升级**（2026-12-14 真机：账面写「已升级 3 次」、群里 0 条）。
@@ -382,6 +368,8 @@ export async function runGroupTask(input: Readonly<{
 
   const resolved = await resolveMemberIds(deps.rooms, members)
   if (!resolved.ok) return notStarted(resolved.detail)
+  const late = await resolveLateJoinerMembers(deps.rooms, workflow)
+  if (!late.ok) return notStarted(late.detail)
 
   // 步骤表为空/步骤里的人不在成员表：不建群不留痕直接说清。带 resolveActor 时占位不在成员表属正常。
   if (specs.length === 0) return notStarted('没有可执行的步骤（workflow.steps 为空）')
@@ -391,15 +379,12 @@ export async function runGroupTask(input: Readonly<{
 
   const cardIssue = taskCardIssueOf(workflow); if (cardIssue !== null) return notStarted(cardIssue)
 
-  /**
-   * 监工一起进群（用户 2026-12-14）：升级句是 `@主理人`，它不在群里就唤不醒。
-   * 它只当监工，不进成员表、不占交付、不算任何一棒；宿主名册里找不到就照常建群并留一行日志。
-   */
+  /** 监工只在升级时临时拉群（R3a：不再建群就进）；不算任何一棒。 */
   const supervisor = await resolveMemberIds(deps.rooms, [{ id: '', name: CHIEF_NAME }])
   if (!supervisor.ok) deps.log?.('group-task-supervisor-not-found', { workKey, detail: supervisor.detail })
   const roomMemberIds = [...new Set([
     ...resolved.members.map((member) => member.id),
-    ...(supervisor.ok ? supervisor.members.map((member) => member.id) : [])
+    ...late.members.map((member) => member.id),
   ])]
   const created = await deps.rooms.createRoom({ name: roomName, members: roomMemberIds })
   if (!created.ok) {
@@ -414,6 +399,23 @@ export async function runGroupTask(input: Readonly<{
     ...(withCursor && cursor < specs.length ? { cursor } : {}),
     stuckAt: null
   })
+
+  /** R2：给 `target` 这一棒换干净段并发 seed；失败只记日志，不丢步骤、不重试。 */
+  const wakeAt = async (target: number): Promise<void> => {
+    if (workflow.wakeNextStep === undefined || target >= actors.specs.length) return
+    const next = actors.specs[target]
+    if (next === undefined) return
+    const actor = next.actor
+    const nextBotId = resolved.members.find((member) => (actor.id !== '' && member.id === actor.id) || member.name === actor.name)?.id ?? ''
+    await wakeNextStepOf({ workflow, run: snapshotOf('进行中'), stepIndex: target, next, nextBotId, rooms: deps.rooms, seedTexts, ...(deps.log === undefined ? {} : { log: deps.log }) })
+  }
+  wakeAtRef = wakeAt
+  /** 普通推进：cursor 前进了才叫当前这一棒（第 0 棒开局不叫）。 */
+  const maybeWake = async (): Promise<void> => {
+    if (cursor <= wokenCursor) return
+    wokenCursor = cursor
+    await wakeAt(cursor)
+  }
 
   // 中间版本：开跑/群建好/谁交了/谁正在写/还没结算都走这一口，同一行原地演进。
   const noteRunning = (detail: string): void => {
@@ -483,6 +485,7 @@ export async function runGroupTask(input: Readonly<{
       })
       cursor = patch.cursor
       const submitted = patch.applied
+      await maybeWake()
       speakingNow = speakingNamesOf(progress.value.flatMap((entry) => entry.speaking), memberById, order)
       if (speakingNow.length > 0) {
         const speakingKey = speakingNow.join('|')
@@ -497,6 +500,7 @@ export async function runGroupTask(input: Readonly<{
       const observedAt = now()
       let fresh = 0
       for (const row of said) {
+        if (seedTexts.has(textOf(row).trim())) continue
         const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
         const speaker = speakerOf(row)
         const progressRow = progressRowLogOf(row, speaker) // 同一行只打一次（见 progressRowLogOf）
@@ -556,6 +560,7 @@ export async function runGroupTask(input: Readonly<{
         slots[target] = noteGroupDelivery(workKey, { step: nextStep })
         lastSeenAt = observedAt
         cursor = advanceOf(actors.specs, cursor, slots)
+        await maybeWake()
         // 第 ⓪ 步一交就当场定写手（占位不匹配任何人）：同一批消息里的写手那一棒也能立刻认出来。
         if (cursor > 0) actors.resolve(snapshotOf('进行中'))
         fresh += 1
@@ -585,7 +590,7 @@ export async function runGroupTask(input: Readonly<{
       const settlement = settlementOf(ledger, snapshot)
       // 业务让「回第 N 步重来」：清空那步及之后、把光标拨回去（复核不过 / 审稿打回都走这条）。
       if (settlement.redo !== undefined && settlement.redo >= 0 && settlement.redo < specs.length) {
-        applyRedoOf(settlement.redo, settlement.reason)
+        await applyRedoOf(settlement.redo, settlement.reason)
         continue
       }
       /**
@@ -638,7 +643,7 @@ export async function runGroupTask(input: Readonly<{
     const verdict = settlementOf(ledger, snapshotOf('进行中'))
     // §9.23 redo 在等待轮询里就要及时生效（缺项/审卡不过不必等下一棒交稿才退回）。
     if (verdict.redo !== undefined && verdict.redo >= 0 && verdict.redo < cursor) {
-      applyRedoOf(verdict.redo, verdict.reason)
+      await applyRedoOf(verdict.redo, verdict.reason)
       continue
     }
     // 静默到阈值**不再在运行时收口**（用户 2026-12-14）：进 stalled → 进群唤醒主理人；只有兜底上限才判失败。
@@ -649,7 +654,6 @@ export async function runGroupTask(input: Readonly<{
       ...(verdict.giveUp === true && verdict.reason !== undefined ? { giveUpReason: verdict.reason } : {})
     })
     if (decision.kind === 'close') {
-      if (isLateJoiner(workflow, who)) return await complete({ ok: false, detail: `${who} 没被拉进群（初判后应由${CHIEF_NAME}把它加进来）`, roomId, stuckAt: { who, step: stepCn }, msFrom: started })
       return await complete({ ok: false, detail: decision.detail, roomId, stuckAt: { who: who === '' ? '收尾' : who, step: stepCn }, msFrom: started })
     }
     // 没人开口时也照样按事实更新监看：到阈值就进群唤醒主理人（它去看上下文决定催谁）。
@@ -658,9 +662,6 @@ export async function runGroupTask(input: Readonly<{
      * 唯一例外：等的人**根本不在群里**（后加进群的那位，初判后应由主理人拉进来）。
      * 平台 @ 他也唤不醒、等下去没有意义：升级已发（上面 pumpMonitor），这里按事实收口并写清原因。
      */
-    if (quietMs >= stallLimitMs && isLateJoiner(workflow, who)) {
-      return await complete({ ok: false, detail: `${who} 没被拉进群（初判后应由${CHIEF_NAME}把它加进来）`, roomId, stuckAt: { who, step: stepCn }, msFrom: started })
-    }
     // 兜底上限：静默到阈值先升级（上面 pumpMonitor 已进群唤醒主理人），只有总时长到上限才收口，且写明是兜底。
     if (now() - started >= hardLimitMs) {
       const quietDetail = waitingDecisionOf({ who, step: stepCn, quietMs, stallMs: stallLimitMs, speaking: false })
@@ -668,9 +669,7 @@ export async function runGroupTask(input: Readonly<{
         ? quietDetail.detail
         : `静默 ${String(Math.max(1, Math.round(quietMs / 60_000)))} 分钟没人接着交`
       const cap = `已经到了兜底上限 ${String(Math.round(hardLimitMs / 60_000))} 分钟`
-      const detail = isLateJoiner(workflow, who)
-        ? `${who} 没被拉进群（初判后应由${CHIEF_NAME}把它加进来）；${cap}`
-        : `${quietReason}；${cap}`
+      const detail = `${quietReason}；${cap}`
       return await complete({ ok: false, detail, roomId, stuckAt: { who: who === '' ? '收尾' : who, step: stepCn }, msFrom: started })
     }
     continue
