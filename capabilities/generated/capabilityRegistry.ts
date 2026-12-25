@@ -1795,8 +1795,8 @@ export const capabilityRegistry = [
             "anchor": "lastComplete"
           },
           "handler": {
-            "module": "./candidates/candidateSourceSyncJob.ts",
-            "export": "handleCandidateSourceSyncJob"
+            "module": "./candidates/candidateSourceSyncStreamJob.ts",
+            "export": "handleCandidateSourceSyncStreamJob"
           },
           "timeoutMs": 60000
         },

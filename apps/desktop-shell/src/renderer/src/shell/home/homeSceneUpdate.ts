@@ -13,7 +13,7 @@ export type TerminalPatch =
 
 function sameTerminalLine(left: SceneTerminalLine, right: SceneTerminalLine | undefined): boolean {
   if (right === undefined) return false
-  if (left.text !== right.text || left.roleColor !== right.roleColor || (left.routine === true) !== (right.routine === true)) return false
+  if (left.text !== right.text || left.time !== right.time || left.roleColor !== right.roleColor || (left.routine === true) !== (right.routine === true)) return false
   if ((left.parts === undefined) !== (right.parts === undefined)) return false
   if (left.parts === undefined || right.parts === undefined) return true
   return left.parts.length === right.parts.length && left.parts.every((part, index) => {

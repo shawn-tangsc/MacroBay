@@ -98,7 +98,7 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
       title: Object.freeze({ 'zh-CN': '候选来源同步', 'en-US': 'Candidate source sync' }),
       audience: 'internal' as const,
       trigger: Object.freeze({ kind: 'interval' as const, intervalMs: CANDIDATE_SOURCE_SYNC_INTERVAL_MS, anchor: 'lastComplete' as const }),
-      handler: Object.freeze({ module: './candidates/candidateSourceSyncJob.ts', export: 'handleCandidateSourceSyncJob' }),
+      handler: Object.freeze({ module: './candidates/candidateSourceSyncStreamJob.ts', export: 'handleCandidateSourceSyncStreamJob' }),
       timeoutMs: 60_000
     }),
     Object.freeze({

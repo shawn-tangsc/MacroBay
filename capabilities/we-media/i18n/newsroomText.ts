@@ -46,6 +46,35 @@ export const newsroomText = {
       snake: '巳蛇', cang: '苍鳞', mo: '墨鳞',
       bai: '白鳞', qing: '青鳞', jin: '金鳞', yin: '银鳞', daotong: '小道童一卦'
     },
+    stream: {
+      sep: ' · ',
+      colon: '：',
+      line: '{title}{colon}{result}',
+      action: {
+        gate: '初评', score: '补评分', recheck: '重评', start: '起单', publish: '发布',
+        timeliness: '时效复评', expiry: '到期移出', sync: '候选同步', sweep: '空稿对账',
+        revise: '改稿', outcome: '生成结果'
+      },
+      step: {
+        initial: '初判', material: '素材单', topic: '三候选', viewpoint: '选观点', kickoff: '开工卡',
+        outline: '逻辑大纲', reviewCard: '审卡与大纲', draft: '正文', reviewDraft: '审正文',
+        title: '标题', reviewTitle: '审标题'
+      },
+      result: {
+        gateAccept: '{title} 可写 {score} 分', gateReject: '{title} 不写', gateFailed: '{title} 判定未成',
+        scoreBatch: '{n} 条已交分', recheck: '{title} 内容变化，重新初评',
+        startByScore: '按分', startByUser: '右键', startByChannel: '频道',
+        start: '{title}（{source}）',
+        published: '{title} 已发出', unconfirmed: '{title} 发出未确认',
+        publishFailed: '{title} 没发出去：通道没发出去', publishNoChannel: '{title} 没发出去：没有启用的通道',
+        stepDone: '已交', can: '能', cannot: '不能', pass: '过', reject: '不过', unclear: '未写清',
+        timelinessExpire: '移出 {title}', timelinessKeep: '保留 {n} 条',
+        expiry: '{n} 条', sync: '新增 {n} 条、更新 {m} 条', sweep: '清出 {n} 条',
+        reviseNew: '{title} 新版已出', revisePublished: '{title} 已发出',
+        reviseFailed: '{title} 没发出去：{reason}',
+        outcomeSucceeded: '{title} 成功', outcomeFailed: '{title} 失败', outcomeRefused: '{title} 驳回'
+      }
+    },
     worklog: {
       title: '最近工作记录',
       loading: '正在读取工作记录…',
@@ -294,6 +323,36 @@ export const newsroomText = {
     role: {
       snake: 'Snake', cang: 'Canglin', mo: 'Molin',
       bai: 'Bailin', qing: 'Qinglin', jin: 'Jinlin', yin: 'Yinlin', daotong: 'Daotong Yigua'
+    },
+    stream: {
+      sep: ' · ',
+      colon: ': ',
+      line: '{title}{colon}{result}',
+      action: {
+        gate: 'Initial review', score: 'Backfill score', recheck: 'Re-review', start: 'Start order',
+        publish: 'Publish', timeliness: 'Timeliness review', expiry: 'Expiry sweep',
+        sync: 'Candidate sync', sweep: 'Empty draft sweep', revise: 'Revision', outcome: 'Generation result'
+      },
+      step: {
+        initial: 'Initial judgement', material: 'Material sheet', topic: 'Three candidates',
+        viewpoint: 'Pick angle', kickoff: 'Kickoff card', outline: 'Outline',
+        reviewCard: 'Review card & outline', draft: 'Draft', reviewDraft: 'Review draft',
+        title: 'Title', reviewTitle: 'Review title'
+      },
+      result: {
+        gateAccept: '{title} writable {score} pts', gateReject: '{title} not writing', gateFailed: '{title} judgement failed',
+        scoreBatch: '{n} scored', recheck: '{title} content changed, re-reviewing',
+        startByScore: 'by score', startByUser: 'right-click', startByChannel: 'channel',
+        start: '{title} ({source})',
+        published: '{title} published', unconfirmed: '{title} sent (unconfirmed)',
+        publishFailed: '{title} not sent: channel delivery failed', publishNoChannel: '{title} not sent: no enabled channel',
+        stepDone: 'submitted', can: 'can', cannot: 'cannot', pass: 'pass', reject: 'reject', unclear: 'unclear',
+        timelinessExpire: 'removed {title}', timelinessKeep: '{n} kept',
+        expiry: '{n}', sync: '{n} added, {m} updated', sweep: '{n} removed',
+        reviseNew: '{title} new version ready', revisePublished: '{title} published',
+        reviseFailed: '{title} not sent: {reason}',
+        outcomeSucceeded: '{title} succeeded', outcomeFailed: '{title} failed', outcomeRefused: '{title} refused'
+      }
     },
     worklog: {
       title: 'Recent work log',

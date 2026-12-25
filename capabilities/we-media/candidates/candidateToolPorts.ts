@@ -15,6 +15,10 @@ import type { AutoPickCandidate, AutoPickSelection } from '../store/candidateAut
 import type { ScoreBatchResult } from '../store/candidateBackfill'
 import type { TimelinessBatchResult } from '../store/candidateTimeliness'
 import type { ActiveBloggerCandidateRef } from '../store/candidateWithdraw'
+import { scoreTotalOf, validateScoreDims } from '../store/candidateScore'
+import {
+  SNAKE_STREAM_ACTOR, appendWeMediaStreamLine, shortTitleOf, streamDashOf
+} from './streamLines'
 
 /** 候选工具（S3）用到的唯一写口/读口；由 `wirePostBoard` 在打开帖子库后接线。 */
 export type CandidateToolPort = Readonly<{
@@ -72,12 +76,40 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
     enrichCandidate: (input) => {
       const result = port.enrichCandidate(input)
       if (result.ok && result.requeued === true) requestCandidateGate()
+      if (result.ok && result.updated) {
+        appendWeMediaStreamLine({
+          actorKey: SNAKE_STREAM_ACTOR, actionKey: 'recheck', resultKey: 'recheck',
+          resultParams: { title: shortTitleOf(input.title ?? input.text) }
+        })
+      }
       return result
     },
     decideCandidate: (input) => {
       const result = port.decideCandidate(input)
       // 入池只进池：不自动挑选/叫醒/生成（生成必须用户手动触发）。
-      if (result.ok) requestCandidateGate()
+      if (result.ok) {
+        requestCandidateGate()
+        const detail = port.candidateDetail(input.candidateId)
+        const title = shortTitleOf(detail?.title ?? detail?.text)
+        if (input.outcome === 'accept') {
+          const validated = validateScoreDims(input.score)
+          const score = detail?.score?.total ?? (validated.ok ? scoreTotalOf(validated.dims) : undefined)
+          appendWeMediaStreamLine({
+            actorKey: SNAKE_STREAM_ACTOR, actionKey: 'gate', resultKey: 'gateAccept',
+            resultParams: { title, score: score ?? streamDashOf() }
+          })
+        } else if (input.outcome === 'reject') {
+          appendWeMediaStreamLine({
+            actorKey: SNAKE_STREAM_ACTOR, actionKey: 'gate', resultKey: 'gateReject',
+            resultParams: { title }
+          })
+        } else if (input.outcome === 'failed') {
+          appendWeMediaStreamLine({
+            actorKey: SNAKE_STREAM_ACTOR, actionKey: 'gate', resultKey: 'gateFailed',
+            resultParams: { title }
+          })
+        }
+      }
       return result
     },
     retryCandidate: (input) => {
@@ -91,10 +123,41 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
     pickCandidateDirect: (input) => port.pickCandidateDirect(input),
     selectAutoPickCandidates: (context) => port.selectAutoPickCandidates(context),
     autoPickSelection: (context) => port.autoPickSelection(context),
-    scoreCandidatesByBatch: (input) => port.scoreCandidatesByBatch(input),
+    scoreCandidatesByBatch: (input) => {
+      const result = port.scoreCandidatesByBatch(input)
+      if (result.ok) {
+        appendWeMediaStreamLine({
+          actorKey: SNAKE_STREAM_ACTOR, actionKey: 'score', resultKey: 'scoreBatch',
+          resultParams: { n: result.scored }
+        })
+      }
+      return result
+    },
     reviewCandidatesByBatch: (input) => {
       const result = port.reviewCandidatesByBatch(input)
       if (result.ok) {
+        const verdicts = Array.isArray(input.verdicts) ? input.verdicts : []
+        let kept = 0
+        for (const entry of verdicts) {
+          if (entry === null || typeof entry !== 'object') continue
+          const record = entry as Record<string, unknown>
+          const candidateId = typeof record.candidateId === 'string' ? record.candidateId : undefined
+          if (record.action === 'expire' && candidateId !== undefined) {
+            const detail = port.candidateDetail(candidateId)
+            appendWeMediaStreamLine({
+              actorKey: SNAKE_STREAM_ACTOR, actionKey: 'timeliness', resultKey: 'timelinessExpire',
+              resultParams: { title: shortTitleOf(detail?.title ?? detail?.text) }
+            })
+          } else if (record.action === 'keep') {
+            kept += 1
+          }
+        }
+        if (kept > 0) {
+          appendWeMediaStreamLine({
+            actorKey: SNAKE_STREAM_ACTOR, actionKey: 'timeliness', resultKey: 'timelinessKeep',
+            resultParams: { n: kept }
+          })
+        }
         const jobPort = currentCandidateJobPort()
         if (jobPort !== undefined) syncCandidateTimelinessSchedule(jobPort.hasPendingTimelinessCandidates())
       }

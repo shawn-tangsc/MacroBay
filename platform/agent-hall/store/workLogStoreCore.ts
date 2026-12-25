@@ -131,7 +131,7 @@ export function createWorkLogStoreCore(database: DatabaseSync, options: WorkLogS
       // 机械层写入（AI 任务 / 频道应答）同样要叫醒读方并补流水，否则首页/殿只能手动刷新。
       if (!database.isTransaction) emitNow(seq)
       else scheduleAfterCommit(seq)
-      queueStreamLine(seq, hallStreamLineInputOfRuntime(input))
+      if (input.streamLine !== false) queueStreamLine(seq, hallStreamLineInputOfRuntime(input))
       return seq
     },
     hasRowAt: (workKey, occurredAt) =>
@@ -211,12 +211,14 @@ export function createWorkLogStoreCore(database: DatabaseSync, options: WorkLogS
     // 提交之后才叫醒（同事务的调用方由微任务兜住，见 `scheduleAfterCommit`）。
     if (appended.ownTransaction) emitNow(appended.seq)
     else scheduleAfterCommit(appended.seq)
-    queueStreamLine(appended.seq, {
-      actorKey: entry.actorKey,
-      titleKey: entry.titleKey,
-      ...(appended.titleParams === undefined ? {} : { titleParams: appended.titleParams }),
-      status: entry.status
-    })
+    if (entry.streamLine !== false) {
+      queueStreamLine(appended.seq, {
+        actorKey: entry.actorKey,
+        titleKey: entry.titleKey,
+        ...(appended.titleParams === undefined ? {} : { titleParams: appended.titleParams }),
+        status: entry.status
+      })
+    }
     return appendedEntry(entry, {
       seq: appended.seq,
       id: appended.id,

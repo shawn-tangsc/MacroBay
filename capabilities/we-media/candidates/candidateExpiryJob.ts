@@ -2,6 +2,7 @@ import type { JobContext } from '@platform/jobs'
 
 import { CANDIDATE_GATE_TIMEOUT_MS } from '../contracts/candidateJobIds'
 import { currentCandidateJobPort, type CandidateJobPort } from './candidateJobPorts'
+import { SNAKE_STREAM_ACTOR, appendWeMediaStreamLine } from './streamLines'
 
 type JobLog = Pick<JobContext, 'log'>
 
@@ -32,6 +33,12 @@ export async function runCandidateExpiryJob(context: JobLog, deps: Readonly<{ po
     }
   }
   if (expired > 0 || timedOut > 0) {
+    if (expired > 0) {
+      appendWeMediaStreamLine({
+        actorKey: SNAKE_STREAM_ACTOR, actionKey: 'expiry', resultKey: 'expiry',
+        resultParams: { n: expired }, routine: true
+      })
+    }
     await context.log({
       level: 'info',
       message: 'candidate expiry: swept',

@@ -240,7 +240,7 @@ export const capabilityJobs = [
     "timeoutMs": 60000,
     "capabilityId": "we-media"
 ,
-    loadHandler: () => import("@capabilities/we-media/candidates/candidateSourceSyncJob").then((module) => module.handleCandidateSourceSyncJob)
+    loadHandler: () => import("@capabilities/we-media/candidates/candidateSourceSyncStreamJob").then((module) => module.handleCandidateSourceSyncStreamJob)
   },
   {
     "id": "we-media.candidate-score",

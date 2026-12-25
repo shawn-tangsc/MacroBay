@@ -93,6 +93,8 @@ export interface HomeTerminalPart {
 
 export interface HomeTerminalLine {
   text: LocalizedText
+  /** §9.18 行发生时刻（已按读者时区格式化；当天 HH:mm:ss、非当天 MM-DD HH:mm）；不是渲染时刻。 */
+  time?: string
   /** 标题段角色身份色名（14 色之一）；未知/缺失＝整行中性。 */
   roleColor?: string
   /** 定时采集行整行例行灰。 */

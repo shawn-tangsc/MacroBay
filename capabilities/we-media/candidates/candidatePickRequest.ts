@@ -113,6 +113,7 @@ export function createCandidatePickRequest(
         }
         if (!picked.ok) continue
         const started = await startCandidateOrder({
+          trigger: 'score',
           port,
           candidates: [picked.candidate],
           rollback: () => { port.rollbackPick({ candidateIds: [picked.candidate.id] }) },

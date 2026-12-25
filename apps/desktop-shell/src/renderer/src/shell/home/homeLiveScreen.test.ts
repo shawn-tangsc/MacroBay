@@ -310,8 +310,8 @@ describe('首页真实数据构建', () => {
     expect(screen.usage.title).toBe('今日用量 —')
     expect(screen.usage.meta).toContain('1 个角色在干活')
     expect(screen.terminalIntro).toEqual([
-      { text: 'line-1', roleColor: 'sky' },
-      { text: 'line-2', routine: true }
+      { text: 'line-1', time: '12-17 10:00', roleColor: 'sky' },
+      { text: 'line-2', time: '12-17 10:00', routine: true }
     ])
     const noDuty = buildHomeLiveScreen({
       language: 'zh-CN',
@@ -416,7 +416,7 @@ describe('首页真实数据构建', () => {
     expect(screen.flows).toEqual([])
     expect(screen.terminalIntro).toEqual([])
     expect(screen.title).toBe('Zodiac Hall')
-    expect(screen.terminalTitle).toBe('zsh · ~/zodiac-bus · live')
+    expect(screen.terminalTitle).toBe('zsh · ~/zodiac-bus · last 24 hours')
   })
 
   it('座位超过 14：构建器显式截断到 14 并记诊断（第 15 个不静默丢）', () => {
@@ -478,10 +478,10 @@ describe('首页真实模式终端行：角色色/采集/分段原样带出', ()
     })
     expect(screen.terminalIntro).toEqual([
       {
-        text: '申猴 · 定时采集 · 失败 · 原因', routine: true,
+        text: '申猴 · 定时采集 · 失败 · 原因', time: '12-17 10:00', routine: true,
         parts: [{ kind: 'result', text: '申猴 · 定时采集 · ' }, { kind: 'failure', text: '失败' }, { kind: 'result', text: ' · 原因' }]
       },
-      { text: '巳蛇 · 写帖', roleColor: 'green', parts: [{ kind: 'title', text: '巳蛇 · 写帖' }] }
+      { text: '巳蛇 · 写帖', time: '12-17 10:00', roleColor: 'green', parts: [{ kind: 'title', text: '巳蛇 · 写帖' }] }
     ])
   })
 })

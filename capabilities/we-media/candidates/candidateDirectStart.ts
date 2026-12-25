@@ -22,6 +22,7 @@ export function createCandidateDirectStart(): (candidateId: string) => Promise<P
       return Object.freeze({ ok: false, code: picked.reason })
     }
     const started = await startCandidateOrder({
+      trigger: 'user',
       port,
       candidates: [picked.candidate],
       rollback: () => { port.rollbackPick({ candidateIds: [picked.candidate.id] }) },

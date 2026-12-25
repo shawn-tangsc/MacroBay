@@ -79,6 +79,7 @@ export function setRevisionWakeState(
     revision: latest.revision + 1,
     actorKey: latest.actorKey,
     eventKind: latest.eventKind,
+      streamLine: false,
     status: latest.status,
     occurredAt: latest.occurredAt,
     recordedAt: new Date().toISOString(),

@@ -49,6 +49,7 @@ export function appendRunVersion(input: Readonly<{
       revision: input.revision,
       actorKey: input.actorKey,
       eventKind: WORK_LOG_UNIFIED_EVENT_KIND,
+      streamLine: false,
       status: unifiedWriteStatusOf(input.status),
       occurredAt: at,
       recordedAt: at,

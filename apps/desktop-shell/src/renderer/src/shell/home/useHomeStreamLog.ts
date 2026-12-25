@@ -3,6 +3,8 @@
  *
  * 行按 seq 升序（旧→新）；实时新行追加在尾部，向上翻页只在读者滚到顶时取更早一页。
  * 读失败与确实为空分开：失败保留 error 状态，空只由读口返回空数组表示。
+ * 并发：所有提交都合并到最新 stateRef.current，并用加载代数丢弃过期响应；loadOlder 失败进入
+ * 错误态（保留已读行）并可重试，不用旧数据覆盖 loading/error。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -16,6 +18,8 @@ export type HomeStreamLogState = Readonly<{
   hasMoreBefore: boolean
   loadingOlder: boolean
   reason?: string
+  /** 失败的是向上取更早一页（重试只重取这一页）；首屏失败时缺省。 */
+  failedPage?: 'older'
 }>
 
 export type HomeStreamLogPorts = Pick<AgentHallLivePorts, 'stream' | 'streamPage' | 'subscribeStream'>
@@ -27,6 +31,10 @@ const EMPTY_PAGE: HallStreamPage = Object.freeze({
   hasMoreBefore: false,
   hasMoreAfter: false
 })
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : 'load failed'
+}
 
 function mergeStreamLines(
   left: readonly HallLine[],
@@ -60,6 +68,8 @@ async function readStreamPage(
 export function useHomeStreamLog(input: Readonly<{
   ports: HomeStreamLogPorts
   active: boolean
+  /** §9.18 服务端按 actorKey 集合过滤（角色卡/lead 含小弟）；undefined＝全部。 */
+  actorKeys?: readonly string[]
 }>): Readonly<{
   state: HomeStreamLogState
   loadInitial: () => Promise<void>
@@ -67,6 +77,15 @@ export function useHomeStreamLog(input: Readonly<{
   retry: () => void
 }> {
   const { ports, active } = input
+  const actorKeysRef = useRef<readonly string[] | undefined>(input.actorKeys)
+  actorKeysRef.current = input.actorKeys
+  const actorKeysKey = input.actorKeys === undefined ? '' : [...input.actorKeys].sort().join(',')
+  const lastActorKeysKeyRef = useRef(actorKeysKey)
+  const withActor = useCallback((query?: HallStreamQuery): HallStreamQuery | undefined => {
+    const actorKeys = actorKeysRef.current
+    if (actorKeys === undefined) return query
+    return { ...(query ?? {}), actorKeys }
+  }, [])
   const [state, setState] = useState<HomeStreamLogState>({
     status: 'loading', lines: [], hasMoreBefore: false, loadingOlder: false
   })
@@ -75,6 +94,8 @@ export function useHomeStreamLog(input: Readonly<{
   const hasMoreBeforeRef = useRef(false)
   const activeRef = useRef(active)
   const mountedRef = useRef(true)
+  /** 每次 loadInitial 递增：旧首屏/旧翻页响应回来时若代数已变就丢弃，不覆盖新的 loading/error。 */
+  const loadGenerationRef = useRef(0)
 
   const commit = useCallback((next: HomeStreamLogState): void => {
     stateRef.current = next
@@ -88,11 +109,63 @@ export function useHomeStreamLog(input: Readonly<{
     }
   }, [])
 
+  /** 实时事件/页签切回：只收集更新行，提交时合并到最新 stateRef.current.lines，不丢并发翻到的更早页。 */
+  const pullNewer = useCallback(async (): Promise<void> => {
+    const start = stateRef.current
+    if (start.status !== 'ready') return
+    const generation = loadGenerationRef.current
+    try {
+      if (ports.streamPage === undefined) {
+        const lines = await ports.stream()
+        if (!mountedRef.current || generation !== loadGenerationRef.current) return
+        const latest = stateRef.current
+        if (latest.status !== 'ready') return
+        commit({ ...latest, status: 'ready', lines: mergeStreamLines(latest.lines, lines), reason: undefined })
+        return
+      }
+      let incoming: readonly HallLine[] = []
+      const newest = start.lines.at(-1)?.seq
+      if (newest === undefined) {
+        const page = await ports.streamPage(withActor())
+        if (!mountedRef.current || generation !== loadGenerationRef.current) return
+        const latest = stateRef.current
+        if (latest.status !== 'ready') return
+        olderCursorRef.current = page.nextBeforeSeq
+        hasMoreBeforeRef.current = page.hasMoreBefore && page.nextBeforeSeq !== null
+        commit({
+          ...latest,
+          status: 'ready',
+          lines: mergeStreamLines(latest.lines, page.lines),
+          hasMoreBefore: hasMoreBeforeRef.current,
+          reason: undefined
+        })
+        return
+      }
+      let cursor = newest
+      for (let round = 0; round < 100; round += 1) {
+        const page = await ports.streamPage(withActor({ afterSeq: cursor }))
+        if (!mountedRef.current || generation !== loadGenerationRef.current) return
+        if (page.lines.length === 0) break
+        incoming = mergeStreamLines(incoming, page.lines)
+        if (!page.hasMoreAfter || page.nextAfterSeq === null) break
+        cursor = page.nextAfterSeq
+      }
+      if (incoming.length === 0) return
+      const latest = stateRef.current
+      if (latest.status !== 'ready') return
+      commit({ ...latest, status: 'ready', lines: mergeStreamLines(latest.lines, incoming), reason: undefined })
+    } catch {
+      // 增量读失败保留已读行；不把读失败伪装成空。
+    }
+  }, [commit, ports, withActor])
+
   const loadInitial = useCallback(async (): Promise<void> => {
+    const generation = loadGenerationRef.current + 1
+    loadGenerationRef.current = generation
     commit({ status: 'loading', lines: [], hasMoreBefore: false, loadingOlder: false })
     try {
-      const page = await readStreamPage(ports)
-      if (!mountedRef.current) return
+      const page = await readStreamPage(ports, withActor())
+      if (!mountedRef.current || generation !== loadGenerationRef.current) return
       olderCursorRef.current = page.nextBeforeSeq
       hasMoreBeforeRef.current = page.hasMoreBefore && page.nextBeforeSeq !== null
       commit({
@@ -101,8 +174,10 @@ export function useHomeStreamLog(input: Readonly<{
         hasMoreBefore: hasMoreBeforeRef.current,
         loadingOlder: false
       })
+      // 首屏读完到订阅生效之间可能已有新行：补一次增量拉取（只补更新行，不覆盖后续翻页）。
+      void pullNewer()
     } catch (error) {
-      if (!mountedRef.current) return
+      if (!mountedRef.current || generation !== loadGenerationRef.current) return
       olderCursorRef.current = null
       hasMoreBeforeRef.current = false
       commit({
@@ -110,24 +185,24 @@ export function useHomeStreamLog(input: Readonly<{
         lines: [],
         hasMoreBefore: false,
         loadingOlder: false,
-        reason: error instanceof Error ? error.message : 'load failed'
+        reason: errorText(error)
       })
     }
-  }, [commit, ports])
+  }, [commit, ports, withActor, pullNewer])
 
-  const retry = useCallback((): void => {
-    void loadInitial()
-  }, [loadInitial])
-
-  const loadOlder = useCallback((): void => {
-    const current = stateRef.current
-    const cursor = olderCursorRef.current
-    if (current.status !== 'ready' || current.loadingOlder || !hasMoreBeforeRef.current || cursor === null) return
-    commit({ ...current, loadingOlder: true })
+  const fetchOlder = useCallback((cursor: number): void => {
+    const generation = loadGenerationRef.current
+    commit({
+      ...stateRef.current,
+      status: 'ready',
+      loadingOlder: true,
+      reason: undefined,
+      failedPage: undefined
+    })
     void (async () => {
       try {
-        const page = await readStreamPage(ports, { beforeSeq: cursor })
-        if (!mountedRef.current) return
+        const page = await readStreamPage(ports, withActor({ beforeSeq: cursor }))
+        if (!mountedRef.current || generation !== loadGenerationRef.current) return
         const latest = stateRef.current
         olderCursorRef.current = page.nextBeforeSeq
         hasMoreBeforeRef.current = page.hasMoreBefore && page.nextBeforeSeq !== null
@@ -136,56 +211,46 @@ export function useHomeStreamLog(input: Readonly<{
           status: 'ready',
           lines: mergeStreamLines(page.lines, latest.lines),
           hasMoreBefore: hasMoreBeforeRef.current,
-          loadingOlder: false
+          loadingOlder: false,
+          reason: undefined,
+          failedPage: undefined
         })
-      } catch {
-        if (!mountedRef.current) return
-        commit({ ...stateRef.current, loadingOlder: false })
-      }
-    })()
-  }, [commit, ports])
-
-  /** 实时事件/页签切回：按已加载的最大 seq 取更新行，最多把这一批增量页取完；不重不漏。 */
-  const pullNewer = useCallback(async (): Promise<void> => {
-    const current = stateRef.current
-    if (current.status !== 'ready') return
-    try {
-      if (ports.streamPage === undefined) {
-        const lines = await ports.stream()
-        if (!mountedRef.current) return
-        commit({ ...stateRef.current, status: 'ready', lines, reason: undefined })
-        return
-      }
-      const newest = current.lines.at(-1)?.seq
-      if (newest === undefined) {
-        const page = await ports.streamPage()
-        if (!mountedRef.current) return
-        olderCursorRef.current = page.nextBeforeSeq
-        hasMoreBeforeRef.current = page.hasMoreBefore && page.nextBeforeSeq !== null
+      } catch (error) {
+        if (!mountedRef.current || generation !== loadGenerationRef.current) return
         commit({
           ...stateRef.current,
-          status: 'ready',
-          lines: page.lines,
-          hasMoreBefore: hasMoreBeforeRef.current,
-          reason: undefined
+          status: 'error',
+          loadingOlder: false,
+          reason: errorText(error),
+          failedPage: 'older'
         })
-        return
       }
-      let merged = current.lines
-      let cursor = newest
-      for (let round = 0; round < 100; round += 1) {
-        const page = await ports.streamPage({ afterSeq: cursor })
-        if (!mountedRef.current) return
-        if (page.lines.length === 0) break
-        merged = mergeStreamLines(merged, page.lines)
-        if (!page.hasMoreAfter || page.nextAfterSeq === null) break
-        cursor = page.nextAfterSeq
-      }
-      commit({ ...stateRef.current, status: 'ready', lines: merged, reason: undefined })
-    } catch {
-      // 增量读失败保留已读行；不把读失败伪装成空。
+    })()
+  }, [commit, ports, withActor])
+
+  const loadOlder = useCallback((): void => {
+    const current = stateRef.current
+    const cursor = olderCursorRef.current
+    if (current.status !== 'ready' || current.loadingOlder || !hasMoreBeforeRef.current || cursor === null) return
+    fetchOlder(cursor)
+  }, [fetchOlder])
+
+  const retry = useCallback((): void => {
+    const current = stateRef.current
+    const cursor = olderCursorRef.current
+    if (current.failedPage === 'older' && cursor !== null) {
+      fetchOlder(cursor)
+      return
     }
-  }, [commit, ports])
+    void loadInitial()
+  }, [fetchOlder, loadInitial])
+
+  // §9.18 角色切换：清掉旧角色游标并按新 actorKeys 重读第一页（不沿用上一角色的分页边界）。
+  useEffect(() => {
+    if (lastActorKeysKeyRef.current === actorKeysKey) return
+    lastActorKeysKeyRef.current = actorKeysKey
+    void loadInitial()
+  }, [actorKeysKey, loadInitial])
 
   useEffect(() => {
     const unsubscribe = ports.subscribeStream(() => {

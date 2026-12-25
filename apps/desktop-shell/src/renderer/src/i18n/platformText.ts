@@ -53,6 +53,8 @@ export type PlatformText = {
       rolesCount: string
       /** 「共 N 条」里的计数后缀，参数是条数。 */
       taskCount: string
+      /** 日期分组标题后的当日 token 合计（`· {value} tok`）。 */
+      dayTokens: string
       /** 翻更早（真实模式记录列表）。 */
       loadEarlier: string
       /** 真实模式空态：名册 0 席 / 记录 0 条。 */
@@ -1776,6 +1778,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         usage: '今日用量',
         rolesCount: '· {count}',
         taskCount: '{count} 条',
+        dayTokens: '· {value} tok',
         loadEarlier: '加载更早的记录',
         rolesEmpty: '还没有角色',
         tasksEmpty: '还没有工作记录',
@@ -1813,8 +1816,8 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         sent: 'SENT',
         kept: 'KEPT',
         channel: 'CHANNEL',
-        title: 'zsh · ~/zodiac-bus · live',
-        empty: '本次运行还没有动作'
+        title: 'zsh · ~/zodiac-bus · 最近 24 小时',
+        empty: '最近 24 小时还没有动作'
       },
       placeholder: '—'
     },
@@ -3299,6 +3302,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         usage: 'Usage today',
         rolesCount: '· {count}',
         taskCount: '{count}',
+        dayTokens: '· {value} tok',
         loadEarlier: 'Load earlier records',
         rolesEmpty: 'No roles yet',
         tasksEmpty: 'No work records yet',
@@ -3336,8 +3340,8 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         sent: 'SENT',
         kept: 'KEPT',
         channel: 'CHANNEL',
-        title: 'zsh · ~/zodiac-bus · live',
-        empty: 'No activity in this run yet'
+        title: 'zsh · ~/zodiac-bus · last 24 hours',
+        empty: 'No activity in the last 24 hours'
       },
       placeholder: '—'
     },

@@ -181,6 +181,7 @@ export function postGenerationFallbackFinishPortOf(
         revision: 1,
         actorKey: SNAKE_ACTOR_KEY,
         eventKind: WORK_LOG_UNIFIED_EVENT_KIND,
+      streamLine: false,
         status: unifiedWriteStatusOf(status),
         occurredAt: at,
         recordedAt: at,

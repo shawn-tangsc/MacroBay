@@ -130,7 +130,7 @@ export function mountHomeScene(
   const seedTerminal = (): void => {
     const lines: SceneTerminalLine[] = currentScreen.terminalIntro.map((line) => ({
       text: line.text,
-      ...(line.roleColor === undefined ? {} : { roleColor: line.roleColor }),
+      ...(line.time === undefined && line.roleColor === undefined ? {} : { ...(line.time === undefined ? {} : { time: line.time }), ...(line.roleColor === undefined ? {} : { roleColor: line.roleColor }) }),
       ...(line.routine === true ? { routine: true as const } : {}),
       ...(line.parts === undefined ? {} : { parts: line.parts })
     }))

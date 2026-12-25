@@ -39,6 +39,7 @@ import { goalOf } from './postGenerationGoal'
 import { seedCandidatesPayloadOf } from './postGenerationSeeds'
 import { TITLE_REVIEW_DELIVERABLE_TEXT, originSetupOf } from './postGenerationOriginSteps'
 import { appendRunRevisionOf, settleFinishPushOf, type TerminalDeferState } from './postGenerationPublishAtFinish'
+import { appendPostOutcomeStreamLineOf, streamNewStepsOf } from './postGenerationStepStream'
 import { PUBLISH_VERDICT_PATTERN, draftReadyOf, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
 import { channelMaterialOf, materialSourceOf, materialUsableOf, type PostGenerationMaterial } from './postGenerationMaterial'
 import { refuseStaleOf } from './postGenerationStaleGate'
@@ -361,7 +362,6 @@ export function createPostGenerationRunner(input: Readonly<{
         return { settled: true }
       }
     }
-
     let lastRevision = 0
     const payloadOf = (
       current: GroupTaskRun,
@@ -458,7 +458,7 @@ export function createPostGenerationRunner(input: Readonly<{
         // 单号在写第一条记录之前交给调用方（频道那条路拿它建票据 → 进度可查）。
         ...(request?.onStart === undefined ? {} : { onWorkKey: request.onStart }),
         // 兜底监看状态与终态版：complete 的终态版先暂存，由 recordAfterRunOf 在发布兜底后写唯一终态版。
-        record: (current, revision) => { appendRunRevisionOf({ state: terminalState, current, revision, append }) },
+        record: (current, revision) => { streamNewStepsOf(current); appendRunRevisionOf({ state: terminalState, current, revision, append }) },
         // 逐行落日志：查「三只为什么都只说一句」只认这些行。
         log: (event, fields) => input.log?.('info', event, fields),
         // 唯一推送出口：finish 时按业务给的标题/正文推一次；失败只留痕，不改写业务结论。
@@ -473,6 +473,7 @@ export function createPostGenerationRunner(input: Readonly<{
     })
     // 终态以收口那一刻的结论为准（early-exit 才回落自动判据），理由见 postGenerationFinish。
     const final = finalAfterRunOf({ settled: settledFinish, auto: ledger.finalOf(run) })
+    appendPostOutcomeStreamLineOf({ title: material.title, status: final.status })
     // 驳回那句 + 送达状态那一版（推送已在收口时发过，这里只记账）；细节见 postGenerationAfterRun。
     const recordedFinal = await recordAfterRunOf({
       run,

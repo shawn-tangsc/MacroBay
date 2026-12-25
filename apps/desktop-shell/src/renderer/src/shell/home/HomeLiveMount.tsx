@@ -63,23 +63,9 @@ export function HomeLiveMount(props: Readonly<{
   const { language, timeZone, canOpenCapability, onOpenCapability, returnFocus, onReturnFocusHandled } = props
   const ports = useMemo(() => props.ports ?? createAgentHallLivePorts(), [props.ports])
   const active = usePageActive()
-  const streamLog = useHomeStreamLog({ ports, active })
   const [state, setState] = useState<LiveState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [loadingOlder, setLoadingOlder] = useState(false)
-  const { selectedRoleId, roleView, toggleRole, retryRole, loadOlderRole } = useHomeRoleFilter({
-    ports, language, limit: HOME_LIVE_PAGE_LIMIT
-  })
-  const [detail, setDetail] = useState<WorkLogDetail | null>(null)
-  const [openKey, setOpenKey] = useState<string | null>(null)
-  const detailRequestRef = useRef(0)
-  const itemsRef = useRef<readonly WorkLogListItem[]>([])
-  const hiddenItemsRef = useRef<readonly WorkLogListItem[]>([])
-  const cursorRef = useRef<number | null>(null)
-  const olderCursorRef = useRef<number | null>(null)
-  const hasMoreRef = useRef(false)
-  const pullInFlightRef = useRef(false)
-  const queuedRef = useRef(false)
   const copy = hallCopyOf(language)
   const resolveText = useHomeCopyResolver(language, ports)
   const projection = state.status === 'ready' ? state.projection : null
@@ -93,6 +79,32 @@ export function HomeLiveMount(props: Readonly<{
   )
   const declarations = state.status === 'ready' ? state.projection.declarations : EMPTY_DECLARATIONS
   const policy = useMemo(() => policyOf(slotRoster), [slotRoster])
+  const { selectedRoleId, roleView, toggleRole, retryRole, loadOlderRole } = useHomeRoleFilter({
+    ports, language, limit: HOME_LIVE_PAGE_LIMIT
+  })
+  // §9.18 lead 角色卡＝自己 + 名下小弟（按 leadOf 归属）；全部＝不过滤。
+  const roleActorKeys = useMemo(() => {
+    if (selectedRoleId === null) return undefined
+    const keys = new Set<string>([selectedRoleId])
+    for (const entry of slotRoster) {
+      if (policy.leadOf(entry.agentId) === selectedRoleId) keys.add(entry.agentId)
+    }
+    return [...keys]
+  }, [selectedRoleId, slotRoster, policy])
+  const streamLog = useHomeStreamLog({
+    ports, active,
+    ...(roleActorKeys === undefined ? {} : { actorKeys: roleActorKeys })
+  })
+  const [detail, setDetail] = useState<WorkLogDetail | null>(null)
+  const [openKey, setOpenKey] = useState<string | null>(null)
+  const detailRequestRef = useRef(0)
+  const itemsRef = useRef<readonly WorkLogListItem[]>([])
+  const hiddenItemsRef = useRef<readonly WorkLogListItem[]>([])
+  const cursorRef = useRef<number | null>(null)
+  const olderCursorRef = useRef<number | null>(null)
+  const hasMoreRef = useRef(false)
+  const pullInFlightRef = useRef(false)
+  const queuedRef = useRef(false)
 
   useEffect(() => {
     if (state.status !== 'ready') return
@@ -305,7 +317,9 @@ export function HomeLiveMount(props: Readonly<{
     const currentRole = roleView
     const activeItems = currentRole.status === 'ready' ? currentRole.items : []
     const activeCopyTexts = currentRole.status === 'ready' ? currentRole.copyTexts : []
-    const activeLines = streamLog.state.lines.filter((line) => line.actorKey === currentRole.actorId)
+    // §9.18 角色筛选的流水由读口按 actorKeys 服务端过滤后分页；这里再按同一 owner 集合兜底（旧假端口不认 actorKeys）。
+    const activeLines = streamLog.state.lines.filter((line) =>
+      line.actorKey !== undefined && roleActorKeys !== undefined && roleActorKeys.includes(line.actorKey))
     const activeScreen = buildHomeLiveScreen({
       language,
       ...(timeZone === undefined ? {} : { timeZone }),
@@ -324,7 +338,7 @@ export function HomeLiveMount(props: Readonly<{
       terminalIntro: activeScreen.terminalIntro,
       ...(activeScreen.tasksHiddenFixedRoles === true ? { tasksHiddenFixedRoles: true as const } : {})
     }
-  }, [roleView, state, language, timeZone, streamLog.state.lines])
+  }, [roleView, state, language, timeZone, streamLog.state.lines, roleActorKeys])
 
   if (state.status === 'loading') return <StateView state="loading" size="lg" />
   if (state.status === 'error') {

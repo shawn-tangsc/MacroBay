@@ -4,6 +4,7 @@ import { wakeDshBotByName } from '@platform/ai/agent/capabilities/askBot'
 import type { JobContext } from '@platform/jobs'
 
 import { weMediaLeadRole } from '../agents/roles'
+import { SNAKE_STREAM_ACTOR, appendWeMediaStreamLine, shortTitleOf } from './streamLines'
 import type { CandidateDetail } from '../contracts/candidate'
 import { currentCandidateJobPort, requestCandidateGate, type CandidateJobPort } from './candidateJobPorts'
 
@@ -67,6 +68,10 @@ export async function runCandidateGateJob(context: JobLog, deps: CandidateGateJo
     const { candidate, attempts } = claimed
     if (candidate.imageState === 'failed') {
       port.failGate({ candidateId: candidate.id, reason: 'image-unreadable', sessionId })
+      appendWeMediaStreamLine({
+        actorKey: SNAKE_STREAM_ACTOR, actionKey: 'gate', resultKey: 'gateFailed',
+        resultParams: { title: shortTitleOf(candidate.title ?? candidate.text) }
+      })
       await context.log({
         level: 'info',
         message: 'candidate gate: image unreadable, marked gate_failed',
@@ -101,6 +106,10 @@ export async function runCandidateGateJob(context: JobLog, deps: CandidateGateJo
       return
     }
     port.failGate({ candidateId: candidate.id, reason: 'wake-failed', sessionId })
+    appendWeMediaStreamLine({
+      actorKey: SNAKE_STREAM_ACTOR, actionKey: 'gate', resultKey: 'gateFailed',
+      resultParams: { title: shortTitleOf(candidate.title ?? candidate.text) }
+    })
     await context.log({
       level: 'warn',
       message: 'candidate gate: wake failed, marked gate_failed',

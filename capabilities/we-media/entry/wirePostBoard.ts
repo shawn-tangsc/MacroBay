@@ -29,6 +29,9 @@ import { setStaleWorkReader } from '@platform/desktop/main/composition/staleWork
 import { findStaleWorkRows, staleWorkGoalOf } from '../records/staleWorkSweep'
 import { writeAskBotWorkLog } from '../records/askBotWorkLogSink'
 import { writeBackPublishedPost } from '../records/postPublishWriteBack'
+import {
+  SNAKE_STREAM_ACTOR, appendWeMediaStreamLine, shortTitleOf
+} from '../candidates/streamLines'
 
 /**
  * 发帖台这台机器的**接线部分**（2026-12-15 从 `wirePostWorkflow.ts` 拆出来）。
@@ -78,6 +81,12 @@ export function wirePostBoard(input: Readonly<{
         input.log?.('info', 'we-media-empty-writing-discarded', {
           posts: swept.discarded, released: swept.released
         })
+        if (swept.discarded.length > 0) {
+          appendWeMediaStreamLine({
+            actorKey: SNAKE_STREAM_ACTOR, actionKey: 'sweep', resultKey: 'sweep',
+            resultParams: { n: swept.discarded.length }, routine: true
+          })
+        }
       }
     } catch (error) {
       input.log?.('warn', 'we-media-empty-writing-sweep-failed', {
@@ -94,6 +103,16 @@ export function wirePostBoard(input: Readonly<{
   setPublishChannelPostRecordHook((record) => {
     // 先补写记录（与 board 是否可用无关：成品的唯一凭据在这条链上）。
     writeBackPublishedPost(input.workLog, record)
+    const publishTitle = shortTitleOf(record.title)
+    if (record.status === 'sent') {
+      appendWeMediaStreamLine({ actorKey: SNAKE_STREAM_ACTOR, actionKey: 'publish', resultKey: 'published', resultParams: { title: publishTitle } })
+    } else if (record.status === 'unconfirmed') {
+      appendWeMediaStreamLine({ actorKey: SNAKE_STREAM_ACTOR, actionKey: 'publish', resultKey: 'unconfirmed', resultParams: { title: publishTitle } })
+    } else if (record.status === 'no-channel') {
+      appendWeMediaStreamLine({ actorKey: SNAKE_STREAM_ACTOR, actionKey: 'publish', resultKey: 'publishNoChannel', resultParams: { title: publishTitle }, failure: true })
+    } else {
+      appendWeMediaStreamLine({ actorKey: SNAKE_STREAM_ACTOR, actionKey: 'publish', resultKey: 'publishFailed', resultParams: { title: publishTitle }, failure: true })
+    }
     if (board === undefined) return
     // 标题与正文分列存（2026-12-12 真机：标题在投递时丢了，记录里也要能分开查）。
     const title = record.title

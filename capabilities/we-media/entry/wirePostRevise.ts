@@ -140,6 +140,7 @@ export function wirePostRevise(input: Readonly<{
             revision: version,
             actorKey: latest.actorKey,
             eventKind: latest.eventKind === 'ai-action' ? 'ai-action' : latest.eventKind,
+      streamLine: false,
             status: 'succeeded',
             occurredAt: latest.occurredAt,
             recordedAt: at,

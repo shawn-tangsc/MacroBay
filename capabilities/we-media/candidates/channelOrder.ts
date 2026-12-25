@@ -160,6 +160,7 @@ export async function runChannelOrder(raw: ChannelOrderInput = {}): Promise<Chan
       rollback = () => { port.rollbackPick({ candidateIds: [rollbackId] }) }
     }
     const started = await startCandidateOrder({
+      trigger: 'channel',
       port,
       candidates,
       rollback,

@@ -213,6 +213,8 @@ type WorkLogEntryEnvelope = Readonly<{
   payload?: Readonly<Record<string, unknown>>
   /** 模块归属；无模块的触发（定时/手动/日报/播报）为 `null`。 */
   moduleId?: string | null
+  /** §9.18 可选：默认 true（每条工作记录写一行 zsh 流水）；postgen 等已有细粒度步骤行的链传 false，避免逐版重复。 */
+  streamLine?: false
 }>
 
 /** 六类动作的写入形状（新写入一律用它，旧 `WorkLogEntryInput` 只给历史行）。 */

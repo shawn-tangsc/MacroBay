@@ -19,7 +19,7 @@ import type { WorkLogListItem } from '@platform/agent-hall/read/workLogShapes'
 import type { HallLine } from '@platform/agent-hall/runtime/hallStreamLog'
 import { HOME_ROLE_LIMIT } from '@platform/home/contracts'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
-import { formatShellDay, formatShellTimeOfDay, resolveSystemTimeZone } from '@platform/ui/time/shellTimeFormat'
+import { formatShellClock, formatShellDay, formatShellTimeOfDay, resolveSystemTimeZone } from '@platform/ui/time/shellTimeFormat'
 
 import { agentHallText } from '../../i18n/agentHallText'
 import { platformText } from '../../i18n/platformText'
@@ -104,6 +104,14 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
   const homeCopy = platformText[language].home
   const hallCopy = agentHallText[language]
   const timeZone = input.timeZone ?? resolveSystemTimeZone()
+  const now = new Date()
+  const nowIso = now.toISOString()
+  const terminalTimeOf = (at: string): string => {
+    const sameDay = formatShellDay(at, timeZone) !== null && formatShellDay(at, timeZone) === formatShellDay(nowIso, timeZone)
+    return sameDay
+      ? (formatShellTimeOfDay(at, { timeZone, precision: 'second' }) ?? at)
+      : (formatShellClock(at, { timeZone, now }) ?? at)
+  }
   const declarations = new Map(input.projection.declarations.map((entry) => [entry.actorKey, entry]))
   const statuses = new Map(input.statuses.map((entry) => [entry.actorKey, entry]))
 
@@ -209,6 +217,7 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
     const note = (item.summary ?? '').trim()
     const tokenInput = item.tokens?.input
     const tokenOutput = item.tokens?.output
+    const tokenTotalValue = tokenTotal(item.tokens)
     const tokenLabel =
       typeof tokenInput === 'number' && typeof tokenOutput === 'number' && Number.isFinite(tokenInput + tokenOutput)
         ? fillTemplate(hallCopy.usageTokens, { value: formatTokenCount(tokenInput + tokenOutput) })
@@ -224,6 +233,7 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
       badge,
       tone,
       ...(tokenLabel === undefined ? {} : { tokenLabel }),
+      ...(tokenTotalValue === undefined ? {} : { tokenTotal: tokenTotalValue }),
       ...(title === '' ? {} : { title }),
       ...(note === '' ? {} : { note })
     })
@@ -289,6 +299,7 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
     terminalTitle: homeCopy.terminal.title,
     terminalIntro: Object.freeze(input.lines.map((line) => Object.freeze({
       text: line.text,
+      time: terminalTimeOf(line.at),
       ...(line.roleColor === undefined ? {} : { roleColor: line.roleColor }),
       ...(line.routine === true ? { routine: true as const } : {}),
       ...(line.parts === undefined ? {} : { parts: line.parts })

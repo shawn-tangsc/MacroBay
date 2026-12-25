@@ -37,6 +37,8 @@ export type ResolvedHomeTask = Omit<HomeTask, 'actorName' | 'job' | 'badge' | 't
   job: string
   badge: string
   tokenLabel?: string
+  /** 当日分组 token 合计用：该任务 input+output 的原始数值（缺 input/output 时缺省）。 */
+  tokenTotal?: number
   title?: string
   note?: string
 }
@@ -51,6 +53,8 @@ export type ResolvedHomeTerminalPart = Readonly<{ kind: HomeTerminalPartKind; te
 
 export type ResolvedHomeTerminalLine = Readonly<{
   text: string
+  /** §9.18 行发生时刻（读者时区；当天 HH:mm:ss、非当天 MM-DD HH:mm）；不是渲染/到达时刻。 */
+  time?: string
   roleColor?: string
   routine?: true
   parts?: readonly ResolvedHomeTerminalPart[]
@@ -124,6 +128,7 @@ export function resolveHomeScreen(screen: HomeScreenSnapshot, language: AppLangu
     terminalTitle: text(screen.terminalTitle),
     terminalIntro: screen.terminalIntro.map<ResolvedHomeTerminalLine>((line) => ({
       text: text(line.text),
+      ...(line.time === undefined ? {} : { time: line.time }),
       ...(line.roleColor === undefined ? {} : { roleColor: line.roleColor }),
       ...(line.routine === true ? { routine: true as const } : {}),
       ...(line.parts === undefined

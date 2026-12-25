@@ -181,6 +181,15 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     return this.classList.contains('mbh-stage') ? rectOf(1024, 768) : rectOf(0, 0)
   })
+  // 首页 zsh 滚动区几何：每行 20px、可视高 100px；短列表可触发“不足一屏继续取更早”的检查。
+  Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
+    configurable: true,
+    get(this: HTMLElement) { return this.classList.contains('mbh-term') ? this.children.length * 20 : 0 }
+  })
+  Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+    configurable: true,
+    get(this: HTMLElement) { return this.classList.contains('mbh-term') ? 100 : 0 }
+  })
 })
 
 afterEach(async () => {
@@ -359,7 +368,9 @@ describe('首页真实模式：三态与数据', () => {
       }
     })
     const dom = await render(fake.ports)
-    expect(dom.querySelector('.mbh-task-title')?.textContent).toContain('400 tok')
+    // 隐藏固定角色行不进任务列表，也不进按日 token 合计（条数与 token 用同一批可见任务）。
+    expect(dom.querySelector('.mbh-day-title')?.textContent).toContain('150 tok')
+    expect(dom.querySelector('.mbh-day-title')?.textContent).not.toContain('400 tok')
     expect(dom.querySelectorAll('.mbh-task')).toHaveLength(1)
     expect(fake.calls.some((call) => call.method === 'copy' && JSON.stringify(call.input).includes('fixed.key'))).toBe(true)
   })
@@ -750,6 +761,46 @@ describe('首页真实模式：三态与数据', () => {
     expect(dom.querySelector('.mbh-term')?.textContent).toContain('line-b')
   })
 
+  it('§9.18 lead 角色卡聚合自己 + 名下小弟（按 leadOf）；actorKeys 服务端过滤；小弟不混入别的 lead', async () => {
+    const projectionOwner: AgentHallProjection = {
+      ...projection,
+      roster: [
+        ...projection.roster,
+        { agentId: 'deputy-a', capabilityId: 'cap-a', role: 'deputy', ownerAgentId: 'lead-a', title: title('小甲', 'Dep A'), order: 2 },
+        { agentId: 'lead-b', capabilityId: 'cap-b', role: 'lead', title: title('乙', 'B'), roleTitle: title('岗位乙', 'Role B'), order: 3 }
+      ]
+    }
+    const allLines: readonly HallLine[] = [
+      { seq: 1, at: T, text: 'line-lead-a', roleColor: 'sky', actorKey: 'lead-a' },
+      { seq: 2, at: T, text: 'line-deputy-a', roleColor: 'sky', actorKey: 'deputy-a' },
+      { seq: 3, at: T, text: 'line-lead-b', roleColor: 'gold', actorKey: 'lead-b' }
+    ]
+    const queries: Array<Record<string, unknown> | undefined> = []
+    const fake = fakeLive({
+      projection: async () => projectionOwner,
+      streamPage: async (query?: unknown) => {
+        queries.push(query as Record<string, unknown> | undefined)
+        const actorKeys = (query as { actorKeys?: readonly string[] } | undefined)?.actorKeys
+        const lines = actorKeys === undefined ? allLines : allLines.filter((line) => line.actorKey !== undefined && actorKeys.includes(line.actorKey))
+        return streamPageOf(lines)
+      }
+    })
+    const dom = await render(fake.ports)
+    expect(dom.querySelectorAll('.mbh-term .mbh-row')).toHaveLength(3)
+    const roleCard = (name: string): HTMLButtonElement =>
+      [...dom.querySelectorAll<HTMLButtonElement>('.mbh-card')]
+        .find((node) => node.querySelector('.mbh-cn')?.textContent === name)!
+    await act(async () => { roleCard('甲').click() })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    const filteredQuery = queries.find((query) => Array.isArray((query as { actorKeys?: unknown } | undefined)?.actorKeys))
+    expect((filteredQuery as { actorKeys?: readonly string[] } | undefined)?.actorKeys).toEqual(expect.arrayContaining(['lead-a', 'deputy-a']))
+    expect((filteredQuery as { actorKeys?: readonly string[] } | undefined)?.actorKeys).not.toContain('lead-b')
+    expect(dom.querySelectorAll('.mbh-term .mbh-row')).toHaveLength(2)
+    expect(dom.querySelector('.mbh-term')?.textContent).toContain('line-lead-a')
+    expect(dom.querySelector('.mbh-term')?.textContent).toContain('line-deputy-a')
+    expect(dom.querySelector('.mbh-term')?.textContent).not.toContain('line-lead-b')
+  })
+
   it('筛选视图里加载更早失败：错误态不自动重试、无手动按钮；重试重拉该角色第一页并恢复', async () => {
     const listCalls: Array<Record<string, unknown> | undefined> = []
     let olderAttempts = 0
@@ -813,17 +864,25 @@ describe('首页真实模式：三态与数据', () => {
       { actorKey: index % 2 === 0 ? 'lead-a' : 'lead-b' }
     ))
     const pageCalls: Array<Record<string, unknown> | undefined> = []
+    let allLines: readonly HallLine[] = initial
+    let newLinesReady = false
     const fake = fakeLive({
       streamPage: async (query?: unknown) => {
         pageCalls.push(query as Record<string, unknown> | undefined)
         const afterSeq = (query as { afterSeq?: number } | undefined)?.afterSeq
-        if (afterSeq !== undefined) {
-          return streamPageOf([
+        const actorKeys = (query as { actorKeys?: readonly string[] } | undefined)?.actorKeys
+        if (afterSeq !== undefined && newLinesReady && !allLines.some((line) => line.seq === 101)) {
+          allLines = [
+            ...allLines,
             streamLineOf(101, 'new-101', { actorKey: 'lead-a' }),
             streamLineOf(102, 'new-102', { actorKey: 'lead-a' })
-          ])
+          ]
         }
-        return streamPageOf(initial, { nextBeforeSeq: 1, hasMoreBefore: false })
+        const filtered = actorKeys === undefined
+          ? allLines
+          : allLines.filter((line) => line.actorKey !== undefined && actorKeys.includes(line.actorKey))
+        if (afterSeq !== undefined) return streamPageOf(filtered.filter((line) => line.seq > afterSeq))
+        return streamPageOf(filtered, { nextBeforeSeq: 1, hasMoreBefore: false })
       }
     })
     const dom = await render(fake.ports)
@@ -832,6 +891,7 @@ describe('首页真实模式：三态与数据', () => {
     expect(dom.querySelector('.mbh-term')?.firstElementChild?.textContent).toContain('old-1')
     expect(dom.querySelector('.mbh-term')?.lastElementChild?.textContent).toContain('old-100')
 
+    newLinesReady = true
     await act(async () => fake.emitStream({ maxSeq: 102 }))
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     expect(pageCalls.some((call) => call?.afterSeq === 100)).toBe(true)
@@ -878,9 +938,12 @@ describe('首页真实模式：三态与数据', () => {
     expect(dom.querySelectorAll('.mbh-term .mbh-row')).toHaveLength(100)
     expect(dom.querySelector('.mbh-term')?.firstElementChild?.textContent).toContain('line-151')
 
+    term.scrollTop = 0
     await act(async () => { term.dispatchEvent(new Event('scroll')) })
     await act(async () => { await Promise.resolve() })
     expect(pageCalls.filter((call) => call?.beforeSeq === 151)).toHaveLength(1)
+    expect(dom.querySelector('.mbh-panel-right [data-loading-state]')).not.toBeNull()
+    term.scrollTop = 0
     await act(async () => { term.dispatchEvent(new Event('scroll')) })
     await act(async () => { await Promise.resolve() })
     expect(pageCalls.filter((call) => call?.beforeSeq === 151)).toHaveLength(1)
@@ -890,13 +953,16 @@ describe('首页真实模式：三态与数据', () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
     expect(dom.querySelectorAll('.mbh-term .mbh-row')).toHaveLength(200)
+    expect(dom.querySelector('.mbh-panel-right [data-loading-state]')).toBeNull()
     expect(dom.querySelector('.mbh-term')?.firstElementChild?.textContent).toContain('line-51')
 
+    term.scrollTop = 0
     await act(async () => { term.dispatchEvent(new Event('scroll')) })
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     expect(dom.querySelectorAll('.mbh-term .mbh-row')).toHaveLength(250)
     expect(dom.querySelector('.mbh-term')?.firstElementChild?.textContent).toContain('line-1')
     const callsAtBoundary = pageCalls.length
+    term.scrollTop = 0
     await act(async () => { term.dispatchEvent(new Event('scroll')) })
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     expect(pageCalls.length).toBe(callsAtBoundary)
@@ -922,6 +988,148 @@ describe('首页真实模式：三态与数据', () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     expect(dom.querySelector('.mbh-panel-right [data-state="error"]')).toBeNull()
     expect(dom.querySelector('.mbh-term-empty')?.textContent).toContain(platformText['zh-CN'].home.terminal.empty)
+  })
+
+
+  it('日期分组标题显示当日 token 合计，筛选与加载更早后随任务更新；独立用量行不再出现', async () => {
+    const yesterday = '2026-12-16T10:00:00.000Z'
+    const olderDay = '2026-12-15T10:00:00.000Z'
+    const fake = fakeLive({
+      list: async (input) => {
+        const actorKeys = (input as { actorKeys?: readonly string[] } | undefined)?.actorKeys
+        if (actorKeys?.includes('lead-a')) {
+          return pageOf([itemOf(10, { occurredAt: T, tokens: { input: 10, output: 5 }, actorKey: 'lead-a' })], { hasMore: false })
+        }
+        if (typeof (input as { beforeSeq?: number } | undefined)?.beforeSeq === 'number') {
+          return pageOf([itemOf(8, { occurredAt: olderDay, tokens: { input: 200, output: 100 } })], { hasMore: false })
+        }
+        return pageOf([
+          itemOf(10, { occurredAt: T, tokens: { input: 60, output: 40 } }),
+          itemOf(9, { occurredAt: yesterday, tokens: { input: 150, output: 50 } })
+        ], { hasMore: true, nextBeforeSeq: 9 })
+      }
+    })
+    const observer = stubViewportObserver()
+    const dom = await render(fake.ports)
+    const titles = (): string[] => [...dom.querySelectorAll('.mbh-day-title')].map((node) => node.textContent ?? '')
+    expect(dom.querySelector('.mbh-task-head')).toBeNull()
+    expect(titles()[0]).toContain('2026-12-17')
+    expect(titles()[0]).toContain('· 100 tok')
+    expect(titles()[1]).toContain('2026-12-16')
+    expect(titles()[1]).toContain('· 200 tok')
+
+    observer.emit(true)
+    await settleHome()
+    await settleHome(0)
+    expect(titles().some((title) => title.includes('2026-12-15') && title.includes('· 300 tok'))).toBe(true)
+
+    const roleCard = (name: string): HTMLButtonElement =>
+      [...dom.querySelectorAll<HTMLButtonElement>('.mbh-card')]
+        .find((node) => node.querySelector('.mbh-cn')?.textContent === name)!
+    await act(async () => { roleCard('甲').click() })
+    await settleHome(0)
+    expect(titles()).toHaveLength(1)
+    expect(titles()[0]).toContain('· 15 tok')
+    await act(async () => { roleCard('甲').click() })
+    await settleHome(0)
+    expect(titles()).toHaveLength(3)
+  })
+
+  it('加载更早任务时显示平台加载态，完成后消失', async () => {
+    let releaseOlder!: () => void
+    const gate = new Promise<void>((resolve) => { releaseOlder = resolve })
+    const fake = fakeLive({
+      list: async (input) => {
+        if (typeof (input as { beforeSeq?: number } | undefined)?.beforeSeq === 'number') {
+          await gate
+          return pageOf([itemOf(0)], { hasMore: false })
+        }
+        return pageOf([itemOf(1)], { hasMore: true, nextBeforeSeq: 1 })
+      }
+    })
+    const observer = stubViewportObserver()
+    const dom = await render(fake.ports)
+    observer.emit(true)
+    await settleHome()
+    expect(dom.querySelector('.mbh-tasks [data-loading-state]')).not.toBeNull()
+    await act(async () => {
+      releaseOlder()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(dom.querySelector('.mbh-tasks [data-loading-state]')).toBeNull()
+  })
+
+  it('zsh 短内容（筛选后不足一屏）自动继续加载更早页，直到填满或到边界', async () => {
+    const pageCalls: Array<Record<string, unknown> | undefined> = []
+    const fake = fakeLive({
+      streamPage: async (query?: unknown) => {
+        pageCalls.push(query as Record<string, unknown> | undefined)
+        const actorKeys = (query as { actorKeys?: readonly string[] } | undefined)?.actorKeys
+        const beforeSeq = (query as { beforeSeq?: number } | undefined)?.beforeSeq
+        if (actorKeys?.includes('lead-a')) {
+          if (beforeSeq === undefined) {
+            return streamPageOf([
+              streamLineOf(11, 'a-11', { actorKey: 'lead-a' }),
+              streamLineOf(12, 'a-12', { actorKey: 'lead-a' })
+            ], { nextBeforeSeq: 11, hasMoreBefore: true })
+          }
+          return streamPageOf(
+            Array.from({ length: 10 }, (_, index) => streamLineOf(index + 1, `a-${index + 1}`, { actorKey: 'lead-a' })),
+            { nextBeforeSeq: null, hasMoreBefore: false }
+          )
+        }
+        return streamPageOf(
+          Array.from({ length: 20 }, (_, index) => streamLineOf(index + 1, `all-${index + 1}`, {
+            actorKey: index < 2 ? 'lead-a' : 'lead-b'
+          })),
+          { nextBeforeSeq: null, hasMoreBefore: false }
+        )
+      }
+    })
+    const dom = await render(fake.ports)
+    expect(dom.querySelectorAll('.mbh-term .mbh-row')).toHaveLength(20)
+    const roleCard = (name: string): HTMLButtonElement =>
+      [...dom.querySelectorAll<HTMLButtonElement>('.mbh-card')]
+        .find((node) => node.querySelector('.mbh-cn')?.textContent === name)!
+    await act(async () => { roleCard('甲').click() })
+    await settleHome(0)
+    await settleHome(0)
+    expect(pageCalls.some((call) => (call?.actorKeys as string[] | undefined)?.includes('lead-a')
+      && call?.beforeSeq === 11)).toBe(true)
+    expect(dom.querySelectorAll('.mbh-term .mbh-row')).toHaveLength(12)
+  })
+
+  it('zsh 加载更早失败进入错误态，重试只重取更早页并恢复', async () => {
+    let attempts = 0
+    const fake = fakeLive({
+      streamPage: async (query?: unknown) => {
+        const beforeSeq = (query as { beforeSeq?: number } | undefined)?.beforeSeq
+        if (beforeSeq === undefined) {
+          return streamPageOf(
+            Array.from({ length: 10 }, (_, index) => streamLineOf(index + 10)),
+            { nextBeforeSeq: 10, hasMoreBefore: true }
+          )
+        }
+        attempts += 1
+        if (attempts === 1) throw new Error('older unreadable')
+        return streamPageOf([streamLineOf(9, 'older-9')], { nextBeforeSeq: null, hasMoreBefore: false })
+      }
+    })
+    const dom = await render(fake.ports)
+    const term = dom.querySelector('.mbh-term') as HTMLDivElement
+    term.scrollTop = 0
+    await act(async () => { term.dispatchEvent(new Event('scroll')) })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(dom.querySelector('.mbh-panel-right [data-state="error"]')).not.toBeNull()
+    expect(dom.querySelector('.mbh-panel-right')?.textContent).toContain('older unreadable')
+    const retry = [...dom.querySelectorAll<HTMLButtonElement>('.mbh-panel-right button')]
+      .find((button) => button.textContent?.includes('重试'))
+    expect(retry).toBeDefined()
+    await act(async () => { retry!.click() })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(dom.querySelector('.mbh-panel-right [data-state="error"]')).toBeNull()
+    expect(dom.querySelectorAll('.mbh-term .mbh-row')).toHaveLength(11)
+    expect(dom.querySelector('.mbh-term')?.firstElementChild?.textContent).toContain('older-9')
   })
 
 })

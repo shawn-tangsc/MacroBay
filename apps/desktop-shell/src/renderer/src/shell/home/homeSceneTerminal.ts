@@ -14,6 +14,8 @@ export type SceneTerminalPart = Readonly<{ kind: HomeTerminalPartKind; text: str
 
 export type SceneTerminalLine = Readonly<{
   text: string
+  /** §9.18 行发生时刻（已按读者时区格式化）；缺省才回落到注入的 now()。 */
+  time?: string
   roleColor?: string
   routine?: true
   parts?: readonly SceneTerminalPart[]
@@ -38,7 +40,7 @@ export function createSceneTerminal(terminal: HTMLElement, now: () => string): S
     if (line.routine !== true && identity === undefined) row.classList.add('is-unknown')
     const time = document.createElement('span')
     time.className = 'mbh-row__time'
-    time.textContent = now()
+    time.textContent = line.time ?? now()
     row.appendChild(time)
     row.appendChild(document.createTextNode(' '))
     const parts = line.parts

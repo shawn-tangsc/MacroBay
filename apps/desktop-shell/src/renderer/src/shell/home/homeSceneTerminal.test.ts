@@ -217,3 +217,14 @@ describe('首页 zsh 终端：最终配色（标题段身份色 / 结果段中�
     expect(source).not.toContain('--mbh-cat-')
   })
 })
+
+
+describe('§9.18 行时间按发生时刻', () => {
+  it('line.time 优先于注入的 now()：回放历史不显示成现在', () => {
+    const terminal = document.createElement('div')
+    const writer = createSceneTerminal(terminal, () => 'NOW')
+    writer.seed([{ text: '旧动作', time: '12-17 10:00' }])
+    expect(terminal.querySelector('.mbh-row__time')?.textContent).toBe('12-17 10:00')
+    expect(terminal.textContent).not.toContain('NOW')
+  })
+})

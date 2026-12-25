@@ -9,6 +9,9 @@ import {
 import type { CandidateToolPort } from './candidateToolPorts'
 import type { PickedCandidateSource } from '../store/candidatePick'
 import { currentPostCandidateSourceReadPort, type PostCandidateSourceHotTopicItem } from '../contracts/candidateSourcePort'
+import {
+  SNAKE_STREAM_ACTOR, appendWeMediaStreamLine, shortTitleOf, startSourceTextOf
+} from './streamLines'
 
 export type CandidateOrderStartInput = Readonly<{
   port: CandidateToolPort
@@ -21,6 +24,8 @@ export type CandidateOrderStartInput = Readonly<{
   origin?: 'candidate' | 'channel'
   /** 频道 A 在编行 originRef（素材 itemId 优先、URL 其次；缺省用单号）。 */
   originRef?: string
+  /** §9.18 起单触发（按分/右键/频道），只用于流水行署名后的来源标注。 */
+  trigger?: 'score' | 'user' | 'channel'
 }>
 
 export type CandidateOrderStartResult =
@@ -169,6 +174,15 @@ export async function startCandidateOrder(input: CandidateOrderStartInput): Prom
         port.attachPickedPost({ postId: key, candidateIds })
       }
       workKey = key
+      appendWeMediaStreamLine({
+        actorKey: SNAKE_STREAM_ACTOR,
+        actionKey: 'start',
+        resultKey: 'start',
+        resultParams: {
+          title: shortTitleOf(primary.title ?? primary.text),
+          source: startSourceTextOf(input.trigger ?? (channelPrimary ? 'channel' : 'score'))
+        }
+      })
       resolveStart?.(key)
     } catch (error) {
       rejectStart?.(error)

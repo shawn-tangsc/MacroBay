@@ -63,6 +63,7 @@ export function writeBackPublishedPost(
       revision: latest.revision + 1,
       actorKey: latest.actorKey,
       eventKind: WORK_LOG_UNIFIED_EVENT_KIND,
+      streamLine: false,
       // 稿已经发出去＝这一单成了；投递是另一条轴，只写 delivery（用户 2026-12-14）。
       status: unifiedWriteStatusOf(delivery.state === 'sent' || delivery.state === 'unconfirmed' ? 'succeeded' : latest.status),
       occurredAt: at,

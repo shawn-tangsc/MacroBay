@@ -38,6 +38,7 @@ export function refuseStaleOf(input: StaleRefuseInput): string | undefined {
     status: unifiedWriteStatusOf('refused'),
     actorKey: input.actorKey,
     eventKind: WORK_LOG_UNIFIED_EVENT_KIND,
+      streamLine: false,
     occurredAt: at,
     recordedAt: at,
     titleKey: input.titleKey,
