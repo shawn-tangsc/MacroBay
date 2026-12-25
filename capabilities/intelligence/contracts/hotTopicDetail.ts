@@ -114,16 +114,17 @@ export function parseHotTopicDetail(rawText: string, threshold = 3): HotTopicDet
 
   let coin: string | undefined
   let sector: string | undefined
-  if (hasMeaningfulValue(raw.coinOrSector)) {
-    if (typeof raw.coinOrSector !== 'string') defects.push('coinOrSector-not-string')
-    else {
-      const rawCoin = raw.coinOrSector.trim().split('\n')[0]?.trim() ?? ''
-      if (rawCoin !== '' && !/^(无|none|null|n\/a)$/i.test(rawCoin)) {
-        const value = rawCoin.slice(0, 20)
-        if (/^(btc|eth|bitcoin|ethereum)$/i.test(value)) coin = value
-        else sector = value
-      }
+  let coinOrSectorAnswered = false
+  if (Object.prototype.hasOwnProperty.call(raw, 'coinOrSector') && typeof raw.coinOrSector === 'string') {
+    coinOrSectorAnswered = true
+    const rawCoin = raw.coinOrSector.trim().split('\n')[0]?.trim() ?? ''
+    if (rawCoin !== '' && !/^(无|none|null|n\/a)$/i.test(rawCoin)) {
+      const value = rawCoin.slice(0, 20)
+      if (/^(btc|eth|bitcoin|ethereum)$/i.test(value)) coin = value
+      else sector = value
     }
+  } else if (hasMeaningfulValue(raw.coinOrSector)) {
+    if (typeof raw.coinOrSector !== 'string') defects.push('coinOrSector-not-string')
   }
 
   let eventKind: NewsSentimentEventKind | undefined
@@ -164,7 +165,7 @@ export function parseHotTopicDetail(rawText: string, threshold = 3): HotTopicDet
     else marketImpact = raw.marketImpact
   }
 
-  const hasAnyClassification = coin !== undefined || sector !== undefined || eventKind !== undefined
+  const hasAnyClassification = coinOrSectorAnswered || coin !== undefined || sector !== undefined || eventKind !== undefined
     || importance !== undefined || why !== undefined || audience !== undefined || marketImpact !== undefined
   if (!hasAnyClassification) defects.push('no-classification-fields')
 

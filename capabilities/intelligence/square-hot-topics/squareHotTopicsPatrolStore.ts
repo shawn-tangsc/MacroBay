@@ -91,7 +91,7 @@ export function createSquareHotTopicsPatrolStore(db: DatabaseSync, previousUrls:
         db.prepare(`
           update square_hot_topic
           set interpretation_zh = ?, interpreted_state = 'done', interpreted_at = ?
-          where slug = ?
+          where slug = ? and (interpretation_zh is null or trim(interpretation_zh) = '')
         `).run(input.interpretation, input.deepReadAt ?? new Date().toISOString(), input.slug)
       }
       if (input.postWorthy !== undefined || input.postReason !== undefined || input.deepReadAt !== undefined) {

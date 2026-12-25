@@ -52,13 +52,22 @@ export function buildPatrolMessages(
   change: ReturnType<typeof summarizeBoardChange>,
   worthy: readonly SquareHotTopicTopicState[]
 ): readonly Readonly<{ role: 'system' | 'user'; content: string }>[] {
-  const system = [
-    '你是热点巡榜判读。只根据给出的榜单事实，对每个「值得深读」的话题写三段：',
-    '「在争什么」（不超过 80 字）、「凭什么这么热」（不超过 100 字）、「什么情况凉了」（不超过 60 字）。',
-    '每个话题以「## #话题名」单独开头（照抄给出的 topic 标签），三行分别以「在争什么：」「凭什么这么热：」「什么情况凉了：」开头，',
-    '再一行「发帖理由：」用一句话说明（不超过 30 字）；如果这条不值得发帖，写「发帖理由：无」。',
-    '只写这些，不要 JSON、不要解释、不要编造榜单里没有的数字。'
-  ].join('')
+  const needsSupplementOf = (state: SquareHotTopicTopicState): boolean =>
+    (state.interpretation ?? '').trim() === '' && state.interpretedState !== 'done'
+  const anySupplement = worthy.some(needsSupplementOf)
+  const system = anySupplement
+    ? [
+        '你是热点巡榜判读。只根据给出的榜单事实，对「值得深读」的话题产出：',
+        '已有的三段解读不再重写；对标注「需补解读」的话题补三段：「在争什么」（不超过 80 字）、「凭什么这么热」（不超过 100 字）、「什么情况凉了」（不超过 60 字）。',
+        '每个话题以「## #话题名」单独开头（照抄给出的 topic 标签）；标注「需补解读」的话题先写三行「在争什么：」「凭什么这么热：」「什么情况凉了：」，',
+        '所有话题都写一行「发帖理由：」用一句话说明（不超过 30 字）；如果这条不值得发帖，写「发帖理由：无」。',
+        '只写这些，不要 JSON、不要解释、不要编造榜单里没有的数字。'
+      ].join('')
+    : [
+        '你是热点巡榜判读。只根据给出的榜单事实，为每个「值得深读」的话题写一条发帖理由。',
+        '每个话题以「## #话题名」单独开头（照抄给出的 topic 标签），下一行写「发帖理由：」用一句话说明（不超过 30 字）；如果这条不值得发帖，写「发帖理由：无」。',
+        '已有三段解读不再重写，只写这些，不要 JSON、不要解释、不要编造榜单里没有的数字。'
+      ].join('')
   const user = [
     `榜单变化：新进 ${change.newTopics.length} 条、掉榜 ${change.dropped.length} 条、浏览数跃升 ${change.surges.length} 条。`,
     `值得深读的话题（共 ${worthy.length} 条）：`,
@@ -66,7 +75,8 @@ export function buildPatrolMessages(
       `## ${state.topicTag}`,
       `排名 ${state.rank}，浏览数 ${state.discussingCount ?? '未给'}，重要性 ${state.importance ?? '未判'}，` +
         `市场影响 ${state.classificationJson?.includes('"marketImpact":true') ? '是' : '否'}，` +
-        `较上一轮 ${isRisingTopic(state) ? '在上升' : '未上升'}。`
+        `较上一轮 ${isRisingTopic(state) ? '在上升' : '未上升'}。` +
+        (needsSupplementOf(state) ? '本题需补解读（三段）并发帖理由。' : '本题已有解读，只需写发帖理由。')
     ].join('\n'))
   ].join('\n')
   return [{ role: 'system', content: system }, { role: 'user', content: user }]

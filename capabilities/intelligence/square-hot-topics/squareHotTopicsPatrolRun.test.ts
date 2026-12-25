@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { SquareHotTopicsCapture } from '../contracts/squareHotTopics'
 import type { SquareHotTopicsAskPort } from './squareHotTopicsProcessing'
 import { runSquareHotTopicsDailySummary, runSquareHotTopicsPatrol } from './squareHotTopicsPatrolRun'
+import { buildPatrolMessages, parsePatrolOutput } from './squareHotTopicsPatrolRun'
 import { createSquareHotTopicsStore } from './squareHotTopicsStore'
 
 const BASE = 'https://www.binance.com/zh-CN/square/hashtag/'
@@ -105,6 +106,74 @@ describe('巡榜：无变化不叫申猴，有变化一轮只叫一次', () => {
     const { ask } = answerWith('不该被调用')
     await runSquareHotTopicsPatrol({ store, askAgent: ask, now: () => NOW })
     expect(store.listPatrolRounds()[0]!.failureCode).toBeUndefined()
+  })
+
+  it('已有解读的 worthy 话题：巡榜只问发帖理由、不重写三段；一轮仍只 1 次调用', async () => {
+    const store = createSquareHotTopicsStore(':memory:')
+    store.replaceCapture(capture('2026-12-10T01:30:00.000Z', [{ rank: 3, tag: '#A', discussing: 100 }]))
+    store.replaceCapture(capture('2026-12-10T02:00:00.000Z', [{ rank: 1, tag: '#A', discussing: 220 }]))
+    store.applyTopicClassification({ slug: 'A', classification: withMarketInfo({ importance: 4, marketImpact: true }), interpretedState: 'pending' })
+    store.applyTopicInterpretation({
+      slug: 'A', interpretation: '#A · https://www.binance.com/zh-CN/square/hashtag/A\n\n原有解读第一段\n\n原有解读第二段',
+      interpretedAt: '2026-12-10T01:50:00.000Z'
+    })
+    let asked = ''
+    const ask = vi.fn(async (messages: readonly { role: string; content: string }[]) => {
+      asked = messages.map(message => message.content).join('\n')
+      return { ok: true as const, text: '## #A\n发帖理由：资金流方向明确，读者关心。' }
+    })
+    const result = await runSquareHotTopicsPatrol({ store, askAgent: ask as unknown as SquareHotTopicsAskPort, now: () => NOW })
+    expect(result).toMatchObject({ called: true, worthy: 1 })
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(asked).toContain('发帖理由')
+    expect(asked).not.toContain('在争什么')
+    expect(asked).not.toContain('凭什么这么热')
+    expect(asked).not.toContain('什么情况凉了')
+    const a = store.listTopicStates().find(state => state.slug === 'A')!
+    expect(a.interpretation).toContain('原有解读第一段')
+    expect(a.interpretation).not.toContain('新解读')
+    expect(a.postWorthy).toBe(true)
+    expect(a.postReason).toBe('资金流方向明确，读者关心。')
+    expect(a.deepReadAt).toBe(NOW)
+    expect(a.interpretedAt).toBe('2026-12-10T01:50:00.000Z')
+  })
+
+  it('缺解读的旧/失败行：巡榜一次调用内补三段+发帖理由并落库；applyPatrolResult 不覆盖已有解读', async () => {
+    const store = createSquareHotTopicsStore(':memory:')
+    store.replaceCapture(capture('2026-12-10T01:30:00.000Z', [{ rank: 3, tag: '#A', discussing: 100 }]))
+    store.replaceCapture(capture('2026-12-10T02:00:00.000Z', [{ rank: 1, tag: '#A', discussing: 220 }]))
+    store.applyTopicClassification({ slug: 'A', classification: withMarketInfo({ importance: 4, marketImpact: true }), interpretedState: 'none' })
+    const answer = [
+      '## #A', '在争什么：补出的第一段。', '凭什么这么热：补出的第二段。', '什么情况凉了：补出的第三段。', '发帖理由：补出理由。'
+    ].join('\n')
+    const { ask, calls } = answerWith(answer)
+    const result = await runSquareHotTopicsPatrol({ store, askAgent: ask, now: () => NOW })
+    expect(result).toMatchObject({ called: true, worthy: 1 })
+    expect(calls).toHaveBeenCalledTimes(1)
+    const a = store.listTopicStates().find(state => state.slug === 'A')!
+    expect(a.interpretedState).toBe('done')
+    expect(a.interpretation).toContain('补出的第一段。')
+    expect(a.interpretation).toContain('补出的第二段。')
+    expect(a.interpretation).toContain('补出的第三段。')
+    expect(a.postWorthy).toBe(true)
+    expect(a.postReason).toBe('补出理由。')
+
+    // 已有解读后，再次传入解读不覆盖（只写发帖理由/标记）。
+    const before = a.interpretation
+    store.applyPatrolResult({ slug: 'A', interpretation: '覆盖尝试', postReason: '新的理由', deepReadAt: '2026-12-10T03:00:00.000Z' })
+    const after = store.listTopicStates().find(state => state.slug === 'A')!
+    expect(after.interpretation).toBe(before)
+    expect(after.postReason).toBe('新的理由')
+    // buildPatrolMessages 对缺解读话题明确要求三段；已解读话题不再要求。
+    const need = buildPatrolMessages({ newTopics: ['a'], dropped: [], surges: [], changed: true }, [store.listTopicStates()[0]!])
+    expect(need.map(message => message.content).join('\n')).not.toContain('在争什么')
+    const missing = createSquareHotTopicsStore(':memory:')
+    missing.replaceCapture(capture('2026-12-10T02:00:00.000Z', [{ rank: 1, tag: '#B', discussing: 20 }]))
+    missing.applyTopicClassification({ slug: 'B', classification: withMarketInfo({ importance: 4, marketImpact: true }), interpretedState: 'none' })
+    const needMsg = buildPatrolMessages({ newTopics: ['b'], dropped: [], surges: [], changed: true }, [missing.listTopicStates()[0]!])
+      .map(message => message.content).join('\n')
+    expect(needMsg).toContain('在争什么')
+    expect(parsePatrolOutput('## #B\n发帖理由：x')[0]).toEqual({ tag: '#B', paragraphs: [], reason: 'x' })
   })
 
   it('叫了申猴但没读出 → 落 failure_code，判读为空', async () => {

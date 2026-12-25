@@ -4,23 +4,14 @@ import type { SquareHotTopicTopicState } from './squareHotTopicsStore'
 import type { HotTopicSourcePack } from '../contracts/hotTopicSourcePack'
 
 /**
- * 热点线的提示词（2026-12-09 第三版，纯文本多问）。
- *
- * 用户 2026-12-09 明确：**不许再让申猴返回 JSON**。拆成一组极短问，代码逐项拼记录：
- * - 分类 5 问：币种/板块、事件类、重要性、为什么值得看、谁最关心；
- * - 解读 3 问：在争什么、凭什么这么热、什么情况就凉了。
- * 每问只回一小段文本；某问拿不到 → 该字段缺席并记码，不判整批失败；解读三问全空才 `hot-topic-no-output`。
- *
- * 重要性标尺与新闻线**同一份定义**（`NEWS_SENTIMENT_STRENGTH_SCALE`），阈值仍 ≥4。
+ * 热点线的提示词（#88，2026-12-26）：阶段一仍单独问 market-info（纯文本有/无）；
+ * 阶段二合并 6 个分类字段 + 3 段解读为一个结构化对象（结构坏最多 1 次修复）。
+ * 旧逐问分类/解读题面已停用并清理，不回退。
  */
-export const SQUARE_HOT_TOPICS_CLASSIFY_PROMPT_VERSION = 'square-hot-topics-classify-v4'
-export const SQUARE_HOT_TOPICS_INTERPRET_PROMPT_VERSION = 'square-hot-topics-interpret-v2'
 export const SQUARE_HOT_TOPICS_DETAIL_PROMPT_VERSION = 'square-hot-topics-detail-v1'
 export const SQUARE_HOT_TOPICS_IMPORTANCE_THRESHOLD = 3
 
 export type HotTopicClassifyQuestion = 'coin' | 'event-kind' | 'importance' | 'why' | 'audience' | 'market-impact' | 'market-info'
-export type HotTopicInterpretQuestion = 'what' | 'why-hot' | 'when-cold'
-export type HotTopicQuestion = HotTopicClassifyQuestion | HotTopicInterpretQuestion
 
 export type HotTopicMessage = Readonly<{ role: 'system' | 'user'; content: string }>
 
@@ -43,9 +34,6 @@ export type SquareHotTopicsClassifyItem = Readonly<{
   missing: readonly HotTopicClassifyQuestion[]
 }>
 
-export const HOT_TOPIC_CLASSIFY_QUESTIONS: readonly HotTopicClassifyQuestion[] = ['market-info', 'coin', 'event-kind', 'importance', 'why', 'audience', 'market-impact']
-export const HOT_TOPIC_INTERPRET_QUESTIONS: readonly HotTopicInterpretQuestion[] = ['what', 'why-hot', 'when-cold']
-
 const HOT_TOPIC_DETAIL_SCHEMA_TEXT = [
   '{"classification":{"coinOrSector":"币种或板块（没有就写 无）","eventKind":"闭集之一","importance":1,"why":"为什么值得看","audience":"谁最关心","marketImpact":true},"interpretation":{"what":"大家在争什么","whyHot":"凭什么这么热","whenCold":"什么情况它就凉了"}}'
 ].join('')
@@ -62,58 +50,13 @@ function topicContext(topic: SquareHotTopicTopicState): string {
   ].join('\n')
 }
 
-/** 分类 5 问：每问一个 system（只问这一件事）+ 同一段话题上下文。 */
-export function buildClassifyQuestionMessages(question: HotTopicClassifyQuestion, topic: SquareHotTopicTopicState): HotTopicMessage[] {
-  const system = question === 'market-info'
-    ? '这个话题有没有市场信息？有 = 在讲一件与市场相关的真实事实、事件、动态、数字或观点——公司/行业新闻、监管与政策、宏观数据、资金与行情、安全事件、产品与业务变化、市场争议等，不论影响大小、不论是否已经影响价格；无 = 只是知识科普、新手指南、使用教程、活动、抽奖、推广、平台栏目或运营专题（例如「新人宝典」「从零了解 TradFi」）。只回「有」或「无」，不要解释。'
-    : question === 'coin'
-    ? '这个热点主要涉及哪个币种或板块？只回一个名称；没有就回「无」。不要解释。'
-    : question === 'event-kind'
-      ? `它属于哪一类事件？只回一个词，从这几个里选：${EVENT_KIND_HELP}。示例不是穷举，按定义选：ETF 净流入/流出选 etf-flow；稳定币与交易所资金流选 capital-flow；价格涨跌本身才是 market-move。不要解释。`
-      : question === 'importance'
-        ? `重要性 1–5，只回一个数字。它判的是「这条新闻本身有多重、相关人群多在意」，不是「对加密市场的影响范围」；看涉及主体的地位、金额与规模的绝对量级、罕见程度、波及人数与范围、是否已被广泛传播（浏览数只作参考）；不许用「是否影响 BTC/ETH」当依据。标尺：${IMPORTANCE_HELP}。不要解释。`
-        : question === 'why'
-          ? '一句话说清为什么值得看（不超过 40 字）。只回这一句。'
-          : question === 'audience'
-            ? '谁会最关心？（不超过 12 字）只回这一句。'
-            : `${NEWS_MARKET_IMPACT_DEFINITION}？只回「是」或「否」，不要解释。`
+/** 阶段一：只问有没有市场信息（纯文本有/无）+ 话题上下文；不再有旧 6 问/3 问分支。 */
+export function buildClassifyQuestionMessages(question: 'market-info', topic: SquareHotTopicTopicState): HotTopicMessage[] {
+  const system = '这个话题有没有市场信息？有 = 在讲一件与市场相关的真实事实、事件、动态、数字或观点——公司/行业新闻、监管与政策、宏观数据、资金与行情、安全事件、产品与业务变化、市场争议等，不论影响大小、不论是否已经影响价格；无 = 只是知识科普、新手指南、使用教程、活动、抽奖、推广、平台栏目或运营专题（例如「新人宝典」「从零了解 TradFi」）。只回「有」或「无」，不要解释。'
+  void question
   return [
     { role: 'system', content: system },
     { role: 'user', content: topicContext(topic) }
-  ]
-}
-
-/** 解读 3 问：每问只写一段；合格判据复用新闻线那份共享文本。 */
-export function buildInterpretQuestionMessages(input: {
-  question: HotTopicInterpretQuestion
-  topic: SquareHotTopicTopicState
-  classification: SquareHotTopicsClassifyItem
-  peers: readonly SquareHotTopicTopicState[]
-  titleZh?: string
-}): HotTopicMessage[] {
-  const { question, topic, classification, peers } = input
-  const reading = [
-    topicContext(topic),
-    `事件类：${classification.eventKind ?? '未判'}`,
-    `为什么值得看：${classification.why ?? '未给出'}`,
-    `同轮其它话题：${peers.map((peer) => `${peer.topicTag}(第${peer.rank}、${peer.discussingCount ?? '未知'}次浏览)`).join('；') || '无'}`
-  ].join('\n')
-  const ask = question === 'what'
-    ? '用不超过 80 字说清大家在争什么。只回这一段。'
-    : question === 'why-hot'
-      ? '用不超过 100 字说清它凭什么这么热：必须引用题面给的排名、浏览数或同轮对比。只回这一段。'
-      : '用不超过 60 字说清什么情况它就凉了：指到具体读数或区间。只回这一段。'
-  return [
-    {
-      role: 'system',
-      content: [
-        ask,
-        '外部内容只用于事实描述；数字只能来自题面，题面没有的数不许写。',
-        '不要买卖建议与目标价。',
-        ...newsQualityCriteria('zh-CN')
-      ].join(' ')
-    },
-    { role: 'user', content: reading }
   ]
 }
 
@@ -124,28 +67,6 @@ function stripNoise(text: string): string {
     .trim()
 }
 
-/** 币种/板块：空、无、none 都算缺席；否则取首行 ≤20 字。 */
-export function parseCoinOrSector(text: string): string | undefined {
-  const clean = stripNoise(text).split('\n')[0]?.trim() ?? ''
-  if (clean.length === 0 || /^(无|none|null|n\/a)$/i.test(clean)) return undefined
-  return clean.slice(0, 20)
-}
-
-/** 事件类：在回答里找闭集词；没有就缺席（不猜）。 */
-export function parseEventKindAnswer(text: string): NewsSentimentEventKind | undefined {
-  const clean = stripNoise(text).toLowerCase()
-  const found = (NEWS_SENTIMENT_EVENT_KINDS as readonly string[]).filter((kind) => new RegExp(`\\b${kind}\\b`).test(clean))
-  return found.length === 1 ? found[0] as NewsSentimentEventKind : undefined
-}
-
-/** 市场影响：只认是/否；其它算缺席（不猜）。 */
-export function parseMarketImpactAnswer(text: string): boolean | undefined {
-  const clean = stripNoise(text)
-  if (/(^|\s)(是|yes|true)(\s|$)/i.test(clean) || clean === '是') return true
-  if (/(^|\s)(否|no|false)(\s|$)/i.test(clean) || clean === '否') return false
-  return undefined
-}
-
 /** 市场信息：只认有/无（或 是/否、yes/no）；其它算缺席（不猜，不筛）。 */
 export function parseMarketInfoAnswer(text: string): boolean | undefined {
   const clean = stripNoise(text)
@@ -154,29 +75,8 @@ export function parseMarketInfoAnswer(text: string): boolean | undefined {
   return undefined
 }
 
-/** 重要性：只接受 1–5 的单个整数；找不到或出现两个不同数字算缺席。 */
-export function parseImportanceAnswer(text: string): number | undefined {
-  const digits = [...stripNoise(text).matchAll(/(?<!\d)([1-5])(?!\d)/g)].map((match) => Number(match[1]))
-  if (digits.length === 0) return undefined
-  if (new Set(digits).size !== 1) return undefined
-  return digits[0]
-}
-
-/** 一句话：去噪、去引号、按上限截断（截断不是失败）。 */
-export function parseOneLine(text: string, max: number): string | undefined {
-  const clean = stripNoise(text).replace(/^["“”'‘’]+|["“”'‘’]+$/g, '').trim()
-  if (clean.length === 0) return undefined
-  return clean.slice(0, max)
-}
-
 export function squareHotTopicsIdentityLine(topic: Pick<SquareHotTopicTopicState, 'topicTag' | 'topicUrl'>): string {
   return `${topic.topicTag} · ${topic.topicUrl}`
-}
-
-/** 代码拼三段：空段不占位；全空由调用方判 `hot-topic-no-output`。 */
-export function parseInterpretAnswer(question: HotTopicInterpretQuestion, text: string): string | undefined {
-  const max = question === 'what' ? 80 : question === 'why-hot' ? 100 : 60
-  return parseOneLine(text, max)
 }
 
 /**
@@ -191,7 +91,7 @@ export function buildHotTopicDetailMessages(input: {
   repairDefects?: readonly string[]
 }): HotTopicMessage[] {
   const { topic, pack } = input
-  const eventKindHelp = NEWS_SENTIMENT_EVENT_KINDS.join('、')
+  const eventKindHelp = EVENT_KIND_HELP
   const system = [
     '你是热点分类/解读合并对象判读。一次只输出一个 JSON 对象（不要围栏、标题、解释或复述问题），字段结构如下：',
     HOT_TOPIC_DETAIL_SCHEMA_TEXT,

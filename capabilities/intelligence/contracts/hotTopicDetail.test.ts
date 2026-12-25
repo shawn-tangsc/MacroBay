@@ -105,6 +105,22 @@ describe('hotTopicDetail 契约（#88 合并对象：只查结构/闭集/阈值�
     expect(hotTopicDetailFailureCode(['no-classification-fields'])).toBe('classify-failed:no-output')
   })
 
+  it('产品修正：coinOrSector=无/空是合法「无币种」，不算缺失、不触发修复/失败；其余五问缺失只记 partial', () => {
+    for (const value of ['无', '', '   ', 'none', 'N/A']) {
+      const parsed = parseHotTopicDetail(JSON.stringify({ classification: { coinOrSector: value } }), 3)
+      expect(parsed.state, JSON.stringify(value)).toBe('ok')
+      if (parsed.state !== 'ok') continue
+      expect(parsed.missing).toEqual(['event-kind', 'importance', 'why', 'audience', 'market-impact'])
+      expect(parsed.reasonCode).toBe('classify-missing:event-kind,importance,why,audience,market-impact')
+      expect(parsed.classification.coin).toBeUndefined()
+      expect(parsed.classification.sector).toBeUndefined()
+    }
+    // 完全没有任何分类回答（连 coinOrSector 也没有）才按 no-output 硬失败。
+    expect(parseHotTopicDetail(JSON.stringify({ classification: {} }), 3)).toMatchObject({
+      state: 'defect', defects: ['no-classification-fields']
+    })
+  })
+
   it('importance>=3 必需解读：缺失/容器非对象/字段类型错；三段全空触发可修复缺陷并保留合法分类供兜底', () => {
     const missing = parseHotTopicDetail(JSON.stringify({
       classification: full.classification
