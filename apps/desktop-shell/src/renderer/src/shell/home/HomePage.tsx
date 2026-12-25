@@ -16,6 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { platformText } from '../../i18n/platformText'
 import type { ResolvedHomeRole, ResolvedHomeScreen, ResolvedHomeTask } from './homeScreenText'
 import { HomeTaskGroups } from './HomeTaskList'
+import type { HomeDshUsageView } from './homeDshUsageTypes'
 import { mountHomeScene, type HomeSceneHandle } from './homeScene'
 import { useElementInViewport } from '../agent-hall/useElementInViewport'
 import { createHomeSceneText, fillTemplate } from './homeText'
@@ -46,6 +47,8 @@ export type HomePageProps = Readonly<{
   tasksLoading?: boolean
   tasksError?: string
   onRetryTasks?: () => void
+  /** 日期标题里的 DSH 全天总用量（与任务卡 payload.tokens 分开，不相加）。 */
+  dshUsage?: HomeDshUsageView
   /** zsh 落盘日志：是否还有更早一页、是否正在取更早、取更早、重试读口。 */
   hasMoreLogs?: boolean
   loadingEarlierLogs?: boolean
@@ -117,6 +120,7 @@ export function HomePage({
   tasksLoading,
   tasksError,
   onRetryTasks,
+  dshUsage,
   hasMoreLogs,
   loadingEarlierLogs,
   onLoadEarlierLogs,
@@ -193,15 +197,11 @@ export function HomePage({
   }, [screen.roles])
 
   const taskGroups = useMemo(() => {
-    const groups: { day: string; items: ResolvedHomeTask[]; tokenTotal: number | undefined }[] = []
+    const groups: { day: string; items: ResolvedHomeTask[] }[] = []
     for (const task of screen.tasks) {
       const existing = groups.find((group) => group.day === task.day)
-      if (existing === undefined) {
-        groups.push({ day: task.day, items: [task], tokenTotal: task.tokenTotal })
-      } else {
-        existing.items.push(task)
-        if (task.tokenTotal !== undefined) existing.tokenTotal = (existing.tokenTotal ?? 0) + task.tokenTotal
-      }
+      if (existing === undefined) groups.push({ day: task.day, items: [task] })
+      else existing.items.push(task)
     }
     return groups
   }, [screen.tasks])
@@ -411,6 +411,7 @@ export function HomePage({
                   avatarById={avatarById}
                   selectedTaskId={selectedTaskId}
                   {...(onOpenTask === undefined ? {} : { onOpenTask })}
+                  {...(dshUsage === undefined ? {} : { dshUsage })}
                 />
               )}
               {loadingEarlier === true ? (

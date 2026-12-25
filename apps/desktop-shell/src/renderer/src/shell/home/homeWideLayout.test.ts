@@ -144,6 +144,17 @@ describe('任务日期分组标题吸顶（sticky section header）', () => {
     expect(rootDeclared('.mbh-day-title', 'overflow')).toBeNull()
   })
 
+  it('日期标题 DSH 段单行：标签可省略、数值永不截断、不可用值用 muted', () => {
+    expect(rootDeclared('.mbh-day-title', 'flex-wrap')).toBe('nowrap')
+    expect(rootDeclared('.mbh-day-title .mbh-day-dsh', 'display')).toBe('flex')
+    expect(rootDeclared('.mbh-day-title .mbh-day-dsh-label', 'text-overflow')).toBe('ellipsis')
+    expect(rootDeclared('.mbh-day-title .mbh-day-dsh-label', 'overflow')).toBe('hidden')
+    expect(rootDeclared('.mbh-day-title .mbh-day-dsh-value', 'white-space')).toBe('nowrap')
+    expect(rootDeclared('.mbh-day-title .mbh-day-dsh-value', 'flex')).toBe('0 0 auto')
+    expect(rootDeclared('.mbh-day-title .mbh-day-dsh-value.is-unavailable', 'color')).toBe('var(--muted)')
+    expect(rootRule('.mbh-day-tokens')).toBe('')
+  })
+
   it('任务区不再有独立的今日用量行；日期标题不再被旧的 task-head 行挤占', () => {
     expect(rootRule('.mbh-task-head')).toBe('')
     expect(rootRule('.mbh-task-title')).toBe('')

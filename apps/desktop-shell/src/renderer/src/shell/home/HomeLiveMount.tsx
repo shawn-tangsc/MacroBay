@@ -31,6 +31,7 @@ import { buildHomeLiveScreen, homeCopyRequestsOf } from './homeLiveScreen'
 import type { HomeReturnFocusRequest } from './useHomeReturnFocus'
 import { useHomeRoleFilter } from './useHomeRoleFilter'
 import { useHomeStreamLog } from './useHomeStreamLog'
+import { useHomeDshDailyUsage } from './useHomeDshDailyUsage'
 
 export const HOME_LIVE_PAGE_LIMIT = 20
 
@@ -66,6 +67,8 @@ export function HomeLiveMount(props: Readonly<{
   const [state, setState] = useState<LiveState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [loadingOlder, setLoadingOlder] = useState(false)
+  const [dshRefresh, setDshRefresh] = useState(0)
+  const bumpDshRefresh = useCallback((): void => { setDshRefresh((value) => value + 1) }, [])
   const copy = hallCopyOf(language)
   const resolveText = useHomeCopyResolver(language, ports)
   const projection = state.status === 'ready' ? state.projection : null
@@ -93,7 +96,8 @@ export function HomeLiveMount(props: Readonly<{
   }, [selectedRoleId, slotRoster, policy])
   const streamLog = useHomeStreamLog({
     ports, active,
-    ...(roleActorKeys === undefined ? {} : { actorKeys: roleActorKeys })
+    ...(roleActorKeys === undefined ? {} : { actorKeys: roleActorKeys }),
+    onStreamEvent: bumpDshRefresh
   })
   const [detail, setDetail] = useState<WorkLogDetail | null>(null)
   const [openKey, setOpenKey] = useState<string | null>(null)
@@ -228,6 +232,7 @@ export function HomeLiveMount(props: Readonly<{
     }
 
     const unsubscribeAppended = ports.subscribeAppended((raw) => {
+      bumpDshRefresh()
       const payload = parseAgentHallAppended(raw)
       if (payload === undefined) return
       if (cursorRef.current !== null && payload.maxSeq <= cursorRef.current) return
@@ -262,7 +267,7 @@ export function HomeLiveMount(props: Readonly<{
       unsubscribeAppended()
       unsubscribeActivity()
     }
-  }, [ports, language, attempt, streamLog.loadInitial])
+  }, [ports, language, attempt, streamLog.loadInitial, bumpDshRefresh])
 
   const loadOlder = useCallback((): void => {
     if (loadOlderRole()) return
@@ -340,6 +345,20 @@ export function HomeLiveMount(props: Readonly<{
     }
   }, [roleView, state, language, timeZone, streamLog.state.lines, roleActorKeys])
 
+  const dshDays = useMemo(() => {
+    if (screen === null) return []
+    const set = new Set<string>()
+    for (const task of screen.tasks) if (task.day !== '') set.add(task.day)
+    return [...set].sort()
+  }, [screen])
+  const dshUsage = useHomeDshDailyUsage({
+    ports,
+    ...(timeZone === undefined ? {} : { timeZone }),
+    days: dshDays,
+    active,
+    refreshKey: `${attempt}:${dshRefresh}`
+  })
+
   if (state.status === 'loading') return <StateView state="loading" size="lg" />
   if (state.status === 'error') {
     return (
@@ -359,6 +378,7 @@ export function HomeLiveMount(props: Readonly<{
         language={language}
         {...(timeZone === undefined ? {} : { timeZone })}
         screen={screen!}
+        dshUsage={dshUsage}
         onLoadEarlier={loadOlder}
         {...(roleView === null
           ? { hasMoreTasks: state.hasMore, loadingEarlier: loadingOlder }

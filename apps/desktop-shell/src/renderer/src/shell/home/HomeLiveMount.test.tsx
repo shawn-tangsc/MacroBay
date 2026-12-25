@@ -368,9 +368,11 @@ describe('首页真实模式：三态与数据', () => {
       }
     })
     const dom = await render(fake.ports)
-    // 隐藏固定角色行不进任务列表，也不进按日 token 合计（条数与 token 用同一批可见任务）。
-    expect(dom.querySelector('.mbh-day-title')?.textContent).toContain('150 tok')
+    // 隐藏固定角色行不进任务列表；日期标题不再显示任务合计，旧端口缺 DSH 读口显示「读不到」。
+    expect(dom.querySelector('.mbh-day-title')?.textContent).not.toContain('150 tok')
     expect(dom.querySelector('.mbh-day-title')?.textContent).not.toContain('400 tok')
+    expect(dom.querySelector('.mbh-day-title')?.textContent).toContain('读不到')
+    expect(dom.querySelector('.mbh-task .mbh-tok')?.textContent).toContain('150 tok')
     expect(dom.querySelectorAll('.mbh-task')).toHaveLength(1)
     expect(fake.calls.some((call) => call.method === 'copy' && JSON.stringify(call.input).includes('fixed.key'))).toBe(true)
   })
@@ -998,9 +1000,10 @@ describe('首页真实模式：三态与数据', () => {
   })
 
 
-  it('日期分组标题显示当日 token 合计，筛选与加载更早后随任务更新；独立用量行不再出现', async () => {
+  it('日期标题显示 DSH 全天总用量；加载更早/角色筛选/实时事件后刷新，任务卡 tok 不变', async () => {
     const yesterday = '2026-12-16T10:00:00.000Z'
     const olderDay = '2026-12-15T10:00:00.000Z'
+    const dshCalls: Array<{ timeZone: string; days: readonly string[] }> = []
     const fake = fakeLive({
       list: async (input) => {
         const actorKeys = (input as { actorKeys?: readonly string[] } | undefined)?.actorKeys
@@ -1014,32 +1017,59 @@ describe('首页真实模式：三态与数据', () => {
           itemOf(10, { occurredAt: T, tokens: { input: 60, output: 40 } }),
           itemOf(9, { occurredAt: yesterday, tokens: { input: 150, output: 50 } })
         ], { hasMore: true, nextBeforeSeq: 9 })
+      },
+      dshDailyUsage: async (input: { timeZone: string; days: readonly string[] }) => {
+        dshCalls.push(input)
+        const totals: Record<string, number> = { '2026-12-17': 1000, '2026-12-16': 2000, '2026-12-15': 3000 }
+        return {
+          state: 'available' as const,
+          days: input.days.map((day) => ({ day, totalTokens: totals[day] ?? 0, calls: 1 }))
+        }
       }
     })
     const observer = stubViewportObserver()
     const dom = await render(fake.ports)
     const titles = (): string[] => [...dom.querySelectorAll('.mbh-day-title')].map((node) => node.textContent ?? '')
+    await settleHome(0)
     expect(dom.querySelector('.mbh-task-head')).toBeNull()
     expect(titles()[0]).toContain('2026-12-17')
-    expect(titles()[0]).toContain('· 100 tok')
+    expect(titles()[0]).toContain('· DSH 全天（全部会话 + 记忆整理）')
+    expect(titles()[0]).toContain('1.00k tok')
     expect(titles()[1]).toContain('2026-12-16')
-    expect(titles()[1]).toContain('· 200 tok')
+    expect(titles()[1]).toContain('2.00k tok')
+    // 任务卡自身 token 标签保持单任务 payload.tokens，没有改成 DSH 值。
+    expect(dom.querySelector('.mbh-task .mbh-tok')?.textContent).toBe('100 tok')
 
     observer.emit(true)
     await settleHome()
     await settleHome(0)
-    expect(titles().some((title) => title.includes('2026-12-15') && title.includes('· 300 tok'))).toBe(true)
+    await settleHome(0)
+    expect(titles().some((title) => title.includes('2026-12-15') && title.includes('3.00k tok'))).toBe(true)
 
     const roleCard = (name: string): HTMLButtonElement =>
       [...dom.querySelectorAll<HTMLButtonElement>('.mbh-card')]
         .find((node) => node.querySelector('.mbh-cn')?.textContent === name)!
     await act(async () => { roleCard('甲').click() })
     await settleHome(0)
+    await settleHome(0)
     expect(titles()).toHaveLength(1)
-    expect(titles()[0]).toContain('· 15 tok')
+    expect(titles()[0]).toContain('1.00k tok')
     await act(async () => { roleCard('甲').click() })
     await settleHome(0)
+    await settleHome(0)
     expect(titles()).toHaveLength(3)
+
+    // 实时事件后刷新 DSH 用量（不新增轮询）：emitStream 会通过 onStreamEvent 触发。
+    const callsBeforeStream = dshCalls.length
+    await act(async () => fake.emitStream({ maxSeq: 1 }))
+    await settleHome(0)
+    await settleHome(0)
+    expect(dshCalls.length).toBeGreaterThan(callsBeforeStream)
+    const callsBeforeAppend = dshCalls.length
+    await act(async () => fake.emitAppended({ maxSeq: 11 }))
+    await settleHome(0)
+    await settleHome(0)
+    expect(dshCalls.length).toBeGreaterThan(callsBeforeAppend)
   })
 
   it('加载更早任务时显示平台加载态，完成后消失', async () => {

@@ -1,5 +1,5 @@
 /**
- * 首页任务区：按日分组渲染（日期标题带条数与当日 token 合计）与可点击任务行。
+ * 首页任务区：按日分组渲染（日期标题带条数与 DSH 全天总用量）与可点击任务行。
  * 分组标题的吸顶样式在 home.css；这里只负责数据与无障碍名。
  */
 import type { ReactElement } from 'react'
@@ -10,13 +10,52 @@ import { agentAvatarUrlOf } from '@platform/agent-hall/desktop/avatarUrls'
 import { platformText } from '../../i18n/platformText'
 import { formatTokenCount } from '../agent-hall/usage'
 import type { ResolvedHomeTask } from './homeScreenText'
+import type { HomeDshUsageView } from './homeDshUsageTypes'
 import { fillTemplate } from './homeText'
 
 export type HomeTaskGroup = Readonly<{
   day: string
   items: readonly ResolvedHomeTask[]
-  tokenTotal: number | undefined
 }>
+
+function HomeDayDsh({
+  day,
+  usage,
+  label,
+  tokensTemplate,
+  unavailableText
+}: Readonly<{
+  day: string
+  usage: HomeDshUsageView | undefined
+  label: string
+  tokensTemplate: string
+  unavailableText: string
+}>): ReactElement | null {
+  if (usage === undefined || usage.status === 'loading') return null
+  if (usage.status === 'unavailable') {
+    return (
+      <span className="mbh-day-dsh">
+        <span className="mbh-day-dsh-label">{label}</span>
+        <span className="mbh-day-dsh-value is-unavailable">{unavailableText}</span>
+      </span>
+    )
+  }
+  const value = usage.byDay[day]
+  if (value === undefined) {
+    return (
+      <span className="mbh-day-dsh">
+        <span className="mbh-day-dsh-label">{label}</span>
+        <span className="mbh-day-dsh-value is-unavailable">{unavailableText}</span>
+      </span>
+    )
+  }
+  return (
+    <span className="mbh-day-dsh">
+      <span className="mbh-day-dsh-label">{label}</span>
+      <span className="mbh-day-dsh-value">{fillTemplate(tokensTemplate, { value: formatTokenCount(value.totalTokens) })}</span>
+    </span>
+  )
+}
 
 export function HomeTaskItem({
   task,
@@ -72,13 +111,15 @@ export function HomeTaskGroups({
   groups,
   avatarById,
   selectedTaskId,
-  onOpenTask
+  onOpenTask,
+  dshUsage
 }: Readonly<{
   language: AppLanguage
   groups: readonly HomeTaskGroup[]
   avatarById: ReadonlyMap<string, string>
   selectedTaskId?: string | null
   onOpenTask?: (workKey: string) => void
+  dshUsage?: HomeDshUsageView
 }>): ReactElement {
   const copy = platformText[language].home
   return (
@@ -88,11 +129,13 @@ export function HomeTaskGroups({
           <div className="mbh-day-title">
             <span>{group.day}</span>
             <span className="mbh-day-count">{fillTemplate(copy.panels.taskCount, { count: group.items.length })}</span>
-            {group.tokenTotal === undefined ? null : (
-              <span className="mbh-day-tokens">
-                {fillTemplate(copy.panels.dayTokens, { value: formatTokenCount(group.tokenTotal) })}
-              </span>
-            )}
+            <HomeDayDsh
+              day={group.day}
+              usage={dshUsage}
+              label={copy.panels.dayDshLabel}
+              tokensTemplate={copy.panels.dayDshTokens}
+              unavailableText={copy.panels.dayDshUnavailable}
+            />
           </div>
           <div className="mbh-day-grid">
             {group.items.map((task) => (

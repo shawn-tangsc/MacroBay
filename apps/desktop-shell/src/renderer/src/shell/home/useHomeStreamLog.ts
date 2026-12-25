@@ -76,6 +76,8 @@ export function useHomeStreamLog(input: Readonly<{
   active: boolean
   /** §9.18 服务端按 actorKey 集合过滤（角色卡/lead 含小弟）；undefined＝全部。 */
   actorKeys?: readonly string[]
+  /** 实时流水事件到达（用于首页其它读口如 DSH 全天用量同步刷新）。 */
+  onStreamEvent?: () => void
 }>): Readonly<{
   state: HomeStreamLogState
   loadInitial: () => Promise<void>
@@ -99,6 +101,8 @@ export function useHomeStreamLog(input: Readonly<{
   const olderCursorRef = useRef<number | null>(null)
   const hasMoreBeforeRef = useRef(false)
   const activeRef = useRef(active)
+  const onStreamEventRef = useRef(input.onStreamEvent)
+  onStreamEventRef.current = input.onStreamEvent
   const mountedRef = useRef(true)
   /** 每次 loadInitial 递增：旧首屏/旧翻页响应回来时若代数已变就丢弃，不覆盖新的 loading/error。 */
   const loadGenerationRef = useRef(0)
@@ -263,6 +267,7 @@ export function useHomeStreamLog(input: Readonly<{
 
   useEffect(() => {
     const unsubscribe = ports.subscribeStream(() => {
+      onStreamEventRef.current?.()
       void pullNewer()
     })
     return unsubscribe

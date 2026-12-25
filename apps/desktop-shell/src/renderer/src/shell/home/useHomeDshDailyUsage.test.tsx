@@ -1,0 +1,180 @@
+// @vitest-environment happy-dom
+/**
+ * 首页 DSH 全天用量 hook 的加载/刷新/竞态判据：
+ *  - 首载 loading→ready；缺端口/失败 unavailable（不带 0）；
+ *  - days 为空不发请求；真零来自 available 的 0；
+ *  - 飞行中再触发只补跑一次；旧响应按代数丢弃不覆盖新结果；
+ *  - active false→true 触发刷新。
+ */
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { useHomeDshDailyUsage, type HomeDshDailyUsagePorts, type HomeDshDailyUsageRequest, type HomeDshDailyUsageResponse } from './useHomeDshDailyUsage'
+import type { HomeDshUsageView } from './homeDshUsageTypes'
+
+let host: HTMLDivElement | undefined
+let root: Root | undefined
+
+afterEach(async () => {
+  if (root !== undefined) {
+    const current = root
+    root = undefined
+    await act(async () => { current.unmount() })
+  }
+  host?.remove()
+  host = undefined
+  document.body.replaceChildren()
+})
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (error: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+async function flush(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+}
+
+async function mount(ports: HomeDshDailyUsagePorts, input: Readonly<{
+  timeZone?: string
+  days: readonly string[]
+  active?: boolean
+  refreshKey?: string | number
+}>): Promise<{
+  read: () => HomeDshUsageView
+  rerender: (next: Readonly<{ timeZone?: string; days: readonly string[]; active?: boolean; refreshKey?: string | number }>) => Promise<void>
+}> {
+  let latest: HomeDshUsageView = { status: 'loading' }
+  function Harness(props: Readonly<{ timeZone?: string; days: readonly string[]; active?: boolean; refreshKey?: string | number }>): React.ReactElement {
+    latest = useHomeDshDailyUsage({ ports, ...props, active: props.active ?? true })
+    return createElement('div', { 'data-status': latest.status })
+  }
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  await act(async () => { root!.render(createElement(Harness, input)) })
+  await flush()
+  return {
+    read: () => latest,
+    rerender: async (next) => {
+      await act(async () => { root!.render(createElement(Harness, next)) })
+      await flush()
+    }
+  }
+}
+
+describe('useHomeDshDailyUsage', () => {
+  it('旧端口无 dshDailyUsage → unavailable，不发请求、不显示 0', async () => {
+    const mounted = await mount({}, { days: ['2026-12-26'] })
+    expect(mounted.read().status).toBe('unavailable')
+    expect('byDay' in mounted.read()).toBe(false)
+  })
+
+  it('首载 loading→ready；days 空不发请求；真零显示为 0', async () => {
+    const calls: HomeDshDailyUsageRequest[] = []
+    const gate = deferred<HomeDshDailyUsageResponse>()
+    const ports: HomeDshDailyUsagePorts = {
+      dshDailyUsage: async (input) => {
+        calls.push(input)
+        return gate.promise
+      }
+    }
+    const mounted = await mount(ports, { timeZone: 'Asia/Shanghai', days: ['2026-12-26'] })
+    expect(mounted.read().status).toBe('loading')
+    await act(async () => { gate.resolve({ state: 'available', days: [{ day: '2026-12-26', totalTokens: 0, calls: 0 }] }) })
+    await flush()
+    expect(mounted.read()).toEqual({
+      status: 'ready',
+      byDay: { '2026-12-26': { totalTokens: 0, calls: 0 } }
+    })
+    expect(calls[0]).toEqual({ timeZone: 'Asia/Shanghai', days: ['2026-12-26'] })
+  })
+
+  it('空 days 不发请求直接 ready 空表', async () => {
+    let calls = 0
+    const ports: HomeDshDailyUsagePorts = {
+      dshDailyUsage: async () => {
+        calls += 1
+        return { state: 'available', days: [] }
+      }
+    }
+    const mounted = await mount(ports, { days: [] })
+    expect(mounted.read()).toEqual({ status: 'ready', byDay: {} })
+    expect(calls).toBe(0)
+  })
+
+  it('刷新期间保留旧值，失败切 unavailable；飞行中再次触发只补跑一次', async () => {
+    let calls = 0
+    const first = deferred<HomeDshDailyUsageResponse>()
+    const second = deferred<HomeDshDailyUsageResponse>()
+    const ports: HomeDshDailyUsagePorts = {
+      dshDailyUsage: async () => {
+        calls += 1
+        if (calls === 1) return first.promise
+        if (calls === 2) return second.promise
+        return { state: 'unavailable', reasonCode: 'usage-db-busy' }
+      }
+    }
+    const mounted = await mount(ports, { days: ['2026-12-26'], refreshKey: 1 })
+    await act(async () => { first.resolve({ state: 'available', days: [{ day: '2026-12-26', totalTokens: 120, calls: 3 }] }) })
+    await flush()
+    expect(mounted.read().status).toBe('ready')
+
+    await mounted.rerender({ days: ['2026-12-26'], refreshKey: 2 })
+    expect(mounted.read().status).toBe('ready')
+    await mounted.rerender({ days: ['2026-12-26'], refreshKey: 3 })
+    expect(calls).toBe(2)
+    await act(async () => { second.resolve({ state: 'unavailable', reasonCode: 'usage-db-busy' }) })
+    await flush()
+    expect(calls).toBe(3)
+    expect(mounted.read()).toEqual({ status: 'unavailable', reasonCode: 'usage-db-busy' })
+  })
+
+  it('days 变化时旧响应按代数丢弃，不覆盖新请求结果', async () => {
+    const oldGate = deferred<HomeDshDailyUsageResponse>()
+    const newGate = deferred<HomeDshDailyUsageResponse>()
+    let calls = 0
+    const ports: HomeDshDailyUsagePorts = {
+      dshDailyUsage: async () => {
+        calls += 1
+        return calls === 1 ? oldGate.promise : newGate.promise
+      }
+    }
+    const mounted = await mount(ports, { days: ['2026-12-25'] })
+    await mounted.rerender({ days: ['2026-12-26'] })
+    // 单飞：旧请求未回时先记补跑，等它结束再发起新 days 的请求。
+    expect(calls).toBe(1)
+    await act(async () => { oldGate.resolve({ state: 'available', days: [{ day: '2026-12-25', totalTokens: 999, calls: 9 }] }) })
+    await flush()
+    expect(calls).toBe(2)
+    await act(async () => { newGate.resolve({ state: 'available', days: [{ day: '2026-12-26', totalTokens: 9, calls: 1 }] }) })
+    await flush()
+    expect(mounted.read()).toEqual({
+      status: 'ready',
+      byDay: { '2026-12-26': { totalTokens: 9, calls: 1 } }
+    })
+  })
+
+  it('页签从非激活切回激活时刷新一次', async () => {
+    let calls = 0
+    const ports: HomeDshDailyUsagePorts = {
+      dshDailyUsage: async () => {
+        calls += 1
+        return { state: 'available', days: [{ day: '2026-12-26', totalTokens: calls, calls: 1 }] }
+      }
+    }
+    const mounted = await mount(ports, { days: ['2026-12-26'], active: false })
+    expect(calls).toBe(1)
+    await mounted.rerender({ days: ['2026-12-26'], active: true })
+    expect(calls).toBe(2)
+  })
+
+})

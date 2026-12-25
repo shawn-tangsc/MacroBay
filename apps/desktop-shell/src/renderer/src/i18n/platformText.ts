@@ -53,8 +53,12 @@ export type PlatformText = {
       rolesCount: string
       /** 「共 N 条」里的计数后缀，参数是条数。 */
       taskCount: string
-      /** 日期分组标题后的当日 token 合计（`· {value} tok`）。 */
-      dayTokens: string
+      /** 日期分组标题后的 DSH 全天总用量标签（`· DSH 全天（全部会话 + 记忆整理）`）。 */
+      dayDshLabel: string
+      /** DSH 全天总用量数值（`{value} tok`）。 */
+      dayDshTokens: string
+      /** DSH 全天总用量读不到时的值（`读不到`）。 */
+      dayDshUnavailable: string
       /** 翻更早（真实模式记录列表）。 */
       loadEarlier: string
       /** 真实模式空态：名册 0 席 / 记录 0 条。 */
@@ -1778,7 +1782,9 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         usage: '今日用量',
         rolesCount: '· {count}',
         taskCount: '{count} 条',
-        dayTokens: '· {value} tok',
+        dayDshLabel: '· DSH 全天（全部会话 + 记忆整理）',
+        dayDshTokens: '{value} tok',
+        dayDshUnavailable: '读不到',
         loadEarlier: '加载更早的记录',
         rolesEmpty: '还没有角色',
         tasksEmpty: '还没有工作记录',
@@ -3302,7 +3308,9 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         usage: 'Usage today',
         rolesCount: '· {count}',
         taskCount: '{count}',
-        dayTokens: '· {value} tok',
+        dayDshLabel: '· DSH all-day (all sessions + memory)',
+        dayDshTokens: '{value} tok',
+        dayDshUnavailable: 'Unavailable',
         loadEarlier: 'Load earlier records',
         rolesEmpty: 'No roles yet',
         tasksEmpty: 'No work records yet',

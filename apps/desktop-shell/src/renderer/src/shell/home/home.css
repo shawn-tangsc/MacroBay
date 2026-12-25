@@ -914,10 +914,40 @@ button.mbh-card {
   top: 0;
   z-index: 3;
   background: var(--mbh-panel-solid);
+  flex-wrap: nowrap;
 }
-.mbh-day-title .mbh-day-count,
-.mbh-day-title .mbh-day-tokens {
+.mbh-day-title .mbh-day-count {
   font-size: var(--mbh-fs-10);
+  font-weight: 500;
+  color: var(--muted);
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.mbh-day-title .mbh-day-dsh {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex: 0 1 auto;
+  font-size: var(--mbh-fs-10);
+  font-weight: 500;
+  color: var(--muted);
+}
+.mbh-day-title .mbh-day-dsh-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mbh-day-title .mbh-day-dsh-value {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-weight: var(--mbh-fw-700);
+  color: var(--mbh-text-card-title);
+}
+.mbh-day-title .mbh-day-dsh-value.is-unavailable {
+  font-family: inherit;
   font-weight: 500;
   color: var(--muted);
 }

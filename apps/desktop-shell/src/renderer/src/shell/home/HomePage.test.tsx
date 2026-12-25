@@ -184,32 +184,58 @@ describe('HomePage', () => {
     expect(onToggleRole).toHaveBeenCalledWith('gamma')
   })
 
-  it('日期分组标题带条数与当日 token 合计；无 token 的日子不显示 0；独立用量行不再出现', async () => {
+  it('日期标题显示 DSH 全天总用量；加载中省略、缺键/读不到显示读不到、真零显示 0；独立用量行不再出现', async () => {
     const screen: ResolvedHomeScreen = {
       ...SNAPSHOT,
       usage: { title: '今日用量 — 9.99M tok', meta: '现在 2 个角色在干活 · 2026-12-25' },
       tasks: [
-        { ...SNAPSHOT.tasks[0]!, id: 't1', day: '2026-12-24', tokenTotal: 1000 },
-        { ...SNAPSHOT.tasks[0]!, id: 't2', day: '2026-12-24', tokenTotal: 2500 },
+        { ...SNAPSHOT.tasks[0]!, id: 't1', day: '2026-12-24', tokenLabel: '1.50k tok' },
+        { ...SNAPSHOT.tasks[0]!, id: 't2', day: '2026-12-24', tokenLabel: '2.00k tok' },
         { ...SNAPSHOT.tasks[0]!, id: 't3', day: '2026-12-25' }
       ]
     }
-    await act(async () => {
-      root?.render(createElement(HomePage, { language: 'zh-CN', screen }))
-    })
+    const renderWith = async (dshUsage?: Readonly<{ status: 'loading' } | { status: 'ready'; byDay: Readonly<Record<string, Readonly<{ totalTokens: number; calls: number }>>> } | { status: 'unavailable'; reasonCode: string }>) => {
+      await act(async () => {
+        root?.render(createElement(HomePage, {
+          language: 'zh-CN',
+          screen,
+          ...(dshUsage === undefined ? {} : { dshUsage })
+        }))
+      })
+    }
+    const titleTexts = (): string[] => [...(container?.querySelectorAll('.mbh-day-title') ?? [])].map((node) => node.textContent ?? '')
+
+    await renderWith({ status: 'loading' })
     expect(container?.querySelector('.mbh-task-head')).toBeNull()
-    const titles = [...(container?.querySelectorAll('.mbh-day-title') ?? [])].map((node) => node.textContent ?? '')
-    expect(titles).toHaveLength(2)
-    expect(titles[0]).toContain('2026-12-24')
-    expect(titles[0]).toContain('2 条')
-    expect(titles[0]).toContain('· 3.50k tok')
-    expect(titles[1]).toContain('2026-12-25')
-    expect(titles[1]).toContain('1 条')
-    expect(titles[1]).not.toContain('tok')
+    expect(container?.querySelector('.mbh-day-dsh')).toBeNull()
+    expect(titleTexts()[0]).toContain('2026-12-24')
+    expect(titleTexts()[0]).toContain('2 条')
+    expect(titleTexts()[0]).not.toContain('tok')
+
+    await renderWith({
+      status: 'ready',
+      byDay: {
+        '2026-12-24': { totalTokens: 457335379, calls: 12 },
+        '2026-12-25': { totalTokens: 0, calls: 0 }
+      }
+    })
+    expect(titleTexts()[0]).toContain('· DSH 全天（全部会话 + 记忆整理）')
+    expect(titleTexts()[0]).toContain('457.34M tok')
+    expect(titleTexts()[0]).not.toContain('任务合计')
+    expect(titleTexts()[1]).toContain('0 tok')
+    // 任务卡自己的 token 标签保持不动。
+    expect(container?.querySelector('.mbh-task .mbh-tok')?.textContent).toBe('1.50k tok')
     expect(container?.textContent).not.toContain('今日用量 —')
     expect(container?.textContent).not.toContain('现在 2 个角色在干活')
-  })
 
+    await renderWith({ status: 'ready', byDay: { '2026-12-24': { totalTokens: 9, calls: 1 } } })
+    expect(titleTexts()[1]).toContain('读不到')
+    expect(titleTexts()[1]).not.toContain('0 tok')
+
+    await renderWith({ status: 'unavailable', reasonCode: 'usage-db-missing' })
+    expect(titleTexts()[0]).toContain('读不到')
+    expect(titleTexts()[0]).not.toContain('0 tok')
+  })
 
   it('zsh 标题与空态文案为最近 24 小时（中英同步）', () => {
     expect(platformText['zh-CN'].home.terminal.title).toContain('最近 24 小时')
