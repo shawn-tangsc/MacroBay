@@ -148,7 +148,7 @@ describe('最近工作记录执行者与班组一致（running 取当前棒）',
       }
     })
 
-    // 当前棒＝审卡（巳蛇）：行显示巳蛇；墨鳞班组待命。
+    // 当前棒＝审卡（巳蛇）：行显示巳蛇；6 工位默认全忙，巳蛇棒无写手工位 on-chain。
     let el = renderElement(screen(makeClient(6)))
     await settle()
     let rows = Array.from(el.querySelectorAll('#workLogPanel .worklog-row'))
@@ -156,16 +156,19 @@ describe('最近工作记录执行者与班组一致（running 取当前棒）',
     expect(rows[1]!.querySelector('.wr-who')?.textContent).toBe('墨鳞')
     expect(rows[2]!.querySelector('.wr-who')?.textContent).toBe('墨鳞')
     expect(rows[3]!.querySelector('.wr-who')?.textContent).toBe('未记录角色')
-    expect(el.querySelector('.ws[data-id="mo"]')?.getAttribute('data-busy')).toBe('false')
-    expect(el.querySelector('.ws[data-id="mo"]')?.textContent ?? '').toContain('待命')
+    expect(el.querySelector('.ws[data-id="mo"]')?.getAttribute('data-busy')).toBe('true')
+    expect(el.querySelector('.ws[data-id="mo"]')?.classList.contains('on-chain')).toBe(false)
+    expect(el.querySelector('.ws[data-id="mo"]')?.textContent ?? '').toContain('忙')
+    expect(el.querySelectorAll('.ws.on-chain')).toHaveLength(0)
 
-    // 当前棒＝正文（墨鳞）：行显示墨鳞；墨鳞班组在忙。
+    // 当前棒＝正文（墨鳞）：行显示墨鳞；墨鳞工位 on-chain 高亮。
     resetRendered()
     el = renderElement(screen(makeClient(7)))
     await settle()
     rows = Array.from(el.querySelectorAll('#workLogPanel .worklog-row'))
     expect(rows[0]!.querySelector('.wr-who')?.textContent).toBe('墨鳞')
     expect(el.querySelector('.ws[data-id="mo"]')?.getAttribute('data-busy')).toBe('true')
+    expect(el.querySelector('.ws[data-id="mo"]')?.classList.contains('on-chain')).toBe(true)
     expect(el.querySelector('.ws[data-id="mo"]')?.textContent ?? '').toContain('忙')
   })
 })

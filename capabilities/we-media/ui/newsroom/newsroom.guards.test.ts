@@ -164,6 +164,23 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(css).not.toContain('.ws .meter')
   })
 
+  it('用户 11:17 默认忙：6 工位默认忙+忙动画不按运行态门控，当前棒 owner 才 on-chain', () => {
+    const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
+    expect(css).toContain('.we-newsroom .ws.is-busy .st i{animation:nr-pulse .9s infinite}')
+    expect(css).toContain('.we-newsroom .crew-live i{animation:nr-pulse 1.1s infinite}')
+    expect(css).not.toContain(".we-newsroom-body[data-run-state='running'] .ws.is-busy .st i")
+    expect(css).not.toContain(".we-newsroom-body[data-run-state='running'] .crew-live i")
+    expect(css).toContain('.we-newsroom .ws.is-busy .glyph{animation:nr-badgePulse 2.4s ease-in-out infinite}')
+    expect(css).toContain('.we-newsroom .ws.is-busy .glyph::after{animation:nr-spin 9s linear infinite}')
+    expect(css).toContain('.we-newsroom .ws.on-chain{border-color:')
+    const crew = readFileSync(join(NEWSROOM_DIR, 'CrewBoard.tsx'), 'utf8')
+    expect(crew).toContain("crew.liveBusy")
+    expect(crew).not.toContain('crew.liveIdle')
+    expect(crew).not.toContain('crew.liveUnavailable')
+    expect(crew).toContain('NEWSROOM_CREW.length')
+    expect(crew).toContain("owner === 'cang' || owner === 'mo'")
+  })
+
   it('§8ee3fcb 左舞台环境动效常驻（页面活跃/reduced-motion 门控），巳蛇棒轻呼吸只在 running+巳蛇棒', () => {
     const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
     // 用户 2026-12-25 10:55 最新口径：立绘/三环/扫光/光束/粒子网按设计稿常驻播放（不再要求 running）。
