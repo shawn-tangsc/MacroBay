@@ -172,6 +172,11 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(css).not.toContain('.ws .meter')
   })
 
+  it('成稿与已发列表：标题长串能在格内折行（.ttl 规则带 overflow-wrap:anywhere，窄档不压发送按钮）', () => {
+    const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
+    expect(css).toMatch(/\.we-newsroom \.news-item \.ttl\{[^}]*overflow-wrap:anywhere/u)
+  })
+
   it('用户 11:27 状态真实、动画默认常驻：工位动画不按忙态/运行态门控，on-chain 只给真实 owner', () => {
     const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
     expect(css).toContain('.we-newsroom .ws .st i{animation:nr-pulse .9s infinite}')
