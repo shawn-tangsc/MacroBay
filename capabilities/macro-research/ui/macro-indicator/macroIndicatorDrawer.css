@@ -84,6 +84,17 @@
 .mk-dayexpiry__series { display: grid; gap: 4px; width: 100%; margin: 0; padding: 0; list-style: none; }
 .mk-dayexpiry__series-row { display: flex; justify-content: space-between; gap: 12px; }
 .mk-dayexpiry__series-label { color: var(--muted); }
+.mk-dayexpiry__impact {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+}
+.mk-dayexpiry__impact-title { margin: 0; font-size: var(--font-meta); font-weight: 500; color: var(--text); }
+.mk-dayexpiry__impact-line { margin: 0; font-size: var(--font-meta); line-height: 1.5; color: var(--text-secondary); }
+.mk-dayexpiry__impact-caveat { margin: 0; font-size: var(--font-meta); line-height: 1.5; color: var(--muted); }
 /* 块底那行外链（「查看期权页」+ 有数的币种）：整块的第二行，不是并排的第二列。
    它是个 `<p>`，UA 的上下外边距会把这一行推离上面的数字，归零；间距跟着这一块走 4/8 档。
    标签是说明（次级色），链接走强调色 token 并带 focus 环——键盘读者要看得见自己停在哪。 */

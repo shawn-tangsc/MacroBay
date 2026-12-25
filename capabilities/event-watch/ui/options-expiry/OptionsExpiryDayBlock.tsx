@@ -39,6 +39,13 @@ export function OptionsExpiryDayBlock({ copy }: Readonly<{ copy: OptionsExpiryDa
           <span className="mk-dayexpiry__series-label">{row.label}</span> {row.state === 'available' ? row.amount : row.word}
         </li>)}
       </ul>}
+    {/* 重要到期日的固定解读（用户 2026-12-26 同意）：放在到期数字下面，只在周/月/季到期时出现。 */}
+    {copy.impact === undefined ? null
+      : <div className="mk-dayexpiry__impact" data-day-expiry-impact={copy.impact.tier}>
+        <p className="mk-dayexpiry__impact-title">{copy.impact.title}</p>
+        <p className="mk-dayexpiry__impact-line">{copy.impact.line}</p>
+        <p className="mk-dayexpiry__impact-caveat">{copy.impact.caveat}</p>
+      </div>}
     {/* 块底：外链只给**那天有数**的币种（用户 2026-11-26「详情里要有能直接打开过去的链接」）。
         与档位详情同一行、同一位置、同一条判据（`dayCurrencyLinks`）——同一天两个地方两种排法，
         读者只会以为其中一个是错的。 */}

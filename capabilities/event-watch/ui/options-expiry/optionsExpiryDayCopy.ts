@@ -72,6 +72,11 @@ export type OptionsExpiryDayCopy = Readonly<{
   venueOpen: string
   /** 外链的读屏名模板（`venueOpenAria`，含 `{currency}`）：可见文字不带目的地，读屏要带。 */
   venueOpenAria: string
+  /**
+   * 重要到期日固定解读（用户 2026-12-26 同意）：只在周/月/季到期时出，按当天最高档取一条；
+   * 没有统计倍数的每日到期不出。数字与样本量是固定文案，不调模型、不现场计算。
+   */
+  impact?: OptionsExpiryImpactCopy
 }>
 
 /**
@@ -80,6 +85,15 @@ export type OptionsExpiryDayCopy = Readonly<{
  * 与契约同形，也是**判别联合**：有数那一支必然带两条腿，缺价那一支只有一个词。这样
  * 「腿缺席时怎么兜」在类型层就不存在——读方不用再判「腿在不在」，按 `state` 两支各取各的。
  */
+export type OptionsExpiryImpactTier = 'weekly' | 'monthly' | 'quarterly'
+
+export type OptionsExpiryImpactCopy = Readonly<{
+  tier: OptionsExpiryImpactTier
+  title: string
+  line: string
+  caveat: string
+}>
+
 export type OptionsExpirySeriesRow = Readonly<{
   /** 档位的闭集 key：`monthly` / `weekly` / `daily` / `quarterly`，闭集外一律 `other`。源给的档位码不进这里。 */
   tier: string
@@ -159,6 +173,8 @@ export function optionsExpiryDayCopy(
   ].filter((line) => line !== '')
   const series = seriesRows(entry, resolveKey)
   const seriesField = series.length === 0 ? {} : { series }
+  const impact = optionsExpiryImpactOf(entry, resolveKey)
+  const impactField = impact === undefined ? {} : { impact }
   if (entry.state !== 'available') {
     return {
       state: entry.state,
@@ -167,6 +183,7 @@ export function optionsExpiryDayCopy(
       venueOpen: resolveKey(`${optionsExpiryCopyBase}.venueOpen`),
       venueOpenAria: resolveKey(`${optionsExpiryCopyBase}.venueOpenAria`),
       ...seriesField,
+      ...impactField,
       ...(word === undefined ? {} : { word }),
       ...(legs.length === 0 ? {} : { legs })
     }
@@ -180,10 +197,27 @@ export function optionsExpiryDayCopy(
     label,
     legs,
     ...seriesField,
+    ...impactField,
     helpLines: [...explain, ...(snapshot === undefined ? [] : [snapshot]), caveat].filter((line) => line !== ''),
     venueOpen: resolveKey(`${optionsExpiryCopyBase}.venueOpen`),
     venueOpenAria: resolveKey(`${optionsExpiryCopyBase}.venueOpenAria`)
   }
+}
+
+/** 当天最高一档到期（季 > 月 > 周 > 日）；只有周/月/季出重要到期解读，纯日到期不出。 */
+export function optionsExpiryImpactOf(
+  entry: MarketCalendarOptionsExpiry,
+  resolveKey: (key: string) => string
+): OptionsExpiryImpactCopy | undefined {
+  const tiers = new Set(orderedSeries(entry).map((row) => tierLabel(row.period, resolveKey).tier))
+  const tier: OptionsExpiryImpactTier | undefined = tiers.has('quarterly') ? 'quarterly'
+    : tiers.has('monthly') ? 'monthly'
+      : tiers.has('weekly') ? 'weekly' : undefined
+  if (tier === undefined) return undefined
+  const title = resolveKey(`${optionsExpiryCopyBase}.impact.title`)
+  const line = resolveKey(`${optionsExpiryCopyBase}.impact.${tier}`)
+  const caveat = resolveKey(`${optionsExpiryCopyBase}.impact.caveat`)
+  return { tier, title, line, caveat }
 }
 
 /**

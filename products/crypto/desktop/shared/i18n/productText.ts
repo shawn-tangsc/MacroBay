@@ -824,7 +824,16 @@ export const productText = {
               venueOpenAria: '{currency} · 在 Deribit 查看期权页',
               /* 档位行的读屏名：{day} 是这一天、{time} 是行里那个时刻、{tier} 是档位名。
                  可见文字只有「时刻 + 档位名」，读屏要有那一天才知道点开的是哪天的哪一档。 */
-              tierRowAria: '{day} {time} {tier}'
+              tierRowAria: '{day} {time} {tier}',
+              /* 重要到期日的固定解读（用户 2026-12-26 同意）：不调模型；只在周/月/季到期时出，
+                 按当天最高档取一条。季度样本只有 4 次，口径句必须带上，不构成方向预测。 */
+              impact: {
+                title: '重要到期日：影响短线波动，不决定方向',
+                weekly: '每周到期：到期后 4 小时波动约为日常的 1.4 倍。',
+                monthly: '月度到期：到期后 4 小时约为日常的 1.6 倍，24 小时后回到日常水平。',
+                quarterly: '季度到期：到期前后 1–4 小时约为日常的 2.3–2.8 倍（样本只有 4 次，参考性有限）。',
+                caveat: '以上是历史波动倍数的观察，不构成方向预测；季度样本只有 4 次，不宜当作规律。'
+              }
             },
             /* 架构师定的停用说明（逐字，改字要先过情报模块产品经理）。{date} 来自源注册表的
                `lastSuccessfulSyncAt`，不是另抄一份日期。 */
@@ -2411,7 +2420,14 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               tierDetailTitle: '{tier} · {venue}',
               venueOpen: 'View options page',
               venueOpenAria: '{currency} · View the options page on Deribit',
-              tierRowAria: '{tier} on {day} at {time}'
+              tierRowAria: '{tier} on {day} at {time}',
+              impact: {
+                title: 'Key expiry day: short-term volatility, not direction',
+                weekly: 'Weekly expiry: volatility about 4 hours after expiry is roughly 1.4× usual.',
+                monthly: 'Monthly expiry: about 1.6× usual in the 4 hours after expiry, returning to normal within 24 hours.',
+                quarterly: 'Quarterly expiry: about 2.3–2.8× usual 1–4 hours around expiry (only 4 samples, limited confidence).',
+                caveat: 'Historical volatility multiples, not a direction call; the quarterly sample has only 4 observations and should not be treated as a rule.'
+              }
             },
             blsUnavailableNotice: 'BLS official calendar: this network cannot fetch it automatically (the official site returns 403) and automatic sync has stopped; the BLS events in the database come from the last successful sync ({date}), and their release times are unknown.',
             officialUnavailableShort: 'The BLS official schedule cannot be fetched',
