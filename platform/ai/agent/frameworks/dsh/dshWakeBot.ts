@@ -150,8 +150,10 @@ export async function wakeDshBotByName(
           if (!idle || Date.now() >= busyDeadline) return { ok: false, code: 'new-part-busy', attempts: 0 }
           continue
         }
-        // 非 busy 的换段失败（宿主不支持/HTTP 错误）：沿用原口径，只记日志、照常发。
-        break
+        // 固定角色（chief / channel-bot）与回滚关闭：按原口径不换段、仍发原会话。
+        if (fresh.state === 'skipped') break
+        // 非 busy 的换段失败（宿主不支持/HTTP 错误）：不落旧 part（用户 2026-12-25），这一单具名失败。
+        return { ok: false, code: fresh.code, attempts: 0 }
       }
     }
     const response = await poster.post('send', { sessionId: freshSessionId ?? botId, text: input.text, requestId: input.idempotencyKey })

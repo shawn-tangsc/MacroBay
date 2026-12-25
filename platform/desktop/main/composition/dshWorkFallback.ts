@@ -12,7 +12,7 @@ import {
   WORK_RESULT_FALLBACK_SCAN_MS,
   type WorkFallbackCandidate
 } from '@platform/ai/agent/frameworks/dsh/dshWorkResultFallback'
-import { startFreshPartViaPoster } from '@platform/ai/agent/frameworks/dsh/dshFreshPartBeforeTask'
+import { startFreshPartViaPosterResult } from '@platform/ai/agent/frameworks/dsh/dshFreshPartBeforeTask'
 import { dshProcessAccess, ensureDshReady } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
 import { getPlatformFetch } from '../../../network/platformFetch'
 import { openSqliteDatabase } from '../../../storage/sqlite/openSqliteDatabase'
@@ -124,7 +124,7 @@ export async function resolveWorkFallbackInjection(
   if (url === undefined) return null
   const poster = await createDshBotPost({ url, fetchImpl: getPlatformFetch() })
   if (!poster.ok) return null
-  const freshSessionId = await startFreshPartViaPoster({
+  const fresh = await startFreshPartViaPosterResult({
     post: poster.post,
     botId: caller,
     runId: fallbackIdempotencyKey(candidate),
@@ -132,7 +132,9 @@ export async function resolveWorkFallbackInjection(
     botName: CHIEF_NAME,
     ...(log === undefined ? {} : { log: (_level, event, fields) => log(event, fields) })
   })
-  const sessionId = freshSessionId ?? caller
+  // 换段失败不落旧 part（用户 2026-12-25）；固定角色/回滚关闭是 skipped，仍按原会话发。
+  if (fresh.state === 'not-started') return null
+  const sessionId = fresh.state === 'started' ? fresh.sessionId : caller
   return {
     toBotId: caller,
     sessionId,

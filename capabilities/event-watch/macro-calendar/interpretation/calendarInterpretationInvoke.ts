@@ -25,8 +25,8 @@ import type { CalendarInterpretationIoStore } from './calendarInterpretationIoSt
  * 4. 每次真调用先落一行回执（`mi_calendar_interpretation_io`）：成功只留状态与耗时，
  *    失败留题面原文与具名码。
  * 5. 每次解读任务开始前先换一段干净 part（用户 2026-12-24 定，没有特例）：走平台统一
- *    `startFreshPartBeforeTask`（默认开、环境变量整体回滚、忙时由端口排队、每任务只换一次、
- *    换段失败只记 `MI_DSH_FRESH_PART` 不阻塞），成功后把新 sessionId 带进这次调用与 trace。
+ *    `startFreshPartBeforeTask`（默认开、环境变量整体回滚、忙时由端口排队、每任务只换一次），
+ *    成功后把新 sessionId 带进这次调用与 trace；换段失败不落旧 part、这一条具名失败（2026-12-25）。
  * 6. 整段任务（换段 + 回执 + 调用）包进平台 `runInBotLane`（按丑牛 botId）：与 ask_bot / 频道应答
  *    / wakeBot / 分析作者共用进程级同一把锁，同 bot 忙时后一单等前一单结束再换段，不落旧 part。
  */
@@ -47,6 +47,8 @@ export const calendarInterpretationFailureCodes = Object.freeze({
   runtimeUnavailable: 'dsh-runtime-unavailable',
   /** 端口抛错（连调用都没发出去）。 */
   invokeFailed: 'dsh-invoke-failed',
+  /** 任务前换干净段的步骤失败（不退回旧 part 的具名结果，用户 2026-12-25）。 */
+  freshPartFailed: 'dsh-fresh-part-failed',
   /** 端口把「还在跑」交回来（端口自己的契约说不会，真发生就按超时收尾并说清是哪一档）。 */
   stillRunning: 'dsh-still-running',
   /** 正文解析不出字符串（端口成功但形状不认识）。 */
@@ -114,7 +116,7 @@ export function createCalendarInterpretationInvoke(deps: Readonly<{
       }, async () => {
         /**
          * 每个解读任务开始前先开一段干净 part（走平台统一实现）：一次解读就是一个任务，没有多问链；
-         * 换段失败/不支持只记 `MI_DSH_FRESH_PART`、照常发（不阻塞读者这条解读）；
+         * 同 bot 忙时排队等当前轮结束；换段失败不落旧 part、这一条具名失败（用户 2026-12-25）；
          * 环境变量 `MACROBAY_FRESH_PART_BEFORE_TASK` / 旧新闻开关显式关闭时整体回滚，不换段。
          * 成功时把新 sessionId 带进这次 invoke，明确落在新 part 上，不靠服务端猜。
          */
@@ -127,6 +129,15 @@ export function createCalendarInterpretationInvoke(deps: Readonly<{
             surface: 'calendar-interpretation', taskId: request.taskId, ...fields
           })
         })
+        if (fresh.state === 'failed') {
+          // 换段失败不落旧 part（用户 2026-12-25）：这条解读具名失败，不挤进上一单的段。
+          emit('warn', 'MI_CALENDAR_INTERPRETATION_DSH_FAILED', {
+            eventKey: identity.eventKey, botId: runtime.botId,
+            detailCode: calendarInterpretationFailureCodes.freshPartFailed,
+            ...(fresh.code === undefined ? {} : { code: fresh.code })
+          })
+          return failure('provider-error', calendarInterpretationFailureCodes.freshPartFailed, runtime.botId)
+        }
         const freshSessionId = fresh.sessionId
 
         const text = request.messages.map((message) => message.content).join('\n\n')

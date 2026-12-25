@@ -33,7 +33,7 @@ function portReturning(result: InvocationResult): { port: InvocationPort; calls:
   const calls: Array<Record<string, unknown>> = []
   const port: InvocationPort = {
     invoke: async (input) => { calls.push(input as unknown as Record<string, unknown>); return result },
-    startFreshPart: async () => ({ state: 'not-started', code: 'dsh-new-part-unsupported' } as const)
+    startFreshPart: async () => ({ state: 'started', sessionId: 'fresh-default' } as const)
   }
   return { port, calls }
 }
@@ -118,7 +118,7 @@ describe('解读调用点：DSH 丑牛', () => {
     expect(calls.map((call) => call.sessionId)).toEqual(['fresh-1', 'fresh-2'])
   })
 
-  it('换段没开成只记 MI_DSH_FRESH_PART，每次任务各记各的 runId', async () => {
+  it('换段没开成只记 MI_DSH_FRESH_PART，每次任务各记各的 runId；两条都具名失败、不向旧段发问', async () => {
     const logs: Array<{ level: string; event: string; fields: Record<string, unknown> }> = []
     const calls: Array<Record<string, unknown>> = []
     const port: InvocationPort = {
@@ -129,8 +129,12 @@ describe('解读调用点：DSH 丑牛', () => {
       resolveRuntime: async () => ({ port, botId: 'session-ox' }), timeoutMs: 1_000,
       log: (level, event, fields) => logs.push({ level, event, fields: fields ?? {} })
     })
-    await invoke(request)
-    await invoke(request)
+    await expect(invoke(request)).resolves.toMatchObject({
+      ok: false, failureDetailCode: calendarInterpretationFailureCodes.freshPartFailed
+    })
+    await expect(invoke(request)).resolves.toMatchObject({
+      ok: false, failureDetailCode: calendarInterpretationFailureCodes.freshPartFailed
+    })
     const freshLogs = logs.filter((line) => line.event === 'MI_DSH_FRESH_PART')
     expect(freshLogs).toHaveLength(2)
     expect(freshLogs.every((line) => line.fields.surface === 'calendar-interpretation'
@@ -138,10 +142,10 @@ describe('解读调用点：DSH 丑牛', () => {
       && line.fields.state === 'not-started'
       && line.fields.code === 'dsh-part-busy')).toBe(true)
     expect(new Set(freshLogs.map((line) => line.fields.runId)).size).toBe(2)
-    expect(calls.every((call) => !('sessionId' in call))).toBe(true)
+    expect(calls).toHaveLength(0)
   })
 
-  it('同一 bot 上另一条 run 正占着会话时不切它的 part：记 another-analysis-active，照常发', async () => {
+  it('同一 bot 上另一条 run 正占着会话时不抢它的 part：记 another-analysis-active，本单具名失败、不落旧段', async () => {
     const logs: Array<{ level: string; event: string; fields: Record<string, unknown> }> = []
     const freshCalls: Array<Record<string, unknown>> = []
     const calls: Array<Record<string, unknown>> = []
@@ -155,10 +159,11 @@ describe('解读调用点：DSH 丑牛', () => {
       resolveRuntime: async () => ({ port, botId: 'session-ox' }), timeoutMs: 1_000,
       log: (level, event, fields) => logs.push({ level, event, fields: fields ?? {} })
     })
-    await expect(invoke(request)).resolves.toMatchObject({ ok: true })
+    await expect(invoke(request)).resolves.toMatchObject({
+      ok: false, failureDetailCode: calendarInterpretationFailureCodes.freshPartFailed
+    })
     expect(freshCalls).toHaveLength(0)
-    expect(calls).toHaveLength(1)
-    expect(calls[0]).not.toHaveProperty('sessionId')
+    expect(calls).toHaveLength(0)
     expect(logs.some((line) => line.event === 'MI_DSH_FRESH_PART'
       && line.fields.surface === 'calendar-interpretation'
       && line.fields.code === 'another-analysis-active')).toBe(true)
@@ -249,16 +254,17 @@ describe('解读调用点：DSH 丑牛', () => {
     expect(calls[0]).toMatchObject({ sessionId: 'fresh-lane' })
   })
 
-  it('换段没开成（忙/不支持）只记日志、照常发，且不把旧段猜成新段', async () => {
+  it('换段没开成（忙）→ 本单具名失败，零 invoke，不落旧段', async () => {
     const calls: Array<Record<string, unknown>> = []
     const port: InvocationPort = {
       startFreshPart: async () => ({ state: 'not-started', code: 'dsh-part-busy' }),
       invoke: async (input) => { calls.push(input as unknown as Record<string, unknown>); return completed('正文一段') }
     }
     const invoke = createCalendarInterpretationInvoke({ resolveRuntime: async () => ({ port, botId: 'session-ox' }), timeoutMs: 1_000 })
-    await expect(invoke(request)).resolves.toMatchObject({ ok: true })
-    expect(calls).toHaveLength(1)
-    expect(calls[0]).not.toHaveProperty('sessionId')
+    await expect(invoke(request)).resolves.toMatchObject({
+      ok: false, failureDetailCode: calendarInterpretationFailureCodes.freshPartFailed
+    })
+    expect(calls).toHaveLength(0)
   })
 
   it('成功：回执行先有题面（inflight）再回填 answered，按口径不留原文', async () => {
@@ -272,7 +278,7 @@ describe('解读调用点：DSH 丑牛', () => {
         expect(row?.botId).toBe('session-ox')
         return completed('正文一段')
       },
-      startFreshPart: async () => ({ state: 'not-started', code: 'dsh-new-part-unsupported' } as const)
+      startFreshPart: async () => ({ state: 'started', sessionId: 'fresh-io' } as const)
     }
     const invoke = createCalendarInterpretationInvoke({
       resolveRuntime: async () => ({ port, botId: 'session-ox' }), timeoutMs: 1_000, io
@@ -288,7 +294,7 @@ describe('解读调用点：DSH 丑牛', () => {
     const io = ioStore()
     const port: InvocationPort = {
       invoke: async () => { throw new Error('socket closed') },
-      startFreshPart: async () => ({ state: 'not-started', code: 'dsh-new-part-unsupported' } as const)
+      startFreshPart: async () => ({ state: 'started', sessionId: 'fresh-io' } as const)
     }
     const invoke = createCalendarInterpretationInvoke({
       resolveRuntime: async () => ({ port, botId: 'session-ox' }), timeoutMs: 1_000, io

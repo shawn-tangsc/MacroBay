@@ -54,7 +54,8 @@ export type DshInvocationResult = Readonly<{
 }>
 
 /**
- * 开干净 part 的失败闭集。**不删会话、不并发**：忙就回 `dsh-part-busy`，调用方按旧 part 继续。
+ * 开干净 part 的失败闭集。**不删会话、不并发**：宿主还在跑上一轮时先排队等它结束再换；
+ * 超过等待上限仍是 `dsh-part-busy`，调用方按「换段失败、不落旧 part」处理（用户 2026-12-25 定）。
  */
 export type DshFreshPartCode =
   | 'dsh-part-busy'
@@ -116,8 +117,10 @@ export type DshInvocationPort = Readonly<{
    *
    * 语义与边界（用户 2026-12-07 定、Chief 2026-12-07 派）：
    * - 成功 → `{ state: 'started', sessionId }`；旧 part 进 `bot.segments` 留档，**不删任何东西**；
-   * - 同一 bot 已有调用在跑 → 立刻 `dsh-part-busy`，**不排队等**；调用方在旧 part 上继续；
-   * - 开不出来（服务端拒绝/网络/超时/取消）→ `not-started` + 具名码，**永不抛**，分析照旧。
+   * - 同一 bot 已有调用在跑 → 排队等当前轮结束再换；宿主报忙时反复重试到上限，
+   *   超限仍返回 `dsh-part-busy`，由调用方具名失败、**不退回旧 part**（用户 2026-12-25 定）；
+   * - 开不出来（服务端拒绝/网络/超时/取消）→ `not-started` + 具名码，**永不抛**；调用方据此
+   *   具名失败、不落旧 part。
    */
   startFreshPart: (input: Readonly<{ botId: string; signal?: AbortSignal }>) => Promise<DshFreshPartOutcome>
 }>
@@ -164,6 +167,13 @@ export function createDshInvocationPort(deps: Readonly<{
    * 免得再添一个凭空的数字：同一个人上一轮跑太久时，这一问应当具名失败，而不是被吊死。
    */
   queueWaitMs?: number
+  /**
+   * 换段撞上宿主「当前轮还没结束」（dsh-part-busy）时最多等多久：忙就排队等这一轮结束再换，
+   * 不把新任务退到旧 part（用户 2026-12-25 定）。默认 15 分钟，与同 bot 车道租期同源。
+   */
+  freshPartBusyWaitMs?: number
+  /** 忙时重试换段的间隔，默认 1 秒。 */
+  freshPartBusyPollMs?: number
 }>): DshInvocationPort {
   const now = deps.now ?? (() => Date.now())
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms) }))
@@ -171,6 +181,8 @@ export function createDshInvocationPort(deps: Readonly<{
   // 同一 bot 串行：前一笔没回来之前，后一笔在这里排队（不是并发）。
   const queues = new Map<string, Promise<unknown>>()
   const queueWaitMs = deps.queueWaitMs ?? idleProbeMs
+  const freshPartBusyWaitMs = deps.freshPartBusyWaitMs ?? 15 * 60_000
+  const freshPartBusyPollMs = deps.freshPartBusyPollMs ?? 1_000
   const logHop = (event: string, fields: Record<string, unknown>): void => { deps.log?.(event, fields) }
 
   /**
@@ -261,35 +273,50 @@ export function createDshInvocationPort(deps: Readonly<{
       // **排在它后面等当前轮结束再换段**（不再立刻回 dsh-part-busy 让新任务落旧 part）。
       // 排队只在同一 bot 的调用队列里串行；不同 bot 互不影响。
       return runExclusive(input.botId, async () => {
-        if (signalAborted()) {
-          return finishFreshPart(input.botId, { state: 'not-started', code: 'dsh-new-part-aborted' })
-        }
-        const start = deps.transport.startFreshPart
-        if (start === undefined) {
-          return finishFreshPart(input.botId, { state: 'not-started', code: 'dsh-new-part-unsupported' })
-        }
-        let raw
-        try {
-          raw = await start({
-            botId: input.botId,
-            ...(input.signal === undefined ? {} : { signal: input.signal })
-          })
-        } catch (error) {
-          const detail = error instanceof Error ? error.message : String(error)
-          const aborted = error instanceof Error && error.name === 'AbortError'
-          const code: DshFreshPartCode = aborted
-            ? (signalAborted() ? 'dsh-new-part-aborted' : 'dsh-new-part-timeout')
-            : 'dsh-new-part-failed'
-          return finishFreshPart(input.botId, { state: 'not-started', code, detail })
-        }
-        if (!raw.ok) {
+        const busyDeadline = now() + freshPartBusyWaitMs
+        let busyLogged = false
+        for (;;) {
+          if (signalAborted()) {
+            return finishFreshPart(input.botId, { state: 'not-started', code: 'dsh-new-part-aborted' })
+          }
+          const start = deps.transport.startFreshPart
+          if (start === undefined) {
+            return finishFreshPart(input.botId, { state: 'not-started', code: 'dsh-new-part-unsupported' })
+          }
+          let raw
+          try {
+            raw = await start({
+              botId: input.botId,
+              ...(input.signal === undefined ? {} : { signal: input.signal })
+            })
+          } catch (error) {
+            const detail = error instanceof Error ? error.message : String(error)
+            const aborted = error instanceof Error && error.name === 'AbortError'
+            const code: DshFreshPartCode = aborted
+              ? (signalAborted() ? 'dsh-new-part-aborted' : 'dsh-new-part-timeout')
+              : 'dsh-new-part-failed'
+            return finishFreshPart(input.botId, { state: 'not-started', code, detail })
+          }
+          if (raw.ok) {
+            return finishFreshPart(input.botId, { state: 'started', sessionId: raw.sessionId })
+          }
+          const code = classifyFreshPartFailure(raw.code, raw.message)
+          if (code === 'dsh-part-busy' && !signalAborted() && now() < busyDeadline) {
+            if (!busyLogged) {
+              busyLogged = true
+              logHop('dsh-new-part-busy-wait', {
+                bot: input.botId, waitMs: freshPartBusyWaitMs, pollMs: freshPartBusyPollMs
+              })
+            }
+            await sleep(freshPartBusyPollMs)
+            continue
+          }
           return finishFreshPart(input.botId, {
             state: 'not-started',
-            code: classifyFreshPartFailure(raw.code, raw.message),
+            code,
             ...(raw.message === undefined ? {} : { detail: raw.message })
           })
         }
-        return finishFreshPart(input.botId, { state: 'started', sessionId: raw.sessionId })
       })
     },
 

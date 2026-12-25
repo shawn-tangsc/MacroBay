@@ -99,7 +99,7 @@ describe('叫醒某只 bot：暂时性失败按同一个 requestId 重试', () =
     expect(calls.filter((call) => call.endpoint === 'send').every((call) => call.payload.sessionId === 'session-fresh')).toBe(true)
   })
 
-  it('换段失败不阻塞叫醒：只记具名日志，仍按旧 part 发出', async () => {
+  it('换段失败（非 busy）不落旧 part：只记具名日志，这一单具名失败、零 send', async () => {
     const logs: Array<{ event: string; fields: Record<string, unknown> }> = []
     const sent: Array<Record<string, unknown>> = []
     const outcome = await wakeDshBotByName(
@@ -118,8 +118,8 @@ describe('叫醒某只 bot：暂时性失败按同一个 requestId 重试', () =
         }) as never
       }
     )
-    expect(outcome).toMatchObject({ ok: true, attempts: 1 })
-    expect(sent[0]?.sessionId).toBe('bot-1')
+    expect(outcome).toMatchObject({ ok: false, code: 'new-part-http-500', attempts: 1 })
+    expect(sent).toEqual([])
     expect(logs[0]).toMatchObject({
       event: 'MI_DSH_FRESH_PART',
       fields: { runId: 'k', botId: 'bot-1', state: 'not-started', code: 'new-part-http-500' }
@@ -186,7 +186,7 @@ describe('叫醒某只 bot：暂时性失败按同一个 requestId 重试', () =
     expect(events).toEqual(['analysis:start', 'analysis:end', 'wake:new-part', 'wake:send'])
   })
 
-  it('生产接线未传 log：换段失败仍落具名日志（默认 stdout）', async () => {
+  it('生产接线未传 log：换段失败仍落具名日志（默认 stdout），且不落旧 part', async () => {
     const spy = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     try {
       const outcome = await wakeDshBotByName(
@@ -205,7 +205,7 @@ describe('叫醒某只 bot：暂时性失败按同一个 requestId 重试', () =
           retryDelaysMs: []
         }
       )
-      expect(outcome).toMatchObject({ ok: true })
+      expect(outcome).toMatchObject({ ok: false, code: 'new-part-http-500' })
       expect(spy).toHaveBeenCalledWith(expect.stringContaining('MI_DSH_FRESH_PART'))
       expect(spy).toHaveBeenCalledWith(expect.stringContaining('new-part-http-500'))
     } finally {

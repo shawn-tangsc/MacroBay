@@ -13,10 +13,12 @@ import { isContextPreservingIdentity } from '@platform/ai/agent/roles/contextRol
  * 2026-12-25 明确：**只有「call 单个智能体、复用长期会话」的入口**走这里；每次新群/新会话的任务
  * 自带宽新会话，不调用这里、不发 `new-part`）。
  *
- * 三条口径：
+ * 四条口径：
  * - 同一个 runId 只换一次：多问链的 q1…qN、自审、修复轮共用这一段；
- * - 失败不阻塞：忙/不支持/抛错都只记一行 `MI_DSH_FRESH_PART`，照常跑这一单，不重试；
- * - 排队等当前轮结束：端口按同一 bot 串行，当前轮跑完才换段，不拿旧 part 糊弄新任务。
+ * - 忙就排队等：端口按同一 bot 串行、宿主报忙时重试到当前轮结束，不拿旧 part 糊弄新任务（用户 2026-12-25）；
+ * - 换段失败不落旧段：结果显式分 `started / skipped / failed`，failed 的调用方必须具名失败，
+ *   不再拿 `undefined` 当「照常发到旧段」；要回到旧行为只有显式回滚开关；
+ * - 具名日志：成功/跳过/失败都记一行 `MI_DSH_FRESH_PART`。
  */
 export type FreshPartTaskLog = (level: 'info' | 'warn', event: string, fields: Record<string, unknown>) => void
 
@@ -26,6 +28,14 @@ export type FreshPartPort = Readonly<{
 
 export type FreshPartTaskResult = Readonly<{
   claim: FreshPartClaim | 'skip-role'
+  /**
+   * started = 拿到新段；skipped = 按口径不换段（固定角色 / 回滚开关）；
+   * failed = 要求换段但没换成 —— **这一单不得落旧 part**（用户 2026-12-25：忙就排队等，
+   * 不退回旧段），调用方必须具名失败，不能拿 undefined sessionId 当「照常发」。
+   */
+  state: 'started' | 'skipped' | 'failed'
+  /** skipped / failed 的具名原因码。 */
+  code?: string
   /** 换段成功时的新 sessionId（后续第一问要显式发到它）；失败/跳过时缺席。 */
   sessionId?: string
 }>
@@ -50,10 +60,10 @@ export async function startFreshPartBeforeTask(input: Readonly<{
       state: 'skipped',
       code: 'context-preserving-role'
     })
-    return { claim: 'skip-role' }
+    return { claim: 'skip-role', state: 'skipped', code: 'context-preserving-role' }
   }
   // 回滚开关对所有入口一视同仁（用户 2026-12-24/25：环境变量只作整体回滚）。
-  if (!freshPartBeforeRunEnabled(globalThis.process.env)) return { claim: 'skip-disabled' }
+  if (!freshPartBeforeRunEnabled(globalThis.process.env)) return { claim: 'skip-disabled', state: 'skipped', code: 'disabled' }
   const claim = claimFreshPartForRun(input.runId, input.botId)
   if (claim === 'skip-active') {
     input.log?.('info', 'MI_DSH_FRESH_PART', {
@@ -62,14 +72,18 @@ export async function startFreshPartBeforeTask(input: Readonly<{
       state: 'not-started',
       code: 'another-analysis-active'
     })
-    return { claim }
+    // 另一条 run 正占着这只 bot 的会话：不抢它的段，也不把本单塞进它正在用的段 → 具名失败。
+    return { claim, state: 'failed', code: 'another-analysis-active' }
   }
   if (claim === 'skip-claimed') {
     const sessionId = freshPartSessionOf(input.runId, input.botId)
-    return sessionId === undefined ? { claim } : { claim, sessionId }
+    return sessionId === undefined
+      ? { claim, state: 'failed', code: 'fresh-part-not-started' }
+      : { claim, state: 'started', sessionId }
   }
   const start = input.port?.startFreshPart
-  if (typeof start !== 'function') return { claim }
+  // 端口没有换段能力：按「没换成」处理，不悄悄退回旧 part。
+  if (typeof start !== 'function') return { claim, state: 'failed', code: 'fresh-part-unsupported' }
   try {
     const outcome = await start.call(input.port, {
       botId: input.botId,
@@ -83,9 +97,9 @@ export async function startFreshPartBeforeTask(input: Readonly<{
         ? { sessionId: outcome.sessionId }
         : { code: outcome.code, ...(outcome.detail === undefined ? {} : { detail: outcome.detail }) })
     })
-    if (outcome.state !== 'started') return { claim }
+    if (outcome.state !== 'started') return { claim, state: 'failed', code: outcome.code }
     rememberFreshPartSession(input.runId, input.botId, outcome.sessionId)
-    return { claim, sessionId: outcome.sessionId }
+    return { claim, state: 'started', sessionId: outcome.sessionId }
   } catch (error) {
     input.log?.('warn', 'MI_DSH_FRESH_PART', {
       runId: input.runId,
@@ -94,7 +108,7 @@ export async function startFreshPartBeforeTask(input: Readonly<{
       code: 'fresh-part-threw',
       detail: error instanceof Error ? error.message : String(error)
     })
-    return { claim }
+    return { claim, state: 'failed', code: 'fresh-part-threw' }
   }
 }
 

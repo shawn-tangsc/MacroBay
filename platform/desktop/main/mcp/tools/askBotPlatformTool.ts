@@ -205,7 +205,7 @@ export function createAskBotPlatformTool(input: {
         })
       })
       // 每次任务开始前先换一段干净 part（用户 2026-12-24：所有智能体任务，没有特例）。
-      // 失败/忙只记日志、照常发这一单，不阻塞；同一 requestKey 的追问共用这一段。
+      // 忙在端口里排队等当前轮结束；换段失败具名失败、不落旧 part；同一 requestKey 的追问共用这一段。
       const fresh = await startFreshPartBeforeTask({
         port,
         botId: invocation.botId,
@@ -213,6 +213,10 @@ export function createAskBotPlatformTool(input: {
         ...(invocation.roleId === undefined ? {} : { roleId: invocation.roleId }),
         log: (_level, event, fields) => input.log(event, fields)
       })
+      // 换段失败不落旧 part（用户 2026-12-25）：这一单具名失败，不把新任务挤进上一单的段。
+      if (fresh.state === 'failed') {
+        return { ok: false, code: 'invoke-failed', dshCode: `fresh-part-failed:${fresh.code ?? 'unknown'}` }
+      }
       const result = await port.invoke({
         botId: invocation.botId,
         ...(fresh.sessionId === undefined ? {} : { sessionId: fresh.sessionId }),

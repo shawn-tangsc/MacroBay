@@ -82,8 +82,9 @@ export function createAnalysisInvocation(deps: Readonly<{
   allowedTools?: readonly string[]
   /**
    * 每个新任务开始前先换一段干净 part（用户 2026-12-12 起，2026-12-24 扩到全部作者）。
-   * 只在该 run 的**第一次调用前**做一次；2 秒上界，忙/失败只记日志、继续跑，不重试、不阻塞这一单；
-   * 四问中途不换。默认开，环境变量只作全角色回滚开关；显式 false 也可关。
+   * 只在该 run 的**第一次调用前**做一次；四问中途不换。默认开，环境变量只作全角色回滚开关；
+   * 显式 false 也可关。换段忙时由端口排队等当前轮结束；换段没换成 → 这一单具名失败、不落旧 part
+   * （用户 2026-12-25）。
    */
   freshPartBeforeRun?: boolean
   now?: () => number
@@ -171,12 +172,16 @@ export function createAnalysisInvocation(deps: Readonly<{
 
   /**
    * 下一单开始前换干净 part：只在该 run 的整条链开始后、第一问前换一次；链中间一律不换。
-   * 成功/忙/失败/被别的链占着都只记一行 `MI_DSH_FRESH_PART`，然后照常跑这一单。
-   * 2 秒上界：换段是附加动作，绝不能让第一问替它等（2026-12-07 那次白等超时的教训）。
+   * 成功/跳过/失败都记一行 `MI_DSH_FRESH_PART`；忙在端口里排队等当前轮结束，换段没换成
+   * （含等到上限仍忙、被别的链占着、抛错）→ 返回 ok:false，这一单具名失败、**不落旧 part**
+   * （用户 2026-12-25）。回滚开关关闭或固定角色时才不换段、按旧口径继续。
    */
-  const ensureFreshPartBeforeRun = async (taskId: string, runtime: AnalysisInvocationRuntime): Promise<string | undefined> => {
-    if (deps.freshPartBeforeRun === false) return undefined
-    if (deps.freshPartBeforeRun === undefined && !freshPartBeforeRunEnabled(globalThis.process.env)) return undefined
+  type FreshPartGate =
+    | Readonly<{ ok: true; sessionId?: string }>
+    | Readonly<{ ok: false; code: string }>
+  const ensureFreshPartBeforeRun = async (taskId: string, runtime: AnalysisInvocationRuntime): Promise<FreshPartGate> => {
+    if (deps.freshPartBeforeRun === false) return { ok: true }
+    if (deps.freshPartBeforeRun === undefined && !freshPartBeforeRunEnabled(globalThis.process.env)) return { ok: true }
     const runKey = runKeyOf(taskId)
     const fresh = await startFreshPartBeforeTask({
       port: runtime.port,
@@ -184,7 +189,9 @@ export function createAnalysisInvocation(deps: Readonly<{
       runId: runKey,
       log: (level, _event, fields) => logFreshPart(fields, level)
     })
-    return fresh.sessionId
+    // 换段失败（含等到上限仍是 busy）：这一单具名失败，**不拿旧 part 跑**（用户 2026-12-25）。
+    if (fresh.state === 'failed') return { ok: false, code: fresh.code ?? 'fresh-part-failed' }
+    return fresh.sessionId === undefined ? { ok: true } : { ok: true, sessionId: fresh.sessionId }
   }
 
   /**
@@ -209,7 +216,14 @@ export function createAnalysisInvocation(deps: Readonly<{
     const startedAt = now()
     const runtime = await deps.resolveRuntime().catch(() => undefined)
     if (runtime === undefined) return { ok: false, errorCode: 'model-not-ready', trace: traceOf(request.taskId, startedAt, undefined) }
-    const freshSessionId = await ensureFreshPartBeforeRun(request.taskId, runtime)
+    const freshPart = await ensureFreshPartBeforeRun(request.taskId, runtime)
+    if (!freshPart.ok) {
+      return {
+        ok: false, errorCode: 'provider-error', detailCode: `fresh-part-failed:${freshPart.code}`,
+        trace: traceOf(request.taskId, startedAt, runtime.botId, 'provider-error', undefined)
+      }
+    }
+    const freshSessionId = freshPart.sessionId
     bindToolLedgerToCall(request.taskId, runtime, freshSessionId)
     let result
     try {
@@ -276,7 +290,11 @@ export function createAnalysisInvocation(deps: Readonly<{
       const startedAt = now()
       const runtime = await deps.resolveRuntime().catch(() => undefined)
       if (runtime === undefined) return failure<TOutput>(request.taskId, startedAt, 'model-not-ready')
-      const freshSessionId = await ensureFreshPartBeforeRun(request.taskId, runtime)
+      const freshPart = await ensureFreshPartBeforeRun(request.taskId, runtime)
+      if (!freshPart.ok) {
+        return failure<TOutput>(request.taskId, startedAt, 'provider-error', runtime.botId)
+      }
+      const freshSessionId = freshPart.sessionId
       bindToolLedgerToCall(request.taskId, runtime, freshSessionId)
       const turn = (turns.get(request.taskId) ?? 0) + 1
       turns.set(request.taskId, turn)

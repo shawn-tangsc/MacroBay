@@ -26,7 +26,7 @@ describe('startFreshPartBeforeTask：按任务边界换干净 part', () => {
     expect(port.startFreshPart).toHaveBeenCalledTimes(1)
     // 同一任务链的后续各问仍显式发到第一问换出来的新段（不回落到服务端猜当前 part）。
     expect(first.sessionId).toBe('session-fresh')
-    expect(second).toEqual({ claim: 'skip-claimed', sessionId: 'session-fresh' })
+    expect(second).toEqual({ claim: 'skip-claimed', state: 'started', sessionId: 'session-fresh' })
 
     endAnalysisRun('run-1')
     await startFreshPartBeforeTask({ port, botId: 'session-capital', runId: 'run-2' })
@@ -41,10 +41,11 @@ describe('startFreshPartBeforeTask：按任务边界换干净 part', () => {
     }
     beginAnalysisRun('run-1')
     expect(claimFreshPartForRun('run-1', 'session-capital')).toBe('claim')
-    await startFreshPartBeforeTask({
+    const blocked = await startFreshPartBeforeTask({
       port, botId: 'session-capital', runId: 'run-2',
       log: (level, event, fields) => logs.push({ event: `${level}:${event}`, fields })
     })
+    expect(blocked).toMatchObject({ state: 'failed', code: 'another-analysis-active' })
     expect(port.startFreshPart).not.toHaveBeenCalled()
     expect(logs).toEqual([{
       event: 'info:MI_DSH_FRESH_PART',
@@ -52,13 +53,15 @@ describe('startFreshPartBeforeTask：按任务边界换干净 part', () => {
     }])
   })
 
-  it('换段忙/抛错不阻塞：只记具名日志，不重试', async () => {
+  it('换段忙/抛错 → 显式 failed，不抛、不重试，调用方据此不落旧段', async () => {
     const logs: Array<{ event: string; fields: Record<string, unknown> }> = []
     const busy = { startFreshPart: vi.fn(async () => ({ state: 'not-started' as const, code: 'dsh-part-busy' as const })) }
-    await startFreshPartBeforeTask({
+    const busyResult = await startFreshPartBeforeTask({
       port: busy, botId: 'session-x', runId: 'run-busy',
       log: (_level, event, fields) => logs.push({ event, fields })
     })
+    expect(busyResult).toMatchObject({ state: 'failed', code: 'dsh-part-busy' })
+    expect(busyResult.sessionId).toBeUndefined()
     expect(busy.startFreshPart).toHaveBeenCalledTimes(1)
     expect(logs[0]).toEqual({
       event: 'MI_DSH_FRESH_PART',
@@ -66,10 +69,11 @@ describe('startFreshPartBeforeTask：按任务边界换干净 part', () => {
     })
 
     const throwing = { startFreshPart: vi.fn(async () => { throw new Error('socket hang up') }) }
-    await startFreshPartBeforeTask({
+    const throwResult = await startFreshPartBeforeTask({
       port: throwing, botId: 'session-x', runId: 'run-throw',
       log: (level, event, fields) => logs.push({ event: `${level}:${event}`, fields })
     })
+    expect(throwResult).toMatchObject({ state: 'failed', code: 'fresh-part-threw' })
     expect(throwing.startFreshPart).toHaveBeenCalledTimes(1)
     expect(logs[1]).toEqual({
       event: 'warn:MI_DSH_FRESH_PART',

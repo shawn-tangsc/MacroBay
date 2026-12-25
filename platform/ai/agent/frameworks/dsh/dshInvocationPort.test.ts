@@ -239,11 +239,41 @@ describe('DSH 调用端口', () => {
     expect(events).toEqual([{ botId: 'session-monkey', state: 'started', sessionId: 'session-fresh' }])
   })
 
-  it('maps the bridge busy refusal to dsh-part-busy and keeps the old part', async () => {
+  it('bridge busy is not a failure: wait for the current turn to end, then switch and use the new part', async () => {
+    let busyCalls = 0
+    const startFreshPart = vi.fn(async () => {
+      busyCalls += 1
+      return busyCalls === 1
+        ? { ok: false as const, code: 'bot/refused', message: 'Wait for the current turn to finish before starting a new part' }
+        : { ok: true as const, sessionId: 'session-fresh' }
+    })
+    let clock = 0
+    const logs: Array<{ event: string; fields: Record<string, unknown> }> = []
+    const port = createDshInvocationPort({
+      transport: transport({ startFreshPart }),
+      now: () => clock,
+      sleep: async (ms) => { clock += ms },
+      log: (event, fields) => logs.push({ event, fields })
+    })
+
+    const outcome = await port.startFreshPart({ botId: 'session-monkey' })
+
+    expect(outcome).toEqual({ state: 'started', sessionId: 'session-fresh' })
+    expect(startFreshPart).toHaveBeenCalledTimes(2)
+    expect(logs.some((line) => line.event === 'dsh-new-part-busy-wait')).toBe(true)
+  })
+
+  it('busy held to the wait limit returns dsh-part-busy (the caller must not fall back to the old part)', async () => {
     const startFreshPart = vi.fn(async () => ({
       ok: false as const, code: 'bot/refused', message: 'Wait for the current turn to finish before starting a new part'
     }))
-    const port = createDshInvocationPort({ transport: transport({ startFreshPart }), sleep: async () => undefined })
+    let clock = 0
+    const port = createDshInvocationPort({
+      transport: transport({ startFreshPart }),
+      now: () => clock,
+      sleep: async (ms) => { clock += ms },
+      freshPartBusyWaitMs: 3_000
+    })
 
     const outcome = await port.startFreshPart({ botId: 'session-monkey' })
 
@@ -251,12 +281,10 @@ describe('DSH 调用端口', () => {
       state: 'not-started', code: 'dsh-part-busy',
       detail: 'Wait for the current turn to finish before starting a new part'
     })
-    // 开不成不拖死分析：这一跑仍在旧 part 上完成。
-    await expect(port.invoke({ botId: 'session-monkey', idempotencyKey: 'k', text: '旧 part', timeoutMs: 1_000 }))
-      .resolves.toMatchObject({ outcome: { state: 'completed' } })
+    expect(clock).toBeGreaterThanOrEqual(3_000)
   })
 
-  it('does not fail the analysis when opening the part throws, and logs the code', async () => {
+  it('opening the part throws → logs dsh-new-part-failed with the code (no silent success)', async () => {
     const startFreshPart = vi.fn(async () => { throw new Error('socket hang up') })
     const events: DshFreshPartEvent[] = []
     const port = createDshInvocationPort({
@@ -268,8 +296,6 @@ describe('DSH 调用端口', () => {
     const outcome = await port.startFreshPart({ botId: 'session-monkey' })
 
     expect(outcome).toEqual({ state: 'not-started', code: 'dsh-new-part-failed', detail: 'socket hang up' })
-    await expect(port.invoke({ botId: 'session-monkey', idempotencyKey: 'k', text: '旧 part', timeoutMs: 1_000 }))
-      .resolves.toMatchObject({ outcome: { state: 'completed' } })
     expect(events).toEqual([{ botId: 'session-monkey', state: 'not-started', code: 'dsh-new-part-failed', detail: 'socket hang up' }])
   })
 

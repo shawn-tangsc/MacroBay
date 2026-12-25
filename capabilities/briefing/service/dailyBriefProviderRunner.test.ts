@@ -38,8 +38,8 @@ describe('DSH 日报 runner', () => {
     const runner = createDailyBriefProviderRunner({
       port: {
         invoke,
-        // 端口没这能力时回 not-started：任务照旧跑，只是继续用旧 part。
-        startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const })
+        // 每次任务先换一段干净 part；这里新段与 botId 同名只为保持断言口径。
+        startFreshPart: async () => ({ state: 'started' as const, sessionId: 'session-1046036e' })
       },
       botId: 'session-1046036e', timeoutMs: 300_000
     })
@@ -55,7 +55,7 @@ describe('DSH 日报 runner', () => {
 
   it('carries the tool steps back as runtime invocations', async () => {
     const invoke = invokeWith({ state: 'completed', runId: 'r', text: 'x' }, [{ name: 'get_daily_pulse', callId: 'call-1' }])
-    const runner = createDailyBriefProviderRunner({ port: { invoke, startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const }) }, botId: 'session-1', timeoutMs: 1_000 })
+    const runner = createDailyBriefProviderRunner({ port: { invoke, startFreshPart: async () => ({ state: 'started' as const, sessionId: 'session-1' }) }, botId: 'session-1', timeoutMs: 1_000 })
     const result = await runner.start({ date: '2026-12-05', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
     expect(result.toolInvocations).toEqual([{ toolCallId: 'call-1', toolName: 'get_daily_pulse' }])
   })
@@ -67,7 +67,7 @@ describe('DSH 日报 runner', () => {
       [{ state: 'unavailable', code: 'dsh-unavailable' }, 'dsh-unavailable']
     ] as const
     for (const [outcome, code] of cases) {
-      const runner = createDailyBriefProviderRunner({ port: { invoke: invokeWith(outcome as InvocationOutcome), startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const }) }, botId: 'session-1', timeoutMs: 1_000 })
+      const runner = createDailyBriefProviderRunner({ port: { invoke: invokeWith(outcome as InvocationOutcome), startFreshPart: async () => ({ state: 'started' as const, sessionId: 'session-1' }) }, botId: 'session-1', timeoutMs: 1_000 })
       const result = await runner.start({ date: '2026-12-05', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
       expect(result, code).toMatchObject({ stopped: true, stoppedReason: 'failed', failureCode: code, assistantText: '' })
     }
@@ -83,7 +83,7 @@ describe('DSH 日报 runner', () => {
   it('hands back the trace identity for the attempts row', async () => {
     const onTrace = vi.fn()
     const runner = createDailyBriefProviderRunner({
-      port: { invoke: invokeWith({ state: 'completed', runId: 'session-1046036e', text: 'x' }), startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const }) },
+      port: { invoke: invokeWith({ state: 'completed', runId: 'session-1046036e', text: 'x' }), startFreshPart: async () => ({ state: 'started' as const, sessionId: 'session-1046036e' }) },
       botId: 'session-1046036e', timeoutMs: 1_000, onTrace
     })
     await runner.start({ date: '2026-12-05', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
@@ -95,7 +95,7 @@ describe('DSH 日报 runner', () => {
 
   it('keeps the edition identity on the correction turn instead of borrowing the session id', async () => {
     const invoke = invokeWith({ state: 'completed', runId: 'r', text: 'x' })
-    const runner = createDailyBriefProviderRunner({ port: { invoke, startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const }) }, botId: 'session-1', timeoutMs: 1_000 })
+    const runner = createDailyBriefProviderRunner({ port: { invoke, startFreshPart: async () => ({ state: 'started' as const, sessionId: 'session-1' }) }, botId: 'session-1', timeoutMs: 1_000 })
     await runner.start({ date: '2026-12-05', periodId: 'default', locale: 'en-US', prompt: 'p' })
     await runner.continue('session-1', '纠正轮')
     expect(invoke).toHaveBeenLastCalledWith(expect.objectContaining({
@@ -209,24 +209,27 @@ describe('日报 runner 换 part（每次任务开始前开一段干净上下文
     }))
   })
 
-  it('换段拿不到时保持原行为：start 返回 botId，trace 的 sessionId 也是 botId', async () => {
+  it('换段失败（忙）→ 这一期具名失败，不向旧 part 发问、不取 trace', async () => {
     const onTrace = vi.fn()
     const startFreshPart = vi.fn(async () => ({ state: 'not-started' as const, code: 'dsh-part-busy' as const }))
+    const invoke = invokeWith({ state: 'completed', runId: 'r', text: 'ok' })
     const runner = createDailyBriefProviderRunner({
-      port: { invoke: invokeWith({ state: 'completed', runId: 'r', text: 'ok' }), startFreshPart },
+      port: { invoke, startFreshPart },
       botId: 'bot-rabbit', timeoutMs: 1_000, onTrace, log: () => undefined
     })
 
     const startedRun = await runner.start({ date: '2026-12-24', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
 
-    expect(startedRun.sessionId).toBe('bot-rabbit')
-    expect(startedRun.dshTrace).toMatchObject({ botId: 'bot-rabbit', sessionId: 'bot-rabbit' })
-    expect(onTrace).toHaveBeenCalledWith(expect.objectContaining({
-      botId: 'bot-rabbit', sessionId: 'bot-rabbit'
-    }))
+    expect(startedRun).toMatchObject({
+      stopped: true, stoppedReason: 'failed', failureCode: 'dsh-fresh-part-failed',
+      failureDetail: 'dsh-part-busy', assistantText: ''
+    })
+    expect(startFreshPart).toHaveBeenCalledTimes(1)
+    expect(invoke).not.toHaveBeenCalled()
+    expect(onTrace).not.toHaveBeenCalled()
   })
 
-  it('换段忙/不支持：记一行 MI_DSH_FRESH_PART，按旧 part 继续，不失败不重试', async () => {
+  it('换段失败（忙）：记一行 MI_DSH_FRESH_PART，不向旧 part 发问', async () => {
     const logs: Array<{ level: string; event: string; fields: Readonly<Record<string, unknown>> }> = []
     const startFreshPart = vi.fn(async () => ({ state: 'not-started' as const, code: 'dsh-part-busy' as const, detail: 'busy' }))
     const invoke = invokeWith({ state: 'completed', runId: 'r', text: 'ok' })
@@ -238,9 +241,9 @@ describe('日报 runner 换 part（每次任务开始前开一段干净上下文
 
     const result = await runner.start({ date: '2026-12-24', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
 
-    expect(result).toMatchObject({ assistantText: 'ok' })
+    expect(result).toMatchObject({ stopped: true, failureCode: 'dsh-fresh-part-failed' })
     expect(startFreshPart).toHaveBeenCalledTimes(1)
-    expect(invoke.mock.calls[0]?.[0]).not.toHaveProperty('sessionId')
+    expect(invoke).not.toHaveBeenCalled()
     expect(logs).toEqual([{
       level: 'info',
       event: 'MI_DSH_FRESH_PART',
@@ -251,7 +254,7 @@ describe('日报 runner 换 part（每次任务开始前开一段干净上下文
     }])
   })
 
-  it('换段抛错：只记 fresh-part-threw，任务照常跑完', async () => {
+  it('换段抛错：记 fresh-part-threw，这一期具名失败、不向旧 part 发问', async () => {
     const logs: Array<{ level: string; event: string; fields: Readonly<Record<string, unknown>> }> = []
     const startFreshPart = vi.fn(async () => { throw new Error('socket hang up') })
     const invoke = invokeWith({ state: 'completed', runId: 'r', text: 'ok' })
@@ -263,7 +266,10 @@ describe('日报 runner 换 part（每次任务开始前开一段干净上下文
 
     const result = await runner.start({ date: '2026-12-24', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
 
-    expect(result).toMatchObject({ assistantText: 'ok' })
+    expect(result).toMatchObject({
+      stopped: true, failureCode: 'dsh-fresh-part-failed', failureDetail: 'fresh-part-threw', assistantText: ''
+    })
+    expect(invoke).not.toHaveBeenCalled()
     expect(logs[0]).toMatchObject({
       level: 'warn', event: 'MI_DSH_FRESH_PART',
       fields: { botId: 'bot-rabbit', state: 'not-started', code: 'fresh-part-threw', detail: 'socket hang up' }

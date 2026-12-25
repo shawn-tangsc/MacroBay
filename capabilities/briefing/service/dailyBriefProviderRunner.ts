@@ -80,7 +80,7 @@ export function createDailyBriefProviderRunner(deps: DailyBriefProviderRunnerDep
     readonly edition: Readonly<{ editionDate: string; periodId: string; locale: 'zh-CN' | 'en-US' }>
     /** 这一次任务的平台换段任务键（`briefing:<date>:<periodId>:<locale>`）；finish 时按它撤记账。 */
     readonly runId: string
-    /** 这一次任务的新 part sessionId；换段拿不到时不设，invoke 不传 sessionId（按旧 part 继续）。 */
+    /** 这一次任务的新 part sessionId；不换段（固定角色/回滚开关）时不设，invoke 不传 sessionId。 */
     readonly freshSessionId?: string
     turn: number
     readonly botId: string
@@ -150,8 +150,8 @@ export function createDailyBriefProviderRunner(deps: DailyBriefProviderRunnerDep
       const edition = { editionDate: input.date, periodId: input.periodId, locale: input.locale } as const
       const runId = runIdFor(edition)
       // 任务开始前换一段干净 part 统一走平台的 `startFreshPartBeforeTask`（用户 2026-12-24/25：
-      // 默认开、按 runId 只换一次、同 bot 排队、环境变量 MACROBAY_FRESH_PART_BEFORE_TASK 全入口回滚、
-      // 失败只记 `MI_DSH_FRESH_PART` 不阻塞）。同一 (date, periodId, locale) 的生成在服务层已合并，
+      // 默认开、按 runId 只换一次、同 bot 忙时排队等、环境变量 MACROBAY_FRESH_PART_BEFORE_TASK 全入口回滚、
+      // 换段失败不落旧 part）。同一 (date, periodId, locale) 的生成在服务层已合并，
       // 清掉上一趟可能遗留的记账（异常没走 finish 时）保证每一次 start 都真的开新段。
       endFreshPartRun(runId)
       const fresh = await startFreshPartBeforeTask({
@@ -161,6 +161,14 @@ export function createDailyBriefProviderRunner(deps: DailyBriefProviderRunnerDep
         log: logFreshPart,
         ...(input.signal === undefined ? {} : { signal: input.signal })
       })
+      if (fresh.state === 'failed') {
+        // 换段失败不落旧 part（用户 2026-12-25）：这一期具名失败，不用旧会话生成。
+        return {
+          created: false, sessionId: 'dsh-unavailable', assistantText: '', toolInvocations: [],
+          stopped: true, stoppedReason: 'failed', failureCode: 'dsh-fresh-part-failed',
+          failureDetail: fresh.code ?? 'unknown'
+        }
+      }
       const freshSessionId = fresh.sessionId
       // 新段拿到时 key 就是新段 id（attempts/provenance 与 dshTrace 都指得到它）；拿不到时保持原行为用 botId。
       const key = freshSessionId ?? runtime.botId

@@ -41,13 +41,14 @@ export function createAgentTurnPort(deps: AgentTurnPortDeps = {}): AgentTurnPort
     const turn = (turns.get(request.workKey) ?? 0) + 1
     turns.set(request.workKey, turn)
     // 每次任务开始前先换一段干净 part（用户 2026-12-24：所有智能体任务，没有特例）；
-    // 同一 workKey 的多轮共用这一段，下一单（新 workKey）再换。失败只记日志、照常跑。
+    // 同一 workKey 的多轮共用这一段，下一单（新 workKey）再换。换段失败不落旧 part（用户 2026-12-25）。
     const fresh = await startFreshPartBeforeTask({
       port: runtime.port,
       botId: runtime.botId,
       runId: request.workKey,
       ...(request.signal === undefined ? {} : { signal: request.signal })
     })
+    if (fresh.state === 'failed') throw new Error(`fresh-part-failed:${fresh.code ?? 'unknown'}`)
     // 端口只抛「连调用都没发出去」这一类，错误原样透出——不在这里吞掉或改写。
     const result = await runtime.port.invoke({
       botId: runtime.botId,

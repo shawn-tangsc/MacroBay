@@ -98,12 +98,14 @@ describe('工具预算在换段关闭/失败时仍生效（2026-12-25 阻断修�
     await drive(h)
   })
 
-  it('换段失败（dsh-part-busy）没有新 sessionId → 绑 runtime.botId，第 4 次仍拒绝', async () => {
+  it('换段失败（dsh-part-busy）→ 这一单具名失败，不向旧段发问（零 invoke）', async () => {
     const h = harness({
       botId: 'session-monkey',
       start: async () => ({ state: 'not-started' as const, code: 'dsh-part-busy' as const })
     })
-    await drive(h)
+    const result = await h.author.invoke(ask('run-1:q1') as never)
+    expect(result).toMatchObject({ ok: false, errorCode: 'provider-error' })
+    expect(h.invoke).not.toHaveBeenCalled()
   })
 })
 
@@ -157,15 +159,16 @@ describe('新闻分析：换 part 的时机', () => {
     expect(h.startFreshPart).toHaveBeenCalledTimes(2)
   })
 
-  it('同一 bot 另一条任务链还在跑时不抢占（不切它的 part）', async () => {
+  it('同一 bot 另一条任务链还在跑时不抢占它的 part：本单具名失败，不挤进它的段', async () => {
     const h = harness()
     beginAnalysisRun('run-1')
     await h.author.invoke(ask('run-1:q1') as never)
 
     beginAnalysisRun('run-2')
-    await h.author.invoke(ask('run-2:q1') as never)
+    const second = await h.author.invoke(ask('run-2:q1') as never)
 
-    expect(h.order).toEqual(['fresh', 'call:analysis:run-1:q1:1', 'call:analysis:run-2:q1:1'])
+    expect(second).toMatchObject({ ok: false, errorCode: 'provider-error' })
+    expect(h.order).toEqual(['fresh', 'call:analysis:run-1:q1:1'])
     expect(h.startFreshPart).toHaveBeenCalledTimes(1)
   })
 
@@ -187,7 +190,7 @@ describe('新闻分析：换 part 的时机', () => {
     expect(h.order[0]).toBe('fresh')
   })
 
-  it('换段失败（忙）→ 照样开跑、只记一条、不重试', async () => {
+  it('换段失败（忙）→ 具名失败、不向旧段发问、不重试，只记一条日志', async () => {
     const logs: Array<{ event: string; fields: Record<string, unknown> }> = []
     setAnalysisDiagnosticLog((_level, event, fields) => { logs.push({ event, fields: fields ?? {} }) })
     const h = harness({ start: async () => ({ state: 'not-started', code: 'dsh-part-busy', detail: 'busy' }) })
@@ -195,7 +198,8 @@ describe('新闻分析：换 part 的时机', () => {
 
     const result = await h.author.invoke(ask('run-1:q1') as never)
 
-    expect(result).toMatchObject({ ok: true })
+    expect(result).toMatchObject({ ok: false, errorCode: 'provider-error' })
+    expect(h.invoke).not.toHaveBeenCalled()
     expect(h.startFreshPart).toHaveBeenCalledTimes(1)
     expect(logs).toEqual([{
       event: 'MI_DSH_FRESH_PART',
@@ -203,7 +207,7 @@ describe('新闻分析：换 part 的时机', () => {
     }])
   })
 
-  it('换段抛错 → 分析不失败、不重试，日志带 fresh-part-threw', async () => {
+  it('换段抛错 → 这一单具名失败、不向旧段发问、不重试，日志带 fresh-part-threw', async () => {
     const logs: Array<{ event: string; fields: Record<string, unknown> }> = []
     setAnalysisDiagnosticLog((_level, event, fields) => { logs.push({ event, fields: fields ?? {} }) })
     const h = harness({ start: async () => { throw new Error('socket hang up') } })
@@ -211,7 +215,8 @@ describe('新闻分析：换 part 的时机', () => {
 
     const result = await h.author.invoke(ask('run-1:q1') as never)
 
-    expect(result).toMatchObject({ ok: true })
+    expect(result).toMatchObject({ ok: false, errorCode: 'provider-error' })
+    expect(h.invoke).not.toHaveBeenCalled()
     expect(h.startFreshPart).toHaveBeenCalledTimes(1)
     expect(logs[0]).toMatchObject({
       event: 'MI_DSH_FRESH_PART',

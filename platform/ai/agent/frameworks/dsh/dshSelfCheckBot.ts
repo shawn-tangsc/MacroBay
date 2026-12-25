@@ -180,12 +180,20 @@ export async function runDailySelfCheck(input: {
   if (ensured.created) input.log('info', 'dsh.selfcheck-bot-created', { botId: ensured.botId })
   const startedAt = input.now?.() ?? Date.now()
   const port = input.createPort()
-  await startFreshPartBeforeTask({
+  const fresh = await startFreshPartBeforeTask({
     port,
     botId: ensured.botId,
     runId: `dsh-port-selfcheck:${Math.floor(startedAt / 86_400_000)}`,
     log: (level, event, fields) => input.log(level, event, fields)
   })
+  if (fresh.state === 'failed') {
+    // 换段失败不落旧 part（用户 2026-12-25）：自检这一轮不打。
+    input.log('warn', 'dsh-port-selfcheck', {
+      ok: false, mode: 'not-started', fieldNames: [], runId: ensured.botId,
+      errorCode: `fresh-part-failed:${fresh.code ?? 'unknown'}`
+    })
+    return
+  }
   const invoked = await port.invoke({
     botId: ensured.botId,
     idempotencyKey: `dsh-port-selfcheck:${Math.floor(startedAt / 60_000)}`,
