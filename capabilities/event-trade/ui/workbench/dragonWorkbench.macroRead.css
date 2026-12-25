@@ -56,7 +56,7 @@
   grid-template-rows:max-content 328px 460px max-content !important;
   grid-template-areas:
     "pricing pricing pricing pricing pricing pricing pricing pricing pricing pricing pricing pricing pricing"
-    "stage now now now now now now now now macroRead macroRead macroRead macroRead"
+    "stage macroRead macroRead macroRead macroRead now now now now now now now now"
     "stage scen scen scen scen scen scen scen queue queue queue queue queue"
     "macro macro macro macro macro macro macro macro macro macro macro macro macro" !important;
 }
@@ -64,49 +64,49 @@
   grid-template-rows:max-content 328px 460px max-content !important;
   grid-template-areas:
     "pricing pricing pricing pricing pricing pricing pricing pricing pricing pricing pricing pricing pricing"
-    "stage now now now now now now now now macroRead macroRead macroRead macroRead"
+    "stage macroRead macroRead macroRead macroRead now now now now now now now now"
     "stage queue queue queue queue queue queue queue queue queue queue queue queue"
     "macro macro macro macro macro macro macro macro macro macro macro macro macro" !important;
 }
 .dragon-wb.is-sq #viewOverview{
-  grid-template-rows:max-content 276px 138px 103px max-content max-content max-content !important;
+  grid-template-rows:max-content 138px 103px 276px max-content max-content max-content !important;
   grid-template-areas:
     "pricing pricing pricing"
+    "stage now now"
+    "stage now now"
     "stage macroRead macroRead"
-    "stage now now"
-    "stage now now"
     "stage scen scen"
     "queue queue queue"
     "macro macro macro" !important;
 }
 .dragon-wb.is-sq.is-no-scen #viewOverview{
-  grid-template-rows:max-content 276px 138px 103px 232px max-content !important;
+  grid-template-rows:max-content 138px 103px 276px 232px max-content !important;
   grid-template-areas:
     "pricing pricing pricing"
+    "stage now now"
+    "stage now now"
     "stage macroRead macroRead"
-    "stage now now"
-    "stage now now"
     "queue queue queue"
     "macro macro macro" !important;
 }
 .dragon-wb.is-port #viewOverview{
-  grid-template-rows:max-content 127px 84px 221px 300px max-content max-content !important;
+  grid-template-rows:max-content 221px 127px 84px 300px max-content max-content !important;
   grid-template-areas:
     "pricing pricing"
-    "stage now"
-    "stage now"
     "stage macroRead"
+    "stage now"
+    "stage now"
     "stage scen"
     "queue queue"
     "macro macro" !important;
 }
 .dragon-wb.is-port.is-no-scen #viewOverview{
-  grid-template-rows:max-content 127px 84px 221px 240px max-content !important;
+  grid-template-rows:max-content 221px 127px 84px 240px max-content !important;
   grid-template-areas:
     "pricing pricing"
-    "stage now"
-    "stage now"
     "stage macroRead"
+    "stage now"
+    "stage now"
     "queue queue"
     "macro macro" !important;
 }
