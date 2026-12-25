@@ -196,4 +196,25 @@ describe('event-trade snapshot addition', () => {
     expect(conclusion.caveats).toContain(EVENT_TRADE_SNAPSHOT_CAVEATS.releaseMissing)
     expect(conclusion.facts.some(entry => entry.metric === EVENT_TRADE_SNAPSHOT_FACT_METRICS.branchTemplate)).toBe(false)
   })
+
+  it('结构日事件冻结相位窗口、影响面与三条影响情景模板；可交易标的只给美股池', async () => {
+    const structureAsOf = '2026-12-17T21:00:00.000Z'
+    const addition = await buildEventTradeSnapshotAddition({
+      profile: profile('plan'),
+      triggerEventKey: 'structure:market.quad-witching:2026-12-18:execution',
+      asOf: structureAsOf,
+      sources: sources()
+    })
+    expect(addition.facts.find(entry => entry.metric === EVENT_TRADE_SNAPSHOT_METRICS.eventTitle)?.value).toBe('四巫日 · 执行')
+    expect(addition.facts.find(entry => entry.metric === EVENT_TRADE_SNAPSHOT_METRICS.structurePhase)?.value).toBe('execution')
+    expect(String(addition.facts.find(entry => entry.metric === EVENT_TRADE_SNAPSHOT_METRICS.structureImpact)?.value)).toContain('方向中性')
+    expect(addition.facts.filter(entry => entry.metric === EVENT_TRADE_SNAPSHOT_FACT_METRICS.branchTemplate).map(entry => entry.subject))
+      .toEqual(['vol-up', 'normal', 'liq-stress'])
+    const eligible = addition.facts.filter(entry => entry.metric === EVENT_TRADE_SNAPSHOT_FACT_METRICS.eligibleInstrument).map(entry => entry.subject)
+    expect(eligible).toContain('QQQ')
+    expect(eligible).toContain('SPY')
+    expect(eligible).not.toContain('btc')
+    expect(eligible).not.toContain('eth')
+    expect(addition.evidenceRefs.some(ref => ref.evidenceRefId === 'event-trade-structure:structure:market.quad-witching:2026-12-18:execution')).toBe(true)
+  })
 })

@@ -166,7 +166,11 @@ export const MACRO_RESEARCH_OUTPUT_CONTRACT = [
 /** 本能力 base.buildPrompt：档位题面、切片口径、领域导读与领域输出契约扩展都来自本包与 briefing 公开入口。 */
 export async function buildMacroResearchPrompt(input: AnalysisRunContext): Promise<AnalysisPromptSpec> {
   const eventTradeProfile = eventTradeProfileOfTriggerKey(input.run.triggerKey)
-  if (eventTradeProfile !== undefined) return eventTradePrompt(eventTradeProfile)
+  if (eventTradeProfile !== undefined) {
+    return eventTradePrompt(eventTradeProfile, {
+      structure: input.run.triggerEventKey?.startsWith('structure:') === true
+    })
+  }
   const language = (await input.getLanguage?.()) ?? 'zh-CN'
   return Object.freeze({
     profileId: ustRatesProfile.id,

@@ -1,21 +1,28 @@
 /**
- * 辰龙 · 结构日窗口提醒（用户 2026-12-26 定：按事件 × 相位 × 影响面，窗口内才提醒）。
+ * 结构日窗口（用户 2026-12-26 定：按事件 × 相位 × 影响面，窗口内才提醒）。
  *
- * 日期只读 event-watch 的 `marketStructureSchedule`（唯一算法），这里不重算日期。
+ * 日期只读同目录的 `marketStructureSchedule`（唯一算法），这里不重算日期。
  * 现有规则里罗素年度重构、MSCI 季度调整还是 single 行：本文件按它们的既定口径展开为
  * 执行（当日收盘 16:00 ET）与生效（下一交易日开盘 09:30 ET），不改日历行；等这两条规则
  * 在 event-watch 里补成多相位后，这里只消费现成 phase。
  *
  * 只做提醒，不触发 AI 分析；窗口内才进事件队列的日程事件。
  */
-import {
-  marketStructureSchedule, nextUsEquityTradingDay, type MarketStructureDay
-} from '@capabilities/event-watch/browser'
+import { nextUsEquityTradingDay } from './tradingDayCalendar'
+import { marketStructureSchedule } from './marketStructureSchedule'
+import type { MarketStructureDay } from './marketStructureSchedule'
 
 export type StructureWindowReminder = Readonly<{
   key: string
+  /** 稳定事件键：`structure:<ruleId>:<day>:<phase>`，供结构日预案的触发与读取共用。 */
+  eventKey: string
+  ruleId: string
+  day: string
+  phase: 'announcement' | 'execution' | 'effective'
   title: string
   phaseLabel: '公告' | '执行' | '生效'
+  /** 事件 × 相位 的影响面（给结构日预案题面用；不是买卖结论）。 */
+  impact: string
   windowStart: string
   windowEnd: string
 }>
@@ -87,45 +94,64 @@ function windowOf(
 function reminderOf(
   ruleId: string, day: string, phase: MarketStructureDay['phase'], title: string
 ): readonly StructureWindowReminder[] {
+  const make = (
+    actualDay: string, actualPhase: StructureWindowReminder['phase'], phaseLabel: StructureWindowReminder['phaseLabel'],
+    window: Readonly<{ windowStart: string; windowEnd: string }>
+  ): StructureWindowReminder => {
+    const eventKey = `structure:${ruleId}:${actualDay}:${actualPhase}`
+    return {
+      key: `${ruleId}:${actualDay}:${actualPhase}`, eventKey, ruleId, day: actualDay, phase: actualPhase,
+      title, phaseLabel, impact: impactOf(ruleId, actualPhase), ...window
+    }
+  }
   if (ruleId === 'market.index-rebalance-annual' && phase === 'announcement') {
     const effectiveDay = nextUsEquityTradingDay(day) ?? day
-    const window = {
+    return [make(day, 'announcement', '公告', {
       windowStart: easternWallToInstant(day, 16, 0),
       windowEnd: easternWallToInstant(effectiveDay, 9, 30)
-    }
-    return [{ key: `${ruleId}:${day}:announcement`, title, phaseLabel: '公告', ...window }]
+    })]
   }
   if (phase === 'single' && EXPAND_SINGLE_TO_EXECUTION_AND_EFFECTIVE.has(ruleId)) {
     const effectiveDay = nextUsEquityTradingDay(day)
     if (effectiveDay === undefined) return []
     return [
-      {
-        key: `${ruleId}:${day}:execution`, title, phaseLabel: '执行',
-        ...windowOf(day, 15, 0, 16, 15)
-      },
-      {
-        key: `${ruleId}:${day}:effective`, title, phaseLabel: '生效',
-        ...windowOf(effectiveDay, 9, 30, 10, 30)
-      }
+      make(day, 'execution', '执行', windowOf(day, 15, 0, 16, 15)),
+      make(effectiveDay, 'effective', '生效', windowOf(effectiveDay, 9, 30, 10, 30))
     ]
   }
   if (phase === 'effective') {
-    return [{
-      key: `${ruleId}:${day}:effective`, title, phaseLabel: '生效',
-      ...windowOf(day, 9, 30, 10, 30)
-    }]
+    return [make(day, 'effective', '生效', windowOf(day, 9, 30, 10, 30))]
   }
   if (phase === 'execution' || phase === 'single') {
-    return [{
-      key: `${ruleId}:${day}:execution`, title, phaseLabel: '执行',
-      ...windowOf(day, 15, 0, 16, 15)
-    }]
+    return [make(day, 'execution', '执行', windowOf(day, 15, 0, 16, 15))]
   }
   return []
 }
 
-/** 当前时刻落在哪个结构日窗口里（只返回窗口内的，按窗口开始时间排序）。 */
-export function activeStructureWindowReminders(nowMs: number): readonly StructureWindowReminder[] {
+function impactOf(ruleId: string, phase: StructureWindowReminder['phase']): string {
+  if (ruleId === 'market.quad-witching') return '衍生品到期与展期；执行日尾盘成交与波动集中放大，方向中性。'
+  if (ruleId === 'market.index-rebalance-quarterly') {
+    return phase === 'effective'
+      ? '生效日开盘被动资金完成调仓，成分与权重变化股成交、点差与冲击成本上升，方向中性。'
+      : '被动资金在执行日尾盘收盘竞价调仓，成分与权重变化股点差、冲击成本上升，方向中性。'
+  }
+  if (ruleId === 'market.index-rebalance-annual') {
+    if (phase === 'announcement') return '公告后（生效前 6 个交易日）市场提前交易预期，被增删个股更敏感，方向中性。'
+    if (phase === 'effective') return '生效日开盘被动资金调仓集中，被增删个股成交与波动更明显，方向中性。'
+    return '执行日尾盘收盘竞价与调仓集中，被增删个股成交与波动更明显，方向中性。'
+  }
+  if (ruleId === 'market.index-reconstitution-annual') {
+    return phase === 'effective'
+      ? '生效日开盘小盘股成交、流动性、点差与冲击成本更明显，整体方向中性。'
+      : '执行日尾盘小盘股成交、流动性、点差与冲击成本更明显，整体方向中性。'
+  }
+  return phase === 'effective'
+    ? '生效日开盘被动资金调仓，成分股成交放大，影响小于年度重构，方向中性。'
+    : '到期日尾盘被动资金调仓，成分股成交放大，影响小于年度重构，方向中性。'
+}
+
+/** 回看 32 天、向后约两个月内的全部结构日窗口（按优先级与窗口开始时间排序）。 */
+export function structureWindowReminders(nowMs: number): readonly StructureWindowReminder[] {
   if (!Number.isFinite(nowMs)) return []
   const nowDay = new Date(nowMs).toISOString().slice(0, 10)
   // 回看 32 天：公告/生效窗口跨周末或跨月时，锚点日要还在日程窗口里。
@@ -136,16 +162,16 @@ export function activeStructureWindowReminders(nowMs: number): readonly Structur
     if (!SCOPE_RULES.has(entry.ruleId)) continue
     const title = TITLE_BY_RULE[entry.ruleId]
     if (title === undefined) continue
-    for (const reminder of reminderOf(entry.ruleId, entry.day, entry.phase, title)) {
-      const start = Date.parse(reminder.windowStart)
-      const end = Date.parse(reminder.windowEnd)
-      if (nowMs >= start && nowMs < end) reminders.push(reminder)
-    }
+    reminders.push(...reminderOf(entry.ruleId, entry.day, entry.phase, title))
   }
   return reminders.sort((left, right) => {
-    const leftRule = left.key.split(':')[0] ?? ''
-    const rightRule = right.key.split(':')[0] ?? ''
-    const priority = RULE_PRIORITY.indexOf(leftRule) - RULE_PRIORITY.indexOf(rightRule)
+    const priority = RULE_PRIORITY.indexOf(left.ruleId) - RULE_PRIORITY.indexOf(right.ruleId)
     return priority !== 0 ? priority : Date.parse(left.windowStart) - Date.parse(right.windowStart)
   })
+}
+
+/** 当前时刻落在哪个结构日窗口里（只返回窗口内的，按上面排序）。 */
+export function activeStructureWindowReminders(nowMs: number): readonly StructureWindowReminder[] {
+  return structureWindowReminders(nowMs).filter((reminder) =>
+    nowMs >= Date.parse(reminder.windowStart) && nowMs < Date.parse(reminder.windowEnd))
 }

@@ -193,6 +193,21 @@ describe('事件交易相位触发与结论发布', () => {
     ])
   })
 
+  it('结构日：窗口开始前 24 小时内请求一次相位预案；窗口开始后不补', async () => {
+    setup([])
+    const before = '2026-12-17T19:00:00.000Z' // 距 12-18 20:00Z 窗口开始 25 小时
+    expect(await listDueEventTradeWork(before)).toEqual([])
+    const due = await listDueEventTradeWork('2026-12-17T20:00:00.000Z')
+    expect(due.map((request) => `${request.eventKey}:${request.phase}`).sort()).toEqual([
+      'structure:market.index-rebalance-annual:2026-12-18:execution:plan',
+      'structure:market.index-rebalance-quarterly:2026-12-18:execution:plan',
+      'structure:market.quad-witching:2026-12-18:execution:plan'
+    ])
+    expect(due.map((request) => request.eventName).sort()).toEqual(['四巫日 · 执行', '指数季度调整 · 执行', '纳指100年度重排 · 执行'])
+    const atStart = await listDueEventTradeWork('2026-12-18T20:00:00.000Z')
+    expect(atStart.filter((request) => request.eventKey.startsWith('structure:'))).toEqual([])
+  })
+
   it('申猴确认事件（triggered）触发即结论；lead（lead-observed）零触发', async () => {
     const store = setup([], [
       work({ eventKey: 'monkey:h-1', status: 'triggered', triggeredAt: '2026-12-24T11:58:00.000Z' }),

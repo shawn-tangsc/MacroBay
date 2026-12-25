@@ -26,6 +26,13 @@ export const EVENT_TRADE_SNAPSHOT_FACT_METRICS = Object.freeze({
   reading: 'event-trade-reading'
 } as const)
 
+/** 结构日预案的三条影响情景（没有方向分支）：波动放大 / 按常态 / 流动性冲击。 */
+export const EVENT_TRADE_STRUCTURE_BRANCH_TEMPLATE: readonly EventTradeBranchTemplateEntry[] = Object.freeze([
+  Object.freeze({ match: 'vol-up', tone: 'high' as const }),
+  Object.freeze({ match: 'normal', tone: 'mid' as const }),
+  Object.freeze({ match: 'liq-stress', tone: 'low' as const })
+])
+
 const TONES = ['high', 'mid', 'low'] as const
 const ALLOCATIONS = ['less', 'normal', 'more'] as const
 const CONFIDENCES = ['high', 'medium', 'low'] as const
@@ -269,7 +276,7 @@ export function eventTradeExtensionEvidenceRefs(value: unknown): readonly string
  * 扩写题面里的格式与行为约束（用户 2026-12-09 原则：行为约束进 prompt，不进校验）。
  * 平台骨架仍会附公共字段 JSON；这里把扩展键的形状说全，并声明公共字段照常填。
  */
-export function eventTradeSystemRules(profile: EventTradeProfile): readonly string[] {
+export function eventTradeSystemRules(profile: EventTradeProfile, options?: Readonly<{ structure?: boolean }>): readonly string[] {
   const extensionKey = profile.kind === 'plan' ? EVENT_TRADE_EXTENSION_KEYS.plan
     : profile.kind === 'conclusion' ? EVENT_TRADE_EXTENSION_KEYS.conclusion
       : EVENT_TRADE_EXTENSION_KEYS.review
@@ -280,6 +287,15 @@ export function eventTradeSystemRules(profile: EventTradeProfile): readonly stri
     '模型不写市场隐含概率（marketImplied 或任何盘口概率/共识字段）、开仓价、平仓价、盈亏、记录 id、快照哈希、状态、Brier、事件时刻或到期时刻——这些由代码从冻结快照与同源价算。不给目标价、止盈价、收益承诺、仓位百分比、下单动作；不写价位数字、不写绝对时刻。',
     '止损与等待条件用 TradeCondition：price 条件只写 levelRef（从输入给出的可选价位档位里选，不能写价位数字）；reading-level / reading-change 的 reading 从输入给出的可选读数里选；level / delta 是决策阈值，可以写数字；条件可带 windowMinutes（正整数）。'
   ]
+  if (options?.structure === true && profile.kind === 'plan') {
+    return [
+      `本次运行是【结构日】相位预案档（profile ${profile.id}）：按「事件 × 相位 × 影响面」写，不是宏观发布数据，也不是买卖判断。顶层除公共字段外，必须带扩展键 \`${extensionKey}\`（schemaVersion: 1, kind: "plan"）；不写这个键整份输出不合形状。`,
+      '公共字段照常填：conclusion.summary 一句话说清这个相位窗口的主要影响；knownFacts / supportingEvidence / counterEvidence 引用输入里的证据；无内容写 []；directions 写 []、scenarios 写 []；evidenceRefs 至少写一条本次快照里有的句柄。',
+      '只写事件、相位与影响面：受影响标的（只用输入给出的美股池标的，不写 BTC/ETH 的直接方向）、波动 / 成交 / 流动性 / 被动资金逐项预期、窗口里看什么、失效条件、数据缺口。方向默认中性；不给目标价、止盈止损、仓位或下单动作，所有分支的 calls 必须写 []。',
+      '`eventTradePlan` 形状：{"schemaVersion":1,"kind":"plan","branches":[{"id":"分支模板键","match":"分支模板键","label":"分支名","condition":"条件人话","tone":"high|mid|low","primary":true|false,"base":true|false,"probability":0-100整数,"calls":[]}]}。branches 2–4 条、逐一覆盖输入给出的分支模板（match 集合一一对应，不增不减不重复；id 与 match 相同），tone 照抄模板。label 写这条影响情景的人话名（如「波动放大」「流动性冲击」），condition 写它在窗口里出现的条件；probability 是模型情景概率，0–100 整数、各支合计 100（误差 ±2）。恰有一条分支的 primary 或 base 为 true（基准情景，模型自标）。',
+      '只按输入 facts 写；输入没给的数字、名单、成交或点差写进数据缺口，不许自己造。'
+    ]
+  }
   if (profile.kind === 'plan') {
     return [
       ...common,
@@ -311,15 +327,15 @@ export function eventTradeSystemRules(profile: EventTradeProfile): readonly stri
   ]
 }
 
-export function eventTradePrompt(profile: EventTradeProfile): AnalysisPromptSpec {
+export function eventTradePrompt(profile: EventTradeProfile, options?: Readonly<{ structure?: boolean }>): AnalysisPromptSpec {
   return Object.freeze({
     profileId: profile.id,
     promptVersion: profile.promptVersion,
     skillVersion: EVENT_TRADE_SKILL_VERSION,
     outputSchemaVersion: 3,
-    systemRules: Object.freeze(eventTradeSystemRules(profile)),
+    systemRules: Object.freeze(eventTradeSystemRules(profile, options)),
     sections: Object.freeze([
-      Object.freeze({ id: 'stage', text: `事件交易档：${profile.id}（${profile.kind}）` })
+      Object.freeze({ id: 'stage', text: `事件交易档：${profile.id}（${profile.kind}${options?.structure === true ? ' · 结构日相位预案' : ''}）` })
     ])
   })
 }

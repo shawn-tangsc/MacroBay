@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { activeStructureWindowReminders } from './structureWindowReminders'
+import { activeStructureWindowReminders } from '@capabilities/event-watch/browser'
 
 const at = (iso: string): readonly string[] =>
   activeStructureWindowReminders(Date.parse(iso)).map((item) => `${item.title}:${item.phaseLabel}`)

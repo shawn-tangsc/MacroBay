@@ -32,6 +32,8 @@ export type AnalysisRunFreezeEnqueueInput = Readonly<{
   asOf: string
   /** 按条解读才有：主触发条目，会随载荷进冻结，写触发指针。 */
   triggeredItemId?: string
+  /** 事件组触发时指定组内哪条事件是触发事件（快照与题面据此取事件事实）。 */
+  triggeredEventKey?: string
   /** 读者重跑：原运行 id 与第几次（默认 null / 1，冻结载荷原样带到运行行）。 */
   retryOfRunId?: string | null
   attempt?: number
@@ -90,7 +92,8 @@ export function createAnalysisRunEnqueuer(
           ...(input.moduleId === undefined ? {} : { moduleId: input.moduleId }),
           ...(input.retryOfRunId === undefined || input.retryOfRunId === null ? {} : { retryOfRunId: input.retryOfRunId }),
           ...(input.attempt === undefined ? {} : { attempt: input.attempt }),
-          ...(input.triggeredItemId ? { triggeredItemId: input.triggeredItemId } : {})
+          ...(input.triggeredItemId ? { triggeredItemId: input.triggeredItemId } : {}),
+          ...(input.triggeredEventKey === undefined || input.triggeredEventKey === '' ? {} : { triggeredEventKey: input.triggeredEventKey })
         }
       })
       // Observe the freeze boundary so pre-run query/storage errors cannot masquerade as queued work.

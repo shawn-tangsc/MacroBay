@@ -11,7 +11,7 @@ import type { EventTradeExpiryItem } from '../../contracts/eventTradeExpiries'
 import { eventTradeClient } from '../read/eventTradeClient'
 import { useMacroReleaseWindow } from './useMacroReleaseWindow'
 import { useEventTradeExpiriesWindow } from './useEventTradeExpiries'
-import { activeStructureWindowReminders, type StructureWindowReminder } from './structureWindowReminders'
+import { activeStructureWindowReminders, type StructureWindowReminder } from '@capabilities/event-watch/browser'
 import { DragonWorkbenchEmpty } from './DragonWorkbenchEmpty'
 import monkeyHeadUrl from './assets/monkey-head.png'
 import oxHeadUrl from './assets/ox-head.png'
@@ -128,6 +128,27 @@ export function DragonWorkbenchQueueLive(): ReactElement {
   const monkey = useMonkeyQueues()
   const nowMs = Date.now()
   const structureReminders = activeStructureWindowReminders(nowMs)
+  const structureKeys = structureReminders.map((item) => item.eventKey).join('|')
+  const [structurePlanStates, setStructurePlanStates] = useState<Readonly<Record<string, string>>>({})
+  useEffect(() => {
+    const eventKeys = structureKeys === '' ? [] : structureKeys.split('|')
+    if (eventKeys.length === 0) {
+      setStructurePlanStates({})
+      return undefined
+    }
+    let active = true
+    const load = async (): Promise<void> => {
+      const asOf = new Date().toISOString()
+      const entries = await Promise.all(eventKeys.map(async (eventKey) => {
+        const plan = await eventTradeClient.queryPlan({ eventKey, asOf })
+        return [eventKey, plan.state === 'available' ? '预案已写' : plan.state === 'empty' ? '预案未写' : '预案读不到'] as const
+      }))
+      if (active) setStructurePlanStates(Object.fromEntries(entries))
+    }
+    void load()
+    const timer = setInterval(() => { void load() }, 60_000)
+    return () => { active = false; clearInterval(timer) }
+  }, [structureKeys])
   const withinWindow = view.state === 'available'
     ? view.releases
       .filter((row) => row.eligibility.eligible)
@@ -216,6 +237,9 @@ export function DragonWorkbenchQueueLive(): ReactElement {
                     <b>{item.title}</b>
                     <span className="tag gold">结构</span>
                     <span className="chip wait">{item.phaseLabel}</span>
+                    {structurePlanStates[item.eventKey] === undefined
+                      ? null
+                      : <span className={`chip${statusTone(structurePlanStates[item.eventKey]!)}`}>{structurePlanStates[item.eventKey]}</span>}
                   </div>
                 )
               }

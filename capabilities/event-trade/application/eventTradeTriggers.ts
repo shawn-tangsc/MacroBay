@@ -17,7 +17,7 @@
  * `unavailable`，下一拍重试，不造数据。
  */
 import { currentPlatformAnalysisRuntime } from '@platform/desktop/main/analysisRuntimeAssembly'
-import { exceedsSurpriseTrigger } from '@capabilities/event-watch/browser'
+import { exceedsSurpriseTrigger, structureWindowReminders } from '@capabilities/event-watch/browser'
 
 import type { EventTradeInstrument } from '../contracts/assetConfig'
 import {
@@ -82,7 +82,7 @@ function eventGroupIdOf(eventKey: string): string {
 }
 
 type PlatformRuntimeLike = Readonly<{
-  requestGroupCorrection?: (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }>
+  requestGroupCorrection?: (eventGroupId: string, triggerKey?: string, moduleId?: string, retryOfRunId?: string, triggeredEventKey?: string) => Promise<{ eventGroupId: string; queued: true }>
   repository?: Readonly<{
     getEventGroup?: (id: string) => unknown
     appendEventGroup?: (group: unknown) => void
@@ -129,7 +129,7 @@ export function platformTriggerRuntime(): EventTradeTriggerRuntime | undefined {
         if (repository.getEventGroup!(groupId) === undefined) {
           repository.appendEventGroup!(eventGroupOf(eventKey, now))
         }
-        await runtime.requestGroupCorrection!(groupId, triggerKey, EVENT_TRADE_ANALYSIS_MODULE_ID)
+        await runtime.requestGroupCorrection!(groupId, triggerKey, EVENT_TRADE_ANALYSIS_MODULE_ID, undefined, eventKey)
         return 'queued'
       } catch {
         return 'unavailable'
@@ -278,6 +278,22 @@ export async function listDueEventTradeWork(now: string): Promise<readonly Event
         }
       }
     }
+  }
+  // 结构日：窗口开始前 24 小时内请求一次结构日预案（只出影响面，不产生买卖动作）；
+  // 窗口开始后再请求就来不及了，不补写。
+  for (const window of structureWindowReminders(nowMs)) {
+    const startMs = Date.parse(window.windowStart)
+    if (!Number.isFinite(startMs)) continue
+    if (nowMs < startMs - 24 * HOUR || nowMs >= startMs) continue
+    push({
+      eventKey: window.eventKey,
+      eventName: `${window.title} · ${window.phaseLabel}`,
+      phase: 'plan',
+      triggerKey: EVENT_TRADE_TRIGGER_KEY_BY_PHASE.plan,
+      eventSourceType: 'scheduled',
+      dueAt: new Date(nowMs).toISOString(),
+      instruments: ['QQQ', 'SPY']
+    })
   }
   return Object.freeze(requests)
 }

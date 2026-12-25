@@ -21,6 +21,8 @@ export type InitialAnalysisEnqueueInput = Readonly<{
   moduleId?: string
   retryOfRunId?: string
   attempt?: number
+  /** 事件组触发：组内哪条事件是触发事件（随冻结载荷写进运行的 triggerEventKey）。 */
+  triggeredEventKey?: string
 }>
 
 export type InitialAnalysisEnqueue = (input: InitialAnalysisEnqueueInput) => Promise<AnalysisRunFreezeEnqueueOutcome>
@@ -291,8 +293,8 @@ export function createGroupCorrectionRequest<TGroupType extends string>(
     freezeSnapshotJobId: string
     newRefusalId: () => string
   }>
-): (eventGroupId: string, triggerKey?: string, moduleId?: string, retryOfRunId?: string) => Promise<{ eventGroupId: string; queued: true; preparing?: true }> {
-  return async (eventGroupId, triggerKey = 'manual.refresh', moduleId, retryOfRunId) => {
+): (eventGroupId: string, triggerKey?: string, moduleId?: string, retryOfRunId?: string, triggeredEventKey?: string) => Promise<{ eventGroupId: string; queued: true; preparing?: true }> {
+  return async (eventGroupId, triggerKey = 'manual.refresh', moduleId, retryOfRunId, triggeredEventKey) => {
     if (deps.isEnabled && !await deps.isEnabled()) throw new Error('analysis-not-enabled')
     if (!deps.repository.getEventGroup(eventGroupId)) throw new Error('analysis-event-group-not-found')
     // 单飞：同一组已有在跑的冻结或运行，就是读者这次点击要等的那一次。报 queued 比再排一条诚实。
@@ -307,7 +309,8 @@ export function createGroupCorrectionRequest<TGroupType extends string>(
       // 读者重跑：指出被重跑的是哪一条，attempt 跟着它递增（没传就是普通一次纠正）。
       ...(retryOfRunId === undefined
         ? {}
-        : { retryOfRunId, attempt: ((deps.repository.getRun(retryOfRunId)?.attempt ?? 1) + 1) })
+        : { retryOfRunId, attempt: ((deps.repository.getRun(retryOfRunId)?.attempt ?? 1) + 1) }),
+      ...(triggeredEventKey === undefined ? {} : { triggeredEventKey })
     })
     if (outcome.state === 'enqueued' || outcome.state === 'in-flight') return { eventGroupId, queued: true }
     if (outcome.state === 'preparing') return { eventGroupId, queued: true, preparing: true }

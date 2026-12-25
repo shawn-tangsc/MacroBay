@@ -156,6 +156,8 @@ export { domainOfSourceUrl, dueWebBackfill, enqueueWebBackfill, ensureWebBackfil
 export { zeroXRouterSourceMetricMappings } from './macro-calendar/marketCalendarZeroXRouterSourceMappings'
 export type { MarketStructureDay, MarketStructureOverride, MarketStructureRange, MarketStructureRuleId } from './macro-calendar/marketStructureSchedule'
 export { isMarketStructureEvent, marketStructureEventKey, marketStructureEventKeys, marketStructureNamePriority, marketStructurePriorityOf, marketStructureRangeRules, marketStructureSchedule } from './macro-calendar/marketStructureSchedule'
+export { activeStructureWindowReminders, structureWindowReminders } from './macro-calendar/structureWindows'
+export type { StructureWindowReminder } from './macro-calendar/structureWindows'
 export { createNarwhalCalendarAssembly, narwhalCalendarCredentialRef } from './macro-calendar/narwhal-calendar/narwhalCalendarAssembly'
 export { narwhalCalendarSweepPolicy, narwhalCalendarTickPolicy } from './macro-calendar/narwhal-calendar/narwhalCalendarJob'
 export { narwhalObservationBatches } from './macro-calendar/narwhal-calendar/narwhalCalendarObservationBatches'

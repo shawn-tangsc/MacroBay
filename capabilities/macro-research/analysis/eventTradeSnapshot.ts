@@ -14,10 +14,11 @@ import type { AgentEvidenceRef, AgentFact } from '@platform/ai/analysis-run/cont
 import type { CrossAssetRange, CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { usEquitySymbols, type EquityQuoteResult } from '@capabilities/market-watch'
 import type { MacroReleaseQuery, MacroReleaseReadResult, MacroReleaseRow } from '@capabilities/event-watch/browser'
+import { structureWindowReminders } from '@capabilities/event-watch/browser'
 import type { EventHandoffRecord, MonkeyHandoffReadPage } from '@capabilities/intelligence/browser'
 import { fact, type AnalysisDomain } from '@capabilities/shared-contracts'
 
-import { EVENT_TRADE_SNAPSHOT_FACT_METRICS } from './eventTradeOutput'
+import { EVENT_TRADE_SNAPSHOT_FACT_METRICS, EVENT_TRADE_STRUCTURE_BRANCH_TEMPLATE } from './eventTradeOutput'
 import type { EventTradeProfile } from './eventTradeProfiles'
 
 export const EVENT_TRADE_SNAPSHOT_METRICS = Object.freeze({
@@ -34,7 +35,12 @@ export const EVENT_TRADE_SNAPSHOT_METRICS = Object.freeze({
   consensus: 'event-trade-primary-consensus',
   previous: 'event-trade-primary-previous',
   threshold: 'event-trade-threshold',
-  fomcBucket: 'event-trade-fomc-bucket'
+  fomcBucket: 'event-trade-fomc-bucket',
+  structureRule: 'event-trade-structure-rule',
+  structurePhase: 'event-trade-structure-phase',
+  structureWindowStart: 'event-trade-structure-window-start',
+  structureWindowEnd: 'event-trade-structure-window-end',
+  structureImpact: 'event-trade-structure-impact'
 } as const)
 
 export const EVENT_TRADE_SNAPSHOT_CAVEATS = Object.freeze({
@@ -43,7 +49,8 @@ export const EVENT_TRADE_SNAPSHOT_CAVEATS = Object.freeze({
   handoffUnavailable: 'event-trade-handoff-unavailable',
   releaseMissing: 'event-trade-release-missing',
   releaseUnavailable: 'event-trade-release-unavailable',
-  levelsUnavailable: 'event-trade-levels-unavailable'
+  levelsUnavailable: 'event-trade-levels-unavailable',
+  structureWindowMissing: 'event-trade-structure-window-missing'
 })
 
 export type EventTradeSnapshotSources = Readonly<{
@@ -231,6 +238,32 @@ export async function buildEventTradeSnapshotAddition(input: EventTradeSnapshotI
     } else {
       eligibleInstruments = SCHEDULED_POOL
     }
+  } else if (eventKey.startsWith('structure:')) {
+    const window = structureWindowReminders(Date.parse(asOf)).find((candidate) => candidate.eventKey === eventKey)
+    if (window === undefined) {
+      caveats.push(EVENT_TRADE_SNAPSHOT_CAVEATS.structureWindowMissing)
+    } else {
+      eventEvidenceRefId = `event-trade-structure:${window.eventKey}`
+      pushEvidence(eventEvidenceRefId, {
+        sourceId: 'event-watch', sourceLabel: '结构日日程', itemId: window.eventKey,
+        occurredAt: window.windowStart, publishedAt: null, detectedAt: asOf,
+        excerpt: {
+          eventKey: window.eventKey, title: window.title, phase: window.phase,
+          windowStart: window.windowStart, windowEnd: window.windowEnd, impact: window.impact
+        }
+      })
+      pushFact(EVENT_TRADE_SNAPSHOT_METRICS.eventTitle, 'event', `${window.title} · ${window.phaseLabel}`, null, eventEvidenceRefId, window.windowStart)
+      pushFact(EVENT_TRADE_SNAPSHOT_METRICS.structureRule, 'event', window.ruleId, null, eventEvidenceRefId, window.windowStart)
+      pushFact(EVENT_TRADE_SNAPSHOT_METRICS.structurePhase, 'event', window.phase, null, eventEvidenceRefId, window.windowStart)
+      pushFact(EVENT_TRADE_SNAPSHOT_METRICS.structureWindowStart, 'event', window.windowStart, 'time', eventEvidenceRefId, window.windowStart)
+      pushFact(EVENT_TRADE_SNAPSHOT_METRICS.structureWindowEnd, 'event', window.windowEnd, 'time', eventEvidenceRefId, window.windowStart)
+      pushFact(EVENT_TRADE_SNAPSHOT_METRICS.structureImpact, 'event', window.impact, null, eventEvidenceRefId, window.windowStart)
+      for (const entry of EVENT_TRADE_STRUCTURE_BRANCH_TEMPLATE) {
+        pushFact(EVENT_TRADE_SNAPSHOT_FACT_METRICS.branchTemplate, entry.match, entry.tone, null, eventEvidenceRefId, window.windowStart)
+      }
+    }
+    // 结构日只让模型在美股池里写受影响标的；不给 BTC/ETH 直接挂方向（用户 2026-12-26 定）。
+    eligibleInstruments = [...usEquitySymbols]
   } else {
     caveats.push(EVENT_TRADE_SNAPSHOT_CAVEATS.eventKeyMissing)
     eligibleInstruments = SCHEDULED_POOL
