@@ -48,6 +48,8 @@ import {
   bloggerMetricsPolicy,
   bloggerMetricsPostKey,
   computeBloggerGrowth,
+  type BloggerGrowthAlertsQuery,
+  type BloggerGrowthAlertsResult,
   type BloggerPostMetricsQuery,
   type BloggerPostMetricsQueryResult
 } from '../contracts/bloggerMetrics'
@@ -104,6 +106,8 @@ export type IntelligenceReadPorts = Readonly<{
   postCandidateSourceReadPort: PostCandidateSourceReadPort
   /** 博主帖计数最新值 + 样本 + 展示用浏览增速（只读，不新增 IPC）。 */
   queryBloggerPostMetrics: (input: BloggerPostMetricsQuery) => Promise<BloggerPostMetricsQueryResult>
+  /** 高增速提醒只读口（巳蛇消费 `channel:'we-media'` 的 triggered 行；读失败 unavailable）。 */
+  readBloggerGrowthAlerts: (input: BloggerGrowthAlertsQuery) => Promise<BloggerGrowthAlertsResult>
   /** 持久化条目读口（macro-research 经 `ports.readPorts.get('intelligence')` 晚取）；未装配时为 undefined。 */
   readonly readItem: PersistedNewsItemReader | undefined
   /**
@@ -257,6 +261,20 @@ async function queryBloggerPostMetricsImpl(input: BloggerPostMetricsQuery): Prom
   }
 }
 
+async function readBloggerGrowthAlertsImpl(input: BloggerGrowthAlertsQuery): Promise<BloggerGrowthAlertsResult> {
+  const store = configuredIntelligenceSelfRuntime()?.bloggerMetricsStore
+  if (store === undefined) return { state: 'unavailable', reason: 'blogger-metrics-store-unavailable' }
+  try {
+    const alerts = store.listTriggeredGrowthAlerts({
+      channel: input.channel,
+      ...(input.since === undefined ? {} : { since: input.since })
+    })
+    return { state: 'available', alerts, asOf: new Date().toISOString() }
+  } catch (error) {
+    return { state: 'unavailable', reason: error instanceof Error ? error.message : String(error) }
+  }
+}
+
 /**
  * 不传 limit = 要 7 天窗内全部白名单帖（「博主帖全量给巳蛇」）：用只读函数的硬上限
  * （material 上限），不是页面用的 30 条默认——那个口径到这里会漏帖。
@@ -349,6 +367,7 @@ export const intelligenceReadPorts: IntelligenceReadPorts = Object.freeze({
   decideItemTriggerSeverity,
   isNewsSeveritySource,
   queryBloggerPostMetrics: queryBloggerPostMetricsImpl,
+  readBloggerGrowthAlerts: readBloggerGrowthAlertsImpl,
   postNewsReadPort,
   postCandidateSourceReadPort,
   get readItem() {
@@ -415,3 +434,6 @@ export const intelligenceReadPorts: IntelligenceReadPorts = Object.freeze({
     }
   }
 })
+
+export const readBloggerGrowthAlerts: IntelligenceReadPorts['readBloggerGrowthAlerts'] = (input) =>
+  intelligenceReadPorts.readBloggerGrowthAlerts(input)

@@ -7,6 +7,9 @@ import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 import {
   bloggerMetricsPolicy,
+  type BloggerGrowthAgeBand,
+  type BloggerGrowthAlert,
+  type BloggerGrowthChannel,
   type BloggerMetricCounts,
   type BloggerMetricLatest,
   type BloggerMetricSample
@@ -76,11 +79,77 @@ export type BloggerMetricObservation = Readonly<{
   counts: unknown
 }>
 
+export type BloggerGrowthPushState = 'pending' | 'sent' | 'failed' | 'triggered'
+
+export type BloggerGrowthPushRow = Readonly<{
+  postKey: string
+  channel: BloggerGrowthChannel
+  state: BloggerGrowthPushState
+  attempts: number
+  speedPerHour: number
+  ageBand: BloggerGrowthAgeBand
+  thresholdPerHour: number
+  t0ObservedAt: string
+  t1ObservedAt: string
+  renderedJson?: string
+  notificationRecordId?: string
+  lastError?: string
+  createdAt: string
+  updatedAt: string
+}>
+
+function growthPushOfRow(row: Record<string, unknown>): BloggerGrowthPushRow {
+  const stringOrUndefined = (value: unknown): string | undefined =>
+    typeof value === 'string' && value.length > 0 ? value : undefined
+  return {
+    postKey: String(row.post_key),
+    channel: row.channel === 'we-media' ? 'we-media' : 'phone',
+    state: row.state === 'sent' || row.state === 'failed' || row.state === 'triggered' ? row.state : 'pending',
+    attempts: Number(row.attempts ?? 0),
+    speedPerHour: Number(row.speed_per_hour ?? 0),
+    ageBand: String(row.age_band) as BloggerGrowthAgeBand,
+    thresholdPerHour: Number(row.threshold_per_hour ?? 0),
+    t0ObservedAt: String(row.t0_observed_at),
+    t1ObservedAt: String(row.t1_observed_at),
+    ...(stringOrUndefined(row.rendered_json) === undefined ? {} : { renderedJson: String(row.rendered_json) }),
+    ...(stringOrUndefined(row.notification_record_id) === undefined ? {} : { notificationRecordId: String(row.notification_record_id) }),
+    ...(stringOrUndefined(row.last_error) === undefined ? {} : { lastError: String(row.last_error) }),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at)
+  }
+}
+
 export type BloggerMetricsStore = Readonly<{
   recordObservation: (input: BloggerMetricObservation) => Readonly<{ sample: boolean; latest: boolean }>
   latestByPostKeys: (postKeys: readonly string[]) => ReadonlyMap<string, BloggerMetricLatest>
   samplesForPost: (postKey: string, input?: Readonly<{ fromIso?: string; toIso?: string; limit?: number }>) => readonly BloggerMetricSample[]
   rotationCandidates: (input: Readonly<{ postedFromIso: string; postedToIso: string; beforeObservedAt: string; limit?: number }>) => readonly Readonly<{ postKey: string; postId: string }>[]
+  listLatestInPostedWindow: (input: Readonly<{ postedFromIso: string; postedToIso: string }>) => readonly BloggerMetricLatest[]
+  growthPushOf: (postKey: string, channel: BloggerGrowthChannel) => BloggerGrowthPushRow | undefined
+  claimGrowthPush: (input: Readonly<{
+    postKey: string
+    channel: BloggerGrowthChannel
+    state: 'pending' | 'triggered'
+    speedPerHour: number
+    ageBand: BloggerGrowthAgeBand
+    thresholdPerHour: number
+    t0ObservedAt: string
+    t1ObservedAt: string
+    renderedJson?: string
+    now: string
+  }>) => boolean
+  updateGrowthPush: (input: Readonly<{
+    postKey: string
+    channel: BloggerGrowthChannel
+    state: BloggerGrowthPushState
+    attempts: number
+    renderedJson?: string
+    notificationRecordId?: string
+    lastError?: string
+    updatedAt: string
+  }>) => void
+  listPendingGrowthPushes: (channel: BloggerGrowthChannel) => readonly BloggerGrowthPushRow[]
+  listTriggeredGrowthAlerts: (input: Readonly<{ channel: BloggerGrowthChannel; since?: string }>) => readonly BloggerGrowthAlert[]
   deletePostMetrics: (postKey: string) => Readonly<{ samples: number; latest: number }>
   pruneMetrics: (atMs: number) => Readonly<{ samples: number; latest: number; ledger: number; capped: boolean }>
   close: () => void
@@ -176,6 +245,18 @@ export function createBloggerMetricsStore(filePath: string): BloggerMetricsStore
       post_key, observed_at, source, views, replies, reposts, likes, bookmarks, quotes
     ) values (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
+  const insertGrowthPush = db.prepare(`
+    insert or ignore into blogger_post_growth_push (
+      post_key, channel, state, attempts, speed_per_hour, age_band, threshold_per_hour,
+      t0_observed_at, t1_observed_at, rendered_json, created_at, updated_at
+    ) values (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)
+  `)
+  const updateGrowthPushStmt = db.prepare(`
+    update blogger_post_growth_push set
+      state = ?, attempts = ?, rendered_json = coalesce(?, rendered_json),
+      notification_record_id = coalesce(?, notification_record_id), last_error = ?, updated_at = ?
+    where post_key = ? and channel = ?
+  `)
 
   return {
     recordObservation(input) {
@@ -240,6 +321,63 @@ export function createBloggerMetricsStore(filePath: string): BloggerMetricsStore
         order by observed_at asc, post_key asc limit ?
       `).all(input.postedFromIso, input.postedToIso, input.beforeObservedAt, limit) as Array<Record<string, unknown>>
       return rows.map((row) => ({ postKey: String(row.post_key), postId: String(row.post_id) }))
+    },
+    listLatestInPostedWindow(input) {
+      const rows = db.prepare(`
+        select * from blogger_post_metric_latest
+        where posted_at >= ? and posted_at <= ?
+        order by posted_at asc, post_key asc
+      `).all(input.postedFromIso, input.postedToIso) as Array<Record<string, unknown>>
+      return rows.map(latestOfRow)
+    },
+    growthPushOf(postKey, channel) {
+      const row = db.prepare(`
+        select * from blogger_post_growth_push where post_key = ? and channel = ?
+      `).get(postKey, channel) as Record<string, unknown> | undefined
+      return row === undefined ? undefined : growthPushOfRow(row)
+    },
+    claimGrowthPush(input) {
+      const result = insertGrowthPush.run(
+        input.postKey, input.channel, input.state, input.speedPerHour, input.ageBand, input.thresholdPerHour,
+        input.t0ObservedAt, input.t1ObservedAt, input.renderedJson ?? null, input.now, input.now
+      )
+      return Number(result.changes) > 0
+    },
+    updateGrowthPush(input) {
+      updateGrowthPushStmt.run(
+        input.state, input.attempts, input.renderedJson ?? null, input.notificationRecordId ?? null,
+        input.lastError ?? null, input.updatedAt, input.postKey, input.channel
+      )
+    },
+    listPendingGrowthPushes(channel) {
+      const rows = db.prepare(`
+        select * from blogger_post_growth_push where channel = ? and state = 'pending'
+        order by created_at asc, post_key asc
+      `).all(channel) as Array<Record<string, unknown>>
+      return rows.map(growthPushOfRow)
+    },
+    listTriggeredGrowthAlerts(input) {
+      const rows = db.prepare(`
+        select p.*, l.post_id, l.handle, l.url, l.posted_at
+        from blogger_post_growth_push p
+        join blogger_post_metric_latest l on l.post_key = p.post_key
+        where p.channel = ? and p.state = 'triggered'
+          and (? is null or p.created_at >= ?)
+        order by p.created_at asc, p.post_key asc
+      `).all(input.channel, input.since ?? null, input.since ?? null) as Array<Record<string, unknown>>
+      return rows.map((row) => ({
+        postKey: String(row.post_key),
+        postId: String(row.post_id),
+        handle: String(row.handle),
+        url: String(row.url),
+        postedAt: String(row.posted_at),
+        speedPerHour: Number(row.speed_per_hour ?? 0),
+        ageBand: String(row.age_band) as BloggerGrowthAgeBand,
+        thresholdPerHour: Number(row.threshold_per_hour ?? 0),
+        t0ObservedAt: String(row.t0_observed_at),
+        t1ObservedAt: String(row.t1_observed_at),
+        triggeredAt: String(row.created_at)
+      }))
     },
     deletePostMetrics(postKey) {
       const samples = Number(db.prepare('delete from blogger_post_metric_sample where post_key = ?').run(postKey).changes)

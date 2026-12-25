@@ -36,5 +36,18 @@ export const intelligenceNotificationEvents: readonly NotificationEventDeclarati
     dedupeKeyTemplate: 'monkey-daily-digest:{localDate}',
     dedupeUnit: 'occurrence',
     requestedBypassQuietHours: false
+  }),
+  /**
+   * 博主帖浏览增速高提醒：按发布年龄分档阈值（只在情报能力判定）命中本通道时发一条；
+   * 中心 + 手机，不穿免打扰，无动作/无链接；每帖手机通道终身至多一次。
+   */
+  notificationEvent(IDS.xBloggersHighGrowth, {
+    category: 'reminder',
+    body: true,
+    requiresUserAction: false,
+    requestedDisruptionLevels: ['channel'],
+    dedupeKeyTemplate: 'x-bloggers:high-growth:{postId}',
+    dedupeUnit: 'occurrence',
+    requestedBypassQuietHours: false
   })
 ])

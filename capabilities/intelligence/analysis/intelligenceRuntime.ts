@@ -34,6 +34,7 @@ import { registerIntelligencePipelineJobs } from '../jobs/registerIntelligencePi
 import { INTELLIGENCE_SWEEP_NEWS_DISPATCH_JOB } from '../jobs/jobIds'
 import { registerNewsDailyDigestRuntime } from '../daily-digest/newsDailyDigestWiring'
 import { registerBloggerValueRuntime } from '../blogger-value/bloggerValueWiring'
+import { registerBloggerHighGrowthRuntime } from '../blogger-growth/bloggerHighGrowthWiring'
 import {
   buildPlatformCapabilityCatalog,
   CAPABILITY_DISCOVERY_DOMAIN_ORDER
@@ -120,6 +121,8 @@ const registeredJobRuntimes = new WeakSet<object>()
 let newsDailyDigestDispose: (() => void) | undefined
 /** 博主帖信息价值闸门 job 的清理句柄。 */
 let bloggerValueDispose: (() => void) | undefined
+/** 博主帖高增速提醒 job 的清理句柄。 */
+let bloggerHighGrowthDispose: (() => void) | undefined
 
 function syncIpc(): void {
   const ports = configuredPorts
@@ -189,6 +192,8 @@ export function configureIntelligenceRuntime(
     newsDailyDigestDispose = undefined
     bloggerValueDispose?.()
     bloggerValueDispose = undefined
+    bloggerHighGrowthDispose?.()
+    bloggerHighGrowthDispose = undefined
     configuredPorts = undefined
     configuredSelf = undefined
     configureNewsSentimentProductId(undefined)
@@ -249,6 +254,13 @@ export function configureIntelligenceRuntime(
       ...(ports.log === undefined ? {} : { log: ports.log }),
       self: () => configuredSelf
     }).dispose
+    // r55 §8.3.4：博主帖浏览增速高提醒（5 分钟一轮；手机通知 + we-media triggered 账本）。
+    bloggerHighGrowthDispose?.()
+    bloggerHighGrowthDispose = registerBloggerHighGrowthRuntime({
+      jobRuntime: ports.jobRuntime,
+      ports,
+      self: () => configuredSelf
+    }).dispose
   }
   if (ports.log !== undefined) setNewsSentimentLogSink((level, marker, fields) => ports.log?.(level, marker, fields))
   wireNewsWorkflow({ register: registerAskBotWorkflow, dataDir: ports.dataDir, ...(ports.log === undefined ? {} : { log: ports.log }) })
@@ -298,6 +310,8 @@ export function configureIntelligenceRuntime(
       newsDailyDigestDispose = undefined
       bloggerValueDispose?.()
       bloggerValueDispose = undefined
+      bloggerHighGrowthDispose?.()
+      bloggerHighGrowthDispose = undefined
     }
   }
 }

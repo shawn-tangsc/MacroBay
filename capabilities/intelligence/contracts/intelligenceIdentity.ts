@@ -12,5 +12,7 @@ export const INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
   /** 本轮热点榜新上榜话题整批推手机（架构 §12，2026-12-24）。 */
   squareHotTopicsNewTopics: `${INTELLIGENCE_PRODUCT_ID}.square-hot-topics.new-topics`,
   /** 每日「申猴情报摘要」（r57 P1，2026-12-25）：每天 20:00 读者时区，中心 + 手机。 */
-  monkeyDailyDigest: `${INTELLIGENCE_PRODUCT_ID}.monkey.daily-digest`
+  monkeyDailyDigest: `${INTELLIGENCE_PRODUCT_ID}.monkey.daily-digest`,
+  /** 博主帖浏览增速高提醒（手机通道；推巳蛇是内部唤醒，不走通知事件）。 */
+  xBloggersHighGrowth: `${INTELLIGENCE_PRODUCT_ID}.x-bloggers.high-growth`
 } as const)

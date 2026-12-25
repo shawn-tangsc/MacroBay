@@ -23,3 +23,6 @@ export const INTELLIGENCE_DAILY_DIGEST_JOB = jobDefinitionIdOf(LEGACY_JOB_DEFINI
 
 /** 博主帖「信息价值」闸门（r55 §十二）：5 分钟一轮，判 keep/drop 并清理 drop。 */
 export const INTELLIGENCE_BLOGGER_VALUE_JOB = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'judgeBloggerPostValue')
+
+/** 博主帖浏览增速高提醒判定（r55 §8.3.4）：5 分钟一轮，手机通知 + 巳蛇 triggered 账本。 */
+export const INTELLIGENCE_BLOGGER_GROWTH_JOB = jobDefinitionIdOf(LEGACY_JOB_DEFINITION_NAMESPACE, 'notifyBloggerHighGrowth')

@@ -287,6 +287,30 @@ export { intelligenceAnalysisHookContributions } from './analysis/hooks'
 /* ── 新闻情绪 UI 契约（视图形状与客户端端口） ────────────── */
 export type { NewsInterpretationEvidenceScope, NewsInterpretationLastRun, NewsInterpretationReadResult, NewsSentimentClientPort, NewsSentimentItemDetail, NewsSentimentItemView, NewsSentimentUnavailableView, NewsSentimentView } from './contracts/newsSentimentUiContracts'
 
+/* ── 博主帖计数时间序列与高增速提醒读口（2026-12-25） ──────── */
+export {
+  bloggerGrowthBandOf,
+  bloggerGrowthThresholds,
+  bloggerMetricsPolicy,
+  bloggerMetricsPostKey,
+  computeBloggerGrowth,
+  computeBloggerPushSpeed
+} from './contracts/bloggerMetrics'
+export type {
+  BloggerGrowthAgeBand,
+  BloggerGrowthAlert,
+  BloggerGrowthAlertsQuery,
+  BloggerGrowthAlertsResult,
+  BloggerGrowthChannel,
+  BloggerGrowthResult,
+  BloggerGrowthState,
+  BloggerMetricLatest,
+  BloggerMetricSample,
+  BloggerPostMetricsQuery,
+  BloggerPostMetricsQueryResult,
+  BloggerPostMetricsView
+} from './contracts/bloggerMetrics'
+
 /* ── 端口类型（产品适配器实现时跨根引用；只导出真有消费者的） ── */
 export type {
   AnalysisRunPort,

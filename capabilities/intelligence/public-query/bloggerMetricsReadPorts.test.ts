@@ -95,4 +95,32 @@ describe('queryBloggerPostMetrics 只读读口', () => {
     await expect(intelligenceReadPorts.queryBloggerPostMetrics({ statusId: '100', asOf: NOW }))
       .resolves.toMatchObject({ state: 'unavailable', reason: 'blogger-metrics-store-unavailable' })
   })
+
+  it('readBloggerGrowthAlerts returns triggered we-media rows with identity/trigger fields; unavailable when unwired', async () => {
+    configure()
+    const store = configuredIntelligenceSelfRuntime()!.bloggerMetricsStore!
+    store.recordObservation(observe('2026-12-24T21:10:00.000Z', 100))
+    store.claimGrowthPush({
+      postKey: 'x-post:100', channel: 'we-media', state: 'triggered',
+      speedPerHour: 3_000, ageBand: '1-2h', thresholdPerHour: 3_000,
+      t0ObservedAt: '2026-12-24T21:10:00.000Z', t1ObservedAt: '2026-12-24T21:40:00.000Z', now: NOW
+    })
+    const result = await intelligenceReadPorts.readBloggerGrowthAlerts({ channel: 'we-media' })
+    expect(result).toMatchObject({
+      state: 'available',
+      alerts: [{
+        postKey: 'x-post:100', postId: '100', handle: 'EmberCN',
+        url: 'https://x.com/EmberCN/status/100', postedAt: POSTED,
+        speedPerHour: 3_000, ageBand: '1-2h', thresholdPerHour: 3_000,
+        t0ObservedAt: '2026-12-24T21:10:00.000Z', t1ObservedAt: '2026-12-24T21:40:00.000Z',
+        triggeredAt: NOW
+      }]
+    })
+    await expect(intelligenceReadPorts.readBloggerGrowthAlerts({ channel: 'phone' }))
+      .resolves.toMatchObject({ state: 'available', alerts: [] })
+
+    configureIntelligenceRuntime(undefined)
+    await expect(intelligenceReadPorts.readBloggerGrowthAlerts({ channel: 'we-media' }))
+      .resolves.toMatchObject({ state: 'unavailable', reason: 'blogger-metrics-store-unavailable' })
+  })
 })

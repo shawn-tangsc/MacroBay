@@ -890,6 +890,9 @@ export const capabilityRegistry = [
           "id": "market-intelligence.judgeBloggerPostValue"
         },
         {
+          "id": "market-intelligence.notifyBloggerHighGrowth"
+        },
+        {
           "id": "market-intelligence.assessChangedItems"
         },
         {
