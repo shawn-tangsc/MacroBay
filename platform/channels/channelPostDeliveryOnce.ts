@@ -53,6 +53,22 @@ export type PersistedPostPublished = Readonly<{
 }>
 
 let persistedPublishedLookup: ((workKey: string) => PersistedPostPublished | undefined) | undefined
+let persistedPostStateLookup: ((workKey: string) => string | undefined) | undefined
+
+/** §9.34：发布工具闸门用——查这一单发帖库当前状态（ready/published/...）；没注册退化为未知。 */
+export function setPersistedPostStateLookup(next: ((workKey: string) => string | undefined) | undefined): void {
+  persistedPostStateLookup = next
+}
+
+export function persistedPostStateOf(workKey: string): string | undefined {
+  const key = workKey.trim()
+  if (key === '') return undefined
+  try {
+    return persistedPostStateLookup?.(key)
+  } catch {
+    return undefined
+  }
+}
 
 export function setPersistedPostPublishedLookup(
   next: ((workKey: string) => PersistedPostPublished | undefined) | undefined
@@ -75,6 +91,7 @@ export function forgetPostDeliveryOnceForTest(): void {
   published.clear()
   publishOutcomes.clear()
   persistedPublishedLookup = undefined
+  persistedPostStateLookup = undefined
 }
 
 /**

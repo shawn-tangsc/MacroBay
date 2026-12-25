@@ -55,13 +55,15 @@ export async function pushFinishOnce(input: Readonly<{
     && (wasPostPublishedOf(input.run.workKey) || persistedPostPublishedOf(input.run.workKey) !== undefined)) {
     return { state: 'sent', reason: 'already-published', at: new Date().toISOString() }
   }
+  // §9.34：成功收口默认成稿（ready），不把稿件推到读者通道；用户点「发送」才发布。
+  if (input.finish.status === 'succeeded') return { state: 'none', reason: 'awaiting-send' }
   if (input.finish.push === undefined) return { state: 'none', reason: 'no-draft' }
   try {
     await input.push(postGenerationNotificationOf({
       run: input.run,
       material: input.material,
       at: new Date().toISOString(),
-      delivered: input.finish.status === 'succeeded',
+      delivered: false,
       failureDetail: input.finish.detail
     }))
     return { state: 'sent', at: new Date().toISOString() }

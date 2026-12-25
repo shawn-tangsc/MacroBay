@@ -28,6 +28,7 @@ import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 import { postFromGroupMessagesOf } from '@capabilities/we-media'
 import { postGenerationNotificationOfPost, type PostNotificationDraft } from './postGenerationNotifier'
 import { appendMergedVersion } from '../contracts/versionedAppend'
+import { writePostReadyOf } from './postGenerationReadyPort'
 import { roomIdOfRecord, tokenPatchOf } from '../contracts/postTokenFields'
 
 /** 兜底要读已有记录（list/detail）：写新版本必须以这一单最新一版的 payload 为底合并。 */
@@ -174,7 +175,8 @@ export function postGenerationFallbackFinishPortOf(
      */
     // 判据用**上报方说的那一档**：上报「成功」却没拼出正文 → 推不出去（别推一句「完」冒充稿子），
     // 记录照实标失败与「正文未取到」；上报驳回／失败 → 那一句原话本身就是要给读者的内容。
-    const pushKind: 'post' | 'detail' | 'none' = request.status === 'succeeded' ? (hasBody ? 'post' : 'none') : 'detail'
+    // §9.34：成功收口默认成稿（ready），不自动推读者通道；失败/驳回仍推那一句原话。
+    const pushKind: 'post' | 'detail' | 'none' = request.status === 'succeeded' ? 'none' : 'detail'
     const pushConfigured = pushKind !== 'none' && submitNotification !== undefined
     const titleKey = postWorkLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction'))
       ?? postWorkLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
@@ -222,19 +224,24 @@ export function postGenerationFallbackFinishPortOf(
             ? basePayload.post
             : { title: object, body: postBodyOfStep(bodyText) },
           // 投递是独立的第二轴：这里是「已交给通知系统、结果未知」（fire-and-forget），不写 sent。
-          delivery: pushConfigured
-            ? { state: 'unconfirmed', channel: 'phone', at, reason: 'settled-by-fallback' }
-            : { state: 'no-channel', channel: 'phone', at: null, reason: hasBody ? 'no-push-configured' : 'no-post' },
+          delivery: request.status === 'succeeded'
+            ? { state: 'none', channel: 'phone', at: null, reason: 'awaiting-send' }
+            : pushConfigured
+              ? { state: 'unconfirmed', channel: 'phone', at, reason: 'settled-by-fallback' }
+              : { state: 'no-channel', channel: 'phone', at: null, reason: hasBody ? 'no-push-configured' : 'no-post' },
           detail: `${request.detail}｜${FALLBACK_RECORD_NOTE}${bodySource === 'explicit' ? SUMMARY_NOTE : ''}${hasBody ? '' : BODY_MISSING_NOTE}`
         }
       }, { fallbackRevision: 1, throwOnFailure: true })
       if (written === undefined) throw new Error('work-log-append-failed')
+      // §9.34：兜底收口成功且有稿 → 同样落成稿（ready），不自动发布；写口未接线/标题不成品如实记日志。
+      if (status === 'succeeded' && hasBody) {
+        const ready = writePostReadyOf({ workKey, title: object, body: postBodyOfStep(bodyText), at: Date.parse(at) })
+        log?.('post-generation-fallback-ready', { order: workKey, result: ready })
+      }
       // 有正文才推（推送就是把成品发出去）；没有正文只收口、不假装有稿。
       if (pushConfigured) {
         // 形状只认一处（2026-12-14 真机：这里曾自己拼 titleParams，推出去成了「帖子生成结果 · 关于〈…〉的帖子」）。
-        void Promise.resolve(submitNotification!(pushKind === 'post'
-          ? postGenerationNotificationOfPost({ at, title: object, body: postBodyOfStep(bodyText) })
-          : postGenerationNotificationOfPost({ at, title: '', body: request.detail }))).catch(() => undefined)
+        void Promise.resolve(submitNotification!(postGenerationNotificationOfPost({ at, title: '', body: request.detail }))).catch(() => undefined)
       }
       log?.('post-generation-fallback-recorded', { order: workKey, status, reportedStatus: request.status, bodySource, pushed: pushConfigured })
       return { ok: true, order: workKey, duplicate: false }

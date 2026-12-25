@@ -44,7 +44,7 @@ export type CandidateContextActiveItem = Readonly<{
   postId: string
   title: string
   state: 'writing' | 'review' | 'ready'
-  boardState: 'drafting' | 'reviewable'
+  boardState: 'drafting' | 'ready' | 'reviewable'
   originKind?: string
   originRef?: string
   updatedAt: number

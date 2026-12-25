@@ -182,7 +182,7 @@ export function readCandidateContext(
           postId: String(raw.postId),
           title: String(raw.title ?? ''),
           state,
-          boardState: state === 'writing' ? 'drafting' : 'reviewable',
+          boardState: state === 'writing' ? 'drafting' : state === 'ready' ? 'ready' : 'reviewable',
           ...(typeof raw.originKind === 'string' && raw.originKind !== '' ? { originKind: raw.originKind } : {}),
           ...(typeof raw.originRef === 'string' && raw.originRef !== '' ? { originRef: raw.originRef } : {}),
           updatedAt: Number(raw.updatedAt),

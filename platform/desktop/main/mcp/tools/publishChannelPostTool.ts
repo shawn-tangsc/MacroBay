@@ -1,6 +1,6 @@
 import type { McpServerTool } from '../../../../mcp/server'
 import { publishChannelPostCore } from '@platform/channels/publishChannelPostCore'
-import { persistedPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
+import { persistedPostPublishedOf, persistedPostStateOf } from '@platform/channels/channelPostDeliveryOnce'
 import { runningGroupTaskOrders } from '@platform/ai/agent/capabilities/groupTask'
 import { getPostLookup, postRecordOf } from '@platform/ai/agent/capabilities/postGeneration'
 
@@ -85,6 +85,8 @@ export function createPublishChannelPostTool(): McpServerTool {
           requestKey = latest.trim()
         }
       }
+      // §9.34：成稿（ready）只能由用户点「发送」；模型调发布工具回 send-required（已发布仍先跳过）。
+      if (persistedPostStateOf(requestKey) === 'ready') return fail('send-required')
       const outcome = await publishChannelPostCore({ requestKey, text })
       if (outcome.code !== undefined) return fail(outcome.code)
       const payload = {

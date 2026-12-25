@@ -88,13 +88,13 @@ export function goalOf(
       `${snake} 派 ${canglin} 素材单 → ${canglin} 停 → ${snake} 派 ${writerName} 三候选 → ${writerName} 停 → ` +
       `${snake} 选观点 → ${snake} 派 ${writerName} 开工卡＋逻辑大纲 → ${writerName} 停 → ` +
       `${snake} 派 ${writerName} 正文 → ${writerName} 停 → ${snake} 派 ${writerName} 标题 → ${writerName} 停 → ${snake} 终审 → ` +
-      `${snake} 把定稿整篇先调 publish_channel_post 发布（返回 sent/unconfirmed）→ 再调 report_finished 报成功（返回 failed/no-channel 则报失败并写「没发出去：<原因>」）。`,
+      `${snake} 调 report_finished 报成功（成稿，待用户点发送；不调 publish_channel_post；终审不过/失败照旧报告）。`,
     `按步骤来：${snake} 先判能不能出帖（能 / 不能 + 一句为什么；能就写清这篇要让读者带走什么：判断是什么、落到读者要不要动钱，不能就写「不写：<原因>」）；` +
       `能就交给 ${canglin} 照初判点的那几方面交素材单（事实句／原文引句／读数明细／来源与链接／发布时间／传导／失效条件；缺的写「缺：哪项＋为什么」，上网找的带链接与抓取时刻）；` +
       `再交给 ${writerName}（观点评论由这一只写，**同一单全程不许换人**）：出 3 个候选，${snake} 选一条；它按 publish-write「生成前先看：什么能写、什么不能写」逐条自查后写开工卡卡面 14 项（每项一句结论，拿不到写「读不到：<原因>」；含痛点／痒点／爽点各一句）与逻辑大纲六段，再照卡与大纲写正文、正文之后交标题（成品 \`【标题】…\`）；` +
       `正文与标题都出来后，${snake} 终审一次——**只审对错、不审风格/AI 味**（过 / 不过：改正文第 N 处 或 改标题 / 不发）；不过只退一轮，开工卡与大纲由写手按规则自查、不单独审。`,
-    `**终审判过之后**：${snake} 把定稿整篇（第一行标题、空一行、正文，逐字）先调 publish_channel_post 发出去（不传 requestKey 自动绑定本单）；` +
-      `返回 sent/unconfirmed 再调 report_finished({status:'succeeded', detail:'本单完成：<标题>'}）；返回 failed/no-channel 则调 report_finished({status:'failed', detail:'没发出去：<原因>'})。顺序不得反、不得跳。`
+    `**终审判过之后**：${snake} 调 report_finished({status:'succeeded', detail:'成稿（待发送）：<标题>'}）收成稿；` +
+      `**不调 publish_channel_post**（成稿由用户点发送才变成已发，模型不自动发布）；终审「不发」照旧成功收口不落成稿，终审不过/失败照旧报 failed。`
   ].join('\n')
 }
 

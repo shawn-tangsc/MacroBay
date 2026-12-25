@@ -70,13 +70,10 @@ describe('小道童兜底补记：正文逐字、署名不变、标清谁代报'
     expect(detailRef.fallback).toBe(true)
     expect(detailRef.reportedBy).toBe('chief')
     expect(detailRef.groupName).toBe(room)
-    // 有正文 → 推一条，**三段形状**：发送者头在标题位、正文＝标题行＋正文（2026-12-14 真机）。
-    expect(pushed).toHaveLength(1)
-    expect(pushed[0]!.titleParams).toBeUndefined()
-    const rendered = pushed[0]!.rendered as Record<string, Record<string, string>>
-    expect(rendered['zh-CN']!.title).toBe('🐍 巳蛇 · 新闻编辑部')
-    expect(rendered['zh-CN']!.body).toContain(objectOfRoomNameOf(room))
-    expect(rendered['zh-CN']!.body).toContain(body.trim().split('\n')[0]!)
+    // §9.34：成功收口默认成稿，不自动推读者通道；记录仍留成品与 awaiting-send。
+    expect(pushed).toHaveLength(0)
+    expect(payload.delivery).toMatchObject({ state: 'none', reason: 'awaiting-send' })
+    expect(String((payload.post as Record<string, unknown>).body)).toBe(body.trim())
   })
 
   it('①b 显式标题与正文：标题用上报方给的那个，推送正文逐字等于传入的', () => {
@@ -89,11 +86,9 @@ describe('小道童兜底补记：正文逐字、署名不变、标清谁代报'
     const payload = JSON.parse(String(rows[0]!.payload_json)) as Record<string, unknown>
     expect((payload.post as Record<string, unknown>).title).toBe(title)
     expect((payload.news as Record<string, unknown>).body).toBe(body)
-    const rendered = pushed[0]!.rendered as Record<string, Record<string, string>>
-    // 标题单独一行在上、正文在下；发送者头占标题位，不再自己拼 titleParams。
-    expect(rendered['zh-CN']!.body.split('\n')[0]).toBe(title)
-    expect(pushed[0]!.titleParams).toBeUndefined()
-    // 显式传入：记录里写明这版是谁总结的。
+    // §9.34：成功收口不推；记录保留标题/正文；显式传入写明这版是谁总结的。
+    expect(pushed).toHaveLength(0)
+    expect(payload.delivery).toMatchObject({ state: 'none', reason: 'awaiting-send' })
     expect(String(payload.detail)).toContain(SUMMARY_NOTE)
   })
 
@@ -131,21 +126,21 @@ describe('小道童兜底补记：正文逐字、署名不变、标清谁代报'
     expect(String(payload.detail)).toContain(BODY_MISSING_NOTE)
   })
 
-  it('①f 群消息里有【正文】【标题】两棒：拼成成品推送（标题取成品句，候选不进正文）', () => {
-    const { store } = storeOf()
+  it('①f 群消息里有【正文】【标题】两棒：收成稿留成品（标题取成品句，候选不进正文），不自动推', () => {
+    const { db, store } = storeOf()
     const pushed: Array<Record<string, unknown>> = []
     const port = postGenerationFallbackFinishPortOf(store, (request: unknown) => { pushed.push(request as Record<string, unknown>) })
     const titleStep = ['【标题】', '候选1：麻了，卡在 BitMart 的钱被清算人接管', '选：候选1', '已交：【标题】，请审标题。'].join('\n')
     const draftStep = '【正文】\n卡在 BitMart 的钱已经进了清算程序，三条赎回方案被法院叫停。\n\n第二段。'
     port({ roomName: room, status: 'succeeded', detail: '完', body: '', bodySource: 'group', groupMessages: [titleStep, draftStep], at: 10 })
-    expect(pushed).toHaveLength(1)
-    const rendered = pushed[0]!.rendered as Record<string, Record<string, string>>
-    expect(rendered['zh-CN']!.title).toBe('🐍 巳蛇 · 新闻编辑部')
-    const lines = rendered['zh-CN']!.body.split('\n')
-    expect(lines[0]).toBe('麻了，卡在 BitMart 的钱被清算人接管')
-    expect(rendered['zh-CN']!.body).toContain('卡在 BitMart 的钱已经进了清算程序')
-    expect(rendered['zh-CN']!.body).not.toContain('候选')
-    expect(rendered['zh-CN']!.body).not.toContain('已交')
+    expect(pushed).toHaveLength(0)
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    const post = payload.post as Record<string, unknown>
+    expect(post.title).toBe('麻了，卡在 BitMart 的钱被清算人接管')
+    expect(String(post.body)).toContain('卡在 BitMart 的钱已经进了清算程序')
+    expect(String(post.body)).not.toContain('候选')
+    expect(String(post.body)).not.toContain('已交')
   })
 
   it('①d 兜底前先看业务做没做：业务终态 / 已兜底 / 还在跑 / 没记录四种', () => {

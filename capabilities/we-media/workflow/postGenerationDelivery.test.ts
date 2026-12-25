@@ -51,11 +51,11 @@ describe('生成帖子推手机：同一单只投一次', () => {
     expect(state.state).toBe('none')
   })
 
-  it('没发过 → 照常推一条；通知推送不登记为已发布（发布判据只认 published）', async () => {
+  it('§9.34 成功收口默认成稿：不推读者通道，等用户点发送', async () => {
     const sent: unknown[] = []
     const state = await pushFinishOnce({ finish, run, material, push: async (request) => { sent.push(request) } })
-    expect(sent).toHaveLength(1)
-    expect(state).toMatchObject({ state: 'sent' })
+    expect(sent).toHaveLength(0)
+    expect(state).toMatchObject({ state: 'none', reason: 'awaiting-send' })
     expect(wasPostPublishedOf(run.workKey)).toBe(false)
   })
 

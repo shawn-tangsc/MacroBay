@@ -68,6 +68,7 @@ import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
 import { deliveredTitleOf, draftBodyOfStep, postBodyMeetsMinOf, postTitleOf } from '../contracts/postGenerationPost'
 import { clockLabelOf, memberNameOf, objectOfMaterial, readableFailureOf, sanitizeObject, stepAtOf, textAtOf, textOfNamedOf } from './postGenerationNaming'
 import { appendRunVersion } from './postGenerationRecordWrite'
+import { readyAtFinishOf } from './postGenerationReadyAtFinish'
 import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
 import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 import { finalAfterRunOf, finishOf } from './postGenerationFinish'
@@ -410,7 +411,7 @@ export function createPostGenerationRunner(input: Readonly<{
      * 逐版落记录。**写这一刻**读库里最新一版为底合并（不是内存 run 快照重拼）：
      * 同一份 work_key 还有改版／监看／投递几个写者，冲掉别人的键会让改版发不回频道（2026-12-15 真机）。
      */
-    const append = (current: GroupTaskRun, revision: number, status: 'running' | 'succeeded' | 'failed' | 'refused', object: string, extra: Readonly<Record<string, unknown>> = {}, summary?: string): void => {
+    const append = (current: GroupTaskRun, revision: number, status: 'running' | 'succeeded' | 'failed' | 'refused', object: string, extra: Readonly<Record<string, unknown>> = {}, summary?: string, postAuthority?: 'ready'): void => {
       const written = appendRunVersion({
         workLog: input.workLog,
         run: current,
@@ -422,6 +423,7 @@ export function createPostGenerationRunner(input: Readonly<{
         titleKey,
         // 收口时被发布兜底改判 failed：payload 的 ok/detail 也跟着改判，不留下 succeeded 的旧结论。
         payload: payloadOf(current, status === 'failed' && current.ok && summary !== undefined ? { ...extra, ok: false, detail: summary } : extra, status),
+        ...(postAuthority === undefined ? {} : { postAuthority }),
         ...(input.log === undefined ? {} : { log: input.log })
       })
       lastRevision = written ?? revision
@@ -453,11 +455,16 @@ export function createPostGenerationRunner(input: Readonly<{
     })
     // 终态以收口那一刻的结论为准（early-exit 才回落自动判据），理由见 postGenerationFinish。
     const final = finalAfterRunOf({ settled: settledFinish, auto: ledger.finalOf(run) })
+    /** §9.34：终审过、有效成品且尚未发布 → 成稿（ready），不自动发；候选同一步标 used。 */
+    const settledReady = readyAtFinishOf({ run, final, snake, ...(input.log === undefined ? {} : { log: input.log }) })
+    const readyNow = settledReady.readyNow
+    const readyFinal = settledReady.final
     // 驳回那句 + 送达状态那一版（推送已在收口时发过，这里只记账）；细节见 postGenerationAfterRun。
     const recordedFinal = await recordAfterRunOf({
       run,
-      final,
+      final: readyFinal,
       pushState,
+      postReady: readyNow && readyFinal.status === 'succeeded',
       ...(terminalState.deferredTerminal === undefined ? {} : { terminal: terminalState.deferredTerminal }),
       material,
       refusalText: `不写：${refusalReasonOf(textAt(run, 0))}`,
@@ -468,12 +475,18 @@ export function createPostGenerationRunner(input: Readonly<{
       postMessage: async (message) => await rooms.postMessage(message),
       ...(input.log === undefined ? {} : { log: input.log })
     })
-    appendPostOutcomeStreamLineOf({ title: postSnapshotOfRunStepsOf(run.steps).title || material.title, status: recordedFinal.status })
+    appendPostOutcomeStreamLineOf({
+      title: postSnapshotOfRunStepsOf(run.steps).title || material.title,
+      status: recordedFinal.status,
+      ready: readyNow && readyFinal.status === 'succeeded'
+    })
     // 驳回也是合格决定：不算失败（ok=true），detail 给业务那句；真失败才 ok=false。
     input.log?.('info', 'post-generation-finished', { ok: recordedFinal.status !== 'failed', status: recordedFinal.status, roomName: run.roomName, seconds: run.seconds })
     return {
       ok: recordedFinal.status !== 'failed',
-      detail: recordedFinal.status === 'succeeded' ? run.detail : recordedFinal.summary,
+      detail: recordedFinal.status === 'succeeded'
+        ? (readyNow && readyFinal.status === 'succeeded' ? '成稿（待发送）' : run.detail)
+        : recordedFinal.summary,
       seconds: run.seconds
     }
   }

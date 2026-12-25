@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { forgetPostDeliveryOnceForTest, markPostPublished, setPersistedPostPublishedLookup, setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
+import { forgetPostDeliveryOnceForTest, markPostPublished, setPersistedPostPublishedLookup, setPersistedPostStateLookup, setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
 import { forgetPostLookupForTest, setPostLookup, setPostRecordReader, type PostRecordView } from '@platform/ai/agent/capabilities/postGeneration'
 import {
   createPublishChannelPorts, setPublishChannelPostPorts, setPublishChannelPostRecordHook
@@ -70,6 +70,19 @@ describe('publish_channel_post：缺单号与无凭据', () => {
     const text = await callTool({ requestKey: 'postgen:不存在@t', text: '标题\n\n正文' })
     expect(JSON.parse(text)).toEqual({ ok: false, code: 'unknown-order' })
     expect(delivered).toBe(0)
+  })
+
+  it('§9.34 成稿（ready）单被工具闸门挡回 send-required，不投递不记账', async () => {
+    let delivered = 0
+    setPublishChannelPostPorts({ deliver: async () => { delivered += 1; return { status: 'sent' as const, at: 1 } } } as never)
+    setPersistedPostStateLookup(() => 'ready')
+    try {
+      const text = await callTool({ requestKey: 'postgen:成稿单@t', text: '标题\n\n正文' })
+      expect(JSON.parse(text)).toEqual({ ok: false, code: 'send-required' })
+      expect(delivered).toBe(0)
+    } finally {
+      setPersistedPostStateLookup(undefined)
+    }
   })
 
   it('重启后内存已清：持久已发布查询命中 → 回已发布，不投递、不新增 attempt/行', async () => {

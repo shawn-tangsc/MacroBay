@@ -47,7 +47,12 @@ export function attachPickedPost(database: DatabaseSync, postId: string, candida
 }
 
 /** 成帖（发布成功 hook）：picked_post_id 指向这一单的候选 → used + used_at + decision(used, system)。 */
-export function markCandidatesUsedByPost(database: DatabaseSync, postId: string, nowMs: number): number {
+export function markCandidatesUsedByPost(
+  database: DatabaseSync,
+  postId: string,
+  nowMs: number,
+  decisionOf: Readonly<{ outcome?: string; decidedBy?: string }> = {}
+): number {
   database.exec('begin immediate')
   try {
     const rows = database.prepare(
@@ -61,13 +66,15 @@ export function markCandidatesUsedByPost(database: DatabaseSync, postId: string,
     const decision = database.prepare(
       `insert into we_media_candidate_decision (
         candidate_id, kind, from_status, to_status, outcome, decided_by_kind, decided_by, decided_at
-      ) values (?, 'used', 'picked', 'used', 'used', 'system', 'post-published', ?)`
+      ) values (?, 'used', 'picked', 'used', ?, 'system', ?, ?)`
     )
+    const outcome = decisionOf.outcome ?? 'used'
+    const decidedBy = decisionOf.decidedBy ?? 'post-published'
     let changed = 0
     for (const row of rows) {
       const result = update.run(nowMs, nowMs, nowMs, row.id)
       if (Number(result.changes) !== 1) continue
-      decision.run(row.id, nowMs)
+      decision.run(row.id, outcome, decidedBy, nowMs)
       changed += 1
     }
     database.exec('commit')

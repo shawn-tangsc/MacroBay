@@ -77,6 +77,7 @@ export function appendRunRevisionOf(input: Readonly<{
  * §9.15/§9.32：收口结论是 succeeded 但 `finalReadyOf` 为假（终审没到/没判过/稿未齐等）→ 不能记成功，
  * 改判 failed（「没发出去：没有可发布的成稿」）；不发布、不标已发。
  */
+/** @deprecated §9.34 收口不再自动发布；仅旧路径/测试兼容保留，不再被 workflow/afterRun/settle 调用。 */
 async function publishIfReadyOf(run: GroupTaskRun, log?: LogFn): Promise<PublishOutcome> {
   // §9.28 已发布最高优先：发帖库/持久/内存已有发布事实时直接跳过，不再因成稿判据假把已发单改判 failed。
   if (publishedOutcomeOf(run)) {
@@ -131,6 +132,7 @@ async function publishIfReadyOf(run: GroupTaskRun, log?: LogFn): Promise<Publish
  * 收口兜底发布：成功返回原 finish；失败把同一个 finish 对象改判 failed（让运行时终态版与最终版
  * 都写 failed）并返回改判后的结论。未成稿/驳回/失败不发布。
  */
+/** @deprecated §9.34 收口不再自动发布；仅旧路径/测试兼容保留，禁止在新收口路径调用。 */
 export async function publishAtFinishOf(input: Readonly<{
   finish: GroupTaskFinish
   run: GroupTaskRun
@@ -149,6 +151,7 @@ export async function publishAtFinishOf(input: Readonly<{
 /**
  * 运行时走 `complete` 收口（没经过 push 回调）时的同一兜底：成功返回原结论；发布失败改判 failed。
  */
+/** @deprecated §9.34 收口不再自动发布；仅旧路径/测试兼容保留，禁止在新收口路径调用。 */
 export async function publishFinalAtRunEndOf(input: Readonly<{
   final: Readonly<{ status: 'succeeded' | 'failed' | 'refused'; summary: string }>
   run: GroupTaskRun
@@ -169,10 +172,8 @@ export async function settleFinishPushOf(input: Readonly<{
   push?: (draft: PostNotificationDraft) => Promise<unknown>
   log?: LogFn
 }>): Promise<Readonly<{ finish: GroupTaskFinish; pushState: DeliveryState }>> {
-  const settled = await publishAtFinishOf({
-    finish: input.finish, run: input.run,
-    ...(input.log === undefined ? {} : { log: input.log })
-  })
+  // §9.34：收口不再自动发布；成稿由用户点发送。这里只走结束通知（成功通知对成稿会 awaiting-send 跳过）。
+  const settled = input.finish
   const pushState = await pushFinishOnce({
     finish: settled, run: input.run, material: input.material,
     ...(input.push === undefined ? {} : { push: input.push }),

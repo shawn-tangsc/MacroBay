@@ -239,11 +239,11 @@ const attemptsOf = (db: DatabaseSync, workKey: string): Array<{ result: string; 
   db.prepare('select result, failure_code from publish_delivery_attempt where post_id = ? order by attempt_no').all(workKey) as never
 
 describe('收口发布写回发帖库（§9.15）', () => {
-  it('report_finished succeeded 未显式发布 → 收口兜底发布一次、board published、结束通知不重复', async () => {
+  it('report_finished succeeded → 收口不自动发布、不推读者通道；成稿等用户点发送', async () => {
     const { open, read } = wireBoard()
     const workKey = 'postgen:reported@t'
     open(workKey)
-    reportGroupTaskFinished(workKey, { status: 'succeeded', detail: `本单完成：${TITLE}` })
+    reportGroupTaskFinished(workKey, { status: 'succeeded', detail: `成稿（待发送）：${TITLE}` })
     const run = runOf(workKey)
     const finish = finishOf({ run, final: { status: 'succeeded', summary: 'x' }, settled: { settled: true }, hasReceipt: false, material })
     expect(finish?.status).toBe('succeeded')
@@ -255,49 +255,31 @@ describe('收口发布写回发帖库（§9.15）', () => {
       push: async (draft) => { pushed.push(draft) }
     })
     expect(settled.finish.status).toBe('succeeded')
-    expect(deliveries).toHaveLength(1)
+    expect(deliveries).toHaveLength(0)
     expect(pushed).toHaveLength(0)
-    expect(settled.pushState).toMatchObject({ state: 'sent', reason: 'already-published' })
-    const board = read()
-    expect(boardStateOf(board, workKey)).toBe('published')
-    expect(toBoardState(boardStateOf(board, workKey) as never)).toBe('published')
-    const version = board.prepare('select title, body_text from publish_post_version where post_id = ? and version = 1').get(workKey) as { title: string; body_text: string }
-    expect(version.title).toBe(TITLE)
-    expect(version.body_text).toBe('正'.repeat(220))
-    expect(attemptsOf(board, workKey)).toEqual([{ result: 'sent', failure_code: null }])
+    expect(settled.pushState).toMatchObject({ state: 'none', reason: 'awaiting-send' })
+    expect(boardStateOf(read(), workKey)).toBe('writing')
   })
 
-  it('发布失败 → 终态 failed + detail 原因 + board 版本已填/attempt failed/discarded + 读者失败通知', async () => {
+  it('发布端口配置成失败也不被收口调用；成稿不推失败通知', async () => {
     const { open, read } = wireBoard()
     const workKey = 'postgen:failed@t'
     open(workKey)
     const deliveries: string[] = []
-    const order: string[] = []
-    setPublishChannelPostPorts({
-      deliver: async ({ text }: { text: string }) => {
-        order.push('publish')
-        deliveries.push(text)
-        return { status: 'failed' as const, at: 1_000 }
-      }
-    })
+    setPublishChannelPostPorts({ deliver: async ({ text }: { text: string }) => {
+      deliveries.push(text)
+      return { status: 'failed' as const, at: 1_000 }
+    } })
     const pushed: Array<{ rendered?: Record<string, { body?: string }> }> = []
     const settled = await settleFinishPushOf({
       finish: finishOfSucceeded(), run: runOf(workKey), material,
-      push: async (draft) => { order.push('notify'); pushed.push(draft as never) }
+      push: async (draft) => { pushed.push(draft as never) }
     })
-    expect(settled.finish).toMatchObject({ status: 'failed', detail: '没发出去：通道没发出去' })
-    // 兜底发布在结束通知之前：先尝试发布，再把失败原因推给读者。
-    expect(order).toEqual(['publish', 'notify'])
-    expect(pushed).toHaveLength(1)
-    expect(String(pushed[0]!.rendered?.['zh-CN']?.body)).toContain('没发出去：通道没发出去')
-    const board = read()
-    // 不标已发、不在两列显示（discarded → not-published）；稿与失败尝试都保留。
-    expect(boardStateOf(board, workKey)).toBe('discarded')
-    expect(toBoardState(boardStateOf(board, workKey) as never)).toBe('not-published')
-    const version = board.prepare('select title, body_text from publish_post_version where post_id = ? and version = 1').get(workKey) as { title: string; body_text: string }
-    expect(version.title).toBe(TITLE)
-    expect(version.body_text).toBe('正'.repeat(220))
-    expect(attemptsOf(board, workKey)).toEqual([{ result: 'failed', failure_code: 'failed' }])
+    expect(settled.finish.status).toBe('succeeded')
+    expect(deliveries).toHaveLength(0)
+    expect(pushed).toHaveLength(0)
+    expect(settled.pushState).toMatchObject({ state: 'none', reason: 'awaiting-send' })
+    expect(boardStateOf(read(), workKey)).toBe('writing')
   })
 })
 
@@ -305,34 +287,33 @@ describe('§9.15/§9.32 同步：开场词 / 终审交付要求 / 技能 / 工�
   it('开场词写明终审判过后先 publish_channel_post 再 report_finished，顺序不得反跳', () => {
     const judgement = { state: 'unavailable' as const, source: 'get_news_material' as const, itemId: '', message: '无', text: '' }
     const goal = goalOf(material, { canglin: '苍鳞 · 素材', snake: '巳蛇 · 新闻编辑部', writer: '墨鳞 · 观点评论' }, judgement)
-    expect(goal).toContain('publish_channel_post')
     expect(goal).toContain('report_finished')
-    expect(goal).toContain('先调 publish_channel_post')
-    expect(goal).toContain('没发出去：')
-    expect(goal.indexOf('publish_channel_post')).toBeLessThan(goal.lastIndexOf('report_finished'))
+    expect(goal).toContain('成稿')
+    expect(goal).toContain('不调 publish_channel_post')
+    expect(goal).not.toContain('先调 publish_channel_post')
   })
 
   it('第 9 棒「终审」交付要求只审对错并补先发布再上报', () => {
     expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('只审对错')
-    expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('publish_channel_post')
-    expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('sent/unconfirmed')
     expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('report_finished')
-    expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('没发出去：')
+    expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('成稿')
+    expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('不要调 `publish_channel_post`')
+    expect(FINAL_REVIEW_DELIVERABLE_TEXT).not.toContain('sent/unconfirmed')
   })
 
   it('publish-review 技能：稿定稿→先发布→再上报；旧「不能发帖/没有发布接口」清零', () => {
     const skill = readFileSync(new URL('../skills/publish-review/SKILL.md', import.meta.url), 'utf8')
-    expect(skill).toContain('稿定稿 → 先发布 → 再上报')
-    expect(skill).toContain('publish_channel_post')
+    expect(skill).toContain('稿定稿 → 收成稿 → 上报')
     expect(skill).toContain('report_finished')
+    expect(skill).toContain('不调 `publish_channel_post`')
     expect(skill).not.toContain('不能发帖')
     expect(skill).not.toContain('没有发布接口')
   })
 
   it('report_finished 描述：succeeded 前先发布；旧「不要再等发布回执」清零', () => {
     const description = createReportFinishedTool().description
-    expect(description).toContain('succeeded 前先调 `publish_channel_post`')
-    expect(description).toContain('sent/unconfirmed')
+    expect(description).toContain('report_finished(succeeded)')
+    expect(description).toContain('不要调 publish_channel_post')
     expect(description).not.toContain('不要再等发布回执')
   })
 

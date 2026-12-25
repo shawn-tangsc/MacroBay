@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import type { AppendVersionInput, PublishPostState } from '../contracts/publishBoard'
 import { groupNameOfPostId } from '../contracts/postGroupName'
+import { postTitleOf, validPostProductOf } from '../contracts/postGenerationPost'
 
 /**
  * 「开单即落行」的三个写口（2026-12-13 用户截图：进行中的单打开是「数据未上报」）。
@@ -86,4 +87,82 @@ export function fillOpenedVersionRow(
     input.postId, input.version
   )
   return 'filled'
+}
+
+/**
+ * §9.34 成稿写口（单点）：终审过、待用户发送 → 发帖行 `ready`（成稿），补写当前版本，
+ * 不写 attempt；已发布不回退；行不存在则建一行 ready；title/body 必须是有效成品。
+ */
+export function markPostReadyRow(
+  database: DatabaseSync,
+  input: Readonly<{ postId: string; title: string; body: string; at: number }>
+): 'ready' | 'already-published' | 'invalid' {
+  const title = postTitleOf(input.title)
+  const body = input.body.trim()
+  if (title === undefined || !validPostProductOf({ title, body })) return 'invalid'
+  database.exec('begin immediate')
+  try {
+    const row = database.prepare('select state, current_version, created_at from publish_post where id = ?')
+      .get(input.postId) as { state: string; current_version: number; created_at: number } | undefined
+    if (row?.state === 'published') {
+      database.exec('commit')
+      return 'already-published'
+    }
+    const at = input.at
+    const bodyJson = JSON.stringify({ paragraphs: body.split(/\n{2,}/u) })
+    const contentHash = `${input.postId}:ready:${at}`
+    if (row === undefined) {
+      database.prepare(
+        `insert into publish_post (id, created_at, updated_at, origin_kind, origin_ref, group_name, group_fallback, draft_source, state, current_version)
+         values (?, ?, ?, 'reader', ?, ?, 0, 'board', 'ready', 1)`
+      ).run(input.postId, at, at, input.postId, groupNameOfPostId(input.postId) ?? null)
+      database.prepare(
+        `insert into publish_post_version (
+           post_id, version, created_at, title, body_json, body_text, content_hash,
+           segment_positions_json, writer_fallback, origin, editor
+         ) values (?, 1, ?, ?, ?, ?, ?, null, 0, 'writer', 'writer')`
+      ).run(input.postId, at, title, bodyJson, body, contentHash)
+    } else {
+      const version = row.current_version
+      const exists = database.prepare('select 1 as found from publish_post_version where post_id = ? and version = ?')
+        .get(input.postId, version)
+      if (exists === undefined) {
+        database.prepare(
+          `insert into publish_post_version (
+             post_id, version, created_at, title, body_json, body_text, content_hash,
+             segment_positions_json, writer_fallback, origin, editor
+           ) values (?, ?, ?, ?, ?, ?, ?, null, 0, 'writer', 'writer')`
+        ).run(input.postId, version, at, title, bodyJson, body, contentHash)
+      } else {
+        database.prepare(
+          `update publish_post_version set
+             title = ?, body_json = ?, body_text = ?, content_hash = ?,
+             origin = 'writer', editor = 'writer'
+           where post_id = ? and version = ?`
+        ).run(title, bodyJson, body, contentHash, input.postId, version)
+      }
+      database.prepare(
+        "update publish_post set state = 'ready', updated_at = ? where id = ? and state <> 'published'"
+      ).run(at, input.postId)
+    }
+    database.exec('commit')
+    return 'ready'
+  } catch (error) {
+    database.exec('rollback')
+    throw error
+  }
+}
+
+/** 无成帖结束：只把尚未成稿的预发态移出；成稿（ready）与已发布（published）不回退。 */
+export function closePostWithoutPublishRow(
+  database: DatabaseSync,
+  postId: string,
+  at: number
+): 'updated' | 'absent' {
+  const result = database.prepare(
+    "update publish_post set state = 'discarded', updated_at = ? where id = ? and state in ('writing', 'review', 'proposed', 'selected')"
+  ).run(at, postId)
+  if (Number(result.changes ?? 0) > 0) return 'updated'
+  const exists = database.prepare('select 1 as found from publish_post where id = ?').get(postId)
+  return exists === undefined ? 'absent' : 'updated'
 }

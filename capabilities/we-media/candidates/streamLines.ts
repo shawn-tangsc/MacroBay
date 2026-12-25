@@ -61,6 +61,7 @@ export type WeMediaStreamResultKey =
   | 'revisePublished'
   | 'reviseFailed'
   | 'outcomeSucceeded'
+  | 'draftReady'
   | 'outcomeFailed'
   | 'outcomeRefused'
 

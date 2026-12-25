@@ -80,7 +80,7 @@ import {
   type TimelinessBatchCandidate,
   type TimelinessBatchResult
 } from './candidateTimeliness'
-import { openPostRow, setPostStateRow } from './publishBoardOpenedPost'
+import { closePostWithoutPublishRow, markPostReadyRow, openPostRow, setPostStateRow } from './publishBoardOpenedPost'
 import {
   findCandidateBySourceRef,
   hasBloggerGrowthAlert,
@@ -166,6 +166,8 @@ export type CandidateStorePort = Readonly<{
   rollbackPick: (input: Readonly<{ candidateIds: readonly string[] }>) => number
   /** 成帖前结束/重启孤儿：把在编订单行移出 drafting（published 行不会被倒退）。 */
   closePostWithoutPublish: (input: Readonly<{ postId: string; state: 'discarded' }>) => 'updated' | 'absent'
+  /** §9.34 成稿写口：终审过 → ready（不写 attempt），候选同一步标 used（post-ready）。 */
+  markPostReadyOf: (input: Readonly<{ postId: string; title: string; body: string; at?: number }>) => 'ready' | 'already-published' | 'invalid'
   /** §4.5 博主帖价值门槛：候选表里 active 且 sourceRef=x-post:* 的候选。 */
   listActiveBloggerCandidateRefs: () => readonly ActiveBloggerCandidateRef[]
   /** §4.5 按 sourceRef 撤下 active x-post 候选（system 决策留痕，reason 闭集）；返回撤下的候选 id。 */
@@ -234,7 +236,14 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
     markCandidatesUsedByPost: (postId) => markCandidatesUsedByPost(database, postId, now()),
     releasePickedCandidatesByPost: (postId) => releasePickedCandidatesByPost(database, postId, now()),
     rollbackPick: (input) => rollbackPick(database, input, now()),
-    closePostWithoutPublish: (input) => setPostStateRow(database, input.postId, input.state, now()),
+    closePostWithoutPublish: (input) => closePostWithoutPublishRow(database, input.postId, now()),
+    markPostReadyOf: (input) => {
+      const result = markPostReadyRow(database, {
+        postId: input.postId, title: input.title, body: input.body, at: input.at ?? now()
+      })
+      if (result === 'ready') markCandidatesUsedByPost(database, input.postId, input.at ?? now(), { outcome: 'post-ready', decidedBy: 'post-ready' })
+      return result
+    },
     listActiveBloggerCandidateRefs: () => listActiveBloggerCandidateRefs(database),
     withdrawBloggerCandidates: (input) => withdrawBloggerCandidates(database, input, now()),
     listValueWithdrawnBloggerCandidateRefs: () => listValueWithdrawnBloggerCandidateRefs(database),

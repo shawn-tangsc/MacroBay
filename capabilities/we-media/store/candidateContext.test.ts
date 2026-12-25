@@ -137,7 +137,7 @@ describe('初评/挑选同题上下文 readCandidateContext（§9.10.1）', () =
     const active = out.sections.active!
     expect(active.total).toBe(3)
     expect(active.items.map((item) => item.postId)).toEqual(['post-ready', 'post-review', 'post-writing'])
-    expect(active.items[0]).toMatchObject({ state: 'ready', boardState: 'reviewable' })
+    expect(active.items[0]).toMatchObject({ state: 'ready', boardState: 'ready' })
     expect(active.items[1]).toMatchObject({ state: 'review', boardState: 'reviewable' })
     expect(active.items[2]).toMatchObject({ state: 'writing', boardState: 'drafting', originKind: 'news', originRef: 'ref-post-writing' })
     expect(active.items[2]!.textPreview).toHaveLength(160)

@@ -15,7 +15,6 @@ import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 import { postGenerationNotificationOf } from './postGenerationNotifier'
 import type { PostGenerationMaterial } from './postGenerationMaterial'
 import { deliveryPayloadOf, type DeliveryShape } from './postGenerationRunFields'
-import { publishFinalAtRunEndOf } from './postGenerationPublishAtFinish'
 import { lastPostPublishOutcomeOf, persistedPostPublishedOf, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
 
 type Final = Readonly<{ status: 'succeeded' | 'failed' | 'refused'; summary: string }>
@@ -25,13 +24,15 @@ export async function recordAfterRunOf(input: Readonly<{
   final: Final
   /** 收口时那次推送的结果（没走到收口时是 undefined）。 */
   pushState: Readonly<Record<string, unknown>> | undefined
+  /** §9.34：成稿（ready）收口，不推读者通道、不写 delivery sent。 */
+  postReady?: boolean
   /** complete 路径被暂存的终态版：发布结果确定后由这里写唯一终态版（§9.15）。 */
   terminal?: Readonly<{ revision: number; object: string; summary: string; monitor?: unknown }>
   material: PostGenerationMaterial
   /** 驳回时群里那句「不写：<原因>」（巳蛇原话，不改写）。 */
   refusalText: string
-  /** 写下一版记录（运行时的同一条 append）。 */
-  append: (run: GroupTaskRun, revision: number, status: Final['status'], object: string, extra?: Readonly<Record<string, unknown>>, summary?: string) => void
+  /** 写下一版记录（运行时的同一条 append）；成稿终态带 `postAuthority:'ready'`（§9.35）。 */
+  append: (run: GroupTaskRun, revision: number, status: Final['status'], object: string, extra?: Readonly<Record<string, unknown>>, summary?: string, postAuthority?: 'ready') => void
   /** 这一单的对象句（记录行用）。 */
   objectOf: (run: GroupTaskRun) => string
   lastRevision: number
@@ -40,13 +41,7 @@ export async function recordAfterRunOf(input: Readonly<{
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }>): Promise<Final> {
   const { run } = input
-  /**
-   * 运行时 `complete` 收口不经过 push 回调（§9.15）：收口前同样先兜底发布；发布失败把结论改判 failed。
-   * finishWithOf 那条路已在 push 回调里做过，pushState 有值就不重复。
-   */
-  const final = input.pushState === undefined
-    ? await publishFinalAtRunEndOf({ final: input.final, run, ...(input.log === undefined ? {} : { log: input.log }) })
-    : input.final
+  const final = input.final
   // 发布兜底改判 failed 时，最终版 payload 的 ok/detail 跟着改判后的结论（run 是 push 前冻结的旧结论）。
   const recordedRun = final.status === 'failed' && run.ok ? { ...run, ok: false, detail: final.summary } : run
   // ① 驳回：群里立刻回一句，不推稿。
@@ -66,18 +61,25 @@ export async function recordAfterRunOf(input: Readonly<{
         }
   const recordDelivery = run.steps.length > 0
   const writeFinal = (delivery: DeliveryShape): void => {
+    const detailPatch = input.postReady === true ? { detail: final.summary } : {}
+    const authority = input.postReady === true ? 'ready' as const : undefined
     if (input.terminal !== undefined) {
       input.append(recordedRun, input.terminal.revision, final.status, input.terminal.object, {
         ...(input.terminal.monitor === undefined ? {} : { monitor: input.terminal.monitor }),
-        delivery: deliveryPayloadOf(delivery)
-      }, final.summary)
+        delivery: deliveryPayloadOf(delivery),
+        ...detailPatch
+      }, final.summary, authority)
       return
     }
-    if (recordDelivery) input.append(recordedRun, input.lastRevision + 1, final.status, input.objectOf(run), { delivery: deliveryPayloadOf(delivery) }, final.summary)
+    if (recordDelivery) input.append(recordedRun, input.lastRevision + 1, final.status, input.objectOf(run), { delivery: deliveryPayloadOf(delivery), ...detailPatch }, final.summary, authority)
   }
-  // 成功且稿已经发布（主路径或收口兜底）→ 结束通知跳过（不重复发）；记录照记「已发出」。
-  if (final.status === 'succeeded' && (wasPostPublishedOf(run.workKey) || persistedPublished !== undefined)) {
-    writeFinal(publishDelivery ?? { state: 'sent', reason: 'already-published', at: new Date().toISOString() })
+  // §9.34：成功收口默认是成稿（ready），不自动推读者通道；已发布仍是最高优先（跳过、不重复发）。
+  if (final.status === 'succeeded') {
+    if (wasPostPublishedOf(run.workKey) || persistedPublished !== undefined) {
+      writeFinal(publishDelivery ?? { state: 'sent', reason: 'already-published', at: new Date().toISOString() })
+    } else {
+      writeFinal({ state: 'none', reason: 'awaiting-send' })
+    }
     return final
   }
   if (input.pushState !== undefined) {

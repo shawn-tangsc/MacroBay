@@ -30,11 +30,14 @@ export function streamNewStepsOf(run: GroupTaskRun): void {
 export function appendPostOutcomeStreamLineOf(input: Readonly<{
   title: string
   status: 'succeeded' | 'failed' | 'refused'
+  ready?: boolean
 }>): void {
   appendWeMediaStreamLine({
     actorKey: SNAKE_STREAM_ACTOR,
     actionKey: 'outcome',
-    resultKey: input.status === 'succeeded' ? 'outcomeSucceeded' : input.status === 'failed' ? 'outcomeFailed' : 'outcomeRefused',
+    resultKey: input.status === 'succeeded'
+      ? (input.ready === true ? 'draftReady' : 'outcomeSucceeded')
+      : input.status === 'failed' ? 'outcomeFailed' : 'outcomeRefused',
     resultParams: { title: shortTitleOf(input.title) },
     ...(input.status === 'failed' ? { failure: true } : {})
   })
