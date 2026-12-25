@@ -46,6 +46,8 @@ export async function replayStepsOf(input: Readonly<{
     const markedIndex = marked === undefined ? -1 : input.specs.findIndex((spec) => stepNameOf(spec).startsWith(marked))
     const target = markedIndex >= 0 ? markedIndex : stepIndexFor(input.specs, replayed, entry.actor)
     if (target < 0) continue
+    // §9.35：带标记的消息只归该棒执行者；回读重放同一条规则，主理人/别棒的派工话不得补进别人那一棒。
+    if (markedIndex >= 0 && entry.actor !== input.specs[markedIndex]!.actor.name) continue
     out[target] = stepOfRow(input.specs, target, entry.actor, entry.data, entry.at, entry.at - prevAt)
     prevAt = entry.at
     replayed = advanceOf(input.specs, replayed, out)

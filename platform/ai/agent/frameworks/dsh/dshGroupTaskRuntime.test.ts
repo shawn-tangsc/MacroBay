@@ -16,6 +16,7 @@ import {
   runningGroupTaskOrders,
   submitGroupTaskDelivery
 } from './dshGroupTaskSubmissions.ts'
+import { replayStepsOf } from './dshGroupTaskReplay.ts'
 
 /**
  * 群任务运行时的守卫（2026-12-13）：
@@ -1431,5 +1432,28 @@ describe('§9.35 步骤归属与成品步覆盖保护', () => {
     const result = await runGroupTask({ workflow: guardedBodyWorkflow(), ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
     expect(result.ok).toBe(true)
     expect(result.steps[0]?.data).toBe(valid2)
+  })
+
+  it('回读重放也校验带标记消息的说话人归属', async () => {
+    const specs = [
+      { actor: lead, deliverable: '初判：能发吗', minChars: 4 },
+      { actor: second, deliverable: '正文：写正文', minChars: 4 }
+    ]
+    const rooms = {
+      progress: async () => ({
+        ok: true as const,
+        value: [{ callId: 'c1', speaking: [], replies: [
+          { botId: second.id, name: second.name, text: valid1, time: '2026-12-25T17:00:00.000Z' },
+          { botId: lead.id, name: lead.name, text: handover, time: '2026-12-25T17:01:00.000Z' }
+        ] }]
+      })
+    }
+    const replayed = await replayStepsOf({
+      rooms, roomId: 'room-1', specs, started: 0,
+      speakerOf: (row) => (row as { name?: string }).name ?? '',
+      markerStepOf: (data) => data.startsWith('【正文】') ? '正文' : undefined
+    })
+    expect(replayed?.[1]?.actor).toBe(second.name)
+    expect(replayed?.[1]?.data).toBe(valid1)
   })
 })
