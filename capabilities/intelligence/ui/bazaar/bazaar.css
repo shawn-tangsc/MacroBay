@@ -344,7 +344,7 @@
 
 
 .mi-bazaar .detail-empty{height:100%;display:grid;place-items:center;color:var(--bz-muted);font-size:var(--bz-fs-13);padding:24px;text-align:center}
-.mi-bazaar .detail{display:flex;flex-direction:column;min-height:0;height:100%}
+.mi-bazaar .detail{display:flex;flex-direction:column;min-height:0;height:100%;contain:size}
 .mi-bazaar .detail-body{padding:16px 16px 20px;flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
 .mi-bazaar .detail-body .kicker{font-family:var(--bz-mono);font-size:var(--bz-fs-10);color:var(--bz-cyan);margin-bottom:8px;letter-spacing:.04em}
 .mi-bazaar .detail-body h3{font-size:var(--bz-fs-16);line-height:1.45;font-weight:var(--bz-fw-700);margin-bottom:10px}
@@ -450,7 +450,7 @@
 @container (max-width:1240px){
   .mi-bazaar .main{
     grid-template-columns:380px minmax(0,1fr);
-    grid-template-rows:auto calc(100cqh - 24px);
+    grid-template-rows:auto minmax(320px,1fr);
   }
   .mi-bazaar .stage-panel{height:auto;align-self:start}
   .mi-bazaar .detail{grid-column:1 / -1;max-height:none;min-height:0;height:100%}
@@ -460,8 +460,8 @@
    flex 分摊给舆情流水与博主帖（内部滚动），热点 auto 不动，详情行撑满可视高度。1080/1036×1920 也命中；
    1440/1280 三栏与 ≤640 单列不命中。 */
 @container (min-width:641px) and (max-width:1240px){
-  .mi-bazaar .app{height:auto;min-height:100cqh;grid-template-rows:56px auto;align-content:start}
-  .mi-bazaar .main{height:auto;min-height:0;grid-template-rows:auto calc(100cqh - 24px)}
+  .mi-bazaar .app{height:auto;min-height:100cqh;grid-template-rows:56px auto}
+  .mi-bazaar .main{height:auto;min-height:0;grid-template-rows:auto minmax(320px,1fr)}
   .mi-bazaar .mid{height:0;min-height:100%}
 }
 @container (max-height:940px){
@@ -477,7 +477,7 @@
   .mi-bazaar .top{height:56px}
   .mi-bazaar .main{
     grid-template-columns:minmax(0,1fr);
-    grid-template-rows:auto auto calc(100cqh - 24px);
+    grid-template-rows:auto auto minmax(320px,1fr);
     height:auto;min-height:0;align-items:start;
   }
   .mi-bazaar .stage-panel, .mi-bazaar .mid, .mi-bazaar .detail{grid-column:1}
