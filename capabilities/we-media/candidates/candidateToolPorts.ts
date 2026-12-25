@@ -10,7 +10,12 @@ import type {
   CandidateSubmitInput,
   CandidateSubmitResult
 } from '../contracts/candidateWrite'
-import { currentCandidateJobPort, requestCandidateGate, syncCandidateTimelinessSchedule } from './candidateJobPorts'
+import {
+  currentCandidateJobPort,
+  requestCandidateGate,
+  requestCandidateScore,
+  requestCandidateTimeliness
+} from './candidateJobPorts'
 import type { CandidateDirectPickResult } from '../store/candidateDirectPick'
 import type { AutoPickCandidate, AutoPickSelection } from '../store/candidateAutoPick'
 import type { ScoreBatchResult } from '../store/candidateBackfill'
@@ -90,6 +95,9 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
       const result = port.enrichCandidate(input)
       if (result.ok && result.requeued === true) requestCandidateGate()
       if (result.ok && result.updated) {
+        // §9.37.3 内容变更可能使旧分失效/重新入池 → 待评/待复评集合变化时事件入队。
+        requestCandidateScore()
+        requestCandidateTimeliness()
         appendWeMediaStreamLine({
           actorKey: SNAKE_STREAM_ACTOR, actionKey: 'recheck', resultKey: 'recheck',
           resultParams: { title: shortTitleOf(input.title ?? input.text) }
@@ -105,6 +113,8 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
         const jobPort = currentCandidateJobPort()
         // §9.37.2 有 pending 才有下一次：判完最后一条不再入队空跑。
         if (jobPort === undefined || jobPort.hasPendingGate()) requestCandidateGate()
+        requestCandidateScore()
+        requestCandidateTimeliness()
         const detail = port.candidateDetail(input.candidateId)
         const title = shortTitleOf(detail?.title ?? detail?.text)
         if (input.outcome === 'accept') {
@@ -143,12 +153,20 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
     candidateDetail: (id, context) => port.candidateDetail(id, context),
     candidateContext: (input, context) => port.candidateContext(input, context),
     gateStateOf: (candidateId) => port.gateStateOf(candidateId),
-    pickCandidateDirect: (input) => port.pickCandidateDirect(input),
+    pickCandidateDirect: (input) => {
+      const result = port.pickCandidateDirect(input)
+      if (result.ok) {
+        requestCandidateScore()
+        requestCandidateTimeliness()
+      }
+      return result
+    },
     selectAutoPickCandidates: (context) => port.selectAutoPickCandidates(context),
     autoPickSelection: (context) => port.autoPickSelection(context),
     scoreCandidatesByBatch: (input) => {
       const result = port.scoreCandidatesByBatch(input)
       if (result.ok) {
+        requestCandidateScore()
         appendWeMediaStreamLine({
           actorKey: SNAKE_STREAM_ACTOR, actionKey: 'score', resultKey: 'scoreBatch',
           resultParams: { n: result.scored }
@@ -181,8 +199,7 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
             resultParams: { n: kept }
           })
         }
-        const jobPort = currentCandidateJobPort()
-        if (jobPort !== undefined) syncCandidateTimelinessSchedule(jobPort.hasPendingTimelinessCandidates())
+        requestCandidateTimeliness()
       }
       return result
     },
@@ -190,13 +207,34 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
     candidateGateConclusion: (candidateId) => port.candidateGateConclusion(candidateId),
     attachPickedPost: (input) => port.attachPickedPost(input),
     openPostForCandidate: (input) => port.openPostForCandidate(input),
-    releasePickedCandidatesByPost: (postId) => port.releasePickedCandidatesByPost(postId),
-    rollbackPick: (input) => port.rollbackPick(input),
+    releasePickedCandidatesByPost: (postId) => {
+      const released = port.releasePickedCandidatesByPost(postId)
+      if (released > 0) {
+        requestCandidateScore()
+        requestCandidateTimeliness()
+      }
+      return released
+    },
+    rollbackPick: (input) => {
+      const released = port.rollbackPick(input)
+      if (released > 0) {
+        requestCandidateScore()
+        requestCandidateTimeliness()
+      }
+      return released
+    },
     closePostWithoutPublish: (input) => port.closePostWithoutPublish(input),
     listActiveBloggerCandidateRefs: () => port.listActiveBloggerCandidateRefs(),
     withdrawBloggerCandidates: (input) => port.withdrawBloggerCandidates(input),
     listValueWithdrawnBloggerCandidateRefs: () => port.listValueWithdrawnBloggerCandidateRefs(),
-    restoreBloggerCandidates: (input) => port.restoreBloggerCandidates(input),
+    restoreBloggerCandidates: (input) => {
+      const restored = port.restoreBloggerCandidates(input)
+      if (restored.length > 0) {
+        requestCandidateScore()
+        requestCandidateTimeliness()
+      }
+      return restored
+    },
     findBloggerGrowthAlertCandidate: (sourceRef) => port.findBloggerGrowthAlertCandidate(sourceRef),
     hasBloggerGrowthAlert: (postKey) => port.hasBloggerGrowthAlert(postKey),
     recordBloggerGrowthAlert: (input) => port.recordBloggerGrowthAlert(input),

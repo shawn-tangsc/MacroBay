@@ -200,7 +200,11 @@ describe('§9.18 we-media 动作入流水', () => {
   it('初评幂等重放只写一行、不重复请求 gate', () => {
     const { store } = seeded()
     let gateRequests = 0
-    setCandidateJobPort({ enqueueGate: async () => { gateRequests += 1 } } as never)
+    setCandidateJobPort({
+      enqueueGate: async () => { gateRequests += 1 },
+      // 模拟还有其它 pending：判完这条仍应入队下一次（有 pending 才入队）。
+      hasPendingGate: () => true
+    } as never)
     const port = createCandidateToolPort(store)
     const item = pending(store, 'idem1', '幂等候选')
     const input = {
@@ -276,7 +280,11 @@ describe('§9.18 发布/到期 routine 流水', () => {
         sweepGateTimeouts: () => ({ requeued: 0, failed: 0 }),
         hasPendingGate: () => false,
         hasInFlightGate: () => false,
-        enqueueGate: async () => undefined
+        enqueueGate: async () => undefined,
+        activeScoreBatch: () => undefined,
+        hasUnscoredCandidates: () => false,
+        activeTimelinessBatch: () => undefined,
+        hasPendingTimelinessCandidates: () => false
       } as never
     })
     const lines = readHallLines()
@@ -289,7 +297,11 @@ describe('§9.18 发布/到期 routine 流水', () => {
         sweepGateTimeouts: () => ({ requeued: 0, failed: 0 }),
         hasPendingGate: () => false,
         hasInFlightGate: () => false,
-        enqueueGate: async () => undefined
+        enqueueGate: async () => undefined,
+        activeScoreBatch: () => undefined,
+        hasUnscoredCandidates: () => false,
+        activeTimelinessBatch: () => undefined,
+        hasPendingTimelinessCandidates: () => false
       } as never
     })
     expect(readHallLines()).toHaveLength(0)

@@ -4,8 +4,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createPublishBoardStore } from '../store/publishBoardStore'
 import type { CandidateJobPort } from './candidateJobPorts'
-import { setCandidateJobPort, setCandidateScoreScheduleSync } from './candidateJobPorts'
+import { requestCandidateScore, setCandidateJobPort } from './candidateJobPorts'
+import { createCandidateToolPort } from './candidateToolPorts'
 import { candidateScoreWakeKeyOf, candidateScoreWakeTextOf, runCandidateScoreJob } from './candidateScoreJob'
+import { runCandidateExpiryJob } from './candidateExpiryJob'
 
 const NOW = 40_000_000_000
 const SCORE = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
@@ -14,6 +16,7 @@ function seeded() {
   const database = new DatabaseSync(':memory:')
   const state = { now: NOW }
   const store = createPublishBoardStore(database, () => state.now)
+  const enqueued = { score: 0, timeliness: 0 }
   const port: CandidateJobPort = {
     enqueueGate: async () => undefined,
     hasInFlightGate: () => store.inFlightGateId() !== undefined,
@@ -27,15 +30,17 @@ function seeded() {
     activeScoreBatch: () => store.activeScoreBatch(),
     createScoreBatch: (value) => store.createScoreBatch(value),
     discardScoreBatch: (batchId) => store.discardScoreBatch(batchId),
+    enqueueScore: async () => { enqueued.score += 1 },
     expireScoreBatches: () => store.expireScoreBatches(),
     pendingTimelinessCandidates: (limit, maxChars) => store.pendingTimelinessCandidates(limit, maxChars),
     hasPendingTimelinessCandidates: () => store.hasPendingTimelinessCandidates(),
     activeTimelinessBatch: () => store.activeTimelinessBatch(),
     createTimelinessBatch: (value) => store.createTimelinessBatch(value),
-    discardTimelinessBatch: (batchId) => store.discardTimelinessBatch(batchId)
+    discardTimelinessBatch: (batchId) => store.discardTimelinessBatch(batchId),
+    enqueueTimeliness: async () => { enqueued.timeliness += 1 }
   }
   setCandidateJobPort(port)
-  return { database, store, state, port }
+  return { database, store, state, port, enqueued }
 }
 
 function pooledUnscored(
@@ -79,18 +84,14 @@ function fakeLog() {
 
 afterEach(() => {
   setCandidateJobPort(undefined)
-  setCandidateScoreScheduleSync(undefined)
 })
 
 describe('§9.13.5 现有池补评分 job（we-media.candidate-score）', () => {
-  it('无待补评：不建批次不 wake，日志 remaining=0 并请求移除调度', async () => {
+  it('无待补评：不建批次不 wake，日志 remaining=0；无待评不入队', async () => {
     const { state } = seeded()
-    const syncs: boolean[] = []
-    setCandidateScoreScheduleSync((has) => { syncs.push(has) })
     const wake = async () => { throw new Error('should not wake') }
     const { log, entries } = fakeLog()
     await runCandidateScoreJob({ log }, { wake: wake as never, now: () => state.now })
-    expect(syncs).toEqual([false])
     expect(entries.some((entry) => entry.level === 'info' && entry.metadata?.remaining === 0)).toBe(true)
   })
 
@@ -102,8 +103,6 @@ describe('§9.13.5 现有池补评分 job（we-media.candidate-score）', () => 
       calls.push(input)
       return { ok: true as const, botId: 'snake-bot', attempts: 1 }
     }
-    const syncs: boolean[] = []
-    setCandidateScoreScheduleSync((has) => { syncs.push(has) })
     const { log } = fakeLog()
     await runCandidateScoreJob({ log }, { wake: wake as never, now: () => state.now })
     expect(calls).toHaveLength(1)
@@ -115,14 +114,13 @@ describe('§9.13.5 现有池补评分 job（we-media.candidate-score）', () => 
     const batch = store.activeScoreBatch()!
     expect(batch.items).toHaveLength(5)
     expect(calls[0]!.idempotencyKey).toBe(candidateScoreWakeKeyOf(batch.batchId))
-    expect(syncs[syncs.length - 1]).toBe(true)
     expect(candidateScoreWakeTextOf(batch.batchId, store.pendingScoreCandidates(5, 6_000))).toContain('六维评分表')
 
     await runCandidateScoreJob({ log }, { wake: wake as never, now: () => state.now })
     expect(calls).toHaveLength(1)
   })
 
-  it('wake 失败作废批次并记 warn，下次重试可再建；交分后下一轮取下一批、清零后移除调度', async () => {
+  it('wake 失败作废批次并记 warn，下次重试可再建；交分后清零不再建批/叫醒', async () => {
     const { database, store, state } = seeded()
     const ids = [0, 1, 2].map((index) => pooledUnscored(database, store, state, `m${index}`))
     const failWake = async () => ({ ok: false as const, code: 'bot-busy', attempts: 0 })
@@ -139,10 +137,55 @@ describe('§9.13.5 现有池补评分 job（we-media.candidate-score）', () => 
       batchId: batch.batchId,
       scores: ids.map((candidateId) => ({ candidateId, score: SCORE }))
     })).toMatchObject({ ok: true, scored: 3 })
-    const syncs: boolean[] = []
-    setCandidateScoreScheduleSync((has) => { syncs.push(has) })
     await runCandidateScoreJob({ log }, { wake: okWake as never, now: () => state.now })
-    expect(syncs).toEqual([false])
+    expect(store.pendingScoreCandidates().length).toBe(0)
+  })
+
+  it('§9.37.3 事件入队：有待评且无活跃批才入队；已有活跃批不重复入队', async () => {
+    const { database, store, state, enqueued } = seeded()
+    requestCandidateScore()
+    await Promise.resolve()
+    expect(enqueued.score).toBe(0)
+    pooledUnscored(database, store, state, 'evt-1')
+    requestCandidateScore()
+    await Promise.resolve()
+    expect(enqueued.score).toBe(1)
+    // 建出活跃批后，同一待评集合不再入队。
+    await runCandidateScoreJob({ log: fakeLog().log }, { wake: async () => ({ ok: true as const, botId: 'snake-bot', attempts: 1 }) as never, now: () => state.now })
+    expect(store.activeScoreBatch()).toBeDefined()
+    requestCandidateScore()
+    await Promise.resolve()
+    expect(enqueued.score).toBe(1)
+  })
+
+  it('§9.37.3 交分成功后仍有 pending → 事件入队下一批', async () => {
+    const { database, store, state, enqueued } = seeded()
+    for (let index = 0; index < 7; index += 1) pooledUnscored(database, store, state, `next-${String(index)}`)
+    await runCandidateScoreJob({ log: fakeLog().log }, { wake: async () => ({ ok: true as const, botId: 'snake-bot', attempts: 1 }) as never, now: () => state.now })
+    const batch = store.activeScoreBatch()!
+    const toolPort = createCandidateToolPort(store)
+    const scores = batch.items.map((item) => ({ candidateId: item.candidateId, score: SCORE }))
+    expect(toolPort.scoreCandidatesByBatch({ batchId: batch.batchId, scores })).toMatchObject({ ok: true, scored: 5 })
+    expect(store.hasUnscoredCandidates()).toBe(true)
+    expect(enqueued.score).toBe(1)
+  })
+
+  it('§9.37.3 60s expiry 兜底：有 pending 且无活跃批才入队一次；wake 失败后同样由它补入队', async () => {
+    const { database, store, state, enqueued, port } = seeded()
+    pooledUnscored(database, store, state, 'heal-1')
+    await runCandidateExpiryJob({ log: fakeLog().log }, { port })
+    expect(enqueued.score).toBe(1)
+    // 活跃批存在（即使 TTL 未过）不再入队。
+    await runCandidateScoreJob({ log: fakeLog().log }, { wake: async () => ({ ok: true as const, botId: 'snake-bot', attempts: 1 }) as never, now: () => state.now })
+    await runCandidateExpiryJob({ log: fakeLog().log }, { port })
+    expect(enqueued.score).toBe(1)
+    // wake 失败丢弃批次 → expiry 下一轮补入队。
+    const second = seeded()
+    pooledUnscored(second.database, second.store, second.state, 'heal-fail')
+    await runCandidateScoreJob({ log: fakeLog().log }, { wake: async () => ({ ok: false as const, code: 'bot-busy', attempts: 0 }) as never, now: () => second.state.now })
+    expect(second.store.activeScoreBatch()).toBeUndefined()
+    await runCandidateExpiryJob({ log: fakeLog().log }, { port: second.port })
+    expect(second.enqueued.score).toBe(1)
   })
 
   it('§9.19 补评批次 TTL 过期 → 及时清理并自动重建下一批，不卡 30 分钟/永久', async () => {

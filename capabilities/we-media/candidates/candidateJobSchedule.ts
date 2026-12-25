@@ -2,9 +2,7 @@ import type { JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
 
 import {
   CANDIDATE_EXPIRY_INTERVAL_MS,
-  CANDIDATE_SCORE_INTERVAL_MS,
   CANDIDATE_POOL_TRIM_INTERVAL_MS,
-  CANDIDATE_TIMELINESS_INTERVAL_MS,
   CANDIDATE_SOURCE_SYNC_INTERVAL_MS,
   WE_MEDIA_CANDIDATE_EXPIRY_JOB,
   WE_MEDIA_CANDIDATE_GATE_JOB,
@@ -64,7 +62,7 @@ export function candidateSourceSyncJobDefinition(): ScheduledJobDefinition<Recor
   }
 }
 
-/** 现有池补评分（临时自收口）：只有存在未评分候选时才 setSchedule，清零 removeSchedule（不在 apply 里常驻）。 */
+/** 现有池补评分（§9.37.3）：manual 定义常驻注册；有 pending 才 enqueue，无 pending 无入队。 */
 export function candidateScoreJobDefinition(): ScheduledJobDefinition<Record<string, never>> {
   return {
     id: WE_MEDIA_CANDIDATE_SCORE_JOB,
@@ -73,13 +71,13 @@ export function candidateScoreJobDefinition(): ScheduledJobDefinition<Record<str
     handlerId: WE_MEDIA_CANDIDATE_SCORE_JOB,
     title: { 'zh-CN': '候选补评分', 'en-US': 'Candidate backfill score' },
     audience: 'internal',
-    trigger: { kind: 'interval', intervalMs: CANDIDATE_SCORE_INTERVAL_MS, anchor: 'lastComplete' },
+    trigger: { kind: 'manual' },
     payload: {},
     timeoutMs: 60_000
   }
 }
 
-/** §9.17 现有池一次性时效复评（临时自收口）：有未复评才 setSchedule，清零 removeSchedule；不周期复评。 */
+/** §9.17 现有池时效复评（§9.37.3）：manual 定义常驻注册；有 pending 才 enqueue。 */
 export function candidateTimelinessJobDefinition(): ScheduledJobDefinition<Record<string, never>> {
   return {
     id: WE_MEDIA_CANDIDATE_TIMELINESS_JOB,
@@ -88,7 +86,7 @@ export function candidateTimelinessJobDefinition(): ScheduledJobDefinition<Recor
     handlerId: WE_MEDIA_CANDIDATE_TIMELINESS_JOB,
     title: { 'zh-CN': '候选时效复评', 'en-US': 'Candidate timeliness review' },
     audience: 'internal',
-    trigger: { kind: 'interval', intervalMs: CANDIDATE_TIMELINESS_INTERVAL_MS, anchor: 'lastComplete' },
+    trigger: { kind: 'manual' },
     payload: {},
     timeoutMs: 60_000
   }
@@ -114,4 +112,6 @@ export function applyCandidateJobSchedules(jobRuntime: JobRuntime): void {
   jobRuntime.setSchedule(candidateGateJobDefinition())
   jobRuntime.setSchedule(candidateExpiryJobDefinition())
   jobRuntime.setSchedule(candidateSourceSyncJobDefinition())
+  jobRuntime.setSchedule(candidateScoreJobDefinition())
+  jobRuntime.setSchedule(candidateTimelinessJobDefinition())
 }

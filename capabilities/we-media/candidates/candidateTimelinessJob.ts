@@ -13,7 +13,6 @@ import {
 } from '../store/candidateTimeliness'
 import {
   currentCandidateJobPort,
-  syncCandidateTimelinessSchedule,
   type CandidateJobPort
 } from './candidateJobPorts'
 
@@ -84,7 +83,6 @@ export async function runCandidateTimelinessJob(context: JobLog, deps: Candidate
   if (port.activeTimelinessBatch() !== undefined) return
   const candidates = port.pendingTimelinessCandidates(CANDIDATE_TIMELINESS_BATCH_MAX_ITEMS, CANDIDATE_TIMELINESS_BATCH_MAX_CHARS)
   if (candidates.length === 0) {
-    syncCandidateTimelinessSchedule(false)
     await context.log({ level: 'info', message: 'candidate timeliness: nothing pending', metadata: { remaining: 0 } })
     return
   }
@@ -117,7 +115,6 @@ export async function runCandidateTimelinessJob(context: JobLog, deps: Candidate
   }
   if (!outcome.ok) {
     port.discardTimelinessBatch(batchId)
-    syncCandidateTimelinessSchedule(true)
     await context.log({
       level: 'warn',
       message: 'candidate timeliness: wake failed, batch discarded',
@@ -126,7 +123,6 @@ export async function runCandidateTimelinessJob(context: JobLog, deps: Candidate
     return
   }
   const remaining = port.pendingTimelinessCandidates(1_000, Number.MAX_SAFE_INTEGER).length
-  syncCandidateTimelinessSchedule(remaining > 0)
   await context.log({
     level: 'info',
     message: 'candidate timeliness: batch created',

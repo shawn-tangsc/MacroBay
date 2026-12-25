@@ -4,12 +4,14 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createPublishBoardStore } from '../store/publishBoardStore'
 import type { CandidateJobPort } from './candidateJobPorts'
-import { setCandidateJobPort, setCandidateTimelinessScheduleSync } from './candidateJobPorts'
+import { requestCandidateTimeliness, setCandidateJobPort } from './candidateJobPorts'
+import { createCandidateToolPort } from './candidateToolPorts'
 import {
   candidateTimelinessWakeKeyOf,
   candidateTimelinessWakeTextOf,
   runCandidateTimelinessJob
 } from './candidateTimelinessJob'
+import { runCandidateExpiryJob } from './candidateExpiryJob'
 
 const NOW = 70_000_000_000
 const SCORE = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
@@ -18,6 +20,7 @@ function seeded() {
   const database = new DatabaseSync(':memory:')
   const state = { now: NOW }
   const store = createPublishBoardStore(database, () => state.now)
+  const enqueued = { score: 0, timeliness: 0 }
   const port: CandidateJobPort = {
     enqueueGate: async () => undefined,
     hasInFlightGate: () => store.inFlightGateId() !== undefined,
@@ -31,14 +34,16 @@ function seeded() {
     activeScoreBatch: () => store.activeScoreBatch(),
     createScoreBatch: (value) => store.createScoreBatch(value),
     discardScoreBatch: (batchId) => store.discardScoreBatch(batchId),
+    enqueueScore: async () => { enqueued.score += 1 },
     pendingTimelinessCandidates: (limit, maxChars) => store.pendingTimelinessCandidates(limit, maxChars),
     hasPendingTimelinessCandidates: () => store.hasPendingTimelinessCandidates(),
     activeTimelinessBatch: () => store.activeTimelinessBatch(),
     createTimelinessBatch: (value) => store.createTimelinessBatch(value),
-    discardTimelinessBatch: (batchId) => store.discardTimelinessBatch(batchId)
+    discardTimelinessBatch: (batchId) => store.discardTimelinessBatch(batchId),
+    enqueueTimeliness: async () => { enqueued.timeliness += 1 }
   }
   setCandidateJobPort(port)
-  return { database, store, state, port }
+  return { database, store, state, port, enqueued }
 }
 
 function pooled(store: ReturnType<typeof createPublishBoardStore>, state: { now: number }, key: string): string {
@@ -67,29 +72,23 @@ function fakeLog() {
   }
 }
 
-const syncs: boolean[] = []
 afterEach(() => {
   setCandidateJobPort(undefined)
-  setCandidateTimelinessScheduleSync(undefined)
-  syncs.length = 0
 })
 
 describe('§9.17 一次性时效复评作业', () => {
-  it('无待复评：不建批、removeSchedule（false），不叫醒', async () => {
+  it('无待复评：不建批、不叫醒，日志 remaining=0', async () => {
     seeded()
-    setCandidateTimelinessScheduleSync((hasPending) => { syncs.push(hasPending) })
     const log = fakeLog()
     let wakes = 0
     await runCandidateTimelinessJob(log, { wake: async () => { wakes += 1; return { ok: true, code: 'started', attempts: 1 } as never } })
     expect(wakes).toBe(0)
-    expect(syncs).toEqual([false])
     expect(log.entries.some((entry) => entry.message.includes('nothing pending'))).toBe(true)
   })
 
-  it('有待复评：建批（最多 5 条/最老先）、唤醒文案含 3h/未来预期/炒冷饭与批次 id、remaining 决定调度', async () => {
+  it('有待复评：建批（最多 5 条/最老先）、唤醒文案含 3h/未来预期/炒冷饭与批次 id', async () => {
     const { store, state } = seeded()
     const ids = ['old', 'mid', 'new'].map((key) => pooled(store, state, key))
-    setCandidateTimelinessScheduleSync((hasPending) => { syncs.push(hasPending) })
     const log = fakeLog()
     const wakes: Array<Record<string, unknown>> = []
     await runCandidateTimelinessJob(log, {
@@ -107,20 +106,62 @@ describe('§9.17 一次性时效复评作业', () => {
     expect(batch?.items.map((item) => item.candidateId)).toEqual(ids)
     expect(candidateTimelinessWakeKeyOf(batch!.batchId)).toContain(batch!.batchId)
     expect(candidateTimelinessWakeTextOf(batch!.batchId, store.pendingTimelinessCandidates(), NOW)).toContain(batch!.batchId)
-    // 还有待复评 → 保持调度。
-    expect(syncs.at(-1)).toBe(true)
   })
 
-  it('已有未用批次 → no-op 不重复叫醒；唤醒失败 → 作废批次并保留调度', async () => {
+  it('已有未用批次 → no-op 不重复叫醒；唤醒失败 → 作废批次', async () => {
     const { store, state } = seeded()
     pooled(store, state, 'one')
-    setCandidateTimelinessScheduleSync((hasPending) => { syncs.push(hasPending) })
     const log = fakeLog()
     let wakes = 0
     await runCandidateTimelinessJob(log, { wake: async () => { wakes += 1; return { ok: false, code: 'bot-busy', attempts: 1 } as never } })
     expect(wakes).toBe(1)
     expect(store.activeTimelinessBatch()).toBeUndefined()
-    expect(syncs.at(-1)).toBe(true)
     expect(log.entries.some((entry) => entry.message.includes('wake failed'))).toBe(true)
+  })
+
+  it('§9.37.3 事件入队：有待复评且无活跃批才入队；已有活跃批不重复入队', async () => {
+    const { store, state, enqueued } = seeded()
+    requestCandidateTimeliness()
+    await Promise.resolve()
+    expect(enqueued.timeliness).toBe(0)
+    pooled(store, state, 'evt')
+    requestCandidateTimeliness()
+    await Promise.resolve()
+    expect(enqueued.timeliness).toBe(1)
+    await runCandidateTimelinessJob(fakeLog(), { wake: async () => ({ ok: true, code: 'started', attempts: 1 }) as never })
+    expect(store.activeTimelinessBatch()).toBeDefined()
+    requestCandidateTimeliness()
+    await Promise.resolve()
+    expect(enqueued.timeliness).toBe(1)
+  })
+
+  it('§9.37.3 复评成功后仍有待复评 → 事件入队下一批', async () => {
+    const { store, state, enqueued } = seeded()
+    for (let index = 0; index < 7; index += 1) pooled(store, state, `next-${String(index)}`)
+    await runCandidateTimelinessJob(fakeLog(), { wake: async () => ({ ok: true, code: 'started', attempts: 1 }) as never })
+    const batch = store.activeTimelinessBatch()!
+    const toolPort = createCandidateToolPort(store)
+    expect(toolPort.reviewCandidatesByBatch({
+      batchId: batch.batchId,
+      verdicts: batch.items.map((item) => ({ candidateId: item.candidateId, action: 'keep', reason: '非实际值，保持' }))
+    })).toMatchObject({ ok: true })
+    expect(store.hasPendingTimelinessCandidates()).toBe(true)
+    expect(enqueued.timeliness).toBe(1)
+  })
+
+  it('§9.37.3 60s expiry 兜底：有 pending 且无活跃批才入队一次；wake 失败后由它补入队', async () => {
+    const { store, state, enqueued, port } = seeded()
+    pooled(store, state, 'heal')
+    await runCandidateExpiryJob({ log: fakeLog().log }, { port })
+    expect(enqueued.timeliness).toBe(1)
+    await runCandidateTimelinessJob(fakeLog(), { wake: async () => ({ ok: true, code: 'started', attempts: 1 }) as never })
+    await runCandidateExpiryJob({ log: fakeLog().log }, { port })
+    expect(enqueued.timeliness).toBe(1)
+    const second = seeded()
+    pooled(second.store, second.state, 'heal-fail')
+    await runCandidateTimelinessJob(fakeLog(), { wake: async () => ({ ok: false, code: 'bot-busy', attempts: 1 }) as never })
+    expect(second.store.activeTimelinessBatch()).toBeUndefined()
+    await runCandidateExpiryJob({ log: fakeLog().log }, { port: second.port })
+    expect(second.enqueued.timeliness).toBe(1)
   })
 })

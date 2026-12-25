@@ -10,15 +10,13 @@ import { createPostBoardListReader, setPostBoardListReader } from '../contracts/
 import { createCandidateReader, setCandidateReader } from '../contracts/candidateReader'
 import { createCandidateToolPort, setCandidateToolPort } from '../candidates/candidateToolPorts'
 import {
+  requestCandidateScore,
+  requestCandidateTimeliness,
   setCandidateJobPort,
   setCandidatePoolTrimScheduleSync,
-  setCandidateScoreScheduleSync,
-  setCandidateTimelinessScheduleSync,
-  syncCandidateScoreSchedule,
-  syncCandidatePoolTrimSchedule,
-  syncCandidateTimelinessSchedule
+  syncCandidatePoolTrimSchedule
 } from '../candidates/candidateJobPorts'
-import { candidatePoolTrimJobDefinition, candidateScoreJobDefinition, candidateTimelinessJobDefinition } from '../candidates/candidateJobSchedule'
+import { candidatePoolTrimJobDefinition } from '../candidates/candidateJobSchedule'
 import { createCandidateMediaPort, setCandidateMediaPort } from '../candidates/candidateMedia'
 import { setHotTopicProofBackfillDataDir } from '../candidates/hotTopicProofBackfill'
 import {
@@ -216,20 +214,6 @@ export function wirePostBoard(input: Readonly<{
   // S3 候选工具的唯一写口/读口（供平台 MCP/agent 工具调用）；库打不开＝工具报未接线。
   setCandidateToolPort(board === undefined ? undefined : createCandidateToolPort(board))
   // 候选初读/到期作业端口（@platform/jobs）：写/判定/重试成功后 enqueueManual；不另造定时器。
-  const scoreScheduleSync = board === undefined || input.jobRuntime === undefined
-    ? undefined
-    : (hasPending: boolean): void => {
-        if (hasPending) input.jobRuntime!.setSchedule(candidateScoreJobDefinition())
-        else input.jobRuntime!.removeSchedule(WE_MEDIA_CANDIDATE_SCORE_JOB)
-      }
-  setCandidateScoreScheduleSync(scoreScheduleSync)
-  const timelinessScheduleSync = board === undefined || input.jobRuntime === undefined
-    ? undefined
-    : (hasPending: boolean): void => {
-        if (hasPending) input.jobRuntime!.setSchedule(candidateTimelinessJobDefinition())
-        else input.jobRuntime!.removeSchedule(WE_MEDIA_CANDIDATE_TIMELINESS_JOB)
-      }
-  setCandidateTimelinessScheduleSync(timelinessScheduleSync)
   const poolTrimScheduleSync = board === undefined || input.jobRuntime === undefined
     ? undefined
     : (hasPending: boolean): void => {
@@ -253,12 +237,14 @@ export function wirePostBoard(input: Readonly<{
         activeScoreBatch: () => board.activeScoreBatch(),
         createScoreBatch: (value) => board.createScoreBatch(value),
         discardScoreBatch: (batchId) => board.discardScoreBatch(batchId),
+        enqueueScore: async () => { await input.jobRuntime!.enqueueManual(WE_MEDIA_CANDIDATE_SCORE_JOB) },
         expireScoreBatches: () => board.expireScoreBatches(),
         pendingTimelinessCandidates: (limit, maxChars) => board.pendingTimelinessCandidates(limit, maxChars),
         hasPendingTimelinessCandidates: () => board.hasPendingTimelinessCandidates(),
         activeTimelinessBatch: () => board.activeTimelinessBatch(),
         createTimelinessBatch: (value) => board.createTimelinessBatch(value),
         discardTimelinessBatch: (batchId) => board.discardTimelinessBatch(batchId),
+        enqueueTimeliness: async () => { await input.jobRuntime!.enqueueManual(WE_MEDIA_CANDIDATE_TIMELINESS_JOB) },
         hasPoolOverCap: () => board.hasPoolOverCap(),
         poolTrimPlan: (context) => board.poolTrimPlan(context),
         applyPoolTrim: (plan) => board.applyPoolTrim(plan),
@@ -266,8 +252,9 @@ export function wirePostBoard(input: Readonly<{
         ...(input.log === undefined ? {} : { log: input.log })
       })
   if (board !== undefined && input.jobRuntime !== undefined) {
-    syncCandidateScoreSchedule(board.hasUnscoredCandidates())
-    syncCandidateTimelinessSchedule(board.hasPendingTimelinessCandidates())
+    // §9.37.3 启动一次：有待评/待复评且无活跃批才入队；无 pending 不运行。
+    requestCandidateScore()
+    requestCandidateTimeliness()
     syncCandidatePoolTrimSchedule(board.hasPoolOverCap())
   }
   // 候选图片/链接读取端口：图片落 we-media 专属的 contentAddressedBlobs 目录；链接走平台 publicPageReader。

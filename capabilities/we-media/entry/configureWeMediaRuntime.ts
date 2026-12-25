@@ -24,7 +24,7 @@ import { applyCandidateJobSchedules } from '../candidates/candidateJobSchedule'
 import { wireCandidateToolPorts } from '../candidates/wireCandidateTools'
 import { createCandidatePickRequest } from '../candidates/candidatePickRequest'
 import { createCandidateDirectStart } from '../candidates/candidateDirectStart'
-import { setCandidatePoolTrimScheduleSync, setCandidateScoreScheduleSync } from '../candidates/candidateJobPorts'
+import { setCandidatePoolTrimScheduleSync } from '../candidates/candidateJobPorts'
 import { wirePostGenerationStack } from './wirePostGenerationStack'
 import { wirePostAskBotWorkflow } from './wirePostAskBotWorkflow'
 import { wirePostSourcePackReadGate } from './postSourcePackReadGate'
@@ -59,11 +59,12 @@ function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
     setPostCandidateToolPorts(null)
     setPostCandidatePickRequest(undefined)
     setPostCandidateDirectStart(undefined)
-    setCandidateScoreScheduleSync(undefined)
     setCandidatePoolTrimScheduleSync(undefined)
     return
   }
   const withLog = ports.log === undefined ? {} : { log: ports.log }
+  // §9.37 manual 定义常驻注册要先于候选写口/启动入队，否则 enqueueManual 找不到定义。
+  applyCandidateJobSchedules(ports.jobRuntime)
   wirePostGenerationStack({ workLog: ports.workLog, jobRuntime: ports.jobRuntime, ...withLog })
   wirePostAskBotWorkflow({
     workLog: ports.workLog,
@@ -80,7 +81,6 @@ function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
     registerPostSendIpc(ports.productId, ports.registerIpc)
     registerCandidateIpc(ports.productId, ports.registerIpc)
   }
-  applyCandidateJobSchedules(ports.jobRuntime)
   // 平台候选工具外壳（postCandidateTools）只做 schema/转发；handler 在这里接上，否则一直回「未接线」。
   wireCandidateToolPorts()
   setPostCandidatePickRequest(createCandidatePickRequest())

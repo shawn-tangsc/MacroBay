@@ -33,6 +33,25 @@ export async function runCandidateExpiryJob(context: JobLog, deps: Readonly<{ po
       })
     }
   }
+  // §9.37.3 积压自愈（复用现有 60s 作业，不新增定时器）：真正有 pending 且无活跃批才入队一次。
+  if (port.activeScoreBatch() === undefined && port.hasUnscoredCandidates() && port.enqueueScore !== undefined) {
+    try {
+      await port.enqueueScore()
+    } catch (error) {
+      port.log?.('warn', 'candidate-score-enqueue-failed', {
+        message: error instanceof Error ? error.message : String(error)
+      })
+    }
+  }
+  if (port.activeTimelinessBatch() === undefined && port.hasPendingTimelinessCandidates() && port.enqueueTimeliness !== undefined) {
+    try {
+      await port.enqueueTimeliness()
+    } catch (error) {
+      port.log?.('warn', 'candidate-timeliness-enqueue-failed', {
+        message: error instanceof Error ? error.message : String(error)
+      })
+    }
+  }
   if (expired > 0 || timedOut > 0) {
     if (expired > 0) {
       appendWeMediaStreamLine({

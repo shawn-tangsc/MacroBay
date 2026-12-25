@@ -18,10 +18,8 @@ import { weMediaLeadRole, weMediaRoleRows } from './agents/roles'
 import { weMediaNotificationEvents } from './notifications/events'
 import {
   CANDIDATE_EXPIRY_INTERVAL_MS,
-  CANDIDATE_SCORE_INTERVAL_MS,
   CANDIDATE_POOL_TRIM_INTERVAL_MS,
   CANDIDATE_SOURCE_SYNC_INTERVAL_MS,
-  CANDIDATE_TIMELINESS_INTERVAL_MS,
   WE_MEDIA_CANDIDATE_EXPIRY_JOB,
   WE_MEDIA_CANDIDATE_GATE_JOB,
   WE_MEDIA_CANDIDATE_SCORE_JOB,
@@ -107,7 +105,7 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
       id: WE_MEDIA_CANDIDATE_SCORE_JOB,
       title: Object.freeze({ 'zh-CN': '候选补评分', 'en-US': 'Candidate backfill score' }),
       audience: 'internal' as const,
-      trigger: Object.freeze({ kind: 'interval' as const, intervalMs: CANDIDATE_SCORE_INTERVAL_MS, anchor: 'lastComplete' as const }),
+      trigger: Object.freeze({ kind: 'manual' as const }),
       handler: Object.freeze({ module: './candidates/candidateScoreJob.ts', export: 'handleCandidateScoreJob' }),
       timeoutMs: 60_000
     }),
@@ -115,7 +113,7 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
       id: WE_MEDIA_CANDIDATE_TIMELINESS_JOB,
       title: Object.freeze({ 'zh-CN': '候选时效复评', 'en-US': 'Candidate timeliness review' }),
       audience: 'internal' as const,
-      trigger: Object.freeze({ kind: 'interval' as const, intervalMs: CANDIDATE_TIMELINESS_INTERVAL_MS, anchor: 'lastComplete' as const }),
+      trigger: Object.freeze({ kind: 'manual' as const }),
       handler: Object.freeze({ module: './candidates/candidateTimelinessJob.ts', export: 'handleCandidateTimelinessJob' }),
       timeoutMs: 60_000
     }),

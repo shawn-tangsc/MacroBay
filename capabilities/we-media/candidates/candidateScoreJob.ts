@@ -12,7 +12,6 @@ import {
 } from '../store/candidateBackfill'
 import {
   currentCandidateJobPort,
-  syncCandidateScoreSchedule,
   type CandidateJobPort
 } from './candidateJobPorts'
 
@@ -73,7 +72,6 @@ export async function runCandidateScoreJob(context: JobLog, deps: CandidateScore
   if (port.activeScoreBatch() !== undefined) return
   const candidates = port.pendingScoreCandidates(CANDIDATE_SCORE_BATCH_MAX_ITEMS, CANDIDATE_SCORE_BATCH_MAX_CHARS)
   if (candidates.length === 0) {
-    syncCandidateScoreSchedule(false)
     await context.log({ level: 'info', message: 'candidate score: nothing pending', metadata: { remaining: 0 } })
     return
   }
@@ -106,7 +104,6 @@ export async function runCandidateScoreJob(context: JobLog, deps: CandidateScore
   }
   if (!outcome.ok) {
     port.discardScoreBatch(batchId)
-    syncCandidateScoreSchedule(true)
     await context.log({
       level: 'warn',
       message: 'candidate score: wake failed, batch discarded',
@@ -115,7 +112,6 @@ export async function runCandidateScoreJob(context: JobLog, deps: CandidateScore
     return
   }
   const remaining = port.pendingScoreCandidates(1_000, Number.MAX_SAFE_INTEGER).length
-  syncCandidateScoreSchedule(remaining > 0)
   await context.log({
     level: 'info',
     message: 'candidate score: batch created',

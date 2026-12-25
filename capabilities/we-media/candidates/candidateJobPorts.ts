@@ -35,6 +35,7 @@ export type CandidateJobPort = Readonly<{
   activeScoreBatch: () => ActiveScoreBatch | undefined
   createScoreBatch: (input: Readonly<{ batchId: string; items: readonly ScoreBatchCandidate[]; createdAt: number; expiresAt: number }>) => void
   discardScoreBatch: (batchId: string) => void
+  enqueueScore?: () => Promise<void>
   /** 清理 TTL 已过的未用补评批次；没有可选方法时由 activeScoreBatch 过滤过期批次。 */
   expireScoreBatches?: () => number
   /** §9.17 一次性时效复评：待复评候选（最老事件/来源/入池优先）。 */
@@ -43,6 +44,7 @@ export type CandidateJobPort = Readonly<{
   activeTimelinessBatch: () => ActiveTimelinessBatch | undefined
   createTimelinessBatch: (input: Readonly<{ batchId: string; items: readonly TimelinessBatchCandidate[]; createdAt: number; expiresAt: number }>) => void
   discardTimelinessBatch: (batchId: string) => void
+  enqueueTimeliness?: () => Promise<void>
   /** §9.20 两池各 30 条：任一类池可见 >30、整理计划、应用、备份目录。 */
   hasPoolOverCap?: () => boolean
   poolTrimPlan?: (context?: CandidateReadContext) => PoolTrimPlan
@@ -59,28 +61,6 @@ export function setCandidateJobPort(port: CandidateJobPort | undefined): void {
 
 export function currentCandidateJobPort(): CandidateJobPort | undefined {
   return currentPort
-}
-
-let scoreScheduleSync: ((hasPending: boolean) => void) | undefined
-
-export function setCandidateScoreScheduleSync(next: ((hasPending: boolean) => void) | undefined): void {
-  scoreScheduleSync = next
-}
-
-/** 有未评分才 setSchedule / 清零 removeSchedule（临时自收口作业）。 */
-export function syncCandidateScoreSchedule(hasPending: boolean): void {
-  scoreScheduleSync?.(hasPending)
-}
-
-let timelinessScheduleSync: ((hasPending: boolean) => void) | undefined
-
-export function setCandidateTimelinessScheduleSync(next: ((hasPending: boolean) => void) | undefined): void {
-  timelinessScheduleSync = next
-}
-
-/** §9.17 一次性时效复评：有未复评才 setSchedule / 清零 removeSchedule（不常驻）。 */
-export function syncCandidateTimelinessSchedule(hasPending: boolean): void {
-  timelinessScheduleSync?.(hasPending)
 }
 
 let poolTrimScheduleSync: ((hasPending: boolean) => void) | undefined
@@ -100,6 +80,44 @@ export function requestCandidateGate(): void {
   if (port === undefined) return
   void port.enqueueGate().catch((error: unknown) => {
     port.log?.('warn', 'candidate-gate-enqueue-failed', {
+      message: error instanceof Error ? error.message : String(error)
+    })
+  })
+}
+
+/** §9.37.3 补评分事件入队：有待评、无活跃批才入队一次；无待评/已有批不重复入队。 */
+export function requestCandidateScore(): void {
+  const port = currentPort
+  if (port === undefined || port.enqueueScore === undefined) return
+  try {
+    if (port.activeScoreBatch() !== undefined || !port.hasUnscoredCandidates()) return
+  } catch (error) {
+    port.log?.('warn', 'candidate-score-pending-check-failed', {
+      message: error instanceof Error ? error.message : String(error)
+    })
+    return
+  }
+  void port.enqueueScore().catch((error: unknown) => {
+    port.log?.('warn', 'candidate-score-enqueue-failed', {
+      message: error instanceof Error ? error.message : String(error)
+    })
+  })
+}
+
+/** §9.37.3 时效复评事件入队：有待复评、无活跃批才入队一次。 */
+export function requestCandidateTimeliness(): void {
+  const port = currentPort
+  if (port === undefined || port.enqueueTimeliness === undefined) return
+  try {
+    if (port.activeTimelinessBatch() !== undefined || !port.hasPendingTimelinessCandidates()) return
+  } catch (error) {
+    port.log?.('warn', 'candidate-timeliness-pending-check-failed', {
+      message: error instanceof Error ? error.message : String(error)
+    })
+    return
+  }
+  void port.enqueueTimeliness().catch((error: unknown) => {
+    port.log?.('warn', 'candidate-timeliness-enqueue-failed', {
       message: error instanceof Error ? error.message : String(error)
     })
   })
