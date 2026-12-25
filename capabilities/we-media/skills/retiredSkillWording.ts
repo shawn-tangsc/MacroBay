@@ -184,5 +184,47 @@ export const RETIRED_SKILL_WORDING: readonly RetiredSkillWording[] = Object.free
     retiredAt: '2026-12-25',
     replacedBy: '5.5 结尾怎么写（2026-12-25：不强制回扣开头，自然收住）',
     why: '固定回扣开头/金句结尾是四篇同模的来源之一，PRD v48 取消强制结尾套路。'
+  },
+  {
+    file: 'publish-write',
+    oldText: '标题里必须有一个「扎人」的落点',
+    retiredAt: '2026-12-25',
+    replacedBy: 'R84（2026-12-25：谁 + 做了什么 + 代价/冲突）',
+    why: '旧的强制情绪标题段与 R84 新口径打架，写手仍按旧段交「情绪冲击＋口袋词」标题。'
+  },
+  {
+    file: 'publish-write',
+    oldText: '必须听得出写的人此刻什么感受',
+    retiredAt: '2026-12-25',
+    replacedBy: 'R84（2026-12-25：不要求情绪词/口袋词）',
+    why: '标题不强制情绪表达；旧句会逼写手把「改稿腔/教训腔」当情绪。'
+  },
+  {
+    file: 'publish-write',
+    oldText: '标题必须落在 **痛／惊／怒／急／悟** 之一',
+    retiredAt: '2026-12-25',
+    replacedBy: '情绪清单（2026-12-25：可用素材，不是打卡项）',
+    why: '标题强制落情绪类与取消情绪标题硬要求冲突。'
+  },
+  {
+    file: 'publish-write',
+    oldText: '含事件＋情绪',
+    retiredAt: '2026-12-25',
+    replacedBy: 'R84（2026-12-25：谁 + 做了什么 + 代价/冲突）',
+    why: '标题硬线里的「含事件＋情绪」是旧情绪标题口径，已改为含事件与代价/冲突。'
+  },
+  {
+    file: 'publish-playbook',
+    oldText: '标题**：情绪冲击＋核心事件，两件齐（R84）',
+    retiredAt: '2026-12-25',
+    replacedBy: '5. 六段骨架（2026-12-25：谁 + 做了什么 + 代价/冲突）',
+    why: 'playbook 骨架里的标题口径仍是旧的情绪冲击硬要求。'
+  },
+  {
+    file: 'publish-playbook',
+    oldText: '标题硬线**：≤20 字（按汉字计，数字标点不算）、含事件＋情绪、不许问句、不许口号（R84）',
+    retiredAt: '2026-12-25',
+    replacedBy: '7. 标题（2026-12-25：不要求情绪词）',
+    why: 'playbook 标题硬线仍要求含情绪，与新口径冲突。'
   }
 ])

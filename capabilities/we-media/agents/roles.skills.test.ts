@@ -240,6 +240,28 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     expect(plain).toContain('不许写成正则、词表或白名单')
   })
 
+  it('§9.27 追补：标题段不再强制情绪/口袋词、禁改稿腔标题；写手人设不要求每篇带真粗话', () => {
+    const write = readFileSync(resolve(here, '../skills/publish-write/SKILL.md'), 'utf8')
+    for (const phrase of ['谁 + 做了什么 + 代价/冲突', '不许改稿腔／教训腔／假想读者式标题', '不用逐条标情绪/口袋词']) {
+      expect(write).toContain(phrase)
+    }
+    for (const phrase of ['标题里必须有一个「扎人」的落点', '必须听得出写的人此刻什么感受', '标题必须落在 **痛／惊／怒／急／悟** 之一', '含事件＋情绪']) {
+      expect(write).not.toContain(phrase)
+    }
+    const playbook = readFileSync(resolve(here, '../skills/publish-playbook/SKILL.md'), 'utf8')
+    expect(playbook).toContain('不许改稿腔／教训腔／假想读者式标题')
+    expect(playbook).not.toContain('标题**：情绪冲击＋核心事件，两件齐（R84）')
+    expect(playbook).not.toContain('含事件＋情绪')
+    const review = readFileSync(resolve(here, '../skills/publish-review/SKILL.md'), 'utf8')
+    expect(review).toContain('不许改稿腔／教训腔／假想读者式标题')
+    const plain = readFileSync(resolve(here, '../../shared-skills/plain-speech/SKILL.md'), 'utf8')
+    expect(plain).toContain('改稿腔/教训腔标题')
+    const roles = readFileSync(resolve(here, './roles.ts'), 'utf8')
+    expect(roles).not.toContain('正文里要带真粗话/脏字')
+    expect(roles).toContain('该骂才骂')
+    expect(roles).toContain('可用可不用')
+  })
+
   it('三个单人 wake 入口只经平台 wakeDshBotByName，不自己造 send/new-part（fresh-part 收口归平台）', () => {
     for (const path of [
       '../candidates/candidateGateJob.ts',
