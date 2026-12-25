@@ -291,9 +291,18 @@ export function eventTradeSystemRules(profile: EventTradeProfile, options?: Read
     return [
       `本次运行是【结构日】相位预案档（profile ${profile.id}）：按「事件 × 相位 × 影响面」写，不是宏观发布数据，也不是买卖判断。顶层除公共字段外，必须带扩展键 \`${extensionKey}\`（schemaVersion: 1, kind: "plan"）；不写这个键整份输出不合形状。`,
       '公共字段照常填：conclusion.summary 一句话说清这个相位窗口的主要影响；knownFacts / supportingEvidence / counterEvidence 引用输入里的证据；无内容写 []；directions 写 []、scenarios 写 []；evidenceRefs 至少写一条本次快照里有的句柄。',
-      '只写事件、相位与影响面：受影响标的（只用输入给出的美股池标的，不写 BTC/ETH 的直接方向）、波动 / 成交 / 流动性 / 被动资金逐项预期、窗口里看什么、失效条件、数据缺口。方向默认中性；不给目标价、止盈止损、仓位或下单动作，所有分支的 calls 必须写 []。',
+      '只写事件、相位与影响面：受影响标的（只用输入给出的美股池标的，不写 BTC/ETH 的直接方向）、波动 / 成交 / 流动性 / 被动资金逐项预期、窗口里看什么、失效条件、数据缺口。不写方向判断；不给目标价、止盈止损、仓位或下单动作，所有分支的 calls 必须写 []。',
       '`eventTradePlan` 形状：{"schemaVersion":1,"kind":"plan","branches":[{"id":"分支模板键","match":"分支模板键","label":"分支名","condition":"条件人话","tone":"high|mid|low","primary":true|false,"base":true|false,"probability":0-100整数,"calls":[]}]}。branches 2–4 条、逐一覆盖输入给出的分支模板（match 集合一一对应，不增不减不重复；id 与 match 相同），tone 照抄模板。label 写这条影响情景的人话名（如「波动放大」「流动性冲击」），condition 写它在窗口里出现的条件；probability 是模型情景概率，0–100 整数、各支合计 100（误差 ±2）。恰有一条分支的 primary 或 base 为 true（基准情景，模型自标）。',
       '只按输入 facts 写；输入没给的数字、名单、成交或点差写进数据缺口，不许自己造。'
+    ]
+  }
+  if (options?.structure === true && profile.kind === 'conclusion') {
+    return [
+      `本次运行是【结构日】相位复盘档（profile ${profile.id}）：相位窗口已经走完，按「事件 × 相位 × 影响面」复盘窗口里发生了什么、机制是否兑现，不是买卖判断。顶层除公共字段外，必须带扩展键 \`${extensionKey}\`（schemaVersion: 1, kind: "conclusion"）；不写这个键整份输出不合形状。`,
+      '公共字段照常填：conclusion.summary 一句话说清这个相位窗口的实际影响；knownFacts / supportingEvidence / counterEvidence 引用输入里的证据；无内容写 []；directions 写 []、scenarios 写 []；evidenceRefs 至少写一条本次快照里有的句柄。',
+      '只写事件、相位与实际影响面：受影响标的只用输入给出的美股池标的，写窗口里的成交 / 波动 / 流动性 / 被动资金变化、与预案预期的差异、数据缺口。不写方向判断；不产生买卖动作。',
+      '`eventTradeCall` 形状：{"schemaVersion":1,"kind":"conclusion","verdict":"pass","why":"人话复盘","evidenceRefIds":["e1"]}。verdict 固定写 pass；不写 calls、不写 waitFor；whatWouldChangeIt 可写复盘里仍需观察的条件。',
+      '只按输入 facts 写；输入没给的结果、数字、名单、成交或点差写进数据缺口，不许自己造。'
     ]
   }
   if (profile.kind === 'plan') {
@@ -335,7 +344,9 @@ export function eventTradePrompt(profile: EventTradeProfile, options?: Readonly<
     outputSchemaVersion: 3,
     systemRules: Object.freeze(eventTradeSystemRules(profile, options)),
     sections: Object.freeze([
-      Object.freeze({ id: 'stage', text: `事件交易档：${profile.id}（${profile.kind}${options?.structure === true ? ' · 结构日相位预案' : ''}）` })
+      Object.freeze({ id: 'stage', text: `事件交易档：${profile.id}（${profile.kind}${options?.structure === true
+        ? profile.kind === 'plan' ? ' · 结构日相位预案' : profile.kind === 'conclusion' ? ' · 结构日相位复盘' : ' · 结构日'
+        : ''}）` })
     ])
   })
 }

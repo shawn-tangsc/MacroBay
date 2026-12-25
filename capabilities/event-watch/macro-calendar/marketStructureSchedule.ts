@@ -36,8 +36,17 @@ const EVENT_KEY_BY_RULE: Readonly<Record<MarketStructureRuleId, string>> = Objec
   'market.black-friday': 'evt.black-friday'
 })
 
+const RULE_BY_EVENT_KEY: Readonly<Record<string, MarketStructureRuleId>> = Object.freeze(
+  Object.fromEntries(Object.entries(EVENT_KEY_BY_RULE).map(([ruleId, eventKey]) => [eventKey, ruleId as MarketStructureRuleId]))
+)
+
 export function marketStructureEventKey(ruleId: MarketStructureRuleId): string {
   return EVENT_KEY_BY_RULE[ruleId]
+}
+
+/** 事件码 → 规则 id 的反查（详情解读按事件码取规则，不在界面另抄一张码表）。 */
+export function marketStructureRuleIdOfEventKey(eventNameKey: string | undefined): MarketStructureRuleId | undefined {
+  return eventNameKey === undefined ? undefined : RULE_BY_EVENT_KEY[eventNameKey]
 }
 
 /**

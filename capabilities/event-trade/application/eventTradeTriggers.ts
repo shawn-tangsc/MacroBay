@@ -279,21 +279,39 @@ export async function listDueEventTradeWork(now: string): Promise<readonly Event
       }
     }
   }
-  // 结构日：窗口开始前 24 小时内请求一次结构日预案（只出影响面，不产生买卖动作）；
-  // 窗口开始后再请求就来不及了，不补写。
+  // 结构日（用户 2026-12-26 定）：执行＝收盘前 60 分钟预案、收盘后 15 分钟复盘；
+  // 生效＝开盘前 60 分钟预案、开盘后 15 分钟复盘；公告＝公告后 15 分钟一次预案。
+  // 是否可驱动、要不要出预案结论由辰龙判断；丑牛只按相位把事件交进来。
   for (const window of structureWindowReminders(nowMs)) {
-    const startMs = Date.parse(window.windowStart)
-    if (!Number.isFinite(startMs)) continue
-    if (nowMs < startMs - 24 * HOUR || nowMs >= startMs) continue
-    push({
-      eventKey: window.eventKey,
-      eventName: `${window.title} · ${window.phaseLabel}`,
-      phase: 'plan',
-      triggerKey: EVENT_TRADE_TRIGGER_KEY_BY_PHASE.plan,
-      eventSourceType: 'scheduled',
-      dueAt: new Date(nowMs).toISOString(),
-      instruments: ['QQQ', 'SPY']
-    })
+    const planMs = Date.parse(window.planAt)
+    const phaseMs = Date.parse(window.phaseAt)
+    const planEndMs = window.phase === 'announcement' ? Date.parse(window.windowEnd) : phaseMs
+    if (Number.isFinite(planMs) && Number.isFinite(planEndMs)
+      && inWindow(nowMs, planMs, planEndMs)) {
+      push({
+        eventKey: window.eventKey,
+        eventName: `${window.title} · ${window.phaseLabel}`,
+        phase: 'plan',
+        triggerKey: EVENT_TRADE_TRIGGER_KEY_BY_PHASE.plan,
+        eventSourceType: 'scheduled',
+        dueAt: window.planAt,
+        instruments: ['QQQ', 'SPY']
+      })
+    }
+    if (window.conclusionAt !== undefined) {
+      const conclusionMs = Date.parse(window.conclusionAt)
+      if (Number.isFinite(conclusionMs) && inWindow(nowMs, conclusionMs, conclusionMs + WINDOW_MS)) {
+        push({
+          eventKey: window.eventKey,
+          eventName: `${window.title} · ${window.phaseLabel}`,
+          phase: 'conclusion',
+          triggerKey: EVENT_TRADE_TRIGGER_KEY_BY_PHASE.conclusion,
+          eventSourceType: 'scheduled',
+          dueAt: window.conclusionAt,
+          instruments: ['QQQ', 'SPY']
+        })
+      }
+    }
   }
   return Object.freeze(requests)
 }

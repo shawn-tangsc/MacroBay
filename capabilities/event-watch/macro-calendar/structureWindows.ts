@@ -6,7 +6,11 @@
  * 执行（当日收盘 16:00 ET）与生效（下一交易日开盘 09:30 ET），不改日历行；等这两条规则
  * 在 event-watch 里补成多相位后，这里只消费现成 phase。
  *
- * 只做提醒，不触发 AI 分析；窗口内才进事件队列的日程事件。
+ * 触发时点（用户 2026-12-26 定）：
+ * - 执行：收盘前 60 分钟出预案，收盘后 15 分钟复盘；
+ * - 生效：开盘前 60 分钟出预案，开盘后 15 分钟复盘；
+ * - 公告：公告后 15 分钟出一次预案（纳指 100 年度重排）。
+ * 只给触发时点，可驱动与否由辰龙判断；本文件不触发 AI 分析。
  */
 import { nextUsEquityTradingDay } from './tradingDayCalendar'
 import { marketStructureSchedule } from './marketStructureSchedule'
@@ -23,6 +27,12 @@ export type StructureWindowReminder = Readonly<{
   phaseLabel: '公告' | '执行' | '生效'
   /** 事件 × 相位 的影响面（给结构日预案题面用；不是买卖结论）。 */
   impact: string
+  /** 相位真正发生的市场时刻（执行＝16:00 ET；生效＝09:30 ET；公告＝16:00 ET 收盘后）。 */
+  phaseAt: string
+  /** 预案触发点：执行收盘前 60 分钟 / 生效开盘前 60 分钟 / 公告后 15 分钟。 */
+  planAt: string
+  /** 复盘触发点：相位发生后 15 分钟；公告没有复盘（公告本身就是预案时点）。 */
+  conclusionAt?: string
   windowStart: string
   windowEnd: string
 }>
@@ -96,12 +106,14 @@ function reminderOf(
 ): readonly StructureWindowReminder[] {
   const make = (
     actualDay: string, actualPhase: StructureWindowReminder['phase'], phaseLabel: StructureWindowReminder['phaseLabel'],
-    window: Readonly<{ windowStart: string; windowEnd: string }>
+    window: Readonly<{ windowStart: string; windowEnd: string }>,
+    phaseAt: string, planAt: string, conclusionAt?: string
   ): StructureWindowReminder => {
     const eventKey = `structure:${ruleId}:${actualDay}:${actualPhase}`
     return {
       key: `${ruleId}:${actualDay}:${actualPhase}`, eventKey, ruleId, day: actualDay, phase: actualPhase,
-      title, phaseLabel, impact: impactOf(ruleId, actualPhase), ...window
+      title, phaseLabel, impact: impactOf(ruleId), phaseAt, planAt, ...window,
+      ...(conclusionAt === undefined ? {} : { conclusionAt })
     }
   }
   if (ruleId === 'market.index-rebalance-annual' && phase === 'announcement') {
@@ -109,45 +121,47 @@ function reminderOf(
     return [make(day, 'announcement', '公告', {
       windowStart: easternWallToInstant(day, 16, 0),
       windowEnd: easternWallToInstant(effectiveDay, 9, 30)
-    })]
+    }, easternWallToInstant(day, 16, 0), easternWallToInstant(day, 16, 15))]
   }
   if (phase === 'single' && EXPAND_SINGLE_TO_EXECUTION_AND_EFFECTIVE.has(ruleId)) {
     const effectiveDay = nextUsEquityTradingDay(day)
     if (effectiveDay === undefined) return []
     return [
-      make(day, 'execution', '执行', windowOf(day, 15, 0, 16, 15)),
-      make(effectiveDay, 'effective', '生效', windowOf(effectiveDay, 9, 30, 10, 30))
+      make(day, 'execution', '执行', windowOf(day, 15, 0, 16, 15),
+        easternWallToInstant(day, 16, 0), easternWallToInstant(day, 15, 0), easternWallToInstant(day, 16, 15)),
+      make(effectiveDay, 'effective', '生效', windowOf(effectiveDay, 9, 30, 10, 30),
+        easternWallToInstant(effectiveDay, 9, 30), easternWallToInstant(effectiveDay, 8, 30), easternWallToInstant(effectiveDay, 9, 45))
     ]
   }
   if (phase === 'effective') {
-    return [make(day, 'effective', '生效', windowOf(day, 9, 30, 10, 30))]
+    return [make(day, 'effective', '生效', windowOf(day, 9, 30, 10, 30),
+      easternWallToInstant(day, 9, 30), easternWallToInstant(day, 8, 30), easternWallToInstant(day, 9, 45))]
   }
   if (phase === 'execution' || phase === 'single') {
-    return [make(day, 'execution', '执行', windowOf(day, 15, 0, 16, 15))]
+    return [make(day, 'execution', '执行', windowOf(day, 15, 0, 16, 15),
+      easternWallToInstant(day, 16, 0), easternWallToInstant(day, 15, 0), easternWallToInstant(day, 16, 15))]
   }
   return []
 }
 
-function impactOf(ruleId: string, phase: StructureWindowReminder['phase']): string {
-  if (ruleId === 'market.quad-witching') return '衍生品到期与展期；执行日尾盘成交与波动集中放大，方向中性。'
+/**
+ * 结构日机制（用户 2026-12-26 定稿）：只写改变了什么、影响谁、在哪个时点；
+ * 不写方向中性/不决定方向/影响大小这类空判断，没有可验证统计就不写倍数与样本。
+ */
+function impactOf(ruleId: string): string {
+  if (ruleId === 'market.quad-witching') {
+    return '期货与期权同刻到期，展期与对冲集中在收盘；成交和波动放大，主要影响执行价、滑点和尾盘成交。'
+  }
   if (ruleId === 'market.index-rebalance-quarterly') {
-    return phase === 'effective'
-      ? '生效日开盘被动资金完成调仓，成分与权重变化股成交、点差与冲击成本上升，方向中性。'
-      : '被动资金在执行日尾盘收盘竞价调仓，成分与权重变化股点差、冲击成本上升，方向中性。'
+    return '被动资金在执行日收盘按收盘价调仓，生效日开盘新权重生效；成分与权重变化股成交放大、点差和冲击成本上升。'
   }
   if (ruleId === 'market.index-rebalance-annual') {
-    if (phase === 'announcement') return '公告后（生效前 6 个交易日）市场提前交易预期，被增删个股更敏感，方向中性。'
-    if (phase === 'effective') return '生效日开盘被动资金调仓集中，被增删个股成交与波动更明显，方向中性。'
-    return '执行日尾盘收盘竞价与调仓集中，被增删个股成交与波动更明显，方向中性。'
+    return '公告后市场提前交易预期；执行日收盘集中换仓、生效日开盘新权重生效；被增删的成分股影响最明显。'
   }
   if (ruleId === 'market.index-reconstitution-annual') {
-    return phase === 'effective'
-      ? '生效日开盘小盘股成交、流动性、点差与冲击成本更明显，整体方向中性。'
-      : '执行日尾盘小盘股成交、流动性、点差与冲击成本更明显，整体方向中性。'
+    return '执行日收盘与生效日开盘是主要窗口；小盘成分股的流动性与点差变化更明显。'
   }
-  return phase === 'effective'
-    ? '生效日开盘被动资金调仓，成分股成交放大，影响小于年度重构，方向中性。'
-    : '到期日尾盘被动资金调仓，成分股成交放大，影响小于年度重构，方向中性。'
+  return '被动资金尾盘调仓，成分股成交放大。'
 }
 
 /** 回看 32 天、向后约两个月内的全部结构日窗口（按优先级与窗口开始时间排序）。 */

@@ -29,6 +29,13 @@ import { useEventSourceWrites } from './useEventSourceWrites'
 import { officialSourceStateFor } from '@capabilities/event-watch/browser'
 import { officialSourceStateWithOverride } from '@capabilities/event-watch/browser'
 import { releaseGroupOfMetricKey, releaseGroupPrimaryCode as releaseGroupPrimaryCodeOf } from '@capabilities/event-watch/browser'
+import { MarketStructureDayBlock } from '../market-structure/MarketStructureDayBlock'
+import { marketStructureImpactOf } from '../market-structure/marketStructureImpact'
+import { OptionsExpiryDayBlock } from '../options-expiry/OptionsExpiryDayBlock'
+import { optionsExpiryDayCopy } from '../options-expiry/optionsExpiryDayCopy'
+import { optionsExpiryEntryForDay } from '../options-expiry/optionsExpiryForDay'
+import { optionsExpiryEventKey } from '../calendar/optionsExpiryCopy'
+import type { MarketCalendarOptionsExpiry } from '@capabilities/event-watch/browser'
 
 /**
  * 来源显示名：**feed id → 名字**，认不出用「未标来源」，都不是就退回旧的通用名。
@@ -47,9 +54,11 @@ export function sourceLabel(text: { market: { source: string
  * 这一层不认识它的数据与文案类型——由调用方把整块节点交进来；事件详情是经济日历页与看板共用的
  * 同一份正文，所以不能在这里替某一页去取数。
  */
-export function MarketCalendarInspector({ event, source, text, expiryBlock, valueClient, onValueChanged, releaseTimeClient, onReleaseTimeChanged, backfillClient, interpretationClient }: {
+export function MarketCalendarInspector({ event, source, text, expiryBlock, optionsExpiry, valueClient, onValueChanged, releaseTimeClient, onReleaseTimeChanged, backfillClient, interpretationClient }: {
   event: MarketCalendarEvent; source?: MarketCalendarSource; text: EconomicCalendarText
   expiryBlock?: React.ReactNode
+  /** 当月期权到期规模（详情走选中事件入口时由月读带进来）；到期事件据此自己算固定解读。 */
+  optionsExpiry?: readonly MarketCalendarOptionsExpiry[]
   /** 人工填值的写入口。不传＝这一面不提供编辑（没有身份或没接线的面不该出现假控件）。 */
   valueClient?: MarketValueWriteClient
   /** 值改过了：上层重读这条事件（清除后的源值只有重读才知道，别处显示同一事实的也要跟着变）。 */
@@ -185,6 +194,13 @@ export function MarketCalendarInspector({ event, source, text, expiryBlock, valu
    * 不补一句「暂无说明」去替它兜底。
    */
   const explanation = calendarEventExplanation(event.eventNameKey, text.explanations)
+  const structureImpact = marketStructureImpactOf(event.eventNameKey, resolveKey)
+  const expiryEntry = event.eventNameKey === optionsExpiryEventKey && optionsExpiry !== undefined
+    ? optionsExpiryEntryForDay([event], optionsExpiry)
+    : undefined
+  const inlineExpiry = expiryEntry === undefined
+    ? undefined
+    : optionsExpiryDayCopy(expiryEntry, resolveKey, (instant) => formatTime(instant, 'minute'))
   return <aside className="mi-economic-calendar__inspector mi-market-calendar__inspector" aria-live="polite">
     <p>{sourceLabel(text, event.source)} · {text.market.kinds[event.eventType]}</p><h2>{event.title}</h2>
     {/* 详情顶部「整条让丑牛查一遍」：三项一起派，回「已派 N 项」；一项都不可查时整颗不出现。 */}
@@ -239,7 +255,8 @@ export function MarketCalendarInspector({ event, source, text, expiryBlock, valu
     {/* 事件说明（R36 #34）：固定文案，按指标码的族取概念键；同一指标每次打开逐字相同。
         **取不到键整段不渲染**——不留空标题、不写「暂无说明」、不拿别的族的文案顶上。
         它和后面的 AI 解读是两段东西：这里永远是我们写的，那边带生成时刻与依据范围。 */}
-    {expiryBlock ?? null}
+    {structureImpact === undefined ? null : <MarketStructureDayBlock copy={structureImpact} />}
+    {expiryBlock ?? (inlineExpiry === undefined ? null : <OptionsExpiryDayBlock copy={inlineExpiry} />)}
     {explanation === undefined ? null : <section className="mi-calendar-explanation" data-calendar-explanation
       /* 静态参考，不进播报：宿主 `<aside>` 是 aria-live="polite"，不关这一层的话，
          读者每选一条事件就会被整段说明朗读一遍（≈500 字）。子层 off，宿主那行不动。 */

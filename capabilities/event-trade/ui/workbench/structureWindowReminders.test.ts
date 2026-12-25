@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { activeStructureWindowReminders } from '@capabilities/event-watch/browser'
+import { activeStructureWindowReminders, structureWindowReminders } from '@capabilities/event-watch/browser'
 
 const at = (iso: string): readonly string[] =>
   activeStructureWindowReminders(Date.parse(iso)).map((item) => `${item.title}:${item.phaseLabel}`)
@@ -40,5 +40,21 @@ describe('辰龙 · 结构日窗口提醒', () => {
   it('窗口外不提醒', () => {
     expect(at('2026-12-18T19:00:00.000Z')).toEqual([])
     expect(at('2026-12-21T15:31:00.000Z')).toEqual([])
+  })
+
+  it('触发时点按相位：执行收盘前 60 分钟预案/收盘后 15 分钟复盘；生效开盘前 60 分钟预案/开盘后 15 分钟复盘；公告收盘后 15 分钟预案', () => {
+    const at = (iso: string, key: string) => structureWindowReminders(Date.parse(iso)).find((item) => item.eventKey === key)
+    const execution = at('2026-12-18T12:00:00.000Z', 'structure:market.quad-witching:2026-12-18:execution')
+    expect(execution?.phaseAt).toBe('2026-12-18T21:00:00.000Z') // 16:00 ET
+    expect(execution?.planAt).toBe('2026-12-18T20:00:00.000Z') // 15:00 ET
+    expect(execution?.conclusionAt).toBe('2026-12-18T21:15:00.000Z') // 16:15 ET
+    const effective = at('2026-12-21T12:00:00.000Z', 'structure:market.index-rebalance-quarterly:2026-12-21:effective')
+    expect(effective?.phaseAt).toBe('2026-12-21T14:30:00.000Z') // 09:30 ET
+    expect(effective?.planAt).toBe('2026-12-21T13:30:00.000Z') // 08:30 ET
+    expect(effective?.conclusionAt).toBe('2026-12-21T14:45:00.000Z') // 09:45 ET
+    const announcement = at('2026-12-11T12:00:00.000Z', 'structure:market.index-rebalance-annual:2026-12-11:announcement')
+    expect(announcement?.phaseAt).toBe('2026-12-11T21:00:00.000Z') // 16:00 ET 收盘后
+    expect(announcement?.planAt).toBe('2026-12-11T21:15:00.000Z') // 16:15 ET
+    expect(announcement?.conclusionAt).toBeUndefined()
   })
 })

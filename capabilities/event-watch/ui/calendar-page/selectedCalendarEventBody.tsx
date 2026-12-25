@@ -43,6 +43,7 @@ export function renderSelectedCalendarEventBody(input: Readonly<{
         ? <p className="mi-economic-calendar__comparison-rule" data-source-advanced>{text.market.sourceAdvanced}</p>
         : null}
       <MarketCalendarInspector event={detail.event} source={detail.source} text={text} valueClient={client}
+        {...(detail.optionsExpiry === undefined ? {} : { optionsExpiry: detail.optionsExpiry })}
         onValueChanged={body.onValueChanged}
         releaseTimeClient={client} onReleaseTimeChanged={body.onReleaseTimeChanged} />
     </> : null}

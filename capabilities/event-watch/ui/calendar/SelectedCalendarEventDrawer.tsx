@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 
-import type { MacroEconomicCalendarEventView, MarketCalendarEvent, MarketCalendarSource } from '@capabilities/event-watch/browser'
+import type { MacroEconomicCalendarEventView, MarketCalendarEvent, MarketCalendarOptionsExpiry, MarketCalendarSource } from '@capabilities/event-watch/browser'
 import { createEconomicCalendarProjection, type EconomicCalendarEventView } from './economicCalendarModel'
 import { EventDetailLayer } from './EventDetailLayer'
 
@@ -24,7 +24,7 @@ export type CalendarEventDrawerDetail =
   | { state: 'loading' }
   | { state: 'available'; event: EconomicCalendarEventView; linkedMarket: CalendarEventLinkedMarket }
   /** A provider release, with the route's own status for the kind it belongs to. */
-  | { state: 'provider'; event: MarketCalendarEvent; source?: MarketCalendarSource }
+  | { state: 'provider'; event: MarketCalendarEvent; source?: MarketCalendarSource; optionsExpiry?: readonly MarketCalendarOptionsExpiry[] }
   | { state: 'unavailable'; failureCode: string }
 
 export type CalendarEventRefreshOperation = 'bls' | 'fomc'
@@ -79,7 +79,10 @@ export function SelectedCalendarEventDrawer({ client, selection, now, onClose, r
    * only when the official route does not hold the event — the chart's lines include the provider's
    * releases, and one of those has no official row to open.
    */
-  readMarketMonth?: (month: string, asOf: string) => Promise<Readonly<{ events: readonly MarketCalendarEvent[]; sources: readonly MarketCalendarSource[] }> | null>
+  readMarketMonth?: (month: string, asOf: string) => Promise<Readonly<{
+    events: readonly MarketCalendarEvent[]; sources: readonly MarketCalendarSource[];
+    optionsExpiry?: readonly MarketCalendarOptionsExpiry[]
+  }> | null>
   children: (body: SelectedCalendarEventDrawerBody) => ReactNode
 }): ReactElement {
   const [asOf, setAsOf] = useState(() => now().toISOString())
@@ -136,7 +139,10 @@ export function SelectedCalendarEventDrawer({ client, selection, now, onClose, r
       const market = await readMarketMonth?.(selection.month, asOf).catch(() => null) ?? null
       const provider = market?.events.find(event => event.eventKey === selection.eventKey)
       const source = provider ? market?.sources.find(candidate => candidate.eventType === provider.eventType) : undefined
-      if (active) setDetail(provider ? { state: 'provider', event: provider, ...(source ? { source } : {}) } : { state: 'unavailable', failureCode })
+      if (active) setDetail(provider
+        ? { state: 'provider', event: provider, ...(source ? { source } : {}),
+          ...(market?.optionsExpiry === undefined ? {} : { optionsExpiry: market.optionsExpiry }) }
+        : { state: 'unavailable', failureCode })
     }).catch(() => { unavailable('calendar-query-unavailable') })
     return () => { active = false }
   }, [asOf, client, readMarketMonth, reload, selection.eventKey, selection.month])

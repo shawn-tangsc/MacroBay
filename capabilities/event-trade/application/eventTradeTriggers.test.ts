@@ -193,19 +193,41 @@ describe('事件交易相位触发与结论发布', () => {
     ])
   })
 
-  it('结构日：窗口开始前 24 小时内请求一次相位预案；窗口开始后不补', async () => {
+  it('结构日：执行收盘前 60 分钟出预案、收盘后 15 分钟复盘；生效开盘前 60 分钟出预案', async () => {
     setup([])
-    const before = '2026-12-17T19:00:00.000Z' // 距 12-18 20:00Z 窗口开始 25 小时
+    const before = '2026-12-18T19:59:00.000Z' // 12-18 15:00 ET（20:00Z）收盘前 61 分钟
     expect(await listDueEventTradeWork(before)).toEqual([])
-    const due = await listDueEventTradeWork('2026-12-17T20:00:00.000Z')
+    const due = await listDueEventTradeWork('2026-12-18T20:00:00.000Z')
     expect(due.map((request) => `${request.eventKey}:${request.phase}`).sort()).toEqual([
       'structure:market.index-rebalance-annual:2026-12-18:execution:plan',
       'structure:market.index-rebalance-quarterly:2026-12-18:execution:plan',
       'structure:market.quad-witching:2026-12-18:execution:plan'
     ])
     expect(due.map((request) => request.eventName).sort()).toEqual(['四巫日 · 执行', '指数季度调整 · 执行', '纳指100年度重排 · 执行'])
-    const atStart = await listDueEventTradeWork('2026-12-18T20:00:00.000Z')
-    expect(atStart.filter((request) => request.eventKey.startsWith('structure:'))).toEqual([])
+    // 收盘 +15 分钟（12-18 21:15Z）才请求复盘（conclusion）；同一拍再扫不重复。
+    const afterClose = await listDueEventTradeWork('2026-12-18T21:15:00.000Z')
+    expect(afterClose.map((request) => `${request.eventKey}:${request.phase}`).sort()).toEqual([
+      'structure:market.index-rebalance-annual:2026-12-18:execution:conclusion',
+      'structure:market.index-rebalance-quarterly:2026-12-18:execution:conclusion',
+      'structure:market.quad-witching:2026-12-18:execution:conclusion'
+    ])
+    // 生效日开盘前 60 分钟（12-21 08:30 ET = 13:30Z）请求生效预案；开盘 +15 分钟（14:45Z）请求复盘。
+    const effectivePlan = await listDueEventTradeWork('2026-12-21T13:30:00.000Z')
+    expect(effectivePlan.map((request) => `${request.eventKey}:${request.phase}`).sort()).toEqual([
+      'structure:market.index-rebalance-annual:2026-12-21:effective:plan',
+      'structure:market.index-rebalance-quarterly:2026-12-21:effective:plan'
+    ])
+    const effectiveConclusion = await listDueEventTradeWork('2026-12-21T14:45:00.000Z')
+    expect(effectiveConclusion.map((request) => `${request.eventKey}:${request.phase}`).sort()).toEqual([
+      'structure:market.index-rebalance-annual:2026-12-21:effective:conclusion',
+      'structure:market.index-rebalance-quarterly:2026-12-21:effective:conclusion'
+    ])
+    // 纳指年度重排公告：收盘后 15 分钟（12-11 16:15 ET = 21:15Z）请求一次预案。
+    expect(await listDueEventTradeWork('2026-12-11T21:14:00.000Z')).toEqual([])
+    const announcement = await listDueEventTradeWork('2026-12-11T21:15:00.000Z')
+    expect(announcement.map((request) => `${request.eventKey}:${request.phase}`)).toEqual([
+      'structure:market.index-rebalance-annual:2026-12-11:announcement:plan'
+    ])
   })
 
   it('申猴确认事件（triggered）触发即结论；lead（lead-observed）零触发', async () => {

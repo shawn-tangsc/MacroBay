@@ -835,6 +835,18 @@ export const productText = {
                 caveat: '以上是历史波动倍数的观察，不构成方向预测；季度样本只有 4 次，不宜当作规律。'
               }
             },
+            /* 市场结构日固定解读（用户 2026-12-26 定稿）：只写机制、影响对象与时点，不写方向判断，
+               没有可验证统计就不写倍数与样本；不调用模型，每次打开逐字相同。 */
+            marketStructure: {
+              impact: {
+                title: '结构日解读',
+                quadWitching: '期货与期权同刻到期，展期与对冲集中在收盘；成交和波动放大，主要影响执行价、滑点和尾盘成交。',
+                indexRebalanceQuarterly: '被动资金在执行日收盘按收盘价调仓，生效日开盘新权重生效；成分与权重变化股成交放大、点差和冲击成本上升。',
+                indexRebalanceAnnual: '公告后市场提前交易预期；执行日收盘集中换仓、生效日开盘新权重生效；被增删的成分股影响最明显。',
+                indexReconstitutionAnnual: '执行日收盘与生效日开盘是主要窗口；小盘成分股的流动性与点差变化更明显。',
+                indexRebalanceMidQuarter: '被动资金尾盘调仓，成分股成交放大。'
+              }
+            },
             /* 架构师定的停用说明（逐字，改字要先过情报模块产品经理）。{date} 来自源注册表的
                `lastSuccessfulSyncAt`，不是另抄一份日期。 */
             blsUnavailableNotice: 'BLS 官方日历：当前网络环境无法自动获取（官方站点返回 403），自动同步已停止；库里的 BLS 事件来自上次成功同步（{date}），发布时间未知。',
@@ -2427,6 +2439,18 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 monthly: 'Monthly expiry: about 1.6× usual in the 4 hours after expiry, returning to normal within 24 hours.',
                 quarterly: 'Quarterly expiry: about 2.3–2.8× usual 1–4 hours around expiry (only 4 samples, limited confidence).',
                 caveat: 'Historical volatility multiples, not a direction call; the quarterly sample has only 4 observations and should not be treated as a rule.'
+              }
+            },
+            /* Fixed market-structure-day interpretation (user, 2026-12-26): mechanism, affected
+               instruments and timing only; no direction calls, no multiples or sample counts. */
+            marketStructure: {
+              impact: {
+                title: 'Market structure day',
+                quadWitching: 'Futures and options expire at the same time, and rollover and hedging concentrate at the close; trading volume and volatility rise, mainly affecting execution prices, slippage and closing-auction fills.',
+                indexRebalanceQuarterly: 'Passive funds rebalance at the closing price on the execution day, and new weights take effect at the open on the effective day; turnover in affected constituents rises, with wider spreads and higher impact cost.',
+                indexRebalanceAnnual: 'After the announcement the market trades the expectations early; repositioning concentrates at the close on the execution day and new weights take effect at the open on the effective day; added and removed constituents are affected most visibly.',
+                indexReconstitutionAnnual: 'The close on the execution day and the open on the effective day are the main windows; small-cap constituents see clearer changes in liquidity and spreads.',
+                indexRebalanceMidQuarter: 'Passive funds rebalance in the closing auction, and turnover in constituents rises.'
               }
             },
             blsUnavailableNotice: 'BLS official calendar: this network cannot fetch it automatically (the official site returns 403) and automatic sync has stopped; the BLS events in the database come from the last successful sync ({date}), and their release times are unknown.',

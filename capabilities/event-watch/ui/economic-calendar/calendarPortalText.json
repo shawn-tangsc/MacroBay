@@ -61,7 +61,24 @@
       "tierDetailTitle": "{tier} · {venue}",
       "venueOpen": "查看期权页",
       "venueOpenAria": "{currency} · 在 Deribit 查看期权页",
-      "tierRowAria": "{day} {time} {tier}"
+      "tierRowAria": "{day} {time} {tier}",
+      "impact": {
+        "title": "重要到期日：影响短线波动，不决定方向",
+        "weekly": "每周到期：到期后 4 小时波动约为日常的 1.4 倍。",
+        "monthly": "月度到期：到期后 4 小时约为日常的 1.6 倍，24 小时后回到日常水平。",
+        "quarterly": "季度到期：到期前后 1–4 小时约为日常的 2.3–2.8 倍（样本只有 4 次，参考性有限）。",
+        "caveat": "以上是历史波动倍数的观察，不构成方向预测；季度样本只有 4 次，不宜当作规律。"
+      }
+    },
+    "marketStructure": {
+      "impact": {
+        "title": "结构日解读",
+        "quadWitching": "期货与期权同刻到期，展期与对冲集中在收盘；成交和波动放大，主要影响执行价、滑点和尾盘成交。",
+        "indexRebalanceQuarterly": "被动资金在执行日收盘按收盘价调仓，生效日开盘新权重生效；成分与权重变化股成交放大、点差和冲击成本上升。",
+        "indexRebalanceAnnual": "公告后市场提前交易预期；执行日收盘集中换仓、生效日开盘新权重生效；被增删的成分股影响最明显。",
+        "indexReconstitutionAnnual": "执行日收盘与生效日开盘是主要窗口；小盘成分股的流动性与点差变化更明显。",
+        "indexRebalanceMidQuarter": "被动资金尾盘调仓，成分股成交放大。"
+      }
     },
     "blsUnavailableNotice": "BLS 官方日历：当前网络环境无法自动获取（官方站点返回 403），自动同步已停止；库里的 BLS 事件来自上次成功同步（{date}），发布时间未知。",
     "officialUnavailableShort": "BLS 官方日程无法自动获取",
@@ -710,7 +727,24 @@
       "tierDetailTitle": "{tier} · {venue}",
       "venueOpen": "View options page",
       "venueOpenAria": "{currency} · View the options page on Deribit",
-      "tierRowAria": "{tier} on {day} at {time}"
+      "tierRowAria": "{tier} on {day} at {time}",
+      "impact": {
+        "title": "Key expiry day: short-term volatility, not direction",
+        "weekly": "Weekly expiry: volatility about 4 hours after expiry is roughly 1.4× usual.",
+        "monthly": "Monthly expiry: about 1.6× usual in the 4 hours after expiry, returning to normal within 24 hours.",
+        "quarterly": "Quarterly expiry: about 2.3–2.8× usual 1–4 hours around expiry (only 4 samples, limited confidence).",
+        "caveat": "Historical volatility multiples, not a direction call; the quarterly sample has only 4 observations and should not be treated as a rule."
+      }
+    },
+    "marketStructure": {
+      "impact": {
+        "title": "Market structure day",
+        "quadWitching": "Futures and options expire at the same time, and rollover and hedging concentrate at the close; trading volume and volatility rise, mainly affecting execution prices, slippage and closing-auction fills.",
+        "indexRebalanceQuarterly": "Passive funds rebalance at the closing price on the execution day, and new weights take effect at the open on the effective day; turnover in affected constituents rises, with wider spreads and higher impact cost.",
+        "indexRebalanceAnnual": "After the announcement the market trades the expectations early; repositioning concentrates at the close on the execution day and new weights take effect at the open on the effective day; added and removed constituents are affected most visibly.",
+        "indexReconstitutionAnnual": "The close on the execution day and the open on the effective day are the main windows; small-cap constituents see clearer changes in liquidity and spreads.",
+        "indexRebalanceMidQuarter": "Passive funds rebalance in the closing auction, and turnover in constituents rises."
+      }
     },
     "blsUnavailableNotice": "BLS official calendar: this network cannot fetch it automatically (the official site returns 403) and automatic sync has stopped; the BLS events in the database come from the last successful sync ({date}), and their release times are unknown.",
     "officialUnavailableShort": "The BLS official schedule cannot be fetched",

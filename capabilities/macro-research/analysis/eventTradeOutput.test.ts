@@ -319,6 +319,16 @@ describe('event-trade prompts and trigger routing', () => {
       expect(text).toContain('evidenceRefIds')
     }
   })
+
+  it('结构日复盘只写相位窗口复盘、固定 pass 且不产生买卖动作', () => {
+    const callProfile = eventTradeProfiles.find(profile => profile.kind === 'conclusion')!
+    const rules = eventTradeSystemRules(callProfile, { structure: true }).join('\n')
+    expect(rules).toContain('结构日')
+    expect(rules).toContain('相位复盘档')
+    expect(rules).toContain('verdict 固定写 pass')
+    expect(rules).toContain('不写 calls')
+    expect(rules).not.toContain('去还是留')
+  })
 })
 
 describe('event-trade validation through validateMacroResearchOutput', () => {
