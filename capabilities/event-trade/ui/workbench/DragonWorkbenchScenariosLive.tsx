@@ -141,19 +141,14 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
         const view = plans[`bull:${row.releaseKey}`]
         return view === undefined || view.state !== 'empty'
       })
-  const hidden = plans !== undefined && shownEvents.length > 0 && visibleEvents.length === 0
+  // 旧版曾在没有事件时给 #scen 加 hidden 并给根节点加 is-no-scen；挂载时清掉残留，
+  // 卡片始终保留（没有可展示的预案时只留页头 0 / 0，不改网格、不让队列跨列）。
   useEffect(() => {
     const section = headerRef.current?.closest<HTMLElement>('#scen')
     if (section == null) return
-    const root = section.closest('.dragon-wb')
-    if (hidden) {
-      section.setAttribute('hidden', '')
-      root?.classList.add('is-no-scen')
-    } else {
-      section.removeAttribute('hidden')
-      root?.classList.remove('is-no-scen')
-    }
-  }, [hidden])
+    section.removeAttribute('hidden')
+    section.closest('.dragon-wb')?.classList.remove('is-no-scen')
+  }, [])
   const at = visibleEvents.length === 0 ? 0 : Math.min(index, visibleEvents.length - 1)
   const current = visibleEvents[at]
   const currentDay = current === undefined ? undefined : current.scheduledDate ?? current.scheduledAt?.slice(0, 10)
@@ -184,7 +179,7 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
       <div className="panel-h" ref={headerRef}>
         <h2>接下来事件与情景预案 <span>按发布先后</span></h2>
         <span className="h-right scen-nav">
-          <button aria-label="上一场事件" className="scen-arrow" data-scen-prev="" type="button" onClick={() => setIndex((at - 1 + shownEvents.length) % Math.max(1, shownEvents.length))}>‹</button>
+          <button aria-label="上一场事件" className="scen-arrow" data-scen-prev="" type="button" onClick={() => setIndex((at - 1 + visibleEvents.length) % Math.max(1, visibleEvents.length))}>‹</button>
           <span className="scen-idx" id="scenIdx">{visibleEvents.length === 0 ? '0 / 0' : `${at + 1} / ${visibleEvents.length}`}</span>
           <button aria-label="下一场事件" className="scen-arrow" data-scen-next="" type="button" onClick={() => setIndex((at + 1) % Math.max(1, visibleEvents.length))}>›</button>
         </span>

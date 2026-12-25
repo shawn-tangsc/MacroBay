@@ -1,4 +1,5 @@
-/* 最新宏观解读：放在「现在·纸面建议」正上方同一列（用户 2026-12-25）。 */
+/* 最新宏观解读：占「现在·纸面建议」三张卡里原本第三张建议卡的位置（与建议卡同尺寸；用户 2026-12-25）。
+   横屏与纸面建议并排；竖屏在纸面建议下面、同为一张卡的高度。 */
 .dragon-wb #macroRead{grid-area:macroRead;min-width:0;align-self:stretch;}
 .dragon-wb #macroRead .macro-read-body{display:flex;flex-direction:column;min-width:0;padding:12px 16px 14px;flex:1 1 auto;min-height:0;overflow-y:auto;}
 .dragon-wb #macroRead .macro-read-date{font-variant-numeric:tabular-nums;white-space:nowrap;}
@@ -45,26 +46,27 @@
 /* 纸面建议高度减半（用户 2026-12-25）；窄屏可滚动时一次完整显示一张（scroll-snap）。 */
 .dragon-wb.is-port #now .now-body{display:flex;flex-direction:column;gap:8px;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;}
 .dragon-wb.is-port #now .now-body > .rec{flex:0 0 auto;width:100%;scroll-snap-align:start;scroll-snap-stop:always;}
+/* 纸面建议面板只放两张建议卡（第三张卡位是独立的最新宏观解读面板）。 */
+.dragon-wb.is-land #now .now-body{grid-template-columns:repeat(2,minmax(0,1fr)) !important;}
 /* 接下来事件与情景预案放高一些（用户 2026-12-25）：窄屏档固定到 300，内容多时面板内滚动。 */
 .dragon-wb.is-port #scen{height:300px !important;min-height:300px !important;}
 
 .dragon-wb.is-land #viewOverview{
-  grid-template-rows:max-content 328px 164px 460px max-content !important;
+  grid-template-columns:340px repeat(12,minmax(0,1fr)) !important;
+  grid-template-rows:max-content 328px 460px max-content !important;
   grid-template-areas:
-    "pricing pricing pricing"
-    "stage macroRead macroRead"
-    "stage now now"
-    "stage scen queue"
-    "macro macro macro" !important;
+    "pricing pricing pricing pricing pricing pricing pricing pricing pricing pricing pricing pricing pricing"
+    "stage now now now now now now now now macroRead macroRead macroRead macroRead"
+    "stage scen scen scen scen scen scen scen queue queue queue queue queue"
+    "macro macro macro macro macro macro macro macro macro macro macro macro macro" !important;
 }
 .dragon-wb.is-land.is-no-scen #viewOverview{
-  grid-template-rows:max-content 328px 164px 460px max-content !important;
+  grid-template-rows:max-content 328px 460px max-content !important;
   grid-template-areas:
-    "pricing pricing pricing"
-    "stage macroRead macroRead"
-    "stage now now"
-    "stage queue queue"
-    "macro macro macro" !important;
+    "pricing pricing pricing pricing pricing pricing pricing pricing pricing pricing pricing pricing pricing"
+    "stage now now now now now now now now macroRead macroRead macroRead macroRead"
+    "stage queue queue queue queue queue queue queue queue queue queue queue queue"
+    "macro macro macro macro macro macro macro macro macro macro macro macro macro" !important;
 }
 .dragon-wb.is-sq #viewOverview{
   grid-template-rows:max-content 276px 138px 103px max-content max-content max-content !important;
@@ -88,23 +90,23 @@
     "macro macro macro" !important;
 }
 .dragon-wb.is-port #viewOverview{
-  grid-template-rows:max-content 350px 127px 84px 300px max-content max-content !important;
+  grid-template-rows:max-content 127px 84px 221px 300px max-content max-content !important;
   grid-template-areas:
     "pricing pricing"
+    "stage now"
+    "stage now"
     "stage macroRead"
-    "stage now"
-    "stage now"
     "stage scen"
     "queue queue"
     "macro macro" !important;
 }
 .dragon-wb.is-port.is-no-scen #viewOverview{
-  grid-template-rows:max-content 350px 127px 84px 240px max-content !important;
+  grid-template-rows:max-content 127px 84px 221px 240px max-content !important;
   grid-template-areas:
     "pricing pricing"
+    "stage now"
+    "stage now"
     "stage macroRead"
-    "stage now"
-    "stage now"
     "queue queue"
     "macro macro" !important;
 }

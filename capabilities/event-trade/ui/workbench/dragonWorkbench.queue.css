@@ -10,11 +10,12 @@
   height:auto !important;
   padding:8px 12px 10px;}
 
-/* 宽屏档事件队列只占右侧一列，放不下两栏；竖着排两段（设计稿窄版就是两段）。 */
+/* 宽屏档：事件队列按设计稿两栏并排（日程事件 | 突发），与左侧情景预案并排。 */
 .dragon-wb.is-land #viewOverview #queue .q-body{
-  grid-template-columns:minmax(0,1fr) !important;
-  grid-template-rows:minmax(0,1fr) minmax(0,1fr) !important;
-  gap:8px !important;}
+  grid-template-columns:minmax(0,1fr) minmax(0,1.08fr) !important;
+  grid-template-rows:none !important;
+  gap:10px !important;
+  align-content:stretch !important;}
 
 /* 两栏各占满卡片高度；列表自己滚动，滚到底继续加载下一批。 */
 .dragon-wb.is-sq #viewOverview #queue .q-body,

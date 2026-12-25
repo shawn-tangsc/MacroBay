@@ -53,9 +53,11 @@ export type DragonWorkbenchStaticViewProps = Readonly<{
   resolveText?: (key: string) => string
   /** 产品页挂了设置中心宿主后传入：页头右上角的设置齿轮打开辰龙模块设置。 */
   onOpenSettings?: () => void
+  /** 预览用：纸面建议为空时展示演示数据（用户 2026-12-25 看半高卡片效果）。 */
+  paperSuggestionDemo?: boolean
 }>
 
-export function DragonWorkbenchStaticView({ resolveText, onOpenSettings }: DragonWorkbenchStaticViewProps): ReactElement {
+export function DragonWorkbenchStaticView({ resolveText, onOpenSettings, paperSuggestionDemo }: DragonWorkbenchStaticViewProps): ReactElement {
   const formatTime = useShellTimeFormat()
   const rootRef = useRef<HTMLDivElement | null>(null)
   const controllerRef = useRef<DragonWorkbenchStaticHandle | null>(null)
@@ -159,6 +161,7 @@ export function DragonWorkbenchStaticView({ resolveText, onOpenSettings }: Drago
         <DragonWorkbenchNowLive
           openDetail={setDetail}
           countHost={nowCountHost}
+          demoWhenEmpty={paperSuggestionDemo === true}
         />, nowHost)}
       {recordsHost === null ? null : createPortal(
         <DragonWorkbenchRecordsLive openDetail={setDetail} countHost={recordsCountHost} />, recordsHost)}
