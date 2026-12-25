@@ -40,8 +40,7 @@ function mergeStreamLines(
   left: readonly HallLine[],
   right: readonly HallLine[]
 ): readonly HallLine[] {
-  if (left.length === 0) return right
-  if (right.length === 0) return left
+  // 即使只有一边有行也统一按 seq 降序，绝不原样返回未排序的入参。
   const bySeq = new Map<number, HallLine>()
   for (const line of left) bySeq.set(line.seq, line)
   for (const line of right) bySeq.set(line.seq, line)
@@ -134,7 +133,7 @@ export function useHomeStreamLog(input: Readonly<{
       let incoming: readonly HallLine[] = []
       const newest = start.lines[0]?.seq
       if (newest === undefined) {
-        const page = await ports.streamPage(withActor())
+        const page = await readStreamPage(ports, withActor())
         if (!mountedRef.current || generation !== loadGenerationRef.current) return
         const latest = stateRef.current
         if (latest.status !== 'ready') return

@@ -256,4 +256,23 @@ describe('useHomeStreamLog 并发与失败', () => {
     expect(state.lines.map((entry) => entry.seq)).toEqual(descendingSeqs(older, initial, [line(21)]))
   })
 
+
+  it('初始为空后第一笔实时新行仍按降序（最新在上、最旧在下）', async () => {
+    let lines: HallLine[] = []
+    let emit: ((payload: unknown) => void) | undefined
+    const ports = portsOf({
+      onSubscribe: (handler) => { emit = handler },
+      streamPage: async (query) => {
+        if (query?.afterSeq !== undefined) return pageOf([])
+        return pageOf(lines)
+      }
+    })
+    const mounted = await mount(ports)
+    expect(mounted.read().lines).toEqual([])
+    lines = [line(21), line(22)]
+    await act(async () => { emit?.({}) })
+    await flush()
+    expect(mounted.read().lines.map((entry) => entry.seq)).toEqual([22, 21])
+  })
+
 })

@@ -1140,4 +1140,25 @@ describe('首页真实模式：三态与数据', () => {
     expect(dom.querySelector('.mbh-term')?.lastElementChild?.textContent).toContain('older-9')
   })
 
+
+  it('zsh 初始为空时第一笔实时新行最新在上、最旧在下', async () => {
+    let lines: HallLine[] = []
+    const fake = fakeLive({
+      streamPage: async (query?: unknown) => {
+        const afterSeq = (query as { afterSeq?: number } | undefined)?.afterSeq
+        if (afterSeq !== undefined) return streamPageOf([])
+        return streamPageOf(lines)
+      }
+    })
+    const dom = await render(fake.ports)
+    expect(dom.querySelectorAll('.mbh-term .mbh-row')).toHaveLength(0)
+    lines = [streamLineOf(21, 'line-21'), streamLineOf(22, 'line-22')]
+    await act(async () => fake.emitStream({ maxSeq: 22 }))
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    const rows = [...dom.querySelectorAll('.mbh-term .mbh-row')]
+    expect(rows).toHaveLength(2)
+    expect(rows[0]?.textContent).toContain('line-22')
+    expect(rows[1]?.textContent).toContain('line-21')
+  })
+
 })
