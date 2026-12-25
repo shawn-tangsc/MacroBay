@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import type { CandidatePool, CandidateScoreDims } from '../contracts/candidate'
 import { CANDIDATE_SCORE_VERSION, isScoreFresh, parseTimingUntil, scoreTotalOf, validateScoreDims } from './candidateScore'
+import { candidateVisibleSql } from './candidateVisible'
 
 export const CANDIDATE_SCORE_BATCH_TTL_MS = 30 * 60_000
 export const CANDIDATE_SCORE_BATCH_MAX_ITEMS = 5
@@ -48,11 +49,16 @@ export type ScoreBatchResult =
       batchId?: string
     }>
 
-const UNSCORED_WHERE = `
-  status = 'pooled' and can_write = 'writable' and (valid_until is null or valid_until > ?)
-  and (length(trim(text)) > 0 or (url is not null and trim(url) <> ''))
-  and (score_total is null or score_content_hash is null or score_content_hash != content_hash
-       or score_version is null or score_version != ${CANDIDATE_SCORE_VERSION})
+/**
+ * 待补评/重评集合（§9.19 + 产品复核）：可见集合里的 pooled（可写未过期）与 picked（正在使用）
+ * 都重评；picked 不按 valid_until 过滤，重评只写分数字段、保持 picked/占用不变。
+ */
+const unscoredWhere = (alias: string): string => `
+  ${candidateVisibleSql(alias)} and ${alias}.can_write = 'writable'
+  and (length(trim(${alias}.text)) > 0 or (${alias}.url is not null and trim(${alias}.url) <> ''))
+  and (${alias}.score_total is null or ${alias}.score_content_hash is null
+       or ${alias}.score_content_hash != ${alias}.content_hash
+       or ${alias}.score_version is null or ${alias}.score_version != ${CANDIDATE_SCORE_VERSION})
 `
 
 export function pendingScoreCandidates(
@@ -62,10 +68,10 @@ export function pendingScoreCandidates(
   maxChars = CANDIDATE_SCORE_BATCH_MAX_CHARS
 ): readonly PendingScoreCandidate[] {
   const rows = database.prepare(
-    `select id, pool, text, title, url, source_label, content_hash, entered_at, valid_until
-       from we_media_candidate
-      where ${UNSCORED_WHERE}
-      order by entered_at asc, id asc`
+    `select c.id, c.pool, c.text, c.title, c.url, c.source_label, c.content_hash, c.entered_at, c.valid_until
+       from we_media_candidate c
+      where ${unscoredWhere('c')}
+      order by c.entered_at asc, c.id asc`
   ).all(nowMs) as ReadonlyArray<Record<string, unknown>>
   const selected: PendingScoreCandidate[] = []
   let chars = 0
@@ -90,7 +96,7 @@ export function pendingScoreCandidates(
 }
 
 export function hasUnscoredCandidates(database: DatabaseSync, nowMs: number): boolean {
-  return database.prepare(`select 1 as hit from we_media_candidate where ${UNSCORED_WHERE} limit 1`).get(nowMs) !== undefined
+  return database.prepare(`select 1 as hit from we_media_candidate c where ${unscoredWhere('c')} limit 1`).get(nowMs) !== undefined
 }
 
 function parseBatchItems(raw: unknown): readonly ScoreBatchCandidate[] | undefined {
@@ -207,8 +213,9 @@ export function scoreCandidatesByBatch(
         content_hash: string; score_total: number | null; score_content_hash: string | null
         score_version: number | null
       }> | undefined
-      if (row === undefined || row.status !== 'pooled' || row.can_write !== 'writable'
-        || (row.valid_until !== null && row.valid_until <= nowMs)) {
+      if (row === undefined || (row.status !== 'pooled' && row.status !== 'picked')
+        || row.can_write !== 'writable'
+        || (row.status === 'pooled' && row.valid_until !== null && row.valid_until <= nowMs)) {
         database.exec('rollback')
         return invalid('status-changed', item.candidateId, batchId)
       }
@@ -228,7 +235,7 @@ export function scoreCandidatesByBatch(
           set score_total = ?, score_audience = ?, score_hook = ?, score_wallet = ?, score_timing = ?,
               score_timing_until = ?, score_source = ?, score_writable = ?, scored_at = ?, score_content_hash = ?,
               score_version = ?, score_origin = ?
-        where id = ? and status = 'pooled' and can_write = 'writable' and content_hash = ?`
+        where id = ? and status in ('pooled', 'picked') and can_write = 'writable' and content_hash = ?`
     )
     for (const entry of rows) {
       const dims = entry.dims

@@ -86,7 +86,7 @@ describe('§9.13.5 现有池补评分（批次/交分）', () => {
     expect(store.pendingScoreCandidates(1, 6_000).map((item) => item.id)).toEqual([a])
     expect(store.pendingScoreCandidates(5, 15).map((item) => item.id)).toEqual([a])
     expect(store.pendingScoreCandidates(5, 6_000).some((item) => item.id === fresh)).toBe(false)
-    database.prepare("update we_media_candidate set status = 'picked' where id = ?").run(b)
+    database.prepare("update we_media_candidate set status = 'used' where id = ?").run(b)
     expect(store.pendingScoreCandidates(5, 6_000).map((item) => item.id)).toEqual([a])
     database.prepare("update we_media_candidate set valid_until = ? where id = ?").run(NOW, a)
     expect(store.pendingScoreCandidates(5, 6_000)).toEqual([])
@@ -113,6 +113,32 @@ describe('§9.13.5 现有池补评分（批次/交分）', () => {
     expect(store.hasUnscoredCandidates()).toBe(false)
     expect(store.scoreCandidatesByBatch({ batchId: 'batch-1', scores: scoresOf([a, b]) }))
       .toMatchObject({ ok: false, reason: 'batch-used' })
+  })
+
+  it('§9.19 picked 正在使用也进入重评：旧版本分待重评，交分后保持 picked/占用不变、来源 recheck', () => {
+    const { database, store, state } = seeded()
+    const a = pooledUnscored(database, store, state, 'picked')
+    database.prepare(
+      `update we_media_candidate
+          set status = 'picked', picked_post_id = null, picked_by = 'user', picked_at = ?,
+              score_total = 40, score_audience = 2, score_hook = 2, score_wallet = 2,
+              score_timing = 2, score_source = 2, score_writable = 2, scored_at = ?,
+              score_content_hash = content_hash, score_version = 1, score_origin = 'backfill'
+        where id = ?`
+    ).run(state.now, state.now, a)
+    expect(store.pendingScoreCandidates(5, 6_000).map((item) => item.id)).toEqual([a])
+    expect(store.hasUnscoredCandidates()).toBe(true)
+    const decisions = Number((database.prepare('select count(*) as n from we_media_candidate_decision').get() as { n: number }).n)
+    batchOf(database, store, [a], state.now, 'batch-picked')
+    expect(store.scoreCandidatesByBatch({ batchId: 'batch-picked', scores: scoresOf([a]) }))
+      .toEqual({ ok: true, batchId: 'batch-picked', scored: 1 })
+    expect(database.prepare('select status, picked_post_id, picked_by, picked_at, score_version, score_origin, score_total from we_media_candidate where id = ?').get(a))
+      .toMatchObject({
+        status: 'picked', picked_post_id: null, picked_by: 'user', picked_at: state.now,
+        score_version: 2, score_origin: 'recheck', score_total: 70
+      })
+    expect(Number((database.prepare('select count(*) as n from we_media_candidate_decision').get() as { n: number }).n)).toBe(decisions)
+    expect(store.hasUnscoredCandidates()).toBe(false)
   })
 
   it('整批拒绝：缺/重/外/形状错、批次缺失/过期、内容变、状态变、重复交分均不写部分分', () => {
@@ -143,7 +169,7 @@ describe('§9.13.5 现有池补评分（批次/交分）', () => {
     const c = pooledUnscored(db2, store2, state2, 'c')
     const d = pooledUnscored(db2, store2, state2, 'd')
     batchOf(db2, store2, [c, d], state2.now, 'batch-2')
-    db2.prepare("update we_media_candidate set status = 'picked' where id = ?").run(d)
+    db2.prepare("update we_media_candidate set status = 'used' where id = ?").run(d)
     expect(store2.scoreCandidatesByBatch({ batchId: 'batch-2', scores: scoresOf([c, d]) }))
       .toMatchObject({ ok: false, reason: 'status-changed', detail: d })
     expect((db2.prepare('select score_total from we_media_candidate where id = ?').get(c) as { score_total: number | null }).score_total).toBeNull()
